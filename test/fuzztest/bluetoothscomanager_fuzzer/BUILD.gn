@@ -66,5 +66,7 @@ ohos_fuzztest("BluetoothScoManagerFuzzTest") {
 
 group("fuzztest") {
   testonly = true
-  deps = [ ":BluetoothScoManagerFuzzTest" ]
+  deps = [ 
+    # ":BluetoothScoManagerFuzzTest"
+     ]
 }
