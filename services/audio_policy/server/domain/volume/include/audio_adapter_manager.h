@@ -50,6 +50,7 @@ struct AppConfigVolume {
 };
 
 const int32_t MAX_CACHE_AMOUNT = 10;
+static constexpr int32_t MAX_VOLUME_DEGREE = 100;
 class AudioAdapterManager : public IAudioPolicyInterface {
 public:
     static constexpr std::string_view SPLIT_STREAM_SINK = "libmodule-split-stream-sink.z.so";
@@ -169,7 +170,7 @@ public:
 
     bool SetSinkMute(const std::string &sinkName, bool isMute, bool isSync = false);
 
-    float CalculateVolumeDb(int32_t volumeLevel);
+    float CalculateVolumeDb(int32_t volumeLevel, int32_t maxDegree = MAX_VOLUME_LEVEL);
 
     int32_t SetSystemSoundUri(const std::string &key, const std::string &uri);
 
@@ -266,6 +267,9 @@ public:
     void HandleStreamMuteStatus(AudioStreamType streamType, bool mute,
         const DeviceType &deviceType = DEVICE_TYPE_NONE, std::string networkId = LOCAL_NETWORK_ID);
 
+    void HandleSaveVolumeDegree(DeviceType deviceType, AudioStreamType streamType,
+        int32_t volumeDegree, const std::string &networkId);
+
     void HandleRingerMode(AudioRingerMode ringerMode);
 
     void SetAudioServerProxy(sptr<IStandardAudioService> gsp);
@@ -321,11 +325,20 @@ public:
     int32_t GetMaxVolumeLevel(AudioVolumeType volumeType, std::shared_ptr<AudioDeviceDescriptor> desc);
     int32_t GetMinVolumeLevel(AudioVolumeType volumeType, std::shared_ptr<AudioDeviceDescriptor> desc);
 
+    int32_t SetSystemVolumeDegree(AudioStreamType streamType, int32_t volumeDegree);
+    int32_t GetSystemVolumeDegree(AudioStreamType streamType);
+    int32_t GetMinVolumeDegree(AudioVolumeType volumeType, DeviceType deviceType = DEVICE_TYPE_NONE);
 private:
+    float CalculateVolumeDbExt(std::shared_ptr<AudioDeviceDescriptor> &device,
+        AudioStreamType streamType, int32_t volumeDegree);
+    float CalculateVolumeDbNonlinearExt(AudioStreamType streamType, DeviceType deviceType, int32_t volumeDegree);
+    void SaveVolumeData(std::shared_ptr<AudioDeviceDescriptor> device,
+        AudioStreamType streamType, int32_t volumeLevel, bool updateDb = false, bool updateMem = false);
     friend class PolicyCallbackImpl;
 
     static constexpr int32_t MAX_VOLUME_LEVEL = 15;
     static constexpr int32_t MIN_VOLUME_LEVEL = 0;
+    static constexpr int32_t MIN_VALID_VOLUME_DEGREE = 1;
     static constexpr int32_t DEFAULT_VOLUME_LEVEL = 7;
     static constexpr int32_t DP_DEFAULT_VOLUME_LEVEL = 25;
     static constexpr int32_t APP_MAX_VOLUME_LEVEL = 100;

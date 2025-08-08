@@ -89,6 +89,9 @@ const int32_t DATA_INDEX_4 = 4;
 const int32_t DATA_INDEX_5 = 5;
 const int32_t STEREO_CHANNEL_COUNT = 2;
 const int BUNDLE_MGR_SERVICE_SYS_ABILITY_ID = 401;
+const int32_t MAX_VOLUME_DEGREE = 100;
+const int32_t MIN_VOLUME_DEGREE = 0;
+const int32_t VOLUME_LEVEL_ZERO = 0;
 
 const char* DUMP_PULSE_DIR = "/data/data/.pulse_dir/";
 const char* DUMP_SERVICE_DIR = "/data/local/tmp/";
@@ -1984,6 +1987,60 @@ std::set<StreamUsage>& VolumeUtils::GetStreamUsageSetForVolumeType(AudioVolumeTy
     } else {
         return defaultVolumeToStreamUsageMap_.count(volumeType) ? defaultVolumeToStreamUsageMap_[volumeType] : emptySet;
     }
+}
+
+int32_t VolumeUtils::VolumeDegreeToLevel(int32_t degree, int32_t maxLevel)
+{
+    int32_t divider = MAX_VOLUME_DEGREE - MIN_VOLUME_DEGREE - 1;
+    if (degree < MIN_VOLUME_DEGREE || degree > MAX_VOLUME_DEGREE || divider == 0) {
+        return -1;
+    }
+
+    if (degree == MIN_VOLUME_DEGREE) {
+        return VOLUME_LEVEL_ZERO;
+    }
+
+    if (degree == MAX_VOLUME_DEGREE) {
+        return maxLevel;
+    }
+
+    int32_t level = (degree - 1) * (maxLevel - 1) / divider + 1;
+    return level;
+}
+
+int32_t VolumeUtils::VolumeLevelToDegree(int32_t level, int32_t maxLevel)
+{
+    if (level < VOLUME_LEVEL_ZERO || level > maxLevel ||
+        maxLevel - 1 <= 0) {
+        return -1;
+    }
+
+    if (level == VOLUME_LEVEL_ZERO) {
+        return MIN_VOLUME_DEGREE;
+    }
+    
+    if (level == maxLevel) {
+        return MAX_VOLUME_DEGREE;
+    }
+
+    int32_t degree = ((level * 2 - 1) * (MAX_VOLUME_DEGREE - MIN_VOLUME_DEGREE - 1) / (maxLevel - 1) + 1) / 2;
+    return degree;
+}
+
+int32_t VolumeUtils::GetVolumeLevelMaxDegree(int32_t level, int32_t maxLevel)
+{
+    if (maxLevel - 1 <= 0) {
+        return -1;
+    }
+
+    if (level == maxLevel) {
+        return MAX_VOLUME_DEGREE;
+    }
+
+    int32_t quotient = (MAX_VOLUME_DEGREE - MIN_VOLUME_DEGREE - 1) / (maxLevel - 1);
+    int32_t ceiling = level * quotient;
+
+    return ceiling;
 }
 
 std::string GetEncryptStr(const std::string &src)

@@ -583,6 +583,13 @@ void AudioAdapterManager::HandleStreamMuteStatus(AudioStreamType streamType, boo
     volumeDataMaintainer_.SaveMuteToDb(desc, streamType, mute);
 }
 
+void AudioAdapterManager::HandleSaveVolumeDegree(DeviceType deviceType, AudioStreamType streamType,
+    int32_t volumeDegree, const std::string &networkId)
+{
+    auto desc = audioConnectedDevice_.GetDeviceByDeviceType(deviceType);
+    volumeDataMaintainer_.SaveVolumeDegreeToDb(desc, streamType, volumeDegree);
+}
+
 void AudioAdapterManager::HandleRingerMode(AudioRingerMode ringerMode)
 {
     auto desc = audioActiveDevice_.GetDeviceForVolume(STREAM_MUSIC);
@@ -660,23 +667,16 @@ int32_t AudioAdapterManager::SetAppVolumeMutedDB(int32_t appUid, bool muted)
 int32_t AudioAdapterManager::SetVolumeDb(std::shared_ptr<AudioDeviceDescriptor> &device, AudioStreamType streamType)
 {
     CHECK_AND_RETURN_RET_LOG(device != nullptr, ERR_INVALID_PARAM, "device is null");
-    int32_t volumeLevel = GetStreamVolumeInternal(device, streamType)
-        * (GetStreamMuteInternal(device, streamType) ? 0 : 1);
+    int32_t muteFactor = GetStreamMute(streamType) ? 0 : 1;
+    int32_t volumeLevel = GetStreamVolumeInternal(device, streamType) * muteFactor;
     // Save volume in local prop for bootanimation
     SaveRingtoneVolumeToLocal(streamType, volumeLevel);
 
-    float volumeDb = 1.0f;
-    if (useNonlinearAlgo_) {
-        volumeDb = CalculateVolumeDbNonlinear(streamType, device->deviceType_, volumeLevel);
-    } else {
-        volumeDb = CalculateVolumeDb(volumeLevel);
-    }
-    // Set voice call assistant stream to full volume
-    if (streamType == STREAM_VOICE_CALL_ASSISTANT) {
-        volumeDb = 1.0f;
-    }
-    AUDIO_INFO_LOG("streamType:%{public}d volumeDb:%{public}f volume:%{public}d devicetype:%{public}d",
-        streamType, volumeDb, volumeLevel, device->deviceType_);
+    int32_t volumeDegree = volumeDataMaintainer_.LoadVolumeDegreeFromMap(device, streamType) * muteFactor;
+    float volumeDb = CalculateVolumeDbExt(device, streamType, volumeDegree);
+    AUDIO_INFO_LOG("streamType:%{public}d volumeDb:%{public}f volume:%{public}d \
+        volumeDegree:%{public}d devicetype:%{public}d",
+        streamType, volumeDb, volumeLevel, volumeDegree, device->deviceType_);
     SetSystemVolumeToEffect(streamType);
     SetAudioVolume(device, streamType, volumeDb);
     return SUCCESS;
@@ -859,8 +859,10 @@ int32_t AudioAdapterManager::SetInnerStreamMute(AudioStreamType streamType, bool
 
         int32_t volume = GetSystemVolumeLevel(streamType);
         VolumeEvent volumeEvent = VolumeEvent(streamType, volume, false);
+        volumeEvent.volumeDegree = GetSystemVolumeDegree(streamType);
         if (audioPolicyServerHandler_ != nullptr) {
             audioPolicyServerHandler_->SendVolumeKeyEventCallback(volumeEvent);
+            audioPolicyServerHandler_->SendVolumeDegreeEventCallback(volumeEvent);
         }
     }
 
@@ -2107,8 +2109,7 @@ void AudioAdapterManager::UpdateUsbSafeVolume(std::shared_ptr<AudioDeviceDescrip
     if (isWiredBoot_ || safeStatus_) {
         AUDIO_INFO_LOG("1st connect wired device:%{public}d after boot, update current volume to safevolume",
             device->deviceType_);
-        volumeDataMaintainer_.SaveVolumeToMap(device, STREAM_MUSIC, safeVolume_);
-        volumeDataMaintainer_.SaveVolumeToDb(device, STREAM_MUSIC, safeVolume_);
+        SaveVolumeData(device, STREAM_MUSIC, safeVolume_, true, true);
         isWiredBoot_ = false;
     }
 }
@@ -2138,8 +2139,7 @@ void AudioAdapterManager::UpdateSafeVolumeInner(std::shared_ptr<AudioDeviceDescr
             if (isBtBoot_ || safeStatusBt_) {
                 AUDIO_INFO_LOG("1st connect bt device:%{public}d after boot, update current volume to safevolume",
                     device->deviceType_);
-                volumeDataMaintainer_.SaveVolumeToMap(device, STREAM_MUSIC, safeVolume_);
-                volumeDataMaintainer_.SaveVolumeToDb(device, STREAM_MUSIC, safeVolume_);
+                SaveVolumeData(device, STREAM_MUSIC, safeVolume_, true, true);
                 isBtBoot_ = false;
             }
             break;
@@ -2214,7 +2214,7 @@ void AudioAdapterManager::CloneVolumeMap(void)
             }
             int32_t volumeLevel = TransferByteArrayToType<int>(value.Data());
             // clone data to VolumeToShareData
-            volumeDataMaintainer_.SaveVolumeToDb(desc, streamType, volumeLevel);
+            SaveVolumeData(desc, streamType, volumeLevel, true);
         }
     }
 
@@ -2286,11 +2286,13 @@ void AudioAdapterManager::SetVolumeCallbackAfterClone()
         VolumeEvent volumeEvent;
         volumeEvent.volumeType = streamType;
         volumeEvent.volume = GetSystemVolumeLevel(streamType);
+        volumeEvent.volumeDegree = GetSystemVolumeDegree(streamType);
         volumeEvent.updateUi = false;
         volumeEvent.volumeGroupId = 0;
         volumeEvent.networkId = LOCAL_NETWORK_ID;
         if (audioPolicyServerHandler_ != nullptr) {
             audioPolicyServerHandler_->SendVolumeKeyEventCallback(volumeEvent);
+            audioPolicyServerHandler_->SendVolumeDegreeEventCallback(volumeEvent);
         }
     }
 }
@@ -2557,9 +2559,13 @@ std::string AudioAdapterManager::GetMuteKeyForDeviceType(DeviceType deviceType, 
     return type;
 }
 
-float AudioAdapterManager::CalculateVolumeDb(int32_t volumeLevel)
+float AudioAdapterManager::CalculateVolumeDb(int32_t volumeLevel, int32_t maxDegree)
 {
-    float value = static_cast<float>(volumeLevel) / MAX_VOLUME_LEVEL;
+    if (maxDegree == 0) {
+        maxDegree = MAX_VOLUME_LEVEL;
+    }
+
+    float value = static_cast<float>(volumeLevel) / maxDegree;
     float roundValue = static_cast<int>(value * CONST_FACTOR);
 
     return static_cast<float>(roundValue) / CONST_FACTOR;
@@ -2647,15 +2653,24 @@ bool AudioAdapterManager::IsVolumeUnadjustable()
 
 float AudioAdapterManager::GetSystemVolumeInDb(AudioVolumeType volumeType, int32_t volumeLevel, DeviceType deviceType)
 {
-    AUDIO_DEBUG_LOG("for volumeType: %{public}d deviceType:%{public}d volumeLevel:%{public}d",
-        volumeType, deviceType, volumeLevel);
-    if (useNonlinearAlgo_) {
-        getSystemVolumeInDb_ = CalculateVolumeDbNonlinear(volumeType, deviceType, volumeLevel);
-    } else {
-        getSystemVolumeInDb_ = CalculateVolumeDb(volumeLevel);
+    int32_t volumeLevelMax = GetMaxVolumeLevel(volumeType);
+    int32_t volumeDegree = GetSystemVolumeDegree(volumeType);
+    int32_t curVolumeLevel = VolumeUtils::VolumeDegreeToLevel(volumeDegree, volumeLevelMax);
+
+    if (volumeLevel != curVolumeLevel) {
+        AUDIO_WARNING_LOG("current volume degree:%{public}d dont match incoming volume level", volumeDegree);
+        volumeDegree = VolumeUtils::VolumeLevelToDegree(volumeLevel, volumeLevelMax);
     }
 
-    AUDIO_DEBUG_LOG("Get system volume in db success %{public}f", getSystemVolumeInDb_.load());
+    if (useNonlinearAlgo_) {
+        getSystemVolumeInDb_ = CalculateVolumeDbNonlinearExt(volumeType, deviceType, volumeDegree);
+    } else {
+        getSystemVolumeInDb_ = CalculateVolumeDb(volumeDegree);
+    }
+
+    AUDIO_DEBUG_LOG("volumeType: %{public}d deviceType:%{public}d volumeLevel:%{public}d \
+        volumeDegree:%{public}d volumeDb:%{public}f",
+        volumeType, deviceType, volumeLevel, volumeDegree, getSystemVolumeInDb_.load());
 
     return getSystemVolumeInDb_;
 }
@@ -2735,6 +2750,63 @@ float AudioAdapterManager::CalculateVolumeDbNonlinear(AudioStreamType streamType
         (static_cast<float>(volumePoints[position].dbValue) / 100.0f), exp(dbValue * 0.115129f));
 
     return exp(dbValue * 0.115129f);
+}
+
+float AudioAdapterManager::CalculateVolumeDbExt(std::shared_ptr<AudioDeviceDescriptor> &device, 
+    AudioStreamType streamType, int32_t volumeDegree)
+{
+    bool useSpeaker = Util::IsDualToneStreamType(streamType) &&
+        device->deviceType_ != DEVICE_TYPE_REMOTE_CAST && !VolumeUtils::IsPCVolumeEnable();
+    DeviceType deviceType = useSpeaker ? DEVICE_TYPE_SPEAKER : device->deviceType_;
+    float volumeDb = 1.0f;
+    if (useNonlinearAlgo_) {
+        volumeDb = CalculateVolumeDbNonlinearExt(streamType, deviceType, volumeDegree);
+    } else {
+        volumeDb = CalculateVolumeDb(volumeDegree, MAX_VOLUME_DEGREE);
+    }
+
+    // Set voice call assistant stream to full volume
+    if (streamType == STREAM_VOICE_CALL_ASSISTANT) {
+        volumeDb = 1.0f;
+    }
+
+    return volumeDb;
+}
+
+float AudioAdapterManager::CalculateVolumeDbNonlinearExt(AudioStreamType streamType,
+    DeviceType deviceType, int32_t volumeDegree)
+{
+    AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
+    int32_t volumeLevelMax = GetMaxVolumeLevel(volumeType);
+    int32_t volumeLevel = VolumeUtils::VolumeDegreeToLevel(volumeDegree, volumeLevelMax);
+    int32_t volumeLevelMin = GetMinVolumeLevel(volumeType);
+    int32_t preVolumeLevel = std::max(volumeLevel - 1, volumeLevelMin);
+    int32_t nextVolumeLevel = std::min(volumeLevel + 1, volumeLevelMax);
+
+    float curDbFactor = CalculateVolumeDbNonlinear(streamType, deviceType, volumeLevel);
+    float preDbFactor = CalculateVolumeDbNonlinear(streamType, deviceType, preVolumeLevel);
+    float nextDbFactor = CalculateVolumeDbNonlinear(streamType, deviceType, nextVolumeLevel);
+
+    int32_t curDegreeBase = VolumeUtils::VolumeLevelToDegree(volumeLevel, volumeLevelMax);
+    int32_t preDegreeCeiling = VolumeUtils::GetVolumeLevelMaxDegree(preVolumeLevel, volumeLevelMax);
+    float dbValue = 0.0f;
+    if (volumeDegree < curDegreeBase) {
+        int32_t preDegreeBase = VolumeUtils::VolumeLevelToDegree(preVolumeLevel, volumeLevelMax);
+        int32_t divide1 = std::max(curDegreeBase - preDegreeBase + preDegreeCeiling - preDegreeBase, 1);
+        int32_t divide2 = std::max(curDegreeBase - preDegreeBase, 1);
+        float baseDbFactor = preDbFactor + (curDbFactor - preDbFactor) * (preDegreeCeiling - preDegreeBase) / divide1;
+        dbValue = baseDbFactor + (curDbFactor - preDbFactor) * (volumeDegree - preDegreeCeiling) / divide2;
+    } else {
+        int32_t nextDegreeBase = VolumeUtils::VolumeLevelToDegree(nextVolumeLevel, volumeLevelMax);
+        int32_t curDegreeCeiling = VolumeUtils::GetVolumeLevelMaxDegree(volumeLevel, volumeLevelMax);
+        int32_t divide = std::max(nextDegreeBase - curDegreeBase + curDegreeCeiling - curDegreeBase, 1);
+        dbValue = curDbFactor + (nextDbFactor - curDbFactor) * (volumeDegree - curDegreeBase) / divide;
+    }
+
+    AUDIO_DEBUG_LOG("volumeDegree=%{public}d, curDegreeBase=%{public}d, "
+        "volumeLevel=%{public}d, preDegreeCeiling=%{public}d, db=%{public}f",
+        volumeDegree, curDegreeBase, volumeLevel, preDegreeCeiling, dbValue);
+    return dbValue;
 }
 
 void AudioAdapterManager::UpdateVolumeMapIndex()
@@ -3129,6 +3201,66 @@ void AudioAdapterManager::UpdateVolumeWhenDeviceDisconnect(std::shared_ptr<Audio
     volumeDataMaintainer_.DeInitDeviceVolumeMap(desc);
     volumeDataMaintainer_.DeInitDeviceMuteMap(desc);
     AUDIO_INFO_LOG("update ok");
+}
+// LCOV_EXCL_STOP
+
+int32_t AudioAdapterManager::SetSystemVolumeDegree(AudioStreamType streamType, int32_t volumeDegree)
+{
+    auto desc = audioActiveDevice_.GetDeviceForVolume(streamType);
+    CHECK_AND_RETURN_RET_LOG(desc != nullptr, ERR_OPERATION_FAILED, "device is null");
+    AUDIO_INFO_LOG("streamType: %{public}d, deviceType: %{public}d, volumeDegree:%{public}d",
+        streamType, desc->deviceType_, volumeDegree);
+    int32_t minRet = GetMinVolumeDegree(streamType);
+    CHECK_AND_RETURN_RET_LOG(volumeDegree >= minRet && volumeDegree <= MAX_VOLUME_DEGREE, ERR_INVALID_PARAM,
+        "volume not in scope, mimRet:%{public}d", minRet);
+
+    volumeDataMaintainer_.SaveVolumeDegreeToMap(desc, streamType, volumeDegree);
+
+    if (handler_ != nullptr) {
+        if (Util::IsDualToneStreamType(streamType) && desc->deviceType_ != DEVICE_TYPE_REMOTE_CAST) {
+            AUDIO_INFO_LOG("DualToneStreamType. Save volume for speaker.");
+            handler_->SendSaveVolumeDegree(DEVICE_TYPE_SPEAKER, streamType, volumeDegree, "LocalDevice");
+        } else {
+            handler_->SendSaveVolumeDegree(desc->deviceType_, streamType, volumeDegree, desc->networkId_);
+        }
+    }
+
+    return SUCCESS;
+}
+
+int32_t AudioAdapterManager::GetSystemVolumeDegree(AudioStreamType streamType)
+{
+    auto desc = audioActiveDevice_.GetDeviceForVolume(streamType);
+    if (GetStreamMuteInternal(desc, streamType)) {
+        return MIN_VOLUME_LEVEL;
+    }
+
+    return volumeDataMaintainer_.LoadVolumeDegreeFromMap(desc, streamType);
+}
+
+int32_t AudioAdapterManager::GetMinVolumeDegree(AudioVolumeType volumeType, DeviceType deviceType)
+{
+    int32_t minLevel = GetMinVolumeLevel(volumeType, deviceType);
+    int32_t maxLevel = GetMaxVolumeLevel(volumeType, deviceType);
+    int32_t minDegree = VolumeUtils::VolumeLevelToDegree(minLevel, maxLevel);
+    return std::min(MIN_VALID_VOLUME_DEGREE, minDegree);
+}
+
+void AudioAdapterManager::SaveVolumeData(std::shared_ptr<AudioDeviceDescriptor> desc,
+    AudioStreamType streamType, int32_t volumeLevel, bool updateDb, bool updateMem)
+{
+    AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
+    int32_t volumeLevelMax = GetMaxVolumeLevel(volumeType);
+    int32_t volumeDegree = VolumeUtils::VolumeLevelToDegree(volumeLevel, volumeLevelMax);
+
+    if (updateDb) {
+        volumeDataMaintainer_.SaveVolumeToDb(desc, streamType, volumeLevel);
+        volumeDataMaintainer_.SaveVolumeDegreeToDb(desc, streamType, volumeDegree);
+    }
+    if (updateMem) {
+        volumeDataMaintainer_.SaveVolumeToMap(desc, streamType, volumeLevel);
+        volumeDataMaintainer_.SaveVolumeDegreeToMap(desc, streamType, volumeDegree);
+    }
 }
 } // namespace AudioStandard
 } // namespace OHOS
