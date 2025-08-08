@@ -452,6 +452,34 @@ HWTEST(AudioUtilsUnitTest, ConvertToStringForChannel_002, TestSize.Level1)
 }
 
 /**
+ * @tc.name  : Test VolumeLevelToDegree API with custom values
+ * @tc.type  : FUNC
+ * @tc.number: VolumeToDegreeTest_001
+ * @tc.desc  : Test convert between Volume and Degree  
+ */
+HWTEST(AudioUtilsUnitTest, VolumeToDegreeTest_001, TestSize.Level1)
+{
+    int32_t level = -1;
+    int32_t maxLevel = 1;
+    int32_t maxDegreeLimit = 100;
+    int32_t degree = 0;
+    int32_t invalidDegree = -1;
+    degree = VolumeUtils::VolumeLevelToDegree(level, maxLevel);
+    EXPECT_EQ(degree, invalidDegree);
+
+    level = maxDegreeLimit + 1;
+    degree = VolumeUtils::VolumeLevelToDegree(level, maxLevel);
+    EXPECT_EQ(degree, invalidDegree);
+
+    level = 1;
+    degree = VolumeUtils::VolumeLevelToDegree(level, maxLevel);
+    EXPECT_EQ(degree, invalidDegree);
+
+    degree = VolumeUtils::GetVolumeLevelMaxDegree(level, maxLevel);
+    EXPECT_EQ(degree, invalidDegree);
+}
+
+/**
  * @tc.name  : Test ReallocVectorBufferAndClear API with zero length
  * @tc.type  : FUNC
  * @tc.number: ReallocVectorBufferAndClear_001
