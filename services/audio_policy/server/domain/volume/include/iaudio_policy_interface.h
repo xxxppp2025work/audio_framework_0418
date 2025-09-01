@@ -271,6 +271,9 @@ public:
         const SourceType &sourceType) = 0;
     virtual int32_t AddCaptureInjector() = 0;
     virtual int32_t RemoveCaptureInjector() = 0;
+    virtual void SetVolumeLimit(AudioStreamType streamType) = 0;
+    virtual void ResetVolumeLimit() = 0;
+    virtual void UpdateOtherStreamVolume(AudioStreamType streamType) = 0;
 };
 } // namespace AudioStandard
 } // namespace OHOS

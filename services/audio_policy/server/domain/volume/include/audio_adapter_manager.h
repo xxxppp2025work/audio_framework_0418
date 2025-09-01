@@ -315,6 +315,9 @@ public:
         const SourceType &sourceType);
     int32_t AddCaptureInjector();
     int32_t RemoveCaptureInjector();
+    void SetVolumeLimit(AudioStreamType streamType);
+    void ResetVolumeLimit();
+    void UpdateOtherStreamVolume(AudioStreamType streamType);
 private:
     friend class PolicyCallbackImpl;
 
@@ -494,6 +497,7 @@ private:
         std::make_shared<FixedSizeList<RingerModeAdjustInfo>>(MAX_CACHE_AMOUNT);
     bool isDpReConnect_ = false;
     sptr<IStandardAudioPolicyManagerListener> deviceVolumeBehaviorListener_;
+    std::atomic<float> volumeLimit_ = 1.0f;
 };
 
 class PolicyCallbackImpl : public AudioServiceAdapterCallback {
