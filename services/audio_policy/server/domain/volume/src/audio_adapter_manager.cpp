@@ -155,7 +155,7 @@ bool AudioAdapterManager::Init()
     }
 
     char safeVolumeTimeout[6] = {0};
-    ret = GetParameter("persist.multimedia.audio.safevolume.timeout", "1140",
+    ret = GetParameter("persist.multimedia.audio.safevolume.timeout", "1080",
         safeVolumeTimeout, sizeof(safeVolumeTimeout));
     if (ret > 0) {
         safeVolumeTimeout_ = atoi(safeVolumeTimeout);
@@ -414,19 +414,20 @@ void AudioAdapterManager::UpdateSafeVolumeByS4()
     SetVolumeDb(STREAM_MUSIC);
 }
 
-void AudioAdapterManager::SendLoudVolumeModeToDsp(FunctionHoldType funcHoldType, bool state)
+void AudioAdapterManager::SendLoudVolumeModeToDsp(LoudVolumeHoldType funcHoldType, bool state)
 {
     std::string key = "LOUD_VOLUME_MODE";
     std::string value = "super_loudness_mode=voice_off";
     std::string identity = IPCSkeleton::ResetCallingIdentity();
     CHECK_AND_RETURN_LOG(audioServerProxy_ != nullptr, "audioServerProxy_ null");
 
-    if (FUNCTION_HOLD_SYSTEM == funcHoldType) {
+    if (LOUD_VOLUME_MODE_VOICE == funcHoldType) {
         value = state ? "super_loudness_mode=voice_on" : "super_loudness_mode=voice_off";
-    } else if (FUNCTION_HOLD_MUSIC == funcHoldType) {
+    } else if (LOUD_VOLUME_MODE_MUSIC == funcHoldType) {
         value = state ? "super_loudness_mode=music_on" : "super_loudness_mode=music_off";
     } else {
         AUDIO_ERR_LOG("funcHoldType error : %{public}d", funcHoldType);
+        IPCSkeleton::SetCallingIdentity(identity);
         return;
     }
  
@@ -750,22 +751,24 @@ int32_t AudioAdapterManager::SetVolumeDb(AudioStreamType streamType)
     if (streamType == STREAM_VOICE_CALL_ASSISTANT) {
         volumeDb = 1.0f;
     }
-
-    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_, ERR_OPERATION_FAILED,
-        "SetSystemVolumeLevel audio adapter null");
-
     AUDIO_INFO_LOG("streamType:%{public}d volumeDb:%{public}f volume:%{public}d devicetype:%{public}d",
         streamType, volumeDb, volumeLevel, currentActiveDevice_.deviceType_);
+    SetSystemVolumeToEffect(streamType);
+    SetAudioVolume(streamType, volumeDb);
 
+    return SUCCESS;
+}
+
+int32_t AudioAdapterManager::SetSystemVolumeToEffect(AudioStreamType streamType)
+{
+    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_, ERR_OPERATION_FAILED,
+        "SetSystemVolumeLevel failed audio adapter null");
     // audio volume
     int32_t volumeLevelTemp = GetSystemVolumeForEffect(currentActiveDevice_.deviceType_, streamType);
     float volumeDbTemp = CalculateVolumeDbNonlinear(streamType, currentActiveDevice_.deviceType_, volumeLevelTemp);
     AUDIO_INFO_LOG("SetSystemVolumeToEffect streamType: %{public}d, volumeDb: %{public}f, deviceType: %{public}d",
         streamType, volumeDbTemp, currentActiveDevice_.deviceType_);
-    audioServiceAdapter_->SetSystemVolumeToEffect(streamType, volumeDbTemp);
-    SetAudioVolume(streamType, volumeDb);
-
-    return SUCCESS;
+    return audioServiceAdapter_->SetSystemVolumeToEffect(streamType, volumeDbTemp);
 }
 
 void AudioAdapterManager::SetAppAudioVolume(int32_t appUid, float volumeDb)
@@ -1299,6 +1302,7 @@ void AudioAdapterManager::SetSleVoiceStatusFlag(bool isSleVoiceStatus)
 {
     isSleVoiceStatus_ = isSleVoiceStatus;
     AUDIO_INFO_LOG("SetSleVoiceStatusFlag: %{public}d", isSleVoiceStatus);
+    SetVolumeDb(STREAM_MUSIC);
 }
 
 void AudioAdapterManager::SetVolumeForSwitchDevice(AudioDeviceDescriptor deviceDescriptor)
@@ -2166,6 +2170,7 @@ DeviceVolumeType AudioAdapterManager::GetDeviceCategory(DeviceType deviceType)
         case DEVICE_TYPE_BLUETOOTH_A2DP:
         case DEVICE_TYPE_USB_HEADSET:
         case DEVICE_TYPE_USB_ARM_HEADSET:
+        case DEVICE_TYPE_NEARLINK:
             return HEADSET_VOLUME_TYPE;
         default:
             return SPEAKER_VOLUME_TYPE;
@@ -2554,9 +2559,9 @@ void AudioAdapterManager::InitMuteStatusMap(bool isFirstBoot)
             }
         }
         TransferMuteStatus();
-    } else {
-        LoadMuteStatusMap();
     }
+    // reLoad the current device mute status
+    LoadMuteStatusMap();
 }
 
 void  AudioAdapterManager::CheckAndDealMuteStatus(const DeviceType &deviceType, const AudioStreamType &streamType)
