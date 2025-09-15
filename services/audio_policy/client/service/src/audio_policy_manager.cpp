@@ -98,7 +98,8 @@ const sptr<IAudioPolicy> AudioPolicyManager::GetAudioPolicyManagerProxy(bool blo
 
     AUDIO_DEBUG_LOG("Init g_apProxy is assigned.");
 
-    if (RegisterDeathRecipientInner(gsp->AsObject())) {
+    sptr<IRemoteObject> object = gsp->AsObject();
+    if (!object->IsProxyObject() || RegisterDeathRecipientInner(object)) {
         g_apProxy = gsp;
     }
 
