@@ -268,8 +268,8 @@ HWTEST_F(AudioSessionUnitTest, AudioSessionUnitTest_013, TestSize.Level1)
 
     std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>();
  
-    ASSERT_GT(AudioDeviceManager::GetInstance().privacyDeviceList_.size(), 0);
-    DevicePrivacyInfo privacyInfo = *(AudioDeviceManager::GetInstance().privacyDeviceList_.begin());
+    ASSERT_GT(AudioDeviceManager::GetAudioDeviceManager().privacyDeviceList_.size(), 0);
+    DevicePrivacyInfo privacyInfo = *(AudioDeviceManager::GetAudioDeviceManager().privacyDeviceList_.begin());
     audioSession->deviceDescriptor_.deviceType_ = privacyInfo.deviceType;
     audioSession->deviceDescriptor_.deviceUsage_ = privacyInfo.deviceUsage;
     audioSession->deviceDescriptor_.deviceCategory_ = privacyInfo.deviceCategory;
