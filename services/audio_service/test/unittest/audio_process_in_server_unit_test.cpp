@@ -1012,12 +1012,12 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_038, TestSize.Level1)
 }
 
 /**
- * @tc.name  : Test TurnOnMicIndicator API
+ * @tc.name  : Test StartUsingMicrophone API
  * @tc.type  : FUNC
- * @tc.number: TurnOnMicIndicator_001
- * @tc.desc  : Test TurnOnMicIndicator interface.
+ * @tc.number: StartUsingMicrophone_001
+ * @tc.desc  : Test StartUsingMicrophone interface.
  */
-HWTEST(AudioProcessInServerUnitTest, TurnOnMicIndicator_001, TestSize.Level2)
+HWTEST(AudioProcessInServerUnitTest, StartUsingMicrophone_001, TestSize.Level2)
 {
     AudioProcessConfig configRet = InitProcessConfig();
     AudioService *releaseCallbackRet = AudioService::GetInstance();
@@ -1025,17 +1025,17 @@ HWTEST(AudioProcessInServerUnitTest, TurnOnMicIndicator_001, TestSize.Level2)
     CapturerState capturerState = CapturerState::CAPTURER_PREPARED;
     audioProcessInServerRet.isMicIndicatorOn_ = true;
 
-    bool ret = audioProcessInServerRet.TurnOnMicIndicator(capturerState);
+    bool ret = audioProcessInServerRet.StartUsingMicrophone(capturerState);
     EXPECT_FALSE(ret);
 }
 
 /**
  * @tc.name  : Test TurnOnMicIndicator API
  * @tc.type  : FUNC
- * @tc.number: TurnOnMicIndicator_002
- * @tc.desc  : Test TurnOnMicIndicator interface.
+ * @tc.number: StartUsingMicrophone_002
+ * @tc.desc  : Test StartUsingMicrophone interface.
  */
-HWTEST(AudioProcessInServerUnitTest, TurnOnMicIndicator_002, TestSize.Level2)
+HWTEST(AudioProcessInServerUnitTest, StartUsingMicrophone_002, TestSize.Level2)
 {
     AudioProcessConfig configRet = InitProcessConfig();
     AudioService *releaseCallbackRet = AudioService::GetInstance();
@@ -1043,17 +1043,17 @@ HWTEST(AudioProcessInServerUnitTest, TurnOnMicIndicator_002, TestSize.Level2)
     CapturerState capturerState = CapturerState::CAPTURER_PREPARED;
     audioProcessInServerRet.isMicIndicatorOn_ = false;
 
-    bool ret = audioProcessInServerRet.TurnOnMicIndicator(capturerState);
+    bool ret = audioProcessInServerRet.StartUsingMicrophone(capturerState);
     EXPECT_FALSE(ret);
 }
 
 /**
- * @tc.name  : Test TurnOffMicIndicator API
+ * @tc.name  : Test StopUsingMicrophone API
  * @tc.type  : FUNC
- * @tc.number: TurnOffMicIndicator_001
- * @tc.desc  : Test TurnOffMicIndicator interface.
+ * @tc.number: StopUsingMicrophone_001
+ * @tc.desc  : Test StopUsingMicrophone interface.
  */
-HWTEST(AudioProcessInServerUnitTest, TurnOffMicIndicator_001, TestSize.Level2)
+HWTEST(AudioProcessInServerUnitTest, StopUsingMicrophone_001, TestSize.Level2)
 {
     AudioProcessConfig configRet = InitProcessConfig();
     AudioService *releaseCallbackRet = AudioService::GetInstance();
@@ -1061,17 +1061,17 @@ HWTEST(AudioProcessInServerUnitTest, TurnOffMicIndicator_001, TestSize.Level2)
     CapturerState capturerState = CapturerState::CAPTURER_PREPARED;
     audioProcessInServerRet.isMicIndicatorOn_ = false;
 
-    bool ret = audioProcessInServerRet.TurnOffMicIndicator(capturerState);
+    bool ret = audioProcessInServerRet.StopUsingMicrophone(capturerState);
     EXPECT_TRUE(ret);
 }
 
 /**
- * @tc.name  : Test TurnOffMicIndicator API
+ * @tc.name  : Test StopUsingMicrophone API
  * @tc.type  : FUNC
  * @tc.number: TurnOffMicIndicator_002
- * @tc.desc  : Test TurnOffMicIndicator interface.
+ * @tc.desc  : Test StopUsingMicrophone interface.
  */
-HWTEST(AudioProcessInServerUnitTest, TurnOffMicIndicator_002, TestSize.Level2)
+HWTEST(AudioProcessInServerUnitTest, StopUsingMicrophone_002, TestSize.Level2)
 {
     AudioProcessConfig configRet = InitProcessConfig();
     AudioService *releaseCallbackRet = AudioService::GetInstance();
@@ -1079,7 +1079,7 @@ HWTEST(AudioProcessInServerUnitTest, TurnOffMicIndicator_002, TestSize.Level2)
     CapturerState capturerState = CapturerState::CAPTURER_PREPARED;
     audioProcessInServerRet.isMicIndicatorOn_ = true;
 
-    bool ret = audioProcessInServerRet.TurnOffMicIndicator(capturerState);
+    bool ret = audioProcessInServerRet.StopUsingMicrophone(capturerState);
     EXPECT_TRUE(ret);
 }
 
