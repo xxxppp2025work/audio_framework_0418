@@ -401,7 +401,7 @@ bool AudioSession::IsRecommendToStopAudio(AudioStreamDeviceChangeReason changeRe
 {
     bool ret = false;
 
-    ((changeReason == AudioStreamDeviceChangeReason::OVERRODE) || (desc == nullptr)) {
+    if ((changeReason == AudioStreamDeviceChangeReason::OVERRODE) || (desc == nullptr)) {
         return ret;
     }
 
