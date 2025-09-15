@@ -141,8 +141,8 @@ public:
     int32_t StopSession();
     StreamStatus GetStreamInServerStatus() override;
 
-    bool TurnOnMicIndicator(CapturerState capturerState);
-    bool TurnOffMicIndicator(CapturerState capturerState);
+    bool StartUsingMicrophone(CapturerState capturerState);
+    bool StopUsingMicrophone(CapturerState capturerState);
 
     uint32_t GetSpanSizeInFrame() override;
     uint32_t GetByteSizePerFrame() override;

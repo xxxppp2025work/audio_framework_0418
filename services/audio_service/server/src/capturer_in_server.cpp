@@ -66,7 +66,7 @@ CapturerInServer::~CapturerInServer()
     }
     DumpFileUtil::CloseDumpFile(&dumpS2C_);
     if (needCheckBackground_) {
-        TurnOffMicIndicator(CAPTURER_INVALID);
+        StopUsingMicrophone(CAPTURER_INVALID);
     }
 }
 
@@ -504,7 +504,7 @@ bool CapturerInServer::CheckBGCapture()
     return res;
 }
 
-bool CapturerInServer::TurnOnMicIndicator(CapturerState capturerState)
+bool CapturerInServer::StartUsingMicrophone(CapturerState capturerState)
 {
     uint32_t tokenId = processConfig_.appInfo.appTokenId;
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyPermission(MICROPHONE_PERMISSION, tokenId),
@@ -533,7 +533,7 @@ bool CapturerInServer::TurnOnMicIndicator(CapturerState capturerState)
     return true;
 }
 
-bool CapturerInServer::TurnOffMicIndicator(CapturerState capturerState)
+bool CapturerInServer::StopUsingMicrophone(CapturerState capturerState)
 {
     uint32_t tokenId = processConfig_.appInfo.appTokenId;
     SwitchStreamInfo info = {
@@ -589,8 +589,8 @@ int32_t CapturerInServer::StartInner()
         needCheckBackground_ = true;
     }
     if (needCheckBackground_) {
-        CHECK_AND_RETURN_RET_LOG(TurnOnMicIndicator(CAPTURER_RUNNING), ERR_PERMISSION_DENIED,
-            "Turn on micIndicator failed or check backgroud capture failed for stream:%{public}d!", streamIndex_);
+        CHECK_AND_RETURN_RET_LOG(StartUsingMicrophone(CAPTURER_RUNNING), ERR_PERMISSION_DENIED,
+            "Start using microphone fail for stream:%{public}d!", streamIndex_);
     }
 
     if (processConfig_.capturerInfo.sourceType != SOURCE_TYPE_PLAYBACK_CAPTURE) {
@@ -630,7 +630,7 @@ int32_t CapturerInServer::Pause()
         return ERR_ILLEGAL_STATE;
     }
     if (needCheckBackground_) {
-        TurnOffMicIndicator(CAPTURER_PAUSED);
+        StopUsingMicrophone(CAPTURER_PAUSED);
     }
     if (CoreServiceHandler::GetInstance().ReloadCaptureSession(streamIndex_, SESSION_OPERATION_PAUSE) == SUCCESS) {
         AUDIO_INFO_LOG("ReloadCaptureSession success!");
@@ -709,7 +709,7 @@ int32_t CapturerInServer::Stop()
         capturerClock_->Stop();
     }
     if (needCheckBackground_) {
-        TurnOffMicIndicator(CAPTURER_STOPPED);
+        StopUsingMicrophone(CAPTURER_STOPPED);
     }
     if (CoreServiceHandler::GetInstance().ReloadCaptureSession(streamIndex_, SESSION_OPERATION_STOP) == SUCCESS) {
         AUDIO_INFO_LOG("ReloadCaptureSession success!");
@@ -778,7 +778,7 @@ int32_t CapturerInServer::Release(bool isSwitchStream)
     }
 #endif
     if (needCheckBackground_) {
-        TurnOffMicIndicator(CAPTURER_RELEASED);
+        StopUsingMicrophone(CAPTURER_RELEASED);
     }
     return SUCCESS;
 }

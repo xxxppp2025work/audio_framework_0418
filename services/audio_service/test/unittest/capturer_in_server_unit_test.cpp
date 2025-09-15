@@ -1183,7 +1183,7 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_036, TestSize.Level1
  * @tc.name  : Test CapturerInServer.
  * @tc.type  : FUNC
  * @tc.number: CapturerInServerUnitTest_037.
- * @tc.desc  : Test TurnOnMicIndicator interface.
+ * @tc.desc  : Test StartUsingMicrophone interface.
  */
 HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_037, TestSize.Level1)
 {
@@ -1192,13 +1192,13 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_037, TestSize.Level1
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
     ASSERT_TRUE(capturerInServer_ != nullptr);
 
-    CapturerState capturerState = CAPTURER_NEW;
+    CapturerState capturerState = CAPTURER_RUNNING;
     capturerInServer_->processConfig_.appInfo.appFullTokenId = (static_cast<uint64_t>(1) << 32);
-    auto ret = capturerInServer_->TurnOnMicIndicator(capturerState);
+    auto ret = capturerInServer_->StartUsingMicrophone(capturerState);
     EXPECT_EQ(ret, false);
 
     capturerInServer_->isMicIndicatorOn_ = true;
-    ret = capturerInServer_->TurnOnMicIndicator(capturerState);
+    ret = capturerInServer_->StartUsingMicrophone(capturerState);
     EXPECT_EQ(true, ret);
 }
 
@@ -1206,7 +1206,7 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_037, TestSize.Level1
  * @tc.name  : Test CapturerInServer.
  * @tc.type  : FUNC
  * @tc.number: CapturerInServerUnitTest_038.
- * @tc.desc  : Test TurnOffMicIndicator interface.
+ * @tc.desc  : Test StopUsingMicrophone interface.
  */
 HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_038, TestSize.Level1)
 {
@@ -1216,11 +1216,11 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_038, TestSize.Level1
     ASSERT_TRUE(capturerInServer_ != nullptr);
 
     CapturerState capturerState = CAPTURER_NEW;
-    auto ret = capturerInServer_->TurnOffMicIndicator(capturerState);
+    auto ret = capturerInServer_->StopUsingMicrophone(capturerState);
     EXPECT_EQ(ret, true);
 
     capturerInServer_->isMicIndicatorOn_ = true;
-    ret = capturerInServer_->TurnOffMicIndicator(capturerState);
+    ret = capturerInServer_->StopUsingMicrophone(capturerState);
     EXPECT_EQ(false, ret);
 }
 

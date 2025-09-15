@@ -713,5 +713,62 @@ HWTEST(AudioUtilsProUnitTest, SwitchStreamUtil_031, TestSize.Level1)
     auto ret = SwitchStreamUtil::InsertSwitchStreamRecord(info, targetState);
     EXPECT_EQ(ret, true);
 }
+
+/**
+ * @tc.name  : Test HandleSwitchInfoInRecord API
+ * @tc.type  : FUNC
+ * @tc.number: HandleSwitchInfoInRecord_032
+ * @tc.desc  : Test Insert switchStream when stream is not running
+ */
+HWTEST(AudioUtilsProUnitTest, SwitchStreamUtil_031, TestSize.Level1)
+{
+    SwitchStreamInfo info = {32, 1041, 0, 0, 0, CAPTURER_PREPARED};
+    SwitchState targetState = SwitchState::SWITCH_STATE_WAITING;
+
+    auto ret = SwitchStreamUtil::InsertSwitchStreamRecord(info, targetState);
+    EXPECT_EQ(ret, true);
+
+    ret = SwitchStreamUtil::IsSwitchStreamSwitching(info, SwitchState::SWITCH_STATE_CREATED);
+    EXPECT_EQ(ret, true);
+
+    ret = SwitchStreamUtil::UpdateSwitchStreamRecord(info2, SWITCH_STATE_CREATED);
+    EXPECT_EQ(ret, true);
+
+    info = {32, 1041, 0, 0, 0, CAPTURER_RUNNING};
+    ret = SwitchStreamUtil::IsSwitchStreamSwitching(info, SwitchState::SWITCH_STATE_STARTED);
+    EXPECT_EQ(ret, false);
+}
+
+/**
+ * @tc.name  : Test HandleSwitchInfoInRecord API
+ * @tc.type  : FUNC
+ * @tc.number: HandleSwitchInfoInRecord_033
+ * @tc.desc  : Test Insert switchStream when stream is not running
+ */
+HWTEST(AudioUtilsProUnitTest, SwitchStreamUtil_033, TestSize.Level1)
+{
+    SwitchStreamInfo info = {33, 1041, 0, 0, 0, CAPTURER_RUNNING};
+    SwitchState targetState = SwitchState::SWITCH_STATE_WAITING;
+
+    auto ret = SwitchStreamUtil::InsertSwitchStreamRecord(info, targetState);
+    EXPECT_EQ(ret, true);
+
+    ret = SwitchStreamUtil::IsSwitchStreamSwitching(info, SwitchState::SWITCH_STATE_CREATED);
+    EXPECT_EQ(ret, true);
+
+    ret = SwitchStreamUtil::UpdateSwitchStreamRecord(info, SwitchState::SWITCH_STATE_CREATED);
+    EXPECT_EQ(ret, true);
+
+    info = {33, 1041, 0, 0, 0, CAPTURER_RUNNING};
+    ret = SwitchStreamUtil::IsSwitchStreamSwitching(info, SwitchState::SWITCH_STATE_STARTED);
+    EXPECT_EQ(ret, true);
+
+    ret = SwitchStreamUtil::UpdateSwitchStreamRecord(info, SwitchState::SWITCH_STATE_STARTED);
+    EXPECT_EQ(ret, true);
+
+    ret = SwitchStreamUtil::IsSwitchStreamSwitching(info, SwitchState::SWITCH_STATE_STARTED);
+    EXPECT_EQ(ret, false);
+}
+
 } // namespace AudioStandard
 } // namespace OHOS

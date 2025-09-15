@@ -65,8 +65,8 @@ public:
     RestoreStatus RestoreSession(RestoreInfo restoreInfo);
     int32_t StopSession();
 
-    bool TurnOnMicIndicator(CapturerState capturerState);
-    bool TurnOffMicIndicator(CapturerState capturerState);
+    bool StartUsingMicrophone(CapturerState capturerState);
+    bool StopUsingMicrophone(CapturerState capturerState);
 
 private:
     bool CheckBGCapture();
