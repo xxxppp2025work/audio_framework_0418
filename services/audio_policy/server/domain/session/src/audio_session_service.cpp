@@ -534,7 +534,6 @@ void AudioSessionService::NotifyAppStateChange(const int32_t pid, bool isBackSta
 int32_t AudioSessionService::FillCurrentOutputDeviceChangedEvent(
     int32_t callerPid,
     AudioStreamDeviceChangeReason changeReason,
-    const std::shared_ptr<AudioDeviceDescriptor> descriptor,
     CurrentOutputDeviceChangedEvent &deviceChangedEvent)
 {
     std::lock_guard<std::mutex> lock(sessionServiceMutex_);
@@ -548,13 +547,13 @@ int32_t AudioSessionService::FillCurrentOutputDeviceChangedEvent(
         return ERROR;
     }
 
-    CHECK_AND_RETURN_RET((!session->second->IsSessionOutputDeviceChanged(deviceChangedEvent.devices[0]) ||
+    CHECK_AND_RETURN_RET((session->second->IsSessionOutputDeviceChanged(deviceChangedEvent.devices[0]) ||
         (changeReason == AudioStreamDeviceChangeReason::AUDIO_SESSION_ACTIVATE)), ERROR,
         "device of session %{public}d is not changed", callerPid);
 
     deviceChangedEvent.changeReason = changeReason;
-    deviceChangedEvent.recommendedAction = session->second->IsRecommendToStopAudio(changeReason, descriptor) ?
-        OutputDeviceChangeRecommendedAction::RECOMMEND_TO_STOP :
+    deviceChangedEvent.recommendedAction = session->second->IsRecommendToStopAudio(changeReason,
+        deviceChangedEvent.devices[0]) ? OutputDeviceChangeRecommendedAction::RECOMMEND_TO_STOP :
         OutputDeviceChangeRecommendedAction::RECOMMEND_TO_CONTINUE;
 
     return SUCCESS;
