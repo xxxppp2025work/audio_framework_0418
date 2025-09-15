@@ -130,6 +130,7 @@ int32_t AudioEndpointInner::SetVolume(AudioStreamType streamType, float volume)
     return SUCCESS;
 }
 
+
 MockCallbacks::MockCallbacks(uint32_t streamIndex) : streamIndex_(streamIndex)
 {
     AUDIO_INFO_LOG("DupStream %{public}u create MockCallbacks", streamIndex_);
