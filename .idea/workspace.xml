@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="ChangeListManager">
+    <list default="true" id="661abdea-014f-4352-9baa-ec5290776b67" name="Changes" comment="">
+      <change beforePath="$PROJECT_DIR$/.idea/.gitignore" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/modules.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/multimedia_audio_framework.iml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/vcs.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/test/BUILD.gn" beforeDir="false" afterPath="$PROJECT_DIR$/test/BUILD.gn" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/test/fuzztest/audiopolicy_fuzzer/audiodevicecommon_fuzzer/audio_device_common_fuzzer.cpp" beforeDir="false" afterPath="$PROJECT_DIR$/test/fuzztest/audiopolicy_fuzzer/audiodevicecommon_fuzzer/audio_device_common_fuzzer.cpp" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/test/fuzztest/audiopolicy_fuzzer/audiointerruptservice_fuzzer/audio_interrupt_service_fuzzer.cpp" beforeDir="false" afterPath="$PROJECT_DIR$/test/fuzztest/audiopolicy_fuzzer/audiointerruptservice_fuzzer/audio_interrupt_service_fuzzer.cpp" afterDir="false" />
+    </list>
+    <option name="SHOW_DIALOG" value="false" />
+    <option name="HIGHLIGHT_CONFLICTS" value="true" />
+    <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
+    <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="Git.Settings">
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
+  </component>
+  <component name="MarkdownSettingsMigration">
+    <option name="stateVersion" value="1" />
+  </component>
+  <component name="ProjectColorInfo"><![CDATA[{
+  "associatedIndex": 0
+}]]></component>
+  <component name="ProjectId" id="32jfeS1DS3nzO3NuH2QRfjd7Y4H" />
+  <component name="ProjectViewState">
+    <option name="hideEmptyMiddlePackages" value="true" />
+    <option name="showLibraryContents" value="true" />
+  </component>
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "RunOnceActivity.OpenProjectViewOnStart": "true",
+    "RunOnceActivity.ShowReadmeOnStart": "true"
+  }
+}]]></component>
+  <component name="RecentsManager">
+    <key name="MoveFile.RECENT_KEYS">
+      <recent name="C:\Users\86159\Desktop\multimedia_audio_framework\test\fuzztest\audiopolicy_fuzzer" />
+    </key>
+  </component>
+  <component name="SpellCheckerSettings" RuntimeDictionaries="0" Folders="0" CustomDictionaries="0" DefaultDictionary="application-level" UseSingleDictionary="true" transferred="true" />
+</project>
