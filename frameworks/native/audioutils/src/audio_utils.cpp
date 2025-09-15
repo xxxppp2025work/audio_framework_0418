@@ -597,18 +597,20 @@ bool SwitchStreamUtil::IsSwitchStreamSwitching(SwitchStreamInfo &info, SwitchSta
     auto iter = g_switchStreamRecordMap.find(info);
     CHECK_AND_RETURN_RET_LOG(iter != g_switchStreamRecordMap.end(), false,
         "can not find info for sessionId:%{public}u in switchStreamRecord", info.sessionId);
-    if (iter != g_switchStreamRecordMap.end() && targetState == SWITCH_STATE_CREATED &&
-        iter->second == SWITCH_STATE_WAITING && (info.nextState == CAPTURER_PREPARED)) {
+    if (targetState == SWITCH_STATE_CREATED && info.nextState == CAPTURER_PREPARED ||
+        (iter->second == SWITCH_STATE_WAITING || iter->second == SWITCH_STATE_CREATED)) {
         AUDIO_INFO_LOG("stream:%{public}u is recreating , need not check using mic in background !",
             info.sessionId);
         return true;
     }
-    if (iter != g_switchStreamRecordMap.end() && targetState == SWITCH_STATE_STARTED &&
-        iter->second == SWITCH_STATE_CREATED && (info.nextState == CAPTURER_RUNNING)) {
+    if (targetState == SWITCH_STATE_STARTED && iter->second == SWITCH_STATE_CREATED &&
+        (iter->first.nextState == CAPTURER_RUNNING)) {
         AUDIO_INFO_LOG("stream:%{public}u is restarting , need not check using mic in background !",
             info.sessionId);
         return true;
     }
+    AUDIO_WARNING_LOG("stream:%{public}u streamStateInMap:%{public}d switchState:%{public}d", info.sessionId
+        iter->first.nextState, iter->second == SWITCH_STATE_WAITING);
     return false;
 }
 
@@ -689,10 +691,11 @@ bool SwitchStreamUtil::UpdateSwitchStreamRecord(SwitchStreamInfo &info, SwitchSt
     }
     iter = g_switchStreamRecordMap.find(info);
     CHECK_AND_RETURN_RET_LOG(iter != g_switchStreamRecordMap.end(), false, "SwitchStream has been removed!");
-    if (iter->first.nextState == info.nextState) {
+    if ((iter->first.nextState == CAPTURER_PREPARED && iter->second == SWITCH_STATE_CREATED) ||
+        (iter->first.nextState == CAPTURER_RUNNING && iter->second == SWITCH_STATE_STARTED)) {
         g_switchStreamRecordMap[info] = SWITCH_STATE_FINISHED;
         g_switchStreamRecordMap.erase(info);
-        AUDIO_INFO_LOG("SwitchStream will finish!Remove Record for stream:%{public}u uid:%{public}d ",
+        AUDIO_INFO_LOG("switchStream:%{public}u finish!Remove Record for uid:%{public}d ",
             info.sessionId, info.appUid);
     }
 
