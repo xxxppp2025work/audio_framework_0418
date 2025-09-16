@@ -137,7 +137,7 @@ bool AudioSessionService::IsAudioSessionActivated(const int32_t callerPid)
     auto session = sessionMap_.find(callerPid);
     if (session == sessionMap_.end()) {
         // The audio session of the callerPid is not existed or has been released.
-        AUDIO_WARNING_LOG("The audio seesion of pid %{public}d is not found!", callerPid);
+        AUDIO_WARNING_LOG("The audio session of pid %{public}d is not found!", callerPid);
         return false;
     }
 
