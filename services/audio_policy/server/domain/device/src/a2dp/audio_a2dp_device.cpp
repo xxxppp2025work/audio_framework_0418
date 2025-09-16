@@ -24,6 +24,8 @@
 
 #include "audio_policy_utils.h"
 #include "audio_policy_service.h"
+#include "audio_volume_manager.h"
+#include "audio_safe_volume_notification.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -146,6 +148,8 @@ size_t AudioA2dpDevice::DelA2dpDevice(const std::string& device)
 {
     std::lock_guard<std::mutex> lock(a2dpDeviceMapMutex_);
     connectedA2dpDeviceMap_.erase(device);
+    AudioVolumeManager& manager = AudioVolumeManager::GetInstance();
+    manager.CancelSafeVolumeNotificationWhenA2dpDrop(INCREASE_VOLUME_NOTIFICATION_ID);
     return connectedA2dpDeviceMap_.size();
 }
 

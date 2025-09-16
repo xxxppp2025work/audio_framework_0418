@@ -732,6 +732,11 @@ void AudioVolumeManager::CancelSafeVolumeNotification(int32_t notificationId)
 #endif
 }
 
+void AudioVolumeManager::CancelSafeVolumeNotificationWhenA2dpDrop(int32_t notificationId)
+{
+    CancelSafeVolumeNotification(notificationId);
+}
+
 int32_t AudioVolumeManager::DealWithSafeVolume(const int32_t volumeLevel, bool isBtDevice)
 {
     if (isBtDevice) {
