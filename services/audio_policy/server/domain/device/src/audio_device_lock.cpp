@@ -65,10 +65,11 @@ void AudioDeviceLock::UpdateAppVolume(int32_t appUid, int32_t volume)
     streamCollector_.UpdateAppVolume(appUid, volume);
 }
 
-void AudioDeviceLock::OnDeviceInfoUpdated(AudioDeviceDescriptor &desc, const DeviceInfoUpdateCommand command)
+void AudioDeviceLock::OnDeviceInfoUpdated(
+    AudioDeviceDescriptor &desc, const DeviceInfoUpdateCommand command, bool exclude)
 {
     std::lock_guard<std::shared_mutex> deviceLock(deviceStatusUpdateSharedMutex_);
-    audioDeviceStatus_.OnDeviceInfoUpdated(desc, command);
+    audioDeviceStatus_.OnDeviceInfoUpdated(desc, command, exclude);
 }
 
 void AudioDeviceLock::OnDeviceStatusUpdated(DeviceType devType, bool isConnected, const std::string& macAddress,
@@ -80,7 +81,7 @@ void AudioDeviceLock::OnDeviceStatusUpdated(DeviceType devType, bool isConnected
     audioDeviceStatus_.OnDeviceStatusUpdated(devType, isConnected, macAddress, deviceName, streamInfo, role, hasPair);
 }
 
-void AudioDeviceLock::OnDeviceStatusUpdated(AudioDeviceDescriptor &updatedDesc, bool isConnected)
+void AudioDeviceLock::OnDeviceStatusUpdated(AudioDeviceDescriptor &updatedDesc, bool isConnected, bool exclude)
 {
     // Bluetooth device status updated
     Trace trace("KeyAction AudioDeviceLock::OnDeviceStatusUpdated");
@@ -109,7 +110,7 @@ void AudioDeviceLock::OnDeviceStatusUpdated(AudioDeviceDescriptor &updatedDesc, 
 #endif
     std::lock_guard<std::shared_mutex> deviceLock(deviceStatusUpdateSharedMutex_);
     audioDeviceStatus_.OnDeviceStatusUpdated(updatedDesc, devType,
-        macAddress, deviceName, isActualConnection, streamInfo, isConnected);
+        macAddress, deviceName, isActualConnection, streamInfo, isConnected, exclude);
 }
 
 void AudioDeviceLock::OnDeviceConfigurationChanged(DeviceType deviceType, const std::string &macAddress,

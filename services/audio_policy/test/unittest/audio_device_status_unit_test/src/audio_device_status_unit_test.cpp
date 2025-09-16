@@ -275,6 +275,8 @@ HWTEST_F(AudioDeviceStatusUnitTest, AudioDeviceStatus_007, TestSize.Level1)
     audioDeviceStatus.OnDeviceStatusUpdated(deviceDesc, devType, macAddress, deviceName, isActualConnected,
         streamInfo, isConnected);
     EXPECT_NE(audioDeviceStatus.audioA2dpOffloadManager_, nullptr);
+    bool exclude = audioDeviceStatus.CheckNeedExclude(false, deviceDesc);
+    EXPECT_EQ(exclude, false);
 }
 
 /**

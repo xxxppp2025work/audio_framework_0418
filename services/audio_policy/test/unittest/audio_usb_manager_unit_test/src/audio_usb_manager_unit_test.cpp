@@ -39,8 +39,9 @@ public:
     void OnServiceConnected(AudioServiceIndex serviceIndex) override {};
     void OnServiceDisconnected(AudioServiceIndex serviceIndex) override {};
     void OnForcedDeviceSelected(DeviceType devType, const std::string &macAddress) override {};
-    void OnDeviceStatusUpdated(AudioDeviceDescriptor &desc, bool isConnected) override {};
-    void OnDeviceInfoUpdated(AudioDeviceDescriptor &desc, const DeviceInfoUpdateCommand updateCommand) override {};
+    void OnDeviceStatusUpdated(AudioDeviceDescriptor &desc, bool isConnected, bool exclude = false) override {};
+    void OnDeviceInfoUpdated(AudioDeviceDescriptor &desc,
+        const DeviceInfoUpdateCommand updateCommand, bool exclude = false) override {};
 
     TestDeviceStatusObserver() = default;
     virtual ~TestDeviceStatusObserver() = default;

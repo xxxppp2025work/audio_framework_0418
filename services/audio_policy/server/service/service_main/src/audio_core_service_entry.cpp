@@ -169,11 +169,12 @@ void AudioCoreService::EventEntry::OnDeviceStatusUpdated(
     coreService_->OnDeviceStatusUpdated(devType, isConnected, macAddress, deviceName, streamInfo, role, hasPair);
 }
 
-void AudioCoreService::EventEntry::OnDeviceStatusUpdated(AudioDeviceDescriptor &updatedDesc, bool isConnected)
+void AudioCoreService::EventEntry::OnDeviceStatusUpdated(
+    AudioDeviceDescriptor &updatedDesc, bool isConnected, bool exclude)
 {
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
     AUDIO_INFO_LOG("withlock legacy devicechange for bt");
-    coreService_->OnDeviceStatusUpdated(updatedDesc, isConnected);
+    coreService_->OnDeviceStatusUpdated(updatedDesc, isConnected, exclude);
 }
 
 void AudioCoreService::EventEntry::OnDeviceStatusUpdated(DStatusInfo statusInfo, bool isStop)
@@ -318,13 +319,13 @@ std::shared_ptr<AudioDeviceDescriptor> AudioCoreService::EventEntry::GetActiveBl
 }
 
 void AudioCoreService::EventEntry::OnDeviceInfoUpdated(
-    AudioDeviceDescriptor &desc, const DeviceInfoUpdateCommand command)
+    AudioDeviceDescriptor &desc, const DeviceInfoUpdateCommand command, bool exclude)
 {
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
     AUDIO_WARNING_LOG("withlock mac[%{public}s] type[%{public}d] command: %{public}d category[%{public}d] " \
         "connectState[%{public}d] isEnable[%{public}d]", GetEncryptAddr(desc.macAddress_).c_str(),
         desc.deviceType_, command, desc.deviceCategory_, desc.connectState_, desc.isEnable_);
-    coreService_->OnDeviceInfoUpdated(desc, command);
+    coreService_->OnDeviceInfoUpdated(desc, command, exclude);
 }
 
 int32_t AudioCoreService::EventEntry::SetCallDeviceActive(
