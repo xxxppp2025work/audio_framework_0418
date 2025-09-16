@@ -607,7 +607,7 @@ bool SwitchStreamUtil::IsSwitchStreamSwitching(SwitchStreamInfo &info, SwitchSta
         AUDIO_INFO_LOG("stream:%{public}u is restarting", info.sessionId);
         return true;
     }
-    AUDIO_WARNING_LOG("stream:%{public}u streamStateInMap:%{public}d switchState:%{public}d", info.sessionId
+    AUDIO_WARNING_LOG("stream:%{public}u streamStateInMap:%{public}d switchState:%{public}d", info.sessionId,
         iter->first.nextState, iter->second == SWITCH_STATE_WAITING);
     return false;
 }
