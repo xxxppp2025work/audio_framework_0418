@@ -85,6 +85,14 @@ public:
     {
         return connectionState_;
     }
+    static void SetCause(int cause)
+    {
+        cause_.store(cause);
+    }
+    static int GetCause()
+    {
+        return cause_.load();
+    }
     static void SetCaptureConnectionState(int32_t state)
     {
         captureConnectionState_ = state;
@@ -102,6 +110,7 @@ private:
     static A2dpSource *a2dpInstance_;
     static std::shared_ptr<AudioA2dpListener> a2dpListener_;
     static int connectionState_;
+    static std::atomic<int> cause_;
     static int32_t captureConnectionState_;
     static BluetoothRemoteDevice activeA2dpDevice_;
     static std::vector<std::shared_ptr<AudioA2dpPlayingStateChangedListener>> a2dpPlayingStateChangedListeners_;
