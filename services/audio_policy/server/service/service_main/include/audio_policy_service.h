@@ -125,7 +125,7 @@ public:
     void OnDeviceStatusUpdated(DeviceType devType, bool isConnected,
         const std::string &macAddress, const std::string &deviceName,
         const AudioStreamInfo &streamInfo, DeviceRole role = DEVICE_ROLE_NONE, bool hasPair = false);
-    void OnDeviceStatusUpdated(AudioDeviceDescriptor &desc, bool isConnected);
+    void OnDeviceStatusUpdated(AudioDeviceDescriptor &desc, bool isConnected, bool exclude = false);
 
     void OnPnpDeviceStatusUpdated(AudioDeviceDescriptor &desc, bool isConnected);
 
@@ -209,7 +209,7 @@ public:
 
     DistributedRoutingInfo GetDistributedRoutingRoleInfo();
 
-    void OnDeviceInfoUpdated(AudioDeviceDescriptor &desc, const DeviceInfoUpdateCommand command);
+    void OnDeviceInfoUpdated(AudioDeviceDescriptor &desc, const DeviceInfoUpdateCommand command, bool exclude = false);
 
     void UpdateA2dpOffloadFlagBySpatialService(
         const std::string& macAddress, std::unordered_map<uint32_t, bool> &sessionIDToSpatializationEnableMap);

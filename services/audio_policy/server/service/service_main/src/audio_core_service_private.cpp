@@ -1149,7 +1149,7 @@ void AudioCoreService::OnDeviceStatusUpdated(DeviceType devType, bool isConnecte
     audioDeviceStatus_.OnDeviceStatusUpdated(devType, isConnected, macAddress, deviceName, streamInfo, role, hasPair);
 }
 
-void AudioCoreService::OnDeviceStatusUpdated(AudioDeviceDescriptor &updatedDesc, bool isConnected)
+void AudioCoreService::OnDeviceStatusUpdated(AudioDeviceDescriptor &updatedDesc, bool isConnected, bool exclude)
 {
     // Bluetooth device status updated
     DeviceType devType = updatedDesc.deviceType_;
@@ -1180,7 +1180,7 @@ void AudioCoreService::OnDeviceStatusUpdated(AudioDeviceDescriptor &updatedDesc,
     }
 #endif
     audioDeviceStatus_.OnDeviceStatusUpdated(updatedDesc, devType,
-        macAddress, deviceName, isActualConnection, streamInfo, isConnected);
+        macAddress, deviceName, isActualConnection, streamInfo, isConnected, exclude);
 }
 
 void AudioCoreService::OnDeviceStatusUpdated(DStatusInfo statusInfo, bool isStop)

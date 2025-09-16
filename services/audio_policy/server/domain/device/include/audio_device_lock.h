@@ -73,14 +73,14 @@ public:
     void OnDeviceStatusUpdated(DeviceType devType, bool isConnected,
         const std::string &macAddress, const std::string &deviceName,
         const AudioStreamInfo &streamInfo, DeviceRole role = DEVICE_ROLE_NONE, bool hasPair = false);
-    void OnDeviceStatusUpdated(AudioDeviceDescriptor &desc, bool isConnected);
+    void OnDeviceStatusUpdated(AudioDeviceDescriptor &desc, bool isConnected, bool exclude = false);
     void OnDeviceStatusUpdated(DStatusInfo statusInfo, bool isStop = false);
     void OnPnpDeviceStatusUpdated(AudioDeviceDescriptor &desc, bool isConnected);
     void OnDeviceConfigurationChanged(DeviceType deviceType,
         const std::string &macAddress, const std::string &deviceName,
         const AudioStreamInfo &streamInfo);
     void OnForcedDeviceSelected(DeviceType devType, const std::string &macAddress);
-    void OnDeviceInfoUpdated(AudioDeviceDescriptor &desc, const DeviceInfoUpdateCommand command);
+    void OnDeviceInfoUpdated(AudioDeviceDescriptor &desc, const DeviceInfoUpdateCommand command, bool exclude = false);
     void UpdateAppVolume(int32_t appUid, int32_t volume);
     /*****IDeviceStatusObserver*****/
 private:

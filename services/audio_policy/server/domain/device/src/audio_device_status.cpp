@@ -34,6 +34,7 @@
 #include "audio_utils_c.h"
 #include "sle_audio_device_manager.h"
 #include "audio_zone_service.h"
+#include "parameters.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -70,6 +71,16 @@ static std::string GetField(const std::string &src, const char* field, const cha
     pos += str.length();
     auto end = src.find(sep, pos);
     return end == std::string::npos ? src.substr(pos) : src.substr(pos, end - pos);
+}
+
+const string &GetProductType()
+{
+    static std::string value;
+    if (value.empty()) {
+        value = system::GetParameter("const.product.devicetype", "unknown");
+    }
+    AUDIO_INFO_LOG("Product type is: %{public}s", value.c_str());
+    return value;
 }
 
 static void GetDPModuleInfo(AudioModuleInfo &moduleInfo, string deviceInfo)
@@ -794,6 +805,18 @@ bool AudioDeviceStatus::IsConfigurationUpdated(DeviceType deviceType, const Audi
     return false;
 }
 
+bool AudioDeviceStatus::CheckNeedExclude(bool exclude, const AudioDeviceDescriptor &desc)
+{
+    bool result{false};
+    if (exclude && GetProductType() == "tv") {
+        vector<shared_ptr<AudioDeviceDescriptor>> descs{make_shared<AudioDeviceDescriptor>(desc)};
+        AudioCoreService::GetCoreService()->ExcludeOutputDevices(MEDIA_OUTPUT_DEVICES, descs);
+        result = true;
+    }
+    AUDIO_INFO_LOG("CheckNeedExclude result=%{public}d", result);
+    return result;
+}
+
 DeviceType AudioDeviceStatus::GetDeviceTypeFromPin(AudioPin hdiPin)
 {
     AUDIO_INFO_LOG("Pin: %{public}d", hdiPin);
@@ -1157,10 +1180,10 @@ void AudioDeviceStatus::OnForcedDeviceSelected(DeviceType devType, const std::st
 
 void AudioDeviceStatus::OnDeviceStatusUpdated(AudioDeviceDescriptor &updatedDesc, DeviceType devType,
     std::string macAddress, std::string deviceName, bool isActualConnection, AudioStreamInfo streamInfo,
-    bool isConnected)
+    bool isConnected, bool exclude)
 {
-    HILOG_COMM_INFO("[ADeviceEvent] bt device[%{public}d] mac[%{public}s] connect[%{public}d]",
-        devType, GetEncryptStr(macAddress).c_str(), isConnected);
+    HILOG_COMM_INFO("[ADeviceEvent] bt device[%{public}d] mac[%{public}s] connect[%{public}d] exclude[%{public}d]",
+        devType, GetEncryptStr(macAddress).c_str(), isConnected, exclude);
 
     auto devDesc = make_shared<AudioDeviceDescriptor>(updatedDesc);
     if (!isActualConnection && audioDeviceManager_.IsConnectedDevices(devDesc)) {
@@ -1184,7 +1207,7 @@ void AudioDeviceStatus::OnDeviceStatusUpdated(AudioDeviceDescriptor &updatedDesc
     TriggerDeviceChangedCallback(descForCb, isConnected);
     TriggerAvailableDeviceChangedCallback(descForCb, isConnected);
 
-    if (!isActualConnection) {
+    if (!isActualConnection || CheckNeedExclude(exclude, updatedDesc)) {
         return;
     }
     // fetch input&output device
@@ -1237,12 +1260,13 @@ void AudioDeviceStatus::CheckAndActiveHfpDevice(AudioDeviceDescriptor &desc)
 }
 #endif
 
-void AudioDeviceStatus::OnDeviceInfoUpdated(AudioDeviceDescriptor &desc, const DeviceInfoUpdateCommand command)
+void AudioDeviceStatus::OnDeviceInfoUpdated(
+    AudioDeviceDescriptor &desc, const DeviceInfoUpdateCommand command, bool exclude)
 {
     AUDIO_WARNING_LOG("[ADeviceEvent] bt [%{public}s] type[%{public}d] command: %{public}d category[%{public}d] " \
-        "connectState[%{public}d] isEnable[%{public}d] deviceUsage[%{public}d]",
+        "connectState[%{public}d] isEnable[%{public}d] deviceUsage[%{public}d] exclude[%{public}d]",
         GetEncryptAddr(desc.macAddress_).c_str(), desc.deviceType_, command, desc.deviceCategory_,
-        desc.connectState_, desc.isEnable_, desc.deviceUsage_);
+        desc.connectState_, desc.isEnable_, desc.deviceUsage_, exclude);
     std::string portNeedClose = "";
     uint32_t oldPaIndex = OPEN_PORT_FAILURE;
     if (command == ENABLE_UPDATE && desc.isEnable_ == true) {
@@ -1273,7 +1297,7 @@ void AudioDeviceStatus::OnDeviceInfoUpdated(AudioDeviceDescriptor &desc, const D
     std::shared_ptr<AudioDeviceDescriptor> audioDescriptor = std::make_shared<AudioDeviceDescriptor>(desc);
     reason = audioDeviceManager_.UpdateDevicesListInfo(audioDescriptor, command);
     CheckForA2dpSuspend(desc);
-
+    CHECK_AND_RETURN(!CheckNeedExclude(exclude, desc));
     OnPreferredStateUpdated(desc, command, reason);
     AudioCoreService::GetCoreService()->FetchOutputDeviceAndRoute("OnDeviceInfoUpdated", reason);
     AudioCoreService::GetCoreService()->FetchInputDeviceAndRoute("OnDeviceInfoUpdated", reason);
