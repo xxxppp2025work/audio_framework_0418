@@ -344,10 +344,11 @@ int32_t AudioA2dpManager::Connect(const std::string &macAddress)
 
 void AudioA2dpListener::OnConnectionStateChanged(const BluetoothRemoteDevice &device, int state, int cause)
 {
-    AUDIO_WARNING_LOG("state: %{public}d, macAddress: %{public}s", state,
-        GetEncryptAddr(device.GetDeviceAddr()).c_str());
+    AUDIO_WARNING_LOG("state: %{public}d, macAddress: %{public}s, cause: %{public}d",
+        state, GetEncryptAddr(device.GetDeviceAddr()).c_str(), cause);
     // Record connection state and device for hdi start time to check
     AudioA2dpManager::SetConnectionState(state);
+    MediaBluetoothDeviceManager::SetCause(cause);
     if (state == static_cast<int>(BTConnectState::CONNECTING)) {
         MediaBluetoothDeviceManager::SetMediaStack(device, BluetoothDeviceAction::CONNECTING_ACTION);
     }

@@ -34,6 +34,7 @@ const int DEFAULT_MAJOR_MINOR_CLASS = -1;
 const int A2DP_DEFAULT_SELECTION = -1;
 const int HFP_DEFAULT_SELECTION = -1;
 const int USER_SELECTION = 1;
+constexpr int BT_CAUSE_CHANGE_DEVICE = 1001;
 const std::map<std::pair<int, int>, DeviceCategory> bluetoothDeviceCategoryMap_ = {
     {std::make_pair(BluetoothDevice::MAJOR_AUDIO_VIDEO, BluetoothDevice::AUDIO_VIDEO_HEADPHONES), BT_HEADPHONE},
     {std::make_pair(BluetoothDevice::MAJOR_AUDIO_VIDEO, BluetoothDevice::AUDIO_VIDEO_WEARABLE_HEADSET), BT_HEADPHONE},
@@ -43,6 +44,7 @@ const std::map<std::pair<int, int>, DeviceCategory> bluetoothDeviceCategoryMap_ 
     {std::make_pair(BluetoothDevice::MAJOR_WEARABLE, BluetoothDevice::WEARABLE_GLASSES), BT_GLASSES},
     {std::make_pair(BluetoothDevice::MAJOR_WEARABLE, BluetoothDevice::WEARABLE_WRIST_WATCH), BT_WATCH},
 };
+static std::atomic<int> g_cause{0};
 IDeviceStatusObserver *g_deviceObserver = nullptr;
 std::mutex g_observerLock;
 std::mutex g_a2dpDeviceLock;
@@ -127,6 +129,15 @@ bool IsBTWearDetectionEnable(const BluetoothRemoteDevice &device)
     return (wearEnabledAbility == WEAR_ENABLED && isWearSupported);
 }
 
+static bool NeedExclude(bool isConnected)
+{
+    int cause = g_cause.load();
+    bool result = isConnected && cause != BT_CAUSE_CHANGE_DEVICE;
+    AUDIO_INFO_LOG("Check need exclude. isConnected=%{public}d, cause=%{public}d, result=%{public}d",
+        isConnected, cause, result);
+    return result;
+}
+
 DeviceCategory GetDeviceCategory(const BluetoothRemoteDevice &device)
 {
     int cod = DEFAULT_COD;
@@ -189,6 +200,11 @@ void MediaBluetoothDeviceManager::SetMediaStack(const BluetoothRemoteDevice &dev
             AUDIO_ERR_LOG("SetMediaStack failed due to the unknow action: %{public}d", action);
             break;
     }
+}
+
+void MediaBluetoothDeviceManager::SetCause(int cause)
+{
+    g_cause.store(cause);
 }
 
 void MediaBluetoothDeviceManager::HandleConnectingDevice(const BluetoothRemoteDevice &device)
@@ -281,7 +297,7 @@ void MediaBluetoothDeviceManager::HandleWearDevice(const BluetoothRemoteDevice &
     desc.deviceCategory_ = BT_HEADPHONE;
     std::lock_guard<std::mutex> observerLock(g_observerLock);
     if (g_deviceObserver != nullptr) {
-        g_deviceObserver->OnDeviceInfoUpdated(desc, DeviceInfoUpdateCommand::CATEGORY_UPDATE);
+        g_deviceObserver->OnDeviceInfoUpdated(desc, DeviceInfoUpdateCommand::CATEGORY_UPDATE, NeedExclude(true));
     }
 }
 
@@ -461,7 +477,7 @@ void MediaBluetoothDeviceManager::NotifyToUpdateAudioDevice(const BluetoothRemot
     std::lock_guard<std::mutex> observerLock(g_observerLock);
     CHECK_AND_RETURN_LOG(g_deviceObserver != nullptr, "NotifyToUpdateAudioDevice, device observer is null");
     bool isConnected = deviceStatus == DeviceStatus::ADD;
-    g_deviceObserver->OnDeviceStatusUpdated(desc, isConnected);
+    g_deviceObserver->OnDeviceStatusUpdated(desc, isConnected, NeedExclude(isConnected));
 }
 
 void MediaBluetoothDeviceManager::HandleUpdateDeviceCategory(const BluetoothRemoteDevice &device)

@@ -38,6 +38,7 @@ public:
     MediaBluetoothDeviceManager() = default;
     virtual ~MediaBluetoothDeviceManager() = default;
     static void SetMediaStack(const BluetoothRemoteDevice &device, int action);
+    static void SetCause(int cause);
     static void HandleConnectingDevice(const BluetoothRemoteDevice &device);
     static void HandleConnectDevice(const BluetoothRemoteDevice &device);
     static void HandleDisconnectDevice(const BluetoothRemoteDevice &device);
