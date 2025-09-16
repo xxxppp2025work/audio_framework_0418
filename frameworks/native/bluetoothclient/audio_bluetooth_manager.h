@@ -76,6 +76,8 @@ public:
         std::shared_ptr<AudioA2dpPlayingStateChangedListener> listener);
     static void OnA2dpPlayingStateChanged(const std::string &deviceAddress, int32_t playingState);
     static int32_t Connect(const std::string &macAddress);
+    static int GetCause();
+    static void SetCause(int cause);
 
     static void SetConnectionState(int state)
     {

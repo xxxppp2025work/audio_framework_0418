@@ -52,6 +52,7 @@ std::vector<std::shared_ptr<AudioA2dpPlayingStateChangedListener>> AudioA2dpMana
 std::mutex g_activehfpDeviceLock;
 std::mutex g_a2dpPlayingStateChangedLock;
 static const int32_t BT_SET_ACTIVE_DEVICE_TIMEOUT = 8; //BtService SetActiveDevice 8s timeout
+static std::atomic<int> g_cause{0};
 
 static bool GetAudioStreamInfo(A2dpCodecInfo codecInfo, AudioStreamInfo &audioStreamInfo)
 {
@@ -342,12 +343,23 @@ int32_t AudioA2dpManager::Connect(const std::string &macAddress)
     return SUCCESS;
 }
 
+int AudioA2dpManager::GetCause()
+{
+    return g_cause.load();
+}
+
+void AudioA2dpManager::SetCause(int cause)
+{
+    g_cause.store(cause);
+}
+
 void AudioA2dpListener::OnConnectionStateChanged(const BluetoothRemoteDevice &device, int state, int cause)
 {
-    AUDIO_WARNING_LOG("state: %{public}d, macAddress: %{public}s", state,
-        GetEncryptAddr(device.GetDeviceAddr()).c_str());
+    AUDIO_WARNING_LOG("state: %{public}d, macAddress: %{public}s, cause: %{public}d",
+        state, GetEncryptAddr(device.GetDeviceAddr()).c_str(), cause);
     // Record connection state and device for hdi start time to check
     AudioA2dpManager::SetConnectionState(state);
+    AudioA2dpManager::SetCause(cause);
     if (state == static_cast<int>(BTConnectState::CONNECTING)) {
         MediaBluetoothDeviceManager::SetMediaStack(device, BluetoothDeviceAction::CONNECTING_ACTION);
     }

@@ -357,9 +357,9 @@ void AudioPolicyService::OnDeviceStatusUpdated(DeviceType devType, bool isConnec
     audioDeviceLock_.OnDeviceStatusUpdated(devType, isConnected, macAddress, deviceName, streamInfo, role, hasPair);
 }
 
-void AudioPolicyService::OnDeviceStatusUpdated(AudioDeviceDescriptor &updatedDesc, bool isConnected)
+void AudioPolicyService::OnDeviceStatusUpdated(AudioDeviceDescriptor &updatedDesc, bool isConnected, bool exclude)
 {
-    audioDeviceLock_.OnDeviceStatusUpdated(updatedDesc, isConnected);
+    audioDeviceLock_.OnDeviceStatusUpdated(updatedDesc, isConnected, exclude);
 }
 
 void AudioPolicyService::UpdateA2dpOffloadFlagBySpatialService(
@@ -866,9 +866,10 @@ int32_t AudioPolicyService::GetAndSaveClientType(uint32_t uid, const std::string
     return SUCCESS;
 }
 
-void AudioPolicyService::OnDeviceInfoUpdated(AudioDeviceDescriptor &desc, const DeviceInfoUpdateCommand command)
+void AudioPolicyService::OnDeviceInfoUpdated(
+    AudioDeviceDescriptor &desc, const DeviceInfoUpdateCommand command, bool exclude)
 {
-    audioDeviceLock_.OnDeviceInfoUpdated(desc, command);
+    audioDeviceLock_.OnDeviceInfoUpdated(desc, command, exclude);
 }
 
 void AudioPolicyService::NotifyAccountsChanged(const int &id)

@@ -278,6 +278,8 @@ void OnDeviceStatusUpdatedFuzzTest()
     statusInfo.macAddress = "00:11:22:33:44:55";
     AudioDeviceStatus& audioDeviceStatus = AudioDeviceStatus::GetInstance();
     audioDeviceStatus.OnDeviceStatusUpdated(statusInfo, GetData<uint32_t>() % NUM_2);
+    AudioDeviceDescriptor desc;
+    audioDeviceStatus.CheckNeedExclude(true, desc);
 }
 
 void HandleDistributedDeviceUpdateFuzzTest()

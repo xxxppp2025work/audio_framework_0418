@@ -34,8 +34,9 @@ public:
     virtual void OnServiceConnected(AudioServiceIndex serviceIndex) = 0;
     virtual void OnServiceDisconnected(AudioServiceIndex serviceIndex) = 0;
     virtual void OnForcedDeviceSelected(DeviceType devType, const std::string &macAddress) = 0;
-    virtual void OnDeviceStatusUpdated(AudioDeviceDescriptor &desc, bool isConnected) = 0;
-    virtual void OnDeviceInfoUpdated(AudioDeviceDescriptor &desc, const DeviceInfoUpdateCommand updateCommand) = 0;
+    virtual void OnDeviceStatusUpdated(AudioDeviceDescriptor &desc, bool isConnected, bool exclude = false) = 0;
+    virtual void OnDeviceInfoUpdated(AudioDeviceDescriptor &desc,
+        const DeviceInfoUpdateCommand updateCommand, bool exclude = false) = 0;
 };
 } // namespace AudioStandard
 } // namespace OHOS
