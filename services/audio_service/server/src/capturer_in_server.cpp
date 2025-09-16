@@ -475,6 +475,8 @@ bool CapturerInServer::CheckBGCapture()
 bool CapturerInServer::TurnOnMicIndicator(CapturerState capturerState)
 {
     uint32_t tokenId = processConfig_.appInfo.appTokenId;
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyPermission(MICROPHONE_PERMISSION, tokenId),
+        false, "no mic permission");
     SwitchStreamInfo info = {
         streamIndex_,
         processConfig_.callerUid,

@@ -99,28 +99,6 @@ AudioProcessInServer::~AudioProcessInServer()
     AudioStreamMonitor::GetInstance().DeleteCheckForMonitor(processConfig_.originalSessionId);
 }
 
-static CapturerState HandleStreamStatusToCapturerState(const StreamStatus &status)
-{
-    switch (status) {
-        case STREAM_IDEL:
-        case STREAM_STAND_BY:
-            return CAPTURER_PREPARED;
-        case STREAM_STARTING:
-        case STREAM_RUNNING:
-            return CAPTURER_RUNNING;
-        case STREAM_PAUSING:
-        case STREAM_PAUSED:
-            return CAPTURER_PAUSED;
-        case STREAM_STOPPING:
-        case STREAM_STOPPED:
-            return CAPTURER_STOPPED;
-        case STREAM_RELEASED:
-            return CAPTURER_RELEASED;
-        default:
-            return CAPTURER_INVALID;
-    }
-}
-
 int32_t AudioProcessInServer::GetSessionId(uint32_t &sessionId)
 {
     sessionId = sessionId_;
@@ -224,6 +202,8 @@ bool AudioProcessInServer::CheckBGCapturer()
 bool AudioProcessInServer::TurnOnMicIndicator(CapturerState capturerState)
 {
     uint32_t tokenId = processConfig_.appInfo.appTokenId;
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyPermission(MICROPHONE_PERMISSION, tokenId),
+        false, "no mic permission");
     SwitchStreamInfo info = {
         sessionId_,
         processConfig_.callerUid,
@@ -233,6 +213,7 @@ bool AudioProcessInServer::TurnOnMicIndicator(CapturerState capturerState)
         capturerState,
     };
     if (!SwitchStreamUtil::IsSwitchStreamSwitching(info, SWITCH_STATE_STARTED)) {
+        CHECK_AND_RETURN_RET_LOG(CheckBGCapturer(), false, "Verify failed");
     }
     SwitchStreamUtil::UpdateSwitchStreamRecord(info, SWITCH_STATE_STARTED);
 

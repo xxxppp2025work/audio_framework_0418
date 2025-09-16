@@ -596,17 +596,15 @@ bool SwitchStreamUtil::IsSwitchStreamSwitching(SwitchStreamInfo &info, SwitchSta
     std::lock_guard<std::mutex> lock(g_switchMapMutex);
     auto iter = g_switchStreamRecordMap.find(info);
     CHECK_AND_RETURN_RET_LOG(iter != g_switchStreamRecordMap.end(), false,
-        "can not find info for sessionId:%{public}u in switchStreamRecord", info.sessionId);
-    if (targetState == SWITCH_STATE_CREATED && info.nextState == CAPTURER_PREPARED ||
+        "can not find sessionId:%{public}u", info.sessionId);
+    if ((targetState == SWITCH_STATE_CREATED && info.nextState == CAPTURER_PREPARED ) ||
         (iter->second == SWITCH_STATE_WAITING || iter->second == SWITCH_STATE_CREATED)) {
-        AUDIO_INFO_LOG("stream:%{public}u is recreating , need not check using mic in background !",
-            info.sessionId);
+        AUDIO_INFO_LOG("stream:%{public}u is recreating ", info.sessionId);
         return true;
     }
     if (targetState == SWITCH_STATE_STARTED && iter->second == SWITCH_STATE_CREATED &&
         (iter->first.nextState == CAPTURER_RUNNING)) {
-        AUDIO_INFO_LOG("stream:%{public}u is restarting , need not check using mic in background !",
-            info.sessionId);
+        AUDIO_INFO_LOG("stream:%{public}u is restarting", info.sessionId);
         return true;
     }
     AUDIO_WARNING_LOG("stream:%{public}u streamStateInMap:%{public}d switchState:%{public}d", info.sessionId
@@ -617,15 +615,14 @@ bool SwitchStreamUtil::IsSwitchStreamSwitching(SwitchStreamInfo &info, SwitchSta
 bool SwitchStreamUtil::InsertSwitchStreamRecord(SwitchStreamInfo &info, SwitchState targetState)
 {
     if (RECORD_ALLOW_BACKGROUND_LIST.count(info.callerUid)) {
-        AUDIO_INFO_LOG("internal sa(%{public}d) user directly recording, "
-            "need not insert into SwitchStreamRecord", info.callerUid);
+        AUDIO_INFO_LOG("internal sa(%{public}d) user directly recording", info.callerUid);
         return true;
     }
     auto ret = g_switchStreamRecordMap.insert(std::make_pair(info, targetState));
     CHECK_AND_RETURN_RET_LOG(ret.second, false, "Insert stream:%{public}u switchState:%{public}d "
         "into switchStreamRecord failed", info.sessionId, targetState);
-    AUDIO_INFO_LOG("Insert stream:%{public}u switchState:%{public}d uid:%{public}d CapturerState:%{public}d"
-        "into switchStreamRecord success", info.sessionId, targetState, info.appUid, info.nextState);
+    AUDIO_INFO_LOG("Insert stream:%{public}u switchState:%{public}d uid:%{public}d CapturerState:%{public}d",
+        info.sessionId, targetState, info.appUid, info.nextState);
     return true;
 }
 
@@ -672,9 +669,9 @@ bool SwitchStreamUtil::UpdateSwitchStreamRecord(SwitchStreamInfo &info, SwitchSt
     switch (targetState) {
         case SWITCH_STATE_WAITING:
             CHECK_AND_RETURN_RET_LOG(SwitchStreamUtil::RemoveSwitchStreamRecord(info, targetState),
-                false, "Remove error record for switchStream:%{public}u failed!", iter->first.sessionId);
+                false, "Remove error record for Stream:%{public}u failed!", iter->first.sessionId);
             CHECK_AND_RETURN_RET_LOG(SwitchStreamUtil::InsertSwitchStreamRecord(info, targetState),
-                false, "Retry insert switchStream into record failed!");
+                false, "Retry insert Stream into record failed!");
             return true;
         case SWITCH_STATE_CREATED:
             CHECK_AND_RETURN_RET_LOG(HandleCreatedSwitchInfoInRecord(info, targetState), false,
