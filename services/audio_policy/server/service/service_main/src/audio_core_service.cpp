@@ -807,9 +807,10 @@ std::shared_ptr<AudioDeviceDescriptor> AudioCoreService::GetActiveBluetoothDevic
     return res;
 }
 
-void AudioCoreService::OnDeviceInfoUpdated(AudioDeviceDescriptor &desc, const DeviceInfoUpdateCommand command)
+void AudioCoreService::OnDeviceInfoUpdated(
+    AudioDeviceDescriptor &desc, const DeviceInfoUpdateCommand command, bool exclude)
 {
-    audioDeviceStatus_.OnDeviceInfoUpdated(desc, command);
+    audioDeviceStatus_.OnDeviceInfoUpdated(desc, command, exclude);
 }
 
 uint32_t AudioCoreService::GetPaIndexByPortName(const std::string &portName)

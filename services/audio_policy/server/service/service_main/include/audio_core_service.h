@@ -100,11 +100,12 @@ public:
         int32_t LoadSplitModule(const std::string &splitArgs, const std::string &networkId);
 
         // IDeviceStatusObserver
-        void OnDeviceInfoUpdated(AudioDeviceDescriptor &desc, const DeviceInfoUpdateCommand command) override;
+        void OnDeviceInfoUpdated(AudioDeviceDescriptor &desc,
+            const DeviceInfoUpdateCommand command, bool exclude = false) override;
         void OnDeviceStatusUpdated(DeviceType devType, bool isConnected,
             const std::string &macAddress, const std::string &deviceName,
             const AudioStreamInfo &streamInfo, DeviceRole role = DEVICE_ROLE_NONE, bool hasPair = false) override;
-        void OnDeviceStatusUpdated(AudioDeviceDescriptor &desc, bool isConnected) override;
+        void OnDeviceStatusUpdated(AudioDeviceDescriptor &desc, bool isConnected, bool exclude = false) override;
         void OnDeviceStatusUpdated(DStatusInfo statusInfo, bool isStop = false) override;
         void OnMicrophoneBlockedUpdate(DeviceType devType, DeviceBlockStatus status) override;
         void OnPnpDeviceStatusUpdated(AudioDeviceDescriptor &desc, bool isConnected) override;
@@ -222,11 +223,11 @@ private:
     int32_t LoadSplitModule(const std::string &splitArgs, const std::string &networkId);
 
     // IDeviceStatusObserver from EventEntry
-    void OnDeviceInfoUpdated(AudioDeviceDescriptor &desc, const DeviceInfoUpdateCommand command);
+    void OnDeviceInfoUpdated(AudioDeviceDescriptor &desc, const DeviceInfoUpdateCommand command, bool exclude = false);
     void OnDeviceStatusUpdated(DeviceType devType, bool isConnected,
         const std::string &macAddress, const std::string &deviceName,
         const AudioStreamInfo &streamInfo, DeviceRole role = DEVICE_ROLE_NONE, bool hasPair = false);
-    void OnDeviceStatusUpdated(AudioDeviceDescriptor &desc, bool isConnected);
+    void OnDeviceStatusUpdated(AudioDeviceDescriptor &desc, bool isConnected, bool exclude = false);
     void OnDeviceStatusUpdated(DStatusInfo statusInfo, bool isStop = false);
     void OnMicrophoneBlockedUpdate(DeviceType devType, DeviceBlockStatus status);
     void OnPnpDeviceStatusUpdated(AudioDeviceDescriptor &desc, bool isConnected);
