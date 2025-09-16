@@ -440,7 +440,9 @@ bool AudioSession::IsBackGroundApp(void)
     OHOS::AppExecFwk::RunningProcessInfo infos;
     uint8_t state = 0;
 
-    appManager.GetRunningProcessInfoByPid(callerPid_, infos);
+    int32_t ret = appManager.GetRunningProcessInfoByPid(callerPid_, infos);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, false, "get running process info by pid failed");
+
     state = static_cast<uint8_t>(infos.state_);
     if (state == 0) {
         AUDIO_WARNING_LOG("Get app foreground and background state failed, callerPid_=%{public}d", callerPid_);

@@ -538,7 +538,7 @@ int32_t AudioSessionService::FillCurrentOutputDeviceChangedEvent(
 {
     std::lock_guard<std::mutex> lock(sessionServiceMutex_);
     auto session = sessionMap_.find(callerPid);
-    if ((session == sessionMap_.end()) || (session->second == nullptr)) {
+    if (session == sessionMap_.end()) {
         return ERROR;
     }
 
