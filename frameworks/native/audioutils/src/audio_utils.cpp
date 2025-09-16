@@ -597,7 +597,7 @@ bool SwitchStreamUtil::IsSwitchStreamSwitching(SwitchStreamInfo &info, SwitchSta
     auto iter = g_switchStreamRecordMap.find(info);
     CHECK_AND_RETURN_RET_LOG(iter != g_switchStreamRecordMap.end(), false,
         "can not find sessionId:%{public}u", info.sessionId);
-    if ((targetState == SWITCH_STATE_CREATED && info.nextState == CAPTURER_PREPARED ) ||
+    if ((targetState == SWITCH_STATE_CREATED && info.nextState == CAPTURER_PREPARED) ||
         (iter->second == SWITCH_STATE_WAITING || iter->second == SWITCH_STATE_CREATED)) {
         AUDIO_INFO_LOG("stream:%{public}u is recreating ", info.sessionId);
         return true;
