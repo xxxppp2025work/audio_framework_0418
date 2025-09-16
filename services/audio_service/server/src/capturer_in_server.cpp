@@ -872,7 +872,7 @@ RestoreStatus CapturerInServer::RestoreSession(RestoreInfo restoreInfo)
             processConfig_.appInfo.appUid,
             processConfig_.appInfo.appPid,
             processConfig_.appInfo.appTokenId,
-            status_ == I_STATUS_STARTED ? CAPTURER_RUNNING : CAPTURER_PREPARED
+            status_.load() == I_STATUS_STARTED ? CAPTURER_RUNNING : CAPTURER_PREPARED
         };
         AUDIO_INFO_LOG("Insert switchStream:%{public}u uid:%{public}d tokenId:%{public}u "
             "Reason:NEED_RESTORE", streamIndex_, info.callerUid, info.appTokenId);
