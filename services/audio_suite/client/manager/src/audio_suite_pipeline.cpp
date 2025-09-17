@@ -13,814 +13,672 @@
  * limitations under the License.
  */
 #ifndef LOG_TAG
-#define LOG_TAG "HpaeOffloadRendererManager"
+#define LOG_TAG "AudioSuiteManager"
 #endif
 
-#include "hpae_offload_renderer_manager.h"
-#include "audio_stream_info.h"
-#include "audio_errors.h"
-#include "hpae_node_common.h"
-#include "audio_engine_log.h"
-#include "hpae_message_queue_monitor.h"
-#include "hpae_stream_move_monitor.h"
+#include <mutex>
+#include <string>
+#include <atomic>
+#include <memory>
 #include "audio_utils.h"
+#include "audio_errors.h"
+#include "audio_suite_log.h"
+#include "audio_suite_engine.h"
+#include "audio_suite_manager_private.h"
+#include "audio_suite_manager_callback.h"
 
 namespace OHOS {
 namespace AudioStandard {
-namespace HPAE {
+namespace AudioSuite {
+
 namespace {
-constexpr uint32_t HISTORY_INTERVAL_S = 7;  // 7s buffer for rewind
+static const int32_t OPERATION_TIMEOUT_IN_MS = 10000;  // 10s
 }
 
-HpaeOffloadRendererManager::HpaeOffloadRendererManager(HpaeSinkInfo &sinkInfo)
-    : hpaeNoLockQueue_(CURRENT_REQUEST_COUNT), sinkInfo_(sinkInfo)
-{}
-
-HpaeOffloadRendererManager::~HpaeOffloadRendererManager()
+IAudioSuiteManager& IAudioSuiteManager::GetAudioSuiteManager()
 {
-    AUDIO_INFO_LOG("destructor");
-    if (isInit_.load()) {
-        DeInit();
-    }
+    static AudioSuiteManager audioSuiteManager;
+    return audioSuiteManager;
 }
 
-// private method
-std::shared_ptr<HpaeSinkInputNode> HpaeOffloadRendererManager::CreateInputSession(const HpaeStreamInfo &streamInfo)
+int32_t AudioSuiteManager::Init()
 {
-    HpaeNodeInfo nodeInfo;
-    nodeInfo.channels = streamInfo.channels;
-    nodeInfo.format = streamInfo.format;
-    nodeInfo.frameLen = streamInfo.frameLen;
-    nodeInfo.streamType = streamInfo.streamType;
-    nodeInfo.sessionId = streamInfo.sessionId;
-    nodeInfo.samplingRate = static_cast<AudioSamplingRate>(streamInfo.samplingRate);
-    nodeInfo.customSampleRate = streamInfo.customSampleRate;
-    nodeInfo.sceneType = TransStreamTypeToSceneType(streamInfo.streamType);
-    nodeInfo.effectInfo = streamInfo.effectInfo;
-    nodeInfo.historyFrameCount = nodeInfo.frameLen ?
-        HISTORY_INTERVAL_S * nodeInfo.samplingRate / nodeInfo.frameLen : 0;
-    nodeInfo.statusCallback = weak_from_this();
-    nodeInfo.deviceClass = sinkInfo_.deviceClass;
-    nodeInfo.deviceNetId = sinkInfo_.deviceNetId;
-    auto sinkInputNode = std::make_shared<HpaeSinkInputNode>(nodeInfo);
-    sinkInputNode->SetAppUid(streamInfo.uid);
-    AddNodeToMap(sinkInputNode);
-    return sinkInputNode;
-}
+    AUDIO_INFO_LOG("Init enter.");
 
-int32_t HpaeOffloadRendererManager::AddNodeToSink(const std::shared_ptr<HpaeSinkInputNode> &node)
-{
-    auto request = [this, node]() { AddSingleNodeToSink(node); };
-    SendRequest(request, __func__);
-    return SUCCESS;
-}
+    std::lock_guard<std::mutex> lock(lock_);
+    CHECK_AND_RETURN_RET_LOG(suiteEngine_ == nullptr, ERR_ILLEGAL_STATE, "suite engine aleay inited");
 
-void HpaeOffloadRendererManager::AddNodeToMap(std::shared_ptr<HpaeSinkInputNode> node)
-{
-    sinkInputNodeMap_[node->GetSessionId()] = node;
-    if (curNode_ == nullptr) {
-        curNode_ = node;
-    }
-}
+    suiteEngine_ = std::make_shared<AudioSuiteEngine>(*this);
+    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr,
+        ERR_MEMORY_ALLOC_FAILED, "Create suite engine failed, mallocl error.");
 
-void HpaeOffloadRendererManager::RemoveNodeFromMap(uint32_t sessionId)
-{
-    sinkInputNodeMap_.erase(sessionId);
-    if (curNode_ && curNode_->GetSessionId() == sessionId) {
-        curNode_ = nullptr;
-    }
-}
-
-void HpaeOffloadRendererManager::SetCurrentNode()
-{
-    if (curNode_ != nullptr) {
-        AUDIO_WARNING_LOG("curNode_ is exist, no need to set");
-        return;
-    }
-    // pick one node from sinkInputNodeMap_ and set to curNode_
-    for (auto [_, node]: sinkInputNodeMap_) {
-        curNode_ = node;
-        if (curNode_->GetState() == HPAE_SESSION_RUNNING) {
-            ConnectInputSession();
-            break;
-        }
-    }
-    AUDIO_INFO_LOG("now curNode_ is [%{public}u]", curNode_ ? curNode_->GetSessionId() : 0);
-}
-
-void HpaeOffloadRendererManager::AddSingleNodeToSink(const std::shared_ptr<HpaeSinkInputNode> &node, bool isConnect)
-{
-    HpaeNodeInfo nodeInfo = node->GetNodeInfo();
-    nodeInfo.deviceClass = sinkInfo_.deviceClass;
-    nodeInfo.deviceNetId = sinkInfo_.deviceNetId;
-    // 7s history buffer to rewind
-    nodeInfo.historyFrameCount = HISTORY_INTERVAL_S * nodeInfo.samplingRate / nodeInfo.frameLen;
-    nodeInfo.statusCallback = weak_from_this();
-    node->SetNodeInfo(nodeInfo);
-    uint32_t sessionId = nodeInfo.sessionId;
-    HILOG_COMM_INFO("[FinishMove] session:%{public}u to sink:offload", sessionId);
-    AddNodeToMap(node);
-
-    if (!isConnect || node->GetState() != HPAE_SESSION_RUNNING) {
-        AUDIO_INFO_LOG("[FinishMove] session:%{public}u not need connect session", sessionId);
-        return;
+    int32_t ret = suiteEngine_->Init();
+    if (ret != SUCCESS) {
+        suiteEngine_ = nullptr;
+        AUDIO_INFO_LOG("Aduio suite engine init failed. ret = %{public}d.", ret);
+        return ret;
     }
 
-    if (node->GetState() == HPAE_SESSION_RUNNING && node->GetSessionId() == curNode_->GetSessionId()) {
-        AUDIO_INFO_LOG("[FinishMove] session:%{public}u connect to sink:offload", sessionId);
-        ConnectInputSession();
-        if (sinkOutputNode_->GetSinkState() != STREAM_MANAGER_RUNNING && !isSuspend_) {
-            sinkOutputNode_->RenderSinkStart();
-        }
-    }
+    AUDIO_INFO_LOG("Init leave");
+    return ret;
 }
 
-int32_t HpaeOffloadRendererManager::AddAllNodesToSink(
-    const std::vector<std::shared_ptr<HpaeSinkInputNode>> &sinkInputs, bool isConnect)
+int32_t AudioSuiteManager::DeInit()
 {
-    auto request = [this, sinkInputs, isConnect]() {
-        for (const auto &it : sinkInputs) {
-            AddSingleNodeToSink(it, isConnect);
-        }
-    };
-    SendRequest(request, __func__);
-    return SUCCESS;
+    AUDIO_INFO_LOG("DeInit enter.");
+
+    std::lock_guard<std::mutex> lock(lock_);
+    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
+
+    int32_t ret = suiteEngine_->DeInit();
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "suite engine deinit failed, ret = %{public}d.", ret);
+
+    suiteEngine_ = nullptr;
+    AUDIO_INFO_LOG("DeInit leave");
+    return ret;
 }
 
-int32_t HpaeOffloadRendererManager::CreateStream(const HpaeStreamInfo &streamInfo)
+int32_t AudioSuiteManager::CreatePipeline(uint32_t &pipelineId)
 {
-    if (!IsInit()) {
-        return ERR_INVALID_OPERATION;
-    }
-    int32_t checkRet = CheckStreamInfo(streamInfo);
-    if (checkRet != SUCCESS) {
-        return checkRet;
-    }
-    auto request = [this, streamInfo]() {
-        auto node = CreateInputSession(streamInfo);
-        node->SetState(HPAE_SESSION_PREPARED);
-    };
-    SendRequest(request, __func__);
-    return SUCCESS;
-}
+    AUDIO_INFO_LOG("CreatePipeline enter.");
 
-void HpaeOffloadRendererManager::DeleteInputSession()
-{
-    DisConnectInputSession();
-    if (curNode_->GetState() == HPAE_SESSION_RUNNING) {
-        sinkOutputNode_->StopStream();
-    }
-    RemoveNodeFromMap(curNode_->GetSessionId());
-}
+    std::lock_guard<std::mutex> lock(lock_);
+    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
 
-int32_t HpaeOffloadRendererManager::DestroyStream(uint32_t sessionId)
-{
-    if (!IsInit()) {
-        return ERR_INVALID_OPERATION;
-    }
-    auto request = [this, sessionId]() {
-        auto node = SafeGetMap(sinkInputNodeMap_, sessionId);
-        CHECK_AND_RETURN_LOG(node, "DestroyStream not find sessionId %{public}u", sessionId);
-        AUDIO_INFO_LOG("DestroyStream sessionId %{public}u", sessionId);
-        if (sessionId == curNode_->GetSessionId()) {
-            DeleteInputSession();
-            SetCurrentNode();
-        } else {
-            RemoveNodeFromMap(sessionId);
-        }
-    };
-    SendRequest(request, __func__);
-    return SUCCESS;
-}
+    isFinishCreatePipeline_ = false;
+    engineCreateResult_ = 0;
+    int32_t ret = suiteEngine_->CreatePipeline();
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine CreatePipeline failed, ret = %{public}d", ret);
 
-int32_t HpaeOffloadRendererManager::ConnectInputSession()
-{
-    if (curNode_->GetState() != HPAE_SESSION_RUNNING) {
-        return SUCCESS;
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
+        return isFinishCreatePipeline_;
+    });
+    if (!stopWaiting) {
+        AUDIO_ERR_LOG("CreatePipeline timeout");
+        return ERROR;
     }
 
-    HpaeNodeInfo outputNodeInfo = sinkOutputNode_->GetNodeInfo();
-    outputNodeInfo.sessionId = curNode_->GetSessionId();
-    outputNodeInfo.streamType = curNode_->GetStreamType();
-    sinkOutputNode_->SetNodeInfo(outputNodeInfo);
-    sinkOutputNode_->SetSpeed(curNode_->GetSpeed());
-
-    // single stream manager
-    HpaeNodeInfo nodeInfo = sinkOutputNode_->GetNodeInfo();
-    converterForOutput_ = std::make_shared<HpaeAudioFormatConverterNode>(nodeInfo, outputNodeInfo);
-    sinkOutputNode_->Connect(converterForOutput_);
-    // if there's no loudness algo, audio format will be converted to output device format at the first converternode
-    loudnessGainNode_ = std::make_shared<HpaeLoudnessGainNode>(nodeInfo);
-    converterForOutput_->Connect(loudnessGainNode_);
-    converterForLoudness_ = std::make_shared<HpaeAudioFormatConverterNode>(curNode_->GetNodeInfo(), nodeInfo);
-    loudnessGainNode_->Connect(converterForLoudness_);
-    loudnessGainNode_->SetLoudnessGain(curNode_->GetLoudnessGain());
-    converterForLoudness_->Connect(curNode_);
-    converterForLoudness_->RegisterCallback(this);
-
-    return SUCCESS;
+    AUDIO_INFO_LOG("CreatePipeline leave");
+    pipelineId = engineCreatePipelineId_;
+    engineCreatePipelineId_ = INVALID_PIPELINE_ID;
+    return engineCreateResult_;
 }
 
-int32_t HpaeOffloadRendererManager::Start(uint32_t sessionId)
+int32_t AudioSuiteManager::DestroyPipeline(uint32_t pipelineId)
 {
-    auto request = [this, sessionId]() {
-        auto node = SafeGetMap(sinkInputNodeMap_, sessionId);
-        CHECK_AND_RETURN_LOG(node, "Start not find sessionId %{public}u", sessionId);
-        AUDIO_INFO_LOG("Start sessionId %{public}u", sessionId);
-        node->SetState(HPAE_SESSION_RUNNING);
-        if (sessionId == curNode_->GetSessionId()) {
-            ConnectInputSession();
-            if (sinkOutputNode_->GetSinkState() != STREAM_MANAGER_RUNNING && !isSuspend_) {
-                sinkOutputNode_->RenderSinkStart();
-            }
-        }
-    };
-    SendRequest(request, __func__);
-    return SUCCESS;
-}
+    AUDIO_INFO_LOG("DestroyPipeline enter.");
 
-int32_t HpaeOffloadRendererManager::DisConnectInputSession()
-{
-    CHECK_AND_RETURN_RET(converterForLoudness_, SUCCESS);
-    converterForLoudness_->DisConnect(curNode_);
-    loudnessGainNode_->DisConnect(converterForLoudness_);
-    converterForOutput_->DisConnect(loudnessGainNode_);
-    sinkOutputNode_->DisConnect(converterForOutput_);
-    converterForLoudness_ = nullptr;
-    loudnessGainNode_ = nullptr;
-    converterForOutput_ = nullptr;
-    return SUCCESS;
-}
+    std::lock_guard<std::mutex> lock(lock_);
+    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
 
-int32_t HpaeOffloadRendererManager::Pause(uint32_t sessionId)
-{
-    auto request = [this, sessionId]() {
-        auto node = SafeGetMap(sinkInputNodeMap_, sessionId);
-        CHECK_AND_RETURN_LOG(node, "Pause not find sessionId %{public}u", sessionId);
-        AUDIO_INFO_LOG("Pause sessionId %{public}u", sessionId);
-        if (sessionId == curNode_->GetSessionId()) {
-            DisConnectInputSession();
-            auto state = curNode_->GetState();
-            curNode_->SetState(HPAE_SESSION_PAUSED);
-            if (state == HPAE_SESSION_RUNNING) {
-                sinkOutputNode_->StopStream();
-            }
-        }
-        node->SetState(HPAE_SESSION_PAUSED);
-        TriggerCallback(UPDATE_STATUS, HPAE_STREAM_CLASS_TYPE_PLAY, sessionId, node->GetState(), OPERATION_PAUSED);
-    };
-    SendRequest(request, __func__);
-    return SUCCESS;
-}
+    isFinishDestoryPipeline_ = false;
+    int32_t ret = suiteEngine_->DestroyPipeline(pipelineId);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine DestroyPipeline failed, ret = %{public}d", ret);
 
-int32_t HpaeOffloadRendererManager::Flush(uint32_t sessionId)
-{
-    auto request = [this, sessionId]() {
-        auto node = SafeGetMap(sinkInputNodeMap_, sessionId);
-        CHECK_AND_RETURN_LOG(node, "Flush not find sessionId %{public}u", sessionId);
-        AUDIO_INFO_LOG("Flush sessionId %{public}u", sessionId);
-        // flush history buffer
-        node->Flush();
-        if (sessionId == curNode_->GetSessionId()) {
-            // flush sinkoutput cache
-            sinkOutputNode_->FlushStream();
-        }
-    };
-    SendRequest(request, __func__);
-    return SUCCESS;
-}
-
-int32_t HpaeOffloadRendererManager::Drain(uint32_t sessionId)
-{
-    auto request = [this, sessionId]() {
-        auto node = SafeGetMap(sinkInputNodeMap_, sessionId);
-        CHECK_AND_RETURN_LOG(node, "Drain not find sessionId %{public}u", sessionId);
-        AUDIO_INFO_LOG("Drain sessionId %{public}u", sessionId);
-        node->Drain();
-        if (node->GetState() != HPAE_SESSION_RUNNING) {
-            TriggerCallback(
-                UPDATE_STATUS, HPAE_STREAM_CLASS_TYPE_PLAY, sessionId, node->GetState(), OPERATION_DRAINED);
-        }
-    };
-    SendRequest(request, __func__);
-    return SUCCESS;
-}
-
-int32_t HpaeOffloadRendererManager::Stop(uint32_t sessionId)
-{
-    auto request = [this, sessionId]() {
-        auto node = SafeGetMap(sinkInputNodeMap_, sessionId);
-        CHECK_AND_RETURN_LOG(node, "Stop not find sessionId %{public}u", sessionId);
-        AUDIO_INFO_LOG("Stop sessionId %{public}u", sessionId);
-        if (sessionId == curNode_->GetSessionId()) {
-            DisConnectInputSession();
-            if (curNode_->GetState() == HPAE_SESSION_RUNNING) {
-                sinkOutputNode_->StopStream();
-            }
-        }
-        node->SetState(HPAE_SESSION_STOPPED);
-        TriggerCallback(UPDATE_STATUS, HPAE_STREAM_CLASS_TYPE_PLAY, sessionId, node->GetState(), OPERATION_STOPPED);
-    };
-    SendRequest(request, __func__);
-    return SUCCESS;
-}
-
-int32_t HpaeOffloadRendererManager::Release(uint32_t sessionId)
-{
-    return DestroyStream(sessionId);
-}
-
-void HpaeOffloadRendererManager::MoveAllStreamToNewSink(const std::string &sinkName,
-    const std::vector<uint32_t>& moveIds, MoveSessionType moveType)
-{
-    std::string name = sinkName;
-    std::vector<std::shared_ptr<HpaeSinkInputNode>> sinkInputs;
-
-    for (auto [sessionId, node]: sinkInputNodeMap_) {
-        if (moveType == MOVE_ALL || std::find(moveIds.begin(), moveIds.end(), sessionId) != moveIds.end()) {
-            sinkInputs.emplace_back(node);
-            HILOG_COMM_INFO("[StartMove] session: %{public}u,sink [offload] --> [%{public}s]",
-                sessionId, sinkName.c_str());
-        }
-    }
-    for (auto node: sinkInputs) {
-        if (node->GetSessionId() == curNode_->GetSessionId()) {
-            DeleteInputSession();
-        } else {
-            RemoveNodeFromMap(node->GetSessionId());
-        }
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
+        return isFinishDestoryPipeline_;
+    });
+    if (!stopWaiting) {
+        AUDIO_ERR_LOG("DestroyPipeline timeout");
+        return ERROR;
     }
 
-    if (sinkInputs.size() == 0) {
-        AUDIO_WARNING_LOG("sink count is 0,no need move session");
+    AUDIO_INFO_LOG("DestroyPipeline leave");
+    return destoryPipelineResult_;
+}
+
+int32_t AudioSuiteManager::StartPipeline(uint32_t pipelineId)
+{
+    AUDIO_INFO_LOG("StartPipeline enter.");
+    std::lock_guard<std::mutex> lock(lock_);
+    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
+
+    isFinishStartPipeline_ = false;
+    int32_t ret = suiteEngine_->StartPipeline(pipelineId);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine StartPipeline failed, ret = %{public}d", ret);
+
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
+        return isFinishStartPipeline_;
+    });
+    if (!stopWaiting) {
+        AUDIO_ERR_LOG("StartPipeline timeout");
+        return ERROR;
     }
-    if (moveType == MOVE_ALL) {
-        TriggerSyncCallback(MOVE_ALL_SINK_INPUT, sinkInputs, name, moveType);
-    } else {
-        TriggerCallback(MOVE_ALL_SINK_INPUT, sinkInputs, name, moveType);
+
+    AUDIO_INFO_LOG("StartPipeline leave");
+    return startPipelineResult_;
+}
+
+int32_t AudioSuiteManager::StopPipeline(uint32_t pipelineId)
+{
+    AUDIO_INFO_LOG("StopPipeline enter.");
+
+    std::lock_guard<std::mutex> lock(lock_);
+    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
+
+    isFinishStopPipeline_ = false;
+    int32_t ret = suiteEngine_->StopPipeline(pipelineId);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine StopPipeline failed, ret = %{public}d", ret);
+
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
+        return isFinishStopPipeline_;
+    });
+    if (!stopWaiting) {
+        AUDIO_ERR_LOG("StopPipeline timeout");
+        return ERROR;
     }
+
+    AUDIO_INFO_LOG("StartPipeline leave");
+    return stopPipelineResult_;
 }
 
-int32_t HpaeOffloadRendererManager::MoveAllStream(const std::string &sinkName, const std::vector<uint32_t>& sessionIds,
-    MoveSessionType moveType)
+int32_t AudioSuiteManager::GetPipelineState(uint32_t pipelineId, AudioSuitePipelineState &state)
 {
-    if (!IsInit()) {
-        AUDIO_INFO_LOG("sink is not init ,use sync mode move to:%{public}s.", sinkName.c_str());
-        MoveAllStreamToNewSink(sinkName, sessionIds, moveType);
-    } else {
-        AUDIO_INFO_LOG("sink is init ,use async mode move to:%{public}s.", sinkName.c_str());
-        auto request = [this, sinkName, sessionIds, moveType]() {
-            MoveAllStreamToNewSink(sinkName, sessionIds, moveType);
-        };
-        SendRequest(request, __func__);
+    AUDIO_INFO_LOG("GetPipelineState enter.");
+
+    std::lock_guard<std::mutex> lock(lock_);
+    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
+
+    isFinishGetPipelineState_ = false;
+    getPipelineState_ = PIPELINE_STOPPED;
+    int32_t ret = suiteEngine_->GetPipelineState(pipelineId);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine GetPipelineState failed, ret = %{public}d", ret);
+
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
+        return isFinishGetPipelineState_;  // will be true when got notified.
+    });
+    if (!stopWaiting) {
+        AUDIO_ERR_LOG("GetPipelineState timeout");
+        return ERROR;
     }
+
+    AUDIO_INFO_LOG("GetPipelineState leave");
+    state = getPipelineState_;
     return SUCCESS;
 }
 
-int32_t HpaeOffloadRendererManager::MoveStream(uint32_t sessionId, const std::string &sinkName)
+uint32_t AudioSuiteManager::CreateNode(uint32_t pipelineId, AudioNodeBuilder &builder)
 {
-    auto request = [this, sessionId, sinkName]() {
-        auto node = SafeGetMap(sinkInputNodeMap_, sessionId);
-        if (node == nullptr) {
-            AUDIO_ERR_LOG("[StartMove] session:%{public}d failed,sink [offload] --> [%{public}s]",
-                sessionId, sinkName.c_str());
-            TriggerCallback(MOVE_SESSION_FAILED, HPAE_STREAM_CLASS_TYPE_PLAY, sessionId, MOVE_SINGLE, sinkName);
-            HpaeStreamMoveMonitor::ReportStreamMoveException(0, sessionId, HPAE_STREAM_CLASS_TYPE_PLAY,
-                "offload", sinkName, "not find session node");
-            return;
-        }
+    std::lock_guard<std::mutex> lock(lock_);
+    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, INVALID_NODE_ID, "suite engine not inited");
 
-        if (sinkName.empty()) {
-            AUDIO_ERR_LOG("[StartMove] session:%{public}u failed,sinkName is empty", sessionId);
-            TriggerCallback(MOVE_SESSION_FAILED, HPAE_STREAM_CLASS_TYPE_PLAY, sessionId, MOVE_SINGLE, sinkName);
-            HpaeStreamMoveMonitor::ReportStreamMoveException(node->GetAppUid(), sessionId,
-                HPAE_STREAM_CLASS_TYPE_PLAY, "offload", sinkName, "sinkName is empty");
-            return;
-        }
-        AUDIO_INFO_LOG("move session:%{public}d,sink [offload] --> [%{public}s]", sessionId, sinkName.c_str());
-        if (sessionId == curNode_->GetSessionId()) {
-            DeleteInputSession();
-            SetCurrentNode();
-        } else {
-            RemoveNodeFromMap(sessionId);
-        }
-        std::string name = sinkName;
-        TriggerCallback(MOVE_SINK_INPUT, node, name);
-    };
-    SendRequest(request, __func__);
-    return SUCCESS;
-}
+    isFinishCreateNode_ = false;
+    int32_t ret = suiteEngine_->CreateNode(pipelineId, builder);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, INVALID_NODE_ID, "engine CreateNode failed, ret = %{public}d", ret);
 
-int32_t HpaeOffloadRendererManager::SuspendStreamManager(bool isSuspend)
-{
-    auto request = [this, isSuspend]() {
-        if (isSuspend_ == isSuspend) {
-            return;
-        }
-        isSuspend_ = isSuspend;
-        if (isSuspend_) {
-            sinkOutputNode_->RenderSinkStop();
-        } else if (sinkOutputNode_->GetSinkState() != STREAM_MANAGER_RUNNING && curNode_ &&
-            curNode_->GetState() == HPAE_SESSION_RUNNING) {
-            sinkOutputNode_->RenderSinkStart();
-        }
-    };
-    SendRequest(request, __func__);
-    return SUCCESS;
-}
-
-int32_t HpaeOffloadRendererManager::SetMute(bool isMute)
-{
-    auto request = [this, isMute]() {
-        isMute_ = isMute;  // todo: set to sinkoutputnode
-    };
-    SendRequest(request, __func__);
-    return SUCCESS;
-}
-
-void HpaeOffloadRendererManager::HandleMsg()
-{
-    hpaeNoLockQueue_.HandleRequests();
-}
-
-int32_t HpaeOffloadRendererManager::ReloadRenderManager(const HpaeSinkInfo &sinkInfo, bool isReload)
-{
-    if (IsInit()) {
-        AUDIO_INFO_LOG("deinit offload renderer first.");
-        DeInit();
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
+        return isFinishCreateNode_;  // will be true when got notified.
+    });
+    if (!stopWaiting) {
+        AUDIO_ERR_LOG("CreateNode timeout");
+        return INVALID_NODE_ID;
     }
-    hpaeSignalProcessThread_ = std::make_unique<HpaeSignalProcessThread>();
-    auto request = [this, sinkInfo, isReload]() {
-        if (sinkOutputNode_ != nullptr && sinkOutputNode_->GetSinkState() == STREAM_MANAGER_RUNNING) {
-            DisConnectInputSession();
-        }
-        sinkInfo_ = sinkInfo;
-        InitSinkInner(isReload);
 
-        if (sinkOutputNode_ != nullptr && sinkOutputNode_->GetSinkState() == STREAM_MANAGER_RUNNING) {
-            ConnectInputSession();
-        }
-    };
-    SendRequest(request, __func__, true);
-    hpaeSignalProcessThread_->ActivateThread(shared_from_this());
-    return SUCCESS;
+    AUDIO_INFO_LOG("CreateNode leave");
+    uint32_t nodeId = engineCreateNodeId_;
+    engineCreateNodeId_ = INVALID_NODE_ID;
+    return nodeId;
 }
 
-int32_t HpaeOffloadRendererManager::Init(bool isReload)
+int32_t AudioSuiteManager::DestroyNode(uint32_t nodeId)
 {
-    hpaeSignalProcessThread_ = std::make_unique<HpaeSignalProcessThread>();
-    auto request = [this, isReload] {
-        InitSinkInner(isReload);
-    };
-    SendRequest(request, __func__, true);
-    hpaeSignalProcessThread_->ActivateThread(shared_from_this());
-    return SUCCESS;
-}
+    AUDIO_INFO_LOG("DestroyNode enter.");
+    std::lock_guard<std::mutex> lock(lock_);
+    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
 
-int32_t HpaeOffloadRendererManager::InitSinkInner(bool isReload)
-{
-    AUDIO_INFO_LOG("init");
-    HpaeNodeInfo nodeInfo;
-    int32_t checkRet = CheckFramelen(sinkInfo_);
-    if (checkRet != SUCCESS) {
-        TriggerCallback(isReload ? RELOAD_AUDIO_SINK_RESULT : INIT_DEVICE_RESULT,
-                        sinkInfo_.deviceName, ERR_INVALID_PARAM);
-        return checkRet;
+    isFinishDestroyNode_ = false;
+    int32_t ret = suiteEngine_->DestroyNode(nodeId);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine DestroyNode failed, ret = %{public}d", ret);
+
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
+        return isFinishDestroyNode_;
+    });
+    if (!stopWaiting) {
+        AUDIO_ERR_LOG("DestroyNode timeout");
+        return ERROR;
     }
-    nodeInfo.channels = sinkInfo_.channels;
-    nodeInfo.format = sinkInfo_.format;
-    nodeInfo.frameLen = sinkInfo_.frameLen;
-    nodeInfo.nodeId = 0;
-    nodeInfo.samplingRate = sinkInfo_.samplingRate;
-    nodeInfo.sceneType = HPAE_SCENE_EFFECT_OUT;
-    nodeInfo.deviceNetId = sinkInfo_.deviceNetId;
-    nodeInfo.deviceClass = sinkInfo_.deviceClass;
-    nodeInfo.statusCallback = weak_from_this();
-    sinkOutputNode_ = std::make_unique<HpaeOffloadSinkOutputNode>(nodeInfo);
-    sinkOutputNode_->SetTimeoutStopThd(sinkInfo_.suspendTime);
-    // if failed, RenderSinkInit will failed either, so no need to deal ret
-    AUDIO_INFO_LOG("GetRenderSinkInstance");
-    sinkOutputNode_->GetRenderSinkInstance(sinkInfo_.deviceClass, sinkInfo_.deviceNetId);
-    IAudioSinkAttr attr;
-    attr.adapterName = sinkInfo_.adapterName.c_str();
-    attr.sampleRate = sinkInfo_.samplingRate;
-    attr.channel = sinkInfo_.channels;
-    attr.format = sinkInfo_.format;
-    attr.channelLayout = sinkInfo_.channelLayout;
-    attr.deviceType = sinkInfo_.deviceType;
-    attr.volume = sinkInfo_.volume;
-    attr.openMicSpeaker = sinkInfo_.openMicSpeaker;
-    attr.deviceNetworkId = sinkInfo_.deviceNetId.c_str();
-    attr.filePath = sinkInfo_.filePath.c_str();
-    int32_t ret = sinkOutputNode_->RenderSinkInit(attr);
-    isInit_.store(true);
-    TriggerCallback(isReload ? RELOAD_AUDIO_SINK_RESULT : INIT_DEVICE_RESULT, sinkInfo_.deviceName, ret);
-    AUDIO_INFO_LOG("inited");
-    return SUCCESS;
+
+    AUDIO_INFO_LOG("DestroyNode leave");
+    return destroyNodeResult_;
 }
 
-bool HpaeOffloadRendererManager::DeactivateThread()
+int32_t AudioSuiteManager::EnableNode(uint32_t nodeId, AudioNodeEnable audioNoedEnable)
 {
-    if (hpaeSignalProcessThread_ != nullptr) {
-        hpaeSignalProcessThread_->DeactivateThread();
-        hpaeSignalProcessThread_ = nullptr;
+    AUDIO_INFO_LOG("EnableNode enter.");
+    std::lock_guard<std::mutex> lock(lock_);
+    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
+
+    isFinishEnableNode_ = false;
+    int32_t ret = suiteEngine_->EnableNode(nodeId, audioNoedEnable);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine EnableNode failed, ret = %{public}d", ret);
+
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
+        return isFinishEnableNode_;
+    });
+    if (!stopWaiting) {
+        AUDIO_ERR_LOG("EnableNode timeout");
+        return ERROR;
     }
-    hpaeNoLockQueue_.HandleRequests();
-    return true;
+
+    AUDIO_INFO_LOG("EnableNode leave");
+    return enableNodeResult_;
 }
 
-int32_t HpaeOffloadRendererManager::DeInit(bool isMoveDefault)
+int32_t AudioSuiteManager::GetNodeEnableStatus(uint32_t nodeId, AudioNodeEnable &nodeEnable)
 {
-    if (hpaeSignalProcessThread_ != nullptr) {
-        hpaeSignalProcessThread_->DeactivateThread();
-        hpaeSignalProcessThread_ = nullptr;
+    AUDIO_INFO_LOG("GetNodeEnableStatus enter.");
+
+    std::lock_guard<std::mutex> lock(lock_);
+    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
+
+    isFinishGetNodeEnable_ = false;
+    getNodeEnable_ = NODE_DISABLE;
+    int32_t ret = suiteEngine_->GetNodeEnableStatus(nodeId);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine GetNodeEnableStatus failed, ret = %{public}d", ret);
+
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
+        return isFinishGetNodeEnable_;
+    });
+    if (!stopWaiting) {
+        AUDIO_ERR_LOG("GetNodeEnableStatus timeout");
+        return ERROR;
     }
-    hpaeNoLockQueue_.HandleRequests();
-    if (isMoveDefault) {
-        std::string sinkName = "";
-        std::vector<uint32_t> ids;
-        AUDIO_INFO_LOG("move all sink to default sink");
-        MoveAllStreamToNewSink(sinkName, ids, MOVE_ALL);
+
+    AUDIO_INFO_LOG("GetNodeEnableStatus leave");
+    nodeEnable = getNodeEnable_;
+    return SUCCESS;
+}
+
+int32_t AudioSuiteManager::SetAudioFormat(uint32_t nodeId, AudioFormat audioFormat)
+{
+    AUDIO_INFO_LOG("SetAudioFormat enter.");
+    std::lock_guard<std::mutex> lock(lock_);
+    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
+
+    isFinishSetFormat_ = false;
+    int32_t ret = suiteEngine_->SetAudioFormat(nodeId, audioFormat);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine SetAudioFormat failed, ret = %{public}d", ret);
+
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
+        return isFinishSetFormat_;
+    });
+    if (!stopWaiting) {
+        AUDIO_ERR_LOG("SetAudioFormat timeout");
+        return ERROR;
     }
-    if (sinkOutputNode_ != nullptr) {
-        sinkOutputNode_->RenderSinkStop();
-        sinkOutputNode_->RenderSinkDeInit();
-        sinkOutputNode_->ResetAll();
-        sinkOutputNode_ = nullptr;
+
+    AUDIO_INFO_LOG("SetAudioFormat leave");
+    return setFormatResult_;
+}
+
+int32_t AudioSuiteManager::SetOnWriteDataCallback(uint32_t nodeId,
+    std::shared_ptr<SuiteInputNodeWriteDataCallBack> callback)
+{
+    std::lock_guard<std::mutex> lock(lock_);
+    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
+
+    isFinishSetWriteData_ = false;
+    int32_t ret = suiteEngine_->SetWriteDataCallback(nodeId, callback);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine SetWriteDataCallback failed, ret = %{public}d", ret);
+
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
+        return isFinishSetWriteData_;
+    });
+    if (!stopWaiting) {
+        AUDIO_ERR_LOG("SetWriteDataCallback timeout");
+        return ERROR;
     }
-    
-    isInit_.store(false);
-    return SUCCESS;
+
+    AUDIO_INFO_LOG("SetWriteDataCallback leave");
+    return setWriteDataResult_;
 }
 
-bool HpaeOffloadRendererManager::IsInit()
+int32_t AudioSuiteManager::ConnectNodes(uint32_t srcNodeId, uint32_t destNodeId,
+    AudioNodePortType srcPortType, AudioNodePortType destPortType)
 {
-    return isInit_.load();
-}
+    AUDIO_INFO_LOG("ConnectNodes enter.");
+    std::lock_guard<std::mutex> lock(lock_);
+    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
 
-bool HpaeOffloadRendererManager::IsRunning(void)
-{
-    if (sinkOutputNode_ != nullptr && hpaeSignalProcessThread_ != nullptr) {
-        return sinkOutputNode_->GetSinkState() == STREAM_MANAGER_RUNNING && hpaeSignalProcessThread_->IsRunning();
+    isFinishConnectNodes_ = false;
+    int32_t ret = suiteEngine_->ConnectNodes(srcNodeId, destNodeId, srcPortType, destPortType);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine ConnectNodes failed, ret = %{public}d", ret);
+
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
+        return isFinishConnectNodes_;
+    });
+    if (!stopWaiting) {
+        AUDIO_ERR_LOG("ConnectNodes timeout");
+        return ERROR;
     }
-    return false;
+
+    AUDIO_INFO_LOG("ConnectNodes leave");
+    return connectNodesResult_;
 }
 
-bool HpaeOffloadRendererManager::IsMsgProcessing()
+int32_t AudioSuiteManager::DisConnectNodes(uint32_t srcNodeId, uint32_t destNodeId)
 {
-    return !hpaeNoLockQueue_.IsFinishProcess();
-}
+    AUDIO_INFO_LOG("DisConnectNodes enter.");
+    std::lock_guard<std::mutex> lock(lock_);
+    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
 
-int32_t HpaeOffloadRendererManager::SetClientVolume(uint32_t sessionId, float volume)
-{
-    return SUCCESS;
-}
+    isFinishDisConnectNodes_ = false;
+    int32_t ret = suiteEngine_->DisConnectNodes(srcNodeId, destNodeId);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine DisConnectNodes failed, ret = %{public}d", ret);
 
-int32_t HpaeOffloadRendererManager::SetRate(uint32_t sessionId, int32_t rate)
-{
-    return SUCCESS;
-}
-
-int32_t HpaeOffloadRendererManager::SetAudioEffectMode(uint32_t sessionId, int32_t effectMode)
-{
-    return SUCCESS;
-}
-
-int32_t HpaeOffloadRendererManager::GetAudioEffectMode(uint32_t sessionId, int32_t &effectMode)
-{
-    return SUCCESS;
-}
-
-int32_t HpaeOffloadRendererManager::SetPrivacyType(uint32_t sessionId, int32_t privacyType)
-{
-    return SUCCESS;
-}
-
-int32_t HpaeOffloadRendererManager::GetPrivacyType(uint32_t sessionId, int32_t &privacyType)
-{
-    return SUCCESS;
-}
-
-int32_t HpaeOffloadRendererManager::RegisterWriteCallback(
-    uint32_t sessionId, const std::weak_ptr<IStreamCallback> &callback)
-{
-    auto request = [this, sessionId, callback]() {
-        auto node = SafeGetMap(sinkInputNodeMap_, sessionId);
-        CHECK_AND_RETURN_LOG(node != nullptr, "RegisterWriteCallback not find sessionId %{public}u",
-            sessionId);
-        node->RegisterWriteCallback(callback);
-    };
-    SendRequest(request, __func__);
-    return SUCCESS;
-}
-
-int32_t HpaeOffloadRendererManager::RegisterReadCallback(
-    uint32_t sessionId, const std::weak_ptr<ICapturerStreamCallback> &callback)
-{
-    return ERR_NOT_SUPPORTED;
-}
-
-void HpaeOffloadRendererManager::Process()
-{
-    if (sinkOutputNode_ != nullptr && IsRunning()) {
-        UpdateAppsUid();
-        sinkOutputNode_->DoProcess();
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
+        return isFinishDisConnectNodes_;
+    });
+    if (!stopWaiting) {
+        AUDIO_ERR_LOG("DisConnectNodes timeout");
+        return ERROR;
     }
+
+    AUDIO_INFO_LOG("DisConnectNodes leave");
+    return disConnectNodesResult_;
 }
 
-void HpaeOffloadRendererManager::UpdateAppsUid()
+int32_t AudioSuiteManager::SetEquailizerMode(uint32_t nodeId, EqualizerMode eqMode)
 {
-    appsUid_.clear();
-    if (curNode_ != nullptr && curNode_->GetState() == HPAE_SESSION_RUNNING) {
-        appsUid_.emplace_back(curNode_->GetAppUid());
+    AUDIO_INFO_LOG("SetEquailizerMode enter.");
+    std::lock_guard<std::mutex> lock(lock_);
+    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
+
+    // check
+    std::string name = "EqualizerMode";
+    std::string value = std::to_string(static_cast<int32_t>(eqMode));
+    int32_t ret = suiteEngine_->SetOptions(nodeId, name, value);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine SetEquailizerMode failed, ret = %{public}d", ret);
+    return ret;
+}
+
+int32_t AudioSuiteManager::SetEqualizerFrequencyBandGains(uint32_t nodeId, AudioEqualizerFrequencyBandGains gains)
+{
+    AUDIO_INFO_LOG("SetEqualizerFrequencyBandGains enter.");
+    std::lock_guard<std::mutex> lock(lock_);
+    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
+
+    // check
+    std::string name = "AudioEqualizerFrequencyBandGains";
+    std::string value = "";
+    for (size_t idx = 0; idx < sizeof(gains.gains) / sizeof(gains.gains[0]); idx++) {
+        value += std::to_string(gains.gains[idx]);
+        value += ":";
     }
-    sinkOutputNode_->UpdateAppsUid(appsUid_);
+    int32_t ret = suiteEngine_->SetOptions(nodeId, name, value);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret,
+        "engine SetEqualizerFrequencyBandGains failed, ret = %{public}d", ret);
+    return ret;
 }
 
-int32_t HpaeOffloadRendererManager::SetOffloadPolicy(uint32_t sessionId, int32_t state)
+int32_t AudioSuiteManager::SetSoundFiledType(uint32_t nodeId, SoundFieldType soundFieldType)
 {
-    auto request = [this, sessionId, state]() {
-        auto node = SafeGetMap(sinkInputNodeMap_, sessionId);
-        CHECK_AND_RETURN_LOG(node, "SetOffloadPolicy not find sessionId %{public}u", sessionId);
-        node->SetOffloadEnabled(state != OFFLOAD_DEFAULT);
-        // OFFLOAD_DEFAULT do not need set buffersize
-        if (state != OFFLOAD_DEFAULT && sinkOutputNode_) {
-            sinkOutputNode_->SetPolicyState(state);
-        }
-    };
-    SendRequest(request, __func__);
-    return SUCCESS;
+    AUDIO_INFO_LOG("SetSoundFiledType enter.");
+    std::lock_guard<std::mutex> lock(lock_);
+    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
+
+    // check
+    std::string name = "SoundFieldType";
+    std::string value = std::to_string(static_cast<int32_t>(soundFieldType));
+    int32_t ret = suiteEngine_->SetOptions(nodeId, name, value);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine SetSoundFiledType failed, ret = %{public}d", ret);
+    return ret;
 }
 
-size_t HpaeOffloadRendererManager::GetWritableSize(uint32_t sessionId)
+int32_t AudioSuiteManager::SetEnvironmentType(uint32_t nodeId, EnvironmentType enviromentType)
 {
-    return SUCCESS;
+    AUDIO_INFO_LOG("EnvironmentType enter.");
+    std::lock_guard<std::mutex> lock(lock_);
+    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
+
+    // check
+    std::string name = "EnvironmentType";
+    std::string value = std::to_string(static_cast<int32_t>(enviromentType));
+    int32_t ret = suiteEngine_->SetOptions(nodeId, name, value);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine EnvironmentType failed, ret = %{public}d", ret);
+    return ret;
 }
 
-int32_t HpaeOffloadRendererManager::UpdateSpatializationState(
-    uint32_t sessionId, bool spatializationEnabled, bool headTrackingEnabled)
+int32_t AudioSuiteManager::SetVoiceBeautifierType(uint32_t nodeId, VoiceBeautifierType voiceBeautifierType)
 {
-    return SUCCESS;
+    AUDIO_INFO_LOG("SetVoiceBeautifierType enter.");
+    std::lock_guard<std::mutex> lock(lock_);
+    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
+
+    // check
+    std::string name = "VoiceBeautifierType";
+    std::string value = std::to_string(static_cast<int32_t>(voiceBeautifierType));
+    int32_t ret = suiteEngine_->SetOptions(nodeId, name, value);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine SetVoiceBeautifierType failed, ret = %{public}d", ret);
+    return ret;
 }
 
-int32_t HpaeOffloadRendererManager::UpdateMaxLength(uint32_t sessionId, uint32_t maxLength)
+int32_t AudioSuiteManager::InstallTap(uint32_t nodeId, AudioNodePortType portType,
+    std::shared_ptr<SuiteNodeReadTapDataCallback> callback)
 {
-    return SUCCESS;
-}
+    std::lock_guard<std::mutex> lock(lock_);
+    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "InstallTap failed suite engine not inited");
 
-int32_t HpaeOffloadRendererManager::SetOffloadRenderCallbackType(uint32_t sessionId, int32_t type)
-{
-    auto request = [this, sessionId, type]() {
-        auto node = SafeGetMap(sinkInputNodeMap_, sessionId);
-        CHECK_AND_RETURN_LOG(node, "SetOffloadRenderCallbackType not find sessionId %{public}u",
-            sessionId);
-        CHECK_AND_RETURN_LOG(sinkOutputNode_, "sinkOutputNode_ is nullptr");
-        if (sessionId == curNode_->GetSessionId()) {
-            sinkOutputNode_->SetOffloadRenderCallbackType(type);
-        } else {
-            AUDIO_ERR_LOG("curNode_ sessionId is %{public}u but set %{public}u",
-                curNode_->GetSessionId(), sessionId);
-        }
-    };
-    SendRequest(request, __func__);
-    return SUCCESS;
-}
+    isFinisInstallTap_ = false;
+    int32_t ret = suiteEngine_->InstallTap(nodeId, portType, callback);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine InstallTap failed, ret = %{public}d", ret);
 
-void HpaeOffloadRendererManager::SetSpeed(uint32_t sessionId, float speed)
-{
-    auto request = [this, sessionId, speed]() {
-        auto node = SafeGetMap(sinkInputNodeMap_, sessionId);
-        CHECK_AND_RETURN_LOG(node, "SetSpeed not find sessionId %{public}u", sessionId);
-        node->SetSpeed(speed);
-        CHECK_AND_RETURN_LOG(sinkOutputNode_, "sinkOutputNode is nullptr");
-        if (sessionId == curNode_->GetSessionId()) {
-            sinkOutputNode_->SetSpeed(speed);
-        } else {
-            AUDIO_ERR_LOG("curNode_ sessionId is %{public}u but set %{public}u",
-                curNode_->GetSessionId(), sessionId);
-        }
-    };
-    SendRequest(request, __func__);
-}
-
-std::vector<SinkInput> HpaeOffloadRendererManager::GetAllSinkInputsInfo()
-{
-    std::vector<SinkInput> sinkInputs;
-    return sinkInputs;
-}
-
-int32_t HpaeOffloadRendererManager::GetSinkInputInfo(uint32_t sessionId, HpaeSinkInputInfo &sinkInputInfo)
-{
-    auto node = SafeGetMap(sinkInputNodeMap_, sessionId);
-    CHECK_AND_RETURN_RET_LOG(node, ERR_INVALID_OPERATION,
-        "GetSinkInputInfo not find sessionId %{public}u", sessionId);
-    sinkInputInfo.nodeInfo = node->GetNodeInfo();
-    sinkInputInfo.rendererSessionInfo.state = node->GetState();
-    return SUCCESS;
-}
-
-int32_t HpaeOffloadRendererManager::RefreshProcessClusterByDevice()
-{
-    return SUCCESS;
-}
-
-HpaeSinkInfo HpaeOffloadRendererManager::GetSinkInfo()
-{
-    return sinkInfo_;
-}
-
-void HpaeOffloadRendererManager::SendRequest(Request &&request, const std::string &funcName, bool isInit)
-{
-    if (!isInit && !IsInit()) {
-        AUDIO_ERR_LOG("HpaeOffloadRendererManager not init, %{public}s excute failed", funcName.c_str());
-        HpaeMessageQueueMonitor::ReportMessageQueueException(HPAE_OFFLOAD_MANAGER_TYPE, funcName,
-            "HpaeOffloadRendererManager not init");
-        return;
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
+        return isFinisInstallTap_;
+    });
+    if (!stopWaiting) {
+        AUDIO_ERR_LOG("InstallTap timeout");
+        return ERROR;
     }
-    hpaeNoLockQueue_.PushRequest(std::move(request));
-    if (hpaeSignalProcessThread_ == nullptr) {
-        AUDIO_ERR_LOG("hpaeSignalProcessThread_ is nullptr, %{public}s excute failed", funcName.c_str());
-        HpaeMessageQueueMonitor::ReportMessageQueueException(HPAE_OFFLOAD_MANAGER_TYPE, funcName, "thread is nullptr");
-        return;
+
+    AUDIO_INFO_LOG("InstallTap leave");
+    return installTapResult_;
+}
+
+int32_t AudioSuiteManager::RemoveTap(uint32_t nodeId, AudioNodePortType portType)
+{
+    std::lock_guard<std::mutex> lock(lock_);
+    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "InstallTap failed suite engine not inited");
+
+    isFinisRemoveTap_ = false;
+    int32_t ret = suiteEngine_->RemoveTap(nodeId, portType);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine RemoveTap failed, ret = %{public}d", ret);
+
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
+        return isFinisRemoveTap_;
+    });
+    if (!stopWaiting) {
+        AUDIO_ERR_LOG("RemoveTap timeout");
+        return ERROR;
     }
-    hpaeSignalProcessThread_->Notify();
+
+    AUDIO_INFO_LOG("RemoveTap leave");
+    return removeTapResult_;
 }
 
-void HpaeOffloadRendererManager::OnNodeStatusUpdate(uint32_t sessionId, IOperation operation)
+int32_t AudioSuiteManager::RenderFrame(uint32_t pipelineId,
+    uint8_t *audioData, int32_t frameSize, int32_t *writeLen, bool *finishedFlag)
 {
-    TriggerCallback(UPDATE_STATUS, HPAE_STREAM_CLASS_TYPE_PLAY, sessionId, curNode_->GetState(), operation);
-}
+    std::lock_guard<std::mutex> lock(lock_);
+    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
 
-void HpaeOffloadRendererManager::OnRequestLatency(uint32_t sessionId, uint64_t &latency)
-{
-    latency = sinkOutputNode_->GetLatency();
-}
+    isFinisRenderFrame_ = false;
+    int32_t ret = suiteEngine_->RenderFrame(pipelineId, audioData, frameSize, writeLen, finishedFlag);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine RenderFrame failed, ret = %{public}d", ret);
 
-void HpaeOffloadRendererManager::OnRewindAndFlush(uint64_t rewindTime, uint64_t hdiFramePosition)
-{
-    CHECK_AND_RETURN_LOG(curNode_ != nullptr,
-        "HpaeOffloadRendererManager::OnRewindAndFlush curNode_ is null");
-    curNode_->RewindHistoryBuffer(rewindTime, hdiFramePosition);
-}
-
-void HpaeOffloadRendererManager::OnNotifyQueue()
-{
-    CHECK_AND_RETURN_LOG(hpaeSignalProcessThread_, "hpaeSignalProcessThread_ offloadrenderer is nullptr");
-    hpaeSignalProcessThread_->Notify();
-}
-
-std::string HpaeOffloadRendererManager::GetThreadName()
-{
-    return sinkInfo_.deviceName;
-}
-
-int32_t HpaeOffloadRendererManager::DumpSinkInfo()
-{
-    CHECK_AND_RETURN_RET_LOG(IsInit(), ERR_ILLEGAL_STATE, "HpaeOffloadRendererManager not init");
-    auto request = [this]() {
-        AUDIO_INFO_LOG("DumpSinkInfo deviceName %{public}s", sinkInfo_.deviceName.c_str());
-        UploadDumpSinkInfo(sinkInfo_.deviceName);
-    };
-    SendRequest(request, __func__);
-    return SUCCESS;
-}
-
-std::string HpaeOffloadRendererManager::GetDeviceHDFDumpInfo()
-{
-    std::string config;
-    TransDeviceInfoToString(sinkInfo_, config);
-    return config;
-}
-
-int32_t HpaeOffloadRendererManager::SetLoudnessGain(uint32_t sessionId, float loudnessGain)
-{
-    auto request = [this, sessionId, loudnessGain]() {
-        auto node = SafeGetMap(sinkInputNodeMap_, sessionId);
-        CHECK_AND_RETURN_LOG(node, "sessionId %{public}d, sinkInputNode is nullptr", sessionId);
-        node->SetLoudnessGain(loudnessGain);
-        if (sessionId == curNode_->GetSessionId()) {
-            CHECK_AND_RETURN_LOG(loudnessGainNode_, "session id %{public}d is not connected", sessionId);
-            loudnessGainNode_->SetLoudnessGain(loudnessGain);
-        }
-    };
-    SendRequest(request, __func__);
-    return SUCCESS;
-}
-
-int32_t HpaeOffloadRendererManager::GetNodeInputFormatInfo(uint32_t sessionId, AudioBasicFormat &basicFormat)
-{
-    CHECK_AND_RETURN_RET_LOG(loudnessGainNode_, ERROR, "sessionId %{public}d, gainNode does not exist", sessionId);
-    CHECK_AND_RETURN_RET_LOG(loudnessGainNode_->GetSessionId() == sessionId, ERROR, "loudness node id %{public}d,"
-        "set sessionId %{public}d does not match!", loudnessGainNode_->GetSessionId(), sessionId);
-    basicFormat.audioChannelInfo.channelLayout = (AudioChannelLayout)sinkInfo_.channelLayout;
-    basicFormat.audioChannelInfo.numChannels = (uint32_t)sinkInfo_.channels;
-    basicFormat.rate = sinkInfo_.samplingRate;
-    if (loudnessGainNode_->IsLoudnessAlgoOn()) {
-        // has loudness gain algorithm, should convert to 48k, channels and chanellayout stay same as input
-        basicFormat.rate = SAMPLE_RATE_48000;
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
+        return isFinisRenderFrame_;
+    });
+    if (!stopWaiting) {
+        AUDIO_ERR_LOG("RenderFrame timeout");
+        return ERROR;
     }
-    return SUCCESS;
+
+    AUDIO_INFO_LOG("RenderFrame leave");
+    return renderFrameResult_;
 }
-}  // namespace HPAE
+
+void AudioSuiteManager::OnCreatePipeline(int32_t result, uint32_t pipelineId)
+{
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    AUDIO_INFO_LOG("OnCreatePipeline enter");
+    isFinishCreatePipeline_ = true;
+    engineCreateResult_ = result;
+    engineCreatePipelineId_ = pipelineId;
+    callbackCV_.notify_all();
+}
+
+void AudioSuiteManager::OnDestoryPipeline(int32_t result)
+{
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    AUDIO_INFO_LOG("OnDestoryPipeline result: %{public}d", result);
+    isFinishDestoryPipeline_ = true;
+    destoryPipelineResult_ = result;
+    callbackCV_.notify_all();
+}
+
+void AudioSuiteManager::OnStartPipeline(int32_t result)
+{
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    AUDIO_INFO_LOG("OnStartPipeline enter");
+    isFinishStartPipeline_ = true;
+    startPipelineResult_ = result;
+    callbackCV_.notify_all();
+}
+
+void AudioSuiteManager::OnStopPipeline(int32_t result)
+{
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    AUDIO_INFO_LOG("OnStopPipeline enter");
+    isFinishStopPipeline_ = true;
+    stopPipelineResult_ = result;
+    callbackCV_.notify_all();
+}
+
+void AudioSuiteManager::OnGetPipelineState(AudioSuitePipelineState state)
+{
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    AUDIO_INFO_LOG("OnGetPipelineState enter");
+    isFinishGetPipelineState_ = true;
+    getPipelineState_ = state;
+    callbackCV_.notify_all();
+}
+
+void AudioSuiteManager::OnCreateNode(uint32_t nodeId)
+{
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    AUDIO_INFO_LOG("OnCreateNode enter");
+    isFinishCreateNode_ = true;
+    engineCreateNodeId_ = nodeId;
+    callbackCV_.notify_all();
+}
+
+void AudioSuiteManager::OnDestroyNode(int32_t result)
+{
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    AUDIO_INFO_LOG("OnDestroyNode enter");
+    isFinishDestroyNode_ = true;
+    destroyNodeResult_ = result;
+    callbackCV_.notify_all();
+}
+
+void AudioSuiteManager::OnEnableNode(int32_t result)
+{
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    AUDIO_INFO_LOG("OnEnableNode enter");
+    isFinishEnableNode_ = true;
+    enableNodeResult_ = result;
+    callbackCV_.notify_all();
+}
+
+void AudioSuiteManager::OnGetNodeEnable(AudioNodeEnable enable)
+{
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    AUDIO_INFO_LOG("OnGetNodeEnable enter");
+    isFinishGetNodeEnable_ = true;
+    getNodeEnable_ = enable;
+    callbackCV_.notify_all();
+}
+
+void AudioSuiteManager::OnSetAudioFormat(int32_t result)
+{
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    AUDIO_INFO_LOG("OnEnableNode enter");
+    isFinishSetFormat_ = true;
+    setFormatResult_ = result;
+    callbackCV_.notify_all();
+}
+
+void AudioSuiteManager::OnWriteDataCallback(int32_t result)
+{
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    AUDIO_INFO_LOG("OnWriteDataCallback enter");
+    isFinishSetWriteData_ = true;
+    setWriteDataResult_ = result;
+    callbackCV_.notify_all();
+}
+
+void AudioSuiteManager::OnConnectNodes(int32_t result)
+{
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    AUDIO_INFO_LOG("OnConnectNodes enter");
+    isFinishConnectNodes_ = true;
+    connectNodesResult_ = result;
+    callbackCV_.notify_all();
+}
+
+void AudioSuiteManager::OnDisConnectNodes(int32_t result)
+{
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    AUDIO_INFO_LOG("OnDisConnectNodes enter");
+    isFinishDisConnectNodes_ = true;
+    disConnectNodesResult_ = result;
+    callbackCV_.notify_all();
+}
+
+void AudioSuiteManager::OnInstallTap(int32_t result)
+{
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    AUDIO_INFO_LOG("OnInstallTap callback");
+    isFinisInstallTap_ = true;
+    installTapResult_ = result;
+    callbackCV_.notify_all();
+}
+
+void AudioSuiteManager::OnRemoveTap(int32_t result)
+{
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    AUDIO_INFO_LOG("RemoveTap callback");
+    isFinisRemoveTap_ = true;
+    removeTapResult_ = result;
+    callbackCV_.notify_all();
+}
+
+void AudioSuiteManager::OnRenderFrame(int32_t result)
+{
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    AUDIO_INFO_LOG("OnRenderFrame callback");
+    isFinisRenderFrame_ = true;
+    renderFrameResult_ = result;
+    callbackCV_.notify_all();
+}
+
+}  // namespace AudioSuite
 }  // namespace AudioStandard
 }  // namespace OHOS
