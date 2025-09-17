@@ -84,14 +84,16 @@ void GetPipeTypeFuzzTest()
 void GetAdapterNameByStreamDescFuzzTest()
 {
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    CHECK_AND_RETURN(streamDesc != nullptr);
     streamDesc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
-    streamDesc->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_SPEAKER;
+    streamDesc->newDeviceDescs_.front()->deviceType_ = GetData<DeviceType>();
     streamDesc->newDeviceDescs_.front()->networkId_ = "0";
-    streamDesc->streamInfo_.format = AudioSampleFormat::SAMPLE_S16LE;
-    streamDesc->streamInfo_.samplingRate = AudioSamplingRate::SAMPLE_RATE_44100;
-    streamDesc->streamInfo_.channels = AudioChannel::STEREO;
+    streamDesc->streamInfo_.format = GetData<AudioSampleFormat>();
+    streamDesc->streamInfo_.samplingRate = GetData<AudioSamplingRate>();
+    streamDesc->streamInfo_.channels = GetData<AudioChannel>();
 
     auto audioPipeSelector = AudioPipeSelector::GetPipeSelector();
+    CHECK_AND_RETURN(audioPipeSelector != nullptr);
     std::string result = audioPipeSelector->GetAdapterNameByStreamDesc(streamDesc);
 }
 
@@ -161,24 +163,27 @@ void JudgeStreamActionFuzzTest()
 void FetchPipeAndExecuteFuzzTest()
 {
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    streamDesc->routeFlag_ = AUDIO_FLAG_NONE;
-    streamDesc->audioMode_ = AUDIO_MODE_PLAYBACK;
+    CHECK_AND_RETURN(streamDesc != nullptr);
+    streamDesc->routeFlag_ = GetData<AudioFlag>();
+    streamDesc->audioMode_ = GetData<AudioMode>();
     streamDesc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
-    streamDesc->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_SPEAKER;
+    streamDesc->newDeviceDescs_.front()->deviceType_ = GetData<DeviceType>();
     streamDesc->newDeviceDescs_.front()->networkId_ = "0";
-    streamDesc->streamInfo_.format = AudioSampleFormat::SAMPLE_S16LE;
-    streamDesc->streamInfo_.samplingRate = AudioSamplingRate::SAMPLE_RATE_44100;
-    streamDesc->streamInfo_.channels = AudioChannel::STEREO;
+    streamDesc->streamInfo_.format = GetData<AudioSampleFormat>();
+    streamDesc->streamInfo_.samplingRate = GetData<AudioSamplingRate>();
+    streamDesc->streamInfo_.channels = GetData<AudioChannel>();
 
     std::vector<std::shared_ptr<AudioPipeInfo>> pipeInfoList;
     std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
-    pipeInfo->pipeRole_ = PIPE_ROLE_OUTPUT;
+    CHECK_AND_RETURN(pipeInfo != nullptr);
+    pipeInfo->pipeRole_ = GetData<AudioPipeRole>();
     pipeInfo->adapterName_ = "test_adapter";
     pipeInfo->routeFlag_ = 1;
     pipeInfoList.push_back(pipeInfo);
     AudioPipeManager::GetPipeManager()->curPipeList_ = pipeInfoList;
 
     auto audioPipeSelector = AudioPipeSelector::GetPipeSelector();
+    CHECK_AND_RETURN(audioPipeSelector != nullptr);
     std::vector<std::shared_ptr<AudioPipeInfo>> result = audioPipeSelector->FetchPipeAndExecute(streamDesc);
 }
 
