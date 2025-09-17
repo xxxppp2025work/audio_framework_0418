@@ -36,16 +36,17 @@ public:
     // init of static local variables is thread-safe.
     static std::shared_ptr<SinkAdapterOperationChecker> GetInstance()
     {
-        static std::shared_ptr<SinkAdapterOperationChecker> checkInstance =
+        static std::shared_ptr<SinkAdapterOperationChecker> checkerInstance =
             std::make_shared<SinkAdapterOperationChecker>();
-        return checkInstance;
+        return checkerInstance;
     }
 
     bool CheckOtherKeysRuning(contst FastRenderIdType fastRenderid, const KeyType &Key);
 
     void AddOperation(const FastRenderIdType fastRenderid, const KeyType &Key, AudioEndpoint::EndpointStatus status);
 
-    void UpdateStatus(const FastRenderIdType fastRenderid, const KeyType &Key,const AudioEndpoint::EndpointStatus &newStatus);
+    void UpdateStatus(const FastRenderIdType fastRenderid, const KeyType &Key,
+        const AudioEndpoint::EndpointStatus &newStatus);
     
     SinkAdapterOperationChecker() = default;
     ~SinkAdapterOperationChecker() = default;
