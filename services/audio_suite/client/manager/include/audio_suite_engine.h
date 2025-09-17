@@ -12,116 +12,118 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef HPAE_CAPTURER_MANAGER_H
-#define HPAE_CAPTURER_MANAGER_H
-#include <unordered_map>
-#include <memory>
-#include <atomic>
+
+#ifndef AUDIO_SUITE_ENGINE_H
+#define AUDIO_SUITE_ENGINE_H
+
+#include <any>
 #include <string>
-#include <mutex>
-#include <shared_mutex>
-#include "audio_effect.h"
-#include "hpae_signal_process_thread.h"
-#include "hpae_source_input_node.h"
-#include "hpae_source_input_cluster.h"
-#include "hpae_source_output_node.h"
-#include "hpae_source_process_cluster.h"
+#include <atomic>
+#include <memory>
+#include <functional>
+#include <unordered_map>
 #include "hpae_no_lock_queue.h"
-#include "i_hpae_capturer_manager.h"
+#include "audio_suite_manager_thread.h"
+#include "audio_suite_manager.h"
+#include "audio_suite_manager_callback.h"
+#include "i_audio_suite_engine.h"
+#include "i_audio_suite_pipeline.h"
+#include "audio_suite_msg_channel.h"
 
 namespace OHOS {
 namespace AudioStandard {
-namespace HPAE {
-class HpaeCapturerManager : public IHpaeCapturerManager {
-public:
-    HpaeCapturerManager(HpaeSourceInfo &sourceInfo);
-    virtual ~HpaeCapturerManager();
-    int32_t CreateStream(const HpaeStreamInfo& streamInfo) override;
-    int32_t DestroyStream(uint32_t sessionId) override;
+namespace AudioSuite {
 
-    int32_t Start(uint32_t sessionId) override;
-    int32_t Pause(uint32_t sessionId) override;
-    int32_t Flush(uint32_t sessionId) override;
-    int32_t Drain(uint32_t sessionId) override;
-    int32_t Stop(uint32_t sessionId) override;
-    int32_t Release(uint32_t sessionId) override;
-    int32_t SetStreamMute(uint32_t sessionId, bool isMute) override;
-    int32_t MoveStream(uint32_t sessionId, const std::string& sourceName) override;
-    int32_t MoveAllStream(const std::string& sourceName, const std::vector<uint32_t>& sessionIds,
-        MoveSessionType moveType = MOVE_ALL) override;
-    int32_t SetMute(bool isMute) override;
-    void Process() override;
-    void HandleMsg() override;
-    int32_t Init(bool isReload = false) override;
-    int32_t DeInit(bool isMoveDefault = false) override;
-    bool IsInit() override;
+using OHOS::AudioStandard::HPAE::HpaeNoLockQueue;
+using OHOS::AudioStandard::HPAE::Request;
+
+namespace {
+static const uint32_t MAX_PIPELINE_NUM = 10;
+}
+
+struct AudioSuiteEngineCfg {
+    uint32_t maxPipelineNum_ = MAX_PIPELINE_NUM;
+};
+
+class AudioSuiteEngine : public IAudioSuiteEngine,
+                         public IAudioSuiteManagerThread,
+                         public ISendMsgCallback,
+                         public std::enable_shared_from_this<AudioSuiteEngine> {
+public:
+    AudioSuiteEngine(AudioSuiteManagerCallback& callback);
+    ~AudioSuiteEngine();
+
+    // sync interface
+    int32_t Init() override;
+    int32_t DeInit() override;
+    int32_t CreatePipeline() override;
+    int32_t DestroyPipeline(uint32_t pipelineId) override;
+    int32_t StartPipeline(uint32_t pipelineId) override;
+    int32_t StopPipeline(uint32_t pipelineId) override;
+    int32_t GetPipelineState(uint32_t pipelineId) override;
+
+    int32_t CreateNode(uint32_t pipelineId, AudioNodeBuilder& builder) override;
+    int32_t DestroyNode(uint32_t nodeId) override;
+    int32_t EnableNode(uint32_t nodeId, AudioNodeEnable audioNoedEnable) override;
+    int32_t GetNodeEnableStatus(uint32_t nodeId) override;
+    int32_t SetAudioFormat(uint32_t nodeId, AudioFormat audioFormat) override;
+    int32_t SetWriteDataCallback(uint32_t nodeId,
+        std::shared_ptr<SuiteInputNodeWriteDataCallBack> callback) override;
+    int32_t ConnectNodes(uint32_t srcNodeId, uint32_t destNodeId,
+        AudioNodePortType srcPortType, AudioNodePortType destPortType) override;
+    int32_t DisConnectNodes(uint32_t srcNodeId, uint32_t destNodeId) override;
+    int32_t InstallTap(uint32_t nodeId, AudioNodePortType portType,
+        std::shared_ptr<SuiteNodeReadTapDataCallback> callback) override;
+    int32_t RemoveTap(uint32_t nodeId, AudioNodePortType portType) override;
+    int32_t RenderFrame(uint32_t pipelineId,
+        uint8_t *audioData, int32_t frameSize, int32_t *writeLen, bool *finishedFlag) override;
+
+    // async interface
+    int32_t SetOptions(uint32_t nodeId, std::string name, std::string value) override;
+
+    // for queue and thread
     bool IsRunning(void) override;
     bool IsMsgProcessing() override;
-    bool DeactivateThread() override;
+    void HandleMsg() override;
+    void SendRequest(Request &&request, std::string funcName);
+    void Invoke(PipelineMsgCode cmdID, const std::any &args) override;
 
-    int32_t RegisterReadCallback(uint32_t sessionId, const std::weak_ptr<ICapturerStreamCallback> &callback) override;
-    int32_t GetSourceOutputInfo(uint32_t sessionId, HpaeSourceOutputInfo &sourceOutputInfo) override;
-    HpaeSourceInfo GetSourceInfo() override;
-    std::vector<SourceOutput> GetAllSourceOutputsInfo() override;
-
-    void OnNodeStatusUpdate(uint32_t sessionId, IOperation operation) override;
-    void OnNotifyQueue() override;
-    void OnRequestLatency(uint32_t sessionId, uint64_t &latency) override;
-
-    int32_t AddNodeToSource(const HpaeCaptureMoveInfo &moveInfo) override;
-    int32_t AddAllNodesToSource(const std::vector<HpaeCaptureMoveInfo> &moveInfos, bool isConnect) override;
-    std::string GetThreadName() override;
-    void SetCaptureId(uint32_t captureId);
-    int32_t ReloadCaptureManager(const HpaeSourceInfo &sourceInfo, bool isReload = false) override;
-    int32_t DumpSourceInfo() override;
-    std::string GetDeviceHDFDumpInfo() override;
 private:
-    void SendRequest(Request &&request, const std::string &funcName, bool isInit = false);
-    int32_t CreateOutputSession(const HpaeStreamInfo &streamInfo);
-    int32_t DeleteOutputSession(uint32_t sessionId);
-    void ConnectProcessClusterWithEc(HpaeProcessorType &sceneType);
-    void ConnectProcessClusterWithMicRef(HpaeProcessorType &sceneType);
-    int32_t ConnectOutputSession(uint32_t sessionId);
-    int32_t DisConnectOutputSession(uint32_t sessionId);
-    void DisConnectSceneClusterFromSourceInputCluster(HpaeProcessorType &sceneType);
-    void SetSessionState(uint32_t sessionId, HpaeSessionState capturerState);
-    int32_t PrepareCapturerEc(HpaeNodeInfo &ecNodeInfo);
-    int32_t PrepareCapturerMicRef(HpaeNodeInfo &micRefNodeInfo);
-    int32_t InitCapturer();
-    void AddSingleNodeToSource(const HpaeCaptureMoveInfo &moveInfo, bool isConnect = true);
-    void MoveAllStreamToNewSource(const std::string &sourceName,
-        const std::vector<uint32_t>& moveIds, MoveSessionType moveType = MOVE_ALL);
-    int32_t CaptureEffectCreate(const HpaeProcessorType &sceneType, const AudioEnhanceScene &enhanceScene);
-    int32_t CaptureEffectRelease(const HpaeProcessorType &sceneType);
-    int32_t InitCapturerManager();
-    void CreateSourceAttr(IAudioSourceAttr &attr);
-    int32_t CapturerSourceStart();
-    int32_t CapturerSourceStop();
-    void CapturerSourceStopForRemote();
-    void CheckIfAnyStreamRunning();
-    void UpdateAppsUidAndSessionId();
-    bool CheckEcCondition(const HpaeProcessorType &sceneType, HpaeNodeInfo &ecNodeInfo,
-        HpaeSourceInputNodeType &ecNodeType);
-    bool CheckMicRefCondition(const HpaeProcessorType &sceneType, HpaeNodeInfo &micRefNodeInfo);
-private:
-    HpaeNoLockQueue hpaeNoLockQueue_;
-    std::unique_ptr<HpaeSignalProcessThread> hpaeSignalProcessThread_ = nullptr;
-    std::unordered_map<uint32_t, HpaeCapturerSessionInfo> sessionNodeMap_;
-    std::unordered_map<HpaeProcessorType, std::shared_ptr<HpaeSourceProcessCluster>> sceneClusterMap_;
-    std::unordered_map<uint32_t, std::shared_ptr<HpaeSourceOutputNode>> sourceOutputNodeMap_;
-    std::unordered_map<HpaeSourceInputNodeType, std::shared_ptr<HpaeSourceInputCluster>> sourceInputClusterMap_;
+    bool IsInit();
+    template <typename... Args>
+    void RegisterHandler(PipelineMsgCode cmdID, void (AudioSuiteEngine::*func)(Args...));
+    void HandleStartPipeline(int32_t result);
+    void HandleStopPipeline(int32_t result);
+    void HandleGetPipelineState(AudioSuitePipelineState state);
+    void HandleCreateNode(uint32_t nodeId, uint32_t pipelineId);
+    void HandleDestroyNode(int32_t result, uint32_t nodeId);
+    void HandleEnableNode(int32_t result);
+    void HandleGetEnableNode(AudioNodeEnable enable);
+    void HandleSetAudioFormat(int32_t result);
+    void HandleSetWriteDataCallback(int32_t result);
+    void HandleConnectNodes(int32_t result);
+    void HandleDisConnectNodes(int32_t result);
+    void HandleInstallTap(int32_t result);
+    void HandleRemoveTap(int32_t result);
+    void HandleRenderFrame(int32_t result);
 
-    HpaeSourceInputNodeType mainMicType_;
+private:
     std::atomic<bool> isInit_ = false;
-    std::atomic<bool> isMute_ = false;
-    HpaeSourceInfo sourceInfo_;
-    uint32_t captureId_ = 0;
-    uint32_t renderId_ = 0;
 
-    std::vector<int32_t> appsUid_;
-    std::vector<int32_t> sessionsId_;
+    AudioSuiteManagerCallback& managerCallback_;
+    AudioSuiteEngineCfg engineCfg_;
+    std::unordered_map<uint32_t, std::shared_ptr<IAudioSuitePipeline>> pipelineMap_ = {};
+    // key : nodeId, value : pipelineId
+    std::unordered_map<uint32_t, uint32_t> nodeMap_ = {};
+
+    // for queue and thread
+    std::unique_ptr<AudioSuiteManagerThread> engineThread_ = nullptr;
+    HpaeNoLockQueue engineNoLockQueue_;
+
+    std::unordered_map<PipelineMsgCode, std::function<void(const std::any &)>> handlers_;
 };
-}  // namespace HPAE
+
+}  // namespace AudioSuite
 }  // namespace AudioStandard
 }  // namespace OHOS
-#endif
+#endif  // AUDIO_SUITE_ENGINE_H
