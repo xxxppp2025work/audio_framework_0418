@@ -55,7 +55,6 @@ public:
     int32_t CopyDataFromCache(uint8_t *audioData, int32_t frameSize, int32_t &audioDataOffset, bool *finished);
     int32_t FillRemainingAudioData(
         uint8_t *audioData, int32_t remainingBytes, int32_t *writeDataSize, bool *finished, int32_t frameSize);
-    int32_t num_ = 0;
 
 private:
     InputPort<AudioSuitePcmBuffer *> inputStream_;
