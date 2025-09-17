@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023 Huawei Device Co., Ltd.
+ * Copyright (c) 2025 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -21,518 +21,385 @@
  *
  * @syscap SystemCapability.Multimedia.Audio.Core
  *
- * @since 10
+ * @since 21
  * @version 1.0
  */
 
 /**
- * @file native_audiorenderer.h
+ * @file native_audio_suite_engine.h
  *
- * @brief Declare audio stream related interfaces for output type.
+ * @brief Declare audio suite engine related interfaces.
  *
+ * This file interfaces are used for the creation of audioSuiteEngine
+ * as well as creation of audioSuitePipeLine
+ * as well as creation of audioSuiteNode
+ *
+ * @library libohaudio.so
  * @syscap SystemCapability.Multimedia.Audio.Core
- * @since 10
+ * @since 21
  * @version 1.0
  */
 
-#ifndef NATIVE_AUDIORENDERER_H
-#define NATIVE_AUDIORENDERER_H
+#ifndef NATIVE_AUDIO_SUITE_ENGINE_H
+#define NATIVE_AUDIO_SUITE_ENGINE_H
 
-#include <time.h>
-#include "native_audiostream_base.h"
-#include "native_audio_device_base.h"
-#include "multimedia/native_audio_channel_layout.h"
+#include "native_audio_suite_base.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
-/*
- * Request to release the renderer stream.
- *
- * @since 10
- *
- * @param renderer Reference created by OH_AudioStreamBuilder_GenerateRenderer()
- * @return {@link #AUDIOSTREAM_SUCCESS} or an undesired error.
- */
-OH_AudioStream_Result OH_AudioRenderer_Release(OH_AudioRenderer* renderer);
-
-/*
- * Request to start the renderer stream.
- *
- * @since 10
- *
- * @param renderer reference created by OH_AudioStreamBuilder
- * @return {@link #AUDIOSTREAM_SUCCESS} or an undesired error.
- */
-OH_AudioStream_Result OH_AudioRenderer_Start(OH_AudioRenderer* renderer);
-
-/*
- * Request to pause the renderer stream.
- *
- * @since 10
- *
- * @param renderer Reference created by OH_AudioStreamBuilder_GenerateRenderer()
- * @return {@link #AUDIOSTREAM_SUCCESS} or an undesired error.
- */
-OH_AudioStream_Result OH_AudioRenderer_Pause(OH_AudioRenderer* renderer);
-
-/*
- * Request to stop renderer stream.
- *
- * @since 10
- *
- * @param renderer Reference created by OH_AudioStreamBuilder_GenerateRenderer()
- * @return {@link #AUDIOSTREAM_SUCCESS} or an undesired error.
- */
-OH_AudioStream_Result OH_AudioRenderer_Stop(OH_AudioRenderer* renderer);
-
-/*
- * Request to flush the renderer stream.
- *
- * @since 10
- *
- * @param renderer Reference created by OH_AudioStreamBuilder_GenerateRenderer()
- * @return {@link #AUDIOSTREAM_SUCCESS} or an undesired error.
- */
-OH_AudioStream_Result OH_AudioRenderer_Flush(OH_AudioRenderer* renderer);
-
-/*
- * Query the current state of the renderer client.
- *
- * This function will return the renderer state without updating the state.
- *
- * @since 10
- *
- * @param renderer Reference created by OH_AudioStreamBuilder_GenerateRenderer()
- * @param state Pointer to a variable that will be set for the state value.
- * @return {@link #AUDIOSTREAM_SUCCESS} or an undesired error.
- */
-OH_AudioStream_Result OH_AudioRenderer_GetCurrentState(OH_AudioRenderer* renderer,
-    OH_AudioStream_State* state);
-
-/*
- * Query the sample rate value of the renderer client
- *
- * This function will return the renderer sample rate value without updating the state.
- *
- * @since 10
- *
- * @param renderer Reference created by OH_AudioStreamBuilder_GenerateRenderer()
- * @param rate The state value to be updated
- * @return {@link #AUDIOSTREAM_SUCCESS} or an undesired error.
- */
-OH_AudioStream_Result OH_AudioRenderer_GetSamplingRate(OH_AudioRenderer* renderer, int32_t* rate);
-
-/*
- * Query the stream id of the renderer client.
- *
- * @since 10
- *
- * @param renderer Reference created by OH_AudioStreamBuilder_GenerateRenderer()
- * @param stramId Pointer to a variable that will be set for the stream id.
- * @return {@link #AUDIOSTREAM_SUCCESS} or an undesired error.
- */
-OH_AudioStream_Result OH_AudioRenderer_GetStreamId(OH_AudioRenderer* renderer, uint32_t* streamId);
-
-/*
- * Query the channel count of the renderer client.
- *
- * @since 10
- *
- * @param renderer Reference created by OH_AudioStreamBuilder_GenerateRenderer()
- * @param channelCount Pointer to a variable that will be set for the channel count.
- * @return {@link #AUDIOSTREAM_SUCCESS} or an undesired error.
- */
-OH_AudioStream_Result OH_AudioRenderer_GetChannelCount(OH_AudioRenderer* renderer, int32_t* channelCount);
-
-/*
- * Query the sample format of the renderer client.
- *
- * @since 10
- *
- * @param renderer Reference created by OH_AudioStreamBuilder_GenerateRenderer()
- * @param sampleFormat Pointer to a variable that will be set for the sample format.
- * @return {@link #AUDIOSTREAM_SUCCESS} or an undesired error.
- */
-OH_AudioStream_Result OH_AudioRenderer_GetSampleFormat(OH_AudioRenderer* renderer,
-    OH_AudioStream_SampleFormat* sampleFormat);
-
-/*
- * Query the latency mode of the renderer client.
- *
- * @since 10
- *
- * @param renderer Reference created by OH_AudioStreamBuilder_GenerateRenderer()
- * @param latencyMode Pointer to a variable that will be set for the latency mode.
- * @return {@link #AUDIOSTREAM_SUCCESS} or an undesired error.
- */
-OH_AudioStream_Result OH_AudioRenderer_GetLatencyMode(OH_AudioRenderer* renderer,
-    OH_AudioStream_LatencyMode* latencyMode);
-/*
- * Query the renderer info of the renderer client.
- *
- * The rendere info includes {@link OH_AudioStream_Usage} value.
- *
- * @since 10
- *
- * @param renderer Reference created by OH_AudioStreamBuilder_GenerateRenderer()
- * @param usage Pointer to a variable that will be set for the stream usage.
- * @return {@link #AUDIOSTREAM_SUCCESS} or an undesired error.
- */
-OH_AudioStream_Result OH_AudioRenderer_GetRendererInfo(OH_AudioRenderer* renderer,
-    OH_AudioStream_Usage* usage);
-
-/*
- * Query the encoding type of the renderer client.
- *
- * @since 10
- *
- * @param renderer Reference created by OH_AudioStreamBuilder_GenerateRenderer()
- * @param encodingType Pointer to a variable that will be set for the encoding type.
- * @return {@link #AUDIOSTREAM_SUCCESS} or an undesired error.
- */
-OH_AudioStream_Result OH_AudioRenderer_GetEncodingType(OH_AudioRenderer* renderer,
-    OH_AudioStream_EncodingType* encodingType);
-
-/*
- * Query the the number of frames that have been written since the stream was created.
- *
- * @since 10
- *
- * @param renderer Reference created by OH_AudioStreamBuilder_GenerateRenderer()
- * @param frames Pointer to a variable that will be set for the frame count number.
- * @return {@link #AUDIOSTREAM_SUCCESS} or an undesired error.
- */
-OH_AudioStream_Result OH_AudioRenderer_GetFramesWritten(OH_AudioRenderer* renderer, int64_t* frames);
-
-/*
- * Query the the time at which a particular frame was presented.
- *
- * @since 10
- *
- * @param renderer Reference created by OH_AudioStreamBuilder_GenerateRenderer()
- * @param clockId {@link #CLOCK_MONOTONIC}
- * @param framePosition Pointer to a variable to receive the position
- * @param timestamp Pointer to a variable to receive the timestamp
- * @return {@link #AUDIOSTREAM_SUCCESS} or an undesired error.
- */
-OH_AudioStream_Result OH_AudioRenderer_GetTimestamp(OH_AudioRenderer* renderer,
-    clockid_t clockId, int64_t* framePosition, int64_t* timestamp);
-
-/*
- * Query the timestamp at which a particular frame was presented in clock monotonic timebase, the frame at
- * the returned position was just committed to hardware. This is often used in video synchronization and
- * recording stream alignment.
- *
- * Position is 0 and timestamp is fixed until stream really runs and frame is committed. Position will
- * also be reset while flush function is called. When a audio route change happens, like in device or output
- * type change situations, the position may also be reset but timestamp remains monotonically increasing.
- * So it is better to use the values until they becomes regularly after the change.
- * This interface also adapts to playback speed change. For example, the increseing speed for position
- * will be double for 2x speed playback.
- *
- * @since 15
- *
- * @param renderer Reference created by OH_AudioStreamBuilder_GenerateRenderer()
- * @param framePosition Pointer to a variable to receive the position
- * @param timestamp Pointer to a variable to receive the timestamp
- * @return Function result code:
- *         {@link AUDIOSTREAM_SUCCESS} If the execution is successful.
- *         {@link AUDIOSTREAM_ERROR_INVALID_PARAM}:
- *                                         1.The param of renderer is nullptr;
- *                                         2.The param of framePosition or timestamp is nullptr;
- *         {@link AUDIOSTREAM_ERROR_ILLEGAL_STATE}:
- *                                         1.Stopped state is illegal for getting audio timestamp.
- *         {@link AUDIOSTREAM_ERROR_SYSTEM}:
- *                                         1.Crash or blocking occurs in system process.
- *                                         2.Other unexpected error from internal system.
- */
-OH_AudioStream_Result OH_AudioRenderer_GetAudioTimestampInfo(OH_AudioRenderer* renderer,
-    int64_t* framePosition, int64_t* timestamp);
-
-/*
- * Query the frame size in callback, it is a fixed length that the stream want to be filled for each callback.
- *
- * @since 10
- *
- * @param renderer Reference created by OH_AudioStreamBuilder_GenerateRenderer()
- * @param frameSize Pointer to a variable that will be set for the frame size.
- * @return {@link #AUDIOSTREAM_SUCCESS} or an undesired error.
- */
-OH_AudioStream_Result OH_AudioRenderer_GetFrameSizeInCallback(OH_AudioRenderer* renderer, int32_t* frameSize);
-
-/*
-* Query the playback speed of the stream client
-*
-* @since 11
-*
-* @param renderer Reference created by OH_AudioStreamBuilder_GenerateRenderer()
-* @param speed Pointer to a variable to receive the playback speed.
-* @return {@link #AUDIOSTREAM_SUCCESS} or an undesired error.
-*/
-OH_AudioStream_Result OH_AudioRenderer_GetSpeed(OH_AudioRenderer* renderer, float* speed);
-
-/*
-* Set the playback speed of the stream client
-*
-* @since 11
-*
-* @param renderer Reference created by OH_AudioStreamBuilder_GenerateRenderer()
-* @param speed The playback speed, form 0.25 to 4.0.
-* @return {@link #AUDIOSTREAM_SUCCESS} or an undesired error.
-*/
-OH_AudioStream_Result OH_AudioRenderer_SetSpeed(OH_AudioRenderer* renderer, float speed);
 
 /**
- * @brief Set mark position on current renderer. Calling this function will overwrite the mark postion which has already
- * set.
+ * @brief Request to create the audio engin.
  *
- * @since 12
+ * @param audioSuiteEngine created, which will be returned as the output parameter
+ * @return {@link #AUDIOSUITE_SUCCESS} if execution succeeds
+ * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if audioSuiteEngine nullptr
+ * or {@link #AUDIOSUITE_ERROR_ILLEGAL_STATE} if already create
+ * @since 21
+ */
+OH_AudioSuite_Result OH_AudioSuiteEngine_Create(OH_AudioSuiteEngine** audioSuiteEngine);
+
+/**
+ * @brief Request to release the engine.
  *
- * @param renderer Renderer generated by OH_AudioStreamBuilder_GenerateRenderer()
- * @param samplePos Mark position in samples.
- * @param callback Callback used when the samplePos has reached.
+ * @param audioSuiteEngine Reference generated by OH_AudioSuiteEngine_Create()
+ * @return {@link #AUDIOSUITE_SUCCESS} if execution succeeds
+ * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if audioSuiteEngine nullptr
+ * or {@link #AUDIOSUITE_ERROR_ILLEGAL_STATE} if not create
+ * @since 21
+ */
+OH_AudioSuite_Result OH_AudioSuiteEngine_Destroy(OH_AudioSuiteEngine* audioSuiteEngine);
+
+/**
+ * @brief Request to create the pipeline. A pipeline is the smallest unit for executing audio suite,
+ * and it must include at least one input node and one output node.
+ *
+ * @param audioSuiteEngine Reference generated by OH_AudioSuiteEngine_Create()
+ * @param audioSuitePipeline Pointer to a viriable to receive the pipeline
+ * which will be returned as the output parameter
+ * @return {@link #AUDIOSUITE_SUCCESS} if execution succeeds
+ * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if parame nullptr
+ * @since 21
+ */
+OH_AudioSuite_Result OH_AudioSuiteEngine_CreatePipeline(
+    OH_AudioSuiteEngine* audioSuiteEngine, OH_AudioSuitePipeline** audioSuitePipeline);
+
+/**
+ * @brief Request to release the pipeline.
+ *
+ * @param audioSuitePipeline Reference created by OH_AudioSuiteEngine_CreatePipeline()
+ * @return {@link #AUDIOSUITE_SUCCESS} if execution succeeds
+ * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if parame nullptr or not valid value.
+ * @since 21
+ */
+OH_AudioSuite_Result OH_AudioSuiteEngine_DestroyPipeline(OH_AudioSuitePipeline* audioSuitePipeline);
+
+/**
+ * @brief Request to start the pipeline.
+ *
+ * @param audioSuitePipeline Reference created by OH_AudioSuiteEngine_CreatePipeline()
+ * @return {@link #AUDIOSUITE_SUCCESS} if execution succeeds
+ * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if parame nullptr or not valid value.
+ * @since 21
+ */
+OH_AudioSuite_Result OH_AudioSuiteEngine_StartPipeline(OH_AudioSuitePipeline* audioSuitePipeline);
+
+/**
+ * @brief Stop the pipeline and clear the node cache, but it will not alter the connection relationships between
+ * nodes in the pipeline. Once the pipeline is stopped, no further audio processing effects can be applied.
+ *
+ * @param audioSuitePipeline Reference created by OH_AudioSuiteEngine_CreatePipeline()
+ * @return {@link #AUDIOSUITE_SUCCESS} if execution succeeds
+ * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if parame nullptr or not valid value.
+ * @since 21
+ */
+OH_AudioSuite_Result OH_AudioSuiteEngine_StopPipeline(OH_AudioSuitePipeline* audioSuitePipeline);
+
+/**
+ * @brief Request to get one pipeline state
+ *
+ * @param audioSuitePipeline Reference created by OH_AudioSuiteEngine_CreatePipeline()
+ * @param pipelineState Pipeline state, which will be returned as the output parameter.
+ * @return {@link #AUDIOSUITE_SUCCESS} if execution succeeds
+ * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if parame nullptr or not valid value.
+ * @since 21
+ */
+OH_AudioSuite_Result OH_AudioSuiteEngine_GetPipelineState(
+    OH_AudioSuitePipeline* audioSuitePipeline, OH_AudioSuite_PipelineState* pipelineState);
+
+/**
+ * @brief The application uses this interface for audio data rendering. frameSize represents the actual size of
+ * audio frames rendered. audioData represents the rendered audio data, and processFlag indicates whether
+ * all input data has been completed
+ *
+ * @param audioSuitePipeline Reference created by OH_AudioSuiteEngine_CreatePipeline()
+ * @param audioData Audio data the pipeline processed
+ * @param frameSize Audio data size
+ * @param writeSize Write data size, which will be returned as the output parameter.
+ * @param finishedFlag This flag is used to indicate whether all data processing has been completed.
+ * @return {@link #AUDIOSUITE_SUCCESS} if execution succeeds
+ * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if parame nullptr or not valid value.
+ * @since 21
+ */
+OH_AudioSuite_Result OH_AudioSuiteEngine_RenderFrame(OH_AudioSuitePipeline* audioSuitePipeline,
+    void* audioData, int32_t frameSize, int32_t* writeSize, bool* finishedFlag);
+
+/**
+ * @brief Create a audionodebuilder can be used to create an audio node,
+ * The type of audio node to be created needs to be specified,
+ * with the audio node type referenced from the OH_AudioNodeType definition.
+ *
+ * @param builder builder Audio node builder
+ * @param type Audio node type
+ * @return {@link #AUDIOSUITE_SUCCESS} if execution succeeds
+ * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if parame nullptr or not valid value.
+ * @since 21
+ */
+OH_AudioSuite_Result OH_AudioSuiteNodeBuilder_Create(OH_AudioNodeBuilder** builder, OH_AudioNode_Type type);
+
+/**
+ * @brief Destroy audio node builder.
+ *
+ * @param builder Reference created by OH_AudioSuiteNodeBuilder_Create()
+ * @return {@link #AUDIOSUITE_SUCCESS} if execution succeeds
+ * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if parame nullptr or not valid value.
+ * @since 21
+ */
+OH_AudioSuite_Result OH_AudioSuiteNodeBuilder_Destroy(OH_AudioNodeBuilder* builder);
+
+/**
+ * @brief Set the AudioFormat supported by the node, only nodes of input and output types support this setting.
+ *
+ * @param builder Reference created by OH_AudioSuiteNodeBuilder_Create()
+ * @param audioFormat input node format
+ * @return {@link #AUDIOSUITE_SUCCESS} if execution succeeds
+ * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if parame nullptr or not valid value.
+ * @since 21
+ */
+OH_AudioSuite_Result OH_AudioSuiteNodeBuilder_SetFormat(OH_AudioNodeBuilder* builder, OH_AudioFormat audioFormat);
+
+/**
+ * @brief Callback function of write data.
+ * The return result of this function indicates whether the data filled in the buffer is valid or invalid.
+ * If result is invalid, the data filled by user will not be played.
+ *
+ * @param audioNode AudioNode where this callback occurs.
  * @param userData User data which is passed by user.
- * @return {@link #AUDIOSTREAM_SUCCESS} or an undesired error.
+ * @param audioData Audio data pointer, where user should fill in audio data.
+ * @param audioDataSize Size of audio data that user should fill in.
+ * @param finished This boolean value indicates that all data of the application has been consumed.
+ * @return Length of the valid data that has written into audioData buffer. The return value must be in range of
+ * [0, audioDataSize]. If the return value is less than 0, the system changes it to 0. And, if the return value is
+ * greater than audioDataSize, the system changes it to audioDataSize.
+ * @since 21
  */
-OH_AudioStream_Result OH_AudioRenderer_SetMarkPosition(OH_AudioRenderer* renderer, uint32_t samplePos,
-    OH_AudioRenderer_OnMarkReachedCallback callback, void* userData);
+typedef int32_t (*OH_AudioNode_OnWriteDataCallBack)(
+    OH_AudioNode* audioNode, void* userData, void* audioData, int32_t audioDataSize, bool* finished);
 
 /**
- * @brief Cancel mark which has set by {@link #OH_AudioRenderer_SetMarkPosition}.
+ * @brief Set audio node write callback, Only nodes of the input type support this setting.
  *
- * @since 12
- *
- * @param renderer Renderer generated by OH_AudioStreamBuilder_GenerateRenderer()
- * @return {@link #AUDIOSTREAM_SUCCESS} or an undesired error.
+ * @param builder Reference created by OH_AudioSuiteNodeBuilder_Create()
+ * @param callback Callback to functions that will write audio data.
+ * @param userData Pointer to an application data structure that will be passed to the callback functions.
+ * @return {@link #AUDIOSUITE_SUCCESS} if execution succeeds
+ * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if parame nullptr or not valid value.
+ * @since 21
  */
-OH_AudioStream_Result OH_AudioRenderer_CancelMark(OH_AudioRenderer* renderer);
+OH_AudioSuite_Result OH_AudioSuiteNodeBuilder_SetOnWriteDataCallback(
+    OH_AudioNodeBuilder* builder, OH_AudioNode_OnWriteDataCallBack callback, void* userData);
 
 /**
- * Set volume of current renderer.
+ * @brief Request to create audio node with audionodebuilder, the node to be created is belong to the pipeline.
  *
- * @since 12
- * @param renderer Reference created by OH_AudioStreamBuilder_GenerateRenderer()
- * @param volume Volume to set which changes from 0.0 to 1.0.
- * @return {@link #AUDIOSTREAM_SUCCESS} or an undesired error.
+ * @param audioSuitePipeline Reference created by OH_AudioSuiteEngine_CreatePipeline()
+ * @param builder Audio node builder created by OH_AudioSuiteNodeBuilder_Create()
+ * @param audioNode Pointer to a viriable to receive the audio node
+ * @return {@link #AUDIOSUITE_SUCCESS} if execution succeeds
+ * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if parame nullptr or not valid value.
+ * @since 21
  */
-OH_AudioStream_Result OH_AudioRenderer_SetVolume(OH_AudioRenderer* renderer, float volume);
+OH_AudioSuite_Result OH_AudioSuiteEngine_CreateNode(
+    OH_AudioSuitePipeline* audioSuitePipeline, OH_AudioNodeBuilder* builder, OH_AudioNode** audioNode);
 
 /**
- * Changes the volume with ramp for a duration.
+ * @brief Release an audio node. Whether the node can be deleted depends on the state of the pipeline it is in.
+ * If the pipeline is not in the stopped state and the node is on an active processing path,
+ * the operation will return that deletion is not supported.
  *
- * @since 12
- * @param renderer Reference created by OH_AudioStreamBuilder_GenerateRenderer()
- * @param volume Volume to set which changes from 0.0 to 1.0.
- * @param durationMs Duration for volume ramp, in millisecond.
- * @return {@link #AUDIOSTREAM_SUCCESS} or an undesired error.
+ * @param audioNode Reference created by OH_AudioSuiteEngine_CreateNode()
+ * @return {@link #AUDIOSUITE_SUCCESS} if execution succeeds
+ * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if parame nullptr.
+ * @since 21
  */
-OH_AudioStream_Result OH_AudioRenderer_SetVolumeWithRamp(OH_AudioRenderer* renderer, float volume, int32_t durationMs);
+OH_AudioSuite_Result OH_AudioSuiteEngine_DestroyNode(OH_AudioNode* audioNode);
 
 /**
- * @brief Sets the loudness gain of current renderer.
- * The default loudness gain is 0.0dB. The stream usage of the audio renderer must be
- * {@link OH_AudioStream_Usage#AUDIOSTREAM_USAGE_MUSIC}, {@link OH_AudioStream_Usage#AUDIOSTREAM_USAGE_MOVIE}
- * or {@link OH_AudioStream_Usage#AUDIOSTREAM_USAGE_AUDIOBOOK}.
- * The latency mode of the audio renderer must be {@link OH_AudioStream_LatencyMode#AUDIOSTREAM_LATENCY_MODE_NORMAL}.
- * If AudioRenderer is played through the high-resolution pipe, this operation is not supported.
+ * @brief Request to get audio node enable status
  *
- * @param renderer AudioRender created by OH_AudioStreamBuilder_GenerateRenderer()
- * @param loudnessGain Loudness gain to set which changes from -90.0 to 24.0, expressing in dB.
- * @return Function result code:
- *         {@link AUDIOSTREAM_SUCCESS} If the execution is successful.
- *         {@link AUDIOSTREAM_ERROR_INVALID_PARAM}:
- *                                                 1.The param of renderer is nullptr or not supported to set gain;
- *                                                 2.The param of loudnessGain is invalid.
- * @since 20
+ * @param audioNode Reference created by OH_AudioSuiteEngine_CreateNode()
+ * @param audioNoedEnable node enable status, which will be returned as the output parameter.
+ * @return {@link #AUDIOSUITE_SUCCESS} if execution succeeds
+ * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if parame nullptr.
+ * @since 21
  */
-OH_AudioStream_Result OH_AudioRenderer_SetLoudnessGain(OH_AudioRenderer* renderer, float loudnessGain);
+OH_AudioSuite_Result OH_AudioSuiteEngine_GetNodeEnableStatus(
+    OH_AudioNode* audioNode, OH_AudioNodeEnable* audioNoedEnable);
 
 /**
- * @brief Get the loudness gain of current renderer.
+ * @brief Request to set audio enable/disable status, input node and output node can not be set enable or disable
+ * this command can only be set to effect node. when one effect node is set disabled,
+ * it only pull data but not process it
  *
- * @param renderer AudioRender created by OH_AudioStreamBuilder_GenerateRenderer()
- * @param loudnessGain Pointer to a variable to receive the loudness gain.
- * @return Function result code:
- *         {@link AUDIOSTREAM_SUCCESS} If the execution is successful.
- *         {@link AUDIOSTREAM_ERROR_INVALID_PARAM}:
- *                                                 1.The param of renderer is nullptr;
- *                                                 2.The param of loudnessGain is nullptr.
- * @since 20
+ * @param audioNode Reference created by OH_AudioSuiteEngine_CreateNode()
+ * @param audioNoedEnable enable/disable
+ * @return {@link #AUDIOSUITE_SUCCESS} if execution succeeds
+ * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if parame nullptr.
+ * @since 21
  */
-OH_AudioStream_Result OH_AudioRenderer_GetLoudnessGain(OH_AudioRenderer* renderer, float* loudnessGain);
+OH_AudioSuite_Result OH_AudioSuiteEngine_EnableNode(OH_AudioNode* audioNode, OH_AudioNodeEnable audioNoedEnable);
 
 /**
- * Get Volume of current renderer.
+ * @brief Set the audio format for input and output nodes, specify the audio format of the audio source for
+ * the input node, or specify the target audio format for the output node.
  *
- * @since 12
- * @param renderer Reference created by OH_AudioStreamBuilder_GenerateRenderer()
- * @param volume Pointer to a variable to receive the volume.
- * @return {@link #AUDIOSTREAM_SUCCESS} or an undesired error.
+ * @param audioNode Reference created by OH_AudioSuiteEngine_CreateNode()
+ * @param audioFormat Audio Format
+ * @return {@link #AUDIOSUITE_SUCCESS} if execution succeeds
+ * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if parame nullptr.
+ * @since 21
  */
-OH_AudioStream_Result OH_AudioRenderer_GetVolume(OH_AudioRenderer* renderer, float* volume);
+OH_AudioSuite_Result OH_AudioSuiteEngine_SetAudioFormat(OH_AudioNode* audioNode, OH_AudioFormat *audioFormat);
 
 /**
- * @brief Gets the underflow count on this stream.
+ * @brief Executing the connect command will link two nodes in sequence, altering the topology of the pipeline. This
+ * may result in partial data loss, so it is recommended to perform this command when the engine is in a stopped state.
  *
- * @param renderer Renderer generated by OH_AudioStreamBuilder_GenerateRenderer()
- * @param count Pointer to a variable to receive the underflow count number.
- * @return {@link #AUDIOSTREAM_SUCCESS} or an undesired error.
- * @since 12
+ * @param sourceAudioNode source node Reference created by OH_AudioSuiteEngine_CreateNode()
+ * @param destAudioNode dest node Reference created by OH_AudioSuiteEngine_CreateNode()
+ * @param sourcePortType Preceding audio out port type
+ * @param destPortType dSubsequent audio node input port type
+ * @return {@link #AUDIOSUITE_SUCCESS} if execution succeeds
+ * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if parame nullptr or not valid value.
+ * @since 21
  */
-OH_AudioStream_Result OH_AudioRenderer_GetUnderflowCount(OH_AudioRenderer* renderer, uint32_t* count);
+OH_AudioSuite_Result OH_AudioSuiteEngine_ConnectNodes(OH_AudioNode* sourceAudioNode, OH_AudioNode* destAudioNode,
+    OH_AudioNode_Port_Type sourcePortType, OH_AudioNode_Port_Type destPortType);
 
 /**
- * @brief Query the channel layout of the renderer client.
+ * @brief Executing the disconnect command will sever the connection between two nodes.
+ * This command alters the pipeline's topology and may result in partial data loss.
+ * It is recommended to perform this operation when the engine is in a stopped state.
  *
- * @since 12
- *
- * @param renderer Reference created by OH_AudioStreamBuilder_GenerateRenderer()
- * @param channelLayout Pointer to a variable to receive the channel layout
- * @return {@link #AUDIOSTREAM_SUCCESS} or an undesired error.
+ * @param sourceAudioNode Preceding audio node Reference created by OH_AudioSuiteEngine_CreateNode()
+ * @param destAudioNode Subsequent audio node Reference created by OH_AudioSuiteEngine_CreateNode()
+ * @return {@link #AUDIOSUITE_SUCCESS} if execution succeeds
+ * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if parame nullptr or not valid value.
+ * @since 21
  */
-OH_AudioStream_Result OH_AudioRenderer_GetChannelLayout(OH_AudioRenderer* renderer,
-    OH_AudioChannelLayout* channelLayout);
+OH_AudioSuite_Result OH_AudioSuiteEngine_DisConnectNodes(OH_AudioNode* sourceAudioNode, OH_AudioNode* destAudioNode);
 
 /**
- * @brief Query current audio effect mode.
+ * @brief Set equalier mode of audio node.
  *
- * @since 12
- *
- * @param renderer Reference created by OH_AudioStreamBuilder_GenerateRenderer()
- * @param effectMode Pointer to a variable to receive current audio effect mode
- * @return {@link #AUDIOSTREAM_SUCCESS} or an undesired error.
+ * @param audioNode Reference created by OH_AudioSuitEngine_CreateNode()
+ * @param eqMode the equalizer mode
+ * @return {@link #AUDIOSUITE_SUCCESS} if execution succeeds
+ * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if parame nullptr or not valid value.
+ * @since 21
  */
-OH_AudioStream_Result OH_AudioRenderer_GetEffectMode(OH_AudioRenderer* renderer,
-    OH_AudioStream_AudioEffectMode* effectMode);
+OH_AudioSuite_Result OH_AudioSuiteEngine_SetEquailizerMode(OH_AudioNode* audioNode, OH_EqualizerMode eqMode);
 
 /**
- * @brief Set current audio effect mode.
+ * @brief Set equalier frequency band gains of audio node.
  *
- * @since 12
- *
- * @param renderer Reference created by OH_AudioStreamBuilder_GenerateRenderer()
- * @param effectMode Audio effect mode that will be set for the stream
- * @return {@link #AUDIOSTREAM_SUCCESS} or an undesired error.
+ * @param audioNode Reference created by OH_AudioSuitEngine_CreateNode()
+ * @param frequencyBandGains the equalizer frequency band gains
+ * @return {@link #AUDIOSUITE_SUCCESS} if execution succeeds
+ * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if parame nullptr or not valid value.
+ * @since 21
  */
-OH_AudioStream_Result OH_AudioRenderer_SetEffectMode(OH_AudioRenderer* renderer,
-    OH_AudioStream_AudioEffectMode effectMode);
+OH_AudioSuite_Result OH_AudioSuiteEngine_SetEqualizerFrequencyBandGains(
+    OH_AudioNode* audioNode, OH_EqualizerFrequencyBandGains frequencyBandGains);
 
 /**
- * @brief Query the playback capture privacy of the renderer client.
+ * @brief Set sound field type of audio node.
  *
- * @param renderer Renderer generated by OH_AudioStreamBuilder_GenerateRenderer()
- * @param privacy The playback capture privacy of the renderer client.
- * @return {@link #AUDIOSTREAM_SUCCESS} or an undesired error.
- * @since 12
+ * @param audioNode Reference created by OH_AudioSuitEngine_CreateNode()
+ * @param soundFieldType the sound field type
+ * @return {@link #AUDIOSUITE_SUCCESS} if execution succeeds
+ * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if parame nullptr or not valid value.
+ * @since 21
  */
-OH_AudioStream_Result OH_AudioRenderer_GetRendererPrivacy(OH_AudioRenderer* renderer,
-    OH_AudioStream_PrivacyType* privacy);
-
-/*
- * Set silent and mix with other stream for this stream.
- *
- * @since 12
- *
- * @param renderer Renderer generated by OH_AudioStreamBuilder_GenerateRenderer()
- * @param on The silent and mix with other stream status.
- * @return {@link #AUDIOSTREAM_SUCCESS} or an undesired error.
- */
-OH_AudioStream_Result OH_AudioRenderer_SetSilentModeAndMixWithOthers(
-    OH_AudioRenderer* renderer, bool on);
-
-/*
- * Query silent and mix with other stream status for this stream.
- *
- * @since 12
- *
- * @param renderer Renderer generated by OH_AudioStreamBuilder_GenerateRenderer()
- * @param on Pointer to the silent and mix with other stream status.
- * @return {@link #AUDIOSTREAM_SUCCESS} or an undesired error.
- */
-OH_AudioStream_Result OH_AudioRenderer_GetSilentModeAndMixWithOthers(
-    OH_AudioRenderer* renderer, bool* on);
+OH_AudioSuite_Result OH_AudioSuiteEngine_SetSoundFiledType(OH_AudioNode* audioNode, OH_SoundFieldType soundFieldType);
 
 /**
- * @brief Temporarily changes the current audio device
- *        This function applys on audiorenderers whose StreamUsage are
- *        STREAM_USAGE_VOICE_COMMUNICATIN/STREAM_USAGE_VIDEO_COMMUNICATION/STREAM_USAGE_VOICE_MESSAGE.
- *        Setting the device will ony takes effect if no other accessory such as headphoes are in use.
+ * @brief Set environment type of audio node.
  *
- * @param renderer Renderer generated by OH_AudioStreamBuilder_GenerateRenderer()
- * @param deviceType The target device. The available deviceTypes are:
- *                                             EARPIECE: Built-in earpiece
- *                                             SPEAKER: Built-in speaker
- *                                             DEFAULT: System default output device
- * @return result code for this function.
- *         {@link #AUDIOSTREAM_SUCCESS} succeed in setting the default output device
- *         {@link #AUDIOSTREAM_ERROR_INVALID_PARAM}:
- *                                                 1.The param of renderer is nullptr;
- *                                                 2.The param of deviceType is not valid
- *         {@link #AUDIOSTREAM_ERROR_ILLEGAL_STATE} This audiorenderer can not reset the output device
- *         {@link #AUDIOSTREAM_ERROR_SYSTEM} system error when calling this function.
- * @since 12
+ * @param audioNode Reference created by OH_AudioSuitEngine_CreateNode()
+ * @param enviromentType The environment type
+ * @return {@link #AUDIOSUITE_SUCCESS} if execution succeeds
+ * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if parame nullptr or not valid value.
+ * @since 21
  */
-OH_AudioStream_Result OH_AudioRenderer_SetDefaultOutputDevice(
-    OH_AudioRenderer* renderer, OH_AudioDevice_Type deviceType);
+OH_AudioSuite_Result OH_AudioSuiteEngine_SetEnvironmentType(
+    OH_AudioNode* audioNode, OH_EnvironmentType enviromentType);
 
 /**
- * @brief Callback function of interrupt event on AudioRenderer.
+ * @brief Set voice beautifier type of audio node.
  *
- * This function is similar with OH_AudioRenderer_Callbacks_Struct.OH_AudioRenderer_OnInterruptEvent.
+ * @param audioNode Reference created by OH_AudioSuitEngine_CreateNode()
+ * @param voiceBeautifierType the voice beautifier type
+ * @return {@link #AUDIOSUITE_SUCCESS} if execution succeeds
+ * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if parame nullptr or not valid value.
+ * @since 21
+ */
+OH_AudioSuite_Result OH_AudioSuiteEngine_SetVoiceBeautifierType(
+    OH_AudioNode* audioNode, OH_VoiceBeautifierType voiceBeautifierType);
+
+/**
+ * @brief Callback function of read data.
  *
- * @param renderer AudioRenderer where this callback occurs.
+ * This function pointer will point to the callback function that
+ * is used to read audio data.
+ *
+ * @param audioNode AudioNode where this callback occurs.
  * @param userData User data which is passed by user.
- * @param type Force type of this interrupt event.
- * @param hint Hint of this interrupt event.
- * @see OH_AudioRenderer_Callbacks_Struct.OH_AudioRenderer_OnInterruptEvent.
- * @since 18
+ * @param audioData Audio data pointer, where user should fill in audio data.
+ * @param audioDataSize Size of audio data that user should fill in.
+ * @since 21
  */
-typedef void (*OH_AudioRenderer_OnInterruptCallback)(OH_AudioRenderer* renderer, void* userData,
-    OH_AudioInterrupt_ForceType type, OH_AudioInterrupt_Hint hint);
+typedef void (*OH_AudioNode_OnReadTapDataCallback)(
+    OH_AudioNode* audioNode, void* userData,void* audioData, int32_t audioDataSize);
 
 /**
- * @brief Callback function of error on AudioRenderer.
+ * @brief Install a tap on a specific out port of the node, the tap supports invoking the callback function registered
+ * by the application after the node has processed the data.
  *
- * This function is similar with OH_AudioRenderer_Callbacks_Struct.OH_AudioRenderer_OnError.
- *
- * @param renderer AudioRenderer where this callback occurs.
- * @param userData User data which is passed by user.
- * @param error Error while using AudioRenderer.
- * @see OH_AudioRenderer_Callbacks_Struct.OH_AudioRenderer_OnError
- * @since 18
+ * @param audioNode Audio node where this tap to install
+ * @param portType Only in the specific node type of SeparationNode is it necessary to specify the out port type for
+ * tap installation, in all other scenarios, this value should be set to default.
+ * @param callback Callback function registered by the application to get processed audio data
+ * @return {@link #AUDIOEDIT_SUCCESS} or an undesired error.
+ * @since 21
  */
-typedef void (*OH_AudioRenderer_OnErrorCallback)(OH_AudioRenderer* renderer, void* userData,
-    OH_AudioStream_Result error);
+OH_AudioSuite_Result OH_AudioSuiteEngine_InstallTap(OH_AudioNode* audioNode, OH_AudioNode_Port_Type portType,
+    OH_AudioNode_OnReadTapDataCallback callback, void* userData);
 
 /**
- * @brief Gets audio renderer running status, check if it works in fast status.
+ * @brief remove a tap on a specific out port of the node.
  *
- * @param renderer Reference created by OH_AudioStreamBuilder_GenerateRenderer.
- * @param status Pointer to a variable to receive the status.
- * @return
- *     {@link AUDIOSTREAM_SUCCESS} if the execution is successful.
- *     {@link AUDIOSTREAM_ERROR_INVALID_PARAM} the param of renderer is nullptr.
- *     {@link AUDIOSTREAM_ERROR_ILLEGAL_STATE} function called in invalid state, only available before release state.
- * @since 20
+ * @param audioNode Audio node where this tap to install
+ * @param portType Only in the specific node type of SeparationNode is it necessary to specify the out port type for
+ * tap installation, in all other scenarios, this value should be set to default.
+ * @return {@link #AUDIOEDIT_SUCCESS} or an undesired error.
+ * @since 21
  */
-OH_AudioStream_Result OH_AudioRenderer_GetFastStatus(OH_AudioRenderer* renderer,
-    OH_AudioStream_FastStatus* status);
-
-/**
- * @brief Callback function of fast status change event for audio renderer.
- *
- * @param renderer Pointer to an audio renderer instance for which this callback occurs.
- * @param userData Userdata which is passed by register.
- * @param status Current fast status.
- * @since 20
- */
-typedef void (*OH_AudioRenderer_OnFastStatusChange)(
-    OH_AudioRenderer* renderer,
-    void* userData,
-    OH_AudioStream_FastStatus status
-);
+OH_AudioSuite_Result OH_AudioSuiteEngine_RemoveTap(OH_AudioNode* audioNode, OH_AudioNode_Port_Type portType);
 
 #ifdef __cplusplus
 }
 #endif
-#endif // NATIVE_AUDIORENDERER_H
+/** @} */
+#endif // NATIVE_AUDIO_SUITE_ENGINE_H
