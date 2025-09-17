@@ -13,370 +13,734 @@
  * limitations under the License.
  */
 
-#include "OHAudioVolumeManager.h"
-#include <set>
+#ifndef LOG_TAG
+#define LOG_TAG "OHAudioSuiteEngine"
+#endif
 
+#include <string>
+#include <thread>
+#include "audio_utils.h"
+#include "audio_errors.h"
 #include "audio_common_log.h"
-#include "audio_system_manager.h"
-#include "audio_common_utils.h"
+#include "OHAudioSuiteEngine.h"
+#include "audio_suite_manager.h"
+#include "OHAudioSuiteNodeBuilder.h"
+#include "audio_suite_info.h"
 
-namespace {
-const std::set<OH_AudioStream_Usage> VALID_OH_STREAM_USAGES = {
-    AUDIOSTREAM_USAGE_UNKNOWN,
-    AUDIOSTREAM_USAGE_MUSIC,
-    AUDIOSTREAM_USAGE_VOICE_COMMUNICATION,
-    AUDIOSTREAM_USAGE_VOICE_ASSISTANT,
-    AUDIOSTREAM_USAGE_ALARM,
-    AUDIOSTREAM_USAGE_VOICE_MESSAGE,
-    AUDIOSTREAM_USAGE_RINGTONE,
-    AUDIOSTREAM_USAGE_NOTIFICATION,
-    AUDIOSTREAM_USAGE_ACCESSIBILITY,
-    AUDIOSTREAM_USAGE_MOVIE,
-    AUDIOSTREAM_USAGE_GAME,
-    AUDIOSTREAM_USAGE_AUDIOBOOK,
-    AUDIOSTREAM_USAGE_NAVIGATION,
-    AUDIOSTREAM_USAGE_VIDEO_COMMUNICATION
-};
+using OHOS::AudioStandard::OHAudioSuiteEngine;
+using OHOS::AudioStandard::OHAudioSuitePipeline;
+using OHOS::AudioStandard::OHAudioNode;
+using OHOS::AudioStandard::OHAudioSuiteNodeBuilder;
 
-const std::set<OH_AudioRingerMode> VALID_OH_RINGER_MODES = {
-    AUDIO_RINGER_MODE_SILENT,
-    AUDIO_RINGER_MODE_VIBRATE,
-    AUDIO_RINGER_MODE_NORMAL
-};
+static OHAudioSuiteEngine *ConvertAudioSuiteEngine(OH_AudioSuiteEngine *audioSuiteEngine)
+{
+    return (OHAudioSuiteEngine *)audioSuiteEngine;
 }
 
-using OHOS::AudioStandard::OHAudioVolumeManager;
-using OHOS::AudioStandard::StreamUsage;
-
-OH_AudioCommon_Result OH_AudioManager_GetAudioVolumeManager(
-    OH_AudioVolumeManager **volumeManager)
+static OHAudioSuitePipeline *ConvertAudioSuitePipeline(OH_AudioSuitePipeline *audioSuitePipeline)
 {
-    if (volumeManager == nullptr) {
-        AUDIO_ERR_LOG("invalid OH_AudioVolumeManager");
-        return AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM;
-    }
-
-    OHAudioVolumeManager *manager = OHAudioVolumeManager::GetInstance();
-    *volumeManager = (OH_AudioVolumeManager *)manager;
-    return AUDIOCOMMON_RESULT_SUCCESS;
+    return (OHAudioSuitePipeline *)audioSuitePipeline;
 }
 
-OH_AudioCommon_Result OH_AudioVolumeManager_GetMaxVolumeByUsage(OH_AudioVolumeManager *volumeManager,
-    OH_AudioStream_Usage usage, int32_t *maxVolumeLevel)
+static OHAudioNode *ConvertAudioNode(OH_AudioNode *audioNode)
 {
-    if (volumeManager == nullptr || !VALID_OH_STREAM_USAGES.count(usage) || maxVolumeLevel == nullptr) {
-        AUDIO_ERR_LOG("invalid volumeManager or usage or maxVolumeLevel");
-        return AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM;
-    }
-
-    OHAudioVolumeManager *ohAudioVolumeManager = (OHAudioVolumeManager*)volumeManager;
-    StreamUsage streamUsage = static_cast<StreamUsage>(usage);
-    int32_t volumeLevel = ohAudioVolumeManager->GetMaxVolumeByUsage(streamUsage);
-    if (volumeLevel < 0) {
-        AUDIO_ERR_LOG("GetMaxVolumeByUsage failed");
-        return AUDIOCOMMON_RESULT_ERROR_SYSTEM;
-    }
-    *maxVolumeLevel = volumeLevel;
-    return AUDIOCOMMON_RESULT_SUCCESS;
+    return (OHAudioNode *)audioNode;
 }
 
-OH_AudioCommon_Result OH_AudioVolumeManager_GetMinVolumeByUsage(OH_AudioVolumeManager *volumeManager,
-    OH_AudioStream_Usage usage, int32_t *minVolumeLevel)
+static OHAudioSuiteNodeBuilder *ConvertAudioSuitBuilder(OH_AudioNodeBuilder *builder)
 {
-    if (volumeManager == nullptr || !VALID_OH_STREAM_USAGES.count(usage) || minVolumeLevel == nullptr) {
-        AUDIO_ERR_LOG("invalid volumeManager or usage or maxVolumeLevel");
-        return AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM;
-    }
-
-    OHAudioVolumeManager *ohAudioVolumeManager = (OHAudioVolumeManager*)volumeManager;
-    StreamUsage streamUsage = static_cast<StreamUsage>(usage);
-    int32_t volumeLevel = ohAudioVolumeManager->GetMinVolumeByUsage(streamUsage);
-    if (volumeLevel < 0) {
-        AUDIO_ERR_LOG("GetMinVolumeByUsage failed");
-        return AUDIOCOMMON_RESULT_ERROR_SYSTEM;
-    }
-    *minVolumeLevel = volumeLevel;
-    return AUDIOCOMMON_RESULT_SUCCESS;
+    return (OHAudioSuiteNodeBuilder *)builder;
 }
 
-OH_AudioCommon_Result OH_AudioVolumeManager_GetVolumeByUsage(OH_AudioVolumeManager *volumeManager,
-    OH_AudioStream_Usage usage, int32_t *volumeLevel)
+static OH_AudioSuite_Result ConvertError(int32_t err)
 {
-    if (volumeManager == nullptr || !VALID_OH_STREAM_USAGES.count(usage) || volumeLevel == nullptr) {
-        AUDIO_ERR_LOG("invalid volumeManager or usage or maxVolumeLevel");
-        return AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM;
+    if (err == OHOS::AudioStandard::SUCCESS) {
+        return AUDIOSUITE_SUCCESS;
+    } else if (err == OHOS::AudioStandard::ERR_INVALID_PARAM) {
+        return AUDIOSUITE_ERROR_INVALID_PARAM;
+    } else if (err == OHOS::AudioStandard::ERR_ILLEGAL_STATE) {
+        return AUDIOSUITE_ERROR_ILLEGAL_STATE;
+    } else if (err == OHOS::AudioStandard::ERR_AUDIO_SUITE_UNSUPPORTED_FORMAT) {
+        return AUDIOSUITE_ERROR_UNSUPPORTED_FORMAT;
+    } else if (err == OHOS::AudioStandard::ERR_AUDIO_SUITE_ENGINE_NOT_EXIST) {
+        return AUDIOSUITE_ERROR_ENGINE_NOT_EXIST;
+    } else if (err == OHOS::AudioStandard::ERR_AUDIO_SUITE_PIPELINE_NOT_EXIST) {
+        return AUDIOSUITE_ERROR_PIPELINE_NOT_EXIST;
+    } else if (err == OHOS::AudioStandard::ERR_AUDIO_SUITE_NODE_NOT_EXIST) {
+        return AUDIOSUITE_ERROR_NODE_NOT_EXIST;
+    } else if (err == OHOS::AudioStandard::ERR_AUDIO_SUITE_UNSUPPORT_CONNECT) {
+        return AUDIOSUITE_ERROR_UNSUPPORT_CONNECT;
+    } else if (err == OHOS::AudioStandard::ERR_NOT_SUPPORTED) {
+        return AUDIOSUITE_ERROR_UNSUPPORT_OPERATION;
+    } else if (err == OHOS::AudioStandard::ERR_AUDIO_SUITE_CREATED_EXCEED_SYSTEM_LIMITS) {
+        return AUDIOSUITE_ERROR_CREATED_EXCEED_SYSTEM_LIMITS;
     }
-
-    OHAudioVolumeManager *ohAudioVolumeManager = (OHAudioVolumeManager*)volumeManager;
-    StreamUsage streamUsage = static_cast<StreamUsage>(usage);
-    int32_t volume = ohAudioVolumeManager->GetVolumeByUsage(streamUsage);
-    if (volume < 0) {
-        AUDIO_ERR_LOG("GetVolumeByUsage failed");
-        return AUDIOCOMMON_RESULT_ERROR_SYSTEM;
-    }
-    *volumeLevel = volume;
-    return AUDIOCOMMON_RESULT_SUCCESS;
+    return AUDIOSUITE_ERROR_SYSTEM;
 }
 
-OH_AudioCommon_Result OH_AudioVolumeManager_IsMuteByUsage(OH_AudioVolumeManager *volumeManager,
-    OH_AudioStream_Usage usage, bool *muted)
+OH_AudioSuite_Result OH_AudioSuiteEngine_Create(OH_AudioSuiteEngine **audioSuiteEngine)
 {
-    if (volumeManager == nullptr || !VALID_OH_STREAM_USAGES.count(usage) || muted == nullptr) {
-        AUDIO_ERR_LOG("invalid volumeManager or usage or muted");
-        return AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM;
-    }
+    CHECK_AND_RETURN_RET_LOG(audioSuiteEngine != nullptr,
+        AUDIOSUITE_ERROR_INVALID_PARAM, "Create suiteEngine audioSuiteEngine is nullptr");
 
-    OHAudioVolumeManager *ohAudioVolumeManager = (OHAudioVolumeManager*)volumeManager;
-    StreamUsage streamUsage = static_cast<StreamUsage>(usage);
-    int32_t result = ohAudioVolumeManager->IsMuteByUsage(streamUsage, *muted);
-    if (result < 0) {
-        AUDIO_ERR_LOG("IsMuteByUsage failed");
-        return AUDIOCOMMON_RESULT_ERROR_SYSTEM;
-    }
-    return AUDIOCOMMON_RESULT_SUCCESS;
+    OHAudioSuiteEngine *suiteEngine = OHAudioSuiteEngine::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(suiteEngine != nullptr,
+        AUDIOSUITE_ERROR_ILLEGAL_STATE, "Get suiteEngine suiteEngine is nullptr");
+
+    int32_t ret = suiteEngine->CreateEngine();
+    CHECK_AND_RETURN_RET_LOG(ret == AUDIOSUITE_SUCCESS,
+        ConvertError(ret), "Create suiteEngine failed, ret is %{public}d.", ret);
+
+    *audioSuiteEngine = (OH_AudioSuiteEngine *)suiteEngine;
+    return AUDIOSUITE_SUCCESS;
 }
 
-OH_AudioCommon_Result OH_AudioVolumeManager_RegisterStreamVolumeChangeCallback(
-    OH_AudioVolumeManager *volumeManager, OH_AudioStream_Usage usage,
-    OH_AudioVolumeManager_OnStreamVolumeChangeCallback callback, void *userData)
+OH_AudioSuite_Result OH_AudioSuiteEngine_Destroy(OH_AudioSuiteEngine *audioSuiteEngine)
 {
-    if (volumeManager == nullptr || !VALID_OH_STREAM_USAGES.count(usage) || callback == nullptr) {
-        AUDIO_ERR_LOG("invalid volumeManager or usage or callback");
-        return AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM;
-    }
+    OHAudioSuiteEngine *suiteEngine = ConvertAudioSuiteEngine(audioSuiteEngine);
+    CHECK_AND_RETURN_RET_LOG(audioSuiteEngine != nullptr,
+        AUDIOSUITE_ERROR_INVALID_PARAM, "Destroy audioSuiteEngine is nullptr");
 
-    OHAudioVolumeManager *ohAudioVolumeManager = (OHAudioVolumeManager*)volumeManager;
-    StreamUsage streamUsage = static_cast<StreamUsage>(usage);
-    int32_t result = ohAudioVolumeManager->SetStreamVolumeChangeCallback(callback, streamUsage, userData);
-    return static_cast<OH_AudioCommon_Result>(result);
+    int32_t error = suiteEngine->DestroyEngine();
+    return ConvertError(error);
 }
 
-OH_AudioCommon_Result OH_AudioVolumeManager_UnregisterStreamVolumeChangeCallback(
-    OH_AudioVolumeManager *volumeManager,
-    OH_AudioVolumeManager_OnStreamVolumeChangeCallback callback)
+OH_AudioSuite_Result OH_AudioSuiteEngine_CreatePipeline(
+    OH_AudioSuiteEngine *audioSuiteEngine, OH_AudioSuitePipeline **audioSuitePipeline)
 {
-    if (volumeManager == nullptr || callback == nullptr) {
-        AUDIO_ERR_LOG("invalid volumeManager or callback");
-        return AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM;
-    }
+    OHAudioSuiteEngine *suiteEngine = ConvertAudioSuiteEngine(audioSuiteEngine);
+    CHECK_AND_RETURN_RET_LOG(audioSuiteEngine != nullptr,
+        AUDIOSUITE_ERROR_INVALID_PARAM, "CreatePipeline audioSuiteEngine is nullptr");
 
-    OHAudioVolumeManager *ohAudioVolumeManager = (OHAudioVolumeManager*)volumeManager;
-    int32_t result = ohAudioVolumeManager->UnsetStreamVolumeChangeCallback(callback);
-    return static_cast<OH_AudioCommon_Result>(result);
+    int32_t error = suiteEngine->CreatePipeline(audioSuitePipeline);
+    return ConvertError(error);
 }
 
-OH_AudioCommon_Result OH_AudioVolumeManager_GetRingerMode(OH_AudioVolumeManager *volumeManager,
-    OH_AudioRingerMode *ringerMode)
+OH_AudioSuite_Result OH_AudioSuiteEngine_DestroyPipeline(OH_AudioSuitePipeline *audioSuitePipeline)
 {
-    if (volumeManager == nullptr || ringerMode == nullptr) {
-        AUDIO_ERR_LOG("invalid volumeManager or ringerMode");
-        return AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM;
-    }
+    OHAudioSuitePipeline *pipeline = ConvertAudioSuitePipeline(audioSuitePipeline);
+    CHECK_AND_RETURN_RET_LOG(pipeline != nullptr,
+        AUDIOSUITE_ERROR_INVALID_PARAM, "DestroyPipeline pipeline is nullptr");
 
-    OHAudioVolumeManager *ohAudioVolumeManager = (OHAudioVolumeManager*)volumeManager;
-    int32_t result = ohAudioVolumeManager->GetRingerMode();
-    if (result < 0 || VALID_OH_RINGER_MODES.count(static_cast<OH_AudioRingerMode>(result)) == 0) {
-        AUDIO_ERR_LOG("IsMuteByUsage failed");
-        return AUDIOCOMMON_RESULT_ERROR_SYSTEM;
-    }
-    *ringerMode = static_cast<OH_AudioRingerMode>(result);
-    return AUDIOCOMMON_RESULT_SUCCESS;
+    OHAudioSuiteEngine *suiteEngine = OHAudioSuiteEngine::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(suiteEngine != nullptr,
+        AUDIOSUITE_ERROR_ENGINE_NOT_EXIST, "DestroyPipeline suiteEngine is nullptr");
+
+    int32_t error = suiteEngine->DestroyPipeline(pipeline);
+    return ConvertError(error);
 }
 
-OH_AudioCommon_Result OH_AudioVolumeManager_RegisterRingerModeChangeCallback(
-    OH_AudioVolumeManager *volumeManager,
-    OH_AudioVolumeManager_OnRingerModeChangeCallback callback, void *userData)
+OH_AudioSuite_Result OH_AudioSuiteEngine_StartPipeline(OH_AudioSuitePipeline *audioSuitePipeline)
 {
-    if (volumeManager == nullptr || callback == nullptr) {
-        AUDIO_ERR_LOG("invalid volumeManager or callback");
-        return AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM;
-    }
+    OHAudioSuitePipeline *pipeline = ConvertAudioSuitePipeline(audioSuitePipeline);
+    CHECK_AND_RETURN_RET_LOG(pipeline != nullptr,
+        AUDIOSUITE_ERROR_INVALID_PARAM, "StartPipeline pipeline is nullptr");
 
-    OHAudioVolumeManager *ohAudioVolumeManager = (OHAudioVolumeManager*)volumeManager;
-    int32_t result = ohAudioVolumeManager->SetAudioRingerModeChangeCallback(callback, userData);
-    return static_cast<OH_AudioCommon_Result>(result);
+    OHAudioSuiteEngine *suiteEngine = OHAudioSuiteEngine::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(suiteEngine != nullptr,
+        AUDIOSUITE_ERROR_ENGINE_NOT_EXIST, "StartPipeline suiteEngine is nullptr");
+
+    int32_t error = suiteEngine->StartPipeline(pipeline);
+    return ConvertError(error);
 }
 
-OH_AudioCommon_Result OH_AudioVolumeManager_UnregisterRingerModeChangeCallback(
-    OH_AudioVolumeManager *volumeManager,
-    OH_AudioVolumeManager_OnRingerModeChangeCallback callback)
+OH_AudioSuite_Result OH_AudioSuiteEngine_StopPipeline(OH_AudioSuitePipeline *audioSuitePipeline)
 {
-    if (volumeManager == nullptr || callback == nullptr) {
-        AUDIO_ERR_LOG("invalid volumeManager or callback");
-        return AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM;
-    }
+    OHAudioSuitePipeline *pipeline = ConvertAudioSuitePipeline(audioSuitePipeline);
+    CHECK_AND_RETURN_RET_LOG(pipeline != nullptr,
+        AUDIOSUITE_ERROR_INVALID_PARAM, "StopPipeline pipeline is nullptr");
 
-    OHAudioVolumeManager *ohAudioVolumeManager = (OHAudioVolumeManager*)volumeManager;
-    int32_t result = ohAudioVolumeManager->UnsetAudioRingerModeChangeCallback(callback);
-    return static_cast<OH_AudioCommon_Result>(result);
+    OHAudioSuiteEngine *suiteEngine = OHAudioSuiteEngine::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(suiteEngine != nullptr,
+        AUDIOSUITE_ERROR_ENGINE_NOT_EXIST, "StopPipeline suiteEngine is nullptr");
+
+    int32_t error = suiteEngine->StopPipeline(pipeline);
+    return ConvertError(error);
+}
+
+OH_AudioSuite_Result OH_AudioSuiteEngine_GetPipelineState(
+    OH_AudioSuitePipeline *audioSuitePipeline, OH_AudioSuite_PipelineState *pipelineState)
+{
+    OHAudioSuitePipeline *pipeline = ConvertAudioSuitePipeline(audioSuitePipeline);
+    CHECK_AND_RETURN_RET_LOG(pipeline != nullptr,
+        AUDIOSUITE_ERROR_INVALID_PARAM, "GetPipelineState pipeline is nullptr");
+    CHECK_AND_RETURN_RET_LOG(pipelineState != nullptr,
+        AUDIOSUITE_ERROR_INVALID_PARAM, "GetPipelineState pipelineState is nullptr");
+
+    OHAudioSuiteEngine *suiteEngine = OHAudioSuiteEngine::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(suiteEngine != nullptr,
+        AUDIOSUITE_ERROR_ENGINE_NOT_EXIST, "GetPipelineState suiteEngine is nullptr");
+
+    int32_t error = suiteEngine->GetPipelineState(pipeline, pipelineState);
+    return ConvertError(error);
+}
+
+OH_AudioSuite_Result OH_AudioSuiteEngine_RenderFrame(OH_AudioSuitePipeline *audioSuitePipeline,
+    void *audioData, int32_t frameSize, int32_t *writeSize, bool *finishedFlag)
+{
+    OHAudioSuitePipeline *pipeline = ConvertAudioSuitePipeline(audioSuitePipeline);
+    CHECK_AND_RETURN_RET_LOG(pipeline != nullptr,
+        AUDIOSUITE_ERROR_INVALID_PARAM, "RenderFrame pipeline is nullptr");
+    CHECK_AND_RETURN_RET_LOG(writeSize != nullptr,
+        AUDIOSUITE_ERROR_INVALID_PARAM, "RenderFrame writeSize is nullptr");
+    CHECK_AND_RETURN_RET_LOG(finishedFlag != nullptr,
+        AUDIOSUITE_ERROR_INVALID_PARAM, "RenderFrame finishedFlag is nullptr");
+    CHECK_AND_RETURN_RET_LOG(frameSize != 0,
+        AUDIOSUITE_ERROR_INVALID_PARAM, "RenderFrame frameSize is zero");
+
+    OHAudioSuiteEngine *suiteEngine = OHAudioSuiteEngine::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(suiteEngine != nullptr,
+        AUDIOSUITE_ERROR_ENGINE_NOT_EXIST, "RenderFrame suiteEngine is nullptr");
+    int32_t error = suiteEngine->RenderFrame(pipeline,
+        static_cast<uint8_t *>(audioData), frameSize, writeSize, finishedFlag);
+    return ConvertError(error);
+}
+
+OH_AudioSuite_Result OH_AudioSuiteEngine_CreateNode(
+    OH_AudioSuitePipeline *audioSuitePipeline, OH_AudioNodeBuilder *builder, OH_AudioNode **audioNode)
+{
+    OHAudioSuitePipeline *pipeline = ConvertAudioSuitePipeline(audioSuitePipeline);
+    CHECK_AND_RETURN_RET_LOG(pipeline != nullptr,
+        AUDIOSUITE_ERROR_INVALID_PARAM, "CreateNode pipeline is nullptr");
+    OHAudioSuiteNodeBuilder  *nodeBuilder = ConvertAudioSuitBuilder(builder);
+    CHECK_AND_RETURN_RET_LOG(nodeBuilder != nullptr,
+        AUDIOSUITE_ERROR_INVALID_PARAM, "CreateNode builder is nullptr");
+
+    OHAudioSuiteEngine *suiteEngine = OHAudioSuiteEngine::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(suiteEngine != nullptr,
+        AUDIOSUITE_ERROR_ENGINE_NOT_EXIST, "CreateNode suiteEngine is nullptr");
+
+    int32_t error = suiteEngine->CreateNode(pipeline, nodeBuilder, audioNode);
+    return ConvertError(error);
+}
+
+OH_AudioSuite_Result OH_AudioSuiteEngine_DestroyNode(OH_AudioNode *audioNode)
+{
+    OHAudioNode *node = ConvertAudioNode(audioNode);
+    CHECK_AND_RETURN_RET_LOG(node != nullptr,
+        AUDIOSUITE_ERROR_INVALID_PARAM, "DestroyNode node is nullptr");
+
+    OHAudioSuiteEngine *suiteEngine = OHAudioSuiteEngine::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(suiteEngine != nullptr,
+        AUDIOSUITE_ERROR_ENGINE_NOT_EXIST, "DestroyNode suiteEngine is nullptr");
+
+    int32_t error = suiteEngine->DestroyNode(node);
+    return ConvertError(error);
+}
+
+OH_AudioSuite_Result OH_AudioSuiteEngine_GetNodeEnableStatus(
+    OH_AudioNode *audioNode, OH_AudioNodeEnable *audioNoedEnable)
+{
+    OHAudioNode *node = ConvertAudioNode(audioNode);
+    CHECK_AND_RETURN_RET_LOG(node != nullptr,
+        AUDIOSUITE_ERROR_INVALID_PARAM, "GetNodeEnableStatus node is nullptr");
+    CHECK_AND_RETURN_RET_LOG(audioNoedEnable != nullptr,
+        AUDIOSUITE_ERROR_INVALID_PARAM, "GetNodeEnableStatus audioNoedEnable is nullptr");
+
+    OHAudioSuiteEngine *suiteEngine = OHAudioSuiteEngine::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(suiteEngine != nullptr,
+        AUDIOSUITE_ERROR_ENGINE_NOT_EXIST, "GetNodeEnableStatus suiteEngine is nullptr");
+
+    int32_t error = suiteEngine->GetNodeEnableStatus(node, audioNoedEnable);
+    return ConvertError(error);
+}
+
+OH_AudioSuite_Result OH_AudioSuiteEngine_EnableNode(OH_AudioNode *audioNode, OH_AudioNodeEnable audioNoedEnable)
+{
+    OHAudioNode *node = ConvertAudioNode(audioNode);
+    CHECK_AND_RETURN_RET_LOG(node != nullptr,
+        AUDIOSUITE_ERROR_INVALID_PARAM, "EnableNode node is nullptr");
+
+    OHAudioSuiteEngine *suiteEngine = OHAudioSuiteEngine::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(suiteEngine != nullptr,
+        AUDIOSUITE_ERROR_ENGINE_NOT_EXIST, "DestroyNode suiteEngine is nullptr");
+
+    int32_t error = suiteEngine->EnableNode(node, audioNoedEnable);
+    return ConvertError(error);
+}
+
+OH_AudioSuite_Result OH_AudioSuiteEngine_SetAudioFormat(OH_AudioNode *audioNode, OH_AudioFormat *audioFormat)
+{
+    OHAudioNode *node = ConvertAudioNode(audioNode);
+    CHECK_AND_RETURN_RET_LOG(node != nullptr,
+        AUDIOSUITE_ERROR_INVALID_PARAM, "SetAudioFormat node is nullptr");
+    CHECK_AND_RETURN_RET_LOG(audioFormat != nullptr,
+        AUDIOSUITE_ERROR_INVALID_PARAM, "SetAudioFormat audioFormat is nullptr");
+
+    OHAudioSuiteEngine *suiteEngine = OHAudioSuiteEngine::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(suiteEngine != nullptr,
+        AUDIOSUITE_ERROR_ENGINE_NOT_EXIST, "SetAudioFormat suiteEngine is nullptr");
+
+    int32_t error = suiteEngine->SetAudioFormat(node, audioFormat);
+    return ConvertError(error);
+}
+
+OH_AudioSuite_Result OH_AudioSuiteEngine_ConnectNodes(OH_AudioNode *sourceAudioNode, OH_AudioNode *destAudioNode,
+    OH_AudioNode_Port_Type sourcePortType, OH_AudioNode_Port_Type destPortType)
+{
+    OHAudioNode *srcNode = ConvertAudioNode(sourceAudioNode);
+    CHECK_AND_RETURN_RET_LOG(srcNode != nullptr,
+        AUDIOSUITE_ERROR_INVALID_PARAM, "ConnectNodes srcNode is nullptr");
+    OHAudioNode *destNode = ConvertAudioNode(destAudioNode);
+    CHECK_AND_RETURN_RET_LOG(destNode != nullptr,
+        AUDIOSUITE_ERROR_INVALID_PARAM, "ConnectNodes destNode is nullptr");
+
+    OHAudioSuiteEngine *suiteEngine = OHAudioSuiteEngine::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(suiteEngine != nullptr,
+        AUDIOSUITE_ERROR_ENGINE_NOT_EXIST, "ConnectNodes suiteEngine is nullptr");
+
+    int32_t error = suiteEngine->ConnectNodes(srcNode, destNode, sourcePortType, destPortType);
+    return ConvertError(error);
+}
+
+OH_AudioSuite_Result OH_AudioSuiteEngine_DisConnectNodes(OH_AudioNode *sourceAudioNode, OH_AudioNode *destAudioNode)
+{
+    OHAudioNode *srcNode = ConvertAudioNode(sourceAudioNode);
+    CHECK_AND_RETURN_RET_LOG(srcNode != nullptr,
+        AUDIOSUITE_ERROR_INVALID_PARAM, "DisConnectNodes srcNode is nullptr");
+    OHAudioNode *destNode = ConvertAudioNode(destAudioNode);
+    CHECK_AND_RETURN_RET_LOG(destNode != nullptr,
+        AUDIOSUITE_ERROR_INVALID_PARAM, "DisConnectNodes destNode is nullptr");
+
+    OHAudioSuiteEngine *suiteEngine = OHAudioSuiteEngine::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(suiteEngine != nullptr,
+        AUDIOSUITE_ERROR_ENGINE_NOT_EXIST, "DisConnectNodes suiteEngine is nullptr");
+
+    int32_t error = suiteEngine->DisConnectNodes(srcNode, destNode);
+    return ConvertError(error);
+}
+
+OH_AudioSuite_Result OH_AudioSuiteEngine_SetEquailizerMode(OH_AudioNode *audioNode, OH_EqualizerMode eqMode)
+{
+    OHAudioNode *node = ConvertAudioNode(audioNode);
+    CHECK_AND_RETURN_RET_LOG(node != nullptr, AUDIOSUITE_ERROR_INVALID_PARAM, "SetEquailizerMode node is nullptr");
+    OHAudioSuiteEngine *suiteEngine = OHAudioSuiteEngine::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(suiteEngine != nullptr,
+        AUDIOSUITE_ERROR_ENGINE_NOT_EXIST, "SetEquailizerMode suiteEngine is nullptr");
+
+    int32_t error = suiteEngine->SetEquailizerMode(node, eqMode);
+    return ConvertError(error);
+}
+
+OH_AudioSuite_Result OH_AudioSuiteEngine_SetEqualizerFrequencyBandGains(
+    OH_AudioNode *audioNode, OH_EqualizerFrequencyBandGains frequencyBandGains)
+{
+    OHAudioNode *node = ConvertAudioNode(audioNode);
+    CHECK_AND_RETURN_RET_LOG(node != nullptr, AUDIOSUITE_ERROR_INVALID_PARAM,
+        "SetEqualizerFrequencyBandGains node is nullptr");
+    OHAudioSuiteEngine *suiteEngine = OHAudioSuiteEngine::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(suiteEngine != nullptr,
+        AUDIOSUITE_ERROR_ENGINE_NOT_EXIST, "SetEqualizerFrequencyBandGains suiteEngine is nullptr");
+
+    int32_t error = suiteEngine->SetEqualizerFrequencyBandGains(node, frequencyBandGains);
+    return ConvertError(error);
+}
+
+OH_AudioSuite_Result OH_AudioSuiteEngine_SetSoundFiledType(OH_AudioNode *audioNode, OH_SoundFieldType soundFieldType)
+{
+    OHAudioNode *node = ConvertAudioNode(audioNode);
+    CHECK_AND_RETURN_RET_LOG(node != nullptr, AUDIOSUITE_ERROR_INVALID_PARAM, "SetSoundFiledType node is nullptr");
+    OHAudioSuiteEngine *suiteEngine = OHAudioSuiteEngine::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(suiteEngine != nullptr,
+        AUDIOSUITE_ERROR_ENGINE_NOT_EXIST, "SetSoundFiledType suiteEngine is nullptr");
+
+    int32_t error = suiteEngine->SetSoundFiledType(node, soundFieldType);
+    return ConvertError(error);
+}
+
+OH_AudioSuite_Result OH_AudioSuiteEngine_SetEnvironmentType(OH_AudioNode *audioNode, OH_EnvironmentType enviromentType)
+{
+    OHAudioNode *node = ConvertAudioNode(audioNode);
+    CHECK_AND_RETURN_RET_LOG(node != nullptr, AUDIOSUITE_ERROR_INVALID_PARAM, "SetEnvironmentType node is nullptr");
+    OHAudioSuiteEngine *suiteEngine = OHAudioSuiteEngine::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(suiteEngine != nullptr,
+        AUDIOSUITE_ERROR_ENGINE_NOT_EXIST, "SetEnvironmentType suiteEngine is nullptr");
+
+    int32_t error = suiteEngine->SetEnvironmentType(node, enviromentType);
+    return ConvertError(error);
+}
+
+OH_AudioSuite_Result OH_AudioSuiteEngine_SetVoiceBeautifierType(
+    OH_AudioNode *audioNode, OH_VoiceBeautifierType voiceBeautifierType)
+{
+    OHAudioNode *node = ConvertAudioNode(audioNode);
+    CHECK_AND_RETURN_RET_LOG(node != nullptr, AUDIOSUITE_ERROR_INVALID_PARAM,
+        "SetVoiceBeautifierType node is nullptr");
+    OHAudioSuiteEngine *suiteEngine = OHAudioSuiteEngine::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(suiteEngine != nullptr,
+        AUDIOSUITE_ERROR_ENGINE_NOT_EXIST, "SetVoiceBeautifierType suiteEngine is nullptr");
+
+    int32_t error = suiteEngine->SetVoiceBeautifierType(node, voiceBeautifierType);
+     return ConvertError(error);
+}
+
+OH_AudioSuite_Result OH_AudioSuiteEngine_InstallTap(OH_AudioNode* audioNode,
+    OH_AudioNode_Port_Type portType, OH_AudioNode_OnReadTapDataCallback callback, void* userData)
+{
+    OHAudioNode *node = ConvertAudioNode(audioNode);
+    CHECK_AND_RETURN_RET_LOG(node != nullptr,
+        AUDIOSUITE_ERROR_INVALID_PARAM, "InstallTap node is nullptr");
+    CHECK_AND_RETURN_RET_LOG(callback != nullptr,
+        AUDIOSUITE_ERROR_ENGINE_NOT_EXIST, "InstallTap callback is nullptr");
+
+    OHAudioSuiteEngine *suiteEngine = OHAudioSuiteEngine::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(suiteEngine != nullptr,
+        AUDIOSUITE_ERROR_ILLEGAL_STATE, "InstallTap suiteEngine is nullptr");
+
+    int32_t error = suiteEngine->InstallTap(node, portType, callback, userData);
+    return ConvertError(error);
+}
+
+OH_AudioSuite_Result OH_AudioSuiteEngine_RemoveTap(OH_AudioNode* audioNode,
+    OH_AudioNode_Port_Type portType)
+{
+    OHAudioNode *node = ConvertAudioNode(audioNode);
+    CHECK_AND_RETURN_RET_LOG(node != nullptr,
+        AUDIOSUITE_ERROR_INVALID_PARAM, "RemoveTap node is nullptr");
+
+    OHAudioSuiteEngine *suiteEngine = OHAudioSuiteEngine::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(suiteEngine != nullptr,
+        AUDIOSUITE_ERROR_ENGINE_NOT_EXIST, "RemoveTap suiteEngine is nullptr");
+
+    int32_t error = suiteEngine->RemoveTap(node, portType);
+    return ConvertError(error);
 }
 
 namespace OHOS {
 namespace AudioStandard {
-void OHStreamVolumeChangeCallback::OnStreamVolumeChange(StreamVolumeEvent streamVolumeEvent)
+
+using namespace OHOS::AudioStandard::AudioSuite;
+
+int32_t OHSuiteInputNodeWriteDataCallBack::OnWriteDataCallBack(void *audioData, int32_t audioDataSize, bool *finished)
 {
-    CHECK_AND_RETURN_LOG(callback_ != nullptr, "failed, pointer to the fuction is nullptr");
-    if (usage_ != streamVolumeEvent.streamUsage) {
-        AUDIO_ERR_LOG("usage is not equal");
-        return;
-    }
-    callback_(userData_, static_cast<OH_AudioStream_Usage>(usage_), streamVolumeEvent.volume,
-        streamVolumeEvent.updateUi);
+    CHECK_AND_RETURN_RET_LOG(callback_ != nullptr, 0, "OnWriteDataCallBack callback is nullptr");
+    CHECK_AND_RETURN_RET_LOG(audioNode_ != nullptr, 0, "OnWriteDataCallBack OH_audioNode is nullptr");
+
+    return callback_(audioNode_, userData_, audioData, audioDataSize, finished);
 }
 
-void OHAudioRingerModeCallback::OnRingerModeUpdated(const AudioRingerMode &ringerMode)
+OHAudioSuiteEngine *OHAudioSuiteEngine::GetInstance()
 {
-    CHECK_AND_RETURN_LOG(callback_ != nullptr, "failed, pointer to the fuction is nullptr");
-    callback_(userData_, static_cast<OH_AudioRingerMode>(ringerMode));
+    static OHAudioSuiteEngine manager;
+    return &manager;
 }
 
-OHAudioVolumeManager *OHAudioVolumeManager::GetInstance()
+int32_t OHAudioSuiteEngine::CreateEngine()
 {
-    static OHAudioVolumeManager instance;
-    return &instance;
+    return IAudioSuiteManager::GetAudioSuiteManager().Init();
 }
 
-OHAudioVolumeManager::OHAudioVolumeManager()
+int32_t OHAudioSuiteEngine::DestroyEngine()
 {
-    audioSystemManager_ = AudioSystemManager::GetInstance();
-    CHECK_AND_RETURN_LOG(audioSystemManager_ != nullptr, "failed, audioSystemManager_ is nullptr");
-    audioGroupManager_ = audioSystemManager_->GetGroupManager(DEFAULT_VOLUME_GROUP_ID);
-    CHECK_AND_RETURN_LOG(audioGroupManager_ != nullptr, "failed, audioGroupManager_ is nullptr");
+    int32_t ret = IAudioSuiteManager::GetAudioSuiteManager().DeInit();
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "DestroyEngine failed, ret = %{public}d.", ret);
+    return ret;
 }
 
-int32_t OHAudioVolumeManager::GetMaxVolumeByUsage(StreamUsage streamUsage)
+int32_t OHAudioSuiteEngine::CreatePipeline(OH_AudioSuitePipeline **audioSuitePipeline)
 {
-    CHECK_AND_RETURN_RET_LOG(audioSystemManager_ != nullptr, AUDIOCOMMON_RESULT_ERROR_SYSTEM,
-        "failed, audioSystemManager_ is nullptr");
-    return audioSystemManager_->GetMaxVolumeByUsage(streamUsage);
+    CHECK_AND_RETURN_RET_LOG(audioSuitePipeline != nullptr,
+        AUDIOSUITE_ERROR_INVALID_PARAM, "CreatePipeline pipeline is nullptr");
+
+    uint32_t pipelineId = INVALID_PIPELINE_ID;
+    int32_t ret = IAudioSuiteManager::GetAudioSuiteManager().CreatePipeline(pipelineId);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "CreatePipeline failed, ret = %{public}d.", ret);
+    CHECK_AND_RETURN_RET_LOG(pipelineId != INVALID_PIPELINE_ID, ERROR, "CreatePipeline failed, pipelineId invailed");
+
+    OHAudioSuitePipeline *audioPipeline = new OHAudioSuitePipeline(pipelineId);
+    CHECK_AND_RETURN_RET_LOG(audioPipeline != nullptr, ERROR, "CreatePipeline pipeline failed, malloc failed.");
+    *audioSuitePipeline = (OH_AudioSuitePipeline *)audioPipeline;
+    return SUCCESS;
 }
 
-int32_t OHAudioVolumeManager::GetMinVolumeByUsage(StreamUsage streamUsage)
+int32_t OHAudioSuiteEngine::DestroyPipeline(OHAudioSuitePipeline *audioPipeline)
 {
-    CHECK_AND_RETURN_RET_LOG(audioSystemManager_ != nullptr, AUDIOCOMMON_RESULT_ERROR_SYSTEM,
-        "failed, audioSystemManager_ is nullptr");
-    return audioSystemManager_->GetMinVolumeByUsage(streamUsage);
+    CHECK_AND_RETURN_RET_LOG(audioPipeline != nullptr, ERR_INVALID_PARAM,
+        "DestroyPipeline failed, audioPipeline is nullptr.");
+
+    uint32_t pipelineId = audioPipeline->GetPipelineId();
+    int32_t ret = IAudioSuiteManager::GetAudioSuiteManager().DestroyPipeline(pipelineId);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "DestroyPipeline failed, ret = %{public}d.", ret);
+    return ret;
 }
 
-int32_t OHAudioVolumeManager::GetVolumeByUsage(StreamUsage streamUsage)
+int32_t OHAudioSuiteEngine::StartPipeline(OHAudioSuitePipeline *audioPipeline)
 {
-    CHECK_AND_RETURN_RET_LOG(audioSystemManager_ != nullptr, AUDIOCOMMON_RESULT_ERROR_SYSTEM,
-        "failed, audioSystemManager_ is nullptr");
-    return audioSystemManager_->GetVolumeByUsage(streamUsage);
+    CHECK_AND_RETURN_RET_LOG(audioPipeline != nullptr, ERR_INVALID_PARAM,
+        "StartPipeline failed, audioPipeline is nullptr.");
+
+    uint32_t pipelineId = audioPipeline->GetPipelineId();
+    int32_t ret = IAudioSuiteManager::GetAudioSuiteManager().StartPipeline(pipelineId);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "StartPipeline failed, ret = %{public}d.", ret);
+    return ret;
 }
 
-int32_t OHAudioVolumeManager::IsMuteByUsage(StreamUsage streamUsage, bool &isMute)
+int32_t OHAudioSuiteEngine::StopPipeline(OHAudioSuitePipeline *audioPipeline)
 {
-    CHECK_AND_RETURN_RET_LOG(audioSystemManager_ != nullptr, AUDIOCOMMON_RESULT_ERROR_SYSTEM,
-        "failed, audioSystemManager_ is nullptr");
-    return audioSystemManager_->IsStreamMuteByUsage(streamUsage, isMute);
+    CHECK_AND_RETURN_RET_LOG(audioPipeline != nullptr, ERR_INVALID_PARAM,
+        "StopPipeline failed, audioPipeline is nullptr.");
+
+    uint32_t pipelineId = audioPipeline->GetPipelineId();
+    int32_t ret = IAudioSuiteManager::GetAudioSuiteManager().StopPipeline(pipelineId);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "StopPipeline failed, ret = %{public}d.", ret);
+    return ret;
 }
 
-int32_t OHAudioVolumeManager::GetRingerMode()
+int32_t OHAudioSuiteEngine::GetPipelineState(OHAudioSuitePipeline *audioPipeline, OH_AudioSuite_PipelineState *state)
 {
-    CHECK_AND_RETURN_RET_LOG(audioGroupManager_ != nullptr, AUDIOCOMMON_RESULT_ERROR_SYSTEM,
-        "failed, audioGroupManager_ is nullptr");
-    return (int32_t)audioGroupManager_->GetRingerMode();
+    CHECK_AND_RETURN_RET_LOG(audioPipeline != nullptr, ERR_INVALID_PARAM,
+        "GetPipelineState failed, audioPipeline is nullptr.");
+
+    uint32_t pipelineId = audioPipeline->GetPipelineId();
+    AudioSuitePipelineState pipelineState = PIPELINE_STOPPED;
+    uint32_t ret = IAudioSuiteManager::GetAudioSuiteManager().GetPipelineState(pipelineId, pipelineState);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "GetPipelineState failed, ret = %{public}d.", ret);
+
+    *state = static_cast<OH_AudioSuite_PipelineState>(pipelineState);
+    return SUCCESS;
 }
 
-int32_t OHAudioVolumeManager::SetStreamVolumeChangeCallback(
-    OH_AudioVolumeManager_OnStreamVolumeChangeCallback callback, StreamUsage streamUsage, void *userData)
+int32_t OHAudioSuiteEngine::RenderFrame(OHAudioSuitePipeline *audioPipeline,
+    uint8_t *audioData, int32_t frameSize, int32_t *writeSize, bool *finishedFlag)
 {
-    CHECK_AND_RETURN_RET_LOG(audioSystemManager_ != nullptr, AUDIOCOMMON_RESULT_ERROR_SYSTEM,
-        "failed, audioSystemManager_ is nullptr");
-    if (callback == nullptr) {
-        AUDIO_ERR_LOG("invalid callback");
-        return AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM;
-    }
+    CHECK_AND_RETURN_RET_LOG(audioPipeline != nullptr, ERR_INVALID_PARAM,
+        "RenderFrame failed, audioPipeline is nullptr.");
 
-    std::lock_guard<std::mutex> lock(streamVolumeCbMutex_);
-    if (streamVolumeCallbacks_.count(callback)) {
-        if (streamVolumeCallbacks_[callback].first == streamUsage) {
-            AUDIO_INFO_LOG("callback already registered");
-            return AUDIOCOMMON_RESULT_SUCCESS;
-        } else {
-            AUDIO_ERR_LOG("callback already registered for different streamUsage:%{public}d",
-                streamVolumeCallbacks_[callback].first);
-            return AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM;
-        }
-    }
+    uint32_t pipelineId = audioPipeline->GetPipelineId();
 
-    streamUsage = (streamUsage == StreamUsage::STREAM_USAGE_UNKNOWN) ? StreamUsage::STREAM_USAGE_MUSIC : streamUsage;
-    auto ohAudioVolumeCallback = std::make_shared<OHStreamVolumeChangeCallback>(callback, streamUsage, userData);
-    CHECK_AND_RETURN_RET_LOG(ohAudioVolumeCallback != nullptr, AUDIOCOMMON_RESULT_ERROR_SYSTEM,
-        "Failed to create callback!");
-
-    int32_t result = audioSystemManager_->RegisterStreamVolumeChangeCallback(getpid(), { streamUsage },
-        ohAudioVolumeCallback);
-    if (result == AUDIOCOMMON_RESULT_SUCCESS) {
-        streamVolumeCallbacks_[callback] = {streamUsage, ohAudioVolumeCallback};
-    }
-    return result == AUDIOCOMMON_RESULT_SUCCESS ? AUDIOCOMMON_RESULT_SUCCESS : AUDIOCOMMON_RESULT_ERROR_SYSTEM;
+    AUDIO_INFO_LOG("OHAudioSuiteEngine::RenderFrame enter start.");
+    int32_t ret = IAudioSuiteManager::GetAudioSuiteManager().RenderFrame(
+        pipelineId, audioData, frameSize, writeSize, finishedFlag);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "RenderFrame failed, ret = %{public}d.", ret);
+    return ret;
 }
 
-int32_t OHAudioVolumeManager::UnsetStreamVolumeChangeCallback(
-    OH_AudioVolumeManager_OnStreamVolumeChangeCallback callback)
+int32_t OHAudioSuiteEngine::CreateNode(
+    OHAudioSuitePipeline *audioSuitePipeline, OHAudioSuiteNodeBuilder *builder, OH_AudioNode **audioNode)
 {
-    CHECK_AND_RETURN_RET_LOG(audioSystemManager_ != nullptr, AUDIOCOMMON_RESULT_ERROR_SYSTEM,
-        "failed, audioSystemManager_ is nullptr");
+    CHECK_AND_RETURN_RET_LOG(audioSuitePipeline != nullptr, ERR_INVALID_PARAM,
+        "CreateNode failed, audioSuitePipeline is nullptr.");
+    CHECK_AND_RETURN_RET_LOG(builder != nullptr, ERR_INVALID_PARAM, "CreateNode failed, builder is nullptr.");
+    CHECK_AND_RETURN_RET_LOG(audioNode != nullptr, ERR_INVALID_PARAM, "CreateNode audioNode is nullptr");
 
-    std::lock_guard<std::mutex> lock(streamVolumeCbMutex_);
-    if (callback == nullptr || !streamVolumeCallbacks_.count(callback)) {
-        AUDIO_ERR_LOG("invalid callback or callback not registered");
-        return AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM;
-    }
-
-    int32_t result = audioSystemManager_->UnregisterStreamVolumeChangeCallback(getpid(),
-        streamVolumeCallbacks_[callback].second);
-    if (result == AUDIOCOMMON_RESULT_SUCCESS) {
-        streamVolumeCallbacks_.erase(callback);
-    }
-    return result == AUDIOCOMMON_RESULT_SUCCESS ? AUDIOCOMMON_RESULT_SUCCESS : AUDIOCOMMON_RESULT_ERROR_SYSTEM;
-}
-
-int32_t OHAudioVolumeManager::SetAudioRingerModeChangeCallback(
-    OH_AudioVolumeManager_OnRingerModeChangeCallback callback, void *userData)
-{
-    CHECK_AND_RETURN_RET_LOG(audioGroupManager_ != nullptr, AUDIOCOMMON_RESULT_ERROR_SYSTEM,
-        "failed, audioGroupManager_ is nullptr");
-    if (callback == nullptr) {
-        AUDIO_ERR_LOG("invalid callback");
-        return AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM;
+    uint32_t pipelineId = audioSuitePipeline->GetPipelineId();
+    AudioNodeBuilder nodeCfg;
+    nodeCfg.nodeType = builder->GetNodeType();
+    if (builder->IsSetFormat()) {
+        nodeCfg.nodeFormat = builder->GetNodeFormat();
     }
 
-    std::lock_guard<std::mutex> lock(ringerModeCbMutex_);
-    if (ringerModeCallbacks_.count(callback)) {
-        AUDIO_INFO_LOG("callback already registered");
-        return AUDIOCOMMON_RESULT_SUCCESS;
+    if (builder->GetNodeType() == NODE_TYPE_INPUT) {
+        CHECK_AND_RETURN_RET_LOG(builder->IsSetWriteDataCallBack(), ERR_INVALID_PARAM,
+            "Create input Node must set WriteDataCallBack.");
+    } else {
+        CHECK_AND_RETURN_RET_LOG(!builder->IsSetWriteDataCallBack(), ERR_INVALID_PARAM,
+            "Create not input Node, can not set WriteDataCallBack.");
     }
 
-    auto ohAudioRingerModeCallback = std::make_shared<OHAudioRingerModeCallback>(callback, userData);
-    CHECK_AND_RETURN_RET_LOG(ohAudioRingerModeCallback != nullptr, AUDIOCOMMON_RESULT_ERROR_SYSTEM,
-        "Failed to create callback!");
-
-    int32_t result = audioGroupManager_->SetRingerModeCallback(getpid(), ohAudioRingerModeCallback);
-    if (result == AUDIOCOMMON_RESULT_SUCCESS) {
-        ringerModeCallbacks_.emplace(callback, ohAudioRingerModeCallback);
+    uint32_t nodeId = IAudioSuiteManager::GetAudioSuiteManager().CreateNode(pipelineId, nodeCfg);
+    if (nodeId == INVALID_NODE_ID) {
+        AUDIO_ERR_LOG("CreateNode from GetAudioSuiteManager failed.");
+        return ERR_OPERATION_FAILED;
     }
-    return result == AUDIOCOMMON_RESULT_SUCCESS ? AUDIOCOMMON_RESULT_SUCCESS : AUDIOCOMMON_RESULT_ERROR_SYSTEM;
+
+    OHAudioNode *node = new OHAudioNode(nodeId, nodeCfg.nodeType);
+    CHECK_AND_RETURN_RET_LOG(node != nullptr, ERROR, "CreateNode failed, malloc failed.");
+
+    *audioNode = (OH_AudioNode *)node;
+    if (!builder->IsSetWriteDataCallBack()) {
+        return AUDIOSUITE_SUCCESS;
+    }
+
+    std::shared_ptr<OHSuiteInputNodeWriteDataCallBack> callback =
+        std::make_shared<OHSuiteInputNodeWriteDataCallBack>(reinterpret_cast<OH_AudioNode *>(audioNode),
+            builder->GetOnWriteDataCallBack(), builder->GetOnWriteUserData());
+    int32_t ret = IAudioSuiteManager::GetAudioSuiteManager().SetOnWriteDataCallback(nodeId, callback);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "CreateNode SetOnWriteDataCallback failed, ret = %{public}d.", ret);
+    return ret;
 }
 
-int32_t OHAudioVolumeManager::UnsetAudioRingerModeChangeCallback(
-    OH_AudioVolumeManager_OnRingerModeChangeCallback callback)
+int32_t OHAudioSuiteEngine::DestroyNode(OHAudioNode *node)
 {
-    CHECK_AND_RETURN_RET_LOG(audioGroupManager_ != nullptr, AUDIOCOMMON_RESULT_ERROR_SYSTEM,
-        "failed, audioGroupManager_ is nullptr");
-    std::lock_guard<std::mutex> lock(ringerModeCbMutex_);
-    if (callback == nullptr || !ringerModeCallbacks_.count(callback)) {
-        AUDIO_ERR_LOG("invalid callback or callback not registered");
-        return AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM;
+    CHECK_AND_RETURN_RET_LOG(node != nullptr, ERR_INVALID_PARAM, "DestroyNode failed, node is nullptr.");
+    uint32_t nodeId = node->GetNodeId();
+    int32_t ret = IAudioSuiteManager::GetAudioSuiteManager().DestroyNode(nodeId);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "DestroyNode failed, ret = %{public}d.", ret);
+
+    delete node;
+    return ret;
+}
+
+int32_t OHAudioSuiteEngine::GetNodeEnableStatus(OHAudioNode *node, OH_AudioNodeEnable *enable)
+{
+    CHECK_AND_RETURN_RET_LOG(node != nullptr, ERR_INVALID_PARAM, "GetNodeEnableStatus failed, node is nullptr.");
+    uint32_t nodeId = node->GetNodeId();
+
+    AudioNodeEnable enableStatus = NODE_DISABLE;
+    int32_t ret = IAudioSuiteManager::GetAudioSuiteManager().GetNodeEnableStatus(nodeId, enableStatus);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "GetNodeEnableStatus failed, ret = %{public}d.", ret);
+
+    *enable = static_cast<OH_AudioNodeEnable>(enableStatus);
+    return ret;
+}
+
+int32_t OHAudioSuiteEngine::EnableNode(OHAudioNode *node, OH_AudioNodeEnable enable)
+{
+    CHECK_AND_RETURN_RET_LOG(node != nullptr, ERR_INVALID_PARAM, "EnableNode failed, node is nullptr.");
+    uint32_t nodeId = node->GetNodeId();
+
+    int32_t ret = IAudioSuiteManager::GetAudioSuiteManager().EnableNode(nodeId, static_cast<AudioNodeEnable>(enable));
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "EnableNode failed, ret = %{public}d.", ret);
+    return ret;
+}
+
+int32_t OHAudioSuiteEngine::SetAudioFormat(OHAudioNode *node, OH_AudioFormat *audioFormat)
+{
+    CHECK_AND_RETURN_RET_LOG(node != nullptr, ERR_INVALID_PARAM, "SetAudioFormat failed, node is nullptr.");
+    CHECK_AND_RETURN_RET_LOG(audioFormat != nullptr, ERR_INVALID_PARAM,
+        "SetAudioFormat failed, audioFormat is nullptr.");
+
+    uint32_t nodeId = node->GetNodeId();
+    AudioFormat format;
+    int32_t ret = IAudioSuiteManager::GetAudioSuiteManager().SetAudioFormat(nodeId, format);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "SetAudioFormat failed, ret = %{public}d.", ret);
+    return ret;
+}
+
+int32_t OHAudioSuiteEngine::ConnectNodes(OHAudioNode *srcNode, OHAudioNode *destNode,
+    OH_AudioNode_Port_Type sourcePortType, OH_AudioNode_Port_Type destPortType)
+{
+    CHECK_AND_RETURN_RET_LOG(srcNode != nullptr, ERR_INVALID_PARAM, "ConnectNodes failed, srcNode is nullptr.");
+    CHECK_AND_RETURN_RET_LOG(destNode != nullptr, ERR_INVALID_PARAM, "ConnectNodes failed, srcNode is nullptr.");
+    uint32_t srcNodeId = srcNode->GetNodeId();
+    uint32_t destNodeId = destNode->GetNodeId();
+    int32_t ret = IAudioSuiteManager::GetAudioSuiteManager().ConnectNodes(srcNodeId, destNodeId,
+        static_cast<AudioNodePortType>(sourcePortType), static_cast<AudioNodePortType>(destPortType));
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "ConnectNodes failed, ret = %{public}d.", ret);
+    return ret;
+}
+
+int32_t OHAudioSuiteEngine::DisConnectNodes(OHAudioNode *srcNode, OHAudioNode *destNode)
+{
+    CHECK_AND_RETURN_RET_LOG(srcNode != nullptr, ERR_INVALID_PARAM, "DisConnectNodes failed, srcNode is nullptr.");
+    CHECK_AND_RETURN_RET_LOG(destNode != nullptr, ERR_INVALID_PARAM, "DisConnectNodes failed, srcNode is nullptr.");
+    uint32_t srcNodeId = srcNode->GetNodeId();
+    uint32_t destNodeId = destNode->GetNodeId();
+    int32_t ret = IAudioSuiteManager::GetAudioSuiteManager().DisConnectNodes(srcNodeId, destNodeId);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "DisConnectNodes failed, ret = %{public}d.", ret);
+    return ret;
+}
+
+int32_t OHAudioSuiteEngine::SetEquailizerMode(OHAudioNode *node, OH_EqualizerMode eqMode)
+{
+    CHECK_AND_RETURN_RET_LOG(node != nullptr, ERR_INVALID_PARAM, "SetEquailizerMode failed, node is nullptr.");
+    CHECK_AND_RETURN_RET_LOG(node->GetNodeType() == NODE_TYPE_EQUALIZER, ERR_INVALID_PARAM, "SetEquailizerMode "
+        "failed, node type = %d{public}d must is EQUALIZER type.", static_cast<int32_t>(node->GetNodeType()));
+    uint32_t nodeId = node->GetNodeId();
+    int32_t ret = IAudioSuiteManager::GetAudioSuiteManager().SetEquailizerMode(
+        nodeId, static_cast<EqualizerMode>(eqMode));
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "SetEquailizerMode failed, ret = %{public}d.", ret);
+    return ret;
+}
+
+int32_t OHAudioSuiteEngine::SetEqualizerFrequencyBandGains(
+    OHAudioNode *node, OH_EqualizerFrequencyBandGains frequencyBandGains)
+{
+    CHECK_AND_RETURN_RET_LOG(node != nullptr, ERR_INVALID_PARAM,
+        "SetEqualizerFrequencyBandGains failed, node is nullptr.");
+    CHECK_AND_RETURN_RET_LOG(node->GetNodeType() == NODE_TYPE_EQUALIZER, ERR_INVALID_PARAM,
+        "SetEqualizerFrequencyBandGains failed, node type = %d{public}d must is EQUALIZER type.",
+        static_cast<int32_t>(node->GetNodeType()));
+
+    uint32_t nodeId = node->GetNodeId();
+    AudioEqualizerFrequencyBandGains audioGains;
+    size_t ohGainsNum = sizeof(frequencyBandGains.gains) / sizeof(frequencyBandGains.gains[0]);
+    size_t gainsNum = sizeof(audioGains.gains) / sizeof(audioGains.gains[0]);
+
+    for (uint32_t idx = 0; idx < (ohGainsNum < gainsNum ? ohGainsNum : gainsNum); idx++) {
+        audioGains.gains[idx] = frequencyBandGains.gains[idx];
     }
 
-    int32_t result = audioGroupManager_->UnsetRingerModeCallback(getpid(), ringerModeCallbacks_[callback]);
-    if (result == AUDIOCOMMON_RESULT_SUCCESS) {
-        ringerModeCallbacks_.erase(callback);
-    }
-    return result == AUDIOCOMMON_RESULT_SUCCESS ? AUDIOCOMMON_RESULT_SUCCESS : AUDIOCOMMON_RESULT_ERROR_SYSTEM;
+    int32_t ret = IAudioSuiteManager::GetAudioSuiteManager().SetEqualizerFrequencyBandGains(nodeId, audioGains);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "SetEqualizerFrequencyBandGains failed, ret = %{public}d.", ret);
+    return ret;
 }
-} // namespace AudioStandard
-} // namespace OHOS
+
+int32_t OHAudioSuiteEngine::SetSoundFiledType(
+    OHAudioNode *node, OH_SoundFieldType soundFieldType)
+{
+    CHECK_AND_RETURN_RET_LOG(node != nullptr, ERR_INVALID_PARAM,
+        "SetEqualizerFrequencyBandGains failed, node is nullptr.");
+    CHECK_AND_RETURN_RET_LOG(node->GetNodeType() == NODE_TYPE_SOUND_FIELD, ERR_INVALID_PARAM, "SetSoundFiledType "
+        "failed, node type = %d{public}d must is SOUND_FIELD type.", static_cast<int32_t>(node->GetNodeType()));
+
+    uint32_t nodeId = node->GetNodeId();
+    int32_t ret = IAudioSuiteManager::GetAudioSuiteManager().SetSoundFiledType(
+        nodeId, static_cast<SoundFieldType>(soundFieldType));
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "SetSoundFiledType failed, ret = %{public}d.", ret);
+    return ret;
+}
+
+int32_t OHAudioSuiteEngine::SetEnvironmentType(
+    OHAudioNode *node, OH_EnvironmentType enviromentType)
+{
+    CHECK_AND_RETURN_RET_LOG(node != nullptr, ERR_INVALID_PARAM, "SetEnvironmentType failed, node is nullptr.");
+    CHECK_AND_RETURN_RET_LOG(node->GetNodeType() == NODE_TYPE_ENVIRONMENT_EFFECT, ERR_INVALID_PARAM,
+        "SetEnvironmentType failed, node type = %d{public}d must is ENVIRONMENT_EFFECT type.",
+        static_cast<int32_t>(node->GetNodeType()));
+
+    uint32_t nodeId = node->GetNodeId();
+    int32_t ret = IAudioSuiteManager::GetAudioSuiteManager().SetEnvironmentType(
+        nodeId, static_cast<EnvironmentType>(enviromentType));
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "SetEnvironmentType failed, ret = %{public}d.", ret);
+    return ret;
+}
+
+int32_t OHAudioSuiteEngine::SetVoiceBeautifierType(
+    OHAudioNode *node, OH_VoiceBeautifierType voiceBeautifierType)
+{
+    CHECK_AND_RETURN_RET_LOG(node != nullptr, ERR_INVALID_PARAM, "SetVoiceBeautifierType failed, node is nullptr.");
+    CHECK_AND_RETURN_RET_LOG(node->GetNodeType() == NODE_TYPE_VOICE_BEAUTIFIER, ERR_INVALID_PARAM,
+        "SetVoiceBeautifierType failed, node type = %d{public}d must is VOICE_BEAUTIFIER type.",
+        static_cast<int32_t>(node->GetNodeType()));
+
+    uint32_t nodeId = node->GetNodeId();
+    int32_t ret = IAudioSuiteManager::GetAudioSuiteManager().SetVoiceBeautifierType(
+        nodeId, static_cast<VoiceBeautifierType>(voiceBeautifierType));
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "SetVoiceBeautifierType failed, ret = %{public}d.", ret);
+    return ret;
+}
+
+void OHOnReadTapDataCallback::OnReadTapDataCallback(void *audioData, int32_t audioDataSize)
+{
+    CHECK_AND_RETURN_LOG(ohAudioNode_ != nullptr, "ohAudioNode_ is nullptr");
+    CHECK_AND_RETURN_LOG(callback_ != nullptr, "callback_ to the function is nullptr");
+    CHECK_AND_RETURN_LOG(audioData != nullptr, "audioData is nullptr");
+
+    callback_(ohAudioNode_, userData_, audioData, audioDataSize);
+}
+
+int32_t OHAudioSuiteEngine::InstallTap(OHAudioNode *node,
+    OH_AudioNode_Port_Type portType, OH_AudioNode_OnReadTapDataCallback callback, void* userData)
+{
+    CHECK_AND_RETURN_RET_LOG(node != nullptr, ERR_INVALID_PARAM, "InstallTap node is nullptr");
+    uint32_t nodeId = node->GetNodeId();
+    std::shared_ptr<OHOnReadTapDataCallback> tapDataCallback= std::make_shared<OHOnReadTapDataCallback>(callback,
+        reinterpret_cast<OH_AudioNode*>(node), userData);
+
+    IAudioSuiteManager::GetAudioSuiteManager().InstallTap(
+        nodeId, static_cast<AudioNodePortType>(portType), tapDataCallback);
+    return SUCCESS;
+}
+
+int32_t OHAudioSuiteEngine::RemoveTap(OHAudioNode *node, OH_AudioNode_Port_Type portType)
+{
+    CHECK_AND_RETURN_RET_LOG(node != nullptr, ERR_INVALID_PARAM, "RemoveTap node is nullptr");
+    uint32_t nodeId = node->GetNodeId();
+
+    IAudioSuiteManager::GetAudioSuiteManager().RemoveTap(nodeId, static_cast<AudioNodePortType>(portType));
+    return SUCCESS;
+}
+
+}  // namespace AudioStandard
+}  // namespace OHOS
