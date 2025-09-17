@@ -40,11 +40,11 @@ public:
         return checkInstance;
     }
 
-    bool CheckOtherKeysRuning(contst FastRenderIdType fastRenderid, contst KeyType& Key);
+    bool CheckOtherKeysRuning(contst FastRenderIdType fastRenderid, const KeyType &Key);
 
-    void AddOperation(const FastRenderIdType fastRenderid, contst KeyType& Key, AudioEndpoint::EndpointStatus status);
+    void AddOperation(const FastRenderIdType fastRenderid, const KeyType &Key, AudioEndpoint::EndpointStatus status);
 
-    void UpdateStatus(const FastRenderIdType fastRenderid, contst KeyType& Key,const AudioEndpoint::EndpointStatus& newStatus);
+    void UpdateStatus(const FastRenderIdType fastRenderid, const KeyType &Key,const AudioEndpoint::EndpointStatus &newStatus);
     
     SinkAdapterOperationChecker() = default;
     ~SinkAdapterOperationChecker() = default;
