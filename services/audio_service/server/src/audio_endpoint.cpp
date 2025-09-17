@@ -60,7 +60,7 @@ namespace {
     static const int32_t ONE_MINUTE = 60;
     const int32_t DUP_COMMON_LEN = 40; // 40 -> 40ms
     const int32_t DUP_DEFAULT_LEN = 20; // 20 -> 20ms
-    static std::shared_ptr<SinkAdapaterOperationChecker> checker = SinkAdapaterOperationChecker::GetInstance();
+    static std::shared_ptr<SinkAdapterOperationChecker> checker = SinkAdapterOperationChecker::GetInstance();
 }
 
 std::string AudioEndpoint::GenerateEndpointKey(AudioDeviceDescriptor &deviceInfo, int32_t endpointFlag)
