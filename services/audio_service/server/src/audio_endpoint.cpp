@@ -979,7 +979,7 @@ bool AudioEndpointInner::StopDevice()
         bool status = false;
         if (checker != nullptr) {
             AUDIO_INFO_LOG("SinkAdapterOperationChecker CheckOtherKeysRunning");
-            status = check->IsOtherEndpointRunning(fastRenderId_, GetEndpointName());
+            status = checker->IsOtherEndpointRunning(fastRenderId_, GetEndpointName());
         }
         if(!status) {
             AUDIO_INFO_LOG("no other endpoint is running, so stop all streams belong to this renderid.");
