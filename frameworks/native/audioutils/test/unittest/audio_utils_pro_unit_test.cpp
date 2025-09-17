@@ -721,7 +721,7 @@ HWTEST(AudioUtilsProUnitTest, SwitchStreamUtil_031, TestSize.Level1)
  * @tc.number: HandleSwitchInfoInRecord_032
  * @tc.desc  : Test Insert switchStream when stream is not running
  */
-HWTEST(AudioUtilsProUnitTest, SwitchStreamUtil_031, TestSize.Level1)
+HWTEST(AudioUtilsProUnitTest, SwitchStreamUtil_032, TestSize.Level1)
 {
     SwitchStreamInfo info = {32, 1041, 0, 0, 0, CAPTURER_PREPARED};
     SwitchState targetState = SwitchState::SWITCH_STATE_WAITING;
