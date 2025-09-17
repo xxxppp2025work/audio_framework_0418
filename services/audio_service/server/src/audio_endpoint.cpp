@@ -2488,7 +2488,7 @@ void UpdateEndpointStatus(AudioEndpoint::EndpointStatus newStatus)
     endpointStatus_ = newStatus;
     // update the status corresponding to getEndpointName in the map
     if (checker != nullptr) {
-        checker->UpdateStatus(fastRenderId_, GetEndpointName(). endpointStatus_.load());
+        checker->UpdateStatus(fastRenderId_, GetEndpointName(), endpointStatus_.load());
     }
 }
 } // namespace AudioStandard
