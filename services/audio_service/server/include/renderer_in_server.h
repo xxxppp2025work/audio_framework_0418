@@ -59,6 +59,10 @@ private:
 class RendererInServer : public IStatusCallback, public IWriteCallback,
     public std::enable_shared_from_this<RendererInServer> {
 public:
+    enum RendererTarget {
+    PLAYBACK_DEFAULT = 0,
+    INJECT_TO_VOICE_COMMUNICATION_CAPTURE = 1,
+    };
     RendererInServer(AudioProcessConfig processConfig, std::weak_ptr<IStreamListener> streamListener);
     virtual ~RendererInServer();
     void OnStatusUpdate(IOperation operation) override;
@@ -152,6 +156,7 @@ public:
     int32_t InitSoftLink(int32_t innerCapId);
     int32_t DestroySoftLink(int32_t innerCapId);
     int32_t InitSoftLinkVolume(std::shared_ptr<HPAE::IHpaeSoftLink> softLinkPtr);
+    int32_t SetTarget(RendererTarget target, int32_t &ret);
 public:
     const AudioProcessConfig processConfig_;
 private:
@@ -288,6 +293,8 @@ private:
 
     std::unordered_map<int32_t, SoftLinkInfo> softLinkInfos_;
     FILE *dumpSoftLink = nullptr;
+
+    RendererTarget lastTarget_;
 };
 } // namespace AudioStandard
 } // namespace OHOS
