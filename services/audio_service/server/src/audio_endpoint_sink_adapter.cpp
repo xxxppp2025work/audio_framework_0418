@@ -40,16 +40,16 @@ bool SinkAdapaterOperationChecker::IsOtherEndpointRunning(const FastRenderIdType
     return false;
 }
 
-void SinkAdapaterOperationChecker::AddOperation(const FastRenderIdType fastRenderid, const KeyType &key, AudioEndpoint::EndpointStatus status)
+void SinkAdapaterOperationChecker::AddOperation(const FastRenderIdType fastRenderId, const KeyType &key, AudioEndpoint::EndpointStatus status)
 {
     std::lock_guard<std::mutex> lock(checkerMutex);
-    operationMap[fastRenderid].emplace_back(std::pair<KeyType, AudioEndpoint::EndpointStatus>(key, status));
+    operationMap[fastRenderId].emplace_back(std::pair<KeyType, AudioEndpoint::EndpointStatus>(key, status));
 }
 
-void SinkAdapaterOperationChecker::UpdateStatus(const FastRenderIdType fastRenderid, const KeyType &key, const AudioEndpoint::EndpointStatus &newStatus)
+void SinkAdapaterOperationChecker::UpdateStatus(const FastRenderIdType fastRenderId, const KeyType &key, const AudioEndpoint::EndpointStatus &newStatus)
 {
     std::lock_guard<std::mutex> lock(checkerMutex);
-    auto fastRenderIt = operationMap.find(fastRenderid);
+    auto fastRenderIt = operationMap.find(fastRenderId);
     if (fastRenderIt != operationMap.end()) {
         auto &operationList = fastRenderIt->second;
         for (auto &pair : operationList) {
