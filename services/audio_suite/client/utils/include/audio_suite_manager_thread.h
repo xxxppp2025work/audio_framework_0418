@@ -12,43 +12,48 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef HIGH_RRSOLUTION_TIMER_H
-#define HIGH_RRSOLUTION_TIMER_H
-#include <iostream>
-#include <chrono>
+#ifndef AUDIO_SUITE_MANAGER_THREAD_H
+#define AUDIO_SUITE_MANAGER_THREAD_H
+
+#include <any>
+#include <mutex>
 #include <thread>
+#include <functional>
+#include <condition_variable>
+#include "i_audio_suite_manager_thread.h"
+
 namespace OHOS {
 namespace AudioStandard {
-namespace HPAE {
-typedef std::chrono::high_resolution_clock::time_point TimePoint;
-class HighResolutionTimer {
+namespace AudioSuite {
+
+class AudioSuiteManagerThread {
 public:
-    HighResolutionTimer() : startTime_(), endTime_()
+    AudioSuiteManagerThread() : running_(false)
     {}
-
-    void Start()
+    ~AudioSuiteManagerThread();
+    void ActivateThread(IAudioSuiteManagerThread *audioSuiteManager);
+    void DeactivateThread();
+    void Run();
+    void Notify();
+    bool IsRunning() const
     {
-        startTime_ = std::chrono::high_resolution_clock::now();
+        return running_.load();
     }
-
-    void Stop()
+    bool IsMsgProcessing() const
     {
-        endTime_ = std::chrono::high_resolution_clock::now();
-    }
-
-    template <typename DurationType = std::chrono::milliseconds>
-    auto Elapsed() const
-    {
-        return std::chrono::duration_cast<DurationType>(endTime_ - startTime_).count();
+        return recvSignal_.load();
     }
 
 private:
-    std::chrono::high_resolution_clock::time_point startTime_;
-    std::chrono::high_resolution_clock::time_point endTime_;
+    std::atomic<bool> running_;
+    std::atomic<bool> recvSignal_;
+    IAudioSuiteManagerThread *m_audioSuiteManager = nullptr;
+    std::condition_variable condition_;
+    std::mutex mutex_;
+    std::thread thread_;
 };
 
-}  // namespace HPAE
+}  // namespace AudioSuite
 }  // namespace AudioStandard
 }  // namespace OHOS
-
-#endif  // __HIGH_RRSOLUTION_TIMER_H__
+#endif  // AUDIO_SUITE_MANAGER_THREAD_H
