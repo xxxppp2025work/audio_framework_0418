@@ -24,7 +24,7 @@
 namespace OHOS {
 namespace AudioStandard {
 
-bool SinkAdapaterOperationChecker::IsOtherEndpointRunning(const FastRenderIdType fastRenderId, const KeyType &key)
+bool SinkAdapterOperationChecker::IsOtherEndpointRunning(const FastRenderIdType fastRenderId, const KeyType &key)
 {
     std::lock_guard<std::mutex> lock(checkerMutex);
     auto fastRenderIt = operationMap.find(fastRenderId);
@@ -40,13 +40,13 @@ bool SinkAdapaterOperationChecker::IsOtherEndpointRunning(const FastRenderIdType
     return false;
 }
 
-void SinkAdapaterOperationChecker::AddOperation(const FastRenderIdType fastRenderId, const KeyType &key, AudioEndpoint::EndpointStatus status)
+void SinkAdapterOperationChecker::AddOperation(const FastRenderIdType fastRenderId, const KeyType &key, AudioEndpoint::EndpointStatus status)
 {
     std::lock_guard<std::mutex> lock(checkerMutex);
     operationMap[fastRenderId].emplace_back(std::pair<KeyType, AudioEndpoint::EndpointStatus>(key, status));
 }
 
-void SinkAdapaterOperationChecker::UpdateStatus(const FastRenderIdType fastRenderId, const KeyType &key, const AudioEndpoint::EndpointStatus &newStatus)
+void SinkAdapterOperationChecker::UpdateStatus(const FastRenderIdType fastRenderId, const KeyType &key, const AudioEndpoint::EndpointStatus &newStatus)
 {
     std::lock_guard<std::mutex> lock(checkerMutex);
     auto fastRenderIt = operationMap.find(fastRenderId);
