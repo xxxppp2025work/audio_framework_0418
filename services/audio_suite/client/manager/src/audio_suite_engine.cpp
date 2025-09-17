@@ -13,609 +13,728 @@
  * limitations under the License.
  */
 #ifndef LOG_TAG
-#define LOG_TAG "HpaeManagerImpl"
+#define LOG_TAG "AudioSuiteEngine"
 #endif
 
+#include <string>
+#include <atomic>
+#include <unordered_map>
+#include "audio_utils.h"
 #include "audio_errors.h"
-#include "hpae_manager_impl.h"
-#include "audio_engine_log.h"
+#include "audio_suite_log.h"
+#include "audio_suite_engine.h"
+#include "audio_suite_pipeline.h"
 
 namespace OHOS {
 namespace AudioStandard {
-namespace HPAE {
-HpaeManagerImpl::HpaeManagerImpl()
-{
-    manager_ = std::make_shared<HpaeManager>();
-}
-
-int32_t HpaeManagerImpl::Init()
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE,
-        "manager is nullptr");
-    return manager_->Init();
-}
-
-int32_t HpaeManagerImpl::DeInit()
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE,
-        "manager is nullptr");
-    return manager_->DeInit();
-}
-
-int32_t HpaeManagerImpl::RegisterSerivceCallback(const std::weak_ptr<AudioServiceHpaeCallback> &callback)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE,
-        "manager is nullptr");
-    return manager_->RegisterSerivceCallback(callback);
-}
-
-int32_t HpaeManagerImpl::RegisterHpaeDumpCallback(const std::weak_ptr<AudioServiceHpaeDumpCallback> &callback)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE,
-        "manager is nullptr");
-    return manager_->RegisterHpaeDumpCallback(callback);
-}
-
-void HpaeManagerImpl::DumpSinkInfo(std::string deviceName)
-{
-    CHECK_AND_RETURN_LOG(manager_, "manager is nullptr");
-    manager_->DumpSinkInfo(std::move(deviceName));
-}
-
-void HpaeManagerImpl::DumpSourceInfo(std::string deviceName)
-{
-    CHECK_AND_RETURN_LOG(manager_, "manager is nullptr");
-    manager_->DumpSourceInfo(std::move(deviceName));
-}
-
-void HpaeManagerImpl::DumpAllAvailableDevice(HpaeDeviceInfo &devicesInfo)
-{
-    CHECK_AND_RETURN_LOG(manager_, "manager is nullptr");
-    manager_->DumpAllAvailableDevice(devicesInfo);
-}
-
-void HpaeManagerImpl::DumpSinkInputsInfo()
-{
-    CHECK_AND_RETURN_LOG(manager_, "manager is nullptr");
-    manager_->DumpSinkInputsInfo();
-}
-
-void HpaeManagerImpl::DumpSourceOutputsInfo()
-{
-    CHECK_AND_RETURN_LOG(manager_, "manager is nullptr");
-    manager_->DumpSourceOutputsInfo();
-}
-
-uint32_t HpaeManagerImpl::OpenAudioPort(const AudioModuleInfo &audioModuleInfo)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, 0,
-        "manager is nullptr");
-    return manager_->OpenAudioPort(audioModuleInfo);
-}
-
-uint32_t HpaeManagerImpl::ReloadAudioPort(const AudioModuleInfo &audioModuleInfo)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, -1, "manager is nullptr");
-    return manager_->ReloadAudioPort(audioModuleInfo);
-}
-
-int32_t HpaeManagerImpl::CloseAudioPort(int32_t audioHandleIndex)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE,
-        "manager is nullptr");
-    return manager_->CloseAudioPort(audioHandleIndex);
-}
-
-int32_t HpaeManagerImpl::GetSinkInfoByIdx(const int32_t &sinkIdx,
-    std::function<void(const HpaeSinkInfo &sinkInfo, int32_t result)> callback)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->GetSinkInfoByIdx(sinkIdx, callback);
-}
-
-int32_t HpaeManagerImpl::GetSourceInfoByIdx(const int32_t &sourceIdx,
-    std::function<void(const HpaeSourceInfo &sourceInfo, int32_t result)> callback)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->GetSourceInfoByIdx(sourceIdx, callback);
-}
-
-int32_t HpaeManagerImpl::GetAllSinkInputs()
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE,
-        "manager is nullptr");
-    return manager_->GetAllSinkInputs();
-}
-
-int32_t HpaeManagerImpl::GetAllSourceOutputs()
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE,
-        "manager is nullptr");
-    return manager_->GetAllSourceOutputs();
-}
-
-int32_t HpaeManagerImpl::MoveSourceOutputByIndexOrName(
-    uint32_t sourceOutputId, uint32_t sourceIndex, std::string sourceName)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE,
-        "manager is nullptr");
-    return manager_->MoveSourceOutputByIndexOrName(sourceOutputId,
-        sourceIndex, std::move(sourceName));
-}
-
-int32_t HpaeManagerImpl::MoveSinkInputByIndexOrName(uint32_t sinkInputId, uint32_t sinkIndex, std::string sinkName)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE,
-        "manager is nullptr");
-    return manager_->MoveSinkInputByIndexOrName(sinkInputId,
-        sinkIndex, std::move(sinkName));
-}
-
-void HpaeManagerImpl::HandleMsg()
-{
-    CHECK_AND_RETURN_LOG(manager_, "manager is nullptr");
-    manager_->HandleMsg();
-}
-
-bool HpaeManagerImpl::IsInit()
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, false, "manager is nullptr");
-    return manager_->IsInit();
-}
-
-bool HpaeManagerImpl::IsRunning()
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, false, "manager is nullptr");
-    return manager_->IsRunning();
-}
-
-bool HpaeManagerImpl::IsMsgProcessing()
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, false, "manager is nullptr");
-    return manager_->IsMsgProcessing();
-}
-
-// async interface
-int32_t HpaeManagerImpl::SetDefaultSink(std::string name)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE,
-        "manager is nullptr");
-    return manager_->SetDefaultSink(std::move(name));
-}
-
-int32_t HpaeManagerImpl::SetDefaultSource(std::string name)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE,
-        "manager is nullptr");
-    return manager_->SetDefaultSource(std::move(name));
-}
-
-int32_t HpaeManagerImpl::SuspendAudioDevice(std::string &audioPortName, bool isSuspend)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE,
-        "manager is nullptr");
-    return manager_->SuspendAudioDevice(audioPortName, isSuspend);
-}
-
-bool HpaeManagerImpl::SetSinkMute(const std::string &sinkName, bool isMute, bool isSync)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, false,
-        "manager is nullptr");
-    return manager_->SetSinkMute(sinkName, isMute, isSync);
-}
-
-int32_t HpaeManagerImpl::SetSourceOutputMute(int32_t uid, bool setMute)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE,
-        "manager is nullptr");
-    return manager_->SetSourceOutputMute(uid, setMute);
-}
-
-int32_t HpaeManagerImpl::GetAllSinks()
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE,
-        "manager is nullptr");
-    return manager_->GetAllSinks();
-}
-
-// play and record stream interface
-int32_t HpaeManagerImpl::CreateStream(const HpaeStreamInfo &streamInfo)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->CreateStream(streamInfo);
-}
-
-int32_t HpaeManagerImpl::DestroyStream(HpaeStreamClassType streamClassType, uint32_t sessionId)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->DestroyStream(streamClassType, sessionId);
-}
-
-int32_t HpaeManagerImpl::Start(HpaeStreamClassType streamClassType, uint32_t sessionId)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->Start(streamClassType, sessionId);
-}
-
-int32_t HpaeManagerImpl::StartWithSyncId(HpaeStreamClassType streamClassType, uint32_t sessionId, int32_t syncId)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->StartWithSyncId(streamClassType, sessionId, syncId);
-}
-
-int32_t HpaeManagerImpl::Pause(HpaeStreamClassType streamClassType, uint32_t sessionId)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->Pause(streamClassType, sessionId);
-}
-
-int32_t HpaeManagerImpl::Flush(HpaeStreamClassType streamClassType, uint32_t sessionId)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->Flush(streamClassType, sessionId);
-}
-
-int32_t HpaeManagerImpl::Drain(HpaeStreamClassType streamClassType, uint32_t sessionId)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->Drain(streamClassType, sessionId);
-}
-
-int32_t HpaeManagerImpl::Stop(HpaeStreamClassType streamClassType, uint32_t sessionId)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->Stop(streamClassType, sessionId);
-}
-
-int32_t HpaeManagerImpl::Release(HpaeStreamClassType streamClassType, uint32_t sessionId)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->Release(streamClassType, sessionId);
-}
-
-int32_t HpaeManagerImpl::RegisterStatusCallback(HpaeStreamClassType streamClassType, uint32_t sessionId,
-    const std::weak_ptr<IStreamStatusCallback> &callback)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->RegisterStatusCallback(streamClassType, sessionId, callback);
-}
-
-// record stream interface
-int32_t HpaeManagerImpl::RegisterReadCallback(uint32_t sessionId,
-    const std::weak_ptr<ICapturerStreamCallback> &callback)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->RegisterReadCallback(sessionId, callback);
-}
-
-int32_t HpaeManagerImpl::GetSourceOutputInfo(uint32_t sessionId, HpaeStreamInfo &streamInfo)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->GetSourceOutputInfo(sessionId, streamInfo);
-}
+namespace AudioSuite {
 
-// play stream interface
-int32_t HpaeManagerImpl::SetClientVolume(uint32_t sessionId, float volume)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->SetClientVolume(sessionId, volume);
-}
-
-int32_t HpaeManagerImpl::SetLoudnessGain(uint32_t sessionId, float loudnessGain)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->SetLoudnessGain(sessionId, loudnessGain);
-}
+using namespace OHOS::AudioStandard::HPAE;
 
-int32_t HpaeManagerImpl::SetRate(uint32_t sessionId, int32_t rate)
+AudioSuiteEngine::AudioSuiteEngine(AudioSuiteManagerCallback& callback)
+    : managerCallback_(callback), engineNoLockQueue_(CURRENT_REQUEST_COUNT)
 {
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->SetRate(sessionId, rate);
-}
+    RegisterHandler(START_PIPELINE, &AudioSuiteEngine::HandleStartPipeline);
+    RegisterHandler(STOP_PIPELINE, &AudioSuiteEngine::HandleStopPipeline);
+    RegisterHandler(GET_PIPELINE_STATE, &AudioSuiteEngine::HandleGetPipelineState);
+    RegisterHandler(CREATE_NODE, &AudioSuiteEngine::HandleCreateNode);
+    RegisterHandler(DESTROY_NODE, &AudioSuiteEngine::HandleDestroyNode);
+    RegisterHandler(SET_ENABLE_NODE, &AudioSuiteEngine::HandleEnableNode);
+    RegisterHandler(GET_ENABLE_NODE, &AudioSuiteEngine::HandleGetEnableNode);
+    RegisterHandler(SET_AUDIO_FORMAT, &AudioSuiteEngine::HandleSetAudioFormat);
+    RegisterHandler(SET_WRITEDATA_CALLBACK, &AudioSuiteEngine::HandleSetWriteDataCallback);
+    RegisterHandler(CONNECT_NODES, &AudioSuiteEngine::HandleConnectNodes);
+    RegisterHandler(DISCONNECT_NODES, &AudioSuiteEngine::HandleDisConnectNodes);
+    RegisterHandler(INSTALL_NODE_TAP, &AudioSuiteEngine::HandleInstallTap);
+    RegisterHandler(REMOVE_NODE_TAP, &AudioSuiteEngine::HandleRemoveTap);
+    RegisterHandler(RENDER_FRAME, &AudioSuiteEngine::HandleRenderFrame);
 
-int32_t HpaeManagerImpl::SetAudioEffectMode(uint32_t sessionId, int32_t effectMode)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->SetAudioEffectMode(sessionId, effectMode);
+    AUDIO_INFO_LOG("AudioEditEngine Create");
 }
 
-int32_t HpaeManagerImpl::GetAudioEffectMode(uint32_t sessionId, int32_t &effectMode)
+AudioSuiteEngine::~AudioSuiteEngine()
 {
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->GetAudioEffectMode(sessionId, effectMode);
+    if (IsInit()) {
+        DeInit();
+    }
+    AUDIO_INFO_LOG("AudioEditEngine Destroy");
 }
 
-int32_t HpaeManagerImpl::SetPrivacyType(uint32_t sessionId, int32_t privacyType)
+int32_t AudioSuiteEngine::Init()
 {
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->SetPrivacyType(sessionId, privacyType);
+    if (IsInit()) {
+        AUDIO_INFO_LOG("AudioSuiteEngine::Init failed, alreay inited");
+        return ERR_ILLEGAL_STATE;
+    }
+    engineThread_ = std::make_unique<AudioSuiteManagerThread>();
+    engineThread_->ActivateThread(this);
+    isInit_.store(true);
+    AUDIO_INFO_LOG("AudioSuiteEngine::Init end");
+    return SUCCESS;
 }
 
-int32_t HpaeManagerImpl::GetPrivacyType(uint32_t sessionId, int32_t &privacyType)
+int32_t AudioSuiteEngine::DeInit()
 {
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->GetPrivacyType(sessionId, privacyType);
-}
+    if (engineThread_ != nullptr) {
+        engineThread_->DeactivateThread();
+        engineThread_ = nullptr;
+    }
+    engineNoLockQueue_.HandleRequests();
 
-int32_t HpaeManagerImpl::RegisterWriteCallback(uint32_t sessionId, const std::weak_ptr<IStreamCallback> &callback)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->RegisterWriteCallback(sessionId, callback);
+    isInit_.store(false);
+    AUDIO_INFO_LOG("AudioSuiteEngine::DeInit end");
+    return SUCCESS;
 }
 
-int32_t HpaeManagerImpl::SetOffloadPolicy(uint32_t sessionId, int32_t state)
+bool AudioSuiteEngine::IsInit()
 {
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->SetOffloadPolicy(sessionId, state);
+    return isInit_.load();
 }
 
-size_t HpaeManagerImpl::GetWritableSize(uint32_t sessionId)
+bool AudioSuiteEngine::IsRunning(void)
 {
-    CHECK_AND_RETURN_RET_LOG(manager_, 0, "manager is nullptr");
-    return manager_->GetWritableSize(sessionId);
+    if (engineThread_ == nullptr) {
+        return false;
+    }
+    return engineThread_->IsRunning();
 }
 
-int32_t HpaeManagerImpl::UpdateSpatializationState(
-    uint32_t sessionId, bool spatializationEnabled, bool headTrackingEnabled)
+bool AudioSuiteEngine::IsMsgProcessing()
 {
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->UpdateSpatializationState(sessionId, spatializationEnabled, headTrackingEnabled);
+    return !engineNoLockQueue_.IsFinishProcess();
 }
 
-int32_t HpaeManagerImpl::UpdateMaxLength(uint32_t sessionId, uint32_t maxLength)
+void AudioSuiteEngine::HandleMsg()
 {
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->UpdateMaxLength(sessionId, maxLength);
+    AUDIO_INFO_LOG("enter HandleMsg.");
+    engineNoLockQueue_.HandleRequests();
 }
 
-int32_t HpaeManagerImpl::SetOffloadRenderCallbackType(uint32_t sessionId, int32_t type)
+void AudioSuiteEngine::SendRequest(Request &&request, std::string funcName)
 {
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->SetOffloadRenderCallbackType(sessionId, type);
+    Trace trace("sendrequest::" + funcName);
+    AUDIO_INFO_LOG("sendrequest:: funcName = %{public}s.", funcName.c_str());
+    engineNoLockQueue_.PushRequest(std::move(request));
+    CHECK_AND_RETURN_LOG(engineThread_, "engineThread_ is nullptr");
+    engineThread_->Notify();
+    AUDIO_INFO_LOG("sendrequest exit :: funcName = %{public}s.", funcName.c_str());
 }
 
-void HpaeManagerImpl::SetSpeed(uint32_t sessionId, float speed)
+int32_t AudioSuiteEngine::CreatePipeline()
 {
-    CHECK_AND_RETURN_LOG(manager_, "manager is nullptr");
-    manager_->SetSpeed(sessionId, speed);
-}
+    CHECK_AND_RETURN_RET_LOG(IsInit(), ERR_ILLEGAL_STATE, "engine not init, can not create pipeline.");
 
-// interfaces for render effect
-void HpaeManagerImpl::InitAudioEffectChainManager(const std::vector<EffectChain> &effectChains,
-    const EffectChainManagerParam &effectChainManagerParam,
-    const std::vector<std::shared_ptr<AudioEffectLibEntry>> &effectLibraryList)
-{
-    CHECK_AND_RETURN_LOG(manager_, "manager is nullptr");
-    manager_->InitAudioEffectChainManager(effectChains, effectChainManagerParam, effectLibraryList);
-}
+    auto request = [this]() {
+        AUDIO_INFO_LOG("CreatePipeline enter");
 
-void HpaeManagerImpl::SetOutputDeviceSink(int32_t device, const std::string &sinkName)
-{
-    CHECK_AND_RETURN_LOG(manager_, "manager is nullptr");
-    manager_->SetOutputDeviceSink(device, sinkName);
-}
+        if (pipelineMap_.size() >= engineCfg_.maxPipelineNum_) {
+            AUDIO_ERR_LOG("engine create pipeline failed, more than max pipeline num.");
+            managerCallback_.OnCreatePipeline(ERR_AUDIO_SUITE_CREATED_EXCEED_SYSTEM_LIMITS, INVALID_PIPELINE_ID);
+            return;
+        }
+
+        std::shared_ptr<AudioSuitePipeline> pipeline = std::make_shared<AudioSuitePipeline>(PIPELINE_EDIT_MODE);
+        if (pipeline == nullptr) {
+            AUDIO_ERR_LOG("engine create pipeline failed, malloc error.");
+            managerCallback_.OnCreatePipeline(ERR_MEMORY_ALLOC_FAILED, INVALID_PIPELINE_ID);
+            return;
+        }
 
-int32_t HpaeManagerImpl::UpdateSpatializationState(AudioSpatializationState spatializationState)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->UpdateSpatializationState(spatializationState);
-}
+        auto ret = pipeline->Init();
+        if (ret != SUCCESS) {
+            AUDIO_ERR_LOG("engine create pipeline failed, init error, ret = %{public}d.", ret);
+            managerCallback_.OnCreatePipeline(ret, INVALID_PIPELINE_ID);
+            return;
+        }
 
-int32_t HpaeManagerImpl::UpdateSpatialDeviceType(AudioSpatialDeviceType spatialDeviceType)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->UpdateSpatialDeviceType(spatialDeviceType);
-}
+        pipeline->RegisterSendMsgCallback(weak_from_this());
+        pipelineMap_[pipeline->GetPipelineId()] = pipeline;
+        managerCallback_.OnCreatePipeline(SUCCESS, pipeline->GetPipelineId());
+    };
 
-int32_t HpaeManagerImpl::SetSpatializationSceneType(AudioSpatializationSceneType spatializationSceneType)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->SetSpatializationSceneType(spatializationSceneType);
+    SendRequest(request, __func__);
+    return SUCCESS;
 }
 
-int32_t HpaeManagerImpl::EffectRotationUpdate(const uint32_t rotationState)
+int32_t AudioSuiteEngine::DestroyPipeline(uint32_t pipelineId)
 {
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->EffectRotationUpdate(rotationState);
-}
+    CHECK_AND_RETURN_RET_LOG(IsInit(), ERR_ILLEGAL_STATE, "engine not init, can not create pipeline.");
 
-int32_t HpaeManagerImpl::SetEffectSystemVolume(const int32_t systemVolumeType, const float systemVolume)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->SetEffectSystemVolume(systemVolumeType, systemVolume);
-}
+    auto request = [this, pipelineId]() {
+        AUDIO_INFO_LOG("DestroyPipeline enter");
 
-int32_t HpaeManagerImpl::SetAbsVolumeStateToEffect(const bool absVolumeState)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->SetAbsVolumeStateToEffect(absVolumeState);
-}
-int32_t HpaeManagerImpl::SetAudioEffectProperty(const AudioEffectPropertyArrayV3 &propertyArray)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->SetAudioEffectProperty(propertyArray);
-}
+        if (pipelineMap_.find(pipelineId) == pipelineMap_.end()) {
+            AUDIO_ERR_LOG("engine destroy pipeline failed, pipeline id is invailed.");
+            managerCallback_.OnDestoryPipeline(ERR_AUDIO_SUITE_PIPELINE_NOT_EXIST);
+            return;
+        }
 
-int32_t HpaeManagerImpl::GetAudioEffectProperty(AudioEffectPropertyArrayV3 &propertyArray)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->GetAudioEffectProperty(propertyArray);
-}
+        std::shared_ptr<IAudioSuitePipeline> pipeline = pipelineMap_[pipelineId];
+        if (pipeline != nullptr) {
+            auto ret = pipeline->DeInit();
+            if (ret != SUCCESS) {
+                AUDIO_ERR_LOG("engine Destroy pipeline failed, pipeline deinit failed, ret = %{public}d.", ret);
+                managerCallback_.OnDestoryPipeline(ret);
+                return;
+            }
+        }
 
-int32_t HpaeManagerImpl::SetAudioEffectProperty(const AudioEffectPropertyArray &propertyArray)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->SetAudioEffectProperty(propertyArray);
-}
+        pipelineMap_.erase(pipelineId);
+        managerCallback_.OnDestoryPipeline(SUCCESS);
+    };
 
-int32_t HpaeManagerImpl::GetAudioEffectProperty(AudioEffectPropertyArray &propertyArray)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->GetAudioEffectProperty(propertyArray);
+    SendRequest(request, __func__);
+    return SUCCESS;
 }
 
-void HpaeManagerImpl::InitHdiState()
-{
-    CHECK_AND_RETURN_LOG(manager_, "manager is nullptr");
-    manager_->InitHdiState();
-}
+int32_t AudioSuiteEngine::StartPipeline(uint32_t pipelineId)
+{
+    CHECK_AND_RETURN_RET_LOG(IsInit(), ERR_ILLEGAL_STATE, "engine not init, can not create pipeline.");
 
-void HpaeManagerImpl::UpdateEffectBtOffloadSupported(const bool &isSupported)
-{
-    CHECK_AND_RETURN_LOG(manager_, "manager is nullptr");
-    manager_->UpdateEffectBtOffloadSupported(isSupported);
-}
+    auto request = [this, pipelineId]() {
+        AUDIO_INFO_LOG("StartPipeline enter");
 
-void HpaeManagerImpl::UpdateParamExtra(const std::string &mainkey, const std::string &subkey, const std::string &value)
-{
-    CHECK_AND_RETURN_LOG(manager_, "manager is nullptr");
-    manager_->UpdateParamExtra(mainkey, subkey, value);
-}
+        if (pipelineMap_.find(pipelineId) == pipelineMap_.end()) {
+            AUDIO_ERR_LOG("engine start pipeline failed, pipeline id is invailed.");
+            managerCallback_.OnStartPipeline(ERR_AUDIO_SUITE_PIPELINE_NOT_EXIST);
+            return;
+        }
 
-// interfaces for capture effect
-void HpaeManagerImpl::InitAudioEnhanceChainManager(const std::vector<EffectChain> &enhanceChains,
-    const EffectChainManagerParam &managerParam,
-    const std::vector<std::shared_ptr<AudioEffectLibEntry>> &enhanceLibraryList)
-{
-    CHECK_AND_RETURN_LOG(manager_, "manager is nullptr");
-    manager_->InitAudioEnhanceChainManager(enhanceChains, managerParam, enhanceLibraryList);
-}
+        std::shared_ptr<IAudioSuitePipeline> pipeline = pipelineMap_[pipelineId];
+        if (pipeline == nullptr) {
+            AUDIO_ERR_LOG("engine start pipeline failed, pipeline is nullptr.");
+            managerCallback_.OnStartPipeline(ERR_AUDIO_SUITE_PIPELINE_NOT_EXIST);
+            return;
+        }
 
-int32_t HpaeManagerImpl::SetOutputDevice(const uint32_t &renderId, const DeviceType &outputDevice)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->SetOutputDevice(renderId, outputDevice);
-}
+        pipeline->Start();
+    };
+
+    SendRequest(request, __func__);
+    return SUCCESS;
+}
+
+int32_t AudioSuiteEngine::StopPipeline(uint32_t pipelineId)
+{
+    auto request = [this, pipelineId]() {
+        AUDIO_INFO_LOG("StopPipeline enter");
+
+        if (pipelineMap_.find(pipelineId) == pipelineMap_.end()) {
+            AUDIO_ERR_LOG("engine stop pipeline failed, pipeline id is invailed.");
+            managerCallback_.OnStopPipeline(ERR_AUDIO_SUITE_PIPELINE_NOT_EXIST);
+            return;
+        }
+
+        std::shared_ptr<IAudioSuitePipeline> pipeline = pipelineMap_[pipelineId];
+        if (pipeline == nullptr) {
+            AUDIO_ERR_LOG("engine stop pipeline failed, pipeline is nullptr.");
+            managerCallback_.OnStopPipeline(ERR_AUDIO_SUITE_PIPELINE_NOT_EXIST);
+            return;
+        }
+
+        pipeline->Stop();
+    };
+
+    SendRequest(request, __func__);
+    return SUCCESS;
+}
+
+int32_t AudioSuiteEngine::GetPipelineState(uint32_t pipelineId)
+{
+    auto request = [this, pipelineId]() {
+        AUDIO_INFO_LOG("GetPipelineState enter");
+
+        if (pipelineMap_.find(pipelineId) == pipelineMap_.end()) {
+            AUDIO_ERR_LOG("engine GetPipelineState failed, pipeline id is invailed.");
+            managerCallback_.OnGetPipelineState(PIPELINE_STOPPED);
+            return;
+        }
+
+        std::shared_ptr<IAudioSuitePipeline> pipeline = pipelineMap_[pipelineId];
+        if (pipeline == nullptr) {
+            AUDIO_ERR_LOG("engine GetPipelineState pipeline failed, pipeline is nullptr.");
+            managerCallback_.OnGetPipelineState(PIPELINE_STOPPED);
+            return;
+        }
+
+        pipeline->GetPipelineState();
+    };
+
+    SendRequest(request, __func__);
+    return SUCCESS;
+}
+
+int32_t AudioSuiteEngine::CreateNode(uint32_t pipelineId, AudioNodeBuilder& builder)
+{
+    auto request = [this, pipelineId, builder]() {
+        AUDIO_INFO_LOG("CreateNode enter");
+
+        if (pipelineMap_.find(pipelineId) == pipelineMap_.end()) {
+            AUDIO_ERR_LOG("engine CreateNode node failed, pipeline id is invailed.");
+            managerCallback_.OnCreateNode(INVALID_NODE_ID);
+            return;
+        }
+
+        std::shared_ptr<IAudioSuitePipeline> pipeline = pipelineMap_[pipelineId];
+        if (pipeline == nullptr) {
+            AUDIO_ERR_LOG("engine CreateNode failed, pipeline is nullptr.");
+            managerCallback_.OnCreateNode(INVALID_NODE_ID);
+            return;
+        }
+
+        int32_t ret = pipeline->CreateNode(builder);
+        if (ret != SUCCESS) {
+            AUDIO_ERR_LOG("popeline CreateNode node failed, ret = %{public}d.", ret);
+            managerCallback_.OnCreateNode(INVALID_NODE_ID);
+            return;
+        }
+    };
+
+    SendRequest(request, __func__);
+    return SUCCESS;
+}
+
+int32_t AudioSuiteEngine::DestroyNode(uint32_t nodeId)
+{
+    auto request = [this, nodeId]() {
+        AUDIO_INFO_LOG("DestroyNode enter");
+        if (nodeMap_.find(nodeId) == nodeMap_.end()) {
+            AUDIO_ERR_LOG("engine DestroyNode node failed, node id=%{public}d is invailed.", nodeId);
+            managerCallback_.OnDestroyNode(ERR_INVALID_PARAM);
+            return;
+        }
+
+        auto pipelineId = nodeMap_[nodeId];
+        if (pipelineMap_.find(pipelineId) == pipelineMap_.end()) {
+            AUDIO_ERR_LOG("engine DestroyNode node failed, node id=%{public}d is invailed.", nodeId);
+            managerCallback_.OnDestroyNode(ERR_INVALID_PARAM);
+            return;
+        }
+
+        auto pipeline = pipelineMap_[pipelineId];
+        int32_t ret = pipeline->DestroyNode(nodeId);
+        if (ret != SUCCESS) {
+            AUDIO_ERR_LOG("popeline DestroyNode node failed, ret = %{public}d.", ret);
+            managerCallback_.OnDestroyNode(ret);
+            return;
+        }
+    };
+
+    SendRequest(request, __func__);
+    return SUCCESS;
+}
+
+int32_t AudioSuiteEngine::EnableNode(uint32_t nodeId, AudioNodeEnable audioNoedEnable)
+{
+    auto request = [this, nodeId, audioNoedEnable]() {
+        AUDIO_INFO_LOG("EnableNode enter");
+        if (nodeMap_.find(nodeId) == nodeMap_.end()) {
+            AUDIO_ERR_LOG("engine EnableNode node failed, node id=%{public}d is invailed.", nodeId);
+            managerCallback_.OnEnableNode(ERR_INVALID_PARAM);
+            return;
+        }
+
+        auto pipelineId = nodeMap_[nodeId];
+        if (pipelineMap_.find(pipelineId) == pipelineMap_.end()) {
+            AUDIO_ERR_LOG("engine EnableNode node failed, node id=%{public}d is invailed.", nodeId);
+            managerCallback_.OnEnableNode(ERR_INVALID_PARAM);
+            return;
+        }
+
+        auto pipeline = pipelineMap_[pipelineId];
+        int32_t ret = pipeline->EnableNode(nodeId, audioNoedEnable);
+        if (ret != SUCCESS) {
+            AUDIO_ERR_LOG("popeline EnableNode node failed, ret = %{public}d.", ret);
+            managerCallback_.OnEnableNode(ret);
+            return;
+        }
+    };
+
+    SendRequest(request, __func__);
+    return SUCCESS;
+}
+
+int32_t AudioSuiteEngine::GetNodeEnableStatus(uint32_t nodeId)
+{
+    auto request = [this, nodeId]() {
+        AUDIO_INFO_LOG("GetNodeEnableStatus enter");
+        if (nodeMap_.find(nodeId) == nodeMap_.end()) {
+            AUDIO_ERR_LOG("engine GetNodeEnableStatus node failed, node id=%{public}d is invailed.", nodeId);
+            managerCallback_.OnGetNodeEnable(NODE_DISABLE);
+            return;
+        }
+
+        auto pipelineId = nodeMap_[nodeId];
+        if (pipelineMap_.find(pipelineId) == pipelineMap_.end()) {
+            AUDIO_ERR_LOG("engine GetNodeEnableStatus node failed, node id=%{public}d is invailed.", nodeId);
+            managerCallback_.OnGetNodeEnable(NODE_DISABLE);
+            return;
+        }
+
+        auto pipeline = pipelineMap_[pipelineId];
+        int32_t ret = pipeline->GetNodeEnableStatus(nodeId);
+        if (ret != SUCCESS) {
+            AUDIO_ERR_LOG("popeline GetNodeEnableStatus node failed, ret = %{public}d.", ret);
+            managerCallback_.OnGetNodeEnable(NODE_DISABLE);
+            return;
+        }
+    };
+
+    SendRequest(request, __func__);
+    return SUCCESS;
+}
+
+int32_t AudioSuiteEngine::SetAudioFormat(uint32_t nodeId, AudioFormat audioFormat)
+{
+    auto request = [this, nodeId, audioFormat]() {
+        AUDIO_INFO_LOG("SetAudioFormat enter");
+        if (nodeMap_.find(nodeId) == nodeMap_.end()) {
+            AUDIO_ERR_LOG("engine SetAudioFormat node failed, node id=%{public}d is invailed.", nodeId);
+            managerCallback_.OnSetAudioFormat(ERR_INVALID_PARAM);
+            return;
+        }
+
+        auto pipelineId = nodeMap_[nodeId];
+        if (pipelineMap_.find(pipelineId) == pipelineMap_.end()) {
+            AUDIO_ERR_LOG("engine SetAudioFormat node failed, node id=%{public}d is invailed.", nodeId);
+            managerCallback_.OnSetAudioFormat(ERR_INVALID_PARAM);
+            return;
+        }
+
+        auto pipeline = pipelineMap_[pipelineId];
+        int32_t ret = pipeline->SetAudioFormat(nodeId, audioFormat);
+        if (ret != SUCCESS) {
+            AUDIO_ERR_LOG("popeline SetAudioFormat node failed, ret = %{public}d.", ret);
+            managerCallback_.OnSetAudioFormat(ret);
+            return;
+        }
+    };
+
+    SendRequest(request, __func__);
+    return SUCCESS;
+}
+
+int32_t AudioSuiteEngine::SetWriteDataCallback(uint32_t nodeId,
+    std::shared_ptr<SuiteInputNodeWriteDataCallBack> callback)
+{
+    auto request = [this, nodeId, callback]() {
+        AUDIO_INFO_LOG("SetWriteDataCallback enter");
+        if (nodeMap_.find(nodeId) == nodeMap_.end()) {
+            AUDIO_ERR_LOG("engine SetWriteDataCallback node failed, node id=%{public}d is invailed.", nodeId);
+            managerCallback_.OnWriteDataCallback(ERR_INVALID_PARAM);
+            return;
+        }
+
+        auto pipelineId = nodeMap_[nodeId];
+        if (pipelineMap_.find(pipelineId) == pipelineMap_.end()) {
+            AUDIO_ERR_LOG("engine SetWriteDataCallback node failed, node id=%{public}d is invailed.", nodeId);
+            managerCallback_.OnWriteDataCallback(ERR_INVALID_PARAM);
+            return;
+        }
+
+        auto pipeline = pipelineMap_[pipelineId];
+        int32_t ret = pipeline->SetWriteDataCallback(nodeId, callback);
+        if (ret != SUCCESS) {
+            AUDIO_ERR_LOG("popeline SetWriteDataCallback node failed, ret = %{public}d.", ret);
+            managerCallback_.OnWriteDataCallback(ret);
+            return;
+        }
+    };
+
+    SendRequest(request, __func__);
+    return SUCCESS;
+}
+
+int32_t AudioSuiteEngine::ConnectNodes(uint32_t srcNodeId, uint32_t destNodeId,
+    AudioNodePortType srcPortType, AudioNodePortType destPortType)
+{
+    auto request = [this, srcNodeId, destNodeId, srcPortType, destPortType]() {
+        AUDIO_INFO_LOG("ConnectNodes enter");
+        if ((nodeMap_.find(srcNodeId) == nodeMap_.end()) || (nodeMap_.find(destNodeId) == nodeMap_.end())) {
+            AUDIO_ERR_LOG("ConnectNodes, srcNodeId %{public}d or destNodeId %{public}d is invail.",
+                srcNodeId, destNodeId);
+            managerCallback_.OnConnectNodes(ERR_INVALID_PARAM);
+            return;
+        }
+
+        if (nodeMap_[srcNodeId] != nodeMap_[destNodeId]) {
+            AUDIO_ERR_LOG("ConnectNodes failed, not in one pipeline");
+            managerCallback_.OnConnectNodes(ERR_INVALID_PARAM);
+            return;
+        }
+
+        auto pipelineId = nodeMap_[destNodeId];
+        if (pipelineMap_.find(pipelineId) == pipelineMap_.end()) {
+            AUDIO_ERR_LOG("ConnectNodes failed, pipelineId=%{public}d is invailed.", pipelineId);
+            managerCallback_.OnConnectNodes(ERR_INVALID_PARAM);
+            return;
+        }
+
+        auto pipeline = pipelineMap_[pipelineId];
+        int32_t ret = pipeline->ConnectNodes(srcNodeId, destNodeId, srcPortType, destPortType);
+        if (ret != SUCCESS) {
+            AUDIO_ERR_LOG("ConnectNodes failed, ret = %{public}d.", ret);
+            managerCallback_.OnConnectNodes(ret);
+            return;
+        }
+    };
+
+    SendRequest(request, __func__);
+    return SUCCESS;
+}
+
+int32_t AudioSuiteEngine::DisConnectNodes(uint32_t srcNodeId, uint32_t destNodeId)
+{
+    auto request = [this, srcNodeId, destNodeId]() {
+        AUDIO_INFO_LOG("DisConnectNodes enter");
+        if ((nodeMap_.find(srcNodeId) == nodeMap_.end()) || (nodeMap_.find(destNodeId) == nodeMap_.end())) {
+            AUDIO_ERR_LOG("DisConnectNodes, srcNodeId %{public}d or destNodeId %{public}d is invail.",
+                srcNodeId, destNodeId);
+            managerCallback_.OnDisConnectNodes(ERR_INVALID_PARAM);
+            return;
+        }
+
+        if (nodeMap_[srcNodeId] != nodeMap_[destNodeId]) {
+            AUDIO_ERR_LOG("DisConnectNodes failed, not in one pipeline");
+            managerCallback_.OnDisConnectNodes(ERR_INVALID_PARAM);
+            return;
+        }
+
+        auto pipelineId = nodeMap_[destNodeId];
+        if (pipelineMap_.find(pipelineId) == pipelineMap_.end()) {
+            AUDIO_ERR_LOG("DisConnectNodes failed, pipelineId=%{public}d is invailed.", pipelineId);
+            managerCallback_.OnDisConnectNodes(ERR_INVALID_PARAM);
+            return;
+        }
+
+        auto pipeline = pipelineMap_[pipelineId];
+        int32_t ret = pipeline->DisConnectNodes(srcNodeId, destNodeId);
+        if (ret != SUCCESS) {
+            AUDIO_ERR_LOG("DisConnectNodes failed, ret = %{public}d.", ret);
+            managerCallback_.OnDisConnectNodes(ret);
+            return;
+        }
+    };
+
+    SendRequest(request, __func__);
+    return SUCCESS;
+}
+
+int32_t AudioSuiteEngine::InstallTap(uint32_t nodeId, AudioNodePortType portType,
+    std::shared_ptr<SuiteNodeReadTapDataCallback> callback)
+{
+    auto request = [this, nodeId, portType, callback]() {
+        AUDIO_INFO_LOG("InstallTap enter");
+        if (nodeMap_.find(nodeId) == nodeMap_.end()) {
+            AUDIO_ERR_LOG("InstallTap failed, nodeId %{public}d is invail.", nodeId);
+            managerCallback_.OnInstallTap(ERR_INVALID_PARAM);
+            return;
+        }
+
+        auto pipelineId = nodeMap_[nodeId];
+        if (pipelineMap_.find(pipelineId) == pipelineMap_.end()) {
+            AUDIO_ERR_LOG("InstallTap failed, pipelineId=%{public}d is invailed.", pipelineId);
+            managerCallback_.OnInstallTap(ERR_INVALID_PARAM);
+            return;
+        }
+
+        auto pipeline = pipelineMap_[pipelineId];
+        int32_t ret = pipeline->InstallTap(nodeId, portType, callback);
+        if (ret != SUCCESS) {
+            AUDIO_ERR_LOG("InstallTap failed, ret = %{public}d.", ret);
+            managerCallback_.OnInstallTap(ret);
+            return;
+        }
+    };
+
+    SendRequest(request, __func__);
+    return SUCCESS;
+}
+
+int32_t AudioSuiteEngine::RemoveTap(uint32_t nodeId, AudioNodePortType portType)
+{
+    auto request = [this, nodeId, portType]() {
+        AUDIO_INFO_LOG("RemoveTap enter");
+        if (nodeMap_.find(nodeId) == nodeMap_.end()) {
+            AUDIO_ERR_LOG("RemoveTap failed, nodeId %{public}d is invail.", nodeId);
+            managerCallback_.OnRemoveTap(ERR_INVALID_PARAM);
+            return;
+        }
+
+        auto pipelineId = nodeMap_[nodeId];
+        if (pipelineMap_.find(pipelineId) == pipelineMap_.end()) {
+            AUDIO_ERR_LOG("RemoveTap failed, pipelineId=%{public}d is invailed.", pipelineId);
+            managerCallback_.OnRemoveTap(ERR_INVALID_PARAM);
+            return;
+        }
+
+        auto pipeline = pipelineMap_[pipelineId];
+        int32_t ret = pipeline->RemoveTap(nodeId, portType);
+        if (ret != SUCCESS) {
+            AUDIO_ERR_LOG("RemoveTap failed, ret = %{public}d.", ret);
+            managerCallback_.OnRemoveTap(ret);
+            return;
+        }
+    };
+
+    SendRequest(request, __func__);
+    return SUCCESS;
+}
+
+int32_t AudioSuiteEngine::RenderFrame(uint32_t pipelineId,
+    uint8_t *audioData, int32_t frameSize, int32_t *writeLen, bool *finishedFlag)
+{
+    auto request = [this, pipelineId, audioData, frameSize, writeLen, finishedFlag]() {
+        AUDIO_INFO_LOG("AudioSuiteEngine::RenderFrame enter request");
+
+        if (pipelineMap_.find(pipelineId) == pipelineMap_.end()) {
+            AUDIO_ERR_LOG("engine RenderFrame failed, pipeline id is invailed.");
+            managerCallback_.OnRenderFrame(ERR_INVALID_PARAM);
+            return;
+        }
+
+        std::shared_ptr<IAudioSuitePipeline> pipeline = pipelineMap_[pipelineId];
+        if (pipeline == nullptr) {
+            AUDIO_ERR_LOG("engine CreateNode failed, pipeline is nullptr.");
+            managerCallback_.OnRenderFrame(ERR_INVALID_PARAM);
+            return;
+        }
+
+        pipeline->RenderFrame(audioData, frameSize, writeLen, finishedFlag);
+    };
+
+    SendRequest(request, __func__);
+    return SUCCESS;
+}
+
+int32_t AudioSuiteEngine::SetOptions(uint32_t nodeId, std::string name, std::string value)
+{
+    auto request = [this, nodeId, name, value]() {
+        AUDIO_INFO_LOG("SetOptions enter");
+        if (nodeMap_.find(nodeId) == nodeMap_.end()) {
+            AUDIO_ERR_LOG("engine SetOptions node failed, node id=%{public}d is invailed.", nodeId);
+            return;
+        }
 
-int32_t HpaeManagerImpl::SetVolumeInfo(const AudioVolumeType &volumeType, const float &systemVol)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->SetVolumeInfo(volumeType, systemVol);
-}
+        auto pipelineId = nodeMap_[nodeId];
+        if (pipelineMap_.find(pipelineId) == pipelineMap_.end()) {
+            AUDIO_ERR_LOG("engine SetOptions node failed, node id=%{public}d is invailed.", nodeId);
+            return;
+        }
 
-int32_t HpaeManagerImpl::SetMicrophoneMuteInfo(const bool &isMute)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->SetMicrophoneMuteInfo(isMute);
-}
+        auto pipeline = pipelineMap_[pipelineId];
+        int32_t ret = pipeline->SetOptions(nodeId, name, value);
+        if (ret != SUCCESS) {
+            AUDIO_ERR_LOG("popeline SetOptions node failed, ret = %{public}d.", ret);
+            return;
+        }
+    };
 
-int32_t HpaeManagerImpl::SetStreamVolumeInfo(const uint32_t &sessionId, const float &streamVol)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->SetStreamVolumeInfo(sessionId, streamVol);
+    SendRequest(request, __func__);
+    return SUCCESS;
 }
 
-int32_t HpaeManagerImpl::SetAudioEnhanceProperty(
-    const AudioEffectPropertyArrayV3 &propertyArray, DeviceType deviceType)
+void AudioSuiteEngine::Invoke(PipelineMsgCode cmdID, const std::any &args)
 {
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->SetAudioEnhanceProperty(propertyArray, deviceType);
+    auto it = handlers_.find(cmdID);
+    if (it != handlers_.end()) {
+        auto request = [it, args]() { it->second(args); };
+        SendRequest(request, __func__);
+        return;
+    };
+    AUDIO_ERR_LOG("AudioSuiteEngine::Invoke cmdID %{public}d not found", (int32_t)cmdID);
 }
 
-int32_t HpaeManagerImpl::GetAudioEnhanceProperty(
-    AudioEffectPropertyArrayV3 &propertyArray, DeviceType deviceType)
+template <typename... Args>
+void AudioSuiteEngine::RegisterHandler(PipelineMsgCode cmdID, void (AudioSuiteEngine::*func)(Args...))
 {
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->GetAudioEnhanceProperty(propertyArray, deviceType);
+    handlers_[cmdID] = [this, cmdID, func](const std::any &packedArgs) {
+        // unpack args
+        auto args = std::any_cast<std::tuple<Args...>>(&packedArgs);
+        // print log if args parse error
+        CHECK_AND_RETURN_LOG(args != nullptr, "cmdId %{public}d type mismatched", cmdID);
+        std::apply(
+            [this, func](
+                auto &&...unpackedArgs) { (this->*func)(std::forward<decltype(unpackedArgs)>(unpackedArgs)...); },
+            *args);
+    };
 }
 
-int32_t HpaeManagerImpl::SetAudioEnhanceProperty(
-    const AudioEnhancePropertyArray &propertyArray, DeviceType deviceType)
+void AudioSuiteEngine::HandleStartPipeline(int32_t result)
 {
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->SetAudioEnhanceProperty(propertyArray, deviceType);
+    managerCallback_.OnStartPipeline(result);
 }
 
-int32_t HpaeManagerImpl::GetAudioEnhanceProperty(
-    AudioEnhancePropertyArray &propertyArray, DeviceType deviceType)
+void AudioSuiteEngine::HandleStopPipeline(int32_t result)
 {
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->GetAudioEnhanceProperty(propertyArray, deviceType);
+    managerCallback_.OnStopPipeline(result);
 }
 
-void HpaeManagerImpl::UpdateExtraSceneType(
-    const std::string &mainkey, const std::string &subkey, const std::string &extraSceneType)
+void AudioSuiteEngine::HandleGetPipelineState(AudioSuitePipelineState state)
 {
-    CHECK_AND_RETURN_LOG(manager_, "manager is nullptr");
-    manager_->UpdateExtraSceneType(mainkey, subkey, extraSceneType);
+    managerCallback_.OnGetPipelineState(state);
 }
 
-void HpaeManagerImpl::NotifySettingsDataReady()
+void AudioSuiteEngine::HandleCreateNode(uint32_t nodeId, uint32_t pipelineId)
 {
-    CHECK_AND_RETURN_LOG(manager_, "manager is nullptr");
-    return manager_->NotifySettingsDataReady();
+    if (nodeId != INVALID_NODE_ID) {
+        nodeMap_[nodeId] = pipelineId;
+    }
+    managerCallback_.OnCreateNode(nodeId);
 }
 
-void HpaeManagerImpl::NotifyAccountsChanged()
+void AudioSuiteEngine::HandleDestroyNode(int32_t result, uint32_t nodeId)
 {
-    CHECK_AND_RETURN_LOG(manager_, "manager is nullptr");
-    return manager_->NotifyAccountsChanged();
+    if (result == SUCCESS) {
+        nodeMap_.erase(nodeId);
+    }
+    managerCallback_.OnDestroyNode(result);
 }
 
-bool HpaeManagerImpl::IsAcousticEchoCancelerSupported(SourceType sourceType)
+void AudioSuiteEngine::HandleEnableNode(int32_t result)
 {
-    CHECK_AND_RETURN_RET_LOG(manager_, false, "manager is nullptr");
-    return manager_->IsAcousticEchoCancelerSupported(sourceType);
+    managerCallback_.OnEnableNode(result);
 }
 
-bool HpaeManagerImpl::SetEffectLiveParameter(const std::vector<std::pair<std::string, std::string>> &params)
+void AudioSuiteEngine::HandleGetEnableNode(AudioNodeEnable enable)
 {
-    CHECK_AND_RETURN_RET_LOG(manager_, false, "manager is nullptr");
-    return manager_->SetEffectLiveParameter(params);
+    managerCallback_.OnGetNodeEnable(enable);
 }
 
-bool HpaeManagerImpl::GetEffectLiveParameter(const std::vector<std::string> &subKeys,
-    std::vector<std::pair<std::string, std::string>> &result)
+void AudioSuiteEngine::HandleSetAudioFormat(int32_t result)
 {
-    CHECK_AND_RETURN_RET_LOG(manager_, false, "manager is nullptr");
-    return manager_->GetEffectLiveParameter(subKeys, result);
+    managerCallback_.OnSetAudioFormat(result);
 }
 
-int32_t HpaeManagerImpl::UpdateCollaborativeState(bool isCollaborationEnabled)
+void AudioSuiteEngine::HandleSetWriteDataCallback(int32_t result)
 {
-    CHECK_AND_RETURN_RET_LOG(manager_, false, "manager is nullptr");
-    return manager_->UpdateCollaborativeState(isCollaborationEnabled);
+    managerCallback_.OnWriteDataCallback(result);
 }
 
-void HpaeManagerImpl::AddStreamVolumeToEffect(const std::string stringSessionID, const float streamVolume)
+void AudioSuiteEngine::HandleConnectNodes(int32_t result)
 {
-    CHECK_AND_RETURN_LOG(manager_, "manager is nullptr");
-    manager_->AddStreamVolumeToEffect(stringSessionID, streamVolume);
+    managerCallback_.OnConnectNodes(result);
 }
 
-void HpaeManagerImpl::DeleteStreamVolumeToEffect(const std::string stringSessionID)
+void AudioSuiteEngine::HandleDisConnectNodes(int32_t result)
 {
-    CHECK_AND_RETURN_LOG(manager_, "manager is nullptr");
-    manager_->DeleteStreamVolumeToEffect(stringSessionID);
+    managerCallback_.OnDisConnectNodes(result);
 }
 
-// interfaces for injector
-void HpaeManagerImpl::UpdateAudioPortInfo(const uint32_t &sinkPortIndex, const AudioModuleInfo &audioPortInfo)
+void AudioSuiteEngine::HandleInstallTap(int32_t result)
 {
-    CHECK_AND_RETURN_LOG(manager_, "manager is nullptr");
-    manager_->UpdateAudioPortInfo(sinkPortIndex, audioPortInfo);
+    managerCallback_.OnInstallTap(result);
 }
-
-void HpaeManagerImpl::AddCaptureInjector(
-    const uint32_t &sinkPortIndex, const uint32_t &sourcePortIndex, const SourceType &sourceType)
+void AudioSuiteEngine::HandleRemoveTap(int32_t result)
 {
-    CHECK_AND_RETURN_LOG(manager_, "manager is nullptr");
-    manager_->AddCaptureInjector(sinkPortIndex, sourcePortIndex, sourceType);
+    managerCallback_.OnRemoveTap(result);
 }
 
-void HpaeManagerImpl::RemoveCaptureInjector(
-    const uint32_t &sinkPortIndex, const uint32_t &sourcePortIndex, const SourceType &sourceType)
+void AudioSuiteEngine::HandleRenderFrame(int32_t result)
 {
-    CHECK_AND_RETURN_LOG(manager_, "manager is nullptr");
-    manager_->RemoveCaptureInjector(sinkPortIndex, sourcePortIndex, sourceType);
+    managerCallback_.OnRenderFrame(result);
 }
 
-int32_t HpaeManagerImpl::PeekAudioData(
-    const uint32_t &sinkPortIndex, uint8_t *buffer, size_t bufferSize, AudioStreamInfo &streamInfo)
-{
-    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->PeekAudioData(sinkPortIndex, buffer, bufferSize, streamInfo);
-}
-}  // namespace HPAE
+}  // namespace AudioSuite
 }  // namespace AudioStandard
 }  // namespace OHOS
