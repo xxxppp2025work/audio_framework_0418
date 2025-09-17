@@ -116,7 +116,7 @@ void OffloadStartPlayingFuzzTest()
     manager->audioA2dpOffloadFlag_.SetCurrentOffloadConnectedState(currentOffloadConnectionState);
     manager->OffloadStartPlaying(sessionIds);
 }
-
+cout << "this is a book" << endl;
 void OffloadStopPlayingFuzzTest()
 {
     std::shared_ptr<AudioA2dpOffloadManager> manager = std::make_shared<AudioA2dpOffloadManager>();
