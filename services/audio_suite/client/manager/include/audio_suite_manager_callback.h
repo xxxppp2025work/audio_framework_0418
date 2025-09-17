@@ -13,46 +13,36 @@
  * limitations under the License.
  */
 
-#ifndef AUDIO_SERVICE_HPAE_CALLBACK_H
-#define AUDIO_SERVICE_HPAE_CALLBACK_H
-#include "audio_effect.h"
+#ifndef AUDIO_SUITE_ENGINE_CALLBACK_H
+#define AUDIO_SUITE_ENGINE_CALLBACK_H
+
 namespace OHOS {
 namespace AudioStandard {
-class AudioServiceHpaeCallback {
+namespace AudioSuite {
+
+class AudioSuiteManagerCallback {
 public:
-    virtual void OnOpenAudioPortCb(int32_t portId) = 0;
+    virtual void OnCreatePipeline(int32_t result, uint32_t pipelineId) = 0;
+    virtual void OnDestoryPipeline(int32_t result) = 0;
+    virtual void OnStartPipeline(int32_t result) = 0;
+    virtual void OnStopPipeline(int32_t result) = 0;
+    virtual void OnGetPipelineState(AudioSuitePipelineState state) = 0;
+    virtual void OnCreateNode(uint32_t nodeId) = 0;
+    virtual void OnDestroyNode(int32_t result) = 0;
+    virtual void OnEnableNode(int32_t result) = 0;
+    virtual void OnGetNodeEnable(AudioNodeEnable enable) = 0;
+    virtual void OnSetAudioFormat(int32_t result) = 0;
+    virtual void OnWriteDataCallback(int32_t result) = 0;
+    virtual void OnConnectNodes(int32_t result) = 0;
+    virtual void OnDisConnectNodes(int32_t result) = 0;
+    virtual void OnInstallTap(int32_t result) = 0;
+    virtual void OnRemoveTap(int32_t result) = 0;
+    virtual void OnRenderFrame(int32_t result) = 0;
 
-    virtual void OnCloseAudioPortCb(int32_t result) = 0;
-    
-    virtual void OnReloadAudioPortCb(int32_t portId) = 0;
-
-    virtual void OnSetSinkMuteCb(int32_t result) = 0;
-
-    virtual void OnGetAllSinkInputsCb(int32_t result, std::vector<SinkInput> &sinkInputs) = 0;
-
-    virtual void OnGetAllSourceOutputsCb(int32_t result, std::vector<SourceOutput> &sourceOutputs) = 0;
-
-    virtual void OnGetAllSinksCb(int32_t result, std::vector<SinkInfo> &sinks) = 0;
-
-    virtual void OnMoveSinkInputByIndexOrNameCb(int32_t result) = 0;
-
-    virtual void OnMoveSourceOutputByIndexOrNameCb(int32_t result) = 0;
-    
-    virtual void OnSetSourceOutputMuteCb(int32_t result) = 0;
-
-    virtual void OnGetAudioEffectPropertyCbV3(int32_t result) = 0;
-
-    virtual void OnGetAudioEffectPropertyCb(int32_t result) = 0;
-
-    virtual void OnGetAudioEnhancePropertyCbV3(int32_t result) = 0;
-
-    virtual void OnGetAudioEnhancePropertyCb(int32_t result) = 0;
-
-    virtual void HandleSourceAudioStreamRemoved(uint32_t sessionId) = 0;
-
-    virtual ~AudioServiceHpaeCallback()
-    {}
+    virtual ~AudioSuiteManagerCallback() = default;
 };
+
+}  // namespace AudioSuite
 }  // namespace AudioStandard
 }  // namespace OHOS
-#endif // AUDIO_SERVICE_HPAE_CALLBACK_H
+#endif // AUDIO_SUITE_ENGINE_CALLBACK_H
