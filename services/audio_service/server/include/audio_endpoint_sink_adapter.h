@@ -41,7 +41,7 @@ public:
         return checkerInstance;
     }
 
-    bool CheckOtherKeysRuning(contst FastRenderIdType fastRenderid, const KeyType &Key);
+    bool IsOtherEndpointRunning(contst FastRenderIdType fastRenderid, const KeyType &Key);
 
     void AddOperation(const FastRenderIdType fastRenderid, const KeyType &Key, AudioEndpoint::EndpointStatus status);
 
