@@ -41,6 +41,9 @@ public:
     std::vector<uint8_t> GetCacheBuffer();
     int32_t SetCacheBuffer(std::vector<uint8_t> cacheBuffer);
     uint8_t* GetProcessedAudioData(size_t &bytes);
+    int32_t CopyDataFromCache(uint8_t *audioData, int32_t frameSize, int32_t &audioDataOffset, bool *finished);
+    int32_t FillRemainingAudioData(
+        uint8_t *audioData, int32_t remainingBytes, int32_t *writeDataSize, bool *finished, int32_t frameSize);
 
     //Remap
     int32_t SetChannelConvertProcessParam(AudioChannelInfo inChannelInfo, AudioChannelInfo outChannelInfo, AudioSampleFormat workFormat, bool mixLfe)
@@ -51,9 +54,6 @@ public:
     {
         return channelConverter_.Process(framesize, in, inLen, out, outLen);
     }
-    int32_t CopyDataFromCache(uint8_t *audioData, int32_t frameSize, int32_t &audioDataOffset, bool *finished);
-    int32_t FillRemainingAudioData(
-        uint8_t *audioData, int32_t remainingBytes, int32_t *writeDataSize, bool *finished, int32_t frameSize);
 
 private:
     InputPort<AudioSuitePcmBuffer *> inputStream_;

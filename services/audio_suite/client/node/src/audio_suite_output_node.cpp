@@ -44,6 +44,10 @@ AudiOutputNode::~AudiOutputNode()
 int32_t AudiOutputNode::Connect(const std::shared_ptr<AudioNode> &preNode,
     AudioNodePortType type)
 {
+    if (preNode == nullptr) {
+        AUDIO_ERR_LOG("AudioNode is nullptr.");
+        return ERROR;
+    }
     inputStream_.Connect(preNode->GetSharedInstance(), preNode->GetOutputPort(type).get());
     return SUCCESS;
 }
@@ -85,9 +89,9 @@ int32_t AudiOutputNode::DoProcess()
 {
     AUDIO_INFO_LOG("AudiOutputNode Get data from pre");
     std::vector<AudioSuitePcmBuffer *> &outputVec = inputStream_.ReadPreOutputData();
-    if (!outputVec.empty()) {
-        AUDIO_INFO_LOG("AudiOutputNode Get data from pre frameLen:%{public}u", outputVec[0]->GetFrameLen());
-        AUDIO_INFO_LOG("AudiOutputNode Get data from pre is finished:%{public}d", outputVec[0]->GetIsFinished());
+    if (!outputVec.empty() && outputVec[0] != nullptr) {
+        AUDIO_INFO_LOG("AudiOutputNode Get data from pre frameLen:%{public}u,finished:%{public}d", outputVec[0]->GetFrameLen(),
+            outputVec[0]->GetIsFinished());
         return SUCCESS;
     };
     AUDIO_INFO_LOG("AudiOutputNode Get data from pre error empty");
@@ -105,7 +109,7 @@ std::vector<uint8_t> AudiOutputNode::GetCacheBuffer()
     return cacheBuffer_;
 }
  
-uint8_t* AudiOutputNode::GetProcessedAudioData(size_t &bytes) 
+uint8_t* AudiOutputNode::GetProcessedAudioData(size_t &bytes)
 {
     const std::vector<AudioSuitePcmBuffer*>& vec = inputStream_.getInputData();
     if (vec.empty()) {
@@ -114,8 +118,12 @@ uint8_t* AudiOutputNode::GetProcessedAudioData(size_t &bytes)
         return nullptr;
     }
  
-    AudioSuitePcmBuffer* buffer = vec[0];
-    float* floatData = buffer->GetPcmDataBuffer();
+    AudioSuitePcmBuffer *buffer = vec[0];
+    if (buffer == nullptr) {
+        AUDIO_ERR_LOG("buffer is nullptr.");
+        return nullptr;
+    }
+    float *floatData = buffer->GetPcmDataBuffer();
     size_t frameLen = buffer->GetFrameLen();
     bytes = frameLen * sizeof(float);
     SetAudioNodeDataFinishedFlag(buffer->GetIsFinished());
@@ -151,7 +159,7 @@ int32_t AudiOutputNode::CopyDataFromCache(uint8_t *audioData, int32_t frameSize,
     else {
         size_t cachedSize = cacheBuffer_.size();
         memcpy_s(audioData, frameSize, cacheBuffer_.data(), cachedSize);
-        AUDIO_INFO_LOG("Partially copied %{public}zu bytes from cache. num_:%{public}d", cacheBuffer_.size(), num_);
+        AUDIO_INFO_LOG("Partially copied %{public}zu bytes from cache.", cacheBuffer_.size());
         audioDataOffset = cachedSize;
         cacheBuffer_.clear();
         return SUCCESS;
@@ -178,7 +186,6 @@ int32_t AudiOutputNode::FillRemainingAudioData(
         size_t bytes = 0;
         uint8_t* byteData = GetProcessedAudioData(bytes);
         if (bytes == 0 || byteData == nullptr) {
-
             AUDIO_ERR_LOG("Null or empty processedData");
             return ERROR;
         }
@@ -221,6 +228,7 @@ int32_t AudiOutputNode::DoProcess(uint8_t *audioData, int32_t frameSize, int32_t
         AUDIO_ERR_LOG("Parameter is nullptr.");
         return ERROR;
     }
+
     *writeDataSize = 0;
     *finished = false;
     if (GetAudioNodeDataFinishedFlag() && cacheBuffer_.empty()) {
