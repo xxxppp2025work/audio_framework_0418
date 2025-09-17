@@ -831,6 +831,18 @@ bool AudioDeviceManager::IsExistedDevice(const std::shared_ptr<AudioDeviceDescri
     return isExistedDev;
 }
 
+std::shared_ptr<AudioDeviceDescriptor> AudioDeviceManager::GetRandomOnlineDeviceByType(DeviceType deviceType)
+{
+    std::lock_guard<std::mutex> currentActiveDevicesLock(currentActiveDevicesMutex_);
+    for (const auto &dev : connectedDevices_)
+    {
+       if (dev->deviceType_ == deviceType) {
+        return dev;
+       }
+    }
+    AUDIO_WARNING_LOG("no device of type %{public}d is online",deviceType)
+    return nullptr;
+}
 void AudioDeviceManager::GetAvailableDevicesWithUsage(const AudioDeviceUsage usage,
     const list<DevicePrivacyInfo> &deviceInfos, const std::shared_ptr<AudioDeviceDescriptor> &dev,
     vector<shared_ptr<AudioDeviceDescriptor>> &audioDeviceDescriptors)
@@ -1569,6 +1581,32 @@ shared_ptr<AudioDeviceDescriptor> AudioDeviceManager::GetSelectedCaptureDevice(c
         }
     }
     return devDesc;
+}
+
+shared_ptr<AudioDeviceDescriptor> AudioDeviceManager::GetRamdomOnlinePreferredInputDevice(const uint32_t sessionID)
+{
+    CHECK_AND_RETURN_RET_LOG(sessionID != 0, nullptr, "empty sessionID");
+    CHECK_AND_RETURN_RET_LOG(preferredInputDeviceInfo_.count(sessionID), nullptr,
+"sessionid %{public}d preferredInputDevice not found",sessionID);
+    DeviceType preferredInputDeviceType = preferredInputDeviceInfo_[sessionID].first;
+    return GetRandomOnlineDeviceByType(preferredInputDeviceType);
+}
+
+int32_t AudioDeviceManager::SetPreferredInputDevice(const DeviceType deviceType, const uint32_t sessionID,const SourceType sourceType)
+{ 
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), 
+    ERR_PERMISSION_DENIED, "set preferred input device denied, no system permission");
+    std::lock_guard<std::mutex> lock(preferredInputDeviceMutex_);
+    preferredCallCaptureDevice_[sessionID] = std::make_pair(deviceType, sourceType);
+    AUDIO_INFO_LOG("set preferred input device successful, sessionID = %{public}u, deviceType: %{public}d, sourceType: %{public}d",sessionID, deviceType, sourceType);
+    return SUCCESS;
+}
+int32_t AudioDeviceManager::RemovePreferredInputDevice(const uint32_t sessionID)
+{
+    AUDIO_INFO_LOG("remove preferred inputDevice sessionID = %{public}d", sessionID);
+    std::lock_guard<std::mutex> lock(preferredInputDeviceMutex_);
+    preferredInputDeviceInfo_.erase(sessionID);
+    return SUCCESS;
 }
 
 void AudioDeviceManager::Dump(std::string &dumpString)

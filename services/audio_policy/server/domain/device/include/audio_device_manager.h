@@ -98,6 +98,9 @@ public:
         const SourceType sourceType, bool isRunning);
     int32_t RemoveSelectedInputDevice(const uint32_t sessionID);
     shared_ptr<AudioDeviceDescriptor> GetSelectedCaptureDevice(const uint32_t sessionID);
+    int32_t SetpreferredInputDevice(const DeviceType deviceType, const uint32_t sessionID,const SourceType sourceType);
+    shared_ptr<AudioDeviceDescriptor> GetRandomOnlinePreferredInputDevice(const uint32_t sessionID);
+    int32_t RemovePreferredInputDevice(const uint32_t sessionID);
     void Dump(std::string &dumpString);
     void UpdateVirtualDevices(const std::shared_ptr<AudioDeviceDescriptor> &devDesc, bool isConnected);
     void GetAllConnectedDeviceByType(std::string networkId, DeviceType deviceType,
@@ -107,6 +110,7 @@ public:
     bool ExistsByTypeAndAddress(DeviceType devType, const string &address) const;
     bool ExistSameRemoteDeviceByMacAddress(std::shared_ptr<AudioDeviceDescriptor> desc);
     shared_ptr<AudioDeviceDescriptor> GetActiveScoDevice(std::string scoMac, DeviceRole role);
+    std::shared_ptr<AudioDeviceDescriptor> GetRandomOnlineDeviceByType(DeviceType deviceType);    
     std::shared_ptr<AudioDeviceDescriptor> GetExistedDevice(const std::shared_ptr<AudioDeviceDescriptor> &device);
 
 private:
@@ -203,6 +207,8 @@ private:
     DeviceType remoteInfoDeviceType_ = DEVICE_TYPE_DEFAULT;
     std::mutex virtualDevicesMutex_;
     std::mutex descArrayMutex_;
+    unordered_map<uint32_t, std::shared_ptr<DeviceType,SourceType>> preferredInputDeviceInfo_; 
+    std::mutex preferredInputDeviceMutex_;
 };
 } // namespace AudioStandard
 } // namespace OHOS
