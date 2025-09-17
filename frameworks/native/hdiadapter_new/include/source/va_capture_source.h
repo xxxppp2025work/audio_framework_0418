@@ -95,8 +95,8 @@ private:
     uint32_t captureId_ = HDI_INVALID_ID;
     IAudioSourceAttr attr_ = {};
     SourceCallbackWrapper callback_ = {};
-    bool sourceInited_ = false;
-    bool started_ = false;
+    std::atomic<bool> sourceInited_ = false;
+    std::atomic<bool> started_ = false;
     std::mutex statusMutex_;
     
     float maxAmplitude_ = 0;
@@ -115,7 +115,7 @@ private:
 
     int32_t CreateCapture();
     int32_t InitOperator();
-    int32_t DoStop(void);
+    void PrintUsageTimeDfx(int64_t useTime);
     void PrintDfx(int64_t useTime);
 
     std::shared_ptr<VAAudioStreamProperty> MakeVAStreamPropertyFromIAudioSourceAttr();

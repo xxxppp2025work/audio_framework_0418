@@ -67,6 +67,9 @@ shared_ptr<AudioDeviceDescriptor> AppSelectRouter::GetRecordCaptureDevice(Source
     if (device == nullptr) {
         device = AudioAffinityManager::GetAudioAffinityManager().GetCapturerDevice(clientUID);
     }
+    if (device == nullptr) {
+        device = AudioDeviceManager::GetAudioDeviceManager().GetRandomOnlinePreferredInputDevice(sessionID);
+    }
     return device;
 }
 

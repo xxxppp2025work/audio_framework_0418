@@ -204,6 +204,9 @@ private:
     int32_t CreateRendererClient(
         std::shared_ptr<AudioStreamDescriptor> streamDesc, uint32_t &audioFlag, uint32_t &sessionId,
         std::string &networkId);
+    void SetPreferredInputDeviceIfValid(std::shared_ptr<AudioStreamDescriptor> streamDesc);
+    void WriteDesignateAudioCatureDeviceEvent(int32_t clientUID, SourceType SourceType, int32_t deviceID);
+    void WriteIncorrectSelectBTSPPEvent(int32_t clientUID, SourceType SourceType);
     int32_t CreateCapturerClient(
         std::shared_ptr<AudioStreamDescriptor> streamDesc, uint32_t &audioFlag, uint32_t &sessionId);
     int32_t StartClient(uint32_t sessionId);

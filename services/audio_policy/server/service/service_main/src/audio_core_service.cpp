@@ -26,7 +26,8 @@
 #include "audio_spatialization_service.h"
 #include "audio_zone_service.h"
 #include "audio_bundle_manager.h"
-
+#include "hisysevent.h"
+#include "media_monitor_manager.h"
 namespace OHOS {
 namespace AudioStandard {
 namespace {
@@ -218,9 +219,15 @@ int32_t AudioCoreService::CreateRendererClient(
 int32_t AudioCoreService::CreateCapturerClient(
     std::shared_ptr<AudioStreamDescriptor> streamDesc, uint32_t &audioFlag, uint32_t &sessionId)
 {
-    CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, ERR_INVALID_PARAM, "streamDesc is nullptr");
-
     AUDIO_INFO_LOG("[DeviceFetchStart] for stream %{public}d", sessionId);
+    CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, ERR_INVALID_PARAM, "streamDesc is nullptr");
+    if(sessionId == 0){
+        streamDesc->sessionId_ = GetNewSessionId();
+        sessionId = streamDesc->sessionId_;
+        AUDIO_INFO_LOG("Generate sessionId %{public}u for stream",sessionId)
+    }
+    AUDIO_INFO_LOG("[DeviceFetchStart] for stream %{public}d", sessionId);
+    SetPreferredInputDeviceIfValid(streamDesc);
     streamDesc->oldDeviceDescs_ = streamDesc->newDeviceDescs_;
     std::shared_ptr<AudioDeviceDescriptor> inputDeviceDesc = GetCaptureClientDevice(streamDesc, sessionId);
     CHECK_AND_RETURN_RET_LOG(inputDeviceDesc != nullptr, ERR_INVALID_PARAM, "inputDeviceDesc is nullptr");
@@ -251,6 +258,54 @@ std::shared_ptr<AudioDeviceDescriptor> AudioCoreService::GetCaptureClientDevice(
         GetRealUid(streamDesc), sessionId);
 }
 
+void AudioCoreService::SetPreferredInputDeviceIfValid(std::shared_ptr<AudioDeviceDescriptor> &StreamDesc)
+{
+    CHECK_AND_RETURN_LOG(PermissionUtil::VerifySystemPermission(), "Set preferred input device denied, no system permission");
+
+    auto preferredDevice = streamDesc->preferredInputDevice;
+    CHECK_AND_RETURN_LOG(preferredDevice.deviceType_ > DEVICE_TYPE_INVALID,"invalid deviceType");
+
+    int ret = AudioPolicyManager::GetAudioDeviceManager().SetInputDevice(
+        preferredDevice.deviceType_, streamDesc->sessionId_, streamDsec->captureInfo_.sourceType,false);
+    CHECK_AND_RETURN_LOG(ret == NEED_TO_FETCH,"Set preferred input device failed");
+
+    if (streamDesc->captureInfo_.sourceType == SOURCE_TYPE_VOICE_RECOGNITION){
+        //DFX: Record the preferred device of the stream.
+        WriteDesignateAudioCatureDeviceEvent(GetRealUid(streamDesc),streamDesc->captureInfo_.sourceType,preferredDevice.devicetype_);
+    }else if (preferredDevice.deviceType_ == DEVICE_TYPE_BT_SPP){
+        //DFX: If BT SPP is mistakenly selected when not in voice recognition mode.
+        WriteIncorrectlySelectBTSPPEvent(GetRealUid(streamDesc),streamDesc->captureInfo_.sourceType);
+    }
+}
+
+void AudioCoreService::WriteDesignateAudioCatureDeviceEvent(int32_t clientUID,SourceType sourceType,int32_t deviceType)
+{
+    std::string appNmae = AudioBundleManager::GetBundleNameFromUid(clientUID);
+
+    auto ret = HiSysEvent::WriteEvent(HiviewDFX::HiSysEvent::Domain::AUDIO,"DESIGNATE_AUDIO_CAPTURE_DEVICE",HiviewDFX::HiSysEvent::EventType::STATISTIC,
+        "APP_NAME",
+    appName.c_str(),
+    "SOURCE_TYPE",
+    sourceType,
+    "DEVICE_TYPE",
+    deviceType);
+    CHECK_AND_RETURN_LOG(ret == SUCCESS, "write event failed: DESIGNATE_AUDIO_CAPTURE_DEVICE,ret = %{public}d", ret);
+}
+
+void AudioCoreService::WriteIncorrectSelectBTSPPEvent(int32_t clientUID, SourceType sourceType)
+{
+    std::string appNmae = AudioBundleManager::GetBundleNameFromUid(clientUID);
+
+    auto ret = HiSysEventWrite(HiviewDFX::HiSysEvent::Domain::AUDIO, 
+        "INCORRECT_SELECT_BT_SPP_DEVICE",
+        HiviewDFX::HiSysEvent::EventType::FAULT,
+        "APP_NAME", 
+        appName.c_str(),
+        "STREAM_TYPE",
+        sourceType);
+    CHECK_AND_RETURN_LOG(ret == SUCCESS, "write event failed: INCORRECT_SELECT_BT_SPP_DEVICE,ret = %{public}d", ret);
+}
+    
 bool AudioCoreService::IsStreamSupportMultiChannel(std::shared_ptr<AudioStreamDescriptor> streamDesc)
 {
     Trace trace("IsStreamSupportMultiChannel");
