@@ -1611,5 +1611,44 @@ HWTEST_F(AudioCoreServiceUnitTest, SetSleVoiceStatusFlag_001, TestSize.Level1)
     ret = audioCoreService->SetSleVoiceStatusFlag(AUDIO_SCENE_PHONE_CALL);
     EXPECT_EQ(ret, SUCCESS);
 }
+
+/**
+* @tc.name  : Test AudioCoreService.
+* @tc.number: SetRendererTarget_001
+* @tc.desc  : wzwzwz
+*/
+HWTEST_F(AudioCoreServiceUnitTest, SetRendererTarget_001, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+    audioCoreService->SetRendererTarget(PLAYBACK_DEFAULT,INJECT_TO_VOICE_COMMUNICATION_CAPTURE, 1111);
+    audioCoreService->SetRendererTarget(PLAYBACK_DEFAULT,PLAYBACK_DEFAULT, 1111);
+    audioCoreService->SetRendererTarget(INJECT_TO_VOICE_COMMUNICATION_CAPTURE,INJECT_TO_VOICE_COMMUNICATION_CAPTURE, 1111);
+    audioCoreService->SetRendererTarget(INJECT_TO_VOICE_COMMUNICATION_CAPTURE,PLAYBACK_DEFAULT, 1111);
+}
+
+/**
+* @tc.name  : Test AudioCoreService.
+* @tc.number: StartInjection_001
+* @tc.desc  : wzwzwz
+*/
+HWTEST_F(AudioCoreServiceUnitTest, StartInjection_001, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+    audioCoreService->StartInjection(1111);
+}
+
+/**
+* @tc.name  : Test AudioCoreService.
+* @tc.number: PlayBackToInjection_001
+* @tc.desc  : wzwzwz
+*/
+HWTEST_F(AudioCoreServiceUnitTest, PlayBackToInjection_001, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+    audioCoreService->PlayBackToInjection(1111);
+}
 } // namespace AudioStandard
 } // namespace OHOS
