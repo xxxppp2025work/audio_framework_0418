@@ -30,9 +30,10 @@ class SinkAdapterOperationChecker {
 private:
     using FastRenderIdType = uint32_t;
     using KeyType = std::string;
-    std::unordered_map<FastRenderIdType, std::list<std::pair<KeyType, AudioEndpoint::EndpointStatus>>> operationmap;
-    std::mutex cherkerMutex;
+    std::unordered_map<FastRenderIdType, std::list<std::pair<KeyType, AudioEndpoint::EndpointStatus>>> operationMap;
+    std::mutex checkerMutex;
 public:
+    // init of static local variables is thread-safe.
     static std::shared_ptr<SinkAdapterOperationChecker> GetInstance()
     {
         static std::shared_ptr<SinkAdapterOperationChecker> checkInstance =
