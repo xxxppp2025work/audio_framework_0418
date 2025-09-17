@@ -12,60 +12,48 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#ifndef IAUDIO_SUITE_PIPELINE_H
+#define IAUDIO_SUITE_PIPELINE_H
 
-#ifndef HPAE_I_CAPTURER_MANAGER_H
-#define HPAE_I_CAPTURER_MANAGER_H
-#include "audio_info.h"
-#include "i_capturer_stream.h"
-#include "hpae_stream_manager.h"
-#include "hpae_capture_move_info.h"
-#include "hpae_dfx_tree.h"
+#include <string>
+#include <memory>
+#include <cstdint>
+#include "audio_suite_node.h"
 
 namespace OHOS {
 namespace AudioStandard {
-namespace HPAE {
+namespace AudioSuite {
 
-class IHpaeCapturerManager : public HpaeStreamManager {
+class IAudioSuitePipeline {
 public:
-    virtual ~IHpaeCapturerManager() {}
-    virtual int32_t CreateStream(const HpaeStreamInfo& streamInfo) = 0;
-    virtual int32_t DestroyStream(uint32_t sessionId) = 0;
+    virtual ~IAudioSuitePipeline() = default;
 
-    virtual int32_t Start(uint32_t sessionId) = 0;
-    virtual int32_t Pause(uint32_t sessionId) = 0;
-    virtual int32_t Flush(uint32_t sessionId) = 0;
-    virtual int32_t Drain(uint32_t sessionId) = 0;
-    virtual int32_t Stop(uint32_t sessionId) = 0;
-    virtual int32_t Release(uint32_t sessionId) = 0;
-    virtual int32_t SetStreamMute(uint32_t sessionId, bool isMute) = 0;
-    virtual void Process() = 0;
-    virtual void HandleMsg() = 0;
-    virtual int32_t Init(bool isReload = false) = 0;
-    virtual int32_t DeInit(bool isMoveDefault = false) = 0;
-    virtual bool IsInit() = 0;
-    virtual bool IsRunning(void) = 0;
-    virtual bool IsMsgProcessing() = 0;
-    virtual bool DeactivateThread() = 0;
-    
-    virtual int32_t RegisterReadCallback(uint32_t sessionId,
-        const std::weak_ptr<ICapturerStreamCallback> &callback) = 0;
-    virtual int32_t GetSourceOutputInfo(uint32_t sessionId, HpaeSourceOutputInfo &sourceOutputInfo) = 0;
-    virtual HpaeSourceInfo GetSourceInfo() = 0;
-    virtual std::vector<SourceOutput> GetAllSourceOutputsInfo() = 0;
-    virtual int32_t AddNodeToSource(const HpaeCaptureMoveInfo &moveInfo) = 0;
-    virtual int32_t AddAllNodesToSource(const std::vector<HpaeCaptureMoveInfo> &moveInfos, bool isConnect) = 0;
-    virtual std::string GetThreadName() = 0;
-    virtual int32_t ReloadCaptureManager(const HpaeSourceInfo &sourceInfo, bool isReload = false) = 0;
-    virtual int32_t DumpSourceInfo() { return 0; };
-    virtual void UploadDumpSourceInfo(std::string &deviceName);
-    virtual void OnNotifyDfxNodeInfo(bool isConnect, uint32_t preNodeId, HpaeDfxNodeInfo &nodeInfo);
-    virtual std::string GetDeviceHDFDumpInfo() = 0;
-private:
-#ifdef ENABLE_HIDUMP_DFX
-    HpaeDfxTree dfxTree_;
-#endif
+    virtual int32_t Init() = 0;
+    virtual int32_t DeInit() = 0;
+    virtual int32_t Start() = 0;
+    virtual int32_t Stop() = 0;
+    virtual int32_t GetPipelineState() = 0;
+
+    virtual int32_t CreateNode(AudioNodeBuilder builder) = 0;
+    virtual int32_t DestroyNode(uint32_t nodeId) = 0;
+    virtual int32_t EnableNode(uint32_t nodeId, AudioNodeEnable audioNoedEnable) = 0;
+    virtual int32_t GetNodeEnableStatus(uint32_t nodeId) = 0;
+    virtual int32_t SetAudioFormat(uint32_t nodeId, AudioFormat audioFormat) = 0;
+    virtual int32_t SetWriteDataCallback(uint32_t nodeId,
+        std::shared_ptr<SuiteInputNodeWriteDataCallBack> callback) = 0;
+    virtual int32_t ConnectNodes(uint32_t srcNodeId, uint32_t destNodeId,
+        AudioNodePortType srcPortType, AudioNodePortType destPortType) = 0;
+    virtual int32_t DisConnectNodes(uint32_t srcNodeId, uint32_t destNodeId) = 0;
+    virtual int32_t InstallTap(uint32_t nodeId, AudioNodePortType portType,
+        std::shared_ptr<SuiteNodeReadTapDataCallback> callback) = 0;
+    virtual int32_t RemoveTap(uint32_t nodeId, AudioNodePortType portType) = 0;
+    virtual int32_t RenderFrame(uint8_t *audioData, int32_t frameSize, int32_t *writeLen, bool *finishedFlag) = 0;
+    virtual int32_t SetOptions(uint32_t nodeId, std::string name, std::string value) = 0;
+
+    virtual uint32_t GetPipelineId() = 0;
 };
-}  // namespace HPAE
+
+}  // namespace AudioSuite
 }  // namespace AudioStandard
 }  // namespace OHOS
-#endif
+#endif  // IAUDIO_SUITE_PIPELINE_H
