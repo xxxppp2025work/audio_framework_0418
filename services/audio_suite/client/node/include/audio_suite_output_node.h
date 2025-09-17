@@ -37,7 +37,6 @@ public:
     int32_t RemoveTap(AudioNodePortType portType) override;
     int32_t DeInit() override;
     int32_t flush() override;
-
     int32_t DoProcess(uint8_t *audioData, int32_t frameSize, int32_t *writeDataSize, bool *finished);
     std::vector<uint8_t> GetCacheBuffer();
     int32_t SetCacheBuffer(std::vector<uint8_t> cacheBuffer);
