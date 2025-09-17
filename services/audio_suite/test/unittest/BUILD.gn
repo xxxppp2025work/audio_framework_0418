@@ -139,6 +139,7 @@ ohos_unittest("audio_suite_process_node_test") {
     "hilog:libhilog",
   ]
 }
+<<<<<<< HEAD
 
 ohos_unittest("audio_suite_aiss_algo_interface_test") {
   module_out_path = module_output_path
@@ -211,3 +212,5 @@ ohos_executable("aiss_algo_demo_wav") {
   part_name = "audio_framework"
   subsystem_name = "multimedia"
 }
+=======
+>>>>>>> 0474accf9 (support audio suite)
