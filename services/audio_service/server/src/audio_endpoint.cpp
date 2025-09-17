@@ -563,7 +563,7 @@ bool AudioEndpointInner::Config(const AudioDeviceDescriptor &deviceInfo, AudioSt
         return false;
     }
     if (checker != nullptr) {
-        checker->AppOperation(fastRenderId_, GetEndpointName(), GetStatus());
+        checker->AddOperation(fastRenderId_, GetEndpointName(), GetStatus());
     }
 
     IAudioSinkAttr attr = {};
