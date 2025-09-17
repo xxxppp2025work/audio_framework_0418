@@ -2483,7 +2483,7 @@ int32_t AudioEndpointInner::RemoveCaptureInjector(const uint32_t &sinkPortIndex,
 
     return SUCCESS;
 }
-void UpdateEndpointStatus(AudioEndpoint::EndpointStatus newStatus)
+void AudioEndpointInner::UpdateEndpointStatus(AudioEndpoint::EndpointStatus newStatus)
 {
     endpointStatus_ = newStatus;
     // update the status corresponding to getEndpointName in the map
