@@ -16,6 +16,7 @@
 #include <iostream>
 #include <cstddef>
 #include <cstdint>
+#include <fuzzer/FuzzedDataProvider.h>
 #include "audio_info.h"
 #include "audio_policy_server.h"
 #include "audio_policy_service.h"
@@ -39,6 +40,7 @@ static size_t g_dataSize = 0;
 static size_t g_pos;
 static uint32_t g_renderId = HDI_INVALID_ID;
 const size_t THRESHOLD = 10;
+const int MAX_LENGTH = 10;
 
 void GetRenderId()
 {
@@ -56,26 +58,6 @@ std::shared_ptr<IAudioRenderSink> GetAdaptorBlueToothSink()
     return HdiAdapterManager::GetInstance().GetRenderSink(g_renderId, true);
 }
 
-/*
-* describe: get data from outside untrusted data(RAW_DATA) which size is according to sizeof(T)
-* tips: only support basic type
-*/
-template<class T>
-T GetData()
-{
-    T object {};
-    size_t objectSize = sizeof(object);
-    if (RAW_DATA == nullptr || objectSize > g_dataSize - g_pos) {
-        return object;
-    }
-    errno_t ret = memcpy_s(&object, objectSize, RAW_DATA + g_pos, objectSize);
-    if (ret != EOK) {
-        return {};
-    }
-    g_pos += objectSize;
-    return object;
-}
-
 template<class T>
 uint32_t GetArrLength(T& arr)
 {
@@ -91,31 +73,31 @@ void IsInitedFuzzTest()
     GetAdaptorBlueToothSink()->IsInited();
 }
 
-void SetAudioSceneFuzzTest()
+void SetAudioSceneFuzzTest(FuzzedDataProvider &fdp)
 {
-    AudioScene audioScene = GetData<AudioScene>();
+    AudioScene audioScene = static_cast<AudioScene>(fdp.ConsumeIntegral<uint32_t>());
     GetAdaptorBlueToothSink()->SetAudioScene(audioScene);
 }
 
-void SetOutputRoutesFuzzTest()
+void SetOutputRoutesFuzzTest(FuzzedDataProvider &fdp)
 {
-    DeviceType deviceType = GetData<DeviceType>();
+    DeviceType deviceType = static_cast<DeviceType>(fdp.ConsumeIntegral<uint32_t>());
     std::vector<DeviceType> outputDevices = {deviceType};
     GetAdaptorBlueToothSink()->UpdateActiveDevice(outputDevices);
 }
 
-void SetAudioParameterFuzzTest()
+void SetAudioParameterFuzzTest(FuzzedDataProvider &fdp)
 {
-    AudioParamKey key = GetData<AudioParamKey>();
-    std::string condition = "123456";
-    std::string value = "123456";
+    AudioParamKey key = static_cast<AudioParamKey>(fdp.ConsumeIntegral<uint32_t>());
+    std::string condition = fdp.ConsumeRandomLengthString(MAX_LENGTH);
+    std::string value = fdp.ConsumeRandomLengthString(MAX_LENGTH);
     GetAdaptorBlueToothSink()->SetAudioParameter(key, condition, value);
 }
 
-void GetAudioParameterFuzzTest()
+void GetAudioParameterFuzzTest(FuzzedDataProvider &fdp)
 {
-    AudioParamKey key = GetData<AudioParamKey>();
-    std::string condition = "123456";
+    AudioParamKey key = static_cast<AudioParamKey>(fdp.ConsumeIntegral<uint32_t>());
+    std::string condition = fdp.ConsumeRandomLengthString(MAX_LENGTH);
     GetAdaptorBlueToothSink()->GetAudioParameter(key, condition);
 }
 
@@ -125,29 +107,29 @@ void RegisterParameterCallbackFuzzTest()
     GetAdaptorBlueToothSink()->RegistCallback(HDI_CB_RENDER_STATE, callback_);
 }
 
-void InitFuzzTest()
+void InitFuzzTest(FuzzedDataProvider &fdp)
 {
     IAudioSinkAttr attr = {};
     attr.adapterName = SINK_ADAPTER_NAME;
     attr.sampleRate = SAMPLE_RATE;
     attr.channel = CHANNEL;
     attr.format = SAMPLE_S16LE;
-    attr.sampleRate = GetData<uint32_t>();
-    attr.channel = GetData<uint32_t>();
-    attr.format = GetData<AudioSampleFormat>();
+    attr.sampleRate = fdp.ConsumeIntegral<uint32_t>();
+    attr.channel = fdp.ConsumeIntegral<uint32_t>();
+    attr.format = static_cast<AudioSampleFormat>(fdp.ConsumeIntegral<uint32_t>());
     attr.channelLayout = COMMON_UINT64_NUM;
-    attr.deviceType = GetData<DeviceType>();
-    attr.volume = GetData<float>();
-    attr.openMicSpeaker = GetData<uint32_t>();
+    attr.deviceType = static_cast<DeviceType>(fdp.ConsumeIntegral<uint32_t>());
+    attr.volume = fdp.ConsumeFloatingPoint<float>();
+    attr.openMicSpeaker = fdp.ConsumeIntegral<uint32_t>();
 
     GetAdaptorBlueToothSink()->Init(attr);
 }
 
-void RenderFrameFuzzTest()
+void RenderFrameFuzzTest(FuzzedDataProvider &fdp)
 {
-    char data = GetData<char>();
-    uint64_t len = GetData<uint64_t>();
-    uint64_t writeLen = GetData<uint64_t>();
+    char data = fdp.ConsumeRandomLengthString()[0];
+    uint64_t len = fdp.ConsumeIntegral<uint64_t>();
+    uint64_t writeLen = fdp.ConsumeIntegral<uint64_t>();
     GetAdaptorBlueToothSink()->RenderFrame(data, len, writeLen);
 }
 
@@ -156,34 +138,34 @@ void StartFuzzTest()
     GetAdaptorBlueToothSink()->Start();
 }
 
-void SetVolumeFuzzTest()
+void SetVolumeFuzzTest(FuzzedDataProvider &fdp)
 {
-    float left = GetData<float>();
-    float right = GetData<float>();
+    float left = fdp.ConsumeFloatingPoint<float>();
+    float right = fdp.ConsumeFloatingPoint<float>();
 
     GetAdaptorBlueToothSink()->SetVolume(left, right);
 }
 
-void GetVolumeFuzzTest()
+void GetVolumeFuzzTest(FuzzedDataProvider &fdp)
 {
     float left;
     float right;
     if (g_dataSize >= sizeof(left)) {
-        left = GetData<float>();
+        left = fdp.ConsumeFloatingPoint<float>();
     } else {
         return;
     }
     if (g_dataSize >= sizeof(right)) {
-        right = GetData<float>();
+        right = fdp.ConsumeFloatingPoint<float>();
     } else {
         return;
     }
     GetAdaptorBlueToothSink()->GetVolume(left, right);
 }
 
-void GetTransactionIdFuzzTest()
+void GetTransactionIdFuzzTest(FuzzedDataProvider &fdp)
 {
-    uint64_t transactionId = GetData<uint64_t>();
+    uint64_t transactionId = fdp.ConsumeIntegral<uint64_t>();
     GetAdaptorBlueToothSink()->GetTransactionId(transactionId);
 }
 
@@ -222,23 +204,23 @@ void RestoreRenderSinkFuzzTest()
     GetAdaptorBlueToothSink()->RestoreRenderSink();
 }
 
-void GetPresentationPositionFuzzTest()
+void GetPresentationPositionFuzzTest(FuzzedDataProvider &fdp)
 {
-    uint64_t frames = GetData<uint64_t>();
-    int64_t timeSec = GetData<int64_t>();
-    int64_t timeNanoSec = GetData<int64_t>();
+    uint64_t frames = fdp.ConsumeIntegral<uint64_t>();
+    int64_t timeSec = fdp.ConsumeIntegral<uint64_t>();
+    int64_t timeNanoSec = fdp.ConsumeIntegral<uint64_t>();
     GetAdaptorBlueToothSink()->GetPresentationPosition(frames, timeSec, timeNanoSec);
 }
 
-void ResetOutputRouteForDisconnectFuzzTest()
+void ResetOutputRouteForDisconnectFuzzTest(FuzzedDataProvider &fdp)
 {
-    DeviceType deviceType = GetData<DeviceType>();
+    DeviceType deviceType = static_cast<DeviceType>(fdp.ConsumeIntegral<uint32_t>());
     GetAdaptorBlueToothSink()->ResetActiveDeviceForDisconnect(deviceType);
 }
 
-void SetPaPowerFuzzTest()
+void SetPaPowerFuzzTest(FuzzedDataProvider &fdp)
 {
-    int32_t flag = GetData<int32_t>();
+    int32_t flag =fdp.ConsumeIntegral<int32_t>();
     GetAdaptorBlueToothSink()->SetPaPower(flag);
 }
 
@@ -248,31 +230,35 @@ void ReleaseRenderIdFuzzTest()
         true);
 }
 
-typedef void (*TestFuncs[22])();
+void NoParamFuzzTest()
+{
+    StopFuzzTest();
+    PauseFuzzTest();
+    ResumeFuzzTest();
+    ResetFuzzTest();
+    FlushFuzzTest();
+    SuspendRenderSinkFuzzTest();
+    RestoreRenderSinkFuzzTest();
+    StartFuzzTest();
+    IsInitedFuzzTest();
+    RegisterParameterCallbackFuzzTest();
+}
+
+typedef void (*TestFuncs[12])(FuzzedDataProvider &fdp);
 
 TestFuncs g_testFuncs = {
     InitFuzzTest,
     RenderFrameFuzzTest,
-    StartFuzzTest,
-    IsInitedFuzzTest,
     SetAudioSceneFuzzTest,
     SetOutputRoutesFuzzTest,
     SetAudioParameterFuzzTest,
     GetAudioParameterFuzzTest,
-    RegisterParameterCallbackFuzzTest,
     SetVolumeFuzzTest,
     GetVolumeFuzzTest,
     GetTransactionIdFuzzTest,
-    SuspendRenderSinkFuzzTest,
-    RestoreRenderSinkFuzzTest,
     GetPresentationPositionFuzzTest,
     ResetOutputRouteForDisconnectFuzzTest,
     SetPaPowerFuzzTest,
-    PauseFuzzTest,
-    ResumeFuzzTest,
-    ResetFuzzTest,
-    FlushFuzzTest,
-    StopFuzzTest,
 };
 
 bool FuzzTest(const uint8_t* rawData, size_t size)
@@ -281,16 +267,13 @@ bool FuzzTest(const uint8_t* rawData, size_t size)
         return false;
     }
 
-    // initialize data
-    RAW_DATA = rawData;
-    g_dataSize = size;
-    g_pos = 0;
+    FuzzedDataProvider fdp(rawData, size);
     GetRenderId();
 
-    uint32_t code = GetData<uint32_t>();
+    uint32_t code = fdp.ConsumeIntegral<uint32_t>();
     uint32_t len = GetArrLength(g_testFuncs);
     if (len > 0) {
-        g_testFuncs[code % len]();
+        g_testFuncs[code % len](fdp);
     } else {
         AUDIO_INFO_LOG("%{public}s: The len length is equal to 0", __func__);
     }
@@ -301,6 +284,12 @@ bool FuzzTest(const uint8_t* rawData, size_t size)
 }
 } // namespace AudioStandard
 } // namesapce OHOS
+
+extern "C" int LLVMFuzzerInitialize(int *argc, char ***argv)
+{
+    OHOS::AudioStandard::NoParamFuzzTest();
+    return 0;
+}
 
 /* Fuzzer entry point */
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
