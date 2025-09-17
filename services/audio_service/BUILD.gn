@@ -319,6 +319,7 @@ config("audio_service_config") {
     "../../services/audio_service/test/unittest:capturer_in_server_unit_test",
     "../../services/audio_service/test/unittest/audio_endpoint_unit_test",
     "../../services/audio_service/test/unittest/audio_endpoint_plus_unit_test",
+    "../../services/audio_service/test/unittest/audio_endpoint_sink_adapter_unit_test",
     "../../services/audio_service/test/unittest/audio_server_unit_test",
     "../../services/audio_service/test/unittest/pro_renderer_stream_impl_unit_test",
     "../../test/fuzztest/*",
@@ -421,6 +422,7 @@ audio_ohos_library("audio_process_service") {
       "server/src/audio_endpoint.cpp",
       "server/src/audio_endpoint_performance.cpp",
       "server/src/audio_process_in_server.cpp",
+      "server/src/audio_endpoint_sink_adapter.cpp",
     ]
   }
 
