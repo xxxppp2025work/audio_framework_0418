@@ -732,7 +732,7 @@ HWTEST(AudioUtilsProUnitTest, SwitchStreamUtil_032, TestSize.Level1)
     ret = SwitchStreamUtil::IsSwitchStreamSwitching(info, SwitchState::SWITCH_STATE_CREATED);
     EXPECT_EQ(ret, true);
 
-    ret = SwitchStreamUtil::UpdateSwitchStreamRecord(info2, SWITCH_STATE_CREATED);
+    ret = SwitchStreamUtil::UpdateSwitchStreamRecord(info, SWITCH_STATE_CREATED);
     EXPECT_EQ(ret, true);
 
     info = {32, 1041, 0, 0, 0, CAPTURER_RUNNING};
