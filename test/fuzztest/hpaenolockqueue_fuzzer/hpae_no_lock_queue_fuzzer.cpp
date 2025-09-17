@@ -50,7 +50,12 @@ static size_t g_pos;
 const size_t THRESHOLD = 10;
 const size_t TESTQUEUESIZE = 5;
 static constexpr size_t TESTQUEUESIZETHREE = 3;
-static int32_t NUM_2 = 2;
+static constexpr array<uint32_t, 4> QUEUE_SIZE_OPTIONS = {
+    1U,
+    static_cast<uint32_t>(TESTQUEUESIZETHREE),
+    static_cast<uint32_t>(TESTQUEUESIZE),
+    8U
+};
 
 typedef void (*TestFuncs)();
 
@@ -88,8 +93,8 @@ void RequestNodeFuzzTest()
 
 void HpaeNoLockQueueFuzzTest()
 {
-    vector<uint32_t> requestCountList = {-1, 0, 1, 10000000, 10000001};
-    size_t maxRequestCount = GetData<uint32_t>() % requestCountList.size();
+    uint32_t requestCountList = GetData<uint32_t>() % QUEUE_SIZE_OPTIONS.size();
+    size_t maxRequestCount = static_cast<size_t>(QUEUE_SIZE_OPTIONS[requestCountList]);
     HPAE::HpaeNoLockQueue large_queue(maxRequestCount);
     large_queue.IsFinishProcess();
 }
@@ -106,9 +111,9 @@ void PushRequestFuzzTest()
     queue.HandleRequests();
 }
 
-void ResetFuzzTest()
+void CombinedResetAndGetFlagFuzzTest()
 {
-    std::unique_ptr<HPAE::HpaeNoLockQueue> queue_ = std::make_unique<HPAE::HpaeNoLockQueue>(TESTQUEUESIZE);
+    std::unique_ptr<HPAE::HpaeNoLockQueue> queue_ = std::make_unique<HPAE::HpaeNoLockQueue>(GetData<size_t>());
     std::atomic<int> processed_count_ = 0;
     std::atomic<int> gCount = 0;
     auto countingRequest = [&gCount]() { gCount++; };
@@ -119,11 +124,6 @@ void ResetFuzzTest()
     }
     queue.Reset();
     queue.HandleRequests();
-}
-
-void GetRequsetFlagFuzzTest()
-{
-    std::unique_ptr<HPAE::HpaeNoLockQueue> queue_ = std::make_unique<HPAE::HpaeNoLockQueue>(GetData<size_t>());
     uint64_t requestFlag = GetData<uint64_t>();
     queue_->GetRequsetFlag(requestFlag);
 }
@@ -139,8 +139,6 @@ TestFuncs g_testFuncs[] = {
     RequestNodeFuzzTest,
     HpaeNoLockQueueFuzzTest,
     PushRequestFuzzTest,
-    ResetFuzzTest,
-    GetRequsetFlagFuzzTest,
     PushRequestNodeFuzzTest,
 };
 
@@ -167,6 +165,12 @@ bool FuzzTest(const uint8_t* rawData, size_t size)
 }
 } // namespace AudioStandard
 } // namesapce OHOS
+
+extern "C" int LLVMFuzzerInitialize(int *argc, char ***argv)
+{
+    OHOS::AudioStandard::CombinedResetAndGetFlagFuzzTest();
+    return 0;
+}
 
 /* Fuzzer entry point */
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)

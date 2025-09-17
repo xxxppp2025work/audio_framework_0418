@@ -22,6 +22,7 @@
 #include <streambuf>
 #include <algorithm>
 #include <unistd.h>
+#include <fuzzer/FuzzedDataProvider.h>
 #include "audio_errors.h"
 #include "test_case_common.h"
 #include "hpae_audio_service_dump_callback_unit_test.h"
@@ -38,8 +39,9 @@ static size_t g_pos;
 static std::string g_rootCapturerPath = "/data/source_file_io_48000_2_s16le.pcm";
 const uint32_t DEFAULT_FRAME_LENGTH = 960;
 const size_t THRESHOLD = 10;
+const int MAX_LENGTH = 10;
 
-typedef void (*TestFuncs)();
+typedef void (*TestFuncs)(FuzzedDataProvider &fdp);
 
 template<class T>
 T GetData()
@@ -87,12 +89,12 @@ static void InitSourceInfo(HpaeSourceInfo &sourceInfo)
     sourceInfo.micRef = HPAE_REF_OFF;
 }
 
-void UploadDumpSourceInfoFuzzTest()
+void UploadDumpSourceInfoFuzzTest(FuzzedDataProvider &fdp)
 {
     HpaeSourceInfo sourceInfo;
     InitSourceInfo(sourceInfo);
     std::shared_ptr<IHpaeCapturerManager> capturerManager = std::make_shared<HpaeCapturerManager>(sourceInfo);
-    std::string deviceName = "";
+    std::string deviceName = fdp.ConsumeRandomLengthString(MAX_LENGTH);
     if (capturerManager == nullptr) {
         return;
     }
@@ -109,15 +111,12 @@ bool FuzzTest(const uint8_t* rawData, size_t size)
         return false;
     }
 
-    // initialize data
-    RAW_DATA = rawData;
-    g_dataSize = size;
-    g_pos = 0;
+    FuzzedDataProvider fdp(rawData, size);
 
-    uint32_t code = GetData<uint32_t>();
+    uint32_t code = fdp.ConsumeIntegral<uint32_t>();
     uint32_t len = GetArrLength(g_testFuncs);
     if (len > 0) {
-        g_testFuncs[code % len]();
+        g_testFuncs[code % len](fdp);
     } else {
         AUDIO_INFO_LOG("%{public}s: The len length is equal to 0", __func__);
     }

@@ -20,6 +20,7 @@
 #include <streambuf>
 #include <algorithm>
 #include <unistd.h>
+#include <fuzzer/FuzzedDataProvider.h>
 #include "audio_errors.h"
 #include "hpae_manager_impl.h"
 #include "audio_info.h"
@@ -35,9 +36,8 @@ const size_t FUZZ_INPUT_SIZE_THRESHOLD = 10;
 constexpr int32_t FRAME_LENGTH = 882;
 constexpr int32_t TEST_STREAM_SESSION_ID = 123456;
 static std::string g_rootPath = "/data/";
+const int MAX_LENGTH = 10;
 std::shared_ptr<HpaeManagerImpl> hpaeManagerImpl_ = std::make_shared<HpaeManagerImpl>();
-
-typedef void (*TestFuncs)();
 
 vector<HpaeStreamClassType> HpaeStreamClassTypeVec = {
     HPAE_STREAM_CLASS_TYPE_INVALID,
@@ -168,21 +168,21 @@ void DeInitFuzzTest()
     hpaeManagerImpl_->DeInit();
 }
 
-void DumpSinkInfoFuzzTest()
+void DumpSinkInfoFuzzTest(FuzzedDataProvider &fdp)
 {
     if (!Init() || hpaeManagerImpl_ == nullptr) {
         return;
     }
-    std::string deviceName = "test_device";
+    std::string deviceName = fdp.ConsumeRandomLengthString(MAX_LENGTH);
     hpaeManagerImpl_->DumpSinkInfo(deviceName);
 }
 
-void DumpSourceInfoFuzzTest()
+void DumpSourceInfoFuzzTest(FuzzedDataProvider &fdp)
 {
     if (!Init() || hpaeManagerImpl_ == nullptr) {
         return;
     }
-    std::string deviceName = "test_device";
+    std::string deviceName = fdp.ConsumeRandomLengthString(MAX_LENGTH);
     hpaeManagerImpl_->DumpSourceInfo(deviceName);
 }
 
@@ -204,12 +204,12 @@ void ReloadAudioPortFuzzTest()
     hpaeManagerImpl_->ReloadAudioPort(audioModuleInfo);
 }
 
-void CloseAudioPortFuzzTest()
+void CloseAudioPortFuzzTest(FuzzedDataProvider &fdp)
 {
     if (!Init() || hpaeManagerImpl_ == nullptr) {
         return;
     }
-    int32_t audioHandleIndex = g_fuzzUtils.GetData<int32_t>();
+    int32_t audioHandleIndex = fdp.ConsumeIntegral<int32_t>();
     hpaeManagerImpl_->CloseAudioPort(audioHandleIndex);
 }
 
@@ -264,197 +264,197 @@ void IsMsgProcessingFuzzTest()
     hpaeManagerImpl_->IsMsgProcessing();
 }
 
-void SetSourceOutputMuteFuzzTest()
+void SetSourceOutputMuteFuzzTest(FuzzedDataProvider &fdp)
 {
     if (!Init() || hpaeManagerImpl_ == nullptr) {
         return;
     }
-    int32_t uid = g_fuzzUtils.GetData<int32_t>();
-    bool setMute = g_fuzzUtils.GetData<bool>();
+    int32_t uid = fdp.ConsumeIntegral<int32_t>();
+    bool setMute = fdp.ConsumeBool();
     hpaeManagerImpl_->SetSourceOutputMute(uid, setMute);
 }
 
-void StartWithSyncIdFuzzTest()
+void StartWithSyncIdFuzzTest(FuzzedDataProvider &fdp)
 {
     if (!Init() || hpaeManagerImpl_ == nullptr) {
         return;
     }
     uint32_t index = g_fuzzUtils.GetData<uint32_t>() % HpaeStreamClassTypeVec.size();
     HpaeStreamClassType streamClassType = HpaeStreamClassTypeVec[index];
-    uint32_t sessionId = g_fuzzUtils.GetData<uint32_t>();
-    int32_t syncId = g_fuzzUtils.GetData<int32_t>();
+    uint32_t sessionId = fdp.ConsumeIntegral<uint32_t>();
+    int32_t syncId = fdp.ConsumeIntegral<int32_t>();
     hpaeManagerImpl_->StartWithSyncId(streamClassType, sessionId, syncId);
 }
 
-void ReleaseFuzzTest()
+void ReleaseFuzzTest(FuzzedDataProvider &fdp)
 {
     if (!Init() || hpaeManagerImpl_ == nullptr) {
         return;
     }
-    uint32_t index = g_fuzzUtils.GetData<uint32_t>() % HpaeStreamClassTypeVec.size();
+    uint32_t index = fdp.ConsumeIntegral<uint32_t>() % HpaeStreamClassTypeVec.size();
     HpaeStreamClassType streamClassType = HpaeStreamClassTypeVec[index];
-    uint32_t sessionId = g_fuzzUtils.GetData<uint32_t>();
+    uint32_t sessionId = fdp.ConsumeIntegral<uint32_t>();
     hpaeManagerImpl_->Release(streamClassType, sessionId);
 }
 
-void GetSourceOutputInfoFuzzTest()
+void GetSourceOutputInfoFuzzTest(FuzzedDataProvider &fdp)
 {
     if (!Init() || hpaeManagerImpl_ == nullptr) {
         return;
     }
     HpaeStreamInfo streamInfo = GetRenderStreamInfo();
-    uint32_t sessionId = g_fuzzUtils.GetData<uint32_t>();
+    uint32_t sessionId = fdp.ConsumeIntegral<uint32_t>();
     hpaeManagerImpl_->GetSourceOutputInfo(sessionId, streamInfo);
 }
 
-void SetRateFuzzTest()
+void SetRateFuzzTest(FuzzedDataProvider &fdp)
 {
     if (!Init() || hpaeManagerImpl_ == nullptr) {
         return;
     }
-    int32_t rate = g_fuzzUtils.GetData<int32_t>();
-    uint32_t sessionId = g_fuzzUtils.GetData<uint32_t>();
+    int32_t rate = fdp.ConsumeIntegral<int32_t>();
+    uint32_t sessionId = fdp.ConsumeIntegral<uint32_t>();
     hpaeManagerImpl_->SetRate(sessionId, rate);
 }
 
-void GetAudioEffectModeFuzzTest()
+void GetAudioEffectModeFuzzTest(FuzzedDataProvider &fdp)
 {
     if (!Init() || hpaeManagerImpl_ == nullptr) {
         return;
     }
-    int32_t effectMode = g_fuzzUtils.GetData<int32_t>();
-    uint32_t sessionId = g_fuzzUtils.GetData<uint32_t>();
+    int32_t effectMode = fdp.ConsumeIntegral<int32_t>();
+    uint32_t sessionId = fdp.ConsumeIntegral<uint32_t>();
     hpaeManagerImpl_->SetAudioEffectMode(sessionId, effectMode);
     hpaeManagerImpl_->GetAudioEffectMode(sessionId, effectMode);
 }
 
-void SetPrivacyTypeFuzzTest()
+void SetPrivacyTypeFuzzTest(FuzzedDataProvider &fdp)
 {
     if (!Init() || hpaeManagerImpl_ == nullptr) {
         return;
     }
-    int32_t privacyType = g_fuzzUtils.GetData<int32_t>();
-    uint32_t sessionId = g_fuzzUtils.GetData<uint32_t>();
+    int32_t privacyType = fdp.ConsumeIntegral<int32_t>();
+    uint32_t sessionId = fdp.ConsumeIntegral<uint32_t>();
     hpaeManagerImpl_->SetPrivacyType(sessionId, privacyType);
     hpaeManagerImpl_->GetPrivacyType(sessionId, privacyType);
 }
 
-void GetWritableSizeFuzzTest()
+void GetWritableSizeFuzzTest(FuzzedDataProvider &fdp)
 {
     if (!Init() || hpaeManagerImpl_ == nullptr) {
         return;
     }
-    uint32_t sessionId = g_fuzzUtils.GetData<uint32_t>();
+    uint32_t sessionId = fdp.ConsumeIntegral<uint32_t>();
     hpaeManagerImpl_->GetWritableSize(sessionId);
 }
 
-void UpdateSpatializationStateFuzzTest()
+void UpdateSpatializationStateFuzzTest(FuzzedDataProvider &fdp)
 {
     if (!Init() || hpaeManagerImpl_ == nullptr) {
         return;
     }
-    uint32_t sessionId = g_fuzzUtils.GetData<uint32_t>();
-    bool spatializationEnabled = g_fuzzUtils.GetData<bool>();
-    bool headTrackingEnabled = g_fuzzUtils.GetData<bool>();
+    uint32_t sessionId = fdp.ConsumeIntegral<uint32_t>();
+    bool spatializationEnabled = fdp.ConsumeBool();
+    bool headTrackingEnabled = fdp.ConsumeBool();
     hpaeManagerImpl_->UpdateSpatializationState(sessionId, spatializationEnabled, headTrackingEnabled);
 }
 
-void UpdateMaxLengthFuzzTest()
+void UpdateMaxLengthFuzzTest(FuzzedDataProvider &fdp)
 {
     if (!Init() || hpaeManagerImpl_ == nullptr) {
         return;
     }
-    uint32_t sessionId = g_fuzzUtils.GetData<uint32_t>();
-    uint32_t maxLength = g_fuzzUtils.GetData<uint32_t>();
+    uint32_t sessionId = fdp.ConsumeIntegral<uint32_t>();
+    uint32_t maxLength = fdp.ConsumeIntegral<uint32_t>();
     hpaeManagerImpl_->UpdateMaxLength(sessionId, maxLength);
 }
 
-void SetOffloadRenderCallbackTypeFuzzTest()
+void SetOffloadRenderCallbackTypeFuzzTest(FuzzedDataProvider &fdp)
 {
     if (!Init() || hpaeManagerImpl_ == nullptr) {
         return;
     }
-    uint32_t sessionId = g_fuzzUtils.GetData<uint32_t>();
-    int32_t type = g_fuzzUtils.GetData<int32_t>();
+    uint32_t sessionId = fdp.ConsumeIntegral<uint32_t>();
+    int32_t type = fdp.ConsumeIntegral<int32_t>();
     hpaeManagerImpl_->SetOffloadRenderCallbackType(sessionId, type);
 }
 
-void SetSpeedFuzzTest()
+void SetSpeedFuzzTest(FuzzedDataProvider &fdp)
 {
     if (!Init() || hpaeManagerImpl_ == nullptr) {
         return;
     }
-    uint32_t sessionId = g_fuzzUtils.GetData<uint32_t>();
-    float speed = g_fuzzUtils.GetData<float>();
+    uint32_t sessionId =  fdp.ConsumeIntegral<uint32_t>();
+    float speed = fdp.ConsumeFloatingPoint<float>();
     hpaeManagerImpl_->SetSpeed(sessionId, speed);
 }
 
-void SetOutputDeviceSinkFuzzTest()
+void SetOutputDeviceSinkFuzzTest(FuzzedDataProvider &fdp)
 {
     if (!Init() || hpaeManagerImpl_ == nullptr) {
         return;
     }
-    int32_t device = g_fuzzUtils.GetData<int32_t>();
-    const std::string sinkName = "test_sink";
+    int32_t device = fdp.ConsumeIntegral<int32_t>();
+    const std::string sinkName = fdp.ConsumeRandomLengthString(MAX_LENGTH);
     hpaeManagerImpl_->SetOutputDeviceSink(device, sinkName);
 }
 
-void UpdateSpatializationStateFuzzTest2()
+void UpdateSpatializationStateFuzzTest2(FuzzedDataProvider &fdp)
 {
     if (!Init() || hpaeManagerImpl_ == nullptr) {
         return;
     }
     AudioSpatializationState stateInfo;
-    stateInfo.headTrackingEnabled = g_fuzzUtils.GetData<bool>();
-    stateInfo.spatializationEnabled = g_fuzzUtils.GetData<bool>();
+    stateInfo.headTrackingEnabled = fdp.ConsumeBool();
+    stateInfo.spatializationEnabled = fdp.ConsumeBool();
     hpaeManagerImpl_->UpdateSpatializationState(stateInfo);
 }
 
-void UpdateSpatialDeviceTypeFuzzTest()
+void UpdateSpatialDeviceTypeFuzzTest(FuzzedDataProvider &fdp)
 {
     if (!Init() || hpaeManagerImpl_ == nullptr) {
         return;
     }
-    uint32_t index = g_fuzzUtils.GetData<uint32_t>() % AudioSpatialDeviceTypeVec.size();
+    uint32_t index = fdp.ConsumeIntegral<uint32_t>() % AudioSpatialDeviceTypeVec.size();
     AudioSpatialDeviceType audioSpatialDeviceType = AudioSpatialDeviceTypeVec[index];
     hpaeManagerImpl_->UpdateSpatialDeviceType(audioSpatialDeviceType);
 }
 
-void SetSpatializationSceneTypeFuzzTest()
+void SetSpatializationSceneTypeFuzzTest(FuzzedDataProvider &fdp)
 {
     if (!Init() || hpaeManagerImpl_ == nullptr) {
         return;
     }
-    uint32_t index = g_fuzzUtils.GetData<uint32_t>() % AudioSpatializationSceneTypeVec.size();
+    uint32_t index = fdp.ConsumeIntegral<uint32_t>() % AudioSpatializationSceneTypeVec.size();
     AudioSpatializationSceneType audioSpatializationSceneType = AudioSpatializationSceneTypeVec[index];
     hpaeManagerImpl_->SetSpatializationSceneType(audioSpatializationSceneType);
 }
 
-void EffectRotationUpdateFuzzTest()
+void EffectRotationUpdateFuzzTest(FuzzedDataProvider &fdp)
 {
     if (!Init() || hpaeManagerImpl_ == nullptr) {
         return;
     }
-    uint32_t rotationState = g_fuzzUtils.GetData<uint32_t>();
+    uint32_t rotationState = fdp.ConsumeIntegral<uint32_t>();
     hpaeManagerImpl_->EffectRotationUpdate(rotationState);
 }
 
-void SetEffectSystemVolumeFuzzTest()
+void SetEffectSystemVolumeFuzzTest(FuzzedDataProvider &fdp)
 {
     if (!Init() || hpaeManagerImpl_ == nullptr) {
         return;
     }
-    int32_t systemVolumeType = g_fuzzUtils.GetData<int32_t>();
-    float systemVolume = g_fuzzUtils.GetData<float>();
+    int32_t systemVolumeType = fdp.ConsumeIntegral<int32_t>();
+    float systemVolume = fdp.ConsumeFloatingPoint<float>();
     hpaeManagerImpl_->SetEffectSystemVolume(systemVolumeType, systemVolume);
 }
 
-void SetAbsVolumeStateToEffectFuzzTest()
+void SetAbsVolumeStateToEffectFuzzTest(FuzzedDataProvider &fdp)
 {
     if (!Init() || hpaeManagerImpl_ == nullptr) {
         return;
     }
-    bool absVolumeState = g_fuzzUtils.GetData<bool>();
+    bool absVolumeState = fdp.ConsumeBool();
     hpaeManagerImpl_->SetAbsVolumeStateToEffect(absVolumeState);
 }
 
@@ -469,19 +469,19 @@ void SetAudioEffectPropertyFuzzTest()
     hpaeManagerImpl_->SetAudioEffectProperty(propertyArray);
 }
 
-void SetOutputDeviceFuzzTest()
+void SetOutputDeviceFuzzTest(FuzzedDataProvider &fdp)
 {
     hpaeManagerImpl_ = std::make_shared<HpaeManagerImpl>();
     if (hpaeManagerImpl_ == nullptr) {
         return;
     }
-    uint32_t renderId = g_fuzzUtils.GetData<uint32_t>();
-    uint32_t index = g_fuzzUtils.GetData<uint32_t>() % DeviceTypeVec.size();
+    uint32_t renderId = fdp.ConsumeIntegral<uint32_t>();
+    uint32_t index = fdp.ConsumeIntegral<uint32_t>() % DeviceTypeVec.size();
     DeviceType outputDevice = DeviceTypeVec[index];
     hpaeManagerImpl_->SetOutputDevice(renderId, outputDevice);
 }
 
-void SetVolumeInfoFuzzTest()
+void SetVolumeInfoFuzzTest(FuzzedDataProvider &fdp)
 {
     hpaeManagerImpl_ = std::make_shared<HpaeManagerImpl>();
     if (hpaeManagerImpl_ == nullptr) {
@@ -493,24 +493,24 @@ void SetVolumeInfoFuzzTest()
          ++type) {
         validVolumeTypes.push_back(static_cast<AudioVolumeType>(type));
     }
-    uint32_t typeIndex = g_fuzzUtils.GetData<uint32_t>() % validVolumeTypes.size();
+    uint32_t typeIndex = fdp.ConsumeIntegral<uint32_t>() % validVolumeTypes.size();
     AudioVolumeType volumeType = validVolumeTypes[typeIndex];
-    float systemVol = g_fuzzUtils.GetData<float>();
+    float systemVol = fdp.ConsumeFloatingPoint<float>();
     systemVol = std::clamp(systemVol, 0.0f, 1.0f);
     hpaeManagerImpl_->SetVolumeInfo(volumeType, systemVol);
 }
 
-void SetMicrophoneMuteInfoFuzzTest()
+void SetMicrophoneMuteInfoFuzzTest(FuzzedDataProvider &fdp)
 {
     hpaeManagerImpl_ = std::make_shared<HpaeManagerImpl>();
     if (hpaeManagerImpl_ == nullptr) {
         return;
     }
-    bool isMute = g_fuzzUtils.GetData<bool>();
+    bool isMute = fdp.ConsumeBool();
     hpaeManagerImpl_->SetMicrophoneMuteInfo(isMute);
 }
 
-void SetAudioEnhancePropertyFuzzTest()
+void SetAudioEnhancePropertyFuzzTest(FuzzedDataProvider &fdp)
 {
     hpaeManagerImpl_ = std::make_shared<HpaeManagerImpl>();
     if (hpaeManagerImpl_ == nullptr) {
@@ -518,21 +518,21 @@ void SetAudioEnhancePropertyFuzzTest()
     }
     AudioEffectPropertyArrayV3 propertyArrayV3;
     AudioEnhancePropertyArray propertyArray;
-    uint32_t index = g_fuzzUtils.GetData<uint32_t>() % DeviceTypeVec.size();
+    uint32_t index = fdp.ConsumeIntegral<uint32_t>() % DeviceTypeVec.size();
     DeviceType outputDevice = DeviceTypeVec[index];
     hpaeManagerImpl_->SetAudioEnhanceProperty(propertyArrayV3, outputDevice);
     hpaeManagerImpl_->SetAudioEnhanceProperty(propertyArray, outputDevice);
 }
 
-void UpdateExtraSceneTypeFuzzTest()
+void UpdateExtraSceneTypeFuzzTest(FuzzedDataProvider &fdp)
 {
     hpaeManagerImpl_ = std::make_shared<HpaeManagerImpl>();
     if (hpaeManagerImpl_ == nullptr) {
         return;
     }
-    std::string mainkey = "audio_effect";
-    std::string subkey = "extra_scene_type";
-    std::string extraSceneType = "default";
+    std::string mainkey = fdp.ConsumeRandomLengthString(MAX_LENGTH);
+    std::string subkey = fdp.ConsumeRandomLengthString(MAX_LENGTH);
+    std::string extraSceneType = fdp.ConsumeRandomLengthString(MAX_LENGTH);
     hpaeManagerImpl_->UpdateExtraSceneType(mainkey, subkey, extraSceneType);
 }
 
@@ -554,39 +554,48 @@ void NotifyAccountsChangedFuzzTest()
     hpaeManagerImpl_->NotifyAccountsChanged();
 }
 
-void IsAcousticEchoCancelerSupportedFuzzTest()
+void IsAcousticEchoCancelerSupportedFuzzTest(FuzzedDataProvider &fdp)
 {
     hpaeManagerImpl_ = std::make_shared<HpaeManagerImpl>();
     if (hpaeManagerImpl_ == nullptr) {
         return;
     }
-    uint32_t index = g_fuzzUtils.GetData<uint32_t>() % SourceTypeVec.size();
+    uint32_t index = fdp.ConsumeIntegral<uint32_t>() % SourceTypeVec.size();
     SourceType sourceType = SourceTypeVec[index];
     hpaeManagerImpl_->IsAcousticEchoCancelerSupported(sourceType);
 }
 
-void UpdateCollaborativeStateFuzzTest()
+void UpdateCollaborativeStateFuzzTest(FuzzedDataProvider &fdp)
 {
     hpaeManagerImpl_ = std::make_shared<HpaeManagerImpl>();
     if (hpaeManagerImpl_ == nullptr) {
         return;
     }
-    bool isCollaborationEnabled = g_fuzzUtils.GetData<bool>();
+    bool isCollaborationEnabled = fdp.ConsumeBool();
     hpaeManagerImpl_->UpdateCollaborativeState(isCollaborationEnabled);
 }
 
-vector<TestFuncs> g_testFuncs = {
-    DeInitFuzzTest,
+void NoParamFuzzTest()
+{
+    DeInitFuzzTest();
+    DumpSinkInputsInfoFuzzTest();
+    ReloadAudioPortFuzzTest();
+    GetSinkInfoByIdxFuzzTest();
+    HandleMsgFuzzTest();
+    IsInitFuzzTest();
+    IsRunningFuzzTest();
+    IsMsgProcessingFuzzTest();
+    SetAudioEffectPropertyFuzzTest();
+    NotifySettingsDataReadyFuzzTest();
+    NotifyAccountsChangedFuzzTest();
+}
+
+typedef void (*TestFuncPtr)(FuzzedDataProvider &fdp);
+
+vector<TestFuncPtr> g_testFuncs = {
     DumpSinkInfoFuzzTest,
     DumpSourceInfoFuzzTest,
-    DumpSinkInputsInfoFuzzTest,
-    ReloadAudioPortFuzzTest,
     CloseAudioPortFuzzTest,
-    GetSinkInfoByIdxFuzzTest,
-    HandleMsgFuzzTest,
-    IsInitFuzzTest,
-    IsRunningFuzzTest,
-    IsMsgProcessingFuzzTest,
     SetSourceOutputMuteFuzzTest,
     StartWithSyncIdFuzzTest,
     ReleaseFuzzTest,
@@ -606,19 +615,41 @@ vector<TestFuncs> g_testFuncs = {
     EffectRotationUpdateFuzzTest,
     SetEffectSystemVolumeFuzzTest,
     SetAbsVolumeStateToEffectFuzzTest,
-    SetAudioEffectPropertyFuzzTest,
     SetOutputDeviceFuzzTest,
     SetVolumeInfoFuzzTest,
     SetMicrophoneMuteInfoFuzzTest,
     SetAudioEnhancePropertyFuzzTest,
     UpdateExtraSceneTypeFuzzTest,
-    NotifySettingsDataReadyFuzzTest,
-    NotifyAccountsChangedFuzzTest,
     IsAcousticEchoCancelerSupportedFuzzTest,
     UpdateCollaborativeStateFuzzTest,
 };
+
+bool FuzzTest(const uint8_t* rawData, size_t size)
+{
+    if (rawData == nullptr) {
+        return false;
+    }
+
+    FuzzedDataProvider fdp(rawData, size);
+
+    uint32_t code = fdp.ConsumeIntegral<uint32_t>();
+    uint32_t len = g_testFuncs.size();
+    if (len > 0) {
+        g_testFuncs[code % len](fdp);
+    } else {
+        AUDIO_INFO_LOG("%{public}s: The len length is equal to 0", __func__);
+    }
+
+    return true;
+}
 } // namespace AudioStandard
 } // namesapce OHOS
+
+extern "C" int LLVMFuzzerInitialize(int *argc, char ***argv)
+{
+    OHOS::AudioStandard::NoParamFuzzTest();
+    return 0;
+}
 
 /* Fuzzer entry point */
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
@@ -627,6 +658,6 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
         return 0;
     }
 
-    OHOS::AudioStandard::g_fuzzUtils.fuzzTest(data, size, OHOS::AudioStandard::g_testFuncs);
+    OHOS::AudioStandard::FuzzTest(data, size);
     return 0;
 }
