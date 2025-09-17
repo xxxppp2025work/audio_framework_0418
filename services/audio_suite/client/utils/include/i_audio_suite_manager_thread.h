@@ -12,23 +12,24 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef HPAE_PCM_DUMPER_H
-#define HPAE_PCM_DUMPER_H
-#include <string>
+
+#ifndef IAUDIO_SUITE_MANAGER_THREAD_H
+#define IAUDIO_SUITE_MANAGER_THREAD_H
+
 namespace OHOS {
 namespace AudioStandard {
-namespace HPAE {
-class HpaePcmDumper {
+namespace AudioSuite {
+
+class IAudioSuiteManagerThread {
 public:
-    explicit HpaePcmDumper(const std::string &filename);
-    ~HpaePcmDumper();
-    int32_t Dump(const int8_t *buffer, int32_t length);
-    bool CheckAndReopenHandle();
-private:
-    FILE *dumpFile_ = nullptr;
-    std::string filename_;
+    virtual ~IAudioSuiteManagerThread() = default;
+
+    virtual bool IsRunning() = 0;
+    virtual bool IsMsgProcessing() = 0;
+    virtual void HandleMsg() = 0;
 };
-}  // namespace HPAE
+
+}  // namespace AudioSuite
 }  // namespace AudioStandard
 }  // namespace OHOS
-#endif
+#endif  // IAUDIO_SUITE_MANAGER_THREAD_H
