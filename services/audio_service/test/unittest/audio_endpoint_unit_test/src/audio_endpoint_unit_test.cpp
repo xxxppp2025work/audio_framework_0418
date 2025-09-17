@@ -26,6 +26,7 @@
 #include "audio_stream_info.h"
 #include "policy_handler.h"
 #include "audio_endpoint.cpp"
+#include "audio_endpoint_sink_adapter.cpp"
 
 using namespace testing::ext;
 
@@ -1797,6 +1798,212 @@ HWTEST(AudioEndpointInnerUnitTest, InjectToCaptureDataProc_007, TestSize.Level1)
 
     // Should return early due to limiter process failure
     EXPECT_FALSE(audioEndpointInner->isConvertReadFormat_);
+}
+
+/*
+ * @tc.name: AudioEndpointInner_UpdateEndpointStatus_001
+ * @tc.type: FUNC
+ * @tc.number: AudioEndpointInner_UpdateEndpointStatus_001
+ * @tc.desc: Test UpdateEndpointStatus with valid checker and RUNNING status
+ */
+HWTEST_F(AudioEndpointInnerTest, AudioEndpointInner_UpdateEndpointStatus_001, TestSize.Level1)
+{
+    AudioEndpoint::EndpointType type = AudioEndpoint::TYPE_MMAP;
+    uint64_t id = 123;
+    AudioMode audioMode = AUDIO_MODE_PLAYBACK;
+
+    auto audioEndpointInner = std::make_shared<AudioEndpointInner>(type, id, audioMode);
+    ASSERT_NE(audioEndpointInner, nullptr);
+
+    // Create mock checker
+    auto mockChecker = std::make_shared<MockAudioStatusChecker>();
+    audioEndpointInner->checker = mockChecker;
+    audioEndpointInner->fastRenderId_ = 456; // Set a test fastRenderId
+
+    // Expect the UpdateStatus method to be called with correct parameters
+    EXPECT_CALL(*mockChecker, UpdateStatus(
+        audioEndpointInner->fastRenderId_,
+        audioEndpointInner->GetEndpointName(),
+        AudioEndpoint::EndpointStatus::RUNNING))
+        .Times(1);
+
+    audioEndpointInner->UpdateEndpointStatus(AudioEndpoint::EndpointStatus::RUNNING);
+
+    // Verify endpoint status was updated
+    EXPECT_EQ(audioEndpointInner->endpointStatus_.load(), AudioEndpoint::EndpointStatus::RUNNING);
+}
+
+/*
+ * @tc.name: AudioEndpointInner_UpdateEndpointStatus_002
+ * @tc.type: FUNC
+ * @tc.number: AudioEndpointInner_UpdateEndpointStatus_002
+ * @tc.desc: Test UpdateEndpointStatus with IDLE status
+ */
+HWTEST_F(AudioEndpointInnerTest, AudioEndpointInner_UpdateEndpointStatus_002, TestSize.Level1)
+{
+    AudioEndpoint::EndpointType type = AudioEndpoint::TYPE_MMAP;
+    uint64_t id = 123;
+    AudioMode audioMode = AUDIO_MODE_PLAYBACK;
+
+    auto audioEndpointInner = std::make_shared<AudioEndpointInner>(type, id, audioMode);
+    ASSERT_NE(audioEndpointInner, nullptr);
+
+    auto mockChecker = std::make_shared<MockAudioStatusChecker>();
+    audioEndpointInner->checker = mockChecker;
+    audioEndpointInner->fastRenderId_ = 456;
+
+    EXPECT_CALL(*mockChecker, UpdateStatus(
+        audioEndpointInner->fastRenderId_,
+        audioEndpointInner->GetEndpointName(),
+        AudioEndpoint::EndpointStatus::IDLE))
+        .Times(1);
+
+    audioEndpointInner->UpdateEndpointStatus(AudioEndpoint::EndpointStatus::IDLE);
+
+    EXPECT_EQ(audioEndpointInner->endpointStatus_.load(), AudioEndpoint::EndpointStatus::IDLE);
+}
+
+/*
+ * @tc.name: AudioEndpointInner_UpdateEndpointStatus_003
+ * @tc.type: FUNC
+ * @tc.number: AudioEndpointInner_UpdateEndpointStatus_003
+ * @tc.desc: Test UpdateEndpointStatus with null checker
+ */
+HWTEST_F(AudioEndpointInnerTest, AudioEndpointInner_UpdateEndpointStatus_003, TestSize.Level1)
+{
+    AudioEndpoint::EndpointType type = AudioEndpoint::TYPE_MMAP;
+    uint64_t id = 123;
+    AudioMode audioMode = AUDIO_MODE_PLAYBACK;
+
+    auto audioEndpointInner = std::make_shared<AudioEndpointInner>(type, id, audioMode);
+    ASSERT_NE(audioEndpointInner, nullptr);
+
+    // Set checker to null
+    audioEndpointInner->checker = nullptr;
+
+    // Should not crash and still update endpoint status
+    audioEndpointInner->UpdateEndpointStatus(AudioEndpoint::EndpointStatus::RUNNING);
+
+    EXPECT_EQ(audioEndpointInner->endpointStatus_.load(), AudioEndpoint::EndpointStatus::RUNNING);
+}
+
+/*
+ * @tc.name: AudioEndpointInner_UpdateEndpointStatus_004
+ * @tc.type: FUNC
+ * @tc.number: AudioEndpointInner_UpdateEndpointStatus_004
+ * @tc.desc: Test UpdateEndpointStatus with different fastRenderId values
+ */
+HWTEST_F(AudioEndpointInnerTest, AudioEndpointInner_UpdateEndpointStatus_004, TestSize.Level1)
+{
+    AudioEndpoint::EndpointType type = AudioEndpoint::TYPE_MMAP;
+    uint64_t id = 123;
+    AudioMode audioMode = AUDIO_MODE_PLAYBACK;
+
+    auto audioEndpointInner = std::make_shared<AudioEndpointInner>(type, id, audioMode);
+    ASSERT_NE(audioEndpointInner, nullptr);
+
+    auto mockChecker = std::make_shared<MockAudioStatusChecker>();
+    audioEndpointInner->checker = mockChecker;
+
+    // Test with different fastRenderId values
+    const uint32_t testIds[] = {0, 1, 999, UINT32_MAX};
+
+    for (auto testId : testIds) {
+        audioEndpointInner->fastRenderId_ = testId;
+
+        EXPECT_CALL(*mockChecker, UpdateStatus(
+            testId,
+            audioEndpointInner->GetEndpointName(),
+            AudioEndpoint::EndpointStatus::RUNNING))
+            .Times(1);
+
+        audioEndpointInner->UpdateEndpointStatus(AudioEndpoint::EndpointStatus::RUNNING);
+
+        EXPECT_EQ(audioEndpointInner->endpointStatus_.load(), AudioEndpoint::EndpointStatus::RUNNING);
+
+        // Clear mock expectations for next iteration
+        Mock::VerifyAndClearExpectations(mockChecker.get());
+    }
+}
+
+/*
+ * @tc.name: AudioEndpointInner_UpdateEndpointStatus_005
+ * @tc.type: FUNC
+ * @tc.number: AudioEndpointInner_UpdateEndpointStatus_005
+ * @tc.desc: Test UpdateEndpointStatus multiple consecutive calls
+ */
+HWTEST_F(AudioEndpointInnerTest, AudioEndpointInner_UpdateEndpointStatus_005, TestSize.Level1)
+{
+    AudioEndpoint::EndpointType type = AudioEndpoint::TYPE_MMAP;
+    uint64_t id = 123;
+    AudioMode audioMode = AUDIO_MODE_PLAYBACK;
+
+    auto audioEndpointInner = std::make_shared<AudioEndpointInner>(type, id, audioMode);
+    ASSERT_NE(audioEndpointInner, nullptr);
+
+    auto mockChecker = std::make_shared<MockAudioStatusChecker>();
+    audioEndpointInner->checker = mockChecker;
+    audioEndpointInner->fastRenderId_ = 456;
+
+    // Expect multiple calls with different statuses
+    testing::Sequence seq;
+    EXPECT_CALL(*mockChecker, UpdateStatus(_, _, AudioEndpoint::EndpointStatus::RUNNING))
+        .Times(1)
+        .InSequence(seq);
+    EXPECT_CALL(*mockChecker, UpdateStatus(_, _, AudioEndpoint::EndpointStatus::IDLE))
+        .Times(1)
+        .InSequence(seq);
+    EXPECT_CALL(*mockChecker, UpdateStatus(_, _, AudioEndpoint::EndpointStatus::RUNNING))
+        .Times(1)
+        .InSequence(seq);
+
+    // Make multiple consecutive calls
+    audioEndpointInner->UpdateEndpointStatus(AudioEndpoint::EndpointStatus::RUNNING);
+    EXPECT_EQ(audioEndpointInner->endpointStatus_.load(), AudioEndpoint::EndpointStatus::RUNNING);
+
+    audioEndpointInner->UpdateEndpointStatus(AudioEndpoint::EndpointStatus::IDLE);
+    EXPECT_EQ(audioEndpointInner->endpointStatus_.load(), AudioEndpoint::EndpointStatus::IDLE);
+
+    audioEndpointInner->UpdateEndpointStatus(AudioEndpoint::EndpointStatus::RUNNING);
+    EXPECT_EQ(audioEndpointInner->endpointStatus_.load(), AudioEndpoint::EndpointStatus::RUNNING);
+}
+
+/*
+ * @tc.name: AudioEndpointInner_UpdateEndpointStatus_006
+ * @tc.type: FUNC
+ * @tc.number: AudioEndpointInner_UpdateEndpointStatus_006
+ * @tc.desc: Test UpdateEndpointStatus with different endpoint types
+ */
+HWTEST_F(AudioEndpointInnerTest, AudioEndpointInner_UpdateEndpointStatus_006, TestSize.Level1)
+{
+    // Test with different endpoint types
+    AudioEndpoint::EndpointType types[] = {
+        AudioEndpoint::TYPE_MMAP,
+        AudioEndpoint::TYPE_LOW_LATENCY,
+        AudioEndpoint::TYPE_STANDARD
+    };
+
+    for (auto type : types) {
+        uint64_t id = 123;
+        AudioMode audioMode = AUDIO_MODE_PLAYBACK;
+
+        auto audioEndpointInner = std::make_shared<AudioEndpointInner>(type, id, audioMode);
+        ASSERT_NE(audioEndpointInner, nullptr);
+
+        auto mockChecker = std::make_shared<MockAudioStatusChecker>();
+        audioEndpointInner->checker = mockChecker;
+        audioEndpointInner->fastRenderId_ = 456;
+
+        EXPECT_CALL(*mockChecker, UpdateStatus(
+            audioEndpointInner->fastRenderId_,
+            audioEndpointInner->GetEndpointName(),
+            AudioEndpoint::EndpointStatus::RUNNING))
+            .Times(1);
+
+        audioEndpointInner->UpdateEndpointStatus(AudioEndpoint::EndpointStatus::RUNNING);
+
+        EXPECT_EQ(audioEndpointInner->endpointStatus_.load(), AudioEndpoint::EndpointStatus::RUNNING);
+    }
 }
 } // namespace AudioStandard
 } // namespace OHOS
