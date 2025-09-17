@@ -30,9 +30,6 @@ using namespace std;
 namespace OHOS {
 namespace AudioStandard {
 const int32_t FORMAT_COUNT = 5;
-const int32_t VOLSTART_COUNT = 1;
-const int64_t SILENT_COUNT = 1;
-const int64_t SOUND_COUNT = -1;
 const uint8_t BUFFER_CONSTANT = 1;
 const uint32_t FRAMESIZE = 5;
 const uint32_t FRAMESIZE_NEW = 1;
@@ -144,12 +141,12 @@ void AudioLogUtilsFuzzTest()
 {
     std::string logTag = "logTag";
     ChannelVolumes vols;
-    int64_t countSilent = SILENT_COUNT;
+    int64_t countSilent = GetData<int64_t>();
     AudioLogUtils::ProcessVolumeData(logTag, vols, countSilent);
 
     ChannelVolumes volumes;
-    volumes.volStart[0] = VOLSTART_COUNT;
-    int64_t countSound = SOUND_COUNT;
+    volumes.volStart[0] = GetData<int32_t>();
+    int64_t countSound = GetData<int64_t>();
     AudioLogUtils::ProcessVolumeData(logTag, volumes, countSound);
 }
 
