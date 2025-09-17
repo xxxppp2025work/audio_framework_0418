@@ -13,73 +13,130 @@
  * limitations under the License.
  */
 
-#ifndef OH_AUDIO_VOLUME_MANAGER_H
-#define OH_AUDIO_VOLUME_MANAGER_H
+#ifndef OH_AUDIO_SUITE_ENGINE_H
+#define OH_AUDIO_SUITE_ENGINE_H
 
-#include "audio_system_manager.h"
-#include "audio_policy_interface.h"
-#include "native_audio_volume_manager.h"
+#include <mutex>
+#include <cstdint>
+#include <unordered_map>
+#include "native_audio_suite_engine.h"
+#include "audio_suite_manager.h"
+#include "OHAudioSuiteNodeBuilder.h"
 
 namespace OHOS {
 namespace AudioStandard {
-class OHStreamVolumeChangeCallback : public StreamVolumeChangeCallback {
-public:
-    OHStreamVolumeChangeCallback(OH_AudioVolumeManager_OnStreamVolumeChangeCallback callback, StreamUsage usage,
-        void *userData)
-        : callback_(callback), usage_(usage), userData_(userData)
-    {
-    }
 
-    void OnStreamVolumeChange(StreamVolumeEvent streamVolumeEvent) override;
+class OHSuiteInputNodeWriteDataCallBack : public AudioSuite::SuiteInputNodeWriteDataCallBack {
+public:
+    OHSuiteInputNodeWriteDataCallBack(OH_AudioNode *audioNode, OH_AudioNode_OnWriteDataCallBack callback, void *data)
+        : audioNode_(audioNode), callback_(callback), userData_(data) {}
+    ~OHSuiteInputNodeWriteDataCallBack() = default;
+
+    int32_t OnWriteDataCallBack(void *audioData, int32_t audioDataSize, bool *finished) override;
+
 private:
-    OH_AudioVolumeManager_OnStreamVolumeChangeCallback callback_ = nullptr;
-    StreamUsage usage_ = StreamUsage::STREAM_USAGE_INVALID;
+    OH_AudioNode *audioNode_ = nullptr;
+    OH_AudioNode_OnWriteDataCallBack callback_ = nullptr;
     void *userData_ = nullptr;
 };
 
-class OHAudioRingerModeCallback : public AudioRingerModeCallback {
+class OHOnReadTapDataCallback : public AudioSuite::SuiteNodeReadTapDataCallback {
 public:
-    OHAudioRingerModeCallback(OH_AudioVolumeManager_OnRingerModeChangeCallback callback, void *userData)
-        : callback_(callback), userData_(userData)
+    OHOnReadTapDataCallback(OH_AudioNode_OnReadTapDataCallback callback,
+        OH_AudioNode *ohAudioNode, void *userData)
+        : ohAudioNode_(ohAudioNode), callback_(callback), userData_(userData)
     {
     }
+    ~OHOnReadTapDataCallback() = default;
 
-    void OnRingerModeUpdated(const AudioRingerMode &ringerMode) override;
+    void OnReadTapDataCallback(void *audioData, int32_t audioDataSize) override;
+
 private:
-    OH_AudioVolumeManager_OnRingerModeChangeCallback callback_ = nullptr;
+    OH_AudioNode *ohAudioNode_ = nullptr;
+    OH_AudioNode_OnReadTapDataCallback callback_ = nullptr;
     void *userData_ = nullptr;
 };
 
-class OHAudioVolumeManager {
+class OHAudioNode {
 public:
-    ~OHAudioVolumeManager() = default;
+    OHAudioNode(uint32_t id, AudioSuite::AudioNodeType type) : nodeId_(id), type_(type) {};
+    ~OHAudioNode() = default;
 
-    static OHAudioVolumeManager *GetInstance();
-    int32_t GetMaxVolumeByUsage(StreamUsage streamUsage);
-    int32_t GetMinVolumeByUsage(StreamUsage streamUsage);
-    int32_t GetVolumeByUsage(StreamUsage streamUsage);
-    int32_t IsMuteByUsage(StreamUsage streamUsage, bool &isMute);
-    int32_t GetRingerMode();
-    int32_t SetStreamVolumeChangeCallback(OH_AudioVolumeManager_OnStreamVolumeChangeCallback callback,
-        StreamUsage streamUsage, void *userData);
-    int32_t UnsetStreamVolumeChangeCallback(OH_AudioVolumeManager_OnStreamVolumeChangeCallback callback);
-    int32_t SetAudioRingerModeChangeCallback(OH_AudioVolumeManager_OnRingerModeChangeCallback callback, void *userData);
-    int32_t UnsetAudioRingerModeChangeCallback(OH_AudioVolumeManager_OnRingerModeChangeCallback callback);
+    uint32_t GetNodeId() const
+    {
+        return nodeId_;
+    }
+
+    AudioSuite::AudioNodeType GetNodeType() const
+    {
+        return type_;
+    }
 
 private:
-    OHAudioVolumeManager();
+    uint32_t nodeId_ = AudioSuite::INVALID_NODE_ID;
+    AudioSuite::AudioNodeType type_;
+};
 
-    AudioSystemManager *audioSystemManager_ = nullptr;
-    std::shared_ptr<AudioGroupManager> audioGroupManager_ = nullptr;
-    std::map<OH_AudioVolumeManager_OnRingerModeChangeCallback,
-        std::shared_ptr<OHAudioRingerModeCallback>> ringerModeCallbacks_;
-    std::map<OH_AudioVolumeManager_OnStreamVolumeChangeCallback,
-        std::pair<StreamUsage, std::shared_ptr<OHStreamVolumeChangeCallback>>> streamVolumeCallbacks_;
+class OHAudioSuitePipeline {
+public:
+    OHAudioSuitePipeline(uint32_t id) : pipelineId_(id) {};
+    ~OHAudioSuitePipeline() = default;
 
-    std::mutex ringerModeCbMutex_;
-    std::mutex streamVolumeCbMutex_;
+    uint32_t GetPipelineId() const
+    {
+        return pipelineId_;
+    }
+
+private:
+    uint32_t pipelineId_ = AudioSuite::INVALID_PIPELINE_ID;
+};
+
+class OHAudioSuiteEngine {
+public:
+    ~OHAudioSuiteEngine() {};
+
+    static OHAudioSuiteEngine *GetInstance();
+
+    // engine
+    int32_t CreateEngine();
+    int32_t DestroyEngine();
+
+    // pipeline
+    int32_t CreatePipeline(OH_AudioSuitePipeline **audioSuitePipeline);
+    int32_t DestroyPipeline(OHAudioSuitePipeline *audioPipeline);
+    int32_t StartPipeline(OHAudioSuitePipeline *audioPipeline);
+    int32_t StopPipeline(OHAudioSuitePipeline *audioPipeline);
+    int32_t GetPipelineState(OHAudioSuitePipeline *audioPipeline, OH_AudioSuite_PipelineState *state);
+    int32_t RenderFrame(OHAudioSuitePipeline *audioPipeline,
+        uint8_t *audioData, int32_t frameSize, int32_t *writeSize, bool *finishedFlag);
+
+    // node
+    int32_t CreateNode(
+        OHAudioSuitePipeline *audioSuitePipeline, OHAudioSuiteNodeBuilder *builder, OH_AudioNode **audioNode);
+    int32_t DestroyNode(OHAudioNode *node);
+    int32_t GetNodeEnableStatus(OHAudioNode *node, OH_AudioNodeEnable *enable);
+    int32_t EnableNode(OHAudioNode *node, OH_AudioNodeEnable enable);
+    int32_t SetAudioFormat(OHAudioNode *node, OH_AudioFormat *audioFormat);
+    int32_t ConnectNodes(OHAudioNode *srcNode, OHAudioNode *destNode,
+        OH_AudioNode_Port_Type sourcePortType, OH_AudioNode_Port_Type destPortType);
+    int32_t DisConnectNodes(OHAudioNode *srcNode, OHAudioNode *destNode);
+    int32_t SetEquailizerMode(OHAudioNode *node, OH_EqualizerMode eqMode);
+    int32_t SetEqualizerFrequencyBandGains(
+        OHAudioNode *node, OH_EqualizerFrequencyBandGains frequencyBandGains);
+    int32_t SetSoundFiledType(OHAudioNode *node, OH_SoundFieldType soundFieldType);
+    int32_t SetEnvironmentType(OHAudioNode *node, OH_EnvironmentType enviromentType);
+    int32_t SetVoiceBeautifierType(
+        OHAudioNode *node, OH_VoiceBeautifierType voiceBeautifierType);
+    int32_t InstallTap(OHAudioNode *node,
+        OH_AudioNode_Port_Type portType, OH_AudioNode_OnReadTapDataCallback callback, void *userData);
+    int32_t RemoveTap(OHAudioNode *node, OH_AudioNode_Port_Type portType);
+
+private:
+    explicit OHAudioSuiteEngine() {};
+    OHAudioSuiteEngine(const OHAudioSuiteEngine&) = delete;
+    OHAudioSuiteEngine& operator=(const OHAudioSuiteEngine&) = delete;
 };
 
 } // namespace AudioStandard
 } // namespace OHOS
-#endif // OH_AUDIO_VOLUME_MANAGER_H
+#endif // OH_AUDIO_SUITE_ENGINE_H
