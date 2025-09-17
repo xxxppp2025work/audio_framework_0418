@@ -28,7 +28,7 @@ bool SinkAdapaterOperationChecker::IsOtherEndpointRunning(const FastRenderIdType
 {
     std::lock_guard<std::mutex> lock(checkerMutex);
     auto fastRenderIt = operationMap.find(fastRenderId);
-    if (fastRendIt == operationMap.end()) {
+    if (fastRenderIt == operationMap.end()) {
         return false;
     }
     const auto &operationList = fastRenderIt->second;
