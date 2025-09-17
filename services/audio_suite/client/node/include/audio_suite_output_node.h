@@ -17,7 +17,6 @@
 #define AUDIO_SUITE_OUTPUT_NODE_H
 
 #include "audio_suite_channel.h"
-//临时
 #include "audio_suite_pcm_buffer.h"
 #include "channel_converter.h"
 #include "hpae_format_convert.h"
