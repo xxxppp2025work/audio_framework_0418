@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023 Huawei Device Co., Ltd.
+ * Copyright (c) 2025 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -21,24 +21,23 @@
  *
  * @syscap SystemCapability.Multimedia.Audio.Core
  *
- * @since 10
+ * @since 22
  * @version 1.0
  */
 
 /**
- * @file native_audiostream_base.h
+ * @file native_audio_suite_base.h
  *
- * @brief Declare the underlying data structure.
+ * @brief Declare underlying data structure.
  *
  * @library libohaudio.so
  * @syscap SystemCapability.Multimedia.Audio.Core
- * @kit AudioKit
- * @since 10
+ * @since 22
  * @version 1.0
  */
 
-#ifndef NATIVE_AUDIOSTREAM_BASE_H
-#define NATIVE_AUDIOSTREAM_BASE_H
+#ifndef NATIVE_AUDIO_SUITE_BASE_H
+#define NATIVE_AUDIO_SUITE_BASE_H
 
 #include <stdint.h>
 #include "multimedia/native_audio_channel_layout.h"
@@ -47,890 +46,605 @@
 extern "C" {
 #endif
 
-struct OH_AudioDeviceDescriptorArray;
+/**
+ * @brief Define audio node type.
+ *
+ * @since 22
+ */
+typedef enum {
+    /**
+     * input node type.
+     *
+     * @since 22
+     */
+    AUDIOSUITE_NODE_TYPE_INPUT = 1,
+    /**
+     * output node type.
+     *
+     * @since 22
+     */
+    AUDIOSUITE_NODE_TYPE_OUTPUT = 2,
+    /**
+     * Equalization node type.
+     *
+     * @since 22
+     */
+    AUDIOSUITE_NODE_TYPE_EQUALIZER = 3,
+    /**
+     * Noise reduction node type.
+     *
+     * @since 22
+     */
+    AUDIOSUITE_NODE_TYPE_NOISE_REDUCTION = 4,
+    /**
+     * Sound field node type.
+     *
+     * @since 22
+     */
+    AUDIOSUITE_NODE_TYPE_SOUND_FIELD = 5,
+    /**
+     * Audio Separation node type.
+     *
+     * @since 22
+     */
+    AUDIOSUITE_NODE_TYPE_AUDIO_SEPARATION = 6,
+    /**
+     * Tempo Pitch node type.
+     *
+     * @since 22
+     */
+    AUDIOSUITE_NODE_TYPE_TEMPO_PITCH = 7,
+    /**
+     * Space Render node type.
+     *
+     * @since 22
+     */
+    AUDIOSUITE_NODE_TYPE_SPACE_REDNER = 8,
+    /**
+     * Voice beautifier node type.
+     *
+     * @since 22
+     */
+    AUDIOSUITE_NODE_TYPE_VOICE_BEAUTIFIER = 9,
+    /**
+     * Scene effect node type.
+     *
+     * @since 22
+     */
+    AUDIOSUITE_NODE_TYPE_ENVIRONMENT_EFFECT = 10,
+    /**
+     * Audio mixer node type.
+     *
+     * @since 22
+     */
+    AUDIOSUITE_NODE_TYPE_AUDIO_MIXER = 11,
+} OH_AudioNode_Type;
+
+/**
+ * @brief Define audio node enable status, This property is only supported for effect nodes.
+ *
+ * @since 22
+ */
+typedef enum {
+    /**
+     * input node type.
+     *
+     * @since 22
+     */
+    AUDIOSUITE_NODE_ENABLE = 1,
+    /**
+     * input node type.
+     *
+     * @since 22
+     */
+    AUDIOSUITE_NODE_DISABLE = 2,
+} OH_AudioNodeEnable;
+
+/**
+ * @brief Define pipeline work mode
+ *
+ * @since 22
+ */
+typedef enum {
+    /**
+     * The pipeline supports creating various effect nodes in suite mode.
+     *
+     * @since 22
+     */
+    AUDIOSUITE_PIPELINE_EDIT_MODE = 1,
+    /**
+     * If you need to play audio after effect processing, you should select this mode.
+     * In real-time rendering mode, the pipeline supports EQ effect processing.
+     *
+     * @since 22
+     */
+    AUDIOSUITE_PIPELINE_REALTIME_MODE = 2,
+} OH_AudioSuite_PipelineWorkMode;
+
+/**
+ * @brief Define pipeline state
+ *
+ * @since 22
+ */
+typedef enum {
+    /**
+     * The pipeline is in a stopped state.
+     *
+     * @since 22
+     */
+    AUDIOSUITE_PIPELINE_STOPPED = 1,
+    /**
+     * The pipeline is in a running state.
+     *
+     * @since 22
+     */
+    AUDIOSUITE_PIPELINE_RUNNING = 2,
+} OH_AudioSuite_PipelineState;
+
+/**
+ * @brief Define pipeline processing state. When the pipeline is in the running state,
+ *        the application calls the OH_AudioSuiteEngine_RenderFrame interface to process the raw data.
+ *        At this point, the pipeline is in the AUDIOSUITE_PIPELINE_PROCESSING state.
+ *        Once all the raw data has been processed, the pipeline transitions to the AUDIOSUITE_PIPELINE_FINISHED state.
+ *
+ * @since 22
+ */
+typedef enum {
+    /**
+     * The pipeline is processing data.
+     *
+     * @since 22
+     */
+    AUDIOSUITE_PIPELINE_PROCESSING = 1,
+    /**
+     * The pipeline has completed data processing. .
+     *
+     * @since 22
+     */
+    AUDIOSUITE_PIPELINE_FINISHED = 2,
+} OH_AudioSuite_PipelineProcessState;
 
 /**
  * @brief Define the result of the function execution.
  *
- * @since 10
+ * @since 22
  */
-typedef enum {
+typedef enum
+{
     /**
      * @error The call was successful.
      *
-     * @since 10
+     * @since 22
      */
-    AUDIOSTREAM_SUCCESS = 0,
-
+    AUDIOSUITE_SUCCESS = 0,
     /**
      * @error This means that the function was executed with an invalid input parameter.
      *
-     * @since 10
+     * @since 22
      */
-    AUDIOSTREAM_ERROR_INVALID_PARAM = 1,
-
+    AUDIOSUITE_ERROR_INVALID_PARAM = 1,
     /**
      * @error Execution status exception.
      *
-     * @since 10
+     * @since 22
      */
-    AUDIOSTREAM_ERROR_ILLEGAL_STATE = 2,
-
+    AUDIOSUITE_ERROR_ILLEGAL_STATE = 2,
     /**
      * @error An system error has occurred.
      *
-     * @since 10
+     * @since 22
      */
-    AUDIOSTREAM_ERROR_SYSTEM = 3,
-
+    AUDIOSUITE_ERROR_SYSTEM = 3,
     /**
      * @error Unsupported audio format, such as unsupported encoding type, sample format etc.
      *
-     * @since 19
+     * @since 22
      */
-    AUDIOSTREAM_ERROR_UNSUPPORTED_FORMAT = 4
-} OH_AudioStream_Result;
+    AUDIOSUITE_ERROR_UNSUPPORTED_FORMAT = 4,
+    /**
+     * @error audio engine not exist.
+     *
+     * @since 22
+     */
+    AUDIOSUITE_ERROR_ENGINE_NOT_EXIST = 5,
+    /**
+     * @error audio pipeline not exist.
+     *
+     * @since 22
+     */
+    AUDIOSUITE_ERROR_PIPELINE_NOT_EXIST = 6,
+    /**
+     * @error audio pipeline not exist.
+     *
+     * @since 22
+     */
+    AUDIOSUITE_ERROR_NODE_NOT_EXIST = 7,
+    /**
+     * @error the connect or disconnect betwen the nodes is unsupported.
+     *
+     * @since 22
+     */
+    AUDIOSUITE_ERROR_UNSUPPORT_CONNECT = 8,
+    /**
+     * @error the operation of current pipeline or node is unsupported.
+     *
+     * @since 22
+     */
+    AUDIOSUITE_ERROR_UNSUPPORT_OPERATION = 9,
+    /**
+     * @error The number of created pipelines or nodes exceeds the system specification.
+     *
+     * @since 22
+     */
+    AUDIOSUITE_ERROR_CREATED_EXCEED_SYSTEM_LIMITS = 10,
+} OH_AudioSuite_Result;
 
 /**
- * @brief Define the audio stream type.
+ * @brief Define the result of the callback function.
  *
- * @since 10
+ * @since 22
  */
-typedef enum {
+typedef enum
+{
     /**
-     * The type for audio stream is renderer.
+     * @Result of audio data callabck is invalid.
      *
-     * @since 10
+     * @since 22
      */
-    AUDIOSTREAM_TYPE_RENDERER = 1,
-
+    AUDIOSUITE_DATA_CALLBACK_RESULT_INVALID = -1,
     /**
-     * The type for audio stream is capturer.
+     * @Result of audio data callabck is valid.
      *
-     * @since 10
+     * @since 22
      */
-    AUDIOSTREAM_TYPE_CAPTURER = 2
-} OH_AudioStream_Type;
+    AUDIOSUITE_DATA_CALLBACK_RESULT_VALID = 0,
+} OH_AudioSuite_Callback_Result;
 
 /**
- * @brief Define the audio stream sample format.
+ * @brief The port of a node refers to the input or output port that connects this node to other nodes.
+ *        Most nodes have only one outport, with the type set to default.
  *
- * @since 10
+ * @since 22
+ */
+typedef enum
+{
+    /**
+     * @default type.
+     *
+     * @since 22
+     */
+    AUDIO_NODE_DEFAULT_OUTPORT_TYPE = 0,
+    /**
+     * @human sound type.
+     *
+     * @since 22
+     */
+    AUDIO_NODE_HUMAN_SOUND_OUTPORT_TYPE = 1,
+    /**
+     * @background sound type.
+     *
+     * @since 22
+     */
+    AUDIO_NODE_BACKGROUND_SOUND_OUTPORT_TYPE = 2,
+} OH_AudioNode_Port_Type;
+
+/**
+ * @brief Define the audio sample format.
+ *
+ * @since 22
  */
 typedef enum {
     /**
      * Unsigned 8 format.
      *
-     * @since 10
+     * @since 22
      */
-    AUDIOSTREAM_SAMPLE_U8 = 0,
+    AUDIO_SAMPLE_U8 = 0,
     /**
      * Signed 16 bit integer, little endian.
      *
-     * @since 10
+     * @since 22
      */
-    AUDIOSTREAM_SAMPLE_S16LE = 1,
+    AUDIO_SAMPLE_S16LE = 1,
     /**
      * Signed 24 bit integer, little endian.
      *
-     * @since 10
+     * @since 22
      */
-    AUDIOSTREAM_SAMPLE_S24LE = 2,
+    AUDIO_SAMPLE_S24LE = 2,
     /**
      * Signed 32 bit integer, little endian.
      *
-     * @since 10
+     * @since 22
      */
-    AUDIOSTREAM_SAMPLE_S32LE = 3,
+    AUDIO_SAMPLE_S32LE = 3,
     /**
      * 32 bit IEEE floating point, little endian.
      *
-     * @since 16
+     * @since 22
      */
-    AUDIOSTREAM_SAMPLE_F32LE = 4,
-} OH_AudioStream_SampleFormat;
+    AUDIO_SAMPLE_F32LE = 4,
+} OH_Audio_SampleFormat;
 
 /**
  * @brief Define the audio encoding type.
  *
- * @since 10
+ * @since 22
  */
 typedef enum {
     /**
      * PCM encoding type.
      *
-     * @since 10
+     * @since 22
      */
-    AUDIOSTREAM_ENCODING_TYPE_RAW = 0,
-    /**
-     * AudioVivid encoding type.
-     *
-     * @since 12
-     */
-    AUDIOSTREAM_ENCODING_TYPE_AUDIOVIVID = 1,
-    /**
-     * E_AC3 encoding type.
-     *
-     * @since 19
-     */
-    AUDIOSTREAM_ENCODING_TYPE_E_AC3 = 2,
-} OH_AudioStream_EncodingType;
+    AUDIO_ENCODING_TYPE_RAW = 0,
+} OH_Audio_EncodingType;
 
 /**
- * @brief Define the audio stream info structure, used to describe basic audio format.
+ * @brief Define the audio format info structure, used to describe basic audio format.
  *
- * @since 19
+ * @since 22
  */
-typedef struct OH_AudioStreamInfo {
+typedef struct OH_AudioFormat {
     /**
      * @brief Audio sampling rate.
      *
-     * @since 19
+     * @since 22
      */
     int32_t samplingRate;
     /**
      * @brief Audio channel layout.
      *
-     * @since 19
+     * @since 22
      */
     OH_AudioChannelLayout channelLayout;
     /**
+     * @brief Audio channel layout count.
+     *
+     * @since 22
+     */
+    uint32_t channelCount;
+    /**
      * @brief Audio encoding format type.
      *
-     * @since 19
+     * @since 22
      */
-    OH_AudioStream_EncodingType encodingType;
+    OH_Audio_EncodingType encodingType;
     /**
      * @brief Audio sample format.
      *
-     * @since 19
+     * @since 22
      */
-    OH_AudioStream_SampleFormat sampleFormat;
-} OH_AudioStreamInfo;
+    OH_Audio_SampleFormat sampleFormat;
+} OH_AudioFormat;
 
 /**
- * @brief Define the audio stream usage.
- * Audio stream usage is used to describe what work scenario
- * the current stream is used for.
+ * @brief Define the equalizer mode.
  *
- * @since 10
+ * @since 22
  */
 typedef enum {
     /**
-     * Unknown usage.
+     * Default equalization effect
      *
-     * @since 10
+     * @since 22
      */
-    AUDIOSTREAM_USAGE_UNKNOWN = 0,
+    EQUALIZER_DEFAULT_MODE = 1,
     /**
-     * Music usage.
+     * Ballad equalization effect
      *
-     * @since 10
+     * @since 22
      */
-    AUDIOSTREAM_USAGE_MUSIC = 1,
+    EQUALIZER_BALLADS_MODE = 2,
     /**
-     * Voice communication usage.
+     * Chinese style equalization effect.
      *
-     * @since 10
+     * @since 22
      */
-    AUDIOSTREAM_USAGE_VOICE_COMMUNICATION = 2,
+    EQUALIZER_CHINESE_STYLE_MODE = 3,
     /**
-     * Voice assistant usage.
+     * Classic equalization effect
      *
-     * @since 10
+     * @since 22
      */
-    AUDIOSTREAM_USAGE_VOICE_ASSISTANT = 3,
+    EQUALIZER_CLASSICAL_MODE = 4,
     /**
-     * Alarm usage.
+     * Dance music equalization effect
      *
-     * @since 10
+     * @since 22
      */
-    AUDIOSTREAM_USAGE_ALARM = 4,
+    EQUALIZER_DANCE_MUSIC_MODE = 5,
     /**
-     * Voice message usage.
+     * Jazz equalization effect
      *
-     * @since 10
+     * @since 22
      */
-    AUDIOSTREAM_USAGE_VOICE_MESSAGE = 5,
+    EQUALIZER_JAZZ_MODE = 6,
     /**
-     * Ringtone usage.
+     * Pop equalization effect
      *
-     * @since 10
+     * @since 22
      */
-    AUDIOSTREAM_USAGE_RINGTONE = 6,
+    EQUALIZER_POP_MODE = 7,
     /**
-     * Notification usage.
+     * R&B equalization effect
      *
-     * @since 10
+     * @since 22
      */
-    AUDIOSTREAM_USAGE_NOTIFICATION = 7,
+    EQUALIZER_RB_MODE = 8,
     /**
-     * Accessibility usage, such as screen reader.
+     * Rock equalization effect
      *
-     * @since 10
+     * @since 22
      */
-    AUDIOSTREAM_USAGE_ACCESSIBILITY = 8,
-    /**
-     * Movie or video usage.
-     *
-     * @since 10
-     */
-    AUDIOSTREAM_USAGE_MOVIE = 10,
-    /**
-     * Game sound effect usage.
-     *
-     * @since 10
-     */
-    AUDIOSTREAM_USAGE_GAME = 11,
-    /**
-     * Audiobook usage.
-     *
-     * @since 10
-     */
-    AUDIOSTREAM_USAGE_AUDIOBOOK = 12,
-    /**
-     * Navigation usage.
-     *
-     * @since 10
-     */
-    AUDIOSTREAM_USAGE_NAVIGATION = 13,
-     /**
-     * Video call usage.
-     *
-     * @since 12
-     */
-    AUDIOSTREAM_USAGE_VIDEO_COMMUNICATION = 17,
-} OH_AudioStream_Usage;
+    EQUALIZER_ROCK_MODE = 9,
+} OH_EqualizerMode;
 
 /**
- * @brief Define the audio latency mode.
+ * @brief Define the sound field type.
  *
- * @since 10
+ * @since 22
  */
 typedef enum {
     /**
-     * This is a normal audio scene.
+     * Close sound field type.
      *
-     * @since 10
+     * @since 22
      */
-    AUDIOSTREAM_LATENCY_MODE_NORMAL = 0,
+    SOUND_FIELD_CLOSE = 1,
     /**
-     * This is a low latency audio scene.
+     * Front facing sound field type.
      *
-     * @since 10
+     * @since 22
      */
-    AUDIOSTREAM_LATENCY_MODE_FAST = 1
-} OH_AudioStream_LatencyMode;
+    SOUND_FIELD_FRONT_FACING = 2,
+    /**
+     * Grand sound field type.
+     *
+     * @since 22
+     */
+    SOUND_FIELD_GRAND = 3,
+    /**
+     * Near sound field type.
+     *
+     * @since 22
+     */
+    SOUND_FIELD_NEAR = 4,
+    /**
+     * Near sound field type.
+     *
+     * @since 22
+     */
+    SOUND_FIELD_WIDE = 5,
+} OH_SoundFieldType;
 
 /**
- * @brief Enumerates audio direct playback modes.
+ * @brief Define the environment type.
  *
- * @since 19
+ * @since 22
  */
 typedef enum {
     /**
-     * Direct playback is not supported.
+     * Close environment effect type.
      *
-     * @since 19
+     * @since 22
      */
-    AUDIOSTREAM_DIRECT_PLAYBACK_NOT_SUPPORTED = 0,
+    ENVIRONMENT_TYPE_CLOSE = -1,
     /**
-     * Direct playback mode which is bitstream pass-through such as compressed pass-through.
+     * Broadcast environment effect type.
      *
-     * @since 19
+     * @since 22
      */
-    AUDIOSTREAM_DIRECT_PLAYBACK_BITSTREAM_SUPPORTED = 1,
+    ENVIRONMENT_TYPE_BROADCAST = 0,
     /**
-     * Direct playback mode of pcm.
+     * Earpiece environment effect type.
      *
-     * @since 19
+     * @since 22
      */
-    AUDIOSTREAM_DIRECT_PLAYBACK_PCM_SUPPORTED = 2
-} OH_AudioStream_DirectPlaybackMode;
+    ENVIRONMENT_TYPE_EARPIECE = 1,
+    /**
+     * Earpiece environment effect type.
+     *
+     * @since 22
+     */
+    ENVIRONMENT_TYPE_UNDERWATER = 2,
+    /**
+     * Gramophone environment effect type.
+     *
+     * @since 22
+     */
+    ENVIRONMENT_TYPE_GRAMOPHONE = 3
+} OH_EnvironmentType;
 
 /**
- * @brief Define the audio stream volume mode.
+ * @brief Define voice beautifier type.
  *
- * @since 18
+ * @since 22
  */
 typedef enum {
     /**
-     * Indicates this audio stream volume will be affected by system volume, also the default behavior.
+     * Clear voice beautifier type.
      *
-     * @since 18
+     * @since 22
      */
-    AUDIOSTREAM_VOLUMEMODE_SYSTEM_GLOBAL = 0,
+    VOICE_BEAUTIFIER_TYPE_CLEAR,
     /**
-     * Indicates this audio stream volume will be affected by app's individual volume percentage which set by yourself
-     * using the app volume api.
+     * Theatre voice beautifier type.
      *
-     * @since 18
+     * @since 22
      */
-    AUDIOSTREAM_VOLUMEMODE_APP_INDIVIDUAL = 1
-} OH_AudioStream_VolumeMode;
+    VOICE_BEAUTIFIER_TYPE_THEATRE,
+    /**
+     * CD voice beautifier type.
+     *
+     * @since 22
+     */
+    VOICE_BEAUTIFIER_TYPE_CD,
+    /**
+     * Studio voice beautifier type.
+     *
+     * @since 22
+     */
+    VOICE_BEAUTIFIER_TYPE_STUDIO,
+    /**
+     * Normal voice beautifier type.
+     *
+     * @since 22
+     */
+    VOICE_BEAUTIFIER_TYPE_NORMAL
+} OH_VoiceBeautifierType;
+
 
 /**
- * @brief Define the audio event.
+ * @brief Define the number of equalizer frequency bands
  *
- * @deprecated since 18
- * @useinstead OH_AudioRenderer_OutputDeviceChangeCallback.
- * @since 10
+ * @since 22
  */
-typedef enum {
-    /**
-     * The routing of the audio has changed.
-     *
-     * @deprecated since 18
-     * @useinstead OH_AudioRenderer_OutputDeviceChangeCallback.
-     * @since 10
-     */
-    AUDIOSTREAM_EVENT_ROUTING_CHANGED = 0
-} OH_AudioStream_Event;
+#define EQUALIZER_BAND_NUM (10)
 
 /**
- * @brief The audio stream states
+ * @brief Define equalizer frequency band gains type
  *
- * @since 10
+ * @since 22
  */
-typedef enum {
-    /**
-     * The invalid state.
-     *
-     * @since 10
-     */
-    AUDIOSTREAM_STATE_INVALID = -1,
-    /**
-     * Create new instance state.
-     *
-     * @since 10
-     */
-    AUDIOSTREAM_STATE_NEW = 0,
-    /**
-     * The prepared state.
-     *
-     * @since 10
-     */
-    AUDIOSTREAM_STATE_PREPARED = 1,
-    /**
-     * The stream is running.
-     *
-     * @since 10
-     */
-    AUDIOSTREAM_STATE_RUNNING = 2,
-    /**
-     * The stream is stopped.
-     *
-     * @since 10
-     */
-    AUDIOSTREAM_STATE_STOPPED = 3,
-    /**
-     * The stream is released.
-     *
-     * @since 10
-     */
-    AUDIOSTREAM_STATE_RELEASED = 4,
-    /**
-     * The stream is paused.
-     *
-     * @since 10
-     */
-    AUDIOSTREAM_STATE_PAUSED = 5,
-} OH_AudioStream_State;
+typedef struct OH_EqualizerFrequencyBandGains {
+    int32_t gains[EQUALIZER_BAND_NUM];
+} OH_EqualizerFrequencyBandGains;
 
 /**
- * @brief Defines the audio interrupt type.
+ * @brief Declare the audio engine.
+ * The handle of audio suite engine is used for audio suite engine related functions.
  *
- * @since 10
+ * @since 22
  */
-typedef enum {
-    /**
-     * Force type, system change audio state.
-     *
-     * @since 10
-     */
-    AUDIOSTREAM_INTERRUPT_FORCE = 0,
-    /**
-     * Share type, application change audio state.
-     *
-     * @since 10
-     */
-    AUDIOSTREAM_INTERRUPT_SHARE = 1
-} OH_AudioInterrupt_ForceType;
+typedef struct OH_AudioEditEngineStruct OH_AudioSuiteEngine;
 
 /**
- * @brief Defines the audio interrupt hint type.
+ * @brief Declare the audio pipe line.
+ * The handle of audio suite pipe line is used for audio pipe line related functions.
  *
- * @since 10
+ * @since 22
  */
-typedef enum {
-    /**
-     * None.
-     *
-     * @since 10
-     */
-    AUDIOSTREAM_INTERRUPT_HINT_NONE = 0,
-    /**
-     * Resume the stream.
-     *
-     * @since 10
-     */
-    AUDIOSTREAM_INTERRUPT_HINT_RESUME = 1,
-    /**
-     * Pause the stream.
-     *
-     * @since 10
-     */
-    AUDIOSTREAM_INTERRUPT_HINT_PAUSE = 2,
-    /**
-     * Stop the stream.
-     *
-     * @since 10
-     */
-    AUDIOSTREAM_INTERRUPT_HINT_STOP = 3,
-    /**
-     * Ducked the stream.
-     *
-     * @since 10
-     */
-    AUDIOSTREAM_INTERRUPT_HINT_DUCK = 4,
-    /**
-     * Unducked the stream.
-     *
-     * @since 10
-     */
-    AUDIOSTREAM_INTERRUPT_HINT_UNDUCK = 5,
-    /**
-     * Mute the stream.
-     *
-     * @since 20
-     */
-    AUDIOSTREAM_INTERRUPT_HINT_MUTE = 6,
-    /**
-     * Unmute the stream.
-     *
-     * @since 20
-     */
-    AUDIOSTREAM_INTERRUPT_HINT_UNMUTE = 7
-} OH_AudioInterrupt_Hint;
+typedef struct OH_AudioEditPipelineStruct OH_AudioSuitePipeline;
 
 /**
- * @brief Defines the audio source type.
+ * @brief Declare the audio node.
+ * The handle of audio suite node is used for audio suite node related functions.
  *
- * @since 10
+ * @since 22
  */
-typedef enum {
-    /**
-     * Invalid type.
-     *
-     * @since 10
-     */
-    AUDIOSTREAM_SOURCE_TYPE_INVALID = -1,
-    /**
-     * Mic source type.
-     *
-     * @since 10
-     */
-    AUDIOSTREAM_SOURCE_TYPE_MIC = 0,
-    /**
-     * Voice recognition source type.
-     *
-     * @since 10
-     */
-    AUDIOSTREAM_SOURCE_TYPE_VOICE_RECOGNITION = 1,
-    /**
-     * Playback capture source type.
-     *
-     * @deprecated since 12
-     * @useinstead OH_AVScreenCapture in native interface.
-     * @since 10
-     */
-    AUDIOSTREAM_SOURCE_TYPE_PLAYBACK_CAPTURE = 2,
-    /**
-     * Voice call source type.
-     *
-     * @permission ohos.permission.RECORD_VOICE_CALL
-     * @systemapi
-     * @since 11
-     */
-    AUDIOSTREAM_SOURCE_TYPE_VOICE_CALL = 4,
-    /**
-     * Voice communication source type.
-     *
-     * @since 10
-     */
-    AUDIOSTREAM_SOURCE_TYPE_VOICE_COMMUNICATION = 7,
-    /**
-     * Voice message source type.
-     *
-     * @since 12
-     */
-    AUDIOSTREAM_SOURCE_TYPE_VOICE_MESSAGE = 10,
-    /**
-     * Camcorder source type.
-     *
-     * @since 13
-     */
-    AUDIOSTREAM_SOURCE_TYPE_CAMCORDER = 13,
-    /**
-     * Unprocessed source type.
-     *
-     * @since 15
-     */
-    AUDIOSTREAM_SOURCE_TYPE_UNPROCESSED = 14,
-    /**
-     * live broadcast source type.
-     *
-     * @since 20
-     */
-    AUDIOSTREAM_SOURCE_TYPE_LIVE = 17
-} OH_AudioStream_SourceType;
+typedef struct OH_AudioNodeStruct OH_AudioNode;
 
 /**
- * Defines the audio interrupt mode.
+ * @brief Declare the audio node builder.
+ * The handle of audio node builder is used for audio node create.
  *
- * @since 12
+ * @since 22
  */
-typedef enum {
-    /**
-     * Share mode
-     */
-    AUDIOSTREAM_INTERRUPT_MODE_SHARE = 0,
-    /**
-     * Independent mode
-     */
-    AUDIOSTREAM_INTERRUPT_MODE_INDEPENDENT = 1
-} OH_AudioInterrupt_Mode;
-
-/**
- * @brief Defines the audio effect mode.
- *
- * @since 12
- */
-typedef enum {
-    /**
-     * Audio Effect Mode effect none.
-     *
-     * @since 12
-     */
-    EFFECT_NONE = 0,
-    /**
-     * Audio Effect Mode effect default.
-     *
-     * @since 12
-     */
-    EFFECT_DEFAULT = 1,
-} OH_AudioStream_AudioEffectMode;
-
-/**
- * @brief Defines the fast status.
- *
- * @since 20
- */
-typedef enum {
-    /**
-     * normal status
-     */
-    AUDIOSTREAM_FASTSTATUS_NORMAL = 0,
-    /**
-     * fast status
-     */
-    AUDIOSTREAM_FASTSTATUS_FAST = 1
-} OH_AudioStream_FastStatus;
-
-/**
- * @brief Declaring the audio stream builder.
- * The instance of builder is used for creating audio stream.
- *
- * @since 10
- */
-typedef struct OH_AudioStreamBuilderStruct OH_AudioStreamBuilder;
-
-/**
- * @brief Declaring the audio renderer stream.
- * The instance of renderer stream is used for playing audio data.
- *
- * @since 10
- */
-typedef struct OH_AudioRendererStruct OH_AudioRenderer;
-
-/**
- * @brief Declaring the audio capturer stream.
- * The instance of renderer stream is used for capturing audio data.
- *
- * @since 10
- */
-typedef struct OH_AudioCapturerStruct OH_AudioCapturer;
-
-/**
- * @brief Declaring the callback struct for renderer stream.
- *
- * @deprecated since 18
- * @useinstead Use the callback type: OH_AudioRenderer_OnWriteDataCallback, OH_AudioRenderer_OutputDeviceChangeCallback,
- * OH_AudioRenderer_OnInterruptEvent, OH_AudioRenderer_OnErrorCallback separately.
- * @since 10
- */
-typedef struct OH_AudioRenderer_Callbacks_Struct {
-    /**
-     * This function pointer will point to the callback function that
-     * is used to write audio data
-     *
-     * @deprecated since 18
-     * @useinstead OH_AudioRenderer_OnWriteDataCallback.
-     * @since 10
-     */
-    int32_t (*OH_AudioRenderer_OnWriteData)(
-            OH_AudioRenderer* renderer,
-            void* userData,
-            void* buffer,
-            int32_t length);
-
-    /**
-     * This function pointer will point to the callback function that
-     * is used to handle audio renderer stream events.
-     *
-     * @deprecated since 18
-     * @useinstead OH_AudioRenderer_OutputDeviceChangeCallback.
-     * @since 10
-     */
-    int32_t (*OH_AudioRenderer_OnStreamEvent)(
-            OH_AudioRenderer* renderer,
-            void* userData,
-            OH_AudioStream_Event event);
-
-    /**
-     * This function pointer will point to the callback function that
-     * is used to handle audio interrupt events.
-     *
-     * @deprecated since 18
-     * @useinstead OH_AudioRenderer_OnInterruptCallback.
-     * @since 10
-     */
-    int32_t (*OH_AudioRenderer_OnInterruptEvent)(
-            OH_AudioRenderer* renderer,
-            void* userData,
-            OH_AudioInterrupt_ForceType type,
-            OH_AudioInterrupt_Hint hint);
-
-    /**
-     * This function pointer will point to the callback function that
-     * is used to handle audio error result.
-     *
-     * @deprecated since 18
-     * @useinstead OH_AudioRenderer_OnErrorCallback.
-     * @since 10
-     */
-    int32_t (*OH_AudioRenderer_OnError)(
-            OH_AudioRenderer* renderer,
-            void* userData,
-            OH_AudioStream_Result error);
-} OH_AudioRenderer_Callbacks;
-
-/**
- * @brief Declaring the callback struct for capturer stream.
- *
- * @deprecated since 18
- * @useinstead Use the callback type: OH_AudioCapturer_OnReadDataCallback, OH_AudioCapturer_OnDeviceChangeCallback,
- * OH_AudioCapturer_OnInterruptCallback and OH_AudioCapturer_OnErrorCallback separately.
- * @since 10
- */
-typedef struct OH_AudioCapturer_Callbacks_Struct {
-    /**
-     * This function pointer will point to the callback function that
-     * is used to read audio data.
-     *
-     * @deprecated since 18
-     * @useinstead OH_AudioCapturer_OnReadDataCallback
-     * @since 10
-     */
-    int32_t (*OH_AudioCapturer_OnReadData)(
-            OH_AudioCapturer* capturer,
-            void* userData,
-            void* buffer,
-            int32_t length);
-
-    /**
-     * This function pointer will point to the callback function that
-     * is used to handle audio capturer stream events.
-     *
-     * @deprecated since 18
-     * @useinstead OH_AudioRenderer_OutputDeviceChangeCallback
-     * @since 10
-     */
-    int32_t (*OH_AudioCapturer_OnStreamEvent)(
-            OH_AudioCapturer* capturer,
-            void* userData,
-            OH_AudioStream_Event event);
-
-    /**
-     * This function pointer will point to the callback function that
-     * is used to handle audio interrupt events.
-     *
-     * @deprecated since 18
-     * @useinstead OH_AudioCapturer_OnInterruptCallback
-     * @since 10
-     */
-    int32_t (*OH_AudioCapturer_OnInterruptEvent)(
-            OH_AudioCapturer* capturer,
-            void* userData,
-            OH_AudioInterrupt_ForceType type,
-            OH_AudioInterrupt_Hint hint);
-
-    /**
-     * This function pointer will point to the callback function that
-     * is used to handle audio error result.
-     *
-     * @deprecated since 18
-     * @useinstead OH_AudioCapturer_OnErrorCallback
-     * @since 10
-     */
-    int32_t (*OH_AudioCapturer_OnError)(
-            OH_AudioCapturer* capturer,
-            void* userData,
-            OH_AudioStream_Result error);
-} OH_AudioCapturer_Callbacks;
-
-/**
- * @brief Defines reason for device changes of one audio stream.
- *
- * @since 11
- */
-typedef enum {
-    /* Unknown. */
-    REASON_UNKNOWN = 0,
-    /* New Device available. */
-    REASON_NEW_DEVICE_AVAILABLE = 1,
-    /* Old Device unavailable. Applications should consider to pause the audio playback when this reason is
-    reported. */
-    REASON_OLD_DEVICE_UNAVAILABLE = 2,
-    /* Device is overrode by user or system. */
-    REASON_OVERRODE = 3,
-    /**
-     * @brief Device information when the audio session is activated.
-     *
-     * @since 20
-     */
-    REASON_SESSION_ACTIVATED = 4,
-    /**
-     * @brief The priority of the stream has changed.
-     *
-     * @since 20
-     */
-    REASON_STREAM_PRIORITY_CHANGED = 5,
-} OH_AudioStream_DeviceChangeReason;
-
-/**
- * @brief Callback when the output device of an audio renderer changed.
- *
- * @param renderer AudioRenderer where this event occurs.
- * @param userData User data which is passed by user.
- * @param reason Indicates that why does the output device changes.
- * @since 11
- */
-typedef void (*OH_AudioRenderer_OutputDeviceChangeCallback)(OH_AudioRenderer* renderer, void* userData,
-    OH_AudioStream_DeviceChangeReason reason);
-
-/**
- * @brief Callback when the mark position reached.
- *
- * @param renderer AudioRenderer where this event occurs.
- * @param samplePos Mark position in samples.
- * @param userData User data which is passed by user.
- * @since 12
- */
-typedef void (*OH_AudioRenderer_OnMarkReachedCallback)(OH_AudioRenderer* renderer, uint32_t samplePos, void* userData);
-
-/**
- * @brief This function pointer will point to the callback function that
- * is used to write audio data with metadata
- *
- * @param renderer AudioRenderer where this event occurs.
- * @param userData User data which is passed by user.
- * @param audioData Audio data which is written by user.
- * @param audioDataSize Audio data size which is the size of audio data written by user.
- * @param metadata Metadata which is written by user.
- * @param metadataSize Metadata size which is the size of metadata written by user.
- * @return Error code of the callback function returned by user.
- * @since 12
- */
-typedef int32_t (*OH_AudioRenderer_WriteDataWithMetadataCallback)(OH_AudioRenderer* renderer,
-    void* userData, void* audioData, int32_t audioDataSize, void* metadata, int32_t metadataSize);
-
-/**
- * @brief Defines Enumeration of audio stream privacy type for playback capture.
- *
- * @since 12
- */
-typedef enum {
-    /** Privacy type that stream can be captured by third party applications.
-     * @since 12
-     */
-    AUDIO_STREAM_PRIVACY_TYPE_PUBLIC = 0,
-    /** Privacy type that stream can not be captured.
-     * @since 12
-     */
-    AUDIO_STREAM_PRIVACY_TYPE_PRIVATE = 1,
-    /**
-     * Privacy type that stream can be safely captured and screen casting.
-     * For example,{@link OH_AudioStream_Usage#AUDIOSTREAM_USAGE_VOICE_COMMUNICATION} will not be
-     * captured or screen casted by third party applications under AUDIO_STREAM_PRIVACY_TYPE_PUBLIC policy.
-     * However, the internal capture is allowed under the AUDIO_STREAM_PRIVACY_TYPE_SHARED policy.
-     * @since 21
-     */
-    AUDIO_STREAM_PRIVACY_TYPE_SHARED = 2,
-} OH_AudioStream_PrivacyType;
-
-/**
- * @brief Defines enumeration of audio data callback result.
- *
- * @since 12
- */
-typedef enum {
-    /** Result of audio data callabck is invalid. */
-    AUDIO_DATA_CALLBACK_RESULT_INVALID = -1,
-    /** Result of audio data callabck is valid. */
-    AUDIO_DATA_CALLBACK_RESULT_VALID = 0,
-} OH_AudioData_Callback_Result;
-
-/**
- * @brief Callback function of  write data.
- *
- * This function is similar with OH_AudioRenderer_Callbacks_Struct.OH_AudioRenderer_OnWriteData instead of the return
- * value. The return result of this function indicates whether the data filled in the buffer is valid or invalid. If
- * result is invalid, the data filled by user will not be played.
- *
- * @param renderer AudioRenderer where this callback occurs.
- * @param userData User data which is passed by user.
- * @param audioData Audio data pointer, where user should fill in audio data.
- * @param audioDataSize Size of audio data that user should fill in.
- * @return Audio Data callback result.
- * @see OH_AudioRenderer_Callbacks_Struct.OH_AudioRenderer_OnWriteData
- * @since 12
- */
-typedef OH_AudioData_Callback_Result (*OH_AudioRenderer_OnWriteDataCallback)(OH_AudioRenderer* renderer, void* userData,
-    void* audioData, int32_t audioDataSize);
-
-/**
- * @brief Callback function of write data on Render.
- *
- * Different with OH_AudioRenderer_OnWriteDataCallback, this function allows the caller to write partial data which
- * ranges from 0 to the callback buffer size. If 0 is returned, the callback thread will sleep for a while. Otherwise,
- * the system may callback again immediately.
- *
- * @param renderer AudioRenderer where this callback occurs.
- * @param userData User data which is passed by user.
- * @param audioData Audio data pointer, where user should fill in audio data.
- * @param audioDataSize Size of audio data that user should fill in.
- * @return Length of the valid data that has written into audioData buffer. The return value must be in range of
- * [0, audioDataSize]. If the return value is less than 0, the system changes it to 0. And, if the return value is
- * greater than audioDataSize, the system changes it to audioDataSize.
- * @see OH_AudioRenderer_OnWriteDataCallback
- * @since 20
- */
-typedef int32_t (*OH_AudioRenderer_OnWriteDataCallbackAdvanced)(OH_AudioRenderer* renderer, void* userData,
-    void* audioData, int32_t audioDataSize);
+typedef struct OH_AudioNodeBuilderStruct OH_AudioNodeBuilder;
 
 #ifdef __cplusplus
 }
 #endif
-
-#endif // NATIVE_AUDIOSTREAM_BASE_H
+/** @} */
+#endif // NATIVE_AUDIO_SUITE_BASE_H
