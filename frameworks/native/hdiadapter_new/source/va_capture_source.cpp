@@ -247,10 +247,7 @@ int32_t VACaptureSource::CaptureFrame(char *frame, uint64_t requestBytes, uint64
 
     int64_t stamp = ClockTime::GetCurNano();
     replyBytes = bufferOperator_->Read(reinterpret_cast<uint8_t *>(frame), requestBytes);
-    if (AudioDump::GetInstance().GetVersionType() == DumpFileUtil::BETA_VERSION) {
-        DumpFileUtil::WriteDumpFile(dumpFile_, frame, replyBytes);
-        AudioCacheMgr::GetInstance().CacheData(dumpFileName_, static_cast<void *>(frame), replyBytes);
-    }
+    HdiDfxUtils::DumpData(frame, replyBytes, dumpFile_, dumpFileName_);
     CheckUpdateState(frame, requestBytes);
     stamp = (ClockTime::GetCurNano() - stamp) / AUDIO_US_PER_SECOND;
     if (logMode_) {

@@ -21,7 +21,8 @@
 
 namespace OHOS {
 namespace AudioStandard {
-void HdiDfxUtils::PrintVolumeInfo(char *data, uint64_t &len, const IAudioSourceAttr &attr, std::string logUtilsTag,
+template<class T>
+void HdiDfxUtils::PrintVolumeInfo(char *data, uint64_t &len, const T &attr, std::string logUtilsTag,
     int64_t &volumeDataCount)
 {
     BufferDesc buffer = { reinterpret_cast<uint8_t*>(data), len, len };
@@ -29,6 +30,11 @@ void HdiDfxUtils::PrintVolumeInfo(char *data, uint64_t &len, const IAudioSourceA
         static_cast<AudioSampleFormat>(attr.format), static_cast<AudioChannel>(attr.channel));
     VolumeTools::DfxOperation(buffer, streamInfo, logUtilsTag, volumeDataCount);
 }
+
+template void HdiDfxUtils::PrintVolumeInfo(char *data, uint64_t &len, const IAudioSinkAttr &attr,
+    std::string logUtilsTag, int64_t &volumeDataCount);
+template void HdiDfxUtils::PrintVolumeInfo(char *data, uint64_t &len, const IAudioSourceAttr &attr,
+    std::string logUtilsTag, int64_t &volumeDataCount);
 
 void HdiDfxUtils::DumpData(char *data, uint64_t &len, FILE *dumpFile, std::string dumpFileName)
 {

@@ -25,7 +25,8 @@ namespace OHOS {
 namespace AudioStandard {
 class HdiDfxUtils {
 public:
-    static void PrintVolumeInfo(char *data, uint64_t &len, const IAudioSourceAttr &attr, std::string logUtilsTag,
+    template<typename T>
+    static void PrintVolumeInfo(char *data, uint64_t &len, const T &attr, std::string logUtilsTag,
         int64_t &volumeDataCount);
     static void DumpData(char *data, uint64_t &len, FILE *dumpFile, std::string dumpFileName);
 };

@@ -233,15 +233,9 @@ int32_t MultichannelAudioRenderSink::RenderFrame(char &data, uint64_t len, uint6
         }
     }
 
-    BufferDesc buffer = { reinterpret_cast<uint8_t *>(&data), len, len };
-    AudioStreamInfo streamInfo(static_cast<AudioSamplingRate>(attr_.sampleRate), AudioEncodingType::ENCODING_PCM,
-        static_cast<AudioSampleFormat>(attr_.format), static_cast<AudioChannel>(attr_.channel));
-    VolumeTools::DfxOperation(buffer, streamInfo, logUtilsTag_, volumeDataCount_);
+    HdiDfxUtils::PrintVolumeInfo(data, len, attr_, logUtilsTag_, volumeDataCount_);
     Trace trace("MultichannelAudioRenderSink::RenderFrame");
-    DumpFileUtil::WriteDumpFile(dumpFile_, static_cast<void *>(&data), len);
-    if (AudioDump::GetInstance().GetVersionType() == DumpFileUtil::BETA_VERSION) {
-        AudioCacheMgr::GetInstance().CacheData(dumpFileName_, static_cast<void *>(&data), len);
-    }
+    HdiDfxUtils::DumpData(data, len, dumpFile_, dumpFileName_);
     int32_t ret = audioRender_->RenderFrame(audioRender_, reinterpret_cast<int8_t *>(&data), static_cast<uint32_t>(len),
         &writeLen);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_WRITE_FAILED, "fail, ret: %{public}x", ret);

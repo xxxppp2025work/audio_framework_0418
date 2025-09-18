@@ -184,10 +184,7 @@ int32_t DirectAudioRenderSink::RenderFrame(char &data, uint64_t len, uint64_t &w
                 AudioEncodingType::ENCODING_EAC3, static_cast<AudioSampleFormat>(attr_.format),
                 static_cast<AudioChannel>(attr_.channel));
             // EAC3 format is not supported to count volume
-            if (AudioDump::GetInstance().GetVersionType() == DumpFileUtil::BETA_VERSION) {
-                DumpFileUtil::WriteDumpFile(dumpFile_, static_cast<void *>(&data), writeLen);
-                AudioCacheMgr::GetInstance().CacheData(dumpFileName_, static_cast<void *>(&data), writeLen);
-            }
+            HdiDfxUtils::DumpData(data, writeLen, dumpFile_, dumpFileName_);
         }
         stamp = (ClockTime::GetCurNano() - stamp) / AUDIO_US_PER_SECOND;
     }

@@ -670,22 +670,16 @@ int32_t RemoteAudioRenderSink::RenderFrame(char &data, uint64_t len, uint64_t &w
     int32_t ret = memcpy_s(bufferVec.data(), len, &data, len);
     CHECK_AND_RETURN_RET_LOG(ret == EOK, ERR_OPERATION_FAILED, "copy fail, error code: %{public}d", ret);
 
-    BufferDesc buffer = { reinterpret_cast<uint8_t *>(&data), len, len };
-    AudioStreamInfo streamInfo(static_cast<AudioSamplingRate>(attr_.sampleRate), AudioEncodingType::ENCODING_PCM,
-        static_cast<AudioSampleFormat>(attr_.format), static_cast<AudioChannel>(attr_.channel));
-    VolumeTools::DfxOperation(buffer, streamInfo, logUtilsTag_ + std::to_string(type), volumeDataCount_);
+    HdiDfxUtils::PrintVolumeInfo(data, len, attr_, logUtilsTag_ + std::to_string(type), volumeDataCount_);
     Trace trace("RemoteAudioRenderSink::RenderFrame inner renderFrame");
     Trace::CountVolume("RemoteAudioRenderSink::RenderFrame", static_cast<uint8_t>(data));
     ret = audioRender->RenderFrame(bufferVec, writeLen);
     AudioPerformanceMonitor::GetInstance().RecordTimeStamp(ADAPTER_TYPE_REMOTE, ClockTime::GetCurNano());
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_WRITE_FAILED, "fail, ret: %{public}x", ret);
     writeLen = len;
-    if (AudioDump::GetInstance().GetVersionType() == DumpFileUtil::BETA_VERSION) {
-        FILE *dumpFile = audioRenderWrapperMap_[type].dumpFile_;
-        DumpFileUtil::WriteDumpFile(dumpFile, static_cast<void *>(&data), len);
-        std::string dumpFileName = audioRenderWrapperMap_[type].dumpFileName_;
-        AudioCacheMgr::GetInstance().CacheData(dumpFileName, static_cast<void *>(&data), len);
-    }
+    FILE *dumpFile = audioRenderWrapperMap_[type].dumpFile_;
+    std::string dumpFileName = audioRenderWrapperMap_[type].dumpFileName_;
+    HdiDfxUtils::DumpData(data, len, dumpFile, dumpFileName);
     CheckUpdateState(&data, len);
 
     stamp = (ClockTime::GetCurNano() - stamp) / AUDIO_US_PER_SECOND;

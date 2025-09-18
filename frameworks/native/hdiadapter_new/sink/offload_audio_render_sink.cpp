@@ -230,10 +230,7 @@ int32_t OffloadAudioRenderSink::RenderFrame(char &data, uint64_t len, uint64_t &
         AudioStreamInfo streamInfo(static_cast<AudioSamplingRate>(attr_.sampleRate), AudioEncodingType::ENCODING_PCM,
             static_cast<AudioSampleFormat>(attr_.format), static_cast<AudioChannel>(attr_.channel));
         VolumeTools::DfxOperation(buffer, streamInfo, logUtilsTag_, volumeDataCount_, OFFLOAD_DFX_SPLIT);
-        if (AudioDump::GetInstance().GetVersionType() == DumpFileUtil::BETA_VERSION) {
-            DumpFileUtil::WriteDumpFile(dumpFile_, static_cast<void *>(&data), writeLen);
-            AudioCacheMgr::GetInstance().CacheData(dumpFileName_, static_cast<void *>(&data), writeLen);
-        }
+        HdiDfxUtils::DumpData(data, writeLen, dumpFile_, dumpFileName_);
         CheckUpdateState(&data, len);
     }
     renderPos_ += writeLen;

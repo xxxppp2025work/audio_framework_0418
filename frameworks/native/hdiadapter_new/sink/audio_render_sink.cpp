@@ -254,14 +254,8 @@ int32_t AudioRenderSink::RenderFrame(char &data, uint64_t len, uint64_t &writeLe
     }
     CheckLatencySignal(reinterpret_cast<uint8_t *>(&data), len);
 
-    BufferDesc buffer = { reinterpret_cast<uint8_t *>(&data), len, len };
-    AudioStreamInfo streamInfo(static_cast<AudioSamplingRate>(attr_.sampleRate), AudioEncodingType::ENCODING_PCM,
-        static_cast<AudioSampleFormat>(attr_.format), static_cast<AudioChannel>(attr_.channel));
-    VolumeTools::DfxOperation(buffer, streamInfo, logUtilsTag_, volumeDataCount_);
-    if (AudioDump::GetInstance().GetVersionType() == DumpFileUtil::BETA_VERSION) {
-        DumpFileUtil::WriteDumpFile(dumpFile_, static_cast<void *>(&data), len);
-        AudioCacheMgr::GetInstance().CacheData(dumpFileName_, static_cast<void *>(&data), len);
-    }
+    HdiDfxUtils::PrintVolumeInfo(data, len, attr_, logUtilsTag_, volumeDataCount_);
+    HdiDfxUtils::DumpData(data, len, dumpFile_, dumpFileName_);
     Trace trace("AudioRenderSink::RenderFrame");
     int64_t stamp = ClockTime::GetCurNano();
     int32_t ret = audioRender_->RenderFrame(audioRender_, reinterpret_cast<int8_t *>(&data), static_cast<uint32_t>(len),

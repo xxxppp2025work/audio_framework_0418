@@ -299,14 +299,8 @@ int32_t BluetoothAudioRenderSink::RenderFrame(char &data, uint64_t len, uint64_t
         }
     }
 
-    BufferDesc buffer = { reinterpret_cast<uint8_t *>(&data), len, len };
-    AudioStreamInfo streamInfo(static_cast<AudioSamplingRate>(attr_.sampleRate), AudioEncodingType::ENCODING_PCM,
-        audioSampleFormat_, static_cast<AudioChannel>(attr_.channel));
-    VolumeTools::DfxOperation(buffer, streamInfo, logUtilsTag_, volumeDataCount_);
-    if (AudioDump::GetInstance().GetVersionType() == DumpFileUtil::BETA_VERSION) {
-        DumpFileUtil::WriteDumpFile(dumpFile_, static_cast<void *>(&data), len);
-        AudioCacheMgr::GetInstance().CacheData(dumpFileName_, static_cast<void *>(&data), len);
-    }
+    HdiDfxUtils::PrintVolumeInfo(data, len, attr_, logUtilsTag_, volumeDataCount_);
+    HdiDfxUtils::DumpData(data, len, dumpFile_, dumpFileName_);
     int32_t ret = DoRenderFrame(data, len, writeLen);
 #ifdef FEATURE_POWER_MANAGER
     CHECK_AND_RETURN_RET_LOG(runningLock_, ERR_INVALID_HANDLE, "running lock is nullptr");
