@@ -13,670 +13,906 @@
  * limitations under the License.
  */
 #ifndef LOG_TAG
-#define LOG_TAG "AudioSuiteManager"
+#define LOG_TAG "AudioSuitePipeline"
 #endif
 
-#include <mutex>
 #include <string>
 #include <atomic>
-#include <memory>
+#include <limits>
+#include <unordered_map>
 #include "audio_utils.h"
 #include "audio_errors.h"
 #include "audio_suite_log.h"
-#include "audio_suite_engine.h"
-#include "audio_suite_manager_private.h"
-#include "audio_suite_manager_callback.h"
+#include "audio_suite_pipeline.h"
+#include "audio_suite_input_node.h"
+#include "audio_suite_output_node.h"
 
 namespace OHOS {
 namespace AudioStandard {
 namespace AudioSuite {
 
-namespace {
-static const int32_t OPERATION_TIMEOUT_IN_MS = 10000;  // 10s
-}
+using namespace OHOS::AudioStandard::HPAE;
 
-IAudioSuiteManager& IAudioSuiteManager::GetAudioSuiteManager()
+std::mutex AudioSuitePipeline::allocateIdLock;
+uint32_t AudioSuitePipeline::allocateId = 0;
+
+AudioSuitePipeline::AudioSuitePipeline(PipelineWorkMode mode)
+    : pipelineWorkMode_(mode), nodeCounts_(NODE_TYPE_AUDIO_MIXER + 1, 0), pipelineNoLockQueue_(CURRENT_REQUEST_COUNT)
 {
-    static AudioSuiteManager audioSuiteManager;
-    return audioSuiteManager;
-}
+    std::lock_guard<std::mutex> lock(allocateIdLock);
+    id_ = ++allocateId;
 
-int32_t AudioSuiteManager::Init()
-{
-    AUDIO_INFO_LOG("Init enter.");
-
-    std::lock_guard<std::mutex> lock(lock_);
-    CHECK_AND_RETURN_RET_LOG(suiteEngine_ == nullptr, ERR_ILLEGAL_STATE, "suite engine aleay inited");
-
-    suiteEngine_ = std::make_shared<AudioSuiteEngine>(*this);
-    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr,
-        ERR_MEMORY_ALLOC_FAILED, "Create suite engine failed, mallocl error.");
-
-    int32_t ret = suiteEngine_->Init();
-    if (ret != SUCCESS) {
-        suiteEngine_ = nullptr;
-        AUDIO_INFO_LOG("Aduio suite engine init failed. ret = %{public}d.", ret);
-        return ret;
+    if (allocateId == std::numeric_limits<uint32_t>::max()) {
+        allocateId = 0;
     }
-
-    AUDIO_INFO_LOG("Init leave");
-    return ret;
+    AUDIO_INFO_LOG("Create AudioSuitePipeline class sucess. id_ = %{public}u", id_);
 }
 
-int32_t AudioSuiteManager::DeInit()
+AudioSuitePipeline::~AudioSuitePipeline()
 {
-    AUDIO_INFO_LOG("DeInit enter.");
-
-    std::lock_guard<std::mutex> lock(lock_);
-    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
-
-    int32_t ret = suiteEngine_->DeInit();
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "suite engine deinit failed, ret = %{public}d.", ret);
-
-    suiteEngine_ = nullptr;
-    AUDIO_INFO_LOG("DeInit leave");
-    return ret;
-}
-
-int32_t AudioSuiteManager::CreatePipeline(uint32_t &pipelineId)
-{
-    AUDIO_INFO_LOG("CreatePipeline enter.");
-
-    std::lock_guard<std::mutex> lock(lock_);
-    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
-
-    isFinishCreatePipeline_ = false;
-    engineCreateResult_ = 0;
-    int32_t ret = suiteEngine_->CreatePipeline();
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine CreatePipeline failed, ret = %{public}d", ret);
-
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
-        return isFinishCreatePipeline_;
-    });
-    if (!stopWaiting) {
-        AUDIO_ERR_LOG("CreatePipeline timeout");
-        return ERROR;
+    if (IsInit()) {
+        DeInit();
     }
-
-    AUDIO_INFO_LOG("CreatePipeline leave");
-    pipelineId = engineCreatePipelineId_;
-    engineCreatePipelineId_ = INVALID_PIPELINE_ID;
-    return engineCreateResult_;
+    AUDIO_INFO_LOG("Destroy AudioSuitePipeline class finish. id_ = %{public}u", id_);
 }
 
-int32_t AudioSuiteManager::DestroyPipeline(uint32_t pipelineId)
+int32_t AudioSuitePipeline::Init()
 {
-    AUDIO_INFO_LOG("DestroyPipeline enter.");
-
-    std::lock_guard<std::mutex> lock(lock_);
-    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
-
-    isFinishDestoryPipeline_ = false;
-    int32_t ret = suiteEngine_->DestroyPipeline(pipelineId);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine DestroyPipeline failed, ret = %{public}d", ret);
-
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
-        return isFinishDestoryPipeline_;
-    });
-    if (!stopWaiting) {
-        AUDIO_ERR_LOG("DestroyPipeline timeout");
-        return ERROR;
+    if (IsInit()) {
+        AUDIO_INFO_LOG("AudioSuitePipeline::Init failed, alreay inited");
+        return ERR_ILLEGAL_STATE;
     }
-
-    AUDIO_INFO_LOG("DestroyPipeline leave");
-    return destoryPipelineResult_;
-}
-
-int32_t AudioSuiteManager::StartPipeline(uint32_t pipelineId)
-{
-    AUDIO_INFO_LOG("StartPipeline enter.");
-    std::lock_guard<std::mutex> lock(lock_);
-    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
-
-    isFinishStartPipeline_ = false;
-    int32_t ret = suiteEngine_->StartPipeline(pipelineId);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine StartPipeline failed, ret = %{public}d", ret);
-
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
-        return isFinishStartPipeline_;
-    });
-    if (!stopWaiting) {
-        AUDIO_ERR_LOG("StartPipeline timeout");
-        return ERROR;
-    }
-
-    AUDIO_INFO_LOG("StartPipeline leave");
-    return startPipelineResult_;
-}
-
-int32_t AudioSuiteManager::StopPipeline(uint32_t pipelineId)
-{
-    AUDIO_INFO_LOG("StopPipeline enter.");
-
-    std::lock_guard<std::mutex> lock(lock_);
-    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
-
-    isFinishStopPipeline_ = false;
-    int32_t ret = suiteEngine_->StopPipeline(pipelineId);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine StopPipeline failed, ret = %{public}d", ret);
-
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
-        return isFinishStopPipeline_;
-    });
-    if (!stopWaiting) {
-        AUDIO_ERR_LOG("StopPipeline timeout");
-        return ERROR;
-    }
-
-    AUDIO_INFO_LOG("StartPipeline leave");
-    return stopPipelineResult_;
-}
-
-int32_t AudioSuiteManager::GetPipelineState(uint32_t pipelineId, AudioSuitePipelineState &state)
-{
-    AUDIO_INFO_LOG("GetPipelineState enter.");
-
-    std::lock_guard<std::mutex> lock(lock_);
-    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
-
-    isFinishGetPipelineState_ = false;
-    getPipelineState_ = PIPELINE_STOPPED;
-    int32_t ret = suiteEngine_->GetPipelineState(pipelineId);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine GetPipelineState failed, ret = %{public}d", ret);
-
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
-        return isFinishGetPipelineState_;  // will be true when got notified.
-    });
-    if (!stopWaiting) {
-        AUDIO_ERR_LOG("GetPipelineState timeout");
-        return ERROR;
-    }
-
-    AUDIO_INFO_LOG("GetPipelineState leave");
-    state = getPipelineState_;
+    pipelineThread_ = std::make_unique<AudioSuiteManagerThread>();
+    pipelineThread_->ActivateThread(this);
+    isInit_.store(true);
+    AUDIO_INFO_LOG("AudioSuitePipeline::Init end");
     return SUCCESS;
 }
 
-uint32_t AudioSuiteManager::CreateNode(uint32_t pipelineId, AudioNodeBuilder &builder)
+int32_t AudioSuitePipeline::DeInit()
 {
-    std::lock_guard<std::mutex> lock(lock_);
-    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, INVALID_NODE_ID, "suite engine not inited");
-
-    isFinishCreateNode_ = false;
-    int32_t ret = suiteEngine_->CreateNode(pipelineId, builder);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, INVALID_NODE_ID, "engine CreateNode failed, ret = %{public}d", ret);
-
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
-        return isFinishCreateNode_;  // will be true when got notified.
-    });
-    if (!stopWaiting) {
-        AUDIO_ERR_LOG("CreateNode timeout");
-        return INVALID_NODE_ID;
+    if (pipelineThread_ != nullptr) {
+        pipelineThread_->DeactivateThread();
+        pipelineThread_ = nullptr;
     }
+    pipelineNoLockQueue_.HandleRequests();
 
-    AUDIO_INFO_LOG("CreateNode leave");
-    uint32_t nodeId = engineCreateNodeId_;
-    engineCreateNodeId_ = INVALID_NODE_ID;
-    return nodeId;
-}
-
-int32_t AudioSuiteManager::DestroyNode(uint32_t nodeId)
-{
-    AUDIO_INFO_LOG("DestroyNode enter.");
-    std::lock_guard<std::mutex> lock(lock_);
-    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
-
-    isFinishDestroyNode_ = false;
-    int32_t ret = suiteEngine_->DestroyNode(nodeId);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine DestroyNode failed, ret = %{public}d", ret);
-
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
-        return isFinishDestroyNode_;
-    });
-    if (!stopWaiting) {
-        AUDIO_ERR_LOG("DestroyNode timeout");
-        return ERROR;
-    }
-
-    AUDIO_INFO_LOG("DestroyNode leave");
-    return destroyNodeResult_;
-}
-
-int32_t AudioSuiteManager::EnableNode(uint32_t nodeId, AudioNodeEnable audioNoedEnable)
-{
-    AUDIO_INFO_LOG("EnableNode enter.");
-    std::lock_guard<std::mutex> lock(lock_);
-    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
-
-    isFinishEnableNode_ = false;
-    int32_t ret = suiteEngine_->EnableNode(nodeId, audioNoedEnable);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine EnableNode failed, ret = %{public}d", ret);
-
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
-        return isFinishEnableNode_;
-    });
-    if (!stopWaiting) {
-        AUDIO_ERR_LOG("EnableNode timeout");
-        return ERROR;
-    }
-
-    AUDIO_INFO_LOG("EnableNode leave");
-    return enableNodeResult_;
-}
-
-int32_t AudioSuiteManager::GetNodeEnableStatus(uint32_t nodeId, AudioNodeEnable &nodeEnable)
-{
-    AUDIO_INFO_LOG("GetNodeEnableStatus enter.");
-
-    std::lock_guard<std::mutex> lock(lock_);
-    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
-
-    isFinishGetNodeEnable_ = false;
-    getNodeEnable_ = NODE_DISABLE;
-    int32_t ret = suiteEngine_->GetNodeEnableStatus(nodeId);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine GetNodeEnableStatus failed, ret = %{public}d", ret);
-
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
-        return isFinishGetNodeEnable_;
-    });
-    if (!stopWaiting) {
-        AUDIO_ERR_LOG("GetNodeEnableStatus timeout");
-        return ERROR;
-    }
-
-    AUDIO_INFO_LOG("GetNodeEnableStatus leave");
-    nodeEnable = getNodeEnable_;
+    isInit_.store(false);
+    AUDIO_INFO_LOG("AudioSuitePipeline::DeInit end");
     return SUCCESS;
 }
 
-int32_t AudioSuiteManager::SetAudioFormat(uint32_t nodeId, AudioFormat audioFormat)
+bool AudioSuitePipeline::IsInit()
 {
-    AUDIO_INFO_LOG("SetAudioFormat enter.");
-    std::lock_guard<std::mutex> lock(lock_);
-    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
-
-    isFinishSetFormat_ = false;
-    int32_t ret = suiteEngine_->SetAudioFormat(nodeId, audioFormat);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine SetAudioFormat failed, ret = %{public}d", ret);
-
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
-        return isFinishSetFormat_;
-    });
-    if (!stopWaiting) {
-        AUDIO_ERR_LOG("SetAudioFormat timeout");
-        return ERROR;
-    }
-
-    AUDIO_INFO_LOG("SetAudioFormat leave");
-    return setFormatResult_;
+    return isInit_.load();
 }
 
-int32_t AudioSuiteManager::SetOnWriteDataCallback(uint32_t nodeId,
+bool AudioSuitePipeline::IsRunning(void)
+{
+    if (pipelineThread_ == nullptr) {
+        return false;
+    }
+    return pipelineThread_->IsRunning();
+}
+
+bool AudioSuitePipeline::IsMsgProcessing()
+{
+    return !pipelineNoLockQueue_.IsFinishProcess();
+}
+
+void AudioSuitePipeline::HandleMsg()
+{
+    pipelineNoLockQueue_.HandleRequests();
+}
+
+void AudioSuitePipeline::SendRequest(Request &&request, std::string funcName)
+{
+    Trace trace("sendrequest::" + funcName);
+    pipelineNoLockQueue_.PushRequest(std::move(request));
+    CHECK_AND_RETURN_LOG(pipelineThread_, "pipelineThread_ is nullptr");
+    pipelineThread_->Notify();
+}
+
+uint32_t AudioSuitePipeline::GetPipelineId()
+{
+    return id_;
+}
+
+int32_t AudioSuitePipeline::Start()
+{
+    auto request = [this]() {
+        if (pipelineState_ == PIPELINE_RUNNING) {
+            AUDIO_INFO_LOG("Current pipeline alreay running, id is %{public}d", id_);
+            TriggerCallback(START_PIPELINE, ERR_ILLEGAL_STATE);
+        }
+
+        if (outputNode_ == nullptr) {
+            AUDIO_INFO_LOG("Current pipeline not have output node");
+            TriggerCallback(START_PIPELINE, ERR_ILLEGAL_STATE);
+        }
+
+        if (!CheckPipelineNode(outputNode_->GetAudioNodeId())) {
+            AUDIO_INFO_LOG("Current pipeline node connet status error, id is %{public}d", id_);
+            TriggerCallback(START_PIPELINE, ERR_ILLEGAL_STATE);
+        }
+
+        AUDIO_INFO_LOG("Start pipeline, id is %{public}d", id_);
+        pipelineState_ = PIPELINE_RUNNING;
+        TriggerCallback(START_PIPELINE, SUCCESS);
+    };
+    SendRequest(request, __func__);
+
+    return SUCCESS;
+}
+
+int32_t AudioSuitePipeline::Stop()
+{
+    auto request = [this]() {
+        AUDIO_INFO_LOG("Stop pipeline, id is %{public}d", id_);
+
+        if (pipelineState_ == PIPELINE_STOPPED) {
+            AUDIO_INFO_LOG("Current pipeline alreay stop, id is %{public}d", id_);
+            TriggerCallback(STOP_PIPELINE, ERR_ILLEGAL_STATE);
+        }
+
+        for (const auto& [nodeId, node] : nodeMap_) {
+            if (node != nullptr) {
+                node->flush();
+                node->SetAudioNodeDataFinishedFlag(false);
+            }
+        }
+        pipelineState_ = PIPELINE_STOPPED;
+
+        TriggerCallback(STOP_PIPELINE, SUCCESS);
+    };
+    SendRequest(request, __func__);
+
+    return SUCCESS;
+}
+
+int32_t AudioSuitePipeline::GetPipelineState()
+{
+    auto request = [this]() {
+        AUDIO_INFO_LOG("GetPipelineState is %{public}d", static_cast<int32_t>(pipelineState_));
+        TriggerCallback(GET_PIPELINE_STATE, pipelineState_);
+    };
+    SendRequest(request, __func__);
+
+    return SUCCESS;
+}
+
+int32_t AudioSuitePipeline::CreateNode(AudioNodeBuilder builder)
+{
+    auto request = [this, builder]() {
+        AUDIO_INFO_LOG("CreateNode enter");
+        std::shared_ptr<AudioNode> node = nullptr;
+
+        if (CreateNodeCheckParme(builder) != SUCCESS) {
+            AUDIO_ERR_LOG("create node check parme failed.");
+            TriggerCallback(CREATE_NODE, INVALID_NODE_ID, id_);
+            return;
+        }
+
+        node = CreateNodeForType(builder);
+        if (node == nullptr) {
+            AUDIO_ERR_LOG("create node failed, malloc error.");
+            TriggerCallback(CREATE_NODE, INVALID_NODE_ID, id_);
+            return;
+        }
+        int32_t ret = node->Init();
+        if (ret != SUCCESS) {
+            AUDIO_ERR_LOG("create node failed, init node error, ret = %{public}d.", ret);
+            TriggerCallback(CREATE_NODE, INVALID_NODE_ID, id_);
+            return;
+        }
+
+        nodeMap_[node->GetAudioNodeId()] = node;
+        nodeCounts_[static_cast<std::size_t>(builder.nodeType)]++;
+        AUDIO_INFO_LOG("CreateNode finish");
+        TriggerCallback(CREATE_NODE, node->GetAudioNodeId(), id_);
+    };
+
+    SendRequest(request, __func__);
+    return SUCCESS;
+}
+
+int32_t AudioSuitePipeline::CreateNodeCheckParme(AudioNodeBuilder builder)
+{
+    if (pipelineWorkMode_ == PIPELINE_REALTIME_MODE) {
+        if ((builder.nodeType != NODE_TYPE_INPUT) &&
+            (builder.nodeType != NODE_TYPE_OUTPUT) &&
+            (builder.nodeType != NODE_TYPE_EQUALIZER)) {
+            AUDIO_ERR_LOG("pipline in REALTIME mode, only can craet input, output and equalizer node.");
+            return ERR_NOT_SUPPORTED;
+        }
+    }
+
+    if (nodeCounts_[static_cast<std::size_t>(builder.nodeType)] >= GetMaxNodeNumsForType(builder.nodeType)) {
+        AUDIO_ERR_LOG("node create node failed, current type node max num is %{public}u.",
+            nodeCounts_[static_cast<std::size_t>(builder.nodeType)]);
+        return ERR_AUDIO_SUITE_CREATED_EXCEED_SYSTEM_LIMITS;
+    }
+
+    return SUCCESS;
+}
+
+uint32_t AudioSuitePipeline::GetMaxNodeNumsForType(AudioNodeType type)
+{
+    if (type == NODE_TYPE_INPUT) {
+        return pipelineCfg_.maxInputNodeNum_;
+    }
+
+    if (type == NODE_TYPE_OUTPUT) {
+        return pipelineCfg_.maxOutputNodeNum_;
+    }
+
+    if (type == NODE_TYPE_AUDIO_MIXER) {
+        return pipelineCfg_.maxMixNodeNum_;
+    }
+
+    return pipelineCfg_.maxEffectNodeNum_;
+}
+
+std::shared_ptr<AudioNode> AudioSuitePipeline::CreateNodeForType(AudioNodeBuilder builder)
+{
+    std::shared_ptr<AudioNode> node = nullptr;
+    AudioFormat audioFormat = builder.nodeFormat;
+
+    if (builder.nodeType == NODE_TYPE_INPUT) {
+        node = std::make_shared<AudioInputNode>(audioFormat);
+    } else if (builder.nodeType == NODE_TYPE_OUTPUT) {
+        outputNode_ = std::make_shared<AudiOutputNode>(audioFormat);
+        node = std::static_pointer_cast<AudioNode>(outputNode_);
+    }
+
+    return node;
+}
+
+int32_t AudioSuitePipeline::DestroyNode(uint32_t nodeId)
+{
+    auto request = [this, nodeId]() {
+        if (nodeMap_.find(nodeId) == nodeMap_.end()) {
+            AUDIO_ERR_LOG("DestroyNode node failed, node id is invailed.");
+            TriggerCallback(DESTROY_NODE, ERR_INVALID_PARAM, id_);
+            return;
+        }
+
+        auto node = nodeMap_[nodeId];
+        if (node == nullptr) {
+            AUDIO_ERR_LOG("DestroyNode failed, node ptr nullptr.");
+            TriggerCallback(DESTROY_NODE, ERR_AUDIO_SUITE_NODE_NOT_EXIST, id_);
+            return;
+        }
+
+        int32_t ret = SUCCESS;
+        if (pipelineState_ == PIPELINE_RUNNING) {
+            ret = DestroyNodeForRun(nodeId, node);
+        } else {
+            ret = DestroyNodeForStop(nodeId, node);
+        }
+        if (ret != SUCCESS) {
+            TriggerCallback(DESTROY_NODE, ret, id_);
+            return;
+        }
+
+        AUDIO_INFO_LOG("DestroyNode success. nodeId = %{public}d.", nodeId);
+        nodeCounts_[static_cast<std::size_t>(node->GetNodeType())]--;
+        TriggerCallback(DESTROY_NODE, SUCCESS, id_);
+    };
+
+    SendRequest(request, __func__);
+    return SUCCESS;
+}
+
+int32_t AudioSuitePipeline::DestroyNodeForStop(uint32_t nodeId, std::shared_ptr<AudioNode> node)
+{
+    RemovceForwardConnet(nodeId, node);
+    RemovceBackwardConnet(nodeId, node);
+
+    node->DeInit();
+    nodeMap_.erase(nodeId);
+    return SUCCESS;
+}
+
+int32_t AudioSuitePipeline::DestroyNodeForRun(uint32_t nodeId, std::shared_ptr<AudioNode> node)
+{
+    if (outputNode_ == nullptr) {
+        AUDIO_ERR_LOG("DestroyNode failed, pipeline running, can not find output node, nodeId = %{public}d.", nodeId);
+        return ERR_ILLEGAL_STATE;
+    }
+
+    // In the running state, the node is connected to the output node and cannot be deleted.
+    if (IsConnected(outputNode_->GetAudioNodeId(), nodeId)) {
+        AUDIO_ERR_LOG("DestroyNode failed, pipeline running, can not destroy used node, nodeId = %{public}d.", nodeId);
+        return ERR_ILLEGAL_STATE;
+    }
+
+    RemovceForwardConnet(nodeId, node);
+    RemovceBackwardConnet(nodeId, node);
+
+    node->DeInit();
+    nodeMap_.erase(nodeId);
+    return SUCCESS;
+}
+
+int32_t AudioSuitePipeline::EnableNode(uint32_t nodeId, AudioNodeEnable audioNoedEnable)
+{
+    auto request = [this, nodeId, audioNoedEnable]() {
+        if (nodeMap_.find(nodeId) == nodeMap_.end()) {
+            AUDIO_ERR_LOG("EnableNode node failed, node id is invailed.");
+            TriggerCallback(SET_ENABLE_NODE, ERR_INVALID_PARAM);
+            return;
+        }
+
+        auto node = nodeMap_[nodeId];
+        if (node == nullptr) {
+            AUDIO_ERR_LOG("EnableNode failed, node ptr nullptr.");
+            TriggerCallback(SET_ENABLE_NODE, ERR_INVALID_PARAM);
+            return;
+        }
+
+        if ((node->GetNodeType() == NODE_TYPE_INPUT) || (node->GetNodeType() == NODE_TYPE_OUTPUT)) {
+            AUDIO_ERR_LOG("input or output node not support set enable, nodeId = %{public}d.", nodeId);
+            TriggerCallback(SET_ENABLE_NODE, ERR_INVALID_OPERATION);
+            return;
+        }
+
+        node->SetNodeEnableStatus(audioNoedEnable);
+        TriggerCallback(SET_ENABLE_NODE, SUCCESS);
+    };
+
+    SendRequest(request, __func__);
+    return SUCCESS;
+}
+
+int32_t AudioSuitePipeline::GetNodeEnableStatus(uint32_t nodeId)
+{
+    auto request = [this, nodeId]() {
+        if (nodeMap_.find(nodeId) == nodeMap_.end()) {
+            AUDIO_ERR_LOG("GetNodeEnableStatus node failed, node id is invailed.");
+            TriggerCallback(GET_ENABLE_NODE, NODE_DISABLE);
+            return;
+        }
+
+        auto node = nodeMap_[nodeId];
+        if (node == nullptr) {
+            AUDIO_ERR_LOG("GetNodeEnableStatus failed, node ptr nullptr.");
+            TriggerCallback(GET_ENABLE_NODE, NODE_DISABLE);
+            return;
+        }
+
+        AudioNodeEnable enable = node->GetNodeEnableStatus();
+        TriggerCallback(GET_ENABLE_NODE, enable);
+    };
+
+    SendRequest(request, __func__);
+    return SUCCESS;
+}
+
+int32_t AudioSuitePipeline::SetAudioFormat(uint32_t nodeId, AudioFormat audioFormat)
+{
+    auto request = [this, nodeId, audioFormat]() {
+        if (nodeMap_.find(nodeId) == nodeMap_.end()) {
+            AUDIO_ERR_LOG("SetAudioFormat node failed, node id is invailed.");
+            TriggerCallback(SET_AUDIO_FORMAT, ERR_INVALID_PARAM);
+            return;
+        }
+
+        auto node = nodeMap_[nodeId];
+        if (node == nullptr) {
+            AUDIO_ERR_LOG("SetAudioFormat failed, node ptr nullptr.");
+            TriggerCallback(SET_AUDIO_FORMAT, ERR_INVALID_PARAM);
+            return;
+        }
+
+        node->SetAudioNodeFormat(audioFormat);
+        TriggerCallback(SET_AUDIO_FORMAT, SUCCESS);
+    };
+
+    SendRequest(request, __func__);
+    return SUCCESS;
+}
+
+
+int32_t AudioSuitePipeline::SetWriteDataCallback(uint32_t nodeId,
     std::shared_ptr<SuiteInputNodeWriteDataCallBack> callback)
 {
-    std::lock_guard<std::mutex> lock(lock_);
-    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
+    auto request = [this, nodeId, callback]() {
+        if (pipelineState_ != PIPELINE_STOPPED) {
+            AUDIO_ERR_LOG("SetWriteDataCallback failed, pipelineState status is not stopped.");
+            TriggerCallback(SET_WRITEDATA_CALLBACK, ERR_ILLEGAL_STATE);
+            return;
+        }
 
-    isFinishSetWriteData_ = false;
-    int32_t ret = suiteEngine_->SetWriteDataCallback(nodeId, callback);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine SetWriteDataCallback failed, ret = %{public}d", ret);
+        if (nodeMap_.find(nodeId) == nodeMap_.end()) {
+            AUDIO_ERR_LOG("SetWriteDataCallback failed, node id is invailed.");
+            TriggerCallback(SET_WRITEDATA_CALLBACK, ERR_INVALID_PARAM);
+            return;
+        }
 
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
-        return isFinishSetWriteData_;
-    });
-    if (!stopWaiting) {
-        AUDIO_ERR_LOG("SetWriteDataCallback timeout");
-        return ERROR;
-    }
+        auto node = nodeMap_[nodeId];
+        if (node->GetNodeType() != NODE_TYPE_INPUT) {
+            AUDIO_ERR_LOG("SetWriteDataCallback failed, node type must input type.");
+            TriggerCallback(SET_WRITEDATA_CALLBACK, ERR_INVALID_PARAM);
+            return;
+        }
 
-    AUDIO_INFO_LOG("SetWriteDataCallback leave");
-    return setWriteDataResult_;
+        int32_t ret = node->SetOnWriteDataCallback(callback);
+        if (ret != SUCCESS) {
+            AUDIO_ERR_LOG("SetOnWriteDataCallback, ret = %{public}d.", ret);
+            TriggerCallback(SET_WRITEDATA_CALLBACK, ret);
+            return;
+        }
+        TriggerCallback(SET_WRITEDATA_CALLBACK, SUCCESS);
+    };
+
+    SendRequest(request, __func__);
+    return SUCCESS;
 }
 
-int32_t AudioSuiteManager::ConnectNodes(uint32_t srcNodeId, uint32_t destNodeId,
+int32_t AudioSuitePipeline::ConnectNodes(uint32_t srcNodeId, uint32_t destNodeId,
     AudioNodePortType srcPortType, AudioNodePortType destPortType)
 {
-    AUDIO_INFO_LOG("ConnectNodes enter.");
-    std::lock_guard<std::mutex> lock(lock_);
-    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
+    auto request = [this, srcNodeId, destNodeId, srcPortType]() {
+        if (srcNodeId == destNodeId) {
+            AUDIO_ERR_LOG("ConnectNodes failed, srcNodeId can not same destNodeId.");
+            TriggerCallback(CONNECT_NODES, ERR_INVALID_PARAM);
+            return;
+        }
 
-    isFinishConnectNodes_ = false;
-    int32_t ret = suiteEngine_->ConnectNodes(srcNodeId, destNodeId, srcPortType, destPortType);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine ConnectNodes failed, ret = %{public}d", ret);
+        if ((nodeMap_.find(srcNodeId) == nodeMap_.end()) || (nodeMap_.find(destNodeId) == nodeMap_.end())) {
+            AUDIO_ERR_LOG("ConnectNodes failed, node id is invailed.");
+            TriggerCallback(CONNECT_NODES, ERR_INVALID_PARAM);
+            return;
+        }
 
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
-        return isFinishConnectNodes_;
-    });
-    if (!stopWaiting) {
-        AUDIO_ERR_LOG("ConnectNodes timeout");
-        return ERROR;
+        auto srcNode = nodeMap_[srcNodeId];
+        auto destNode = nodeMap_[destNodeId];
+        if ((srcNode == nullptr) || (destNode == nullptr)) {
+            AUDIO_ERR_LOG("ConnectNodes failed, node ptr is nullptr.");
+            TriggerCallback(CONNECT_NODES, ERR_AUDIO_SUITE_NODE_NOT_EXIST);
+            return;
+        }
+
+        if ((srcNode->GetNodeType() == NODE_TYPE_OUTPUT) || (destNode->GetNodeType() == NODE_TYPE_INPUT)) {
+            AUDIO_ERR_LOG("ConnectNodes failed, node type error.");
+            TriggerCallback(CONNECT_NODES, ERR_AUDIO_SUITE_UNSUPPORT_CONNECT);
+            return;
+        }
+
+        if (IsDirectConnected(srcNodeId, destNodeId)) {
+            AUDIO_INFO_LOG("srcNodeId = %{public}d and destNodeId = %{public}d already connet", srcNodeId, destNodeId);
+            TriggerCallback(CONNECT_NODES, SUCCESS);
+        }
+
+        int32_t ret = SUCCESS;
+        if (pipelineState_ == PIPELINE_STOPPED) {
+            ret = ConnectNodesForStop(srcNodeId, destNodeId, srcNode, destNode, srcPortType);
+        } else {
+            ret = ConnectNodesForRun(srcNodeId, destNodeId, srcNode, destNode, srcPortType);
+        }
+        if (ret != SUCCESS) {
+            AUDIO_ERR_LOG("ConnectNodes failed, ret = %{public}d, srcNodeId = %{public}d, "
+                "destNodeId = %{public}d.", ret, srcNodeId, destNodeId);
+            TriggerCallback(SET_WRITEDATA_CALLBACK, ret);
+            return;
+        }
+
+        AddNodeConnections(srcNodeId, destNodeId);
+
+        AUDIO_INFO_LOG("ConnectNodes success.");
+        TriggerCallback(CONNECT_NODES, SUCCESS);
+        return;
+    };
+
+    SendRequest(request, __func__);
+    return SUCCESS;
+}
+
+int32_t AudioSuitePipeline::ConnectNodesForStop(uint32_t srcNodeId, uint32_t destNodeId, 
+    std::shared_ptr<AudioNode> srcNode, std::shared_ptr<AudioNode> destNode, AudioNodePortType srcPortType)
+{
+    RemovceBackwardConnet(srcNodeId, srcNode);
+    if (destNode->GetNodeType() != NODE_TYPE_AUDIO_MIXER) {
+        RemovceForwardConnet(destNodeId, destNode);
     }
 
-    AUDIO_INFO_LOG("ConnectNodes leave");
-    return connectNodesResult_;
+    return destNode->Connect(srcNode, srcPortType);
 }
 
-int32_t AudioSuiteManager::DisConnectNodes(uint32_t srcNodeId, uint32_t destNodeId)
+int32_t AudioSuitePipeline::ConnectNodesForRun(uint32_t srcNodeId, uint32_t destNodeId,
+    std::shared_ptr<AudioNode> srcNode, std::shared_ptr<AudioNode> destNode, AudioNodePortType srcPortType)
 {
-    AUDIO_INFO_LOG("DisConnectNodes enter.");
-    std::lock_guard<std::mutex> lock(lock_);
-    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
-
-    isFinishDisConnectNodes_ = false;
-    int32_t ret = suiteEngine_->DisConnectNodes(srcNodeId, destNodeId);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine DisConnectNodes failed, ret = %{public}d", ret);
-
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
-        return isFinishDisConnectNodes_;
-    });
-    if (!stopWaiting) {
-        AUDIO_ERR_LOG("DisConnectNodes timeout");
-        return ERROR;
+    if (outputNode_ == nullptr) {
+        AUDIO_ERR_LOG("ConnectNodes failed, pipeline running, can not find output node.");
+        return ERR_ILLEGAL_STATE;
     }
 
-    AUDIO_INFO_LOG("DisConnectNodes leave");
-    return disConnectNodesResult_;
-}
-
-int32_t AudioSuiteManager::SetEquailizerMode(uint32_t nodeId, EqualizerMode eqMode)
-{
-    AUDIO_INFO_LOG("SetEquailizerMode enter.");
-    std::lock_guard<std::mutex> lock(lock_);
-    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
-
-    // check
-    std::string name = "EqualizerMode";
-    std::string value = std::to_string(static_cast<int32_t>(eqMode));
-    int32_t ret = suiteEngine_->SetOptions(nodeId, name, value);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine SetEquailizerMode failed, ret = %{public}d", ret);
-    return ret;
-}
-
-int32_t AudioSuiteManager::SetEqualizerFrequencyBandGains(uint32_t nodeId, AudioEqualizerFrequencyBandGains gains)
-{
-    AUDIO_INFO_LOG("SetEqualizerFrequencyBandGains enter.");
-    std::lock_guard<std::mutex> lock(lock_);
-    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
-
-    // check
-    std::string name = "AudioEqualizerFrequencyBandGains";
-    std::string value = "";
-    for (size_t idx = 0; idx < sizeof(gains.gains) / sizeof(gains.gains[0]); idx++) {
-        value += std::to_string(gains.gains[idx]);
-        value += ":";
+    // srcNodeId in pipline running nodes
+    if (IsConnected(outputNode_->GetAudioNodeId(), srcNodeId)) {
+        AUDIO_ERR_LOG("ConnectNodes failed, pipeline running srcNode = %{public}d can not is used node.", srcNodeId);
+        return ERR_AUDIO_SUITE_UNSUPPORT_CONNECT;
     }
-    int32_t ret = suiteEngine_->SetOptions(nodeId, name, value);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret,
-        "engine SetEqualizerFrequencyBandGains failed, ret = %{public}d", ret);
-    return ret;
+
+    // srcNodeId and destNodeId are not in pipline running nodes
+    if (!IsConnected(outputNode_->GetAudioNodeId(), destNodeId)) {
+        RemovceBackwardConnet(srcNodeId, srcNode);
+        RemovceForwardConnet(destNodeId, destNode);
+        return destNode->Connect(srcNode, srcPortType);
+    }
+
+    // destNodeId in pipline running nodes
+    if (destNode->GetNodeType() != NODE_TYPE_AUDIO_MIXER) {
+        AUDIO_ERR_LOG("Pipeline status is running, destNodeId = %{public}d type must mix node", destNodeId);
+        return ERR_AUDIO_SUITE_UNSUPPORT_CONNECT;
+    }
+    // srcNodeId must connet from inputNode and not rings
+    if (!CheckPipelineNode(srcNodeId)) {
+        AUDIO_ERR_LOG("Pipeline status is running, srcNodeId = %{public}d must connet from inputnode", srcNodeId);
+        return ERR_AUDIO_SUITE_UNSUPPORT_CONNECT;
+    }
+
+    RemovceBackwardConnet(srcNodeId, srcNode);
+    return destNode->Connect(srcNode, srcPortType);
 }
 
-int32_t AudioSuiteManager::SetSoundFiledType(uint32_t nodeId, SoundFieldType soundFieldType)
+int32_t AudioSuitePipeline::DisConnectNodes(uint32_t srcNodeId, uint32_t destNodeId)
 {
-    AUDIO_INFO_LOG("SetSoundFiledType enter.");
-    std::lock_guard<std::mutex> lock(lock_);
-    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
+    auto request = [this, srcNodeId, destNodeId]() {
+        if (srcNodeId == destNodeId) {
+            AUDIO_ERR_LOG("DisConnectNodes failed, srcNodeId same destNodeId.");
+            TriggerCallback(DISCONNECT_NODES, ERR_ILLEGAL_STATE);
+            return;
+        }
 
-    // check
-    std::string name = "SoundFieldType";
-    std::string value = std::to_string(static_cast<int32_t>(soundFieldType));
-    int32_t ret = suiteEngine_->SetOptions(nodeId, name, value);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine SetSoundFiledType failed, ret = %{public}d", ret);
-    return ret;
+        if ((nodeMap_.find(srcNodeId) == nodeMap_.end()) || (nodeMap_.find(destNodeId) == nodeMap_.end())) {
+            AUDIO_ERR_LOG("DisConnectNodes failed, node id is invailed.");
+            TriggerCallback(DISCONNECT_NODES, ERR_INVALID_PARAM);
+            return;
+        }
+
+        auto srcNode = nodeMap_[srcNodeId];
+        auto destNode = nodeMap_[destNodeId];
+        if ((srcNode == nullptr) || (destNode == nullptr)) {
+            AUDIO_ERR_LOG("DisConnectNodes failed, node ptr is nullptr.");
+            TriggerCallback(DISCONNECT_NODES, ERR_INVALID_PARAM);
+            return;
+        }
+
+        if (!IsDirectConnected(srcNodeId, destNodeId)) {
+            AUDIO_ERR_LOG("DisConnectNodes failed, srcNodeId = %{public}d not connet destNodeId = %{public}d.",
+                srcNodeId, destNodeId);
+            TriggerCallback(DISCONNECT_NODES, ERR_INVALID_PARAM);
+        }
+
+        int32_t ret = SUCCESS;
+        if (pipelineState_ == PIPELINE_STOPPED) {
+            ret = destNode->DisConnect(srcNode);
+        } else {
+            ret = DisConnectNodesForRun(srcNodeId, destNodeId, srcNode, destNode);
+        }
+        if (ret != SUCCESS) {
+            AUDIO_ERR_LOG("DisConnectNodes failed, ret = %{public}d, srcNodeId = %{public}d, "
+                "destNodeId = %{public}d.", ret, srcNodeId, destNodeId);
+            TriggerCallback(SET_WRITEDATA_CALLBACK, ret);
+            return;
+        }
+
+        ClearNodeConnections(srcNodeId, destNodeId);
+        AUDIO_INFO_LOG("DisConnectNodes success.");
+        TriggerCallback(DISCONNECT_NODES, SUCCESS);
+        return;
+    };
+
+    SendRequest(request, __func__);
+    return SUCCESS;
 }
 
-int32_t AudioSuiteManager::SetEnvironmentType(uint32_t nodeId, EnvironmentType enviromentType)
+int32_t AudioSuitePipeline::DisConnectNodesForRun(uint32_t srcNodeId, uint32_t destNodeId,
+    std::shared_ptr<AudioNode> srcNode, std::shared_ptr<AudioNode> destNode)
 {
-    AUDIO_INFO_LOG("EnvironmentType enter.");
-    std::lock_guard<std::mutex> lock(lock_);
-    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
+    if (outputNode_ == nullptr) {
+        AUDIO_ERR_LOG("DisConnectNodes failed, pipeline running, can not find output node.");
+        return ERR_ILLEGAL_STATE;
+    }
 
-    // check
-    std::string name = "EnvironmentType";
-    std::string value = std::to_string(static_cast<int32_t>(enviromentType));
-    int32_t ret = suiteEngine_->SetOptions(nodeId, name, value);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine EnvironmentType failed, ret = %{public}d", ret);
-    return ret;
+    // destNodeId not in pipline running nodes
+    if (!IsConnected(outputNode_->GetAudioNodeId(), destNodeId)) {
+        return destNode->DisConnect(srcNode);
+    }
+
+    if (destNode->GetNodeType() != NODE_TYPE_AUDIO_MIXER) {
+        return ERR_AUDIO_SUITE_UNSUPPORT_CONNECT;
+    }
+
+    if (reverseConnections_.find(destNodeId) == reverseConnections_.end()) {
+        return ERR_ILLEGAL_STATE;
+    }
+
+    if (reverseConnections_[destNodeId].size() <= 1) {
+        return ERR_AUDIO_SUITE_UNSUPPORT_CONNECT;
+    }
+
+    return destNode->DisConnect(srcNode);
 }
 
-int32_t AudioSuiteManager::SetVoiceBeautifierType(uint32_t nodeId, VoiceBeautifierType voiceBeautifierType)
+
+void AudioSuitePipeline::RemovceForwardConnet(uint32_t nodeId, std::shared_ptr<AudioNode> node)
 {
-    AUDIO_INFO_LOG("SetVoiceBeautifierType enter.");
-    std::lock_guard<std::mutex> lock(lock_);
-    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
+    if (reverseConnections_.find(nodeId) == reverseConnections_.end()) {
+        return;
+    }
 
-    // check
-    std::string name = "VoiceBeautifierType";
-    std::string value = std::to_string(static_cast<int32_t>(voiceBeautifierType));
-    int32_t ret = suiteEngine_->SetOptions(nodeId, name, value);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine SetVoiceBeautifierType failed, ret = %{public}d", ret);
-    return ret;
+    auto vec = reverseConnections_[nodeId];
+    for (const auto& srcNodeId : vec) {
+        if (nodeMap_.find(srcNodeId) == nodeMap_.end()) {
+            continue;
+        }
+
+        auto srcNode = nodeMap_[srcNodeId];
+        if (srcNode == nullptr) {
+            return;
+        }
+
+        node->DisConnect(srcNode);
+        ClearNodeConnections(srcNodeId, nodeId);
+    }
 }
 
-int32_t AudioSuiteManager::InstallTap(uint32_t nodeId, AudioNodePortType portType,
+void AudioSuitePipeline::RemovceBackwardConnet(uint32_t nodeId, std::shared_ptr<AudioNode> node)
+{
+    if (connections_.find(nodeId) == connections_.end()) {
+        return;
+    }
+
+    auto destNodeId = connections_[nodeId];
+    if (nodeMap_.find(destNodeId) ==  nodeMap_.end()) {
+        return;
+    }
+
+    auto destNode = nodeMap_[destNodeId];
+    if (destNode == nullptr) {
+        return;
+    }
+
+    destNode->DisConnect(node);
+    ClearNodeConnections(nodeId, destNodeId);
+}
+
+void AudioSuitePipeline::AddNodeConnections(uint32_t srcNodeId, uint32_t destNodeId)
+{
+    connections_[srcNodeId] = destNodeId;
+    reverseConnections_[destNodeId].push_back(srcNodeId);
+}
+
+void AudioSuitePipeline::ClearNodeConnections(uint32_t srcNodeId, uint32_t destNodeId)
+{
+    connections_.erase(srcNodeId);
+
+    auto it = reverseConnections_.find(destNodeId);
+    if (it == reverseConnections_.end()) {
+        return;
+    }
+
+    std::vector<uint32_t>& vec = it->second;
+    vec.erase(std::remove(vec.begin(), vec.end(), srcNodeId), vec.end());
+    if (vec.empty()) {
+        reverseConnections_.erase(destNodeId);
+    }
+}
+
+int32_t AudioSuitePipeline::InstallTap(uint32_t nodeId, AudioNodePortType portType,
     std::shared_ptr<SuiteNodeReadTapDataCallback> callback)
 {
-    std::lock_guard<std::mutex> lock(lock_);
-    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "InstallTap failed suite engine not inited");
+    auto request = [this, nodeId, portType, callback]() {
+        if (nodeMap_.find(nodeId) == nodeMap_.end()) {
+            AUDIO_ERR_LOG("InstallTap failed, node id is invailed.");
+            TriggerCallback(INSTALL_NODE_TAP, ERR_INVALID_PARAM);
+            return;
+        }
 
-    isFinisInstallTap_ = false;
-    int32_t ret = suiteEngine_->InstallTap(nodeId, portType, callback);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine InstallTap failed, ret = %{public}d", ret);
+        auto node = nodeMap_[nodeId];
+        if (node == nullptr) {
+            AUDIO_ERR_LOG("InstallTap failed, node ptr is nullptr.");
+            TriggerCallback(INSTALL_NODE_TAP, ERR_INVALID_PARAM);
+            return;
+        }
 
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
-        return isFinisInstallTap_;
-    });
-    if (!stopWaiting) {
-        AUDIO_ERR_LOG("InstallTap timeout");
-        return ERROR;
+        int32_t ret = node->InstallTap(portType, callback);
+        if (ret != SUCCESS) {
+            AUDIO_ERR_LOG("InstallTap failed, ret = %{public}d, nodeId = %{public}d, portType = %{public}d.",
+                ret, nodeId, static_cast<int32_t>(portType));
+            TriggerCallback(INSTALL_NODE_TAP, ret);
+            return;
+        }
+
+        AUDIO_INFO_LOG("InstallTap success.");
+        TriggerCallback(INSTALL_NODE_TAP, SUCCESS);
+        return;
+    };
+
+    SendRequest(request, __func__);
+    return SUCCESS;
+}
+
+int32_t AudioSuitePipeline::RemoveTap(uint32_t nodeId, AudioNodePortType portType)
+{
+    auto request = [this, nodeId, portType]() {
+        if (nodeMap_.find(nodeId) == nodeMap_.end()) {
+            AUDIO_ERR_LOG("RemoveTap failed, node id is invailed.");
+            TriggerCallback(REMOVE_NODE_TAP, ERR_INVALID_PARAM);
+            return;
+        }
+
+        auto node = nodeMap_[nodeId];
+        if (node == nullptr) {
+            AUDIO_ERR_LOG("RemoveTap failed, node ptr is nullptr.");
+            TriggerCallback(REMOVE_NODE_TAP, ERR_INVALID_PARAM);
+            return;
+        }
+
+        int32_t ret = node->RemoveTap(portType);
+        if (ret != SUCCESS) {
+            AUDIO_ERR_LOG("RemoveTap failed, ret = %{public}d, nodeId = %{public}d, portType = %{public}d.",
+                ret, nodeId, static_cast<int32_t>(portType));
+            TriggerCallback(REMOVE_NODE_TAP, ret);
+            return;
+        }
+
+        AUDIO_INFO_LOG("RemoveTap success.");
+        TriggerCallback(INSTALL_NODE_TAP, SUCCESS);
+        return;
+    };
+
+    SendRequest(request, __func__);
+    return SUCCESS;
+}
+
+int32_t AudioSuitePipeline::RenderFrame(uint8_t *audioData, int32_t frameSize, int32_t *writeLen, bool *finishedFlag)
+{
+    AUDIO_INFO_LOG("AudioSuitePipeline::RenderFrame enter");
+    auto request = [this, audioData, frameSize, writeLen, finishedFlag]() {
+        AUDIO_INFO_LOG("AudioSuitePipeline::RenderFrame enter request");
+        if (pipelineState_ != PIPELINE_RUNNING) {
+            AUDIO_ERR_LOG("RenderFrame failed, pipelineState state is not running.");
+            TriggerCallback(RENDER_FRAME, ERR_ILLEGAL_STATE);
+            return;
+        }
+
+        if (outputNode_ == nullptr) {
+            AUDIO_ERR_LOG("RenderFrame failed, outputNode_ is nullptr.");
+            TriggerCallback(RENDER_FRAME, ERR_ILLEGAL_STATE);
+            return;
+        }
+
+        int32_t ret = outputNode_->DoProcess(audioData, frameSize, writeLen, finishedFlag);
+        if (ret != SUCCESS) {
+            AUDIO_ERR_LOG("RenderFrame, ret = %{public}d.", ret);
+            TriggerCallback(RENDER_FRAME, ret);
+            return;
+        }
+        AUDIO_ERR_LOG("RenderFrame DoProcess finish, ret = %{public}d, frameSize = %{public}d, writeLen = %{public}d,"
+        " finishedFlag = %{public}d", ret, frameSize, *writeLen, *finishedFlag);
+
+        TriggerCallback(RENDER_FRAME, SUCCESS);
+    };
+
+    SendRequest(request, __func__);
+    return SUCCESS;
+}
+
+int32_t AudioSuitePipeline::SetOptions(uint32_t nodeId, std::string name, std::string value)
+{
+    auto request = [this, nodeId, name, value]() {
+        if (pipelineState_ != PIPELINE_STOPPED) {
+            AUDIO_ERR_LOG("SetOptions failed, pipelineState status is not stopped.");
+            return;
+        }
+
+        if (nodeMap_.find(nodeId) == nodeMap_.end()) {
+            AUDIO_ERR_LOG("SetOptions failed, node id is invailed.");
+            return;
+        }
+
+        auto node = nodeMap_[nodeId];
+        int32_t ret = node->SetOptions(name, value);
+        if (ret != SUCCESS) {
+            AUDIO_ERR_LOG("SetOptions, ret = %{public}d.", ret);
+            return;
+        }
+    };
+
+    SendRequest(request, __func__);
+    return SUCCESS;
+}
+
+bool AudioSuitePipeline::CheckPipelineNode(uint32_t startNodeId)
+{
+    std::queue<uint32_t> nodeQueue;
+    std::unordered_set<uint32_t> visitedNodes;
+
+    nodeQueue.push(startNodeId);
+    while (!nodeQueue.empty()) {
+        uint32_t currentNodeId = nodeQueue.front();
+        nodeQueue.pop();
+
+        if (visitedNodes.find(currentNodeId) != visitedNodes.end()) {
+            return false; // ring
+        }
+
+        visitedNodes.insert(currentNodeId);
+
+        auto connIter = reverseConnections_.find(currentNodeId);
+        if (connIter == reverseConnections_.end()) {
+            auto nodeIter = nodeMap_.find(currentNodeId);
+            if (nodeIter == nodeMap_.end()) {
+                return false;
+            }
+
+            if (nodeIter->second == nullptr) {
+                return false;
+            }
+
+            AudioNodeType currentNodeType = nodeIter->second->GetNodeType();
+            if (currentNodeType != NODE_TYPE_INPUT) {
+                return false;
+            }
+
+            if (!nodeIter->second->IsSetReadDataCallback()) {
+                return false;
+            }
+            continue;
+        }
+
+        for (uint32_t nextNodeId : connIter->second) {
+            nodeQueue.push(nextNodeId);
+        }
     }
 
-    AUDIO_INFO_LOG("InstallTap leave");
-    return installTapResult_;
+    return true;
 }
 
-int32_t AudioSuiteManager::RemoveTap(uint32_t nodeId, AudioNodePortType portType)
+bool AudioSuitePipeline::IsConnected(uint32_t srcNodeId, uint32_t destNodeId)
 {
-    std::lock_guard<std::mutex> lock(lock_);
-    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "InstallTap failed suite engine not inited");
-
-    isFinisRemoveTap_ = false;
-    int32_t ret = suiteEngine_->RemoveTap(nodeId, portType);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine RemoveTap failed, ret = %{public}d", ret);
-
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
-        return isFinisRemoveTap_;
-    });
-    if (!stopWaiting) {
-        AUDIO_ERR_LOG("RemoveTap timeout");
-        return ERROR;
+    if (srcNodeId == destNodeId) {
+        return true;
     }
 
-    AUDIO_INFO_LOG("RemoveTap leave");
-    return removeTapResult_;
-}
+    std::unordered_set<uint32_t> visited;
+    std::queue<uint32_t> queue;
+    queue.push(srcNodeId);
+    visited.insert(srcNodeId);
 
-int32_t AudioSuiteManager::RenderFrame(uint32_t pipelineId,
-    uint8_t *audioData, int32_t frameSize, int32_t *writeLen, bool *finishedFlag)
-{
-    std::lock_guard<std::mutex> lock(lock_);
-    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "suite engine not inited");
+    while (!queue.empty()) {
+        uint32_t currentNodeId = queue.front();
+        queue.pop();
 
-    isFinisRenderFrame_ = false;
-    int32_t ret = suiteEngine_->RenderFrame(pipelineId, audioData, frameSize, writeLen, finishedFlag);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine RenderFrame failed, ret = %{public}d", ret);
+        if (reverseConnections_.find(currentNodeId) == reverseConnections_.end()) {
+            continue;
+        }
 
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
-        return isFinisRenderFrame_;
-    });
-    if (!stopWaiting) {
-        AUDIO_ERR_LOG("RenderFrame timeout");
-        return ERROR;
+        for (uint32_t prevNodeId : reverseConnections_[currentNodeId]) {
+            if (prevNodeId == destNodeId) {
+                return true;
+            }
+
+            if (visited.find(prevNodeId) == visited.end()) {
+                visited.insert(prevNodeId);
+                queue.push(prevNodeId);
+            }
+        }
     }
 
-    AUDIO_INFO_LOG("RenderFrame leave");
-    return renderFrameResult_;
+    return false;
 }
 
-void AudioSuiteManager::OnCreatePipeline(int32_t result, uint32_t pipelineId)
+bool AudioSuitePipeline::IsDirectConnected(uint32_t srcNodeId, uint32_t destNodeId)
 {
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    AUDIO_INFO_LOG("OnCreatePipeline enter");
-    isFinishCreatePipeline_ = true;
-    engineCreateResult_ = result;
-    engineCreatePipelineId_ = pipelineId;
-    callbackCV_.notify_all();
-}
+    if (connections_.find(srcNodeId) == connections_.end()) {
+        return false;
+    }
 
-void AudioSuiteManager::OnDestoryPipeline(int32_t result)
-{
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    AUDIO_INFO_LOG("OnDestoryPipeline result: %{public}d", result);
-    isFinishDestoryPipeline_ = true;
-    destoryPipelineResult_ = result;
-    callbackCV_.notify_all();
-}
-
-void AudioSuiteManager::OnStartPipeline(int32_t result)
-{
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    AUDIO_INFO_LOG("OnStartPipeline enter");
-    isFinishStartPipeline_ = true;
-    startPipelineResult_ = result;
-    callbackCV_.notify_all();
-}
-
-void AudioSuiteManager::OnStopPipeline(int32_t result)
-{
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    AUDIO_INFO_LOG("OnStopPipeline enter");
-    isFinishStopPipeline_ = true;
-    stopPipelineResult_ = result;
-    callbackCV_.notify_all();
-}
-
-void AudioSuiteManager::OnGetPipelineState(AudioSuitePipelineState state)
-{
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    AUDIO_INFO_LOG("OnGetPipelineState enter");
-    isFinishGetPipelineState_ = true;
-    getPipelineState_ = state;
-    callbackCV_.notify_all();
-}
-
-void AudioSuiteManager::OnCreateNode(uint32_t nodeId)
-{
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    AUDIO_INFO_LOG("OnCreateNode enter");
-    isFinishCreateNode_ = true;
-    engineCreateNodeId_ = nodeId;
-    callbackCV_.notify_all();
-}
-
-void AudioSuiteManager::OnDestroyNode(int32_t result)
-{
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    AUDIO_INFO_LOG("OnDestroyNode enter");
-    isFinishDestroyNode_ = true;
-    destroyNodeResult_ = result;
-    callbackCV_.notify_all();
-}
-
-void AudioSuiteManager::OnEnableNode(int32_t result)
-{
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    AUDIO_INFO_LOG("OnEnableNode enter");
-    isFinishEnableNode_ = true;
-    enableNodeResult_ = result;
-    callbackCV_.notify_all();
-}
-
-void AudioSuiteManager::OnGetNodeEnable(AudioNodeEnable enable)
-{
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    AUDIO_INFO_LOG("OnGetNodeEnable enter");
-    isFinishGetNodeEnable_ = true;
-    getNodeEnable_ = enable;
-    callbackCV_.notify_all();
-}
-
-void AudioSuiteManager::OnSetAudioFormat(int32_t result)
-{
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    AUDIO_INFO_LOG("OnEnableNode enter");
-    isFinishSetFormat_ = true;
-    setFormatResult_ = result;
-    callbackCV_.notify_all();
-}
-
-void AudioSuiteManager::OnWriteDataCallback(int32_t result)
-{
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    AUDIO_INFO_LOG("OnWriteDataCallback enter");
-    isFinishSetWriteData_ = true;
-    setWriteDataResult_ = result;
-    callbackCV_.notify_all();
-}
-
-void AudioSuiteManager::OnConnectNodes(int32_t result)
-{
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    AUDIO_INFO_LOG("OnConnectNodes enter");
-    isFinishConnectNodes_ = true;
-    connectNodesResult_ = result;
-    callbackCV_.notify_all();
-}
-
-void AudioSuiteManager::OnDisConnectNodes(int32_t result)
-{
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    AUDIO_INFO_LOG("OnDisConnectNodes enter");
-    isFinishDisConnectNodes_ = true;
-    disConnectNodesResult_ = result;
-    callbackCV_.notify_all();
-}
-
-void AudioSuiteManager::OnInstallTap(int32_t result)
-{
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    AUDIO_INFO_LOG("OnInstallTap callback");
-    isFinisInstallTap_ = true;
-    installTapResult_ = result;
-    callbackCV_.notify_all();
-}
-
-void AudioSuiteManager::OnRemoveTap(int32_t result)
-{
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    AUDIO_INFO_LOG("RemoveTap callback");
-    isFinisRemoveTap_ = true;
-    removeTapResult_ = result;
-    callbackCV_.notify_all();
-}
-
-void AudioSuiteManager::OnRenderFrame(int32_t result)
-{
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    AUDIO_INFO_LOG("OnRenderFrame callback");
-    isFinisRenderFrame_ = true;
-    renderFrameResult_ = result;
-    callbackCV_.notify_all();
+    return connections_[srcNodeId] == destNodeId;
 }
 
 }  // namespace AudioSuite

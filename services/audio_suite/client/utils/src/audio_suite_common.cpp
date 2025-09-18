@@ -13,11 +13,9 @@
  * limitations under the License.
  */
 
-
 #include "audio_suite_common.h"
 #include "audio_suite_log.h"
 #include "audio_errors.h"
-
 namespace OHOS {
 namespace AudioStandard {
 namespace AudioSuite {
@@ -26,7 +24,7 @@ int32_t AudioSuiteRingBuffer::PushData(uint8_t* byteData, uint32_t size)
     if (size == 0) {
         return ERR_INVALID_OPERATION;
     }
-    // 分两段复制：从tail到缓冲区末尾，然后从缓冲区头继续
+    // 分两段复制：从tail到缓冲区末尾，然后从缓冲区开头继续
     size_t firstChunk = std::min(size, capacity_ - tail_);
     errno_t err = memcpy_s(buffer_ + tail_, capacity_ - tail_, byteData, firstChunk);
     if (err != 0) {
@@ -48,11 +46,13 @@ int32_t AudioSuiteRingBuffer::PushData(uint8_t* byteData, uint32_t size)
     size_ += size;
     return SUCCESS;
 }
+
 int32_t AudioSuiteRingBuffer::GetData(uint8_t* byteData, uint32_t size)
 {
     if (size == 0) {
         return ERR_INVALID_OPERATION;
     }
+    // 分两段复制：从head到缓冲区末尾，然后从缓冲区开头继续
     size_t firstChunk = std::min(size, capacity_ - head_);
     errno_t err = memcpy_s(byteData, size, buffer_ + head_, firstChunk);
     if (err != 0) {
@@ -93,6 +93,7 @@ int32_t AudioSuiteRingBuffer::ClearBuffer()
     size_ = 0;
     return 0;
 }
+
 }
 }
 }

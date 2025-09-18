@@ -26,7 +26,7 @@ class AudioSuiteRingBuffer {
 public:
     AudioSuiteRingBuffer(uint32_t capacity)
         : capacity_(capacity), head_(0), tail_(0), size_(0) {
-        buffer_ = new uint8_t[capacity_];        
+        buffer_ = new uint8_t[capacity_];
     }
 
     ~AudioSuiteRingBuffer() {
@@ -36,7 +36,7 @@ public:
     // 禁止拷贝和赋值
     AudioSuiteRingBuffer(const AudioSuiteRingBuffer&) = delete;
     AudioSuiteRingBuffer& operator=(const AudioSuiteRingBuffer&) = delete;
-
+    
     // 存入数据
     int32_t PushData(uint8_t* byteData, uint32_t size);
     int32_t GetData(uint8_t* byteData, uint32_t size);
@@ -45,6 +45,7 @@ public:
     bool CheckDataEnough(uint32_t size) {
         return size_ >= size;
     }
+
     uint32_t GetRestSpace() {
         return (capacity_ - size_);
     }
@@ -52,13 +53,13 @@ public:
     uint32_t GetSize() const {
         return size_;
     }
-    
+
 private:
     uint8_t* buffer_;
     uint32_t capacity_;
-    uint32_t head_;
-    uint32_t tail_;
-    uint32_t size_;
+    uint32_t head_;    // 读取位置
+    uint32_t tail_;    // 写入位置
+    uint32_t size_;    // 当前数据量
 };
 
 class AudioSuiteUtil {

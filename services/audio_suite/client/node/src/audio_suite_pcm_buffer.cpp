@@ -44,11 +44,12 @@ int32_t AudioSuitePcmBuffer::InitPcmProcess()
 {
     AUDIO_INFO_LOG("AudioSuitePcmBuffer::InitPcmProcess start");
     pcmProcessVec_.clear();
-    float* itr = pcmDataBuffer_.data();
+    float *itr = pcmDataBuffer_.data();
     pcmProcessVec_.push_back(HPAE::HpaePcmProcess(itr, frameLen_));
     AUDIO_INFO_LOG("AudioSuitePcmBuffer::InitPcmProcess, finish");
     return 0;
 }
+
 int32_t AudioSuitePcmBuffer::ResizePcmBuffer(uint32_t sampleRate, uint32_t channelCount)
 {
     AUDIO_INFO_LOG("AudioSuitePcmBuffer::ResizePcmBuffer, sampleRate:%{public}u, channelCount:%{public}u",
@@ -56,7 +57,7 @@ int32_t AudioSuitePcmBuffer::ResizePcmBuffer(uint32_t sampleRate, uint32_t chann
     sampleRate_ = sampleRate;
     channelCount_ = channelCount;
     frameLen_ = SINGLE_FRAME_DURATION * sampleRate * channelCount / 1000;
-    pcmDataBuffer_.assign(frameLen_, 0.0f);
+    pcmDataBuffer_ .assign(frameLen_, 0.0f);
     pcmProcessVec_.clear();
     InitPcmProcess();
     return 0;

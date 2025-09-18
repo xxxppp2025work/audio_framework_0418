@@ -42,7 +42,7 @@ public:
 class MockAudioSuiteManagerCallback : public AudioSuiteManagerCallback{
 public:
     MOCK_METHOD(void, OnDestoryPipeline, (int32_t result), (override));
-    MOCK_METHOD(void, OnCreatePipeline, (uint32_t pipelineId), (override));
+    MOCK_METHOD(void, OnCreatePipeline, (int32_t result, uint32_t pipelineId), (override));
     MOCK_METHOD(void, OnStartPipeline, (int32_t result), (override));
     MOCK_METHOD(void, OnStopPipeline, (int32_t result), (override));
     MOCK_METHOD(void, OnGetPipelineState, (AudioSuitePipelineState state), (override));
@@ -70,15 +70,15 @@ public:
     }
     void OnDestoryPipeline(int32_t result) override
     {
-        EXPECT_TRUE(result == SUCCESS || result == ERR_INVALID_PARAM);
+        EXPECT_TRUE(result == SUCCESS || result == ERR_AUDIO_SUITE_PIPELINE_NOT_EXIST);
     }
     void OnStartPipeline(int32_t result) override
     {
-        EXPECT_TRUE(result == SUCCESS || result == ERR_INVALID_PARAM);
+        EXPECT_TRUE(result == SUCCESS || result == ERR_AUDIO_SUITE_PIPELINE_NOT_EXIST);
     }
     void OnStopPipeline(int32_t result) override
     {
-        EXPECT_TRUE(result == SUCCESS || result == ERR_INVALID_PARAM);
+        EXPECT_TRUE(result == SUCCESS || result == ERR_AUDIO_SUITE_PIPELINE_NOT_EXIST);
     }
     void OnGetPipelineState(AudioSuitePipelineState state) override
     {
@@ -140,10 +140,6 @@ public:
         return 0;
     }
     int32_t DeInit() override
-    {
-        return 0;
-    }
-    int32_t Prepare() override
     {
         return 0;
     }
@@ -303,7 +299,7 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, createPipelineTest, TestSize.Level0)
 
     engineManger.DeInit();
     result = engineManger.CreatePipeline();
-    EXPECT_EQ(result, ERROR);
+    EXPECT_EQ(result, ERR_ILLEGAL_STATE);
 
 }
 
@@ -489,7 +485,7 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, connectNodesTest, TestSize.Level0)
     uint32_t srcNodeId = 4;
     uint32_t destNodeId = 5;
     AudioNodePortType srcPortType = AUDIO_NODE_HUMAN_SOUND_OUTPORT_TYPE;
-    AudioNodePortType destPortType = AUDIO_NODE_HUMAN_SOUND_OUTPORT_TYPE;
+    AudioNodePortType destPortType = AUDIO_NODE_DEFAULT_OUTPORT_TYPE;
     int32_t result = engineManger.ConnectNodes(srcNodeId, destNodeId, srcPortType, destPortType);
 
     srcNodeId = 1;
@@ -632,7 +628,7 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, setOptionsTest, TestSize.Level0)
 
 HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineTest, TestSize.Level0)
 {
-    AudioSuitePipeline audioSuitePipeline;
+    AudioSuitePipeline audioSuitePipeline(PIPELINE_EDIT_MODE);
     audioSuitePipeline.Init();
     EXPECT_EQ(audioSuitePipeline.IsInit(), true);
     sleep(1);
@@ -645,7 +641,7 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineTest, TestSize.Level
 
 HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineStopTest, TestSize.Level0)
 {
-    AudioSuitePipeline audioSuitePipeline;
+    AudioSuitePipeline audioSuitePipeline(PIPELINE_EDIT_MODE);
     audioSuitePipeline.Init();
     EXPECT_EQ(audioSuitePipeline.IsInit(), true);
     sleep(1);
@@ -659,45 +655,96 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineStopTest, TestSize.L
 
 HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineCreateNodeTest, TestSize.Level0)
 {
-    AudioSuitePipeline audioSuitePipeline;
+    AudioSuitePipeline audioSuitePipeline(PIPELINE_EDIT_MODE);
     audioSuitePipeline.Init();
     EXPECT_EQ(audioSuitePipeline.IsInit(), true);
     sleep(1);
     AudioNodeBuilder audioNodeBuilder;
     audioNodeBuilder.nodeType = NODE_TYPE_INPUT;
+    audioSuitePipeline.pipelineWorkMode_ = PIPELINE_EDIT_MODE;
 
-    audioSuitePipeline.nodeCounts_[static_cast<std::size_t>(audioNodeBuilder.nodeType)] = audioSuitePipeline.pipelineCfg_.maxInputNodeNum_ - 2;
+    audioSuitePipeline.nodeCounts_[static_cast<std::size_t>(audioNodeBuilder.nodeType)] = audioSuitePipeline.GetMaxNodeNumsForType(audioNodeBuilder.nodeType) - 2;
     int32_t result = audioSuitePipeline.CreateNode(audioNodeBuilder);
 
-    audioSuitePipeline.nodeCounts_[static_cast<std::size_t>(audioNodeBuilder.nodeType)] = audioSuitePipeline.pipelineCfg_.maxInputNodeNum_ + 2;
+    audioSuitePipeline.nodeCounts_[static_cast<std::size_t>(audioNodeBuilder.nodeType)] = audioSuitePipeline.GetMaxNodeNumsForType(audioNodeBuilder.nodeType) + 2;
+    result = audioSuitePipeline.CreateNode(audioNodeBuilder);
+
+    audioNodeBuilder.nodeType = NODE_TYPE_SOUND_FIELD;
+    audioSuitePipeline.pipelineWorkMode_ = PIPELINE_REALTIME_MODE;
+    audioSuitePipeline.nodeCounts_[static_cast<std::size_t>(audioNodeBuilder.nodeType)] = audioSuitePipeline.GetMaxNodeNumsForType(audioNodeBuilder.nodeType) - 2;
     result = audioSuitePipeline.CreateNode(audioNodeBuilder);
 
     EXPECT_EQ(result, SUCCESS);
 }
 
-HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineGetMaxNodesForTypeTest, TestSize.Level0)
+HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineCreateNodeCheckParmeTest, TestSize.Level0)
 {
-    AudioSuitePipeline audioSuitePipeline;
+    AudioSuitePipeline audioSuitePipeline(PIPELINE_EDIT_MODE);
+    audioSuitePipeline.Init();
+    EXPECT_EQ(audioSuitePipeline.IsInit(), true);
+    sleep(1);
+    AudioNodeBuilder audioNodeBuilder;
+    audioSuitePipeline.pipelineWorkMode_ = PIPELINE_REALTIME_MODE;
+
+    audioNodeBuilder.nodeType = NODE_TYPE_INPUT;
+    int32_t result = audioSuitePipeline.CreateNodeCheckParme(audioNodeBuilder);
+
+    audioNodeBuilder.nodeType = NODE_TYPE_OUTPUT;
+    result = audioSuitePipeline.CreateNodeCheckParme(audioNodeBuilder);
+
+    audioNodeBuilder.nodeType = NODE_TYPE_EQUALIZER;
+    result = audioSuitePipeline.CreateNodeCheckParme(audioNodeBuilder);
+
+    audioSuitePipeline.pipelineWorkMode_ = PIPELINE_EDIT_MODE;
+    result = audioSuitePipeline.CreateNodeCheckParme(audioNodeBuilder);
+
+    EXPECT_EQ(result, SUCCESS);
+}
+
+HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineGetMaxNodeNumsForTypeTest, TestSize.Level0)
+{
+    AudioSuitePipeline audioSuitePipeline(PIPELINE_EDIT_MODE);
     audioSuitePipeline.Init();
     EXPECT_EQ(audioSuitePipeline.IsInit(), true);
     sleep(1);
 
     AudioNodeType audioNodeType = NODE_TYPE_INPUT;
-    int32_t result = audioSuitePipeline.GetMaxNodesForType(audioNodeType);
+    int32_t result = audioSuitePipeline.GetMaxNodeNumsForType(audioNodeType);
     EXPECT_EQ(result, audioSuitePipeline.pipelineCfg_.maxInputNodeNum_);
 
     audioNodeType = NODE_TYPE_OUTPUT;
-    result = audioSuitePipeline.GetMaxNodesForType(audioNodeType);
+    result = audioSuitePipeline.GetMaxNodeNumsForType(audioNodeType);
     EXPECT_EQ(result, audioSuitePipeline.pipelineCfg_.maxOutputNodeNum_);
 
     audioNodeType = NODE_TYPE_NOISE_REDUCTION;
-    result = audioSuitePipeline.GetMaxNodesForType(audioNodeType);
+    result = audioSuitePipeline.GetMaxNodeNumsForType(audioNodeType);
     EXPECT_EQ(result, audioSuitePipeline.pipelineCfg_.maxEffectNodeNum_);
+}
+
+HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineDestroyNodeForRunTest, TestSize.Level0)
+{
+    AudioSuitePipeline audioSuitePipeline(PIPELINE_EDIT_MODE);
+    audioSuitePipeline.Init();
+    EXPECT_EQ(audioSuitePipeline.IsInit(), true);
+    sleep(1);
+    AudioFormat audioFormat;
+    uint32_t nodeId = 1;
+    std::shared_ptr<AudioNode> node = std::make_shared<AudioNodeTestImpl>(NODE_TYPE_INPUT);
+    
+
+    audioSuitePipeline.outputNode_ = std::make_shared<AudiOutputNode>(audioFormat);
+    audioSuitePipeline.outputNode_->audioNodeInfo_.nodeId = nodeId;
+    int32_t result = audioSuitePipeline.DestroyNodeForRun(1, node);
+    EXPECT_EQ(result, ERR_ILLEGAL_STATE);
+
+    audioSuitePipeline.outputNode_ = nullptr;
+    result = audioSuitePipeline.DestroyNodeForRun(1, node);
+    EXPECT_EQ(result, ERR_ILLEGAL_STATE);
 }
 
 HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineCreateNodeForTypeTest, TestSize.Level0)
 {
-    AudioSuitePipeline audioSuitePipeline;
+    AudioSuitePipeline audioSuitePipeline(PIPELINE_EDIT_MODE);
     audioSuitePipeline.Init();
     EXPECT_EQ(audioSuitePipeline.IsInit(), true);
     sleep(1);
@@ -718,7 +765,7 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineCreateNodeForTypeTes
 
 HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineEnableNodeNodeTest, TestSize.Level0)
 {
-    AudioSuitePipeline audioSuitePipeline;
+    AudioSuitePipeline audioSuitePipeline(PIPELINE_EDIT_MODE);
     audioSuitePipeline.Init();
     EXPECT_EQ(audioSuitePipeline.IsInit(), true);
     sleep(1);
@@ -738,7 +785,7 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineEnableNodeNodeTest, 
 
 HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineGetNodeEnableStatusTest, TestSize.Level0)
 {
-    AudioSuitePipeline audioSuitePipeline;
+    AudioSuitePipeline audioSuitePipeline(PIPELINE_EDIT_MODE);
     audioSuitePipeline.Init();
     EXPECT_EQ(audioSuitePipeline.IsInit(), true);
     sleep(1);
@@ -757,7 +804,7 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineGetNodeEnableStatusT
 
 HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineSetAudioFormatTest, TestSize.Level0)
 {
-    AudioSuitePipeline audioSuitePipeline;
+    AudioSuitePipeline audioSuitePipeline(PIPELINE_EDIT_MODE);
     audioSuitePipeline.Init();
     EXPECT_EQ(audioSuitePipeline.IsInit(), true);
     sleep(1);
@@ -777,7 +824,7 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineSetAudioFormatTest, 
 
 HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineSetWriteDataCallbackTest, TestSize.Level0)
 {
-    AudioSuitePipeline audioSuitePipeline;
+    AudioSuitePipeline audioSuitePipeline(PIPELINE_EDIT_MODE);
     audioSuitePipeline.Init();
     EXPECT_EQ(audioSuitePipeline.IsInit(), true);
     sleep(1);
@@ -802,7 +849,7 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineSetWriteDataCallback
 
 HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineConnectNodesTest, TestSize.Level0)
 {
-    AudioSuitePipeline audioSuitePipeline;
+    AudioSuitePipeline audioSuitePipeline(PIPELINE_EDIT_MODE);
     audioSuitePipeline.Init();
     EXPECT_EQ(audioSuitePipeline.IsInit(), true);
     sleep(1);
@@ -835,7 +882,7 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineConnectNodesTest, Te
 
     srcNodeId = 7;
     destNodeId = 8;
-    audioSuitePipeline.nodeMap_[7] = std::make_shared<AudioNodeTestImpl>(NODE_TYPE_INPUT);
+    audioSuitePipeline.nodeMap_[7] = std::make_shared<AudioNodeTestImpl>(NODE_TYPE_OUTPUT);
     audioSuitePipeline.nodeMap_[8] = std::make_shared<AudioNodeTestImpl>(NODE_TYPE_INPUT);
     result = audioSuitePipeline.ConnectNodes(srcNodeId, destNodeId, srcPortType, destPortType);
     EXPECT_EQ(result, SUCCESS);
@@ -846,11 +893,43 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineConnectNodesTest, Te
     audioSuitePipeline.nodeMap_[10] = nullptr;
     result = audioSuitePipeline.ConnectNodes(srcNodeId, destNodeId, srcPortType, destPortType);
     EXPECT_EQ(result, SUCCESS);
+
+    srcNodeId = 11;
+    destNodeId = 12;
+    audioSuitePipeline.nodeMap_[12] = std::make_shared<AudioNodeTestImpl>(NODE_TYPE_INPUT);
+    result = audioSuitePipeline.ConnectNodes(srcNodeId, destNodeId, srcPortType, destPortType);
+    EXPECT_EQ(result, SUCCESS);
+
+    srcNodeId = 13;
+    destNodeId = 14;
+    audioSuitePipeline.connections_[srcNodeId] = destNodeId;
+    audioSuitePipeline.nodeMap_[13] = std::make_shared<AudioNodeTestImpl>(NODE_TYPE_INPUT);
+    audioSuitePipeline.nodeMap_[14] = std::make_shared<AudioNodeTestImpl>(NODE_TYPE_OUTPUT);
+    result = audioSuitePipeline.ConnectNodes(srcNodeId, destNodeId, srcPortType, destPortType);
+    EXPECT_EQ(result, SUCCESS);
+
+    srcNodeId = 14;
+    destNodeId = 15;
+    audioSuitePipeline.connections_[srcNodeId] = destNodeId + 1;
+    audioSuitePipeline.pipelineState_ = PIPELINE_STOPPED;
+    audioSuitePipeline.nodeMap_[14] = std::make_shared<AudioNodeTestImpl>(NODE_TYPE_INPUT);
+    audioSuitePipeline.nodeMap_[15] = std::make_shared<AudioNodeTestImpl>(NODE_TYPE_OUTPUT);
+    result = audioSuitePipeline.ConnectNodes(srcNodeId, destNodeId, srcPortType, destPortType);
+    EXPECT_EQ(result, SUCCESS);
+
+    srcNodeId = 16;
+    destNodeId = 17;
+    audioSuitePipeline.connections_[srcNodeId] = destNodeId + 1;
+    audioSuitePipeline.pipelineState_ = PIPELINE_RUNNING;
+    audioSuitePipeline.nodeMap_[16] = std::make_shared<AudioNodeTestImpl>(NODE_TYPE_INPUT);
+    audioSuitePipeline.nodeMap_[17] = std::make_shared<AudioNodeTestImpl>(NODE_TYPE_OUTPUT);
+    result = audioSuitePipeline.ConnectNodes(srcNodeId, destNodeId, srcPortType, destPortType);
+    EXPECT_EQ(result, SUCCESS);
 }
 
 HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineDisConnectNodesTest, TestSize.Level0)
 {
-    AudioSuitePipeline audioSuitePipeline;
+    AudioSuitePipeline audioSuitePipeline(PIPELINE_EDIT_MODE);
     audioSuitePipeline.Init();
     EXPECT_EQ(audioSuitePipeline.IsInit(), true);
     sleep(1);
@@ -892,5 +971,99 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineDisConnectNodesTest,
     audioSuitePipeline.nodeMap_[10] = nullptr;
     result = audioSuitePipeline.DisConnectNodes(srcNodeId, destNodeId);
     EXPECT_EQ(result, SUCCESS);
+
+    srcNodeId = 11;
+    destNodeId = 12;
+    audioSuitePipeline.nodeMap_[11] = std::make_shared<AudioNodeTestImpl>(NODE_TYPE_INPUT);
+    audioSuitePipeline.nodeMap_[12] = std::make_shared<AudioNodeTestImpl>(NODE_TYPE_INPUT);
+    audioSuitePipeline.pipelineState_ = PIPELINE_RUNNING;
+    result = audioSuitePipeline.DisConnectNodes(srcNodeId, destNodeId);
+    EXPECT_EQ(result, SUCCESS);
+
+    srcNodeId = 13;
+    destNodeId = 14;
+    audioSuitePipeline.nodeMap_[14] = std::make_shared<AudioNodeTestImpl>(NODE_TYPE_INPUT);
+    result = audioSuitePipeline.DisConnectNodes(srcNodeId, destNodeId);
+    EXPECT_EQ(result, SUCCESS);
 }
+
+HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineConnectNodesForRunTest, TestSize.Level0)
+{
+    AudioSuitePipeline audioSuitePipeline(PIPELINE_EDIT_MODE);
+    audioSuitePipeline.Init();
+    EXPECT_EQ(audioSuitePipeline.IsInit(), true);
+    sleep(1);
+
+    uint32_t srcNodeId = 1;
+    uint32_t destNodeId = 2;
+    std::shared_ptr<AudioNode> destNode = std::make_shared<AudioNodeTestImpl>(NODE_TYPE_INPUT);
+    std::shared_ptr<AudioNode> srcNode = std::make_shared<AudioNodeTestImpl>(NODE_TYPE_INPUT);
+    AudioNodePortType srcPortType = AUDIO_NODE_DEFAULT_OUTPORT_TYPE;
+    destNode->audioNodeInfo_.nodeType = NODE_TYPE_ENVIRONMENT_EFFECT;
+    AudioFormat audioFormat;
+    audioSuitePipeline.outputNode_ = nullptr;
+
+    int32_t result = audioSuitePipeline.ConnectNodesForRun(srcNodeId, destNodeId, srcNode,  destNode, srcPortType);
+    EXPECT_EQ(result, ERR_ILLEGAL_STATE);
+
+    audioSuitePipeline.outputNode_ = std::make_shared<AudiOutputNode>(audioFormat);
+    audioSuitePipeline.outputNode_->audioNodeInfo_.nodeId = destNodeId;
+    result = audioSuitePipeline.ConnectNodesForRun(srcNodeId, destNodeId, srcNode, destNode, srcPortType);
+    EXPECT_EQ(result, ERR_AUDIO_SUITE_UNSUPPORT_CONNECT);
+}
+
+HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineDisConnectNodesForRunTest, TestSize.Level0)
+{
+    AudioSuitePipeline audioSuitePipeline(PIPELINE_EDIT_MODE);
+    audioSuitePipeline.Init();
+    EXPECT_EQ(audioSuitePipeline.IsInit(), true);
+    sleep(1);
+
+    uint32_t srcNodeId = 1;
+    uint32_t destNodeId = 2;
+    std::shared_ptr<AudioNode> destNode = std::make_shared<AudioNodeTestImpl>(NODE_TYPE_INPUT);
+    std::shared_ptr<AudioNode> srcNode = std::make_shared<AudioNodeTestImpl>(NODE_TYPE_INPUT);
+    destNode->audioNodeInfo_.nodeType = NODE_TYPE_ENVIRONMENT_EFFECT;
+    AudioFormat audioFormat;
+    audioSuitePipeline.outputNode_ = nullptr;
+
+    int32_t result = audioSuitePipeline.DisConnectNodesForRun(srcNodeId, destNodeId, srcNode,  destNode);
+    EXPECT_EQ(result, ERR_ILLEGAL_STATE);
+
+    audioSuitePipeline.outputNode_ = std::make_shared<AudiOutputNode>(audioFormat);
+    audioSuitePipeline.outputNode_->audioNodeInfo_.nodeId = destNodeId;
+    result = audioSuitePipeline.DisConnectNodesForRun(srcNodeId, destNodeId, srcNode, destNode);
+    EXPECT_EQ(result, ERR_AUDIO_SUITE_UNSUPPORT_CONNECT);
+
+    destNode = std::make_shared<AudioNodeTestImpl>(NODE_TYPE_AUDIO_MIXER);
+    result = audioSuitePipeline.DisConnectNodesForRun(srcNodeId, destNodeId, srcNode, destNode);
+    EXPECT_EQ(result, ERR_ILLEGAL_STATE);
+
+    audioSuitePipeline.reverseConnections_[destNodeId] = {};
+    result = audioSuitePipeline.DisConnectNodesForRun(srcNodeId, destNodeId, srcNode, destNode);
+    EXPECT_EQ(result, ERR_AUDIO_SUITE_UNSUPPORT_CONNECT);
+}
+
+HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineInstallTapTest, TestSize.Level0)
+{
+    AudioSuitePipeline audioSuitePipeline(PIPELINE_EDIT_MODE);
+    audioSuitePipeline.Init();
+    EXPECT_EQ(audioSuitePipeline.IsInit(), true);
+    sleep(1);
+    AudioNodePortType portType = AUDIO_NODE_DEFAULT_OUTPORT_TYPE;
+    uint32_t nodeId = 1;
+    std::shared_ptr<SuiteNodeReadTapDataCallback> callback = std::make_shared<SuiteNodeReadTapDataCallbackTestImpl>();
+
+    int32_t result = audioSuitePipeline.InstallTap(nodeId, portType, callback);
+    EXPECT_EQ(result, SUCCESS);
+
+    audioSuitePipeline.nodeMap_[nodeId] = std::make_shared<AudioNodeTestImpl>(NODE_TYPE_INPUT);
+    result = audioSuitePipeline.InstallTap(nodeId, portType, callback);
+    EXPECT_EQ(result, SUCCESS);
+
+    audioSuitePipeline.nodeMap_[nodeId] = nullptr;
+    result = audioSuitePipeline.InstallTap(nodeId, portType, callback);
+    EXPECT_EQ(result, SUCCESS);
+}
+
 }  // namespace

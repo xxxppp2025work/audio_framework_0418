@@ -12,4 +12,36 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <string>
+#include <thread>
+#include <chrono>
+#include <cstdio>
+#include <fstream>
+#include <streambuf>
+#include <algorithm>
+#include <unistd.h>
+#include <gtest/gtest.h>
+#include "audio_errors.h"
+#include "audio_suite_manager_thread.h"
 
+using namespace OHOS;
+using namespace AudioStandard;
+using namespace AudioSuite;
+using namespace testing::ext;
+using namespace testing;
+
+namespace {
+
+class AudioSuiteUtilsTest : public testing::Test {
+public:
+    void SetUp() {};
+    void TearDown() {};
+};
+
+HWTEST_F(AudioSuiteUtilsTest, SuiteManagerThread_001, TestSize.Level0)
+{
+    AudioSuiteManagerThread thread;
+    EXPECT_FALSE(thread.running_.load());
+}
+
+}  // namespace

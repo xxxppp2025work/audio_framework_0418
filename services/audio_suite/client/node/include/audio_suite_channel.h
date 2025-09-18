@@ -11,7 +11,7 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
- */
+*/
 
 #ifndef AUDIO_SUITE_CHANNEL_H
 #define AUDIO_SUITE_CHANNEL_H
@@ -38,7 +38,7 @@ public:
     void RemoveInput(InputPort<T>* input);
     size_t GetInputNum() const;
     void SetPortType(AudioNodePortType type) {portType_ = type;}
-    AudioNodePortType GetPortType() {return portType_;}
+    AudioNodePortType GetPortType() { return portType_; }
 private:
     std::set<InputPort<T>*> inputPortSet_;
     std::vector<T> outputData_;
@@ -60,7 +60,7 @@ public:
 
     size_t GetPreOutputNum() const;
 
-    const std::unordered_map<OutputPort<T>*, std::shared_ptr<AudioNode>>& GetPreOutputMap();
+    const std::unordered_map<OutputPort<T> *, std::shared_ptr<AudioNode>>& GetPreOutputMap();
 
     bool CheckIfDisConnected(OutputPort<T>* output);
 
@@ -68,9 +68,9 @@ public:
 
     void deInit();
 
-    void AddPreOutput(const std::shared_ptr<AudioNode>& node, OutputPort<T>* output);
+    void AddPreOutput(const std::shared_ptr<AudioNode> &node, OutputPort<T>* output);
     void RemovePreOutput(OutputPort<T>* output);
-    std::vector<T> getInputData();
+    std::vector<T> getInputData(); 
     std::vector<T>& getInputDataRef();
 private:
     std::unordered_map<OutputPort<T>*, std::shared_ptr<AudioNode>> outputPorts_;
@@ -98,7 +98,7 @@ template <class T>
 void InputPort<T>::deInit()
 {
     for (auto &o : outputPorts_) {
-        o.first->RemoveInput(this);
+    o.first->RemoveInput(this);
     }
     outputPorts_.clear();
 }
@@ -119,7 +119,7 @@ std::vector<T>& InputPort<T>::ReadPreOutputData()
 }
 
 template <class T>
-void InputPort<T>::Connect(const std::shared_ptr<AudioNode>& node, OutputPort<T>* output)
+void InputPort<T>::Connect(const std::shared_ptr<AudioNode> &node, OutputPort<T>* output)
 {
     // for default type
     if (output) {
@@ -130,7 +130,7 @@ void InputPort<T>::Connect(const std::shared_ptr<AudioNode>& node, OutputPort<T>
 }
 
 template <class T>
-void InputPort<T>::DisConnect(const std::shared_ptr<AudioNode>& preNode)
+void InputPort<T>::DisConnect(const std::shared_ptr<AudioNode> &preNode)
 {
     OutputPort<T>* port = nullptr;
     for (auto outputNode : outputPorts_) {
@@ -152,7 +152,7 @@ size_t InputPort<T>::GetPreOutputNum() const
 }
 
 template <class T>
-const std::unordered_map<OutputPort<T>*, std::shared_ptr<AudioNode>>& InputPort<T>::GetPreOutputMap()
+const std::unordered_map<OutputPort<T> *, std::shared_ptr<AudioNode>>& InputPort<T>::GetPreOutputMap()
 {
     return outputPorts_;
 }
@@ -164,13 +164,13 @@ bool InputPort<T>::CheckIfDisConnected(OutputPort<T>* output)
 }
 
 template <class T>
-void InputPort<T>::AddPreOutput(const std::shared_ptr<AudioNode>& node, OutputPort<T>* output)
+void InputPort<T>::AddPreOutput(const std::shared_ptr<AudioNode> &node, OutputPort<T> *output)
 {
     outputPorts_[output] = node;
 }
 
 template <class T>
-void InputPort<T>::RemovePreOutput(OutputPort<T>* output)
+void InputPort<T>::RemovePreOutput(OutputPort<T> *output)
 {
     outputPorts_.erase(output);
 }
@@ -220,4 +220,5 @@ T OutputPort<T>::PullOutputData()
 }
 }
 }
+
 #endif

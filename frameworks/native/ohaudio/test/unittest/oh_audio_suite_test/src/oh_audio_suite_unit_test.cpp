@@ -13,354 +13,366 @@
  * limitations under the License.
  */
 
-#include "oh_audio_session_manager_unit_test.h"
-#include "native_audio_session_manager.h"
-#include "OHAudioSessionManager.h"
-#include "OHAudioRoutingManager.h"
+#include "oh_audio_suite_unit_test.h"
+#include "OHAudioSuiteEngine.h"
+#include "OHAudioSuiteNodeBuilder.h"
+#include "native_audio_suite_engine.h"
 
 using namespace testing::ext;
 
 namespace OHOS {
 namespace AudioStandard {
-void OHAudioSessionManagerUnitTest::SetUpTestCase(void) { }
+void OHAudioSuiteUnitTest::SetUpTestCase(void) { }
 
-void OHAudioSessionManagerUnitTest::TearDownTestCase(void) { }
+void OHAudioSuiteUnitTest::TearDownTestCase(void) { }
 
-void OHAudioSessionManagerUnitTest::SetUp(void) { }
+void OHAudioSuiteUnitTest::SetUp(void) { }
 
-void OHAudioSessionManagerUnitTest::TearDown(void) { }
+void OHAudioSuiteUnitTest::TearDown(void) { }
 
-void MyStateCallback(OH_AudioSession_StateChangedEvent event)
+static int32_t WriteDataCallback(OH_AudioNode *audioNode, void *userData,
+    void *audioData, int32_t audioDataSize, bool *finished)
 {
-    return;
+    if (finished != nullptr) {
+        *finished = true;
+    }
+    return 0;
 }
 
-void MyDeviceCallback(OH_AudioDeviceDescriptorArray *devices,
-    OH_AudioStream_DeviceChangeReason changeReason,
-    OH_AudioSession_OutputDeviceChangeRecommendedAction recommendedAction)
+HWTEST(OHAudioSuiteUnitTest, OH_AudioSuiteNodeBuilder_Create_001, TestSize.Level0)
 {
-    return;
+    OH_AudioSuite_Result ret = OH_AudioSuiteNodeBuilder_Create(nullptr, AUDIOSUITE_NODE_TYPE_INPUT);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_PARAM);
 }
 
-/**
- * @tc.name  : Test OH_AudioManager_GetAudioSessionManager.
- * @tc.number: OH_AudioManager_GetAudioSessionManager_001
- * @tc.desc  : Test OH_AudioManager_GetAudioSessionManager with valid parameter.
- */
-HWTEST(OHAudioSessionManagerUnitTest, OH_AudioManager_GetAudioSessionManager_001, TestSize.Level0)
+HWTEST(OHAudioSuiteUnitTest, OH_AudioSuiteNodeBuilder_Destroy_001, TestSize.Level0)
 {
-    OH_AudioSessionManager *audioManager = nullptr;
-    OH_AudioCommon_Result result = OH_AudioManager_GetAudioSessionManager(&audioManager);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_SUCCESS);
-    EXPECT_TRUE(audioManager != nullptr);
+    OH_AudioSuite_Result ret = OH_AudioSuiteNodeBuilder_Destroy(nullptr);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_PARAM);
 }
 
-/**
- * @tc.name  : Test OH_AudioSessionManager_SetScene.
- * @tc.number: OH_AudioSessionManager_SetScene_001
- * @tc.desc  : Test OH_GetAudOH_AudioSessionManager_SetSceneioManager with valid parameter.
- */
-HWTEST(OHAudioSessionManagerUnitTest, OH_AudioSessionManager_SetScene_001, TestSize.Level0)
+HWTEST(OHAudioSuiteUnitTest, OH_AudioSuiteNodeBuilder_SetFormat_001, TestSize.Level0)
 {
-    OH_AudioSessionManager *audioManager = nullptr;
-    OH_AudioCommon_Result result = OH_AudioManager_GetAudioSessionManager(&audioManager);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_SUCCESS);
-    EXPECT_TRUE(audioManager != nullptr);
+    OH_AudioFormat audioFormat;
+    OH_AudioSuite_Result ret = OH_AudioSuiteNodeBuilder_SetFormat(nullptr, audioFormat);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_PARAM);
 
-    OH_AudioSession_Scene scene = AUDIO_SESSION_SCENE_MEDIA;
-    result = OH_AudioSessionManager_SetScene(audioManager, scene);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_SUCCESS);
+    OH_AudioNodeBuilder *builder = nullptr;
+    ret = OH_AudioSuiteNodeBuilder_Create(&builder, AUDIOSUITE_NODE_TYPE_INPUT);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 
-    scene = AUDIO_SESSION_SCENE_GAME;
-    result = OH_AudioSessionManager_SetScene(audioManager, scene);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_SUCCESS);
+    audioFormat.samplingRate = 0;
+    ret = OH_AudioSuiteNodeBuilder_SetFormat(builder, audioFormat);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORTED_FORMAT);
 
-    scene = AUDIO_SESSION_SCENE_VOICE_COMMUNICATION;
-    result = OH_AudioSessionManager_SetScene(audioManager, scene);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_SUCCESS);
+    audioFormat.samplingRate = SAMPLE_RATE_8000;
+    audioFormat.channelCount = 100;
+    ret = OH_AudioSuiteNodeBuilder_SetFormat(builder, audioFormat);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORTED_FORMAT);
+
+    audioFormat.channelCount = 2;
+    ret = OH_AudioSuiteNodeBuilder_SetFormat(builder, audioFormat);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+
+    ret = OH_AudioSuiteNodeBuilder_Destroy(builder);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 }
 
-/**
- * @tc.name  : Test OH_AudioSessionManager_RegisterStateChangeCallback.
- * @tc.number: OH_AudioSessionManager_RegisterStateChangeCallback_001
- * @tc.desc  : Test OH_AudioSessionManager_RegisterStateChangeCallback with valid parameter.
- */
-HWTEST(OHAudioSessionManagerUnitTest, OH_AudioSessionManager_RegisterStateChangeCallback_001, TestSize.Level0)
+HWTEST(OHAudioSuiteUnitTest, OH_AudioSuiteNodeBuilder_SetOnWriteDataCallback_001, TestSize.Level0)
 {
-    OH_AudioSessionManager *audioManager = nullptr;
-    OH_AudioCommon_Result result = OH_AudioManager_GetAudioSessionManager(&audioManager);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_SUCCESS);
-    EXPECT_TRUE(audioManager != nullptr);
+    OH_AudioSuite_Result ret = OH_AudioSuiteNodeBuilder_SetOnWriteDataCallback(nullptr, nullptr, nullptr);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_PARAM);
 
-    result = OH_AudioSessionManager_RegisterStateChangeCallback(audioManager, MyStateCallback);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_SUCCESS);
+    OH_AudioNodeBuilder *builder = nullptr;
+    ret = OH_AudioSuiteNodeBuilder_Create(&builder, AUDIOSUITE_NODE_TYPE_INPUT);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 
-    result = OH_AudioSessionManager_UnregisterStateChangeCallback(audioManager, MyStateCallback);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_SUCCESS);
+    ret = OH_AudioSuiteNodeBuilder_SetOnWriteDataCallback(builder, nullptr, nullptr);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_PARAM);
+
+    ret = OH_AudioSuiteNodeBuilder_SetOnWriteDataCallback(builder, WriteDataCallback, nullptr);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+
+    ret = OH_AudioSuiteNodeBuilder_Destroy(builder);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 }
 
-/**
- * @tc.name  : Test OH_AudioSessionManager_RegisterStateChangeCallback.
- * @tc.number: OH_AudioSessionManager_RegisterStateChangeCallback_002
- * @tc.desc  : Test OH_AudioSessionManager_RegisterStateChangeCallback with invalid parameter.
- */
-HWTEST(OHAudioSessionManagerUnitTest, OH_AudioSessionManager_RegisterStateChangeCallback_002, TestSize.Level0)
+HWTEST(OHAudioSuiteUnitTest, OH_AudioSuiteEngine_Create_001, TestSize.Level0)
 {
-    OH_AudioSessionManager *audioManager = nullptr;
-    OH_AudioCommon_Result result = OH_AudioManager_GetAudioSessionManager(&audioManager);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_SUCCESS);
-    EXPECT_TRUE(audioManager != nullptr);
-
-    result = OH_AudioSessionManager_RegisterStateChangeCallback(audioManager, nullptr);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM);
-
-    result = OH_AudioSessionManager_UnregisterStateChangeCallback(audioManager, nullptr);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM);
+    OH_AudioSuite_Result ret = OH_AudioSuiteEngine_Create(nullptr);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_PARAM);
 }
 
-/**
- * @tc.name  : Test OH_AudioSessionManager_RegisterStateChangeCallback.
- * @tc.number: OH_AudioSessionManager_RegisterStateChangeCallback_003
- * @tc.desc  : Test OH_AudioSessionManager_RegisterStateChangeCallback with double register.
- */
-HWTEST(OHAudioSessionManagerUnitTest, OH_AudioSessionManager_RegisterStateChangeCallback_003, TestSize.Level0)
+HWTEST(OHAudioSuiteUnitTest, OH_AudioSuiteEngine_Destroy_001, TestSize.Level0)
 {
-    OH_AudioSessionManager *audioManager = nullptr;
-    OH_AudioCommon_Result result = OH_AudioManager_GetAudioSessionManager(&audioManager);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_SUCCESS);
-    EXPECT_TRUE(audioManager != nullptr);
-
-    result = OH_AudioSessionManager_RegisterStateChangeCallback(audioManager, MyStateCallback);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_SUCCESS);
-
-    result = OH_AudioSessionManager_RegisterStateChangeCallback(audioManager, MyStateCallback);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_SUCCESS);
-
-    result = OH_AudioSessionManager_UnregisterStateChangeCallback(audioManager, MyStateCallback);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_SUCCESS);
-
-    result = OH_AudioSessionManager_UnregisterStateChangeCallback(audioManager, MyStateCallback);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM);
+    OH_AudioSuite_Result ret = OH_AudioSuiteEngine_Destroy(nullptr);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_PARAM);
 }
 
-/**
- * @tc.name  : Test OnAudOnAudioSessionStateChangedioSceneChange.
- * @tc.number: OnAudioSessionStateChanged_001
- * @tc.desc  : Test OnAudioSessionStateChanged with valid parameter.
- */
-HWTEST(OHAudioSessionManagerUnitTest, OnAudioSessionStateChanged_001, TestSize.Level0)
+HWTEST(OHAudioSuiteUnitTest, OH_AudioSuiteEngine_CreatePipeline_001, TestSize.Level0)
 {
-    std::shared_ptr<OHAudioSessionStateCallback> cb = std::make_shared<OHAudioSessionStateCallback>(MyStateCallback);
-    EXPECT_NE(cb, nullptr);
+    OH_AudioSuite_Result ret = OH_AudioSuiteEngine_CreatePipeline(nullptr, nullptr);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_PARAM);
 
-    AudioSessionStateChangedEvent stateChangedEvent;
-    stateChangedEvent.stateChangeHint = AudioSessionStateChangeHint::INVALID;
-    cb->OnAudioSessionStateChanged(stateChangedEvent);
+    OH_AudioSuiteEngine *audioSuiteEngine = nullptr;
+    ret = OH_AudioSuiteEngine_Create(&audioSuiteEngine);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+
+    ret = OH_AudioSuiteEngine_CreatePipeline(audioSuiteEngine, nullptr);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_PARAM);
+
+    ret = OH_AudioSuiteEngine_Destroy(audioSuiteEngine);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 }
 
-/**
- * @tc.name  : Test OH_AudioSessionManager_SetDefaultOutputDevice.
- * @tc.number: OH_AudioSessionManager_deviceType_001
- * @tc.desc  : Test OH_AudioSessionManager_SetDefaultOutputDevice with valid parameter.
- */
-HWTEST(OHAudioSessionManagerUnitTest, OH_AudioSessionManager_deviceType_001, TestSize.Level0)
+HWTEST(OHAudioSuiteUnitTest, OH_AudioSuiteEngine_DestroyPipeline_001, TestSize.Level0)
 {
-    OH_AudioSessionManager *audioManager = nullptr;
-    OH_AudioCommon_Result result = OH_AudioManager_GetAudioSessionManager(&audioManager);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_SUCCESS);
-    EXPECT_TRUE(audioManager != nullptr);
-
-    OH_AudioDevice_Type deviceTypeGet = AUDIO_DEVICE_TYPE_EARPIECE;
-    result = OH_AudioSessionManager_GetDefaultOutputDevice(audioManager, &deviceTypeGet);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_SUCCESS);
-    EXPECT_EQ(deviceTypeGet, AUDIO_DEVICE_TYPE_INVALID);
-
-    OH_AudioDevice_Type deviceType = AUDIO_DEVICE_TYPE_EARPIECE;
-    result = OH_AudioSessionManager_SetDefaultOutputDevice(audioManager, deviceType);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_SUCCESS);
-
-    deviceType = AUDIO_DEVICE_TYPE_DEFAULT;
-    result = OH_AudioSessionManager_SetDefaultOutputDevice(audioManager, deviceType);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_SUCCESS);
-
-    deviceType = AUDIO_DEVICE_TYPE_SPEAKER;
-    result = OH_AudioSessionManager_SetDefaultOutputDevice(audioManager, deviceType);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_SUCCESS);
-
-    result = OH_AudioSessionManager_GetDefaultOutputDevice(audioManager, &deviceTypeGet);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_SUCCESS);
-    EXPECT_EQ(deviceTypeGet, AUDIO_DEVICE_TYPE_SPEAKER);
+    OH_AudioSuite_Result ret = OH_AudioSuiteEngine_DestroyPipeline(nullptr);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_PARAM);
 }
 
-/**
- * @tc.name  : Test OH_AudioSessionManager_SetDefaultOutputDevice.
- * @tc.number: OH_AudioSessionManager_deviceType_002
- * @tc.desc  : Test OH_AudioSessionManager_SetDefaultOutputDevice with invalid parameter.
- */
-HWTEST(OHAudioSessionManagerUnitTest, OH_AudioSessionManager_deviceType_002, TestSize.Level0)
+HWTEST(OHAudioSuiteUnitTest, OH_AudioSuiteEngine_StartPipeline_001, TestSize.Level0)
 {
-    OH_AudioSessionManager *audioManager = nullptr;
-    OH_AudioCommon_Result result = OH_AudioManager_GetAudioSessionManager(&audioManager);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_SUCCESS);
-    EXPECT_TRUE(audioManager != nullptr);
-
-    OH_AudioDevice_Type deviceType = AUDIO_DEVICE_TYPE_INVALID;
-    result = OH_AudioSessionManager_SetDefaultOutputDevice(audioManager, deviceType);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM);
+    OH_AudioSuite_Result ret = OH_AudioSuiteEngine_StartPipeline(nullptr);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_PARAM);
 }
 
-/**
- * @tc.name  : Test OH_AudioSessionManager_GetDefaultOutputDevice.
- * @tc.number: OH_AudioSessionManager_GetDefaultOutputDevice_001
- * @tc.desc  : Test OH_AudioSessionManager_GetDefaultOutputDevice with invalid parameter.
- */
-HWTEST(OHAudioSessionManagerUnitTest, OH_AudioSessionManager_GetDefaultOutputDevice_001, TestSize.Level0)
+HWTEST(OHAudioSuiteUnitTest, OH_AudioSuiteEngine_StopPipeline_001, TestSize.Level0)
 {
-    OH_AudioSessionManager *audioManager = nullptr;
-    OH_AudioCommon_Result result = OH_AudioManager_GetAudioSessionManager(&audioManager);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_SUCCESS);
-    EXPECT_TRUE(audioManager != nullptr);
-
-    result = OH_AudioSessionManager_GetDefaultOutputDevice(audioManager, nullptr);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM);
+    OH_AudioSuite_Result ret = OH_AudioSuiteEngine_StopPipeline(nullptr);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_PARAM);
 }
 
-/**
- * @tc.name  : Test OH_AudioSessionManager_RegisterCurrentOutputDeviceChangeCallback.
- * @tc.number: OH_AudioSessionManager_RegisterDeviceCallback_001
- * @tc.desc  : Test OH_AudioSessionManager_RegisterCurrentOutputDeviceChangeCallback with valid parameter.
- */
-HWTEST(OHAudioSessionManagerUnitTest, OH_AudioSessionManager_RegisterDeviceCallback_001, TestSize.Level0)
+HWTEST(OHAudioSuiteUnitTest, OH_AudioSuiteEngine_GetPipelineState_001, TestSize.Level0)
 {
-    OH_AudioSessionManager *audioManager = nullptr;
-    OH_AudioCommon_Result result = OH_AudioManager_GetAudioSessionManager(&audioManager);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_SUCCESS);
-    EXPECT_TRUE(audioManager != nullptr);
+    OH_AudioSuite_Result ret = OH_AudioSuiteEngine_GetPipelineState(nullptr, nullptr);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_PARAM);
 
-    result = OH_AudioSessionManager_RegisterCurrentOutputDeviceChangeCallback(audioManager, MyDeviceCallback);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_SUCCESS);
+    OH_AudioSuiteEngine *audioSuiteEngine = nullptr;
+    ret = OH_AudioSuiteEngine_Create(&audioSuiteEngine);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 
-    result = OH_AudioSessionManager_UnregisterCurrentOutputDeviceChangeCallback(audioManager, MyDeviceCallback);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_SUCCESS);
+    OH_AudioSuitePipeline *pipeline = nullptr;
+    ret = OH_AudioSuiteEngine_CreatePipeline(audioSuiteEngine, &pipeline);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+
+    ret = OH_AudioSuiteEngine_GetPipelineState(pipeline, nullptr);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_PARAM);
+
+    OH_AudioSuite_PipelineState state = AUDIOSUITE_PIPELINE_RUNNING;
+    ret = OH_AudioSuiteEngine_GetPipelineState(pipeline, &state);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+    EXPECT_EQ(state, AUDIOSUITE_PIPELINE_STOPPED);
+
+    ret = OH_AudioSuiteEngine_DestroyPipeline(pipeline);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+    ret = OH_AudioSuiteEngine_GetPipelineState(pipeline, &state);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+
+    ret = OH_AudioSuiteEngine_Destroy(audioSuiteEngine);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+    ret = OH_AudioSuiteEngine_GetPipelineState(pipeline, &state);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_ENGINE_NOT_EXIST);
 }
 
-/**
- * @tc.name  : Test OH_AudioSessionManager_RegisterCurrentOutputDeviceChangeCallback.
- * @tc.number: OH_AudioSessionManager_RegisterDeviceCallback_002
- * @tc.desc  : Test OH_AudioSessionManager_RegisterCurrentOutputDeviceChangeCallback with invalid parameter.
- */
-HWTEST(OHAudioSessionManagerUnitTest, OH_AudioSessionManager_RegisterDeviceCallback_002, TestSize.Level0)
+HWTEST(OHAudioSuiteUnitTest, OH_AudioSuiteEngine_CreateNode_001, TestSize.Level0)
 {
-    OH_AudioSessionManager *audioManager = nullptr;
-    OH_AudioCommon_Result result = OH_AudioManager_GetAudioSessionManager(&audioManager);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_SUCCESS);
-    EXPECT_TRUE(audioManager != nullptr);
+    OH_AudioSuite_Result ret = OH_AudioSuiteEngine_CreateNode(nullptr, nullptr, nullptr);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_PARAM);
 
-    result = OH_AudioSessionManager_RegisterCurrentOutputDeviceChangeCallback(audioManager, nullptr);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM);
+    OH_AudioSuiteEngine *audioSuiteEngine = nullptr;
+    ret = OH_AudioSuiteEngine_Create(&audioSuiteEngine);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 
-    result = OH_AudioSessionManager_UnregisterCurrentOutputDeviceChangeCallback(audioManager, nullptr);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM);
+    OH_AudioSuitePipeline *pipeline = nullptr;
+    ret = OH_AudioSuiteEngine_CreatePipeline(audioSuiteEngine, &pipeline);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+
+    ret = OH_AudioSuiteEngine_CreateNode(pipeline, nullptr, nullptr);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_PARAM);
+
+    OH_AudioNodeBuilder *builder = nullptr;
+    ret = OH_AudioSuiteNodeBuilder_Create(&builder, AUDIOSUITE_NODE_TYPE_INPUT);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+
+    ret = OH_AudioSuiteEngine_CreateNode(pipeline, builder, nullptr);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_PARAM);
+
+    OH_AudioNode *audioNode = nullptr;
+    ret = OH_AudioSuiteEngine_CreateNode(pipeline, builder, &audioNode);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORT_OPERATION);
+    
+    ret = OH_AudioSuiteNodeBuilder_SetOnWriteDataCallback(builder, WriteDataCallback, nullptr);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+
+    ret = OH_AudioSuiteEngine_CreateNode(pipeline, builder, &audioNode);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORT_OPERATION);
+
+    OH_AudioFormat audioFormat;
+    audioFormat.samplingRate = SAMPLE_RATE_8000;
+    audioFormat.channelCount = 2;
+    ret = OH_AudioSuiteNodeBuilder_SetFormat(builder, audioFormat);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+
+    ret = OH_AudioSuiteEngine_CreateNode(pipeline, builder, &audioNode);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+
+    ret = OH_AudioSuiteEngine_DestroyPipeline(pipeline);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+
+    ret = OH_AudioSuiteEngine_DestroyNode(audioNode);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_PIPELINE_NOT_EXIST);
+
+    ret = OH_AudioSuiteEngine_Destroy(audioSuiteEngine);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+
+    ret = OH_AudioSuiteEngine_DestroyNode(audioNode);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_ENGINE_NOT_EXIST);
 }
 
-/**
- * @tc.name  : Test OH_AudioSessionManager_RegisterCurrentOutputDeviceChangeCallback.
- * @tc.number: OH_AudioSessionManager_RegisterDeviceCallback_003
- * @tc.desc  : Test OH_AudioSessionManager_RegisterCurrentOutputDeviceChangeCallback with double register.
- */
-HWTEST(OHAudioSessionManagerUnitTest, OH_AudioSessionManager_RegisterDeviceCallback_003, TestSize.Level0)
+HWTEST(OHAudioSuiteUnitTest, OH_AudioSuiteEngine_EnableNode_001, TestSize.Level0)
 {
-    OH_AudioSessionManager *audioManager = nullptr;
-    OH_AudioCommon_Result result = OH_AudioManager_GetAudioSessionManager(&audioManager);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_SUCCESS);
-    EXPECT_TRUE(audioManager != nullptr);
+    OH_AudioSuiteEngine *audioSuiteEngine = nullptr;
+    OH_AudioSuite_Result ret = OH_AudioSuiteEngine_Create(&audioSuiteEngine);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 
-    result = OH_AudioSessionManager_RegisterCurrentOutputDeviceChangeCallback(audioManager, MyDeviceCallback);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_SUCCESS);
+    OH_AudioSuitePipeline *pipeline = nullptr;
+    ret = OH_AudioSuiteEngine_CreatePipeline(audioSuiteEngine, &pipeline);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 
-    result = OH_AudioSessionManager_RegisterCurrentOutputDeviceChangeCallback(audioManager, MyDeviceCallback);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_SUCCESS);
+    OH_AudioNodeBuilder *builder = nullptr;
+    ret = OH_AudioSuiteNodeBuilder_Create(&builder, AUDIOSUITE_NODE_TYPE_INPUT);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+    
+    ret = OH_AudioSuiteNodeBuilder_SetOnWriteDataCallback(builder, WriteDataCallback, nullptr);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 
-    result = OH_AudioSessionManager_UnregisterCurrentOutputDeviceChangeCallback(audioManager, MyDeviceCallback);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_SUCCESS);
+    OH_AudioFormat audioFormat;
+    audioFormat.samplingRate = SAMPLE_RATE_8000;
+    audioFormat.channelCount = 2;
+    ret = OH_AudioSuiteNodeBuilder_SetFormat(builder, audioFormat);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 
-    result = OH_AudioSessionManager_UnregisterCurrentOutputDeviceChangeCallback(audioManager, MyDeviceCallback);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM);
+    OH_AudioNode *audioNode = nullptr;
+    ret = OH_AudioSuiteEngine_CreateNode(pipeline, builder, &audioNode);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+
+    OH_AudioNodeEnable audioNoedEnable;
+    ret = OH_AudioSuiteEngine_GetNodeEnableStatus(audioNode, &audioNoedEnable);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORT_OPERATION);
+
+    ret = OH_AudioSuiteEngine_EnableNode(audioNode, AUDIOSUITE_NODE_ENABLE);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORT_OPERATION);
+
+    ret = OH_AudioSuiteEngine_DestroyNode(audioNode);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+
+    ret = OH_AudioSuiteEngine_DestroyPipeline(pipeline);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+
+    ret = OH_AudioSuiteEngine_Destroy(audioSuiteEngine);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 }
 
-/**
- * @tc.name  : Test OH_AudioSessionManager_ReleaseDevices.
- * @tc.number: OH_AudioSessionManager_ReleaseDevices_001
- * @tc.desc  : Test OH_AudioSessionManager_ReleaseDevices with valid parameter.
- */
-HWTEST(OHAudioSessionManagerUnitTest, OH_AudioSessionManager_ReleaseDevices_001, TestSize.Level0)
+HWTEST(OHAudioSuiteUnitTest, OH_AudioSuiteEngine_EnableNode_002, TestSize.Level0)
 {
-    OH_AudioSessionManager *audioManager = nullptr;
-    OH_AudioCommon_Result result = OH_AudioManager_GetAudioSessionManager(&audioManager);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_SUCCESS);
-    EXPECT_TRUE(audioManager != nullptr);
+    OH_AudioSuiteEngine *audioSuiteEngine = nullptr;
+    OH_AudioSuite_Result ret = OH_AudioSuiteEngine_Create(&audioSuiteEngine);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 
-    OH_AudioRoutingManager *audioRoutingManager = nullptr;
-    result = OH_AudioManager_GetAudioRoutingManager(&audioRoutingManager);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_SUCCESS);
-    EXPECT_NE(audioRoutingManager, nullptr);
-    OH_AudioDevice_Flag deviceFlag = AUDIO_DEVICE_FLAG_OUTPUT;
-    OH_AudioDeviceDescriptorArray *array = nullptr;
-    result = OH_AudioRoutingManager_GetDevices(audioRoutingManager, deviceFlag, &array);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_SUCCESS);
-    EXPECT_NE(array, nullptr);
+    OH_AudioSuitePipeline *pipeline = nullptr;
+    ret = OH_AudioSuiteEngine_CreatePipeline(audioSuiteEngine, &pipeline);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 
-    result = OH_AudioSessionManager_ReleaseDevices(audioManager, array);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_SUCCESS);
+    OH_AudioNodeBuilder *builder = nullptr;
+    ret = OH_AudioSuiteNodeBuilder_Create(&builder, AUDIOSUITE_NODE_TYPE_OUTPUT);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+
+    OH_AudioNode *audioNode = nullptr;
+    ret = OH_AudioSuiteEngine_CreateNode(pipeline, builder, &audioNode);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORT_OPERATION);
+
+    OH_AudioFormat audioFormat;
+    audioFormat.samplingRate = SAMPLE_RATE_8000;
+    audioFormat.channelCount = 2;
+    ret = OH_AudioSuiteNodeBuilder_SetFormat(builder, audioFormat);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+
+    ret = OH_AudioSuiteEngine_CreateNode(pipeline, builder, &audioNode);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+
+    OH_AudioNodeEnable audioNoedEnable;
+    ret = OH_AudioSuiteEngine_GetNodeEnableStatus(audioNode, &audioNoedEnable);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORT_OPERATION);
+
+    ret = OH_AudioSuiteEngine_EnableNode(audioNode, AUDIOSUITE_NODE_ENABLE);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORT_OPERATION);
+
+    ret = OH_AudioSuiteEngine_DestroyNode(audioNode);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+
+    ret = OH_AudioSuiteNodeBuilder_SetOnWriteDataCallback(builder, WriteDataCallback, nullptr);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_PARAM);
+
+    ret = OH_AudioSuiteEngine_CreateNode(pipeline, builder, &audioNode);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+
+    ret = OH_AudioSuiteEngine_DestroyNode(audioNode);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+
+
+    ret = OH_AudioSuiteEngine_DestroyPipeline(pipeline);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+
+    ret = OH_AudioSuiteEngine_Destroy(audioSuiteEngine);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 }
 
-/**
- * @tc.name  : Test OH_AudioSessionManager_ReleaseDevices.
- * @tc.number: OH_AudioSessionManager_ReleaseDevices_002
- * @tc.desc  : Test OH_AudioSessionManager_ReleaseDevices with invalid parameter.
- */
-HWTEST(OHAudioSessionManagerUnitTest, OH_AudioSessionManager_ReleaseDevices_002, TestSize.Level0)
+HWTEST(OHAudioSuiteUnitTest, OH_AudioSuiteEngine_Effect_Setopt_001, TestSize.Level0)
 {
-    OH_AudioSessionManager *audioManager = nullptr;
-    OH_AudioCommon_Result result = OH_AudioManager_GetAudioSessionManager(&audioManager);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_SUCCESS);
-    EXPECT_TRUE(audioManager != nullptr);
+    OH_AudioSuiteEngine *audioSuiteEngine = nullptr;
+    OH_AudioSuite_Result ret = OH_AudioSuiteEngine_Create(&audioSuiteEngine);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 
-    result = OH_AudioSessionManager_ReleaseDevices(nullptr, nullptr);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM);
+    OH_AudioSuitePipeline *pipeline = nullptr;
+    ret = OH_AudioSuiteEngine_CreatePipeline(audioSuiteEngine, &pipeline);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 
-    result = OH_AudioSessionManager_ReleaseDevices(audioManager, nullptr);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM);
+    OH_AudioNodeBuilder *builder = nullptr;
+    ret = OH_AudioSuiteNodeBuilder_Create(&builder, AUDIOSUITE_NODE_TYPE_OUTPUT);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 
-    OH_AudioDeviceDescriptorArray audioDeviceDescriptorArray;
-    audioDeviceDescriptorArray.descriptors = nullptr;
+    OH_AudioFormat audioFormat;
+    audioFormat.samplingRate = SAMPLE_RATE_8000;
+    audioFormat.channelCount = 2;
+    ret = OH_AudioSuiteNodeBuilder_SetFormat(builder, audioFormat);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 
-    result = OH_AudioSessionManager_ReleaseDevices(audioManager, &audioDeviceDescriptorArray);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM);
-}
+    OH_AudioNode *audioNode = nullptr;
+    ret = OH_AudioSuiteEngine_CreateNode(pipeline, builder, &audioNode);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 
-/**
- * @tc.name  : Test SetAudioSessionCurrentDeviceChangeCallback
- * @tc.number: SetAudioSessionCurrentDeviceChangeCallback_001
- * @tc.desc  : Test SetAudioSessionCurrentDeviceChangeCallback with nullptr parameter.
- */
-HWTEST(OHAudioSessionManagerUnitTest, SetAudioSessionCurrentDeviceChangeCallback_001, TestSize.Level0)
-{
-    OH_AudioCommon_Result result = OHAudioSessionManager::GetInstance()->
-        SetAudioSessionCurrentDeviceChangeCallback(nullptr);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM);
-}
+    ret = OH_AudioSuiteEngine_SetEquailizerMode(audioNode, EQUALIZER_ROCK_MODE);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORT_OPERATION);
 
-/**
- * @tc.name  : Test SetAudioSessionStateChangeCallback
- * @tc.number: SetAudioSessionStateChangeCallback_001
- * @tc.desc  : Test SetAudioSessionStateChangeCallback with invalid parameter.
- */
-HWTEST(OHAudioSessionManagerUnitTest, SetAudioSessionStateChangeCallback_001, TestSize.Level0)
-{
-    OH_AudioCommon_Result result = OHAudioSessionManager::GetInstance()->
-        SetAudioSessionStateChangeCallback(nullptr);
-    EXPECT_EQ(result, AUDIOCOMMON_RESULT_ERROR_INVALID_PARAM);
+    OH_EqualizerFrequencyBandGains gains = {0};
+    ret = OH_AudioSuiteEngine_SetEqualizerFrequencyBandGains(audioNode, gains);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORT_OPERATION);
+
+    ret = OH_AudioSuiteEngine_SetSoundFiledType(audioNode, SOUND_FIELD_WIDE);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORT_OPERATION);
+
+    ret = OH_AudioSuiteEngine_SetEnvironmentType(audioNode, ENVIRONMENT_TYPE_GRAMOPHONE);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORT_OPERATION);
+
+    ret = OH_AudioSuiteEngine_SetVoiceBeautifierType(audioNode, VOICE_BEAUTIFIER_TYPE_NORMAL);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORT_OPERATION);
+
+    ret = OH_AudioSuiteEngine_DestroyPipeline(pipeline);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+
+    ret = OH_AudioSuiteEngine_Destroy(audioSuiteEngine);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 }
 
 } // namespace AudioStandard

@@ -38,6 +38,7 @@ AudioSuiteManagerThread::~AudioSuiteManagerThread()
 
 void AudioSuiteManagerThread::ActivateThread(IAudioSuiteManagerThread *audioSuiteManager)
 {
+    running_.store(true);
     m_audioSuiteManager = audioSuiteManager;
     auto threadFunc = std::bind(&AudioSuiteManagerThread::Run, this);
     thread_ = std::thread(threadFunc);
@@ -46,7 +47,6 @@ void AudioSuiteManagerThread::ActivateThread(IAudioSuiteManagerThread *audioSuit
 
 void AudioSuiteManagerThread::Run()
 {
-    running_.store(true);
     ScheduleThreadInServer(getpid(), gettid());
     while (running_.load() && m_audioSuiteManager != nullptr) {
         {
@@ -80,6 +80,7 @@ void AudioSuiteManagerThread::DeactivateThread()
     if (thread_.joinable()) {
         thread_.join();
     }
+    AUDIO_INFO_LOG("DeactivateThread finish.");
 }
 
 }  // namespace AudioSuite

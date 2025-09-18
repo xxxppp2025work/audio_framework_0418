@@ -284,7 +284,7 @@ int32_t AudioSuiteEngine::CreateNode(uint32_t pipelineId, AudioNodeBuilder& buil
 
         int32_t ret = pipeline->CreateNode(builder);
         if (ret != SUCCESS) {
-            AUDIO_ERR_LOG("popeline CreateNode node failed, ret = %{public}d.", ret);
+            AUDIO_ERR_LOG("pipeline CreateNode node failed, ret = %{public}d.", ret);
             managerCallback_.OnCreateNode(INVALID_NODE_ID);
             return;
         }
@@ -306,15 +306,21 @@ int32_t AudioSuiteEngine::DestroyNode(uint32_t nodeId)
 
         auto pipelineId = nodeMap_[nodeId];
         if (pipelineMap_.find(pipelineId) == pipelineMap_.end()) {
-            AUDIO_ERR_LOG("engine DestroyNode node failed, node id=%{public}d is invailed.", nodeId);
-            managerCallback_.OnDestroyNode(ERR_INVALID_PARAM);
+            AUDIO_ERR_LOG("engine DestroyNode node failed, pipelineId id=%{public}d is invailed.", pipelineId);
+            managerCallback_.OnDestroyNode(ERR_AUDIO_SUITE_PIPELINE_NOT_EXIST);
             return;
         }
 
         auto pipeline = pipelineMap_[pipelineId];
+        if (pipeline == nullptr) {
+            AUDIO_ERR_LOG("pipeline DestroyNode node failed, pipeline is nullptr.");
+            managerCallback_.OnDestroyNode(ERR_AUDIO_SUITE_PIPELINE_NOT_EXIST);
+            return;
+        }
+
         int32_t ret = pipeline->DestroyNode(nodeId);
         if (ret != SUCCESS) {
-            AUDIO_ERR_LOG("popeline DestroyNode node failed, ret = %{public}d.", ret);
+            AUDIO_ERR_LOG("pipeline DestroyNode node failed, ret = %{public}d.", ret);
             managerCallback_.OnDestroyNode(ret);
             return;
         }
@@ -337,14 +343,20 @@ int32_t AudioSuiteEngine::EnableNode(uint32_t nodeId, AudioNodeEnable audioNoedE
         auto pipelineId = nodeMap_[nodeId];
         if (pipelineMap_.find(pipelineId) == pipelineMap_.end()) {
             AUDIO_ERR_LOG("engine EnableNode node failed, node id=%{public}d is invailed.", nodeId);
-            managerCallback_.OnEnableNode(ERR_INVALID_PARAM);
+            managerCallback_.OnEnableNode(ERR_AUDIO_SUITE_PIPELINE_NOT_EXIST);
             return;
         }
 
         auto pipeline = pipelineMap_[pipelineId];
+        if (pipeline == nullptr) {
+            AUDIO_ERR_LOG("pipeline EnableNode node failed, pipeline is nullptr.");
+            managerCallback_.OnEnableNode(ERR_AUDIO_SUITE_PIPELINE_NOT_EXIST);
+            return;
+        }
+
         int32_t ret = pipeline->EnableNode(nodeId, audioNoedEnable);
         if (ret != SUCCESS) {
-            AUDIO_ERR_LOG("popeline EnableNode node failed, ret = %{public}d.", ret);
+            AUDIO_ERR_LOG("pipeline EnableNode node failed, ret = %{public}d.", ret);
             managerCallback_.OnEnableNode(ret);
             return;
         }
@@ -372,9 +384,15 @@ int32_t AudioSuiteEngine::GetNodeEnableStatus(uint32_t nodeId)
         }
 
         auto pipeline = pipelineMap_[pipelineId];
+        if (pipeline == nullptr) {
+            AUDIO_ERR_LOG("pipeline GetNodeEnableStatus node failed, pipeline is nullptr.");
+            managerCallback_.OnGetNodeEnable(NODE_DISABLE);
+            return;
+        }
+
         int32_t ret = pipeline->GetNodeEnableStatus(nodeId);
         if (ret != SUCCESS) {
-            AUDIO_ERR_LOG("popeline GetNodeEnableStatus node failed, ret = %{public}d.", ret);
+            AUDIO_ERR_LOG("pipeline GetNodeEnableStatus node failed, ret = %{public}d.", ret);
             managerCallback_.OnGetNodeEnable(NODE_DISABLE);
             return;
         }
@@ -397,14 +415,20 @@ int32_t AudioSuiteEngine::SetAudioFormat(uint32_t nodeId, AudioFormat audioForma
         auto pipelineId = nodeMap_[nodeId];
         if (pipelineMap_.find(pipelineId) == pipelineMap_.end()) {
             AUDIO_ERR_LOG("engine SetAudioFormat node failed, node id=%{public}d is invailed.", nodeId);
-            managerCallback_.OnSetAudioFormat(ERR_INVALID_PARAM);
+            managerCallback_.OnSetAudioFormat(ERR_AUDIO_SUITE_PIPELINE_NOT_EXIST);
             return;
         }
 
         auto pipeline = pipelineMap_[pipelineId];
+        if (pipeline == nullptr) {
+            AUDIO_ERR_LOG("pipeline SetAudioFormat node failed, pipeline is nullptr.");
+            managerCallback_.OnSetAudioFormat(ERR_AUDIO_SUITE_PIPELINE_NOT_EXIST);
+            return;
+        }
+
         int32_t ret = pipeline->SetAudioFormat(nodeId, audioFormat);
         if (ret != SUCCESS) {
-            AUDIO_ERR_LOG("popeline SetAudioFormat node failed, ret = %{public}d.", ret);
+            AUDIO_ERR_LOG("pipeline SetAudioFormat node failed, ret = %{public}d.", ret);
             managerCallback_.OnSetAudioFormat(ret);
             return;
         }
@@ -428,14 +452,20 @@ int32_t AudioSuiteEngine::SetWriteDataCallback(uint32_t nodeId,
         auto pipelineId = nodeMap_[nodeId];
         if (pipelineMap_.find(pipelineId) == pipelineMap_.end()) {
             AUDIO_ERR_LOG("engine SetWriteDataCallback node failed, node id=%{public}d is invailed.", nodeId);
-            managerCallback_.OnWriteDataCallback(ERR_INVALID_PARAM);
+            managerCallback_.OnWriteDataCallback(ERR_AUDIO_SUITE_PIPELINE_NOT_EXIST);
             return;
         }
 
         auto pipeline = pipelineMap_[pipelineId];
+        if (pipeline == nullptr) {
+            AUDIO_ERR_LOG("pipeline SetWriteDataCallback node failed, pipeline is nullptr.");
+            managerCallback_.OnSetAudioFormat(ERR_AUDIO_SUITE_PIPELINE_NOT_EXIST);
+            return;
+        }
+
         int32_t ret = pipeline->SetWriteDataCallback(nodeId, callback);
         if (ret != SUCCESS) {
-            AUDIO_ERR_LOG("popeline SetWriteDataCallback node failed, ret = %{public}d.", ret);
+            AUDIO_ERR_LOG("pipeline SetWriteDataCallback node failed, ret = %{public}d.", ret);
             managerCallback_.OnWriteDataCallback(ret);
             return;
         }
@@ -466,11 +496,17 @@ int32_t AudioSuiteEngine::ConnectNodes(uint32_t srcNodeId, uint32_t destNodeId,
         auto pipelineId = nodeMap_[destNodeId];
         if (pipelineMap_.find(pipelineId) == pipelineMap_.end()) {
             AUDIO_ERR_LOG("ConnectNodes failed, pipelineId=%{public}d is invailed.", pipelineId);
-            managerCallback_.OnConnectNodes(ERR_INVALID_PARAM);
+            managerCallback_.OnConnectNodes(ERR_AUDIO_SUITE_PIPELINE_NOT_EXIST);
             return;
         }
 
         auto pipeline = pipelineMap_[pipelineId];
+        if (pipeline == nullptr) {
+            AUDIO_ERR_LOG("pipeline ConnectNodes node failed, pipeline is nullptr.");
+            managerCallback_.OnConnectNodes(ERR_AUDIO_SUITE_PIPELINE_NOT_EXIST);
+            return;
+        }
+
         int32_t ret = pipeline->ConnectNodes(srcNodeId, destNodeId, srcPortType, destPortType);
         if (ret != SUCCESS) {
             AUDIO_ERR_LOG("ConnectNodes failed, ret = %{public}d.", ret);
@@ -503,11 +539,17 @@ int32_t AudioSuiteEngine::DisConnectNodes(uint32_t srcNodeId, uint32_t destNodeI
         auto pipelineId = nodeMap_[destNodeId];
         if (pipelineMap_.find(pipelineId) == pipelineMap_.end()) {
             AUDIO_ERR_LOG("DisConnectNodes failed, pipelineId=%{public}d is invailed.", pipelineId);
-            managerCallback_.OnDisConnectNodes(ERR_INVALID_PARAM);
+            managerCallback_.OnDisConnectNodes(ERR_AUDIO_SUITE_PIPELINE_NOT_EXIST);
             return;
         }
 
         auto pipeline = pipelineMap_[pipelineId];
+        if (pipeline == nullptr) {
+            AUDIO_ERR_LOG("pipeline DisConnectNodes node failed, pipeline is nullptr.");
+            managerCallback_.OnDisConnectNodes(ERR_AUDIO_SUITE_PIPELINE_NOT_EXIST);
+            return;
+        }
+
         int32_t ret = pipeline->DisConnectNodes(srcNodeId, destNodeId);
         if (ret != SUCCESS) {
             AUDIO_ERR_LOG("DisConnectNodes failed, ret = %{public}d.", ret);
@@ -534,11 +576,17 @@ int32_t AudioSuiteEngine::InstallTap(uint32_t nodeId, AudioNodePortType portType
         auto pipelineId = nodeMap_[nodeId];
         if (pipelineMap_.find(pipelineId) == pipelineMap_.end()) {
             AUDIO_ERR_LOG("InstallTap failed, pipelineId=%{public}d is invailed.", pipelineId);
-            managerCallback_.OnInstallTap(ERR_INVALID_PARAM);
+            managerCallback_.OnInstallTap(ERR_AUDIO_SUITE_PIPELINE_NOT_EXIST);
             return;
         }
 
         auto pipeline = pipelineMap_[pipelineId];
+        if (pipeline == nullptr) {
+            AUDIO_ERR_LOG("pipeline InstallTap node failed, pipeline is nullptr.");
+            managerCallback_.OnInstallTap(ERR_AUDIO_SUITE_PIPELINE_NOT_EXIST);
+            return;
+        }
+
         int32_t ret = pipeline->InstallTap(nodeId, portType, callback);
         if (ret != SUCCESS) {
             AUDIO_ERR_LOG("InstallTap failed, ret = %{public}d.", ret);
@@ -564,11 +612,17 @@ int32_t AudioSuiteEngine::RemoveTap(uint32_t nodeId, AudioNodePortType portType)
         auto pipelineId = nodeMap_[nodeId];
         if (pipelineMap_.find(pipelineId) == pipelineMap_.end()) {
             AUDIO_ERR_LOG("RemoveTap failed, pipelineId=%{public}d is invailed.", pipelineId);
-            managerCallback_.OnRemoveTap(ERR_INVALID_PARAM);
+            managerCallback_.OnRemoveTap(ERR_AUDIO_SUITE_PIPELINE_NOT_EXIST);
             return;
         }
 
         auto pipeline = pipelineMap_[pipelineId];
+        if (pipeline == nullptr) {
+            AUDIO_ERR_LOG("pipeline RemoveTap node failed, pipeline is nullptr.");
+            managerCallback_.OnRemoveTap(ERR_AUDIO_SUITE_PIPELINE_NOT_EXIST);
+            return;
+        }
+
         int32_t ret = pipeline->RemoveTap(nodeId, portType);
         if (ret != SUCCESS) {
             AUDIO_ERR_LOG("RemoveTap failed, ret = %{public}d.", ret);
@@ -589,14 +643,14 @@ int32_t AudioSuiteEngine::RenderFrame(uint32_t pipelineId,
 
         if (pipelineMap_.find(pipelineId) == pipelineMap_.end()) {
             AUDIO_ERR_LOG("engine RenderFrame failed, pipeline id is invailed.");
-            managerCallback_.OnRenderFrame(ERR_INVALID_PARAM);
+            managerCallback_.OnRenderFrame(ERR_AUDIO_SUITE_PIPELINE_NOT_EXIST);
             return;
         }
 
         std::shared_ptr<IAudioSuitePipeline> pipeline = pipelineMap_[pipelineId];
         if (pipeline == nullptr) {
             AUDIO_ERR_LOG("engine CreateNode failed, pipeline is nullptr.");
-            managerCallback_.OnRenderFrame(ERR_INVALID_PARAM);
+            managerCallback_.OnRenderFrame(ERR_AUDIO_SUITE_PIPELINE_NOT_EXIST);
             return;
         }
 
@@ -623,9 +677,14 @@ int32_t AudioSuiteEngine::SetOptions(uint32_t nodeId, std::string name, std::str
         }
 
         auto pipeline = pipelineMap_[pipelineId];
+        if (pipeline == nullptr) {
+            AUDIO_ERR_LOG("pipeline InstallTap node failed, pipeline is nullptr.");
+            return;
+        }
+
         int32_t ret = pipeline->SetOptions(nodeId, name, value);
         if (ret != SUCCESS) {
-            AUDIO_ERR_LOG("popeline SetOptions node failed, ret = %{public}d.", ret);
+            AUDIO_ERR_LOG("pipeline SetOptions node failed, ret = %{public}d.", ret);
             return;
         }
     };

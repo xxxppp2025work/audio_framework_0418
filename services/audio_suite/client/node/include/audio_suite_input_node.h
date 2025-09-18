@@ -29,14 +29,15 @@ public:
     explicit AudioInputNode(AudioFormat format);
     ~AudioInputNode();
 
-    int32_t Connect(const std::shared_ptr<AudioNode>& preNode, AudioNodePortType type) override;
-    int32_t DisConnect(const std::shared_ptr<AudioNode>& preNode) override;
-    int32_t Init()  override;
-    int32_t DeInit()  override;
-    int32_t flush()  override;
-    int32_t DoProcess()  override;
-    std::shared_ptr<OutputPort<AudioSuitePcmBuffer*>> GetOutputPort(AudioNodePortType type) override;
+    int32_t Connect(const std::shared_ptr<AudioNode> &preNode, AudioNodePortType type) override;
+    int32_t DisConnect(const std::shared_ptr<AudioNode> &preNode) override;
+    int32_t Init() override;
+    int32_t DeInit() override;
+    int32_t flush() override;
+    int32_t DoProcess() override;
+    std::shared_ptr<OutputPort<AudioSuitePcmBuffer *>> GetOutputPort(AudioNodePortType type) override;
     int32_t SetOnWriteDataCallback(std::shared_ptr<SuiteInputNodeWriteDataCallBack> callback) override;
+    bool IsSetReadDataCallback() override;
     void SetAudioNodeFormat(AudioFormat audioFormat) override;
     int32_t InstallTap(AudioNodePortType portType, std::shared_ptr<SuiteNodeReadTapDataCallback> callback) override;
     int32_t RemoveTap(AudioNodePortType portType) override;
@@ -59,15 +60,17 @@ private:
     int32_t PushDataToCache(uint8_t* rawData, uint32_t dataSize);
     uint32_t GetNeedMinCacheSize();
 
-    std::shared_ptr<OutputPort<AudioSuitePcmBuffer*>> outputStream_;
+    // TODO intsalltap
+    std::shared_ptr<OutputPort<AudioSuitePcmBuffer *>> outputStream_;
     std::shared_ptr<SuiteInputNodeWriteDataCallBack> writeCallback_ = nullptr;
     AudioSuiteRingBuffer cachedBuffer_; // 数据缓存区
     AudioSuitePcmBuffer* inputNodeBuffer_ = nullptr; // 待返回的数据
     Tap tap_;
-    bool needResample_ = false; // 从应用拿到数据后， 是否需要重采样
-    bool needTransferBitWidth_ = false; // 往后面结点传数据时，是否需要位深转换
+    bool needResample_ = false;  // 从应用拿到数据后，是否需要重采样
+    bool needTransferBitWidth_ = false;  // 往后面结点传数据时，是否需要位深转换
 };
-}
-}
-}
-#endif
+
+} // namespace AudioSuite
+} // namespace AudioStandard
+} // namespace OHOS
+#endif // AUDIO_SUITE_INPUT_NODE_H

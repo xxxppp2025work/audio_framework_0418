@@ -103,21 +103,24 @@ int32_t AudiOutputNode::SetCacheBuffer(std::vector<uint8_t> cacheBuffer)
     cacheBuffer_ = cacheBuffer;
     return 0;
 }
- 
+
 std::vector<uint8_t> AudiOutputNode::GetCacheBuffer()
 {
     return cacheBuffer_;
 }
- 
+
 uint8_t* AudiOutputNode::GetProcessedAudioData(size_t &bytes)
 {
     const std::vector<AudioSuitePcmBuffer*>& vec = inputStream_.getInputData();
+
+    // 检查输入是否为空
     if (vec.empty()) {
         SetAudioNodeDataFinishedFlag(false);
         AUDIO_ERR_LOG("inputStream is empty");
+        // 使用nullptr
         return nullptr;
     }
- 
+
     AudioSuitePcmBuffer *buffer = vec[0];
     if (buffer == nullptr) {
         AUDIO_ERR_LOG("buffer is nullptr.");
@@ -129,17 +132,29 @@ uint8_t* AudiOutputNode::GetProcessedAudioData(size_t &bytes)
     SetAudioNodeDataFinishedFlag(buffer->GetIsFinished());
     AUDIO_INFO_LOG("PCM data: floatData=%{public}p, frameLen=%{public}zu, bytes=%{public}zu, FinishedFlag: %{public}d",
         floatData, frameLen, bytes, GetAudioNodeDataFinishedFlag());
- 
+
+    // 检查 PCM 数据指针和字节长度有效性
     if (floatData == nullptr || frameLen == 0 || bytes == 0) {
         SetAudioNodeDataFinishedFlag(false);
         return nullptr;
     }
- 
+
     return reinterpret_cast<uint8_t*>(floatData);
 }
 
-int32_t AudiOutputNode::CopyDataFromCache(uint8_t *audioData, int32_t frameSize, int32_t &audioDataOffset, bool *finished)
+/**
+ * @brief 从缓存中复制音频数据到输出缓冲区
+ *
+ * @param audioData 目标音频缓冲区指针
+ * @param frameSize 需要填充的字节数
+ * @param audioDataOffset [out] 实际复制的字节数
+ * @param finished 返回是否还能获取数据的标志位
+ * @return int32_t 操作结果（SUCCESS/ERROR）
+ */
+int32_t AudiOutputNode::CopyDataFromCache(uint8_t *audioData,
+    int32_t frameSize, int32_t &audioDataOffset, bool *finished)
 {
+    // 缓存数据量大于请求量
     if (cacheBuffer_.size() > static_cast<size_t>(frameSize)) {
         memcpy_s(audioData, frameSize,cacheBuffer_.data(), frameSize);
         cacheBuffer_.erase(cacheBuffer_.begin(), cacheBuffer_.begin() + frameSize);
@@ -148,14 +163,17 @@ int32_t AudiOutputNode::CopyDataFromCache(uint8_t *audioData, int32_t frameSize,
         AUDIO_INFO_LOG("Copying %{public}d bytes from cache, remaining: %{public}zu", frameSize, cacheBuffer_.size());
         return SUCCESS;
     }
+    // 缓存数据量等于请求量
     else if (cacheBuffer_.size() == static_cast<size_t>(frameSize)) {
         memcpy_s(audioData, frameSize,cacheBuffer_.data(), frameSize);
         cacheBuffer_.clear();
         audioDataOffset = frameSize;
         *finished = GetAudioNodeDataFinishedFlag();
-        AUDIO_INFO_LOG("Copied exact %{public}d bytes from cache,finished is %{public}d, cache cleared", frameSize, *finished);
+        AUDIO_INFO_LOG("Copied exact %{public}d bytes from cache,finished is %{public}d, cache cleared",
+            frameSize, *finished);
         return SUCCESS;
     }
+    // 缓存数据量不足
     else {
         size_t cachedSize = cacheBuffer_.size();
         memcpy_s(audioData, frameSize, cacheBuffer_.data(), cachedSize);
@@ -168,6 +186,16 @@ int32_t AudiOutputNode::CopyDataFromCache(uint8_t *audioData, int32_t frameSize,
     return ERROR;
 }
 
+/**
+ * @brief 处理音频数据填充逻辑
+ *
+ * @param audioData 目标音频缓冲区指针
+ * @param offset 当前已填充的偏移量
+ * @param remainingBytes 剩余需要填充的字节数
+ * @param writeDataSize [out] 最终写入的总字节数
+ * @param finished [out] 音频流是否结束标志
+ * @return int32_t 操作结果（SUCCESS/ERROR）
+ */
 int32_t AudiOutputNode::FillRemainingAudioData(
     uint8_t *audioData, int32_t remainingBytes, int32_t *writeDataSize, bool *finished, int32_t frameSize)
 {
@@ -179,6 +207,7 @@ int32_t AudiOutputNode::FillRemainingAudioData(
     size_t totalWritten = 0;
     size_t bytesSize = 0;
     while (totalWritten < remainingBytes) {
+        // 1. 获取新的音频数据
         if (DoProcess() == ERROR) {
             AUDIO_ERR_LOG("Failed to process audio data");
             return ERROR;
@@ -190,12 +219,16 @@ int32_t AudiOutputNode::FillRemainingAudioData(
             return ERROR;
         }
 
+        // 2. 计算本次可复制的数据量
         size_t copySize = std::min(static_cast<size_t>(remainingBytes - totalWritten), bytes);
+
+        // 3. 复制数据到目标缓冲区
         memcpy_s(audioData + totalWritten, remainingBytes - totalWritten, byteData, copySize);
         *writeDataSize += copySize;
         totalWritten += copySize;
         bytesSize += bytes;
 
+        // 4. 处理剩余数据
         if (totalWritten == static_cast<size_t>(remainingBytes)) {
             cacheBuffer_.clear();
             if (bytesSize > static_cast<size_t>(remainingBytes)) {
@@ -204,7 +237,7 @@ int32_t AudiOutputNode::FillRemainingAudioData(
                 AUDIO_INFO_LOG("Copying %{public}d bytes to audioData success,"
                     " remain cacheBuffer size: %{public}zu DDDDDD", frameSize, cacheBuffer_.size());
                 return SUCCESS;
-            } 
+            }
             if (bytesSize <= remainingBytes) {
                 *finished = GetAudioNodeDataFinishedFlag();
                 AUDIO_INFO_LOG("Copying %{public}d remainingBytes to audioData success, cacheBuffer clear,"
@@ -213,6 +246,7 @@ int32_t AudiOutputNode::FillRemainingAudioData(
             }
         }
 
+        // 5. 检查是否可以拿数据
         if (GetAudioNodeDataFinishedFlag()) {
             break;
         }
@@ -221,16 +255,16 @@ int32_t AudiOutputNode::FillRemainingAudioData(
     AUDIO_INFO_LOG("Copydata finished is %{public}d with %{public}d bytes written FFFFFFFF", *writeDataSize, *finished);
     return SUCCESS;
 }
- 
+
 int32_t AudiOutputNode::DoProcess(uint8_t *audioData, int32_t frameSize, int32_t *writeDataSize, bool *finished)
 {
     if (finished == nullptr || audioData == nullptr || writeDataSize == nullptr) {
         AUDIO_ERR_LOG("Parameter is nullptr.");
         return ERROR;
     }
-
     *writeDataSize = 0;
     *finished = false;
+    // 判断是否能取数据
     if (GetAudioNodeDataFinishedFlag() && cacheBuffer_.empty()) {
         AUDIO_INFO_LOG("AudiOutputNode finished completed.");
         *finished = true;
@@ -238,6 +272,7 @@ int32_t AudiOutputNode::DoProcess(uint8_t *audioData, int32_t frameSize, int32_t
     }
 
     int32_t audioDataOffset = 0;
+    // 判断有没有缓存
     if (!cacheBuffer_.empty()) {
         if (CopyDataFromCache(audioData, frameSize, audioDataOffset, finished) != SUCCESS) {
             return ERROR;
@@ -249,6 +284,7 @@ int32_t AudiOutputNode::DoProcess(uint8_t *audioData, int32_t frameSize, int32_t
         }
     }
 
+    // 向前置节点要数据
     int32_t remainingBytes = frameSize - audioDataOffset;
     audioData = audioData + audioDataOffset;
     if (remainingBytes > 0) {
