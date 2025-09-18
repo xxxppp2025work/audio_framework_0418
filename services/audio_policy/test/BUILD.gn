@@ -2253,6 +2253,10 @@ ohos_unittest("audio_policy_server_unit_test") {
     defines += [ "DETECT_SOUNDBOX" ]
   }
 
+  if (audio_framework_feature_exclude_on_relink) {
+    defines += [ "EXCLUDE_ON_RELINK" ]
+  }
+
   if (audio_framework_config_policy_enable) {
     defines += [ "USE_CONFIG_POLICY" ]
   }
