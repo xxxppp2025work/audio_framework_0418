@@ -34,6 +34,7 @@
 #include "audio_utils_c.h"
 #include "sle_audio_device_manager.h"
 #include "audio_zone_service.h"
+#include "parameters.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -70,6 +71,17 @@ static std::string GetField(const std::string &src, const char* field, const cha
     pos += str.length();
     auto end = src.find(sep, pos);
     return end == std::string::npos ? src.substr(pos) : src.substr(pos, end - pos);
+}
+
+static bool CheckNeedExclude(const AudioDeviceDescriptor &desc)
+{
+    static std::string value = system::GetParameter("const.product.devicetype", "unknown");
+    AUDIO_INFO_LOG("Product type is: %{public}s", value.c_str());
+    CHECK_AND_RETURN_RET(value == "tv", false);
+    vector<shared_ptr<AudioDeviceDescriptor>> descs{make_shared<AudioDeviceDescriptor>(desc)};
+    AudioCoreService::GetCoreService()->ExcludeOutputDevices(MEDIA_OUTPUT_DEVICES, descs);
+    AUDIO_INFO_LOG("CheckNeedExclude result=%{public}d", true);
+    return true;
 }
 
 static void GetDPModuleInfo(AudioModuleInfo &moduleInfo, string deviceInfo)
@@ -1189,7 +1201,7 @@ void AudioDeviceStatus::OnDeviceStatusUpdated(AudioDeviceDescriptor &updatedDesc
     TriggerDeviceChangedCallback(descForCb, isConnected);
     TriggerAvailableDeviceChangedCallback(descForCb, isConnected);
 
-    if (!isActualConnection) {
+    if (!isActualConnection || CheckNeedExclude(updatedDesc)) {
         return;
     }
     // fetch input&output device
