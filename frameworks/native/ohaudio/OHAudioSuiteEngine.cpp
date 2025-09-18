@@ -440,15 +440,16 @@ int32_t OHAudioSuiteEngine::DestroyEngine()
 int32_t OHAudioSuiteEngine::CreatePipeline(OH_AudioSuitePipeline **audioSuitePipeline)
 {
     CHECK_AND_RETURN_RET_LOG(audioSuitePipeline != nullptr,
-        AUDIOSUITE_ERROR_INVALID_PARAM, "CreatePipeline pipeline is nullptr");
+        ERR_INVALID_PARAM, "CreatePipeline pipeline is nullptr");
 
     uint32_t pipelineId = INVALID_PIPELINE_ID;
     int32_t ret = IAudioSuiteManager::GetAudioSuiteManager().CreatePipeline(pipelineId);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "CreatePipeline failed, ret = %{public}d.", ret);
-    CHECK_AND_RETURN_RET_LOG(pipelineId != INVALID_PIPELINE_ID, ERROR, "CreatePipeline failed, pipelineId invailed");
+    CHECK_AND_RETURN_RET_LOG(pipelineId != INVALID_PIPELINE_ID, ret, "CreatePipeline failed, pipelineId invailed");
 
     OHAudioSuitePipeline *audioPipeline = new OHAudioSuitePipeline(pipelineId);
-    CHECK_AND_RETURN_RET_LOG(audioPipeline != nullptr, ERROR, "CreatePipeline pipeline failed, malloc failed.");
+    CHECK_AND_RETURN_RET_LOG(audioPipeline != nullptr, ERR_MEMORY_ALLOC_FAILED,
+        "CreatePipeline pipeline failed, malloc failed.");
     *audioSuitePipeline = (OH_AudioSuitePipeline *)audioPipeline;
     return SUCCESS;
 }
@@ -490,6 +491,7 @@ int32_t OHAudioSuiteEngine::GetPipelineState(OHAudioSuitePipeline *audioPipeline
 {
     CHECK_AND_RETURN_RET_LOG(audioPipeline != nullptr, ERR_INVALID_PARAM,
         "GetPipelineState failed, audioPipeline is nullptr.");
+    CHECK_AND_RETURN_RET_LOG(state != nullptr, ERR_INVALID_PARAM, "GetPipelineState failed, state is nullptr.");
 
     uint32_t pipelineId = audioPipeline->GetPipelineId();
     AudioSuitePipelineState pipelineState = PIPELINE_STOPPED;
@@ -531,11 +533,14 @@ int32_t OHAudioSuiteEngine::CreateNode(
     }
 
     if (builder->GetNodeType() == NODE_TYPE_INPUT) {
-        CHECK_AND_RETURN_RET_LOG(builder->IsSetWriteDataCallBack(), ERR_INVALID_PARAM,
-            "Create input Node must set WriteDataCallBack.");
+        CHECK_AND_RETURN_RET_LOG(builder->IsSetWriteDataCallBack() && builder->IsSetFormat(), ERR_NOT_SUPPORTED,
+            "Create input Node must set WriteDataCallBack and audio format.");
+    } else if (builder->GetNodeType() == NODE_TYPE_OUTPUT) {
+        CHECK_AND_RETURN_RET_LOG(!builder->IsSetWriteDataCallBack() && builder->IsSetFormat(), ERR_NOT_SUPPORTED,
+            "Create output Node, can not set WriteDataCallBack, must set aduio format.");
     } else {
-        CHECK_AND_RETURN_RET_LOG(!builder->IsSetWriteDataCallBack(), ERR_INVALID_PARAM,
-            "Create not input Node, can not set WriteDataCallBack.");
+        CHECK_AND_RETURN_RET_LOG(!builder->IsSetWriteDataCallBack() && !builder->IsSetFormat(), ERR_NOT_SUPPORTED,
+            "Create effect Node, can not set WriteDataCallBack and format.");
     }
 
     uint32_t nodeId = IAudioSuiteManager::GetAudioSuiteManager().CreateNode(pipelineId, nodeCfg);
@@ -574,6 +579,10 @@ int32_t OHAudioSuiteEngine::DestroyNode(OHAudioNode *node)
 int32_t OHAudioSuiteEngine::GetNodeEnableStatus(OHAudioNode *node, OH_AudioNodeEnable *enable)
 {
     CHECK_AND_RETURN_RET_LOG(node != nullptr, ERR_INVALID_PARAM, "GetNodeEnableStatus failed, node is nullptr.");
+    CHECK_AND_RETURN_RET_LOG(enable != nullptr, ERR_INVALID_PARAM, "GetNodeEnableStatus failed, enable is nullptr.");
+    CHECK_AND_RETURN_RET_LOG((node->GetNodeType() != NODE_TYPE_INPUT) && (node->GetNodeType() != NODE_TYPE_OUTPUT),
+        ERR_NOT_SUPPORTED, "GetNodeEnableStatus failed, enable type %{pulibc}d not support option.",
+        static_cast<int32_t>(node->GetNodeType()));
     uint32_t nodeId = node->GetNodeId();
 
     AudioNodeEnable enableStatus = NODE_DISABLE;
@@ -587,6 +596,9 @@ int32_t OHAudioSuiteEngine::GetNodeEnableStatus(OHAudioNode *node, OH_AudioNodeE
 int32_t OHAudioSuiteEngine::EnableNode(OHAudioNode *node, OH_AudioNodeEnable enable)
 {
     CHECK_AND_RETURN_RET_LOG(node != nullptr, ERR_INVALID_PARAM, "EnableNode failed, node is nullptr.");
+    CHECK_AND_RETURN_RET_LOG((node->GetNodeType() != NODE_TYPE_INPUT) && (node->GetNodeType() != NODE_TYPE_OUTPUT),
+        ERR_NOT_SUPPORTED, "GetNodeEnableStatus failed, enable type %{pulibc}d not support option.",
+        static_cast<int32_t>(node->GetNodeType()));
     uint32_t nodeId = node->GetNodeId();
 
     int32_t ret = IAudioSuiteManager::GetAudioSuiteManager().EnableNode(nodeId, static_cast<AudioNodeEnable>(enable));
@@ -599,6 +611,9 @@ int32_t OHAudioSuiteEngine::SetAudioFormat(OHAudioNode *node, OH_AudioFormat *au
     CHECK_AND_RETURN_RET_LOG(node != nullptr, ERR_INVALID_PARAM, "SetAudioFormat failed, node is nullptr.");
     CHECK_AND_RETURN_RET_LOG(audioFormat != nullptr, ERR_INVALID_PARAM,
         "SetAudioFormat failed, audioFormat is nullptr.");
+    CHECK_AND_RETURN_RET_LOG((node->GetNodeType() == NODE_TYPE_INPUT) || (node->GetNodeType() == NODE_TYPE_OUTPUT),
+        ERR_NOT_SUPPORTED, "GetNodeEnableStatus failed, enable type %{pulibc}d not support option.",
+        static_cast<int32_t>(node->GetNodeType()));
 
     uint32_t nodeId = node->GetNodeId();
     AudioFormat format;
@@ -634,7 +649,7 @@ int32_t OHAudioSuiteEngine::DisConnectNodes(OHAudioNode *srcNode, OHAudioNode *d
 int32_t OHAudioSuiteEngine::SetEquailizerMode(OHAudioNode *node, OH_EqualizerMode eqMode)
 {
     CHECK_AND_RETURN_RET_LOG(node != nullptr, ERR_INVALID_PARAM, "SetEquailizerMode failed, node is nullptr.");
-    CHECK_AND_RETURN_RET_LOG(node->GetNodeType() == NODE_TYPE_EQUALIZER, ERR_INVALID_PARAM, "SetEquailizerMode "
+    CHECK_AND_RETURN_RET_LOG(node->GetNodeType() == NODE_TYPE_EQUALIZER, ERR_NOT_SUPPORTED, "SetEquailizerMode "
         "failed, node type = %d{public}d must is EQUALIZER type.", static_cast<int32_t>(node->GetNodeType()));
     uint32_t nodeId = node->GetNodeId();
     int32_t ret = IAudioSuiteManager::GetAudioSuiteManager().SetEquailizerMode(
@@ -648,7 +663,7 @@ int32_t OHAudioSuiteEngine::SetEqualizerFrequencyBandGains(
 {
     CHECK_AND_RETURN_RET_LOG(node != nullptr, ERR_INVALID_PARAM,
         "SetEqualizerFrequencyBandGains failed, node is nullptr.");
-    CHECK_AND_RETURN_RET_LOG(node->GetNodeType() == NODE_TYPE_EQUALIZER, ERR_INVALID_PARAM,
+    CHECK_AND_RETURN_RET_LOG(node->GetNodeType() == NODE_TYPE_EQUALIZER, ERR_NOT_SUPPORTED,
         "SetEqualizerFrequencyBandGains failed, node type = %d{public}d must is EQUALIZER type.",
         static_cast<int32_t>(node->GetNodeType()));
 
@@ -671,7 +686,7 @@ int32_t OHAudioSuiteEngine::SetSoundFiledType(
 {
     CHECK_AND_RETURN_RET_LOG(node != nullptr, ERR_INVALID_PARAM,
         "SetEqualizerFrequencyBandGains failed, node is nullptr.");
-    CHECK_AND_RETURN_RET_LOG(node->GetNodeType() == NODE_TYPE_SOUND_FIELD, ERR_INVALID_PARAM, "SetSoundFiledType "
+    CHECK_AND_RETURN_RET_LOG(node->GetNodeType() == NODE_TYPE_SOUND_FIELD, ERR_NOT_SUPPORTED, "SetSoundFiledType "
         "failed, node type = %d{public}d must is SOUND_FIELD type.", static_cast<int32_t>(node->GetNodeType()));
 
     uint32_t nodeId = node->GetNodeId();
@@ -685,7 +700,7 @@ int32_t OHAudioSuiteEngine::SetEnvironmentType(
     OHAudioNode *node, OH_EnvironmentType enviromentType)
 {
     CHECK_AND_RETURN_RET_LOG(node != nullptr, ERR_INVALID_PARAM, "SetEnvironmentType failed, node is nullptr.");
-    CHECK_AND_RETURN_RET_LOG(node->GetNodeType() == NODE_TYPE_ENVIRONMENT_EFFECT, ERR_INVALID_PARAM,
+    CHECK_AND_RETURN_RET_LOG(node->GetNodeType() == NODE_TYPE_ENVIRONMENT_EFFECT, ERR_NOT_SUPPORTED,
         "SetEnvironmentType failed, node type = %d{public}d must is ENVIRONMENT_EFFECT type.",
         static_cast<int32_t>(node->GetNodeType()));
 
@@ -700,7 +715,7 @@ int32_t OHAudioSuiteEngine::SetVoiceBeautifierType(
     OHAudioNode *node, OH_VoiceBeautifierType voiceBeautifierType)
 {
     CHECK_AND_RETURN_RET_LOG(node != nullptr, ERR_INVALID_PARAM, "SetVoiceBeautifierType failed, node is nullptr.");
-    CHECK_AND_RETURN_RET_LOG(node->GetNodeType() == NODE_TYPE_VOICE_BEAUTIFIER, ERR_INVALID_PARAM,
+    CHECK_AND_RETURN_RET_LOG(node->GetNodeType() == NODE_TYPE_VOICE_BEAUTIFIER, ERR_NOT_SUPPORTED,
         "SetVoiceBeautifierType failed, node type = %d{public}d must is VOICE_BEAUTIFIER type.",
         static_cast<int32_t>(node->GetNodeType()));
 
