@@ -27,6 +27,7 @@
 #include "audio_core_service.h"
 #include "audio_device_manager.h"
 #include "audio_connected_device.h"
+#include "audio_pipe_manager.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -612,6 +613,20 @@ int32_t AudioZoneService::InjectInterruptToAudioZone(int32_t zoneId,
 int32_t AudioZoneService::InjectInterruptToAudioZone(int32_t zoneId, const std::string &deviceTag,
     const AudioZoneFocusList &interrupts)
 {
+    AudioZoneFocusList tmpInterrupts = {};
+    if (zoneId != 0) {
+        tmpInterrupts = {};
+        std::vector<std::shared_ptr<AudioStreamDescriptor>> streamDescs =
+            AudioPipeManager::GetPipeManager()->GetAllOutputStreamDescs();
+
+        for (const auto &interrupt : interrupts) {
+            for (const auto & streamDesc : streamDescs) {
+                CHECK_AND_CONTINUE(streamDesc->sessionId_ == interrupt.first.sessionId);
+                tmpInterrupts.emplace_back(interrupt);
+            }
+        }
+    }
+
     std::shared_ptr<AudioInterruptService> tmp = nullptr;
     {
         AUDIO_INFO_LOG("inject interrupt to zone %{public}d, device tag %{public}s",
@@ -630,9 +645,9 @@ int32_t AudioZoneService::InjectInterruptToAudioZone(int32_t zoneId, const std::
         AudioZoneInterruptReason::REMOTE_INJECT);
     int32_t ret;
     if (deviceTag.empty()) {
-        ret = tmp->InjectInterruptToAudioZone(zoneId, interrupts);
+        ret = tmp->InjectInterruptToAudioZone(zoneId, tmpInterrupts);
     } else {
-        ret = tmp->InjectInterruptToAudioZone(zoneId, deviceTag, interrupts);
+        ret = tmp->InjectInterruptToAudioZone(zoneId, deviceTag, tmpInterrupts);
     }
     for (auto &report : reporters) {
         report->ReportInterrupt();
