@@ -620,7 +620,7 @@ int32_t AudioZoneService::InjectInterruptToAudioZone(int32_t zoneId, const std::
             AudioPipeManager::GetPipeManager()->GetAllOutputStreamDescs();
 
         for (const auto &interrupt : interrupts) {
-            for (const auto & streamDesc : streamDescs) {
+            for (const auto &streamDesc : streamDescs) {
                 CHECK_AND_CONTINUE(streamDesc->sessionId_ == interrupt.first.sessionId);
                 tmpInterrupts.emplace_back(interrupt);
             }
