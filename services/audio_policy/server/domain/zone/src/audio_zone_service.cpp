@@ -27,6 +27,7 @@
 #include "audio_core_service.h"
 #include "audio_device_manager.h"
 #include "audio_connected_device.h"
+#include "audio_pipe_manager.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -612,6 +613,17 @@ int32_t AudioZoneService::InjectInterruptToAudioZone(int32_t zoneId,
 int32_t AudioZoneService::InjectInterruptToAudioZone(int32_t zoneId, const std::string &deviceTag,
     const AudioZoneFocusList &interrupts)
 {
+    AudioZoneFocusList tmpInterrupts = {};
+    std::vector<std::shared_ptr<AudioStreamDescriptor>> streamDescs =
+        AudioPipeManager::GetPipeManager()->GetAllOutputStreamDesc();
+
+    for (const auto &interrupt : interrupts) {
+        for (const auto & streamDesc : streamDescs) {
+            CHECK_AND_CONTINUE(streamDesc->sessionId_ == interrupt.first.sessionId);
+            tmpInterrupts.emplace_back(interrupt);
+        }
+    }
+
     std::shared_ptr<AudioInterruptService> tmp = nullptr;
     {
         AUDIO_INFO_LOG("inject interrupt to zone %{public}d, device tag %{public}s",
