@@ -1,0 +1,56 @@
+/*
+ * Copyright (c) 2025 Huawei Device Co., Ltd.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include <gtest/gtest.h>
+#include "audio_suite_common.h"
+
+using namespace OHOS;
+using namespace AudioStandard;
+using namespace AudioSuite;
+using namespace testing::ext;
+using namespace testing;
+
+namespace {
+class AudioSuiteCommonTest : public testing::Test {
+public:
+    void SetUp() {};
+    void TearDown() {};
+};
+
+HWTEST_F(AudioSuiteCommonTest, AudioSuiteCommonTestPushGetData_001, TestSize.Level0)
+{
+    AudioSuiteRingBuffer* cacheBuffer = new(std::nothrow) AudioSuiteRingBuffer(5);
+    EXPECT_NE(cacheBuffer, nullptr);
+    std::vector<uint8_t> data(5);
+    auto ret = cacheBuffer->PushData(data.data(), 5);
+    EXPECT_EQ(ret, 0);
+
+    std::vector<uint8_t> recvData(5);
+    ret = cacheBuffer->GetData(recvData.data(), 5);
+    EXPECT_EQ(ret, 0);
+}
+
+HWTEST_F(AudioSuiteCommonTest, AudioSuiteCommonTestResizeBuffer_001, TestSize.Level0)
+{
+    AudioSuiteRingBuffer* cacheBuffer = new(std::nothrow) AudioSuiteRingBuffer(5);
+    EXPECT_NE(cacheBuffer, nullptr);
+
+    auto ret = cacheBuffer->ResizeBuffer(6);
+    EXPECT_EQ(ret, 0);
+
+    ret = cacheBuffer->ClearBuffer();
+    EXPECT_EQ(ret, 0);
+}
+}
