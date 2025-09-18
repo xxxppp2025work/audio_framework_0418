@@ -117,6 +117,9 @@ OH_AudioSuite_Result OHAudioSuiteNodeBuilder::SetOnWriteDataCallback(
 {
     CHECK_AND_RETURN_RET_LOG(nodeType_ == NODE_TYPE_INPUT, AUDIOSUITE_ERROR_INVALID_PARAM,
         "SetOnWriteDataCallback Error, only input node support set.");
+    CHECK_AND_RETURN_RET_LOG(callback != nullptr,
+        AUDIOSUITE_ERROR_INVALID_PARAM, "SetOnWriteDataCallback failed, callback is nullptr");
+
     onWriteDataCallBack_ = callback;
     onWriteDataUserData_ = userData;
     return AUDIOSUITE_SUCCESS;
