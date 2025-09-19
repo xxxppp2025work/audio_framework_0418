@@ -28,6 +28,7 @@
 #include "audio_bundle_manager.h"
 #include "hisysevent.h"
 #include "media_monitor_manager.h"
+#include "audio_interrupt_service.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -140,6 +141,11 @@ void AudioCoreService::DeInit()
 void AudioCoreService::SetCallbackHandler(std::shared_ptr<AudioPolicyServerHandler> handler)
 {
     audioPolicyServerHandler_ = handler;
+}
+
+void AudioCoreService::SetInterruptService(std::shared_ptr<AudioInterruptService> interruptService)
+{
+    interruptService_ = interruptService;
 }
 
 std::shared_ptr<AudioCoreService::EventEntry> AudioCoreService::GetEventEntry()
@@ -1594,8 +1600,14 @@ int32_t AudioCoreService::SetRendererTarget(RenderTarget target, RenderTarget la
     int32_t ret = ERROR;
     if (lastTarget == NORMAL_PLAYBACK && target == INJECT_TO_VOICE_COMMUNICATION_CAPTURE) {
         ret = PlayBackToInjection(sessionId);
+        if (interruptService_ != nullptr && ret == SUCCESS) {
+            interruptService_->AddInjectorStreamId(sessionId);
+        }
     } else if (lastTarget == INJECT_TO_VOICE_COMMUNICATION_CAPTURE && target == NORMAL_PLAYBACK) {
         ret = InjectionToPlayBack(sessionId);
+        if (interruptService_ != nullptr && ret == SUCCESS) {
+            interruptService_->DeleteInjectorStreamId(sessionId);
+        }
     }
     return ret;
 }

@@ -43,6 +43,7 @@
 #include "va_device_broker_stub_impl.h"
 #include "va_device_manager.h"
 #include "standalone_mode_manager.h"
+#include "audio_injector_policy.h"
 
 using OHOS::Security::AccessToken::PrivacyKit;
 using OHOS::Security::AccessToken::TokenIdKit;
@@ -2394,6 +2395,16 @@ int32_t AudioPolicyServer::SetMicrophoneMuteCommon(bool isMute, bool isLegacy)
         AUDIO_INFO_LOG("SendMicStateUpdatedCallback when set common mic mute state:%{public}d, isLegacy:%{public}d",
             newMicrophoneMute, isLegacy);
         audioPolicyServerHandler_->SendMicStateUpdatedCallback(micStateChangeEvent);
+        AudioInjectorPolicy &audioInjectorPolicy = AudioInjectorPolicy::GetInstance();
+        std::unordered_set<int32_t> injectorStreamIds = {};
+        audioInjectorPolicy.GetInjectorStreamIds(injectorStreamIds);
+
+        const sptr<IStandardAudioService> gsp = interruptService_->GetAudioServerProxy();
+        std::string identity = IPCSkeleton::ResetCallingIdentity();
+        for (auto streamId : injectorStreamIds) {
+            gsp->SetNonInterruptMute(streamId, newMicrophoneMute);
+        }
+        IPCSkeleton::SetCallingIdentity(identity);
     }
     return ret;
 }
@@ -2448,6 +2459,16 @@ int32_t AudioPolicyServer::SetMicrophoneMutePersistent(bool isMute, int32_t type
         micStateChangeEvent.mute = newMicrophoneMute;
         AUDIO_INFO_LOG("SendMicStateUpdatedCallback when set persistent mic mute state:%{public}d", newMicrophoneMute);
         audioPolicyServerHandler_->SendMicStateUpdatedCallback(micStateChangeEvent);
+        AudioInjectorPolicy &audioInjectorPolicy = AudioInjectorPolicy::GetInstance();
+        std::unordered_set<int32_t> injectorStreamIds = {};
+        audioInjectorPolicy.GetInjectorStreamIds(injectorStreamIds);
+
+        const sptr<IStandardAudioService> gsp = interruptService_->GetAudioServerProxy();
+        std::string identity = IPCSkeleton::ResetCallingIdentity();
+        for (auto streamId : injectorStreamIds) {
+            gsp->SetNonInterruptMute(streamId, newMicrophoneMute);
+        }
+        IPCSkeleton::SetCallingIdentity(identity);
     }
     return ret;
 }
