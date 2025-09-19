@@ -74,7 +74,7 @@ bool LinearPosTimeModel::IsReasonable(uint64_t frame, int64_t nanoTime)
     } else {
         deltaFrame = -static_cast<int64_t>(stampFrame_ - frame);
     }
-    reasonableDeltaTime = stampNanoTime_ + deltaFrame * NANO_COUNT_PER_SECOND / (int64_t)sampleRate_;
+    reasonableDeltaTime = stampNanoTime_ + deltaFrame * (NANO_COUNT_PER_SECOND / (int64_t)sampleRate_);
 
     // note: compare it with current time?
     if (nanoTime <= (reasonableDeltaTime + REASONABLE_BOUND_IN_NANO) &&
