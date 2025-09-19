@@ -148,7 +148,7 @@ int32_t AudioInjectorPolicy::AddCaptureInjector()
     }
     return SUCCESS;
 }
-    
+
 int32_t AudioInjectorPolicy::RemoveCaptureInjector()
 {
     std::lock_guard<std::shared_mutex> lock(injectLock_);
@@ -165,6 +165,13 @@ int32_t AudioInjectorPolicy::RemoveCaptureInjector()
         isConnected_ = false;
     }
     return SUCCESS;
+}
+
+void AudioInjectorPolicy::GetInjectorStreamIds(std::unordered_set<uint32_t> &injectorStreamIds)
+{
+    for (const auto& pair : rendererStreamMap_) {
+        injectorStreamIds.insert(pair->first);
+    }
 }
 }  //  namespace AudioStandard
 }  //  namespace OHOS

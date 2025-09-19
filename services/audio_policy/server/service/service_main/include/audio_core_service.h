@@ -74,6 +74,7 @@ struct ConcurrentCaptureDfxResult {
 };
 
 class AudioA2dpOffloadManager;
+class AudioInterruptService;
 class AudioCoreService : public enable_shared_from_this<AudioCoreService> {
 public:
     class EventEntry : public ICoreServiceProvider, public IDeviceStatusObserver {
@@ -195,6 +196,7 @@ private:
     void Init();
     void DeInit();
     void SetCallbackHandler(std::shared_ptr<AudioPolicyServerHandler> handler);
+    void SetInterruptService(std::shared_ptr<AudioInterruptService> interruptService);
     std::shared_ptr<EventEntry> GetEventEntry();
     bool IsStreamBelongToUid(const uid_t uid, const uint32_t sessionId);
     void DumpPipeManager(std::string &dumpString);
@@ -544,6 +546,7 @@ private:
 private:
     std::shared_ptr<EventEntry> eventEntry_;
     std::shared_ptr<AudioPolicyServerHandler> audioPolicyServerHandler_ = nullptr;
+    std::shared_ptr<AudioInterruptService> interruptService_ = nullptr;
     AudioActiveDevice& audioActiveDevice_;
     AudioSceneManager& audioSceneManager_;
     AudioVolumeManager& audioVolumeManager_;
