@@ -35,6 +35,8 @@
 #include "audio_zone_service.h"
 #include "audio_server_proxy.h"
 #include "standalone_mode_manager.h"
+#include "audio_injector_policy.h"
+#include "audio_core_service.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -882,6 +884,11 @@ int32_t AudioInterruptService::ActivateAudioInterrupt(
             AUDIO_ERR_LOG("ActivateAudioInterrupt timeout");
         }, nullptr, AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
     std::unique_lock<std::mutex> lock(mutex_);
+    std::unordered_set<uint32_t> injectorStreamIds = {};
+    AudioCoreService::GetCoreService()->GetInjectorStreamIds(injectorStreamIds);
+    if (injectorStreamIds.count(audioInterrupt.streamId) > 0) {
+        return SUCCESS;
+    }
     bool updateScene = false;
     int32_t ret = ActivateAudioInterruptCoreProcedure(zoneId, audioInterrupt, isUpdatedAudioStrategy, updateScene);
     if (ret != SUCCESS || !updateScene) {
@@ -1035,14 +1042,24 @@ int32_t AudioInterruptService::DeactivateAudioInterrupt(const int32_t zoneId, co
 
     DeactivateAudioInterruptInternal(zoneId, currAudioInterrupt);
 
+    AudioScene targetAudioScene = GetHighestPriorityAudioScene(zoneId);
     if (HasAudioSessionFakeInterrupt(zoneId, currAudioInterrupt.pid)) {
-        AudioScene targetAudioScene = GetHighestPriorityAudioScene(zoneId);
         // If there is an event of (interrupt + set scene), ActivateAudioInterrupt and DeactivateAudioInterrupt may
         // experience deadlocks, due to mutex_ and deviceStatusUpdateSharedMutex_ waiting for each other
         lock.unlock();
         UpdateAudioSceneFromInterrupt(targetAudioScene, DEACTIVATE_AUDIO_INTERRUPT, zoneId);
     }
-
+    if (handler_ != nullptr && targetAudioScene == AUDIO_SCENE_PHONE_CHAT &&
+        currAudioInterrupt.audioFocusType.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION) {
+        InterruptEventInternal interruptEvent {INTERRUPT_TYPE_BEGIN, INTERRUPT_FORCE,
+            INTERRUPT_HINT_STOP, 1.0f};
+        AudioInjectorPolicy &audioInjectorPolicy = AudioInjectorPolicy::GetInstance();
+        std::unordered_set<uint32_t> injectorStreamIds = {};
+        audioInjectorPolicy.GetInjectorStreamIds(injectorStreamIds);
+        for (auto streamId : injectorStreamIds) {
+            handler_->SendInterruptEventWithStreamIdCallback(interruptEvent, streamId);
+        }
+    }
     return SUCCESS;
 }
 
@@ -2347,6 +2364,16 @@ void AudioInterruptService::UpdateAudioSceneFromInterrupt(const AudioScene audio
     if (currentAudioScene != audioScene) {
         HILOG_COMM_INFO("currentScene: %{public}d, targetScene: %{public}d, changeType: %{public}d",
             currentAudioScene, audioScene, changeType);
+        if (handler_ != nullptr && currentAudioScene == AUDIO_SCENE_PHONE_CHAT) {
+            InterruptEventInternal interruptEvent {INTERRUPT_TYPE_BEGIN, INTERRUPT_FORCE,
+                INTERRUPT_HINT_STOP, 1.0f};
+            AudioInjectorPolicy &audioInjectorPolicy = AudioInjectorPolicy::GetInstance();
+            std::unordered_set<uint32_t> injectorStreamIds = {};
+            audioInjectorPolicy.GetInjectorStreamIds(injectorStreamIds);
+            for (auto streamId : injectorStreamIds) {
+                handler_->SendInterruptEventWithStreamIdCallback(interruptEvent, streamId);
+            }
+        }
     }
 
     switch (changeType) {
@@ -3022,6 +3049,33 @@ void AudioInterruptService::RegisterDefaultVolumeTypeListener()
     }
     updateFuncMono(DEFAULT_VOLUME_KEY);
     AUDIO_INFO_LOG("DefaultVolumeTypeListener mono successfully, defaultVolumeType:%{public}d", defaultVolumeType_);
+}
+
+void AudioInterruptService::AddInjectorStreamId(const uint32_t streamId)
+{
+    injectorStreamIds_.insert(streamId);
+}
+
+void AudioInterruptService::DeleteInjectorStreamId(const uint32_t streamId)
+{
+    if (injectorStreamIds_.count(streamId) > 0) {
+        injectorStreamIds_.erase(streamId);
+    }
+}
+
+void AudioInterruptService::SetInjectorStreamsMute(bool newMicrophoneMute)
+{
+    AudioInjectorPolicy &audioInjectorPolicy = AudioInjectorPolicy::GetInstance();
+    std::unordered_set<uint32_t> injectorStreamIds = {};
+    audioInjectorPolicy.GetInjectorStreamIds(injectorStreamIds);
+
+    const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
+    CHECK_AND_RETURN_LOG(gsp != nullptr, "error for audio server proxy null");
+    std::string identity = IPCSkeleton::ResetCallingIdentity();
+    for (auto streamId : injectorStreamIds) {
+        gsp->SetNonInterruptMute(streamId, newMicrophoneMute);
+    }
+    IPCSkeleton::SetCallingIdentity(identity);
 }
 
 // LCOV_EXCL_STOP

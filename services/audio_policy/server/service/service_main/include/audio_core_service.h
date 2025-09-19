@@ -628,6 +628,7 @@ private:
     bool isFirstScreenOn_ = false;
 
     AudioInjectorPolicy &audioInjectorPolicy_;
+    std::unordered_set<uint32_t> injectorStreamIds_;
 };
 }
 }
