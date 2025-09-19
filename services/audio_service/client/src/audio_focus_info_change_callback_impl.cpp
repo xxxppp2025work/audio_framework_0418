@@ -98,6 +98,7 @@ void AudioFocusInfoChangeCallbackImpl::OnAudioFocusRequested(const AudioInterrup
     }
     cbListLock.unlock();
     for (uint32_t i = 0; i < temp_.size(); i++) {
+        ASSERT_TRUE(temp_[i] != nullptr);
         temp_[i]->OnAudioFocusRequested(requestFocus);
     }
     return;
