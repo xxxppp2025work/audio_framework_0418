@@ -219,7 +219,7 @@ public:
 
     void NotifyAccountsChanged(const int &id);
 
-     void MuteMediaWhenAccountsChanged();
+    void MuteMediaWhenAccountsChanged();
 
     // for effect V3
     int32_t GetSupportedAudioEffectProperty(AudioEffectPropertyArrayV3 &propertyArray);

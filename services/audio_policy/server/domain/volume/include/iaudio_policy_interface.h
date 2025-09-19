@@ -198,7 +198,7 @@ public:
 
     virtual void NotifyAccountsChanged(const int &id) = 0;
 
-     virtual void MuteMediaWhenAccountsChanged() = 0;
+    virtual void MuteMediaWhenAccountsChanged() = 0;
 
     virtual int32_t GetCurActivateCount() const = 0;
 
