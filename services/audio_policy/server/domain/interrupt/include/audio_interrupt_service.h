@@ -132,6 +132,9 @@ public:
         const int32_t appUid, std::unordered_set<int32_t> &uidActivedSessions);
     void ResumeFocusByStreamId(
         const int32_t streamId, const InterruptEventInternal interruptEventResume);
+    
+    void AddInjectorStreamId(const uint32_t streamId);
+    void DeleteInjectorStreamId(const uint32_t streamId);
 private:
     static constexpr int32_t ZONEID_DEFAULT = 0;
     static constexpr int32_t ZONEID_INVALID = -1;
@@ -366,6 +369,8 @@ private:
 
     std::mutex audioServerProxyMutex_;
     std::unordered_set<uint32_t> mutedGameSessionId_;
+    
+    std::unordered_set<uint32_t> injectorStreamIds_;
 };
 } // namespace AudioStandard
 } // namespace OHOS
