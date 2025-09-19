@@ -45,7 +45,6 @@ public:
     MOCK_METHOD(int32_t, InstallTap, (
         AudioNodePortType portType, std::shared_ptr<SuiteNodeReadTapDataCallback> callback), ());
 };
-
 class TestAudioSuiteProcessNode : public AudioSuiteProcessNode {
 public:
     TestAudioSuiteProcessNode(AudioNodeType nodeType, AudioFormat audioFormat)
@@ -75,7 +74,15 @@ public:
         return inputStream_;
     }
 };
-
+class TestReadTapCallBack : public SuiteNodeReadTapDataCallback {
+public:
+    static bool testFlag;
+    void OnReadTapDataCallback(void *audioData, int32_t audioDataSize) override
+    {
+        testFlag = true;
+    }
+};
+bool TestReadTapCallBack::testFlag = false;
 class AudioSuiteProcessNodeTest : public ::testing::Test {
 protected:
     void SetUp() override
@@ -86,6 +93,7 @@ protected:
             .audioChannelInfo = audioChannelInfo
         };
         node_ = std::make_shared<TestAudioSuiteProcessNode>(NODE_TYPE_EQUALIZER, audioFormat);
+        TestReadTapCallBack::testFlag = false;
     }
     void TearDown() override
     {
@@ -94,6 +102,7 @@ protected:
         }
         node_->Flush();
         node_->Reset();
+        TestReadTapCallBack::testFlag = false;
     };
 
     std::shared_ptr<TestAudioSuiteProcessNode> node_;
@@ -133,12 +142,12 @@ HWTEST_F(AudioSuiteProcessNodeTest, ChannelConverterTestProcessTest, TestSize.Le
 
 HWTEST_F(AudioSuiteProcessNodeTest, DoProcessDefaultTest, TestSize.Level0)
 {
-    AudioSuitePcmBuffer* buffer = new AudioSuitePcmBuffer(SAMPLE_RATE_48000, static_cast<uint32_t>(4),
-        AudioChannelLayout::CH_LAYOUT_UNKNOWN); // SINGLE_FRAME_DURATION * sampleRate / 1000 * channelCount
+    std::unique_ptr<AudioSuitePcmBuffer> buffer = std::make_unique<AudioSuitePcmBuffer>(SAMPLE_RATE_48000,
+        static_cast<uint32_t>(4), AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     std::shared_ptr<MockInputNode> mockInputNode_ = std::make_unique<MockInputNode>();
     std::shared_ptr<OutputPort<AudioSuitePcmBuffer*>> inputNodeOutputPort =
         std::make_shared<OutputPort<AudioSuitePcmBuffer*>>(mockInputNode_);
-    inputNodeOutputPort->WriteDataToOutput(buffer);
+    inputNodeOutputPort->WriteDataToOutput(buffer.get());
     EXPECT_CALL(*mockInputNode_, DoProcess()).Times(1).WillRepeatedly(::testing::Return(SUCCESS));
     EXPECT_CALL(*mockInputNode_, GetOutputPort(::testing::_))
         .Times(1).WillRepeatedly(::testing::Return(inputNodeOutputPort));
@@ -155,19 +164,17 @@ HWTEST_F(AudioSuiteProcessNodeTest, DoProcessDefaultTest, TestSize.Level0)
     testing::Mock::VerifyAndClearExpectations(mockInputNode_.get());
     mockInputNode_.reset();
     inputNodeOutputPort.reset();
-    delete buffer;
 }
-
 
 HWTEST_F(AudioSuiteProcessNodeTest, DoProcessWithEnableProcessFalseTest, TestSize.Level0)
 {
     node_->SetNodeEnableStatus(NODE_DISABLE);
-    AudioSuitePcmBuffer* buffer = new AudioSuitePcmBuffer(SAMPLE_RATE_48000, static_cast<uint32_t>(4),
-        AudioChannelLayout::CH_LAYOUT_UNKNOWN); // SINGLE_FRAME_DURATION * sampleRate / 1000 * channelCount
+    std::unique_ptr<AudioSuitePcmBuffer> buffer = std::make_unique<AudioSuitePcmBuffer>(SAMPLE_RATE_48000,
+        static_cast<uint32_t>(4), AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     std::shared_ptr<MockInputNode> mockInputNode_ = std::make_unique<MockInputNode>();
     std::shared_ptr<OutputPort<AudioSuitePcmBuffer*>> inputNodeOutputPort =
         std::make_shared<OutputPort<AudioSuitePcmBuffer*>>(mockInputNode_);
-    inputNodeOutputPort->WriteDataToOutput(buffer);
+    inputNodeOutputPort->WriteDataToOutput(buffer.get());
     EXPECT_CALL(*mockInputNode_, DoProcess()).Times(1).WillRepeatedly(::testing::Return(SUCCESS));
     EXPECT_CALL(*mockInputNode_, GetOutputPort(::testing::_))
         .Times(1).WillRepeatedly(::testing::Return(inputNodeOutputPort));
@@ -185,18 +192,17 @@ HWTEST_F(AudioSuiteProcessNodeTest, DoProcessWithEnableProcessFalseTest, TestSiz
     mockInputNode_.reset();
     inputNodeOutputPort.reset();
     node_->SetNodeEnableStatus(NODE_ENABLE);
-    delete buffer;
 }
 
 HWTEST_F(AudioSuiteProcessNodeTest, DoProcessWithFinishedPcmBufferTest, TestSize.Level0)
 {
-    AudioSuitePcmBuffer* buffer = new AudioSuitePcmBuffer(SAMPLE_RATE_48000, static_cast<uint32_t>(4),
-        AudioChannelLayout::CH_LAYOUT_UNKNOWN); // SINGLE_FRAME_DURATION * sampleRate / 1000 * channelCount
+    std::unique_ptr<AudioSuitePcmBuffer> buffer = std::make_unique<AudioSuitePcmBuffer>(SAMPLE_RATE_48000,
+        static_cast<uint32_t>(4), AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     buffer->SetIsFinished(true);
     std::shared_ptr<MockInputNode> mockInputNode_ = std::make_unique<MockInputNode>();
     std::shared_ptr<OutputPort<AudioSuitePcmBuffer*>> inputNodeOutputPort =
         std::make_shared<OutputPort<AudioSuitePcmBuffer*>>(mockInputNode_);
-    inputNodeOutputPort->WriteDataToOutput(buffer);
+    inputNodeOutputPort->WriteDataToOutput(buffer.get());
     EXPECT_CALL(*mockInputNode_, DoProcess()).Times(1).WillRepeatedly(::testing::Return(SUCCESS));
     EXPECT_CALL(*mockInputNode_, GetOutputPort(::testing::_))
         .Times(1).WillRepeatedly(::testing::Return(inputNodeOutputPort));
@@ -217,7 +223,34 @@ HWTEST_F(AudioSuiteProcessNodeTest, DoProcessWithFinishedPcmBufferTest, TestSize
     testing::Mock::VerifyAndClearExpectations(mockInputNode_.get());
     mockInputNode_.reset();
     inputNodeOutputPort.reset();
-    delete buffer;
 }
 
+HWTEST_F(AudioSuiteProcessNodeTest, DoProcessInstallTapTest, TestSize.Level0)
+{
+    std::unique_ptr<AudioSuitePcmBuffer> buffer = std::make_unique<AudioSuitePcmBuffer>(SAMPLE_RATE_48000,
+        static_cast<uint32_t>(4), AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    std::shared_ptr<MockInputNode> mockInputNode_ = std::make_unique<MockInputNode>();
+    std::shared_ptr<OutputPort<AudioSuitePcmBuffer*>> inputNodeOutputPort =
+        std::make_shared<OutputPort<AudioSuitePcmBuffer*>>(mockInputNode_);
+    inputNodeOutputPort->WriteDataToOutput(buffer.get());
+    EXPECT_CALL(*mockInputNode_, DoProcess()).Times(1).WillRepeatedly(::testing::Return(SUCCESS));
+    EXPECT_CALL(*mockInputNode_, GetOutputPort(::testing::_))
+        .Times(1).WillRepeatedly(::testing::Return(inputNodeOutputPort));
+    node_->Connect(mockInputNode_, AUDIO_NODE_DEFAULT_OUTPORT_TYPE);
+    EXPECT_EQ(inputNodeOutputPort->GetInputNum(), 1);
+    std::shared_ptr<OutputPort<AudioSuitePcmBuffer*>> nodeOutputPort =
+        node_->GetOutputPort(AUDIO_NODE_DEFAULT_OUTPORT_TYPE);
+    std::shared_ptr<SuiteNodeReadTapDataCallback> testCallback = std::make_shared<TestReadTapCallBack>();
+    EXPECT_FALSE(TestReadTapCallBack::testFlag);
+    node_->InstallTap(AUDIO_NODE_DEFAULT_OUTPORT_TYPE, testCallback);
+    AudioSuitePcmBuffer* result = nodeOutputPort->PullOutputData();
+    EXPECT_TRUE(TestReadTapCallBack::testFlag);
+    EXPECT_EQ(*(result->GetPcmDataBuffer()), 1.0f);
+    node_->RemoveTap(AUDIO_NODE_DEFAULT_OUTPORT_TYPE);
+    node_->DisConnect(mockInputNode_);
+    EXPECT_EQ(inputNodeOutputPort->GetInputNum(), 0);
+    testing::Mock::VerifyAndClearExpectations(mockInputNode_.get());
+    mockInputNode_.reset();
+    inputNodeOutputPort.reset();
+}
 }
