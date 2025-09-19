@@ -92,6 +92,7 @@ protected:
     std::shared_ptr<InputPort<AudioSuitePcmBuffer*>> inputStream_;
     virtual AudioSuitePcmBuffer* SignalProcess(const std::vector<AudioSuitePcmBuffer*>& inputs) = 0;
     virtual void HandleTapCallback(AudioSuitePcmBuffer* pcmBuffer);
+    std::vector<AudioSuitePcmBuffer*>& ReadProcessNodePreOutputData();
     std::unordered_set<std::shared_ptr<AudioNode>> finishedPrenodeSet;
 
 private:
