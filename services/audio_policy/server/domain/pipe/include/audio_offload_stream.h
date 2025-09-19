@@ -71,8 +71,8 @@ private:
     }
     ~AudioOffloadStream() {}
 
-    void SetOffloadStatusInternal(uint32_t sessionId);
-    void UnsetOffloadStatusInternal(uint32_t sessionId);
+    void SetOffloadStatusInternal(uint32_t sessionId, OffloadAdapter offloadAdapter);
+    void UnsetOffloadStatusInternal(uint32_t sessionId, OffloadAdapter offloadAdapter);
 
 private:
     IAudioPolicyInterface &audioPolicyManager_;

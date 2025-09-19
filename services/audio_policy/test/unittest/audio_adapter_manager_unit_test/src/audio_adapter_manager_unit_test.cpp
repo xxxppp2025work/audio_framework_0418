@@ -199,13 +199,14 @@ HWTEST_F(AudioAdapterManagerUnitTest, SetOffloadVolume_001, TestSize.Level1)
 HWTEST_F(AudioAdapterManagerUnitTest, SetOffloadSessionId_001, TestSize.Level1)
 {
     uint32_t sessionId = MIN_STREAMID - 1;
-    AudioAdapterManager::GetInstance().SetOffloadSessionId(sessionId);
+    OffloadAdapter adapter = OFFLOAD_IN_PRIMARY;
+    AudioAdapterManager::GetInstance().SetOffloadSessionId(sessionId, adapter);
 
     sessionId = MAX_STREAMID + 1;
-    AudioAdapterManager::GetInstance().SetOffloadSessionId(sessionId);
+    AudioAdapterManager::GetInstance().SetOffloadSessionId(sessionId, adapter);
 
     sessionId = MIN_STREAMID + 1;
-    AudioAdapterManager::GetInstance().SetOffloadSessionId(sessionId);
+    AudioAdapterManager::GetInstance().SetOffloadSessionId(sessionId, adapter);
 }
 
 /**
@@ -217,20 +218,21 @@ HWTEST_F(AudioAdapterManagerUnitTest, SetOffloadSessionId_001, TestSize.Level1)
 HWTEST_F(AudioAdapterManagerUnitTest, SetDoubleRingVolumeDb_001, TestSize.Level1)
 {
     uint32_t sessionId = MIN_STREAMID - 1;
-    AudioAdapterManager::GetInstance().SetOffloadSessionId(sessionId);
-    AudioAdapterManager::GetInstance().ResetOffloadSessionId();
+    OffloadAdapter adapter = OFFLOAD_IN_PRIMARY;
+    AudioAdapterManager::GetInstance().SetOffloadSessionId(sessionId, adapter);
+    AudioAdapterManager::GetInstance().ResetOffloadSessionId(adapter);
     audioAdapterManager_->currentActiveDevice_.deviceType_ = DEVICE_TYPE_SPEAKER;
     AudioStreamType streamType = STREAM_RING;
     int32_t volumeLevel = 5;
     audioAdapterManager_->useNonlinearAlgo_ = true;
     sessionId = MAX_STREAMID + 1;
-    AudioAdapterManager::GetInstance().SetOffloadSessionId(sessionId);
+    AudioAdapterManager::GetInstance().SetOffloadSessionId(sessionId, adapter);
     int32_t result = audioAdapterManager_->SetDoubleRingVolumeDb(streamType, volumeLevel);
     EXPECT_EQ(result, SUCCESS);
 
     sessionId = MIN_STREAMID + 1;
-    AudioAdapterManager::GetInstance().SetOffloadSessionId(sessionId);
-    AudioAdapterManager::GetInstance().ResetOffloadSessionId();
+    AudioAdapterManager::GetInstance().SetOffloadSessionId(sessionId, adapter);
+    AudioAdapterManager::GetInstance().ResetOffloadSessionId(adapter);
     audioAdapterManager_->currentActiveDevice_.deviceType_ = DEVICE_TYPE_SPEAKER;
     streamType = STREAM_DEFAULT;
     audioAdapterManager_->useNonlinearAlgo_ = true;
