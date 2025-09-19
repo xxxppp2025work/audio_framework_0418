@@ -15,7 +15,7 @@ import("//build/ohos.gni")
 import("//build/test.gni")
 import("../../../../config.gni")
 
-module_output_path = "audio_framework/audio_framework_engine"
+module_output_path = "audio_framework/audio_framework_suite"
 
 config("audio_suite_unit_config") {
   visibility = [ ":*" ]
@@ -64,7 +64,8 @@ ohos_unittest("audio_suite_node_test") {
   sources = [
     "node/audio_suite_input_node_test.cpp",
     "node/audio_suite_output_node_test.cpp",
-    "node/audio_suite_channel_test.cpp"
+    "node/audio_suite_channel_test.cpp",
+    "node/audio_suite_pcm_buffer_test.cpp"
   ]
 
   configs = [ ":audio_suite_unit_config" ]
@@ -84,6 +85,7 @@ ohos_unittest("audio_suite_utils_test") {
   module_out_path = module_output_path
   sources = [
     "utils/audio_suite_manager_thread_test.cpp",
+    "utils/audio_suite_common_test.cpp",
   ]
 
   configs = [ ":audio_suite_unit_config" ]

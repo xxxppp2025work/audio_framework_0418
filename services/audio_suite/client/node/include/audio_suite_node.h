@@ -91,6 +91,11 @@ public:
         return ERR_INVALID_OPERATION;
     }
 
+    virtual bool IsSetReadDataCallback()
+    {
+        return false;
+    }
+
     virtual int32_t SetOptions(std::string name, std::string value)
     {
         return ERROR;
