@@ -61,6 +61,7 @@ audio_ohos_library("audio_suite") {
     "../audio_engine/buffer",
     "../audio_engine/plugin/resample/include",
     "../../interfaces/inner_api/native/audiocommon/include/",
+    "../audio_service/common/include/limiter",
   ]
 
   sources = [
@@ -76,6 +77,7 @@ audio_ohos_library("audio_suite") {
     "client/utils/src/audio_suite_common.cpp",
     "client/node/src/audio_suite_aiss_node.cpp",
     "client/utils/src/audio_suite_aiss_algo_interface_impl.cpp",
+    "client/node/src/audio_suite_mixer_node.cpp",
   ]
 
   deps = [
@@ -83,6 +85,7 @@ audio_ohos_library("audio_suite") {
     "../audio_engine:audio_engine_plugins",
     "../../frameworks/native/audioutils:audio_utils",
     "../../frameworks/native/audioschedule:audio_schedule",
+    "../audio_service:audio_common",
   ]
 
   external_deps = [
