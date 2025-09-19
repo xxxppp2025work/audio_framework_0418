@@ -166,5 +166,13 @@ int32_t AudioInjectorPolicy::RemoveCaptureInjector()
     }
     return SUCCESS;
 }
+
+void AudioInjectorPolicy::GetInjectorStreamIds(std::unordered_set<uint32_t> &injectorStreamIds)
+{
+    for (const auto& pair : rendererStreamMap_) {
+        injectorStreamIds.insert(pair.first);
+    }
+}
+
 }  //  namespace AudioStandard
 }  //  namespace OHOS
