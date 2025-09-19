@@ -16,6 +16,12 @@
 #define LOG_TAG "LinearPosTimeModel"
 #endif
 
+#ifdef __SIZEOF_INT128__
+typedef __int128 int128_t;
+#else
+typedef int64_t int128_t;
+#endif
+
 #include "linear_pos_time_model.h"
 
 #include <cinttypes>
@@ -68,13 +74,14 @@ bool LinearPosTimeModel::IsReasonable(uint64_t frame, int64_t nanoTime)
         return true;
     }
     int64_t deltaFrame = 0;
-    int64_t reasonableDeltaTime = 0;
     if (frame > stampFrame_) {
         deltaFrame = static_cast<int64_t>(frame - stampFrame_);
     } else {
         deltaFrame = -static_cast<int64_t>(stampFrame_ - frame);
     }
-    reasonableDeltaTime = stampNanoTime_ + deltaFrame * NANO_COUNT_PER_SECOND / (int64_t)sampleRate_;
+
+    int128_t reasonableDeltaTime = stampNanoTime_;
+    reasonableDeltaTime += static_cast<int128_t>(deltaFrame) * NANO_COUNT_PER_SECOND / sampleRate_;
 
     // note: compare it with current time?
     if (nanoTime <= (reasonableDeltaTime + REASONABLE_BOUND_IN_NANO) &&
