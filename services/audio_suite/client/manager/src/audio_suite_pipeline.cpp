@@ -509,7 +509,7 @@ int32_t AudioSuitePipeline::ConnectNodes(uint32_t srcNodeId, uint32_t destNodeId
     return SUCCESS;
 }
 
-int32_t AudioSuitePipeline::ConnectNodesForStop(uint32_t srcNodeId, uint32_t destNodeId, 
+int32_t AudioSuitePipeline::ConnectNodesForStop(uint32_t srcNodeId, uint32_t destNodeId,
     std::shared_ptr<AudioNode> srcNode, std::shared_ptr<AudioNode> destNode, AudioNodePortType srcPortType)
 {
     RemovceBackwardConnet(srcNodeId, srcNode);
@@ -791,8 +791,6 @@ int32_t AudioSuitePipeline::RenderFrame(uint8_t *audioData, int32_t frameSize, i
             TriggerCallback(RENDER_FRAME, ret);
             return;
         }
-        AUDIO_ERR_LOG("RenderFrame DoProcess finish, ret = %{public}d, frameSize = %{public}d, writeLen = %{public}d,"
-        " finishedFlag = %{public}d", ret, frameSize, *writeLen, *finishedFlag);
 
         TriggerCallback(RENDER_FRAME, SUCCESS);
     };

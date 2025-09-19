@@ -23,15 +23,16 @@ namespace OHOS {
 namespace AudioStandard {
 namespace AudioSuite {
 
-const int32_t MEMORY_ALIGN_BYTE_NUM = 64;
-const int32_t SINGLE_FRAME_DURATION_SAMPLE_RATE_11025 = 40; // 采样率为11025时单帧时长，单位ms
-const int32_t SINGLE_FRAME_DURATION = 20; // 单帧时长，单位ms
+const int32_t MEMORY_ALIGN_BYTE_NUM = 64; 
+const int32_t SINGLE_FRAME_DURATION_SAMPLE_RATE_11025 = 40; // 采样率为11025时单帧时长， 单位ms
+const int32_t SINGLE_FRAME_DURATION = 20; // 单帧时长
 
 template <typename T, size_t Alignment>
 class AlignedAllocator : public std::allocator<T> {
 public:
     using pointer = T *;
     using size_type = size_t;
+
     pointer Allocate(size_type n)
     {
         void *ptr = std::aligned_alloc(Alignment, n * sizeof(T));
@@ -77,7 +78,7 @@ public:
         return pcmDataBuffer_.end();
     }
 
-    float *GetPcmDataBuffer()
+    float* GetPcmDataBuffer()
     {
         return pcmDataBuffer_.data();
     }
@@ -101,7 +102,7 @@ public:
     {
         isInterleaved_ = value;
     }
-    
+
     void Reset()
     {
         pcmDataBuffer_.assign(frameLen_, 0.0f);
@@ -113,15 +114,14 @@ public:
 private:
     std::vector<float, AlignedAllocator<float, MEMORY_ALIGN_BYTE_NUM>> pcmDataBuffer_;
     std::vector<HPAE::HpaePcmProcess> pcmProcessVec_;
-    uint32_t frameLen_; // 帧长，多少个float
+    uint32_t frameLen_; // 帧长， 多少个float
     uint32_t sampleRate_;
     uint32_t channelCount_;
     AudioChannelLayout channelLayout_;
     bool isInterleaved_ = true;
     bool isFinished_ = false;
 };
-
-}  // namespace AudioSuite
-}  // namespace AudioStandard
-}  // namespace OHOS
-#endif // AUDIO_SUITE_PCM_BUFFER_H
+}
+}
+}
+#endif

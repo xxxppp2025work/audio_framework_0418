@@ -75,7 +75,11 @@ int32_t AudioSuiteProcessNode::DoProcess()
     return SUCCESS;
 }
 
-std::vector<AudioSuitePcmBuffer*>& AudioSuiteProcessNode::ReadProcessNodePreOutputData() {
+std::vector<AudioSuitePcmBuffer*>& AudioSuiteProcessNode::ReadProcessNodePreOutputData()
+{
+    if (!inputStream_) {
+        AUDIO_ERR_LOG("node type = %{public}d inputstream is null! will trigger crash.", GetNodeType());
+    }
     bool isFinished = true;
     auto& preOutputs = inputStream_->getInputDataRef();
     preOutputs.clear();
@@ -117,6 +121,10 @@ int32_t AudioSuiteProcessNode::Connect(const std::shared_ptr<AudioNode>& preNode
 {
     if (!inputStream_) {
         AUDIO_ERR_LOG("node type = %{public}d inputstream is null!", GetNodeType());
+        return ERR_INVALID_PARAM;
+    }
+    if (!preNode) {
+        AUDIO_ERR_LOG("node type = %{public}d preNode is null!", GetNodeType());
         return ERR_INVALID_PARAM;
     }
     inputStream_->Connect(preNode->GetSharedInstance(), preNode->GetOutputPort(type).get());

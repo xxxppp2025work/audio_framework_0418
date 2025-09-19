@@ -22,64 +22,72 @@ namespace OHOS {
 namespace AudioStandard {
 namespace AudioSuite {
 
+static constexpr uint32_t SAMPLE_SIZE_1_BYTE = 1;
+static constexpr uint32_t SAMPLE_SIZE_2_BYTE = 2;
+static constexpr uint32_t SAMPLE_SIZE_3_BYTE = 3;
+static constexpr uint32_t SAMPLE_SIZE_4_BYTE = 4;
+
 class AudioSuiteRingBuffer {
 public:
-    AudioSuiteRingBuffer(uint32_t capacity)
-        : capacity_(capacity), head_(0), tail_(0), size_(0) {
-        buffer_ = new uint8_t[capacity_];
+    AudioSuiteRingBuffer(uint32_t capacity) : capacity_(capacity), head_(0), tail_(0), size_(0) {
+        buffer_ = new uint8_t[capacity_];        
     }
 
-    ~AudioSuiteRingBuffer() {
+    ~AudioSuiteRingBuffer()
+    {
         delete[] buffer_;
     }
 
     // 禁止拷贝和赋值
     AudioSuiteRingBuffer(const AudioSuiteRingBuffer&) = delete;
     AudioSuiteRingBuffer& operator=(const AudioSuiteRingBuffer&) = delete;
-    
+
     // 存入数据
     int32_t PushData(uint8_t* byteData, uint32_t size);
     int32_t GetData(uint8_t* byteData, uint32_t size);
     int32_t ResizeBuffer(uint32_t size);
     int32_t ClearBuffer();
-    bool CheckDataEnough(uint32_t size) {
+    bool CheckDataEnough(uint32_t size)
+    {
         return size_ >= size;
     }
 
-    uint32_t GetRestSpace() {
+    uint32_t GetRestSpace()
+    {
         return (capacity_ - size_);
     }
 
-    uint32_t GetSize() const {
+    uint32_t GetSize() const
+    {
         return size_;
     }
-
+    
 private:
     uint8_t* buffer_;
     uint32_t capacity_;
-    uint32_t head_;    // 读取位置
-    uint32_t tail_;    // 写入位置
-    uint32_t size_;    // 当前数据量
+    uint32_t head_;
+    uint32_t tail_;
+    uint32_t size_;
 };
 
 class AudioSuiteUtil {
 public:
     static uint32_t GetSampleSize(AudioSampleFormat type)
     {
-        uint32_t sampleSize = 4;
+        uint32_t sampleSize = SAMPLE_SIZE_4_BYTE;
         switch (type) {
             case AudioSampleFormat::SAMPLE_U8:
-                sampleSize = 1;
+                sampleSize = SAMPLE_SIZE_1_BYTE;
                 break;
             case AudioSampleFormat::SAMPLE_S16LE:
-                sampleSize = 2;
+                sampleSize = SAMPLE_SIZE_2_BYTE;
                 break;
             case AudioSampleFormat::SAMPLE_S24LE:
-                sampleSize = 3;
+                sampleSize = SAMPLE_SIZE_3_BYTE;
                 break;
             case AudioSampleFormat::SAMPLE_S32LE:
             case AudioSampleFormat::SAMPLE_F32LE:
-                sampleSize = 4;
+                sampleSize = SAMPLE_SIZE_4_BYTE;
                 break;
             default:
                 break;

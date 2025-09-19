@@ -209,8 +209,7 @@ typedef enum {
  *
  * @since 22
  */
-typedef enum
-{
+typedef enum {
     /**
      * @error The call was successful.
      *
@@ -284,8 +283,7 @@ typedef enum
  *
  * @since 22
  */
-typedef enum
-{
+typedef enum {
     /**
      * @Result of audio data callabck is invalid.
      *
@@ -306,8 +304,7 @@ typedef enum
  *
  * @since 22
  */
-typedef enum
-{
+typedef enum {
     /**
      * @default type.
      *

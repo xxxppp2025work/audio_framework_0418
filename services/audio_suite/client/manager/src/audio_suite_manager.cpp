@@ -431,7 +431,8 @@ int32_t AudioSuiteManager::InstallTap(uint32_t nodeId, AudioNodePortType portTyp
     std::shared_ptr<SuiteNodeReadTapDataCallback> callback)
 {
     std::lock_guard<std::mutex> lock(lock_);
-    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "InstallTap failed suite engine not inited");
+    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST,
+        "InstallTap failed suite engine not inited");
 
     isFinisInstallTap_ = false;
     int32_t ret = suiteEngine_->InstallTap(nodeId, portType, callback);
@@ -450,7 +451,8 @@ int32_t AudioSuiteManager::InstallTap(uint32_t nodeId, AudioNodePortType portTyp
 int32_t AudioSuiteManager::RemoveTap(uint32_t nodeId, AudioNodePortType portType)
 {
     std::lock_guard<std::mutex> lock(lock_);
-    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "InstallTap failed suite engine not inited");
+    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST,
+        "InstallTap failed suite engine not inited");
 
     isFinisRemoveTap_ = false;
     int32_t ret = suiteEngine_->RemoveTap(nodeId, portType);

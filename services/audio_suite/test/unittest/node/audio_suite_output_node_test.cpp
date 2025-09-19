@@ -38,7 +38,7 @@ public:
     void TearDown() {};
 };
 
-HWTEST_F(AudioSuiteOutputNodeTest, AudioSuiteOutputNodeTest, TestSize.Level0)
+HWTEST_F(AudioSuiteOutputNodeTest, AudioSuiteOutputNodeCreateTest, TestSize.Level0)
 {
     AudioFormat format;
     std::shared_ptr<AudiOutputNode> outputNode = std::make_shared<AudiOutputNode>(format);
@@ -291,7 +291,8 @@ HWTEST_F(AudioSuiteOutputNodeTest, FillRemainingAudioData_002, TestSize.Level0)
     std::shared_ptr<AudioInputNode> inputNode = std::make_shared<AudioInputNode>(format);
     EXPECT_NE(inputNode, nullptr);
     inputNode->Init();
-    std::unique_ptr<AudioSuitePcmBuffer> data = std::make_unique<AudioSuitePcmBuffer>(48000, 0, AudioChannelLayout::CH_LAYOUT_STEREO);
+    std::unique_ptr<AudioSuitePcmBuffer> data =
+        std::make_unique<AudioSuitePcmBuffer>(48000, 0, AudioChannelLayout::CH_LAYOUT_STEREO);
     AudioNodePortType type = AUDIO_NODE_DEFAULT_OUTPORT_TYPE;
     inputNode->GetOutputPort(type).get()->outputData_.push_back(data.get());
     outputNode->Connect(inputNode, type);
@@ -309,7 +310,8 @@ HWTEST_F(AudioSuiteOutputNodeTest, FillRemainingAudioData_003, TestSize.Level0)
     EXPECT_NE(inputNode, nullptr);
     inputNode->Init();
     AudioNodePortType type = AUDIO_NODE_DEFAULT_OUTPORT_TYPE;
-    std::unique_ptr<AudioSuitePcmBuffer> data = std::make_unique<AudioSuitePcmBuffer>(48000, 2, AudioChannelLayout::CH_LAYOUT_STEREO);
+    std::unique_ptr<AudioSuitePcmBuffer> data =
+        std::make_unique<AudioSuitePcmBuffer>(48000, 2, AudioChannelLayout::CH_LAYOUT_STEREO);
     inputNode->GetOutputPort(type).get()->outputData_.push_back(data.get());
     outputNode->Connect(inputNode, type);
 
@@ -332,9 +334,11 @@ HWTEST_F(AudioSuiteOutputNodeTest, FillRemainingAudioData_004, TestSize.Level0)
     EXPECT_NE(inputNode, nullptr);
     inputNode->Init();
     AudioNodePortType type = AUDIO_NODE_DEFAULT_OUTPORT_TYPE;
-    std::unique_ptr<AudioSuitePcmBuffer> data_1 = std::make_unique<AudioSuitePcmBuffer>(48000, 2, AudioChannelLayout::CH_LAYOUT_STEREO);
+    std::unique_ptr<AudioSuitePcmBuffer> data_1 =
+        std::make_unique<AudioSuitePcmBuffer>(48000, 2, AudioChannelLayout::CH_LAYOUT_STEREO);
     inputNode->GetOutputPort(type).get()->outputData_.push_back(data_1.get());
-    std::unique_ptr<AudioSuitePcmBuffer> data_2 = std::make_unique<AudioSuitePcmBuffer>(48000, 2, AudioChannelLayout::CH_LAYOUT_STEREO);
+    std::unique_ptr<AudioSuitePcmBuffer> data_2 =
+        std::make_unique<AudioSuitePcmBuffer>(48000, 2, AudioChannelLayout::CH_LAYOUT_STEREO);
     inputNode->GetOutputPort(type).get()->outputData_.push_back(data_2.get());
     outputNode->Connect(inputNode, type);
 

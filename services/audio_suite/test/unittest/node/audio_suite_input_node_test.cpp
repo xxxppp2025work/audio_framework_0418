@@ -28,6 +28,9 @@ using namespace testing;
 
 class SuiteInputNodeWriteDataCallBack;
 namespace {
+
+static constexpr uint32_t TEST_CACHE_SIZE1 = 882;
+
 class AudioSuiteInputNodeTest : public testing::Test {
 public:
     void SetUp() {};
@@ -42,25 +45,27 @@ public:
     }
 };
 
-class SuiteInputNodeWriteDataCallBackTest: public AudioSuite::SuiteInputNodeWriteDataCallBack {
+class SuiteInputNodeWriteDataCallBackTest : public AudioSuite::SuiteInputNodeWriteDataCallBack {
     int32_t OnWriteDataCallBack(void *audioData, int32_t audioDataSize, bool* finished) override
     {
-        std::vector<uint16_t> data;
-        data.assign(5, 0);
-        memcpy_s(audioData, 10, data.data(), 10);
+        std::vector<uint8_t> data;
+        data.assign(TEST_CACHE_SIZE1, 0);
+        if (memcpy_s(audioData, TEST_CACHE_SIZE1, data.data(), TEST_CACHE_SIZE1) != 0) {
+            return -1;
+        }
         *finished = true;
-        return 10;
+        return TEST_CACHE_SIZE1;
     }
 };
 
-class SuiteInputNodeWriteDataCallBackTestErr: public AudioSuite::SuiteInputNodeWriteDataCallBack {
-    int32_t OnWriteDataCallBack(void *audioData, int32_t audioDataSize, bool *finished) override
+class SuiteInputNodeWriteDataCallBackTestErr : public AudioSuite::SuiteInputNodeWriteDataCallBack {
+    int32_t OnWriteDataCallBack(void *audioData, int32_t audioDataSize, bool* finished) override
     {
         return 0;
     }
 };
 
-class SuiteNodeReadTapDataCallbackTest: public AudioSuite::SuiteNodeReadTapDataCallback {
+class SuiteNodeReadTapDataCallbackTest : public AudioSuite::SuiteNodeReadTapDataCallback {
     void OnReadTapDataCallback(void *audioData, int32_t audioDataSize) override
     {
         return;
@@ -106,7 +111,6 @@ HWTEST_F(AudioSuiteInputNodeTest, AudioSuiteInputNodeSetFormat_001, TestSize.Lev
     std::shared_ptr<AudioInputNode> inputNode = std::make_shared<AudioInputNode>(audioFormat);
     EXPECT_NE(inputNode, nullptr);
     inputNode->Init();
-
     audioFormat.format = AudioSampleFormat::SAMPLE_S16LE;
     audioFormat.audioChannelInfo.numChannels = 2;
     inputNode->SetAudioNodeFormat(audioFormat);
@@ -208,7 +212,7 @@ HWTEST_F(AudioSuiteInputNodeTest, AudioSuiteInputNodeGetDataFromUser_002, TestSi
     AudioFormat audioFormat = GetTestAudioFormat();
     std::shared_ptr<AudioInputNode> inputNode = std::make_shared<AudioInputNode>(audioFormat);
     EXPECT_NE(inputNode, nullptr);
-
+    
     std::shared_ptr<SuiteInputNodeWriteDataCallBackTestErr> testCallback =
         std::make_shared<SuiteInputNodeWriteDataCallBackTestErr>();
     auto ret = inputNode->SetOnWriteDataCallback(testCallback);
@@ -223,7 +227,7 @@ HWTEST_F(AudioSuiteInputNodeTest, AudioSuiteInputNodeGetDataFromUser_003, TestSi
     AudioFormat audioFormat = GetTestAudioFormat();
     std::shared_ptr<AudioInputNode> inputNode = std::make_shared<AudioInputNode>(audioFormat);
     EXPECT_NE(inputNode, nullptr);
-
+    
     std::shared_ptr<SuiteInputNodeWriteDataCallBackTest> testCallback =
         std::make_shared<SuiteInputNodeWriteDataCallBackTest>();
     auto ret = inputNode->SetOnWriteDataCallback(testCallback);
@@ -240,7 +244,7 @@ HWTEST_F(AudioSuiteInputNodeTest, AudioSuiteInputNodeGetDataFromUser_004, TestSi
     std::shared_ptr<AudioInputNode> inputNode = std::make_shared<AudioInputNode>(audioFormat);
     EXPECT_NE(inputNode, nullptr);
     inputNode->Init();
-
+    
     std::shared_ptr<SuiteInputNodeWriteDataCallBackTest> testCallback =
         std::make_shared<SuiteInputNodeWriteDataCallBackTest>();
     auto ret = inputNode->SetOnWriteDataCallback(testCallback);
@@ -257,7 +261,7 @@ HWTEST_F(AudioSuiteInputNodeTest, AudioSuiteInputNodeGetFrameSize_001, TestSize.
     audioFormat.format = AudioSampleFormat::SAMPLE_S16LE;
     std::shared_ptr<AudioInputNode> inputNode = std::make_shared<AudioInputNode>(audioFormat);
     EXPECT_NE(inputNode, nullptr);
-    uint32_t size = audioFormat.rate * 20 * audioFormat.audioChannelInfo.numChannels * 2  / 1000;
+    uint32_t size = audioFormat.rate *20 * audioFormat.audioChannelInfo.numChannels * 2 / 1000;
     uint32_t ret = inputNode->GetFrameSize();
     EXPECT_EQ(ret, size);
 }
@@ -299,12 +303,11 @@ HWTEST_F(AudioSuiteInputNodeTest, AudioSuiteInputNodeHandleTapCallback_001, Test
     auto ret = inputNode->HandleTapCallback();
     EXPECT_EQ(ret, ERR_INVALID_PARAM);
 
-    std::shared_ptr<SuiteNodeReadTapDataCallbackTest> tapCallback =
+    std::shared_ptr<SuiteNodeReadTapDataCallbackTest> tapCallback = 
         std::make_shared<SuiteNodeReadTapDataCallbackTest>();
     inputNode->InstallTap(AudioNodePortType::AUDIO_NODE_DEFAULT_OUTPORT_TYPE, tapCallback);
     ret = inputNode->HandleTapCallback();
     EXPECT_EQ(ret, SUCCESS);
-
 }
 
 HWTEST_F(AudioSuiteInputNodeTest, AudioSuiteInputNodeDoProcess_001, TestSize.Level0)
@@ -317,13 +320,11 @@ HWTEST_F(AudioSuiteInputNodeTest, AudioSuiteInputNodeDoProcess_001, TestSize.Lev
     auto ret = inputNode->DoProcess();
     EXPECT_EQ(ret, ERR_WRITE_FAILED);
 
-    std::shared_ptr<SuiteInputNodeWriteDataCallBackTest> testCallback =
+    std::shared_ptr<SuiteInputNodeWriteDataCallBackTest> testCallback = 
         std::make_shared<SuiteInputNodeWriteDataCallBackTest>();
     inputNode->SetOnWriteDataCallback(testCallback);
-
     ret = inputNode->DoProcess();
     EXPECT_EQ(ret, SUCCESS);
-
 }
 
 HWTEST_F(AudioSuiteInputNodeTest, AudioSuiteInputNodeGetCacheSizeByUserDataSize_001, TestSize.Level0)

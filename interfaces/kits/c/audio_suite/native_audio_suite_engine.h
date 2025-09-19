@@ -371,7 +371,7 @@ OH_AudioSuite_Result OH_AudioSuiteEngine_SetVoiceBeautifierType(
  * @since 21
  */
 typedef void (*OH_AudioNode_OnReadTapDataCallback)(
-    OH_AudioNode* audioNode, void* userData,void* audioData, int32_t audioDataSize);
+    OH_AudioNode* audioNode, void* userData, void* audioData, int32_t audioDataSize);
 
 /**
  * @brief Install a tap on a specific out port of the node, the tap supports invoking the callback function registered

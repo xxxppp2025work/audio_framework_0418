@@ -13,18 +13,23 @@
  * limitations under the License.
  */
 
+
 #include "audio_suite_common.h"
 #include "audio_suite_log.h"
 #include "audio_errors.h"
+
 namespace OHOS {
 namespace AudioStandard {
 namespace AudioSuite {
+
+static constexpr uint32_t MAX_CACHE = std::numeric_limits<uint32_t>::max() - 1; // 最大分配容量
+
 int32_t AudioSuiteRingBuffer::PushData(uint8_t* byteData, uint32_t size)
 {
     if (size == 0) {
         return ERR_INVALID_OPERATION;
     }
-    // 分两段复制：从tail到缓冲区末尾，然后从缓冲区开头继续
+    // 分两段复制：从tail到缓冲区末尾，然后从缓冲区头继续
     size_t firstChunk = std::min(size, capacity_ - tail_);
     errno_t err = memcpy_s(buffer_ + tail_, capacity_ - tail_, byteData, firstChunk);
     if (err != 0) {
@@ -37,7 +42,7 @@ int32_t AudioSuiteRingBuffer::PushData(uint8_t* byteData, uint32_t size)
         err = memcpy_s(buffer_, capacity_, byteData + firstChunk, size - firstChunk);
         if (err != 0) {
             AUDIO_INFO_LOG("AudioSuiteRingBuffer::PushData error capacity_:%{public}u,"
-                "tail_:%{public}u, size:%{public}u, firstChunk:%{public}lu", capacity_, tail_, size, firstChunk);
+                "tail_:%{public}u, size:%{public}u, firstChunk:%{public}zu", capacity_, tail_, size, firstChunk);
             return ERR_INVALID_OPERATION;
         }
     }
@@ -46,13 +51,11 @@ int32_t AudioSuiteRingBuffer::PushData(uint8_t* byteData, uint32_t size)
     size_ += size;
     return SUCCESS;
 }
-
 int32_t AudioSuiteRingBuffer::GetData(uint8_t* byteData, uint32_t size)
 {
     if (size == 0) {
         return ERR_INVALID_OPERATION;
     }
-    // 分两段复制：从head到缓冲区末尾，然后从缓冲区开头继续
     size_t firstChunk = std::min(size, capacity_ - head_);
     errno_t err = memcpy_s(byteData, size, buffer_ + head_, firstChunk);
     if (err != 0) {
@@ -65,7 +68,7 @@ int32_t AudioSuiteRingBuffer::GetData(uint8_t* byteData, uint32_t size)
         err = memcpy_s(byteData + firstChunk, size - firstChunk, buffer_, size - firstChunk);
         if (err != 0) {
             AUDIO_INFO_LOG("AudioSuiteRingBuffer::PushData error capacity_:%{public}u,"
-                "head_:%{public}u, size:%{public}u, firstChunk:%{public}lu", capacity_, head_, size, firstChunk);
+                "head_:%{public}u, size:%{public}u, firstChunk:%{public}zu", capacity_, head_, size, firstChunk);
             return ERR_INVALID_OPERATION;
         }
     }
@@ -78,6 +81,9 @@ int32_t AudioSuiteRingBuffer::GetData(uint8_t* byteData, uint32_t size)
 int32_t AudioSuiteRingBuffer::ResizeBuffer(uint32_t size)
 {
     delete[] buffer_;
+    if (size <= 0 || size > MAX_CACHE) {
+        return ERROR;
+    }
     buffer_ = new uint8_t[size];
     capacity_ = size;
     head_ = 0;
@@ -93,7 +99,6 @@ int32_t AudioSuiteRingBuffer::ClearBuffer()
     size_ = 0;
     return 0;
 }
-
 }
 }
 }

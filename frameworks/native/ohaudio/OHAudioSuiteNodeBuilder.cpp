@@ -37,7 +37,6 @@ OH_AudioSuite_Result OH_AudioSuiteNodeBuilder_Create(OH_AudioNodeBuilder **build
     CHECK_AND_RETURN_RET_LOG(builder != nullptr,
         AUDIOSUITE_ERROR_INVALID_PARAM, "Create audio suite builder failed, builder is nullptr");
 
-
     OHAudioSuiteNodeBuilder *nodeBuilder = new OHAudioSuiteNodeBuilder(type);
     CHECK_AND_RETURN_RET_LOG(nodeBuilder != nullptr,
         AUDIOSUITE_ERROR_SYSTEM, "Create audio suite builder failed, malloc error.");

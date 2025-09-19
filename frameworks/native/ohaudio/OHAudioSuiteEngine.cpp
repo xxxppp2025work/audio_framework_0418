@@ -371,7 +371,7 @@ OH_AudioSuite_Result OH_AudioSuiteEngine_SetVoiceBeautifierType(
         AUDIOSUITE_ERROR_ENGINE_NOT_EXIST, "SetVoiceBeautifierType suiteEngine is nullptr");
 
     int32_t error = suiteEngine->SetVoiceBeautifierType(node, voiceBeautifierType);
-     return ConvertError(error);
+    return ConvertError(error);
 }
 
 OH_AudioSuite_Result OH_AudioSuiteEngine_InstallTap(OH_AudioNode* audioNode,

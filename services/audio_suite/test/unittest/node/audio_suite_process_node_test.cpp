@@ -33,22 +33,14 @@ constexpr bool MIX_FLE = true;
 
 class MockInputNode : public AudioNode {
 public:
-    MockInputNode() : AudioNode(NODE_TYPE_EQUALIZER) 
+    MockInputNode() : AudioNode(NODE_TYPE_EQUALIZER)
     {}
     ~MockInputNode() {}
-    // virtual int32_t DoProcess() = 0;
     MOCK_METHOD(int32_t, DoProcess, (), ());
-    // virtual std::shared_ptr<OutputPort<AudioSuitePcmBuffer*>> GetOutputPort(AudioNodePortType type)
     MOCK_METHOD(std::shared_ptr<OutputPort<AudioSuitePcmBuffer*>>, GetOutputPort, (AudioNodePortType type), ());
-    // virtual int32_t flush() = 0;
     MOCK_METHOD(int32_t, flush, (), ());
-    // virtual int32_t InstallTap(AudioNodePortType portType, OnReadTapDataCallback callback) = 0;
-    // MOCK_METHOD(int32_t, InstallTap, (AudioNodePortType portType, OnReadTapDataCallback callback), ());
-    // virtual int32_t RemoveTap(AudioNodePortType portType) = 0;
     MOCK_METHOD(int32_t, RemoveTap, (AudioNodePortType portType), ());
-    // virtual int32_t Connect(const std::shared_ptr<AudioNode> &preNode, AudioNodePortType type) = 0;
     MOCK_METHOD(int32_t, Connect, (const std::shared_ptr<AudioNode> &preNode, AudioNodePortType type), ());
-    // virtual int32_t DisConnect(const std::shared_ptr<AudioNode> &preNode,AudioNodePortType type) = 0;
     MOCK_METHOD(int32_t, DisConnect, (const std::shared_ptr<AudioNode> &preNode), ());
     MOCK_METHOD(int32_t, InstallTap, (
         AudioNodePortType portType, std::shared_ptr<SuiteNodeReadTapDataCallback> callback), ());
@@ -59,40 +51,47 @@ public:
     TestAudioSuiteProcessNode(AudioNodeType nodeType, AudioFormat audioFormat)
         : AudioSuiteProcessNode(nodeType, audioFormat) {}
     ~TestAudioSuiteProcessNode() override = default;
-    AudioSuitePcmBuffer* SignalProcess(const std::vector<AudioSuitePcmBuffer*>& inputs) override {
+    AudioSuitePcmBuffer* SignalProcess(const std::vector<AudioSuitePcmBuffer*>& inputs) override
+    {
         if (!inputs.empty()) {
             // simulate a signal process.
             if (inputs[0] == nullptr) {
                 return nullptr;
             }
             float* unProcessedData = inputs[0]->GetPcmDataBuffer();
-            *unProcessedData = 1.0f;
+            if (unProcessedData != nullptr) {
+                *unProcessedData = 1.0f;
+            }
             return inputs[0];
         }
         return nullptr;
     }
-    bool Reset() override {
+    bool Reset() override
+    {
         return true;
     }
     std::shared_ptr<InputPort<AudioSuitePcmBuffer*>> GetInputPort()
     {
         return inputStream_;
     }
-
 };
-
 
 class AudioSuiteProcessNodeTest : public ::testing::Test {
 protected:
-    void SetUp() override {
+    void SetUp() override
+    {
         // init nodeinfo
         AudioChannelInfo audioChannelInfo;
         AudioFormat audioFormat = {
             .audioChannelInfo = audioChannelInfo
         };
-        node_ = std::make_shared<TestAudioSuiteProcessNode>(NODE_TYPE_EQUALIZER, audioFormat);// value transfer
+        node_ = std::make_shared<TestAudioSuiteProcessNode>(NODE_TYPE_EQUALIZER, audioFormat);
     }
-    void TearDown() override {
+    void TearDown() override
+    {
+        if (node_ == nullptr) {
+            return;
+        }
         node_->flush();
         node_->Reset();
     };
