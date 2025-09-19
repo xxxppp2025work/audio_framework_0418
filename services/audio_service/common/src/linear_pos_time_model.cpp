@@ -68,13 +68,14 @@ bool LinearPosTimeModel::IsReasonable(uint64_t frame, int64_t nanoTime)
         return true;
     }
     int64_t deltaFrame = 0;
-    int64_t reasonableDeltaTime = 0;
     if (frame > stampFrame_) {
         deltaFrame = static_cast<int64_t>(frame - stampFrame_);
     } else {
         deltaFrame = -static_cast<int64_t>(stampFrame_ - frame);
     }
-    reasonableDeltaTime = stampNanoTime_ + deltaFrame * NANO_COUNT_PER_SECOND / (int64_t)sampleRate_;
+
+    __int128 reasonableDeltaTime = stampNanoTime_;
+    reasonableDeltaTime += static_cast<__int128>(deltaFrame) * NANO_COUNT_PER_SECOND / sampleRate_;
 
     // note: compare it with current time?
     if (nanoTime <= (reasonableDeltaTime + REASONABLE_BOUND_IN_NANO) &&
