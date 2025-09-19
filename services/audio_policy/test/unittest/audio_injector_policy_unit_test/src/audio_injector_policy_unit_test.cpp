@@ -154,5 +154,34 @@ HWTEST_F(AudioInjectorPolicyUnitTest, RemoveCaptureInjector_002, TestSize.Level1
     int32_t ret = audioInjectorPolicy.RemoveCaptureInjector();
     EXPECT_EQ(SUCCESS, ret);
 }
+
+/**
+ * @tc.name: GetInjectorStreamIds_001
+ * @tc.desc: Test GetInjectorStreamIds
+ * @tc.type: FUNC
+ * @tc.require: #I5Y4MZ
+ */
+HWTEST_F(AudioInjectorPolicyUnitTest, GetInjectorStreamIds_001, TestSize.Level1)
+{
+    auto &audioInjectorPolicy = AudioInjectorPolicy::GetInstance();
+    std::shared_ptr<AudioStreamDescriptor> streamDesc1 = std::make_shared<AudioStreamDescriptor>();
+    audioInjectorPolicy.rendererStreamMap_[1111] = streamDesc1;
+    std::unordered_set<uint32_t> injectorStreamIds = {};
+    audioInjectorPolicy.GetInjectorStreamIds(injectorStreamIds);
+}
+
+/**
+ * @tc.name: GetInjectorStreamIds_002
+ * @tc.desc: Test GetInjectorStreamIds
+ * @tc.type: FUNC
+ * @tc.require: #I5Y4MZ
+ */
+HWTEST_F(AudioInjectorPolicyUnitTest, GetInjectorStreamIds_002, TestSize.Level1)
+{
+    auto &audioInjectorPolicy = AudioInjectorPolicy::GetInstance();
+    audioInjectorPolicy.rendererStreamMap_.clear();
+    std::unordered_set<uint32_t> injectorStreamIds = {};
+    audioInjectorPolicy.GetInjectorStreamIds(injectorStreamIds);
+}
 } // namespace AudioStandard
 } // namespace OHOS

@@ -1594,8 +1594,14 @@ int32_t AudioCoreService::SetRendererTarget(RenderTarget target, RenderTarget la
     int32_t ret = ERROR;
     if (lastTarget == NORMAL_PLAYBACK && target == INJECT_TO_VOICE_COMMUNICATION_CAPTURE) {
         ret = PlayBackToInjection(sessionId);
+        if (ret == SUCCESS) {
+            injectorStreamIds_.insert(sessionId);
+        }
     } else if (lastTarget == INJECT_TO_VOICE_COMMUNICATION_CAPTURE && target == NORMAL_PLAYBACK) {
         ret = InjectionToPlayBack(sessionId);
+        if (ret == SUCCESS) {
+            injectorStreamIds_.erase(sessionId);
+        }
     }
     return ret;
 }
@@ -1618,5 +1624,13 @@ int32_t AudioCoreService::StartInjection(uint32_t streamId)
     audioInjectorPolicy_.AddStreamDescriptor(streamId, streamDesc);
     return SUCCESS;
 }
+
+void AudioCoreService::GetInjectorStreamIds(std::unordered_set<uint32_t> &injectorStreamIds)
+{
+    if (!injectorStreamIds_.empty()) {
+        injectorStreamIds = injectorStreamIds_;
+    }
+}
+
 } // namespace AudioStandard
 } // namespace OHOS

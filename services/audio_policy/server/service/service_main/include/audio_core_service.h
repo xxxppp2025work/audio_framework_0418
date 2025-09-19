@@ -329,6 +329,7 @@ private:
     int32_t ActiveA2dpAndLoadModule(AudioDeviceDescriptor &desc);
     int32_t SetRendererTarget(RenderTarget target, RenderTarget lastTarget, uint32_t sessionId);
     int32_t StartInjection(uint32_t sessionId);
+    void GetInjectorStreamIds(std::unordered_set<uint32_t> &injectorStreamIds);
 private:
     static std::string GetEncryptAddr(const std::string &addr);
     int32_t FetchRendererPipesAndExecute(std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamDescs,
@@ -628,6 +629,7 @@ private:
     bool isFirstScreenOn_ = false;
 
     AudioInjectorPolicy &audioInjectorPolicy_;
+    std::unordered_set<uint32_t> injectorStreamIds_;
 };
 }
 }
