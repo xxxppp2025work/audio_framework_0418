@@ -1806,5 +1806,32 @@ HWTEST_F(AudioCoreServiceUnitTest, PlayBackToInjection_001, TestSize.Level1)
     int32_t ret = audioCoreService->PlayBackToInjection(1111);
     EXPECT_NE(ret, SUCCESS);
 }
+/**
+* @tc.name  : Test AudioCoreService.
+* @tc.number: GetInjectorStreamIds_001
+* @tc.desc  : Test GetInjectorStreamIds
+*/
+HWTEST_F(AudioCoreServiceUnitTest, GetInjectorStreamIds_001, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    EXPECT_EQ(audioCoreService, nullptr);
+    
+    std::unordered_set<uint32_t> injectorStreamIds = {};
+    audioCoreService->GetInjectorStreamIds(injectorStreamIds);
+}
+
+/**
+* @tc.name  : Test AudioCoreService.
+* @tc.number: GetInjectorStreamIds_002
+* @tc.desc  : Test GetInjectorStreamIds
+*/
+HWTEST_F(AudioCoreServiceUnitTest, GetInjectorStreamIds_002, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    EXPECT_EQ(audioCoreService, nullptr);
+    
+    std::unordered_set<uint32_t> injectorStreamIds = {1001, 1002};
+    audioCoreService->GetInjectorStreamIds(injectorStreamIds);
+}
 } // namespace AudioStandard
 } // namespace OHOS
