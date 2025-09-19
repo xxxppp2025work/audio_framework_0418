@@ -12,3 +12,38 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
+#include <gtest/gtest.h>
+#include <memory>
+#include "audio_suite_eq_algo_interface_impl.h"
+#include "audio_suite_anr_algo_interface_impl.h"
+#include "audio_suite_aiss_algo_interface_impl.h"
+
+using namespace OHOS;
+using namespace AudioStandard;
+using namespace AudioSuite;
+using namespace testing::ext;
+namespace {
+HWTEST(AudioSuiteAlgoInterface, CreateAlgoInterfaceTest, TestSize.Level0) {
+    auto eqAlgo = AudioSuiteAlgoInterface::CreateAlgoInterface(
+        AlgoType::AUDIO_NODE_TYPE_EQUALIZER);
+    EXPECT_NE(eqAlgo, nullptr);
+    eqAlgo.reset();
+
+    auto anrAlgo = AudioSuiteAlgoInterface::CreateAlgoInterface(
+        AlgoType::AUDIO_NODE_TYPE_NOISE_REDUCTION);
+    EXPECT_NE(anrAlgo, nullptr);
+    anrAlgo.reset();
+
+    auto aissAlgo = AudioSuiteAlgoInterface::CreateAlgoInterface(
+        AlgoType::AUDIO_NODE_TYPE_AUDIO_SEPARATION);
+    EXPECT_NE(aissAlgo, nullptr);
+    aissAlgo.reset();
+
+    auto unknownAlgo = AudioSuiteAlgoInterface::CreateAlgoInterface(
+        static_cast<AlgoType>(3));
+    EXPECT_EQ(unknownAlgo, nullptr);
+    unknownAlgo.reset();
+}
+
+}

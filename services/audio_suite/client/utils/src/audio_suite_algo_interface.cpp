@@ -13,85 +13,26 @@
  * limitations under the License.
  */
 
-#include "audio_suite_common.h"
-#include "audio_suite_log.h"
-#include "audio_errors.h"
+#include "audio_suite_eq_algo_interface_impl.h"
+#include "audio_suite_anr_algo_interface_impl.h"
+#include "audio_suite_aiss_algo_interface_impl.h"
+
 namespace OHOS {
 namespace AudioStandard {
 namespace AudioSuite {
-int32_t AudioSuiteRingBuffer::PushData(uint8_t* byteData, uint32_t size)
+
+std::shared_ptr<AudioSuiteAlgoInterface> AudioSuiteAlgoInterface :: CreateAlgoInterface(AlgoType algoType)
 {
-    if (size == 0) {
-        return ERR_INVALID_OPERATION;
+    switch (algoType) {
+        case AlgoType::AUDIO_NODE_TYPE_EQUALIZER:
+            return std::make_shared<AudioSuiteEqAlgoInterfaceImpl>();
+        case AlgoType::AUDIO_NODE_TYPE_NOISE_REDUCTION:
+            return std::make_shared<AudioSuiteAnrAlgoInterfaceImpl>();
+        case AlgoType::AUDIO_NODE_TYPE_AUDIO_SEPARATION:
+            return std::make_shared<AudioSuiteAissAlgoInterfaceImpl>();
+        default:
+            return nullptr;
     }
-    // 分两段复制：从tail到缓冲区末尾，然后从缓冲区开头继续
-    size_t firstChunk = std::min(size, capacity_ - tail_);
-    errno_t err = memcpy_s(buffer_ + tail_, capacity_ - tail_, byteData, firstChunk);
-    if (err != 0) {
-        AUDIO_INFO_LOG("AudioSuiteRingBuffer::PushData error capacity_:%{public}u,"
-            "tail_:%{public}u, size:%{public}u", capacity_, tail_, size);
-        return ERR_INVALID_OPERATION;
-    }
-
-    if (size > firstChunk) {
-        err = memcpy_s(buffer_, capacity_, byteData + firstChunk, size - firstChunk);
-        if (err != 0) {
-            AUDIO_INFO_LOG("AudioSuiteRingBuffer::PushData error capacity_:%{public}u,"
-                "tail_:%{public}u, size:%{public}u, firstChunk:%{public}lu", capacity_, tail_, size, firstChunk);
-            return ERR_INVALID_OPERATION;
-        }
-    }
-
-    tail_ = (tail_ + size) % capacity_;
-    size_ += size;
-    return SUCCESS;
-}
-
-int32_t AudioSuiteRingBuffer::GetData(uint8_t* byteData, uint32_t size)
-{
-    if (size == 0) {
-        return ERR_INVALID_OPERATION;
-    }
-    // 分两段复制：从head到缓冲区末尾，然后从缓冲区开头继续
-    size_t firstChunk = std::min(size, capacity_ - head_);
-    errno_t err = memcpy_s(byteData, size, buffer_ + head_, firstChunk);
-    if (err != 0) {
-        AUDIO_INFO_LOG("AudioSuiteRingBuffer::PushData error capacity_:%{public}u,"
-            "head_:%{public}u, size:%{public}u", capacity_, head_, size);
-        return ERR_INVALID_OPERATION;
-    }
-
-    if (size > firstChunk) {
-        err = memcpy_s(byteData + firstChunk, size - firstChunk, buffer_, size - firstChunk);
-        if (err != 0) {
-            AUDIO_INFO_LOG("AudioSuiteRingBuffer::PushData error capacity_:%{public}u,"
-                "head_:%{public}u, size:%{public}u, firstChunk:%{public}lu", capacity_, head_, size, firstChunk);
-            return ERR_INVALID_OPERATION;
-        }
-    }
-
-    head_ = (head_ + size) % capacity_;
-    size_ -= size;
-    return SUCCESS;
-}
-
-int32_t AudioSuiteRingBuffer::ResizeBuffer(uint32_t size)
-{
-    delete[] buffer_;
-    buffer_ = new uint8_t[size];
-    capacity_ = size;
-    head_ = 0;
-    tail_ = 0;
-    size_ = 0;
-    return 0;
-}
-
-int32_t AudioSuiteRingBuffer::ClearBuffer()
-{
-    head_ = 0;
-    tail_ = 0;
-    size_ = 0;
-    return 0;
 }
 
 }
