@@ -12,81 +12,48 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#ifndef AUDIO_SUITE_ALGO_INTERFACE_H
+#define AUDIO_SUITE_ALGO_INTERFACE_H
+#include <memory>
+#include <string>
+#include "audio_errors.h"
+#include "audio_suite_info.h"
 
-#ifndef AUDIO_SUITE_COMMON_H
-#define AUDIO_SUITE_COMMON_H
-
-#include "audio_stream_info.h"
 
 namespace OHOS {
 namespace AudioStandard {
 namespace AudioSuite {
 
-class AudioSuiteRingBuffer {
-public:
-    AudioSuiteRingBuffer(uint32_t capacity)
-        : capacity_(capacity), head_(0), tail_(0), size_(0) {
-        buffer_ = new uint8_t[capacity_];
-    }
+enum class AlgoType {
+    AUDIO_NODE_TYPE_EQUALIZER = 1,
 
-    ~AudioSuiteRingBuffer() {
-        delete[] buffer_;
-    }
+    AUDIO_NODE_TYPE_NOISE_REDUCTION = 2,
 
-    // 禁止拷贝和赋值
-    AudioSuiteRingBuffer(const AudioSuiteRingBuffer&) = delete;
-    AudioSuiteRingBuffer& operator=(const AudioSuiteRingBuffer&) = delete;
-    
-    // 存入数据
-    int32_t PushData(uint8_t* byteData, uint32_t size);
-    int32_t GetData(uint8_t* byteData, uint32_t size);
-    int32_t ResizeBuffer(uint32_t size);
-    int32_t ClearBuffer();
-    bool CheckDataEnough(uint32_t size) {
-        return size_ >= size;
-    }
+    AUDIO_NODE_TYPE_SOUND_FIELD = 3,
 
-    uint32_t GetRestSpace() {
-        return (capacity_ - size_);
-    }
+    AUDIO_NODE_TYPE_AUDIO_SEPARATION = 4,
 
-    uint32_t GetSize() const {
-        return size_;
-    }
+    AUDIO_NODE_TYPE_TEMPO_PITCH = 5,
 
-private:
-    uint8_t* buffer_;
-    uint32_t capacity_;
-    uint32_t head_;    // 读取位置
-    uint32_t tail_;    // 写入位置
-    uint32_t size_;    // 当前数据量
+    AUDIO_NODE_TYPE_SPACE_RENDERER = 6,
+
+    AUDIO_NODE_TYPE_VOICE_BEAUTIFIER = 7,
+
+    AUDIO_NODE_TYPE_ENVIRONMENT_EFFECT = 8,
 };
 
-class AudioSuiteUtil {
+class AudioSuiteAlgoInterface {
 public:
-    static uint32_t GetSampleSize(AudioSampleFormat type)
-    {
-        uint32_t sampleSize = 4;
-        switch (type) {
-            case AudioSampleFormat::SAMPLE_U8:
-                sampleSize = 1;
-                break;
-            case AudioSampleFormat::SAMPLE_S16LE:
-                sampleSize = 2;
-                break;
-            case AudioSampleFormat::SAMPLE_S24LE:
-                sampleSize = 3;
-                break;
-            case AudioSampleFormat::SAMPLE_S32LE:
-            case AudioSampleFormat::SAMPLE_F32LE:
-                sampleSize = 4;
-                break;
-            default:
-                break;
-        }
-        return sampleSize;
-    }
+    virtual ~AudioSuiteAlgoInterface() = default;
+    virtual int32_t Init() = 0;
+    virtual int32_t Deinit() = 0;
+    virtual int32_t SetParameter(const std::string& paramType, const std::string& paramValue) = 0;
+    virtual int32_t GetParameter(const std::string& paramType, std::string& paramValue) = 0;
+    virtual int32_t Apply(std::vector<uint8_t*>& v1, std::vector<uint8_t*>& v2) = 0;
+
+    static std::shared_ptr<AudioSuiteAlgoInterface> CreateAlgoInterface(AlgoType algoType);
 };
+
 }
 }
 }
