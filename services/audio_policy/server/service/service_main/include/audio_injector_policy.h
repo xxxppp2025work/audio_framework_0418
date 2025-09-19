@@ -53,6 +53,7 @@ public:
     AudioModuleInfo& GetAudioModuleInfo();
     int32_t AddCaptureInjector();
     int32_t RemoveCaptureInjector();
+    void GetInjectorStreamIds(std::unordered_set<uint32_t> &injectorStreamIds);
 
 private:
     AudioInjectorPolicy();
