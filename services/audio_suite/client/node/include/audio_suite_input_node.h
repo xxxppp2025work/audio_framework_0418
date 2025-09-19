@@ -62,7 +62,7 @@ private:
     int32_t PushDataToCache(uint8_t* rawData, uint32_t dataSize);
     uint32_t GetNeedMinCacheSize();
 
-    std::shared_ptr<OutputPort<AudioSuitePcmBuffer*>> outputStream_;
+    std::shared_ptr<OutputPort<AudioSuitePcmBuffer*>> outputStream_ = nullptr;
     std::shared_ptr<SuiteInputNodeWriteDataCallBack> writeCallback_ = nullptr;
     AudioSuiteRingBuffer cachedBuffer_; // 数据缓存区
     AudioSuitePcmBuffer* inputNodeBuffer_ = nullptr; // 待返回的数据

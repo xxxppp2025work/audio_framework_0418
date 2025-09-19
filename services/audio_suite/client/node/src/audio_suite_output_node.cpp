@@ -30,18 +30,18 @@ namespace OHOS {
 namespace AudioStandard {
 namespace AudioSuite {
 
-AudiOutputNode::AudiOutputNode(AudioFormat format) : AudioNode(AudioNodeType::NODE_TYPE_OUTPUT, format)
+AudioOutputNode::AudioOutputNode(AudioFormat format) : AudioNode(AudioNodeType::NODE_TYPE_OUTPUT, format)
 {
-    AUDIO_INFO_LOG("AudiOutputNode nodeId is %{public}u, nodeType is %{public}d",
+    AUDIO_INFO_LOG("AudioOutputNode nodeId is %{public}u, nodeType is %{public}d",
         GetAudioNodeInfo().nodeId, GetAudioNodeInfo().nodeType);
 }
 
-AudiOutputNode::~AudiOutputNode()
+AudioOutputNode::~AudioOutputNode()
 {
-    AUDIO_INFO_LOG("AudiOutputNode NodeId: %{public}u.", GetAudioNodeId());
+    AUDIO_INFO_LOG("AudioOutputNode NodeId: %{public}u.", GetAudioNodeId());
 }
 
-int32_t AudiOutputNode::Connect(const std::shared_ptr<AudioNode> &preNode,
+int32_t AudioOutputNode::Connect(const std::shared_ptr<AudioNode> &preNode,
     AudioNodePortType type)
 {
     if (preNode == nullptr) {
@@ -52,32 +52,32 @@ int32_t AudiOutputNode::Connect(const std::shared_ptr<AudioNode> &preNode,
     return SUCCESS;
 }
 
-int32_t AudiOutputNode::DisConnect(const std::shared_ptr<AudioNode> &preNode)
+int32_t AudioOutputNode::DisConnect(const std::shared_ptr<AudioNode> &preNode)
 {
     inputStream_.DisConnect(preNode);
     return SUCCESS;
 }
 
-int32_t AudiOutputNode::InstallTap(AudioNodePortType portType, std::shared_ptr<SuiteNodeReadTapDataCallback> callback)
+int32_t AudioOutputNode::InstallTap(AudioNodePortType portType, std::shared_ptr<SuiteNodeReadTapDataCallback> callback)
 {
-    AUDIO_INFO_LOG("AudiOutputNode NodeId: %{public}u not support InstallTap opt.", GetAudioNodeId());
+    AUDIO_INFO_LOG("AudioOutputNode NodeId: %{public}u not support InstallTap opt.", GetAudioNodeId());
     return ERROR;
 }
 
-int32_t AudiOutputNode::RemoveTap(AudioNodePortType portType)
+int32_t AudioOutputNode::RemoveTap(AudioNodePortType portType)
 {
-    AUDIO_INFO_LOG("AudiOutputNode NodeId: %{public}u not support RemoveTap opt.", GetAudioNodeId());
+    AUDIO_INFO_LOG("AudioOutputNode NodeId: %{public}u not support RemoveTap opt.", GetAudioNodeId());
     return ERROR;
 }
 
 
-int32_t AudiOutputNode::DeInit()
+int32_t AudioOutputNode::DeInit()
 {
     inputStream_.deInit();
     return SUCCESS;
 }
 
-int32_t AudiOutputNode::Flush()
+int32_t AudioOutputNode::Flush()
 {
     /* Not implemented yet */
     cacheBuffer_.clear();
@@ -85,31 +85,31 @@ int32_t AudiOutputNode::Flush()
     return SUCCESS;
 }
 
-int32_t AudiOutputNode::DoProcess()
+int32_t AudioOutputNode::DoProcess()
 {
-    AUDIO_INFO_LOG("AudiOutputNode Get data from pre");
+    AUDIO_INFO_LOG("AudioOutputNode Get data from pre");
     std::vector<AudioSuitePcmBuffer *> &outputVec = inputStream_.ReadPreOutputData();
     if (!outputVec.empty() && outputVec[0] != nullptr) {
-        AUDIO_INFO_LOG("AudiOutputNode Get data from pre frameLen:%{public}u,finished:%{public}d",
-            outputVec[0]->GetFrameLen(), outputVec[0]->GetIsFinished());
+        AUDIO_INFO_LOG("AudioOutputNode Get data from pre frameLen:%{public}u,finished:%{public}d", outputVec[0]->GetFrameLen(),
+            outputVec[0]->GetIsFinished());
         return SUCCESS;
     };
-    AUDIO_INFO_LOG("AudiOutputNode Get data from pre error empty");
+    AUDIO_INFO_LOG("AudioOutputNode Get data from pre error empty");
     return ERROR;
 }
 
-int32_t AudiOutputNode::SetCacheBuffer(std::vector<uint8_t> cacheBuffer)
+int32_t AudioOutputNode::SetCacheBuffer(std::vector<uint8_t> cacheBuffer)
 {
     cacheBuffer_ = cacheBuffer;
     return 0;
 }
 
-std::vector<uint8_t> AudiOutputNode::GetCacheBuffer()
+std::vector<uint8_t> AudioOutputNode::GetCacheBuffer()
 {
     return cacheBuffer_;
 }
 
-uint8_t* AudiOutputNode::GetProcessedAudioData(size_t &bytes)
+uint8_t* AudioOutputNode::GetProcessedAudioData(size_t &bytes)
 {
     const std::vector<AudioSuitePcmBuffer*>& vec = inputStream_.getInputData();
 
@@ -140,7 +140,7 @@ uint8_t* AudiOutputNode::GetProcessedAudioData(size_t &bytes)
     return reinterpret_cast<uint8_t*>(floatData);
 }
 
-int32_t AudiOutputNode::CopyDataFromCache(uint8_t *audioData,
+int32_t AudioOutputNode::CopyDataFromCache(uint8_t *audioData,
     int32_t frameSize, int32_t &audioDataOffset, bool *finished)
 {
     if (cacheBuffer_.size() > static_cast<size_t>(frameSize)) {
@@ -170,7 +170,7 @@ int32_t AudiOutputNode::CopyDataFromCache(uint8_t *audioData,
     return ERROR;
 }
 
-int32_t AudiOutputNode::FillRemainingAudioData(
+int32_t AudioOutputNode::FillRemainingAudioData(
     uint8_t *audioData, int32_t remainingBytes, int32_t *writeDataSize, bool *finished, int32_t frameSize)
 {
     if (GetAudioNodeDataFinishedFlag() == true) {
@@ -224,7 +224,7 @@ int32_t AudiOutputNode::FillRemainingAudioData(
     return SUCCESS;
 }
 
-int32_t AudiOutputNode::DoProcess(uint8_t *audioData, int32_t frameSize, int32_t *writeDataSize, bool *finished)
+int32_t AudioOutputNode::DoProcess(uint8_t *audioData, int32_t frameSize, int32_t *writeDataSize, bool *finished)
 {
     if (finished == nullptr || audioData == nullptr || writeDataSize == nullptr) {
         AUDIO_ERR_LOG("Parameter is nullptr.");
@@ -233,7 +233,7 @@ int32_t AudiOutputNode::DoProcess(uint8_t *audioData, int32_t frameSize, int32_t
     *writeDataSize = 0;
     *finished = false;
     if (GetAudioNodeDataFinishedFlag() && cacheBuffer_.empty()) {
-        AUDIO_INFO_LOG("AudiOutputNode finished completed.");
+        AUDIO_INFO_LOG("AudioOutputNode finished completed.");
         *finished = true;
         return ERROR;
     }

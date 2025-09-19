@@ -46,8 +46,11 @@ AudioInputNode::AudioInputNode(AudioFormat format) : AudioNode(AudioNodeType::NO
 
 AudioInputNode::~AudioInputNode()
 {
+    if (inputNodeBuffer_ != nullptr) {
+        delete inputNodeBuffer_;
+        inputNodeBuffer_ = nullptr;
+    }
     AUDIO_INFO_LOG("AudioInputNode::~AudioInputNode");
-    delete inputNodeBuffer_;
 }
 
 
@@ -332,7 +335,7 @@ int32_t AudioInputNode::GeneratePushBuffer()
         "AudioInputNode::GeneratePushBuffer getSize error");
     AudioFormat format = GetAudioNodeFormat();
     uint32_t sampleSize = AudioSuiteUtil::GetSampleSize(format.format);
-    CHECK_AND_RETURN_RET_LOG(sampleSize != 0, "GetSampleSize sampleSize is zeror");
+    CHECK_AND_RETURN_RET_LOG(sampleSize != 0, ERR_OPERATION_FAILED, "GetSampleSize sampleSize is zero");
     uint8_t* rawData = new(std::nothrow) uint8_t[getSize];
     CHECK_AND_RETURN_RET_LOG(rawData != nullptr, ERR_MEMORY_ALLOC_FAILED,
         "AudioInputNode::GeneratePushBuffer new rawData fail");

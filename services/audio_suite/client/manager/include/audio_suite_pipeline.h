@@ -117,7 +117,7 @@ private:
     std::vector<uint32_t> nodeCounts_;
     AudioSuitePipelineState pipelineState_ = PIPELINE_STOPPED;
 
-    std::shared_ptr<AudiOutputNode> outputNode_ = nullptr;
+    std::shared_ptr<AudioOutputNode> outputNode_ = nullptr;
 
     // for node
     std::unordered_map<uint32_t, std::shared_ptr<AudioNode>> nodeMap_ = {};

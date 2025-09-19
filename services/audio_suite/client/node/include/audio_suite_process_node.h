@@ -92,14 +92,13 @@ protected:
     std::shared_ptr<InputPort<AudioSuitePcmBuffer*>> inputStream_;
     virtual AudioSuitePcmBuffer* SignalProcess(const std::vector<AudioSuitePcmBuffer*>& inputs) = 0;
     virtual void HandleTapCallback(AudioSuitePcmBuffer* pcmBuffer);
+    std::vector<AudioSuitePcmBuffer*>& ReadProcessNodePreOutputData();
 
 private:
     Tap tap_;
     HPAE::ChannelConverter channelConverter_;
     std::unique_ptr<HPAE::ProResampler> proResampler_ = nullptr;
     std::unordered_set<std::shared_ptr<AudioNode>> finishedPrenodeSet;
-
-    std::vector<AudioSuitePcmBuffer*>& ReadProcessNodePreOutputData();
 };
 
 }

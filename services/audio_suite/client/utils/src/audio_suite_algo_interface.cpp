@@ -14,7 +14,7 @@
  */
 
 #include "audio_suite_eq_algo_interface_impl.h"
-#include "audio_suite_anr_algo_interface_impl.h"
+#include "audio_suite_nr_algo_interface_impl.h"
 #include "audio_suite_aiss_algo_interface_impl.h"
 
 namespace OHOS {

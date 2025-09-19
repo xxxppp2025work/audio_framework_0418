@@ -261,7 +261,7 @@ std::shared_ptr<AudioNode> AudioSuitePipeline::CreateNodeForType(AudioNodeBuilde
     if (builder.nodeType == NODE_TYPE_INPUT) {
         node = std::make_shared<AudioInputNode>(audioFormat);
     } else if (builder.nodeType == NODE_TYPE_OUTPUT) {
-        outputNode_ = std::make_shared<AudiOutputNode>(audioFormat);
+        outputNode_ = std::make_shared<AudioOutputNode>(audioFormat);
         node = std::static_pointer_cast<AudioNode>(outputNode_);
     }
 

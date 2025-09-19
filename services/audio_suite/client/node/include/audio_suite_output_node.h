@@ -26,10 +26,10 @@ namespace OHOS {
 namespace AudioStandard {
 namespace AudioSuite {
 
-class AudiOutputNode : public AudioNode {
+class AudioOutputNode : public AudioNode {
 public:
-    AudiOutputNode(AudioFormat format);
-    virtual ~AudiOutputNode();
+    AudioOutputNode(AudioFormat format);
+    virtual ~AudioOutputNode();
     virtual int32_t DoProcess() override;
     int32_t Connect(const std::shared_ptr<AudioNode> &preNode, AudioNodePortType type) override;
     int32_t InstallTap(AudioNodePortType portType, std::shared_ptr<SuiteNodeReadTapDataCallback> callback) override;

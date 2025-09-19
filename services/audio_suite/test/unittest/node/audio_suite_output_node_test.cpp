@@ -41,7 +41,7 @@ public:
 HWTEST_F(AudioSuiteOutputNodeTest, AudioSuiteOutputNodeCreateTest, TestSize.Level0)
 {
     AudioFormat format;
-    std::shared_ptr<AudiOutputNode> outputNode = std::make_shared<AudiOutputNode>(format);
+    std::shared_ptr<AudioOutputNode> outputNode = std::make_shared<AudioOutputNode>(format);
     EXPECT_NE(outputNode, nullptr);
 
     auto ret = outputNode->Flush();
@@ -54,7 +54,7 @@ HWTEST_F(AudioSuiteOutputNodeTest, AudioSuiteOutputNodeCreateTest, TestSize.Leve
 HWTEST_F(AudioSuiteOutputNodeTest, Connection_001, TestSize.Level0)
 {
     AudioFormat format;
-    std::shared_ptr<AudiOutputNode> outputNode = std::make_shared<AudiOutputNode>(format);
+    std::shared_ptr<AudioOutputNode> outputNode = std::make_shared<AudioOutputNode>(format);
     EXPECT_NE(outputNode, nullptr);
 
     std::shared_ptr<AudioInputNode> inputNode = std::make_shared<AudioInputNode>(format);
@@ -71,7 +71,7 @@ HWTEST_F(AudioSuiteOutputNodeTest, Connection_001, TestSize.Level0)
 HWTEST_F(AudioSuiteOutputNodeTest, DoProcess_001, TestSize.Level0)
 {
     AudioFormat format;
-    std::shared_ptr<AudiOutputNode> outputNode = std::make_shared<AudiOutputNode>(format);
+    std::shared_ptr<AudioOutputNode> outputNode = std::make_shared<AudioOutputNode>(format);
     EXPECT_NE(outputNode, nullptr);
 
     auto ret = outputNode->DoProcess();
@@ -81,7 +81,7 @@ HWTEST_F(AudioSuiteOutputNodeTest, DoProcess_001, TestSize.Level0)
 HWTEST_F(AudioSuiteOutputNodeTest, DoProcess_002, TestSize.Level0)
 {
     AudioFormat format;
-    std::shared_ptr<AudiOutputNode> outputNode = std::make_shared<AudiOutputNode>(format);
+    std::shared_ptr<AudioOutputNode> outputNode = std::make_shared<AudioOutputNode>(format);
     EXPECT_NE(outputNode, nullptr);
 
     std::shared_ptr<AudioInputNode> inputNode = std::make_shared<AudioInputNode>(format);
@@ -99,7 +99,7 @@ HWTEST_F(AudioSuiteOutputNodeTest, DoProcess_002, TestSize.Level0)
 HWTEST_F(AudioSuiteOutputNodeTest, DoProcess_003, TestSize.Level0)
 {
     AudioFormat format;
-    std::shared_ptr<AudiOutputNode> outputNode = std::make_shared<AudiOutputNode>(format);
+    std::shared_ptr<AudioOutputNode> outputNode = std::make_shared<AudioOutputNode>(format);
     EXPECT_NE(outputNode, nullptr);
 
     uint8_t *audioData = new uint8_t[AUDIO_DATA_SIZE];
@@ -114,7 +114,7 @@ HWTEST_F(AudioSuiteOutputNodeTest, DoProcess_003, TestSize.Level0)
 HWTEST_F(AudioSuiteOutputNodeTest, DoProcess_004, TestSize.Level0)
 {
     AudioFormat format;
-    std::shared_ptr<AudiOutputNode> outputNode = std::make_shared<AudiOutputNode>(format);
+    std::shared_ptr<AudioOutputNode> outputNode = std::make_shared<AudioOutputNode>(format);
     EXPECT_NE(outputNode, nullptr);
 
     std::vector<uint8_t> cacheBuffer(CACHE_BUFFER_SIZE);
@@ -131,7 +131,7 @@ HWTEST_F(AudioSuiteOutputNodeTest, DoProcess_004, TestSize.Level0)
 HWTEST_F(AudioSuiteOutputNodeTest, DoProcess_005, TestSize.Level0)
 {
     AudioFormat format;
-    std::shared_ptr<AudiOutputNode> outputNode = std::make_shared<AudiOutputNode>(format);
+    std::shared_ptr<AudioOutputNode> outputNode = std::make_shared<AudioOutputNode>(format);
     EXPECT_NE(outputNode, nullptr);
 
     uint8_t *audioData = new uint8_t[AUDIO_DATA_SIZE];
@@ -149,7 +149,7 @@ HWTEST_F(AudioSuiteOutputNodeTest, DoProcess_005, TestSize.Level0)
 HWTEST_F(AudioSuiteOutputNodeTest, SetCacheBuffer_001, TestSize.Level0)
 {
     AudioFormat format;
-    std::shared_ptr<AudiOutputNode> outputNode = std::make_shared<AudiOutputNode>(format);
+    std::shared_ptr<AudioOutputNode> outputNode = std::make_shared<AudioOutputNode>(format);
     EXPECT_NE(outputNode, nullptr);
 
     std::vector<uint8_t> cacheBuffer = {128};
@@ -160,7 +160,7 @@ HWTEST_F(AudioSuiteOutputNodeTest, SetCacheBuffer_001, TestSize.Level0)
 HWTEST_F(AudioSuiteOutputNodeTest, GetCacheBuffer_001, TestSize.Level0)
 {
     AudioFormat format;
-    std::shared_ptr<AudiOutputNode> outputNode = std::make_shared<AudiOutputNode>(format);
+    std::shared_ptr<AudioOutputNode> outputNode = std::make_shared<AudioOutputNode>(format);
     EXPECT_NE(outputNode, nullptr);
 
     std::vector<uint8_t> cacheBuffer = outputNode->GetCacheBuffer();
@@ -170,7 +170,7 @@ HWTEST_F(AudioSuiteOutputNodeTest, GetCacheBuffer_001, TestSize.Level0)
 HWTEST_F(AudioSuiteOutputNodeTest, GetProcessedAudioData_001, TestSize.Level0)
 {
     AudioFormat format;
-    std::shared_ptr<AudiOutputNode> outputNode = std::make_shared<AudiOutputNode>(format);
+    std::shared_ptr<AudioOutputNode> outputNode = std::make_shared<AudioOutputNode>(format);
     EXPECT_NE(outputNode, nullptr);
 
     size_t bytes = 0;
@@ -181,7 +181,7 @@ HWTEST_F(AudioSuiteOutputNodeTest, GetProcessedAudioData_001, TestSize.Level0)
 HWTEST_F(AudioSuiteOutputNodeTest, GetProcessedAudioData_002, TestSize.Level0)
 {
     AudioFormat format;
-    std::shared_ptr<AudiOutputNode> outputNode = std::make_shared<AudiOutputNode>(format);
+    std::shared_ptr<AudioOutputNode> outputNode = std::make_shared<AudioOutputNode>(format);
     EXPECT_NE(outputNode, nullptr);
 
     size_t bytes = 0;
@@ -194,7 +194,7 @@ HWTEST_F(AudioSuiteOutputNodeTest, GetProcessedAudioData_002, TestSize.Level0)
 HWTEST_F(AudioSuiteOutputNodeTest, CopyDataFromCache_001, TestSize.Level0)
 {
     AudioFormat format;
-    std::shared_ptr<AudiOutputNode> outputNode = std::make_shared<AudiOutputNode>(format);
+    std::shared_ptr<AudioOutputNode> outputNode = std::make_shared<AudioOutputNode>(format);
     EXPECT_NE(outputNode, nullptr);
 
     uint8_t *audioData = new uint8_t[AUDIO_DATA_SIZE];
@@ -208,7 +208,7 @@ HWTEST_F(AudioSuiteOutputNodeTest, CopyDataFromCache_001, TestSize.Level0)
 HWTEST_F(AudioSuiteOutputNodeTest, CopyDataFromCache_002, TestSize.Level0)
 {
     AudioFormat format;
-    std::shared_ptr<AudiOutputNode> outputNode = std::make_shared<AudiOutputNode>(format);
+    std::shared_ptr<AudioOutputNode> outputNode = std::make_shared<AudioOutputNode>(format);
     EXPECT_NE(outputNode, nullptr);
 
     std::vector<uint8_t> cacheBuffer(CACHE_BUFFER_SIZE);
@@ -225,7 +225,7 @@ HWTEST_F(AudioSuiteOutputNodeTest, CopyDataFromCache_002, TestSize.Level0)
 HWTEST_F(AudioSuiteOutputNodeTest, CopyDataFromCache_003, TestSize.Level0)
 {
     AudioFormat format;
-    std::shared_ptr<AudiOutputNode> outputNode = std::make_shared<AudiOutputNode>(format);
+    std::shared_ptr<AudioOutputNode> outputNode = std::make_shared<AudioOutputNode>(format);
     EXPECT_NE(outputNode, nullptr);
 
     std::vector<uint8_t> cacheBuffer(CACHE_BUFFER_SIZE);
@@ -242,7 +242,7 @@ HWTEST_F(AudioSuiteOutputNodeTest, CopyDataFromCache_003, TestSize.Level0)
 HWTEST_F(AudioSuiteOutputNodeTest, CopyDataFromCache_004, TestSize.Level0)
 {
     AudioFormat format;
-    std::shared_ptr<AudiOutputNode> outputNode = std::make_shared<AudiOutputNode>(format);
+    std::shared_ptr<AudioOutputNode> outputNode = std::make_shared<AudioOutputNode>(format);
     EXPECT_NE(outputNode, nullptr);
 
     std::vector<uint8_t> cacheBuffer(CACHE_BUFFER_SIZE);
@@ -259,7 +259,7 @@ HWTEST_F(AudioSuiteOutputNodeTest, CopyDataFromCache_004, TestSize.Level0)
 HWTEST_F(AudioSuiteOutputNodeTest, FillRemainingAudioData_001, TestSize.Level0)
 {
     AudioFormat format;
-    std::shared_ptr<AudiOutputNode> outputNode = std::make_shared<AudiOutputNode>(format);
+    std::shared_ptr<AudioOutputNode> outputNode = std::make_shared<AudioOutputNode>(format);
     EXPECT_NE(outputNode, nullptr);
 
     std::vector<uint8_t> cacheBuffer(CACHE_BUFFER_SIZE);
@@ -278,7 +278,7 @@ HWTEST_F(AudioSuiteOutputNodeTest, FillRemainingAudioData_001, TestSize.Level0)
 HWTEST_F(AudioSuiteOutputNodeTest, FillRemainingAudioData_002, TestSize.Level0)
 {
     AudioFormat format;
-    std::shared_ptr<AudiOutputNode> outputNode = std::make_shared<AudiOutputNode>(format);
+    std::shared_ptr<AudioOutputNode> outputNode = std::make_shared<AudioOutputNode>(format);
     EXPECT_NE(outputNode, nullptr);
 
     uint8_t *audioData = new uint8_t[AUDIO_DATA_SIZE];
@@ -304,7 +304,7 @@ HWTEST_F(AudioSuiteOutputNodeTest, FillRemainingAudioData_002, TestSize.Level0)
 HWTEST_F(AudioSuiteOutputNodeTest, FillRemainingAudioData_003, TestSize.Level0)
 {
     AudioFormat format;
-    std::shared_ptr<AudiOutputNode> outputNode = std::make_shared<AudiOutputNode>(format);
+    std::shared_ptr<AudioOutputNode> outputNode = std::make_shared<AudioOutputNode>(format);
     EXPECT_NE(outputNode, nullptr);
 
     std::shared_ptr<AudioInputNode> inputNode = std::make_shared<AudioInputNode>(format);
@@ -328,7 +328,7 @@ HWTEST_F(AudioSuiteOutputNodeTest, FillRemainingAudioData_003, TestSize.Level0)
 HWTEST_F(AudioSuiteOutputNodeTest, FillRemainingAudioData_004, TestSize.Level0)
 {
     AudioFormat format;
-    std::shared_ptr<AudiOutputNode> outputNode = std::make_shared<AudiOutputNode>(format);
+    std::shared_ptr<AudioOutputNode> outputNode = std::make_shared<AudioOutputNode>(format);
     EXPECT_NE(outputNode, nullptr);
 
     std::shared_ptr<AudioInputNode> inputNode = std::make_shared<AudioInputNode>(format);
@@ -355,7 +355,7 @@ HWTEST_F(AudioSuiteOutputNodeTest, FillRemainingAudioData_004, TestSize.Level0)
 HWTEST_F(AudioSuiteOutputNodeTest, InstallTap_001, TestSize.Level0)
 {
     AudioFormat format;
-    std::shared_ptr<AudiOutputNode> outputNode = std::make_shared<AudiOutputNode>(format);
+    std::shared_ptr<AudioOutputNode> outputNode = std::make_shared<AudioOutputNode>(format);
     EXPECT_NE(outputNode, nullptr);
 
     AudioNodePortType portType = AUDIO_NODE_DEFAULT_OUTPORT_TYPE;
@@ -367,7 +367,7 @@ HWTEST_F(AudioSuiteOutputNodeTest, InstallTap_001, TestSize.Level0)
 HWTEST_F(AudioSuiteOutputNodeTest, RemoveTap_001, TestSize.Level0)
 {
     AudioFormat format;
-    std::shared_ptr<AudiOutputNode> outputNode = std::make_shared<AudiOutputNode>(format);
+    std::shared_ptr<AudioOutputNode> outputNode = std::make_shared<AudioOutputNode>(format);
     EXPECT_NE(outputNode, nullptr);
 
     AudioNodePortType portType = AUDIO_NODE_DEFAULT_OUTPORT_TYPE;

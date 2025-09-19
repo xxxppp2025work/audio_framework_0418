@@ -13,8 +13,8 @@
  * limitations under the License.
  */
 
-#ifndef AUDIO_SUITE_ANR_ALGO_INTERFACE_IMPL_H
-#define AUDIO_SUITE_ANR_ALGO_INTERFACE_IMPL_H
+#ifndef AUDIO_SUITE_NR_ALGO_INTERFACE_IMPL_H
+#define AUDIO_SUITE_NR_ALGO_INTERFACE_IMPL_H
 
 #include "audio_suite_algo_interface.h"
 

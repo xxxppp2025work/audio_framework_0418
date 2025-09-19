@@ -39,7 +39,10 @@ public:
 
     ~AudioSuiteRingBuffer()
     {
-        delete[] buffer_;
+        if (buffer_ == nullptr) {
+            delete[] buffer_;
+            buffer_ = nullptr;
+        }
     }
 
     // 禁止拷贝和赋值
@@ -67,7 +70,7 @@ public:
     }
     
 private:
-    uint8_t* buffer_;
+    uint8_t* buffer_ = nullptr;
     uint32_t capacity_;
     uint32_t head_;
     uint32_t tail_;
