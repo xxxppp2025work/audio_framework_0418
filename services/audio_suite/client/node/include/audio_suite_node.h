@@ -111,7 +111,7 @@ public:
         audioNodeInfo_ = audioNodeInfo;
     }
 
-    virtual void SetAudioNodeId(int32_t nodeId)
+    virtual void SetAudioNodeId(uint32_t nodeId)
     {
         audioNodeInfo_.nodeId = nodeId;
     }

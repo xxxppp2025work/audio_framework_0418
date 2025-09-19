@@ -42,6 +42,9 @@ HWTEST_F(AudioSuiteUtilsTest, SuiteManagerThread_001, TestSize.Level0)
 {
     AudioSuiteManagerThread thread;
     EXPECT_FALSE(thread.running_.load());
+    EXPECT_EQ(thread.m_audioSuiteManager, nullptr);
+    EXPECT_FALSE(thread.recvSignal_.load());
+    EXPECT_FALSE(thread.IsMsgProcessing());
 }
 
 }  // namespace

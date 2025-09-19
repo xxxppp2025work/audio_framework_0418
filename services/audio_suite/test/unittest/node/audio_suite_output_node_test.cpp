@@ -58,6 +58,8 @@ HWTEST_F(AudioSuiteOutputNodeTest, Connection_001, TestSize.Level0)
     EXPECT_NE(outputNode, nullptr);
 
     std::shared_ptr<AudioInputNode> inputNode = std::make_shared<AudioInputNode>(format);
+    EXPECT_NE(inputNode, nullptr);
+    inputNode->Init();
     AudioNodePortType type = AUDIO_NODE_DEFAULT_OUTPORT_TYPE;
     auto ret = outputNode->Connect(inputNode, type);
     EXPECT_EQ(ret, SUCCESS);
@@ -83,6 +85,8 @@ HWTEST_F(AudioSuiteOutputNodeTest, DoProcess_002, TestSize.Level0)
     EXPECT_NE(outputNode, nullptr);
 
     std::shared_ptr<AudioInputNode> inputNode = std::make_shared<AudioInputNode>(format);
+    EXPECT_NE(inputNode, nullptr);
+    inputNode->Init();
     AudioNodePortType type = AUDIO_NODE_DEFAULT_OUTPORT_TYPE;
     std::unique_ptr<AudioSuitePcmBuffer> data = std::make_unique<AudioSuitePcmBuffer>(48000, 2, AudioChannelLayout::CH_LAYOUT_STEREO);
     inputNode->GetOutputPort(type).get()->outputData_.push_back(data.get());
@@ -285,6 +289,8 @@ HWTEST_F(AudioSuiteOutputNodeTest, FillRemainingAudioData_002, TestSize.Level0)
     EXPECT_EQ(ret, ERROR);
 
     std::shared_ptr<AudioInputNode> inputNode = std::make_shared<AudioInputNode>(format);
+    EXPECT_NE(inputNode, nullptr);
+    inputNode->Init();
     std::unique_ptr<AudioSuitePcmBuffer> data = std::make_unique<AudioSuitePcmBuffer>(48000, 0, AudioChannelLayout::CH_LAYOUT_STEREO);
     AudioNodePortType type = AUDIO_NODE_DEFAULT_OUTPORT_TYPE;
     inputNode->GetOutputPort(type).get()->outputData_.push_back(data.get());
@@ -300,6 +306,8 @@ HWTEST_F(AudioSuiteOutputNodeTest, FillRemainingAudioData_003, TestSize.Level0)
     EXPECT_NE(outputNode, nullptr);
 
     std::shared_ptr<AudioInputNode> inputNode = std::make_shared<AudioInputNode>(format);
+    EXPECT_NE(inputNode, nullptr);
+    inputNode->Init();
     AudioNodePortType type = AUDIO_NODE_DEFAULT_OUTPORT_TYPE;
     std::unique_ptr<AudioSuitePcmBuffer> data = std::make_unique<AudioSuitePcmBuffer>(48000, 2, AudioChannelLayout::CH_LAYOUT_STEREO);
     inputNode->GetOutputPort(type).get()->outputData_.push_back(data.get());
@@ -321,6 +329,8 @@ HWTEST_F(AudioSuiteOutputNodeTest, FillRemainingAudioData_004, TestSize.Level0)
     EXPECT_NE(outputNode, nullptr);
 
     std::shared_ptr<AudioInputNode> inputNode = std::make_shared<AudioInputNode>(format);
+    EXPECT_NE(inputNode, nullptr);
+    inputNode->Init();
     AudioNodePortType type = AUDIO_NODE_DEFAULT_OUTPORT_TYPE;
     std::unique_ptr<AudioSuitePcmBuffer> data_1 = std::make_unique<AudioSuitePcmBuffer>(48000, 2, AudioChannelLayout::CH_LAYOUT_STEREO);
     inputNode->GetOutputPort(type).get()->outputData_.push_back(data_1.get());

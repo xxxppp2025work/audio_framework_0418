@@ -178,7 +178,7 @@ int32_t AudiOutputNode::CopyDataFromCache(uint8_t *audioData,
         size_t cachedSize = cacheBuffer_.size();
         memcpy_s(audioData, frameSize, cacheBuffer_.data(), cachedSize);
         AUDIO_INFO_LOG("Partially copied %{public}zu bytes from cache.", cacheBuffer_.size());
-        audioDataOffset = cachedSize;
+        audioDataOffset = static_cast<int32_t>(cachedSize);
         cacheBuffer_.clear();
         return SUCCESS;
     }
@@ -206,7 +206,7 @@ int32_t AudiOutputNode::FillRemainingAudioData(
     }
     size_t totalWritten = 0;
     size_t bytesSize = 0;
-    while (totalWritten < remainingBytes) {
+    while (totalWritten < static_cast<size_t>(remainingBytes)) {
         // 1. 获取新的音频数据
         if (DoProcess() == ERROR) {
             AUDIO_ERR_LOG("Failed to process audio data");
@@ -238,7 +238,7 @@ int32_t AudiOutputNode::FillRemainingAudioData(
                     " remain cacheBuffer size: %{public}zu DDDDDD", frameSize, cacheBuffer_.size());
                 return SUCCESS;
             }
-            if (bytesSize <= remainingBytes) {
+            if (bytesSize <= static_cast<size_t>(remainingBytes)) {
                 *finished = GetAudioNodeDataFinishedFlag();
                 AUDIO_INFO_LOG("Copying %{public}d remainingBytes to audioData success, cacheBuffer clear,"
                     " finished: %{public}d EEEEEEE", frameSize, *finished);

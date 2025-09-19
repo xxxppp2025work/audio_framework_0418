@@ -94,10 +94,7 @@ int32_t AudioSuiteManager::CreatePipeline(uint32_t &pipelineId)
     bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
         return isFinishCreatePipeline_;
     });
-    if (!stopWaiting) {
-        AUDIO_ERR_LOG("CreatePipeline timeout");
-        return ERROR;
-    }
+    CHECK_AND_RETURN_RET_LOG(stopWaiting, ERROR, "CreatePipeline timeout");
 
     AUDIO_INFO_LOG("CreatePipeline leave");
     pipelineId = engineCreatePipelineId_;
@@ -120,10 +117,7 @@ int32_t AudioSuiteManager::DestroyPipeline(uint32_t pipelineId)
     bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
         return isFinishDestoryPipeline_;
     });
-    if (!stopWaiting) {
-        AUDIO_ERR_LOG("DestroyPipeline timeout");
-        return ERROR;
-    }
+    CHECK_AND_RETURN_RET_LOG(stopWaiting, ERROR, "DestroyPipeline timeout");
 
     AUDIO_INFO_LOG("DestroyPipeline leave");
     return destoryPipelineResult_;
@@ -143,10 +137,7 @@ int32_t AudioSuiteManager::StartPipeline(uint32_t pipelineId)
     bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
         return isFinishStartPipeline_;
     });
-    if (!stopWaiting) {
-        AUDIO_ERR_LOG("StartPipeline timeout");
-        return ERROR;
-    }
+    CHECK_AND_RETURN_RET_LOG(stopWaiting, ERROR, "StartPipeline timeout");
 
     AUDIO_INFO_LOG("StartPipeline leave");
     return startPipelineResult_;
@@ -167,10 +158,7 @@ int32_t AudioSuiteManager::StopPipeline(uint32_t pipelineId)
     bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
         return isFinishStopPipeline_;
     });
-    if (!stopWaiting) {
-        AUDIO_ERR_LOG("StopPipeline timeout");
-        return ERROR;
-    }
+    CHECK_AND_RETURN_RET_LOG(stopWaiting, ERROR, "StopPipeline timeout");
 
     AUDIO_INFO_LOG("StartPipeline leave");
     return stopPipelineResult_;
@@ -192,10 +180,7 @@ int32_t AudioSuiteManager::GetPipelineState(uint32_t pipelineId, AudioSuitePipel
     bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
         return isFinishGetPipelineState_;  // will be true when got notified.
     });
-    if (!stopWaiting) {
-        AUDIO_ERR_LOG("GetPipelineState timeout");
-        return ERROR;
-    }
+    CHECK_AND_RETURN_RET_LOG(stopWaiting, ERROR, "GetPipelineState timeout");
 
     AUDIO_INFO_LOG("GetPipelineState leave");
     state = getPipelineState_;
@@ -215,10 +200,7 @@ uint32_t AudioSuiteManager::CreateNode(uint32_t pipelineId, AudioNodeBuilder &bu
     bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
         return isFinishCreateNode_;  // will be true when got notified.
     });
-    if (!stopWaiting) {
-        AUDIO_ERR_LOG("CreateNode timeout");
-        return INVALID_NODE_ID;
-    }
+    CHECK_AND_RETURN_RET_LOG(stopWaiting, INVALID_NODE_ID, "CreateNode timeout");
 
     AUDIO_INFO_LOG("CreateNode leave");
     uint32_t nodeId = engineCreateNodeId_;
@@ -240,10 +222,7 @@ int32_t AudioSuiteManager::DestroyNode(uint32_t nodeId)
     bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
         return isFinishDestroyNode_;
     });
-    if (!stopWaiting) {
-        AUDIO_ERR_LOG("DestroyNode timeout");
-        return ERROR;
-    }
+    CHECK_AND_RETURN_RET_LOG(stopWaiting, ERROR, "DestroyNode timeout");
 
     AUDIO_INFO_LOG("DestroyNode leave");
     return destroyNodeResult_;
@@ -263,10 +242,7 @@ int32_t AudioSuiteManager::EnableNode(uint32_t nodeId, AudioNodeEnable audioNoed
     bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
         return isFinishEnableNode_;
     });
-    if (!stopWaiting) {
-        AUDIO_ERR_LOG("EnableNode timeout");
-        return ERROR;
-    }
+    CHECK_AND_RETURN_RET_LOG(stopWaiting, ERROR, "EnableNode timeout");
 
     AUDIO_INFO_LOG("EnableNode leave");
     return enableNodeResult_;
@@ -288,10 +264,7 @@ int32_t AudioSuiteManager::GetNodeEnableStatus(uint32_t nodeId, AudioNodeEnable 
     bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
         return isFinishGetNodeEnable_;
     });
-    if (!stopWaiting) {
-        AUDIO_ERR_LOG("GetNodeEnableStatus timeout");
-        return ERROR;
-    }
+    CHECK_AND_RETURN_RET_LOG(stopWaiting, ERROR, "GetNodeEnableStatus timeout");
 
     AUDIO_INFO_LOG("GetNodeEnableStatus leave");
     nodeEnable = getNodeEnable_;
@@ -312,10 +285,7 @@ int32_t AudioSuiteManager::SetAudioFormat(uint32_t nodeId, AudioFormat audioForm
     bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
         return isFinishSetFormat_;
     });
-    if (!stopWaiting) {
-        AUDIO_ERR_LOG("SetAudioFormat timeout");
-        return ERROR;
-    }
+    CHECK_AND_RETURN_RET_LOG(stopWaiting, ERROR, "SetAudioFormat timeout");
 
     AUDIO_INFO_LOG("SetAudioFormat leave");
     return setFormatResult_;
@@ -335,10 +305,7 @@ int32_t AudioSuiteManager::SetOnWriteDataCallback(uint32_t nodeId,
     bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
         return isFinishSetWriteData_;
     });
-    if (!stopWaiting) {
-        AUDIO_ERR_LOG("SetWriteDataCallback timeout");
-        return ERROR;
-    }
+    CHECK_AND_RETURN_RET_LOG(stopWaiting, ERROR, "SetWriteDataCallback timeout");
 
     AUDIO_INFO_LOG("SetWriteDataCallback leave");
     return setWriteDataResult_;
@@ -359,10 +326,7 @@ int32_t AudioSuiteManager::ConnectNodes(uint32_t srcNodeId, uint32_t destNodeId,
     bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
         return isFinishConnectNodes_;
     });
-    if (!stopWaiting) {
-        AUDIO_ERR_LOG("ConnectNodes timeout");
-        return ERROR;
-    }
+    CHECK_AND_RETURN_RET_LOG(stopWaiting, ERROR, "ConnectNodes timeout");
 
     AUDIO_INFO_LOG("ConnectNodes leave");
     return connectNodesResult_;
@@ -382,10 +346,7 @@ int32_t AudioSuiteManager::DisConnectNodes(uint32_t srcNodeId, uint32_t destNode
     bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
         return isFinishDisConnectNodes_;
     });
-    if (!stopWaiting) {
-        AUDIO_ERR_LOG("DisConnectNodes timeout");
-        return ERROR;
-    }
+    CHECK_AND_RETURN_RET_LOG(stopWaiting, ERROR, "DisConnectNodes timeout");
 
     AUDIO_INFO_LOG("DisConnectNodes leave");
     return disConnectNodesResult_;
@@ -470,8 +431,7 @@ int32_t AudioSuiteManager::InstallTap(uint32_t nodeId, AudioNodePortType portTyp
     std::shared_ptr<SuiteNodeReadTapDataCallback> callback)
 {
     std::lock_guard<std::mutex> lock(lock_);
-    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST,
-        "InstallTap failed suite engine not inited");
+    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "InstallTap failed suite engine not inited");
 
     isFinisInstallTap_ = false;
     int32_t ret = suiteEngine_->InstallTap(nodeId, portType, callback);
@@ -481,10 +441,7 @@ int32_t AudioSuiteManager::InstallTap(uint32_t nodeId, AudioNodePortType portTyp
     bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
         return isFinisInstallTap_;
     });
-    if (!stopWaiting) {
-        AUDIO_ERR_LOG("InstallTap timeout");
-        return ERROR;
-    }
+    CHECK_AND_RETURN_RET_LOG(stopWaiting, ERROR, "InstallTap timeout");
 
     AUDIO_INFO_LOG("InstallTap leave");
     return installTapResult_;
@@ -493,8 +450,7 @@ int32_t AudioSuiteManager::InstallTap(uint32_t nodeId, AudioNodePortType portTyp
 int32_t AudioSuiteManager::RemoveTap(uint32_t nodeId, AudioNodePortType portType)
 {
     std::lock_guard<std::mutex> lock(lock_);
-    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST,
-        "RemoveTap failed suite engine not inited");
+    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_ENGINE_NOT_EXIST, "InstallTap failed suite engine not inited");
 
     isFinisRemoveTap_ = false;
     int32_t ret = suiteEngine_->RemoveTap(nodeId, portType);
@@ -504,10 +460,7 @@ int32_t AudioSuiteManager::RemoveTap(uint32_t nodeId, AudioNodePortType portType
     bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
         return isFinisRemoveTap_;
     });
-    if (!stopWaiting) {
-        AUDIO_ERR_LOG("RemoveTap timeout");
-        return ERROR;
-    }
+    CHECK_AND_RETURN_RET_LOG(stopWaiting, ERROR, "RemoveTap timeout");
 
     AUDIO_INFO_LOG("RemoveTap leave");
     return removeTapResult_;
@@ -527,10 +480,7 @@ int32_t AudioSuiteManager::RenderFrame(uint32_t pipelineId,
     bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
         return isFinisRenderFrame_;
     });
-    if (!stopWaiting) {
-        AUDIO_ERR_LOG("RenderFrame timeout");
-        return ERROR;
-    }
+    CHECK_AND_RETURN_RET_LOG(stopWaiting, ERROR, "RenderFrame timeout");
 
     AUDIO_INFO_LOG("RenderFrame leave");
     return renderFrameResult_;
