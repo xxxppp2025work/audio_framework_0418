@@ -220,7 +220,8 @@ HWTEST_F(AudioAdapterManagerExtUnitTest, SetOffloadVolume_003, TestSize.Level4)
     std::string deviceClass = "";
     std::string networkId = "";
     uint32_t sessionId = MIN_STREAMID + 1;
-    audioAdapterManager->SetOffloadSessionId(sessionId);
+    OffloadAdapter adapter = OFFLOAD_IN_PRIMARY;
+    audioAdapterManager->SetOffloadSessionId(sessionId, adapter);
     EXPECT_NO_THROW(
         audioAdapterManager->SetOffloadVolume(streamType, volumeDb, deviceClass, networkId);
     );
@@ -241,7 +242,8 @@ HWTEST_F(AudioAdapterManagerExtUnitTest, SetOffloadVolume_004, TestSize.Level4)
     std::string deviceClass = "";
     std::string networkId = "";
     uint32_t sessionId = 1;
-    audioAdapterManager->SetOffloadSessionId(sessionId);
+    OffloadAdapter adapter = OFFLOAD_IN_REMOTE;
+    audioAdapterManager->SetOffloadSessionId(sessionId, adapter);
     EXPECT_NO_THROW(
         audioAdapterManager->SetOffloadVolume(streamType, volumeDb, deviceClass, networkId);
     );
@@ -260,8 +262,9 @@ HWTEST_F(AudioAdapterManagerExtUnitTest, SetDoubleRingVolumeDb_002, TestSize.Lev
     audioAdapterManager->Init();
 
     uint32_t sessionId = MIN_STREAMID + 1;
-    audioAdapterManager->SetOffloadSessionId(sessionId);
-    audioAdapterManager->ResetOffloadSessionId();
+    OffloadAdapter adapter = OFFLOAD_IN_PRIMARY;
+    audioAdapterManager->SetOffloadSessionId(sessionId, adapter);
+    audioAdapterManager->ResetOffloadSessionId(adapter);
     audioAdapterManager->currentActiveDevice_.deviceType_ = DEVICE_TYPE_SPEAKER;
     AudioStreamType streamType = STREAM_RING;
     int32_t volumeLevel = 5;
