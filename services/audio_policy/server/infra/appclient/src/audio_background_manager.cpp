@@ -77,19 +77,19 @@ bool AudioBackgroundManager::IsAllowedPlayback(const int32_t &uid, const int32_t
     AUDIO_INFO_LOG("appStatesMap_ start pid: %{public}d with hasSession: %{public}d, isBack: %{public}d, "
         "hasBackgroundTask: %{public}d, isFreeze: %{public}d", pid, appState.hasSession, appState.isBack,
         appState.hasBackTask, appState.isFreeze);
-    if (appState.isBack && !appState.isSystem) {
-        bool mute = appState.hasBackTask ? false : (appState.isBinder ? true : false);
-        if (!appState.hasSession) {
-            // for media
-            HandleSessionStateChange(uid, pid);
-            // for others
-            streamCollector_.HandleStartStreamMuteState(uid, pid, mute, true);
-        } else {
-            streamCollector_.HandleStartStreamMuteState(uid, pid, mute, false);
-        }
-    } else {
+    if (!(appState.isBack && !appState.isSystem)) {
         streamCollector_.HandleStartStreamMuteState(uid, pid, false, false);
+        return true;
     }
+    bool mute = appState.hasBackTask ? false : (appState.isBinder ? true : false);
+    if (appState.hasSession) {
+        streamCollector_.HandleStartStreamMuteState(uid, pid, mute, false);
+        return true;
+    }
+    // for media
+    HandleSessionStateChange(uid, pid);
+    // for others
+    streamCollector_.HandleStartStreamMuteState(uid, pid, mute, true);
     return true;
 }
 
@@ -145,18 +145,18 @@ void AudioBackgroundManager::NotifyBackgroundTaskStateChange(const int32_t uid, 
         appState.isSystem = CheckoutSystemAppUtil::CheckoutSystemApp(uid);
         InsertIntoAppStatesMap(pid, uid, appState);
         WriteAppStateChangeSysEvent(pid, appStatesMap_[pid], true);
-    } else {
-        AppState &appState = appStatesMap_[pid];
-        CHECK_AND_RETURN(appState.hasBackTask != hasBackgroundTask);
-        appState.hasBackTask = hasBackgroundTask;
-        AUDIO_INFO_LOG("appStatesMap_ change pid: %{public}d with hasSession: %{public}d, isBack: %{public}d, "
-            "hasBackgroundTask: %{public}d, isFreeze: %{public}d", pid, appState.hasSession, appState.isBack,
-            appState.hasBackTask, appState.isFreeze);
-        if (appState.hasBackTask && !appState.isFreeze) {
-            streamCollector_.HandleBackTaskStateChange(uid, appState.hasSession);
-        }
-        WriteAppStateChangeSysEvent(pid, appStatesMap_[pid], true);
+        return;
+    } 
+    AppState &appState = appStatesMap_[pid];
+    CHECK_AND_RETURN(appState.hasBackTask != hasBackgroundTask);
+    appState.hasBackTask = hasBackgroundTask;
+    AUDIO_INFO_LOG("appStatesMap_ change pid: %{public}d with hasSession: %{public}d, isBack: %{public}d, "
+        "hasBackgroundTask: %{public}d, isFreeze: %{public}d", pid, appState.hasSession, appState.isBack,
+        appState.hasBackTask, appState.isFreeze);
+    if (appState.hasBackTask && !appState.isFreeze) {
+        streamCollector_.HandleBackTaskStateChange(uid, appState.hasSession);
     }
+    WriteAppStateChangeSysEvent(pid, appStatesMap_[pid], true);
 }
 
 int32_t AudioBackgroundManager::NotifySessionStateChange(const int32_t uid, const int32_t pid, const bool hasSession)
@@ -168,16 +168,16 @@ int32_t AudioBackgroundManager::NotifySessionStateChange(const int32_t uid, cons
         appState.isSystem = CheckoutSystemAppUtil::CheckoutSystemApp(uid);
         InsertIntoAppStatesMap(pid, uid, appState);
         WriteAppStateChangeSysEvent(pid, appStatesMap_[pid], true);
-    } else {
-        AppState &appState = appStatesMap_[pid];
-        CHECK_AND_RETURN_RET(appState.hasSession != hasSession, SUCCESS);
-        appState.hasSession = hasSession;
-        AUDIO_INFO_LOG("appStatesMap_ change pid: %{public}d with hasSession: %{public}d, isBack: %{public}d, "
-            "hasBackgroundTask: %{public}d, isFreeze: %{public}d", pid, appState.hasSession, appState.isBack,
-            appState.hasBackTask, appState.isFreeze);
-        HandleSessionStateChange(uid, pid);
-        WriteAppStateChangeSysEvent(pid, appStatesMap_[pid], true);
+        return SUCCESS;
     }
+    AppState &appState = appStatesMap_[pid];
+    CHECK_AND_RETURN_RET(appState.hasSession != hasSession, SUCCESS);
+    appState.hasSession = hasSession;
+    AUDIO_INFO_LOG("appStatesMap_ change pid: %{public}d with hasSession: %{public}d, isBack: %{public}d, "
+        "hasBackgroundTask: %{public}d, isFreeze: %{public}d", pid, appState.hasSession, appState.isBack,
+        appState.hasBackTask, appState.isFreeze);
+    HandleSessionStateChange(uid, pid);
+    WriteAppStateChangeSysEvent(pid, appStatesMap_[pid], true);
     return SUCCESS;
 }
 
@@ -327,5 +327,5 @@ bool AudioBackgroundManager::FindKeyInMap(int32_t pid)
 {
     return appStatesMap_.find(pid) != appStatesMap_.end();
 }
-}
-}
+}// namespace AudioStandard
+}// namespace OHOS
