@@ -298,6 +298,7 @@ int main()
     wavIn.ReadFromFile(INPUT_PATH);
     wavIn.PrintHeaderInfo();
     wavOut.SetHeader(wavIn.GetHeader());
+    wavOut.SetChannels(DEFAULT_CHANNEL_COUNT_OUT);
     std::vector<uint8_t *> tmpin;
     std::vector<uint8_t *> tmpout;
     while (wavIn.HasMoreFrames()) {
@@ -314,11 +315,7 @@ int main()
         tmpout.emplace_back(reinterpret_cast<uint8_t *>(outBuffer.data()));
         tmpout.emplace_back(reinterpret_cast<uint8_t *>(humanSoundBuffer.data()));
         tmpout.emplace_back(reinterpret_cast<uint8_t *>(bkgSoundBuffer.data()));
-        int32_t ret = aissAlgoImpl->Apply(tmpin, tmpout);
-        if (ret != SUCCESS) {
-            printf("Apply aissAlgo failed");
-            return -1;
-        }
+        aissAlgoImpl->Apply(tmpin, tmpout);
         wavOut.WriteFrame(outBuffer);
         wavOutHumanSound.WriteFrame(humanSoundBuffer);
         wavOutBkgSound.WriteFrame(bkgSoundBuffer);
@@ -326,6 +323,5 @@ int main()
     wavOut.WriteToFile(OUT_PATH);
     wavOut.PrintHeaderInfo();
     aissAlgoImpl->Deinit();
-    printf("Audio aiss process completed");
     return 0;
 }
