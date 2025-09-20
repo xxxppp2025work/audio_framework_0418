@@ -222,7 +222,7 @@ AudioSuitePcmBuffer* AudioSuiteAissNode::SignalProcess(const std::vector<AudioSu
     }
     tmpInput_ = preProcess(*inputs[0]);
     tmpin_.clear();
-    tmpout_clear();
+    tmpout_.clear();
     tmpin_.emplace_back(reinterpret_cast<uint8_t *>(tmpInput_.GetPcmDataBuffer()));
     tmpout_.emplace_back(reinterpret_cast<uint8_t *>(tmpOutput_.GetPcmDataBuffer()));
     tmpout_.emplace_back(reinterpret_cast<uint8_t *>(tmpHumanSoundOutput_.GetPcmDataBuffer()));

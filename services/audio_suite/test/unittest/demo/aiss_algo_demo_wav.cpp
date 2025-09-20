@@ -100,7 +100,7 @@ public:
         }
 
         // 计算数据大小并读取音频数据
-        audioDta.resize(header.subchunk2Size);
+        audioData.resize(header.subchunk2Size);
         file.read(reinterpret_cast<char*>(audioData.data()), header.subchunk2Size);
 
         file.close();
@@ -117,7 +117,7 @@ public:
         }
 
         // 更新文件头中的大小信息
-        header.subchunk2Size = static_cast<uint32_t>(audioDta.size());
+        header.subchunk2Size = static_cast<uint32_t>(audioData.size());
         header.chunkSize = 36 + header.subchunk2Size;
 
         // 写入文件头
@@ -186,7 +186,7 @@ public:
             return;
         }
         if (frame.size() != frameSize) {
-            printf("帧大小不匹配，预期大小:%d,实际打下:%d\n", frameSize, frame.size());
+            printf("帧大小不匹配，预期大小:%zu,实际打下:%lu\n", frameSize, frame.size());
             return;
         }
 
@@ -194,22 +194,27 @@ public:
         audioData.insert(audioData.end(), frame.begin(), frame.end());
     }
 
-    // 获取 WAV 头文件
+    // 获取 WAV 文件头
     const WavHeader& getHeader() const {
         return header;
     }
 
-    // 设置 WAV 头文件
+    // 设置 WAV 文件头
     void setHeader(const WavHeader& newHeader) {
         if (!isValidWavHeader(newHeader)) {
-            printf("无效的 WAV 头文件\n");
+            printf("无效的 WAV 文件头\n");
             return;
         }
         header = newHeader;
     }
 
     // 获取音频数据
-    void setAudioData(cosnt std::vector<uint8_t>& newData) {
+    const std::vector<uint8_t>& getAudioData() const {
+        return audioData;
+    }
+
+    // 设置音频数据
+    void setAudioData(const std::vector<uint8_t>& newData) {
         audioData = newData;
         currentFrame = 0; // 重置帧位置
     }
@@ -233,8 +238,8 @@ public:
         printf("每样本位数: %d 位\n", header.bitsPerSample);
         printf("数据标识: %s\n", std::string(header.data, 4).c_str());
         printf("数据大小: %d 字节\n", header.subchunk2Size);
-        printf("每帧大小: %d 字节\n", getFrameSize());
-        printf("总帧数: %d\n", getTotalFrames());
+        printf("每帧大小: %zu 字节\n", getFrameSize());
+        printf("总帧数: %zu\n", getTotalFrames());
     }
 
 private:
@@ -274,7 +279,7 @@ int main()
     wavOutHumanSound.setHeader(wavIn.getHeader());
     wavOutBkgSound.setHeader(wavIn.getHeader());
     wavOut.setChannels(DEFAULT_CHANNELS_OUT);
-    wavIn.resetFramePosition;
+    wavIn.resetFramePosition();
 
     std::vector<uint8_t *> tmpin;
     std::vector<uint8_t *> tmpout;
@@ -302,11 +307,11 @@ int main()
         wavOutBkgSound.writeFrame(bkgSoundBuffer);
     }
     wavOut.writeToFile(outputPath);
-    wavOut.printHeaderInfo;
+    wavOut.printHeaderInfo();
     wavOutHumanSound.writeToFile(humanSoundPath);
-    wavOutHumanSound.printHeaderInfo;
+    wavOutHumanSound.printHeaderInfo();
     wavOutBkgSound.writeToFile(bkgSoundPath);
-    wavOutBkgSound.printHeaderInfo;
+    wavOutBkgSound.printHeaderInfo();
     aissAlgoImpl->Deinit();
     printf("Audio aiss process completed");
     return 0;
