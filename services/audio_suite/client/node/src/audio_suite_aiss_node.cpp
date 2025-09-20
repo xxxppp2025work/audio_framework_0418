@@ -63,6 +63,12 @@ int32_t AudioSuiteAissNode::DoProcess()
         AUDIO_ERR_LOG("node type = %{public}d inputstream is null!", GetNodeType());
         return ERR_INVALID_PARAM;
     }
+    if (!outputStream_) {
+        outputStream_ = std::make_shared<OutputPort<AudioSuitePcmBuffer*>>(GetSharedInstance());
+    }
+    if (!bkgOutputStream_) {
+        bkgOutputStream_ = std::make_shared<OutputPort<AudioSuitePcmBuffer*>>(GetSharedInstance());
+    }
     AudioSuitePcmBuffer* tempOut = nullptr;
     std::vector<AudioSuitePcmBuffer*>& preOutputs = ReadProcessNodePreOutputData();
     if ((GetNodeEnableStatus() == NODE_ENABLE) && !preOutputs.empty()) {
@@ -259,7 +265,7 @@ void AudioSuiteAissNode::HandleTapCallback(AudioSuitePcmBuffer* pcmBuffer)
     AUDIO_INFO_LOG("AudioSuiteAissNode HandleTapCallback success");
 }
 
-AudioSuitePcmBuffer AudioSuiteAissNode::preProcess(AudioSuitePcmBuffer input)
+AudioSuitePcmBuffer AudioSuiteAissNode::preProcess(const AudioSuitePcmBuffer& input)
 {
     AudioSuitePcmBuffer temp = input;
     if (input.GetChannelCount() != DEFAULT_CHANNEL_COUNT) {
@@ -272,7 +278,7 @@ AudioSuitePcmBuffer AudioSuiteAissNode::preProcess(AudioSuitePcmBuffer input)
     return temp;
 }
  
-AudioSuitePcmBuffer AudioSuiteAissNode::afterProcess(AudioSuitePcmBuffer input)
+AudioSuitePcmBuffer AudioSuiteAissNode::afterProcess(const AudioSuitePcmBuffer& input)
 {
     AudioSuitePcmBuffer temp = input;
     if (input.GetChannelCount() != audioFormat_.audioChannelInfo.numChannels) {

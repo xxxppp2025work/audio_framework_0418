@@ -44,8 +44,8 @@ protected:
     void HandleTapCallback(AudioSuitePcmBuffer* pcmBuffer) override;
     std::shared_ptr<OutputPort<AudioSuitePcmBuffer*>> bkgOutputStream_{ nullptr };
 private:
-    AudioSuitePcmBuffer preProcess(AudioSuitePcmBuffer input);
-    AudioSuitePcmBuffer afterProcess(AudioSuitePcmBuffer input);
+    AudioSuitePcmBuffer preProcess(const AudioSuitePcmBuffer& input);
+    AudioSuitePcmBuffer afterProcess(const AudioSuitePcmBuffer& input);
     AudioSuitePcmBuffer rateConvert(AudioSuitePcmBuffer input,
         uint32_t sampleRate, uint32_t channelCount);
     AudioSuitePcmBuffer channelConvert(AudioSuitePcmBuffer input,
