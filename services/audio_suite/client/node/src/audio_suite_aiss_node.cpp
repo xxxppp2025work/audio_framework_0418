@@ -265,7 +265,7 @@ void AudioSuiteAissNode::HandleTapCallback(AudioSuitePcmBuffer* pcmBuffer)
     AUDIO_INFO_LOG("AudioSuiteAissNode HandleTapCallback success");
 }
 
-AudioSuitePcmBuffer AudioSuiteAissNode::preProcess(const AudioSuitePcmBuffer& input)
+AudioSuitePcmBuffer AudioSuiteAissNode::preProcess(AudioSuitePcmBuffer& input)
 {
     AudioSuitePcmBuffer temp = input;
     if (input.GetChannelCount() != DEFAULT_CHANNEL_COUNT) {
@@ -278,7 +278,7 @@ AudioSuitePcmBuffer AudioSuiteAissNode::preProcess(const AudioSuitePcmBuffer& in
     return temp;
 }
  
-AudioSuitePcmBuffer AudioSuiteAissNode::afterProcess(const AudioSuitePcmBuffer& input)
+AudioSuitePcmBuffer AudioSuiteAissNode::afterProcess(AudioSuitePcmBuffer& input)
 {
     AudioSuitePcmBuffer temp = input;
     if (input.GetChannelCount() != audioFormat_.audioChannelInfo.numChannels) {
