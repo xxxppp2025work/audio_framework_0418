@@ -137,8 +137,8 @@ int32_t AudioSuiteAissAlgoInterfaceImpl::Apply(std::vector<uint8_t*>& v1, std::v
             return ERROR;
         }
     }
-    inAudioBuffer_.raw = (void *)(v1[0]);
-    outAudioBuffer_.raw = (void *)(v2[0]);
+    inAudioBuffer_.raw = reinterpret_cast<void *>(v1[0]);
+    outAudioBuffer_.raw = reinterpret_cast<void *>(v2[0]);
     if (algoHandle_ == nullptr) {
         AUDIO_ERR_LOG("algoHandle_ is nullptr");
         return ERROR;
@@ -235,6 +235,9 @@ int32_t AudioSuiteAissAlgoInterfaceImpl::InitAudioEffectParam()
     AudioEffectTransInfo replyInfo = {sizeof(int32_t), &replyData};
     std::vector<uint8_t> paramBuffer(sizeof(AudioEffectParam) + MAX_PARAM_INDEX * sizeof(int32_t));
     AudioEffectParam *effectParam = reinterpret_cast<AudioEffectParam*>(paramBuffer.data());
+    if (!effectParam) {
+        return ERROR;
+    }
     effectParam->status = 0;
     effectParam->paramSize = sizeof(int32_t);
     effectParam->valueSize = 0;
@@ -281,6 +284,10 @@ int32_t AudioSuiteAissAlgoInterfaceImpl::InitAudioEffectProperty()
 void AudioSuiteAissAlgoInterfaceImpl::SeparateChannels(const int32_t &frameLength, float *input,
     float *humanOutput, float *bkgOutput)
 {
+    if (!input || !humanOutput || !bkgOutput) {
+        AUDIO_ERR_LOG("AudioSuiteAissAlgoInterfaceImpl SeparateChannels input param pointer is nullptr");
+        return;
+    }
     for (int32_t j = 0; j < frameLength; ++j) {
         humanOutput[j * CHANNEL_2] = UnifyFloatValue(input[CHANNEL_4 * j]);
         humanOutput[j * CHANNEL_2 + CHANNEL_1] =  UnifyFloatValue(input[CHANNEL_4 * j + CHANNEL_1]);
