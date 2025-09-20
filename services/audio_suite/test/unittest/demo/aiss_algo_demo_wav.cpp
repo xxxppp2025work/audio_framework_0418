@@ -27,10 +27,10 @@
 #include "audio_suite_algo_interface.h"
 
 namespace {
-    const std::string g_inputPath = "./qianqianquege.wav";
-    const std::string g_outputPath = "./qianqianquege_aiss_output.wav";
-    const std::string g_humanPath = "./qianqianquege_aiss_humanSound.wav";
-    const std::string g_bkgPath = "./qianqianquege_aiss_bkgSound.wav";
+    const std::string INPUT_PATH = "./qianqianquege.wav";
+    const std::string OUT_PATH = "./qianqianquege_aiss_output.wav";
+    const std::string HUMAN_PATH = "./qianqianquege_aiss_humanSound.wav";
+    const std::string BKG_PATH = "./qianqianquege_aiss_bkgSound.wav";
     constexpr uint32_t FRAME_LEN_MS = 20;
     constexpr uint32_t DEFAULT_SAMPLING_RATE = 48000;
     constexpr uint32_t DEFAULT_CHANNELS_IN = 2;
@@ -74,7 +74,8 @@ struct WavHeader {
 class WavFile {
 public:
     // 构造函数
-    WavFile() : currentFrame(0) {
+    WavFile() : currentFrame(0)
+    {
         // 初始化头部为默认值
         std::fill(reinterpret_cast<char*>(&header), reinterpret_cast<char*>(&header) + sizeof(header), 0);
         std::memcpy_s(header.riff, sizeof(header.riff), "RIFF", NUM_FOUR);
@@ -137,7 +138,8 @@ public:
     }
 
     // 获取每帧的字节数(默认20ms)
-    size_t GetFrameSize() const {
+    size_t GetFrameSize() const
+    {
         // 20ms * sampleRate / 1000 * numChannels * (bitsPerSample / 8)
         size_t samplesPerFrame = static_cast<size_t>(std::round(header.sampleRate * 0.02));
         return samplesPerFrame * header.numChannels * (header.bitsPerSample / NUM_EIGHT);
@@ -147,8 +149,7 @@ public:
     size_t GetTotalFrames() const
     {
         size_t frameSize = GetFrameSize();
-        if (frameSize == 0)
-        {
+        if (frameSize == 0) {
             return 0;
         }
         return (audioData.size() + frameSize - 1) / frameSize; // 向上取整
@@ -179,7 +180,8 @@ public:
     }
 
     // 检查是否还有更多帧可读
-    bool HasMoreFrames() const {
+    bool HasMoreFrames() const
+    {
         return currentFrame < GetTotalFrames();
     }
 
@@ -276,16 +278,8 @@ private:
 
 int main()
 {
-    std::shared_ptr<AudioSuiteAlgoInterface> aissAlgoImpl(
-        AudioSuiteAlgoInterface::CreateAlgoInterface(AlgoType::AUDIO_NODE_TYPE_AUDIO_SEPARATION),
-            [](AudioSuiteAlgoInterface* ptr)
-            {
-                if (ptr)
-                {
-                    ptr->Deinit();
-                    delete ptr;
-                }
-            });
+    std::shared_ptr<AudioSuiteAlgoInterface> aissAlgoImpl =
+        AudioSuiteAlgoInterface::CreateAlgoInterface(AlgoType::AUDIO_NODE_TYPE_AUDIO_SEPARATION);
     int32_t retValue = aissAlgoImpl->Init();
     if (retValue != SUCCESS) {
         printf("InitAlgorithm failed, retValue: %d", retValue);
@@ -301,16 +295,9 @@ int main()
     std::vector<uint8_t> bkgSoundBuffer(byteSizePerFrameIn);
     WavFile wavIn;
     WavFile wavOut;
-    WavFile wavOutHumanSound;
-    WavFile wavOutBkgSound;
-    wavIn.ReadFromFile(g_inputPath);
+    wavIn.ReadFromFile(INPUT_PATH);
     wavIn.PrintHeaderInfo();
     wavOut.SetHeader(wavIn.GetHeader());
-    wavOutHumanSound.SetHeader(wavIn.GetHeader());
-    wavOutBkgSound.SetHeader(wavIn.GetHeader());
-    wavOut.SetChannels(DEFAULT_CHANNELS_OUT);
-    wavIn.ResetFramePosition();
-
     std::vector<uint8_t *> tmpin;
     std::vector<uint8_t *> tmpout;
     while (wavIn.HasMoreFrames()) {
@@ -336,12 +323,8 @@ int main()
         wavOutHumanSound.WriteFrame(humanSoundBuffer);
         wavOutBkgSound.WriteFrame(bkgSoundBuffer);
     }
-    wavOut.WriteToFile(g_outputPath);
+    wavOut.WriteToFile(OUT_PATH);
     wavOut.PrintHeaderInfo();
-    wavOutHumanSound.WriteToFile(g_humanPath);
-    wavOutHumanSound.PrintHeaderInfo();
-    wavOutBkgSound.WriteToFile(g_bkgPath);
-    wavOutBkgSound.PrintHeaderInfo();
     aissAlgoImpl->Deinit();
     printf("Audio aiss process completed");
     return 0;

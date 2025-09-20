@@ -32,8 +32,7 @@ using namespace AudioStandard;
 using namespace AudioSuite;
 using namespace testing::ext;
 
-class AudioSuiteAissAlgoInterfaceImplTest : public testing::Test
-{
+class AudioSuiteAissAlgoInterfaceImplTest : public testing::Test {
 public:
     void SetUp()
     {
@@ -43,10 +42,10 @@ public:
     };
 };
 namespace {
-    const std::string inputPath = "./AISSInput.pcm";
-    const std::string outputPath = "./output.pcm";
-    const std::string humanSoundPath = "./humanSound.pcm";
-    const std::string bkgSoundPath = "./bkgSound.pcm";
+    const std::string INPUT_PATH = "./AISSInput.pcm";
+    const std::string OUTPUT_PATH = "./output.pcm";
+    const std::string HUMAN_PATH = "./humanSound.pcm";
+    const std::string BKG_PATH = "./bkgSound.pcm";
     constexpr uint32_t FRAME_LEN_MS = 20;
     constexpr uint32_t DEFAULT_SAMPLING_RATE = 48000;
     constexpr uint32_t DEFAULT_CHANNELS_IN = 2;
@@ -56,7 +55,7 @@ namespace {
 
     HWTEST_F(AudioSuiteAissAlgoInterfaceImplTest, CheckFilePathTest, TestSize.Level0)
     {
-        std::string path = inputPath;
+        std::string path = INPUT_PATH;
         AudioSuiteAissAlgoInterfaceImpl impl;
         ASSERT_EQ(impl.CheckFilePath(path), SUCCESS);
         path = "./errorPath";
@@ -96,9 +95,9 @@ namespace {
             1000 * DEFAULT_CHANNELS_IN * BYTES_PER_SAMPLE;
         const uint32_t byteSizePerFrameOut = DEFAULT_SAMPLING_RATE * FRAME_LEN_MS /
             1000 * DEFAULT_CHANNELS_OUT * BYTES_PER_SAMPLE;
-        std::ifstream inputFile(inputPath, std::ios::binary | std::ios::ate);
+        std::ifstream inputFile(INPUT_PATH, std::ios::binary | std::ios::ate);
         ASSERT_TRUE(inputFile.is_open());
-        std::ofStream outputFile(outputPath, std::ios::binary);
+        std::ofStream outputFile(OUTPUT_PATH, std::ios::binary);
         while (true) {
             AudioSuitePcmBuffer *inputBuffer = new AudioSuitePcmBuffer(DEFAULT_SAMPLING_RATE,
                 DEFAULT_CHANNELS_IN, LAY_OUT);
@@ -136,6 +135,6 @@ namespace {
         inputFile.close();
         outputFile.close();
         ASSERT_EQ(impl.Deinit(), SUCCESS);
-        std::remove(outputPath.c_str());
+        std::remove(OUTPUT_PATH.c_str());
     }
 }

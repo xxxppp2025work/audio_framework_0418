@@ -55,11 +55,8 @@ bool AudioSuiteAissNode::Reset()
 
 int32_t AudioSuiteAissNode::DoProcess()
 {
-    if (GetAudioNodeDataFinishedFlag()) {
-        AUDIO_INFO_LOG("AudioSuiteProcessNode::DoProcess:"
-            "Current node type = %{public}d does not have more data to process.", GetNodeType());
-        return SUCCESS;
-    }
+    CHECK_AND_RETURN_RET_LOG(GetAudioNodeDataFinishedFlag() != true, SUCCESS, "AudioSuiteProcessNode"
+        "DoProcess:Current node type = %{public}d does not have more data to process.", GetNodeType());
     CHECK_AND_RETURN_RET_LOG(Init() == SUCCESS, ERROR, "AudioSuiteAissNode init failed");
     CHECK_AND_RETURN_RET_LOG(inputStream_ != nullptr, ERR_INVALID_PARAM,
         "node type = %{public}d inputstream is null!", GetNodeType());
