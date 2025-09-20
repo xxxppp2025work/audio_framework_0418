@@ -175,6 +175,8 @@ void *BluetoothDeviceManager::CreateRender(const std::string &adapterName, void 
     std::lock_guard<std::mutex> lock(wrapper->renderMtx_);
     hdiRenderId = GetHdiRenderId(adapterName);
     wrapper->renders_[hdiRenderId] = render;
+
+    
     return render;
 }
 

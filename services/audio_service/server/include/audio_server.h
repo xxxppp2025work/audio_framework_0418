@@ -417,6 +417,9 @@ private:
 
     std::mutex audioDataTransferMutex_;
     std::map<int32_t, std::shared_ptr<DataTransferStateChangeCallbackInner>> audioDataTransferCbMap_;
+
+    // store a2dp params when btsink has not been created yet, and set when btsink created;
+    std::unordered_map<AudioParamKey, std::string> a2dpAudioParameter_{};
 };
 
 class DataTransferStateChangeCallbackInnerImpl : public DataTransferStateChangeCallbackInner {

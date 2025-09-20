@@ -856,7 +856,11 @@ void AudioServer::SetA2dpAudioParameter(const std::string &renderValue)
     auto parmKey = AudioParamKey::A2DP_SUSPEND_STATE;
 
     std::shared_ptr<IAudioRenderSink> btSink = GetSinkByProp(HDI_ID_TYPE_BLUETOOTH);
-    CHECK_AND_RETURN_LOG(btSink != nullptr, "has no valid sink");
+    if (btSink == nullptr) {
+        AUDIO_WARNING_LOG("has no valid sink, store a2dp parameters");
+        a2dpAudioParameter_[parmKey] = renderValue;
+        return;
+    }
     btSink->SetAudioParameter(parmKey, "", renderValue);
 
     if (AudioService::GetInstance()->HasBluetoothEndpoint()) {
@@ -1831,6 +1835,11 @@ sptr<IRemoteObject> AudioServer::CreateAudioStream(const AudioProcessConfig &con
             }
             AUDIO_ERR_LOG("GetIpcStream failed.");
             return nullptr;
+        }
+        if (!a2dpAudioParameter_.empty() && a2dpAudioParameter_[AudioParamKey::A2DP_SUSPEND_STATE] != "") {
+            SetA2dpAudioParameter(a2dpAudioParameter_[AudioParamKey::A2DP_SUSPEND_STATE]);
+            a2dpAudioParameter_.erase(AudioParamKey::A2DP_SUSPEND_STATE);
+            AUDIO_INFO_LOG("Set btsink cache param success");
         }
         AudioService::GetInstance()->SetIncMaxRendererStreamCnt(config.audioMode);
         sptr<IRemoteObject> remoteObject= ipcStream->AsObject();
