@@ -49,6 +49,7 @@
 #include "audio_stream_id_allocator.h"
 #include "i_hpae_soft_link.h"
 #include "audio_injector_policy.h"
+#include "client_type_manager.h"
 namespace OHOS {
 namespace AudioStandard {
 enum OffloadType {
