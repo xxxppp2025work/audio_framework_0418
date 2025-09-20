@@ -34,13 +34,10 @@ using namespace testing;
 
 namespace {
 
-class AudioSuiteEngineManagerUnitTest : public testing::Test
-{
+class AudioSuiteEngineManagerUnitTest : public testing::Test {
 public:
-    void SetUp()
-    {};
-    void TearDown()
-    {};
+    void SetUp() {};
+    void TearDown() {};
 };
 
 class MockAudioSuiteManagerCallback : public AudioSuiteManagerCallback {
