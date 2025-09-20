@@ -40,7 +40,7 @@ public:
         impl = nullptr;
     }
     std::shared_ptr<AudioSuiteAissNode> impl = nullptr;
-}
+};
 
 namespace {
     HWTEST_F(AudioSuiteAissNodeTest, InitTest, TestSize.Level0) {
