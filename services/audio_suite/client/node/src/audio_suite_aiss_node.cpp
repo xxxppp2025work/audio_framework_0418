@@ -24,7 +24,7 @@ constexpr uint16_t DEFAULT_BIT_PER_SAMPLE = 32;
 
 AudioSuiteAissNode::AudioSuiteAissNode(AudioNodeType nodeType, AudioFormat audioFormat)
     : AudioSuiteProcessNode(nodeType, audioFormat), audioFormat_(audioFormat),
-    tmpInput_(audioFormat_.rate, STEREO, audioFormat_.audioChannelInfo.channelLayout),
+    tmpInput_(audioFormat_.rate, DEFAULT_CHANNEL_COUNT, audioFormat_.audioChannelInfo.channelLayout),
     tmpOutput_(audioFormat_.rate, 4, audioFormat_.audioChannelInfo.channelLayout),
     tmpHumanSoundOutput_(audioFormat_.rate, audioFormat_.audioChannelInfo.numChannels, audioFormat_.audioChannelInfo.channelLayout),
     tmpBkgSoundOutput_(audioFormat_.rate, audioFormat_.audioChannelInfo.numChannels, audioFormat_.audioChannelInfo.channelLayout)
