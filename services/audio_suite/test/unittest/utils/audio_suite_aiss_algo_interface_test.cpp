@@ -32,12 +32,15 @@ using namespace AudioStandard;
 using namespace AudioSuite;
 using namespace testing::ext;
 
-class AudioSuiteAissAlgoInterfaceImplTest : public testing::Test {
+class AudioSuiteAissAlgoInterfaceImplTest : public testing::Test
+{
 public:
-    void SetUp() {
-    }
-    void TearDown() {
-    }
+    void SetUp()
+    {
+    };
+    void TearDown()
+    {
+    };
 };
 namespace {
     const std::string inputPath = "./AISSInput.pcm";
@@ -51,7 +54,8 @@ namespace {
     constexpr uint32_t BYTES_PER_SAMPLE = 4;
     const AudioChannelLayout LAY_OUT = CH_LAYOUT_STEREO;
 
-    HWTEST_F(AudioSuiteAissAlgoInterfaceImplTest, CheckFilePathTest, TestSize.Level0) {
+    HWTEST_F(AudioSuiteAissAlgoInterfaceImplTest, CheckFilePathTest, TestSize.Level0)
+    {
         std::string path = inputPath;
         AudioSuiteAissAlgoInterfaceImpl impl;
         ASSERT_EQ(impl.CheckFilePath(path), SUCCESS);
@@ -59,7 +63,8 @@ namespace {
         ASSERT_EQ(impl.CheckFilePath(path), ERROR);
     }
 
-    HWTEST_F(AudioSuiteAissAlgoInterfaceImplTest, SeparateChannelsTest, TestSize.Level0) {
+    HWTEST_F(AudioSuiteAissAlgoInterfaceImplTest, SeparateChannelsTest, TestSize.Level0)
+    {
         const int frameLength = 2;
         float input[8] = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8};
         float humanOut[4];
@@ -76,25 +81,33 @@ namespace {
         EXPECT_FLOAT_EQ(bkgOut[3], 0.8);
     }
 
-    HWTEST_F(AudioSuiteAissAlgoInterfaceImplTest, InitDeinitTest, TestSize.Level0) {
+    HWTEST_F(AudioSuiteAissAlgoInterfaceImplTest, InitDeinitTest, TestSize.Level0)
+    {
         AudioSuiteAissAlgoInterfaceImpl impl;
         ASSERT_EQ(impl.Init(), SUCCESS);
         ASSERT_EQ(impl.Deinit(), SUCCESS);
     }
 
-    HWTEST_F(AudioSuiteAissAlgoInterfaceImplTest, ApplyProcessTest, TestSize.Level0) {
+    HWTEST_F(AudioSuiteAissAlgoInterfaceImplTest, ApplyProcessTest, TestSize.Level0)
+    {
         AudioSuiteAissAlgoInterfaceImpl impl;
         ASSERT_EQ(impl.Init(), SUCCESS);
-        const uint32_t byteSizePerFrameIn = DEFAULT_SAMPLING_RATE * FRAME_LEN_MS / 1000 * DEFAULT_CHANNELS_IN * BYTES_PER_SAMPLE;
-        const uint32_t byteSizePerFrameOut = DEFAULT_SAMPLING_RATE * FRAME_LEN_MS / 1000 * DEFAULT_CHANNELS_OUT * BYTES_PER_SAMPLE;
+        const uint32_t byteSizePerFrameIn = DEFAULT_SAMPLING_RATE * FRAME_LEN_MS /
+            1000 * DEFAULT_CHANNELS_IN * BYTES_PER_SAMPLE;
+        const uint32_t byteSizePerFrameOut = DEFAULT_SAMPLING_RATE * FRAME_LEN_MS /
+            1000 * DEFAULT_CHANNELS_OUT * BYTES_PER_SAMPLE;
         std::ifstream inputFile(inputPath, std::ios::binary | std::ios::ate);
         ASSERT_TRUE(inputFile.is_open());
         std::ofStream outputFile(outputPath, std::ios::binary);
         while (true) {
-            AudioSuitePcmBuffer *inputBuffer = new AudioSuitePcmBuffer(DEFAULT_SAMPLING_RATE, DEFAULT_CHANNELS_IN, LAY_OUT);
-            AudioSuitePcmBuffer *outputBuffer = new AudioSuitePcmBuffer(DEFAULT_SAMPLING_RATE, DEFAULT_CHANNELS_OUT, LAY_OUT);
-            AudioSuitePcmBuffer *humanBuffer = new AudioSuitePcmBuffer(DEFAULT_SAMPLING_RATE, DEFAULT_CHANNELS_IN, LAY_OUT);
-            AudioSuitePcmBuffer *bkgBuffer = new AudioSuitePcmBuffer(DEFAULT_SAMPLING_RATE, DEFAULT_CHANNELS_IN, LAY_OUT);
+            AudioSuitePcmBuffer *inputBuffer = new AudioSuitePcmBuffer(DEFAULT_SAMPLING_RATE,
+                DEFAULT_CHANNELS_IN, LAY_OUT);
+            AudioSuitePcmBuffer *outputBuffer = new AudioSuitePcmBuffer(DEFAULT_SAMPLING_RATE,
+                DEFAULT_CHANNELS_OUT, LAY_OUT);
+            AudioSuitePcmBuffer *humanBuffer = new AudioSuitePcmBuffer(DEFAULT_SAMPLING_RATE,
+                DEFAULT_CHANNELS_IN, LAY_OUT);
+            AudioSuitePcmBuffer *bkgBuffer = new AudioSuitePcmBuffer(DEFAULT_SAMPLING_RATE,
+                DEFAULT_CHANNELS_IN, LAY_OUT);
             inputBuffer->ResizePcmBuffer(DEFAULT_SAMPLING_RATE, DEFAULT_CHANNELS_IN);
             inputBuffer->pcmDataBuffer_.resize(byteSizePerFrameIn);
             outputBuffer->ResizePcmBuffer(DEFAULT_SAMPLING_RATE, DEFAULT_CHANNELS_OUT);

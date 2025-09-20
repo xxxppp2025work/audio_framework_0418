@@ -30,25 +30,30 @@ class MockSuiteNodeReadTapDataCallback : public SuiteNodeReadTapDataCallback {
     MOCK_METHOD(void, OnReadTapDataCallback, (void*, int32_t), (override));
 };
 
-class AudioSuiteAissNodeTest : public testing::Test {
+class AudioSuiteAissNodeTest : public testing::Test
+{
 public:
-    void SetUp() {
+    void SetUp()
+    {
         AudioFormat audioFormat;
         impl = std::make_shared<AudioSuiteAissNode>(NODE_TYPE_AUDIO_SEPARATION, audioFormat);
-    }
-    void TearDown() {
+    };
+    void TearDown()
+    {
         impl = nullptr;
-    }
+    };
     std::shared_ptr<AudioSuiteAissNode> impl = nullptr;
 };
 
 namespace {
-    HWTEST_F(AudioSuiteAissNodeTest, InitTest, TestSize.Level0) {
+    HWTEST_F(AudioSuiteAissNodeTest, InitTest, TestSize.Level0)
+    {
         EXPECT_EQ(impl->Init(), SUCCESS);
         EXPECT_EQ(impl->DeInit(), SUCCESS);
     }
 
-    HWTEST_F(AudioSuiteAissNodeTest, GetOutputPortTest, TestSize.Level0) {
+    HWTEST_F(AudioSuiteAissNodeTest, GetOutputPortTest, TestSize.Level0)
+    {
         auto humanPort = impl->GetOutputPort(AUDIO_NODE_HUMAN_SOUND_OUTPORT_TYPE);
         ASSERT_NE(humanPort, nullptr);
         auto bkgPort = impl->GetOutputPort(AUDIO_NODE_BACKGROUND_SOUND_OUTPORT_TYPE);
@@ -57,15 +62,18 @@ namespace {
         ASSERT_EQ(port, nullptr);
     }
 
-    HWTEST_F(AudioSuiteAissNodeTest, FlushTest, TestSize.Level0) {
+    HWTEST_F(AudioSuiteAissNodeTest, FlushTest, TestSize.Level0)
+    {
         EXPECT_EQ(impl->Flush(), SUCCESS);
     }
 
-    HWTEST_F(AudioSuiteAissNodeTest, ResetTest, TestSize.Level0) {
+    HWTEST_F(AudioSuiteAissNodeTest, ResetTest, TestSize.Level0)
+    {
         EXPECT_EQ(impl->Reset(), SUCCESS);
     }
 
-    HWTEST_F(AudioSuiteAissNodeTest, TapTest, TestSize.Level0) {
+    HWTEST_F(AudioSuiteAissNodeTest, TapTest, TestSize.Level0)
+    {
         auto humanCallback = std::make_shared<MockSuiteNodeReadTapDataCallback>();
         auto bkgCallback = std::make_shared<MockSuiteNodeReadTapDataCallback>();
         AudioSuitePcmBuffer buffer(SAMPLE_RATE_48000, 2, CH_LAYOUT_STEREO);

@@ -20,14 +20,18 @@ namespace AudioStandard {
 namespace AudioSuite {
 
 constexpr uint16_t DEFAULT_CHANNEL_COUNT = 2;
+constexpr uint16_t DEFAULT_CHANNEL_COUNT_OUT = 4;
 constexpr uint16_t DEFAULT_BIT_PER_SAMPLE = 32;
 
 AudioSuiteAissNode::AudioSuiteAissNode(AudioNodeType nodeType, AudioFormat audioFormat)
     : AudioSuiteProcessNode(nodeType, audioFormat), audioFormat_(audioFormat),
     tmpInput_(audioFormat_.rate, DEFAULT_CHANNEL_COUNT, audioFormat_.audioChannelInfo.channelLayout),
-    tmpOutput_(audioFormat_.rate, 4, audioFormat_.audioChannelInfo.channelLayout),
-    tmpHumanSoundOutput_(audioFormat_.rate, audioFormat_.audioChannelInfo.numChannels, audioFormat_.audioChannelInfo.channelLayout),
-    tmpBkgSoundOutput_(audioFormat_.rate, audioFormat_.audioChannelInfo.numChannels, audioFormat_.audioChannelInfo.channelLayout)
+    tmpOutput_(audioFormat_.rate, DEFAULT_CHANNEL_COUNT_OUT,
+        audioFormat_.audioChannelInfo.channelLayout),
+    tmpHumanSoundOutput_(audioFormat_.rate, audioFormat_.audioChannelInfo.numChannels,
+        audioFormat_.audioChannelInfo.channelLayout),
+    tmpBkgSoundOutput_(audioFormat_.rate, audioFormat_.audioChannelInfo.numChannels,
+        audioFormat_.audioChannelInfo.channelLayout)
 {
     AUDIO_INFO_LOG("AudioSuiteAissNode create success");
 }
@@ -52,17 +56,13 @@ bool AudioSuiteAissNode::Reset()
 int32_t AudioSuiteAissNode::DoProcess()
 {
     if (GetAudioNodeDataFinishedFlag()) {
-        AUDIO_INFO_LOG("AudioSuiteProcessNode::DoProcess: Current node type = %{public}d does not have more data to process.", GetNodeType());
+        AUDIO_INFO_LOG("AudioSuiteProcessNode::DoProcess:"
+            "Current node type = %{public}d does not have more data to process.", GetNodeType());
         return SUCCESS;
     }
-    if (Init() != SUCCESS) {
-        AUDIO_ERR_LOG("AudioSuiteAissNode init failed");
-        return ERROR;
-    }
-    if (!inputStream_) {
-        AUDIO_ERR_LOG("node type = %{public}d inputstream is null!", GetNodeType());
-        return ERR_INVALID_PARAM;
-    }
+    CHECK_AND_RETURN_RET_LOG(Init() == SUCCESS, ERROR, "AudioSuiteAissNode init failed");
+    CHECK_AND_RETURN_RET_LOG(inputStream_ != nullptr, ERR_INVALID_PARAM,
+        "node type = %{public}d inputstream is null!", GetNodeType());
     if (!outputStream_) {
         outputStream_ = std::make_shared<OutputPort<AudioSuitePcmBuffer*>>(GetSharedInstance());
     }
@@ -84,7 +84,6 @@ int32_t AudioSuiteAissNode::DoProcess()
         tmpBkgSoundOutput_.SetIsFinished(GetAudioNodeDataFinishedFlag());
         outputStream_->WriteDataToOutput(&tmpHumanSoundOutput_);
         bkgOutputStream_->WriteDataToOutput(&tmpBkgSoundOutput_);
-        AUDIO_INFO_LOG("AudioSuiteAissNode use aiss algorithm success");
     } else if (!preOutputs.empty()) {
         AUDIO_INFO_LOG("AudioSuiteProcessNode::DoProcess: node type = %{public}d signalProcess "
             "is not enabled.", GetNodeType());
@@ -105,7 +104,6 @@ int32_t AudioSuiteAissNode::DoProcess()
         return ERROR;
     }
     HandleTapCallback(&tmpOutput_);
-    AUDIO_INFO_LOG("AudioSuiteAissNode DoProcess success");
     return SUCCESS;
 }
 
@@ -249,7 +247,8 @@ void AudioSuiteAissNode::HandleTapCallback(AudioSuitePcmBuffer* pcmBuffer)
     std::shared_ptr<SuiteNodeReadTapDataCallback> humanSoundCallback = humanTap_.GetOnReadTapDataCallback();
     if (humanSoundCallback != nullptr) {
         AudioNodePortType tapType = humanTap_.GetAudioNodePortType();
-        CHECK_AND_RETURN_LOG(tapType == AUDIO_NODE_HUMAN_SOUND_OUTPORT_TYPE, "tap type error, taptype:%{public}d", tapType);
+        CHECK_AND_RETURN_LOG(tapType == AUDIO_NODE_HUMAN_SOUND_OUTPORT_TYPE,
+            "tap type error, taptype:%{public}d", tapType);
         humanSoundCallback->OnReadTapDataCallback(static_cast<void*>(tmpHumanSoundOutput_.GetPcmDataBuffer()),
             tmpHumanSoundOutput_.GetFrameLen() * sizeof(float));
         AUDIO_INFO_LOG("AudioSuiteAissNode handle humanSoundCallback success");
@@ -257,7 +256,8 @@ void AudioSuiteAissNode::HandleTapCallback(AudioSuitePcmBuffer* pcmBuffer)
     std::shared_ptr<SuiteNodeReadTapDataCallback> bkgSoundCallback = bkgTap_.GetOnReadTapDataCallback();
     if (bkgSoundCallback != nullptr) {
         AudioNodePortType tapType = bkgTap_.GetAudioNodePortType();
-        CHECK_AND_RETURN_LOG(tapType == AUDIO_NODE_BACKGROUND_SOUND_OUTPORT_TYPE, "tap type error, taptype:%{public}d", tapType);
+        CHECK_AND_RETURN_LOG(tapType == AUDIO_NODE_BACKGROUND_SOUND_OUTPORT_TYPE,
+            "tap type error, taptype:%{public}d", tapType);
         bkgSoundCallback->OnReadTapDataCallback(static_cast<void*>(tmpBkgSoundOutput_.GetPcmDataBuffer()),
             tmpBkgSoundOutput_.GetFrameLen() * sizeof(float));
         AUDIO_INFO_LOG("AudioSuiteAissNode handle bkgSoundCallback success");
@@ -320,7 +320,8 @@ AudioSuitePcmBuffer AudioSuiteAissNode::channelConvert(AudioSuitePcmBuffer input
     int32_t ret = SetChannelConvertProcessParam(inChannelInfo, audioFormat_.audioChannelInfo, SAMPLE_F32LE, true);
     CHECK_AND_RETURN_RET_LOG(ret == HPAE::DMIX_ERR_SUCCESS, input,
         "Set Channel convert processParam failed with error code %{public}d", ret);
-    ret = ChannelConvertProcess(input.GetFrameLen(), input.GetPcmDataBuffer(), formatOutputBytes, output.GetPcmDataBuffer(), channelConvertOutputBytes);
+    ret = ChannelConvertProcess(input.GetFrameLen(), input.GetPcmDataBuffer(),
+        formatOutputBytes, output.GetPcmDataBuffer(), channelConvertOutputBytes);
     CHECK_AND_RETURN_RET_LOG(ret == HPAE::DMIX_ERR_SUCCESS, input,
         "Channel convert process failed with error code %{public}d", ret);
     AUDIO_INFO_LOG("AudioSuiteAissNode channelConvert success");

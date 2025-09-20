@@ -27,15 +27,19 @@
 #include "audio_suite_algo_interface.h"
 
 namespace {
-    const std::string inputPath = "./qianqianquege.wav";
-    const std::string outputPath = "./qianqianquege_aiss_output.wav";
-    const std::string humanSoundPath = "./qianqianquege_aiss_humanSound.wav";
-    const std::string bkgSoundPath = "./qianqianquege_aiss_bkgSound.wav";
+    const std::string g_inputPath = "./qianqianquege.wav";
+    const std::string g_outputPath = "./qianqianquege_aiss_output.wav";
+    const std::string g_humanPath = "./qianqianquege_aiss_humanSound.wav";
+    const std::string g_bkgPath = "./qianqianquege_aiss_bkgSound.wav";
     constexpr uint32_t FRAME_LEN_MS = 20;
     constexpr uint32_t DEFAULT_SAMPLING_RATE = 48000;
     constexpr uint32_t DEFAULT_CHANNELS_IN = 2;
     constexpr uint32_t DEFAULT_CHANNELS_OUT = 4;
     constexpr uint32_t BYTES_PER_SAMPLE = 4;
+    constexpr uint8_t NUM_EIGHT = 8;
+    constexpr uint32_t NUM_THIRTY_SIX = 36;
+    constexpr uint32_t NUM_SIXTEEN = 16;
+    constexpr size_t NUM_FOUR = 4;
 }
 
 using namespace OHOS;
@@ -73,16 +77,17 @@ public:
     WavFile() : currentFrame(0) {
         // 初始化头部为默认值
         std::fill(reinterpret_cast<char*>(&header), reinterpret_cast<char*>(&header) + sizeof(header), 0);
-        std::memcpy(header.riff, "RIFF", 4);
-        std::memcpy(header.wave, "WAVE", 4);
-        std::memcpy(header.fmt, "fmt ", 4);
-        std::memcpy(header.data, "data", 4);
-        header.subchunk1Size = 16; // PCM 格式
+        std::memcpy_s(header.riff, sizeof(header.riff), "RIFF", NUM_FOUR);
+        std::memcpy_s(header.wave, sizeof(header.wave), "WAVE", NUM_FOUR);
+        std::memcpy_s(header.fmt, sizeof(header.fmt), "fmt ", NUM_FOUR);
+        std::memcpy_s(header.data, sizeof(header.data), "data", NUM_FOUR);
+        header.subchunk1Size = NUM_SIXTEEN; // PCM 格式
         header.audioFormat = 1;    // PCM
     }
 
     // 从文件读取 WAV
-    bool readFromFile(const std::string& filename) {
+    bool ReadFromFile(const std::string& filename)
+    {
         std::ifstream file(filename, std::ios::binary);
         if (!file.is_open()) {
             printf("无法打开文件: %s\n", filename.c_str());
@@ -93,7 +98,7 @@ public:
         file.read(reinterpret_cast<char*>(&header), sizeof(WavHeader));
 
         // 检查是否是有效地 WAV 文件
-        if (!isValidWavHeader(header)) {
+        if (!IsValidWavHeader(header)) {
             file.close();
             printf("无效的 WAV 文件: %s\n", filename.c_str());
             return false;
@@ -109,7 +114,8 @@ public:
     }
 
     // 写入 WAV 到文件
-    bool writeToFile(const std::string& filename) {
+    bool WriteToFile(const std::string& filename)
+    {
         std::ofstream file(filename, std::ios::binary);
         if (!file.is_open()) {
             printf("无法创建文件: %s\n", filename.c_str());
@@ -118,7 +124,7 @@ public:
 
         // 更新文件头中的大小信息
         header.subchunk2Size = static_cast<uint32_t>(audioData.size());
-        header.chunkSize = 36 + header.subchunk2Size;
+        header.chunkSize = NUM_THIRTY_SIX + header.subchunk2Size;
 
         // 写入文件头
         file.write(reinterpret_cast<const char*>(&header), sizeof(WavHeader));
@@ -131,23 +137,27 @@ public:
     }
 
     // 获取每帧的字节数(默认20ms)
-    size_t getFrameSize() const {
+    size_t GetFrameSize() const {
         // 20ms * sampleRate / 1000 * numChannels * (bitsPerSample / 8)
         size_t samplesPerFrame = static_cast<size_t>(std::round(header.sampleRate * 0.02));
-        return samplesPerFrame * header.numChannels * (header.bitsPerSample / 8);
+        return samplesPerFrame * header.numChannels * (header.bitsPerSample / NUM_EIGHT);
     }
 
     // 获取总帧数
-    size_t getTotalFrames() const {
-        size_t frameSize = getFrameSize();
-        if (frameSize == 0) return 0;
-
+    size_t GetTotalFrames() const
+    {
+        size_t frameSize = GetFrameSize();
+        if (frameSize == 0)
+        {
+            return 0;
+        }
         return (audioData.size() + frameSize - 1) / frameSize; // 向上取整
     }
 
     // 读取下一帧数据(如果不足一帧,用0补齐)
-    size_t readNextFrame(uint8_t *data) {
-        size_t frameSize = getFrameSize();
+    size_t ReadNextFrame(uint8_t *data)
+    {
+        size_t frameSize = GetFrameSize();
         if (frameSize == 0) {
             printf("无法计算帧大小,请先设置有效的WAV头信息\n");
             return 0;
@@ -169,18 +179,20 @@ public:
     }
 
     // 检查是否还有更多帧可读
-    bool hasMoreFrames() const {
-        return currentFrame < getTotalFrames();
+    bool HasMoreFrames() const {
+        return currentFrame < GetTotalFrames();
     }
 
     // 重置帧读取位置
-    void resetFramePosition() {
+    void ResetFramePosition()
+    {
         currentFrame = 0;
     }
 
     // 写入一帧数据
-    void writeFrame(const std::vector<uint8_t>& frame) {
-        size_t frameSize = getFrameSize();
+    void WriteFrame(const std::vector<uint8_t>& frame)
+    {
+        size_t frameSize = GetFrameSize();
         if (frameSize == 0) {
             printf("无法计算帧大小,请先设置有效的WAV头信息\n");
             return;
@@ -195,13 +207,15 @@ public:
     }
 
     // 获取 WAV 文件头
-    const WavHeader& getHeader() const {
+    const WavHeader& GetHeader() const
+    {
         return header;
     }
 
     // 设置 WAV 文件头
-    void setHeader(const WavHeader& newHeader) {
-        if (!isValidWavHeader(newHeader)) {
+    void SetHeader(const WavHeader& newHeader)
+    {
+        if (!IsValidWavHeader(newHeader)) {
             printf("无效的 WAV 文件头\n");
             return;
         }
@@ -209,26 +223,30 @@ public:
     }
 
     // 获取音频数据
-    const std::vector<uint8_t>& getAudioData() const {
+    const std::vector<uint8_t>& GetAudioData() const
+    {
         return audioData;
     }
 
     // 设置音频数据
-    void setAudioData(const std::vector<uint8_t>& newData) {
+    void SetAudioData(const std::vector<uint8_t>& newData)
+    {
         audioData = newData;
         currentFrame = 0; // 重置帧位置
     }
 
-    void setChannels(uint16_t channel) {
+    void SetChannels(uint16_t channel)
+    {
         header.numChannels = channel;
     }
 
     // 打印文件头信息
-    void printHeaderInfo() const {
-        printf("RIFF: %s\n", std::string(header.riff, 4).c_str());
-        printf("文件大小: %d字节\n", header.chunkSize + 8);
-        printf("WAVE: %s\n", std::string(header.wave, 4).c_str());
-        printf("格式: %s\n", std::string(header.fmt, 4).c_str());
+    void PrintHeaderInfo() const
+    {
+        printf("RIFF: %s\n", std::string(header.riff, NUM_FOUR).c_str());
+        printf("文件大小: %d字节\n", header.chunkSize + NUM_EIGHT);
+        printf("WAVE: %s\n", std::string(header.wave, NUM_FOUR).c_str());
+        printf("格式: %s\n", std::string(header.fmt, NUM_FOUR).c_str());
         printf("子块1大小: %d\n", header.subchunk1Size);
         printf("音频格式: %d (1 = PCM)\n", header.audioFormat);
         printf("声道数: %d\n", header.numChannels);
@@ -236,19 +254,20 @@ public:
         printf("字节率: %d 字节/秒\n", header.byteRate);
         printf("块对齐: %d 字节\n", header.blockAlign);
         printf("每样本位数: %d 位\n", header.bitsPerSample);
-        printf("数据标识: %s\n", std::string(header.data, 4).c_str());
+        printf("数据标识: %s\n", std::string(header.data, NUM_FOUR).c_str());
         printf("数据大小: %d 字节\n", header.subchunk2Size);
-        printf("每帧大小: %zu 字节\n", getFrameSize());
-        printf("总帧数: %zu\n", getTotalFrames());
+        printf("每帧大小: %zu 字节\n", GetFrameSize());
+        printf("总帧数: %zu\n", GetTotalFrames());
     }
 
 private:
     // 检查文件头是否是有效的 WAV 文件
-    bool isValidWavHeader(const WavHeader& hdr) {
-        return (std::string(hdr.riff, 4) == "RIFF" &&
-            std::string(hdr.wave, 4) == "WAVE" &&
-            std::string(hdr.fmt, 4) == "fmt " &&
-            std::string(hdr.data, 4) == "data");
+    bool IsValidWavHeader(const WavHeader& hdr)
+    {
+        return (std::string(hdr.riff, NUM_FOUR) == "RIFF" &&
+            std::string(hdr.wave, NUM_FOUR) == "WAVE" &&
+            std::string(hdr.fmt, NUM_FOUR) == "fmt " &&
+            std::string(hdr.data, NUM_FOUR) == "data");
     }
     WavHeader header;
     std::vector<uint8_t> audioData;
@@ -259,14 +278,23 @@ int main()
 {
     std::shared_ptr<AudioSuiteAlgoInterface> aissAlgoImpl(
         AudioSuiteAlgoInterface::CreateAlgoInterface(AlgoType::AUDIO_NODE_TYPE_AUDIO_SEPARATION),
-        [](AudioSuiteAlgoInterface* ptr){if (ptr) ptr->Deinit(); delete ptr;});
+            [](AudioSuiteAlgoInterface* ptr)
+            {
+                if (ptr)
+                {
+                    ptr->Deinit();
+                    delete ptr;
+                }
+            });
     int32_t retValue = aissAlgoImpl->Init();
     if (retValue != SUCCESS) {
         printf("InitAlgorithm failed, retValue: %d", retValue);
         return -1;
     }
-    const uint32_t byteSizePerFrameIn = DEFAULT_SAMPLING_RATE * FRAME_LEN_MS / 1000 * DEFAULT_CHANNELS_IN * BYTES_PER_SAMPLE;
-    const uint32_t byteSizePerFrameOut = DEFAULT_SAMPLING_RATE * FRAME_LEN_MS / 1000 * DEFAULT_CHANNELS_OUT * BYTES_PER_SAMPLE;
+    const uint32_t byteSizePerFrameIn = DEFAULT_SAMPLING_RATE * FRAME_LEN_MS /
+        1000 * DEFAULT_CHANNELS_IN * BYTES_PER_SAMPLE;
+    const uint32_t byteSizePerFrameOut = DEFAULT_SAMPLING_RATE * FRAME_LEN_MS /
+        1000 * DEFAULT_CHANNELS_OUT * BYTES_PER_SAMPLE;
     std::vector<uint8_t> inBuffer(byteSizePerFrameIn);
     std::vector<uint8_t> outBuffer(byteSizePerFrameOut);
     std::vector<uint8_t> humanSoundBuffer(byteSizePerFrameIn);
@@ -275,18 +303,18 @@ int main()
     WavFile wavOut;
     WavFile wavOutHumanSound;
     WavFile wavOutBkgSound;
-    wavIn.readFromFile(inputPath);
-    wavIn.printHeaderInfo();
-    wavOut.setHeader(wavIn.getHeader());
-    wavOutHumanSound.setHeader(wavIn.getHeader());
-    wavOutBkgSound.setHeader(wavIn.getHeader());
-    wavOut.setChannels(DEFAULT_CHANNELS_OUT);
-    wavIn.resetFramePosition();
+    wavIn.ReadFromFile(g_inputPath);
+    wavIn.PrintHeaderInfo();
+    wavOut.SetHeader(wavIn.GetHeader());
+    wavOutHumanSound.SetHeader(wavIn.GetHeader());
+    wavOutBkgSound.SetHeader(wavIn.GetHeader());
+    wavOut.SetChannels(DEFAULT_CHANNELS_OUT);
+    wavIn.ResetFramePosition();
 
     std::vector<uint8_t *> tmpin;
     std::vector<uint8_t *> tmpout;
-    while (wavIn.hasMoreFrames()) {
-        size_t bytesRead = wavIn.readNextFrame(inBuffer.data());
+    while (wavIn.HasMoreFrames()) {
+        size_t bytesRead = wavIn.ReadNextFrame(inBuffer.data());
         if (bytesRead == 0) {
             break;
         }
@@ -304,16 +332,16 @@ int main()
             printf("Apply aissAlgo failed");
             return -1;
         }
-        wavOut.writeFrame(outBuffer);
-        wavOutHumanSound.writeFrame(humanSoundBuffer);
-        wavOutBkgSound.writeFrame(bkgSoundBuffer);
+        wavOut.WriteFrame(outBuffer);
+        wavOutHumanSound.WriteFrame(humanSoundBuffer);
+        wavOutBkgSound.WriteFrame(bkgSoundBuffer);
     }
-    wavOut.writeToFile(outputPath);
-    wavOut.printHeaderInfo();
-    wavOutHumanSound.writeToFile(humanSoundPath);
-    wavOutHumanSound.printHeaderInfo();
-    wavOutBkgSound.writeToFile(bkgSoundPath);
-    wavOutBkgSound.printHeaderInfo();
+    wavOut.WriteToFile(g_outputPath);
+    wavOut.PrintHeaderInfo();
+    wavOutHumanSound.WriteToFile(g_humanPath);
+    wavOutHumanSound.PrintHeaderInfo();
+    wavOutBkgSound.WriteToFile(g_bkgPath);
+    wavOutBkgSound.PrintHeaderInfo();
     aissAlgoImpl->Deinit();
     printf("Audio aiss process completed");
     return 0;

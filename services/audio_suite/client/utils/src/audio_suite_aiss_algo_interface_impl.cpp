@@ -36,6 +36,7 @@ constexpr int32_t CHANNEL_1 = 1;
 constexpr int32_t CHANNEL_2 = 2;
 constexpr int32_t CHANNEL_3 = 3;
 constexpr int32_t CHANNEL_4 = 4;
+constexpr size_t NUM_THREE = 3;
 const std::string AUDIO_AISS_SO_PATH = "/system/lib64/libaudio_aiss_intergration.z.so";
 const std::string AISS_NAME = "aiss";
 const std::string AISS_PROPERTY = "AISSVX";
@@ -48,7 +49,7 @@ static float UnifyFloatValue(float value)
     if (value > maxFloatValue) {
         value = maxFloatValue;
     } else if (value < minFloatValue) {
-       value = minFloatValue;
+        value = minFloatValue;
     }
     return value;
 }
@@ -124,7 +125,7 @@ int32_t AudioSuiteAissAlgoInterfaceImpl::GetParameter(const std::string& paramTy
 int32_t AudioSuiteAissAlgoInterfaceImpl::Apply(std::vector<uint8_t*>& v1, std::vector<uint8_t*>& v2)
 {
     CHECK_AND_RETURN_RET_LOG(!v1.empty(), ERROR, "Input parameter vector is empty");
-    CHECK_AND_RETURN_RET_LOG(v2.size() == 3, ERROR, "Output parameter vector size is not equal 3");
+    CHECK_AND_RETURN_RET_LOG(v2.size() == NUM_THREE, ERROR, "Output parameter vector size is not equal 3");
     for (uint8_t* ptr : v1) {
         if (ptr == nullptr) {
             AUDIO_ERR_LOG("Input parameter is nullptr");
