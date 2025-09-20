@@ -257,7 +257,9 @@ private:
 
 int main()
 {
-    std::shared_ptr<AudioSuiteAlgoInterface> aissAlgoImpl = AudioSuiteAlgoInterface::CreateAlgoInterface(AlgoType::AUDIO_NODE_TYPE_AUDIO_SEPARATION);
+    std::shared_ptr<AudioSuiteAlgoInterface> aissAlgoImpl(
+        AudioSuiteAlgoInterface::CreateAlgoInterface(AlgoType::AUDIO_NODE_TYPE_AUDIO_SEPARATION),
+        [](AudioSuiteAlgoInterface* ptr){if (ptr) ptr->Deinit(); delete ptr;});
     int32_t retValue = aissAlgoImpl->Init();
     if (retValue != SUCCESS) {
         printf("InitAlgorithm failed, retValue: %d", retValue);
