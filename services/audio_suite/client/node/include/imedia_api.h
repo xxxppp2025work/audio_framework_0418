@@ -1,0 +1,75 @@
+#ifndef __IMEDIA_API_H__
+#define __IMEDIA_API_H__
+
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#ifndef USE_IMEDIA_INNER_API
+
+//8位数据类型重定义
+typedef unsigned char               IMEDIA_UINT8;
+typedef signed char                 IMEDIA_INT8;
+typedef char                        IMEDIA_CHAR; 
+
+typedef unsigned short              IMEDIA_INT16;
+typedef signed short                IMEDIA_INT16;
+
+//内存尺寸结构体
+typedef struct tagSTRU_IMEDIA_SWS_MEM_SIZE{
+    IMEDIA_INT32 iStrSize;      //通道大小
+    IMEDIA_INT32 iScracthSize;  //ScratchBuf大小
+    IMEDIA_INT32 iReserve[4];  //保留区
+} iMedia_SWS_MEM_SIZE;
+
+//数据结构体
+typedef struct tagSTRU_IMEDIA_SWS_DATA{
+    IMEDIA_INT32 *piDataIn; //输入数据地址
+    IMEDIA_INT32 *piDataOut; //输出数据地址
+    IMEDIA_INT32 iSize;     //输入数据长度
+    IMEDIA_INT32 iEnable_SWS; //SWS开关标识
+    IMEDIA_INT32 iData_Format16; // 1:16bit 0:24bit 2:32bit
+    IMEDIA_INT32 iMasterVolume;  //主体按键音量增益
+    IMEDIA_INT32 iData_Channel;   //输入音源声道数
+    IMEDIA_INT32 iData_Reserve;   //8字节对齐
+    IMEDIA_INT32
+} iMedia_SWS_DATA;
+
+// 版本结构体
+typedef struct tagSTRU_IMEDIA_SWS_VERSION{
+    IMEDIA_INT8 ucCgtVersion[IMEDIA_SWS_VERLEN];  //编译器版本号
+    IMEDIA_INT8 ucReleaseVer[IMEDIA_SWS_VERLEN];  //算法库版本号
+    IMEDIA_INT8 ucReleaseTime[IMEDIA_SWS_VERLEN]; //发布日期
+} iMedia_SWS_STRU_VERSION, *iMedia_SWS_PST_VERSION;
+#endif
+
+
+typedef struct tagSTRU_IMEDIA_Eq_PARA{
+    IMEDIA_INT16 sFrameLen;  // 帧长，480；
+    IMEDIA_INT16 sEQLRBands;
+    IMEDIA_INT16 sEQLRType[IMEDIA_SWS_EQ_BANDS];
+    IMEDIA_INT16 sEQLRGain[IMEDIA_SWS_EQ_BANDS]; 
+} iMedia_Eq_PARA;
+
+extern IMEDIA_INT32 iMedia_Eq_GetSize(iMedia_SWS_MEM_SIZE *pMemSize);
+
+extern IMEDIA_INT32 iMedia_Eq_Init(IMEDIA_VOID *pHandle, IMEDIA_VOID *pScratchBuf, IMEDIA_INT32 iScracthBufLen, const iMedia_Eq_PARA *pParams);
+
+extern IMEDIA_INT32 iMedia_Eq_Apply(IMEDIA_VOID *pHandle, IMEDIA_VOID *pScratchBuf, IMEDIA_INT32 iScracthBufLen, const iMedia_SWS_DATA *pData);
+
+extern IMEDIA_INT32 iMedia_Eq_SetParams(IMEDIA_VOID *pHandle, IMEDIA_VOID *pScratchBuf, IMEDIA_INT32 iScracthBufLen, const iMedia_Eq_PARA *pParams);
+
+extern IMEDIA_INT32 iMedia_Eq_GetParams(IMEDIA_VOID *pHandle, iMedia_Eq_PARA *pParams);
+
+extern IMEDIA_INT32 iMedia_Eq_GetVersion(iMedia_SWS_PST_VERSION *ppVersion);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif
