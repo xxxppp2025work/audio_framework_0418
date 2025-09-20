@@ -46,10 +46,6 @@ protected:
 private:
     AudioSuitePcmBuffer preProcess(AudioSuitePcmBuffer input);
     AudioSuitePcmBuffer afterProcess(AudioSuitePcmBuffer input);
-    // AudioSuitePcmBuffer formatConvertToFloat(AudioSuitePcmBuffer input,
-    //     uint32_t sampleRate, uint32_t channelCount, AudioSampleFormat format);
-    // AudioSuitePcmBuffer formatConvertFromFloat(AudioSuitePcmBuffer input,
-    //     uint32_t sampleRate, uint32_t channelCount, AudioSampleFormat format);
     AudioSuitePcmBuffer rateConvert(AudioSuitePcmBuffer input,
         uint32_t sampleRate, uint32_t channelCount);
     AudioSuitePcmBuffer channelConvert(AudioSuitePcmBuffer input,
@@ -64,6 +60,8 @@ private:
     AudioSuitePcmBuffer tmpOutput_;
     AudioSuitePcmBuffer tmpHumanSoundOutput_;
     AudioSuitePcmBuffer tmpBkgSoundOutput_;
+    std::vector<uint8_t *> tmpin_;
+    std::vector<uint8_t *> tmpout_;
 };
  
 }  // namespace AudioSuite

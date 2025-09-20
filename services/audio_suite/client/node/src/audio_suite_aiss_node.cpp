@@ -221,13 +221,13 @@ AudioSuitePcmBuffer* AudioSuiteAissNode::SignalProcess(const std::vector<AudioSu
         return nullptr;
     }
     tmpInput_ = preProcess(*inputs[0]);
-    std::vector<uint8_t *> tmpin;
-    std::vector<uint8_t *> tmpout;
-    tmpin.emplace_back(reinterpret_cast<uint8_t *>(tmpInput_.GetPcmDataBuffer()));
-    tmpout.emplace_back(reinterpret_cast<uint8_t *>(tmpOutput_.GetPcmDataBuffer()));
-    tmpout.emplace_back(reinterpret_cast<uint8_t *>(tmpHumanSoundOutput_.GetPcmDataBuffer()));
-    tmpout.emplace_back(reinterpret_cast<uint8_t *>(tmpBkgSoundOutput_.GetPcmDataBuffer()));
-    int32_t ret = aissAlgo_->Apply(tmpin, tmpout);
+    tmpin_.clear();
+    tmpout_clear();
+    tmpin_.emplace_back(reinterpret_cast<uint8_t *>(tmpInput_.GetPcmDataBuffer()));
+    tmpout_.emplace_back(reinterpret_cast<uint8_t *>(tmpOutput_.GetPcmDataBuffer()));
+    tmpout_.emplace_back(reinterpret_cast<uint8_t *>(tmpHumanSoundOutput_.GetPcmDataBuffer()));
+    tmpout_.emplace_back(reinterpret_cast<uint8_t *>(tmpBkgSoundOutput_.GetPcmDataBuffer()));
+    int32_t ret = aissAlgo_->Apply(tmpin_, tmpout_);
     if (ret != SUCCESS) {
         return nullptr;
     }
@@ -262,11 +262,11 @@ void AudioSuiteAissNode::HandleTapCallback(AudioSuitePcmBuffer* pcmBuffer)
 AudioSuitePcmBuffer AudioSuiteAissNode::preProcess(AudioSuitePcmBuffer input)
 {
     AudioSuitePcmBuffer temp = input;
-    if (input.GetChannelCount() != STEREO) {
-        temp = rateConvert(temp, STEREO, input.GetSampleRate());
+    if (input.GetChannelCount() != DEFAULT_CHANNEL_COUNT) {
+        temp = rateConvert(temp, DEFAULT_CHANNEL_COUNT, input.GetSampleRate());
     }
     if (input.GetSampleRate() != SAMPLE_RATE_48000) {
-        temp = channelConvert(temp, STEREO, SAMPLE_RATE_48000);
+        temp = channelConvert(temp, DEFAULT_CHANNEL_COUNT, SAMPLE_RATE_48000);
     }
     AUDIO_INFO_LOG("AudioSuiteAissNode preProcess success");
     return temp;
