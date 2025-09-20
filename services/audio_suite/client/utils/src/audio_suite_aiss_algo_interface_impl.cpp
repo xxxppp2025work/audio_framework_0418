@@ -13,10 +13,6 @@
  * limitations under the License.
  */
 
-#ifndef LOG_TAG
-#define LOG_TAG "AudioSuiteAissAlgoInterfaceImpl"
-#endif
-
 #include "audio_suite_aiss_algo_interface_impl.h"
 
 #include <chrono>
@@ -40,10 +36,9 @@ constexpr int32_t CHANNEL_1 = 1;
 constexpr int32_t CHANNEL_2 = 2;
 constexpr int32_t CHANNEL_3 = 3;
 constexpr int32_t CHANNEL_4 = 4;
-const std::string AISS_MODEL_PATH = "/sys_prod/etc/audio/aiss/aiss_model.omc";
 const std::string AUDIO_AISS_SO_PATH = "/system/lib64/libaudio_aiss_intergration.z.so";
 const std::string AISS_NAME = "aiss";
-const std::string AISS_PROPERTY = "AISSVR";
+const std::string AISS_PROPERTY = "AISSVX";
 const std::string AISS_LIB = "AISSLIB";
 
 static float UnifyFloatValue(float value)
@@ -274,7 +269,6 @@ int32_t AudioSuiteAissAlgoInterfaceImpl::InitAudioEffectProperty()
     AudioEffectTransInfo cmdInfo = {sizeof(const char *), reinterpret_cast<void*>(&propCstr)};
     int32_t replyData = 0;
     AudioEffectTransInfo replyInfo = {sizeof(int32_t), &replyData};
-    printf("property:%s", (char *)cmdInfo.data);
     int32_t ret = (*algoHandle_)->command(algoHandle_, EFFECT_CMD_SET_PROPERTY, &cmdInfo, &replyInfo);
     if (ret != SUCCESS) {
         AUDIO_ERR_LOG("EFFECT_CMD_SET_PROPERTY failed, return value is %d", ret);
