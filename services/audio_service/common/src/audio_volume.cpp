@@ -653,13 +653,12 @@ void AudioVolume::SetVgsVolumeSupported(bool isVgsSupported)
 inline bool AudioVolume::IsVgsVolumeSupported() const
 {
     // solve bluetooth sco connneted then connect typec headset, the volume of typec headset can not be adjusted.
-    return isVgsVolumeSupported_ && currentActiveDevice_ == DEVICE_TYPE_BLUETOOTH_SCO;
+    return isVgsVolumeSupported_ && currentActiveDevice_.contains(DEVICE_TYPE_BLUETOOTH_SCO);
 }
 
-void AudioVolume::SetCurrentActiveDevice(DeviceType currentActiveDevice)
+void AudioVolume::SetCurrentActiveDevice(std::vector<DeviceType> devices)
 {
-    AUDIO_INFO_LOG("SetCurrentActiveDevice %{public}d", currentActiveDevice);
-    currentActiveDevice_ = currentActiveDevice;
+    currentActiveDevice_ = devices;
 }
 
 void AudioVolume::SetOffloadType(uint32_t streamIndex, int32_t offloadType)

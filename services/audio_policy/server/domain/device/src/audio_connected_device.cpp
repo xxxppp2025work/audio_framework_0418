@@ -481,5 +481,10 @@ void AudioConnectedDevice::RegisterNameMonitorHelper()
     dataShareHelper->Release();
 }
 
+bool AudioConnectedDevice::IsEmpty()
+{
+    std::shared_lock<std::shared_mutex> lock(mutex_);
+    return connectedDevices_.empty();
+}
 }
 }
