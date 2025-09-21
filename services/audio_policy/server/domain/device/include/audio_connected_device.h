@@ -77,6 +77,7 @@ public:
     std::shared_ptr<AudioDeviceDescriptor> GetUsbDeviceDescriptor(const std::string &address, const DeviceRole role);
     void UpdateSpatializationSupported(const std::string macAddress, const bool support);
     void RegisterNameMonitorHelper();
+    bool IsEmpty();
 private:
     AudioConnectedDevice() {}
     ~AudioConnectedDevice() {}
