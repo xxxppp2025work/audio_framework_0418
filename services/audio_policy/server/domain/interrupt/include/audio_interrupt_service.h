@@ -246,6 +246,7 @@ private:
         const AudioStreamType &existStreamType, const AudioStreamType &incomingStreamType,
         const std::string &currentBundleName, const std::string &incomingBundleName, AudioFocusEntry &focusEntry);
     bool CheckWindowState(const int32_t pid);
+    int32_t CheckVirtualDisplay(const int32_t pid, bool &isVirtualDisplay);
     void UpdateWindowFocusStrategy(const int32_t &currentPid, const int32_t &incomingPid,
         const AudioStreamType &existStreamType, const AudioStreamType &incomingStreamType,
         AudioFocusEntry &focusTypess);
