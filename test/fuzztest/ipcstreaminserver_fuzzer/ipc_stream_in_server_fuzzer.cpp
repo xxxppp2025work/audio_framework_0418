@@ -56,6 +56,10 @@ void StreamListenerHolderIsWakeUpLaterNeededFuzzTest()
 void StreamListenerHolderRegisterStreamListenerFuzzTest()
 {
     StreamListenerHolder streamListenerHolderRet;
+    auto isSetNull = g_fuzzUtils.GetData<bool>();
+    if (isSetNull) {
+        streamListenerHolderRet.streamListener_ = nullptr;
+    }
     sptr<IIpcStreamListener> listener = nullptr;
     streamListenerHolderRet.RegisterStreamListener(listener);
 }
@@ -86,6 +90,7 @@ void IpcStreamInServerResolveBufferFuzzTest()
     shared_ptr<IpcStreamInServer> ipcStreamInServerRet = CreateIpcStreamInServer();
     CHECK_AND_RETURN(ipcStreamInServerRet != nullptr);
     std::shared_ptr<OHAudioBuffer> buffer;
+    ipcStreamInServerRet->mode_ = g_fuzzUtils.GetData<AudioMode>();
     ipcStreamInServerRet->ResolveBuffer(buffer);
 }
 
@@ -146,6 +151,7 @@ void IpcStreamInServerUpdatePlaybackCaptureConfigFuzzTest()
     shared_ptr<IpcStreamInServer> ipcStreamInServerRet = CreateIpcStreamInServer();
     CHECK_AND_RETURN(ipcStreamInServerRet != nullptr);
     AudioPlaybackCaptureConfig config;
+    ipcStreamInServerRet->mode_ = g_fuzzUtils.GetData<AudioMode>();
     ipcStreamInServerRet->UpdatePlaybackCaptureConfig(config);
 }
 
@@ -374,8 +380,8 @@ void IpcStreamInServerResolveBufferBaseAndGetServerSpanSizeFuzzTest()
 {
     shared_ptr<IpcStreamInServer> ipcStreamInServerRet = CreateIpcStreamInServer();
     CHECK_AND_RETURN(ipcStreamInServerRet != nullptr);
-    uint32_t totalSizeInFrame = 1;
-    uint32_t byteSizePerFrame = 1;
+    uint32_t totalSizeInFrame = g_fuzzUtils.GetData<uint32_t>();
+    uint32_t byteSizePerFrame = g_fuzzUtils.GetData<uint32_t>();
     uint32_t spanSizeInFrame = g_fuzzUtils.GetData<uint32_t>();
     uint64_t engineTotalSizeInFrame = g_fuzzUtils.GetData<uint64_t>();
     std::shared_ptr<OHAudioBufferBase> buffer = OHAudioBufferBase::CreateFromLocal(totalSizeInFrame, byteSizePerFrame);
@@ -392,19 +398,25 @@ void IpcStreamInServerSetAudioHapticsSyncIdFuzzTest()
     ipcStreamInServerRet->SetAudioHapticsSyncId(audioHapticsSyncId);
 }
 
+void NoParamFuzzTest()
+{
+    IpcStreamInServerConfigFuzzTest();
+    IpcStreamInServerGetRendererFuzzTest();
+    IpcStreamInServerGetCapturerFuzzTest();
+    IpcStreamInServerStartFuzzTest();
+    IpcStreamInServerPauseFuzzTest();
+    IpcStreamInServerStopFuzzTest();
+    IpcStreamInServerReleaseFuzzTest();
+    IpcStreamInServerFlushFuzzTest();
+    IpcStreamInServerUnsetOffloadModeFuzzTest();
+    IpcStreamInServerGetStreamManagerTypeFuzzTest();
+}
+
 vector<TestFuncs> g_testFuncs = {
     StreamListenerHolderIsWakeUpLaterNeededFuzzTest,
     StreamListenerHolderRegisterStreamListenerFuzzTest,
-    IpcStreamInServerConfigFuzzTest,
-    IpcStreamInServerGetRendererFuzzTest,
-    IpcStreamInServerGetCapturerFuzzTest,
     IpcStreamInServerResolveBufferFuzzTest,
     IpcStreamInServerGetAudioSessionIDFuzzTest,
-    IpcStreamInServerStartFuzzTest,
-    IpcStreamInServerPauseFuzzTest,
-    IpcStreamInServerStopFuzzTest,
-    IpcStreamInServerReleaseFuzzTest,
-    IpcStreamInServerFlushFuzzTest,
     IpcStreamInServerDrainFuzzTest,
     IpcStreamInServerUpdatePlaybackCaptureConfigFuzzTest,
     IpcStreamInServerGetAudioTimeFuzzTest,
@@ -420,10 +432,8 @@ vector<TestFuncs> g_testFuncs = {
     IpcStreamInServerSetPrivacyTypeFuzzTest,
     IpcStreamInServerGetPrivacyTypeFuzzTest,
     IpcStreamInServerSetOffloadModeFuzzTest,
-    IpcStreamInServerUnsetOffloadModeFuzzTest,
     IpcStreamInServerGetOffloadApproximatelyCacheTimeFuzzTest,
     IpcStreamInServerUpdateSpatializationStateFuzzTest,
-    IpcStreamInServerGetStreamManagerTypeFuzzTest,
     IpcStreamInServerSetSilentModeAndMixWithOthersFuzzTest,
     IpcStreamInServerSetLoudnessGainFuzzTest,
     IpcStreamInServerSetMuteFuzzTest,
@@ -438,6 +448,12 @@ vector<TestFuncs> g_testFuncs = {
 };
 } // namespace AudioStandard
 } // namesapce OHOS
+
+extern "C" int LLVMFuzzerInitialize(int *argc, char ***argv)
+{
+    OHOS::AudioStandard::NoParamFuzzTest();
+    return 0;
+}
 
 /* Fuzzer entry point */
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)

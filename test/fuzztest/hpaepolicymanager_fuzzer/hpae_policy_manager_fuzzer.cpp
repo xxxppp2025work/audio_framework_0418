@@ -17,6 +17,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <fuzzer/FuzzedDataProvider.h>
 #include "audio_info.h"
 #include "audio_policy_server.h"
 #include "audio_policy_service.h"
@@ -43,13 +44,27 @@ namespace OHOS {
 namespace AudioStandard {
 using namespace std;
 
-static const uint8_t* RAW_DATA = nullptr;
-static size_t g_dataSize = 0;
-static size_t g_pos;
 const size_t THRESHOLD = 10;
 static int32_t NUM_2 = 2;
 
-typedef void (*TestFuncs)();
+constexpr size_t MAX_KEY_LEN = 32;
+constexpr size_t MAX_NAME_LEN = 64;
+constexpr size_t MAX_DEVICE_NAME_LEN = 64;
+constexpr size_t MAX_SCENE_LEN = 32;
+constexpr const char* DEFAULT_SESSION_ID = "123456";
+constexpr const char* DEFAULT_SINK_NAME = "abc";
+constexpr const char* DEFAULT_ADAPTER_NAME = "abc";
+constexpr const char* DEFAULT_DEVICE_NAME_BUILTIN_MIC = "Built_in_mic";
+constexpr const char* DEFAULT_MAINKEY_DEVICE_STATUS = "device_status";
+constexpr const char* DEFAULT_SUBKEY_UPDATE_EFFECT_TYPE = "update_audio_effect_type";
+constexpr const char* DEFAULT_VALUE_GENERIC = "test";
+constexpr const char* DEFAULT_MAINKEY_OTHER = "other_mainkey";
+constexpr const char* DEFAULT_SUBKEY_OTHER = "other_subkey";
+constexpr const char* DEFAULT_EXTRA_SCENE = "extra_scene";
+constexpr const char* DEFAULT_CHAIN_SPK_MUSIC = "EFFECTCHAIN_SPK_MUSIC";
+constexpr const char* DEFAULT_CHAIN_BT_MUSIC = "EFFECTCHAIN_BT_MUSIC";
+
+using TestFuncs = void(*)(FuzzedDataProvider&);
 
 vector<AudioSpatializationSceneType> AudioSpatializationSceneTypeVec {
     SPATIALIZATION_SCENE_TYPE_DEFAULT,
@@ -89,211 +104,265 @@ vector<DeviceType> DeviceTypeVec = {
     DEVICE_TYPE_MAX,
 };
 
-template<class T>
-T GetData()
+void UpdateSpatializationStateFuzzTest(FuzzedDataProvider& fdp)
 {
-    T object {};
-    size_t objectSize = sizeof(object);
-    if (RAW_DATA == nullptr || objectSize > g_dataSize - g_pos) {
-        return object;
-    }
-    errno_t ret = memcpy_s(&object, objectSize, RAW_DATA + g_pos, objectSize);
-    if (ret != EOK) {
-        return {};
-    }
-    g_pos += objectSize;
-    return object;
-}
+    AudioSpatializationState spatializationState;
+    spatializationState.spatializationEnabled = fdp.ConsumeBool();
+    spatializationState.headTrackingEnabled = fdp.ConsumeBool();
 
-template<class T>
-uint32_t GetArrLength(T& arr)
-{
-    if (arr == nullptr) {
-        AUDIO_INFO_LOG("%{public}s: The array length is equal to 0", __func__);
-        return 0;
-    }
-    return sizeof(arr) / sizeof(arr[0]);
-}
-
-void UpdateSpatializationStateFuzzTest()
-{
-    AudioSpatializationState spatializationState = {};
     HPAE::HpaePolicyManager hpaePolicyManager;
     hpaePolicyManager.GetInstance().UpdateSpatializationState(spatializationState);
 }
 
-void UpdateSpatialDeviceTypeFuzzTest()
+void UpdateSpatialDeviceTypeFuzzTest(FuzzedDataProvider& fdp)
 {
     HPAE::HpaePolicyManager hpaePolicyManager;
-    constexpr int32_t spatialDeviceTypeCount = static_cast<int32_t>(AudioSpatialDeviceType::EARPHONE_TYPE_OTHERS) + 1;
+    const int minV = static_cast<int>(EARPHONE_TYPE_NONE);
+    const int maxV = static_cast<int>(EARPHONE_TYPE_OTHERS);
     AudioSpatialDeviceType spatialDeviceType =
-        static_cast<AudioSpatialDeviceType>(GetData<uint8_t>() % spatialDeviceTypeCount);
+        static_cast<AudioSpatialDeviceType>(fdp.ConsumeIntegralInRange<int>(minV, maxV));
     hpaePolicyManager.GetInstance().UpdateSpatialDeviceType(spatialDeviceType);
 }
 
-void SetSpatializationSceneTypeFuzzTest()
+void SetSpatializationSceneTypeFuzzTest(FuzzedDataProvider& fdp)
 {
     HPAE::HpaePolicyManager hpaePolicyManager;
-    uint32_t audioSpatializationSceneTypeCount = GetData<uint32_t>() % AudioSpatializationSceneTypeVec.size();
+    size_t audioSpatializationSceneTypeCount =
+        fdp.ConsumeIntegralInRange<size_t>(0, AudioSpatializationSceneTypeVec.size() - 1);
     AudioSpatializationSceneType spatializationSceneType =
         AudioSpatializationSceneTypeVec[audioSpatializationSceneTypeCount];
     hpaePolicyManager.GetInstance().SetSpatializationSceneType(spatializationSceneType);
 }
 
-void EffectRotationUpdateFuzzTest()
+void EffectRotationUpdateFuzzTest(FuzzedDataProvider& fdp)
 {
     HPAE::HpaePolicyManager hpaePolicyManager;
-    uint32_t rotationState = GetData<uint32_t>();
+    uint32_t rotationState = fdp.ConsumeIntegral<uint32_t>();
     hpaePolicyManager.GetInstance().EffectRotationUpdate(rotationState);
 }
 
-void SetEffectSystemVolumeFuzzTest()
+void SetEffectSystemVolumeFuzzTest(FuzzedDataProvider& fdp)
 {
     HPAE::HpaePolicyManager hpaePolicyManager;
-    int32_t systemVolumeType = GetData<int32_t>();
-    float systemVolume = GetData<float>();
+    int32_t systemVolumeType = fdp.ConsumeIntegral<int32_t>();
+    float systemVolume = fdp.ConsumeFloatingPoint<float>();
     hpaePolicyManager.GetInstance().SetEffectSystemVolume(systemVolumeType, systemVolume);
 }
 
-void SetAudioEffectPropertyFuzzTest()
+void SetAudioEffectPropertyFuzzTest(FuzzedDataProvider& fdp)
 {
     HPAE::HpaePolicyManager hpaePolicyManager;
     AudioEffectPropertyArrayV3 propertyArray;
+    int32_t maxCnt = AUDIO_EFFECT_COUNT_UPPER_LIMIT;
+    int32_t cnt = fdp.ConsumeIntegralInRange<int32_t>(0, maxCnt);
+    propertyArray.property.clear();
+    propertyArray.property.reserve(cnt);
+    for (int32_t i = 0; i < cnt; ++i) {
+        AudioEffectPropertyV3 p;
+        p.name = fdp.ConsumeRandomLengthString(MAX_NAME_LEN);
+        p.category = fdp.ConsumeRandomLengthString(MAX_NAME_LEN);
+        p.flag = fdp.ConsumeBool() ? CAPTURE_EFFECT_FLAG : RENDER_EFFECT_FLAG;
+        propertyArray.property.push_back(std::move(p));
+    }
     hpaePolicyManager.GetInstance().SetAudioEffectProperty(propertyArray);
 }
 
-void GetAudioEffectPropertyFuzzTest()
+void CombinedOutOnlyQueriesFuzzTest()
 {
     HPAE::HpaePolicyManager hpaePolicyManager;
+    hpaePolicyManager.GetInstance().InitHdiState();
     AudioEffectPropertyArray propertyArray1;
     hpaePolicyManager.GetInstance().GetAudioEffectProperty(propertyArray1);
 }
 
-void SetInputDeviceFuzzTest()
+void SetInputDeviceFuzzTest(FuzzedDataProvider& fdp)
 {
     HPAE::HpaePolicyManager hpaePolicyManager;
-    uint32_t captureId = GetData<uint32_t>();
-    uint32_t deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
+    uint32_t captureId = fdp.ConsumeIntegral<uint32_t>();
+    uint32_t deviceTypeCount = fdp.ConsumeIntegralInRange<size_t>(0, DeviceTypeVec.size() - 1);
     DeviceType inputDevice = DeviceTypeVec[deviceTypeCount];
-    hpaePolicyManager.GetInstance().SetInputDevice(captureId, inputDevice, "Built_in_mic");
+    std::string deviceName = fdp.ConsumeRandomLengthString(MAX_DEVICE_NAME_LEN);
+    if (deviceName.empty()) {
+        deviceName = DEFAULT_DEVICE_NAME_BUILTIN_MIC;
+    }
+
+    hpaePolicyManager.GetInstance().SetInputDevice(captureId, inputDevice, deviceName);
 }
 
-void SetOutputDeviceFuzzTest()
+void SetOutputDeviceFuzzTest(FuzzedDataProvider& fdp)
 {
     HPAE::HpaePolicyManager hpaePolicyManager;
-    uint32_t renderId = GetData<uint32_t>();
-    uint32_t deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
+    uint32_t renderId = fdp.ConsumeIntegral<uint32_t>();
+    uint32_t deviceTypeCount = fdp.ConsumeIntegralInRange<size_t>(0, DeviceTypeVec.size() - 1);
     DeviceType outputDevice = DeviceTypeVec[deviceTypeCount];
     hpaePolicyManager.GetInstance().SetOutputDevice(renderId, outputDevice);
 }
 
-void SetVolumeInfoFuzzTest()
+void SetVolumeInfoFuzzTest(FuzzedDataProvider& fdp)
 {
     HPAE::HpaePolicyManager hpaePolicyManager;
-    AudioVolumeType volumeType = static_cast<AudioVolumeType>(0);
-    float systemVolume = GetData<float>();
+    AudioVolumeType volumeType = static_cast<AudioVolumeType>(fdp.ConsumeIntegral<int32_t>());
+    float systemVolume = fdp.ConsumeFloatingPoint<float>();
     hpaePolicyManager.GetInstance().SetVolumeInfo(volumeType, systemVolume);
 }
 
-void SetMicrophoneMuteInfoFuzzTest()
+void SetMicrophoneMuteInfoFuzzTest(FuzzedDataProvider& fdp)
 {
     HPAE::HpaePolicyManager hpaePolicyManager;
-    bool isMute = GetData<uint32_t>() % NUM_2;
+    bool isMute = fdp.ConsumeBool();
     hpaePolicyManager.GetInstance().SetMicrophoneMuteInfo(isMute);
 }
 
-void SetStreamVolumeInfoFuzzTest()
+void SetStreamVolumeInfoFuzzTest(FuzzedDataProvider& fdp)
 {
     HPAE::HpaePolicyManager hpaePolicyManager;
-    uint32_t sessionId = GetData<uint32_t>();
-    float streamVol = GetData<float>();
+    uint32_t sessionId = fdp.ConsumeIntegral<uint32_t>();
+    float streamVol = fdp.ConsumeFloatingPoint<float>();
     hpaePolicyManager.GetInstance().SetStreamVolumeInfo(sessionId, streamVol);
 }
 
-void SetAudioEnhancePropertyFuzzTest()
+void SetAudioEnhancePropertyFuzzTest(FuzzedDataProvider& fdp)
 {
     HPAE::HpaePolicyManager hpaePolicyManager;
     AudioEffectPropertyArrayV3 propertyArray2;
-    propertyArray2.property.push_back({"invalidEffect", "property1"});
-    uint32_t deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
+    int32_t maxCnt = AUDIO_EFFECT_COUNT_UPPER_LIMIT;
+    int32_t cnt = fdp.ConsumeIntegralInRange<int32_t>(0, maxCnt);
+    propertyArray2.property.clear();
+    propertyArray2.property.reserve(cnt);
+    for (int32_t i = 0; i < cnt; ++i) {
+        AudioEffectPropertyV3 p;
+        p.name = fdp.ConsumeRandomLengthString(MAX_NAME_LEN);
+        p.category = fdp.ConsumeRandomLengthString(MAX_NAME_LEN);
+        p.flag = fdp.ConsumeBool() ? CAPTURE_EFFECT_FLAG : RENDER_EFFECT_FLAG;
+        propertyArray2.property.push_back(std::move(p));
+    }
+    uint32_t deviceTypeCount = fdp.ConsumeIntegralInRange<size_t>(0, DeviceTypeVec.size() - 1);
     DeviceType deviceType = DeviceTypeVec[deviceTypeCount];
     hpaePolicyManager.GetInstance().SetAudioEnhanceProperty(propertyArray2, deviceType);
 }
 
-void GetAudioEnhancePropertyFuzzTest()
+void GetAudioEnhancePropertyFuzzTest(FuzzedDataProvider& fdp)
 {
     HPAE::HpaePolicyManager hpaePolicyManager;
     AudioEffectPropertyArrayV3 propertyArray3;
-    uint32_t deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
+    uint32_t deviceTypeCount = fdp.ConsumeIntegralInRange<size_t>(0, DeviceTypeVec.size() - 1);
     DeviceType deviceType = DeviceTypeVec[deviceTypeCount];
     hpaePolicyManager.GetInstance().GetAudioEnhanceProperty(propertyArray3, deviceType);
 }
 
-void UpdateExtraSceneTypeFuzzTest()
+void UpdateExtraSceneTypeFuzzTest(FuzzedDataProvider& fdp)
 {
     HPAE::HpaePolicyManager hpaePolicyManager;
-    std::string mainkey = "other_mainkey";
-    std::string subkey = "other_subkey";
-    std::string extraSceneType = "extra_scene";
+    std::string mainkey = fdp.ConsumeRandomLengthString(MAX_KEY_LEN);
+    if (mainkey.empty()) {
+        mainkey = DEFAULT_MAINKEY_OTHER;
+    }
+    std::string subkey = fdp.ConsumeRandomLengthString(MAX_KEY_LEN);
+    if (subkey.empty()) {
+        subkey = DEFAULT_SUBKEY_OTHER;
+    }
+    std::string extraSceneType = fdp.ConsumeRandomLengthString(MAX_SCENE_LEN);
+    if (extraSceneType.empty()) {
+        extraSceneType = DEFAULT_EXTRA_SCENE;
+    }
     hpaePolicyManager.GetInstance().UpdateExtraSceneType(mainkey, subkey, extraSceneType);
 }
 
-void InitAudioEffectChainManagerFuzzTest()
+void InitAudioEffectChainManagerFuzzTest(FuzzedDataProvider& fdp)
 {
     HPAE::HpaePolicyManager hpaePolicyManager;
-    std::vector<EffectChain> effectChains = {{"EFFECTCHAIN_SPK_MUSIC", {}, ""}, {"EFFECTCHAIN_BT_MUSIC", {}, ""}};
+
+    EffectChain chain1;
+    EffectChain chain2;
+    chain1.name = fdp.ConsumeRandomLengthString(MAX_NAME_LEN);
+    if (chain1.name.empty()) {
+        chain1.name = DEFAULT_CHAIN_SPK_MUSIC;
+    }
+    chain1.label = fdp.ConsumeRandomLengthString(MAX_NAME_LEN);
+    chain2.name = fdp.ConsumeRandomLengthString(MAX_NAME_LEN);
+    if (chain2.name.empty()) {
+        chain2.name = DEFAULT_CHAIN_BT_MUSIC;
+    }
+    chain2.label = fdp.ConsumeRandomLengthString(MAX_NAME_LEN);
+
+    std::vector<EffectChain> effectChains = { chain1, chain2 };
     EffectChainManagerParam effectChainManagerParam;
     std::vector<std::shared_ptr<AudioEffectLibEntry>> effectLibraryList;
     hpaePolicyManager.GetInstance().InitAudioEffectChainManager(effectChains,
         effectChainManagerParam, effectLibraryList);
 }
 
-void SetOutputDeviceSinkFuzzTest()
+void SetOutputDeviceSinkFuzzTest(FuzzedDataProvider& fdp)
 {
     HPAE::HpaePolicyManager hpaePolicyManager;
-    int32_t device = GetData<int32_t>();
-    std::string sinkName = "abc";
+    int32_t device = fdp.ConsumeIntegral<int32_t>();
+    std::string sinkName = fdp.ConsumeRandomLengthString(MAX_DEVICE_NAME_LEN);
+    if (sinkName.empty()) {
+        sinkName = DEFAULT_SINK_NAME;
+    }
     hpaePolicyManager.GetInstance().SetOutputDeviceSink(device, sinkName);
 }
 
-void SetAbsVolumeStateToEffectFuzzTest()
+void SetAbsVolumeStateToEffectFuzzTest(FuzzedDataProvider& fdp)
 {
     HPAE::HpaePolicyManager hpaePolicyManager;
-    bool absVolumeState = GetData<bool>();
+    bool absVolumeState = fdp.ConsumeBool();
     hpaePolicyManager.GetInstance().SetAbsVolumeStateToEffect(absVolumeState);
 }
 
-void InitHdiStateFuzzTest()
+void UpdateParamExtraFuzzTest(FuzzedDataProvider& fdp)
 {
     HPAE::HpaePolicyManager hpaePolicyManager;
-    hpaePolicyManager.GetInstance().InitHdiState();
-}
-
-void UpdateParamExtraFuzzTest()
-{
-    HPAE::HpaePolicyManager hpaePolicyManager;
-    std::string mainkey = "device_status";
-    std::string subkey = "update_audio_effect_type";
-    std::string value = "test";
+    std::string mainkey = fdp.ConsumeRandomLengthString(MAX_KEY_LEN);
+    if (mainkey.empty()) {
+        mainkey = DEFAULT_MAINKEY_DEVICE_STATUS;
+    }
+    std::string subkey = fdp.ConsumeRandomLengthString(MAX_KEY_LEN);
+    if (subkey.empty()) {
+        subkey = DEFAULT_SUBKEY_UPDATE_EFFECT_TYPE;
+    }
+    std::string value = fdp.ConsumeRandomLengthString(MAX_KEY_LEN);
+    if (value.empty()) {
+        value = DEFAULT_VALUE_GENERIC;
+    }
     hpaePolicyManager.GetInstance().UpdateParamExtra(mainkey, subkey, value);
 }
 
-void InitAudioEnhanceChainManagerFuzzTest()
+void InitAudioEnhanceChainManagerFuzzTest(FuzzedDataProvider& fdp)
 {
     HPAE::HpaePolicyManager hpaePolicyManager;
-    std::vector<EffectChain> enhanceChains = {{"EFFECTCHAIN_SPK_MUSIC", {}, ""}, {"EFFECTCHAIN_BT_MUSIC", {}, ""}};
+    EffectChain chain1;
+    EffectChain chain2;
+    chain1.name = fdp.ConsumeRandomLengthString(MAX_NAME_LEN);
+    if (chain1.name.empty()) {
+        chain1.name = DEFAULT_CHAIN_SPK_MUSIC;
+    }
+    chain2.name = fdp.ConsumeRandomLengthString(MAX_NAME_LEN);
+    if (chain2.name.empty()) {
+        chain2.name = DEFAULT_CHAIN_BT_MUSIC;
+    }
+    std::vector<EffectChain> enhanceChains = { chain1, chain2 };
     EffectChainManagerParam managerParam;
     std::vector<std::shared_ptr<AudioEffectLibEntry>> enhanceLibraryList;
     hpaePolicyManager.GetInstance().InitAudioEnhanceChainManager(enhanceChains, managerParam, enhanceLibraryList);
 }
 
-void SetAudioParameterFuzzTest()
+void SetAudioParameterFuzzTest(FuzzedDataProvider& fdp)
 {
     HPAE::HpaePolicyManager hpaePolicyManager;
-    std::string adapterName = "abc";
-    AudioParamKey key = GetData<AudioParamKey>();
-    std::string condition = "123456";
-    std::string value = "123456";
+    std::string adapterName = fdp.ConsumeRandomLengthString(MAX_NAME_LEN);
+    if (adapterName.empty()) {
+        adapterName = DEFAULT_ADAPTER_NAME;
+    }
+    AudioParamKey key = static_cast<AudioParamKey>(fdp.ConsumeIntegral<int32_t>());
+    std::string condition = fdp.ConsumeRandomLengthString(MAX_KEY_LEN);
+    if (condition.empty()) {
+        condition = DEFAULT_SESSION_ID;
+    }
+    std::string value = fdp.ConsumeRandomLengthString(MAX_KEY_LEN);
+    if (value.empty()) {
+        value = DEFAULT_SESSION_ID;
+    }
     hpaePolicyManager.GetInstance().SetAudioParameter(adapterName, key, condition, value);
 }
 
@@ -304,7 +373,6 @@ TestFuncs g_testFuncs[] = {
     EffectRotationUpdateFuzzTest,
     SetEffectSystemVolumeFuzzTest,
     SetAudioEffectPropertyFuzzTest,
-    GetAudioEffectPropertyFuzzTest,
     SetInputDeviceFuzzTest,
     SetOutputDeviceFuzzTest,
     SetVolumeInfoFuzzTest,
@@ -316,7 +384,6 @@ TestFuncs g_testFuncs[] = {
     InitAudioEffectChainManagerFuzzTest,
     SetOutputDeviceSinkFuzzTest,
     SetAbsVolumeStateToEffectFuzzTest,
-    InitHdiStateFuzzTest,
     UpdateParamExtraFuzzTest,
     InitAudioEnhanceChainManagerFuzzTest,
     SetAudioParameterFuzzTest,
@@ -327,16 +394,12 @@ bool FuzzTest(const uint8_t* rawData, size_t size)
     if (rawData == nullptr) {
         return false;
     }
+    FuzzedDataProvider fdp(rawData, size);
 
-    // initialize data
-    RAW_DATA = rawData;
-    g_dataSize = size;
-    g_pos = 0;
-
-    uint32_t code = GetData<uint32_t>();
-    uint32_t len = GetArrLength(g_testFuncs);
+    uint32_t code = fdp.ConsumeIntegral<uint32_t>();
+    uint32_t len  = std::size(g_testFuncs);
     if (len > 0) {
-        g_testFuncs[code % len]();
+        g_testFuncs[code % len](fdp);
     } else {
         AUDIO_INFO_LOG("%{public}s: The len length is equal to 0", __func__);
     }
@@ -345,6 +408,12 @@ bool FuzzTest(const uint8_t* rawData, size_t size)
 }
 } // namespace AudioStandard
 } // namesapce OHOS
+
+extern "C" int LLVMFuzzerInitialize(int *argc, char ***argv)
+{
+    OHOS::AudioStandard::CombinedOutOnlyQueriesFuzzTest();
+    return 0;
+}
 
 /* Fuzzer entry point */
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
