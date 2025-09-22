@@ -262,6 +262,7 @@ int32_t HpaeInjectorRendererManager::DeInit(bool isMoveDefault)
         sinkOutputNode_->ResetAll();
     }
     isInit_.store(false);
+    return SUCCESS;
 }
 
 bool HpaeInjectorRendererManager::IsInit()
@@ -593,8 +594,7 @@ int32_t HpaeInjectorRendererManager::DisConnectInputSession(const uint32_t &sess
     Trace trace("[" + std::to_string(sessionId) + "]HpaeInjectorRendererManager::DisConnectInputSession");
     CHECK_AND_RETURN_RET_LOG(SafeGetMap(sinkInputNodeMap_, sessionId), ERR_INVALID_PARAM,
         "disconnect fail, session %{public}u not found", sessionId);
-    CHECK_AND_RETURN_RET(sinkInputNodeMap_[sessionId]->GetState() != HPAE_SESSION_RUNNING, SUCCESS);
-    CHECK_AND_RETURN_RET_LOG(sinkOutputNode_ != nullptr && sceneCluster_ != nullptr, SUCCESS);
+    CHECK_AND_RETURN_RET(sinkOutputNode_ != nullptr && sceneCluster_ != nullptr, SUCCESS);
     sceneCluster_->DisConnect(sinkInputNodeMap_[sessionId]);
 
     if (sceneCluster_->GetConnectSinkInputNum() == 0) {

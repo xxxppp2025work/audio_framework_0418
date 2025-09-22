@@ -18,7 +18,6 @@
 #endif
 
 #include "hpae_sink_virtual_output_node.h"
-#include <algorithm>
 #include "audio_common_utils.h"
 #include "audio_errors.h"
 #include "audio_utils.h"
