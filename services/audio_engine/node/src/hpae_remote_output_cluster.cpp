@@ -53,12 +53,13 @@ void HpaeRemoteOutputCluster::DoProcess()
     hpaeSinkOutputNode_->DoProcess();
     std::vector<HpaeProcessorType> needErased;
     for (auto &mixerNode : sceneMixerMap_) {
-        if (mixerNode.second->GetPreOutNum() == 0) {
-            ++sceneStopCountMap_[mixerNode.first];
+        if (sceneMixerMap_.size() <= 1 && mixerNode.second->GetPreOutNum() == 0) {
+            ++stopCount_;
         } else {
-            sceneStopCountMap_[mixerNode.first] = 0;
+            stopCount_ = 0;
         }
-        if (sceneStopCountMap_[mixerNode.first] > timeoutThdFrames_) {
+
+        if (stopCount_ > timeoutThdFrames_ || (sceneMixerMap_.size() > 1 && mixerNode.second->GetPreOutNum() == 0)) {
             needErased.emplace_back(mixerNode.first);
             hpaeSinkOutputNode_->DisConnect(mixerNode.second);
         }
@@ -68,6 +69,7 @@ void HpaeRemoteOutputCluster::DoProcess()
     }
     if (hpaeSinkOutputNode_->GetPreOutNum() == 0) {
         int32_t ret = hpaeSinkOutputNode_->RenderSinkStop();
+        stopCount_ = 0;
         AUDIO_INFO_LOG("timeout RenderSinkStop ret :%{public}d", ret);
     }
 }
