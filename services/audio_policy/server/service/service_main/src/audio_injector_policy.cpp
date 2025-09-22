@@ -16,6 +16,7 @@
 #include "audio_policy_manager_factory.h"
 #include "audio_core_service.h"
 #include "audio_device_info.h"
+#include "audio_interrupt_service.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -164,6 +165,57 @@ int32_t AudioInjectorPolicy::RemoveCaptureInjector()
         CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "RemoveCaptureInjector failed");
         isConnected_ = false;
     }
+    return SUCCESS;
+}
+
+void AudioInjectorPolicy::SetInterruptService(std::shared_ptr<AudioInterruptService> interruptService)
+{
+    interruptService_ = interruptService;
+}
+
+void AudioInjectorPolicy::AddInjectorStreamId(const uint32_t streamId)
+{
+    std::lock_guard<std::shared_mutex> lock(injectLock_);
+    injectorStreamIds_.insert(streamId);
+}
+
+void AudioInjectorPolicy::DeleteInjectorStreamId(const uint32_t streamId)
+{
+    std::lock_guard<std::shared_mutex> lock(injectLock_);
+    if (injectorStreamIds_.count(streamId) > 0) {
+        injectorStreamIds_.erase(streamId);
+    }
+}
+
+bool AudioInjectorPolicy::IsActivateInterruptStreamId(const uint32_t streamId)
+{
+    std::lock_guard<std::shared_mutex> lock(injectLock_);
+    if (injectorStreamIds_.count(streamId) > 0) {
+        return true;
+    }
+    return false;
+}
+
+void AudioInjectorPolicy::SendInterruptEventToInjectorStreams(const std::shared_ptr<AudioPolicyServerHandler> &handler)
+{
+    std::lock_guard<std::shared_mutex> lock(injectLock_);
+    InterruptEventInternal interruptEvent {INTERRUPT_TYPE_BEGIN, INTERRUPT_FORCE,
+            INTERRUPT_HINT_STOP, 1.0f};
+    for (const auto& pair : rendererStreamMap_) {
+        handler->SendInterruptEventWithStreamIdCallback(interruptEvent, pair.first);
+    }
+}
+
+int32_t AudioInjectorPolicy::SetInjectorStreamsMute(bool newMicrophoneMute)
+{
+    std::lock_guard<std::shared_mutex> lock(injectLock_);
+    const sptr<IStandardAudioService> gsp = interruptService_->GetAudioServerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERR_UNKNOWN, "error for audio server proxy null");
+    std::string identity = IPCSkeleton::ResetCallingIdentity();
+    for (const auto& pair : rendererStreamMap_) {
+        gsp->SetNonInterruptMute(pair.first, newMicrophoneMute);
+    }
+    IPCSkeleton::SetCallingIdentity(identity);
     return SUCCESS;
 }
 }  //  namespace AudioStandard

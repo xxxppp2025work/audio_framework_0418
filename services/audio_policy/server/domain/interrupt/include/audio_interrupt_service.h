@@ -35,6 +35,7 @@
 #include "audio_interrupt_zone.h"
 #include "audio_info.h"
 #include "istandard_audio_service.h"
+#include "audio_injector_policy.h"
 
 namespace OHOS {
 namespace AudioStandard {
