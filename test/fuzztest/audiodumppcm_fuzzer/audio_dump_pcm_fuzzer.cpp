@@ -17,6 +17,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <fuzzer/FuzzedDataProvider.h>
 #include "audio_info.h"
 #include "audio_policy_server.h"
 #include "audio_policy_service.h"
@@ -51,47 +52,23 @@ namespace OHOS {
 namespace AudioStandard {
 using namespace std;
 
-static const uint8_t* RAW_DATA = nullptr;
-static size_t g_dataSize = 0;
-static size_t g_pos;
 const size_t THRESHOLD = 10;
 static int32_t NUM_2 = 2;
+constexpr size_t MAX_DUMP_FILE_NAME_LEN = 32;
+constexpr size_t CACHE_DATA_MAX_LEN = 1024;
+constexpr size_t MEMBLOCK_MAX_LEN = 64 * 1024;
+constexpr size_t PARAM_VALUE_MAX_LEN = 16;
+constexpr uint32_t SIMPLE_OPS_MAX_CHUNKS = 3;
+constexpr const char* DEFAULT_DUMP_FILE_NAME = "test.txt";
+constexpr const char* DEFAULT_FILE_NAME_ABC = "abc";
+constexpr const char* DEFAULT_PARAM_VALUE = "test";
 
-typedef void (*TestFuncs)();
+using TestFuncs = void (*)(FuzzedDataProvider& fdp);
 
-template<class T>
-T GetData()
-{
-    T object {};
-    size_t objectSize = sizeof(object);
-    if (g_dataSize < g_pos) {
-        return object;
-    }
-    if (RAW_DATA == nullptr || objectSize > g_dataSize - g_pos) {
-        return object;
-    }
-    errno_t ret = memcpy_s(&object, objectSize, RAW_DATA + g_pos, objectSize);
-    if (ret != EOK) {
-        return {};
-    }
-    g_pos += objectSize;
-    return object;
-}
-
-template<class T>
-uint32_t GetArrLength(T& arr)
-{
-    if (arr == nullptr) {
-        AUDIO_INFO_LOG("%{public}s: The array length is equal to 0", __func__);
-        return 0;
-    }
-    return sizeof(arr) / sizeof(arr[0]);
-}
-
-void InitFuzzTest()
+void InitFuzzTest(FuzzedDataProvider& fdp)
 {
     AudioCacheMgrInner audioCacheMgrInner;
-    audioCacheMgrInner.isInited_ = GetData<uint32_t>() % NUM_2;
+    audioCacheMgrInner.isInited_ = fdp.ConsumeBool();
     audioCacheMgrInner.Init();
 }
 
@@ -103,87 +80,99 @@ void DeInitFuzzTest()
     audioCacheMgrInner.DeInit();
 }
 
-void DumpAllMemBlockFuzzTest()
+void DumpAllMemBlockFuzzTest(FuzzedDataProvider& fdp)
 {
     AudioCacheMgrInner audioCacheMgrInner;
     std::shared_ptr<MemChunk> memChunk = std::make_shared<MemChunk>();
-    audioCacheMgrInner.isInited_ = GetData<uint32_t>() % NUM_2;
+    audioCacheMgrInner.isInited_ = fdp.ConsumeBool();
     audioCacheMgrInner.memChunkDeque_.push_back(memChunk);
     audioCacheMgrInner.DumpAllMemBlock();
 }
 
-void CacheDataFuzzTest()
+void CacheDataFuzzTest(FuzzedDataProvider& fdp)
 {
-    std::string dumpFileName;
-    void* srcDataPointer;
-    size_t dataLength = THRESHOLD;
-    uint8_t srcBuffer[THRESHOLD] = {0};
     auto audioCacheMgrInner = std::make_shared<AudioCacheMgrInner>();
     if (audioCacheMgrInner == nullptr) {
         return;
     }
-    dumpFileName = "test.txt";
-    srcDataPointer = static_cast<void *>(srcBuffer);
-    audioCacheMgrInner->isInited_ = GetData<uint32_t>() % NUM_2;
+
+    std::string dumpFileName = fdp.ConsumeRandomLengthString(MAX_DUMP_FILE_NAME_LEN);
+    if (dumpFileName.empty()) {
+        dumpFileName = DEFAULT_DUMP_FILE_NAME;
+    }
+    size_t dataLength = fdp.ConsumeIntegralInRange<size_t>(1, CACHE_DATA_MAX_LEN);
+    std::vector<uint8_t> buf(dataLength, 0);
+    fdp.ConsumeData(buf.data(), buf.size());
+    void* srcDataPointer = static_cast<void*>(buf.data());
+    audioCacheMgrInner->isInited_ = fdp.ConsumeBool();
     audioCacheMgrInner->CacheData(dumpFileName, srcDataPointer, dataLength);
-    audioCacheMgrInner->isDumpingData_ = GetData<uint32_t>() % NUM_2;
+    audioCacheMgrInner->isDumpingData_ = fdp.ConsumeBool();
     audioCacheMgrInner->CacheData(dumpFileName, srcDataPointer, dataLength);
-    audioCacheMgrInner->totalMemChunkNums_ = (GetData<uint32_t>() % NUM_2) * NUM_2 - 1;
+    audioCacheMgrInner->totalMemChunkNums_ = (fdp.ConsumeBool() ? 0 : NUM_2) * NUM_2 - 1;
     audioCacheMgrInner->CacheData(dumpFileName, srcDataPointer, dataLength);
 }
 
-void GetCachedDurationFuzzTest()
+void GetCachedDurationFuzzTest(FuzzedDataProvider& fdp)
 {
-    int64_t startTime = 0;
-    int64_t endTime = 0;
+    int64_t startTime = fdp.ConsumeIntegral<int64_t>();
+    int64_t endTime = fdp.ConsumeIntegral<int64_t>();
     std::shared_ptr<MemChunk> memChunk = std::make_shared<MemChunk>();
     if (memChunk == nullptr) {
         return;
     }
     AudioCacheMgrInner audioCacheMgrInner;
-    audioCacheMgrInner.isInited_ = GetData<uint32_t>() % NUM_2;
+    audioCacheMgrInner.isInited_ = fdp.ConsumeBool();
     audioCacheMgrInner.GetCachedDuration(startTime, endTime);
     audioCacheMgrInner.memChunkDeque_.push_back(memChunk);
     audioCacheMgrInner.memChunkDeque_.push_back(memChunk);
     audioCacheMgrInner.GetCachedDuration(startTime, endTime);
 }
 
-void GetDumpParameterFuzzTest()
+void GetDumpParameterFuzzTest(FuzzedDataProvider& fdp)
 {
+    const char* roleList[] = { "STATUS", "TIME", "MEMORY", "test" };
+    size_t roleListCount = fdp.ConsumeIntegralInRange<size_t>(0, std::size(roleList) - 1);
+
     std::vector<std::string> subKeys;
     std::vector<std::pair<std::string, std::string>> result;
     AudioCacheMgrInner audioCacheMgrInner;
-    std::vector<std::string> roleList = {"STATUS", "TIME", "MEMORY", "test"};
-    uint32_t roleListCount = GetData<uint32_t>() % roleList.size();
-    subKeys.push_back(roleList[roleListCount]);
+    subKeys.emplace_back(roleList[roleListCount]);
     audioCacheMgrInner.GetDumpParameter(subKeys, result);
 }
 
-void SetDumpParameterFuzzTest()
+void SetDumpParameterFuzzTest(FuzzedDataProvider& fdp)
 {
+    const char* roleList[] = { "OPEN", "CLOSE", "UPLOAD", "test1" };
+    size_t roleListCount = fdp.ConsumeIntegralInRange<size_t>(0, std::size(roleList) - 1);
+
+    std::string value = fdp.ConsumeRandomLengthString(PARAM_VALUE_MAX_LEN);
+    if (value.empty()) {
+        value = DEFAULT_PARAM_VALUE;
+    }
     std::vector<std::pair<std::string, std::string>> params;
+    params.emplace_back(std::make_pair(std::string(roleList[roleListCount]), std::move(value)));
     AudioCacheMgrInner audioCacheMgrInner;
-    std::vector<std::string> roleList = {"OPEN", "CLOSE", "UPLOAD", "test1"};
-    uint32_t roleListCount = GetData<uint32_t>() % roleList.size();
-    params.push_back(std::make_pair(roleList[roleListCount], "test"));
     audioCacheMgrInner.SetDumpParameter(params);
 }
 
-void OnHandleFuzzTest()
+void OnHandleFuzzTest(FuzzedDataProvider& fdp)
 {
-    int64_t data = 0;
     auto audioCacheMgrInner = std::make_shared<AudioCacheMgrInner>();
     if (audioCacheMgrInner == nullptr) {
         return;
     }
-    uint32_t code = GetData<uint32_t>() % (AudioCacheMgrInner::RAISE_PRIORITY + 1);
+    uint32_t code = fdp.ConsumeIntegralInRange<uint32_t>(0, static_cast<uint32_t>(AudioCacheMgrInner::RAISE_PRIORITY));
+    int64_t data = fdp.ConsumeIntegral<int64_t>();
     audioCacheMgrInner->OnHandle(code, data);
 }
 
-void GetMemBlockFuzzTest()
+void GetMemBlockFuzzTest(FuzzedDataProvider& fdp)
 {
-    size_t dataLength = GetData<size_t>();
-    std::string dumpFileName = "abc";
+    size_t dataLength = fdp.ConsumeIntegralInRange<size_t>(0, MEMBLOCK_MAX_LEN);
+    std::string dumpFileName = fdp.ConsumeRandomLengthString(MAX_DUMP_FILE_NAME_LEN);
+    if (dumpFileName.empty()) {
+        dumpFileName = DEFAULT_FILE_NAME_ABC;
+    }
     MemBlock curMemBlock;
     std::shared_ptr<MemChunk> memChunk = std::make_shared<MemChunk>();
     if (memChunk == nullptr) {
@@ -192,10 +181,10 @@ void GetMemBlockFuzzTest()
     memChunk->GetMemBlock(dataLength, dumpFileName, curMemBlock);
 }
 
-void GetMemChunkDurationFuzzTest()
+void GetMemChunkDurationFuzzTest(FuzzedDataProvider& fdp)
 {
-    int64_t startTime = GetData<int64_t>();
-    int64_t endTime = GetData<int64_t>();
+    int64_t startTime = fdp.ConsumeIntegral<int64_t>();
+    int64_t endTime = fdp.ConsumeIntegral<int64_t>();
     std::shared_ptr<MemChunk> memChunk = std::make_shared<MemChunk>();
     if (memChunk == nullptr) {
         return;
@@ -203,11 +192,11 @@ void GetMemChunkDurationFuzzTest()
     memChunk->GetMemChunkDuration(startTime, endTime);
 }
 
-void GetCurUsedMemoryFuzzTest()
+void GetCurUsedMemoryFuzzTest(FuzzedDataProvider& fdp)
 {
-    size_t dataLength = GetData<size_t>();
-    size_t bufferLength = GetData<size_t>();
-    size_t structLength = GetData<size_t>();
+    size_t dataLength = fdp.ConsumeIntegral<size_t>();
+    size_t bufferLength = fdp.ConsumeIntegral<size_t>();
+    size_t structLength = fdp.ConsumeIntegral<size_t>();
     std::shared_ptr<MemChunk> memChunk = std::make_shared<MemChunk>();
     if (memChunk == nullptr) {
         return;
@@ -215,36 +204,33 @@ void GetCurUsedMemoryFuzzTest()
     memChunk->GetCurUsedMemory(dataLength, bufferLength, structLength);
 }
 
-void ResetFuzzTest()
+void CombinedResetAndPrintFuzzTest()
 {
     std::shared_ptr<MemChunk> memChunk = std::make_shared<MemChunk>();
     if (memChunk == nullptr) {
         return;
     }
     memChunk->Reset();
-}
-
-void GetCurMemoryConditionFuzzTest()
-{
-    auto audioCacheMgrInner = std::make_shared<AudioCacheMgrInner>();
-    if (audioCacheMgrInner == nullptr) {
-        return;
-    }
-    size_t dataLength = GetData<size_t>();
-    size_t bufferLength = GetData<size_t>();
-    size_t structLength = GetData<size_t>();
-    audioCacheMgrInner->GetCurMemoryCondition(dataLength, bufferLength, structLength);
-}
-
-void PrintCurMemoryConditionFuzzTest()
-{
     AudioCacheMgrInner audioCacheMgrInner;
     audioCacheMgrInner.PrintCurMemoryCondition();
 }
 
+void GetCurMemoryConditionFuzzTest(FuzzedDataProvider& fdp)
+{
+    AudioCacheMgrInner audioCacheMgrInner;
+    audioCacheMgrInner.isInited_ = fdp.ConsumeBool();
+    uint32_t chunkCount = fdp.ConsumeIntegralInRange<uint32_t>(0, SIMPLE_OPS_MAX_CHUNKS);
+    for (uint32_t i = 0; i < chunkCount; ++i) {
+        audioCacheMgrInner.memChunkDeque_.push_back(std::make_shared<MemChunk>());
+    }
+    size_t dataLength = fdp.ConsumeIntegral<size_t>();
+    size_t bufferLength = fdp.ConsumeIntegral<size_t>();
+    size_t structLength = fdp.ConsumeIntegral<size_t>();
+    audioCacheMgrInner.GetCurMemoryCondition(dataLength, bufferLength, structLength);
+}
+
 TestFuncs g_testFuncs[] = {
     InitFuzzTest,
-    DeInitFuzzTest,
     DumpAllMemBlockFuzzTest,
     CacheDataFuzzTest,
     GetCachedDurationFuzzTest,
@@ -254,9 +240,7 @@ TestFuncs g_testFuncs[] = {
     GetMemBlockFuzzTest,
     GetMemChunkDurationFuzzTest,
     GetCurUsedMemoryFuzzTest,
-    ResetFuzzTest,
     GetCurMemoryConditionFuzzTest,
-    PrintCurMemoryConditionFuzzTest,
 };
 
 void FuzzTest(const uint8_t* rawData, size_t size)
@@ -264,16 +248,12 @@ void FuzzTest(const uint8_t* rawData, size_t size)
     if (rawData == nullptr) {
         return;
     }
+    FuzzedDataProvider fdp(rawData, size);
 
-    // initialize data
-    RAW_DATA = rawData;
-    g_dataSize = size;
-    g_pos = 0;
-
-    uint32_t code = GetData<uint32_t>();
-    uint32_t len = GetArrLength(g_testFuncs);
+    uint32_t code = fdp.ConsumeIntegral<uint32_t>();
+    uint32_t len = std::size(g_testFuncs);
     if (len > 0) {
-        g_testFuncs[code % len]();
+        g_testFuncs[code % len](fdp);
     } else {
         AUDIO_INFO_LOG("%{public}s: The len length is equal to 0", __func__);
     }
@@ -281,7 +261,14 @@ void FuzzTest(const uint8_t* rawData, size_t size)
     return;
 }
 } // namespace AudioStandard
-} // namesapce OHOS
+} // namespace OHOS
+
+extern "C" int LLVMFuzzerInitialize(int *argc, char ***argv)
+{
+    OHOS::AudioStandard::DeInitFuzzTest();
+    OHOS::AudioStandard::CombinedResetAndPrintFuzzTest();
+    return 0;
+}
 
 /* Fuzzer entry point */
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)

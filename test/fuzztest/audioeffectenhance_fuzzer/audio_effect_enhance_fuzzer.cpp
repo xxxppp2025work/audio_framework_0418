@@ -17,6 +17,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <fuzzer/FuzzedDataProvider.h>
 #include "securec.h"
 
 #include "audio_effect_log.h"
@@ -34,17 +35,18 @@ using namespace std;
 
 namespace OHOS {
 namespace AudioStandard {
-const int32_t LIMITSIZE = 4;
-const string EXTRASCENETYPE = "2";
-const uint32_t AUDIOEFFECTSCENE_LENGTH = 6;
-const uint32_t CHANNEL_NUM = 10;
 constexpr uint32_t INFOCHANNELS = 2;
 constexpr uint64_t INFOCHANNELLAYOUT = 0x3;
-static const uint8_t *RAW_DATA = nullptr;
-static size_t g_dataSize = 0;
-static size_t g_pos;
 const size_t THRESHOLD = 10;
-const int32_t NUM_2 = 2;
+const int32_t LIMITSIZE = 4;
+const uint32_t CHANNEL_NUM = 10;
+constexpr size_t MAX_LEN = 32;
+constexpr const char* DEFAULT_SCENE_MOVIE = "SCENE_MOVIE";
+constexpr const char* DEFAULT_SCENE_MUSIC = "SCENE_MUSIC";
+constexpr const char* DEFAULT_EFFECT_MODE = "EFFECT_DEFAULT";
+constexpr const char* DEFAULT_SESSION_ID  = "123456";
+constexpr const char* DEFAULT_SINK_NAME   = "Speaker";
+
 vector<EffectChain> DEFAULT_EFFECT_CHAINS = {{"EFFECTCHAIN_SPK_MUSIC", {}, ""}, {"EFFECTCHAIN_BT_MUSIC", {}, ""}};
 vector<shared_ptr<AudioEffectLibEntry>> DEFAULT_EFFECT_LIBRARY_LIST = {};
 
@@ -53,43 +55,23 @@ EffectChainManagerParam DEFAULT_EFFECT_CHAIN_MANAGER_PARAM{
     "SCENE_DEFAULT",
     {},
     {{"SCENE_MOVIE_&_EFFECT_DEFAULT_&_DEVICE_TYPE_SPEAKER", "EFFECTCHAIN_SPK_MUSIC"},
-        {"SCENE_MOVIE_&_EFFECT_DEFAULT_&_DEVICE_TYPE_BLUETOOTH_A2DP", "EFFECTCHAIN_BT_MUSIC"}},
+     {"SCENE_MOVIE_&_EFFECT_DEFAULT_&_DEVICE_TYPE_BLUETOOTH_A2DP", "EFFECTCHAIN_BT_MUSIC"}},
     {{"effect1", "property1"}, {"effect4", "property5"}, {"effect1", "property4"}}
 };
 
-/*
-* describe: get data from outside untrusted data(RAW_DATA) which size is according to sizeof(T)
-* tips: only support basic type
-*/
-template<class T>
-T GetData()
-{
-    T object {};
-    size_t objectSize = sizeof(object);
-    if (RAW_DATA == nullptr || objectSize > g_dataSize - g_pos) {
-        return object;
-    }
-    errno_t ret = memcpy_s(&object, objectSize, RAW_DATA + g_pos, objectSize);
-    if (ret != EOK) {
-        return {};
-    }
-    g_pos += objectSize;
-    return object;
-}
+SessionEffectInfo DEFAULT_INFO = {
+    DEFAULT_EFFECT_MODE,
+    DEFAULT_SCENE_MOVIE,
+    INFOCHANNELS,
+    INFOCHANNELLAYOUT,
+};
 
-template<class T>
-uint32_t GetArrLength(T& arr)
+void AudioEffectChainEnhance(FuzzedDataProvider& fdp, std::shared_ptr<AudioEffectChain> audioEffectChain)
 {
-    if (arr == nullptr) {
-        AUDIO_INFO_LOG("%{public}s: The array length is equal to 0", __func__);
-        return 0;
+    std::string sceneType = fdp.ConsumeRandomLengthString(MAX_LEN);
+    if (sceneType.empty()) {
+        sceneType = DEFAULT_SCENE_MUSIC;
     }
-    return sizeof(arr) / sizeof(arr[0]);
-}
-
-void AudioEffectChainEnhance(std::shared_ptr<AudioEffectChain> audioEffectChain)
-{
-    std::string sceneType = "SCENE_MUSIC";
 #ifdef SENSOR_ENABLE
     std::shared_ptr<HeadTracker> headTracker = nullptr;
     headTracker = std::make_shared<HeadTracker>();
@@ -98,25 +80,29 @@ void AudioEffectChainEnhance(std::shared_ptr<AudioEffectChain> audioEffectChain)
     audioEffectChain = std::make_shared<AudioEffectChain>(sceneType);
 #endif
 
-    int32_t streamUsage = GetData<int32_t>();
+    int32_t streamUsage = fdp.ConsumeIntegral<int32_t>();
     audioEffectChain->SetStreamUsage(streamUsage);
 
-    std::string effect = "";
-    std::string property = "";
+    std::string effect = fdp.ConsumeRandomLengthString(MAX_LEN);
+    std::string property = fdp.ConsumeRandomLengthString(MAX_LEN);
     audioEffectChain->SetEffectProperty(effect, property);
 
     audioEffectChain->UpdateEffectParam();
     audioEffectChain->UpdateMultichannelIoBufferConfigInner();
 
-    float volume = GetData<float>();
+    float volume = fdp.ConsumeFloatingPoint<float>();
     audioEffectChain->GetFinalVolume();
     audioEffectChain->SetFinalVolume(volume);
 }
 
-void AudioEffectChainEnhanceFuzzTest()
+void AudioEffectChainEnhanceFuzzTest(FuzzedDataProvider& fdp)
 {
     std::shared_ptr<AudioEffectChain> audioEffectChain = nullptr;
-    std::string sceneType = "SCENE_MUSIC";
+    std::string sceneType = fdp.ConsumeRandomLengthString(MAX_LEN);
+    if (sceneType.empty()) {
+        sceneType = DEFAULT_SCENE_MUSIC;
+    }
+
 #ifdef SENSOR_ENABLE
     std::shared_ptr<HeadTracker> headTracker = nullptr;
     headTracker = std::make_shared<HeadTracker>();
@@ -124,85 +110,139 @@ void AudioEffectChainEnhanceFuzzTest()
 #else
     audioEffectChain = std::make_shared<AudioEffectChain>(sceneType);
 #endif
-    audioEffectChain->SetEffectMode("EFFECT_DEFAULT");
-    audioEffectChain->SetExtraSceneType(EXTRASCENETYPE);
-    uint32_t currSceneTypeInt = GetData<uint32_t>();
-    currSceneTypeInt = (currSceneTypeInt % AUDIOEFFECTSCENE_LENGTH);
-    AudioEffectScene currSceneType = static_cast<AudioEffectScene>(currSceneTypeInt);
+    std::string effectMode = fdp.ConsumeRandomLengthString(MAX_LEN);
+    if (effectMode.empty()) {
+        effectMode = DEFAULT_EFFECT_MODE;
+    }
+    audioEffectChain->SetEffectMode(effectMode);
+
+    std::string extraSceneType = fdp.ConsumeRandomLengthString(8);
+    audioEffectChain->SetExtraSceneType(extraSceneType);
+
+    auto sceneMin = static_cast<int>(SCENE_OTHERS);
+    auto sceneMax = static_cast<int>(SCENE_COLLABORATIVE);
+    AudioEffectScene currSceneType = static_cast<AudioEffectScene>(fdp.ConsumeIntegralInRange<int>(sceneMin, sceneMax));
     audioEffectChain->SetEffectCurrSceneType(currSceneType);
-    AudioEffectChainEnhance(audioEffectChain);
+    AudioEffectChainEnhance(fdp, audioEffectChain);
 }
 
-void AudioEffectChainManagerEnhanceFuzzTest()
+void AudioEffectChainManagerEnhanceFuzzTest(FuzzedDataProvider& fdp)
 {
+    AudioEffectChainManager::GetInstance()->InitAudioEffectChainManager(
+        DEFAULT_EFFECT_CHAINS, DEFAULT_EFFECT_CHAIN_MANAGER_PARAM, DEFAULT_EFFECT_LIBRARY_LIST);
+
     std::shared_ptr<AudioEffectVolume> audioEffectVolume = std::make_shared<AudioEffectVolume>();
     AudioEffectChainManager::GetInstance()->EffectDspVolumeUpdate(audioEffectVolume);
 
-    std::string mainkey = "audio_effect";
-    std::string subkey = "update_audio_effect_type";
-    std::string extraSceneType = "0";
+    std::string mainkey = fdp.ConsumeRandomLengthString(MAX_LEN);
+    if (mainkey.empty()) {
+        mainkey = "audio_effect";
+    }
+    std::string subkey = fdp.ConsumeRandomLengthString(MAX_LEN);
+    if (subkey.empty()) {
+        subkey = "update_audio_effect_type";
+    }
+    std::string extraSceneType = fdp.ConsumeRandomLengthString(8);
     AudioEffectChainManager::GetInstance()->UpdateParamExtra(mainkey, subkey, extraSceneType);
     AudioEffectChainManager::GetInstance()->SetSpatializationSceneTypeToChains();
     AudioEffectChainManager::GetInstance()->UpdateStreamUsage();
     AudioEffectChainManager::GetInstance()->UpdateCurrSceneTypeAndStreamUsageForDsp();
 
-    std::string sceneType = "SCENE_DEFAULT";
+    std::string sceneType = fdp.ConsumeRandomLengthString(MAX_LEN);
+    if (sceneType.empty()) {
+        sceneType = "SCENE_DEFAULT";
+    }
     AudioEffectChainManager::GetInstance()->GetSceneTypeToChainCount(sceneType);
 
-    std::set<std::string> sessions = {"12345", "67890", "34567"};
-    uint32_t maxSessionID = GetData<uint32_t>();
-    const std::string sessionID = "12345";
-    std::string sceneTypeMax = "EFFECT_NONE";
+    std::set<std::string> sessions;
+    size_t sessCnt = fdp.ConsumeIntegralInRange<size_t>(0, 5);
+    for (size_t i = 0; i < sessCnt; ++i) {
+        uint32_t sidNum = fdp.ConsumeIntegral<uint32_t>();
+        sessions.insert(std::to_string(sidNum));
+    }
+    uint32_t maxSessionID = fdp.ConsumeIntegral<uint32_t>();
+    std::string sessionID = std::to_string(fdp.ConsumeIntegral<uint32_t>());
+    std::string sceneTypeMax = fdp.ConsumeRandomLengthString(MAX_LEN);
+    if (sceneTypeMax.empty()) {
+        sceneTypeMax = "EFFECT_NONE";
+    }
     SessionEffectInfo sessionEffectInfo = {
-        "EFFECT_NONE",
-        "SCENE_MOVIE",
+        DEFAULT_EFFECT_MODE,
+        DEFAULT_SCENE_MOVIE,
         INFOCHANNELS,
         INFOCHANNELLAYOUT,
     };
 
     AudioEffectChainManager::GetInstance()->sessionIDToEffectInfoMap_[sessionID] = sessionEffectInfo;
-    const std::string scenePairType = "SCENE_MUSIC_&_DEVICE_TYPE_SPEAKER";
+    std::string scenePairType = fdp.ConsumeRandomLengthString(MAX_LEN);
+    if (scenePairType.empty()) {
+        scenePairType = "SCENE_MUSIC_&_DEVICE_TYPE_SPEAKER";
+    }
     AudioEffectChainManager::GetInstance()->FindMaxSessionID(maxSessionID, sceneTypeMax, scenePairType, sessions);
 }
 
-void AudioEffectChainAdapterFuzzTest()
+void AudioEffectChainAdapterFuzzTest(FuzzedDataProvider& fdp)
 {
 #ifdef SUPPORT_OLD_ENGINE
     struct BufferAttr bufferAttr;
-    char sceneType[] = "SCENE_MUSIC";
-    EffectChainManagerProcess(sceneType, &bufferAttr);
+    std::string sceneTypeStr = fdp.ConsumeRandomLengthString(MAX_LEN);
+    if (sceneTypeStr.empty()) {
+        sceneTypeStr = DEFAULT_SCENE_MUSIC;
+    }
+    std::vector<char> sceneTypeBuf(sceneTypeStr.begin(), sceneTypeStr.end());
+    sceneTypeBuf.push_back('\0');
+    EffectChainManagerProcess(sceneTypeBuf.data(), &bufferAttr);
 
-    const char *sceneTypeExist = "SCENE_MUSIC";
+    const char* sceneTypeExist = sceneTypeStr.c_str();
     EffectChainManagerGetSceneCount(sceneTypeExist);
 
-    const char *effectMode = "EFFECT_DEFAULT";
-    EffectChainManagerExist(sceneTypeExist, effectMode);
+    std::string effectModeStr = fdp.ConsumeRandomLengthString(MAX_LEN);
+    if (effectModeStr.empty()) {
+        effectModeStr = DEFAULT_EFFECT_MODE;
+    }
+    EffectChainManagerExist(sceneTypeExist, effectModeStr.c_str());
 
-    const uint64_t channelLayout = CH_LAYOUT_MONO;
+    const uint64_t layouts[] = { CH_LAYOUT_MONO, CH_LAYOUT_STEREO };
+    auto pick = [&](void) -> uint64_t {
+        size_t index = fdp.ConsumeIntegralInRange<size_t>(0, std::size(layouts) - 1);
+        return layouts[index];
+    };
+
     pa_channel_map processCm;
+    uint64_t channelLayout = pick();
     ConvertChLayoutToPaChMap(channelLayout, &processCm);
-
-    const uint64_t channelLayout2 = CH_LAYOUT_STEREO;
     pa_channel_map processCm2;
+    uint64_t channelLayout2 = pick();
     ConvertChLayoutToPaChMap(channelLayout2, &processCm2);
-    EffectChainManagerEffectUpdate();
-    EffectChainManagerStreamUsageUpdate();
 #endif
 }
 
-void ConvertChLayoutToPaChMapFuzzTest()
+void ConvertChLayoutToPaChMapFuzzTest(FuzzedDataProvider& fdp)
 {
 #ifdef SUPPORT_OLD_ENGINE
-    const char *sceneType = "SCENE_MUSIC";
+    std::string sceneTypeStr = fdp.ConsumeRandomLengthString(MAX_LEN);
+    if (sceneTypeStr.empty()) {
+        sceneTypeStr = DEFAULT_SCENE_MUSIC;
+    }
+    const char* sceneType = sceneTypeStr.c_str();
     AudioEffectChainManager::GetInstance()->InitAudioEffectChainManager(DEFAULT_EFFECT_CHAINS,
         DEFAULT_EFFECT_CHAIN_MANAGER_PARAM, DEFAULT_EFFECT_LIBRARY_LIST);
     EffectChainManagerInitCb(sceneType);
 
-    const uint64_t channelLayout = CH_LAYOUT_MONO;
+    const uint64_t layouts[] = {
+        CH_LAYOUT_MONO,
+        CH_LAYOUT_STEREO,
+    };
+    auto pick = [&](void) -> uint64_t {
+        size_t index = fdp.ConsumeIntegralInRange<size_t>(0, std::size(layouts) - 1);
+        return layouts[index];
+    };
+
+    uint64_t channelLayout = pick();
     pa_channel_map processCm;
     ConvertChLayoutToPaChMap(channelLayout, &processCm);
 
-    const uint64_t channelLayout2 = CH_LAYOUT_STEREO;
+    uint64_t channelLayout2 = pick();
     pa_channel_map processCm2;
     ConvertChLayoutToPaChMap(channelLayout2, &processCm2);
 
@@ -210,16 +250,41 @@ void ConvertChLayoutToPaChMapFuzzTest()
 #endif
 }
 
-void EffectChainManagerDeleteSessionInfoFuzzTest()
+void EffectChainManagerDeleteSessionInfoFuzzTest(FuzzedDataProvider& fdp)
 {
 #ifdef SUPPORT_OLD_ENGINE
-    const char *sceneType = "SCENE_MUSIC";
+    std::string sceneTypeStr = fdp.ConsumeRandomLengthString(MAX_LEN);
+    if (sceneTypeStr.empty()) {
+        sceneTypeStr = DEFAULT_SCENE_MUSIC;
+    }
+    const char* sceneType = sceneTypeStr.c_str();
+
     AudioEffectChainManager::GetInstance()->InitAudioEffectChainManager(DEFAULT_EFFECT_CHAINS,
         DEFAULT_EFFECT_CHAIN_MANAGER_PARAM, DEFAULT_EFFECT_LIBRARY_LIST);
     EffectChainManagerInitCb(sceneType);
 
-    const char *sessionid = "123456";
-    SessionInfoPack pack = {2, "3", "EFFECT_DEFAULT", "true", "1", "1"};
+    std::string sessionStr = fdp.ConsumeRandomLengthString(MAX_LEN);
+    if (sessionStr.empty()) {
+        sessionStr = DEFAULT_SESSION_ID;
+    }
+    const char* sessionid = sessionStr.c_str();
+
+    uint32_t packNum = fdp.ConsumeIntegral<uint32_t>();
+    std::string packStr2 = fdp.ConsumeRandomLengthString(8);
+    std::string packStr3 = fdp.ConsumeRandomLengthString(MAX_LEN);
+    std::string packStr4 = fdp.ConsumeBool() ? "true" : "false";
+    std::string packStr5 = fdp.ConsumeRandomLengthString(8);
+    std::string packStr6 = fdp.ConsumeRandomLengthString(8);
+
+    SessionInfoPack pack = {
+        packNum,
+        packStr2.c_str(),
+        packStr3.c_str(),
+        packStr4.c_str(),
+        packStr5.c_str(),
+        packStr6.c_str()
+    };
+
     EffectChainManagerAddSessionInfo(sceneType, sessionid, pack);
 
     sceneType = nullptr;
@@ -229,46 +294,50 @@ void EffectChainManagerDeleteSessionInfoFuzzTest()
 #endif
 }
 
-void EffectChainManagerReturnEffectChannelInfoFuzzTest()
+void EffectChainManagerReturnEffectChannelInfoFuzzTest(FuzzedDataProvider& fdp)
 {
 #ifdef SUPPORT_OLD_ENGINE
-    const char *sceneType = "test_scene";
-    uint32_t channels = 0;
+    std::string sceneTypeStr = fdp.ConsumeRandomLengthString(MAX_LEN);
+    if (sceneTypeStr.empty()) {
+        sceneTypeStr = "test_scene";
+    }
+    const char* sceneType = sceneTypeStr.c_str();
+
+    uint32_t channels = fdp.ConsumeIntegral<uint32_t>();
     EffectChainManagerReturnEffectChannelInfo(sceneType, &channels, nullptr);
 #endif
 }
 
-void EffectChainManagerQueryHdiSupportedChannelLayoutFuzzTest()
+void EffectChainManagerQueryHdiSupportedChannelLayoutFuzzTest(FuzzedDataProvider& fdp)
 {
 #ifdef SUPPORT_OLD_ENGINE
-    uint32_t channels = GetData<uint32_t>();
-    uint64_t channelLayout = GetData<uint64_t>();
+    uint32_t channels = fdp.ConsumeIntegral<uint32_t>();
+    uint64_t channelLayout = fdp.ConsumeIntegral<uint64_t>();
     // Intentionally test with nullptr for fuzzing
     EffectChainManagerQueryHdiSupportedChannelLayout(nullptr, nullptr);
     EffectChainManagerQueryHdiSupportedChannelLayout(&channels, &channelLayout);
 #endif
 }
 
-void EffectChainManagerSceneCheckFuzzTest()
+void EffectChainManagerNoArgStatusFuzzTest()
 {
 #ifdef SUPPORT_OLD_ENGINE
     EffectChainManagerSceneCheck(nullptr, nullptr);
-#endif
-}
-
-void EffectChainManagerGetSceneCountFuzzTest()
-{
-#ifdef SUPPORT_OLD_ENGINE
     EffectChainManagerGetSceneCount(nullptr);
+    EffectChainManagerEffectUpdate();
+    EffectChainManagerStreamUsageUpdate();
 #endif
 }
 
-void AudioEnhanceChainMoreFuzzTest()
+void AudioEnhanceChainMoreFuzzTest(FuzzedDataProvider& fdp)
 {
-    std::string scene = "scene";
+    std::string scene = fdp.ConsumeRandomLengthString(MAX_LEN);
+    if (scene.empty()) {
+        scene = "scene";
+    }
     AudioEnhanceParamAdapter algoParam;
     AudioEnhanceDeviceAttr deviceAttr;
-    uint64_t chainId = GetData<uint64_t>();
+    uint64_t chainId = fdp.ConsumeIntegral<uint64_t>();
     std::shared_ptr<AudioEnhanceChain> audioEnhanceChain =
         std::make_shared<AudioEnhanceChain>(chainId, scene, ScenePriority::PRIOR_SCENE, algoParam, deviceAttr);
     if (audioEnhanceChain == nullptr) {
@@ -290,12 +359,15 @@ void AudioEnhanceChainMoreFuzzTest()
     audioEnhanceChain->GetOutputDataFromChain(outBuf.data(), outBuf.size());
 }
 
-void AudioEnhanceChainSetParaFuzzTest()
+void AudioEnhanceChainSetParaFuzzTest(FuzzedDataProvider& fdp)
 {
-    std::string scene = "RECORD";
+    std::string scene = fdp.ConsumeRandomLengthString(MAX_LEN);
+    if (scene.empty()) {
+        scene = "RECORD";
+    }
     AudioEnhanceParamAdapter algoParam = {};
     AudioEnhanceDeviceAttr deviceAttr = {};
-    uint64_t chainId = GetData<uint64_t>();
+    uint64_t chainId = fdp.ConsumeIntegral<uint64_t>();
     std::shared_ptr<AudioEnhanceChain> audioEnhanceChain =
         std::make_shared<AudioEnhanceChain>(chainId, scene, ScenePriority::NORMAL_SCENE, algoParam, deviceAttr);
     if (audioEnhanceChain == nullptr) {
@@ -305,31 +377,46 @@ void AudioEnhanceChainSetParaFuzzTest()
     std::vector<EnhanceModulePara> moduleParas;
     audioEnhanceChain->CreateAllEnhanceModule(moduleParas);
 
-    std::string inputDevice = "inputDevice";
-    std::string deviceName = "deviceName";
+    std::string inputDevice = fdp.ConsumeRandomLengthString(MAX_LEN);
+    if (inputDevice.empty()) {
+        inputDevice = "inputDevice";
+    }
+    std::string deviceName = fdp.ConsumeRandomLengthString(MAX_LEN);
+    if (deviceName.empty()) {
+        deviceName = "deviceName";
+    }
     audioEnhanceChain->SetInputDevice(inputDevice, deviceName);
 
-    std::string effect = "voip_up";
-    std::string prop = "test_prop";
+    std::string effect = fdp.ConsumeRandomLengthString(MAX_LEN);
+    if (effect.empty()) {
+        effect = "voip_up";
+    }
+    std::string prop = fdp.ConsumeRandomLengthString(MAX_LEN);
+    if (prop.empty()) {
+        prop = "test_prop";
+    }
     audioEnhanceChain->SetEnhanceProperty(effect, prop);
 
-    bool isMute = (GetData<uint32_t>() % 2 == 0);
-    uint32_t systemVol = GetData<uint32_t>();
+    bool isMute = fdp.ConsumeBool();
+    uint32_t systemVol = fdp.ConsumeIntegral<uint32_t>();
     audioEnhanceChain->SetEnhanceParam(isMute, systemVol);
 
-    uint32_t foldState = GetData<uint32_t>();
+    uint32_t foldState = fdp.ConsumeIntegral<uint32_t>();
     audioEnhanceChain->SetFoldState(foldState);
 
     audioEnhanceChain->SetThreadHandler(nullptr);
     audioEnhanceChain->InitCommand();
 }
 
-void AudioEnhanceChainGetParaFuzzTest()
+void AudioEnhanceChainGetParaFuzzTest(FuzzedDataProvider& fdp)
 {
-    std::string scene = "VOIP_UP";
+    std::string scene = fdp.ConsumeRandomLengthString(MAX_LEN);
+    if (scene.empty()) {
+        scene = "VOIP_UP";
+    }
     AudioEnhanceParamAdapter algoParam = {};
     AudioEnhanceDeviceAttr deviceAttr = {};
-    uint64_t chainId = GetData<uint64_t>();
+    uint64_t chainId = fdp.ConsumeIntegral<uint64_t>();
     std::shared_ptr<AudioEnhanceChain> audioEnhanceChain =
         std::make_shared<AudioEnhanceChain>(chainId, scene, ScenePriority::NORMAL_SCENE, algoParam, deviceAttr);
     if (audioEnhanceChain == nullptr) {
@@ -346,14 +433,17 @@ void AudioEnhanceChainGetParaFuzzTest()
     audioEnhanceChain->GetAlgoConfig(micConfig, ecConfig, micRefConfig);
 }
 
-void ChainPoolFuzzTest()
+void ChainPoolFuzzTest(FuzzedDataProvider& fdp)
 {
     ChainPool::GetInstance().AddChain(nullptr);
 
-    std::string scene = "TRANS";
+    std::string scene = fdp.ConsumeRandomLengthString(MAX_LEN);
+    if (scene.empty()) {
+        scene = "TRANS";
+    }
     AudioEnhanceParamAdapter algoParam = {};
     AudioEnhanceDeviceAttr deviceAttr = {};
-    uint64_t chainId = GetData<uint64_t>();
+    uint64_t chainId = fdp.ConsumeIntegral<uint64_t>();
     std::shared_ptr<AudioEnhanceChain> audioEnhanceChain =
         std::make_shared<AudioEnhanceChain>(chainId, scene, ScenePriority::NORMAL_SCENE, algoParam, deviceAttr);
 
@@ -363,9 +453,12 @@ void ChainPoolFuzzTest()
     ChainPool::GetInstance().DeleteChain(chainId);
 }
 
-void ThreadHandlerFuzzTest()
+void ThreadHandlerFuzzTest(FuzzedDataProvider& fdp)
 {
-    std::string name = "test_thread";
+    std::string name = fdp.ConsumeRandomLengthString(16);
+    if (name.empty()) {
+        name = "test_thread";
+    }
     auto handler = ThreadHandler::NewInstance(name);
     if (handler == nullptr) {
         return;
@@ -382,43 +475,44 @@ void ThreadHandlerFuzzTest()
     handler->EnsureTask(task2);
 }
 
-void AudioEnhanceChainManagerMoreFuzzTest()
+void AudioEnhanceChainManagerMoreFuzzTest(FuzzedDataProvider& fdp)
 {
     AudioEnhanceChainManager *audioEnhanceChainMananger = AudioEnhanceChainManager::GetInstance();
 
-    const uint32_t bufferLen = 1000;
+    const uint32_t bufferLen = fdp.ConsumeIntegralInRange<uint32_t>(0, 2048);
     std::vector<uint8_t> dummyData(bufferLen, 0x08);
     EnhanceTransBuffer transBuf = {};
     transBuf.micData = dummyData.data();
     transBuf.micDataLen = dummyData.size();
 
-    uint64_t sceneKeyCode = GetData<uint64_t>();
+    uint64_t sceneKeyCode = fdp.ConsumeIntegral<uint64_t>();
     audioEnhanceChainMananger->ApplyEnhanceChainById(sceneKeyCode, transBuf);
 
     std::vector<uint8_t> output(bufferLen);
     audioEnhanceChainMananger->GetChainOutputDataById(sceneKeyCode, output.data(), output.size());
 }
 
-void AudioEnhanceChainAdapterMoreFuzzTest()
+void AudioEnhanceChainAdapterMoreFuzzTest(FuzzedDataProvider& fdp)
 {
 #ifdef SUPPORT_OLD_ENGINE
     void *data = nullptr;
-    uint32_t length = GetData<uint32_t>();
+    uint32_t length = fdp.ConsumeIntegral<uint32_t>();
     CopyToEnhanceBufferAdapter(data, length);
     CopyEcdataToEnhanceBufferAdapter(data, length);
     CopyMicRefdataToEnhanceBufferAdapter(data, length);
     CopyFromEnhanceBufferAdapter(data, length);
 
-    uint64_t sceneKeyCode = GetData<uint64_t>();
+    uint64_t sceneKeyCode = fdp.ConsumeIntegral<uint64_t>();
     EnhanceChainManagerProcess(sceneKeyCode, length);
 
-    uint32_t captureId = GetData<uint32_t>();
+    uint32_t captureId = fdp.ConsumeIntegral<uint32_t>();
     EnhanceChainManagerProcessDefault(captureId, length);
 #endif
 }
 
-using FuzzFunc = decltype(AudioEffectChainEnhanceFuzzTest);
-FuzzFunc *g_fuzzFuncs[] = {
+using FuzzFunc = void (*)(FuzzedDataProvider&);
+
+FuzzFunc g_fuzzFuncs[] = {
     AudioEffectChainEnhanceFuzzTest,
     AudioEffectChainManagerEnhanceFuzzTest,
     AudioEffectChainAdapterFuzzTest,
@@ -426,8 +520,6 @@ FuzzFunc *g_fuzzFuncs[] = {
     EffectChainManagerDeleteSessionInfoFuzzTest,
     EffectChainManagerReturnEffectChannelInfoFuzzTest,
     EffectChainManagerQueryHdiSupportedChannelLayoutFuzzTest,
-    EffectChainManagerSceneCheckFuzzTest,
-    EffectChainManagerGetSceneCountFuzzTest,
     AudioEnhanceChainMoreFuzzTest,
     AudioEnhanceChainManagerMoreFuzzTest,
     AudioEnhanceChainAdapterMoreFuzzTest,
@@ -437,37 +529,37 @@ FuzzFunc *g_fuzzFuncs[] = {
     ThreadHandlerFuzzTest,
 };
 
+
 bool FuzzTest(const uint8_t* rawData, size_t size)
 {
     if (rawData == nullptr) {
         return false;
     }
+    FuzzedDataProvider fdp(rawData, size);
 
-    // initialize data
-    RAW_DATA = rawData;
-    g_dataSize = size;
-    g_pos = 0;
-
-    uint32_t code = GetData<uint32_t>();
-    uint32_t len = GetArrLength(g_fuzzFuncs);
+    uint32_t code = fdp.ConsumeIntegral<uint32_t>();
+    const uint32_t len = std::size(g_fuzzFuncs);
     if (len > 0) {
-        g_fuzzFuncs[code % len]();
+        g_fuzzFuncs[code % len](fdp);
     } else {
         AUDIO_INFO_LOG("%{public}s: The len length is equal to 0", __func__);
     }
-
     return true;
 }
 } // namespace AudioStandard
-} // namesapce OHOS
+} // namespace OHOS
 
+extern "C" int LLVMFuzzerInitialize(int *argc, char ***argv)
+{
+    OHOS::AudioStandard::EffectChainManagerNoArgStatusFuzzTest();
+    return 0;
+}
 /* Fuzzer entry point */
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
 {
     if (size < OHOS::AudioStandard::THRESHOLD) {
         return 0;
     }
-
     OHOS::AudioStandard::FuzzTest(data, size);
     return 0;
 }

@@ -160,16 +160,24 @@ uint32_t GetArrLength(T& arr)
 
 void SetParamFuzzTest()
 {
-       // invalid input Param
+    // invalid input Param
     DownMixer downMixer;
     AudioChannelInfo inChannelInfo;
     AudioChannelInfo outChannelInfo;
-    inChannelInfo.numChannels = MAX_CHANNELS + 1;
-    inChannelInfo.channelLayout = CH_LAYOUT_UNKNOWN;
-    outChannelInfo.numChannels = MAX_CHANNELS + 1;
-    outChannelInfo.channelLayout = CH_LAYOUT_UNKNOWN;
+    bool useRandomInvalid = GetData<bool>();
+    if (useRandomInvalid) {
+        inChannelInfo.numChannels = GetData<uint32_t>() + MAX_CHANNELS;
+        inChannelInfo.channelLayout = static_cast<AudioChannelLayout>(GetData<uint64_t>());
+        outChannelInfo.numChannels = GetData<uint32_t>() + MAX_CHANNELS;
+        outChannelInfo.channelLayout = static_cast<AudioChannelLayout>(GetData<uint64_t>());
+    } else {
+        inChannelInfo.numChannels = GetData<uint32_t>() % MAX_CHANNELS;
+        inChannelInfo.channelLayout = static_cast<AudioChannelLayout>(GetData<uint64_t>());
+        outChannelInfo.numChannels = GetData<uint32_t>() % MAX_CHANNELS;
+        outChannelInfo.channelLayout = static_cast<AudioChannelLayout>(GetData<uint64_t>());
+    }
     downMixer.SetParam(inChannelInfo, outChannelInfo, TEST_FORMAT_SIZE, MIX_FLE);
-    
+
     // valid param, predefined downmix rules
     for (AudioChannelLayout outLayout: OUTPUT_CH_LAYOUT_SET) {
         outChannelInfo.numChannels = BitCounts(outLayout);
@@ -180,7 +188,7 @@ void SetParamFuzzTest()
             downMixer.SetParam(inChannelInfo, outChannelInfo, TEST_FORMAT_SIZE, MIX_FLE);
         }
     }
-    
+
     // valid param, general downmix table rule
     for (AudioChannelLayout outLayout: GENERAL_OUTPUT_CH_LAYOUT_SET) {
         outChannelInfo.numChannels = BitCounts(outLayout);
@@ -196,21 +204,21 @@ void SetParamFuzzTest()
 void SetDefaultChannelLayoutFuzzTest()
 {
     DownMixer downMixer;
-    for (auto pair : DOWNMIX_CHANNEL_COUNT_MAP) {
-        downMixer.SetDefaultChannelLayout(pair.first);
-    }
-    downMixer.CheckIsHOA(CH_LAYOUT_HOA_ORDER2_ACN_SN3D);
-    downMixer.CheckIsHOA(CH_LAYOUT_UNKNOWN);
+    AudioChannel randomChannel = static_cast<AudioChannel>(GetData<uint32_t>() % (CHANNEL_16 + 1));
+    downMixer.SetDefaultChannelLayout(randomChannel);
+
+    AudioChannelLayout randomLayout = static_cast<AudioChannelLayout>(GetData<uint64_t>());
+    downMixer.CheckIsHOA(randomLayout);
 }
 
 void ProcesFuzzTest1()
 {
     AudioChannelInfo inChannelInfo;
     AudioChannelInfo outChannelInfo;
-    inChannelInfo.channelLayout = CH_LAYOUT_5POINT1;
-    inChannelInfo.numChannels = CHANNEL_6;
-    outChannelInfo.channelLayout = CH_LAYOUT_STEREO;
-    outChannelInfo.numChannels = STEREO;
+    inChannelInfo.channelLayout = static_cast<AudioChannelLayout>(GetData<uint64_t>());
+    inChannelInfo.numChannels = GetData<uint32_t>() % (CHANNEL_16 + 1);
+    outChannelInfo.channelLayout = static_cast<AudioChannelLayout>(GetData<uint64_t>());
+    outChannelInfo.numChannels = GetData<uint32_t>() % (CHANNEL_16 + 1);
 
     // test uninitialized
     DownMixer downMixer;
@@ -219,7 +227,7 @@ void ProcesFuzzTest1()
     uint32_t testInBufferSize = in.size() * TEST_FORMAT_SIZE;
     uint32_t testOutBufferSize = out.size() * TEST_FORMAT_SIZE;
     downMixer.Process(TEST_BUFFER_LEN, in.data(), testInBufferSize, out.data(), testOutBufferSize);
-    
+
     // test input and output buffer length smaller than expected
     downMixer.SetParam(inChannelInfo, outChannelInfo, TEST_FORMAT_SIZE, MIX_FLE);
     downMixer.Process(TEST_FRAME_LEN, in.data(), testInBufferSize, out.data(), testOutBufferSize);
@@ -228,9 +236,10 @@ void ProcesFuzzTest1()
     downMixer.Process(TEST_BUFFER_LEN, in.data(), testInBufferSize, out.data(), testOutBufferSize);
 
     // test process HOA
-    inChannelInfo.channelLayout = CH_LAYOUT_HOA_ORDER2_ACN_SN3D;
-    inChannelInfo.numChannels = CHANNEL_9;
-    in.resize(CHANNEL_9 * TEST_BUFFER_LEN, 0.0f);
+    // test process HOA (with random input)
+    inChannelInfo.channelLayout = static_cast<AudioChannelLayout>(GetData<uint64_t>());
+    inChannelInfo.numChannels = GetData<uint32_t>() % (CHANNEL_16 + 1);
+    in.resize(inChannelInfo.numChannels * TEST_BUFFER_LEN, 0.0f);
     testInBufferSize = in.size() * TEST_FORMAT_SIZE;
     downMixer.SetParam(inChannelInfo, outChannelInfo, TEST_FORMAT_SIZE, MIX_FLE);
     downMixer.Process(TEST_BUFFER_LEN, in.data(), testInBufferSize, out.data(), testOutBufferSize);
@@ -240,10 +249,10 @@ void ProcesFuzzTest2()
 {
     AudioChannelInfo inChannelInfo;
     AudioChannelInfo outChannelInfo;
-    inChannelInfo.channelLayout = CH_LAYOUT_5POINT1;
-    inChannelInfo.numChannels = CHANNEL_6;
-    outChannelInfo.channelLayout = CH_LAYOUT_STEREO;
-    outChannelInfo.numChannels = STEREO;
+    inChannelInfo.channelLayout = static_cast<AudioChannelLayout>(GetData<uint64_t>());
+    inChannelInfo.numChannels = GetData<uint32_t>() % (CHANNEL_16 + 1);
+    outChannelInfo.channelLayout = static_cast<AudioChannelLayout>(GetData<uint64_t>());
+    outChannelInfo.numChannels = GetData<uint32_t>() % (CHANNEL_16 + 1);
 
     // test uninitialized
     DownMixer downMixer;
@@ -255,7 +264,7 @@ void ProcesFuzzTest2()
     uint32_t testInBufferSize = in.size() * TEST_FORMAT_SIZE;
     uint32_t testOutBufferSize = out.size() * TEST_FORMAT_SIZE;
     downMixer.Process(TEST_BUFFER_LEN, in.data(), testInBufferSize, out.data(), testOutBufferSize);
-    
+
     // test input and output buffer length smaller than expected
     downMixer.SetParam(inChannelInfo, outChannelInfo, TEST_FORMAT_SIZE, MIX_FLE);
     downMixer.Process(TEST_FRAME_LEN, in.data(), testInBufferSize, out.data(), testOutBufferSize);
@@ -264,9 +273,9 @@ void ProcesFuzzTest2()
     downMixer.Process(TEST_BUFFER_LEN, in.data(), testInBufferSize, out.data(), testOutBufferSize);
 
     // test process HOA
-    inChannelInfo.channelLayout = CH_LAYOUT_HOA_ORDER2_ACN_SN3D;
-    inChannelInfo.numChannels = CHANNEL_9;
-    in.resize(CHANNEL_9 * TEST_BUFFER_LEN, 0.0f);
+    inChannelInfo.channelLayout = static_cast<AudioChannelLayout>(GetData<uint64_t>());
+    inChannelInfo.numChannels = GetData<uint32_t>() % (CHANNEL_16 + 1);
+    in.resize(inChannelInfo.numChannels * TEST_BUFFER_LEN, 0.0f);
     testInBufferSize = in.size() * TEST_FORMAT_SIZE;
     downMixer.SetParam(inChannelInfo, outChannelInfo, TEST_FORMAT_SIZE, MIX_FLE);
     downMixer.Process(TEST_BUFFER_LEN, in.data(), testInBufferSize, out.data(), testOutBufferSize);

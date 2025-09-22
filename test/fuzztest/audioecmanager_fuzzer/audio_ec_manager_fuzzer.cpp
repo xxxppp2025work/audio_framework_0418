@@ -50,10 +50,6 @@ namespace AudioStandard {
 using namespace std;
 
 FuzzUtils &g_fuzzUtils = FuzzUtils::GetInstance();
-static const uint8_t* RAW_DATA = nullptr;
-static size_t g_dataSize = 0;
-static size_t g_pos;
-const size_t THRESHOLD = 10;
 
 typedef void (*TestFuncs)();
 
@@ -66,6 +62,7 @@ void GetEcSamplingRateFuzzTest()
     uint32_t deviceListCount = g_fuzzUtils.GetData<uint32_t>() % deviceList.size();
     string halName = deviceList[deviceListCount];
     std::shared_ptr<PipeStreamPropInfo> outModuleInfo = std::make_shared<PipeStreamPropInfo>();
+    CHECK_AND_RETURN(outModuleInfo != nullptr);
     AudioEcManager& ecManager(AudioEcManager::GetInstance());
     outModuleInfo->sampleRate_ = g_fuzzUtils.GetData<uint32_t>();
     ecManager.GetEcSamplingRate(halName, outModuleInfo);
@@ -80,6 +77,7 @@ void GetEcChannelsFuzzTest()
     uint32_t deviceListCount = g_fuzzUtils.GetData<uint32_t>() % deviceList.size();
     string halName = deviceList[deviceListCount];
     std::shared_ptr<PipeStreamPropInfo> outModuleInfo = std::make_shared<PipeStreamPropInfo>();
+    CHECK_AND_RETURN(outModuleInfo != nullptr);
     AudioEcManager& ecManager(AudioEcManager::GetInstance());
     outModuleInfo->channelLayout_ = CH_LAYOUT_STEREO;
     std::vector<std::string> insertList = {"", to_string(g_fuzzUtils.GetData<uint32_t>())};
@@ -97,18 +95,13 @@ void GetEcFormatFuzzTest()
     uint32_t deviceListCount = g_fuzzUtils.GetData<uint32_t>() % deviceList.size();
     string halName = deviceList[deviceListCount];
     std::shared_ptr<PipeStreamPropInfo> outModuleInfo = std::make_shared<PipeStreamPropInfo>();
+    CHECK_AND_RETURN(outModuleInfo != nullptr);
     AudioEcManager& ecManager(AudioEcManager::GetInstance());
     outModuleInfo->format_ = SAMPLE_S32LE;
     std::vector<std::string> insertList = {"", to_string(g_fuzzUtils.GetData<uint32_t>())};
     uint32_t insertListCount = g_fuzzUtils.GetData<uint32_t>() % insertList.size();
     ecManager.dpSinkModuleInfo_.format = insertList[insertListCount];
     ecManager.GetEcFormat(halName, outModuleInfo);
-}
-
-void CloseNormalSourceFuzzTest()
-{
-    AudioEcManager& ecManager(AudioEcManager::GetInstance());
-    ecManager.CloseNormalSource();
 }
 
 void UpdateEnhanceEffectStateFuzzTest()
@@ -194,13 +187,6 @@ void ShouldOpenMicRefFuzzTest()
     ecManager.ShouldOpenMicRef(source);
 }
 
-void GetAudioEcInfoFuzzTest()
-{
-    AudioEcManager& ecManager(AudioEcManager::GetInstance());
-    ecManager.GetAudioEcInfo();
-    ecManager.ResetAudioEcInfo();
-}
-
 void PresetArmIdleInputFuzzTest()
 {
     AudioEcManager& ecManager(AudioEcManager::GetInstance());
@@ -257,6 +243,7 @@ void GetTargetSourceTypeAndMatchingFlagFuzzTest()
 void ReloadSourceForSessionFuzzTest()
 {
     SessionInfo sessionInfo;
+    sessionInfo.sourceType = g_fuzzUtils.GetData<SourceType>();
     AudioEcManager& ecManager(AudioEcManager::GetInstance());
     ecManager.ReloadSourceForSession(sessionInfo);
 }
@@ -284,25 +271,6 @@ void FetchTargetInfoForSessionAddFuzzTest()
     ecManager.FetchTargetInfoForSessionAdd(sessionInfo, targetInfo, targetSourceType);
 }
 
-void SetDpSinkModuleInfoFuzzTest()
-{
-    AudioModuleInfo moduleInfo;
-    AudioEcManager& ecManager(AudioEcManager::GetInstance());
-    ecManager.SetDpSinkModuleInfo(moduleInfo);
-}
-
-void GetSourceOpenedFuzzTest()
-{
-    AudioEcManager& ecManager(AudioEcManager::GetInstance());
-    ecManager.GetSourceOpened();
-}
-
-void GetMicRefFeatureEnableFuzzTest()
-{
-    AudioEcManager& ecManager(AudioEcManager::GetInstance());
-    ecManager.GetMicRefFeatureEnable();
-}
-
 void GetHalNameForDeviceFuzzTest()
 {
     std::vector<string> roleList = {
@@ -321,14 +289,10 @@ void PrepareNormalSourceFuzzTest()
     CHECK_AND_RETURN(pipeInfo != nullptr);
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     CHECK_AND_RETURN(streamDesc != nullptr);
+    streamDesc->capturerInfo_.sourceType = g_fuzzUtils.GetData<SourceType>();
+    streamDesc->sessionId_ = g_fuzzUtils.GetData<uint32_t>();
     AudioEcManager& ecManager(AudioEcManager::GetInstance());
     ecManager.PrepareNormalSource(pipeInfo, streamDesc);
-}
-
-void GetOpenedNormalSourceSessionIdFuzzTest()
-{
-    AudioEcManager& ecManager(AudioEcManager::GetInstance());
-    ecManager.GetOpenedNormalSourceSessionId();
 }
 
 void ReloadNormalSourceFuzzTest()
@@ -343,11 +307,23 @@ void ReloadNormalSourceFuzzTest()
     ecManager.ReloadNormalSource(sessionInfo, targetInfo, targetSource);
 }
 
+void AudioEcManagerInitializeFuzzTest()
+{
+    AudioModuleInfo moduleInfo;
+    AudioEcManager& ecManager(AudioEcManager::GetInstance());
+    ecManager.GetAudioEcInfo();
+    ecManager.GetSourceOpened();
+    ecManager.GetMicRefFeatureEnable();
+    ecManager.GetOpenedNormalSourceSessionId();
+    ecManager.SetDpSinkModuleInfo(moduleInfo);
+    ecManager.ResetAudioEcInfo();
+    ecManager.CloseNormalSource();
+}
+
 vector<TestFuncs> g_testFuncs = {
     GetEcSamplingRateFuzzTest,
     GetEcChannelsFuzzTest,
     GetEcFormatFuzzTest,
-    CloseNormalSourceFuzzTest,
     UpdateEnhanceEffectStateFuzzTest,
     UpdateStreamCommonInfoFuzzTest,
     GetPipeNameByDeviceForEcFuzzTest,
@@ -355,7 +331,6 @@ vector<TestFuncs> g_testFuncs = {
     GetEcTypeFuzzTest,
     UpdateAudioEcInfoFuzzTest,
     ShouldOpenMicRefFuzzTest,
-    GetAudioEcInfoFuzzTest,
     PresetArmIdleInputFuzzTest,
     ActivateArmDeviceFuzzTest,
     CloseUsbArmDeviceFuzzTest,
@@ -363,17 +338,19 @@ vector<TestFuncs> g_testFuncs = {
     GetTargetSourceTypeAndMatchingFlagFuzzTest,
     ReloadSourceForSessionFuzzTest,
     FetchTargetInfoForSessionAddFuzzTest,
-    SetDpSinkModuleInfoFuzzTest,
-    GetSourceOpenedFuzzTest,
-    GetMicRefFeatureEnableFuzzTest,
     GetHalNameForDeviceFuzzTest,
     PrepareNormalSourceFuzzTest,
-    GetOpenedNormalSourceSessionIdFuzzTest,
     ReloadNormalSourceFuzzTest,
 };
 
 } // namespace AudioStandard
-} // namesapce OHOS
+} // namespace OHOS
+
+extern "C" int LLVMFuzzerInitialize(int *argc, char ***argv)
+{
+    OHOS::AudioStandard::AudioEcManagerInitializeFuzzTest();
+    return 0;
+}
 
 /* Fuzzer entry point */
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)

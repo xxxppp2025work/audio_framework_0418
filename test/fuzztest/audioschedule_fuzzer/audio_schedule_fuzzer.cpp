@@ -89,50 +89,21 @@ uint32_t GetArrLength(T& arr)
     return sizeof(arr) / sizeof(arr[0]);
 }
 
-void ResetProcessDataThreadPriorityFuzzTest()
-{
-#ifdef RESSCHE_ENABLE
-    ResetProcessDataThreadPriority();
-#endif
-}
-
-void SetProcessDataThreadPriorityFuzzTest()
+void CombinedSimpleScheduleFuzzTest()
 {
 #ifdef RESSCHE_ENABLE
     int32_t priority = GetData<int32_t>();
     SetProcessDataThreadPriority(priority);
-#endif
-}
+    ResetProcessDataThreadPriority();
 
-void OnAddResSchedServiceFuzzTest()
-{
-#ifdef RESSCHE_ENABLE
     uint32_t audioServerPid = GetData<uint32_t>();
     OnAddResSchedService(audioServerPid);
-#endif
-}
-
-void SetEndpointThreadPriorityFuzzTest()
-{
-#ifdef RESSCHE_ENABLE
     SetEndpointThreadPriority();
-#endif
-}
-
-void ResetEndpointThreadPriorityFuzzTest()
-{
-#ifdef RESSCHE_ENABLE
     ResetEndpointThreadPriority();
 #endif
 }
 
-TestFuncs g_testFuncs[] = {
-    ResetProcessDataThreadPriorityFuzzTest,
-    SetProcessDataThreadPriorityFuzzTest,
-    OnAddResSchedServiceFuzzTest,
-    SetEndpointThreadPriorityFuzzTest,
-    ResetEndpointThreadPriorityFuzzTest,
-};
+TestFuncs g_testFuncs[] = {};
 
 void FuzzTest(const uint8_t* rawData, size_t size)
 {
@@ -157,6 +128,12 @@ void FuzzTest(const uint8_t* rawData, size_t size)
 }
 } // namespace AudioStandard
 } // namesapce OHOS
+
+extern "C" int LLVMFuzzerInitialize(int *argc, char ***argv)
+{
+    OHOS::AudioStandard::CombinedSimpleScheduleFuzzTest();
+    return 0;
+}
 
 /* Fuzzer entry point */
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)

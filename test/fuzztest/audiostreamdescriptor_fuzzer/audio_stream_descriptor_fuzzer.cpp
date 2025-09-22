@@ -13,288 +13,192 @@
 * limitations under the License.
 */
 
-#include <iostream>
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
-#include "audio_info.h"
-#include "audio_policy_server.h"
-#include "audio_policy_service.h"
-#include "audio_device_info.h"
-#include "audio_utils.h"
-#include "accesstoken_kit.h"
-#include "nativetoken_kit.h"
-#include "token_setproc.h"
-#include "access_token.h"
-#include "audio_channel_blend.h"
-#include "volume_ramp.h"
-#include "audio_speed.h"
-
-#include "audio_policy_utils.h"
+#include <fuzzer/FuzzedDataProvider.h>
+#include "audio_log.h"
 #include "audio_stream_descriptor.h"
-#include "audio_limiter_manager.h"
-#include "dfx_msg_manager.h"
-
-#include "audio_source_clock.h"
-#include "capturer_clock_manager.h"
-#include "hpae_policy_manager.h"
-#include "audio_policy_state_monitor.h"
-#include "audio_device_info.h"
-#include "audio_server.h"
-#include "audio_effect_volume.h"
-#include "futex_tool.h"
-#include "format_converter.h"
-#include "audio_dump_pcm.h"
-#include "audio_dump_pcm_private.h"
-#include "audio_zone_service.h"
 
 namespace OHOS {
 namespace AudioStandard {
 using namespace std;
 
-static const uint8_t* RAW_DATA = nullptr;
-static size_t g_dataSize = 0;
-static size_t g_pos;
+static std::shared_ptr<FuzzedDataProvider> dataProvider = nullptr;
+constexpr size_t STRING_MAX_LENGTH = 128;
 const size_t THRESHOLD = 10;
 
 typedef void (*TestFuncs)();
 
-template<class T>
-T GetData()
-{
-    T object {};
-    size_t objectSize = sizeof(object);
-    if (g_dataSize < g_pos) {
-        return object;
-    }
-    if (RAW_DATA == nullptr || objectSize > g_dataSize - g_pos) {
-        return object;
-    }
-    errno_t ret = memcpy_s(&object, objectSize, RAW_DATA + g_pos, objectSize);
-    if (ret != EOK) {
-        return {};
-    }
-    g_pos += objectSize;
-    return object;
-}
-
-template<class T>
-uint32_t GetArrLength(T& arr)
-{
-    if (arr == nullptr) {
-        AUDIO_INFO_LOG("%{public}s: The array length is equal to 0", __func__);
-        return 0;
-    }
-    return sizeof(arr) / sizeof(arr[0]);
-}
-
 void MarshallingFuzzTest()
 {
-    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    if (streamDesc == nullptr) {
-        return;
-    }
+    auto streamDesc = std::make_shared<AudioStreamDescriptor>();
+    CHECK_AND_RETURN(streamDesc != nullptr);
+    streamDesc->audioMode_ = static_cast<AudioMode>(
+        dataProvider->ConsumeIntegralInRange<int32_t>(AUDIO_MODE_PLAYBACK, AUDIO_MODE_RECORD));
+    streamDesc->streamAction_ = static_cast<AudioStreamAction>(
+        dataProvider->ConsumeIntegralInRange<int32_t>(AUDIO_STREAM_ACTION_DEFAULT, AUDIO_STREAM_ACTION_RECREATE));
+    streamDesc->routeFlag_ = dataProvider->ConsumeIntegral<uint32_t>();
+    streamDesc->oldRouteFlag_ = dataProvider->ConsumeIntegral<uint32_t>();
+    streamDesc->createTimeStamp_ = dataProvider->ConsumeIntegral<int64_t>();
+    streamDesc->startTimeStamp_ = dataProvider->ConsumeIntegral<int64_t>();
+    streamDesc->appInfo_.appUid = dataProvider->ConsumeIntegral<int32_t>();
+    streamDesc->appInfo_.appPid = dataProvider->ConsumeIntegral<int32_t>();
+    streamDesc->appInfo_.appTokenId = dataProvider->ConsumeIntegral<uint32_t>();
+    streamDesc->appInfo_.appFullTokenId = dataProvider->ConsumeIntegral<uint64_t>();
+    streamDesc->sessionId_ = dataProvider->ConsumeIntegral<uint32_t>();
+    streamDesc->callerUid_ = dataProvider->ConsumeIntegral<int32_t>();
+    streamDesc->callerPid_ = dataProvider->ConsumeIntegral<int32_t>();
     Parcel parcel;
     streamDesc->Marshalling(parcel);
-}
+    streamDesc->Unmarshalling(parcel);
 
-void UnmarshallingFuzzTest()
-{
-    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    if (streamDesc == nullptr) {
-        return;
-    }
-    Parcel parcel;
-    streamDesc->Marshalling(parcel);
-    std::shared_ptr<AudioStreamDescriptor> filter(AudioStreamDescriptor::Unmarshalling(parcel));
-}
-
-void WriteDeviceDescVectorToParcelFuzzTest()
-{
-    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    if (streamDesc == nullptr) {
-        return;
-    }
-    Parcel parcel;
-    std::shared_ptr<AudioDeviceDescriptor> fuzzAudioDeviceDescriptorSptr = std::make_shared<AudioDeviceDescriptor>();
-    if (fuzzAudioDeviceDescriptorSptr == nullptr) {
-        return;
-    }
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> descs = {};
-    descs.push_back(fuzzAudioDeviceDescriptorSptr);
+    auto deviceDesc = std::make_shared<AudioDeviceDescriptor>();
+    CHECK_AND_RETURN(deviceDesc != nullptr);
+    descs.push_back(deviceDesc);
     streamDesc->WriteDeviceDescVectorToParcel(parcel, descs);
-}
-
-void UnmarshallingDeviceDescVectorFuzzTest()
-{
-    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    if (streamDesc == nullptr) {
-        return;
-    }
-    Parcel parcel;
-    std::shared_ptr<AudioDeviceDescriptor> fuzzAudioDeviceDescriptorSptr = std::make_shared<AudioDeviceDescriptor>();
-    if (fuzzAudioDeviceDescriptorSptr == nullptr) {
-        return;
-    }
-    std::vector<std::shared_ptr<AudioDeviceDescriptor>> descs = {};
-    descs.push_back(fuzzAudioDeviceDescriptorSptr);
     streamDesc->UnmarshallingDeviceDescVector(parcel, descs);
 }
 
 void SetBunduleNameFuzzTest()
 {
-    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    if (streamDesc == nullptr) {
-        return;
-    }
-    std::string bundleName = "abc";
+    auto streamDesc = std::make_shared<AudioStreamDescriptor>();
+    CHECK_AND_RETURN(streamDesc != nullptr);
+    std::string bundleName = dataProvider->ConsumeRandomLengthString(STRING_MAX_LENGTH);
     streamDesc->SetBunduleName(bundleName);
 }
 
 void DumpFuzzTest()
 {
-    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    if (streamDesc == nullptr) {
-        return;
-    }
-    std::string bundleName = "abc";
-    streamDesc->audioMode_ = GetData<AudioMode>();
+    auto streamDesc = std::make_shared<AudioStreamDescriptor>();
+    CHECK_AND_RETURN(streamDesc != nullptr);
+    std::string bundleName = "";
+    streamDesc->audioMode_ = static_cast<AudioMode>(
+        dataProvider->ConsumeIntegralInRange<int32_t>(AUDIO_MODE_PLAYBACK, AUDIO_MODE_RECORD));
     streamDesc->Dump(bundleName);
 }
 
 void DumpCommonAttrsFuzzTest()
 {
-    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    if (streamDesc == nullptr) {
-        return;
-    }
-    std::string bundleName = "abc";
-    streamDesc->streamStatus_ = GetData<AudioStreamStatus>();
+    auto streamDesc = std::make_shared<AudioStreamDescriptor>();
+    CHECK_AND_RETURN(streamDesc != nullptr);
+    std::string bundleName = "";
+    streamDesc->streamStatus_ = static_cast<AudioStreamStatus>(
+        dataProvider->ConsumeIntegralInRange<int32_t>(STREAM_STATUS_NEW, STREAM_STATUS_RELEASED));
+    streamDesc->callerUid_ = dataProvider->ConsumeIntegral<int32_t>();
+    streamDesc->callerPid_ = dataProvider->ConsumeIntegral<int32_t>();
+    streamDesc->appInfo_.appUid = dataProvider->ConsumeIntegral<int32_t>();
+    streamDesc->appInfo_.appPid = dataProvider->ConsumeIntegral<int32_t>();
     streamDesc->DumpCommonAttrs(bundleName);
 }
 
 void DumpRendererStreamAttrsFuzzTest()
 {
-    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    if (streamDesc == nullptr) {
-        return;
-    }
-    std::string bundleName = "abc";
+    auto streamDesc = std::make_shared<AudioStreamDescriptor>();
+    CHECK_AND_RETURN(streamDesc != nullptr);
+    std::string bundleName = "";
+    streamDesc->rendererInfo_.streamUsage = static_cast<StreamUsage>(
+        dataProvider->ConsumeIntegralInRange<int32_t>(STREAM_USAGE_INVALID, STREAM_USAGE_MAX));
+    streamDesc->rendererInfo_.playerType = static_cast<PlayerType>(
+        dataProvider->ConsumeIntegralInRange<int32_t>(PLAYER_TYPE_DEFAULT, PLAYER_TYPE_TONE_PLAYER));
+    streamDesc->rendererInfo_.originalFlag = dataProvider->ConsumeIntegral<int32_t>();
+    streamDesc->rendererInfo_.rendererFlags = dataProvider->ConsumeIntegral<int32_t>();
+    streamDesc->rendererInfo_.isOffloadAllowed = dataProvider->ConsumeBool();
     streamDesc->DumpRendererStreamAttrs(bundleName);
 }
 
 void DumpCapturerStreamAttrsFuzzTest()
 {
-    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    if (streamDesc == nullptr) {
-        return;
-    }
-    std::string bundleName = "abc";
+    auto streamDesc = std::make_shared<AudioStreamDescriptor>();
+    CHECK_AND_RETURN(streamDesc != nullptr);
+    std::string bundleName = "";
+    streamDesc->capturerInfo_.sourceType = static_cast<SourceType>(
+        dataProvider->ConsumeIntegralInRange<int32_t>(SOURCE_TYPE_INVALID, SOURCE_TYPE_MAX));
+    streamDesc->capturerInfo_.recorderType = static_cast<RecorderType>(
+        dataProvider->ConsumeIntegralInRange<int32_t>(RECORDER_TYPE_DEFAULT, RECORDER_TYPE_AV_RECORDER));
+    streamDesc->capturerInfo_.originalFlag = dataProvider->ConsumeIntegral<int32_t>();
+    streamDesc->capturerInfo_.capturerFlags = dataProvider->ConsumeIntegral<int32_t>();
     streamDesc->DumpCapturerStreamAttrs(bundleName);
 }
 
 void DumpDeviceAttrsFuzzTest()
 {
-    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    if (streamDesc == nullptr) {
-        return;
-    }
-    std::string bundleName = "abc";
-    std::shared_ptr<AudioDeviceDescriptor> ptr = std::make_shared<AudioDeviceDescriptor>();
-    CHECK_AND_RETURN(ptr != nullptr);
-    streamDesc->oldDeviceDescs_.push_back(ptr);
-    streamDesc->newDeviceDescs_.push_back(ptr);
+    auto streamDesc = std::make_shared<AudioStreamDescriptor>();
+    CHECK_AND_RETURN(streamDesc != nullptr);
+    std::string bundleName = "";
+    auto descriptorPtr = std::make_shared<AudioDeviceDescriptor>();
+    CHECK_AND_RETURN(descriptorPtr != nullptr);
+    descriptorPtr->deviceId_ = dataProvider->ConsumeIntegral<int32_t>();
+    descriptorPtr->deviceType_ = static_cast<DeviceType>(
+        dataProvider->ConsumeIntegralInRange<int32_t>(DEVICE_TYPE_NONE, DEVICE_TYPE_MAX));
+    streamDesc->oldDeviceDescs_.push_back(descriptorPtr);
+    streamDesc->newDeviceDescs_.push_back(descriptorPtr);
     streamDesc->DumpDeviceAttrs(bundleName);
 }
 
 void GetNewDevicesTypeStringFuzzTest()
 {
-    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    if (streamDesc == nullptr) {
-        return;
-    }
+    auto streamDesc = std::make_shared<AudioStreamDescriptor>();
+    CHECK_AND_RETURN(streamDesc != nullptr);
+    auto descriptorPtr = std::make_shared<AudioDeviceDescriptor>();
+    CHECK_AND_RETURN(descriptorPtr != nullptr);
+    descriptorPtr->deviceType_ = static_cast<DeviceType>(
+        dataProvider->ConsumeIntegralInRange<int32_t>(DEVICE_TYPE_NONE, DEVICE_TYPE_MAX));
+    streamDesc->newDeviceDescs_.push_back(descriptorPtr);
     streamDesc->GetNewDevicesTypeString();
-}
-
-void StreamStatusToStringFuzzTest()
-{
-    static const vector<AudioStreamStatus> testAudioStreamStatuses = {
-        STREAM_STATUS_NEW,
-        STREAM_STATUS_STARTED,
-        STREAM_STATUS_PAUSED,
-        STREAM_STATUS_STOPPED,
-        STREAM_STATUS_RELEASED,
-    };
-    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    if (streamDesc == nullptr) {
-        return;
-    }
-    streamDesc->streamStatus_ = testAudioStreamStatuses[GetData<uint32_t>() % testAudioStreamStatuses.size()];
-    std::string bundleName = "abc";
-    streamDesc->DumpCommonAttrs(bundleName);
 }
 
 void GetDeviceInfoFuzzTest()
 {
-    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    if (streamDesc == nullptr) {
-        return;
-    }
-    std::shared_ptr<AudioDeviceDescriptor> fuzzAudioDeviceDescriptorSptr = std::make_shared<AudioDeviceDescriptor>();
-    streamDesc->GetDeviceInfo(fuzzAudioDeviceDescriptorSptr);
+    auto streamDesc = std::make_shared<AudioStreamDescriptor>();
+    CHECK_AND_RETURN(streamDesc != nullptr);
+    auto descriptorPtr = std::make_shared<AudioDeviceDescriptor>();
+    CHECK_AND_RETURN(descriptorPtr != nullptr);
+    descriptorPtr->deviceId_ = dataProvider->ConsumeIntegral<int32_t>();
+    descriptorPtr->deviceType_ = static_cast<DeviceType>(
+        dataProvider->ConsumeIntegralInRange<int32_t>(DEVICE_TYPE_NONE, DEVICE_TYPE_MAX));
+    streamDesc->GetDeviceInfo(descriptorPtr);
 }
 
 void GetNewDevicesInfoFuzzTest()
 {
-    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    if (streamDesc == nullptr) {
-        return;
-    }
-    std::shared_ptr<AudioDeviceDescriptor> ptr = std::make_shared<AudioDeviceDescriptor>();
-    CHECK_AND_RETURN(ptr != nullptr);
-    streamDesc->newDeviceDescs_.push_back(ptr);
+    auto streamDesc = std::make_shared<AudioStreamDescriptor>();
+    CHECK_AND_RETURN(streamDesc != nullptr);
+    auto descriptorPtr = std::make_shared<AudioDeviceDescriptor>();
+    CHECK_AND_RETURN(descriptorPtr != nullptr);
+    descriptorPtr->deviceId_ = dataProvider->ConsumeIntegral<int32_t>();
+    descriptorPtr->deviceType_ = static_cast<DeviceType>(
+        dataProvider->ConsumeIntegralInRange<int32_t>(DEVICE_TYPE_NONE, DEVICE_TYPE_MAX));
+    streamDesc->newDeviceDescs_.push_back(descriptorPtr);
     streamDesc->GetNewDevicesInfo();
-}
-
-void Construction1FuzzTest()
-{
-    AudioStreamInfo streamInfo;
-    AudioRendererInfo rendererInfo;
-    AppInfo appInfo;
-    AudioStreamDescriptor streamDesc(streamInfo, rendererInfo, appInfo);
-}
-
-void Construction2FuzzTest()
-{
-    AudioStreamInfo streamInfo;
-    AudioCapturerInfo capturerInfo;
-    AppInfo appInfo;
-    AudioStreamDescriptor streamDesc(streamInfo, capturerInfo, appInfo);
 }
 
 void CopyToStructFuzzTest()
 {
     AudioStreamInfo streamInfo;
+    AudioRendererInfo rendererInfo;
     AudioCapturerInfo capturerInfo;
-    AppInfo appInfo;
-    AudioStreamDescriptor streamDesc(streamInfo, capturerInfo, appInfo);
-    AudioStreamDescriptor streamDesc2;
-    streamDesc2.CopyToStruct(streamDesc);
+    AppInfo appInfo {
+        dataProvider->ConsumeIntegral<int32_t>(),
+        dataProvider->ConsumeIntegral<int32_t>(),
+        dataProvider->ConsumeIntegral<uint32_t>(),
+        dataProvider->ConsumeIntegral<uint64_t>(),
+    };
+    AudioStreamDescriptor streamDesc1(streamInfo, rendererInfo, appInfo);
+    AudioStreamDescriptor streamDesc2(streamInfo, capturerInfo, appInfo);
+    AudioStreamDescriptor streamDesc;
+    streamDesc.CopyToStruct(streamDesc1);
+    streamDesc.CopyToStruct(streamDesc2);
 }
 
 void ResetToNormalRouteFuzzTest()
 {
-    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    auto streamDesc = std::make_shared<AudioStreamDescriptor>();
     CHECK_AND_RETURN(streamDesc != nullptr);
-    bool updateRoute = GetData<bool>();
+    bool updateRoute = dataProvider->ConsumeBool();
     streamDesc->ResetToNormalRoute(updateRoute);
 }
 
 TestFuncs g_testFuncs[] = {
     MarshallingFuzzTest,
-    UnmarshallingFuzzTest,
-    WriteDeviceDescVectorToParcelFuzzTest,
-    UnmarshallingDeviceDescVectorFuzzTest,
     SetBunduleNameFuzzTest,
     DumpFuzzTest,
     DumpCommonAttrsFuzzTest,
@@ -302,28 +206,21 @@ TestFuncs g_testFuncs[] = {
     DumpCapturerStreamAttrsFuzzTest,
     DumpDeviceAttrsFuzzTest,
     GetNewDevicesTypeStringFuzzTest,
-    StreamStatusToStringFuzzTest,
     GetDeviceInfoFuzzTest,
     GetNewDevicesInfoFuzzTest,
-    Construction1FuzzTest,
-    Construction2FuzzTest,
     CopyToStructFuzzTest,
     ResetToNormalRouteFuzzTest,
 };
 
 void FuzzTest(const uint8_t* rawData, size_t size)
 {
-    if (rawData == nullptr) {
-        return;
-    }
+    CHECK_AND_RETURN(rawData != nullptr);
 
-    // initialize data
-    RAW_DATA = rawData;
-    g_dataSize = size;
-    g_pos = 0;
+    dataProvider = std::make_shared<FuzzedDataProvider>(rawData, size);
+    CHECK_AND_RETURN(dataProvider != nullptr);
 
-    uint32_t code = GetData<uint32_t>();
-    uint32_t len = GetArrLength(g_testFuncs);
+    uint32_t code = dataProvider->ConsumeIntegral<uint32_t>();
+    uint32_t len = sizeof(g_testFuncs) / sizeof(g_testFuncs[0]);
     if (len > 0) {
         g_testFuncs[code % len]();
     } else {
@@ -333,7 +230,7 @@ void FuzzTest(const uint8_t* rawData, size_t size)
     return;
 }
 } // namespace AudioStandard
-} // namesapce OHOS
+} // namespace OHOS
 
 /* Fuzzer entry point */
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
