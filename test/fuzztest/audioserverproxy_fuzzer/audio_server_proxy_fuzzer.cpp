@@ -15,6 +15,7 @@
 
 #include "audio_log.h"
 #include "audio_server_proxy.h"
+#include <fuzzer/FuzzedDataProvider.h>
 using namespace std;
 
 namespace OHOS {
@@ -24,6 +25,7 @@ static const uint8_t* RAW_DATA = nullptr;
 static size_t g_dataSize = 0;
 static size_t g_pos;
 const size_t THRESHOLD = 10;
+const size_t MAX_BUNDLE_NAME_LENGTH = 64;
 typedef void (*TestPtr)();
 
 const vector<DeviceType> g_testDeviceTypes = {
@@ -56,6 +58,27 @@ const vector<DeviceType> g_testDeviceTypes = {
     DEVICE_TYPE_MAX
 };
 
+const std::vector<SourceType> validSourceTypes = {
+    SOURCE_TYPE_INVALID,
+    SOURCE_TYPE_MIC,
+    SOURCE_TYPE_VOICE_RECOGNITION,
+    SOURCE_TYPE_PLAYBACK_CAPTURE,
+    SOURCE_TYPE_WAKEUP,
+    SOURCE_TYPE_VOICE_CALL,
+    SOURCE_TYPE_VOICE_COMMUNICATION,
+    SOURCE_TYPE_ULTRASONIC,
+    SOURCE_TYPE_VIRTUAL_CAPTURE,
+    SOURCE_TYPE_VOICE_MESSAGE,
+    SOURCE_TYPE_REMOTE_CAST,
+    SOURCE_TYPE_VOICE_TRANSCRIPTION,
+    SOURCE_TYPE_CAMCORDER,
+    SOURCE_TYPE_UNPROCESSED,
+    SOURCE_TYPE_EC,
+    SOURCE_TYPE_MIC_REF,
+    SOURCE_TYPE_LIVE,
+    SOURCE_TYPE_OFFLOAD_CAPTURE
+};
+
 template<class T>
 uint32_t GetArrLength(T& arr)
 {
@@ -66,44 +89,32 @@ uint32_t GetArrLength(T& arr)
     return sizeof(arr) / sizeof(arr[0]);
 }
 
-template<class T>
-T GetData()
-{
-    T object {};
-    size_t objectSize = sizeof(object);
-    if (g_dataSize < g_pos) {
-        return object;
-    }
-    if (RAW_DATA == nullptr || objectSize > g_dataSize - g_pos) {
-        return object;
-    }
-    errno_t ret = memcpy_s(&object, objectSize, RAW_DATA + g_pos, objectSize);
-    if (ret != EOK) {
-        return {};
-    }
-    g_pos += objectSize;
-    return object;
-}
-
-void AudioServerProxyGetEffectOffloadEnabledProxyFuzzTest()
+void AudioServerProxyMultipleNoArgMethodsFuzzTest()
 {
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
+
+    audioServerProxy.ResetAudioEndpointProxy();
     audioServerProxy.GetEffectOffloadEnabledProxy();
+    audioServerProxy.CreatePlaybackCapturerManagerProxy();
+    audioServerProxy.NotifyAccountsChanged();
+    audioServerProxy.NotifySettingsDataReady();
 }
 
 void AudioServerProxyUpdateDualToneStateProxyFuzzTest()
 {
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
-    bool enable = GetData<bool>();
-    int32_t sessionId = GetData<int32_t>();
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    bool enable = provider.ConsumeBool();
+    int32_t sessionId = provider.ConsumeIntegral<int32_t>();
     audioServerProxy.UpdateDualToneStateProxy(enable, sessionId);
 }
 
 void AudioServerProxyUpdateSessionConnectionStateProxyFuzzTest()
 {
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
-    int32_t sessionID = GetData<int32_t>();
-    int32_t state = GetData<int32_t>();
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    int32_t sessionID = provider.ConsumeIntegral<int32_t>();
+    int32_t state = provider.ConsumeIntegral<int32_t>();
     audioServerProxy.UpdateSessionConnectionStateProxy(sessionID, state);
 }
 
@@ -119,47 +130,46 @@ void AudioServerProxyCheckRemoteDeviceStateProxyFuzzTest()
         return;
     }
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
-    string networkId = "testNetworkId";
-    bool isStartDevice = GetData<bool>();
-    DeviceRole deviceRole = testDeviceRoles[GetData<uint32_t>() % testDeviceRoles.size()];
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    string networkId = provider.ConsumeRandomLengthString(MAX_BUNDLE_NAME_LENGTH);
+    bool isStartDevice = provider.ConsumeBool();
+    DeviceRole deviceRole = testDeviceRoles[provider.ConsumeIntegral<uint32_t>() % testDeviceRoles.size()];
     audioServerProxy.CheckRemoteDeviceStateProxy(networkId, deviceRole, isStartDevice);
-}
-
-void AudioServerProxyResetAudioEndpointProxyFuzzTest()
-{
-    AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
-    audioServerProxy.ResetAudioEndpointProxy();
 }
 
 void AudioServerProxyOffloadSetVolumeProxyFuzzTest()
 {
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
-    float volume = GetData<float>();
-    std::string deviceClass = "testDeviceClass";
-    std::string networkId = "testNetworkId";
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    float volume = provider.ConsumeFloatingPoint<float>();
+    std::string deviceClass = provider.ConsumeRandomLengthString(MAX_BUNDLE_NAME_LENGTH);
+    std::string networkId = provider.ConsumeRandomLengthString(MAX_BUNDLE_NAME_LENGTH);
     audioServerProxy.OffloadSetVolumeProxy(volume, deviceClass, networkId);
 }
 
 void AudioServerProxyUnsetOffloadModeProxyFuzzTest()
 {
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
-    uint32_t sessionId = GetData<uint32_t>();
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    uint32_t sessionId = provider.ConsumeIntegral<uint32_t>();
     audioServerProxy.UnsetOffloadModeProxy(sessionId);
 }
 
 void AudioServerProxySetOffloadModeProxyFuzzTest()
 {
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
-    uint32_t sessionId = GetData<uint32_t>();
-    int32_t state = GetData<int32_t>();
-    bool isAppBack = GetData<bool>();
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    uint32_t sessionId = provider.ConsumeIntegral<uint32_t>();
+    int32_t state = provider.ConsumeIntegral<int32_t>();
+    bool isAppBack = provider.ConsumeBool();
     audioServerProxy.SetOffloadModeProxy(sessionId, state, isAppBack);
 }
 
 void AudioServerProxyCheckHibernateStateProxyFuzzTest()
 {
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
-    bool hibernate = GetData<bool>();
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    bool hibernate = provider.ConsumeBool();
     audioServerProxy.CheckHibernateStateProxy(hibernate);
 }
 
@@ -168,7 +178,8 @@ void AudioServerProxySetAudioEnhancePropertyProxyFuzzTest()
     if (g_testDeviceTypes.size() == 0) {
         return;
     }
-    DeviceType deviceType = g_testDeviceTypes[GetData<uint32_t>() % g_testDeviceTypes.size()];
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    DeviceType deviceType = g_testDeviceTypes[provider.ConsumeIntegral<uint32_t>() % g_testDeviceTypes.size()];
     AudioEnhancePropertyArray propertyArray;
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
     audioServerProxy.SetAudioEnhancePropertyProxy(propertyArray, deviceType);
@@ -177,31 +188,28 @@ void AudioServerProxySetAudioEnhancePropertyProxyFuzzTest()
 void AudioServerProxySetSinkMuteForSwitchDeviceProxyFuzzTest()
 {
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
-    std::string devceClass = "testDeviceClass";
-    int32_t durationUs = GetData<int32_t>();
-    bool mute = GetData<bool>();
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    std::string devceClass = provider.ConsumeRandomLengthString(MAX_BUNDLE_NAME_LENGTH);
+    int32_t durationUs = provider.ConsumeIntegral<int32_t>();
+    bool mute = provider.ConsumeBool();
     audioServerProxy.SetSinkMuteForSwitchDeviceProxy(devceClass, durationUs, mute);
 }
 
 void AudioServerProxySuspendRenderSinkProxyFuzzTest()
 {
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
-    std::string sinkName = "testSinkName";
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    std::string sinkName = provider.ConsumeRandomLengthString(MAX_BUNDLE_NAME_LENGTH);
     audioServerProxy.SuspendRenderSinkProxy(sinkName);
 }
 
 void AudioServerProxyNotifyDeviceInfoProxyFuzzTest()
 {
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
-    std::string networkId = "testNetworkId";
-    bool connected = GetData<bool>();
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    std::string networkId = provider.ConsumeRandomLengthString(MAX_BUNDLE_NAME_LENGTH);
+    bool connected = provider.ConsumeBool();
     audioServerProxy.NotifyDeviceInfoProxy(networkId, connected);
-}
-
-void AudioServerProxyCreatePlaybackCapturerManagerProxyFuzzTest()
-{
-    AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
-    audioServerProxy.CreatePlaybackCapturerManagerProxy();
 }
 
 void AudioServerProxySetAudioEffectPropertyProxyFuzzTest()
@@ -210,7 +218,8 @@ void AudioServerProxySetAudioEffectPropertyProxyFuzzTest()
         return;
     }
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
-    DeviceType deviceType = g_testDeviceTypes[GetData<uint32_t>() % g_testDeviceTypes.size()];
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    DeviceType deviceType = g_testDeviceTypes[provider.ConsumeIntegral<uint32_t>() % g_testDeviceTypes.size()];
     AudioEffectPropertyArrayV3 propertyArrayV3;
     audioServerProxy.SetAudioEffectPropertyProxy(propertyArrayV3, deviceType);
     AudioEffectPropertyArray propertyArray;
@@ -220,36 +229,33 @@ void AudioServerProxySetAudioEffectPropertyProxyFuzzTest()
 void AudioServerProxySetRotationToEffectProxyFuzzTest()
 {
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
-    uint32_t rotate = GetData<uint32_t>();
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    uint32_t rotate = provider.ConsumeIntegral<uint32_t>();
     audioServerProxy.SetRotationToEffectProxy(rotate);
 }
 
 void AudioServerProxySetAudioMonoStateProxyFuzzTest()
 {
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
-    bool audioMono = GetData<bool>();
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    bool audioMono = provider.ConsumeBool();
     audioServerProxy.SetAudioMonoStateProxy(audioMono);
 }
 
 void AudioServerProxySetAudioBalanceValueProxyFuzzTest()
 {
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
-    float audioBalance = GetData<float>();
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    float audioBalance = provider.ConsumeFloatingPoint<float>();
     audioServerProxy.SetAudioBalanceValueProxy(audioBalance);
-}
-
-void AudioServerProxyNotifyAccountsChangedFuzzTest()
-{
-    AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
-    audioServerProxy.NotifyAccountsChanged();
-    audioServerProxy.NotifySettingsDataReady();
 }
 
 void AudioServerProxyCreateHdiSinkPortProxyFuzzTest()
 {
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
-    std::string deviceClass = "testDeviceClass";
-    std::string idInfo = "testIdInfo";
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    std::string deviceClass = provider.ConsumeRandomLengthString(MAX_BUNDLE_NAME_LENGTH);
+    std::string idInfo = provider.ConsumeRandomLengthString(MAX_BUNDLE_NAME_LENGTH);
     IAudioSinkAttr attr;
     audioServerProxy.CreateHdiSinkPortProxy(deviceClass, idInfo, attr);
 }
@@ -257,8 +263,9 @@ void AudioServerProxyCreateHdiSinkPortProxyFuzzTest()
 void AudioServerProxyCreateHdiSourcePortProxyFuzzTest()
 {
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
-    std::string deviceClass = "testDeviceClass";
-    std::string idInfo = "testIdInfo";
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    std::string deviceClass = provider.ConsumeRandomLengthString(MAX_BUNDLE_NAME_LENGTH);
+    std::string idInfo = provider.ConsumeRandomLengthString(MAX_BUNDLE_NAME_LENGTH);
     IAudioSourceAttr attr;
     audioServerProxy.CreateHdiSourcePortProxy(deviceClass, idInfo, attr);
 }
@@ -266,22 +273,25 @@ void AudioServerProxyCreateHdiSourcePortProxyFuzzTest()
 void AudioServerProxyDestroyHdiPortProxyFuzzTest()
 {
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
-    uint32_t id = GetData<uint32_t>();
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    uint32_t id = provider.ConsumeIntegral<uint32_t>();
     audioServerProxy.DestroyHdiPortProxy(id);
 }
 
 void AudioServerProxySetDeviceConnectedFlagFuzzTest()
 {
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
-    bool flag = GetData<bool>();
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    bool flag = provider.ConsumeBool();
     audioServerProxy.SetDeviceConnectedFlag(flag);
 }
 
 void AudioServerProxySetLatestMuteStateFuzzTest()
 {
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
-    uint32_t sessionId = GetData<uint32_t>();
-    bool muteFlag = GetData<bool>();
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    uint32_t sessionId = provider.ConsumeIntegral<uint32_t>();
+    bool muteFlag = provider.ConsumeBool();
     audioServerProxy.SetLatestMuteState(sessionId, muteFlag);
 }
 
@@ -290,8 +300,9 @@ void AudioServerProxyGetAudioEnhancePropertyProxyFuzzTest()
     if (g_testDeviceTypes.size() == 0) {
         return;
     }
-    DeviceType deviceType = g_testDeviceTypes[GetData<uint32_t>() % g_testDeviceTypes.size()];
-    AudioEnhancePropertyArray propertyArray;
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    DeviceType deviceType = g_testDeviceTypes[provider.ConsumeIntegral<uint32_t>() % g_testDeviceTypes.size()];
+    AudioEnhancePropertyArray propertyArray = {};
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
     audioServerProxy.GetAudioEnhancePropertyProxy(propertyArray, deviceType);
 }
@@ -299,63 +310,67 @@ void AudioServerProxyGetAudioEnhancePropertyProxyFuzzTest()
 void AudioServerProxyGetAudioEffectPropertyProxyFuzzTest()
 {
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
-    AudioEffectPropertyArrayV3 propertyArrayV3;
+    AudioEffectPropertyArrayV3 propertyArrayV3 = {};
     audioServerProxy.GetAudioEffectPropertyProxy(propertyArrayV3);
 }
- 
+
 void AudioServerProxyIsAcousticEchoCancelerSupportedFuzzTest()
 {
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
-    SourceType sourceType = SOURCE_TYPE_VOICE_RECOGNITION;
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    SourceType sourceType = validSourceTypes[provider.ConsumeIntegral<uint32_t>() % validSourceTypes.size()];
     audioServerProxy.IsAcousticEchoCancelerSupported(sourceType);
 }
- 
+
 void AudioServerProxySetKaraokeParametersFuzzTest()
 {
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
-    std::string parameters = "testParameters";
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    std::string parameters = provider.ConsumeRandomLengthString(MAX_BUNDLE_NAME_LENGTH);
     audioServerProxy.SetKaraokeParameters(parameters);
 }
- 
+
 void AudioServerProxyIsAudioLoopbackSupportedFuzzTest()
 {
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
-    AudioLoopbackMode mode = LOOPBACK_HARDWARE;
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    AudioLoopbackMode mode = static_cast<AudioLoopbackMode>(provider.ConsumeIntegral<uint8_t>());
     audioServerProxy.IsAudioLoopbackSupported(mode);
 }
- 
+
 void AudioServerProxySetSessionMuteStateFuzzTest()
 {
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
-    uint32_t sessionId = GetData<uint32_t>();
-    bool insert = GetData<bool>();
-    bool muteFlag = GetData<bool>();
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    uint32_t sessionId = provider.ConsumeIntegral<uint32_t>();
+    bool insert = provider.ConsumeBool();
+    bool muteFlag = provider.ConsumeBool();
     audioServerProxy.SetSessionMuteState(sessionId, insert, muteFlag);
 }
- 
+
 void AudioServerProxySetActiveOutputDeviceProxyFuzzTest()
 {
     if (g_testDeviceTypes.size() == 0) {
         return;
     }
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
-    DeviceType deviceType = g_testDeviceTypes[GetData<uint32_t>() % g_testDeviceTypes.size()];
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    DeviceType deviceType = g_testDeviceTypes[provider.ConsumeIntegral<uint32_t>() % g_testDeviceTypes.size()];
     audioServerProxy.SetActiveOutputDeviceProxy(deviceType);
 }
- 
+
 void AudioServerProxyForceStopAudioStreamProxyFuzzTest()
 {
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
-    StopAudioType audioType = STOP_RENDER;
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    StopAudioType audioType = static_cast<StopAudioType>(provider.ConsumeIntegral<uint8_t>() % (STOP_RECORD + 1));
     audioServerProxy.ForceStopAudioStreamProxy(audioType);
 }
 
 TestPtr g_testPtrs[] = {
-    AudioServerProxyGetEffectOffloadEnabledProxyFuzzTest,
     AudioServerProxyUpdateDualToneStateProxyFuzzTest,
     AudioServerProxyUpdateSessionConnectionStateProxyFuzzTest,
     AudioServerProxyCheckRemoteDeviceStateProxyFuzzTest,
-    AudioServerProxyResetAudioEndpointProxyFuzzTest,
     AudioServerProxyOffloadSetVolumeProxyFuzzTest,
     AudioServerProxyUnsetOffloadModeProxyFuzzTest,
     AudioServerProxySetOffloadModeProxyFuzzTest,
@@ -364,12 +379,10 @@ TestPtr g_testPtrs[] = {
     AudioServerProxySetSinkMuteForSwitchDeviceProxyFuzzTest,
     AudioServerProxySuspendRenderSinkProxyFuzzTest,
     AudioServerProxyNotifyDeviceInfoProxyFuzzTest,
-    AudioServerProxyCreatePlaybackCapturerManagerProxyFuzzTest,
     AudioServerProxySetAudioEffectPropertyProxyFuzzTest,
     AudioServerProxySetRotationToEffectProxyFuzzTest,
     AudioServerProxySetAudioMonoStateProxyFuzzTest,
     AudioServerProxySetAudioBalanceValueProxyFuzzTest,
-    AudioServerProxyNotifyAccountsChangedFuzzTest,
     AudioServerProxyCreateHdiSinkPortProxyFuzzTest,
     AudioServerProxyCreateHdiSourcePortProxyFuzzTest,
     AudioServerProxyDestroyHdiPortProxyFuzzTest,
@@ -395,7 +408,8 @@ void FuzzTest(const uint8_t* rawData, size_t size)
     g_dataSize = size;
     g_pos = 0;
 
-    uint32_t code = GetData<uint32_t>();
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    uint32_t code = provider.ConsumeIntegral<uint32_t>();
     uint32_t len = GetArrLength(g_testPtrs);
     if (len > 0) {
         g_testPtrs[code % len]();
@@ -415,5 +429,6 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
         return 0;
     }
     OHOS::AudioStandard::FuzzTest(data, size);
+    OHOS::AudioStandard::AudioServerProxyMultipleNoArgMethodsFuzzTest;
     return 0;
 }

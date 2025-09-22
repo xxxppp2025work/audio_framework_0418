@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+#include <fuzzer/FuzzedDataProvider.h>
 #include "audio_log.h"
 #include "audio_capturer_session.h"
 #include "../fuzz_utils.h"
@@ -21,59 +22,64 @@ namespace OHOS {
 namespace AudioStandard {
 using namespace std;
 FuzzUtils &g_fuzzUtils = FuzzUtils::GetInstance();
+const size_t THRESHOLD = 10;
+const int MAX_LENGTH = 10;
 
-typedef void (*TestFuncs)();
+typedef void (*TestPtr)(FuzzedDataProvider &fdp);
 
-void LoadInnerCapturerSinkFuzzTest()
+void LoadInnerCapturerSinkFuzzTest(FuzzedDataProvider &fdp)
 {
     AudioCapturerSession& session = AudioCapturerSession::GetInstance();
-    std::string moduleName = "moduleName";
+    std::string moduleName = fdp.ConsumeRandomLengthString(MAX_LENGTH);
     AudioStreamInfo streamInfo;
     session.LoadInnerCapturerSink(moduleName, streamInfo);
 }
 
-void UnloadInnerCapturerSinkFuzzTest()
+void UnloadInnerCapturerSinkFuzzTest(FuzzedDataProvider &fdp)
 {
     AudioCapturerSession& session = AudioCapturerSession::GetInstance();
-    std::string moduleName = "moduleName";
+    std::string moduleName = fdp.ConsumeRandomLengthString(MAX_LENGTH);
     session.UnloadInnerCapturerSink(moduleName);
 }
 
-void HandleRemoteCastDeviceFuzzTest()
+void HandleRemoteCastDeviceFuzzTest(FuzzedDataProvider &fdp)
 {
     AudioCapturerSession& session = AudioCapturerSession::GetInstance();
     AudioStreamInfo streamInfo;
-    bool isConnected = g_fuzzUtils.GetData<bool>();
+    bool isConnected = fdp.ConsumeBool();
     session.HandleRemoteCastDevice(isConnected, streamInfo);
 }
 
-void FindRunningNormalSessionFuzzTest()
+void FindRunningNormalSessionFuzzTest(FuzzedDataProvider &fdp)
 {
     AudioCapturerSession& session = AudioCapturerSession::GetInstance();
     AudioStreamDescriptor runningSessionInfo;
-    uint32_t sessionId = g_fuzzUtils.GetData<uint32_t>();
+    uint32_t sessionId = fdp.ConsumeIntegral<uint32_t>();
     session.FindRunningNormalSession(sessionId, runningSessionInfo);
 }
 
-void ConstructWakeupAudioModuleInfoFuzzTest()
+void ConstructWakeupAudioModuleInfoFuzzTest(FuzzedDataProvider &fdp)
 {
     AudioCapturerSession& session = AudioCapturerSession::GetInstance();
     AudioStreamInfo streamInfo;
+    streamInfo.samplingRate = static_cast<AudioSamplingRate>(fdp.ConsumeIntegral<uint32_t>());
     AudioModuleInfo audioModuleInfo;
     session.ConstructWakeupAudioModuleInfo(streamInfo, audioModuleInfo);
 }
 
-void SetWakeUpAudioCapturerFuzzTest()
+void SetWakeUpAudioCapturerFuzzTest(FuzzedDataProvider &fdp)
 {
     AudioCapturerSession& session = AudioCapturerSession::GetInstance();
     InternalAudioCapturerOptions options;
+    options.streamInfo.channels = static_cast<AudioChannel>(fdp.ConsumeIntegral<uint32_t>());
     session.SetWakeUpAudioCapturer(options);
 }
 
-void SetWakeUpAudioCapturerFromAudioServerFuzzTest()
+void SetWakeUpAudioCapturerFromAudioServerFuzzTest(FuzzedDataProvider &fdp)
 {
     AudioCapturerSession& session = AudioCapturerSession::GetInstance();
     AudioProcessConfig config;
+    config.isInnerCapturer = fdp.ConsumeBool();
     session.SetWakeUpAudioCapturerFromAudioServer(config);
 }
 
@@ -83,27 +89,30 @@ void CloseWakeUpAudioCapturerFuzzTest()
     session.CloseWakeUpAudioCapturer();
 }
 
-void FillWakeupStreamPropInfoFuzzTest()
+void FillWakeupStreamPropInfoFuzzTest(FuzzedDataProvider &fdp)
 {
     AudioCapturerSession& session = AudioCapturerSession::GetInstance();
     AudioStreamInfo streamInfo;
+    streamInfo.samplingRate = static_cast<AudioSamplingRate>(fdp.ConsumeIntegral<uint32_t>());
     AudioModuleInfo audioModuleInfo;
     std::shared_ptr<AdapterPipeInfo> pipeInfo;
     session.FillWakeupStreamPropInfo(streamInfo, pipeInfo, audioModuleInfo);
 }
 
-void IsVoipDeviceChangedFuzzTest()
+void IsVoipDeviceChangedFuzzTest(FuzzedDataProvider &fdp)
 {
     AudioCapturerSession& session = AudioCapturerSession::GetInstance();
     AudioDeviceDescriptor inputDevice;
+    inputDevice.deviceName_ = fdp.ConsumeRandomLengthString(MAX_LENGTH);
     AudioDeviceDescriptor outputDevice;
     session.IsVoipDeviceChanged(inputDevice, outputDevice);
 }
 
-void SetInputDeviceTypeForReloadFuzzTest()
+void SetInputDeviceTypeForReloadFuzzTest(FuzzedDataProvider &fdp)
 {
     AudioCapturerSession& session = AudioCapturerSession::GetInstance();
     AudioDeviceDescriptor inputDevice;
+    inputDevice.deviceName_ = fdp.ConsumeRandomLengthString(MAX_LENGTH);
     session.SetInputDeviceTypeForReload(inputDevice);
 }
 
@@ -113,11 +122,11 @@ void GetInputDeviceTypeForReloadFuzzTest()
     session.GetInputDeviceTypeForReload();
 }
 
-void GetEnhancePropByNameV3FuzzTest()
+void GetEnhancePropByNameV3FuzzTest(FuzzedDataProvider &fdp)
 {
     AudioCapturerSession& session = AudioCapturerSession::GetInstance();
     AudioEffectPropertyArrayV3 propertyArray;
-    std::string propName = "propName";
+    std::string propName = fdp.ConsumeRandomLengthString(MAX_LENGTH);
     session.GetEnhancePropByNameV3(propertyArray, propName);
 }
 
@@ -129,11 +138,11 @@ void ReloadSourceForEffectFuzzTest()
     session.ReloadSourceForEffect(propertyArray, newPropertyArray);
 }
 
-void GetEnhancePropByNameFuzzTest()
+void GetEnhancePropByNameFuzzTest(FuzzedDataProvider &fdp)
 {
     AudioCapturerSession& session = AudioCapturerSession::GetInstance();
     AudioEnhancePropertyArray propertyArray;
-    std::string propName = "propName";
+    std::string propName = fdp.ConsumeRandomLengthString(MAX_LENGTH);
     session.GetEnhancePropByName(propertyArray, propName);
 }
 
@@ -145,7 +154,15 @@ void ReloadSourceForEffectDifferentArgsFuzzTest()
     session.ReloadSourceForEffect(oldPropertyArray, newPropertyArray);
 }
 
-vector<TestFuncs> g_testFuncs = {
+void NoParamFuzzTest()
+{
+    CloseWakeUpAudioCapturerFuzzTest();
+    GetInputDeviceTypeForReloadFuzzTest();
+    ReloadSourceForEffectFuzzTest();
+    ReloadSourceForEffectDifferentArgsFuzzTest();
+}
+
+vector<TestPtr> g_testFuncs = {
     LoadInnerCapturerSinkFuzzTest,
     UnloadInnerCapturerSinkFuzzTest,
     HandleRemoteCastDeviceFuzzTest,
@@ -153,22 +170,47 @@ vector<TestFuncs> g_testFuncs = {
     ConstructWakeupAudioModuleInfoFuzzTest,
     SetWakeUpAudioCapturerFuzzTest,
     SetWakeUpAudioCapturerFromAudioServerFuzzTest,
-    CloseWakeUpAudioCapturerFuzzTest,
     FillWakeupStreamPropInfoFuzzTest,
     IsVoipDeviceChangedFuzzTest,
     SetInputDeviceTypeForReloadFuzzTest,
-    GetInputDeviceTypeForReloadFuzzTest,
     GetEnhancePropByNameV3FuzzTest,
-    ReloadSourceForEffectFuzzTest,
     GetEnhancePropByNameFuzzTest,
-    ReloadSourceForEffectDifferentArgsFuzzTest,
 };
+
+bool FuzzTest(const uint8_t* rawData, size_t size)
+{
+    if (rawData == nullptr) {
+        return false;
+    }
+
+    FuzzedDataProvider fdp(rawData, size);
+
+    uint32_t code = fdp.ConsumeIntegral<uint32_t>();
+    uint32_t len = g_testFuncs.size();
+    if (len > 0) {
+        g_testFuncs[code % len](fdp);
+    } else {
+        AUDIO_INFO_LOG("%{public}s: The len length is equal to 0", __func__);
+    }
+
+    return true;
+}
 } // namespace AudioStandard
 } // namesapce OHOS
+
+extern "C" int LLVMFuzzerInitialize(int *argc, char ***argv)
+{
+    OHOS::AudioStandard::NoParamFuzzTest();
+    return 0;
+}
 
 /* Fuzzer entry point */
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
 {
-    OHOS::AudioStandard::g_fuzzUtils.fuzzTest(data, size, OHOS::AudioStandard::g_testFuncs);
+    if (size < OHOS::AudioStandard::THRESHOLD) {
+        return 0;
+    }
+
+    OHOS::AudioStandard::FuzzTest(data, size);
     return 0;
 }

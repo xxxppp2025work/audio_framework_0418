@@ -17,6 +17,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <fuzzer/FuzzedDataProvider.h>
 #include "audio_info.h"
 #include "audio_policy_server.h"
 #include "audio_policy_service.h"
@@ -57,8 +58,9 @@ static const uint8_t* RAW_DATA = nullptr;
 static size_t g_dataSize = 0;
 static size_t g_pos;
 const size_t THRESHOLD = 10;
+const int MAX_LENGTH = 10;
 
-typedef void (*TestFuncs)();
+typedef void (*TestFuncs)(FuzzedDataProvider &fdp);
 
 template<class T>
 T GetData()
@@ -89,22 +91,23 @@ uint32_t GetArrLength(T& arr)
     return sizeof(arr) / sizeof(arr[0]);
 }
 
-void HasPropFuzzTest()
+void HasPropFuzzTest(FuzzedDataProvider &fdp)
 {
     shared_ptr<AudioXmlNode> ptr = AudioXmlNode::Create();
     if (ptr == nullptr) {
         return;
     }
+    std::string propName = fdp.ConsumeRandomLengthString(MAX_LENGTH);
     ptr->HasProp("abc");
 }
 
-void GetContentFuzzTest()
+void GetContentFuzzTest(FuzzedDataProvider &fdp)
 {
     shared_ptr<AudioXmlNode> ptr = AudioXmlNode::Create();
     if (ptr == nullptr) {
         return;
     }
-    std::string result = "abc";
+    std::string result = fdp.ConsumeRandomLengthString(MAX_LENGTH);
     ptr->GetContent(result);
 }
 
@@ -114,10 +117,14 @@ void OperatorFuzzTest()
     shared_ptr<AudioXmlNode> ptr2 = ptr1;
 }
 
+void NoParamFuzzTest()
+{
+    OperatorFuzzTest();
+}
+
 TestFuncs g_testFuncs[] = {
     HasPropFuzzTest,
     GetContentFuzzTest,
-    OperatorFuzzTest,
 };
 
 void FuzzTest(const uint8_t* rawData, size_t size)
@@ -126,15 +133,12 @@ void FuzzTest(const uint8_t* rawData, size_t size)
         return;
     }
 
-    // initialize data
-    RAW_DATA = rawData;
-    g_dataSize = size;
-    g_pos = 0;
+    FuzzedDataProvider fdp(rawData, size);
 
-    uint32_t code = GetData<uint32_t>();
+    uint32_t code = fdp.ConsumeIntegral<uint32_t>();
     uint32_t len = GetArrLength(g_testFuncs);
     if (len > 0) {
-        g_testFuncs[code % len]();
+        g_testFuncs[code % len](fdp);
     } else {
         AUDIO_INFO_LOG("%{public}s: The len length is equal to 0", __func__);
     }
@@ -143,6 +147,12 @@ void FuzzTest(const uint8_t* rawData, size_t size)
 }
 } // namespace AudioStandard
 } // namesapce OHOS
+
+extern "C" int LLVMFuzzerInitialize(int *argc, char ***argv)
+{
+    OHOS::AudioStandard::NoParamFuzzTest();
+    return 0;
+}
 
 /* Fuzzer entry point */
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)

@@ -14,7 +14,7 @@
 */
 
 #include <securec.h>
-
+#include <fuzzer/FuzzedDataProvider.h>
 #include "offline_audio_effect_server_chain.h"
 #include "../fuzz_utils.h"
 
@@ -24,8 +24,7 @@ using namespace std;
 
 FuzzUtils &g_fuzzUtils = FuzzUtils::GetInstance();
 const size_t FUZZ_INPUT_SIZE_THRESHOLD = 10;
-
-typedef void (*TestFuncs)();
+const int MAX_LENGTH = 10;
 
 void OfflineAudioEffectServerChainInitDumpFuzzTest()
 {
@@ -41,71 +40,75 @@ void OfflineAudioEffectServerChainCreateFuzzTest()
     serverChain->Create();
 }
 
-void OfflineAudioEffectServerChainSetConfigFuzzTest()
+void OfflineAudioEffectServerChainSetConfigFuzzTest(FuzzedDataProvider &fdp)
 {
     shared_ptr<OfflineAudioEffectServerChain> serverChain = make_shared<OfflineAudioEffectServerChain>("serverChain");
     CHECK_AND_RETURN(serverChain != nullptr);
     AudioStreamInfo inInfo;
-    inInfo.samplingRate = g_fuzzUtils.GetData<AudioSamplingRate>();
+    inInfo.samplingRate = static_cast<AudioSamplingRate>(fdp.ConsumeIntegral<uint32_t>());
     AudioStreamInfo outInfo;
     serverChain->SetConfig(inInfo, outInfo);
 }
 
-void OfflineAudioEffectServerChainSetParamFuzzTest()
+void OfflineAudioEffectServerChainSetParamFuzzTest(FuzzedDataProvider &fdp)
 {
     shared_ptr<OfflineAudioEffectServerChain> serverChain = make_shared<OfflineAudioEffectServerChain>("serverChain");
     CHECK_AND_RETURN(serverChain != nullptr);
     std::vector<uint8_t> param;
-    param.push_back(g_fuzzUtils.GetData<uint8_t>());
+    param.push_back(fdp.ConsumeIntegral<uint8_t>());
     serverChain->SetParam(param);
 }
 
-void OfflineAudioEffectServerChainGetEffectBufferSizeFuzzTest()
+void OfflineAudioEffectServerChainGetEffectBufferSizeFuzzTest(FuzzedDataProvider &fdp)
 {
     shared_ptr<OfflineAudioEffectServerChain> serverChain = make_shared<OfflineAudioEffectServerChain>("serverChain");
     CHECK_AND_RETURN(serverChain != nullptr);
     uint32_t inBufferSize;
     uint32_t outBufferSize;
-    serverChain->inBufferSize_ = g_fuzzUtils.GetData<uint32_t>();
-    serverChain->outBufferSize_ = g_fuzzUtils.GetData<uint32_t>();
+    serverChain->inBufferSize_ = fdp.ConsumeIntegral<uint32_t>();
+    serverChain->outBufferSize_ = fdp.ConsumeIntegral<uint32_t>();
     serverChain->GetEffectBufferSize(inBufferSize, outBufferSize);
 }
 
-void OfflineAudioEffectServerChainPrepareFuzzTest()
+void OfflineAudioEffectServerChainPrepareFuzzTest(FuzzedDataProvider &fdp)
 {
     shared_ptr<OfflineAudioEffectServerChain> serverChain = make_shared<OfflineAudioEffectServerChain>("serverChain");
     CHECK_AND_RETURN(serverChain != nullptr);
-    size_t inSize = g_fuzzUtils.GetData<size_t>();
-    std::string inName = "testBuffer";
+    size_t inSize = fdp.ConsumeIntegral<size_t>();
+    std::string inName = fdp.ConsumeRandomLengthString(MAX_LENGTH);
     std::shared_ptr<AudioSharedMemory> bufferIn = AudioSharedMemory::CreateFormLocal(inSize, inName);
-    size_t outSize = g_fuzzUtils.GetData<size_t>();
-    std::string outName = "testBuffer";
+    size_t outSize = fdp.ConsumeIntegral<size_t>();
+    std::string outName = fdp.ConsumeRandomLengthString(MAX_LENGTH);
     std::shared_ptr<AudioSharedMemory> bufferOut = AudioSharedMemory::CreateFormLocal(outSize, outName);
     serverChain->Prepare(bufferIn, bufferOut);
 }
 
-void OfflineAudioEffectServerChainProcessFuzzTest()
+void OfflineAudioEffectServerChainProcessFuzzTest(FuzzedDataProvider &fdp)
 {
     shared_ptr<OfflineAudioEffectServerChain> serverChain = make_shared<OfflineAudioEffectServerChain>("serverChain");
     CHECK_AND_RETURN(serverChain != nullptr);
-    size_t inBufferSize = g_fuzzUtils.GetData<size_t>();
-    std::string inName = "testBuffer";
+    size_t inBufferSize = fdp.ConsumeIntegral<size_t>();
+    std::string inName = fdp.ConsumeRandomLengthString(MAX_LENGTH);
     std::shared_ptr<AudioSharedMemory> bufferIn = AudioSharedMemory::CreateFormLocal(inBufferSize, inName);
-    size_t outBufferSize = g_fuzzUtils.GetData<size_t>();
-    std::string outName = "testBuffer";
+    size_t outBufferSize = fdp.ConsumeIntegral<size_t>();
+    std::string outName = fdp.ConsumeRandomLengthString(MAX_LENGTH);
     std::shared_ptr<AudioSharedMemory> bufferOut = AudioSharedMemory::CreateFormLocal(outBufferSize, outName);
     serverChain->inBufferSize_ = inBufferSize;
     serverChain->outBufferSize_ = outBufferSize;
-    uint32_t inSize = g_fuzzUtils.GetData<uint32_t>();
-    uint32_t outSize = g_fuzzUtils.GetData<uint32_t>();
+    uint32_t inSize = fdp.ConsumeIntegral<uint32_t>();
+    uint32_t outSize = fdp.ConsumeIntegral<uint32_t>();
     serverChain->Process(inSize, outSize);
 }
 
-void OfflineAudioEffectServerChainGetOfflineAudioEffectChainsFuzzTest()
+void OfflineAudioEffectServerChainGetOfflineAudioEffectChainsFuzzTest(FuzzedDataProvider &fdp)
 {
     shared_ptr<OfflineAudioEffectServerChain> serverChain = make_shared<OfflineAudioEffectServerChain>("serverChain");
     CHECK_AND_RETURN(serverChain != nullptr);
-    std::vector<std::string> chainNamesVector = {"abc", "link", "source"};
+    std::vector<std::string> chainNamesVector = {
+        fdp.ConsumeRandomLengthString(MAX_LENGTH),
+        fdp.ConsumeRandomLengthString(MAX_LENGTH),
+        fdp.ConsumeRandomLengthString(MAX_LENGTH)
+    };
     serverChain->GetOfflineAudioEffectChains(chainNamesVector);
 }
 
@@ -117,20 +120,50 @@ void OfflineAudioEffectServerChainReleaseFuzzTest()
     serverChain->Release();
 }
 
-vector<TestFuncs> g_testFuncs = {
-    OfflineAudioEffectServerChainInitDumpFuzzTest,
-    OfflineAudioEffectServerChainCreateFuzzTest,
+void NoParamFuzzTest()
+{
+    OfflineAudioEffectServerChainInitDumpFuzzTest();
+    OfflineAudioEffectServerChainCreateFuzzTest();
+    OfflineAudioEffectServerChainReleaseFuzzTest();
+}
+
+typedef void (*TestFuncPtrs)(FuzzedDataProvider &fdp);
+
+vector<TestFuncPtrs> g_testFuncs = {
     OfflineAudioEffectServerChainSetConfigFuzzTest,
     OfflineAudioEffectServerChainSetParamFuzzTest,
     OfflineAudioEffectServerChainGetEffectBufferSizeFuzzTest,
     OfflineAudioEffectServerChainPrepareFuzzTest,
     OfflineAudioEffectServerChainProcessFuzzTest,
     OfflineAudioEffectServerChainGetOfflineAudioEffectChainsFuzzTest,
-    OfflineAudioEffectServerChainReleaseFuzzTest,
 };
 
+bool FuzzTest(const uint8_t* rawData, size_t size)
+{
+    if (rawData == nullptr) {
+        return false;
+    }
+
+    FuzzedDataProvider fdp(rawData, size);
+
+    uint32_t code = fdp.ConsumeIntegral<uint32_t>();
+    uint32_t len = g_testFuncs.size();
+    if (len > 0) {
+        g_testFuncs[code % len](fdp);
+    } else {
+        AUDIO_INFO_LOG("%{public}s: The len length is equal to 0", __func__);
+    }
+
+    return true;
+}
 } // namespace AudioStandard
 } // namesapce OHOS
+
+extern "C" int LLVMFuzzerInitialize(int *argc, char ***argv)
+{
+    OHOS::AudioStandard::NoParamFuzzTest();
+    return 0;
+}
 
 /* Fuzzer entry point */
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
@@ -139,6 +172,6 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
         return 0;
     }
 
-    OHOS::AudioStandard::g_fuzzUtils.fuzzTest(data, size, OHOS::AudioStandard::g_testFuncs);
+    OHOS::AudioStandard::FuzzTest(data, size);
     return 0;
 }
