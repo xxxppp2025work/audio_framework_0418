@@ -146,7 +146,7 @@ void AudioBackgroundManager::NotifyBackgroundTaskStateChange(const int32_t uid, 
         InsertIntoAppStatesMap(pid, uid, appState);
         WriteAppStateChangeSysEvent(pid, appStatesMap_[pid], true);
         return;
-    } 
+    }
     AppState &appState = appStatesMap_[pid];
     CHECK_AND_RETURN(appState.hasBackTask != hasBackgroundTask);
     appState.hasBackTask = hasBackgroundTask;
@@ -327,5 +327,5 @@ bool AudioBackgroundManager::FindKeyInMap(int32_t pid)
 {
     return appStatesMap_.find(pid) != appStatesMap_.end();
 }
-}// namespace AudioStandard
-}// namespace OHOS
+} // namespace AudioStandard
+} // namespace OHOS
