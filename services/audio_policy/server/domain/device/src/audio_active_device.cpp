@@ -501,11 +501,11 @@ void AudioActiveDevice::SortDevicesByPriority(std::vector<std::shared_ptr<AudioD
 {
     std::sort(descs.begin(), descs.end(),
         [this] (const std::shared_ptr<AudioDeviceDescriptor>& a, const std::shared_ptr<AudioDeviceDescriptor>& b) {
-                if (!a || !b) {
-                    return a < b;
-                }
-                return audioDeviceManager_.GetDevicePriority(a) < audioDeviceManager_.GetDevicePriority(b);
+            if (!a || !b) {
+                return a < b;
             }
+            return audioDeviceManager_.GetDevicePriority(a) < audioDeviceManager_.GetDevicePriority(b);
+        }
     );
 }
 

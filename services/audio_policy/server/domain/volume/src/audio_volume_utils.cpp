@@ -46,7 +46,7 @@ int32_t GetDefaultVolumeLevel(const std::shared_ptr<AudioDeviceDescriptor> &desc
     int32_t defaultVolumeLevel = DEFAULT_VOLUME_LEVEL;
     switch (desc->GetDeviceType()) {
         case DEVICE_TYPE_REMOTE_CAST:
-            GetDefaultVolumeLevelForDistributedDevice(desc, streamType, defaultVolumeLevel); 
+            GetDefaultVolumeLevelForDistributedDevice(desc, streamType, defaultVolumeLevel);
             break;
         case DEVICE_TYPE_HEARING_AID:
             GetDefaultVolumeLevelForHearingAidDevice(desc, streamType, defaultVolumeLevel);
