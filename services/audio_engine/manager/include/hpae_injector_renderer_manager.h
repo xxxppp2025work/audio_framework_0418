@@ -107,6 +107,7 @@ private:
     std::shared_ptr<HpaeVirtualProcessCluster> sceneCluster_ = nullptr;
     std::unordered_map<uint32_t, std::shared_ptr<HpaeSinkInputNode>> sinkInputNodeMap_;
     std::unordered_map<uint32_t, HpaeRenderSessionInfo> sessionNodeMap_;
+
     HpaeNoLockQueue hpaeNoLockQueue_;
     std::unique_ptr<HpaeSignalProcessThread> hpaeSignalProcessThread_ = nullptr;
     std::atomic<bool> isInit_ = false;
