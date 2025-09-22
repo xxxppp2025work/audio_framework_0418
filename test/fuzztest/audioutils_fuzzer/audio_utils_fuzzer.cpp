@@ -17,6 +17,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <fuzzer/FuzzedDataProvider.h>
 #include "audio_info.h"
 #include "audio_policy_server.h"
 #include "audio_policy_service.h"
@@ -43,6 +44,7 @@ static const uint8_t* RAW_DATA = nullptr;
 static size_t g_dataSize = 0;
 static size_t g_pos;
 const size_t THRESHOLD = 10;
+const int MAX_LENGTH = 10;
 
 /*
 * describe: get data from outside untrusted data(g_data) which size is according to sizeof(T)
@@ -118,35 +120,35 @@ void GetCurNanoFuzzTest(const uint8_t* rawData, size_t size)
     ClockTime::GetCurNano();
 }
 
-void AbsoluteSleepFuzzTest()
+void AbsoluteSleepFuzzTest(FuzzedDataProvider &fdp)
 {
-    int64_t nanoTime = COMMON_INT64_NUM;
+    int64_t nanoTime = fdp.ConsumeIntegral<int64_t>();
     if (nanoTime > LIMIT_TIME) {
         nanoTime = LIMIT_TIME;
     }
     ClockTime::AbsoluteSleep(nanoTime);
 }
 
-void RelativeSleepFuzzTest()
+void RelativeSleepFuzzTest(FuzzedDataProvider &fdp)
 {
-    int64_t nanoTime = COMMON_INT64_NUM;
+    int64_t nanoTime = fdp.ConsumeIntegral<int64_t>();
     if (nanoTime > LIMIT_TIME) {
         nanoTime = LIMIT_TIME;
     }
     ClockTime::RelativeSleep(nanoTime);
 }
 
-void CountFuzzTest()
+void CountFuzzTest(FuzzedDataProvider &fdp)
 {
     int64_t count = COMMON_INT64_NUM;
-    const std::string value = "value";
+    const std::string value = fdp.ConsumeRandomLengthString(MAX_LENGTH);
     Trace::Count(value, count);
 }
 
-void CountVolumeFuzzTest()
+void CountVolumeFuzzTest(FuzzedDataProvider &fdp)
 {
-    uint8_t data = GetData<uint8_t>();
-    const std::string value = "value";
+    uint8_t data = fdp.ConsumeIntegral<uint8_t>();
+    const std::string value = fdp.ConsumeRandomLengthString(MAX_LENGTH);
     Trace::CountVolume(value, data);
 }
 
@@ -223,44 +225,47 @@ void GetTimeFuzzTest()
     GetTime();
 }
 
-void AudioBlendFuzzTest()
+void AudioBlendFuzzTest(FuzzedDataProvider &fdp)
 {
     std::shared_ptr<AudioBlend> audioBlend = nullptr;
     audioBlend = std::make_shared<AudioBlend>();
-    uint32_t blendModeInt = GetData<uint32_t>();
+    uint32_t blendModeInt = fdp.ConsumeIntegral<uint32_t>();
     blendModeInt = blendModeInt % ENUMSIZE;
     ChannelBlendMode blendMode = static_cast<ChannelBlendMode>(blendModeInt);
-    uint8_t format = GetData<uint8_t>();
+    uint8_t format = fdp.ConsumeIntegral<uint8_t>();
     format = format % ENUMSIZE;
-    uint8_t channel = GetData<uint8_t>();
+    uint8_t channel = fdp.ConsumeIntegral<uint8_t>();
     audioBlend->SetParams(blendMode, format, channel);
     uint8_t *buffer = new uint8_t[LIMITSIZE];
-    memcpy_s(buffer, LIMITSIZE, RAW_DATA, LIMITSIZE);
     audioBlend->Process(buffer, LIMITSIZE);
     delete[] buffer;
 }
 
-void VolumeRampFuzzTest()
+void VolumeRampFuzzTest(FuzzedDataProvider &fdp)
 {
     std::shared_ptr<VolumeRamp> volumeRamp = nullptr;
     volumeRamp = std::make_shared<VolumeRamp>();
-    float targetVolume = GetData<float>();
-    float currStreamVolume = GetData<float>();
-    int32_t duration = GetData<int32_t>();
+    float targetVolume = fdp.ConsumeFloatingPoint<float>();
+    float currStreamVolume = fdp.ConsumeFloatingPoint<float>();
+    int32_t duration = fdp.ConsumeIntegral<int32_t>();
     volumeRamp->SetVolumeRampConfig(targetVolume, currStreamVolume, duration);
     volumeRamp->GetRampVolume();
     volumeRamp->IsActive();
     volumeRamp->Terminate();
 }
 
-typedef void (*TestFuncs[7])();
+typedef void (*TestFuncs[7])(FuzzedDataProvider &fdp);
+
+void NoParamFuzzTest()
+{
+    GetTimeFuzzTest();
+}
 
 TestFuncs g_testFuncs = {
     AbsoluteSleepFuzzTest,
     RelativeSleepFuzzTest,
     CountFuzzTest,
     CountVolumeFuzzTest,
-    GetTimeFuzzTest,
     AudioBlendFuzzTest,
     VolumeRampFuzzTest,
 };
@@ -271,15 +276,12 @@ bool FuzzTest(const uint8_t* rawData, size_t size)
         return false;
     }
 
-    // initialize data
-    RAW_DATA = rawData;
-    g_dataSize = size;
-    g_pos = 0;
+    FuzzedDataProvider fdp(rawData, size);
 
-    uint32_t code = GetData<uint32_t>();
+    uint32_t code = fdp.ConsumeIntegral<uint32_t>();
     uint32_t len = GetArrLength(g_testFuncs);
     if (len > 0) {
-        g_testFuncs[code % len]();
+        g_testFuncs[code % len](fdp);
     } else {
         AUDIO_INFO_LOG("%{public}s: The len length is equal to 0", __func__);
     }
@@ -292,6 +294,7 @@ bool FuzzTest(const uint8_t* rawData, size_t size)
 extern "C" int LLVMFuzzerInitialize(int *argc, char ***argv)
 {
     OHOS::AudioStandard::AudioFuzzTestGetPermission();
+    OHOS::AudioStandard::NoParamFuzzTest();
     return 0;
 }
 

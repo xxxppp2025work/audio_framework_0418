@@ -37,6 +37,14 @@ const uint32_t DEFAULT_CHANNEL_COUNT = 2;
 const uint32_t DEFAULT_SAMPLE_RATE = 48000;
 typedef void (*TestPtr)();
 
+uint32_t g_validRates[] = {
+    SAMPLE_RATE_8000,    SAMPLE_RATE_11025,   SAMPLE_RATE_12000,
+    SAMPLE_RATE_16000,   SAMPLE_RATE_22050,   SAMPLE_RATE_24000,
+    SAMPLE_RATE_32000,   SAMPLE_RATE_44100,   SAMPLE_RATE_48000,
+    SAMPLE_RATE_64000,   SAMPLE_RATE_88200,   SAMPLE_RATE_96000,
+    SAMPLE_RATE_176400,  SAMPLE_RATE_192000,  SAMPLE_RATE_384000
+};
+
 class INodeFormatInfoCallbackTest : public INodeFormatInfoCallback {
 public:
     int32_t GetNodeInputFormatInfo(uint32_t sessionId, AudioBasicFormat &basicFormat) override
@@ -65,11 +73,12 @@ static void CreateHpaeAudioFormatConverterNode(std::shared_ptr<HpaeAudioFormatCo
 
 static void GetTestNodeInfo(HpaeNodeInfo &nodeInfo)
 {
-    nodeInfo.samplingRate = SAMPLE_RATE_48000;
-    nodeInfo.format = SAMPLE_F32LE;
-    nodeInfo.channels = STEREO;
-    nodeInfo.frameLen = DEFAULT_FRAME_LENGTH;
-    nodeInfo.channelLayout = CH_LAYOUT_STEREO;
+    constexpr uint32_t rateCount = sizeof(g_validRates) / sizeof(g_validRates[0]);
+    nodeInfo.samplingRate = static_cast<AudioSamplingRate>(g_validRates[g_fuzzUtils.GetData<uint32_t>() % rateCount]);
+    nodeInfo.format = static_cast<AudioSampleFormat>(g_fuzzUtils.GetData<uint8_t>() % (SAMPLE_F32LE + 1));
+    nodeInfo.channels = static_cast<AudioChannel>(g_fuzzUtils.GetData<uint8_t>() % CHANNEL_16 + 1);
+    nodeInfo.frameLen = g_fuzzUtils.GetData<uint32_t>() % DEFAULT_FRAME_LENGTH + 1;
+    nodeInfo.channelLayout = static_cast<AudioChannelLayout>(g_fuzzUtils.GetData<uint64_t>());
 }
 
 PcmBufferInfo CreateBufferInfo(uint32_t frames, bool multiFrames = false)
@@ -102,7 +111,9 @@ void HpaeAudioFormatConverterNodeSignalProcessFuzzTest()
     if (nodePtr == nullptr) {
         return;
     }
-    PcmBufferInfo pcmBufferInfo(0, 1, g_fuzzUtils.GetData<uint32_t>());
+    uint32_t ch = g_fuzzUtils.GetData<uint32_t>() % CHANNEL_16 + 1;
+    uint32_t framelen = g_fuzzUtils.GetData<uint32_t>() % DEFAULT_FRAME_LENGTH + 1;
+    PcmBufferInfo pcmBufferInfo(ch, framelen, g_fuzzUtils.GetData<uint32_t>());
     HpaePcmBuffer hpaePcmBuffer(pcmBufferInfo);
     std::vector<HpaePcmBuffer *> inputs;
     inputs.push_back(&hpaePcmBuffer);
@@ -118,7 +129,8 @@ void HpaeAudioFormatConverterNodeConverterProcessFuzzTest()
     }
     float *dstData = nodePtr->converterOutput_.GetPcmDataBuffer();
     float *tmpData = nodePtr->tmpOutBuf_.GetPcmDataBuffer();
-    PcmBufferInfo pcmBufferInfo = CreateBufferInfo(1);
+    uint32_t frame = g_fuzzUtils.GetData<uint32_t>() % DEFAULT_FRAME_LENGTH + 1;
+    PcmBufferInfo pcmBufferInfo = CreateBufferInfo(frame);
     HpaePcmBuffer inputBuffer(pcmBufferInfo);
     float *srcData = inputBuffer.GetPcmDataBuffer();
     nodePtr->ConverterProcess(srcData, dstData, tmpData, &inputBuffer);
@@ -144,7 +156,9 @@ void HpaeAudioFormatConverterNodeCheckUpdateInInfoFuzzTest()
     if (nodePtr == nullptr) {
         return;
     }
-    PcmBufferInfo pcmBufferInfo(0, 1, g_fuzzUtils.GetData<uint32_t>());
+    uint32_t ch = g_fuzzUtils.GetData<uint32_t>() % CHANNEL_16 + 1;
+    uint32_t framelen = g_fuzzUtils.GetData<uint32_t>() % DEFAULT_FRAME_LENGTH + 1;
+    PcmBufferInfo pcmBufferInfo(ch, framelen, g_fuzzUtils.GetData<uint32_t>());
     HpaePcmBuffer inputBuffer(pcmBufferInfo);
     nodePtr->CheckUpdateInInfo(&inputBuffer);
 }
@@ -156,7 +170,9 @@ void HpaeAudioFormatConverterNodeUpdateTmpOutPcmBufferInfoFuzzTest()
     if (nodePtr == nullptr) {
         return;
     }
-    PcmBufferInfo outPcmBufferInfo(0, 1, g_fuzzUtils.GetData<uint32_t>());
+    uint32_t ch = g_fuzzUtils.GetData<uint32_t>() % CHANNEL_16 + 1;
+    uint32_t framelen = g_fuzzUtils.GetData<uint32_t>() % DEFAULT_FRAME_LENGTH + 1;
+    PcmBufferInfo outPcmBufferInfo(ch, framelen, g_fuzzUtils.GetData<uint32_t>());
     PcmBufferInfo pcmBufferInfo(MONO, DEFAULT_FRAME_LENGTH, SAMPLE_RATE_44100);
     nodePtr->UpdateTmpOutPcmBufferInfo(outPcmBufferInfo);
 }
@@ -168,7 +184,9 @@ void HpaeAudioFormatConverterNodeCheckAndUpdateInfoFuzzTest()
     if (nodePtr == nullptr) {
         return;
     }
-    PcmBufferInfo pcmBufferInfo(0, 1, g_fuzzUtils.GetData<uint32_t>());
+    uint32_t ch = g_fuzzUtils.GetData<uint32_t>() % CHANNEL_16 + 1;
+    uint32_t framelen = g_fuzzUtils.GetData<uint32_t>() % DEFAULT_FRAME_LENGTH + 1;
+    PcmBufferInfo pcmBufferInfo(ch, framelen, g_fuzzUtils.GetData<uint32_t>());
     HpaePcmBuffer inputBuffer(pcmBufferInfo);
     nodePtr->CheckAndUpdateInfo(&inputBuffer);
 }
@@ -181,13 +199,17 @@ void HpaeAudioFormatConverterNodeConnectWithInfoFuzzTest()
         return;
     }
     HpaeNodeInfo nodeInfo;
-    nodeInfo.nodeId = DEFAULT_NODE_ID;
-    nodeInfo.frameLen = DEFAULT_FRAME_LENGTH;
-    nodeInfo.samplingRate = SAMPLE_RATE_48000;
-    nodeInfo.channels = STEREO;
-    nodeInfo.format = SAMPLE_F32LE;
+    nodeInfo.nodeId = g_fuzzUtils.GetData<uint32_t>() % DEFAULT_NODE_ID + 1;
+    nodeInfo.frameLen = g_fuzzUtils.GetData<uint32_t>() % DEFAULT_FRAME_LENGTH + 1;
+    constexpr uint32_t rateCount = sizeof(g_validRates) / sizeof(g_validRates[0]);
+    nodeInfo.samplingRate = static_cast<AudioSamplingRate>(g_validRates[g_fuzzUtils.GetData<uint32_t>() % rateCount]);
+    nodeInfo.channels = static_cast<AudioChannel>(g_fuzzUtils.GetData<uint8_t>() % CHANNEL_16 + 1);
+    nodeInfo.format = static_cast<AudioSampleFormat>(g_fuzzUtils.GetData<uint8_t>() % (SAMPLE_F32LE + 1));
     std::shared_ptr<HpaeSourceInputNode> hpaeSourceInputNode = std::make_shared<HpaeSourceInputNode>(nodeInfo);
     std::shared_ptr<OutputNode<HpaePcmBuffer *>> outputNode = hpaeSourceInputNode;
+    if (hpaeSourceInputNode == nullptr || outputNode == nullptr) {
+        return;
+    }
 
     HpaeNodeInfo nodeInfoTest;
     nodePtr->ConnectWithInfo(outputNode, nodeInfoTest);
@@ -201,13 +223,17 @@ void HpaeAudioFormatConverterNodeDisConnectWithInfoFuzzTest()
         return;
     }
     HpaeNodeInfo nodeInfo;
-    nodeInfo.nodeId = DEFAULT_NODE_ID;
-    nodeInfo.frameLen = DEFAULT_FRAME_LENGTH;
-    nodeInfo.samplingRate = SAMPLE_RATE_48000;
-    nodeInfo.channels = STEREO;
-    nodeInfo.format = SAMPLE_F32LE;
+    nodeInfo.nodeId = g_fuzzUtils.GetData<uint32_t>() % DEFAULT_NODE_ID + 1;
+    nodeInfo.frameLen = g_fuzzUtils.GetData<uint32_t>() % DEFAULT_FRAME_LENGTH + 1;
+    constexpr uint32_t rateCount = sizeof(g_validRates) / sizeof(g_validRates[0]);
+    nodeInfo.samplingRate = static_cast<AudioSamplingRate>(g_validRates[g_fuzzUtils.GetData<uint32_t>() % rateCount]);
+    nodeInfo.channels = static_cast<AudioChannel>(g_fuzzUtils.GetData<uint8_t>() % CHANNEL_16 + 1);
+    nodeInfo.format = static_cast<AudioSampleFormat>(g_fuzzUtils.GetData<uint8_t>() % (SAMPLE_F32LE + 1));
     std::shared_ptr<HpaeSourceInputNode> hpaeSourceInputNode = std::make_shared<HpaeSourceInputNode>(nodeInfo);
     std::shared_ptr<OutputNode<HpaePcmBuffer *>> outputNode = hpaeSourceInputNode;
+    if (hpaeSourceInputNode == nullptr || outputNode == nullptr) {
+        return;
+    }
 
     HpaeNodeInfo nodeInfoTest;
     nodePtr->DisConnectWithInfo(outputNode, nodeInfoTest);
@@ -232,9 +258,17 @@ void HpaeCaptureEffectNodeSignalProcessFuzzTest()
     if (hpaeCaptureEffectNode == nullptr) {
         return;
     }
-    PcmBufferInfo outPcmBufferInfo(MONO, DEFAULT_FRAME_LENGTH, SAMPLE_RATE_44100);
+    uint32_t ch1 = g_fuzzUtils.GetData<uint32_t>() % CHANNEL_16 + 1;
+    uint32_t framelen1 = g_fuzzUtils.GetData<uint32_t>() % DEFAULT_FRAME_LENGTH + 1;
+    constexpr uint32_t rateCount1 = sizeof(g_validRates) / sizeof(g_validRates[0]);
+    uint32_t rate1 = static_cast<AudioSamplingRate>(g_validRates[g_fuzzUtils.GetData<uint32_t>() % rateCount1]);
+    PcmBufferInfo outPcmBufferInfo(ch1, framelen1, rate1);
     hpaeCaptureEffectNode->outPcmBuffer_ = make_unique<HpaePcmBuffer>(outPcmBufferInfo);
-    PcmBufferInfo pcmBufferInfo(MONO, DEFAULT_FRAME_LENGTH, SAMPLE_RATE_44100);
+    uint32_t ch2 = g_fuzzUtils.GetData<uint32_t>() % CHANNEL_16 + 1;
+    uint32_t framelen2 = g_fuzzUtils.GetData<uint32_t>() % DEFAULT_FRAME_LENGTH + 1;
+    constexpr uint32_t rateCount2 = sizeof(g_validRates) / sizeof(g_validRates[0]);
+    uint32_t rate2 = static_cast<AudioSamplingRate>(g_validRates[g_fuzzUtils.GetData<uint32_t>() % rateCount2]);
+    PcmBufferInfo pcmBufferInfo(ch2, framelen2, rate2);
     HpaePcmBuffer hpaePcmBuffer(pcmBufferInfo);
     std::vector<HpaePcmBuffer *> inputs;
     inputs.push_back(&hpaePcmBuffer);
@@ -293,8 +327,11 @@ void HpaeCoBufferNodeEnqueueFuzzTest()
     if (coBufferNode == nullptr) {
         return;
     }
-
-    PcmBufferInfo pcmBufferInfo(MONO, DEFAULT_FRAME_LENGTH, SAMPLE_RATE_44100);
+    uint32_t ch = g_fuzzUtils.GetData<uint32_t>() % CHANNEL_16 + 1;
+    uint32_t framelen = g_fuzzUtils.GetData<uint32_t>() % DEFAULT_FRAME_LENGTH + 1;
+    constexpr uint32_t rateCount2 = sizeof(g_validRates) / sizeof(g_validRates[0]);
+    uint32_t rate = static_cast<AudioSamplingRate>(g_validRates[g_fuzzUtils.GetData<uint32_t>() % rateCount2]);
+    PcmBufferInfo pcmBufferInfo(ch, framelen, rate);
     HpaePcmBuffer hpaePcmBuffer(pcmBufferInfo);
     coBufferNode->Enqueue(&hpaePcmBuffer);
 }
@@ -368,6 +405,9 @@ void HpaeCoBufferNodeDisConnectFuzzTest()
     HpaeNodeInfo sinkInputNodeInfo;
     GetTestNodeInfo(sinkInputNodeInfo);
     std::shared_ptr<HpaeSinkInputNode> sinkInputNode = std::make_shared<HpaeSinkInputNode>(sinkInputNodeInfo);
+    if (sinkInputNode == nullptr) {
+        return;
+    }
     coBufferNode->DisConnect(sinkInputNode);
 }
 
@@ -404,7 +444,11 @@ void HpaeCoBufferNodeProcessInputFrameInnerFuzzTest()
     size_t cacheSize = g_fuzzUtils.GetData<size_t>();
     coBufferNode->ringCache_ = AudioRingCache::Create(cacheSize);
 
-    PcmBufferInfo pcmBufferInfo(MONO, DEFAULT_FRAME_LENGTH, SAMPLE_RATE_44100);
+    uint32_t ch = g_fuzzUtils.GetData<uint32_t>() % CHANNEL_16 + 1;
+    uint32_t framelen = g_fuzzUtils.GetData<uint32_t>() % DEFAULT_FRAME_LENGTH + 1;
+    constexpr uint32_t rateCount2 = sizeof(g_validRates) / sizeof(g_validRates[0]);
+    uint32_t rate = static_cast<AudioSamplingRate>(g_validRates[g_fuzzUtils.GetData<uint32_t>() % rateCount2]);
+    PcmBufferInfo pcmBufferInfo(ch, framelen, rate);
     HpaePcmBuffer hpaePcmBuffer(pcmBufferInfo);
     coBufferNode->ProcessInputFrameInner(&hpaePcmBuffer);
 }

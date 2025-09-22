@@ -17,6 +17,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <fuzzer/FuzzedDataProvider.h>
 #include "audio_info.h"
 #include "audio_policy_server.h"
 #include "audio_policy_service.h"
@@ -48,28 +49,9 @@ namespace OHOS {
 namespace AudioStandard {
 using namespace std;
 
-static const uint8_t* RAW_DATA = nullptr;
-static size_t g_dataSize = 0;
-static size_t g_pos;
 const size_t THRESHOLD = 10;
 
-typedef void (*TestFuncs)();
-
-template<class T>
-T GetData()
-{
-    T object {};
-    size_t objectSize = sizeof(object);
-    if (RAW_DATA == nullptr || objectSize > g_dataSize - g_pos) {
-        return object;
-    }
-    errno_t ret = memcpy_s(&object, objectSize, RAW_DATA + g_pos, objectSize);
-    if (ret != EOK) {
-        return {};
-    }
-    g_pos += objectSize;
-    return object;
-}
+typedef void (*TestFuncs)(FuzzedDataProvider &fdp);
 
 template<class T>
 uint32_t GetArrLength(T& arr)
@@ -81,12 +63,13 @@ uint32_t GetArrLength(T& arr)
     return sizeof(arr) / sizeof(arr[0]);
 }
 
-void PowerStateListenerControlAudioFocusFuzzTest()
+void PowerStateListenerControlAudioFocusFuzzTest(FuzzedDataProvider &fdp)
 {
     sptr<AudioPolicyServer> audioPolicyServer;
     auto powerStateListener = std::make_shared<PowerStateListener>(audioPolicyServer);
     powerStateListener->audioPolicyServer_ = nullptr;
-    powerStateListener->ControlAudioFocus(true);
+    auto applyFocus = fdp.ConsumeBool();
+    powerStateListener->ControlAudioFocus(applyFocus);
 }
 
 void OnSyncWakeupCallbackStubFuzzTest()
@@ -105,7 +88,7 @@ void OnSyncHibernateCallbackStubFuzzTest()
     syncHibernateListenerStub->OnSyncHibernateCallbackStub();
 }
 
-void PowerStateListenerStubOnRemoteRequestFuzzTest()
+void PowerStateListenerStubOnRemoteRequestFuzzTest(FuzzedDataProvider &fdp)
 {
     sptr<AudioPolicyServer> audioPolicyServer;
     shared_ptr<PowerStateListenerStub> powerStateListenerStub = make_shared<PowerStateListener>(audioPolicyServer);
@@ -113,8 +96,8 @@ void PowerStateListenerStubOnRemoteRequestFuzzTest()
         PowerMgr::SyncSleepCallbackInterfaceCode::CMD_ON_SYNC_SLEEP,
         PowerMgr::SyncSleepCallbackInterfaceCode::CMD_ON_SYNC_WAKEUP,
     };
-    uint32_t codeCount = GetData<uint32_t>() % codeList.size();
-    uint32_t code = static_cast<int32_t>(codeList[codeCount]);
+    uint32_t codeCount = fdp.ConsumeIntegral<uint32_t>() % codeList.size();
+    uint32_t code = static_cast<uint32_t>(codeList[codeCount]);
     MessageParcel data;
     MessageParcel reply;
     MessageOption option;
@@ -122,15 +105,16 @@ void PowerStateListenerStubOnRemoteRequestFuzzTest()
     powerStateListenerStub->OnRemoteRequest(code, data, reply, option);
 }
 
-void SyncHibernateListenerControlAudioFocusFuzzTest()
+void SyncHibernateListenerControlAudioFocusFuzzTest(FuzzedDataProvider &fdp)
 {
     sptr<AudioPolicyServer> audioPolicyServer;
     auto syncHibernateListener = std::make_shared<SyncHibernateListener>(audioPolicyServer);
     syncHibernateListener->audioPolicyServer_ = nullptr;
+    auto isHibernate = fdp.ConsumeBool();
     syncHibernateListener->ControlAudioFocus(true);
 }
 
-void SyncHibernateListenerStubOnRemoteRequestFuzzTest()
+void SyncHibernateListenerStubOnRemoteRequestFuzzTest(FuzzedDataProvider &fdp)
 {
     sptr<AudioPolicyServer> audioPolicyServer;
     std::shared_ptr<SyncHibernateListenerStub> syncHibernateListenerStub =
@@ -139,8 +123,8 @@ void SyncHibernateListenerStubOnRemoteRequestFuzzTest()
         PowerMgr::SyncHibernateCallbackInterfaceCode::CMD_ON_SYNC_HIBERNATE,
         PowerMgr::SyncHibernateCallbackInterfaceCode::CMD_ON_SYNC_WAKEUP,
     };
-    uint32_t codeCount = GetData<uint32_t>() % codeList.size();
-    uint32_t code = static_cast<int32_t>(codeList[codeCount]);
+    uint32_t codeCount = fdp.ConsumeIntegral<uint32_t>() % codeList.size();
+    uint32_t code = static_cast<uint32_t>(codeList[codeCount]);
     MessageParcel data;
     MessageParcel reply;
     MessageOption option;
@@ -148,14 +132,18 @@ void SyncHibernateListenerStubOnRemoteRequestFuzzTest()
     syncHibernateListenerStub->OnRemoteRequest(code, data, reply, option);
 }
 
-TestFuncs g_testFuncs[] = {
+std::vector<TestFuncs> g_testFuncs = {
     PowerStateListenerControlAudioFocusFuzzTest,
-    OnSyncWakeupCallbackStubFuzzTest,
-    OnSyncHibernateCallbackStubFuzzTest,
     PowerStateListenerStubOnRemoteRequestFuzzTest,
     SyncHibernateListenerControlAudioFocusFuzzTest,
     SyncHibernateListenerStubOnRemoteRequestFuzzTest,
 };
+
+void NoParamFuzzTest()
+{
+    OnSyncWakeupCallbackStubFuzzTest();
+    OnSyncHibernateCallbackStubFuzzTest;
+}
 
 bool FuzzTest(const uint8_t* rawData, size_t size)
 {
@@ -163,15 +151,12 @@ bool FuzzTest(const uint8_t* rawData, size_t size)
         return false;
     }
 
-    // initialize data
-    RAW_DATA = rawData;
-    g_dataSize = size;
-    g_pos = 0;
+    FuzzedDataProvider fdp(rawData, size);
 
-    uint32_t code = GetData<uint32_t>();
-    uint32_t len = GetArrLength(g_testFuncs);
+    uint32_t code = fdp.ConsumeIntegral<uint32_t>();
+    uint32_t len = g_testFuncs.size();
     if (len > 0) {
-        g_testFuncs[code % len]();
+        g_testFuncs[code % len](fdp);
     } else {
         AUDIO_INFO_LOG("%{public}s: The len length is equal to 0", __func__);
     }
@@ -180,6 +165,12 @@ bool FuzzTest(const uint8_t* rawData, size_t size)
 }
 } // namespace AudioStandard
 } // namesapce OHOS
+
+extern "C" int LLVMFuzzerInitialize(int *argc, char ***argv)
+{
+    OHOS::AudioStandard::NoParamFuzzTest();
+    return 0;
+}
 
 /* Fuzzer entry point */
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
