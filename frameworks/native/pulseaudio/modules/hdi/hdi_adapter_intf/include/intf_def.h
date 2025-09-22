@@ -66,6 +66,16 @@ struct SinkAdapterAttr {
     const char *aux;
 };
 
+/**
+ * remote device splite stream enum
+ */
+enum HpaeSplitStreamType {
+    STREAM_TYPE_DEFAULT = 0,
+    STREAM_TYPE_MEDIA = 1,
+    STREAM_TYPE_COMMUNICATION = 2,
+    STREAM_TYPE_NAVIGATION = 13
+};
+
 struct SinkAdapter {
     uint32_t renderId;
     const char *deviceClass;
@@ -103,7 +113,7 @@ struct SinkAdapter {
 
     // remote extend function
     int32_t (*SinkAdapterSplitRenderFrame)(struct SinkAdapter *adapter, char *data, uint64_t len, uint64_t *writeLen,
-        const char *streamType);
+        HpaeSplitStreamType splitStreamType);
 
      // primary extend function
     int32_t (*SinkSetDeviceConnectedFlag)(struct SinkAdapter *adapter, bool flag);
