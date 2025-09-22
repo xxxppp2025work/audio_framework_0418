@@ -144,7 +144,7 @@ interface IStandardAudioService {
     void RemoveCaptureInjector([in] unsigned int sinkPortidx);
     // WARNING: above functions correspond with AudioServerInterfaceCode
 
-    // undefined in AudioServerInterfaceCode
+    // undefined in AudioServerInterfaceCode test
     [ipccode 1000] void SetForegroundList([in] List<String> list);
     void GetVolumeDataCount([in] String sinkName, [out] long ret);
     void SendInterruptEventToAudioServer([in] unsigned int sessionId, [in] InterruptEventInternal interruptEvent);
