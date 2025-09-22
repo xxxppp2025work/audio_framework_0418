@@ -27,10 +27,14 @@ namespace AudioStandard {
 using namespace std;
 FuzzUtils &g_fuzzUtils = FuzzUtils::GetInstance();
 const size_t FUZZ_INPUT_SIZE_THRESHOLD = 10;
+constexpr size_t MAX_RINGBUF_BYTES   = 4096;
+constexpr size_t MIN_RINGBUF_BYTES   = 0;
+constexpr uint32_t MAX_CHANNELS      = 8;
+constexpr uint32_t MIN_CHANNELS      = 1;
 
 typedef void (*TestFuncs)();
 
-void HandleOperationStartedFuzzTest()
+void CombinedNoArgOpsFuzzTest()
 {
     AudioProcessConfig config;
     std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
@@ -41,29 +45,9 @@ void HandleOperationStartedFuzzTest()
 
     RendererInServerPtr->standByEnable_ = g_fuzzUtils.GetData<bool>();
     RendererInServerPtr->HandleOperationStarted();
-}
-
-void ReConfigDupStreamCallbackFuzzTest()
-{
-    AudioProcessConfig config;
-    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
-    auto sharedListener = weakListener.lock();
-    CHECK_AND_RETURN(sharedListener != nullptr);
-    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
-    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
 
     RendererInServerPtr->dupTotalSizeInFrame_ = g_fuzzUtils.GetData<size_t>();
     RendererInServerPtr->ReConfigDupStreamCallback();
-}
-
-void DequeueBufferFuzzTest()
-{
-    AudioProcessConfig config;
-    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
-    auto sharedListener = weakListener.lock();
-    CHECK_AND_RETURN(sharedListener != nullptr);
-    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
-    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
 
     size_t length = g_fuzzUtils.GetData<size_t>();
     RendererInServerPtr->DequeueBuffer(length);
@@ -87,13 +71,24 @@ void WriteMuteDataSysEventFuzzTest()
 void DoFadingOutFuzzTest()
 {
     AudioProcessConfig config;
-    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
-    auto sharedListener = weakListener.lock();
-    CHECK_AND_RETURN(sharedListener != nullptr);
+    config.streamInfo.channels =
+        static_cast<AudioChannel>(MIN_CHANNELS + (g_fuzzUtils.GetData<uint32_t>() % (MAX_CHANNELS - MIN_CHANNELS + 1)));
+    config.streamInfo.format = (g_fuzzUtils.GetData<bool>() ? SAMPLE_U8 : SAMPLE_S16LE);
+
+    std::weak_ptr<IStreamListener> weakListener;
     auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
     CHECK_AND_RETURN(RendererInServerPtr != nullptr);
 
-    RingBufferWrapper bufferDesc;
+    RingBufferWrapper bufferDesc{};
+    bufferDesc.dataLength = MIN_RINGBUF_BYTES + (g_fuzzUtils.GetData<size_t>() % (MAX_RINGBUF_BYTES + 1));
+    std::vector<uint8_t> backing(std::max<size_t>(bufferDesc.dataLength, 1));
+    for (size_t i = 0; i < backing.size(); ++i) {
+        backing[i] = g_fuzzUtils.GetData<uint8_t>();
+    }
+    bool bufEnough = g_fuzzUtils.GetData<bool>();
+    size_t bufLen0 = std::max(bufferDesc.dataLength, size_t{1}) - static_cast<size_t>(!bufEnough);
+    bufferDesc.basicBufferDescs[0].buffer = backing.data();
+    bufferDesc.basicBufferDescs[0].bufLength = bufLen0;
     RendererInServerPtr->DoFadingOut(bufferDesc);
 }
 
@@ -106,8 +101,19 @@ void PrepareOutputBufferFuzzTest()
     auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
     CHECK_AND_RETURN(RendererInServerPtr != nullptr);
 
-    RingBufferWrapper bufferDesc;
-    RendererInServerPtr->PrepareOutputBuffer(bufferDesc);
+    RingBufferWrapper bufferDesc{};
+    bufferDesc.dataLength = MIN_RINGBUF_BYTES + (g_fuzzUtils.GetData<size_t>() % (MAX_RINGBUF_BYTES + 1));
+
+    std::vector<uint8_t> backing(std::max<size_t>(bufferDesc.dataLength, 1));
+    for (size_t i = 0; i < backing.size(); ++i) {
+        backing[i] = g_fuzzUtils.GetData<uint8_t>();
+    }
+
+    bool bufEnough = g_fuzzUtils.GetData<bool>();
+    size_t bufLen0 = std::max(bufferDesc.dataLength, size_t{1}) - static_cast<size_t>(!bufEnough);
+    bufferDesc.basicBufferDescs[0].buffer = backing.data();
+    bufferDesc.basicBufferDescs[0].bufLength = bufLen0;
+    (void)RendererInServerPtr->PrepareOutputBuffer(bufferDesc);
 }
 
 void GetAvailableSizeFuzzTest()
@@ -124,9 +130,6 @@ void GetAvailableSizeFuzzTest()
 }
 
 vector<TestFuncs> g_testFuncs = {
-    HandleOperationStartedFuzzTest,
-    ReConfigDupStreamCallbackFuzzTest,
-    DequeueBufferFuzzTest,
     WriteMuteDataSysEventFuzzTest,
     DoFadingOutFuzzTest,
     PrepareOutputBufferFuzzTest,
@@ -134,6 +137,12 @@ vector<TestFuncs> g_testFuncs = {
 };
 } // namespace AudioStandard
 } // namesapce OHOS
+
+extern "C" int LLVMFuzzerInitialize(int *argc, char ***argv)
+{
+    OHOS::AudioStandard::CombinedNoArgOpsFuzzTest();
+    return 0;
+}
 
 /* Fuzzer entry point */
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
