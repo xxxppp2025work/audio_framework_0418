@@ -21,8 +21,8 @@
 
 namespace OHOS {
 namespace AudioStandard {
-static constexpr int32 MAX_VOLUME_LEVEL = 15;
-static constexpr int32 MIN_VOLUME_LEVEL = 0;
+static constexpr int32_t MAX_VOLUME_LEVEL = 15;
+static constexpr int32_t MIN_VOLUME_LEVEL = 0;
 static constexpr int32_t DEFAULT_VOLUME_LEVEL = 7;
 static constexpr int32_t DP_DEFAULT_VOLUME_LEVEL = 25;
 static constexpr float HEARING_AID_MAX_VOLUME_PROP = 0.8;
@@ -46,7 +46,7 @@ int32_t GetDefaultVolumeLevel(const std::shared_ptr<AudioDeviceDescriptor> &desc
     int32_t defaultVolumeLevel = DEFAULT_VOLUME_LEVEL;
     switch (desc->GetDeviceType()) {
         case DEVICE_TYPE_REMOTE_CAST:
-            GetDefaultVolumeLevelForDistributedDevice(desc, streamType, defaultVolumeLevel); 
+            GetDefaultVolumeLevelForDistributedDevice(desc, streamType, defaultVolumeLevel);
             break;
         case DEVICE_TYPE_HEARING_AID:
             GetDefaultVolumeLevelForHearingAidDevice(desc, streamType, defaultVolumeLevel);
