@@ -21,8 +21,8 @@
 
 namespace OHOS {
 namespace AudioStandard {
-static constexpr int32 MAX_VOLUME_LEVEL = 15;
-static constexpr int32 MIN_VOLUME_LEVEL = 0;
+static constexpr int32_t MAX_VOLUME_LEVEL = 15;
+static constexpr int32_t MIN_VOLUME_LEVEL = 0;
 static constexpr int32_t DEFAULT_VOLUME_LEVEL = 7;
 static constexpr int32_t DP_DEFAULT_VOLUME_LEVEL = 25;
 static constexpr float HEARING_AID_MAX_VOLUME_PROP = 0.8;
@@ -36,17 +36,18 @@ AudioVolumeUtils& AudioVolumeUtils::GetInstance()
 bool AudioVolumeUtils::LoadConfig()
 {
     std::unique_ptr<AudioVolumeParser> parser = std::make_unique<AudioVolumeParser>();
-    CHECK_AND_RETURN_RET_LOG(parser != nullptr, "parser is null", false);
-    return audioVolumeParser->LoadConfig(StreamVolumeInfos_);
+    CHECK_AND_RETURN_RET_LOG(parser != nullptr, false, "parser is null");
+    return parser->LoadConfig(StreamVolumeInfos_);
 }
 
-int32_t GetDefaultVolumeLevel(const std::shared_ptr<AudioDeviceDescriptor> &desc, AudioStreamType streamType)
+int32_t AudioVolumeUtils::GetDefaultVolumeLevel(const std::shared_ptr<AudioDeviceDescriptor> &desc,
+    AudioStreamType streamType)
 {
-    CHECK_AND_RETURN_RET_LOG(desc != nullptr, "desc is null", DEFAULT_VOLUME_LEVEL);
+    CHECK_AND_RETURN_RET_LOG(desc != nullptr, DEFAULT_VOLUME_LEVEL, "desc is null");
     int32_t defaultVolumeLevel = DEFAULT_VOLUME_LEVEL;
-    switch (desc->GetDeviceType()) {
+    switch (desc->deviceType_) {
         case DEVICE_TYPE_REMOTE_CAST:
-            GetDefaultVolumeLevelForDistributedDevice(desc, streamType, defaultVolumeLevel); 
+            GetDefaultVolumeLevelForDistributedDevice(desc, streamType, defaultVolumeLevel);
             break;
         case DEVICE_TYPE_HEARING_AID:
             GetDefaultVolumeLevelForHearingAidDevice(desc, streamType, defaultVolumeLevel);
@@ -58,17 +59,19 @@ int32_t GetDefaultVolumeLevel(const std::shared_ptr<AudioDeviceDescriptor> &desc
         case DEVICE_TYPE_SPEAKER:
             if (desc->networkId_ != LOCAL_NETWORK_ID) {
                 GetDefaultVolumeLevelForDistributedDevice(desc, streamType, defaultVolumeLevel);
-                break;
+            } else {
+                GetDefaultVolumeLevelFromConfig(desc, streamType, defaultVolumeLevel);
             }
+            break;
         default:
             GetDefaultVolumeLevelFromConfig(desc, streamType, defaultVolumeLevel);
             break;
     }
     AUDIO_INFO_LOG("Get default volumeLevel %{public}d for device %{public}s stream %{public}d",
-        defaultVolumeLevel, desc->GetDeviceName().c_str(), streamType);
+        defaultVolumeLevel, desc->GetName().c_str(), streamType);
     return defaultVolumeLevel;
 }
-void GetDefaultVolumeLevelFromConfig(const std::shared_ptr<AudioDeviceDescriptor> &desc,
+void AudioVolumeUtils::GetDefaultVolumeLevelFromConfig(const std::shared_ptr<AudioDeviceDescriptor> &desc,
     AudioStreamType streamType, int32_t &volumeLevel)
 {
     if (streamVolumeInfos_.empty()) {
@@ -99,7 +102,7 @@ void GetDefaultVolumeLevelFromConfig(const std::shared_ptr<AudioDeviceDescriptor
     volumeLevel = deviceVolumeInfoIt->defaultLevel;
 }
 
-void GetDefaultVolumeLevelForDPsDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc,
+void AudioVolumeUtils::GetDefaultVolumeLevelForDPsDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc,
     AudioStreamType streamType, int32_t &volumeLevel)
 {
     AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
@@ -112,7 +115,7 @@ void GetDefaultVolumeLevelForDPsDevice(const std::shared_ptr<AudioDeviceDescript
     volumeLevel = maxVolumeLevel > MAX_VOLUME_LEVEL ? DP_DEFAULT_VOLUME_LEVEL : maxVolumeLevel;
 }
 
-void GetDefaultVolumeLevelForDistributedDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc,
+void AudioVolumeUtils::GetDefaultVolumeLevelForDistributedDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc,
     AudioStreamType streamType, int32_t &volumeLevel)
 {
     AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
@@ -124,7 +127,7 @@ void GetDefaultVolumeLevelForDistributedDevice(const std::shared_ptr<AudioDevice
     volumeLevel = MAX_VOLUME_LEVEL;
 }
 
-void GetDefaultVolumeLevelForHearingAidDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc,
+void AudioVolumeUtils::GetDefaultVolumeLevelForHearingAidDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc,
     AudioStreamType streamType, int32_t &volumeLevel)
 {
     AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
@@ -136,17 +139,18 @@ void GetDefaultVolumeLevelForHearingAidDevice(const std::shared_ptr<AudioDeviceD
     volumeLevel = static_cast<int32_t>(std::ceil(MAX_VOLUME_LEVEL * HEARING_AID_MAX_VOLUME_PROP));
 }
 
-int32_t GetMaxVolumeLevel(const std::shared_ptr<AudioDeviceDescriptor> &desc, AudioStreamType streamType)
+int32_t AudioVolumeUtils::GetMaxVolumeLevel(const std::shared_ptr<AudioDeviceDescriptor> &desc,
+    AudioStreamType streamType)
 {
-    CHECK_AND_RETURN_RET_LOG(desc != nullptr, "desc is null", MAX_VOLUME_LEVEL);
+    CHECK_AND_RETURN_RET_LOG(desc != nullptr, MAX_VOLUME_LEVEL, "desc is null");
     AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
     int32_t maxVolumeLevel = MAX_VOLUME_LEVEL;
     GetMaxVolumeLevelFromConfig(desc, volumeType, maxVolumeLevel);
     AUDIO_INFO_LOG("Get max volumeLevel %{public}d for device %{public}s stream %{public}d",
-        maxVolumeLevel, desc->GetDeviceName().c_str(), streamType);
+        maxVolumeLevel, desc->GetName().c_str(), streamType);
     return maxVolumeLevel;
 }
-void GetMaxVolumeLevelFromConfig(const std::shared_ptr<AudioDeviceDescriptor> &desc,
+void AudioVolumeUtils::GetMaxVolumeLevelFromConfig(const std::shared_ptr<AudioDeviceDescriptor> &desc,
     AudioStreamType streamType, int32_t &volumeLevel)
 {
     if (streamVolumeInfos_.empty()) {
@@ -177,18 +181,19 @@ void GetMaxVolumeLevelFromConfig(const std::shared_ptr<AudioDeviceDescriptor> &d
     volumeLevel = deviceVolumeInfoIt->maxLevel;
 }
 
-int32_t GetMinVolumeLevel(const std::shared_ptr<AudioDeviceDescriptor> &desc, AudioStreamType streamType)
+int32_t AudioVolumeUtils::GetMinVolumeLevel(const std::shared_ptr<AudioDeviceDescriptor> &desc,
+    AudioStreamType streamType)
 {
-    CHECK_AND_RETURN_RET_LOG(desc != nullptr, "desc is null", MIN_VOLUME_LEVEL);
+    CHECK_AND_RETURN_RET_LOG(desc != nullptr, MIN_VOLUME_LEVEL, "desc is null");
     AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
     int32_t minVolumeLevel = MIN_VOLUME_LEVEL;
     GetMinVolumeLevelFromConfig(desc, volumeType, minVolumeLevel);
     AUDIO_INFO_LOG("Get min volumeLevel %{public}d for device %{public}s stream %{public}d",
-        minVolumeLevel, desc->GetDeviceName().c_str(), streamType);
+        minVolumeLevel, desc->GetName().c_str(), streamType);
     return minVolumeLevel;
 }
 
-void GetMinVolumeLevelFromConfig(const std::shared_ptr<AudioDeviceDescriptor> &desc,
+void AudioVolumeUtils::GetMinVolumeLevelFromConfig(const std::shared_ptr<AudioDeviceDescriptor> &desc,
     AudioStreamType streamType, int32_t &volumeLevel)
 {
         if (streamVolumeInfos_.empty()) {
@@ -219,9 +224,9 @@ void GetMinVolumeLevelFromConfig(const std::shared_ptr<AudioDeviceDescriptor> &d
     volumeLevel = deviceVolumeInfoIt->minLevel;
 }
 
-bool IsDistributedDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc)
+bool AudioVolumeUtils::IsDistributedDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc)
 {
-    CHECK_AND_RETURN_RET_LOG(desc != nullptr, "desc is null", false);
+    CHECK_AND_RETURN_RET_LOG(desc != nullptr, false, "desc is null");
     if (desc->deviceType_ == DEVICE_TYPE_SPEAKER && desc->networkId_ != LOCAL_NETWORK_ID) {
         return true;
     }
