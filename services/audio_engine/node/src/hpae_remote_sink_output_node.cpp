@@ -113,10 +113,17 @@ void HpaeRemoteSinkOutputNode::NotifyStreamTypeChange(AudioStreamType type, Hpae
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_REMOTE);
     if (deviceManager == nullptr) {
+        AUDIO_ERR_LOG("device manager is nullptr");
+        return;
+    }
+    int32_t renderId = audioRendererSink_->GetHdiRenderId(splitStreamType);
+    if (renderId < 0) {
+        AUDIO_ERR_LOG("the render id is less then zero");
         return;
     }
     AudioParamKey key = AudioParamKey::PARAM_KEY_STATE;
-    deviceManager->SetAudioParameter(nodeInfo.deviceNetId, key, STREAM_TYPE_CHANGE, std::to_string(type));
+    std::string setValue = std::to_string(renderId) + '-' + std::to_string(type);
+    deviceManager->SetAudioParameter(nodeInfo.deviceNetId, key, STREAM_TYPE_CHANGE, setValue);
     nodeInfo.streamType = type;
     SetNodeInfo(nodeInfo);
 }
