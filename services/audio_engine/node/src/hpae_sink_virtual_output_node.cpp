@@ -91,7 +91,7 @@ int32_t HpaeSinkVirtualOutputNode::PeekAudioData(uint8_t *buffer, const size_t &
     CHECK_AND_RETURN_RET_LOG(buffer != nullptr, ERROR_INVALID_PARAM, "Invalid nullptr buffer provided");
     memset_s(buffer, bufferSize, 0, bufferSize);
     uint64_t length = bufferSize / GetBitWidth();
-    ConvertFromFloat(GetBitWidth(), std::min(GetChannelCount() * GetFrameLen(), length),
+    ConvertFromFloat(GetBitWidth(), std::min(static_cast<uint64_t>(GetChannelCount() * GetFrameLen()), length),
         outputAudioBuffer_.GetPcmDataBuffer(), buffer);
 
     streamInfo.format = GetBitWidth();
