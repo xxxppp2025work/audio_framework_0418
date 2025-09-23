@@ -131,7 +131,7 @@ public:
 
     std::string GetVolumeKey(std::shared_ptr<AudioDeviceDescriptor> &device, AudioStreamType streamType);
     std::string GetMuteKey(std::shared_ptr<AudioDeviceDescriptor> &device, AudioStreamType streamType);
-    void SetVoluemList(std::vector<AudioStreamType> volumeList);
+    void SetVolumeList(std::vector<AudioStreamType> volumeList);
 
     void InitDeviceVolumeMap(std::shared_ptr<AudioDeviceDescriptor> &device);
     void DeInitDeviceVolumeMap(std::shared_ptr<AudioDeviceDescriptor> &device);
@@ -168,10 +168,6 @@ private:
 
     void LoadDeviceVolumeMapFromDb(std::shared_ptr<AudioDeviceDescriptor> &device);
     void LoadDeviceMuteMapFromDb(std::shared_ptr<AudioDeviceDescriptor> &device);
-    int32_t SaveMuteStatusInternal(
-        std::shared_ptr<AudioDeviceDescriptor> &device, AudioStreamType streamType, bool muteStatus);
-    int32_t VolumeDataMaintainer::GetMuteStatusInternal(
-        std::shared_ptr<AudioDeviceDescriptor> &device, AudioStreamType streamType);
 
     void WriteVolumeDbAccessExceptionEvent(int32_t errorCase, int32_t errorMsg);
 
