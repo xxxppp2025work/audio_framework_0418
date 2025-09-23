@@ -869,7 +869,7 @@ HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_040, TestSize.Level4)
     ecManager->UpdatePrimaryMicModuleInfo(pipeInfo, sourceType);
     EXPECT_EQ(ecManager->primaryMicModuleInfo_.channels, "");
     EXPECT_EQ(ecManager->primaryMicModuleInfo_.rate, "");
-    EXPECT_EQ(ecManager->primaryMicModuleInfo_.format, "");
+    EXPECT_EQ(ecManager->primaryMicModuleInfo_.format, "");fgf
 }
 } // namespace AudioStandard
 } // namespace OHOS
