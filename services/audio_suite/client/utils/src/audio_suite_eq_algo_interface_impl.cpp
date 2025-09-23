@@ -117,7 +117,7 @@ std::vector<int> ParseStringToIntArray(const std::string &str, char delimiter)
 int32_t AudioSuiteEqAlgoInterfaceImpl::SetParameter(const std::string &sEQLGain, const std::string &sEQRGain)
 {
     AUDIO_INFO_LOG("Set eq param start");
-    para.sEQLRBands = EQUALIZER_BANDS_NUM;
+    para.sEQLRBands = changeFormat(EQUALIZER_BANDS_NUM, EQUALIZER_BANDS_NUM);
 
     std::vector<int> gainsL = ParseStringToIntArray(sEQLGain, ':');
     std::vector<int> gainsR = ParseStringToIntArray(sEQRGain, ':');
