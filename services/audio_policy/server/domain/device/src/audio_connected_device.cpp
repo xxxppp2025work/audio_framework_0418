@@ -490,6 +490,7 @@ bool AudioConnectedDevice::IsEmpty()
 std::shared_ptr<AudioDeviceDescriptor> AudioConnectedDevice::GetDeviceByDeviceType(DeviceType type,
     std::string networkId)
 {
+    CHECK_AND_RETURN_RET_LOG(type != DEVICE_TYPE_NONE, defaultOutputDevice_, "device type is none");
     CHECK_AND_RETURN_RET_LOG(!IsEmpty(), defaultOutputDevice_, "no device connected");
     std::shared_ptr<AudioDeviceDescriptor> device = GetConnectedDeviceByType(networkId, type);
     CHECK_AND_RETURN(device == nullptr, device);
