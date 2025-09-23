@@ -2824,6 +2824,7 @@ void AudioCoreService::UpdateStreamDevicesForStart(
         streamDesc->GetNewDevicesTypeString().c_str(), streamDesc->GetSessionId(), streamDesc->GetStatus());
     SelectA2dpType(streamDesc, false);
     FetchOutputDupDevice(caller, streamDesc->GetSessionId(), streamDesc);
+    AudioPolicyUtils::GetInstance().UpdateEffectDefaultSink(devices[0]->deviceType_);
 }
 
 void AudioCoreService::UpdateStreamDevicesForCreate(
@@ -2840,6 +2841,7 @@ void AudioCoreService::UpdateStreamDevicesForCreate(
         streamDesc->GetNewDevicesTypeString().c_str(), streamDesc->GetSessionId());
     SelectA2dpType(streamDesc, true);
     FetchOutputDupDevice(caller, streamDesc->GetSessionId(), streamDesc);
+    AudioPolicyUtils::GetInstance().UpdateEffectDefaultSink(devices[0]->deviceType_);
 }
 
 void AudioCoreService::SelectA2dpType(std::shared_ptr<AudioStreamDescriptor> &streamDesc,
