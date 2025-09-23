@@ -103,6 +103,9 @@ ohos_fuzztest("AudioSpatializationServiceFuzzTest") {
   if (audio_framework_feature_input) {
     defines += [ "FEATURE_MULTIMODALINPUT_INPUT" ]
   }
+  if (bluetooth_part_enable == true) {
+    external_deps += [ "bluetooth:btframework" ]
+  }
 }
 
 
