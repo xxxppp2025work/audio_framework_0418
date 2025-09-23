@@ -16,6 +16,7 @@
 #include <iostream>
 #include <cstddef>
 #include <cstdint>
+#include <fuzzer/FuzzedDataProvider.h>
 #include "audio_effect_service.h"
 #include "audio_inner_call.h"
 using namespace std;
@@ -23,11 +24,9 @@ using namespace std;
 namespace OHOS {
 namespace AudioStandard {
 using namespace std;
-static const uint8_t *RAW_DATA = nullptr;
-static size_t g_dataSize = 0;
-static size_t g_pos;
+using TestPtr = void (*)(FuzzedDataProvider&);
 const size_t FUZZ_INPUT_SIZE_THRESHOLD = 10;
-typedef void (*TestPtr)();
+const size_t STR_MAX = 64;
 
 const vector<DeviceType> g_testDeviceTypes = {
     DEVICE_TYPE_NONE,
@@ -58,35 +57,6 @@ const vector<DeviceType> g_testDeviceTypes = {
     DEVICE_TYPE_USB_ARM_HEADSET,
     DEVICE_TYPE_MAX
 };
-
-template<class T>
-uint32_t GetArrLength(T &arr)
-{
-    if (arr == nullptr) {
-        AUDIO_INFO_LOG("%{public}s: The array length is equal to 0", __func__);
-        return 0;
-    }
-    return sizeof(arr) / sizeof(arr[0]);
-}
-
-template<class T>
-T GetData()
-{
-    T object {};
-    size_t objectSize = sizeof(object);
-    if (g_dataSize < g_pos) {
-        return object;
-    }
-    if (RAW_DATA == nullptr || objectSize > g_dataSize - g_pos) {
-        return object;
-    }
-    errno_t ret = memcpy_s(&object, objectSize, RAW_DATA + g_pos, objectSize);
-    if (ret != EOK) {
-        return {};
-    }
-    g_pos += objectSize;
-    return object;
-}
 
 void AudioEffectServiceFuzzTest()
 {
@@ -165,7 +135,7 @@ void AudioEffectServiceSetMasterSinkAvailableFuzzTest()
     audioEffectService->CanLoadEffectSinks();
 }
 
-void AudioEffectServiceConstructEffectChainModeFuzzTest()
+void AudioEffectServiceConstructEffectChainModeFuzzTest(FuzzedDataProvider& fdp)
 {
     std::shared_ptr<AudioEffectService> audioEffectService = std::make_shared<AudioEffectService>();
     if (audioEffectService == nullptr) {
@@ -173,19 +143,23 @@ void AudioEffectServiceConstructEffectChainModeFuzzTest()
     }
 
     Device device1;
+    device1.chain = fdp.ConsumeRandomLengthString(STR_MAX);
+    device1.type = fdp.ConsumeRandomLengthString(STR_MAX);
+
     Device device2;
-    device2.chain = "chain";
-    device2.type = "DEVICE_TYPE_DEFAULT";
+    device2.chain = fdp.ConsumeRandomLengthString(STR_MAX);
+    device2.type = fdp.ConsumeRandomLengthString(STR_MAX);
+
     StreamEffectMode mode;
-    mode.mode = "mode";
+    mode.mode = fdp.ConsumeRandomLengthString(STR_MAX);
     mode.devicePort.push_back(device1);
     mode.devicePort.push_back(device2);
-    std::string sceneType = "sceneType";
+    std::string sceneType = fdp.ConsumeRandomLengthString(STR_MAX);
     EffectChainManagerParam effectChainMgrParam;
     audioEffectService->ConstructEffectChainMode(mode, sceneType, effectChainMgrParam);
 }
 
-void AudioEffectServiceConstructEffectChainManagerParamFuzzTest()
+void AudioEffectServiceConstructEffectChainManagerParamFuzzTest(FuzzedDataProvider& fdp)
 {
     static const vector<ScenePriority> testScenePriorities = {
         DEFAULT_SCENE,
@@ -199,17 +173,17 @@ void AudioEffectServiceConstructEffectChainManagerParamFuzzTest()
 
     Stream stream1;
     Stream stream2;
-    stream1.scene = "test";
-    stream1.priority = testScenePriorities[GetData<uint32_t>() % testScenePriorities.size()];
-    stream2.scene = "test";
-    stream2.priority = testScenePriorities[GetData<uint32_t>() % testScenePriorities.size()];
+    stream1.scene = fdp.ConsumeRandomLengthString(STR_MAX);
+    stream2.scene = fdp.ConsumeRandomLengthString(STR_MAX);
+    stream1.priority = testScenePriorities[fdp.ConsumeIntegralInRange<size_t>(0, testScenePriorities.size() - 1)];
+    stream2.priority = testScenePriorities[fdp.ConsumeIntegralInRange<size_t>(0, testScenePriorities.size() - 1)];
     EffectChainManagerParam effectChainManagerParam;
     audioEffectService->supportedEffectConfig_.postProcessNew.stream.push_back(stream1);
     audioEffectService->supportedEffectConfig_.postProcessNew.stream.push_back(stream2);
     audioEffectService->ConstructEffectChainManagerParam(effectChainManagerParam);
 }
 
-void AudioEffectServiceConstructEnhanceChainManagerParamFuzzTest()
+void AudioEffectServiceConstructEnhanceChainManagerParamFuzzTest(FuzzedDataProvider& fdp)
 {
     static const vector<ScenePriority> testScenePriorities = {
         DEFAULT_SCENE,
@@ -223,17 +197,17 @@ void AudioEffectServiceConstructEnhanceChainManagerParamFuzzTest()
 
     Stream stream1;
     Stream stream2;
-    stream1.scene = "test";
-    stream1.priority = testScenePriorities[GetData<uint32_t>() % testScenePriorities.size()];
-    stream2.scene = "test";
-    stream2.priority = testScenePriorities[GetData<uint32_t>() % testScenePriorities.size()];
+    stream1.scene = fdp.ConsumeRandomLengthString(STR_MAX);
+    stream2.scene = fdp.ConsumeRandomLengthString(STR_MAX);
+    stream1.priority = testScenePriorities[fdp.ConsumeIntegralInRange<size_t>(0, testScenePriorities.size() - 1)];
+    stream2.priority = testScenePriorities[fdp.ConsumeIntegralInRange<size_t>(0, testScenePriorities.size() - 1)];
     EffectChainManagerParam effectChainManagerParam;
     audioEffectService->supportedEffectConfig_.preProcessNew.stream.push_back(stream1);
     audioEffectService->supportedEffectConfig_.preProcessNew.stream.push_back(stream2);
     audioEffectService->ConstructEnhanceChainManagerParam(effectChainManagerParam);
 }
 
-void AudioEffectServiceAddSupportedPropertyByDeviceInnerFuzzTest()
+void AudioEffectServiceAddSupportedPropertyByDeviceInnerFuzzTest(FuzzedDataProvider& fdp)
 {
     std::shared_ptr<AudioEffectService> audioEffectService = std::make_shared<AudioEffectService>();
     if (audioEffectService == nullptr || g_testDeviceTypes.empty()) {
@@ -243,12 +217,13 @@ void AudioEffectServiceAddSupportedPropertyByDeviceInnerFuzzTest()
     std::set<std::pair<std::string, std::string>> mergedSet;
     std::unordered_map<std::string, std::set<std::pair<std::string, std::string>>> device2PropertySet;
     std::set<std::pair<std::string, std::string>> device2Property;
-    device2PropertySet.insert({"DEVICE_TYPE_DEFAULT", device2Property});
-    DeviceType deviceType = g_testDeviceTypes[GetData<uint32_t>() % g_testDeviceTypes.size()];
+    std::string key = fdp.ConsumeBool() ? std::string("DEVICE_TYPE_DEFAULT") : fdp.ConsumeRandomLengthString(STR_MAX);
+    device2PropertySet.insert({ key, device2Property });
+    DeviceType deviceType = g_testDeviceTypes[fdp.ConsumeIntegralInRange<size_t>(0, g_testDeviceTypes.size() - 1)];
     audioEffectService->AddSupportedPropertyByDeviceInner(deviceType, mergedSet, device2PropertySet);
 }
 
-void AudioEffectServiceAddSupportedAudioEffectPropertyByDeviceFuzzTest()
+void AudioEffectServiceAddSupportedAudioEffectPropertyByDeviceFuzzTest(FuzzedDataProvider& fdp)
 {
     std::shared_ptr<AudioEffectService> audioEffectService = std::make_shared<AudioEffectService>();
     if (audioEffectService == nullptr || g_testDeviceTypes.empty()) {
@@ -256,11 +231,11 @@ void AudioEffectServiceAddSupportedAudioEffectPropertyByDeviceFuzzTest()
     }
 
     std::set<std::pair<std::string, std::string>> mergedSet;
-    DeviceType deviceType = g_testDeviceTypes[GetData<uint32_t>() % g_testDeviceTypes.size()];
+    DeviceType deviceType = g_testDeviceTypes[fdp.ConsumeIntegralInRange<size_t>(0, g_testDeviceTypes.size() - 1)];
     audioEffectService->AddSupportedAudioEffectPropertyByDevice(deviceType, mergedSet);
 }
 
-void AudioEffectServiceAddSupportedAudioEnhancePropertyByDeviceFuzzTest()
+void AudioEffectServiceAddSupportedAudioEnhancePropertyByDeviceFuzzTest(FuzzedDataProvider& fdp)
 {
     std::shared_ptr<AudioEffectService> audioEffectService = std::make_shared<AudioEffectService>();
     if (audioEffectService == nullptr || g_testDeviceTypes.empty()) {
@@ -268,7 +243,7 @@ void AudioEffectServiceAddSupportedAudioEnhancePropertyByDeviceFuzzTest()
     }
 
     std::set<std::pair<std::string, std::string>> mergedSet;
-    DeviceType deviceType = g_testDeviceTypes[GetData<uint32_t>() % g_testDeviceTypes.size()];
+    DeviceType deviceType = g_testDeviceTypes[fdp.ConsumeIntegralInRange<size_t>(0, g_testDeviceTypes.size() - 1)];
     audioEffectService->AddSupportedAudioEnhancePropertyByDevice(deviceType, mergedSet);
 }
 
@@ -288,7 +263,7 @@ void AudioEffectServiceUpdateUnavailableEffectChainsFuzzTest()
     audioEffectService->UpdateUnavailableEffectChains(availableLayout, processNew);
 }
 
-void AudioEffectServiceUpdateSupportedEffectPropertyFuzzTest()
+void AudioEffectServiceUpdateSupportedEffectPropertyFuzzTest(FuzzedDataProvider& fdp)
 {
     std::shared_ptr<AudioEffectService> audioEffectService = std::make_shared<AudioEffectService>();
     if (audioEffectService == nullptr || g_testDeviceTypes.empty()) {
@@ -299,49 +274,51 @@ void AudioEffectServiceUpdateSupportedEffectPropertyFuzzTest()
     Effect effect;
     EffectChain effectChain;
     std::unordered_map<std::string, std::set<std::pair<std::string, std::string>>> device2PropertySet;
-    device.chain = "test";
-    effectChain.name = "test";
-    effectChain.apply.push_back("test");
-    effect.effectProperty.push_back("test1");
-    std::set<std::pair<std::string, std::string>> deviceSet = {{"test1", "value1"}, {"test2", "value2"}};
-    device2PropertySet.insert({"test", deviceSet});
+
+    device.chain = fdp.ConsumeRandomLengthString(STR_MAX);
+    effectChain.name = fdp.ConsumeRandomLengthString(STR_MAX);
+    effectChain.apply.push_back(fdp.ConsumeRandomLengthString(STR_MAX));
+    effect.name = fdp.ConsumeRandomLengthString(STR_MAX);
+    effect.effectProperty.push_back(fdp.ConsumeRandomLengthString(STR_MAX));
+
+    std::set<std::pair<std::string, std::string>> deviceSet = {
+        { fdp.ConsumeRandomLengthString(STR_MAX), fdp.ConsumeRandomLengthString(STR_MAX) },
+        { fdp.ConsumeRandomLengthString(STR_MAX), fdp.ConsumeRandomLengthString(STR_MAX) },
+    };
+    device2PropertySet.insert({ fdp.ConsumeRandomLengthString(STR_MAX), deviceSet });
+
     audioEffectService->supportedEffectConfig_.effectChains.push_back(effectChain);
     audioEffectService->UpdateSupportedEffectProperty(device, device2PropertySet);
 }
 
-void AudioEffectServiceUpdateAvailableAEConfigFuzzTest()
+void AudioEffectServiceUpdateAvailableAEConfigFuzzTest(FuzzedDataProvider& fdp)
 {
     std::shared_ptr<AudioEffectService> audioEffectService = std::make_shared<AudioEffectService>();
     if (audioEffectService == nullptr) {
         return;
     }
     OriginalEffectConfig aeConfig;
-    SceneMappingItem sceneMappingItem;
     PreStreamScene preStreamScene;
-    preStreamScene.stream = "SCENE_VOIP_UP";
-    preStreamScene.mode.push_back("ENHANCE_NONE");
+    preStreamScene.stream = fdp.ConsumeRandomLengthString(STR_MAX);
+    preStreamScene.mode.push_back(fdp.ConsumeRandomLengthString(STR_MAX));
     aeConfig.preProcess.defaultScenes.push_back(preStreamScene);
     aeConfig.preProcess.priorScenes.push_back(preStreamScene);
     aeConfig.preProcess.normalScenes.push_back(preStreamScene);
+
+    SceneMappingItem sceneMappingItem;
+    sceneMappingItem.name = fdp.ConsumeRandomLengthString(STR_MAX);
+    sceneMappingItem.sceneType = fdp.ConsumeRandomLengthString(STR_MAX);
     aeConfig.postProcess.sceneMap.push_back(sceneMappingItem);
     audioEffectService->UpdateAvailableAEConfig(aeConfig);
 }
 
 TestPtr g_testPtrs[] = {
-    AudioEffectServiceFuzzTest,
-    AudioEffectServiceGetAvailableEffectsFuzzTest,
-    AudioEffectServiceGetOriginalEffectConfigFuzzTest,
-    AudioEffectServiceUpdateAvailableEffectsFuzzTest,
-    AudioEffectServiceQueryEffectManagerSceneModeFuzzTest,
-    AudioEffectServiceGetSupportedEffectConfigFuzzTest,
-    AudioEffectServiceSetMasterSinkAvailableFuzzTest,
     AudioEffectServiceConstructEffectChainModeFuzzTest,
     AudioEffectServiceConstructEffectChainManagerParamFuzzTest,
     AudioEffectServiceConstructEnhanceChainManagerParamFuzzTest,
     AudioEffectServiceAddSupportedPropertyByDeviceInnerFuzzTest,
     AudioEffectServiceAddSupportedAudioEffectPropertyByDeviceFuzzTest,
     AudioEffectServiceAddSupportedAudioEnhancePropertyByDeviceFuzzTest,
-    AudioEffectServiceUpdateUnavailableEffectChainsFuzzTest,
     AudioEffectServiceUpdateSupportedEffectPropertyFuzzTest,
     AudioEffectServiceUpdateAvailableAEConfigFuzzTest,
 };
@@ -352,21 +329,32 @@ void FuzzTest(const uint8_t *rawData, size_t size)
         return;
     }
 
-    RAW_DATA = rawData;
-    g_dataSize = size;
-    g_pos = 0;
+    FuzzedDataProvider fdp(rawData, size);
 
-    uint32_t code = GetData<uint32_t>();
-    uint32_t len = GetArrLength(g_testPtrs);
+    uint32_t code = fdp.ConsumeIntegral<uint32_t>();
+    const uint32_t len  = std::size(g_testPtrs);
     if (len > 0) {
-        g_testPtrs[code % len]();
+        g_testPtrs[code % len](fdp);
     } else {
         AUDIO_INFO_LOG("%{public}s: The len length is equal to 0", __func__);
     }
     return;
 }
 } // namespace AudioStandard
-} // namesapce OHOS
+} // namespace OHOS
+
+extern "C" int LLVMFuzzerInitialize(int *argc, char ***argv)
+{
+    OHOS::AudioStandard::AudioEffectServiceFuzzTest();
+    OHOS::AudioStandard::AudioEffectServiceGetAvailableEffectsFuzzTest();
+    OHOS::AudioStandard::AudioEffectServiceGetOriginalEffectConfigFuzzTest();
+    OHOS::AudioStandard::AudioEffectServiceUpdateAvailableEffectsFuzzTest();
+    OHOS::AudioStandard::AudioEffectServiceQueryEffectManagerSceneModeFuzzTest();
+    OHOS::AudioStandard::AudioEffectServiceGetSupportedEffectConfigFuzzTest();
+    OHOS::AudioStandard::AudioEffectServiceSetMasterSinkAvailableFuzzTest();
+    OHOS::AudioStandard::AudioEffectServiceUpdateUnavailableEffectChainsFuzzTest();
+    return 0;
+}
 
 /* Fuzzer entry point */
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)

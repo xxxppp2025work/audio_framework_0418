@@ -91,7 +91,8 @@ uint32_t GetArrLength(T& arr)
 void SetThreadQosLevelAsyncFuzzTest()
 {
 #ifdef QOSMANAGER_ENABLE
-    SetThreadQosLevelAsync(1);
+    int32_t setPriority = GetData<int32_t>();
+    SetThreadQosLevelAsync(setPriority);
 #endif
 }
 
@@ -101,6 +102,12 @@ void SetThreadQosLevelWithTidFuzzTest()
     int32_t pid = GetData<int32_t>();
     int32_t tid = GetData<int32_t>();
     SetThreadQosLevelWithTid(pid, tid, 1);
+
+    int32_t sp = GetData<int32_t>();
+    if (sp == 1) {
+        sp = 0;
+    }
+    SetThreadQosLevelWithTid(pid, tid, sp);
 #endif
 }
 

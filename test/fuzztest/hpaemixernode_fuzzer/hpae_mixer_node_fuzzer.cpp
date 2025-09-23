@@ -15,6 +15,7 @@
 
 #include <fstream>
 #include <securec.h>
+#include <fuzzer/FuzzedDataProvider.h>
 
 #include "hpae_format_convert.h"
 #include "hpae_mixer_node.h"
@@ -36,7 +37,28 @@ const uint32_t DEFAULT_FRAME_LENGTH = 960; // 20ms at 48kHz
 const uint32_t DEFAULT_CHANNEL_COUNT = 2;
 const uint32_t DEFAULT_SAMPLE_RATE = 48000;
 const uint32_t TEST_ID = 1243;
+const size_t MAX_BUNDLE_NAME_LENGTH = 64;
+static const uint8_t* RAW_DATA = nullptr;
+static size_t g_dataSize = 0;
 typedef void (*TestPtr)();
+
+constexpr AudioSamplingRate VALID_SAMPLING_RATES[] = {
+    SAMPLE_RATE_8000,
+    SAMPLE_RATE_11025,
+    SAMPLE_RATE_12000,
+    SAMPLE_RATE_16000,
+    SAMPLE_RATE_22050,
+    SAMPLE_RATE_24000,
+    SAMPLE_RATE_32000,
+    SAMPLE_RATE_44100,
+    SAMPLE_RATE_48000,
+    SAMPLE_RATE_64000,
+    SAMPLE_RATE_88200,
+    SAMPLE_RATE_96000,
+    SAMPLE_RATE_176400,
+    SAMPLE_RATE_192000,
+    SAMPLE_RATE_384000
+};
 
 static void GetTestNodeInfo(HpaeNodeInfo &nodeInfo)
 {
@@ -66,7 +88,11 @@ void HpaeMixerNodeSignalProcessFuzzTest()
     if (hpaeMixerNode == nullptr) {
         return;
     }
-    PcmBufferInfo pcmBufferInfo(0, 1, g_fuzzUtils.GetData<uint32_t>());
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    uint32_t ch = provider.ConsumeIntegralInRange<uint32_t>(1, CHANNEL_16);
+    uint32_t framelen = provider.ConsumeIntegralInRange<uint32_t>(1, DEFAULT_FRAME_LENGTH);
+    uint32_t rate = provider.ConsumeIntegral<uint32_t>();
+    PcmBufferInfo pcmBufferInfo(ch, framelen, rate);
     HpaePcmBuffer hpaePcmBuffer(pcmBufferInfo);
     std::vector<HpaePcmBuffer *> inputs;
     inputs.push_back(&hpaePcmBuffer);
@@ -81,12 +107,16 @@ void HpaeMixerNodeCheckUpdateInfoFuzzTest()
     if (hpaeMixerNode == nullptr) {
         return;
     }
-    PcmBufferInfo pcmBufferInfo(0, 1, g_fuzzUtils.GetData<uint32_t>());
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    uint32_t ch = provider.ConsumeIntegralInRange<uint32_t>(1, CHANNEL_16);
+    uint32_t framelen = provider.ConsumeIntegralInRange<uint32_t>(1, DEFAULT_FRAME_LENGTH);
+    uint32_t rate = provider.ConsumeIntegral<uint32_t>();
+    PcmBufferInfo pcmBufferInfo(ch, framelen, rate);
     HpaePcmBuffer hpaePcmBuffer(pcmBufferInfo);
     hpaeMixerNode->CheckUpdateInfo(&hpaePcmBuffer);
 }
 
-void HpaeMixerNodeCheckUpdateInfoForDisConnectFuzzTest()
+void HpaeMixerNodeCheckUpdateInfoForDisConnectAndDrainProcessFuzzTest()
 {
     HpaeNodeInfo nodeInfo;
     GetTestNodeInfo(nodeInfo);
@@ -94,24 +124,18 @@ void HpaeMixerNodeCheckUpdateInfoForDisConnectFuzzTest()
     if (hpaeMixerNode == nullptr) {
         return;
     }
-    hpaeMixerNode->pcmBufferInfo_ = CreateBufferInfo(g_fuzzUtils.GetData<uint32_t>());
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    uint32_t frame = provider.ConsumeIntegral<uint32_t>();
+    hpaeMixerNode->pcmBufferInfo_ = CreateBufferInfo(frame);
     hpaeMixerNode->CheckUpdateInfoForDisConnect();
-}
-
-void HpaeMixerNodeDrainProcessFuzzTest()
-{
-    HpaeNodeInfo nodeInfo;
-    GetTestNodeInfo(nodeInfo);
-    std::shared_ptr<HpaeMixerNode> hpaeMixerNode = std::make_shared<HpaeMixerNode>(nodeInfo);
-    if (hpaeMixerNode == nullptr) {
-        return;
-    }
     hpaeMixerNode->DrainProcess();
 }
 
 void HpaeNodeCommonTransStreamTypeToSceneTypeFuzzTest()
 {
-    AudioStreamType streamType = g_fuzzUtils.GetData<AudioStreamType>();
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    int32_t rawValue = provider.ConsumeIntegralInRange<int32_t>(STREAM_DEFAULT, STREAM_ALL);
+    AudioStreamType streamType = static_cast<AudioStreamType>(rawValue);
     TransStreamTypeToSceneType(streamType);
 }
 
@@ -119,27 +143,35 @@ void HpaeNodeCommonTransNodeInfoForCollaborationFuzzTest()
 {
     HpaeNodeInfo nodeInfo;
     GetTestNodeInfo(nodeInfo);
-    nodeInfo.effectInfo.effectScene = g_fuzzUtils.GetData<AudioEffectScene>();
-    bool isCollaborationEnabled = g_fuzzUtils.GetData<bool>();
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    int32_t rawValue = provider.ConsumeIntegralInRange<int32_t>(SCENE_OTHERS, SCENE_COLLABORATIVE);
+    nodeInfo.effectInfo.effectScene = static_cast<AudioEffectScene>(rawValue);
+    bool isCollaborationEnabled = provider.ConsumeBool();
     TransNodeInfoForCollaboration(nodeInfo, isCollaborationEnabled);
 }
 
 void HpaeNodeCommonTransSourceTypeToSceneTypeFuzzTest()
 {
-    SourceType sourceType = g_fuzzUtils.GetData<SourceType>();
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    int32_t rawValue = provider.ConsumeIntegralInRange<int32_t>(SOURCE_TYPE_INVALID, SOURCE_TYPE_MAX);
+    SourceType sourceType = static_cast<SourceType>(rawValue);
     TransSourceTypeToSceneType(sourceType);
 }
 
 void HpaeNodeCommonCheckSceneTypeNeedMicRefFuzzTest()
 {
-    HpaeProcessorType processorType = g_fuzzUtils.GetData<HpaeProcessorType>();
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    int32_t rawValue = provider.ConsumeIntegralInRange<int32_t>(HPAE_SCENE_DEFAULT, HPAE_SCENE_RECOGNITION);
+    HpaeProcessorType processorType = static_cast<HpaeProcessorType>(rawValue);
     CheckSceneTypeNeedEc(processorType);
     CheckSceneTypeNeedMicRef(processorType);
 }
 
 void HpaeNodeCommonTransProcessType2EnhanceSceneFuzzTest()
 {
-    HpaeProcessorType processorType = g_fuzzUtils.GetData<HpaeProcessorType>();
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    int32_t rawValue = provider.ConsumeIntegralInRange<int32_t>(HPAE_SCENE_DEFAULT, HPAE_SCENE_RECOGNITION);
+    HpaeProcessorType processorType = static_cast<HpaeProcessorType>(rawValue);
     TransProcessType2EnhanceScene(processorType);
 }
 
@@ -147,7 +179,8 @@ void HpaeNodeCommonConvertUsToFrameCountFuzzTest()
 {
     HpaeNodeInfo nodeInfo;
     GetTestNodeInfo(nodeInfo);
-    uint64_t usTime = g_fuzzUtils.GetData<uint64_t>();
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    uint64_t usTime = provider.ConsumeIntegral<uint64_t>();
     ConvertUsToFrameCount(usTime, nodeInfo);
 }
 
@@ -155,19 +188,21 @@ void HpaeNodeCommonConvertDatalenToUsFuzzTest()
 {
     HpaeNodeInfo nodeInfo;
     GetTestNodeInfo(nodeInfo);
-    size_t bufferSize = g_fuzzUtils.GetData<size_t>();
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    size_t bufferSize = provider.ConsumeIntegral<size_t>();
     ConvertDatalenToUs(bufferSize, nodeInfo);
 }
 
 void HpaeNodeCommonAdjustMchSinkInfoFuzzTest()
 {
     AudioModuleInfo audioModuleInfo;
-    audioModuleInfo.channelLayout = "CH_LAYOUT_STEREO";
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    audioModuleInfo.channelLayout = provider.ConsumeRandomLengthString(MAX_BUNDLE_NAME_LENGTH);
     HpaeSinkInfo sinkInfo;
-    sinkInfo.deviceName = "DP_MCH_speaker";
-    bool isTestString = g_fuzzUtils.GetData<bool>();
+    sinkInfo.deviceName = provider.ConsumeRandomLengthString(MAX_BUNDLE_NAME_LENGTH);
+    bool isTestString = provider.ConsumeBool();
     if (isTestString) {
-        sinkInfo.deviceName = "test_device_name";
+        sinkInfo.deviceName = provider.ConsumeRandomLengthString(MAX_BUNDLE_NAME_LENGTH);
     }
 
     AdjustMchSinkInfo(audioModuleInfo, sinkInfo);
@@ -176,23 +211,26 @@ void HpaeNodeCommonAdjustMchSinkInfoFuzzTest()
 void HpaeNodeCommonCheckSourceInfoIsDifferentFuzzTest()
 {
     HpaeSourceInfo oldInfo;
-    oldInfo.sourceId = g_fuzzUtils.GetData<uint32_t>();
-    oldInfo.deviceNetId = "old_test_device_net_id";
-    oldInfo.deviceClass = "old_test_device_class";
-    oldInfo.adapterName = "old_test_adapter_name";
-    oldInfo.sourceName = "old_test_source_name";
-    oldInfo.sourceType = g_fuzzUtils.GetData<SourceType>();
-    oldInfo.filePath = "old_test_file_path";
-    oldInfo.deviceName = "old_test_device_name";
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    oldInfo.sourceId = provider.ConsumeIntegral<uint32_t>();
+    oldInfo.deviceNetId = provider.ConsumeRandomLengthString(MAX_BUNDLE_NAME_LENGTH);
+    oldInfo.deviceClass = provider.ConsumeRandomLengthString(MAX_BUNDLE_NAME_LENGTH);
+    oldInfo.adapterName = provider.ConsumeRandomLengthString(MAX_BUNDLE_NAME_LENGTH);
+    oldInfo.sourceName = provider.ConsumeRandomLengthString(MAX_BUNDLE_NAME_LENGTH);
+    int32_t rawValue1 = provider.ConsumeIntegralInRange<int32_t>(SOURCE_TYPE_INVALID, SOURCE_TYPE_MAX);
+    oldInfo.sourceType = static_cast<SourceType>(rawValue1);
+    oldInfo.filePath = provider.ConsumeRandomLengthString(MAX_BUNDLE_NAME_LENGTH);
+    oldInfo.deviceName = provider.ConsumeRandomLengthString(MAX_BUNDLE_NAME_LENGTH);
     HpaeSourceInfo info;
-    info.sourceId = g_fuzzUtils.GetData<uint32_t>();
-    info.deviceNetId = "test_device_net_id";
-    info.deviceClass = "test_device_class";
-    info.adapterName = "test_adapter_name";
-    info.sourceName = "test_source_name";
-    info.sourceType = g_fuzzUtils.GetData<SourceType>();
-    info.filePath = "test_file_path";
-    info.deviceName = "test_device_name";
+    info.sourceId = provider.ConsumeIntegral<uint32_t>();
+    info.deviceNetId = provider.ConsumeRandomLengthString(MAX_BUNDLE_NAME_LENGTH);
+    info.deviceClass = provider.ConsumeRandomLengthString(MAX_BUNDLE_NAME_LENGTH);
+    info.adapterName = provider.ConsumeRandomLengthString(MAX_BUNDLE_NAME_LENGTH);
+    info.sourceName = provider.ConsumeRandomLengthString(MAX_BUNDLE_NAME_LENGTH);
+    int32_t rawValue2 = provider.ConsumeIntegralInRange<int32_t>(SOURCE_TYPE_INVALID, SOURCE_TYPE_MAX);
+    oldInfo.sourceType = static_cast<SourceType>(rawValue2);
+    info.filePath = provider.ConsumeRandomLengthString(MAX_BUNDLE_NAME_LENGTH);
+    info.deviceName = provider.ConsumeRandomLengthString(MAX_BUNDLE_NAME_LENGTH);
 
     CheckSourceInfoIsDifferent(info, oldInfo);
 }
@@ -201,53 +239,35 @@ void HpaeNodeCommonRecoverNodeInfoForCollaborationFuzzTest()
 {
     HpaeNodeInfo nodeInfo;
     GetTestNodeInfo(nodeInfo);
-    nodeInfo.effectInfo.effectScene = g_fuzzUtils.GetData<AudioEffectScene>();
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    int32_t rawValue = provider.ConsumeIntegralInRange<int32_t>(SCENE_OTHERS, SCENE_COLLABORATIVE);
+    nodeInfo.effectInfo.effectScene = static_cast<AudioEffectScene>(rawValue);
 
     RecoverNodeInfoForCollaboration(nodeInfo);
 }
 
-void HpaeProcessClusterDoProcessFuzzTest()
+void HpaeProcessClusterDoConnectGetOpsFuzzTest()
 {
     HpaeNodeInfo nodeInfo;
     GetTestNodeInfo(nodeInfo);
     HpaeSinkInfo dummySinkInfo;
-    dummySinkInfo.sinkId = g_fuzzUtils.GetData<uint32_t>();
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    dummySinkInfo.sinkId = provider.ConsumeIntegral<uint32_t>();
     std::shared_ptr<HpaeProcessCluster> hpaeProcessCluster =
         std::make_shared<HpaeProcessCluster>(nodeInfo, dummySinkInfo);
     if (hpaeProcessCluster == nullptr) {
         return;
     }
     hpaeProcessCluster->DoProcess();
-}
-
-void HpaeProcessClusterGetConverterNodeCountFuzzTest()
-{
-    HpaeNodeInfo nodeInfo;
-    GetTestNodeInfo(nodeInfo);
-    HpaeSinkInfo dummySinkInfo;
-    dummySinkInfo.sinkId = g_fuzzUtils.GetData<uint32_t>();
-    std::shared_ptr<HpaeProcessCluster> hpaeProcessCluster =
-        std::make_shared<HpaeProcessCluster>(nodeInfo, dummySinkInfo);
-    if (hpaeProcessCluster == nullptr) {
-        return;
-    }
     hpaeProcessCluster->ResetAll();
     hpaeProcessCluster->GetGainNodeCount();
     hpaeProcessCluster->GetConverterNodeCount();
-}
-
-void HpaeProcessClusterConnectMixerNodeFuzzTest()
-{
-    HpaeNodeInfo nodeInfo;
-    GetTestNodeInfo(nodeInfo);
-    HpaeSinkInfo dummySinkInfo;
-    dummySinkInfo.sinkId = g_fuzzUtils.GetData<uint32_t>();
-    std::shared_ptr<HpaeProcessCluster> hpaeProcessCluster =
-        std::make_shared<HpaeProcessCluster>(nodeInfo, dummySinkInfo);
-    if (hpaeProcessCluster == nullptr) {
-        return;
-    }
     hpaeProcessCluster->ConnectMixerNode();
+    hpaeProcessCluster->renderEffectNode_ = std::make_shared<HpaeRenderEffectNode>(nodeInfo);
+    hpaeProcessCluster->DisConnectMixerNode();
+    hpaeProcessCluster->isConnectedToOutputCluster = provider.ConsumeBool();
+    hpaeProcessCluster->GetConnectedFlag();
+    hpaeProcessCluster->SetupAudioLimiter();
 }
 
 void HpaeProcessClusterCreateGainNodeFuzzTest()
@@ -255,13 +275,14 @@ void HpaeProcessClusterCreateGainNodeFuzzTest()
     HpaeNodeInfo nodeInfo;
     GetTestNodeInfo(nodeInfo);
     HpaeSinkInfo dummySinkInfo;
-    dummySinkInfo.sinkId = g_fuzzUtils.GetData<uint32_t>();
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    dummySinkInfo.sinkId = provider.ConsumeIntegral<uint32_t>();
     std::shared_ptr<HpaeProcessCluster> hpaeProcessCluster =
         std::make_shared<HpaeProcessCluster>(nodeInfo, dummySinkInfo);
     if (hpaeProcessCluster == nullptr) {
         return;
     }
-    uint32_t sessionId = g_fuzzUtils.GetData<uint32_t>();
+    uint32_t sessionId = provider.ConsumeIntegral<uint32_t>();
     HpaeNodeInfo preNodeInfo;
     GetTestNodeInfo(preNodeInfo);
     hpaeProcessCluster->CreateGainNode(sessionId, preNodeInfo);
@@ -272,13 +293,14 @@ void HpaeProcessClusterCreateConverterNodeFuzzTest()
     HpaeNodeInfo nodeInfo;
     GetTestNodeInfo(nodeInfo);
     HpaeSinkInfo dummySinkInfo;
-    dummySinkInfo.sinkId = g_fuzzUtils.GetData<uint32_t>();
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    dummySinkInfo.sinkId = provider.ConsumeIntegral<uint32_t>();
     std::shared_ptr<HpaeProcessCluster> hpaeProcessCluster =
         std::make_shared<HpaeProcessCluster>(nodeInfo, dummySinkInfo);
     if (hpaeProcessCluster == nullptr) {
         return;
     }
-    uint32_t sessionId = g_fuzzUtils.GetData<uint32_t>();
+    uint32_t sessionId = provider.ConsumeIntegral<uint32_t>();
     HpaeNodeInfo preNodeInfo;
     GetTestNodeInfo(preNodeInfo);
     hpaeProcessCluster->CreateConverterNode(sessionId, preNodeInfo);
@@ -289,13 +311,14 @@ void HpaeProcessClusterCreateLoudnessGainNodeFuzzTest()
     HpaeNodeInfo nodeInfo;
     GetTestNodeInfo(nodeInfo);
     HpaeSinkInfo dummySinkInfo;
-    dummySinkInfo.sinkId = g_fuzzUtils.GetData<uint32_t>();
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    dummySinkInfo.sinkId = provider.ConsumeIntegral<uint32_t>();
     std::shared_ptr<HpaeProcessCluster> hpaeProcessCluster =
         std::make_shared<HpaeProcessCluster>(nodeInfo, dummySinkInfo);
     if (hpaeProcessCluster == nullptr) {
         return;
     }
-    uint32_t sessionId = g_fuzzUtils.GetData<uint32_t>();
+    uint32_t sessionId = provider.ConsumeIntegral<uint32_t>();
     HpaeNodeInfo preNodeInfo;
     GetTestNodeInfo(preNodeInfo);
     hpaeProcessCluster->CreateLoudnessGainNode(sessionId, preNodeInfo);
@@ -306,7 +329,8 @@ void HpaeProcessClusterConnectFuzzTest()
     HpaeNodeInfo nodeInfo;
     GetTestNodeInfo(nodeInfo);
     HpaeSinkInfo dummySinkInfo;
-    dummySinkInfo.sinkId = g_fuzzUtils.GetData<uint32_t>();
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    dummySinkInfo.sinkId = provider.ConsumeIntegral<uint32_t>();
     std::shared_ptr<HpaeProcessCluster> hpaeProcessCluster =
         std::make_shared<HpaeProcessCluster>(nodeInfo, dummySinkInfo);
     if (hpaeProcessCluster == nullptr) {
@@ -314,22 +338,10 @@ void HpaeProcessClusterConnectFuzzTest()
     }
 
     std::shared_ptr<HpaeSinkInputNode> hpaeSinkInputNode = std::make_shared<HpaeSinkInputNode>(nodeInfo);
-    hpaeProcessCluster->Connect(hpaeSinkInputNode);
-}
-
-void HpaeProcessClusterDisConnectMixerNodeFuzzTest()
-{
-    HpaeNodeInfo nodeInfo;
-    GetTestNodeInfo(nodeInfo);
-    HpaeSinkInfo dummySinkInfo;
-    dummySinkInfo.sinkId = g_fuzzUtils.GetData<uint32_t>();
-    std::shared_ptr<HpaeProcessCluster> hpaeProcessCluster =
-        std::make_shared<HpaeProcessCluster>(nodeInfo, dummySinkInfo);
-    if (hpaeProcessCluster == nullptr) {
+    if (hpaeSinkInputNode == nullptr) {
         return;
     }
-    hpaeProcessCluster->renderEffectNode_ = std::make_shared<HpaeRenderEffectNode>(nodeInfo);
-    hpaeProcessCluster->DisConnectMixerNode();
+    hpaeProcessCluster->Connect(hpaeSinkInputNode);
 }
 
 void HpaeProcessClusterGetNodeInputFormatInfoFuzzTest()
@@ -337,14 +349,15 @@ void HpaeProcessClusterGetNodeInputFormatInfoFuzzTest()
     HpaeNodeInfo nodeInfo;
     GetTestNodeInfo(nodeInfo);
     HpaeSinkInfo dummySinkInfo;
-    dummySinkInfo.sinkId = g_fuzzUtils.GetData<uint32_t>();
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    dummySinkInfo.sinkId = provider.ConsumeIntegral<uint32_t>();
     std::shared_ptr<HpaeProcessCluster> hpaeProcessCluster =
         std::make_shared<HpaeProcessCluster>(nodeInfo, dummySinkInfo);
     if (hpaeProcessCluster == nullptr) {
         return;
     }
     AudioBasicFormat basicFormat;
-    uint32_t sessionId = g_fuzzUtils.GetData<uint32_t>();
+    uint32_t sessionId = provider.ConsumeIntegral<uint32_t>();
     hpaeProcessCluster->GetNodeInputFormatInfo(sessionId, basicFormat);
 }
 
@@ -353,7 +366,8 @@ void HpaeProcessClusterAudioRendererStopFuzzTest()
     HpaeNodeInfo nodeInfo;
     GetTestNodeInfo(nodeInfo);
     HpaeSinkInfo dummySinkInfo;
-    dummySinkInfo.sinkId = g_fuzzUtils.GetData<uint32_t>();
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    dummySinkInfo.sinkId = provider.ConsumeIntegral<uint32_t>();
     std::shared_ptr<HpaeProcessCluster> hpaeProcessCluster =
         std::make_shared<HpaeProcessCluster>(nodeInfo, dummySinkInfo);
     if (hpaeProcessCluster == nullptr) {
@@ -370,34 +384,19 @@ void HpaeProcessClusterGetConverterNodeByIdFuzzTest()
     HpaeNodeInfo nodeInfo;
     GetTestNodeInfo(nodeInfo);
     HpaeSinkInfo dummySinkInfo;
-    dummySinkInfo.sinkId = g_fuzzUtils.GetData<uint32_t>();
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    dummySinkInfo.sinkId = provider.ConsumeIntegral<uint32_t>();
     std::shared_ptr<HpaeProcessCluster> hpaeProcessCluster =
         std::make_shared<HpaeProcessCluster>(nodeInfo, dummySinkInfo);
     if (hpaeProcessCluster == nullptr) {
         return;
     }
-    uint32_t sessionId = g_fuzzUtils.GetData<uint32_t>();
+    uint32_t sessionId = provider.ConsumeIntegral<uint32_t>();
     hpaeProcessCluster->GetGainNodeById(sessionId);
     hpaeProcessCluster->GetConverterNodeById(sessionId);
 }
 
-void HpaeProcessClusterSetupAudioLimiterFuzzTest()
-{
-    HpaeNodeInfo nodeInfo;
-    GetTestNodeInfo(nodeInfo);
-    HpaeSinkInfo dummySinkInfo;
-    dummySinkInfo.sinkId = g_fuzzUtils.GetData<uint32_t>();
-    std::shared_ptr<HpaeProcessCluster> hpaeProcessCluster =
-        std::make_shared<HpaeProcessCluster>(nodeInfo, dummySinkInfo);
-    if (hpaeProcessCluster == nullptr) {
-        return;
-    }
-    hpaeProcessCluster->isConnectedToOutputCluster = g_fuzzUtils.GetData<bool>();
-    hpaeProcessCluster->GetConnectedFlag();
-    hpaeProcessCluster->SetupAudioLimiter();
-}
-
-void HpaeRenderEffectNodeDoProcessFuzzTest()
+void HpaeRenderEffectNodeProcessSplitReconfigOpsFuzzTest()
 {
     HpaeNodeInfo nodeInfo;
     GetTestNodeInfo(nodeInfo);
@@ -405,11 +404,14 @@ void HpaeRenderEffectNodeDoProcessFuzzTest()
     if (hpaeRenderEffectNode == nullptr) {
         return;
     }
-    hpaeRenderEffectNode->sceneType_ = "SCENE_COLLABORATIVE";
-    hpaeRenderEffectNode->enableProcess_ = g_fuzzUtils.GetData<bool>();
-    bool isTestString = g_fuzzUtils.GetData<bool>();
+    hpaeRenderEffectNode->SplitCollaborativeData();
+    hpaeRenderEffectNode->ReconfigOutputBuffer();
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    hpaeRenderEffectNode->sceneType_ = provider.ConsumeRandomLengthString(MAX_BUNDLE_NAME_LENGTH);
+    hpaeRenderEffectNode->enableProcess_ = provider.ConsumeBool();
+    bool isTestString = provider.ConsumeBool();
     if (isTestString) {
-        hpaeRenderEffectNode->sceneType_ = "test_scene_type";
+        hpaeRenderEffectNode->sceneType_ = provider.ConsumeRandomLengthString(MAX_BUNDLE_NAME_LENGTH);
     }
     hpaeRenderEffectNode->DoProcess();
 }
@@ -424,26 +426,18 @@ void HpaeRenderEffectNodeSignalProcessFuzzTest()
     }
 
     std::vector<HpaePcmBuffer *> inputs;
-    PcmBufferInfo pcmBufferInfo(MONO, DEFAULT_FRAME_LENGTH, SAMPLE_RATE_44100);
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    uint32_t ch = provider.ConsumeIntegralInRange<uint32_t>(1, CHANNEL_16);
+    uint32_t framelen = provider.ConsumeIntegralInRange<uint32_t>(1, DEFAULT_FRAME_LENGTH);
+    uint32_t rate = provider.ConsumeIntegral<uint32_t>();
+    PcmBufferInfo pcmBufferInfo(ch, framelen, rate);
     HpaePcmBuffer hpaePcmBuffer(pcmBufferInfo);
     inputs.emplace_back(&hpaePcmBuffer);
-    bool isClear = g_fuzzUtils.GetData<bool>();
+    bool isClear = provider.ConsumeBool();
     if (isClear) {
         inputs.clear();
     }
     hpaeRenderEffectNode->SignalProcess(inputs);
-}
-
-void HpaeRenderEffectNodeSplitCollaborativeDataFuzzTest()
-{
-    HpaeNodeInfo nodeInfo;
-    GetTestNodeInfo(nodeInfo);
-    std::shared_ptr<HpaeRenderEffectNode> hpaeRenderEffectNode = std::make_shared<HpaeRenderEffectNode>(nodeInfo);
-    if (hpaeRenderEffectNode == nullptr) {
-        return;
-    }
-
-    hpaeRenderEffectNode->SplitCollaborativeData();
 }
 
 void HpaeRenderEffectNodeAudioRendererStartFuzzTest()
@@ -472,20 +466,10 @@ void HpaeRenderEffectNodeUpdateAudioEffectChainInfoFuzzTest()
 
     HpaeNodeInfo nodeInfoTest;
     GetTestNodeInfo(nodeInfoTest);
-    nodeInfoTest.effectInfo.effectScene = g_fuzzUtils.GetData<AudioEffectScene>();
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    int32_t rawValue = provider.ConsumeIntegralInRange<int32_t>(SCENE_OTHERS, SCENE_COLLABORATIVE);
+    nodeInfoTest.effectInfo.effectScene = static_cast<AudioEffectScene>(rawValue);
     hpaeRenderEffectNode->UpdateAudioEffectChainInfo(nodeInfoTest);
-}
-
-void HpaeRenderEffectNodeReconfigOutputBufferFuzzTest()
-{
-    HpaeNodeInfo nodeInfo;
-    GetTestNodeInfo(nodeInfo);
-    std::shared_ptr<HpaeRenderEffectNode> hpaeRenderEffectNode = std::make_shared<HpaeRenderEffectNode>(nodeInfo);
-    if (hpaeRenderEffectNode == nullptr) {
-        return;
-    }
-
-    hpaeRenderEffectNode->ReconfigOutputBuffer();
 }
 
 void HpaeRenderEffectNodeGetExpectedInputChannelInfoFuzzTest()
@@ -497,9 +481,11 @@ void HpaeRenderEffectNodeGetExpectedInputChannelInfoFuzzTest()
         return;
     }
     AudioBasicFormat basicFormat;
-    basicFormat.format = g_fuzzUtils.GetData<AudioSampleFormat>();
-    basicFormat.rate = g_fuzzUtils.GetData<AudioSamplingRate>();
-
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    int32_t rawValue = provider.ConsumeIntegralInRange<int32_t>(SAMPLE_U8, SAMPLE_F32LE);
+    basicFormat.format = static_cast<AudioSampleFormat>(rawValue);
+    size_t rateIndex = provider.ConsumeIntegralInRange<size_t>(0, size(VALID_SAMPLING_RATES) - 1);
+    basicFormat.rate = VALID_SAMPLING_RATES[rateIndex];
     hpaeRenderEffectNode->GetExpectedInputChannelInfo(basicFormat);
 }
 
@@ -511,39 +497,46 @@ void HpaeRenderEffectNodeIsByPassEffectZeroVolumeFuzzTest()
     if (hpaeRenderEffectNode == nullptr) {
         return;
     }
-
-    hpaeRenderEffectNode->isDisplayEffectZeroVolume_ = g_fuzzUtils.GetData<bool>();
-    PcmBufferInfo pcmBufferInfo(MONO, DEFAULT_FRAME_LENGTH, SAMPLE_RATE_44100);
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    hpaeRenderEffectNode->isDisplayEffectZeroVolume_ = provider.ConsumeBool();
+    uint32_t ch = provider.ConsumeIntegralInRange<uint32_t>(1, CHANNEL_16);
+    uint32_t framelen = provider.ConsumeIntegralInRange<uint32_t>(1, DEFAULT_FRAME_LENGTH);
+    uint32_t rate = provider.ConsumeIntegralInRange<uint32_t>(1, SAMPLE_RATE_384000);
+    PcmBufferInfo pcmBufferInfo(ch, framelen, rate);
     HpaePcmBuffer hpaePcmBuffer(pcmBufferInfo);
     hpaeRenderEffectNode->IsByPassEffectZeroVolume(&hpaePcmBuffer);
 }
 
 void ConvertToFloatFuzzTest()
 {
-    AudioSampleFormat format = g_fuzzUtils.GetData<AudioSampleFormat>();
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    int32_t rawValue = provider.ConsumeIntegralInRange<int32_t>(SAMPLE_U8, SAMPLE_F32LE);
+    AudioSampleFormat format = static_cast<AudioSampleFormat>(rawValue);
     float dst[1] = {0};
     if (format == SAMPLE_U8) {
-        uint8_t src[1] = {g_fuzzUtils.GetData<uint8_t>()};
+        uint8_t src[1] = {provider.ConsumeIntegral<uint8_t>()};
         ConvertToFloat(format, 1, src, dst);
     } else if (format == SAMPLE_S16LE) {
-        int16_t src[1] = {g_fuzzUtils.GetData<int16_t>()};
+        int16_t src[1] = {provider.ConsumeIntegral<int16_t>()};
         ConvertToFloat(format, 1, src, dst);
     } else if (format == SAMPLE_S24LE) {
-        uint8_t src[4] = {g_fuzzUtils.GetData<uint8_t>()};
+        uint8_t src[4] = {provider.ConsumeIntegral<uint8_t>()};
         ConvertToFloat(format, 1, src, dst);
     } else if (format == SAMPLE_S32LE) {
-        int32_t src[1] = {g_fuzzUtils.GetData<int32_t>()};
+        int32_t src[1] = {provider.ConsumeIntegral<int32_t>()};
         ConvertToFloat(format, 1, src, dst);
     } else {
-        float src[1] = {g_fuzzUtils.GetData<float>()};
+        float src[1] = {provider.ConsumeFloatingPoint<float>()};
         ConvertToFloat(format, 1, src, dst);
     }
 }
 
 void ConvertFromFloatFuzzTest()
 {
-    AudioSampleFormat format = g_fuzzUtils.GetData<AudioSampleFormat>();
-    float src[1] = {g_fuzzUtils.GetData<float>()};
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    int32_t rawValue = provider.ConsumeIntegralInRange<int32_t>(SAMPLE_U8, SAMPLE_F32LE);
+    AudioSampleFormat format = static_cast<AudioSampleFormat>(rawValue);
+    float src[1] = {provider.ConsumeFloatingPoint<float>()};
     if (format == SAMPLE_U8) {
         uint8_t dst[1] = {0};
         ConvertFromFloat(format, 1, src, dst);
@@ -564,16 +557,18 @@ void ConvertFromFloatFuzzTest()
 
 void HpaePcmDumperDumpFuzzTest()
 {
-    std::string testFilePath = "/test/test.txt";
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    std::string testFilePath = provider.ConsumeRandomLengthString(MAX_BUNDLE_NAME_LENGTH);
     HpaePcmDumper dumper(testFilePath);
-    int8_t buffer[] = {0, g_fuzzUtils.GetData<int8_t>()};
+    int8_t buffer[] = {0, provider.ConsumeIntegral<int8_t>()};
     int32_t length = sizeof(buffer) / sizeof(buffer[0]);
     dumper.Dump(buffer, length);
 }
 
 void HpaePcmDumperCheckAndReopenHandleFuzzTest()
 {
-    std::string testFilePath = "/test/test.txt";
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    std::string testFilePath = provider.ConsumeRandomLengthString(MAX_BUNDLE_NAME_LENGTH);
     HpaePcmDumper dumper(testFilePath);
     dumper.CheckAndReopenHandle();
 }
@@ -581,8 +576,7 @@ void HpaePcmDumperCheckAndReopenHandleFuzzTest()
 vector<TestPtr> g_testPtrs = {
     HpaeMixerNodeSignalProcessFuzzTest,
     HpaeMixerNodeCheckUpdateInfoFuzzTest,
-    HpaeMixerNodeCheckUpdateInfoForDisConnectFuzzTest,
-    HpaeMixerNodeDrainProcessFuzzTest,
+    HpaeMixerNodeCheckUpdateInfoForDisConnectAndDrainProcessFuzzTest,
     HpaeNodeCommonTransStreamTypeToSceneTypeFuzzTest,
     HpaeNodeCommonTransNodeInfoForCollaborationFuzzTest,
     HpaeNodeCommonTransSourceTypeToSceneTypeFuzzTest,
@@ -593,24 +587,16 @@ vector<TestPtr> g_testPtrs = {
     HpaeNodeCommonAdjustMchSinkInfoFuzzTest,
     HpaeNodeCommonCheckSourceInfoIsDifferentFuzzTest,
     HpaeNodeCommonRecoverNodeInfoForCollaborationFuzzTest,
-    HpaeProcessClusterDoProcessFuzzTest,
-    HpaeProcessClusterGetConverterNodeCountFuzzTest,
-    HpaeProcessClusterConnectMixerNodeFuzzTest,
     HpaeProcessClusterCreateGainNodeFuzzTest,
     HpaeProcessClusterCreateConverterNodeFuzzTest,
     HpaeProcessClusterCreateLoudnessGainNodeFuzzTest,
     HpaeProcessClusterConnectFuzzTest,
-    HpaeProcessClusterDisConnectMixerNodeFuzzTest,
     HpaeProcessClusterGetNodeInputFormatInfoFuzzTest,
     HpaeProcessClusterAudioRendererStopFuzzTest,
     HpaeProcessClusterGetConverterNodeByIdFuzzTest,
-    HpaeProcessClusterSetupAudioLimiterFuzzTest,
-    HpaeRenderEffectNodeDoProcessFuzzTest,
     HpaeRenderEffectNodeSignalProcessFuzzTest,
-    HpaeRenderEffectNodeSplitCollaborativeDataFuzzTest,
     HpaeRenderEffectNodeAudioRendererStartFuzzTest,
     HpaeRenderEffectNodeUpdateAudioEffectChainInfoFuzzTest,
-    HpaeRenderEffectNodeReconfigOutputBufferFuzzTest,
     HpaeRenderEffectNodeGetExpectedInputChannelInfoFuzzTest,
     HpaeRenderEffectNodeIsByPassEffectZeroVolumeFuzzTest,
     ConvertToFloatFuzzTest,
