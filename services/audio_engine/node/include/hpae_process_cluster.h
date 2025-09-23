@@ -51,11 +51,9 @@ public:
     int32_t SetupAudioLimiter();
     int32_t SetLoudnessGain(uint32_t sessionId, float loudnessGain);
     void DisConnectMixerNode();
-    void DisConnectConverterNode();
     void InitEffectBuffer(const uint32_t sessionId);
 private:
     void ConnectMixerNode();
-    void ConnectConverterNode();
     void CreateGainNode(uint32_t sessionId, const HpaeNodeInfo &preNodeInfo);
     void CreateConverterNode(uint32_t sessionId, const HpaeNodeInfo &preNodeInfo);
     void CreateLoudnessGainNode(uint32_t sessionId, const HpaeNodeInfo &preNodeInfo);
