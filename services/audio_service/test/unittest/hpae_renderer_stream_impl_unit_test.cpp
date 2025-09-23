@@ -876,5 +876,26 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_035, TestSize.Level1)
 
     EXPECT_NE(unit->OnStreamData(info), SUCCESS); // onwritedata error
 }
+
+/**
+ * @tc.name  : Test Start with noWaitDataFlag_.
+ * @tc.type  : FUNC
+ * @tc.number: HpaeRenderer_036
+ * @tc.desc  : Test Start with noWaitDataFlag_.
+ */
+HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_036, TestSize.Level1)
+{
+    adapterManager = std::make_shared<HpaeAdapterManager>(DUP_PLAYBACK);
+    AudioProcessConfig processConfig = GetInnerCapConfig();
+    processConfig.streamInfo.customSampleRate = 8010;
+    std::string deviceName = "";
+    std::shared_ptr<IRendererStream> rendererStream = adapterManager->CreateRendererStream(processConfig, deviceName);
+    std::shared_ptr<HpaeRendererStreamImpl> rendererStreamImpl =
+        std::static_pointer_cast<HpaeRendererStreamImpl>(rendererStream);
+    EXPECT_NE(rendererStreamImpl, nullptr);
+    int32_t ret = rendererStreamImpl->Start();
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_FALSE(rendererStreamImpl->noWaitDataFlag_);
+}
 }
 }

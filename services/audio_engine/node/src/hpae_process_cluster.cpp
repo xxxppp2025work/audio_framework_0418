@@ -187,10 +187,10 @@ void HpaeProcessCluster::Connect(const std::shared_ptr<OutputNode<HpaePcmBuffer 
         preNodeInfo.customSampleRate == 0 ? preNodeInfo.samplingRate : preNodeInfo.customSampleRate,
         preNodeInfo.channels, preNodeInfo.nodeId, preNodeInfo.nodeName.c_str());
     
-    CreateConverterNode(sessionId, preNodeInfo);
-    CreateLoudnessGainNode(sessionId, preNodeInfo);
-    CreateGainNode(sessionId, preNodeInfo);
-    
+    // CreateConverterNode(sessionId, preNodeInfo);
+    // CreateLoudnessGainNode(sessionId, preNodeInfo);
+    // CreateGainNode(sessionId, preNodeInfo);
+    // only connect here, do not create
     ConnectMixerNode();
     mixerNode_->Connect(idGainMap_[sessionId]);
     idGainMap_[sessionId]->Connect(idLoudnessGainNodeMap_[sessionId]);
@@ -213,9 +213,10 @@ void HpaeProcessCluster::DisConnect(const std::shared_ptr<OutputNode<HpaePcmBuff
         idLoudnessGainNodeMap_[sessionId]->DisConnect(idConverterMap_[sessionId]);
         idGainMap_[sessionId]->DisConnect(idLoudnessGainNodeMap_[sessionId]);
         mixerNode_->DisConnect(idGainMap_[sessionId]);
-        idConverterMap_.erase(sessionId);
-        idLoudnessGainNodeMap_.erase(sessionId);
-        idGainMap_.erase(sessionId);
+        // do not erase here
+        // idConverterMap_.erase(sessionId);
+        // idLoudnessGainNodeMap_.erase(sessionId);
+        // idGainMap_.erase(sessionId);
         AUDIO_INFO_LOG("Exist converterNode preOutNum is %{public}zu", mixerNode_->GetPreOutNum());
     }
     if (mixerNode_->GetPreOutNum() == 0) {
@@ -231,6 +232,13 @@ void HpaeProcessCluster::DisConnectMixerNode()
         renderEffectNode_->InitEffectBufferFromDisConnect();
         AUDIO_INFO_LOG("DisConnect mixerNode_");
     }
+}
+
+void HpaeProcessCluster::DestroyNodes(uint32_t sessionId)
+{
+    idConverterMap_.erase(sessionId);
+    idLoudnessGainNodeMap_.erase(sessionId);
+    idGainMap_.erase(sessionId);
 }
 
 void HpaeProcessCluster::InitEffectBuffer(const uint32_t sessionId)
