@@ -91,7 +91,7 @@ bool AudioAdapterManager::Init()
     auto lret = audiovolumeParser->LoadConfig(streamVolumeInfos_);
     AudioVolumeUtils::GetInstance().LoadConfig();
     defaultVolumeTypeList_ = (VolumeUtils::IsPCVolumeEnable()) ? PC_VOLUME_TYPE_LIST : BASE_VOLUME_TYPE_LIST;
-    volumeDataMaintainer_.SetVolumeTypeList(defaultVolumeTypeList_);
+    volumeDataMaintainer_.SetVolumeList(defaultVolumeTypeList_);
     if (!lret) {
         AUDIO_INFO_LOG("Audio Volume Config Load Configuration successfully");
         useNonlinearAlgo_ = 1;
@@ -135,7 +135,7 @@ void AudioAdapterManager::InitBootAnimationVolume()
 {
     char currentVolumeValue[3] = {0};
     AudioVolumeType typeForBootAnimation = VolumeUtils::IsPCVolumeEnable() ? STREAM_SYSTEM : STREAM_RING;
-    int32_t bootAnimationVolume = volumeDataMaintainer_.GetStreamVolume(typeForBootAnimation);
+    int32_t bootAnimationVolume = GetStreamVolume(typeForBootAnimation);
     AUDIO_DEBUG_LOG("Init: Type[%{public}d],volume[%{public}d]", typeForBootAnimation, bootAnimationVolume);
     std::string defaultVolume = std::to_string(bootAnimationVolume);
     auto ret = GetParameter("persist.multimedia.audio.ringtonevolume", defaultVolume.c_str(),
@@ -144,7 +144,7 @@ void AudioAdapterManager::InitBootAnimationVolume()
         auto desc = audioActiveDevice_.GetDeviceForVolume(typeForBootAnimation);
         volumeDataMaintainer_.SaveVolumeToMap(desc, typeForBootAnimation, atoi(currentVolumeValue));
         AUDIO_INFO_LOG("Init: Get Type[%{public}d] volume to map volume [%{public}d]",
-            typeForBootAnimation, volumeDataMaintainer_.GetStreamVolume(desc, typeForBootAnimation));
+            typeForBootAnimation, GetStreamVolumeInternal(desc, typeForBootAnimation));
     } else {
         AUDIO_ERR_LOG("Init: Get volume parameter failed %{public}d", ret);
     }
@@ -214,7 +214,7 @@ void AudioAdapterManager::HandleKvData(bool isFirstBoot)
     auto iter = defaultVolumeTypeList_.begin();
     while (iter != defaultVolumeTypeList_.end()) {
         auto desc = audioActiveDevice_.GetDeviceForVolume(*iter);
-        int32_t volumeLevelTemp = volumeDataMaintainer_.GetStreamVolume(desc, *iter);
+        int32_t volumeLevelTemp = GetStreamVolumeInternal(desc, *iter);
         SaveSystemVolumeForSwitchDevice(desc, *iter, volumeLevelTemp);
         SetVolumeDb(*iter);
         iter++;
@@ -324,7 +324,7 @@ void AudioAdapterManager::SaveRingtoneVolumeToLocal(AudioVolumeType volumeType, 
     if ((volumeType == STREAM_RING && !VolumeUtils::IsPCVolumeEnable()) || (audioVolumeMap == STREAM_SYSTEM &&
         desc->deviceType_ == DEVICE_TYPE_SPEAKER)) {
         int32_t volumeLevel =
-            volumeDataMaintainer_.GetStreamVolume(desc, audioVolumeMap) * (GetStreamMute(desc, audioVolumeMap) ? 0 : 1);
+            GetStreamVolumeInternal(desc, audioVolumeMap) * (GetStreamMuteInternal(desc, audioVolumeMap) ? 0 : 1);
         int32_t ret = SetParameter("persist.multimedia.audio.ringtonevolume", std::to_string(volumeLevel).c_str());
         if (ret == 0) {
             AUDIO_INFO_LOG("Save ringtone volume for boot success %{public}d", volumeLevel);
@@ -511,7 +511,7 @@ int32_t AudioAdapterManager::SetSystemVolumeLevel(AudioStreamType streamType, in
 {
     Trace trace("KeyAction AudioAdapterManager::SetSystemVolumeLevel streamType:"
         + std::to_string(streamType) + ", volumeLevel:" + std::to_string(volumeLevel));
-    auto desc = audioActiveDevice_.GetDeviceDescriptor(streamType);
+    auto desc = audioActiveDevice_.GetDeviceForVolume(streamType);
     AUDIO_INFO_LOG("streamType: %{public}d, deviceType: %{public}d, volumeLevel:%{public}d",
         streamType, desc->deviceType_, volumeLevel);
     if (desc->volumeBehavior_.isVolumeControlDisabled) {
@@ -645,6 +645,7 @@ int32_t AudioAdapterManager::SetAppVolumeMutedDB(int32_t appUid, bool muted)
 
 int32_t AudioAdapterManager::SetVolumeDb(std::shared_ptr<AudioDeviceDescriptor> &device, AudioStreamType streamType)
 {
+    CHECK_AND_RETURN_RET_LOG(device != nullptr, ERR_INVALID_PARAM, "device is null");
     int32_t volumeLevel = GetStreamVolumeInternal(device, streamType)
         * (GetStreamMuteInternal(device, streamType) ? 0 : 1);
     // Save volume in local prop for bootanimation
@@ -699,13 +700,14 @@ void AudioAdapterManager::SetAppAudioVolume(int32_t appUid, float volumeDb)
 void AudioAdapterManager::SetAudioVolume(std::shared_ptr<AudioDeviceDescriptor> &device,
     AudioStreamType streamType, float volumeDb)
 {
+    CHECK_AND_RETURN_LOG(device != nullptr, "device is null");
     std::lock_guard<std::mutex> lock(audioVolumeMutex_);
     AudioStreamType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
     bool isMuted = GetStreamMuteInternal(device, volumeType);
     int32_t volumeLevel = GetStreamVolumeInternal(device, volumeType) * (isMuted ? 0 : 1);
     if (device->deviceType_ == DEVICE_TYPE_BLUETOOTH_A2DP && IsAbsVolumeScene() && volumeType == STREAM_MUSIC) {
         isMuted = IsAbsVolumeMute();
-        volumeLevel = volumeDataMaintainer_.GetStreamVolume(volumeType) * (isMuted ? 0 : 1);
+        volumeLevel = GetStreamVolumeInternal(device, volumeType) * (isMuted ? 0 : 1);
         volumeDb = isMuted ? 0.0f : 0.63957f; // 0.63957 = -4dB
     }
     auto audioVolume = AudioVolume::GetInstance();
@@ -819,7 +821,7 @@ int32_t AudioAdapterManager::GetSystemVolumeLevelNoMuteState(AudioStreamType str
 
 float AudioAdapterManager::GetSystemVolumeDb(AudioStreamType streamType)
 {
-    int32_t volumeLevel = volumeDataMaintainer_.GetStreamVolume(streamType);
+    int32_t volumeLevel = GetStreamVolume(streamType);
     return CalculateVolumeDb(volumeLevel);
 }
 
@@ -832,12 +834,8 @@ int32_t AudioAdapterManager::SetInnerStreamMute(AudioStreamType streamType, bool
     }
     // set stream mute status to mem.
     auto desc = audioActiveDevice_.GetDeviceForVolume(streamType);
-
-    SetStreamMuteInternal(desc, streamType, mute);
-
-    if (desc->deviceType_ == DEVICE_TYPE_NEARLINK) {
-        SetAbsVolumeMute(mute);
-    }
+    volumeDataMaintainer_.SaveMuteToMap(desc, streamType, mute);
+    SetAbsVolumeMuteNearlink(mute);
 
     int32_t volume = GetSystemVolumeLevel(streamType);
     VolumeEvent volumeEvent = VolumeEvent(streamType, volume, false);
@@ -845,7 +843,7 @@ int32_t AudioAdapterManager::SetInnerStreamMute(AudioStreamType streamType, bool
         audioPolicyServerHandler_->SendVolumeKeyEventCallback(volumeEvent);
     }
 
-    return SetVolumeDb(streamType);
+    return SetVolumeDb(desc, streamType);
 }
 
 int32_t AudioAdapterManager::IsHandleStreamMute(AudioStreamType streamType, bool mute, StreamUsage streamUsage)
@@ -902,7 +900,7 @@ bool AudioAdapterManager::GetAppMute(int32_t appUid)
 int32_t AudioAdapterManager::GetStreamVolume(AudioStreamType streamType)
 {
     auto desc = audioActiveDevice_.GetDeviceForVolume(streamType);
-    return volumeDataMaintainer_.GetStreamVolume(desc, streamType);
+    return GetStreamVolumeInternal(desc, streamType);
 }
 
 int32_t AudioAdapterManager::GetStreamVolumeInternal(std::shared_ptr<AudioDeviceDescriptor> &device,
@@ -924,20 +922,22 @@ bool AudioAdapterManager::GetStreamMuteInternal(std::shared_ptr<AudioDeviceDescr
     AudioStreamType streamType)
 {
     if (AudioZoneService::GetInstance().CheckDeviceInAudioZone(device)) {
-        return volumeDataExtMaintainer_[device->GetKey()]->GetStreamMute(device, streamType);
+        return volumeDataExtMaintainer_[device->GetKey()]->LoadMuteFromMap(device, streamType);
     }
-    return volumeDataMaintainer_.GetStreamMute(device, streamType);
+    return volumeDataMaintainer_.LoadMuteFromMap(device, streamType);
 }
 
 int32_t AudioAdapterManager::SetStreamMute(AudioStreamType streamType, bool mute, StreamUsage streamUsage,
     const DeviceType &deviceType, std::string networkId)
 {
-    return SetStreamMuteInternal(streamType, mute, streamUsage, deviceType, networkId);
+    auto desc = audioConnectedDevice_.GetDeviceByDeviceType(deviceType, networkId);
+    return SetStreamMuteInternal(desc, streamType, mute, streamUsage);
 }
 
 int32_t AudioAdapterManager::SetStreamMuteInternal(std::shared_ptr<AudioDeviceDescriptor> &device,
     AudioStreamType streamType, bool mute, StreamUsage streamUsage)
 {
+    CHECK_AND_RETURN_RET_LOG(device != nullptr, ERR_INVALID_PARAM, "device is null");
     if (Util::IsDualToneStreamType(streamType) && device->deviceType_ != DEVICE_TYPE_SPEAKER &&
         GetRingerMode() != RINGER_MODE_NORMAL && mute && Util::IsRingerOrAlarmerStreamUsage(streamUsage)) {
         AUDIO_INFO_LOG("Dual tone stream type %{public}d, current active device:[%{public}d] is no speaker, dont mute",
@@ -948,8 +948,8 @@ int32_t AudioAdapterManager::SetStreamMuteInternal(std::shared_ptr<AudioDeviceDe
         volumeDataExtMaintainer_[device->GetKey()]->SaveMuteToMap(device, streamType, mute);
         volumeDataExtMaintainer_[device->GetKey()]->SaveMuteToDb(device, streamType, mute);
     } else {
-        volumeDataMaintainer_->SaveMuteToMap(device, streamType, mute);
-        volumeDataMaintainer_->SaveMuteToDb(device, streamType, mute);
+        volumeDataMaintainer_.SaveMuteToMap(device, streamType, mute);
+        volumeDataMaintainer_.SaveMuteToDb(device, streamType, mute);
     }
     return SetVolumeDb(device, streamType);
 }
@@ -1093,9 +1093,9 @@ void AudioAdapterManager::AdjustBluetoothVoiceAssistantVolume(std::shared_ptr<Au
     }
 
     if (device->deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO && isA2dpSwitchToSco) {
-        if (!volumeDataMaintainer_.LoadVolumeFromDb(device->deviceType_, STREAM_VOICE_ASSISTANT)) {
+        if (!volumeDataMaintainer_.LoadVolumeFromDb(device, STREAM_VOICE_ASSISTANT)) {
             AUDIO_ERR_LOG("sco voice assistant volume does not exist, use default.");
-            volumeDataMaintainer_.SaveVolumeToMap(device->deviceType_, STREAM_VOICE_ASSISTANT, DEFAULT_VOLUME_LEVEL);
+            volumeDataMaintainer_.SaveVolumeToMap(device, STREAM_VOICE_ASSISTANT, DEFAULT_VOLUME_LEVEL);
         } else {
             AUDIO_INFO_LOG("sco ok");
         }
@@ -1152,12 +1152,13 @@ void AudioAdapterManager::UpdateVolumeForStreams()
         AUDIO_WARNING_LOG("Os account is not ready, skip visiting datashare.");
     }
 
+    auto descs = audioActiveDevice_.GetActiveOutputDevices();
     for (auto &desc : descs) {
         AdjustBluetoothVoiceAssistantVolume(desc, isScoActive && isA2DPPreActive_);
     }
     isA2DPPreActive_ = audioActiveDevice_.IsDeviceInActiveOutputDevices(DEVICE_TYPE_BLUETOOTH_A2DP, false);
 
-    auto streamDescs = AudioPipeManager::GetInstance().GetAllOutputStreamDescs();
+    auto streamDescs = AudioPipeManager::GetPipeManager()->GetAllOutputStreamDescs();
     for (auto &streamDesc : streamDescs) {
         AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamUsage(streamDesc->rendererInfo_.streamUsage);
         for (auto &desc : streamDesc->newDeviceDescs_) {
@@ -2101,6 +2102,7 @@ void AudioAdapterManager::UpdateUsbSafeVolume(std::shared_ptr<AudioDeviceDescrip
 
 void AudioAdapterManager::UpdateSafeVolumeInner(std::shared_ptr<AudioDeviceDescriptor> &device)
 {
+    CHECK_AND_RETURN_LOG(device != nullptr, "device is null");
     switch (device->deviceType_) {
         case DEVICE_TYPE_WIRED_HEADSET:
         case DEVICE_TYPE_WIRED_HEADPHONES:
@@ -2259,14 +2261,9 @@ void  AudioAdapterManager::CheckAndDealMuteStatus(const DeviceType &deviceType, 
             SetStreamMuteInternal(desc, streamType, muteStateForStreamRing);
         }
         volumeDataMaintainer_.SaveMuteToDb(desc, streamType, muteStateForStreamRing);
-    } else if (volumeDataMaintainer_.LoadMuteFromMap(deviceType, streamType) != SUCCESS) {
-        if (desc->deviceType_ == deviceType) {
-            SetStreamMuteInternal(desc, streamType, false);
-        }
-        volumeDataMaintainer_.SaveMuteToDb(desc, streamType, false);
     }
     int32_t volumeLevel = volumeDataMaintainer_.LoadVolumeFromDb(desc, streamType);
-    SaveSystemVolumeForSwitchDevice(desc, streamType, volumeLevelTemp);
+    SaveSystemVolumeForSwitchDevice(desc, streamType, volumeLevel);
     SetVolumeDb(desc, streamType);
 }
 
@@ -2867,11 +2864,10 @@ void AudioAdapterManager::SetAbsVolumeMuteNearlink(bool mute)
 {
     AUDIO_INFO_LOG("SetAbsVolumeMuteNearlink: %{public}d", mute);
     isAbsVolumeMuteNearlink_ = mute;
-    if (currentActiveDevice_.deviceType_ == DEVICE_TYPE_NEARLINK) {
-        SetVolumeDb(STREAM_MUSIC);
-    } else {
-        AUDIO_INFO_LOG("The currentActiveDevice is not nearlink device");
-    }
+    CHECK_AND_RETURN_LOG(audioActiveDevice_.IsDeviceInActiveOutputDevices(DEVICE_TYPE_NEARLINK, false),
+        "The currentActiveDevice is not nearlink device");
+    auto desc = audioConnectedDevice_.GetDeviceByDeviceType(DEVICE_TYPE_NEARLINK);
+    SetVolumeDb(desc, STREAM_MUSIC);
 }
 
 void AudioAdapterManager::NotifyAccountsChanged(const int &id)
@@ -2982,8 +2978,9 @@ void AudioAdapterManager::UpdateVolumeForLowLatency()
     Trace trace("AudioAdapterManager::UpdateVolumeForLowLatency");
     // update volumes for low latency streams when loading volumes from the database.
     Volume vol = {false, 1.0f, 0};
+    auto descs = audioActiveDevice_.GetActiveOutputDevices();
     for (auto iter = VOLUME_TYPE_LIST.begin(); iter != VOLUME_TYPE_LIST.end(); iter++) {
-        for (auto &desc : audioActiveDevice_.GetActiveOutputDevices()) {
+        for (auto &desc : descs) {
             vol.isMute = GetStreamMuteInternal(desc, *iter);
             vol.volumeInt = static_cast<uint32_t>(GetSystemVolumeLevelNoMuteState(*iter));
             vol.volumeFloat = GetSystemVolumeInDb(*iter, (vol.isMute ? 0 : vol.volumeInt), desc.deviceType_);
