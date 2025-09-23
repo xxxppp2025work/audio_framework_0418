@@ -500,7 +500,7 @@ HWTEST_F(AudioAdapterManagerUnitTest, SetInnerStreamMute_002, TestSize.Level4)
     audioAdapterManager->SetInnerStreamMute(streamType, mute, streamUsage);
     EXPECT_EQ(audioAdapterManager->GetStreamMute(streamType), mute);
     audioAdapterManager->SetInnerStreamMute(streamType, !mute, streamUsage);
-    EXPECT_EQ(audioAdapterManager->GetStreamMute(streamType), mute);
+    EXPECT_EQ(audioAdapterManager->GetStreamMute(streamType), !mute);
 }
 
 /**
