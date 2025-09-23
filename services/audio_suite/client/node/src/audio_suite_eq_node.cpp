@@ -12,6 +12,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#ifndef LOG_TAG
+#define LOG_TAG "AudioSuiteEqNode"
+#endif
 
 #include <vector>
 #include <memory>
@@ -22,7 +25,6 @@
 namespace OHOS {
 namespace AudioStandard {
 namespace AudioSuite {
-static constexpr uint32_t RESAMPLE_QUALITY = 5;
 AudioSuiteEqNode::AudioSuiteEqNode()
     : AudioSuiteProcessNode(
           NODE_TYPE_EQUALIZER, AudioFormat{{CH_LAYOUT_STEREO, ALGO_CHANNEL_NUM}, SAMPLE_S16LE, SAMPLE_RATE_48000}),
@@ -39,11 +41,15 @@ AudioSuiteEqNode::~AudioSuiteEqNode()
 int32_t AudioSuiteEqNode::Init()
 {
     if (IsEqNodeInit()) {
-        AUDIO_INFO_LOG("AudioSuiteEqNode::Init failed, already inited");
+        AUDIO_ERR_LOG("AudioSuiteEqNode::Init failed, already inited");
         return ERROR;
     }
+    outSampleRate = SAMPLE_RATE_48000;
     eqAlgoInterfaceImpl_ = std::make_shared<AudioSuiteEqAlgoInterfaceImpl>();
-    eqAlgoInterfaceImpl_->Init();
+    int ret = eqAlgoInterfaceImpl_->Init();
+    if (ret != 0) {
+        AUDIO_ERR_LOG("eqAlgoInterfaceImpl Init failed");
+    }
     isEqNodeInit_ = true;
     AUDIO_INFO_LOG("AudioSuiteEqNode::Init end");
     return SUCCESS;
@@ -82,25 +88,17 @@ bool AudioSuiteEqNode::Reset()
 int32_t AudioSuiteEqNode::preProcess(AudioSuitePcmBuffer *inputPcmBuffer)
 {
     uint32_t inChannelCount = inputPcmBuffer->GetChannelCount();
-    uint32_t outChannelCount = 2;
     uint32_t inSampleRate = inputPcmBuffer->GetSampleRate();
-    uint32_t outSampleRate = SAMPLE_RATE_48000;
-    AUDIO_INFO_LOG("AudioSuiteEqNode::preProcess, inChannel");
 
     int32_t ret;
-    if (inChannelCount == outChannelCount && inSampleRate == outSampleRate) {
+    if (inChannelCount == ALGO_CHANNEL_NUM && inSampleRate == outSampleRate) {
         ret = CopyBuffer(inputPcmBuffer, &outPcmBuffer_);
-    } else if (inChannelCount == outChannelCount) {
+    } else if (inChannelCount == ALGO_CHANNEL_NUM) {
         ret = DoResample(inputPcmBuffer, &outPcmBuffer_);
-    } else if (inSampleRate == outSampleRate) {
-        ret = DoChannelConvert(inputPcmBuffer, &outPcmBuffer_);
     } else {
-        AudioSuitePcmBuffer channelConvertPcmBuffer(inputPcmBuffer->GetSampleRate(), outChannelCount, CH_LAYOUT_STEREO);
-        ret = DoChannelConvert(inputPcmBuffer, &outPcmBuffer_);
-        CHECK_AND_RETURN_RET(ret == SUCCESS, ret);
-        ret = DoResample(&channelConvertPcmBuffer, &outPcmBuffer_);
+        AUDIO_ERR_LOG("Don't support channel convert now");
+        return ERROR;
     }
-
     CHECK_AND_RETURN_RET(ret == SUCCESS, ret);
     return SUCCESS;
 }
@@ -113,26 +111,6 @@ int32_t AudioSuiteEqNode::CopyBuffer(AudioSuitePcmBuffer *inputPcmBuffer, AudioS
     uint32_t outFrameSize = (*outputPcmBuffer).GetFrameLen() * sizeof(float);
     int32_t ret = memcpy_s(outputData, outFrameSize, inputData, inFrameSize);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "CopyBuffer failed.");
-    return SUCCESS;
-}
-
-int32_t AudioSuiteEqNode::DoChannelConvert(AudioSuitePcmBuffer *inputPcmBuffer, AudioSuitePcmBuffer *outputPcmBuffer)
-{
-    AudioChannelInfo inChannelInfo = {(*inputPcmBuffer).GetChannelLayout(), (*inputPcmBuffer).GetChannelCount()};
-    AudioChannelInfo outChannelInfo = {CH_LAYOUT_STEREO, 2};
-    SetChannelConvertProcessParam(inChannelInfo, outChannelInfo, SAMPLE_F32LE, true);
-
-    uint32_t framesize = (*inputPcmBuffer).GetFrameLen() / (*inputPcmBuffer).GetChannelCount();
-    float *inputData = (*inputPcmBuffer).GetPcmDataBuffer();
-    uint32_t inLen = (*inputPcmBuffer).GetFrameLen() / (*inputPcmBuffer).GetChannelCount();
-    float *outputData = (*outputPcmBuffer).GetPcmDataBuffer();
-    uint32_t outLen = (*outputPcmBuffer).GetFrameLen() / (*outputPcmBuffer).GetChannelCount();
-    AUDIO_INFO_LOG("AudioSuiteEqNode::DoChannelConvert, framesize:%{public}u, inlen:%{public}u, outLen:%{public}u",
-        framesize,
-        inLen,
-        outLen);
-    int ret = ChannelConvertProcess(framesize, inputData, inLen, outputData, outLen);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Eqnode ChannnelConvert failed with error code %{public}d", ret);
     return SUCCESS;
 }
 
@@ -154,21 +132,21 @@ int32_t AudioSuiteEqNode::DoResample(AudioSuitePcmBuffer *inputPcmBuffer, AudioS
     uint32_t outFrameSize = (*outputPcmBuffer).GetFrameLen() / channelCount;
     ret = DoResampleProcess(inputData, inFrameSize, outputData, outFrameSize);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "DoResampleProcess failed with error code %{public}d", ret);
-    AUDIO_INFO_LOG("AudioSuiteEqNode::DoReample finished");
+    AUDIO_DEBUG_LOG("AudioSuiteEqNode::DoReample finished");
     return SUCCESS;
 }
 
 AudioSuitePcmBuffer *AudioSuiteEqNode::SignalProcess(const std::vector<AudioSuitePcmBuffer *> &inputs)
 {
     if (inputs.empty()) {
-        AUDIO_INFO_LOG("AudioSuiteEqNode SignalProcess inputs is empty");
+        AUDIO_ERR_LOG("AudioSuiteEqNode SignalProcess inputs is empty");
         return nullptr;
     } else {
-        AUDIO_INFO_LOG("AudioSuiteEqNode SignalProcess inputs frameLen:%{public}d", inputs[0]->GetFrameLen());
+        AUDIO_DEBUG_LOG("AudioSuiteEqNode SignalProcess inputs frameLen:%{public}d", inputs[0]->GetFrameLen());
     }
 
-    std::vector<uint8_t> eqInputDataBuffer(inputs[0]->GetFrameLen() * ALGO_CHANNEL_NUM);
-    std::vector<uint8_t> eqOutputDataBuffer(inputs[0]->GetFrameLen() * ALGO_CHANNEL_NUM);
+    eqInputDataBuffer.resize(inputs[0]->GetFrameLen() * ALGO_BYTE_NUM);
+    eqOutputDataBuffer.resize(inputs[0]->GetFrameLen() * ALGO_BYTE_NUM);
     int32_t ret = preProcess(inputs[0]);
     if (ret != SUCCESS) {
         AUDIO_ERR_LOG("AudioSuiteEqNode SignalProcess preProCess failed");
@@ -183,15 +161,17 @@ AudioSuitePcmBuffer *AudioSuiteEqNode::SignalProcess(const std::vector<AudioSuit
     tmpin.resize(1);
     tmpout.resize(1);
     uint8_t *inputPointer = eqInputDataBuffer.data();
-    uint8_t *outputPointer = eqInputDataBuffer.data();
+    uint8_t *outputPointer = eqOutputDataBuffer.data();
 
     tmpin[0] = inputPointer;
     tmpout[0] = outputPointer;
-
-    eqAlgoInterfaceImpl_->Apply(tmpin, tmpout);
-    AudioSuiteProcessNode::ConvertToFloat(
+    ret = eqAlgoInterfaceImpl_->Apply(tmpin, tmpout);
+    if (ret != SUCCESS) {
+        AUDIO_ERR_LOG("AudioSuiteEqNode SignalProcess preProCess failed");
+        return &outPcmBuffer_;
+    }
+    ConvertToFloat(
         SAMPLE_S16LE, outPcmBuffer_.GetFrameLen(), eqOutputDataBuffer.data(), outPcmBuffer_.GetPcmDataBuffer());
-
     return &outPcmBuffer_;
 }
 
@@ -225,7 +205,7 @@ bool AudioSuiteEqNode::SetEqMode(EqualizerMode type)
             break;
         case POP_MODE:
             eqValue = EQUALIZER_POP_VALUE;
-            AUDIO_INFO_LOG("Set EqMode to");
+            AUDIO_INFO_LOG("Set EqMode to POP");
             break;
         case RB_MODE:
             eqValue = EQUALIZER_RB_VALUE;
@@ -235,6 +215,9 @@ bool AudioSuiteEqNode::SetEqMode(EqualizerMode type)
             eqValue = EQUALIZER_ROCK_VALUE;
             AUDIO_INFO_LOG("Set EqMode to ROCK");
             break;
+        default:
+            AUDIO_ERR_LOG("Unknow EqMode");
+            return false;
     }
     return true;
 }
@@ -264,7 +247,7 @@ EqualizerMode StringToEqualizerMode(const std::string &modStr)
 int32_t AudioSuiteEqNode::SetOptions(std::string name, std::string value)
 {
     AUDIO_INFO_LOG("AudioSuiteEqNode::SetOptions Enter");
-    if (name == "AudioEqualizerFrequencyBandgains") {
+    if (name == "AudioEqualizerFrequencyBandGains") {
         eqAlgoInterfaceImpl_->SetParameter(value, value);
         AUDIO_INFO_LOG("SetOptions SUCCESS");
         return SUCCESS;
@@ -276,7 +259,7 @@ int32_t AudioSuiteEqNode::SetOptions(std::string name, std::string value)
         AUDIO_INFO_LOG("SetOptions SUCCESS");
         return SUCCESS;
     } else {
-        AUDIO_ERR_LOG("SetOptions UNKNOW TYPE");
+        AUDIO_ERR_LOG("SetOptions Unknow Type %{public}s", name.c_str());
         return ERROR;
     }
 }
