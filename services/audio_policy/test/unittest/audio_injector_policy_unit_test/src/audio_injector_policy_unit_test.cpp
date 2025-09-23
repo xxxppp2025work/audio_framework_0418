@@ -181,5 +181,34 @@ HWTEST_F(AudioInjectorPolicyUnitTest, SetInjectorStreamsMute_002, TestSize.Level
     audioInjectorPolicy.rendererStreamMap_.clear();
     audioInjectorPolicy.SetInjectorStreamsMute(true);
 }
+
+/**
+ * @tc.name: IsContainRestoreVoip_001
+ * @tc.desc: Test IsContainRestoreVoip
+ * @tc.type: FUNC
+ * @tc.require: #I5Y4MZ
+ */
+HWTEST_F(AudioInjectorPolicyUnitTest, IsContainRestoreVoip_001, TestSize.Level1)
+{
+    auto &audioInjectorPolicy = AudioInjectorPolicy::GetInstance();
+    audioInjectorPolicy.restoreVoipIdSet_.clear();
+    bool ret = audioInjectorPolicy.IsContainRestoreVoip();
+    EXPECT_EQ(false, ret);
+}
+
+/**
+ * @tc.name: IsContainRestoreVoip_002
+ * @tc.desc: Test IsContainRestoreVoip
+ * @tc.type: FUNC
+ * @tc.require: #I5Y4MZ
+ */
+HWTEST_F(AudioInjectorPolicyUnitTest, IsContainRestoreVoip_002, TestSize.Level1)
+{
+    auto &audioInjectorPolicy = AudioInjectorPolicy::GetInstance();
+    audioInjectorPolicy.restoreVoipIdSet_.clear();
+    audioInjectorPolicy.restoreVoipIdSet_.insert(12345);
+    bool ret = audioInjectorPolicy.IsContainRestoreVoip();
+    EXPECT_EQ(true, ret);
+}
 } // namespace AudioStandard
 } // namespace OHOS

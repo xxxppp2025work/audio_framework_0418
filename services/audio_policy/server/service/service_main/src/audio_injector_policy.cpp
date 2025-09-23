@@ -33,7 +33,7 @@ int32_t AudioInjectorPolicy::Init()
 {
     std::lock_guard<std::shared_mutex> lock(injectLock_);
     if (!isOpened_) {
-        AUDIO_INFO_LOG("first time to open port");
+        AUDIO_INFO_LOG("first time to open port!!!");
         AudioModuleInfo moduleInfo = {};
         moduleInfo.lib = "libmodule-hdi-sink.z.so";
         std::string name = VIRTUAL_INJECTOR;
