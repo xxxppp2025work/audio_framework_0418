@@ -867,9 +867,9 @@ HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_040, TestSize.Level4)
     std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
     ecManager->isEcFeatureEnable_ = true;
     ecManager->UpdatePrimaryMicModuleInfo(pipeInfo, sourceType);
-    EXPECT_EQ(ecManager.primaryMicModuleInfo_.channels, "");
-    EXPECT_EQ(ecManager.primaryMicModuleInfo_.rate, "");
-    EXPECT_EQ(ecManager.primaryMicModuleInfo_.format, "");
+    EXPECT_EQ(ecManager->primaryMicModuleInfo_.channels, "");
+    EXPECT_EQ(ecManager->primaryMicModuleInfo_.rate, "");
+    EXPECT_EQ(ecManager->primaryMicModuleInfo_.format, "");
 }
 } // namespace AudioStandard
 } // namespace OHOS
