@@ -50,6 +50,10 @@ ohos_fuzztest("AudioAdapterManagerFuzzTest") {
   ]
 
   defines = []
+
+  if (bluetooth_part_enable == true) {
+    external_deps += [ "bluetooth:btframework" ]
+  }
 }
 
 group("fuzztest") {
