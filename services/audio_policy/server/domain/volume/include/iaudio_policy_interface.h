@@ -154,7 +154,7 @@ public:
 
     virtual bool IsAbsVolumeScene() const = 0;
 
-    virtual void SetAbsVolumeMute(std::shared_ptr<AudioDeviceDescriptor> &device, bool mute) = 0;
+    virtual void SetAbsVolumeMute(bool mute) = 0;
 
     virtual void SetAbsVolumeMuteNearlink(bool mute) = 0;
 
