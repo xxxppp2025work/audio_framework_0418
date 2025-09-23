@@ -860,7 +860,7 @@ std::string VolumeDataMaintainer::GetMuteKey(std::shared_ptr<AudioDeviceDescript
     return GetMuteKeyForDataShare(device->deviceType, streamType, device->networkId);
 }
 
-void VolumeDataMaintainer::SetVoluemList(std::vector<AudioStreamType> volumeList)
+void VolumeDataMaintainer::SetVolumeList(std::vector<AudioStreamType> volumeList)
 {
     volumeList_ = volumeList;
 }
@@ -883,7 +883,7 @@ void VolumeDataMaintainer::LoadDeviceVolumeMapFromDb(std::shared_ptr<AudioDevice
     AUDIO_INFO_LOG("LoadDeviceVolumeMapFromDb device %{public}s", device->GetName().c_str());
     std::vector<IntValueInfo> infos;
     std::vector<AudioStreamType> volumeList = volumeList_;
-    if (AudioVolumeUtils::GetInstance().IsDistributedDevice(desc)) {
+    if (AudioVolumeUtils::GetInstance().IsDistributedDevice(device)) {
         volumeList = DISTRIBUTED_VOLUME_TYPE_LIST;
     }
     for (auto stream : volumeList) {
@@ -897,8 +897,8 @@ void VolumeDataMaintainer::LoadDeviceVolumeMapFromDb(std::shared_ptr<AudioDevice
     }
 
     bool readDb = false;
-    if (AudioVolumeUtils::GetInstance().IsDistributedDevice(desc)) {
-        if (desc->volumeBehavior_.isReady && desc->volumeBehavior_.databaseVolumeName != "") {
+    if (AudioVolumeUtils::GetInstance().IsDistributedDevice(device)) {
+        if (device->volumeBehavior_.isReady && device->volumeBehavior_.databaseVolumeName != "") {
             readDb = true;
         }
     } else {
@@ -918,11 +918,11 @@ int32_t VolumeDataMaintainer::SaveVolumeToDb(std::shared_ptr<AudioDeviceDescript
     AudioStreamType streamType, int32_t volumeLevel)
 {
     AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
-    if (AudioVolumeUtils::GetInstance().IsDistributedDevice(desc)) {
-        if (!desc->volumeBehavior_.isReady) {
+    if (AudioVolumeUtils::GetInstance().IsDistributedDevice(device)) {
+        if (!device->volumeBehavior_.isReady) {
             return SUCCESS;
         }
-        if (desc->volumeBehavior_.databaseVolumeName == "") {
+        if (device->volumeBehavior_.databaseVolumeName == "") {
             return SUCCESS;
         }
     }
@@ -938,7 +938,7 @@ int32_t VolumeDataMaintainer::SaveVolumeToDb(std::shared_ptr<AudioDeviceDescript
     {
         std::lock_guard<ffrt::mutex> lock(volumeForDbMutex_);
         AudioSettingProvider& audioSettingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
-        ErrCode ret = audioSettingProvicer.PutIntValue(volumeKey, volumeLevel, "system");
+        ErrCode ret = audioSettingProvider.PutIntValue(volumeKey, volumeLevel, "system");
         if (ret != SUCCESS) {
             WriteVolumeDbAccessExceptionEvent(static_cast<int32_t>(
                 VolumeDbAccessExceptionFuncId::SAVE_VOLUME_INTERNAL_B), static_cast<int32_t>(ret));
@@ -975,9 +975,9 @@ int32_t VolumeDataMaintainer::LoadVolumeFromMap(std::shared_ptr<AudioDeviceDescr
         AUDIO_INFO_LOG("replace stream all to music");
         volumeType = STREAM_MUSIC;
     }
-    CHECK_AND_RETURN_RET_LOG(volumeLevelMap_.contains(device_>GetName()), defaultVolume,
+    CHECK_AND_RETURN_RET_LOG(volumeLevelMap_.contains(device->GetName()), defaultVolume,
         "device %{public}s not in map", device->GetName().c_str());
-    CHECK_AND_RETURN_RET_LOG(volumeLevelMap_[device_>GetName()].contains(volumeType), defaultVolume,
+    CHECK_AND_RETURN_RET_LOG(volumeLevelMap_[device->GetName()].contains(volumeType), defaultVolume,
         "device %{public}s stream %{public}d not in map", device->GetName().c_str(), volumeType);
     AUDIO_INFO_LOG("[device %{public}s, streamType %{public}d] volumeLevel %{public}d",
         device->GetName().c_str(), volumeType, volumeLevelMap_[device->GetName()][volumeType]);
