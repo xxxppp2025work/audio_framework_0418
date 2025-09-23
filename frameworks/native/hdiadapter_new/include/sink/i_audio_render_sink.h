@@ -71,6 +71,7 @@ public:
     virtual void SetAudioMonoState(bool audioMono) = 0;
     virtual void SetAudioBalanceValue(float audioBalance) = 0;
     virtual int32_t SetSinkMuteForSwitchDevice(bool mute) SUCCESS_RET
+    virtual int32_t SetDeviceConnectedFlag(bool flag) NOT_SUPPORT_RET
     virtual void SetSpeed(float speed) {}
 
     virtual int32_t SetAudioScene(AudioScene audioScene, bool scoExcludeFlag = false) = 0;
@@ -121,8 +122,6 @@ public:
      */
     virtual int32_t GetHdiRenderId(HpaeSplitStreamType splitStreamType) NOT_SUPPORT_RET;
 
-    // primary extend function
-    virtual int32_t SetDeviceConnectedFlag(bool flag) NOT_SUPPORT_RET
     // for a2dp_offload connection state
     virtual int32_t UpdatePrimaryConnectionState(uint32_t operation) NOT_SUPPORT_RET;
 
