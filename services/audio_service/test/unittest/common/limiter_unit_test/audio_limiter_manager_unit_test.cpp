@@ -114,7 +114,7 @@ HWTEST_F(AudioLimiterManagerUnitTest, SetLimiterConfig_002, TestSize.Level1)
     int32_t ret = limiterManager->CreateLimiter(sinkIndex);
     EXPECT_EQ(ret, SUCCESS);
     ret = limiterManager->SetLimiterConfig(sinkIndex, TEST_MAX_REQUEST, SAMPLE_F32LE, SAMPLE_RATE_48000, MONO);
-    EXPECT_EQ(ret, ERROR);
+    EXPECT_EQ(ret, ERR_INVALID_PARAM);
 }
 
 /**
