@@ -1076,6 +1076,14 @@ int32_t AudioCoreService::UpdateTracker(AudioMode &mode, AudioStreamChangeInfo &
 
     UpdateTracker(mode, streamChangeInfo, rendererState);
 
+    const auto &rendererInfo = streamChangeInfo.audioRendererChangeInfo.rendererInfo;
+    std::shared_ptr<AudioDeviceDescriptor> devDesc =
+        std::make_shared<AudioDeviceDescriptor>(audioActiveDevice_.GetCurrentOutputDevice());
+    if (rendererState == RENDERER_NEW && devDesc->deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO
+        && rendererInfo.streamUsage == STREAM_USAGE_MEDIA) {
+        WriteScoStateFaultEvent(devDesc);
+    }
+
     if (audioA2dpOffloadManager_) {
         audioA2dpOffloadManager_->UpdateA2dpOffloadFlagForAllStream(audioActiveDevice_.GetCurrentOutputDeviceType());
     }
@@ -1088,6 +1096,29 @@ int32_t AudioCoreService::UpdateTracker(AudioMode &mode, AudioStreamChangeInfo &
             streamChangeInfo.audioRendererChangeInfo.rendererState);
     }
     return ret;
+}
+
+void AudioCoreService::WriteScoStateFaultEvent(const std::shared_ptr<AudioDeviceDescriptor> &devDesc)
+{
+#ifdef BLUETOOTH_ENABLE
+    AUDIO_INFO_LOG("Current scene: %{public}d, current sco type: %{public}d",
+        audioSceneManager_.GetAudioScene(), Bluetooth::AudioHfpManager::GetScoCategory());
+    CHECK_AND_RETURN_LOG(devDesc != nullptr, "dev desc is null");
+    AUDIO_INFO_LOG("Current device type: %{public}d, dm device type: %{public}d",
+        devDesc->deviceType_, devDesc->dmDeviceType_);
+    CHECK_AND_RETURN_LOG(pipeManager_ != nullptr, "pipe manager is null");
+    std::vector<std::shared_ptr<AudioStreamDescriptor>> outputStreamDescs = pipeManager_->GetAllOutputStreamDescs();
+    std::string eventString = "";
+    for (auto &desc : outputStreamDescs) {
+        CHECK_AND_RETURN_LOG(desc != nullptr, "stream desc is null");
+        if (desc->streamStatus_ == STREAM_STATUS_STARTED || desc->audioFlag_ == AUDIO_OUTPUT_FLAG_VOIP)
+        eventString += " stream session id: " + std::to_string(desc->sessionId_)
+            + " stream status: " + std::to_string(desc->streamStatus_)
+            + " stream usage: " + std::to_string(desc->rendererInfo_.streamUsage)
+            + " bundle name: " + AudioBundleManager::GetBundleNameFromUid(desc->appInfo_.appUid);
+    }
+    AUDIO_INFO_LOG("Current output stream: %{public}s", eventString.c_str());
+#endif
 }
 
 void AudioCoreService::RegisteredTrackerClientDied(pid_t uid, pid_t pid)
