@@ -246,7 +246,7 @@ private:
     bool GetFinalOffloadAllowed(bool originalAllowed);
     void SetReleaseFlagWithLock(bool releaseFlag);
     void SetReleaseFlagNoLock(bool releaseFlag);
-    bool IsRestoreOrStopNeeded();
+    bool IsRestoreOrStopNeeded(std::string &callingFunc);
     void SetInSwitchingFlag(bool inSwitchingFlag);
 
     std::shared_ptr<AudioInterruptCallback> audioInterruptCallback_ = nullptr;

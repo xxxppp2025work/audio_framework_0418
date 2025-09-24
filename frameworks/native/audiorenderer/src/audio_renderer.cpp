@@ -60,6 +60,7 @@ static constexpr uint32_t BLOCK_INTERRUPT_OVERTIMES_IN_MS = 3000; // 3s
 static constexpr float MIN_LOUDNESS_GAIN = -90.0;
 static constexpr float MAX_LOUDNESS_GAIN = 24.0;
 static constexpr int32_t UID_MEDIA = 1013;
+const std::string START_FUNC_NAME = "Start";
 
 static const std::map<AudioStreamType, StreamUsage> STREAM_TYPE_USAGE_MAP = {
     {STREAM_MUSIC, STREAM_USAGE_MUSIC},
@@ -1029,14 +1030,14 @@ int32_t AudioRendererPrivate::CheckAndRestoreAudioRenderer(std::string callingFu
     return StartSwitchProcess(restoreInfo, targetClass, callingFunc);
 }
 
-bool AudioRendererPrivate::IsRestoreOrStopNeeded()
+bool AudioRendererPrivate::IsRestoreOrStopNeeded(std::string &callingFunc)
 {
     std::unique_lock<std::shared_mutex> lock;
     if (callbackLoopTid_ != gettid()) { // No need to add lock in callback thread to prevent deadlocks
         lock = std::unique_lock<std::shared_mutex>(rendererMutex_);
     }
     CHECK_AND_RETURN_RET_LOG(audioStream_ != nullptr, false, "audio stream is null");
-    return audioStream_->IsRestoreNeeded() || audioStream_->GetStopFlag();
+    return audioStream_->IsRestoreNeeded() || audioStream_->GetStopFlag() || callingFunc == START_FUNC_NAME;
 }
 
 void AudioRendererPrivate::SetInSwitchingFlag(bool inSwitchingFlag)
@@ -1050,6 +1051,11 @@ void AudioRendererPrivate::SetInSwitchingFlag(bool inSwitchingFlag)
 
 int32_t AudioRendererPrivate::AsyncCheckAudioRenderer(std::string callingFunc)
 {
+    // Check first to avoid redundant instructions consumption in thread switching
+    if (!IsRestoreOrStopNeeded(callingFunc)) {
+        return SUCCESS;
+    }
+
     if (switchStreamInNewThreadTaskCount_.fetch_add(1) > 0) {
         return SUCCESS;
     }
