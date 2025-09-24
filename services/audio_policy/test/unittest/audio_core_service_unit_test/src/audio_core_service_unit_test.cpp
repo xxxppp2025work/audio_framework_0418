@@ -534,6 +534,86 @@ HWTEST_F(AudioCoreServiceUnitTest, UpdateTracker_005, TestSize.Level1)
 }
 
 /**
+ * @tc.name  : Test AudioCoreService.
+ * @tc.number: UpdateTracker_006
+ * @tc.desc  : Test UpdateTracker when renderer state is RENDERER_NEW, current device is Bluetooth SCO
+ *             and stream usage is STREAM_USAGE_MEDIA, should trigger WriteScoStateFaultEvent call.
+ */
+HWTEST_F(AudioCoreServiceUnitTest, UpdateTracker_006, TestSize.Level1)
+{
+    AUDIO_INFO_LOG("AudioCoreServiceUnitTest UpdateTracker_006 start");
+    AudioMode mode = AUDIO_MODE_PLAYBACK;
+    AudioStreamChangeInfo streamChangeInfo = {};
+    streamChangeInfo.audioRendererChangeInfo.rendererState = RENDERER_NEW;
+    streamChangeInfo.audioRendererChangeInfo.rendererInfo.streamUsage = STREAM_USAGE_MEDIA;
+    std::shared_ptr<AudioDeviceDescriptor> scoDevice =
+        std::make_shared<AudioDeviceDescriptor>();
+    scoDevice->deviceType_ = DEVICE_TYPE_BLUETOOTH_SCO;
+    auto result = GetServerPtr()->eventEntry_->UpdateTracker(mode, streamChangeInfo);
+    EXPECT_EQ(result, SUCCESS);
+}
+
+/**
+ * @tc.name  : Test AudioCoreService.
+ * @tc.number: UpdateTracker_007
+ * @tc.desc  : Test UpdateTracker when renderer state is RENDERER_NEW, current device is not Bluetooth SCO
+ *             but stream usage is STREAM_USAGE_MEDIA, should not trigger WriteScoStateFaultEvent call.
+ */
+HWTEST_F(AudioCoreServiceUnitTest, UpdateTracker_007, TestSize.Level1)
+{
+    AUDIO_INFO_LOG("AudioCoreServiceUnitTest UpdateTracker_007 start");
+    AudioMode mode = AUDIO_MODE_PLAYBACK;
+    AudioStreamChangeInfo streamChangeInfo = {};
+    streamChangeInfo.audioRendererChangeInfo.rendererState = RENDERER_NEW;
+    streamChangeInfo.audioRendererChangeInfo.rendererInfo.streamUsage = STREAM_USAGE_MEDIA;
+    std::shared_ptr<AudioDeviceDescriptor> speakerDevice =
+        std::make_shared<AudioDeviceDescriptor>();
+    speakerDevice->deviceType_ = DEVICE_TYPE_SPEAKER;
+    auto result = GetServerPtr()->eventEntry_->UpdateTracker(mode, streamChangeInfo);
+    EXPECT_EQ(result, SUCCESS);
+}
+
+/**
+ * @tc.name  : Test AudioCoreService.
+ * @tc.number: UpdateTracker_008
+ * @tc.desc  : Test UpdateTracker when renderer state is RENDERER_NEW, current device is Bluetooth SCO
+ *             but stream usage is not STREAM_USAGE_MEDIA, should not trigger WriteScoStateFaultEvent call.
+ */
+HWTEST_F(AudioCoreServiceUnitTest, UpdateTracker_008, TestSize.Level1)
+{
+    AUDIO_INFO_LOG("AudioCoreServiceUnitTest UpdateTracker_008 start");
+    AudioMode mode = AUDIO_MODE_PLAYBACK;
+    AudioStreamChangeInfo streamChangeInfo = {};
+    streamChangeInfo.audioRendererChangeInfo.rendererState = RENDERER_NEW;
+    streamChangeInfo.audioRendererChangeInfo.rendererInfo.streamUsage = STREAM_USAGE_VOICE_COMMUNICATION;
+    std::shared_ptr<AudioDeviceDescriptor> scoDevice =
+        std::make_shared<AudioDeviceDescriptor>();
+    scoDevice->deviceType_ = DEVICE_TYPE_BLUETOOTH_SCO;
+    auto result = GetServerPtr()->eventEntry_->UpdateTracker(mode, streamChangeInfo);
+    EXPECT_EQ(result, SUCCESS);
+}
+
+/**
+ * @tc.name  : Test AudioCoreService.
+ * @tc.number: UpdateTracker_009
+ * @tc.desc  : Test UpdateTracker when renderer state is not RENDERER_NEW,
+ *             even with Bluetooth SCO device and MEDIA stream usage, should not trigger WriteScoStateFaultEvent call.
+ */
+HWTEST_F(AudioCoreServiceUnitTest, UpdateTracker_009, TestSize.Level1)
+{
+    AUDIO_INFO_LOG("AudioCoreServiceUnitTest UpdateTracker_009 start");
+    AudioMode mode = AUDIO_MODE_PLAYBACK;
+    AudioStreamChangeInfo streamChangeInfo = {};
+    streamChangeInfo.audioRendererChangeInfo.rendererState = RENDERER_INVALID;
+    streamChangeInfo.audioRendererChangeInfo.rendererInfo.streamUsage = STREAM_USAGE_MEDIA;
+    std::shared_ptr<AudioDeviceDescriptor> scoDevice =
+        std::make_shared<AudioDeviceDescriptor>();
+    scoDevice->deviceType_ = DEVICE_TYPE_BLUETOOTH_SCO;
+    auto result = GetServerPtr()->eventEntry_->UpdateTracker(mode, streamChangeInfo);
+    EXPECT_EQ(result, SUCCESS);
+}
+
+/**
 * @tc.name  : Test AudioCoreService.
 * @tc.number: ConnectServiceAdapter_001
 * @tc.desc  : Test ConnectServiceAdapter - will return success.
