@@ -18,6 +18,7 @@
 #include <chrono>
 #include <thread>
 #include "gtest/gtest.h"
+#include "gmock/gmock.h"
 
 #include "audio_renderer_proxy_obj.h"
 #include "audio_policy_manager.h"
@@ -4678,17 +4679,17 @@ HWTEST(AudioRendererUnitTest, IsRestoreOrStopNeeded_002, TestSize.Level4)
 {
     AppInfo appInfo = {};
     auto testRendererInner = std::make_shared<AudioRendererPrivate>(STREAM_MUSIC, appInfo);
-    
+
     // Mock audioStream_ behavior
     auto mockIAudioStream = std::make_shared<MockIAudioStream>();
     EXPECT_CALL(*mockIAudioStream, IsRestoreNeeded()).WillOnce(Return(false));
     EXPECT_CALL(*mockIAudioStream, GetStopFlag()).WillOnce(Return(false));
     testRendererInner->audioStream_ = mockIAudioStream;
-    
+
     // Set to callback thread (same tid)
     testRendererInner->callbackLoopTid_ = gettid();
     std::string callingFunc = "OtherFunction"; // Not "Start"
-    
+
     bool result = testRendererInner->IsRestoreOrStopNeeded(callingFunc);
     EXPECT_EQ(false, result);
 }
@@ -4702,16 +4703,16 @@ HWTEST(AudioRendererUnitTest, IsRestoreOrStopNeeded_003, TestSize.Level4)
 {
     AppInfo appInfo = {};
     auto testRendererInner = std::make_shared<AudioRendererPrivate>(STREAM_MUSIC, appInfo);
-    
+
     auto mockIAudioStream = std::make_shared<MockIAudioStream>();
     EXPECT_CALL(*mockIAudioStream, IsRestoreNeeded()).WillOnce(Return(true)); // This will make return true
     EXPECT_CALL(*mockIAudioStream, GetStopFlag()).WillOnce(Return(false));
     testRendererInner->audioStream_ = mockIAudioStream;
-    
+
     // Set to non-callback thread (different tid)
     testRendererInner->callbackLoopTid_ = gettid() + 1;
     std::string callingFunc = "OtherFunction";
-    
+
     bool result = testRendererInner->IsRestoreOrStopNeeded(callingFunc);
     EXPECT_EQ(true, result);
 }
@@ -4725,15 +4726,15 @@ HWTEST(AudioRendererUnitTest, IsRestoreOrStopNeeded_004, TestSize.Level4)
 {
     AppInfo appInfo = {};
     auto testRendererInner = std::make_shared<AudioRendererPrivate>(STREAM_MUSIC, appInfo);
-    
+
     auto mockIAudioStream = std::make_shared<MockIAudioStream>();
     EXPECT_CALL(*mockIAudioStream, IsRestoreNeeded()).WillOnce(Return(false));
     EXPECT_CALL(*mockIAudioStream, GetStopFlag()).WillOnce(Return(true)); // This will make return true
     testRendererInner->audioStream_ = mockIAudioStream;
-    
+
     testRendererInner->callbackLoopTid_ = gettid() + 1;
     std::string callingFunc = "OtherFunction";
-    
+
     bool result = testRendererInner->IsRestoreOrStopNeeded(callingFunc);
     EXPECT_EQ(true, result);
 }
@@ -4747,15 +4748,15 @@ HWTEST(AudioRendererUnitTest, IsRestoreOrStopNeeded_005, TestSize.Level4)
 {
     AppInfo appInfo = {};
     auto testRendererInner = std::make_shared<AudioRendererPrivate>(STREAM_MUSIC, appInfo);
-    
+
     auto mockIAudioStream = std::make_shared<MockIAudioStream>();
     EXPECT_CALL(*mockIAudioStream, IsRestoreNeeded()).WillOnce(Return(false));
     EXPECT_CALL(*mockIAudioStream, GetStopFlag()).WillOnce(Return(false));
     testRendererInner->audioStream_ = mockIAudioStream;
-    
+
     testRendererInner->callbackLoopTid_ = gettid() + 1;
     std::string callingFunc = START_FUNC_NAME; // This will make return true
-    
+
     bool result = testRendererInner->IsRestoreOrStopNeeded(callingFunc);
     EXPECT_EQ(true, result);
 }
@@ -4769,15 +4770,15 @@ HWTEST(AudioRendererUnitTest, IsRestoreOrStopNeeded_006, TestSize.Level4)
 {
     AppInfo appInfo = {};
     auto testRendererInner = std::make_shared<AudioRendererPrivate>(STREAM_MUSIC, appInfo);
-    
+
     auto mockIAudioStream = std::make_shared<MockIAudioStream>();
     // IsRestoreNeeded returns true, so GetStopFlag should not be called due to short-circuit
     EXPECT_CALL(*mockIAudioStream, IsRestoreNeeded()).WillOnce(Return(true));
     testRendererInner->audioStream_ = mockIAudioStream;
-    
+
     testRendererInner->callbackLoopTid_ = gettid() + 1;
     std::string callingFunc = "OtherFunction";
-    
+
     bool result = testRendererInner->IsRestoreOrStopNeeded(callingFunc);
     EXPECT_EQ(true, result);
 }
@@ -4791,16 +4792,16 @@ HWTEST(AudioRendererUnitTest, IsRestoreOrStopNeeded_007, TestSize.Level4)
 {
     AppInfo appInfo = {};
     auto testRendererInner = std::make_shared<AudioRendererPrivate>(STREAM_MUSIC, appInfo);
-    
+
     auto mockIAudioStream = std::make_shared<MockIAudioStream>();
     EXPECT_CALL(*mockIAudioStream, IsRestoreNeeded()).WillOnce(Return(false));
     EXPECT_CALL(*mockIAudioStream, GetStopFlag()).WillOnce(Return(false));
     testRendererInner->audioStream_ = mockIAudioStream;
-    
+
     // Set to callback thread (same tid) - no lock acquired
     testRendererInner->callbackLoopTid_ = gettid();
     std::string callingFunc = START_FUNC_NAME; // This will make return true
-    
+
     bool result = testRendererInner->IsRestoreOrStopNeeded(callingFunc);
     EXPECT_EQ(true, result);
 }
@@ -4814,11 +4815,11 @@ HWTEST(AudioRendererUnitTest, IsRestoreOrStopNeeded_001, TestSize.Level4)
 {
     AppInfo appInfo = {};
     auto testRendererInner = std::make_shared<AudioRendererPrivate>(STREAM_MUSIC, appInfo);
-    
+
     // Set audioStream_ to null to trigger CHECK_AND_RETURN_RET_LOG
     testRendererInner->audioStream_ = nullptr;
     std::string callingFunc = "Test";
-    
+
     bool result = testRendererInner->IsRestoreOrStopNeeded(callingFunc);
     EXPECT_EQ(false, result);
 }
