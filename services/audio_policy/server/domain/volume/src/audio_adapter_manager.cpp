@@ -3383,7 +3383,12 @@ void AudioAdapterManager::UpdateVolumeForLowLatency()
     Volume vol = {false, 1.0f, 0};
     DeviceType curOutputDeviceType = currentActiveDevice_.deviceType_;
     for (auto iter = VOLUME_TYPE_LIST.begin(); iter != VOLUME_TYPE_LIST.end(); iter++) {
-        vol.isMute = GetStreamMute(*iter);
+        if (*iter == STREAM_MUSIC && currentActiveDevice_.deviceType_ == DEVICE_TYPE_BLUETOOTH_A2DP
+            && IsAbsVolumeScene()) {
+            vol.isMute = isAbsVolumeMute_;
+        } else {
+            vol.isMute = GetStreamMute(*iter);
+        }
         vol.volumeInt = static_cast<uint32_t>(GetSystemVolumeLevelNoMuteState(*iter));
         vol.volumeFloat = GetSystemVolumeInDb(*iter, (vol.isMute ? 0 : vol.volumeInt), curOutputDeviceType);
         AudioVolumeManager::GetInstance().SetSharedVolume(*iter, curOutputDeviceType, vol);
