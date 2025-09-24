@@ -1323,6 +1323,8 @@ void AudioAdapterManager::SetSleVoiceStatusFlag(bool isSleVoiceStatus)
 {
     isSleVoiceStatus_ = isSleVoiceStatus;
     AUDIO_INFO_LOG("SetSleVoiceStatusFlag: %{public}d", isSleVoiceStatus);
+    CHECK_AND_RETURN_LOG(currentActiveDevice_.deviceType_ == DEVICE_TYPE_NEARLINK,
+        "SetSleVoiceStatusFlag the currentActiveDevice is not nearlink device");
     SetVolumeDb(STREAM_MUSIC);
 }
 
