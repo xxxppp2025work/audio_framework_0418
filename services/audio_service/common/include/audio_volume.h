@@ -85,6 +85,7 @@ public:
     std::vector<AdjustStreamVolumeInfo> GetStreamVolumeInfo(AdjustStreamVolume volumeType);
     void SaveAdjustStreamVolumeInfo(float volume, uint32_t sessionId, std::string invocationTime, uint32_t code);
     void SetScoActive(bool isActive);
+    DeviceType GetCurrentActiveDevice();
     void SetDoNotDisturbStatusVolume(uint32_t sessionId, float volume);
     uint32_t GetDoNotDisturbStatusVolume(int32_t volumeType, int32_t appUid, uint32_t sessionId);
     void SetDoNotDisturbStatusWhiteListVolume(std::vector<std::map<std::string, std::string>>
