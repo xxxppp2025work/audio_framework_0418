@@ -1979,7 +1979,7 @@ HWTEST(FastAudioStreamUnitTest, IsRestoreNeeded_002, TestSize.Level4)
 {
     auto fastAudioStream = std::make_shared<FastAudioStream>();
 
-    auto mockProcessClient = std::make_shared<MockProcessClient>();
+    auto mockProcessClient = std::make_shared<MockAudioProcessInClient>();
     fastAudioStream->processClient_ = mockProcessClient;
     fastAudioStream->spkProcClientCb_ = nullptr;
     fastAudioStream->micProcClientCb_ = nullptr;
@@ -1997,10 +1997,10 @@ HWTEST(FastAudioStreamUnitTest, IsRestoreNeeded_003, TestSize.Level4)
 {
     auto fastAudioStream = std::make_shared<FastAudioStream>();
 
-    auto mockProcessClient = std::make_shared<MockProcessClient>();
+    auto mockProcessClient = std::make_shared<MockAudioProcessInClient>();
     EXPECT_CALL(*mockProcessClient, IsRestoreNeeded()).WillOnce(Return(false));
     fastAudioStream->processClient_ = mockProcessClient;
-    fastAudioStream->spkProcClientCb_ = std::make_shared<MockSpkProcClientCb>();
+    fastAudioStream->spkProcClientCb_ = std::make_shared<FastAudioStreamRenderCallback>();
     fastAudioStream->micProcClientCb_ = nullptr;
 
     EXPECT_EQ(fastAudioStream->IsRestoreNeeded(), false);
@@ -2016,11 +2016,11 @@ HWTEST(FastAudioStreamUnitTest, IsRestoreNeeded_004, TestSize.Level4)
 {
     auto fastAudioStream = std::make_shared<FastAudioStream>();
 
-    auto mockProcessClient = std::make_shared<MockProcessClient>();
+    auto mockProcessClient = std::make_shared<MockAudioProcessInClient>();
     EXPECT_CALL(*mockProcessClient, IsRestoreNeeded()).WillOnce(Return(true));
     fastAudioStream->processClient_ = mockProcessClient;
     fastAudioStream->spkProcClientCb_ = nullptr;
-    fastAudioStream->micProcClientCb_ = std::make_shared<MockMicProcClientCb>();
+    fastAudioStream->micProcClientCb_ = std::make_shared<FastAudioStreamCaptureCallback>();
 
     EXPECT_EQ(fastAudioStream->IsRestoreNeeded(), true);
 }
@@ -2035,11 +2035,11 @@ HWTEST(FastAudioStreamUnitTest, IsRestoreNeeded_005, TestSize.Level4)
 {
     auto fastAudioStream = std::make_shared<FastAudioStream>();
 
-    auto mockProcessClient = std::make_shared<MockProcessClient>();
+    auto mockProcessClient = std::make_shared<MockAudioProcessInClient>();
     EXPECT_CALL(*mockProcessClient, IsRestoreNeeded()).WillOnce(Return(false));
     fastAudioStream->processClient_ = mockProcessClient;
-    fastAudioStream->spkProcClientCb_ = std::make_shared<MockSpkProcClientCb>();
-    fastAudioStream->micProcClientCb_ = std::make_shared<MockMicProcClientCb>();
+    fastAudioStream->spkProcClientCb_ = std::make_shared<FastAudioStreamRenderCallback>();
+    fastAudioStream->micProcClientCb_ = std::make_shared<FastAudioStreamCaptureCallback>();
 
     EXPECT_EQ(fastAudioStream->IsRestoreNeeded(), false);
 }
