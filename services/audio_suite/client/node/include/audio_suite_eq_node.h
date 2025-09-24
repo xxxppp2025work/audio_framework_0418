@@ -15,7 +15,7 @@
 
 #ifndef AUDIO_SUITE_EQ_NODE_H
 #define AUDIO_SUITE_EQ_NODE_H
-#define EQUALIZER_BANDS_NUM (10)
+#define RESAMPLE_QUALITY (5) 
 
 #include <vector>
 #include <string>
@@ -65,6 +65,10 @@ private:
     int32_t CopyBuffer(AudioSuitePcmBuffer *inputPcmBuffer, AudioSuitePcmBuffer *outputPcmBuffer);
     int32_t DoChannelConvert(AudioSuitePcmBuffer *inputPcmBuffer, AudioSuitePcmBuffer *outputPcmBuffer);
     int32_t DoResample(AudioSuitePcmBuffer *inputPcmBuffer, AudioSuitePcmBuffer *outputPcmBuffer);
+    std::vector<uint8_t> eqInputDataBuffer;
+    std::vector<uint8_t> eqOutputDataBuffer;
+    uint32_t inRate;
+    uint32_t outSampleRate;
 };
 
 }  // namespace AudioSuite
