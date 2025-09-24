@@ -146,6 +146,7 @@ public:
 
     uint32_t GetSpanSizeInFrame() override;
     uint32_t GetByteSizePerFrame() override;
+    void UpdateStreamInfo() override;
 
     int32_t WriteToSpecialProcBuf(AudioCaptureDataProcParams &procParams) override;
 public:
@@ -217,6 +218,8 @@ private:
     std::shared_ptr<AudioStreamChecker> audioStreamChecker_ = nullptr;
     
     std::atomic<int32_t> audioHapticsSyncId_ = 0;
+    uint32_t audioCheckFreq_ = 0;
+    uint32_t checkCount_ = 0;
 
     StreamStatus streamStatusInServer_ = STREAM_INVALID;
 

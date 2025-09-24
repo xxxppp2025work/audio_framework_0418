@@ -290,6 +290,9 @@ private:
     FILE *dumpSoftLink = nullptr;
 
     RenderTarget lastTarget_;
+
+    uint32_t audioCheckFreq_ = 0;
+    uint32_t checkCount_ = 0;
 };
 } // namespace AudioStandard
 } // namespace OHOS
