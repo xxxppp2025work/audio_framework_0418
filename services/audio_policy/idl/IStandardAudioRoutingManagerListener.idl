@@ -28,4 +28,6 @@ interface IStandardAudioRoutingManagerListener {
         [in] int routerType, [in] int sourceType, [in] int clientUid, [in] int audioPipeType); // SourceType sourceType, AudioPipeType audioPipeType
     void GetSplitInfoRefined([out] String splitInfo);
     void OnDistributedOutputChange([in] boolean isRemote);
+    void IsDistributionSceneEixst([out] boolean isExist);
+    void RestoreCastRoute([in] int scenario, [in] int direction);
 }

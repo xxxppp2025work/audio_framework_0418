@@ -38,6 +38,8 @@ public:
         int32_t routerType, int32_t sourceType, int32_t clientUid, int32_t audioPipeType) override;
     int32_t GetSplitInfoRefined(std::string &splitInfo) override;
     int32_t OnDistributedOutputChange(bool isRemote) override;
+    int32_t IsDistributionSceneEixst(bool &isExist) override;
+    int32_t RestoreCastRoute(int32_t scenario, int32_t direction) override;
 private:
     std::mutex deviceRefinerCallbackMutex_;
     std::weak_ptr<AudioDistributedRoutingRoleCallback> audioDistributedRoutingRoleCallback_;
