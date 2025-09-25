@@ -105,6 +105,7 @@ enum AudioByteSize : int32_t {
 
 #define PRESTORE_INFO_AUDIO_BALANCE "audio_balance"
 #define PRESTORE_INFO_AUDIO_MONO "audio_mono"
+#define SET_BLUTTOOTH_PARAMS "set_bluetooth_params"
 
 #define TIMEOUT_SECONDS_10 10
 #define TIMEOUT_SECONDS_5 5

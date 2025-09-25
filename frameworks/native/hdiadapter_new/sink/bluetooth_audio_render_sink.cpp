@@ -79,6 +79,12 @@ int32_t BluetoothAudioRenderSink::Init(const IAudioSinkAttr &attr)
     CHECK_AND_RETURN_RET(ret == SUCCESS, ret);
     sinkInited_ = true;
     ++sinkInitCount_;
+    AudioParamKey key = AudioParamKey::NONE;
+    std::string value = "";
+    if (!a2dpParam_.empty()) {
+        AUDIO_INFO_LOG("SetAudioParameter");
+        SetAudioParameter(key, "", value);
+    }
     started_ = false;
     return SUCCESS;
 }
@@ -940,6 +946,12 @@ int32_t BluetoothAudioRenderSink::CheckBluetoothScenario(void)
         return ERR_NOT_STARTED;
     }
     return SUCCESS;
+}
+
+void BluetoothAudioRenderSink::SetBluetoothSinkParam(AudioParamKey key, std::string condition, std::string value)
+{
+    AUDIO_INFO_LOG("SetBluetoothSinkParam");
+    a2dpParam_.push_back({key, condition, value});
 }
 
 } // namespace AudioStandard

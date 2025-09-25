@@ -84,6 +84,7 @@ public:
     void DumpInfo(std::string &dumpString) override;
 
     void SetDmDeviceType(uint16_t dmDeviceType, DeviceType deviceType) override;
+    void SetBluetoothSinkParam(AudioParamKey key, std::string condition, std::string value) override;
 
 private:
     int32_t GetMmapBufferInfo(int &fd, uint32_t &totalSizeInframe, uint32_t &spanSizeInframe,
@@ -183,6 +184,12 @@ private:
     uint32_t bufferTotalFrameSize_ = 0;
     uint32_t eachReadFrameSize_ = 0;
     uint32_t syncInfoSize_ = 0;
+    typedef struct A2dpParam {
+        AudioParamKey key_ = AudioParamKey::NONE;
+        std::string condition_ = "";
+        std::string value_ = "";
+    }A2dpParam;
+    std::vector<A2dpParam> a2dpParam_;
 };
 
 } // namespace AudioStandard

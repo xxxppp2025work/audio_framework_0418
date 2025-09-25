@@ -131,7 +131,8 @@ void HdiAdapterManager::ReleaseId(uint32_t &id)
 
 std::shared_ptr<IAudioRenderSink> HdiAdapterManager::GetRenderSink(uint32_t renderId, bool tryCreate)
 {
-    CHECK_AND_RETURN_RET(IdHandler::GetInstance().CheckId(renderId, HDI_ID_BASE_RENDER), nullptr);
+    IdHandler &idHandler = IdHandler::GetInstance();
+    CHECK_AND_RETURN_RET(idHandler.CheckId(renderId, HDI_ID_BASE_RENDER), nullptr);
 
     std::lock_guard<std::mutex> lock(renderSinkMtx_);
     if (renderSinks_.count(renderId) != 0 && renderSinks_[renderId].sink_ != nullptr) {
@@ -148,8 +149,9 @@ std::shared_ptr<IAudioRenderSink> HdiAdapterManager::GetRenderSink(uint32_t rend
         AUDIO_ERR_LOG("create sink fail, renderId: %{public}u", renderId);
         return nullptr;
     }
+    unit32_t type = idHandler.ParseType(renderId);
     DoRegistSinkCallback(renderId, renderSink);
-    DoSetSinkPrestoreInfo(renderSink);
+    DoSetSinkPrestoreInfo(renderSink, type, renderId);
     renderSinks_[renderId].sink_ = renderSink;
     return renderSinks_[renderId].sink_;
 }
@@ -404,14 +406,14 @@ void HdiAdapterManager::DoRegistSourceCallback(uint32_t id, std::shared_ptr<IAud
     }
 }
 
-void HdiAdapterManager::DoSetSinkPrestoreInfo(std::shared_ptr<IAudioRenderSink> sink)
+void HdiAdapterManager::DoSetSinkPrestoreInfo(std::shared_ptr<IAudioRenderSink> sink, uint32_t type, uint32_t renderId)
 {
     float audioBalance = 0.0;
     int32_t ret = sinkPrestoreInfo_.Get(PRESTORE_INFO_AUDIO_BALANCE, audioBalance);
     if (ret == SUCCESS) {
         sink->SetAudioBalanceValue(audioBalance);
     } else {
-        AUDIO_WARNING_LOG("get %s fail", PRESTORE_INFO_AUDIO_BALANCE);
+        AUDIO_WARNING_LOG("get %{public}s fail", PRESTORE_INFO_AUDIO_BALANCE);
     }
 
     bool audioMono = false;
@@ -419,8 +421,24 @@ void HdiAdapterManager::DoSetSinkPrestoreInfo(std::shared_ptr<IAudioRenderSink> 
     if (ret == SUCCESS) {
         sink->SetAudioMonoState(audioMono);
     } else {
-        AUDIO_WARNING_LOG("get %s fail", PRESTORE_INFO_AUDIO_MONO);
+        AUDIO_WARNING_LOG("get %{public}s fail", PRESTORE_INFO_AUDIO_MONO);
     }
+    AudioParamKey key = AudioParamKey::NONE;
+    std::string condition = "";
+    std::string value = "";
+    std::pair<AudioParamKey, std::pair<std::string, std::string>> param = {A2DP_SUSPEND_STATE, {"", value}};
+    ret = sinkPrestoreInfo_.Get(SET_BLUTTOOTH_PARAMS, param);
+    if (ret == SUCCESS && type == HDI_ID_TYPE_BLUETOOTH) {
+        AUDIO_INFO_LOG("Transmit Bluetooth data");
+        sink->SetBluetoothSinkParam(key, condition, value);
+        if (renderSinks_.find(renderId) != renderSinks_.end()) {
+            sink->SetBluetoothSinkParam(key, condition, value);
+        }
+        sinkPrestoreInfo_.Erase(SET_BLUTTOOTH_PARAMS);
+    } else {
+        AUDIO_WARNING_LOG("get %{public}s fail", SET_BLUTTOOTH_PARAMS);
+    }
+
 }
 
 } // namespace AudioStandard
