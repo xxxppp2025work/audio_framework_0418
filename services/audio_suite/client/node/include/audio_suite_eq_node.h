@@ -15,7 +15,7 @@
 
 #ifndef AUDIO_SUITE_EQ_NODE_H
 #define AUDIO_SUITE_EQ_NODE_H
-#define RESAMPLE_QUALITY (5) 
+#define RESAMPLE_QUALITY (5)
 
 #include <vector>
 #include <string>

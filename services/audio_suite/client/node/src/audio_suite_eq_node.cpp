@@ -96,7 +96,7 @@ int32_t AudioSuiteEqNode::preProcess(AudioSuitePcmBuffer *inputPcmBuffer)
     } else if (inSampleRate == outSampleRate) {
         ret = DoChannelConvert(inputPcmBuffer, &outPcmBuffer_);
     } else {
-        AudioSuitePcmBuffer channelConvertPcmBuffer(inputPcmBuffer->GetSampleRate(), ALGO_CHANNEL_NUM, CH_LAYOUT_STEREO);
+        AudioSuitePcmBuffer channelConvertPcmBuffer(inSampleRate, ALGO_CHANNEL_NUM, CH_LAYOUT_STEREO);
         ret = DoChannelConvert(inputPcmBuffer, &channelConvertPcmBuffer);
         CHECK_AND_RETURN_RET(ret == SUCCESS, ret);
         ret = DoResample(&channelConvertPcmBuffer, &outPcmBuffer_);
