@@ -31,8 +31,7 @@ AudioSuiteProcessNode::AudioSuiteProcessNode(AudioNodeType nodeType, AudioFormat
 int32_t AudioSuiteProcessNode::DoProcess()
 {
     if (GetAudioNodeDataFinishedFlag()) {
-        AUDIO_DEBUG_LOG("Current node type = %{public}d "
-            "does not have more data to process.", GetNodeType());
+        AUDIO_DEBUG_LOG("Current node type = %{public}d does not have more data to process.", GetNodeType());
         return SUCCESS;
     }
     if (!outputStream_) {
@@ -45,26 +44,21 @@ int32_t AudioSuiteProcessNode::DoProcess()
     AudioSuitePcmBuffer* tempOut = nullptr;
     std::vector<AudioSuitePcmBuffer*>& preOutputs = ReadProcessNodePreOutputData();
     if ((GetNodeEnableStatus() == NODE_ENABLE) && !preOutputs.empty()) {
-        AUDIO_DEBUG_LOG("node type = %{public}d need "
-            "do SignalProcess.", GetNodeType());
+        AUDIO_DEBUG_LOG("node type = %{public}d need do SignalProcess.", GetNodeType());
         tempOut = SignalProcess(preOutputs);
         if (tempOut == nullptr) {
-            AUDIO_ERR_LOG("node %{public}d do SignalProcess failed, "
-                "return a nullptr", GetNodeType());
+            AUDIO_ERR_LOG("node %{public}d do SignalProcess failed, return a nullptr", GetNodeType());
             return ERR_OPERATION_FAILED;
         }
     } else if (!preOutputs.empty()) {
-        AUDIO_DEBUG_LOG("node type = %{public}d signalProcess "
-            "is not enabled.", GetNodeType());
+        AUDIO_DEBUG_LOG("node type = %{public}d signalProcess is not enabled.", GetNodeType());
         tempOut = preOutputs[0];
         if (tempOut == nullptr) {
-            AUDIO_ERR_LOG("node %{public}d get a null pcmbuffer "
-                "from prenode", GetNodeType());
+            AUDIO_ERR_LOG("node %{public}d get a null pcmbuffer from prenode", GetNodeType());
             return ERR_INVALID_READ;
         }
     } else {
-        AUDIO_ERR_LOG("node %{public}d can't get "
-            "pcmbuffer from prenodes", GetNodeType());
+        AUDIO_ERR_LOG("node %{public}d can't get pcmbuffer from prenodes", GetNodeType());
         return ERROR;
     }
     AUDIO_DEBUG_LOG("node type = %{public}d set "
@@ -161,8 +155,7 @@ int32_t AudioSuiteProcessNode::RemoveTap(AudioNodePortType portType)
 void AudioSuiteProcessNode::HandleTapCallback(AudioSuitePcmBuffer* pcmBuffer)
 {
     if (pcmBuffer == nullptr) {
-        AUDIO_ERR_LOG("node %{public}d use a "
-            "null pcmbuffer to HandleTapCallback.", GetNodeType());
+        AUDIO_ERR_LOG("node %{public}d use a null pcmbuffer to HandleTapCallback.", GetNodeType());
         return;
     }
     if (!outputStream_) {
@@ -173,8 +166,7 @@ void AudioSuiteProcessNode::HandleTapCallback(AudioSuitePcmBuffer* pcmBuffer)
     AudioNodePortType portType = outputStream_->GetPortType();
     AudioNodePortType tapType = tap_.GetAudioNodePortType();
     CHECK_AND_RETURN(portType == tapType);
-    AUDIO_DEBUG_LOG("node type = %{public}d do "
-        "OnReadTapDataCallback", GetNodeType());
+    AUDIO_DEBUG_LOG("node type = %{public}d do OnReadTapDataCallback", GetNodeType());
     callback->OnReadTapDataCallback(static_cast<void*>(pcmBuffer->GetPcmDataBuffer()),
         pcmBuffer->GetFrameLen() * sizeof(float));
 }
