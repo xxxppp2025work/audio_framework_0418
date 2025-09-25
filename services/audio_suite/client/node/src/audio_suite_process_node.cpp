@@ -140,15 +140,15 @@ int32_t AudioSuiteProcessNode::InstallTap(AudioNodePortType portType,
 {
     tap_.SetAudioNodePortType(portType);
     tap_.SetOnReadTapDataCallback(callback);
-    AUDIO_INFO_LOG("InstallTap SUCCESS, node type = %{public}d, tap portType = %{public}d, "
-        "node port type = %{public}d.", GetNodeType(), portType, outputStream_->GetPortType());
+    AUDIO_INFO_LOG("InstallTap SUCCESS, node type = %{public}d, tap portType = %{public}d",
+        GetNodeType(), portType);
     return SUCCESS;
 }
 int32_t AudioSuiteProcessNode::RemoveTap(AudioNodePortType portType)
 {
     tap_.SetOnReadTapDataCallback(nullptr);
-    AUDIO_INFO_LOG("RemoveTap SUCCESS, node type = %{public}d, tap portType = %{public}d, "
-        "node port type = %{public}d.", GetNodeType(), portType, outputStream_->GetPortType());
+    AUDIO_INFO_LOG("RemoveTap SUCCESS, node type = %{public}d, tap portType = %{public}d",
+        GetNodeType(), portType);
     return SUCCESS;
 }
 
