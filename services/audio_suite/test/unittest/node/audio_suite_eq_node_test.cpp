@@ -119,7 +119,8 @@ HWTEST_F(AudioSuiteEqNodeTest, testAudioSuiteEqNodepreProcess, TestSize.Level0)
 {
     AudioSuiteEqNode eq;
     eq.Init();
-    AudioSuitePcmBuffer *inputPcmbuffer = new AudioSuitePcmBuffer(SAMPLE_RATE_44100, ALGO_CHANNEL_NUM, CH_LAYOUT_STEREO);
+    AudioSuitePcmBuffer *inputPcmbuffer =
+        new AudioSuitePcmBuffer(SAMPLE_RATE_44100, ALGO_CHANNEL_NUM, CH_LAYOUT_STEREO);
     AudioSuitePcmBuffer *outputPcmbuffer(SAMPLE_RATE_48000, ALGO_CHANNEL_NUM, CH_LAYOUT_STEREO);
     eq.preProcess(intputPcmbuffer);
 }
