@@ -49,6 +49,7 @@ HWTEST_F(AudioSuiteEqNodeTest, testAudioSuiteEqNodeSignalProcess, TestSize.Level
     std::string name = "EqualizerMode";
     eq.SetOptions(name, eqValue);
     std::vector<AudioSuitePcmBuffer *> inputs;
+    eq.SignalProcess(inputs);
     std::ifstream file("/data/48000_2_16f.pcm", std::ios::binary | std::ios::ate);
     if (!file.is_open()) {
         return;
@@ -113,4 +114,14 @@ HWTEST_F(AudioSuiteEqNodeTest, testAudioSuiteEqNodeDeInit, TestSize.Level0)
     EXPECT_EQ(eq.Init(), 0);
     EXPECT_EQ(eq.DeInit(), 0);
 }
+
+HWTEST_F(AudioSuiteEqNodeTest, testAudioSuiteEqNodepreProcess, TestSize.Level0)
+{
+    AudioSuiteEqNode eq;
+    eq.Init();
+    AudioSuitePcmBuffer *inputPcmbuffer = new AudioSuitePcmBuffer(SAMPLE_RATE_44100, ALGO_CHANNEL_NUM, CH_LAYOUT_STEREO);
+    AudioSuitePcmBuffer *outputPcmbuffer(SAMPLE_RATE_48000, ALGO_CHANNEL_NUM, CH_LAYOUT_STEREO);
+    eq.preProcess(intputPcmbuffer);
+}
+
 }  // namespace
