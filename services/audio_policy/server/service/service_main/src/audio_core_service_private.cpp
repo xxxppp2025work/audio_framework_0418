@@ -34,6 +34,9 @@
 #include "ipc_skeleton.h"
 #include "audio_volume.h"
 #include "audio_bundle_manager.h"
+#ifdef FEATURE_DISTRIBUTE_AUDIO
+#include <v1_0/iaudio_manager.h>
+#endif
 
 namespace OHOS {
 namespace AudioStandard {
@@ -3268,6 +3271,24 @@ int32_t AudioCoreService::InjectionToPlayBack(uint32_t sessionId)
     ret = audioInjectorPolicy_.DeInit();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "DeInit failed");
     return SUCCESS;
+}
+
+std::set<std::string> AudioCoreService::GetConnectedDistributedDeviceNames()
+{
+    std::set<std::string> deviceNames;
+#ifdef FEATURE_DISTRIBUTE_AUDIO
+    sptr<OHOS::HDI::DistributedAudio::Audio::V1_0::IAudioManager> audioManager =
+        OHOS::HDI::DistributedAudio::Audio::V1_0::IAudioManager::Get("daudio_primary_service", false);
+    CHECK_AND_RETURN_RET_LOG(audioManager != nullptr, deviceNames, "audioManager is nullptr");
+    std::vector<OHOS::HDI::DistributedAudio::Audio::V1_0::AudioAdapterDescriptor> descs;
+    int32_t ret = audioManager->GetAllAdapters(descs);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, deviceNames, "get adapters failed");
+    CHECK_AND_RETURN_RET_LOG(!descs.empty(), deviceNames, "no connected devices");
+    for (auto &desc : descs) {
+        deviceNames.insert(desc.adapterName);
+    }
+#endif
+    return deviceNames;
 }
 } // namespace AudioStandard
 } // namespace OHOS

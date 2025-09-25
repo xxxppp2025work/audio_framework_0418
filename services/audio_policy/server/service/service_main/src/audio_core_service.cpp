@@ -40,6 +40,7 @@ static const int32_t BLUETOOTH_FETCH_RESULT_CONTINUE = 1;
 static const int32_t BLUETOOTH_FETCH_RESULT_ERROR = 2;
 static constexpr int32_t MAX_TRY = 100;
 static constexpr int32_t DELAY_MS = 100;
+static constexpr int32_t INVALID_VALUE = -1;
 }
 
 static bool IsRemoteOffloadActive(uint32_t remoteOffloadStreamPropSize, int32_t streamUsage)
@@ -833,6 +834,35 @@ int32_t AudioCoreService::SetSessionDefaultOutputDevice(const int32_t callerPid,
         "the device has no earpiece");
 
     return audioSessionService_.SetSessionDefaultOutputDevice(callerPid, deviceType);
+}
+
+void AudioCoreService::RestoreDistributedDeviceInfo()
+{
+    AUDIO_INFO_LOG("try to restore distributed device");
+    if (!audioRouterCenter_.IsInDistributionScene()) {
+        AUDIO_INFO_LOG("no distribution scene, no need to restore distributed device");
+        return;
+    }
+    CHECK_AND_RETURN_LOG(deviceStatusListener_ != nullptr, "deviceStatusListener_ is nullptr");
+    CHECK_AND_RETURN_LOG(deviceStatusListener_->GetDistributedOnlineStatus(), "distributed service not online");
+
+    std::set<std::string> deviceNames = GetConnectedDistributedDeviceNames();
+    CHECK_AND_RETURN_LOG(!deviceNames.empty(), "no distributed device connected");
+    std::vector<Media::MediaMonitor::MonitorDistributedDeviceInfo> deviceInfos;
+    Media::MediaMonitor::MediaMonitorManager::GetInstance().GetDistributedDeviceInfo(deviceInfos);
+    CHECK_AND_RETURN_LOG(!deviceInfos.empty(), "no distributed device info");
+
+    for (const auto &deviceInfo : deviceInfos) {
+        CHECK_AND_CONTINUE(deviceNames.count(deviceInfo.networkId_) > 0);
+        deviceStatusListener_->SendDistributeInfo(deviceInfo.originalInfo_);
+    }
+
+    int32_t scenario = INVALID_VALUE;
+    int32_t direction = INVALID_VALUE;
+    Media::MediaMonitor::MediaMonitorManager::GetInstance().GetCastRouteInfo(scenario, direction);
+    AUDIO_INFO_LOG("cast route info, scenario:%{public}d, direction:%{public}d", scenario, direction);
+    CHECK_AND_RETURN(scenario != INVALID_VALUE);
+    audioRouterCenter_.RestoreCastRoute(scenario, direction);
 }
 
 int32_t AudioCoreService::GetPreferredInputStreamType(AudioCapturerInfo &capturerInfo)

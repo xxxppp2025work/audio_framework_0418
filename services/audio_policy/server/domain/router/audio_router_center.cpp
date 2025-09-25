@@ -442,5 +442,27 @@ int32_t AudioRouterCenter::GetSplitInfo(std::string &splitInfo)
 
     return audioDeviceRefinerCb_->GetSplitInfoRefined(splitInfo);
 }
+
+bool AudioRouterCenter::IsInDistributionScene()
+{
+    if (audioDeviceRefinerCb_ == nullptr) {
+        AUDIO_WARNING_LOG("no registered callback");
+        return false;
+    }
+
+    bool isIn = false;
+    (void)audioDeviceRefinerCb_->IsInDistributionScene(isIn);
+    return isIn;
+}
+
+int32_t AudioRouterCenter::RestoreCastRoute(int32_t scenario, int32_t direction)
+{
+    if (audioDeviceRefinerCb_ == nullptr) {
+        AUDIO_WARNING_LOG("no registered callback");
+        return ERROR;
+    }
+
+    return audioDeviceRefinerCb_->RestoreCastRoute(scenario, direction);
+}
 } // namespace AudioStandard
 } // namespace OHOS
