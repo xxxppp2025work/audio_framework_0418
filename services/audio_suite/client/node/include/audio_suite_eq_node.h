@@ -67,7 +67,6 @@ private:
     int32_t DoResample(AudioSuitePcmBuffer *inputPcmBuffer, AudioSuitePcmBuffer *outputPcmBuffer);
     std::vector<uint8_t> eqInputDataBuffer;
     std::vector<uint8_t> eqOutputDataBuffer;
-    uint32_t inRate;
     uint32_t outSampleRate;
 };
 

@@ -44,10 +44,12 @@ int32_t AudioSuiteEqNode::Init()
         AUDIO_ERR_LOG("AudioSuiteEqNode::Init failed, already inited");
         return ERROR;
     }
-    inRate = SAMPLE_RATE_48000;
     outSampleRate = SAMPLE_RATE_48000;
     eqAlgoInterfaceImpl_ = std::make_shared<AudioSuiteEqAlgoInterfaceImpl>();
-    eqAlgoInterfaceImpl_->Init();
+    int ret = eqAlgoInterfaceImpl_->Init();
+    if (ret != 0) {
+        AUDIO_ERR_LOG("eqAlgoInterfaceImpl Init failed");
+    }
     isEqNodeInit_ = true;
     AUDIO_INFO_LOG("AudioSuiteEqNode::Init end");
     return SUCCESS;
@@ -139,23 +141,21 @@ int32_t AudioSuiteEqNode::DoChannelConvert(AudioSuitePcmBuffer *inputPcmBuffer, 
 
 int32_t AudioSuiteEqNode::DoResample(AudioSuitePcmBuffer *inputPcmBuffer, AudioSuitePcmBuffer *outputPcmBuffer)
 {
+    uint32_t inRate = (*inputPcmBuffer).GetSampleRate(); 
     uint32_t outRate = SAMPLE_RATE_48000;
     uint32_t channelCount = (*inputPcmBuffer).GetChannelCount();
     if (channelCount == 0) {
         AUDIO_ERR_LOG("InputPcmBuffer ChannelCount is zero!");
         return ERROR;
     }
-    if (inRate != (*inputPcmBuffer).GetSampleRate()) {
-        inRate = (*inputPcmBuffer).GetSampleRate();
-        int32_t ret = SetUpResample(inRate, outRate, channelCount, RESAMPLE_QUALITY);
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "SetUpResample failed with error code %{public}d", ret);
-    }
+    int32_t ret = SetUpResample(inRate, outRate, channelCount, RESAMPLE_QUALITY);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "SetUpResample failed with error code %{public}d", ret);
 
     float *inputData = (*inputPcmBuffer).GetPcmDataBuffer();
     uint32_t inFrameSize = (*inputPcmBuffer).GetFrameLen() / channelCount;
     float *outputData = (*outputPcmBuffer).GetPcmDataBuffer();
     uint32_t outFrameSize = (*outputPcmBuffer).GetFrameLen() / channelCount;
-    int32_t ret = DoResampleProcess(inputData, inFrameSize, outputData, outFrameSize);
+    ret = DoResampleProcess(inputData, inFrameSize, outputData, outFrameSize);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "DoResampleProcess failed with error code %{public}d", ret);
     AUDIO_DEBUG_LOG("AudioSuiteEqNode::DoReample finished");
     return SUCCESS;

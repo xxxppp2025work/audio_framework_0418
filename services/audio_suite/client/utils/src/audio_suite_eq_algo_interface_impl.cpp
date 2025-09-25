@@ -54,13 +54,13 @@ int32_t AudioSuiteEqAlgoInterfaceImpl::Init()
 {
     if (IsEqAlgoInit()) {
         AUDIO_ERR_LOG("AudioSuiteEqAlgoInterfaceImpl already inited");
-        return -1;
+        return ERROR;
     }
     std::string soPath = "/system/lib64/libimedia_sws.z.so";
     libHandle_ = dlopen(soPath.c_str(), RTLD_LAZY | RTLD_GLOBAL);
     if (libHandle_ == nullptr) {
         AUDIO_ERR_LOG("dlopen algo: %{private}s so fail", soPath.c_str());
-        return -1;
+        return ERROR;
     }
     algoApi_.getSize = reinterpret_cast<FuniMedia_Eq_GetSize>(dlsym(libHandle_, "iMedia_Eq_GetSize"));
     algoApi_.initAlgo = reinterpret_cast<FuniMedia_Eq_Init>(dlsym(libHandle_, "iMedia_Eq_Init"));
@@ -70,6 +70,7 @@ int32_t AudioSuiteEqAlgoInterfaceImpl::Init()
 
     if (algoApi_.getSize == nullptr) {
         AUDIO_ERR_LOG("Failed to get symbol iMedia_Eq_GetSize");
+        return ERROR;
     }
     int32_t result = algoApi_.getSize(&stSize);
     if (IMEDIA_SWS_EOK != result) {
@@ -80,7 +81,9 @@ int32_t AudioSuiteEqAlgoInterfaceImpl::Init()
     runBuf_.resize(stSize.iStrSize);
     scratchBuf_.resize(stSize.iScracthSize);
     isEqAlgoInit_ = true;
-    AUDIO_INFO_LOG("ALGO Init End");
+    AUDIO_INFO_LOG("ALGO Init End, size of runBuf: %{public}d, size of scratchBuf: %{public}d",
+        stSize.iStrSize,
+        stSize.iScracthSize);
     return SUCCESS;
 }
 
@@ -125,6 +128,7 @@ std::vector<int> ParseStringToIntArray(const std::string &str, char delimiter)
 int32_t AudioSuiteEqAlgoInterfaceImpl::SetParameter(const std::string &sEQLGain, const std::string &sEQRGain)
 {
     AUDIO_INFO_LOG("Set eq param start");
+    para.sFrameLen = IMEDIA_SWS_FRAME_LEN;
     para.sEQLRBands = changeFormat(EQUALIZER_BANDS_NUM, EQUALIZER_BANDS_NUM);
 
     std::vector<int> gainsL = ParseStringToIntArray(sEQLGain, ':');
