@@ -833,15 +833,19 @@ int32_t AudioAdapterManager::SetInnerStreamMute(AudioStreamType streamType, bool
     if (isSetStreamMute == SUCCESS) {
         return SUCCESS;
     }
-    // set stream mute status to mem.
+    // if current mute status is same for set, not set mute
+    bool currentMuteStatus = GetStreamMute(streamType);
     auto desc = audioActiveDevice_.GetDeviceForVolume(streamType);
-    volumeDataMaintainer_.SaveMuteToMap(desc, streamType, mute);
-    SetAbsVolumeMuteNearlink(mute);
+    if (currentMuteStatus != mute) {
+        // set stream mute status to mem.
+        volumeDataMaintainer_.SaveMuteToMap(desc, streamType, mute);
+        SetAbsVolumeMuteNearlink(mute);
 
-    int32_t volume = GetSystemVolumeLevel(streamType);
-    VolumeEvent volumeEvent = VolumeEvent(streamType, volume, false);
-    if (audioPolicyServerHandler_ != nullptr) {
-        audioPolicyServerHandler_->SendVolumeKeyEventCallback(volumeEvent);
+        int32_t volume = GetSystemVolumeLevel(streamType);
+        VolumeEvent volumeEvent = VolumeEvent(streamType, volume, false);
+        if (audioPolicyServerHandler_ != nullptr) {
+            audioPolicyServerHandler_->SendVolumeKeyEventCallback(volumeEvent);
+        }
     }
 
     return SetVolumeDb(desc, streamType);
@@ -2971,7 +2975,12 @@ void AudioAdapterManager::UpdateVolumeForLowLatency()
     auto descs = audioActiveDevice_.GetActiveOutputDevices();
     for (auto iter = defaultVolumeTypeList_.begin(); iter != defaultVolumeTypeList_.end(); iter++) {
         for (auto &desc : descs) {
-            vol.isMute = GetStreamMuteInternal(desc, *iter);
+            if (*iter == STREAM_MUSIC && desc->deviceType_ == DEVICE_TYPE_BLUETOOTH_A2DP
+                && IsAbsVolumeScene()) {
+                vol.isMute = isAbsVolumeMute_;
+            } else {
+                vol.isMute = GetStreamMuteInternal(desc, *iter);
+            }
             vol.volumeInt = static_cast<uint32_t>(GetSystemVolumeLevelNoMuteState(*iter));
             vol.volumeFloat = GetSystemVolumeInDb(*iter, (vol.isMute ? 0 : vol.volumeInt), desc->deviceType_);
             AudioVolumeManager::GetInstance().SetSharedVolume(*iter, desc->deviceType_, vol);
