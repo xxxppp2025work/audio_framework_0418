@@ -30,7 +30,7 @@ namespace AudioSuite {
 class AudioSuiteAissNode : public AudioSuiteProcessNode {
 public:
     explicit AudioSuiteAissNode(AudioNodeType nodeType, AudioFormat audioFormat);
-    ~AudioSuiteAissNode() override = default;
+    ~AudioSuiteAissNode() override;
     bool Reset() override;
     int32_t DoProcess() override;
     std::shared_ptr<OutputPort<AudioSuitePcmBuffer*>> GetOutputPort(AudioNodePortType portType) override;
@@ -45,7 +45,6 @@ protected:
     std::shared_ptr<OutputPort<AudioSuitePcmBuffer*>> bkgOutputStream_{ nullptr };
 private:
     AudioSuitePcmBuffer preProcess(AudioSuitePcmBuffer& input);
-    AudioSuitePcmBuffer afterProcess(AudioSuitePcmBuffer& input);
     AudioSuitePcmBuffer rateConvert(AudioSuitePcmBuffer input,
         uint32_t sampleRate, uint32_t channelCount);
     AudioSuitePcmBuffer channelConvert(AudioSuitePcmBuffer input,
