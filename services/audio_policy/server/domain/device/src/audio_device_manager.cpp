@@ -1657,6 +1657,7 @@ bool AudioDeviceManager::IsSessionSetDefaultDevice(uint32_t sessionId)
 
 bool AudioDeviceManager::ExistsByType(DeviceType devType) const
 {
+    std::lock_guard<std::mutex> lg(currentActiveDevicesMutex_);
     auto it = find_if(connectedDevices_.cbegin(), connectedDevices_.cend(), [devType](auto &item) {
         return item->deviceType_ == devType;
     });
@@ -1665,6 +1666,7 @@ bool AudioDeviceManager::ExistsByType(DeviceType devType) const
 
 bool AudioDeviceManager::ExistsByTypeAndAddress(DeviceType devType, const string &address) const
 {
+    std::lock_guard<std::mutex> lg(currentActiveDevicesMutex_);
     auto it = find_if(connectedDevices_.cbegin(), connectedDevices_.cend(), [devType, &address](auto &item) {
         return item->deviceType_ == devType && item->macAddress_ == address;
     });
