@@ -120,6 +120,8 @@ public:
         RouterType routerType, SourceType sourceType, int32_t clientUid, AudioPipeType audioPipeType) = 0;
     virtual int32_t GetSplitInfoRefined(std::string &splitInfo) = 0;
     virtual int32_t OnDistributedOutputChange(bool isRemote) = 0;
+    virtual int32_t IsInDistributionScene(bool &isIn) = 0;
+    virtual int32_t RestoreCastRoute(int32_t scenario, int32_t direction) = 0;
 };
 
 class AudioClientInfoMgrCallback {

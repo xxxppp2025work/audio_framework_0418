@@ -76,6 +76,10 @@ public:
         override {return 0;}
     virtual int32_t OnDistributedOutputChange(bool isRemote)
         override {return 0;}
+    virtual int32_t IsInDistributionScene(bool &isIn)
+        override {return 0;}
+    virtual int32_t RestoreCastRoute(int32_t scenario, int32_t direction)
+        override {return 0;}
 };
 
 class ConcreteAudioDeviceAnahs : public AudioDeviceAnahs {

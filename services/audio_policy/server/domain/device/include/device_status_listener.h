@@ -46,6 +46,11 @@ public:
     int32_t SetAudioDeviceAnahsCallback(const sptr<IRemoteObject> &object);
     int32_t UnsetAudioDeviceAnahsCallback();
     void UpdateAnahsPlatformType(std::string anahsShowType);
+    void SendDistributeInfo(const std::string &info);
+    void SetDistributedOnlineStatus(bool status);
+    bool GetDistributedOnlineStatus();
+    void WriteDistributedServiceSysEvent(const std::string &info, const DStatusInfo &statusInfo,
+        int32_t serviceStatus);
 
 private:
 #ifdef AUDIO_WIRED_DETECT
@@ -56,6 +61,7 @@ private:
     struct ServiceStatusListener *listener_;
     sptr<IStandardAudioAnahsManagerListener> audioDeviceAnahsCb_;
     std::string anahsShowType_ = "Dialog";
+    std::atomic<bool> isDistributedOnline_ = false;
 };
 
 #ifdef AUDIO_WIRED_DETECT
