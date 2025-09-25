@@ -2549,6 +2549,49 @@ HWTEST_F(AudioServerUnitTest, ArgDataDump_001, TestSize.Level1)
 
     EXPECT_NE(dumpString, "Hpae AudioServer Data Dump:\n\n");
 }
+/**
+ * @tc.name  : Test SetAudioParameter API
+ * @tc.type  : FUNC
+ * @tc.number: AudioServerSetAudioParameter_001
+ * @tc.desc  : Test SetAudioParameter interface.
+ */
+HWTEST_F(AudioServerUnitTest, AudioServerSetAudioParameter_001, TestSize.Level4)
+{
+    EXPECT_NE(nullptr, audioServer);
+    int32_t ret = audioServer->SetAudioParameter("mute_call", "test");
+    EXPECT_EQ(ret , SUCCESS);
+}
+
+/**
+ * @tc.name  : Test SetAudioParameter API
+ * @tc.type  : FUNC
+ * @tc.number: AudioServerSetAudioParameter_004
+ * @tc.desc  : Test SetAudioParameter interface.
+ */
+HWTEST_F(AudioServerUnitTest, AudioServerSetAudioParameter_004, TestSize.Level4)
+{
+    int PARAMETER_SET_LIMIT = 1024;
+    for (int i = 0; i < PARAMETER_SET_LIMIT; i++){
+        audioServer->SetAudioParameter("key" + std::to_string(i), "value" + std::to_string(i)) ;
+    }
+    EXPECT_NE(audioServer->SetAudioParameter("key", "value") , SUCCESS);
+}
+
+/**
+ * @tc.name  : Test SetAudioParameter API
+ * @tc.type  : FUNC
+ * @tc.number: AudioServerSetAudioParameter_005
+ * @tc.desc  : Test SetAudioParameter interface.
+ */
+HWTEST_F(AudioServerUnitTest, AudioServerSetAudioParameter_005, TestSize.Level4)
+{
+    EXPECT_NE(nullptr, audioServer);
+    AudioScene audioScene = AUDIO_SCENE_RINGING;
+    BluetoothOffloadState a2dpOffloadFlag = NO_A2DP_DEVICE;
+    bool scoExludeFlag = true;
+    int32_t ret = audioServer->SetAudioSceneInner(audioScene, a2dpOffloadFlag, scoExludeFlag);
+    EXPEXT_EQ(SUCCESS, ret);
+}
 
 /**
  * @tc.name  : Test CacheExtraParameters API
