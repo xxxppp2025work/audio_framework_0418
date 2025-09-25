@@ -1348,7 +1348,7 @@ int32_t AudioProcessInClientInner::Release(bool isSwitchStream)
         AUDIO_INFO_LOG("Stream status is already released");
         return SUCCESS;
     }
-    Stop(AudioProcessStage::AUDIO_PROC_STAGE_STOP_BY_RELEASE);
+    (void)Stop(AudioProcessStage::AUDIO_PROC_STAGE_STOP_BY_RELEASE);
     std::unique_lock<std::mutex> loopLock(loopThreadLock_);
     isCallbackLoopEnd_.store(true);
     threadStatusCV_.notify_all();
@@ -1822,6 +1822,7 @@ RestoreStatus AudioProcessInClientInner::SetRestoreStatus(RestoreStatus restoreS
 void AudioProcessInClientInner::SaveAdjustStreamVolumeInfo(float volume, uint32_t sessionId, std::string adjustTime,
     uint32_t code)
 {
+    CHECK_AND_RETURN_LOG(processProxy_ != nullptr, "ipcProxy is null.");
     processProxy_->SaveAdjustStreamVolumeInfo(volume, sessionId, adjustTime, code);
 }
 
