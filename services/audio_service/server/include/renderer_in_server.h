@@ -137,6 +137,10 @@ public:
     int32_t GetActualStreamManagerType() const noexcept;
     
     bool Dump(std::string &dumpString);
+    bool DumpNormal(std::string &dumpString);
+    bool DumpVoipAndDirect(std::string &dumpString);
+    void DumpStreamInfo(std::string &dumpString);
+    void DumpStatusInfo(std::string &dumpString);
     void SetNonInterruptMute(const bool muteFlag);
     RestoreStatus RestoreSession(RestoreInfo restoreInfo);
     int32_t StopSession();
@@ -289,8 +293,7 @@ private:
     std::unordered_map<int32_t, SoftLinkInfo> softLinkInfos_;
     FILE *dumpSoftLink = nullptr;
 
-    RenderTarget lastTarget_;
-
+    RenderTarget lastTarget_ = NORMAL_PLAYBACK;
     uint32_t audioCheckFreq_ = 0;
     uint32_t checkCount_ = 0;
 };
