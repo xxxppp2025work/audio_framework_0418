@@ -28,7 +28,7 @@ class AudioSuiteAissAlgoInterfaceImpl : public AudioSuiteAlgoInterface {
 public:
     AudioSuiteAissAlgoInterfaceImpl() = default;
 
-    ~AudioSuiteAissAlgoInterfaceImpl() = default;
+    ~AudioSuiteAissAlgoInterfaceImpl();
 
     int32_t Init() override;
 
