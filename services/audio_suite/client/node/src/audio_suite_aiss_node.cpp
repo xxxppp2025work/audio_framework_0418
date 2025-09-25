@@ -307,11 +307,11 @@ AudioSuitePcmBuffer AudioSuiteAissNode::channelConvert(AudioSuitePcmBuffer input
     uint32_t inputBuffSize = input.GetFrameLen() * SAMPLE_F32LE;
     uint32_t outputBuffSize = output.GetFrameLen() * SAMPLE_F32LE;
     int32_t ret = SetChannelConvertProcessParam(inChannelInfo, outChannelInfo, SAMPLE_F32LE, true);
-    CHECK_AND_RETURN_RET_LOG(ret == HPAE::DMIX_ERR_SUCCESS, output,
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, output,
         "Set Channel convert processParam failed with error code %{public}d", ret);
     ret = ChannelConvertProcess(input.GetFrameLen() / input.GetChannelCount(),
         input.GetPcmDataBuffer(), inputBuffSize, output.GetPcmDataBuffer(), outputBuffSize);
-    CHECK_AND_RETURN_RET_LOG(ret == HPAE::DMIX_ERR_SUCCESS, output,
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, output,
         "Channel convert process failed with error code %{public}d", ret);
     AUDIO_DEBUG_LOG("AudioSuiteAissNode channelConvert success");
     return output;
