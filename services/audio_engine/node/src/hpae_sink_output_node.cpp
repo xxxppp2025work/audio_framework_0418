@@ -89,7 +89,7 @@ void HpaeSinkOutputNode::DoProcess()
     uint32_t channel = outputData->GetChannelCount();
     uint32_t frameLen = outputData->GetFrameLen();
     ConvertFromFloat(
-        GetBitWidth(), channel * frameLen, outputData->GetPcmDataBuffer(), renderFrameData_.data());
+        GetBitWidth(), channel * frameLen, outputData->GetPcmDataBuffer(), renderFrameData_.data() + currentSize_);
     currentSize_ += frameLen * channel * GetSizeFromFormat(GetBitWidth());
     CHECK_AND_RETURN(currentSize_ >= frameSize_);
 
