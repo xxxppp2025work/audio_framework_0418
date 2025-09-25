@@ -435,6 +435,11 @@ audio_ohos_library("audio_policy_service") {
     external_deps += [ "device_manager:devicemanagersdk" ]
   }
 
+  if (audio_framework_feature_distributed_audio) {
+    defines += [ "FEATURE_DISTRIBUTE_AUDIO" ]
+    external_deps += [ "drivers_interface_distributed_audio:libdaudio_proxy_1.0" ]
+  }
+
   cflags = [ "-Os" ]
   cflags_cc = cflags
   subsystem_name = "multimedia"

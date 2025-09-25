@@ -161,6 +161,8 @@ public:
     MOCK_METHOD(int32_t, OnDistributedOutputChange, (bool isRemote), (override));
     MOCK_METHOD(int32_t, OnDistributedRoutingRoleChange,
         (const std::shared_ptr<AudioDeviceDescriptor> &descriptor, int32_t type), (override));
+    MOCK_METHOD(int32_t, IsDistributionSceneExist, (bool &isExist), (override));
+    MOCK_METHOD(int32_t, RestoreCastRoute, (int32_t scenario, int32_t direction), (override));
 };
 
 /**
@@ -597,6 +599,62 @@ HWTEST(AudioRouterCenterUnitTest, GetBypassWithSco_001, TestSize.Level1)
     AudioScene audioScene = AUDIO_SCENE_DEFAULT;
     auto result = center.GetBypassWithSco(audioScene);
     EXPECT_EQ(result, TEST_RETRETURN);
+}
+
+/**
+ * @tc.name  : Test IsDistributionSceneExist.
+ * @tc.number: IsDistributionSceneExist_001
+ * @tc.desc  : Test IsDistributionSceneExist interface when center->audioDeviceRefinerCb_ is nullpter.
+ */
+HWTEST(AudioRouterCenterUnitTest, IsDistributionSceneExist_001, TestSize.Level1)
+{
+    AudioRouterCenter center;
+    bool isExits = center.IsDistributionSceneExist();
+    EXPECT_EQ(isExits, false);
+}
+
+/**
+ * @tc.name  : Test IsDistributionSceneExist.
+ * @tc.number: IsDistributionSceneExist_002
+ * @tc.desc  : Test IsDistributionSceneExist interface when center.audioDeviceRefinerCb_ is valid.
+ */
+HWTEST(AudioRouterCenterUnitTest, IsDistributionSceneExist_002, TestSize.Level1)
+{
+    AudioRouterCenter center;
+    sptr<MockStandardAudioRoutingManagerListener> cb = new (std::nothrow) MockStandardAudioRoutingManagerListener();
+    ASSERT_NE(cb, nullptr);
+    center.audioDeviceRefinerCb_ = cb;
+
+    bool isExits = center.IsDistributionSceneExist();
+    EXPECT_EQ(isExits, false);
+}
+
+/**
+ * @tc.name  : Test RestoreCastRoute.
+ * @tc.number: RestoreCastRoute_001
+ * @tc.desc  : Test RestoreCastRoute interface when center->audioDeviceRefinerCb_ is nullpter.
+ */
+HWTEST(AudioRouterCenterUnitTest, RestoreCastRoute_001, TestSize.Level1)
+{
+    AudioRouterCenter center;
+    int32_t ret = center.RestoreCastRoute(0, 0);
+    EXPECT_EQ(ret, ERROR);
+}
+
+/**
+ * @tc.name  : Test RestoreCastRoute.
+ * @tc.number: RestoreCastRoute_002
+ * @tc.desc  : Test RestoreCastRoute interface when center.audioDeviceRefinerCb_ is valid.
+ */
+HWTEST(AudioRouterCenterUnitTest, RestoreCastRoute_002, TestSize.Level1)
+{
+    AudioRouterCenter center;
+    sptr<MockStandardAudioRoutingManagerListener> cb = new (std::nothrow) MockStandardAudioRoutingManagerListener();
+    ASSERT_NE(cb, nullptr);
+    center.audioDeviceRefinerCb_ = cb;
+
+    int32_t ret = center.RestoreCastRoute(0, 0);
+    EXPECT_EQ(ret, SUCCESS);
 }
 } // namespace AudioStandard
 } // namespace OHOS

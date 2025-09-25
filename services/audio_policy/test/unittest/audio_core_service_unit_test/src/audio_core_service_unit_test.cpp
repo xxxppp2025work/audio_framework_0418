@@ -87,6 +87,47 @@ void AudioCoreServiceUnitTest::TearDown(void)
     AUDIO_INFO_LOG("AudioCoreServiceUnitTest::TearDown start-end");
 }
 
+class MockStandardAudioRoutingManagerListener : public StandardAudioRoutingManagerListenerStub {
+public:
+    int32_t OnDistributedRoutingRoleChange(
+        const std::shared_ptr<AudioDeviceDescriptor> &descriptor, int32_t type) override
+    {
+        return 0;
+    }
+    int32_t OnAudioOutputDeviceRefined(std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs,
+        const FetchDeviceInfo &fetchDeviceInfo) override
+    {
+        return 0;
+    }
+    int32_t OnAudioDupDeviceRefined(std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs,
+        const FetchDeviceInfo &fetchDeviceInfo) override
+    {
+        return 0;
+    }
+    int32_t OnAudioInputDeviceRefined(std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs,
+        int32_t routerType, int32_t sourceType, int32_t clientUid, int32_t audioPipeType) override
+    {
+        return 0;
+    }
+    int32_t GetSplitInfoRefined(std::string &splitInfo) override
+    {
+        return 0;
+    }
+    int32_t OnDistributedOutputChange(bool isRemote) override
+    {
+        return 0;
+    }
+    int32_t IsDistributionSceneExist(bool &isExist) override
+    {
+        isExist = true;
+        return 0;
+    }
+    int32_t RestoreCastRoute(int32_t scenario, int32_t direction) override
+    {
+        return 0;
+    }
+};
+
 /**
 * @tc.name  : Test AudioCoreService.
 * @tc.number: CreateRenderClient_001
@@ -1822,6 +1863,32 @@ HWTEST_F(AudioCoreServiceUnitTest, PlayBackToInjection_001, TestSize.Level1)
     ASSERT_NE(audioCoreService, nullptr);
     int32_t ret = audioCoreService->PlayBackToInjection(1111);
     EXPECT_NE(ret, SUCCESS);
+}
+
+/**
+* @tc.name  : Test AudioCoreService.
+* @tc.number: RestoreDistributedDevice_001
+* @tc.desc  : Test RestoreDistributedDevice interface when distributed service online
+*/
+HWTEST_F(AudioCoreServiceUnitTest, RestoreDistributedDevice_001, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+    audioCoreService->Init();
+    ASSERT_NE(audioCoreService->deviceStatusListener_, nullptr);
+
+    sptr<MockStandardAudioRoutingManagerListener> cb = new (std::nothrow) MockStandardAudioRoutingManagerListener();
+    ASSERT_NE(cb, nullptr);
+    sptr<IRemoteObject> remoteObj = cb->AsObject();
+    EXPECT_NE(remoteObj, nullptr);
+    int32_t ret = AudioRouterCenter::GetAudioRouterCenter().SetAudioDeviceRefinerCallback(remoteObj);
+    EXPECT_EQ(ret, SUCCESS);
+
+    audioCoreService->deviceStatusListener_->SetDistributedOnlineStatus(true);
+    audioCoreService->RestoreDistributedDevice();
+
+    std::set<std::string> deviceNames = audioCoreService->GetConnectedDistributedDeviceNames();
+    EXPECT_EQ(deviceNames.size(), 0);
 }
 } // namespace AudioStandard
 } // namespace OHOS

@@ -55,6 +55,9 @@ public:
     int32_t NotifyDistributedOutputChange(bool isRemote);
 
     bool IsConfigRouterStrategy(SourceType sourceType);
+
+    bool IsDistributionSceneExist();
+    int32_t RestoreCastRoute(int32_t scenario, int32_t direction);
 private:
     AudioRouterCenter()
     {
