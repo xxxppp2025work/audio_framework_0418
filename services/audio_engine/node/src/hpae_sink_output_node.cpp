@@ -44,6 +44,7 @@ HpaeSinkOutputNode::HpaeSinkOutputNode(HpaeNodeInfo &nodeInfo)
 {
     AUDIO_INFO_LOG("name is %{public}s", sinkOutAttr_.adapterName.c_str());
     frameSize_ = nodeInfo.frameLen * nodeInfo.channels * GetSizeFromFormat(nodeInfo.format);
+    AUDIO_INFO_LOG("[CHJ] frameSize_ is %{public}u", frameSize_);
 #ifdef ENABLE_HIDUMP_DFX
     SetNodeName("hpaeSinkOutputNode");
     if (auto callback = GetNodeStatusCallback().lock()) {
@@ -91,6 +92,7 @@ void HpaeSinkOutputNode::DoProcess()
     ConvertFromFloat(
         GetBitWidth(), channel * frameLen, outputData->GetPcmDataBuffer(), renderFrameData_.data() + currentSize_);
     currentSize_ += frameLen * channel * GetSizeFromFormat(GetBitWidth());
+    AUDIO_INFO_LOG("[CHJ] currentSize_ = %{public}u", currentSize_);
     CHECK_AND_RETURN(currentSize_ >= frameSize_);
 
     uint64_t writeLen = 0;
@@ -104,6 +106,7 @@ void HpaeSinkOutputNode::DoProcess()
     HandleHapticParam(renderFrameTimes_);
     renderFrameTimes_ += MS_PER_FRAME;
     auto ret = audioRendererSink_->RenderFrame(*renderFrameData, frameSize_, writeLen);
+    AUDIO_WARNING_LOG("[CHJ] writeLen = %{public}" PRIu64, writeLen);
     if (ret != SUCCESS || writeLen != frameSize_) {
         AUDIO_ERR_LOG("RenderFrame failed");
         if (GetDeviceClass() != "remote") {
