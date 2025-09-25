@@ -12,8 +12,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#ifndef LOG_TAG
+#define LOG_TAG "AudioSuiteAissNode"
+#endif
 
 #include "audio_suite_aiss_node.h"
+#include "channel_converter.h"
 
 namespace OHOS {
 namespace AudioStandard {
