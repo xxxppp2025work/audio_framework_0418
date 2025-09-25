@@ -17,7 +17,7 @@
 #endif
 
 #include "audio_suite_aiss_node.h"
-#include "channel_converter.h"
+#include "mixer_utils.h"
 
 namespace OHOS {
 namespace AudioStandard {
