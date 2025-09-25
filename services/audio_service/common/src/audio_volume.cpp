@@ -300,12 +300,18 @@ void AudioVolume::SaveAdjustStreamVolumeInfo(float volume, uint32_t sessionId, s
     adjustStreamVolumeInfo.invocationTime = invocationTime;
     switch (code) {
         case static_cast<uint32_t>(AdjustStreamVolume::STREAM_VOLUME_INFO):
+            CHECK_AND_RETURN_LOG(setStreamVolumeInfo_ != nullptr,
+                "save adjustStreamVolumeInfo failed, setStreamVolumeInfo_ is null.");
             setStreamVolumeInfo_->Add(adjustStreamVolumeInfo);
             break;
         case static_cast<uint32_t>(AdjustStreamVolume::LOW_POWER_VOLUME_INFO):
+            CHECK_AND_RETURN_LOG(setLowPowerVolumeInfo_ != nullptr,
+                "save adjustStreamVolumeInfo failed, setLowPowerVolumeInfo_ is null.");
             setLowPowerVolumeInfo_->Add(adjustStreamVolumeInfo);
             break;
         case static_cast<uint32_t>(AdjustStreamVolume::DUCK_VOLUME_INFO):
+            CHECK_AND_RETURN_LOG(setDuckVolumeInfo_ != nullptr,
+                "save adjustStreamVolumeInfo failed, setDuckVolumeInfo_ is null.");
             setDuckVolumeInfo_->Add(adjustStreamVolumeInfo);
             break;
         default:
@@ -317,12 +323,19 @@ std::vector<AdjustStreamVolumeInfo> AudioVolume::GetStreamVolumeInfo(AdjustStrea
 {
     switch (volumeType) {
         case AdjustStreamVolume::STREAM_VOLUME_INFO:
+            CHECK_AND_RETURN_RET_LOG(setStreamVolumeInfo_ != nullptr, {},
+                "get streamVolumeInfo failed, setStreamVolumeInfo_ is null.");
             return setStreamVolumeInfo_->GetData();
         case AdjustStreamVolume::LOW_POWER_VOLUME_INFO:
+            CHECK_AND_RETURN_RET_LOG(setLowPowerVolumeInfo_ != nullptr, {},
+                "get streamVolumeInfo failed, setLowPowerVolumeInfo_ is null.");
             return setLowPowerVolumeInfo_->GetData();
         case AdjustStreamVolume::DUCK_VOLUME_INFO:
+            CHECK_AND_RETURN_RET_LOG(setDuckVolumeInfo_ != nullptr, {},
+                "get streamVolumeInfo failed, setDuckVolumeInfo_ is null.");
             return setDuckVolumeInfo_->GetData();
         default:
+            AUDIO_WARNING_LOG("Invalid volume type.");
             return {};
     }
 }
