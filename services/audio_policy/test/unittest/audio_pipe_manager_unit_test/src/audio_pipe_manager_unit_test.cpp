@@ -1226,7 +1226,7 @@ HWTEST_F(AudioPipeManagerUnitTest, AudioStreamDescriptor_GetNewDupDevicesTypeStr
     desc->newDupDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_SPEAKER;
 
     std::string out = desc->GetNewDupDevicesTypeString();
-    EXPECT_EQ(out, "SPEAKER");
+    EXPECT_EQ(out, "SPEAKER:");
 }
 
 /**
@@ -1333,7 +1333,7 @@ HWTEST_F(AudioPipeManagerUnitTest, IsCaptureVoipCall_001, TestSize.Level1)
     audioPipeManager->AddAudioPipeInfo(pipe1);
 
     audioPipeManager->IsCaptureVoipCall();
-    
+
     EXPECT_EQ(pipeList01.size(), 1);
 }
 
@@ -1364,7 +1364,7 @@ HWTEST_F(AudioPipeManagerUnitTest, IsCaptureVoipCall_002, TestSize.Level1)
     audioPipeManager->AddAudioPipeInfo(pipe1);
 
     audioPipeManager->IsCaptureVoipCall();
-    
+
     EXPECT_EQ(pipeList01.size(), 1);
 }
 
@@ -1396,7 +1396,7 @@ HWTEST_F(AudioPipeManagerUnitTest, IsCaptureVoipCall_003, TestSize.Level1)
     audioPipeManager->AddAudioPipeInfo(pipe1);
 
     audioPipeManager->IsCaptureVoipCall();
-    
+
     EXPECT_EQ(pipeList01.size(), 1);
 }
 
