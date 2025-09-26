@@ -105,7 +105,7 @@ private:
     bool IsHeadTrackingDataRequestedForCurrentDevice();
     void UpdateHeadTrackingDeviceState(bool outputDeviceChange, std::string preDeviceAddress = "");
     void HandleHeadTrackingDeviceChange(const std::unordered_map<std::string, bool> &changeInfo);
-    int32_t UpdateDeviceSpatialInfo(const uint32_t deviceID, const std::string deviceSpatialInfo);
+    void UpdateDeviceSpatialInfo(const std::string deviceSpatialInfo);
     void UpdateDeviceSpatialMapInfo(const std::string address, const std::string deviceSpatialInfo);
     std::string RemoveOldestDevice();
     std::string GetCurrTimestamp();

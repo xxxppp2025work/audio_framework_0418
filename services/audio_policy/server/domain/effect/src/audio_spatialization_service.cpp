@@ -665,14 +665,20 @@ int32_t AudioSpatializationService::InitNewSpatialInfo()
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "Failed to read spatialization_state_device from setting db!"
         "Err: %{public}d", ret);
     size_t start = 0;
-    while (true) {
+    bool exitLoop = false;
+    while (!exitLoop) {
         size_t open = allDeviceSpatialInfo.find('{', start);
         size_t close = allDeviceSpatialInfo.find('}', open);
         if (open == std::string::npos || close == std::string::npos) {
-            break;
+            exitLoop = true;
+        } else {
+            size_t length = close - open - 1;
+            if (length > 0 && open + 1 < allDeviceSpatialInfo.length()) {
+                UpdateDeviceSpatialInfo(allDeviceSpatialInfo.substr(open + 1, length));
+            } 
+            start = close + 1;
         }
-        UpdateDeviceSpatialInfo(allDeviceSpatialInfo.substr(open + 1, close - open - 1));
-        start = close + 1;
+
     }
     return SUCCESS;
 }
