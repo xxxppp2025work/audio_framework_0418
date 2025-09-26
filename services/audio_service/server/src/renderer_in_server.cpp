@@ -780,11 +780,9 @@ int32_t RendererInServer::OnWriteData(int8_t *inputData, size_t requestDataLen)
             .dataLength = requestDataLen
         };
 
-        if (AudioDump::GetInstance().GetVersionType() == DumpFileUtil::BETA_VERSION) {
-            DumpFileUtil::WriteDumpFile(dumpC2S_, static_cast<void *>(bufferDesc.buffer), bufferDesc.bufLength);
-            AudioCacheMgr::GetInstance().CacheData(dumpFileName_,
-                static_cast<void *>(bufferDesc.buffer), bufferDesc.bufLength);
-        }
+        DumpFileUtil::WriteDumpFile(dumpC2S_, static_cast<void *>(bufferDesc.buffer), bufferDesc.bufLength);
+        AudioCacheMgr::GetInstance().CacheData(dumpFileName_,
+            static_cast<void *>(bufferDesc.buffer), bufferDesc.bufLength);
 
         OtherStreamEnqueue(bufferDesc);
         audioStreamChecker_->RecordNormalFrame();
