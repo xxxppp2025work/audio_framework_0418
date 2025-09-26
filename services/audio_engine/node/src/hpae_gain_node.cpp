@@ -85,7 +85,8 @@ HpaePcmBuffer *HpaeGainNode::SignalProcess(const std::vector<HpaePcmBuffer *> &i
     uint32_t frameLen = inputs[0]->GetFrameLen();
     uint32_t channelCount = inputs[0]->GetChannelCount();
     uint32_t sampleRate = inputs[0]->GetSampleRate();
-
+    AUDIO_INFO_LOG("[PRC] channel = %{public}u, frameLen = %{public}u, sampleRate = %{public}u",
+        channelCount, frameLen, sampleRate);
 #ifdef ENABLE_HOOK_PCM
     if (!outputPcmDumper_ || channelCount != GetChannelCount() || sampleRate != GetSampleRate()) {
         // update node info and dump info

@@ -89,10 +89,14 @@ void HpaeSinkOutputNode::DoProcess()
     HandlePaPower(outputData);
     uint32_t channel = outputData->GetChannelCount();
     uint32_t frameLen = outputData->GetFrameLen();
+    uint32_t sampleRate = outputData->GetSampleRate();
+    AUDIO_INFO_LOG("[PRC] channel = %{public}u, frameLen = %{public}u, sampleRate = %{public}u",
+        channel, frameLen, sampleRate);
+    AUDIO_INFO_LOG("[PRC] sinkoutput node framelen = %{public}u, channel = %{public}u", GetFrameLen(), GetChannelCount());
     ConvertFromFloat(
         GetBitWidth(), channel * frameLen, outputData->GetPcmDataBuffer(), renderFrameData_.data() + currentSize_);
     currentSize_ += frameLen * channel * GetSizeFromFormat(GetBitWidth());
-    AUDIO_INFO_LOG("[CHJ] currentSize_ = %{public}u", currentSize_);
+    AUDIO_INFO_LOG("[CHJ] currentSize_ = %{public}u frameSize_ = %{public}u", currentSize_, frameSize_);
     CHECK_AND_RETURN(currentSize_ >= frameSize_);
 
     uint64_t writeLen = 0;
