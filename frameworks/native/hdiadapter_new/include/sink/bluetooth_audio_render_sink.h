@@ -184,12 +184,16 @@ private:
     uint32_t bufferTotalFrameSize_ = 0;
     uint32_t eachReadFrameSize_ = 0;
     uint32_t syncInfoSize_ = 0;
-    typedef struct A2dpParam {
+    struct A2dpParam {
         AudioParamKey key_ = AudioParamKey::NONE;
         std::string condition_ = "";
         std::string value_ = "";
-    }A2dpParam;
-    std::vector<A2dpParam> a2dpParam_;
+        bool empty() const {
+            return key_ == AudioParamKey::NONE && condition_.empty() && value_.empty();
+        }
+    };
+    A2dpParam a2dpParam_;
+    std::mutex a2dpParamMutex_;
 };
 
 } // namespace AudioStandard
