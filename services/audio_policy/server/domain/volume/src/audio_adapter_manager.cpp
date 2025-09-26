@@ -28,6 +28,7 @@
 #include "audio_volume.h"
 #include "audio_utils.h"
 #include "audio_zone_service.h"
+#include "audio_spatialization_service.h"
 
 using namespace std;
 
@@ -219,6 +220,7 @@ void AudioAdapterManager::InitKVStoreInternal()
     if (handler_ != nullptr) {
         handler_->SendKvDataUpdate(isFirstBoot);
     }
+    AudioSpatializationService::GetAudioSpatializationService().InitSpatializationState();
 }
 
 void AudioAdapterManager::HandleKvData(bool isFirstBoot)
