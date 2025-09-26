@@ -53,7 +53,7 @@ sptr<AudioProcessInServer> AudioProcessInServer::Create(const AudioProcessConfig
 
 void AudioProcessInServer::UpdateStreamInfo()
 {
-    CHECK_AND_RETURN_LOG(checkCount_ <= audioCheckFreq_, "the stream had been already checked");
+    CHECK_AND_RETURN(checkCount_ <= audioCheckFreq_);
 
     if ((audioCheckFreq_ == checkCount_) || (checkCount_ == 0)) {
         AudioStreamConcurrencyDetector::GetInstance().UpdateWriteTime(processConfig_, sessionId_);
