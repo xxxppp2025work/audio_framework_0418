@@ -427,7 +427,7 @@ void HdiAdapterManager::DoSetSinkPrestoreInfo(std::shared_ptr<IAudioRenderSink> 
     ret = sinkPrestoreInfo_.Get(SET_BLUTTOOTH_PARAMS, param);
     if (ret == SUCCESS && type == HDI_ID_TYPE_BLUETOOTH) {
         sink->SetBluetoothSinkParam(param.first, param.second.first, param.second.second);
-        AUDIO_INFO_LOG("Set AudioParamKey %{public}u, condition %{public}s, value %{public}s", param.first, param.second.first, param.second.second);
+        AUDIO_INFO_LOG("Set AudioParamKey %{public}u, condition %{public}s, value %{public}s", param.first, param.second.first.c_str(), param.second.second,c_str());
         if (renderSinks_.find(renderId) != renderSinks_.end()) {
             sink->SetBluetoothSinkParam(param.first, param.second.first, param.second.second);
         }
