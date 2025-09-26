@@ -675,10 +675,9 @@ int32_t AudioSpatializationService::InitNewSpatialInfo()
             size_t length = close - open - 1;
             if (length > 0 && open + 1 < allDeviceSpatialInfo.length()) {
                 UpdateDeviceSpatialInfo(allDeviceSpatialInfo.substr(open + 1, length));
-            } 
+            }
             start = close + 1;
         }
-
     }
     return SUCCESS;
 }
