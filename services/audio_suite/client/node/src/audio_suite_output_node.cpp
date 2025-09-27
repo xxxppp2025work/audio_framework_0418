@@ -17,6 +17,10 @@
 #define LOG_TAG "AudioSuiteOutputNode"
 #endif
 
+constexpr int REASAMPLE_QUAILTY = 5;
+constexpr int FRAME_TIME = 20;
+constexpr int CONVERSION = 1000;
+
 #include "audio_errors.h"
 #include "audio_suite_log.h"
 #include "audio_suite_input_node.h"
@@ -30,7 +34,11 @@ namespace OHOS {
 namespace AudioStandard {
 namespace AudioSuite {
 
-AudioOutputNode::AudioOutputNode(AudioFormat format) : AudioNode(AudioNodeType::NODE_TYPE_OUTPUT, format)
+AudioOutputNode::AudioOutputNode(AudioFormat format) : 
+    AudioNode(AudioNodeType::NODE_TYPE_OUTPUT, format),
+    rate_(SAMPLE_RATE_192000),
+    channelOutput_(rate_, STEREO, CH_LAYOUT_STEREO),
+    rateOutput_(rate_, STEREO, CH_LAYOUT_STEREO),
 {
     AUDIO_INFO_LOG("AudioOutputNode nodeId is %{public}u, nodeType is %{public}d",
         GetAudioNodeInfo().nodeId, GetAudioNodeInfo().nodeType);
@@ -263,6 +271,34 @@ int32_t AudioOutputNode::DoProcess(uint8_t *audioData, int32_t frameSize, int32_
     }
     AUDIO_ERR_LOG("write error");
     return ERROR;
+}
+
+AudioSuitePcmBuffer *outputFormatConvert(AudioSuitePcmBuffer *input)
+{
+    AUDIO_INFO_LOG("Channel: %{public}d, SampleRate: %{public}d",
+        input->GetChannelCount(), input->GetSampleRate());
+
+    if (input->GetSampleRate() != rate_) {
+        CHECK_AND_RETURN_RET_LOG(preRateProcess(input, rate_, input->GetChannelCount()),
+            nullptr, "preRateProcess failed.");
+
+        if (input->GetChannelCount() != STEREO) {
+            CHECK_AND_RETURN_RET_LOG(preChannelProcess(&rateOutput_, rateOutput_.GetSampleRate(),
+                STEREO), nullptr, "preRateProcess failed.");
+            return &channelOutput_;
+        }
+        return &rateOutput_;
+    }
+
+    if (input->GetChannelCount() != STEREO) {
+        CHECK_AND_RETURN_RET_LOG(preChannelProcess(input, input->GetSampleRate(),
+            STEREO), nullptr, "preRateProcess failed.");
+        return &channelOutput_;
+    }
+
+    return input;
+
+
 }
 
 }  // namespace AudioSuite

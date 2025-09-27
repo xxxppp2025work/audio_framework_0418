@@ -61,6 +61,25 @@ private:
     InputPort<AudioSuitePcmBuffer *> inputStream_;
     std::vector<uint8_t> cacheBuffer_;
     HPAE::ChannelConverter channelConverter_;
+    AudioSamplingRate rate_;
+    AudioSuitePcmBuffer channelOutput_;
+    AudioSuitePcmBuffer rateOutput_;
+    AudioFormat format_;
+    uint32_t frameLen_;
+    uint32_t channel_sampleRate_ = SAMPLE_RATE_192000;
+    uint32_t channel_channelCount_ = STEREO;
+
+    uint32_t rate_sampleRate_ = SAMPLE_RATE_192000;
+    uint32_t rate_channelCount_ = STEREO;
+
+    AudioSuitePcmBuffer *outputFormatConvert(AudioSuitePcmBuffer *input);
+    AudioSuitePcmBuffer *preRateProcess(AudioSuitePcmBuffer *input, 
+            uint32_t sampleRate, uint32_t channelCount);
+    
+    AudioSuitePcmBuffer *preChannelProcess(AudioSuitePcmBuffer *input, 
+            uint32_t sampleRate, uint32_t channelCount);
+    AudioChannelLayout GetDefaultChannelLayout(AudioChannel channels);
+    uint32_t GetBitPerSampleFromAudioFormat(AudioSampleFormat format);
 };
 
 }  // namespace AudioSuite
