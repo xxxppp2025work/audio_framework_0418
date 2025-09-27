@@ -359,6 +359,8 @@ private:
         const AudioStreamDeviceChangeReasonExt reason);
     int32_t ActivateNearlinkDevice(const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
         const AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReasonExt::ExtEnum::UNKNOWN);
+    bool IsVoiceStreamType(StreamUsage streamUsage);
+    bool IsVoiceSourceType(SourceType sourceType);
     void HandleNearlinkErrResult(int32_t result, shared_ptr<AudioDeviceDescriptor> devDesc);
     int32_t LoadA2dpModule(DeviceType deviceType, const AudioStreamInfo &audioStreamInfo,
         std::string networkId, std::string sinkName, SourceType sourceType);
@@ -625,6 +627,7 @@ private:
     std::condition_variable updateModemRouteCV_;
     bool updateModemRouteFinished_ = false;
     bool needUnmuteVoiceCall_ = false;
+    bool isVoiceType_ = true;
 
     DistributedRoutingInfo distributedRoutingInfo_ = {
         .descriptor = nullptr,
