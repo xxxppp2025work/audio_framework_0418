@@ -1610,6 +1610,11 @@ int32_t AudioCoreService::StartInjection(uint32_t streamId)
     return SUCCESS;
 }
 
+void AudioCoreService::RemoveIdForInjector(uint32_t streamId)
+{
+    audioInjectorPolicy_.RemoveStreamDescriptor(streamId);
+}
+
 int32_t AudioCoreService::A2dpOffloadGetRenderPosition(uint32_t &delayValue, uint64_t &sendDataSize,
                                                        uint32_t &timeStamp)
 {

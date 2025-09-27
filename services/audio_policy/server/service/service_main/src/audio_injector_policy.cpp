@@ -44,13 +44,27 @@ int32_t AudioInjectorPolicy::Init()
         moduleInfo.rate = "48000";
         moduleInfo.bufferSize = "3840"; // 20ms
 
-        int32_t ret = audioIOHandleMap_.OpenPortAndInsertIOHandle(moduleInfo.name, moduleInfo);
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "open port failed");
+        uint32_t paIndex = 0;
+        AudioIOHandle ioHandle = AudioPolicyManagerFactory::GetAudioPolicyManager().OpenAudioPort(moduleInfo, paIndex);
+        CHECK_AND_RETURN_RET_LOG(paIndex != HDI_INVALID_ID, ERR_OPERATION_FAILED,
+            "OpenAudioPort failed paId[%{public}u]", paIndex);
+
+        std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+        pipeInfo->id_ = ioHandle;
+        pipeInfo->paIndex_ = paIndex;
+        pipeInfo->name_ = VIRTUAL_INJECTOR;
+        pipeInfo->pipeRole_ = PIPE_ROLE_OUTPUT;
+        pipeInfo->routeFlag_ = AUDIO_OUTPUT_FLAG_NORMAL;
+        pipeInfo->adapterName_ = moduleInfo.adapterName;
+        pipeInfo->moduleInfo_ = moduleInfo;
+        pipeInfo->pipeAction_ = PIPE_ACTION_DEFAULT;
+        pipeInfo->InitAudioStreamInfo();
+        AudioPipeManager::GetPipeManager()->AddAudioPipeInfo(pipeInfo);
+        audioIOHandleMap_.AddIOHandleInfo(VIRTUAL_INJECTOR, ioHandle);
         isOpened_ = true;
         this->moduleInfo_ = moduleInfo;
-        CHECK_AND_RETURN_RET_LOG(pipeManager_ != nullptr, ERROR, "pipeManager_ is null");
-        renderPortIdx_ = pipeManager_->GetPaIndexByName(moduleInfo.name);
-        CHECK_AND_RETURN_RET_LOG(renderPortIdx_ != HDI_INVALID_ID, ERROR, "renderPortIdx error!");
+        renderPortIdx_ = paIndex;
+
     }
     return SUCCESS;
 }
@@ -110,7 +124,6 @@ int32_t AudioInjectorPolicy::GetRendererStreamCount()
 
 void AudioInjectorPolicy::SetCapturePortIdx(uint32_t idx)
 {
-    std::lock_guard<std::shared_mutex> lock(injectLock_);
     capturePortIdx_ = idx;
 }
 
