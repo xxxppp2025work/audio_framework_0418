@@ -625,7 +625,8 @@ int32_t AudioPipeManager::IsCaptureVoipCall()
             CHECK_AND_CONTINUE_LOG(stream != nullptr, "stream is null");
             bool isRunning = stream->IsRunning();
             CHECK_AND_CONTINUE_LOG(isRunning == true, "isRunning is false");
-            if (stream->routeFlag_ & AUDIO_INPUT_FLAG_VOIP) {
+            if ((stream->routeFlag_ & AUDIO_INPUT_FLAG_NORMAL) &&
+                    stream->capturerInfo_.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION) {
                 audioInjectorPolicy.SetCapturePortIdx((*it)->paIndex_);
                 return NORMAL_VOIP;
             } else if (stream->routeFlag_ & AUDIO_INPUT_FLAG_VOIP_FAST) {
