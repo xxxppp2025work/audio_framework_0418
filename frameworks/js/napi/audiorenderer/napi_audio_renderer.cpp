@@ -679,13 +679,14 @@ napi_value NapiAudioRenderer::Write(napi_env env, napi_callback_info info)
         auto obj = reinterpret_cast<NapiAudioRenderer*>(context->native);
         ObjectRefMap objectGuard(obj);
         auto *napiAudioRenderer = objectGuard.GetPtr();
-        CHECK_AND_RETURN_RET_LOG(CheckAudioRendererStatus(napiAudioRenderer, context),
-            nullptr, "context object state is error.");
-        AudioRendererInfo rendererInfo = {};
-        napiAudioRenderer->audioRenderer_->GetRendererInfo(rendererInfo);
-        std::string bundleName = AudioSystemManager::GetInstance()->GetSelfBundleName();
-        NapiDfxUtils::ReportAudioMainThreadEvent(bundleName, NapiDfxUtils::SteamDirection::PLAYBACK,
-                    rendererInfo.streamUsage, NapiDfxUtils::MainThreadCallFunc::WRITE);
+        if (CheckAudioRendererStatus(napiAudioRenderer, context) == true) {
+            AudioRendererInfo rendererInfo = {};
+            napiAudioRenderer->audioRenderer_->GetRendererInfo(rendererInfo);
+            std::string bundleName = AudioSystemManager::GetInstance()->GetSelfBundleName();
+            NapiDfxUtils::ReportAudioMainThreadEvent(bundleName, NapiDfxUtils::SteamDirection::PLAYBACK,
+                rendererInfo.streamUsage, NapiDfxUtils::MainThreadCallFunc::WRITE);
+        }
+
     }
 
     auto inputParser = [env, context](size_t argc, napi_value *argv) {
@@ -2349,7 +2350,7 @@ void NapiAudioRenderer::RegisterRendererWriteDataCallback(napi_env env, napi_val
         napiRenderer->audioRenderer_->GetRendererInfo(rendererInfo);
         std::string bundleName = AudioSystemManager::GetInstance()->GetSelfBundleName();
         NapiDfxUtils::ReportAudioMainThreadEvent(bundleName, NapiDfxUtils::SteamDirection::PLAYBACK,
-                rendererInfo.streamUsage, NapiDfxUtils::MainThreadCallFunc::WRITECB);
+            rendererInfo.streamUsage, NapiDfxUtils::MainThreadCallFunc::WRITECB);
     }
 
     AUDIO_INFO_LOG("Register Callback is successful");
