@@ -429,15 +429,13 @@ uint32_t AudioInputNode::GetFrameSize(const AudioFormat& format)
 
 int32_t AudioInputNode::HandleTapCallback()
 {
-    CHECK_AND_RETURN_RET(outputStream_ != nullptr, ERR_INVALID_PARAM,
-        "AudioInputNode::HandleTapCallback outputStream_ is null");
-    CHECK_AND_RETURN_RET_LOG(inputNodeBuffer_ != nullptr, ERR_INVALID_OPERATION,
-        "AudioInputNode::HandleTapCallback inputNodeBuffer_ is null");
+    CHECK_AND_RETURN_RET(outputStream_ != nullptr, ERR_INVALID_PARAM);
+    CHECK_AND_RETURN_RET(inputNodeBuffer_ != nullptr, ERR_INVALID_OPERATION);
     std::shared_ptr<SuiteNodeReadTapDataCallback> callback = tap_.GetOnReadTapDataCallback();
-    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "tap callback is nullptr");
+    CHECK_AND_RETURN_RET(callback != nullptr, ERR_INVALID_PARAM);
     AudioNodePortType portType = outputStream_->GetPortType();
     AudioNodePortType tapType = tap_.GetAudioNodePortType();
-    CHECK_AND_RETURN_RET_LOG(portType == tapType, ERR_INVALID_PARAM, "tap error");
+    CHECK_AND_RETURN_RET(portType == tapType, ERR_INVALID_PARAM);
     callback->OnReadTapDataCallback(static_cast<void*>(inputNodeBuffer_->GetPcmDataBuffer()),
         inputNodeBuffer_->GetFrameLen() * sizeof(float));
     return SUCCESS;
