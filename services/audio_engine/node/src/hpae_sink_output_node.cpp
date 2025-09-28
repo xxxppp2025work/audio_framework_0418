@@ -108,7 +108,7 @@ void HpaeSinkOutputNode::DoProcess()
     intervalTimer_.Stop();
     if (outputPcmDumper_) {
         outputPcmDumper_->CheckAndReopenHandle();
-        outputPcmDumper_->Dump((int8_t *)renderFrameData_, frameSize_);
+        outputPcmDumper_->Dump((int8_t *)renderFrameData, frameSize_);
     }
 #endif
     HandleHapticParam(renderFrameTimes_);
