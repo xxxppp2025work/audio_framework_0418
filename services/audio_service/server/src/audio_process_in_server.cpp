@@ -965,14 +965,21 @@ int32_t AudioProcessInServer::CaptureDataResampleProcess(const size_t bufLen,
     if (resampler_ == nullptr) {
         resampler_ = std::make_unique<HPAE::ProResampler>(srcRate, dstRate, srcInfo.channels, 1);
     }
-    uint32_t resampleBuffSize = bufLen / srcInfo.channels;  // resampler inner will multiply channels
+
+    uint32_t format = static_cast<uint32_t>(srcInfo.format);
+    uint32_t channels = static_cast<uint32_t>(srcInfo.channels);
+    uint32_t spanNumPerSecond = (srcRate * channels * format) / bufLen;
+    CHECK_AND_RETURN_RET_LOG(spanNumPerSecond != 0, ERR_WRITE_FAILED, "Capture data resample cal zero");
+    uint32_t resampleInBuffSize = bufLen / (channels * format);
+    uint32_t resampleOutBuffSize = dstRate / spanNumPerSecond;
+    uint32_t outBuffLen = resampleOutBuffSize * channels * format; // here need use src chn and format
     float *resampleOutBuff =
-        reinterpret_cast<float*>(ReallocVectorBufferAndClear(procParams.rendererConvBuffer_, bufLen));
-    ret = resampler_->Process(resampleInBuff, resampleBuffSize, resampleOutBuff, resampleBuffSize);
+        reinterpret_cast<float*>(ReallocVectorBufferAndClear(procParams.rendererConvBuffer_, outBuffLen));
+    ret = resampler_->Process(resampleInBuff, resampleInBuffSize, resampleOutBuff, resampleOutBuffSize);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Capture data resample failed");
 
     outBuf.buffer = reinterpret_cast<uint8_t*>(resampleOutBuff);
-    outBuf.bufLength = bufLen;
+    outBuf.bufLength = outBuffLen;
 
     return SUCCESS;
 }
