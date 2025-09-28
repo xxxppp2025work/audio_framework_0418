@@ -20,7 +20,7 @@
 
 namespace OHOS {
 namespace AudioStandard {
-class OHAudioSuiteUnitTest : public testing::Test {
+class OHAudioSuiteUnitTest  : public testing::Test {
 public:
     static void SetUpTestCase(void);
     static void TearDownTestCase(void);
