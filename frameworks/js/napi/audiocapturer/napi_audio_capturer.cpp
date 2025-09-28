@@ -602,13 +602,13 @@ napi_value NapiAudioCapturer::Read(napi_env env, napi_callback_info info)
         auto obj = reinterpret_cast<NapiAudioCapturer*>(context->native);
         ObjectRefMap objectGuard(obj);
         auto *napiAudioCapturer = objectGuard.GetPtr();
-        CHECK_AND_RETURN_RET_LOG(CheckAudioCapturerStatus(napiAudioCapturer, context),
-            nullptr, "context object state is error.");
-        AudioCapturerInfo capturerInfo = {};
-        napiAudioCapturer->audioCapturer_->GetCapturerInfo(capturerInfo);
-        std::string bundleName = AudioSystemManager::GetInstance()->GetSelfBundleName();
-        NapiDfxUtils::ReportAudioMainThreadEvent(bundleName, NapiDfxUtils::SteamDirection::CAPTURE,
+        if (CheckAudioCapturerStatus(napiAudioCapturer, context) == true) {
+            AudioCapturerInfo capturerInfo = {};
+            napiAudioCapturer->audioCapturer_->GetCapturerInfo(capturerInfo);
+            std::string bundleName = AudioSystemManager::GetInstance()->GetSelfBundleName();
+            NapiDfxUtils::ReportAudioMainThreadEvent(bundleName, NapiDfxUtils::SteamDirection::CAPTURE,
                 capturerInfo.sourceType, NapiDfxUtils::MainThreadCallFunc::READ);
+        }
     }
 
     auto inputParser = [env, context](size_t argc, napi_value *argv) {
@@ -1306,7 +1306,7 @@ void NapiAudioCapturer::RegisterCapturerReadDataCallback(napi_env env, napi_valu
         napiCapturer->audioCapturer_->GetCapturerInfo(capturerInfo);
         std::string bundleName = AudioSystemManager::GetInstance()->GetSelfBundleName();
         NapiDfxUtils::ReportAudioMainThreadEvent(bundleName, NapiDfxUtils::SteamDirection::CAPTURE,
-                capturerInfo.sourceType, NapiDfxUtils::MainThreadCallFunc::READCB);
+            capturerInfo.sourceType, NapiDfxUtils::MainThreadCallFunc::READCB);
     }
 
     AUDIO_INFO_LOG("Register Callback is successful");
