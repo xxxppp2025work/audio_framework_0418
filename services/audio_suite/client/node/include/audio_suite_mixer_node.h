@@ -58,7 +58,6 @@ private:
 
     uint32_t rate_sampleRate_ = SAMPLE_RATE_192000;
     uint32_t rate_channelCount_ = STEREO;
-    uint32_t rate_inputsampleRate_ = 0;
 
     AudioSamplingRate mixrate_ = SAMPLE_RATE_8000;
 };
