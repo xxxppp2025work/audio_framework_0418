@@ -51,6 +51,15 @@ HpaeSinkOutputNode::HpaeSinkOutputNode(HpaeNodeInfo &nodeInfo)
         callback->OnNotifyDfxNodeInfo(true, 0, GetNodeInfo());
     }
 #endif
+
+#ifdef ENABLE_HOOK_PCM
+    if (!outputPcmDumper_) {
+        outputPcmDumper_ = std::make_unique<HpaePcmDumper>(
+            "HpaeSinkOutputNode_Out" + "_bit_" + std::to_string(GetBitWidth()) +
+            "_ch_" + std::to_string(GetChannelCount()) +
+            "_rate_" + std::to_string(GetSampleRate()) + "_" + GetTime() + ".pcm");
+    }
+#endif
 }
 
 HpaeSinkOutputNode::~HpaeSinkOutputNode()
@@ -90,9 +99,9 @@ void HpaeSinkOutputNode::DoProcess()
     uint32_t channel = outputData->GetChannelCount();
     uint32_t frameLen = outputData->GetFrameLen();
     uint32_t sampleRate = outputData->GetSampleRate();
-    AUDIO_INFO_LOG("[PRC] channel = %{public}u, frameLen = %{public}u, sampleRate = %{public}u",
-        channel, frameLen, sampleRate);
-    AUDIO_INFO_LOG("[PRC] sinkoutput node framelen = %{public}u, channel = %{public}u", GetFrameLen(), GetChannelCount());
+    // AUDIO_INFO_LOG("[PRC] channel = %{public}u, frameLen = %{public}u, sampleRate = %{public}u",
+    //     channel, frameLen, sampleRate);
+    // AUDIO_INFO_LOG("[PRC] sinkoutput node framelen = %{public}u, channel = %{public}u", GetFrameLen(), GetChannelCount());
     ConvertFromFloat(
         GetBitWidth(), channel * frameLen, outputData->GetPcmDataBuffer(), renderFrameData_.data() + currentSize_);
     currentSize_ += frameLen * channel * GetSizeFromFormat(GetBitWidth());
@@ -114,7 +123,7 @@ void HpaeSinkOutputNode::DoProcess()
     HandleHapticParam(renderFrameTimes_);
     renderFrameTimes_ += MS_PER_FRAME;
     auto ret = audioRendererSink_->RenderFrame(*renderFrameData, frameSize_, writeLen);
-    AUDIO_WARNING_LOG("[CHJ] writeLen = %{public}" PRIu64, writeLen);
+    // AUDIO_WARNING_LOG("[CHJ] writeLen = %{public}" PRIu64, writeLen);
     if (ret != SUCCESS || writeLen != frameSize_) {
         AUDIO_ERR_LOG("RenderFrame failed");
         if (GetDeviceClass() != "remote") {

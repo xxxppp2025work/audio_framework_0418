@@ -167,7 +167,7 @@ void HpaeSinkInputNode::DoProcess()
         return;
     }
 
-    AUDIO_INFO_LOG("FrameLen = %{public}u", GetFrameLen());
+    // AUDIO_INFO_LOG("FrameLen = %{public}u", GetFrameLen());
     ConvertToFloat(
         GetBitWidth(), GetChannelCount() * GetFrameLen(), interleveData_.data(), inputAudioBuffer_.GetPcmDataBuffer());
     AudioPipeType  pipeType = ConvertDeviceClassToPipe(GetDeviceClass());

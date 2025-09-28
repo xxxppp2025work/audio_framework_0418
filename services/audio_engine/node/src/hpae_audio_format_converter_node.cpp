@@ -144,7 +144,7 @@ HpaePcmBuffer *HpaeAudioFormatConverterNode::SignalProcess(const std::vector<Hpa
         return &silenceData_;
     }
 
-    AUDIO_WARNING_LOG("[CHJ] output framelen = %{public}u", converterOutput_.GetFrameLen());
+    // AUDIO_WARNING_LOG("[CHJ] output framelen = %{public}u", converterOutput_.GetFrameLen());
 #ifdef ENABLE_HOOK_PCM
     if (outputPcmDumper_ != nullptr) {
         outputPcmDumper_->CheckAndReopenHandle();
