@@ -69,14 +69,6 @@ void HpaeMixerNode::SetNodeInfo(HpaeNodeInfo& nodeInfo)
     pcmBufferInfo_.rate = GetSampleRate();
     mixedOutput_.ReConfig(pcmBufferInfo_);
     tmpOutput_.ReConfig(pcmBufferInfo_);
-    int32_t ret = limiter_->SetConfig(GetFrameLen() * GetChannelCount() * sizeof(float), sizeof(float), GetSampleRate(),
-        GetChannelCount());
-    if (ret == SUCCESS) {
-        AUDIO_INFO_LOG("NodeId: %{public}d, limiter init sucess!", GetNodeId());
-    } else {
-        limiter_ = nullptr;
-        AUDIO_INFO_LOG("NodeId: %{public}d, limiter init fail!!", GetNodeId());
-    }
 }
 
 void HpaeMixerNode::ConnectWithInfo(const std::shared_ptr<OutputNode<HpaePcmBuffer*>> &preNode,

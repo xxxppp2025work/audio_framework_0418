@@ -116,6 +116,7 @@ void HpaeOutputCluster::Connect(const std::shared_ptr<OutputNode<HpaePcmBuffer *
     if (curNodeInfo.frameLen != preNodeInfo.frameLen) {
         curNodeInfo.frameLen = preNodeInfo.frameLen; // Update frameLen
         mixerNode_->SetNodeInfo(curNodeInfo);
+        mixerNode_->InitAudioLimiter();
     }
     
     AUDIO_INFO_LOG("[ROBIN]: preNodeInfo.frameLen = %{public}u curNodeInfo.frameLen = %{public}u",
