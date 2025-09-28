@@ -59,8 +59,6 @@ public:
     virtual std::shared_ptr<OutputPort<AudioSuitePcmBuffer*>> GetOutputPort(AudioNodePortType type) override
     {
         if (!outputStream_) {
-            AUDIO_INFO_LOG("AudioSuiteProcessNode::GetOutputPort: node type = %{public}d outputStream initialized.",
-                GetNodeType());
             outputStream_ = std::make_shared<OutputPort<AudioSuitePcmBuffer*>>(GetSharedInstance());
         }
         return outputStream_;
@@ -93,12 +91,12 @@ protected:
     virtual AudioSuitePcmBuffer* SignalProcess(const std::vector<AudioSuitePcmBuffer*>& inputs) = 0;
     virtual void HandleTapCallback(AudioSuitePcmBuffer* pcmBuffer);
     std::vector<AudioSuitePcmBuffer*>& ReadProcessNodePreOutputData();
+    std::unordered_set<std::shared_ptr<AudioNode>> finishedPrenodeSet;
 
 private:
     Tap tap_;
     HPAE::ChannelConverter channelConverter_;
     std::unique_ptr<HPAE::ProResampler> proResampler_ = nullptr;
-    std::unordered_set<std::shared_ptr<AudioNode>> finishedPrenodeSet;
 };
 
 }
