@@ -103,7 +103,7 @@ bool HpaeOutputCluster::ResetAll()
 void HpaeOutputCluster::Connect(const std::shared_ptr<OutputNode<HpaePcmBuffer *>> &preNode)
 {
     HpaeNodeInfo &preNodeInfo = preNode->GetSharedInstance()->GetNodeInfo();
-    HpaeNodeInfo curNodeInfo = GetNodeInfo();
+    HpaeNodeInfo &curNodeInfo = GetNodeInfo();
     HpaeProcessorType sceneType = preNodeInfo.sceneType;
     AUDIO_INFO_LOG("input sceneType is %{public}u, input:[%{public}u_%{public}u], output:[%{public}u_%{public}u], "
         "preNode name %{public}s, curNode name %{public}s, "
@@ -113,8 +113,11 @@ void HpaeOutputCluster::Connect(const std::shared_ptr<OutputNode<HpaePcmBuffer *
         preNodeInfo.nodeName.c_str(), curNodeInfo.nodeName.c_str(),
         mixerNode_->GetNodeId(), hpaeSinkOutputNode_->GetNodeId());
 
-    curNodeInfo.frameLen = preNodeInfo.frameLen;
-
+    if (curNodeInfo.frameLen != preNodeInfo.frameLen) {
+        curNodeInfo.frameLen = preNodeInfo.frameLen; // Update frameLen
+        mixerNode_->SetNodeInfo(curNodeInfo);
+    }
+    
     AUDIO_INFO_LOG("[ROBIN]: preNodeInfo.frameLen = %{public}u curNodeInfo.frameLen = %{public}u",
         preNodeInfo.frameLen, curNodeInfo.frameLen);
     if (!SafeGetMap(sceneConverterMap_, sceneType)) {
