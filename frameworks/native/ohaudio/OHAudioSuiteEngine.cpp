@@ -69,7 +69,7 @@ static OH_AudioSuite_Result ConvertError(int32_t err)
     } else if (err == OHOS::AudioStandard::ERR_AUDIO_SUITE_NODE_NOT_EXIST) {
         return AUDIOSUITE_ERROR_NODE_NOT_EXIST;
     } else if (err == OHOS::AudioStandard::ERR_AUDIO_SUITE_UNSUPPORT_CONNECT) {
-        return AUDIOSUITE_ERROR_UNSUPPORT_CONNECT;
+        return AUDIOSUITE_ERROR_UNSUPPORTED_CONNECT;
     } else if (err == OHOS::AudioStandard::ERR_NOT_SUPPORTED) {
         return AUDIOSUITE_ERROR_UNSUPPORT_OPERATION;
     } else if (err == OHOS::AudioStandard::ERR_AUDIO_SUITE_CREATED_EXCEED_SYSTEM_LIMITS) {

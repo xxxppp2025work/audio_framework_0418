@@ -18,6 +18,7 @@
 #include "OHAudioSuiteNodeBuilder.h"
 #include "native_audio_suite_engine.h"
 
+
 using namespace testing::ext;
 
 namespace OHOS {

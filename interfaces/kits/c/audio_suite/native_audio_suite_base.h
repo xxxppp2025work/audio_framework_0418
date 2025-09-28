@@ -263,7 +263,7 @@ typedef enum {
      *
      * @since 22
      */
-    AUDIOSUITE_ERROR_UNSUPPORT_CONNECT = 8,
+    AUDIOSUITE_ERROR_UNSUPPORTED_CONNECT = 8,
     /**
      * @error the operation of current pipeline or node is unsupported.
      *

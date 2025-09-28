@@ -534,6 +534,7 @@ void AudioSuiteManager::OnGetPipelineState(AudioSuitePipelineState state)
     callbackCV_.notify_all();
 }
 
+
 void AudioSuiteManager::OnCreateNode(uint32_t nodeId)
 {
     std::unique_lock<std::mutex> waitLock(callbackMutex_);

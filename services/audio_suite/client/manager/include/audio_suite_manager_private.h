@@ -42,7 +42,7 @@ public:
     int32_t GetPipelineState(uint32_t pipelineId, AudioSuitePipelineState &state) override;
 
     // node
-    uint32_t CreateNode(
+    int32_t CreateNode(
         uint32_t pipelineId, AudioNodeBuilder& builder) override;
     int32_t DestroyNode(uint32_t nodeId) override;
     int32_t EnableNode(uint32_t nodeId, AudioNodeEnable audioNodeEnable) override;

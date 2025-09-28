@@ -167,6 +167,7 @@ int32_t AudioSuitePipeline::Stop()
         }
         pipelineState_ = PIPELINE_STOPPED;
 
+
         TriggerCallback(STOP_PIPELINE, SUCCESS);
     };
     SendRequest(request, __func__);
