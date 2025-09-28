@@ -157,7 +157,7 @@ void HpaeProcessCluster::CreateConverterNode(uint32_t sessionId, const HpaeNodeI
     uint32_t channels = basicFormat.audioChannelInfo.numChannels;
     AudioChannelLayout channelLayout = basicFormat.audioChannelInfo.channelLayout;
     HpaeNodeInfo outputNodeInfo = preNodeInfo;
-    outputNodeInfo.frameLen = sinkInfo_.frameLen;
+    outputNodeInfo.frameLen = preNodeInfo.frameLen;
     outputNodeInfo.samplingRate = sinkInfo_.samplingRate;
     outputNodeInfo.format = sinkInfo_.format;
     outputNodeInfo.channels = channels == 0 ? sinkInfo_.channels : static_cast<AudioChannel>(channels);

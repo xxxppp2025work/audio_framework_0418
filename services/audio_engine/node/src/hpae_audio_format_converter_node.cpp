@@ -63,7 +63,7 @@ HpaeAudioFormatConverterNode::HpaeAudioFormatConverterNode(HpaeNodeInfo preNodeI
 #ifdef ENABLE_HOOK_PCM
     if (!inputPcmDumper_) {
         inputPcmDumper_ = std::make_unique<HpaePcmDumper>(
-            "HpaeConverterNodeOutput_id_" + std::to_string(GetSessionId()) + "_nodeId_" + std::to_string(GetNodeId()) +
+            "HpaeConverterNodeInput_id_" + std::to_string(GetSessionId()) + "_nodeId_" + std::to_string(GetNodeId()) +
             "_ch_" + std::to_string(preNodeInfo_.channels) +
             "_rate_" + std::to_string(preNodeInfo_.samplingRate) + "_" + GetTime() + ".pcm");
     }
@@ -144,6 +144,7 @@ HpaePcmBuffer *HpaeAudioFormatConverterNode::SignalProcess(const std::vector<Hpa
         return &silenceData_;
     }
 
+    AUDIO_WARNING_LOG("[CHJ] output framelen = %{public}u", converterOutput_.GetFrameLen());
 #ifdef ENABLE_HOOK_PCM
     if (outputPcmDumper_ != nullptr) {
         outputPcmDumper_->CheckAndReopenHandle();
