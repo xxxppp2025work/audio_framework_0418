@@ -14,6 +14,7 @@
  */
 
 #include "audio_spatialization_service_unit_test.h"
+#include "audio_setting_provider.h"
 #include "audio_errors.h"
 #include "iservice_registry.h"
 #include "system_ability_definition.h"
@@ -1077,6 +1078,23 @@ HWTEST_F(AudioSpatializationServiceUnitTest, Init_001, TestSize.Level1)
     EXPECT_NO_THROW(
         ptrAudioSpatializationService->Init(effectChains);
     );
+}
+
+/**
+* @tc.name  : Test AudioSpatializationService.
+* @tc.number: AudioSpatializationService::InitSpatializationState_001
+* @tc.desc  : Test AudioSpatializationService::InitSpatializationState
+*/
+HWTEST_F(AudioSpatializationServiceUnitTest, InitSpatializationState_001, TestSize.Level1)
+{
+    auto ptrAudioSpatializationService = std::make_shared<AudioSpatializationService>();
+
+    EXPECT_NE(ptrAudioSpatializationService, nullptr);
+
+    ptrAudioSpatializationService->InitSpatializationState();
+
+    AudioSettingProvider::GetInstance(1).SetDataShareReady(true);
+    ptrAudioSpatializationService->InitSpatializationState();
 }
 } // namespace AudioStandard
 } // namespace OHOS
