@@ -49,7 +49,7 @@ HWTEST_F(AudioSuiteEqNodeTest, testAudioSuiteEqNodeSignalProcess, TestSize.Level
     std::string name = "EqualizerMode";
     eq.SetOptions(name, eqValue);
     std::vector<AudioSuitePcmBuffer *> inputs;
-    std::ifstream file("/data/48000_2_16f.pcm", std::ios::binary | std::ios::ate);
+    std::ifstream file("/data/48000_2_16.pcm", std::ios::binary | std::ios::ate);
     if (!file.is_open()) {
         eq.DeInit();
         return;
@@ -57,7 +57,7 @@ HWTEST_F(AudioSuiteEqNodeTest, testAudioSuiteEqNodeSignalProcess, TestSize.Level
     file.seekg(0, std::ios::beg);
     AudioSuitePcmBuffer *buffer = new AudioSuitePcmBuffer(SAMPLE_RATE_48000, ALGO_CHANNEL_NUM, layout);
     const size_t frameBytes = 48000 * 0.02 * 2 * 2;
-    std::ofstream outFile("/data/48000_2_16fOut.pcm", std::ios::binary | std::ios::out);
+    std::ofstream outFile("/data/48000_2_16Out.pcm", std::ios::binary | std::ios::out);
     if (!outFile) {
         delete buffer;
         file.close();

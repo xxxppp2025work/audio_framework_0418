@@ -46,11 +46,7 @@ int32_t AudioSuiteEqNode::Init()
     }
     outSampleRate = SAMPLE_RATE_48000;
     eqAlgoInterfaceImpl_ = std::make_shared<AudioSuiteEqAlgoInterfaceImpl>();
-    uint32_t ret = eqAlgoInterfaceImpl_->Init();
-    if (ret != 0) {
-        AUDIO_ERR_LOG("eqAlgoInterfaceImpl Init failed");
-        return ERROR;
-    }
+    eqAlgoInterfaceImpl_->Init();
     isEqNodeInit_ = true;
     AUDIO_INFO_LOG("AudioSuiteEqNode::Init end");
     return SUCCESS;
