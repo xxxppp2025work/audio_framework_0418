@@ -42,6 +42,7 @@ public:
     std::vector<uint8_t> GetCacheBuffer();
     int32_t SetCacheBuffer(std::vector<uint8_t> cacheBuffer);
     uint8_t* GetProcessedAudioData(size_t &bytes);
+    uint8_t* PreProcessedAudioData(AudioSuitePcmBuffer *buffer);
 
     //Remap
     int32_t SetChannelConvertProcessParam(AudioChannelInfo inChannelInfo,
@@ -61,6 +62,7 @@ private:
     InputPort<AudioSuitePcmBuffer *> inputStream_;
     std::vector<uint8_t> cacheBuffer_;
     HPAE::ChannelConverter channelConverter_;
+    
     AudioSamplingRate rate_;
     AudioSuitePcmBuffer channelOutput_;
     AudioSuitePcmBuffer rateOutput_;
