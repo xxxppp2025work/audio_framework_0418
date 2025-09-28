@@ -15,6 +15,7 @@
 
 #include <cstdio>
 #include "napi_dfx_utils.h"
+#include "hisysevent.h"
 #include "audio_common_log.h"
 #include "audio_info.h"
 #ifndef CROSS_PLATFORM
@@ -64,6 +65,16 @@ void NapiDfxUtils::ReportAudioMainThreadEvent(std::string bundleName, bool direc
  
     AUDIO_INFO_LOG("type=%{public}s, %{public}s=%{public}d, funcId=%{public}d(%{public}s)",
         typeStr, keyStr, usageOrSourceType, functionType, funcStr);
+
+    auto ret = HiSysEventWrite(HiviewDFX::HiSysEvent::Domain::AUDIO, "PROCESS_AUDIO_BY_MAINTHREAD",
+        HiviewDFX::HiSysEvent::EventType::STATISTIC,
+        "BUNDLENAME", bundleName,
+        "AUDIODIRECTION", direction,
+        "AUDIOSTREAM", usageOrSourceType,
+        "CALLFUNC", functionType);
+    if (ret) {
+        AUDIO_ERR_LOG("write event fail: PROCESS_AUDIO_BY_MAINTHREAD, ret = %{public}d", ret);
+    }
 }
 } // namespace AudioStandard
 } // namespace OHOS
