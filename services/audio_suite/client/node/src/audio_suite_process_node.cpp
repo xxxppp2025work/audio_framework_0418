@@ -24,6 +24,10 @@
 namespace OHOS {
 namespace AudioStandard {
 namespace AudioSuite {
+namespace {
+static constexpr uint32_t RESAMPLE_QUALITY = 5;
+}
+
 AudioSuiteProcessNode::AudioSuiteProcessNode(AudioNodeType nodeType, AudioFormat audioFormat)
     : AudioNode(nodeType, audioFormat), inputStream_(std::make_shared<InputPort<AudioSuitePcmBuffer*>>())
 {}
@@ -169,6 +173,116 @@ void AudioSuiteProcessNode::HandleTapCallback(AudioSuitePcmBuffer* pcmBuffer)
     AUDIO_DEBUG_LOG("node type = %{public}d do OnReadTapDataCallback", GetNodeType());
     callback->OnReadTapDataCallback(static_cast<void*>(pcmBuffer->GetPcmDataBuffer()),
         pcmBuffer->GetFrameLen() * sizeof(float));
+}
+
+int32_t AudioSuiteProcessNode::CopyPcmBuffer(AudioSuitePcmBuffer *inputPcmBuffer, AudioSuitePcmBuffer *outputPcmBuffer)
+{
+    float *inputData = inputPcmBuffer->GetPcmDataBuffer();
+    uint32_t inFrameSize = inputPcmBuffer->GetFrameLen() * sizeof(float);
+    float *outputData = outputPcmBuffer->GetPcmDataBuffer();
+    uint32_t outFrameSize = outputPcmBuffer->GetFrameLen() * sizeof(float);
+    return memcpy_s(outputData, outFrameSize, inputData, inFrameSize);
+}
+
+int32_t AudioSuiteProcessNode::ChannelConvert(AudioSuitePcmBuffer *inputPcmBuffer, AudioSuitePcmBuffer *outputPcmBuffer)
+{
+    uint32_t inChannelCount = inputPcmBuffer->GetChannelCount();
+    uint32_t outChannelCount = outputPcmBuffer->GetChannelCount();
+    AUDIO_DEBUG_LOG(
+        "Do ChannelConvert: inChannelCount: %{public}u, outChannelCount: %{public}u", inChannelCount, outChannelCount);
+
+    CHECK_AND_RETURN_RET_LOG((inChannelCount != 0) && (outChannelCount != 0) && (inChannelCount != outChannelCount),
+        ERROR, "Do ChannelConvert error: invalid input, inChannelCount: %{public}u outChannelCount: %{public}u",
+        inChannelCount, outChannelCount);
+
+    AudioChannelInfo inChannelInfo = {inputPcmBuffer->GetChannelLayout(), inChannelCount};
+    AudioChannelInfo outChannelInfo = {outputPcmBuffer->GetChannelLayout(), outChannelCount};
+    bool mixLfe = true;
+    int32_t ret = channelConverter_.SetParam(inChannelInfo, outChannelInfo, SAMPLE_F32LE, mixLfe);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Do ChannelConvert: SetParam fail with error code: %{public}d", ret);
+
+    uint32_t frameSize = inputPcmBuffer->GetFrameLen() / inChannelCount;
+    float *inputData = inputPcmBuffer->GetPcmDataBuffer();
+    uint32_t inLen = inputPcmBuffer->GetFrameLen() * sizeof(float);
+    float *outputData = outputPcmBuffer->GetPcmDataBuffer();
+    uint32_t outLen = outputPcmBuffer->GetFrameLen() * sizeof(float);
+
+    ret = channelConverter_.Process(frameSize, inputData, inLen, outputData, outLen);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Do ChannelConvert: Process fail with error code: %{public}d", ret);
+
+    return SUCCESS;
+}
+
+int32_t AudioSuiteProcessNode::Resample(AudioSuitePcmBuffer *inputPcmBuffer, AudioSuitePcmBuffer *outputPcmBuffer)
+{
+    uint32_t inRate = inputPcmBuffer->GetSampleRate();
+    uint32_t outRate = outputPcmBuffer->GetSampleRate();
+    uint32_t inChannelCount = inputPcmBuffer->GetChannelCount();
+    uint32_t outChannelCount = outputPcmBuffer->GetChannelCount();
+    AUDIO_DEBUG_LOG("DoResample: inSampleRate: %{public}u, outSampleRate: %{public}u", inRate, outRate);
+
+    CHECK_AND_RETURN_RET_LOG((inChannelCount != 0) && (outChannelCount != 0) && (inChannelCount == outChannelCount),
+        ERROR, "Do Resample error: invalid input, inChannelCount: %{public}u outChannelCount: %{public}u",
+        inChannelCount, outChannelCount);
+
+    int32_t ret = SetUpResample(inRate, outRate, inChannelCount, RESAMPLE_QUALITY);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "SetUpResample fail with error code: %{public}d", ret);
+
+    float *inputData = inputPcmBuffer->GetPcmDataBuffer();
+    uint32_t inFrameSize = inputPcmBuffer->GetFrameLen() / inChannelCount;
+    float *outputData = outputPcmBuffer->GetPcmDataBuffer();
+    uint32_t outFrameSize = outputPcmBuffer->GetFrameLen() / outChannelCount;
+    ret = DoResampleProcess(inputData, inFrameSize, outputData, outFrameSize);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "DoResampleProcess fail with error code: %{public}d", ret);
+
+    return SUCCESS;
+}
+
+int32_t AudioSuiteProcessNode::ConvertProcess(
+    AudioSuitePcmBuffer *inputPcmBuffer, AudioSuitePcmBuffer *outputPcmBuffer, AudioSuitePcmBuffer *tmpPcmBuffer)
+{
+    CHECK_AND_RETURN_RET_LOG((inputPcmBuffer != nullptr) && (outputPcmBuffer != nullptr) && (tmpPcmBuffer != nullptr),
+        ERROR, "ConvertProcess input error: inputPcmBuffer or outputPcmBuffer is null");
+
+    uint32_t inChannelCount = inputPcmBuffer->GetChannelCount();
+    uint32_t outChannelCount = outputPcmBuffer->GetChannelCount();
+    AudioChannelLayout inChannelLayout = inputPcmBuffer->GetChannelLayout();
+    AudioChannelLayout outChannelLayout = outputPcmBuffer->GetChannelLayout();
+    uint32_t inSampleRate = inputPcmBuffer->GetSampleRate();
+    uint32_t outSampleRate = outputPcmBuffer->GetSampleRate();
+
+    AUDIO_DEBUG_LOG("Do ConvertProcess: inChannelCount: %{public}u, outChannelCount: %{public}u,"
+                   "inSampleRate: %{public}u, outSampleRate: %{public}u",
+        inChannelCount, outChannelCount, inSampleRate, outSampleRate);
+    
+    int32_t ret = SUCCESS;
+    if (inChannelCount == outChannelCount && inSampleRate == outSampleRate) {
+        return CopyPcmBuffer(inputPcmBuffer, outputPcmBuffer);
+    }
+
+    if (inChannelCount == outChannelCount) {
+        return Resample(inputPcmBuffer, outputPcmBuffer);
+    }
+
+    if (inSampleRate == outSampleRate) {
+        return ChannelConvert(inputPcmBuffer, outputPcmBuffer);
+    }
+
+    if (inChannelCount > outChannelCount) {
+        // downMix: output channels less than input channels, convert, then resample
+        tmpPcmBuffer->ResetPcmBuffer(inSampleRate, outChannelCount, outChannelLayout);
+        ret = ChannelConvert(inputPcmBuffer, tmpPcmBuffer);
+        CHECK_AND_RETURN_RET(ret == SUCCESS, ret);
+        return Resample(tmpPcmBuffer, outputPcmBuffer);
+    } else {
+        // upMix:output channels larger than input channels, resample, then convert
+        tmpPcmBuffer->ResetPcmBuffer(outSampleRate, inChannelCount, inChannelLayout);
+        ret = Resample(inputPcmBuffer, tmpPcmBuffer);
+        CHECK_AND_RETURN_RET(ret == SUCCESS, ret);
+        return ChannelConvert(tmpPcmBuffer, outputPcmBuffer);
+    }
+
+    return SUCCESS;
 }
 
 }
