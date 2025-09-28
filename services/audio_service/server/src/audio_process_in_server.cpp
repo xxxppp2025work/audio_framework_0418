@@ -651,6 +651,13 @@ int32_t AudioProcessInServer::InitBufferStatus()
     return SUCCESS;
 }
 
+bool AudioProcessInServer::IsNeedRecordResampleConv()
+{
+    return ((processConfig_.audioMode == AUDIO_MODE_RECORD) &&
+        (processConfig_.streamInfo.samplingRate != serverStreamInfo.samplingRate) &&
+        (processConfig_.streamInfo.format != SAMPLE_F32LE));    // resample already conv f32
+}
+
 int32_t AudioProcessInServer::ConfigProcessBuffer(uint32_t &totalSizeInframe,
     uint32_t &spanSizeInframe, AudioStreamInfo &serverStreamInfo, const std::shared_ptr<OHAudioBufferBase> &buffer)
 {
@@ -668,9 +675,11 @@ int32_t AudioProcessInServer::ConfigProcessBuffer(uint32_t &totalSizeInframe,
 
     uint32_t channel = processConfig_.streamInfo.channels;
     uint32_t formatbyte = PcmFormatToBits(processConfig_.streamInfo.format);
+    bool isNeedResampleConv = 
     byteSizePerFrame_ = channel * formatbyte;
     if (serverStreamInfo.channels != processConfig_.streamInfo.channels ||
-        serverStreamInfo.format != processConfig_.streamInfo.format) {
+        serverStreamInfo.format != processConfig_.streamInfo.format ||
+        IsNeedRecordResampleConv()) {
         size_t spanSizeInByte = 0;
         if (processConfig_.audioMode == AUDIO_MODE_PLAYBACK) {
             uint32_t serverByteSize = serverStreamInfo.channels * PcmFormatToBits(serverStreamInfo.format);
