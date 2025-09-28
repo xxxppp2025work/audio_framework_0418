@@ -55,7 +55,7 @@ HpaeSinkOutputNode::HpaeSinkOutputNode(HpaeNodeInfo &nodeInfo)
 #ifdef ENABLE_HOOK_PCM
     if (!outputPcmDumper_) {
         outputPcmDumper_ = std::make_unique<HpaePcmDumper>(
-            "HpaeSinkOutputNode_Out" + "_bit_" + std::to_string(GetBitWidth()) +
+            "HpaeSinkOutputNode_Out_bit_" + std::to_string(GetBitWidth()) +
             "_ch_" + std::to_string(GetChannelCount()) +
             "_rate_" + std::to_string(GetSampleRate()) + "_" + GetTime() + ".pcm");
     }
@@ -98,7 +98,7 @@ void HpaeSinkOutputNode::DoProcess()
     HandlePaPower(outputData);
     uint32_t channel = outputData->GetChannelCount();
     uint32_t frameLen = outputData->GetFrameLen();
-    uint32_t sampleRate = outputData->GetSampleRate();
+    // uint32_t sampleRate = outputData->GetSampleRate();
     // AUDIO_INFO_LOG("[PRC] channel = %{public}u, frameLen = %{public}u, sampleRate = %{public}u",
     //     channel, frameLen, sampleRate);
     // AUDIO_INFO_LOG("[PRC] sinkoutput node framelen = %{public}u, channel = %{public}u", GetFrameLen(), GetChannelCount());

@@ -150,7 +150,7 @@ HpaePcmBuffer *HpaeMixerNode::SignalProcess(const std::vector<HpaePcmBuffer *> &
             tmpOutput_.GetPcmDataBuffer(), mixedOutput_.GetPcmDataBuffer());
     }
     mixedOutput_.SetBufferState(bufferState);
-    uint32_t frameLen = mixedOutput_.GetFrameLen();
+    // uint32_t frameLen = mixedOutput_.GetFrameLen();
     // AUDIO_INFO_LOG("mixnode[%{public}d] frameLen = %{public}u", GetSceneType(), frameLen);
     return &mixedOutput_;
 }
