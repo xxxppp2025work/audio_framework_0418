@@ -40,7 +40,7 @@ NapiAudioSessionDeviceCallback::~NapiAudioSessionDeviceCallback()
 void NapiAudioSessionDeviceCallback::OnAudioSessionCurrentDeviceChanged(
     const CurrentOutputDeviceChangedEvent &deviceEvent)
 {
-    AUDIO_INFO_LOG("OnAudioSessionCurrentDeviceChanged is called changeReason=%{public}d, "
+    AUDIO_INFO_LOG("OnAudioSessionCurrentDeviceChanged is networkid called changeReason=%{public}d, "
         "recommendedAction=%{public}d", deviceEvent.changeReason, deviceEvent.recommendedAction);
     CHECK_AND_RETURN_LOG(audioSessionDeviceJsCallback_ != nullptr,
         "OnAudioSessionCurrentDeviceChanged:No JS callback registered return");
@@ -95,7 +95,7 @@ void NapiAudioSessionDeviceCallback::SafeJsCallbackAudioSessionDeviceWork(
     napi_handle_scope scope = nullptr;
     napi_open_handle_scope(env, &scope);
     CHECK_AND_RETURN_LOG(scope != nullptr, "scope is nullptr");
-    AUDIO_INFO_LOG("SafeJsCallbackAudioSessionDeviceWork: safe js callback working.");
+    AUDIO_INFO_LOG("SafeJsCallbackAudioSessionDeviceWork: mac safe js callback working.");
     do {
         napi_value jsCallback = nullptr;
         napi_status nstatus = napi_get_reference_value(env, callback, &jsCallback);
@@ -135,7 +135,7 @@ void NapiAudioSessionDeviceCallback::OnJsCallbackAudioSessionDevice(
     std::unique_ptr<AudioSessionDeviceJsCallback> &jsCb)
 {
     if (jsCb.get() == nullptr) {
-        AUDIO_ERR_LOG("NapiAudioSessionDeviceCallback: OnJsCallbackAudioSessionDevice: jsCb.get() is null");
+        AUDIO_ERR_LOG("NapiAudioSessionDeviceCallback:  address OnJsCallbackAudioSessionDevice: jsCb.get() is null");
         return;
     }
 
