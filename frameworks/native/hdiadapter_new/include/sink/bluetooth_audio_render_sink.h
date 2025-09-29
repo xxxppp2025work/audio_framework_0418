@@ -188,9 +188,18 @@ private:
         AudioParamKey key_ = AudioParamKey::NONE;
         std::string condition_ = "";
         std::string value_ = "";
-        bool empty() const {
+
+        bool empty() const 
+        {
             return (a2dpParam_.key_ == AudioParamKey::NONE) && 
                 (a2dpParam_.condition_.empty()) && (a2dpParam_.value_.empty());
+        }
+
+        void clear() 
+        {
+            key_ = AudioParamKey::NONE;
+            condition_.clear();
+            value_.clear();
         }
     };
     A2dpParam a2dpParam_;

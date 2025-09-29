@@ -857,13 +857,15 @@ void AudioServer::SetA2dpAudioParameter(const std::string &renderValue)
 
     std::shared_ptr<IAudioRenderSink> btSink = GetSinkByProp(HDI_ID_TYPE_BLUETOOTH);
     if (btSink == nullptr) {
-        AUDIO_INFO_LOG("has no valid sink");
+        AUDIO_INFO_LOG("has no valid sink, need set btSink information to hdiAdapter");
         HdiAdapterManager::GetInstance().
                 UpdateSinkPrestoreInfo<std::pair<AudioParamKey, std::pair<std::string, std::string>>>
-                    (PRESTORE_INFO_AUDIO_PARAM, {A2DP_SUSPEND_STATE, {"", renderValue}});
+                    (PRESTORE_INFO_BT_AUDIO_PARAM, {A2DP_SUSPEND_STATE, {"", renderValue}});
         return;
     }
-    btSink->SetAudioParameter(parmKey, "", renderValue);
+    if (btSink.IsInined()) {
+        btSink->SetAudioParameter(parmKey, "", renderValue);
+    }
 
     if (AudioService::GetInstance()->HasBluetoothEndpoint()) {
         std::shared_ptr<IAudioRenderSink> btFastSink = GetSinkByProp(HDI_ID_TYPE_BLUETOOTH, HDI_ID_INFO_MMAP);

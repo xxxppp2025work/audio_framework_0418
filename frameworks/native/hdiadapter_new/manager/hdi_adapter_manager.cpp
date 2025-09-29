@@ -423,13 +423,13 @@ void HdiAdapterManager::DoSetSinkPrestoreInfo(std::shared_ptr<IAudioRenderSink> 
     } else {
         AUDIO_WARNING_LOG("get %s fail", PRESTORE_INFO_AUDIO_MONO);
     }
-    std::pair<AudioParamKey, std::pair<std::string, std::string>> param = {NONE, {"", ""}};
-    ret = sinkPrestoreInfo_.Get(PRESTORE_INFO_AUDIO_PARAM, param);
     if (ret == SUCCESS && type == HDI_ID_TYPE_BLUETOOTH) {
+        std::pair<AudioParamKey, std::pair<std::string, std::string>> param = {NONE, {"", ""}};
+        sinkPrestoreInfo_.Get(PRESTORE_INFO_BT_AUDIO_PARAM, param);
         sink->SetBluetoothSinkParam(param.first, param.second.first, param.second.second);
         AUDIO_INFO_LOG("Set AudioParamKey %{public}u, condition %{public}s, value %{public}s", 
             param.first, param.second.first.c_str(), param.second.second,c_str());
-        sinkPrestoreInfo_.Erase(PRESTORE_INFO_AUDIO_PARAM);
+        sinkPrestoreInfo_.Erase(PRESTORE_INFO_BT_AUDIO_PARAM);
         AUDIO_INFO_LOG("SetBluetoothSinkParam SUCCESS")
     }
 }

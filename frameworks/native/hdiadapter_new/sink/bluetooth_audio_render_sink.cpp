@@ -81,6 +81,7 @@ int32_t BluetoothAudioRenderSink::Init(const IAudioSinkAttr &attr)
     ++sinkInitCount_;
     if (!a2dpParam_.empty()) {
         SetAudioParameter(a2dpParam_.key_, a2dpParam_.condition_, a2dpParam_.value_);
+        a2dpParam_.clear();
     }
     started_ = false;
     return SUCCESS;
