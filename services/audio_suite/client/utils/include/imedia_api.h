@@ -110,6 +110,30 @@ extern IMEDIA_INT32 iMedia_Eq_GetParams(IMEDIA_VOID *pHandle, iMedia_Eq_PARA *pP
 
 extern IMEDIA_INT32 iMedia_Eq_GetVersion(iMedia_SWS_PST_VERSION *ppVersion);
 
+// 声场配置参数
+typedef enum tagEnum_IMEDIA_Surround_PARA {
+    IMEDIA_SWS_SOUROUND_BROAD = 0,
+    IMEDIA_SWS_SOUROUND_FRONT = 1,
+    IMEDIA_SWS_SOUROUND_DEFAULT = 2,
+    IMEDIA_SWS_SOUROUND_GRAND = 3
+} iMedia_Surround_PARA;
+
+extern IMEDIA_INT32 iMedia_Surround_GetSize(iMedia_SWS_MEM_SIZE *pMemSize);
+
+extern IMEDIA_INT32 iMedia_Surround_Init(IMEDIA_VOID *pHandle, IMEDIA_VOID *pScratchBuf, IMEDIA_INT32 iScratchBufLen,
+    const iMedia_Surround_PARA surroundType);
+
+extern IMEDIA_INT32 iMedia_Surround_Apply(
+    IMEDIA_VOID *pHandle, IMEDIA_VOID *pScratchBuf, IMEDIA_INT32 iScratchBufLen, iMedia_SWS_DATA *pData);
+
+extern IMEDIA_INT32 iMedia_Surround_SetParams(IMEDIA_VOID *pHandle, IMEDIA_VOID *pScratchBuf,
+    IMEDIA_INT32 iScratchBufLen, const iMedia_Surround_PARA surroundType);
+
+extern IMEDIA_INT32 iMedia_Surround_GetParams(IMEDIA_VOID *pHandle, iMedia_Surround_PARA *pSurroundType);
+
+extern IMEDIA_INT32 iMedia_Surround_GetVersion(iMedia_SWS_PST_VERSION *ppVersion);
+
+
 #ifdef __cplusplus
 }
 #endif
