@@ -92,7 +92,7 @@ public:
     int32_t SplitRenderFrame(char &data, uint64_t len, uint64_t &writeLen,
         SplitStreamType splitStreamType) override;
 
-    int32_t GetHdiRenderId(SplitStreamType splitStreamType) override;
+    virutal int32_t NotifyHdiEvent(SplitStreamType splitStreamType, const std::string &key, const std::string &val) NOT_SUPPORT_RET;
 
     void DumpInfo(std::string &dumpString) override;
 
