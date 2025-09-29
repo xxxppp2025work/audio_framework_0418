@@ -77,6 +77,11 @@ int32_t BluetoothAudioRenderSink::Init(const IAudioSinkAttr &attr)
     }
     int32_t ret = InitRender();
     CHECK_AND_RETURN_RET(ret == SUCCESS, ret);
+    if (!a2dpParam_.empty()) {
+        SetAudioParameterInner(a2dpParam_.value);
+        a2dpParam_ = {};
+        AUDIO_INFO_LOG("Set a2dpParam %{public}s SUCCESS", a2dpParam_.value.c_str());
+    }
     sinkInited_ = true;
     ++sinkInitCount_;
     started_ = false;
@@ -341,12 +346,7 @@ void BluetoothAudioRenderSink::SetAudioParameter(const AudioParamKey key, const 
 {
     AUDIO_INFO_LOG("key: %{public}d, condition: %{public}s, value: %{public}s", key, condition.c_str(), value.c_str());
     std::lock_guard<std::mutex> lock(sinkMutex_);
-    CHECK_AND_RETURN_LOG(audioRender_ != nullptr, "render is nullptr");
-    CHECK_AND_RETURN(IsValidState());
-    int32_t ret = audioRender_->attr.SetExtraParams(reinterpret_cast<AudioHandle>(audioRender_), value.c_str());
-    if (ret != SUCCESS) {
-        AUDIO_WARNING_LOG("set parameter fail, error code: %{public}d", ret);
-    }
+    SetAudioParameterInner(value);
 
     if (started_ && isBluetoothLowLatency_ && !strcmp(value.c_str(), "A2dpSuspended=0;")) {
         int32_t tryCount = 3;
@@ -364,6 +364,16 @@ void BluetoothAudioRenderSink::SetAudioParameter(const AudioParamKey key, const 
                 usleep(WAIT_TIME_FOR_RETRY_IN_MICROSECOND);
             }
         }
+    }
+}
+
+// need to hold sinkMutex when call this func.
+void BluetoothAudioRenderSink::SetAudioParameterInner(const std::string &value)
+{
+    CHECK_AND_RETURN_LOG(audioRender_ != nullptr && IsValidState(), "render is nullptr");
+    int32_t ret = audioRender_->attr.SetExtraParams(reinterpret_cast<AudioHandle>(audioRender_), value.c_str());
+    if (ret != SUCCESS) {
+        AUDIO_WARNING_LOG("set parameter fail, error code: %{public}d", ret);
     }
 }
 
