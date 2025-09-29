@@ -860,7 +860,7 @@ void AudioServer::SetA2dpAudioParameter(const std::string &renderValue)
         AUDIO_INFO_LOG("has no valid sink");
         HdiAdapterManager::GetInstance().
                 UpdateSinkPrestoreInfo<std::pair<AudioParamKey, std::pair<std::string, std::string>>>
-                    (SET_BLUTTOOTH_PARAMS, {A2DP_SUSPEND_STATE, {"", renderValue}});
+                    (PRESTORE_INFO_AUDIO_PARAM, {A2DP_SUSPEND_STATE, {"", renderValue}});
         return;
     }
     btSink->SetAudioParameter(parmKey, "", renderValue);

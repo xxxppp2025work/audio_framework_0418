@@ -423,20 +423,18 @@ void HdiAdapterManager::DoSetSinkPrestoreInfo(std::shared_ptr<IAudioRenderSink> 
     } else {
         AUDIO_WARNING_LOG("get %s fail", PRESTORE_INFO_AUDIO_MONO);
     }
-    std::pair<AudioParamKey, std::pair<std::string, std::string>> param = {A2DP_SUSPEND_STATE, {"", value}};
-    ret = sinkPrestoreInfo_.Get(SET_BLUTTOOTH_PARAMS, param);
+    std::pair<AudioParamKey, std::pair<std::string, std::string>> param = {NONE, {"", ""}};
+    ret = sinkPrestoreInfo_.Get(PRESTORE_INFO_AUDIO_PARAM, param);
     if (ret == SUCCESS && type == HDI_ID_TYPE_BLUETOOTH) {
         sink->SetBluetoothSinkParam(param.first, param.second.first, param.second.second);
-        AUDIO_INFO_LOG("Set AudioParamKey %{public}u, condition %{public}s, value %{public}s", param.first, param.second.first.c_str(), param.second.second,c_str());
+        AUDIO_INFO_LOG("Set AudioParamKey %{public}u, condition %{public}s, value %{public}s", 
+            param.first, param.second.first.c_str(), param.second.second,c_str());
         if (renderSinks_.find(renderId) != renderSinks_.end()) {
             sink->SetBluetoothSinkParam(param.first, param.second.first, param.second.second);
         }
-        sinkPrestoreInfo_.Erase(SET_BLUTTOOTH_PARAMS);
+        sinkPrestoreInfo_.Erase(PRESTORE_INFO_AUDIO_PARAM);
         AUDIO_INFO_LOG("SetBluetoothSinkParam SUCCESS")
-    } else {
-        AUDIO_WARNING_LOG("get %{public}s fail", SET_BLUTTOOTH_PARAMS);
     }
-
 }
 
 } // namespace AudioStandard
