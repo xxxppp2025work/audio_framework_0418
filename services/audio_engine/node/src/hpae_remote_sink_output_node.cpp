@@ -101,18 +101,6 @@ void HpaeRemoteSinkOutputNode::HandlePcmDumping(SplitStreamType streamType, char
     }
 }
 
-void HpaeRemoteSinkOutputNode::NotifyHdiSetParamEvent(const std::string &key, uint32_t renderId, uint32_t typeOrUsage)
-{
-    HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
-    std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_REMOTE);
-    if (deviceManager == nullptr) {
-        AUDIO_ERR_LOG("device manager is nullptr");
-        return;
-    }
-    std::string val = std::to_string(renderId) + '-' + std::to_string(typeOrUsage);
-    deviceManager->SetAudioParameter(this->GetNodeInfo().deviceNetId, AudioParamKey::PARAM_KEY_STATE, key, val);
-}
-
 void HpaeRemoteSinkOutputNode::NotifyStreamTypeChange(AudioStreamType type, SplitStreamType splitStreamType)
 {
     if (splitStreamType != STREAM_TYPE_MEDIA) {
@@ -122,12 +110,7 @@ void HpaeRemoteSinkOutputNode::NotifyStreamTypeChange(AudioStreamType type, Spli
     if (type == nodeInfo.streamType) {
         return;
     }
-    int32_t renderId = audioRendererSink_->GetHdiRenderId(splitStreamType);
-    if (renderId < 0) {
-        AUDIO_ERR_LOG("the render id is less then zero");
-        return;
-    }
-    this->NotifyHdiSetParamEvent(STREAM_TYPE_CHANGE, static_cast<uint32_t>(renderId), static_cast<uint32_t>(type));
+    audioRenderSink_->NotifyHdiEvent(splitStreamType, STREAM_TYPE_CHANGE, std::to_string(type));
     nodeInfo.streamType = type;
     SetNodeInfo(nodeInfo);
 }
@@ -137,12 +120,7 @@ void HpaeRemoteSinkOutputNode::NotifyStreamUsageChange(StreamUsage usage, SplitS
     if (usage == this->usageMap_[splitStreamType]) {
         return;
     }
-    int32_t renderId = audioRendererSink_->GetHdiRenderId(splitStreamType);
-    if (renderId < 0) {
-        AUDIO_ERR_LOG("the render id is less then zero");
-        return;
-    }
-    this->NotifyHdiSetParamEvent(STREAM_USAGE_CHANGE, static_cast<uint32_t>(renderId), static_cast<uint32_t>(usage));
+    audioRenderSink_->NotifyHdiEvent(splitStreamType, STREAM_USAGE_CHANGE, std::to_string(usage));
     this->usageMap_[splitStreamType] = usage;
 }
 

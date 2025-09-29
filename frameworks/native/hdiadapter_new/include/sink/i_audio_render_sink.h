@@ -114,12 +114,15 @@ public:
     // remote extend function
     virtual int32_t SplitRenderFrame(char &data, uint64_t len, uint64_t &writeLen,
         SplitStreamType splitStreamType) NOT_SUPPORT_RET
+
     /**
-     * @brief get hte corresponding render id for the splitStreamType
+     * @brief noify event to hdi(only split mode)
      * @param splitStreamType the channel stream type, only split stream mode by head unit
-     * @return if ret >= 0, is render id, otherwise errCode
+     * @param key the condition string, used for diff branch judgment conditions
+     * @param val passe string to be parsed
+     * @return ErrCode
      */
-    virtual int32_t GetHdiRenderId(SplitStreamType splitStreamType) NOT_SUPPORT_RET;
+    virutal int32_t NotifyHdiEvent(SplitStreamType splitStreamType, const std::string &key, const std::string &val) NOT_SUPPORT_RET;
 
     // primary extend function
     virtual int32_t SetDeviceConnectedFlag(bool flag) NOT_SUPPORT_RET

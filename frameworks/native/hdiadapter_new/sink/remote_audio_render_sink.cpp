@@ -468,7 +468,7 @@ int32_t RemoteAudioRenderSink::SplitRenderFrame(char &data, uint64_t len, uint64
     return RenderFrame(data, len, writeLen, it->second);
 }
 
-int32_t RemoteAudioRenderSink::GetHdiRenderId(SplitStreamType splitStreamType)
+virutal int32_t NotifyHdiEvent(SplitStreamType splitStreamType, const std::string &key, const std::string &val)
 {
     auto it = SPLIT_STREAM_MAP.find(splitStreamType);
     CHECK_AND_RETURN_RET_LOG(it != SPLIT_STREAM_MAP.end(), ERR_INVALID_PARAM, "invalid splitStreamType");
@@ -477,7 +477,17 @@ int32_t RemoteAudioRenderSink::GetHdiRenderId(SplitStreamType splitStreamType)
     auto wrapperItem = this->audioRenderWrapperMap_.find(type);
     CHECK_AND_RETURN_RET_LOG(wrapperItem != this->audioRenderWrapperMap_.end(), ERR_INVALID_PARAM,
         "invalid AudioCategroy");
-    return wrapperItem->second.hdiRenderId_;
+    const uint32_t renderId = second.hdiRenderId_;
+
+    HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
+    std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_REMOTE);
+    if (deviceManager == nullptr) {
+        AUDIO_ERR_LOG("device manager is nullptr");
+        return;
+    }
+    std::string val = std::to_string(renderId) + '-' + val;
+    deviceManager->SetAudioParameter(???, AudioParamKey::PARAM_KEY_STATE, key, val);
+    
 }
 
 void RemoteAudioRenderSink::DumpInfo(std::string &dumpString)
