@@ -992,6 +992,8 @@ void AudioPolicyServer::OnReceiveEvent(const EventFwk::CommonEventData &eventDat
     }
 }
 
+
+
 void AudioPolicyServer::CheckSubscribePowerStateChange()
 {
     if (powerStateCallbackRegister_) {
