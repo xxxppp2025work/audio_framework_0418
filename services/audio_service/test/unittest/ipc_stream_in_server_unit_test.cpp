@@ -2395,7 +2395,7 @@ HWTEST(IpcStreamInServerUnitTest, SetTarget_001, TestSize.Level1)
     AudioProcessConfig configRet;
     AudioMode modeRet = AUDIO_MODE_RECORD;
     IpcStreamInServer ipcStreamInServerRet(configRet, modeRet);
-    int32_t target = 1;
+    int32_t target = NORMAL_PLAYBACK;
     int32_t ret = 0;
     auto result = ipcStreamInServerRet.SetTarget(target, ret);
     EXPECT_EQ(result, ERR_OPERATION_FAILED);
@@ -2408,6 +2408,10 @@ HWTEST(IpcStreamInServerUnitTest, SetTarget_001, TestSize.Level1)
     ipcStreamInServerRet.mode_ = AUDIO_MODE_RECORD;
     result = ipcStreamInServerRet.SetTarget(target, ret);
     EXPECT_EQ(result, ERR_OPERATION_FAILED);
+    ipcStreamInServerRet.mode_ = AUDIO_MODE_PLAYBACK;
+    result = ipcStreamInServerRet.SetTarget(target, ret);
+    EXPECT_EQ(result, SUCCESS);
+}
 }
 }
 }
