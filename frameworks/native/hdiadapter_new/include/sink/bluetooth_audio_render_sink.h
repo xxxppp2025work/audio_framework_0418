@@ -30,6 +30,11 @@ typedef struct OHOS::HDI::Audio_Bluetooth::AudioSampleAttributes BtAudioSampleAt
 typedef struct OHOS::HDI::Audio_Bluetooth::AudioDeviceDescriptor BtAudioDeviceDescriptor;
 typedef enum OHOS::HDI::Audio_Bluetooth::AudioFormat BtAudioFormat;
 typedef struct OHOS::HDI::Audio_Bluetooth::AudioRender BtAudioRender;
+ struct A2dpParam {
+    AudioParamKey key_ = AudioParamKey::NONE;
+    std::string condition_ = "";
+    std::string value_ = "";
+    };
 
 class BluetoothAudioRenderSink : public IAudioRenderSink {
 public:
@@ -107,6 +112,7 @@ private:
     void UpdateSinkState(bool started);
     bool IsValidState(void);
     bool IsSinkInited(void) override;
+    bool isEmpty(const A2dpParam& a2dpParam_)
 
     // low latency
     int32_t PrepareMmapBuffer(void);
@@ -193,7 +199,6 @@ private:
         }
     };
     A2dpParam a2dpParam_;
-    std::mutex a2dpParamMutex_;
 };
 
 } // namespace AudioStandard

@@ -413,7 +413,7 @@ void HdiAdapterManager::DoSetSinkPrestoreInfo(std::shared_ptr<IAudioRenderSink> 
     if (ret == SUCCESS) {
         sink->SetAudioBalanceValue(audioBalance);
     } else {
-        AUDIO_WARNING_LOG("get %{public}s fail", PRESTORE_INFO_AUDIO_BALANCE);
+        AUDIO_WARNING_LOG("get %s fail", PRESTORE_INFO_AUDIO_BALANCE);
     }
 
     bool audioMono = false;
@@ -421,7 +421,7 @@ void HdiAdapterManager::DoSetSinkPrestoreInfo(std::shared_ptr<IAudioRenderSink> 
     if (ret == SUCCESS) {
         sink->SetAudioMonoState(audioMono);
     } else {
-        AUDIO_WARNING_LOG("get %{public}s fail", PRESTORE_INFO_AUDIO_MONO);
+        AUDIO_WARNING_LOG("get %s fail", PRESTORE_INFO_AUDIO_MONO);
     }
     std::pair<AudioParamKey, std::pair<std::string, std::string>> param = {A2DP_SUSPEND_STATE, {"", value}};
     ret = sinkPrestoreInfo_.Get(SET_BLUTTOOTH_PARAMS, param);
@@ -432,6 +432,7 @@ void HdiAdapterManager::DoSetSinkPrestoreInfo(std::shared_ptr<IAudioRenderSink> 
             sink->SetBluetoothSinkParam(param.first, param.second.first, param.second.second);
         }
         sinkPrestoreInfo_.Erase(SET_BLUTTOOTH_PARAMS);
+        AUDIO_INFO_LOG("SetBluetoothSinkParam SUCCESS")
     } else {
         AUDIO_WARNING_LOG("get %{public}s fail", SET_BLUTTOOTH_PARAMS);
     }

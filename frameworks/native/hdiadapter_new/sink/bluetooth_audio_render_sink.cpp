@@ -79,8 +79,7 @@ int32_t BluetoothAudioRenderSink::Init(const IAudioSinkAttr &attr)
     CHECK_AND_RETURN_RET(ret == SUCCESS, ret);
     sinkInited_ = true;
     ++sinkInitCount_;
-    if (!a2dpParam_.empty()) {
-        AUDIO_INFO_LOG("SetAudioParameter");
+    if (!isEmpty(a2dpParam_)) {
         SetAudioParameter(a2dpParam_.key_, a2dpParam_.condition_, a2dpParam_.value_);
     }
     started_ = false;
@@ -948,12 +947,16 @@ int32_t BluetoothAudioRenderSink::CheckBluetoothScenario(void)
 
 void BluetoothAudioRenderSink::SetBluetoothSinkParam(AudioParamKey key, std::string condition, std::string value)
 {
-    AUDIO_INFO_LOG("SetBluetoothSinkParam");
-    std::lock_guard<std::mutex> lock(a2dpParamMutex_);
     a2dpParam_.key_ = key;
     a2dpParam_.condition_ = condition;
     a2dpParam_.value_ = value;
+    AUDIO_INFO_LOG("Set AudioParamKey %{public}u, condition %{public}s, value %{public}s", 
+        a2dpParam_.key_, a2dpParam_.condition_.c_str(), a2dpParam_.value_,c_str());
 }
 
+bool BluetoothAudioRenderSink::isEmpty(const A2doParam& a2dpParam_)
+{
+    return (a2dpParam_.key_ == AudioParamKey::NONE) && (a2dpParam_.condition_.empty()) && (a2dpParam_.value_.empty())
+}
 } // namespace AudioStandard
 } // namespace OHOS
