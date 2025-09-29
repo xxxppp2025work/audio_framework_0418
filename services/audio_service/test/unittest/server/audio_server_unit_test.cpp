@@ -514,5 +514,27 @@ HWTEST(AudioServerUnitTest, CacheExtraParameters_001, TestSize.Level1)
     EXPECT_TRUE(audioServer->audioExtraParameterCacheVector_.empty());
 }
 
+/**
+ * @tc.name  : Test SetA2dpAudioParameter API
+ * @tc.type  : FUNC
+ * @tc.number: SetA2dpAudioParameter_001
+ * @tc.desc  : Test SetA2dpAudioParameter interface.
+ */
+HWTEST(AudioServerUnitTest, SetA2dpAudioParameter_001, TestSize.Level1)
+{
+    int32_t systemAbilityId = 100;
+    sptr<AudioServer> audioServer = sptr<AudioServer>::MakeSptr(systemAbilityId, true);
+    ASSERT_TRUE(audioServer != nullptr);
+    const std::string key = "key-test";
+    const std::vector<StringPair> kvpairs = {
+        {"key1", "value1"},
+        {"key2", "value2"}
+    };
+    EXPECT_FALSE(audioServer->isAudioParameterParsed_.load());
+    EXPECT_TRUE(audioServer->audioExtraParameterCacheVector_.empty());
+    audioServer->ParseAudioParameter();
+    EXPECT_TRUE(audioServer->audioExtraParameterCacheVector_.empty());
+}
+
 } // namespace AudioStandard
 } //
