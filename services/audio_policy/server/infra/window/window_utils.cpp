@@ -20,7 +20,6 @@
 #include "audio_log.h"
 #include "audio_errors.h"
 #include "session_manager_lite.h"
-#include "window_manager.h"
 #include "window_manager_lite.h"
 
 namespace OHOS {
