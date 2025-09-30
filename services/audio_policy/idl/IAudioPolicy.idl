@@ -307,5 +307,6 @@ interface IAudioPolicy {
     void RestoreOutputDevice([in] sptr<AudioRendererFilter> audioRendererFilter);
     void ReloadLoudVolumeMode([in] int streamInFocus, [in] int setVolMode, [out] boolean ret);
     void IsSupportInnerCaptureOffload([out] boolean ret);
+    void RestoreDistributedDeviceInfo();
 }
 
