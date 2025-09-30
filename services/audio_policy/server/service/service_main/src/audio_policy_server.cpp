@@ -106,6 +106,7 @@ constexpr int32_t MAX_STREAM_USAGE_COUNT = StreamUsage::STREAM_USAGE_MAX + 1;
 constexpr int32_t MAX_SIZE = 1024;
 constexpr int32_t DEFAULT_UID = 0;
 constexpr int32_t DEFAULT_ZONEID = 0;
+constexpr int32_t RESTORE_INFO_LOCK_TIMEOUT_MS = 500; // 500ms
 
 constexpr int32_t UID_MEDIA = 1013;
 constexpr int32_t UID_MCU = 7500;
@@ -851,6 +852,7 @@ void AudioPolicyServer::AddAudioServiceOnStart()
         ConnectServiceAdapter();
         LoadEffectLibrary();
         isFirstAudioServiceStart_ = true;
+        distributeDeviceCond_.notify_all();
     } else {
         AUDIO_WARNING_LOG("OnAddSystemAbility audio service is not first start");
     }
@@ -5401,6 +5403,23 @@ int32_t AudioPolicyServer::IsIntelligentNoiseReductionEnabledForCurrentDevice(in
 {
     ret = audioPolicyService_.IsIntelligentNoiseReductionEnabledForCurrentDevice(
         static_cast<SourceType>(sourceType));
+    return SUCCESS;
+}
+
+int32_t AudioPolicyServer::RestoreDistributeDeviceInfo()
+{
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED, "uid permission denied");
+    CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr, ERROR, "coreService_ is nullptr");
+
+    std::unique_lock<std::mutex> lock(distributeDeviceMutex_);
+    if (isFirstAudioServiceStart_ ||
+        distributeDeviceCond_.wait_for(lock, std::chrono::milliseconds(RESTORE_INFO_LOCK_TIMEOUT_MS),
+        [this]() { return isFirstAudioServiceStart_.load(); })) {
+        coreService_->RestoreDistributeDeviceInfo();
+    } else {
+        AUDIO_ERR_LOG("RestoreDistributeDeviceInfo timeout");
+        return ERROR;
+    }
     return SUCCESS;
 }
 } // namespace AudioStandard
