@@ -50,6 +50,8 @@ HpaeSinkInputNode::HpaeSinkInputNode(HpaeNodeInfo &nodeInfo)
         "frameLen %{public}d", nodeInfo.sessionId, inputAudioBuffer_.GetChannelCount(),
         inputAudioBuffer_.GetChannelLayout(), inputAudioBuffer_.GetFrameLen());
 
+    inputSize_ = nodeInfo.frameLen * nodeInfo.channels * GetSizeFromFormat(nodeInfo.format);
+    renderSize_ = inputSize_;
     if (nodeInfo.historyFrameCount > 0) {
         PcmBufferInfo pcmInfo = PcmBufferInfo{
             nodeInfo.channels, nodeInfo.frameLen, nodeInfo.customSampleRate == 0 ? nodeInfo.samplingRate :
@@ -69,6 +71,19 @@ HpaeSinkInputNode::HpaeSinkInputNode(HpaeNodeInfo &nodeInfo)
 #ifdef ENABLE_HIDUMP_DFX
     SetNodeName("hpaeSinkInputNode");
 #endif
+}
+
+HpaeSinkInputNode::HpaeSinkInputNode(HpaeNodeInfo &nodeInfo, HpaeSinkInfo &sinkInfo): HpaeSinkInputNode(nodeInfo)
+{
+    uint32_t inputRate =  static_cast<uint32_t>(nodeInfo.samplingRate);
+    uint32_t outputRate = static_cast<uint32_t>(sinkInfo.samplingRate);
+    CHECK_AND_RETURN(nodeInfo.frameLen > 0 && sinkInfo.frameLen > 0);
+    CHECK_AND_RETURN((inputRate / nodeInfo.frameLen) != (outputRate / sinkInfo.frameLen));
+    uint32_t newFrameLen = sinkInfo.frameLen * inputRate / outputRate;
+    renderSize_ = newFrameLen * nodeInfo.channels * GetSizeFromFormat(nodeInfo.format);
+    interleveData_.resize(renderSize_ * 2); // 2 frames
+    pcmBufferInfo_.frameLen = newFrameLen;
+    inputAudioBuffer_.ReConfig(pcmBufferInfo_);
 }
 
 HpaeSinkInputNode::~HpaeSinkInputNode()
@@ -166,10 +181,22 @@ void HpaeSinkInputNode::DoProcess()
     if (!ReadToAudioBuffer(ret)) {
         return;
     }
+    
+    currentSize_ += inputSize_;
+    while (currentSize_ < renderSize_) {
+        ReadToAudioBuffer(ret);
+        currentSize_ +=  ret == 0 ? inputSize_ :: 0; 
+    }
 
     // AUDIO_INFO_LOG("FrameLen = %{public}u", GetFrameLen());
+    
     ConvertToFloat(
-        GetBitWidth(), GetChannelCount() * GetFrameLen(), interleveData_.data(), inputAudioBuffer_.GetPcmDataBuffer());
+        GetBitWidth(), renderSize_ / GetSizeFromFormat(GetBitWidth()),
+            interleveData_.data(), inputAudioBuffer_.GetPcmDataBuffer());
+    std::copy(interleveData_.begin() + inputSize_, interleveData_.begin() + currentSize_,
+        interleveData_.begin());
+    currentSize_ -= renderSize_;
+    
     AudioPipeType  pipeType = ConvertDeviceClassToPipe(GetDeviceClass());
     if (ret != 0) {
         if (pipeType != PIPE_TYPE_UNKNOWN) {
@@ -231,6 +258,9 @@ void HpaeSinkInputNode::Flush()
         pcmInfo.isMultiFrames = true;
         historyBuffer_ = std::make_unique<HpaePcmBuffer>(pcmInfo);
     }
+
+    // reset interleveData_
+    memset_s(interleveData_.data(), interleveData_.size(), 0, interleveData_.size());
 }
 
 bool HpaeSinkInputNode::Drain()
@@ -327,8 +357,8 @@ int32_t HpaeSinkInputNode::OnStreamInfoChange(bool isPullData)
         .hdiFramePosition = hdiFramePosition_.exchange(0),
         .framesWritten = totalFrames_,
         .latency = latency,
-        .inputData = interleveData_.data(),
-        .requestDataLen = interleveData_.size(),
+        .inputData = interleveData_.data() + currentSize_,
+        .requestDataLen = inputSize_,
         .deviceClass = GetDeviceClass(),
         .deviceNetId = GetDeviceNetId(),
         .needData = needData,
