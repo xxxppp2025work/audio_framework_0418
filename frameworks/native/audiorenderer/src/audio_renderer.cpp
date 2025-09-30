@@ -2287,6 +2287,15 @@ bool AudioRendererPrivate::FinishOldStream(IAudioStream::StreamClass targetClass
     return switchResult;
 }
 
+void AudioRendererPrivate::CheckGameStreamIsNeedForceNormal(IAudioStream::StreamClass targetClass,
+    std::shared_ptr<AudioStreamDescriptor> streamDesc)
+{
+    CHECK_AND_RETURN(!IAudioStream::IsFastStreamClass(targetClass) && !isFastRenderer_ &&
+        rendererInfo_.streamUsage == STREAM_USAGE_GAME);
+    streamDesc->rendererInfo_.originalFlag = AUDIO_FLAG_FORCED_NORMAL;
+    AUDIO_INFO_LOG("Make game stream forced_normal");
+}
+
 bool AudioRendererPrivate::GenerateNewStream(IAudioStream::StreamClass targetClass, RestoreInfo restoreInfo,
     RendererState previousState, IAudioStream::SwitchInfo &switchInfo)
 {
@@ -2294,6 +2303,7 @@ bool AudioRendererPrivate::GenerateNewStream(IAudioStream::StreamClass targetCla
 
     int32_t ret = IAudioStream::CheckRendererAudioStreamInfo(switchInfo.params);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "CheckRendererAudioStreamInfo fail!");
+    CheckGameStreamIsNeedForceNormal(targetClass, streamDesc);
 
     uint32_t flag = AUDIO_OUTPUT_FLAG_NORMAL;
     std::string networkId = LOCAL_NETWORK_ID;
