@@ -156,6 +156,7 @@ private:
     static constexpr uint16_t GET_MAX_AMPLITUDE_FRAMES_THRESHOLD = 10;
     static constexpr int32_t HALF_FACTOR = 2;
     static constexpr size_t OFFLOAD_DFX_SPLIT = 2;
+    static constexpr const char *STREAM_OFFLOAD_PARAMS_CHANGE = "stream_offload_params_change";
 #ifdef FEATURE_POWER_MANAGER
     static constexpr const char *RUNNING_LOCK_NAME = "AudioRemoteOffloadBackgroundPlay";
     static constexpr int32_t RUNNING_LOCK_TIMEOUTMS_LASTING = -1;
