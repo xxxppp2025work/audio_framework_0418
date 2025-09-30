@@ -1613,6 +1613,57 @@ shared_ptr<AudioDeviceDescriptor> AudioDeviceManager::GetSelectedCaptureDevice(c
     return devDesc;
 }
 
+int32_t AudioDeviceManager::SetPreferredInputDevice(
+    const std::shared_ptr<AudioDeviceDescriptor> &devDesc, const uint32_t sessionID, const SourceType sourceType)
+{
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(),
+        ERR_PERMISSION_DENIED, "set preferred input device denied: no system permission");
+    std::lock_guard<std::mutex> lock(preferredInputDeviceMutex_);
+    preferredInputDevicesInfo_[sessionID] = std::make_pair(devDesc, sourceType);
+    AUDIO_INFO_LOG("set preferred input device successful, sessionID = %{public}u, deviceName_ = %{public}s, "
+        "deviceType = %{public}u, sourceType = %{public}d", sessionID, devDesc->GetDeviceName().c_str(),
+        devDesc->deviceType_, sourceType);
+}
+
+shared_ptr<AudioDeviceDescriptor> AudioDeviceManager::GetOnlinePreferredInputDevice(uint32_t sessionID)
+{
+    CHECK_AND_RETURN_RET_LOG(preferredInputDeviceInfo_.count(sessionID), nullptr,
+        "sessionID %{public}d: preferredInputDevice is empty", sessionID);
+    shared_ptr<AudioDeviceDescriptor> preferredInputDevice = preferredInputDeviceInfo_[sessionID].first;
+    shared_ptr<AudioDeviceDescriptor> onlinePreferredInputDevice = nullptr;
+
+    DeviceType deviceType = preferredInputDevice->deviceType_;
+    string mac = preferredInputDevice->macAddress_;
+
+    if (mac.empty()) {
+        AUDIO_WARNING_LOG("preferredI  input device has no mac address");
+        for(const auto &dev : connectedDevices_) {
+            if (dev->deviceType_ == deviceType) {
+                onlinePreferredInputDevice = dev;
+            }
+        }
+    } else {
+        for(const auto &dev : connectedDevices_) {
+            if (dev->deviceType_ == deviceType && dev->macAddress_ == mac) {
+                onlinePreferredInputDevice = dev;
+            }
+        }
+    }
+    CHECK_AND_RETURN_RET_LOG(onlinePreferredInputDevice != nullptr, nullptr, "cannot find online preferredInputDevice");
+    CHECK_AND_RETURN_RET_LOG(onlinePreferredInputDevice->deviceRole_ == INPUT_DEVICE, nullptr, "wrong deviceRole");
+    AUDIO_DEBUG_LOG("find online preferredInputDevice deviceType: %{public}d, deviceName: %{public}s",
+        onlinePreferredInputDevice->deviceType_, onlinePreferredInputDevice->deviceName_.c_str());
+    return onlinePreferredInputDevice;
+}
+
+int32_t AudioDeviceManager::RemovePreferredInputDevice(const uint32_t sessionID)
+{
+    std::lock_guard<std::mutex> lock(preferredInputDeviceMutex_);
+    preferredInputDevicesInfo_.erase(sessionID);
+    AUDIO_INFO_LOG("remove preferred input device sessionID: %{public}d", sessionID);
+    return SUCCESS;
+}
+
 void AudioDeviceManager::Dump(std::string &dumpString)
 {
     std::lock_guard<std::mutex> lock(selectDefaultOutputDeviceMutex_);
