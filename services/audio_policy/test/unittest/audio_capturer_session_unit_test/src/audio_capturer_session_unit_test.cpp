@@ -1317,5 +1317,266 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_058, TestSize.Level1)
     audioCapturerSession->ReloadCaptureSession(sessionId, operation);
     EXPECT_EQ(audioCapturerSession->ReloadCaptureSession(sessionId, operation), ERROR);
 }
+
+/**
+ * @tc.name  : Test AudioCapturerSession.
+ * @tc.number: AudioCapturerSession_062
+ * @tc.desc  : Test ReloadSourceForDeviceChange() for valid source and device
+ */
+HWTEST_F(AudioCapturerSessionTest, AudioCapturerSession_062, TestSize.Level1)
+{
+    auto audioCapturerSession = std::make_shared<AudioCapturerSession>();
+    EXPECT_NE(audioCapturerSession, nullptr);
+
+    std::shared_ptr<AudioPipeInfo> incommingPipe = std::make_shared<AudioPipeInfo>();
+    std::vector<std::shared_ptr<AudioPipeInfo>> pipeList;
+
+    pipeList.push_back(nullptr);
+
+    auto pipe = std::make_shared<AudioPipeInfo>();
+    pipe->pipeRole_ = PIPE_ROLE_OUTPUT;
+    pipe->routeFlag_ = AUDIO_INPUT_FLAG_AI;
+    pipeList.push_back(pipe);
+
+    uint32_t sessionID = 0;
+    AudioStreamDescriptor runningSessionInfo;
+    bool hasSession = false;
+    bool result = audioCapturerSession->HandleNormalInputPipes(pipeList, runningSessionInfo, sessionID, hasSession);
+
+    EXPECT_FALSE(result);
+    EXPECT_FALSE(hasSession);
+}
+
+/**
+ * @tc.name  : Test AudioCapturerSession.
+ * @tc.number: AudioCapturerSession_063
+ * @tc.desc  : Test ReloadSourceForDeviceChange() for valid source and device
+ */
+HWTEST_F(AudioCapturerSessionTest, AudioCapturerSession_063, TestSize.Level1)
+{
+    auto audioCapturerSession = std::make_shared<AudioCapturerSession>();
+    EXPECT_NE(audioCapturerSession, nullptr);
+
+    std::vector<std::shared_ptr<AudioPipeInfo>> pipeList;
+
+    pipeList.push_back(nullptr);
+
+    auto pipe = std::make_shared<AudioPipeInfo>();
+    pipe->pipeRole_ = PIPE_ROLE_INPUT;
+    pipe->routeFlag_ = AUDIO_INPUT_FLAG_AI;
+    pipeList.push_back(pipe);
+
+    uint32_t sessionID = 0;
+    AudioStreamDescriptor runningSessionInfo;
+    bool hasSession = false;
+    bool result = audioCapturerSession->HandleNormalInputPipes(pipeList, runningSessionInfo, sessionID, hasSession);
+
+    EXPECT_FALSE(result);
+    EXPECT_FALSE(hasSession);
+}
+
+/**
+ * @tc.name  : Test AudioCapturerSession.
+ * @tc.number: AudioCapturerSession_064
+ * @tc.desc  : Test ReloadSourceForDeviceChange() for valid source and device
+ */
+HWTEST_F(AudioCapturerSessionTest, AudioCapturerSession_064, TestSize.Level1)
+{
+    auto audioCapturerSession = std::make_shared<AudioCapturerSession>();
+    EXPECT_NE(audioCapturerSession, nullptr);
+
+    std::vector<std::shared_ptr<AudioPipeInfo>> pipeList;
+
+    auto pipe = std::make_shared<AudioPipeInfo>();
+    pipe->pipeRole_ = PIPE_ROLE_INPUT;
+    pipe->routeFlag_ = ADAPTER_TYPE_VA;
+    pipeList.push_back(pipe);
+
+    uint32_t sessionID = 0;
+    AudioStreamDescriptor runningSessionInfo;
+    bool hasSession = false;
+    bool result = audioCapturerSession->HandleNormalInputPipes(pipeList, runningSessionInfo, sessionID, hasSession);
+
+    EXPECT_FALSE(result);
+    EXPECT_FALSE(hasSession);
+}
+
+/**
+ * @tc.name  : Test AudioCapturerSession.
+ * @tc.number: AudioCapturerSession_065
+ * @tc.desc  : Test ReloadSourceForDeviceChange() for valid source and device
+ */
+HWTEST_F(AudioCapturerSessionTest, AudioCapturerSession_065, TestSize.Level1)
+{
+    auto audioCapturerSession = std::make_shared<AudioCapturerSession>();
+    EXPECT_NE(audioCapturerSession, nullptr);
+
+    std::vector<std::shared_ptr<AudioPipeInfo>> pipeList;
+
+    auto pipe = std::make_shared<AudioPipeInfo>();
+    pipe->pipeRole_ = PIPE_ROLE_OUTPUT;
+    pipe->routeFlag_ = ADAPTER_TYPE_VA;
+    pipeList.push_back(pipe);
+
+    uint32_t sessionID = 0;
+    AudioStreamDescriptor runningSessionInfo;
+    bool hasSession = false;
+    bool result = audioCapturerSession->HandleNormalInputPipes(pipeList, runningSessionInfo, sessionID, hasSession);
+
+    EXPECT_FALSE(result);
+    EXPECT_FALSE(hasSession);
+}
+
+/**
+ * @tc.name  : Test AudioCapturerSession.
+ * @tc.number: AudioCapturerSession_066
+ * @tc.desc  : Test ReloadSourceForDeviceChange() for valid source and device
+ */
+HWTEST_F(AudioCapturerSessionTest, AudioCapturerSession_066, TestSize.Level1)
+{
+    auto audioCapturerSession = std::make_shared<AudioCapturerSession>();
+    EXPECT_NE(audioCapturerSession, nullptr);
+
+    std::vector<std::shared_ptr<AudioPipeInfo>> pipeList;
+
+    auto pipe = std::make_shared<AudioPipeInfo>();
+    pipe->pipeRole_ = PIPE_ROLE_INPUT;
+    pipe->routeFlag_ = "test_one";
+    pipeList.push_back(pipe);
+
+    uint32_t sessionID = 0;
+    AudioStreamDescriptor runningSessionInfo;
+    bool hasSession = false;
+    bool result = audioCapturerSession->HandleNormalInputPipes(pipeList, runningSessionInfo, sessionID, hasSession);
+
+    EXPECT_FALSE(result);
+    EXPECT_FALSE(hasSession);
+}
+
+/**
+ * @tc.name  : Test AudioCapturerSession.
+ * @tc.number: AudioCapturerSession_067
+ * @tc.desc  : Test ReloadSourceForDeviceChange() for valid source and device
+ */
+HWTEST_F(AudioCapturerSessionTest, AudioCapturerSession_067, TestSize.Level1)
+{
+    auto audioCapturerSession = std::make_shared<AudioCapturerSession>();
+    EXPECT_NE(audioCapturerSession, nullptr);
+
+    std::vector<std::shared_ptr<AudioPipeInfo>> pipeList;
+
+    auto pipe = std::make_shared<AudioPipeInfo>();
+    pipe->pipeRole_ = PIPE_ROLE_OUTPUT;
+    pipe->routeFlag_ = "test_one";
+    pipeList.push_back(pipe);
+
+    uint32_t sessionID = 0;
+    AudioStreamDescriptor runningSessionInfo;
+    bool hasSession = false;
+    bool result = audioCapturerSession->HandleNormalInputPipes(pipeList, runningSessionInfo, sessionID, hasSession);
+
+    EXPECT_FALSE(result);
+    EXPECT_FALSE(hasSession);
+}
+
+/**
+ * @tc.name  : Test AudioCapturerSession.
+ * @tc.number: AudioCapturerSession_068
+ * @tc.desc  : Test ReloadSourceForDeviceChange() for valid source and device
+ */
+HWTEST_F(AudioCapturerSessionTest, AudioCapturerSession_068, TestSize.Level1)
+{
+    auto audioCapturerSession = std::make_shared<AudioCapturerSession>();
+    EXPECT_NE(audioCapturerSession, nullptr);
+
+    uint32_t sessionID = 1;
+    SessionOperation operation = SESSION_OPERATION_START;
+
+    SessionInfo sessionInfoTwo;
+    sessionInfoTwo.sourceType = SourceType::SOURCE_TYPE_WAKEUP;
+    audioCapturerSession->sessionWithNormalSourceType_[sessionID] = sessionInfoTwo;
+
+    AudioStreamDescriptor runningSessionInfo = {};
+    runningSessionInfo.capturerInfo_.sourceType = SOURCE_TYPE_MIC;
+
+    int32_t result = audioCapturerSession->ReloadCaptureSession(sessionID, operation);
+
+    EXPECT_EQ(result, ERROR);
+}
+
+/**
+ * @tc.name  : Test AudioCapturerSession.
+ * @tc.number: AudioCapturerSession_069
+ * @tc.desc  : Test ReloadSourceForDeviceChange() for valid source and device
+ */
+HWTEST_F(AudioCapturerSessionTest, AudioCapturerSession_069, TestSize.Level1)
+{
+    auto audioCapturerSession = std::make_shared<AudioCapturerSession>();
+    EXPECT_NE(audioCapturerSession, nullptr);
+
+    uint32_t sessionID = 2;
+    SessionOperation operation = SESSION_OPERATION_START;
+
+    SessionInfo sessionInfoTwo;
+    sessionInfoTwo.sourceType = SourceType::SOURCE_TYPE_WAKEUP;
+    audioCapturerSession->sessionWithNormalSourceType_[sessionID] = sessionInfoTwo;
+
+    AudioStreamDescriptor runningSessionInfo = {};
+    runningSessionInfo.capturerInfo_.sourceType = SOURCE_TYPE_INVALID;
+
+    int32_t result = audioCapturerSession->ReloadCaptureSession(sessionID, operation);
+
+    EXPECT_EQ(result, ERROR);
+}
+
+/**
+ * @tc.name  : Test AudioCapturerSession.
+ * @tc.number: AudioCapturerSession_070
+ * @tc.desc  : Test ReloadSourceForDeviceChange() for valid source and device
+ */
+HWTEST_F(AudioCapturerSessionTest, AudioCapturerSession_070, TestSize.Level1)
+{
+        auto audioCapturerSession = std::make_shared<AudioCapturerSession>();
+    EXPECT_NE(audioCapturerSession, nullptr);
+
+    uint32_t sessionID = 1;
+    SessionOperation operation = SESSION_OPERATION_START;
+
+    SessionInfo sessionInfoTwo;
+    sessionInfoTwo.sourceType = SourceType::SOURCE_TYPE_WAKEUP;
+    audioCapturerSession->sessionWithNormalSourceType_[sessionID] = sessionInfoTwo;
+
+    AudioStreamDescriptor runningSessionInfo = {};
+    runningSessionInfo.capturerInfo_.sourceType = SOURCE_TYPE_INVALID;
+
+    int32_t result = audioCapturerSession->ReloadCaptureSession(sessionID, operation);
+
+    EXPECT_EQ(result, ERROR);
+}
+
+/**
+ * @tc.name  : Test AudioCapturerSession.
+ * @tc.number: AudioCapturerSession_071
+ * @tc.desc  : Test ReloadSourceForDeviceChange() for valid source and device
+ */
+HWTEST_F(AudioCapturerSessionTest, AudioCapturerSession_071, TestSize.Level1)
+{
+    auto audioCapturerSession = std::make_shared<AudioCapturerSession>();
+    EXPECT_NE(audioCapturerSession, nullptr);
+
+    uint32_t sessionID = 1;
+    SessionOperation operation = SESSION_OPERATION_START;
+
+    SessionInfo sessionInfoTwo;
+    sessionInfoTwo.sourceType = SourceType::SOURCE_TYPE_WAKEUP;
+    audioCapturerSession->sessionWithNormalSourceType_[sessionID] = sessionInfoTwo;
+
+    AudioStreamDescriptor runningSessionInfo = {};
+    runningSessionInfo.capturerInfo_.sourceType = SOURCE_TYPE_MIC;
+
+    int32_t result = audioCapturerSession->ReloadCaptureSession(sessionID, operation);
+
+    EXPECT_EQ(result, ERROR);
+}
 } // namespace AudioStandard
 } // namespace OHOS
