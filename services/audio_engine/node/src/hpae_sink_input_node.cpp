@@ -185,7 +185,7 @@ void HpaeSinkInputNode::DoProcess()
     currentSize_ += inputSize_;
     while (currentSize_ < renderSize_) {
         ReadToAudioBuffer(ret);
-        currentSize_ +=  ret == 0 ? inputSize_ :: 0; 
+        currentSize_ +=  ret == 0 ? inputSize_ : 0; 
     }
 
     // AUDIO_INFO_LOG("FrameLen = %{public}u", GetFrameLen());
