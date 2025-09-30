@@ -136,6 +136,16 @@ void AudioPipeSelector::UpdateDeviceStreamInfo(std::shared_ptr<AudioStreamDescri
     AUDIO_INFO_LOG("DeviceStreamInfo:%{public}s", info.c_str());
 }
 
+bool AudioPipeSelector::HasFastVoipRec()
+{
+    std::vector<std::shared_ptr<AudioPipeInfo>> pipeInfoList = AudioPipeManager::GetPipeManager()->GetPipeList();
+    for (auto &curPipeInfo : pipeInfoList) {
+        CHECK_AND_RETURN_RET(!((curPipeInfo->routeFlag_ & AUDIO_INPUT_FLAG_VOIP) &&
+            (curPipeInfo->routeFlag_ & AUDIO_INPUT_FLAG_FAST)), ture);
+    }
+    return false;
+}
+
 // get each streamDesc's final routeFlag after concurrency
 void AudioPipeSelector::DecideFinalRouteFlag(std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamDescs)
 {
@@ -145,6 +155,7 @@ void AudioPipeSelector::DecideFinalRouteFlag(std::vector<std::shared_ptr<AudioSt
     // Do not need to move stream, because stream actions are all decided in DecidePipesAndStreamAction(),
     // not in ProcessConcurrency().
     std::vector<std::shared_ptr<AudioStreamDescriptor>> streamsMoveToNormal;
+    bool hasFastVoipRec = HasFastVoipRec();
     if (streamDescs.size() == 1) {
         // modemCommunication streamDescs stored in modemCommunicationIdMap_, need to do extra concurrencyProcess
         ProcessModemCommunicationConcurrency(streamDescs, streamsMoveToNormal);
@@ -156,6 +167,10 @@ void AudioPipeSelector::DecideFinalRouteFlag(std::vector<std::shared_ptr<AudioSt
         // calculate concurrency in time order
         for (size_t curStreamDescIdx = 0; curStreamDescIdx < cmpStreamIdx; ++curStreamDescIdx) {
             ProcessConcurrency(streamDescs[curStreamDescIdx], streamDescs[cmpStreamIdx], streamsMoveToNormal);
+            CHECK_AND_CONTINUE((streamDescs[cmpStreamIdx]->routeFlag_ & AUDIO_OUTPUT_FLAG_FAST) && hasFastVoipRec);
+            streamDescs[cmpStreamIdx]->routeFlag_ = AUDIO_OUTPUT_FLAG_NORMAL;
+            AUDIO_INFO_LOG("Set %{public}u to normal flag", streamDescs[cmpStreamIdx]->GetSessionId());
+
         }
     }
     ProcessModemCommunicationConcurrency(streamDescs, streamsMoveToNormal);
