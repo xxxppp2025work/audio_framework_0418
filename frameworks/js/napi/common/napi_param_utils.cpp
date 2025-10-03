@@ -540,6 +540,7 @@ napi_status NapiParamUtils::SetDeviceDescriptor(const napi_env &env, const Audio
     encoding.push_back(deviceInfo.GetDeviceStreamInfo().encoding);
     SetValueInt32Element(env, "encodingTypes", encoding, result);
     SetValueBoolean(env, "spatializationSupported", deviceInfo.spatializationSupported_, result);
+    SetValueBoolean(env, "highQualityRecordingSupported", deviceInfo.highQualityRecordingSupported_, result);
     return napi_ok;
 }
 
