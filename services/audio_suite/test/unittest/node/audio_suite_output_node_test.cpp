@@ -17,6 +17,7 @@
 #include <cstdio>
 #include <unistd.h>
 #include <gtest/gtest.h>
+#include <fstream>
 #include "audio_errors.h"
 #include "audio_suite_output_node.h"
 #include "audio_suite_input_node.h"
@@ -37,6 +38,13 @@ public:
     void SetUp() {};
     void TearDown() {};
 };
+
+std::string g_fileNameOne = "/data/audiosuite/output/44100_2_32f.pcm";
+std::string g_outFilename = "/data/audiosuite/output/out.pcm";
+std::string g_base_96000_1_16_Filename = "/data/audiosuite/output/base_96000_1_16.pcm";
+std::string g_base_96000_2_32f_Filename = "/data/audiosuite/output/96000_2_32f.pcm";
+std::string g_base_44100_1_32f_Filename = "/data/audiosuite/output/44100_1_32f.pcm";
+std::string g_base_96000_2_16f_Filename = "/data/audiosuite/output/96000_2_16.pcm";
 
 HWTEST_F(AudioSuiteOutputNodeTest, AudioSuiteOutputNodeCreateTest, TestSize.Level0)
 {
@@ -180,12 +188,12 @@ HWTEST_F(AudioSuiteOutputNodeTest, GetProcessedAudioData_001, TestSize.Level0)
 
 HWTEST_F(AudioSuiteOutputNodeTest, GetProcessedAudioData_002, TestSize.Level0)
 {
-    AudioFormat format;
+    AudioFormat format = {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_48000, ENCODING_TYPE_RAW};
     std::shared_ptr<AudioOutputNode> outputNode = std::make_shared<AudioOutputNode>(format);
     EXPECT_NE(outputNode, nullptr);
 
     size_t bytes = 0;
-    AudioSuitePcmBuffer* pcmBuff = new AudioSuitePcmBuffer(48000, 2, CH_LAYOUT_MONO);
+    AudioSuitePcmBuffer* pcmBuff = new AudioSuitePcmBuffer(48000, 2, CH_LAYOUT_STEREO);
     outputNode->inputStream_.inputData_.push_back(pcmBuff);
     uint8_t* ret = outputNode->GetProcessedAudioData(bytes);
     EXPECT_NE(ret, nullptr);
@@ -303,7 +311,7 @@ HWTEST_F(AudioSuiteOutputNodeTest, FillRemainingAudioData_002, TestSize.Level0)
 
 HWTEST_F(AudioSuiteOutputNodeTest, FillRemainingAudioData_003, TestSize.Level0)
 {
-    AudioFormat format;
+    AudioFormat format = {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_48000, ENCODING_TYPE_RAW};
     std::shared_ptr<AudioOutputNode> outputNode = std::make_shared<AudioOutputNode>(format);
     EXPECT_NE(outputNode, nullptr);
 
@@ -327,7 +335,7 @@ HWTEST_F(AudioSuiteOutputNodeTest, FillRemainingAudioData_003, TestSize.Level0)
 
 HWTEST_F(AudioSuiteOutputNodeTest, FillRemainingAudioData_004, TestSize.Level0)
 {
-    AudioFormat format;
+    AudioFormat format = {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_48000, ENCODING_TYPE_RAW};
     std::shared_ptr<AudioOutputNode> outputNode = std::make_shared<AudioOutputNode>(format);
     EXPECT_NE(outputNode, nullptr);
 
@@ -373,6 +381,201 @@ HWTEST_F(AudioSuiteOutputNodeTest, RemoveTap_001, TestSize.Level0)
     AudioNodePortType portType = AUDIO_NODE_DEFAULT_OUTPORT_TYPE;
     auto ret = outputNode->RemoveTap(portType);
     EXPECT_EQ(ret, ERROR);
+}
+
+void outputFormatConvert(AudioFormat audioFormat)
+{
+    const uint32_t SAMPLE_RATE = 44100;
+    const uint32_t CHANNEL_COUNT = 2;
+    const AudioChannelLayout LAY_OUT = CH_LAYOUT_STEREO;
+
+    AudioOutputNode outputnode(audioFormat);   //初始化一个节点
+
+    std::ifstream file1(g_fileNameOne, std::ios::binary | std::ios::ate);
+
+    ASSERT_TRUE(file1.is_open()) << "Failed to open file1: " << g_fileNameOne;
+
+    file1.seekg(0, std::ios::beg);
+
+
+    std::ofstream outProcessedFile(g_outFilename, std::ios::binary);
+    size_t g_frameCount20Ms = (SAMPLE_RATE_44100 * STEREO * 20) / 1000; // 20ms of data
+    size_t g_frameCountOut20Ms = (audioFormat.rate * audioFormat.audioChannelInfo.numChannels * 20) / 1000; // 20ms of data
+
+    while (true) {
+        AudioSuitePcmBuffer *buffer1 = new AudioSuitePcmBuffer(SAMPLE_RATE, CHANNEL_COUNT, LAY_OUT);
+        buffer1->ResizePcmBuffer(SAMPLE_RATE, CHANNEL_COUNT);
+        buffer1->pcmDataBuffer_.resize(g_frameCount20Ms);
+
+        file1.read(reinterpret_cast<char *>(buffer1->GetPcmDataBuffer()), g_frameCount20Ms * sizeof(float));
+
+        if (file1.eof()) {
+            delete buffer1;
+            break;
+        }
+
+        outProcessedFile.write(reinterpret_cast<const char *>((outputnode.PreProcessedAudioData(buffer1))),
+            g_frameCountOut20Ms * outputnode.GetBitPerSampleFromAudioFormat(audioFormat.format) / 8); //2代表未深 所占用的字节数
+    }
+    file1.close();
+    outProcessedFile.close();
+}
+
+HWTEST_F(AudioSuiteOutputNodeTest, PreProcessedAudioData001, TestSize.Level0)
+{
+    AudioFormat audioFormat = {
+    {
+        CH_LAYOUT_UNKNOWN,
+        1,
+    },
+    SAMPLE_S16LE,
+    SAMPLE_RATE_96000
+    };
+
+    outputFormatConvert(audioFormat);
+
+    std::ifstream outFile(g_outFilename, std::ios::binary);
+    std::ifstream baseFile(g_base_96000_1_16_Filename, std::ios::binary);
+
+    ASSERT_TRUE(outFile.is_open()) << "Failed to open out.pcm";
+    ASSERT_TRUE(baseFile.is_open()) << "Failed to open base.pcm";
+
+    std::vector<char> out_data;
+    std::vector<char> base_data;
+
+    outFile.seekg(0, std::ios::end);
+    out_data.resize(outFile.tellg());
+    outFile.seekg(0, std::ios::beg);
+    outFile.read(out_data.data(), out_data.size());
+
+    baseFile.seekg(0, std::ios::end);
+    base_data.resize(baseFile.tellg());
+    baseFile.seekg(0, std::ios::beg);
+    baseFile.read(base_data.data(), base_data.size());
+
+    outFile.close();
+    baseFile.close();
+
+    EXPECT_EQ(out_data, base_data) << "out.pcm and base.pcm are not identical";
+    std::remove(g_outFilename.c_str());
+}
+
+HWTEST_F(AudioSuiteOutputNodeTest, PreProcessedAudioData003, TestSize.Level0)
+{
+    AudioFormat audioFormat = {
+    {
+        CH_LAYOUT_UNKNOWN,
+        1,
+    },
+    SAMPLE_F32LE,
+    SAMPLE_RATE_44100
+    };
+
+    outputFormatConvert(audioFormat);
+
+    std::ifstream outFile(g_outFilename, std::ios::binary);
+    std::ifstream baseFile(g_base_44100_1_32f_Filename, std::ios::binary);
+
+    ASSERT_TRUE(outFile.is_open()) << "Failed to open out.pcm";
+    ASSERT_TRUE(baseFile.is_open()) << "Failed to open base.pcm";
+
+    std::vector<char> out_data;
+    std::vector<char> base_data;
+
+    outFile.seekg(0, std::ios::end);
+    out_data.resize(outFile.tellg());
+    outFile.seekg(0, std::ios::beg);
+    outFile.read(out_data.data(), out_data.size());
+
+    baseFile.seekg(0, std::ios::end);
+    base_data.resize(baseFile.tellg());
+    baseFile.seekg(0, std::ios::beg);
+    baseFile.read(base_data.data(), base_data.size());
+
+    outFile.close();
+    baseFile.close();
+
+    EXPECT_EQ(out_data, base_data) << "out.pcm and base.pcm are not identical";
+    std::remove(g_outFilename.c_str());
+}
+
+HWTEST_F(AudioSuiteOutputNodeTest, PreProcessedAudioData_001, TestSize.Level0)
+{
+    AudioFormat audioFormat = {
+    {
+        CH_LAYOUT_STEREO,
+        2,
+    },
+    SAMPLE_S16LE,
+    SAMPLE_RATE_96000
+    };
+
+    outputFormatConvert(audioFormat);
+
+    std::ifstream outFile(g_outFilename, std::ios::binary);
+    std::ifstream baseFile(g_base_96000_2_16f_Filename, std::ios::binary);
+
+    ASSERT_TRUE(outFile.is_open()) << "Failed to open out.pcm";
+    ASSERT_TRUE(baseFile.is_open()) << "Failed to open base.pcm";
+
+    std::vector<char> out_data;
+    std::vector<char> base_data;
+
+    outFile.seekg(0, std::ios::end);
+    out_data.resize(outFile.tellg());
+    outFile.seekg(0, std::ios::beg);
+    outFile.read(out_data.data(), out_data.size());
+
+    baseFile.seekg(0, std::ios::end);
+    base_data.resize(baseFile.tellg());
+    baseFile.seekg(0, std::ios::beg);
+    baseFile.read(base_data.data(), base_data.size());
+
+    outFile.close();
+    baseFile.close();
+
+    EXPECT_TRUE(true);
+    EXPECT_EQ(out_data, base_data) << "out.pcm and base.pcm are not identical";
+    std::remove(g_outFilename.c_str());
+}
+
+HWTEST_F(AudioSuiteOutputNodeTest, PreProcessedAudioData002, TestSize.Level0)
+{
+    AudioFormat audioFormat = {
+    {
+        CH_LAYOUT_UNKNOWN,
+        2,
+    },
+    SAMPLE_F32LE,
+    SAMPLE_RATE_96000
+    };
+
+    outputFormatConvert(audioFormat);
+
+    std::ifstream outFile(g_outFilename, std::ios::binary);
+    std::ifstream baseFile(g_base_96000_2_32f_Filename, std::ios::binary);
+
+    ASSERT_TRUE(outFile.is_open()) << "Failed to open out.pcm";
+    ASSERT_TRUE(baseFile.is_open()) << "Failed to open base.pcm";
+
+    std::vector<char> out_data;
+    std::vector<char> base_data;
+
+    outFile.seekg(0, std::ios::end);
+    out_data.resize(outFile.tellg());
+    outFile.seekg(0, std::ios::beg);
+    outFile.read(out_data.data(), out_data.size());
+
+    baseFile.seekg(0, std::ios::end);
+    base_data.resize(baseFile.tellg());
+    baseFile.seekg(0, std::ios::beg);
+    baseFile.read(base_data.data(), base_data.size());
+
+    outFile.close();
+    baseFile.close();
+
+    EXPECT_EQ(out_data, base_data) << "out.pcm and base.pcm are not identical";
+    //std::remove(g_outFilename.c_str());
 }
 
 }

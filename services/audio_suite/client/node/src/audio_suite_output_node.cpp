@@ -17,6 +17,11 @@
 #define LOG_TAG "AudioSuiteOutputNode"
 #endif
 
+constexpr int REASAMPLE_QUAILTY = 5;
+constexpr int FRAME_TIME = 20;
+constexpr int CONVERSION = 1000;
+
+
 #include "audio_errors.h"
 #include "audio_suite_log.h"
 #include "audio_suite_input_node.h"
@@ -30,10 +35,19 @@ namespace OHOS {
 namespace AudioStandard {
 namespace AudioSuite {
 
-AudioOutputNode::AudioOutputNode(AudioFormat format) : AudioNode(AudioNodeType::NODE_TYPE_OUTPUT, format)
+AudioOutputNode::AudioOutputNode(AudioFormat format) :
+    AudioNode(AudioNodeType::NODE_TYPE_OUTPUT, format),
+    format_(format),
+    rate_(SAMPLE_RATE_192000),
+    channelOutput_(rate_, STEREO, CH_LAYOUT_STEREO),
+    rateOutput_(rate_, STEREO, CH_LAYOUT_STEREO)
 {
     AUDIO_INFO_LOG("AudioOutputNode nodeId is %{public}u, nodeType is %{public}d",
         GetAudioNodeInfo().nodeId, GetAudioNodeInfo().nodeType);
+    frameLen_ = (FRAME_TIME * format_.rate * format_.audioChannelInfo.numChannels / CONVERSION);
+    dataBufferByteSize = frameLen_ *
+        GetBitPerSampleFromAudioFormat(static_cast<AudioSampleFormat>(format_.format)) / 8;
+    formatDataBuffer.resize(dataBufferByteSize);
 }
 
 AudioOutputNode::~AudioOutputNode()
@@ -127,17 +141,52 @@ uint8_t* AudioOutputNode::GetProcessedAudioData(size_t &bytes)
 
     float *floatData = buffer->GetPcmDataBuffer();
     size_t frameLen = buffer->GetFrameLen();
-    bytes = frameLen * sizeof(float);
+    size_t bytess = frameLen * sizeof(float);
+    bytes = frameLen_ * GetBitPerSampleFromAudioFormat(static_cast<AudioSampleFormat>(format_.format)) / 8;
     SetAudioNodeDataFinishedFlag(buffer->GetIsFinished());
-    AUDIO_INFO_LOG("PCM data frameLen=%{public}zu, bytes=%{public}zu, FinishedFlag: %{public}d",
+    AUDIO_INFO_LOG("PCM data frameLen=%{public}zu, bytess=%{public}zu, FinishedFlag: %{public}d",
         frameLen, bytes, GetAudioNodeDataFinishedFlag());
-
-    if (floatData == nullptr || frameLen == 0 || bytes == 0) {
+    if (floatData == nullptr || frameLen == 0 || bytess == 0) {
         SetAudioNodeDataFinishedFlag(false);
         return nullptr;
     }
+    return PreProcessedAudioData(buffer);
+}
 
-    return reinterpret_cast<uint8_t*>(floatData);
+uint8_t* AudioOutputNode::PreProcessedAudioData(AudioSuitePcmBuffer *buffer)
+{
+    bool needRateFlag = (buffer->GetSampleRate() != format_.rate) ? true : false;
+    bool needChannelFlag = (buffer->GetChannelCount() != format_.audioChannelInfo.numChannels) ? true : false;
+    bool needFormatFlag = (SAMPLE_F32LE != format_.format) ? true : false;
+
+    CHECK_AND_RETURN_RET_LOG(outputFormatConvert(buffer),    //数据转换函数，数据已经转换好了
+        nullptr, "SignalProcess Pre Process failed.");
+
+    float *outputData = nullptr;
+
+    if (needFormatFlag) {
+        if (needChannelFlag) {
+            ConvertFromFloat(format_.format, frameLen_, channelOutput_.GetPcmDataBuffer(),
+                static_cast<void *>(formatDataBuffer.data()));
+        } else if (needRateFlag) {
+            ConvertFromFloat(format_.format, frameLen_, rateOutput_.GetPcmDataBuffer(),
+                static_cast<void *>(formatDataBuffer.data()));
+        } else {
+            ConvertFromFloat(format_.format, frameLen_, buffer->GetPcmDataBuffer(),
+                static_cast<void *>(formatDataBuffer.data()));
+        }
+
+        outputData = reinterpret_cast<float*>(formatDataBuffer.data());
+    } else {
+        if (needChannelFlag) {
+            outputData = channelOutput_.GetPcmDataBuffer();
+        } else if (needRateFlag) {
+            outputData = rateOutput_.GetPcmDataBuffer();
+        } else {
+            outputData = buffer->GetPcmDataBuffer();
+        }
+    }
+    return reinterpret_cast<uint8_t*>(outputData);
 }
 
 int32_t AudioOutputNode::CopyDataFromCache(uint8_t *audioData,
@@ -197,7 +246,7 @@ int32_t AudioOutputNode::FillRemainingAudioData(
         *writeDataSize += copySize;
         totalWritten += copySize;
         bytesSize += bytes;
-
+ 
         if (totalWritten == static_cast<size_t>(remainingBytes)) {
             cacheBuffer_.clear();
             if (bytesSize > static_cast<size_t>(remainingBytes)) {
@@ -235,7 +284,7 @@ int32_t AudioOutputNode::DoProcess(uint8_t *audioData, int32_t frameSize, int32_
     if (GetAudioNodeDataFinishedFlag() && cacheBuffer_.empty()) {
         AUDIO_INFO_LOG("AudioOutputNode finished completed.");
         *finished = true;
-        return ERR_NOT_SUPPORTED;
+        return ERROR;
     }
 
     int32_t audioDataOffset = 0;
@@ -265,6 +314,114 @@ int32_t AudioOutputNode::DoProcess(uint8_t *audioData, int32_t frameSize, int32_
     return ERROR;
 }
 
+AudioSuitePcmBuffer *AudioOutputNode::outputFormatConvert(AudioSuitePcmBuffer *input)
+{
+    if (input->GetSampleRate() != format_.rate) {
+        CHECK_AND_RETURN_RET_LOG(preRateProcess(input, format_.rate, input->GetChannelCount()),
+            nullptr, "preRateProcess failed.");
+        if (input->GetChannelCount() != format_.audioChannelInfo.numChannels) {
+            CHECK_AND_RETURN_RET_LOG(preChannelProcess(&rateOutput_, rateOutput_.GetSampleRate(),
+                format_.audioChannelInfo.numChannels), nullptr, "preRateProcess failed.");
+            return &channelOutput_;
+        }
+        return &rateOutput_;
+    }
+
+    if (input->GetChannelCount() != format_.audioChannelInfo.numChannels) {
+        CHECK_AND_RETURN_RET_LOG(preChannelProcess(input, input->GetSampleRate(),
+            format_.audioChannelInfo.numChannels), nullptr, "preRateProcess failed.");
+        return &channelOutput_;
+    }
+    return input;
+}
+
+AudioSuitePcmBuffer *AudioOutputNode::preChannelProcess(AudioSuitePcmBuffer *input,
+    uint32_t sampleRate, uint32_t channelCount)
+{
+    if (sampleRate != channel_sampleRate_ || channelCount != channel_channelCount_) {
+        AUDIO_INFO_LOG("channel Rate: %{public}d Rate_: %{public}d channel: %{public}d channel_: %{public}d",
+            sampleRate, rate_sampleRate_, channelCount, rate_channelCount_);
+        channel_sampleRate_ = sampleRate;
+        channel_channelCount_ = channelCount;
+        channelOutput_.ResizePcmBuffer(sampleRate, channelCount);
+    }
+
+    AudioChannelInfo inChannelInfo = {input->GetChannelLayout(), input->GetChannelCount()};
+    AudioChannelInfo outChannelInfo = {(format_.audioChannelInfo.channelLayout == CH_LAYOUT_UNKNOWN) ?
+        GetDefaultChannelLayout(static_cast<AudioChannel>(format_.audioChannelInfo.numChannels)) :
+        format_.audioChannelInfo.channelLayout,
+        format_.audioChannelInfo.numChannels};
+    int ret = SetChannelConvertProcessParam(inChannelInfo, outChannelInfo, SAMPLE_F32LE, true);
+    CHECK_AND_RETURN_RET_LOG(ret == HPAE::DMIX_ERR_SUCCESS, nullptr,
+        "Set channel convert processParam failed with error code %{public}d", ret);
+
+    uint32_t formatChannelSrcBufSize = input->GetFrameLen() * SAMPLE_F32LE;
+    uint32_t channelConvertOutputBytes = formatChannelSrcBufSize /
+        input->GetChannelCount() * format_.audioChannelInfo.numChannels;
+    ret = ChannelConvertProcess(input->GetFrameLen() / input->GetChannelCount(),
+        input->GetPcmDataBuffer(), formatChannelSrcBufSize, channelOutput_.GetPcmDataBuffer(),
+        channelConvertOutputBytes);
+    CHECK_AND_RETURN_RET_LOG(ret == HPAE::DMIX_ERR_SUCCESS, nullptr,
+        "Channel convert process failed with error code %{public}d", ret);
+
+    return &channelOutput_;
+}
+
+AudioSuitePcmBuffer *AudioOutputNode::preRateProcess(AudioSuitePcmBuffer *input,
+    uint32_t sampleRate, uint32_t channelCount)
+{
+    int ret;
+    if (sampleRate != rate_sampleRate_ || channelCount != rate_channelCount_) {
+        AUDIO_INFO_LOG("rate Rate: %{public}d Rate_: %{public}d channel: %{public}d channel_: %{public}d",
+            sampleRate, rate_sampleRate_, channelCount, rate_channelCount_);
+        rate_sampleRate_ = sampleRate;
+        rate_channelCount_ = channelCount;
+        rateOutput_.ResizePcmBuffer(sampleRate, channelCount);
+    }
+
+    ret = SetUpResample(input->GetSampleRate(), sampleRate, input->GetChannelCount(), REASAMPLE_QUAILTY);
+    CHECK_AND_RETURN_RET_LOG(ret == RESAMPLER_ERR_SUCCESS, nullptr,
+        "setup resample failed with error code %{public}d", ret);
+
+    uint32_t inFrameSize = input->GetFrameLen() / input->GetChannelCount();
+    uint32_t outFrameSize = SINGLE_FRAME_DURATION * sampleRate / SECONDS_TO_MS;
+    ret = DoResampleProcess(input->GetPcmDataBuffer(), inFrameSize, rateOutput_.GetPcmDataBuffer(), outFrameSize);
+    CHECK_AND_RETURN_RET_LOG(ret == RESAMPLER_ERR_SUCCESS, nullptr,
+        "Do resample process failed with error code %{public}d", ret);
+
+    return &rateOutput_;
+}
+
+AudioChannelLayout AudioOutputNode::GetDefaultChannelLayout(AudioChannel channels)
+{
+    CHECK_AND_RETURN_RET_LOG(
+        (channels >= MONO) && (channels <= CHANNEL_16), CH_LAYOUT_UNKNOWN, "invalid channel count");
+    switch (channels) {
+        case MONO:
+            return CH_LAYOUT_MONO;
+        case STEREO:
+            return CH_LAYOUT_STEREO;
+        default:
+            return CH_LAYOUT_UNKNOWN;
+    }
+}
+
+uint32_t AudioOutputNode::GetBitPerSampleFromAudioFormat(AudioSampleFormat format)
+{
+    switch (format) {
+        case SAMPLE_U8:
+            return 8;
+        case SAMPLE_S16LE:
+            return 16;
+        case SAMPLE_S24LE:
+            return 24;
+        case SAMPLE_F32LE:
+            return 32;
+        default:
+            return 32;
+    }
+}
+ 
 }  // namespace AudioSuite
 }  // namespace AudioStandard
 }  // namespace OHOS

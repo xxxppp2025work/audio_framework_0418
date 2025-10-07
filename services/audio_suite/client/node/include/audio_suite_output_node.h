@@ -17,10 +17,11 @@
 #define AUDIO_SUITE_OUTPUT_NODE_H
 
 #include "audio_suite_channel.h"
-//临时
 #include "audio_suite_pcm_buffer.h"
 #include "channel_converter.h"
 #include "hpae_format_convert.h"
+#include "hpae_pcm_dumper.h"
+#include <fstream>
 
 namespace OHOS {
 namespace AudioStandard {
@@ -42,7 +43,7 @@ public:
     std::vector<uint8_t> GetCacheBuffer();
     int32_t SetCacheBuffer(std::vector<uint8_t> cacheBuffer);
     uint8_t* GetProcessedAudioData(size_t &bytes);
-
+    uint8_t* PreProcessedAudioData(AudioSuitePcmBuffer *buffer);
     //Remap
     int32_t SetChannelConvertProcessParam(AudioChannelInfo inChannelInfo,
         AudioChannelInfo outChannelInfo, AudioSampleFormat workFormat, bool mixLfe)
@@ -56,11 +57,38 @@ public:
     int32_t CopyDataFromCache(uint8_t *audioData, int32_t frameSize, int32_t &audioDataOffset, bool *finished);
     int32_t FillRemainingAudioData(
         uint8_t *audioData, int32_t remainingBytes, int32_t *writeDataSize, bool *finished, int32_t frameSize);
+    uint32_t GetBitPerSampleFromAudioFormat(AudioSampleFormat format);
 
 private:
+    AudioFormat format_;
+    AudioSamplingRate rate_;
+    AudioSuitePcmBuffer channelOutput_;
+    AudioSuitePcmBuffer rateOutput_;
     InputPort<AudioSuitePcmBuffer *> inputStream_;
     std::vector<uint8_t> cacheBuffer_;
     HPAE::ChannelConverter channelConverter_;
+
+    uint32_t frameLen_;
+
+    std::unique_ptr<HPAE::HpaePcmDumper> outputFormatPcmDumper_ = nullptr;
+    std::unique_ptr<HPAE::HpaePcmDumper> outputbufferPcmDumper_ = nullptr;
+
+    uint32_t channel_sampleRate_ = SAMPLE_RATE_192000;
+    uint32_t channel_channelCount_ = STEREO;
+
+    uint32_t rate_sampleRate_ = SAMPLE_RATE_192000;
+    uint32_t rate_channelCount_ = STEREO;
+
+    AudioSuitePcmBuffer *outputFormatConvert(AudioSuitePcmBuffer *input);
+    AudioSuitePcmBuffer *preRateProcess(AudioSuitePcmBuffer *input,
+        uint32_t sampleRate, uint32_t channelCount);
+    AudioSuitePcmBuffer *preChannelProcess(AudioSuitePcmBuffer *input,
+        uint32_t sampleRate, uint32_t channelCount);
+    AudioChannelLayout GetDefaultChannelLayout(AudioChannel channels);
+
+
+    uint32_t dataBufferByteSize = 0;
+    std::vector<uint8_t> formatDataBuffer;
 };
 
 }  // namespace AudioSuite
