@@ -887,7 +887,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_035, TestSize.Level1)
  * @tc.number: HpaeRenderer_036
  * @tc.desc  : Test OnStreamData with noWaitDataFlag.
  */
-HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_035, TestSize.Level1)
+HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_036, TestSize.Level1)
 {
     AudioProcessConfig processConfig;
     auto unit = std::make_shared<HpaeRendererStreamImpl>(processConfig, 0, 1); // callback mode
