@@ -855,5 +855,10 @@ void OffloadAudioRenderSink::SetSpeed(float speed)
     std::string parameters = "pcm_offload_play_speed=" + std::to_string(hdiSpeed) + ";";
     deviceManager->SetAudioParameter(attr_.adapterName, NONE, "pcm_offload_play_speed", parameters);
 }
+
+bool OffloadAudioRenderSink::IsFlushing()
+{
+    return isFlushing_;
+}
 } // namespace AudioStandard
 } // namespace OHOS

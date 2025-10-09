@@ -30,6 +30,7 @@ namespace AudioStandard {
 namespace HPAE {
 namespace {
 constexpr uint32_t HISTORY_INTERVAL_S = 7;  // 7s buffer for rewind
+constexpr int32_t TEST_SLEEP_TIME_20 = 20;
 }
 
 HpaeOffloadRendererManager::HpaeOffloadRendererManager(HpaeSinkInfo &sinkInfo)
@@ -619,6 +620,10 @@ void HpaeOffloadRendererManager::Process()
 {
     if (sinkOutputNode_ != nullptr && IsRunning()) {
         UpdateAppsUid();
+        if (sinkOutputNode_->IsFlushing()) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(TEST_SLEEP_TIME_20));
+            return;
+        }
         sinkOutputNode_->DoProcess();
     }
 }

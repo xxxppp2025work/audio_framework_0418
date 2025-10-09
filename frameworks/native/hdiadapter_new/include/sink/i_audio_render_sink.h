@@ -141,6 +141,11 @@ public:
     virtual void RegisterCurrentDeviceCallback(const std::function<void(bool)> &callback) {}
 
     virtual void SetBluetoothSinkParam(AudioParamKey key, std::string condition, std::string value) {}
+
+    virtual bool IsFlushing()
+    {
+        return false;
+    }
 };
 
 } // namespace AudioStandard

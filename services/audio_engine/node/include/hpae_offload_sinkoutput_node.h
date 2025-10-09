@@ -64,6 +64,8 @@ public:
     void SetSpeed(float speed);
 
     int32_t UpdateAppsUid(const std::vector<int32_t> &appsUid);
+
+    bool IsFlushing();
 private:
     // lock/unlock running lock
     void RunningLock(bool isLock);

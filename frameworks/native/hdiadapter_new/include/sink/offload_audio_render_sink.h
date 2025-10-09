@@ -92,6 +92,8 @@ public:
 
     void SetDmDeviceType(uint16_t dmDeviceType, DeviceType deviceType) override;
 
+    bool IsFlushing() override;
+
 private:
     static uint32_t PcmFormatToBit(AudioSampleFormat format);
     static AudioFormat ConvertToHdiFormat(AudioSampleFormat format);
@@ -131,7 +133,7 @@ private:
     struct OffloadHdiCallback hdiCallback_ = {};
     bool sinkInited_ = false;
     bool started_ = false;
-    bool isFlushing_ = false;
+    std::atomic<bool> isFlushing_ = false;
     bool isNeedRestart_ = false;
     float leftVolume_ = DEFAULT_VOLUME_LEVEL;
     float rightVolume_ = DEFAULT_VOLUME_LEVEL;

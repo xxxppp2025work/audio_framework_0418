@@ -628,6 +628,12 @@ void HpaeOffloadSinkOutputNode::OffloadNeedSleep(int32_t retType)
     }
     retryCount_ = 1;
 }
+
+bool HpaeOffloadSinkOutputNode::IsFlushing()
+{
+    CHECK_AND_RETURN_RET_LOG(audioRendererSink_, false, "audioRendererSink_ is nullptr");
+    return audioRendererSink_->IsFlushing();
+}
 }  // namespace HPAE
 }  // namespace AudioStandard
 }  // namespace OHOS
