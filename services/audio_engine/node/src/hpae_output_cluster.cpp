@@ -112,7 +112,7 @@ void HpaeOutputCluster::Connect(const std::shared_ptr<OutputNode<HpaePcmBuffer *
         curNodeInfo.samplingRate, curNodeInfo.channels,
         preNodeInfo.nodeName.c_str(), curNodeInfo.nodeName.c_str(),
         mixerNode_->GetNodeId(), hpaeSinkOutputNode_->GetNodeId());
-
+    
     if (!SafeGetMap(sceneConverterMap_, sceneType)) {
         sceneConverterMap_[sceneType] = std::make_shared<HpaeAudioFormatConverterNode>(preNodeInfo, curNodeInfo);
     } else {

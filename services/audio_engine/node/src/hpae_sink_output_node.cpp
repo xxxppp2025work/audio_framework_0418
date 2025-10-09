@@ -34,18 +34,30 @@ static constexpr int64_t WAIT_CLOSE_PA_TIME = 4; // 4s
 static constexpr int64_t MONITOR_CLOSE_PA_TIME = 5 * 60; // 5m
 static constexpr int64_t TIME_IN_US = 1000000;
 static constexpr uint64_t MS_PER_FRAME = 20; // 20ms
+static constexpr uint32_t FRAME_NUM = 2; // 2 frames
 }
 
 HpaeSinkOutputNode::HpaeSinkOutputNode(HpaeNodeInfo &nodeInfo)
     : HpaeNode(nodeInfo),
-      renderFrameData_(nodeInfo.frameLen * nodeInfo.channels * GetSizeFromFormat(nodeInfo.format)),
+      renderFrameData_(FRAME_NUM * nodeInfo.frameLen * nodeInfo.channels * GetSizeFromFormat(nodeInfo.format)),
       interleveData_(nodeInfo.frameLen * nodeInfo.channels)
 {
     AUDIO_INFO_LOG("name is %{public}s", sinkOutAttr_.adapterName.c_str());
+    frameSize_ = nodeInfo.frameLen * nodeInfo.channels * GetSizeFromFormat(nodeInfo.format);
+    AUDIO_INFO_LOG("[CHJ] frameSize_ is %{public}u", frameSize_);
 #ifdef ENABLE_HIDUMP_DFX
     SetNodeName("hpaeSinkOutputNode");
     if (auto callback = GetNodeStatusCallback().lock()) {
         callback->OnNotifyDfxNodeInfo(true, 0, GetNodeInfo());
+    }
+#endif
+
+#ifdef ENABLE_HOOK_PCM
+    if (!outputPcmDumper_) {
+        outputPcmDumper_ = std::make_unique<HpaePcmDumper>(
+            "HpaeSinkOutputNode_Out_bit_" + std::to_string(GetBitWidth()) +
+            "_ch_" + std::to_string(GetChannelCount()) +
+            "_rate_" + std::to_string(GetSampleRate()) + "_" + GetTime() + ".pcm");
     }
 #endif
 }
@@ -86,8 +98,14 @@ void HpaeSinkOutputNode::DoProcess()
     bypassed_ = outputData->IsBypass();
     CHECK_AND_RETURN(!bypassed_);
     HandlePaPower(outputData);
+    uint32_t channel = outputData->GetChannelCount();
+    uint32_t frameLen = outputData->GetFrameLen();
     ConvertFromFloat(
-        GetBitWidth(), GetChannelCount() * GetFrameLen(), outputData->GetPcmDataBuffer(), renderFrameData_.data());
+        GetBitWidth(), channel * frameLen, outputData->GetPcmDataBuffer(), renderFrameData_.data() + currentSize_);
+    currentSize_ += frameLen * channel * GetSizeFromFormat(GetBitWidth());
+    AUDIO_INFO_LOG("[CHJ] currentSize_ = %{public}u frameSize_ = %{public}u", currentSize_, frameSize_);
+    CHECK_AND_RETURN(currentSize_ >= frameSize_);
+
     uint64_t writeLen = 0;
     char *renderFrameData = (char *)renderFrameData_.data();
 
@@ -95,11 +113,16 @@ void HpaeSinkOutputNode::DoProcess()
     HighResolutionTimer timer;
     timer.Start();
     intervalTimer_.Stop();
+    if (outputPcmDumper_) {
+        outputPcmDumper_->CheckAndReopenHandle();
+        outputPcmDumper_->Dump((int8_t *)renderFrameData, frameSize_);
+    }
 #endif
     HandleHapticParam(renderFrameTimes_);
     renderFrameTimes_ += MS_PER_FRAME;
-    auto ret = audioRendererSink_->RenderFrame(*renderFrameData, renderFrameData_.size(), writeLen);
-    if (ret != SUCCESS || writeLen != renderFrameData_.size()) {
+    auto ret = audioRendererSink_->RenderFrame(*renderFrameData, frameSize_, writeLen);
+    // AUDIO_WARNING_LOG("[CHJ] writeLen = %{public}" PRIu64, writeLen);
+    if (ret != SUCCESS || writeLen != frameSize_) {
         AUDIO_ERR_LOG("RenderFrame failed");
         if (GetDeviceClass() != "remote") {
             periodTimer_.Stop();
@@ -109,6 +132,11 @@ void HpaeSinkOutputNode::DoProcess()
     }
     periodTimer_.Start();
     HandleRemoteTiming(); // used to control remote RenderFrame tempo.
+    if (currentSize_ - frameSize_ > 0) {
+        std::copy(renderFrameData_.begin() + frameSize_, renderFrameData_.begin() + currentSize_,
+            renderFrameData_.begin());
+    }
+    currentSize_ -= frameSize_;
 #ifdef ENABLE_HOOK_PCM
     timer.Stop();
     int64_t elapsed = timer.Elapsed();
@@ -219,6 +247,12 @@ int32_t HpaeSinkOutputNode::RenderSinkInit(IAudioSinkAttr &attr)
     AUDIO_INFO_LOG("name %{public}s, RenderSinkInit Elapsed: %{public}" PRId64 " ms ret: %{public}d",
         sinkOutAttr_.adapterName.c_str(), interval, ret);
     std::string adapterName = sinkOutAttr_.adapterName;
+    if (!outputPcmDumper_) {
+        outputPcmDumper_ = std::make_unique<HpaePcmDumper>(
+            "HpaeSinkOutputNode_" +  adapterName + "_bit_" + std::to_string(GetBitWidth()) +
+            "_ch_" + std::to_string(GetChannelCount()) +
+            "_rate_" + std::to_string(GetSampleRate()) + "_" + GetTime() + ".pcm");
+    }
 #endif
     return ret;
 }
