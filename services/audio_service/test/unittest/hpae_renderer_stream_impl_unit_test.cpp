@@ -892,9 +892,11 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_036, TestSize.Level1)
     AudioProcessConfig processConfig;
     auto unit = std::make_shared<HpaeRendererStreamImpl>(processConfig, 0, 1); // callback mode
  
+    std::vector<int8_t> buffer(2048);
     AudioCallBackStreamInfo info = {
         .needData = true,
-        .requestDataLen = 1024
+        .requestDataLen = 1024,
+        .inputData = buffer.data(),
     };
     auto mockWriteCallback = std::make_shared<MockWriteCallback>();
     unit->writeCallback_ = mockWriteCallback;
@@ -912,6 +914,12 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_036, TestSize.Level1)
             SetArgReferee<0>(1023), // not enough dataLen, noWaitDataFlag_ true, write
             Return(0)
     ));
+
+    EXPECT_CALL(*mockWriteCallback, OnWriteData(::testing::_, ::testing::_))
+        .WillOnce(Return(-1))
+        .WillOnce(Return(0))
+        .WillOnce(Return(0));
+
     EXPECT_NE(unit->OnStreamData(info), SUCCESS); // onwritedata error
     EXPECT_FALSE(unit->noWaitDataFlag_);
     EXPECT_EQ(unit->OnStreamData(info), SUCCESS); // onwritedata success
