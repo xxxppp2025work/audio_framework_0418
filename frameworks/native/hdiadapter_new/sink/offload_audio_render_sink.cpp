@@ -603,7 +603,8 @@ int32_t OffloadAudioRenderSink::OffloadRenderCallback(struct IAudioCallback *sel
     auto *sink = reinterpret_cast<OffloadAudioRenderSink *>(impl->sink_);
     CHECK_AND_RETURN_RET_LOG(sink != nullptr, ERR_OPERATION_FAILED, "sink is nullptr");
     if (!sink->started_ || sink->isFlushing_) {
-        AUDIO_DEBUG_LOG("invalid call, started: %{public}d, isFlushing: %{public}d", sink->started_, sink->isFlushing_);
+        AUDIO_DEBUG_LOG("invalid call, started: %{public}d, isFlushing: %{public}d",
+            sink->started_, sink->isFlushing_.load());
         return SUCCESS;
     }
 
@@ -621,7 +622,7 @@ int32_t OffloadAudioRenderSink::SetOffloadRenderCallbackType(RenderCallbackType 
 
     if (!started_ || isFlushing_) {
         AUDIO_INFO_LOG("SetOffloadRenderCallbackType invalid, started_ %{public}d, isFlushing_  %{public}d",
-            started_, isFlushing_);
+            started_, isFlushing_.load());
         return ERR_ILLEGAL_STATE;
     }
 
