@@ -3404,5 +3404,72 @@ HWTEST_F(AudioCoreServicePrivateTest, CheckAndUpdateOffloadEnableForStream_007, 
     EXPECT_NE(TEST_STREAM_1_SESSION_ID, testCoreService_->audioOffloadStream_.GetOffloadSessionId(OFFLOAD_IN_PRIMARY));
 }
 
+/**
+ * @tc.name   : AudioCoreServicePrivateTest_UpdateStreamDevicesForStart_ScoFaultEvent_001
+ * @tc.number : UpdateStreamDevicesForStart_ScoFaultEvent_001
+ * @tc.desc   : Test UpdateStreamDevicesForStart triggers WriteScoStateFaultEvent when media scene switches to SCO
+ */
+HWTEST_F(AudioCoreServicePrivateTest, UpdateStreamDevicesForStart_ScoFaultEvent_001, TestSize.Level3)
+{
+    auto stream = std::make_shared<AudioStreamDescriptor>();
+    stream->sessionId_ = TEST_STREAM_1_SESSION_ID;
+    stream->rendererInfo_.streamUsage = StreamUsage::STREAM_USAGE_MEDIA;
+    stream->audioFlag_ = AUDIO_OUTPUT_FLAG_NONE;
+
+    auto oldDevice = std::make_shared<AudioDeviceDescriptor>();
+    oldDevice->deviceType_ = DEVICE_TYPE_SPEAKER;
+    stream->oldDeviceDescs_.push_back(oldDevice);
+
+    EXPECT_CALL(audioRouterCenterMock_, FetchOutputDevices(_, _, _, _, _))
+        .WillOnce(Return(std::vector<std::shared_ptr<AudioDeviceDescriptor>>{
+            []() {
+                auto dev = std::make_shared<AudioDeviceDescriptor>();
+                dev->deviceType_ = DEVICE_TYPE_BLUETOOTH_SCO;
+                return dev;
+            }()
+        }));
+
+    bool eventCalled = false;
+    auto originalFunc = &AudioCoreService::WriteScoStateFaultEvent;
+    testCoreService_->SetScoFaultEventCallback([&eventCalled](auto&&...) {
+        eventCalled = true;
+    });
+
+    testCoreService_->UpdateStreamDevicesForStart(stream, "test");
+
+    EXPECT_TRUE(eventCalled);
+}
+
+/**
+ * @tc.name   : AudioCoreServicePrivateTest_UpdateStreamDevicesForCreate_ScoFaultEvent_001
+ * @tc.number : UpdateStreamDevicesForCreate_ScoFaultEvent_001
+ * @tc.desc   : Test UpdateStreamDevicesForCreate triggers WriteScoStateFaultEvent for media scene with SCO
+ */
+HWTEST_F(AudioCoreServicePrivateTest, UpdateStreamDevicesForCreate_ScoFaultEvent_001, TestSize.Level3)
+{
+    auto stream = std::make_shared<AudioStreamDescriptor>();
+    stream->sessionId_ = TEST_STREAM_1_SESSION_ID;
+    stream->rendererInfo_.streamUsage = StreamUsage::STREAM_USAGE_MEDIA;
+
+    // No need for old devices in Create path
+    EXPECT_CALL(audioRouterCenterMock_, FetchOutputDevices(_, _, _, _, _))
+        .WillOnce(Return(std::vector<std::shared_ptr<AudioDeviceDescriptor>>{
+            []() {
+                auto dev = std::make_shared<AudioDeviceDescriptor>();
+                dev->deviceType_ = DEVICE_TYPE_BLUETOOTH_SCO;
+                return dev;
+            }()
+        }));
+
+    bool eventCalled = false;
+    testCoreService_->SetScoFaultEventCallback([&eventCalled](auto&&...) {
+        eventCalled = true;
+    });
+
+    testCoreService_->UpdateStreamDevicesForCreate(stream, "test");
+
+    EXPECT_TRUE(eventCalled);
+}
+
 } // namespace AudioStandard
 } // namespace OHOS
