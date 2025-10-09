@@ -2357,13 +2357,29 @@ bool AudioRendererPrivate::GenerateNewStream(IAudioStream::StreamClass targetCla
     } else if (previousState == RENDERER_RUNNING) {
         // restart audio stream
         if (switchInfo.target != INJECT_TO_VOICE_COMMUNICATION_CAPTURE) {
-            switchResult = newAudioStream->StartAudioStream(CMD_FROM_CLIENT,
-                static_cast<AudioStreamDeviceChangeReasonExt::ExtEnum>(restoreInfo.deviceChangeReason));
-            CHECK_AND_RETURN_RET_LOG(switchResult, false, "start new stream failed.");
+            RestartAudioStreamAtVoiceTarget(newAudioStream, restoreInfo);
+        } else {
+            RestartAudioStreamAtOtherTarget();
         }
     }
     isFastRenderer_ = IAudioStream::IsFastStreamClass(targetClass);
     return switchResult;
+}
+
+bool AudioRendererPrivate::RestartAudioStreamAtVoiceTarget(std::shared_ptr<IAudioStream> newAudioStream,
+    RestoreInfo restoreInfo) {
+    bool switchResult = newAudioStream->StartAudioStream(CMD_FROM_CLIENT,
+        static_cast<AudioStreamDeviceChangeReasonExt::ExtEnum>(restoreInfo.deviceChangeReason));
+    CHECK_AND_RETURN_RET_LOG(switchResult, false, "start new stream failed.");
+    return switchResult;
+}
+
+void AudioRendererPrivate::RestartAudioStreamAtOtherTarget() {
+    InterruptEventInternal interruptEvent {INTERRUPT_TYPE_BEGIN, INTERRUPT_FORCE,
+        INTERRUPT_HINT_STOP, 1.0f};
+    if (audioInterruptCallback_ != nullptr) {
+        audioInterruptCallback_->OnInterrupt(interruptEvent);
+    }
 }
 
 bool AudioRendererPrivate::ContinueAfterSplit(RestoreInfo restoreInfo)
