@@ -30,6 +30,8 @@
 
 using namespace testing::ext;
 using namespace testing;
+using ::testing::Return;
+using ::testing::SetArgReferee;
 namespace OHOS {
 namespace AudioStandard {
 const int32_t CAPTURER_FLAG = 10;
@@ -556,8 +558,10 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_019, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
     EXPECT_NE(unit, nullptr);
+    EXPECT_TRUE(unit->noWaitDataFlag_);
     int32_t ret = unit->Start();
     EXPECT_EQ(ret, SUCCESS);
+    EXPECT_FALSE(unit->noWaitDataFlag_);
 }
 
 /**
@@ -875,6 +879,45 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_035, TestSize.Level1)
     EXPECT_EQ(unit->OnStreamData(info), SUCCESS); // onwritedata success
 
     EXPECT_NE(unit->OnStreamData(info), SUCCESS); // onwritedata error
+}
+
+/**
+ * @tc.name  : Test OnStreamData with noWaitDataFlag.
+ * @tc.type  : FUNC
+ * @tc.number: HpaeRenderer_036
+ * @tc.desc  : Test OnStreamData with noWaitDataFlag.
+ */
+HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_035, TestSize.Level1)
+{
+    AudioProcessConfig processConfig;
+    auto unit = std::make_shared<HpaeRendererStreamImpl>(processConfig, 0, 1); // callback mode
+ 
+    AudioCallBackStreamInfo info = {
+        .needData = true,
+        .requestDataLen = 1024
+    };
+    auto mockWriteCallback = std::make_shared<MockWriteCallback>();
+    unit->writeCallback_ = mockWriteCallback;
+    unit->noWaitDataFlag_ = false; // when start
+    EXPECT_CALL(*mockWriteCallback, GetAvailableSize(::testing::_))
+        .WillOnce(DoAll(
+            SetArgReferee<0>(1023), // not enough dataLen, noWaitDataFlag_ false, do not write
+            Return(0)
+        ))
+        .WillOnce(DoAll(
+            SetArgReferee<0>(1024), // enough dataLen, noWaitDataFlag_ false, write
+            Return(0)
+        ))
+        .WillOnce(DoAll(
+            SetArgReferee<0>(1023), // not enough dataLen, noWaitDataFlag_ true, write
+            Return(0)
+    ));
+    EXPECT_NE(unit->OnStreamData(info), SUCCESS); // onwritedata error
+    EXPECT_FALSE(unit->noWaitDataFlag_);
+    EXPECT_EQ(unit->OnStreamData(info), SUCCESS); // onwritedata success
+    EXPECT_TRUE(unit->noWaitDataFlag_);
+    EXPECT_EQ(unit->OnStreamData(info), SUCCESS); // onwritedata success even if not enough data
+    EXPECT_TRUE(unit->noWaitDataFlag_);
 }
 }
 }
