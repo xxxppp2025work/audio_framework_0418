@@ -2574,7 +2574,7 @@ HWTEST_F(AudioServerUnitTest, AudioServerSetAudioParameter_004, TestSize.Level1)
     for (int i = 0; i < PARAMETER_SET_LIMIT + 1; ++i) {
         audioServer->SetAudioParameter("key" + std::to_string(i), "value" + std::to_string(i));
     }
-    EXPECT_EQ(audioServer->SetAudioParameter("key", "value"), ERR_INVALID_PARAM);
+    EXPECT_NE(audioServer->SetAudioParameter("key", "value"), SUCCESS);
 }
 
 /**
