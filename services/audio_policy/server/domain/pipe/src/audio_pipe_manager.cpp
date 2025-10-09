@@ -382,7 +382,7 @@ void AudioPipeManager::UpdateCapturerPipeInfos(std::vector<std::shared_ptr<Audio
     }
     // pipeAction_ should only be used when operating the pipe, while pipeManager only stores the default state
     for (auto &pipe : pipeInfos) {
-        CHECK_AND_CONTINUE_LOG(pipe != nullptr, "pipe is nullptr");
+        CHECK_AND_CONTINUE_LOG(pipe != nullptr && pipe->id_ != HDI_INVALID_ID, "pipe is invalid");
         pipe->pipeAction_ = PIPE_ACTION_DEFAULT;
         tempList.push_back(pipe);
     }
