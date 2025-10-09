@@ -463,6 +463,16 @@ int32_t OHAudioSuiteEngine::DestroyEngine()
     pipelines_.clear();
     int32_t ret = IAudioSuiteManager::GetAudioSuiteManager().DeInit();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "DestroyEngine DeInit failed, ret = %{public}d.", ret);
+<<<<<<< HEAD
+=======
+    std::lock_guard<std::mutex> lock(mutex_);
+    std::unordered_set<OHAudioSuitePipeline*> tempPipelines(pipelines_.begin(), pipelines_.end());
+
+    for (auto pipeline : tempPipelines) {
+        RemovePipeline(pipeline);
+    }
+    pipelines_.clear();
+>>>>>>> 22d5a7665e54dde9bd01755fa16a944cfab35ec5
     return ret;
 }
 
@@ -798,13 +808,21 @@ int32_t OHAudioSuiteEngine::RemoveTap(OHAudioNode *node, OH_AudioNode_Port_Type 
 
 void OHAudioSuiteEngine::AddPipeline(OHAudioSuitePipeline *pipeline)
 {
+<<<<<<< HEAD
     std::lock_guard<std::recursive_mutex> lock(mutex_);
+=======
+    std::lock_guard<std::mutex> lock(mutex_);
+>>>>>>> 22d5a7665e54dde9bd01755fa16a944cfab35ec5
     pipelines_.insert(pipeline);
 }
 
 void OHAudioSuiteEngine::RemovePipeline(OHAudioSuitePipeline *pipeline)
 {
+<<<<<<< HEAD
     std::lock_guard<std::recursive_mutex> lock(mutex_);
+=======
+    std::lock_guard<std::mutex> lock(mutex_);
+>>>>>>> 22d5a7665e54dde9bd01755fa16a944cfab35ec5
     if (pipeline != nullptr) {
         pipelines_.erase(pipeline);
         delete pipeline;
@@ -817,7 +835,11 @@ bool OHAudioSuiteEngine::IsPipelineExists(OHAudioSuitePipeline *pipeline)
         return false;
     }
 
+<<<<<<< HEAD
     std::lock_guard<std::recursive_mutex> lock(mutex_);
+=======
+    std::lock_guard<std::mutex> lock(mutex_);
+>>>>>>> 22d5a7665e54dde9bd01755fa16a944cfab35ec5
     return pipelines_.find(pipeline) != pipelines_.end();
 }
 
@@ -855,7 +877,11 @@ OHAudioSuitePipeline::~OHAudioSuitePipeline()
 
 bool OHAudioSuiteEngine::IsNodeExists(OHAudioNode *node)
 {
+<<<<<<< HEAD
     std::lock_guard<std::recursive_mutex> lock(mutex_);
+=======
+    std::lock_guard<std::mutex> lock(mutex_);
+>>>>>>> 22d5a7665e54dde9bd01755fa16a944cfab35ec5
     for (auto pipeline : pipelines_) {
         if (pipeline && node && pipeline->IsNodeExists(node)) {
             return true;
@@ -866,7 +892,11 @@ bool OHAudioSuiteEngine::IsNodeExists(OHAudioNode *node)
 
 void OHAudioSuiteEngine::RemoveNode(OHAudioNode *node)
 {
+<<<<<<< HEAD
     std::lock_guard<std::recursive_mutex> lock(mutex_);
+=======
+    std::lock_guard<std::mutex> lock(mutex_);
+>>>>>>> 22d5a7665e54dde9bd01755fa16a944cfab35ec5
     for (auto pipeline : pipelines_) {
         if (pipeline && node && pipeline->IsNodeExists(node)) {
             pipeline->RemoveNode(node);
