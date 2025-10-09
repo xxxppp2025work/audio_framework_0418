@@ -2360,6 +2360,12 @@ bool AudioRendererPrivate::GenerateNewStream(IAudioStream::StreamClass targetCla
             switchResult = newAudioStream->StartAudioStream(CMD_FROM_CLIENT,
                 static_cast<AudioStreamDeviceChangeReasonExt::ExtEnum>(restoreInfo.deviceChangeReason));
             CHECK_AND_RETURN_RET_LOG(switchResult, false, "start new stream failed.");
+        } else {
+            InterruptEventInternal interruptEvent {INTERRUPT_TYPE_BEGIN, INTERRUPT_FORCE,
+                INTERRUPT_HINT_STOP, 1.0f};
+            if(audioInterruptCallback_ != nullptr) {
+                audioInterruptCallback_->OnInterrupt(interruptEvent);
+            }
         }
     }
     isFastRenderer_ = IAudioStream::IsFastStreamClass(targetClass);
