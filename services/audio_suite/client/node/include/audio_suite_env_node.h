@@ -25,15 +25,6 @@
 #include "audio_suite_log.h"
 #include "audio_suite_info.h"
 
-// typedef enum {
-//     UNKNOW = -1,
-//     BROADCAST = 0,
-//     TELEPHONE_RECEIVER = 1,
-//     UNDER_WATER = 2,
-//     PHONOGRAPH = 3,
-//     TYPE_NUM
-// } EnvMode;
-
 namespace OHOS {
 namespace AudioStandard {
 namespace AudioSuite {
