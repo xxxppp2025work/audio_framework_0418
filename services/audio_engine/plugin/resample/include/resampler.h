@@ -22,17 +22,17 @@ class Resampler {
 public:
     virtual ~Resampler() = default;
     virtual void Reset() = 0;
-    virtual int Process(const float *in_buffer, uint32_t inFrameSize, float *out_buffer,
-        uint32_t outFrameSize) = 0;
-    virtual int32_t UpdateRates(uint32_t inRate, uint32_t outRate) = 0;
+    virtual int32_t Init(uint32_t inSampleRate, uint32_t outSampleRate, uint32_t channels, uint32_t quality) = 0;
+    virtual int32_t Process(const float *in_buffer, uint32_t inFrameLen, float *out_buffer, uint32_t outFrameLen) = 0;
+    virtual int32_t UpdateRates(uint32_t inputSampleRate, uint32_t outputSampleRate) = 0;
     virtual uint32_t GetInRate() const = 0;
     virtual uint32_t GetOutRate() const = 0;
     virtual uint32_t GetChannels() const = 0;
     virtual int32_t UpdateChannels(uint32_t channels) = 0;
 };
 
-} // HPAE
-} // AudioStandard
-} // OHOS
+}  // namespace HPAE
+}  // namespace AudioStandard
+}  // namespace OHOS
 
 #endif

@@ -34,7 +34,9 @@
  *
  */
 #define MAX_NUM_CHANNEL 16
-
+#define MAX_SAMPLE_RATE 192000
+#define MIN_SUPPORT_SAMPLE_RATE_STEP 10
+#define SPECIAL_SAMPLE_RATE 11025
 
 #ifndef NULL
 #define NULL 0
@@ -1388,6 +1390,12 @@ static int32_t UpdateFilterMemory(SingleStagePolyphaseResamplerState* state, uin
     return RESAMPLER_ERR_SUCCESS;
 }
 
+static bool CheckSampleRateValid(uint32_t sampleRate)
+{
+    return sampleRate > 0 && sampleRate <= MAX_SAMPLE_RATE &&
+           (sampleRate % MIN_SUPPORT_SAMPLE_RATE_STEP == 0 || sampleRate == SPECIAL_SAMPLE_RATE);
+}
+
 static int32_t SingleStagePolyphaseResamplerSetQuality(SingleStagePolyphaseResamplerState* state, int32_t quality)
 {
     if (quality > QUALITY_LEVEL_TEN || quality < 0) {
@@ -1409,8 +1417,11 @@ SingleStagePolyphaseResamplerState* SingleStagePolyphaseResamplerInit(uint32_t n
     SingleStagePolyphaseResamplerState* state;
     int32_t filterErr;
 
-    if (numChannels == 0 || decimateFactor == 0 || interpolateFactor == 0 || quality > QUALITY_LEVEL_TEN ||
-        quality < 0) {
+    const bool isNumChannelsValid = numChannels > 0 && numChannels <= MAX_NUM_CHANNEL;
+    const bool isDecimateFactorValid = CheckSampleRateValid(decimateFactor);
+    const bool isInterpolateFactorValid = CheckSampleRateValid(interpolateFactor);
+    const bool isQualityValid = quality >= 0 && quality <= QUALITY_LEVEL_TEN;
+    if (!isNumChannelsValid || !isDecimateFactorValid || !isInterpolateFactorValid || !isQualityValid) {
         if (err) {
             *err = RESAMPLER_ERR_INVALID_ARG;
         }
@@ -1544,7 +1555,9 @@ int32_t SingleStagePolyphaseResamplerSetRate(SingleStagePolyphaseResamplerState*
     uint32_t fact;
     uint32_t oldInterpolateFactor;
 
-    if (decimateFactor == 0 || interpolateFactor == 0) {
+    const bool isDecimateFactorValid = CheckSampleRateValid(decimateFactor);
+    const bool isInterpolateFactorValid = CheckSampleRateValid(interpolateFactor);
+    if (!isDecimateFactorValid || !isInterpolateFactorValid) {
         return RESAMPLER_ERR_INVALID_ARG;
     }
 

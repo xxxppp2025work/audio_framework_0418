@@ -24,7 +24,8 @@ namespace AudioStandard {
 namespace HPAE {
 class ProResampler : public Resampler {
 public:
-    ProResampler(uint32_t inRate, uint32_t outRate, uint32_t channels, uint32_t quality);
+    ProResampler();
+    ProResampler(uint32_t inSampleRate, uint32_t outSampleRate, uint32_t channels, uint32_t quality);
     ~ProResampler() override;
     // disable deep copy, enable move semantics to manage memory allocated by C malloc
     ProResampler(const ProResampler &) = delete;
@@ -32,35 +33,38 @@ public:
     ProResampler(ProResampler &&) noexcept;
     ProResampler &operator=(ProResampler &&) noexcept;
     void Reset() override;
-    int32_t Process(const float *inBuffer, uint32_t inFrameSize, float *outBuffer, uint32_t outFrameSize)
-        override;
-    int32_t UpdateRates(uint32_t inRate, uint32_t outRate) override;
+    int32_t Init(uint32_t inSampleRate, uint32_t outSampleRate, uint32_t channels, uint32_t quality) override;
+    int32_t Process(const float *inBuffer, uint32_t inFrameLen, float *outBuffer, uint32_t outFrameLen) override;
+    int32_t UpdateRates(uint32_t inSampleRate, uint32_t outSampleRate) override;
     int32_t UpdateChannels(uint32_t channels) override;
     uint32_t GetInRate() const override;
     uint32_t GetOutRate() const override;
     uint32_t GetChannels() const override;
     uint32_t GetQuality() const;
+
 private:
-    int32_t Process11025SampleRate(const float *inBuffer, uint32_t inFrameSize, float *outBuffer,
-        uint32_t outFrameSize);
-    int32_t ProcessOtherSampleRate(const float *inBuffer, uint32_t inFrameSize, float *outBuffer,
-        uint32_t outFrameSize);
-    int32_t Process10HzSampleRate(const float *inBuffer, uint32_t inFrameSize, float *outBuffer,
-        uint32_t outFrameSize);
+    int32_t Process11025SampleRate(const float *inBuffer, uint32_t inFrameLen, float *outBuffer, uint32_t outFrameLen);
+    int32_t ProcessOtherSampleRate(const float *inBuffer, uint32_t inFrameLen, float *outBuffer, uint32_t outFrameLen);
+    int32_t Process10HzSampleRate(const float *inBuffer, uint32_t inFrameLen, float *outBuffer, uint32_t outFrameLen);
+
+    void InnerUpdateRate(uint32_t inSampleRate, uint32_t outSampleRate);
+    void AssignOutputBuffer();
+    void Clear();
+
     std::string ErrCodeToString(int32_t errCode);
     std::vector<float> buf11025_;
     std::vector<float> bufFor100ms_;
     uint32_t buf11025Index_ = 0;
     uint32_t bufFor100msIndex_ = 0;
-    uint32_t inRate_;
-    uint32_t outRate_;
+    uint32_t inSampleRate_;
+    uint32_t outSampleRate_;
     uint32_t channels_;
     uint32_t quality_;
     uint32_t expectedOutFrameLen_;
     uint32_t expectedInFrameLen_;
-    SingleStagePolyphaseResamplerState* state_ = nullptr;
+    SingleStagePolyphaseResamplerState *state_ = nullptr;
 };
-} // HPAE
-} // AudioStandard
-} // OHOS
+}  // namespace HPAE
+}  // namespace AudioStandard
+}  // namespace OHOS
 #endif
