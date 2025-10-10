@@ -1184,7 +1184,10 @@ int32_t AudioProcessInClientInner::Start()
 
     startFadein_.store(true);
     StreamStatus targetStatus = StreamStatus::STREAM_IDEL;
-    bool ret = streamStatus_->compare_exchange_strong(targetStatus, StreamStatus::STREAM_STARTING);
+    bool ret = 0;
+    if(streamStatus_ != nullptr){
+    	ret = streamStatus_->compare_exchange_strong(targetStatus, StreamStatus::STREAM_STARTING);
+    }
     if (!ret) {
         startFadein_.store(false);
     }
@@ -1266,7 +1269,7 @@ int32_t AudioProcessInClientInner::Resume()
         return ERR_ILLEGAL_STATE;
     }
 
-    if (processProxy_->Resume() != SUCCESS) {
+    if ((processProxy_ != nullptr) && (processProxy_->Resume() != SUCCESS)) {
         streamStatus_->store(StreamStatus::STREAM_PAUSED);
         AUDIO_ERR_LOG("Resume failed to call process proxy, reset status to PAUSED.");
         startFadein_.store(false);
@@ -1344,7 +1347,7 @@ int32_t AudioProcessInClientInner::Release(bool isSwitchStream)
     CHECK_AND_RETURN_RET_LOG(isInited_, ERR_ILLEGAL_STATE, "not inited!");
     AUDIO_INFO_LOG("AudioProcessInClientInner::Release()");
     // not lock as status is already released
-    if (streamStatus_->load() == StreamStatus::STREAM_RELEASED) {
+    if ((streamStatus_ != nullptr) && streamStatus_->load() == StreamStatus::STREAM_RELEASED) {
         AUDIO_INFO_LOG("Stream status is already released");
         return SUCCESS;
     }
@@ -1409,8 +1412,9 @@ void AudioProcessInClientInner::UpdateHandleInfo(bool isAysnc, bool resetReadWri
     CHECK_AND_RETURN_LOG(processProxy_ != nullptr, "processProxy_ is nullptr");
     int32_t ret = isAysnc ? processProxy_->RequestHandleInfoAsync() : processProxy_->RequestHandleInfo();
     CHECK_AND_RETURN_LOG(ret == SUCCESS, "RequestHandleInfo failed ret:%{public}d", ret);
-    audioBuffer_->GetHandleInfo(serverHandlePos, serverHandleTime);
-
+    if(audioBuffer != nullptr){
+	    audioBuffer_->GetHandleInfo(serverHandlePos, serverHandleTime);
+    }
     CheckPosTimeRes res = handleTimeModel_.UpdataFrameStamp(serverHandlePos, serverHandleTime);
     if (res == CHECK_FAILED) {
         handleTimeModel_.ResetFrameStamp(serverHandlePos, serverHandleTime);
@@ -1451,7 +1455,10 @@ int64_t AudioProcessInClientInner::GetPredictNextHandleTime(uint64_t posInFrame,
 void AudioProcessInClientInner::CallExitStandBy()
 {
     Trace trace("AudioProcessInClient::CallExitStandBy::" + std::to_string(sessionId_));
-    int32_t result = processProxy_->Start();
+    int32_t result = 0;
+    if(processProxy_ != nullptr){
+	    result = processProxy->Start();
+    }
     StreamStatus targetStatus = StreamStatus::STREAM_STARTING;
     bool ret = streamStatus_->compare_exchange_strong(targetStatus, StreamStatus::STREAM_RUNNING);
     AUDIO_INFO_LOG("Call start result:%{public}d  status change: %{public}s", result, ret ? "success" : "fail");
@@ -1722,7 +1729,9 @@ bool AudioProcessInClientInner::ProcessCallbackFuc(uint64_t &curWritePos)
     }
     threadStatus_ = INRUNNING;
     Trace traceLoop("AudioProcessInClient::InRunning");
-    curWritePos = audioBuffer_->GetCurWriteFrame();
+    if (audioBuffer_ != nullptr){
+	    curWritePos = audioBuffer_->GetCurWriteFrame();
+    }
     if (!CheckAndWaitBufferReadyForPlayback()) {
         return true;
     }
