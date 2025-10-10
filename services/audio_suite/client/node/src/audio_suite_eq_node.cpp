@@ -58,8 +58,8 @@ int32_t AudioSuiteEqNode::Init()
 
 int32_t AudioSuiteEqNode::DeInit()
 {
-    tmpin.resize(0);
-    tmpout.resize(0);
+    tmpin_.resize(0);
+    tmpout_.resize(0);
     if (eqAlgoInterfaceImpl_ != nullptr) {
         eqAlgoInterfaceImpl_->Deinit();
         eqAlgoInterfaceImpl_ = nullptr;
@@ -157,7 +157,7 @@ AudioSuitePcmBuffer *AudioSuiteEqNode::SignalProcess(const std::vector<AudioSuit
     ConvertFromFloat(SAMPLE_S16LE,
         outPcmBuffer_.GetFrameLen(),
         outPcmBuffer_.GetPcmDataBuffer(),
-        static_cast<void *>(eqInputDataBuffer.data()));
+        static_cast<void *>(eqInputDataBuffer_.data()));
 
     tmpin.resize(1);
     tmpout.resize(1);
@@ -181,27 +181,27 @@ bool AudioSuiteEqNode::SetEqMode(EqualizerMode type)
     currentEqMode = type;
     switch (currentEqMode) {
         case DEFAULT_MODE:
-            eqValue = EQUALIZER_DEFAULT_VALUE;
+            eqValue_ = EQUALIZER_DEFAULT_VALUE;
             AUDIO_INFO_LOG("Set EqMode to DEFAULT_MODE");
             break;
         case BALLADS_MODE:
-            eqValue = EQUALIZER_BALLADS_VALUE;
+            eqValue_ = EQUALIZER_BALLADS_VALUE;
             AUDIO_INFO_LOG("Set EqMode to BALLADS_MODE");
             break;
         case CHINESE_STYLE_MODE:
-            eqValue = EQUALIZER_CHINESE_STYLE_VALUE;
+            eqValue_ = EQUALIZER_CHINESE_STYLE_VALUE;
             AUDIO_INFO_LOG("Set EqMode to CHINESE_STYLE_MODE");
             break;
         case CLASSICAL_MODE:
-            eqValue = EQUALIZER_CLASSICAL_VALUE;
+            eqValue_ = EQUALIZER_CLASSICAL_VALUE;
             AUDIO_INFO_LOG("Set EqMode to CLASSICAL_MODE");
             break;
         case DANCE_MUSIC_MODE:
-            eqValue = EQUALIZER_DANCE_MUSIC_VALUE;
+            eqValue_ = EQUALIZER_DANCE_MUSIC_VALUE;
             AUDIO_INFO_LOG("Set EqMode to DANCE_MUSIC");
             break;
         case JAZZ_MODE:
-            eqValue = EQUALIZER_JAZZ_VALUE;
+            eqValue_ = EQUALIZER_JAZZ_VALUE;
             AUDIO_INFO_LOG("Set EqMode to JAZZ");
             break;
         case POP_MODE:
@@ -209,11 +209,11 @@ bool AudioSuiteEqNode::SetEqMode(EqualizerMode type)
             AUDIO_INFO_LOG("Set EqMode to POP");
             break;
         case RB_MODE:
-            eqValue = EQUALIZER_RB_VALUE;
+            eqValue_ = EQUALIZER_RB_VALUE;
             AUDIO_INFO_LOG("Set EqMode to RB");
             break;
         case ROCK_MODE:
-            eqValue = EQUALIZER_ROCK_VALUE;
+            eqValue_ = EQUALIZER_ROCK_VALUE;
             AUDIO_INFO_LOG("Set EqMode to ROCK");
             break;
         default:
@@ -254,8 +254,8 @@ int32_t AudioSuiteEqNode::SetOptions(std::string name, std::string value)
         return SUCCESS;
     } else if (name == "EqualizerMode") {
         EqualizerMode eqMode = StringToEqualizerMode(value);
-        if (SetEqMode(eqMode) && !eqValue.empty()) {
-            eqAlgoInterfaceImpl_->SetParameter(eqValue, eqValue);
+        if (SetEqMode(eqMode) && !eqValue_.empty()) {
+            eqAlgoInterfaceImpl_->SetParameter(eqValue_, eqValue_);
         }
         AUDIO_INFO_LOG("SetOptions SUCCESS");
         return SUCCESS;
