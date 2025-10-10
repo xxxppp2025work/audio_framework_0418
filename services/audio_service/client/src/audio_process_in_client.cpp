@@ -1362,7 +1362,7 @@ int32_t AudioProcessInClientInner::Release(bool isSwitchStream)
         AUDIO_WARNING_LOG("Release in currentStatus:%{public}s", GetStatusInfo(currentStatus).c_str());
     }
 
-    if (processProxy_->Release(isSwitchStream) != SUCCESS) {
+    if ((processProxy_ != nullptr) && (processProxy_->Release(isSwitchStream) != SUCCESS) {
         AUDIO_ERR_LOG("Release may failed in server");
         threadStatusCV_.notify_all(); // avoid thread blocking with status RUNNING
         return ERR_OPERATION_FAILED;
@@ -1456,11 +1456,14 @@ void AudioProcessInClientInner::CallExitStandBy()
 {
     Trace trace("AudioProcessInClient::CallExitStandBy::" + std::to_string(sessionId_));
     int32_t result = 0;
-    if(processProxy_ != nullptr){
+    if (processProxy_ != nullptr){
 	    result = processProxy->Start();
     }
     StreamStatus targetStatus = StreamStatus::STREAM_STARTING;
-    bool ret = streamStatus_->compare_exchange_strong(targetStatus, StreamStatus::STREAM_RUNNING);
+    bool ret = 0;
+    if (streamStatus_ != nullptr){
+	    streamStatus_->compare_exchange_strong(targetStatus, StreamStatus::STREAM_RUNNING);
+    }
     AUDIO_INFO_LOG("Call start result:%{public}d  status change: %{public}s", result, ret ? "success" : "fail");
     UpdateHandleInfo();
 }
@@ -1735,8 +1738,9 @@ bool AudioProcessInClientInner::ProcessCallbackFuc(uint64_t &curWritePos)
     if (!CheckAndWaitBufferReadyForPlayback()) {
         return true;
     }
-
-    auto status = streamStatus_->load();
+    if(streamStatus_ != nullptr){
+	    auto status = streamStatus_->load();
+    }
     if (status != StreamStatus::STREAM_RUNNING && status != StreamStatus::STREAM_STAND_BY) {
         return true;
     }
@@ -1752,17 +1756,18 @@ bool AudioProcessInClientInner::ProcessCallbackFuc(uint64_t &curWritePos)
 
 bool AudioProcessInClientInner::KeepLoopRunningIndependent()
 {
-    switch (streamStatus_->load()) {
-        case STREAM_RUNNING:
-            return true;
-        case STREAM_IDEL:
-            return true;
-        case STREAM_PAUSED:
-            return true;
-        default:
-            break;
+    if (streamStatus_ != nullptr){
+    	switch (streamStatus_->load()) {
+        	case STREAM_RUNNING:
+            		return true;
+        	case STREAM_IDEL:
+            		return true;
+        	case STREAM_PAUSED:
+            		return true;
+        	default:
+            		break;
+    		}
     }
-
     return false;
 }
 
@@ -1799,7 +1804,9 @@ int32_t AudioProcessInClientInner::SetDefaultOutputDevice(const DeviceType defau
 int32_t AudioProcessInClientInner::SetSilentModeAndMixWithOthers(bool on)
 {
     CHECK_AND_RETURN_RET_LOG(processProxy_ != nullptr, ERR_OPERATION_FAILED, "ipcProxy is null.");
-    return processProxy_->SetSilentModeAndMixWithOthers(on);
+    if (processProxy_ != nullptr){
+	    return processProxy_->SetSilentModeAndMixWithOthers(on);
+    }
 }
 
 void AudioProcessInClientInner::GetRestoreInfo(RestoreInfo &restoreInfo)
