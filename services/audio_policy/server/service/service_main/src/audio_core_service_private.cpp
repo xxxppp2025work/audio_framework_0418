@@ -232,6 +232,14 @@ int32_t AudioCoreService::FetchCapturerPipesAndExecute(
     AUDIO_INFO_LOG("[PipeFetchStart] all %{public}zu input streams", streamDescs.size());
     std::vector<std::shared_ptr<AudioPipeInfo>> pipeInfos = audioPipeSelector_->FetchPipesAndExecute(streamDescs);
 
+    bool removeFlag = false;
+    VoipType newType = VoipType::NO_VOIP;
+    std::shared_ptr<AudioPipeInfo> tempPipe = FindCaptureVoipPipe(pipeInfos, newType);
+    if (tempPipe != nullptr && tempPipe->paIndex_ != audioInjectorPolicy_.GetCapturePortIdx()) {
+        audioInjectorPolicy_.RemoveCaptureInjector(true);
+        removeFlag = true;
+    }
+
     AUDIO_INFO_LOG("[PipeExecStart] for all Pipes");
     uint32_t audioFlag;
     for (auto &pipeInfo : pipeInfos) {
@@ -248,7 +256,38 @@ int32_t AudioCoreService::FetchCapturerPipesAndExecute(
     }
     pipeManager_->UpdateCapturerPipeInfos(pipeInfos);
     RemoveUnusedPipe();
+
+    newType = VoipType::NO_VOIP;
+    tempPipe = FindCaptureVoipPipe(pipeInfos, newType);
+    if (tempPipe != nullptr && removeFlag) {
+        audioInjectorPolicy_.SetCapturePortIdx(tempPipe->paIndex_);
+        audioInjectorPolicy_.SetVoipType(newType);
+        audioInjectorPolicy_.AddCaptureInjector();
+    }
     return SUCCESS;
+}
+
+std::shared_ptr<AudioPipeInfo> AudioCoreService::FindCaptureVoipPipe(std::vector<std::shared_ptr<AudioPipeInfo>> pipeInfos, VoipType &type)
+{
+    std::shared_ptr<AudioPipeInfo> voipPipe = nullptr;
+    for (const auto &pipe : pipeInfos) {
+        CHECK_AND_CONTINUE_LOG(pipe != nullptr, "pipeInfo is nullptr");
+        for (const auto &stream : pipe->streamDescriptors_) {
+            CHECK_AND_CONTINUE_LOG(stream != nullptr, "stream is nullptr");
+            bool isRunning = stream->IsRunning();
+            CHECK_AND_CONTINUE_LOG(isRunning == true, "isRunning is false");
+            if ((stream->routeFlag_ & AUDIO_INPUT_FLAG_NORMAL) &&
+                    stream->capturerInfo_.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION) {
+                voipPipe = pipe;
+                type = NORMAL_VOIP;
+            } else if (stream->routeFlag_ & AUDIO_INPUT_FLAG_VOIP_FAST) {
+                voipPipe = pipe;
+                type = FAST_VOIP;
+                return voipPipe;
+            }
+        }
+    }
+    return voipPipe;
 }
 
 int32_t AudioCoreService::ScoInputDeviceFetchedForRecongnition(bool handleFlag, const std::string &address,
@@ -3296,9 +3335,6 @@ int32_t AudioCoreService::InjectionToPlayBack(uint32_t sessionId)
         AudioStreamDeviceChangeReasonExt::ExtEnum::OVERRODE);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "move stream out failed");
     audioInjectorPolicy_.RemoveStreamDescriptor(sessionId);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "RemoveCaptureInjector failed");
-    ret = audioInjectorPolicy_.DeInit();
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "DeInit failed");
     return SUCCESS;
 }
 } // namespace AudioStandard
