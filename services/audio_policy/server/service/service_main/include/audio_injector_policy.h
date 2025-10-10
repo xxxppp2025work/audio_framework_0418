@@ -57,6 +57,7 @@ public:
     int32_t AddCaptureInjector();
     int32_t RemoveCaptureInjector(bool noCapturer);
     void ReleaseCaptureInjector(uint32_t streamId);
+    void RebuildCaptureInjector(uint32_t streamId);
 
     void AddInjectorStreamId(const uint32_t streamId);
     void DeleteInjectorStreamId(const uint32_t streamId);
@@ -81,6 +82,7 @@ private:
     std::shared_ptr<AudioPipeManager> pipeManager_ = nullptr;
     std::shared_mutex injectLock_;
     std::unordered_set<uint32_t> injectorStreamIds_;
+    std::shared_ptr<AudioPipeInfo> pipeInfo_;
 };
 } //  namespace AudioStandard
 } //  namespace OHOS
