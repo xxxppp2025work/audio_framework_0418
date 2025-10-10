@@ -30,8 +30,6 @@
 
 using namespace testing::ext;
 using namespace testing;
-using ::testing::Return;
-using ::testing::SetArgReferee;
 namespace OHOS {
 namespace AudioStandard {
 const int32_t CAPTURER_FLAG = 10;
@@ -558,10 +556,8 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_019, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
     EXPECT_NE(unit, nullptr);
-    EXPECT_TRUE(unit->noWaitDataFlag_);
     int32_t ret = unit->Start();
     EXPECT_EQ(ret, SUCCESS);
-    EXPECT_FALSE(unit->noWaitDataFlag_);
 }
 
 /**

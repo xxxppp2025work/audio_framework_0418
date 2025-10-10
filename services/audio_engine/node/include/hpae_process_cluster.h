@@ -53,6 +53,8 @@ public:
     void DisConnectMixerNode();
     void InitEffectBuffer(const uint32_t sessionId);
     uint64_t GetLatency(uint32_t sessionId);
+    int32_t CreateNodes(const std::shared_ptr<OutputNode<HpaePcmBuffer *>> &preNode);
+    int32_t DestroyNodes(uint32_t sessionId);
 private:
     void ConnectMixerNode();
     void CreateGainNode(uint32_t sessionId, const HpaeNodeInfo &preNodeInfo);
