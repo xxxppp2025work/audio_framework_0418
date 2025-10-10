@@ -126,7 +126,7 @@ HWTEST_F(AudioSuiteEnvNodeTest, testAudioSuiteEnvNodeSignalProcess_002, TestSize
     const size_t frameBytes = 48000 * 0.02 * 2 * 2;
 
     vector<char> rawBuffer(frameBytes);
-    std::memset(rawBuffer.data(), 0, frameBytes);
+    std::memset_s(rawBuffer.data(), 0, frameBytes);
 
     int inputSamples = frameBytes / 2;
     env.ConvertToFloat(SAMPLE_S16LE, inputSamples, rawBuffer.data(), buffer->GetPcmDataBuffer());

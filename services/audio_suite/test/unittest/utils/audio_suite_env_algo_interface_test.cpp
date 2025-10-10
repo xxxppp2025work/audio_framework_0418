@@ -52,7 +52,7 @@ HWTEST_F(AudioSuiteEnvAlgoInterfaceImplTest, AudioSuiteEnvAlgoInterfaceImplTest,
     std::vector<uint8_t*> pcmOutBuf;
 
     IMEDIA_INT16* tempBuffer = new IMEDIA_INT16[FRAME_LEN];
-    std::memset(tempBuffer, 0, FRAME_LEN);
+    std::memset_s(tempBuffer, 0, FRAME_LEN);
     pcmInBuf.push_back(reinterpret_cast<uint8_t*>(tempBuffer));
     pcmOutBuf.push_back(reinterpret_cast<uint8_t*>(tempBuffer));
     envAlgo.Apply(pcmInBuf, pcmOutBuf);
