@@ -137,6 +137,10 @@ public:
     int32_t GetActualStreamManagerType() const noexcept;
     
     bool Dump(std::string &dumpString);
+    bool DumpNormal(std::string &dumpString);
+    bool DumpVoipAndDirect(std::string &dumpString);
+    void DumpStreamInfo(std::string &dumpString);
+    void DumpStatusInfo(std::string &dumpString);
     void SetNonInterruptMute(const bool muteFlag);
     RestoreStatus RestoreSession(RestoreInfo restoreInfo);
     int32_t StopSession();
@@ -151,6 +155,7 @@ public:
     int32_t InitSoftLink(int32_t innerCapId);
     int32_t DestroySoftLink(int32_t innerCapId);
     int32_t InitSoftLinkVolume(std::shared_ptr<HPAE::IHpaeSoftLink> softLinkPtr);
+    int32_t SetTarget(RenderTarget target, int32_t &ret);
 public:
     const AudioProcessConfig processConfig_;
 private:
@@ -194,6 +199,10 @@ private:
     bool IsEnabledAndValidSoftLink(SoftLinkInfo& softLinkInfo);
     bool IsEnabledAndValidDupStream(CaptureInfo& captureInfo);
     void HandleOffloadStream(const int32_t captureId, const CaptureInfo& captureInfo);
+    void UpdateStreamInfo();
+    void RemoveStreamInfo();
+    void OnWriteDataFinish();
+    void PauseInner();
 private:
     std::mutex statusLock_;
     std::condition_variable statusCv_;
@@ -287,6 +296,11 @@ private:
 
     std::unordered_map<int32_t, SoftLinkInfo> softLinkInfos_;
     FILE *dumpSoftLink = nullptr;
+
+    RenderTarget lastTarget_ = NORMAL_PLAYBACK;
+
+    uint32_t audioCheckFreq_ = 0;
+    std::atomic<uint32_t> checkCount_ = 0;
 };
 } // namespace AudioStandard
 } // namespace OHOS

@@ -121,6 +121,7 @@ AudioEffectChainManager *AudioEffectChainManager::GetInstance()
 // LCOV_EXCL_START
 int32_t AudioEffectChainManager::UpdateDeviceInfo(int32_t device, const std::string &sinkName)
 {
+    Trace trace("AudioEffectChainManager::UpdateDeviceInfo");
     if (!isInitialized_) {
         deviceType_ = (DeviceType)device;
         deviceSink_ = sinkName;
@@ -144,10 +145,12 @@ int32_t AudioEffectChainManager::UpdateDeviceInfo(int32_t device, const std::str
 // LCOV_EXCL_START
 void AudioEffectChainManager::SetSpkOffloadState()
 {
+    Trace trace("AudioEffectChainManager::SetSpkOffloadState");
     int32_t ret;
     if (deviceType_ == DEVICE_TYPE_SPEAKER) {
         if (!spkOffloadEnabled_) {
             effectHdiInput_[0] = HDI_INIT;
+            CHECK_AND_RETURN_LOG(audioEffectHdiParam_ != nullptr, "audioEffectHdiParam_ is nullptr");
             ret = audioEffectHdiParam_->UpdateHdiState(effectHdiInput_, DEVICE_TYPE_SPEAKER);
             if (ret != SUCCESS || !CheckIfSpkDsp()) {
                 AUDIO_WARNING_LOG("set hdi init failed, backup speaker entered");
@@ -161,15 +164,12 @@ void AudioEffectChainManager::SetSpkOffloadState()
     } else {
         if (spkOffloadEnabled_) {
             effectHdiInput_[0] = HDI_DESTROY;
+            CHECK_AND_RETURN_LOG(audioEffectHdiParam_ != nullptr, "audioEffectHdiParam_ is nullptr");
             ret = audioEffectHdiParam_->UpdateHdiState(effectHdiInput_, DEVICE_TYPE_SPEAKER);
             if (ret != SUCCESS) {
                 AUDIO_WARNING_LOG("set hdi destroy failed, backup speaker entered");
             }
             spkOffloadEnabled_ = false;
-        }
-
-        if (deviceType_ == DEVICE_TYPE_BLUETOOTH_A2DP && (btOffloadEnabled_)) {
-            return;
         }
 
         AUDIO_INFO_LOG("recover all chains if device type not bt.");
@@ -181,6 +181,8 @@ void AudioEffectChainManager::SetSpkOffloadState()
 // LCOV_EXCL_START
 void AudioEffectChainManager::SetOutputDeviceSink(int32_t device, const std::string &sinkName)
 {
+    Trace trace("AudioEffectChainManager::SetOutputDeviceSink device: " + std::to_string(device) +
+        " sinkName: " + sinkName);
     std::lock_guard<std::mutex> lock(dynamicMutex_);
     if (UpdateDeviceInfo(device, sinkName) != SUCCESS) {
         return;
@@ -219,10 +221,7 @@ void AudioEffectChainManager::InitHdiState()
 
 void AudioEffectChainManager::InitHdiStateInner()
 {
-    if (audioEffectHdiParam_ == nullptr) {
-        AUDIO_INFO_LOG("audioEffectHdiParam_ is nullptr.");
-        return;
-    }
+    CHECK_AND_RETURN_LOG(audioEffectHdiParam_ != nullptr, "audioEffectHdiParam_ is nullptr");
     audioEffectHdiParam_->InitHdi();
     effectHdiInput_[0] = HDI_BLUETOOTH_MODE;
     effectHdiInput_[1] = 1;
@@ -319,12 +318,14 @@ bool AudioEffectChainManager::CheckAndAddSessionID(const std::string &sessionID)
 
 int32_t AudioEffectChainManager::CreateAudioEffectChainDynamic(const std::string &sceneType)
 {
+    Trace trace("AudioEffectChainManager::CreateAudioEffectChainDynamic: " + sceneType);
     std::lock_guard<std::mutex> lock(dynamicMutex_);
     return CreateAudioEffectChainDynamicInner(sceneType);
 }
 
 int32_t AudioEffectChainManager::SetAudioEffectChainDynamic(std::string &sceneType, const std::string &effectMode)
 {
+    Trace trace("AudioEffectChainManager::SetAudioEffectChainDynamic: " + sceneType);
     std::string sceneTypeAndDeviceKey = sceneType + "_&_" + GetDeviceTypeName();
     CHECK_AND_RETURN_RET_LOG(sceneTypeToEffectChainMap_.count(sceneTypeAndDeviceKey), ERROR,
         "SceneType [%{public}s] does not exist, failed to set", sceneType.c_str());
@@ -414,6 +415,7 @@ bool AudioEffectChainManager::CheckAndRemoveSessionID(const std::string &session
 
 int32_t AudioEffectChainManager::ReleaseAudioEffectChainDynamic(const std::string &sceneType)
 {
+    Trace trace("AudioEffectChainManager::ReleaseAudioEffectChainDynamic: " + sceneType);
     std::lock_guard<std::mutex> lock(dynamicMutex_);
     return ReleaseAudioEffectChainDynamicInner(sceneType);
 }
@@ -442,6 +444,8 @@ int32_t AudioEffectChainManager::GetOutputChannelInfo(const std::string &sceneTy
 int32_t AudioEffectChainManager::ApplyAudioEffectChain(const std::string &sceneType,
     std::unique_ptr<EffectBufferAttr> &bufferAttr)
 {
+    Trace trace("AudioEffectChainManager::ApplyAudioEffectChain: " + sceneType + " frameLen: " +
+        std::to_string(bufferAttr->frameLen) + " numChans: " + std::to_string(bufferAttr->numChans));
     std::string sceneTypeAndDeviceKey = sceneType + "_&_" + GetDeviceTypeName();
     size_t totLen = static_cast<size_t>(bufferAttr->frameLen * bufferAttr->numChans * sizeof(float));
     std::lock_guard<std::mutex> lock(dynamicMutex_);
@@ -490,8 +494,11 @@ int32_t AudioEffectChainManager::EffectDspVolumeUpdate(std::shared_ptr<AudioEffe
             &dspVolumeMax, sizeof(int32_t));
         CHECK_AND_RETURN_RET_LOG(ret == 0, ERROR, "memcpy volume failed");
         AUDIO_INFO_LOG("set hdi volume: %{public}u", *(reinterpret_cast<uint32_t *>(&effectHdiInput_[1])));
-        ret = audioEffectHdiParam_->UpdateHdiState(effectHdiInput_);
-        CHECK_AND_RETURN_RET_LOG(ret == 0, ERROR, "set hdi volume failed");
+        CHECK_AND_RETURN_RET_LOG(audioEffectHdiParam_ != nullptr, ERROR, "audioEffectHdiParam_ is nullptr");
+        if (audioEffectHdiParam_->UpdateHdiState(effectHdiInput_) != SUCCESS) {
+            AUDIO_WARNING_LOG("set hdi volume failed");
+            return ERROR;
+        }
     }
     return SUCCESS;
 }
@@ -623,8 +630,11 @@ int32_t AudioEffectChainManager::EffectDspRotationUpdate(std::shared_ptr<AudioEf
     effectHdiInput_[0] = HDI_ROTATION;
     effectHdiInput_[1] = rotationState;
     AUDIO_INFO_LOG("set hdi rotation: %{public}d", effectHdiInput_[1]);
-    int32_t ret = audioEffectHdiParam_->UpdateHdiState(effectHdiInput_);
-    CHECK_AND_RETURN_RET_LOG(ret == 0, ERROR, "set hdi rotation failed");
+    CHECK_AND_RETURN_RET_LOG(audioEffectHdiParam_ != nullptr, ERROR, "audioEffectHdiParam_ is nullptr");
+    if (audioEffectHdiParam_->UpdateHdiState(effectHdiInput_) != SUCCESS) {
+        AUDIO_WARNING_LOG("set hdi rotation failed");
+        return ERROR;
+    }
 
     return SUCCESS;
 }
@@ -680,6 +690,7 @@ int32_t AudioEffectChainManager::UpdateMultichannelConfig(const std::string &sce
 
 int32_t AudioEffectChainManager::InitAudioEffectChainDynamic(const std::string &sceneType)
 {
+    Trace trace("AudioEffectChainManager::InitAudioEffectChainDynamic: " + sceneType);
     std::lock_guard<std::mutex> lock(dynamicMutex_);
     return InitAudioEffectChainDynamicInner(sceneType);
 }
@@ -708,6 +719,7 @@ int32_t AudioEffectChainManager::InitAudioEffectChainDynamicInner(const std::str
 
 int32_t AudioEffectChainManager::UpdateSpatializationState(AudioSpatializationState spatializationState)
 {
+    Trace trace("AudioEffectChainManager::UpdateSpatializationState");
     std::lock_guard<std::mutex> lock(dynamicMutex_);
     return UpdateSpatializationStateInner(spatializationState);
 }
@@ -721,6 +733,7 @@ int32_t AudioEffectChainManager::UpdateSpatialDeviceType(AudioSpatialDeviceType 
     effectHdiInput_[0] = HDI_UPDATE_SPATIAL_DEVICE_TYPE;
     effectHdiInput_[1] = spatialDeviceType_;
     AUDIO_INFO_LOG("set hdi spatialDeviceType: %{public}d", effectHdiInput_[1]);
+    CHECK_AND_RETURN_RET_LOG(audioEffectHdiParam_ != nullptr, ERROR, "audioEffectHdiParam_ is nullptr");
     ret = audioEffectHdiParam_->UpdateHdiState(effectHdiInput_, DEVICE_TYPE_BLUETOOTH_A2DP);
     if (ret != SUCCESS) {
         AUDIO_WARNING_LOG("set hdi update spatial device type failed");
@@ -822,58 +835,13 @@ int32_t AudioEffectChainManager::SetHdiParam(const AudioEffectScene &sceneType)
     effectHdiInput_[0] = HDI_ROOM_MODE;
     effectHdiInput_[1] = sceneType;
     AUDIO_PRERELEASE_LOGI("set hdi room mode sceneType: %{public}d", effectHdiInput_[1]);
-    int32_t ret = audioEffectHdiParam_->UpdateHdiState(effectHdiInput_);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "set hdi room mode failed, ret is %{public}d", ret);
-    return SUCCESS;
-}
-
-// LCOV_EXCL_START
-int32_t AudioEffectChainManager::QueryHdiSupportedChannelInfo(uint32_t &channels, uint64_t &channelLayout)
-{
-    std::lock_guard<std::mutex> lock(dynamicMutex_);
-    uint32_t tmpChannelCount = DEFAULT_NUM_CHANNEL;
-    uint64_t tmpChannelLayout = DEFAULT_NUM_CHANNELLAYOUT;
-    if (sceneTypeToSessionIDMap_.size() == 0) {
-        return SUCCESS;
-    }
-    for (auto it = sceneTypeToSessionIDMap_.begin(); it != sceneTypeToSessionIDMap_.end(); it++) {
-        std::set<std::string> sessions = sceneTypeToSessionIDMap_[it->first];
-        for (auto s = sessions.begin(); s != sessions.end(); ++s) {
-            SessionEffectInfo info = sessionIDToEffectInfoMap_[*s];
-            if (info.channels > tmpChannelCount &&
-                info.channels <= DSP_MAX_NUM_CHANNEL &&
-                !ExistAudioEffectChainInner(it->first, info.sceneMode)) {
-                tmpChannelCount = info.channels;
-                tmpChannelLayout = info.channelLayout;
-            }
-        }
-    }
-    if (tmpChannelLayout != channelLayout) {
-        if (!isInitialized_) {
-            if (initializedLogFlag_) {
-                AUDIO_ERR_LOG("audioEffectChainManager has not been initialized");
-                initializedLogFlag_ = false;
-            }
-            return ERROR;
-        }
-        memset_s(static_cast<void *>(effectHdiInput_), sizeof(effectHdiInput_), 0, sizeof(effectHdiInput_));
-
-        effectHdiInput_[0] = HDI_QUERY_CHANNELLAYOUT;
-        uint64_t* tempChannelLayout = (uint64_t *)(effectHdiInput_ + 1);
-        *tempChannelLayout = tmpChannelLayout;
-        AUDIO_PRERELEASE_LOGI("set hdi channel: %{public}d", channels);
-        int32_t ret = audioEffectHdiParam_->UpdateHdiState(effectHdiInput_);
-        if (ret != SUCCESS) {
-            channels = DEFAULT_MCH_NUM_CHANNEL;
-            channelLayout = DEFAULT_MCH_NUM_CHANNELLAYOUT;
-        } else {
-            channels = tmpChannelCount;
-            channelLayout = tmpChannelLayout;
-        }
+    CHECK_AND_RETURN_RET_LOG(audioEffectHdiParam_ != nullptr, ERROR, "audioEffectHdiParam_ is nullptr");
+    if (audioEffectHdiParam_->UpdateHdiState(effectHdiInput_) != SUCCESS) {
+        AUDIO_WARNING_LOG("set hdi room mode failed");
+        return ERROR;
     }
     return SUCCESS;
 }
-// LCOV_EXCL_STOP
 
 // LCOV_EXCL_START
 void AudioEffectChainManager::UpdateSensorState()
@@ -881,6 +849,7 @@ void AudioEffectChainManager::UpdateSensorState()
     effectHdiInput_[0] = HDI_HEAD_MODE;
     effectHdiInput_[1] = headTrackingEnabled_ == true ? 1 : 0;
     AUDIO_INFO_LOG("set hdi head mode: %{public}d", effectHdiInput_[1]);
+    CHECK_AND_RETURN_LOG(audioEffectHdiParam_ != nullptr, "audioEffectHdiParam_ is nullptr");
     int32_t ret = audioEffectHdiParam_->UpdateHdiState(effectHdiInput_, DEVICE_TYPE_BLUETOOTH_A2DP);
     if (ret != SUCCESS) {
         AUDIO_WARNING_LOG("set hdi head mode failed");
@@ -931,6 +900,7 @@ void AudioEffectChainManager::UpdateSensorState()
 
 void AudioEffectChainManager::DeleteAllChains()
 {
+    Trace trace("AudioEffectChainManager::DeleteAllChains");
     std::map<std::string, int32_t> sceneTypeToEffectChainCountBackupMap;
     for (auto it = sceneTypeToEffectChainCountMap_.begin(); it != sceneTypeToEffectChainCountMap_.end(); ++it) {
         AUDIO_INFO_LOG("sceneTypeAndDeviceKey %{public}s count:%{public}d", it->first.c_str(), it->second);
@@ -949,6 +919,7 @@ void AudioEffectChainManager::DeleteAllChains()
 
 void AudioEffectChainManager::RecoverAllChains()
 {
+    Trace trace("AudioEffectChainManager::RecoverAllChains");
     for (auto item : sceneTypeCountList_) {
         AUDIO_INFO_LOG("sceneType %{public}s count:%{public}d", item.first.c_str(), item.second);
         for (int32_t k = 0; k < item.second; ++k) {
@@ -967,6 +938,7 @@ void AudioEffectChainManager::RecoverAllChains()
 // LCOV_EXCL_START
 uint32_t AudioEffectChainManager::GetLatency(const std::string &sessionId)
 {
+    Trace trace("AudioEffectChainManager::GetLatency: " + sessionId);
     std::lock_guard<std::mutex> lock(dynamicMutex_);
     if (((deviceType_ == DEVICE_TYPE_SPEAKER) && (spkOffloadEnabled_)) ||
         ((deviceType_ == DEVICE_TYPE_BLUETOOTH_A2DP) && (btOffloadEnabled_))) {
@@ -994,12 +966,13 @@ int32_t AudioEffectChainManager::SetSpatializationSceneType(AudioSpatializationS
     AUDIO_INFO_LOG("spatialization scene type is set to be %{public}d", spatializationSceneType);
     spatializationSceneType_ = spatializationSceneType;
 
-    if (!spatializationEnabled_ || (GetDeviceTypeName() != "DEVICE_TYPE_BLUETOOTH_A2DP")) {
+    if (!spatializationEnabled_ || !IsDeviceTypeSupportingSpatialization()) {
         return SUCCESS;
     }
 
     effectHdiInput_[0] = HDI_SPATIALIZATION_SCENE_TYPE;
     effectHdiInput_[1] = static_cast<int32_t>(spatializationSceneType_);
+    CHECK_AND_RETURN_RET_LOG(audioEffectHdiParam_ != nullptr, ERROR, "audioEffectHdiParam_ is nullptr");
     if (audioEffectHdiParam_->UpdateHdiState(effectHdiInput_) != SUCCESS) {
         AUDIO_WARNING_LOG("set hdi spatialization scene type failed");
     }
@@ -1016,6 +989,7 @@ void AudioEffectChainManager::SendAudioParamToHDI(
     effectHdiInput_[0] = code;
     CHECK_AND_RETURN_LOG(StringConverter(value, effectHdiInput_[1]),
         "convert invalid bufferSize: %{public}s", value.c_str());
+    CHECK_AND_RETURN_LOG(audioEffectHdiParam_ != nullptr, "audioEffectHdiParam_ is nullptr");
     if (audioEffectHdiParam_->UpdateHdiState(effectHdiInput_, device) != SUCCESS) {
         AUDIO_WARNING_LOG("set hdi parameter failed for code %{public}d and value %{public}s", code, value.c_str());
     }
@@ -1107,7 +1081,12 @@ void AudioEffectChainManager::SetSpatializationEnabledToChains()
         if (audioEffectChain == nullptr) {
             continue;
         }
-        audioEffectChain->SetSpatializationEnabledForFading(spatializationEnabled_);
+
+        if (btOffloadEnabled_ == false) {
+            audioEffectChain->SetSpatializationEnabledForFading(spatializationEnabled_);
+        } else {
+            audioEffectChain->SetSpatializationEnabledForFading(false);
+        }
     }
 }
 // LCOV_EXCL_STOP
@@ -1140,12 +1119,14 @@ void AudioEffectChainManager::ResetInfo()
 
 void AudioEffectChainManager::UpdateDefaultAudioEffect()
 {
+    Trace trace("AudioEffectChainManager::UpdateDefaultAudioEffect");
     std::lock_guard<std::mutex> lock(dynamicMutex_);
     UpdateDefaultAudioEffectInner();
 }
 
 void AudioEffectChainManager::UpdateDefaultAudioEffectInner()
 {
+    Trace trace("AudioEffectChainManager::UpdateDefaultAudioEffectInner");
     // for default scene type
     uint32_t maxDefaultSessionID = 0;
     uint32_t maxSessionID = 0;
@@ -1180,6 +1161,7 @@ void AudioEffectChainManager::UpdateDefaultAudioEffectInner()
 
 void AudioEffectChainManager::UpdateStreamUsage()
 {
+    Trace trace("AudioEffectChainManager::UpdateStreamUsage");
     std::lock_guard<std::mutex> lock(dynamicMutex_);
     UpdateStreamUsageInner();
 }
@@ -1187,6 +1169,7 @@ void AudioEffectChainManager::UpdateStreamUsage()
 // LCOV_EXCL_START
 void AudioEffectChainManager::UpdateStreamUsageInner()
 {
+    Trace trace("AudioEffectChainManager::UpdateStreamUsageInner");
     // for special scene type
     for (auto& specialSceneType : sceneTypeToSpecialEffectSet_) {
         uint32_t maxSpecialSessionID = 0;
@@ -1337,6 +1320,7 @@ std::shared_ptr<AudioEffectChain> AudioEffectChainManager::CreateAudioEffectChai
 // LCOV_EXCL_START
 int32_t AudioEffectChainManager::CheckAndReleaseCommonEffectChain(const std::string &sceneType)
 {
+    Trace trace("AudioEffectChainManager::CheckAndReleaseCommonEffectChain: " + sceneType);
     HILOG_COMM_INFO("release effect chain for scene type: %{public}s", sceneType.c_str());
     std::string sceneTypeAndDeviceKey = sceneType + "_&_" + GetDeviceTypeName();
     std::string defaultSceneTypeAndDeviceKey = DEFAULT_SCENE_TYPE + "_&_" + GetDeviceTypeName();
@@ -1381,9 +1365,10 @@ void AudioEffectChainManager::UpdateSpatializationEnabled(AudioSpatializationSta
             return;
         }
         effectHdiInput_[0] = HDI_INIT;
+        CHECK_AND_RETURN_LOG(audioEffectHdiParam_ != nullptr, "audioEffectHdiParam_ is nullptr");
         int32_t ret = audioEffectHdiParam_->UpdateHdiState(effectHdiInput_, DEVICE_TYPE_BLUETOOTH_A2DP);
         if (ret != SUCCESS) {
-            AUDIO_ERR_LOG("set hdi init failed, enter route of escape in ARM");
+            AUDIO_WARNING_LOG("set hdi init failed, enter route of escape in ARM");
             btOffloadEnabled_ = false;
         } else {
             AUDIO_INFO_LOG("set hdi init succeeded, normal spatialization entered");
@@ -1392,12 +1377,10 @@ void AudioEffectChainManager::UpdateSpatializationEnabled(AudioSpatializationSta
     } else {
         effectHdiInput_[0] = HDI_DESTROY;
         AUDIO_INFO_LOG("set hdi destroy.");
+        CHECK_AND_RETURN_LOG(audioEffectHdiParam_ != nullptr, "audioEffectHdiParam_ is nullptr");
         int32_t ret = audioEffectHdiParam_->UpdateHdiState(effectHdiInput_, DEVICE_TYPE_BLUETOOTH_A2DP);
         if (ret != SUCCESS) {
-            AUDIO_ERR_LOG("set hdi destroy failed");
-        }
-        if (deviceType_ == DEVICE_TYPE_BLUETOOTH_A2DP) {
-            AUDIO_INFO_LOG("delete all chains if device type is bt.");
+            AUDIO_WARNING_LOG("set hdi destroy failed");
         }
         btOffloadEnabled_ = false;
     }
@@ -1413,23 +1396,20 @@ bool AudioEffectChainManager::CheckIfSpkDsp()
 
 void AudioEffectChainManager::UpdateEffectBtOffloadSupported(const bool &isSupported)
 {
+    Trace trace("AudioEffectChainManager::UpdateEffectBtOffloadSupported: " + std::to_string(isSupported));
     std::lock_guard<std::mutex> lock(dynamicMutex_);
     if (isSupported == btOffloadSupported_) {
-        return;
-    }
-    if (!isSupported) {
-        btOffloadSupported_ = isSupported;
-        AUDIO_INFO_LOG("btOffloadSupported_ off, device disconnect from %{public}d", deviceType_);
         return;
     }
 
     if (!spatializationEnabled_) {
         btOffloadSupported_ = isSupported;
-        AUDIO_INFO_LOG("btOffloadSupported_ on, but spatialization is off, do nothing");
+        AUDIO_INFO_LOG("btOffloadSupported_ %{public}d, but spatialization is off, do nothing", btOffloadSupported_);
         return;
     }
     // Release ARM, try offload to DSP
-    AUDIO_INFO_LOG("btOffloadSupported_ on, try offload effect on device %{public}d", deviceType_);
+    AUDIO_INFO_LOG("btOffloadSupported_ %{public}d, try offload effect on device %{public}d",
+        btOffloadSupported_, deviceType_);
     AudioSpatializationState oldState = {spatializationEnabled_, headTrackingEnabled_};
     AudioSpatializationState offState = {false, false};
     UpdateSpatializationStateInner(offState);
@@ -1524,6 +1504,8 @@ int32_t AudioEffectChainManager::GetAudioEffectProperty(AudioEffectPropertyArray
 
 int32_t AudioEffectChainManager::UpdateSceneTypeList(const std::string &sceneType, SceneTypeOperation operation)
 {
+    Trace trace("AudioEffectChainManager::UpdateSceneTypeList: " + sceneType + " operation: " +
+        std::to_string(static_cast<int32_t>(operation)));
     std::lock_guard<std::mutex> lock(dynamicMutex_);
     CHECK_AND_RETURN_RET_LOG(sceneType != "", ERROR, "null sceneType");
     if (operation == ADD_SCENE_TYPE) {
@@ -1610,6 +1592,7 @@ void AudioEffectChainManager::UpdateCurrSceneTypeAndStreamUsageForDsp()
         SessionEffectInfo info = sessionIDToEffectInfoMap_[maxSession];
         effectHdiInput_[0] = HDI_STREAM_USAGE;
         effectHdiInput_[1] = info.streamUsage;
+        CHECK_AND_RETURN_LOG(audioEffectHdiParam_ != nullptr, "audioEffectHdiParam_ is nullptr");
         int32_t ret = audioEffectHdiParam_->UpdateHdiState(effectHdiInput_);
         AUDIO_INFO_LOG("set hdi streamUsage: %{public}d", info.streamUsage);
         if (ret != SUCCESS) {
@@ -1620,6 +1603,7 @@ void AudioEffectChainManager::UpdateCurrSceneTypeAndStreamUsageForDsp()
 
 int32_t AudioEffectChainManager::NotifyAndCreateAudioEffectChain(const std::string &sceneType)
 {
+    Trace trace("AudioEffectChainManager::NotifyAndCreateAudioEffectChain: " + sceneType);
     std::shared_ptr<AudioEffectChain> audioEffectChain = nullptr;
     std::string sceneTypeAndDeviceKey = sceneType + "_&_" + GetDeviceTypeName();
     std::string defaultSceneTypeAndDeviceKey = DEFAULT_SCENE_TYPE + "_&_" + GetDeviceTypeName();
@@ -1666,6 +1650,7 @@ int32_t AudioEffectChainManager::NotifyAndCreateAudioEffectChain(const std::stri
 
 int32_t AudioEffectChainManager::CreateAudioEffectChainDynamicInner(const std::string &sceneType)
 {
+    Trace trace("AudioEffectChainManager::CreateAudioEffectChainDynamicInner: " + sceneType);
     CHECK_AND_RETURN_RET_LOG(isInitialized_, ERROR, "has not been initialized");
     CHECK_AND_RETURN_RET_LOG(sceneType != "", ERROR, "null sceneType");
 
@@ -1696,6 +1681,7 @@ int32_t AudioEffectChainManager::CreateAudioEffectChainDynamicInner(const std::s
 void AudioEffectChainManager::WaitAndReleaseEffectChain(const std::string &sceneType,
     const std::string &sceneTypeAndDeviceKey, const std::string &defaultSceneTypeAndDeviceKey, int32_t ret)
 {
+    Trace trace("AudioEffectChainManager::WaitAndReleaseEffectChain: " + sceneType);
     std::unique_lock<std::mutex> lock(dynamicMutex_);
 
     auto condition = [this, sceneType, sceneTypeAndDeviceKey, defaultSceneTypeAndDeviceKey]() {
@@ -1724,6 +1710,7 @@ void AudioEffectChainManager::WaitAndReleaseEffectChain(const std::string &scene
 
 int32_t AudioEffectChainManager::ReleaseAudioEffectChainDynamicInner(const std::string &sceneType)
 {
+    Trace trace("AudioEffectChainManager::ReleaseAudioEffectChainDynamicInner: " + sceneType);
     CHECK_AND_RETURN_RET_LOG(isInitialized_, ERROR, "has not been initialized");
     CHECK_AND_RETURN_RET_LOG(sceneType != "", ERROR, "null sceneType");
 
@@ -1786,6 +1773,10 @@ bool AudioEffectChainManager::ExistAudioEffectChainInner(const std::string &scen
         sceneTypeToEffectChainMap_[sceneTypeAndDeviceKey] == nullptr) {
         return false;
     }
+    if (sceneTypeToEffectChainCountMap_.count(sceneTypeAndDeviceKey) &&
+        sceneTypeToEffectChainCountMap_[sceneTypeAndDeviceKey] == 0) {
+        return false;
+    }
     auto audioEffectChain = sceneTypeToEffectChainMap_[sceneTypeAndDeviceKey];
     return !audioEffectChain->IsEmptyEffectHandles();
 }
@@ -1810,6 +1801,10 @@ int32_t AudioEffectChainManager::UpdateMultichannelConfigInner(const std::string
 
 int32_t AudioEffectChainManager::UpdateSpatializationStateInner(AudioSpatializationState spatializationState)
 {
+    Trace trace("AudioEffectChainManager::UpdateSpatializationStateInner previous state: " +
+        std::to_string(spatializationEnabled_.load()) + std::to_string(headTrackingEnabled_) +
+        " current state: " + std::to_string(spatializationState.spatializationEnabled) +
+        std::to_string(spatializationState.headTrackingEnabled));
     HILOG_COMM_INFO("begin to update spatialization state, current state: %{public}d and %{public}d, previous state: \
         %{public}d and %{public}d", spatializationState.spatializationEnabled, spatializationState.headTrackingEnabled,
         spatializationEnabled_.load(), headTrackingEnabled_);
@@ -1865,6 +1860,7 @@ int32_t AudioEffectChainManager::EffectVolumeUpdateInner(std::shared_ptr<AudioEf
 
 int32_t AudioEffectChainManager::InitEffectBuffer(const std::string &sessionID)
 {
+    Trace trace("AudioEffectChainManager::InitEffectBuffer: " + sessionID);
     std::lock_guard<std::mutex> lock(dynamicMutex_);
     return InitEffectBufferInner(sessionID);
 }
@@ -1911,6 +1907,7 @@ bool AudioEffectChainManager::IsEffectChainStop(const std::string &sceneType, co
 
 ProcessClusterOperation AudioEffectChainManager::CheckProcessClusterInstances(const std::string &sceneType)
 {
+    Trace trace("AudioEffectChainManager::CheckProcessClusterInstances: " + sceneType);
     std::lock_guard<std::mutex> lock(dynamicMutex_);
     CHECK_AND_RETURN_RET_LOG(sceneType != "SCENE_EXTRA", CREATE_EXTRA_PROCESSCLUSTER, "scene type is extra");
     CHECK_AND_RETURN_RET_LOG(!GetOffloadEnabled(), USE_NONE_PROCESSCLUSTER, "offload, use none processCluster");
@@ -1955,6 +1952,7 @@ ProcessClusterOperation AudioEffectChainManager::CheckProcessClusterInstances(co
 int32_t AudioEffectChainManager::QueryEffectChannelInfo(const std::string &sceneType, uint32_t &channels,
     uint64_t &channelLayout)
 {
+    Trace trace("AudioEffectChainManager::QueryEffectChannelInfo: " + sceneType);
     std::lock_guard<std::mutex> lock(dynamicMutex_);
     return QueryEffectChannelInfoInner(sceneType, channels, channelLayout);
 }
@@ -1998,6 +1996,7 @@ int32_t AudioEffectChainManager::EffectDspAbsVolumeStateUpdate(const bool absVol
     
     effectHdiInput_[0] = HDI_ABS_VOLUME_STATE;
     effectHdiInput_[1] = static_cast<int8_t>(absVolumeState);
+    CHECK_AND_RETURN_RET_LOG(audioEffectHdiParam_ != nullptr, ERROR, "audioEffectHdiParam_ is nullptr");
     int32_t ret = audioEffectHdiParam_->UpdateHdiState(effectHdiInput_);
     AUDIO_INFO_LOG("absVolumeState change, new state: %{public}d, previous state: %{public}d, ret: %{public}d",
         effectHdiInput_[1], absVolumeState_, ret);
@@ -2023,6 +2022,43 @@ int32_t AudioEffectChainManager::EffectApAbsVolumeStateUpdate(const bool absVolu
     }
 
     return SUCCESS;
+}
+
+bool AudioEffectChainManager::IsDeviceTypeSupportingSpatialization()
+{
+    return (deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO) || (deviceType_ == DEVICE_TYPE_BLUETOOTH_A2DP) ||
+        (deviceType_ == DEVICE_TYPE_NEARLINK);
+}
+
+bool AudioEffectChainManager::ExistAudioEffectChainArm(const std::string sceneType, const AudioEffectMode effectMode)
+{
+    Trace trace("AudioEffectChainManager::ExistAudioEffectChainArm: " + sceneType);
+    std::lock_guard<std::mutex> lock(dynamicMutex_);
+    if (effectMode == EFFECT_NONE) {
+        return false;
+    }
+    const std::unordered_map<AudioEffectMode, std::string> &audioSupportedSceneModes = GetAudioSupportedSceneModes();
+    std::string sceneMode = audioSupportedSceneModes.find(effectMode)->second;
+    std::string effectChainKey = sceneType + "_&_" + sceneMode + "_&_" + GetDeviceTypeName();
+    if (!sceneTypeAndModeToEffectChainNameMap_.count(effectChainKey)) {
+        AUDIO_INFO_LOG("EffectChain key [%{public}s] does not exist in arm", effectChainKey.c_str());
+        return false;
+    }
+    return true;
+}
+
+bool AudioEffectChainManager::IsChannelLayoutSupportedForDspEffect(AudioChannelLayout channelLayout)
+{
+    std::lock_guard<std::mutex> lock(dynamicMutex_);
+    effectHdiInput_[0] = HDI_QUERY_CHANNELLAYOUT;
+    uint64_t* tempChannelLayout = reinterpret_cast<uint64_t *>(effectHdiInput_ + 1);
+    *tempChannelLayout = channelLayout;
+    CHECK_AND_RETURN_RET_LOG(audioEffectHdiParam_ != nullptr, false, "audioEffectHdiParam_ is nullptr");
+    if (audioEffectHdiParam_->UpdateHdiState(effectHdiInput_, deviceType_) != SUCCESS) {
+        AUDIO_WARNING_LOG("query channel layout support failed :%{public}" PRIu64, channelLayout);
+        return false;
+    }
+    return true;
 }
 } // namespace AudioStandard
 } // namespace OHOS

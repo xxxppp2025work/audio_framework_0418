@@ -24,8 +24,11 @@ namespace AudioStandard {
 namespace HPAE {
 class ProResampler : public Resampler {
 public:
+    // notice: inRate and outRate should be different, otherwise resampler will not process
+    // and will return RESAMPLER_ERR_ALLOC_FAILED in Process()
     ProResampler();
     ProResampler(uint32_t inSampleRate, uint32_t outSampleRate, uint32_t channels, uint32_t quality);
+
     ~ProResampler() override;
     // disable deep copy, enable move semantics to manage memory allocated by C malloc
     ProResampler(const ProResampler &) = delete;
@@ -60,6 +63,7 @@ private:
     uint32_t outSampleRate_;
     uint32_t channels_;
     uint32_t quality_;
+
     uint32_t expectedOutFrameLen_;
     uint32_t expectedInFrameLen_;
     SingleStagePolyphaseResamplerState *state_ = nullptr;

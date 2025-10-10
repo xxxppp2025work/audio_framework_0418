@@ -31,18 +31,22 @@
 #include "dfx_msg_manager.h"
 #include "audio_bundle_manager.h"
 #include "istandard_audio_service.h"
-#include "session_manager_lite.h"
 #include "audio_zone_service.h"
 #include "audio_server_proxy.h"
 #include "standalone_mode_manager.h"
+#include "audio_injector_policy.h"
+#include "window_utils.h"
 
 namespace OHOS {
 namespace AudioStandard {
+constexpr uint32_t BOOTUP_MUSIC_UID = 1003;
 constexpr uint32_t MEDIA_SA_UID = 1013;
 constexpr uint32_t THP_EXTRA_SA_UID = 5000;
 static const int32_t INTERRUPT_SERVICE_TIMEOUT = 10; // 10s
 static sptr<IStandardAudioService> g_adProxy = nullptr;
 const std::string DEFAULT_VOLUME_KEY = "default_volume_key_control";
+constexpr int32_t RETRY_TIME_S = 5;
+constexpr int64_t SLEEP_TIME_S = 1;
 
 static const map<InterruptHint, AudioFocuState> HINT_STATE_MAP = {
     {INTERRUPT_HINT_PAUSE, PAUSE},
@@ -220,6 +224,17 @@ void AudioInterruptService::HandleSessionTimeOutEvent(const int32_t pid)
     }
 }
 
+void AudioInterruptService::WriteCallSessionEvent(int32_t strategyValue)
+{
+    auto uid = IPCSkeleton::GetCallingUid();
+    std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
+        Media::MediaMonitor::ModuleId::AUDIO, Media::MediaMonitor::EventId::HAP_CALL_AUDIO_SESSION,
+        Media::MediaMonitor::EventType::FREQUENCY_AGGREGATION_EVENT);
+    bean->Add("CLIENT_UID", static_cast<int32_t>(uid));
+    bean->Add("SYSTEMHAP_SET_FOCUSSTRATEGY", strategyValue);
+    Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
+}
+
 int32_t AudioInterruptService::ActivateAudioSession(const int32_t zoneId, const int32_t callerPid,
     const AudioSessionStrategy &strategy, const bool isStandalone)
 {
@@ -241,6 +256,7 @@ int32_t AudioInterruptService::ActivateAudioSession(const int32_t zoneId, const 
 
     if (PermissionUtil::VerifySystemPermission()) {
         sessionService_.MarkSystemApp(callerPid);
+        WriteCallSessionEvent(static_cast<int32_t>(strategy.concurrencyMode));
     }
 
     bool updateScene = false;
@@ -257,9 +273,7 @@ int32_t AudioInterruptService::ActivateAudioSession(const int32_t zoneId, const 
         if (result != SUCCESS) {
             AUDIO_INFO_LOG(
                 "Process focus for AudioSession, pid: %{public}d, result: %{public}d, updateScene: %{public}d",
-                callerPid,
-                result,
-                updateScene);
+                callerPid, result, updateScene);
             return result;
         }
     // audio session v1
@@ -881,6 +895,10 @@ int32_t AudioInterruptService::ActivateAudioInterrupt(
             AUDIO_ERR_LOG("ActivateAudioInterrupt timeout");
         }, nullptr, AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
     std::unique_lock<std::mutex> lock(mutex_);
+    AudioInjectorPolicy &audioInjectorPolicy = AudioInjectorPolicy::GetInstance();
+    if (audioInjectorPolicy.IsActivateInterruptStreamId(audioInterrupt.streamId)) {
+        return SUCCESS;
+    }
     bool updateScene = false;
     int32_t ret = ActivateAudioInterruptCoreProcedure(zoneId, audioInterrupt, isUpdatedAudioStrategy, updateScene);
     if (ret != SUCCESS || !updateScene) {
@@ -905,6 +923,12 @@ int32_t AudioInterruptService::ActivateAudioInterruptCoreProcedure(
         return ERR_FOCUS_DENIED;
     }
 
+    if (audioInterrupt.audioFocusType.sourceType == SOURCE_TYPE_VOICE_TRANSCRIPTION) {
+        bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
+        CHECK_AND_RETURN_RET_LOG(hasSystemPermission, ERR_FOCUS_DENIED,
+            "VOICE_TRANSCRIPTION failed: no system permission.");
+    }
+
     return ActivateAudioInterruptInternal(zoneId, audioInterrupt, isUpdatedAudioStrategy, updateScene);
 }
 
@@ -915,6 +939,7 @@ int32_t AudioInterruptService::ActivateAudioInterruptInternal(const int32_t zone
     HandleAppStreamType(zoneId, currAudioInterrupt);
     AudioStreamType streamType = currAudioInterrupt.audioFocusType.streamType;
     uint32_t incomingStreamId = currAudioInterrupt.streamId;
+    userId_ = GetCurrentUserId();
     AUDIO_INFO_LOG("streamId: %{public}u pid: %{public}d streamType: %{public}d zoneId: %{public}d"\
         "usage: %{public}d source: %{public}d",
         incomingStreamId, currAudioInterrupt.pid, streamType, zoneId,
@@ -952,7 +977,7 @@ int32_t AudioInterruptService::ActivateAudioInterruptInternal(const int32_t zone
 void AudioInterruptService::PrintLogsOfFocusStrategyBaseMusic(const AudioInterrupt &audioInterrupt)
 {
     // The log printed by this function is critical, so please do not modify it.
-    std::string bundleName = (AudioBundleManager::GetBundleInfoFromUid(audioInterrupt.uid)).name;
+    std::string bundleName = GetAudioInterruptBundleName(audioInterrupt);
 
     AudioFocusType audioFocusType;
     audioFocusType.streamType = AudioStreamType::STREAM_MUSIC;
@@ -1061,6 +1086,14 @@ int32_t AudioInterruptService::ClearAudioFocusInfoList()
         std::list<std::pair<AudioInterrupt, AudioFocuState>>::iterator it =
             audioInterruptZone->audioFocusInfoList.begin();
         while (it != audioInterruptZone->audioFocusInfoList.end()) {
+            if ((*it).first.streamUsage == STREAM_USAGE_VIDEO_COMMUNICATION ||
+                (*it).first.streamUsage == STREAM_USAGE_VOICE_COMMUNICATION ||
+                (*it).first.audioFocusType.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION) {
+                interruptEvent = {INTERRUPT_TYPE_BEGIN, INTERRUPT_FORCE, INTERRUPT_HINT_PAUSE, 1.0f};
+                CacheFocusAndCallback((*it).first.streamId, interruptEvent, (*it).first);
+            } else {
+                interruptEvent = {INTERRUPT_TYPE_BEGIN, INTERRUPT_FORCE, INTERRUPT_HINT_STOP, 1.0f};
+            }
             if (!isPreemptMode_ &&
                 ((*it).first.streamUsage == STREAM_USAGE_VOICE_MODEM_COMMUNICATION ||
                 (*it).first.streamUsage == STREAM_USAGE_VOICE_RINGTONE)) {
@@ -1074,6 +1107,61 @@ int32_t AudioInterruptService::ClearAudioFocusInfoList()
         }
     }
     return SUCCESS;
+}
+
+void AudioInterruptService::CacheFocusAndCallback(
+    const uint32_t &sessionId,
+    const InterruptEventInternal &interruptEvent,
+    const AudioInterrupt &audioInterrupt)
+{
+    std::lock_guard<std::mutex> lock(cachedFocusMutex_);
+    CachedFocusInfo info;
+    info.userId = userId_;
+    info.sessionId = sessionId;
+    info.interruptEvent = interruptEvent;
+    info.interrupt = audioInterrupt;
+    AUDIO_INFO_LOG("CacheFocusAndCallback : userID = %{public}d, sessionId = %{public}d,"\
+        "interruptEvent = %{public}d streamUsage_ = %{public}d",
+        userId_, sessionId, interruptEvent.hintType, audioInterrupt.streamUsage);
+    cachedFocusMap_[userId_].push_back(info);
+}
+
+void AudioInterruptService::OnUserUnlocked(int32_t userId)
+{
+    std::lock_guard<std::mutex> lock(cachedFocusMutex_);
+    auto it = cachedFocusMap_.find(userId);
+    if (it != cachedFocusMap_.end()) {
+        for (const auto &cachedInfo : it->second) {
+            // resume
+            InterruptEventInternal resumeEvent = {
+                INTERRUPT_TYPE_BEGIN, INTERRUPT_FORCE, INTERRUPT_HINT_RESUME, 1.0f
+            };
+            AUDIO_INFO_LOG("OnUserUnlocked sessionId = %{public}d", cachedInfo.sessionId);
+            SendInterruptEventCallback(resumeEvent, cachedInfo.sessionId, cachedInfo.interrupt);
+        }
+        cachedFocusMap_.erase(userId);
+    }
+}
+
+int32_t AudioInterruptService::GetCurrentUserId()
+{
+    std::vector<int32_t> ids;
+    int32_t currentuserId = -1;
+    ErrCode result;
+    int32_t retry = RETRY_TIME_S;
+    while (retry--) {
+        result = AccountSA::OsAccountManager::QueryActiveOsAccountIds(ids);
+        if (result == ERR_OK && !ids.empty()) {
+            currentuserId = ids[0];
+            AUDIO_DEBUG_LOG("current userId is :%{public}d", currentuserId);
+            break;
+        }
+        sleep(SLEEP_TIME_S);
+    }
+    if (result != ERR_OK || ids.empty()) {
+        AUDIO_WARNING_LOG("current userId is empty");
+    }
+    return currentuserId;
 }
 
 int32_t AudioInterruptService::ActivatePreemptMode()
@@ -1590,8 +1678,8 @@ void AudioInterruptService::ProcessActiveInterrupt(const int32_t zoneId, const A
             ++iterActive;
         }
         uint8_t appstate = GetAppState(currentInterrupt.pid);
-        auto info = AudioBundleManager::GetBundleInfoFromUid(currentInterrupt.uid);
-        dfxBuilder.WriteEffectMsg(appstate, info.name, currentInterrupt, interruptEvent.hintType);
+        std::string bundleName = GetAudioInterruptBundleName(currentInterrupt);
+        dfxBuilder.WriteEffectMsg(appstate, bundleName, currentInterrupt, interruptEvent.hintType);
         SendActiveInterruptEvent(activeStreamId, interruptEvent, incomingInterrupt, currentInterrupt);
     }
 
@@ -1779,7 +1867,7 @@ void AudioInterruptService::UpdateAudioFocusStrategy(const AudioInterrupt &curre
     AudioFocusType incomingAudioFocusType = incomingInterrupt.audioFocusType;
     AudioFocusType existAudioFocusType = currentInterrupt.audioFocusType;
     std::string bundleName = GetAudioInterruptBundleName(incomingInterrupt);
-    std::string currentBundleName = GetCurrentBundleName(static_cast<int32_t>(currentUid));
+    std::string currentBundleName = GetAudioInterruptBundleName(currentInterrupt);
     CHECK_AND_RETURN_LOG(!bundleName.empty(), "bundleName is empty");
     AudioStreamType existStreamType = existAudioFocusType.streamType;
     AudioStreamType incomingStreamType = incomingAudioFocusType.streamType;
@@ -1859,35 +1947,17 @@ bool AudioInterruptService::IsMicSource(SourceType sourceType)
             sourceType == SOURCE_TYPE_VOICE_COMMUNICATION);
 }
 
-bool AudioInterruptService::CheckWindowState(const int32_t pid)
-{
-    auto sceneSessionManager = Rosen::SessionManagerLite::GetInstance().GetSceneSessionManagerLiteProxy();
-    if (sceneSessionManager == nullptr) {
-        AUDIO_INFO_LOG("AudioInterruptService null manager");
-        return false;
-    }
-    std::vector<Rosen::MainWindowState> windowStates;
-    Rosen::WSError ret = sceneSessionManager->GetMainWindowStatesByPid(pid, windowStates);
-    if (ret != Rosen::WSError::WS_OK || windowStates.empty()) {
-        AUDIO_INFO_LOG("AudioInterruptService fail GetWindow");
-        return false;
-    }
-    for (auto &windowState : windowStates) {
-        if (windowState.isVisible_ && (windowState.state_ == (int32_t) Rosen::SessionState::STATE_ACTIVE ||
-            windowState.state_ == (int32_t) Rosen::SessionState::STATE_FOREGROUND)) {
-            AUDIO_INFO_LOG("AudioInterruptService app window front desk");
-            return true;
-        }
-    }
-    return false;
-}
-
 void AudioInterruptService::UpdateWindowFocusStrategy(const int32_t &currentPid, const int32_t &incomingPid,
     const AudioStreamType &existStreamType, const AudioStreamType &incomingStreamType, AudioFocusEntry &focusEntry)
 {
-    if (!CheckWindowState(currentPid) || !CheckWindowState(incomingPid)) {
-        AUDIO_INFO_LOG("currentWindowState: %{public}d incomingWindowState: %{public}d"
-            " Not all front desk audio access", CheckWindowState(currentPid), CheckWindowState(incomingPid));
+    if (currentPid == incomingPid) {
+        return;
+    }
+    bool isCurTargetWindowState = WindowUtils::CheckWindowState(currentPid);
+    bool isIncomingTargetWindowState = WindowUtils::CheckWindowState(incomingPid);
+    if (!isCurTargetWindowState || !isIncomingTargetWindowState) {
+        AUDIO_INFO_LOG("currentWindowState: %{public}d incomingWindowState: %{public}d Not all front desk audio access",
+            isCurTargetWindowState, isIncomingTargetWindowState);
         return;
     }
     if ((existStreamType == STREAM_MUSIC ||
@@ -2346,6 +2416,10 @@ void AudioInterruptService::UpdateAudioSceneFromInterrupt(const AudioScene audio
     if (currentAudioScene != audioScene) {
         HILOG_COMM_INFO("currentScene: %{public}d, targetScene: %{public}d, changeType: %{public}d",
             currentAudioScene, audioScene, changeType);
+        if (handler_ != nullptr && currentAudioScene == AUDIO_SCENE_PHONE_CHAT) {
+            AudioInjectorPolicy &audioInjectorPolicy = AudioInjectorPolicy::GetInstance();
+            audioInjectorPolicy.SendInterruptEventToInjectorStreams(handler_);
+        }
     }
 
     switch (changeType) {
@@ -2931,6 +3005,7 @@ uint8_t AudioInterruptService::GetAppState(int32_t appPid)
 
 void AudioInterruptService::WriteStartDfxMsg(InterruptDfxBuilder &dfxBuilder, const AudioInterrupt &audioInterrupt)
 {
+    CHECK_AND_RETURN_LOG(audioInterrupt.uid != BOOTUP_MUSIC_UID, "The caller is BootAnimation. Don't write dfx msg.");
     CHECK_AND_RETURN_LOG(dfxCollector_ != nullptr, "dfxCollector is null");
     auto& [infoIdx, effectIdx] = dfxCollector_->GetDfxIndexes(audioInterrupt.streamId);
     if (!dfxBuilder.GetResult().interruptEffectVec.empty()) {

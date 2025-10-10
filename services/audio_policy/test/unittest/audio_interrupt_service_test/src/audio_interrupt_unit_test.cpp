@@ -413,6 +413,20 @@ HWTEST_F(AudioInterruptUnitTest, AudioInterruptService_018, TestSize.Level1)
 }
 
 /**
+* @tc.name  : Test WriteCallSessionEvent.
+* @tc.number: WriteCallSessionEventTest
+* @tc.desc  : Test WriteCallSessionEvent.
+*/
+HWTEST_F(AudioInterruptUnitTest, WriteCallSessionEventTest, TestSize.Level1)
+{
+    int32_t value = 1;
+    auto interruptServiceTest = GetTnterruptServiceTest();
+    EXPECT_NO_THROW(
+        interruptServiceTest->WriteCallSessionEvent(value);
+    );
+}
+
+/**
 * @tc.name  : Test AudioInterruptService.
 * @tc.number: AudioInterruptService_019
 * @tc.desc  : Test SendFocusChangeEvent.
@@ -455,14 +469,20 @@ HWTEST_F(AudioInterruptUnitTest, AudioInterruptService_021, TestSize.Level1)
     interruptServiceTest->SetCallbackHandler(GetServerHandlerTest());
     EXPECT_EQ(interruptServiceTest->zonesMap_[0]->audioFocusInfoList.empty(), true);
     interruptServiceTest->ClearAudioFocusInfoListOnAccountsChanged(0);
-    AudioInterrupt a1, a2, a3;
+    AudioInterrupt a1, a2, a3, a4, a5, a6;
     a1.streamUsage = StreamUsage::STREAM_USAGE_VOICE_MODEM_COMMUNICATION;
     a2.streamUsage = StreamUsage::STREAM_USAGE_VOICE_RINGTONE;
     a3.streamUsage = StreamUsage::STREAM_USAGE_UNKNOWN;
+    a4.streamUsage = StreamUsage::STREAM_USAGE_VIDEO_COMMUNICATION;
+    a5.audioFocusType.sourceType = SourceType::SOURCE_TYPE_VOICE_COMMUNICATION;
+    a6.streamUsage = StreamUsage::STREAM_USAGE_VOICE_COMMUNICATION;
     interruptServiceTest->zonesMap_[0]->audioFocusInfoList.push_back({a1, AudioFocuState::ACTIVE});
     interruptServiceTest->zonesMap_[0]->audioFocusInfoList.push_back({a2, AudioFocuState::ACTIVE});
     interruptServiceTest->zonesMap_[0]->audioFocusInfoList.push_back({a3, AudioFocuState::ACTIVE});
-    EXPECT_EQ(interruptServiceTest->zonesMap_[0]->audioFocusInfoList.size(), 3);
+    interruptServiceTest->zonesMap_[0]->audioFocusInfoList.push_back({a4, AudioFocuState::ACTIVE});
+    interruptServiceTest->zonesMap_[0]->audioFocusInfoList.push_back({a5, AudioFocuState::ACTIVE});
+    interruptServiceTest->zonesMap_[0]->audioFocusInfoList.push_back({a6, AudioFocuState::ACTIVE});
+    EXPECT_EQ(interruptServiceTest->zonesMap_[0]->audioFocusInfoList.size(), 6);
     interruptServiceTest->ClearAudioFocusInfoListOnAccountsChanged(0);
     EXPECT_EQ(interruptServiceTest->zonesMap_[0]->audioFocusInfoList.size(), 2);
 }
@@ -836,6 +856,47 @@ HWTEST_F(AudioInterruptUnitTest, AudioInterruptService_040, TestSize.Level1)
 }
 
 /**
+* @tc.name  : Test OnUserUnlocked_.
+* @tc.number: OnUserUnlocked_001
+* @tc.desc  : Test OnUserUnlocked_
+*/
+HWTEST_F(AudioInterruptUnitTest, OnUserUnlocked_001, TestSize.Level1)
+{
+    auto interruptServiceTest = GetTnterruptServiceTest();
+    sptr<AudioPolicyServer> server = nullptr;
+    CachedFocusInfo c1, c2, c3;
+    int32_t userId = 1001;
+    c1.sessionId = 2001;
+    c2.sessionId = 2002;
+    c3.sessionId = 2003;
+    c1.interruptEvent = {INTERRUPT_TYPE_BEGIN, INTERRUPT_FORCE, INTERRUPT_HINT_STOP, 1.0f};
+    c2.interruptEvent = {INTERRUPT_TYPE_BEGIN, INTERRUPT_FORCE, INTERRUPT_HINT_PAUSE, 1.0f};
+    c3.interruptEvent = {INTERRUPT_TYPE_BEGIN, INTERRUPT_FORCE, INTERRUPT_HINT_PAUSE, 1.0f};
+    std::lock_guard<std::mutex> lock(interruptServiceTest->cachedFocusMutex_);
+    interruptServiceTest->cachedFocusMap_[userId].push_back(c1);
+    interruptServiceTest->cachedFocusMap_[userId].push_back(c2);
+    interruptServiceTest->cachedFocusMap_[userId].push_back(c3);
+
+    interruptServiceTest->OnUserUnlocked(userId);
+    EXPECT_EQ(interruptServiceTest->cachedFocusMap_.count(userId), 0);
+}
+
+/**
+* @tc.name  : Test OnUserUnlocked_.
+* @tc.number: OnUserUnlocked_002
+* @tc.desc  : Test OnUserUnlocked_
+*/
+HWTEST_F(AudioInterruptUnitTest, OnUserUnlocked_002, TestSize.Level1)
+{
+    auto interruptServiceTest = GetTnterruptServiceTest();
+    int32_t userId = 1001;
+    std::lock_guard<std::mutex> lock(interruptServiceTest->cachedFocusMutex_);
+    interruptServiceTest->cachedFocusMap_.clear();
+    interruptServiceTest->OnUserUnlocked(userId);
+    EXPECT_EQ(interruptServiceTest->cachedFocusMap_.count(userId), 0);
+}
+
+/**
 * @tc.name  : Test AudioInterruptService.
 * @tc.number: AudioInterruptServiceCanMixForIncomingSession_002
 * @tc.desc  : Test CanMixForIncomingSession. incomingInterrupt.pid is -1
@@ -881,22 +942,14 @@ HWTEST_F(AudioInterruptUnitTest, AudioInterruptServiceCanMixForIncomingSession_0
     auto interruptService = GetTnterruptServiceTest();
     auto server = GetPolicyServerTest();
     interruptService->Init(server);
-    int32_t pid = 1;
     AudioInterrupt incomingInterrupt;
-    incomingInterrupt.pid = pid;
     AudioInterrupt activeInterrupt;
     AudioFocusEntry focusEntry;
     strategyTest.concurrencyMode = AudioConcurrencyMode::MIX_WITH_OTHERS;
-    int32_t ret = interruptService->ActivateAudioSession(0, pid, strategyTest);
+    int32_t ret = interruptService->ActivateAudioSession(0, incomingInterrupt.pid, strategyTest);
     EXPECT_EQ(SUCCESS, ret);
 
     focusEntry.isReject = true;
-    auto session = interruptService->sessionService_.sessionMap_.find(pid);
-    ASSERT_TRUE(session != interruptService->sessionService_.sessionMap_.end());
-    ASSERT_NE(nullptr, session->second);
-    session->second->isSystemApp_ = true;
-    EXPECT_TRUE(interruptService->CanMixForIncomingSession(incomingInterrupt, activeInterrupt, focusEntry));
-    session->second->isSystemApp_ = false;
     EXPECT_FALSE(interruptService->CanMixForIncomingSession(incomingInterrupt, activeInterrupt, focusEntry));
 }
 
@@ -3666,6 +3719,209 @@ HWTEST_F(AudioInterruptUnitTest, AudioInterruptService_121, TestSize.Level1)
     audioInterrupt.bundleName = str;
     audioInterruptService->GetAudioInterruptBundleName(audioInterrupt);
     EXPECT_TRUE(audioInterrupt.bundleName.compare(str)==0);
+}
+
+/**
+* @tc.name  : Test AudioInterruptService
+* @tc.number: AudioInterruptService_129
+* @tc.desc  : Test AudioInterruptService
+*/
+HWTEST_F(AudioInterruptUnitTest, AudioInterruptService_129, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    EXPECT_EQ(audioCoreService, nullptr);
+    auto audioInterruptService = std::make_shared<AudioInterruptService>();
+    ASSERT_NE(audioInterruptService, nullptr);
+    audioInterruptService->Init(GetPolicyServerTest());
+    audioInterruptService->SetCallbackHandler(GetServerHandlerTest());
+
+    int32_t activePid = 101;
+    uint32_t sessionId = 1001;
+    AudioInterrupt activeInterrupt;
+    activeInterrupt.pid = activePid;
+    activeInterrupt.audioFocusType.streamType = STREAM_MUSIC;
+    activeInterrupt.streamId = sessionId;
+ 
+    auto &audioInjectorPolicy = AudioInjectorPolicy::GetInstance();
+    audioInjectorPolicy.AddInjectorStreamId(sessionId);
+    audioInjectorPolicy.DeleteInjectorStreamId(sessionId);
+    audioInjectorPolicy.AddInjectorStreamId(sessionId);
+    int32_t ret = audioInterruptService->ActivateAudioInterrupt(0, activeInterrupt, false);
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioInterruptService->DeactivateAudioInterrupt(0, activeInterrupt);
+    EXPECT_EQ(SUCCESS, ret);
+}
+
+/**
+* @tc.name  : Test AudioInterruptService
+* @tc.number: AudioInterruptService_130
+* @tc.desc  : Test AudioInterruptService
+*/
+HWTEST_F(AudioInterruptUnitTest, AudioInterruptService_130, TestSize.Level1)
+{
+    auto audioInterruptService = std::make_shared<AudioInterruptService>();
+    ASSERT_NE(audioInterruptService, nullptr);
+    audioInterruptService->Init(GetPolicyServerTest());
+    audioInterruptService->SetCallbackHandler(GetServerHandlerTest());
+
+    int32_t activePid = 101;
+    uint32_t sessionId = 1001;
+    AudioInterrupt activeInterrupt;
+    activeInterrupt.pid = activePid;
+    activeInterrupt.audioFocusType.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION;
+    activeInterrupt.streamId = sessionId;
+
+    uint32_t streamSessionId = 1002;
+    AudioInterrupt streamActiveInterrupt;
+    activeInterrupt.pid = activePid;
+    activeInterrupt.audioFocusType.streamType == STREAM_VOICE_COMMUNICATION;
+    activeInterrupt.streamId = streamSessionId;
+
+    auto &audioInjectorPolicy = AudioInjectorPolicy::GetInstance();
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    audioInjectorPolicy.rendererStreamMap_[1003] = streamDesc;
+ 
+    int32_t ret = audioInterruptService->ActivateAudioInterrupt(0, activeInterrupt, false);
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioInterruptService->ActivateAudioInterrupt(0, streamActiveInterrupt, false);
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioInterruptService->DeactivateAudioInterrupt(0, activeInterrupt);
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioInterruptService->DeactivateAudioInterrupt(0, streamActiveInterrupt);
+    EXPECT_EQ(SUCCESS, ret);
+}
+
+/**
+* @tc.name  : Test AudioInterruptService
+* @tc.number: AudioInterruptService_131
+* @tc.desc  : Test AudioInterruptService
+*/
+HWTEST_F(AudioInterruptUnitTest, AudioInterruptService_131, TestSize.Level1)
+{
+    auto audioInterruptService = std::make_shared<AudioInterruptService>();
+    ASSERT_NE(audioInterruptService, nullptr);
+    audioInterruptService->Init(GetPolicyServerTest());
+    audioInterruptService->SetCallbackHandler(GetServerHandlerTest());
+
+    int32_t activePid = 101;
+    uint32_t sessionId = 1001;
+    AudioInterrupt activeInterrupt;
+    activeInterrupt.pid = activePid;
+    activeInterrupt.audioFocusType.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION;
+    activeInterrupt.streamId = sessionId;
+
+    uint32_t streamSessionId = 1002;
+    AudioInterrupt streamActiveInterrupt;
+    activeInterrupt.pid = activePid;
+    activeInterrupt.audioFocusType.streamType == STREAM_VOICE_COMMUNICATION;
+    activeInterrupt.streamId = streamSessionId;
+ 
+    int32_t ret = audioInterruptService->ActivateAudioInterrupt(0, activeInterrupt, false);
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioInterruptService->ActivateAudioInterrupt(0, streamActiveInterrupt, false);
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioInterruptService->DeactivateAudioInterrupt(0, activeInterrupt);
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioInterruptService->DeactivateAudioInterrupt(0, streamActiveInterrupt);
+    EXPECT_EQ(SUCCESS, ret);
+}
+
+/**
+* @tc.name  : Test AudioInterruptService
+* @tc.number: AudioInterruptService_132
+* @tc.desc  : Test AudioInterruptService
+*/
+HWTEST_F(AudioInterruptUnitTest, AudioInterruptService_132, TestSize.Level1)
+{
+    auto audioInterruptService = std::make_shared<AudioInterruptService>();
+    ASSERT_NE(audioInterruptService, nullptr);
+    audioInterruptService->Init(GetPolicyServerTest());
+    audioInterruptService->SetCallbackHandler(GetServerHandlerTest());
+
+    int32_t activePid = 101;
+    uint32_t sessionId = 1001;
+    AudioInterrupt activeInterrupt;
+    activeInterrupt.pid = activePid;
+    activeInterrupt.audioFocusType.streamType == STREAM_MUSIC;
+    activeInterrupt.streamId = sessionId;
+ 
+    int32_t ret = audioInterruptService->ActivateAudioInterrupt(0, activeInterrupt, false);
+    EXPECT_EQ(SUCCESS, ret);
+
+    audioInterruptService->handler_ = nullptr;
+    ret = audioInterruptService->DeactivateAudioInterrupt(0, activeInterrupt);
+    EXPECT_EQ(SUCCESS, ret);
+}
+
+/**
+* @tc.name  : Test AudioInterruptService
+* @tc.number: AudioInterruptService_133
+* @tc.desc  : Test AudioInterruptService
+*/
+HWTEST_F(AudioInterruptUnitTest, AudioInterruptService_133, TestSize.Level1)
+{
+    auto audioInterruptService = std::make_shared<AudioInterruptService>();
+    ASSERT_NE(audioInterruptService, nullptr);
+    audioInterruptService->Init(GetPolicyServerTest());
+    audioInterruptService->SetCallbackHandler(GetServerHandlerTest());
+
+    int32_t activePid = 101;
+    uint32_t sessionId = 1001;
+    AudioInterrupt activeInterrupt;
+    activeInterrupt.pid = activePid;
+    activeInterrupt.audioFocusType.sourceType == SOURCE_TYPE_MIC;
+    activeInterrupt.streamId = sessionId;
+
+    uint32_t streamSessionId = 1002;
+    AudioInterrupt streamActiveInterrupt;
+    activeInterrupt.pid = activePid;
+    activeInterrupt.audioFocusType.streamType == STREAM_VOICE_COMMUNICATION;
+    activeInterrupt.streamId = streamSessionId;
+ 
+    int32_t ret = audioInterruptService->ActivateAudioInterrupt(0, activeInterrupt, false);
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioInterruptService->ActivateAudioInterrupt(0, streamActiveInterrupt, false);
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioInterruptService->DeactivateAudioInterrupt(0, activeInterrupt);
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioInterruptService->DeactivateAudioInterrupt(0, streamActiveInterrupt);
+    EXPECT_EQ(SUCCESS, ret);
+}
+
+/**
+* @tc.name  : Test AudioInterruptService
+* @tc.number: AudioInterruptService_134
+* @tc.desc  : Test AudioInterruptService
+*/
+HWTEST_F(AudioInterruptUnitTest, AudioInterruptService_134, TestSize.Level1)
+{
+    auto audioInterruptService = std::make_shared<AudioInterruptService>();
+    ASSERT_NE(audioInterruptService, nullptr);
+    audioInterruptService->Init(GetPolicyServerTest());
+    audioInterruptService->SetCallbackHandler(GetServerHandlerTest());
+
+    int32_t activePid = 101;
+    uint32_t sessionId = 1001;
+    AudioInterrupt activeInterrupt;
+    activeInterrupt.pid = activePid;
+    activeInterrupt.audioFocusType.sourceType == SOURCE_TYPE_MIC;
+    activeInterrupt.streamId = sessionId;
+
+    int32_t ret = audioInterruptService->ActivateAudioInterrupt(0, activeInterrupt, false);
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioInterruptService->DeactivateAudioInterrupt(0, activeInterrupt);
+    EXPECT_EQ(SUCCESS, ret);
 }
 
 /**

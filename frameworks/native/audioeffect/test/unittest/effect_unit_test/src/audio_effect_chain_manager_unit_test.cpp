@@ -2603,6 +2603,29 @@ HWTEST(AudioEffectChainManagerUnitTest, SetSpatializationEnabledToChains_003, Te
     AudioEffectChainManager::GetInstance()->sceneTypeToEffectChainMap_.insert({"test", nullptr});
     AudioEffectChainManager::GetInstance()->SetSpatializationEnabledToChains();
     EXPECT_TRUE(AudioEffectChainManager::GetInstance()->sceneTypeToEffectChainMap_.begin()->second == nullptr);
+
+    AudioEffectChainManager::GetInstance()->InitAudioEffectChainManager(DEFAULT_EFFECT_CHAINS,
+        DEFAULT_EFFECT_CHAIN_MANAGER_PARAM, DEFAULT_EFFECT_LIBRARY_LIST);
+    std::string sceneType = "SCENE_MOVIE";
+    std::string sceneTypeAndDeviceKey = "SCENE_MOVIE_&_DEVICE_TYPE_SPEAKER";
+    std::shared_ptr<AudioEffectChain> audioEffectChain =
+        AudioEffectChainManager::GetInstance()->CreateAudioEffectChain(sceneType, true);
+
+    AudioEffectChainManager::GetInstance()->sessionIDToEffectInfoMap_.clear();
+    string sessionID1 = "123456";
+    AudioEffectChainManager::GetInstance()->deviceType_ = DeviceType::DEVICE_TYPE_SPEAKER;
+    AudioEffectChainManager::GetInstance()->sceneTypeToEffectChainMap_[sceneTypeAndDeviceKey] = audioEffectChain;
+    AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(sessionID1, DEFAULT_INFO);
+    AudioEffectChainManager::GetInstance()->spatializationEnabled_ = true;
+    AudioEffectChainManager::GetInstance()->btOffloadEnabled_ = false;
+    AudioEffectChainManager::GetInstance()->SetSpatializationEnabledToChains();
+    EXPECT_EQ(AudioEffectChainManager::GetInstance()->spatializationEnabled_,
+        audioEffectChain->spatializationEnabledFading_);
+
+    AudioEffectChainManager::GetInstance()->btOffloadEnabled_ = true;
+    AudioEffectChainManager::GetInstance()->SetSpatializationEnabledToChains();
+    EXPECT_EQ(!AudioEffectChainManager::GetInstance()->spatializationEnabled_,
+        audioEffectChain->spatializationEnabledFading_);
     AudioEffectChainManager::GetInstance()->ResetInfo();
 }
 
@@ -3260,103 +3283,6 @@ HWTEST(AudioEffectChainManagerUnitTest, SendEffectApVolume_003, TestSize.Level1)
 }
 
 /**
-* @tc.name   : Test QueryHdiSupportedChannelInfo API
-* @tc.number : QueryHdiSupportedChannelInfo_001
-* @tc.desc   : Test QueryHdiSupportedChannelInfo interface.
-*/
-HWTEST(AudioEffectChainManagerUnitTest, QueryHdiSupportedChannelInfo_001, TestSize.Level1)
-{
-    uint32_t channels = 0;
-    uint64_t channelLayout = 0;
-    auto ret = AudioEffectChainManager::GetInstance()->QueryHdiSupportedChannelInfo(channels, channelLayout);
-    EXPECT_EQ(ret, SUCCESS);
-    AudioEffectChainManager::GetInstance()->ResetInfo();
-}
-
-/**
-* @tc.name   : Test QueryHdiSupportedChannelInfo API
-* @tc.number : QueryHdiSupportedChannelInfo_002
-* @tc.desc   : Test QueryHdiSupportedChannelInfo interface.
-*/
-HWTEST(AudioEffectChainManagerUnitTest, QueryHdiSupportedChannelInfo_002, TestSize.Level1)
-{
-    uint32_t channels = 0;
-    uint64_t channelLayout = 10;
-    SessionEffectInfo sessionEffectInfo;
-    sessionEffectInfo.channelLayout = 1;
-    std::set<std::string> sceneType = {"123"};
-    AudioEffectChainManager::GetInstance()->sceneTypeToSessionIDMap_.insert({"test", sceneType});
-    AudioEffectChainManager::GetInstance()->sessionIDToEffectInfoMap_.insert({"123", sessionEffectInfo});
-
-    auto ret = AudioEffectChainManager::GetInstance()->QueryHdiSupportedChannelInfo(channels, channelLayout);
-    EXPECT_EQ(ret, ERROR);
-    AudioEffectChainManager::GetInstance()->ResetInfo();
-}
-
-/**
-* @tc.name   : Test QueryHdiSupportedChannelInfo API
-* @tc.number : QueryHdiSupportedChannelInfo_003
-* @tc.desc   : Test QueryHdiSupportedChannelInfo interface.
-*/
-HWTEST(AudioEffectChainManagerUnitTest, QueryHdiSupportedChannelInfo_003, TestSize.Level1)
-{
-    uint32_t channels = 0;
-    uint64_t channelLayout = 10;
-    SessionEffectInfo sessionEffectInfo;
-    sessionEffectInfo.channelLayout = 1;
-    sessionEffectInfo.channels = 5;
-    std::set<std::string> sceneType = {"123"};
-    AudioEffectChainManager::GetInstance()->initializedLogFlag_ = false;
-    AudioEffectChainManager::GetInstance()->sceneTypeToSessionIDMap_.insert({"test", sceneType});
-    AudioEffectChainManager::GetInstance()->sessionIDToEffectInfoMap_.insert({"123", sessionEffectInfo});
-
-    auto ret = AudioEffectChainManager::GetInstance()->QueryHdiSupportedChannelInfo(channels, channelLayout);
-    EXPECT_EQ(ret, ERROR);
-    AudioEffectChainManager::GetInstance()->ResetInfo();
-}
-
-/**
-* @tc.name   : Test QueryHdiSupportedChannelInfo API
-* @tc.number : QueryHdiSupportedChannelInfo_004
-* @tc.desc   : Test QueryHdiSupportedChannelInfo interface.
-*/
-HWTEST(AudioEffectChainManagerUnitTest, QueryHdiSupportedChannelInfo_004, TestSize.Level1)
-{
-    uint32_t channels = 0;
-    uint64_t channelLayout = 10;
-    SessionEffectInfo sessionEffectInfo;
-    sessionEffectInfo.channelLayout = 1;
-    sessionEffectInfo.channels = 20;
-    std::set<std::string> sceneType = {"123"};
-    AudioEffectChainManager::GetInstance()->isInitialized_ = true;
-    AudioEffectChainManager::GetInstance()->sceneTypeToSessionIDMap_.insert({"test", sceneType});
-    AudioEffectChainManager::GetInstance()->sessionIDToEffectInfoMap_.insert({"123", sessionEffectInfo});
-
-    auto ret = AudioEffectChainManager::GetInstance()->QueryHdiSupportedChannelInfo(channels, channelLayout);
-    EXPECT_EQ(ret, SUCCESS);
-    AudioEffectChainManager::GetInstance()->ResetInfo();
-}
-
-/**
-* @tc.name   : Test QueryHdiSupportedChannelInfo API
-* @tc.number : QueryHdiSupportedChannelInfo_005
-* @tc.desc   : Test QueryHdiSupportedChannelInfo interface.
-*/
-HWTEST(AudioEffectChainManagerUnitTest, QueryHdiSupportedChannelInfo_005, TestSize.Level1)
-{
-    uint32_t channels = 0;
-    uint64_t channelLayout = CH_LAYOUT_STEREO;
-    SessionEffectInfo sessionEffectInfo;
-    sessionEffectInfo.channels = 0;
-    std::set<std::string> sceneType = {"123"};
-    AudioEffectChainManager::GetInstance()->sceneTypeToSessionIDMap_.insert({"test", sceneType});
-
-    auto ret = AudioEffectChainManager::GetInstance()->QueryHdiSupportedChannelInfo(channels, channelLayout);
-    EXPECT_EQ(ret, SUCCESS);
-    AudioEffectChainManager::GetInstance()->ResetInfo();
-}
-
-/**
 * @tc.name   : Test SendAudioParamToHDI API
 * @tc.number : SendAudioParamToHDI_001
 * @tc.desc   : Test SendAudioParamToHDI interface.
@@ -3985,6 +3911,81 @@ HWTEST(AudioEffectChainManagerUnitTest, SetAbsVolumeStateToEffect_001, TestSize.
     ret = AudioEffectChainManager::GetInstance()->EffectApAbsVolumeStateUpdate(absVolumeState);
     EXPECT_EQ(ret, SUCCESS);
     AudioEffectChainManager::GetInstance()->ResetInfo();
+}
+
+/**
+* @tc.name   : Test ExistAudioEffectChainArm API
+* @tc.number : ExistAudioEffectChainArm_001
+* @tc.desc   : Test ExistAudioEffectChainArm interface.
+*/
+HWTEST(AudioEffectChainManagerUnitTest, ExistAudioEffectChainArm_001, TestSize.Level1)
+{
+    std::string sceneType = "SCENE_MUSIC";
+    AudioEffectMode effectMode = EFFECT_NONE;
+    auto headTracker = std::make_shared<HeadTracker>();
+    std::shared_ptr<AudioEffectChain> audioEffectChain = std::make_shared<AudioEffectChain>(sceneType, headTracker);
+    ASSERT_TRUE(audioEffectChain != nullptr);
+
+    int32_t ret = AudioEffectChainManager::GetInstance()->ExistAudioEffectChainArm(sceneType, effectMode);
+    EXPECT_EQ(ret, false);
+    AudioEffectChainManager::GetInstance()->ResetInfo();
+}
+
+/**
+* @tc.name   : Test ExistAudioEffectChainArm API
+* @tc.number : ExistAudioEffectChainArm_002
+* @tc.desc   : Test ExistAudioEffectChainArm interface.
+*/
+HWTEST(AudioEffectChainManagerUnitTest, ExistAudioEffectChainArm_002, TestSize.Level1)
+{
+    std::string sceneType = "SCENE_UNKNOWN";
+    AudioEffectMode effectMode = EFFECT_DEFAULT;
+    auto headTracker = std::make_shared<HeadTracker>();
+    std::shared_ptr<AudioEffectChain> audioEffectChain = std::make_shared<AudioEffectChain>(sceneType, headTracker);
+    ASSERT_TRUE(audioEffectChain != nullptr);
+
+    int32_t ret = AudioEffectChainManager::GetInstance()->ExistAudioEffectChainArm(sceneType, effectMode);
+    EXPECT_EQ(ret, false);
+    AudioEffectChainManager::GetInstance()->ResetInfo();
+}
+
+/**
+* @tc.name   : Test ExistAudioEffectChainArm API
+* @tc.number : ExistAudioEffectChainArm_003
+* @tc.desc   : Test ExistAudioEffectChainArm interface.
+*/
+HWTEST(AudioEffectChainManagerUnitTest, ExistAudioEffectChainArm_003, TestSize.Level1)
+{
+    std::string sceneType = "SCENE_MUSIC";
+    AudioEffectMode effectMode = EFFECT_DEFAULT;
+    auto headTracker = std::make_shared<HeadTracker>();
+    std::shared_ptr<AudioEffectChain> audioEffectChain = std::make_shared<AudioEffectChain>(sceneType, headTracker);
+    ASSERT_TRUE(audioEffectChain != nullptr);
+
+    std::string deviceType = AudioEffectChainManager::GetInstance()->GetDeviceTypeName();
+    std::string effectChainKey = sceneType + "_&_EFFECT_DEFAULT_&_" + deviceType;
+    int32_t ret = AudioEffectChainManager::GetInstance()->ExistAudioEffectChainArm(sceneType, effectMode);
+    
+    if (!AudioEffectChainManager::GetInstance()->sceneTypeAndModeToEffectChainNameMap_.count(effectChainKey)) {
+        EXPECT_EQ(ret, false);
+    } else {
+        EXPECT_EQ(ret, true);
+    }
+    AudioEffectChainManager::GetInstance()->ResetInfo();
+}
+
+/**
+* @tc.name   : Test IsChannelLayoutSupportedForDspEffect API
+* @tc.number : IsChannelLayoutSupportedForDspEffect_004
+* @tc.desc   : Test IsChannelLayoutSupportedForDspEffect interface.
+*/
+HWTEST(AudioEffectChainManagerUnitTest, IsChannelLayoutSupportedForDspEffect_001, TestSize.Level1)
+{
+    std::shared_ptr<AudioEffectHdiParam> audioEffectHdiParam = std::make_shared<AudioEffectHdiParam>();
+    AudioEffectChainManager::GetInstance()->audioEffectHdiParam_ = audioEffectHdiParam;
+    AudioEffectChainManager::GetInstance()->InitHdiState();
+    bool ret = AudioEffectChainManager::GetInstance()->IsChannelLayoutSupportedForDspEffect(CH_LAYOUT_6POINT0_FRONT);
+    EXPECT_EQ(ret, false);
 }
 } // namespace AudioStandard
 } // namespace OHOS

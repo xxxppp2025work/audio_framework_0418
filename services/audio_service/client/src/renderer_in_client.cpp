@@ -49,6 +49,7 @@
 #include "audio_spatial_channel_converter.h"
 #include "audio_policy_manager.h"
 #include "audio_spatialization_manager.h"
+#include "audio_utils_c.h"
 #include "policy_handler.h"
 #include "volume_tools.h"
 
@@ -224,10 +225,12 @@ const AudioProcessConfig RendererInClientInner::ConstructConfig()
 int32_t RendererInClientInner::InitSharedBuffer()
 {
     CHECK_AND_RETURN_RET_LOG(ipcStream_ != nullptr, ERR_OPERATION_FAILED, "InitSharedBuffer failed, null ipcStream_.");
-    int32_t ret = ipcStream_->ResolveBufferBaseAndGetServerSpanSize(clientBuffer_, spanSizeInFrame_,
-        engineTotalSizeInFrame_);
+    uint64_t engineSize = 0;
+    int32_t ret = ipcStream_->ResolveBufferBaseAndGetServerSpanSize(clientBuffer_, spanSizeInFrame_, engineSize);
 
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS && clientBuffer_ != nullptr, ret, "ResolveBuffer failed:%{public}d", ret);
+    cacheSizeInFrame_ = engineSize;
+    AUDIO_INFO_LOG("using cache size:%{public}d", cacheSizeInFrame_.load());
 
     uint32_t totalSizeInFrame = 0;
     uint32_t byteSizePerFrame = 0;
@@ -296,6 +299,18 @@ int32_t RendererInClientInner::SetInnerVolume(float volume)
     }
     AUDIO_PRERELEASE_LOGI("volume: %{public}f", volume);
     return SUCCESS;
+}
+
+void RendererInClientInner::SetCacheSize(uint32_t cacheSizeInFrame)
+{
+    if (spanSizeInFrame_ == 0) {
+        AUDIO_ERR_LOG("failed: spanSizeInFrame is invalid");
+        return;
+    }
+    // 20 -> 40, 93 -> 120
+    uint32_t cacheCount = (cacheSizeInFrame + spanSizeInFrame_ - 1) / spanSizeInFrame_ + 1;
+    cacheSizeInFrame_ = cacheCount * spanSizeInFrame_;
+    AUDIO_INFO_LOG("cacheCount:%{public}d cacheSizeInFrame:%{public}d", cacheCount, cacheSizeInFrame_.load());
 }
 
 void RendererInClientInner::InitCallbackBuffer(uint64_t bufferDurationInUs)
@@ -396,6 +411,9 @@ bool RendererInClientInner::CheckBufferNeedWrite()
     int32_t writableInFrame = clientBuffer_->GetWritableDataFrames();
     size_t writableSizeInByte = static_cast<size_t>(writableInFrame) * sizePerFrameInByte_;
 
+    int32_t readableFrames = clientBuffer_->GetReadableDataFrames();
+    AUTO_CTRACE("CheckBufferNeedWrite writeable:%d readable:%d cacheSize:%d", writableInFrame, readableFrames,
+        cacheSizeInFrame_.load());
     if (writableInFrame <= 0) {
         return false;
     }
@@ -404,17 +422,14 @@ bool RendererInClientInner::CheckBufferNeedWrite()
         return false;
     }
 
-    // readable >= engineTotalSizeInFrame_
-    if (static_cast<uint64_t>(writableInFrame) <
-        (static_cast<uint64_t>(totalSizeInFrame) - engineTotalSizeInFrame_)) {
-        return false;
-    }
-
+    // writableSizeInByte >= cbBufferSize_, call write() will not wait.
     if (writableSizeInByte < cbBufferSize_) {
         return false;
     }
 
-    return true;
+    RETURN_RET_IF(readableFrames <= cacheSizeInFrame_, true);
+
+    return false;
 }
 
 bool RendererInClientInner::IsRestoreNeeded()
@@ -435,6 +450,7 @@ bool RendererInClientInner::IsRestoreNeeded()
 
 void RendererInClientInner::WaitForBufferNeedWrite()
 {
+    Trace trace("WaitForBufferNeedWrite");
     int32_t timeout = offloadEnable_ ? OFFLOAD_OPERATION_TIMEOUT_IN_MS : WRITE_CACHE_TIMEOUT_IN_MS;
     FutexCode futexRes = clientBuffer_->WaitFor(
         static_cast<int64_t>(timeout) * AUDIO_US_PER_SECOND,
@@ -607,8 +623,7 @@ int32_t RendererInClientInner::WriteCacheData(uint8_t *buffer, size_t bufferSize
         int32_t timeout = offloadEnable_ ? OFFLOAD_OPERATION_TIMEOUT_IN_MS : WRITE_CACHE_TIMEOUT_IN_MS;
         futexRes = clientBuffer_->WaitFor(static_cast<int64_t>(timeout) * AUDIO_US_PER_SECOND,
             [this] () {
-                return (state_ != RUNNING) ||
-                    (static_cast<uint32_t>(clientBuffer_->GetWritableDataFrames()) > 0);
+                return (state_ != RUNNING) || CheckBufferNeedWrite();
             });
         CHECK_AND_RETURN_RET_LOG(state_ == RUNNING, ERR_ILLEGAL_STATE, "failed with state:%{public}d", state_.load());
         CHECK_AND_RETURN_RET_LOG(futexRes != FUTEX_TIMEOUT, ERROR,
@@ -621,7 +636,7 @@ int32_t RendererInClientInner::WriteCacheData(uint8_t *buffer, size_t bufferSize
             writePos, readPos);
         RingBufferWrapper ringBuffer;
         int32_t ret = clientBuffer_->GetAllWritableBufferFromPosFrame(writePos, ringBuffer);
-        CHECK_AND_RETURN_RET(ret == SUCCESS && (ringBuffer.dataLength > 0), ERROR);
+        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS && (ringBuffer.dataLength > 0), ERROR, "Write failed:%{public}d", ret);
         auto copySize = std::min(remainSize, ringBuffer.dataLength);
         inBuffer.dataLength = copySize;
         ret = ringBuffer.CopyInputBufferValueToCurBuffer(inBuffer);

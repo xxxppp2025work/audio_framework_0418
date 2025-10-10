@@ -30,6 +30,11 @@ constexpr uint32_t FRAME_LEN_20MS = 20;
 constexpr uint32_t MS_PER_SECOND = 1000;
 constexpr uint32_t ADD_SIZE = 100;
 static constexpr uint32_t CUSTOM_SAMPLE_RATE_MULTIPLES = 50;
+constexpr uint32_t MAX_CHANNELS = 16;
+constexpr uint32_t MAX_SAMPLE_RATE = SAMPLE_RATE_384000;
+constexpr uint32_t MIN_SAMPLE_RATE = SAMPLE_RATE_8000;
+constexpr uint32_t MAX_FRAME_LEN = SAMPLE_RATE_384000 * 10; // max frame size, max sample rate, 10s duration
+constexpr uint32_t MAX_QUALITY = 10;
 // for now ProResampler accept input 20ms for other sample rates, 40ms input for 11025hz
 // 100ms input for 10Hz resolution rates that are not multiples of 50, eg. 8010, 8020, 8030, 8040...
 // however 8050, 8100, 8150... are for 20ms
