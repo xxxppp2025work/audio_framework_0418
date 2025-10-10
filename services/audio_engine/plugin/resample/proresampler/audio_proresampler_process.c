@@ -15,6 +15,7 @@
 #ifndef LOG_TAG
 #define LOG_TAG "AudioProResamplerProcess"
 #endif
+
 #include <stdlib.h>
 #include <math.h>
 #include <limits.h>
@@ -36,7 +37,10 @@
  *
  */
 #define MAX_NUM_CHANNEL 16
-
+#define MIN_SAMPLE_RATE 8000
+#define MAX_SAMPLE_RATE 384000
+#define MIN_SUPPORT_SAMPLE_RATE_STEP 10
+#define SPECIAL_SAMPLE_RATE 11025
 
 #ifndef NULL
 #define NULL 0
@@ -92,13 +96,12 @@ static inline int32_t FreeMemoryAndReturnError(void *memory)
 /**
  * @brief A function that helps update resampler state
  *
-*/
-static int32_t UpdateFilterMemory(SingleStagePolyphaseResamplerState* state, uint32_t oldFilterLength);
+ */
+static int32_t UpdateFilterMemory(SingleStagePolyphaseResamplerState *state, uint32_t oldFilterLength);
 struct QualityTable {
     int32_t filterLength;
     float coshParameter;
 };
-
 
 /**
  * @brief This table contains internal parameters corresponding to quality levels.
@@ -107,19 +110,27 @@ struct QualityTable {
  * coshParameter = -8.722e-5 * attenuation^TWO_STEPS + 0.1335 * attenuation - 1.929 (50 < attenuation)
  */
 static const struct QualityTable QUALITY_TABLE[11] = {
-    {  8, 5.767008}, /* Q0 */
-    { 16, 5.767008}, /* Q1 */
-    { 32, 5.767008}, /* Q2 */ /*  ( ~60 dB stop) 6  */
-    { 48, 8.192792}, /* Q3 */ /*  ( ~80 dB stop) 8  */
-    { 64, 8.192792}, /* Q4 */ /*  ( ~80 dB stop) 8  */
-    { 80, 10.5488},  /* Q5 */ /*  (~100 dB stop) 10 */
-    { 96, 10.5488},  /* Q6 */ /*  (~100 dB stop) 10 */
-    {128, 10.5488},  /* Q7 */ /*  (~100 dB stop) 10 */
-    {160, 10.5488},  /* Q8 */ /*  (~100 dB stop) 10 */
-    {192, 10.5488},  /* Q9 */ /*  (~100 dB stop) 10 */
-    {256, 10.5488}, /* Q10 */ /*  (~100 dB stop) 10 */
+    {8, 5.767008},  /* Q0 */
+    {16, 5.767008}, /* Q1 */
+    {32, 5.767008},
+    /* Q2 */ /*  ( ~60 dB stop) 6  */
+    {48, 8.192792},
+    /* Q3 */ /*  ( ~80 dB stop) 8  */
+    {64, 8.192792},
+    /* Q4 */ /*  ( ~80 dB stop) 8  */
+    {80, 10.5488},
+    /* Q5 */ /*  (~100 dB stop) 10 */
+    {96, 10.5488},
+    /* Q6 */ /*  (~100 dB stop) 10 */
+    {128, 10.5488},
+    /* Q7 */ /*  (~100 dB stop) 10 */
+    {160, 10.5488},
+    /* Q8 */ /*  (~100 dB stop) 10 */
+    {192, 10.5488},
+    /* Q9 */ /*  (~100 dB stop) 10 */
+    {256, 10.5488},
+    /* Q10 */ /*  (~100 dB stop) 10 */
 };
-
 
 static double CompHyperbolicCosineWindow(double x, float alpha)
 {
@@ -136,7 +147,6 @@ static double CompHyperbolicCosineWindow(double x, float alpha)
     return w;
 }
 
-
 static float Sinc(float x)
 {
     if (fabs(x) < 1e-6) {
@@ -146,7 +156,7 @@ static float Sinc(float x)
 }
 
 // gain compensation for filter coefficinents, 2025.3.21
-static void GainCompensation(SingleStagePolyphaseResamplerState* state, uint32_t pFactor)
+static void GainCompensation(SingleStagePolyphaseResamplerState *state, uint32_t pFactor)
 {
     CHECK_AND_RETURN_LOG(state != NULL, "state is NULL!");
     if (state->gainCorrection) {
@@ -163,7 +173,7 @@ static void GainCompensation(SingleStagePolyphaseResamplerState* state, uint32_t
     }
 }
 
-static int32_t CalculateFilter(SingleStagePolyphaseResamplerState* state)
+static int32_t CalculateFilter(SingleStagePolyphaseResamplerState *state)
 {
     uint32_t i;
     uint32_t j;
@@ -182,16 +192,20 @@ static int32_t CalculateFilter(SingleStagePolyphaseResamplerState* state)
 
     if (state->filterCoefficientsSize < requiredFilterCoefficientsSize) {
         if (state->filterCoefficients == NULL) {
-            state->filterCoefficients = (float*)malloc(requiredFilterCoefficientsSize * sizeof(float));
-            CHECK_AND_RETURN_RET_LOG(state->filterCoefficients, RESAMPLER_ERR_ALLOC_FAILED,
-                "malloc state->filterCoefficients fail!");
+            state->filterCoefficients = (float *)malloc(requiredFilterCoefficientsSize * sizeof(float));
+            CHECK_AND_RETURN_RET_LOG(
+                state->filterCoefficients, RESAMPLER_ERR_ALLOC_FAILED, "malloc state->filterCoefficients fail!");
         } else {
-            float* filterCoefficients = (float*)malloc(requiredFilterCoefficientsSize * sizeof(float));
+            float *filterCoefficients = (float *)malloc(requiredFilterCoefficientsSize * sizeof(float));
             CHECK_AND_RETURN_RET_LOG(filterCoefficients, RESAMPLER_ERR_ALLOC_FAILED, "malloc filterCoefficients fail!");
-            int32_t ret = memcpy_s(filterCoefficients, requiredFilterCoefficientsSize * sizeof(float),
-                state->filterCoefficients, state->filterCoefficientsSize * sizeof(float));
-            CHECK_AND_RETURN_RET_LOG(ret == RESAMPLER_ERR_SUCCESS, FreeMemoryAndReturnError(filterCoefficients),
-                "memcpy_s filterCoefficients fail with error code %{public}d", ret);
+            int32_t ret = memcpy_s(filterCoefficients,
+                requiredFilterCoefficientsSize * sizeof(float),
+                state->filterCoefficients,
+                state->filterCoefficientsSize * sizeof(float));
+            CHECK_AND_RETURN_RET_LOG(ret == RESAMPLER_ERR_SUCCESS,
+                FreeMemoryAndReturnError(filterCoefficients),
+                "memcpy_s filterCoefficients fail with error code %{public}d",
+                ret);
             free(state->filterCoefficients);
             state->filterCoefficients = filterCoefficients;
         }
@@ -200,8 +214,7 @@ static int32_t CalculateFilter(SingleStagePolyphaseResamplerState* state)
     for (i = 0; i < pFactor; i++) {
         for (j = 0; j < state->filterLength; j++) {
             phi = ((int32_t)j - (int32_t)state->filterLength / TWO_STEPS + 1) - phi0;
-            w = CompHyperbolicCosineWindow(fabs((double)TWO_STEPS * phi / state->filterLength),
-                state->coshParameter);
+            w = CompHyperbolicCosineWindow(fabs((double)TWO_STEPS * phi / state->filterLength), state->coshParameter);
             state->filterCoefficients[i * state->filterLength + j] = w * cutoff * Sinc(cutoff * phi);
         }
         phi0 += 1.0 / pFactor;
@@ -211,8 +224,8 @@ static int32_t CalculateFilter(SingleStagePolyphaseResamplerState* state)
 }
 
 /*====== Filter multiplication function for general cases =====*/
-static void MultiplyFilterMono(SingleStagePolyphaseResamplerState* state, const float* coeffs,
-    const float* inputs, float* outputs, int32_t subfilterNum)
+static void MultiplyFilterMono(SingleStagePolyphaseResamplerState *state, const float *coeffs, const float *inputs,
+    float *outputs, int32_t subfilterNum)
 {
     float sum = 0;
 
@@ -225,8 +238,8 @@ static void MultiplyFilterMono(SingleStagePolyphaseResamplerState* state, const 
     *outputs = sum;
 }
 
-static void MultiplyFilterStereo(SingleStagePolyphaseResamplerState* state, const float* coeffs,
-    const float* inputs, float* outputs, int32_t subfilterNum)
+static void MultiplyFilterStereo(SingleStagePolyphaseResamplerState *state, const float *coeffs, const float *inputs,
+    float *outputs, int32_t subfilterNum)
 {
     float sumL = 0;
     float sumR = 0;
@@ -253,8 +266,8 @@ static void MultiplyFilterStereo(SingleStagePolyphaseResamplerState* state, cons
     *outputs = sumR;
 }
 
-static void MultiplyFilterMultichannel(SingleStagePolyphaseResamplerState* state, const float* coeffs,
-    const float* inputs, float* outputs, int32_t subfilterNum)
+static void MultiplyFilterMultichannel(SingleStagePolyphaseResamplerState *state, const float *coeffs,
+    const float *inputs, float *outputs, int32_t subfilterNum)
 {
     const uint32_t numChannels = state->numChannels;
     uint32_t ch;
@@ -289,21 +302,21 @@ static void MultiplyFilterMultichannel(SingleStagePolyphaseResamplerState* state
 }
 
 /*===== Filter multiplication function for coarse (integral) upsampling =====*/
-static void MultiplyFilterSymmetricOddUpMono(SingleStagePolyphaseResamplerState* state, const float* coeffs,
-    const float* inputs, float* outputs, int32_t subfilterNum)
+static void MultiplyFilterSymmetricOddUpMono(SingleStagePolyphaseResamplerState *state, const float *coeffs,
+    const float *inputs, float *outputs, int32_t subfilterNum)
 {
     *outputs = inputs[state->filterLength / TWO_STEPS - 1];
 }
 
-static void MultiplyFilterSymmetricOddUpStereo(SingleStagePolyphaseResamplerState* state, const float* coeffs,
-    const float* inputs, float* outputs, int32_t subfilterNum)
+static void MultiplyFilterSymmetricOddUpStereo(SingleStagePolyphaseResamplerState *state, const float *coeffs,
+    const float *inputs, float *outputs, int32_t subfilterNum)
 {
     *outputs++ = inputs[state->filterLength - TWO_STEPS];
     *outputs = inputs[state->filterLength - 1];
 }
 
-static void MultiplyFilterSymmetricOddUpMultichannel(SingleStagePolyphaseResamplerState* state, const float* coeffs,
-    const float* inputs, float* outputs, int32_t subfilterNum)
+static void MultiplyFilterSymmetricOddUpMultichannel(SingleStagePolyphaseResamplerState *state, const float *coeffs,
+    const float *inputs, float *outputs, int32_t subfilterNum)
 {
     const uint32_t indCenter = state->filterLength / TWO_STEPS - 1;
     for (uint32_t ch = 0; ch < state->numChannels; ch++) {
@@ -311,8 +324,8 @@ static void MultiplyFilterSymmetricOddUpMultichannel(SingleStagePolyphaseResampl
     }
 }
 
-static void MultiplyFilterSymmetricEvenUpMono(SingleStagePolyphaseResamplerState* state, const float* coeffs,
-    const float* inputs, float* outputs, int32_t subfilterNum)
+static void MultiplyFilterSymmetricEvenUpMono(SingleStagePolyphaseResamplerState *state, const float *coeffs,
+    const float *inputs, float *outputs, int32_t subfilterNum)
 {
     const uint32_t n = state->filterLength;
     float sum = 0;
@@ -326,8 +339,8 @@ static void MultiplyFilterSymmetricEvenUpMono(SingleStagePolyphaseResamplerState
     *outputs = sum;
 }
 
-static void MultiplyFilterSymmetricEvenUpStereo(SingleStagePolyphaseResamplerState* state, const float* coeffs,
-    const float* inputs, float* outputs, int32_t subfilterNum)
+static void MultiplyFilterSymmetricEvenUpStereo(SingleStagePolyphaseResamplerState *state, const float *coeffs,
+    const float *inputs, float *outputs, int32_t subfilterNum)
 {
     const uint32_t n = state->filterLength;
     float sumL = 0;
@@ -352,8 +365,8 @@ static void MultiplyFilterSymmetricEvenUpStereo(SingleStagePolyphaseResamplerSta
     *outputs++ = sumR;
 }
 
-static void MultiplyFilterSymmetricEvenUpMultichannel(SingleStagePolyphaseResamplerState* state, const float* coeffs,
-    const float* inputs, float* outputs, int32_t subfilterNum)
+static void MultiplyFilterSymmetricEvenUpMultichannel(SingleStagePolyphaseResamplerState *state, const float *coeffs,
+    const float *inputs, float *outputs, int32_t subfilterNum)
 {
     const uint32_t n = state->filterLength;
     const uint32_t numChannels = state->numChannels;
@@ -376,8 +389,8 @@ static void MultiplyFilterSymmetricEvenUpMultichannel(SingleStagePolyphaseResamp
     }
 }
 
-static void MultiplyFilterSymmetricOddDownMono(SingleStagePolyphaseResamplerState* state, const float* coeffs,
-    const float* inputs, float* outputs, int32_t subfilterNum)
+static void MultiplyFilterSymmetricOddDownMono(SingleStagePolyphaseResamplerState *state, const float *coeffs,
+    const float *inputs, float *outputs, int32_t subfilterNum)
 {
     const uint32_t n = state->filterLength;
     const uint32_t indCenter = n / TWO_STEPS - 1;
@@ -406,8 +419,8 @@ static void MultiplyFilterSymmetricOddDownMono(SingleStagePolyphaseResamplerStat
     *outputs = sum;
 }
 
-static void MultiplyFilterSymmetricOddDownStereo(SingleStagePolyphaseResamplerState* state, const float* coeffs,
-    const float* inputs, float* outputs, int32_t subfilterNum)
+static void MultiplyFilterSymmetricOddDownStereo(SingleStagePolyphaseResamplerState *state, const float *coeffs,
+    const float *inputs, float *outputs, int32_t subfilterNum)
 {
     const uint32_t n = state->filterLength;
     const uint32_t indCenter = n / TWO_STEPS - 1;
@@ -446,8 +459,8 @@ static void MultiplyFilterSymmetricOddDownStereo(SingleStagePolyphaseResamplerSt
     *outputs = sumR;
 }
 
-static void MultiplyFilterSymmetricOddDownMultichannel(SingleStagePolyphaseResamplerState* state, const float* coeffs,
-    const float* inputs, float* outputs, int32_t subfilterNum)
+static void MultiplyFilterSymmetricOddDownMultichannel(SingleStagePolyphaseResamplerState *state, const float *coeffs,
+    const float *inputs, float *outputs, int32_t subfilterNum)
 {
     const uint32_t n = state->filterLength;
     const uint32_t numChannels = state->numChannels;
@@ -491,9 +504,8 @@ static void MultiplyFilterSymmetricOddDownMultichannel(SingleStagePolyphaseResam
     }
 }
 
-
-static void MultiplyFilterSymmetricEvenDownMono(SingleStagePolyphaseResamplerState* state, const float* coeffs,
-    const float* inputs, float* outputs, int32_t subfilterNum)
+static void MultiplyFilterSymmetricEvenDownMono(SingleStagePolyphaseResamplerState *state, const float *coeffs,
+    const float *inputs, float *outputs, int32_t subfilterNum)
 {
     const uint32_t n = state->filterLength;
     const uint32_t decimateFactor = state->decimateFactor;
@@ -529,8 +541,8 @@ static void MultiplyFilterSymmetricEvenDownMono(SingleStagePolyphaseResamplerSta
     *outputs = sum;
 }
 
-static void MultiplyFilterSymmetricEvenDownStereo(SingleStagePolyphaseResamplerState* state, const float* coeffs,
-    const float* inputs, float* outputs, int32_t subfilterNum)
+static void MultiplyFilterSymmetricEvenDownStereo(SingleStagePolyphaseResamplerState *state, const float *coeffs,
+    const float *inputs, float *outputs, int32_t subfilterNum)
 {
     const uint32_t n = state->filterLength;
     const uint32_t decimateFactor = state->decimateFactor;
@@ -571,9 +583,8 @@ static void MultiplyFilterSymmetricEvenDownStereo(SingleStagePolyphaseResamplerS
     *outputs++ = sumR;
 }
 
-
-static void MultiplyFilterSymmetricEvenDownMultichannel(SingleStagePolyphaseResamplerState* state, const float* coeffs,
-    const float* inputs, float* outputs, int32_t subfilterNum)
+static void MultiplyFilterSymmetricEvenDownMultichannel(SingleStagePolyphaseResamplerState *state, const float *coeffs,
+    const float *inputs, float *outputs, int32_t subfilterNum)
 {
     const uint32_t n = state->filterLength;
     const uint32_t numChannels = state->numChannels;
@@ -622,8 +633,8 @@ static void MultiplyFilterSymmetricEvenDownMultichannel(SingleStagePolyphaseResa
     }
 }
 
-static void MultiplyFilterDownMono(SingleStagePolyphaseResamplerState *state, const float *coeffs,
-    const float *inputs, float *outputs, int32_t subfilterNum)
+static void MultiplyFilterDownMono(SingleStagePolyphaseResamplerState *state, const float *coeffs, const float *inputs,
+    float *outputs, int32_t subfilterNum)
 {
     const uint32_t n = state->filterLength;
     const uint32_t indCenter = n / TWO_STEPS - 1;
@@ -639,7 +650,7 @@ static void MultiplyFilterDownMono(SingleStagePolyphaseResamplerState *state, co
 
     for (j = 0; j < n; j++) {
         h = *coeffs++;
-        if (counts == 0) { // Skip zero coefficients
+        if (counts == 0) {  // Skip zero coefficients
             counts = decimateFactor - 1;
             inputs++;
             continue;
@@ -650,8 +661,8 @@ static void MultiplyFilterDownMono(SingleStagePolyphaseResamplerState *state, co
     *outputs = sum;
 }
 
-static void MultiplyFilterDownStereo(SingleStagePolyphaseResamplerState* state, const float* coeffs,
-    const float* inputs, float* outputs, int32_t subfilterNum)
+static void MultiplyFilterDownStereo(SingleStagePolyphaseResamplerState *state, const float *coeffs,
+    const float *inputs, float *outputs, int32_t subfilterNum)
 {
     const uint32_t n = state->filterLength;
     const uint32_t indCenter = n / TWO_STEPS - 1;
@@ -668,7 +679,7 @@ static void MultiplyFilterDownStereo(SingleStagePolyphaseResamplerState* state, 
 
     for (j = 0; j < n; j++) {
         h = *coeffs++;
-        if (counts == 0) { // Skip zero coefficients
+        if (counts == 0) {  // Skip zero coefficients
             counts = decimateFactor - 1;
             inputs += STEREO;
             continue;
@@ -703,7 +714,7 @@ static void MultiplyFilterDownMultichannel(SingleStagePolyphaseResamplerState *s
     }
     for (j = 0; j < n; j++) {
         h = *coeffs++;
-        if (counts == 0) { // Skip zero coefficients
+        if (counts == 0) {  // Skip zero coefficients
             counts = decimateFactor - 1;
             inputs += numChannels;
             continue;
@@ -718,30 +729,26 @@ static void MultiplyFilterDownMultichannel(SingleStagePolyphaseResamplerState *s
     }
 }
 
-
 /*===== Function pointers of filter multiplication functions =====*/
 static MultiplyFilterFun multiplyFilterFunTable[] = {
-    [THREE_STEPS * MULTIPLY_FILTER_FUN_SYMMETRIC_ODD_UP]          = MultiplyFilterSymmetricOddUpMono,
-    [THREE_STEPS * MULTIPLY_FILTER_FUN_SYMMETRIC_ODD_UP + 1]      = MultiplyFilterSymmetricOddUpStereo,
+    [THREE_STEPS * MULTIPLY_FILTER_FUN_SYMMETRIC_ODD_UP] = MultiplyFilterSymmetricOddUpMono,
+    [THREE_STEPS * MULTIPLY_FILTER_FUN_SYMMETRIC_ODD_UP + 1] = MultiplyFilterSymmetricOddUpStereo,
     [THREE_STEPS * MULTIPLY_FILTER_FUN_SYMMETRIC_ODD_UP + TWO_STEPS] = MultiplyFilterSymmetricOddUpMultichannel,
-    [THREE_STEPS * MULTIPLY_FILTER_FUN_SYMMETRIC_EVEN_UP]         = MultiplyFilterSymmetricEvenUpMono,
-    [THREE_STEPS * MULTIPLY_FILTER_FUN_SYMMETRIC_EVEN_UP + 1]     = MultiplyFilterSymmetricEvenUpStereo,
+    [THREE_STEPS * MULTIPLY_FILTER_FUN_SYMMETRIC_EVEN_UP] = MultiplyFilterSymmetricEvenUpMono,
+    [THREE_STEPS * MULTIPLY_FILTER_FUN_SYMMETRIC_EVEN_UP + 1] = MultiplyFilterSymmetricEvenUpStereo,
     [THREE_STEPS * MULTIPLY_FILTER_FUN_SYMMETRIC_EVEN_UP + TWO_STEPS] = MultiplyFilterSymmetricEvenUpMultichannel,
-    [THREE_STEPS * MULTIPLY_FILTER_FUN_UP]                        = MultiplyFilterMono,
-    [THREE_STEPS * MULTIPLY_FILTER_FUN_UP + 1]                    = MultiplyFilterStereo,
-    [THREE_STEPS * MULTIPLY_FILTER_FUN_UP + TWO_STEPS]            = MultiplyFilterMultichannel,
-    [THREE_STEPS * MULTIPLY_FILTER_FUN_SYMMETRIC_ODD_DOWN]        = MultiplyFilterSymmetricOddDownMono,
-    [THREE_STEPS * MULTIPLY_FILTER_FUN_SYMMETRIC_ODD_DOWN + 1]    = MultiplyFilterSymmetricOddDownStereo,
-    [THREE_STEPS * MULTIPLY_FILTER_FUN_SYMMETRIC_ODD_DOWN + TWO_STEPS] =
-        MultiplyFilterSymmetricOddDownMultichannel,
-    [THREE_STEPS * MULTIPLY_FILTER_FUN_SYMMETRIC_EVEN_DOWN]       = MultiplyFilterSymmetricEvenDownMono,
-    [THREE_STEPS * MULTIPLY_FILTER_FUN_SYMMETRIC_EVEN_DOWN + 1]   = MultiplyFilterSymmetricEvenDownStereo,
-    [THREE_STEPS * MULTIPLY_FILTER_FUN_SYMMETRIC_EVEN_DOWN + TWO_STEPS] =
-        MultiplyFilterSymmetricEvenDownMultichannel,
-    [THREE_STEPS * MULTIPLY_FILTER_FUN_DOWN]                      = MultiplyFilterDownMono,
-    [THREE_STEPS * MULTIPLY_FILTER_FUN_DOWN + 1]                  = MultiplyFilterDownStereo,
-    [THREE_STEPS * MULTIPLY_FILTER_FUN_DOWN + TWO_STEPS]          = MultiplyFilterDownMultichannel
-};
+    [THREE_STEPS * MULTIPLY_FILTER_FUN_UP] = MultiplyFilterMono,
+    [THREE_STEPS * MULTIPLY_FILTER_FUN_UP + 1] = MultiplyFilterStereo,
+    [THREE_STEPS * MULTIPLY_FILTER_FUN_UP + TWO_STEPS] = MultiplyFilterMultichannel,
+    [THREE_STEPS * MULTIPLY_FILTER_FUN_SYMMETRIC_ODD_DOWN] = MultiplyFilterSymmetricOddDownMono,
+    [THREE_STEPS * MULTIPLY_FILTER_FUN_SYMMETRIC_ODD_DOWN + 1] = MultiplyFilterSymmetricOddDownStereo,
+    [THREE_STEPS * MULTIPLY_FILTER_FUN_SYMMETRIC_ODD_DOWN + TWO_STEPS] = MultiplyFilterSymmetricOddDownMultichannel,
+    [THREE_STEPS * MULTIPLY_FILTER_FUN_SYMMETRIC_EVEN_DOWN] = MultiplyFilterSymmetricEvenDownMono,
+    [THREE_STEPS * MULTIPLY_FILTER_FUN_SYMMETRIC_EVEN_DOWN + 1] = MultiplyFilterSymmetricEvenDownStereo,
+    [THREE_STEPS * MULTIPLY_FILTER_FUN_SYMMETRIC_EVEN_DOWN + TWO_STEPS] = MultiplyFilterSymmetricEvenDownMultichannel,
+    [THREE_STEPS * MULTIPLY_FILTER_FUN_DOWN] = MultiplyFilterDownMono,
+    [THREE_STEPS * MULTIPLY_FILTER_FUN_DOWN + 1] = MultiplyFilterDownStereo,
+    [THREE_STEPS * MULTIPLY_FILTER_FUN_DOWN + TWO_STEPS] = MultiplyFilterDownMultichannel};
 
 static int32_t PolyphaseResamplerMono(SingleStagePolyphaseResamplerState *state, const float *in, uint32_t *inputLength,
     float *out, uint32_t *outputLength)
@@ -751,7 +758,7 @@ static int32_t PolyphaseResamplerMono(SingleStagePolyphaseResamplerState *state,
     uint32_t inputIndex = state->inputIndex;
     uint32_t subfilterNum = state->subfilterNum;
     uint32_t indexPhase = 0;
-    const float* filterCoefficients = state->filterCoefficients;
+    const float *filterCoefficients = state->filterCoefficients;
     const uint32_t quoSamplerateRatio = state->quoSamplerateRatio;
     const uint32_t remSamplerateRatio = state->remSamplerateRatio;
     const uint32_t decimateFactor = state->decimateFactor;
@@ -761,8 +768,8 @@ static int32_t PolyphaseResamplerMono(SingleStagePolyphaseResamplerState *state,
     float scalerPhase = (float)(polyphaseFactor - 1) / (float)interpolateFactor;
 
     if (inputIndex < (uint32_t)(*inputLength)) {
-        outSample = CompareMin((*outputLength), ((interpolateFactor * ((*inputLength) - inputIndex) -
-            subfilterNum) - 1) / decimateFactor + 1);
+        outSample = CompareMin((*outputLength),
+            ((interpolateFactor * ((*inputLength) - inputIndex) - subfilterNum) - 1) / decimateFactor + 1);
     }
 
     for (i = 0; i < outSample; i++) {
@@ -771,8 +778,8 @@ static int32_t PolyphaseResamplerMono(SingleStagePolyphaseResamplerState *state,
         } else {
             indexPhase = subfilterNum;
         }
-        const float* coeffs = &filterCoefficients[indexPhase * n];
-        const float* inputs = &in[inputIndex * MONO];
+        const float *coeffs = &filterCoefficients[indexPhase * n];
+        const float *inputs = &in[inputIndex * MONO];
         MultiplyFilterMono(state, coeffs, inputs, out, subfilterNum);
         out++;
 
@@ -789,15 +796,15 @@ static int32_t PolyphaseResamplerMono(SingleStagePolyphaseResamplerState *state,
     return outSample;
 }
 
-static int32_t PolyphaseResamplerStereo(SingleStagePolyphaseResamplerState* state, const float* in,
-    uint32_t* inputLength, float* out, uint32_t* outputLength)
+static int32_t PolyphaseResamplerStereo(SingleStagePolyphaseResamplerState *state, const float *in,
+    uint32_t *inputLength, float *out, uint32_t *outputLength)
 {
     const uint32_t n = state->filterLength;
     uint32_t outSample = 0;
     uint32_t inputIndex = state->inputIndex;
     uint32_t subfilterNum = state->subfilterNum;
     uint32_t indexPhase = 0;
-    const float* filterCoefficients = state->filterCoefficients;
+    const float *filterCoefficients = state->filterCoefficients;
     const uint32_t quoSamplerateRatio = state->quoSamplerateRatio;
     const uint32_t remSamplerateRatio = state->remSamplerateRatio;
     const uint32_t decimateFactor = state->decimateFactor;
@@ -806,9 +813,9 @@ static int32_t PolyphaseResamplerStereo(SingleStagePolyphaseResamplerState* stat
     uint32_t i;
 
     float scalerPhase = (float)(polyphaseFactor - 1) / (float)interpolateFactor;
-    if (inputIndex < (uint32_t) (*inputLength)) {
-        outSample = CompareMin((*outputLength), ((interpolateFactor * ((*inputLength) - inputIndex) -
-            subfilterNum) - 1) / decimateFactor + 1);
+    if (inputIndex < (uint32_t)(*inputLength)) {
+        outSample = CompareMin((*outputLength),
+            ((interpolateFactor * ((*inputLength) - inputIndex) - subfilterNum) - 1) / decimateFactor + 1);
     }
     for (i = 0; i < outSample; i++) {
         if (state->gainCorrection) {
@@ -816,8 +823,8 @@ static int32_t PolyphaseResamplerStereo(SingleStagePolyphaseResamplerState* stat
         } else {
             indexPhase = subfilterNum;
         }
-        const float* coeffs = &filterCoefficients[indexPhase * n];
-        const float* inputs = &in[inputIndex * STEREO];
+        const float *coeffs = &filterCoefficients[indexPhase * n];
+        const float *inputs = &in[inputIndex * STEREO];
         MultiplyFilterStereo(state, coeffs, inputs, out, subfilterNum);
         out += STEREO;
 
@@ -834,15 +841,15 @@ static int32_t PolyphaseResamplerStereo(SingleStagePolyphaseResamplerState* stat
     return outSample;
 }
 
-static int32_t PolyphaseResamplerMultichannel(SingleStagePolyphaseResamplerState* state, const float* in,
-    uint32_t* inputLength, float* out, uint32_t* outputLength)
+static int32_t PolyphaseResamplerMultichannel(SingleStagePolyphaseResamplerState *state, const float *in,
+    uint32_t *inputLength, float *out, uint32_t *outputLength)
 {
     const uint32_t n = state->filterLength;
     uint32_t outSample = 0;
     uint32_t inputIndex = state->inputIndex;
     uint32_t subfilterNum = state->subfilterNum;
     uint32_t indexPhase = 0;
-    const float* filterCoefficients = state->filterCoefficients;
+    const float *filterCoefficients = state->filterCoefficients;
     const uint32_t quoSamplerateRatio = state->quoSamplerateRatio;
     const uint32_t remSamplerateRatio = state->remSamplerateRatio;
     const uint32_t decimateFactor = state->decimateFactor;
@@ -852,19 +859,19 @@ static int32_t PolyphaseResamplerMultichannel(SingleStagePolyphaseResamplerState
     uint32_t i;
 
     if (inputIndex < (uint32_t)(*inputLength)) {
-        outSample = CompareMin((*outputLength), ((interpolateFactor *
-            ((*inputLength) - inputIndex) - subfilterNum) - 1) / decimateFactor + 1);
+        outSample = CompareMin((*outputLength),
+            ((interpolateFactor * ((*inputLength) - inputIndex) - subfilterNum) - 1) / decimateFactor + 1);
     }
 
     for (i = 0; i < outSample; i++) {
-    float scalerPhase = (float)(polyphaseFactor - 1) / (float)interpolateFactor;
+        float scalerPhase = (float)(polyphaseFactor - 1) / (float)interpolateFactor;
         if (state->gainCorrection) {
             indexPhase = (int)(subfilterNum * scalerPhase);
         } else {
             indexPhase = subfilterNum;
         }
-        const float* coeffs = &filterCoefficients[indexPhase * n];
-        const float* inputs = &in[inputIndex * numChannels];
+        const float *coeffs = &filterCoefficients[indexPhase * n];
+        const float *inputs = &in[inputIndex * numChannels];
         MultiplyFilterMultichannel(state, coeffs, inputs, out, subfilterNum);
         out += numChannels;
 
@@ -881,14 +888,14 @@ static int32_t PolyphaseResamplerMultichannel(SingleStagePolyphaseResamplerState
     return outSample;
 }
 
-static int32_t PolyphaseDownsamplerHalfbandMono(SingleStagePolyphaseResamplerState* state, const float* in,
-    uint32_t* inputLength, float* out, uint32_t* outputLength)
+static int32_t PolyphaseDownsamplerHalfbandMono(SingleStagePolyphaseResamplerState *state, const float *in,
+    uint32_t *inputLength, float *out, uint32_t *outputLength)
 {
     const uint32_t n = state->filterLength;
     const uint32_t indCenter = n / TWO_STEPS - 1;
     uint32_t outSample = 0;
     uint32_t inputIndex = state->inputIndex;
-    const float* filterCoefficients = state->filterCoefficients;
+    const float *filterCoefficients = state->filterCoefficients;
     float hCenter = filterCoefficients[indCenter];
     uint32_t i;
     uint32_t j;
@@ -917,14 +924,14 @@ static int32_t PolyphaseDownsamplerHalfbandMono(SingleStagePolyphaseResamplerSta
     return outSample;
 }
 
-static int32_t PolyphaseDownsamplerHalfbandStereo(SingleStagePolyphaseResamplerState* state, const float* in,
-    uint32_t* inputLength, float* out, uint32_t* outputLength)
+static int32_t PolyphaseDownsamplerHalfbandStereo(SingleStagePolyphaseResamplerState *state, const float *in,
+    uint32_t *inputLength, float *out, uint32_t *outputLength)
 {
     const uint32_t n = state->filterLength;
     const uint32_t indCenter = n / TWO_STEPS - 1;
     uint32_t outSample = 0;
     uint32_t inputIndex = state->inputIndex;
-    const float* filterCoefficients = state->filterCoefficients;
+    const float *filterCoefficients = state->filterCoefficients;
     float hCenter = filterCoefficients[indCenter];
     uint32_t i;
     uint32_t j;
@@ -937,8 +944,8 @@ static int32_t PolyphaseDownsamplerHalfbandStereo(SingleStagePolyphaseResamplerS
     }
 
     for (i = 0; i < outSample; i++) {
-        const float* coeffs = &filterCoefficients[0];
-        const float* inputs = &in[inputIndex * STEREO];
+        const float *coeffs = &filterCoefficients[0];
+        const float *inputs = &in[inputIndex * STEREO];
 
         // center
         sumL = hCenter * inputs[n - TWO_STEPS];
@@ -959,14 +966,14 @@ static int32_t PolyphaseDownsamplerHalfbandStereo(SingleStagePolyphaseResamplerS
     return outSample;
 }
 
-static int32_t PolyphaseDownsamplerHalfbandMultichannel(SingleStagePolyphaseResamplerState* state, const float* in,
-    uint32_t* inputLength, float* out, uint32_t* outputLength)
+static int32_t PolyphaseDownsamplerHalfbandMultichannel(SingleStagePolyphaseResamplerState *state, const float *in,
+    uint32_t *inputLength, float *out, uint32_t *outputLength)
 {
     const uint32_t n = state->filterLength;
     const uint32_t indCenter = n / TWO_STEPS - 1;
     uint32_t outSample = 0;
     uint32_t inputIndex = state->inputIndex;
-    const float* filterCoefficients = state->filterCoefficients;
+    const float *filterCoefficients = state->filterCoefficients;
     float hCenter = filterCoefficients[indCenter];
     uint32_t i;
     uint32_t j;
@@ -980,8 +987,8 @@ static int32_t PolyphaseDownsamplerHalfbandMultichannel(SingleStagePolyphaseResa
     }
 
     for (i = 0; i < outSample; i++) {
-        const float* coeffs = &filterCoefficients[0];
-        const float* inputs = &in[inputIndex * numChannels];
+        const float *coeffs = &filterCoefficients[0];
+        const float *inputs = &in[inputIndex * numChannels];
 
         // center
         for (ch = 0; ch < numChannels; ch++) {
@@ -1005,14 +1012,14 @@ static int32_t PolyphaseDownsamplerHalfbandMultichannel(SingleStagePolyphaseResa
     return outSample;
 }
 
-static int32_t PolyphaseDownsamplerThirdbandMono(SingleStagePolyphaseResamplerState* state, const float* in,
-    uint32_t* inputLength, float* out, uint32_t* outputLength)
+static int32_t PolyphaseDownsamplerThirdbandMono(SingleStagePolyphaseResamplerState *state, const float *in,
+    uint32_t *inputLength, float *out, uint32_t *outputLength)
 {
     const uint32_t n = state->filterLength;
     const uint32_t indCenter = n / TWO_STEPS - 1;
     uint32_t outSample = 0;
     uint32_t inputIndex = state->inputIndex;
-    const float* filterCoefficients = state->filterCoefficients;
+    const float *filterCoefficients = state->filterCoefficients;
     uint32_t i;
     uint32_t j;
     float sum;
@@ -1024,8 +1031,8 @@ static int32_t PolyphaseDownsamplerThirdbandMono(SingleStagePolyphaseResamplerSt
     }
 
     for (i = 0; i < outSample; i++) {
-        const float* coeffs = &filterCoefficients[0];
-        const float* inputs = &in[inputIndex];
+        const float *coeffs = &filterCoefficients[0];
+        const float *inputs = &in[inputIndex];
 
         // center
         sum = hCenter * inputs[indCenter];
@@ -1047,14 +1054,14 @@ static int32_t PolyphaseDownsamplerThirdbandMono(SingleStagePolyphaseResamplerSt
     return outSample;
 }
 
-static int32_t PolyphaseDownsamplerThirdbandStereo(SingleStagePolyphaseResamplerState* state, const float* in,
-    uint32_t* inputLength, float* out, uint32_t* outputLength)
+static int32_t PolyphaseDownsamplerThirdbandStereo(SingleStagePolyphaseResamplerState *state, const float *in,
+    uint32_t *inputLength, float *out, uint32_t *outputLength)
 {
     const uint32_t n = state->filterLength;
     const uint32_t indCenter = n / TWO_STEPS - 1;
     uint32_t outSample = 0;
     uint32_t inputIndex = state->inputIndex;
-    const float* filterCoefficients = state->filterCoefficients;
+    const float *filterCoefficients = state->filterCoefficients;
     uint32_t i;
     uint32_t j;
     float sumL;
@@ -1069,8 +1076,8 @@ static int32_t PolyphaseDownsamplerThirdbandStereo(SingleStagePolyphaseResampler
     }
 
     for (i = 0; i < outSample; i++) {
-        const float* coeffs = &filterCoefficients[0];
-        const float* inputs = &in[inputIndex * STEREO];
+        const float *coeffs = &filterCoefficients[0];
+        const float *inputs = &in[inputIndex * STEREO];
 
         // center
         sumL = hCenter * inputs[n - TWO_STEPS];
@@ -1101,14 +1108,14 @@ static int32_t PolyphaseDownsamplerThirdbandStereo(SingleStagePolyphaseResampler
     return outSample;
 }
 
-static int32_t PolyphaseDownsamplerThirdbandMultichannel(SingleStagePolyphaseResamplerState* state, const float* in,
-    uint32_t* inputLength, float* out, uint32_t* outputLength)
+static int32_t PolyphaseDownsamplerThirdbandMultichannel(SingleStagePolyphaseResamplerState *state, const float *in,
+    uint32_t *inputLength, float *out, uint32_t *outputLength)
 {
     const uint32_t n = state->filterLength;
     const uint32_t indCenter = n / TWO_STEPS - 1;
     uint32_t outSample = 0;
     uint32_t inputIndex = state->inputIndex;
-    const float* filterCoefficients = state->filterCoefficients;
+    const float *filterCoefficients = state->filterCoefficients;
     uint32_t i;
     uint32_t j;
     uint32_t ch;
@@ -1124,8 +1131,8 @@ static int32_t PolyphaseDownsamplerThirdbandMultichannel(SingleStagePolyphaseRes
     }
 
     for (i = 0; i < outSample; i++) {
-        const float* coeffs = &filterCoefficients[0];
-        const float* inputs = &in[inputIndex * numChannels];
+        const float *coeffs = &filterCoefficients[0];
+        const float *inputs = &in[inputIndex * numChannels];
 
         // center
         for (ch = 0; ch < numChannels; ch++) {
@@ -1145,8 +1152,8 @@ static int32_t PolyphaseDownsamplerThirdbandMultichannel(SingleStagePolyphaseRes
             h2 = *coeffs++;
             for (ch = 0; ch < numChannels; ch++) {
                 sum[ch] += h1 * (inputs[j * numChannels + ch] + inputs[(n - j - TWO_STEPS) * numChannels + ch]);
-                sum[ch] += h2 * (inputs[(j + 1) * numChannels + ch] + inputs[(n - (j + 1) - TWO_STEPS) *
-                    numChannels + ch]);
+                sum[ch] +=
+                    h2 * (inputs[(j + 1) * numChannels + ch] + inputs[(n - (j + 1) - TWO_STEPS) * numChannels + ch]);
             }
             coeffs++;
         }
@@ -1160,14 +1167,14 @@ static int32_t PolyphaseDownsamplerThirdbandMultichannel(SingleStagePolyphaseRes
     return outSample;
 }
 
-static int32_t PolyphaseResamplerCoarse(SingleStagePolyphaseResamplerState* state, const float* in,
-    uint32_t* inputLength, float* out, uint32_t* outputLength)
+static int32_t PolyphaseResamplerCoarse(SingleStagePolyphaseResamplerState *state, const float *in,
+    uint32_t *inputLength, float *out, uint32_t *outputLength)
 {
     const uint32_t n = state->filterLength;
     uint32_t outSample = 0;
     uint32_t inputIndex = state->inputIndex;
     uint32_t subfilterNum = state->subfilterNum;
-    const float* filterCoefficients = state->filterCoefficients;
+    const float *filterCoefficients = state->filterCoefficients;
     const uint32_t quoSamplerateRatio = state->quoSamplerateRatio;
     const uint32_t remSamplerateRatio = state->remSamplerateRatio;
     const uint32_t decimateFactor = state->decimateFactor;
@@ -1176,13 +1183,13 @@ static int32_t PolyphaseResamplerCoarse(SingleStagePolyphaseResamplerState* stat
     uint32_t i;
 
     if (inputIndex < (uint32_t)(*inputLength)) {
-        outSample = CompareMin((*outputLength), ((interpolateFactor * ((*inputLength) - inputIndex) -
-            subfilterNum) - 1) / decimateFactor + 1);
+        outSample = CompareMin((*outputLength),
+            ((interpolateFactor * ((*inputLength) - inputIndex) - subfilterNum) - 1) / decimateFactor + 1);
     }
 
     for (i = 0; i < outSample; i++) {
-        const float* coeffs = &filterCoefficients[subfilterNum * n];
-        const float* inputs = &in[inputIndex * numChannels];
+        const float *coeffs = &filterCoefficients[subfilterNum * n];
+        const float *inputs = &in[inputIndex * numChannels];
 
         state->multiplyFunSeq[subfilterNum](state, coeffs, inputs, out, subfilterNum);
         out += numChannels;
@@ -1203,8 +1210,8 @@ static int32_t PolyphaseResamplerCoarse(SingleStagePolyphaseResamplerState* stat
 /*
  * This resampler is used to produce zero output in situations where memory for the filter could not be allocated.
  */
-static int32_t PolyphaseResamplerZero(SingleStagePolyphaseResamplerState* state, const float* in,
-    uint32_t* inputLength, float* out, uint32_t* outputLength)
+static int32_t PolyphaseResamplerZero(SingleStagePolyphaseResamplerState *state, const float *in, uint32_t *inputLength,
+    float *out, uint32_t *outputLength)
 {
     uint32_t outSample = 0;
     uint32_t inputIndex = state->inputIndex;
@@ -1220,8 +1227,8 @@ static int32_t PolyphaseResamplerZero(SingleStagePolyphaseResamplerState* state,
     (void)in;
 
     if (inputIndex < (uint32_t)(*inputLength)) {
-        outSample = CompareMin((*outputLength), ((interpolateFactor * ((*inputLength) - inputIndex) -
-            subfilterNum) - 1) / decimateFactor + 1);
+        outSample = CompareMin((*outputLength),
+            ((interpolateFactor * ((*inputLength) - inputIndex) - subfilterNum) - 1) / decimateFactor + 1);
     }
 
     for (i = 0; i < outSample; i++) {
@@ -1242,11 +1249,11 @@ static int32_t PolyphaseResamplerZero(SingleStagePolyphaseResamplerState* state,
     return outSample;
 }
 
-static MultiplyFilterFun GetMultiplyFilterFun(SingleStagePolyphaseResamplerState* state, uint32_t i)
+static MultiplyFilterFun GetMultiplyFilterFun(SingleStagePolyphaseResamplerState *state, uint32_t i)
 {
     uint32_t channelMode = CompareMin(state->numChannels - 1, STEREO);
 
-    if (state->interpolateFactor < state->decimateFactor) { // downsampling
+    if (state->interpolateFactor < state->decimateFactor) {  // downsampling
         if (i == 0) {
             return multiplyFilterFunTable[THREE_STEPS * MULTIPLY_FILTER_FUN_SYMMETRIC_ODD_DOWN + channelMode];
         }
@@ -1254,7 +1261,7 @@ static MultiplyFilterFun GetMultiplyFilterFun(SingleStagePolyphaseResamplerState
             return multiplyFilterFunTable[THREE_STEPS * MULTIPLY_FILTER_FUN_SYMMETRIC_EVEN_DOWN + channelMode];
         }
         return multiplyFilterFunTable[THREE_STEPS * MULTIPLY_FILTER_FUN_DOWN + channelMode];
-    } else { // upsampling
+    } else {  // upsampling
         if (i == 0) {
             return multiplyFilterFunTable[THREE_STEPS * MULTIPLY_FILTER_FUN_SYMMETRIC_ODD_UP + channelMode];
         }
@@ -1265,28 +1272,28 @@ static MultiplyFilterFun GetMultiplyFilterFun(SingleStagePolyphaseResamplerState
     }
 }
 
-static ResamplerMethod SetResamplerFunctionCoarse(SingleStagePolyphaseResamplerState* state)
+static ResamplerMethod SetResamplerFunctionCoarse(SingleStagePolyphaseResamplerState *state)
 {
     if (TWO_STEPS * state->interpolateFactor == state->decimateFactor) {
         // Specific function for downsample by 2
         switch (state->numChannels) {
-        case MONO:
-            return PolyphaseDownsamplerHalfbandMono;
-        case STEREO:
-            return PolyphaseDownsamplerHalfbandStereo;
-        default:
-            return PolyphaseDownsamplerHalfbandMultichannel;
+            case MONO:
+                return PolyphaseDownsamplerHalfbandMono;
+            case STEREO:
+                return PolyphaseDownsamplerHalfbandStereo;
+            default:
+                return PolyphaseDownsamplerHalfbandMultichannel;
         }
     }
     if (THREE_STEPS * state->interpolateFactor == state->decimateFactor) {
         // Specific function for downsample by 3
         switch (state->numChannels) {
-        case MONO:
-            return PolyphaseDownsamplerThirdbandMono;
-        case STEREO:
-            return PolyphaseDownsamplerThirdbandStereo;
-        default:
-            return PolyphaseDownsamplerThirdbandMultichannel;
+            case MONO:
+                return PolyphaseDownsamplerThirdbandMono;
+            case STEREO:
+                return PolyphaseDownsamplerThirdbandStereo;
+            default:
+                return PolyphaseDownsamplerThirdbandMultichannel;
         }
     }
 
@@ -1296,7 +1303,7 @@ static ResamplerMethod SetResamplerFunctionCoarse(SingleStagePolyphaseResamplerS
     return PolyphaseResamplerCoarse;
 }
 
-static int32_t UpdateResamplerState(SingleStagePolyphaseResamplerState* state)
+static int32_t UpdateResamplerState(SingleStagePolyphaseResamplerState *state)
 {
     uint32_t oldFilterLength = state->filterLength;
 
@@ -1305,7 +1312,7 @@ static int32_t UpdateResamplerState(SingleStagePolyphaseResamplerState* state)
     state->filterLength = QUALITY_TABLE[state->quality].filterLength;
     state->coshParameter = QUALITY_TABLE[state->quality].coshParameter;
 
-    if (state->interpolateFactor < state->decimateFactor) { // downsampling
+    if (state->interpolateFactor < state->decimateFactor) {  // downsampling
         state->cutoff = (float)state->interpolateFactor / state->decimateFactor;
         // updating filter length for downsampling
         float filterLength = state->filterLength * state->decimateFactor / state->interpolateFactor;
@@ -1316,10 +1323,10 @@ static int32_t UpdateResamplerState(SingleStagePolyphaseResamplerState* state)
         }
         // Round up to make sure filterLength be multiple of 8
         state->filterLength = 8 * ((state->filterLength - 1) / 8) + 8;
-    } else { // upsampling
+    } else {  // upsampling
         state->cutoff = 1;
     }
-    
+
     // set up the polyphase factor, 2025.3.21
     state->polyphaseFactor = (uint32_t)(MAX_LIMIT_POLYNUM / state->filterLength);
     state->gainCorrection = 1;
@@ -1331,16 +1338,16 @@ static int32_t UpdateResamplerState(SingleStagePolyphaseResamplerState* state)
     if ((CompareMax(state->decimateFactor, state->interpolateFactor) <= MAX_RATIO_INTEGRAL_METHOD) &
         (state->decimateFactor == 1 || state->interpolateFactor == 1)) {
         state->resamplerFunction = SetResamplerFunctionCoarse(state);
-    } else { // fine (non-integral) sampling rate ratio
+    } else {  // fine (non-integral) sampling rate ratio
         switch (state->numChannels) {
-        case MONO:
-            state->resamplerFunction = PolyphaseResamplerMono;
-            break;
-        case STEREO:
-            state->resamplerFunction = PolyphaseResamplerStereo;
-            break;
-        default:
-            state->resamplerFunction = PolyphaseResamplerMultichannel;
+            case MONO:
+                state->resamplerFunction = PolyphaseResamplerMono;
+                break;
+            case STEREO:
+                state->resamplerFunction = PolyphaseResamplerStereo;
+                break;
+            default:
+                state->resamplerFunction = PolyphaseResamplerMultichannel;
         }
     }
 
@@ -1352,22 +1359,28 @@ static int32_t UpdateResamplerState(SingleStagePolyphaseResamplerState* state)
     return UpdateFilterMemory(state, oldFilterLength);
 }
 
-static int32_t UpdateFilterMemory(SingleStagePolyphaseResamplerState* state, uint32_t oldFilterLength)
+static int32_t UpdateFilterMemory(SingleStagePolyphaseResamplerState *state, uint32_t oldFilterLength)
 {
     /* Adding bufferSize to filterLength won't overflow here because filterLength
         could be multiplied by sizeof(float) above. */
     uint32_t requiredInputMemorySize = state->filterLength - 1 + state->bufferSize;
     if (requiredInputMemorySize > state->inputMemorySize) {
-        if (state->inputMemory == NULL) { // first time initiaization
-            state->inputMemory = (float*)malloc(state->numChannels * requiredInputMemorySize * sizeof(float));
-            CHECK_AND_RETURN_RET_LOG(state->inputMemory, RESAMPLER_ERR_ALLOC_FAILED,
-                "first time requiredInputMemorySize %{public}d alloc failed", requiredInputMemorySize);
+        if (state->inputMemory == NULL) {  // first time initiaization
+            state->inputMemory = (float *)malloc(state->numChannels * requiredInputMemorySize * sizeof(float));
+            CHECK_AND_RETURN_RET_LOG(state->inputMemory,
+                RESAMPLER_ERR_ALLOC_FAILED,
+                "first time requiredInputMemorySize %{public}d alloc failed",
+                requiredInputMemorySize);
         } else {
-            float* inputMemory = (float*)malloc(state->numChannels * requiredInputMemorySize * sizeof(float));
-            CHECK_AND_RETURN_RET_LOG(inputMemory, RESAMPLER_ERR_ALLOC_FAILED,
-                "requiredInputMemorySize %{public}d alloc failed", requiredInputMemorySize);
-            int32_t ret = memcpy_s(inputMemory, requiredInputMemorySize * state->numChannels * sizeof(float),
-                state->inputMemory, state->inputMemorySize * state->numChannels * sizeof(float));
+            float *inputMemory = (float *)malloc(state->numChannels * requiredInputMemorySize * sizeof(float));
+            CHECK_AND_RETURN_RET_LOG(inputMemory,
+                RESAMPLER_ERR_ALLOC_FAILED,
+                "requiredInputMemorySize %{public}d alloc failed",
+                requiredInputMemorySize);
+            int32_t ret = memcpy_s(inputMemory,
+                requiredInputMemorySize * state->numChannels * sizeof(float),
+                state->inputMemory,
+                state->inputMemorySize * state->numChannels * sizeof(float));
             if (INT_MAX / sizeof(float) / state->numChannels < requiredInputMemorySize || ret != 0) {
                 state->resamplerFunction = PolyphaseResamplerZero;
                 /* state->mem may still contain consumed input samples for the filter.
@@ -1390,7 +1403,13 @@ static int32_t UpdateFilterMemory(SingleStagePolyphaseResamplerState* state, uin
     return RESAMPLER_ERR_SUCCESS;
 }
 
-static int32_t SingleStagePolyphaseResamplerSetQuality(SingleStagePolyphaseResamplerState* state, int32_t quality)
+static bool CheckSampleRateValid(uint32_t sampleRate)
+{
+    return sampleRate >= MIN_SAMPLE_RATE && sampleRate <= MAX_SAMPLE_RATE &&
+           (sampleRate % MIN_SUPPORT_SAMPLE_RATE_STEP == 0 || sampleRate == SPECIAL_SAMPLE_RATE);
+}
+
+static int32_t SingleStagePolyphaseResamplerSetQuality(SingleStagePolyphaseResamplerState *state, int32_t quality)
 {
     if (quality > QUALITY_LEVEL_TEN || quality < 0) {
         return RESAMPLER_ERR_INVALID_ARG;
@@ -1405,7 +1424,7 @@ static int32_t SingleStagePolyphaseResamplerSetQuality(SingleStagePolyphaseResam
     return RESAMPLER_ERR_SUCCESS;
 }
 
-static void SingleStagePolyphaseResamplerSetDefaultParams(SingleStagePolyphaseResamplerState* state)
+static void SingleStagePolyphaseResamplerSetDefaultParams(SingleStagePolyphaseResamplerState *state)
 {
     CHECK_AND_RETURN_LOG(state != NULL, "resampler state is null");
     state->isInitialized = 0;
@@ -1430,20 +1449,23 @@ static void SingleStagePolyphaseResamplerSetDefaultParams(SingleStagePolyphaseRe
     state->subfilterNum = 0;
 }
 
-SingleStagePolyphaseResamplerState* SingleStagePolyphaseResamplerInit(uint32_t numChannels,
-    uint32_t decimateFactor, uint32_t interpolateFactor, int32_t quality, int32_t* err)
+SingleStagePolyphaseResamplerState *SingleStagePolyphaseResamplerInit(
+    uint32_t numChannels, uint32_t decimateFactor, uint32_t interpolateFactor, int32_t quality, int32_t *err)
 {
-    SingleStagePolyphaseResamplerState* state;
+    SingleStagePolyphaseResamplerState *state;
     int32_t filterErr;
 
-    if (numChannels == 0 || decimateFactor == 0 || interpolateFactor == 0 || quality > QUALITY_LEVEL_TEN ||
-        quality < 0) {
+    const bool isNumChannelsValid = numChannels > 0 && numChannels <= MAX_NUM_CHANNEL;
+    const bool isDecimateFactorValid = CheckSampleRateValid(decimateFactor);
+    const bool isInterpolateFactorValid = CheckSampleRateValid(interpolateFactor);
+    const bool isQualityValid = quality >= 0 && quality <= QUALITY_LEVEL_TEN;
+    if (!isNumChannelsValid || !isDecimateFactorValid || !isInterpolateFactorValid || !isQualityValid) {
         if (err) {
             *err = RESAMPLER_ERR_INVALID_ARG;
         }
         return NULL;
     }
-    state = (SingleStagePolyphaseResamplerState*)calloc(sizeof(SingleStagePolyphaseResamplerState), 1);
+    state = (SingleStagePolyphaseResamplerState *)calloc(sizeof(SingleStagePolyphaseResamplerState), 1);
     if (!state) {
         if (err) {
             *err = RESAMPLER_ERR_ALLOC_FAILED;
@@ -1470,12 +1492,12 @@ SingleStagePolyphaseResamplerState* SingleStagePolyphaseResamplerInit(uint32_t n
     return state;
 }
 
-static void ApplyResampler(SingleStagePolyphaseResamplerState* state, uint32_t* inputLength,
-    float* out, uint32_t* outputLength)
+static void ApplyResampler(
+    SingleStagePolyphaseResamplerState *state, uint32_t *inputLength, float *out, uint32_t *outputLength)
 {
     const uint32_t n = state->filterLength;
     int32_t outSample = 0;
-    float* inputMemory = state->inputMemory;
+    float *inputMemory = state->inputMemory;
     uint32_t inputSize;
     const uint32_t numChannels = state->numChannels;
     uint32_t j;
@@ -1496,7 +1518,6 @@ static void ApplyResampler(SingleStagePolyphaseResamplerState* state, uint32_t* 
     }
 }
 
-
 static inline uint32_t ComputeGcd(uint32_t a, uint32_t b)
 {
     while (b != 0) {
@@ -1508,9 +1529,8 @@ static inline uint32_t ComputeGcd(uint32_t a, uint32_t b)
     return a;
 }
 
-
-int32_t SingleStagePolyphaseResamplerProcess(SingleStagePolyphaseResamplerState* state, const float* in,
-    uint32_t* inputLength, float* out, uint32_t* outputLength)
+int32_t SingleStagePolyphaseResamplerProcess(SingleStagePolyphaseResamplerState *state, const float *in,
+    uint32_t *inputLength, float *out, uint32_t *outputLength)
 {
     uint32_t j;
     uint32_t remainingInputLength = *inputLength;
@@ -1518,7 +1538,7 @@ int32_t SingleStagePolyphaseResamplerProcess(SingleStagePolyphaseResamplerState*
     const uint32_t filtOffs = state->filterLength - 1;
     const uint32_t bufferLen = state->inputMemorySize - filtOffs;
     const uint32_t numChannels = state->numChannels;
-    float* buf = state->inputMemory + filtOffs * numChannels;
+    float *buf = state->inputMemory + filtOffs * numChannels;
 
     while (remainingInputLength && remainingOutputLength) {
         uint32_t processInputLength = (remainingInputLength > bufferLen) ? bufferLen : remainingInputLength;
@@ -1547,13 +1567,15 @@ int32_t SingleStagePolyphaseResamplerProcess(SingleStagePolyphaseResamplerState*
     return state->resamplerFunction == PolyphaseResamplerZero ? RESAMPLER_ERR_ALLOC_FAILED : RESAMPLER_ERR_SUCCESS;
 }
 
-int32_t SingleStagePolyphaseResamplerSetRate(SingleStagePolyphaseResamplerState* state, uint32_t decimateFactor,
-    uint32_t interpolateFactor)
+int32_t SingleStagePolyphaseResamplerSetRate(
+    SingleStagePolyphaseResamplerState *state, uint32_t decimateFactor, uint32_t interpolateFactor)
 {
     uint32_t fact;
     uint32_t oldInterpolateFactor;
 
-    if (decimateFactor == 0 || interpolateFactor == 0) {
+    const bool isDecimateFactorValid = CheckSampleRateValid(decimateFactor);
+    const bool isInterpolateFactorValid = CheckSampleRateValid(interpolateFactor);
+    if (!isDecimateFactorValid || !isInterpolateFactorValid) {
         return RESAMPLER_ERR_INVALID_ARG;
     }
 
@@ -1585,14 +1607,13 @@ int32_t SingleStagePolyphaseResamplerSetRate(SingleStagePolyphaseResamplerState*
     return RESAMPLER_ERR_SUCCESS;
 }
 
-int32_t SingleStagePolyphaseResamplerSkipHalfTaps(SingleStagePolyphaseResamplerState* state)
+int32_t SingleStagePolyphaseResamplerSkipHalfTaps(SingleStagePolyphaseResamplerState *state)
 {
     state->inputIndex = state->filterLength / TWO_STEPS;
     return RESAMPLER_ERR_SUCCESS;
 }
 
-
-void SingleStagePolyphaseResamplerFree(SingleStagePolyphaseResamplerState* state)
+void SingleStagePolyphaseResamplerFree(SingleStagePolyphaseResamplerState *state)
 {
     CHECK_AND_RETURN_LOG(state != NULL, "no need to free SingleStagePolyphaseResampler");
     free(state->inputMemory);
@@ -1603,8 +1624,7 @@ void SingleStagePolyphaseResamplerFree(SingleStagePolyphaseResamplerState* state
     state = NULL;
 }
 
-
-int32_t SingleStagePolyphaseResamplerResetMem(SingleStagePolyphaseResamplerState* state)
+int32_t SingleStagePolyphaseResamplerResetMem(SingleStagePolyphaseResamplerState *state)
 {
     uint32_t i;
     state->inputIndex = 0;
