@@ -138,7 +138,9 @@ void AudioCoreService::UpdateActiveDeviceAndVolumeBeforeMoveSession(
 
         // started stream need to mute when switch device
         if (streamDesc->streamStatus_ == STREAM_STATUS_STARTED) {
+#ifndef MUTE_SINK_DISABLE
             MuteSinkPortForSwitchDevice(streamDesc, reason);
+#endif
         }
         UpdatePlaybackStreamFlag(streamDesc, false);
     }
@@ -550,6 +552,7 @@ void AudioCoreService::UpdateInputDeviceWhenStopping(int32_t uid)
     std::vector<uint32_t> sessionIDSet = streamCollector_.GetAllCapturerSessionIDForUID(uid);
     for (const auto &sessionID : sessionIDSet) {
         audioDeviceManager_.RemoveSelectedInputDevice(sessionID);
+        audioDeviceManager_.RemovePreferredInputDevice(sessionID);
     }
     FetchInputDeviceAndRoute("UpdateInputDeviceWhenStopping");
 }
