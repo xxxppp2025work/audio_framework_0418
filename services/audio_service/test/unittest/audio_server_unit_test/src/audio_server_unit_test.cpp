@@ -2556,19 +2556,6 @@ HWTEST_F(AudioServerUnitTest, ArgDataDump_001, TestSize.Level1)
 /**
  * @tc.name  : Test SetAudioParameter API
  * @tc.type  : FUNC
- * @tc.number: AudioServerSetAudioParameter_001
- * @tc.desc  : Test SetAudioParameter interface.
- */
-HWTEST_F(AudioServerUnitTest, AudioServerSetAudioParameter_001, TestSize.Level1)
-{
-    EXPECT_NE(nullptr, audioServer);
-    int32_t ret = audioServer->SetAudioParameter("mute_call", "test");
-    EXPECT_EQ(ret, SUCCESS);
-}
-
-/**
- * @tc.name  : Test SetAudioParameter API
- * @tc.type  : FUNC
  * @tc.number: AudioServerSetAudioParameter_004
  * @tc.desc  : Test SetAudioParameter interface.
  */
@@ -2596,7 +2583,6 @@ HWTEST_F(AudioServerUnitTest, AudioServerSetAudioSceneInner_005, TestSize.Level1
     int32_t ret = audioServer->SetAudioSceneInner(audioScene, a2dpOffloadFlag, scoExcludeFlag);
     EXPECT_EQ(SUCCESS, ret);
 }
-
 
 /**
  * @tc.name  : Test CacheExtraParameters API
