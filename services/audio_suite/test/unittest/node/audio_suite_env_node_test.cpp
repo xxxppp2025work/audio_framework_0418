@@ -19,6 +19,7 @@
 #include <memory>
 #include <fstream>
 #include <cstring>
+#include <algorithm>
 #include "audio_suite_env_node.h"
 
 using namespace OHOS;
@@ -126,7 +127,7 @@ HWTEST_F(AudioSuiteEnvNodeTest, testAudioSuiteEnvNodeSignalProcess_002, TestSize
     const size_t frameBytes = 48000 * 0.02 * 2 * 2;
 
     vector<char> rawBuffer(frameBytes);
-    std::memset(rawBuffer.data(), 0, frameBytes);
+    std::memset_s(rawBuffer.begin(), rawBuffer.end(), 0);
 
     int inputSamples = frameBytes / 2;
     env.ConvertToFloat(SAMPLE_S16LE, inputSamples, rawBuffer.data(), buffer->GetPcmDataBuffer());
