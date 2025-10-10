@@ -230,6 +230,7 @@ HWTEST(SleAudioDeviceManagerUnitTest, MixAudioDeviceTest_004, TestSize.Level1)
 
     uint32_t element = 100;
     sleAudioDeviceManager_->startedSleStreamType_[device][streamType].sessionIds.insert(element);
+    sleAudioDeviceManager_->startedSleStreamType_[device][streamType].isStarted = true;
     ret = sleAudioDeviceManager_->StartPlaying(device, streamType);
     EXPECT_EQ(ret, SUCCESS);
 
