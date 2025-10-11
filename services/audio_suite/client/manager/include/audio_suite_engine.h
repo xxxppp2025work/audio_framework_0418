@@ -105,7 +105,7 @@ private:
     void HandleDisConnectNodes(int32_t result);
     void HandleInstallTap(int32_t result);
     void HandleRemoveTap(int32_t result);
-    void HandleRenderFrame(int32_t result);
+    void HandleRenderFrame(int32_t result, uint32_t pipelineId);
 
 private:
     std::atomic<bool> isInit_ = false;
