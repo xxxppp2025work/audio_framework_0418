@@ -390,8 +390,9 @@ int32_t RendererInClientInner::ProcessWriteInner(BufferDesc &bufferDesc)
             result = WriteInner(bufferDesc.buffer, bufferDesc.bufLength);
             sleepCount_ = LOG_COUNT_LIMIT;
         } else {
+            int32_t readableSizeInFrames = 0;
             if (clientBuffer_ != nullptr){
-                int32_t readableSizeInFrames = clientBuffer_->GetReadableDataFrames();
+                readableSizeInFrames = clientBuffer_->GetReadableDataFrames();
             }
             bool flagTryPrintLog = ((readableSizeInFrames >= 0) && (readableSizeInFrames < spanSizeInFrame_));
             if (flagTryPrintLog && (sleepCount_++ == LOG_COUNT_LIMIT)) {
@@ -410,8 +411,9 @@ int32_t RendererInClientInner::ProcessWriteInner(BufferDesc &bufferDesc)
 
 bool RendererInClientInner::CheckBufferNeedWrite()
 {
+    uint32_t totalSizeInFrame = 0;
     if (clientBuffer_ != nullptr){
-        uint32_t totalSizeInFrame = clientBuffer_->GetTotalSizeInFrame();
+        totalSizeInFrame = clientBuffer_->GetTotalSizeInFrame();
     }
     size_t totalSizeInByte = totalSizeInFrame * sizePerFrameInByte_;
     int32_t writableInFrame = clientBuffer_->GetWritableDataFrames();
