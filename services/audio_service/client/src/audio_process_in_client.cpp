@@ -1738,8 +1738,9 @@ bool AudioProcessInClientInner::ProcessCallbackFuc(uint64_t &curWritePos)
     if (!CheckAndWaitBufferReadyForPlayback()) {
         return true;
     }
+    auto status = 0;
     if(streamStatus_ != nullptr){
-	    auto status = streamStatus_->load();
+	    status = streamStatus_->load();
     }
     if (status != StreamStatus::STREAM_RUNNING && status != StreamStatus::STREAM_STAND_BY) {
         return true;
