@@ -19,7 +19,6 @@
 #include <vector>
 #include "audio_suite_node.h"
 #include "audio_suite_channel.h"
- 
 #include "audio_suite_pcm_buffer.h"
 
 namespace OHOS {

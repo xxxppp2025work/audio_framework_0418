@@ -20,7 +20,6 @@
 #include <vector>
 #include "audio_errors.h"
 #include "audio_suite_channel.h"
-#include "channel_converter.h"
 #include "hpae_format_convert.h"
 #include "audio_suite_pcm_buffer.h"
 #include "audio_proresampler.h"
@@ -87,7 +86,6 @@ private:
     int32_t ChannelConvert(AudioSuitePcmBuffer *inputPcmBuffer, AudioSuitePcmBuffer *outputPcmBuffer);
     int32_t Resample(AudioSuitePcmBuffer *inputPcmBuffer, AudioSuitePcmBuffer *outputPcmBuffer);
     Tap tap_;
-
     std::unique_ptr<HPAE::ProResampler> proResampler_ = nullptr;
 };
 

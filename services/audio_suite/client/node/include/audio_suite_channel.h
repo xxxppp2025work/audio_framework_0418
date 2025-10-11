@@ -213,7 +213,6 @@ std::vector<T> OutputPort<T>::PullOutputData()
         AUDIO_ERR_LOG("OutputPort outputData_ is empty");
         return std::vector<T>();
     }
- 
     std::vector<T> retValue = outputData_;
     outputData_.clear();
     return retValue;

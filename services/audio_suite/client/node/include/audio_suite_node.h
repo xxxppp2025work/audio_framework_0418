@@ -28,6 +28,7 @@
 #include "audio_suite_pcm_buffer.h"
 #include "audio_proresampler.h"
 #include "hpae_format_convert.h"
+#include "channel_converter.h"
 
 namespace OHOS {
 namespace AudioStandard {

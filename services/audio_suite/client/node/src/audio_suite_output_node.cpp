@@ -56,7 +56,7 @@ int32_t AudioOutputNode::Init()
 {
     frameDuration_ = outFormat_.rate == SAMPLE_RATE_11025 ?
         SINGLE_FRAME_DURATION_SAMPLE_RATE_11025 : SINGLE_FRAME_DURATION;
-    uint32_t frameDataLen = outFormat_.rate * outFormat_.numChannels * 
+    uint32_t frameDataLen = outFormat_.rate * outFormat_.numChannels *
         AudioSuiteUtil::GetSampleSize(outFormat_.format) * frameDuration_ / SECONDS_TO_MS;
     for (auto& vec : cacheBuffer_) {
         vec.resize(frameDataLen, 0.0f);
@@ -167,8 +167,6 @@ int32_t AudioOutputNode::FormatConversion(float *inData, size_t inDataLen, uint8
     int32_t ret = SUCCESS;
     if (inFormat_.rate != outFormat_.rate) {
         uint32_t rateDataLen = outFormat_.rate * inFormat_.numChannels * frameDuration_ / SECONDS_TO_MS;
-        AUDIO_INFO_LOG("tlw test inrate = %{public}d, outrate = %{public}d, rateDataLen = %{public}u, frameDuration_ = %{public}u.", inFormat_.rate, outFormat_.rate, rateDataLen, frameDuration_);
-        AUDIO_INFO_LOG("tlw test inframeLen = %{public}zu, outframeLen = %{public}u.", inDataLen / sizeof(float) / inFormat_.numChannels, rateDataLen / inFormat_.numChannels);
         rateOutput_.resize(rateDataLen);
         float *rateData = rateOutput_.data();
 
@@ -181,10 +179,9 @@ int32_t AudioOutputNode::FormatConversion(float *inData, size_t inDataLen, uint8
     
         inData = rateData;
         inDataLen = rateDataLen * sizeof(float);
-   }
+    }
 
     if (inFormat_.numChannels != outFormat_.numChannels) {
-        AUDIO_INFO_LOG("tlw test innumChannels = %{public}u, outnumChannels = %{public}u, inchannelLayout = %{public}d, outchannelLayout = %{public}d.",
             inFormat_.numChannels, outFormat_.numChannels, static_cast<int32_t>(inFormat_.channelLayout), static_cast<int32_t>(outFormat_.channelLayout));
         AudioChannelInfo inChannel = {inFormat_.channelLayout, inFormat_.numChannels};
         AudioChannelInfo outChannel = {outFormat_.channelLayout, outFormat_.numChannels};
@@ -201,11 +198,9 @@ int32_t AudioOutputNode::FormatConversion(float *inData, size_t inDataLen, uint8
     }
 
     if (inFormat_.format != outFormat_.format) {
-        AUDIO_INFO_LOG("tlw test informat = %{public}d, outformat = %{public}d.", inFormat_.format, outFormat_.format);
         ConvertFromFloat(outFormat_.format, inDataLen / sizeof(float), inData, static_cast<void *>(outData));
     } else {
         errno_t err = memcpy_s(outData, outDataSize, inData, inDataLen);
-        AUDIO_INFO_LOG("tlw test outDataSize = %{public}zu, inDataLen = %{public}zu.", outDataSize, inDataLen);
         CHECK_AND_RETURN_RET_LOG(err == EOK, ERROR, "memcpy_s failed, ret = %{public}d.", err);
     }
     bufferUsedOffset_ = 0;
@@ -254,14 +249,13 @@ int32_t AudioOutputNode::DoProcess(uint8_t **audioDataArray, int32_t arraySize,
         if (GetAudioNodeDataFinishedFlag()) {
             *responseSize = writeDataSize;
             *finishedFlag = true;
-            AUDIO_INFO_LOG("tlw test 222 writeDataSize = %{public}d.", writeDataSize);
             return SUCCESS; 
         }
 
         if (writeDataSize == requestFrameSize) {
             *responseSize = writeDataSize;
             *finishedFlag = false;
-            return SUCCESS; 
+            return SUCCESS;
         }
 
         CHECK_AND_RETURN_RET_LOG(DoProcess() == SUCCESS, ERROR, "Get data from pre node failed.");

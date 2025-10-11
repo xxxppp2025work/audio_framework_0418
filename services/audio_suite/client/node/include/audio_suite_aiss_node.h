@@ -37,7 +37,6 @@ public:
     }
     bool Reset() override;
     int32_t DoProcess() override;
-    
     int32_t Flush() override;
     int32_t Init() override;
     int32_t DeInit() override;
@@ -45,8 +44,7 @@ public:
     int32_t RemoveTap(AudioNodePortType portType) override;
 protected:
     AudioSuitePcmBuffer* SignalProcess(const std::vector<AudioSuitePcmBuffer*>& inputs) override;
-    void HandleTapCallback(AudioSuitePcmBuffer* pcmBuffer) override;
-    
+    void HandleTapCallback(AudioSuitePcmBuffer* pcmBuffer) override;  
 private:
     AudioSuitePcmBuffer preProcess(AudioSuitePcmBuffer& input);
     AudioSuitePcmBuffer rateConvert(AudioSuitePcmBuffer input,
