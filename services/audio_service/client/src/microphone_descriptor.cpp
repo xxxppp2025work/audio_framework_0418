@@ -51,12 +51,14 @@ MicrophoneDescriptor::MicrophoneDescriptor(const MicrophoneDescriptor &micDescri
 
 MicrophoneDescriptor::MicrophoneDescriptor(const sptr<MicrophoneDescriptor> &micDescriptor)
 {
-    micId_ = micDescriptor->micId_;
-    deviceType_ = micDescriptor->deviceType_;
-    groupId_ = micDescriptor->groupId_;
-    sensitivity_ = micDescriptor->sensitivity_;
-    position_ = micDescriptor->position_;
-    orientation_ = micDescriptor->orientation_;
+    if （micDescriptor != nullptr）{
+        micId_ = micDescriptor->micId_;
+        deviceType_ = micDescriptor->deviceType_;
+        groupId_ = micDescriptor->groupId_;
+        sensitivity_ = micDescriptor->sensitivity_;
+        position_ = micDescriptor->position_;
+        orientation_ = micDescriptor->orientation_;
+    }
 }
 
 MicrophoneDescriptor::~MicrophoneDescriptor()
