@@ -24,6 +24,7 @@
 
 #include "media_monitor_manager.h"
 #include "audio_zone_service.h"
+#include "parameters.h"
 #include <fstream>
 
 namespace OHOS {
@@ -528,7 +529,7 @@ int32_t AudioStreamCollector::UpdateCapturerStreamInternal(AudioStreamChangeInfo
 
 int32_t AudioStreamCollector::UpdateCapturerStream(AudioStreamChangeInfo &streamChangeInfo)
 {
-    AUDIO_INFO_LOG("UpdateCapturerStream client %{public}d state %{public}d session %{public}d",
+    HILOG_COMM_INFO("UpdateCapturerStream client %{public}d state %{public}d session %{public}d",
         streamChangeInfo.audioCapturerChangeInfo.clientUID, streamChangeInfo.audioCapturerChangeInfo.capturerState,
         streamChangeInfo.audioCapturerChangeInfo.sessionId);
 
@@ -792,6 +793,9 @@ void AudioStreamCollector::PostReclaimMemoryTask()
         return;
     }
     if (!isActivatedMemReclaiTask_.load() && CheckAudioStateIdle()) {
+        if (system::GetParameter("persist.ace.testmode.enabled", "0") != "1") {
+            return;
+        }
         AUDIO_INFO_LOG("start reclaim memory task");
         auto task = [this]() {
             ReclaimMem();

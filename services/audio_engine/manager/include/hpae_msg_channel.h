@@ -79,6 +79,7 @@ public:
 };
 
 enum HpaeProcessorType {
+    HPAE_SCENE_UNCONNECTED = -1,
     HPAE_SCENE_DEFAULT = 0,
     HPAE_SCENE_MUSIC = 1,
     HPAE_SCENE_GAME = 2,
@@ -132,6 +133,7 @@ struct HpaeDfxNodeInfo {
     HpaeProcessorType sceneType;
     std::string deviceClass;
     std::string deviceNetId;
+    std::string deviceName;
     std::string nodeName;
     SourceType sourceType;
 };

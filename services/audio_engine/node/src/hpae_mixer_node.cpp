@@ -40,6 +40,7 @@ HpaeMixerNode::HpaeMixerNode(HpaeNodeInfo &nodeInfo)
 {
     mixedOutput_.SetSplitStreamType(nodeInfo.GetSplitStreamType());
     mixedOutput_.SetAudioStreamType(nodeInfo.streamType);
+    mixedOutput_.SetAudioStreamUsage(nodeInfo.effectInfo.streamUsage);
 #ifdef ENABLE_HIDUMP_DFX
     SetNodeName("hpaeMixerNode");
 #endif
@@ -61,9 +62,43 @@ bool HpaeMixerNode::Reset()
 void HpaeMixerNode::SetNodeInfo(HpaeNodeInfo& nodeInfo)
 {
     mixedOutput_.SetAudioStreamType(nodeInfo.streamType);
+    mixedOutput_.SetAudioStreamUsage(nodeInfo.effectInfo.streamUsage);
     tmpOutput_.SetAudioStreamType(nodeInfo.streamType);
+    tmpOutput_.SetAudioStreamUsage(nodeInfo.effectInfo.streamUsage);
     silenceData_.SetAudioStreamType(nodeInfo.streamType);
+    silenceData_.SetAudioStreamUsage(nodeInfo.effectInfo.streamUsage);
     HpaeNode::SetNodeInfo(nodeInfo);
+    pcmBufferInfo_.ch = GetChannelCount();
+    pcmBufferInfo_.frameLen = GetFrameLen();
+    pcmBufferInfo_.rate = GetSampleRate();
+    mixedOutput_.ReConfig(pcmBufferInfo_);
+    tmpOutput_.ReConfig(pcmBufferInfo_);
+}
+
+void HpaeMixerNode::ConnectWithInfo(const std::shared_ptr<OutputNode<HpaePcmBuffer*>> &preNode,
+    HpaeNodeInfo &nodeInfo)
+{
+    std::shared_ptr<HpaeNode> realPreNode = preNode->GetSharedInstance(nodeInfo);
+    CHECK_AND_RETURN_LOG(realPreNode != nullptr, "realPreNode is nullptr");
+    inputStream_.Connect(realPreNode, preNode->GetOutputPort(nodeInfo));
+#ifdef ENABLE_HIDUMP_DFX
+    if (auto callback = GetNodeStatusCallback().lock()) {
+        callback->OnNotifyDfxNodeInfo(true, realPreNode->GetNodeId(), GetNodeInfo());
+    }
+#endif
+}
+
+void HpaeMixerNode::DisConnectWithInfo(const std::shared_ptr<OutputNode<HpaePcmBuffer*>>& preNode,
+    HpaeNodeInfo &nodeInfo)
+{
+    CHECK_AND_RETURN_LOG(!inputStream_.CheckIfDisConnected(preNode->GetOutputPort(nodeInfo)),
+        "HpaeMixerNode[%{public}u] has disconnected with preNode", GetNodeId());
+    inputStream_.DisConnect(preNode->GetOutputPort(nodeInfo, true));
+#ifdef ENABLE_HIDUMP_DFX
+    if (auto callback = GetNodeStatusCallback().lock()) {
+        callback->OnNotifyDfxNodeInfo(false, GetNodeId(), GetNodeInfo());
+    }
+#endif
 }
 
 int32_t HpaeMixerNode::SetupAudioLimiter()
@@ -208,6 +243,12 @@ void HpaeMixerNode::DrainProcess()
             }
         }
     }
+}
+
+uint64_t HpaeMixerNode::GetLatency(uint32_t sessionId)
+{
+    CHECK_AND_RETURN_RET(limiter_ != nullptr, 0);
+    return limiter_->GetLatency() * AUDIO_US_PER_MS;
 }
 }  // namespace HPAE
 }  // namespace AudioStandard

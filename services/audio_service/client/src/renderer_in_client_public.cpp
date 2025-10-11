@@ -66,6 +66,7 @@ namespace AudioStandard {
 namespace {
 const uint64_t OLD_BUF_DURATION_IN_USEC = 92880; // This value is used for compatibility purposes.
 static constexpr int CB_QUEUE_CAPACITY = 3;
+constexpr uint32_t TONE_PLAYER_CACHE_SIZE = 4;
 const uint64_t AUDIO_FIRST_FRAME_LATENCY = 120; //ms
 static const int32_t CREATE_TIMEOUT_IN_SECOND = 9; // 9S
 static const int32_t OPERATION_TIMEOUT_IN_MS = 1000; // 1000ms
@@ -569,6 +570,23 @@ AudioRendererRate RendererInClientInner::GetRenderRate()
 {
     AUDIO_INFO_LOG("Get RenderRate %{public}d", rendererRate_);
     return rendererRate_;
+}
+
+int32_t RendererInClientInner::SetRenderTarget(RenderTarget renderTarget)
+{
+    CHECK_AND_RETURN_RET_LOG(renderTarget_ != renderTarget, SUCCESS, "Set same renderTarget");
+    CHECK_AND_RETURN_RET_LOG(ipcStream_ != nullptr, ERROR, "ipcStream is not inited!");
+    int32_t ret = 0;
+    ipcStream_->SetTarget(renderTarget, ret);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Set render target error: %{public}d", ret);
+    renderTarget_ = renderTarget;
+    return ret;
+}
+
+RenderTarget RendererInClientInner::GetRenderTarget()
+{
+    AUDIO_INFO_LOG("Get RenderRate %{public}d", renderTarget_);
+    return renderTarget_;
 }
 
 int32_t RendererInClientInner::SetStreamCallback(const std::shared_ptr<AudioStreamCallback> &callback)
@@ -1419,6 +1437,9 @@ int32_t RendererInClientInner::SetBufferSizeInMsec(int32_t bufferSizeInMsec)
         uint64_t bufferDurationInUs = bufferSizeInMsec_ * AUDIO_US_PER_MS;
         InitCallbackBuffer(bufferDurationInUs);
     }
+    if (rendererInfo_.playerType == PLAYER_TYPE_TONE_PLAYER) {
+        SetCacheSize(TONE_PLAYER_CACHE_SIZE * spanSizeInFrame_);
+    }
     return SUCCESS;
 }
 
@@ -1466,6 +1487,7 @@ void RendererInClientInner::GetSwitchInfo(IAudioStream::SwitchInfo& info)
     info.defaultOutputDevice = defaultOutputDevice_;
     info.lastFramePosAndTimePair = lastFramePosAndTimePair_;
     info.lastFramePosAndTimePairWithSpeed = lastFramePosAndTimePairWithSpeed_;
+    info.target = renderTarget_;
     GetStreamSwitchInfo(info);
 
     {
@@ -1497,7 +1519,8 @@ void RendererInClientInner::GetStreamSwitchInfo(IAudioStream::SwitchInfo& info)
     info.renderPeriodPositionCb = rendererPeriodPositionCallback_;
 
     info.rendererWriteCallback = writeCb_;
-    info.unprocessSamples = unprocessedFramesBytes_.load() +
+    info.unprocessSamples = audioWriteState_.load().unprocessedFramesBytes_ +
+        audioWriteState_.load().perPeriodFrame_ +
         lastSwitchPositionWithSpeed_[Timestamp::Timestampbase::MONOTONIC];
 }
 
@@ -1820,10 +1843,11 @@ int32_t RendererInClientInner::GetAudioTimestampInfo(Timestamp &timestamp, Times
     int32_t ret = ipcStream_->GetAudioPosition(readIdx, timestampVal, latency, base);
     // cal readIdx from last flush
     readIdx = readIdx > lastFlushReadIndex_ ? readIdx - lastFlushReadIndex_ : 0;
-
-    uint64_t unprocessSamples = unprocessedFramesBytes_.load();
+    
     // cal latency between readIdx and framesWritten
-    uint64_t samplesWritten = totalBytesWrittenAfterFlush_.load();
+    AudioWriteState state = audioWriteState_.load();
+    uint64_t unprocessSamples = state.unprocessedFramesBytes_;
+    uint64_t samplesWritten = state.totalBytesWrittenAfterFlush_;
     uint64_t deepLatency = samplesWritten > readIdx ? samplesWritten - readIdx : 0;
     // get position and speed since last change
     WrittenFramesWithSpeed fsPair = writtenAtSpeedChange_.load();
@@ -1839,7 +1863,10 @@ int32_t RendererInClientInner::GetAudioTimestampInfo(Timestamp &timestamp, Times
         frameLatency = (deepLatency + latency) * speed_;
     }
     // between unprocessSamples and framesWritten there is sonic
-    frameLatency += SONIC_LATENCY_IN_MS * curStreamParams_.samplingRate / AUDIO_MS_PER_SECOND;
+    if (speedEnable_) {
+        frameLatency += SONIC_LATENCY_IN_MS * curStreamParams_.samplingRate / AUDIO_MS_PER_SECOND;
+    }
+    
     // real frameposition
     uint64_t framePosition = unprocessSamples > frameLatency ? unprocessSamples - frameLatency : 0;
     framePosition += dropPosition_.load();

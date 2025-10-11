@@ -34,7 +34,10 @@ constexpr uint32_t HISTORY_INTERVAL_S = 7;  // 7s buffer for rewind
 
 HpaeOffloadRendererManager::HpaeOffloadRendererManager(HpaeSinkInfo &sinkInfo)
     : hpaeNoLockQueue_(CURRENT_REQUEST_COUNT), sinkInfo_(sinkInfo)
-{}
+{
+    HpaeNodeInfo nodeInfo;
+    renderNoneEffectNode_ = std::make_shared<HpaeRenderEffectNode>(nodeInfo);
+}
 
 HpaeOffloadRendererManager::~HpaeOffloadRendererManager()
 {
@@ -48,20 +51,15 @@ HpaeOffloadRendererManager::~HpaeOffloadRendererManager()
 std::shared_ptr<HpaeSinkInputNode> HpaeOffloadRendererManager::CreateInputSession(const HpaeStreamInfo &streamInfo)
 {
     HpaeNodeInfo nodeInfo;
-    nodeInfo.channels = streamInfo.channels;
-    nodeInfo.format = streamInfo.format;
-    nodeInfo.frameLen = streamInfo.frameLen;
-    nodeInfo.streamType = streamInfo.streamType;
-    nodeInfo.sessionId = streamInfo.sessionId;
-    nodeInfo.samplingRate = static_cast<AudioSamplingRate>(streamInfo.samplingRate);
-    nodeInfo.customSampleRate = streamInfo.customSampleRate;
+    ConfigNodeInfo(nodeInfo, streamInfo);
     nodeInfo.sceneType = TransStreamTypeToSceneType(streamInfo.streamType);
-    nodeInfo.effectInfo = streamInfo.effectInfo;
     nodeInfo.historyFrameCount = nodeInfo.frameLen ?
-        HISTORY_INTERVAL_S * nodeInfo.samplingRate / nodeInfo.frameLen : 0;
+        HISTORY_INTERVAL_S * (nodeInfo.customSampleRate ? nodeInfo.customSampleRate : nodeInfo.samplingRate)
+        / nodeInfo.frameLen : 0;
     nodeInfo.statusCallback = weak_from_this();
     nodeInfo.deviceClass = sinkInfo_.deviceClass;
     nodeInfo.deviceNetId = sinkInfo_.deviceNetId;
+    nodeInfo.effectInfo = streamInfo.effectInfo;
     auto sinkInputNode = std::make_shared<HpaeSinkInputNode>(nodeInfo);
     sinkInputNode->SetAppUid(streamInfo.uid);
     AddNodeToMap(sinkInputNode);
@@ -78,6 +76,7 @@ int32_t HpaeOffloadRendererManager::AddNodeToSink(const std::shared_ptr<HpaeSink
 void HpaeOffloadRendererManager::AddNodeToMap(std::shared_ptr<HpaeSinkInputNode> node)
 {
     sinkInputNodeMap_[node->GetSessionId()] = node;
+    renderNoneEffectNode_->AudioOffloadRendererCreate(node->GetNodeInfo(), sinkInfo_);
     if (curNode_ == nullptr) {
         curNode_ = node;
     }
@@ -85,6 +84,10 @@ void HpaeOffloadRendererManager::AddNodeToMap(std::shared_ptr<HpaeSinkInputNode>
 
 void HpaeOffloadRendererManager::RemoveNodeFromMap(uint32_t sessionId)
 {
+    auto node = SafeGetMap(sinkInputNodeMap_, sessionId);
+    if (node != nullptr) {
+        renderNoneEffectNode_->AudioOffloadRendererRelease(node->GetNodeInfo(), sinkInfo_);
+    }
     sinkInputNodeMap_.erase(sessionId);
     if (curNode_ && curNode_->GetSessionId() == sessionId) {
         curNode_ = nullptr;
@@ -114,7 +117,8 @@ void HpaeOffloadRendererManager::AddSingleNodeToSink(const std::shared_ptr<HpaeS
     nodeInfo.deviceClass = sinkInfo_.deviceClass;
     nodeInfo.deviceNetId = sinkInfo_.deviceNetId;
     // 7s history buffer to rewind
-    nodeInfo.historyFrameCount = HISTORY_INTERVAL_S * nodeInfo.samplingRate / nodeInfo.frameLen;
+    nodeInfo.historyFrameCount = HISTORY_INTERVAL_S * (nodeInfo.customSampleRate ?
+        nodeInfo.customSampleRate : nodeInfo.samplingRate) / nodeInfo.frameLen;
     nodeInfo.statusCallback = weak_from_this();
     node->SetNodeInfo(nodeInfo);
     uint32_t sessionId = nodeInfo.sessionId;
@@ -152,7 +156,10 @@ int32_t HpaeOffloadRendererManager::CreateStream(const HpaeStreamInfo &streamInf
     if (!IsInit()) {
         return ERR_INVALID_OPERATION;
     }
-    CHECK_AND_RETURN_RET_LOG(CheckStreamInfo(streamInfo) == SUCCESS, ERROR, "Check StreamInfo ERROR");
+    int32_t checkRet = CheckStreamInfo(streamInfo);
+    if (checkRet != SUCCESS) {
+        return checkRet;
+    }
     auto request = [this, streamInfo]() {
         auto node = CreateInputSession(streamInfo);
         node->SetState(HPAE_SESSION_PREPARED);
@@ -214,6 +221,7 @@ int32_t HpaeOffloadRendererManager::ConnectInputSession()
     loudnessGainNode_->SetLoudnessGain(curNode_->GetLoudnessGain());
     converterForLoudness_->Connect(curNode_);
     converterForLoudness_->RegisterCallback(this);
+    renderNoneEffectNode_->AudioOffloadRendererStart(curNode_->GetNodeInfo(), sinkInfo_);
 
     return SUCCESS;
 }
@@ -246,6 +254,7 @@ int32_t HpaeOffloadRendererManager::DisConnectInputSession()
     converterForLoudness_ = nullptr;
     loudnessGainNode_ = nullptr;
     converterForOutput_ = nullptr;
+    renderNoneEffectNode_->AudioOffloadRendererStop(curNode_->GetNodeInfo(), sinkInfo_);
     return SUCCESS;
 }
 
@@ -712,6 +721,7 @@ int32_t HpaeOffloadRendererManager::GetSinkInputInfo(uint32_t sessionId, HpaeSin
     CHECK_AND_RETURN_RET_LOG(node, ERR_INVALID_OPERATION,
         "GetSinkInputInfo not find sessionId %{public}u", sessionId);
     sinkInputInfo.nodeInfo = node->GetNodeInfo();
+    sinkInputInfo.rendererSessionInfo.state = node->GetState();
     return SUCCESS;
 }
 
@@ -749,7 +759,26 @@ void HpaeOffloadRendererManager::OnNodeStatusUpdate(uint32_t sessionId, IOperati
 
 void HpaeOffloadRendererManager::OnRequestLatency(uint32_t sessionId, uint64_t &latency)
 {
-    latency = sinkOutputNode_->GetLatency();
+    uint64_t processLatency = 0;
+
+    if (converterForLoudness_) {
+        processLatency += converterForLoudness_->GetLatency();
+    }
+
+    if (loudnessGainNode_) {
+        processLatency += loudnessGainNode_->GetLatency();
+    }
+
+    if (converterForOutput_) {
+        processLatency += converterForOutput_->GetLatency();
+    }
+
+    if (sinkOutputNode_) {
+        processLatency += sinkOutputNode_->GetLatency();
+    }
+
+    latency += processLatency;
+    return;
 }
 
 void HpaeOffloadRendererManager::OnRewindAndFlush(uint64_t rewindTime, uint64_t hdiFramePosition)

@@ -109,10 +109,6 @@ float AudioVolume::GetVolume(uint32_t sessionId, int32_t streamType, const std::
     if (itSV != systemVolume_.end()) {
         volumes->volumeSystem = itSV->second.totalVolume_;
         volumeLevel = itSV->second.volumeLevel_;
-        if ((streamType == STREAM_VOICE_CALL || streamType == STREAM_VOICE_COMMUNICATION) &&
-            IsVgsVolumeSupported() && volumes->volumeSystem > 0.0f) {
-            volumes->volumeSystem = 1.0f;
-        }
     } else {
         AUDIO_ERR_LOG("no system volume, volumeType:%{public}d deviceClass%{public}s", volumeType, deviceClass.c_str());
     }
@@ -653,13 +649,18 @@ void AudioVolume::SetVgsVolumeSupported(bool isVgsSupported)
 inline bool AudioVolume::IsVgsVolumeSupported() const
 {
     // solve bluetooth sco connneted then connect typec headset, the volume of typec headset can not be adjusted.
-    return isVgsVolumeSupported_ && currentActiveDevice_ == DEVICE_TYPE_BLUETOOTH_SCO;
+    return isVgsVolumeSupported_ && isScoActive_;
 }
 
-void AudioVolume::SetCurrentActiveDevice(DeviceType currentActiveDevice)
+void AudioVolume::SetScoActive(bool isActive)
 {
-    AUDIO_INFO_LOG("SetCurrentActiveDevice %{public}d", currentActiveDevice);
-    currentActiveDevice_ = currentActiveDevice;
+    isScoActive_ = isActive;
+}
+
+DeviceType AudioVolume::GetCurrentActiveDevice()
+{
+    AUDIO_INFO_LOG("GetCurrentActiveDevice %{public}d", currentActiveDevice_);
+    return currentActiveDevice_;
 }
 
 void AudioVolume::SetOffloadType(uint32_t streamIndex, int32_t offloadType)

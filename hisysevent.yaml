@@ -333,6 +333,20 @@ MOVE_STREAM_EXCEPTION:
   STREAM_TYPE: {type: UINT32, desc: stream type}
   ERROR_DESCRIPTION: {type: STRING, desc: error description}
 
+DESIGNATE_AUDIO_CAPTURE_DEVICE:
+  __BASE: {type: STATISTIC, level: CRITICAL, desc: designate voice recognition audio capture device}
+  APP_NAME: {type: STRING, desc: application/process name}
+  STREAM_TYPE: {type: UINT8, desc: source type of audio capture stream}
+  DEVICE_TYPE: {type: UINT8, desc: audio device type}
+  ERROR_CODE: {type: UINT8, desc: error code}
+
+MODIFY_CAPTURE_DEVICE_SPECIALLY:
+  __BASE: {type: STATISTIC, level: CRITICAL, desc: trigger special rule modify audio capture device}
+  APP_NAME: {type: STRING, desc: application or process name}
+  STREAM_TYPE: {type: UINT8, desc: source type of audio capture stream}
+  DEVICE_TYPE_BEFORE_CHANGE: {type: UINT8, desc: audio device type before change}
+  DEVICE_TYPE_AFTER_CHANGE: {type: UINT8, desc: audio device type after change}
+
 VOLUME_API_INVOKE:
   __BASE: {type: STATISTIC, level: CRITICAL, desc: Ivocation of volume-related APIs}
   APP_NAME: {type: STRING, desc: application name}

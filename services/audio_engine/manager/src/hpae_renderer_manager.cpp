@@ -38,6 +38,10 @@ namespace AudioStandard {
 namespace HPAE {
 namespace {
     constexpr float SUSPEND_TIME_OUT_S = 3.1; // prevent stop not success
+    constexpr int64_t AUDIO_NS_PER_US = 1000;
+    constexpr int64_t BUFFER_DURATION_US = 10 * 1000; // 10ms
+    constexpr int64_t UNDERRUN_BYPASS_DURATION_NS = 60 * 1000 * 1000; // 60ms
+    const std::string REMOTE_DEVICE_CLASS = "remote";
 }
 HpaeRendererManager::HpaeRendererManager(HpaeSinkInfo &sinkInfo)
     : hpaeNoLockQueue_(CURRENT_REQUEST_COUNT), sinkInfo_(sinkInfo)
@@ -56,41 +60,28 @@ bool HpaeRendererManager::IsMchDevice()
     return sinkInfo_.deviceName == "MCH_Speaker" || sinkInfo_.deviceName == "DP_MCH_speaker";
 }
 
+bool HpaeRendererManager::IsRemoteDevice()
+{
+    return sinkInfo_.deviceClass == REMOTE_DEVICE_CLASS;
+}
+
 int32_t HpaeRendererManager::CreateInputSession(const HpaeStreamInfo &streamInfo)
 {
     Trace trace("[" + std::to_string(streamInfo.sessionId) + "]HpaeRendererManager::CreateInputSession");
     HpaeNodeInfo nodeInfo;
-    nodeInfo.channels = streamInfo.channels;
-    nodeInfo.format = streamInfo.format;
-    nodeInfo.frameLen = streamInfo.frameLen;
-    nodeInfo.channelLayout = (AudioChannelLayout)streamInfo.channelLayout;
-    nodeInfo.streamType = streamInfo.streamType;
-    nodeInfo.sessionId = streamInfo.sessionId;
-    nodeInfo.samplingRate = static_cast<AudioSamplingRate>(streamInfo.samplingRate);
-    nodeInfo.customSampleRate = streamInfo.customSampleRate;
+    ConfigNodeInfo(nodeInfo, streamInfo);
     nodeInfo.sceneType = TransToProperSceneType(streamInfo.effectInfo.streamUsage, streamInfo.effectInfo.effectScene);
-    nodeInfo.effectInfo = streamInfo.effectInfo;
     TransNodeInfoForCollaboration(nodeInfo, isCollaborationEnabled_);
-    nodeInfo.fadeType = streamInfo.fadeType;
     nodeInfo.statusCallback = weak_from_this();
     nodeInfo.deviceClass = sinkInfo_.deviceClass;
     nodeInfo.deviceNetId = sinkInfo_.deviceNetId;
-    sinkInputNodeMap_[streamInfo.sessionId] = std::make_shared<HpaeSinkInputNode>(nodeInfo);
+    sinkInputNodeMap_[streamInfo.sessionId] = std::make_shared<HpaeSinkInputNode>(nodeInfo, sinkInfo_);
     sinkInputNodeMap_[streamInfo.sessionId]->SetAppUid(streamInfo.uid);
     AUDIO_INFO_LOG("streamType %{public}u, sessionId = %{public}u, current sceneType is %{public}d",
         nodeInfo.streamType,
         nodeInfo.sessionId,
         nodeInfo.sceneType);
     CreateProcessCluster(nodeInfo);
-    if (!sessionNodeMap_[nodeInfo.sessionId].bypass) {
-        CHECK_AND_RETURN_RET_LOG(SafeGetMap(sceneClusterMap_, nodeInfo.sceneType), ERROR,
-            "could not find processorType %{public}d", nodeInfo.sceneType);
-        sceneTypeToProcessClusterCountMap_[nodeInfo.sceneType]++;
-        int32_t ret = sceneClusterMap_[nodeInfo.sceneType]->AudioRendererCreate(nodeInfo);
-        if (ret != SUCCESS) {
-            AUDIO_WARNING_LOG("update audio effect when creating failed, ret = %{public}d", ret);
-        }
-    }
     return SUCCESS;
 }
 
@@ -122,10 +113,10 @@ void HpaeRendererManager::AddSingleNodeToSink(const std::shared_ptr<HpaeSinkInpu
 
     HILOG_COMM_INFO("[FinishMove] session :%{public}u to sink:%{public}s, sceneType is %{public}d",
         sessionId, sinkInfo_.deviceClass.c_str(), nodeInfo.sceneType);
-    CreateEffectAndConnect(nodeInfo, isConnect);
+    CreateProcessClusterAndConnect(nodeInfo, isConnect);
 }
 
-void HpaeRendererManager::CreateEffectAndConnect(HpaeNodeInfo &nodeInfo, bool isConnect)
+void HpaeRendererManager::CreateProcessClusterAndConnect(HpaeNodeInfo &nodeInfo, bool isConnect)
 {
     uint32_t sessionId = nodeInfo.sessionId;
     HpaeNodeInfo processNodeInfo = nodeInfo;
@@ -134,16 +125,6 @@ void HpaeRendererManager::CreateEffectAndConnect(HpaeNodeInfo &nodeInfo, bool is
     processNodeInfo.channels = STEREO;
     processNodeInfo.channelLayout = CH_LAYOUT_STEREO;
     CreateProcessCluster(processNodeInfo);
-    if (!sessionNodeMap_[sessionId].bypass) {
-        CHECK_AND_RETURN_LOG(SafeGetMap(sceneClusterMap_, nodeInfo.sceneType),
-            "could not find processorType %{public}d", nodeInfo.sceneType);
-        sceneTypeToProcessClusterCountMap_[nodeInfo.sceneType]++;
-        int32_t ret = sceneClusterMap_[nodeInfo.sceneType]->AudioRendererCreate(nodeInfo);
-        if (ret != SUCCESS) {
-            AUDIO_WARNING_LOG("session:%{public}u update audio effect when creating failed ret %{public}d",
-                sessionId, ret);
-        }
-    }
 
     CHECK_AND_RETURN_LOG(isConnect == true, "not need connect session:%{public}d", sessionId);
     if (sessionNodeMap_[sessionId].state == HPAE_SESSION_RUNNING) {
@@ -224,6 +205,17 @@ void HpaeRendererManager::CreateProcessCluster(HpaeNodeInfo &nodeInfo)
     std::string sceneType = TransProcessorTypeToSceneType(nodeInfo.sceneType);
     int32_t processClusterDecision = AudioEffectChainManager::GetInstance()->CheckProcessClusterInstances(sceneType);
     CreateProcessClusterInner(nodeInfo, processClusterDecision);
+
+    HpaeProcessorType sceneTypeConnect = GetProcessorType(nodeInfo.sessionId);
+    CHECK_AND_RETURN_LOG(SafeGetMap(sceneClusterMap_, sceneTypeConnect),
+        "could not find processorType %{public}d", sceneTypeConnect);
+    if (!sessionNodeMap_[nodeInfo.sessionId].bypass) {
+        sceneTypeToProcessClusterCountMap_[sceneTypeConnect]++;
+    }
+    int32_t ret = sceneClusterMap_[sceneTypeConnect]->AudioRendererCreate(nodeInfo, sinkInfo_);
+    if (ret != SUCCESS) {
+        AUDIO_WARNING_LOG("update audio effect when creating failed, ret = %{public}d", ret);
+    }
 }
 
 int32_t HpaeRendererManager::AddAllNodesToSink(
@@ -242,7 +234,7 @@ HpaeProcessorType HpaeRendererManager::TransToProperSceneType(StreamUsage stream
 {
     if (sinkInfo_.lib == "libmodule-split-stream-sink.z.so") {
         return TransStreamUsageToSplitSceneType(streamUsage, sinkInfo_.splitMode);
-    } else if (sinkInfo_.deviceClass == "remote" || IsMchDevice()) {
+    } else if (IsRemoteDevice() || IsMchDevice()) {
         return HPAE_SCENE_EFFECT_NONE;
     } else {
         return TransEffectSceneToSceneType(effectScene);
@@ -252,9 +244,10 @@ HpaeProcessorType HpaeRendererManager::TransToProperSceneType(StreamUsage stream
 HpaeProcessorType HpaeRendererManager::GetProcessorType(uint32_t sessionId)
 {
     HpaeNodeInfo nodeInfo = sinkInputNodeMap_[sessionId]->GetNodeInfo();
-    if ((sessionNodeMap_[sessionId].bypass || nodeInfo.effectInfo.effectMode == EFFECT_NONE) &&
-        (!isSplitProcessorType(nodeInfo.sceneType))) {
-            return HPAE_SCENE_EFFECT_NONE;
+    std::string sceneType = TransProcessorTypeToSceneType(nodeInfo.sceneType);
+    if ((!isSplitProcessorType(nodeInfo.sceneType)) && (sessionNodeMap_[sessionId].bypass ||
+        !AudioEffectChainManager::GetInstance()->ExistAudioEffectChainArm(sceneType, nodeInfo.effectInfo.effectMode))) {
+        return HPAE_SCENE_EFFECT_NONE;
     }
     return nodeInfo.sceneType;
 }
@@ -265,27 +258,12 @@ void HpaeRendererManager::RefreshProcessClusterByDeviceInner(const std::shared_p
     HpaeNodeInfo nodeInfo = node->GetNodeInfo();
     std::string sceneType = TransProcessorTypeToSceneType(nodeInfo.sceneType);
     int32_t processClusterDecision = AudioEffectChainManager::GetInstance()->CheckProcessClusterInstances(sceneType);
-    bool isConnected = (node->isConnected_) ? true : false;
-    if (processClusterDecision != USE_NONE_PROCESSCLUSTER && sessionNodeMap_[nodeInfo.sessionId].bypass) {
-        AUDIO_INFO_LOG("current processCluster is incorrect, refresh to %{public}d", processClusterDecision);
+    if ((processClusterDecision != USE_NONE_PROCESSCLUSTER && sessionNodeMap_[nodeInfo.sessionId].bypass) ||
+        (processClusterDecision == USE_NONE_PROCESSCLUSTER && !sessionNodeMap_[nodeInfo.sessionId].bypass)) {
+        AUDIO_INFO_LOG("refresh to %{public}d", processClusterDecision);
         TriggerStreamState(nodeInfo.sessionId, node);
         DeleteProcessCluster(nodeInfo.sessionId);
-        CreateProcessClusterInner(nodeInfo, processClusterDecision);
-        CHECK_AND_RETURN_LOG(SafeGetMap(sceneClusterMap_, nodeInfo.sceneType),
-            "could not find processorType %{public}d", nodeInfo.sceneType);
-        sceneTypeToProcessClusterCountMap_[nodeInfo.sceneType]++;
-        sceneClusterMap_[nodeInfo.sceneType]->AudioRendererCreate(nodeInfo);
-        if (isConnected) {
-            ConnectInputSession(nodeInfo.sessionId);
-        }
-    } else if (processClusterDecision == USE_NONE_PROCESSCLUSTER && !sessionNodeMap_[nodeInfo.sessionId].bypass) {
-        AUDIO_INFO_LOG("current processCluster is incorrect, refresh to %{public}d", processClusterDecision);
-        TriggerStreamState(nodeInfo.sessionId, node);
-        DeleteProcessCluster(nodeInfo.sessionId);
-        sessionNodeMap_[nodeInfo.sessionId].bypass = true;
-        if (isConnected) {
-            ConnectInputSession(nodeInfo.sessionId);
-        }
+        CreateProcessClusterAndConnect(nodeInfo);
     }
 }
 
@@ -305,7 +283,10 @@ int32_t HpaeRendererManager::CreateStream(const HpaeStreamInfo &streamInfo)
     if (!IsInit()) {
         return ERR_INVALID_OPERATION;
     }
-    CHECK_AND_RETURN_RET_LOG(CheckStreamInfo(streamInfo) == SUCCESS, ERROR, "Check StreamInfo ERROR");
+    int32_t checkRet = CheckStreamInfo(streamInfo);
+    if (checkRet != SUCCESS) {
+        return checkRet;
+    }
     auto request = [this, streamInfo]() {
         Trace trace("HpaeRendererManager::CreateStream id[" +
             std::to_string(streamInfo.sessionId) + "]");
@@ -335,78 +316,42 @@ int32_t HpaeRendererManager::DestroyStream(uint32_t sessionId)
         SetSessionState(sessionId, HPAE_SESSION_RELEASED);
         sinkInputNodeMap_[sessionId]->SetState(HPAE_SESSION_RELEASED);
         DeleteInputSession(sessionId);
+        isNeedInitEffectBufferFlag_ = false;
     };
     SendRequest(request, __func__);
-    return SUCCESS;
-}
-
-int32_t HpaeRendererManager::DeleteConnectInputProcessor(
-    const std::shared_ptr<HpaeSinkInputNode> &sinkInputNode)
-{
-    uint32_t sessionId = sinkInputNode->GetSessionId();
-    HpaeNodeInfo nodeInfo = sinkInputNode->GetNodeInfo();
-    HpaeProcessorType sceneType = GetProcessorType(sessionId);
-    if (SafeGetMap(sceneClusterMap_, sceneType)) {
-        DisConnectProcessCluster(nodeInfo, sceneType, sessionId);
-    }
     return SUCCESS;
 }
 
 int32_t HpaeRendererManager::DeleteInputSession(uint32_t sessionId)
 {
     Trace trace("[" + std::to_string(sessionId) + "]HpaeRendererManager::DeleteInputSession");
-    if (!SafeGetMap(sinkInputNodeMap_, sessionId)) {
-        AUDIO_INFO_LOG("could not find session:%{public}d", sessionId);
-        return SUCCESS;
-    }
-    DeleteConnectInputProcessor(sinkInputNodeMap_[sessionId]);
-    sinkInputNodeMap_.erase(sessionId);
-    sessionNodeMap_.erase(sessionId);
-    return SUCCESS;
-}
-
-
-int32_t HpaeRendererManager::DeleteInputSessionForMove(uint32_t sessionId)
-{
-    Trace trace("[" + std::to_string(sessionId) + "]HpaeRendererManager::DeleteInputSessionForMove");
     DeleteProcessCluster(sessionId);
     sinkInputNodeMap_.erase(sessionId);
     sessionNodeMap_.erase(sessionId);
     return SUCCESS;
 }
 
-void HpaeRendererManager::DisConnectProcessCluster(
-    const HpaeNodeInfo &nodeInfo, HpaeProcessorType sceneType, uint32_t sessionId)
+int32_t HpaeRendererManager::DeleteProcessClusterInner(uint32_t sessionId, HpaeProcessorType sceneType)
 {
-    Trace trace("[" + std::to_string(sessionId) +
-        "]HpaeRendererManager::DisConnectProcessCluster sceneType:" + std::to_string(sceneType));
-    if (!sessionNodeMap_[sessionId].bypass) {
-        CHECK_AND_RETURN_LOG(SafeGetMap(sceneClusterMap_, nodeInfo.sceneType),
-            "could not find processorType %{public}d", nodeInfo.sceneType);
-        sceneClusterMap_[nodeInfo.sceneType]->AudioRendererRelease(sinkInputNodeMap_[sessionId]->GetNodeInfo());
+    if (sessionNodeMap_[sessionId].bypass) {
+        AUDIO_INFO_LOG("none processCluster no need to delete processCluster");
+        return ERROR;
     }
-    sceneClusterMap_[sceneType]->DisConnect(sinkInputNodeMap_[sessionId]);
-    sinkInputNodeMap_[sessionId]->isConnected_ = false;
-    if (!sessionNodeMap_[sessionId].bypass) {
-        sceneTypeToProcessClusterCountMap_[nodeInfo.sceneType]--;
-        if (sceneClusterMap_[nodeInfo.sceneType] == sceneClusterMap_[HPAE_SCENE_DEFAULT]) {
-            sceneTypeToProcessClusterCountMap_[HPAE_SCENE_DEFAULT]--;
+    if (sceneTypeToProcessClusterCountMap_.count(sceneType) && sceneTypeToProcessClusterCountMap_[sceneType] == 0) {
+        if (sceneClusterMap_[sceneType] == sceneClusterMap_[HPAE_SCENE_DEFAULT] || IsClusterDisConnected(sceneType)) {
+            sceneClusterMap_.erase(sceneType);
+            sceneTypeToProcessClusterCountMap_.erase(sceneType);
+            AUDIO_INFO_LOG("sessionId %{public}u, processCluster %{public}d has been erased", sessionId, sceneType);
         }
-        AUDIO_INFO_LOG("sceneType %{public}d is deleted, current count: %{public}d, default count: %{public}d",
-            nodeInfo.sceneType, sceneTypeToProcessClusterCountMap_[nodeInfo.sceneType],
-            sceneTypeToProcessClusterCountMap_[HPAE_SCENE_DEFAULT]);
     }
-}
 
-int32_t HpaeRendererManager::DeleteProcessClusterInner(HpaeProcessorType sceneType)
-{
-    if (sceneTypeToProcessClusterCountMap_[sceneType] == 0) {
-        sceneClusterMap_.erase(sceneType);
-        sceneTypeToProcessClusterCountMap_.erase(sceneType);
-    }
-    if (sceneTypeToProcessClusterCountMap_[HPAE_SCENE_DEFAULT] == 0) {
-        sceneClusterMap_.erase(HPAE_SCENE_DEFAULT);
-        sceneTypeToProcessClusterCountMap_.erase(HPAE_SCENE_DEFAULT);
+    if (sceneTypeToProcessClusterCountMap_.count(HPAE_SCENE_DEFAULT) &&
+        sceneTypeToProcessClusterCountMap_[HPAE_SCENE_DEFAULT] == 0) {
+        if (IsClusterDisConnected(HPAE_SCENE_DEFAULT)) {
+            sceneClusterMap_.erase(HPAE_SCENE_DEFAULT);
+            sceneTypeToProcessClusterCountMap_.erase(HPAE_SCENE_DEFAULT);
+            AUDIO_INFO_LOG("processCluster default has been erased");
+        }
     }
     return SUCCESS;
 }
@@ -418,23 +363,10 @@ int32_t HpaeRendererManager::DeleteProcessCluster(uint32_t sessionId)
         return SUCCESS;
     }
     HpaeNodeInfo nodeInfo = sinkInputNodeMap_[sessionId]->GetNodeInfo();
-    HpaeProcessorType sceneType = GetProcessorType(sessionId);
-    if (SafeGetMap(sceneClusterMap_, sceneType)) {
-        DisConnectProcessCluster(nodeInfo, sceneType, sessionId);
-        if (sceneClusterMap_[sceneType]->GetPreOutNum() == 0) {
-            sceneClusterMap_[sceneType]->DisConnectMixerNode();
-            if (outputCluster_ != nullptr) {
-                outputCluster_->DisConnect(sceneClusterMap_[sceneType]);
-            }
-            // for collaboration
-            if (sceneType == HPAE_SCENE_COLLABORATIVE && hpaeCoBufferNode_ != nullptr) {
-                hpaeCoBufferNode_->DisConnect(sceneClusterMap_[sceneType]);
-                TriggerCallback(DISCONNECT_CO_BUFFER_NODE, hpaeCoBufferNode_);
-            }
-            sceneClusterMap_[sceneType]->SetConnectedFlag(false);
-        }
-    }
-    DeleteProcessClusterInner(sceneType);
+    HpaeProcessorType sceneType = sinkInputNodeMap_[sessionId]->connectedProcessorType_;
+    DereferenceInputCluster(sessionId);
+    DisConnectOutputCluster(sceneType);
+    DeleteProcessClusterInner(sessionId, nodeInfo.sceneType);
     return SUCCESS;
 }
 
@@ -468,15 +400,16 @@ int32_t HpaeRendererManager::ConnectInputSession(uint32_t sessionId)
     return SUCCESS;
 }
 
-void HpaeRendererManager::UpdateStreamType(const std::shared_ptr<HpaeNode> sourceNode,
-    std::shared_ptr<HpaeNode> dstNode)
+void HpaeRendererManager::UpdateStreamProp(const std::shared_ptr<const HpaeNode> &sourceNode,
+    const std::shared_ptr<HpaeNode> &dstNode)
 {
     if (sourceNode == nullptr || dstNode == nullptr) {
         AUDIO_ERR_LOG("copy node err, node is null");
         return;
     }
     HpaeNodeInfo tmpNodeInfo = dstNode->GetNodeInfo();
-    tmpNodeInfo.streamType = sourceNode->GetNodeInfo().streamType;
+    tmpNodeInfo.streamType = sourceNode->GetStreamType();
+    tmpNodeInfo.effectInfo.streamUsage = sourceNode->GetEffectStreamUsage();
     dstNode->SetNodeInfo(tmpNodeInfo);
 }
 
@@ -492,39 +425,52 @@ void HpaeRendererManager::ConnectProcessCluster(uint32_t sessionId, HpaeProcesso
             toBeStoppedSceneTypeToSessionMap_.erase(tmpSceneType);
         } else {
             if (SafeGetMap(sinkInputNodeMap_, sessionIdToStop)) {
-                sceneClusterMap_[sceneType]->AudioRendererStop(sinkInputNodeMap_[sessionIdToStop]->GetNodeInfo());
+                sceneClusterMap_[sceneType]->AudioRendererStop(sinkInputNodeMap_[sessionIdToStop]->GetNodeInfo(),
+                    sinkInfo_);
             }
             toBeStoppedSceneTypeToSessionMap_.erase(tmpSceneType);
-            int32_t ret = sceneClusterMap_[sceneType]->AudioRendererStart(sinkInputNodeMap_[sessionId]->GetNodeInfo());
+            int32_t ret = sceneClusterMap_[sceneType]->AudioRendererStart(sinkInputNodeMap_[sessionId]->GetNodeInfo(),
+                sinkInfo_);
             if (ret != SUCCESS) {
                 AUDIO_WARNING_LOG("update audio effect when starting failed, ret = %{public}d", ret);
             }
         }
     } else {
-        int32_t ret = sceneClusterMap_[sceneType]->AudioRendererStart(sinkInputNodeMap_[sessionId]->GetNodeInfo());
+        int32_t ret = sceneClusterMap_[sceneType]->AudioRendererStart(sinkInputNodeMap_[sessionId]->GetNodeInfo(),
+            sinkInfo_);
         if (ret != SUCCESS) {
             AUDIO_WARNING_LOG("update audio effect when starting failed, ret = %{public}d", ret);
         }
     }
     // update node info for processcluster
-    UpdateStreamType(sinkInputNodeMap_[sessionId], sceneClusterMap_[sceneType]->GetSharedInstance());
+    UpdateStreamProp(sinkInputNodeMap_[sessionId], sceneClusterMap_[sceneType]->GetSharedInstance());
+    ConnectOutputCluster(sessionId, sceneType);
+    ConnectInputCluster(sessionId, sceneType);
+    std::shared_ptr<HpaeSinkInputNode> sinkInputNode = SafeGetMap(sinkInputNodeMap_, sessionId);
+    CHECK_AND_RETURN_LOG(sinkInputNode != nullptr, "sinkInputNode is nullptr");
+    sceneClusterMap_[sceneType]->SetLoudnessGain(sessionId, sinkInputNode->GetLoudnessGain());
+}
+
+void HpaeRendererManager::ConnectInputCluster(uint32_t sessionId, HpaeProcessorType sceneType)
+{
+    sceneClusterMap_[sceneType]->Connect(sinkInputNodeMap_[sessionId]);
+    sinkInputNodeMap_[sessionId]->connectedProcessorType_ = sceneType;
+}
+
+void HpaeRendererManager::ConnectOutputCluster(uint32_t sessionId, HpaeProcessorType sceneType)
+{
     if (!outputCluster_->IsProcessClusterConnected(sceneType) && !sceneClusterMap_[sceneType]->GetConnectedFlag()) {
         outputCluster_->Connect(sceneClusterMap_[sceneType]);
         sceneClusterMap_[sceneType]->SetConnectedFlag(true);
     } else {
         outputCluster_->UpdateStreamInfo(sceneClusterMap_[sceneType]);
     }
-    sceneClusterMap_[sceneType]->Connect(sinkInputNodeMap_[sessionId]);
-    sinkInputNodeMap_[sessionId]->isConnected_ = true;
     if (sceneType == HPAE_SCENE_COLLABORATIVE && hpaeCoBufferNode_ != nullptr) {
-        uint32_t latency = outputCluster_->GetLatency();
+        uint32_t latency = outputCluster_->GetHdiLatency();
         hpaeCoBufferNode_->SetLatency(latency);
         hpaeCoBufferNode_->Connect(sceneClusterMap_[sceneType]);
         TriggerCallback(CONNECT_CO_BUFFER_NODE, hpaeCoBufferNode_);
     }
-    std::shared_ptr<HpaeSinkInputNode> sinkInputNode = SafeGetMap(sinkInputNodeMap_, sessionId);
-    CHECK_AND_RETURN_LOG(sinkInputNode != nullptr, "sinkInputNode is nullptr");
-    sceneClusterMap_[sceneType]->SetLoudnessGain(sessionId, sinkInputNode->GetLoudnessGain());
 }
 
 void HpaeRendererManager::MoveAllStreamToNewSink(const std::string &sinkName,
@@ -543,7 +489,7 @@ void HpaeRendererManager::MoveAllStreamToNewSink(const std::string &sinkName,
         }
     }
     for (const auto &it : sessionIds) {
-        DeleteInputSessionForMove(it);
+        DeleteInputSession(it);
     }
     HILOG_COMM_INFO("StartMove] session:%{public}s to sink name:%{public}s, move type:%{public}d",
         idStr.c_str(), name.c_str(), moveType);
@@ -593,7 +539,7 @@ void HpaeRendererManager::MoveStreamSync(uint32_t sessionId, const std::string &
         sessionId, sinkInfo_.deviceName.c_str(), sinkName.c_str());
     std::shared_ptr<HpaeSinkInputNode> inputNode = sinkInputNodeMap_[sessionId];
     TriggerStreamState(sessionId, inputNode);
-    DeleteInputSessionForMove(sessionId);
+    DeleteInputSession(sessionId);
     std::string name = sinkName;
     TriggerCallback(MOVE_SINK_INPUT, inputNode, name);
 }
@@ -621,6 +567,7 @@ int32_t HpaeRendererManager::Start(uint32_t sessionId)
         ConnectInputSession(sessionId);
         SetSessionState(sessionId, HPAE_SESSION_RUNNING);
         SetSessionFade(sessionId, OPERATION_STARTED);
+        isNeedInitEffectBufferFlag_ = true;
     };
     SendRequest(request, __func__);
     return SUCCESS;
@@ -653,7 +600,7 @@ int32_t HpaeRendererManager::DisConnectInputSession(uint32_t sessionId)
         AUDIO_INFO_LOG("DisConnectInputSession sessionId %{public}u", sessionId);
         return SUCCESS;
     }
-    HpaeProcessorType sceneType = GetProcessorType(sessionId);
+    HpaeProcessorType sceneType = sinkInputNodeMap_[sessionId]->connectedProcessorType_;
     if (SafeGetMap(sceneClusterMap_, sceneType)) {
         DisConnectInputCluster(sessionId, sceneType);
     }
@@ -665,22 +612,20 @@ void HpaeRendererManager::OnDisConnectProcessCluster(HpaeProcessorType sceneType
     auto request = [this, sceneType]() {
         AUDIO_INFO_LOG("mixerNode trigger callback, sceneType %{public}d", sceneType);
         if (SafeGetMap(sceneClusterMap_, sceneType) && sceneClusterMap_[sceneType]->GetPreOutNum() == 0) {
-            sceneClusterMap_[sceneType]->DisConnectMixerNode();
+            DisConnectOutputCluster(sceneType);
             // for collaboration
             if (sceneType == HPAE_SCENE_COLLABORATIVE && hpaeCoBufferNode_ != nullptr) {
                 hpaeCoBufferNode_->DisConnect(sceneClusterMap_[sceneType]);
                 TriggerCallback(DISCONNECT_CO_BUFFER_NODE, hpaeCoBufferNode_);
             }
-            outputCluster_->DisConnect(sceneClusterMap_[sceneType]);
-            sceneClusterMap_[sceneType]->SetConnectedFlag(false);
             if (toBeStoppedSceneTypeToSessionMap_.count(sceneType) &&
                 SafeGetMap(sinkInputNodeMap_, toBeStoppedSceneTypeToSessionMap_[sceneType])) {
                 sceneClusterMap_[sceneType]->
-                    AudioRendererStop(sinkInputNodeMap_[toBeStoppedSceneTypeToSessionMap_[sceneType]]->GetNodeInfo());
+                    AudioRendererStop(sinkInputNodeMap_[toBeStoppedSceneTypeToSessionMap_[sceneType]]->GetNodeInfo(),
+                        sinkInfo_);
             }
             toBeStoppedSceneTypeToSessionMap_.erase(sceneType);
         }
-        DeleteProcessClusterInner(sceneType);
     };
     SendRequest(request, __func__);
 }
@@ -688,12 +633,19 @@ void HpaeRendererManager::OnDisConnectProcessCluster(HpaeProcessorType sceneType
 void HpaeRendererManager::DisConnectInputCluster(uint32_t sessionId, HpaeProcessorType sceneType)
 {
     sceneClusterMap_[sceneType]->DisConnect(sinkInputNodeMap_[sessionId]);
-    sinkInputNodeMap_[sessionId]->isConnected_ = false;
+    sinkInputNodeMap_[sessionId]->connectedProcessorType_ = HPAE_SCENE_UNCONNECTED;
+
+    if (sessionNodeMap_[sessionId].bypass) {
+        CHECK_AND_RETURN_LOG(SafeGetMap(sceneClusterMap_, HPAE_SCENE_EFFECT_NONE),
+            "could not find processorType HPAE_SCENE_EFFECT_NONE");
+        AUDIO_INFO_LOG("none processCluster need send message to effectNode");
+        sceneClusterMap_[HPAE_SCENE_EFFECT_NONE]->AudioRendererRelease(sinkInputNodeMap_[sessionId]->GetNodeInfo(),
+            sinkInfo_);
+        return;
+    }
+
     if (sceneClusterMap_[sceneType]->GetPreOutNum() > 0) {
-        int32_t ret = sceneClusterMap_[sceneType]->AudioRendererStop(sinkInputNodeMap_[sessionId]->GetNodeInfo());
-        if (ret != SUCCESS) {
-            AUDIO_WARNING_LOG("update audio effect when stopping failed, ret = %{public}d", ret);
-        }
+        sceneClusterMap_[sceneType]->AudioRendererStop(sinkInputNodeMap_[sessionId]->GetNodeInfo(), sinkInfo_);
     } else {
         HpaeProcessorType tmpSceneType = (sceneClusterMap_[sceneType] ==
             SafeGetMap(sceneClusterMap_, HPAE_SCENE_DEFAULT)) ? HPAE_SCENE_DEFAULT : sceneType;
@@ -701,6 +653,47 @@ void HpaeRendererManager::DisConnectInputCluster(uint32_t sessionId, HpaeProcess
             "sessionId %{public}d to stop already existed", sessionId);
         toBeStoppedSceneTypeToSessionMap_[tmpSceneType] = sessionId;
         AUDIO_INFO_LOG("sessionId %{public}u will be stop", sessionId);
+    }
+}
+
+void HpaeRendererManager::DisConnectOutputCluster(HpaeProcessorType sceneType)
+{
+    if (SafeGetMap(sceneClusterMap_, sceneType) && sceneClusterMap_[sceneType]->GetPreOutNum() == 0 &&
+        sceneClusterMap_[sceneType]->GetConnectedFlag()) {
+        sceneClusterMap_[sceneType]->DisConnectMixerNode();
+        if (outputCluster_ != nullptr) {
+            outputCluster_->DisConnect(sceneClusterMap_[sceneType]);
+        }
+        sceneClusterMap_[sceneType]->SetConnectedFlag(false);
+    }
+}
+
+void HpaeRendererManager::DereferenceInputCluster(uint32_t sessionId)
+{
+    HpaeProcessorType sceneType = sinkInputNodeMap_[sessionId]->connectedProcessorType_;
+    if (SafeGetMap(sceneClusterMap_, sceneType)) {
+        sceneClusterMap_[sceneType]->DisConnect(sinkInputNodeMap_[sessionId]);
+        sinkInputNodeMap_[sessionId]->connectedProcessorType_ = HPAE_SCENE_UNCONNECTED;
+    }
+
+    if (sessionNodeMap_[sessionId].bypass) {
+        CHECK_AND_RETURN_LOG(SafeGetMap(sceneClusterMap_, HPAE_SCENE_EFFECT_NONE),
+            "could not find processorType HPAE_SCENE_EFFECT_NONE");
+        AUDIO_INFO_LOG("none processCluster need send message to effectNode");
+        sceneClusterMap_[HPAE_SCENE_EFFECT_NONE]->AudioRendererRelease(sinkInputNodeMap_[sessionId]->GetNodeInfo(),
+            sinkInfo_);
+        return;
+    }
+    HpaeNodeInfo nodeInfo = sinkInputNodeMap_[sessionId]->GetNodeInfo();
+    CHECK_AND_RETURN_LOG(SafeGetMap(sceneClusterMap_, nodeInfo.sceneType),
+        "could not find processorType %{public}d", nodeInfo.sceneType);
+    sceneClusterMap_[nodeInfo.sceneType]->AudioRendererRelease(nodeInfo, sinkInfo_);
+    sceneTypeToProcessClusterCountMap_[nodeInfo.sceneType]--;
+    AUDIO_INFO_LOG("sessionId %{public}u is disconnected from sceneType %{public}d, current count is %{public}d",
+        sessionId, nodeInfo.sceneType, sceneTypeToProcessClusterCountMap_[nodeInfo.sceneType]);
+    if (sceneClusterMap_[nodeInfo.sceneType] == sceneClusterMap_[HPAE_SCENE_DEFAULT]) {
+        sceneTypeToProcessClusterCountMap_[HPAE_SCENE_DEFAULT]--;
+        AUDIO_INFO_LOG("sceneType default count is %{public}d", sceneTypeToProcessClusterCountMap_[HPAE_SCENE_DEFAULT]);
     }
 }
 
@@ -719,6 +712,7 @@ int32_t HpaeRendererManager::Pause(uint32_t sessionId)
         if (!SetSessionFade(sessionId, OPERATION_PAUSED)) {
             DisConnectInputSession(sessionId);
         }
+        isNeedInitEffectBufferFlag_ = false;
     };
     SendRequest(request, __func__);
     return SUCCESS;
@@ -733,10 +727,13 @@ int32_t HpaeRendererManager::Flush(uint32_t sessionId)
             "Flush not find sessionId %{public}u", sessionId);
         // flush history buffer
         sinkInputNodeMap_[sessionId]->Flush();
-        HpaeProcessorType sceneType = GetProcessorType(sessionId);
+        HpaeProcessorType sceneType = (sinkInputNodeMap_[sessionId]->connectedProcessorType_ != HPAE_SCENE_UNCONNECTED)
+            ? sinkInputNodeMap_[sessionId]->connectedProcessorType_ : GetProcessorType(sessionId);
         CHECK_AND_RETURN_LOG(SafeGetMap(sceneClusterMap_, sceneType),
             "Flush not find sceneType: %{public}d in sceneClusterMap", static_cast<int32_t>(sceneType));
-        sceneClusterMap_[sceneType]->InitEffectBuffer(sessionId);
+        if (isNeedInitEffectBufferFlag_ == true) {
+            sceneClusterMap_[sceneType]->InitEffectBuffer(sessionId);
+        }
     };
     SendRequest(request, __func__);
     return SUCCESS;
@@ -773,6 +770,7 @@ int32_t HpaeRendererManager::Stop(uint32_t sessionId)
         if (!SetSessionFade(sessionId, OPERATION_STOPPED)) {
             DisConnectInputSession(sessionId);
         }
+        isNeedInitEffectBufferFlag_ = false;
     };
     SendRequest(request, __func__);
     return SUCCESS;
@@ -858,7 +856,7 @@ int32_t HpaeRendererManager::ReloadRenderManager(const HpaeSinkInfo &sinkInfo, b
         AUDIO_INFO_LOG("init device:%{public}s manager end", sinkInfo.deviceName.c_str());
         for (const auto &it : sinkInputNodeMap_) {
             HpaeNodeInfo nodeInfo = it.second->GetNodeInfo();
-            CreateEffectAndConnect(nodeInfo);
+            CreateProcessClusterAndConnect(nodeInfo);
         }
         AUDIO_INFO_LOG("connect device:%{public}s all processor end", sinkInfo.deviceName.c_str());
     };
@@ -878,6 +876,7 @@ int32_t HpaeRendererManager::InitManager(bool isReload)
         return checkRet;
     }
     nodeInfo.channels = sinkInfo_.channels;
+    nodeInfo.channelLayout = static_cast<AudioChannelLayout>(sinkInfo_.channelLayout);
     nodeInfo.format = sinkInfo_.format;
     nodeInfo.frameLen = sinkInfo_.frameLen;
     nodeInfo.nodeId = 0;
@@ -1017,8 +1016,9 @@ int32_t HpaeRendererManager::SetLoudnessGain(uint32_t sessionId, float loudnessG
             "session with Id %{public}d not in sinkInputNodeMap_", sessionId);
         sinkInputNode->SetLoudnessGain(loudnessGain);
 
-        HpaeProcessorType processorType = GetProcessorType(sessionId);
-        std::shared_ptr<HpaeProcessCluster> processCluster = SafeGetMap(sceneClusterMap_, processorType);
+        HpaeProcessorType sceneType = (sinkInputNodeMap_[sessionId]->connectedProcessorType_ != HPAE_SCENE_UNCONNECTED)
+            ? sinkInputNodeMap_[sessionId]->connectedProcessorType_ : GetProcessorType(sessionId);
+        std::shared_ptr<HpaeProcessCluster> processCluster = SafeGetMap(sceneClusterMap_, sceneType);
         CHECK_AND_RETURN_LOG(processCluster != nullptr,
             "session with Id %{public}d not in sceneClusterMap_", sessionId);
         processCluster->SetLoudnessGain(sessionId, loudnessGain);
@@ -1098,13 +1098,15 @@ void HpaeRendererManager::Process()
             noneStreamTime_ = noneStreamTime_ == 0 ? now : noneStreamTime_;
             if (now - noneStreamTime_ > SUSPEND_TIME_OUT_S * AUDIO_NS_PER_SECOND) {
                 outputCluster_->Stop();
-            } else {
-                outputCluster_->DoProcess();
+                return;
             }
         } else {
             noneStreamTime_ = 0;
-            outputCluster_->DoProcess();
         }
+        if (QueryOneStreamUnderrun()) {
+            return;
+        }
+        outputCluster_->DoProcess();
     }
 }
 
@@ -1233,7 +1235,21 @@ int32_t HpaeRendererManager::RegisterReadCallback(uint32_t sessionId,
 
 void HpaeRendererManager::OnRequestLatency(uint32_t sessionId, uint64_t &latency)
 {
-    // todo: add processLatency
+    CHECK_AND_RETURN_LOG(SafeGetMap(sinkInputNodeMap_, sessionId), "not find sessionId %{public}u", sessionId);
+    HpaeProcessorType sceneType = (sinkInputNodeMap_[sessionId]->connectedProcessorType_ != HPAE_SCENE_UNCONNECTED) ?
+        sinkInputNodeMap_[sessionId]->connectedProcessorType_ : GetProcessorType(sessionId);
+
+    uint64_t processLatency = 0;
+
+    if (SafeGetMap(sceneClusterMap_, sceneType)) {
+        processLatency += sceneClusterMap_[sceneType]->GetLatency(sessionId);
+        if (outputCluster_) {
+            processLatency += outputCluster_->GetLatency(
+                sceneClusterMap_[sceneType]->GetSharedInstance()->GetNodeInfo().sceneType);
+        }
+    }
+
+    latency += processLatency;
     return;
 }
 
@@ -1256,14 +1272,8 @@ void HpaeRendererManager::UpdateProcessClusterConnection(uint32_t sessionId, int
         AUDIO_INFO_LOG("no need to update the sceneType %{public}d", sceneType);
         return;
     }
-
-    if (effectMode == EFFECT_NONE) {
-        DisConnectInputCluster(sessionId, sceneType);
-        ConnectProcessCluster(sessionId, HPAE_SCENE_EFFECT_NONE);
-    } else {
-        DisConnectInputCluster(sessionId, HPAE_SCENE_EFFECT_NONE);
-        ConnectProcessCluster(sessionId, sceneType);
-    }
+    DisConnectInputSession(sessionId);
+    ConnectInputSession(sessionId);
 }
 
 std::string HpaeRendererManager::GetThreadName()
@@ -1275,7 +1285,8 @@ bool HpaeRendererManager::SetSessionFade(uint32_t sessionId, IOperation operatio
 {
     CHECK_AND_RETURN_RET_LOG(SafeGetMap(sinkInputNodeMap_, sessionId), false,
         "can not get input node of session %{public}u", sessionId);
-    HpaeProcessorType sceneType = GetProcessorType(sessionId);
+    HpaeProcessorType sceneType = (sinkInputNodeMap_[sessionId]->connectedProcessorType_ != HPAE_SCENE_UNCONNECTED)
+        ? sinkInputNodeMap_[sessionId]->connectedProcessorType_ : GetProcessorType(sessionId);
     AUDIO_INFO_LOG("sessionId is %{public}d, sceneType is %{public}d", sessionId, sceneType);
     std::shared_ptr<HpaeGainNode> sessionGainNode = nullptr;
     if (SafeGetMap(sceneClusterMap_, sceneType)) {
@@ -1412,11 +1423,7 @@ void HpaeRendererManager::ReConnectNodeForCollaboration(uint32_t sessionId)
     // todo fade out
     CHECK_AND_RETURN_LOG(SafeGetMap(sinkInputNodeMap_, sessionId),
         "sinkInputNodeMap_ not find sessionId %{public}u", sessionId);
-    HpaeNodeInfo nodeInfo = sinkInputNodeMap_[sessionId]->GetNodeInfo();
-    HpaeProcessorType sceneType = GetProcessorType(sessionId);
-    if (SafeGetMap(sceneClusterMap_, sceneType)) {
-        DisConnectProcessCluster(nodeInfo, sceneType, sessionId);
-    }
+    DeleteProcessCluster(sessionId);
     AUDIO_INFO_LOG("AddSingleNodeToSink sessionId %{public}u", sessionId);
     AddSingleNodeToSink(sinkInputNodeMap_[sessionId]);
 }
@@ -1472,6 +1479,41 @@ void HpaeRendererManager::TriggerStreamState(uint32_t sessionId, const std::shar
         inputNode->SetState(state);
         TriggerCallback(UPDATE_STATUS, HPAE_STREAM_CLASS_TYPE_PLAY, sessionId, state, operation);
     }
+}
+
+bool HpaeRendererManager::IsClusterDisConnected(HpaeProcessorType sceneType)
+{
+    CHECK_AND_RETURN_RET_LOG(SafeGetMap(sceneClusterMap_, sceneType), true,
+        "sceneType %{public}d not in sceneClusterMap", sceneType);
+    return (sceneClusterMap_[sceneType]->GetPreOutNum() == 0 && !sceneClusterMap_[sceneType]->GetConnectedFlag());
+}
+
+// if one stream underrun, and need to sleep, return true
+// if one stream underrun, and need to doprocess instead of sleep, return false, do not refresh lastOnUnderrunTime_
+// if not one stream underrun, return false, refresh lastOnUnderrunTime_
+bool HpaeRendererManager::QueryOneStreamUnderrun()
+{
+    CHECK_AND_RETURN_RET(!IsRemoteDevice() && appsUid_.size() == 1 && hpaeSignalProcessThread_, false);
+    auto underrunFlag = false;
+    for (const auto &[id, node] : sinkInputNodeMap_) {
+        CHECK_AND_RETURN_RET_LOG(node, false, "nullptr in map");
+        if (node->GetState() == HPAE_SESSION_RUNNING) {
+            underrunFlag = node->QueryUnderrun();
+            break;
+        }
+    }
+    if (underrunFlag) {
+        lastOnUnderrunTime_ = lastOnUnderrunTime_ == 0 ? ClockTime::GetCurNano() : lastOnUnderrunTime_;
+        int64_t sleepTimeInNs = lastOnUnderrunTime_ + UNDERRUN_BYPASS_DURATION_NS - ClockTime::GetCurNano();
+        Trace trace("HpaeRendererManager::sleep " + std::to_string(sleepTimeInNs) + "ns underrun");
+        CHECK_AND_RETURN_RET(sleepTimeInNs > 0, false);
+        // sleep atmost 10ms
+        hpaeSignalProcessThread_->SleepUntilNotify(std::min(BUFFER_DURATION_US, sleepTimeInNs / AUDIO_NS_PER_US));
+        return true;
+    } else {
+        lastOnUnderrunTime_ = 0;
+    }
+    return false;
 }
 }  // namespace HPAE
 }  // namespace AudioStandard
