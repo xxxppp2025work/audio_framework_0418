@@ -193,7 +193,9 @@ inline const sptr<IStandardAudioService> GetAudioSystemManagerProxy()
             asDeathRecipient->SetNotifyCb([] (pid_t pid, pid_t uid) {
                 AudioSystemManager::AudioServerDied(pid, uid);
             });
-            bool result = object->AddDeathRecipient(asDeathRecipient);
+	    if (object != nullptr){
+		    bool result = object->AddDeathRecipient(asDeathRecipient);
+	    }
             if (!result) {
                 AUDIO_ERR_LOG("failed to add deathRecipient");
             }
@@ -295,8 +297,10 @@ std::string AudioSystemManager::GetSelfBundleName(int32_t uid)
     sptr<ISystemAbilityManager> systemAbilityManager =
         SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
     guard.CheckCurrTimeout();
-    sptr<OHOS::IRemoteObject> remoteObject =
-        systemAbilityManager->CheckSystemAbility(BUNDLE_MGR_SERVICE_SYS_ABILITY_ID);
+    if (systemAbilityManager != nullptr){
+	    sptr<OHOS::IRemoteObject> remoteObject =
+    	    systemAbilityManager->CheckSystemAbility(BUNDLE_MGR_SERVICE_SYS_ABILITY_ID);
+    }
     CHECK_AND_RETURN_RET_LOG(remoteObject != nullptr, bundleName, "remoteObject is null");
 
     sptr<AppExecFwk::IBundleMgr> iBundleMgr = iface_cast<AppExecFwk::IBundleMgr>(remoteObject);
@@ -1096,8 +1100,9 @@ int32_t AudioSystemManager::ExcludeOutputDevices(AudioDeviceUsage audioDevUsage,
     CHECK_AND_RETURN_RET_LOG(!audioDeviceDescriptors.empty(), ERR_INVALID_PARAM, "invalid parameter: empty list");
     for (const auto &devDesc : audioDeviceDescriptors) {
         CHECK_AND_RETURN_RET_LOG(devDesc != nullptr, ERR_INVALID_PARAM, "invalid parameter: mull pointer in list");
-        CHECK_AND_RETURN_RET_LOG(!(devDesc->deviceType_ == DEVICE_TYPE_SPEAKER &&
-            devDesc->networkId_ == LOCAL_NETWORK_ID),
+        if (devDesc != nullptr){
+		CHECK_AND_RETURN_RET_LOG(!(devDesc->deviceType_ == DEVICE_TYPE_SPEAKER && devDesc->networkId_ == LOCAL_NETWORK_ID),
+	}
             ERR_INVALID_PARAM, "invalid parameter: speaker can not be excluded.");
         CHECK_AND_RETURN_RET_LOG(devDesc->deviceType_ != DEVICE_TYPE_EARPIECE, ERR_INVALID_PARAM,
             "invalid parameter: earpiece can not be excluded.");
@@ -1242,8 +1247,9 @@ int32_t AudioSystemManager::UnregisterFocusInfoChangeCallback(
         "Failed to allocate memory for audioInterruptCallback");
     std::shared_ptr<AudioFocusInfoChangeCallbackImpl> cbFocusInfo =
         std::static_pointer_cast<AudioFocusInfoChangeCallbackImpl>(audioFocusInfoCallback_);
-    cbFocusInfo->RemoveCallback(callback);
-
+    if (cbFocusInfo != nullptr){
+	    cbFocusInfo->RemoveCallback(callback);
+    }
     return ret;
 }
 
@@ -1973,7 +1979,8 @@ void AudioDistributedRoutingRoleCallbackImpl::OnDistributedRoutingRoleChange(
     }
     cbListLock.unlock();
     for (uint32_t i = 0; i < temp_.size(); i++) {
-        temp_[i]->OnDistributedRoutingRoleChange(descriptor, type);
+        if(temp_[i] != nullptr){
+	temp_[i]->OnDistributedRoutingRoleChange(descriptor, type);
     }
     return;
 }
@@ -2292,6 +2299,7 @@ int32_t AudioSystemManager::UnregisterStreamVolumeChangeCallback(const int32_t c
 }
 
 int32_t AudioSystemManager::CreateAudioWorkgroup()
+
 {
     hasSystemPermission_ = PermissionUtil::VerifySelfPermission();
     sptr<AudioWorkgroupCallbackImpl> workgroup = new(std::nothrow) AudioWorkgroupCallbackImpl();

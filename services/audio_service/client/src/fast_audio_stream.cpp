@@ -1170,7 +1170,9 @@ int32_t FastAudioStream::SetCallbacksWhenRestore()
 
 void FastAudioStream::GetRestoreInfo(RestoreInfo &restoreInfo)
 {
-    processClient_->GetRestoreInfo(restoreInfo);
+    if (processClient_ != nullptr){
+	    processClient_->GetRestoreInfo(restoreInfo);
+    }
     return;
 }
 
@@ -1188,12 +1190,16 @@ RestoreStatus FastAudioStream::CheckRestoreStatus()
         captureMode_ = CAPTURE_MODE_NORMAL;
         return NEED_RESTORE_TO_NORMAL;
     }
-    return processClient_->CheckRestoreStatus();
+    if (processClient_ != nullptr){
+	    return processClient_->CheckRestoreStatus();
+    }
 }
 
 RestoreStatus FastAudioStream::SetRestoreStatus(RestoreStatus restoreStatus)
 {
-    return processClient_->SetRestoreStatus(restoreStatus);
+    if (processClient != nullptr){
+	    return processClient_->SetRestoreStatus(restoreStatus);
+    }
 }
 
 void FastAudioStream::FetchDeviceForSplitStream()
