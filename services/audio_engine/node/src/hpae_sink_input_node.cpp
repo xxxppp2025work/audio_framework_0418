@@ -44,7 +44,9 @@ HpaeSinkInputNode::HpaeSinkInputNode(HpaeNodeInfo &nodeInfo)
     AUDIO_INFO_LOG("sessionId %{public}d, channelcount %{public}d, channelLayout %{public}" PRIu64 ", "
         "frameLen %{public}d", nodeInfo.sessionId, inputAudioBuffer_.GetChannelCount(),
         inputAudioBuffer_.GetChannelLayout(), inputAudioBuffer_.GetFrameLen());
-
+ 
+    inputSize_ = nodeInfo.frameLen * nodeInfo.channels * GetSizeFromFormat(nodeInfo.format);
+    renderSize_ = inputSize_;
     if (nodeInfo.historyFrameCount > 0) {
         PcmBufferInfo pcmInfo = PcmBufferInfo{
             nodeInfo.channels, nodeInfo.frameLen, nodeInfo.samplingRate, nodeInfo.channelLayout,
@@ -61,6 +63,21 @@ HpaeSinkInputNode::HpaeSinkInputNode(HpaeNodeInfo &nodeInfo)
 #ifdef ENABLE_HIDUMP_DFX
     SetNodeName("hpaeSinkInputNode");
 #endif
+}
+
+HpaeSinkInputNode::HpaeSinkInputNode(HpaeNodeInfo &nodeInfo, HpaeSinkInfo &sinkInfo): HpaeSinkInputNode(nodeInfo)
+{
+    uint32_t inputRate =  static_cast<uint32_t>(nodeInfo.samplingRate);
+    uint32_t outputRate = static_cast<uint32_t>(sinkInfo.samplingRate);
+    CHECK_AND_RETURN(nodeInfo.frameLen > 0 && sinkInfo.frameLen > 0);
+    CHECK_AND_RETURN((inputRate / nodeInfo.frameLen) != (outputRate / sinkInfo.frameLen));
+    uint32_t newFrameLen = sinkInfo.frameLen * inputRate / outputRate;
+    renderSize_ = newFrameLen * nodeInfo.channels * GetSizeFromFormat(nodeInfo.format);
+    uint32_t bufferSize = (newFrameLen + nodeInfo.frameLen) * nodeInfo.channels * GetSizeFromFormat(nodeInfo.format);
+    interleveData_.resize(bufferSize);
+    pcmBufferInfo_.frameLen = newFrameLen;
+    inputAudioBuffer_.ReConfig(pcmBufferInfo_);
+    AUDIO_INFO_LOG("Update render frame length to %{public}u", newFrameLen);
 }
 
 HpaeSinkInputNode::~HpaeSinkInputNode()
@@ -95,8 +112,8 @@ int32_t HpaeSinkInputNode::GetDataFromSharedBuffer()
     streamInfo_ = {.hdiFramePosition = hdiFramePosition_.exchange(0),
         .framesWritten = framesWritten_,
         .latency = streamInfo_.latency,
-        .inputData = interleveData_.data(),
-        .requestDataLen = interleveData_.size(),
+        .inputData = interleveData_.data() + currentSize_,
+        .requestDataLen = inputSize_,
         .deviceClass = GetDeviceClass(),
         .deviceNetId = GetDeviceNetId(),
         .needData = !(historyBuffer_ && historyBuffer_->GetCurFrames()),
@@ -146,6 +163,7 @@ bool HpaeSinkInputNode::ReadToAudioBuffer(int32_t &ret)
             standbyCounter_ = 0;
         }
     }
+    ReportDataEvent(ret);
     inputAudioBuffer_.SetBufferValid(ret ? false : true);
     return true; // continue in DoProcess!
 }
@@ -161,26 +179,23 @@ void HpaeSinkInputNode::DoProcess()
     }
 
     int32_t ret = SUCCESS;
-
-    if (!ReadToAudioBuffer(ret)) {
-        return;
-    }
-
-    ConvertToFloat(
-        GetBitWidth(), GetChannelCount() * GetFrameLen(), interleveData_.data(), inputAudioBuffer_.GetPcmDataBuffer());
-    AudioPipeType  pipeType = ConvertDeviceClassToPipe(GetDeviceClass());
-    if (ret != 0) {
-        if (pipeType != PIPE_TYPE_UNKNOWN) {
-            AudioPerformanceMonitor::GetInstance().RecordSilenceState(GetSessionId(), true, pipeType,
-                static_cast<uint32_t>(appUid_));
+    while ((currentSize_ < renderSize_)) {
+        CHECK_AND_RETURN(ReadToAudioBuffer(ret));
+        if (ret != SUCCESS) {
+            break;
         }
-        Trace underflowTrace("[" + std::to_string(GetSessionId()) + "]HpaeSinkInputNode::DoProcess underflow");
+        currentSize_ += inputSize_;
+    }
+    
+    if (ret != SUCCESS) {
         memset_s(inputAudioBuffer_.GetPcmDataBuffer(), inputAudioBuffer_.Size(), 0, inputAudioBuffer_.Size());
     } else {
-        if (pipeType != PIPE_TYPE_UNKNOWN) {
-            AudioPerformanceMonitor::GetInstance().RecordSilenceState(GetSessionId(), false, pipeType,
-                static_cast<uint32_t>(appUid_));
-        }
+        ConvertToFloat(
+            GetBitWidth(), renderSize_ / GetSizeFromFormat(GetBitWidth()),
+            interleveData_.data(), inputAudioBuffer_.GetPcmDataBuffer());
+        std::move(interleveData_.begin() + renderSize_, interleveData_.begin() + currentSize_,
+            interleveData_.begin());
+        currentSize_ -= renderSize_;
         totalFrames_ = totalFrames_ + GetFrameLen();
         framesWritten_ = totalFrames_;
         if (historyBuffer_) {
@@ -230,6 +245,9 @@ void HpaeSinkInputNode::Flush()
         pcmInfo.isMultiFrames = true;
         historyBuffer_ = std::make_unique<HpaePcmBuffer>(pcmInfo);
     }
+
+    // reset interleveData_
+    memset_s(interleveData_.data(), interleveData_.size(), 0, interleveData_.size());
 }
 
 bool HpaeSinkInputNode::Drain()
@@ -316,6 +334,23 @@ void HpaeSinkInputNode::SetSpeed(float speed)
 float HpaeSinkInputNode::GetSpeed()
 {
     return speed_;
+}
+
+void HpaeSinkInputNode::ReportDataEvent(int32_t &ret)
+{
+    AudioPipeType  pipeType = ConvertDeviceClassToPipe(GetDeviceClass());
+    if (ret != SUCCESS) {
+        if (pipeType != PIPE_TYPE_UNKNOWN) {
+            AudioPerformanceMonitor::GetInstance().RecordSilenceState(GetSessionId(), true, pipeType,
+                static_cast<uint32_t>(appUid_));
+        }
+        Trace underflowTrace("[" + std::to_string(GetSessionId()) + "]HpaeSinkInputNode::DoProcess underflow");
+    } else {
+        if (pipeType != PIPE_TYPE_UNKNOWN) {
+            AudioPerformanceMonitor::GetInstance().RecordSilenceState(GetSessionId(), false, pipeType,
+                static_cast<uint32_t>(appUid_));
+        }
+    }
 }
 }  // namespace HPAE
 }  // namespace AudioStandard
