@@ -88,6 +88,13 @@ void HpaeSinkVirtualOutputNode::DoRenderProcess()
 void HpaeSinkVirtualOutputNode::DoProcess()
 {
     Trace trace("HpaeSinkVirtualOutputNode::DoProcess " + GetTraceInfo());
+    std::lock_guard<std::mutex> lock(mutex_);
+    DoProcessInner();
+}
+
+void HpaeSinkVirtualOutputNode::DoProcessInner()
+{
+    Trace trace("HpaeSinkVirtualOutputNode::DoProcessInner " + GetTraceInfo());
     OptResult result = ringCache_->Dequeue(
         {reinterpret_cast<uint8_t *>(outputAudioBuffer_.GetPcmDataBuffer()), outputAudioBuffer_.DataSize()});
     CHECK_AND_RETURN_LOG(result.ret == OPERATION_SUCCESS, "ringCache dequeue fail");
@@ -102,9 +109,17 @@ int32_t HpaeSinkVirtualOutputNode::PeekAudioData(uint8_t *buffer, const size_t &
 {
     Trace trace("HpaeSinkVirtualOutputNode::PeekAudioData " + GetTraceInfo());
     std::lock_guard<std::mutex> lock(mutex_);
-    DoProcess();
+    DoProcessInner();
     CHECK_AND_RETURN_RET_LOG(buffer != nullptr, ERROR_INVALID_PARAM, "Invalid nullptr buffer provided");
     memset_s(buffer, bufferSize, 0, bufferSize);
+    size_t outputSizeInt = outputAudioBuffer_.DataSize() * GetSizeFromFormat(GetBitWidth()) / sizeof(float);
+    if (bufferSize > outputSizeInt) {
+        AUDIO_WARNING_LOG("peek buffersize[%{public}zu] > sinnVirtualOutputNode bufferSize[%{public}zu]!",
+            bufferSize, outputSizeInt);
+    } else if (bufferSize < outputSizeInt) {
+        AUDIO_WARNING_LOG("peek buffersize[%{public}zu] < sinnVirtualOutputNode bufferSize[%{public}zu]!",
+            bufferSize, outputSizeInt);
+    }
     uint64_t length = bufferSize / GetBitWidth();
     ConvertFromFloat(GetBitWidth(), std::min(static_cast<uint64_t>(GetChannelCount() * GetFrameLen()), length),
         outputAudioBuffer_.GetPcmDataBuffer(), buffer);
@@ -198,8 +213,23 @@ int32_t HpaeSinkVirtualOutputNode::RenderSinkStop(void)
     if (ringCache_ != nullptr) {
         ringCache_->ResetBuffer();
     }
+    SilenceData();
     SetSinkState(STREAM_MANAGER_SUSPENDED);
     return SUCCESS;
+}
+
+void HpaeSinkVirtualOutputNode::SilenceData()
+{
+    void *data = outputAudioBuffer_.GetPcmDataBuffer();
+    CHECK_AND_RETURN_LOG(data != nullptr, "outputAudioBuffer_ data is null");
+    if (GetNodeInfo().format == INVALID_WIDTH) {
+        AUDIO_WARNING_LOG("HpaePcmBuffer.SetDataSilence: invalid format");
+    } else if (GetNodeInfo().format == SAMPLE_U8) {
+        // set silence data for all the frames
+        memset_s(data, outputAudioBuffer_.Size(), 0x80, outputAudioBuffer_.Size());
+    } else {
+        memset_s(data, outputAudioBuffer_.Size(), 0, outputAudioBuffer_.Size());
+    }
 }
 
 size_t HpaeSinkVirtualOutputNode::GetPreOutNum()
@@ -247,7 +277,7 @@ int32_t HpaeSinkVirtualOutputNode::ReloadNode(HpaeNodeInfo nodeInfo)
 
 size_t HpaeSinkVirtualOutputNode::GetRingCacheSize()
 {
-    size_t frameBytes = static_cast<size_t>(GetSizeFromFormat(GetBitWidth())) * GetSampleRate() *
+    size_t frameBytes = static_cast<size_t>(GetSizeFromFormat(SAMPLE_F32LE)) * GetSampleRate() *
         DEFAULT_FRAME_LEN_MS / MS_PER_SECOND * GetChannelCount();
     return DEFAULT_RING_BUFFER_NUM * frameBytes;
 }

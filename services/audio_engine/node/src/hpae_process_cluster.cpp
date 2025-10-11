@@ -360,6 +360,23 @@ int32_t HpaeProcessCluster::SetLoudnessGain(uint32_t sessionId, float loudnessGa
         "sessionId %{public}d loudnessGainNode doesNodeExists", sessionId);
     return loudneesGainNode->SetLoudnessGain(loudnessGain);
 }
+
+uint64_t HpaeProcessCluster::GetLatency(uint32_t sessionId)
+{
+    uint64_t latency = 0;
+
+    latency += SafeGetMap(idConverterMap_, sessionId) ? idConverterMap_[sessionId]->GetLatency() : 0;
+
+    latency += SafeGetMap(idLoudnessGainNodeMap_, sessionId) ? idLoudnessGainNodeMap_[sessionId]->GetLatency() : 0;
+
+    latency += SafeGetMap(idGainMap_, sessionId) ? idGainMap_[sessionId]->GetLatency() : 0;
+
+    latency += mixerNode_ ? mixerNode_->GetLatency() : 0;
+
+    latency += renderEffectNode_ ? renderEffectNode_->GetLatency() : 0;
+
+    return latency;
+}
 }  // namespace HPAE
 }  // namespace AudioStandard
 }  // namespace OHOS

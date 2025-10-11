@@ -273,6 +273,17 @@ int32_t HpaeRemoteOutputCluster::UpdateAppsUid(const std::vector<int32_t> &appsU
 {
     return hpaeSinkOutputNode_->UpdateAppsUid(appsUid);
 }
+
+uint64_t HpaeRemoteOutputCluster::GetLatency(HpaeProcessorType sceneType)
+{
+    uint64_t latency = 0;
+
+    latency += SafeGetMap(sceneConverterMap_, sceneType) ? sceneConverterMap_[sceneType]->GetLatency() : 0;
+
+    latency += SafeGetMap(sceneMixerMap_, sceneType) ? sceneMixerMap_[sceneType]->GetLatency() : 0;
+
+    return latency;
+}
 }  // namespace HPAE
 }  // namespace AudioStandard
 }  // namespace OHOS
