@@ -88,8 +88,9 @@ OH_AudioSuite_Result OH_AudioSuiteEngine_Create(OH_AudioSuiteEngine **audioSuite
     OHAudioSuiteEngine *suiteEngine = OHAudioSuiteEngine::GetInstance();
     CHECK_AND_RETURN_RET_LOG(suiteEngine != nullptr,
         AUDIOSUITE_ERROR_ILLEGAL_STATE, "Get suiteEngine suiteEngine is nullptr");
+      int32_t ret = 0;  
     if (suiteEngine != nullptr){
-        int32_t ret = suiteEngine->CreateEngine();
+        ret = suiteEngine->CreateEngine();
     }
     CHECK_AND_RETURN_RET_LOG(ret == AUDIOSUITE_SUCCESS,
         ConvertError(ret), "Create suiteEngine failed, ret is %{public}d.", ret);
