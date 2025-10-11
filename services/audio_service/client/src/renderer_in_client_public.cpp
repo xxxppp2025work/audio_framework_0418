@@ -198,11 +198,12 @@ void RendererInClientInner::SetRendererInfo(const AudioRendererInfo &rendererInf
     rendererInfo_.sceneType = AudioManagerUtil::GetEffectSceneName(rendererInfo_.streamUsage);
 
     const std::unordered_map<AudioEffectScene, std::string> &audioSupportedSceneTypes = GetSupportedSceneType();
-
-    if (rendererInfo_.sceneType == audioSupportedSceneTypes.find(SCENE_OTHERS)->second) {
-        effectMode_ = EFFECT_NONE;
-        rendererInfo_.effectMode = EFFECT_NONE;
-    }
+    if （audioSupportedSceneTypes.find(SCENE_OTHERS) ！= nullptr）{
+        if (rendererInfo_.sceneType == audioSupportedSceneTypes.find(SCENE_OTHERS)->second) {
+            effectMode_ = EFFECT_NONE;
+            rendererInfo_.effectMode = EFFECT_NONE;
+        }
+    }            
 
     AUDIO_PRERELEASE_LOGI("flag %{public}d, sceneType %{public}s", rendererInfo_.rendererFlags,
         rendererInfo_.sceneType.c_str());

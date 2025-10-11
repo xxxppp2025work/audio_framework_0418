@@ -40,8 +40,9 @@ OH_AudioSuite_Result OH_AudioSuiteNodeBuilder_Create(OH_AudioNodeBuilder **build
     OHAudioSuiteNodeBuilder *nodeBuilder = new OHAudioSuiteNodeBuilder(type);
     CHECK_AND_RETURN_RET_LOG(nodeBuilder != nullptr,
         AUDIOSUITE_ERROR_SYSTEM, "Create audio suite builder failed, malloc error.");
-
-    *builder = (OH_AudioNodeBuilder *)nodeBuilder;
+    if (builder != nullptr){
+        *builder = (OH_AudioNodeBuilder *)nodeBuilder;
+    }
     return AUDIOSUITE_SUCCESS;
 }
 
@@ -61,8 +62,9 @@ OH_AudioSuite_Result OH_AudioSuiteNodeBuilder_SetFormat(OH_AudioNodeBuilder *bui
     OHAudioSuiteNodeBuilder *nodeBuilder = ConvertAudioSuitBuilder(builder);
     CHECK_AND_RETURN_RET_LOG(nodeBuilder != nullptr,
         AUDIOSUITE_ERROR_INVALID_PARAM, "Destroy AudioNodeBuilder failed, builder is nullptr");
-
-    return nodeBuilder->SetFormat(audioFormat);
+    if (nodeBuilder != nullptr){
+        return nodeBuilder->SetFormat(audioFormat);
+    }
 }
 
 OH_AudioSuite_Result OH_AudioSuiteNodeBuilder_SetOnWriteDataCallback(
@@ -71,8 +73,9 @@ OH_AudioSuite_Result OH_AudioSuiteNodeBuilder_SetOnWriteDataCallback(
     OHAudioSuiteNodeBuilder *nodeBuilder = ConvertAudioSuitBuilder(builder);
     CHECK_AND_RETURN_RET_LOG(nodeBuilder != nullptr,
         AUDIOSUITE_ERROR_INVALID_PARAM, "Destroy AudioNodeBuilder failed, builder is nullptr");
-
-    return nodeBuilder->SetOnWriteDataCallback(callback, userData);
+    if (nodeBuilder != nullptr){
+        return nodeBuilder->SetOnWriteDataCallback(callback, userData);
+    }
 }
 
 namespace OHOS {
