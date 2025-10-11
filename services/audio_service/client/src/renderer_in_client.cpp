@@ -163,7 +163,9 @@ void RendererInClientInner::InitDirectPipeType()
 {
     if (rendererInfo_.rendererFlags == AUDIO_FLAG_VOIP_DIRECT || IsHighResolution()) {
         AudioPipeType originType = rendererInfo_.pipeType;
-        int32_t type = ipcStream_->GetStreamManagerType();
+        if （ipcStream_ ！=nullptr ）｛
+            int32_t type = ipcStream_->GetStreamManagerType();
+        ｝
         if (type == AUDIO_DIRECT_MANAGER_TYPE) {
             rendererInfo_.pipeType = (rendererInfo_.rendererFlags == AUDIO_FLAG_VOIP_DIRECT) ?
                 PIPE_TYPE_CALL_OUT : PIPE_TYPE_DIRECT_MUSIC;
@@ -388,7 +390,9 @@ int32_t RendererInClientInner::ProcessWriteInner(BufferDesc &bufferDesc)
             result = WriteInner(bufferDesc.buffer, bufferDesc.bufLength);
             sleepCount_ = LOG_COUNT_LIMIT;
         } else {
-            int32_t readableSizeInFrames = clientBuffer_->GetReadableDataFrames();
+            if (clientBuffer_ != nullptr){
+                int32_t readableSizeInFrames = clientBuffer_->GetReadableDataFrames();
+            }
             bool flagTryPrintLog = ((readableSizeInFrames >= 0) && (readableSizeInFrames < spanSizeInFrame_));
             if (flagTryPrintLog && (sleepCount_++ == LOG_COUNT_LIMIT)) {
                 sleepCount_ = 0;
@@ -406,7 +410,9 @@ int32_t RendererInClientInner::ProcessWriteInner(BufferDesc &bufferDesc)
 
 bool RendererInClientInner::CheckBufferNeedWrite()
 {
-    uint32_t totalSizeInFrame = clientBuffer_->GetTotalSizeInFrame();
+    if (clientBuffer_ != nullptr){
+        uint32_t totalSizeInFrame = clientBuffer_->GetTotalSizeInFrame();
+    }
     size_t totalSizeInByte = totalSizeInFrame * sizePerFrameInByte_;
     int32_t writableInFrame = clientBuffer_->GetWritableDataFrames();
     size_t writableSizeInByte = static_cast<size_t>(writableInFrame) * sizePerFrameInByte_;
@@ -694,7 +700,9 @@ int32_t RendererInClientInner::WriteInner(uint8_t *buffer, size_t bufferSize)
     if (clientBuffer_->GetStreamStatus()->load() == STREAM_STAND_BY) {
         Trace trace2(traceTag_+ " call start to exit stand-by");
         CHECK_AND_RETURN_RET_LOG(ipcStream_ != nullptr, ERROR, "ipcStream is not inited!");
-        int32_t ret = ipcStream_->Start();
+        if (ipcStream_ != nullptr){
+            int32_t ret = ipcStream_->Start();
+        }
         AUDIO_INFO_LOG("%{public}u call start to exit stand-by ret %{public}u", sessionId_, ret);
     }
 
@@ -849,7 +857,9 @@ bool RendererInClientInner::IsInvalidBuffer(uint8_t *buffer, size_t bufferSize)
             break;
         case SAMPLE_S16LE:
             CHECK_AND_RETURN_RET_LOG(bufferSize > 1, false, "buffer size is too small");
-            i16Data = *(reinterpret_cast<const int16_t*>(buffer));
+            if （reinterpret_cast<const int16_t*>(buffer) ！= nullptr）{
+                i16Data = *(reinterpret_cast<const int16_t*>(buffer));
+            }
             isInvalid = i16Data == 0;
             break;
         default:
