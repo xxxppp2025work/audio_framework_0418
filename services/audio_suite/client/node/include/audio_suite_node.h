@@ -197,12 +197,12 @@ public:
     {
         if (proResampler_ == nullptr) {
             proResampler_ = std::make_unique<HPAE::ProResampler>(inRate, outRate, channels, quality);
-             preResample_.preInResample = inRate;
+            preResample_.preInResample = inRate;
             preResample_.preOutResample = outRate;
             preResample_.preChannels = channels;
             AUDIO_INFO_LOG("inRate = %{public}u, outRate = %{public}u, channels = %{public}u.",
                 inRate, outRate, channels);
-            return RESAMPLER_ERR_SUCCESS;  
+            return RESAMPLER_ERR_SUCCESS;
         }
  
         bool noNeedUpdate = (inRate == preResample_.preInResample && outRate == preResample_.preOutResample &&

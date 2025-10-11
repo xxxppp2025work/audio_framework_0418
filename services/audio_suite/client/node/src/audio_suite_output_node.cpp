@@ -182,7 +182,6 @@ int32_t AudioOutputNode::FormatConversion(float *inData, size_t inDataLen, uint8
     }
 
     if (inFormat_.numChannels != outFormat_.numChannels) {
-            inFormat_.numChannels, outFormat_.numChannels, static_cast<int32_t>(inFormat_.channelLayout), static_cast<int32_t>(outFormat_.channelLayout));
         AudioChannelInfo inChannel = {inFormat_.channelLayout, inFormat_.numChannels};
         AudioChannelInfo outChannel = {outFormat_.channelLayout, outFormat_.numChannels};
         ret = SetChannelConvertProcessParam(inChannel, outChannel, inFormat_.format, true);
