@@ -163,8 +163,9 @@ void RendererInClientInner::InitDirectPipeType()
 {
     if (rendererInfo_.rendererFlags == AUDIO_FLAG_VOIP_DIRECT || IsHighResolution()) {
         AudioPipeType originType = rendererInfo_.pipeType;
+        int32_t type = 0;
         if （ipcStream_ ！=nullptr ）｛
-            int32_t type = ipcStream_->GetStreamManagerType();
+            type = ipcStream_->GetStreamManagerType();
         ｝
         if (type == AUDIO_DIRECT_MANAGER_TYPE) {
             rendererInfo_.pipeType = (rendererInfo_.rendererFlags == AUDIO_FLAG_VOIP_DIRECT) ?
