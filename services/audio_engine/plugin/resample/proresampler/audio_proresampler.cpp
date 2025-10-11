@@ -64,6 +64,9 @@ ProResampler::ProResampler(uint32_t inRate, uint32_t outRate, uint32_t channels,
 int32_t ProResampler::Process(const float *inBuffer, uint32_t inFrameSize, float *outBuffer,
     uint32_t outFrameSize)
 {
+    CHECK_AND_RETURN_RET_LOG(
+        inBuffer != nullptr && outBuffer != nullptr, RESAMPLER_ERR_INVALID_ARG, "buffer ptr is nullptr");
+
     CHECK_AND_RETURN_RET_LOG(state_ != nullptr, RESAMPLER_ERR_ALLOC_FAILED,
         "resampler is %{public}s", ErrCodeToString(RESAMPLER_ERR_ALLOC_FAILED).c_str());
     if (inRate_ == SAMPLE_RATE_11025) {
