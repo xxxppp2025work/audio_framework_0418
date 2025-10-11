@@ -202,7 +202,7 @@ public:
             preResample_.preChannels = channels;
             AUDIO_INFO_LOG("inRate = %{public}u, outRate = %{public}u, channels = %{public}u.",
                 inRate, outRate, channels);
-            return RESAMPLER_ERR_SUCCESS;    
+            return RESAMPLER_ERR_SUCCESS;  
         }
  
         bool noNeedUpdate = (inRate == preResample_.preInResample && outRate == preResample_.preOutResample &&
