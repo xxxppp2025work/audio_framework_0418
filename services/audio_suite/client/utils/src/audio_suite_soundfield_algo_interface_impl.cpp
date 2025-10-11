@@ -28,49 +28,25 @@ namespace AudioSuite {
 namespace {
 const std::string ALGO_PATH_BASE = "/system/lib64/";
 const std::string ALGO_SO_NAME = "libimedia_sws.z.so";
+static constexpr uint32_t SAMPLE_SHIFT_AMOUNT = 16;
 }  // namespace
 
 AudioSuiteSoundFieldAlgoInterfaceImpl::AudioSuiteSoundFieldAlgoInterfaceImpl()
 {
     AUDIO_INFO_LOG("AudioSuiteSoundFieldAlgoInterfaceImpl::AudioSuiteSoundFieldAlgoInterfaceImpl()");
+    stData_.piDataIn = dataIn_.data();
+    stData_.piDataOut = dataOut_.data();
+    stData_.iSize = AUDIO_SURROUND_PCM_48K_FRAME_LEN;
+    stData_.iEnable_SWS = AUDIO_SURROUND_ENABLE_SWS;
+    stData_.iData_Format16 = AUDIO_SURROUND_PCM_16_BIT;
+    stData_.iData_Channel = AUDIO_SURROUND_PCM_CHANNEL_NUM;
+    stData_.iMasterVolume = AUDIO_SURROUND_MASTER_VOLUME;
 }
 
 AudioSuiteSoundFieldAlgoInterfaceImpl::~AudioSuiteSoundFieldAlgoInterfaceImpl()
 {
     AUDIO_INFO_LOG("AudioSuiteSoundFieldAlgoInterfaceImpl::~AudioSuiteSoundFieldAlgoInterfaceImpl()");
-}
-
-int32_t AudioSuiteEqAlgoInterfaceImpl::Init()
-{
-    std::string soPath = "/system/lib64/libimedia_sws.z.so";
-    libHandle_ = dlopen(soPath.c_str(), RTLD_LAZY | RTLD_GLOBAL);
-    if (libHandle_ == nullptr) {
-        AUDIO_ERR_LOG("dlopen algo: %{private}s so fail", soPath.c_str());
-        return ERROR;
-    }
-    algoApi_.getSize = reinterpret_cast<FuniMedia_Eq_GetSize>(dlsym(libHandle_, "iMedia_Eq_GetSize"));
-    algoApi_.initAlgo = reinterpret_cast<FuniMedia_Eq_Init>(dlsym(libHandle_, "iMedia_Eq_Init"));
-    algoApi_.applyAlgo = reinterpret_cast<FuniMedia_Eq_Apply>(dlsym(libHandle_, "iMedia_Eq_Apply"));
-    algoApi_.setPara = reinterpret_cast<FuniMedia_Eq_SetParams>(dlsym(libHandle_, "iMedia_Eq_SetParams"));
-    algoApi_.getPara = reinterpret_cast<FuniMedia_Eq_GetParams>(dlsym(libHandle_, "iMedia_Eq_GetParams"));
-
-    if (algoApi_.getSize == nullptr) {
-        AUDIO_ERR_LOG("Failed to get symbol iMedia_Eq_GetSize");
-        return ERROR;
-    }
-    int32_t result = algoApi_.getSize(&stSize);
-    if (IMEDIA_SWS_EOK != result) {
-        AUDIO_ERR_LOG("iMedia_Eq_GetSize ERROR: %{public}d", result);
-        return result;
-    }
-
-    runBuf_.resize(stSize.iStrSize);
-    scratchBuf_.resize(stSize.iScracthSize);
-    isEqAlgoInit_ = true;
-    AUDIO_INFO_LOG("ALGO Init End, size of runBuf: %{public}d, size of scratchBuf: %{public}d",
-        stSize.iStrSize,
-        stSize.iScracthSize);
-    return SUCCESS;
+    Deinit();
 }
 
 int32_t AudioSuiteSoundFieldAlgoInterfaceImpl::Init()
@@ -89,28 +65,36 @@ int32_t AudioSuiteSoundFieldAlgoInterfaceImpl::Init()
     algoApi_.applyAlgo = reinterpret_cast<Fun_iMedia_Surround_Apply>(dlsym(libHandle_, "iMedia_Surround_Apply"));
     algoApi_.setPara = reinterpret_cast<Fun_iMedia_Surround_SetParams>(dlsym(libHandle_, "iMedia_Surround_SetParams"));
     algoApi_.getPara = reinterpret_cast<Fun_iMedia_Surround_GetParams>(dlsym(libHandle_, "iMedia_Surround_GetParams"));
-    algoApi_.getVersion = reinterpret_cast<Fun_iMedia_Surround_GetVer>(dlsym(libHandle_, "iMedia_Surround_GetVersion"));
 
     bool loadAlgoApiFail =
-        algoApi_.getVersion == nullptr || algoApi_.getSize == nullptr || algoApi_.initAlgo == nullptr ||
-        algoApi_.applyAlgo == nullptr || algoApi_.setPara == nullptr || algoApi_.getPara == nullptr;
+        algoApi_.getSize == nullptr || algoApi_.initAlgo == nullptr || algoApi_.applyAlgo == nullptr ||
+        algoApi_.setPara == nullptr || algoApi_.getPara == nullptr;
 
-    CHECK_AND_RETURN_RET_LOG(!loadAlgoApiFail, ERROR, "load SoundField algorithm function fail");
+    if (loadAlgoApiFail) {
+        AUDIO_ERR_LOG("load SoundField algorithm function fail");
+        Deinit();
+        return ERROR;
+    }
 
     // allocate memory for SoundField algorithm
-    
     int32_t ret = algoApi_.getSize(&stSize_);
-    CHECK_AND_RETURN_RET_LOG(ret == IMEDIA_SWS_EOK, ERROR, "SoundField algorithm GetSize error, ret: %{public}d", ret);
-
-    algoHandle_ = std::make_unique<uint8_t[]>(stSize_.iStrSize);
+    if (ret != IMEDIA_SWS_EOK) {
+        AUDIO_ERR_LOG("SoundField algorithm GetSize error, ret: %{public}d", ret);
+        Deinit();
+        return ERROR;
+    }
+    algoRunBuf_ = std::make_unique<uint8_t[]>(stSize_.iStrSize);
     algoScratchBuf_ = std::make_unique<uint8_t[]>(stSize_.iScracthSize);
-
     AUDIO_INFO_LOG("Init SoundField algorithm, size of runBuf: %{public}d, size of scratchBuf: %{public}d",
         stSize_.iStrSize, stSize_.iScracthSize);
     
-    // init SoundField algorithm
-    ret = algoApi_.initAlgo(algoHandle_.get(), stSize_.iScracthSize, IMEDIA_SWS_SOUROUND_BROAD);
-    CHECK_AND_RETURN_RET_LOG(ret == IMEDIA_SWS_EOK, ERROR, "Init SoundField algorithm fail, ret: %{public}d", ret);
+    // init SoundField algorithm - use broad mode by default
+    ret = algoApi_.initAlgo(algoRunBuf_.get(), algoScratchBuf_.get(), stSize_.iScracthSize, IMEDIA_SWS_SOUROUND_BROAD);
+    if (ret != IMEDIA_SWS_EOK) {
+        AUDIO_ERR_LOG("Init SoundField algorithm fail, ret: %{public}d", ret);
+        Deinit();
+        return ERROR;
+    }
 
     AUDIO_INFO_LOG("end init SoundField algorithm");
     return SUCCESS;
@@ -127,31 +111,69 @@ int32_t AudioSuiteSoundFieldAlgoInterfaceImpl::Deinit()
 
     static_cast<void>(memset_s(&algoApi_, sizeof(algoApi_), 0, sizeof(algoApi_)));
 
-    algoHandle_.reset();
+    algoRunBuf_.reset();
     algoScratchBuf_.reset();
     
     AUDIO_INFO_LOG("end deinit SoundField algorithm");
     return SUCCESS;
 }
 
-int32_t AudioSuiteSoundFieldAlgoInterfaceImpl::Apply(std::vector<uint8_t *> &audioInputs, std::vector<uint8_t *> &audioOutputs)
+int32_t AudioSuiteSoundFieldAlgoInterfaceImpl::SetParameter(const std::string &paramType, const std::string &paramValue)
+{
+    AUDIO_INFO_LOG("SoundField algo set [iMedia_Surround_PARA]: %{public}s", paramValue.c_str());
+
+    CHECK_AND_RETURN_RET_LOG(
+        algoRunBuf_ != nullptr && algoScratchBuf_ != nullptr, ERROR, "Invalid run buffer, need init first");
+
+    // set SoundField mode
+    SurroundType_ = static_cast<iMedia_Surround_PARA>(std::stoi(paramValue));
+    int32_t ret = algoApi_.setPara(algoRunBuf_.get(), algoScratchBuf_.get(), stSize_.iScracthSize, SurroundType_);
+    CHECK_AND_RETURN_RET_LOG(ret == IMEDIA_SWS_EOK, ERROR, "set parameter fail, ret: %{public}d", ret);
+
+    return SUCCESS;
+}
+
+int32_t AudioSuiteSoundFieldAlgoInterfaceImpl::GetParameter(const std::string &paramType, std::string &paramValue)
+{
+    iMedia_Surround_PARA param;
+    int32_t ret = algoApi_.getPara(algoRunBuf_.get(), &param);
+    CHECK_AND_RETURN_RET_LOG(ret == IMEDIA_SWS_EOK, ERROR, "get parameter fail, ret: %{public}d", ret);
+    paramValue = std::to_string(static_cast<int32_t>(param));
+    
+    AUDIO_INFO_LOG("SoundField get parameter success, [iMedia_Surround_PARA]: %{public}s", paramValue.c_str());
+    return SUCCESS;
+}
+
+int32_t AudioSuiteSoundFieldAlgoInterfaceImpl::Apply(
+    std::vector<uint8_t *> &pcmInputs, std::vector<uint8_t *> &pcmOutputs)
 {
     AUDIO_DEBUG_LOG("Apply SoundField algorithm");
     
     CHECK_AND_RETURN_RET_LOG(
-        !audioInputs.empty() && !audioOutputs.empty(), ERROR, "Invalid audioInputs or audioOutputs");
+        !pcmInputs.empty() && !pcmOutputs.empty(), ERROR, "Invalid para, pcmInputs or pcmOutputs is null");
 
     CHECK_AND_RETURN_RET_LOG(
-        audioInputs[0] != nullptr && audioOutputs[0] != nullptr, ERROR, "Apply input para is nullptr");
+        pcmInputs[0] != nullptr && pcmOutputs[0] != nullptr, ERROR, "Invalid para, input or output data is null");
 
-    CHECK_AND_RETURN_RET_LOG(algoHandle_ != nullptr, ERROR, "Apply para algoHandle_ is nullptr, need init first");
+    CHECK_AND_RETURN_RET_LOG(
+        algoRunBuf_ != nullptr && algoScratchBuf_ != nullptr, ERROR, "Invalid run buffer, need init first");
 
-    AudioAinrDataTransferStruct audioData = AudioAinrDataTransferStruct();
-    audioData.dataIn = reinterpret_cast<int16_t *>(audioInputs[0]);
-    audioData.dataOut = reinterpret_cast<int16_t *>(audioOutputs[0]);
+    int16_t *bufIn = reinterpret_cast<int16_t *>(pcmInputs[0]);
+    int16_t *bufOut = reinterpret_cast<int16_t *>(pcmOutputs[0]);
 
-    int32_t ret = algoApi_.applyAlgo(algoHandle_.get(), algoScratchBuf_.get(), stSize_.iScracthSize, &audioData);
-    CHECK_AND_RETURN_RET_LOG(ret == AUDIO_AINR_EOK, ret, "Apply SoundField algorithm fail, ret: %{public}d", ret);
+    // sample data convert from int16_t to IMEDIA_INT32
+    for (size_t i = 0; i < SOUNDFIELD_ALGO_FRAME_LEN; i++) {
+        dataIn_[i] = static_cast<IMEDIA_INT32>(bufIn[i]) << SAMPLE_SHIFT_AMOUNT;
+    }
+
+    // apply SoundField algorithm
+    int32_t ret = algoApi_.applyAlgo(algoRunBuf_.get(), algoScratchBuf_.get(), stSize_.iScracthSize, &stData_);
+    CHECK_AND_RETURN_RET_LOG(ret == IMEDIA_SWS_EOK, ret, "Apply SoundField algorithm fail, ret: %{public}d", ret);
+
+    // sample data convert from IMEDIA_INT32 to int16_t，convert to uint32_t before right shift operation
+    for (size_t i = 0; i < SOUNDFIELD_ALGO_FRAME_LEN; i++) {
+        bufOut[i] = static_cast<uint32_t>(dataOut_[i]) >> SAMPLE_SHIFT_AMOUNT;
+    }
 
     return SUCCESS;
 }
