@@ -248,7 +248,7 @@ int32_t AudioOutputNode::DoProcess(uint8_t **audioDataArray, int32_t arraySize,
         if (GetAudioNodeDataFinishedFlag()) {
             *responseSize = writeDataSize;
             *finishedFlag = true;
-            return SUCCESS; 
+            return SUCCESS;
         }
 
         if (writeDataSize == requestFrameSize) {
