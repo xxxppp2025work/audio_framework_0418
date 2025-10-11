@@ -1083,7 +1083,8 @@ void AudioEffectChainManager::SetSpatializationEnabledToChains()
         }
 
         if (btOffloadEnabled_ == false) {
-            audioEffectChain->SetSpatializationEnabledForFading(spatializationEnabled_);
+            bool enabled = spatializationEnabled_ && effectMode_ == SpatialAudioEffectMode::AUDIO_VIVID;
+            audioEffectChain->SetSpatializationEnabledForFading(enabled);
         } else {
             audioEffectChain->SetSpatializationEnabledForFading(false);
         }
@@ -1821,6 +1822,42 @@ int32_t AudioEffectChainManager::UpdateSpatializationStateInner(AudioSpatializat
     CHECK_AND_RETURN_RET_LOG(audioEffectVolume != nullptr, ERROR, "null audioEffectVolume");
     EffectVolumeUpdateInner(audioEffectVolume);
     return SUCCESS;
+}
+
+void AudioEffectChainManager::UpdateSpatialEffectMode(SpatialAudioEffectMode effectMode)
+{
+    std::lock_guard<std::mutex> lock(dynamicMutex_);
+    effectMode_ = effectMode;
+    memset_s(static_cast<void *>(effectHdiInput_), sizeof(effectHdiInput_), 0, sizeof(effectHdiInput_));
+    if (effectMode == SpatialAudioEffectMode::AUDIO_VIVID) {
+        if (((deviceType_ == DEVICE_TYPE_BLUETOOTH_A2DP) || (deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO)) &&
+            (!btOffloadSupported_)) {
+            AUDIO_INFO_LOG("A2dp-hal, enter ARM processing");
+            btOffloadEnabled_ = false;
+            SetSpatializationEnabledToChains();
+            return;
+        } 
+        effectHdiInput_[0] = HDI_INIT;
+        CHECK_AND_RETURN_LOG(audioEffectHdiParam_ != nullptr, "audioEffectHdiParam_ is nullptr");
+        int32_t ret = audioEffectHdiParam_->UpdateHdiState(effectHdiInput_, DEVICE_TYPE_BLUETOOTH_A2DP);
+        if (ret != SUCCESS) {
+            AUDIO_WARNING_LOG("set hdi init failed, enter route of escape in ARM");
+            btOffloadEnabled_ = false;
+        } else {
+            AUDIO_INFO_LOG("set hdi init succeeded, normal spatialization entered");
+            btOffloadEnabled_ = true;
+        }
+    } else {
+        effectHdiInput_[0] = HDI_DESTROY;
+        AUDIO_INFO_LOG(" set hdi destroy.");
+        CHECK_AND_RETURN_LOG(audioEffectHdiParam_ != nullptr, "audioEffectHdiParam_ is nullptr");
+        int32_t ret = audioEffectHdiParam_->UpdateHdiState(effectHdiInput_, DEVICE_TYPE_BLUETOOTH_A2DP);
+        if (ret != SUCCESS) {
+            AUDIO_WARNING_LOG("set hdi destroy failed");
+        }
+        btOffloadEnabled_ = false;
+    }
+    SetSpatializationEnabledToChains();
 }
 
 int32_t AudioEffectChainManager::ReturnEffectChannelInfoInner(const std::string &sceneType, uint32_t &channels,

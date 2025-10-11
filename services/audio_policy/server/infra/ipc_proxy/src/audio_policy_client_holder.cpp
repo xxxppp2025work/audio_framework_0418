@@ -284,5 +284,37 @@ void AudioPolicyClientHolder::OnAudioSessionCurrentInputDeviceChanged(
     CHECK_AND_RETURN_LOG(audioPolicyClient_ != nullptr, "audioPolicyClient_ is nullptr.");
     audioPolicyClient_->OnAudioSessionCurrentInputDeviceChanged(deviceChangedEvent);
 }
+
+void AudioPolicyClientHolder::OnSourceSyncEnabledChange(const bool &enabled)
+{
+    CHECK_AND_RETURN_LOG(audioPolicyClient_ != nullptr, "audioPolicyClient_ is nullptr.");
+    if (hasSystemPermission_) {
+        audioPolicyClient_->OnSourceSyncEnabledChange(enabled);
+    } else {
+        audioPolicyClient_->OnSourceSyncEnabledChange(false);
+    }
+}
+
+void AudioPolicyClientHolder::OnSourceSyncEnabledChangeForAnyDevice(
+    const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor, const bool &enabled)
+{
+    CHECK_AND_RETURN_LOG(audioPolicyClient_ != nullptr, "audioPolicyClient_ is nullptr.");
+    if (hasSystemPermission_) {
+        AudioDeviceDescriptor::ClientInfo clientInfo { apiVersion_ };
+        deviceDescriptor->SetClientInfo(clientInfo);
+        audioPolicyClient_->OnSourceSyncEnabledChangeForAnyDevice(deviceDescriptor, enabled);
+    } else {
+        audioPolicyClient_->OnSourceSyncEnabledChangeForAnyDevice(deviceDescriptor, false);
+    }
+}
+
+void AudioPolicyClientHolder::OnSpatialAudioEffectModeChange(const int32_t &mode)
+{
+    AUDIO_INFO_LOG("zss debug AudioPolicyClientHolder::OnSpatialAudioEffectModeChange");
+    CHECK_AND_RETURN_LOG(audioPolicyClient_ != nullptr, "audioPolicyClient_ is nullptr.");
+    if (hasSystemPermission_) {
+        audioPolicyClient_->OnSpatialAudioEffectModeChange(mode);
+    }
+}
 } // namespace AudioStandard
 } // namespace OHOS

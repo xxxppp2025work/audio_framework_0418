@@ -370,6 +370,12 @@ int32_t HpaeInjectorRendererManager::UpdateSpatializationState(uint32_t sessionI
     return SUCCESS;
 }
 
+int32_t HpaeInjectorRendererManager::UpdateSpatializationState(bool spatializationEnabled, bool sourceSyncEnabled)
+{
+    AUDIO_ERR_LOG("Unsupported operation");
+    return SUCCESS;
+}
+
 int32_t HpaeInjectorRendererManager::UpdateMaxLength(uint32_t sessionId, uint32_t maxLength)
 {
     AUDIO_ERR_LOG("Unsupported operation");

@@ -98,6 +98,40 @@ public:
     virtual void OnSpatializationStateChange(const AudioSpatializationState &spatializationState) = 0;
 };
 
+class AudioSourceSyncEnabledChangeCallback {
+public:
+    virtual ~AudioSourceSyncEnabledChangeCallback() = default;
+    /**
+     * @brief AudioSourceSyncEnabledChangeCallback will be executed when source sync enabled state changes
+     *
+     * @param enabled the source sync enabled state.
+     * @since 20
+     */
+    virtual void OnSourceSyncEnabledChange(const bool &enabled) = 0;
+
+    /**
+     * @brief AudioSourceSyncEnabledChangeCallback will be executed when source sync enabled state changes
+     *
+     * @param deviceDescriptor audio device description.
+     * @param enabled the source sync enabled state.
+     * @since 20
+     */
+    virtual void OnSourceSyncEnabledChangeForAnyDevice(
+        const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor, const bool &enabled) = 0;
+};
+
+class SpatialAudioEffectModeChangeCallback {
+public:
+    virtual ~SpatialAudioEffectModeChangeCallback() = default;
+    /**
+     * @brief SpatalAudioEffectModeChangeCallback will be executed when spatial audio effect mode changes
+     *
+     * @param mode spatial audio effect mode.
+     * @since 20
+     */
+    virtual void OnSpatialAudioEffectModeChange(const SpatialAudioEffectMode &mode) = 0;
+};
+
 class HeadTrackingDataRequestedChangeCallback {
 public:
     virtual ~HeadTrackingDataRequestedChangeCallback() = default;
@@ -225,6 +259,26 @@ public:
         const std::shared_ptr<AudioHeadTrackingEnabledChangeCallback> &callback);
 
     /**
+     * @brief Register the source sync enabled change callback listener
+     *
+     * @return Returns {@link SUCCESS} if callback registration is successful; returns an error code
+     * defined in {@link audio_errors.h} otherwise.
+     * @since 20
+     */
+    int32_t RegisterSourceSyncEnabledEventListener(
+        const std::shared_ptr<AudioSourceSyncEnabledChangeCallback> &callback);
+    
+    /**
+     * @brief Register the spatial audio effect mode change callback listener
+     *
+     * @return Returns {@link SUCCESS} if callback registration is successful; returns an error code
+     * defined in {@link audio_errors.h} otherwise.
+     * @since 20
+     */
+    int32_t RegisterSpatialAudioEffectModeEventListener(
+        const std::shared_ptr<SpatialAudioEffectModeChangeCallback> &callback);
+
+    /**
      * @brief Unregister the spatialization enabled change callback listener
      *
      * @return Returns {@link SUCCESS} if callback unregistration is successful; returns an error code
@@ -250,6 +304,24 @@ public:
      * @since 11
      */
     int32_t UnregisterHeadTrackingEnabledEventListener();
+
+    /**
+     * @brief Unregister the source sync enabled change callback listener
+     *
+     * @return Returns {@link SUCCESS} if callback unregistration is successful; returns an error code
+     * defined in {@link audio_errors.h} otherwise.
+     * @since 20
+     */
+    int32_t UnregisterSourceSyncEnabledEventListener();
+
+    /**
+     * @brief Unregister spatial audio effect mode change callback listener
+     *
+     * @return Returns {@link SUCCESS} if callback unregistration is successful; returns an error code
+     * defined in {@link audio_errors.h} otherwise.
+     * @since 20
+     */
+    int32_t UnregisterSpatialAudioEffectModeEventListener();
 
     /**
      * @brief Check whether the spatialization is supported
@@ -333,6 +405,47 @@ public:
      * @since 12
      */
     int32_t UnregisterHeadTrackingDataRequestedEventListener(const std::string &macAddress);
+
+    /**
+     * @brief Check whether the source sync is enabled
+     *
+     * @return Returns <b>true</b> if the source sync is successfully enabled; returns <b>false</b> otherwise.
+     * @since 20
+     */
+    bool IsSourceSyncEnabled();
+
+    /**
+     * @brief Check whether the source sync is enabled by the specified device.
+     *
+     * @return Returns <b>true</b> if the source sync is successfully enabled; returns <b>false</b> otherwise.
+     * @since 20
+     */
+    bool IsSourceSyncEnabled(const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice);
+
+    /**
+     * @brief Set the source sync enabled or disabled
+     *
+     * @return Returns success or not
+     * @since 20
+     */
+    int32_t SetSourceSyncEnabled(const bool enable);
+
+    /**
+     * @brief Set the source sync enabled or disabled by the specified device.
+     *
+     * @return Returns success or not
+     * @since 20
+     */
+    int32_t SetSourceSyncEnabled(
+        const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool enable);
+
+    /**
+     * @brief Get current audio effectmode
+     *
+     * @return Returns current spatialization effce mode enum defined in {@link audio_effect.h}.
+     * @since 12
+     */
+    SpatialAudioEffectMode GetEffectMode();
 private:
     AudioSpatializationManager();
     virtual ~AudioSpatializationManager();

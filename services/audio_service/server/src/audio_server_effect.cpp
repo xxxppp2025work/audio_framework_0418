@@ -527,6 +527,18 @@ int32_t AudioServer::IsAudioLoopbackSupported(int32_t mode, bool &isSupported)
     AUDIO_ERR_LOG("IsAudioLoopbackSupported not support");
     return SUCCESS;
 }
+
+int32_t AudioServer::GetEffectMode(int32_t &mode) 
+{
+    int32_t callingUid = IPCSkeleton::GetCallingUid();
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_NOT_SUPPORTED, "refused for %{public}d", callingUid);
+
+    int32_t engineFlag = GetEngineFlag();
+    if (engineFlag == 1) {
+        return HPAE::IHpaeManager::GetHpaeManager().GetEffectMode(mode);
+    }
+    return SUCCESS;
+}
 // LCOV_EXCL_STOP
 } // namespace AudioStandard
 } // namespace OHOS

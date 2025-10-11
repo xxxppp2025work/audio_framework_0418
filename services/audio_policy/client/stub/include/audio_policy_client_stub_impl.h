@@ -144,6 +144,12 @@ public:
     int32_t AddAudioFormatUnsupportedErrorCallback(const std::shared_ptr<AudioFormatUnsupportedErrorCallback> &cb);
     int32_t RemoveAudioFormatUnsupportedErrorCallback();
     size_t GetAudioFormatUnsupportedErrorCallbackSize() const;
+    int32_t AddSourceSyncEnabledChangeCallback(const std::shared_ptr<AudioSourceSyncEnabledChangeCallback> &cb);
+    int32_t RemoveSourceSyncEnabledChangeCallback();
+    size_t GetSourceSyncEnabledChangeCallbacSize() const;
+    int32_t AddSpatialAudioEffectModeChangeCallback(const std::shared_ptr<SpatialAudioEffectModeChangeCallback> &cb);
+    int32_t RemoveSpatialAudioEffectModeChangeCallback();
+    size_t GetSpatialAudioEffectModeChangeCallbacSize() const;
 
     int32_t OnRecreateRendererStreamEvent(uint32_t sessionId, int32_t streamFlag,
         const AudioStreamDeviceChangeReasonExt &reason) override;
@@ -186,6 +192,10 @@ public:
     int32_t OnFormatUnsupportedError(int32_t errorCode) override;
     int32_t OnStreamVolumeChange(const StreamVolumeEvent &streamVolumeEvent) override;
     int32_t OnSystemVolumeChange(const VolumeEvent &volumeEvent) override;
+        int32_t OnSourceSyncEnabledChange(bool enabled) override;
+    int32_t OnSourceSyncEnabledChangeForAnyDevice(const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor,
+        bool enabled) override;
+    int32_t OnSpatialAudioEffectModeChange(int32_t mode) override;
 private:
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> DeviceFilterByFlag(DeviceFlag flag,
         const std::vector<std::shared_ptr<AudioDeviceDescriptor>>& desc);
@@ -219,6 +229,8 @@ private:
         microphoneBlockedCallbackList_;
     std::vector<std::shared_ptr<AudioManagerAudioSceneChangedCallback>> audioSceneChangedCallbackList_;
     std::vector<std::shared_ptr<AudioFormatUnsupportedErrorCallback>> AudioFormatUnsupportedErrorCallbackList_;
+    std::vector<std::shared_ptr<AudioSourceSyncEnabledChangeCallback>>sourceSyncEnabledChangeCallbackList_;
+    std::vector<std::shared_ptr<SpatialAudioEffectModeChangeCallback>>SpatialAudioEffectModeChangeCallbackList_;
 
     std::unordered_map<StreamUsage,
         std::vector<std::shared_ptr<AudioPreferredOutputDeviceChangeCallback>>> preferredOutputDeviceCallbackMap_;
@@ -258,6 +270,8 @@ private:
     mutable std::mutex formatUnsupportedErrorMutex_;
     mutable std::mutex streamVolumeChangeMutex_;
     mutable std::mutex systemVolumeChangeMutex_;
+    mutable std::mutex sourceSyncEnabledChangeMutex_;
+    mutable std::mutex spatialAduioEffectModeChangeMutex_;
 };
 } // namespace AudioStandard
 } // namespace OHOS

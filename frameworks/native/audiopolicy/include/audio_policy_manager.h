@@ -458,6 +458,17 @@ public:
     int32_t SetHeadTrackingEnabled(
         const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool enable);
 
+    bool IsSourceSyncEnabled();
+
+    bool IsSourceSyncEnabled(const std::string address);
+
+    int32_t SetSourceSyncEnabled(const bool enable);
+
+    int32_t SetSourceSyncEnabled(
+        const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool enable);
+
+    SpatialAudioEffectMode GetEffectMode();
+
     int32_t RegisterSpatializationEnabledEventListener(
         const std::shared_ptr<AudioSpatializationEnabledChangeCallback> &callback);
 
@@ -469,6 +480,12 @@ public:
 
     int32_t RegisterNnStateEventListener(const std::shared_ptr<AudioNnStateChangeCallback> &callback);
 
+    int32_t RegisterSourceSyncEnabledEventListener(
+        const std::shared_ptr<AudioSourceSyncEnabledChangeCallback> &callback);
+
+    int32_t RegisterSpatialAudioEffectModeEventListener(
+        const std::shared_ptr<SpatialAudioEffectModeChangeCallback> &callback);
+
     int32_t UnregisterSpatializationEnabledEventListener();
 
     int32_t UnregisterSpatializationEnabledForCurrentDeviceEventListener();
@@ -476,6 +493,10 @@ public:
     int32_t UnregisterHeadTrackingEnabledEventListener();
 
     int32_t UnregisterNnStateEventListener();
+
+    int32_t UnregisterSourceSyncEnabledEventListener();
+
+    int32_t UnregisterSpatialAudioEffectModeEventListener();
 
     AudioSpatializationState GetSpatializationState(const StreamUsage streamUsage);
 

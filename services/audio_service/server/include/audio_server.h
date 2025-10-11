@@ -274,6 +274,8 @@ public:
     int32_t AddCaptureInjector(uint32_t sinkPortidx, std::string &rate, std::string &format,
         std::string &channels) override;
     int32_t RemoveCaptureInjector(uint32_t sinkPortidx) override;
+    
+    int32_t GetEffectMode(int32_t &mode) override;
 protected:
     void OnAddSystemAbility(int32_t systemAbilityId, const std::string& deviceId) override;
 

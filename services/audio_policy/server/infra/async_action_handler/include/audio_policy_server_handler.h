@@ -82,6 +82,9 @@ public:
         SESSION_DEVICE_CHANGE,
         SESSION_INPUT_DEVICE_CHANGE,
         INTERRUPT_EVENT_FOR_AUDIO_SESSION,
+        SOURCE_SYNC_ENABLED_CHANGE,
+        SOURCE_SYNC_ENABLED_CHANGE_FOR_ANY_DEVICE,
+        SPATIAL_AUDIO_EFFECT_MODE_CHANGE,
     };
     /* event data */
     class EventContextObj {
@@ -101,6 +104,8 @@ public:
         CastType type;
         bool spatializationEnabled;
         bool headTrackingEnabled;
+        bool sourceSyncEnabled;
+        int32_t effectMode;
         AudioScene audioScene;
         int32_t nnState;
         std::vector<std::shared_ptr<AudioRendererChangeInfo>> audioRendererChangeInfos;
@@ -211,6 +216,10 @@ public:
     int32_t SetCallbackStreamUsageInfo(const std::set<StreamUsage> &streamUsages);
     bool SendAudioSessionDeviceChange(const AudioStreamDeviceChangeReason changeReason, int32_t callerPid = -1);
     bool SendAudioSessionInputDeviceChange(const AudioStreamDeviceChangeReason changeReason, int32_t callerPid = -1);
+    bool SendSourceSyncEnabledChangeEvent(const bool &enabled);
+    bool SendSourceSyncEnabledChangeForAnyDeviceEvent(
+        const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool &enabled); 
+    bool SendEffectModeChangeEvent(int32_t mode);
 
 protected:
     void ProcessEvent(const AppExecFwk::InnerEvent::Pointer &event) override;
@@ -256,6 +265,9 @@ private:
     void HandleAudioZoneEvent(const AppExecFwk::InnerEvent::Pointer &event);
     void HandleFormatUnsupportedErrorEvent(const AppExecFwk::InnerEvent::Pointer &event);
     void HandleActiveVolumeTypeChangeEvent(const AppExecFwk::InnerEvent::Pointer &event);
+    void HandleSourceSyncEnabledChangeEvent(const AppExecFwk::InnerEvent::Pointer &event);
+    void HandleSourceSyncEnabledChangeForAnyDeviceEvent(const AppExecFwk::InnerEvent::Pointer &event);
+    void HandleSpatialAudioEffectModeChangeEvent(const AppExecFwk::InnerEvent::Pointer &event);
 
     void HandleServiceEvent(const uint32_t &eventId, const AppExecFwk::InnerEvent::Pointer &event);
 

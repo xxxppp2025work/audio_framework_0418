@@ -434,6 +434,19 @@ public:
     int32_t SetHeadTrackingEnabled(
         const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool enable) override;
 
+    int32_t IsSourceSyncEnabled(bool &ret) override;
+
+    int32_t IsSourceSyncEnabled(const std::string &address, bool &ret) override;
+        
+    int32_t SetSourceSyncEnabled(const bool enable) override;
+
+    int32_t SetSourceSyncEnabled(
+        const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool enable) override;
+    
+    ErrCode GetEffectMode(int32_t &ret) override;
+
+    int32_t HandleSpatialEffectModeChange(int32_t ret) override;
+
     int32_t GetSpatializationState(int32_t streamUsage, AudioSpatializationState &state) override;
 
     int32_t IsSpatializationSupported(bool &ret) override;

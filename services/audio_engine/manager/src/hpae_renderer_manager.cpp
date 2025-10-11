@@ -568,6 +568,7 @@ int32_t HpaeRendererManager::Start(uint32_t sessionId)
         SetSessionState(sessionId, HPAE_SESSION_RUNNING);
         SetSessionFade(sessionId, OPERATION_STARTED);
         isNeedInitEffectBufferFlag_ = true;
+        UpdateSpatialEffectMode();
     };
     SendRequest(request, __func__);
     return SUCCESS;
@@ -589,6 +590,7 @@ int32_t HpaeRendererManager::StartWithSyncId(uint32_t sessionId, int32_t syncId)
         if (syncId >= 0) {
             HandleSyncId(sessionId, syncId);
         }
+        UpdateSpatialEffectMode();
     };
     SendRequest(request, __func__);
     return SUCCESS;
@@ -734,6 +736,7 @@ int32_t HpaeRendererManager::Flush(uint32_t sessionId)
         if (isNeedInitEffectBufferFlag_ == true) {
             sceneClusterMap_[sceneType]->InitEffectBuffer(sessionId);
         }
+        UpdateSpatialEffectMode();
     };
     SendRequest(request, __func__);
     return SUCCESS;
@@ -755,6 +758,7 @@ int32_t HpaeRendererManager::Drain(uint32_t sessionId)
                 sessionNodeMap_[sessionId].state,
                 OPERATION_DRAINED);
         }
+        UpdateSpatialEffectMode();
     };
     SendRequest(request, __func__);
     return SUCCESS;
@@ -1129,6 +1133,14 @@ size_t HpaeRendererManager::GetWritableSize(uint32_t sessionId)
 int32_t HpaeRendererManager::UpdateSpatializationState(
     uint32_t sessionId, bool spatializationEnabled, bool headTrackingEnabled)
 {
+    return SUCCESS;
+}
+
+int32_t HpaeRendererManager::UpdateSpatializationState(bool spatializationEnabled, bool sourceSyncEnabled)
+{
+    isSpatializationEnabled_ = spatializationEnabled;
+    isSourceSyncEnabled_ = sourceSyncEnabled;
+    UpdateSpatialEffectMode();
     return SUCCESS;
 }
 
@@ -1514,6 +1526,33 @@ bool HpaeRendererManager::QueryOneStreamUnderrun()
         lastOnUnderrunTime_ = 0;
     }
     return false;
+}
+
+void HpaeRendererManager::UpdateSpatialEffectMode()
+{
+    SpatialAudioEffectMode effectMode = SpatialAudioEffectMode::AUDIO_STERO;
+    if (!isSpatializationEnabled_) {
+        effectMode = SpatialAudioEffectMode::AUDIO_STERO;
+        TriggerCallback(UPDATE_EFFECT_MODE, effectMode);
+        return;
+    }
+    if (!isSourceSyncEnabled_) {
+        effectMode = SpatialAudioEffectMode::AUDIO_VIVID;
+        TriggerCallback(UPDATE_EFFECT_MODE, effectMode);
+        return;
+    }
+    for (auto it = sinkInputNodeMap_.begin(); it != sinkInputNodeMap_.end(); ++it) {
+        if (sinkInputNodeMap_[it->first]->GetState() != HPAE_SESSION_RUNNING) {
+            continue;
+        }
+        HpaeProcessorType sceneType = sinkInputNodeMap_[it->first]->connectedProcessorType_;
+        AudioChannel channels = sinkInputNodeMap_[it->first]->GetNodeInfo().channels;
+        if (channels > STEREO && ((sceneType > HPAE_SCENE_UNCONNECTED && sceneType < HPAE_SCENE_EFFECT_NONE) || sceneType == HPAE_SCENE_COLLABORATIVE)) {
+            effectMode = SpatialAudioEffectMode::AUDIO_VIVID;
+            break;
+        }
+    }
+    TriggerCallback(UPDATE_EFFECT_MODE, effectMode);
 }
 }  // namespace HPAE
 }  // namespace AudioStandard

@@ -99,6 +99,7 @@
     *DeleteStreamVolume*;
     *ExistAudioEffectChainArm*;
     *IsChannelLayoutSupportedForDspEffect*;
+    *UpdateSpatialEffectMode*;
   local:
     *;
 };

@@ -168,6 +168,9 @@ napi_value NapiAudioSpatializationManager::Init(napi_env env, napi_value exports
         DECLARE_NAPI_FUNCTION("getSpatializationSceneType", GetSpatializationSceneType),
         DECLARE_NAPI_FUNCTION("setSpatializationSceneType", SetSpatializationSceneType),
         DECLARE_NAPI_FUNCTION("isSpatializationEnabledForCurrentDevice", IsSpatializationEnabledForCurrentDevice),
+        DECLARE_NAPI_FUNCTION("isSourceSyncEnabled", IsSourceSyncEnabled),
+        DECLARE_NAPI_FUNCTION("setSourceSyncEnabled", SetSourceSyncEnabled),
+        DECLARE_NAPI_FUNCTION("getEffectMode", GetEffectMode),
         DECLARE_NAPI_FUNCTION("on", On),
         DECLARE_NAPI_FUNCTION("off", Off),
     };
@@ -311,6 +314,50 @@ napi_value NapiAudioSpatializationManager::updateSpatializationEnabled(napi_env 
     return NapiAsyncWork::Enqueue(env, context, "SetSpatializationEnabled", executor, complete);
 }
 
+napi_value NapiAudioSpatializationManager::IsSourceSyncEnabled(napi_env env, napi_callback_info info)
+{
+    AUDIO_INFO_LOG("in");
+    napi_value result = nullptr;
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySelfPermission(),
+        NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_PERMISSION_DENIED), "No system permission");
+
+    bool isSourceSyncEnabled = false;
+    const size_t requireArgc = ARGS_ONE;
+    size_t argc = PARAM1;
+    napi_value args[ARGS_ONE] = {};
+    auto *napiAudioSpatializationManager = GetParamWithSync(env, info, argc, args);
+    CHECK_AND_RETURN_RET_LOG(napiAudioSpatializationManager != nullptr, result,
+        "napiAudioSpatializationManager is nullptr");
+    CHECK_AND_RETURN_RET_LOG(napiAudioSpatializationManager->audioSpatializationMngr_ != nullptr, result,
+        "audioSpatializationMngr_ is nullptr");
+
+    if (argc == requireArgc) {
+        bool argTransFlag = true;
+        napi_valuetype valueType = napi_undefined;
+        napi_typeof(env, args[PARAM0], &valueType);
+        CHECK_AND_RETURN_RET_LOG(valueType == napi_object, NapiAudioError::ThrowErrorAndReturn(env,
+        NAPI_ERR_INPUT_INVALID,
+            "incorrect parameter types: The type of deviceDescriptor must be object"), "invalid valueType");
+
+        std::shared_ptr<AudioDeviceDescriptor> selectedAudioDevice = std::make_shared<AudioDeviceDescriptor>();
+        NapiParamUtils::GetAudioDeviceDescriptor(env, selectedAudioDevice, argTransFlag, args[PARAM0]);
+        CHECK_AND_RETURN_RET_LOG(argTransFlag == true, NapiAudioError::ThrowErrorAndReturn(env,
+            NAPI_ERR_INVALID_PARAM,
+            "parameter verification failed: The param of deviceDescriptor must be interface AudioDeviceDescriptor"),
+            "invalid parameter");
+
+        isSourceSyncEnabled = napiAudioSpatializationManager->audioSpatializationMngr_
+            ->IsSourceSyncEnabled(selectedAudioDevice);
+    } else if (argc < requireArgc) {
+        isSourceSyncEnabled = napiAudioSpatializationManager->audioSpatializationMngr_->IsSourceSyncEnabled();
+    } else {
+        NapiAudioError::ThrowError(env, NAPI_ERR_INPUT_INVALID, "invalid arguments");
+        return NapiParamUtils::GetUndefinedValue(env);
+    }
+    NapiParamUtils::SetValueBoolean(env, isSourceSyncEnabled, result);
+    return result;
+}
+
 napi_value NapiAudioSpatializationManager::IsHeadTrackingEnabled(napi_env env, napi_callback_info info)
 {
     AUDIO_INFO_LOG("in");
@@ -434,6 +481,87 @@ napi_value NapiAudioSpatializationManager::updateHeadTrackingEnabled(napi_env en
         output = NapiParamUtils::GetUndefinedValue(env);
     };
     return NapiAsyncWork::Enqueue(env, context, "SetHeadTrackingEnabled", executor, complete);
+}
+
+napi_value NapiAudioSpatializationManager::SetSourceSyncEnabled(napi_env env, napi_callback_info info)
+{
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySelfPermission(),
+        NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_PERMISSION_DENIED), "No system permission");
+
+    size_t requireArgc = ARGS_ONE;
+    auto context = std::make_shared<AudioSpatializationManagerAsyncContext>();
+    if (context == nullptr) {
+        AUDIO_ERR_LOG("SetSourceSyncEnabled failed : no memory");
+        NapiAudioError::ThrowError(env, "SetSourceSyncEnabled failed : no memory",
+            NAPI_ERR_NO_MEMORY);
+        return NapiParamUtils::GetUndefinedValue(env);
+    }
+
+    auto inputParser = [env, context, &requireArgc](size_t argc, napi_value *argv) {
+        NAPI_CHECK_ARGS_RETURN_VOID(context, argc >= ARGS_ONE, "mandatory parameters are left unspecified",
+            NAPI_ERR_INPUT_INVALID);
+        bool argTransFlag = true;
+        if (argc == ARGS_ONE) {
+            context->status = NapiParamUtils::GetValueBoolean(env, context->sourceSyncEnable, argv[PARAM0]);
+            NAPI_CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok,
+                "incorrect parameter types: The type of enable must be boolean",
+                NAPI_ERR_INPUT_INVALID);
+        } else if (argc == ARGS_TWO) {
+            context->status = NapiParamUtils::GetValueBoolean(env, context->sourceSyncEnable, argv[PARAM0]);
+            if (context->status == napi_ok) {
+                requireArgc = ARGS_ONE;
+            } else {
+                requireArgc = ARGS_TWO;
+                context->status = NapiParamUtils::GetAudioDeviceDescriptor(env, context->deviceDescriptor, argTransFlag,
+                    argv[PARAM0]);
+                NAPI_CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok,
+                    "incorrect parameter types: The param of deviceDescriptor must be interface AudioDeviceDescriptor",
+                    NAPI_ERR_INPUT_INVALID);
+                context->status = NapiParamUtils::GetValueBoolean(env, context->sourceSyncEnable, argv[PARAM1]);
+                NAPI_CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok,
+                    "incorrect parameter types: The type of enable must be boolean",
+                    NAPI_ERR_INPUT_INVALID);
+            }
+        }
+    };
+    context->GetCbInfo(env, info, inputParser);
+    if (context->status != napi_ok) {
+        NapiAudioError::ThrowError(env, context->errCode);
+        return NapiParamUtils::GetUndefinedValue(env);
+    }
+
+    return updateSourceSyncEnabled(env, requireArgc, context);
+}
+
+napi_value NapiAudioSpatializationManager::updateSourceSyncEnabled(napi_env env, const std::size_t argc,
+    std::shared_ptr<AudioSpatializationManagerAsyncContext> &context)
+{
+    auto executor = [context, argc]() {
+        CHECK_AND_RETURN_LOG(CheckContextStatus(context), "context object state is error.");
+        auto obj = reinterpret_cast<NapiAudioSpatializationManager*>(context->native);
+        ObjectRefMap objectGuard(obj);
+        auto *napiAudioSpatializationManager = objectGuard.GetPtr();
+        CHECK_AND_RETURN_LOG(CheckAudioSpatializationManagerStatus(napiAudioSpatializationManager, context),
+            "audio spatialization manager state is error.");
+        if (argc == ARGS_ONE) {
+            context->intValue = napiAudioSpatializationManager->audioSpatializationMngr_->SetSourceSyncEnabled(
+                context->sourceSyncEnable);
+        } else if (argc == ARGS_TWO) {
+            context->intValue = napiAudioSpatializationManager->audioSpatializationMngr_->SetSourceSyncEnabled(
+                context->deviceDescriptor, context->sourceSyncEnable);
+        }
+
+        if (context->intValue == ERR_PERMISSION_DENIED) {
+            context->SignError(NAPI_ERR_NO_PERMISSION);
+        } else if (context->intValue != SUCCESS) {
+            context->SignError(NAPI_ERR_SYSTEM);
+        }
+    };
+
+    auto complete = [env](napi_value &output) {
+        output = NapiParamUtils::GetUndefinedValue(env);
+    };
+    return NapiAsyncWork::Enqueue(env, context, "SetSourceSyncEnabled", executor, complete);
 }
 
 napi_value NapiAudioSpatializationManager::IsSpatializationSupported(napi_env env, napi_callback_info info)
@@ -649,6 +777,29 @@ napi_value NapiAudioSpatializationManager::SetSpatializationSceneType(napi_env e
     return result;
 }
 
+napi_value NapiAudioSpatializationManager::GetEffectMode(napi_env env, napi_callback_info info)
+{
+    AUDIO_INFO_LOG("start to GetEffectMode");
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySelfPermission(),
+        NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_PERMISSION_DENIED), "No system permission");
+
+    napi_value result = nullptr;
+
+    size_t argc = PARAM0;
+    auto *napiAudioSpatializationManager = GetParamWithSync(env, info, argc, nullptr);
+    CHECK_AND_RETURN_RET_LOG(argc == PARAM0, NapiAudioError::ThrowErrorAndReturn(env,
+        NAPI_ERR_INPUT_INVALID), "invalid arguments");
+    CHECK_AND_RETURN_RET_LOG(napiAudioSpatializationManager != nullptr, result,
+        "napiAudioSpatializationManager is nullptr");
+    CHECK_AND_RETURN_RET_LOG(napiAudioSpatializationManager->audioSpatializationMngr_ != nullptr, result,
+        "audioSpatializationMngr_ is nullptr");
+
+    SpatialAudioEffectMode effectMode = napiAudioSpatializationManager
+        ->audioSpatializationMngr_->GetEffectMode();
+    NapiParamUtils::SetValueInt32(env, static_cast<int32_t>(effectMode), result);
+    return result;
+}
+
 napi_value NapiAudioSpatializationManager::RegisterCallback(napi_env env, napi_value jsThis,
     napi_value *args, const std::string &cbName)
 {
@@ -673,6 +824,11 @@ napi_value NapiAudioSpatializationManager::RegisterCallback(napi_env env, napi_v
         RegisterHeadTrackingEnabledChangeCallback(env, args, cbName, napiAudioSpatializationManager);
     } else if (!cbName.compare(SPATIALIZATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE_CALLBACK_NAME)) {
         RegisterSpatializationEnabledChangeForCurrentDeviceCallback(env, args, cbName, napiAudioSpatializationManager);
+    } else if (!cbName.compare(SOURCE_SYNC_ENABLED_CHANGE_CALLBACK_NAME) ||
+        !cbName.compare(SOURCE_SYNC_ENABLED_CHANGE_FOR_ANY_DEVICES_CALLBACK_NAME)) {
+        RegisterSourceSyncEnabledChangeCallback(env, args, cbName, napiAudioSpatializationManager);
+    } else if (!cbName.compare(SPATIAL_AUDIO_EFFECT_MODE_CHANGE_CALLBACK_NAME)) {
+        RegisterEffectModeChangeCallback(env, args, cbName, napiAudioSpatializationManager);
     } else {
         AUDIO_ERR_LOG("NapiAudioSpatializationManager::No such callback supported");
         NapiAudioError::ThrowError(env, NAPI_ERR_INVALID_PARAM,
@@ -763,6 +919,60 @@ void NapiAudioSpatializationManager::RegisterHeadTrackingEnabledChangeCallback(n
     AUDIO_INFO_LOG("Register head tracking enabled callback is successful");
 }
 
+void NapiAudioSpatializationManager::RegisterEffectModeChangeCallback(napi_env env, napi_value *args,
+    const std::string &cbName, NapiAudioSpatializationManager *napiAudioSpatializationManager)
+{
+    if (!napiAudioSpatializationManager->effectModeChangeCallbackNapi_) {
+        napiAudioSpatializationManager->effectModeChangeCallbackNapi_ =
+            std::make_shared<NapiSpatialAudioEffectModeChangeCallback>(env);
+        CHECK_AND_RETURN_LOG(napiAudioSpatializationManager->effectModeChangeCallbackNapi_ != nullptr,
+            "NapiAudioSpatializationManager: Memory Allocation Failed !!");
+
+        int32_t ret = napiAudioSpatializationManager->audioSpatializationMngr_->
+            RegisterSpatialAudioEffectModeEventListener(
+            napiAudioSpatializationManager->effectModeChangeCallbackNapi_);
+        CHECK_AND_RETURN_LOG(ret == SUCCESS,
+            "NapiAudioSpatializationManager: Registering of effect Mode Change Callback Failed");
+    }
+
+    std::shared_ptr<NapiSpatialAudioEffectModeChangeCallback> cb =
+        std::static_pointer_cast<NapiSpatialAudioEffectModeChangeCallback>
+        (napiAudioSpatializationManager->effectModeChangeCallbackNapi_);
+    cb->SaveSpatialAudioEffectModeChangeCallbackReference(args[PARAM1], cbName);
+    if (!cb->GetSpatialAudioEffectModeTsfnFlag()) {
+        cb->CreateSpatialAudioEffectModeTsfn(env);
+    }
+
+    AUDIO_INFO_LOG("Register sptatial audio effect mode callback is successful");
+}
+
+void NapiAudioSpatializationManager::RegisterSourceSyncEnabledChangeCallback(napi_env env, napi_value *args,
+    const std::string &cbName, NapiAudioSpatializationManager *napiAudioSpatializationManager)
+{
+    if (!napiAudioSpatializationManager->sourceSyncEnabledChangeCallbackNapi_) {
+        napiAudioSpatializationManager->sourceSyncEnabledChangeCallbackNapi_ =
+            std::make_shared<NapiAudioSourceSyncEnabledChangeCallback>(env);
+        CHECK_AND_RETURN_LOG(napiAudioSpatializationManager->sourceSyncEnabledChangeCallbackNapi_ != nullptr,
+            "NapiAudioSpatializationManager: Memory Allocation Failed !!");
+
+        int32_t ret = napiAudioSpatializationManager->audioSpatializationMngr_->
+            RegisterSourceSyncEnabledEventListener(
+            napiAudioSpatializationManager->sourceSyncEnabledChangeCallbackNapi_);
+        CHECK_AND_RETURN_LOG(ret == SUCCESS,
+            "NapiAudioSpatializationManager: Registering of Source Sync Enabled Change Callback Failed");
+    }
+
+    std::shared_ptr<NapiAudioSourceSyncEnabledChangeCallback> cb =
+        std::static_pointer_cast<NapiAudioSourceSyncEnabledChangeCallback>
+        (napiAudioSpatializationManager->sourceSyncEnabledChangeCallbackNapi_);
+    cb->SaveSourceSyncEnabledChangeCallbackReference(args[PARAM1], cbName);
+    if (!cb->GetSourceSyncTsfnFlag()) {
+        cb->CreateSourceSyncTsfn(env);
+    }
+
+    AUDIO_INFO_LOG("Register source sync enabled callback is successful");
+}
+
 napi_value NapiAudioSpatializationManager::On(napi_env env, napi_callback_info info)
 {
     const size_t requireArgc = ARGS_TWO;
@@ -823,6 +1033,11 @@ napi_value NapiAudioSpatializationManager::UnRegisterCallback(napi_env env, napi
     } else if (!cbName.compare(SPATIALIZATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE_CALLBACK_NAME)) {
         UnregisterSpatializationEnabledChangeForCurrentDeviceCallback(env, args[PARAM1], cbName,
             napiAudioSpatializationManager);
+    } else if (!cbName.compare(SOURCE_SYNC_ENABLED_CHANGE_CALLBACK_NAME) ||
+        !cbName.compare(SOURCE_SYNC_ENABLED_CHANGE_FOR_ANY_DEVICES_CALLBACK_NAME)) {
+        UnregisterSourceSyncEnabledChangeCallback(env, args[PARAM1], cbName, napiAudioSpatializationManager);
+    } else if (!cbName.compare(SPATIAL_AUDIO_EFFECT_MODE_CHANGE_CALLBACK_NAME)) {
+        UnregisterEffectModeChangeCallback(env, args[PARAM1], cbName, napiAudioSpatializationManager);
     } else {
         NapiAudioError::ThrowError(env, NAPI_ERR_INVALID_PARAM,
             "parameter verification failed: The param of type is not supported");
@@ -897,6 +1112,52 @@ void NapiAudioSpatializationManager::UnregisterHeadTrackingEnabledChangeCallback
         }
     } else {
         AUDIO_ERR_LOG("UnregisterHeadTrackingEnabledChangeCb: headTrackingEnabledChangeCallbackNapi_ is null");
+    }
+}
+
+void NapiAudioSpatializationManager::UnregisterSourceSyncEnabledChangeCallback(napi_env env, napi_value callback,
+    const std::string &cbName, NapiAudioSpatializationManager *napiAudioSpatializationManager)
+{
+    if (napiAudioSpatializationManager->sourceSyncEnabledChangeCallbackNapi_ != nullptr) {
+        std::shared_ptr<NapiAudioSourceSyncEnabledChangeCallback> cb =
+            std::static_pointer_cast<NapiAudioSourceSyncEnabledChangeCallback>(
+            napiAudioSpatializationManager->sourceSyncEnabledChangeCallbackNapi_);
+        if (callback != nullptr) {
+            cb->RemoveSourceSyncEnabledChangeCallbackReference(env, callback, cbName);
+        }
+        if (callback == nullptr || cb->GetSourceSyncEnabledChangeCbListSize(cbName) == 0) {
+            int32_t ret = napiAudioSpatializationManager->audioSpatializationMngr_->
+                UnregisterSourceSyncEnabledEventListener();
+            CHECK_AND_RETURN_LOG(ret == SUCCESS, "UnregisterSourceSyncEnabledEventListener Failed");
+            napiAudioSpatializationManager->sourceSyncEnabledChangeCallbackNapi_.reset();
+            napiAudioSpatializationManager->sourceSyncEnabledChangeCallbackNapi_ = nullptr;
+            cb->RemoveAllSourceSyncEnabledChangeCallbackReference(cbName);
+        }
+    } else {
+        AUDIO_ERR_LOG("UnregisterSourceSyncEnabledChangeCb: SourceSyncEnabledChangeCallbackNapi_ is null");
+    }
+}
+
+void NapiAudioSpatializationManager::UnregisterEffectModeChangeCallback(napi_env env, napi_value callback,
+    const std::string &cbName, NapiAudioSpatializationManager *napiAudioSpatializationManager)
+{
+    if (napiAudioSpatializationManager->effectModeChangeCallbackNapi_ != nullptr) {
+        std::shared_ptr<NapiSpatialAudioEffectModeChangeCallback> cb =
+            std::static_pointer_cast<NapiSpatialAudioEffectModeChangeCallback>(
+            napiAudioSpatializationManager->effectModeChangeCallbackNapi_);
+        if (callback != nullptr) {
+            cb->RemoveSpatialAudioEffectModeChangeCallbackReference(env, callback, cbName);
+        }
+        if (callback == nullptr || cb->GetSpatialAudioEffectModeChangeCbListSize(cbName) == 0) {
+            int32_t ret = napiAudioSpatializationManager->audioSpatializationMngr_->
+                UnregisterSpatialAudioEffectModeEventListener();
+            CHECK_AND_RETURN_LOG(ret == SUCCESS, "UnregisterSpatialAudioEffectModeEventListener Failed");
+            napiAudioSpatializationManager->effectModeChangeCallbackNapi_.reset();
+            napiAudioSpatializationManager->effectModeChangeCallbackNapi_ = nullptr;
+            cb->RemoveAllSpatialAudioEffectModeChangeCallbackReference(cbName);
+        }
+    } else {
+        AUDIO_ERR_LOG("UnregisterSpatialAudioEffectModeChangeCb: effectModeChangeCallbackNapi_ is null");
     }
 }
 

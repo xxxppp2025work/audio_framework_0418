@@ -33,6 +33,9 @@ const std::string SPATIALIZATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE_CALLBACK_NAME
 const std::string HEAD_TRACKING_ENABLED_CHANGE_CALLBACK_NAME = "headTrackingEnabledChange";
 const std::string HEAD_TRACKING_ENABLED_CHANGE_FOR_ANY_DEVICES_CALLBACK_NAME =
     "headTrackingEnabledChangeForAnyDevice";
+const std::string SOURCE_SYNC_ENABLED_CHANGE_CALLBACK_NAME = "sourceSyncEnabledChange";
+const std::string SOURCE_SYNC_ENABLED_CHANGE_FOR_ANY_DEVICES_CALLBACK_NAME = "sourceSyncEnabledChangeForAnyDevice";
+const std::string SPATIAL_AUDIO_EFFECT_MODE_CHANGE_CALLBACK_NAME = "effectModeChange";
 class NapiAudioSpatializationEnabledChangeCallback : public AudioSpatializationEnabledChangeCallback {
 public:
     explicit NapiAudioSpatializationEnabledChangeCallback(napi_env env);
@@ -136,6 +139,72 @@ private:
     static bool onHeadTrackingEnabledChangeFlag_;
     bool regAmHeadTrkTsfn_ = false;
     napi_threadsafe_function amHeadTrkTsfn_ = nullptr;
+};
+
+class NapiAudioSourceSyncEnabledChangeCallback : public AudioSourceSyncEnabledChangeCallback {
+public:
+    explicit NapiAudioSourceSyncEnabledChangeCallback(napi_env env);
+    virtual ~NapiAudioSourceSyncEnabledChangeCallback();
+    void SaveSourceSyncEnabledChangeCallbackReference(napi_value args, const std::string &cbName);
+    void RemoveSourceSyncEnabledChangeCallbackReference(napi_env env, napi_value args, const std::string &cbName);
+    void RemoveAllSourceSyncEnabledChangeCallbackReference(const std::string &cbName);
+    int32_t GetSourceSyncEnabledChangeCbListSize(const std::string &cbName);
+    void OnSourceSyncEnabledChange(const bool &enabled) override;
+    void OnSourceSyncEnabledChangeForAnyDevice(const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor,
+        const bool &enabled) override;
+    void CreateSourceSyncTsfn(napi_env env);
+    bool GetSourceSyncTsfnFlag();
+
+private:
+    struct AudioSourceSyncEnabledJsCallback {
+        std::shared_ptr<AutoRef> callback = nullptr;
+        std::shared_ptr<AudioDeviceDescriptor> deviceDescriptor;
+        std::string callbackName = "unknown";
+        bool enabled;
+    };
+
+    void OnJsCallbackSourceSyncEnabled(std::unique_ptr<AudioSourceSyncEnabledJsCallback> &jsCb);
+    static void SafeJsCallbackSourceSyncEnabledWork(napi_env env, napi_value js_cb, void *context, void *data);
+    static void SourceSyncEnabledTsfnFinalize(napi_env env, void *data, void *hint);
+
+    std::mutex mutex_;
+    napi_env env_ = nullptr;
+    std::list<std::shared_ptr<AutoRef>> sourceSyncEnabledChangeCbList_;
+    std::list<std::shared_ptr<AutoRef>> sourceSyncEnabledChangeCbForAnyDeviceList_;
+    static bool onSourceSyncEnabledChangeFlag_;
+    bool regAmSourceSyncTsfn_ = false;
+    napi_threadsafe_function amSourceSyncTsfn_ = nullptr;
+};
+
+class NapiSpatialAudioEffectModeChangeCallback : public SpatialAudioEffectModeChangeCallback {
+public:
+    explicit NapiSpatialAudioEffectModeChangeCallback(napi_env env);
+    virtual ~NapiSpatialAudioEffectModeChangeCallback();
+    void SaveSpatialAudioEffectModeChangeCallbackReference(napi_value args, const std::string &cbName);
+    void RemoveSpatialAudioEffectModeChangeCallbackReference(napi_env env, napi_value args, const std::string &cbName);
+    void RemoveAllSpatialAudioEffectModeChangeCallbackReference(const std::string &cbName);
+    int32_t GetSpatialAudioEffectModeChangeCbListSize(const std::string &cbName);
+    void OnSpatialAudioEffectModeChange(const SpatialAudioEffectMode &mode) override;
+    void CreateSpatialAudioEffectModeTsfn(napi_env env);
+    bool GetSpatialAudioEffectModeTsfnFlag();
+
+private:
+    struct SpatialAudioEffectModeJsCallback {
+        std::shared_ptr<AutoRef> callback = nullptr;
+        std::string callbackName = "unknown";
+        SpatialAudioEffectMode effectMode;
+    };
+
+    void OnJsCallbackSpatialAudioEffectMode(std::unique_ptr<SpatialAudioEffectModeJsCallback> &jsCb);
+    static void SafeJsCallbackSpatialAudioEffectModeWork(napi_env env, napi_value js_cb, void *context, void *data);
+    static void SpatialAudioEffectModeTsfnFinalize(napi_env env, void *data, void *hint);
+
+    std::mutex mutex_;
+    napi_env env_ = nullptr;
+    std::list<std::shared_ptr<AutoRef>> spatialAudioEffectModeChangeCbList_;
+    static bool onSpatialAudioEffectModeChangeFlag_;
+    bool regAmEffectModeTsfn_ = false;
+    napi_threadsafe_function amEffectmodeTsfn_ = nullptr;
 };
 } // namespace AudioStandard
 } // namespace OHOS

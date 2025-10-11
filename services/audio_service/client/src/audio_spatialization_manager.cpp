@@ -76,6 +76,28 @@ int32_t AudioSpatializationManager::SetSpatializationEnabled(
     return AudioPolicyManager::GetInstance().SetSpatializationEnabled(selectedAudioDevice, enable);
 }
 
+int32_t AudioSpatializationManager::SetSourceSyncEnabled(const bool enable)
+{
+    return AudioPolicyManager::GetInstance().SetSourceSyncEnabled(enable);
+}
+
+int32_t AudioSpatializationManager::SetSourceSyncEnabled(
+    const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool enable)
+{
+    return AudioPolicyManager::GetInstance().SetSourceSyncEnabled(selectedAudioDevice, enable);
+}
+
+bool AudioSpatializationManager::IsSourceSyncEnabled()
+{
+    return AudioPolicyManager::GetInstance().IsSourceSyncEnabled();
+}
+
+bool AudioSpatializationManager::IsSourceSyncEnabled(
+    const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice)
+{
+    return AudioPolicyManager::GetInstance().IsSourceSyncEnabled(selectedAudioDevice->macAddress_);
+}
+
 bool AudioSpatializationManager::IsHeadTrackingEnabled()
 {
     return AudioPolicyManager::GetInstance().IsHeadTrackingEnabled();
@@ -120,6 +142,20 @@ int32_t AudioSpatializationManager::RegisterHeadTrackingEnabledEventListener(
     return AudioPolicyManager::GetInstance().RegisterHeadTrackingEnabledEventListener(callback);
 }
 
+int32_t AudioSpatializationManager::RegisterSourceSyncEnabledEventListener(
+    const std::shared_ptr<AudioSourceSyncEnabledChangeCallback> &callback)
+{
+    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is null");
+    return AudioPolicyManager::GetInstance().RegisterSourceSyncEnabledEventListener(callback);
+}
+
+int32_t AudioSpatializationManager::RegisterSpatialAudioEffectModeEventListener(
+    const std::shared_ptr<SpatialAudioEffectModeChangeCallback> &callback)
+{
+    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is null");
+    return AudioPolicyManager::GetInstance().RegisterSpatialAudioEffectModeEventListener(callback);
+}
+
 int32_t AudioSpatializationManager::UnregisterSpatializationEnabledEventListener()
 {
     return AudioPolicyManager::GetInstance().UnregisterSpatializationEnabledEventListener();
@@ -133,6 +169,16 @@ int32_t AudioSpatializationManager::UnregisterSpatializationEnabledForCurrentDev
 int32_t AudioSpatializationManager::UnregisterHeadTrackingEnabledEventListener()
 {
     return AudioPolicyManager::GetInstance().UnregisterHeadTrackingEnabledEventListener();
+}
+
+int32_t AudioSpatializationManager::UnregisterSourceSyncEnabledEventListener()
+{
+    return AudioPolicyManager::GetInstance().UnregisterSourceSyncEnabledEventListener();
+}
+
+int32_t AudioSpatializationManager::UnregisterSpatialAudioEffectModeEventListener()
+{
+    return AudioPolicyManager::GetInstance().UnregisterSpatialAudioEffectModeEventListener();
 }
 
 bool AudioSpatializationManager::IsSpatializationSupported()
@@ -189,6 +235,11 @@ int32_t AudioSpatializationManager::RegisterHeadTrackingDataRequestedEventListen
 int32_t AudioSpatializationManager::UnregisterHeadTrackingDataRequestedEventListener(const std::string &macAddress)
 {
     return AudioPolicyManager::GetInstance().UnregisterHeadTrackingDataRequestedEventListener(macAddress);
+}
+
+SpatialAudioEffectMode AudioSpatializationManager::GetEffectMode()
+{
+    return AudioPolicyManager::GetInstance().GetEffectMode();
 }
 } // namespace AudioStandard
 } // namespace OHOS

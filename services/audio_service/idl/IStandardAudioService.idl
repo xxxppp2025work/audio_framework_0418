@@ -149,4 +149,6 @@ interface IStandardAudioService {
     void GetVolumeDataCount([in] String sinkName, [out] long ret);
     void SendInterruptEventToAudioServer([in] unsigned int sessionId, [in] InterruptEventInternal interruptEvent);
     void GetPrivacyTypeAudioServer([in] unsigned int sessionId, [out] int privacyType, [out] int ret);
+
+    void GetEffectMode([out] int mode);
 }

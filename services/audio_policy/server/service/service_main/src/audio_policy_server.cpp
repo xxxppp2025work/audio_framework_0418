@@ -4169,6 +4169,69 @@ int32_t AudioPolicyServer::SetHeadTrackingEnabled(const std::shared_ptr<AudioDev
     return audioSpatializationService_.SetHeadTrackingEnabled(selectedAudioDevice, enable);
 }
 
+int32_t AudioPolicyServer::IsSourceSyncEnabled(bool &ret)
+{
+    bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
+    if (!hasSystemPermission) {
+        return ERR_PERMISSION_DENIED;
+    }
+    ret = audioSpatializationService_.IsSourceSyncEnabled();
+    return SUCCESS;
+}
+
+int32_t AudioPolicyServer::IsSourceSyncEnabled(const std::string &address, bool &ret)
+{
+    bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
+    if (!hasSystemPermission) {
+        return ERR_PERMISSION_DENIED;
+    }
+    ret = audioSpatializationService_.IsSourceSyncEnabled(address);
+    return SUCCESS;
+}
+
+int32_t AudioPolicyServer::SetSourceSyncEnabled(const bool enable)
+{
+    if (!VerifyPermission(MANAGE_SYSTEM_AUDIO_EFFECTS)) {
+        AUDIO_ERR_LOG("MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
+        return ERR_PERMISSION_DENIED;
+    }
+    bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
+    if (!hasSystemPermission) {
+        return ERR_PERMISSION_DENIED;
+    }
+    return audioSpatializationService_.SetSourceSyncEnabled(enable);
+}
+
+int32_t AudioPolicyServer::SetSourceSyncEnabled(const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice,
+    const bool enable)
+{
+    if (!VerifyPermission(MANAGE_SYSTEM_AUDIO_EFFECTS)) {
+        AUDIO_ERR_LOG("MANAGE_SYSTEM_AUDIO_EFFECTS permission check failed");
+        return ERR_PERMISSION_DENIED;
+    }
+    bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
+    if (!hasSystemPermission) {
+        return ERR_PERMISSION_DENIED;
+    }
+    return audioSpatializationService_.SetSourceSyncEnabled(selectedAudioDevice, enable);
+}
+
+ErrCode AudioPolicyServer::GetEffectMode(int32_t &ret)
+{
+    bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
+    if (!hasSystemPermission) {
+        return ERR_PERMISSION_DENIED;
+    }
+    ret = audioSpatializationService_.GetEffectMode();
+    return SUCCESS;
+}
+
+int32_t AudioPolicyServer::HandleSpatialEffectModeChange(int32_t ret)
+{
+    audioSpatializationService_.SetEffectMode(ret);
+    return SUCCESS;
+}
+
 int32_t AudioPolicyServer::GetSpatializationState(int32_t streamUsage,
     AudioSpatializationState &state)
 {

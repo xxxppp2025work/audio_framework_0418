@@ -622,6 +622,12 @@ bool HpaeManagerImpl::IsChannelLayoutSupportedForDspEffect(AudioChannelLayout ch
     CHECK_AND_RETURN_RET_LOG(manager_, false, "manager is nullptr");
     return manager_->IsChannelLayoutSupportedForDspEffect(channelLayout);
 }
+
+int32_t HpaeManagerImpl::GetEffectMode(int32_t &mode)
+{
+    CHECK_AND_RETURN_RET_LOG(manager_, false, "manager is nullptr");
+    return manager_->GetEffectMode(mode);
+}
 }  // namespace HPAE
 }  // namespace AudioStandard
 }  // namespace OHOS

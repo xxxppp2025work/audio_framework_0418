@@ -596,6 +596,11 @@ int32_t HpaeInnerCapturerManager::UpdateSpatializationState(
     return SUCCESS;
 }
 
+int32_t HpaeInnerCapturerManager::UpdateSpatializationState(bool spatializationEnabled, bool sourceSyncEnabled)
+{
+    return SUCCESS;
+}
+
 int32_t HpaeInnerCapturerManager::UpdateMaxLength(uint32_t sessionId, uint32_t maxLength)
 {
     return SUCCESS;

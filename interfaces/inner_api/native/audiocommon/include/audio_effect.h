@@ -75,6 +75,7 @@ struct AudioSpatialDeviceState : public Parcelable {
     std::string address;
     bool isSpatializationSupported;
     bool isHeadTrackingSupported;
+    //bool isSourceSyncSupported;
     AudioSpatialDeviceType spatialDeviceType;
 
     AudioSpatialDeviceState() = default;
@@ -724,6 +725,7 @@ enum AudioEffectChainSetParamIndex {
     LID_STATE_INDEX = 11,
     LOUDNESS_GAIN_INDEX = 12,
     ABS_VOLUME_STATE = 13,
+    //SOURCE_SYNC_SPATIALIZATION_ENABLED_INDEX = 14,
     MAX_PARAM_INDEX,
 };
 
@@ -819,12 +821,20 @@ struct AudioEffectLibEntry {
 struct AudioSpatializationState : public Parcelable {
     bool spatializationEnabled = false;
     bool headTrackingEnabled = false;
+    bool sourceSyncEnabled = false;
 
     AudioSpatializationState() = default;
     AudioSpatializationState(bool spatializationEnabled, bool headTrackingEnabled)
     {
         this->spatializationEnabled = spatializationEnabled;
         this->headTrackingEnabled = headTrackingEnabled;
+    }
+
+    AudioSpatializationState(bool spatializationEnabled, bool headTrackingEnabled, bool sourceSyncEnabled)
+    {
+        this->spatializationEnabled = spatializationEnabled;
+        this->headTrackingEnabled = headTrackingEnabled;
+        this->sourceSyncEnabled = sourceSyncEnabled;
     }
 
     bool Marshalling(Parcel &parcel) const override
@@ -911,6 +921,11 @@ enum ProcessClusterOperation {
     USE_DEFAULT_PROCESSCLUSTER,
     USE_NONE_PROCESSCLUSTER,
     CREATE_EXTRA_PROCESSCLUSTER
+};
+
+enum SpatialAudioEffectMode {
+    AUDIO_VIVID = 0,
+    AUDIO_STERO = 1,
 };
 } // namespace AudioStandard
 } // namespace OHOS

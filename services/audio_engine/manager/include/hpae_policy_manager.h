@@ -81,6 +81,7 @@ public:
     void AddStreamVolumeToEffect(const std::string stringSessionId, const float streamVolume);
     void DeleteStreamVolumeToEffect(const std::string stringSessionID);
     bool IsChannelLayoutSupportedForDspEffect(AudioChannelLayout channelLayout);
+    void UpdateSpatialEffectMode(SpatialAudioEffectMode effectMode);
 private:
     HpaePolicyManager();
 };

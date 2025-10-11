@@ -614,6 +614,44 @@ bool AudioPolicyServerHandler::SendSpatializatonEnabledChangeForCurrentDeviceEve
     return ret;
 }
 
+bool AudioPolicyServerHandler::SendSourceSyncEnabledChangeEvent(const bool &enabled)
+{
+    std::shared_ptr<EventContextObj> eventContextObj = std::make_shared<EventContextObj>();
+    CHECK_AND_RETURN_RET_LOG(eventContextObj != nullptr, false, "EventContextObj get nullptr");
+    eventContextObj->sourceSyncEnabled = enabled;
+    lock_guard<mutex> runnerlock(runnerMutex_);
+    bool ret = SendEvent(AppExecFwk::InnerEvent::Get(EventAudioServerCmd::SOURCE_SYNC_ENABLED_CHANGE,
+        eventContextObj));
+    CHECK_AND_RETURN_RET_LOG(ret, ret, "Send SOURCE_SYNC_ENABLED_CHANGE event failed");
+    return ret;
+}
+
+bool AudioPolicyServerHandler::SendSourceSyncEnabledChangeForAnyDeviceEvent(
+    const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool &enabled)
+{
+    std::shared_ptr<EventContextObj> eventContextObj = std::make_shared<EventContextObj>();
+    CHECK_AND_RETURN_RET_LOG(eventContextObj != nullptr, false, "EventContextObj get nullptr");
+    eventContextObj->sourceSyncEnabled = enabled;
+    eventContextObj->descriptor = selectedAudioDevice;
+    lock_guard<mutex> runnerlock(runnerMutex_);
+    bool ret = SendEvent(AppExecFwk::InnerEvent::Get(EventAudioServerCmd::SOURCE_SYNC_ENABLED_CHANGE_FOR_ANY_DEVICE,
+        eventContextObj));
+    CHECK_AND_RETURN_RET_LOG(ret, ret, "Send SOURCE_SYNC_ENABLED_CHANGE event failed");
+    return ret;
+}
+
+bool AudioPolicyServerHandler::SendEffectModeChangeEvent(int32_t mode)
+{
+    std::shared_ptr<EventContextObj> eventContextObj = std::make_shared<EventContextObj>();
+    CHECK_AND_RETURN_RET_LOG(eventContextObj != nullptr, false, "EventContextObj get nullptr");
+    eventContextObj->effectMode = mode;
+    lock_guard<mutex> runnerlock(runnerMutex_);
+    bool ret = SendEvent(AppExecFwk::InnerEvent::Get(EventAudioServerCmd::SPATIAL_AUDIO_EFFECT_MODE_CHANGE,
+        eventContextObj));
+    CHECK_AND_RETURN_RET_LOG(ret, ret, "Send SPATIAL_AUDIO_EFFECT_MODE_CHANGE event failed");
+    return ret;
+}
+
 bool AudioPolicyServerHandler::SendHeadTrackingEnabledChangeEvent(const bool &enabled)
 {
     std::shared_ptr<EventContextObj> eventContextObj = std::make_shared<EventContextObj>();
@@ -1550,6 +1588,65 @@ void AudioPolicyServerHandler::HandleFormatUnsupportedErrorEvent(const AppExecFw
     }
 }
 
+void AudioPolicyServerHandler::HandleSourceSyncEnabledChangeEvent(const AppExecFwk::InnerEvent::Pointer &event)
+{
+    std::shared_ptr<EventContextObj> eventContextObj = event->GetSharedObject<EventContextObj>();
+    CHECK_AND_RETURN_LOG(eventContextObj != nullptr, "EventContextObj get nullptr");
+    std::lock_guard<std::mutex> lock(handleMapMutex_);
+    for (auto it = audioPolicyClientProxyAPSCbsMap_.begin(); it != audioPolicyClientProxyAPSCbsMap_.end(); ++it) {
+        std::shared_ptr<AudioPolicyClientHolder> sourceSyncEnabledChangeCb = it->second;
+        if (sourceSyncEnabledChangeCb == nullptr) {
+            AUDIO_ERR_LOG("sourceSyncEnabledChangeCb : nullptr for client : %{public}d", it->first);
+            continue;
+        }
+        if (clientCallbacksMap_.count(it->first) > 0 &&
+            clientCallbacksMap_[it->first].count(CALLBACK_SOURCE_SYNC_ENABLED_CHANGE) > 0 &&
+            clientCallbacksMap_[it->first][CALLBACK_SOURCE_SYNC_ENABLED_CHANGE]) {
+            sourceSyncEnabledChangeCb->OnSourceSyncEnabledChange(eventContextObj->sourceSyncEnabled);
+        }
+    }
+}
+
+void AudioPolicyServerHandler::HandleSourceSyncEnabledChangeForAnyDeviceEvent(
+    const AppExecFwk::InnerEvent::Pointer &event)
+{
+    std::shared_ptr<EventContextObj> eventContextObj = event->GetSharedObject<EventContextObj>();
+    CHECK_AND_RETURN_LOG(eventContextObj != nullptr, "EventContextObj get nullptr");
+    std::lock_guard<std::mutex> lock(handleMapMutex_);
+    for (auto it = audioPolicyClientProxyAPSCbsMap_.begin(); it != audioPolicyClientProxyAPSCbsMap_.end(); ++it) {
+        std::shared_ptr<AudioPolicyClientHolder> sourceSyncEnabledChangeCb = it->second;
+        if (sourceSyncEnabledChangeCb == nullptr) {
+            AUDIO_ERR_LOG("sourceSyncEnabledChangeCb : nullptr for client : %{public}d", it->first);
+            continue;
+        }
+        if (clientCallbacksMap_.count(it->first) > 0 &&
+            clientCallbacksMap_[it->first].count(CALLBACK_SOURCE_SYNC_ENABLED_CHANGE) > 0 &&
+            clientCallbacksMap_[it->first][CALLBACK_SOURCE_SYNC_ENABLED_CHANGE]) {
+            sourceSyncEnabledChangeCb->OnSourceSyncEnabledChangeForAnyDevice(eventContextObj->descriptor,
+                eventContextObj->sourceSyncEnabled);
+        }
+    }
+}
+
+void AudioPolicyServerHandler::HandleSpatialAudioEffectModeChangeEvent(const AppExecFwk::InnerEvent::Pointer &event)
+{
+    std::shared_ptr<EventContextObj> eventContextObj = event->GetSharedObject<EventContextObj>();
+    CHECK_AND_RETURN_LOG(eventContextObj != nullptr, "zss debug EventContextObj get nullptr");
+    std::lock_guard<std::mutex> lock(handleMapMutex_);
+    for (auto it = audioPolicyClientProxyAPSCbsMap_.begin(); it != audioPolicyClientProxyAPSCbsMap_.end(); ++it) {
+        std::shared_ptr<AudioPolicyClientHolder> spatialAudioEffectModeChangeCb = it->second;
+        if (spatialAudioEffectModeChangeCb == nullptr) {
+            AUDIO_ERR_LOG("spatialAudioEffectModeChangeCb : nullptr for client : %{public}d", it->first);
+            continue;
+        }
+        if (clientCallbacksMap_.count(it->first) > 0 &&
+            clientCallbacksMap_[it->first].count(CALLBACK_SPATIAL_AUDIO_EFFECT_MODE_CHANGE) > 0 &&
+            clientCallbacksMap_[it->first][CALLBACK_SPATIAL_AUDIO_EFFECT_MODE_CHANGE]) {
+            spatialAudioEffectModeChangeCb->OnSpatialAudioEffectModeChange(eventContextObj->effectMode);
+        }
+    }
+}
+
 // Run with event-runner mutex hold, lock any mutex that SendSyncEvent-calling holds may cause dead lock.
 void AudioPolicyServerHandler::HandleServiceEvent(const uint32_t &eventId,
     const AppExecFwk::InnerEvent::Pointer &event)
@@ -1640,6 +1737,12 @@ void AudioPolicyServerHandler::HandleOtherServiceEvent(const uint32_t &eventId,
         case EventAudioServerCmd::SESSION_INPUT_DEVICE_CHANGE:
             HandleAudioSessionInputDeviceChangeEvent(event);
             break;
+        case EventAudioServerCmd::SOURCE_SYNC_ENABLED_CHANGE:
+            HandleSourceSyncEnabledChangeEvent(event);
+            break;
+        case EventAudioServerCmd::SOURCE_SYNC_ENABLED_CHANGE_FOR_ANY_DEVICE:
+            HandleSourceSyncEnabledChangeForAnyDeviceEvent(event);
+            break;
         default:
             break;
     }
@@ -1695,6 +1798,9 @@ void AudioPolicyServerHandler::ProcessEvent(const AppExecFwk::InnerEvent::Pointe
         case EventAudioServerCmd::HEAD_TRACKING_ENABLED_CHANGE:
             HandleHeadTrackingEnabledChangeEvent(event);
             break;
+        case EventAudioServerCmd::SPATIAL_AUDIO_EFFECT_MODE_CHANGE:
+            HandleSpatialAudioEffectModeChangeEvent(event);
+            break;
         default:
             break;
     }
@@ -1716,7 +1822,7 @@ int32_t AudioPolicyServerHandler::SetClientCallbacksEnable(const CallbackChange 
     lock_guard<mutex> runnerlock(handleMapMutex_);
     clientCallbacksMap_[clientId][callbackchange] = enable;
     string str = (enable ? "true" : "false");
-    AUDIO_INFO_LOG("Set clientId:%{public}d, callbacks:%{public}d, enable:%{public}s",
+    AUDIO_INFO_LOG("zss debug Set clientId:%{public}d, callbacks:%{public}d, enable:%{public}s",
         clientId, callbackchange, str.c_str());
     return AUDIO_OK;
 }

@@ -1287,6 +1287,34 @@ int32_t AudioPolicyClientStubImpl::OnHeadTrackingEnabledChangeForAnyDevice(
     return SUCCESS;
 }
 
+int32_t AudioPolicyClientStubImpl::OnSourceSyncEnabledChange(bool enabled)
+{
+    std::lock_guard<std::mutex> lockCbMap(sourceSyncEnabledChangeMutex_);
+    for (const auto &callback : sourceSyncEnabledChangeCallbackList_) {
+        callback->OnSourceSyncEnabledChange(enabled);
+    }
+    return SUCCESS;
+}
+
+int32_t AudioPolicyClientStubImpl::OnSourceSyncEnabledChangeForAnyDevice(
+    const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor, bool enabled)
+{
+    std::lock_guard<std::mutex> lockCbMap(sourceSyncEnabledChangeMutex_);
+    for (const auto &callback : sourceSyncEnabledChangeCallbackList_) {
+        callback->OnSourceSyncEnabledChangeForAnyDevice(deviceDescriptor, enabled);
+    }
+    return SUCCESS;
+}
+
+int32_t AudioPolicyClientStubImpl::OnSpatialAudioEffectModeChange(int32_t mode)
+{
+    std::lock_guard<std::mutex> lockCbMap(spatialAduioEffectModeChangeMutex_);
+    for (const auto &callback : SpatialAudioEffectModeChangeCallbackList_) {
+        callback->OnSpatialAudioEffectModeChange(static_cast<SpatialAudioEffectMode>(mode));
+    }
+    return SUCCESS;
+}
+
 int32_t AudioPolicyClientStubImpl::AddNnStateChangeCallback(const std::shared_ptr<AudioNnStateChangeCallback> &cb)
 {
     std::lock_guard<std::mutex> lockCbMap(nnStateChangeMutex_);
@@ -1400,6 +1428,45 @@ int32_t AudioPolicyClientStubImpl::OnStreamVolumeChange(const StreamVolumeEvent 
         }
     }
     return SUCCESS;
+}
+
+int32_t AudioPolicyClientStubImpl::AddSourceSyncEnabledChangeCallback(
+    const std::shared_ptr<AudioSourceSyncEnabledChangeCallback> &cb)
+{
+    std::lock_guard<std::mutex> lockCbMap(sourceSyncEnabledChangeMutex_);
+    sourceSyncEnabledChangeCallbackList_.push_back(cb);
+    return SUCCESS;
+}
+
+int32_t AudioPolicyClientStubImpl::RemoveSourceSyncEnabledChangeCallback()
+{
+    std::lock_guard<std::mutex> lockCbMap(sourceSyncEnabledChangeMutex_);
+    sourceSyncEnabledChangeCallbackList_.clear();
+    return SUCCESS;
+}
+
+size_t AudioPolicyClientStubImpl::GetSourceSyncEnabledChangeCallbacSize() const
+{
+    std::lock_guard<std::mutex> lockCbMap(sourceSyncEnabledChangeMutex_);
+    return sourceSyncEnabledChangeCallbackList_.size();
+}
+
+int32_t AudioPolicyClientStubImpl::AddSpatialAudioEffectModeChangeCallback(const std::shared_ptr<SpatialAudioEffectModeChangeCallback> &cb)
+{
+    std::lock_guard<std::mutex> lockCbMap(spatialAduioEffectModeChangeMutex_);
+    SpatialAudioEffectModeChangeCallbackList_.push_back(cb);
+    return SUCCESS;
+}
+int32_t AudioPolicyClientStubImpl::RemoveSpatialAudioEffectModeChangeCallback()
+{
+    std::lock_guard<std::mutex> lockCbMap(spatialAduioEffectModeChangeMutex_);
+    SpatialAudioEffectModeChangeCallbackList_.clear();
+    return SUCCESS;
+}
+size_t AudioPolicyClientStubImpl::GetSpatialAudioEffectModeChangeCallbacSize() const
+{
+    std::lock_guard<std::mutex> lockCbMap(spatialAduioEffectModeChangeMutex_);
+    return SpatialAudioEffectModeChangeCallbackList_.size();
 }
 } // namespace AudioStandard
 } // namespace OHOS

@@ -26,6 +26,7 @@
 #include "i_hpae_renderer_manager.h"
 #include "hpae_policy_manager.h"
 #include "high_resolution_timer.h"
+#include "iaudio_policy.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -78,6 +79,7 @@ public:
     // sync interface
     int32_t Init() override;
     int32_t DeInit() override;
+    const sptr<IAudioPolicy> GetAudioPolicyServerProxy();
     int32_t RegisterSerivceCallback(const std::weak_ptr<AudioServiceHpaeCallback> &callback) override;
     int32_t RegisterHpaeDumpCallback(const std::weak_ptr<AudioServiceHpaeDumpCallback> &callback) override;
     void DumpSinkInfo(std::string deviceName) override;
@@ -194,6 +196,7 @@ public:
     void AddStreamVolumeToEffect(const std::string stringSessionID, const float streamVolume) override;
     void DeleteStreamVolumeToEffect(const std::string stringSessionID) override;
     uint64_t ProcessPendingTransitionsAndGetNextDelay();
+    int32_t GetEffectMode(int32_t &effectMode) override;
     // interfaces for injector
     void UpdateAudioPortInfo(const uint32_t &sinkPortIndex, const AudioModuleInfo &audioPortInfo) override;
     void AddCaptureInjector(
@@ -262,6 +265,8 @@ private:
     void DequeuePendingTransition(uint32_t sessionId);
     void EnqueuePendingTransition(uint32_t sessionId, HpaeSessionState state, IOperation operation);
     bool IsValidUpdateStatus(IOperation operation, HpaeSessionState currentState);
+    void UpdateSpatialEffectMode();
+    void HandleSpatialEffectModeChange(SpatialAudioEffectMode effectMode);
 
 private:
     std::unique_ptr<HpaeManagerThread> hpaeManagerThread_ = nullptr;
@@ -299,6 +304,8 @@ private:
 
     std::unordered_map<uint32_t, std::shared_ptr<HpaeSinkVirtualOutputNode>> sinkVirtualOutputNodeMap_;
     std::mutex sinkVirtualOutputNodeMapMutex_;
+
+    SpatialAudioEffectMode effectMode_ = SpatialAudioEffectMode::AUDIO_VIVID;
 };
 
 }  // namespace HPAE

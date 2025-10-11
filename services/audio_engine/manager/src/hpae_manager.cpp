@@ -30,6 +30,7 @@
 #include "audio_engine_log.h"
 #include "hpae_message_queue_monitor.h"
 #include "hpae_stream_move_monitor.h"
+#include "iservice_registry.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -42,6 +43,8 @@ static inline const std::unordered_set<SourceType> INNER_SOURCE_TYPE_SET = {
 static constexpr int32_t SINK_INVALID_ID = -1;
 static const std::string BT_SINK_NAME = "Bt_Speaker";
 static const std::string DEFAULT_CORE_SOURCE_NAME = "Virtual_Capture";
+static sptr<IAudioPolicy> g_adProxy = nullptr;
+std::mutex g_adHpaeProxyMutex;
 
 HpaeManagerThread::~HpaeManagerThread()
 {
@@ -112,6 +115,7 @@ HpaeManager::HpaeManager() : hpaeNoLockQueue_(CURRENT_REQUEST_COUNT)  // todo Me
     RegisterHandler(CONNECT_CO_BUFFER_NODE, &HpaeManager::HandleConnectCoBufferNode);
     RegisterHandler(DISCONNECT_CO_BUFFER_NODE, &HpaeManager::HandleDisConnectCoBufferNode);
     RegisterHandler(INIT_SOURCE_RESULT, &HpaeManager::HandleInitSourceResult);
+    RegisterHandler(UPDATE_EFFECT_MODE, &HpaeManager::HandleSpatialEffectModeChange);
 }
 
 HpaeManager::~HpaeManager()
@@ -2155,6 +2159,11 @@ int32_t HpaeManager::UpdateSpatializationState(AudioSpatializationState spatiali
     auto request = [spatializationState]() {
         HpaePolicyManager::GetInstance().UpdateSpatializationState(spatializationState);
     };
+    std::shared_ptr<IHpaeRendererManager> rendererManager = GetRendererManagerByName(BT_SINK_NAME);
+    CHECK_AND_RETURN_RET_LOG(rendererManager != nullptr, SUCCESS,
+        "can not find sink[%{public}s] in rendererManagerMap_", BT_SINK_NAME.c_str());
+    rendererManager->UpdateSpatializationState(spatializationState.spatializationEnabled,
+            spatializationState.sourceSyncEnabled);
     SendRequest(request, __func__);
     return SUCCESS;
 }
@@ -2637,6 +2646,61 @@ int32_t HpaeManager::PeekAudioData(
 bool HpaeManager::IsChannelLayoutSupportedForDspEffect(AudioChannelLayout channelLayout)
 {
     return HpaePolicyManager::GetInstance().IsChannelLayoutSupportedForDspEffect(channelLayout);
+}
+
+const sptr<IAudioPolicy> HpaeManager::GetAudioPolicyServerProxy()
+{
+    AUDIO_DEBUG_LOG("[HpaeManager] Start get audio spatialization service proxy.");
+    std::lock_guard<std::mutex> lock(g_adHpaeProxyMutex);
+
+    if (g_adProxy == nullptr) {
+        auto samgr = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
+        CHECK_AND_RETURN_RET_LOG(samgr != nullptr, nullptr,
+            "[HpaeManager] Get samgr failed.");
+
+        sptr<IRemoteObject> object = samgr->GetSystemAbility(AUDIO_POLICY_SERVICE_ID);
+        CHECK_AND_RETURN_RET_LOG(object != nullptr, nullptr,
+            "[HpaeManager] audio policy service remote object is NULL.");
+
+        g_adProxy = iface_cast<IAudioPolicy>(object);
+        CHECK_AND_RETURN_RET_LOG(g_adProxy != nullptr, nullptr,
+            "[HpaeManager] init g_adProxy is NULL.");
+    }
+    const sptr<IAudioPolicy> gsp = g_adProxy;
+    return gsp;
+}
+
+int32_t HpaeManager::GetEffectMode(int32_t &mode)
+{
+    mode = effectMode_;
+    return SUCCESS;
+}
+
+void HpaeManager::HandleSpatialEffectModeChange(SpatialAudioEffectMode effectMode)
+{
+    AUDIO_INFO_LOG("zss debug HpaeManager::HandleSpatialEffectModeChange %{public}d", effectMode);
+    if (effectMode == effectMode_) {
+        return;
+    }
+    effectMode_ = effectMode;
+    AUDIO_INFO_LOG("zss debug HpaeManager::HandleSpatialEffectModeChange send request");
+    auto request = [this, effectMode]() {
+        HpaePolicyManager::GetInstance().UpdateSpatialEffectMode(effectMode);
+
+        const sptr<IAudioPolicy> gsp = GetAudioPolicyServerProxy();
+        if (gsp == nullptr) {
+            AUDIO_ERR_LOG("Service proxy unavailable: g_adProxy null");
+            return;
+        }
+        std::string identity = IPCSkeleton::ResetCallingIdentity();
+        // AudioServer
+        int32_t ret = gsp->HandleSpatialEffectModeChange(effectMode);
+        IPCSkeleton::SetCallingIdentity(identity);
+        if (ret != 0) {
+            AUDIO_WARNING_LOG("UpdateSpatializationState fail");
+        }
+    };
+    SendRequest(request, __func__);
 }
 }  // namespace HPAE
 }  // namespace AudioStandard

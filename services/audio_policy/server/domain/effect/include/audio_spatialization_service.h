@@ -58,6 +58,16 @@ public:
     int32_t SetHeadTrackingEnabled(const bool enable);
     int32_t SetHeadTrackingEnabled(
         const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool enable);
+    bool IsSourceSyncEnabled();
+    bool IsSourceSyncEnabled(const std::string address);
+    int32_t SetSourceSyncEnabled(const bool enable);
+    int32_t SetSourceSyncEnabled(
+        const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool enable);
+    void HandleSourceSyncEnabledChange(const bool &enabled);
+    void HandleSourceSyncEnabledChange(
+        const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool &enabled);
+    int32_t GetEffectMode();
+    void SetEffectMode(int32_t mode);
     void HandleSpatializationEnabledChange(const bool &enabled);
     void HandleSpatializationEnabledChange(
         const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool &enabled);
@@ -124,6 +134,7 @@ private:
     bool headTrackingEnabledReal_ = false;
     bool isHeadTrackingDataRequested_ = false;
     bool isLoadedfromDb_ = false;
+    bool sourceSyncEnabledReal_ = false;
     AudioSpatializationState spatializationStateFlag_ = {};
     std::unordered_map<std::string, AudioSpatializationState> addressToSpatialEnabledMap_;
     AudioSpatializationSceneType spatializationSceneType_ = SPATIALIZATION_SCENE_TYPE_MUSIC;
@@ -136,6 +147,7 @@ private:
     std::unordered_map<uint32_t, std::pair<std::shared_ptr<AudioSpatializationStateChangeCallback>, StreamUsage>>
         spatializationStateCBMap_;
     std::map<std::string, AudioSpatialDeviceState> addressToSpatialDeviceStateMap_;
+    std::unordered_map<std::string, int32_t> addressToEffectModeMap_;
 };
 } // namespace AudioStandard
 } // namespace OHOS

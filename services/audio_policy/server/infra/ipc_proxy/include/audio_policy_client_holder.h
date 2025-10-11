@@ -67,7 +67,10 @@ public:
     void OnAudioSessionStateChanged(const AudioSessionStateChangedEvent &stateChangedEvent);
     void OnAudioSessionCurrentDeviceChanged(const CurrentOutputDeviceChangedEvent &deviceChangedEvent);
     void OnAudioSessionCurrentInputDeviceChanged(const CurrentInputDeviceChangedEvent &deviceChangedEvent);
-
+    void OnSourceSyncEnabledChange(const bool &enabled);
+    void OnSourceSyncEnabledChangeForAnyDevice(
+        const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor, const bool &enabled);
+    void OnSpatialAudioEffectModeChange(const int32_t &mode);
 public:
     bool hasBTPermission_ = true;
     bool hasSystemPermission_ = true;

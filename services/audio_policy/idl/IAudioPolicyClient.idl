@@ -90,4 +90,10 @@ interface IAudioPolicyClient {
     void OnAudioSessionCurrentDeviceChanged([in] CurrentOutputDeviceChangedEvent deviceChangedEvent);
     [customMsgOption flags=MessageOption::TF_ASYNC_WAKEUP_LATER | MessageOption::TF_ASYNC]
     void OnAudioSessionCurrentInputDeviceChanged([in] CurrentInputDeviceChangedEvent deviceChangedEvent);
+    [customMsgOption flags=MessageOption::TF_ASYNC_WAKEUP_LATER | MessageOption::TF_ASYNC]
+    void OnSourceSyncEnabledChange([in] boolean enabled);
+    [customMsgOption flags=MessageOption::TF_ASYNC_WAKEUP_LATER | MessageOption::TF_ASYNC]
+    void OnSourceSyncEnabledChangeForAnyDevice([in] sharedptr<AudioDeviceDescriptor> deviceDescriptor, [in] boolean enabled);
+    [customMsgOption flags=MessageOption::TF_ASYNC_WAKEUP_LATER | MessageOption::TF_ASYNC]
+    void OnSpatialAudioEffectModeChange([in] int mode);
 }

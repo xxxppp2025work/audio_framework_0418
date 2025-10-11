@@ -72,6 +72,7 @@ public:
     size_t GetWritableSize(uint32_t sessionId) override;
     int32_t UpdateSpatializationState(
         uint32_t sessionId, bool spatializationEnabled, bool headTrackingEnabled) override;
+    int32_t UpdateSpatializationState(bool spatializationEnabled, bool sourceSyncEnabled) override;
     int32_t UpdateMaxLength(uint32_t sessionId, uint32_t maxLength) override;
     void SetSpeed(uint32_t sessionId, float speed) override;
     std::vector<SinkInput> GetAllSinkInputsInfo() override;
@@ -145,6 +146,7 @@ private:
     void UpdateStreamProp(const std::shared_ptr<const HpaeNode> &sourceNode, const std::shared_ptr<HpaeNode> &dstNode);
     bool IsClusterDisConnected(HpaeProcessorType sceneType);
     bool QueryOneStreamUnderrun();
+    void UpdateSpatialEffectMode();
 
 private:
 
@@ -167,6 +169,10 @@ private:
     bool isNeedInitEffectBufferFlag_ = false;
 
     int64_t lastOnUnderrunTime_ = 0;
+    
+    bool isSpatializationEnabled_ = false;
+    bool isSourceSyncEnabled_ = false;
+    SpatialAudioEffectMode effectMode = SpatialAudioEffectMode::AUDIO_STERO;
 };
 }  // namespace HPAE
 }  // namespace AudioStandard
