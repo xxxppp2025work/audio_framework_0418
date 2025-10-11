@@ -164,6 +164,7 @@ int32_t AudioSpatializationService::SetSpatializationEnabled(const bool enable)
         return ERROR;
     }
     WriteSpatializationStateToDb(WRITE_SPATIALIZATION_STATE);
+    AudioCoreService::GetCoreService()->FetchOutputDeviceAndRoute("SetSpatializationEnabled");
     return SPATIALIZATION_SERVICE_OK;
 }
 
