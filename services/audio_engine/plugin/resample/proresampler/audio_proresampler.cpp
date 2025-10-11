@@ -82,10 +82,15 @@ ProResampler::ProResampler(uint32_t inRate, uint32_t outRate, uint32_t channels,
 int32_t ProResampler::Process(const float *inBuffer, uint32_t inFrameLen, float *outBuffer,
     uint32_t outFrameLen)
 {
+    CHECK_AND_RETURN_RET_LOG(
+        inBuffer != nullptr && outBuffer != nullptr, RESAMPLER_ERR_INVALID_ARG, "buffer ptr is nullptr");
     CHECK_AND_RETURN_RET_LOG(state_ != nullptr, RESAMPLER_ERR_ALLOC_FAILED, "resampler state is invalid");
     CHECK_AND_RETURN_RET_LOG((inFrameLen <= MAX_FRAME_LEN) && (outFrameLen <= MAX_FRAME_LEN),
-        RESAMPLER_ERR_ALLOC_FAILED, "inFrameLen %{public}d or outFrameLen %{public}d out of valid range",
-        inFrameLen, outFrameLen);
+        RESAMPLER_ERR_ALLOC_FAILED,
+        "inFrameLen %{public}d or outFrameLen %{public}d out of valid range",
+        inFrameLen,
+        outFrameLen);
+        
     if (inRate_ == SAMPLE_RATE_11025) {
         return Process11025SampleRate(inBuffer, inFrameLen, outBuffer, outFrameLen);
     } else if (inRate_ % CUSTOM_SAMPLE_RATE_MULTIPLES != 0) {
