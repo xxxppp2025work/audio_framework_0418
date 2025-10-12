@@ -24,6 +24,7 @@
 #include "audio_errors.h"
 #include "audio_suite_log.h"
 #include "audio_suite_eq_node.h"
+#include "audio_suite_env_node.h"
 #include "audio_suite_pipeline.h"
 #include "audio_suite_input_node.h"
 #include "audio_suite_aiss_node.h"
@@ -31,6 +32,7 @@
 #include "audio_suite_nr_node.h"
 #include "audio_suite_soundfield_node.h"
 #include "audio_suite_mixer_node.h"
+#include "audio_suite_voice_beautifier_node.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -64,7 +66,7 @@ AudioSuitePipeline::~AudioSuitePipeline()
 int32_t AudioSuitePipeline::Init()
 {
     if (IsInit()) {
-        AUDIO_INFO_LOG("AudioSuitePipeline::Init failed, alreay inited");
+        AUDIO_INFO_LOG("AudioSuitePipeline::Init failed, already inited");
         return ERR_ILLEGAL_STATE;
     }
     pipelineThread_ = std::make_unique<AudioSuiteManagerThread>();
@@ -76,13 +78,23 @@ int32_t AudioSuitePipeline::Init()
 
 int32_t AudioSuitePipeline::DeInit()
 {
+    AUDIO_INFO_LOG("AudioSuitePipeline::DeInit start");
+    isInit_.store(false);
     if (pipelineThread_ != nullptr) {
         pipelineThread_->DeactivateThread();
         pipelineThread_ = nullptr;
     }
     pipelineNoLockQueue_.HandleRequests();
 
-    isInit_.store(false);
+    for (auto& [id, node] : nodeMap_) {
+        if (node != nullptr) {
+            node->DeInit();
+        }
+    }
+    nodeMap_.clear();
+    connections_.clear();
+    reverseConnections_.clear();
+
     AUDIO_INFO_LOG("AudioSuitePipeline::DeInit end");
     return SUCCESS;
 }
@@ -125,24 +137,29 @@ uint32_t AudioSuitePipeline::GetPipelineId()
 
 int32_t AudioSuitePipeline::Start()
 {
+    CHECK_AND_RETURN_RET_LOG(IsInit(), ERR_ILLEGAL_STATE, "pipeline not init, can not start.");
+
     auto request = [this]() {
         if (pipelineState_ == PIPELINE_RUNNING) {
-            AUDIO_INFO_LOG("Current pipeline alreay running, id is %{public}d", id_);
+            AUDIO_INFO_LOG("Current pipeline already running, id is %{public}d", id_);
             TriggerCallback(START_PIPELINE, ERR_ILLEGAL_STATE);
+            return;
         }
 
         if (outputNode_ == nullptr) {
             AUDIO_INFO_LOG("Current pipeline not have output node");
             TriggerCallback(START_PIPELINE, ERR_ILLEGAL_STATE);
+            return;
         }
 
         if (!CheckPipelineNode(outputNode_->GetAudioNodeId())) {
             AUDIO_INFO_LOG("Current pipeline node connet status error, id is %{public}d", id_);
             TriggerCallback(START_PIPELINE, ERR_ILLEGAL_STATE);
+            return;
         }
 
-        AUDIO_INFO_LOG("Start pipeline, id is %{public}d", id_);
         pipelineState_ = PIPELINE_RUNNING;
+        AUDIO_INFO_LOG("Start pipeline, id is %{public}d", id_);
         TriggerCallback(START_PIPELINE, SUCCESS);
     };
     SendRequest(request, __func__);
@@ -152,12 +169,15 @@ int32_t AudioSuitePipeline::Start()
 
 int32_t AudioSuitePipeline::Stop()
 {
+    CHECK_AND_RETURN_RET_LOG(IsInit(), ERR_ILLEGAL_STATE, "pipeline not init, can not Stop.");
+
     auto request = [this]() {
         AUDIO_INFO_LOG("Stop pipeline, id is %{public}d", id_);
 
         if (pipelineState_ == PIPELINE_STOPPED) {
-            AUDIO_INFO_LOG("Current pipeline alreay stop, id is %{public}d", id_);
+            AUDIO_INFO_LOG("Current pipeline already stop, id is %{public}d", id_);
             TriggerCallback(STOP_PIPELINE, ERR_ILLEGAL_STATE);
+            return;
         }
 
         for (const auto& [nodeId, node] : nodeMap_) {
@@ -177,6 +197,8 @@ int32_t AudioSuitePipeline::Stop()
 
 int32_t AudioSuitePipeline::GetPipelineState()
 {
+    CHECK_AND_RETURN_RET_LOG(IsInit(), ERR_ILLEGAL_STATE, "pipeline not init, can not GetPipelineState.");
+
     auto request = [this]() {
         AUDIO_INFO_LOG("GetPipelineState is %{public}d", static_cast<int32_t>(pipelineState_));
         TriggerCallback(GET_PIPELINE_STATE, pipelineState_);
@@ -188,33 +210,36 @@ int32_t AudioSuitePipeline::GetPipelineState()
 
 int32_t AudioSuitePipeline::CreateNode(AudioNodeBuilder builder)
 {
+    CHECK_AND_RETURN_RET_LOG(IsInit(), ERR_ILLEGAL_STATE, "pipeline not init, can not CreateNode.");
+
     auto request = [this, builder]() {
         AUDIO_INFO_LOG("CreateNode enter");
         std::shared_ptr<AudioNode> node = nullptr;
 
-        if (CreateNodeCheckParme(builder) != SUCCESS) {
+        int32_t ret = CreateNodeCheckParme(builder);
+        if (ret != SUCCESS) {
             AUDIO_ERR_LOG("create node check parme failed.");
-            TriggerCallback(CREATE_NODE, INVALID_NODE_ID, id_);
+            TriggerCallback(CREATE_NODE, ret, INVALID_NODE_ID, id_);
             return;
         }
 
         node = CreateNodeForType(builder);
         if (node == nullptr) {
             AUDIO_ERR_LOG("create node failed, malloc error.");
-            TriggerCallback(CREATE_NODE, INVALID_NODE_ID, id_);
+            TriggerCallback(CREATE_NODE, ERR_MEMORY_ALLOC_FAILED, INVALID_NODE_ID, id_);
             return;
         }
-        int32_t ret = node->Init();
+        ret = node->Init();
         if (ret != SUCCESS) {
             AUDIO_ERR_LOG("create node failed, init node error, ret = %{public}d.", ret);
-            TriggerCallback(CREATE_NODE, INVALID_NODE_ID, id_);
+            TriggerCallback(CREATE_NODE, ret, INVALID_NODE_ID, id_);
             return;
         }
 
         nodeMap_[node->GetAudioNodeId()] = node;
         nodeCounts_[static_cast<std::size_t>(builder.nodeType)]++;
         AUDIO_INFO_LOG("CreateNode finish");
-        TriggerCallback(CREATE_NODE, node->GetAudioNodeId(), id_);
+        TriggerCallback(CREATE_NODE, SUCCESS, node->GetAudioNodeId(), id_);
     };
 
     SendRequest(request, __func__);
@@ -266,13 +291,19 @@ std::shared_ptr<AudioNode> AudioSuitePipeline::CreateNodeForType(AudioNodeBuilde
     if (builder.nodeType == NODE_TYPE_INPUT) {
         AUDIO_INFO_LOG("Create AudioInputNode");
         node = std::make_shared<AudioInputNode>(audioFormat);
-    }  else if (builder.nodeType == NODE_TYPE_EQUALIZER) {
+    } else if (builder.nodeType == NODE_TYPE_EQUALIZER) {
         AUDIO_INFO_LOG("Create AudioSuiteEqNode");
         node = std::make_shared<AudioSuiteEqNode>();
+    } else if (builder.nodeType == NODE_TYPE_ENVIRONMENT_EFFECT) {
+        AUDIO_INFO_LOG("Create AudioSuiteEnvNode");
+        node = std::make_shared<AudioSuiteEnvNode>();
     } else if (builder.nodeType == NODE_TYPE_OUTPUT) {
         AUDIO_INFO_LOG("Create AudioOutputNode");
         outputNode_ = std::make_shared<AudioOutputNode>(audioFormat);
         node = std::static_pointer_cast<AudioNode>(outputNode_);
+    } else if (builder.nodeType == NODE_TYPE_VOICE_BEAUTIFIER) {
+        AUDIO_INFO_LOG("Create AudioSuiteVoiceBeautifierNode");
+        node = std::make_shared<AudioSuiteVoiceBeautifierNode>();
     } else if (builder.nodeType == NODE_TYPE_NOISE_REDUCTION) {
         AUDIO_INFO_LOG("Create AudioSuiteNrNode");
         node = std::make_shared<AudioSuiteNrNode>();
@@ -284,7 +315,10 @@ std::shared_ptr<AudioNode> AudioSuitePipeline::CreateNodeForType(AudioNodeBuilde
         node = std::make_shared<AudioSuiteMixerNode>();
     } else if (builder.nodeType == NODE_TYPE_AUDIO_SEPARATION) {
         AUDIO_INFO_LOG("Create AudioSuiteAissNode");
-        node = std::make_shared<AudioSuiteAissNode>(NODE_TYPE_AUDIO_SEPARATION, audioFormat);
+        node = std::make_shared<AudioSuiteAissNode>();
+    } else {
+        AUDIO_ERR_LOG("Create node failed, current type = %{public}d not support.",
+            static_cast<int32_t>(builder.nodeType));
     }
 
     return node;
@@ -292,6 +326,8 @@ std::shared_ptr<AudioNode> AudioSuitePipeline::CreateNodeForType(AudioNodeBuilde
 
 int32_t AudioSuitePipeline::DestroyNode(uint32_t nodeId)
 {
+    CHECK_AND_RETURN_RET_LOG(IsInit(), ERR_ILLEGAL_STATE, "pipeline not init, can not DestroyNode.");
+
     auto request = [this, nodeId]() {
         if (nodeMap_.find(nodeId) == nodeMap_.end()) {
             AUDIO_ERR_LOG("DestroyNode node failed, node id is invailed.");
@@ -331,6 +367,10 @@ int32_t AudioSuitePipeline::DestroyNodeForStop(uint32_t nodeId, std::shared_ptr<
     RemovceForwardConnet(nodeId, node);
     RemovceBackwardConnet(nodeId, node);
 
+    if (node.get() == outputNode_.get()) {
+        outputNode_ = nullptr;
+    }
+
     node->DeInit();
     nodeMap_.erase(nodeId);
     return SUCCESS;
@@ -359,6 +399,8 @@ int32_t AudioSuitePipeline::DestroyNodeForRun(uint32_t nodeId, std::shared_ptr<A
 
 int32_t AudioSuitePipeline::EnableNode(uint32_t nodeId, AudioNodeEnable audioNodeEnable)
 {
+    CHECK_AND_RETURN_RET_LOG(IsInit(), ERR_ILLEGAL_STATE, "pipeline not init, can not EnableNode.");
+
     auto request = [this, nodeId, audioNodeEnable]() {
         if (nodeMap_.find(nodeId) == nodeMap_.end()) {
             AUDIO_ERR_LOG("EnableNode node failed, node id is invailed.");
@@ -389,6 +431,8 @@ int32_t AudioSuitePipeline::EnableNode(uint32_t nodeId, AudioNodeEnable audioNod
 
 int32_t AudioSuitePipeline::GetNodeEnableStatus(uint32_t nodeId)
 {
+    CHECK_AND_RETURN_RET_LOG(IsInit(), ERR_ILLEGAL_STATE, "pipeline not init, can not GetNodeEnableStatus.");
+
     auto request = [this, nodeId]() {
         if (nodeMap_.find(nodeId) == nodeMap_.end()) {
             AUDIO_ERR_LOG("GetNodeEnableStatus node failed, node id is invailed.");
@@ -413,6 +457,8 @@ int32_t AudioSuitePipeline::GetNodeEnableStatus(uint32_t nodeId)
 
 int32_t AudioSuitePipeline::SetAudioFormat(uint32_t nodeId, AudioFormat audioFormat)
 {
+    CHECK_AND_RETURN_RET_LOG(IsInit(), ERR_ILLEGAL_STATE, "pipeline not init, can not SetAudioFormat.");
+
     auto request = [this, nodeId, audioFormat]() {
         if (nodeMap_.find(nodeId) == nodeMap_.end()) {
             AUDIO_ERR_LOG("SetAudioFormat node failed, node id is invailed.");
@@ -439,6 +485,8 @@ int32_t AudioSuitePipeline::SetAudioFormat(uint32_t nodeId, AudioFormat audioFor
 int32_t AudioSuitePipeline::SetWriteDataCallback(uint32_t nodeId,
     std::shared_ptr<SuiteInputNodeWriteDataCallBack> callback)
 {
+    CHECK_AND_RETURN_RET_LOG(IsInit(), ERR_ILLEGAL_STATE, "pipeline not init, can not SetWriteDataCallback.");
+
     auto request = [this, nodeId, callback]() {
         if (pipelineState_ != PIPELINE_STOPPED) {
             AUDIO_ERR_LOG("SetWriteDataCallback failed, pipelineState status is not stopped.");
@@ -475,10 +523,12 @@ int32_t AudioSuitePipeline::SetWriteDataCallback(uint32_t nodeId,
 int32_t AudioSuitePipeline::ConnectNodes(uint32_t srcNodeId, uint32_t destNodeId,
     AudioNodePortType srcPortType, AudioNodePortType destPortType)
 {
+    CHECK_AND_RETURN_RET_LOG(IsInit(), ERR_ILLEGAL_STATE, "pipeline not init, can not ConnectNodes.");
+
     auto request = [this, srcNodeId, destNodeId, srcPortType]() {
         if (srcNodeId == destNodeId) {
             AUDIO_ERR_LOG("ConnectNodes failed, srcNodeId can not same destNodeId.");
-            TriggerCallback(CONNECT_NODES, ERR_INVALID_PARAM);
+            TriggerCallback(CONNECT_NODES, ERR_AUDIO_SUITE_UNSUPPORT_CONNECT);
             return;
         }
 
@@ -505,6 +555,7 @@ int32_t AudioSuitePipeline::ConnectNodes(uint32_t srcNodeId, uint32_t destNodeId
         if (IsDirectConnected(srcNodeId, destNodeId)) {
             AUDIO_INFO_LOG("srcNodeId = %{public}d and destNodeId = %{public}d already connet", srcNodeId, destNodeId);
             TriggerCallback(CONNECT_NODES, SUCCESS);
+            return;
         }
 
         int32_t ret = SUCCESS;
@@ -516,7 +567,67 @@ int32_t AudioSuitePipeline::ConnectNodes(uint32_t srcNodeId, uint32_t destNodeId
         if (ret != SUCCESS) {
             AUDIO_ERR_LOG("ConnectNodes failed, ret = %{public}d, srcNodeId = %{public}d, "
                 "destNodeId = %{public}d.", ret, srcNodeId, destNodeId);
-            TriggerCallback(SET_WRITEDATA_CALLBACK, ret);
+            TriggerCallback(CONNECT_NODES, ret);
+            return;
+        }
+
+        AddNodeConnections(srcNodeId, destNodeId);
+
+        AUDIO_INFO_LOG("ConnectNodes success.");
+        TriggerCallback(CONNECT_NODES, SUCCESS);
+        return;
+    };
+
+    SendRequest(request, __func__);
+    return SUCCESS;
+}
+
+int32_t AudioSuitePipeline::ConnectNodes(uint32_t srcNodeId, uint32_t destNodeId)
+{
+    auto request = [this, srcNodeId, destNodeId]() {
+        if (srcNodeId == destNodeId) {
+            AUDIO_ERR_LOG("ConnectNodes failed, srcNodeId can not same destNodeId.");
+            TriggerCallback(CONNECT_NODES, ERR_AUDIO_SUITE_UNSUPPORT_CONNECT);
+            return;
+        }
+
+        if ((nodeMap_.find(srcNodeId) == nodeMap_.end()) || (nodeMap_.find(destNodeId) == nodeMap_.end())) {
+            AUDIO_ERR_LOG("ConnectNodes failed, node id is invailed.");
+            TriggerCallback(CONNECT_NODES, ERR_INVALID_PARAM);
+            return;
+        }
+
+        auto srcNode = nodeMap_[srcNodeId];
+        auto destNode = nodeMap_[destNodeId];
+        if ((srcNode == nullptr) || (destNode == nullptr)) {
+            AUDIO_ERR_LOG("ConnectNodes failed, node ptr is nullptr.");
+            TriggerCallback(CONNECT_NODES, ERR_AUDIO_SUITE_NODE_NOT_EXIST);
+            return;
+        }
+
+        if (((srcNode->GetNodeType() == NODE_TYPE_OUTPUT) || (destNode->GetNodeType() == NODE_TYPE_INPUT)) &&
+            ((srcNode->GetNodeType() == NODE_TYPE_AUDIO_SEPARATION) && (destNode->GetNodeType() != NODE_TYPE_OUTPUT))) {
+            AUDIO_ERR_LOG("ConnectNodes failed, node type error.");
+            TriggerCallback(CONNECT_NODES, ERR_AUDIO_SUITE_UNSUPPORT_CONNECT);
+            return;
+        }
+
+        if (IsDirectConnected(srcNodeId, destNodeId)) {
+            AUDIO_INFO_LOG("srcNodeId = %{public}d and destNodeId = %{public}d already connet", srcNodeId, destNodeId);
+            TriggerCallback(CONNECT_NODES, SUCCESS);
+            return;
+        }
+
+        int32_t ret = SUCCESS;
+        if (pipelineState_ == PIPELINE_STOPPED) {
+            ret = ConnectNodesForStop(srcNodeId, destNodeId, srcNode, destNode);
+        } else {
+            ret = ConnectNodesForRun(srcNodeId, destNodeId, srcNode, destNode);
+        }
+        if (ret != SUCCESS) {
+            AUDIO_ERR_LOG("ConnectNodes failed, ret = %{public}d, srcNodeId = %{public}d, "
+                "destNodeId = %{public}d.", ret, srcNodeId, destNodeId);
+            TriggerCallback(CONNECT_NODES, ret);
             return;
         }
 
@@ -540,6 +651,17 @@ int32_t AudioSuitePipeline::ConnectNodesForStop(uint32_t srcNodeId, uint32_t des
     }
 
     return destNode->Connect(srcNode, srcPortType);
+}
+
+int32_t AudioSuitePipeline::ConnectNodesForStop(uint32_t srcNodeId, uint32_t destNodeId,
+    std::shared_ptr<AudioNode> srcNode, std::shared_ptr<AudioNode> destNode)
+{
+    RemovceBackwardConnet(srcNodeId, srcNode);
+    if (destNode->GetNodeType() != NODE_TYPE_AUDIO_MIXER) {
+        RemovceForwardConnet(destNodeId, destNode);
+    }
+
+    return destNode->Connect(srcNode);
 }
 
 int32_t AudioSuitePipeline::ConnectNodesForRun(uint32_t srcNodeId, uint32_t destNodeId,
@@ -578,18 +700,56 @@ int32_t AudioSuitePipeline::ConnectNodesForRun(uint32_t srcNodeId, uint32_t dest
     return destNode->Connect(srcNode, srcPortType);
 }
 
+int32_t AudioSuitePipeline::ConnectNodesForRun(uint32_t srcNodeId, uint32_t destNodeId,
+    std::shared_ptr<AudioNode> srcNode, std::shared_ptr<AudioNode> destNode)
+{
+    if (outputNode_ == nullptr) {
+        AUDIO_ERR_LOG("ConnectNodes failed, pipeline running, can not find output node.");
+        return ERR_ILLEGAL_STATE;
+    }
+
+    // srcNodeId in pipline running nodes
+    if (IsConnected(outputNode_->GetAudioNodeId(), srcNodeId)) {
+        AUDIO_ERR_LOG("ConnectNodes failed, pipeline running srcNode = %{public}d can not is used node.", srcNodeId);
+        return ERR_AUDIO_SUITE_UNSUPPORT_CONNECT;
+    }
+
+    // srcNodeId and destNodeId are not in pipline running nodes
+    if (!IsConnected(outputNode_->GetAudioNodeId(), destNodeId)) {
+        RemovceBackwardConnet(srcNodeId, srcNode);
+        RemovceForwardConnet(destNodeId, destNode);
+        return destNode->Connect(srcNode);
+    }
+
+    // destNodeId in pipline running nodes
+    if (destNode->GetNodeType() != NODE_TYPE_AUDIO_MIXER) {
+        AUDIO_ERR_LOG("Pipeline status is running, destNodeId = %{public}d type must mix node", destNodeId);
+        return ERR_AUDIO_SUITE_UNSUPPORT_CONNECT;
+    }
+    // srcNodeId must connet from inputNode and not rings
+    if (!CheckPipelineNode(srcNodeId)) {
+        AUDIO_ERR_LOG("Pipeline status is running, srcNodeId = %{public}d must connet from inputnode", srcNodeId);
+        return ERR_AUDIO_SUITE_UNSUPPORT_CONNECT;
+    }
+
+    RemovceBackwardConnet(srcNodeId, srcNode);
+    return destNode->Connect(srcNode);
+}
+
 int32_t AudioSuitePipeline::DisConnectNodes(uint32_t srcNodeId, uint32_t destNodeId)
 {
+    CHECK_AND_RETURN_RET_LOG(IsInit(), ERR_ILLEGAL_STATE, "pipeline not init, can not DisConnectNodes.");
+
     auto request = [this, srcNodeId, destNodeId]() {
         if (srcNodeId == destNodeId) {
             AUDIO_ERR_LOG("DisConnectNodes failed, srcNodeId same destNodeId.");
-            TriggerCallback(DISCONNECT_NODES, ERR_ILLEGAL_STATE);
+            TriggerCallback(DISCONNECT_NODES, ERR_AUDIO_SUITE_UNSUPPORT_CONNECT);
             return;
         }
 
         if ((nodeMap_.find(srcNodeId) == nodeMap_.end()) || (nodeMap_.find(destNodeId) == nodeMap_.end())) {
             AUDIO_ERR_LOG("DisConnectNodes failed, node id is invailed.");
-            TriggerCallback(DISCONNECT_NODES, ERR_INVALID_PARAM);
+            TriggerCallback(DISCONNECT_NODES, ERR_AUDIO_SUITE_NODE_NOT_EXIST);
             return;
         }
 
@@ -597,14 +757,20 @@ int32_t AudioSuitePipeline::DisConnectNodes(uint32_t srcNodeId, uint32_t destNod
         auto destNode = nodeMap_[destNodeId];
         if ((srcNode == nullptr) || (destNode == nullptr)) {
             AUDIO_ERR_LOG("DisConnectNodes failed, node ptr is nullptr.");
-            TriggerCallback(DISCONNECT_NODES, ERR_INVALID_PARAM);
+            TriggerCallback(DISCONNECT_NODES, ERR_AUDIO_SUITE_NODE_NOT_EXIST);
+            return;
+        }
+
+        if ((srcNode->GetNodeType() == NODE_TYPE_OUTPUT) || (destNode->GetNodeType() == NODE_TYPE_INPUT)) {
+            AUDIO_ERR_LOG("DisConnectNodes failed, node type error.");
+            TriggerCallback(DISCONNECT_NODES, ERR_AUDIO_SUITE_UNSUPPORT_CONNECT);
             return;
         }
 
         if (!IsDirectConnected(srcNodeId, destNodeId)) {
-            AUDIO_ERR_LOG("DisConnectNodes failed, srcNodeId = %{public}d not connet destNodeId = %{public}d.",
-                srcNodeId, destNodeId);
-            TriggerCallback(DISCONNECT_NODES, ERR_INVALID_PARAM);
+            AUDIO_INFO_LOG("srcNodeId = %{public}d not connet destNodeId = %{public}d.", srcNodeId, destNodeId);
+            TriggerCallback(DISCONNECT_NODES, SUCCESS);
+            return;
         }
 
         int32_t ret = SUCCESS;
@@ -616,7 +782,7 @@ int32_t AudioSuitePipeline::DisConnectNodes(uint32_t srcNodeId, uint32_t destNod
         if (ret != SUCCESS) {
             AUDIO_ERR_LOG("DisConnectNodes failed, ret = %{public}d, srcNodeId = %{public}d, "
                 "destNodeId = %{public}d.", ret, srcNodeId, destNodeId);
-            TriggerCallback(SET_WRITEDATA_CALLBACK, ret);
+            TriggerCallback(DISCONNECT_NODES, ret);
             return;
         }
 
@@ -726,6 +892,8 @@ void AudioSuitePipeline::ClearNodeConnections(uint32_t srcNodeId, uint32_t destN
 int32_t AudioSuitePipeline::InstallTap(uint32_t nodeId, AudioNodePortType portType,
     std::shared_ptr<SuiteNodeReadTapDataCallback> callback)
 {
+    CHECK_AND_RETURN_RET_LOG(IsInit(), ERR_ILLEGAL_STATE, "pipeline not init, can not InstallTap.");
+
     auto request = [this, nodeId, portType, callback]() {
         if (nodeMap_.find(nodeId) == nodeMap_.end()) {
             AUDIO_ERR_LOG("InstallTap failed, node id is invailed.");
@@ -759,6 +927,8 @@ int32_t AudioSuitePipeline::InstallTap(uint32_t nodeId, AudioNodePortType portTy
 
 int32_t AudioSuitePipeline::RemoveTap(uint32_t nodeId, AudioNodePortType portType)
 {
+    CHECK_AND_RETURN_RET_LOG(IsInit(), ERR_ILLEGAL_STATE, "pipeline not init, can not RemoveTap.");
+
     auto request = [this, nodeId, portType]() {
         if (nodeMap_.find(nodeId) == nodeMap_.end()) {
             AUDIO_ERR_LOG("RemoveTap failed, node id is invailed.");
@@ -792,7 +962,8 @@ int32_t AudioSuitePipeline::RemoveTap(uint32_t nodeId, AudioNodePortType portTyp
 
 int32_t AudioSuitePipeline::RenderFrame(uint8_t *audioData, int32_t frameSize, int32_t *writeLen, bool *finishedFlag)
 {
-    AUDIO_INFO_LOG("AudioSuitePipeline::RenderFrame enter");
+    CHECK_AND_RETURN_RET_LOG(IsInit(), ERR_ILLEGAL_STATE, "pipeline not init, can not RenderFrame.");
+
     auto request = [this, audioData, frameSize, writeLen, finishedFlag]() {
         AUDIO_INFO_LOG("AudioSuitePipeline::RenderFrame enter request");
         if (pipelineState_ != PIPELINE_RUNNING) {
@@ -821,14 +992,44 @@ int32_t AudioSuitePipeline::RenderFrame(uint8_t *audioData, int32_t frameSize, i
     return SUCCESS;
 }
 
-int32_t AudioSuitePipeline::SetOptions(uint32_t nodeId, std::string name, std::string value)
+int32_t AudioSuitePipeline::MultiRenderFrame(
+    uint8_t **audioDataArray, int arraySize,
+    int32_t requestFrameSize, int32_t *responseSize, bool *finishedFlag)
 {
-    auto request = [this, nodeId, name, value]() {
-        if (pipelineState_ != PIPELINE_STOPPED) {
-            AUDIO_ERR_LOG("SetOptions failed, pipelineState status is not stopped.");
+    AUDIO_INFO_LOG("AudioSuitePipeline::MultiRenderFrame enter");
+    auto request = [this, audioDataArray, arraySize, requestFrameSize, responseSize, finishedFlag]() {
+        AUDIO_INFO_LOG("AudioSuitePipeline::MultiRenderFrame enter request");
+        if (pipelineState_ != PIPELINE_RUNNING) {
+            AUDIO_ERR_LOG("MultiRenderFrame failed, pipelineState state is not running.");
+            TriggerCallback(MULTI_RENDER_FRAME, ERR_ILLEGAL_STATE);
             return;
         }
 
+        if (outputNode_ == nullptr) {
+            AUDIO_ERR_LOG("MultiRenderFrame failed, outputNode_ is nullptr.");
+            TriggerCallback(MULTI_RENDER_FRAME, ERR_ILLEGAL_STATE);
+            return;
+        }
+
+        int32_t ret = outputNode_->DoProcess(audioDataArray, arraySize, requestFrameSize, responseSize, finishedFlag);
+        if (ret != SUCCESS) {
+            AUDIO_ERR_LOG("MultiRenderFrame, ret = %{public}d.", ret);
+            TriggerCallback(MULTI_RENDER_FRAME, ret);
+            return;
+        }
+
+        TriggerCallback(MULTI_RENDER_FRAME, SUCCESS);
+    };
+
+    SendRequest(request, __func__);
+    return SUCCESS;
+}
+
+int32_t AudioSuitePipeline::SetOptions(uint32_t nodeId, std::string name, std::string value)
+{
+    CHECK_AND_RETURN_RET_LOG(IsInit(), ERR_ILLEGAL_STATE, "pipeline not init, can not SetOptions.");
+
+    auto request = [this, nodeId, name, value]() {
         if (nodeMap_.find(nodeId) == nodeMap_.end()) {
             AUDIO_ERR_LOG("SetOptions failed, node id is invailed.");
             return;
@@ -838,6 +1039,35 @@ int32_t AudioSuitePipeline::SetOptions(uint32_t nodeId, std::string name, std::s
         int32_t ret = node->SetOptions(name, value);
         if (ret != SUCCESS) {
             AUDIO_ERR_LOG("SetOptions, ret = %{public}d.", ret);
+            return;
+        }
+    };
+
+    SendRequest(request, __func__);
+    return SUCCESS;
+}
+
+int32_t AudioSuitePipeline::GetOptions(uint32_t nodeId, std::string name, std::string &value)
+{
+    auto request = [this, nodeId, name, &value]() {
+        if (pipelineState_ != PIPELINE_STOPPED) {
+            AUDIO_ERR_LOG("GetOptions failed, pipelineState status is not stopped.");
+            return;
+        }
+
+        if (nodeMap_.find(nodeId) == nodeMap_.end()) {
+            AUDIO_ERR_LOG("GetOptions failed, node id is invailed.");
+            return;
+        }
+
+        auto node = nodeMap_[nodeId];
+        if (node == nullptr) {
+            AUDIO_ERR_LOG("GetOptions failed, node ptr nullptr.");
+            return;
+        }
+        int32_t ret = node->GetOptions(name, value);
+        if (ret != SUCCESS) {
+            AUDIO_ERR_LOG("GetOptions, ret = %{public}d.", ret);
             return;
         }
     };

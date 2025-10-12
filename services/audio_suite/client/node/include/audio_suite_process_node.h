@@ -35,6 +35,7 @@ public:
     virtual bool Reset() = 0;
     int32_t DoProcess() override;
     int32_t Connect(const std::shared_ptr<AudioNode>& preNode, AudioNodePortType type) override;
+    int32_t Connect(const std::shared_ptr<AudioNode>& preNode) override;
     int32_t DisConnect(const std::shared_ptr<AudioNode>& preNode) override;
     int32_t Flush() override;
     int32_t InstallTap(AudioNodePortType portType, std::shared_ptr<SuiteNodeReadTapDataCallback> callback) override;
@@ -59,16 +60,6 @@ public:
             outputStream_ = std::make_shared<OutputPort<AudioSuitePcmBuffer*>>(GetSharedInstance());
         }
         return outputStream_;
-    }
-
-    //FormatConvert
-    void ConvertToFloat(AudioSampleFormat format, unsigned n, void *src, float *dst)
-    {
-        HPAE::ConvertToFloat(format, n, src, dst);
-    }
-    void ConvertFromFloat(AudioSampleFormat format, unsigned n, float *src, void *dst)
-    {
-        HPAE::ConvertFromFloat(format, n, src, dst);
     }
 
     //Remap
@@ -99,7 +90,6 @@ private:
     int32_t Resample(AudioSuitePcmBuffer *inputPcmBuffer, AudioSuitePcmBuffer *outputPcmBuffer);
     Tap tap_;
     HPAE::ChannelConverter channelConverter_;
-    std::unique_ptr<HPAE::ProResampler> proResampler_ = nullptr;
 };
 
 }

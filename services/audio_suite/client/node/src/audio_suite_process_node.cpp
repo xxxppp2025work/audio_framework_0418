@@ -108,7 +108,7 @@ std::vector<AudioSuitePcmBuffer*>& AudioSuiteProcessNode::ReadProcessNodePreOutp
 int32_t AudioSuiteProcessNode::Flush()
 {
     finishedPrenodeSet.clear();
-    return SUCCESS;
+    return DeInit();
 }
 
 int32_t AudioSuiteProcessNode::Connect(const std::shared_ptr<AudioNode>& preNode, AudioNodePortType type)
@@ -123,6 +123,11 @@ int32_t AudioSuiteProcessNode::Connect(const std::shared_ptr<AudioNode>& preNode
     }
     inputStream_->Connect(preNode->GetSharedInstance(), preNode->GetOutputPort(type).get());
     return SUCCESS;
+}
+
+int32_t AudioSuiteProcessNode::Connect(const std::shared_ptr<AudioNode>& preNode)
+{
+    return ERROR;
 }
 
 int32_t AudioSuiteProcessNode::DisConnect(const std::shared_ptr<AudioNode>& preNode)
