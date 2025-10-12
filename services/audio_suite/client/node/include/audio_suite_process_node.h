@@ -20,7 +20,6 @@
 #include <vector>
 #include "audio_errors.h"
 #include "audio_suite_channel.h"
-#include "channel_converter.h"
 #include "hpae_format_convert.h"
 #include "audio_suite_pcm_buffer.h"
 #include "audio_proresampler.h"
@@ -62,15 +61,14 @@ public:
         return outputStream_;
     }
 
-    //Remap
-    int32_t SetChannelConvertProcessParam(AudioChannelInfo inChannelInfo, AudioChannelInfo outChannelInfo,
-        AudioSampleFormat workFormat, bool mixLfe)
+    //FormatConvert
+    void ConvertToFloat(AudioSampleFormat format, unsigned n, void *src, float *dst)
     {
-        return channelConverter_.SetParam(inChannelInfo, outChannelInfo, workFormat, mixLfe);
+        HPAE::ConvertToFloat(format, n, src, dst);
     }
-    int32_t ChannelConvertProcess(uint32_t framesize, float* in, uint32_t inLen, float* out, uint32_t outLen)
+    void ConvertFromFloat(AudioSampleFormat format, unsigned n, float *src, void *dst)
     {
-        return channelConverter_.Process(framesize, in, inLen, out, outLen);
+        HPAE::ConvertFromFloat(format, n, src, dst);
     }
 
     int32_t ConvertProcess(AudioSuitePcmBuffer *inputPcmBuffer, AudioSuitePcmBuffer *outputPcmBuffer,
@@ -89,7 +87,7 @@ private:
     int32_t ChannelConvert(AudioSuitePcmBuffer *inputPcmBuffer, AudioSuitePcmBuffer *outputPcmBuffer);
     int32_t Resample(AudioSuitePcmBuffer *inputPcmBuffer, AudioSuitePcmBuffer *outputPcmBuffer);
     Tap tap_;
-    HPAE::ChannelConverter channelConverter_;
+    std::unique_ptr<HPAE::ProResampler> proResampler_ = nullptr;
 };
 
 }
