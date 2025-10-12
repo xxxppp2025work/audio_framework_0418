@@ -87,6 +87,7 @@ public:
         AUDIO_ERR_LOG("RemoveTap failed, node type = %{public}d not support.", GetNodeType());
         return ERR_INVALID_OPERATION;
     }
+
     virtual int32_t Connect(const std::shared_ptr<AudioNode> &preNode,
     AudioNodePortType type) = 0;
     virtual int32_t Connect(const std::shared_ptr<AudioNode> &preNode) = 0;
