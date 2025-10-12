@@ -112,6 +112,11 @@ int32_t AudioOutputNode::Connect(const std::shared_ptr<AudioNode> &preNode, Audi
     return SUCCESS;
 }
 
+int32_t AudioOutputNode::Connect(const std::shared_ptr<AudioNode> &preNode)
+{
+    return ERROR;
+}
+
 int32_t AudioOutputNode::DisConnect(const std::shared_ptr<AudioNode> &preNode)
 {
     inputStream_.DisConnect(preNode);
@@ -337,6 +342,12 @@ int32_t AudioOutputNode::GetCacheBufferDataLen()
 uint8_t *AudioOutputNode::GetCacheBufferData(size_t idx)
 {
     return cacheBuffer_[idx].data() + bufferUsedOffset_;
+}
+
+int32_t AudioOutputNode::DoProcess(uint8_t **audioDataArray, int arraySize,
+    int32_t requestFrameSize, int32_t *responseSize, bool *finishedFlag)
+{
+    return ERROR;
 }
 
 }  // namespace AudioSuite
