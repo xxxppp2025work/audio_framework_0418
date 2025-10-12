@@ -43,7 +43,7 @@ HWTEST_F(AudioSuiteOutputPortTest, OutputPort_001, TestSize.Level0)
 
     std::vector<AudioSuitePcmBuffer *> data = outputPort->PullOutputData();
     EXPECT_NE(data.size(), 0);
- 
+
     AudioSuitePcmBuffer *pcm = nullptr;
     outputPort->WriteDataToOutput(pcm);
 }

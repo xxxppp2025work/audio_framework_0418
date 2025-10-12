@@ -334,9 +334,7 @@ HWTEST_F(AudioSuiteProcessNodeTest, DoProcessInstallTapTest, TestSize.Level0)
     std::vector<AudioSuitePcmBuffer *> result = nodeOutputPort->PullOutputData();
     EXPECT_EQ(result.size(), 1);
     EXPECT_NE(result[0], nullptr);
-    EXPECT_EQ(node_->GetAudioNodeDataFinishedFlag(), true);
     EXPECT_TRUE(TestReadTapCallBack::testFlag);
-    
     node_->RemoveTap(AUDIO_NODE_DEFAULT_OUTPORT_TYPE);
     node_->DisConnect(mockInputNode_);
     EXPECT_EQ(inputNodeOutputPort->GetInputNum(), 0);

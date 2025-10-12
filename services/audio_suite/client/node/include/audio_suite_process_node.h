@@ -61,16 +61,6 @@ public:
         return outputStream_;
     }
 
-    //FormatConvert
-    void ConvertToFloat(AudioSampleFormat format, unsigned n, void *src, float *dst)
-    {
-        HPAE::ConvertToFloat(format, n, src, dst);
-    }
-    void ConvertFromFloat(AudioSampleFormat format, unsigned n, float *src, void *dst)
-    {
-        HPAE::ConvertFromFloat(format, n, src, dst);
-    }
-
     int32_t ConvertProcess(AudioSuitePcmBuffer *inputPcmBuffer, AudioSuitePcmBuffer *outputPcmBuffer,
                            AudioSuitePcmBuffer *tmpPcmBuffer);
 
@@ -87,7 +77,6 @@ private:
     int32_t ChannelConvert(AudioSuitePcmBuffer *inputPcmBuffer, AudioSuitePcmBuffer *outputPcmBuffer);
     int32_t Resample(AudioSuitePcmBuffer *inputPcmBuffer, AudioSuitePcmBuffer *outputPcmBuffer);
     Tap tap_;
-    std::unique_ptr<HPAE::ProResampler> proResampler_ = nullptr;
 };
 
 }

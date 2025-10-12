@@ -29,6 +29,7 @@ class AudioOutputNode : public AudioNode {
 public:
     explicit AudioOutputNode(AudioFormat format);
     virtual ~AudioOutputNode();
+
     int32_t Init() override;
     int32_t DeInit() override;
     int32_t Flush() override;
@@ -47,14 +48,14 @@ private:
     int32_t FormatConversion(float *inData, size_t inDataLen, uint8_t *outData, size_t outDataSize);
     void SetInDataFormat(uint32_t channels, AudioChannelLayout layout, AudioSampleFormat sample, uint32_t rate);
     void SetOutDataFormat(uint32_t channels, AudioChannelLayout layout, AudioSampleFormat sample, uint32_t rate);
- 
+
     struct DataFormat {
         AudioChannelLayout channelLayout = CH_LAYOUT_UNKNOWN;
         uint32_t numChannels = 1;
         AudioSampleFormat format = INVALID_WIDTH;
         uint32_t rate = SAMPLE_RATE_48000;
     };
- 
+
     // cache buffer opt
     bool CacheBufferEmpty();
     void UpdateUsedOffset(size_t bytesConsumed);
@@ -63,13 +64,12 @@ private:
     uint8_t *GetCacheBufferData(size_t idx);
 
     InputPort<AudioSuitePcmBuffer *> inputStream_;
-
     int32_t preNodeOutputNum_ = 0;
- 
+
     // for cache buffer
     std::vector<std::vector<uint8_t>> cacheBuffer_;
     size_t bufferUsedOffset_ = 0;
- 
+
     // for format conversion
     uint32_t frameDuration_ = SINGLE_FRAME_DURATION;
     DataFormat inFormat_;
