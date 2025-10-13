@@ -196,7 +196,6 @@ void HpaeRendererManager::CreateProcessClusterInner(HpaeNodeInfo &nodeInfo, int3
             break;
     }
     sessionNodeMap_[nodeInfo.sessionId].bypass = (processClusterDecision == USE_NONE_PROCESSCLUSTER) ? true : false;
-    sceneClusterMap_[GetProcessorType(nodeInfo.sessionId)]->CreateNodes(sinkInputNodeMap_[nodeInfo.sessionId]);
     return;
 }
 
@@ -217,6 +216,7 @@ void HpaeRendererManager::CreateProcessCluster(HpaeNodeInfo &nodeInfo)
     if (ret != SUCCESS) {
         AUDIO_WARNING_LOG("update audio effect when creating failed, ret = %{public}d", ret);
     }
+    sceneClusterMap_[GetProcessorType(nodeInfo.sessionId)]->CreateNodes(sinkInputNodeMap_[nodeInfo.sessionId]);
 }
 
 int32_t HpaeRendererManager::AddAllNodesToSink(
