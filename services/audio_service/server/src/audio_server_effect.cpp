@@ -528,7 +528,7 @@ int32_t AudioServer::IsAudioLoopbackSupported(int32_t mode, bool &isSupported)
     return SUCCESS;
 }
 
-int32_t AudioServer::GetEffectMode(int32_t &mode) 
+int32_t AudioServer::GetEffectMode(int32_t &mode)
 {
     int32_t callingUid = IPCSkeleton::GetCallingUid();
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_NOT_SUPPORTED, "refused for %{public}d", callingUid);

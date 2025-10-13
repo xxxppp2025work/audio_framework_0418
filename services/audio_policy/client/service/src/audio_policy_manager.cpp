@@ -1926,7 +1926,8 @@ bool AudioPolicyManager::IsSourceSyncEnabled(const std::string address)
 SpatialAudioEffectMode AudioPolicyManager::GetEffectMode()
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, SpatialAudioEffectMode::AUDIO_STERO, "audio policy manager proxy is NULL.");
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, SpatialAudioEffectMode::AUDIO_STERO,
+        "audio policy manager proxy is NULL.");
     int32_t ret = static_cast<int32_t>(SpatialAudioEffectMode::AUDIO_STERO);
     gsp->GetEffectMode(ret);
     return static_cast<SpatialAudioEffectMode>(ret);

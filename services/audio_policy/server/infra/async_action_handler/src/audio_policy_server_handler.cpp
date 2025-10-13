@@ -1737,12 +1737,6 @@ void AudioPolicyServerHandler::HandleOtherServiceEvent(const uint32_t &eventId,
         case EventAudioServerCmd::SESSION_INPUT_DEVICE_CHANGE:
             HandleAudioSessionInputDeviceChangeEvent(event);
             break;
-        case EventAudioServerCmd::SOURCE_SYNC_ENABLED_CHANGE:
-            HandleSourceSyncEnabledChangeEvent(event);
-            break;
-        case EventAudioServerCmd::SOURCE_SYNC_ENABLED_CHANGE_FOR_ANY_DEVICE:
-            HandleSourceSyncEnabledChangeForAnyDeviceEvent(event);
-            break;
         default:
             break;
     }
@@ -1797,6 +1791,12 @@ void AudioPolicyServerHandler::ProcessEvent(const AppExecFwk::InnerEvent::Pointe
             break;
         case EventAudioServerCmd::HEAD_TRACKING_ENABLED_CHANGE:
             HandleHeadTrackingEnabledChangeEvent(event);
+            break;
+        case EventAudioServerCmd::SOURCE_SYNC_ENABLED_CHANGE:
+            HandleSourceSyncEnabledChangeEvent(event);
+            break;
+        case EventAudioServerCmd::SOURCE_SYNC_ENABLED_CHANGE_FOR_ANY_DEVICE:
+            HandleSourceSyncEnabledChangeForAnyDeviceEvent(event);
             break;
         case EventAudioServerCmd::SPATIAL_AUDIO_EFFECT_MODE_CHANGE:
             HandleSpatialAudioEffectModeChangeEvent(event);
