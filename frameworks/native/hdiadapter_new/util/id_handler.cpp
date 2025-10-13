@@ -23,9 +23,6 @@
 
 namespace OHOS {
 namespace AudioStandard {
-static std::string sRenderPrefix = "render_";
-static std::string sCapturePrefix = "capter_";
-
 IdHandler &IdHandler::GetInstance(void)
 {
     static IdHandler instance;
@@ -37,21 +34,17 @@ uint32_t IdHandler::GetId(HdiIdBase base, HdiIdType type, const std::string &inf
     CHECK_AND_RETURN_RET_LOG(base < HDI_ID_BASE_NUM, HDI_INVALID_ID, "invalid id base %{public}u", base);
     CHECK_AND_RETURN_RET_LOG(type < HDI_ID_TYPE_NUM, HDI_INVALID_ID, "invalid id type %{public}u", type);
 
-    std::string innerInfo = sRenderPrefix;
-    if (base == HDI_ID_BASE_CAPTURE) {
-        innerInfo = sCapturePrefix;
-    }
-    innerInfo.append(info);
     uint32_t id = (base << HDI_ID_BASE_OFFSET) | (type << HDI_ID_TYPE_OFFSET);
     std::lock_guard<std::mutex> lock(infoIdMtx_);
     for (auto &attr : infoIdMap_) {
-        if (attr.second.info_ == innerInfo) {
+        if (attr.second.info_ == info && base == attr.second.base_) {
             id |= attr.first;
             return id;
         }
     }
     uint32_t infoId = CreateInfoId();
-    infoIdMap_[infoId].info_ = innerInfo;
+    infoIdMap_[infoId].info_ = info;
+    infoIdMap_[infoId].base_ = base;
     id |= infoId;
     return id;
 }
@@ -189,8 +182,7 @@ std::string IdHandler::ParseInfo(uint32_t id)
     std::lock_guard<std::mutex> lock(infoIdMtx_);
     uint32_t infoId = id & HDI_ID_INFO_MASK;
     CHECK_AND_RETURN_RET_LOG(infoIdMap_.count(infoId) != 0, "", "invalid id %{public}u", id);
-    std::string originInfo = infoIdMap_[infoId].info_.substr(sRenderPrefix.size());
-    return originInfo;
+    return infoIdMap_[infoId].info_;
 }
 
 uint32_t IdHandler::CreateInfoId(void)
