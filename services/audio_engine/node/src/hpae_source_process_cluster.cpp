@@ -148,6 +148,7 @@ void HpaeSourceProcessCluster::ConnectWithInfo(const std::shared_ptr<OutputNode<
 {
     if (captureEffectNode_) {
         captureEffectNode_->ConnectWithInfo(preNode, nodeInfo);
+        mixerNode_->Connect(captureEffectNode_);
     } else {
         mixerNode_->ConnectWithInfo(preNode, nodeInfo);
     }
@@ -157,6 +158,7 @@ void HpaeSourceProcessCluster::DisConnectWithInfo(const std::shared_ptr<OutputNo
     HpaeNodeInfo &nodeInfo)
 {
     if (captureEffectNode_) {
+        mixerNode_->DisConnect(captureEffectNode_);
         captureEffectNode_->DisConnectWithInfo(preNode, nodeInfo);
     } else {
         mixerNode_->DisConnectWithInfo(preNode, nodeInfo);
@@ -221,14 +223,12 @@ int32_t HpaeSourceProcessCluster::CaptureEffectCreate(uint64_t sceneKeyCode, Cap
     // create captureEffectNode, updata mixerNode info by effectnode info
     mixerNode_ = std::make_shared<HpaeMixerNode>(nodeInfo);
     mixerNode_->SetSourceNode(true);
-    mixerNode_->Connect(captureEffectNode_);
     return 0;
 }
 
 int32_t HpaeSourceProcessCluster::CaptureEffectRelease(uint64_t sceneKeyCode)
 {
     CHECK_AND_RETURN_RET_LOG(captureEffectNode_, ERROR_ILLEGAL_STATE, "captureEffectNode_ is nullptr");
-    mixerNode_->DisConnect(captureEffectNode_);
     return captureEffectNode_->CaptureEffectRelease(sceneKeyCode);
 }
 
