@@ -35,7 +35,7 @@ const std::string HEAD_TRACKING_ENABLED_CHANGE_FOR_ANY_DEVICES_CALLBACK_NAME =
     "headTrackingEnabledChangeForAnyDevice";
 const std::string SOURCE_SYNC_ENABLED_CHANGE_CALLBACK_NAME = "sourceSyncEnabledChange";
 const std::string SOURCE_SYNC_ENABLED_CHANGE_FOR_ANY_DEVICES_CALLBACK_NAME = "sourceSyncEnabledChangeForAnyDevice";
-const std::string EFFECT_MODE_CHANGE_CALLBACK_NAME = "effectModeChange";
+const std::string SPATIAL_AUDIO_EFFECT_MODE_CHANGE_CALLBACK_NAME = "effectModeChange";
 class NapiAudioSpatializationEnabledChangeCallback : public AudioSpatializationEnabledChangeCallback {
 public:
     explicit NapiAudioSpatializationEnabledChangeCallback(napi_env env);
