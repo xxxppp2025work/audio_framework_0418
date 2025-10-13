@@ -2124,60 +2124,6 @@ int32_t AudioPolicyManager::RegisterSpatialAudioEffectModeEventListener(
     return SUCCESS;
 }
 
-int32_t AudioPolicyManager::RegisterSourceSyncEnabledEventListener(
-    const std::shared_ptr<AudioSourceSyncEnabledChangeCallback> &callback)
-{
-    AUDIO_DEBUG_LOG("Start to register");
-    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is nullptr");
-
-    if (!isAudioPolicyClientRegisted_) {
-        const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
-        CHECK_AND_RETURN_RET_LOG(gsp != nullptr, -1, "audio policy manager proxy is NULL.");
-        int32_t ret = RegisterPolicyCallbackClientFunc(gsp);
-        if (ret != SUCCESS) {
-            return ret;
-        }
-    }
-
-    std::lock_guard<std::mutex> lockCbMap(callbackChangeInfos_[CALLBACK_SOURCE_SYNC_ENABLED_CHANGE].mutex);
-    if (audioPolicyClientStubCB_ != nullptr) {
-        audioPolicyClientStubCB_->AddSourceSyncEnabledChangeCallback(callback);
-        size_t callbackSize = audioPolicyClientStubCB_->GetSourceSyncEnabledChangeCallbacSize();
-        if (callbackSize == 1) {
-            callbackChangeInfos_[CALLBACK_SOURCE_SYNC_ENABLED_CHANGE].isEnable = true;
-            SetClientCallbacksEnable(CALLBACK_SOURCE_SYNC_ENABLED_CHANGE, true);
-        }
-    }
-    return SUCCESS;
-}
-
-int32_t AudioPolicyManager::RegisterSpatialAudioEffectModeEventListener(
-    const std::shared_ptr<SpatialAudioEffectModeChangeCallback> &callback)
-{
-    AUDIO_INFO_LOG("Start to register");
-    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is nullptr");
-
-    if (!isAudioPolicyClientRegisted_) {
-        const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
-        CHECK_AND_RETURN_RET_LOG(gsp != nullptr, -1, "audio policy manager proxy is NULL.");
-        int32_t ret = RegisterPolicyCallbackClientFunc(gsp);
-        if (ret != SUCCESS) {
-            return ret;
-        }
-    }
-
-    std::lock_guard<std::mutex> lockCbMap(callbackChangeInfos_[CALLBACK_SPATIAL_AUDIO_EFFECT_MODE_CHANGE].mutex);
-    if (audioPolicyClientStubCB_ != nullptr) {
-        audioPolicyClientStubCB_->AddSpatialAudioEffectModeChangeCallback(callback);
-        size_t callbackSize = audioPolicyClientStubCB_->GetSpatialAudioEffectModeChangeCallbacSize();
-        if (callbackSize == 1) {
-            callbackChangeInfos_[CALLBACK_SPATIAL_AUDIO_EFFECT_MODE_CHANGE].isEnable = true;
-            SetClientCallbacksEnable(CALLBACK_SPATIAL_AUDIO_EFFECT_MODE_CHANGE, true);
-        }
-    }
-    return SUCCESS;
-}
-
 int32_t AudioPolicyManager::UnregisterSpatializationEnabledEventListener()
 {
     AUDIO_DEBUG_LOG("Start to unregister");
@@ -2230,34 +2176,6 @@ int32_t AudioPolicyManager::UnregisterNnStateEventListener()
     if (audioPolicyClientStubCB_->GetNnStateChangeCallbackSize() == 0) {
         callbackChangeInfos_[CALLBACK_NN_STATE_CHANGE].isEnable = false;
         SetClientCallbacksEnable(CALLBACK_NN_STATE_CHANGE, false);
-    }
-    return SUCCESS;
-}
-
-int32_t AudioPolicyManager::UnregisterSourceSyncEnabledEventListener()
-{
-    AUDIO_DEBUG_LOG("Start to unregister");
-    std::lock_guard<std::mutex> lockCbMap(callbackChangeInfos_[CALLBACK_SOURCE_SYNC_ENABLED_CHANGE].mutex);
-    if (audioPolicyClientStubCB_ != nullptr) {
-        audioPolicyClientStubCB_->RemoveSourceSyncEnabledChangeCallback();
-        if (audioPolicyClientStubCB_->GetSourceSyncEnabledChangeCallbacSize() == 0) {
-            callbackChangeInfos_[CALLBACK_SOURCE_SYNC_ENABLED_CHANGE].isEnable = false;
-            SetClientCallbacksEnable(CALLBACK_SOURCE_SYNC_ENABLED_CHANGE, false);
-        }
-    }
-    return SUCCESS;
-}
-
-int32_t AudioPolicyManager::UnregisterSpatialAudioEffectModeEventListener()
-{
-    AUDIO_DEBUG_LOG("Start to unregister");
-    std::lock_guard<std::mutex> lockCbMap(callbackChangeInfos_[CALLBACK_SPATIAL_AUDIO_EFFECT_MODE_CHANGE].mutex);
-    if (audioPolicyClientStubCB_ != nullptr) {
-        audioPolicyClientStubCB_->RemoveSpatialAudioEffectModeChangeCallback();
-        if (audioPolicyClientStubCB_->GetSpatialAudioEffectModeChangeCallbacSize() == 0) {
-            callbackChangeInfos_[CALLBACK_SPATIAL_AUDIO_EFFECT_MODE_CHANGE].isEnable = false;
-            SetClientCallbacksEnable(CALLBACK_SPATIAL_AUDIO_EFFECT_MODE_CHANGE, false);
-        }
     }
     return SUCCESS;
 }
