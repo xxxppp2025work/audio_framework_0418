@@ -236,13 +236,16 @@ void HpaeProcessCluster::DisConnectMixerNode()
 
 int32_t HpaeProcessCluster::CreateNodes(const std::shared_ptr<OutputNode<HpaePcmBuffer *>> &preNode)
 {
-    CHECK_AND_RETURN_RET_LOG(preNode != nullptr, ERROR, "Fail create nodes");
+    CHECK_AND_RETURN_RET_LOG(preNode != nullptr, ERROR, "Fail create all nodes");
     HpaeNodeInfo &preNodeInfo = preNode->GetNodeInfo();
     uint32_t sessionId = preNodeInfo.sessionId;
     CreateConverterNode(sessionId, preNodeInfo);
     CreateLoudnessGainNode(sessionId, preNodeInfo);
     CreateGainNode(sessionId, preNodeInfo);
-    AUDIO_INFO_LOG("SessionId %{public}u, Success create nodes", sessionId);
+    CHECK_AND_RETURN_RET_LOG(idConverterMap_[sessionId] != nullptr, ERROR, "Fail create converter node");
+    CHECK_AND_RETURN_RET_LOG(idLoudnessGainNodeMap_[sessionId] != nullptr, ERROR, "Fail create loudnessGain node");
+    CHECK_AND_RETURN_RET_LOG(idGainMap_ [sessionId] != nullptr, ERROR, "Fail create gain node");
+    AUDIO_INFO_LOG("SessionId %{public}u, Success create all nodes", sessionId);
     return SUCCESS;
 }
  
@@ -251,6 +254,10 @@ int32_t HpaeProcessCluster::DestroyNodes(uint32_t sessionId)
     idConverterMap_.erase(sessionId);
     idLoudnessGainNodeMap_.erase(sessionId);
     idGainMap_.erase(sessionId);
+    CHECK_AND_RETURN_RET_LOG(!idConverterMap_.contains(sessionId), ERROR, "Fail destroy converter node");
+    CHECK_AND_RETURN_RET_LOG(!idLoudnessGainNodeMap_.contains(sessionId), ERROR, "Fail destroy loudnessGain node");
+    CHECK_AND_RETURN_RET_LOG(!idGainMap_.contains(sessionId), ERROR, "Fail destroy gain node");
+    AUDIO_INFO_LOG("SessionId %{public}u, Success destroy all nodes", sessionId);
     return SUCCESS;
 }
 

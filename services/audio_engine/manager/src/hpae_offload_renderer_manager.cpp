@@ -205,6 +205,9 @@ int32_t HpaeOffloadRendererManager::CreateOffloadNodes()
     converterForOutput_ = std::make_shared<HpaeAudioFormatConverterNode>(nodeInfo, outputNodeInfo);
     loudnessGainNode_ = std::make_shared<HpaeLoudnessGainNode>(nodeInfo);
     converterForLoudness_ = std::make_shared<HpaeAudioFormatConverterNode>(curNode_->GetNodeInfo(), nodeInfo);
+    CHECK_AND_RETURN_RET_LOG(converterForOutput_ != nullptr, ERROR, "Fail create converterForOutput node");
+    CHECK_AND_RETURN_RET_LOG(loudnessGainNode_ != nullptr, ERROR, "Fail create loudnessGain node");
+    CHECK_AND_RETURN_RET_LOG(converterForLoudness_ != nullptr, ERROR, "Fail create converterForLoundeness node");
     AUDIO_INFO_LOG("SessionId %{public}u, Success create offload nodes", outputNodeInfo.sessionId);
     return SUCCESS;
 }
@@ -214,6 +217,10 @@ int32_t HpaeOffloadRendererManager::DestroyOffloadNodes()
     converterForLoudness_ = nullptr;
     loudnessGainNode_ = nullptr;
     converterForOutput_ = nullptr;
+    CHECK_AND_RETURN_RET_LOG(converterForOutput_ == nullptr, ERROR, "Fail destroy converterForOutput node");
+    CHECK_AND_RETURN_RET_LOG(loudnessGainNode_ == nullptr, ERROR, "Fail destroy loudnessGain node");
+    CHECK_AND_RETURN_RET_LOG(converterForLoudness_ == nullptr, ERROR, "Fail destroy converterForLoundeness node");
+    AUDIO_INFO_LOG("SessionId %{public}u, Success destroy offload nodes", curNode_->GetSessionId());
     return SUCCESS;
 }
 
