@@ -903,7 +903,8 @@ void NapiSpatialAudioEffectModeChangeCallback::SaveSpatialAudioEffectModeChangeC
     napi_ref callback = nullptr;
     const int32_t refCount = ARGS_ONE;
     if (!cbName.compare(SPATIAL_AUDIO_EFFECT_MODE_CHANGE_CALLBACK_NAME)) {
-        for (auto it = spatialAudioEffectModeChangeCbList_.begin(); it != spatialAudioEffectModeChangeCbList_.end(); ++it) {
+        for (auto it = spatialAudioEffectModeChangeCbList_.begin();
+            it != spatialAudioEffectModeChangeCbList_.end(); ++it) {
             bool isSameCallback = NapiAudioManagerCallback::IsSameCallback(env_, args, (*it)->cb_);
             CHECK_AND_RETURN_LOG(!isSameCallback, "SaveCallbackReference: spatialization manager has same callback");
         }
@@ -940,7 +941,8 @@ void NapiSpatialAudioEffectModeChangeCallback::RemoveSpatialAudioEffectModeChang
 {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!cbName.compare(SPATIAL_AUDIO_EFFECT_MODE_CHANGE_CALLBACK_NAME)) {
-        for (auto it = spatialAudioEffectModeChangeCbList_.begin(); it != spatialAudioEffectModeChangeCbList_.end(); ++it) {
+        for (auto it = spatialAudioEffectModeChangeCbList_.begin();
+            it != spatialAudioEffectModeChangeCbList_.end(); ++it) {
             bool isSameCallback = NapiAudioManagerCallback::IsSameCallback(env_, args, (*it)->cb_);
             if (isSameCallback) {
                 AUDIO_INFO_LOG("RemoveSpatialAudioEffectModeChangeCallbackReference: find js callback, delete it");
@@ -959,7 +961,8 @@ void NapiSpatialAudioEffectModeChangeCallback::RemoveAllSpatialAudioEffectModeCh
 {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!cbName.compare(SPATIAL_AUDIO_EFFECT_MODE_CHANGE_CALLBACK_NAME)) {
-        for (auto it = spatialAudioEffectModeChangeCbList_.begin(); it != spatialAudioEffectModeChangeCbList_.end(); ++it) {
+        for (auto it = spatialAudioEffectModeChangeCbList_.begin();
+            it != spatialAudioEffectModeChangeCbList_.end(); ++it) {
             napi_delete_reference(env_, (*it)->cb_);
             (*it)->cb_ = nullptr;
         }
@@ -979,7 +982,8 @@ void NapiSpatialAudioEffectModeChangeCallback::OnSpatialAudioEffectModeChange(co
     AUDIO_INFO_LOG("enter");
     std::lock_guard<std::mutex> lock(mutex_);
 
-    for (auto it = spatialAudioEffectModeChangeCbList_.begin(); it != spatialAudioEffectModeChangeCbList_.end(); it++) {
+    for (auto it = spatialAudioEffectModeChangeCbList_.begin();
+        it != spatialAudioEffectModeChangeCbList_.end(); it++) {
         std::unique_ptr<SpatialAudioEffectModeJsCallback> cb =
             std::make_unique<SpatialAudioEffectModeJsCallback>();
         CHECK_AND_RETURN_LOG(cb != nullptr, "No memory!!");
@@ -1021,7 +1025,7 @@ void NapiSpatialAudioEffectModeChangeCallback::SafeJsCallbackSpatialAudioEffectM
         NapiParamUtils::SetValueInt32(env, event->effectMode, args[PARAM0]);
         CHECK_AND_BREAK_LOG(nstatus == napi_ok && args[PARAM0] != nullptr, "fail to convert to jsobj");
 
-        AUDIO_INFO_LOG("NapiSpatialAudioEffectModeChangeCallback::SafeJsCallbackSpatialAudioEffectModeWork call callback function");
+        AUDIO_INFO_LOG("SafeJsCallbackSpatialAudioEffectModeWork call callback function");
         nstatus = napi_call_function(env, nullptr, jsCallback, argCount, args, &result);
         CHECK_AND_BREAK_LOG(nstatus == napi_ok, "Fail to call spatial audio mode callback");
     } while (0);

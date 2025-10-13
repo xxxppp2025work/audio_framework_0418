@@ -2163,7 +2163,7 @@ int32_t HpaeManager::UpdateSpatializationState(AudioSpatializationState spatiali
     CHECK_AND_RETURN_RET_LOG(rendererManager != nullptr, SUCCESS,
         "can not find sink[%{public}s] in rendererManagerMap_", BT_SINK_NAME.c_str());
     rendererManager->UpdateSpatializationState(spatializationState.spatializationEnabled,
-            spatializationState.sourceSyncEnabled);
+        spatializationState.sourceSyncEnabled);
     SendRequest(request, __func__);
     return SUCCESS;
 }
@@ -2678,12 +2678,10 @@ int32_t HpaeManager::GetEffectMode(int32_t &mode)
 
 void HpaeManager::HandleSpatialEffectModeChange(SpatialAudioEffectMode effectMode)
 {
-    AUDIO_INFO_LOG("zss debug HpaeManager::HandleSpatialEffectModeChange %{public}d", effectMode);
     if (effectMode == effectMode_) {
         return;
     }
     effectMode_ = effectMode;
-    AUDIO_INFO_LOG("zss debug HpaeManager::HandleSpatialEffectModeChange send request");
     auto request = [this, effectMode]() {
         HpaePolicyManager::GetInstance().UpdateSpatialEffectMode(effectMode);
 

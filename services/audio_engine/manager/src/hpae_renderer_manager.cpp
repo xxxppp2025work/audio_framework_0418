@@ -1547,7 +1547,8 @@ void HpaeRendererManager::UpdateSpatialEffectMode()
         }
         HpaeProcessorType sceneType = sinkInputNodeMap_[it->first]->connectedProcessorType_;
         AudioChannel channels = sinkInputNodeMap_[it->first]->GetNodeInfo().channels;
-        if (channels > STEREO && ((sceneType > HPAE_SCENE_UNCONNECTED && sceneType < HPAE_SCENE_EFFECT_NONE) || sceneType == HPAE_SCENE_COLLABORATIVE)) {
+        if (channels > STEREO && ((sceneType > HPAE_SCENE_UNCONNECTED &&
+            sceneType < HPAE_SCENE_EFFECT_NONE) || sceneType == HPAE_SCENE_COLLABORATIVE)) {
             effectMode = SpatialAudioEffectMode::AUDIO_VIVID;
             break;
         }

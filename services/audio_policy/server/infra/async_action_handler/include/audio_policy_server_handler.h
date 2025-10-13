@@ -218,7 +218,7 @@ public:
     bool SendAudioSessionInputDeviceChange(const AudioStreamDeviceChangeReason changeReason, int32_t callerPid = -1);
     bool SendSourceSyncEnabledChangeEvent(const bool &enabled);
     bool SendSourceSyncEnabledChangeForAnyDeviceEvent(
-        const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool &enabled); 
+        const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool &enabled);
     bool SendEffectModeChangeEvent(int32_t mode);
 
 protected:

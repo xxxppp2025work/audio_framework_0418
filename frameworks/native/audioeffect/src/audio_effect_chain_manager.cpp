@@ -1836,7 +1836,7 @@ void AudioEffectChainManager::UpdateSpatialEffectMode(SpatialAudioEffectMode eff
             btOffloadEnabled_ = false;
             SetSpatializationEnabledToChains();
             return;
-        } 
+        }
         effectHdiInput_[0] = HDI_INIT;
         CHECK_AND_RETURN_LOG(audioEffectHdiParam_ != nullptr, "audioEffectHdiParam_ is nullptr");
         int32_t ret = audioEffectHdiParam_->UpdateHdiState(effectHdiInput_, DEVICE_TYPE_BLUETOOTH_A2DP);

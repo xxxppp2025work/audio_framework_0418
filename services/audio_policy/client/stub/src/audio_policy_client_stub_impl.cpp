@@ -1451,12 +1451,14 @@ size_t AudioPolicyClientStubImpl::GetSourceSyncEnabledChangeCallbacSize() const
     return sourceSyncEnabledChangeCallbackList_.size();
 }
 
-int32_t AudioPolicyClientStubImpl::AddSpatialAudioEffectModeChangeCallback(const std::shared_ptr<SpatialAudioEffectModeChangeCallback> &cb)
+int32_t AudioPolicyClientStubImpl::AddSpatialAudioEffectModeChangeCallback(
+    const std::shared_ptr<SpatialAudioEffectModeChangeCallback> &cb)
 {
     std::lock_guard<std::mutex> lockCbMap(spatialAduioEffectModeChangeMutex_);
     SpatialAudioEffectModeChangeCallbackList_.push_back(cb);
     return SUCCESS;
 }
+
 int32_t AudioPolicyClientStubImpl::RemoveSpatialAudioEffectModeChangeCallback()
 {
     std::lock_guard<std::mutex> lockCbMap(spatialAduioEffectModeChangeMutex_);
