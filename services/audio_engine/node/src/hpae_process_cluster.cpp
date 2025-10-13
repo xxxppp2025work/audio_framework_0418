@@ -128,6 +128,11 @@ int32_t HpaeProcessCluster::GetConverterNodeCount()
     return idConverterMap_.size();
 }
 
+int32_t HpaeProcessCluster::GetLoudnessGainNodeCount()
+{
+    return idLoudnessGainNodeMap_.size();
+}
+
 int32_t HpaeProcessCluster::GetPreOutNum()
 {
     return mixerNode_->GetPreOutNum();

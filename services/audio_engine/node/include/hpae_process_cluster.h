@@ -38,6 +38,7 @@ public:
     void DisConnect(const std::shared_ptr<OutputNode<HpaePcmBuffer *>> &preNode) override;
     int32_t GetGainNodeCount();
     int32_t GetConverterNodeCount();
+    int32_t GetLoudnessGainNodeCount();
     int32_t GetPreOutNum();
     int32_t AudioRendererCreate(HpaeNodeInfo &nodeInfo, const HpaeSinkInfo &sinkInfo);
     int32_t AudioRendererStart(HpaeNodeInfo &nodeInfo, const HpaeSinkInfo &sinkInfo);

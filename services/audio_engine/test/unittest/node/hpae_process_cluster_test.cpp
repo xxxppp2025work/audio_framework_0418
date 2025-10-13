@@ -97,18 +97,29 @@ HWTEST_F(HpaeProcessClusterTest, constructHpaeProcessClusterNode, TestSize.Level
     EXPECT_EQ(retNi.format, nodeInfo.format);
 
     std::shared_ptr<HpaeSinkInputNode> hpaeSinkInputNode = std::make_shared<HpaeSinkInputNode>(nodeInfo);
+    EXPECT_EQ(hpaeProcessCluster->idConverterMap_[nodeInfo.sessionId], nullptr);
+    EXPECT_EQ(hpaeProcessCluster->idLoudnessGainNodeMap_[nodeInfo.sessionId], nullptr);
+    EXPECT_EQ(hpaeProcessCluster->idGainMap_[nodeInfo.sessionId], nullptr);
+    hpaeProcessCluster->CreateNodes(hpaeSinkInputNode);
+    EXPECT_NE(hpaeProcessCluster->idConverterMap_[nodeInfo.sessionId], nullptr);
+    EXPECT_NE(hpaeProcessCluster->idLoudnessGainNodeMap_[nodeInfo.sessionId], nullptr);
+    EXPECT_NE(hpaeProcessCluster->idGainMap_[nodeInfo.sessionId], nullptr);
     hpaeProcessCluster->Connect(hpaeSinkInputNode);
     EXPECT_EQ(hpaeSinkInputNode.use_count(), static_cast<long>(DEFAULT_VALUE_TWO));
     EXPECT_EQ(hpaeProcessCluster->GetGainNodeCount(), 1);
     EXPECT_EQ(hpaeProcessCluster->GetConverterNodeCount(), 1);
+    EXPECT_EQ(hpaeProcessCluster->GetLoudnessGainNodeCount(), 1);
+
     nodeInfo.frameLen = DEFAULT_FRAMELEN_FIRST;
     nodeInfo.sessionId = DEFAULT_SESSIONID_NUM_SECOND;
     nodeInfo.samplingRate = SAMPLE_RATE_44100;
     std::shared_ptr<HpaeSinkInputNode> hpaeSinkInputNode1 = std::make_shared<HpaeSinkInputNode>(nodeInfo);
+    hpaeProcessCluster->CreateNodes(hpaeSinkInputNode1);
     hpaeProcessCluster->Connect(hpaeSinkInputNode1);
     EXPECT_EQ(hpaeSinkInputNode1.use_count(), static_cast<long>(DEFAULT_VALUE_TWO));
-    EXPECT_EQ(hpaeProcessCluster->GetGainNodeCount(), (DEFAULT_VALUE_TWO));
-    EXPECT_EQ(hpaeProcessCluster->GetConverterNodeCount(), 1 + 1);
+    EXPECT_EQ(hpaeProcessCluster->GetGainNodeCount(), DEFAULT_VALUE_TWO);
+    EXPECT_EQ(hpaeProcessCluster->GetConverterNodeCount(), DEFAULT_VALUE_TWO);
+    EXPECT_EQ(hpaeProcessCluster->GetLoudnessGainNodeCount(), DEFAULT_VALUE_TWO);
 }
 
 /**
@@ -141,10 +152,12 @@ HWTEST_F(HpaeProcessClusterTest, constructHpaeProcessClusterNode_001, TestSize.L
     EXPECT_EQ(retNi.format, nodeInfo.format);
 
     std::shared_ptr<HpaeSinkInputNode> hpaeSinkInputNode = std::make_shared<HpaeSinkInputNode>(nodeInfo);
+    hpaeProcessCluster->CreateNodes(hpaeSinkInputNode);
     hpaeProcessCluster->Connect(hpaeSinkInputNode);
     EXPECT_EQ(hpaeSinkInputNode.use_count(), static_cast<long>(DEFAULT_VALUE_TWO));
     EXPECT_EQ(hpaeProcessCluster->GetGainNodeCount(), 1);
     EXPECT_EQ(hpaeProcessCluster->GetConverterNodeCount(), 1);
+    EXPECT_EQ(hpaeProcessCluster->GetLoudnessGainNodeCount(), 1);
 }
 
 /**
@@ -178,10 +191,12 @@ HWTEST_F(HpaeProcessClusterTest, constructHpaeProcessClusterNode_002, TestSize.L
     EXPECT_EQ(retNi.customSampleRate, nodeInfo.customSampleRate);
 
     std::shared_ptr<HpaeSinkInputNode> hpaeSinkInputNode = std::make_shared<HpaeSinkInputNode>(nodeInfo);
+    hpaeProcessCluster->CreateNodes(hpaeSinkInputNode);
     hpaeProcessCluster->Connect(hpaeSinkInputNode);
     EXPECT_EQ(hpaeSinkInputNode.use_count(), static_cast<long>(DEFAULT_VALUE_TWO));
     EXPECT_EQ(hpaeProcessCluster->GetGainNodeCount(), 1);
     EXPECT_EQ(hpaeProcessCluster->GetConverterNodeCount(), 1);
+    EXPECT_EQ(hpaeProcessCluster->GetLoudnessGainNodeCount(), 1);
 }
 
 /**
@@ -215,10 +230,12 @@ HWTEST_F(HpaeProcessClusterTest, constructHpaeProcessClusterNode_003, TestSize.L
     EXPECT_EQ(retNi.customSampleRate, nodeInfo.customSampleRate);
 
     std::shared_ptr<HpaeSinkInputNode> hpaeSinkInputNode = std::make_shared<HpaeSinkInputNode>(nodeInfo);
+    hpaeProcessCluster->CreateNodes(hpaeSinkInputNode);
     hpaeProcessCluster->Connect(hpaeSinkInputNode);
     EXPECT_EQ(hpaeSinkInputNode.use_count(), static_cast<long>(DEFAULT_VALUE_TWO));
     EXPECT_EQ(hpaeProcessCluster->GetGainNodeCount(), 1);
     EXPECT_EQ(hpaeProcessCluster->GetConverterNodeCount(), 1);
+    EXPECT_EQ(hpaeProcessCluster->GetLoudnessGainNodeCount(), 1);
 }
 
 /**
@@ -252,10 +269,12 @@ HWTEST_F(HpaeProcessClusterTest, constructHpaeProcessClusterNode_004, TestSize.L
     EXPECT_EQ(retNi.customSampleRate, nodeInfo.customSampleRate);
 
     std::shared_ptr<HpaeSinkInputNode> hpaeSinkInputNode = std::make_shared<HpaeSinkInputNode>(nodeInfo);
+    hpaeProcessCluster->CreateNodes(hpaeSinkInputNode);
     hpaeProcessCluster->Connect(hpaeSinkInputNode);
     EXPECT_EQ(hpaeSinkInputNode.use_count(), static_cast<long>(DEFAULT_VALUE_TWO));
     EXPECT_EQ(hpaeProcessCluster->GetGainNodeCount(), 1);
     EXPECT_EQ(hpaeProcessCluster->GetConverterNodeCount(), 1);
+    EXPECT_EQ(hpaeProcessCluster->GetLoudnessGainNodeCount(), 1);
 }
 
 static int32_t g_testValue1 = 0;
@@ -299,6 +318,8 @@ HWTEST_F(HpaeProcessClusterTest, testHpaeWriteDataProcessSessionTest, TestSize.L
     std::shared_ptr<HpaeSinkInputNode> hpaeSinkInputNode1 = std::make_shared<HpaeSinkInputNode>(nodeInfo);
     std::shared_ptr<HpaeProcessCluster> hpaeProcessCluster =
         std::make_shared<HpaeProcessCluster>(nodeInfo, dummySinkInfo);
+    hpaeProcessCluster->CreateNodes(hpaeSinkInputNode0);
+    hpaeProcessCluster->CreateNodes(hpaeSinkInputNode1);
     hpaeProcessCluster->Connect(hpaeSinkInputNode0);
     hpaeProcessCluster->Connect(hpaeSinkInputNode1);
     EXPECT_EQ(hpaeSinkOutputNode->GetPreOutNum(), 0);
@@ -328,9 +349,18 @@ HWTEST_F(HpaeProcessClusterTest, testHpaeWriteDataProcessSessionTest, TestSize.L
     EXPECT_EQ(hpaeSinkOutputNode->GetPreOutNum(), 0);
     EXPECT_EQ(hpaeProcessCluster.use_count(), 1);
     hpaeProcessCluster->DisConnect(hpaeSinkInputNode0);
+    hpaeProcessCluster->DestroyNodes(hpaeSinkInputNode0);
+    EXPECT_EQ(hpaeProcessCluster->idConverterMap_[DEFAULT_SESSIONID_NUM_FIRST], nullptr);
+    EXPECT_EQ(hpaeProcessCluster->idLoudnessGainNodeMap_[DEFAULT_SESSIONID_NUM_FIRST], nullptr);
+    EXPECT_EQ(hpaeProcessCluster->idGainMap_[DEFAULT_SESSIONID_NUM_FIRST], nullptr);
     EXPECT_EQ(hpaeSinkInputNode0.use_count(), 1);
     EXPECT_EQ(hpaeProcessCluster->GetGainNodeCount(), 1);
+
     hpaeProcessCluster->DisConnect(hpaeSinkInputNode1);
+    hpaeProcessCluster->DestroyNodes(hpaeSinkInputNode1);
+    EXPECT_EQ(hpaeProcessCluster->idConverterMap_[DEFAULT_SESSIONID_NUM_SECOND], nullptr);
+    EXPECT_EQ(hpaeProcessCluster->idLoudnessGainNodeMap_[DEFAULT_SESSIONID_NUM_SECOND], nullptr);
+    EXPECT_EQ(hpaeProcessCluster->idGainMap_[DEFAULT_SESSIONID_NUM_SECOND], nullptr);
     EXPECT_EQ(hpaeSinkInputNode1.use_count(), 1);
     EXPECT_EQ(hpaeProcessCluster->GetGainNodeCount(), 0);
 }
@@ -406,6 +436,7 @@ HWTEST_F(HpaeProcessClusterTest, testGetNodeInputFormatInfo, TestSize.Level0)
     std::shared_ptr<HpaeProcessCluster> hpaeProcessCluster =
         std::make_shared<HpaeProcessCluster>(nodeInfo, dummySinkInfo);
     
+    hpaeProcessCluster->CreateNodes(dummySinkInputNode);
     hpaeProcessCluster->Connect(dummySinkInputNode);
     
     AudioBasicFormat basicFormat;
@@ -421,6 +452,7 @@ HWTEST_F(HpaeProcessClusterTest, testGetNodeInputFormatInfo, TestSize.Level0)
     hpaeProcessCluster = nullptr;
     nodeInfo.sceneType = HPAE_SCENE_MUSIC;
     hpaeProcessCluster = std::make_shared<HpaeProcessCluster>(nodeInfo, dummySinkInfo);
+    hpaeProcessCluster->CreateNodes(dummySinkInputNode);
     hpaeProcessCluster->Connect(dummySinkInputNode);
     HpaeSinkInfo sinkInfo = GetRenderTestSinkInfo();
     EXPECT_EQ(hpaeProcessCluster->AudioRendererCreate(nodeInfo, sinkInfo), SUCCESS);
