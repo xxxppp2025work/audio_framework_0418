@@ -30,6 +30,7 @@ typedef struct InfoAttr {
     std::string info_ = HDI_ID_INFO_DEFAULT;
     std::unordered_set<uint32_t> useIdSet_;
     std::mutex useIdMtx_;
+    HdiIdBase base_ = HDI_ID_BASE_RENDER;
 } InfoAttr;
 
 class IdHandler {

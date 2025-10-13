@@ -37,13 +37,14 @@ uint32_t IdHandler::GetId(HdiIdBase base, HdiIdType type, const std::string &inf
     uint32_t id = (base << HDI_ID_BASE_OFFSET) | (type << HDI_ID_TYPE_OFFSET);
     std::lock_guard<std::mutex> lock(infoIdMtx_);
     for (auto &attr : infoIdMap_) {
-        if (attr.second.info_ == info) {
+        if (attr.second.info_ == info && base == attr.second.base_) {
             id |= attr.first;
             return id;
         }
     }
     uint32_t infoId = CreateInfoId();
     infoIdMap_[infoId].info_ = info;
+    infoIdMap_[infoId].base_ = base;
     id |= infoId;
     return id;
 }
