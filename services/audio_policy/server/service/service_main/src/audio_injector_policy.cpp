@@ -170,7 +170,7 @@ void AudioInjectorPolicy::ReleaseCaptureInjector(uint32_t streamId)
     auto pipeList = pipeManager_->GetPipeList();
     for (auto it = pipeList.rbegin(); it != pipeList.rend(); ++it) {
         CHECK_AND_CONTINUE_LOG((*it) != nullptr, "it is null");
-        if ((*it)->paIndex_ == capturePortIdx_) {
+        if ((*it)->paIndex_ == capturePortIdx_ && (*it)->pipeRole_ == PIPE_ROLE_INPUT) {
             streamVec = (*it)->streamDescriptors_;
             break;
         }
@@ -238,7 +238,7 @@ void AudioInjectorPolicy::SendInterruptEventToInjectorStreams(const std::shared_
 {
     std::lock_guard<std::shared_mutex> lock(injectLock_);
     InterruptEventInternal interruptEvent {INTERRUPT_TYPE_BEGIN, INTERRUPT_FORCE,
-            INTERRUPT_HINT_STOP, 1.0f};
+        INTERRUPT_HINT_PAUSE, 1.0f};
     for (const auto& pair : rendererStreamMap_) {
         if (handler != nullptr) {
             handler->SendInterruptEventWithStreamIdCallback(interruptEvent, pair.first);
