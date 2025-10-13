@@ -220,6 +220,7 @@ int32_t HpaeSourceProcessCluster::CaptureEffectCreate(uint64_t sceneKeyCode, Cap
     }
     // create captureEffectNode, updata mixerNode info by effectnode info
     mixerNode_ = std::make_shared<HpaeMixerNode>(nodeInfo);
+    mixerNode_->SetSourceNode(true);
     mixerNode_->Connect(captureEffectNode_);
     return 0;
 }
