@@ -63,7 +63,6 @@ std::vector<std::shared_ptr<AudioPipeInfo>> AudioPipeSelector::FetchPipeAndExecu
     std::shared_ptr<AudioStreamDescriptor> &streamDesc)
 {
     std::vector<std::shared_ptr<AudioPipeInfo>> pipeInfoList = AudioPipeManager::GetPipeManager()->GetPipeList();
-
     ScanPipeListForStreamDesc(pipeInfoList, streamDesc);
     AUDIO_INFO_LOG("Original Pipelist size: %{public}zu, stream routeFlag: 0x%{public}x to fetch",
         pipeInfoList.size(), streamDesc->routeFlag_);
@@ -98,6 +97,11 @@ std::vector<std::shared_ptr<AudioPipeInfo>> AudioPipeSelector::FetchPipeAndExecu
 
         if (pipeInfo->adapterName_ == adapterInfoPtr->adapterName &&
             pipeInfo->routeFlag_ == streamDesc->routeFlag_) {
+            if (pipeInfo->name_ == "offload_distributed_output") {
+                AUDIO_INFO_LOG("save existing remote offload pipe to close and open new to match music format");
+                existedRemoteOffloadPipe_ = pipeInfo;
+                break;
+            }
             pipeInfo->streamDescriptors_.push_back(streamDesc);
             pipeInfo->streamDescMap_[streamDesc->sessionId_] = streamDesc;
             pipeInfo->pipeAction_ = PIPE_ACTION_UPDATE;
@@ -284,6 +288,11 @@ std::vector<std::shared_ptr<AudioPipeInfo>> AudioPipeSelector::FetchPipesAndExec
         }
     }
     return newPipeInfoList;
+}
+
+std::shared_ptr<AudioPipeInfo>& AudioPipeSelector::GetExistedRemoteOffloadPipe()
+{
+    return existedRemoteOffloadPipe_;
 }
 
 void AudioPipeSelector::HandlePipeNotExist(std::vector<std::shared_ptr<AudioPipeInfo>> &newPipeInfoList,
