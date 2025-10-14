@@ -118,7 +118,6 @@ void HpaeRemoteSinkOutputNode::DoProcess()
         SplitStreamType splitStreamType = outputData->GetSplitStreamType();
         AudioStreamType type = outputData->GetAudioStreamType();
         StreamUsage usage = outputData->IsValid() ? outputData->GetAudioStreamUsage() : STREAM_USAGE_UNKNOWN;
-        audioRendererSink_->UpdateStreamInfo(splitStreamType, type, usage);
         ConvertFromFloat(
             GetBitWidth(), GetChannelCount() * GetFrameLen(), outputData->GetPcmDataBuffer(), renderFrameData_.data());
         uint64_t writeLen = 0;
@@ -131,9 +130,7 @@ void HpaeRemoteSinkOutputNode::DoProcess()
         if (ret != SUCCESS || writeLen != renderFrameData_.size()) {
             AUDIO_ERR_LOG("RenderFrame failed, SplitStreamType %{public}d", splitStreamType);
         } else {
-            HpaeNodeInfo &nodeInfo = GetNodeInfo();
-            nodeInfo.streamType = type;
-            SetNodeInfo(nodeInfo);
+            audioRendererSink_->UpdateStreamInfo(splitStreamType, type, usage);
         }
     }
     HandleRemoteTiming(); // used to control remote RenderFrame tempo.
