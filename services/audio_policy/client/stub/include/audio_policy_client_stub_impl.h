@@ -146,10 +146,10 @@ public:
     size_t GetAudioFormatUnsupportedErrorCallbackSize() const;
     int32_t AddSourceSyncEnabledChangeCallback(const std::shared_ptr<AudioSourceSyncEnabledChangeCallback> &cb);
     int32_t RemoveSourceSyncEnabledChangeCallback();
-    size_t GetSourceSyncEnabledChangeCallbacSize() const;
+    size_t GetSourceSyncEnabledChangeCallbackSize() const;
     int32_t AddSpatialAudioEffectModeChangeCallback(const std::shared_ptr<SpatialAudioEffectModeChangeCallback> &cb);
     int32_t RemoveSpatialAudioEffectModeChangeCallback();
-    size_t GetSpatialAudioEffectModeChangeCallbacSize() const;
+    size_t GetSpatialAudioEffectModeChangeCallbackSize() const;
 
     int32_t OnRecreateRendererStreamEvent(uint32_t sessionId, int32_t streamFlag,
         const AudioStreamDeviceChangeReasonExt &reason) override;
@@ -229,8 +229,8 @@ private:
         microphoneBlockedCallbackList_;
     std::vector<std::shared_ptr<AudioManagerAudioSceneChangedCallback>> audioSceneChangedCallbackList_;
     std::vector<std::shared_ptr<AudioFormatUnsupportedErrorCallback>> AudioFormatUnsupportedErrorCallbackList_;
-    std::vector<std::shared_ptr<AudioSourceSyncEnabledChangeCallback>>sourceSyncEnabledChangeCallbackList_;
-    std::vector<std::shared_ptr<SpatialAudioEffectModeChangeCallback>>SpatialAudioEffectModeChangeCallbackList_;
+    std::vector<std::shared_ptr<AudioSourceSyncEnabledChangeCallback>> sourceSyncEnabledChangeCallbackList_;
+    std::vector<std::shared_ptr<SpatialAudioEffectModeChangeCallback>> spatialAudioEffectModeChangeCallbackList_;
 
     std::unordered_map<StreamUsage,
         std::vector<std::shared_ptr<AudioPreferredOutputDeviceChangeCallback>>> preferredOutputDeviceCallbackMap_;
@@ -271,7 +271,7 @@ private:
     mutable std::mutex streamVolumeChangeMutex_;
     mutable std::mutex systemVolumeChangeMutex_;
     mutable std::mutex sourceSyncEnabledChangeMutex_;
-    mutable std::mutex spatialAduioEffectModeChangeMutex_;
+    mutable std::mutex spatialAudioEffectModeChangeMutex_;
 };
 } // namespace AudioStandard
 } // namespace OHOS

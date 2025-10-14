@@ -100,6 +100,12 @@ public:
                 (const CurrentOutputDeviceChangedEvent& deviceChangedEvent), (override));
     MOCK_METHOD(ErrCode, OnAudioSessionCurrentInputDeviceChanged,
                 (const CurrentInputDeviceChangedEvent& deviceChangedEvent), (override));
+    MOCK_METHOD(ErrCode, OnSourceSyncEnabledChange,
+                (bool enabled), (override));
+    MOCK_METHOD(ErrCode, OnSourceSyncEnabledChangeForAnyDevice,
+                (const std::shared_ptr<AudioDeviceDescriptor>& deviceDescriptor, bool enabled), (override));
+    MOCK_METHOD(ErrCode, OnSpatialAudioEffectModeChange,
+                (int32_t mode), (override));
 };
 
 } // namespace AudioStandard

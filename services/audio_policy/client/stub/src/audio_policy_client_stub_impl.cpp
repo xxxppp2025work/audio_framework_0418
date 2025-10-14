@@ -1308,8 +1308,8 @@ int32_t AudioPolicyClientStubImpl::OnSourceSyncEnabledChangeForAnyDevice(
 
 int32_t AudioPolicyClientStubImpl::OnSpatialAudioEffectModeChange(int32_t mode)
 {
-    std::lock_guard<std::mutex> lockCbMap(spatialAduioEffectModeChangeMutex_);
-    for (const auto &callback : SpatialAudioEffectModeChangeCallbackList_) {
+    std::lock_guard<std::mutex> lockCbMap(spatialAudioEffectModeChangeMutex_);
+    for (const auto &callback : spatialAudioEffectModeChangeCallbackList_) {
         callback->OnSpatialAudioEffectModeChange(static_cast<SpatialAudioEffectMode>(mode));
     }
     return SUCCESS;
@@ -1445,7 +1445,7 @@ int32_t AudioPolicyClientStubImpl::RemoveSourceSyncEnabledChangeCallback()
     return SUCCESS;
 }
 
-size_t AudioPolicyClientStubImpl::GetSourceSyncEnabledChangeCallbacSize() const
+size_t AudioPolicyClientStubImpl::GetSourceSyncEnabledChangeCallbackSize() const
 {
     std::lock_guard<std::mutex> lockCbMap(sourceSyncEnabledChangeMutex_);
     return sourceSyncEnabledChangeCallbackList_.size();
@@ -1454,21 +1454,21 @@ size_t AudioPolicyClientStubImpl::GetSourceSyncEnabledChangeCallbacSize() const
 int32_t AudioPolicyClientStubImpl::AddSpatialAudioEffectModeChangeCallback(
     const std::shared_ptr<SpatialAudioEffectModeChangeCallback> &cb)
 {
-    std::lock_guard<std::mutex> lockCbMap(spatialAduioEffectModeChangeMutex_);
-    SpatialAudioEffectModeChangeCallbackList_.push_back(cb);
+    std::lock_guard<std::mutex> lockCbMap(spatialAudioEffectModeChangeMutex_);
+    spatialAudioEffectModeChangeCallbackList_.push_back(cb);
     return SUCCESS;
 }
 
 int32_t AudioPolicyClientStubImpl::RemoveSpatialAudioEffectModeChangeCallback()
 {
-    std::lock_guard<std::mutex> lockCbMap(spatialAduioEffectModeChangeMutex_);
-    SpatialAudioEffectModeChangeCallbackList_.clear();
+    std::lock_guard<std::mutex> lockCbMap(spatialAudioEffectModeChangeMutex_);
+    spatialAudioEffectModeChangeCallbackList_.clear();
     return SUCCESS;
 }
-size_t AudioPolicyClientStubImpl::GetSpatialAudioEffectModeChangeCallbacSize() const
+size_t AudioPolicyClientStubImpl::GetSpatialAudioEffectModeChangeCallbackSize() const
 {
-    std::lock_guard<std::mutex> lockCbMap(spatialAduioEffectModeChangeMutex_);
-    return SpatialAudioEffectModeChangeCallbackList_.size();
+    std::lock_guard<std::mutex> lockCbMap(spatialAudioEffectModeChangeMutex_);
+    return spatialAudioEffectModeChangeCallbackList_.size();
 }
 } // namespace AudioStandard
 } // namespace OHOS

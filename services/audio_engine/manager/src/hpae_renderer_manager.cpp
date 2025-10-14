@@ -1542,11 +1542,11 @@ void HpaeRendererManager::UpdateSpatialEffectMode()
         return;
     }
     for (auto it = sinkInputNodeMap_.begin(); it != sinkInputNodeMap_.end(); ++it) {
-        if (sinkInputNodeMap_[it->first]->GetState() != HPAE_SESSION_RUNNING) {
+        if (it->second->GetState() != HPAE_SESSION_RUNNING) {
             continue;
         }
-        HpaeProcessorType sceneType = sinkInputNodeMap_[it->first]->connectedProcessorType_;
-        AudioChannel channels = sinkInputNodeMap_[it->first]->GetNodeInfo().channels;
+        HpaeProcessorType sceneType = it->second->connectedProcessorType_;
+        AudioChannel channels = it->second->GetNodeInfo().channels;
         if (channels > STEREO && ((sceneType > HPAE_SCENE_UNCONNECTED &&
             sceneType < HPAE_SCENE_EFFECT_NONE) || sceneType == HPAE_SCENE_COLLABORATIVE)) {
             effectMode = SpatialAudioEffectMode::AUDIO_VIVID;

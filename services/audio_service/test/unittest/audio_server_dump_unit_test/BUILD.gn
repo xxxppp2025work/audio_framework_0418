@@ -139,6 +139,7 @@ ohos_unittest("audio_server_hpae_dump_unit_test") {
     "../../../../../services/audio_service:audio_service_static",
     "../../../../audio_service:audio_process_service_static",
     "../../../../audio_engine:audio_engine_manager",
+    "../../../../../services/audio_service/idl:audio_framework_interface",
   ]
 
   external_deps = [

@@ -31,6 +31,7 @@
 #include "hpae_message_queue_monitor.h"
 #include "hpae_stream_move_monitor.h"
 #include "iservice_registry.h"
+#include "audio_server_death_recipient.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -45,6 +46,21 @@ static const std::string BT_SINK_NAME = "Bt_Speaker";
 static const std::string DEFAULT_CORE_SOURCE_NAME = "Virtual_Capture";
 static sptr<IAudioPolicy> g_adProxy = nullptr;
 std::mutex g_adHpaeProxyMutex;
+sptr<AudioServerDeathRecipient> g_deathRecipient = nullptr;
+
+static bool RegisterDeathRecipientInner(sptr<IRemoteObject> object)
+{
+    CHECK_AND_RETURN_RET_LOG(object != nullptr, false, "Object is NULL.");
+    pid_t pid = 0;
+    pid_t uid = 0;
+    g_deathRecipient = new(std::nothrow) AudioServerDeathRecipient(pid, uid);
+    CHECK_AND_RETURN_RET(g_deathRecipient != nullptr, false);
+    g_deathRecipient->SetNotifyCb(
+        [] (pid_t pid, pid_t uid) { HpaeManager::AudioPolicyServerDied(pid, uid); });
+    AUDIO_DEBUG_LOG("Register audio policy server death recipient");
+    CHECK_AND_RETURN_RET_LOG(object->AddDeathRecipient(g_deathRecipient), false, "AddDeathRecipient failed");
+    return true;
+}
 
 HpaeManagerThread::~HpaeManagerThread()
 {
@@ -218,6 +234,9 @@ int32_t HpaeManager::DeInit()
     }
     hpaeNoLockQueue_.HandleRequests();  // todo suspend
     isInit_.store(false);
+
+    CleanUpResource();
+
     AUDIO_INFO_LOG("success");
     return SUCCESS;
 }
@@ -2650,23 +2669,29 @@ bool HpaeManager::IsChannelLayoutSupportedForDspEffect(AudioChannelLayout channe
 
 const sptr<IAudioPolicy> HpaeManager::GetAudioPolicyServerProxy()
 {
-    AUDIO_DEBUG_LOG("[HpaeManager] Start get audio spatialization service proxy.");
+    AUDIO_DEBUG_LOG("[HpaeManager] Start get audio policy server proxy.");
     std::lock_guard<std::mutex> lock(g_adHpaeProxyMutex);
-
-    if (g_adProxy == nullptr) {
-        auto samgr = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
-        CHECK_AND_RETURN_RET_LOG(samgr != nullptr, nullptr,
-            "[HpaeManager] Get samgr failed.");
-
-        sptr<IRemoteObject> object = samgr->GetSystemAbility(AUDIO_POLICY_SERVICE_ID);
-        CHECK_AND_RETURN_RET_LOG(object != nullptr, nullptr,
-            "[HpaeManager] audio policy service remote object is NULL.");
-
-        g_adProxy = iface_cast<IAudioPolicy>(object);
-        CHECK_AND_RETURN_RET_LOG(g_adProxy != nullptr, nullptr,
-            "[HpaeManager] init g_adProxy is NULL.");
+    
+    if (g_adProxy != nullptr) {
+        return g_adProxy;
     }
-    const sptr<IAudioPolicy> gsp = g_adProxy;
+
+    auto samgr = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
+    CHECK_AND_RETURN_RET_LOG(samgr != nullptr, nullptr,
+        "[HpaeManager] Get samgr failed.");
+
+    sptr<IRemoteObject> object = samgr->GetSystemAbility(AUDIO_POLICY_SERVICE_ID);
+    CHECK_AND_RETURN_RET_LOG(object != nullptr, nullptr,
+        "[HpaeManager] audio policy server remote object is NULL.");
+
+    const sptr<IAudioPolicy> gsp = iface_cast<IAudioPolicy>(object);
+    CHECK_AND_RETURN_RET_LOG(g_adProxy != nullptr, nullptr,
+        "[HpaeManager] init g_adProxy is NULL.");
+        
+    if (!object->IsProxyObject() || RegisterDeathRecipientInner(object)) {
+        g_adProxy = gsp;
+    }
+
     return gsp;
 }
 
@@ -2699,6 +2724,41 @@ void HpaeManager::HandleSpatialEffectModeChange(SpatialAudioEffectMode effectMod
         }
     };
     SendRequest(request, __func__);
+}
+
+void HpaeManager::CleanUpResource()
+{
+    std::lock_guard<std::mutex> lock(g_adHpaeProxyMutex);
+
+    if (g_adProxy == nullptr) {
+        AUDIO_INFO_LOG("g_adProxy is null.");
+        return;
+    }
+
+    sptr<IRemoteObject> object = g_adProxy->AsObject();
+    if (object == nullptr) {
+        AUDIO_INFO_LOG("object is null.");
+        return;
+    }
+
+    if (g_deathRecipient != nullptr) {
+        AUDIO_INFO_LOG("Remove DeathRecipient Success.");
+        object->RemoveDeathRecipient(g_deathRecipient);
+        g_deathRecipient = nullptr;
+    }
+    g_adProxy = nullptr;
+}
+
+void HpaeManager::AudioPolicyServerDied(pid_t pid, pid_t uid)
+{
+    std::lock_guard<std::mutex> lock(g_adHpaeProxyMutex);
+    if (g_adProxy != nullptr) {
+        sptr<IRemoteObject> object = g_adProxy->AsObject();
+        if (object == nullptr || object->IsObjectDead()) {
+            AUDIO_INFO_LOG("assign g_adProxy to nullptr");
+            g_adProxy = nullptr;
+        }
+    }
 }
 }  // namespace HPAE
 }  // namespace AudioStandard

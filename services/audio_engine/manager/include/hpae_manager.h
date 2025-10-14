@@ -207,6 +207,7 @@ public:
         const uint32_t &sinkPortIndex, uint8_t *buffer, size_t bufferSize, AudioStreamInfo &streamInfo) override;
 
     bool IsChannelLayoutSupportedForDspEffect(AudioChannelLayout channelLayout) override;
+    static void AudioPolicyServerDied(pid_t pid, pid_t uid);
 private:
     int32_t CloseOutAudioPort(std::string sinkName);
     int32_t CloseInAudioPort(std::string sourceName);
@@ -267,6 +268,7 @@ private:
     bool IsValidUpdateStatus(IOperation operation, HpaeSessionState currentState);
     void UpdateSpatialEffectMode();
     void HandleSpatialEffectModeChange(SpatialAudioEffectMode effectMode);
+    void CleanUpResource();
 
 private:
     std::unique_ptr<HpaeManagerThread> hpaeManagerThread_ = nullptr;

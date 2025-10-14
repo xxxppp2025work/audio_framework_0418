@@ -310,7 +310,6 @@ void AudioPolicyClientHolder::OnSourceSyncEnabledChangeForAnyDevice(
 
 void AudioPolicyClientHolder::OnSpatialAudioEffectModeChange(const int32_t &mode)
 {
-    AUDIO_INFO_LOG("zss debug AudioPolicyClientHolder::OnSpatialAudioEffectModeChange");
     CHECK_AND_RETURN_LOG(audioPolicyClient_ != nullptr, "audioPolicyClient_ is nullptr.");
     if (hasSystemPermission_) {
         audioPolicyClient_->OnSpatialAudioEffectModeChange(mode);

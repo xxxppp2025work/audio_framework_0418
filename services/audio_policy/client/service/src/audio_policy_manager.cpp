@@ -1943,9 +1943,10 @@ SpatialAudioEffectMode AudioPolicyManager::GetEffectMode()
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, SpatialAudioEffectMode::AUDIO_STERO,
         "audio policy manager proxy is NULL.");
-    int32_t ret = static_cast<int32_t>(SpatialAudioEffectMode::AUDIO_STERO);
+    int32_t ret = SpatialAudioEffectMode::AUDIO_STERO;
     gsp->GetEffectMode(ret);
-    return static_cast<SpatialAudioEffectMode>(ret);
+    return ret == SpatialAudioEffectMode::AUDIO_VIVID ?
+        SpatialAudioEffectMode::AUDIO_VIVID : SpatialAudioEffectMode::AUDIO_STERO;
 }
 
 bool AudioPolicyManager::IsHeadTrackingEnabled()
@@ -2088,7 +2089,7 @@ int32_t AudioPolicyManager::RegisterSourceSyncEnabledEventListener(
     std::lock_guard<std::mutex> lockCbMap(callbackChangeInfos_[CALLBACK_SOURCE_SYNC_ENABLED_CHANGE].mutex);
     if (audioPolicyClientStubCB_ != nullptr) {
         audioPolicyClientStubCB_->AddSourceSyncEnabledChangeCallback(callback);
-        size_t callbackSize = audioPolicyClientStubCB_->GetSourceSyncEnabledChangeCallbacSize();
+        size_t callbackSize = audioPolicyClientStubCB_->GetSourceSyncEnabledChangeCallbackSize();
         if (callbackSize == 1) {
             callbackChangeInfos_[CALLBACK_SOURCE_SYNC_ENABLED_CHANGE].isEnable = true;
             SetClientCallbacksEnable(CALLBACK_SOURCE_SYNC_ENABLED_CHANGE, true);
@@ -2115,7 +2116,7 @@ int32_t AudioPolicyManager::RegisterSpatialAudioEffectModeEventListener(
     std::lock_guard<std::mutex> lockCbMap(callbackChangeInfos_[CALLBACK_SPATIAL_AUDIO_EFFECT_MODE_CHANGE].mutex);
     if (audioPolicyClientStubCB_ != nullptr) {
         audioPolicyClientStubCB_->AddSpatialAudioEffectModeChangeCallback(callback);
-        size_t callbackSize = audioPolicyClientStubCB_->GetSpatialAudioEffectModeChangeCallbacSize();
+        size_t callbackSize = audioPolicyClientStubCB_->GetSpatialAudioEffectModeChangeCallbackSize();
         if (callbackSize == 1) {
             callbackChangeInfos_[CALLBACK_SPATIAL_AUDIO_EFFECT_MODE_CHANGE].isEnable = true;
             SetClientCallbacksEnable(CALLBACK_SPATIAL_AUDIO_EFFECT_MODE_CHANGE, true);
@@ -2186,7 +2187,7 @@ int32_t AudioPolicyManager::UnregisterSourceSyncEnabledEventListener()
     std::lock_guard<std::mutex> lockCbMap(callbackChangeInfos_[CALLBACK_SOURCE_SYNC_ENABLED_CHANGE].mutex);
     if (audioPolicyClientStubCB_ != nullptr) {
         audioPolicyClientStubCB_->RemoveSourceSyncEnabledChangeCallback();
-        if (audioPolicyClientStubCB_->GetSourceSyncEnabledChangeCallbacSize() == 0) {
+        if (audioPolicyClientStubCB_->GetSourceSyncEnabledChangeCallbackSize() == 0) {
             callbackChangeInfos_[CALLBACK_SOURCE_SYNC_ENABLED_CHANGE].isEnable = false;
             SetClientCallbacksEnable(CALLBACK_SOURCE_SYNC_ENABLED_CHANGE, false);
         }
@@ -2200,7 +2201,7 @@ int32_t AudioPolicyManager::UnregisterSpatialAudioEffectModeEventListener()
     std::lock_guard<std::mutex> lockCbMap(callbackChangeInfos_[CALLBACK_SPATIAL_AUDIO_EFFECT_MODE_CHANGE].mutex);
     if (audioPolicyClientStubCB_ != nullptr) {
         audioPolicyClientStubCB_->RemoveSpatialAudioEffectModeChangeCallback();
-        if (audioPolicyClientStubCB_->GetSpatialAudioEffectModeChangeCallbacSize() == 0) {
+        if (audioPolicyClientStubCB_->GetSpatialAudioEffectModeChangeCallbackSize() == 0) {
             callbackChangeInfos_[CALLBACK_SPATIAL_AUDIO_EFFECT_MODE_CHANGE].isEnable = false;
             SetClientCallbacksEnable(CALLBACK_SPATIAL_AUDIO_EFFECT_MODE_CHANGE, false);
         }

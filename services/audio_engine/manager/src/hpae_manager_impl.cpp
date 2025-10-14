@@ -625,7 +625,7 @@ bool HpaeManagerImpl::IsChannelLayoutSupportedForDspEffect(AudioChannelLayout ch
 
 int32_t HpaeManagerImpl::GetEffectMode(int32_t &mode)
 {
-    CHECK_AND_RETURN_RET_LOG(manager_, false, "manager is nullptr");
+    CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
     return manager_->GetEffectMode(mode);
 }
 }  // namespace HPAE

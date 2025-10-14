@@ -224,6 +224,7 @@ ohos_shared_library("audio_engine_manager") {
     "../../frameworks/native/audioeffect/include",
     "../../frameworks/native/audioqosmanager/include",
     "../../frameworks/native/audioschedule/include",
+    "../audio_service/client/include",
   ]
 
   sources = [
