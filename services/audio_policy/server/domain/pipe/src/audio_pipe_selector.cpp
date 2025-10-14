@@ -87,25 +87,8 @@ std::vector<std::shared_ptr<AudioPipeInfo>> AudioPipeSelector::FetchPipeAndExecu
     }
 
     // Find whether any existing pipe matches
-    for (auto &pipeInfo : selectedPipeInfoList) {
-        std::shared_ptr<PolicyAdapterInfo> adapterInfoPtr = pipeInfoPtr->adapterInfo_.lock();
-        if (adapterInfoPtr == nullptr) {
-            AUDIO_ERR_LOG("Adapter info is null");
-            continue;
-        }
-        AUDIO_INFO_LOG("action %{public}d adapter[%{public}s] pipeRoute[0x%{public}x] streamRoute[0x%{public}x]",
-            pipeInfo->GetAction(), pipeInfo->GetAdapterName().c_str(), pipeInfo->GetRoute(), streamDesc->GetRoute());
-
-        if (pipeInfo->adapterName_ == adapterInfoPtr->adapterName &&
-            pipeInfo->routeFlag_ == streamDesc->routeFlag_) {
-            pipeInfo->streamDescriptors_.push_back(streamDesc);
-            pipeInfo->streamDescMap_[streamDesc->sessionId_] = streamDesc;
-            pipeInfo->pipeAction_ = PIPE_ACTION_UPDATE;
-            AUDIO_INFO_LOG("[PipeFetchInfo] use existing Pipe %{public}s for stream %{public}u",
-                pipeInfo->ToString().c_str(), streamDesc->sessionId_);
-            return selectedPipeInfoList;
-        }
-    }
+    bool findPipe = FindExistingPipe(selectedPipeInfoList, pipeInfoPtr, streamDesc);
+    CHECK_AND_RETURN_RET(!findPipe, selectedPipeInfoList);
 
     // Need to open a new pipe for incoming stream
     AudioPipeInfo info = {};
@@ -284,6 +267,11 @@ std::vector<std::shared_ptr<AudioPipeInfo>> AudioPipeSelector::FetchPipesAndExec
         }
     }
     return newPipeInfoList;
+}
+
+std::shared_ptr<AudioPipeInfo>& AudioPipeSelector::GetExistedRemoteOffloadPipe()
+{
+    return existedRemoteOffloadPipe_;
 }
 
 void AudioPipeSelector::HandlePipeNotExist(std::vector<std::shared_ptr<AudioPipeInfo>> &newPipeInfoList,
@@ -671,6 +659,36 @@ void AudioPipeSelector::CheckAndHandleOffloadConcedeScene(std::shared_ptr<AudioS
         AUDIO_INFO_LOG("Session %{public}u has been conceded to FORCED_NORMAL", streamDesc->sessionId_);
         streamDesc->SetOriginalFlagForcedNormal();
     }
+}
+
+bool AudioPipeSelector::FindExistingPipe(std::vector<std::shared_ptr<AudioPipeInfo>> &selectedPipeInfoList,
+    const std::shared_ptr<AdapterPipeInfo> &pipeInfoPtr, const std::shared_ptr<AudioStreamDescriptor> &streamDesc)
+{
+    for (auto &pipeInfo : selectedPipeInfoList) {
+        std::shared_ptr<PolicyAdapterInfo> adapterInfoPtr = pipeInfoPtr->adapterInfo_.lock();
+        if (adapterInfoPtr == nullptr) {
+            AUDIO_ERR_LOG("Adapter info is null");
+            continue;
+        }
+        AUDIO_INFO_LOG("action %{public}d adapter[%{public}s] pipeRoute[0x%{public}x] streamRoute[0x%{public}x]",
+            pipeInfo->GetAction(), pipeInfo->GetAdapterName().c_str(), pipeInfo->GetRoute(), streamDesc->GetRoute());
+
+        if (pipeInfo->adapterName_ == adapterInfoPtr->adapterName &&
+            pipeInfo->routeFlag_ == streamDesc->routeFlag_) {
+            if (pipeInfo->name_ == "offload_distributed_output") {
+                AUDIO_INFO_LOG("save existing remote offload pipe to close and open new to match music format");
+                existedRemoteOffloadPipe_ = pipeInfo;
+                break;
+            }
+            pipeInfo->streamDescriptors_.push_back(streamDesc);
+            pipeInfo->streamDescMap_[streamDesc->sessionId_] = streamDesc;
+            pipeInfo->pipeAction_ = PIPE_ACTION_UPDATE;
+            AUDIO_INFO_LOG("[PipeFetchInfo] use existing Pipe %{public}s for stream %{public}u",
+                pipeInfo->ToString().c_str(), streamDesc->sessionId_);
+            return true;
+        }
+    }
+    return false;
 }
 
 } // namespace AudioStandard
