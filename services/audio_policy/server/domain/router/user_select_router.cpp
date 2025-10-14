@@ -39,7 +39,7 @@ shared_ptr<AudioDeviceDescriptor> UserSelectRouter::GetMediaRenderDevice(StreamU
     } else {
         int32_t audioId = perDev_->deviceId_;
         AUDIO_INFO_LOG(" PreferredMediaRenderDevice audioId is %{public}d", audioId);
-        return RouterBase::GetPairDevice(perDev_, mediaDevices);
+        return RouterBase::GetPairDevice(perDev_, mediaDevices, MEDIA_OUTPUT_DEVICES);
     }
 }
 
@@ -56,7 +56,7 @@ shared_ptr<AudioDeviceDescriptor> UserSelectRouter::GetCallRenderDevice(StreamUs
     } else {
         int32_t audioId = perDev_->deviceId_;
         AUDIO_INFO_LOG(" PreferredCallRenderDevice audioId is %{public}d", audioId);
-        return RouterBase::GetPairDevice(perDev_, callDevices);
+        return RouterBase::GetPairDevice(perDev_, callDevices, CALL_OUTPUT_DEVICES);
     }
 }
 
@@ -74,7 +74,7 @@ shared_ptr<AudioDeviceDescriptor> UserSelectRouter::GetCallCaptureDevice(SourceT
     } else {
         int32_t audioId = perDev_->deviceId_;
         AUDIO_INFO_LOG(" PreferredCallCaptureDevice audioId is %{public}d", audioId);
-        return RouterBase::GetPairDevice(perDev_, callDevices);
+        return RouterBase::GetPairDevice(perDev_, callDevices, CALL_INPUT_DEVICES);
     }
 }
 
@@ -144,7 +144,7 @@ shared_ptr<AudioDeviceDescriptor> UserSelectRouter::GetRecordCaptureDevice(Sourc
     } else {
         int32_t audioId = perDev_->deviceId_;
         AUDIO_INFO_LOG(" PreferredRecordCaptureDevice audioId is %{public}d", audioId);
-        return RouterBase::GetPairDevice(perDev_, recordDevices);
+        return RouterBase::GetPairDevice(perDev_, recordDevices, MEDIA_INPUT_DEVICES);
     }
 }
 
