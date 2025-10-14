@@ -34,6 +34,7 @@ public:
     std::vector<std::shared_ptr<AudioPipeInfo>> FetchPipeAndExecute(std::shared_ptr<AudioStreamDescriptor> &streamDesc);
     std::vector<std::shared_ptr<AudioPipeInfo>> FetchPipesAndExecute(
         std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamDescs);
+    std::shared_ptr<AudioPipeInfo>& GetExistedRemoteOffloadPipe();
 
 private:
     void UpdateDeviceStreamInfo(std::shared_ptr<AudioStreamDescriptor> &streamDesc,
@@ -76,6 +77,7 @@ private:
     void ProcessRendererAndCapturerConcurrency(std::shared_ptr<AudioStreamDescriptor> streamDesc);
 
     AudioPolicyConfigManager& configManager_;
+    std::shared_ptr<AudioPipeInfo> existedRemoteOffloadPipe_;
 };
 } // namespace AudioStandard
 } // namespace OHOS
