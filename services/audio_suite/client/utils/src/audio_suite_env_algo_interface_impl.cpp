@@ -145,7 +145,7 @@ int32_t AudioSuiteEnvAlgoInterfaceImpl::SetParameter(const std::string &envType,
     return SUCCESS;
 }
 
-int32_t AudioSuiteEnvAlgoInterfaceImpl::GetParameter(const std::string &oldtype, std::string &type)
+int32_t AudioSuiteEnvAlgoInterfaceImpl::GetParameter(const std::string &paramType, std::string &paramValue)
 {
     iMedia_Env_PARA param;
     algoApi_.getPara(runBuf_.data(), &param);
@@ -155,7 +155,7 @@ int32_t AudioSuiteEnvAlgoInterfaceImpl::GetParameter(const std::string &oldtype,
             static_cast<int32_t>(param));
         return ERROR;
     }
-    type = std::to_string(static_cast<int32_t>(param));
+    paramValue = std::to_string(static_cast<int32_t>(param));
     return SUCCESS;
 }
 
