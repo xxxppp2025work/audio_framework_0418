@@ -86,6 +86,21 @@ static bool CheckNeedExclude(const AudioDeviceDescriptor &desc, bool isConnected
     return true;
 }
 
+static bool IsInExcludedDevices(const AudioDeviceDescriptor &desc)
+{
+    auto coreService = AudioCoreService::GetCoreService();
+    CHECK_AND_RETURN_RET_LOG(coreService, false, "coreSvc is nullptr");
+    auto medExcludedDevs = coreService->GetExcludedDevices(MEDIA_OUTPUT_DEVICES);
+    auto calExcludedDevs = coreService->GetExcludedDevices(CALL_OUTPUT_DEVICES);
+    auto pred = [&desc](const auto &item) {
+        return item->deviceType_ == desc.deviceType_ && item->macAddress_ == desc.macAddress_;
+    };
+    auto it1 = find_if(medExcludedDevs.cbegin(), medExcludedDevs.cend(), pred);
+    auto it2 = find_if(calExcludedDevs.cbegin(), calExcludedDevs.cend(), pred);
+    CHECK_AND_RETURN_RET(it1 == medExcludedDevs.cend() || it2 == calExcludedDevs.cend(), true);
+    return false;
+}
+
 static void GetDPModuleInfo(AudioModuleInfo &moduleInfo, string deviceInfo)
 {
     auto rate_begin = deviceInfo.find("rate=");
@@ -1307,7 +1322,7 @@ void AudioDeviceStatus::OnDeviceInfoUpdated(AudioDeviceDescriptor &desc, const D
     std::shared_ptr<AudioDeviceDescriptor> audioDescriptor = std::make_shared<AudioDeviceDescriptor>(desc);
     reason = audioDeviceManager_.UpdateDevicesListInfo(audioDescriptor, command);
     CheckForA2dpSuspend(desc);
-
+    CHECK_AND_RETURN_LOG(!IsInExcludedDevices(desc), "In excluded devices, ignore fetch and route");
     OnPreferredStateUpdated(desc, command, reason);
     AudioCoreService::GetCoreService()->FetchOutputDeviceAndRoute("OnDeviceInfoUpdated", reason);
     AudioCoreService::GetCoreService()->FetchInputDeviceAndRoute("OnDeviceInfoUpdated", reason);
