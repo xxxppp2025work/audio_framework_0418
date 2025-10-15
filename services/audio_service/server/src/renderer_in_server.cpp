@@ -2123,8 +2123,6 @@ int32_t RendererInServer::SetStreamVolumeInfoForEnhanceChain()
 
 void RendererInServer::OnDataLinkConnectionUpdate(IOperation operation)
 {
-    std::shared_ptr<IStreamListener> stateListener = streamListener_.lock();
-    CHECK_AND_RETURN_LOG(stateListener != nullptr, "StreamListener is nullptr");
     switch (operation) {
         case OPERATION_DATA_LINK_CONNECTING:
             {
@@ -2612,7 +2610,7 @@ int32_t RendererInServer::SetTarget(RenderTarget target, int32_t &ret)
 
 void RendererInServer::WaitForDataConnection()
 {
-    std::unique_lock<std::mutex> dataConnectionWaitLock(dataConnectionMutex_);
+    std::lock_guard<std::mutex> dataConnectionWaitLock(dataConnectionMutex_);
     if (!isDataLinkConnected_) {
         AUDIO_INFO_LOG("data-connection blocking starts.");
         bool stopWaiting = dataConnectionCV_.wait_for(
@@ -2621,7 +2619,6 @@ void RendererInServer::WaitForDataConnection()
             });
         AUDIO_INFO_LOG("data-connection blocking ends, reason %{public}s.", stopWaiting ? "connected" : "timeout");
     }
-    dataConnectionWaitLock.unlock();
 }
 } // namespace AudioStandard
 } // namespace OHOS
