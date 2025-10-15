@@ -125,8 +125,7 @@ AudioSuitePcmBuffer *AudioSuiteEqNode::SignalProcess(const std::vector<AudioSuit
 
 bool AudioSuiteEqNode::SetEqMode(EqualizerMode type)
 {
-    currentEqMode = type;
-    switch (currentEqMode) {
+    switch (type) {
         case DEFAULT_MODE:
             eqValue_ = EQUALIZER_DEFAULT_VALUE;
             AUDIO_INFO_LOG("Set EqMode to DEFAULT_MODE");
@@ -197,6 +196,7 @@ int32_t AudioSuiteEqNode::SetOptions(std::string name, std::string value)
         AUDIO_INFO_LOG("SetOptions SUCCESS");
         return SUCCESS;
     } else if (name == "EqualizerMode") {
+        currentEqMode_ = value;
         EqualizerMode eqMode = StringToEqualizerMode(value);
         if (SetEqMode(eqMode) && !eqValue_.empty()) {
             eqAlgoInterfaceImpl_->SetParameter(eqValue_, eqValue_);
@@ -213,11 +213,11 @@ int32_t AudioSuiteEqNode::GetOptions(std::string name, std::string &value)
 {
     AUDIO_INFO_LOG("AudioSuiteEqNode::GetOptions Enter");
     if (name == "AudioEqualizerFrequencyBandGains") {
-        
+        value = eqValue_;
         AUDIO_INFO_LOG("GetOptions SUCCESS");
         return SUCCESS;
     } else if (name == "EqualizerMode") {
-        
+        value = currentEqMode_;
         AUDIO_INFO_LOG("Getoptions SUCCESS");
         return SUCCESS;
     } else {
