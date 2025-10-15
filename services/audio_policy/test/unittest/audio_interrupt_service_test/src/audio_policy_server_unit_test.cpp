@@ -144,7 +144,7 @@ HWTEST(AudioPolicyUnitTest, SetNearlinkDeviceVolume_002, TestSize.Level1)
     int32_t systemAbilityId = 3009;
     bool runOnCreate = false;
     auto ptrAudioPolicyServer = std::make_shared<AudioPolicyServer>(systemAbilityId, runOnCreate);
-    
+
     std::string macAddress = "LocalDevice";
     int32_t streamTypeIn = 1;
     int32_t volume = 0;
@@ -242,7 +242,7 @@ HWTEST(AudioPolicyUnitTest, GetSystemVolumeLevel_001, TestSize.Level1)
     int32_t streamType = 1;
     int32_t uid = 0;
     int32_t volumeLevel = 0;
-    
+
     int32_t systemAbilityId = 3009;
     bool runOnCreate = false;
     auto ptrAudioPolicyServer = std::make_shared<AudioPolicyServer>(systemAbilityId, runOnCreate);
@@ -268,7 +268,7 @@ HWTEST(AudioPolicyUnitTest, SetStreamMute_001, TestSize.Level1)
     int32_t streamTypeIn = 1;
     bool mute = false;
     int32_t deviceTypeIn = 1;
-    
+
     int32_t systemAbilityId = 3009;
     bool runOnCreate = false;
     auto ptrAudioPolicyServer = std::make_shared<AudioPolicyServer>(systemAbilityId, runOnCreate);
@@ -3527,6 +3527,31 @@ HWTEST(AudioPolicyUnitTest, AudioPolicyServer_223, TestSize.Level1)
     sptr<IRemoteObject> controller;
     std::string macAddress = "00:11:22:33:44:55";
     int32_t result = server->GetVADeviceController(macAddress, controller);
+    EXPECT_EQ(result, SUCCESS);
+}
+
+/**
+* @tc.name  : Test AudioPolicyServer.
+* @tc.number: SelectPrivateDevice_01
+* @tc.desc  : Test SelectPrivateDevice.
+*/
+HWTEST(AudioPolicyUnitTest, SelectPrivateDevice_01, TestSize.Level1)
+{
+    sptr<AudioPolicyServer> server = GetPolicyServerUnitTest();
+    int32_t result = server->SelectPrivateDevice();
+    EXPECT_EQ(result, SUCCESS);
+}
+
+/**
+* @tc.name  : Test AudioPolicyServer.
+* @tc.number: ForceSelectDevice_01
+* @tc.desc  : Test ForceSelectDevice.
+*/
+HWTEST(AudioPolicyUnitTest, ForceSelectDevice_01, TestSize.Level1)
+{
+    sptr<AudioPolicyServer> server = GetPolicyServerUnitTest();
+    sptr<AudioRendererFilter> filter{nullptr};
+    int32_t result = server->ForceSelectDevice(31, "11:22", filter);
     EXPECT_EQ(result, SUCCESS);
 }
 
