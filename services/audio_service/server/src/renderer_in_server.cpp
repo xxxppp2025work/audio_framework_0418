@@ -1058,7 +1058,7 @@ int32_t RendererInServer::StartInner()
     fadeLock.unlock();
     ret = CoreServiceHandler::GetInstance().UpdateSessionOperation(streamIndex_, SESSION_OPERATION_START);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Policy start client failed, reason: %{public}d", ret);
-    // should only wait when a2dpoffload start 
+    // should only wait when a2dpoffload start
     WaitForDataConnection();
 
     ret = (managerType_ == DIRECT_PLAYBACK || managerType_ == VOIP_PLAYBACK || managerType_ == EAC3_PLAYBACK) ?
@@ -2612,6 +2612,7 @@ void RendererInServer::WaitForDataConnection()
 {
     std::lock_guard<std::mutex> dataConnectionWaitLock(dataConnectionMutex_);
     if (!isDataLinkConnected_) {
+        Trace trace("RendererInServer::WaitForDataConnection");
         AUDIO_INFO_LOG("data-connection blocking starts.");
         bool stopWaiting = dataConnectionCV_.wait_for(
             dataConnectionWaitLock, std::chrono::milliseconds(DATA_CONNECTION_TIMEOUT_IN_MS), [this] {
