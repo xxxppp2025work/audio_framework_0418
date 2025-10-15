@@ -203,6 +203,7 @@ private:
     void RemoveStreamInfo();
     void OnWriteDataFinish();
     void PauseInner();
+    void WaitForDataConnection();
 private:
     std::mutex statusLock_;
     std::condition_variable statusCv_;
@@ -301,6 +302,10 @@ private:
 
     uint32_t audioCheckFreq_ = 0;
     std::atomic<uint32_t> checkCount_ = 0;
+
+    bool isDataLinkConnected_ = true;
+    std::mutex dataConnectionMutex_;
+    std::condition_variable dataConnectionCV_;
 };
 } // namespace AudioStandard
 } // namespace OHOS
