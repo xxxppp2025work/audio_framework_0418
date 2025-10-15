@@ -917,6 +917,36 @@ HWTEST_F(HpaeRendererManagerTest, ReloadRenderManager_001, TestSize.Level1)
 }
 
 /**
+ * @tc.name: ReloadRenderManager
+ * @tc.type: FUNC
+ * @tc.number: ReloadRenderManager_002
+ * @tc.desc: Test ReloadRenderManager when STREAM_MANAGER_RUNNING
+ */
+HWTEST_F(HpaeRendererManagerTest, ReloadRenderManager_002, TestSize.Level1)
+{
+    HpaeNodeInfo nodeInfo;
+    HpaeSinkInfo sinkInfo;
+    sinkInfo.deviceClass = "offload";
+    auto hpaeRendererManager = std::make_shared<HpaeOffloadRendererManager>(sinkInfo);
+    hpaeRendererManager->sinkOutputNode_ = std::make_unique<HpaeOffloadSinkOutputNode>(nodeInfo);
+    hpaeRendererManager->sinkOutputNode_->SetSinkState(STREAM_MANAGER_RUNNING);
+
+    auto sinkInputNode = std::make_shared<HpaeSinkInputNode>(nodeInfo);
+    hpaeRendererManager->AddNodeToMap(sinkInputNode);
+    hpaeRendererManager->CreateOffloadNodes();
+    hpaeRendererManager->ConnectInputSession();
+    auto tmpPtr1 = hpaeRendererManager->converterForOutput_.get();
+    auto tmpPtr2 = hpaeRendererManager->loudnessGainNode_.get();
+    auto tmpPtr3 = hpaeRendererManager->converterForLoudness_.get();
+    int32_t ret = hpaeRendererManager->ReloadRenderManager(sinkInfo);
+    WaitForMsgProcessing(hpaeRendererManager);
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_NE(tmpPtr1, hpaeRendererManager->converterForOutput_.get());
+    EXPECT_NE(tmpPtr2, hpaeRendererManager->loudnessGainNode_.get());
+    EXPECT_NE(tmpPtr3, hpaeRendererManager->converterForLoudness_.get());
+}
+
+/**
  * @tc.name: CreateRendererManager
  * @tc.type: FUNC
  * @tc.number: CreateRendererManager_001

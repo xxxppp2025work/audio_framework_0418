@@ -125,16 +125,14 @@ void HpaeOffloadRendererManager::AddSingleNodeToSink(const std::shared_ptr<HpaeS
     uint32_t sessionId = nodeInfo.sessionId;
     HILOG_COMM_INFO("[FinishMove] session:%{public}u to sink:offload", sessionId);
     AddNodeToMap(node);
-
+    CreateOffloadNodes();
     if (!isConnect || node->GetState() != HPAE_SESSION_RUNNING) {
-        CreateOffloadNodes();
         AUDIO_INFO_LOG("[FinishMove] session:%{public}u not need connect session", sessionId);
         return;
     }
 
     if (node->GetState() == HPAE_SESSION_RUNNING && node->GetSessionId() == curNode_->GetSessionId()) {
         AUDIO_INFO_LOG("[FinishMove] session:%{public}u connect to sink:offload", sessionId);
-        CreateOffloadNodes();
         ConnectInputSession();
         if (sinkOutputNode_->GetSinkState() != STREAM_MANAGER_RUNNING && !isSuspend_) {
             sinkOutputNode_->RenderSinkStart();
@@ -226,9 +224,6 @@ int32_t HpaeOffloadRendererManager::DestroyOffloadNodes()
     converterForLoudness_ = nullptr;
     loudnessGainNode_ = nullptr;
     converterForOutput_ = nullptr;
-    CHECK_AND_RETURN_RET_LOG(converterForOutput_ == nullptr, ERROR, "Fail destroy converterForOutput node");
-    CHECK_AND_RETURN_RET_LOG(loudnessGainNode_ == nullptr, ERROR, "Fail destroy loudnessGain node");
-    CHECK_AND_RETURN_RET_LOG(converterForLoudness_ == nullptr, ERROR, "Fail destroy converterForLoundeness node");
     AUDIO_INFO_LOG("SessionId %{public}u, Success destroy offload nodes", curNode_->GetSessionId());
     return SUCCESS;
 }
@@ -487,8 +482,8 @@ int32_t HpaeOffloadRendererManager::ReloadRenderManager(const HpaeSinkInfo &sink
         InitSinkInner(isReload);
 
         if (sinkOutputNode_ != nullptr && sinkOutputNode_->GetSinkState() == STREAM_MANAGER_RUNNING) {
+            CreateOffloadNodes();
             ConnectInputSession();
-            DestroyOffloadNodes();
         }
     };
     SendRequest(request, __func__, true);
