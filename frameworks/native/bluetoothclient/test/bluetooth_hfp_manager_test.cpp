@@ -33,6 +33,26 @@ using namespace testing;
 #define HFP_DEVICE_MAC2 "24:E9:CA:60:2F:CB"
 #define TEST_VIRTUAL_CALL_BUNDLE_NAME "test.service"
 
+class DeviceStatusObserverMock : public IDeviceStatusObserver {
+public:
+    virtual void OnDeviceStatusUpdated(AudioStandard::DeviceType devType, bool isConnected,
+        const std::string &macAddress, const std::string &deviceName,
+        const AudioStreamInfo &streamInfo, DeviceRole role = DEVICE_ROLE_NONE, bool hasPair = false) {};
+    virtual void OnMicrophoneBlockedUpdate(AudioStandard::DeviceType devType, DeviceBlockStatus status) {};
+    virtual void OnPnpDeviceStatusUpdated(AudioDeviceDescriptor &desc, bool isConnected) {};
+    virtual void OnDeviceConfigurationChanged(AudioStandard::DeviceType deviceType,
+        const std::string &macAddress, const std::string &deviceName,
+        const AudioStreamInfo &streamInfo) {};
+    virtual void OnDeviceStatusUpdated(DStatusInfo statusInfo, bool isStop = false) {};
+    virtual void OnServiceConnected(AudioServiceIndex serviceIndex) {};
+    virtual void OnServiceDisconnected(AudioServiceIndex serviceIndex) {};
+    virtual void OnForcedDeviceSelected(AudioStandard::DeviceType devType, const std::string &macAddress,
+        sptr<AudioRendererFilter> filter = nullptr) {};
+    virtual void OnPrivacyDeviceSelected() {};
+    virtual void OnDeviceStatusUpdated(AudioDeviceDescriptor &desc, bool isConnected) {};
+    virtual void OnDeviceInfoUpdated(AudioDeviceDescriptor &desc, const DeviceInfoUpdateCommand updateCommand) {};
+};
+
 class BluetoothHfpManagerTest : public testing::Test {
 public:
     void SetUp(void) override
@@ -213,6 +233,21 @@ HWTEST_F(BluetoothHfpManagerTest, BluetoothHfpManagerTest_006, TestSize.Level1)
     BluetoothScoManager::GetInstance().UpdateScoState(HfpScoConnectState::SCO_DISCONNECTED,
         AudioHfpManager::activeHfpDevice_);
     EXPECT_EQ(BluetoothScoManager::GetInstance().IsInScoCategory(ScoCategory::SCO_VIRTUAL), true);
+}
+
+/**
+ * @tc.name  : Test BluetoothHfpManagerTest.
+ * @tc.number: HandleUserSelection_001
+ * @tc.desc  : Test HandleUserSelection
+ */
+HWTEST_F(BluetoothHfpManagerTest, HandleUserSelection_001, TestSize.Level1)
+{
+    DeviceStatusObserverMock observer;
+    RegisterDeviceObserver(observer);
+    BluetoothRemoteDevice device1(HFP_DEVICE_MAC1);
+    HfpBluetoothDeviceManager::HandleUserSelection(device1);
+    BluetoothRemoteDevice device2(HFP_DEVICE_MAC2);
+    HfpBluetoothDeviceManager::HandleUserSelection(device2);
 }
 } // namespace Bluetooth
 } // namespace OHOS
