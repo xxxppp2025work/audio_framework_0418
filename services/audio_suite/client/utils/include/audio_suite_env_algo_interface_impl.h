@@ -68,8 +68,8 @@ private:
     void *libHandle_{nullptr};
     EnvAlgoApi algoApi_{0};
     iMedia_SWS_DATA stData;
-    std::vector<IMEDIA_INT32> dataIn;
-    std::vector<IMEDIA_INT32> dataOut;
+    std::vector<uint32_t> dataIn;
+    std::vector<uint32_t> dataOut;
 };
 
 }  // namespace AudioSuite

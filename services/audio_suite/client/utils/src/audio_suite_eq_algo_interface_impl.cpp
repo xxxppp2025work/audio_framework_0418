@@ -132,7 +132,7 @@ int32_t AudioSuiteEqAlgoInterfaceImpl::SetParameter(const std::string &sEQLGain,
     std::vector<int> gainsL = ParseStringToIntArray(sEQLGain, ':');
     std::vector<int> gainsR = ParseStringToIntArray(sEQRGain, ':');
 
-    int i = 0;
+    size_t i = 0;
     while (i < gainsL.size() && i < gainsR.size() && i < EQUALIZER_BANDS_NUM) {
         int shiftLGain = gainsL[i] * COEFFICIENT + OFFSET;
         int shiftRGain = gainsR[i] * COEFFICIENT + OFFSET;
@@ -158,8 +158,8 @@ int32_t AudioSuiteEqAlgoInterfaceImpl::SetParameter(const std::string &sEQLGain,
     dataIn.resize(frameLen);
     dataOut.resize(frameLen);
 
-    stData.piDataIn = dataIn.data();
-    stData.piDataOut = dataOut.data();
+    stData.piDataIn = reinterpret_cast<IMEDIA_INT32 *>(dataIn.data());
+    stData.piDataOut = reinterpret_cast<IMEDIA_INT32 *>(dataOut.data());
     stData.iSize = IMEDIA_SWS_FRAME_LEN;
     stData.iEnable_SWS = 1;
     stData.iData_Format16 = 1;
@@ -188,7 +188,7 @@ int32_t AudioSuiteEqAlgoInterfaceImpl::Apply(std::vector<uint8_t *> &pcmInBuf, s
     while (frameBytes >= start + frameLen) {
         frameLen = frameLen < frameBytes - start ? frameLen : frameBytes - start;
         for (i = 0; i < frameLen; i++) {
-            dataIn[i] = static_cast<IMEDIA_INT32>(bufIn[start + i]);
+            dataIn[i] = static_cast<uint32_t>(bufIn[start + i]);
             dataIn[i] <<= TWO_BYTES_WIDTH;
         }
 
