@@ -3082,6 +3082,12 @@ void AudioAdapterManager::RemoveCaptureInjector(const uint32_t &sinkPortIndex, c
     audioServiceAdapter_->RemoveCaptureInjector(sinkPortIndex, sourcePortIndex, sourceType);
 }
 
+void AudioAdapterManager::UpdateAudioPortInfo(const uint32_t &sinkPortIndex, const AudioModuleInfo &audioPortInfo)
+{
+    CHECK_AND_RETURN_LOG(audioServiceAdapter_ != nullptr, "ServiceAdapter is null");
+    audioServiceAdapter_->UpdateAudioPortInfo(sinkPortIndex, audioPortInfo);
+}
+
 void AudioAdapterManager::QueryDeviceVolumeBehavior(std::shared_ptr<AudioDeviceDescriptor> &desc)
 {
     VolumeBehavior behavior;

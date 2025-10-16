@@ -3016,7 +3016,7 @@ int32_t AudioRendererPrivate::HandleCreateFastStreamError(AudioStreamParams &aud
     return ret;
 }
 
-int32_t AudioRendererPrivate::SetTarget(RenderTarget target)
+int32_t AudioRendererPrivate::SetTarget(RenderTarget target) const
 {
     RendererState state = GetStatusInner();
     CHECK_AND_RETURN_RET_LOG((state == RENDERER_PREPARED) || (state == RENDERER_STOPPED) || (state == RENDERER_PAUSED),

@@ -157,5 +157,12 @@ int32_t CoreServiceHandler::A2dpOffloadGetRenderPosition(uint32_t &delayValue, u
     iCoreServiceProvider_->A2dpOffloadGetRenderPosition(delayValue, sendDataSize, timeStamp, ret);
     return ret;
 }
+
+void CoreServiceHandler::UpdateAudioPortInfo(const std::string &rate, const std::string &format,
+        const std::string &channels, const std::string &bufferSize)
+{
+    CHECK_AND_RETURN_LOG(iCoreServiceProvider_ != nullptr, "iCoreServiceProvider_ is nullptr!");
+    iCoreServiceProvider_->UpdateAudioPortInfo(rate, format, channels, bufferSize);
+}
 } // namespace AudioStandard
 } // namespace OHOS
