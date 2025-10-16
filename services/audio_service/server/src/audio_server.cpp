@@ -115,7 +115,6 @@ constexpr int64_t RENDER_DETECTION_CYCLE_NS = 10000000000;
 constexpr int32_t RENDER_BAD_FRAMES_RATIO = 100;
 static const std::set<int32_t> RECORD_CHECK_FORWARD_LIST = {
     VM_MANAGER_UID,
-    UID_CAMERA
 };
 static const std::set<int32_t> GENERATE_SESSIONID_UID_SET = {
     MCU_UID,
@@ -132,7 +131,8 @@ enum PermissionStatus {
 };
 
 const std::set<int32_t> RECORD_PASS_APPINFO_LIST = {
-    UID_MEDIA_SA
+    UID_MEDIA_SA,
+    UID_CAMERA
 };
 
 const std::set<SourceType> VALID_SOURCE_TYPE = {
@@ -1672,11 +1672,11 @@ AudioProcessConfig AudioServer::ResetProcessConfig(const AudioProcessConfig &con
     // client pid uid check.
     if (RECORD_PASS_APPINFO_LIST.count(callerUid)) {
         AUDIO_INFO_LOG("Create process for %{public}d, clientUid:%{public}d.", callerUid, config.appInfo.appUid);
-    } else if (RECORD_CHECK_FORWARD_LIST.count(callerUid)) {
-        AUDIO_INFO_LOG("Check forward calling for uid:%{public}d", callerUid);
-        resetConfig.appInfo.appTokenId = IPCSkeleton::GetFirstTokenID();
-        resetConfig.appInfo.appFullTokenId = IPCSkeleton::GetFirstFullTokenID();
-    } else {
+        } else if (RECORD_CHECK_FORWARD_LIST.count(callerUid)) {
+            AUDIO_INFO_LOG("Check forward calling for uid:%{public}d", callerUid);
+            resetConfig.appInfo.appTokenId = IPCSkeleton::GetFirstTokenID();
+                    resetConfig.appInfo.appFullTokenId = IPCSkeleton::GetFirstFullTokenID();
+            } else {
         AUDIO_INFO_LOG("Use true client appInfo instead for pid:%{public}d uid:%{public}d", callerPid, callerUid);
         resetConfig.appInfo.appPid = callerPid;
         resetConfig.appInfo.appUid = callerUid;
