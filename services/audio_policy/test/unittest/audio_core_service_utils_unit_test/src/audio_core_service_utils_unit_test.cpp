@@ -22,7 +22,6 @@ namespace OHOS {
 namespace AudioStandard {
 static const uint32_t TEST_STREAM_1_SESSION_ID = 100001;
 static const uint32_t TEST_STREAM_2_SESSION_ID = 100002;
-static const uint32_t TEST_STREAM_3_SESSION_ID = 100003;
 
 /**
  * @tc.name  : Test AudioCoreServiceUtils.
