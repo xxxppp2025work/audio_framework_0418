@@ -12,6 +12,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#ifndef LOG_TAG
+#define LOG_TAG "AudioInjectorPolicy"
+#endif
+
 #include "audio_injector_policy.h"
 #include "audio_core_service.h"
 #include "audio_device_info.h"
@@ -398,6 +402,18 @@ void AudioInjectorPolicy::SetInjectorStreamsMute(bool newMicrophoneMute)
         return;
     }
     SetAllRendererInjectStreamsMuteInner();
+}
+
+void AudioInjectorPolicy::UpdateAudioPortInfo(const std::string &rate, const std::string &format,
+        const std::string &channels, const std::string &bufferSize);
+{
+    AudioModuleInfo info = moduleInfo_;
+    info.rate = rate;
+    info.format = formatl;
+    info.channels = channels;
+    info.bufferSize = bufferSize;
+    audioPolicyManager_.UpdateAudioPortInfo(renderPortIdx_, info);
+
 }
 }  //  namespace AudioStandard
 }  //  namespace OHOS

@@ -580,7 +580,6 @@ void AudioPolicyConfigManager::GetStreamPropInfoForRecord(
     if (desc->routeFlag_ & AUDIO_INPUT_FLAG_FAST) {
         auto fastStreamPropinfo = GetStreamPropInfoFromPipe(
             adapterPipeInfo, desc->streamInfo_.format, tempStreamInfo.samplingRate, tempStreamInfo.channels);
-        // Todo use tempStreamInfo.format can supply F32 fast VOIP
         if (fastStreamPropinfo != nullptr) {
             AUDIO_INFO_LOG("Find fast streamPropInfo from %{public}s", adapterPipeInfo->name_.c_str());
             // Use *ptr to get copy and avoid modify the source data from XML
@@ -603,7 +602,7 @@ void AudioPolicyConfigManager::GetStreamPropInfoForRecord(
     GetTargetSourceTypeAndMatchingFlag(desc->capturerInfo_.sourceType, useMatchingPropInfo);
     if (useMatchingPropInfo) {
         auto streamProp = GetStreamPropInfoFromPipe(adapterPipeInfo, desc->streamInfo_.format,
-            desc->streamInfo_.samplingRate, tempStreamInfo.channels);
+            tempStreamInfo.samplingRate, tempStreamInfo.channels);
         if (streamProp != nullptr) {
             // Use *ptr to get copy and avoid modify the source data from XML
             *info = *streamProp;

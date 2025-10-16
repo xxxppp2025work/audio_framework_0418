@@ -45,6 +45,7 @@ public:
     virtual void ReleaseCaptureInjector(uint32_t streamId) = 0;
     virtual void RebuildCaptureInjector(uint32_t streamId) = 0;
     virtual int32_t A2dpOffloadGetRenderPosition(uint32_t &delayValue, uint64_t &sendDataSize, uint32_t &timeStamp) = 0;
+    virtual UpdateAudioPortInfo(const std::string &rate, const std::string &format, const std::string &channels, const std::string &bufferSize) = 0;
 };
 } // namespace AudioStandard
 } // namespace OHOS

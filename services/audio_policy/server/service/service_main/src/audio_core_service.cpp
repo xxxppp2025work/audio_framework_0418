@@ -1623,6 +1623,12 @@ void AudioCoreService::RebuildCaptureInjector(uint32_t streamId)
     audioInjectorPolicy_.RebuildCaptureInjector(streamId);
 }
 
+void AudioCoreService::UpdateAudioPortInfo(const std::string &rate, const std::string &format,
+        const std::string &channels, const std::string &bufferSize)
+{
+    audioInjectorPolicy_.UpdateAudioPortInfo(rate, format, channels, bufferSize);
+}
+
 int32_t AudioCoreService::A2dpOffloadGetRenderPosition(uint32_t &delayValue, uint64_t &sendDataSize,
                                                        uint32_t &timeStamp)
 {
