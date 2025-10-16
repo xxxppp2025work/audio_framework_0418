@@ -3317,6 +3317,16 @@ int32_t AudioPolicyManager::GetMinVolumeDegree(AudioVolumeType volumeType)
     return volumeDegree;
 }
 
+bool AudioPolicyManager::IsIntelligentNoiseReductionEnabledForCurrentDevice(SourceType sourceType)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, false, "audio policy manager proxy is NULL.");
+
+    bool isSupport = false;
+    gsp->IsIntelligentNoiseReductionEnabledForCurrentDevice(sourceType, isSupport);
+    return isSupport;
+}
+
 AudioPolicyManager& AudioPolicyManager::GetInstance()
 {
     static AudioPolicyManager policyManager;
