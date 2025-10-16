@@ -44,6 +44,7 @@ public:
     int32_t RebuildCaptureInjector(uint32_t streamId) override;
     int32_t A2dpOffloadGetRenderPosition(uint32_t &delayValue,
         uint64_t &sendDataSize, uint32_t &timeStamp, int32_t &ret) override;
+    int32_t UpdateAudioPortInfo(const std::string &rate, const std::string &format, const std::string &channels, const std::string &bufferSize) override;
 private:
     ICoreServiceProvider *coreServiceWorker_;
 };
