@@ -60,6 +60,7 @@ public:
     int32_t RemoveCaptureInjectorInner(bool noCapturer);
     void ReleaseCaptureInjector(uint32_t streamId);
     void RebuildCaptureInjector(uint32_t streamId);
+    void UpdateAudioPortInfo(std::string &rate, std::string &format, std::string &channels, std::string &bufferSize);
     std::shared_ptr<AudioPipeInfo> FindCaptureVoipPipe(
         std::vector<std::shared_ptr<AudioPipeInfo>> pipeInfos, VoipType &type);
     void FetchCapDeviceInjectPreProc(std::vector<std::shared_ptr<AudioPipeInfo>> pipeInfos, bool &removeFlag);

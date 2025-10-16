@@ -134,5 +134,13 @@ int32_t CoreServiceProviderWrapper::A2dpOffloadGetRenderPosition(uint32_t &delay
     ret = coreServiceWorker_->A2dpOffloadGetRenderPosition(delayValue, sendDataSize, timeStamp);
     return SUCCESS;
 }
+
+int32_t CoreServiceProviderWrapper::UpdateAudioPortInfo(const std::string &rate, const std::string &format,
+        const std::string &channels, const std::string &bufferSize)
+{
+    CHECK_AND_RETURN_RET_LOG(coreServiceWorker_ != nullptr, AUDIO_INIT_FAIL, "coreServiceWorker_ is null");
+    ret = coreServiceWorker_->UpdateAudioPortInfo(rate, format, channels, bufferSize);
+    return SUCCESS;
+}
 } // namespace AudioStandard
 } // namespace OHOS
