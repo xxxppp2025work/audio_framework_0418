@@ -46,7 +46,7 @@ AudioServerDump::~AudioServerDump()
 
 void AudioServerDump::InitDumpFuncMap()
 {
-    CHECK_AND_RETURN_LOG(dumpFuncMap != nullptr, "dumpFuncMap is not null.");
+    CHECK_AND_RETURN_LOG(dumpFuncMap == nullptr, "dumpFuncMap is null.");
     dumpFuncMap[u"-h"] = &AudioServerDump::HelpInfoDump;
     dumpFuncMap[u"-p"] = &AudioServerDump::PlaybackSinkDump;
     dumpFuncMap[u"-r"] = &AudioServerDump::RecordSourceDump;
