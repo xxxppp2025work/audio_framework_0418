@@ -383,6 +383,30 @@ HWTEST_F(AudioSuiteOutputNodeTest, DoProcess_006, TestSize.Level0)
     EXPECT_EQ(ret, SUCCESS);
 }
 
+HWTEST_F(AudioSuiteOutputNodeTest, DoProcess_007, TestSize.Level0)
+{
+    AudioFormat outformat = {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_11025};
+    std::shared_ptr<AudioOutputNode> outputNode = std::make_shared<AudioOutputNode>(outformat);
+    EXPECT_NE(outputNode, nullptr);
+    outputNode->Init();
+
+    AudioFormat informat = {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_44100};
+    std::shared_ptr<AudioInputNode> inputNode = std::make_shared<AudioInputNode>(informat);
+    EXPECT_NE(inputNode, nullptr);
+    inputNode->Init();
+    AudioNodePortType type = AUDIO_NODE_DEFAULT_OUTPORT_TYPE;
+    std::unique_ptr<AudioSuitePcmBuffer> data = std::make_unique<AudioSuitePcmBuffer>(
+        SAMPLE_RATE_44100, 2, AudioChannelLayout::CH_LAYOUT_STEREO);
+    inputNode->GetOutputPort(type).get()->outputData_.push_back(data.get());
+    outputNode->Connect(inputNode, type);
+    outputNode->preNodeOutputNum_ = 1;
+    outputNode->frameCount_ = 1;
+    AudioSuitePcmBuffer pcmBufferTest(SAMPLE_RATE_44100, 2, CH_LAYOUT_STEREO);
+    outputNode->inputsPcmbuffer_.emplace_back(&pcmBufferTest);
+    auto ret = outputNode->DoProcess();
+    EXPECT_EQ(ret, SUCCESS);
+}
+
 HWTEST_F(AudioSuiteOutputNodeTest, InstallTap_001, TestSize.Level0)
 {
     AudioFormat format;

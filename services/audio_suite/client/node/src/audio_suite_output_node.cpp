@@ -158,7 +158,7 @@ int32_t AudioOutputNode::DoProcess_11025()
         }
     }
 
-    inputFrameDataLen_ = tmpInput_[0].size * sizeof(float);
+    inputFrameDataLen_ = tmpInput_[0].size() * sizeof(float);
     int32_t ret = SUCCESS;
     AudioSuitePcmBuffer *pcmBuffer = nullptr;
     for (int32_t idx = 0; idx < preNodeOutputNum_; idx++) {
