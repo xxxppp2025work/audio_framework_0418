@@ -2566,6 +2566,7 @@ void AudioRendererPrivate::WriteUnderrunEvent() const
         return;
     }
     AudioPipeType pipeType = PIPE_TYPE_NORMAL_OUT;
+    CHECK_AND_RETURN_LOG(audioStream_ != nullptr, "audioStream_ is not null.");
     IAudioStream::StreamClass streamClass = audioStream_->GetStreamClass();
     if (streamClass == IAudioStream::FAST_STREAM) {
         pipeType = PIPE_TYPE_LOWLATENCY_OUT;
