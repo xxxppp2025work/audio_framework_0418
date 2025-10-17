@@ -54,11 +54,30 @@ HWTEST_F(AudioSuiteEnvNodeTest, testAudioSuiteEnvSetOptions, TestSize.Level0)
 {
     AudioSuiteEnvNode env;
     env.Init();
+    std::string typeValue = "";
     EXPECT_EQ(env.SetOptions("EnvironmentType", "0"), 0);
+    EXPECT_EQ(env.GetOptions("EnvironmentType", typeValue), 0);
+    EXPECT_EQ(typeValue, "1");
+
+    EXPECT_EQ(env.SetOptions("EnvironmentType", "1"), 0);
+    EXPECT_EQ(env.GetOptions("EnvironmentType", typeValue), 0);
+    EXPECT_EQ(typeValue, "1");
+
     EXPECT_EQ(env.SetOptions("EnvironmentType", "2"), 0);
+    EXPECT_EQ(env.GetOptions("EnvironmentType", typeValue), 0);
+    EXPECT_EQ(typeValue, "2");
+
     EXPECT_EQ(env.SetOptions("EnvironmentType", "3"), 0);
+    EXPECT_EQ(env.GetOptions("EnvironmentType", typeValue), 0);
+    EXPECT_EQ(typeValue, "3");
+
     EXPECT_EQ(env.SetOptions("EnvironmentType", "4"), 0);
+    EXPECT_EQ(env.GetOptions("EnvironmentType", typeValue), 0);
+    EXPECT_EQ(typeValue, "4");
+
     EXPECT_NE(env.SetOptions("---------------", "0"), 0);
+    EXPECT_NE(env.GetOptions("---------------", typeValue), 0);
+    EXPECT_EQ(typeValue, "4");
 }
 
 HWTEST_F(AudioSuiteEnvNodeTest, testAudioSuiteEnvNodeSignalProcess_001, TestSize.Level0)
@@ -141,19 +160,54 @@ HWTEST_F(AudioSuiteEnvNodeTest, testAudioSuiteEnvNodeSignalProcess_002, TestSize
     delete buffer;
 }
 
-HWTEST_F(AudioSuiteEnvNodeTest, testAudioSuiteEnvNodepreProcess, TestSize.Level0)
+HWTEST_F(AudioSuiteEnvNodeTest, testAudioSuiteEnvNodeSignalProcess_003, TestSize.Level0)
 {
     AudioSuiteEnvNode env;
     env.Init();
-    AudioSuitePcmBuffer *inputPcmbuffer1 =
-        new AudioSuitePcmBuffer(SAMPLE_RATE_44100, ALGO_CHANNEL_NUM, CH_LAYOUT_STEREO);
-    AudioSuitePcmBuffer *inputPcmbuffer2 = new AudioSuitePcmBuffer(SAMPLE_RATE_44100, 1, CH_LAYOUT_STEREO);
+    std::string envValue = "1";
+    std::string name = "EnvironmentType";
+    env.SetOptions(name, envValue);
     std::vector<AudioSuitePcmBuffer *> inputs;
-    env.SignalProcess(inputs);
-    EXPECT_EQ(env.preProcess(inputPcmbuffer1), 0);
-    EXPECT_NE(env.preProcess(inputPcmbuffer2), 0);
-    delete inputPcmbuffer1;
-    delete inputPcmbuffer2;
+    std::string filename = "/data/44100_2_32f.pcm";
+    std::ifstream file(filename, std::ios::binary | std::ios::ate);
+    file.seekg(0, std::ios::beg);
+    const uint32_t sampleRate = 44100;
+    const uint32_t channelCount = 2;
+    const AudioChannelLayout layout = CH_LAYOUT_STEREO;
+    AudioSuitePcmBuffer *buffer = new AudioSuitePcmBuffer(sampleRate, channelCount, layout);
+    const size_t frameBytes = 44100 * 0.02 * 2 * 2;
+    std::ofstream outFile("/data/44100_2_32fOut.pcm", std::ios::binary | std::ios::out);
+    if (!outFile) {
+        delete buffer;
+        file.close();
+        return;
+    }
+    vector<char> rawBuffer(frameBytes);
+    while (file.read(rawBuffer.data(), frameBytes).gcount() > 0) {
+        size_t actualBytesRead = file.gcount();
+        if (file.gcount() != rawBuffer.size()) {
+            rawBuffer.resize(file.gcount());
+        }
+        int inputSamples = actualBytesRead / 2;
+        env.ConvertToFloat(SAMPLE_S16LE, inputSamples, rawBuffer.data(), buffer->GetPcmDataBuffer());
+        inputs.clear();
+        inputs.push_back(buffer);
+        AudioSuitePcmBuffer *outPcmbuffer = nullptr;
+        outPcmbuffer = env.SignalProcess(inputs);
+        float *data = outPcmbuffer->GetPcmDataBuffer();
+        int16_t *outData = new int16_t[inputSamples];
+        env.ConvertFromFloat(SAMPLE_S16LE, inputSamples, data, outData);
+        if (data != nullptr) {
+            outFile.write(reinterpret_cast<const char *>(outData), actualBytesRead);
+            if (outFile.fail()) {
+                break;
+            }
+        }
+        delete[] outData;
+    }
+    delete buffer;
+    file.close();
+    outFile.close();
 }
 
 }  // namespace

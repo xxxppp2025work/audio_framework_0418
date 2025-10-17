@@ -155,7 +155,7 @@ int32_t AudioSuiteEnvAlgoInterfaceImpl::GetParameter(const std::string &paramTyp
             static_cast<int32_t>(param));
         return ERROR;
     }
-    paramValue = std::to_string(static_cast<int32_t>(param));
+    paramValue = std::to_string(static_cast<int32_t>(param) + static_cast<int32_t>(1));
     return SUCCESS;
 }
 
