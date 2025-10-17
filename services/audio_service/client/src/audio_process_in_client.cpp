@@ -990,7 +990,7 @@ int32_t AudioProcessInClientInner::ProcessData(const BufferDesc &srcDesc, const 
     int32_t ret = 0;
     if (!needConvert_) {
         Trace traceNoConvert("APIC::NoFormatConvert:CopyData");
-        CHECK_AND_RETURN_LOG(audioBuffer_ != nullptr, "audioBuffer_ is not null.");
+        CHECK_AND_RETURN_LOG(audioBuffer_ == nullptr, "audioBuffer_ is  null.");
         AudioBufferHolder bufferHolder = audioBuffer_->GetBufferHolder();
         if (bufferHolder == AudioBufferHolder::AUDIO_SERVER_INDEPENDENT) {
             CopyWithVolume(srcDesc, dstDesc);
