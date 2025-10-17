@@ -78,7 +78,7 @@ int32_t AudioSuiteManager::DeInit()
     return ret;
 }
 
-int32_t AudioSuiteManager::CreatePipeline(uint32_t &pipelineId)
+int32_t AudioSuiteManager::CreatePipeline(uint32_t &pipelineId, PipelineWorkMode workMode)
 {
     AUDIO_INFO_LOG("CreatePipeline enter.");
 
@@ -87,7 +87,7 @@ int32_t AudioSuiteManager::CreatePipeline(uint32_t &pipelineId)
 
     isFinishCreatePipeline_ = false;
     engineCreateResult_ = 0;
-    int32_t ret = suiteEngine_->CreatePipeline();
+    int32_t ret = suiteEngine_->CreatePipeline(workMode);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine CreatePipeline failed, ret = %{public}d", ret);
 
     std::unique_lock<std::mutex> waitLock(callbackMutex_);
@@ -229,46 +229,46 @@ int32_t AudioSuiteManager::DestroyNode(uint32_t nodeId)
     return destroyNodeResult_;
 }
 
-int32_t AudioSuiteManager::EnableNode(uint32_t nodeId, AudioNodeEnable audioNodeEnable)
+int32_t AudioSuiteManager::BypassEffectNode(uint32_t nodeId, bool bypass)
 {
-    AUDIO_INFO_LOG("EnableNode enter.");
+    AUDIO_INFO_LOG("BypassEffectNode enter.");
     std::lock_guard<std::mutex> lock(lock_);
     CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_NODE_NOT_EXIST, "suite engine not inited");
 
-    isFinishEnableNode_ = false;
-    int32_t ret = suiteEngine_->EnableNode(nodeId, audioNodeEnable);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine EnableNode failed, ret = %{public}d", ret);
+    isFinishBypassEffectNode_ = false;
+    int32_t ret = suiteEngine_->BypassEffectNode(nodeId, bypass);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine BypassEffectNode failed, ret = %{public}d", ret);
 
     std::unique_lock<std::mutex> waitLock(callbackMutex_);
     bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
-        return isFinishEnableNode_;
+        return isFinishBypassEffectNode_;
     });
-    CHECK_AND_RETURN_RET_LOG(stopWaiting, ERROR, "EnableNode timeout");
+    CHECK_AND_RETURN_RET_LOG(stopWaiting, ERROR, "BypassEffectNode timeout");
 
-    AUDIO_INFO_LOG("EnableNode leave");
-    return enableNodeResult_;
+    AUDIO_INFO_LOG("BypassEffectNode leave");
+    return bypassEffectNodeResult_;
 }
 
-int32_t AudioSuiteManager::GetNodeEnableStatus(uint32_t nodeId, AudioNodeEnable &nodeEnable)
+int32_t AudioSuiteManager::GetNodeBypassStatus(uint32_t nodeId, bool &bypass)
 {
-    AUDIO_INFO_LOG("GetNodeEnableStatus enter.");
+    AUDIO_INFO_LOG("GetNodeBypassStatus enter.");
 
     std::lock_guard<std::mutex> lock(lock_);
     CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_NODE_NOT_EXIST, "suite engine not inited");
 
-    isFinishGetNodeEnable_ = false;
-    getNodeEnable_ = NODE_DISABLE;
-    int32_t ret = suiteEngine_->GetNodeEnableStatus(nodeId);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine GetNodeEnableStatus failed, ret = %{public}d", ret);
+    isFinishGetNodeBypassStatus_ = false;
+    getNodeBypassResult_ = false;
+    int32_t ret = suiteEngine_->GetNodeBypassStatus(nodeId);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine GetNodeBypassStatus failed, ret = %{public}d", ret);
 
     std::unique_lock<std::mutex> waitLock(callbackMutex_);
     bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
-        return isFinishGetNodeEnable_;
+        return isFinishGetNodeBypassStatus_;
     });
-    CHECK_AND_RETURN_RET_LOG(stopWaiting, ERROR, "GetNodeEnableStatus timeout");
+    CHECK_AND_RETURN_RET_LOG(stopWaiting, ERROR, "GetNodeBypassStatus timeout");
 
-    AUDIO_INFO_LOG("GetNodeEnableStatus leave");
-    nodeEnable = getNodeEnable_;
+    AUDIO_INFO_LOG("GetNodeBypassStatus leave");
+    bypass = getNodeBypassResult_;
     return SUCCESS;
 }
 
@@ -292,45 +292,24 @@ int32_t AudioSuiteManager::SetAudioFormat(uint32_t nodeId, AudioFormat audioForm
     return setFormatResult_;
 }
 
-int32_t AudioSuiteManager::SetOnWriteDataCallback(uint32_t nodeId,
+int32_t AudioSuiteManager::SetRequestDataCallback(uint32_t nodeId,
     std::shared_ptr<SuiteInputNodeWriteDataCallBack> callback)
 {
     std::lock_guard<std::mutex> lock(lock_);
     CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_NODE_NOT_EXIST, "suite engine not inited");
 
     isFinishSetWriteData_ = false;
-    int32_t ret = suiteEngine_->SetWriteDataCallback(nodeId, callback);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine SetWriteDataCallback failed, ret = %{public}d", ret);
+    int32_t ret = suiteEngine_->SetRequestDataCallback(nodeId, callback);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine SetRequestDataCallback failed, ret = %{public}d", ret);
 
     std::unique_lock<std::mutex> waitLock(callbackMutex_);
     bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
         return isFinishSetWriteData_;
     });
-    CHECK_AND_RETURN_RET_LOG(stopWaiting, ERROR, "SetWriteDataCallback timeout");
+    CHECK_AND_RETURN_RET_LOG(stopWaiting, ERROR, "SetRequestDataCallback timeout");
 
-    AUDIO_INFO_LOG("SetWriteDataCallback leave");
+    AUDIO_INFO_LOG("SetRequestDataCallback leave");
     return setWriteDataResult_;
-}
-
-int32_t AudioSuiteManager::ConnectNodes(uint32_t srcNodeId, uint32_t destNodeId,
-    AudioNodePortType srcPortType, AudioNodePortType destPortType)
-{
-    AUDIO_INFO_LOG("ConnectNodes enter.");
-    std::lock_guard<std::mutex> lock(lock_);
-    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_NODE_NOT_EXIST, "suite engine not inited");
-
-    isFinishConnectNodes_ = false;
-    int32_t ret = suiteEngine_->ConnectNodes(srcNodeId, destNodeId, srcPortType, destPortType);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine ConnectNodes failed, ret = %{public}d", ret);
-
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
-        return isFinishConnectNodes_;
-    });
-    CHECK_AND_RETURN_RET_LOG(stopWaiting, ERROR, "ConnectNodes timeout");
-
-    AUDIO_INFO_LOG("ConnectNodes leave");
-    return connectNodesResult_;
 }
 
 int32_t AudioSuiteManager::ConnectNodes(uint32_t srcNodeId, uint32_t destNodeId)
@@ -371,20 +350,6 @@ int32_t AudioSuiteManager::DisConnectNodes(uint32_t srcNodeId, uint32_t destNode
 
     AUDIO_INFO_LOG("DisConnectNodes leave");
     return disConnectNodesResult_;
-}
-
-int32_t AudioSuiteManager::SetEqualizerMode(uint32_t nodeId, EqualizerMode eqMode)
-{
-    AUDIO_INFO_LOG("SetEqualizerMode enter.");
-    std::lock_guard<std::mutex> lock(lock_);
-    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_NODE_NOT_EXIST, "suite engine not inited");
-
-    // check
-    std::string name = "EqualizerMode";
-    std::string value = std::to_string(static_cast<int32_t>(eqMode));
-    int32_t ret = suiteEngine_->SetOptions(nodeId, name, value);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine SetEqualizerMode failed, ret = %{public}d", ret);
-    return ret;
 }
 
 int32_t AudioSuiteManager::SetEqualizerFrequencyBandGains(uint32_t nodeId, AudioEqualizerFrequencyBandGains gains)
@@ -501,7 +466,7 @@ int32_t AudioSuiteManager::GetEqualizerFrequencyBandGains(uint32_t nodeId,
     int32_t ret = suiteEngine_->GetOptions(nodeId, name, value);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret,
         "engine GetEqualizerFrequencyBandGains failed, ret = %{public}d", ret);
-    int32_t parseValue[EQUALIZER_BAND_NUM];
+    int32_t parseValue[EQUALIZER_BAND_NUM] = {0};
     ParseValue(value, parseValue);
     for (size_t idx = 0; idx < sizeof(parseValue) / sizeof(parseValue[0]); idx++) {
         frequencyBandGains.gains[idx] = parseValue[idx];
@@ -529,47 +494,6 @@ int32_t AudioSuiteManager::GetVoiceBeautifierType(uint32_t nodeId,
     }
     voiceBeautifierType = static_cast<VoiceBeautifierType>(parseValue);
     return SUCCESS;
-}
-
-int32_t AudioSuiteManager::InstallTap(uint32_t nodeId, AudioNodePortType portType,
-    std::shared_ptr<SuiteNodeReadTapDataCallback> callback)
-{
-    std::lock_guard<std::mutex> lock(lock_);
-    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_NODE_NOT_EXIST,
-        "InstallTap failed suite engine not inited");
-
-    isFinisInstallTap_ = false;
-    int32_t ret = suiteEngine_->InstallTap(nodeId, portType, callback);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine InstallTap failed, ret = %{public}d", ret);
-
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
-        return isFinisInstallTap_;
-    });
-    CHECK_AND_RETURN_RET_LOG(stopWaiting, ERROR, "InstallTap timeout");
-
-    AUDIO_INFO_LOG("InstallTap leave");
-    return installTapResult_;
-}
-
-int32_t AudioSuiteManager::RemoveTap(uint32_t nodeId, AudioNodePortType portType)
-{
-    std::lock_guard<std::mutex> lock(lock_);
-    CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr, ERR_AUDIO_SUITE_NODE_NOT_EXIST,
-        "InstallTap failed suite engine not inited");
-
-    isFinisRemoveTap_ = false;
-    int32_t ret = suiteEngine_->RemoveTap(nodeId, portType);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "engine RemoveTap failed, ret = %{public}d", ret);
-
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
-        return isFinisRemoveTap_;
-    });
-    CHECK_AND_RETURN_RET_LOG(stopWaiting, ERROR, "RemoveTap timeout");
-
-    AUDIO_INFO_LOG("RemoveTap leave");
-    return removeTapResult_;
 }
 
 int32_t AudioSuiteManager::RenderFrame(uint32_t pipelineId,
@@ -678,21 +602,21 @@ void AudioSuiteManager::OnDestroyNode(int32_t result)
     callbackCV_.notify_all();
 }
 
-void AudioSuiteManager::OnEnableNode(int32_t result)
+void AudioSuiteManager::OnBypassEffectNode(int32_t result)
 {
     std::unique_lock<std::mutex> waitLock(callbackMutex_);
     AUDIO_INFO_LOG("OnEnableNode enter");
-    isFinishEnableNode_ = true;
-    enableNodeResult_ = result;
+    isFinishBypassEffectNode_ = true;
+    bypassEffectNodeResult_ = result;
     callbackCV_.notify_all();
 }
 
-void AudioSuiteManager::OnGetNodeEnable(AudioNodeEnable enable)
+void AudioSuiteManager::OnGetNodeBypass(int32_t result, bool bypassStatus)
 {
     std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    AUDIO_INFO_LOG("OnGetNodeEnable enter");
-    isFinishGetNodeEnable_ = true;
-    getNodeEnable_ = enable;
+    AUDIO_INFO_LOG("OnGetNodeBypass enter");
+    isFinishGetNodeBypassStatus_ = true;
+    getNodeBypassResult_ = bypassStatus;
     callbackCV_.notify_all();
 }
 
@@ -729,24 +653,6 @@ void AudioSuiteManager::OnDisConnectNodes(int32_t result)
     AUDIO_INFO_LOG("OnDisConnectNodes enter");
     isFinishDisConnectNodes_ = true;
     disConnectNodesResult_ = result;
-    callbackCV_.notify_all();
-}
-
-void AudioSuiteManager::OnInstallTap(int32_t result)
-{
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    AUDIO_INFO_LOG("OnInstallTap callback");
-    isFinisInstallTap_ = true;
-    installTapResult_ = result;
-    callbackCV_.notify_all();
-}
-
-void AudioSuiteManager::OnRemoveTap(int32_t result)
-{
-    std::unique_lock<std::mutex> waitLock(callbackMutex_);
-    AUDIO_INFO_LOG("RemoveTap callback");
-    isFinisRemoveTap_ = true;
-    removeTapResult_ = result;
     callbackCV_.notify_all();
 }
 
