@@ -112,10 +112,10 @@ static void OutputFormatConvert(
         return;
     }
 
-    size_t frameDuration = 20;
+    size_t frameDuration = SINGLE_FRAME_DURATION;
 
-    if (outputFormat.rate == 11025) {
-        frameDuration = 40;
+    if (outputFormat.rate == SAMPLE_RATE_11025) {
+        frameDuration = SINGLE_FRAME_DURATION_SAMPLE_RATE_11025;
     }
 
     outputNode.SetInDataFormat(inputFormat.audioChannelInfo.numChannels,
