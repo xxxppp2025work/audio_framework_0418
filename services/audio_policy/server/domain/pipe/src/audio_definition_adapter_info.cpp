@@ -230,6 +230,58 @@ uint32_t AudioPolicyConfigData::GetDynamicStreamPropsSize(const std::string adap
     return pipeInfo->dynamicStreamPropInfos_.size();
 }
 
+std::shared_ptr<PolicyAdapterInfo> AudioPolicyConfigData::GetAdapterInfo(AudioAdapterType adapterType)
+{
+    std::lock_guard<std::mutex> lock(statusMutex_);
+    auto it = adapterInfoMap.find(adapterType);
+    if (it != adapterInfoMap.end()) {
+        return it->second;
+    }
+    return nullptr;
+}
+
+void AudioPolicyConfigData::RegisterAdapter(std::shared_ptr<PolicyAdapterInfo> adapterInfoPtr)
+{
+    std::lock_guard<std::mutex> lock(statusMutex_);
+    adapterInfoMap.insert({adapterInfoPtr->GetTypeEnum(), adapterInfoPtr});
+    Reorganize();
+}
+
+void AudioPolicyConfigData::UnregisterAdapter(AudioAdapterType adapterType)
+{
+    std::lock_guard<std::mutex> lock(statusMutex_);
+    if (adapterInfoMap.find(adapterType) != adapterInfoMap.end()) {
+        std::shared_ptr<PolicyAdapterInfo> adapterInfo = adapterInfoMap[adapterType];
+        for (auto &deviceInfo : adapterInfo->deviceInfos) {
+            std::pair<DeviceType, DeviceRole> deviceMapKey = std::make_pair(deviceInfo->type_, deviceInfo->role_);
+            deviceInfoMap.erase(deviceMapKey);
+        }
+        adapterInfoMap.erase(adapterType);
+        Reorganize();
+    }
+}
+
+void AudioPolicyConfigData::RegisterStreamProperty(
+    AudioAdapterType adapterType, std::string pipeName, std::list<std::shared_ptr<PipeStreamPropInfo>> streamProps)
+{
+    std::lock_guard<std::mutex> lock(statusMutex_);
+    auto it = adapterInfoMap.find(adapterType);
+    CHECK_AND_RETURN_LOG(it != adapterInfoMap.end(), "adapter %{public}d not found", adapterType);
+    std::shared_ptr<PolicyAdapterInfo> adapterInfoPtr = it->second;
+    CHECK_AND_RETURN_LOG(adapterInfoPtr != nullptr, "adapter %{public}d is null pointer", adapterType);
+    for (auto pipeInfoPtr : adapterInfoPtr->pipeInfos) {
+        if (pipeInfoPtr->name_ != pipeName) {
+            continue;
+        }
+        AUDIO_INFO_LOG("find pipe: %{public}s", pipeName.c_str());
+        for (auto streamProp : streamProps) {
+            streamProp->pipeInfo_ = pipeInfoPtr;
+            pipeInfoPtr->streamPropInfos_.push_back(streamProp);
+        }
+    }
+    Reorganize();
+}
+
 PolicyAdapterInfo::PolicyAdapterInfo()
 {
     AUDIO_INFO_LOG("in");
