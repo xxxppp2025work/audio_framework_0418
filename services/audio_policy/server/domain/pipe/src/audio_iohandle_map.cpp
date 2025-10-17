@@ -320,12 +320,9 @@ int32_t AudioIOHandleMap::ReloadPortAndUpdateIOHandle(std::shared_ptr<AudioPipeI
 
     uint32_t paIndex = 0;
     ioHandle = AudioPolicyManagerFactory::GetAudioPolicyManager().ReloadAudioPort(moduleInfo, paIndex);
-    CHECK_AND_RETURN_RET_LOG(ioHandle != HDI_INVALID_ID, ERR_INVALID_HANDLE,
-        "ReloadAudioPort failed ioHandle[%{public}u]", ioHandle);
-    CHECK_AND_RETURN_RET_LOG(paIndex != OPEN_PORT_FAILURE, ERR_OPERATION_FAILED,
-        "ReloadAudioPort failed paId[%{public}u]", paIndex);
-    AUDIO_INFO_LOG("[reload-module] %{public}s, id:%{public}d, paIndex: %{public}u",
-        moduleInfo.name.c_str(), ioHandle, paIndex);
+    AUDIO_INFO_LOG("[reload-module] %{public}s, id:%{public}d, paIndex: %{public}u, srcPipe: %{public}s"
+        "targetPipe: %{public}s", moduleInfo.name.c_str(), ioHandle, paIndex, pipeInfo->name_.c_str(),
+        moduleInfo.pipeName.c_str());
 
     pipeInfo->id_ = ioHandle;
     pipeInfo->paIndex_ = paIndex;
@@ -334,6 +331,9 @@ int32_t AudioIOHandleMap::ReloadPortAndUpdateIOHandle(std::shared_ptr<AudioPipeI
     pipeInfo->pipeAction_ = PIPE_ACTION_DEFAULT;
     pipeInfo->softLinkFlag_ = softLinkFlag;
     pipeInfo->InitAudioStreamInfo();
+    if (moduleInfo.pipeName != "") {
+        pipeInfo->name_ = moduleInfo.pipeName;
+    }
 
     AddIOHandleInfo(moduleInfo.name, ioHandle);
     return SUCCESS;

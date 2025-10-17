@@ -145,6 +145,7 @@ struct AudioModuleInfo {
     std::list<AudioModuleInfo> ports;
     std::string extra;
     AudioPipeRole pipeRole;
+    std::string pipeName = "";
     /**
      * split stream, sent a few empty chunk when stream pause or stop
      */

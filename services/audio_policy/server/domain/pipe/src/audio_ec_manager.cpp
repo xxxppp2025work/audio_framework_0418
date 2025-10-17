@@ -259,6 +259,7 @@ void AudioEcManager::UpdateStreamCommonInfo(AudioModuleInfo &moduleInfo, PipeStr
             moduleInfo = usbSourceModuleInfo_;
             moduleInfo.sourceType = std::to_string(sourceType);
             moduleInfo.deviceType = std::to_string(static_cast<int32_t>(DEVICE_TYPE_USB_ARM_HEADSET));
+            moduleInfo.macAddress = inputDesc->macAddress_;
         } else {
             moduleInfo = primaryMicModuleInfo_;
             // current layout represents the number of channel. This will need to be modify in the future.
@@ -804,6 +805,24 @@ uint64_t AudioEcManager::GetOpenedNormalSourceSessionId()
     return sessionIdUsedToOpenSource_;
 }
 
+void AudioEcManager::UpdateTargetPipeName(AudioModuleInfo &moduleInfo)
+{
+    AudioAdapterType adapterType = PolicyAdapterInfo::GetAdapterType(moduleInfo.adapterName);
+    std::shared_ptr<PolicyAdapterInfo> info;
+    bool ret = audioConfigManager_.GetAdapterInfoByType(adapterType, info);
+    CHECK_AND_RETURN_LOG(ret && info != nullptr, "adapter info not exist");
+    for (auto &pipeInfo : info->pipeInfos) {
+        if (pipeInfo == nullptr) {
+            continue;
+        }
+        if (pipeInfo->paProp_.moduleName_ == moduleInfo.name) {
+            moduleInfo.pipeName = pipeInfo->name_;
+            AUDIO_INFO_LOG("moduleInfo.name: %{public}s, moduleInfo.pipeName: %{public}s",
+                moduleInfo.name.c_str(), moduleInfo.pipeName.c_str());
+        }
+    }
+}
+
 int32_t AudioEcManager::ReloadNormalSource(SessionInfo &sessionInfo,
     PipeStreamPropInfo &targetInfo, SourceType targetSource)
 {
@@ -816,6 +835,7 @@ int32_t AudioEcManager::ReloadNormalSource(SessionInfo &sessionInfo,
     UpdateStreamCommonInfo(moduleInfo, targetInfo, targetSource);
     UpdateStreamEcInfo(moduleInfo, targetSource);
     UpdateStreamMicRefInfo(moduleInfo, targetSource);
+    UpdateTargetPipeName(moduleInfo);
 
     AUDIO_INFO_LOG("rate: %{public}s, channels: %{public}s, bufferSize: %{public}s format: %{public}s, "
         "sourceType: %{public}s",
