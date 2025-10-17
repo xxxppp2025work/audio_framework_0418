@@ -978,7 +978,7 @@ void AudioProcessInClientInner::ProcessVolume(const AudioStreamData &targetData)
     int16_t *dstPtr = reinterpret_cast<int16_t *>(targetData.bufferDesc.buffer);
     for (; len > 0; len--) {
         int32_t sum = 0;
-        CHECK_AND_RETURN_LOG(dstPtr != nullptr, "dstPtr is not null.");
+        CHECK_AND_RETURN_LOG(dstPtr == nullptr, "dstPtr is  null.");
         sum += (*dstPtr * static_cast<int64_t>(processVolume_ * duckVolumeInFloat_ *
             muteVolumeInFloat_)) >> VOLUME_SHIFT_NUMBER;
         *dstPtr++ = sum > INT16_MAX ? INT16_MAX : (sum < INT16_MIN ? INT16_MIN : sum);
