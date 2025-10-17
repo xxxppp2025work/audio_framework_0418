@@ -1414,6 +1414,7 @@ int32_t CapturerInClientInner::HandleCapturerRead(size_t &readSize, size_t &user
             CHECK_AND_RETURN_RET_LOG(result.ret == OPERATION_SUCCESS, ERROR, "Dequeue failed %{public}d", result.ret);
             readSize += result.size;
         }
+        CHECK_AND_RETURN_LOG(clientBuffer_ != nullptr, "handlclientBuffer_ is not null.");
         uint64_t availableSizeInFrame = clientBuffer_->GetCurWriteFrame() - clientBuffer_->GetCurReadFrame();
         AUDIO_DEBUG_LOG("availableSizeInFrame %{public}" PRId64 "", availableSizeInFrame);
         if (availableSizeInFrame > 0) { // If OHAudioBuffer has data

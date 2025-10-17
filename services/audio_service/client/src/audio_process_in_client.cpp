@@ -978,6 +978,7 @@ void AudioProcessInClientInner::ProcessVolume(const AudioStreamData &targetData)
     int16_t *dstPtr = reinterpret_cast<int16_t *>(targetData.bufferDesc.buffer);
     for (; len > 0; len--) {
         int32_t sum = 0;
+        CHECK_AND_RETURN_LOG(dstPtr != nullptr, "dstPtr is not null.");
         sum += (*dstPtr * static_cast<int64_t>(processVolume_ * duckVolumeInFloat_ *
             muteVolumeInFloat_)) >> VOLUME_SHIFT_NUMBER;
         *dstPtr++ = sum > INT16_MAX ? INT16_MAX : (sum < INT16_MIN ? INT16_MIN : sum);
@@ -989,6 +990,7 @@ int32_t AudioProcessInClientInner::ProcessData(const BufferDesc &srcDesc, const 
     int32_t ret = 0;
     if (!needConvert_) {
         Trace traceNoConvert("APIC::NoFormatConvert:CopyData");
+        CHECK_AND_RETURN_LOG(audioBuffer_ != nullptr, "audioBuffer_ is not null.");
         AudioBufferHolder bufferHolder = audioBuffer_->GetBufferHolder();
         if (bufferHolder == AudioBufferHolder::AUDIO_SERVER_INDEPENDENT) {
             CopyWithVolume(srcDesc, dstDesc);
