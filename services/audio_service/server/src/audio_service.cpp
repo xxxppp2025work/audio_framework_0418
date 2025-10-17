@@ -2120,5 +2120,12 @@ int32_t AudioService::DisableDualStream(const uint32_t sessionId)
     AUDIO_ERR_LOG("%{public}u failed", sessionId);
     return ERR_OPERATION_FAILED;
 }
+
+void AudioService::SetNetworkId(uint32_t sessionId, const std::string &networkId)
+{
+    auto rendererInServer = GetRendererInServerBySessionId(sessionId);
+    CHECK_AND_RETURN_LOG(rendererInServer != nullptr, "renderer not found, sessionId: %{public}u", sessionId);
+    rendererInServer->SetNetworkId(networkId);
+}
 } // namespace AudioStandard
 } // namespace OHOS

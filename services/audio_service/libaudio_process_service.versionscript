@@ -89,6 +89,7 @@
     *SendInterruptEventToAudioService*;
     *GetPrivacyType*;
     *GetEndPointByType*;
+    *SetNetworkId*;
   local:
     *;
 };

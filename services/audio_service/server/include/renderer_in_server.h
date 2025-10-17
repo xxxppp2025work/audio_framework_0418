@@ -157,6 +157,7 @@ public:
     int32_t InitSoftLinkVolume(std::shared_ptr<HPAE::IHpaeSoftLink> softLinkPtr);
     void RemoveIdForInjector();
     int32_t SetTarget(RenderTarget target, int32_t &ret);
+    void SetNetworkId(const std::string &networkId);
 public:
     const AudioProcessConfig processConfig_;
 private:
@@ -304,6 +305,7 @@ private:
 
     uint32_t audioCheckFreq_ = 0;
     std::atomic<uint32_t> checkCount_ = 0;
+    std::string networkId_ = LOCAL_NETWORK_ID;
 };
 } // namespace AudioStandard
 } // namespace OHOS

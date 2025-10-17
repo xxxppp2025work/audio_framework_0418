@@ -162,6 +162,7 @@ public:
     void RemoveBackgroundCaptureMap(uint32_t sessionId);
     bool NeedRemoveBackgroundCaptureMap(uint32_t sessionId, CapturerState capturerState);
     int32_t GetPrivacyType(const uint32_t sessionId, AudioPrivacyType &privacyType);
+    void SetNetworkId(uint32_t sessionId, const std::string &networkId);
 private:
     AudioService();
     void DelayCallReleaseEndpoint(std::string endpointName);

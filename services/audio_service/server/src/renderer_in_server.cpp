@@ -1918,8 +1918,11 @@ int32_t RendererInServer::GetOffloadApproximatelyCacheTime(uint64_t &timestamp, 
 int32_t RendererInServer::OffloadSetVolumeInner()
 {
     struct VolumeValues volumes = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
-    float volume = AudioVolume::GetInstance()->GetVolume(streamIndex_, processConfig_.streamType, "offload", &volumes);
-    AUDIO_INFO_LOG("sessionID %{public}u volume: %{public}f", streamIndex_, volume);
+    std::string volumeDeviceClass = networkId_ == LOCAL_NETWORK_ID ? "offload" : "remote";
+    float volume = AudioVolume::GetInstance()->GetVolume(streamIndex_, processConfig_.streamType, volumeDeviceClass,
+        &volumes);
+    AUDIO_INFO_LOG("sessionID %{public}u deviceClass: %{public}s, volume: %{public}f", streamIndex_,
+        volumeDeviceClass.c_str(), volume);
     if (!IsVolumeSame(volumes.volumeHistory, volume, AUDIO_VOLOMUE_EPSILON)) {
         AudioVolume::GetInstance()->SetHistoryVolume(streamIndex_, volume);
         AudioVolume::GetInstance()->Monitor(streamIndex_, true);
@@ -2601,6 +2604,12 @@ int32_t RendererInServer::SetTarget(RenderTarget target, int32_t &ret)
     }
     ret = ERR_ILLEGAL_STATE;
     return ret;
+}
+
+void RendererInServer::SetNetworkId(const std::string &networkId)
+{
+    AUDIO_INFO_LOG("sessionId: %{public}u, networkId: %{public}s", streamIndex_, networkId.c_str());
+    networkId_ = networkId;
 }
 } // namespace AudioStandard
 } // namespace OHOS
