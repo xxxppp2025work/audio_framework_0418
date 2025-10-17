@@ -42,7 +42,7 @@ AudioOutputNode::AudioOutputNode(AudioFormat format) : AudioNode(AudioNodeType::
 {
     SetOutDataFormat(format.audioChannelInfo.numChannels,
         format.audioChannelInfo.channelLayout, format.format, format.rate);
-        tmpInput_ = { std::vector<float>(), std::vector<float>() };
+    tmpInput_ = { std::vector<float>(), std::vector<float>() };
     AUDIO_INFO_LOG("AudioOutputNode create nodeId is %{public}u.", GetAudioNodeId());
 }
 
@@ -148,7 +148,7 @@ int32_t AudioOutputNode::DoProcess_11025()
         for (int inputIndex = 0; inputIndex < preNodeOutputNum_; inputIndex++) {
             uint32_t size = inputs[inputIndex]->GetFrameLen();
             float *data = inputs[inputIndex]->GetPcmDataBuffer();
-            CHECK_AND_RETURN_RET_LOG(data != nullptr, ERROR, "Get inputdata fail, data is null.");
+            CHECK_AND_RETURN_RET_LOG(data != nullptr, ERROR, "Get pcmdatabuffer fail, data is null.");
             tmpInput_[inputIndex].resize(size * frameCount_, 0.0f);
             std::copy(data, data + size, tmpInput_[inputIndex].begin() + indexes * size);
             inputsPcmbuffer_.emplace_back(inputs[inputIndex]);
