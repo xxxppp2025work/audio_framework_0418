@@ -766,6 +766,7 @@ bool AudioProcessInClientInner::Init(const AudioProcessConfig &config, std::weak
     CHECK_AND_RETURN_RET_LOG(ret != false, false, "Init LinearPosTimeModel failed.");
     uint64_t handlePos = 0;
     int64_t handleTime = 0;
+    CHECK_AND_RETURN_LOG(audioBuffer_ != nullptr, "audioBuffer_ is not null.");
     audioBuffer_->GetHandleInfo(handlePos, handleTime);
     handleTimeModel_.ResetFrameStamp(handlePos, handleTime);
 
