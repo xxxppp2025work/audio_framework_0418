@@ -229,6 +229,9 @@ public:
     uint32_t GetConfigStreamPropsSize(const std::string adapterName, const std::string &pipeName) const;
     uint32_t GetDynamicStreamPropsSize(const std::string adapterName, const std::string &pipeName) const;
 
+    void RegisterAdapter(std::shared_ptr<PolicyAdapterInfo> adapterInfoPtr);
+    void UnregisterAdapter(AudioAdapterType type);
+
     std::weak_ptr<AdapterPipeInfo> pipeInfo_;
     std::list<std::string> supportDevices_ {};
 
@@ -246,6 +249,7 @@ private:
         std::unordered_map<std::string, std::shared_ptr<AdapterDeviceInfo>> &tmpDeviceInfoMap_);
 
     std::string version_ = STR_INITED;
+    std::mutex statusMutex_;
 };
 
 struct AudioSourceStrategyType {

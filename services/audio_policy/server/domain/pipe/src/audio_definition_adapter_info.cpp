@@ -230,6 +230,27 @@ uint32_t AudioPolicyConfigData::GetDynamicStreamPropsSize(const std::string adap
     return pipeInfo->dynamicStreamPropInfos_.size();
 }
 
+void AudioPolicyConfigData::RegisterAdapter(std::shared_ptr<PolicyAdapterInfo> adapterInfoPtr)
+{
+    std::lock_guard<std::mutex> lock(statusMutex_);
+    adapterInfoMap.insert({adapterInfoPtr->GetTypeEnum(), adapterInfoPtr});
+    Reorganize();
+}
+
+void AudioPolicyConfigData::UnregisterAdapter(AudioAdapterType adapterType)
+{
+    std::lock_guard<std::mutex> lock(statusMutex_);
+    if (adapterInfoMap.find(adapterType) != adapterInfoMap.end()) {
+        std::shared_ptr<PolicyAdapterInfo> adapterInfo = adapterInfoMap[adapterType];
+        for (auto &deviceInfo : adapterInfo->deviceInfos) {
+            std::pair<DeviceType, DeviceRole> deviceMapKey = std::make_pair(deviceInfo->type_, deviceInfo->role_);
+            deviceInfoMap.erase(deviceMapKey);
+        }
+        adapterInfoMap.erase(adapterType);
+        Reorganize();
+    }
+}
+
 PolicyAdapterInfo::PolicyAdapterInfo()
 {
     AUDIO_INFO_LOG("in");
