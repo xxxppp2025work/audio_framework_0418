@@ -76,6 +76,15 @@ static FormatConversionInfo g_info[] = {
     {"in_176400_2_f32le.wav", "out10.pcm", "compare_88200_1_u8.pcm",
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_176400},
         {{CH_LAYOUT_MONO, 1}, SAMPLE_U8, SAMPLE_RATE_88200}},
+    {"in_48000_2_f32le.wav", "out11.pcm", "compare_11025_1_s16.pcm",
+        {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_48000},
+        {{CH_LAYOUT_MONO, 1}, SAMPLE_S16LE, SAMPLE_RATE_11025}},
+    {"in_176400_2_f32le.wav", "out12.pcm", "compare_11025_1_u8.pcm",
+        {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_176400},
+        {{CH_LAYOUT_MONO, 1}, SAMPLE_U8, SAMPLE_RATE_11025}},
+    {"in_96000_2_f32le.wav", "out13.pcm", "compare_11025_1_s24.pcm",
+        {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_96000},
+        {{CH_LAYOUT_MONO, 1}, SAMPLE_S24LE, SAMPLE_RATE_11025}},
 };
 
 const uint32_t AUDIO_DATA_SIZE = 1024;
@@ -103,12 +112,18 @@ static void OutputFormatConvert(
         return;
     }
 
+    size_t frameDuration = 20;
+
+    if (outputFormat.rate == 11025) {
+        frameDuration = 40;
+    }
+
     outputNode.SetInDataFormat(inputFormat.audioChannelInfo.numChannels,
         inputFormat.audioChannelInfo.channelLayout, inputFormat.format, inputFormat.rate);
     size_t inputLen = (inputFormat.rate * inputFormat.audioChannelInfo.numChannels *
-        AudioSuiteUtil::GetSampleSize(inputFormat.format) * 20) / 1000;
+        AudioSuiteUtil::GetSampleSize(inputFormat.format) * frameDuration) / 1000;
     size_t outputLen = (outputFormat.rate * outputFormat.audioChannelInfo.numChannels *
-        AudioSuiteUtil::GetSampleSize(outputFormat.format) * 20) / 1000;
+        AudioSuiteUtil::GetSampleSize(outputFormat.format) * frameDuration) / 1000;
     std::vector<uint8_t> inputData;
     std::vector<uint8_t> outputData;
 

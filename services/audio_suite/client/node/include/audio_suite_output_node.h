@@ -42,6 +42,7 @@ public:
     int32_t DoProcess(uint8_t *audioData, int32_t frameSize, int32_t *writeDataSize, bool *finished);
     int32_t DoProcess(uint8_t **audioDataArray, int32_t arraySize,
         int32_t requestFrameSize, int32_t *responseSize, bool *finishedFlag);
+    int32_t DoProcess_11025();
 
 private:
     int32_t DoProcessParamCheck(uint8_t **audioDataArray, int32_t arraySize,
@@ -77,6 +78,11 @@ private:
     DataFormat outFormat_;
     std::vector<float> rateOutput_;
     std::vector<float> channelOutput_;
+
+    std::vector<std::vector<float>> tmpInput_;
+    std::vector<AudioSuitePcmBuffer *> inputsPcmbuffer_;
+    uint32_t inputFrameDataLen_;
+    uint32_t frameCount_;
 };
 
 }  // namespace AudioSuite
