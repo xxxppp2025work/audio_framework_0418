@@ -81,7 +81,7 @@ static FormatConversionInfo g_info[] = {
 };
 
 static FormatConversionInfo g_inputInfo[] = {
-	{"in_8000_1_u8.wav", "inout1.pcm", "compare_44100_2_s16le_3.pcm",
+	{"in_8000_1_u8.wav", "inout1.pcm", "compare_44100_2_s16le_3.pcm",\
         {{CH_LAYOUT_MONO, 1}, SAMPLE_U8, SAMPLE_RATE_8000},
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S16LE, SAMPLE_RATE_44100}},
 	{"in_48000_2_s16le.wav", "inout2.pcm", "compare_48000_2_s24le.pcm",
@@ -120,7 +120,7 @@ static FormatConversionInfo g_inputInfo[] = {
 	{"in_44100_2_u8.wav", "inout14.pcm", "compare_48000_1_s24le.pcm",
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_U8, SAMPLE_RATE_44100},
         {{CH_LAYOUT_MONO, 1}, SAMPLE_S24LE, SAMPLE_RATE_48000}},
-	{"in_16000_2_s24le.wav", "inout15.pcm", "compare_96000_2_s16le.pcm",
+	{"in_16000_2_s24le.wav", "inout15.pcm", "compare_96000_2_s16le.pcm",\
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S24LE, SAMPLE_RATE_16000},
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S16LE, SAMPLE_RATE_96000}},
 	{"in_96000_1_s16le.wav", "inout16.pcm", "compare_16000_1_f32le.pcm",
