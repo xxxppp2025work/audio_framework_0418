@@ -77,6 +77,8 @@ HWTEST_F(HpaePolicyManagerTest, TestForHpaePolicyManager_001, TestSize.Level0)
 
     ret = HpaePolicyManager::GetInstance().SetStreamVolumeInfo(SESSION_ID, 1.f);
     EXPECT_EQ(ret, 0);
+
+    HpaePolicyManager::GetInstance().UpdateSpatialEffectMode(SpatialAudioEffectMode::AUDIO_VIVID);
 }
 
 HWTEST_F(HpaePolicyManagerTest, TestForHpaePolicyManager_002, TestSize.Level0)

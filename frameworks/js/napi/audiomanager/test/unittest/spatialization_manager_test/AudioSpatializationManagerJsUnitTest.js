@@ -975,4 +975,392 @@ describe("AudioSpatializationManagerJsTest", function () {
       return;
     }
   });
+
+  /*
+   * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_001
+   * @tc.desc:setSourceSyncEnabled enable success - promise
+   * @tc.type: FUNC
+   * @tc.require: I7V04L
+   */
+  it("SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_001", 0, async function (done) {
+    try {
+      await audioSpatializationManager.setSourceSyncEnabled(true);
+      console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_001 SUCCESS.`);
+      expect(true).assertTrue();
+      done();
+    } catch (err) {
+      console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_001 ERROR: ${err.message}`);
+      expect().assertFail();
+      done();
+    }
+  })
+
+  /*
+   * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_002
+   * @tc.desc:setSourceSyncEnabled disable success - promise
+   * @tc.type: FUNC
+   * @tc.require: I7V04L
+   */
+  it("SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_002", 0, async function (done) {
+    try {
+      await audioSpatializationManager.setSourceSyncEnabled(false);
+      console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_002 SUCCESS.`);
+      expect(true).assertTrue();
+      done();
+    } catch (err) {
+      console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_002 ERROR: ${err.message}`);
+      expect().assertFail();
+      done();
+    }
+  })
+
+  /*
+   * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_003
+   * @tc.desc:setSourceSyncEnabled no parameter - promise
+   * @tc.type: FUNC
+   * @tc.require: I7V04L
+   */
+  it("SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_003", 0, async function (done) {
+    try {
+      await audioSpatializationManager.setSourceSyncEnabled();
+      console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_003 parameter check ERROR.`);
+      expect().assertFail();
+      done();
+    } catch (err) {
+      if (err.code != ERROR_INPUT_INVALID) {
+        console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_003 ERROR: ${err.message}`);
+        expect().assertFail();
+        done();
+      }
+      console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_003 check no parameter PASS`);
+      expect(true).assertTrue();
+      done();
+    }
+  })
+
+  /*
+   * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_004
+   * @tc.desc:setSourceSyncEnabled check number parameter - promise
+   * @tc.type: FUNC
+   * @tc.require: I7V04L
+   */
+  it("SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_004", 0, async function (done) {
+    try {
+      await audioSpatializationManager.setSourceSyncEnabled(numberParameter);
+      console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_004 parameter check ERROR.`);
+      expect().assertFail();
+      done();
+    } catch (err) {
+      if (err.code != ERROR_INPUT_INVALID) {
+        console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_004 ERROR: ${err.message}`);
+        expect().assertFail();
+        done();
+      }
+      console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_004 check number parameter PASS`);
+      expect(true).assertTrue();
+      done();
+    }
+  })
+
+  /*
+   * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_001
+   * @tc.desc:setSourceSyncEnabled enable success - callback
+   * @tc.type: FUNC
+   * @tc.require: I7V04L
+   */
+  it("SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_001", 0, async function (done) {
+    audioSpatializationManager.setSourceSyncEnabled(true, (err) => {
+      if (err) {
+        console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_001 ERROR: ${JSON.stringify(err)}`);
+        expect(false).assertTrue();
+        done();
+        return;
+      }
+      console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_001 SUCCESS`);
+      done();
+    })
+  })
+
+  /*
+   * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_002
+   * @tc.desc:setSourceSyncEnabled disable success - callback
+   * @tc.type: FUNC
+   * @tc.require: I7V04L
+   */
+  it("SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_002", 0, async function (done) {
+    audioSpatializationManager.setSourceSyncEnabled(false, (err) => {
+      if (err) {
+        console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_002 ERROR: ${JSON.stringify(err)}`);
+        expect(false).assertTrue();
+        done();
+        return;
+      }
+      console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_002 SUCCESS`);
+      done();
+    })
+  })
+
+  /*
+   * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_003
+   * @tc.desc:setSourceSyncEnabled no parameter - callback
+   * @tc.type: FUNC
+   * @tc.require: I7V04L
+   */
+  it("SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_003", 0, async function (done) {
+    try {
+      audioSpatializationManager.setSourceSyncEnabled((err) => {
+        console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_003 check no parameter ERROR`);
+        expect().assertFail();
+        done();
+      })
+    } catch (err) {
+      console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_003 check no parameter PASS, \
+        errorcode ${err.code}`);
+      expect(err.code).assertEqual(ERROR_INPUT_INVALID);
+      done();
+    }
+  })
+
+  /*
+   * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_004
+   * @tc.desc:setSourceSyncEnabled check number parameter - callback
+   * @tc.type: FUNC
+   * @tc.require: I7V04L
+   */
+  it("SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_004", 0, async function (done) {
+    try {
+      audioSpatializationManager.setSourceSyncEnabled(numberParameter, (err) => {
+        console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_004 check number parameter ERROR`);
+        expect().assertFail();
+        done();
+      })
+    } catch (err) {
+      console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_004 check number parameter PASS, \
+        errorcode ${err.code}`);
+      expect(err.code).assertEqual(ERROR_INPUT_INVALID);
+      done();
+    }
+  })
+
+  /*
+   * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_IS_SOURCE_SYNC_ENABLED_001
+   * @tc.desc:isSourceSyncEnabled success
+   * @tc.type: FUNC
+   * @tc.require: I7V04L
+   */
+  it("SUB_AUDIO_SPATIALIZATION_MANAGER_IS_SOURCE_SYNC_ENABLED_001", 0, async function (done) {
+    try {
+      let isEnabled = audioSpatializationManager.isSourceSyncEnabled();
+      console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_IS_SOURCE_SYNC_ENABLED_001 SUCCESS: ${isEnabled}.`);
+      expect(true).assertTrue();
+      done();
+    } catch (err) {
+      console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_IS_SOURCE_SYNC_ENABLED_001 ERROR: ${err}`);
+      expect(false).assertTrue();
+      done();
+    }
+  })
+
+  /*
+   * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_GET_EFFECT_MODE_001
+   * @tc.desc:isSourceSyncEnabled success
+   * @tc.type: FUNC
+   * @tc.require: I7V04L
+   */
+  it("SUB_AUDIO_SPATIALIZATION_MANAGER_GET_EFFECT_MODE_001", 0, async function (done) {
+    try {
+      let effectMode = audioSpatializationManager.getEffectMode();
+      console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_GET_EFFECT_MODE_001 SUCCESS: ${effectMode}.`);
+      expect(true).assertTrue();
+      done();
+    } catch (err) {
+      console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_GET_EFFECT_MODE_001 ERROR: ${err}`);
+      expect(false).assertTrue();
+      done();
+    }
+  })
+
+  /*
+   * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_ON_SOURCE_SYNC_ENABLED_CHANGE_001
+   * @tc.desc:on(sourceSyncEnabled) success
+   * @tc.type: FUNC
+   * @tc.require: I7V04L
+   */
+  it("SUB_AUDIO_SPATIALIZATION_MANAGER_ON_SOURCE_SYNC_ENABLED_CHANGE_001", 0, async function (done) {
+    try {
+      audioSpatializationManager.on("sourceSyncEnabled", (data) => {
+      });
+      console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_ON_SOURCE_SYNC_ENABLED_CHANGE_001 SUCCESS.`);
+      expect(true).assertTrue();
+      done();
+    } catch (err) {
+      console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_ON_SOURCE_SYNC_ENABLED_CHANGE_001 ERROR: ${err.message}`);
+      expect().assertFail();
+      done();
+    }
+  })
+
+  /*
+   * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_ON_SOURCE_SYNC_ENABLED_CHANGE_002
+   * @tc.desc:on(sourceSyncEnabled) check number parameter
+   * @tc.type: FUNC
+   * @tc.require: I7V04L
+   */
+  it("SUB_AUDIO_SPATIALIZATION_MANAGER_ON_SOURCE_SYNC_ENABLED_CHANGE_002", 0, async function (done) {
+    try {
+      audioSpatializationManager.on("sourceSyncEnabled", numberParameter, (data) => {
+      });
+      console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_ON_SOURCE_SYNC_ENABLED_CHANGE_002 number parameter failed.`);
+      expect().assertFail();
+      done();
+    } catch (err) {
+      if (err.code != ERROR_INPUT_INVALID) {
+        console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_ON_SOURCE_SYNC_ENABLED_CHANGE_002 check number parameter \
+          ERROR: ${err.message}`);
+        expect().assertFail();
+        done();
+      }
+      console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_ON_SOURCE_SYNC_ENABLED_CHANGE_002 PASS: ${err.message}`);
+      expect(true).assertTrue();
+      done();
+    }
+  })
+
+  /*
+   * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_OFF_SOURCE_SYNC_ENABLED_CHANGE_001
+   * @tc.desc:off(sourceSyncEnabledChange) success
+   * @tc.type: FUNC
+   * @tc.require: I7V04L
+   */
+  it("SUB_AUDIO_SPATIALIZATION_MANAGER_OFF_SOURCE_SYNC_ENABLED_CHANGE_001", 0, async function (done) {
+    try {
+      audioSpatializationManager.off("sourceSyncEnabledChange", (data) => {
+      });
+      console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_OFF_SOURCE_SYNC_ENABLED_CHANGE_001 SUCCESS.`);
+      expect(true).assertTrue();
+      done();
+    } catch (err) {
+      console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_OFF_SOURCE_SYNC_ENABLED_CHANGE_001 ERROR: ${err.message}`);
+      expect().assertFail();
+      done();
+    }
+  })
+
+  /*
+   * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_OFF_SOURCE_SYNC_ENABLED_CHANGE_002
+   * @tc.desc:off(sourceSyncEnabledChange) check number parameter
+   * @tc.type: FUNC
+   * @tc.require: I7V04L
+   */
+  it("SUB_AUDIO_SPATIALIZATION_MANAGER_OFF_SOURCE_SYNC_ENABLED_CHANGE_002", 0, async function (done) {
+    try {
+      audioSpatializationManager.off("sourceSyncEnabledChange", numberParameter, (data) => {
+      });
+      console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_OFF_SOURCE_SYNC_ENABLED_CHANGE_002 number parameter failed.`);
+      expect().assertFail();
+      done();
+    } catch (err) {
+      if (err.code != ERROR_INPUT_INVALID) {
+        console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_OFF_SOURCE_SYNC_ENABLED_CHANGE_002 check number parameter \
+          ERROR: ${err.message}`);
+        expect().assertFail();
+        done();
+      }
+      console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_OFF_SOURCE_SYNC_ENABLED_CHANGE_002 PASS: ${err.message}`);
+      expect(true).assertTrue();
+      done();
+    }
+  })
+
+  /*
+   * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_ON_EFFECT_MODE_CHANGE_001
+   * @tc.desc:on(effectModeChange) success
+   * @tc.type: FUNC
+   * @tc.require: I7V04L
+   */
+  it("SUB_AUDIO_SPATIALIZATION_MANAGER_ON_EFFECT_MODE_CHANGE_001", 0, async function (done) {
+    try {
+      audioSpatializationManager.on("effectModeChange", (data) => {
+      });
+      console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_ON_EFFECT_MODE_CHANGE_001 SUCCESS.`);
+      expect(true).assertTrue();
+      done();
+    } catch (err) {
+      console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_ON_EFFECT_MODE_CHANGE_001 ERROR: ${err.message}`);
+      expect().assertFail();
+      done();
+    }
+  })
+
+  /*
+   * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_ON_EFFECT_MODE_CHANGE_002
+   * @tc.desc:on(effectModeChange) check number parameter
+   * @tc.type: FUNC
+   * @tc.require: I7V04L
+   */
+  it("SUB_AUDIO_SPATIALIZATION_MANAGER_ON_EFFECT_MODE_CHANGE_002", 0, async function (done) {
+    try {
+      audioSpatializationManager.on("effectModeChange", numberParameter, (data) => {
+      });
+      console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_ON_EFFECT_MODE_CHANGE_002 number parameter failed.`);
+      expect().assertFail();
+      done();
+    } catch (err) {
+      if (err.code != ERROR_INPUT_INVALID) {
+        console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_ON_EFFECT_MODE_CHANGE_002 check number parameter \
+          ERROR: ${err.message}`);
+        expect().assertFail();
+        done();
+      }
+      console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_ON_EFFECT_MODE_CHANGE_002 PASS: ${err.message}`);
+      expect(true).assertTrue();
+      done();
+    }
+  })
+
+  /*
+   * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_OFF_EFFECT_MODE_CHANGE_001
+   * @tc.desc:off(effectModeChange) success
+   * @tc.type: FUNC
+   * @tc.require: I7V04L
+   */
+  it("SUB_AUDIO_SPATIALIZATION_MANAGER_OFF_EFFECT_MODE_CHANGE_001", 0, async function (done) {
+    try {
+      audioSpatializationManager.off("effectModeChange", (data) => {
+      });
+      console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_OFF_EFFECT_MODE_CHANGE_001 SUCCESS.`);
+      expect(true).assertTrue();
+      done();
+    } catch (err) {
+      console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_OFF_EFFECT_MODE_CHANGE_001 ERROR: ${err.message}`);
+      expect().assertFail();
+      done();
+    }
+  })
+
+  /*
+   * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_OFF_EFFECT_MODE_CHANGE_002
+   * @tc.desc:off(effectModeChange) check number parameter
+   * @tc.type: FUNC
+   * @tc.require: I7V04L
+   */
+  it("SUB_AUDIO_SPATIALIZATION_MANAGER_OFF_EFFECT_MODE_CHANGE_002", 0, async function (done) {
+    try {
+      audioSpatializationManager.off("effectModeChange", numberParameter, (data) => {
+      });
+      console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_OFF_EFFECT_MODE_CHANGE_002 number parameter failed.`);
+      expect().assertFail();
+      done();
+    } catch (err) {
+      if (err.code != ERROR_INPUT_INVALID) {
+        console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_OFF_EFFECT_MODE_CHANGE_002 check number parameter \
+          ERROR: ${err.message}`);
+        expect().assertFail();
+        done();
+      }
+      console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_OFF_EFFECT_MODE_CHANGE_002 PASS: ${err.message}`);
+      expect(true).assertTrue();
+      done();
+    }
+  })
 })

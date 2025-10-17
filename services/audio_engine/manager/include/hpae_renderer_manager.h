@@ -172,7 +172,7 @@ private:
     
     bool isSpatializationEnabled_ = false;
     bool isSourceSyncEnabled_ = false;
-    SpatialAudioEffectMode effectMode = SpatialAudioEffectMode::AUDIO_STERO;
+    SpatialAudioEffectMode effectMode = SpatialAudioEffectMode::AUDIO_STEREO;
 };
 }  // namespace HPAE
 }  // namespace AudioStandard

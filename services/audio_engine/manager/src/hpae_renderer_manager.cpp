@@ -1530,9 +1530,9 @@ bool HpaeRendererManager::QueryOneStreamUnderrun()
 
 void HpaeRendererManager::UpdateSpatialEffectMode()
 {
-    SpatialAudioEffectMode effectMode = SpatialAudioEffectMode::AUDIO_STERO;
+    SpatialAudioEffectMode effectMode = SpatialAudioEffectMode::AUDIO_STEREO;
     if (!isSpatializationEnabled_) {
-        effectMode = SpatialAudioEffectMode::AUDIO_STERO;
+        effectMode = SpatialAudioEffectMode::AUDIO_STEREO;
         TriggerCallback(UPDATE_EFFECT_MODE, effectMode);
         return;
     }

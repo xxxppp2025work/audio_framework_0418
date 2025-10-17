@@ -3987,5 +3987,32 @@ HWTEST(AudioEffectChainManagerUnitTest, IsChannelLayoutSupportedForDspEffect_001
     bool ret = AudioEffectChainManager::GetInstance()->IsChannelLayoutSupportedForDspEffect(CH_LAYOUT_6POINT0_FRONT);
     EXPECT_EQ(ret, false);
 }
+
+/**
+* @tc.name   : Test UpdateSpatialEffectMode API
+* @tc.number : UpdateSpatialEffectMode_001
+* @tc.desc   : Test UpdateSpatialEffectMode interface.
+*/
+HWTEST(AudioEffectChainManagerUnitTest, UpdateSpatialEffectMode_001, TestSize.Level1)
+{
+    AudioEffectChainManager::GetInstance()->InitAudioEffectChainManager(DEFAULT_EFFECT_CHAINS,
+        DEFAULT_EFFECT_CHAIN_MANAGER_PARAM, DEFAULT_EFFECT_LIBRARY_LIST);
+    const char *sceneType = "SCENE_MUSIC";
+    std::string sceneTypeAndDeviceKey = "SCENE_MUSIC_&_DEVICE_TYPE_SPEAKER";
+    std::shared_ptr<AudioEffectChain> audioEffectChain =
+        AudioEffectChainManager::GetInstance()->CreateAudioEffectChain(sceneType, true);
+    AudioEffectChainManager::GetInstance()->sceneTypeToEffectChainMap_[sceneTypeAndDeviceKey] = audioEffectChain;
+    int32_t result = AudioEffectChainManager::GetInstance()->InitAudioEffectChainDynamic(sceneType);
+    EXPECT_EQ(SUCCESS, result);
+    AudioEffectChainManager::GetInstance()->btOffloadSupported_ = true;
+    AudioEffectChainManager::GetInstance()->deviceType_ = DEVICE_TYPE_SPEAKER;
+    AudioEffectChainManager::GetInstance()->UpdateSpatialEffectMode(SpatialAudioEffectMode::AUDIO_STEREO);
+
+    AudioEffectChainManager::GetInstance()->UpdateSpatialEffectMode(SpatialAudioEffectMode::AUDIO_VIVID);
+
+    AudioEffectChainManager::GetInstance()->deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
+    AudioEffectChainManager::GetInstance()->btOffloadSupported_ = false;
+    AudioEffectChainManager::GetInstance()->UpdateSpatialEffectMode(SpatialAudioEffectMode::AUDIO_VIVID);
+}
 } // namespace AudioStandard
 } // namespace OHOS

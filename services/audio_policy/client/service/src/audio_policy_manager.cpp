@@ -1890,21 +1890,6 @@ int32_t AudioPolicyManager::SetSpatializationEnabled(
     return gsp->SetSpatializationEnabled(selectedAudioDevice, enable);
 }
 
-int32_t AudioPolicyManager::SetHeadTrackingEnabled(const bool enable)
-{
-    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
-    return gsp->SetHeadTrackingEnabled(enable);
-}
-
-int32_t AudioPolicyManager::SetHeadTrackingEnabled(
-    const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool enable)
-{
-    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
-    return gsp->SetHeadTrackingEnabled(selectedAudioDevice, enable);
-}
-
 int32_t AudioPolicyManager::SetSourceSyncEnabled(const bool enable)
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
@@ -1941,12 +1926,12 @@ bool AudioPolicyManager::IsSourceSyncEnabled(const std::string address)
 SpatialAudioEffectMode AudioPolicyManager::GetEffectMode()
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, SpatialAudioEffectMode::AUDIO_STERO,
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, SpatialAudioEffectMode::AUDIO_STEREO,
         "audio policy manager proxy is NULL.");
-    int32_t ret = SpatialAudioEffectMode::AUDIO_STERO;
+    int32_t ret = SpatialAudioEffectMode::AUDIO_STEREO;
     gsp->GetEffectMode(ret);
     return ret == SpatialAudioEffectMode::AUDIO_VIVID ?
-        SpatialAudioEffectMode::AUDIO_VIVID : SpatialAudioEffectMode::AUDIO_STERO;
+        SpatialAudioEffectMode::AUDIO_VIVID : SpatialAudioEffectMode::AUDIO_STEREO;
 }
 
 bool AudioPolicyManager::IsHeadTrackingEnabled()
@@ -1965,6 +1950,21 @@ bool AudioPolicyManager::IsHeadTrackingEnabled(const std::string address)
     bool ret = false;
     gsp->IsHeadTrackingEnabled(address, ret);
     return ret;
+}
+
+int32_t AudioPolicyManager::SetHeadTrackingEnabled(const bool enable)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+    return gsp->SetHeadTrackingEnabled(enable);
+}
+
+int32_t AudioPolicyManager::SetHeadTrackingEnabled(
+    const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool enable)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+    return gsp->SetHeadTrackingEnabled(selectedAudioDevice, enable);
 }
 
 int32_t AudioPolicyManager::RegisterSpatializationEnabledEventListener(

@@ -1681,5 +1681,44 @@ HWTEST(AudioPolicyClientStubImplTest, AudioPolicyClientStubImpl_082, TestSize.Le
     streamVolumeEvent.streamUsage = STREAM_USAGE_INVALID;
     EXPECT_EQ(audioPolicyClient->OnStreamVolumeChange(streamVolumeEvent), SUCCESS);
 }
+
+
+/**
+* @tc.name  : Test AudioPolicyClientStubImpl.
+* @tc.number: AudioPolicyClientStubImpl_084
+* @tc.desc  : Test onSourceSyncEnabledChange/onSourceSyncEnabledChangeForAnyDevice.
+*/
+HWTEST(AudioPolicyClientStubImplTest, AudioPolicyClientStubImpl_084, TestSize.Level1)
+{
+    auto audioPolicyClient = std::make_shared<AudioPolicyClientStubImpl>();
+    auto cb = std::make_shared<ConcreteAudioSourceSyncEnabledChangeCallback>();
+    int32_t result = audioPolicyClient->AddSourceSyncEnabledChangeCallback(cb);
+    EXPECT_EQ(result, SUCCESS);
+
+    bool enabled = true;
+    audioPolicyClient->OnSourceSyncEnabledChange(enabled);
+    EXPECT_NE(audioPolicyClient, nullptr);
+
+    std::shared_ptr<AudioDeviceDescriptor> deviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
+    audioPolicyClient->OnSourceSyncEnabledChangeForAnyDevice(deviceDescriptor, enabled);
+    EXPECT_NE(audioPolicyClient, nullptr);
+}
+
+/**
+* @tc.name  : Test AudioPolicyClientStubImpl.
+* @tc.number: AudioPolicyClientStubImpl_085
+* @tc.desc  : Test onSpatialAudioEffectModeChange.
+*/
+HWTEST(AudioPolicyClientStubImplTest, AudioPolicyClientStubImpl_085, TestSize.Level1)
+{
+    auto audioPolicyClient = std::make_shared<AudioPolicyClientStubImpl>();
+    auto cb = std::make_shared<ConcreteSpatialAudioEffectModeChangeCallback>();
+    int32_t result = audioPolicyClient->AddSpatialAudioEffectModeChangeCallback(cb);
+    EXPECT_EQ(result, SUCCESS);
+
+    int32_t mode = SpatialAudioEffectMode::AUDIO_VIVID;
+    audioPolicyClient->OnSourceSyncEnabledChange(mode);
+    EXPECT_NE(audioPolicyClient, nullptr);
+}
 } // namespace AudioStandard
 } // namespace OHOS

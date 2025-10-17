@@ -1941,4 +1941,28 @@ HWTEST_F(HpaeManagerUnitTest, InjectorUpdataAudioPortInfoAndReloadTest, TestSize
     hpaeManager_->CloseAudioPort(injectorPortId);
     WaitForMsgProcessing(hpaeManager_);
 }
+
+HWTEST_F(HpaeManagerUnitTest, GetEffectModeTest001, TestSize.Level1)
+{
+    EXPECT_NE(hpaeManager_, nullptr);
+    hpaeManager_->effectMode_ = SpatialAudioEffectMode::AUDIO_VIVID;
+    int32_t mode = SpatialAudioEffectMode::AUDIO_STEREO;
+    hpaeManager_->GetEffectMode(mode);
+    EXPECT_EQ(mode, static_cast<int32_t>(hpaeManager_->effectMode_));
+}
+
+HWTEST_F(HpaeManagerUnitTest, EffectModeChangeTest001, TestSize.Level1)
+{
+    EXPECT_NE(hpaeManager_, nullptr);
+    hpaeManager_->Init();
+    EXPECT_EQ(hpaeManager_->IsInit(), true);
+    sleep(1);
+    hpaeManager_->effectMode_ = SpatialAudioEffectMode::AUDIO_VIVID;
+
+    hpaeManager_->HandleSpatialEffectModeChange(SpatialAudioEffectMode::AUDIO_VIVID);
+
+    hpaeManager_->HandleSpatialEffectModeChange(SpatialAudioEffectMode::AUDIO_STEREO);
+    WaitForMsgProcessing(hpaeManager_);
+    EXPECT_EQ(hpaeManager_->effectMode_, SpatialAudioEffectMode::AUDIO_STEREO);
+}
 }  // namespace

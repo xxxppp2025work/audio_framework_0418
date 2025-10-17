@@ -599,6 +599,7 @@ HWTEST_F(HpaeInnerCapturerManagerUnitTest, Other_001, TestSize.Level1)
     EXPECT_EQ(hpaeInnerCapturerManager_->GetPrivacyType(playStreamInfo.sessionId, testVariable), SUCCESS);
     EXPECT_EQ(hpaeInnerCapturerManager_->GetWritableSize(playStreamInfo.sessionId), SUCCESS);
     EXPECT_EQ(hpaeInnerCapturerManager_->UpdateSpatializationState(playStreamInfo.sessionId, true, true), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->UpdateSpatializationState(true, true), SUCCESS);
     EXPECT_EQ(hpaeInnerCapturerManager_->UpdateMaxLength(playStreamInfo.sessionId, testVariable), SUCCESS);
 }
 

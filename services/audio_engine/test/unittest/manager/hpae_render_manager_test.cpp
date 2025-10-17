@@ -1938,4 +1938,48 @@ HWTEST_F(HpaeRendererManagerTest, QueryOneStreamUnderrun_002, TestSize.Level1)
     EXPECT_FALSE(hpaeRendererManager_->QueryOneStreamUnderrun());
     EXPECT_EQ(hpaeRendererManager_->lastOnUnderrunTime_, 1);
 }
+
+
+/**
+ * @tc.name: UpdateSpatializationState
+ * @tc.type: FUNC
+ * @tc.number: UpdateSpatializationState_001
+ * @tc.desc: Test UpdateSpatializationState
+ */
+HWTEST_F(HpaeRendererManagerTest, UpdateSpatializationState_001, TestSize.Level0)
+{
+    HpaeSinkInfo sinkInfo = GetSinkInfo();
+    std::shared_ptr<IHpaeRendererManager> hpaeRendererManager = std::make_shared<HpaeRendererManager>(sinkInfo);
+    EXPECT_EQ(hpaeRendererManager->UpdateSpatializationState(true, true), SUCCESS);
+
+    std::shared_ptr<IHpaeRendererManager> hpaeOffloadRendererManager =
+        std::make_shared<HpaeOffloadRendererManager>(sinkInfo);
+    EXPECT_EQ(hpaeRendererManager->UpdateSpatializationState(true, true), SUCCESS);
+}
+
+/**
+ * @tc.name: UpdateSpatialEffectMode
+ * @tc.type: FUNC
+ * @tc.number: UpdateSpatialEffectMode_001
+ * @tc.desc: Test UpdateSpatialEffectMode
+ */
+HWTEST_F(HpaeRendererManagerTest, UpdateSpatialEffectMode_001, TestSize.Level0)
+{
+    HpaeSinkInfo sinkInfo = GetSinkInfo();
+    std::shared_ptr<HpaeRendererManager> hpaeRendererManager = std::make_shared<HpaeRendererManager>(sinkInfo);
+    auto mockCallback = std::make_shared<MockSendMsgCallback>();
+    EXPECT_CALL(*mockCallback, Invoke(UPDATE_EFFECT_MODE, testing::_))
+        .Times(3);
+    hpaeRendererManager->weakCallback_ = mockCallback;
+    hpaeRendererManager->isSpatializationEnabled_ = false;
+    hpaeRendererManager->UpdateSpatialEffectMode();
+    
+    hpaeRendererManager->isSpatializationEnabled_ = true;
+    hpaeRendererManager->isSourceSyncEnabled_ = false;
+    hpaeRendererManager->UpdateSpatialEffectMode();
+
+    hpaeRendererManager->isSpatializationEnabled_ = true;
+    hpaeRendererManager->isSourceSyncEnabled_ = true;
+    hpaeRendererManager->UpdateSpatialEffectMode();
+}
 }  // namespace

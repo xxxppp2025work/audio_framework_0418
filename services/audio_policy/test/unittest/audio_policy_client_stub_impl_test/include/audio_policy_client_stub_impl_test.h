@@ -149,6 +149,16 @@ class ConcreteAudioSessionCurrentDeviceChangedCallback : public AudioSessionCurr
 class ConcreteStreamVolumeChangeCallback : public StreamVolumeChangeCallback {
     void OnStreamVolumeChange(StreamVolumeEvent streamVolumeEvent) override {};
 };
+
+class ConcreteAudioSourceSyncEnabledChangeCallback : public AudioSourceSyncEnabledChangeCallback {
+    void OnSourceSyncEnabledChange(const bool &enabled) override {}
+    void OnSourceSyncEnabledChangeForAnyDevice(const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor,
+        const bool &enabled) override {}
+};
+
+class ConcreteSpatialAudioEffectModeChangeCallback : public SpatialAudioEffectModeChangeCallback {
+    void OnSpatialAudioEffectModeChange(const SpatialAudioEffectMode &enabled) override {}
+};
 } // namespace AudioStandard
 } // namespace OHOS
 #endif // AUDIO_POLICY_CLIENT_STUB_IMPL_TEST_H
