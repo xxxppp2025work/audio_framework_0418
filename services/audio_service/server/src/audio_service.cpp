@@ -1359,7 +1359,7 @@ void AudioService::Dump(std::string &dumpString)
 #ifdef SUPPORT_LOW_LATENCY
     // dump process
     for (auto paired : linkedPairedList_) {
-        CHECK_AND_RETURN_LOG(paired != nullptr, "paired is not null.");
+        CHECK_AND_RETURN_LOG(paired == nullptr, "paired is null.");
         paired.first->Dump(dumpString);
     }
     // dump endpoint
