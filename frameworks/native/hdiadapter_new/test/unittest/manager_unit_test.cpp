@@ -21,6 +21,7 @@
 #include "common/hdi_adapter_info.h"
 #include "manager/hdi_adapter_manager.h"
 #include "manager/hdi_monitor.h"
+#include "util/id_handler.h"
 
 using namespace testing::ext;
 
@@ -151,6 +152,121 @@ HWTEST_F(ManagerUnitTest, ManagerUnitTest_002, TestSize.Level1)
 
     uint32_t newId = manager.GetRenderIdByDeviceClass("remote", "info1", true);
     EXPECT_EQ(newId, oldId);
+}
+
+/**
+ * @tc.name   : Test Manager API
+ * @tc.number : TryEraseUnusedRenderId_001
+ * @tc.desc   : Test TryEraseUnusedRenderId action
+ */
+HWTEST_F(ManagerUnitTest, TryEraseUnusedRenderId_001, TestSize.Level1)
+{
+    HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
+    uint32_t id = manager.GetRenderIdByDeviceClass("remote", "info", false);
+    std::shared_ptr<IAudioRenderSink> sink = manager.GetRenderSink(id, false);
+    IdHandler &idHandler = IdHandler::GetInstance();
+    uint32_t infoId = id & idHandler.HDI_ID_INFO_MASK;
+    EXPECT_NE(idHandler.infoIdMap_[infoId].useIdSet_.size(), 0);
+    manager.TryEraseUnusedRenderId(id);
+    EXPECT_EQ(idHandler.infoIdMap_[infoId].useIdSet_.size(), 0);
+}
+
+/**
+ * @tc.name   : Test Manager API
+ * @tc.number : TryEraseUnusedRenderId_002
+ * @tc.desc   : Test TryEraseUnusedRenderId action
+ */
+HWTEST_F(ManagerUnitTest, TryEraseUnusedRenderId_002, TestSize.Level1)
+{
+    HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
+    uint32_t id = manager.GetRenderIdByDeviceClass("remote", "info", true);
+    std::shared_ptr<IAudioRenderSink> sink = manager.GetRenderSink(id, true);
+    manager.renderSinks_[id].refCount_ = 0;
+    manager.renderSinks_[id].sink_ = nullptr;
+    IdHandler &idHandler = IdHandler::GetInstance();
+    uint32_t infoId = id & idHandler.HDI_ID_INFO_MASK;
+    EXPECT_NE(idHandler.infoIdMap_[infoId].useIdSet_.size(), 0);
+    manager.TryEraseUnusedRenderId(id);
+    EXPECT_EQ(idHandler.infoIdMap_[infoId].useIdSet_.size(), 0);
+    manager.ReleaseId(id);
+}
+
+/**
+ * @tc.name   : Test Manager API
+ * @tc.number : TryEraseUnusedRenderId_003
+ * @tc.desc   : Test TryEraseUnusedRenderId action
+ */
+HWTEST_F(ManagerUnitTest, TryEraseUnusedRenderId_003, TestSize.Level1)
+{
+    HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
+    uint32_t id = manager.GetRenderIdByDeviceClass("remote", "info", true);
+    std::shared_ptr<IAudioRenderSink> sink = manager.GetRenderSink(id, true);
+    IdHandler &idHandler = IdHandler::GetInstance();
+    uint32_t infoId = id & idHandler.HDI_ID_INFO_MASK;
+    EXPECT_NE(idHandler.infoIdMap_[infoId].useIdSet_.size(), 0);
+    manager.TryEraseUnusedRenderId(id);
+    EXPECT_NE(idHandler.infoIdMap_[infoId].useIdSet_.size(), 0);
+
+    manager.renderSinks_[id].refCount_ = 0;
+    EXPECT_NE(idHandler.infoIdMap_[infoId].useIdSet_.size(), 0);
+    manager.TryEraseUnusedRenderId(id);
+    EXPECT_NE(idHandler.infoIdMap_[infoId].useIdSet_.size(), 0);
+    manager.ReleaseId(id);
+}
+
+/**
+ * @tc.name   : Test Manager API
+ * @tc.number : TryEraseUnusedRenderId_004
+ * @tc.desc   : Test TryEraseUnusedRenderId action
+ */
+HWTEST_F(ManagerUnitTest, TryEraseUnusedRenderId_004, TestSize.Level1)
+{
+    HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
+    uint32_t id = manager.GetRenderIdByDeviceClass("remote", "info", true);
+    std::shared_ptr<IAudioRenderSink> sink = manager.GetRenderSink(id, true);
+    IdHandler &idHandler = IdHandler::GetInstance();
+    uint32_t infoId = id & idHandler.HDI_ID_INFO_MASK;
+    manager.renderSinks_[id].sink_ = nullptr;
+    EXPECT_NE(idHandler.infoIdMap_[infoId].useIdSet_.size(), 0);
+    manager.TryEraseUnusedRenderId(id);
+    EXPECT_NE(idHandler.infoIdMap_[infoId].useIdSet_.size(), 0);
+    manager.ReleaseId(id);
+}
+
+/**
+ * @tc.name   : Test Manager API
+ * @tc.number : TryEraseUnusedCaptureId_001
+ * @tc.desc   : Test TryEraseUnusedCaptureId action
+ */
+HWTEST_F(ManagerUnitTest, TryEraseUnusedCaptureId_001, TestSize.Level1)
+{
+    HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
+    uint32_t id = manager.GetCaptureIdByDeviceClass("remote", SOURCE_TYPE_MIC, "info", false);
+    std::shared_ptr<IAudioCaptureSource> source = manager.GetCaptureSource(id, false);
+    IdHandler &idHandler = IdHandler::GetInstance();
+    uint32_t infoId = id & idHandler.HDI_ID_INFO_MASK;
+    EXPECT_NE(idHandler.infoIdMap_[infoId].useIdSet_.size(), 0);
+    manager.TryEraseUnusedCaptureId(id);
+    EXPECT_EQ(idHandler.infoIdMap_[infoId].useIdSet_.size(), 0);
+}
+
+/**
+ * @tc.name   : Test Manager API
+ * @tc.number : TryEraseUnusedCaptureId_002
+ * @tc.desc   : Test TryEraseUnusedCaptureId action
+ */
+HWTEST_F(ManagerUnitTest, TryEraseUnusedCaptureId_002, TestSize.Level1)
+{
+    HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
+    uint32_t id = manager.GetCaptureIdByDeviceClass("remote", SOURCE_TYPE_MIC, "info", true);
+    std::shared_ptr<IAudioCaptureSource> source = manager.GetCaptureSource(id, true);
+    manager.captureSources_[id].refCount_ = 0;
+    IdHandler &idHandler = IdHandler::GetInstance();
+    uint32_t infoId = id & idHandler.HDI_ID_INFO_MASK;
+    EXPECT_NE(idHandler.infoIdMap_[infoId].useIdSet_.size(), 0);
+    manager.TryEraseUnusedCaptureId(id);
+    EXPECT_NE(idHandler.infoIdMap_[infoId].useIdSet_.size(), 0);
+    manager.ReleaseId(id);
 }
 
 } // namespace AudioStandard
