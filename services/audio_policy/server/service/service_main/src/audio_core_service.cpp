@@ -271,11 +271,12 @@ std::shared_ptr<AudioDeviceDescriptor> AudioCoreService::GetCaptureClientDevice(
 
 void AudioCoreService::SetPreferredInputDeviceIfValid(std::shared_ptr<AudioStreamDescriptor> streamDesc)
 {
-    CHECK_AND_RETURN_LOG(
-        PermissionUtil::VerifySystemPermission(), "set preferred input device denied: no system permission");
-
     AudioDeviceDescriptor preferredDevice = streamDesc->preferredInputDevice;
     CHECK_AND_RETURN_LOG(preferredDevice.deviceType_ > DEVICE_TYPE_INVALID, "invalid deviceType");
+
+    bool isSystem = PermissionUtil::VerifySystemPermission();
+    CHECK_AND_RETURN_LOG(!(preferredDevice.deviceType_ == DEVICE_TYPE_BT_SPP && !isSystem),
+        "set BT SPP as preferred input device denied: no system permission");
 
     RecordSelectDevice(ParsePreferredInputDeviceHistory(streamDesc));
 
