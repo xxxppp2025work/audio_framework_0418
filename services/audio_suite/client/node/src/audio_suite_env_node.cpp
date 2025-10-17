@@ -139,10 +139,10 @@ int32_t AudioSuiteEnvNode::GetOptions(std::string name, std::string &value)
     if (name == "EnvironmentType") {
         CHECK_AND_RETURN_RET_LOG(envAlgoInterfaceImpl_ != nullptr, ERROR, "envAlgoInterfaceImpl_ is nullptr");
         envAlgoInterfaceImpl_->GetParameter(value, value);
-        AUDIO_INFO_LOG("SetOptions SUCCESS");
+        AUDIO_INFO_LOG("GetOptions SUCCESS");
         return SUCCESS;
     } else {
-        AUDIO_ERR_LOG("SetOptions Unknow Type %{public}s", name.c_str());
+        AUDIO_ERR_LOG("GetOptions Unknow Type %{public}s", name.c_str());
         return ERROR;
     }
 }
