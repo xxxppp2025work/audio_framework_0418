@@ -734,5 +734,14 @@ int32_t AudioServerProxy::SetNonInterruptMuteProxy(uint32_t sessionId, bool mute
     IPCSkeleton::SetCallingIdentity(identity);
     return ret;
 }
+
+void AudioServerProxy::SetNetworkId(uint32_t sessionId, const std::string &networkId)
+{
+    const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
+    CHECK_AND_RETURN_LOG(gsp != nullptr, "error for audio server proxy null");
+    std::string identity = IPCSkeleton::ResetCallingIdentity();
+    gsp->SetNetworkId(sessionId, networkId);
+    IPCSkeleton::SetCallingIdentity(identity);
+}
 }
 }

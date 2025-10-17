@@ -3212,6 +3212,13 @@ int32_t AudioServer::RemoveCaptureInjector(uint32_t sinkPortidx)
 #endif
     return ret;
 }
+
+int32_t AudioServer::SetNetworkId(uint32_t sessionId, const std::string &networkId)
+{
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_SYSTEM_PERMISSION_DENIED, "not audio calling!");
+    AudioService::GetInstance()->SetNetworkId(sessionId, networkId);
+    return SUCCESS;
+}
 // LCOV_EXCL_STOP
 } // namespace AudioStandard
 } // namespace OHOS

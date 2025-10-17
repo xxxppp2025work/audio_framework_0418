@@ -188,14 +188,15 @@ void AudioCoreService::NotifyRouteUpdate(const std::vector<std::shared_ptr<Audio
 {
     for (auto &streamDesc : streamDescs) {
         CHECK_AND_CONTINUE_LOG(streamDesc != nullptr && !streamDesc->newDeviceDescs_.empty(), "invalid streamDesc");
+        std::shared_ptr<AudioDeviceDescriptor> desc = streamDesc->newDeviceDescs_.front();
+        CHECK_AND_CONTINUE_LOG(desc != nullptr, "device desc is nullptr");
+        AudioServerProxy::GetInstance().SetNetworkId(streamDesc->sessionId_, desc->networkId_);
         std::lock_guard<std::mutex> lock(routeUpdateCallbackMutex_);
         uint32_t sessionId = streamDesc->sessionId_;
         CHECK_AND_CONTINUE_LOG(routeUpdateCallback_.count(sessionId) != 0, "sessionId %{public}u not registed",
             sessionId);
         auto callback = routeUpdateCallback_[sessionId];
         CHECK_AND_CONTINUE_LOG(callback != nullptr, "callback is nullptr");
-        std::shared_ptr<AudioDeviceDescriptor> desc = streamDesc->newDeviceDescs_.front();
-        CHECK_AND_CONTINUE_LOG(desc != nullptr, "device desc is nullptr");
         callback->OnRouteUpdate(streamDesc->routeFlag_, desc->networkId_);
     }
 }
