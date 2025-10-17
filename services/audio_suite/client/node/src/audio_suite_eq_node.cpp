@@ -16,10 +16,6 @@
 #define LOG_TAG "AudioSuiteEqNode"
 #endif
 
-#include <vector>
-#include <memory>
-#include "audio_errors.h"
-#include "audio_suite_log.h"
 #include "audio_suite_eq_node.h"
 
 namespace OHOS {
@@ -217,10 +213,6 @@ int32_t AudioSuiteEqNode::GetOptions(std::string name, std::string &value)
     if (name == "AudioEqualizerFrequencyBandGains") {
         value = eqValue_;
         AUDIO_INFO_LOG("GetOptions SUCCESS");
-        return SUCCESS;
-    } else if (name == "EqualizerMode") {
-        value = currentEqMode_;
-        AUDIO_INFO_LOG("Getoptions SUCCESS");
         return SUCCESS;
     } else {
         AUDIO_ERR_LOG("GetOptions Unknow Type %{public}s", name.c_str());
