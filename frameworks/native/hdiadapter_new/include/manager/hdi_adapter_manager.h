@@ -54,6 +54,8 @@ public:
     uint32_t GetCaptureIdByDeviceClass(const std::string &deviceClass, const SourceType sourceType,
         const std::string &info = HDI_ID_INFO_DEFAULT, bool isResident = false);
     void ReleaseId(uint32_t &id);
+    void TryEraseRenderId(uint32_t &id);
+    void TryEraseCaptureId(uint32_t &id);
 
     std::shared_ptr<IAudioRenderSink> GetRenderSink(uint32_t renderId, bool tryCreate = false);
     std::shared_ptr<IAudioCaptureSource> GetCaptureSource(uint32_t captureId, bool tryCreate = false);
