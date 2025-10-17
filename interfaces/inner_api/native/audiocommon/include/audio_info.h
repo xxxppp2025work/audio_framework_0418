@@ -636,6 +636,10 @@ struct AudioRendererInfo : public Parcelable {
         int32_t rendererFlagsIn, AudioVolumeMode volumeModeIn)
         : contentType(contentTypeIn), streamUsage(streamUsageIn),
         rendererFlags(rendererFlagsIn), volumeMode(volumeModeIn) {}
+    AudioRendererInfo(ContentType contentTypeIn, StreamUsage streamUsageIn,
+        int32_t rendererFlagsIn, AudioVolumeMode volumeModeIn, AudioPrivacyType privacyTypeIn)
+        : contentType(contentTypeIn), streamUsage(streamUsageIn),
+        rendererFlags(rendererFlagsIn), volumeMode(volumeModeIn), privacyType(privacyTypeIn) {}
     AudioRendererInfo(ContentType contentTypeIn, StreamUsage streamUsageIn)
         : contentType(contentTypeIn), streamUsage(streamUsageIn) {}
 
