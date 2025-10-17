@@ -129,6 +129,36 @@ void HdiAdapterManager::ReleaseId(uint32_t &id)
     DecRefCount(tempId);
 }
 
+void HdiAdapterManager::TryEraseUnusedRenderId(uint32_t &id)
+{
+    uint32_t base = IdHandler::GetInstance().ParseBase(id);
+    CHECK_AND_RETURN(base == HDI_ID_BASE_RENDER);
+    std::lock_guard<std::mutex> lock(renderSinkMtx_);
+    if (renderSinks_.count(id) == 0) {
+        AUDIO_INFO_LOG("not create renderSink, get renderId temporarily, id: %{public}u", id);
+        IdHandler::GetInstance().DecInfoIdUseCount(id);
+    } else if (renderSinks_[id].refCount_.load() == 0 && renderSinks_[id].sink_ == nullptr) {
+        AUDIO_INFO_LOG("already create renderSink, sink and refcount is null, id: %{public}u", id);
+        renderSinks_.erase(id);
+        IdHandler::GetInstance().DecInfoIdUseCount(id);
+    }
+}
+
+void HdiAdapterManager::TryEraseUnusedCaptureId(uint32_t &id)
+{
+    uint32_t base = IdHandler::GetInstance().ParseBase(id);
+    CHECK_AND_RETURN(base == HDI_ID_BASE_CAPTURE);
+    std::lock_guard<std::mutex> lock(captureSourceMtx_);
+    if (captureSources_.count(id) == 0) {
+        AUDIO_INFO_LOG("not create captureSource, get captureId temporarily, id: %{public}u", id);
+        IdHandler::GetInstance().DecInfoIdUseCount(id);
+    } else if (captureSources_[id].refCount_.load() == 0 && captureSources_[id].source_ == nullptr) {
+        AUDIO_INFO_LOG("already create captureSource, source and refcount is null, id: %{public}u", id);
+        captureSources_.erase(id);
+        IdHandler::GetInstance().DecInfoIdUseCount(id);
+    }
+}
+
 std::shared_ptr<IAudioRenderSink> HdiAdapterManager::GetRenderSink(uint32_t renderId, bool tryCreate)
 {
     IdHandler &idHandler = IdHandler::GetInstance();
