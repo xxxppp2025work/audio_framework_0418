@@ -859,7 +859,7 @@ int32_t AudioProcessInClientInner::GetBufferDesc(BufferDesc &bufDesc) const
     Trace trace("AudioProcessInClient::GetBufferDesc");
 
     if (processConfig_.audioMode == AUDIO_MODE_RECORD) {
-        ReadFromProcessClient();
+        (void)ReadFromProcessClient();
     }
 
     bufDesc.buffer = callbackBuffer_.get();
