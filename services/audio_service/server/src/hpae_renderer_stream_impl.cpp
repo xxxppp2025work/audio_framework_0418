@@ -805,7 +805,10 @@ static std::shared_ptr<IAudioRenderSink> GetRenderSinkInstance(std::string devic
     uint32_t renderId = HDI_INVALID_ID;
     renderId = HdiAdapterManager::GetInstance().GetRenderIdByDeviceClass(deviceClass,
         deviceNetId.empty() ? HDI_ID_INFO_DEFAULT : deviceNetId, false);
-    return HdiAdapterManager::GetInstance().GetRenderSink(renderId, true);
+    std::shared_ptr<IAudioRenderSink> sink = HdiAdapterManager::GetInstance().GetRenderSink(renderId, false);
+    CHECK_AND_RETURN_RET(sink == nullptr, sink);
+    HdiAdapterManager::GetInstance().TryEraseRenderId(renderId);
+    return sink;
 }
 
 static inline FadeType GetFadeType(uint64_t expectedPlaybackDurationMs)
