@@ -401,8 +401,6 @@ HWTEST_F(AudioSuiteOutputNodeTest, DoProcess_007, TestSize.Level0)
     auto ret = outputNode->DoProcess();
     EXPECT_EQ(ret, SUCCESS);
 }
-
-
 }
 }
 }  // namespace
