@@ -41,9 +41,9 @@ public:
     int32_t DoProcess(uint8_t *audioData, int32_t frameSize, int32_t *writeDataSize, bool *finished);
     int32_t DoProcess(uint8_t **audioDataArray, int32_t arraySize,
         int32_t requestFrameSize, int32_t *responseSize, bool *finishedFlag);
-    int32_t DoProcessDoubleFrame();
 
 private:
+    int32_t DoProcessDoubleFrame();
     int32_t DoProcessParamCheck(uint8_t **audioDataArray, int32_t arraySize,
         int32_t requestFrameSize, int32_t *responseSize, bool *finishedFlag);
     int32_t FormatConversion(float *inData, size_t inDataLen, uint8_t *outData, size_t outDataSize);
