@@ -880,7 +880,6 @@ RestoreStatus CapturerInServer::RestoreSession(RestoreInfo restoreInfo)
         };
         AUDIO_INFO_LOG("Insert switchStream:%{public}u uid:%{public}d tokenId:%{public}u "
             "Reason:NEED_RESTORE", streamIndex_, info.callerUid, info.appTokenId);
-        AudioService::GetInstance()->UpdateSwitchStreamMap(streamIndex_, SWITCH_STATE_WAITING);
 
         audioServerBuffer_->SetRestoreInfo(restoreInfo);
         audioServerBuffer_->WakeFutex(IS_PRE_EXIT);
