@@ -158,16 +158,16 @@ int32_t AudioOutputNode::DoProcessDoubleFrame()
     int32_t ret = SUCCESS;
     AudioSuitePcmBuffer *pcmBuffer = nullptr;
     for (int32_t idx = 0; idx < preNodeOutputNum_; idx++) {
-            pcmBuffer = inputsPcmbuffer_[idx];
-            CHECK_AND_RETURN_RET_LOG(pcmBuffer != nullptr, ERROR, "Get inputdata fail, pcmBuffer is null.");
-            SetInDataFormat(pcmBuffer->GetChannelCount(), pcmBuffer->GetChannelLayout(), SAMPLE_F32LE,
+        pcmBuffer = inputsPcmbuffer_[idx];
+        CHECK_AND_RETURN_RET_LOG(pcmBuffer != nullptr, ERROR, "Get inputdata fail, pcmBuffer is null.");
+        SetInDataFormat(pcmBuffer->GetChannelCount(), pcmBuffer->GetChannelLayout(), SAMPLE_F32LE,
             static_cast<AudioSamplingRate>(pcmBuffer->GetSampleRate()));
-            float *inData = tmpInput_[idx].data();
-            CHECK_AND_RETURN_RET_LOG(inData != nullptr, ERROR, "Get inputdata fail, data is null.");
-            ret = FormatConversion(inData, inputFrameDataLen_,
-                cacheBuffer_[idx].data(), cacheBuffer_[idx].size());
-            CHECK_AND_RETURN_RET(ret == SUCCESS, ERROR);
-            SetAudioNodeDataFinishedFlag(pcmBuffer->GetIsFinished());
+        float *inData = tmpInput_[idx].data();
+        CHECK_AND_RETURN_RET_LOG(inData != nullptr, ERROR, "Get inputdata fail, data is null.");
+        ret = FormatConversion(inData, inputFrameDataLen_,
+            cacheBuffer_[idx].data(), cacheBuffer_[idx].size());
+        CHECK_AND_RETURN_RET(ret == SUCCESS, ERROR);
+        SetAudioNodeDataFinishedFlag(pcmBuffer->GetIsFinished());
     }
  
     inputsPcmbuffer_.clear();
