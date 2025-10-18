@@ -36,7 +36,10 @@
             <option name="push" value="compare_192000_1_u8.pcm -> /data/audiosuite/outputnode/" src="res"/>
             <option name="push" value="compare_44100_1_u8.pcm -> /data/audiosuite/outputnode/" src="res"/>
             <option name="push" value="compare_96000_1_u8.pcm -> /data/audiosuite/outputnode/" src="res"/>
-            <option name="push" value="compare_88200_1_u8.pcm -> /data/audiosuite/outputnode/" src="res"/>					
+            <option name="push" value="compare_88200_1_u8.pcm -> /data/audiosuite/outputnode/" src="res"/>
+            <option name="push" value="compare_11025_1_s16.pcm -> /data/audiosuite/outputnode/" src="res"/>
+            <option name="push" value="compare_11025_1_u8.pcm -> /data/audiosuite/outputnode/" src="res"/>
+            <option name="push" value="compare_11025_1_s24.pcm -> /data/audiosuite/outputnode/" src="res"/>	
             <option name="shell" value="restorecon -R /data/audiosuite/outputnode/"/>
         </preparer>
     </target>
