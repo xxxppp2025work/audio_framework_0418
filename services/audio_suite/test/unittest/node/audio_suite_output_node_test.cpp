@@ -49,8 +49,8 @@ static std::vector<uint8_t> buffer_;
 
 static FormatConversionInfo g_info[] = {
     {"in_44100_2_f32le.wav", "out1.pcm", "compare_44100_2_s16le.pcm",
-    {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_44100},
-    {{CH_LAYOUT_STEREO, 2}, SAMPLE_S16LE, SAMPLE_RATE_44100}},
+        {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_44100},
+        {{CH_LAYOUT_STEREO, 2}, SAMPLE_S16LE, SAMPLE_RATE_44100}},
     {"in_192000_2_f32le.wav", "out2.pcm", "compare_8000_1_u8.pcm",
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_192000},
         {{CH_LAYOUT_MONO, 1}, SAMPLE_U8, SAMPLE_RATE_8000}},
@@ -82,7 +82,7 @@ static FormatConversionInfo g_info[] = {
 
 static FormatConversionInfo g_inputInfo[] = {
     {"in_8000_1_u8.wav", "inout1.pcm", "compare_44100_2_s16le_3.pcm",
-        {{CH_LAYOUT_MONO, 1}, SAMPLE_U8, SAMPLE_RATE_8000}, 
+        {{CH_LAYOUT_MONO, 1}, SAMPLE_U8, SAMPLE_RATE_8000},
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S16LE, SAMPLE_RATE_44100}},
     {"in_48000_2_s16le.wav", "inout2.pcm", "compare_48000_2_s24le.pcm",
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S16LE, SAMPLE_RATE_48000},
@@ -272,7 +272,8 @@ public:
         return static_cast<int32_t>(copySize);
     }
 
-    void SetData(const std::vector<uint8_t>& data) {
+    void SetData(const std::vector<uint8_t>& data)
+    {
         buffer_ = data;
         currentPos_ = 0;
     }
@@ -288,7 +289,8 @@ static void CompareOutputWithReference(const std::string& outputFilePath, const 
     ASSERT_TRUE(baseFile.is_open());
     ASSERT_TRUE(outFileStream.is_open());
 
-    std::vector<char> out_data, base_data;
+    std::vector<char> out_data;
+    std::vector<char> base_data;
 
     outFileStream.seekg(0, std::ios::end);
     out_data.resize(outFileStream.tellg());
