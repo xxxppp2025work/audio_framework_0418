@@ -33,6 +33,7 @@
 #include "sle_audio_device_manager.h"
 #include "audio_mute_factor_manager.h"
 #include "audio_active_device.h"
+#include "audio_volume_utils.h"
 
 namespace OHOS {
 namespace AudioStandard {
