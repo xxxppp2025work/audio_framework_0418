@@ -627,6 +627,7 @@ struct AudioRendererInfo : public Parcelable {
     // store the finally select routeflag after concurrency
     uint32_t audioFlag = 0x0;
     bool forceToNormal = false;
+    bool toneFlag = false;
     AudioPrivacyType privacyType = PRIVACY_TYPE_PUBLIC;
 
     AudioRendererInfo() {}
@@ -663,6 +664,7 @@ struct AudioRendererInfo : public Parcelable {
             && parcel.WriteBool(isVirtualKeyboard)
             && parcel.WriteUint32(audioFlag)
             && parcel.WriteBool(forceToNormal)
+            && parcel.WriteBool(toneFlag)
             && parcel.WriteInt32(privacyType);
     }
     void UnmarshallingSelf(Parcel &parcel)
@@ -689,6 +691,7 @@ struct AudioRendererInfo : public Parcelable {
         isVirtualKeyboard = parcel.ReadBool();
         audioFlag = parcel.ReadUint32();
         forceToNormal = parcel.ReadBool();
+        toneFlag = parcel.ReadBool();
         privacyType = static_cast<AudioPrivacyType>(parcel.ReadInt32());
     }
 
