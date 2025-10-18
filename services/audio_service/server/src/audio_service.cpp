@@ -350,9 +350,6 @@ bool AudioService::InForegroundList(uint32_t uid)
     return false;
 }
 
-  return true;
-}
-
 void AudioService::SaveRenderWhitelist(std::vector<std::string> list)
 {
     std::lock_guard<std::mutex> lock(renderWhitelistMutex_);
