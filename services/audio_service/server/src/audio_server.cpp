@@ -115,7 +115,6 @@ constexpr int64_t RENDER_DETECTION_CYCLE_NS = 10000000000;
 constexpr int32_t RENDER_BAD_FRAMES_RATIO = 100;
 static const std::set<int32_t> RECORD_CHECK_FORWARD_LIST = {
     VM_MANAGER_UID,
-    UID_CAMERA
 };
 static const std::set<int32_t> GENERATE_SESSIONID_UID_SET = {
     MCU_UID,
@@ -132,7 +131,8 @@ enum PermissionStatus {
 };
 
 const std::set<int32_t> RECORD_PASS_APPINFO_LIST = {
-    UID_MEDIA_SA
+    UID_MEDIA_SA,
+    UID_CAMERA
 };
 
 const std::set<SourceType> VALID_SOURCE_TYPE = {
