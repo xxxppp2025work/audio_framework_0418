@@ -343,7 +343,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_006, TestSize.Level1)
     EXPECT_NE(unit, nullptr);
     unit->offloadEnable_ = false;
     float volume = 0.0f;
-    auto ret = unit->OffloadSetVolume(volume);
+    auto ret = unit->OffloadSetVolume();
     EXPECT_EQ(ret, ERR_OPERATION_FAILED);
 }
 
