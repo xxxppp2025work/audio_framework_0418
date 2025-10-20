@@ -27,6 +27,7 @@ static constexpr AudioSamplingRate EQ_ALGO_SAMPLE_RATE = SAMPLE_RATE_48000;
 static constexpr AudioSampleFormat EQ_ALGO_SAMPLE_FORMAT = SAMPLE_S16LE;
 static constexpr AudioChannel EQ_ALGO_CHANNEL_COUNT = STEREO;
 static constexpr AudioChannelLayout EQ_ALGO_CHANNEL_LAYOUT = CH_LAYOUT_STEREO;
+const std::string setBandGains = "AudioEqualizerFrequencyBandGains";
 }  // namespace
 
 AudioSuiteEqNode::AudioSuiteEqNode()
@@ -97,7 +98,7 @@ AudioSuitePcmBuffer *AudioSuiteEqNode::SignalProcess(const std::vector<AudioSuit
     eqOutputDataBuffer_.resize(outPcmBuffer_.GetFrameLen() * ALGO_BYTE_NUM);
     int32_t ret = ConvertProcess(inputs[0], &outPcmBuffer_, &tmpPcmBuffer_);
     if (ret != SUCCESS) {
-        AUDIO_ERR_LOG("AudioSuiteEqNode SignalProcess preProCess failed");
+        AUDIO_ERR_LOG("AudioSuiteEqNode SignalProcess ConvertProCess failed");
         return &outPcmBuffer_;
     }
 
@@ -122,86 +123,16 @@ AudioSuitePcmBuffer *AudioSuiteEqNode::SignalProcess(const std::vector<AudioSuit
     return &outPcmBuffer_;
 }
 
-bool AudioSuiteEqNode::SetEqMode(EqualizerMode type)
-{
-    switch (type) {
-        case DEFAULT_MODE:
-            eqValue_ = EQUALIZER_DEFAULT_VALUE;
-            AUDIO_INFO_LOG("Set EqMode to DEFAULT_MODE");
-            break;
-        case BALLADS_MODE:
-            eqValue_ = EQUALIZER_BALLADS_VALUE;
-            AUDIO_INFO_LOG("Set EqMode to BALLADS_MODE");
-            break;
-        case CHINESE_STYLE_MODE:
-            eqValue_ = EQUALIZER_CHINESE_STYLE_VALUE;
-            AUDIO_INFO_LOG("Set EqMode to CHINESE_STYLE_MODE");
-            break;
-        case CLASSICAL_MODE:
-            eqValue_ = EQUALIZER_CLASSICAL_VALUE;
-            AUDIO_INFO_LOG("Set EqMode to CLASSICAL_MODE");
-            break;
-        case DANCE_MUSIC_MODE:
-            eqValue_ = EQUALIZER_DANCE_MUSIC_VALUE;
-            AUDIO_INFO_LOG("Set EqMode to DANCE_MUSIC");
-            break;
-        case JAZZ_MODE:
-            eqValue_ = EQUALIZER_JAZZ_VALUE;
-            AUDIO_INFO_LOG("Set EqMode to JAZZ");
-            break;
-        case POP_MODE:
-            eqValue_ = EQUALIZER_POP_VALUE;
-            AUDIO_INFO_LOG("Set EqMode to POP");
-            break;
-        case RB_MODE:
-            eqValue_ = EQUALIZER_RB_VALUE;
-            AUDIO_INFO_LOG("Set EqMode to RB");
-            break;
-        case ROCK_MODE:
-            eqValue_ = EQUALIZER_ROCK_VALUE;
-            AUDIO_INFO_LOG("Set EqMode to ROCK");
-            break;
-    }
-    return true;
-}
-
-EqualizerMode StringToEqualizerMode(const std::string &modStr)
-{
-    static const std::unordered_map<std::string, EqualizerMode> modeMap = {
-        {"1", DEFAULT_MODE},
-        {"2", BALLADS_MODE},
-        {"3", CHINESE_STYLE_MODE},
-        {"4", CLASSICAL_MODE},
-        {"5", DANCE_MUSIC_MODE},
-        {"6", JAZZ_MODE},
-        {"7", POP_MODE},
-        {"8", RB_MODE},
-        {"9", ROCK_MODE},
-    };
-
-    auto it = modeMap.find(modStr);
-    if (it != modeMap.end()) {
-        return it->second;
-    } else {
-        return DEFAULT_MODE;
-    }
-}
-
 int32_t AudioSuiteEqNode::SetOptions(std::string name, std::string value)
 {
     AUDIO_INFO_LOG("AudioSuiteEqNode::SetOptions Enter");
     CHECK_AND_RETURN_RET_LOG(eqAlgoInterfaceImpl_ != nullptr, ERROR, "eqAlgoInterfaceImpl_ is nullptr");
-    if (name == "AudioEqualizerFrequencyBandGains") {
+    if (name == setBandGains) {
+        if (value < "1" || value > "9") {
+            return ERROR;
+        }
         eqValue_ = value;
         eqAlgoInterfaceImpl_->SetParameter(value, value);
-        AUDIO_INFO_LOG("SetOptions SUCCESS");
-        return SUCCESS;
-    } else if (name == "EqualizerMode") {
-        currentEqMode_ = value;
-        EqualizerMode eqMode = StringToEqualizerMode(value);
-        if (SetEqMode(eqMode) && !eqValue_.empty()) {
-            eqAlgoInterfaceImpl_->SetParameter(eqValue_, eqValue_);
-        }
         AUDIO_INFO_LOG("SetOptions SUCCESS");
         return SUCCESS;
     } else {
@@ -213,7 +144,7 @@ int32_t AudioSuiteEqNode::SetOptions(std::string name, std::string value)
 int32_t AudioSuiteEqNode::GetOptions(std::string name, std::string &value)
 {
     AUDIO_INFO_LOG("AudioSuiteEqNode::GetOptions Enter");
-    if (name == "AudioEqualizerFrequencyBandGains") {
+    if (name == setBandGains) {
         value = eqValue_;
         AUDIO_INFO_LOG("GetOptions SUCCESS");
         return SUCCESS;
