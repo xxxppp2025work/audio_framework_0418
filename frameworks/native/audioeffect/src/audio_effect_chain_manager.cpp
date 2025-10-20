@@ -397,7 +397,7 @@ void AudioEffectChainManager::ConfigureAudioEffectChain(std::shared_ptr<AudioEff
     audioEffectChain->SetExtraSceneType(extraSceneType_);
     audioEffectChain->SetSpatialDeviceType(spatialDeviceType_);
     audioEffectChain->SetSpatializationSceneType(spatializationSceneType_);
-    audioEffectChain->SetSpatializationEnabled(spatializationEnabled_);
+    audioEffectChain->SetSpatializationEnabled(spatializationEnabled_ && effectMode_ != SpatialAudioEffectMode::AUDIO_STEREO);
     audioEffectChain->SetLidState(lidState_);
     audioEffectChain->SetFoldState(foldState_);
     audioEffectChain->SetAbsVolumeStateToEffectChain(absVolumeState_);
@@ -1083,7 +1083,7 @@ void AudioEffectChainManager::SetSpatializationEnabledToChains()
         }
 
         if (btOffloadEnabled_ == false) {
-            bool enabled = spatializationEnabled_ && effectMode_ == SpatialAudioEffectMode::AUDIO_VIVID;
+            bool enabled = spatializationEnabled_ && (!sourceSyncEnabled_ || effectMode_ != SpatialAudioEffectMode::AUDIO_STEREO);
             audioEffectChain->SetSpatializationEnabledForFading(enabled);
         } else {
             audioEffectChain->SetSpatializationEnabledForFading(false);
@@ -1355,9 +1355,11 @@ int32_t AudioEffectChainManager::CheckAndReleaseCommonEffectChain(const std::str
 void AudioEffectChainManager::UpdateSpatializationEnabled(AudioSpatializationState spatializationState)
 {
     spatializationEnabled_ = spatializationState.spatializationEnabled;
+    sourceSyncEnabled_ = spatializationState.sourceSyncEnabled;
+    bool effectEnabled = spatializationEnabled_ && (!sourceSyncEnabled_ || effectMode_ != SpatialAudioEffectMode::AUDIO_STEREO);
 
     memset_s(static_cast<void *>(effectHdiInput_), sizeof(effectHdiInput_), 0, sizeof(effectHdiInput_));
-    if (spatializationEnabled_) {
+    if (effectEnabled) {
         if (((deviceType_ == DEVICE_TYPE_BLUETOOTH_A2DP) || (deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO)) &&
             (!btOffloadSupported_)) {
             AUDIO_INFO_LOG("A2dp-hal, enter ARM processing");
@@ -1810,7 +1812,8 @@ int32_t AudioEffectChainManager::UpdateSpatializationStateInner(AudioSpatializat
         %{public}d and %{public}d", spatializationState.spatializationEnabled, spatializationState.headTrackingEnabled,
         spatializationEnabled_.load(), headTrackingEnabled_);
 
-    if (spatializationEnabled_ != spatializationState.spatializationEnabled) {
+    if (spatializationEnabled_ != spatializationState.spatializationEnabled ||
+        sourceSyncEnabled_ != spatializationState.sourceSyncEnabled) {
         UpdateSpatializationEnabled(spatializationState);
     }
     if (headTrackingEnabled_ != spatializationState.headTrackingEnabled) {
@@ -1828,8 +1831,9 @@ void AudioEffectChainManager::UpdateSpatialEffectMode(SpatialAudioEffectMode eff
 {
     std::lock_guard<std::mutex> lock(dynamicMutex_);
     effectMode_ = effectMode;
+    bool effectEnabled_ = spatializationEnabled_ && (!sourceSyncEnabled_ || effectMode != SpatialAudioEffectMode::AUDIO_STEREO);
     memset_s(static_cast<void *>(effectHdiInput_), sizeof(effectHdiInput_), 0, sizeof(effectHdiInput_));
-    if (effectMode == SpatialAudioEffectMode::AUDIO_VIVID) {
+    if (effectEnabled_) {
         if (((deviceType_ == DEVICE_TYPE_BLUETOOTH_A2DP) || (deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO)) &&
             (!btOffloadSupported_)) {
             AUDIO_INFO_LOG("A2dp-hal, enter ARM processing");

@@ -2721,7 +2721,7 @@ void HpaeManager::HandleSpatialEffectModeChange(SpatialAudioEffectMode effectMod
         int32_t ret = gsp->HandleSpatialEffectModeChange(effectMode);
         IPCSkeleton::SetCallingIdentity(identity);
         if (ret != 0) {
-            AUDIO_WARNING_LOG("UpdateSpatializationState fail");
+            AUDIO_WARNING_LOG("HandleSpatialEffectModeChange fail");
         }
     };
     SendRequest(request, __func__);

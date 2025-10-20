@@ -258,6 +258,7 @@ private:
     std::condition_variable cv_;
     bool defaultEffectChainCreated_ = false;
     bool absVolumeState_ = true;
+    bool sourceSyncEnabled_ = false;
     SpatialAudioEffectMode effectMode_ = SpatialAudioEffectMode::AUDIO_VIVID;
 
 #ifdef SENSOR_ENABLE
