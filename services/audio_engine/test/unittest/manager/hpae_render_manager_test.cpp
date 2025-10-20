@@ -933,8 +933,8 @@ HWTEST_F(HpaeRendererManagerTest, ReloadRenderManager_002, TestSize.Level1)
 
     auto sinkInputNode = std::make_shared<HpaeSinkInputNode>(nodeInfo);
     hpaeRendererManager->AddNodeToMap(sinkInputNode);
-    hpaeRendererManager->CreateOffloadNodes();
-    hpaeRendererManager->ConnectInputSession();
+    EXPECT_EQ(hpaeRendererManager->CreateOffloadNodes(), SUCCESS);
+    EXPECT_EQ(hpaeRendererManager->ConnectInputSession(), SUCCESS);
     auto tmpPtr1 = hpaeRendererManager->converterForOutput_.get();
     auto tmpPtr2 = hpaeRendererManager->loudnessGainNode_.get();
     auto tmpPtr3 = hpaeRendererManager->converterForLoudness_.get();
