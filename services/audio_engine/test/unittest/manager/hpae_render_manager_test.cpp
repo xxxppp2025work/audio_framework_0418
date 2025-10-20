@@ -2017,18 +2017,22 @@ HWTEST_F(HpaeRendererManagerTest, UpdateSpatializationState_001, TestSize.Level0
  */
 HWTEST_F(HpaeRendererManagerTest, UpdateSpatialEffectMode_001, TestSize.Level0)
 {
-    EXPECT_NE(hpaeRendererManager_, nullptr);
-    EXPECT_CALL(*mockCallback_, Invoke(UPDATE_EFFECT_MODE, testing::_))
+    HpaeSinkInfo info;
+    auto hpaeRendererManager = std::make_shared<HpaeRendererManager>(info);
+    auto mockCallback = std::make_shared<MockSendMsgCallback>();
+    EXPECT_CALL(*mockCallback, Invoke(UPDATE_EFFECT_MODE, testing::_))
         .Times(3);
-    hpaeRendererManager_->isSpatializationEnabled_ = false;
-    hpaeRendererManager_->UpdateSpatialEffectMode();
-    
-    hpaeRendererManager_->isSpatializationEnabled_ = true;
-    hpaeRendererManager_->isSourceSyncEnabled_ = false;
-    hpaeRendererManager_->UpdateSpatialEffectMode();
 
-    hpaeRendererManager_->isSpatializationEnabled_ = true;
-    hpaeRendererManager_->isSourceSyncEnabled_ = true;
-    hpaeRendererManager_->UpdateSpatialEffectMode();
+    hpaeRendererManager->weakCallback_ = mockCallback;
+    hpaeRendererManager->isSpatializationEnabled_ = false;
+    hpaeRendererManager->UpdateSpatialEffectMode();
+    
+    hpaeRendererManager->isSpatializationEnabled_ = true;
+    hpaeRendererManager->isSourceSyncEnabled_ = false;
+    hpaeRendererManager->UpdateSpatialEffectMode();
+
+    hpaeRendererManager->isSpatializationEnabled_ = true;
+    hpaeRendererManager->isSourceSyncEnabled_ = true;
+    hpaeRendererManager->UpdateSpatialEffectMode();
 }
 }  // namespace
