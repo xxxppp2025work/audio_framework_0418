@@ -128,7 +128,8 @@ int32_t RendererInServer::ConfigServerBuffer()
 
     // 100 * 2 + 20 = 220ms, buffer total size.
     bufferTotalSizeInFrame_ = (MAX_CBBUF_IN_USEC * DEFAULT_SPAN_SIZE + MIN_CBBUF_IN_USEC) *
-        processConfig_.streamInfo.samplingRate / AUDIO_US_PER_S;
+        (processConfig_.streamInfo.customSampleRate == 0 ? processConfig_.streamInfo.samplingRate :
+        processConfig_.streamInfo.customSampleRate) / AUDIO_US_PER_S;
 
     spanSizeInByte_ = spanSizeInFrame_ * byteSizePerFrame_;
     CHECK_AND_RETURN_RET_LOG(spanSizeInByte_ != 0, ERR_OPERATION_FAILED, "Config oh audio buffer failed!");
@@ -1234,6 +1235,7 @@ int32_t RendererInServer::Flush()
         for (auto &capInfo : captureInfos_) {
             if (capInfo.second.isInnerCapEnabled && capInfo.second.dupStream != nullptr) {
                 capInfo.second.dupStream->Flush();
+                InitDupBufferInner(capInfo.first);
             }
         }
     }
@@ -1400,9 +1402,7 @@ int32_t RendererInServer::Release(bool isSwitchStream)
         status_ = I_STATUS_INVALID;
         return ret;
     }
-    if (lastTarget_ == INJECT_TO_VOICE_COMMUNICATION_CAPTURE) {
-        CoreServiceHandler::GetInstance().RemoveIdForInjector(streamIndex_);
-    }
+    RemoveIdForInjector();
     if (status_ != I_STATUS_STOPPING &&
         status_ != I_STATUS_STOPPED) {
         HandleOperationStopped(RENDERER_STAGE_STOP_BY_RELEASE);
@@ -1419,6 +1419,13 @@ int32_t RendererInServer::Release(bool isSwitchStream)
     RemoveStreamInfo();
 
     return SUCCESS;
+}
+
+void RendererInServer::RemoveIdForInjector()
+{
+    if (lastTarget_ == INJECT_TO_VOICE_COMMUNICATION_CAPTURE) {
+        CoreServiceHandler::GetInstance().RemoveIdForInjector(streamIndex_);
+    }
 }
 
 int32_t RendererInServer::DisableAllInnerCap()
@@ -2452,6 +2459,11 @@ bool RendererInServer::CollectInfosForWorkgroup(float systemVolume)
 void RendererInServer::InitDupBuffer(int32_t innerCapId)
 {
     std::lock_guard<std::mutex> lock(dupMutex_);
+    InitDupBufferInner(innerCapId);
+}
+
+void RendererInServer::InitDupBufferInner(int32_t innerCapId)
+{
     CHECK_AND_RETURN_LOG(innerCapIdToDupStreamCallbackMap_.find(innerCapId) != innerCapIdToDupStreamCallbackMap_.end(),
         "innerCapIdToDupStreamCallbackMap_ is no find innerCapId: %{public}d", innerCapId);
     CHECK_AND_RETURN_LOG(innerCapIdToDupStreamCallbackMap_[innerCapId] != nullptr,
@@ -2585,10 +2597,21 @@ int32_t RendererInServer::SetTarget(RenderTarget target, int32_t &ret)
         ret = CoreServiceHandler::GetInstance().SetRendererTarget(target, lastTarget_, streamIndex_);
         CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "CoreServiceHandler::SetRendererTarget failed");
         lastTarget_ = target;
+        ClearInnerCapBufferForInject();
         return ret;
     }
     ret = ERR_ILLEGAL_STATE;
     return ret;
+}
+
+void RendererInServer::ClearInnerCapBufferForInject()
+{
+    CHECK_AND_RETURN(lastTarget_ == INJECT_TO_VOICE_COMMUNICATION_CAPTURE);
+    for (auto &capInfo : captureInfos_) {
+        CHECK_AND_CONTINUE(innerCapIdToDupStreamCallbackMap_.find(capInfo.first) !=
+            innerCapIdToDupStreamCallbackMap_.end());
+        innerCapIdToDupStreamCallbackMap_[capInfo.first]->GetDupRingBuffer()->ResetBuffer();
+    }
 }
 } // namespace AudioStandard
 } // namespace OHOS

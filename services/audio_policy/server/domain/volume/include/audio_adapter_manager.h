@@ -301,6 +301,8 @@ public:
     int32_t UpdateCollaborativeState(bool isCollaborationEnabled);
     void RegisterDoNotDisturbStatus();
     void RegisterDoNotDisturbStatusWhiteList();
+    void RegisterMdmMuteSwitchCallback();
+    void MdmMuteSwitchCallback(bool isMute);
     int32_t SetQueryDeviceVolumeBehaviorCallback(const sptr<IRemoteObject> &object);
     void SetSleVoiceStatusFlag(bool isSleVoiceStatus);
     void SendLoudVolumeModeToDsp(LoudVolumeHoldType funcHoldType, bool state);
@@ -313,6 +315,7 @@ public:
         const SourceType &sourceType);
     void RemoveCaptureInjector(const uint32_t &sinkPortIndex, const uint32_t &sourcePortIndex,
         const SourceType &sourceType);
+    void UpdateAudioPortInfo(const uint32_t &sinkPortIndex, const AudioModuleInfo &audioPortInfo);
     int32_t AddCaptureInjector();
     int32_t RemoveCaptureInjector();
     void UpdateVolumeWhenDeviceConnect(std::shared_ptr<AudioDeviceDescriptor> &device);
@@ -321,7 +324,8 @@ public:
     int32_t GetMaxVolumeLevel(AudioVolumeType volumeType, std::shared_ptr<AudioDeviceDescriptor> desc);
     int32_t GetMinVolumeLevel(AudioVolumeType volumeType, std::shared_ptr<AudioDeviceDescriptor> desc);
     bool IsChannelLayoutSupportedForDspEffect(AudioChannelLayout channelLayout);
-
+    void UpdateOtherStreamVolume(AudioStreamType streamType);
+    void SetVolumeLimit(float volume);
 private:
     friend class PolicyCallbackImpl;
 
@@ -413,6 +417,7 @@ private:
     void SetFirstBoot(bool isFirst);
     void AdjustBluetoothVoiceAssistantVolume(std::shared_ptr<AudioDeviceDescriptor> &device, bool isA2dpSwitchToSco);
     bool IsPaRoute(uint32_t routeFlag);
+    void DepressVolume(float &volume, int32_t volumeLevel, AudioStreamType streamType, DeviceType deviceType);
     AudioIOHandle OpenPaAudioPort(std::shared_ptr<AudioPipeInfo> pipeInfo, uint32_t &paIndex, std::string moduleArgs);
     AudioIOHandle OpenNotPaAudioPort(std::shared_ptr<AudioPipeInfo> pipeInfo, uint32_t &paIndex);
     void GetSinkIdInfoAndIdType(std::shared_ptr<AudioPipeInfo> pipeInfo, std::string &idInfo, HdiIdType &idType);
@@ -428,6 +433,8 @@ private:
         AudioStreamType streamType, int32_t volumeLevel);
     void SaveMuteToDbAsync(std::shared_ptr<AudioDeviceDescriptor> desc,
         AudioStreamType streamType, bool mute);
+    int32_t SetVolumeDbForDeviceInPipe(std::shared_ptr<AudioDeviceDescriptor> desc,
+        AudioStreamType streamType);
 
     template<typename T>
     std::vector<uint8_t> TransferTypeToByteArray(const T &t)
@@ -505,6 +512,7 @@ private:
     bool isDpReConnect_ = false;
     sptr<IStandardAudioPolicyManagerListener> deviceVolumeBehaviorListener_;
     bool isA2DPPreActive_ = false;
+    std::atomic<float> volumeLimit_ = MAX_STREAM_VOLUME;
 };
 
 class PolicyCallbackImpl : public AudioServiceAdapterCallback {

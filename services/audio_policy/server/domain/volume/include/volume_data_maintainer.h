@@ -152,12 +152,6 @@ public:
     int32_t LoadVolumeFromDb(std::shared_ptr<AudioDeviceDescriptor> device,
         AudioStreamType streamType);
 
-    // wait for rewrite
-    int32_t GetMuteStatusInternal(std::shared_ptr<AudioDeviceDescriptor> device,
-        AudioStreamType streamType);
-    int32_t SaveMuteStatusInternal(std::shared_ptr<AudioDeviceDescriptor> device,
-        AudioStreamType streamType, bool muteStatus);
-
 private:
     static std::string GetVolumeKeyForDataShare(DeviceType deviceType, AudioStreamType streamType,
         std::string networkId = LOCAL_NETWORK_ID);
@@ -186,6 +180,8 @@ private:
     std::unordered_map<int32_t, int32_t> appVolumeLevelMap_; // save App volume map
     std::unordered_map<int32_t, std::unordered_map<int32_t, bool>> appMuteStatusMap_; // save App volume Mutestatus map
     std::vector<AudioStreamType> volumeList_;
+    std::shared_ptr<AudioDeviceDescriptor> ringerDevice_ =
+        std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
 
     // Stores the mute status of audio streams used by the app.
     std::unordered_map<int32_t, std::unordered_map<AudioStreamType, bool>> appStreamMuteMap_;

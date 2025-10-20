@@ -43,7 +43,7 @@ int32_t AudioSuiteProcessNode::DoProcess()
     }
     AudioSuitePcmBuffer* tempOut = nullptr;
     std::vector<AudioSuitePcmBuffer*>& preOutputs = ReadProcessNodePreOutputData();
-    if ((GetNodeEnableStatus() == NODE_ENABLE) && !preOutputs.empty()) {
+    if ((GetNodeBypassStatus() == true) && !preOutputs.empty()) {
         AUDIO_DEBUG_LOG("node type = %{public}d need do SignalProcess.", GetNodeType());
         tempOut = SignalProcess(preOutputs);
         if (tempOut == nullptr) {
@@ -65,7 +65,6 @@ int32_t AudioSuiteProcessNode::DoProcess()
         "pcmbuffer IsFinished: %{public}d.", GetNodeType(), GetAudioNodeDataFinishedFlag());
     tempOut->SetIsFinished(GetAudioNodeDataFinishedFlag());
     outputStream_->WriteDataToOutput(tempOut);
-    HandleTapCallback(tempOut);
     return SUCCESS;
 }
 
@@ -89,15 +88,13 @@ std::vector<AudioSuitePcmBuffer*>& AudioSuiteProcessNode::ReadProcessNodePreOutp
                 "finished, skip this outputport.", GetNodeType(), o.second->GetNodeType());
             continue;
         }
-        AudioSuitePcmBuffer* pcmData = o.first->PullOutputData();
-        if (pcmData != nullptr) {
-            AUDIO_DEBUG_LOG("node type = %{public}d send a pcmbuffer with isFinished: %{public}d to "
-                "node type = %{public}d", o.second->GetNodeType(), pcmData->GetIsFinished(), GetNodeType());
-            if (pcmData->GetIsFinished()) {
+        std::vector<AudioSuitePcmBuffer *> outputData = o.first->PullOutputData();
+        if (!outputData.empty() && (outputData[0] != nullptr)) {
+            if (outputData[0]->GetIsFinished()) {
                 finishedPrenodeSet.insert(o.second);
             }
-            isFinished = isFinished && pcmData->GetIsFinished();
-            preOutputs.emplace_back(std::move(pcmData));
+            isFinished = isFinished && outputData[0]->GetIsFinished();
+            preOutputs.insert(preOutputs.end(), outputData.begin(), outputData.end());
         }
     }
     AUDIO_DEBUG_LOG("set node type = %{public}d isFinished status: %{public}d.", GetNodeType(), isFinished);
@@ -111,7 +108,7 @@ int32_t AudioSuiteProcessNode::Flush()
     return SUCCESS;
 }
 
-int32_t AudioSuiteProcessNode::Connect(const std::shared_ptr<AudioNode>& preNode, AudioNodePortType type)
+int32_t AudioSuiteProcessNode::Connect(const std::shared_ptr<AudioNode>& preNode)
 {
     if (!inputStream_) {
         AUDIO_ERR_LOG("node type = %{public}d inputstream is null!", GetNodeType());
@@ -121,7 +118,7 @@ int32_t AudioSuiteProcessNode::Connect(const std::shared_ptr<AudioNode>& preNode
         AUDIO_ERR_LOG("node type = %{public}d preNode is null!", GetNodeType());
         return ERR_INVALID_PARAM;
     }
-    inputStream_->Connect(preNode->GetSharedInstance(), preNode->GetOutputPort(type).get());
+    inputStream_->Connect(preNode->GetSharedInstance(), preNode->GetOutputPort().get());
     return SUCCESS;
 }
 
@@ -133,42 +130,6 @@ int32_t AudioSuiteProcessNode::DisConnect(const std::shared_ptr<AudioNode>& preN
     }
     inputStream_->DisConnect(preNode);
     return SUCCESS;
-}
-
-int32_t AudioSuiteProcessNode::InstallTap(AudioNodePortType portType,
-    std::shared_ptr<SuiteNodeReadTapDataCallback> callback)
-{
-    tap_.SetAudioNodePortType(portType);
-    tap_.SetOnReadTapDataCallback(callback);
-    AUDIO_INFO_LOG("InstallTap SUCCESS, node type = %{public}d, tap portType = %{public}d",
-        GetNodeType(), portType);
-    return SUCCESS;
-}
-int32_t AudioSuiteProcessNode::RemoveTap(AudioNodePortType portType)
-{
-    tap_.SetOnReadTapDataCallback(nullptr);
-    AUDIO_INFO_LOG("RemoveTap SUCCESS, node type = %{public}d, tap portType = %{public}d",
-        GetNodeType(), portType);
-    return SUCCESS;
-}
-
-void AudioSuiteProcessNode::HandleTapCallback(AudioSuitePcmBuffer* pcmBuffer)
-{
-    if (pcmBuffer == nullptr) {
-        AUDIO_ERR_LOG("node %{public}d use a null pcmbuffer to HandleTapCallback.", GetNodeType());
-        return;
-    }
-    if (!outputStream_) {
-        outputStream_ = std::make_shared<OutputPort<AudioSuitePcmBuffer*>>(GetSharedInstance());
-    }
-    std::shared_ptr<SuiteNodeReadTapDataCallback> callback = tap_.GetOnReadTapDataCallback();
-    CHECK_AND_RETURN(callback != nullptr);
-    AudioNodePortType portType = outputStream_->GetPortType();
-    AudioNodePortType tapType = tap_.GetAudioNodePortType();
-    CHECK_AND_RETURN(portType == tapType);
-    AUDIO_DEBUG_LOG("node type = %{public}d do OnReadTapDataCallback", GetNodeType());
-    callback->OnReadTapDataCallback(static_cast<void*>(pcmBuffer->GetPcmDataBuffer()),
-        pcmBuffer->GetFrameLen() * sizeof(float));
 }
 
 int32_t AudioSuiteProcessNode::CopyPcmBuffer(AudioSuitePcmBuffer *inputPcmBuffer, AudioSuitePcmBuffer *outputPcmBuffer)
@@ -194,7 +155,7 @@ int32_t AudioSuiteProcessNode::ChannelConvert(AudioSuitePcmBuffer *inputPcmBuffe
     AudioChannelInfo inChannelInfo = {inputPcmBuffer->GetChannelLayout(), inChannelCount};
     AudioChannelInfo outChannelInfo = {outputPcmBuffer->GetChannelLayout(), outChannelCount};
     bool mixLfe = true;
-    int32_t ret = channelConverter_.SetParam(inChannelInfo, outChannelInfo, SAMPLE_F32LE, mixLfe);
+    int32_t ret = SetChannelConvertProcessParam(inChannelInfo, outChannelInfo, SAMPLE_F32LE, mixLfe);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Do ChannelConvert: SetParam fail with error code: %{public}d", ret);
 
     uint32_t frameSize = inputPcmBuffer->GetFrameLen() / inChannelCount;
@@ -203,7 +164,7 @@ int32_t AudioSuiteProcessNode::ChannelConvert(AudioSuitePcmBuffer *inputPcmBuffe
     float *outputData = outputPcmBuffer->GetPcmDataBuffer();
     uint32_t outLen = outputPcmBuffer->GetFrameLen() * sizeof(float);
 
-    ret = channelConverter_.Process(frameSize, inputData, inLen, outputData, outLen);
+    ret = ChannelConvertProcess(frameSize, inputData, inLen, outputData, outLen);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Do ChannelConvert: Process fail with error code: %{public}d", ret);
 
     return SUCCESS;

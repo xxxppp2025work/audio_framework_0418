@@ -124,7 +124,7 @@ void AudioVolumeUtils::GetDefaultVolumeLevelForDistributedDevice(const std::shar
         GetDefaultVolumeLevelFromConfig(tmp, streamType, volumeLevel);
         return;
     }
-    volumeLevel = MAX_VOLUME_LEVEL;
+    volumeLevel = GetMaxVolumeLevel(desc, streamType);
 }
 
 void AudioVolumeUtils::GetDefaultVolumeLevelForHearingAidDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc,
@@ -136,7 +136,8 @@ void AudioVolumeUtils::GetDefaultVolumeLevelForHearingAidDevice(const std::share
         GetDefaultVolumeLevelFromConfig(tmp, streamType, volumeLevel);
         return;
     }
-    volumeLevel = static_cast<int32_t>(std::ceil(MAX_VOLUME_LEVEL * HEARING_AID_MAX_VOLUME_PROP));
+    int32_t maxVolumeLevel = GetMaxVolumeLevel(desc, volumeType);
+    volumeLevel = static_cast<int32_t>(std::ceil(maxVolumeLevel * HEARING_AID_MAX_VOLUME_PROP));
 }
 
 int32_t AudioVolumeUtils::GetMaxVolumeLevel(const std::shared_ptr<AudioDeviceDescriptor> &desc,
@@ -234,6 +235,27 @@ bool AudioVolumeUtils::IsDistributedDevice(const std::shared_ptr<AudioDeviceDesc
         return true;
     }
     return false;
+}
+
+bool AudioVolumeUtils::IsDeviceWithSafeVolume(const std::shared_ptr<AudioDeviceDescriptor> &desc)
+{
+    CHECK_AND_RETURN_RET_LOG(desc != nullptr, false, "desc is null");
+    switch (desc->deviceType_) {
+        case DEVICE_TYPE_WIRED_HEADSET:
+        case DEVICE_TYPE_WIRED_HEADPHONES:
+        case DEVICE_TYPE_USB_HEADSET:
+        case DEVICE_TYPE_USB_ARM_HEADSET:
+            return true;
+        case DEVICE_TYPE_BLUETOOTH_SCO:
+        case DEVICE_TYPE_BLUETOOTH_A2DP:
+        case DEVICE_TYPE_NEARLINK:
+            if (desc->deviceCategory_ == BT_CAR || desc->deviceCategory_ == BT_SOUNDBOX) {
+                return false;
+            }
+            return true;
+        default:
+            return false;
+    }
 }
 } // namespace AudioStandard
 } // namespace OHOS

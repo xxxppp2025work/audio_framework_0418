@@ -738,7 +738,8 @@ int32_t HpaeManager::SetDefaultSink(std::string name)
             AUDIO_INFO_LOG("sink is same as default sink");
             return;
         }
-        if (!SafeGetMap(rendererManagerMap_, name)) {
+        std::shared_ptr<IHpaeRendererManager> newRendererManager = GetRendererManagerByName(name);
+        if (newRendererManager == nullptr || !newRendererManager->IsInit()) {
             AUDIO_WARNING_LOG("sink: %{public}s not exist, do not change default sink", name.c_str());
             return;
         }
@@ -770,7 +771,8 @@ int32_t HpaeManager::SetDefaultSource(std::string name)
             AUDIO_INFO_LOG("source is same as default source");
             return;
         }
-        if (!SafeGetMap(capturerManagerMap_, name)) {
+        std::shared_ptr<IHpaeCapturerManager> newCapturerManager = GetCapturerManagerByName(name);
+        if (newCapturerManager == nullptr || !newCapturerManager->IsInit()) {
             AUDIO_WARNING_LOG("source: %{public}s not exist, do not change default source", name.c_str());
             return;
         }
@@ -1366,16 +1368,18 @@ uint64_t HpaeManager::ProcessPendingTransitionsAndGetNextDelay()
 {
     constexpr auto timeout = std::chrono::milliseconds(DEFAULT_PAUSE_STREAM_TIME_IN_MS);
     const auto now = std::chrono::high_resolution_clock::now();
+    uint64_t sleepTime = 0;
     while (!pendingTransitionsTracker_.empty()) {
         auto front = pendingTransitionsTracker_.front();
         auto elapsed = now - front.time;
-        if (elapsed >= timeout) {
+        if (elapsed >= timeout ||
+            (sleepTime = std::chrono::duration_cast<std::chrono::milliseconds>(timeout - elapsed).count()) == 0) {
             AUDIO_INFO_LOG("sessionid:%{public}u status:%{public}d operation:%{public}d",
                 front.sessionId, front.state, front.operation);
             pendingTransitionsTracker_.pop_front();
             HandleUpdateStatus(HPAE_STREAM_CLASS_TYPE_PLAY, front.sessionId, front.state, front.operation);
         } else {
-            return std::chrono::duration_cast<std::chrono::milliseconds>(timeout - elapsed).count();
+            return sleepTime;
         }
     }
     return 0;
