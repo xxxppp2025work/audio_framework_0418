@@ -369,7 +369,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_006, TestSize.Level1)
     struct VolumeValues volumes = { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
     std::string volumeDeviceClass = unit->deviceClass_ == "remote_offload" ? "remote" : "offload";
     uint32_t originStreamIndex = unit->streamIndex_;
-    float volume = AudioVolume::GetInstance()->GetVolume(uint->streamIndex_, unit->processConfig_.streamType,
+    float volume = AudioVolume::GetInstance()->GetVolume(unit->streamIndex_, unit->processConfig_.streamType,
         volumeDeviceClass, &volumes);
     AudioVolume::GetInstance()->SetHistoryVolume(unit->streamIndex_, volume);
     ret = unit->OffloadSetVolume();
