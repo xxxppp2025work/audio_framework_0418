@@ -27,6 +27,7 @@ static constexpr AudioSamplingRate ENV_ALGO_SAMPLE_RATE = SAMPLE_RATE_48000;
 static constexpr AudioSampleFormat ENV_ALGO_SAMPLE_FORMAT = SAMPLE_S16LE;
 static constexpr AudioChannel ENV_ALGO_CHANNEL_COUNT = STEREO;
 static constexpr AudioChannelLayout ENV_ALGO_CHANNEL_LAYOUT = CH_LAYOUT_STEREO;
+static constexpr string TYPE = "EnvironmentType";
 }  // namespace
 
 AudioSuiteEnvNode::AudioSuiteEnvNode()
@@ -121,7 +122,7 @@ int32_t AudioSuiteEnvNode::SetOptions(std::string name, std::string value)
     AUDIO_INFO_LOG("AudioSuiteEnvNode::SetOptions Enter");
     if (name == "EnvironmentType") {
         CHECK_AND_RETURN_RET_LOG(envAlgoInterfaceImpl_ != nullptr, ERROR, "envAlgoInterfaceImpl_ is nullptr");
-        envAlgoInterfaceImpl_->SetParameter(value, value);
+        envAlgoInterfaceImpl_->SetParameter(name, value);
         AUDIO_INFO_LOG("SetOptions SUCCESS");
         return SUCCESS;
     } else {
@@ -133,9 +134,9 @@ int32_t AudioSuiteEnvNode::SetOptions(std::string name, std::string value)
 int32_t AudioSuiteEnvNode::GetOptions(std::string name, std::string &value)
 {
     AUDIO_INFO_LOG("AudioSuiteEnvNode::GetOptions Enter");
-    if (name == "EnvironmentType") {
+    if (name == type) {
         CHECK_AND_RETURN_RET_LOG(envAlgoInterfaceImpl_ != nullptr, ERROR, "envAlgoInterfaceImpl_ is nullptr");
-        int32_t ret = envAlgoInterfaceImpl_->GetParameter(value, value);
+        int32_t ret = envAlgoInterfaceImpl_->GetParameter(name, value);
         CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "GetParameter failed");
         AUDIO_INFO_LOG("GetOptions SUCCESS");
         return SUCCESS;
