@@ -137,6 +137,7 @@ struct HpaeDfxNodeInfo {
     std::string deviceName;
     std::string nodeName;
     SourceType sourceType;
+    AudioEncodingType encoding;
 };
 
 class INodeCallback {

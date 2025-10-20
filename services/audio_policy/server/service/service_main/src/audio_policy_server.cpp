@@ -4216,13 +4216,13 @@ int32_t AudioPolicyServer::SetSourceSyncEnabled(const std::shared_ptr<AudioDevic
     return audioSpatializationService_.SetSourceSyncEnabled(selectedAudioDevice, enable);
 }
 
-ErrCode AudioPolicyServer::GetEffectMode(int32_t &ret)
+ErrCode AudioPolicyServer::GetEffectMode(int32_t &effectMode)
 {
     bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
     if (!hasSystemPermission) {
         return ERR_PERMISSION_DENIED;
     }
-    ret = audioSpatializationService_.GetEffectMode();
+    effectMode = audioSpatializationService_.GetEffectMode();
     return SUCCESS;
 }
 

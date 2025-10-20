@@ -1928,10 +1928,11 @@ SpatialAudioEffectMode AudioPolicyManager::GetEffectMode()
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, SpatialAudioEffectMode::AUDIO_STEREO,
         "audio policy manager proxy is NULL.");
-    int32_t ret = SpatialAudioEffectMode::AUDIO_STEREO;
-    gsp->GetEffectMode(ret);
-    return ret == SpatialAudioEffectMode::AUDIO_VIVID ?
-        SpatialAudioEffectMode::AUDIO_VIVID : SpatialAudioEffectMode::AUDIO_STEREO;
+    int32_t mode = SpatialAudioEffectMode::AUDIO_STEREO;
+    gsp->GetEffectMode(mode);
+    CHECK_AND_RETURN_RET(mode >= SpatialAudioEffectMode::AUDIO_VIVID &&
+        mode <= SpatialAudioEffectMode::AUDIO_STEREO, SpatialAudioEffectMode::AUDIO_STEREO);
+    return static_cast<SpatialAudioEffectMode>(mode);
 }
 
 bool AudioPolicyManager::IsHeadTrackingEnabled()

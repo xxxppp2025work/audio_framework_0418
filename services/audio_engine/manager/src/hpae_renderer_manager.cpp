@@ -42,6 +42,7 @@ namespace {
     constexpr int64_t BUFFER_DURATION_US = 10 * 1000; // 10ms
     constexpr int64_t UNDERRUN_BYPASS_DURATION_NS = 60 * 1000 * 1000; // 60ms
     const std::string REMOTE_DEVICE_CLASS = "remote";
+    const std::string BT_SINK_NAME = "Bt_Speaker";
 }
 HpaeRendererManager::HpaeRendererManager(HpaeSinkInfo &sinkInfo)
     : hpaeNoLockQueue_(CURRENT_REQUEST_COUNT), sinkInfo_(sinkInfo)
@@ -1530,28 +1531,21 @@ bool HpaeRendererManager::QueryOneStreamUnderrun()
 
 void HpaeRendererManager::UpdateSpatialEffectMode()
 {
+    CHECK_AND_RETURN_LOG(sinkInfo_.deviceName == BT_SINK_NAME, "device is not Bt_Speaker");
     SpatialAudioEffectMode effectMode = SpatialAudioEffectMode::AUDIO_STEREO;
-    if (!isSpatializationEnabled_) {
-        effectMode = SpatialAudioEffectMode::AUDIO_STEREO;
-        TriggerCallback(UPDATE_EFFECT_MODE, effectMode);
-        return;
-    }
-    if (!isSourceSyncEnabled_) {
-        effectMode = SpatialAudioEffectMode::AUDIO_VIVID;
-        TriggerCallback(UPDATE_EFFECT_MODE, effectMode);
-        return;
-    }
     for (auto it = sinkInputNodeMap_.begin(); it != sinkInputNodeMap_.end(); ++it) {
-        if (it->second->GetState() != HPAE_SESSION_RUNNING) {
-            continue;
-        }
         HpaeProcessorType sceneType = it->second->connectedProcessorType_;
         AudioChannel channels = it->second->GetNodeInfo().channels;
-        if (channels > STEREO && ((sceneType > HPAE_SCENE_UNCONNECTED &&
-            sceneType < HPAE_SCENE_EFFECT_NONE) || sceneType == HPAE_SCENE_COLLABORATIVE)) {
+        CHECK_AND_CONTINUE(it->second->GetState() == HPAE_SESSION_RUNNING &&
+            ((sceneType > HPAE_SCENE_UNCONNECTED && sceneType < HPAE_SCENE_EFFECT_NONE) ||
+            sceneType == HPAE_SCENE_COLLABORATIVE) && channels > STEREO);
+
+        AudioEncodingType encoding = it->second->GetNodeInfo().encoding;
+        if (encoding == ENCODING_AUDIOVIVID) {
             effectMode = SpatialAudioEffectMode::AUDIO_VIVID;
             break;
         }
+        effectMode = SpatialAudioEffectMode::AUDIO_MULTICHANNEL;
     }
     TriggerCallback(UPDATE_EFFECT_MODE, effectMode);
 }

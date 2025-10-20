@@ -2706,6 +2706,7 @@ void HpaeManager::HandleSpatialEffectModeChange(SpatialAudioEffectMode effectMod
     if (effectMode == effectMode_) {
         return;
     }
+    AUDIO_INFO_LOG("HpaeManager::HandleSpatialEffectModeChange %{public}d", effectMode);
     effectMode_ = effectMode;
     auto request = [this, effectMode]() {
         HpaePolicyManager::GetInstance().UpdateSpatialEffectMode(effectMode);
@@ -2716,7 +2717,7 @@ void HpaeManager::HandleSpatialEffectModeChange(SpatialAudioEffectMode effectMod
             return;
         }
         std::string identity = IPCSkeleton::ResetCallingIdentity();
-        // AudioServer
+        // AudioPolicyServer
         int32_t ret = gsp->HandleSpatialEffectModeChange(effectMode);
         IPCSkeleton::SetCallingIdentity(identity);
         if (ret != 0) {
