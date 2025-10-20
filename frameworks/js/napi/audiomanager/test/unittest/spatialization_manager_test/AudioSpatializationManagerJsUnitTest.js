@@ -1063,58 +1063,58 @@ describe("AudioSpatializationManagerJsTest", function () {
   })
 
   /*
-   * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_001
+   * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_005
    * @tc.desc:setSourceSyncEnabled enable success - callback
    * @tc.type: FUNC
    * @tc.require: I7V04L
    */
-  it("SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_001", 0, async function (done) {
+  it("SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_005", 0, async function (done) {
     audioSpatializationManager.setSourceSyncEnabled(true, (err) => {
       if (err) {
-        console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_001 ERROR: ${JSON.stringify(err)}`);
+        console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_005 ERROR: ${JSON.stringify(err)}`);
         expect(false).assertTrue();
         done();
         return;
       }
-      console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_001 SUCCESS`);
+      console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_005 SUCCESS`);
       done();
     })
   })
 
   /*
-   * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_002
+   * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_006
    * @tc.desc:setSourceSyncEnabled disable success - callback
    * @tc.type: FUNC
    * @tc.require: I7V04L
    */
-  it("SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_002", 0, async function (done) {
+  it("SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_006", 0, async function (done) {
     audioSpatializationManager.setSourceSyncEnabled(false, (err) => {
       if (err) {
-        console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_002 ERROR: ${JSON.stringify(err)}`);
+        console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_006 ERROR: ${JSON.stringify(err)}`);
         expect(false).assertTrue();
         done();
         return;
       }
-      console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_002 SUCCESS`);
+      console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_006 SUCCESS`);
       done();
     })
   })
 
   /*
-   * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_003
+   * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_007
    * @tc.desc:setSourceSyncEnabled no parameter - callback
    * @tc.type: FUNC
    * @tc.require: I7V04L
    */
-  it("SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_003", 0, async function (done) {
+  it("SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_007", 0, async function (done) {
     try {
       audioSpatializationManager.setSourceSyncEnabled((err) => {
-        console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_003 check no parameter ERROR`);
+        console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_007 check no parameter ERROR`);
         expect().assertFail();
         done();
       })
     } catch (err) {
-      console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_003 check no parameter PASS, \
+      console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_007 check no parameter PASS, \
         errorcode ${err.code}`);
       expect(err.code).assertEqual(ERROR_INPUT_INVALID);
       done();
@@ -1122,20 +1122,20 @@ describe("AudioSpatializationManagerJsTest", function () {
   })
 
   /*
-   * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_004
+   * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_008
    * @tc.desc:setSourceSyncEnabled check number parameter - callback
    * @tc.type: FUNC
    * @tc.require: I7V04L
    */
-  it("SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_004", 0, async function (done) {
+  it("SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_008", 0, async function (done) {
     try {
       audioSpatializationManager.setSourceSyncEnabled(numberParameter, (err) => {
-        console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_004 check number parameter ERROR`);
+        console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_008 check number parameter ERROR`);
         expect().assertFail();
         done();
       })
     } catch (err) {
-      console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_004 check number parameter PASS, \
+      console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_SOURCE_SYNC_ENABLED_008 check number parameter PASS, \
         errorcode ${err.code}`);
       expect(err.code).assertEqual(ERROR_INPUT_INVALID);
       done();
@@ -1182,13 +1182,13 @@ describe("AudioSpatializationManagerJsTest", function () {
 
   /*
    * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_ON_SOURCE_SYNC_ENABLED_CHANGE_001
-   * @tc.desc:on(sourceSyncEnabled) success
+   * @tc.desc:on(sourceSyncEnabledChange) success
    * @tc.type: FUNC
    * @tc.require: I7V04L
    */
   it("SUB_AUDIO_SPATIALIZATION_MANAGER_ON_SOURCE_SYNC_ENABLED_CHANGE_001", 0, async function (done) {
     try {
-      audioSpatializationManager.on("sourceSyncEnabled", (data) => {
+      audioSpatializationManager.on("sourceSyncEnabledChange", (data) => {
       });
       console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_ON_SOURCE_SYNC_ENABLED_CHANGE_001 SUCCESS.`);
       expect(true).assertTrue();
@@ -1202,13 +1202,13 @@ describe("AudioSpatializationManagerJsTest", function () {
 
   /*
    * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_ON_SOURCE_SYNC_ENABLED_CHANGE_002
-   * @tc.desc:on(sourceSyncEnabled) check number parameter
+   * @tc.desc:on(sourceSyncEnabledChange) check number parameter
    * @tc.type: FUNC
    * @tc.require: I7V04L
    */
   it("SUB_AUDIO_SPATIALIZATION_MANAGER_ON_SOURCE_SYNC_ENABLED_CHANGE_002", 0, async function (done) {
     try {
-      audioSpatializationManager.on("sourceSyncEnabled", numberParameter, (data) => {
+      audioSpatializationManager.on("sourceSyncEnabledChange", numberParameter, (data) => {
       });
       console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_ON_SOURCE_SYNC_ENABLED_CHANGE_002 number parameter failed.`);
       expect().assertFail();

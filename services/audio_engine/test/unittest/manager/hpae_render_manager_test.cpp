@@ -2006,7 +2006,7 @@ HWTEST_F(HpaeRendererManagerTest, UpdateSpatializationState_001, TestSize.Level0
 
     std::shared_ptr<IHpaeRendererManager> hpaeOffloadRendererManager =
         std::make_shared<HpaeOffloadRendererManager>(sinkInfo);
-    EXPECT_EQ(hpaeRendererManager->UpdateSpatializationState(true, true), SUCCESS);
+    EXPECT_EQ(hpaeOffloadRendererManager->UpdateSpatializationState(true, true), SUCCESS);
 }
 
 /**
@@ -2017,21 +2017,18 @@ HWTEST_F(HpaeRendererManagerTest, UpdateSpatializationState_001, TestSize.Level0
  */
 HWTEST_F(HpaeRendererManagerTest, UpdateSpatialEffectMode_001, TestSize.Level0)
 {
-    HpaeSinkInfo sinkInfo = GetSinkInfo();
-    std::shared_ptr<HpaeRendererManager> hpaeRendererManager = std::make_shared<HpaeRendererManager>(sinkInfo);
-    auto mockCallback = std::make_shared<MockSendMsgCallback>();
-    EXPECT_CALL(*mockCallback, Invoke(UPDATE_EFFECT_MODE, testing::_))
+    EXPECT_NE(hpaeRendererManager_, nullptr);
+    EXPECT_CALL(*mockCallback_, Invoke(UPDATE_EFFECT_MODE, testing::_))
         .Times(3);
-    hpaeRendererManager->weakCallback_ = mockCallback;
-    hpaeRendererManager->isSpatializationEnabled_ = false;
-    hpaeRendererManager->UpdateSpatialEffectMode();
+    hpaeRendererManager_->isSpatializationEnabled_ = false;
+    hpaeRendererManager_->UpdateSpatialEffectMode();
     
-    hpaeRendererManager->isSpatializationEnabled_ = true;
-    hpaeRendererManager->isSourceSyncEnabled_ = false;
-    hpaeRendererManager->UpdateSpatialEffectMode();
+    hpaeRendererManager_->isSpatializationEnabled_ = true;
+    hpaeRendererManager_->isSourceSyncEnabled_ = false;
+    hpaeRendererManager_->UpdateSpatialEffectMode();
 
-    hpaeRendererManager->isSpatializationEnabled_ = true;
-    hpaeRendererManager->isSourceSyncEnabled_ = true;
-    hpaeRendererManager->UpdateSpatialEffectMode();
+    hpaeRendererManager_->isSpatializationEnabled_ = true;
+    hpaeRendererManager_->isSourceSyncEnabled_ = true;
+    hpaeRendererManager_->UpdateSpatialEffectMode();
 }
 }  // namespace

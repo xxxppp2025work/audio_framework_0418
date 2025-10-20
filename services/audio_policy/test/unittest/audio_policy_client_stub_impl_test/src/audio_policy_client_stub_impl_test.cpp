@@ -1717,7 +1717,7 @@ HWTEST(AudioPolicyClientStubImplTest, AudioPolicyClientStubImpl_085, TestSize.Le
     EXPECT_EQ(result, SUCCESS);
 
     int32_t mode = SpatialAudioEffectMode::AUDIO_VIVID;
-    audioPolicyClient->OnSourceSyncEnabledChange(mode);
+    audioPolicyClient->OnSpatialAudioEffectModeChange(mode);
     EXPECT_NE(audioPolicyClient, nullptr);
 }
 } // namespace AudioStandard

@@ -301,6 +301,7 @@ void AudioPolicyClientHolder::OnSourceSyncEnabledChangeForAnyDevice(
     CHECK_AND_RETURN_LOG(audioPolicyClient_ != nullptr, "audioPolicyClient_ is nullptr.");
     if (hasSystemPermission_) {
         AudioDeviceDescriptor::ClientInfo clientInfo { apiVersion_ };
+        clientInfo.isSupportedNearlink_ = isSupportedNearlink_;
         deviceDescriptor->SetClientInfo(clientInfo);
         audioPolicyClient_->OnSourceSyncEnabledChangeForAnyDevice(deviceDescriptor, enabled);
     } else {

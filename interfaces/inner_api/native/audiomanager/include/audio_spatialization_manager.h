@@ -442,7 +442,7 @@ public:
     /**
      * @brief Get current audio effectmode
      *
-     * @return Returns current spatialization effce mode enum defined in {@link audio_effect.h}.
+     * @return Returns current spatialization effcet mode enum defined in {@link audio_effect.h}.
      * @since 12
      */
     SpatialAudioEffectMode GetEffectMode();

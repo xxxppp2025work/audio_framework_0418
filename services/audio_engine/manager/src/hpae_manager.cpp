@@ -2689,9 +2689,9 @@ const sptr<IAudioPolicy> HpaeManager::GetAudioPolicyServerProxy()
         "[HpaeManager] audio policy server remote object is NULL.");
 
     const sptr<IAudioPolicy> gsp = iface_cast<IAudioPolicy>(object);
-    CHECK_AND_RETURN_RET_LOG(g_adProxy != nullptr, nullptr,
-        "[HpaeManager] init g_adProxy is NULL.");
-        
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, nullptr,
+        "[HpaeManager] init gsp is NULL.");
+
     if (!object->IsProxyObject() || RegisterDeathRecipientInner(object)) {
         g_adProxy = gsp;
     }

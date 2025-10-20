@@ -448,7 +448,7 @@ public:
     int32_t SetSourceSyncEnabled(
         const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool enable) override;
     
-    ErrCode GetEffectMode(int32_t &ret) override;
+    int32_t GetEffectMode(int32_t &ret) override;
 
     int32_t HandleSpatialEffectModeChange(int32_t ret) override;
 

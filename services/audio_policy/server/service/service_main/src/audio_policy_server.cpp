@@ -4222,7 +4222,7 @@ int32_t AudioPolicyServer::SetSourceSyncEnabled(const std::shared_ptr<AudioDevic
     return audioSpatializationService_.SetSourceSyncEnabled(selectedAudioDevice, enable);
 }
 
-ErrCode AudioPolicyServer::GetEffectMode(int32_t &effectMode)
+int32_t AudioPolicyServer::GetEffectMode(int32_t &effectMode)
 {
     bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
     if (!hasSystemPermission) {
