@@ -1504,7 +1504,7 @@ HWTEST_F(AudioStreamCollectorUnitTest, UpdateRendererDeviceInfo_003, TestSize.Le
     AudioStreamCollector audioStreamCollector_;
     AudioDeviceDescriptor outputDeviceInfo(AudioDeviceDescriptor::DEVICE_INFO);
     outputDeviceInfo.deviceType_ = DeviceType::DEVICE_TYPE_SPEAKER;
-    outputDeviceInfo.deviceType_ = "NOTLOCALDEVICE";
+    outputDeviceInfo.networkId_ = "NOTLOCALDEVICE";
     auto info1 = std::make_unique<AudioRendererChangeInfo>();
     info1->outputDeviceInfo.deviceType_ = DeviceType::DEVICE_TYPE_EARPIECE;
     audioStreamCollector_.audioRendererChangeInfos_.push_back(std::move(info1));
