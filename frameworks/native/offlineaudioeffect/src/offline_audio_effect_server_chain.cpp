@@ -102,8 +102,11 @@ static void InitControllerDescriptor()
     CHECK_AND_RETURN_LOG(model, "get all descriptor failed, effectmodel is nullptr");
     struct EffectControllerDescriptor descs[MAX_DESCRIPTOR_NUM];
     int32_t ret = model->GetAllEffectDescriptors(model, descs, &descsLen);
-    CHECK_AND_RETURN_LOG(model, "get all descriptor failed, errCode is %{public}d", ret);
+    CHECK_AND_RETURN_LOG(ret == SUCCESS, "get all descriptor failed, errCode is %{public}d", ret);
     for (uint32_t i = 0; i < descsLen; i++) {
+        CHECK_AND_CONTINUE_LOG(descs[i].effectName != nullptr, "descs[i].effectName is nullptr");
+        CHECK_AND_CONTINUE_LOG(descs[i].libName != nullptr, "descs[i].libName is nullptr");
+        CHECK_AND_CONTINUE_LOG(descs[i].effectId != nullptr, "descs[i].effectId is nullptr");
         g_chainName2infoMap.insert_or_assign(descs[i].effectName,
             std::make_pair(std::string(descs[i].libName), std::string(descs[i].effectId)));
         FreeIfNotNull(descs[i].effectName);
@@ -228,6 +231,21 @@ int32_t OfflineAudioEffectServerChain::Prepare(const std::shared_ptr<AudioShared
 {
     serverBufferIn_ = bufferIn;
     serverBufferOut_ = bufferOut;
+    int8_t input[MAX_REPLY_LEN] = {0};
+    int8_t output[MAX_REPLY_LEN] = {0};
+    uint32_t replyLen = MAX_REPLY_LEN;
+
+    if (controller_) {
+        int32_t ret = controller_->SendCommand(controller_, AUDIO_EFFECT_COMMAND_RESET,
+            input, MAX_REPLY_LEN, output, &replyLen);
+        if (ret != SUCCESS) {
+            AUDIO_ERR_LOG("%{public}s effect COMMAND_RESET failed, errCode is %{public}d", chainName_.c_str(), ret);
+        } else {
+            firstProcess_ = 0;
+        }
+    } else {
+        AUDIO_ERR_LOG("reset failed, controller is nullptr");
+    }
     AUDIO_INFO_LOG("Prepare in server done");
     return SUCCESS;
 }
@@ -258,6 +276,7 @@ int32_t OfflineAudioEffectServerChain::Process(uint32_t inSize, uint32_t outSize
     ret = memcpy_s(reinterpret_cast<int8_t *>(serverBufferOut_->GetBase()), outSize,
         output.rawData, output.frameCount * GetFormatByteSize(offlineConfig_.outputCfg.format));
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "memcpy failed, ret:%{public}d", ret);
+    firstProcess_ = true;
     FreeIfNotNull(output.rawData);
 
     DumpFileUtil::WriteDumpFile(dumpFileOut_, serverBufferOut_->GetBase(), outSize);
