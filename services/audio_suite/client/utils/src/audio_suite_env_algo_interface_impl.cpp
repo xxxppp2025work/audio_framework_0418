@@ -27,6 +27,9 @@
 namespace OHOS {
 namespace AudioStandard {
 namespace AudioSuite {
+namepace{
+    const string ALGO_SO_PATH = "/system/lib64/libimedia_sws.z.so";
+}
 
 AudioSuiteEnvAlgoInterfaceImpl::AudioSuiteEnvAlgoInterfaceImpl()
 {}
@@ -44,7 +47,7 @@ int32_t AudioSuiteEnvAlgoInterfaceImpl::Init()
         AUDIO_ERR_LOG("AudioSuiteEnvAlgoInterfaceImpl already inited");
         return ERROR;
     }
-    std::string soPath = "/system/lib64/libimedia_sws.z.so";
+    std::string soPath = ALGO_SO_PATH;
     libHandle_ = dlopen(soPath.c_str(), RTLD_LAZY | RTLD_GLOBAL);
     CHECK_AND_RETURN_RET_LOG(libHandle_ != nullptr, ERROR, "dlopen algo: %{private}s so fail", soPath.c_str());
 
@@ -108,9 +111,9 @@ iMedia_Env_PARA StringToEnvMode(const std::string &modStr)
     }
 }
 
-int32_t AudioSuiteEnvAlgoInterfaceImpl::SetParameter(const std::string &envType, const std::string &envType2)
+int32_t AudioSuiteEnvAlgoInterfaceImpl::SetParameter(const std::string& paramType, const std::string& paramValue)
 {
-    para_ = StringToEnvMode(envType);
+    para_ = StringToEnvMode(paramValue);
     int32_t ret = algoApi_.initAlgo(runBuf_.data(), scratchBuf_.data(), stSize_.iScracthSize, para_);
     if (IMEDIA_SWS_EOK != ret) {
         AUDIO_ERR_LOG("iMedia_Env_Init ERROR: %{public}d", ret);
@@ -148,7 +151,7 @@ int32_t AudioSuiteEnvAlgoInterfaceImpl::SetParameter(const std::string &envType,
 
 int32_t AudioSuiteEnvAlgoInterfaceImpl::GetParameter(const std::string &paramType, std::string &paramValue)
 {
-    iMedia_Env_PARA param;
+    iMedia_Env_PARA param = {};
     algoApi_.getPara(runBuf_.data(), &param);
     if (param != para_) {
         AUDIO_ERR_LOG("Set or get wrong param, set = %{public}d, get = %{public}d",
@@ -162,6 +165,11 @@ int32_t AudioSuiteEnvAlgoInterfaceImpl::GetParameter(const std::string &paramTyp
 
 int32_t AudioSuiteEnvAlgoInterfaceImpl::Apply(std::vector<uint8_t *> &pcmInBuf, std::vector<uint8_t *> &pcmOutBuf)
 {
+    CHECK_AND_RETURN_RET_LOG(!pcmInBuf.empty(), ERROR, "pcmInBuf is empty");
+    CHECK_AND_RETURN_RET_LOG(pcmInBuf[0] != nullptr, ERROR, "pcmInBuf is empty");
+    CHECK_AND_RETURN_RET_LOG(!pcmOutBuf.empty(), ERROR, "pcmOutBuf is empty");
+    CHECK_AND_RETURN_RET_LOG(pcmOutBuf[0] != nullptr, ERROR, "pcmOutBuf is empty");
+
     int32_t ret = -1;
     size_t start = 0;
     size_t i = 0;
