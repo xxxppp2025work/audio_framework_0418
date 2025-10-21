@@ -29,8 +29,6 @@
 namespace OHOS {
 namespace AudioStandard {
 namespace {
-const uint32_t FIRST_SESSIONID = 100000;
-constexpr uint32_t MAX_VALID_SESSIONID = UINT32_MAX - FIRST_SESSIONID;
 }
 
 PolicyHandler& PolicyHandler::GetInstance()
