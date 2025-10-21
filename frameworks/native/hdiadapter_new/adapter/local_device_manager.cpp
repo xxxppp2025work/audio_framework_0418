@@ -153,6 +153,7 @@ int32_t LocalDeviceManager::SetVoiceVolume(const std::string &adapterName, float
     static const int32_t SET_VOICE_VOLUME_TIMEOUT = 10; // 10s is better
     AUDIO_INFO_LOG("set modem call, volume: %{public}f", volume);
 
+    std::lock_guard<std::mutex> lock(adapterMtx_);
     Trace trace("LocalDeviceManager::SetVoiceVolume");
     std::shared_ptr<LocalAdapterWrapper> wrapper = GetAdapter(adapterName);
     CHECK_AND_RETURN_RET_LOG(wrapper != nullptr && wrapper->adapter_ != nullptr, ERR_INVALID_HANDLE,
