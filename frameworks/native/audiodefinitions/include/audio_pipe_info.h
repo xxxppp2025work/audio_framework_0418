@@ -54,6 +54,8 @@ public:
 
     bool softLinkFlag_ = false;
 
+    bool needRecreate_ = false;
+
     std::vector<std::shared_ptr<AudioStreamDescriptor>> streamDescriptors_ = {};
 
     std::unordered_map<uint32_t, std::shared_ptr<AudioStreamDescriptor>> streamDescMap_ = {};

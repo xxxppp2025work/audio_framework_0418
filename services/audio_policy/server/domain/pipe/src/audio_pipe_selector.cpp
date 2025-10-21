@@ -87,25 +87,8 @@ std::vector<std::shared_ptr<AudioPipeInfo>> AudioPipeSelector::FetchPipeAndExecu
     }
 
     // Find whether any existing pipe matches
-    for (auto &pipeInfo : selectedPipeInfoList) {
-        std::shared_ptr<PolicyAdapterInfo> adapterInfoPtr = pipeInfoPtr->adapterInfo_.lock();
-        if (adapterInfoPtr == nullptr) {
-            AUDIO_ERR_LOG("Adapter info is null");
-            continue;
-        }
-        AUDIO_INFO_LOG("action %{public}d adapter[%{public}s] pipeRoute[0x%{public}x] streamRoute[0x%{public}x]",
-            pipeInfo->GetAction(), pipeInfo->GetAdapterName().c_str(), pipeInfo->GetRoute(), streamDesc->GetRoute());
-
-        if (pipeInfo->adapterName_ == adapterInfoPtr->adapterName &&
-            pipeInfo->routeFlag_ == streamDesc->routeFlag_) {
-            pipeInfo->streamDescriptors_.push_back(streamDesc);
-            pipeInfo->streamDescMap_[streamDesc->sessionId_] = streamDesc;
-            pipeInfo->pipeAction_ = PIPE_ACTION_UPDATE;
-            AUDIO_INFO_LOG("[PipeFetchInfo] use existing Pipe %{public}s for stream %{public}u",
-                pipeInfo->ToString().c_str(), streamDesc->sessionId_);
-            return selectedPipeInfoList;
-        }
-    }
+    bool findPipe = FindExistingPipe(selectedPipeInfoList, pipeInfoPtr, streamDesc, streamPropInfo);
+    CHECK_AND_RETURN_RET(!findPipe, selectedPipeInfoList);
 
     // Need to open a new pipe for incoming stream
     AudioPipeInfo info = {};
@@ -692,5 +675,51 @@ bool AudioPipeSelector::IsNeedTempMoveToNormal(std::shared_ptr<AudioStreamDescri
         streamDesc->IsRenderStreamNeedRecreate());
 }
 
+bool AudioPipeSelector::FindExistingPipe(std::vector<std::shared_ptr<AudioPipeInfo>> &selectedPipeInfoList,
+    const std::shared_ptr<AdapterPipeInfo> &pipeInfoPtr, const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
+    const std::shared_ptr<PipeStreamPropInfo> &streamPropInfo)
+{
+    for (auto &pipeInfo : selectedPipeInfoList) {
+        std::shared_ptr<PolicyAdapterInfo> adapterInfoPtr = pipeInfoPtr->adapterInfo_.lock();
+        CHECK_AND_CONTINUE_LOG(adapterInfoPtr != nullptr, "Adapter info is null");
+
+        AUDIO_INFO_LOG("action %{public}d adapter[%{public}s] pipeRoute[0x%{public}x] streamRoute[0x%{public}x]",
+            pipeInfo->GetAction(), pipeInfo->GetAdapterName().c_str(), pipeInfo->GetRoute(), streamDesc->GetRoute());
+
+        CHECK_AND_CONTINUE(pipeInfo->adapterName_ == adapterInfoPtr->adapterName &&
+            pipeInfo->routeFlag_ == streamDesc->routeFlag_);
+
+        bool state = IsRemoteOffloadNotMatch(streamPropInfo, pipeInfo);
+        CHECK_AND_RETURN_RET(!state, false);
+
+        pipeInfo->streamDescriptors_.push_back(streamDesc);
+        pipeInfo->streamDescMap_[streamDesc->sessionId_] = streamDesc;
+        pipeInfo->pipeAction_ = PIPE_ACTION_UPDATE;
+        AUDIO_INFO_LOG("[PipeFetchInfo] use existing Pipe %{public}s for stream %{public}u",
+            pipeInfo->ToString().c_str(), streamDesc->sessionId_);
+        return true;
+    }
+    return false;
+}
+
+bool AudioPipeSelector::IsRemoteOffloadNotMatch(const std::shared_ptr<PipeStreamPropInfo> &streamPropInfo,
+    std::shared_ptr<AudioPipeInfo> pipeInfo)
+{
+    std::string channels = std::to_string(AudioDefinitionPolicyUtils::ConvertLayoutToAudioChannel(
+        streamPropInfo->channelLayout_));
+    std::string channelLayout = std::to_string(streamPropInfo->channelLayout_);
+    auto format = AudioDefinitionPolicyUtils::enumToFormatStr[streamPropInfo->format_];
+    std::string sampleRate = std::to_string(streamPropInfo->sampleRate_);
+    bool matchState = (channels == pipeInfo->moduleInfo_.channels &&
+        channelLayout == pipeInfo->moduleInfo_.channelLayout && format == pipeInfo->moduleInfo_.format &&
+        sampleRate == pipeInfo->moduleInfo_.rate) ? true : false;
+
+    if (pipeInfo->name_ == "offload_distributed_output" && !matchState) {
+        AUDIO_INFO_LOG("existing mismatching remote offload pipe need to recreate to match music format");
+        pipeInfo->needRecreate_ = true;
+        return true;
+    }
+    return false;
+}
 } // namespace AudioStandard
 } // namespace OHOS
