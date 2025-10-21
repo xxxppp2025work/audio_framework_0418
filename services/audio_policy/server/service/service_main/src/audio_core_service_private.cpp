@@ -205,6 +205,8 @@ int32_t AudioCoreService::FetchRendererPipesAndExecute(
     }
     AUDIO_INFO_LOG("[PipeFetchStart] all %{public}zu output streams", streamDescs.size());
     std::vector<std::shared_ptr<AudioPipeInfo>> pipeInfos = audioPipeSelector_->FetchPipesAndExecute(streamDescs);
+    auto &pipeInfo = audioPipeSelector_->GetExistedRemoteOffloadPipe();
+    RemoveExistedRemoteOffloadPipe(pipeInfo);
 
     // Update a2dp offload flag here because UpdateActiveRoute() need actual flag.
     audioA2dpOffloadManager_->UpdateA2dpOffloadFlagForAllStream();
@@ -1089,6 +1091,17 @@ void AudioCoreService::RemoveUnusedRecordPipe()
         pipeManager_->RemoveAudioPipeInfo(pipeInfo);
         audioIOHandleMap_.DelIOHandleInfo(pipeInfo->moduleInfo_.name);
     }
+}
+
+void AudioCoreService::RemoveExistedRemoteOffloadPipe(std::shared_ptr<AudioPipeInfo> &pipeInfo)
+{
+    CHECK_AND_RETURN(pipeInfo != nullptr);
+    OffloadType type = REMOTE_OFFLOAD;
+    isOffloadOpened_[type].store(false);
+    audioPolicyManager_.CloseAudioPort(pipeInfo->id_, pipeInfo->paIndex_);
+    pipeManager_->RemoveAudioPipeInfo(pipeInfo);
+    audioIOHandleMap_.DelIOHandleInfo(pipeInfo->moduleInfo_.name);
+    pipeInfo = nullptr;
 }
 
 std::string AudioCoreService::GetAdapterNameBySessionId(uint32_t sessionId)
