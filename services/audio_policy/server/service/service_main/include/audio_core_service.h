@@ -409,6 +409,7 @@ private:
     void ProcessInputPipeUpdate(std::shared_ptr<AudioPipeInfo> pipeInfo, uint32_t &flag);
     void RemoveUnusedPipe();
     void RemoveUnusedRecordPipe();
+    void RemoveRemoteOffloadPipe(std::vector<std::shared_ptr<AudioPipeInfo>> &pipeInfos);
     void MoveStreamSink(std::shared_ptr<AudioStreamDescriptor> streamDesc,
         std::shared_ptr<AudioPipeInfo> pipeInfo, const AudioStreamDeviceChangeReasonExt reason);
     void MoveToNewOutputDevice(std::shared_ptr<AudioStreamDescriptor> streamDesc,

@@ -882,6 +882,7 @@ int32_t AudioCoreService::FetchRendererPipeAndExecute(std::shared_ptr<AudioStrea
     UpdatePlaybackStreamFlag(streamDesc, true);
     AUDIO_INFO_LOG("[PipeFetchStart] AudioFlag 0x%{public}x for stream %{public}d", streamDesc->audioFlag_, sessionId);
     std::vector<std::shared_ptr<AudioPipeInfo>> pipeInfos = audioPipeSelector_->FetchPipeAndExecute(streamDesc);
+    RemoveRemoteOffloadPipe(pipeInfos);
 
     uint32_t sinkId = HDI_INVALID_ID;
     for (auto &pipeInfo : pipeInfos) {
@@ -1085,6 +1086,22 @@ void AudioCoreService::RemoveUnusedRecordPipe()
     for (auto pipeInfo : pipeInfos) {
         CHECK_AND_CONTINUE_LOG(pipeInfo != nullptr, "pipeInfo is nullptr");
         AUDIO_INFO_LOG("[PipeExecInfo] Remove and close Pipe %{public}s", pipeInfo->ToString().c_str());
+        audioPolicyManager_.CloseAudioPort(pipeInfo->id_, pipeInfo->paIndex_);
+        pipeManager_->RemoveAudioPipeInfo(pipeInfo);
+        audioIOHandleMap_.DelIOHandleInfo(pipeInfo->moduleInfo_.name);
+    }
+}
+
+void AudioCoreService::RemoveRemoteOffloadPipe(std::vector<std::shared_ptr<AudioPipeInfo>> &pipeInfos)
+{
+    for (auto pipeInfo : pipeInfos) {
+        CHECK_AND_CONTINUE(pipeInfo != nullptr && pipeInfo->name_ == "offload_distributed_output" &&
+            pipeInfo->needRecreate);
+        OffloadType type = REMOTE_OFFLOAD;
+        CHECK_AND_CONTINUE(isOffloadOpened_[type].load());
+        isOffloadOpened_[type].store(false);
+        AUDIO_INFO_LOG("[PipeExecInfo] Remove and close mismatching remote offload Pipe %{public}s",
+            pipeInfo->ToString().c_str());
         audioPolicyManager_.CloseAudioPort(pipeInfo->id_, pipeInfo->paIndex_);
         pipeManager_->RemoveAudioPipeInfo(pipeInfo);
         audioIOHandleMap_.DelIOHandleInfo(pipeInfo->moduleInfo_.name);
