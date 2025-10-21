@@ -69,6 +69,7 @@ typedef struct RemoteAdapterWrapper {
     std::mutex captureCallbackMtx_;
     sptr<RemoteIAudioCallback> hdiCallback_ = nullptr;
     bool isValid_ = true;
+    std::atomic<bool> isCreating_ = false;
 } RemoteAdapterWrapper;
 
 class RemoteDeviceManager : public IDeviceManager {
