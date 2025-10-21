@@ -234,7 +234,7 @@ void HpaeDfxMapTree::PrintTree(std::string &outStr) const
         return;
     }
     auto roots = GetRoots();
-    outStr += "Nodes Connect Graph Structure (Total nodes: " + std::to_string(nodeMap_.size()) + 
+    outStr += "Nodes Connect Graph Structure (Total nodes: " + std::to_string(nodeMap_.size()) +
         ", Total Roots: " + std::to_string(roots.size()) + ")\n";
 
     for (size_t i = 0; i < roots.size(); ++i) {

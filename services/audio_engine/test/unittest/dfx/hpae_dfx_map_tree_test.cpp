@@ -317,9 +317,9 @@ HWTEST_F(HpaeDfxMapTreeTest, HpaeDfxMapTree_014, TestSize.Level1)
 {
     dfxTree_->ConnectNodes(inputNode_, effectNode_);
     
-    HpaeDfxNodeInfo updatedEffect {2, 2002, 2048, 10, SAMPLE_RATE_96000, 0, SAMPLE_S24LE, MONO, 
-                                  CH_LAYOUT_MONO, NONE_FADE, STREAM_MUSIC, HPAE_SCENE_DEFAULT,
-                                  "BT", "net123", "BT Speaker", "EnhancedEffect", SOURCE_TYPE_INVALID};
+    HpaeDfxNodeInfo updatedEffect {2, 2002, 2048, 10, SAMPLE_RATE_96000, 0, SAMPLE_S24LE, MONO,
+        CH_LAYOUT_MONO, NONE_FADE, STREAM_MUSIC, HPAE_SCENE_DEFAULT,
+        "BT", "net123", "BT Speaker", "EnhancedEffect", SOURCE_TYPE_INVALID};
     
     dfxTree_->UpdateNodeInfo(effectNode_.nodeId, updatedEffect);
 
@@ -349,9 +349,9 @@ HWTEST_F(HpaeDfxMapTreeTest, HpaeDfxMapTree_014, TestSize.Level1)
  */
 HWTEST_F(HpaeDfxMapTreeTest, HpaeDfxMapTree_015, TestSize.Level1)
 {
-    HpaeDfxNodeInfo nonExistentInfo {9999, 9999, 1024, 0, SAMPLE_RATE_48000, 0, SAMPLE_F32LE, STEREO, 
-                                    CH_LAYOUT_STEREO, NONE_FADE, STREAM_MUSIC, HPAE_SCENE_DEFAULT,
-                                    "", "", "", "NonExistent", SOURCE_TYPE_INVALID};
+    HpaeDfxNodeInfo nonExistentInfo {9999, 9999, 1024, 0, SAMPLE_RATE_48000, 0, SAMPLE_F32LE, STEREO,
+        CH_LAYOUT_STEREO, NONE_FADE, STREAM_MUSIC, HPAE_SCENE_DEFAULT,
+        "", "", "", "NonExistent", SOURCE_TYPE_INVALID};
     
     dfxTree_->UpdateNodeInfo(9999, nonExistentInfo);
     

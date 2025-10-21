@@ -28,7 +28,7 @@ namespace AudioStandard {
 namespace HPAE {
 class DfxMapTreeNode {
 public:
-    DfxMapTreeNode(const HpaeDfxNodeInfo &info);
+    explicit DfxMapTreeNode(const HpaeDfxNodeInfo &info);
     ~DfxMapTreeNode() = default;
     const HpaeDfxNodeInfo &GetNodeInfo() const;
     uint32_t GetNodeId() const;
