@@ -625,6 +625,17 @@ int32_t HpaeRendererManager::DisConnectInputSession(uint32_t sessionId)
         return SUCCESS;
     }
     HpaeProcessorType sceneType = sinkInputNodeMap_[sessionId]->connectedProcessorType_;
+    // refresh stream type and usage
+    for (auto &[nodeSessionId, nodePtr] : sinkInputNodeMap_) {
+        if (node->connectedProcessorType_ != sceneType || nodeSessionId == sessionId) {
+            continue;
+        }
+        auto nodePtr = SafeGetMap(sceneClusterMap_, sceneType);
+        if (nodePtr != nullptr) {
+            UpdateStreamProp(node, nodePtr->GetSharedInstance());
+        };
+        break;
+    }
     if (SafeGetMap(sceneClusterMap_, sceneType)) {
         DisConnectInputCluster(sessionId, sceneType);
     }
