@@ -134,8 +134,11 @@ int32_t RemoteDeviceManager::SetAudioParameter(const std::string &adapterName, c
     AUDIO_INFO_LOG("key: %{public}d, condition: %{public}s, value: %{public}s", key, condition.c_str(), value.c_str());
 
     std::shared_ptr<RemoteAdapterWrapper> wrapper = GetAdapter(adapterName);
-    CHECK_AND_RETURN_RET_LOG(wrapper != nullptr && wrapper->adapter_ != nullptr, ERR_NULL_POINTER,
-        "adapter %{public}s is nullptr", adapterName.c_str());
+    CHECK_AND_RETURN_RET_LOG(wrapper != nullptr, ERR_NULL_POINTER, "adapter %{public}s is nullptr",
+        adapterName.c_str());
+    std::unique_lock<std::mutex> innerLock(wrapper->adapterMtx_);
+    CHECK_AND_RETURN_RET_LOG(wrapper->adapter_ != nullptr, ERR_NULL_POINTER, "adapter %{public}s is nullptr",
+        adapterName.c_str());
     AudioExtParamKey hdiKey = AudioExtParamKey(key);
     int32_t ret = wrapper->adapter_->SetExtraParams(hdiKey, condition, value);
     JUDGE_AND_ERR_LOG(ret != SUCCESS, "set param fail, error code: %{public}d", ret);
@@ -153,8 +156,9 @@ std::string RemoteDeviceManager::GetAudioParameter(const std::string &adapterNam
     AUDIO_INFO_LOG("key: %{public}d, condition: %{public}s", key, condition.c_str());
 
     std::shared_ptr<RemoteAdapterWrapper> wrapper = GetAdapter(adapterName);
-    CHECK_AND_RETURN_RET_LOG(wrapper != nullptr && wrapper->adapter_ != nullptr, "", "adapter %{public}s is nullptr",
-        adapterName.c_str());
+    CHECK_AND_RETURN_RET_LOG(wrapper != nullptr, "", "adapter %{public}s is nullptr", adapterName.c_str());
+    std::unique_lock<std::mutex> innerLock(wrapper->adapterMtx_);
+    CHECK_AND_RETURN_RET_LOG(wrapper->adapter_ != nullptr, "", "adapter %{public}s is nullptr", adapterName.c_str());
     AudioExtParamKey hdiKey = AudioExtParamKey(key);
     std::string value;
     int32_t ret = wrapper->adapter_->GetExtraParams(hdiKey, condition.c_str(), value);
@@ -198,8 +202,11 @@ int32_t RemoteDeviceManager::SetOutputRoute(const std::string &adapterName, cons
     route.sinks.push_back(sink);
 
     std::shared_ptr<RemoteAdapterWrapper> wrapper = GetAdapter(adapterName);
-    CHECK_AND_RETURN_RET_LOG(wrapper != nullptr && wrapper->adapter_ != nullptr, ERR_INVALID_HANDLE,
-        "adapter %{public}s is nullptr", adapterName.c_str());
+    CHECK_AND_RETURN_RET_LOG(wrapper != nullptr, ERR_INVALID_HANDLE, "adapter %{public}s is nullptr",
+        adapterName.c_str());
+    std::unique_lock<std::mutex> innerLock(wrapper->adapterMtx_);
+    CHECK_AND_RETURN_RET_LOG(wrapper->adapter_ != nullptr, ERR_INVALID_HANDLE, "adapter %{public}s is nullptr",
+        adapterName.c_str());
     ret = wrapper->adapter_->UpdateAudioRoute(route, wrapper->routeHandle_);
 
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "update route fail");
@@ -231,8 +238,11 @@ int32_t RemoteDeviceManager::SetInputRoute(const std::string &adapterName, Devic
     route.sinks.push_back(sink);
 
     std::shared_ptr<RemoteAdapterWrapper> wrapper = GetAdapter(adapterName);
-    CHECK_AND_RETURN_RET_LOG(wrapper != nullptr && wrapper->adapter_ != nullptr, ERR_INVALID_HANDLE,
-        "adapter %{public}s is nullptr", adapterName.c_str());
+    CHECK_AND_RETURN_RET_LOG(wrapper != nullptr, ERR_INVALID_HANDLE, "adapter %{public}s is nullptr",
+        adapterName.c_str());
+    std::unique_lock<std::mutex> innerLock(wrapper->adapterMtx_);
+    CHECK_AND_RETURN_RET_LOG(wrapper->adapter_ != nullptr, ERR_INVALID_HANDLE, "adapter %{public}s is nullptr",
+        adapterName.c_str());
     ret = wrapper->adapter_->UpdateAudioRoute(route, wrapper->routeHandle_);
 
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "update route fail");
@@ -315,12 +325,15 @@ void *RemoteDeviceManager::CreateRender(const std::string &adapterName, void *pa
     AudioDeviceDescriptor &remoteDeviceDesc = *(static_cast<struct AudioDeviceDescriptor *>(deviceDesc));
 
     std::shared_ptr<RemoteAdapterWrapper> wrapper = GetAdapter(adapterName, true);
-    CHECK_AND_RETURN_RET_LOG(wrapper != nullptr && wrapper->adapter_ != nullptr, nullptr,
-        "adapter %{public}s is nullptr", adapterName.c_str());
+    CHECK_AND_RETURN_RET_LOG(wrapper != nullptr, nullptr, "adapter %{public}s is nullptr", adapterName.c_str());
+    std::unique_lock<std::mutex> innerLock(wrapper->adapterMtx_);
+    CHECK_AND_RETURN_RET_LOG(wrapper->adapter_ != nullptr, nullptr, "adapter %{public}s is nullptr",
+        adapterName.c_str());
     remoteDeviceDesc.portId = GetPortId(PORT_OUT);
 
     sptr<IAudioRender> render = nullptr;
     int32_t ret = wrapper->adapter_->CreateRender(remoteDeviceDesc, remoteParam, render, hdiRenderId);
+    innerLock.unlock();
     if (ret != SUCCESS || render == nullptr) {
         AUDIO_ERR_LOG("create render fail");
         wrapper->isValid_ = false;
@@ -352,7 +365,9 @@ void RemoteDeviceManager::DestroyRender(const std::string &adapterName, uint32_t
         }
         return;
     }
+    std::unique_lock<std::mutex> innerLock(wrapper->adapterMtx_);
     wrapper->adapter_->DestroyRender(hdiRenderId);
+    innerLock.unlock();
 
     std::lock_guard<std::mutex> lock(wrapper->renderMtx_);
     wrapper->hdiRenderIds_.erase(hdiRenderId);
@@ -367,12 +382,15 @@ void *RemoteDeviceManager::CreateCapture(const std::string &adapterName, void *p
     AudioDeviceDescriptor &remoteDeviceDesc = *(static_cast<struct AudioDeviceDescriptor *>(deviceDesc));
 
     std::shared_ptr<RemoteAdapterWrapper> wrapper = GetAdapter(adapterName, true);
-    CHECK_AND_RETURN_RET_LOG(wrapper != nullptr && wrapper->adapter_ != nullptr, nullptr,
-        "adapter %{public}s is nullptr", adapterName.c_str());
+    CHECK_AND_RETURN_RET_LOG(wrapper != nullptr, nullptr, "adapter %{public}s is nullptr", adapterName.c_str());
+    std::unique_lock<std::mutex> innerLock(wrapper->adapterMtx_);
+    CHECK_AND_RETURN_RET_LOG(wrapper->adapter_ != nullptr, nullptr, "adapter %{public}s is nullptr",
+        adapterName.c_str());
     remoteDeviceDesc.portId = GetPortId(PORT_IN);
 
     sptr<IAudioCapture> capture = nullptr;
     int32_t ret = wrapper->adapter_->CreateCapture(remoteDeviceDesc, remoteParam, capture, hdiCaptureId);
+    innerLock.unlock();
     if (ret != SUCCESS || capture == nullptr) {
         AUDIO_ERR_LOG("create capture fail");
         wrapper->isValid_ = false;
@@ -404,7 +422,9 @@ void RemoteDeviceManager::DestroyCapture(const std::string &adapterName, uint32_
         }
         return;
     }
+    std::unique_lock<std::mutex> innerLock(wrapper->adapterMtx_);
     wrapper->adapter_->DestroyCapture(hdiCaptureId);
+    innerLock.unlock();
 
     std::lock_guard<std::mutex> lock(wrapper->captureMtx_);
     wrapper->hdiCaptureIds_.erase(hdiCaptureId);
