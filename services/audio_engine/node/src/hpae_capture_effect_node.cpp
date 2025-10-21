@@ -115,7 +115,7 @@ void HpaeCaptureEffectNode::ConnectWithInfo(const std::shared_ptr<OutputNode<Hpa
     inputStream_.Connect(realPreNode, preNode->GetOutputPort(nodeInfo));
 #ifdef ENABLE_HIDUMP_DFX
     if (auto callback = GetNodeStatusCallback().lock()) {
-        callback->OnNotifyDfxNodeInfo(true, realPreNode->GetNodeId(), GetNodeInfo());
+        callback->OnNotifyDfxNodeInfo(true, realPreNode->GetNodeInfo(), GetNodeInfo());
     }
 #endif
 }
@@ -125,10 +125,11 @@ void HpaeCaptureEffectNode::DisConnectWithInfo(const std::shared_ptr<OutputNode<
 {
     CHECK_AND_RETURN_LOG(!inputStream_.CheckIfDisConnected(preNode->GetOutputPort(nodeInfo)),
         "%{public}u has disconnected with preNode", GetNodeId());
-    inputStream_.DisConnect(preNode->GetOutputPort(nodeInfo, true));
+    const auto port = preNode->GetOutputPort(nodeInfo, true);
+    inputStream_.DisConnect(port);
 #ifdef ENABLE_HIDUMP_DFX
     if (auto callback = GetNodeStatusCallback().lock()) {
-        callback->OnNotifyDfxNodeInfo(false, GetNodeId(), GetNodeInfo());
+        callback->OnNotifyDfxNodeInfo(false, port->GetNodeInfo(), GetNodeInfo());
     }
 #endif
 }

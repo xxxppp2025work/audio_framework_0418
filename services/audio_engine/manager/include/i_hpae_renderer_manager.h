@@ -20,7 +20,7 @@
 #include "i_capturer_stream.h"
 #include "hpae_sink_input_node.h"
 #include "hpae_stream_manager.h"
-#include "hpae_dfx_tree.h"
+#include "hpae_dfx_map_tree.h"
 #include "hpae_co_buffer_node.h"
 #include "hpae_sink_virtual_output_node.h"
 namespace OHOS {
@@ -97,7 +97,7 @@ public:
 
     virtual void UploadDumpSinkInfo(std::string& deviceName);
 
-    virtual void OnNotifyDfxNodeInfo(bool isConnect, uint32_t preNodeId, HpaeDfxNodeInfo &nodeInfo);
+    virtual void OnNotifyDfxNodeInfo(bool isConnect, HpaeDfxNodeInfo &parentNodeInfo, HpaeDfxNodeInfo &childNodeInfo);
 
     virtual void OnNotifyDfxNodeInfoChanged(uint32_t nodeId, const HpaeDfxNodeInfo &nodeInfo)
     {
@@ -113,7 +113,7 @@ public:
 
 private:
 #ifdef ENABLE_HIDUMP_DFX
-    HpaeDfxTree dfxTree_;
+    HpaeDfxMapTree dfxTree_;
 #endif
 };
 }  // namespace HPAE

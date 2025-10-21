@@ -353,7 +353,7 @@ void HpaeAudioFormatConverterNode::ConnectWithInfo(const std::shared_ptr<OutputN
     converterOutput_.SetSourceBufferType(nodeInfo.sourceBufferType);
 #ifdef ENABLE_HIDUMP_DFX
     if (auto callback = GetNodeStatusCallback().lock()) {
-        callback->OnNotifyDfxNodeInfo(true, preNode->GetSharedInstance()->GetNodeId(), GetNodeInfo());
+        callback->OnNotifyDfxNodeInfo(true, preNode->GetSharedInstance()->GetNodeInfo(), GetNodeInfo());
     }
 #endif
 }
@@ -363,7 +363,7 @@ void HpaeAudioFormatConverterNode::DisConnectWithInfo(const std::shared_ptr<Outp
     inputStream_.DisConnect(preNode->GetOutputPort(nodeInfo, true));
 #ifdef ENABLE_HIDUMP_DFX
     if (auto callback = GetNodeStatusCallback().lock()) {
-        callback->OnNotifyDfxNodeInfo(false, GetNodeId(), GetNodeInfo());
+        callback->OnNotifyDfxNodeInfo(false, preNode->GetSharedInstance()->GetNodeInfo(), GetNodeInfo());
     }
 #endif
 }

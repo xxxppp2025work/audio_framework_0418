@@ -193,6 +193,7 @@ public:
     void AddInput(InputPort<T> *input, const std::shared_ptr<HpaeNode> &node);
     bool RemoveInput(InputPort<T> *input, HpaeBufferType bufferType = HPAE_BUFFER_TYPE_DEFAULT);
     size_t GetInputNum() const;
+    HpaeNodeInfo &GetNodeInfo();
 private:
     std::set<InputPort<T>*> inputPortSet_;
     std::vector<T> outputData_;
@@ -411,6 +412,11 @@ bool OutputPort<T>::RemoveInput(InputPort<T> *input, HpaeBufferType bufferType)
     return true;
 }
 
+template <class T>
+HpaeNodeInfo &OutputPort<T>::GetNodeInfo()
+{
+    return hpaeNode_->GetNodeInfo();
+}
 }  // namespace HPAE
 }  // namespace AudioStandard
 }  // namespace OHOS

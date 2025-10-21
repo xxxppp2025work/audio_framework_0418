@@ -50,9 +50,6 @@ HpaeRemoteSinkOutputNode::HpaeRemoteSinkOutputNode(HpaeNodeInfo &nodeInfo, HpaeS
 #endif
 #ifdef ENABLE_HIDUMP_DFX
     SetNodeName("hpaeRemoteSinkOutputNode");
-    if (auto callback = GetNodeStatusCallback().lock()) {
-        callback->OnNotifyDfxNodeInfo(true, 0, GetNodeInfo());
-    }
 #endif
 }
 
@@ -159,6 +156,11 @@ bool HpaeRemoteSinkOutputNode::ResetAll()
         std::shared_ptr<HpaeNode> hpaeNode = preOutput.second;
         if (hpaeNode->ResetAll()) {
             inputStream_.DisConnect(output);
+#ifdef ENABLE_HIDUMP_DFX
+            if (auto callback = GetNodeStatusCallback().lock()) {
+                callback->OnNotifyDfxNodeInfo(false, GetNodeInfo(), hpaeNode->GetNodeInfo());
+            }
+#endif
         }
     }
     return true;
@@ -169,7 +171,7 @@ void HpaeRemoteSinkOutputNode::Connect(const std::shared_ptr<OutputNode<HpaePcmB
     inputStream_.Connect(preNode->GetSharedInstance(), preNode->GetOutputPort());
 #ifdef ENABLE_HIDUMP_DFX
     if (auto callback = GetNodeStatusCallback().lock()) {
-        callback->OnNotifyDfxNodeInfo(true, GetNodeId(), preNode->GetSharedInstance()->GetNodeInfo());
+        callback->OnNotifyDfxNodeInfo(true, GetNodeInfo(), preNode->GetSharedInstance()->GetNodeInfo());
     }
 #endif
 }
@@ -180,7 +182,7 @@ void HpaeRemoteSinkOutputNode::DisConnect(const std::shared_ptr<OutputNode<HpaeP
 #ifdef ENABLE_HIDUMP_DFX
     if (auto callback = GetNodeStatusCallback().lock()) {
         auto preNodeReal = preNode->GetSharedInstance();
-        callback->OnNotifyDfxNodeInfo(false, preNodeReal->GetNodeId(), preNodeReal->GetNodeInfo());
+        callback->OnNotifyDfxNodeInfo(false, GetNodeInfo(), preNodeReal->GetNodeInfo());
     }
 #endif
 }

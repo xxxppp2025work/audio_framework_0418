@@ -239,9 +239,10 @@ void OnNotifyDfxNodeInfoFuzzTest()
     auto offloadRendererManager = IHpaeRendererManager::CreateRendererManager(sinkInfo);
     offloadRendererManager->Init();
     bool isConnect = GetData<bool>();
-    uint32_t preNodeId = GetData<uint32_t>();
+    HpaeDfxNodeInfo preNodeInfo = {};
+    preNodeInfo.nodeId = GetData<uint32_t>();
     HpaeDfxNodeInfo nodeInfo = {};
-    offloadRendererManager->OnNotifyDfxNodeInfo(isConnect, preNodeId, nodeInfo);
+    offloadRendererManager->OnNotifyDfxNodeInfo(isConnect, preNodeInfo, nodeInfo);
     WaitForMsgProcessing(offloadRendererManager);
     offloadRendererManager->DeInit();
 }

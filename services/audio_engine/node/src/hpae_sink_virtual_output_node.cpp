@@ -39,9 +39,6 @@ HpaeSinkVirtualOutputNode::HpaeSinkVirtualOutputNode(HpaeNodeInfo &nodeInfo)
 {
 #ifdef ENABLE_HIDUMP_DFX
     SetNodeName("HpaeSinkVirtualOutputNode");
-    if (auto callback = GetNodeStatusCallback().lock()) {
-        callback->OnNotifyDfxNodeInfo(true, 0, GetNodeInfo());
-    }
 #endif
     ringCache_ = AudioRingCache::Create(GetRingCacheSize());
     if (ringCache_ == nullptr) {
@@ -167,7 +164,7 @@ void HpaeSinkVirtualOutputNode::Connect(const std::shared_ptr<OutputNode<HpaePcm
     inputStream_.Connect(preNode->GetSharedInstance(), preNode->GetOutputPort());
 #ifdef ENABLE_HIDUMP_DFX
     if (auto callback = GetNodeStatusCallback().lock()) {
-        callback->OnNotifyDfxNodeInfo(true, GetNodeId(), preNode->GetSharedInstance()->GetNodeInfo());
+        callback->OnNotifyDfxNodeInfo(true, GetNodeInfo(), preNode->GetSharedInstance()->GetNodeInfo());
     }
 #endif
 }
@@ -178,7 +175,7 @@ void HpaeSinkVirtualOutputNode::DisConnect(const std::shared_ptr<OutputNode<Hpae
 #ifdef ENABLE_HIDUMP_DFX
     if (auto callback = GetNodeStatusCallback().lock()) {
         auto preNodeReal = preNode->GetSharedInstance();
-        callback->OnNotifyDfxNodeInfo(false, preNodeReal->GetNodeId(), preNodeReal->GetNodeInfo());
+        callback->OnNotifyDfxNodeInfo(false, GetNodeInfo(), preNodeReal->GetNodeInfo());
     }
 #endif
 }

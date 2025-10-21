@@ -52,18 +52,20 @@ void IHpaeRendererManager::UploadDumpSinkInfo(std::string& deviceName)
 #endif
 };
 
-void IHpaeRendererManager::OnNotifyDfxNodeInfo(bool isConnect, uint32_t preNodeId, HpaeDfxNodeInfo &nodeInfo)
+void IHpaeRendererManager::OnNotifyDfxNodeInfo(bool isConnect, HpaeDfxNodeInfo &parentNodeInfo,
+    HpaeDfxNodeInfo &childNodeInfo)
 {
 #ifdef ENABLE_HIDUMP_DFX
-    AUDIO_INFO_LOG("%{public}s preNodeId %{public}u nodeName:%{public}s, NodeId: %{public}u",
+    AUDIO_INFO_LOG("%{public}s preNodeName:%{public}s preNodeId %{public}u, nodeName:%{public}s nodeId: %{public}u",
         isConnect ? "connect" : "disconnect",
-        preNodeId,
-        nodeInfo.nodeName.c_str(),
-        nodeInfo.nodeId);
+        parentNodeInfo.nodeName.c_str(),
+        parentNodeInfo.nodeId,
+        childNodeInfo.nodeName.c_str(),
+        childNodeInfo.nodeId);
     if (isConnect) {
-        dfxTree_.Insert(preNodeId, nodeInfo);
+        dfxTree_.ConnectNodes(parentNodeInfo, childNodeInfo);
     } else {
-        dfxTree_.Remove(nodeInfo.nodeId);
+        dfxTree_.DisConnectNodes(parentNodeInfo.nodeId, childNodeInfo.nodeId);
     }
 #endif
 };

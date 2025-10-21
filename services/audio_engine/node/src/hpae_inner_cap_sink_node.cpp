@@ -48,9 +48,6 @@ HpaeInnerCapSinkNode::HpaeInnerCapSinkNode(HpaeNodeInfo &nodeInfo)
 #endif
 #ifdef ENABLE_HIDUMP_DFX
     SetNodeName("hpaeInnerCapSinkNode");
-    if (auto callback = GetNodeStatusCallback().lock()) {
-        callback->OnNotifyDfxNodeInfo(true, 0, GetNodeInfo());
-    }
 #endif
 }
 
@@ -118,6 +115,11 @@ bool HpaeInnerCapSinkNode::ResetAll()
         std::shared_ptr<HpaeNode> hpaeNode = preOutput.second;
         if (hpaeNode->ResetAll()) {
             inputStream_.DisConnect(output);
+#ifdef ENABLE_HIDUMP_DFX
+            if (auto callback = GetNodeStatusCallback().lock()) {
+                callback->OnNotifyDfxNodeInfo(false, GetNodeInfo(), hpaeNode->GetNodeInfo());
+            }
+#endif
         }
     }
     return true;
@@ -141,7 +143,7 @@ void HpaeInnerCapSinkNode::Connect(const std::shared_ptr<OutputNode<HpaePcmBuffe
     inputStream_.Connect(preNode->GetSharedInstance(), preNode->GetOutputPort());
 #ifdef ENABLE_HIDUMP_DFX
     if (auto callback = GetNodeStatusCallback().lock()) {
-        callback->OnNotifyDfxNodeInfo(true, GetNodeId(), preNode->GetSharedInstance()->GetNodeInfo());
+        callback->OnNotifyDfxNodeInfo(true, GetNodeInfo(), preNode->GetSharedInstance()->GetNodeInfo());
     }
 #endif
 }
@@ -152,8 +154,7 @@ void HpaeInnerCapSinkNode::DisConnect(const std::shared_ptr<OutputNode<HpaePcmBu
     inputStream_.DisConnect(preNode->GetOutputPort());
 #ifdef ENABLE_HIDUMP_DFX
     if (auto callback = GetNodeStatusCallback().lock()) {
-        auto preNodeReal = preNode->GetSharedInstance();
-        callback->OnNotifyDfxNodeInfo(false, preNodeReal->GetNodeId(), preNodeReal->GetNodeInfo());
+        callback->OnNotifyDfxNodeInfo(false, GetNodeInfo(), preNode->GetOutputPort()->GetNodeInfo());
     }
 #endif
 }

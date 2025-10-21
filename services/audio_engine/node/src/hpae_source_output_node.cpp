@@ -120,6 +120,11 @@ bool HpaeSourceOutputNode::ResetAll()
         std::shared_ptr<HpaeNode> hpaeNode = preOutput.second;
         if (hpaeNode->ResetAll()) {
             inputStream_.DisConnect(output);
+#ifdef ENABLE_HIDUMP_DFX
+            if (auto callback = GetNodeStatusCallback().lock()) {
+                callback->OnNotifyDfxNodeInfo(false, hpaeNode->GetNodeInfo(), GetNodeInfo());
+            }
+#endif
         }
     }
     return true;
@@ -139,7 +144,7 @@ void HpaeSourceOutputNode::Connect(const std::shared_ptr<OutputNode<HpaePcmBuffe
     inputStream_.Connect(preNode->GetSharedInstance(), preNode->GetOutputPort());
 #ifdef ENABLE_HIDUMP_DFX
     if (auto callback = GetNodeStatusCallback().lock()) {
-        callback->OnNotifyDfxNodeInfo(true, preNode->GetSharedInstance()->GetNodeId(), GetNodeInfo());
+        callback->OnNotifyDfxNodeInfo(true, preNode->GetSharedInstance()->GetNodeInfo(), GetNodeInfo());
     }
 #endif
 }
@@ -151,7 +156,7 @@ void HpaeSourceOutputNode::ConnectWithInfo(const std::shared_ptr<OutputNode<Hpae
     inputStream_.Connect(realPreNode, preNode->GetOutputPort(nodeInfo));
 #ifdef ENABLE_HIDUMP_DFX
     if (auto callback = GetNodeStatusCallback().lock()) {
-        callback->OnNotifyDfxNodeInfo(true, realPreNode->GetNodeId(), GetNodeInfo());
+        callback->OnNotifyDfxNodeInfo(true, realPreNode->GetNodeInfo(), GetNodeInfo());
     }
 #endif
 }
@@ -162,7 +167,7 @@ void HpaeSourceOutputNode::DisConnect(const std::shared_ptr<OutputNode<HpaePcmBu
     inputStream_.DisConnect(preNode->GetOutputPort());
 #ifdef ENABLE_HIDUMP_DFX
     if (auto callback = GetNodeStatusCallback().lock()) {
-        callback->OnNotifyDfxNodeInfo(false, GetNodeId(), GetNodeInfo());
+        callback->OnNotifyDfxNodeInfo(false, preNode->GetOutputPort()->GetNodeInfo(), GetNodeInfo());
     }
 #endif
 }
@@ -172,10 +177,11 @@ void HpaeSourceOutputNode::DisConnectWithInfo(const std::shared_ptr<OutputNode<H
 {
     CHECK_AND_RETURN_LOG(!inputStream_.CheckIfDisConnected(preNode->GetOutputPort(nodeInfo)),
         "%{public}u has disconnected with preNode", GetSessionId());
-    inputStream_.DisConnect(preNode->GetOutputPort(nodeInfo, true));
+    const auto port = preNode->GetOutputPort(nodeInfo, true);
+    inputStream_.DisConnect(port);
 #ifdef ENABLE_HIDUMP_DFX
     if (auto callback = GetNodeStatusCallback().lock()) {
-        callback->OnNotifyDfxNodeInfo(false, GetNodeId(), GetNodeInfo());
+        callback->OnNotifyDfxNodeInfo(false, port->GetNodeInfo(), GetNodeInfo());
     }
 #endif
 }
