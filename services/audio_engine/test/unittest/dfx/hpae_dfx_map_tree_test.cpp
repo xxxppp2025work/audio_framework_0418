@@ -39,33 +39,33 @@ public:
 protected:
     std::shared_ptr<HpaeDfxMapTree> dfxTree_ = nullptr;
 
-    HpaeDfxNodeInfo inputNode_ {1, 1001, 1024, 0, SAMPLE_RATE_48000, 0, SAMPLE_F32LE, STEREO, 
-                               CH_LAYOUT_STEREO, NONE_FADE, STREAM_MUSIC, HPAE_SCENE_DEFAULT,
-                               "", "", "", "Input", SOURCE_TYPE_INVALID};
+    HpaeDfxNodeInfo inputNode_ {1, 1001, 1024, 0, SAMPLE_RATE_48000, 0, SAMPLE_F32LE, STEREO,
+        CH_LAYOUT_STEREO, NONE_FADE, STREAM_MUSIC, HPAE_SCENE_DEFAULT,
+        "", "", "", "Input", SOURCE_TYPE_INVALID};
     
-    HpaeDfxNodeInfo effectNode_ {2, 1002, 1024, 0, SAMPLE_RATE_48000, 0, SAMPLE_F32LE, STEREO, 
-                                CH_LAYOUT_STEREO, NONE_FADE, STREAM_MUSIC, HPAE_SCENE_DEFAULT,
-                                "", "", "", "Effect", SOURCE_TYPE_INVALID};
+    HpaeDfxNodeInfo effectNode_ {2, 1002, 1024, 0, SAMPLE_RATE_48000, 0, SAMPLE_F32LE, STEREO,
+        CH_LAYOUT_STEREO, NONE_FADE, STREAM_MUSIC, HPAE_SCENE_DEFAULT,
+        "", "", "", "Effect", SOURCE_TYPE_INVALID};
     
-    HpaeDfxNodeInfo outputNode_ {3, 1003, 1024, 0, SAMPLE_RATE_48000, 0, SAMPLE_F32LE, STEREO, 
-                                CH_LAYOUT_STEREO, NONE_FADE, STREAM_MUSIC, HPAE_SCENE_DEFAULT,
-                                "", "", "", "Output", SOURCE_TYPE_INVALID};
+    HpaeDfxNodeInfo outputNode_ {3, 1003, 1024, 0, SAMPLE_RATE_48000, 0, SAMPLE_F32LE, STEREO,
+        CH_LAYOUT_STEREO, NONE_FADE, STREAM_MUSIC, HPAE_SCENE_DEFAULT,
+        "", "", "", "Output", SOURCE_TYPE_INVALID};
     
-    HpaeDfxNodeInfo mixerNode_ {4, 1004, 1024, 0, SAMPLE_RATE_48000, 0, SAMPLE_F32LE, STEREO, 
-                               CH_LAYOUT_STEREO, NONE_FADE, STREAM_MUSIC, HPAE_SCENE_DEFAULT,
-                               "", "", "", "Mixer", SOURCE_TYPE_INVALID};
+    HpaeDfxNodeInfo mixerNode_ {4, 1004, 1024, 0, SAMPLE_RATE_48000, 0, SAMPLE_F32LE, STEREO,
+        CH_LAYOUT_STEREO, NONE_FADE, STREAM_MUSIC, HPAE_SCENE_DEFAULT,
+        "", "", "", "Mixer", SOURCE_TYPE_INVALID};
     
-    HpaeDfxNodeInfo convertNode_ {5, 1005, 1024, 0, SAMPLE_RATE_48000, 0, SAMPLE_F32LE, STEREO, 
-                             CH_LAYOUT_STEREO, NONE_FADE, STREAM_MUSIC, HPAE_SCENE_DEFAULT,
-                             "", "", "", "Convert", SOURCE_TYPE_INVALID};
+    HpaeDfxNodeInfo convertNode_ {5, 1005, 1024, 0, SAMPLE_RATE_48000, 0, SAMPLE_F32LE, STEREO,
+        CH_LAYOUT_STEREO, NONE_FADE, STREAM_MUSIC, HPAE_SCENE_DEFAULT,
+        "", "", "", "Convert", SOURCE_TYPE_INVALID};
 
-    HpaeDfxNodeInfo node6_ {6, 1006, 512, 0, SAMPLE_RATE_16000, 0, SAMPLE_S16LE, MONO, 
-                           CH_LAYOUT_MONO, NONE_FADE, STREAM_MUSIC, HPAE_SCENE_DEFAULT,
-                           "", "", "", "Node6", SOURCE_TYPE_INVALID};
+    HpaeDfxNodeInfo node6_ {6, 1006, 512, 0, SAMPLE_RATE_16000, 0, SAMPLE_S16LE, MONO,
+        CH_LAYOUT_MONO, NONE_FADE, STREAM_MUSIC, HPAE_SCENE_DEFAULT,
+        "", "", "", "Node6", SOURCE_TYPE_INVALID};
     
-    HpaeDfxNodeInfo node7_ {7, 1007, 1024, 0, SAMPLE_RATE_48000, 0, SAMPLE_F32LE, STEREO, 
-                           CH_LAYOUT_STEREO, NONE_FADE, STREAM_MUSIC, HPAE_SCENE_DEFAULT,
-                           "", "", "", "Node7", SOURCE_TYPE_INVALID};
+    HpaeDfxNodeInfo node7_ {7, 1007, 1024, 0, SAMPLE_RATE_48000, 0, SAMPLE_F32LE, STEREO,
+        CH_LAYOUT_STEREO, NONE_FADE, STREAM_MUSIC, HPAE_SCENE_DEFAULT,
+        "", "", "", "Node7", SOURCE_TYPE_INVALID};
 };
 
 void HpaeDfxMapTreeTest::SetUp()
@@ -237,7 +237,7 @@ HWTEST_F(HpaeDfxMapTreeTest, HpaeDfxMapTree_008, TestSize.Level1)
  * @tc.name  : Test Disconnect Non-existent Nodes
  * @tc.type  : FUNC
  * @tc.number: HpaeDfxMapTree_009
- * @tc.desc  : test disconnection for node 
+ * @tc.desc  : test disconnection for node
  */
 HWTEST_F(HpaeDfxMapTreeTest, HpaeDfxMapTree_009, TestSize.Level1)
 {

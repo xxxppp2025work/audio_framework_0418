@@ -12,12 +12,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
- #ifndef LOG_TAG
- #define LOG_TAG "HpaeDfxMapTree"
- #endif
- #include "hpae_dfx_map_tree.h"
- #include <queue>
- #include "audio_engine_log.h"
+
+#ifndef LOG_TAG
+#define LOG_TAG "HpaeDfxMapTree"
+#endif
+#include "hpae_dfx_map_tree.h"
+#include <queue>
+#include "audio_engine_log.h"
 
 namespace OHOS {
 namespace AudioStandard {
