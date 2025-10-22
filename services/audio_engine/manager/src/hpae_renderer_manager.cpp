@@ -432,6 +432,25 @@ void HpaeRendererManager::UpdateStreamProp(const std::shared_ptr<const HpaeNode>
     dstNode->SetNodeInfo(tmpNodeInfo);
 }
 
+int32_t HpaeRendererManager::UpdateClusterBySessionId(uint32_t sessionId)
+{
+    HpaeProcessorType sceneType = GetProcessorType(sessionId);
+    uint32_t minSessionId = UINT32_MAX;
+    std::shared_ptr<HpaeSinkInputNode> updateNode = nullptr;
+    for (const auto &[mapSessionId, mapNodePtr] : sinkInputNodeMap_) {
+        CHECK_AND_CONTINUE(mapNodePtr->connectedProcessorType_ == sceneType);
+        CHECK_AND_CONTINUE(mapNodePtr->GetState() != HPAE_SESSION_RUNNING);
+        
+        if (mapSessionId < minSessionId) {
+            updateNode = mapNodePtr;
+            minSessionId = mapSessionId;
+        }
+    }
+    auto targetCluster = SafeGetMap(sceneClusterMap_, sceneType);
+    CHECK_AND_RETURN_RET_LOG(targetCluster != nullptr, ERR_NULL_POINTER, "targetCluster is nullptr");
+    UpdateStreamProp(updateNode, targetCluster->GetSharedInstance());
+}
+
 void HpaeRendererManager::ConnectProcessCluster(uint32_t sessionId, HpaeProcessorType sceneType)
 {
     Trace trace("[" + std::to_string(sessionId) + "]HpaeRendererManager::ConnectProcessCluster sceneType:"
@@ -461,10 +480,8 @@ void HpaeRendererManager::ConnectProcessCluster(uint32_t sessionId, HpaeProcesso
             AUDIO_WARNING_LOG("update audio effect when starting failed, ret = %{public}d", ret);
         }
     }
-    // update node info for processcluster
     std::shared_ptr<HpaeSinkInputNode> sinkInputNode = SafeGetMap(sinkInputNodeMap_, sessionId);
     CHECK_AND_RETURN_LOG(sinkInputNode != nullptr, "sinkInputNode is nullptr");
-    UpdateStreamProp(sinkInputNodeMap_[sessionId], sceneClusterMap_[sceneType]->GetSharedInstance());
     ConnectOutputCluster(sessionId, sceneType);
     ConnectInputCluster(sessionId, sceneType);
     sceneClusterMap_[sceneType]->SetLoudnessGain(sessionId, sinkInputNode->GetLoudnessGain());
@@ -591,6 +608,7 @@ int32_t HpaeRendererManager::Start(uint32_t sessionId)
         ConnectInputSession(sessionId);
         SetSessionState(sessionId, HPAE_SESSION_RUNNING);
         SetSessionFade(sessionId, OPERATION_STARTED);
+        UpdateClusterBySessionId(sessionId); // outputCluster_->Update... in ConnectInputSession,  who to fix it? disconnect do it self.
         isNeedInitEffectBufferFlagMap_[sessionId] = true;
     };
     SendRequest(request, __func__);
@@ -735,6 +753,10 @@ int32_t HpaeRendererManager::Pause(uint32_t sessionId)
             "Pause not find sessionId %{public}u", sessionId);
         if (!SetSessionFade(sessionId, OPERATION_PAUSED)) {
             DisConnectInputSession(sessionId);
+            UpdateClusterBySessionId(sessionId);
+            if (outputCluster_ != nullptr) {
+                outputCluster_->UpdateStreamInfo(sceneClusterMap_[sceneType]);
+            }
         }
         isNeedInitEffectBufferFlagMap_[sessionId] = false;
     };
