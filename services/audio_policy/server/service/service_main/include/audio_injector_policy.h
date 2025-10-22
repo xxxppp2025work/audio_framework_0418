@@ -73,7 +73,8 @@ public:
     void SetAllRendererInjectStreamsMuteInner();
     void SetAllRendererInjectStreamsMute();
     void SetInjectorStreamsMute(bool newMicrophoneMute);
-
+    void SetInjectorStreamDevice(std::shared_ptr<AudioStreamDescriptor> streamDesc,
+        std::shared_ptr<AudioStreamDescriptor> device);
 private:
     AudioInjectorPolicy();
     AudioInjectorPolicy(const AudioInjectorPolicy&) = delete;
