@@ -121,12 +121,12 @@ int32_t AudioSuiteVoiceBeautifierAlgoInterfaceImpl::Init()
     delete memSize;
     memSize = nullptr;
 
-    inBuf_ = new uint32_t[sizeof(uint32_t) * DEFAULT_FRAME_LEN * 2];
+    inBuf_ = new uint32_t[DEFAULT_FRAME_LEN * DEFAULT_CHANNEL_COUNT];
     if (!inBuf_) {
         AUDIO_ERR_LOG("Init inBuf_ fail");
         return ERROR;
     }
-    outBuf_ = new uint32_t[sizeof(uint32_t) * DEFAULT_FRAME_LEN * 2];
+    outBuf_ = new uint32_t[DEFAULT_FRAME_LEN * DEFAULT_CHANNEL_COUNT];
     if (!outBuf_) {
         AUDIO_ERR_LOG("Init outBuf_ fail");
         return ERROR;
