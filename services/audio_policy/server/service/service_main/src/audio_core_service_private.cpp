@@ -2875,6 +2875,7 @@ void AudioCoreService::UpdateStreamDevicesForStart(
             caller, RouterType::ROUTER_TYPE_NONE, streamDesc->GetRenderPrivacyType());
     }
     CHECK_AND_RETURN_LOG(devices.size() > 0 && devices[0] != nullptr, "failed to get devices!");
+    audioInjectorPolicy_.SetInjectorStreamDevice(streamDesc, devices[0]);
     AudioPolicyUtils::GetInstance().UpdateEffectDefaultSink(devices[0]->deviceType_);
 
     streamDesc->UpdateNewDevice(devices);

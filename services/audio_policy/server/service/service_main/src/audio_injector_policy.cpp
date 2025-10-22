@@ -404,5 +404,12 @@ void AudioInjectorPolicy::SetInjectorStreamsMute(bool newMicrophoneMute)
     }
     SetAllRendererInjectStreamsMuteInner();
 }
+
+void SetInjectorStreamDevice(std::shared_ptr<AudioStreamDescriptor> streamDesc,
+    std::shared_ptr<AudioStreamDescriptor> device)
+{
+    CHECK_AND_RETURN(stream->rendererTarget_ == INJECT_TO_VOICE_COMMUNICATION_CAPTURE);
+    device->deviceType_ = DEVICE_TYPE_SYSTEM_PRIVATE;
+}
 }  //  namespace AudioStandard
 }  //  namespace OHOS
