@@ -143,6 +143,12 @@ private:
     void RefreshProcessClusterByDeviceInner(const std::shared_ptr<HpaeSinkInputNode> &node);
     void TriggerStreamState(uint32_t sessionId, const std::shared_ptr<HpaeSinkInputNode> &node);
     void UpdateStreamProp(const std::shared_ptr<const HpaeNode> &sourceNode, const std::shared_ptr<HpaeNode> &dstNode);
+    /**
+     * @brief if want update stream type and usage, check same channel other node
+     * @param sceneType node->connectedProcessorType_ == sceneType
+     * @return if only one node playing, return the node ptr, else return nullptr.
+     */
+    std::shared_ptr<HpaeSinkInputNode> GetTargetNode(HpaeProcessorType sceneType);
     bool IsClusterDisConnected(HpaeProcessorType sceneType);
     bool QueryOneStreamUnderrun();
 

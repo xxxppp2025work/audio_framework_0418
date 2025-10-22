@@ -432,6 +432,21 @@ void HpaeRendererManager::UpdateStreamProp(const std::shared_ptr<const HpaeNode>
     dstNode->SetNodeInfo(tmpNodeInfo);
 }
 
+std::shared_ptr<HpaeSinkInputNode> HpaeRendererManager::GetTargetNode(HpaeProcessorType sceneType)
+{
+    std::shared_ptr<HpaeSinkInputNode> retPtr = nullptr;
+    for (const auto &[mapsessionId, mapNodePtr] : sinkInputNodeMap_) {
+        if (mapNodePtr->connectedProcessorType_ != sceneType || mapNodePtr->GetState() != HPAE_SESSION_RUNNING) {
+                continue;
+            }
+        if (retPtr != nullptr) {
+            return nullptr;
+        }
+        retPtr = mapNodePtr;
+    }
+    return retPtr;
+}
+
 void HpaeRendererManager::ConnectProcessCluster(uint32_t sessionId, HpaeProcessorType sceneType)
 {
     Trace trace("[" + std::to_string(sessionId) + "]HpaeRendererManager::ConnectProcessCluster sceneType:"
@@ -461,10 +476,8 @@ void HpaeRendererManager::ConnectProcessCluster(uint32_t sessionId, HpaeProcesso
             AUDIO_WARNING_LOG("update audio effect when starting failed, ret = %{public}d", ret);
         }
     }
-    // update node info for processcluster
     std::shared_ptr<HpaeSinkInputNode> sinkInputNode = SafeGetMap(sinkInputNodeMap_, sessionId);
     CHECK_AND_RETURN_LOG(sinkInputNode != nullptr, "sinkInputNode is nullptr");
-    UpdateStreamProp(sinkInputNodeMap_[sessionId], sceneClusterMap_[sceneType]->GetSharedInstance());
     ConnectOutputCluster(sessionId, sceneType);
     ConnectInputCluster(sessionId, sceneType);
     sceneClusterMap_[sceneType]->SetLoudnessGain(sessionId, sinkInputNode->GetLoudnessGain());
@@ -480,6 +493,11 @@ void HpaeRendererManager::ConnectInputCluster(uint32_t sessionId, HpaeProcessorT
 
 void HpaeRendererManager::ConnectOutputCluster(uint32_t sessionId, HpaeProcessorType sceneType)
 {
+    // update node info for processcluste
+    auto otherNode = GetTargetNode(sceneType);
+    if (otherNode == nullptr) {
+        UpdateStreamProp(sinkInputNodeMap_[sessionId], sceneClusterMap_[sceneType]->GetSharedInstance());
+    }
     if (!outputCluster_->IsProcessClusterConnected(sceneType) && !sceneClusterMap_[sceneType]->GetConnectedFlag()) {
         outputCluster_->Connect(sceneClusterMap_[sceneType]);
         sceneClusterMap_[sceneType]->SetConnectedFlag(true);
@@ -625,7 +643,15 @@ int32_t HpaeRendererManager::DisConnectInputSession(uint32_t sessionId)
         return SUCCESS;
     }
     HpaeProcessorType sceneType = sinkInputNodeMap_[sessionId]->connectedProcessorType_;
-    if (SafeGetMap(sceneClusterMap_, sceneType)) {
+    auto targetCluster = SafeGetMap(sceneClusterMap_, sceneType);
+    auto otherNode = GetTargetNode(sceneType);
+    if (targetCluster != nullptr) {
+        if (otherNode != nullptr) {
+            UpdateStreamProp(otherNode, targetCluster->GetSharedInstance());
+            if (outputCluster_ != nullptr) {
+                outputCluster_->UpdateStreamInfo(targetCluster);
+            }
+        }
         DisConnectInputCluster(sessionId, sceneType);
     }
     return SUCCESS;
