@@ -3131,8 +3131,8 @@ int32_t AudioPolicyServer::GetPreferredInputStreamType(const AudioCapturerInfo &
 int32_t AudioPolicyServer::CreateRendererClient(const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
     uint32_t &flag, uint32_t &sessionId, std::string &networkId)
 {
-    CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr && eventEntry_ != nullptr, ERR_NULL_POINTER,
-        "Core service not inited");
+    CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr && eventEntry_ != nullptr && streamDesc != nullptr,
+        ERR_NULL_POINTER, "Core service not inited");
     bool disableFastStream = coreService_->GetDisableFastStreamParam();
     if (disableFastStream || streamDesc->rendererInfo_.streamUsage == STREAM_USAGE_VIDEO_COMMUNICATION) {
         std::string bundleName = AudioBundleManager::GetBundleName();
