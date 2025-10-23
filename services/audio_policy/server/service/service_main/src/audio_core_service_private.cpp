@@ -1616,11 +1616,31 @@ bool AudioCoreService::IsDupDeviceChange(std::shared_ptr<AudioStreamDescriptor> 
 void AudioCoreService::UpdateDupDeviceOutputRoute(std::shared_ptr<AudioStreamDescriptor> streamDesc)
 {
     CHECK_AND_RETURN_LOG(streamDesc != nullptr, "streamDesc is nullptr");
+    bool needUpdateDualTone = false;
+    int32_t ret = SUCCESS;
+    auto it = std::find(needForceUpdateDupSessionList_.begin(),
+        needForceUpdateDupSessionList_.end(), streamDesc->sessionId_);
+    if (it != needForceUpdateDupSessionList_.end()) {
+        needUpdateDualTone = true;
+    } else {
+        needUpdateDualTone = IsDupDeviceChange(streamDesc);
+    }
+
+    if (needUpdateDualTone == false) {
+        return;
+    }
+
     if (streamDesc->newDupDeviceDescs_.size() != 0) {
         std::string sinkName = AudioPolicyUtils::GetInstance().GetSinkName(
             streamDesc->newDupDeviceDescs_.front(), streamDesc->sessionId_);
-        UpdateDualToneState(false, streamDesc->sessionId_);
-        UpdateDualToneState(true, streamDesc->sessionId_, sinkName);
+        ret = UpdateDualToneState(false, streamDesc->sessionId_);
+        ret += UpdateDualToneState(true, streamDesc->sessionId_, sinkName);
+        if (ret == SUCCESS && it != needForceUpdateDupSessionList_.end()) {
+            needForceUpdateDupSessionList_.erase(it);
+        } else if (it == needForceUpdateDupSessionList_.end() && ret != SUCCESS) {
+            needForceUpdateDupSessionList_.push_back(streamDesc->sessionId_);
+        }
+
         shouldUpdateDeviceDueToDualTone_ = true;
     } else if (streamDesc->oldDupDeviceDescs_.size() != 0) {
         UpdateDualToneState(false, streamDesc->sessionId_);
@@ -1795,7 +1815,7 @@ bool AudioCoreService::SelectRingerOrAlarmDevices(std::shared_ptr<AudioStreamDes
     return false;
 }
 
-void AudioCoreService::UpdateDualToneState(const bool &enable, const int32_t &sessionId, const std::string &dupSinkName)
+int32_t AudioCoreService::UpdateDualToneState(const bool &enable, const int32_t &sessionId, const std::string &dupSinkName)
 {
     AUDIO_INFO_LOG("Update dual tone state, enable:%{public}d, sessionId:%{public}d", enable, sessionId);
     enableDualHalToneState_ = enable;
@@ -1804,7 +1824,8 @@ void AudioCoreService::UpdateDualToneState(const bool &enable, const int32_t &se
     }
     Trace trace("AudioDeviceCommon::UpdateDualToneState sessionId:" + std::to_string(sessionId));
     auto ret = AudioServerProxy::GetInstance().UpdateDualToneStateProxy(enable, sessionId, dupSinkName);
-    CHECK_AND_RETURN_LOG(ret == SUCCESS, "Failed to update the dual tone state for sessionId:%{public}d", sessionId);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret,
+        "Failed to update the dual tone state for sessionId:%{public}d", sessionId);
 }
 
 int32_t AudioCoreService::MoveToLocalOutputDevice(std::vector<SinkInput> sinkInputIds,
