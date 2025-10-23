@@ -193,5 +193,6 @@ ohos_unittest("audio_spatialization_state_change_listener_unit_test") {
     "../../../../audio_policy:audio_policy_service_static",
     "../../../../audio_service:audio_client",
     "../../../../audio_service:audio_common",
+    "../../../../audio_service/idl:libaudio_policy_idl_callback_stub",
   ]
 }

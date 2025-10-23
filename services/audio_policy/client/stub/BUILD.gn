@@ -307,7 +307,7 @@ ohos_unittest("sle_audio_operation_callback_stub_impl_unit_test") {
   ]
 
   deps = [
-    "../../../../services/audio_service/idl:audio_framework_interface",
+    "../../../../services/audio_service/idl:libaudio_policy_idl_callback_stub",
     "../../../audio_policy:audio_policy_service_static",
   ]
 
