@@ -1054,18 +1054,18 @@ HWTEST_F(AudioCoreServiceUnitTest, IsForcedNormal_001, TestSize.Level1)
 {
     ASSERT_NE(nullptr, GetServerPtr());
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    
+
     streamDesc->rendererInfo_.originalFlag = AUDIO_FLAG_FORCED_NORMAL;
     bool result = GetServerPtr()->coreService_->IsForcedNormal(streamDesc);
     EXPECT_EQ(result, true);
     EXPECT_EQ(streamDesc->audioFlag_, AUDIO_OUTPUT_FLAG_NORMAL);
-    
+
     streamDesc->rendererInfo_.originalFlag = AUDIO_FLAG_NORMAL;
     streamDesc->rendererInfo_.rendererFlags = AUDIO_FLAG_FORCED_NORMAL;
     result = GetServerPtr()->coreService_->IsForcedNormal(streamDesc);
     EXPECT_EQ(result, true);
     EXPECT_EQ(streamDesc->audioFlag_, AUDIO_OUTPUT_FLAG_NORMAL);
-    
+
     streamDesc->rendererInfo_.rendererFlags = AUDIO_FLAG_NONE;
     streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_VIDEO_COMMUNICATION;
     streamDesc->appInfo_.appUid = 666;
@@ -1083,13 +1083,13 @@ HWTEST_F(AudioCoreServiceUnitTest, IsForcedNormal_002, TestSize.Level1)
 {
     ASSERT_NE(nullptr, GetServerPtr());
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    
+
     streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_VIDEO_COMMUNICATION;
     streamDesc->appInfo_.appUid = 777;
     bool result = GetServerPtr()->coreService_->IsForcedNormal(streamDesc);
     EXPECT_EQ(result, false);
     EXPECT_EQ(streamDesc->audioFlag_, AUDIO_OUTPUT_FLAG_NORMAL);
-    
+
     streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_MEDIA;
     streamDesc->rendererInfo_.originalFlag = AUDIO_FLAG_NORMAL;
     streamDesc->rendererInfo_.rendererFlags = AUDIO_FLAG_NONE;
@@ -1848,6 +1848,40 @@ HWTEST_F(AudioCoreServiceUnitTest, UpdateDupDeviceOutputRoute_003, TestSize.Leve
     EXPECT_EQ(audioCoreService->shouldUpdateDeviceDueToDualTone_, false);
 
     AUDIO_INFO_LOG("AudioCoreServiceUnitTest UpdateDupDeviceOutputRoute_003 end");
+}
+
+/**
+* @tc.name  : Test AudioCoreService
+* @tc.number: UpdateDupDeviceOutputRoute_004
+* @tc.desc  : Test UpdateDupDeviceOutputRoute() when force update
+*/
+HWTEST_F(AudioCoreServiceUnitTest, UpdateDupDeviceOutputRoute_004, TestSize.Level4)
+{
+    AUDIO_INFO_LOG("AudioCoreServiceUnitTest UpdateDupDeviceOutputRoute_004 start");
+
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    ASSERT_NE(streamDesc, nullptr);
+
+    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
+    ASSERT_NE(audioDeviceDescriptor, nullptr);
+
+    audioDeviceDescriptor->deviceType_ = DEVICE_TYPE_SPEAKER;
+    streamDesc->newDupDeviceDescs_.push_back(audioDeviceDescriptor);
+
+    audioDeviceDescriptor->deviceType_ = DEVICE_TYPE_SPEAKER;
+    streamDesc->oldDupDeviceDescs_.push_back(audioDeviceDescriptor);
+
+    streamDesc->sessionId_ = 10001;
+
+    AudioCoreService->needForceUpdateDupSessionList_.push_back(10001);
+    audioCoreService->UpdateDupDeviceOutputRoute(streamDesc);
+
+    EXPECT_EQ(audioCoreService->shouldUpdateDeviceDueToDualTone_, true);
+
+    AUDIO_INFO_LOG("AudioCoreServiceUnitTest UpdateDupDeviceOutputRoute_004 end");
 }
 
 /**
