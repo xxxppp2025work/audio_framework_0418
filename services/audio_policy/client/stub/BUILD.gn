@@ -120,10 +120,11 @@ ohos_unittest("audio_zone_client_unit_test") {
     "../service/src/audio_policy_manager.cpp",
     "../service/src/audio_policy_manager_zone.cpp",
     "./src/audio_policy_client_stub_impl.cpp",
+    "../../../audio_policy/server/src/audio_client_tracker_callback_service.cpp",
   ]
 
   deps = [
-    "../../../../services/audio_service/idl:audio_framework_interface",
+    "../../../../services/audio_service/idl:libaudio_policy_idl_callback_stub",
     "../../../audio_policy:audio_policy_service_static",
   ]
 
@@ -307,7 +308,7 @@ ohos_unittest("sle_audio_operation_callback_stub_impl_unit_test") {
   ]
 
   deps = [
-    "../../../../services/audio_service/idl:audio_framework_interface",
+    "../../../../services/audio_service/idl:libaudio_policy_idl_callback_stub",
     "../../../audio_policy:audio_policy_service_static",
   ]
 
