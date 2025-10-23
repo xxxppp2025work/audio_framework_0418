@@ -431,7 +431,8 @@ private:
     bool GetRingerOrAlarmerDualDevices(std::shared_ptr<AudioStreamDescriptor> streamDesc,
         std::vector<std::pair<InternalDeviceType, DeviceFlag>> &activeDevices);
     bool SelectRingerOrAlarmDevices(std::shared_ptr<AudioStreamDescriptor> streamDesc);
-    void UpdateDualToneState(const bool &enable, const int32_t &sessionId, const std::string &dupSinkName = "Speaker");
+    int32_t UpdateDualToneState(const bool &enable, const int32_t &sessionId,
+        const std::string &dupSinkName = "Speaker");
     int32_t MoveToLocalOutputDevice(std::vector<SinkInput> sinkInputIds,
         std::shared_ptr<AudioPipeInfo> pipeInfo, std::shared_ptr<AudioDeviceDescriptor> localDeviceDescriptor);
     bool HasLowLatencyCapability(DeviceType deviceType, bool isRemote);
@@ -654,6 +655,8 @@ private:
     };
     bool isFirstScreenOn_ = false;
     bool isCreateProcess_ = false;
+
+    std::vector<uint32_t> needForceUpdateDupSessionList_;
 
     AudioInjectorPolicy &audioInjectorPolicy_;
 
