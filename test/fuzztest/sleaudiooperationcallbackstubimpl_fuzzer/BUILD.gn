@@ -49,6 +49,7 @@ ohos_fuzztest("SleAudioOperationCallbackStubImplFuzzTest") {
     "../../../services/audio_service:audio_common",
     "../../../services/audio_service:audio_service",
     "../../../services/audio_service:audio_process_service_static",
+    "../../../services/audio_service/idl:libaudio_policy_idl_callback_stub",
   ]
 
   external_deps = [

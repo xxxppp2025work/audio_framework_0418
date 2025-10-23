@@ -186,12 +186,16 @@ ohos_unittest("audio_spatialization_state_change_listener_unit_test") {
     "samgr:samgr_proxy",
   ]
 
-  sources = [ "./src/audio_spatialization_state_change_listener_unit_test.cpp" ]
+  sources = [
+    "./src/audio_spatialization_state_change_listener_unit_test.cpp",
+    "../../../../../services/audio_policy/server/src/audio_spatialization_state_change_listener.cpp",
+  ]
 
   deps = [
     "../../../../audio_policy:audio_policy_client",
     "../../../../audio_policy:audio_policy_service_static",
     "../../../../audio_service:audio_client",
     "../../../../audio_service:audio_common",
+    "../../../../audio_service/idl:libaudio_policy_idl_callback_stub",
   ]
 }
