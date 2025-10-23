@@ -163,3 +163,115 @@ ohos_shared_library("audio_framework_interface") {
     debug = false
   }
 }
+
+ohos_source_set("idl_audio_client_source") {
+  server_output_values = get_target_outputs(":audio_service_idl_interface")
+  policy_output_values = get_target_outputs(":audio_policy_idl_interface")
+  sources = filter_include(policy_output_values,
+    [ "*audio_workgroup_callback_stub.cpp",
+  ])
+  sources += filter_include(server_output_values, 
+    [ "*_proxy.cpp",
+      "*_types.cpp",
+      "*standard_audio_server_manager_listener_stub.cpp",
+      "*process_cb_stub.cpp",
+      "*ipc_stream_listener_stub.cpp",
+  ])
+
+  public_configs = [
+    ":audio_service_sa_idl_config",
+    ":audio_policy_sa_idl_config",
+  ]
+
+  deps = [
+    ":audio_policy_idl_interface",
+    ":audio_service_idl_interface",
+  ]
+
+  cflags = [
+    "-Wall",
+    "-fPIC",
+    "-fdata-sections",
+    "-ffunction-sections",
+    "-fno-asynchronous-unwind-tables",
+    "-fno-unwind-tables",
+    "-Os",
+  ]
+
+  if (target_cpu == "arm") {
+    cflags += [ "-DBINDER_IPC_32BIT" ]
+  }
+
+  sanitize = {
+    integer_overflow = true
+    ubsan = true
+    boundary_sanitize = true
+    cfi = true
+    cfi_cross_dso = true
+    cfi_vcall_icall_only = true
+    debug = false
+  }
+
+  external_deps = [
+    "c_utils:utils",
+    "hilog:libhilog",
+    "hitrace:hitrace_meter",
+    "ipc:ipc_single",
+  ]
+  part_name = "audio_framework"
+  subsystem_name = "multimedia"
+}
+
+ohos_source_set("idl_audio_policy_client_source") {
+  policy_output_values = get_target_outputs(":audio_policy_idl_interface")
+  sources = filter_include(policy_output_values, 
+    [ "*_proxy.cpp",
+      "*_types.cpp",
+      "*listener_stub.cpp",
+      "*callback_stub.cpp",
+      "*audio_policy_client_stub.cpp",
+      "*standard_audio_zone_client_stub.cpp",
+      "*standard_client_tracker_stub.cpp",
+  ])
+
+  public_configs = [
+    ":audio_policy_sa_idl_config",
+  ]
+
+  deps = [
+    ":audio_policy_idl_interface",
+  ]
+
+  cflags = [
+    "-Wall",
+    "-fPIC",
+    "-fdata-sections",
+    "-ffunction-sections",
+    "-fno-asynchronous-unwind-tables",
+    "-fno-unwind-tables",
+    "-Os",
+  ]
+
+  if (target_cpu == "arm") {
+    cflags += [ "-DBINDER_IPC_32BIT" ]
+  }
+
+  sanitize = {
+    integer_overflow = true
+    ubsan = true
+    boundary_sanitize = true
+    cfi = true
+    cfi_cross_dso = true
+    cfi_vcall_icall_only = true
+    debug = false
+  }
+
+  external_deps = [
+    "c_utils:utils",
+    "hilog:libhilog",
+    "hitrace:hitrace_meter",
+    "ipc:ipc_single",
+  ]
+  part_name = "audio_framework"
+  subsystem_name = "multimedia"
+}
