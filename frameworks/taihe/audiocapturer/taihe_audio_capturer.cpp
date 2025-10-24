@@ -24,6 +24,7 @@
 #endif
 #include "audio_errors.h"
 #include "audio_log.h"
+#include "audio_utils.h"
 #include "taihe_audio_enum.h"
 #include "taihe_audio_error.h"
 #include "taihe_audio_capturer_callbacks.h"
@@ -512,6 +513,20 @@ int64_t AudioCapturerImpl::GetOverflowCountSync()
     return static_cast<int64_t>(overflowCount);
 }
 
+void AudioCapturerImpl::SetWillMuteWhenInterruptedSync(bool muteWhenInterrupted)
+{
+    if (audioCapturer_ == nullptr) {
+        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_SYSTEM, "audioCapturer_ is nullptr");
+        return;
+    }
+    int32_t ret = audioCapturer_->SetInterruptStrategy(muteWhenInterrupted ?
+        OHOS::AudioStandard::InterruptStrategy::MUTE : OHOS::AudioStandard::InterruptStrategy::DEFAULT);
+    if (ret != OHOS::AudioStandard::SUCCESS) {
+        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_SYSTEM, "SetWillMuteWhenInterrupted failed");
+        return;
+    }
+}
+
 taihe::array<AudioDeviceDescriptor> AudioCapturerImpl::GetCurrentInputDevices()
 {
     if (audioCapturer_ == nullptr) {
@@ -556,6 +571,23 @@ AudioCapturerChangeInfo AudioCapturerImpl::GetCurrentAudioCapturerChangeInfo()
         std::make_shared<OHOS::AudioStandard::AudioCapturerChangeInfo>(capturerChangeInfo);
     AudioCapturerChangeInfo result = TaiheParamUtils::ToTaiheAudioCapturerChangeInfo(capturerChangeInfoPtr);
     return result;
+}
+
+void AudioCapturerImpl::SetInputDeviceToAccessory()
+{
+    if (!OHOS::AudioStandard::PermissionUtil::VerifySelfPermission()) {
+        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_PERMISSION_DENIED, "No system permission");
+        return;
+    }
+    if (audioCapturer_ == nullptr) {
+        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_SYSTEM, "audioCapturer_ is nullptr");
+        return;
+    }
+    int32_t ret = audioCapturer_->SetInputDevice(OHOS::AudioStandard::DeviceType::DEVICE_TYPE_ACCESSORY);
+    if (ret != OHOS::AudioStandard::SUCCESS) {
+        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_ILLEGAL_STATE, "Illegal state");
+        return;
+    }
 }
 
 void AudioCapturerImpl::RegisterCapturerCallback(std::shared_ptr<uintptr_t> &callback,
