@@ -98,10 +98,10 @@ void RendererInServer::UpdateStreamInfo()
 {
     CHECK_AND_RETURN_LOG(checkCount_ <= audioCheckFreq_, "the stream had been already checked");
 
-    if ((audioCheckFreq_ == checkCount_) || (checkCount_ == 0)) {
-        AudioStreamConcurrencyDetector::GetInstance().UpdateWriteTime(processConfig_, streamIndex_);
-    }
     checkCount_++;
+
+    CHECK_AND_RETURN_(((audioCheckFreq_ + 1) == checkCount_) || (checkCount_ == 1));
+    AudioStreamConcurrencyDetector::GetInstance().UpdateWriteTime(processConfig_, streamIndex_);
 }
 
 void RendererInServer::RemoveStreamInfo()
