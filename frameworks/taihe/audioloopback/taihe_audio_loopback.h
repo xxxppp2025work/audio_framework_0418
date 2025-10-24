@@ -33,7 +33,7 @@ public:
     explicit AudioLoopbackImpl(std::shared_ptr<AudioLoopbackImpl> obj);
     ~AudioLoopbackImpl();
 
-    static AudioLoopback CreateAudioLoopbackWrapper(OHOS::AudioStandard::AudioLoopbackMode loopbackMode);
+    static AudioLpback CreateAudioLoopbackWrapper(OHOS::AudioStandard::AudioLoopbackMode loopbackMode);
     AudioLoopbackStatus GetStatusSync();
     void SetVolumeSync(double volume);
     bool EnableSync(bool enable);
@@ -41,7 +41,7 @@ public:
     void OffStatusChange(optional_view<callback<void(AudioLoopbackStatus data)>> callback);
     std::shared_ptr<OHOS::AudioStandard::AudioLoopback> loopback_;
 
-    friend AudioLoopback CreateAudioLoopbackSync(AudioLoopbackMode mode);
+    friend AudioLpback CreateAudioLoopbackSync(AudioLoopbackMode mode);
 
 private:
     static void RegisterLoopbackCallback(std::shared_ptr<uintptr_t> &callback,

@@ -1574,8 +1574,13 @@ interface AudioLoopback {
   OffStatusChange(callback: Optional<(data: AudioLoopbackStatus) => void>): void;
 }
 
+union AudioLpback {
+  type_audioLpback: AudioLoopback;
+  @null type_null;
+}
+
 @gen_promise("createAudioLoopback")
-function CreateAudioLoopbackSync(mode: AudioLoopbackMode): AudioLoopback;
+function CreateAudioLoopbackSync(mode: AudioLoopbackMode): AudioLpback;
 
 interface AudioCollaborativeManager {
   IsCollaborativePlaybackSupported(): bool;

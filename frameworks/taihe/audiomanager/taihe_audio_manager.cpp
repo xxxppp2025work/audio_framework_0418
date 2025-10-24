@@ -232,7 +232,7 @@ void AudioManagerImpl::RegisterAudioSceneChangeCallback(
 
 void AudioManagerImpl::OffAudioSceneChange(optional_view<callback<void(AudioScene data)>> callback)
 {
-    std::shared_ptr<uintptr_t> cacheCallback;
+    std::shared_ptr<uintptr_t> cacheCallback = nullptr;
     if (callback.has_value()) {
         cacheCallback = TaiheParamUtils::TypeCallback(callback.value());
     }

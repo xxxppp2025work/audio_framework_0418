@@ -44,14 +44,15 @@ AudioLoopbackImpl::AudioLoopbackImpl(std::shared_ptr<AudioLoopbackImpl> obj)
 
 AudioLoopbackImpl::~AudioLoopbackImpl() = default;
 
-AudioLoopback AudioLoopbackImpl::CreateAudioLoopbackWrapper(OHOS::AudioStandard::AudioLoopbackMode loopbackMode)
+AudioLpback AudioLoopbackImpl::CreateAudioLoopbackWrapper(OHOS::AudioStandard::AudioLoopbackMode loopbackMode)
 {
     std::lock_guard<std::mutex> lock(createMutex_);
+    AudioLpback result = AudioLpback::make_type_null();
     sLoopbackMode_ = loopbackMode;
     std::shared_ptr<AudioLoopbackImpl> impl = std::make_shared<AudioLoopbackImpl>();
     if (impl == nullptr) {
         TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_SYSTEM, "No memory");
-        return taihe::make_holder<AudioLoopbackImpl, AudioLoopback>(nullptr);
+        return result;
     }
     auto streamManager = OHOS::AudioStandard::AudioStreamManager::GetInstance();
     if (streamManager != nullptr && streamManager->IsAudioLoopbackSupported(loopbackMode)) {
@@ -69,15 +70,15 @@ AudioLoopback AudioLoopbackImpl::CreateAudioLoopbackWrapper(OHOS::AudioStandard:
         impl->callbackTaihe_ = std::make_shared<TaiheAudioLoopbackCallback>();
         if (impl->callbackTaihe_ == nullptr) {
             TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_SYSTEM, "No memory");
-            return make_holder<AudioLoopbackImpl, AudioLoopback>(nullptr);
+            return result;
         }
         int32_t ret = impl->loopback_->SetAudioLoopbackCallback(impl->callbackTaihe_);
         if (ret) {
             TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_SYSTEM, "Construct SetLoopbackCallback failed");
-            return make_holder<AudioLoopbackImpl, AudioLoopback>(nullptr);
+            return result;
         }
     }
-    return make_holder<AudioLoopbackImpl, AudioLoopback>(impl);
+    return AudioLpback::make_type_audioLpback(make_holder<AudioLoopbackImpl, AudioLoopback>(impl));
 }
 
 AudioLoopbackStatus AudioLoopbackImpl::GetStatusSync()
@@ -140,7 +141,7 @@ void AudioLoopbackImpl::RegisterLoopbackCallback(std::shared_ptr<uintptr_t> &cal
 
 void AudioLoopbackImpl::OffStatusChange(optional_view<callback<void(AudioLoopbackStatus data)>> callback)
 {
-    std::shared_ptr<uintptr_t> cacheCallback;
+    std::shared_ptr<uintptr_t> cacheCallback = nullptr;
     if (callback.has_value()) {
         cacheCallback = TaiheParamUtils::TypeCallback(callback.value());
     }
@@ -152,6 +153,7 @@ static void UnregisterAudioLoopbackSingletonCallbackTemplate(std::shared_ptr<uin
     const std::string &cbName, std::shared_ptr<T> cb, std::function<int32_t(std::shared_ptr<T> callbackPtr,
     std::shared_ptr<uintptr_t> callback)> removeFunction = nullptr)
 {
+    CHECK_AND_RETURN_LOG(cb != nullptr, "cb is nullptr");
     if (callback != nullptr) {
         CHECK_AND_RETURN_LOG(cb->ContainSameJsCallbackInner(cbName, callback), "callback not exists!");
     }
@@ -181,15 +183,17 @@ void AudioLoopbackImpl::UnregisterLoopbackCallback(std::shared_ptr<uintptr_t> &c
     AUDIO_DEBUG_LOG("UnregisterLoopbackCallback is successful");
 }
 
-AudioLoopback CreateAudioLoopbackSync(AudioLoopbackMode mode) {
+AudioLpback CreateAudioLoopbackSync(AudioLoopbackMode mode)
+{
+    AudioLpback result = AudioLpback::make_type_null();
     int32_t audioLoopbackMode = mode.get_value();
-    if (!(TaiheAudioEnum::IsLegalInputArgumentAudioLoopbackMode(audioLoopbackMode))) {
+    if ((TaiheAudioEnum::IsLegalInputArgumentAudioLoopbackMode(audioLoopbackMode))) {
         TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_INVALID_PARAM, "loopback mode invaild");
-        return taihe::make_holder<AudioLoopbackImpl, AudioLoopback>(nullptr);
+        return result;
     }
     OHOS::AudioStandard::AudioLoopbackMode loopbackMode =
         static_cast<OHOS::AudioStandard::AudioLoopbackMode>(audioLoopbackMode);
-    auto output = AudioLoopbackImpl::CreateAudioLoopbackWrapper(loopbackMode);
+    AudioLpback output = AudioLoopbackImpl::CreateAudioLoopbackWrapper(loopbackMode);
     // IsConstructSuccess_ Used when creating a loopback fails.
     if (AudioLoopbackImpl::isConstructSuccess_ != OHOS::AudioStandard::SUCCESS) {
         TaiheAudioError::ThrowErrorAndReturn(AudioLoopbackImpl::isConstructSuccess_);

@@ -993,7 +993,7 @@ void AudioRendererImpl::OnWriteData(callback_view<AudioDataCallbackResult(array_
 
 void AudioRendererImpl::OffAudioInterrupt(optional_view<callback<void(InterruptEvent const&)>> callback)
 {
-    std::shared_ptr<uintptr_t> cacheCallback;
+    std::shared_ptr<uintptr_t> cacheCallback = nullptr;
     if (callback.has_value()) {
         cacheCallback = TaiheParamUtils::TypeCallback(callback.value());
     }
@@ -1002,7 +1002,7 @@ void AudioRendererImpl::OffAudioInterrupt(optional_view<callback<void(InterruptE
 
 void AudioRendererImpl::OffStateChange(optional_view<callback<void(AudioState)>> callback)
 {
-    std::shared_ptr<uintptr_t> cacheCallback;
+    std::shared_ptr<uintptr_t> cacheCallback = nullptr;
     if (callback.has_value()) {
         cacheCallback = TaiheParamUtils::TypeCallback(callback.value());
     }
@@ -1011,7 +1011,7 @@ void AudioRendererImpl::OffStateChange(optional_view<callback<void(AudioState)>>
 
 void AudioRendererImpl::OffOutputDeviceChange(optional_view<callback<void(array_view<AudioDeviceDescriptor>)>> callback)
 {
-    std::shared_ptr<uintptr_t> cacheCallback;
+    std::shared_ptr<uintptr_t> cacheCallback = nullptr;
     if (callback.has_value()) {
         cacheCallback = TaiheParamUtils::TypeCallback(callback.value());
     }
@@ -1021,7 +1021,7 @@ void AudioRendererImpl::OffOutputDeviceChange(optional_view<callback<void(array_
 void AudioRendererImpl::OffOutputDeviceChangeWithInfo(
     optional_view<callback<void(AudioStreamDeviceChangeInfo const&)>> callback)
 {
-    std::shared_ptr<uintptr_t> cacheCallback;
+    std::shared_ptr<uintptr_t> cacheCallback = nullptr;
     if (callback.has_value()) {
         cacheCallback = TaiheParamUtils::TypeCallback(callback.value());
     }
@@ -1030,7 +1030,7 @@ void AudioRendererImpl::OffOutputDeviceChangeWithInfo(
 
 void AudioRendererImpl::OffPeriodReach(optional_view<callback<void(int64_t)>> callback)
 {
-    std::shared_ptr<uintptr_t> cacheCallback;
+    std::shared_ptr<uintptr_t> cacheCallback = nullptr;
     if (callback.has_value()) {
         cacheCallback = TaiheParamUtils::TypeCallback(callback.value());
     }
@@ -1039,7 +1039,7 @@ void AudioRendererImpl::OffPeriodReach(optional_view<callback<void(int64_t)>> ca
 
 void AudioRendererImpl::OffMarkReach(optional_view<callback<void(int64_t)>> callback)
 {
-    std::shared_ptr<uintptr_t> cacheCallback;
+    std::shared_ptr<uintptr_t> cacheCallback = nullptr;
     if (callback.has_value()) {
         cacheCallback = TaiheParamUtils::TypeCallback(callback.value());
     }
@@ -1048,7 +1048,7 @@ void AudioRendererImpl::OffMarkReach(optional_view<callback<void(int64_t)>> call
 
 void AudioRendererImpl::OffWriteData(optional_view<callback<AudioDataCallbackResult(array_view<uint8_t>)>> callback)
 {
-    std::shared_ptr<uintptr_t> cacheCallback;
+    std::shared_ptr<uintptr_t> cacheCallback = nullptr;
     if (callback.has_value()) {
         cacheCallback = TaiheParamUtils::TypeCallback(callback.value());
     }
