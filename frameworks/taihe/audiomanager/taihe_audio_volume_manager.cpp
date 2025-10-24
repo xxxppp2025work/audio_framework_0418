@@ -246,7 +246,7 @@ int32_t AudioVolumeManagerImpl::GetMaxSystemVolume(AudioVolumeType volumeType)
             "parameter verification failed: The param of volType must be enum AudioVolumeType");
         return maxSystemVolume;
     }
-    maxSystemVolume = audioSystemMngr_->GetMinVolume(TaiheAudioEnum::GetNativeAudioVolumeType(volType));
+    maxSystemVolume = audioSystemMngr_->GetMaxVolume(TaiheAudioEnum::GetNativeAudioVolumeType(volType));
     return maxSystemVolume;
 }
 
@@ -815,7 +815,7 @@ void AudioVolumeManagerImpl::OnVolumeChange(callback_view<void(VolumeEvent const
 
 void AudioVolumeManagerImpl::OffVolumeChange(optional_view<callback<void(VolumeEvent const&)>> callback)
 {
-    std::shared_ptr<uintptr_t> cacheCallback;
+    std::shared_ptr<uintptr_t> cacheCallback = nullptr;
     if (callback.has_value()) {
         cacheCallback = TaiheParamUtils::TypeCallback(callback.value());
     }
@@ -830,7 +830,7 @@ void AudioVolumeManagerImpl::OnAppVolumeChange(callback_view<void(VolumeEvent co
 
 void AudioVolumeManagerImpl::OffAppVolumeChange(optional_view<callback<void(VolumeEvent const&)>> callback)
 {
-    std::shared_ptr<uintptr_t> cacheCallback;
+    std::shared_ptr<uintptr_t> cacheCallback = nullptr;
     if (callback.has_value()) {
         cacheCallback = TaiheParamUtils::TypeCallback(callback.value());
     }
@@ -845,7 +845,7 @@ void AudioVolumeManagerImpl::OnAppVolumeChangeForUid(int32_t uid, callback_view<
 
 void AudioVolumeManagerImpl::OffAppVolumeChangeForUid(optional_view<callback<void(VolumeEvent const&)>> callback)
 {
-    std::shared_ptr<uintptr_t> cacheCallback;
+    std::shared_ptr<uintptr_t> cacheCallback = nullptr;
     if (callback.has_value()) {
         cacheCallback = TaiheParamUtils::TypeCallback(callback.value());
     }
@@ -860,7 +860,7 @@ void AudioVolumeManagerImpl::OnActiveVolumeTypeChange(callback_view<void(AudioVo
 
 void AudioVolumeManagerImpl::OffActiveVolumeTypeChange(optional_view<callback<void(AudioVolumeType)>> callback)
 {
-    std::shared_ptr<uintptr_t> cacheCallback;
+    std::shared_ptr<uintptr_t> cacheCallback = nullptr;
     if (callback.has_value()) {
         cacheCallback = TaiheParamUtils::TypeCallback(callback.value());
     }
@@ -906,7 +906,7 @@ void AudioVolumeManagerImpl::RegisterSystemVolumeChangeCallback(std::shared_ptr<
 
 void AudioVolumeManagerImpl::OffSystemVolumeChange(optional_view<callback<void(VolumeEvent const&)>> callback)
 {
-    std::shared_ptr<uintptr_t> cacheCallback;
+    std::shared_ptr<uintptr_t> cacheCallback = nullptr;
     if (callback.has_value()) {
         cacheCallback = TaiheParamUtils::TypeCallback(callback.value());
     }
@@ -1013,7 +1013,7 @@ void AudioVolumeManagerImpl::RegisterStreamVolumeChangeCallback(StreamUsage stre
 
 void AudioVolumeManagerImpl::OffStreamVolumeChange(optional_view<callback<void(StreamVolumeEvent const&)>> callback)
 {
-    std::shared_ptr<uintptr_t> cacheCallback;
+    std::shared_ptr<uintptr_t> cacheCallback = nullptr;
     if (callback.has_value()) {
         cacheCallback = TaiheParamUtils::TypeCallback(callback.value());
     }

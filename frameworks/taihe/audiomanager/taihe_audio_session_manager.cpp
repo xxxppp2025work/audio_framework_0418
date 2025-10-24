@@ -165,7 +165,7 @@ void AudioSessionManagerImpl::OnAudioSessionDeactivated(
 void AudioSessionManagerImpl::OffAudioSessionDeactivated(
     optional_view<callback<void(AudioSessionDeactivatedEvent const&)>> callback)
 {
-    std::shared_ptr<uintptr_t> cacheCallback;
+    std::shared_ptr<uintptr_t> cacheCallback = nullptr;
     if (callback.has_value()) {
         cacheCallback = TaiheParamUtils::TypeCallback(callback.value());
         UnregisterCallbackCarryParam(cacheCallback, this);
@@ -249,7 +249,7 @@ void AudioSessionManagerImpl::OnAudioSessionStateChanged(
 void AudioSessionManagerImpl::OffAudioSessionStateChanged(
     optional_view<callback<void(AudioSessionStateChangedEvent const&)>> callback)
 {
-    std::shared_ptr<uintptr_t> cacheCallback;
+    std::shared_ptr<uintptr_t> cacheCallback = nullptr;
     if (callback.has_value()) {
         cacheCallback = TaiheParamUtils::TypeCallback(callback.value());
         UnregisterSessionStateCallbackCarryParam(cacheCallback, this);
@@ -363,7 +363,7 @@ void AudioSessionManagerImpl::UnregisterSessionStateCallback(AudioSessionManager
     }
     taiheSessionManager->sessionStateCallbackList_.clear();
 
-    AUDIO_ERR_LOG("UnregisterSessionStateCallback Success");
+    AUDIO_INFO_LOG("UnregisterSessionStateCallback Success");
 }
 
 void AudioSessionManagerImpl::OnCurrentOutputDeviceChanged(
@@ -376,7 +376,7 @@ void AudioSessionManagerImpl::OnCurrentOutputDeviceChanged(
 void AudioSessionManagerImpl::OffCurrentOutputDeviceChanged(
     optional_view<callback<void(CurrentOutputDeviceChangedEvent const&)>> callback)
 {
-    std::shared_ptr<uintptr_t> cacheCallback;
+    std::shared_ptr<uintptr_t> cacheCallback = nullptr;
     if (callback.has_value()) {
         cacheCallback = TaiheParamUtils::TypeCallback(callback.value());
         UnregisterSessionDeviceCallbackCarryParam(cacheCallback, this);
@@ -411,7 +411,8 @@ void AudioSessionManagerImpl::RegisterAudioSessionDeviceCallback(std::shared_ptr
         return;
     }
 
-    int32_t ret = taiheSessionManager->audioSessionMngr_->SetAudioSessionCurrentDeviceChangeCallback(deviceChangedCallback);
+    int32_t ret = taiheSessionManager->audioSessionMngr_->SetAudioSessionCurrentDeviceChangeCallback(
+        deviceChangedCallback);
     if (ret != OHOS::AudioStandard::SUCCESS) {
         AUDIO_ERR_LOG("RegisterAudioSessionDeviceCallback is failed, ret = %{public}d", ret);
         TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_SYSTEM);
@@ -489,12 +490,13 @@ void AudioSessionManagerImpl::UnregisterSessionDeviceCallback(AudioSessionManage
     }
     taiheSessionManager->sessionDeviceCallbackList_.clear();
 
-    AUDIO_ERR_LOG("UnregisterSessionDeviceCallback Success");
+    AUDIO_INFO_LOG("UnregisterSessionDeviceCallback Success");
 }
 
 std::shared_ptr<TaiheAudioSessionStateCallback> AudioSessionManagerImpl::GetAudioSessionStateCallback(
     std::shared_ptr<uintptr_t> &callback, AudioSessionManagerImpl *taiheSessionManager)
 {
+    CHECK_AND_RETURN_RET_LOG(taiheSessionManager != nullptr, nullptr, "taiheSessionManager is nullptr");
     std::shared_ptr<TaiheAudioSessionStateCallback> cb = nullptr;
     for (auto &iter : taiheSessionManager->sessionStateCallbackList_) {
         if (iter == nullptr) {
@@ -511,6 +513,7 @@ std::shared_ptr<TaiheAudioSessionStateCallback> AudioSessionManagerImpl::GetAudi
 std::shared_ptr<TaiheAudioSessionDeviceCallback> AudioSessionManagerImpl::GetAudioSessionDeviceCallback(
     std::shared_ptr<uintptr_t> &callback, AudioSessionManagerImpl *taiheSessionManager)
 {
+    CHECK_AND_RETURN_RET_LOG(taiheSessionManager != nullptr, nullptr, "taiheSessionManager is nullptr");
     std::shared_ptr<TaiheAudioSessionDeviceCallback> cb = nullptr;
     for (auto &iter : taiheSessionManager->sessionDeviceCallbackList_) {
         if (iter == nullptr) {

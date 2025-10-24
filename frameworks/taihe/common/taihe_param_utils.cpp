@@ -696,7 +696,7 @@ AudioSessionStateChangedEvent TaiheParamUtils::SetValueAudioSessionStateChangedE
 }
 
 CurrentOutputDeviceChangedEvent TaiheParamUtils::SetValueCurrentOutputDeviceChangedEvent(
-        const OHOS::AudioStandard::CurrentOutputDeviceChangedEvent &event)
+    const OHOS::AudioStandard::CurrentOutputDeviceChangedEvent &event)
 {
     CurrentOutputDeviceChangedEvent currentOutputDeviceChangedEvent {
         .devices = TaiheParamUtils::SetDeviceDescriptors(event.devices),

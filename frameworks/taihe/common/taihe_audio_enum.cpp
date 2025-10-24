@@ -1386,7 +1386,7 @@ AudioSessionStateChangeHint TaiheAudioEnum::ToTaiheAudioSessionStateChangeHint(
 }
 
 OutputDeviceChangeRecommendedAction TaiheAudioEnum::ToTaiheOutputDeviceChangeRecommendedAction(
-        OHOS::AudioStandard::OutputDeviceChangeRecommendedAction action)
+    OHOS::AudioStandard::OutputDeviceChangeRecommendedAction action)
 {
     auto iter = OUTPUT_DEVICE_CHANGE_RECOMMENDED_ACTION_TAIHE_MAP.find(action);
     if (iter == OUTPUT_DEVICE_CHANGE_RECOMMENDED_ACTION_TAIHE_MAP.end()) {

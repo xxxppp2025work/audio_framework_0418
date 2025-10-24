@@ -130,7 +130,7 @@ bool AudioStreamManagerImpl::IsStreamActive(StreamUsage streamUsage)
         TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_SYSTEM, "audioStreamMngr_ is nullptr");
         return false;
     }
-    return audioStreamMngr_->IsStreamActiveByStreamUsage(TaiheAudioEnum::GetNativeStreamUsage(usage));    
+    return audioStreamMngr_->IsStreamActiveByStreamUsage(TaiheAudioEnum::GetNativeStreamUsage(usage));
 }
 
 bool AudioStreamManagerImpl::IsAcousticEchoCancelerSupported(SourceType sourceType)
@@ -197,7 +197,7 @@ void AudioStreamManagerImpl::OnAudioCapturerChange(callback_view<void(array_view
 void AudioStreamManagerImpl::OffAudioRendererChange(
     optional_view<callback<void(array_view<AudioRendererChangeInfo>)>> callback)
 {
-    std::shared_ptr<uintptr_t> cacheCallback;
+    std::shared_ptr<uintptr_t> cacheCallback = nullptr;
     if (callback.has_value()) {
         cacheCallback = TaiheParamUtils::TypeCallback(callback.value());
     }
@@ -209,7 +209,7 @@ void AudioStreamManagerImpl::OffAudioCapturerChange(optional_view<callback<void(
 {
     CHECK_AND_RETURN_RET_LOG(audioStreamMngr_ != nullptr, TaiheAudioError::ThrowErrorAndReturn(
         TAIHE_ERROR_INVALID_PARAM), "audioStreamMngr_ is nullptr");
-    std::shared_ptr<uintptr_t> cacheCallback;
+    std::shared_ptr<uintptr_t> cacheCallback = nullptr;
     if (callback.has_value()) {
         cacheCallback = TaiheParamUtils::TypeCallback(callback.value());
     }
