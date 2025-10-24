@@ -459,12 +459,6 @@ bool CapturerInServer::CheckBGCapture()
     uint64_t fullTokenId = processConfig_.appInfo.appFullTokenId;
 
     if (PermissionUtil::VerifyBackgroundCapture(tokenId, fullTokenId)) {
-        AudioService::GetInstance()->UpdateBackgroundCaptureMap(streamIndex_, true);
-        return true;
-    }
-
-    if (AudioService::GetInstance()->IsStreamInterruptResume(streamIndex_)) {
-        AUDIO_WARNING_LOG("Stream:%{public}u Result:success Reason:resume", streamIndex_);
         return true;
     }
 
@@ -889,7 +883,6 @@ RestoreStatus CapturerInServer::RestoreSession(RestoreInfo restoreInfo)
         };
         AUDIO_INFO_LOG("Insert switchStream:%{public}u uid:%{public}d tokenId:%{public}u "
             "Reason:NEED_RESTORE", streamIndex_, info.callerUid, info.appTokenId);
-        AudioService::GetInstance()->UpdateSwitchStreamMap(streamIndex_, SWITCH_STATE_WAITING);
         SwitchStreamUtil::UpdateSwitchStreamRecord(info, SWITCH_STATE_WAITING);
 
         audioServerBuffer_->SetRestoreInfo(restoreInfo);
