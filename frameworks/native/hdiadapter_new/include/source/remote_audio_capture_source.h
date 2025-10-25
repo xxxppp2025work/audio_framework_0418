@@ -65,6 +65,7 @@ public:
     int32_t SetAudioScene(AudioScene audioScene, bool scoExcludeFlag = false) override;
 
     int32_t UpdateActiveDevice(DeviceType inputDevice) override;
+    int32_t UpdateSourceType(SourceType sourceType) override;
     void RegistCallback(uint32_t type, IAudioSourceCallback *callback) override;
 
     int32_t UpdateAppsUid(const int32_t appsUid[PA_MAX_OUTPUTS_PER_SOURCE], const size_t size) final;

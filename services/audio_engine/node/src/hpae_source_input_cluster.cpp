@@ -185,6 +185,12 @@ int32_t HpaeSourceInputCluster::CapturerSourceStop(void)
     return sourceInputNode_->CapturerSourceStop();
 }
 
+void HpaeSourceInputCluster::CapturerSourceUpdateSourceType(const SourceType sourceType)
+{
+    CHECK_AND_RETURN_LOG(sourceInputNode_, "sourceInputNode_ is nullptr");
+    return sourceInputNode_->CapturerSourceUpdateSourceType(sourceType);
+}
+
 StreamManagerState HpaeSourceInputCluster::GetSourceState(void)
 {
     CHECK_AND_RETURN_RET_LOG(sourceInputNode_, STREAM_MANAGER_INVALID, "sourceInputNode_ is nullptr");
