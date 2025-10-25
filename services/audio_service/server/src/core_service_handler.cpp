@@ -163,5 +163,5 @@ void CoreServiceHandler::OnCheckActiveMusicTime(const std::string &reason)
     CHECK_AND_RETURN_LOG(iCoreServiceProvider_ != nullptr, "iCoreServiceProvider_ is nullptr!");
     iCoreServiceProvider_->OnCheckActiveMusicTime(reason);
 }
-}// namespace AudioStandard
+} // namespace AudioStandard
 } // namespace OHOS
