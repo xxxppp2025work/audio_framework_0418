@@ -1145,6 +1145,7 @@ bool AudioDeviceManager::UpdateDeviceCategory(const std::shared_ptr<AudioDeviceD
             desc->networkId_ == devDesc->networkId_ &&
             desc->macAddress_ == devDesc->macAddress_ &&
             desc->deviceCategory_ != devDesc->deviceCategory_) {
+            std::shared_ptr<AudioDeviceDescriptor> preDesc = std::make_shared<AudioDeviceDescriptor>(*desc);
             desc->deviceCategory_ = devDesc->deviceCategory_;
             if (devDesc->deviceCategory_ == BT_UNWEAR_HEADPHONE) {
                 RemoveBtFromOtherList(devDesc);
@@ -1153,6 +1154,9 @@ bool AudioDeviceManager::UpdateDeviceCategory(const std::shared_ptr<AudioDeviceD
                 desc->connectTimeStamp_ = GetCurrentTimeMS();
                 AddBtToOtherList(desc);
             }
+
+            AudioDeviceStatus::GetInstance().TriggerDeviceInfoUpdatedCallback(preDesc,
+                std::make_shared<AudioDeviceDescriptor>(*desc));
         }
         updateFlag = true;
     }
@@ -1204,8 +1208,12 @@ bool AudioDeviceManager::UpdateEnableState(const shared_ptr<AudioDeviceDescripto
             desc->macAddress_ == devDesc->macAddress_ &&
             desc->networkId_ == devDesc->networkId_ &&
             desc->isEnable_ != devDesc->isEnable_) {
+            std::shared_ptr<AudioDeviceDescriptor> preDesc = std::make_shared<AudioDeviceDescriptor>(*desc);
             desc->isEnable_ = devDesc->isEnable_;
             updateFlag = true;
+
+            AudioDeviceStatus::GetInstance().TriggerDeviceInfoUpdatedCallback(preDesc,
+                std::make_shared<AudioDeviceDescriptor>(*desc));
         }
     }
     return updateFlag;
