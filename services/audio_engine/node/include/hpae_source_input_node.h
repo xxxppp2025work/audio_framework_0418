@@ -50,6 +50,7 @@ public:
     int32_t CapturerSourceResume(void);
     int32_t CapturerSourceStart(void);
     int32_t CapturerSourceStop(void);
+    void CapturerSourceUpdateSourceType(const SourceType sourceType);
     StreamManagerState GetSourceState(void);
     int32_t SetSourceState(StreamManagerState sourceState);
     size_t GetOutputPortNum();

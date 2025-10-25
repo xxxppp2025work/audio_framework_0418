@@ -402,6 +402,16 @@ int32_t HpaeSourceInputNode::CapturerSourceStop(void)
     return SUCCESS;
 }
 
+void HpaeSourceInputNode::CapturerSourceUpdateSourceType(const SourceType sourceType)
+{
+    CHECK_AND_RETURN_LOG(audioCapturerSource_ != nullptr && captureId_ != HDI_INVALID_ID,
+        "invalid audioCapturerSource");
+    CHECK_AND_RETURN_LOG(audioCapturerSource_->IsInited(), "invalid source state");
+    Trace trace("HpaeSourceInputNode::UpdateSourceType");
+    int32_t ret = audioCapturerSource_->UpdateSourceType(sourceType);
+    CHECK_AND_RETURN_LOG(ret == SUCCESS, "update source type fail, sourceType: %{public}d", sourceType);
+}
+
 StreamManagerState HpaeSourceInputNode::GetSourceState(void)
 {
     return state_;
