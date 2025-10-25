@@ -1101,7 +1101,8 @@ bool AudioDeviceManager::GetScoState()
 }
 
 AudioStreamDeviceChangeReasonExt AudioDeviceManager::UpdateDevicesListInfo(
-    const std::shared_ptr<AudioDeviceDescriptor> &devDesc, const DeviceInfoUpdateCommand updateCommand)
+    const std::shared_ptr<AudioDeviceDescriptor> &devDesc, const DeviceInfoUpdateCommand updateCommand,
+    std::shared_ptr<AudioDeviceDescriptor> preDeviceDesc)
 {
     AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReason::UNKNOWN;
     CHECK_AND_RETURN_RET_LOG(devDesc != nullptr, reason, "desc is nullptr");
@@ -1136,7 +1137,8 @@ AudioStreamDeviceChangeReasonExt AudioDeviceManager::UpdateDevicesListInfo(
     return reason;
 }
 
-bool AudioDeviceManager::UpdateDeviceCategory(const std::shared_ptr<AudioDeviceDescriptor> &devDesc)
+bool AudioDeviceManager::UpdateDeviceCategory(const std::shared_ptr<AudioDeviceDescriptor> &devDesc,
+    std::shared_ptr<AudioDeviceDescriptor> preDeviceDesc)
 {
     bool updateFlag = false;
 
@@ -1196,7 +1198,8 @@ bool AudioDeviceManager::UpdateConnectState(const shared_ptr<AudioDeviceDescript
     return updateFlag;
 }
 
-bool AudioDeviceManager::UpdateEnableState(const shared_ptr<AudioDeviceDescriptor> &devDesc)
+bool AudioDeviceManager::UpdateEnableState(const shared_ptr<AudioDeviceDescriptor> &devDesc,
+    shared_ptr<AudioDeviceDescriptor> preDeviceDesc)
 {
     bool updateFlag = false;
     for (const auto &desc : connectedDevices_) {
