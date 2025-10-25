@@ -44,7 +44,7 @@ public:
         : reason_(reason)
     {}
 
-    void Execute() override
+    void Exec() override
     {
         AudioVolumeManager::GetInstance().CheckActiveMusicTime(reason_);
     }
