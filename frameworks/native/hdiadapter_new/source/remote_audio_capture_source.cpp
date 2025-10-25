@@ -214,8 +214,10 @@ std::string RemoteAudioCaptureSource::GetAudioParameter(const AudioParamKey key,
 void RemoteAudioCaptureSource::SetAudioParameter(
     const AudioParamKey key, const std::string &condition, const std::string &value)
 {
-    AUDIO_WARNING_LOG("not support");
-    return;
+    AUDIO_INFO_LOG("key: %{public}d, condition: %{public}s, value: %{public}s", key, condition.c_str(), value.c_str());
+    CHECK_AND_RETURN_LOG(audioCapture_ != nullptr, "capture is nullptr");
+    int32_t ret = audioCapture_->SetExtraParams(value.c_str());
+    CHECK_AND_RETURN_LOG(ret == SUCCESS, "set parameter fail, error code: %{public}d", ret);
 }
 
 int32_t RemoteAudioCaptureSource::SetVolume(float left, float right)
@@ -314,6 +316,16 @@ int32_t RemoteAudioCaptureSource::UpdateActiveDevice(DeviceType inputDevice)
 {
     AUDIO_INFO_LOG("not support");
     return ERR_NOT_SUPPORTED;
+}
+
+int32_t RemoteAudioCaptureSource::UpdateSourceType(SourceType sourceType)
+{
+    CHECK_AND_RETURN_RET_LOG(attr_.sourceType != sourceType, SUCCESS, "not change, sourcetype: %{public}d", sourceType);
+    AUDIO_INFO_LOG("sourceType: %{public}d", sourceType);
+    std::string value = "source_type=" + std::to_string(sourceType);
+    SetAudioParameter(AudioParamKey::NONE, "", value);
+    attr_.sourceType = sourceType;
+    return SUCCESS;
 }
 
 void RemoteAudioCaptureSource::RegistCallback(uint32_t type, IAudioSourceCallback *callback)
