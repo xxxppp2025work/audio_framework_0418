@@ -74,6 +74,14 @@ int32_t HpaeCapturerManager::CaptureEffectCreate(const HpaeProcessorType &proces
     return SUCCESS;
 }
 
+void HpaeCapturerManager::CapturerSourceUpdateSourceTypeForRemote(const SourceType sourceType)
+{
+    CHECK_AND_RETURN(sourceInfo_.deviceClass == "remote");
+    CHECK_AND_RETURN_LOG(SaveGetMap(sourceInputClusterMap_, mainMicType_),
+        "sourceInputClusterMap_[%{public}d] is nullptr", mainMicType_);
+    sourceInputClusterMap_[mainMicType_]->CapturerSourceUpdateSourceType(sourceType);
+}
+
 int32_t HpaeCapturerManager::CreateOutputSession(const HpaeStreamInfo &streamInfo)
 {
     AUDIO_INFO_LOG("CreateStream sessionId %{public}u deviceName %{public}s",
@@ -96,6 +104,7 @@ int32_t HpaeCapturerManager::CreateOutputSession(const HpaeStreamInfo &streamInf
     sourceOutputNodeMap_[streamInfo.sessionId] = std::make_shared<HpaeSourceOutputNode>(nodeInfo);
     sourceOutputNodeMap_[streamInfo.sessionId]->SetAppUid(streamInfo.uid);
     sessionNodeMap_[streamInfo.sessionId].sceneType = sceneType;
+    CapturerSourceUpdateSourceTypeForRemote(streamInfo.sourceType);
     
     if (sceneType != HPAE_SCENE_EFFECT_NONE && !SafeGetMap(sceneClusterMap_, sceneType)) {
         // todo: algorithm instance count control
