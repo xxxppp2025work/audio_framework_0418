@@ -153,6 +153,7 @@ public:
     };
 
     void SetClientInfo(const ClientInfo &clientInfo) const;
+    void UpdateDeviceInfoByDescPtr(const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor);
 private:
     static void FixApiCompatibility(int apiVersion, DeviceRole deviceRole,
         DeviceType &deviceType, int32_t &deviceId, std::list<DeviceStreamInfo> &streamInfo);
