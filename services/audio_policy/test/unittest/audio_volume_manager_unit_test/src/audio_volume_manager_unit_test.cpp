@@ -1480,5 +1480,41 @@ HWTEST_F(AudioVolumeManagerUnitTest, SetVolumeForSwitchDevice_008, TestSize.Leve
     EXPECT_EQ(ret, SUCCESS);
 }
 
+/**
+* @tc.name  : Test AudioVolumeManager.
+* @tc.number: AudioVolumeManager_071
+* @tc.desc  : Test SetRestoreVolumeLevel interface.
+*/
+HWTEST_F(AudioVolumeManagerUnitTest, AudioVolumeManager_071, TestSize.Level1)
+{
+    AudioVolumeManager& audioVolumeManager(AudioVolumeManager::GetInstance());
+
+    std::string reason = "Started";
+    audioVolumeManager.startSafeTime_ = 0;
+    audioVolumeManager.OnCheckActiveMusicTime(reason);
+    EXPECT_EQ(audioVolumeManager.startSafeTime_, 0);
+    reason = "Paused";
+    audioVolumeManager.OnCheckActiveMusicTime(reason);
+    EXPECT_EQ(audioVolumeManager.startSafeTime_, 0);
+}
+
+/**
+* @tc.name  : Test AudioVolumeManager.
+* @tc.number: AudioVolumeManager_072
+* @tc.desc  : Test SetRestoreVolumeLevel interface.
+*/
+HWTEST_F(AudioVolumeManagerUnitTest, AudioVolumeManager_072, TestSize.Level1)
+{
+    AudioVolumeManager& audioVolumeManager(AudioVolumeManager::GetInstance());
+
+    std::string reason = "AudioFlinger";
+    audioVolumeManager.CheckActiveMusicTime(reason);
+    EXPECT_EQ(audioVolumeManager.startSafeTime_, 0);
+    reason = "Default";
+    audioVolumeManager.CheckActiveMusicTime(reason);
+    audioVolumeManager.safeVolumeExit_ = true;
+    EXPECT_EQ(audioVolumeManager.startSafeTime_, 0);
+    audioVolumeManager.safeVolumeExit_ = false;
+}
 } // namespace AudioStandard
 } // namespace OHOS

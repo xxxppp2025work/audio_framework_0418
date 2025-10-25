@@ -270,6 +270,9 @@ void RendererInServer::OnStatusUpdate(IOperation operation)
         case OPERATION_STARTED:
             HandleOperationStarted();
             stateListener->OnOperationHandled(START_STREAM, 0);
+            if (offloadEnable_ == true) {
+                CoreServiceHandler::GetInstance().OnCheckActiveMusicTime("Started");
+            }
             break;
         case OPERATION_PAUSED:
             if (standByEnable_) {
@@ -281,11 +284,17 @@ void RendererInServer::OnStatusUpdate(IOperation operation)
             status_ = I_STATUS_PAUSED;
             stateListener->OnOperationHandled(PAUSE_STREAM, 0);
             playerDfx_->WriteDfxActionMsg(streamIndex_, RENDERER_STAGE_PAUSE_OK);
+            if (offloadEnable_ == true) {
+                CoreServiceHandler::GetInstance().OnCheckActiveMusicTime("Paused");
+            }
             break;
         case OPERATION_STOPPED:
             status_ = I_STATUS_STOPPED;
             stateListener->OnOperationHandled(STOP_STREAM, 0);
             HandleOperationStopped(RENDERER_STAGE_STOP_OK);
+            if (offloadEnable_ == true) {
+                CoreServiceHandler::GetInstance().OnCheckActiveMusicTime("Stopped");
+            }
             break;
         case OPERATION_FLUSHED:
             HandleOperationFlushed();
