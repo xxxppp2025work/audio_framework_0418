@@ -720,33 +720,103 @@ HWTEST_F(AudioInjectorPolicyUnitTest, SetInjectorStreamsMute_002, TestSize.Level
 }
 
 /**
- * @tc.name: SetAllRendererInjectStreamsMute_001
- * @tc.desc: Test SetAllRendererInjectStreamsMute
+ * @tc.name: SetInjectorStreamsMute_003
+ * @tc.desc: Test SetInjectorStreamsMute
  * @tc.type: FUNC
  * @tc.require: #I5Y4MZ
  */
-HWTEST_F(AudioInjectorPolicyUnitTest, SetAllRendererInjectStreamsMute_001, TestSize.Level1)
+HWTEST_F(AudioInjectorPolicyUnitTest, SetInjectorStreamsMute_003, TestSize.Level1)
 {
+    uint32_t streamId = 100024;
+    bool newMicrophoneMute = false;
     auto &audioInjectorPolicy = AudioInjectorPolicy::GetInstance();
-    std::shared_ptr<AudioStreamDescriptor> streamDesc1 = std::make_shared<AudioStreamDescriptor>();
-    audioInjectorPolicy.rendererStreamMap_[1111] = streamDesc1;
-    audioInjectorPolicy.SetAllRendererInjectStreamsMute();
-    EXPECT_EQ(audioInjectorPolicy.rendererStreamMap_.size(), 1);
+    audioInjectorPolicy.injectorStreamIds_.insert(streamId);
+    audioInjectorPolicy.rendererMuteStreamMap_.insert(std::make_pair(streamId, newMicrophoneMute));
+    audioInjectorPolicy.SetInjectorStreamsMute(newMicrophoneMute);
+    EXPECT_EQ(audioInjectorPolicy.rendererMuteStreamMap_.size(), 1);
+}
+ 
+/**
+ * @tc.name: SetInjectorStreamsMute_004
+ * @tc.desc: Test SetInjectorStreamsMute
+ * @tc.type: FUNC
+ * @tc.require: #I5Y4MZ
+ */
+HWTEST_F(AudioInjectorPolicyUnitTest, SetInjectorStreamsMute_004, TestSize.Level1)
+{
+    uint32_t streamId = 100024;
+    bool newMicrophoneMute = false;
+    auto &audioInjectorPolicy = AudioInjectorPolicy::GetInstance();
+    audioInjectorPolicy.injectorStreamIds_.insert(streamId);
+    audioInjectorPolicy.rendererMuteStreamMap_.clear();
+    audioInjectorPolicy.SetInjectorStreamsMute(newMicrophoneMute);
+    EXPECT_EQ(audioInjectorPolicy.rendererMuteStreamMap_.size(), 1);
 }
 
 /**
- * @tc.name: SetAllRendererInjectStreamsMute_002
- * @tc.desc: Test SetAllRendererInjectStreamsMute
+ * @tc.name: SetInjectStreamsMuteForInjection_001
+ * @tc.desc: Test SetInjectStreamsMuteForInjection
  * @tc.type: FUNC
  * @tc.require: #I5Y4MZ
  */
-HWTEST_F(AudioInjectorPolicyUnitTest, SetAllRendererInjectStreamsMute_002, TestSize.Level1)
+HWTEST_F(AudioInjectorPolicyUnitTest, SetInjectStreamsMuteForInjection_001, TestSize.Level1)
 {
+    uint32_t streamId = 100024;
+    bool newMicrophoneMute = true;
     auto &audioInjectorPolicy = AudioInjectorPolicy::GetInstance();
-    audioInjectorPolicy.rendererStreamMap_.clear();
-    audioInjectorPolicy.isNeedSetMuteRenderer_ = true;
-    audioInjectorPolicy.SetAllRendererInjectStreamsMute();
-    EXPECT_EQ(audioInjectorPolicy.rendererStreamMap_.size(), 0);
+    audioInjectorPolicy.isNeedMuteRenderer_ = newMicrophoneMute;
+    audioInjectorPolicy.SetInjectStreamsMuteForInjection(streamId);
+    EXPECT_EQ(audioInjectorPolicy.rendererMuteStreamMap_.size(), 0);
+}
+ 
+/**
+ * @tc.name: SetInjectStreamsMuteForInjection_002
+ * @tc.desc: Test SetInjectStreamsMuteForInjection
+ * @tc.type: FUNC
+ * @tc.require: #I5Y4MZ
+ */
+HWTEST_F(AudioInjectorPolicyUnitTest, SetInjectStreamsMuteForInjection_002, TestSize.Level1)
+{
+    uint32_t streamId = 100024;
+    bool newMicrophoneMute = false;
+    auto &audioInjectorPolicy = AudioInjectorPolicy::GetInstance();
+    audioInjectorPolicy.isNeedMuteRenderer_ = newMicrophoneMute;
+    audioInjectorPolicy.SetInjectStreamsMuteForInjection(streamId);
+    EXPECT_EQ(audioInjectorPolicy.rendererMuteStreamMap_.size(), 0);
+}
+
+/**
+ * @tc.name: SetInjectStreamsMuteForPlayback_001
+ * @tc.desc: Test SetInjectStreamsMuteForPlayback
+ * @tc.type: FUNC
+ * @tc.require: #I5Y4MZ
+ */
+HWTEST_F(AudioInjectorPolicyUnitTest, SetInjectStreamsMuteForPlayback_001, TestSize.Level1)
+{
+    uint32_t streamId = 100024;
+    bool newMicrophoneMute = true;
+    auto &audioInjectorPolicy = AudioInjectorPolicy::GetInstance();
+    audioInjectorPolicy.rendererMuteStreamMap_.insert(std::make_pair(streamId, newMicrophoneMute));
+    audioInjectorPolicy.isNeedMuteRenderer_ = newMicrophoneMute;
+    audioInjectorPolicy.SetInjectStreamsMuteForPlayback(streamId);
+    EXPECT_EQ(audioInjectorPolicy.rendererMuteStreamMap_.size(), 1);
+}
+ 
+/**
+ * @tc.name: SetInjectStreamsMuteForPlayback_002
+ * @tc.desc: Test SetInjectStreamsMuteForPlayback
+ * @tc.type: FUNC
+ * @tc.require: #I5Y4MZ
+ */
+HWTEST_F(AudioInjectorPolicyUnitTest, SetInjectStreamsMuteForPlayback_002, TestSize.Level1)
+{
+    uint32_t streamId = 100024;
+    bool newMicrophoneMute = false;
+    auto &audioInjectorPolicy = AudioInjectorPolicy::GetInstance();
+    audioInjectorPolicy.rendererMuteStreamMap_.insert(std::make_pair(streamId, newMicrophoneMute));
+    audioInjectorPolicy.isNeedMuteRenderer_ = newMicrophoneMute;
+    audioInjectorPolicy.SetInjectStreamsMuteForPlayback(streamId);
+    EXPECT_EQ(audioInjectorPolicy.rendererMuteStreamMap_.size(), 1);
 }
 } // namespace AudioStandard
 } // namespace OHOS
