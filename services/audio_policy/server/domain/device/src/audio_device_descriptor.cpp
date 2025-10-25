@@ -612,5 +612,42 @@ DeviceStreamInfo AudioDeviceDescriptor::GetDeviceStreamInfo(void) const
     CHECK_AND_RETURN_RET_LOG(!audioStreamInfo_.empty(), streamInfo, "streamInfo empty");
     return *audioStreamInfo_.rbegin();
 }
+
+voud AudioDeviceDescriptor::UpdateDeviceInfoByDescPtr(const std::shared_ptr<AudioDeviceDescriptor> deviceDescriptor)
+{
+    CHECK_AND_RETURN_LOG(deviceDescriptor != nullptr, "Error input parameter");
+    deviceId_ = deviceDescriptor->deviceId_;
+    deviceName_ = deviceDescriptor->deviceName_;
+    macAddress_ = deviceDescriptor->macAddress_;
+    deviceType_ = deviceDescriptor->deviceType_;
+    deviceRole_ = deviceDescriptor->deviceRole_;
+    audioStreamInfo_ = deviceDescriptor->audioStreamInfo_;
+    channelMasks_ = deviceDescriptor->channelMasks_;
+    channelIndexMasks_ = deviceDescriptor->channelIndexMasks_;
+    volumeGroupId_ = deviceDescriptor->volumeGroupId_;
+    interruptGroupId_ = deviceDescriptor->interruptGroupId_;
+    networkId_ = deviceDescriptor->networkId_;
+    dmDeviceType_ = deviceDescriptor->dmDeviceType_;
+    displayName_ = deviceDescriptor->displayName_;
+    deviceCategory_ = deviceDescriptor->deviceCategory_;
+    connectTimeStamp_ = deviceDescriptor->connectTimeStamp_;
+    connectState_ = deviceDescriptor->connectState_;
+    pairDeviceDescriptor_ = deviceDescriptor->pairDeviceDescriptor_;
+    isScoRealConnected_ = deviceDescriptor->isScoRealConnected_;
+    isEnable_ = deviceDescriptor->isEnable_;
+    exceptionFlag_ = deviceDescriptor->exceptionFlag_;
+    deviceUsage_ = deviceDescriptor->deviceUsage_;
+    // DeviceInfo
+    isLowLatencyDevice_ = deviceDescriptor->isLowLatencyDevice_;
+    a2dpOffloadFlag_ = deviceDescriptor->a2dpOffloadFlag_;
+    // Other
+    descriptorType_ = deviceDescriptor->descriptorType_;
+    hasPair_ = deviceDescriptor->hasPair_;
+    spatializationSupported_ = deviceDescriptor->spatializationSupported_;
+    isVrSupported_ = deviceDescriptor->isVrSupported_;
+    clientInfo_ = deviceDescriptor->clientInfo_;
+    modemCallSupported_ = deviceDescriptor->modemCallSupported_;
+    highQualityRecordingSupported_ = deviceDescriptor->highQualityRecordingSupported_;
+}
 } // AudioStandard
 } // namespace OHOS
