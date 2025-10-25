@@ -81,6 +81,8 @@ public:
     vector<shared_ptr<AudioDeviceDescriptor>> GetConnectedDevicesByTypesAndRole(
         const std::vector<DeviceType> &types, DeviceRole role);
     vector<shared_ptr<AudioDeviceDescriptor>> GetConnectedDevices();
+    shared_ptr<AudioDeviceDescriptor> GetConnectedDeviceByDesc(
+        const shared_ptr<AudioDeviceDescriptor> &deviceDesc);
     bool GetScoState();
     void UpdateEarpieceStatus(const bool hasEarPiece);
     vector<shared_ptr<AudioDeviceDescriptor>> GetDevicesByFilter(DeviceType devType, DeviceRole devRole,
