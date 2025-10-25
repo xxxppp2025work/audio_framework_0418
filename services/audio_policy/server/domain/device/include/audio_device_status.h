@@ -123,6 +123,8 @@ private:
         const vector<std::shared_ptr<AudioDeviceDescriptor>> &desc, bool isConnected);
     void TriggerDeviceChangedCallback(
         const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &devChangeDesc, bool connection);
+    void TriggerDeviceInfoUpdatedCallback(const std::shared_ptr<AudioDeviceDescriptor> &preDeviceDesc,
+        const std::shared_ptr<AudioDeviceDescriptor> &newDeviceDesc);
     void TriggerMicrophoneBlockedCallback(const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &desc,
         DeviceBlockStatus status);
     int32_t HandleDistributedDeviceUpdate(DStatusInfo &statusInfo,
@@ -167,6 +169,9 @@ private:
         const SinkInput &sinkInput);
     void WriteInputDeviceChangedSysEvents(const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor,
         const SourceOutput &sourceOutput);
+
+    void UpdateConnectedDeviceInfo(const AudioDeviceDescriptor &desc,
+        const DeviceInfoUpdateAction command, AudioStreamDeviceChangeReasonExt &reason);
 private:
     IAudioPolicyInterface& audioPolicyManager_;
     AudioStreamCollector& streamCollector_;
