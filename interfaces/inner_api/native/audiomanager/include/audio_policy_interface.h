@@ -167,6 +167,19 @@ public:
     virtual void OnDeviceChange(const DeviceChangeAction &deviceChangeAction) = 0;
 };
 
+class AudioManagerDeviceInfoUpdateCallback {
+public:
+    virtual ~AudioManagerDeviceInfoUpdateCallback() = default;
+    /**
+     * Called when an interrupt is received.
+     *
+     * @param deviceChangeAction Indicates the DeviceChangeAction information needed by client.
+     * For details, refer DeviceChangeAction struct
+     * @since 8
+     */
+    virtual void OnDeviceInfoUpdate(const DeviceChangeAction &deviceChangeAction) = 0;
+};
+
 class AudioQueryClientTypeCallback {
 public:
     virtual ~AudioQueryClientTypeCallback() = default;

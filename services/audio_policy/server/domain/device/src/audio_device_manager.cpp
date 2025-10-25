@@ -24,6 +24,7 @@
 #include "audio_policy_utils.h"
 #include "audio_bluetooth_manager.h"
 #include "audio_adapter_manager.h"
+#include "audio_device_status.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -1101,7 +1102,8 @@ bool AudioDeviceManager::GetScoState()
 }
 
 AudioStreamDeviceChangeReasonExt AudioDeviceManager::UpdateDevicesListInfo(
-    const std::shared_ptr<AudioDeviceDescriptor> &devDesc, const DeviceInfoUpdateCommand updateCommand)
+    const std::shared_ptr<AudioDeviceDescriptor> &devDesc, const DeviceInfoUpdateCommand updateCommand,
+    std::shared_ptr<AudioDeviceDescriptor> preDeviceDesc)
 {
     AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReason::UNKNOWN;
     CHECK_AND_RETURN_RET_LOG(devDesc != nullptr, reason, "desc is nullptr");
@@ -1110,13 +1112,13 @@ AudioStreamDeviceChangeReasonExt AudioDeviceManager::UpdateDevicesListInfo(
     std::lock_guard<std::mutex> currentActiveDevicesLock(currentActiveDevicesMutex_);
     switch (updateCommand) {
         case CATEGORY_UPDATE:
-            ret = UpdateDeviceCategory(devDesc);
+            ret = UpdateDeviceCategory(devDesc, preDeviceDesc);
             break;
         case CONNECTSTATE_UPDATE:
             ret = UpdateConnectState(devDesc);
             break;
         case ENABLE_UPDATE:
-            ret = UpdateEnableState(devDesc);
+            ret = UpdateEnableState(devDesc, preDeviceDesc);
             break;
         case EXCEPTION_FLAG_UPDATE:
             ret = UpdateExceptionFlag(devDesc);
@@ -1136,16 +1138,19 @@ AudioStreamDeviceChangeReasonExt AudioDeviceManager::UpdateDevicesListInfo(
     return reason;
 }
 
-bool AudioDeviceManager::UpdateDeviceCategory(const std::shared_ptr<AudioDeviceDescriptor> &devDesc)
+bool AudioDeviceManager::UpdateDeviceCategory(const std::shared_ptr<AudioDeviceDescriptor> &devDesc,
+    std::shared_ptr<AudioDeviceDescriptor> preDeviceDesc)
 {
     bool updateFlag = false;
-
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> descForCb = {};
     for (auto &desc : connectedDevices_) {
         if (desc->deviceType_ == devDesc->deviceType_ &&
             desc->networkId_ == devDesc->networkId_ &&
             desc->macAddress_ == devDesc->macAddress_ &&
             desc->deviceCategory_ != devDesc->deviceCategory_) {
+            descForCb.push_back(std:make_shared<AudioDeviceDescriptor>(*desc));
             desc->deviceCategory_ = devDesc->deviceCategory_;
+            descForCb.push_back(std:make_shared<AudioDeviceDescriptor>(*desc));
             if (devDesc->deviceCategory_ == BT_UNWEAR_HEADPHONE) {
                 RemoveBtFromOtherList(devDesc);
             } else {
@@ -1153,6 +1158,7 @@ bool AudioDeviceManager::UpdateDeviceCategory(const std::shared_ptr<AudioDeviceD
                 desc->connectTimeStamp_ = GetCurrentTimeMS();
                 AddBtToOtherList(desc);
             }
+            AudioDeviceStatus::GetInstance().TriggerDeviceInfoUpdatedCallback(descForCb);
         }
         updateFlag = true;
     }
@@ -1196,16 +1202,21 @@ bool AudioDeviceManager::UpdateConnectState(const shared_ptr<AudioDeviceDescript
     return updateFlag;
 }
 
-bool AudioDeviceManager::UpdateEnableState(const shared_ptr<AudioDeviceDescriptor> &devDesc)
+bool AudioDeviceManager::UpdateEnableState(const shared_ptr<AudioDeviceDescriptor> &devDesc,
+    shared_ptr<AudioDeviceDescriptor> preDeviceDesc)
 {
     bool updateFlag = false;
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> descForCb = {};
     for (const auto &desc : connectedDevices_) {
         if (desc->deviceType_ == devDesc->deviceType_ &&
             desc->macAddress_ == devDesc->macAddress_ &&
             desc->networkId_ == devDesc->networkId_ &&
             desc->isEnable_ != devDesc->isEnable_) {
+            descForCb.push_back(std:make_shared<AudioDeviceDescriptor>(*desc));
             desc->isEnable_ = devDesc->isEnable_;
+            descForCb.push_back(std:make_shared<AudioDeviceDescriptor>(*desc));
             updateFlag = true;
+            AudioDeviceStatus::GetInstance().TriggerDeviceInfoUpdatedCallback(descForCb);
         }
     }
     return updateFlag;
