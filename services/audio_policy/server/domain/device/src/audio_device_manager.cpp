@@ -1101,7 +1101,8 @@ bool AudioDeviceManager::GetScoState()
 }
 
 AudioStreamDeviceChangeReasonExt AudioDeviceManager::UpdateDevicesListInfo(
-    const std::shared_ptr<AudioDeviceDescriptor> &devDesc, const DeviceInfoUpdateCommand updateCommand)
+    const std::shared_ptr<AudioDeviceDescriptor> &devDesc, const DeviceInfoUpdateCommand updateCommand,
+    std::shared_ptr<AudioDeviceDescriptor> preDeviceDesc)
 {
     AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReason::UNKNOWN;
     CHECK_AND_RETURN_RET_LOG(devDesc != nullptr, reason, "desc is nullptr");
@@ -1110,13 +1111,13 @@ AudioStreamDeviceChangeReasonExt AudioDeviceManager::UpdateDevicesListInfo(
     std::lock_guard<std::mutex> currentActiveDevicesLock(currentActiveDevicesMutex_);
     switch (updateCommand) {
         case CATEGORY_UPDATE:
-            ret = UpdateDeviceCategory(devDesc);
+            ret = UpdateDeviceCategory(devDesc, preDeviceDesc);
             break;
         case CONNECTSTATE_UPDATE:
             ret = UpdateConnectState(devDesc);
             break;
         case ENABLE_UPDATE:
-            ret = UpdateEnableState(devDesc);
+            ret = UpdateEnableState(devDesc, preDeviceDesc);
             break;
         case EXCEPTION_FLAG_UPDATE:
             ret = UpdateExceptionFlag(devDesc);
@@ -1136,7 +1137,8 @@ AudioStreamDeviceChangeReasonExt AudioDeviceManager::UpdateDevicesListInfo(
     return reason;
 }
 
-bool AudioDeviceManager::UpdateDeviceCategory(const std::shared_ptr<AudioDeviceDescriptor> &devDesc)
+bool AudioDeviceManager::UpdateDeviceCategory(const std::shared_ptr<AudioDeviceDescriptor> &devDesc,
+    std::shared_ptr<AudioDeviceDescriptor> preDeviceDesc)
 {
     bool updateFlag = false;
 
@@ -1145,6 +1147,7 @@ bool AudioDeviceManager::UpdateDeviceCategory(const std::shared_ptr<AudioDeviceD
             desc->networkId_ == devDesc->networkId_ &&
             desc->macAddress_ == devDesc->macAddress_ &&
             desc->deviceCategory_ != devDesc->deviceCategory_) {
+            preDeviceDesc = std::make_shared<AudioDeviceDescriptor>(*desc);
             desc->deviceCategory_ = devDesc->deviceCategory_;
             if (devDesc->deviceCategory_ == BT_UNWEAR_HEADPHONE) {
                 RemoveBtFromOtherList(devDesc);
@@ -1196,7 +1199,8 @@ bool AudioDeviceManager::UpdateConnectState(const shared_ptr<AudioDeviceDescript
     return updateFlag;
 }
 
-bool AudioDeviceManager::UpdateEnableState(const shared_ptr<AudioDeviceDescriptor> &devDesc)
+bool AudioDeviceManager::UpdateEnableState(const shared_ptr<AudioDeviceDescriptor> &devDesc,
+    shared_ptr<AudioDeviceDescriptor> preDeviceDesc)
 {
     bool updateFlag = false;
     for (const auto &desc : connectedDevices_) {
@@ -1204,6 +1208,7 @@ bool AudioDeviceManager::UpdateEnableState(const shared_ptr<AudioDeviceDescripto
             desc->macAddress_ == devDesc->macAddress_ &&
             desc->networkId_ == devDesc->networkId_ &&
             desc->isEnable_ != devDesc->isEnable_) {
+            preDeviceDesc = std::make_shared<AudioDeviceDescriptor>(*desc);
             desc->isEnable_ = devDesc->isEnable_;
             updateFlag = true;
         }
