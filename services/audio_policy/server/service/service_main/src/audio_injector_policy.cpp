@@ -381,7 +381,7 @@ void AudioInjectorPolicy::SendInterruptEventToInjectorStreams(const std::shared_
 }
 
 void AudioInjectorPolicy::SetInjectStreamsMuteForInjection(uint32_t streamId)
-{   
+{
     std::lock_guard<std::shared_mutex> lock(injectLock_);
     auto mute = rendererMuteStreamMap_.find(streamId);
     if (mute == rendererMuteStreamMap_.end() && isNeedMuteRenderer_) {
@@ -401,7 +401,7 @@ void AudioInjectorPolicy::SetInjectStreamsMuteForPlayback(uint32_t streamId)
 }
 
 void AudioInjectorPolicy::SetInjectorStreamsMute(bool newMicrophoneMute)
-{   
+{
     std::lock_guard<std::shared_mutex> lock(injectLock_);
     isNeedMuteRenderer_ = newMicrophoneMute;
     for (const auto& streamId : injectorStreamIds_) {
