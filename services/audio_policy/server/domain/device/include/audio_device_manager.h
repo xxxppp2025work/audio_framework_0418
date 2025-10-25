@@ -51,7 +51,8 @@ public:
     int32_t GetDeviceUsageFromType(const DeviceType devType) const;
     void ParseDeviceXml();
     AudioStreamDeviceChangeReasonExt UpdateDevicesListInfo(
-        const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor, const DeviceInfoUpdateCommand updateCommand);
+        const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor, const DeviceInfoUpdateCommand updateCommand,
+        const std::shared_ptr<AudioDeviceDescriptor> &preDeviceDesc = nullptr);
 
     vector<shared_ptr<AudioDeviceDescriptor>> GetRemoteRenderDevices();
     vector<shared_ptr<AudioDeviceDescriptor>> GetRemoteCaptureDevices();
@@ -175,8 +176,10 @@ private:
     void RemoveMediaDevices(const AudioDeviceDescriptor &devDesc);
     void RemoveCaptureDevices(const AudioDeviceDescriptor &devDesc);
     bool UpdateConnectState(const shared_ptr<AudioDeviceDescriptor> &devDesc);
-    bool UpdateDeviceCategory(const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor);
-    bool UpdateEnableState(const shared_ptr<AudioDeviceDescriptor> &deviceDescriptor);
+    bool UpdateDeviceCategory(const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor,
+        const std::shared_ptr<AudioDeviceDescriptor> &preDeviceDesc = nullptr);
+    bool UpdateEnableState(const shared_ptr<AudioDeviceDescriptor> &deviceDescriptor,
+        const std::shared_ptr<AudioDeviceDescriptor> &preDeviceDesc = nullptr);
     bool UpdateExceptionFlag(const shared_ptr<AudioDeviceDescriptor> &deviceDescriptor);
     AudioStreamDeviceChangeReasonExt UpdateDeviceUsage(const shared_ptr<AudioDeviceDescriptor> &deviceDesc);
     bool IsDescMatchedInVector(const shared_ptr<AudioDeviceDescriptor> &devDesc, list<DevicePrivacyInfo> &deviceList);
