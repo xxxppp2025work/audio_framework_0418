@@ -88,6 +88,48 @@ struct DeviceChangeAction : public Parcelable {
     }
 };
 
+struct DeviceInfoUpdateAction : public Parcelable {
+    std::shared_ptr<AudioDeviceDescriptor> preDeviceDesc;
+    std::shared_ptr<AudioDeviceDescriptor> newDeviceDesc;
+
+    void SetClientInfo(const AudioDeviceDescriptor::ClientInfo &clientInfo) const
+    {
+        if (preDeviceDesc != nullptr) {
+            preDeviceDesc->SetClientInfo(clientInfo);
+        }
+
+        if (newDeviceDesc != nullptr) {
+            newDeviceDesc->SetClientInfo(clientInfo);
+        }
+    }
+
+    bool Marshalling(Parcel &parcel) const override
+    {
+        preDeviceDesc->Marshalling(parcel);
+        newDeviceDesc->Marshalling(parcel);
+        return true;
+    }
+
+    static DeviceInfoUpdateAction *Unmarshalling(Parcel &parcel)
+    {
+        auto info = new(std::nothrow) DeviceInfoUpdateAction();
+        if (info == nullptr) {
+            return nullptr;
+        }
+
+        auto preDesc = AudioDeviceDescriptor::Unmarshalling(parcel);
+        if (preDesc != nullptr) {
+            info->preDeviceDesc = std::shared_ptr<AudioDeviceDescriptor>(preDesc);
+        }
+
+        auto newDesc = AudioDeviceDescriptor::Unmarshalling(parcel);
+        if (newDesc != nullptr) {
+            info->newDeviceDesc = std::shared_ptr<AudioDeviceDescriptor>(newDesc);
+        }
+        return info;
+    }
+};
+
 class AudioFocusInfoChangeCallback {
 public:
     virtual ~AudioFocusInfoChangeCallback() = default;
@@ -165,6 +207,19 @@ public:
      * @since 8
      */
     virtual void OnDeviceChange(const DeviceChangeAction &deviceChangeAction) = 0;
+};
+
+class AudioManagerDeviceInfoUpdateCallback {
+public:
+    virtual ~AudioManagerDeviceInfoUpdateCallback() = default;
+    /**
+     * Called when an interrupt is received.
+     *
+     * @param deviceInfoUpdateAction Indicates the DeviceInfoUpdateAction information needed by client.
+     * For details, refer DeviceInfoUpdateAction struct
+     * @since 8
+     */
+    virtual void OnDeviceInfoUpdate(const DeviceInfoUpdateAction &deviceInfoUpdateAction) = 0;
 };
 
 class AudioQueryClientTypeCallback {

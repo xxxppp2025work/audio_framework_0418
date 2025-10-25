@@ -1766,5 +1766,18 @@ int32_t AudioDeviceManager::GetDevicePriority(const std::shared_ptr<AudioDeviceD
     }
     return PRIORITY_BASE;
 }
+
+shared_ptr<AudioDeviceDescriptor> AudioDeviceManager::GetConnectedDeviceByDesc(
+    const shared_ptr<AudioDeviceDescriptor> &deviceDesc)
+{
+    for (const auto &desc : connectedDevices_) {
+        if (desc->deviceType_ == deviceDesc->deviceType_ &&
+            desc->macAddress_ == deviceDesc->macAddress_ &&
+            desc->networkId_ == deviceDesc->networkId_) {
+            return desc;
+        }
+    }
+    return nullptr;
+}
 }
 }
