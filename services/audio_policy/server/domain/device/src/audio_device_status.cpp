@@ -308,6 +308,14 @@ void AudioDeviceStatus::TriggerDeviceChangedCallback(const vector<std::shared_pt
     }
 }
 
+void AudioDeviceStatus::TriggerDeviceInfoUpdatedCallback(const std::shared_ptr<AudioDeviceDescriptor> &preDeviceDesc,
+    const std::shared_ptr<AudioDeviceDescriptor> &newDeviceDesc)
+{
+    if (audioPolicyServerHandler_ != nullptr) {
+        audioPolicyServerHandler_->SendDeviceInfoUpdatedCallback(preDeviceDesc, newDeviceDesc);
+    }
+}
+
 void AudioDeviceStatus::UpdateLocalGroupInfo(bool isConnected, const std::string& macAddress,
     const std::string& deviceName, const DeviceStreamInfo& streamInfo, AudioDeviceDescriptor& deviceDesc)
 {
