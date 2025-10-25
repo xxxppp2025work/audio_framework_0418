@@ -308,6 +308,14 @@ void AudioDeviceStatus::TriggerDeviceChangedCallback(const vector<std::shared_pt
     }
 }
 
+void AudioDeviceStatus::TriggerDeviceInfoUpdatedCallback(const std::shared_ptr<AudioDeviceDescriptor> &preDeviceDesc,
+    const std::shared_ptr<AudioDeviceDescriptor> &newDeviceDesc)
+{
+    if (audioPolicyServerHandler_ != nullptr) {
+        audioPolicyServerHandler_->SendDeviceInfoUpdatedCallback(preDeviceDesc, newDeviceDesc);
+    }
+}
+
 void AudioDeviceStatus::UpdateLocalGroupInfo(bool isConnected, const std::string& macAddress,
     const std::string& deviceName, const DeviceStreamInfo& streamInfo, AudioDeviceDescriptor& deviceDesc)
 {
@@ -1269,6 +1277,27 @@ void AudioDeviceStatus::CheckAndActiveHfpDevice(AudioDeviceDescriptor &desc)
 }
 #endif
 
+void AudioDeviceStatus::UpdateConnectedDeviceInfo(const AudioDeviceDescriptor &desc,
+    const DeviceInfoUpdateCommand command, AudioStreamDeviceChangeReasonExt &reason)
+{
+    shared_ptr<AudioDeviceDescriptor> audioDescriptor = std::make_shared<AudioDeviceDescriptor>(desc);
+    shared_ptr<AudioDeviceDescriptor> preDeviceDesc;
+    reason = audioDeviceManager_.UpdateDevicesListInfo(audioDescriptor, command, preDeviceDesc);
+    CHECK_AND_RETURN(preDeviceDesc != nullptr);
+    shared_ptr<AudioDeviceDescriptor> newDeviceDesc = std::make_shared<AudioDeviceDescriptor>(*preDeviceDesc);
+    if (command == CATEGORY_UPDATE &&
+        preDeviceDesc->deviceCategory_ != desc.deviceCategory_) {
+        newDeviceDesc->deviceCategory_ = desc.deviceCategory_;
+        TriggerDeviceInfoUpdatedCallback(preDeviceDesc, newDeviceDesc);
+    }
+
+    if (command == ENABLE_UPDATE &&
+        preDeviceDesc->isEnable_ != desc.isEnable_) {
+        newDeviceDesc->isEnable_ = desc.isEnable_;
+        TriggerDeviceInfoUpdatedCallback(preDeviceDesc, newDeviceDesc);
+    }
+}
+
 void AudioDeviceStatus::OnDeviceInfoUpdated(AudioDeviceDescriptor &desc, const DeviceInfoUpdateCommand command)
 {
     AUDIO_WARNING_LOG("[ADeviceEvent] bt [%{public}s] type[%{public}d] command: %{public}d category[%{public}d] " \
@@ -1302,7 +1331,7 @@ void AudioDeviceStatus::OnDeviceInfoUpdated(AudioDeviceDescriptor &desc, const D
         oldPaIndex = GetPaIndexByPortName(portNeedClose);
     }
     AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReason::UNKNOWN;
-    std::shared_ptr<AudioDeviceDescriptor> audioDescriptor = std::make_shared<AudioDeviceDescriptor>(desc);
+    std::shared_ptr<AudioDeviceDescriptor> audioDescriptor = std::make_shared<AudioDeviceDescriptor>(desc);	
     reason = audioDeviceManager_.UpdateDevicesListInfo(audioDescriptor, command);
     CheckForA2dpSuspend(desc);
 
