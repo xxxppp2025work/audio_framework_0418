@@ -40,6 +40,8 @@ public:
     void TearDown()
     {
     };
+private:
+    NodeCapability nc;
 };
 namespace {
     const std::string INPUT_PATH = "/data/aiss_48000_2_S32LE.pcm";
@@ -56,7 +58,7 @@ namespace {
     HWTEST_F(AudioSuiteAissAlgoInterfaceImplTest, CheckFilePathTest, TestSize.Level0)
     {
         std::string path = INPUT_PATH;
-        AudioSuiteAissAlgoInterfaceImpl impl;
+        AudioSuiteAissAlgoInterfaceImpl impl(nc);
         ASSERT_EQ(impl.CheckFilePath(path), SUCCESS);
         path = "./errorPath";
         ASSERT_EQ(impl.CheckFilePath(path), ERROR);
@@ -68,7 +70,7 @@ namespace {
         float input[8] = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8};
         float humanOut[4];
         float bkgOut[4];
-        AudioSuiteAissAlgoInterfaceImpl impl;
+        AudioSuiteAissAlgoInterfaceImpl impl(nc);
         impl.SeparateChannels(frameLength, input, humanOut, bkgOut);
         EXPECT_FLOAT_EQ(humanOut[0], 0.1);
         EXPECT_FLOAT_EQ(humanOut[1], 0.2);
@@ -82,14 +84,14 @@ namespace {
 
     HWTEST_F(AudioSuiteAissAlgoInterfaceImplTest, InitDeinitTest, TestSize.Level0)
     {
-        AudioSuiteAissAlgoInterfaceImpl impl;
+        AudioSuiteAissAlgoInterfaceImpl impl(nc);
         ASSERT_EQ(impl.Init(), SUCCESS);
         ASSERT_EQ(impl.Deinit(), SUCCESS);
     }
 
     HWTEST_F(AudioSuiteAissAlgoInterfaceImplTest, ParameterTest, TestSize.Level0)
     {
-        AudioSuiteAissAlgoInterfaceImpl impl;
+        AudioSuiteAissAlgoInterfaceImpl impl(nc);
         std::string paramType = "Property";
         std::string paramValue = "AISSVX";
         ASSERT_EQ(impl.SetParameter(paramType, paramValue), SUCCESS);
@@ -99,7 +101,7 @@ namespace {
 
     HWTEST_F(AudioSuiteAissAlgoInterfaceImplTest, ApplyProcessTest, TestSize.Level0)
     {
-        AudioSuiteAissAlgoInterfaceImpl impl;
+        AudioSuiteAissAlgoInterfaceImpl impl(nc);
         ASSERT_EQ(impl.Init(), SUCCESS);
         const uint32_t byteSizePerFrameIn = DEFAULT_SAMPLING_RATE * FRAME_LEN_MS /
             1000 * DEFAULT_CHANNELS_IN * BYTES_PER_SAMPLE;

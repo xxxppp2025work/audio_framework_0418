@@ -42,7 +42,8 @@ const size_t FRAME_LEN = 1920;   // 每帧采样点数
 
 HWTEST_F(AudioSuiteEnvAlgoInterfaceImplTest, AudioSuiteEnvAlgoInterfaceImplTest, TestSize.Level0)
 {
-    AudioSuiteEnvAlgoInterfaceImpl envAlgo;
+    NodeCapability nc;
+    AudioSuiteEnvAlgoInterfaceImpl envAlgo(nc);
     EXPECT_EQ(envAlgo.Init(), 0);
     EXPECT_NE(envAlgo.Init(), 0);
     std::string a = "";

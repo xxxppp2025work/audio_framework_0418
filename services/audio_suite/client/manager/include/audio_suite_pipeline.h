@@ -63,7 +63,7 @@ public:
     int32_t Stop() override;
     int32_t GetPipelineState() override;
     uint32_t GetPipelineId() override;
-    int32_t CreateNode(AudioNodeBuilder builder) override;
+    int32_t CreateNode(AudioNodeBuilder builder, AudioSuiteCapabilities &audioSuiteCapabilities) override;
     int32_t DestroyNode(uint32_t nodeId) override;
     int32_t BypassEffectNode(uint32_t nodeId, bool bypass) override;
     int32_t GetNodeBypassStatus(uint32_t nodeId) override;
@@ -90,7 +90,8 @@ private:
     bool IsInit();
     int32_t CreateNodeCheckParme(AudioNodeBuilder builder);
     uint32_t GetMaxNodeNumsForType(AudioNodeType type);
-    std::shared_ptr<AudioNode> CreateNodeForType(AudioNodeBuilder builder);
+    std::shared_ptr<AudioNode> CreateNodeForType(AudioNodeBuilder builder,
+        AudioSuiteCapabilities &audioSuiteCapabilities);
     int32_t DestroyNodeForStop(uint32_t nodeId, std::shared_ptr<AudioNode> node);
     int32_t DestroyNodeForRun(uint32_t nodeId, std::shared_ptr<AudioNode> node);
     bool CheckPipelineNode(uint32_t startNodeId);

@@ -41,19 +41,18 @@ public:
     {
         std::filesystem::remove("/data/audiosuite/vb/vb_output_48000_2_S16LE_out.pcm");
         std::filesystem::remove("/data/audiosuite/vb/vb_output_48000_2_F32LE_out.pcm");
-        vb.Init();
     }
     void TearDown() override
-    {
-        vb.DeInit();
-    }
+    {}
 
 private:
-    AudioSuiteVoiceBeautifierNode vb;
+    NodeCapability nc;
 };
 
 HWTEST_F(AudioSuiteVoiceBeautifierNodeTest, testAudioSuiteVoiceBeautifierNodeSignalProcess001, TestSize.Level0)
 {
+    AudioSuiteVoiceBeautifierNode vb(nc);
+    vb.Init();
     std::string value = std::to_string(static_cast<int32_t>(AUDIO_SUITE_VOICE_BEAUTIFIER_TYPE_CLEAR));
     std::string name = "VoiceBeautifierType";
     vb.SetOptions(name, value);
@@ -100,11 +99,12 @@ HWTEST_F(AudioSuiteVoiceBeautifierNodeTest, testAudioSuiteVoiceBeautifierNodeSig
                   "/data/audiosuite/vb/vb_output_48000_2_S16LE_target01.pcm"),
         true);
     delete buffer;
+    vb.DeInit();
 }
 
 HWTEST_F(AudioSuiteVoiceBeautifierNodeTest, testAudioSuiteVoiceBeautifierNodeSignalProcess002, TestSize.Level0)
 {
-    std::shared_ptr<AudioSuiteVoiceBeautifierNode> nrNode = std::make_shared<AudioSuiteVoiceBeautifierNode>();
+    std::shared_ptr<AudioSuiteVoiceBeautifierNode> nrNode = std::make_shared<AudioSuiteVoiceBeautifierNode>(nc);
     EXPECT_NE(nrNode, nullptr);
 
     EXPECT_EQ(nrNode->Init(), 0);
@@ -168,6 +168,8 @@ HWTEST_F(AudioSuiteVoiceBeautifierNodeTest, testAudioSuiteVoiceBeautifierNodeSig
 
 HWTEST_F(AudioSuiteVoiceBeautifierNodeTest, testAudioSuiteVoiceBeautifierNodeSignalProcess003, TestSize.Level0)
 {
+    AudioSuiteVoiceBeautifierNode vb(nc);
+    vb.Init();
     std::string value = std::to_string(static_cast<int32_t>(AUDIO_SUITE_VOICE_BEAUTIFIER_TYPE_CD));
     std::string name = "VoiceBeautifierType";
     vb.SetOptions(name, value);
@@ -214,10 +216,13 @@ HWTEST_F(AudioSuiteVoiceBeautifierNodeTest, testAudioSuiteVoiceBeautifierNodeSig
                   "/data/audiosuite/vb/voice_morph_pc_output_cd.pcm"),
         true);
     delete buffer;
+    vb.DeInit();
 }
 
 HWTEST_F(AudioSuiteVoiceBeautifierNodeTest, testAudioSuiteVoiceBeautifierNodeSignalProcess004, TestSize.Level0)
 {
+    AudioSuiteVoiceBeautifierNode vb(nc);
+    vb.Init();
     std::string value = std::to_string(static_cast<int32_t>(AUDIO_SUITE_VOICE_BEAUTIFIER_TYPE_CLEAR));
     std::string name = "VoiceBeautifierType";
     vb.SetOptions(name, value);
@@ -264,10 +269,13 @@ HWTEST_F(AudioSuiteVoiceBeautifierNodeTest, testAudioSuiteVoiceBeautifierNodeSig
                   "/data/audiosuite/vb/voice_morph_pc_output_clear.pcm"),
         true);
     delete buffer;
+    vb.DeInit();
 }
 
 HWTEST_F(AudioSuiteVoiceBeautifierNodeTest, testAudioSuiteVoiceBeautifierNodeSignalProcess005, TestSize.Level0)
 {
+    AudioSuiteVoiceBeautifierNode vb(nc);
+    vb.Init();
     std::string value = std::to_string(static_cast<int32_t>(AUDIO_SUITE_VOICE_BEAUTIFIER_TYPE_STUDIO));
     std::string name = "VoiceBeautifierType";
     vb.SetOptions(name, value);
@@ -314,10 +322,13 @@ HWTEST_F(AudioSuiteVoiceBeautifierNodeTest, testAudioSuiteVoiceBeautifierNodeSig
                   "/data/audiosuite/vb/voice_morph_pc_output_recording_studio.pcm"),
         true);
     delete buffer;
+    vb.DeInit();
 }
 
 HWTEST_F(AudioSuiteVoiceBeautifierNodeTest, testAudioSuiteVoiceBeautifierNodeSignalProcess006, TestSize.Level0)
 {
+    AudioSuiteVoiceBeautifierNode vb(nc);
+    vb.Init();
     std::string value = std::to_string(static_cast<int32_t>(AUDIO_SUITE_VOICE_BEAUTIFIER_TYPE_THEATRE));
     std::string name = "VoiceBeautifierType";
     vb.SetOptions(name, value);
@@ -364,10 +375,13 @@ HWTEST_F(AudioSuiteVoiceBeautifierNodeTest, testAudioSuiteVoiceBeautifierNodeSig
                   "/data/audiosuite/vb/voice_morph_pc_output_theatre.pcm"),
         true);
     delete buffer;
+    vb.DeInit();
 }
 
 HWTEST_F(AudioSuiteVoiceBeautifierNodeTest, testAudioSuiteVoiceBeautifierNodeSignalProcess007, TestSize.Level0)
 {
+    AudioSuiteVoiceBeautifierNode vb(nc);
+    vb.Init();
     std::string value = std::to_string(static_cast<int32_t>(AUDIO_SUITE_VOICE_BEAUTIFIER_TYPE_THEATRE));
     std::string name = "VoiceBeautifierType";
     vb.SetOptions(name, value);
@@ -385,10 +399,13 @@ HWTEST_F(AudioSuiteVoiceBeautifierNodeTest, testAudioSuiteVoiceBeautifierNodeSig
     }
     EXPECT_TRUE(res);
     delete buffer;
+    vb.DeInit();
 }
 
 HWTEST_F(AudioSuiteVoiceBeautifierNodeTest, testAudioSuiteVoiceBeautifierNodeSignalProcess008, TestSize.Level0)
 {
+    AudioSuiteVoiceBeautifierNode vb(nc);
+    vb.Init();
     std::string value = std::to_string(static_cast<int32_t>(AUDIO_SUITE_VOICE_BEAUTIFIER_TYPE_THEATRE));
     std::string name = "VoiceBeautifierType";
     vb.SetOptions(name, value);
@@ -404,10 +421,13 @@ HWTEST_F(AudioSuiteVoiceBeautifierNodeTest, testAudioSuiteVoiceBeautifierNodeSig
     float *data = outPcmbuffer->GetPcmDataBuffer();
     EXPECT_TRUE(data[outPcmbuffer->GetFrameLen() - 1] != 0);
     delete buffer;
+    vb.DeInit();
 }
 
 HWTEST_F(AudioSuiteVoiceBeautifierNodeTest, testAudioSuiteVoiceBeautifierNodeSignalProcess009, TestSize.Level0)
 {
+    AudioSuiteVoiceBeautifierNode vb(nc);
+    vb.Init();
     std::string value = std::to_string(static_cast<int32_t>(AUDIO_SUITE_VOICE_BEAUTIFIER_TYPE_THEATRE));
     std::string name = "VoiceBeautifierType";
     vb.SetOptions(name, value);
@@ -425,10 +445,13 @@ HWTEST_F(AudioSuiteVoiceBeautifierNodeTest, testAudioSuiteVoiceBeautifierNodeSig
     }
     EXPECT_TRUE(res);
     delete buffer;
+    vb.DeInit();
 }
 
 HWTEST_F(AudioSuiteVoiceBeautifierNodeTest, testAudioSuiteVoiceBeautifierNodeSignalProcess010, TestSize.Level0)
 {
+    AudioSuiteVoiceBeautifierNode vb(nc);
+    vb.Init();
     std::string value = std::to_string(static_cast<int32_t>(AUDIO_SUITE_VOICE_BEAUTIFIER_TYPE_THEATRE));
     std::string name = "VoiceBeautifierType";
     vb.SetOptions(name, value);
@@ -446,10 +469,13 @@ HWTEST_F(AudioSuiteVoiceBeautifierNodeTest, testAudioSuiteVoiceBeautifierNodeSig
     }
     EXPECT_TRUE(res);
     delete buffer;
+    vb.DeInit();
 }
 
 HWTEST_F(AudioSuiteVoiceBeautifierNodeTest, testAudioSuiteVoiceBeautifierNodeSignalProcess011, TestSize.Level0)
 {
+    AudioSuiteVoiceBeautifierNode vb(nc);
+    vb.Init();
     std::string value = std::to_string(static_cast<int32_t>(AUDIO_SUITE_VOICE_BEAUTIFIER_TYPE_THEATRE));
     std::string name = "VoiceBeautifierType";
     vb.SetOptions(name, value);
@@ -467,10 +493,13 @@ HWTEST_F(AudioSuiteVoiceBeautifierNodeTest, testAudioSuiteVoiceBeautifierNodeSig
     }
     EXPECT_TRUE(res);
     delete buffer;
+    vb.DeInit();
 }
 
 HWTEST_F(AudioSuiteVoiceBeautifierNodeTest, testAudioSuiteVoiceBeautifierNodeSignalProcess012, TestSize.Level0)
 {
+    AudioSuiteVoiceBeautifierNode vb(nc);
+    vb.Init();
     std::string value = std::to_string(static_cast<int32_t>(AUDIO_SUITE_VOICE_BEAUTIFIER_TYPE_THEATRE));
     std::string name = "VoiceBeautifierTyp";
     vb.SetOptions(name, value);
@@ -488,10 +517,13 @@ HWTEST_F(AudioSuiteVoiceBeautifierNodeTest, testAudioSuiteVoiceBeautifierNodeSig
     }
     EXPECT_TRUE(res);
     delete buffer;
+    vb.DeInit();
 }
 
 HWTEST_F(AudioSuiteVoiceBeautifierNodeTest, testAudioSuiteVoiceBeautifierNodeSignalProcess014, TestSize.Level0)
 {
+    AudioSuiteVoiceBeautifierNode vb(nc);
+    vb.Init();
     std::string value = std::to_string(static_cast<int32_t>(AUDIO_SUITE_VOICE_BEAUTIFIER_TYPE_THEATRE));
     std::string name = "VoiceBeautifierType";
     vb.SetOptions(name, value);
@@ -507,15 +539,21 @@ HWTEST_F(AudioSuiteVoiceBeautifierNodeTest, testAudioSuiteVoiceBeautifierNodeSig
         }
     }
     EXPECT_TRUE(res);
+    vb.DeInit();
 }
 
 HWTEST_F(AudioSuiteVoiceBeautifierNodeTest, testAudioSuiteVoiceBeautifierNodeSignalProcess015, TestSize.Level0)
 {
+    AudioSuiteVoiceBeautifierNode vb(nc);
+    vb.Init();
     EXPECT_TRUE(vb.Reset());
+    vb.DeInit();
 }
 
 HWTEST_F(AudioSuiteVoiceBeautifierNodeTest, testAudioSuiteVoiceBeautifierNodeSetOptionGetOption001, TestSize.Level0)
 {
+    AudioSuiteVoiceBeautifierNode vb(nc);
+    vb.Init();
     std::string value = std::to_string(static_cast<int32_t>(AUDIO_SUITE_VOICE_BEAUTIFIER_TYPE_THEATRE));
     std::string name = "VoiceBeautifierType";
     EXPECT_EQ(vb.SetOptions(name, value), SUCCESS);
@@ -534,10 +572,13 @@ HWTEST_F(AudioSuiteVoiceBeautifierNodeTest, testAudioSuiteVoiceBeautifierNodeSet
     EXPECT_EQ(vb.GetOptions(name, targetOption), SUCCESS);
     EXPECT_TRUE(targetOption == value);
     EXPECT_TRUE(res);
+    vb.DeInit();
 }
 
 HWTEST_F(AudioSuiteVoiceBeautifierNodeTest, testAudioSuiteVoiceBeautifierNodeSetOptionGetOption002, TestSize.Level0)
 {
+    AudioSuiteVoiceBeautifierNode vb(nc);
+    vb.Init();
     std::string value = std::to_string(static_cast<int32_t>(AUDIO_SUITE_VOICE_BEAUTIFIER_TYPE_THEATRE));
     std::string name = "VoiceBeautifierTyp";
     EXPECT_EQ(vb.SetOptions(name, value), ERROR);
@@ -558,10 +599,13 @@ HWTEST_F(AudioSuiteVoiceBeautifierNodeTest, testAudioSuiteVoiceBeautifierNodeSet
     EXPECT_TRUE(targetOption == "");
     EXPECT_TRUE(res);
     delete buffer;
+    vb.DeInit();
 }
 
 HWTEST_F(AudioSuiteVoiceBeautifierNodeTest, testAudioSuiteVoiceBeautifierNodeSetOptionGetOption003, TestSize.Level0)
 {
+    AudioSuiteVoiceBeautifierNode vb(nc);
+    vb.Init();
     std::string value = std::to_string(static_cast<int32_t>(AUDIO_SUITE_VOICE_BEAUTIFIER_TYPE_THEATRE));
     std::string name = "VoiceBeautifierTyp";
     EXPECT_EQ(vb.SetOptions(name, value), ERROR);
@@ -583,6 +627,7 @@ HWTEST_F(AudioSuiteVoiceBeautifierNodeTest, testAudioSuiteVoiceBeautifierNodeSet
     EXPECT_TRUE(targetOption == "");
     EXPECT_TRUE(res);
     delete buffer;
+    vb.DeInit();
 }
 
 }  // namespace

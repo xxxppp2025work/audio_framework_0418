@@ -36,13 +36,15 @@ static const std::unordered_map<SoundFieldType, iMedia_Surround_PARA> soundField
 };
 }
 
-AudioSuiteSoundFieldNode::AudioSuiteSoundFieldNode()
+AudioSuiteSoundFieldNode::AudioSuiteSoundFieldNode(NodeCapability &nc)
     : AudioSuiteProcessNode(AudioNodeType::NODE_TYPE_SOUND_FIELD,
           AudioFormat{{SOUNDFIELD_ALGO_CHANNEL_LAYOUT, SOUNDFIELD_ALGO_CHANNEL_COUNT},
               SOUNDFIELD_ALGO_SAMPLE_FORMAT, SOUNDFIELD_ALGO_SAMPLE_RATE}),
       pcmBufferOutput_(SOUNDFIELD_ALGO_SAMPLE_RATE, SOUNDFIELD_ALGO_CHANNEL_COUNT, SOUNDFIELD_ALGO_CHANNEL_LAYOUT),
       pcmBufferTmp_(SOUNDFIELD_ALGO_SAMPLE_RATE, SOUNDFIELD_ALGO_CHANNEL_COUNT, SOUNDFIELD_ALGO_CHANNEL_LAYOUT)
-{}
+{
+    nodeCapability = nc;
+}
 
 AudioSuiteSoundFieldNode::~AudioSuiteSoundFieldNode()
 {
@@ -53,7 +55,8 @@ int32_t AudioSuiteSoundFieldNode::Init()
 {
     AUDIO_INFO_LOG("AudioSuiteSoundFieldNode::Init begin");
 
-    algoInterface_ = AudioSuiteAlgoInterface::CreateAlgoInterface(AlgoType::AUDIO_NODE_TYPE_SOUND_FIELD);
+    algoInterface_ =
+        AudioSuiteAlgoInterface::CreateAlgoInterface(AlgoType::AUDIO_NODE_TYPE_SOUND_FIELD, nodeCapability);
     CHECK_AND_RETURN_RET_LOG(algoInterface_ != nullptr, ERROR, "Failed to create soundField algoInterface");
 
     int32_t ret = algoInterface_->Init();

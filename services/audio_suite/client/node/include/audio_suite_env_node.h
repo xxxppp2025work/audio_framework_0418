@@ -24,7 +24,7 @@ namespace AudioStandard {
 namespace AudioSuite {
 class AudioSuiteEnvNode : public AudioSuiteProcessNode {
 public:
-    AudioSuiteEnvNode();
+    explicit AudioSuiteEnvNode(NodeCapability &nc);
     ~AudioSuiteEnvNode();
     int32_t Init() override;
     int32_t DeInit() override;

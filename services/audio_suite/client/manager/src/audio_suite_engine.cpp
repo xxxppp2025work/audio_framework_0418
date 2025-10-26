@@ -31,8 +31,8 @@ namespace AudioSuite {
 
 using namespace OHOS::AudioStandard::HPAE;
 
-AudioSuiteEngine::AudioSuiteEngine(AudioSuiteManagerCallback& callback)
-    : managerCallback_(callback), engineNoLockQueue_(CURRENT_REQUEST_COUNT)
+AudioSuiteEngine::AudioSuiteEngine(AudioSuiteManagerCallback &callback, AudioSuiteCapabilities &capabilities)
+    : managerCallback_(callback), engineNoLockQueue_(CURRENT_REQUEST_COUNT), audioSuiteCapabilities(capabilities)
 {
     RegisterHandler(START_PIPELINE, &AudioSuiteEngine::HandleStartPipeline);
     RegisterHandler(STOP_PIPELINE, &AudioSuiteEngine::HandleStopPipeline);
@@ -295,7 +295,7 @@ int32_t AudioSuiteEngine::CreateNode(uint32_t pipelineId, AudioNodeBuilder& buil
             return;
         }
 
-        int32_t ret = pipeline->CreateNode(builder);
+        int32_t ret = pipeline->CreateNode(builder, audioSuiteCapabilities);
         if (ret != SUCCESS) {
             AUDIO_ERR_LOG("pipeline CreateNode node failed, ret = %{public}d.", ret);
             managerCallback_.OnCreateNode(ret, INVALID_NODE_ID);

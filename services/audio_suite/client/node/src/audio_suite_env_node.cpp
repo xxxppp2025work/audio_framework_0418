@@ -30,12 +30,14 @@ static constexpr AudioChannelLayout ENV_ALGO_CHANNEL_LAYOUT = CH_LAYOUT_STEREO;
 const std::string setEnvMode = "EnvironmentType";
 }  // namespace
 
-AudioSuiteEnvNode::AudioSuiteEnvNode()
+AudioSuiteEnvNode::AudioSuiteEnvNode(NodeCapability &nc)
     : AudioSuiteProcessNode(NODE_TYPE_ENVIRONMENT_EFFECT,
           AudioFormat{{ENV_ALGO_CHANNEL_LAYOUT, ENV_ALGO_CHANNEL_COUNT}, ENV_ALGO_SAMPLE_FORMAT, ENV_ALGO_SAMPLE_RATE}),
       outPcmBuffer_(ENV_ALGO_SAMPLE_RATE, ENV_ALGO_CHANNEL_COUNT, ENV_ALGO_CHANNEL_LAYOUT),
       tmpPcmBuffer_(ENV_ALGO_SAMPLE_RATE, ENV_ALGO_CHANNEL_COUNT, ENV_ALGO_CHANNEL_LAYOUT)
-{}
+{
+    nodeCapability = nc;
+}
 
 AudioSuiteEnvNode::~AudioSuiteEnvNode()
 {
@@ -50,7 +52,7 @@ int32_t AudioSuiteEnvNode::Init()
         AUDIO_ERR_LOG("AudioSuiteEnvNode::Init failed, already inited");
         return ERROR;
     }
-    envAlgoInterfaceImpl_ = std::make_shared<AudioSuiteEnvAlgoInterfaceImpl>();
+    envAlgoInterfaceImpl_ = std::make_shared<AudioSuiteEnvAlgoInterfaceImpl>(nodeCapability);
     int32_t ret = envAlgoInterfaceImpl_->Init();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "envAlgoInterfaceImpl Init failed");
     isInit_ = true;
