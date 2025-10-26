@@ -1,0 +1,66 @@
+/*
+ * Copyright (c) 2024 Huawei Device Co., Ltd.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#ifndef AUDIO_SUITE_CAPABILITIES_H
+#define AUDIO_SUITE_CAPABILITIES_H
+
+#include "audio_suite_base.h"
+#include "audio_suite_capabilities_parser.h"
+#include "imedia_api.h"
+#include "audio_hms_ainr_api.h"
+#include "audio_voicemorphing_api.h"
+#include "audio_effect.h"
+
+namespace OHOS {
+namespace AudioStandard {
+namespace AudioSuite {
+
+static constexpr char GET_EQ_SPECS_FUNC_NAME[] = "iMedia_Eq_GetSPECS";
+static constexpr char GET_SF_SPECS_FUNC_NAME[] = "iMedia_Surround_GetSPECS";
+static constexpr char GET_ENV_SPECS_FUNC_NAME[] = "iMedia_Env_GetSPECS";
+static constexpr char GET_AINR_SPECS_FUNC_NAME[] = "AudioAinrGetSpec";
+static constexpr char GET_VB_SPECS_FUNC_NAME[] = "AudioVoiceMorphingGetSpec";
+const std::string AISS_LIBRARY_INFO_SYM_AS_STR = "AISSLIB";
+using FunGetSWSSpecs = iMedia_Support_SPECS* (*)();
+using FunGetAinrSpecs = AudioAinrSpecPointer (*)();
+using FunGetVBSpecs = AudioVoiceMorhpingSpec* (*)();
+
+enum CheckAndGetResultEnum {
+    SUPPORTED,
+    UNSUPPORTED,
+    UNCONFIGURED
+}
+
+class AudioSuiteCapabilities {
+public:
+
+    AudioSuiteCapabilities();
+    ~AudioSuiteCapabilities() = default;
+
+    CheckAndGetResultEnum checkAndGetEffectNodeCapability(AudioNodeType nodeType, NodeCapability &nodeCapability);
+
+private:
+    int32_t loadSWSCapability();
+    int32_t loadAinrCapability();
+    int32_t loadVbCapability();
+    int32_t loadAissCapability();
+    std::unordered_map<AudioNodeType, NodeCapability> audioSuiteCapabilities;
+    AudioSuiteCapabilitiesParser audioSuiteCapabilitiesParser;
+}
+}
+}
+}
+
+#endif // AUDIO_SUITE_CAPABILITIES_H

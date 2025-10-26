@@ -25,7 +25,7 @@ namespace AudioSuite {
 constexpr uint16_t DEFAULT_CHANNEL_COUNT = 2;
 constexpr uint16_t DEFAULT_CHANNEL_COUNT_OUT = 4;
 
-AudioSuiteAissNode::AudioSuiteAissNode()
+AudioSuiteAissNode::AudioSuiteAissNode(NodeCapability &nc)
     : AudioSuiteProcessNode(NODE_TYPE_AUDIO_SEPARATION, AudioFormat{{CH_LAYOUT_STEREO,
         DEFAULT_CHANNEL_COUNT}, SAMPLE_F32LE, SAMPLE_RATE_48000}),
     tmpInput_(SAMPLE_RATE_48000, DEFAULT_CHANNEL_COUNT, CH_LAYOUT_STEREO),
@@ -34,6 +34,7 @@ AudioSuiteAissNode::AudioSuiteAissNode()
     tmpBkgSoundOutput_(SAMPLE_RATE_48000, DEFAULT_CHANNEL_COUNT, CH_LAYOUT_QUAD),
     tmpPcmBuffer_(SAMPLE_RATE_48000, DEFAULT_CHANNEL_COUNT, CH_LAYOUT_STEREO)
 {
+    nodeCapability = nc;
     AUDIO_INFO_LOG("AudioSuiteAissNode create success");
 }
 
@@ -124,7 +125,8 @@ int32_t AudioSuiteAissNode::Init()
         return SUCCESS;
     }
     if (!aissAlgo_) {
-        aissAlgo_ = AudioSuiteAlgoInterface::CreateAlgoInterface(AlgoType::AUDIO_NODE_TYPE_AUDIO_SEPARATION);
+        aissAlgo_ =
+            AudioSuiteAlgoInterface::CreateAlgoInterface(AlgoType::AUDIO_NODE_TYPE_AUDIO_SEPARATION, nodeCapability);
     }
     if (Flush() != SUCCESS) {
         AUDIO_ERR_LOG("Flush failed");

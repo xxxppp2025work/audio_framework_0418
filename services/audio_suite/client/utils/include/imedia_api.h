@@ -96,6 +96,19 @@ typedef enum tagEnum_IMEDIA_Surround_PARA {
     IMEDIA_SWS_SOUROUND_GRAND = 3           // 宏大
 } iMedia_Surround_PARA;
 
+typedef struct tagSTRU_IMEDIA_Support_SPECS {
+    const IMEDIA_BOOL currentDeviceSupport;
+    const IMEDIA_BOOL realTimeSupport;
+    const IMEDIA_UINT32* frameLenSpecsArr;
+    const IMEDIA_UINT32 frameLenSpecsLen;
+    const IMEDIA_UINT32* sampleRateSpecsArr;
+    const IMEDIA_UINT32 sampleRateSpecsLen;
+    const IMEDIA_UINT8* channelCountSpecsArr;
+    const IMEDIA_UINT32 channelCountSpecsLen;
+    const IMEDIA_UINT8* sampleFormatSpecsArr;
+    const IMEDIA_UINT32 sampleFormatSpecsLen;
+} iMedia_Support_SPECS;
+
 // 声场算法配置
 #define AUDIO_SURROUND_ENABLE_SWS           (1)    // SWS默认开
 #define AUDIO_SURROUND_MASTER_VOLUME        (15)   // 音量增益默认15

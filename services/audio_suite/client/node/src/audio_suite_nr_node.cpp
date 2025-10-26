@@ -31,12 +31,14 @@ static constexpr uint32_t NR_ALGO_FRAME_LENGTH = 160;      // 10ms data
 static constexpr uint32_t NR_ALGO_FRAME_SIZE = NR_ALGO_FRAME_LENGTH * sizeof(int16_t);
 }
 
-AudioSuiteNrNode::AudioSuiteNrNode()
+AudioSuiteNrNode::AudioSuiteNrNode(NodeCapability &nc)
     : AudioSuiteProcessNode(AudioNodeType::NODE_TYPE_NOISE_REDUCTION,
           AudioFormat{{NR_ALGO_CHANNEL_LAYOUT, NR_ALGO_CHANNEL_COUNT}, NR_ALGO_SAMPLE_FORMAT, NR_ALGO_SAMPLE_RATE}),
       pcmBufferOutput_(NR_ALGO_SAMPLE_RATE, NR_ALGO_CHANNEL_COUNT, NR_ALGO_CHANNEL_LAYOUT),
       pcmBufferTmp_(NR_ALGO_SAMPLE_RATE, NR_ALGO_CHANNEL_COUNT, NR_ALGO_CHANNEL_LAYOUT)
-{}
+{
+    nodeCapability = nc;
+}
 
 AudioSuiteNrNode::~AudioSuiteNrNode()
 {
@@ -47,7 +49,8 @@ int32_t AudioSuiteNrNode::Init()
 {
     AUDIO_INFO_LOG("AudioSuiteNrNode::Init begin");
 
-    algoInterface_ = AudioSuiteAlgoInterface::CreateAlgoInterface(AlgoType::AUDIO_NODE_TYPE_NOISE_REDUCTION);
+    algoInterface_ =
+        AudioSuiteAlgoInterface::CreateAlgoInterface(AlgoType::AUDIO_NODE_TYPE_NOISE_REDUCTION, nodeCapability);
     CHECK_AND_RETURN_RET_LOG(algoInterface_ != nullptr, ERROR, "Failed to create nr algoInterface");
 
     int32_t ret = algoInterface_->Init();

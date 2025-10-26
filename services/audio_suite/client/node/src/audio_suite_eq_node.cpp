@@ -30,12 +30,14 @@ static constexpr AudioChannelLayout EQ_ALGO_CHANNEL_LAYOUT = CH_LAYOUT_STEREO;
 const std::string setBandGains = "AudioEqualizerFrequencyBandGains";
 }  // namespace
 
-AudioSuiteEqNode::AudioSuiteEqNode()
+AudioSuiteEqNode::AudioSuiteEqNode(NodeCapability &nc)
     : AudioSuiteProcessNode(NODE_TYPE_EQUALIZER,
           AudioFormat{{EQ_ALGO_CHANNEL_LAYOUT, EQ_ALGO_CHANNEL_COUNT}, EQ_ALGO_SAMPLE_FORMAT, EQ_ALGO_SAMPLE_RATE}),
       outPcmBuffer_(EQ_ALGO_SAMPLE_RATE, EQ_ALGO_CHANNEL_COUNT, EQ_ALGO_CHANNEL_LAYOUT),
       tmpPcmBuffer_(EQ_ALGO_SAMPLE_RATE, EQ_ALGO_CHANNEL_COUNT, EQ_ALGO_CHANNEL_LAYOUT)
-{}
+{
+    nodeCapability = nc;
+}
 
 AudioSuiteEqNode::~AudioSuiteEqNode()
 {
@@ -50,7 +52,7 @@ int32_t AudioSuiteEqNode::Init()
         AUDIO_ERR_LOG("AudioSuiteEqNode::Init failed, already inited");
         return ERROR;
     }
-    eqAlgoInterfaceImpl_ = std::make_shared<AudioSuiteEqAlgoInterfaceImpl>();
+    eqAlgoInterfaceImpl_ = std::make_shared<AudioSuiteEqAlgoInterfaceImpl>(nodeCapability);
     eqAlgoInterfaceImpl_->Init();
     isEqNodeInit_ = true;
     AUDIO_INFO_LOG("AudioSuiteEqNode::Init end");
