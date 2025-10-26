@@ -37,6 +37,18 @@ typedef struct {
     int outCh;
 } AudioVoiceMorphingData;
 
+typedef struct {
+    bool currentDeviceSupport;
+    bool realTimeSupport;
+    int frameLen;
+    const int *sampleRateArr;
+    int sampleRateArrLen;
+    const int *channelArr;
+    int channelArrLen;
+    const int *dataFormatArr;
+    int dataFormatArrLen;
+} AudioVoiceMorhpingSpec;
+
 typedef enum {
     AUDIO_VOICE_MORPH_CLEAR = 0,
     AUDIO_VOICE_MORPH_THEATRE,

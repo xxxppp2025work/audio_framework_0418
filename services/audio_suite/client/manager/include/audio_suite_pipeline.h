@@ -63,7 +63,7 @@ public:
     int32_t Stop() override;
     int32_t GetPipelineState() override;
     uint32_t GetPipelineId() override;
-    int32_t CreateNode(AudioNodeBuilder builder) override;
+    int32_t CreateNode(AudioNodeBuilder builder, AudioSuiteCapabilities &audioSuiteCapabilities) override;
     int32_t DestroyNode(uint32_t nodeId) override;
     int32_t BypassEffectNode(uint32_t nodeId, bool bypass) override;
     int32_t GetNodeBypassStatus(uint32_t nodeId) override;

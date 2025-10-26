@@ -123,6 +123,7 @@ public:
         OH_EqualizerFrequencyBandGains *frequencyBandGains);
     int32_t GetVoiceBeautifierType(OHAudioNode *node,
         OH_VoiceBeautifierType *voiceBeautifierType);
+    int32_t isNodeTypeSupported(OH_AudioNode_Type nodeType, bool *isSupported);
 
 private:
     explicit OHAudioSuiteEngine() {};
