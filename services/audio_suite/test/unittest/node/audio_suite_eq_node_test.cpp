@@ -27,6 +27,8 @@ class AudioSuiteEqNodeTest : public testing::Test {
 public:
     void SetUp();
     void TearDown();
+private:
+    NodeCapability nc;
 };
 
 void AudioSuiteEqNodeTest::SetUp()
@@ -39,7 +41,7 @@ const AudioChannelLayout layout = CH_LAYOUT_STEREO;
 namespace {
 HWTEST_F(AudioSuiteEqNodeTest, testAudioSuiteEqNodeSignalProcess_001, TestSize.Level0)
 {
-    AudioSuiteEqNode eq;
+    AudioSuiteEqNode eq(nc);
     eq.Init();
     std::string eqValue = "7";
     std::string name = "EqualizerMode";
@@ -89,7 +91,7 @@ HWTEST_F(AudioSuiteEqNodeTest, testAudioSuiteEqNodeSignalProcess_001, TestSize.L
 
 HWTEST_F(AudioSuiteEqNodeTest, testAudioSuiteEqNodeSignalProcess_002, TestSize.Level0)
 {
-    AudioSuiteEqNode eq;
+    AudioSuiteEqNode eq(nc);
     eq.Init();
     std::string eqValue = "6";
     std::string name = "EqualizerMode";
@@ -139,7 +141,7 @@ HWTEST_F(AudioSuiteEqNodeTest, testAudioSuiteEqNodeSignalProcess_002, TestSize.L
 
 HWTEST_F(AudioSuiteEqNodeTest, testAudioSuiteEqNodeSignalProcess_003, TestSize.Level0)
 {
-    AudioSuiteEqNode eq;
+    AudioSuiteEqNode eq(nc);
     eq.Init();
     std::string eqValue = "5";
     std::string name = "EqualizerMode";
@@ -189,7 +191,7 @@ HWTEST_F(AudioSuiteEqNodeTest, testAudioSuiteEqNodeSignalProcess_003, TestSize.L
 
 HWTEST_F(AudioSuiteEqNodeTest, testAudioSuiteEqNodeSetOptions, TestSize.Level0)
 {
-    AudioSuiteEqNode eq;
+    AudioSuiteEqNode eq(nc);
     eq.Init();
 
     std::string value = "";
@@ -240,7 +242,7 @@ HWTEST_F(AudioSuiteEqNodeTest, testAudioSuiteEqNodeSetOptions, TestSize.Level0)
 
 HWTEST_F(AudioSuiteEqNodeTest, testAudioSuiteEqNodeDeInit, TestSize.Level0)
 {
-    AudioSuiteEqNode eq;
+    AudioSuiteEqNode eq(nc);
     EXPECT_EQ(eq.Init(), 0);
     EXPECT_NE(eq.Init(), 0);
     EXPECT_EQ(eq.DeInit(), 0);

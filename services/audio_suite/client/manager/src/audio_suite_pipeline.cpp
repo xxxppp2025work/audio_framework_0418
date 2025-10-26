@@ -212,7 +212,7 @@ int32_t AudioSuitePipeline::CreateNode(AudioNodeBuilder builder, AudioSuiteCapab
 {
     CHECK_AND_RETURN_RET_LOG(IsInit(), ERR_ILLEGAL_STATE, "pipeline not init, can not CreateNode.");
 
-    auto request = [this, builder]() {
+    auto request = [this, builder, &audioSuiteCapabilities]() {
         AUDIO_INFO_LOG("CreateNode enter");
         std::shared_ptr<AudioNode> node = nullptr;
 

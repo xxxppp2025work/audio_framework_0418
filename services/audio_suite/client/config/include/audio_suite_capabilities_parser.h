@@ -34,7 +34,7 @@ struct NodeCapability {
     std::string general;
     bool supportedOnThisDevice = false;
     bool isSupportRealtime = false;
-}
+};
 
 static const std::map<std::string, AudioNodeType>
     NODE_TYPE_MAP = {{"EQUALIZER", NODE_TYPE_EQUALIZER},

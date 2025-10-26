@@ -90,7 +90,8 @@ private:
     bool IsInit();
     int32_t CreateNodeCheckParme(AudioNodeBuilder builder);
     uint32_t GetMaxNodeNumsForType(AudioNodeType type);
-    std::shared_ptr<AudioNode> CreateNodeForType(AudioNodeBuilder builder);
+    std::shared_ptr<AudioNode> CreateNodeForType(AudioNodeBuilder builder,
+        AudioSuiteCapabilities &audioSuiteCapabilities);
     int32_t DestroyNodeForStop(uint32_t nodeId, std::shared_ptr<AudioNode> node);
     int32_t DestroyNodeForRun(uint32_t nodeId, std::shared_ptr<AudioNode> node);
     bool CheckPipelineNode(uint32_t startNodeId);

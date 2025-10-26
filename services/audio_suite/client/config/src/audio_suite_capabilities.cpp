@@ -39,13 +39,13 @@ int32_t AudioSuiteCapabilities::loadSWSCapability()
         eqIt != audioSuiteCapabilities.end(), ERROR, "no such nodeType: %{public}d configured.", eqIt->first);
     NodeCapability &eqNc = eqIt->second;
     std::string algoSoPath = eqNc.soPath + eqNc.soName;
-    void *libHandle = dlopen(soPath.c_str(), RTLD_LAZY | RTLD_GLOBAL);
+    void *libHandle = dlopen(algoSoPath.c_str(), RTLD_LAZY | RTLD_GLOBAL);
     CHECK_AND_RETURN_RET_LOG(libHandle != nullptr,
         ERROR, "dlopen algo: %{private}s so fail, error: %{public}s", algoSoPath.c_str(), dlerror());
     FunGetSWSSpecs getEqSpecsFunc = reinterpret_cast<FunGetSWSSpecs>(dlsym(libHandle, GET_EQ_SPECS_FUNC_NAME));
     CHECK_AND_RETURN_RET_LOG(getEqSpecsFunc != nullptr,
         ERROR, "dlsym algo: %{private}s so fail, function name: %{public}s", algoSoPath.c_str(),
-        GET_EQ_SPECS_FUNC_NAME.c_str());
+        GET_EQ_SPECS_FUNC_NAME);
     iMedia_Support_SPECS *eqSpecs = getEqSpecsFunc();
     eqNc.supportedOnThisDevice = static_cast<bool>(eqSpecs->currentDeviceSupport);
     eqNc.isSupportRealtime = static_cast<bool>(eqSpecs->realTimeSupport);
@@ -57,7 +57,7 @@ int32_t AudioSuiteCapabilities::loadSWSCapability()
     FunGetSWSSpecs getSfSpecsFunc = reinterpret_cast<FunGetSWSSpecs>(dlsym(libHandle, GET_SF_SPECS_FUNC_NAME));
     CHECK_AND_RETURN_RET_LOG(getSfSpecsFunc != nullptr,
         ERROR, "dlsym algo: %{private}s so fail, function name: %{public}s", algoSoPath.c_str(),
-        GET_SF_SPECS_FUNC_NAME.c_str());
+        GET_SF_SPECS_FUNC_NAME);
     iMedia_Support_SPECS *sfSpecs = getSfSpecsFunc();
     sfNc.supportedOnThisDevice = static_cast<bool>(sfSpecs->currentDeviceSupport);
     sfNc.isSupportRealtime = static_cast<bool>(sfSpecs->realTimeSupport);
@@ -69,7 +69,7 @@ int32_t AudioSuiteCapabilities::loadSWSCapability()
     FunGetSWSSpecs getEnvSpecsFunc = reinterpret_cast<FunGetSWSSpecs>(dlsym(libHandle, GET_ENV_SPECS_FUNC_NAME));
     CHECK_AND_RETURN_RET_LOG(getEnvSpecsFunc != nullptr,
         ERROR, "dlsym algo: %{private}s so fail, function name: %{public}s", algoSoPath.c_str(),
-        GET_ENV_SPECS_FUNC_NAME.c_str());
+        GET_ENV_SPECS_FUNC_NAME);
     iMedia_Support_SPECS *envSpecs = getEnvSpecsFunc();
     envNc.supportedOnThisDevice = static_cast<bool>(envSpecs->currentDeviceSupport);
     envNc.isSupportRealtime = static_cast<bool>(envSpecs->realTimeSupport);
@@ -88,14 +88,14 @@ int32_t AudioSuiteCapabilities::loadAinrCapability()
         ainrIt != audioSuiteCapabilities.end(), ERROR, "no such nodeType: %{public}d configured.", ainrIt->first);
     NodeCapability &ainrNc = ainrIt->second;
     std::string algoSoPath = ainrNc.soPath + ainrNc.soName;
-    void *libHandle = dlopen(soPath.c_str(), RTLD_LAZY | RTLD_GLOBAL);
+    void *libHandle = dlopen(algoSoPath.c_str(), RTLD_LAZY | RTLD_GLOBAL);
     CHECK_AND_RETURN_RET_LOG(libHandle != nullptr, ERROR,
         "dlopen algo: %{private}s so fail, error: %{public}s",
         algoSoPath.c_str(), dlerror());
     FunGetAinrSpecs getAinrSpecsFunc = reinterpret_cast<FunGetAinrSpecs>(dlsym(libHandle, GET_AINR_SPECS_FUNC_NAME));
     CHECK_AND_RETURN_RET_LOG(getAinrSpecsFunc != nullptr,
         ERROR, "dlsym algo: %{private}s so fail, function name: %{public}s",
-        algoSoPath.c_str(), GET_AINR_SPECS_FUNC_NAME.c_str());
+        algoSoPath.c_str(), GET_AINR_SPECS_FUNC_NAME);
     AudioAinrSpecPointer ainrSpecs = getAinrSpecsFunc();
     ainrNc.supportedOnThisDevice = ainrSpecs->supportCurrdevice;
     ainrNc.isSupportRealtime = ainrSpecs->supportRealtimeProc;
@@ -114,14 +114,14 @@ int32_t AudioSuiteCapabilities::loadVbCapability()
         vbIt != audioSuiteCapabilities.end(), ERROR, "no such nodeType: %{public}d configured.", vbIt->first);
     NodeCapability &vbNc = vbIt->second;
     std::string algoSoPath = vbNc.soPath + vbNc.soName;
-    void *libHandle = dlopen(soPath.c_str(), RTLD_LAZY | RTLD_GLOBAL);
+    void *libHandle = dlopen(algoSoPath.c_str(), RTLD_LAZY | RTLD_GLOBAL);
     CHECK_AND_RETURN_RET_LOG(libHandle != nullptr,
         ERROR, "dlopen algo: %{private}s so fail, error: %{public}s",
         algoSoPath.c_str(), dlerror());
     FunGetVBSpecs getVbSpecsFunc = reinterpret_cast<FunGetVBSpecs>(dlsym(libHandle, GET_VB_SPECS_FUNC_NAME));
     CHECK_AND_RETURN_RET_LOG(getVbSpecsFunc != nullptr,
         ERROR, "dlsym algo: %{private}s so fail, function name: %{public}s",
-        algoSoPath.c_str(), GET_VB_SPECS_FUNC_NAME.c_str());
+        algoSoPath.c_str(), GET_VB_SPECS_FUNC_NAME);
     AudioVoiceMorhpingSpec *vbSpecs = getVbSpecsFunc();
     vbNc.supportedOnThisDevice = vbSpecs->currentDeviceSupport;
     vbNc.isSupportRealtime = vbSpecs->realTimeSupport;
@@ -140,7 +140,7 @@ int32_t AudioSuiteCapabilities::loadAissCapability()
         aissIt != audioSuiteCapabilities.end(), ERROR, "no such nodeType: %{public}d configured.", aissIt->first);
     NodeCapability &aissNc = aissIt->second;
     std::string algoSoPath = aissNc.soPath + aissNc.soName;
-    void *libHandle = dlopen(soPath.c_str(), RTLD_LAZY | RTLD_GLOBAL);
+    void *libHandle = dlopen(algoSoPath.c_str(), RTLD_LAZY | RTLD_GLOBAL);
     CHECK_AND_RETURN_RET_LOG(libHandle != nullptr,
         ERROR, "dlopen algo: %{private}s so fail, error: %{public}s",
         algoSoPath.c_str(), dlerror());

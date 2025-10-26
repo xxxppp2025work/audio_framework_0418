@@ -62,11 +62,13 @@ public:
 
     std::shared_ptr<AudioSuiteNrNode> nrNode_;
     std::vector<AudioSuitePcmBuffer *> inputs_;
+private:
+    NodeCapability nc;
 };
 
 void AudioSuiteNrNodeUnitTest::SetUp(void)
 {
-    nrNode_ = std::make_shared<AudioSuiteNrNode>();
+    nrNode_ = std::make_shared<AudioSuiteNrNode>(nc);
     inputs_.resize(1);
 }
 

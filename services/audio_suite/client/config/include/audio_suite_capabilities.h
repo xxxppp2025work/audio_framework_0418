@@ -16,6 +16,7 @@
 #ifndef AUDIO_SUITE_CAPABILITIES_H
 #define AUDIO_SUITE_CAPABILITIES_H
 
+#include <dlfcn.h>
 #include "audio_suite_base.h"
 #include "audio_suite_capabilities_parser.h"
 #include "imedia_api.h"
@@ -41,7 +42,7 @@ enum CheckAndGetResultEnum {
     SUPPORTED,
     UNSUPPORTED,
     UNCONFIGURED
-}
+};
 
 class AudioSuiteCapabilities {
 public:
@@ -58,7 +59,7 @@ private:
     int32_t loadAissCapability();
     std::unordered_map<AudioNodeType, NodeCapability> audioSuiteCapabilities;
     AudioSuiteCapabilitiesParser audioSuiteCapabilitiesParser;
-}
+};
 }
 }
 }

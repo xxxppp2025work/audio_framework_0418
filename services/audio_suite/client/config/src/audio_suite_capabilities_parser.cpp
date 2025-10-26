@@ -16,7 +16,7 @@
 #define LOG_TAG "AudioSuiteCapabilitiesParser"
 #endif
 
-#include "config/audio_suite_capabilities_parser.h"
+#include "audio_suite_capabilities_parser.h"
 
 namespace OHOS {
 namespace AudioStandard {
