@@ -33,10 +33,16 @@ class AudioSuiteEnvNodeTest : public testing::Test {
 public:
     void SetUp();
     void TearDown();
+
+private:
+    NodeCapability nc;
 };
 
 void AudioSuiteEnvNodeTest::SetUp()
-{}
+{
+    nc.soName = "libimedia_sws.z.so";
+    nc.soPath = "/system/lib64/";
+}
 
 void AudioSuiteEnvNodeTest::TearDown()
 {}
@@ -45,7 +51,7 @@ namespace {
 
 HWTEST_F(AudioSuiteEnvNodeTest, testAudioSuiteEnvDeInit, TestSize.Level0)
 {
-    AudioSuiteEnvNode env;
+    AudioSuiteEnvNode env(nc);
     EXPECT_EQ(env.Init(), 0);
     EXPECT_NE(env.Init(), 0);
     EXPECT_EQ(env.DeInit(), 0);
@@ -53,7 +59,7 @@ HWTEST_F(AudioSuiteEnvNodeTest, testAudioSuiteEnvDeInit, TestSize.Level0)
 
 HWTEST_F(AudioSuiteEnvNodeTest, testAudioSuiteEnvSetOptions, TestSize.Level0)
 {
-    AudioSuiteEnvNode env;
+    AudioSuiteEnvNode env(nc);
     env.Init();
     std::string typeValue = "";
     EXPECT_EQ(env.SetOptions("EnvironmentType", "0"), 0);
@@ -83,7 +89,7 @@ HWTEST_F(AudioSuiteEnvNodeTest, testAudioSuiteEnvSetOptions, TestSize.Level0)
 
 HWTEST_F(AudioSuiteEnvNodeTest, testAudioSuiteEnvNodeSignalProcess_001, TestSize.Level0)
 {
-    AudioSuiteEnvNode env;
+    AudioSuiteEnvNode env(nc);
     env.Init();
     std::string envValue = "1";
     std::string name = "EnvironmentType";
@@ -135,7 +141,7 @@ HWTEST_F(AudioSuiteEnvNodeTest, testAudioSuiteEnvNodeSignalProcess_001, TestSize
 
 HWTEST_F(AudioSuiteEnvNodeTest, testAudioSuiteEnvNodeSignalProcess_002, TestSize.Level0)
 {
-    AudioSuiteEnvNode env;
+    AudioSuiteEnvNode env(nc);
     env.Init();
     std::string envValue = "2";
     std::string name = "EnvironmentType";
@@ -187,7 +193,7 @@ HWTEST_F(AudioSuiteEnvNodeTest, testAudioSuiteEnvNodeSignalProcess_002, TestSize
 
 HWTEST_F(AudioSuiteEnvNodeTest, testAudioSuiteEnvNodeSignalProcess_003, TestSize.Level0)
 {
-    AudioSuiteEnvNode env;
+    AudioSuiteEnvNode env(nc);
     env.Init();
     std::string envValue = "3";
     std::string name = "EnvironmentType";

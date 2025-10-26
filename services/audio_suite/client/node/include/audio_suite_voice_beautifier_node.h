@@ -28,7 +28,7 @@ namespace AudioSuite {
 
 class AudioSuiteVoiceBeautifierNode : public AudioSuiteProcessNode {
 public:
-    explicit AudioSuiteVoiceBeautifierNode();
+    explicit AudioSuiteVoiceBeautifierNode(NodeCapability &nc);
     ~AudioSuiteVoiceBeautifierNode();
     bool Reset() override;
     int32_t Init() override;

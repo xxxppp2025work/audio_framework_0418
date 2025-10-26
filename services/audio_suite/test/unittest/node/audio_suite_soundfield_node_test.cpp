@@ -55,11 +55,15 @@ public:
 
     std::shared_ptr<AudioSuiteSoundFieldNode> node_;
     std::vector<AudioSuitePcmBuffer *> inputs_ = {nullptr};
+private:
+    NodeCapability nc;
 };
 
 void AudioSuiteSoundFieldNodeUnitTest::SetUp(void)
 {
-    node_ = std::make_shared<AudioSuiteSoundFieldNode>();
+    nc.soName = "libimedia_sws.z.so";
+    nc.soPath = "/system/lib64/";
+    node_ = std::make_shared<AudioSuiteSoundFieldNode>(nc);
 }
 
 void AudioSuiteSoundFieldNodeUnitTest::TearDown(void)

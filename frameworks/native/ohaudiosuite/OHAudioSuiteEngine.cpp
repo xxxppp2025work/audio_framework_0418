@@ -479,6 +479,15 @@ OH_AudioSuite_Result OH_AudioSuiteEngine_GetVoiceBeautifierType(
     return ConvertError(error);
 }
 
+OH_AudioSuite_Result OH_AudioSuiteEngine_isNodeTypeSupported(OH_AudioNode_Type nodeType, bool *isSupported) 
+{
+    OHAudioSuiteEngine *suiteEngine = OHAudioSuiteEngine::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(
+        suiteEngine != nullptr, AUDIOSUITE_ERROR_ENGINE_NOT_EXIST, "isNodeTypeSupported suiteEngine is nullptr");
+    int32_t error = suiteEngine->isNodeTypeSupported(nodeType, isSupported);
+    return ConvertError(error);
+}
+
 namespace OHOS {
 namespace AudioStandard {
 
@@ -917,6 +926,16 @@ int32_t OHAudioSuiteEngine::GetVoiceBeautifierType(OHAudioNode *node,
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "GetVoiceBeautifierType failed, ret = %{public}d.", ret);
 
     *voiceBeautifierType = static_cast<OH_VoiceBeautifierType>(voiceBeautifier);
+    return ret;
+}
+
+int32_t OHAudioSuiteEngine::isNodeTypeSupported(OH_AudioNode_Type nodeType, bool *isSupported)
+{
+    CHECK_AND_RETURN_RET_LOG(
+        isSupported != nullptr, ERR_INVALID_PARAM, "isNodeTypeSupported function failed, isSupported is nullptr.");
+    int32_t ret = IAudioSuiteManager::GetAudioSuiteManager().isNodeTypeSupported(
+        static_cast<AudioNodeType>(nodeType), isSupported);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "isNodeTypeSupported function failed, ret = %{public}d.", ret);
     return ret;
 }
 

@@ -208,11 +208,11 @@ int32_t AudioSuitePipeline::GetPipelineState()
     return SUCCESS;
 }
 
-int32_t AudioSuitePipeline::CreateNode(AudioNodeBuilder builder)
+int32_t AudioSuitePipeline::CreateNode(AudioNodeBuilder builder, AudioSuiteCapabilities &audioSuiteCapabilities)
 {
     CHECK_AND_RETURN_RET_LOG(IsInit(), ERR_ILLEGAL_STATE, "pipeline not init, can not CreateNode.");
 
-    auto request = [this, builder]() {
+    auto request = [this, builder, &audioSuiteCapabilities]() {
         AUDIO_INFO_LOG("CreateNode enter");
         std::shared_ptr<AudioNode> node = nullptr;
 
@@ -223,7 +223,7 @@ int32_t AudioSuitePipeline::CreateNode(AudioNodeBuilder builder)
             return;
         }
 
-        node = CreateNodeForType(builder);
+        node = CreateNodeForType(builder, audioSuiteCapabilities);
         if (node == nullptr) {
             AUDIO_ERR_LOG("create node failed, malloc error.");
             TriggerCallback(CREATE_NODE, ERR_MEMORY_ALLOC_FAILED, INVALID_NODE_ID, id_);
@@ -283,39 +283,59 @@ uint32_t AudioSuitePipeline::GetMaxNodeNumsForType(AudioNodeType type)
     return pipelineCfg_.maxEffectNodeNum_;
 }
 
-std::shared_ptr<AudioNode> AudioSuitePipeline::CreateNodeForType(AudioNodeBuilder builder)
+std::shared_ptr<AudioNode> AudioSuitePipeline::CreateNodeForType(
+    AudioNodeBuilder builder, AudioSuiteCapabilities &audioSuiteCapabilities)
 {
     std::shared_ptr<AudioNode> node = nullptr;
     AudioFormat audioFormat = builder.nodeFormat;
+    NodeCapability nodeCapability;
 
     if (builder.nodeType == NODE_TYPE_INPUT) {
         AUDIO_INFO_LOG("Create AudioInputNode");
         node = std::make_shared<AudioInputNode>(audioFormat);
     } else if (builder.nodeType == NODE_TYPE_EQUALIZER) {
+        CHECK_AND_RETURN_RET_LOG(
+            audioSuiteCapabilities.checkAndGetEffectNodeCapability(builder.nodeType, nodeCapability) == SUPPORTED,
+            nullptr, "nodeType: %{public}d is not supported on device.", builder.nodeType);
         AUDIO_INFO_LOG("Create AudioSuiteEqNode");
-        node = std::make_shared<AudioSuiteEqNode>();
+        node = std::make_shared<AudioSuiteEqNode>(nodeCapability);
     } else if (builder.nodeType == NODE_TYPE_ENVIRONMENT_EFFECT) {
+        CHECK_AND_RETURN_RET_LOG(
+            audioSuiteCapabilities.checkAndGetEffectNodeCapability(builder.nodeType, nodeCapability) == SUPPORTED,
+            nullptr, "nodeType: %{public}d is not supported on device.", builder.nodeType);
         AUDIO_INFO_LOG("Create AudioSuiteEnvNode");
-        node = std::make_shared<AudioSuiteEnvNode>();
+        node = std::make_shared<AudioSuiteEnvNode>(nodeCapability);
     } else if (builder.nodeType == NODE_TYPE_OUTPUT) {
         AUDIO_INFO_LOG("Create AudioOutputNode");
         outputNode_ = std::make_shared<AudioOutputNode>(audioFormat);
         node = std::static_pointer_cast<AudioNode>(outputNode_);
     } else if (builder.nodeType == NODE_TYPE_VOICE_BEAUTIFIER) {
+        CHECK_AND_RETURN_RET_LOG(
+            audioSuiteCapabilities.checkAndGetEffectNodeCapability(builder.nodeType, nodeCapability) == SUPPORTED,
+            nullptr, "nodeType: %{public}d is not supported on device.", builder.nodeType);
         AUDIO_INFO_LOG("Create AudioSuiteVoiceBeautifierNode");
-        node = std::make_shared<AudioSuiteVoiceBeautifierNode>();
+        node = std::make_shared<AudioSuiteVoiceBeautifierNode>(nodeCapability);
     } else if (builder.nodeType == NODE_TYPE_NOISE_REDUCTION) {
+        CHECK_AND_RETURN_RET_LOG(
+            audioSuiteCapabilities.checkAndGetEffectNodeCapability(builder.nodeType, nodeCapability) == SUPPORTED,
+            nullptr, "nodeType: %{public}d is not supported on device.", builder.nodeType);
         AUDIO_INFO_LOG("Create AudioSuiteNrNode");
-        node = std::make_shared<AudioSuiteNrNode>();
+        node = std::make_shared<AudioSuiteNrNode>(nodeCapability);
     } else if (builder.nodeType == NODE_TYPE_SOUND_FIELD) {
+        CHECK_AND_RETURN_RET_LOG(
+            audioSuiteCapabilities.checkAndGetEffectNodeCapability(builder.nodeType, nodeCapability) == SUPPORTED,
+            nullptr, "nodeType: %{public}d is not supported on device.", builder.nodeType);
         AUDIO_INFO_LOG("Create AudioSuiteSoundFieldNode");
-        node = std::make_shared<AudioSuiteSoundFieldNode>();
+        node = std::make_shared<AudioSuiteSoundFieldNode>(nodeCapability);
     } else if (builder.nodeType == NODE_TYPE_AUDIO_MIXER) {
         AUDIO_INFO_LOG("Create AudioSuiteMixerNode");
         node = std::make_shared<AudioSuiteMixerNode>();
     } else if (builder.nodeType == NODE_TYPE_AUDIO_SEPARATION) {
+        CHECK_AND_RETURN_RET_LOG(
+            audioSuiteCapabilities.checkAndGetEffectNodeCapability(builder.nodeType, nodeCapability) == SUPPORTED,
+            nullptr, "nodeType: %{public}d is not supported on device.", builder.nodeType);
         AUDIO_INFO_LOG("Create AudioSuiteAissNode");
-        node = std::make_shared<AudioSuiteAissNode>();
+        node = std::make_shared<AudioSuiteAissNode>(nodeCapability);
     } else {
         AUDIO_ERR_LOG("Create node failed, current type = %{public}d not support.",
             static_cast<int32_t>(builder.nodeType));

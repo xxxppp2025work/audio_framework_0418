@@ -25,7 +25,7 @@ namespace AudioSuite {
 
 class AudioSuiteNrNode : public AudioSuiteProcessNode {
 public:
-    explicit AudioSuiteNrNode();
+    explicit AudioSuiteNrNode(NodeCapability &nc);
     ~AudioSuiteNrNode();
     bool Reset() override
     {
