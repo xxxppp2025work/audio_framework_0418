@@ -23,6 +23,7 @@
 #include "hpae_format_convert.h"
 #include "audio_suite_pcm_buffer.h"
 #include "audio_proresampler.h"
+#include "audio_suite_capabilities.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -69,6 +70,7 @@ protected:
     virtual AudioSuitePcmBuffer* SignalProcess(const std::vector<AudioSuitePcmBuffer*>& inputs) = 0;
     std::vector<AudioSuitePcmBuffer*>& ReadProcessNodePreOutputData();
     std::unordered_set<std::shared_ptr<AudioNode>> finishedPrenodeSet;
+    NodeCapability nodeCapability;
 
 private:
     int32_t CopyPcmBuffer(AudioSuitePcmBuffer *inputPcmBuffer, AudioSuitePcmBuffer *outputPcmBuffer);
