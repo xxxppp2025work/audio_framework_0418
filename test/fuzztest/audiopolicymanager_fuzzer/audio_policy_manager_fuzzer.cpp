@@ -371,7 +371,7 @@ void AudioPolicyManagerSixFuzzTest()
     std::shared_ptr<AudioHeadTrackingEnabledChangeCallback> audioHeadTrackingEnabledChangeCallback;
     std::shared_ptr<AudioNnStateChangeCallback> audioNnStateChangeCallback;
 
-    AudioPolicyManager::GetInstance().SetDeviceAbsVolumeSupported(macAddress, support);
+    AudioPolicyManager::GetInstance().SetDeviceAbsVolumeSupported(macAddress, support, volume);
     AudioPolicyManager::GetInstance().IsAbsVolumeScene();
     AudioPolicyManager::GetInstance().SetA2dpDeviceVolume(macAddress, volume, updateUi);
     AudioPolicyManager::GetInstance().SetNearlinkDeviceVolume(macAddress, volumeType, volume, updateUi);
@@ -424,10 +424,6 @@ void AudioPolicyManagerSevenFuzzTest()
     AudioPolicyManager::GetInstance().RegisterSpatializationStateEventListener(sessionId,
         streamUsage, audioSpatializationStateChangeCallback);
     AudioPolicyManager::GetInstance().UnregisterSpatializationStateEventListener(sessionId);
-    AudioPolicyManager::GetInstance().CreateAudioInterruptZone(pids, zoneId);
-    AudioPolicyManager::GetInstance().AddAudioInterruptZonePids(pids, zoneId);
-    AudioPolicyManager::GetInstance().RemoveAudioInterruptZonePids(pids, zoneId);
-    AudioPolicyManager::GetInstance().ReleaseAudioInterruptZone(zoneId);
     AudioPolicyManager::GetInstance().GetConverterConfig();
     AudioPolicyManager::GetInstance().IsHighResolutionExist();
     AudioPolicyManager::GetInstance().SetHighResolutionExist(highResExist);

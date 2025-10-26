@@ -409,7 +409,8 @@ public:
 
     int32_t GetAvailableMicrophones(std::vector<sptr<MicrophoneDescriptor>> &retMicList) override;
 
-    int32_t SetDeviceAbsVolumeSupported(const std::string &macAddress, const bool support) override;
+    int32_t SetDeviceAbsVolumeSupported(const std::string &macAddress, const bool support,
+        const int32_t volume = 0) override;
 
     int32_t IsAbsVolumeScene(bool &ret) override;
 
@@ -471,14 +472,6 @@ public:
     int32_t UnregisterSpatializationStateEventListener(uint32_t sessionID) override;
 
     int32_t RegisterPolicyCallbackClient(const sptr<IRemoteObject> &object, int32_t zoneId) override;
-
-    int32_t CreateAudioInterruptZone(const std::set<int32_t> &pids, int32_t zoneId) override;
-
-    int32_t AddAudioInterruptZonePids(const std::set<int32_t> &pids, int32_t zoneId) override;
-
-    int32_t RemoveAudioInterruptZonePids(const std::set<int32_t> &pids, int32_t zoneId) override;
-
-    int32_t ReleaseAudioInterruptZone(int32_t zoneId) override;
 
     int32_t RegisterAudioZoneClient(const sptr<IRemoteObject> &object) override;
 

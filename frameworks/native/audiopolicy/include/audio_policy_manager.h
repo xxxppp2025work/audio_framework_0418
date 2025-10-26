@@ -419,7 +419,7 @@ public:
 
     std::vector<sptr<MicrophoneDescriptor>> GetAvailableMicrophones();
 
-    int32_t SetDeviceAbsVolumeSupported(const std::string &macAddress, const bool support);
+    int32_t SetDeviceAbsVolumeSupported(const std::string &macAddress, const bool support, const int32_t volume);
 
     bool IsAbsVolumeScene();
 
@@ -504,14 +504,6 @@ public:
     int32_t UnsetDistributedRoutingRoleCallback();
 
     int32_t UnregisterSpatializationStateEventListener(const uint32_t sessionID);
-
-    int32_t CreateAudioInterruptZone(const std::set<int32_t> &pids, const int32_t zoneID);
-
-    int32_t AddAudioInterruptZonePids(const std::set<int32_t> &pids, const int32_t zoneID);
-
-    int32_t RemoveAudioInterruptZonePids(const std::set<int32_t> &pids, const int32_t zoneID);
-
-    int32_t ReleaseAudioInterruptZone(const int32_t zoneID);
 
     int32_t RegisterAudioZoneClient(const sptr<IRemoteObject>& object);
 

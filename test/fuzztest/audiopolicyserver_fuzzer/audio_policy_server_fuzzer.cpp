@@ -895,7 +895,7 @@ void AudioPolicyServerSetDeviceAbsVolumeSupportedFuzzTest()
 
     std::string macAddress = "test_mac";
     bool support = GetData<bool>();
-    audioPolicyServer->SetDeviceAbsVolumeSupported(macAddress, support);
+    audioPolicyServer->SetDeviceAbsVolumeSupported(macAddress, support, 0);
 }
 
 void AudioPolicyServerIsAbsVolumeSceneFuzzTest()
@@ -1409,23 +1409,6 @@ void AudioPolicyServerRegisterSpatializationStateEventListenerFuzzTest()
     CHECK_AND_RETURN(server != nullptr);
     server->RegisterSpatializationStateEventListener(sessionID, streamUsageIn, object);
     server->UnregisterSpatializationStateEventListener(sessionID);
-}
-
-void AudioPolicyServerAudioInterruptZoneFuzzTest()
-{
-    std::set<int32_t> pids;
-    int32_t zoneID = GetData<int32_t>();
-    int32_t count = DEVICE_COUNT;
-    for (int32_t i = 0; i < count; ++i) {
-        pids.insert(GetData<int32_t>());
-    }
-
-    auto server = GetServerPtr();
-    CHECK_AND_RETURN(server != nullptr);
-    server->CreateAudioInterruptZone(pids, zoneID);
-    server->AddAudioInterruptZonePids(pids, zoneID);
-    server->RemoveAudioInterruptZonePids(pids, zoneID);
-    server->ReleaseAudioInterruptZone(zoneID);
 }
 
 void AudioPolicyServerRegisterAudioZoneClientFuzzTest()
@@ -2204,7 +2187,6 @@ TestFuncs g_testFuncs[] = {
     RegisterAppStateListenerFuzzTest,
     RegisterAndUnRegisterSyncHibernateListenerFuzzTest,
     AudioPolicyServerRegisterSpatializationStateEventListenerFuzzTest,
-    AudioPolicyServerAudioInterruptZoneFuzzTest,
     AudioPolicyServerRegisterAudioZoneClientFuzzTest,
     AudioPolicyServerAudioZoneQueryFuzzTest,
     AudioPolicyServerBindUnbindDeviceToAudioZoneFuzzTest,

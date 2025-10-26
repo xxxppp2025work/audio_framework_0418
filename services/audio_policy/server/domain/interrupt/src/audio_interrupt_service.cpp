@@ -2546,42 +2546,6 @@ void AudioInterruptService::SendInterruptEvent(AudioFocuState oldState, AudioFoc
     iterActive->second = newState;
 }
 
-bool AudioInterruptService::ShouldAudioServerProcessInruptEvent(const InterruptEventInternal &interruptEvent,
-    const AudioInterrupt &audioInterrupt)
-{
-    CHECK_AND_RETURN_RET_LOG(!audioInterrupt.audioFocusType.isPlay, false,
-        "audioServer need not process playback interruptEvent");
- 
-#ifdef FEATURE_APPGALLERY
-    auto it = interruptClients_.find(audioInterrupt.streamId);
-    if (it != interruptClients_.end() && it->second != nullptr) {
-        uint32_t uid = interruptClients_[audioInterrupt.streamId]->GetCallingUid();
-        ClientType clientType = ClientTypeManager::GetInstance()->GetClientTypeByUid(uid);
-        CHECK_AND_RETURN_RET_LOG(clientType != CLIENT_TYPE_GAME, false, "clientType is Game");
-    }
-#endif
-    auto hintType = interruptEvent.hintType;
-    return hintType == INTERRUPT_HINT_PAUSE || hintType == INTERRUPT_HINT_RESUME;
-}
- 
-void AudioInterruptService::SendInterruptEventToAudioServer(
-    const InterruptEventInternal &interruptEvent, const AudioInterrupt &audioInterrupt)
-{
-    CHECK_AND_RETURN_LOG(ShouldAudioServerProcessInruptEvent(interruptEvent, audioInterrupt),
-        "need not send audioInterrupt to audioServer");
-    if (audioInterrupt.isAudioSessionInterrupt) {
-        AUDIO_INFO_LOG("is audioSession interrupt");
-        const auto &audioInterrupts = sessionService_.GetStreams(audioInterrupt.pid);
-        for (auto &it : audioInterrupts) {
-            AudioServerProxy::GetInstance().SendInterruptEventToAudioServerProxy(
-                interruptEvent, it.streamId);
-        }
-    } else {
-        AudioServerProxy::GetInstance().SendInterruptEventToAudioServerProxy(
-            interruptEvent, audioInterrupt.streamId);
-    }
-}
-
 void AudioInterruptService::SendInterruptEventCallback(const InterruptEventInternal &interruptEvent,
     const uint32_t &streamId, const AudioInterrupt &audioInterrupt)
 {
@@ -2603,7 +2567,6 @@ void AudioInterruptService::SendInterruptEventCallback(const InterruptEventInter
         AUDIO_ERR_LOG("AudioPolicyServerHandler is nullptr");
         return;
     }
-    SendInterruptEventToAudioServer(interruptEvent, audioInterrupt);
     if (audioInterrupt.isAudioSessionInterrupt) {
         SendAudioSessionInterruptEventCallback(interruptEvent, audioInterrupt);
     } else {
@@ -2752,9 +2715,7 @@ void AudioInterruptService::SendActiveVolumeTypeChangeEvent(const int32_t zoneId
     AudioStreamType streamInFocus = GetStreamInFocusInternal(DEFAUFT_UID, zoneId);
     streamInFocus = VolumeUtils::GetVolumeTypeFromStreamType(streamInFocus);
     if (activeStreamType_ != streamInFocus) {
-        AUDIO_INFO_LOG("activeStreamType_: %{public}d, streamInFocus: %{public}d",
-            activeStreamType_, streamInFocus);
-
+        AUDIO_INFO_LOG("old: %{public}d, new: %{public}d", activeStreamType_, streamInFocus);
         activeStreamType_ = streamInFocus;
         handler_->SendActiveVolumeTypeChangeCallback(activeStreamType_);
     }

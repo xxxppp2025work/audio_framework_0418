@@ -770,6 +770,7 @@ void AudioAdapterManager::SetOffloadVolume(AudioStreamType streamType, float vol
         AUDIO_INFO_LOG("routeDeviceClass:%{public}s, networkId:%{public}s, volume:%{public}f", routeDeviceClass.c_str(),
             networkId.c_str(), volume);
         audioServerProxy_->OffloadSetVolume(volume, routeDeviceClass, networkId);
+        AudioVolume::GetInstance()->Monitor(offloadSessionID_[adapter].has_value(), true);
     }
     IPCSkeleton::SetCallingIdentity(identity);
 }
@@ -873,13 +874,6 @@ int32_t AudioAdapterManager::IsHandleStreamMute(AudioStreamType streamType, bool
         AUDIO_ERR_LOG("SetStreamMute: this type can not set mute");
         return SUCCESS;
     }
-    auto desc = audioActiveDevice_.GetDeviceForVolume(streamType);
-    if (Util::IsDualToneStreamType(streamType) && desc->deviceType_ != DEVICE_TYPE_SPEAKER &&
-        GetRingerMode() != RINGER_MODE_NORMAL && mute && Util::IsRingerOrAlarmerStreamUsage(streamUsage)) {
-        AUDIO_INFO_LOG("Dual tone stream type %{public}d, current active device:[%{public}d] is no speaker, dont mute",
-            streamType, mute);
-        return SUCCESS;
-    }
     return ERROR;
 }
 
@@ -955,12 +949,6 @@ int32_t AudioAdapterManager::SetStreamMuteInternal(std::shared_ptr<AudioDeviceDe
     AudioStreamType streamType, bool mute, StreamUsage streamUsage)
 {
     CHECK_AND_RETURN_RET_LOG(device != nullptr, ERR_INVALID_PARAM, "device is null");
-    if (Util::IsDualToneStreamType(streamType) && device->deviceType_ != DEVICE_TYPE_SPEAKER &&
-        GetRingerMode() != RINGER_MODE_NORMAL && mute && Util::IsRingerOrAlarmerStreamUsage(streamUsage)) {
-        AUDIO_INFO_LOG("Dual tone stream type %{public}d, current active device:[%{public}d] is no speaker, dont mute",
-            streamType, mute);
-        return SUCCESS;
-    }
     int32_t isSetStreamMute = IsHandleStreamMute(streamType, mute, streamUsage);
     if (isSetStreamMute == SUCCESS) {
         return SUCCESS;
@@ -1101,24 +1089,6 @@ int32_t AudioAdapterManager::SetDeviceActive(InternalDeviceType deviceType,
     return SUCCESS;
 }
 
-void AudioAdapterManager::AdjustBluetoothVoiceAssistantVolume(std::shared_ptr<AudioDeviceDescriptor> &device,
-    bool isA2dpSwitchToSco)
-{
-    if (device->deviceType_ == DEVICE_TYPE_BLUETOOTH_A2DP && IsAbsVolumeScene() && !VolumeUtils::IsPCVolumeEnable()) {
-        SaveVolumeData(device, STREAM_VOICE_ASSISTANT, MAX_VOLUME_LEVEL, false, true);
-        AUDIO_INFO_LOG("a2dp ok");
-    }
-
-    if (device->deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO && isA2dpSwitchToSco) {
-        if (!volumeDataMaintainer_.LoadVolumeFromDb(device, STREAM_VOICE_ASSISTANT)) {
-            AUDIO_ERR_LOG("sco voice assistant volume does not exist, use default.");
-            SaveVolumeData(device, STREAM_VOICE_ASSISTANT, DEFAULT_VOLUME_LEVEL, false, true);
-        } else {
-            AUDIO_INFO_LOG("sco ok");
-        }
-    }
-}
-
 int32_t AudioAdapterManager::SetQueryDeviceVolumeBehaviorCallback(const sptr<IRemoteObject> &object)
 {
     std::lock_guard<std::mutex> lock(g_deviceVolumeBehaviorListenerMutex);
@@ -1158,12 +1128,6 @@ void AudioAdapterManager::UpdateVolumeForStreams()
     } else {
         AUDIO_WARNING_LOG("Os account is not ready, skip visiting datashare.");
     }
-
-    auto descs = audioActiveDevice_.GetActiveOutputDevices();
-    for (auto &desc : descs) {
-        AdjustBluetoothVoiceAssistantVolume(desc, isScoActive && isA2DPPreActive_);
-    }
-    isA2DPPreActive_ = audioActiveDevice_.IsDeviceInActiveOutputDevices(DEVICE_TYPE_BLUETOOTH_A2DP, false);
 
     auto streamDescs = AudioPipeManager::GetPipeManager()->GetAllOutputStreamDescs();
     for (auto &streamDesc : streamDescs) {
@@ -2978,14 +2942,21 @@ DeviceType AudioAdapterManager::GetActiveDevice()
     return audioActiveDevice_.GetDeviceForVolume()->deviceType_;
 }
 
-void AudioAdapterManager::SetAbsVolumeScene(bool isAbsVolumeScene)
+void AudioAdapterManager::SetAbsVolumeScene(bool isAbsVolumeScene, int32_t volume)
 {
-    AUDIO_PRERELEASE_LOGI("SetAbsVolumeScene: %{public}d", isAbsVolumeScene);
+    AUDIO_PRERELEASE_LOGI("SetAbsVolumeScene: %{public}d, volume: %{public}d", isAbsVolumeScene, volume);
     isAbsVolumeScene_ = isAbsVolumeScene;
     CHECK_AND_RETURN_LOG(audioServiceAdapter_ != nullptr, "SetAbsVolumeScene audio adapter null");
     audioServiceAdapter_->SetAbsVolumeStateToEffect(isAbsVolumeScene);
     AudioVolumeManager::GetInstance().SetSharedAbsVolumeScene(isAbsVolumeScene_);
     auto desc = audioConnectedDevice_.GetDeviceByDeviceType(DEVICE_TYPE_BLUETOOTH_A2DP);
+
+    if (isAbsVolumeScene) {
+        volumeDataMaintainer_.SaveVolumeToMap(desc, STREAM_MUSIC, volume);
+        bool mute = volume == 0;
+        isAbsVolumeMute_ = mute;
+        SetStreamMute(STREAM_MUSIC, mute);
+    }
 
     volumeDataMaintainer_.InitDeviceVolumeMap(desc);
     SetVolumeDbForDeviceInPipe(desc, STREAM_MUSIC);

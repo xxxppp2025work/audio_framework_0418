@@ -1955,7 +1955,7 @@ int32_t AudioPolicyServer::UnexcludeOutputDevices(int32_t audioDevUsageIn,
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED,
         "No system permission");
 
-    return audioDeviceLock_.UnexcludeOutputDevices(audioDevUsage, newAudioDeviceDescriptors);
+    return eventEntry_->UnexcludeOutputDevices(audioDevUsage, newAudioDeviceDescriptors);
 }
 
 int32_t AudioPolicyServer::CheckAndGetApiVersion(std::vector<std::shared_ptr<AudioDeviceDescriptor>> &deviceDescs,
@@ -1975,7 +1975,7 @@ int32_t AudioPolicyServer::GetExcludedDevices(int32_t audioDevUsageIn,
     CHECK_AND_RETURN_RET_LOG(hasSystemPermission, ERR_PERMISSION_DENIED,
         "No system permission");
 
-    device = audioDeviceLock_.GetExcludedDevices(audioDevUsage);
+    device = eventEntry_->GetExcludedDevices(audioDevUsage);
 
     int32_t apiVersion = CheckAndGetApiVersion(device, hasSystemPermission);
     AudioDeviceDescriptor::ClientInfo clientInfo { apiVersion };
@@ -2699,6 +2699,8 @@ int32_t AudioPolicyServer::SetQueryBundleNameListCallback(const sptr<IRemoteObje
 
     audioPolicyUtils_.SetQueryBundleNameListCallback(object);
 
+    coreService_->SetQueryBundleNameListCallback(object);
+
     return SUCCESS;
 }
 // LCOV_EXCL_STOP
@@ -3147,7 +3149,7 @@ int32_t AudioPolicyServer::CreateRendererClient(const std::shared_ptr<AudioStrea
     CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr && eventEntry_ != nullptr, ERR_NULL_POINTER,
         "Core service not inited");
     bool disableFastStream = coreService_->GetDisableFastStreamParam();
-    if (disableFastStream) {
+    if (disableFastStream || streamDesc->rendererInfo_.streamUsage == STREAM_USAGE_VIDEO_COMMUNICATION) {
         std::string bundleName = AudioBundleManager::GetBundleName();
         streamDesc->SetBunduleName(bundleName);
     }
@@ -3745,14 +3747,15 @@ int32_t AudioPolicyServer::GetAvailableMicrophones(std::vector<sptr<MicrophoneDe
     return SUCCESS;
 }
 
-int32_t AudioPolicyServer::SetDeviceAbsVolumeSupported(const std::string &macAddress, bool support)
+int32_t AudioPolicyServer::SetDeviceAbsVolumeSupported(const std::string &macAddress, bool support,
+    int32_t volume)
 {
     auto callerUid = IPCSkeleton::GetCallingUid();
     if (callerUid != UID_BLUETOOTH_SA) {
         AUDIO_ERR_LOG("SetDeviceAbsVolumeSupported: Error caller uid: %{public}d", callerUid);
         return ERROR;
     }
-    return audioVolumeManager_.SetDeviceAbsVolumeSupported(macAddress, support);
+    return audioVolumeManager_.SetDeviceAbsVolumeSupported(macAddress, support, volume);
 }
 
 int32_t AudioPolicyServer::IsAbsVolumeScene(bool &ret)
@@ -4305,26 +4308,6 @@ int32_t AudioPolicyServer::RegisterPolicyCallbackClient(const sptr<IRemoteObject
 
     RegisterClientDeathRecipient(object, LISTENER_CLIENT);
     return SUCCESS;
-}
-
-int32_t AudioPolicyServer::CreateAudioInterruptZone(const std::set<int32_t> &pids, const int32_t zoneID)
-{
-    return ERR_UNKNOWN;
-}
-
-int32_t AudioPolicyServer::AddAudioInterruptZonePids(const std::set<int32_t> &pids, const int32_t zoneID)
-{
-    return ERR_UNKNOWN;
-}
-
-int32_t AudioPolicyServer::RemoveAudioInterruptZonePids(const std::set<int32_t> &pids, const int32_t zoneID)
-{
-    return ERR_UNKNOWN;
-}
-
-int32_t AudioPolicyServer::ReleaseAudioInterruptZone(const int32_t zoneID)
-{
-    return ERR_UNKNOWN;
 }
 
 int32_t AudioPolicyServer::RegisterAudioZoneClient(const sptr<IRemoteObject> &object)
