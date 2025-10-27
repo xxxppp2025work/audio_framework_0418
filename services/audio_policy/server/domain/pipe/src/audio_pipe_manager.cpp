@@ -23,6 +23,8 @@ namespace OHOS {
 namespace AudioStandard {
 
 const uint32_t FIRST_SESSIONID = 100000;
+const uint32_t RING_SESSIONID = 1;
+const uint32_t VOIP_SESSIONID = 2;
 const int32_t MEDIA_SERVICE_UID = 1013;
 constexpr uint32_t MAX_VALID_SESSIONID = UINT32_MAX - FIRST_SESSIONID;
 AudioPipeManager::AudioPipeManager()
@@ -493,6 +495,67 @@ void AudioPipeManager::UpdateModemStreamDevice(std::vector<std::shared_ptr<Audio
         entry.second->oldDeviceDescs_ = entry.second->newDeviceDescs_;
         entry.second->newDeviceDescs_ = deviceDescs;
     }
+}
+
+void AudioPipeManager::UpdateRingAndVoipStreamStatus(const AudioScene audioScene)
+{
+    std::shared_lock<std::shared_mutex> pLock(pipeListLock_);
+    if (ringAndVoipDescList_.empty()) {
+        std::shared_ptr<AudioStreamDescriptor> ringStreamDesc = std::make_shared<AudioStreamDescriptor>();
+        CHECK_AND_RETURN_LOG(ringStreamDesc != nullptr, "ring is nullptr!");
+        ringStreamDesc->rendererInfo_.streamUsage = STREAM_USAGE_NOTIFICATION_RINGTONE;
+        ringStreamDesc->sessionId_ = RING_SESSIONID;
+        ringAndVoipDescList_.push_back(ringStreamDesc);
+        std::shared_ptr<AudioStreamDescriptor> voipStreamDesc = std::make_shared<AudioStreamDescriptor>();
+        CHECK_AND_RETURN_LOG(voipStreamDesc != nullptr, "voip is nullptr!");
+        voipStreamDesc->rendererInfo_.streamUsage = STREAM_USAGE_VOICE_COMMUNICATION;
+        voipStreamDesc->sessionId_ = VOIP_SESSIONID;
+        ringAndVoipDescList_.push_back(voipStreamDesc);
+    }
+
+    if (audioScene == AUDIO_SCENE_RINGING || audioScene == AUDIO_SCENE_VOICE_RINGING) {
+        ringAndVoipDescList_.front()->streamStatus = STREAM_STATUS_STARTED;
+        ringAndVoipDescList_.back()->streamStatus = STREAM_STATUS_STOPPED;
+    }
+
+    if (audioScene == AUDIO_SCENE_PHONE_CHAT) {
+        ringAndVoipDescList_.back()->streamStatus = STREAM_STATUS_STARTED;
+        ringAndVoipDescList_.front()->streamStatus = STREAM_STATUS_STOPPED;
+    }
+}
+
+void AudioPipeManager::UpdateRingAndVoipStreamDevice(
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> &ringDeviceDescs,
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> &voipDeviceDescs)
+{
+    std::shared_lock<std::shared_mutex> pLock(pipeListLock_);
+    CHECK_AND_RETURN(!ringAndVoipDescList_.empty());
+
+    ringAndVoipDescList_.front()->oldDeviceDescs_ = ringAndVoipDescList_.front()->newDeviceDescs_;
+    ringAndVoipDescList_.front()->newDeviceDescs_ = ringDeviceDescs;
+
+    ringAndVoipDescList_.back()->oldDeviceDescs_ = ringAndVoipDescList_.back()->newDeviceDescs_;
+    ringAndVoipDescList_.back()->newDeviceDescs_ = ringDeviceDescs;
+}
+
+std::shared_ptr<AudioStreamDescriptor> AudioPipeManager::GetStreamDescForAudioScene(const AudioScene audioScene)
+{
+    std::shared_lock<std::shared_mutex> pLock(pipeListLock_);
+    CHECK_AND_RETURN_RET_LOG(!ringAndVoipDescList_.empty(), nullptr, "map is empty");
+    
+    if (audioScene == AUDIO_SCENE_RINGING || audioScene == AUDIO_SCENE_VOICE_RINGING) {
+        return ringAndVoipDescList_.front();
+    }
+    if (audioScene == AUDIO_SCENE_PHONE_CHAT) {
+        return ringAndVoipDescList_.back();
+    }
+    return nullptr;
+}
+
+std::vector<std::shared_ptr<AudioStreamDescriptor>> AudioPipeManager::GetRingAndVoipDescList()
+{
+    std::shared_lock<std::shared_mutex> pLock(pipeListLock_);
+    return ringAndVoipDescList_;
 }
 
 bool AudioPipeManager::IsModemStreamDeviceChanged(std::shared_ptr<AudioDeviceDescriptor> &deviceDescs)
