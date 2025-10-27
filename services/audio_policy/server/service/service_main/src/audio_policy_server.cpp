@@ -109,6 +109,7 @@ constexpr int32_t DEFAULT_ZONEID = 0;
 constexpr int32_t RESTORE_INFO_LOCK_TIMEOUT_MS = 500; // 500ms
 
 constexpr int32_t UID_MEDIA = 1013;
+constexpr int32_t UID_CAMERA = 1047;
 constexpr int32_t UID_MCU = 7500;
 constexpr int32_t UID_CAAS = 5527;
 constexpr int32_t UID_TELEPHONY = 1001;
@@ -118,6 +119,7 @@ constexpr int32_t UID_AAM_CONN_SVC = 7878;
 static const int32_t DATASHARE_SERVICE_TIMEOUT_SECONDS = 10; // 10s is better
 const std::set<int32_t> CALLBACK_TRUST_LIST = {
     UID_MEDIA,
+    UID_CAMERA,
     UID_MCU,
     UID_CAAS,
     UID_TELEPHONY,
