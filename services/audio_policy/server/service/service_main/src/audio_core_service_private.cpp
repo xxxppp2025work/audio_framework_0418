@@ -345,6 +345,28 @@ void AudioCoreService::CheckModemScene(std::vector<std::shared_ptr<AudioDeviceDe
     CheckAndSleepBeforeVoiceCallDeviceSet(reason);
 }
 
+void AudioCoreService::CheckRingAndVoipScene(const AudioStreamDeviceChangeReasonExt reason) {
+    AudioScene audioScene = audioSceneManager_.GetAudioScene();
+
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> ringDescs =
+        audioRouterCenter_.FetchOutputDevices(STREAM_USAGE_NOTIFICATION_RINGTONE, -1, "CheckRingAndVoipScene");
+    CHECK_AND_RETURN_LOG(ringDescs.size() != 0, "Fetch output device for ring failed");
+    
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> voipDescs =
+        audioRouterCenter_.FetchOutputDevices(STREAM_USAGE_VOICE_COMMUNICATION, -1, "CheckRingAndVoipScene");
+    CHECK_AND_RETURN_LOG(voipDescs.size() != 0, "Fetch output device for voip failed");
+
+    pipeManager_->UpdateRingAndVoipStreamStatus(audioScene);
+    pipeManager_->UpdateRingAndVoipStreamDevice(ringDescs, voipDescs);
+
+    ActivateNearlinkDevice(pipeManager_->GeRingAndVoipForAudioScene(audioScene));
+
+    std::vector<std::shared_ptr<AudioStreamDescriptor>> ringAndVoipDescList = pipeManager_->GetRingAndVoipDescList();
+    for (auto &entry : ringAndVoipDescList) {
+        sleAudioDeviceManager_.UpdateSleStreamTypeCount(entry);
+    }
+}
+
 int32_t AudioCoreService::UpdateModemRoute(std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs)
 {
     if (!pipeManager_->IsModemCommunicationIdExist()) {
