@@ -187,7 +187,7 @@ AudioLpback CreateAudioLoopbackSync(AudioLoopbackMode mode)
 {
     AudioLpback result = AudioLpback::make_type_null();
     int32_t audioLoopbackMode = mode.get_value();
-    if ((TaiheAudioEnum::IsLegalInputArgumentAudioLoopbackMode(audioLoopbackMode))) {
+    if ((!TaiheAudioEnum::IsLegalInputArgumentAudioLoopbackMode(audioLoopbackMode))) {
         TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_INVALID_PARAM, "loopback mode invaild");
         return result;
     }
