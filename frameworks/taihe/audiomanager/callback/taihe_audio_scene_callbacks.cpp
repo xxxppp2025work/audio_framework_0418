@@ -121,7 +121,9 @@ void TaiheAudioSceneChangedCallback::SafeJsCallbackAudioSceneChangeWork(AudioSce
     std::shared_ptr<AudioSceneJsCallback> safeContext(
         static_cast<AudioSceneJsCallback*>(event),
         [](AudioSceneJsCallback *ptr) {
-            delete ptr;
+            if (ptr != nullptr) {
+                delete ptr;
+            }
     });
     std::string request = event->callbackName;
     AUDIO_INFO_LOG("safe js callback working.");
@@ -135,7 +137,7 @@ void TaiheAudioSceneChangedCallback::SafeJsCallbackAudioSceneChangeWork(AudioSce
 
 void TaiheAudioSceneChangedCallback::OnJsCallbackAudioSceneChange(std::unique_ptr<AudioSceneJsCallback> &jsCb)
 {
-    if (jsCb.get() == nullptr) {
+    if (jsCb == nullptr || jsCb.get() == nullptr) {
         AUDIO_ERR_LOG("OnJsCallbackAudioSceneChange: jsCb.get() is null");
         return;
     }

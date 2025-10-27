@@ -71,7 +71,9 @@ void TaiheAudioSessionDeviceCallback::SafeJsCallbackAudioSessionDeviceWork(Audio
     std::shared_ptr<AudioSessionDeviceJsCallback> safeContext(
         static_cast<AudioSessionDeviceJsCallback*>(event),
         [](AudioSessionDeviceJsCallback *ptr) {
-            delete ptr;
+            if (ptr != nullptr) {
+                delete ptr;
+            }
     });
     std::string request = event->callbackName;
     AUDIO_INFO_LOG("SafeJsCallbackAudioSessionDeviceWork: safe js callback working.");
@@ -89,7 +91,7 @@ void TaiheAudioSessionDeviceCallback::SafeJsCallbackAudioSessionDeviceWork(Audio
 void TaiheAudioSessionDeviceCallback::OnJsCallbackAudioSessionDevice(
     std::unique_ptr<AudioSessionDeviceJsCallback> &jsCb)
 {
-    if (jsCb.get() == nullptr) {
+    if (jsCb == nullptr || jsCb.get() == nullptr) {
         AUDIO_ERR_LOG("TaiheAudioSessionDeviceCallback: OnJsCallbackAudioSessionDevice: jsCb.get() is null");
         return;
     }

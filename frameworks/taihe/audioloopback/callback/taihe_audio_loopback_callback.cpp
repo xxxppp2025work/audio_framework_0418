@@ -108,7 +108,9 @@ void TaiheAudioLoopbackCallback::SafeJsCallbackStatusChangeWork(AudioLoopbackJsC
     std::shared_ptr<AudioLoopbackJsCallback> safeContext(
         static_cast<AudioLoopbackJsCallback*>(event),
         [](AudioLoopbackJsCallback *ptr) {
-            delete ptr;
+            if (ptr != nullptr) {
+                delete ptr;
+            }
     });
     std::string request = event->callbackName;
     do {
@@ -121,7 +123,7 @@ void TaiheAudioLoopbackCallback::SafeJsCallbackStatusChangeWork(AudioLoopbackJsC
 
 void TaiheAudioLoopbackCallback::OnJsCallbackStatusChange(std::unique_ptr<AudioLoopbackJsCallback> &jsCb)
 {
-    if (jsCb.get() == nullptr) {
+    if (jsCb == nullptr || jsCb.get() == nullptr) {
         AUDIO_ERR_LOG("OnJsCallbackStatusChange: jsCb.get() is null");
         return;
     }

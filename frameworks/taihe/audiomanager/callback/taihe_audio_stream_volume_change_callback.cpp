@@ -50,7 +50,7 @@ void TaiheAudioStreamVolumeChangeCallback::OnStreamVolumeChange(OHOS::AudioStand
 void TaiheAudioStreamVolumeChangeCallback::OnJsCallbackStreamVolumeChange(
     std::unique_ptr<AudioStreamVolumeChangeJsCallback> &jsCb)
 {
-    if (jsCb.get() == nullptr) {
+    if (jsCb == nullptr || jsCb.get() == nullptr) {
         AUDIO_ERR_LOG("OnJsCallbackStreamVolumeChange: jsCb.get() is null");
         return;
     }
@@ -74,7 +74,9 @@ void TaiheAudioStreamVolumeChangeCallback::SafeJsCallbackStreamVolumeChangeWork(
     std::shared_ptr<AudioStreamVolumeChangeJsCallback> safeContext(
         static_cast<AudioStreamVolumeChangeJsCallback*>(event),
         [](AudioStreamVolumeChangeJsCallback *ptr) {
-            delete ptr;
+            if (ptr != nullptr) {
+                delete ptr;
+            }
     });
     std::string request = event->callbackName;
 
@@ -87,7 +89,7 @@ void TaiheAudioStreamVolumeChangeCallback::SafeJsCallbackStreamVolumeChangeWork(
 }
 
 void TaiheAudioStreamVolumeChangeCallback::SaveCallbackReference(
-    const std::string &callbackName, std::shared_ptr<uintptr_t> &callback)
+    const std::string &callbackName, std::shared_ptr<uintptr_t> callback)
 {
     std::lock_guard<std::mutex> lock(mutex_);
     CHECK_AND_RETURN_LOG(callback != nullptr,
