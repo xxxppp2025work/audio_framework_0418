@@ -28,6 +28,7 @@ using namespace OHOS::HDI::DistributedAudio::Audio::V1_0;
 
 namespace OHOS {
 namespace AudioStandard {
+constexpr uint32_t MAX_AUDIO_STREAM_NUM = 10;
 RemoteAdapterHdiCallback::RemoteAdapterHdiCallback(const std::string &adapterName)
     : adapterName_(adapterName)
 {
@@ -92,6 +93,21 @@ int32_t RemoteDeviceManager::LoadAdapter(const std::string &adapterName)
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_NOT_STARTED, "regist extra param observer fail, ret: %{public}d", ret);
 #endif
     return SUCCESS;
+}
+
+void RemoteDeviceManager::DestroyAllChannels(const std::string &adapterName)
+{
+    // Inner function, no need to be locked
+    AUDIO_INFO_LOG("entry %{public}s", adapterName.c_str());
+    CHECK_AND_RETURN_LOG(adapters_.count(adapterName) != 0 && adapters_[adapterName] != nullptr,
+        "adapter %{public}s is nullptr", adapterName.c_str());
+    std::shared_ptr<RemoteAdapterWrapper> wrapper = adapters_[adapterName];
+    CHECK_AND_RETURN_LOG(wrapper->adapter_ != nullptr, "remote object %{public}s is nullptr", adapterName.c_str());
+    for (uint32_t i = 0; i < MAX_AUDIO_STREAM_NUM; i++) {
+        wrapper->adapter_->DestroyRender(i);
+        wrapper->adapter_->DestroyCapture(i);
+    }
+    AUDIO_INFO_LOG("end %{public}s", adapterName.c_str());
 }
 
 void RemoteDeviceManager::UnloadAdapter(const std::string &adapterName, bool force)
