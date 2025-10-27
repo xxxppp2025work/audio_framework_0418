@@ -99,6 +99,8 @@ int32_t AudioSuiteVoiceBeautifierNode::SetOptions(std::string name, std::string 
         return ERROR;
     }
     voiceBeautifierType = value;
+    paraName_ = name;
+    paraValue_ = value;
     return SUCCESS;
 }
 
