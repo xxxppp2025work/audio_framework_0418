@@ -36,7 +36,7 @@ int32_t AudioSuiteCapabilities::loadSWSCapability()
     AUDIO_INFO_LOG("loadSWSCapability start.");
     auto eqIt = audioSuiteCapabilities.find(NODE_TYPE_EQUALIZER);
     CHECK_AND_RETURN_RET_LOG(
-        eqIt != audioSuiteCapabilities.end(), ERROR, "no such nodeType: %{public}d configured.", eqIt->first);
+        eqIt != audioSuiteCapabilities.end(), ERROR, "no such nodeType: %{public}d configured.", NODE_TYPE_EQUALIZER);
     NodeCapability &eqNc = eqIt->second;
     std::string algoSoPath = eqNc.soPath + eqNc.soName;
     void *libHandle = dlopen(algoSoPath.c_str(), RTLD_LAZY | RTLD_GLOBAL);
@@ -52,7 +52,7 @@ int32_t AudioSuiteCapabilities::loadSWSCapability()
 
     auto sfIt = audioSuiteCapabilities.find(NODE_TYPE_SOUND_FIELD);
     CHECK_AND_RETURN_RET_LOG(
-        sfIt != audioSuiteCapabilities.end(), ERROR, "no such nodeType: %{public}d configured.", sfIt->first);
+        sfIt != audioSuiteCapabilities.end(), ERROR, "no such nodeType: %{public}d configured.", NODE_TYPE_SOUND_FIELD);
     NodeCapability &sfNc = sfIt->second;
     FunGetSWSSpecs getSfSpecsFunc = reinterpret_cast<FunGetSWSSpecs>(dlsym(libHandle, GET_SF_SPECS_FUNC_NAME));
     CHECK_AND_RETURN_RET_LOG(getSfSpecsFunc != nullptr,
@@ -64,7 +64,7 @@ int32_t AudioSuiteCapabilities::loadSWSCapability()
 
     auto envIt = audioSuiteCapabilities.find(NODE_TYPE_ENVIRONMENT_EFFECT);
     CHECK_AND_RETURN_RET_LOG(
-        envIt != audioSuiteCapabilities.end(), ERROR, "no such nodeType: %{public}d configured.", envIt->first);
+        envIt != audioSuiteCapabilities.end(), ERROR, "no such nodeType: %{public}d configured.", NODE_TYPE_ENVIRONMENT_EFFECT);
     NodeCapability &envNc = envIt->second;
     FunGetSWSSpecs getEnvSpecsFunc = reinterpret_cast<FunGetSWSSpecs>(dlsym(libHandle, GET_ENV_SPECS_FUNC_NAME));
     CHECK_AND_RETURN_RET_LOG(getEnvSpecsFunc != nullptr,
@@ -85,7 +85,7 @@ int32_t AudioSuiteCapabilities::loadAinrCapability()
     AUDIO_INFO_LOG("loadAinrCapability start.");
     auto ainrIt = audioSuiteCapabilities.find(NODE_TYPE_NOISE_REDUCTION);
     CHECK_AND_RETURN_RET_LOG(
-        ainrIt != audioSuiteCapabilities.end(), ERROR, "no such nodeType: %{public}d configured.", ainrIt->first);
+        ainrIt != audioSuiteCapabilities.end(), ERROR, "no such nodeType: %{public}d configured.", NODE_TYPE_NOISE_REDUCTION);
     NodeCapability &ainrNc = ainrIt->second;
     std::string algoSoPath = ainrNc.soPath + ainrNc.soName;
     void *libHandle = dlopen(algoSoPath.c_str(), RTLD_LAZY | RTLD_GLOBAL);
@@ -111,7 +111,7 @@ int32_t AudioSuiteCapabilities::loadVbCapability()
     AUDIO_INFO_LOG("loadVbCapability start.");
     auto vbIt = audioSuiteCapabilities.find(NODE_TYPE_VOICE_BEAUTIFIER);
     CHECK_AND_RETURN_RET_LOG(
-        vbIt != audioSuiteCapabilities.end(), ERROR, "no such nodeType: %{public}d configured.", vbIt->first);
+        vbIt != audioSuiteCapabilities.end(), ERROR, "no such nodeType: %{public}d configured.", NODE_TYPE_VOICE_BEAUTIFIER);
     NodeCapability &vbNc = vbIt->second;
     std::string algoSoPath = vbNc.soPath + vbNc.soName;
     void *libHandle = dlopen(algoSoPath.c_str(), RTLD_LAZY | RTLD_GLOBAL);
@@ -137,7 +137,7 @@ int32_t AudioSuiteCapabilities::loadAissCapability()
     AUDIO_INFO_LOG("loadAissCapability start.");
     auto aissIt = audioSuiteCapabilities.find(NODE_TYPE_AUDIO_SEPARATION);
     CHECK_AND_RETURN_RET_LOG(
-        aissIt != audioSuiteCapabilities.end(), ERROR, "no such nodeType: %{public}d configured.", aissIt->first);
+        aissIt != audioSuiteCapabilities.end(), ERROR, "no such nodeType: %{public}d configured.", NODE_TYPE_AUDIO_SEPARATION);
     NodeCapability &aissNc = aissIt->second;
     std::string algoSoPath = aissNc.soPath + aissNc.soName;
     void *libHandle = dlopen(algoSoPath.c_str(), RTLD_LAZY | RTLD_GLOBAL);
