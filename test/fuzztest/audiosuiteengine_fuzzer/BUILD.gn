@@ -29,7 +29,7 @@ include_dirs = [
 "../../../services/audio_engine/plugin/resample/include",
 "../../../interfaces/kits/c/audio_suite",
 "../../../interfaces/kits/c/common",
-"../../../frameworks/native/ohaudio",
+"../../../frameworks/native/ohaudiosuite",
 ]
 
 cflags = [
