@@ -39,22 +39,14 @@ void HdiDfxUtils::DumpData(char *data, uint64_t &len, FILE *dumpFile, std::strin
 
 std::string HdiDfxUtils::GetEncryptStr(const std::string &src)
 {
-    std::string dst = "";
-    CHECK_AND_RETURN_RET(!src.empty(), dst);
-
     size_t strLen = src.length();
-    if (strLen < MIN_LEN) {
-        // src: abcdef
-        // dst: *bcdef
-        dst = '*' + src.substr(FIRST_CHAR, strLen - FIRST_CHAR);
-    } else {
-        // src: 00:00:00:00:00:00
-        // dst: 00**********00:00
-        dst = src.substr(0, HEAD_STR_LEN);
-        std::string tempStr(strLen - HEAD_STR_LEN - TAIL_STR_LEN, '*');
-        dst += tempStr;
-        dst += src.substr(strLen - TAIL_STR_LEN, TAIL_STR_LEN);
-    }
+    CHECK_AND_RETURN_RET(strLen >= MIN_LENGTH, src);
+
+    std::string dst = "";
+    std::string tmpStr("******");
+    dst = src.substr(0, PLAINTEXT_LENGTH);
+    dst += tmpStr;
+    dst += src.substr(strLen - PLAINTEXT_LENGTH, PLAINTEXT_LENGTH);
     return dst;
 }
 } // namespace AudioStandard
