@@ -25,9 +25,8 @@ namespace OHOS {
 namespace AudioStandard {
 
 constexpr size_t FIRST_CHAR = 1;
-constexpr size_t MIN_LEN = 8;
-constexpr size_t HEAD_STR_LEN = 2;
-constexpr size_t TAIL_STR_LEN = 5;
+constexpr size_t MIN_LENGTH = 8;
+constexpr size_t PLAINTEXT_LENGTH = 4;
 
 class HdiDfxUtils {
 public:
