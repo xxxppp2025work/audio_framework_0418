@@ -41,12 +41,9 @@ typedef struct {
     bool currentDeviceSupport;
     bool realTimeSupport;
     int frameLen;
-    const int *sampleRateArr;
-    int sampleRateArrLen;
-    const int *channelArr;
-    int channelArrLen;
-    const int *dataFormatArr;
-    int dataFormatArrLen;
+    int sampleRate;
+    int channel;
+    int dataFormat;
 } AudioVoiceMorhpingSpec;
 
 typedef enum {

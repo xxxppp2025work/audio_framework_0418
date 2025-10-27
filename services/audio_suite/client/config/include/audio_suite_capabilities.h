@@ -34,9 +34,9 @@ static constexpr char GET_ENV_SPECS_FUNC_NAME[] = "iMedia_Env_GetSPECS";
 static constexpr char GET_AINR_SPECS_FUNC_NAME[] = "AudioAinrGetSpec";
 static constexpr char GET_VB_SPECS_FUNC_NAME[] = "AudioVoiceMorphingGetSpec";
 const std::string AISS_LIBRARY_INFO_SYM_AS_STR = "AISSLIB";
-using FunGetSWSSpecs = iMedia_Support_SPECS* (*)();
+using FunGetSWSSpecs = iMedia_Support_SPECS (*)();
 using FunGetAinrSpecs = AudioAinrSpecPointer (*)();
-using FunGetVBSpecs = AudioVoiceMorhpingSpec* (*)();
+using FunGetVBSpecs = AudioVoiceMorhpingSpec (*)();
 
 enum CheckAndGetResultEnum {
     SUPPORTED,

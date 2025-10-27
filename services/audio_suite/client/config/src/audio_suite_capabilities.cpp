@@ -46,9 +46,9 @@ int32_t AudioSuiteCapabilities::loadSWSCapability()
     CHECK_AND_RETURN_RET_LOG(getEqSpecsFunc != nullptr,
         ERROR, "dlsym algo: %{private}s so fail, function name: %{public}s", algoSoPath.c_str(),
         GET_EQ_SPECS_FUNC_NAME);
-    iMedia_Support_SPECS *eqSpecs = getEqSpecsFunc();
-    eqNc.supportedOnThisDevice = static_cast<bool>(eqSpecs->currentDeviceSupport);
-    eqNc.isSupportRealtime = static_cast<bool>(eqSpecs->realTimeSupport);
+    iMedia_Support_SPECS eqSpecs = getEqSpecsFunc();
+    eqNc.supportedOnThisDevice = static_cast<bool>(eqSpecs.currentDeviceSupport);
+    eqNc.isSupportRealtime = static_cast<bool>(eqSpecs.realTimeSupport);
 
     auto sfIt = audioSuiteCapabilities.find(NODE_TYPE_SOUND_FIELD);
     CHECK_AND_RETURN_RET_LOG(
@@ -58,9 +58,9 @@ int32_t AudioSuiteCapabilities::loadSWSCapability()
     CHECK_AND_RETURN_RET_LOG(getSfSpecsFunc != nullptr,
         ERROR, "dlsym algo: %{private}s so fail, function name: %{public}s", algoSoPath.c_str(),
         GET_SF_SPECS_FUNC_NAME);
-    iMedia_Support_SPECS *sfSpecs = getSfSpecsFunc();
-    sfNc.supportedOnThisDevice = static_cast<bool>(sfSpecs->currentDeviceSupport);
-    sfNc.isSupportRealtime = static_cast<bool>(sfSpecs->realTimeSupport);
+    iMedia_Support_SPECS sfSpecs = getSfSpecsFunc();
+    sfNc.supportedOnThisDevice = static_cast<bool>(sfSpecs.currentDeviceSupport);
+    sfNc.isSupportRealtime = static_cast<bool>(sfSpecs.realTimeSupport);
 
     auto envIt = audioSuiteCapabilities.find(NODE_TYPE_ENVIRONMENT_EFFECT);
     CHECK_AND_RETURN_RET_LOG(
@@ -70,9 +70,9 @@ int32_t AudioSuiteCapabilities::loadSWSCapability()
     CHECK_AND_RETURN_RET_LOG(getEnvSpecsFunc != nullptr,
         ERROR, "dlsym algo: %{private}s so fail, function name: %{public}s", algoSoPath.c_str(),
         GET_ENV_SPECS_FUNC_NAME);
-    iMedia_Support_SPECS *envSpecs = getEnvSpecsFunc();
-    envNc.supportedOnThisDevice = static_cast<bool>(envSpecs->currentDeviceSupport);
-    envNc.isSupportRealtime = static_cast<bool>(envSpecs->realTimeSupport);
+    iMedia_Support_SPECS envSpecs = getEnvSpecsFunc();
+    envNc.supportedOnThisDevice = static_cast<bool>(envSpecs.currentDeviceSupport);
+    envNc.isSupportRealtime = static_cast<bool>(envSpecs.realTimeSupport);
 
     dlclose(libHandle);
     libHandle = nullptr;
@@ -122,9 +122,9 @@ int32_t AudioSuiteCapabilities::loadVbCapability()
     CHECK_AND_RETURN_RET_LOG(getVbSpecsFunc != nullptr,
         ERROR, "dlsym algo: %{private}s so fail, function name: %{public}s",
         algoSoPath.c_str(), GET_VB_SPECS_FUNC_NAME);
-    AudioVoiceMorhpingSpec *vbSpecs = getVbSpecsFunc();
-    vbNc.supportedOnThisDevice = vbSpecs->currentDeviceSupport;
-    vbNc.isSupportRealtime = vbSpecs->realTimeSupport;
+    AudioVoiceMorhpingSpec vbSpecs = getVbSpecsFunc();
+    vbNc.supportedOnThisDevice = vbSpecs.currentDeviceSupport;
+    vbNc.isSupportRealtime = vbSpecs.realTimeSupport;
 
     dlclose(libHandle);
     libHandle = nullptr;
