@@ -291,7 +291,7 @@ HWTEST_F(UtilUnitTest, KvPairUnitTest_001, TestSize.Level1)
 HWTEST_F(UtilUnitTest, HdiDfxUtilsUnitTest_001, TestSize.Level1)
 {
     std::string str1 = "12345";
-    std::string str2 = "1234567890";
+    std::string str2 = "12345678901234567890";
 
     std::string dst1 = HdiDfxUtils::GetEncryptStr(str1);
     auto ret = dst1.find('*');
