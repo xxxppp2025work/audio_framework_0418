@@ -23,7 +23,6 @@
 #include "audio_errors.h"
 #include "audio_utils.h"
 #include "manager/hdi_adapter_manager.h"
-#include "util/hdi_dfx_utils.h"
 
 using namespace OHOS::HDI::DistributedAudio::Audio::V1_0;
 
