@@ -330,9 +330,7 @@ void UpdateSpatialDeviceTypeFuzzTest()
     AudioEffectChainManager::GetInstance()->ResetInfo();
 }
 
-typedef void (*TestFuncs[22])();
-
-TestFuncs g_testFuncs = {
+TestFuncs g_testFuncs[] = {
     InitAudioEffectChainManagerFuzzTest,
     CheckAndAddSessionIDFuzzTest,
     CheckAndRemoveSessionIDFuzzTest,
