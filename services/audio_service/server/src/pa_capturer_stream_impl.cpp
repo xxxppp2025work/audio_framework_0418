@@ -333,9 +333,6 @@ BufferDesc PaCapturerStreamImpl::DequeueBuffer(size_t length)
     pa_stream_peek(paStream_, &tempBuffer, &bufferDesc.bufLength);
     bufferDesc.buffer = static_cast<uint8_t *>(const_cast<void* >(tempBuffer));
     totalBytesRead_ += bufferDesc.bufLength;
-    if (capturerServerDumpFile_ != nullptr) {
-        fwrite(reinterpret_cast<void *>(bufferDesc.buffer), 1, bufferDesc.bufLength, capturerServerDumpFile_);
-    }
     return bufferDesc;
 }
 
