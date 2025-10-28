@@ -2487,6 +2487,25 @@ void AudioCoreService::UpdateTracker(AudioMode &mode, AudioStreamChangeInfo &str
     }
 }
 
+bool AudioCoreService::IsRingDualToneOnPrimarySpeaker(const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs,
+    const int32_t sessionId)
+{
+    if (descs.size() !=  AUDIO_CONCURRENT_ACTIVE_DEVICES_LIMIT) {
+        return false;
+    }
+    if (AudioPolicyUtils::GetInstance().GetSinkName(*descs.front(), sessionId) != PRIMARY_SPEAKER) {
+        return false;
+    }
+    if (AudioPolicyUtils::GetInstance().GetSinkName(*descs.back(), sessionId) != PRIMARY_SPEAKER) {
+        return false;
+    }
+    CHECK_AND_RETURN_RET_LOG(descs.back() != nullptr, false, "back is nullptr");
+    if (descs.back()->deviceType_ != DEVICE_TYPE_SPEAKER) {
+        return false;
+    }
+    return true;
+}
+
 void AudioCoreService::HandleCommonSourceOpened(std::shared_ptr<AudioPipeInfo> &pipeInfo)
 {
     CHECK_AND_RETURN_LOG(pipeInfo != nullptr && pipeInfo->pipeRole_ == PIPE_ROLE_INPUT &&
@@ -2606,9 +2625,13 @@ void AudioCoreService::CheckAndSleepBeforeRingDualDeviceSet(std::shared_ptr<Audi
     if (streamDesc->streamStatus_ == STREAM_STATUS_NEW && reason.IsSetAudioScene() &&
         streamDesc->newDeviceDescs_.size() > 1 && streamCollector_.IsMediaPlaying() &&
         IsRingerOrAlarmerDualDevicesRange(deviceType) && isRingOrAlarmStream) {
-        vector<std::int32_t> sessionIdList = streamCollector_.GetPlayingMediaSessionIdList();
-        for (const auto &sessionId : sessionIdList) {
-            AudioVolume::GetInstance()->SetStreamVolumeMute(sessionId, true);
+        if (IsRingDualToneOnPrimarySpeaker(streamDesc->newDeviceDescs_, streamDesc->sessionId_)) {
+            vector<std::int32_t> sessionIdList = streamCollector_.GetPlayingMediaSessionIdList();
+            for (const auto &sessionId : sessionIdList) {
+                AudioStreamType streamType = streamCollector_.GetStreamType(sessionId);
+                streamsWhenRingDualOnPrimarySpeaker_.push_back(make_pair(sessionId, streamType));
+                AudioVolume::GetInstance()->SetStreamVolumeMute(sessionId, true);
+            }
         }
         usleep(MEDIA_PAUSE_TO_DOUBLE_RING_DELAY_US);
     }
