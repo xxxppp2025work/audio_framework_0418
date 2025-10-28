@@ -32,8 +32,11 @@ public:
     explicit NapiAudioStreamVolumeChangeCallback(napi_env env);
     virtual ~NapiAudioStreamVolumeChangeCallback();
     void OnStreamVolumeChange(StreamVolumeEvent volumeEvent) override;
+    void RemoveCallbackReference(napi_env env, napi_value args);
+    void RemoveAllCallbackReference();
     void SaveCallbackReference(const std::string &callbackName, napi_value args);
     bool ContainSameJsCallback(napi_value args);
+    bool IsSameCallback(napi_env env, napi_value callback, napi_ref refCallback);
     void CreateStreamVolumeChangeTsfn(napi_env env);
     bool GetVolumeTsfnFlag();
     napi_threadsafe_function GetTsfn();
@@ -50,7 +53,7 @@ private:
     static void SafeJsCallbackStreamVolumeChangeWork(napi_env env, napi_value js_cb, void *context, void *data);
     static void StreamVolumeChangeTsfnFinalize(napi_env env, void *data, void *hint);
 
-    std::shared_ptr<AutoRef> audioStreamVolumeChangeCallback_ = nullptr;
+    std::list<std::shared_ptr<AutoRef>> audioStreamVolumeChangeCallbackList_;
     std::mutex mutex_;
     napi_env env_;
     napi_ref callback_ = nullptr;
