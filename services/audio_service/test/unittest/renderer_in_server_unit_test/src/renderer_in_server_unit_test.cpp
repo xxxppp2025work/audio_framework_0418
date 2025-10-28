@@ -2307,6 +2307,9 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerEnableDualTone_004, TestSize.
     int32_t ret = rendererInServer->EnableDualTone("Speaker");
 
     EXPECT_EQ(SUCCESS, ret);
+
+    ret = rendererInServer->EnableDualTone("Test");
+    EXPECT_EQ(SUCCESS, ret);
 }
 
 /**
