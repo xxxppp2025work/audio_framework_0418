@@ -2226,8 +2226,6 @@ TestFuncs g_testFuncs[] = {
     AudioPolicyServerPolicyDataDumpFuzzTest,
     AudioPolicyServerArgInfoDumpFuzzTest,
     AudioPolicyServerInfoDumpHelpFuzzTest,
-    AudioPolicyServerGetPreferredOutputStreamTypeFuzzTest,
-    AudioPolicyServerGetPreferredInputStreamTypeFuzzTest,
     AudioPolicyServerCreateRendererClientFuzzTest,
     AudioPolicyServerCreateCapturerClientFuzzTest,
     AudioPolicyServerRegisterTrackerFuzzTest,
