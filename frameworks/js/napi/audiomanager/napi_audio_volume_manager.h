@@ -140,7 +140,7 @@ private:
     int32_t cachedClientId_ = -1;
     std::shared_ptr<VolumeKeyEventCallback> volumeKeyEventCallbackNapi_ = nullptr;
     std::shared_ptr<VolumeKeyEventCallback> volumeDegreeCallbackNapi_ = nullptr;
-    std::shared_ptr<StreamVolumeChangeCallback> streamVolumeChangeCallbackNapi_ = nullptr;
+    std::map<int, std::shared_ptr<StreamVolumeChangeCallback>> streamVolumeChangeCallbackNapiMap_;
     std::shared_ptr<SystemVolumeChangeCallback> systemVolumeChangeCallbackNapi_ = nullptr;
     std::shared_ptr<AudioManagerAppVolumeChangeCallback> selfAppVolumeChangeCallbackNapi_ = nullptr;
     std::shared_ptr<AudioManagerAppVolumeChangeCallback> appVolumeChangeCallbackForUidNapi_ = nullptr;
