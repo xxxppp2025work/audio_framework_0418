@@ -356,7 +356,8 @@ int32_t HpaeRendererManager::DeleteProcessClusterInner(uint32_t sessionId, HpaeP
         return ERROR;
     }
     if (sceneTypeToProcessClusterCountMap_.count(sceneType) && sceneTypeToProcessClusterCountMap_[sceneType] == 0) {
-        if (sceneClusterMap_[sceneType] == sceneClusterMap_[HPAE_SCENE_DEFAULT] || IsClusterDisConnected(sceneType)) {
+        if (sceneClusterMap_[sceneType] == SafeGetMap(sceneClusterMap_, HPAE_SCENE_DEFAULT) ||
+            IsClusterDisConnected(sceneType)) {
             sceneClusterMap_.erase(sceneType);
             sceneTypeToProcessClusterCountMap_.erase(sceneType);
             AUDIO_INFO_LOG("sessionId %{public}u, processCluster %{public}d has been erased", sessionId, sceneType);
@@ -364,12 +365,10 @@ int32_t HpaeRendererManager::DeleteProcessClusterInner(uint32_t sessionId, HpaeP
     }
 
     if (sceneTypeToProcessClusterCountMap_.count(HPAE_SCENE_DEFAULT) &&
-        sceneTypeToProcessClusterCountMap_[HPAE_SCENE_DEFAULT] == 0) {
-        if (IsClusterDisConnected(HPAE_SCENE_DEFAULT)) {
-            sceneClusterMap_.erase(HPAE_SCENE_DEFAULT);
-            sceneTypeToProcessClusterCountMap_.erase(HPAE_SCENE_DEFAULT);
-            AUDIO_INFO_LOG("processCluster default has been erased");
-        }
+        sceneTypeToProcessClusterCountMap_[HPAE_SCENE_DEFAULT] == 0 && IsClusterDisConnected(HPAE_SCENE_DEFAULT)) {
+        sceneClusterMap_.erase(HPAE_SCENE_DEFAULT);
+        sceneTypeToProcessClusterCountMap_.erase(HPAE_SCENE_DEFAULT);
+        AUDIO_INFO_LOG("processCluster default has been erased");
     }
     return SUCCESS;
 }
@@ -648,6 +647,12 @@ void HpaeRendererManager::OnDisConnectProcessCluster(HpaeProcessorType sceneType
                         sinkInfo_);
             }
             toBeStoppedSceneTypeToSessionMap_.erase(sceneType);
+            if (sceneTypeToProcessClusterCountMap_.count(sceneType) &&
+                sceneTypeToProcessClusterCountMap_[sceneType] == 0 && IsClusterDisConnected(sceneType)) {
+                sceneClusterMap_.erase(sceneType);
+                sceneTypeToProcessClusterCountMap_.erase(sceneType);
+                AUDIO_INFO_LOG("processCluster %{public}d has been erased", sceneType);
+            }
         }
     };
     SendRequest(request, __func__);

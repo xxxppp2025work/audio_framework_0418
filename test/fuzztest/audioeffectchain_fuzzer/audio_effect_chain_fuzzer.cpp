@@ -53,6 +53,7 @@ static size_t g_pos;
 const size_t THRESHOLD = 10;
 const int32_t NUM_2 = 2;
 const int32_t TEST_HANDLE_SIZE = 10;
+typedef void (TestFuncs*)();
 
 vector<EffectChain> DEFAULT_EFFECT_CHAINS = {{"EFFECTCHAIN_SPK_MUSIC", {}, ""}, {"EFFECTCHAIN_BT_MUSIC", {}, ""}};
 vector<shared_ptr<AudioEffectLibEntry>> DEFAULT_EFFECT_LIBRARY_LIST = {};
