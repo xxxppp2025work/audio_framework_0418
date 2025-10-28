@@ -1353,17 +1353,28 @@ napi_value NapiAudioVolumeManager::RegisterStreamVolumeChangeCallback(napi_env e
 
     NapiDfxUtils::SendVolumeApiInvokeEvent(static_cast<int32_t>(getuid()),
         "on streamVolumeChange", streamUsage);
+    
+    for (auto &item : napiAudioVolumeManager->streamVolumeChangeCallbackNapiMap_) {
+        if(item.second->ContainSameJsCallback(args[PARAM2])) {
+            if(item.first == streamUsage) {
+                AUDIO_INFO_LOG("callback already exists for streamUsage %{public}d", streamUsage);
+                return result;
+            } else {
+                AUDIO_ERR_LOG("callback exists for another streamUsage %{public}d", item.first);
+                NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_INVALID_PARAM,
+                    "Parameter verification failed. Invalid callback.");
+            }
+        }
+    }
 
-    if (napiAudioVolumeManager->streamVolumeChangeCallbackNapi_ == nullptr) {
-        napiAudioVolumeManager->streamVolumeChangeCallbackNapi_ =
+    if (napiAudioVolumeManager->streamVolumeChangeCallbackNapiMap_.find(streamUsage) == 
+        napiAudioVolumeManager->streamVolumeChangeCallbackNapiMap_.end()) {
+        napiAudioVolumeManager->streamVolumeChangeCallbackNapiMap_[streamUsage] =
             std::make_shared<NapiAudioStreamVolumeChangeCallback>(env);
         int32_t ret = napiAudioVolumeManager->audioSystemMngr_->RegisterStreamVolumeChangeCallback(
             napiAudioVolumeManager->cachedClientId_,
             { NapiAudioEnum::GetNativeStreamUsage(streamUsage) },
-            napiAudioVolumeManager->streamVolumeChangeCallbackNapi_);
-        napiAudioVolumeManager->streamVolumeChangeCallbackNapiList_.push_back(
-            std::static_pointer_cast<NapiAudioStreamVolumeChangeCallback>(
-                napiAudioVolumeManager->streamVolumeChangeCallbackNapi_));
+            napiAudioVolumeManager->streamVolumeChangeCallbackNapiMap_[streamUsage]);
         if (ret != SUCCESS) {
             if (ret == ERROR_INVALID_PARAM) {
                 NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_INVALID_PARAM,
@@ -1374,9 +1385,10 @@ napi_value NapiAudioVolumeManager::RegisterStreamVolumeChangeCallback(napi_env e
             }
         }
     }
+
     std::shared_ptr<NapiAudioStreamVolumeChangeCallback> cb =
         std::static_pointer_cast<NapiAudioStreamVolumeChangeCallback>(
-            napiAudioVolumeManager->streamVolumeChangeCallbackNapi_);
+            napiAudioVolumeManager->streamVolumeChangeCallbackNapiMap_[streamUsage]);
     cb->SaveCallbackReference(cbName, args[PARAM2]);
     if (!cb->GetVolumeTsfnFlag()) {
         cb->CreateStreamVolumeChangeTsfn(env);
@@ -1653,36 +1665,35 @@ void NapiAudioVolumeManager::UnregisterSelfAppVolumeChangeCallback(napi_env env,
 void NapiAudioVolumeManager::UnregisterStreamVolumeChangeCallback(napi_env env, napi_value *args,
     size_t argc, NapiAudioVolumeManager *napiAudioVolumeManager)
 {
-    napi_value callback = nullptr;
+    CHECK_AND_RETURN_LOG(napiAudioVolumeManager != nullptr, "napiAudioVolumeManager is nullptr");
+    CHECK_AND_RETURN_LOG(napiAudioVolumeManager->audioSystemMngr_ != nullptr, "audioSystemMngr_ is nullptr");
+    CHECK_AND_RETURN_LOG(!napiAudioVolumeManager->streamVolumeChangeCallbackNapiMap_.empty(),
+        "streamVolumeChangeCallbackNapiMap_ is empty");
+
     if (argc == ARGS_TWO) {
-        callback = args[PARAM1];
-    }
-    if (callback != nullptr) {
-        std::shared_ptr<NapiAudioStreamVolumeChangeCallback> cb = GetStreamVolumeChangeNapiCallback(
-            callback, napiAudioVolumeManager);
-        if (cb == nullptr) {
-            AUDIO_ERR_LOG("NapiAudioSystemVolumeChangeCallback is nullptr");
-            return;
+        napi_value callback = args[PARAM1];
+        for(auto &item : napiAudioVolumeManager->streamVolumeChangeCallbackNapiMap_) {
+            
+            if(item.second->ContainSameJsCallback(callback)) {
+                std::shared_ptr<NapiAudioStreamVolumeChangeCallback> cb =
+                    std::static_pointer_cast<NapiAudioStreamVolumeChangeCallback>(item.second);
+                cb->RemoveCallbackReference(env, callback);
+                if (cb->GetStreamCbListSize() == 0) {
+                    int32_t ret = napiAudioVolumeManager->audioSystemMngr_->UnregisterStreamVolumeChangeCallback(
+                        napiAudioVolumeManager->cachedClientId_, cb);
+                    CHECK_AND_RETURN_LOG(ret == SUCCESS, "UnregisterStreamVolumeChangeCallback failed");
+                    napiAudioVolumeManager->streamVolumeChangeCallbackNapiMap_.erase(item.first);
+                }
+                break;
+            }
         }
-        int32_t ret = napiAudioVolumeManager->audioSystemMngr_->UnregisterStreamVolumeChangeCallback(
-            napiAudioVolumeManager->cachedClientId_, cb);
-        if (ret != SUCCESS) {
-            AUDIO_ERR_LOG("UnregisterStreamVolumeChangeCallback failed");
-            return;
-        }
-        napiAudioVolumeManager->streamVolumeChangeCallbackNapiList_.remove(cb);
-        napiAudioVolumeManager->streamVolumeChangeCallbackNapi_.reset();
-        napiAudioVolumeManager->streamVolumeChangeCallbackNapi_ = nullptr;
     } else {
-        int32_t ret = napiAudioVolumeManager->audioSystemMngr_->UnregisterStreamVolumeChangeCallback(
-            napiAudioVolumeManager->cachedClientId_, nullptr);
-        if (ret != SUCCESS) {
-            AUDIO_ERR_LOG("UnregisterStreamVolumeChangeCallback failed");
-            return;
+        for(auto &item : napiAudioVolumeManager->streamVolumeChangeCallbackNapiMap_) {
+            int32_t ret = napiAudioVolumeManager->audioSystemMngr_->UnregisterStreamVolumeChangeCallback(
+                napiAudioVolumeManager->cachedClientId_, item.second);
+            CHECK_AND_RETURN_LOG(ret == SUCCESS, "UnregisterStreamVolumeChangeCallback failed");
         }
-        napiAudioVolumeManager->streamVolumeChangeCallbackNapiList_.clear();
-        napiAudioVolumeManager->streamVolumeChangeCallbackNapi_.reset();
-        napiAudioVolumeManager->streamVolumeChangeCallbackNapi_ = nullptr;
+        napiAudioVolumeManager->streamVolumeChangeCallbackNapiMap_.clear();
     }
 }
 
