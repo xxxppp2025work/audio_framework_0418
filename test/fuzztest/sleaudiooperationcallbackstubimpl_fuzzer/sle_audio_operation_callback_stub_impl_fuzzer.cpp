@@ -125,7 +125,8 @@ void StartPlayingFuzzTest()
     std::string device = "test_device";
     uint32_t streamType = g_fuzzUtils.GetData<uint32_t>();
     int32_t ret = g_fuzzUtils.GetData<int32_t>();
-    operationCallbackStub->StartPlaying(device, streamType, ret);
+    int32_t time = g_fuzzUtils.GetData<int32_t>();
+    operationCallbackStub->StartPlaying(device, streamType, time, ret);
 }
 
 void StopPlayingFuzzTest()
