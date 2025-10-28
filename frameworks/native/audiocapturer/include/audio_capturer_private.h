@@ -160,7 +160,6 @@ private:
     uint32_t GetOverflowCountInner() const;
     CapturerState GetStatusInner() const;
     std::shared_ptr<IAudioStream> GetInnerStream() const;
-    IAudioStream::StreamClass GetPreferredStreamClass(AudioStreamParams audioStreamParams);
     IAudioStream::StreamClass SetCaptureInfo(AudioStreamParams &audioStreamParams);
     std::shared_ptr<AudioStreamDescriptor> GenerateStreamDesc(
         const IAudioStream::SwitchInfo &switchInfo, const RestoreInfo &restoreInfo);
