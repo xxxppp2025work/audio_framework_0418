@@ -191,7 +191,6 @@ private:
     mutable std::mutex signalDetectAgentMutex_;
     FILE *dumpFile_ = nullptr;
     AudioCaptureMode audioCaptureMode_ = CAPTURE_MODE_NORMAL;
-    bool isFastVoipSupported_ = false;
     std::mutex setCapturerCbMutex_;
     mutable std::shared_mutex capturerMutex_;
     std::mutex capturerPolicyServiceDiedCbMutex_;
