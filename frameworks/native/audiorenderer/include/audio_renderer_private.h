@@ -274,7 +274,6 @@ private:
     mutable std::shared_mutex streamMutex_;
     mutable AudioRenderMode audioRenderMode_ = RENDER_MODE_NORMAL;
     int32_t callbackLoopTid_ = -1;
-    bool isDirectVoipSupported_ = false;
     bool isEnableVoiceModemCommunicationStartStream_ = false;
     RendererState state_ = RENDERER_INVALID;
 
