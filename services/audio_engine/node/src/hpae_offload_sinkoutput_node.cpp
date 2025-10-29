@@ -39,7 +39,6 @@ namespace {
     constexpr uint32_t TIME_US_PER_MS = 1000;
     constexpr uint32_t TIME_MS_PER_SEC = 1000;
     constexpr uint32_t ERR_RETRY_COUNT = 20;
-    constexpr uint32_t FRAME_TIME_IN_MS = 20;
     constexpr int32_t OFFLOAD_FULL = -1;
     constexpr int32_t OFFLOAD_WRITE_FAILED = -2;
     constexpr uint32_t OFFLOAD_HDI_CACHE_BACKGROUND_IN_MS = 7000;
@@ -67,7 +66,7 @@ HpaeOffloadSinkOutputNode::HpaeOffloadSinkOutputNode(HpaeNodeInfo &nodeInfo)
 #ifdef ENABLE_HIDUMP_DFX
     SetNodeName("hpaeOffloadSinkOutputNode");
     if (auto callback = GetNodeStatusCallback().lock()) {
-        callback->OnNotifyDfxNodeInfo(true, 0, GetNodeInfo());
+        callback->OnNotifyDfxNodeAdmin(true, GetNodeInfo());
     }
 #endif
 }
@@ -77,6 +76,9 @@ HpaeOffloadSinkOutputNode::~HpaeOffloadSinkOutputNode()
 #ifdef ENABLE_HIDUMP_DFX
     AUDIO_INFO_LOG("NodeId: %{public}u NodeName: %{public}s destructed.",
         GetNodeId(), GetNodeName().c_str());
+    if (auto callback = GetNodeStatusCallback().lock()) {
+        callback->OnNotifyDfxNodeAdmin(false, GetNodeInfo());
+    }
 #endif
 }
 
@@ -84,7 +86,7 @@ bool HpaeOffloadSinkOutputNode::CheckIfSuspend()
 {
     if (!GetPreOutNum()) {
         suspendCount_++;
-        usleep(TIME_US_PER_MS * FRAME_TIME_IN_MS);
+        usleep(TIME_US_PER_MS * FRAME_LEN_20MS);
         if (suspendCount_ > timeoutThdFrames_) {
             RenderSinkStop();
         }
@@ -148,7 +150,7 @@ void HpaeOffloadSinkOutputNode::Connect(const std::shared_ptr<OutputNode<HpaePcm
     inputStream_.Connect(preNode->GetSharedInstance(), preNode->GetOutputPort());
 #ifdef ENABLE_HIDUMP_DFX
     if (auto callback = GetNodeStatusCallback().lock()) {
-        callback->OnNotifyDfxNodeInfo(true, GetNodeId(), preNode->GetSharedInstance()->GetNodeInfo());
+        callback->OnNotifyDfxNodeInfo(true, GetNodeId(), preNode->GetSharedInstance()->GetNodeId());
     }
 #endif
 }
@@ -159,7 +161,7 @@ void HpaeOffloadSinkOutputNode::DisConnect(const std::shared_ptr<OutputNode<Hpae
 #ifdef ENABLE_HIDUMP_DFX
     if (auto callback = GetNodeStatusCallback().lock()) {
         auto preNodeReal = preNode->GetSharedInstance();
-        callback->OnNotifyDfxNodeInfo(false, preNodeReal->GetNodeId(), preNodeReal->GetNodeInfo());
+        callback->OnNotifyDfxNodeInfo(false, GetNodeId(), preNodeReal->GetNodeId());
     }
 #endif
 }
@@ -620,7 +622,7 @@ void HpaeOffloadSinkOutputNode::OffloadNeedSleep(int32_t retType)
         return;
     }
     if (retType != SUCCESS) {
-        usleep(std::min(retryCount_, FRAME_TIME_IN_MS) * TIME_US_PER_MS);
+        usleep(std::min(retryCount_, FRAME_LEN_20MS) * TIME_US_PER_MS);
         if (retryCount_ < ERR_RETRY_COUNT) {
             retryCount_++;
         }

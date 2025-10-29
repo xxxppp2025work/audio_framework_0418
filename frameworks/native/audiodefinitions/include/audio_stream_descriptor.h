@@ -150,6 +150,14 @@ public:
             (audioFlag_ == AUDIO_OUTPUT_FLAG_MULTICHANNEL);
     }
 
+    bool IsMediaScene() const
+    {
+        return (rendererInfo_.streamUsage == STREAM_USAGE_MUSIC) ||
+            (rendererInfo_.streamUsage == STREAM_USAGE_MOVIE) ||
+            (rendererInfo_.streamUsage == STREAM_USAGE_GAME) ||
+            (rendererInfo_.streamUsage == STREAM_USAGE_AUDIOBOOK);
+    }
+
     // Route funcs above
     uint32_t GetRoute() const
     {
@@ -202,9 +210,19 @@ public:
         return (oldRouteFlag_ & AUDIO_OUTPUT_FLAG_LOWPOWER);
     }
 
+    bool IsRenderStreamNeedRecreate() const
+    {
+        return ((routeFlag_ & AUDIO_OUTPUT_FLAG_DIRECT) || (routeFlag_ & AUDIO_OUTPUT_FLAG_FAST));
+    }
+
     bool IsSelectFlagOffload() const
     {
         return (audioFlag_ & AUDIO_OUTPUT_FLAG_LOWPOWER);
+    }
+
+    bool IsSelectFlagHd() const
+    {
+        return (audioFlag_ & AUDIO_OUTPUT_FLAG_HD);
     }
 
     void SetOriginalFlagForcedNormal()

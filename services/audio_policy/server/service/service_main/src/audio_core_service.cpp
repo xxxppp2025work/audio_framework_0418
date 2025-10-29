@@ -34,10 +34,12 @@ namespace AudioStandard {
 namespace {
 const size_t SELECT_DEVICE_HISTORY_LIMIT = 10;
 const uint32_t FIRST_SESSIONID = 100000;
-static const char* CHECK_FAST_BLOCK_PREFIX = "Is_Fast_Blocked_For_AppName#";
+static const char *CHECK_FAST_BLOCK_PREFIX = "Is_Fast_Blocked_For_AppName#";
+static const std::string CHECK_VIDEO_COMM_SELECTION = "audio_video_comm_fast_blocklist";
 static const int32_t BLUETOOTH_FETCH_RESULT_DEFAULT = 0;
 static const int32_t BLUETOOTH_FETCH_RESULT_CONTINUE = 1;
 static const int32_t BLUETOOTH_FETCH_RESULT_ERROR = 2;
+static const int32_t REFETCH_DEVICE = 4;
 static constexpr int32_t MAX_TRY = 100;
 static constexpr int32_t DELAY_MS = 100;
 }
@@ -194,7 +196,8 @@ int32_t AudioCoreService::CreateRendererClient(
     UpdateStreamDevicesForCreate(streamDesc, "CreateRendererClient");
     // Modem stream need special process, because there are no real hdi output or input in fwk.
     // Input also need to be handled because capturer won't be created, only has renderer.
-    if (streamDesc->rendererInfo_.streamUsage == STREAM_USAGE_VOICE_MODEM_COMMUNICATION) {
+    if (streamDesc->rendererInfo_.streamUsage == STREAM_USAGE_VOICE_MODEM_COMMUNICATION &&
+        !streamDesc->rendererInfo_.toneFlag) {
         AUDIO_INFO_LOG("Modem communication renderer create, sessionId %{public}u", sessionId);
         audioFlag = AUDIO_FLAG_NORMAL;
         AddSessionId(sessionId);
@@ -213,9 +216,6 @@ int32_t AudioCoreService::CreateRendererClient(
     int32_t bluetoothFetchResult = BluetoothDeviceFetchOutputHandle(streamDesc,
         AudioStreamDeviceChangeReason::UNKNOWN, encryptMacAddr);
     CHECK_AND_RETURN_RET(bluetoothFetchResult == BLUETOOTH_FETCH_RESULT_DEFAULT, ERR_OPERATION_FAILED);
-
-    UpdatePlaybackStreamFlag(streamDesc, true);
-    AUDIO_INFO_LOG("Target audioFlag 0x%{public}x for stream %{public}d", streamDesc->audioFlag_, sessionId);
 
     // Fetch pipe
     audioActiveDevice_.UpdateStreamDeviceMap("CreateRendererClient");
@@ -378,8 +378,9 @@ bool AudioCoreService::IsForcedNormal(std::shared_ptr<AudioStreamDescriptor> &st
         streamDesc->audioFlag_ = AUDIO_OUTPUT_FLAG_NORMAL;
         return true;
     }
+
     if (rendererInfo.streamUsage == STREAM_USAGE_VIDEO_COMMUNICATION &&
-        rendererInfo.samplingRate != SAMPLE_RATE_48000) {
+        InVideoCommFastBlockList(streamDesc->bundleName_)) {
         streamDesc->audioFlag_ = AUDIO_OUTPUT_FLAG_NORMAL;
         return true;
     }
@@ -389,15 +390,15 @@ bool AudioCoreService::IsForcedNormal(std::shared_ptr<AudioStreamDescriptor> &st
 void AudioCoreService::UpdatePlaybackStreamFlag(std::shared_ptr<AudioStreamDescriptor> &streamDesc, bool isCreateProcess)
 {
     CHECK_AND_RETURN_LOG(streamDesc, "Input param error");
-
+    SelectA2dpType(streamDesc, isCreateProcess);
     if (isCreateProcess && streamDesc->rendererInfo_.forceToNormal) {
-        AUDIO_INFO_LOG("client force create normal");
+        AUDIO_INFO_LOG("force create normal");
         streamDesc->audioFlag_ = AUDIO_OUTPUT_FLAG_NORMAL;
         return;
     }
 
     // fast/normal has done in audioRendererPrivate
-    CHECK_AND_RETURN_LOG(IsForcedNormal(streamDesc) == false, "Forced normal cases");
+    CHECK_AND_RETURN_LOG(IsForcedNormal(streamDesc) == false, "Forced normal");
 
     if (streamDesc->newDeviceDescs_.back()->deviceType_ == DEVICE_TYPE_REMOTE_CAST ||
         streamDesc->newDeviceDescs_.back()->networkId_ != LOCAL_NETWORK_ID) {
@@ -521,9 +522,6 @@ void AudioCoreService::CheckAndSetCurrentOutputDevice(std::shared_ptr<AudioDevic
     CHECK_AND_RETURN_LOG(!IsSameDevice(desc, audioActiveDevice_.GetCurrentOutputDevice()), "same device");
     audioActiveDevice_.SetCurrentOutputDevice(*(desc));
     std::string sinkName = AudioPolicyUtils::GetInstance().GetSinkName(desc, sessionId);
-    if (audioDeviceManager_.IsDeviceConnected(desc)) {
-        audioVolumeManager_.SetVolumeForSwitchDevice(*(desc), sinkName);
-    }
     OnPreferredOutputDeviceUpdated(audioActiveDevice_.GetCurrentOutputDevice(),
         AudioStreamDeviceChangeReason::STREAM_PRIORITY_CHANGED);
 }
@@ -560,14 +558,8 @@ int32_t AudioCoreService::StartClient(uint32_t sessionId)
     if (audioDeviceManager_.IsSessionSetDefaultDevice(sessionId)) {
         audioDeviceManager_.UpdateDefaultOutputDeviceWhenStarting(sessionId);
         std::vector<std::shared_ptr<AudioStreamDescriptor>> outputDescs = pipeManager_->GetAllOutputStreamDescs();
-        for (auto &desc : outputDescs) {
-            CHECK_AND_CONTINUE_LOG(desc != nullptr, "desc is null");
-            desc->newDeviceDescs_ = audioRouterCenter_.FetchOutputDevices(desc->rendererInfo_.streamUsage,
-                GetRealUid(desc), "StartClient", RouterType::ROUTER_TYPE_NONE,
-                streamDesc->rendererInfo_.privacyType);
-        }
+        FetchOutputDevicesForDescs(streamDesc, outputDescs);
     }
-
     CHECK_AND_RETURN_RET_LOG(!streamDesc->newDeviceDescs_.empty(), ERR_INVALID_PARAM, "newDeviceDescs_ is empty");
 
     // Update a2dp offload flag for update active route, if a2dp offload flag is not true, audioserver
@@ -577,8 +569,10 @@ int32_t AudioCoreService::StartClient(uint32_t sessionId)
     CHECK_AND_RETURN_RET_LOG(deviceDesc, ERR_NULL_POINTER, "deviceDesc is nullptr");
     if (streamDesc->audioMode_ == AUDIO_MODE_PLAYBACK) {
         int32_t outputRet = ActivateOutputDevice(streamDesc);
+        CHECK_AND_RETURN_RET_LOG(outputRet != REFETCH_DEVICE, SUCCESS, "Activate output device failed, refetch device");
         CHECK_AND_RETURN_RET_LOG(outputRet == SUCCESS, outputRet, "Activate output device failed");
         CheckAndSetCurrentOutputDevice(deviceDesc, streamDesc->sessionId_);
+        audioVolumeManager_.SetVolumeForSwitchDevice(deviceDesc);
         std::vector<std::pair<DeviceType, DeviceFlag>> activeDevices;
         if (policyConfigMananger_.GetUpdateRouteSupport()) {
             UpdateOutputRoute(streamDesc);
@@ -591,6 +585,7 @@ int32_t AudioCoreService::StartClient(uint32_t sessionId)
         audioUsrSelectManager_.UpdateRecordDeviceInfo(UpdateType::START_CLIENT, info);
         FetchInputDeviceAndRoute("StartClient");
         int32_t inputRet = ActivateInputDevice(streamDesc);
+        CHECK_AND_RETURN_RET_LOG(inputRet != REFETCH_DEVICE, SUCCESS, "Activate input device failed, refetch device");
         CHECK_AND_RETURN_RET_LOG(inputRet == SUCCESS, inputRet, "Activate input device failed");
         CheckAndSetCurrentInputDevice(deviceDesc);
         audioActiveDevice_.UpdateActiveDeviceRoute(
@@ -1415,10 +1410,14 @@ int32_t AudioCoreService::FetchOutputDeviceAndRoute(std::string caller, const Au
     }
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> modemDescs;
     CheckModemScene(modemDescs, reason);
+    CheckRingAndVoipScene(reason);
 
+    AudioCoreServiceUtils::SortOutputStreamDescsForUsage(outputStreamDescs);
     for (auto &streamDesc : outputStreamDescs) {
         UpdateStreamDevicesForStart(streamDesc, caller + "FetchOutputDeviceAndRoute");
     }
+
+    UpdateActiveDeviceAndVolumeBeforeMoveSession(outputStreamDescs, reason);
 
     audioActiveDevice_.UpdateStreamDeviceMap("FetchOutputDeviceAndRoute");
     int32_t ret = FetchRendererPipesAndExecute(outputStreamDescs, reason);
@@ -1621,6 +1620,11 @@ void AudioCoreService::ReleaseCaptureInjector(uint32_t streamId)
     audioInjectorPolicy_.ReleaseCaptureInjector(streamId);
 }
 
+void AudioCoreService::RebuildCaptureInjector(uint32_t streamId)
+{
+    audioInjectorPolicy_.RebuildCaptureInjector(streamId);
+}
+
 int32_t AudioCoreService::A2dpOffloadGetRenderPosition(uint32_t &delayValue, uint64_t &sendDataSize,
                                                        uint32_t &timeStamp)
 {
@@ -1643,6 +1647,47 @@ int32_t AudioCoreService::A2dpOffloadGetRenderPosition(uint32_t &delayValue, uin
 #else
     return SUCCESS;
 #endif
+}
+
+void AudioCoreService::RestoreDistributedDeviceInfo()
+{
+    AUDIO_INFO_LOG("try to restore distributed device");
+    CHECK_AND_RETURN_LOG(deviceStatusListener_ != nullptr, "deviceStatusListener_ is nullptr");
+
+    std::vector<std::string> deviceInfos;
+    Media::MediaMonitor::MediaMonitorManager::GetInstance().GetDistributedDeviceInfo(deviceInfos);
+    CHECK_AND_RETURN_LOG(!deviceInfos.empty(), "no distributed device info");
+
+    for (const auto &deviceInfo : deviceInfos) {
+        deviceStatusListener_->SendDistributeInfo(deviceInfo);
+    }
+}
+
+bool AudioCoreService::IsDistributeServiceOnline()
+{
+    CHECK_AND_RETURN_RET_LOG(deviceStatusListener_ != nullptr, false, "deviceStatusListener_ is null");
+    return deviceStatusListener_->IsDistributeServiceOnline();
+}
+
+bool AudioCoreService::InVideoCommFastBlockList(const std::string& bundleName)
+{
+    CHECK_AND_RETURN_RET_LOG(queryBundleNameListCallback_ != nullptr, false, "queryBundleNameListCallback_ is null");
+    bool isBundleNameExist = false;
+    queryBundleNameListCallback_->OnQueryBundleNameIsInList(bundleName, CHECK_VIDEO_COMM_SELECTION,
+        isBundleNameExist);
+    return isBundleNameExist;
+}
+int32_t AudioCoreService::SetQueryBundleNameListCallback(const sptr<IRemoteObject> &object)
+{
+    queryBundleNameListCallback_ = iface_cast<IStandardAudioPolicyManagerListener>(object);
+    CHECK_AND_RETURN_RET_LOG(queryBundleNameListCallback_ != nullptr, ERR_CALLBACK_NOT_REGISTERED,
+        "Query bundle name list callback is null");
+    return SUCCESS;
+}
+
+void AudioCoreService::OnCheckActiveMusicTime(const std::string &reason)
+{
+    AudioVolumeManager::GetInstance().OnCheckActiveMusicTime(reason);
 }
 } // namespace AudioStandard
 } // namespace OHOS

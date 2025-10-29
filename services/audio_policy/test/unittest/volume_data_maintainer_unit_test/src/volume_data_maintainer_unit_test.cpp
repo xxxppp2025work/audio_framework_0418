@@ -99,6 +99,49 @@ HWTEST(VolumeDataMaintainerUnitTest, VolumeDataMaintainerUnitTest_010, TestSize.
 
 /**
 * @tc.name  : Test VolumeDataMaintainer.
+* @tc.number: VolumeDataMaintainerDegreeUnitTest_001.
+* @tc.desc  : Test VolumeDataMaintainer API.
+*/
+HWTEST(VolumeDataMaintainerUnitTest, VolumeDataMaintainerDegreeUnitTest_001, TestSize.Level1)
+{
+    std::shared_ptr<VolumeDataMaintainer> volumeDataMaintainer = std::make_shared<VolumeDataMaintainer>();
+    ASSERT_NE(nullptr, volumeDataMaintainer);
+    std::shared_ptr<AudioDeviceDescriptor> device;
+    int32_t volumeDegree = 1;
+    AudioStreamType streamType = STREAM_ALL;
+    volumeDataMaintainer->SaveVolumeDegreeToMap(device, streamType, volumeDegree);
+    EXPECT_EQ(volumeDataMaintainer->volumeDegreeMap_.size(), 0);
+
+    int32_t retVolumeDegree = volumeDataMaintainer->LoadVolumeDegreeFromMap(device, STREAM_ALL);
+    EXPECT_NE(retVolumeDegree, volumeDegree);
+
+    EXPECT_NE(volumeDataMaintainer->LoadVolumeDegreeFromDb(device, STREAM_MUSIC), 0);
+
+    device = std::make_shared<AudioDeviceDescriptor>();
+    ASSERT_NE(nullptr, device);
+    device->deviceType_ = DEVICE_TYPE_SPEAKER;
+
+    volumeDataMaintainer->SaveVolumeDegreeToMap(device, streamType, volumeDegree);
+    EXPECT_GT(volumeDataMaintainer->volumeDegreeMap_.size(), 0);
+
+    retVolumeDegree = volumeDataMaintainer->LoadVolumeDegreeFromMap(device, streamType);
+    EXPECT_EQ(retVolumeDegree, volumeDegree);
+
+    device->networkId_ = "111";
+    EXPECT_EQ(volumeDataMaintainer->SaveVolumeDegreeToDb(device, STREAM_MUSIC, volumeDegree), SUCCESS);
+
+    device->volumeBehavior_.isReady = true;
+    EXPECT_EQ(volumeDataMaintainer->SaveVolumeDegreeToDb(device, STREAM_MUSIC, volumeDegree), SUCCESS);
+
+    device->volumeBehavior_.databaseVolumeName = "Test";
+    EXPECT_EQ(volumeDataMaintainer->SaveVolumeDegreeToDb(device, STREAM_MUSIC, volumeDegree), SUCCESS);
+
+    device->deviceType_ = DEVICE_TYPE_NONE;
+    EXPECT_NE(volumeDataMaintainer->LoadVolumeDegreeFromDb(device, STREAM_MUSIC), 0);
+}
+
+/**
+* @tc.name  : Test VolumeDataMaintainer.
 * @tc.number: VolumeDataMaintainerUnitTest_011.
 * @tc.desc  : Test VolumeDataMaintainer API.
 */
@@ -657,6 +700,9 @@ HWTEST(VolumeDataMaintainerUnitTest, GetVolumeKey, TestSize.Level4)
 
     desc->volumeBehavior_.databaseVolumeName = "";
     EXPECT_NE(vd->GetVolumeKey(desc, STREAM_MUSIC), "");
+    VolumeUtils::SetPCVolumeEnable(true);
+    EXPECT_NE(vd->GetVolumeKey(desc, STREAM_RING), "");
+    EXPECT_NE(vd->GetVolumeKey(desc, STREAM_MUSIC), "");
 }
 
 /**
@@ -678,6 +724,10 @@ HWTEST(VolumeDataMaintainerUnitTest, GetMuteKey, TestSize.Level4)
     EXPECT_NE(vd->GetMuteKey(desc, STREAM_MUSIC), "");
 
     desc->volumeBehavior_.databaseVolumeName = "";
+    EXPECT_NE(vd->GetMuteKey(desc, STREAM_MUSIC), "");
+
+    VolumeUtils::SetPCVolumeEnable(true);
+    EXPECT_NE(vd->GetMuteKey(desc, STREAM_RING), "");
     EXPECT_NE(vd->GetMuteKey(desc, STREAM_MUSIC), "");
 }
 
@@ -745,21 +795,35 @@ HWTEST(VolumeDataMaintainerUnitTest, LoadDeviceMuteMapFromDb, TestSize.Level4)
 {
     std::shared_ptr<VolumeDataMaintainer> vd = std::make_shared<VolumeDataMaintainer>();
     std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>();
-
     desc->deviceType_ = DEVICE_TYPE_SPEAKER;
     vd->LoadDeviceMuteMapFromDb(desc);
-    EXPECT_EQ(vd->volumeList_.size(), 0);
-    desc->networkId_ = "111";
+    desc->deviceType_ = DEVICE_TYPE_REMOTE_CAST;
+    vd->LoadDeviceMuteMapFromDb(desc);
+    desc->volumeBehavior_.isReady = true;
+    vd->LoadDeviceMuteMapFromDb(desc);
+    desc->volumeBehavior_.databaseVolumeName = "Test";
+    vd->LoadDeviceMuteMapFromDb(desc);
+    desc->volumeBehavior_.isReady = false;
     vd->LoadDeviceMuteMapFromDb(desc);
     EXPECT_EQ(vd->volumeList_.size(), 0);
+}
 
-    EXPECT_EQ(vd->GetMuteStatusInternal(desc, STREAM_MUSIC), ERROR);
-    EXPECT_EQ(vd->SaveMuteToDb(desc, STREAM_MUSIC, true), SUCCESS);
-    EXPECT_EQ(vd->LoadVolumeFromDb(desc, STREAM_MUSIC), 0);
-    desc->deviceType_ = DEVICE_TYPE_INVALID;
-    EXPECT_EQ(vd->GetMuteStatusInternal(desc, STREAM_MUSIC), ERROR);
+/**
+ * @tc.name  : Test VolumeDataMaintainer.
+ * @tc.number: SaveMuteToDb.
+ * @tc.desc  : Test GetMuteKeyForDatabaseVolumeName API.
+ */
+HWTEST(VolumeDataMaintainerUnitTest, SaveMuteToDb, TestSize.Level4)
+{
+    std::shared_ptr<VolumeDataMaintainer> vd = std::make_shared<VolumeDataMaintainer>();
+    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>();
     EXPECT_EQ(vd->SaveMuteToDb(desc, STREAM_MUSIC, true), ERROR);
-    EXPECT_EQ(vd->LoadVolumeFromDb(desc, STREAM_MUSIC), 0);
+    desc->deviceType_ = DEVICE_TYPE_REMOTE_CAST;
+    EXPECT_EQ(vd->SaveMuteToDb(desc, STREAM_MUSIC, true), SUCCESS);
+    desc->volumeBehavior_.isReady = true;
+    EXPECT_EQ(vd->SaveMuteToDb(desc, STREAM_MUSIC, true), SUCCESS);
+    desc->volumeBehavior_.databaseVolumeName = "Test";
+    EXPECT_EQ(vd->SaveMuteToDb(desc, STREAM_MUSIC, true), SUCCESS);
 }
 
 } // AudioStandardnamespace

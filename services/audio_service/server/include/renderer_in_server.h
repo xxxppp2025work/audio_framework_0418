@@ -98,6 +98,7 @@ public:
         uint64_t &cacheTimeDsp, uint64_t &cacheTimePa);
     int32_t UpdateSpatializationState(bool spatializationEnabled, bool headTrackingEnabled);
     void CheckAndWriterRenderStreamStandbySysEvent(bool standbyEnable);
+    void OnCheckActiveMusicTime(const std::string &reason);
 
     int32_t GetStandbyStatus(bool &isStandby, int64_t &enterStandbyTime);
 
@@ -155,6 +156,7 @@ public:
     int32_t InitSoftLink(int32_t innerCapId);
     int32_t DestroySoftLink(int32_t innerCapId);
     int32_t InitSoftLinkVolume(std::shared_ptr<HPAE::IHpaeSoftLink> softLinkPtr);
+    void RemoveIdForInjector();
     int32_t SetTarget(RenderTarget target, int32_t &ret);
 public:
     const AudioProcessConfig processConfig_;
@@ -204,6 +206,10 @@ private:
     void RemoveStreamInfo();
     void OnWriteDataFinish();
     void PauseInner();
+    void InitDupBufferInner(int32_t innerCapId);
+    void ClearInnerCapBufferForInject();
+    // only for a2dp offload
+    void WaitForDataConnection();
 private:
     std::mutex statusLock_;
     std::condition_variable statusCv_;
@@ -302,6 +308,10 @@ private:
 
     uint32_t audioCheckFreq_ = 0;
     std::atomic<uint32_t> checkCount_ = 0;
+
+    bool isDataLinkConnected_ = true;
+    std::mutex dataConnectionMutex_;
+    std::condition_variable dataConnectionCV_;
 };
 } // namespace AudioStandard
 } // namespace OHOS

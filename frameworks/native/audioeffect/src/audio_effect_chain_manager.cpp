@@ -350,7 +350,7 @@ int32_t AudioEffectChainManager::SetAudioEffectChainDynamic(std::string &sceneTy
             "null AudioEffectLibEntry");
         int32_t ret = effectToLibraryEntryMap_[effect]->audioEffectLibHandle->createEffect(descriptor, &handle);
         CHECK_AND_CONTINUE_LOG(ret == 0, "EffectToLibraryEntryMap[%{public}s] createEffect fail", effect.c_str());
-
+        CHECK_AND_CONTINUE_LOG(handle != nullptr, "handle is null");
         AUDIO_INFO_LOG("createEffect, EffectToLibraryEntryMap [%{public}s], effectChainKey [%{public}s]",
             effect.c_str(), effectChainKey.c_str());
         AudioEffectScene currSceneType;
@@ -1753,7 +1753,7 @@ bool AudioEffectChainManager::ExistAudioEffectChainInner(const std::string &scen
     }
     initializedLogFlag_ = true;
     CHECK_AND_RETURN_RET(sceneType != "", false);
-    CHECK_AND_RETURN_RET_LOG(GetDeviceTypeName() != "", false, "null deviceType");
+    CHECK_AND_RETURN_RET(GetDeviceTypeName() != "", false);
 
     if ((deviceType_ == DEVICE_TYPE_SPEAKER) && (spkOffloadEnabled_)) {
         return false;
@@ -1920,8 +1920,9 @@ ProcessClusterOperation AudioEffectChainManager::CheckProcessClusterInstances(co
         if (sceneTypeToEffectChainMap_[sceneTypeAndDeviceKey] == nullptr) {
             AUDIO_WARNING_LOG("scene type %{public}s has null process cluster", sceneTypeAndDeviceKey.c_str());
         } else {
-            AUDIO_INFO_LOG("process cluster already exist, current count: %{public}d, default count: %{public}d",
-                sceneTypeToEffectChainCountMap_[sceneTypeAndDeviceKey], defaultEffectChainCount_);
+            AUDIO_INFO_LOG("processCluster %{public}s already exist, "
+                "current count is %{public}d, default count is %{public}d",
+                sceneType.c_str(), sceneTypeToEffectChainCountMap_[sceneTypeAndDeviceKey], defaultEffectChainCount_);
             if (isDefaultEffectChainExisted_ && sceneTypeToEffectChainMap_[sceneTypeAndDeviceKey] ==
                 sceneTypeToEffectChainMap_[defaultSceneTypeAndDeviceKey]) {
                 return USE_DEFAULT_PROCESSCLUSTER;
@@ -1963,8 +1964,10 @@ int32_t AudioEffectChainManager::QueryEffectChannelInfoInner(const std::string &
     channels = DEFAULT_NUM_CHANNEL;
     channelLayout = DEFAULT_NUM_CHANNELLAYOUT;
     std::string sceneTypeAndDeviceKey = sceneType + "_&_" + GetDeviceTypeName();
-    CHECK_AND_RETURN_RET_LOG(sceneTypeToEffectChainMap_.count(sceneTypeAndDeviceKey) > 0 &&
-        sceneTypeToEffectChainMap_[sceneTypeAndDeviceKey] != nullptr, ERROR, "null audioEffectChain");
+    if (sceneTypeToEffectChainMap_.count(sceneTypeAndDeviceKey) == 0 ||
+        sceneTypeToEffectChainMap_[sceneTypeAndDeviceKey] == nullptr) {
+        return ERROR;
+    }
     auto audioEffectChain = sceneTypeToEffectChainMap_[sceneTypeAndDeviceKey];
     audioEffectChain->GetInputChannelInfo(channels, channelLayout);
     return SUCCESS;
@@ -2038,6 +2041,7 @@ bool AudioEffectChainManager::ExistAudioEffectChainArm(const std::string sceneTy
         return false;
     }
     const std::unordered_map<AudioEffectMode, std::string> &audioSupportedSceneModes = GetAudioSupportedSceneModes();
+    CHECK_AND_RETURN_RET_LOG(audioSupportedSceneModes.count(effectMode), false, "invalid effectMode");
     std::string sceneMode = audioSupportedSceneModes.find(effectMode)->second;
     std::string effectChainKey = sceneType + "_&_" + sceneMode + "_&_" + GetDeviceTypeName();
     if (!sceneTypeAndModeToEffectChainNameMap_.count(effectChainKey)) {

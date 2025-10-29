@@ -143,6 +143,12 @@ void CoreServiceHandler::ReleaseCaptureInjector(uint32_t sessionId)
     iCoreServiceProvider_->ReleaseCaptureInjector(sessionId);
 }
 
+void CoreServiceHandler::RebuildCaptureInjector(uint32_t sessionId)
+{
+    CHECK_AND_RETURN_LOG(iCoreServiceProvider_ != nullptr, "iCoreServiceProvider_ is nullptr!");
+    iCoreServiceProvider_->RebuildCaptureInjector(sessionId);
+}
+
 int32_t CoreServiceHandler::A2dpOffloadGetRenderPosition(uint32_t &delayValue, uint64_t &sendDataSize,
                                                          uint32_t &timeStamp)
 {
@@ -150,6 +156,12 @@ int32_t CoreServiceHandler::A2dpOffloadGetRenderPosition(uint32_t &delayValue, u
     int32_t ret = ERROR;
     iCoreServiceProvider_->A2dpOffloadGetRenderPosition(delayValue, sendDataSize, timeStamp, ret);
     return ret;
+}
+
+void CoreServiceHandler::OnCheckActiveMusicTime(const std::string &reason)
+{
+    CHECK_AND_RETURN_LOG(iCoreServiceProvider_ != nullptr, "iCoreServiceProvider_ is nullptr!");
+    iCoreServiceProvider_->OnCheckActiveMusicTime(reason);
 }
 } // namespace AudioStandard
 } // namespace OHOS

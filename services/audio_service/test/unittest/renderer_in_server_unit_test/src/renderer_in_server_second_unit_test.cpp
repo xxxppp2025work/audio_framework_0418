@@ -835,6 +835,38 @@ HWTEST_F(RendererInServerExtUnitTest, RendererInServerRestoreSession_001, TestSi
 }
 
 /**
+ * @tc.name  : Test RendererInServer API
+ * @tc.type  : FUNC
+ * @tc.number: RemoveIdForInjector_001
+ * @tc.desc  : Test RemoveIdForInjector interface.
+ */
+HWTEST_F(RendererInServerExtUnitTest, RemoveIdForInjector_001, TestSize.Level1)
+{
+    AudioProcessConfig processConfig;
+    processConfig.rendererInfo.streamUsage = StreamUsage::STREAM_USAGE_ULTRASONIC;
+    auto server = std::make_shared<RendererInServer>(processConfig, stateListener);
+    EXPECT_NE(nullptr, server);
+    server->lastTarget_ = INJECT_TO_VOICE_COMMUNICATION_CAPTURE;
+    server->RemoveIdForInjector();
+}
+
+/**
+ * @tc.name  : Test RendererInServer API
+ * @tc.type  : FUNC
+ * @tc.number: RemoveIdForInjector_002
+ * @tc.desc  : Test RemoveIdForInjector interface.
+ */
+HWTEST_F(RendererInServerExtUnitTest, RemoveIdForInjector_002, TestSize.Level1)
+{
+    AudioProcessConfig processConfig;
+    processConfig.rendererInfo.streamUsage = StreamUsage::STREAM_USAGE_ULTRASONIC;
+    auto server = std::make_shared<RendererInServer>(processConfig, stateListener);
+    EXPECT_NE(nullptr, server);
+    server->lastTarget_ = NORMAL_PLAYBACK;
+    server->RemoveIdForInjector();
+}
+
+/**
  * @tc.name  : Test WriteMuteDataSysEvent API
  * @tc.type  : FUNC
  * @tc.number: RendererInServerWriteMuteDataSysEvent_001
@@ -1395,60 +1427,6 @@ HWTEST_F(RendererInServerExtUnitTest, IsHighResolution_006, TestSize.Level1)
     tmpRendererInServer = std::make_shared<RendererInServer>(tempProcessConfig, streamListener);
     EXPECT_NE(nullptr, tmpRendererInServer);
     EXPECT_TRUE(tmpRendererInServer->IsHighResolution());
-}
-
-/**
- * @tc.name  : Test RendererInServer
- * @tc.type  : FUNC
- * @tc.number: ProcessFadeOutIfNeeded_001
- * @tc.desc  : Test RendererInServer API
- */
-HWTEST_F(RendererInServerExtUnitTest, ProcessFadeOutIfNeeded_001, TestSize.Level1)
-{
-    EXPECT_NE(nullptr, rendererInServer);
-    uint64_t currentReadFrame = 10;
-    uint64_t currentWriteFrame = 20;
-    uint64_t requestDataInFrame = 10;
-    AudioProcessConfig tempProcessConfig;
-    RingBufferWrapper ringBufferDesc;
-    tempProcessConfig.streamType = STREAM_MUSIC;
-    rendererInServer->ProcessFadeOutIfNeeded(ringBufferDesc, currentReadFrame, currentWriteFrame, requestDataInFrame);
-}
-
-/**
- * @tc.name  : Test RendererInServer
- * @tc.type  : FUNC
- * @tc.number: ProcessFadeOutIfNeeded_002
- * @tc.desc  : Test RendererInServer API
- */
-HWTEST_F(RendererInServerExtUnitTest, ProcessFadeOutIfNeeded_002, TestSize.Level1)
-{
-    EXPECT_NE(nullptr, rendererInServer);
-    uint64_t currentReadFrame = 10;
-    uint64_t currentWriteFrame = 20;
-    uint64_t requestDataInFrame = 10;
-    AudioProcessConfig tempProcessConfig;
-    RingBufferWrapper ringBufferDesc;
-    tempProcessConfig.streamType = STREAM_ULTRASONIC;
-    rendererInServer->ProcessFadeOutIfNeeded(ringBufferDesc, currentReadFrame, currentWriteFrame, requestDataInFrame);
-}
-
-/**
- * @tc.name  : Test RendererInServer
- * @tc.type  : FUNC
- * @tc.number: ProcessFadeOutIfNeeded_003
- * @tc.desc  : Test RendererInServer API
- */
-HWTEST_F(RendererInServerExtUnitTest, ProcessFadeOutIfNeeded_003, TestSize.Level1)
-{
-    EXPECT_NE(nullptr, rendererInServer);
-    uint64_t currentReadFrame = 10;
-    uint64_t currentWriteFrame = 30;
-    uint64_t requestDataInFrame = 10;
-    AudioProcessConfig tempProcessConfig;
-    RingBufferWrapper ringBufferDesc;
-    tempProcessConfig.streamType = STREAM_MUSIC;
-    rendererInServer->ProcessFadeOutIfNeeded(ringBufferDesc, currentReadFrame, currentWriteFrame, requestDataInFrame);
 }
 
 /**
