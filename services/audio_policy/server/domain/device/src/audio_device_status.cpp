@@ -74,13 +74,10 @@ static std::string GetField(const std::string &src, const char* field, const cha
 
 static bool CheckNeedExclude(const AudioDeviceDescriptor &desc, bool isConnected)
 {
-    bool exclude{false};
-#ifdef WIRELESS_DEFAULT_EXCLUDE
-    exclude = true;
-#endif
-    AUDIO_INFO_LOG("isConnected=%{public}d, exclude=%{public}d", isConnected, exclude);
-    CHECK_AND_RETURN_RET(isConnected && exclude, false);
     bool result{false};
+#ifdef WIRELESS_DEFAULT_EXCLUDE
+    AUDIO_INFO_LOG("isConnected=%{public}d", isConnected);
+    CHECK_AND_RETURN_RET(isConnected, false);
     vector<shared_ptr<AudioDeviceDescriptor>> descs{make_shared<AudioDeviceDescriptor>(desc)};
     if (desc.deviceType_ == DEVICE_TYPE_BLUETOOTH_A2DP || desc.deviceType_ == DEVICE_TYPE_NEARLINK) {
         AudioCoreService::GetCoreService()->ExcludeOutputDevices(MEDIA_OUTPUT_DEVICES, descs);
@@ -90,7 +87,15 @@ static bool CheckNeedExclude(const AudioDeviceDescriptor &desc, bool isConnected
         AudioCoreService::GetCoreService()->ExcludeOutputDevices(CALL_OUTPUT_DEVICES, descs);
         result = true;
     }
+#endif
     return result;
+}
+
+static bool IsDeviceSameAsFetchedOutput(const AudioDeviceDescriptor &desc, StreamUsage streamUsage)
+{
+    auto devs = AudioRouterCenter::GetAudioRouterCenter()
+        .FetchOutputDevices(streamUsage, -1, "IsDeviceSameAsFetchedOutput", ROUTER_TYPE_USER_SELECT);
+    return !devs.empty() && devs.front() && devs.front()->IsSameDeviceDesc(desc);
 }
 
 static void GetDPModuleInfo(AudioModuleInfo &moduleInfo, string deviceInfo)
@@ -1388,17 +1393,13 @@ void AudioDeviceStatus::OnPreferredStateUpdated(AudioDeviceDescriptor &desc,
             DeactivateNearlinkDevice(desc);
         } else {
             reason = AudioStreamDeviceChangeReason::NEW_DEVICE_AVAILABLE;
+            CHECK_AND_RETURN_LOG(desc.networkId_ == LOCAL_NETWORK_ID, "Not local device");
             auto usage = audioDeviceManager_.GetDeviceUsage(desc);
-            auto audioDescriptor = std::make_shared<AudioDeviceDescriptor>(desc);
-            if (audioDescriptor->networkId_ == LOCAL_NETWORK_ID && audioDescriptor->IsSameDeviceDesc(
-                *AudioRouterCenter::GetAudioRouterCenter().FetchOutputDevices(STREAM_USAGE_MEDIA, -1,
-                "OnPreferredStateUpdated_1", ROUTER_TYPE_USER_SELECT).front()) && (usage & MEDIA) == MEDIA) {
+            if ((usage & MEDIA) == MEDIA && IsDeviceSameAsFetchedOutput(desc, STREAM_USAGE_MEDIA)) {
                 AudioPolicyUtils::GetInstance().SetPreferredDevice(AUDIO_MEDIA_RENDER,
                     std::make_shared<AudioDeviceDescriptor>());
             }
-            if (audioDescriptor->networkId_ == LOCAL_NETWORK_ID && audioDescriptor->IsSameDeviceDesc(
-                *AudioRouterCenter::GetAudioRouterCenter().FetchOutputDevices(STREAM_USAGE_VOICE_COMMUNICATION, -1,
-                "OnPreferredStateUpdated_2", ROUTER_TYPE_USER_SELECT).front()) && (usage & VOICE) == VOICE) {
+            if ((usage & VOICE) == VOICE && IsDeviceSameAsFetchedOutput(desc, STREAM_USAGE_VOICE_COMMUNICATION)) {
                 AudioPolicyUtils::GetInstance().SetPreferredDevice(AUDIO_CALL_RENDER,
                     std::make_shared<AudioDeviceDescriptor>(), CLEAR_UID, "OnPreferredStateUpdated");
                 AudioPolicyUtils::GetInstance().ClearScoDeviceSuspendState(desc.macAddress_);
