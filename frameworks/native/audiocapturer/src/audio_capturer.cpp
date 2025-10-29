@@ -284,7 +284,6 @@ int32_t AudioCapturerPrivate::SetParams(const AudioCapturerParams params)
         lockShared = std::shared_lock<std::shared_mutex>(capturerMutex_);
     }
     AudioStreamParams audioStreamParams = ConvertToAudioStreamParams(params);
-    IAudioStream::StreamClass streamClass = SetCaptureInfo(audioStreamParams);
 
     // Create Client
     std::shared_ptr<AudioStreamDescriptor> streamDesc = ConvertToStreamDescriptor(audioStreamParams);
@@ -298,7 +297,7 @@ int32_t AudioCapturerPrivate::SetParams(const AudioCapturerParams params)
     HILOG_COMM_INFO("StreamClientState for Capturer::CreateClient. id %{public}u, flag :%{public}u",
         audioStreamParams.originalSessionId, flag);
 
-    streamClass = DecideStreamClassAndUpdateCapturerInfo(flag);
+    IAudioStream::StreamClass streamClass = DecideStreamClassAndUpdateCapturerInfo(flag);
     // check AudioStreamParams for fast stream
     if (audioStream_ == nullptr) {
         audioStream_ = IAudioStream::GetRecordStream(streamClass, audioStreamParams, audioStreamType_,
