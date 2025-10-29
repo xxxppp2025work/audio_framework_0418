@@ -26,7 +26,8 @@
 #include "common_event_support.h"
 #include "usb_srv_client.h"
 
-#include "audio_core_service.h"
+#include "audio_log.h"
+#include "audio_errors.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -184,6 +185,7 @@ void AudioUsbManager::Init(std::shared_ptr<IDeviceStatusObserver> observer)
         AUDIO_INFO_LOG("Entry. DETECT_SOUNDBOX=false");
 #endif
         observer_ = observer;
+        CHECK_AND_RETURN_LOG(observer_, "observer_ is nullptr");
         RefreshUsbAudioDevices();
         initialized_ = true;
     }
@@ -205,7 +207,6 @@ void AudioUsbManager::Deinit()
 
 void AudioUsbManager::RefreshUsbAudioDevices()
 {
-    CHECK_AND_RETURN_LOG(observer_, "observer_ is nullptr");
     vector<UsbAudioDevice> devices;
     auto ret = GetUsbAudioDevices(devices);
     CHECK_AND_RETURN_LOG(ret == SUCCESS, "GetUsbAudioDevices Failed. ret=%{public}d", ret);
@@ -233,6 +234,7 @@ void AudioUsbManager::SubscribeEvent()
     CHECK_AND_RETURN_LOG(eventSubscriber_ == nullptr, "feventSubscriber_ already exists");
     eventSubscriber_ = SubscribeCommonEvent();
     lock_guard<mutex> lock(mutex_);
+    CHECK_AND_RETURN_LOG(initialized_, "Not initialized");
     RefreshUsbAudioDevices();
 }
 
@@ -320,9 +322,9 @@ void AudioUsbManager::HandleAudioDeviceEvent(pair<UsbAudioDevice, bool> &&p)
     AUDIO_INFO_LOG("Entry. deviceName=%{public}s, busNum=%{public}d, devAddr=%{public}d, isAttach=%{public}d",
         p.first.name_.c_str(), p.first.usbAddr_.busNum_, p.first.usbAddr_.devAddr_, p.second);
     lock_guard<mutex> lock(mutex_);
+    CHECK_AND_RETURN_LOG(initialized_, "Not initialized");
     auto it = find(audioDevices_.begin(), audioDevices_.end(), p.first);
     if (p.second) {
-        CHECK_AND_RETURN_LOG(initialized_, "Not initialized");
         soundCardMap_ = GetUsbSoundCardMap();
         CHECK_AND_RETURN_LOG(FillUsbAudioDevice(p.first), "Error: FillUsbAudioDevice Failed");
         UpdateDevice(p.first, it);
