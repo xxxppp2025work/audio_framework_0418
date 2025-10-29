@@ -74,13 +74,10 @@ static std::string GetField(const std::string &src, const char* field, const cha
 
 static bool CheckNeedExclude(const AudioDeviceDescriptor &desc, bool isConnected)
 {
-    bool exclude{false};
-#ifdef WIRELESS_DEFAULT_EXCLUDE
-    exclude = true;
-#endif
-    AUDIO_INFO_LOG("isConnected=%{public}d, exclude=%{public}d", isConnected, exclude);
-    CHECK_AND_RETURN_RET(isConnected && exclude, false);
     bool result{false};
+#ifdef WIRELESS_DEFAULT_EXCLUDE
+    AUDIO_INFO_LOG("isConnected=%{public}d", isConnected);
+    CHECK_AND_RETURN_RET(isConnected, false);
     vector<shared_ptr<AudioDeviceDescriptor>> descs{make_shared<AudioDeviceDescriptor>(desc)};
     if (desc.deviceType_ == DEVICE_TYPE_BLUETOOTH_A2DP || desc.deviceType_ == DEVICE_TYPE_NEARLINK) {
         AudioCoreService::GetCoreService()->ExcludeOutputDevices(MEDIA_OUTPUT_DEVICES, descs);
@@ -90,6 +87,7 @@ static bool CheckNeedExclude(const AudioDeviceDescriptor &desc, bool isConnected
         AudioCoreService::GetCoreService()->ExcludeOutputDevices(CALL_OUTPUT_DEVICES, descs);
         result = true;
     }
+#endif
     return result;
 }
 
