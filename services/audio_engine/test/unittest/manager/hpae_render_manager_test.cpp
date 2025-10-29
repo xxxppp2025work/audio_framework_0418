@@ -1985,6 +1985,12 @@ HWTEST_F(HpaeRendererManagerTest, DeleteProcessClusterInner_001, TestSize.Level0
     ret = hpaeRendererManager->DeleteProcessClusterInner(sessionId, HPAE_SCENE_MUSIC);
     EXPECT_EQ(ret, SUCCESS);
 
+    hpaeRendererManager->sceneTypeToProcessClusterCountMap_[HPAE_SCENE_MUSIC] = 0;
+    hpaeRendererManager->sceneClusterMap_[HPAE_SCENE_MUSIC] = std::make_shared<HpaeProcessCluster>(nodeInfo, sinkInfo);
+    hpaeRendererManager->sceneClusterMap_[HPAE_SCENE_MUSIC]->SetConnectedFlag(false);
+    ret = hpaeRendererManager->DeleteProcessClusterInner(sessionId, HPAE_SCENE_MUSIC);
+    EXPECT_EQ(ret, SUCCESS);
+
     WaitForMsgProcessing(hpaeRendererManager);
     EXPECT_EQ(hpaeRendererManager->DeInit() == SUCCESS, true);
     EXPECT_EQ(hpaeRendererManager->IsInit(), false);
@@ -2008,8 +2014,13 @@ HWTEST_F(HpaeRendererManagerTest, OnDisConnectProcessCluster_001, TestSize.Level
 
     hpaeRendererManager->sceneClusterMap_[HPAE_SCENE_MUSIC] = std::make_shared<HpaeProcessCluster>(nodeInfo, sinkInfo);
     hpaeRendererManager->OnDisConnectProcessCluster(HPAE_SCENE_MUSIC);
+    WaitForMsgProcessing(hpaeRendererManager);
 
     hpaeRendererManager->sceneTypeToProcessClusterCountMap_[HPAE_SCENE_MUSIC] = 1;
+    hpaeRendererManager->OnDisConnectProcessCluster(HPAE_SCENE_MUSIC);
+    WaitForMsgProcessing(hpaeRendererManager);
+
+    hpaeRendererManager->sceneTypeToProcessClusterCountMap_[HPAE_SCENE_MUSIC] = 0;
     hpaeRendererManager->OnDisConnectProcessCluster(HPAE_SCENE_MUSIC);
 
     WaitForMsgProcessing(hpaeRendererManager);
