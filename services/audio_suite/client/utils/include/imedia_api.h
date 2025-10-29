@@ -97,16 +97,12 @@ typedef enum tagEnum_IMEDIA_Surround_PARA {
 } iMedia_Surround_PARA;
 
 typedef struct tagSTRU_IMEDIA_Support_SPECS {
-    const IMEDIA_BOOL currentDeviceSupport;
-    const IMEDIA_BOOL realTimeSupport;
-    const IMEDIA_UINT32* frameLenSpecsArr;
-    const IMEDIA_UINT32 frameLenSpecsLen;
-    const IMEDIA_UINT32* sampleRateSpecsArr;
-    const IMEDIA_UINT32 sampleRateSpecsLen;
-    const IMEDIA_UINT8* channelCountSpecsArr;
-    const IMEDIA_UINT32 channelCountSpecsLen;
-    const IMEDIA_UINT8* sampleFormatSpecsArr;
-    const IMEDIA_UINT32 sampleFormatSpecsLen;
+    unsigned int currentDeviceSupport;
+    unsigned int realTimeSupport;
+    unsigned int frameLenSpecs;
+    unsigned int sampleRateSpecs;
+    unsigned int channelCountSpecs;
+    unsigned int sampleFormatSpecs;
 } iMedia_Support_SPECS;
 
 // 声场算法配置
