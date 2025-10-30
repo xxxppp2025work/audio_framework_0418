@@ -87,6 +87,9 @@ std::shared_ptr<IAudioRenderSink> HdiAdapterFactory::CreateRenderSink(uint32_t r
         case HDI_ID_TYPE_EAC3:
             sink = std::make_shared<DirectAudioRenderSink>();
             break;
+        case HDI_ID_TYPE_VIRTUAL_INJECTOR:
+            sink = std::make_shared<VirtualInjectorAudioRenderSink>();
+            break;
 #ifdef FEATURE_DISTRIBUTE_AUDIO
         case HDI_ID_TYPE_REMOTE:
             sink = CreateRemoteRenderSink(info);
