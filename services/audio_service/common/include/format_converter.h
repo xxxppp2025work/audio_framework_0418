@@ -61,9 +61,14 @@ public:
     static bool DataAccumulationFromVolume(const std::vector<AudioStreamData> &srcDataList,
         const AudioStreamData &dstData);
 
+    static bool DataAccumulationWithoutVolume(const std::vector<AudioStreamData> &srcDataList,
+        const AudioStreamData &dstData);
+
     static bool AutoConvertToS16Stereo(const AudioStreamData &srcData, const BufferDesc &dstData);
     static bool AutoConvertToS16S32Stereo(const AudioSampleFormat format,
         const AudioStreamData &srcData, const AudioStreamData &dstData);
+
+    static bool AutoConvert(FormatKey key, const BufferDesc &srcData, const BufferDesc &dstData);
         
     static void InitFormatHandlers();
     static FormatHandlerMap &GetFormatHandlers();
@@ -85,8 +90,8 @@ public:
     static int32_t S32MonoToS16Mono(std::vector<char> &audioBuffer, std::vector<char> &audioBufferConverted);
     static int32_t S32StereoToS16Stereo(std::vector<char> &audioBuffer, std::vector<char> &audioBufferConverted);
 private:
-    static void InitS16ToFormatHandlers(FormatHandlerMap& handlers);
-    static void InitF32ToFormatHandlers(FormatHandlerMap& handlers);
+    static void InitToS16StereoHandlers(FormatHandlerMap& handlers);
+    static void InitToS32StereoHandlers(FormatHandlerMap& handlers);
 
     static bool ChannelFormatS16Convert(const AudioStreamData &srcData, const AudioStreamData &dstData);
     static bool ChannelFormatS32Convert(const AudioStreamData &srcData, const AudioStreamData &dstData);
