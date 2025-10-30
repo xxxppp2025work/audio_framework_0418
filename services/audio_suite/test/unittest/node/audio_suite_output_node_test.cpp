@@ -31,7 +31,7 @@
 
 using namespace testing::ext;
 using namespace testing;
-class SuiteInputNodeWriteDataCallBack;
+class InputNodeRequestDataCallBack;
 namespace OHOS {
 namespace AudioStandard {
 namespace AudioSuite {
@@ -45,7 +45,6 @@ struct FormatConversionInfo {
 };
 
 static std::string g_outputNodeTestDir = "/data/audiosuite/outputnode/";
-static std::vector<uint8_t> buffer_;
 
 static FormatConversionInfo g_info[] = {
     {"in_44100_2_f32le.wav", "out1.pcm", "compare_44100_2_s16le.pcm",
@@ -90,79 +89,79 @@ static FormatConversionInfo g_info[] = {
 };
 
 static FormatConversionInfo g_inputInfo[] = {
-    {"in_8000_1_u8.wav", "inout1.pcm", "compare_44100_2_s16le_3.pcm",
+	{"in_8000_1_u8.wav", "inout1.pcm", "compare_44100_2_s16le_3.pcm",
         {{CH_LAYOUT_MONO, 1}, SAMPLE_U8, SAMPLE_RATE_8000},
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S16LE, SAMPLE_RATE_44100}},
-    {"in_48000_2_s16le.wav", "inout2.pcm", "compare_48000_2_s24le.pcm",
+	{"in_48000_2_s16le.wav", "inout2.pcm", "compare_48000_2_s24le.pcm",
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S16LE, SAMPLE_RATE_48000},
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S24LE, SAMPLE_RATE_48000}},
-    {"in_44100_2_s24le.wav", "inout3.pcm", "compare_192000_2_f32le.pcm",
+	{"in_44100_2_s24le.wav", "inout3.pcm", "compare_192000_2_f32le.pcm",
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S24LE, SAMPLE_RATE_44100},
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_192000}},
-    {"in_16000_1_s16le.wav", "inout4.pcm", "compare_48000_2_s16le.pcm",
+	{"in_16000_1_s16le.wav", "inout4.pcm", "compare_48000_2_s16le.pcm",
         {{CH_LAYOUT_MONO, 1}, SAMPLE_S16LE, SAMPLE_RATE_16000},
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S16LE, SAMPLE_RATE_48000}},
-    {"in_32000_1_u8.wav", "inout5.pcm", "compare_16000_1_s16le.pcm",
+	{"in_32000_1_u8.wav", "inout5.pcm", "compare_16000_1_s16le.pcm",
         {{CH_LAYOUT_MONO, 1}, SAMPLE_U8, SAMPLE_RATE_32000},
         {{CH_LAYOUT_MONO, 1}, SAMPLE_S16LE, SAMPLE_RATE_16000}},
-    {"in_64000_2_s16le.wav", "inout7.pcm", "compare_32000_2_f32le.pcm",
+	{"in_64000_2_s16le.wav", "inout7.pcm", "compare_32000_2_f32le.pcm",
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S16LE, SAMPLE_RATE_64000},
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_32000}},
-    {"in_88200_2_u8.wav", "inout8.pcm", "compare_176400_2_s16le.pcm",
+	{"in_88200_2_u8.wav", "inout8.pcm", "compare_176400_2_s16le.pcm",
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_U8, SAMPLE_RATE_88200},
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S16LE, SAMPLE_RATE_176400}},
-    {"in_24000_1_s16le.wav", "inout9.pcm", "compare_12000_1_u8.pcm",
+	{"in_24000_1_s16le.wav", "inout9.pcm", "compare_12000_1_u8.pcm",
         {{CH_LAYOUT_MONO, 1}, SAMPLE_S16LE, SAMPLE_RATE_24000},
         {{CH_LAYOUT_MONO, 1}, SAMPLE_U8, SAMPLE_RATE_12000}},
-    {"in_176400_2_s24le.wav", "inout10.pcm", "compare_88200_1_f32le.pcm",
+	{"in_176400_2_s24le.wav", "inout10.pcm", "compare_88200_1_f32le.pcm",
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S24LE, SAMPLE_RATE_176400},
         {{CH_LAYOUT_MONO, 1}, SAMPLE_F32LE, SAMPLE_RATE_88200}},
-    {"in_11025_1_f32le.wav", "inout11.pcm", "compare_22050_2_s24le.pcm",
+	{"in_11025_1_f32le.wav", "inout11.pcm", "compare_22050_2_s24le.pcm",
         {{CH_LAYOUT_MONO, 1}, SAMPLE_F32LE, SAMPLE_RATE_11025},
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S24LE, SAMPLE_RATE_22050}},
-    {"in_8000_2_s24le.wav", "inout12.pcm", "compare_192000_1_u8_2.pcm",
+	{"in_8000_2_s24le.wav", "inout12.pcm", "compare_192000_1_u8_2.pcm",
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S24LE, SAMPLE_RATE_8000},
         {{CH_LAYOUT_MONO, 1}, SAMPLE_U8, SAMPLE_RATE_192000}},
-    {"in_192000_1_u8.wav", "inout13.pcm", "compare_8000_2_f32le.pcm",
+	{"in_192000_1_u8.wav", "inout13.pcm", "compare_8000_2_f32le.pcm",
         {{CH_LAYOUT_MONO, 1}, SAMPLE_U8, SAMPLE_RATE_192000},
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_8000}},
-    {"in_44100_2_u8.wav", "inout14.pcm", "compare_48000_1_s24le.pcm",
+	{"in_44100_2_u8.wav", "inout14.pcm", "compare_48000_1_s24le.pcm",
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_U8, SAMPLE_RATE_44100},
         {{CH_LAYOUT_MONO, 1}, SAMPLE_S24LE, SAMPLE_RATE_48000}},
-    {"in_16000_2_s24le.wav", "inout15.pcm", "compare_96000_2_s16le.pcm",
+	{"in_16000_2_s24le.wav", "inout15.pcm", "compare_96000_2_s16le.pcm",
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S24LE, SAMPLE_RATE_16000},
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S16LE, SAMPLE_RATE_96000}},
-    {"in_96000_1_s16le.wav", "inout16.pcm", "compare_16000_1_f32le.pcm",
+	{"in_96000_1_s16le.wav", "inout16.pcm", "compare_16000_1_f32le.pcm",
         {{CH_LAYOUT_MONO, 1}, SAMPLE_S16LE, SAMPLE_RATE_96000},
         {{CH_LAYOUT_MONO, 1}, SAMPLE_F32LE, SAMPLE_RATE_16000}},
     {"in_64000_1_s24le.wav", "inout18.pcm", "compare_32000_2_s16le.pcm",
         {{CH_LAYOUT_MONO, 1}, SAMPLE_S24LE, SAMPLE_RATE_64000},
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S16LE, SAMPLE_RATE_32000}},
-    {"in_12000_2_s16le.wav", "inout19.pcm", "compare_24000_1_u8.pcm",
+	{"in_12000_2_s16le.wav", "inout19.pcm", "compare_24000_1_u8.pcm",
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S16LE, SAMPLE_RATE_12000},
         {{CH_LAYOUT_MONO, 1}, SAMPLE_U8, SAMPLE_RATE_24000}},
-    {"in_192000_1_u8.wav", "inout20.pcm", "compare_8000_2_f32le_2.pcm",
+	{"in_192000_1_u8.wav", "inout20.pcm", "compare_8000_2_f32le_2.pcm",
         {{CH_LAYOUT_MONO, 1}, SAMPLE_U8, SAMPLE_RATE_192000},
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_8000}},
-    {"in_44100_1_u8.wav", "inout21.pcm", "compare_48000_2_f32le.pcm",
+	{"in_44100_1_u8.wav", "inout21.pcm", "compare_48000_2_f32le.pcm",
         {{CH_LAYOUT_MONO, 1}, SAMPLE_U8, SAMPLE_RATE_44100},
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_48000}},
-    {"in_16000_1_u8.wav", "inout22.pcm", "compare_16000_2_f32le.pcm",
+	{"in_16000_1_u8.wav", "inout22.pcm", "compare_16000_2_f32le.pcm",
         {{CH_LAYOUT_MONO, 1}, SAMPLE_U8, SAMPLE_RATE_16000},
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_16000}},
-    {"in_32000_1_s24le.wav", "inout23.pcm", "compare_32000_2_s24le.pcm",
+	{"in_32000_1_s24le.wav", "inout23.pcm", "compare_32000_2_s24le.pcm",
         {{CH_LAYOUT_MONO, 1}, SAMPLE_S24LE, SAMPLE_RATE_32000},
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S24LE, SAMPLE_RATE_32000}},
-    {"in_22050_2_s16le.wav", "inout24.pcm", "compare_22050_1_s16le.pcm",
+	{"in_22050_2_s16le.wav", "inout24.pcm", "compare_22050_1_s16le.pcm",
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S16LE, SAMPLE_RATE_22050},
         {{CH_LAYOUT_MONO, 1}, SAMPLE_S16LE, SAMPLE_RATE_22050}},
-    {"in_88200_1_u8.wav", "inout25.pcm", "compare_176400_2_f32le.pcm",
+	{"in_88200_1_u8.wav", "inout25.pcm", "compare_176400_2_f32le.pcm",
         {{CH_LAYOUT_MONO, 1}, SAMPLE_U8, SAMPLE_RATE_88200},
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_176400}},
-    {"in_12000_2_s24le.wav", "inout26.pcm", "compare_24000_1_s16le.pcm",
+	{"in_12000_2_s24le.wav", "inout26.pcm", "compare_24000_1_s16le.pcm",
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S24LE, SAMPLE_RATE_12000},
         {{CH_LAYOUT_MONO, 1}, SAMPLE_S16LE, SAMPLE_RATE_24000}},
-    {"in_24000_1_s16le.wav", "inout27.pcm", "compare_12000_2_s24le.pcm",
+	{"in_24000_1_s16le.wav", "inout27.pcm", "compare_12000_2_s24le.pcm",
         {{CH_LAYOUT_MONO, 1}, SAMPLE_S16LE, SAMPLE_RATE_24000},
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S24LE, SAMPLE_RATE_12000}},
 };
@@ -257,16 +256,16 @@ HWTEST_F(AudioSuiteOutputNodeTest, FormatConversion_001, TestSize.Level0)
 
         AUDIO_INFO_LOG("out_data.size: %{public}zu base_data.size: %{public}zu", out_data.size(), base_data.size());
         EXPECT_EQ(out_data.size(), base_data.size());
-        
+
         std::cout << g_info[idx].inputFileName << std::endl;
         std::cout << g_info[idx].outputFileName << std::endl;
         std::cout << g_info[idx].compareFileName << std::endl;
     }
 }
 
-class SuiteInputNodeWriteDataCallBackTest : public AudioSuite::SuiteInputNodeWriteDataCallBack {
+class SuiteInputNodeRequestDataCallBackTest : public AudioSuite::InputNodeRequestDataCallBack {
 public:
-    int32_t OnWriteDataCallBack(void *audioData, int32_t audioDataSize, bool* finished) override
+    int32_t OnRequestDataCallBack(void *audioData, int32_t audioDataSize, bool* finished) override
     {
         if (audioData == nullptr || finished == nullptr) {
             return -1;
@@ -287,14 +286,14 @@ public:
         return static_cast<int32_t>(copySize);
     }
 
-    void SetData(const std::vector<uint8_t>& data)
-    {
+    void SetData(const std::vector<uint8_t>& data) {
         buffer_ = data;
         currentPos_ = 0;
     }
 
 private:
     size_t currentPos_ = 0;
+    std::vector<uint8_t> buffer_;
 };
 
 static void CompareOutputWithReference(const std::string& outputFilePath, const std::string& compareFilePath)
@@ -304,8 +303,7 @@ static void CompareOutputWithReference(const std::string& outputFilePath, const 
     ASSERT_TRUE(baseFile.is_open());
     ASSERT_TRUE(outFileStream.is_open());
 
-    std::vector<char> out_data;
-    std::vector<char> base_data;
+    std::vector<char> out_data, base_data;
 
     outFileStream.seekg(0, std::ios::end);
     out_data.resize(outFileStream.tellg());
@@ -335,8 +333,8 @@ static bool RunFormatConversionTest(const FormatConversionInfo& info,
         return false;
     }
 
-    std::shared_ptr<SuiteInputNodeWriteDataCallBackTest> callback =
-        std::make_shared<SuiteInputNodeWriteDataCallBackTest>();
+    std::shared_ptr<SuiteInputNodeRequestDataCallBackTest> callback =
+        std::make_shared<SuiteInputNodeRequestDataCallBackTest>();
     inputNode->SetRequestDataCallback(callback);
 
     inputNode->Init();
@@ -624,6 +622,7 @@ HWTEST_F(AudioSuiteOutputNodeTest, DoProcess_007, TestSize.Level0)
     outputNode->inputsPcmbuffer_.emplace_back(&pcmBufferTest);
     auto ret = outputNode->DoProcess();
     EXPECT_EQ(ret, SUCCESS);
+
 }
 
 }
