@@ -1,4 +1,3 @@
-dd
 /*
  * Copyright (c) 2025-2025 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -21,6 +20,7 @@ dd
 
 #include "concurrent_task_client.h"
 #include "rtg_interface.h"
+#include "ipc_skeleton.h"
 #include "audio_errors.h"
 #include "audio_utils.h"
 #include "audio_workgroup_callback_proxy.h"
@@ -398,6 +398,7 @@ std::vector<int32_t> AudioResourceService::GetProcessesOfAudioWorkgroup()
 int32_t AudioResourceService::ImproveAudioWorkgroupPrio(int32_t pid,
     const std::unordered_map<int32_t, bool> &threads)
 {
+    CHECK_AND_RETURN_RET_LOG(pid == IPCSkeleton::GetCallingPid(), ERR_INVALID_PARAM, "illegal pid");
     for (const auto &tid : threads) {
         AUDIO_INFO_LOG("[WorkgroupInServer]set pid:%{public}d tid:%{public}d to qos_level7", pid, tid.first);
         ScheduleReportData(pid, tid.first, "audio_server");
@@ -408,6 +409,7 @@ int32_t AudioResourceService::ImproveAudioWorkgroupPrio(int32_t pid,
 int32_t AudioResourceService::RestoreAudioWorkgroupPrio(int32_t pid,
     const std::unordered_map<int32_t, int32_t> &threads)
 {
+    CHECK_AND_RETURN_RET_LOG(pid == IPCSkeleton::GetCallingPid(), ERR_INVALID_PARAM, "illegal pid");
     for (const auto &tid : threads) {
         AUDIO_INFO_LOG("[WorkgroupInServer]set pid:%{public}d tid:%{public}d to qos%{public}d",
             pid, tid.first, tid.second);
