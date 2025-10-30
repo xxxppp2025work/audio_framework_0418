@@ -1014,7 +1014,6 @@ HWTEST(AudioStreamCheckerTest, OnRemoteAppDied_005, TestSize.Level1)
     checker->OnRemoteAppDied(100000);
 
     EXPECT_EQ(checker->isNeedCreateThread_.load(), true);
-    EXPECT_EQ(checker->isKeepCheck_.load(), false);
 }
 
 /**
@@ -1342,7 +1341,6 @@ HWTEST(AudioStreamCheckerTest, OnRemoteAppDied_006, TestSize.Level1)
     checker->OnRemoteAppDied(pid);
     EXPECT_EQ(checker->checkParaVector_.size(), 0);
     EXPECT_EQ(checker->isNeedCreateThread_.load(), true);
-    EXPECT_EQ(checker->isKeepCheck_.load(), false);
 }
 
 /**
@@ -1359,7 +1357,6 @@ HWTEST(AudioStreamCheckerTest, OnRemoteAppDied_007, TestSize.Level1)
     checker->OnRemoteAppDied(pid);
     EXPECT_EQ(checker->checkParaVector_.size(), 1);
     EXPECT_EQ(checker->isNeedCreateThread_.load(), true);
-    EXPECT_NE(checker->isKeepCheck_.load(), true);
 }
 
 /**
@@ -1375,7 +1372,6 @@ HWTEST(AudioStreamCheckerTest, OnRemoteAppDied_008, TestSize.Level1)
     checker->OnRemoteAppDied(pid);
     EXPECT_EQ(checker->checkParaVector_.size(), 0);
     EXPECT_EQ(checker->isNeedCreateThread_.load(), true);
-    EXPECT_EQ(checker->isKeepCheck_.load(), false);
 }
 
 /**
@@ -1696,19 +1692,6 @@ HWTEST(AudioStreamCheckerTest, IsMonitorNoDataFrame_002, TestSize.Level1)
     bool ret = checker->IsMonitorNoDataFrame(checkerParamTest);
     EXPECT_EQ(false, ret);
 }
-
-/**
- * @tc.name  : Test CheckStreamThread API
- * @tc.type  : FUNC
- * @tc.number: CheckStreamThread_001
- */
-HWTEST(AudioStreamCheckerTest, CheckStreamThread_001, TestSize.Level1)
-{
-    AudioProcessConfig cfg;
-    std::shared_ptr<AudioStreamChecker> checker = std::make_shared<AudioStreamChecker>(cfg);
-    checker->CheckStreamThread();
-    EXPECT_EQ(false, checker->isKeepCheck_);
-}
  
 /**
  * @tc.name  : Test IsMonitorMuteFrame API
@@ -1724,6 +1707,37 @@ HWTEST(AudioStreamCheckerTest, IsMonitorMuteFrame_002, TestSize.Level1)
  
     bool ret = checker->IsMonitorMuteFrame(checkerParamTest);
     EXPECT_EQ(false, ret);
+}
+
+/**
+ * @tc.name  : Test DeleteThreadTask API
+ * @tc.type  : FUNC
+ * @tc.number: DeleteThreadTask_001
+ */
+HWTEST(AudioStreamCheckerTest, DeleteThreadTask_001, TestSize.Level1)
+{
+    std::shared_ptr<AudioStreamCheckerThread> streamCheckerThread =
+        std::make_shared<AudioStreamCheckerThread>();
+    AudioProcessConfig cfg;
+    std::shared_ptr<AudioStreamChecker> checker1 = std::make_shared<AudioStreamChecker>(cfg);
+    std::shared_ptr<AudioStreamChecker> checker2 = std::make_shared<AudioStreamChecker>(cfg);
+    streamCheckerThread->taskLoop_ = std::make_shared<AudioLoopThread>("StreamCheck");
+    streamCheckerThread->checkerVec_.push_back(checker1);
+    streamCheckerThread->currentTaskCount_.fetch_add(1);
+    streamCheckerThread->checkerVec_.push_back(checker2);
+    streamCheckerThread->currentTaskCount_.fetch_add(1);
+    EXPECT_EQ(streamCheckerThread->currentTaskCount_, 2);
+
+    streamCheckerThread->DeleteThreadTask(checker1);
+    EXPECT_EQ(streamCheckerThread->currentTaskCount_, 1);
+    EXPECT_NE(streamCheckerThread->taskLoop_, nullptr);
+
+    streamCheckerThread->DeleteThreadTask(checker2);
+    EXPECT_EQ(streamCheckerThread->currentTaskCount_, 0);
+    EXPECT_EQ(streamCheckerThread->taskLoop_, nullptr);
+
+    streamCheckerThread->DeleteThreadTask(checker1);
+    EXPECT_EQ(streamCheckerThread->currentTaskCount_, 0);
 }
 }
 }
