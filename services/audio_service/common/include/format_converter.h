@@ -61,6 +61,9 @@ public:
     static bool DataAccumulationFromVolume(const std::vector<AudioStreamData> &srcDataList,
         const AudioStreamData &dstData);
 
+    static bool DataAccumulationWithoutVolume(const std::vector<AudioStreamData> &srcDataList,
+        const AudioStreamData &dstData);
+
     static bool AutoConvertToS16Stereo(const AudioStreamData &srcData, const BufferDesc &dstData);
     static bool AutoConvertToS16S32Stereo(const AudioSampleFormat format,
         const AudioStreamData &srcData, const AudioStreamData &dstData);
