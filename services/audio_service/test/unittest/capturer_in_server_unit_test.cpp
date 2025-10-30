@@ -356,7 +356,6 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_009, TestSize.Level1
 
     capturerInServer_->spanSizeInFrame_ = -100;
     capturerInServer_->muteFlag_.store(true);
-    AudioDump::GetInstance().GetVersionType() = DumpFileUtil::BETA_VERSION;
     capturerInServer_->ReadData(length);
     EXPECT_NE(capturerInServer_, nullptr);
 }

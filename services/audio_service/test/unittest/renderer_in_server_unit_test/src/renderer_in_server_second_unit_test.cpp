@@ -1234,6 +1234,7 @@ HWTEST_F(RendererInServerExtUnitTest, RendererInServerOnWriteData_007, TestSize.
     InitAudioProcessConfig(testStreamInfo, DEVICE_TYPE_USB_HEADSET, AUDIO_FLAG_VOIP_DIRECT);
     rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
     EXPECT_NE(nullptr, rendererInServer);
+    AudioDump::GetInstance().SetVersionType(DumpFileUtil::BETA_VERSION);
 
     int32_t ret = rendererInServer->Init();
     EXPECT_EQ(SUCCESS, ret);

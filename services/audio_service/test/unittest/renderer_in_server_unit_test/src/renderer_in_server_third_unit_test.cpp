@@ -999,6 +999,7 @@ HWTEST_F(RendererInServerThirdUnitTest, RendererInServerOnWriteData_004, TestSiz
     
     int8_t inputData[10] = {0};
     size_t requestDataLen = 10;
+    AudioDump::GetInstance().GetVersionType() = DumpFileUtil::BETA_VERSION;
     ret = rendererInServer->OnWriteData(inputData, requestDataLen);
     EXPECT_EQ(SUCCESS, ret);
 }
