@@ -1421,10 +1421,10 @@ int32_t AudioCoreService::FetchOutputDeviceAndRoute(std::string caller, const Au
     for (auto &streamDesc : outputStreamDescs) {
         UpdateStreamDevicesForStart(streamDesc, caller + "FetchOutputDeviceAndRoute");
     }
-
+    // this must before update volume
+    audioActiveDevice_.UpdateStreamDeviceMap("FetchOutputDeviceAndRoute");
     UpdateActiveDeviceAndVolumeBeforeMoveSession(outputStreamDescs, reason);
 
-    audioActiveDevice_.UpdateStreamDeviceMap("FetchOutputDeviceAndRoute");
     int32_t ret = FetchRendererPipesAndExecute(outputStreamDescs, reason);
     UpdateModemRoute(modemDescs);
     if (IsNoRunningStream(outputStreamDescs)) {
