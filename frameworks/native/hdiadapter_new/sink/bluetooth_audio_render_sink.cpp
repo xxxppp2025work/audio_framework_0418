@@ -77,14 +77,15 @@ int32_t BluetoothAudioRenderSink::Init(const IAudioSinkAttr &attr)
     }
     int32_t ret = InitRender();
     CHECK_AND_RETURN_RET(ret == SUCCESS, ret);
+    sinkInited_ = true;
+    ++sinkInitCount_;
+    started_ = false;
+
     if (!a2dpParam_.empty()) {
         SetAudioParameterInner(a2dpParam_.value);
         AUDIO_INFO_LOG("Set a2dpParam %{public}s SUCCESS", a2dpParam_.value.c_str());
         a2dpParam_ = {};
     }
-    sinkInited_ = true;
-    ++sinkInitCount_;
-    started_ = false;
     return SUCCESS;
 }
 
@@ -126,6 +127,7 @@ void BluetoothAudioRenderSink::DeInit(void)
 
 bool BluetoothAudioRenderSink::IsInited(void)
 {
+    std::lock_guard<std::mutex> lock(sinkMutex_);
     return sinkInited_;
 }
 
