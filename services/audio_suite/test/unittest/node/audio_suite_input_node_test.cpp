@@ -26,7 +26,7 @@ using namespace AudioSuite;
 using namespace testing::ext;
 using namespace testing;
 
-class SuiteInputNodeWriteDataCallBack;
+class InputNodeRequestDataCallBack;
 namespace {
 
 static constexpr uint32_t TEST_CACHE_SIZE1 = 882;
@@ -45,8 +45,8 @@ public:
     }
 };
 
-class SuiteInputNodeWriteDataCallBackTest : public AudioSuite::SuiteInputNodeWriteDataCallBack {
-    int32_t OnWriteDataCallBack(void *audioData, int32_t audioDataSize, bool* finished) override
+class SuiteInputNodeWriteDataCallBackTest : public AudioSuite::InputNodeRequestDataCallBack {
+    int32_t OnRequestDataCallBack(void *audioData, int32_t audioDataSize, bool* finished) override
     {
         std::vector<uint8_t> data;
         data.assign(TEST_CACHE_SIZE1, 0);
@@ -58,8 +58,8 @@ class SuiteInputNodeWriteDataCallBackTest : public AudioSuite::SuiteInputNodeWri
     }
 };
 
-class SuiteInputNodeWriteDataCallBackTestErr : public AudioSuite::SuiteInputNodeWriteDataCallBack {
-    int32_t OnWriteDataCallBack(void *audioData, int32_t audioDataSize, bool* finished) override
+class SuiteInputNodeWriteDataCallBackTestErr : public AudioSuite::InputNodeRequestDataCallBack {
+    int32_t OnRequestDataCallBack(void *audioData, int32_t audioDataSize, bool* finished) override
     {
         return 0;
     }

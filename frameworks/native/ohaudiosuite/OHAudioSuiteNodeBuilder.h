@@ -28,7 +28,6 @@ namespace AudioStandard {
 using OHOS::AudioStandard::AudioSuite::AudioFormat;
 using OHOS::AudioStandard::AudioSuite::AudioNodeType;
 
-
 class OHAudioSuiteNodeBuilder {
 public:
     ~OHAudioSuiteNodeBuilder();
@@ -43,7 +42,7 @@ public:
     bool IsSetRequestDataCallback() const;
     AudioFormat GetNodeFormat() const;
     OH_InputNode_RequestDataCallback GetRequestDataCallback() const;
-    void *GetOnWriteUserData() const;
+    void *GetCallBackUserData() const;
 
 private:
     bool CheckSamplingRateVaild(int32_t samplingRate) const;

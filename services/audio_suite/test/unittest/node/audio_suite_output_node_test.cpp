@@ -31,7 +31,7 @@
 
 using namespace testing::ext;
 using namespace testing;
-class SuiteInputNodeWriteDataCallBack;
+class InputNodeRequestDataCallBack;
 namespace OHOS {
 namespace AudioStandard {
 namespace AudioSuite {
@@ -264,9 +264,9 @@ HWTEST_F(AudioSuiteOutputNodeTest, FormatConversion_001, TestSize.Level0)
     }
 }
 
-class SuiteInputNodeWriteDataCallBackTest : public AudioSuite::SuiteInputNodeWriteDataCallBack {
+class SuiteInputNodeWriteDataCallBackTest : public AudioSuite::InputNodeRequestDataCallBack {
 public:
-    int32_t OnWriteDataCallBack(void *audioData, int32_t audioDataSize, bool* finished) override
+    int32_t OnRequestDataCallBack(void *audioData, int32_t audioDataSize, bool* finished) override
     {
         if (audioData == nullptr || finished == nullptr) {
             return -1;

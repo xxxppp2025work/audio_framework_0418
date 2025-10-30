@@ -215,7 +215,7 @@ OH_InputNode_RequestDataCallback OHAudioSuiteNodeBuilder::GetRequestDataCallback
     return onWriteDataCallBack_;
 }
 
-void *OHAudioSuiteNodeBuilder::GetOnWriteUserData() const
+void *OHAudioSuiteNodeBuilder::GetCallBackUserData() const
 {
     return onWriteDataUserData_;
 }

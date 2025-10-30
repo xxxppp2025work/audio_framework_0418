@@ -487,10 +487,10 @@ using namespace OHOS::AudioStandard::AudioSuite;
 static constexpr int32_t EQ_FREQUENCY_BAND_GAINS_MIN = -10;
 static constexpr int32_t EQ_FREQUENCY_BAND_GAINS_MAX = 10;
 
-int32_t OHSuiteInputNodeWriteDataCallBack::OnWriteDataCallBack(void *audioData, int32_t audioDataSize, bool *finished)
+int32_t OHSuiteInputNodeRequestDataCallBack::OnRequestDataCallBack(void *audioData, int32_t audioDataSize, bool *finished)
 {
-    CHECK_AND_RETURN_RET_LOG(callback_ != nullptr, 0, "OnWriteDataCallBack callback is nullptr");
-    CHECK_AND_RETURN_RET_LOG(audioNode_ != nullptr, 0, "OnWriteDataCallBack OH_audioNode is nullptr");
+    CHECK_AND_RETURN_RET_LOG(callback_ != nullptr, 0, "OnRequestDataCallBack callback is nullptr");
+    CHECK_AND_RETURN_RET_LOG(audioNode_ != nullptr, 0, "OnRequestDataCallBack OH_audioNode is nullptr");
 
     return callback_(audioNode_, userData_, audioData, audioDataSize, finished);
 }
@@ -667,9 +667,9 @@ int32_t OHAudioSuiteEngine::CreateNode(
         return AUDIOSUITE_SUCCESS;
     }
 
-    std::shared_ptr<OHSuiteInputNodeWriteDataCallBack> callback =
-        std::make_shared<OHSuiteInputNodeWriteDataCallBack>(reinterpret_cast<OH_AudioNode *>(audioNode),
-            builder->GetRequestDataCallback(), builder->GetOnWriteUserData());
+    std::shared_ptr<OHSuiteInputNodeRequestDataCallBack> callback =
+        std::make_shared<OHSuiteInputNodeRequestDataCallBack>(reinterpret_cast<OH_AudioNode *>(audioNode),
+            builder->GetRequestDataCallback(), builder->GetCallBackUserData());
     ret = IAudioSuiteManager::GetAudioSuiteManager().SetRequestDataCallback(nodeId, callback);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "CreateNode SetRequestDataCallback failed, ret = %{public}d.", ret);
     audioSuitePipeline->AddNode(node);
