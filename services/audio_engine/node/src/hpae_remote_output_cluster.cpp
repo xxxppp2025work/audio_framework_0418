@@ -121,25 +121,31 @@ void HpaeRemoteOutputCluster::Connect(const std::shared_ptr<OutputNode<HpaePcmBu
 
 void HpaeRemoteOutputCluster::UpdateStreamInfo(const std::shared_ptr<OutputNode<HpaePcmBuffer *>> preNode)
 {
+    CHECK_AND_RETURN_LOG(preNode != nullptr, "the param proNode is nullptr");
     const HpaeNodeInfo &preNodeInfo = preNode->GetSharedInstance()->GetNodeInfo();
     const HpaeProcessorType sceneType = preNodeInfo.sceneType;
     
     // update mixed node streamType and streamUsage
-    HpaeNodeInfo mixerNodeInfo = sceneMixerMap_[sceneType]->GetNodeInfo();
+    auto mixerIterator = sceneMixerMap_.find(sceneType);
+    CHECK_AND_RETURN_LOG(mixerIterator != sceneMixerMap_.end(), "the sceneType<%{public}d> is disconnect<Mixer>",
+        sceneType);
+    HpaeNodeInfo mixerNodeInfo = mixerIterator->second->GetNodeInfo();
     mixerNodeInfo.streamType = preNodeInfo.streamType;
     mixerNodeInfo.effectInfo.streamUsage = preNodeInfo.effectInfo.streamUsage;
-    sceneMixerMap_[sceneType]->SetNodeInfo(mixerNodeInfo);
+    mixerIterator->second->SetNodeInfo(mixerNodeInfo);
 
     // update convert node streamType and streamUsage
-    HpaeNodeInfo converterNodeInfo = sceneConverterMap_[sceneType]->GetNodeInfo();
+    auto convertIterator = sceneConverterMap_.find(sceneType);
+    CHECK_AND_RETURN_LOG(convertIterator != sceneConverterMap_.end(),
+        "the sceneType<%{public}d> is disconnect<Converter>", sceneType);
+    HpaeNodeInfo converterNodeInfo = convertIterator->second->GetNodeInfo();
     converterNodeInfo.streamType = preNodeInfo.streamType;
     converterNodeInfo.effectInfo.streamUsage = preNodeInfo.effectInfo.streamUsage;
-    sceneConverterMap_[sceneType]->SetNodeInfo(converterNodeInfo);
+    convertIterator->second->SetNodeInfo(converterNodeInfo);
 
-    AUDIO_INFO_LOG("update stream info %{public}d type %{public}d usage %{public}d",
-        sceneMixerMap_[sceneType]->GetNodeInfo().nodeId,
-        sceneMixerMap_[sceneType]->GetNodeInfo().streamType,
-        sceneMixerMap_[sceneType]->GetNodeInfo().effectInfo.streamUsage);
+    const HpaeNodeInfo &printNode = sceneMixerMap_[sceneType]->GetNodeInfo();
+    AUDIO_INFO_LOG("update stream info %{public}d type %{public}d usage %{public}d", printNode.nodeId,
+        printNode.streamType, printNode.effectInfo.streamUsage);
 }
 
 void HpaeRemoteOutputCluster::DisConnect(const std::shared_ptr<OutputNode<HpaePcmBuffer *>> &preNode)
