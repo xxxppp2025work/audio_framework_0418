@@ -43,6 +43,7 @@ int32_t AudioInjectorPolicy::Init()
         std::string name = VIRTUAL_INJECTOR;
         moduleInfo.name = name;
         moduleInfo.deviceType = std::to_string(static_cast<int32_t>(DEVICE_TYPE_SYSTEM_PRIVATE));
+        moduleInfo.className = VIRTUAL_INJECTOR;
         moduleInfo.format = "s16le";
         moduleInfo.channels = "2"; // 2 channel
         moduleInfo.rate = "48000";
