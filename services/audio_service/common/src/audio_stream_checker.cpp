@@ -41,7 +41,6 @@ AudioStreamChecker::~AudioStreamChecker()
     AUDIO_INFO_LOG("~AudioStreamChecker(), sessionId = %{public}u, uid = %{public}d",
         streamConfig_.originalSessionId, streamConfig_.appInfo.appUid);
     monitorSwitch_ = false;
-    isKeepCheck_.store(false);
 }
 
 void AudioStreamChecker::InitChecker(DataTransferMonitorParam para, const int32_t pid, const int32_t callbackId)
@@ -62,19 +61,6 @@ void AudioStreamChecker::InitChecker(DataTransferMonitorParam para, const int32_
     checkPara.isMonitorNoDataFrame = IsMonitorNoDataFrame(checkPara);
     checkPara.lastUpdateTime = ClockTime::GetCurNano();
     checkParaVector_.push_back(checkPara);
-    if (isNeedCreateThread_.load()) {
-        isKeepCheck_.store(true);
-        std::weak_ptr<AudioStreamChecker> self = shared_from_this();
-        checkThread_ = std::thread([self] {
-            if (auto thisPtr = self.lock()) {
-                thisPtr->CheckStreamThread();
-            }
-        });
-        pthread_setname_np(checkThread_.native_handle(), "OS_CheckStreamLoop");
-        checkThread_.detach();
-        isNeedCreateThread_.store(false);
-        AUDIO_INFO_LOG("Start check thread success");
-    }
     AUDIO_INFO_LOG("Init checker end, pid = %{public}d, callbackId = %{public}d, uid = %{public}d",
         pid, callbackId, para.clientUID);
 }
@@ -90,11 +76,6 @@ void AudioStreamChecker::DeleteCheckerPara(const int32_t pid, const int32_t call
         } else {
             iter++;
         }
-    }
-    if (checkParaVector_.size() == 0) {
-        isNeedCreateThread_.store(true);
-        isKeepCheck_.store(false);
-        AUDIO_INFO_LOG("Stream has no callback, stop check thread");
     }
     AUDIO_INFO_LOG("Delete check para end, pid = %{public}d, callbackId = %{public}d", pid, callbackId);
 }
@@ -139,29 +120,7 @@ void AudioStreamChecker::OnRemoteAppDied(const int32_t pid)
             iter++;
         }
     }
-    if (checkParaVector_.size() == 0) {
-        isNeedCreateThread_.store(true);
-        isKeepCheck_.store(false);
-        AUDIO_INFO_LOG("Stream has no callback when remote app died, stop check thread");
-    }
     AUDIO_INFO_LOG("Delete check para end when remote app died, pid = %{public}d", pid);
-}
-
-void AudioStreamChecker::StopCheckStreamThread()
-{
-    AUDIO_INFO_LOG("In");
-    isKeepCheck_.store(false);
-}
-
-void AudioStreamChecker::CheckStreamThread()
-{
-    AUDIO_INFO_LOG("In");
-    while (isKeepCheck_.load()) {
-        MonitorCheckFrame();
-        CheckVolume();
-        ClockTime::RelativeSleep(STREAM_CHECK_INTERVAL_TIME);
-    }
-    AUDIO_INFO_LOG("Out");
 }
 
 void AudioStreamChecker::CheckVolume()
@@ -429,6 +388,59 @@ float AudioStreamChecker::GetVolume()
 {
     std::lock_guard<std::mutex> lock(volumeLock_);
     return curVolume_;
+}
+
+std::shared_ptr<AudioStreamCheckerThread> AudioStreamCheckerThread::GetInstance()
+{
+    static std::shared_ptr<AudioStreamCheckerThread> streamCheckerThread =
+        std::make_shared<AudioStreamCheckerThread>();
+    return streamCheckerThread;
+}
+
+void AudioStreamCheckerThread::AddThreadTask(std::shared_ptr<AudioStreamChecker> checker)
+{
+    CHECK_AND_RETURN_LOG(checker->isNeedCreateThread_.load(), "this sessionid already in check");
+    checker->isNeedCreateThread_.store(false);
+
+    uint32_t prevCount = currentTaskCount_.fetch_add(1);
+    {
+        std::lock_guard<std::mutex> lock(checkVecMutex_);
+        checkerVec_.push_back(checker);
+    }
+
+    CHECK_AND_RETURN(prevCount == 0);
+    auto weakThreadTask = weak_from_this();
+    taskLoop_ = std::make_shared<AudioLoopThread>("StreamCheck");
+    taskLoop_->PostTask([weakThreadTask] {
+        auto sharedThreadTask = weakThreadTask.lock();
+        CHECK_AND_RETURN_LOG(sharedThreadTask, "ThreadTask is null");
+        do {
+            std::vector<std::shared_ptr<AudioStreamChecker>> tempCheckers;
+            {
+                std::lock_guard<std::mutex> lock(checkVecMutex_);
+                tempCheckers = sharedThreadTask->checkerVec_;
+            }
+            for (auto it : tempCheckers) {
+                it->MonitorCheckFrame();
+            }
+            CloclTime::RelativeSleep(STREAM_CHECK_INTERVAL_TIME);
+        } while (sharedThreadTask->currentTaskCount_.load() != 0);
+    });
+}
+
+void AudioStreamCheckerThread::DeleteThreadTask(std::shared_ptr<AudioStreamChecker> checker)
+{
+    {
+        std::lock_guard<std::mutex> lock(checkVecMutex_);
+        auto it = std::find(checkerVec_.begin(), checkerVec_.end(), checker);
+        if (it != checkerVec_.end()) {
+            checkerVec_.erase(it);
+            currentTaskCount_.fetch_sub(1);
+        }
+    }
+    if (currentTaskCount_.load() == 0) {
+        taskLoop_ = nullptr;
+    }
 }
 }
 }
