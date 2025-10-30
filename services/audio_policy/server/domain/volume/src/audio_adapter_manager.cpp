@@ -672,8 +672,8 @@ int32_t AudioAdapterManager::SetVolumeDb(std::shared_ptr<AudioDeviceDescriptor> 
     float volumeDb = CalculateVolumeDbByDegree(device->deviceType_, streamType, volumeDegree);
     DepressVolume(volumeDb, volumeLevel, streamType, device->deviceType_);
     AUDIO_INFO_LOG("streamType:%{public}d volumeDb:%{public}f volumeLevel:%{public}d \
-        volumeDegree:%{public}d devicetype:%{public}d",
-        streamType, volumeDb, volumeLevel, volumeDegree, device->deviceType_);
+        volumeDegree:%{public}d device:%{public}s",
+        streamType, volumeDb, volumeLevel, volumeDegree, device->GetName().c_str());
     SetSystemVolumeToEffect(streamType);
     SetAudioVolume(device, streamType, volumeDb);
     return SUCCESS;
