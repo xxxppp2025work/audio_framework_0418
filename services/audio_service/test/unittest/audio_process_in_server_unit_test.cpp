@@ -163,13 +163,12 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_004, TestSize.Level1)
     AudioProcessConfig configRet = InitProcessConfig();
     AudioService *releaseCallbackRet = AudioService::GetInstance();
     AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
-    std::shared_ptr<OHAudioBufferBase> buffer = nullptr;
     uint32_t totalSizeInFrame = TOTAL_SIZE_IN_FRAME;
     uint32_t spanSizeInFrame = SPAN_SIZE_IN_FRAME;
 
     EXPECT_EQ(audioProcessInServerRet.processBuffer_, nullptr);
     auto ret = audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame,
-        spanSizeInFrame, g_audioStreamInfo, buffer);
+        spanSizeInFrame, g_audioStreamInfo);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -185,13 +184,12 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_005, TestSize.Level1)
     configRet.streamInfo.format = SAMPLE_U8;
     AudioService *releaseCallbackRet = AudioService::GetInstance();
     AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
-    std::shared_ptr<OHAudioBufferBase> buffer = nullptr;
     uint32_t totalSizeInFrame = TOTAL_SIZE_IN_FRAME;
     uint32_t spanSizeInFrame = SPAN_SIZE_IN_FRAME;
 
     EXPECT_EQ(audioProcessInServerRet.processBuffer_, nullptr);
     auto ret = audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame,
-        spanSizeInFrame, g_audioStreamInfo, buffer);
+        spanSizeInFrame, g_audioStreamInfo);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -207,13 +205,12 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_006, TestSize.Level1)
     configRet.streamInfo.format = SAMPLE_S16LE;
     AudioService *releaseCallbackRet = AudioService::GetInstance();
     AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
-    std::shared_ptr<OHAudioBufferBase> buffer = nullptr;
     uint32_t totalSizeInFrame = TOTAL_SIZE_IN_FRAME;
     uint32_t spanSizeInFrame = SPAN_SIZE_IN_FRAME;
 
     EXPECT_EQ(audioProcessInServerRet.processBuffer_, nullptr);
     auto ret = audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame,
-        spanSizeInFrame, g_audioStreamInfo, buffer);
+        spanSizeInFrame, g_audioStreamInfo);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -229,13 +226,12 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_007, TestSize.Level1)
     configRet.streamInfo.format = SAMPLE_S24LE;
     AudioService *releaseCallbackRet = AudioService::GetInstance();
     AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
-    std::shared_ptr<OHAudioBufferBase> buffer = nullptr;
     uint32_t totalSizeInFrame = TOTAL_SIZE_IN_FRAME;
     uint32_t spanSizeInFrame = SPAN_SIZE_IN_FRAME;
 
     EXPECT_EQ(audioProcessInServerRet.processBuffer_, nullptr);
     auto ret = audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame,
-        spanSizeInFrame, g_audioStreamInfo, buffer);
+        spanSizeInFrame, g_audioStreamInfo);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -251,13 +247,12 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_008, TestSize.Level1)
     configRet.streamInfo.format = SAMPLE_F32LE;
     AudioService *releaseCallbackRet = AudioService::GetInstance();
     AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
-    std::shared_ptr<OHAudioBufferBase> buffer = nullptr;
     uint32_t totalSizeInFrame = TOTAL_SIZE_IN_FRAME;
     uint32_t spanSizeInFrame = SPAN_SIZE_IN_FRAME;
 
     EXPECT_EQ(audioProcessInServerRet.processBuffer_, nullptr);
     auto ret = audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame,
-        spanSizeInFrame, g_audioStreamInfo, buffer);
+        spanSizeInFrame, g_audioStreamInfo);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -273,13 +268,12 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_009, TestSize.Level1)
     configRet.streamInfo.format = INVALID_WIDTH;
     AudioService *releaseCallbackRet = AudioService::GetInstance();
     AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
-    std::shared_ptr<OHAudioBufferBase> buffer = nullptr;
     uint32_t totalSizeInFrame = TOTAL_SIZE_IN_FRAME;
     uint32_t spanSizeInFrame = SPAN_SIZE_IN_FRAME;
 
     EXPECT_EQ(audioProcessInServerRet.processBuffer_, nullptr);
     auto ret = audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame,
-        spanSizeInFrame, g_audioStreamInfo, buffer);
+        spanSizeInFrame, g_audioStreamInfo);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -295,11 +289,9 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_010, TestSize.Level1)
     AudioService *releaseCallbackRet = AudioService::GetInstance();
     AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
     audioProcessInServerRet.isInited_ = true;
-    std::shared_ptr<OHAudioBufferBase> buffer = nullptr;
     uint32_t totalSizeInFrame = TOTAL_SIZE_IN_FRAME;
     uint32_t spanSizeInFrame = SPAN_SIZE_IN_FRAME;
-    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame,
-        spanSizeInFrame, g_audioStreamInfo, buffer);
+    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame, spanSizeInFrame, g_audioStreamInfo);
 
     audioProcessInServerRet.streamStatus_->store(STREAM_STAND_BY);
     EXPECT_EQ(audioProcessInServerRet.streamStatus_->load(), STREAM_STAND_BY);
@@ -321,11 +313,9 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_011, TestSize.Level1)
     configRet.audioMode = AUDIO_MODE_PLAYBACK;
     AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
     audioProcessInServerRet.isInited_ = true;
-    std::shared_ptr<OHAudioBufferBase> buffer = nullptr;
     uint32_t totalSizeInFrame = TOTAL_SIZE_IN_FRAME;
     uint32_t spanSizeInFrame = SPAN_SIZE_IN_FRAME;
-    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame,
-        spanSizeInFrame, g_audioStreamInfo, buffer);
+    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame, spanSizeInFrame, g_audioStreamInfo);
 
     audioProcessInServerRet.streamStatus_->store(STREAM_STAND_BY);
     EXPECT_EQ(audioProcessInServerRet.streamStatus_->load(), STREAM_STAND_BY);
@@ -353,11 +343,9 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_012, TestSize.Level1)
     configRet.audioMode = AUDIO_MODE_PLAYBACK;
     AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
     audioProcessInServerRet.isInited_ = true;
-    std::shared_ptr<OHAudioBufferBase> buffer = nullptr;
     uint32_t totalSizeInFrame = TOTAL_SIZE_IN_FRAME;
     uint32_t spanSizeInFrame = SPAN_SIZE_IN_FRAME;
-    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame,
-        spanSizeInFrame, g_audioStreamInfo, buffer);
+    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame, spanSizeInFrame, g_audioStreamInfo);
 
     audioProcessInServerRet.streamStatus_->store(STREAM_STARTING);
     EXPECT_EQ(audioProcessInServerRet.streamStatus_->load(), STREAM_STARTING);
@@ -384,11 +372,9 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_013, TestSize.Level1)
     configRet.callerUid = INTELL_VOICE_SERVICR_UID;
     AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
     audioProcessInServerRet.isInited_ = true;
-    std::shared_ptr<OHAudioBufferBase> buffer = nullptr;
     uint32_t totalSizeInFrame = TOTAL_SIZE_IN_FRAME;
     uint32_t spanSizeInFrame = SPAN_SIZE_IN_FRAME;
-    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame,
-        spanSizeInFrame, g_audioStreamInfo, buffer);
+    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame, spanSizeInFrame, g_audioStreamInfo);
 
     audioProcessInServerRet.streamStatus_->store(STREAM_STARTING);
     EXPECT_EQ(audioProcessInServerRet.streamStatus_->load(), STREAM_STARTING);
@@ -413,11 +399,9 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_014, TestSize.Level1)
     AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
     audioProcessInServerRet.isInited_ = true;
     audioProcessInServerRet.needCheckBackground_ = true;
-    std::shared_ptr<OHAudioBufferBase> buffer = nullptr;
     uint32_t totalSizeInFrame = TOTAL_SIZE_IN_FRAME;
     uint32_t spanSizeInFrame = SPAN_SIZE_IN_FRAME;
-    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame,
-        spanSizeInFrame, g_audioStreamInfo, buffer);
+    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame, spanSizeInFrame, g_audioStreamInfo);
     audioProcessInServerRet.streamStatus_->store(STREAM_PAUSING);
     bool isFlush = true;
 
@@ -442,11 +426,9 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_015, TestSize.Level1)
     configRet.audioMode = AUDIO_MODE_PLAYBACK;
     AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
     audioProcessInServerRet.isInited_ = true;
-    std::shared_ptr<OHAudioBufferBase> buffer = nullptr;
     uint32_t totalSizeInFrame = TOTAL_SIZE_IN_FRAME;
     uint32_t spanSizeInFrame = SPAN_SIZE_IN_FRAME;
-    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame,
-        spanSizeInFrame, g_audioStreamInfo, buffer);
+    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame, spanSizeInFrame, g_audioStreamInfo);
     audioProcessInServerRet.streamStatus_->store(STREAM_PAUSING);
     bool isFlush = true;
 
@@ -470,11 +452,9 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_016, TestSize.Level1)
     AudioService *releaseCallbackRet = AudioService::GetInstance();
     AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
     audioProcessInServerRet.isInited_ = true;
-    std::shared_ptr<OHAudioBufferBase> buffer = nullptr;
     uint32_t totalSizeInFrame = TOTAL_SIZE_IN_FRAME;
     uint32_t spanSizeInFrame = SPAN_SIZE_IN_FRAME;
-    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame,
-        spanSizeInFrame, g_audioStreamInfo, buffer);
+    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame, spanSizeInFrame, g_audioStreamInfo);
 
     audioProcessInServerRet.streamStatus_->store(STREAM_STARTING);
     EXPECT_EQ(audioProcessInServerRet.streamStatus_->load(), STREAM_STARTING);
@@ -496,11 +476,9 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_017, TestSize.Level1)
     configRet.audioMode = AUDIO_MODE_PLAYBACK;
     AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
     audioProcessInServerRet.isInited_ = true;
-    std::shared_ptr<OHAudioBufferBase> buffer = nullptr;
     uint32_t totalSizeInFrame = TOTAL_SIZE_IN_FRAME;
     uint32_t spanSizeInFrame = SPAN_SIZE_IN_FRAME;
-    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame,
-        spanSizeInFrame, g_audioStreamInfo, buffer);
+    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame, spanSizeInFrame, g_audioStreamInfo);
 
     audioProcessInServerRet.streamStatus_->store(STREAM_STARTING);
     EXPECT_EQ(audioProcessInServerRet.streamStatus_->load(), STREAM_STARTING);
@@ -526,11 +504,9 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_018, TestSize.Level1)
     configRet.audioMode = AUDIO_MODE_PLAYBACK;
     AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
     audioProcessInServerRet.isInited_ = true;
-    std::shared_ptr<OHAudioBufferBase> buffer = nullptr;
     uint32_t totalSizeInFrame = TOTAL_SIZE_IN_FRAME;
     uint32_t spanSizeInFrame = SPAN_SIZE_IN_FRAME;
-    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame,
-        spanSizeInFrame, g_audioStreamInfo, buffer);
+    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame, spanSizeInFrame, g_audioStreamInfo);
 
     audioProcessInServerRet.streamStatus_->store(STREAM_STARTING);
     EXPECT_EQ(audioProcessInServerRet.streamStatus_->load(), STREAM_STARTING);
@@ -557,11 +533,9 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_019, TestSize.Level1)
     configRet.callerUid = INTELL_VOICE_SERVICR_UID;
     AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
     audioProcessInServerRet.isInited_ = true;
-    std::shared_ptr<OHAudioBufferBase> buffer = nullptr;
     uint32_t totalSizeInFrame = TOTAL_SIZE_IN_FRAME;
     uint32_t spanSizeInFrame = SPAN_SIZE_IN_FRAME;
-    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame,
-        spanSizeInFrame, g_audioStreamInfo, buffer);
+    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame, spanSizeInFrame, g_audioStreamInfo);
 
     audioProcessInServerRet.streamStatus_->store(STREAM_STARTING);
     EXPECT_EQ(audioProcessInServerRet.streamStatus_->load(), STREAM_STARTING);
@@ -586,11 +560,9 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_020, TestSize.Level1)
     AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
     audioProcessInServerRet.isInited_ = true;
     audioProcessInServerRet.needCheckBackground_ = true;
-    std::shared_ptr<OHAudioBufferBase> buffer = nullptr;
     uint32_t totalSizeInFrame = TOTAL_SIZE_IN_FRAME;
     uint32_t spanSizeInFrame = SPAN_SIZE_IN_FRAME;
-    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame,
-        spanSizeInFrame, g_audioStreamInfo, buffer);
+    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame, spanSizeInFrame, g_audioStreamInfo);
     audioProcessInServerRet.streamStatus_->store(STREAM_STOPPING);
 
     int32_t ret = 0;
@@ -615,11 +587,9 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_021, TestSize.Level1)
     configRet.audioMode = AUDIO_MODE_PLAYBACK;
     AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
     audioProcessInServerRet.isInited_ = true;
-    std::shared_ptr<OHAudioBufferBase> buffer = nullptr;
     uint32_t totalSizeInFrame = TOTAL_SIZE_IN_FRAME;
     uint32_t spanSizeInFrame = SPAN_SIZE_IN_FRAME;
-    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame,
-        spanSizeInFrame, g_audioStreamInfo, buffer);
+    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame, spanSizeInFrame, g_audioStreamInfo);
     audioProcessInServerRet.streamStatus_->store(STREAM_STOPPING);
 
     int32_t ret = 0;
@@ -644,11 +614,9 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_022, TestSize.Level1)
     AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
     audioProcessInServerRet.isInited_ = true;
     audioProcessInServerRet.needCheckBackground_ = true;
-    std::shared_ptr<OHAudioBufferBase> buffer = nullptr;
     uint32_t totalSizeInFrame = TOTAL_SIZE_IN_FRAME;
     uint32_t spanSizeInFrame = SPAN_SIZE_IN_FRAME;
-    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame,
-        spanSizeInFrame, g_audioStreamInfo, buffer);
+    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame, spanSizeInFrame, g_audioStreamInfo);
     audioProcessInServerRet.streamStatus_->store(STREAM_STOPPING);
     bool isSwitchStream = false;
 
@@ -675,11 +643,9 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_023, TestSize.Level1)
     configRet.audioMode = AUDIO_MODE_PLAYBACK;
     AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
     audioProcessInServerRet.isInited_ = true;
-    std::shared_ptr<OHAudioBufferBase> buffer = nullptr;
     uint32_t totalSizeInFrame = TOTAL_SIZE_IN_FRAME;
     uint32_t spanSizeInFrame = SPAN_SIZE_IN_FRAME;
-    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame,
-        spanSizeInFrame, g_audioStreamInfo, buffer);
+    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame, spanSizeInFrame, g_audioStreamInfo);
     audioProcessInServerRet.streamStatus_->store(STREAM_STOPPING);
     bool isSwitchStream = false;
 
@@ -709,11 +675,9 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_024, TestSize.Level1)
     audioProcessInServerRet.Dump(dumpStringRet1);
 
     audioProcessInServerRet.isInited_ = true;
-    std::shared_ptr<OHAudioBufferBase> buffer = nullptr;
     uint32_t totalSizeInFrame = TOTAL_SIZE_IN_FRAME;
     uint32_t spanSizeInFrame = SPAN_SIZE_IN_FRAME;
-    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame,
-        spanSizeInFrame, g_audioStreamInfo, buffer);
+    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame, spanSizeInFrame, g_audioStreamInfo);
     audioProcessInServerRet.streamStatus_->store(STREAM_STOPPING);
     std::string dumpStringRet2;
 
@@ -1185,11 +1149,9 @@ HWTEST(AudioProcessInServerUnitTest, UpdateStreamInfo_001, TestSize.Level1)
     AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
     audioProcessInServerRet.isInited_ = true;
     audioProcessInServerRet.needCheckBackground_ = true;
-    std::shared_ptr<OHAudioBufferBase> buffer = nullptr;
     uint32_t totalSizeInFrame = TOTAL_SIZE_IN_FRAME;
     uint32_t spanSizeInFrame = SPAN_SIZE_IN_FRAME;
-    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame,
-        spanSizeInFrame, g_audioStreamInfo, buffer);
+    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame, spanSizeInFrame, g_audioStreamInfo);
     audioProcessInServerRet.streamStatus_->store(STREAM_STOPPING);
     bool isSwitchStream = false;
 
