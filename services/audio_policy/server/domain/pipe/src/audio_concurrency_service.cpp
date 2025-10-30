@@ -17,6 +17,7 @@
 #endif
 
 #include "audio_utils.h"
+#include "audio_stream_enum.h"
 #include "audio_stream_collector.h"
 #include "audio_concurrency_service.h"
 
@@ -37,7 +38,7 @@ static const std::map<std::pair<AudioMode, uint32_t>, AudioPipeType> pipeTypeMap
     {{AUDIO_MODE_RECORD, AUDIO_INPUT_FLAG_FAST | AUDIO_INPUT_FLAG_VOIP}, PIPE_TYPE_IN_VOIP},
     {{AUDIO_MODE_RECORD, AUDIO_INPUT_FLAG_FAST}, PIPE_TYPE_IN_LOWLATENCY},
     {{AUDIO_MODE_RECORD, AUDIO_INPUT_FLAG_AI}, PIPE_TYPE_IN_NORMAL_AI}
-}
+};
 
 void AudioConcurrencyService::Init()
 {
