@@ -460,15 +460,15 @@ HWTEST_F(AudioInterruptUnitTest, AudioInterruptService_021, TestSize.Level1)
     auto interruptServiceTest = GetTnterruptServiceTest();
     sptr<AudioPolicyServer> server = nullptr;
     interruptServiceTest->zonesMap_.clear();
-    interruptServiceTest->ClearAudioFocusInfoListOnAccountsChanged(0);
+    interruptServiceTest->ClearAudioFocusInfoListOnAccountsChanged(0, 1);
     interruptServiceTest->zonesMap_[0] = std::make_shared<AudioInterruptZone>();
     interruptServiceTest->handler_ = nullptr;
 
     EXPECT_EQ(interruptServiceTest->zonesMap_[0]->audioFocusInfoList.empty(), true);
-    interruptServiceTest->ClearAudioFocusInfoListOnAccountsChanged(0);
+    interruptServiceTest->ClearAudioFocusInfoListOnAccountsChanged(0, 1);
     interruptServiceTest->SetCallbackHandler(GetServerHandlerTest());
     EXPECT_EQ(interruptServiceTest->zonesMap_[0]->audioFocusInfoList.empty(), true);
-    interruptServiceTest->ClearAudioFocusInfoListOnAccountsChanged(0);
+    interruptServiceTest->ClearAudioFocusInfoListOnAccountsChanged(0, 1);
     AudioInterrupt a1, a2, a3, a4, a5, a6;
     a1.streamUsage = StreamUsage::STREAM_USAGE_VOICE_MODEM_COMMUNICATION;
     a2.streamUsage = StreamUsage::STREAM_USAGE_VOICE_RINGTONE;
@@ -483,7 +483,7 @@ HWTEST_F(AudioInterruptUnitTest, AudioInterruptService_021, TestSize.Level1)
     interruptServiceTest->zonesMap_[0]->audioFocusInfoList.push_back({a5, AudioFocuState::ACTIVE});
     interruptServiceTest->zonesMap_[0]->audioFocusInfoList.push_back({a6, AudioFocuState::ACTIVE});
     EXPECT_EQ(interruptServiceTest->zonesMap_[0]->audioFocusInfoList.size(), 6);
-    interruptServiceTest->ClearAudioFocusInfoListOnAccountsChanged(0);
+    interruptServiceTest->ClearAudioFocusInfoListOnAccountsChanged(0, 1);
     EXPECT_EQ(interruptServiceTest->zonesMap_[0]->audioFocusInfoList.size(), 2);
 }
 
@@ -853,47 +853,6 @@ HWTEST_F(AudioInterruptUnitTest, AudioInterruptService_040, TestSize.Level1)
     EXPECT_EQ(interruptServiceTest->zonesMap_[0]->audioFocusInfoList.size(), 1);
     interruptServiceTest->ClearAudioFocusBySessionID(1);
     EXPECT_EQ(interruptServiceTest->zonesMap_[0]->audioFocusInfoList.size(), 0);
-}
-
-/**
-* @tc.name  : Test OnUserUnlocked_.
-* @tc.number: OnUserUnlocked_001
-* @tc.desc  : Test OnUserUnlocked_
-*/
-HWTEST_F(AudioInterruptUnitTest, OnUserUnlocked_001, TestSize.Level1)
-{
-    auto interruptServiceTest = GetTnterruptServiceTest();
-    sptr<AudioPolicyServer> server = nullptr;
-    CachedFocusInfo c1, c2, c3;
-    int32_t userId = 1001;
-    c1.sessionId = 2001;
-    c2.sessionId = 2002;
-    c3.sessionId = 2003;
-    c1.interruptEvent = {INTERRUPT_TYPE_BEGIN, INTERRUPT_FORCE, INTERRUPT_HINT_STOP, 1.0f};
-    c2.interruptEvent = {INTERRUPT_TYPE_BEGIN, INTERRUPT_FORCE, INTERRUPT_HINT_PAUSE, 1.0f};
-    c3.interruptEvent = {INTERRUPT_TYPE_BEGIN, INTERRUPT_FORCE, INTERRUPT_HINT_PAUSE, 1.0f};
-    std::lock_guard<std::mutex> lock(interruptServiceTest->cachedFocusMutex_);
-    interruptServiceTest->cachedFocusMap_[userId].push_back(c1);
-    interruptServiceTest->cachedFocusMap_[userId].push_back(c2);
-    interruptServiceTest->cachedFocusMap_[userId].push_back(c3);
-
-    interruptServiceTest->OnUserUnlocked(userId);
-    EXPECT_EQ(interruptServiceTest->cachedFocusMap_.count(userId), 0);
-}
-
-/**
-* @tc.name  : Test OnUserUnlocked_.
-* @tc.number: OnUserUnlocked_002
-* @tc.desc  : Test OnUserUnlocked_
-*/
-HWTEST_F(AudioInterruptUnitTest, OnUserUnlocked_002, TestSize.Level1)
-{
-    auto interruptServiceTest = GetTnterruptServiceTest();
-    int32_t userId = 1001;
-    std::lock_guard<std::mutex> lock(interruptServiceTest->cachedFocusMutex_);
-    interruptServiceTest->cachedFocusMap_.clear();
-    interruptServiceTest->OnUserUnlocked(userId);
-    EXPECT_EQ(interruptServiceTest->cachedFocusMap_.count(userId), 0);
 }
 
 /**
@@ -2397,6 +2356,42 @@ HWTEST_F(AudioInterruptUnitTest, InjectInterruptToAudioZone_010, TestSize.Level1
         interruptServiceTest->InjectInterruptToAudioZone(0, "1", interrupts);
     );
     EXPECT_EQ(interruptServiceTest->zonesMap_[0]->audioFocusInfoList.size(), 3);
+}
+
+/**
+* @tc.name  : Test InjectInterruptToAudioZone
+* @tc.number: InjectInterruptToAudioZone_011
+* @tc.desc  : Test InjectInterruptToAudioZone
+*/
+HWTEST_F(AudioInterruptUnitTest, InjectInterruptToAudioZone_011, TestSize.Level1)
+{
+    sptr<AudioPolicyServer> server = new (std::nothrow) AudioPolicyServer(SYSTEM_ABILITY_ID, RUN_ON_CREATE);
+    server->interruptService_ = std::make_shared<AudioInterruptService>();
+    server->interruptService_->Init(server);
+    auto interruptServiceTest = server->interruptService_;
+    AudioFocusList interrupts;
+    auto coreService = std::make_shared<AudioCoreService>();
+    server->eventEntry_ = std::make_shared<AudioCoreService::EventEntry>(coreService);
+    server->eventEntry_->coreService_ = std::make_shared<AudioCoreService>();
+
+    interruptServiceTest->zonesMap_.clear();
+    interruptServiceTest->zonesMap_[0] = std::make_shared<AudioInterruptZone>();
+    auto &focusList = interruptServiceTest->zonesMap_[0]->audioFocusInfoList;
+
+    AudioInterrupt interrupt;
+    interrupt.streamUsage = STREAM_USAGE_MUSIC;
+    interrupt.audioFocusType.streamType = STREAM_MUSIC;
+    interrupt.streamId = 100100;
+    interrupt.uid = 100;
+    interrupt.deviceTag = "ABCDEFG";
+    focusList.emplace_back(std::make_pair(interrupt, PLACEHOLDER));
+    interrupts.emplace_back(std::make_pair(interrupt, ACTIVE));
+
+    SetUid1041();
+    EXPECT_NO_THROW(
+        interruptServiceTest->InjectInterruptToAudioZone(0, "ABCDEFG", interrupts);
+    );
+    EXPECT_NE(interruptServiceTest->zonesMap_[0]->audioFocusInfoList.size(), -1);
 }
 
 /**

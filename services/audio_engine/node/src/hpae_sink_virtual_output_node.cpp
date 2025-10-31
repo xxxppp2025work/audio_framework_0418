@@ -29,7 +29,6 @@ namespace OHOS {
 namespace AudioStandard {
 namespace HPAE {
 static constexpr uint32_t DEFAULT_RING_BUFFER_NUM = 1;
-static constexpr uint32_t DEFAULT_FRAME_LEN_MS = 20;
 static constexpr uint32_t MS_PER_SECOND = 1000;
 
 HpaeSinkVirtualOutputNode::HpaeSinkVirtualOutputNode(HpaeNodeInfo &nodeInfo)
@@ -41,7 +40,7 @@ HpaeSinkVirtualOutputNode::HpaeSinkVirtualOutputNode(HpaeNodeInfo &nodeInfo)
 #ifdef ENABLE_HIDUMP_DFX
     SetNodeName("HpaeSinkVirtualOutputNode");
     if (auto callback = GetNodeStatusCallback().lock()) {
-        callback->OnNotifyDfxNodeInfo(true, 0, GetNodeInfo());
+        callback->OnNotifyDfxNodeAdmin(true, GetNodeInfo());
     }
 #endif
     ringCache_ = AudioRingCache::Create(GetRingCacheSize());
@@ -62,6 +61,9 @@ HpaeSinkVirtualOutputNode::~HpaeSinkVirtualOutputNode()
 #ifdef ENABLE_HIDUMP_DFX
     AUDIO_INFO_LOG("NodeId: %{public}u NodeName: %{public}s destructed.",
         GetNodeId(), GetNodeName().c_str());
+    if (auto callback = GetNodeStatusCallback().lock()) {
+        callback->OnNotifyDfxNodeAdmin(false, GetNodeInfo());
+    }
 #endif
 }
 
@@ -168,7 +170,7 @@ void HpaeSinkVirtualOutputNode::Connect(const std::shared_ptr<OutputNode<HpaePcm
     inputStream_.Connect(preNode->GetSharedInstance(), preNode->GetOutputPort());
 #ifdef ENABLE_HIDUMP_DFX
     if (auto callback = GetNodeStatusCallback().lock()) {
-        callback->OnNotifyDfxNodeInfo(true, GetNodeId(), preNode->GetSharedInstance()->GetNodeInfo());
+        callback->OnNotifyDfxNodeInfo(true, GetNodeId(), preNode->GetSharedInstance()->GetNodeId());
     }
 #endif
 }
@@ -179,7 +181,7 @@ void HpaeSinkVirtualOutputNode::DisConnect(const std::shared_ptr<OutputNode<Hpae
 #ifdef ENABLE_HIDUMP_DFX
     if (auto callback = GetNodeStatusCallback().lock()) {
         auto preNodeReal = preNode->GetSharedInstance();
-        callback->OnNotifyDfxNodeInfo(false, preNodeReal->GetNodeId(), preNodeReal->GetNodeInfo());
+        callback->OnNotifyDfxNodeInfo(false, GetNodeId(), preNodeReal->GetNodeId());
     }
 #endif
 }
@@ -278,7 +280,7 @@ int32_t HpaeSinkVirtualOutputNode::ReloadNode(HpaeNodeInfo nodeInfo)
 size_t HpaeSinkVirtualOutputNode::GetRingCacheSize()
 {
     size_t frameBytes = static_cast<size_t>(GetSizeFromFormat(SAMPLE_F32LE)) * GetSampleRate() *
-        DEFAULT_FRAME_LEN_MS / MS_PER_SECOND * GetChannelCount();
+        FRAME_LEN_20MS / MS_PER_SECOND * GetChannelCount();
     return DEFAULT_RING_BUFFER_NUM * frameBytes;
 }
 }  // namespace HPAE

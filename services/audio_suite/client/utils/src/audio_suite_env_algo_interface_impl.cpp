@@ -27,6 +27,9 @@
 namespace OHOS {
 namespace AudioStandard {
 namespace AudioSuite {
+namespace {
+const std::string ALGO_SO_PATH = "/system/lib64/libimedia_sws.z.so";
+}
 
 AudioSuiteEnvAlgoInterfaceImpl::AudioSuiteEnvAlgoInterfaceImpl()
 {}
@@ -44,7 +47,7 @@ int32_t AudioSuiteEnvAlgoInterfaceImpl::Init()
         AUDIO_ERR_LOG("AudioSuiteEnvAlgoInterfaceImpl already inited");
         return ERROR;
     }
-    std::string soPath = "/system/lib64/libimedia_sws.z.so";
+    std::string soPath = ALGO_SO_PATH;
     libHandle_ = dlopen(soPath.c_str(), RTLD_LAZY | RTLD_GLOBAL);
     CHECK_AND_RETURN_RET_LOG(libHandle_ != nullptr, ERROR, "dlopen algo: %{private}s so fail", soPath.c_str());
 
@@ -59,15 +62,16 @@ int32_t AudioSuiteEnvAlgoInterfaceImpl::Init()
     algoApi_.getPara = reinterpret_cast<FuniMedia_Env_GetParams>(dlsym(libHandle_, "iMedia_Env_GetParams"));
     CHECK_AND_RETURN_RET_LOG(algoApi_.getPara != nullptr, ERROR, "Failed to get symbol iMedia_Env_GetParams");
 
-    int32_t ret = algoApi_.getSize(&stSize);
+    int32_t ret = algoApi_.getSize(&stSize_);
     CHECK_AND_RETURN_RET_LOG(ret == IMEDIA_SWS_EOK, ret, "iMedia_Env_GetSize ERROR: %{public}d", ret);
 
-    runBuf_.resize(stSize.iStrSize);
-    scratchBuf_.resize(stSize.iScracthSize);
+    runBuf_.resize(stSize_.iStrSize);
+    scratchBuf_.resize(stSize_.iScracthSize);
     isEnvAlgoInit_ = true;
     AUDIO_INFO_LOG("ALGO Init End, size of runBuf: %{public}d, size of scratchBuf: %{public}d",
-        stSize.iStrSize,
-        stSize.iScracthSize);
+        stSize_.iStrSize,
+        stSize_.iScracthSize);
+    para_ = IMEDIA_SWS_ENV_BROADCAST;
     return SUCCESS;
 }
 
@@ -84,31 +88,35 @@ int32_t AudioSuiteEnvAlgoInterfaceImpl::Deinit()
     return SUCCESS;
 }
 
-iMedia_Env_PARA StringToEnvMode(const std::string &modStr)
+int32_t StringToEnvMode(const std::string &modStr, iMedia_Env_PARA &para)
 {
     if (modStr == "0") {
-        AUDIO_INFO_LOG("Set EnvMode to BROADCAST");
-        return IMEDIA_SWS_ENV_BROADCAST;
+        AUDIO_INFO_LOG("EnvMode is Close");
+        para = IMEDIA_SWS_ENV_BROADCAST;
     } else if (modStr == "1") {
-        AUDIO_INFO_LOG("Set EnvMode to TELEPHONE_RECEIVER");
-
-        return IMEDIA_SWS_ENV_TELEPHONE_RECEIVER;
+        AUDIO_INFO_LOG("Set EnvMode to BROADCAST");
+        para = IMEDIA_SWS_ENV_BROADCAST;
     } else if (modStr == "2") {
-        AUDIO_INFO_LOG("Set EnvMode to UNDER_WATER");
-        return IMEDIA_SWS_ENV_UNDER_WATER;
+        AUDIO_INFO_LOG("Set EnvMode to TELEPHONE_RECEIVER");
+        para = IMEDIA_SWS_ENV_TELEPHONE_RECEIVER;
     } else if (modStr == "3") {
+        AUDIO_INFO_LOG("Set EnvMode to UNDER_WATER");
+        para = IMEDIA_SWS_ENV_UNDER_WATER;
+    } else if (modStr == "4") {
         AUDIO_INFO_LOG("Set EnvMode to PHONOGRAPH");
-        return IMEDIA_SWS_ENV_PHONOGRAPH;
+        para = IMEDIA_SWS_ENV_PHONOGRAPH;
     } else {
         AUDIO_ERR_LOG("Unknow EnvMode %{public}s, Set EnvMode to BROADCAST", modStr.c_str());
-        return IMEDIA_SWS_ENV_BROADCAST;
+        return ERROR;
     }
+    return SUCCESS;
 }
 
-int32_t AudioSuiteEnvAlgoInterfaceImpl::SetParameter(const std::string &envType, const std::string &envType2)
+int32_t AudioSuiteEnvAlgoInterfaceImpl::SetParameter(const std::string &paramType, const std::string &paramValue)
 {
-    para = StringToEnvMode(envType);
-    int32_t ret = algoApi_.initAlgo(runBuf_.data(), scratchBuf_.data(), stSize.iScracthSize, para);
+    int32_t ret = StringToEnvMode(paramValue, para_);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "Set EnvMOde Failed");
+    ret = algoApi_.initAlgo(runBuf_.data(), scratchBuf_.data(), stSize_.iScracthSize, para_);
     if (IMEDIA_SWS_EOK != ret) {
         AUDIO_ERR_LOG("iMedia_Env_Init ERROR: %{public}d", ret);
         runBuf_.clear();
@@ -118,7 +126,7 @@ int32_t AudioSuiteEnvAlgoInterfaceImpl::SetParameter(const std::string &envType,
         AUDIO_INFO_LOG("iMedia_Env_Init Success");
     }
 
-    ret = algoApi_.setPara(runBuf_.data(), scratchBuf_.data(), stSize.iScracthSize, para);
+    ret = algoApi_.setPara(runBuf_.data(), scratchBuf_.data(), stSize_.iScracthSize, para_);
     if (IMEDIA_SWS_EOK != ret) {
         AUDIO_ERR_LOG("iMedia_Env_SetParams ERROR: %{public}d", ret);
         runBuf_.clear();
@@ -126,38 +134,44 @@ int32_t AudioSuiteEnvAlgoInterfaceImpl::SetParameter(const std::string &envType,
         return ERROR;
     }
 
-    frameLen = IMEDIA_SWS_FRAME_LEN * ALGO_CHANNEL_NUM;
-    inputSamples = frameLen * AUDIO_DURATION;
-    dataIn.resize(frameLen);
-    dataOut.resize(frameLen);
+    frameLen_ = IMEDIA_SWS_FRAME_LEN * ALGO_CHANNEL_NUM;
+    inputSamples_ = frameLen_ * AUDIO_DURATION;
+    dataIn_.resize(frameLen_);
+    dataOut_.resize(frameLen_);
 
-    stData.piDataIn = reinterpret_cast<IMEDIA_INT32 *>(dataIn.data());
-    stData.piDataOut = reinterpret_cast<IMEDIA_INT32 *>(dataOut.data());
-    stData.iSize = IMEDIA_SWS_FRAME_LEN;
-    stData.iEnable_SWS = 1;
-    stData.iData_Format16 = 1;
-    stData.iData_Channel = ALGO_CHANNEL_NUM;
-    stData.iMasterVolume = MASTERVOLUME;
+    stData_.piDataIn = reinterpret_cast<IMEDIA_INT32 *>(dataIn_.data());
+    stData_.piDataOut = reinterpret_cast<IMEDIA_INT32 *>(dataOut_.data());
+    stData_.iSize = IMEDIA_SWS_FRAME_LEN;
+    stData_.iEnable_SWS = 1;
+    stData_.iData_Format16 = 1;
+    stData_.iData_Channel = ALGO_CHANNEL_NUM;
+    stData_.iMasterVolume = MASTERVOLUME;
 
     AUDIO_INFO_LOG("Set Env Parameter Success");
     return SUCCESS;
 }
 
-int32_t AudioSuiteEnvAlgoInterfaceImpl::GetParameter(const std::string &oldtype, std::string &type)
+int32_t AudioSuiteEnvAlgoInterfaceImpl::GetParameter(const std::string &paramType, std::string &paramValue)
 {
-    iMedia_Env_PARA param;
+    iMedia_Env_PARA param = {};
     algoApi_.getPara(runBuf_.data(), &param);
-    if (param != para) {
+    if (param != para_) {
         AUDIO_ERR_LOG("Set or get wrong param, set = %{public}d, get = %{public}d",
-            static_cast<int32_t>(para),
+            static_cast<int32_t>(para_),
             static_cast<int32_t>(param));
         return ERROR;
     }
+    paramValue = std::to_string(static_cast<int32_t>(param) + static_cast<int32_t>(1));
     return SUCCESS;
 }
 
 int32_t AudioSuiteEnvAlgoInterfaceImpl::Apply(std::vector<uint8_t *> &pcmInBuf, std::vector<uint8_t *> &pcmOutBuf)
 {
+    CHECK_AND_RETURN_RET_LOG(!pcmInBuf.empty(), ERROR, "pcmInBuf is empty");
+    CHECK_AND_RETURN_RET_LOG(pcmInBuf[0] != nullptr, ERROR, "pcmInBuf[0] is empty");
+    CHECK_AND_RETURN_RET_LOG(!pcmOutBuf.empty(), ERROR, "pcmOutBuf is empty");
+    CHECK_AND_RETURN_RET_LOG(pcmOutBuf[0] != nullptr, ERROR, "pcmOutBuf[0] is empty");
+
     int32_t ret = -1;
     size_t start = 0;
     size_t i = 0;
@@ -169,20 +183,20 @@ int32_t AudioSuiteEnvAlgoInterfaceImpl::Apply(std::vector<uint8_t *> &pcmInBuf, 
     }
     AUDIO_DEBUG_LOG("iMedia_Env_Apply Start");
 
-    while (inputSamples >= start + frameLen) {
-        frameLen = frameLen < inputSamples - start ? frameLen : inputSamples - start;
-        for (i = 0; i < frameLen; i++) {
-            dataIn[i] = static_cast<IMEDIA_INT32>(bufIn[start + i]);
-            dataIn[i] <<= TWO_BYTES_WIDTH;
+    while (inputSamples_ >= start + frameLen_) {
+        frameLen_ = frameLen_ < inputSamples_ - start ? frameLen_ : inputSamples_ - start;
+        for (i = 0; i < frameLen_; i++) {
+            dataIn_[i] = static_cast<uint32_t>(bufIn[start + i]);
+            dataIn_[i] <<= TWO_BYTES_WIDTH;
         }
 
-        ret = algoApi_.applyAlgo(runBuf_.data(), scratchBuf_.data(), scratchBuf_.size(), &stData);
+        ret = algoApi_.applyAlgo(runBuf_.data(), scratchBuf_.data(), scratchBuf_.size(), &stData_);
         AUDIO_DEBUG_LOG("applyAlgo end");
         CHECK_AND_RETURN_RET_LOG(ret == IMEDIA_SWS_EOK, ret, "iMedia_SWS_Apply ERROR:%{public}d", ret);
-        for (i = 0; i < frameLen; i++) {
-            pcmOut[start + i] = ((unsigned int)dataOut[i] >> TWO_BYTES_WIDTH);
+        for (i = 0; i < frameLen_; i++) {
+            pcmOut[start + i] = ((unsigned int)dataOut_[i] >> TWO_BYTES_WIDTH);
         }
-        start = start + frameLen < inputSamples ? start + frameLen : inputSamples;
+        start = start + frameLen_ < inputSamples_ ? start + frameLen_ : inputSamples_;
     }
     AUDIO_DEBUG_LOG("iMedia_Env_Apply End");
     return ret;
