@@ -331,7 +331,7 @@ HWTEST(SleAudioDeviceManagerUnitTest, Send_Get_001, TestSize.Level1)
     uint32_t streamType = 1;
     uint32_t delayValue = 0;
     
-    int32_t ret = sleAudioDeviceManager_->SendUserSelection(device, streamType);
+    int32_t ret = sleAudioDeviceManager_->SendUserSelection(device, streamType, USER_SELECT_SLE);
     EXPECT_EQ(ret, ERR_INVALID_PARAM);
 
     int32_t result = sleAudioDeviceManager_->GetRenderPosition(device, delayValue);
@@ -355,7 +355,7 @@ HWTEST(SleAudioDeviceManagerUnitTest, Send_Get_002, TestSize.Level1)
     uint32_t streamType = 1;
     uint32_t delayValue = 0;
     
-    int32_t ret = sleAudioDeviceManager_->SendUserSelection(device, streamType);
+    int32_t ret = sleAudioDeviceManager_->SendUserSelection(device, streamType, USER_SELECT_SLE);
     EXPECT_EQ(ret, SUCCESS);
 
     int32_t result = sleAudioDeviceManager_->GetRenderPosition(device, delayValue);
