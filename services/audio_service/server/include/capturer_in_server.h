@@ -69,6 +69,8 @@ public:
     bool TurnOnMicIndicator(CapturerState capturerState);
     bool TurnOffMicIndicator(CapturerState capturerState);
 
+    void ReleaseCaptureInjector(uint32_t streamId);
+
 private:
     bool CheckBGCapture();
     int32_t InitCacheBuffer(size_t targetSize);
