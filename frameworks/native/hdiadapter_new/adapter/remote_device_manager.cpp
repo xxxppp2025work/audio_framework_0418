@@ -537,6 +537,19 @@ int32_t RemoteDeviceManager::HandleStateChangeEvent(const std::string &adapterNa
     return SUCCESS;
 }
 
+int32_t RemoteDeviceManager::GetRenderIdFromCondition(const char *condition)
+{
+    int32_t renderId = -1;
+    const char *target = "renderId=";
+    const char *start = strstr(condition, target);
+    CHECK_AND_RETURN_RET_LOG(start != nullptr, ERR_READ_FAILED, "not find renderId info in condition");
+
+    int32_t ret = sscanf_s(start, "renderId=%d", &renderId);
+    CHECK_AND_RETURN_RET_LOG(ret == 1, ERR_READ_FAILED, "not find renderId value");
+
+    return renderId;
+}
+
 int32_t RemoteDeviceManager::HandleRenderParamEvent(const std::string &adapterName, const AudioParamKey key,
     const char *condition, const char *value)
 {
@@ -549,12 +562,8 @@ int32_t RemoteDeviceManager::HandleRenderParamEvent(const std::string &adapterNa
         if (wrapper->renderCallbacks_.size() != 1) {
             AUDIO_WARNING_LOG("exist %{public}zu renders port in adapter", wrapper->renderCallbacks_.size());
         }
-        for (auto &cb : wrapper->renderCallbacks_) {
-            if (cb.second != nullptr) {
-                renderCallback = cb.second;
-                break;
-            }
-        }
+        int32_t renderId = GetRenderIdFromCondition(condition);
+        renderCallback = renderId != ERR_READ_FAILED ? wrapper->renderCallbacks_[renderId] : renderCallback;
     }
     CHECK_AND_RETURN_RET_LOG(renderCallback != nullptr, ERR_INVALID_HANDLE, "not find render port in adapter");
     renderCallback->OnAudioParamChange(adapterName, key, std::string(condition), std::string(value));
