@@ -545,14 +545,28 @@ int32_t RemoteDeviceManager::HandleRenderParamEvent(const std::string &adapterNa
         GetEncryptStr(adapterName).c_str());
     IDeviceManagerCallback *renderCallback = nullptr;
     {
+        int32_t renderId = -1;
+        const char *target = "renderId=";
+        const char *start = strstr(condition, target);
+        if (start != nullptr) {
+            int32_t ret = sscanf_s(start, "renderId=%d", &renderId);
+            if (ret != 1) {
+                renderId = -1;
+                AUDIO_WARNING_LOG("not find renderId");
+            }
+        }
         std::lock_guard<std::mutex> lock(wrapper->renderCallbackMtx_);
         if (wrapper->renderCallbacks_.size() != 1) {
             AUDIO_WARNING_LOG("exist %{public}zu renders port in adapter", wrapper->renderCallbacks_.size());
         }
-        for (auto &cb : wrapper->renderCallbacks_) {
-            if (cb.second != nullptr) {
-                renderCallback = cb.second;
-                break;
+        if (renderId != -1) {
+            renderCallback = wrapper->renderCallbacks_[renderId];
+        } else {
+            for (auto &cb : wrapper->renderCallbacks_) {
+                if (cb.second != nullptr) {
+                    renderCallback = cb.second;
+                    break;
+                }
             }
         }
     }
