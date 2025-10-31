@@ -586,8 +586,9 @@ int32_t CapturerInServer::StartInner()
 
 void CapturerInServer::RebuildCaptureInjector()
 {
-    CHECK_AND_RETURN_LOG(rebuildFlag_, "no nedd to rebuild");
+    CHECK_AND_RETURN_LOG(rebuildFlag_, "no need to rebuild");
     if (processConfig_.capturerInfo.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION) {
+        CHECK_AND_RETURN_LOG(PermissionUtil::VerifyIsAudio(), "not audio calling!");
         CoreServiceHandler::GetInstance().RebuildCaptureInjector(streamIndex_);
     }
     rebuildFlag_ = false;
@@ -724,7 +725,8 @@ int32_t CapturerInServer::Release(bool isSwitchStream)
         status_ = I_STATUS_INVALID;
         return ret;
     }
-    CoreServiceHandler::GetInstance().ReleaseCaptureInjector(streamIndex_);
+
+    ReleaseCaptureInjector(streamIndex_);
     if (status_ != I_STATUS_STOPPING &&
         status_ != I_STATUS_STOPPED) {
         HandleOperationStopped(CAPTURER_STAGE_STOP_BY_RELEASE);
@@ -757,6 +759,12 @@ int32_t CapturerInServer::Release(bool isSwitchStream)
         TurnOffMicIndicator(CAPTURER_RELEASED);
     }
     return SUCCESS;
+}
+
+void CapturerInServer::ReleaseCaptureInjector(uint32_t streamId)
+{
+    CHECK_AND_RETURN_LOG(PermissionUtil::VerifyIsAudio(), "not audio calling!");
+    CoreServiceHandler::GetInstance().ReleaseCaptureInjector(streamIndex_);
 }
 
 #ifdef HAS_FEATURE_INNERCAPTURER
