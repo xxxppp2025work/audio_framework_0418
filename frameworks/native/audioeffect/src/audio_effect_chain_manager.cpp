@@ -346,7 +346,7 @@ int32_t AudioEffectChainManager::SetAudioEffectChainDynamic(std::string &sceneTy
         AudioEffectDescriptor descriptor;
         descriptor.libraryName = effectToLibraryNameMap_[effect];
         descriptor.effectName = effect;
-        CHECK_AND_CONTINUE_LOG(effectToLibraryEntryMap_.count(effect) && effectToLibraryEntryMap_[effect] != nullptr,
+        ONTINUE_LOG(effectToLibraryEntryMap_.count(effect) && effectToLibraryEntryMap_[effect] != nullptr,
             "null AudioEffectLibEntry");
         int32_t ret = effectToLibraryEntryMap_[effect]->audioEffectLibHandle->createEffect(descriptor, &handle);
         CHECK_AND_CONTINUE_LOG(ret == 0, "EffectToLibraryEntryMap[%{public}s] createEffect fail", effect.c_str());
@@ -511,7 +511,7 @@ int32_t AudioEffectChainManager::EffectApVolumeUpdate(std::shared_ptr<AudioEffec
         if (sessionIDToEffectInfoMap_.find(*sessionId) == sessionIDToEffectInfoMap_.end()) {
             continue;
         }
-        CHECK_AND_CONTINUE_LOG(sessionIDToEffectInfoMap_[*sessionId].sceneMode != "EFFECT_NONE",
+        ONTINUE_LOG(sessionIDToEffectInfoMap_[*sessionId].sceneMode != "EFFECT_NONE",
             "sessionID:%{public}s, sceneMode is EFFECT_NONE, no send volume", (*sessionId).c_str());
         std::string sceneTypeTemp = sessionIDToEffectInfoMap_[*sessionId].sceneType;
         std::string sceneTypeAndDeviceKey = sceneTypeTemp + "_&_" + GetDeviceTypeName();

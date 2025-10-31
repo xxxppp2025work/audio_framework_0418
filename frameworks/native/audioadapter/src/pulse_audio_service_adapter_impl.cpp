@@ -439,7 +439,7 @@ int32_t PulseAudioServiceAdapterImpl::SetLocalDefaultSink(std::string name)
     for (auto sinkInput : allSinkInputs) {
         uint32_t sink = sinkInput.deviceSinkId;
         // the sink inputs connected to remote device remain the same
-        CHECK_AND_CONTINUE_LOG(std::find(remoteSinks.begin(), remoteSinks.end(), sink) == remoteSinks.end(),
+        ONTINUE_LOG(std::find(remoteSinks.begin(), remoteSinks.end(), sink) == remoteSinks.end(),
             "sink-input[%{public}d] connects with remote device[%{public}d]",
             sinkInput.paStreamId, sinkInput.deviceSinkId);
         // move the remaining sink inputs to the default sink
