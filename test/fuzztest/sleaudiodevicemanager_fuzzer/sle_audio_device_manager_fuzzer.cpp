@@ -192,7 +192,7 @@ public:
     {
         return 0;
     }
-    int32_t SendUserSelection(const std::string &device, uint32_t streamType) override
+    int32_t SendUserSelection(const std::string &device, uint32_t streamType, int32_t eventType, int32_t &ret) override
     {
         return 0;
     }
