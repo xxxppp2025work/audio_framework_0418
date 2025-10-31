@@ -541,12 +541,17 @@ int32_t AudioProcessInServer::Release(bool isSwitchStream)
     ret = releaseCallback_->OnProcessRelease(this, isSwitchStream);
     NotifyXperfOnPlayback(processConfig_.audioMode, XPERF_EVENT_RELEASE);
     HILOG_COMM_INFO("notify service release result: %{public}d", ret);
-    if (processConfig_.audioMode == AUDIO_MODE_RECORD) {
-        CoreServiceHandler::GetInstance().RemoveIdForInjector(sessionId_);
-    }
+    ReleaseCaptureInjector(sessionId_);
     streamStatusInServer_ = STREAM_RELEASED;
     RemoveStreamInfo();
     return SUCCESS;
+}
+
+void AudioProcessInServer::ReleaseCaptureInjector(uint32_t streamId)
+{
+    if (processConfig_.audioMode == AUDIO_MODE_RECORD) {
+        CoreServiceHandler::GetInstance().ReleaseCaptureInjector(streamId);
+    }
 }
 
 ProcessDeathRecipient::ProcessDeathRecipient(AudioProcessInServer *processInServer,
