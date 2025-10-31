@@ -64,7 +64,6 @@ static const char* PIPE_SOURCE = "fifo_input";
 static const char* INTERNAL_PORT = "internal";
 static const char* ROLE_SOURCE = "source";
 static const char* ROLE_SINK = "sink";
-static const char* PORT_NONE = "none";
 static const char* PRIMARY_DIRECT_VOIP = "direct_voip";
 static const char* PRIMARY_MMAP_VOIP = "mmap_voip";
 static const char* PRIMARY_MMAP = "mmap";
