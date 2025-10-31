@@ -419,6 +419,43 @@ HWTEST(AudioPolicyUtilsUnitTest, AudioPolicyUtilsUnitTest_020, TestSize.Level1)
 }
 
 /**
+ * @tc.name  : Test IsWirelessDevice API
+ * @tc.type  : FUNC
+ * @tc.number: AudioPolicyUtilsUnitTest_021
+ * @tc.desc  : Test IsWirelessDevice.
+*/
+HWTEST(AudioPolicyUtilsUnitTest, AudioPolicyUtilsUnitTest_021, TestSize.Level1)
+{
+    AudioPolicyUtils* audioPolicyUtilsTest_ = nullptr;
+    audioPolicyUtilsTest_ = &AudioPolicyUtils::GetInstance();
+    ASSERT_TRUE(audioPolicyUtilsTest_ != nullptr);
+
+    EXPECT_TRUE(audioPolicyUtilsTest_->IsVoiceStreamType(StreamUsage::STREAM_USAGE_VOICE_COMMUNICATION));
+    EXPECT_TRUE(audioPolicyUtilsTest_->IsVoiceStreamType(StreamUsage::STREAM_USAGE_NOTIFICATION_RINGTONE));
+    EXPECT_TRUE(audioPolicyUtilsTest_->IsVoiceStreamType(StreamUsage::STREAM_USAGE_VIDEO_COMMUNICATION));
+    EXPECT_TRUE(audioPolicyUtilsTest_->IsVoiceStreamType(StreamUsage::STREAM_USAGE_VOICE_MODEM_COMMUNICATION));
+    EXPECT_TRUE(audioPolicyUtilsTest_->IsVoiceStreamType(StreamUsage::STREAM_USAGE_VOICE_RINGTONE));
+    EXPECT_FALSE(audioPolicyUtilsTest_->IsVoiceStreamType(StreamUsage::STREAM_USAGE_MUSIC));
+}
+
+/**
+ * @tc.name  : Test IsWirelessDevice API
+ * @tc.type  : FUNC
+ * @tc.number: AudioPolicyUtilsUnitTest_022
+ * @tc.desc  : Test IsWirelessDevice.
+*/
+HWTEST(AudioPolicyUtilsUnitTest, AudioPolicyUtilsUnitTest_022, TestSize.Level1)
+{
+    AudioPolicyUtils* audioPolicyUtilsTest_ = nullptr;
+    audioPolicyUtilsTest_ = &AudioPolicyUtils::GetInstance();
+    ASSERT_TRUE(audioPolicyUtilsTest_ != nullptr);
+
+    EXPECT_TRUE(audioPolicyUtilsTest_->IsVoiceSourceType(SourceType::SOURCE_TYPE_VOICE_CALL));
+    EXPECT_TRUE(audioPolicyUtilsTest_->IsVoiceSourceType(SourceType::SOURCE_TYPE_VOICE_COMMUNICATION));
+    EXPECT_FALSE(audioPolicyUtilsTest_->IsVoiceSourceType(SourceType::SOURCE_TYPE_MIC));
+}
+
+/**
  * @tc.name  : Test AudioPolicyUtils
  * @tc.number: ClearScoDeviceSuspendState_001
  * @tc.desc  : Test ClearScoDeviceSuspendState
