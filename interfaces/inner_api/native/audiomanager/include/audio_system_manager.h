@@ -759,7 +759,7 @@ public:
      * defined in {@link audio_errors.h} otherwise.
      * @since 20
      */
-    int32_t RegisterSystemVolumeChangeCallback(const int32_t clientPid,
+    int32_t RegisterSystemVolumeChangeCallback(const int32_t clientPid, const int32_t originUid,
         const std::shared_ptr<SystemVolumeChangeCallback> &callback);
 
     /**
