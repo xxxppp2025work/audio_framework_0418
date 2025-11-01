@@ -451,6 +451,7 @@ struct VolumeEvent : public Parcelable {
         networkId = parcel.ReadString();
         volumeMode = static_cast<AudioVolumeMode>(parcel.ReadInt32());
         notifyRssWhenAccountsChange = parcel.ReadBool();
+        deviceType = static_cast<DeviceType>(parcel.ReadInt32());
     }
 
     static VolumeEvent *Unmarshalling(Parcel &parcel)

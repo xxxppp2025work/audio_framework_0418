@@ -889,7 +889,8 @@ void AudioVolumeManagerImpl::RegisterSystemVolumeChangeCallback(std::shared_ptr<
         audioVolMngrImpl->systemVolumeChangeCallbackTaihe_ = std::make_shared<
             TaiheAudioSystemVolumeChangeCallback>();
         int32_t ret = audioVolMngrImpl->audioSystemMngr_->RegisterSystemVolumeChangeCallback(
-            audioVolMngrImpl->cachedClientId_, audioVolMngrImpl->systemVolumeChangeCallbackTaihe_);
+            audioVolMngrImpl->cachedClientId_, audioVolMngrImpl->originUid_,
+            audioVolMngrImpl->systemVolumeChangeCallbackTaihe_);
         audioVolMngrImpl->systemVolumeChangeCallbackTaiheList_.push_back(
             std::static_pointer_cast<TaiheAudioSystemVolumeChangeCallback>(
                 audioVolMngrImpl->systemVolumeChangeCallbackTaihe_));

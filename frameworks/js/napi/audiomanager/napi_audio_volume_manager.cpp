@@ -1396,7 +1396,8 @@ napi_value NapiAudioVolumeManager::RegisterSystemVolumeChangeCallback(napi_env e
         napiAudioVolumeManager->systemVolumeChangeCallbackNapi_ = std::make_shared<
             NapiAudioSystemVolumeChangeCallback>(env);
         int32_t ret = napiAudioVolumeManager->audioSystemMngr_->RegisterSystemVolumeChangeCallback(
-            napiAudioVolumeManager->cachedClientId_, napiAudioVolumeManager->systemVolumeChangeCallbackNapi_);
+            napiAudioVolumeManager->cachedClientId_, napiAudioVolumeManager->originUid_,
+            napiAudioVolumeManager->systemVolumeChangeCallbackNapi_);
         napiAudioVolumeManager->systemVolumeChangeCallbackNapiList_.push_back(
             std::static_pointer_cast<NapiAudioSystemVolumeChangeCallback>(
                 napiAudioVolumeManager->systemVolumeChangeCallbackNapi_));

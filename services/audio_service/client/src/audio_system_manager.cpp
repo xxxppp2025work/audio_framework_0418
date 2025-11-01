@@ -1293,7 +1293,7 @@ int32_t AudioSystemManager::UnregisterVolumeDegreeCallback(const int32_t clientP
     return ret;
 }
 
-int32_t AudioSystemManager::RegisterSystemVolumeChangeCallback(const int32_t clientPid,
+int32_t AudioSystemManager::RegisterSystemVolumeChangeCallback(const int32_t clientPid, const int32_t originUid,
     const std::shared_ptr<SystemVolumeChangeCallback> &callback)
 {
     AUDIO_DEBUG_LOG("AudioSystemManager RegisterSystemVolumeChangeCallback");
@@ -1302,7 +1302,7 @@ int32_t AudioSystemManager::RegisterSystemVolumeChangeCallback(const int32_t cli
         "RegisterSystemVolumeChangeCallback callback is nullptr");
     volumeChangeClientPid_ = clientPid;
 
-    return AudioPolicyManager::GetInstance().SetSystemVolumeChangeCallback(clientPid, callback);
+    return AudioPolicyManager::GetInstance().SetSystemVolumeChangeCallback(clientPid, originUid, callback);
 }
 
 int32_t AudioSystemManager::UnregisterSystemVolumeChangeCallback(const int32_t clientPid,
