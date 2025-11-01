@@ -166,7 +166,17 @@ public:
     static int32_t StopUsingPermission(uint32_t targetTokenId, const char* permission);
     static bool CheckCallingUidPermission(const std::vector<uid_t> &allowedUids);
 };
-
+class AudioPrivacy {
+public:
+    static bool isAllowedStartCapturer(uint32_t sessionId, AudioProcessConfig config);
+private:
+    static bool isAllowedUsingMicrophone(uint32_t sessionId, uint32_t tokenId);
+    static bool isAllowedPlaybackCapture(uint32_t sessionId, uint32_t tokenId);
+    static bool isAllowedWakeupCapture(uint32_t sessionId, uint32_t tokenId);
+    static bool isAllowedVoiceCallCapture(uint32_t sessionId, uint32_t tokenId);
+    static bool isAllowedUltraSonicCapture(uint32_t sessionId, uint32_t tokenId);
+    static bool isAllowedTranscriptionCapture(uint32_t sessionId, uint32_t tokenId);
+};
 class SwitchStreamUtil {
 public:
     static bool UpdateSwitchStreamRecord(SwitchStreamInfo &info, SwitchState targetState);

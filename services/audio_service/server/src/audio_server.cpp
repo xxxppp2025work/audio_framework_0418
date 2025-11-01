@@ -1649,16 +1649,14 @@ void AudioServer::ResetRecordConfig(AudioProcessConfig &config)
 {
     if (config.capturerInfo.sourceType == SOURCE_TYPE_PLAYBACK_CAPTURE) {
         config.isInnerCapturer = true;
-        config.innerCapMode = LEGACY_INNER_CAP;
-        if (PermissionUtil::VerifyPermission(CAPTURE_PLAYBACK_PERMISSION, IPCSkeleton::GetCallingTokenID())) {
-            AUDIO_INFO_LOG("CAPTURE_PLAYBACK permission granted");
+        config.innerCapMode = LEGACY_MUTE_CAP;
+        auto apiVersion = GetHapBuildApiVersion(config.callerUid);// check build api-version
+        if (apiVersion >= MODERN_INNER_API_VERSION)) {
             config.innerCapMode = MODERN_INNER_CAP;
-        } else if (config.callerUid == MEDIA_SERVICE_UID || config.callerUid == VASSISTANT_UID) {
-            config.innerCapMode = MODERN_INNER_CAP;
-        } else if (GetHapBuildApiVersion(config.callerUid) >= MODERN_INNER_API_VERSION) { // check build api-version
-            config.innerCapMode = LEGACY_MUTE_CAP;
+        }else if (apiVersion < MODERN_INNER_API_VERSION && apiVersion > 0) { 
+            config.innerCapMode = LEGACY_INNER_CAP;
         }
-        AUDIO_INFO_LOG("callerUid %{public}d, innerCapMode %{public}d", config.callerUid, config.innerCapMode);
+
     } else {
         config.isInnerCapturer = false;
     }

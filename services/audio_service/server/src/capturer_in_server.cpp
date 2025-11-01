@@ -549,6 +549,8 @@ int32_t CapturerInServer::StartInner()
         return ERR_ILLEGAL_STATE;
     }
 
+    CHECK_AND_RETURN_RET_LOG(AudioPrivacy::isAllowedStartCapturer(processConfig_, streamIndex_),
+        ERR_PERMISSION_DENIED, "start fail, permission denied");
     if (!needCheckBackground_ && PermissionUtil::NeedVerifyBackgroundCapture(processConfig_.callerUid,
         processConfig_.capturerInfo.sourceType)) {
         AUDIO_INFO_LOG("set needCheckBackground_: true");

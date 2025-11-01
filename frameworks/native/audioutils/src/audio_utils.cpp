@@ -576,6 +576,120 @@ bool PermissionUtil::VerifyBackgroundCapture(uint32_t tokenId, uint64_t fullToke
     return ret;
 }
 
+bool AudioPrivacy::isAllowedStartCapturer(uint32_t sessionId, AudioProcessConfig config, int32_t callFrom)
+{
+    auto callerUid = config.callerUid;
+    auto tokenId = config.appInfo.appTokenId;
+    SourceType sourceType = config.capturerInfo.sourceType;
+    AUDIO_INFO_LOG("Check Permission for sessionId:%{public}u tokenId:%{public}d callerUid:%{public}d CallFrom:%{public}d",
+        sessionId, tokenId, callingUid, callFrom);
+
+    switch (sourceType) {
+        case SOURCE_TYPE_PLAYBACK_CAPTURE:
+            CHECK_AND_RETURN_RET_LOG(isAllowedPlaybackCapture(), false, "not allowed, permission deined");
+            return true;
+        case SOURCE_TYPE_WAKEUP:
+            CHECK_AND_RETURN_RET_LOG(isAllowedPlaybackCapture(), false, "not allowed, permission deined");
+            return true;
+        case SOURCE_TYPE_VOICE_CALL:
+            CHECK_AND_RETURN_RET_LOG(isAllowedVoiceCallCapture(), false, "not allowed, permission deined");
+            return true;
+        case SOURCE_TYPE_ULTRASONIC:
+            CHECK_AND_RETURN_RET_LOG(isAllowedUltraSonicCapture(), false, "not allowed, permission deined");
+            return true;
+        case SOURCE_TYPE_REMOTE_CAST:
+            CHECK_AND_RETURN_RET_LOG(isAllowedRemoteCastCapture(), false, "not allowed, permission deined");
+            return true;
+        case SOURCE_TYPE_VOICE_TRANSCRIPTION:
+            CHECK_AND_RETURN_RET_LOG(isAllowedRemoteCastCapture(), false, "not allowed, permission deined");
+            return true;
+        case SOURCE_TYPE_MIC:
+            [[fallthrough]];
+        case SOURCE_TYPE_LIVE:
+            [[fallthrough]];
+        case SOURCE_TYPE_CAMCORDER:
+            [[fallthrough]];
+        case SOURCE_TYPE_UNPROCESSED:
+            [[fallthrough]];
+        case SOURCE_TYPE_VOICE_MESSAGE:
+            [[fallthrough]];
+        case SOURCE_TYPE_VIRTUAL_CAPTURE:
+            [[fallthrough]];
+        case SOURCE_TYPE_VOICE_RECOGNITION:
+            [[fallthrough]];
+        case SOURCE_TYPE_VOICE_COMMUNICATION:
+            CHECK_AND_RETURN_RET_LOG(isAllowedUsingMicrophone(), false, "not allowed, permission deined");
+            return true;
+        default:
+            AUDIO_ERR_LOG("invalid sourceType:%{public}d", sourceType);
+            return false;
+    }
+}
+bool AudioPrivacy::isAllowedUsingMicrophone()
+{
+
+}
+void AudioServer::ResetRecordConfig(AudioProcessConfig &config)
+{
+    if (config.capturerInfo.sourceType == SOURCE_TYPE_PLAYBACK_CAPTURE) {
+        config.isInnerCapturer = true;
+        config.innerCapMode = LEGACY_INNER_CAP;
+        if (PermissionUtil::VerifyPermission(CAPTURE_PLAYBACK_PERMISSION, IPCSkeleton::GetCallingTokenID())) {
+            AUDIO_INFO_LOG("CAPTURE_PLAYBACK permission granted");
+            config.innerCapMode = MODERN_INNER_CAP;
+        } else if (config.callerUid == MEDIA_SERVICE_UID || config.callerUid == VASSISTANT_UID) {
+            config.innerCapMode = MODERN_INNER_CAP;
+        } else if (GetHapBuildApiVersion(config.callerUid) >= MODERN_INNER_API_VERSION) { // check build api-version
+            config.innerCapMode = LEGACY_MUTE_CAP;
+        }
+        AUDIO_INFO_LOG("callerUid %{public}d, innerCapMode %{public}d", config.callerUid, config.innerCapMode);
+    } else {
+        config.isInnerCapturer = false;
+    }
+#ifdef AUDIO_BUILD_VARIANT_ROOT
+    if (config.callerUid == ROOT_UID) {
+        config.innerCapMode = MODERN_INNER_CAP;
+    }
+#endif
+    if (config.capturerInfo.sourceType == SourceType::SOURCE_TYPE_WAKEUP) {
+        config.isWakeupCapturer = true;
+    } else {
+        config.isWakeupCapturer = false;
+    }
+}
+
+bool AudioPrivacy::isAllowedPlaybackCapture(AudioProcessConfig config)
+{
+#ifdef HAS_FEATURE_INNERCAPTURER
+    // CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), false, "not allowed, no system permission");
+    if (innerCapMod == MODERN_INNER_CAP && (config.callerUid != MEDIA_SERVICE_UID) && (config.callerUid != VASSISTANT_UID) ) {
+        CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyPermission(CAPTURE_PLAYBACK_PERMISSION, IPCSkeleton::GetCallingTokenID()),
+            false, "not allowed, no permission[%{public}s]", CAPTURE_PLAYBACK_PERMISSION);
+    }
+    return true;
+#else
+    return false;
+#endif
+}
+
+bool AudioPrivacy::isAllowedWakeupCapture()
+{
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), false, "not allowed! no system permission");
+    CHECK_AND_RETURN_RET_LOG(VerifyClientPermission(MANAGE_INTELLIGENT_VOICE_PERMISSION, tokenId), false,
+           "not allowed! no permission:[%{public}s]", MANAGE_INTELLIGENT_VOICE_PERMISSION);
+    CHECK_AND_RETURN_RET_LOG()
+    return true;
+}
+
+bool AudioPrivacy::isAllowedVoiceCallCapture()
+{
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), false, "not allowed! no system permission");
+    CHECK_AND_RETURN_RET_LOG(VerifyClientPermission(MANAGE_INTELLIGENT_VOICE_PERMISSION, tokenId), false,
+           "not allowed! no permission:[%{public}s]", MANAGE_INTELLIGENT_VOICE_PERMISSION);
+    CHECK_AND_RETURN_RET_LOG()
+    return true;
+}
+
 bool PermissionUtil::CheckCallingUidPermission(const std::vector<uid_t> &allowedUids)
 {
     CHECK_AND_RETURN_RET_LOG(allowedUids.size() > 0, false, "allowedUids is empty");
