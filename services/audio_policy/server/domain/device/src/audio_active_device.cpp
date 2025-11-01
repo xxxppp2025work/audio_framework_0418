@@ -227,7 +227,7 @@ void AudioActiveDevice::NotifyUserSelectionEventForInput(std::shared_ptr<AudioDe
     if (audioDeviceDescriptor->deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO ||
         audioDeviceDescriptor->deviceType_ == DEVICE_TYPE_BLUETOOTH_A2DP_IN) {
         Bluetooth::SendUserSelectionEvent(audioDeviceDescriptor->deviceType_,
-        audioDeviceDescriptor->macAddress_, USER_SELECT_SLE);
+            audioDeviceDescriptor->macAddress_, USER_SELECT_SLE);
     }
     if (audioDeviceDescriptor->deviceType_ == DEVICE_TYPE_NEARLINK_IN) {
         SleAudioDeviceManager::GetInstance().SendUserSelection(*audioDeviceDescriptor,
