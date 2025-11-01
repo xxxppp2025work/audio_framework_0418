@@ -2174,11 +2174,11 @@ int32_t AudioPolicyServer::GetPreferredInputDeviceDescriptors(const AudioCapture
     return SUCCESS;
 }
 
-int32_t AudioPolicyServer::SetClientCallbacksEnable(int32_t callbackchangeIn, bool enable)
+int32_t AudioPolicyServer::SetClientCallbacksEnable(int32_t callbackchangeIn, bool enable, int32_t originUid)
 {
     CallbackChange callbackchange = static_cast<CallbackChange>(callbackchangeIn);
     if (audioPolicyServerHandler_ != nullptr) {
-        return audioPolicyServerHandler_->SetClientCallbacksEnable(callbackchange, enable);
+        return audioPolicyServerHandler_->SetClientCallbacksEnable(callbackchange, enable, originUid);
     } else {
         AUDIO_ERR_LOG("audioPolicyServerHandler_ is nullptr");
         return AUDIO_ERR;
@@ -2680,7 +2680,10 @@ int32_t AudioPolicyServer::SetAudioClientInfoMgrCallback(const sptr<IRemoteObjec
     sptr<IStandardAudioPolicyManagerListener> callback = iface_cast<IStandardAudioPolicyManagerListener>(object);
 
     if (callback != nullptr) {
-        return audioStateManager_.SetAudioClientInfoMgrCallback(callback);
+        auto ret = audioStateManager_.SetAudioClientInfoMgrCallback(callback);
+        CHECK_AND_RETURN_RET_LOG(audioPolicyServerHandler_ != nullptr, ret, "audioPolicyServerHandler_ is nullptr");
+        audioPolicyServerHandler_->SetAudioClientInfoMgrCallback(callback);
+        return ret;
     } else {
         AUDIO_ERR_LOG("Client info manager callback is null");
     }

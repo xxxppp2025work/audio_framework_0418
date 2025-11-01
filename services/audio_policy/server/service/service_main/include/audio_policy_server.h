@@ -376,7 +376,7 @@ public:
     int32_t GetInputDevice(const sptr<AudioCapturerFilter> &audioCapturerFilter,
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> &deviceDescs) override;
 
-    int32_t SetClientCallbacksEnable(int32_t callbackchange, bool enable) override;
+    int32_t SetClientCallbacksEnable(int32_t callbackchange, bool enable, int32_t originUid) override;
 
     int32_t SetCallbackRendererInfo(const AudioRendererInfo &rendererInfo, const int32_t uid = -1) override;
 
