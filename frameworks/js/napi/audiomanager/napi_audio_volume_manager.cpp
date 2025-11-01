@@ -1395,8 +1395,16 @@ napi_value NapiAudioVolumeManager::RegisterSystemVolumeChangeCallback(napi_env e
     if (napiAudioVolumeManager->systemVolumeChangeCallbackNapi_ == nullptr) {
         napiAudioVolumeManager->systemVolumeChangeCallbackNapi_ = std::make_shared<
             NapiAudioSystemVolumeChangeCallback>(env);
+        napi_valuetype valueType = napi_undefined;
+        napi_typeof(env, args[PARAM2], &valueType);
+        CHECK_AND_RETURN_RET_LOG(valueType == napi_number, NapiAudioError::ThrowErrorAndReturn(env,
+            NAPI_ERR_INVALID_PARAM, "incorrect parameter types: The type of audioVolumeType must be number"),
+            "invalid valueType");
+        int32_t originUid = -1;
+        NapiParamUtils::GetValueInt32(env, originUid, args[PARAM2]);
         int32_t ret = napiAudioVolumeManager->audioSystemMngr_->RegisterSystemVolumeChangeCallback(
-            napiAudioVolumeManager->cachedClientId_, napiAudioVolumeManager->systemVolumeChangeCallbackNapi_);
+            napiAudioVolumeManager->cachedClientId_, napiAudioVolumeManager->systemVolumeChangeCallbackNapi_,
+            originUid);
         napiAudioVolumeManager->systemVolumeChangeCallbackNapiList_.push_back(
             std::static_pointer_cast<NapiAudioSystemVolumeChangeCallback>(
                 napiAudioVolumeManager->systemVolumeChangeCallbackNapi_));
