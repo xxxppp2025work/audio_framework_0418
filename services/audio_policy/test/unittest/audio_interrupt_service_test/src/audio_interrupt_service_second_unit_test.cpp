@@ -90,6 +90,10 @@ public:
         volumeBehavior.databaseVolumeName = "";
         return SUCCESS;
     }
+    ErrCode OnQueryIsForceGetDevByVolumeType(const std::string &bundleName, bool &ret) override
+    {
+        return 0;
+    }
 };
 
 class AudioInterruptCallbackTest : public AudioInterruptCallback {

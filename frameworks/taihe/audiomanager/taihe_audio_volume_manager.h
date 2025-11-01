@@ -106,7 +106,7 @@ private:
 
     OHOS::AudioStandard::AudioSystemManager *audioSystemMngr_;
     int32_t cachedClientId_ = -1;
-    std::shared_ptr<OHOS::AudioStandard::VolumeKeyEventCallback> volumeKeyEventCallbackTaihe_ = nullptr;
+    std::shared_ptr<OHOS::AudioStandard::Volum eKeyEventCallback> volumeKeyEventCallbackTaihe_ = nullptr;
     std::shared_ptr<OHOS::AudioStandard::StreamVolumeChangeCallback> streamVolumeChangeCallbackTaihe_ = nullptr;
     std::shared_ptr<OHOS::AudioStandard::SystemVolumeChangeCallback> systemVolumeChangeCallbackTaihe_ = nullptr;
     std::shared_ptr<OHOS::AudioStandard::AudioManagerAppVolumeChangeCallback>
