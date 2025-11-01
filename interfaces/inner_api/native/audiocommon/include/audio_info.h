@@ -423,6 +423,7 @@ struct VolumeEvent : public Parcelable {
     std::string networkId = LOCAL_NETWORK_ID;
     AudioVolumeMode volumeMode = AUDIOSTREAM_VOLUMEMODE_SYSTEM_GLOBAL;
     bool notifyRssWhenAccountsChange = false;
+    DeviceType deviceType = DEVICE_TYPE_INVALID;
 
     VolumeEvent(AudioVolumeType volType, int32_t volLevel, bool isUiUpdated) : volumeType(volType),
         volume(volLevel), updateUi(isUiUpdated) {}
@@ -437,7 +438,8 @@ struct VolumeEvent : public Parcelable {
             && parcel.WriteInt32(volumeGroupId)
             && parcel.WriteString(networkId)
             && parcel.WriteInt32(static_cast<int32_t>(volumeMode))
-            && parcel.WriteBool(notifyRssWhenAccountsChange);
+            && parcel.WriteBool(notifyRssWhenAccountsChange)
+            && parcel.WriteInt32(static_cast<int32_t>(deviceType));
     }
     void UnmarshallingSelf(Parcel &parcel)
     {
@@ -449,6 +451,7 @@ struct VolumeEvent : public Parcelable {
         networkId = parcel.ReadString();
         volumeMode = static_cast<AudioVolumeMode>(parcel.ReadInt32());
         notifyRssWhenAccountsChange = parcel.ReadBool();
+        deviceType = static_cast<DeviceType>(parcel.ReadInt32());
     }
 
     static VolumeEvent *Unmarshalling(Parcel &parcel)
