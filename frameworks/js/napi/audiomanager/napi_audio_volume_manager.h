@@ -136,6 +136,7 @@ private:
     AudioSystemManager *audioSystemMngr_;
 
     int32_t cachedClientId_ = -1;
+    int32_t originUid_ = -1;
     std::shared_ptr<VolumeKeyEventCallback> volumeKeyEventCallbackNapi_ = nullptr;
     std::shared_ptr<VolumeKeyEventCallback> volumeDegreeCallbackNapi_ = nullptr;
     std::shared_ptr<StreamVolumeChangeCallback> streamVolumeChangeCallbackNapi_ = nullptr;
