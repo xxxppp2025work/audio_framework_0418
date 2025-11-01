@@ -644,11 +644,11 @@ int32_t AudioPolicyManager::GetAudioFocusInfoList(std::list<std::pair<AudioInter
 }
 
 int32_t AudioPolicyManager::SetClientCallbacksEnable(const CallbackChange &callbackchange,
-    const bool &enable, bool block)
+    const bool &enable, bool block, int32_t originUid)
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy(block);
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, -1, "audio policy manager proxy is NULL.");
-    return gsp->SetClientCallbacksEnable(callbackchange, enable);
+    return gsp->SetClientCallbacksEnable(callbackchange, enable, originUid);
 }
 
 int32_t AudioPolicyManager::SetCallbackRendererInfo(const AudioRendererInfo &rendererInfo, const int32_t uid)
@@ -1344,10 +1344,10 @@ int32_t AudioPolicyManager::UnsetVolumeKeyEventCallback(
     return SUCCESS;
 }
 
-int32_t AudioPolicyManager::SetSystemVolumeChangeCallback(const int32_t clientPid,
+int32_t AudioPolicyManager::SetSystemVolumeChangeCallback(const int32_t clientPid, const int32_t originUid,
     const std::shared_ptr<SystemVolumeChangeCallback> &callback)
 {
-    AUDIO_INFO_LOG("SetSystemVolumeChangeCallback: client: %{public}d", clientPid);
+    AUDIO_INFO_LOG("SetSystemVolumeChangeCallback: client: %{public}d, originUid: %{public}d", clientPid, originUid);
     CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "systemVolumeChange callback is nullptr");
 
     if (!isAudioPolicyClientRegisted_) {
@@ -1365,7 +1365,7 @@ int32_t AudioPolicyManager::SetSystemVolumeChangeCallback(const int32_t clientPi
         size_t callbackSize = audioPolicyClientStubCB_->GetSystemVolumeChangeCallbackSize();
         if (callbackSize == 1) {
             callbackChangeInfos_[CALLBACK_SYSTEM_VOLUME_CHANGE].isEnable = true;
-            SetClientCallbacksEnable(CALLBACK_SYSTEM_VOLUME_CHANGE, true);
+            SetClientCallbacksEnable(CALLBACK_SYSTEM_VOLUME_CHANGE, true, true, originUid);
         }
     }
     return SUCCESS;
