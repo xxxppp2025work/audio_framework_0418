@@ -375,6 +375,8 @@ auto SafeGetMap(const std::unordered_map<Key, std::shared_ptr<T>>& map, Key key)
 
 std::string GetTime();
 
+std::string GetField();
+
 int32_t GetFormatByteSize(int32_t format);
 
 struct SignalDetectAgent {
