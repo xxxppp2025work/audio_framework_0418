@@ -1333,5 +1333,16 @@ void AudioCaptureSource::SetDmDeviceType(uint16_t dmDeviceType, DeviceType devic
     }
 }
 
+int32_t AudioCaptureSource::AudioGetALSADeviceInfo()
+{
+    Trace trace("AudioCaptureSource::AudioGetALSADeviceInfo");
+    std::string address = address_.empty() ? attr_.macAddress.c_str() : address_;
+    HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
+    std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
+    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr, 2, "deviceManager is nullptr");
+    std::string infoCond = std::string("get_usb_status#C") + GetField(address, "card", ';') + "D" + GetField(address, "device", ';');
+    std::string deviceInfo = deviceManager->GetAudioParameter(adapterNameCase_, USB_DEVICE, infoCond);
+    return std::stoi(GetField(deviceInfo, "status", ','));
+}
 } // namespace AudioStandard
 } // namespace OHOS
