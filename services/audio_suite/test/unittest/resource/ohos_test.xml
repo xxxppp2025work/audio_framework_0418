@@ -154,6 +154,7 @@
             <option name="push" value="voice_morph_pc_output_clear.pcm -> /data/audiosuite/vb/" src="res"/>
             <option name="push" value="voice_morph_pc_output_recording_studio.pcm -> /data/audiosuite/vb/" src="res"/>
             <option name="push" value="voice_morph_pc_output_theatre.pcm -> /data/audiosuite/vb/" src="res"/>
+            <option name="push" value="mix_48000_2_f32le.pcm -> /data/" src="res"/>
             <option name="shell" value="restorecon -R /data/audiosuite/vb/"/>
         </preparer>
     </target>

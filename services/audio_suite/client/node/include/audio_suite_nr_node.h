@@ -27,23 +27,18 @@ class AudioSuiteNrNode : public AudioSuiteProcessNode {
 public:
     explicit AudioSuiteNrNode();
     ~AudioSuiteNrNode();
-    bool Reset() override
-    {
-        return true;
-    }
+    
     int32_t Init() override;
     int32_t DeInit() override;
+    int32_t Flush() override;
 
 protected:
     AudioSuitePcmBuffer *SignalProcess(const std::vector<AudioSuitePcmBuffer *> &inputs) override;
 
 private:
     AudioSuitePcmBuffer pcmBufferOutput_;
-    AudioSuitePcmBuffer pcmBufferTmp_;
+    
     std::shared_ptr<AudioSuiteAlgoInterface> algoInterface_;
-    std::unique_ptr<uint8_t[]> inputBuffer_{nullptr};
-    std::unique_ptr<uint8_t[]> outputBuffer_{nullptr};
-    size_t bufSize_{0};
 };
 
 }  // namespace AudioSuite

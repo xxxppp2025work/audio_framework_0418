@@ -31,15 +31,15 @@ public:
 
 HWTEST_F(AudioSuitePcmBufferTest, AudioSuitePcmBufferConstructor_001, TestSize.Level0)
 {
-    AudioSuitePcmBuffer* testBuffer = new(std::nothrow) AudioSuitePcmBuffer(44100,
-        2, AudioChannelLayout::CH_LAYOUT_STEREO);
+    AudioSuitePcmBuffer* testBuffer = new(std::nothrow)
+                            AudioSuitePcmBuffer(PcmBufferFormat(SAMPLE_RATE_48000, 2, CH_LAYOUT_STEREO, SAMPLE_S16LE));
     EXPECT_NE(testBuffer, nullptr);
 }
 
 HWTEST_F(AudioSuitePcmBufferTest, AudioSuitePcmBufferInitPcmProcess_001, TestSize.Level0)
 {
-    AudioSuitePcmBuffer* testBuffer = new(std::nothrow) AudioSuitePcmBuffer(44100,
-        2, AudioChannelLayout::CH_LAYOUT_STEREO);
+    AudioSuitePcmBuffer* testBuffer = new(std::nothrow)
+                            AudioSuitePcmBuffer(PcmBufferFormat(SAMPLE_RATE_44100, 2, CH_LAYOUT_STEREO, SAMPLE_S16LE));
     EXPECT_NE(testBuffer, nullptr);
 
     auto ret = testBuffer->InitPcmProcess();
@@ -48,11 +48,11 @@ HWTEST_F(AudioSuitePcmBufferTest, AudioSuitePcmBufferInitPcmProcess_001, TestSiz
 
 HWTEST_F(AudioSuitePcmBufferTest, AudioSuitePcmBufferResizePcmBuffer_001, TestSize.Level0)
 {
-    AudioSuitePcmBuffer* testBuffer = new(std::nothrow) AudioSuitePcmBuffer(44100,
-        2, AudioChannelLayout::CH_LAYOUT_STEREO);
+    AudioSuitePcmBuffer* testBuffer = new(std::nothrow)
+                            AudioSuitePcmBuffer(PcmBufferFormat(SAMPLE_RATE_44100, 2, CH_LAYOUT_STEREO, SAMPLE_S16LE));
     EXPECT_NE(testBuffer, nullptr);
 
-    auto ret = testBuffer->ResizePcmBuffer(48000, 2);
-    EXPECT_EQ(ret, 0);
+    testBuffer->ResizePcmBuffer(PcmBufferFormat(SAMPLE_RATE_48000, 2, CH_LAYOUT_STEREO, SAMPLE_S16LE));
+    EXPECT_EQ(testBuffer->frames_, 1);
 }
 }

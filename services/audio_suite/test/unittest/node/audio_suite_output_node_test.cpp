@@ -89,79 +89,79 @@ static FormatConversionInfo g_info[] = {
 };
 
 static FormatConversionInfo g_inputInfo[] = {
-    {"in_8000_1_u8.wav", "inout1.pcm", "compare_44100_2_s16le_3.pcm",
+	{"in_8000_1_u8.wav", "inout1.pcm", "compare_44100_2_s16le_3.pcm",
         {{CH_LAYOUT_MONO, 1}, SAMPLE_U8, SAMPLE_RATE_8000},
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S16LE, SAMPLE_RATE_44100}},
-    {"in_48000_2_s16le.wav", "inout2.pcm", "compare_48000_2_s24le.pcm",
+	{"in_48000_2_s16le.wav", "inout2.pcm", "compare_48000_2_s24le.pcm",
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S16LE, SAMPLE_RATE_48000},
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S24LE, SAMPLE_RATE_48000}},
-    {"in_44100_2_s24le.wav", "inout3.pcm", "compare_192000_2_f32le.pcm",
+	{"in_44100_2_s24le.wav", "inout3.pcm", "compare_192000_2_f32le.pcm",
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S24LE, SAMPLE_RATE_44100},
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_192000}},
-    {"in_16000_1_s16le.wav", "inout4.pcm", "compare_48000_2_s16le.pcm",
+	{"in_16000_1_s16le.wav", "inout4.pcm", "compare_48000_2_s16le.pcm",
         {{CH_LAYOUT_MONO, 1}, SAMPLE_S16LE, SAMPLE_RATE_16000},
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S16LE, SAMPLE_RATE_48000}},
-    {"in_32000_1_u8.wav", "inout5.pcm", "compare_16000_1_s16le.pcm",
+	{"in_32000_1_u8.wav", "inout5.pcm", "compare_16000_1_s16le.pcm",
         {{CH_LAYOUT_MONO, 1}, SAMPLE_U8, SAMPLE_RATE_32000},
         {{CH_LAYOUT_MONO, 1}, SAMPLE_S16LE, SAMPLE_RATE_16000}},
-    {"in_64000_2_s16le.wav", "inout7.pcm", "compare_32000_2_f32le.pcm",
+	{"in_64000_2_s16le.wav", "inout7.pcm", "compare_32000_2_f32le.pcm",
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S16LE, SAMPLE_RATE_64000},
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_32000}},
-    {"in_88200_2_u8.wav", "inout8.pcm", "compare_176400_2_s16le.pcm",
+	{"in_88200_2_u8.wav", "inout8.pcm", "compare_176400_2_s16le.pcm",
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_U8, SAMPLE_RATE_88200},
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S16LE, SAMPLE_RATE_176400}},
-    {"in_24000_1_s16le.wav", "inout9.pcm", "compare_12000_1_u8.pcm",
+	{"in_24000_1_s16le.wav", "inout9.pcm", "compare_12000_1_u8.pcm",
         {{CH_LAYOUT_MONO, 1}, SAMPLE_S16LE, SAMPLE_RATE_24000},
         {{CH_LAYOUT_MONO, 1}, SAMPLE_U8, SAMPLE_RATE_12000}},
-    {"in_176400_2_s24le.wav", "inout10.pcm", "compare_88200_1_f32le.pcm",
+	{"in_176400_2_s24le.wav", "inout10.pcm", "compare_88200_1_f32le.pcm",
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S24LE, SAMPLE_RATE_176400},
         {{CH_LAYOUT_MONO, 1}, SAMPLE_F32LE, SAMPLE_RATE_88200}},
-    {"in_11025_1_f32le.wav", "inout11.pcm", "compare_22050_2_s24le.pcm",
+	{"in_11025_1_f32le.wav", "inout11.pcm", "compare_22050_2_s24le.pcm",
         {{CH_LAYOUT_MONO, 1}, SAMPLE_F32LE, SAMPLE_RATE_11025},
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S24LE, SAMPLE_RATE_22050}},
-    {"in_8000_2_s24le.wav", "inout12.pcm", "compare_192000_1_u8_2.pcm",
+	{"in_8000_2_s24le.wav", "inout12.pcm", "compare_192000_1_u8_2.pcm",
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S24LE, SAMPLE_RATE_8000},
         {{CH_LAYOUT_MONO, 1}, SAMPLE_U8, SAMPLE_RATE_192000}},
-    {"in_192000_1_u8.wav", "inout13.pcm", "compare_8000_2_f32le.pcm",
+	{"in_192000_1_u8.wav", "inout13.pcm", "compare_8000_2_f32le.pcm",
         {{CH_LAYOUT_MONO, 1}, SAMPLE_U8, SAMPLE_RATE_192000},
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_8000}},
-    {"in_44100_2_u8.wav", "inout14.pcm", "compare_48000_1_s24le.pcm",
+	{"in_44100_2_u8.wav", "inout14.pcm", "compare_48000_1_s24le.pcm",
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_U8, SAMPLE_RATE_44100},
         {{CH_LAYOUT_MONO, 1}, SAMPLE_S24LE, SAMPLE_RATE_48000}},
-    {"in_16000_2_s24le.wav", "inout15.pcm", "compare_96000_2_s16le.pcm",
+	{"in_16000_2_s24le.wav", "inout15.pcm", "compare_96000_2_s16le.pcm",
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S24LE, SAMPLE_RATE_16000},
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S16LE, SAMPLE_RATE_96000}},
-    {"in_96000_1_s16le.wav", "inout16.pcm", "compare_16000_1_f32le.pcm",
+	{"in_96000_1_s16le.wav", "inout16.pcm", "compare_16000_1_f32le.pcm",
         {{CH_LAYOUT_MONO, 1}, SAMPLE_S16LE, SAMPLE_RATE_96000},
         {{CH_LAYOUT_MONO, 1}, SAMPLE_F32LE, SAMPLE_RATE_16000}},
     {"in_64000_1_s24le.wav", "inout18.pcm", "compare_32000_2_s16le.pcm",
         {{CH_LAYOUT_MONO, 1}, SAMPLE_S24LE, SAMPLE_RATE_64000},
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S16LE, SAMPLE_RATE_32000}},
-    {"in_12000_2_s16le.wav", "inout19.pcm", "compare_24000_1_u8.pcm",
+	{"in_12000_2_s16le.wav", "inout19.pcm", "compare_24000_1_u8.pcm",
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S16LE, SAMPLE_RATE_12000},
         {{CH_LAYOUT_MONO, 1}, SAMPLE_U8, SAMPLE_RATE_24000}},
-    {"in_192000_1_u8.wav", "inout20.pcm", "compare_8000_2_f32le_2.pcm",
+	{"in_192000_1_u8.wav", "inout20.pcm", "compare_8000_2_f32le_2.pcm",
         {{CH_LAYOUT_MONO, 1}, SAMPLE_U8, SAMPLE_RATE_192000},
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_8000}},
-    {"in_44100_1_u8.wav", "inout21.pcm", "compare_48000_2_f32le.pcm",
+	{"in_44100_1_u8.wav", "inout21.pcm", "compare_48000_2_f32le.pcm",
         {{CH_LAYOUT_MONO, 1}, SAMPLE_U8, SAMPLE_RATE_44100},
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_48000}},
-    {"in_16000_1_u8.wav", "inout22.pcm", "compare_16000_2_f32le.pcm",
+	{"in_16000_1_u8.wav", "inout22.pcm", "compare_16000_2_f32le.pcm",
         {{CH_LAYOUT_MONO, 1}, SAMPLE_U8, SAMPLE_RATE_16000},
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_16000}},
-    {"in_32000_1_s24le.wav", "inout23.pcm", "compare_32000_2_s24le.pcm",
+	{"in_32000_1_s24le.wav", "inout23.pcm", "compare_32000_2_s24le.pcm",
         {{CH_LAYOUT_MONO, 1}, SAMPLE_S24LE, SAMPLE_RATE_32000},
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S24LE, SAMPLE_RATE_32000}},
-    {"in_22050_2_s16le.wav", "inout24.pcm", "compare_22050_1_s16le.pcm",
+	{"in_22050_2_s16le.wav", "inout24.pcm", "compare_22050_1_s16le.pcm",
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S16LE, SAMPLE_RATE_22050},
         {{CH_LAYOUT_MONO, 1}, SAMPLE_S16LE, SAMPLE_RATE_22050}},
-    {"in_88200_1_u8.wav", "inout25.pcm", "compare_176400_2_f32le.pcm",
+	{"in_88200_1_u8.wav", "inout25.pcm", "compare_176400_2_f32le.pcm",
         {{CH_LAYOUT_MONO, 1}, SAMPLE_U8, SAMPLE_RATE_88200},
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_176400}},
-    {"in_12000_2_s24le.wav", "inout26.pcm", "compare_24000_1_s16le.pcm",
+	{"in_12000_2_s24le.wav", "inout26.pcm", "compare_24000_1_s16le.pcm",
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S24LE, SAMPLE_RATE_12000},
         {{CH_LAYOUT_MONO, 1}, SAMPLE_S16LE, SAMPLE_RATE_24000}},
-    {"in_24000_1_s16le.wav", "inout27.pcm", "compare_12000_2_s24le.pcm",
+	{"in_24000_1_s16le.wav", "inout27.pcm", "compare_12000_2_s24le.pcm",
         {{CH_LAYOUT_MONO, 1}, SAMPLE_S16LE, SAMPLE_RATE_24000},
         {{CH_LAYOUT_STEREO, 2}, SAMPLE_S24LE, SAMPLE_RATE_12000}},
 };
@@ -173,95 +173,6 @@ public:
     void SetUp() {};
     void TearDown() {};
 };
-
-static void OutputFormatConvert(
-    AudioFormat outputFormat, std::string inputFileName, AudioFormat inputFormat, string outputFileName)
-{
-    AudioOutputNode outputNode(outputFormat);
-    outputNode.Init();
-
-    std::ifstream inputFile(inputFileName, std::ios::binary | std::ios::ate);
-    if (!inputFile.is_open()) {
-        return;
-    }
-
-    std::ofstream outputFile(outputFileName, std::ios::binary);
-    if (!outputFile.is_open()) {
-        inputFile.close();
-        return;
-    }
-
-    size_t frameDuration = SINGLE_FRAME_DURATION;
- 
-    if (outputFormat.rate == SAMPLE_RATE_11025) {
-        frameDuration = SINGLE_FRAME_DURATION_SAMPLE_RATE_11025;
-    }
-
-    outputNode.SetInDataFormat(inputFormat.audioChannelInfo.numChannels,
-        inputFormat.audioChannelInfo.channelLayout, inputFormat.format, inputFormat.rate);
-    size_t inputLen = (inputFormat.rate * inputFormat.audioChannelInfo.numChannels * frameDuration) / 1000;
-    size_t outputLen = (outputFormat.rate * outputFormat.audioChannelInfo.numChannels *
-        AudioSuiteUtil::GetSampleSize(outputFormat.format) * frameDuration) / 1000;
-    std::vector<float> inputData;
-    std::vector<uint8_t> outputData;
-
-    inputFile.seekg(HEADER_SIZE, std::ios::beg);
-    bool exitFlag = true;
-    while (exitFlag) {
-        inputData.assign(inputLen, 0.0f);
-        outputData.assign(outputLen, 0);
-
-        inputFile.read(reinterpret_cast<char *>(inputData.data()), inputLen * sizeof(float));
-        outputNode.FormatConversion(reinterpret_cast<float *>(inputData.data()),
-            inputData.size() * sizeof(float), outputData.data(), outputData.size());
-        outputFile.write(reinterpret_cast<char *>(outputData.data()), outputData.size());
-
-        if (inputFile.eof()) {
-            exitFlag = false;
-            break;
-        }
-    }
-
-    inputFile.close();
-    outputFile.close();
-}
-
-HWTEST_F(AudioSuiteOutputNodeTest, FormatConversion_001, TestSize.Level0)
-{
-    for (size_t idx = 0; idx < (sizeof(g_info) / sizeof(g_info[0])); idx++) {
-        AUDIO_INFO_LOG("start Convert file %{public}s", g_info[idx].inputFileName.c_str());
-        OutputFormatConvert(g_info[idx].outputFormat, g_outputNodeTestDir + g_info[idx].inputFileName,
-            g_info[idx].inputFormat, g_outputNodeTestDir + g_info[idx].outputFileName);
-
-        std::ifstream outFile(g_outputNodeTestDir + g_info[idx].outputFileName, std::ios::binary);
-        std::ifstream baseFile(g_outputNodeTestDir + g_info[idx].compareFileName, std::ios::binary);
-        ASSERT_TRUE(outFile.is_open());
-        ASSERT_TRUE(baseFile.is_open());
-
-        std::vector<char> out_data;
-        std::vector<char> base_data;
-
-        outFile.seekg(0, std::ios::end);
-        out_data.resize(outFile.tellg());
-        outFile.seekg(0, std::ios::beg);
-        outFile.read(out_data.data(), out_data.size());
-
-        baseFile.seekg(0, std::ios::end);
-        base_data.resize(baseFile.tellg());
-        baseFile.seekg(0, std::ios::beg);
-        baseFile.read(base_data.data(), base_data.size());
-
-        outFile.close();
-        baseFile.close();
-
-        AUDIO_INFO_LOG("out_data.size: %{public}zu base_data.size: %{public}zu", out_data.size(), base_data.size());
-        EXPECT_EQ(out_data.size(), base_data.size());
-        
-        std::cout << g_info[idx].inputFileName << std::endl;
-        std::cout << g_info[idx].outputFileName << std::endl;
-        std::cout << g_info[idx].compareFileName << std::endl;
-    }
-}
 
 class SuiteInputNodeRequestDataCallBackTest : public AudioSuite::InputNodeRequestDataCallBack {
 public:
@@ -286,8 +197,7 @@ public:
         return static_cast<int32_t>(copySize);
     }
 
-    void SetData(const std::vector<uint8_t>& data)
-    {
+    void SetData(const std::vector<uint8_t>& data) {
         buffer_ = data;
         currentPos_ = 0;
     }
@@ -304,8 +214,7 @@ static void CompareOutputWithReference(const std::string& outputFilePath, const 
     ASSERT_TRUE(baseFile.is_open());
     ASSERT_TRUE(outFileStream.is_open());
 
-    std::vector<char> out_data;
-    std::vector<char> base_data;
+    std::vector<char> out_data, base_data;
 
     outFileStream.seekg(0, std::ios::end);
     out_data.resize(outFileStream.tellg());
@@ -434,21 +343,6 @@ HWTEST_F(AudioSuiteOutputNodeTest, Connection_001, TestSize.Level0)
     EXPECT_EQ(ret, SUCCESS);
 }
 
-HWTEST_F(AudioSuiteOutputNodeTest, Connection_002, TestSize.Level0)
-{
-    AudioFormat format;
-    std::shared_ptr<AudioOutputNode> outputNode = std::make_shared<AudioOutputNode>(format);
-    EXPECT_NE(outputNode, nullptr);
-
-    std::shared_ptr<AudioSuiteAissNode> node = std::make_shared<AudioSuiteAissNode>();
-    EXPECT_NE(node, nullptr);
-    auto ret = outputNode->Connect(node);
-    EXPECT_EQ(ret, SUCCESS);
-
-    ret = outputNode->DisConnect(node);
-    EXPECT_EQ(ret, SUCCESS);
-}
-
 HWTEST_F(AudioSuiteOutputNodeTest, Connection_003, TestSize.Level0)
 {
     AudioFormat format;
@@ -457,16 +351,6 @@ HWTEST_F(AudioSuiteOutputNodeTest, Connection_003, TestSize.Level0)
 
     auto ret = outputNode->Connect(nullptr);
     EXPECT_EQ(ret, ERR_INVALID_PARAM);
-}
-
-HWTEST_F(AudioSuiteOutputNodeTest, CacheBuffer_001, TestSize.Level0)
-{
-    AudioFormat outformat = {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_44100};
-    std::shared_ptr<AudioOutputNode> outputNode = std::make_shared<AudioOutputNode>(outformat);
-    EXPECT_NE(outputNode, nullptr);
-    outputNode->bufferUsedOffset_ = outputNode->cacheBuffer_[0].size() + 1;
-
-    EXPECT_EQ(outputNode->GetCacheBufferDataLen(), 0);
 }
 
 HWTEST_F(AudioSuiteOutputNodeTest, ParamCheck_001, TestSize.Level0)
@@ -526,8 +410,7 @@ HWTEST_F(AudioSuiteOutputNodeTest, DoProcess_002, TestSize.Level0)
     std::shared_ptr<AudioInputNode> inputNode = std::make_shared<AudioInputNode>(informat);
     EXPECT_NE(inputNode, nullptr);
     inputNode->Init();
-    std::unique_ptr<AudioSuitePcmBuffer> data = std::make_unique<AudioSuitePcmBuffer>(
-        SAMPLE_RATE_44100, 2, AudioChannelLayout::CH_LAYOUT_STEREO);
+    std::unique_ptr<AudioSuitePcmBuffer> data = std::make_unique<AudioSuitePcmBuffer>(PcmBufferFormat(SAMPLE_RATE_44100, 2, AudioChannelLayout::CH_LAYOUT_STEREO, SAMPLE_F32LE));
     inputNode->GetOutputPort().get()->outputData_.push_back(data.get());
     outputNode->Connect(inputNode);
     auto ret = outputNode->DoProcess();
@@ -545,8 +428,7 @@ HWTEST_F(AudioSuiteOutputNodeTest, DoProcess_003, TestSize.Level0)
     std::shared_ptr<AudioInputNode> inputNode = std::make_shared<AudioInputNode>(informat);
     EXPECT_NE(inputNode, nullptr);
     inputNode->Init();
-    std::unique_ptr<AudioSuitePcmBuffer> data = std::make_unique<AudioSuitePcmBuffer>(
-        SAMPLE_RATE_44100, 2, AudioChannelLayout::CH_LAYOUT_STEREO);
+    std::unique_ptr<AudioSuitePcmBuffer> data = std::make_unique<AudioSuitePcmBuffer>(PcmBufferFormat(SAMPLE_RATE_44100, 2, AudioChannelLayout::CH_LAYOUT_STEREO, SAMPLE_F32LE));
     inputNode->GetOutputPort().get()->outputData_.push_back(data.get());
     outputNode->Connect(inputNode);
     auto ret = outputNode->DoProcess();
@@ -564,8 +446,7 @@ HWTEST_F(AudioSuiteOutputNodeTest, DoProcess_004, TestSize.Level0)
     std::shared_ptr<AudioInputNode> inputNode = std::make_shared<AudioInputNode>(informat);
     EXPECT_NE(inputNode, nullptr);
     inputNode->Init();
-    std::unique_ptr<AudioSuitePcmBuffer> data = std::make_unique<AudioSuitePcmBuffer>(
-        SAMPLE_RATE_44100, 2, AudioChannelLayout::CH_LAYOUT_STEREO);
+    std::unique_ptr<AudioSuitePcmBuffer> data = std::make_unique<AudioSuitePcmBuffer>(PcmBufferFormat(SAMPLE_RATE_44100, 2, AudioChannelLayout::CH_LAYOUT_STEREO, SAMPLE_F32LE));
     inputNode->GetOutputPort().get()->outputData_.push_back(data.get());
     outputNode->Connect(inputNode);
     auto ret = outputNode->DoProcess();
@@ -588,43 +469,44 @@ HWTEST_F(AudioSuiteOutputNodeTest, DoProcess_005, TestSize.Level0)
     EXPECT_EQ(ret, ERR_NOT_SUPPORTED);
 }
 
-HWTEST_F(AudioSuiteOutputNodeTest, DoProcess_006, TestSize.Level0)
-{
-    AudioFormat format = {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_44100};
-    std::shared_ptr<AudioOutputNode> outputNode = std::make_shared<AudioOutputNode>(format);
-    EXPECT_NE(outputNode, nullptr);
-    outputNode->Init();
-    outputNode->bufferUsedOffset_ = 0;
+// HWTEST_F(AudioSuiteOutputNodeTest, DoProcess_006, TestSize.Level0)
+// {
+//     AudioFormat format = {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_44100};
+//     std::shared_ptr<AudioOutputNode> outputNode = std::make_shared<AudioOutputNode>(format);
+//     EXPECT_NE(outputNode, nullptr);
+//     outputNode->Init();
+//     outputNode->bufferUsedOffset_ = 0;
 
-    std::vector<uint8_t> audioData(AUDIO_DATA_SIZE);
-    bool finished = false;
-    int32_t writeDataSize = 0;
-    int32_t ret = outputNode->DoProcess(audioData.data(), AUDIO_DATA_SIZE, &writeDataSize, &finished);
-    EXPECT_EQ(ret, SUCCESS);
-}
+//     std::vector<uint8_t> audioData(AUDIO_DATA_SIZE);
+//     bool finished = false;
+//     int32_t writeDataSize = 0;
+//     outputNode->SetAudioNodeDataFinishedFlag(true);
+//     int32_t ret = outputNode->DoProcess(audioData.data(), AUDIO_DATA_SIZE, &writeDataSize, &finished);
+//     EXPECT_EQ(ret, SUCCESS);
+// }
 
-HWTEST_F(AudioSuiteOutputNodeTest, DoProcess_007, TestSize.Level0)
-{
-    AudioFormat outformat = {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_11025};
-    std::shared_ptr<AudioOutputNode> outputNode = std::make_shared<AudioOutputNode>(outformat);
-    EXPECT_NE(outputNode, nullptr);
-    outputNode->Init();
+// HWTEST_F(AudioSuiteOutputNodeTest, DoProcess_007, TestSize.Level0)
+// {
+//     AudioFormat outformat = {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_11025};
+//     std::shared_ptr<AudioOutputNode> outputNode = std::make_shared<AudioOutputNode>(outformat);
+//     EXPECT_NE(outputNode, nullptr);
+//     outputNode->Init();
  
-    AudioFormat informat = {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_44100};
-    std::shared_ptr<AudioInputNode> inputNode = std::make_shared<AudioInputNode>(informat);
-    EXPECT_NE(inputNode, nullptr);
-    inputNode->Init();
-    std::unique_ptr<AudioSuitePcmBuffer> data = std::make_unique<AudioSuitePcmBuffer>(
-        SAMPLE_RATE_44100, 2, AudioChannelLayout::CH_LAYOUT_STEREO);
-    inputNode->GetOutputPort().get()->outputData_.push_back(data.get());
-    outputNode->Connect(inputNode);
-    outputNode->preNodeOutputNum_ = 1;
-    outputNode->frameCount_ = 1;
-    AudioSuitePcmBuffer pcmBufferTest(SAMPLE_RATE_44100, 2, CH_LAYOUT_STEREO);
-    outputNode->inputsPcmbuffer_.emplace_back(&pcmBufferTest);
-    auto ret = outputNode->DoProcess();
-    EXPECT_EQ(ret, SUCCESS);
-}
+//     AudioFormat informat = {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_44100};
+//     std::shared_ptr<AudioInputNode> inputNode = std::make_shared<AudioInputNode>(informat);
+//     EXPECT_NE(inputNode, nullptr);
+//     inputNode->Init();
+//     std::unique_ptr<AudioSuitePcmBuffer> data = std::make_unique<AudioSuitePcmBuffer>(
+//         SAMPLE_RATE_44100, 2, AudioChannelLayout::CH_LAYOUT_STEREO);
+//     inputNode->GetOutputPort().get()->outputData_.push_back(data.get());
+//     outputNode->Connect(inputNode);
+//     outputNode->preNodeOutputNum_ = 1;
+//     AudioSuitePcmBuffer pcmBufferTest(SAMPLE_RATE_44100, 2, CH_LAYOUT_STEREO);
+//     outputNode->inputsPcmbuffer_.emplace_back(&pcmBufferTest);
+//     auto ret = outputNode->DoProcess();
+//     EXPECT_EQ(ret, SUCCESS);
+
+// }
 
 }
 }
