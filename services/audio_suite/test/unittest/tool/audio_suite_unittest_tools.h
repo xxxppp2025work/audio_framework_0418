@@ -50,6 +50,7 @@ int32_t TestEffectNodeSignalProcess(std::shared_ptr<T> node,
     ifs.seekg(0, std::ios::beg);
 
     // Padding zero then send to apply
+    CHECK_AND_RETURN_RET_LOG(frameSizeInput != 0, ERROR, "frameSizeInput Division by zero error");
     size_t zeroPaddingSize =
         (inputFileSize % frameSizeInput == 0) ? 0 : (frameSizeInput - inputFileSize % frameSizeInput);
     size_t inputFileBufferSize = inputFileSize + zeroPaddingSize;
@@ -58,6 +59,7 @@ int32_t TestEffectNodeSignalProcess(std::shared_ptr<T> node,
     ifs.close();
 
     // apply data
+    CHECK_AND_RETURN_RET_LOG(frameSizeInput != 0, ERROR, "frameSizeInput Division by zero error");
     size_t outputFileBufferSize = inputFileBufferSize * frameSizeOutput / frameSizeInput;
     std::vector<uint8_t> outputfileBuffer(outputFileBufferSize);
     uint8_t *readPtr = inputfileBuffer.data();

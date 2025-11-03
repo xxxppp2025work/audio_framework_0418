@@ -412,7 +412,8 @@ HWTEST_F(AudioSuiteOutputNodeTest, DoProcess_002, TestSize.Level0)
     std::shared_ptr<AudioInputNode> inputNode = std::make_shared<AudioInputNode>(informat);
     EXPECT_NE(inputNode, nullptr);
     inputNode->Init();
-    std::unique_ptr<AudioSuitePcmBuffer> data = std::make_unique<AudioSuitePcmBuffer>(PcmBufferFormat(SAMPLE_RATE_44100, 2, AudioChannelLayout::CH_LAYOUT_STEREO, SAMPLE_F32LE));
+    std::unique_ptr<AudioSuitePcmBuffer> data = std::make_unique<AudioSuitePcmBuffer>(
+        PcmBufferFormat(SAMPLE_RATE_44100, 2, AudioChannelLayout::CH_LAYOUT_STEREO, SAMPLE_F32LE));
     inputNode->GetOutputPort().get()->outputData_.push_back(data.get());
     outputNode->Connect(inputNode);
     auto ret = outputNode->DoProcess();
