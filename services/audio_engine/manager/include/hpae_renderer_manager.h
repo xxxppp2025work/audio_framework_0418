@@ -174,7 +174,6 @@ private:
     std::unordered_map<uint32_t, bool> isNeedInitEffectBufferFlagMap_;
     bool isSpatializationEnabled_ = false;
     bool isAdaptiveSpatialRenderingEnabled_ = false;
-    SpatialAudioEffectMode effectMode = SpatialAudioEffectMode::AUDIO_STEREO;
 
     int64_t lastOnUnderrunTime_ = 0;
 };

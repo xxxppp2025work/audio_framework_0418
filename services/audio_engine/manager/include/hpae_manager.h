@@ -304,7 +304,6 @@ private:
     std::unordered_map<uint32_t, std::shared_ptr<HpaeSinkVirtualOutputNode>> sinkVirtualOutputNodeMap_;
     std::mutex sinkVirtualOutputNodeMapMutex_;
 
-    SpatialAudioEffectMode effectMode_ = SpatialAudioEffectMode::AUDIO_VIVID;
     bool bypassSpatializationForStereo_ = false;
 };
 

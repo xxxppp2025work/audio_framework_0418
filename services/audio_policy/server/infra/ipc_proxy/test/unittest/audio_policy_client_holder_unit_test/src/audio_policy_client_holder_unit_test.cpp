@@ -197,7 +197,7 @@ HWTEST_F(AudioPolicyClientHolderUnitTest, OnAdaptiveSpatialRenderingEnabledChang
 
 /**
  * @tc.name  : Test OnAdaptiveSpatialRenderingEnabledChangeForAnyDevice.
- * @tc.number: AudioPolicyClientHolderTest_OnAdaptiveSpatialRenderingEnabledChangeChangeForAnyDevice_002
+ * @tc.number: AudioPolicyClientHolderTest_OnAdaptiveSpatialRenderingEnabledChangeForAnyDevice_002
  * @tc.desc  : Verify that hasSystemPermission_ == false.
  */
 HWTEST_F(AudioPolicyClientHolderUnitTest, OnAdaptiveSpatialRenderingEnabledChangeForAnyDevice_002, TestSize.Level4)

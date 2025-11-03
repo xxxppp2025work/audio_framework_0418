@@ -1850,7 +1850,7 @@ void AudioEffectChainManager::SetBypassSpatializationForStereo(bool bypass)
     std::lock_guard<std::mutex> lock(dynamicMutex_);
     bypassSpatializationForStereo_ = bypass;
     CHECK_AND_RETURN(spatializationEnabled_ &&
-        (deviceType_ != DEVICE_TYPE_BLUETOOTH_A2DP || deviceType_ != DEVICE_TYPE_BLUETOOTH_SCO));
+        (deviceType_ == DEVICE_TYPE_BLUETOOTH_A2DP || deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO));
     memset_s(static_cast<void *>(effectHdiInput_), sizeof(effectHdiInput_), 0, sizeof(effectHdiInput_));
     if (!bypassSpatializationForStereo_) {
         if (!btOffloadSupported_) {

@@ -935,12 +935,6 @@ enum ProcessClusterOperation {
     USE_NONE_PROCESSCLUSTER,
     CREATE_EXTRA_PROCESSCLUSTER
 };
-
-enum SpatialAudioEffectMode {
-    AUDIO_VIVID = 0,
-    AUDIO_MULTICHANNEL = 1,
-    AUDIO_STEREO = 2,
-};
 } // namespace AudioStandard
 } // namespace OHOS
 
