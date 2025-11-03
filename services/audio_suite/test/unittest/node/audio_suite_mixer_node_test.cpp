@@ -50,13 +50,8 @@ AudioFormat audioFormat = {
     SAMPLE_F32LE,
     SAMPLE_RATE_48000
 };
-//const uint32_t SAMPLE_RATE = 44100;
 const uint32_t CHANNEL_COUNT = 2;
 const AudioChannelLayout LAY_OUT = CH_LAYOUT_STEREO;
-
-//const uint32_t SAMPLE_RATE_TWO = 96000;
-// const uint32_t CHANNEL_COUNT_TWO = 1;
-// const AudioChannelLayout LAY_OUT_TWO = CH_LAYOUT_MONO;
 
 size_t g_frameCount20Ms = (SAMPLE_RATE_48000 * STEREO * 20) / 1000; // 20ms of data
 size_t g_frameCount20MsTwo = (SAMPLE_RATE_48000 * STEREO * 20) / 1000; // 20ms of data
@@ -144,6 +139,6 @@ HWTEST_F(AudioSuiteMixerTest, constructHpaeMixerNodeCompar, TestSize.Level0)
     baseFile.close();
 
     EXPECT_EQ(out_data, base_data) << "out.pcm and base.pcm are not identical";
-    //std::remove(g_outFilename.c_str());
+    std::remove(g_outFilename.c_str());
 }
 }  // namespace

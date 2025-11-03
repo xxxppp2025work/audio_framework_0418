@@ -197,7 +197,8 @@ public:
         return static_cast<int32_t>(copySize);
     }
 
-    void SetData(const std::vector<uint8_t>& data) {
+    void SetData(const std::vector<uint8_t>& data)
+    {
         buffer_ = data;
         currentPos_ = 0;
     }
@@ -214,7 +215,8 @@ static void CompareOutputWithReference(const std::string& outputFilePath, const 
     ASSERT_TRUE(baseFile.is_open());
     ASSERT_TRUE(outFileStream.is_open());
 
-    std::vector<char> out_data, base_data;
+    std::vector<char> out_data;
+    std::vector<char> base_data
 
     outFileStream.seekg(0, std::ios::end);
     out_data.resize(outFileStream.tellg());
@@ -428,7 +430,8 @@ HWTEST_F(AudioSuiteOutputNodeTest, DoProcess_003, TestSize.Level0)
     std::shared_ptr<AudioInputNode> inputNode = std::make_shared<AudioInputNode>(informat);
     EXPECT_NE(inputNode, nullptr);
     inputNode->Init();
-    std::unique_ptr<AudioSuitePcmBuffer> data = std::make_unique<AudioSuitePcmBuffer>(PcmBufferFormat(SAMPLE_RATE_44100, 2, AudioChannelLayout::CH_LAYOUT_STEREO, SAMPLE_F32LE));
+    std::unique_ptr<AudioSuitePcmBuffer> data = std::make_unique<AudioSuitePcmBuffer>(
+        PcmBufferFormat(SAMPLE_RATE_44100, 2, AudioChannelLayout::CH_LAYOUT_STEREO, SAMPLE_F32LE));
     inputNode->GetOutputPort().get()->outputData_.push_back(data.get());
     outputNode->Connect(inputNode);
     auto ret = outputNode->DoProcess();
@@ -446,7 +449,8 @@ HWTEST_F(AudioSuiteOutputNodeTest, DoProcess_004, TestSize.Level0)
     std::shared_ptr<AudioInputNode> inputNode = std::make_shared<AudioInputNode>(informat);
     EXPECT_NE(inputNode, nullptr);
     inputNode->Init();
-    std::unique_ptr<AudioSuitePcmBuffer> data = std::make_unique<AudioSuitePcmBuffer>(PcmBufferFormat(SAMPLE_RATE_44100, 2, AudioChannelLayout::CH_LAYOUT_STEREO, SAMPLE_F32LE));
+    std::unique_ptr<AudioSuitePcmBuffer> data = std::make_unique<AudioSuitePcmBuffer>(
+        PcmBufferFormat(SAMPLE_RATE_44100, 2, AudioChannelLayout::CH_LAYOUT_STEREO, SAMPLE_F32LE));
     inputNode->GetOutputPort().get()->outputData_.push_back(data.get());
     outputNode->Connect(inputNode);
     auto ret = outputNode->DoProcess();

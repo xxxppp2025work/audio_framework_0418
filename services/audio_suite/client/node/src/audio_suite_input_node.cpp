@@ -50,14 +50,14 @@ int32_t AudioInputNode::Init()
         outputStream_ = std::make_shared<OutputPort<AudioSuitePcmBuffer*>>(GetSharedInstance());
         CHECK_AND_RETURN_RET_LOG(outputStream_ != nullptr, ERR_INVALID_OPERATION, "Create OutputPort is null");
     }
-
+    uint32_t doubleFrame = 2;
     PcmBufferFormat inPcmFormat = GetAudioNodeInPcmFormat();
     if (GetAudioNodeFormat().rate == AudioSamplingRate::SAMPLE_RATE_11025) {
         inPcmData_.ResizePcmBuffer(inPcmFormat, PCM_DATA_DURATION_40_MS);
         inPcmFormat.sampleRate = SAMPLE_RATE_16000;
         inPcmFormat.sampleFormat = SAMPLE_F32LE;
         outPcmData_.ResizePcmBuffer(inPcmFormat);
-        singleRequestSize_ = outPcmData_.GetDataSize() * 2;
+        singleRequestSize_ = outPcmData_.GetDataSize() * doubleFrame;
     } else {
         inPcmData_.ResizePcmBuffer(inPcmFormat);
         outPcmData_.ResizePcmBuffer(inPcmFormat);

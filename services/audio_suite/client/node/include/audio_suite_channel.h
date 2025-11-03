@@ -36,11 +36,12 @@ class OutputPort {
 public:
     explicit OutputPort(std::shared_ptr<AudioNode> node) : audioNode_(node)
     {
+        uint32_t sourceSepara = 2;
         convert_.emplace_back(std::make_unique<AudioSuiteFormatConversion>());
         tmpData_.resize(1);
         if (audioNode_->GetNodeType() == NODE_TYPE_AUDIO_SEPARATION) { 
             convert_.emplace_back(std::make_unique<AudioSuiteFormatConversion>());
-            tmpData_.resize(2);
+            tmpData_.resize(sourceSepara);
         }
     }
     void WriteDataToOutput(T data);
@@ -222,8 +223,9 @@ void OutputPort<T>::WriteDataToOutput(T data)
 template <class T>
 int32_t OutputPort<T>::PullOutputDataForDoubleFrame()
 {
+    uint32_t doubleFrame = 2;
     CHECK_AND_RETURN_RET_LOG(audioNode_ != nullptr, ERROR, "audionode is nullptr.");
-    for (uint32_t frame = 0; frame < 2; frame++) {
+    for (uint32_t frame = 0; frame < doubleFrame; frame++) {
         outputData_.clear();
         audioNode_->DoProcess();
         CHECK_AND_RETURN_RET_LOG(!outputData_.empty(), ERROR, "outputData is empty.");
