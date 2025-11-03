@@ -300,7 +300,7 @@ ohos_shared_library("audio_client") {
   }
 
   if (factory == true) {
-   
+    defines += [ "CONFIG_FACTORY_VERSION" ]
   }
 
   version_script = "../../audio_framework.versionscript"
