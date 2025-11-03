@@ -400,7 +400,9 @@ void AudioEffectChainManager::ConfigureAudioEffectChain(std::shared_ptr<AudioEff
     audioEffectChain->SetExtraSceneType(extraSceneType_);
     audioEffectChain->SetSpatialDeviceType(spatialDeviceType_);
     audioEffectChain->SetSpatializationSceneType(spatializationSceneType_);
-    audioEffectChain->SetSpatializationEnabled(spatializationEnabled_);
+    bool enabled = spatializationEnabled_ && (!bypassSpatializationForStereo_ ||
+        (deviceType_ != DEVICE_TYPE_BLUETOOTH_A2DP && deviceType_ != DEVICE_TYPE_BLUETOOTH_SCO));
+    audioEffectChain->SetSpatializationEnabled(enabled);
     audioEffectChain->SetLidState(lidState_);
     audioEffectChain->SetFoldState(foldState_);
     audioEffectChain->SetAbsVolumeStateToEffectChain(absVolumeState_);
@@ -1091,7 +1093,8 @@ void AudioEffectChainManager::SetSpatializationEnabledToChains()
         }
 
         if (btOffloadEnabled_ == false) {
-            audioEffectChain->SetSpatializationEnabledForFading(spatializationEnabled_);
+            bool enabled = !bypassSpatializationForStereo_ && spatializationEnabled_;
+            audioEffectChain->SetSpatializationEnabledForFading(enabled);
         } else {
             audioEffectChain->SetSpatializationEnabledForFading(false);
         }
@@ -1367,9 +1370,11 @@ int32_t AudioEffectChainManager::CheckAndReleaseCommonEffectChain(const std::str
 void AudioEffectChainManager::UpdateSpatializationEnabled(AudioSpatializationState spatializationState)
 {
     spatializationEnabled_ = spatializationState.spatializationEnabled;
+    bool effectEnabled = spatializationEnabled_ && (!bypassSpatializationForStereo_ ||
+        (deviceType_ != DEVICE_TYPE_BLUETOOTH_A2DP && deviceType_ != DEVICE_TYPE_BLUETOOTH_SCO));
 
     memset_s(static_cast<void *>(effectHdiInput_), sizeof(effectHdiInput_), 0, sizeof(effectHdiInput_));
-    if (spatializationEnabled_) {
+    if (effectEnabled) {
         if (((deviceType_ == DEVICE_TYPE_BLUETOOTH_A2DP) || (deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO)) &&
             (!btOffloadSupported_)) {
             AUDIO_INFO_LOG("A2dp-hal, enter ARM processing");
@@ -1838,6 +1843,43 @@ int32_t AudioEffectChainManager::UpdateSpatializationStateInner(AudioSpatializat
     CHECK_AND_RETURN_RET_LOG(audioEffectVolume != nullptr, ERROR, "null audioEffectVolume");
     EffectVolumeUpdateInner(audioEffectVolume);
     return SUCCESS;
+}
+
+void AudioEffectChainManager::SetBypassSpatializationForStereo(bool bypass)
+{
+    std::lock_guard<std::mutex> lock(dynamicMutex_);
+    bypassSpatializationForStereo_ = bypass;
+    CHECK_AND_RETURN(spatializationEnabled_ &&
+        (deviceType_ != DEVICE_TYPE_BLUETOOTH_A2DP || deviceType_ != DEVICE_TYPE_BLUETOOTH_SCO));
+    memset_s(static_cast<void *>(effectHdiInput_), sizeof(effectHdiInput_), 0, sizeof(effectHdiInput_));
+    if (!bypassSpatializationForStereo_) {
+        if (!btOffloadSupported_) {
+            AUDIO_INFO_LOG("A2dp-hal, enter ARM processing");
+            btOffloadEnabled_ = false;
+            SetSpatializationEnabledToChains();
+            return;
+        }
+        effectHdiInput_[0] = HDI_INIT;
+        CHECK_AND_RETURN_LOG(audioEffectHdiParam_ != nullptr, "audioEffectHdiParam_ is nullptr");
+        int32_t ret = audioEffectHdiParam_->UpdateHdiState(effectHdiInput_, DEVICE_TYPE_BLUETOOTH_A2DP);
+        if (ret != SUCCESS) {
+            AUDIO_WARNING_LOG("set hdi init failed, enter route of escape in ARM");
+            btOffloadEnabled_ = false;
+        } else {
+            AUDIO_INFO_LOG("set hdi init succeeded, normal spatialization entered");
+            btOffloadEnabled_ = true;
+        }
+    } else {
+        effectHdiInput_[0] = HDI_DESTROY;
+        AUDIO_INFO_LOG(" set hdi destroy.");
+        CHECK_AND_RETURN_LOG(audioEffectHdiParam_ != nullptr, "audioEffectHdiParam_ is nullptr");
+        int32_t ret = audioEffectHdiParam_->UpdateHdiState(effectHdiInput_, DEVICE_TYPE_BLUETOOTH_A2DP);
+        if (ret != SUCCESS) {
+            AUDIO_WARNING_LOG("set hdi destroy failed");
+        }
+        btOffloadEnabled_ = false;
+    }
+    SetSpatializationEnabledToChains();
 }
 
 int32_t AudioEffectChainManager::ReturnEffectChannelInfoInner(const std::string &sceneType, uint32_t &channels,

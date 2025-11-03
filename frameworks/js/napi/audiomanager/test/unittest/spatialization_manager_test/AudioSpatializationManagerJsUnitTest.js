@@ -975,4 +975,201 @@ describe("AudioSpatializationManagerJsTest", function () {
       return;
     }
   });
+
+  /*
+   * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_SET_ADAPTIVE_SPATIAL_RENDERING_ENABLED_001
+   * @tc.desc:setAdaptiveSpatialRenderingEnabled enable success - promise
+   * @tc.type: FUNC
+   * @tc.require: I7V04L
+   */
+  it("SUB_AUDIO_SPATIALIZATION_MANAGER_SET_ADAPTIVE_SPATIAL_RENDERING_ENABLED_001", 0, async function (done) {
+    try {
+      await audioSpatializationManager.setAdaptiveSpatialRenderingEnabled(true);
+      console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_ADAPTIVE_SPATIAL_RENDERING_ENABLED_001 SUCCESS.`);
+      expect(true).assertTrue();
+      done();
+    } catch (err) {
+      console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_ADAPTIVE_SPATIAL_RENDERING_ENABLED_001 ERROR: ${err.message}`);
+      expect().assertFail();
+      done();
+    }
+  })
+
+  /*
+   * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_SET_ADAPTIVE_SPATIAL_RENDERING_ENABLED_002
+   * @tc.desc:setAdaptiveSpatialRenderingEnabled disable success - promise
+   * @tc.type: FUNC
+   * @tc.require: I7V04L
+   */
+  it("SUB_AUDIO_SPATIALIZATION_MANAGER_SET_ADAPTIVE_SPATIAL_RENDERING_ENABLED_002", 0, async function (done) {
+    try {
+      await audioSpatializationManager.setAdaptiveSpatialRenderingEnabled(false);
+      console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_ADAPTIVE_SPATIAL_RENDERING_ENABLED_002 SUCCESS.`);
+      expect(true).assertTrue();
+      done();
+    } catch (err) {
+      console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_ADAPTIVE_SPATIAL_RENDERING_ENABLED_002 ERROR: ${err.message}`);
+      expect().assertFail();
+      done();
+    }
+  })
+
+  /*
+   * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_SET_ADAPTIVE_SPATIAL_RENDERING_ENABLED_003
+   * @tc.desc:setAdaptiveSpatialRenderingEnabled no parameter - promise
+   * @tc.type: FUNC
+   * @tc.require: I7V04L
+   */
+  it("SUB_AUDIO_SPATIALIZATION_MANAGER_SET_ADAPTIVE_SPATIAL_RENDERING_ENABLED_003", 0, async function (done) {
+    try {
+      await audioSpatializationManager.setAdaptiveSpatialRenderingEnabled();
+      console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_ADAPTIVE_SPATIAL_RENDERING_ENABLED_003 parameter check ERROR.`);
+      expect().assertFail();
+      done();
+    } catch (err) {
+      if (err.code != ERROR_INPUT_INVALID) {
+        console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_ADAPTIVE_SPATIAL_RENDERING_ENABLED_003 ERROR: ${err.message}`);
+        expect().assertFail();
+        done();
+      }
+      console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_ADAPTIVE_SPATIAL_RENDERING_ENABLED_003 check no parameter PASS`);
+      expect(true).assertTrue();
+      done();
+    }
+  })
+
+  /*
+   * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_SET_ADAPTIVE_SPATIAL_RENDERING_ENABLED_004
+   * @tc.desc:setAdaptiveSpatialRenderingEnabled check number parameter - promise
+   * @tc.type: FUNC
+   * @tc.require: I7V04L
+   */
+  it("SUB_AUDIO_SPATIALIZATION_MANAGER_SET_ADAPTIVE_SPATIAL_RENDERING_ENABLED_004", 0, async function (done) {
+    try {
+      await audioSpatializationManager.setAdaptiveSpatialRenderingEnabled(numberParameter);
+      console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_ADAPTIVE_SPATIAL_RENDERING_ENABLED_004 parameter check ERROR.`);
+      expect().assertFail();
+      done();
+    } catch (err) {
+      if (err.code != ERROR_INPUT_INVALID) {
+        console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_ADAPTIVE_SPATIAL_RENDERING_ENABLED_004 ERROR: ${err.message}`);
+        expect().assertFail();
+        done();
+      }
+      console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_ADAPTIVE_SPATIAL_RENDERING_ENABLED_004 check number parameter PASS`);
+      expect(true).assertTrue();
+      done();
+    }
+  })
+
+  /*
+   * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_IS_ADAPTIVE_SPATIAL_RENDERING_ENABLED_001
+   * @tc.desc:isAdaptiveSpatialRenderingEnabled success
+   * @tc.type: FUNC
+   * @tc.require: I7V04L
+   */
+  it("SUB_AUDIO_SPATIALIZATION_MANAGER_IS_ADAPTIVE_SPATIAL_RENDERING_ENABLED_001", 0, async function (done) {
+    try {
+      let isEnabled = audioSpatializationManager.isAdaptiveSpatialRenderingEnabled();
+      console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_IS_ADAPTIVE_SPATIAL_RENDERING_ENABLED_001 SUCCESS: ${isEnabled}.`);
+      expect(true).assertTrue();
+      done();
+    } catch (err) {
+      console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_IS_ADAPTIVE_SPATIAL_RENDERING_ENABLED_001 ERROR: ${err}`);
+      expect(false).assertTrue();
+      done();
+    }
+  })
+
+  /*
+   * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_ON_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE_001
+   * @tc.desc:on(adaptiveSpatialRenderingEnabledChange) success
+   * @tc.type: FUNC
+   * @tc.require: I7V04L
+   */
+  it("SUB_AUDIO_SPATIALIZATION_MANAGER_ON_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE_001", 0, async function (done) {
+    try {
+      audioSpatializationManager.onAdaptiveSpatialRenderingEnabledChange((data) => {
+      });
+      console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_ON_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE_001 SUCCESS.`);
+      expect(true).assertTrue();
+      done();
+    } catch (err) {
+      console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_ON_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE_001 ERROR: ${err.message}`);
+      expect().assertFail();
+      done();
+    }
+  })
+
+  /*
+   * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_ON_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE_002
+   * @tc.desc:on(adaptiveSpatialRenderingEnabledChange) check number parameter
+   * @tc.type: FUNC
+   * @tc.require: I7V04L
+   */
+  it("SUB_AUDIO_SPATIALIZATION_MANAGER_ON_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE_002", 0, async function (done) {
+    try {
+      audioSpatializationManager.onAdaptiveSpatialRenderingEnabledChange(numberParameter, (data) => {
+      });
+      console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_ON_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE_002 number parameter failed.`);
+      expect().assertFail();
+      done();
+    } catch (err) {
+      if (err.code != ERROR_INPUT_INVALID) {
+        console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_ON_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE_002 check number parameter \
+          ERROR: ${err.message}`);
+        expect().assertFail();
+        done();
+      }
+      console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_ON_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE_002 PASS: ${err.message}`);
+      expect(true).assertTrue();
+      done();
+    }
+  })
+
+  /*
+   * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_OFF_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE_001
+   * @tc.desc:off(adaptiveSpatialRenderingEnabledChange) success
+   * @tc.type: FUNC
+   * @tc.require: I7V04L
+   */
+  it("SUB_AUDIO_SPATIALIZATION_MANAGER_OFF_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE_001", 0, async function (done) {
+    try {
+      audioSpatializationManager.offAdaptiveSpatialRenderingEnabledChange((data) => {
+      });
+      console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_OFF_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE_001 SUCCESS.`);
+      expect(true).assertTrue();
+      done();
+    } catch (err) {
+      console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_OFF_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE_001 ERROR: ${err.message}`);
+      expect().assertFail();
+      done();
+    }
+  })
+
+  /*
+   * @tc.name:SUB_AUDIO_SPATIALIZATION_MANAGER_OFF_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE_002
+   * @tc.desc:off(adaptiveSpatialRenderingEnabledChange) check number parameter
+   * @tc.type: FUNC
+   * @tc.require: I7V04L
+   */
+  it("SUB_AUDIO_SPATIALIZATION_MANAGER_OFF_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE_002", 0, async function (done) {
+    try {
+      audioSpatializationManager.offAdaptiveSpatialRenderingEnabledChange(numberParameter, (data) => {
+      });
+      console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_OFF_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE_002 number parameter failed.`);
+      expect().assertFail();
+      done();
+    } catch (err) {
+      if (err.code != ERROR_INPUT_INVALID) {
+        console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_OFF_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE_002 check number parameter \
+          ERROR: ${err.message}`);
+        expect().assertFail();
+        done();
+      }
+      console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_OFF_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE_002 PASS: ${err.message}`);
+      expect(true).assertTrue();
+      done();
+    }
+  })
 })

@@ -1709,5 +1709,27 @@ HWTEST(AudioPolicyClientStubImplTest, AudioPolicyClientStubImpl_082, TestSize.Le
     streamVolumeEvent.streamUsage = STREAM_USAGE_INVALID;
     EXPECT_EQ(audioPolicyClient->OnStreamVolumeChange(streamVolumeEvent), SUCCESS);
 }
+
+
+/**
+* @tc.name  : Test AudioPolicyClientStubImpl.
+* @tc.number: AudioPolicyClientStubImpl_084
+* @tc.desc  : Test onAdaptiveSpatialRenderingEnabledChange/onAdaptiveSpatialRenderingEnabledChangeForAnyDevice.
+*/
+HWTEST(AudioPolicyClientStubImplTest, AudioPolicyClientStubImpl_084, TestSize.Level1)
+{
+    auto audioPolicyClient = std::make_shared<AudioPolicyClientStubImpl>();
+    auto cb = std::make_shared<ConcreteAudioAdaptiveSpatialRenderingEnabledChangeCallback>();
+    int32_t result = audioPolicyClient->AddAdaptiveSpatialRenderingEnabledChangeCallback(cb);
+    EXPECT_EQ(result, SUCCESS);
+
+    bool enabled = true;
+    audioPolicyClient->OnAdaptiveSpatialRenderingEnabledChange(enabled);
+    EXPECT_NE(audioPolicyClient, nullptr);
+
+    std::shared_ptr<AudioDeviceDescriptor> deviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
+    audioPolicyClient->OnAdaptiveSpatialRenderingEnabledChangeForAnyDevice(deviceDescriptor, enabled);
+    EXPECT_NE(audioPolicyClient, nullptr);
+}
 } // namespace AudioStandard
 } // namespace OHOS

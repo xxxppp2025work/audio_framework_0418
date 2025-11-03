@@ -112,6 +112,7 @@ HpaeManager::HpaeManager() : hpaeNoLockQueue_(CURRENT_REQUEST_COUNT)  // todo Me
     RegisterHandler(CONNECT_CO_BUFFER_NODE, &HpaeManager::HandleConnectCoBufferNode);
     RegisterHandler(DISCONNECT_CO_BUFFER_NODE, &HpaeManager::HandleDisConnectCoBufferNode);
     RegisterHandler(INIT_SOURCE_RESULT, &HpaeManager::HandleInitSourceResult);
+    RegisterHandler(UPDATE_BYPASS_SPATIALIZATION_FOR_STEREO, &HpaeManager::HandleBypassSpatializationForStereo);
 }
 
 HpaeManager::~HpaeManager()
@@ -2151,6 +2152,11 @@ int32_t HpaeManager::UpdateSpatializationState(AudioSpatializationState spatiali
     auto request = [spatializationState]() {
         HpaePolicyManager::GetInstance().UpdateSpatializationState(spatializationState);
     };
+    std::shared_ptr<IHpaeRendererManager> rendererManager = GetRendererManagerByName(BT_SINK_NAME);
+    CHECK_AND_RETURN_RET_LOG(rendererManager != nullptr, SUCCESS,
+        "can not find sink[%{public}s] in rendererManagerMap_", BT_SINK_NAME.c_str());
+    rendererManager->UpdateSpatializationState(spatializationState.spatializationEnabled,
+        spatializationState.adaptiveSpatialRenderingEnabled);
     SendRequest(request, __func__);
     return SUCCESS;
 }
@@ -2663,6 +2669,17 @@ void HpaeManager::DeleteAudioport(const std::string &name)
     } else if (sourceNameSourceIdMap_.find(name) != sourceNameSourceIdMap_.end()) {
         DeleteCaptureManager(name);
     }
+}
+
+void HpaeManager::HandleBypassSpatializationForStereo(bool bypass)
+{
+    CHECK_AND_RETURN(bypassSpatializationForStereo_ == bypass);
+    bypassSpatializationForStereo_ = bypass;
+    AUDIO_INFO_LOG("HpaeManager::HandleBypassSpatializationForStereo %{public}d", bypass);
+    auto request = [bypass]() {
+        HpaePolicyManager::GetInstance().SetBypassSpatializationForStereo(bypass);
+    };
+    SendRequest(request, __func__);
 }
 }  // namespace HPAE
 }  // namespace AudioStandard

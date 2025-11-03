@@ -863,8 +863,13 @@ HWTEST_F(AudioSpatializationServiceUnitTest, AudioSpatializationService_038, Tes
     ptrAudioSpatializationService->preSettingSpatialAddress_ = "NO_PREVIOUS_SET_DEVICE";
     ptrAudioSpatializationService->spatializationEnabledReal_ = true;
     ptrAudioSpatializationService->headTrackingEnabledReal_ = true;
+    ptrAudioSpatializationService->adaptiveSpatialRenderingEnabledReal_ = true;
 
     auto result = ptrAudioSpatializationService->UpdateSpatializationStateReal(outputDeviceChange, preDeviceAddress);
+    EXPECT_EQ(result, SUCCESS);
+
+    ptrAudioSpatializationService->adaptiveSpatialRenderingEnabledReal_ = false;
+    result = ptrAudioSpatializationService->UpdateSpatializationStateReal(outputDeviceChange, preDeviceAddress);
     EXPECT_EQ(result, SUCCESS);
 }
 
@@ -905,8 +910,13 @@ HWTEST_F(AudioSpatializationServiceUnitTest, AudioSpatializationService_040, Tes
     ptrAudioSpatializationService->preSettingSpatialAddress_ = "NO_PREVIOUS_SET_DEVICE";
     ptrAudioSpatializationService->spatializationEnabledReal_ = false;
     ptrAudioSpatializationService->headTrackingEnabledReal_ = false;
+    ptrAudioSpatializationService->adaptiveSpatialRenderingEnabledReal_ = false;
 
     auto result = ptrAudioSpatializationService->UpdateSpatializationStateReal(outputDeviceChange, preDeviceAddress);
+    EXPECT_EQ(result, SUCCESS);
+
+    ptrAudioSpatializationService->adaptiveSpatialRenderingEnabledReal_ = true;
+    result = ptrAudioSpatializationService->UpdateSpatializationStateReal(outputDeviceChange, preDeviceAddress);
     EXPECT_EQ(result, SUCCESS);
 }
 
@@ -1067,6 +1077,191 @@ HWTEST_F(AudioSpatializationServiceUnitTest, AudioSpatializationService_049, Tes
     EXPECT_NE(ptrAudioSpatializationService->audioPolicyServerHandler_, nullptr);
 
     ptrAudioSpatializationService->HandleHeadTrackingDeviceChange(changeInfo);
+}
+
+/**
+* @tc.name  : Test AudioSpatializationService.
+* @tc.number: AudioSpatializationService_052
+* @tc.desc  : Test AudioSpatializationService::IsAdaptiveSpatialRenderingEnabled
+*/
+HWTEST_F(AudioSpatializationServiceUnitTest, AudioSpatializationService_052, TestSize.Level1)
+{
+    auto ptrAudioSpatializationService = std::make_shared<AudioSpatializationService>();
+
+    EXPECT_NE(ptrAudioSpatializationService, nullptr);
+
+    ptrAudioSpatializationService->preSettingSpatialAddress_ = "NO_PREVIOUS_SET_DEVICE";
+    auto result = ptrAudioSpatializationService->IsAdaptiveSpatialRenderingEnabled();
+
+    EXPECT_EQ(result, false);
+}
+
+/**
+* @tc.name  : Test AudioSpatializationService.
+* @tc.number: AudioSpatializationService_053
+* @tc.desc  : Test AudioSpatializationService::IsAdaptiveSpatialRenderingEnabled
+*/
+HWTEST_F(AudioSpatializationServiceUnitTest, AudioSpatializationService_053, TestSize.Level1)
+{
+    auto ptrAudioSpatializationService = std::make_shared<AudioSpatializationService>();
+
+    EXPECT_NE(ptrAudioSpatializationService, nullptr);
+
+    ptrAudioSpatializationService->preSettingSpatialAddress_ = "1234";
+    auto result = ptrAudioSpatializationService->IsAdaptiveSpatialRenderingEnabled();
+
+    EXPECT_EQ(result, false);
+}
+
+/**
+* @tc.name  : Test AudioSpatializationService.
+* @tc.number: AudioSpatializationService_054
+* @tc.desc  : Test AudioSpatializationService::SetAdaptiveSpatialRenderingEnabled
+*/
+HWTEST_F(AudioSpatializationServiceUnitTest, AudioSpatializationService_054, TestSize.Level1)
+{
+    auto ptrAudioSpatializationService = std::make_shared<AudioSpatializationService>();
+
+    EXPECT_NE(ptrAudioSpatializationService, nullptr);
+
+    const bool enable = true;
+    ptrAudioSpatializationService->preSettingSpatialAddress_ = "1234";
+    auto result = ptrAudioSpatializationService->SetAdaptiveSpatialRenderingEnabled(enable);
+
+    EXPECT_EQ(result, SPATIALIZATION_SERVICE_OK);
+}
+
+/**
+* @tc.name  : Test AudioSpatializationService.
+* @tc.number: AudioSpatializationService_055
+* @tc.desc  : Test AudioSpatializationService::SetAdaptiveSpatialRenderingEnabled
+*/
+HWTEST_F(AudioSpatializationServiceUnitTest, AudioSpatializationService_055, TestSize.Level1)
+{
+    auto ptrAudioSpatializationService = std::make_shared<AudioSpatializationService>();
+
+    EXPECT_NE(ptrAudioSpatializationService, nullptr);
+
+    const bool enable = true;
+    ptrAudioSpatializationService->preSettingSpatialAddress_ = "NO_PREVIOUS_SET_DEVICE";
+    ptrAudioSpatializationService->spatializationStateFlag_.adaptiveSpatialRenderingEnabled = true;
+
+    auto result = ptrAudioSpatializationService->SetAdaptiveSpatialRenderingEnabled(enable);
+
+    EXPECT_EQ(result, SPATIALIZATION_SERVICE_OK);
+}
+
+/**
+* @tc.name  : Test AudioSpatializationService.
+* @tc.number: AudioSpatializationService_056
+* @tc.desc  : Test AudioSpatializationService::SetAdaptiveSpatialRenderingEnabled
+*/
+HWTEST_F(AudioSpatializationServiceUnitTest, AudioSpatializationService_056, TestSize.Level1)
+{
+    auto ptrAudioSpatializationService = std::make_shared<AudioSpatializationService>();
+
+    EXPECT_NE(ptrAudioSpatializationService, nullptr);
+
+    const bool enable = true;
+    ptrAudioSpatializationService->preSettingSpatialAddress_ = "NO_PREVIOUS_SET_DEVICE";
+    ptrAudioSpatializationService->spatializationStateFlag_.adaptiveSpatialRenderingEnabled = false;
+
+    auto result = ptrAudioSpatializationService->SetAdaptiveSpatialRenderingEnabled(enable);
+
+    EXPECT_EQ(result, SPATIALIZATION_SERVICE_OK);
+}
+
+/**
+* @tc.name  : Test AudioSpatializationService.
+* @tc.number: AudioSpatializationService_057
+* @tc.desc  : Test AudioSpatializationService::SetAdaptiveSpatialRenderingEnabled
+*/
+HWTEST_F(AudioSpatializationServiceUnitTest, AudioSpatializationService_057, TestSize.Level1)
+{
+    auto ptrAudioSpatializationService = std::make_shared<AudioSpatializationService>();
+
+    EXPECT_NE(ptrAudioSpatializationService, nullptr);
+
+    const std::shared_ptr<AudioDeviceDescriptor> selectedAudioDevice = std::make_shared<AudioDeviceDescriptor>();
+    const bool enable = true;
+
+    auto result = ptrAudioSpatializationService->SetAdaptiveSpatialRenderingEnabled(selectedAudioDevice, enable);
+
+    EXPECT_EQ(result, SPATIALIZATION_SERVICE_OK);
+}
+
+/**
+* @tc.name  : Test AudioSpatializationService.
+* @tc.number: AudioSpatializationService_058
+* @tc.desc  : Test AudioSpatializationService::HandleAdaptiveSpatialRenderingEnabledChange
+*/
+HWTEST_F(AudioSpatializationServiceUnitTest, AudioSpatializationService_058, TestSize.Level1)
+{
+    auto ptrAudioSpatializationService = std::make_shared<AudioSpatializationService>();
+
+    EXPECT_NE(ptrAudioSpatializationService, nullptr);
+
+    const bool enable = true;
+    ptrAudioSpatializationService->audioPolicyServerHandler_ = std::make_shared<AudioPolicyServerHandler>();
+
+    EXPECT_NE(ptrAudioSpatializationService->audioPolicyServerHandler_, nullptr);
+
+    ptrAudioSpatializationService->HandleAdaptiveSpatialRenderingEnabledChange(enable);
+}
+
+/**
+* @tc.name  : Test AudioSpatializationService.
+* @tc.number: AudioSpatializationService_059
+* @tc.desc  : Test AudioSpatializationService::HandleAdaptiveSpatialRenderingEnabledChange
+*/
+HWTEST_F(AudioSpatializationServiceUnitTest, AudioSpatializationService_059, TestSize.Level1)
+{
+    auto ptrAudioSpatializationService = std::make_shared<AudioSpatializationService>();
+
+    EXPECT_NE(ptrAudioSpatializationService, nullptr);
+
+    const bool enable = true;
+    ptrAudioSpatializationService->audioPolicyServerHandler_ = nullptr;
+
+    ptrAudioSpatializationService->HandleAdaptiveSpatialRenderingEnabledChange(enable);
+}
+
+/**
+* @tc.name  : Test AudioSpatializationService.
+* @tc.number: AudioSpatializationService_060
+* @tc.desc  : Test AudioSpatializationService::HandleAdaptiveSpatialRenderingEnabledChange
+*/
+HWTEST_F(AudioSpatializationServiceUnitTest, AudioSpatializationService_060, TestSize.Level1)
+{
+    auto ptrAudioSpatializationService = std::make_shared<AudioSpatializationService>();
+
+    EXPECT_NE(ptrAudioSpatializationService, nullptr);
+
+    const bool enable = true;
+    const std::shared_ptr<AudioDeviceDescriptor> selectedAudioDevice = std::make_shared<AudioDeviceDescriptor>();
+    ptrAudioSpatializationService->audioPolicyServerHandler_ = nullptr;
+
+    ptrAudioSpatializationService->HandleAdaptiveSpatialRenderingEnabledChange(selectedAudioDevice, enable);
+}
+
+/**
+* @tc.name  : Test AudioSpatializationService.
+* @tc.number: AudioSpatializationService_061
+* @tc.desc  : Test AudioSpatializationService::HandleAdaptiveSpatialRenderingEnabledChange
+*/
+HWTEST_F(AudioSpatializationServiceUnitTest, AudioSpatializationService_061, TestSize.Level1)
+{
+    auto ptrAudioSpatializationService = std::make_shared<AudioSpatializationService>();
+
+    EXPECT_NE(ptrAudioSpatializationService, nullptr);
+
+    const bool enable = true;
+    const std::shared_ptr<AudioDeviceDescriptor> selectedAudioDevice = std::make_shared<AudioDeviceDescriptor>();
+    ptrAudioSpatializationService->audioPolicyServerHandler_ = std::make_shared<AudioPolicyServerHandler>();
+
+    EXPECT_NE(ptrAudioSpatializationService->audioPolicyServerHandler_, nullptr);
+
+    ptrAudioSpatializationService->HandleAdaptiveSpatialRenderingEnabledChange(selectedAudioDevice, enable);
 }
 
 /**

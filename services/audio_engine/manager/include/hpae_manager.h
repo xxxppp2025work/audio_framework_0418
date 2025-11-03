@@ -265,6 +265,7 @@ private:
     void DeleteRendererManager(const std::string &name);
     void DeleteCaptureManager(const std::string &name);
     void DeleteAudioport(const std::string &name);
+    void HandleBypassSpatializationForStereo(bool bypass);
 
 private:
     std::unique_ptr<HpaeManagerThread> hpaeManagerThread_ = nullptr;
@@ -302,6 +303,9 @@ private:
 
     std::unordered_map<uint32_t, std::shared_ptr<HpaeSinkVirtualOutputNode>> sinkVirtualOutputNodeMap_;
     std::mutex sinkVirtualOutputNodeMapMutex_;
+
+    SpatialAudioEffectMode effectMode_ = SpatialAudioEffectMode::AUDIO_VIVID;
+    bool bypassSpatializationForStereo_ = false;
 };
 
 }  // namespace HPAE

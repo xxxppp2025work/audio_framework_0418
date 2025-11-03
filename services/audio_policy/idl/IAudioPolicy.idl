@@ -303,5 +303,9 @@ interface IAudioPolicy {
     void SelectPrivateDevice([in] int devType, [in] String macAddress);
     void ForceSelectDevice([in] int devType, [in] String macAddress, [in] sptr<AudioRendererFilter> filter);
     void RestoreDistributedDeviceInfo();
+    void IsAdaptiveSpatialRenderingEnabled([out] boolean ret);
+    void IsAdaptiveSpatialRenderingEnabled([in] String address, [out] boolean ret);
+    void SetAdaptiveSpatialRenderingEnabled([in] boolean enable);
+    void SetAdaptiveSpatialRenderingEnabled([in] sharedptr<AudioDeviceDescriptor> selectedAudioDevice, [in] boolean enable);
 }
 

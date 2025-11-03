@@ -674,6 +674,11 @@ int32_t HpaeOffloadRendererManager::UpdateSpatializationState(
     return SUCCESS;
 }
 
+int32_t HpaeOffloadRendererManager::UpdateSpatializationState(bool spatializationEnabled, bool sourceSyncEnabled)
+{
+    return SUCCESS;
+}
+
 int32_t HpaeOffloadRendererManager::UpdateMaxLength(uint32_t sessionId, uint32_t maxLength)
 {
     return SUCCESS;

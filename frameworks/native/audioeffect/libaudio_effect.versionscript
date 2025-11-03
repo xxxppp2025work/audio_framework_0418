@@ -99,6 +99,7 @@
     *DeleteStreamVolume*;
     *ExistAudioEffectChainArm*;
     *IsChannelLayoutSupportedForDspEffect*;
+    *SetBypassSpatializationForStereo*;
   local:
     *;
 };

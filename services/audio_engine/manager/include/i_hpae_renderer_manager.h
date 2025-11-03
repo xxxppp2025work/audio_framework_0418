@@ -71,6 +71,7 @@ public:
     virtual size_t GetWritableSize(uint32_t sessionId) = 0;
     virtual int32_t UpdateSpatializationState(
         uint32_t sessionId, bool spatializationEnabled, bool headTrackingEnabled) = 0;
+    virtual int32_t UpdateSpatializationState(bool spatializationEnabled, bool sourceSyncEnabled) = 0;
     virtual int32_t UpdateMaxLength(uint32_t sessionId, uint32_t maxLength) = 0;
     virtual int32_t SetOffloadRenderCallbackType(uint32_t sessionId, int32_t type) { return ERR_NOT_SUPPORTED; };
     virtual void SetSpeed(uint32_t sessionId, float speed) {}

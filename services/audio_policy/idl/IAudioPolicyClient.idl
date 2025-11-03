@@ -92,5 +92,8 @@ interface IAudioPolicyClient {
     void OnAudioSessionCurrentInputDeviceChanged([in] CurrentInputDeviceChangedEvent deviceChangedEvent);
     [customMsgOption flags=MessageOption::TF_ASYNC_WAKEUP_LATER | MessageOption::TF_ASYNC]
     void OnVolumeDegreeEvent([in] VolumeEvent volumeEvent);
+    void OnAdaptiveSpatialRenderingEnabledChange([in] boolean enabled);
+    [customMsgOption flags=MessageOption::TF_ASYNC_WAKEUP_LATER | MessageOption::TF_ASYNC]
+    void OnAdaptiveSpatialRenderingEnabledChangeForAnyDevice([in] sharedptr<AudioDeviceDescriptor> deviceDescriptor, [in] boolean enabled);
     void OnDeviceInfoUpdate([in] DeviceChangeAction deviceChangeAction);
 }

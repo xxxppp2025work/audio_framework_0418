@@ -72,6 +72,7 @@ public:
     size_t GetWritableSize(uint32_t sessionId) override;
     int32_t UpdateSpatializationState(
         uint32_t sessionId, bool spatializationEnabled, bool headTrackingEnabled) override;
+    int32_t UpdateSpatializationState(bool spatializationEnabled, bool adaptiveSpatialRenderingEnabled) override;
     int32_t UpdateMaxLength(uint32_t sessionId, uint32_t maxLength) override;
     void SetSpeed(uint32_t sessionId, float speed) override;
     std::vector<SinkInput> GetAllSinkInputsInfo() override;
@@ -150,6 +151,7 @@ private:
     int32_t UpdateClusterBySessionId(uint32_t sessionId);
     bool IsClusterDisConnected(HpaeProcessorType sceneType);
     bool QueryOneStreamUnderrun();
+    void UpdateBypassSpatializationForStereo();
 
 private:
 
@@ -170,6 +172,9 @@ private:
     bool isCollaborationEnabled_ = false;
     int64_t noneStreamTime_ = 0; // if no stream, 3s time out to stop rendersink
     std::unordered_map<uint32_t, bool> isNeedInitEffectBufferFlagMap_;
+    bool isSpatializationEnabled_ = false;
+    bool isAdaptiveSpatialRenderingEnabled_ = false;
+    SpatialAudioEffectMode effectMode = SpatialAudioEffectMode::AUDIO_STEREO;
 
     int64_t lastOnUnderrunTime_ = 0;
 };

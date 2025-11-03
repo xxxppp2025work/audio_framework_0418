@@ -220,6 +220,7 @@ HWTEST_F(HpaeInjectorRendererManagerTest, HpaeInjectorRendererManagerTest, TestS
     EXPECT_EQ(hpaeRendererManager->RegisterReadCallback(streamInfo.sessionId, callback), SUCCESS);
     EXPECT_EQ(hpaeRendererManager->GetWritableSize(streamInfo.sessionId), 0);
     EXPECT_EQ(hpaeRendererManager->UpdateSpatializationState(streamInfo.sessionId, false, false), SUCCESS);
+    EXPECT_EQ(hpaeRendererManager->UpdateSpatializationState(false, false), SUCCESS);
     EXPECT_EQ(hpaeRendererManager->UpdateMaxLength(streamInfo.sessionId, 0), SUCCESS);
     std::vector<SinkInput> vct = hpaeRendererManager->GetAllSinkInputsInfo();
     EXPECT_EQ(vct.size(), 0);

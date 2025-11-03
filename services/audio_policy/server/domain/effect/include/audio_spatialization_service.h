@@ -58,6 +58,14 @@ public:
     int32_t SetHeadTrackingEnabled(const bool enable);
     int32_t SetHeadTrackingEnabled(
         const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool enable);
+    bool IsAdaptiveSpatialRenderingEnabled();
+    bool IsAdaptiveSpatialRenderingEnabled(const std::string address);
+    int32_t SetAdaptiveSpatialRenderingEnabled(const bool enable);
+    int32_t SetAdaptiveSpatialRenderingEnabled(
+        const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool enable);
+    void HandleAdaptiveSpatialRenderingEnabledChange(const bool &enabled);
+    void HandleAdaptiveSpatialRenderingEnabledChange(
+        const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool &enabled);
     void HandleSpatializationEnabledChange(const bool &enabled);
     void HandleSpatializationEnabledChange(
         const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool &enabled);
@@ -123,6 +131,7 @@ private:
     bool spatializationEnabledReal_ = false;
     bool headTrackingEnabledReal_ = false;
     bool isHeadTrackingDataRequested_ = false;
+    bool adaptiveSpatialRenderingEnabledReal_ = false;
     AudioSpatializationState spatializationStateFlag_ = {};
     std::unordered_map<std::string, AudioSpatializationState> addressToSpatialEnabledMap_;
     AudioSpatializationSceneType spatializationSceneType_ = SPATIALIZATION_SCENE_TYPE_MUSIC;

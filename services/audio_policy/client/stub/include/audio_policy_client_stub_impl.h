@@ -150,6 +150,10 @@ public:
     int32_t AddAudioFormatUnsupportedErrorCallback(const std::shared_ptr<AudioFormatUnsupportedErrorCallback> &cb);
     int32_t RemoveAudioFormatUnsupportedErrorCallback();
     size_t GetAudioFormatUnsupportedErrorCallbackSize() const;
+    int32_t AddAdaptiveSpatialRenderingEnabledChangeCallback(
+        const std::shared_ptr<AudioAdaptiveSpatialRenderingEnabledChangeCallback> &cb);
+    int32_t RemoveAdaptiveSpatialRenderingEnabledChangeCallback();
+    size_t GetAdaptiveSpatialRenderingEnabledChangeCallbackSize() const;
 
     int32_t OnRecreateRendererStreamEvent(uint32_t sessionId, int32_t streamFlag,
         const AudioStreamDeviceChangeReasonExt &reason) override;
@@ -194,6 +198,10 @@ public:
     int32_t OnFormatUnsupportedError(int32_t errorCode) override;
     int32_t OnStreamVolumeChange(const StreamVolumeEvent &streamVolumeEvent) override;
     int32_t OnSystemVolumeChange(const VolumeEvent &volumeEvent) override;
+    int32_t OnAdaptiveSpatialRenderingEnabledChange(bool enabled) override;
+    int32_t OnAdaptiveSpatialRenderingEnabledChangeForAnyDevice(
+        const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor,
+        bool enabled) override;
 private:
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> DeviceFilterByFlag(DeviceFlag flag,
         const std::vector<std::shared_ptr<AudioDeviceDescriptor>>& desc);
@@ -229,6 +237,8 @@ private:
         microphoneBlockedCallbackList_;
     std::vector<std::shared_ptr<AudioManagerAudioSceneChangedCallback>> audioSceneChangedCallbackList_;
     std::vector<std::shared_ptr<AudioFormatUnsupportedErrorCallback>> AudioFormatUnsupportedErrorCallbackList_;
+    std::vector<std::shared_ptr<AudioAdaptiveSpatialRenderingEnabledChangeCallback>>
+        adaptiveSpatialRenderingEnabledChangeCallbackList_;
 
     std::unordered_map<StreamUsage,
         std::vector<std::shared_ptr<AudioPreferredOutputDeviceChangeCallback>>> preferredOutputDeviceCallbackMap_;
@@ -270,6 +280,7 @@ private:
     mutable std::mutex formatUnsupportedErrorMutex_;
     mutable std::mutex streamVolumeChangeMutex_;
     mutable std::mutex systemVolumeChangeMutex_;
+    mutable std::mutex adaptiveSpatialRenderingEnabledChangeMutex_;
 };
 } // namespace AudioStandard
 } // namespace OHOS

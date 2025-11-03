@@ -2018,4 +2018,49 @@ HWTEST_F(HpaeRendererManagerTest, DeleteInputSessionIdNotExit, TestSize.Level1)
     EXPECT_NE(injectorManager, nullptr);
     EXPECT_EQ(hpaeRendererManager_->DeleteInputSession(INVALID_ID), SUCCESS);
 }
+
+
+/**
+ * @tc.name: UpdateSpatializationState
+ * @tc.type: FUNC
+ * @tc.number: UpdateSpatializationState_001
+ * @tc.desc: Test UpdateSpatializationState
+ */
+HWTEST_F(HpaeRendererManagerTest, UpdateSpatializationState_001, TestSize.Level0)
+{
+    HpaeSinkInfo sinkInfo = GetSinkInfo();
+    std::shared_ptr<IHpaeRendererManager> hpaeRendererManager = std::make_shared<HpaeRendererManager>(sinkInfo);
+    EXPECT_EQ(hpaeRendererManager->UpdateSpatializationState(true, true), SUCCESS);
+
+    std::shared_ptr<IHpaeRendererManager> hpaeOffloadRendererManager =
+        std::make_shared<HpaeOffloadRendererManager>(sinkInfo);
+    EXPECT_EQ(hpaeOffloadRendererManager->UpdateSpatializationState(true, true), SUCCESS);
+}
+
+/**
+ * @tc.name: UpdateBypassSpatializationForStereo
+ * @tc.type: FUNC
+ * @tc.number: UpdateBypassSpatializationForStereo_001
+ * @tc.desc: Test UpdateBypassSpatializationForStereo
+ */
+HWTEST_F(HpaeRendererManagerTest, UpdateBypassSpatializationForStereo_001, TestSize.Level0)
+{
+    HpaeSinkInfo info;
+    auto hpaeRendererManager = std::make_shared<HpaeRendererManager>(info);
+    auto mockCallback = std::make_shared<MockSendMsgCallback>();
+    EXPECT_CALL(*mockCallback, Invoke(UPDATE_BYPASS_SPATIALIZATION_FOR_STEREO, testing::_))
+        .Times(3);
+
+    hpaeRendererManager->weakCallback_ = mockCallback;
+    hpaeRendererManager->isSpatializationEnabled_ = false;
+    hpaeRendererManager->UpdateBypassSpatializationForStereo();
+    
+    hpaeRendererManager->isSpatializationEnabled_ = true;
+    hpaeRendererManager->isAdaptiveSpatialRenderingEnabled_ = false;
+    hpaeRendererManager->UpdateBypassSpatializationForStereo();
+
+    hpaeRendererManager->isSpatializationEnabled_ = true;
+    hpaeRendererManager->isAdaptiveSpatialRenderingEnabled_ = true;
+    hpaeRendererManager->UpdateBypassSpatializationForStereo();
+}
 }  // namespace

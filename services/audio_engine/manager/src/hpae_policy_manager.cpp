@@ -239,6 +239,13 @@ bool HpaePolicyManager::IsChannelLayoutSupportedForDspEffect(AudioChannelLayout 
     CHECK_AND_RETURN_RET_LOG(audioEffectChainManager != nullptr, false, "null audioEffectChainManager");
     return audioEffectChainManager->IsChannelLayoutSupportedForDspEffect(channelLayout);
 }
+
+void HpaePolicyManager::SetBypassSpatializationForStereo(bool bypass)
+{
+    AudioEffectChainManager *audioEffectChainManager = AudioEffectChainManager::GetInstance();
+    CHECK_AND_RETURN_LOG(audioEffectChainManager != nullptr, "null audioEffectChainManager");
+    audioEffectChainManager->SetBypassSpatializationForStereo(bypass);
+}
 }  // namespace HPAE
 }  // namespace AudioStandard
 }  // namespace OHOS

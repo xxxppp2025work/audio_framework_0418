@@ -42,6 +42,7 @@ namespace {
     constexpr int64_t BUFFER_DURATION_US = 10 * 1000; // 10ms
     constexpr int64_t UNDERRUN_BYPASS_DURATION_NS = 60 * 1000 * 1000; // 60ms
     const std::string REMOTE_DEVICE_CLASS = "remote";
+    const std::string BT_SINK_NAME = "Bt_Speaker";
 }
 HpaeRendererManager::HpaeRendererManager(HpaeSinkInfo &sinkInfo)
     : hpaeNoLockQueue_(CURRENT_REQUEST_COUNT), sinkInfo_(sinkInfo)
@@ -608,6 +609,7 @@ int32_t HpaeRendererManager::Start(uint32_t sessionId)
         SetSessionFade(sessionId, OPERATION_STARTED);
         UpdateClusterBySessionId(sessionId);
         isNeedInitEffectBufferFlagMap_[sessionId] = true;
+        UpdateBypassSpatializationForStereo();
     };
     SendRequest(request, __func__);
     return SUCCESS;
@@ -629,6 +631,7 @@ int32_t HpaeRendererManager::StartWithSyncId(uint32_t sessionId, int32_t syncId)
         if (syncId >= 0) {
             HandleSyncId(sessionId, syncId);
         }
+        UpdateBypassSpatializationForStereo();
     };
     SendRequest(request, __func__);
     return SUCCESS;
@@ -754,6 +757,7 @@ int32_t HpaeRendererManager::Pause(uint32_t sessionId)
         }
         UpdateClusterBySessionId(sessionId);
         isNeedInitEffectBufferFlagMap_[sessionId] = false;
+        UpdateBypassSpatializationForStereo();
     };
     SendRequest(request, __func__);
     return SUCCESS;
@@ -812,6 +816,7 @@ int32_t HpaeRendererManager::Stop(uint32_t sessionId)
             DisConnectInputSession(sessionId);
         }
         isNeedInitEffectBufferFlagMap_[sessionId] = false;
+        UpdateBypassSpatializationForStereo();
     };
     SendRequest(request, __func__);
     return SUCCESS;
@@ -1170,6 +1175,14 @@ size_t HpaeRendererManager::GetWritableSize(uint32_t sessionId)
 int32_t HpaeRendererManager::UpdateSpatializationState(
     uint32_t sessionId, bool spatializationEnabled, bool headTrackingEnabled)
 {
+    return SUCCESS;
+}
+
+int32_t HpaeRendererManager::UpdateSpatializationState(bool spatializationEnabled, bool adaptiveSpatialRenderingEnabled)
+{
+    isSpatializationEnabled_ = spatializationEnabled;
+    isAdaptiveSpatialRenderingEnabled_ = adaptiveSpatialRenderingEnabled;
+    UpdateBypassSpatializationForStereo();
     return SUCCESS;
 }
 
@@ -1554,6 +1567,25 @@ bool HpaeRendererManager::QueryOneStreamUnderrun()
         lastOnUnderrunTime_ = 0;
     }
     return false;
+}
+
+void HpaeRendererManager::UpdateBypassSpatializationForStereo()
+{
+    CHECK_AND_RETURN_LOG(sinkInfo_.deviceName == BT_SINK_NAME, "device is not Bt_Speaker");
+    bool bypass = isAdaptiveSpatialRenderingEnabled_;
+    if (isAdaptiveSpatialRenderingEnabled_) {
+        for (auto it = sinkInputNodeMap_.begin(); it != sinkInputNodeMap_.end(); ++it) {
+            HpaeProcessorType sceneType = it->second->connectedProcessorType_;
+            AudioChannel channels = it->second->GetNodeInfo().channels;
+            AudioEncodingType encoding = it->second->GetNodeInfo().encoding;
+            CHECK_AND_CONTINUE(it->second->GetState() == HPAE_SESSION_RUNNING &&
+                ((sceneType > HPAE_SCENE_UNCONNECTED && sceneType < HPAE_SCENE_EFFECT_NONE) ||
+                sceneType == HPAE_SCENE_COLLABORATIVE) && (channels > STEREO || encoding == ENCODING_AUDIOVIVID));
+            bypass = false;
+            break;
+        }
+    }
+    TriggerCallback(UPDATE_BYPASS_SPATIALIZATION_FOR_STEREO, bypass);
 }
 }  // namespace HPAE
 }  // namespace AudioStandard

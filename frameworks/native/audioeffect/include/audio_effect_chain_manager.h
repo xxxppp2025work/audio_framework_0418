@@ -160,6 +160,7 @@ public:
     int32_t DeleteStreamVolume(const std::string StringSessionID);
     bool ExistAudioEffectChainArm(const std::string sceneType, const AudioEffectMode effectMode);
     bool IsChannelLayoutSupportedForDspEffect(AudioChannelLayout channelLayout);
+    void SetBypassSpatializationForStereo(bool bypass);
 private:
     int32_t SetAudioEffectChainDynamic(std::string &sceneType, const std::string &effectMode);
     void UpdateSensorState();
@@ -259,6 +260,7 @@ private:
     bool absVolumeState_ = true;
     int32_t currDspStreamUsage_ = -2;
     AudioEffectScene currDspSceneType_ = SCENE_INITIAL;
+    bool bypassSpatializationForStereo_ = false;
 
 #ifdef SENSOR_ENABLE
     std::shared_ptr<HeadTracker> headTracker_;
