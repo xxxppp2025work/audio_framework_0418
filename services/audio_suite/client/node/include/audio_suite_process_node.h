@@ -20,9 +20,7 @@
 #include <vector>
 #include "audio_errors.h"
 #include "audio_suite_channel.h"
-#include "hpae_format_convert.h"
 #include "audio_suite_pcm_buffer.h"
-#include "audio_proresampler.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -31,7 +29,10 @@ class AudioSuiteProcessNode : public AudioNode {
 public:
     AudioSuiteProcessNode(AudioNodeType nodeType, AudioFormat audioFormat);
     virtual ~AudioSuiteProcessNode() = default;
-    virtual bool Reset() = 0;
+    virtual bool Reset()
+    {
+        return true;
+    };
     int32_t DoProcess() override;
     int32_t Connect(const std::shared_ptr<AudioNode>& preNode) override;
     int32_t DisConnect(const std::shared_ptr<AudioNode>& preNode) override;
@@ -60,9 +61,6 @@ public:
         return outputStream_;
     }
 
-    int32_t ConvertProcess(AudioSuitePcmBuffer *inputPcmBuffer, AudioSuitePcmBuffer *outputPcmBuffer,
-                           AudioSuitePcmBuffer *tmpPcmBuffer);
-
 protected:
     std::shared_ptr<OutputPort<AudioSuitePcmBuffer*>> outputStream_;
     std::shared_ptr<InputPort<AudioSuitePcmBuffer*>> inputStream_;
@@ -70,11 +68,6 @@ protected:
     std::vector<AudioSuitePcmBuffer*>& ReadProcessNodePreOutputData();
     std::unordered_set<std::shared_ptr<AudioNode>> finishedPrenodeSet;
 
-private:
-    int32_t CopyPcmBuffer(AudioSuitePcmBuffer *inputPcmBuffer, AudioSuitePcmBuffer *outputPcmBuffer);
-    int32_t ChannelConvert(AudioSuitePcmBuffer *inputPcmBuffer, AudioSuitePcmBuffer *outputPcmBuffer);
-    int32_t Resample(AudioSuitePcmBuffer *inputPcmBuffer, AudioSuitePcmBuffer *outputPcmBuffer);
-    Tap tap_;
 };
 
 }
