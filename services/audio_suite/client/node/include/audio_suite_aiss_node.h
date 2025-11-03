@@ -44,9 +44,6 @@ private:
     AudioSuitePcmBuffer tmpOutput_;
     AudioSuitePcmBuffer tmpHumanSoundOutput_;
     AudioSuitePcmBuffer tmpBkgSoundOutput_;
-    
-    std::vector<uint8_t *> tmpin_;
-    std::vector<uint8_t *> tmpout_;
 };
  
 }  // namespace AudioSuite

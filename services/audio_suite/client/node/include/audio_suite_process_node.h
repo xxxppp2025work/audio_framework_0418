@@ -29,10 +29,6 @@ class AudioSuiteProcessNode : public AudioNode {
 public:
     AudioSuiteProcessNode(AudioNodeType nodeType, AudioFormat audioFormat);
     virtual ~AudioSuiteProcessNode() = default;
-    virtual bool Reset()
-    {
-        return true;
-    };
     int32_t DoProcess() override;
     int32_t Connect(const std::shared_ptr<AudioNode>& preNode) override;
     int32_t DisConnect(const std::shared_ptr<AudioNode>& preNode) override;

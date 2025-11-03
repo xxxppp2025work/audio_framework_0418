@@ -26,7 +26,7 @@ namespace OHOS {
 namespace AudioStandard {
 namespace AudioSuite {
 
-static constexpr uint32_t REASAMPLE_QUAILTY = 5;
+static constexpr uint32_t RESAMPLE_QUAILTY = 5;
 
 int32_t AudioSuiteFormatConversion::ChannelConvert(AudioSuitePcmBuffer *in, AudioSuitePcmBuffer *out)
 {
@@ -91,7 +91,6 @@ int32_t AudioSuiteFormatConversion::Resample(AudioSuitePcmBuffer *in, AudioSuite
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "DoResampleProcess fail with error code: %{public}d", ret);
 
     if (inRate == SAMPLE_RATE_11025) {
-        AUDIO_INFO_LOG("SAMPLE_RATE_11025--------------");
         ret = proResampler_->Process(inputData, 0, outputData + (outFrameSize / 2 * inChannelCount), outFrameSize / 2);
         CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "DoResampleProcess fail with error code: %{public}d", ret);
     }
@@ -138,7 +137,7 @@ AudioSuitePcmBuffer *AudioSuiteFormatConversion::Process(AudioSuitePcmBuffer *in
         channelOut_.ResizePcmBuffer(PcmBufferFormat(in->GetSampleRate(),
             outFormat.channelCount, outFormat.channelLayout, SAMPLE_F32LE), duration);
         ret = ChannelConvert(in, &channelOut_);
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS,in, "Channel Conversion error");
+        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, nullptr, "Channel Conversion error");
         in = &channelOut_;
     }
 

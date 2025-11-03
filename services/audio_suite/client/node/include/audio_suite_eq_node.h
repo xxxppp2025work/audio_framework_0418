@@ -40,8 +40,6 @@ private:
     bool IsEqNodeInit();
     bool isEqNodeInit_ = false;
     
-    std::vector<uint8_t *> tmpin_;
-    std::vector<uint8_t *> tmpout_;
     AudioSuitePcmBuffer outPcmBuffer_;
 
     std::shared_ptr<AudioSuiteEqAlgoInterfaceImpl> eqAlgoInterfaceImpl_;

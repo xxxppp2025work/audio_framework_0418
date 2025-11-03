@@ -36,7 +36,7 @@ protected:
     AudioSuitePcmBuffer *SignalProcess(const std::vector<AudioSuitePcmBuffer *> &inputs) override;
 
 private:
-    AudioSuitePcmBuffer pcmBufferOutput_;
+    AudioSuitePcmBuffer outPcmBuffer_;
     
     std::shared_ptr<AudioSuiteAlgoInterface> algoInterface_;
 };
