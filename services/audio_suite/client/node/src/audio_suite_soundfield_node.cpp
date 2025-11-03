@@ -90,6 +90,9 @@ int32_t AudioSuiteSoundFieldNode::SetOptions(std::string name, std::string value
     paraName_ = name;
     paraValue_ = value;
 
+    paraName_ = name;
+    paraValue_ = value;
+
     // convert from SoundFieldType to iMedia_Surround_PARA
     auto it = soundFieldParaMap.find(static_cast<SoundFieldType>(std::stoi(value)));
     if (it != soundFieldParaMap.end()) {

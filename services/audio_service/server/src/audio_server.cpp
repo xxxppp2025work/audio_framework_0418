@@ -767,6 +767,7 @@ bool AudioServer::SetEffectLiveParameter(const std::vector<std::pair<std::string
 int32_t AudioServer::SetExtraParameters(const std::string &key,
     const std::vector<StringPair> &kvpairs)
 {
+    Trace trace("AudioServer::SetExtraParameters" + key);
     CHECK_AND_RETURN_RET_LOG(kvpairs.size() >= 0 && kvpairs.size() <= AUDIO_EXTRA_PARAMETERS_COUNT_UPPER_LIMIT,
         AUDIO_ERR, "Set extra audio parameters failed");
     bool ret = PermissionUtil::VerifySystemPermission();
@@ -855,9 +856,10 @@ bool AudioServer::CacheExtraParameters(const std::string &key,
 
 void AudioServer::SetA2dpAudioParameter(const std::string &renderValue)
 {
+    std::lock_guard<std::mutex> lock(setA2dpParamMutex_);
     auto parmKey = AudioParamKey::A2DP_SUSPEND_STATE;
     std::shared_ptr<IAudioRenderSink> btSink = GetSinkByProp(HDI_ID_TYPE_BLUETOOTH);
-    if (btSink == nullptr) {
+    if (btSink == nullptr || !btSink->IsInited()) {
         AUDIO_WARNING_LOG("has no valid sink, need preStore a2dpParam.");
         HdiAdapterManager::GetInstance().
             UpdateSinkPrestoreInfo<std::pair<AudioParamKey, std::pair<std::string, std::string>>>(
@@ -2378,7 +2380,6 @@ bool AudioServer::HandleCheckRecorderBackgroundCapture(const AudioProcessConfig 
     };
     if (SwitchStreamUtil::IsSwitchStreamSwitching(info, SWITCH_STATE_CREATED)) {
         AUDIO_INFO_LOG("switchStream is recreating, callerUid:%{public}d", config.callerUid);
-        AudioService::GetInstance()->UpdateSwitchStreamMap(config.originalSessionId, SWITCH_STATE_CREATED);
         SwitchStreamUtil::UpdateSwitchStreamRecord(info, SWITCH_STATE_CREATED);
         return true;
     }
@@ -2402,15 +2403,6 @@ int32_t AudioServer::SetForegroundList(const std::vector<std::string> &list)
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_NOT_SUPPORTED, "refused for %{public}d",
         IPCSkeleton::GetCallingUid());
     AudioService::GetInstance()->SaveForegroundList(list);
-    return SUCCESS;
-}
-
-int32_t AudioServer::SendInterruptEventToAudioServer(uint32_t sessionId, const InterruptEventInternal &interruptEvent)
-{
-    int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED,
-        "Refused for %{public}d", callingUid);
-    AudioService::GetInstance()->SendInterruptEventToAudioService(sessionId, interruptEvent);
     return SUCCESS;
 }
 
@@ -2975,6 +2967,8 @@ int32_t AudioServer::CreateHdiSinkPort(const std::string &deviceClass, const std
         return SUCCESS;
     }
     if (!sink->IsInited()) {
+        // preSet a2dpParam needs to guarantee that init() and SetA2dpAudioParameter() not called in concurrency.
+        std::lock_guard<std::mutex> lock(setA2dpParamMutex_);
         sink->Init(attr);
     }
     return SUCCESS;

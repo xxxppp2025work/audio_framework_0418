@@ -32,7 +32,7 @@ void OHAudioSuiteEngineTest::TearDown(void) { }
 
 static const uint32_t MAX_PIPELINE_NUM = 10;
 
-static int32_t WriteDataCallback(OH_AudioNode *audioNode, void *userData,
+static int32_t RequestDataCallback(OH_AudioNode *audioNode, void *userData,
     void *audioData, int32_t audioDataSize, bool *finished)
 {
     if (finished != nullptr) {
@@ -54,13 +54,14 @@ static void CreateNode(OH_AudioSuitePipeline *pipeline, OH_AudioNode_Type type, 
         OH_AudioFormat audioFormat;
         audioFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_48000;
         audioFormat.channelCount = AudioChannel::STEREO;
+        audioFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_STEREO;
         audioFormat.sampleFormat = AUDIO_SAMPLE_U8;
         ret = OH_AudioSuiteNodeBuilder_SetFormat(builder, audioFormat);
         EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
     }
 
     if (type == INPUT_NODE_TYPE_DEFAULT) {
-        ret = OH_AudioSuiteNodeBuilder_SetRequestDataCallback(builder, WriteDataCallback, nullptr);
+        ret = OH_AudioSuiteNodeBuilder_SetRequestDataCallback(builder, RequestDataCallback, nullptr);
         EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
     }
 
@@ -76,7 +77,7 @@ static void CreateNode(OH_AudioSuitePipeline *pipeline, OH_AudioNode_Type type, 
  * @tc.number: OH_AudioSuiteEngine_Create_001
  * @tc.desc  : Test nullptr.
  */
-HWTEST(OHAudioSuiteUnitTest, OH_AudioSuiteEngine_Create_001, TestSize.Level0)
+HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_Create_001, TestSize.Level0)
 {
     OH_AudioSuite_Result ret = OH_AudioSuiteEngine_Create(nullptr);
     EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_PARAM);
@@ -94,7 +95,7 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_Create_002, TestSize.Level0)
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 
     ret = OH_AudioSuiteEngine_Create(&audioSuiteEngine);
-    EXPECT_EQ(ret, AUDIOSUITE_ERROR_ILLEGAL_STATE);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_STATE);
 
     ret = OH_AudioSuiteEngine_Destroy(audioSuiteEngine);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
@@ -141,7 +142,7 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_Destroy_002, TestSize.Level0)
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 
     ret = OH_AudioSuiteEngine_Destroy(audioSuiteEngine);
-    EXPECT_EQ(ret, AUDIOSUITE_ERROR_ILLEGAL_STATE);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_STATE);
 }
 
 /**
@@ -416,10 +417,10 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_StartPipeline_002, TestSize.L
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 
     ret = OH_AudioSuiteEngine_StartPipeline(pipeline);
-    EXPECT_EQ(ret, AUDIOSUITE_ERROR_ILLEGAL_STATE);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_STATE);
 
     ret = OH_AudioSuiteEngine_StopPipeline(pipeline);
-    EXPECT_EQ(ret, AUDIOSUITE_ERROR_ILLEGAL_STATE);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_STATE);
 
     ret = OH_AudioSuiteEngine_DestroyPipeline(pipeline);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
@@ -477,7 +478,7 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_StartPipeline_003, TestSize.L
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 
     ret = OH_AudioSuiteEngine_StartPipeline(pipeline);
-    EXPECT_EQ(ret, AUDIOSUITE_ERROR_ILLEGAL_STATE);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_STATE);
 
     ret = OH_AudioSuiteEngine_DestroyPipeline(pipeline);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
@@ -548,7 +549,7 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_StartPipeline_005, TestSize.L
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 
     ret = OH_AudioSuiteEngine_StartPipeline(pipeline);
-    EXPECT_EQ(ret, AUDIOSUITE_ERROR_ILLEGAL_STATE);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_STATE);
 
     ret = OH_AudioSuiteEngine_DestroyPipeline(pipeline);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
@@ -593,16 +594,22 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_StopPipeline_002, TestSize.Le
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 
     ret = OH_AudioSuiteEngine_StopPipeline(pipeline);
-    EXPECT_EQ(ret, AUDIOSUITE_ERROR_ILLEGAL_STATE);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_STATE);
 
     ret = OH_AudioSuiteEngine_StartPipeline(pipeline);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 
+    uint32_t audioDdata[2048] = {0};
+    int32_t writeSize = 0;
+    bool finish = false;
+    ret = OH_AudioSuiteEngine_RenderFrame(pipeline, (void *)audioDdata, sizeof(audioDdata), &writeSize, &finish);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+
     ret = OH_AudioSuiteEngine_StopPipeline(pipeline);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 
     ret = OH_AudioSuiteEngine_StopPipeline(pipeline);
-    EXPECT_EQ(ret, AUDIOSUITE_ERROR_ILLEGAL_STATE);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_STATE);
 
     ret = OH_AudioSuiteEngine_DestroyPipeline(pipeline);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
@@ -636,6 +643,12 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_StopPipeline_003, TestSize.Le
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 
     ret = OH_AudioSuiteEngine_StartPipeline(pipeline);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+
+    uint32_t audioDdata[2048] = {0};
+    int32_t writeSize = 0;
+    bool finish = false;
+    ret = OH_AudioSuiteEngine_RenderFrame(pipeline, (void *)audioDdata, sizeof(audioDdata), &writeSize, &finish);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 
     ret = OH_AudioSuiteEngine_StopPipeline(pipeline);
@@ -738,6 +751,12 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_GetPipelineState_003, TestSiz
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
     EXPECT_EQ(pipelineState, AUDIOSUITE_PIPELINE_RUNNING);
 
+    uint32_t audioDdata[2048] = {0};
+    int32_t writeSize = 0;
+    bool finish = false;
+    ret = OH_AudioSuiteEngine_RenderFrame(pipeline, (void *)audioDdata, sizeof(audioDdata), &writeSize, &finish);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+
     ret = OH_AudioSuiteEngine_StopPipeline(pipeline);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 
@@ -815,7 +834,7 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_RenderFrame_002, TestSize.Lev
     bool finished = false;
     ret = OH_AudioSuiteEngine_RenderFrame(
         pipeline, (void *)audioDdata, sizeof(audioDdata), &writeSize, &finished);
-    EXPECT_EQ(ret, AUDIOSUITE_ERROR_ILLEGAL_STATE);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_STATE);
 
     ret = OH_AudioSuiteEngine_DestroyPipeline(pipeline);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
@@ -861,7 +880,7 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_RenderFrame_003, TestSize.Lev
 
     ret = OH_AudioSuiteEngine_RenderFrame(
         pipeline, (void *)audioDdata, sizeof(audioDdata), &writeSize, &finished);
-    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORT_OPERATION);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORTED_OPERATION);
     EXPECT_EQ(finished, true);
 
     ret = OH_AudioSuiteEngine_StopPipeline(pipeline);
@@ -1357,13 +1376,13 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_ConnectNodes_010, TestSize.Le
 }
 
 /**
- * @tc.name  : Test OH_AudioSuiteEngine_DisConnectNodes.
- * @tc.number: OH_AudioSuiteEngine_DisConnectNodes_001
+ * @tc.name  : Test OH_AudioSuiteEngine_DisconnectNodes.
+ * @tc.number: OH_AudioSuiteEngine_DisconnectNodes_001
  * @tc.desc  : Test nullptr.
  */
-HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_DisConnectNodes_001, TestSize.Level0)
+HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_DisconnectNodes_001, TestSize.Level0)
 {
-    OH_AudioSuite_Result ret = OH_AudioSuiteEngine_DisConnectNodes(nullptr, nullptr);
+    OH_AudioSuite_Result ret = OH_AudioSuiteEngine_DisconnectNodes(nullptr, nullptr);
     EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_PARAM);
 
     OH_AudioSuiteEngine *audioSuiteEngine = nullptr;
@@ -1380,10 +1399,10 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_DisConnectNodes_001, TestSize
     OH_AudioNode *outputNode = nullptr;
     CreateNode(pipeline, OUT_NODE_TYPE_DEFAULT, &outputNode);
 
-    ret = OH_AudioSuiteEngine_DisConnectNodes(inputNode, nullptr);
+    ret = OH_AudioSuiteEngine_DisconnectNodes(inputNode, nullptr);
     EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_PARAM);
 
-    ret = OH_AudioSuiteEngine_DisConnectNodes(nullptr, outputNode);
+    ret = OH_AudioSuiteEngine_DisconnectNodes(nullptr, outputNode);
     EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_PARAM);
 
     ret = OH_AudioSuiteEngine_DestroyNode(inputNode);
@@ -1400,11 +1419,11 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_DisConnectNodes_001, TestSize
 }
 
 /**
- * @tc.name  : Test OH_AudioSuiteEngine_DisConnectNodes.
- * @tc.number: OH_AudioSuiteEngine_DisConnectNodes_002
+ * @tc.name  : Test OH_AudioSuiteEngine_DisconnectNodes.
+ * @tc.number: OH_AudioSuiteEngine_DisconnectNodes_002
  * @tc.desc  : Test src node is output type or dest node is input type.
  */
-HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_DisConnectNodes_002, TestSize.Level0)
+HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_DisconnectNodes_002, TestSize.Level0)
 {
     OH_AudioSuiteEngine *audioSuiteEngine = nullptr;
     OH_AudioSuite_Result ret = OH_AudioSuiteEngine_Create(&audioSuiteEngine);
@@ -1423,10 +1442,10 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_DisConnectNodes_002, TestSize
     OH_AudioNode *mixNode = nullptr;
     CreateNode(pipeline, EFFECT_NODE_TYPE_AUDIO_MIXER, &mixNode);
 
-    ret = OH_AudioSuiteEngine_DisConnectNodes(outputNode, mixNode);
+    ret = OH_AudioSuiteEngine_DisconnectNodes(outputNode, mixNode);
     EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORTED_CONNECT);
 
-    ret = OH_AudioSuiteEngine_DisConnectNodes(mixNode, inputNode);
+    ret = OH_AudioSuiteEngine_DisconnectNodes(mixNode, inputNode);
     EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORTED_CONNECT);
 
     ret = OH_AudioSuiteEngine_DestroyNode(inputNode);
@@ -1446,11 +1465,11 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_DisConnectNodes_002, TestSize
 }
 
 /**
- * @tc.name  : Test OH_AudioSuiteEngine_DisConnectNodes.
- * @tc.number: OH_AudioSuiteEngine_DisConnectNodes_003
+ * @tc.name  : Test OH_AudioSuiteEngine_DisconnectNodes.
+ * @tc.number: OH_AudioSuiteEngine_DisconnectNodes_003
  * @tc.desc  : Test src node is same dest node.
  */
-HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_DisConnectNodes_003, TestSize.Level0)
+HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_DisconnectNodes_003, TestSize.Level0)
 {
     OH_AudioSuiteEngine *audioSuiteEngine = nullptr;
     OH_AudioSuite_Result ret = OH_AudioSuiteEngine_Create(&audioSuiteEngine);
@@ -1463,7 +1482,7 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_DisConnectNodes_003, TestSize
     OH_AudioNode *mixNode = nullptr;
     CreateNode(pipeline, EFFECT_NODE_TYPE_AUDIO_MIXER, &mixNode);
 
-    ret = OH_AudioSuiteEngine_DisConnectNodes(mixNode, mixNode);
+    ret = OH_AudioSuiteEngine_DisconnectNodes(mixNode, mixNode);
     EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORTED_CONNECT);
 
     ret = OH_AudioSuiteEngine_DestroyNode(mixNode);
@@ -1477,11 +1496,11 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_DisConnectNodes_003, TestSize
 }
 
 /**
- * @tc.name  : Test OH_AudioSuiteEngine_DisConnectNodes.
- * @tc.number: OH_AudioSuiteEngine_DisConnectNodes_004
+ * @tc.name  : Test OH_AudioSuiteEngine_DisconnectNodes.
+ * @tc.number: OH_AudioSuiteEngine_DisconnectNodes_004
  * @tc.desc  : Test node not in same pipeline.
  */
-HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_DisConnectNodes_004, TestSize.Level0)
+HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_DisconnectNodes_004, TestSize.Level0)
 {
     OH_AudioSuiteEngine *audioSuiteEngine = nullptr;
     OH_AudioSuite_Result ret = OH_AudioSuiteEngine_Create(&audioSuiteEngine);
@@ -1501,7 +1520,7 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_DisConnectNodes_004, TestSize
     OH_AudioNode *destMixNode = nullptr;
     CreateNode(pipelineTwo, EFFECT_NODE_TYPE_AUDIO_MIXER, &destMixNode);
 
-    ret = OH_AudioSuiteEngine_DisConnectNodes(srcMixNode, destMixNode);
+    ret = OH_AudioSuiteEngine_DisconnectNodes(srcMixNode, destMixNode);
     EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORTED_CONNECT);
 
     ret = OH_AudioSuiteEngine_DestroyNode(srcMixNode);
@@ -1521,11 +1540,11 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_DisConnectNodes_004, TestSize
 }
 
 /**
- * @tc.name  : Test OH_AudioSuiteEngine_DisConnectNodes.
- * @tc.number: OH_AudioSuiteEngine_DisConnectNodes_005
+ * @tc.name  : Test OH_AudioSuiteEngine_DisconnectNodes.
+ * @tc.number: OH_AudioSuiteEngine_DisconnectNodes_005
  * @tc.desc  : Test pipeline is running but dest node not mix type.
  */
-HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_DisConnectNodes_005, TestSize.Level0)
+HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_DisconnectNodes_005, TestSize.Level0)
 {
     OH_AudioSuiteEngine *audioSuiteEngine = nullptr;
     OH_AudioSuite_Result ret = OH_AudioSuiteEngine_Create(&audioSuiteEngine);
@@ -1565,7 +1584,7 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_DisConnectNodes_005, TestSize
     ret = OH_AudioSuiteEngine_StartPipeline(pipeline);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 
-    ret = OH_AudioSuiteEngine_DisConnectNodes(inputNodeOne, eqNode);
+    ret = OH_AudioSuiteEngine_DisconnectNodes(inputNodeOne, eqNode);
     EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORTED_CONNECT);
 
     ret = OH_AudioSuiteEngine_DestroyPipeline(pipeline);
@@ -1576,11 +1595,11 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_DisConnectNodes_005, TestSize
 }
 
 /**
- * @tc.name  : Test OH_AudioSuiteEngine_DisConnectNodes.
- * @tc.number: OH_AudioSuiteEngine_DisConnectNodes_006
+ * @tc.name  : Test OH_AudioSuiteEngine_DisconnectNodes.
+ * @tc.number: OH_AudioSuiteEngine_DisconnectNodes_006
  * @tc.desc  : Test pipeline is running, dest node is mix, but only one connect.
  */
-HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_DisConnectNodes_006, TestSize.Level0)
+HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_DisconnectNodes_006, TestSize.Level0)
 {
     OH_AudioSuiteEngine *audioSuiteEngine = nullptr;
     OH_AudioSuite_Result ret = OH_AudioSuiteEngine_Create(&audioSuiteEngine);
@@ -1614,7 +1633,7 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_DisConnectNodes_006, TestSize
     ret = OH_AudioSuiteEngine_StartPipeline(pipeline);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 
-    ret = OH_AudioSuiteEngine_DisConnectNodes(eqNode, mixNode);
+    ret = OH_AudioSuiteEngine_DisconnectNodes(eqNode, mixNode);
     EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORTED_CONNECT);
 
     ret = OH_AudioSuiteEngine_DestroyPipeline(pipeline);
@@ -1625,11 +1644,11 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_DisConnectNodes_006, TestSize
 }
 
 /**
- * @tc.name  : Test OH_AudioSuiteEngine_DisConnectNodes.
- * @tc.number: OH_AudioSuiteEngine_DisConnectNodes_007
+ * @tc.name  : Test OH_AudioSuiteEngine_DisconnectNodes.
+ * @tc.number: OH_AudioSuiteEngine_DisconnectNodes_007
  * @tc.desc  : Test success.
  */
-HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_DisConnectNodes_007, TestSize.Level0)
+HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_DisconnectNodes_007, TestSize.Level0)
 {
     OH_AudioSuiteEngine *audioSuiteEngine = nullptr;
     OH_AudioSuite_Result ret = OH_AudioSuiteEngine_Create(&audioSuiteEngine);
@@ -1645,16 +1664,16 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_DisConnectNodes_007, TestSize
     OH_AudioNode *outputNode = nullptr;
     CreateNode(pipeline, OUT_NODE_TYPE_DEFAULT, &outputNode);
 
-    ret = OH_AudioSuiteEngine_DisConnectNodes(inputNode, outputNode);
+    ret = OH_AudioSuiteEngine_DisconnectNodes(inputNode, outputNode);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 
     ret = OH_AudioSuiteEngine_ConnectNodes(inputNode, outputNode);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 
-    ret = OH_AudioSuiteEngine_DisConnectNodes(inputNode, outputNode);
+    ret = OH_AudioSuiteEngine_DisconnectNodes(inputNode, outputNode);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 
-    ret = OH_AudioSuiteEngine_DisConnectNodes(inputNode, outputNode);
+    ret = OH_AudioSuiteEngine_DisconnectNodes(inputNode, outputNode);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 
     ret = OH_AudioSuiteEngine_DestroyNode(inputNode);
@@ -1671,11 +1690,11 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_DisConnectNodes_007, TestSize
 }
 
 /**
- * @tc.name  : Test OH_AudioSuiteEngine_DisConnectNodes.
- * @tc.number: OH_AudioSuiteEngine_DisConnectNodes_008
+ * @tc.name  : Test OH_AudioSuiteEngine_DisconnectNodes.
+ * @tc.number: OH_AudioSuiteEngine_DisconnectNodes_008
  * @tc.desc  : Test success.
  */
-HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_DisConnectNodes_008, TestSize.Level0)
+HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_DisconnectNodes_008, TestSize.Level0)
 {
     OH_AudioSuiteEngine *audioSuiteEngine = nullptr;
     OH_AudioSuite_Result ret = OH_AudioSuiteEngine_Create(&audioSuiteEngine);
@@ -1694,7 +1713,7 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_DisConnectNodes_008, TestSize
     ret = OH_AudioSuiteEngine_ConnectNodes(inputNode, outputNode);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 
-    ret = OH_AudioSuiteEngine_DisConnectNodes(inputNode, outputNode);
+    ret = OH_AudioSuiteEngine_DisconnectNodes(inputNode, outputNode);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 
     ret = OH_AudioSuiteEngine_DestroyNode(inputNode);
@@ -1800,10 +1819,10 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_GetNodeBypassStatus_003, Test
 
     bool bypass = true;
     ret = OH_AudioSuiteEngine_GetNodeBypassStatus(inputNode, &bypass);
-    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORT_OPERATION);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORTED_OPERATION);
 
     ret = OH_AudioSuiteEngine_GetNodeBypassStatus(outputNode, &bypass);
-    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORT_OPERATION);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORTED_OPERATION);
 
     ret = OH_AudioSuiteEngine_DestroyNode(inputNode);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
@@ -1915,10 +1934,10 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_BypassEffectNode_003, TestSiz
     CreateNode(pipeline, OUT_NODE_TYPE_DEFAULT, &outputNode);
 
     ret = OH_AudioSuiteEngine_BypassEffectNode(inputNode, true);
-    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORT_OPERATION);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORTED_OPERATION);
 
     ret = OH_AudioSuiteEngine_BypassEffectNode(outputNode, true);
-    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORT_OPERATION);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORTED_OPERATION);
 
     ret = OH_AudioSuiteEngine_DestroyNode(inputNode);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
@@ -2062,7 +2081,7 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_SetEqualizerFrequencyBandGain
 
     OH_EqualizerFrequencyBandGains gains = {0};
     ret = OH_AudioSuiteEngine_SetEqualizerFrequencyBandGains(inputNode, gains);
-    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORT_OPERATION);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORTED_OPERATION);
 
     ret = OH_AudioSuiteEngine_DestroyNode(inputNode);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
@@ -2107,22 +2126,22 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_SetEqualizerFrequencyBandGain
 }
 
 /**
- * @tc.name  : Test OH_AudioSuiteEngine_SetSoundFiledType.
- * @tc.number: OH_AudioSuiteEngine_SetSoundFiledType_001
+ * @tc.name  : Test OH_AudioSuiteEngine_SetSoundFieldType.
+ * @tc.number: OH_AudioSuiteEngine_SetSoundFieldType_001
  * @tc.desc  : Test nullptr.
  */
-HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_SetSoundFiledType_001, TestSize.Level0)
+HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_SetSoundFieldType_001, TestSize.Level0)
 {
-    OH_AudioSuite_Result ret = OH_AudioSuiteEngine_SetSoundFiledType(nullptr, SOUND_FIELD_WIDE);
+    OH_AudioSuite_Result ret = OH_AudioSuiteEngine_SetSoundFieldType(nullptr, SOUND_FIELD_WIDE);
     EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_PARAM);
 }
 
 /**
- * @tc.name  : Test OH_AudioSuiteEngine_SetSoundFiledType.
- * @tc.number: OH_AudioSuiteEngine_SetSoundFiledType_002
+ * @tc.name  : Test OH_AudioSuiteEngine_SetSoundFieldType.
+ * @tc.number: OH_AudioSuiteEngine_SetSoundFieldType_002
  * @tc.desc  : Test node type not support.
  */
-HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_SetSoundFiledType_002, TestSize.Level0)
+HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_SetSoundFieldType_002, TestSize.Level0)
 {
     OH_AudioSuiteEngine *audioSuiteEngine = nullptr;
     OH_AudioSuite_Result ret = OH_AudioSuiteEngine_Create(&audioSuiteEngine);
@@ -2135,8 +2154,8 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_SetSoundFiledType_002, TestSi
     OH_AudioNode *inputNode = nullptr;
     CreateNode(pipeline, INPUT_NODE_TYPE_DEFAULT, &inputNode);
 
-    ret = OH_AudioSuiteEngine_SetSoundFiledType(inputNode, SOUND_FIELD_WIDE);
-    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORT_OPERATION);
+    ret = OH_AudioSuiteEngine_SetSoundFieldType(inputNode, SOUND_FIELD_WIDE);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORTED_OPERATION);
 
     ret = OH_AudioSuiteEngine_DestroyNode(inputNode);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
@@ -2178,7 +2197,7 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_SetEnvironmentType_002, TestS
     CreateNode(pipeline, INPUT_NODE_TYPE_DEFAULT, &inputNode);
 
     ret = OH_AudioSuiteEngine_SetEnvironmentType(inputNode, ENVIRONMENT_TYPE_GRAMOPHONE);
-    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORT_OPERATION);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORTED_OPERATION);
 
     ret = OH_AudioSuiteEngine_DestroyNode(inputNode);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
@@ -2197,7 +2216,7 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_SetEnvironmentType_002, TestS
  */
 HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_SetVoiceBeautifierType_001, TestSize.Level0)
 {
-    OH_AudioSuite_Result ret = OH_AudioSuiteEngine_SetVoiceBeautifierType(nullptr, VOICE_BEAUTIFIER_TYPE_NORMAL);
+    OH_AudioSuite_Result ret = OH_AudioSuiteEngine_SetVoiceBeautifierType(nullptr, VOICE_BEAUTIFIER_TYPE_CLEAR);
     EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_PARAM);
 }
 
@@ -2219,8 +2238,8 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_SetVoiceBeautifierType_002, T
     OH_AudioNode *inputNode = nullptr;
     CreateNode(pipeline, INPUT_NODE_TYPE_DEFAULT, &inputNode);
 
-    ret = OH_AudioSuiteEngine_SetVoiceBeautifierType(inputNode, VOICE_BEAUTIFIER_TYPE_NORMAL);
-    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORT_OPERATION);
+    ret = OH_AudioSuiteEngine_SetVoiceBeautifierType(inputNode, VOICE_BEAUTIFIER_TYPE_CLEAR);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORTED_OPERATION);
 
     ret = OH_AudioSuiteEngine_DestroyNode(inputNode);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
@@ -2237,7 +2256,7 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_SetVoiceBeautifierType_002, T
  * @tc.number: OHAudioSuiteEngine_RemovePipeline_001
  * @tc.desc  : Test remove pipeline success and nullptr.
  */
-HWTEST(AudioSuiteEngineTest, OHAudioSuiteEngine_RemovePipeline_001, TestSize.Level0)
+HWTEST(OHAudioSuiteEngineTest, OHAudioSuiteEngine_RemovePipeline_001, TestSize.Level0)
 {
     OHAudioSuiteEngine* engine = OHAudioSuiteEngine::GetInstance();
     OHAudioSuitePipeline* pipeline = new OHAudioSuitePipeline(123);
@@ -2255,7 +2274,7 @@ HWTEST(AudioSuiteEngineTest, OHAudioSuiteEngine_RemovePipeline_001, TestSize.Lev
  * @tc.number: OHAudioSuitePipeline_RemoveNode_001
  * @tc.desc  : Test remove node success and nullptr.
  */
-HWTEST(AudioSuiteEngineTest, OHAudioSuitePipeline_RemoveNode_001, TestSize.Level0)
+HWTEST(OHAudioSuiteEngineTest, OHAudioSuitePipeline_RemoveNode_001, TestSize.Level0)
 {
     OHAudioSuitePipeline* pipeline = new OHAudioSuitePipeline(123);
     OHAudioNode* node = new OHAudioNode(456, AudioSuite::AudioNodeType::NODE_TYPE_EQUALIZER);
@@ -2275,7 +2294,7 @@ HWTEST(AudioSuiteEngineTest, OHAudioSuitePipeline_RemoveNode_001, TestSize.Level
  * @tc.number: OHAudioSuiteEngine_IsNodeExists_001
  * @tc.desc  : Test node exists.
  */
-HWTEST(AudioSuiteEngineTest, OHAudioSuiteEngine_IsNodeExists_001, TestSize.Level0)
+HWTEST(OHAudioSuiteEngineTest, OHAudioSuiteEngine_IsNodeExists_001, TestSize.Level0)
 {
     OHAudioSuiteEngine* engine = OHAudioSuiteEngine::GetInstance();
     OHAudioSuitePipeline* pipeline = new OHAudioSuitePipeline(123);
@@ -2320,7 +2339,7 @@ HWTEST(AudioSuiteEngineTest, OHAudioSuiteEngine_IsNodeExists_001, TestSize.Level
  * @tc.number: OHAudioSuiteEngine_RemoveNode_001
  * @tc.desc  : Test remove node.
  */
-HWTEST(AudioSuiteEngineTest, OHAudioSuiteEngine_RemoveNode_001, TestSize.Level0)
+HWTEST(OHAudioSuiteEngineTest, OHAudioSuiteEngine_RemoveNode_001, TestSize.Level0)
 {
     OHAudioSuiteEngine* engine = OHAudioSuiteEngine::GetInstance();
     OHAudioSuitePipeline* pipeline = new OHAudioSuitePipeline(123);
@@ -2385,7 +2404,7 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_GetEnvironmentType_001, TestS
 
     OH_EnvironmentType environmentType;
     ret = OH_AudioSuiteEngine_GetEnvironmentType(audioNode, &environmentType);
-    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORT_OPERATION);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORTED_OPERATION);
 
     ret = OH_AudioSuiteEngine_DestroyNode(audioNode);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
@@ -2415,9 +2434,13 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_GetEnvironmentType_002, TestS
     OH_AudioNode *audioNode = nullptr;
     CreateNode(pipeline, EFFECT_NODE_TYPE_ENVIRONMENT_EFFECT, &audioNode);
 
+    ret = OH_AudioSuiteEngine_SetEnvironmentType(audioNode, ENVIRONMENT_TYPE_EARPIECE);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+
     OH_EnvironmentType environmentType;
     ret = OH_AudioSuiteEngine_GetEnvironmentType(audioNode, &environmentType);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+    EXPECT_EQ(environmentType, ENVIRONMENT_TYPE_EARPIECE);
 
     ret = OH_AudioSuiteEngine_DestroyNode(audioNode);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
@@ -2430,13 +2453,13 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_GetEnvironmentType_002, TestS
 }
  
 /**
- * @tc.name  : Test OH_AudioSuiteEngine_GetSoundFiledType.
- * @tc.number: OH_AudioSuiteEngine_GetSoundFiledType_001
+ * @tc.name  : Test OH_AudioSuiteEngine_GetSoundFieldType.
+ * @tc.number: OH_AudioSuiteEngine_GetSoundFieldType_001
  * @tc.desc  : Test nullptr and not support node type.
  */
-HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_GetSoundFiledType_001, TestSize.Level0)
+HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_GetSoundFieldType_001, TestSize.Level0)
 {
-    OH_AudioSuite_Result ret = OH_AudioSuiteEngine_GetSoundFiledType(nullptr, nullptr);
+    OH_AudioSuite_Result ret = OH_AudioSuiteEngine_GetSoundFieldType(nullptr, nullptr);
     EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_PARAM);
 
     OH_AudioSuiteEngine *audioSuiteEngine = nullptr;
@@ -2450,12 +2473,12 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_GetSoundFiledType_001, TestSi
     OH_AudioNode *audioNode = nullptr;
     CreateNode(pipeline, INPUT_NODE_TYPE_DEFAULT, &audioNode);
 
-    ret = OH_AudioSuiteEngine_GetSoundFiledType(audioNode, nullptr);
+    ret = OH_AudioSuiteEngine_GetSoundFieldType(audioNode, nullptr);
     EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_PARAM);
 
     OH_SoundFieldType soundFieldType;
-    ret = OH_AudioSuiteEngine_GetSoundFiledType(audioNode, &soundFieldType);
-    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORT_OPERATION);
+    ret = OH_AudioSuiteEngine_GetSoundFieldType(audioNode, &soundFieldType);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORTED_OPERATION);
 
     ret = OH_AudioSuiteEngine_DestroyNode(audioNode);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
@@ -2468,11 +2491,11 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_GetSoundFiledType_001, TestSi
 }
  
 /**
- * @tc.name  : Test OH_AudioSuiteEngine_GetSoundFiledType.
- * @tc.number: OH_AudioSuiteEngine_GetSoundFiledType_002
+ * @tc.name  : Test OH_AudioSuiteEngine_GetSoundFieldType.
+ * @tc.number: OH_AudioSuiteEngine_GetSoundFieldType_002
  * @tc.desc  : Test success.
  */
-HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_GetSoundFiledType_002, TestSize.Level0)
+HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_GetSoundFieldType_002, TestSize.Level0)
 {
     OH_AudioSuiteEngine *audioSuiteEngine = nullptr;
     OH_AudioSuite_Result ret = OH_AudioSuiteEngine_Create(&audioSuiteEngine);
@@ -2485,9 +2508,13 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_GetSoundFiledType_002, TestSi
     OH_AudioNode *audioNode = nullptr;
     CreateNode(pipeline, EFFECT_NODE_TYPE_SOUND_FIELD, &audioNode);
 
-    OH_SoundFieldType soundFieldType;
-    ret = OH_AudioSuiteEngine_GetSoundFiledType(audioNode, &soundFieldType);
+    ret = OH_AudioSuiteEngine_SetSoundFieldType(audioNode, SOUND_FIELD_NEAR);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+
+    OH_SoundFieldType soundFieldType;
+    ret = OH_AudioSuiteEngine_GetSoundFieldType(audioNode, &soundFieldType);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+    EXPECT_EQ(soundFieldType, SOUND_FIELD_NEAR);
 
     ret = OH_AudioSuiteEngine_DestroyNode(audioNode);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
@@ -2525,7 +2552,7 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_GetEqualizerFrequencyBandGain
 
     OH_EqualizerFrequencyBandGains frequencyBandGains;
     ret = OH_AudioSuiteEngine_GetEqualizerFrequencyBandGains(audioNode, &frequencyBandGains);
-    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORT_OPERATION);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORTED_OPERATION);
 
     ret = OH_AudioSuiteEngine_DestroyNode(audioNode);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
@@ -2554,6 +2581,9 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_GetEqualizerFrequencyBandGain
 
     OH_AudioNode *audioNode = nullptr;
     CreateNode(pipeline, EFFECT_NODE_TYPE_EQUALIZER, &audioNode);
+
+    ret = OH_AudioSuiteEngine_SetEqualizerFrequencyBandGains(audioNode, OH_EQUALIZER_PARAM_BALLADS);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 
     OH_EqualizerFrequencyBandGains frequencyBandGains;
     ret = OH_AudioSuiteEngine_GetEqualizerFrequencyBandGains(audioNode, &frequencyBandGains);
@@ -2595,7 +2625,7 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_GetVoiceBeautifierType_001, T
 
     OH_VoiceBeautifierType voiceBeautifierType;
     ret = OH_AudioSuiteEngine_GetVoiceBeautifierType(audioNode, &voiceBeautifierType);
-    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORT_OPERATION);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_UNSUPPORTED_OPERATION);
 
     ret = OH_AudioSuiteEngine_DestroyNode(audioNode);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
@@ -2625,9 +2655,13 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_GetVoiceBeautifierType_002, T
     OH_AudioNode *audioNode = nullptr;
     CreateNode(pipeline, EFFECT_NODE_TYPE_VOICE_BEAUTIFIER, &audioNode);
 
+    ret = OH_AudioSuiteEngine_SetVoiceBeautifierType(audioNode, VOICE_BEAUTIFIER_TYPE_CD);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+
     OH_VoiceBeautifierType voiceBeautifierType;
     ret = OH_AudioSuiteEngine_GetVoiceBeautifierType(audioNode, &voiceBeautifierType);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+    EXPECT_EQ(voiceBeautifierType, VOICE_BEAUTIFIER_TYPE_CD);
 
     ret = OH_AudioSuiteEngine_DestroyNode(audioNode);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
@@ -2712,7 +2746,7 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_MultiRenderFrame_002, TestSiz
     int32_t responseSize = 0;
     bool finishedFlag = false;
     ret = OH_AudioSuiteEngine_MultiRenderFrame(pipeline, &audioDataArray, &responseSize, &finishedFlag);
-    EXPECT_EQ(ret, AUDIOSUITE_ERROR_ILLEGAL_STATE);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_STATE);
 
     ret = OH_AudioSuiteEngine_DestroyPipeline(pipeline);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
