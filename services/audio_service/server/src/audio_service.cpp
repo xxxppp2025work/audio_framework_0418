@@ -1174,17 +1174,14 @@ void AudioService::Dump(std::string &dumpString)
         }
     }
 #ifdef SUPPORT_LOW_LATENCY
-    {
-        std::lock_guard<std::mutex> lock(processListMutex_);
-        // dump process
-        for (auto paired : linkedPairedList_) {
-            paired.first->Dump(dumpString);
-        }
-        // dump endpoint
-        for (auto item : endpointList_) {
-            AppendFormat(dumpString, "  - Endpoint device id: %s\n", item.first.c_str());
-            item.second->Dump(dumpString);
-        }
+    // dump process
+    for (auto paired : linkedPairedList_) {
+        paired.first->Dump(dumpString);
+    }
+    // dump endpoint
+    for (auto item : endpointList_) {
+        AppendFormat(dumpString, "  - Endpoint device id: %s\n", item.first.c_str());
+        item.second->Dump(dumpString);
     }
 #endif
     // dump normal, voip and direct

@@ -1769,6 +1769,9 @@ void AudioEndpointInner::AsyncGetPosTime()
             continue;
         }
         if (!isStarted_) {
+            uint64_t currentNanoTime = ClockTime::GetCurNano();
+            posInFrame_ = posInFrame_ + ((currentNanoTime - timeInNano_) / dtsStreamInfo_.samplingRate);
+            timeInNano_ = (posInFrame_ / static_cast(dtsStreamInfo_.samplingRate) * AUDIO_NS_PER_SECOND);
             continue;
         }
         // get signaled, call get pos-time
