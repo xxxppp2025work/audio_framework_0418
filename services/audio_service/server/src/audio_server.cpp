@@ -1576,6 +1576,9 @@ int32_t AudioServer::NotifyDeviceInfo(const std::string &networkId, bool connect
     if (sink != nullptr && connected) {
         sink->RegistCallback(HDI_CB_RENDER_PARAM, this);
     }
+    std::shared_ptr<IAudioRenderSink> sinkOffload = GetSinkByProp(HDI_ID_TYPE_REMOTE_OFFLOAD, networkId.c_str());
+    CHECK_AND_RETURN_RET(sinkOffload != nullptr && connected, SUCCESS);
+    sinkOffload->RegistCallback(HDI_CB_RENDER_PARAM, this);
     return SUCCESS;
 }
 // LCOV_EXCL_STOP
