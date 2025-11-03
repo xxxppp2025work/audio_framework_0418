@@ -61,6 +61,7 @@ namespace {
     const int32_t MEDIA_UID = 1013;
     const float AUDIO_VOLOMUE_EPSILON = 0.0001;
     const int32_t OFFLOAD_INNER_CAP_PREBUF = 3;
+    const size_t OFFLOAD_DUAL_RENDER_PREBUF = 3;
     constexpr int32_t RELEASE_TIMEOUT_IN_SEC = 10; // 10S
     const size_t DEFAULT_CACHE_SIZE = 5;
     constexpr int32_t DEFAULT_SPAN_SIZE = 2;
@@ -254,6 +255,13 @@ void RendererInServer::CheckAndWriterRenderStreamStandbySysEvent(bool standbyEna
     AudioService::GetInstance()->RenderersCheckForAudioWorkgroup(processConfig_.appInfo.appPid);
 }
 
+void RendererInServer::OnCheckActiveMusicTime(const std::string &reason)
+{
+    if (offloadEnable_ == true) {
+        CoreServiceHandler::GetInstance().OnCheckActiveMusicTime(reason);
+    }
+}
+
 void RendererInServer::OnStatusUpdate(IOperation operation)
 {
     if (operation != OPERATION_UNDERFLOW) {
@@ -270,6 +278,7 @@ void RendererInServer::OnStatusUpdate(IOperation operation)
         case OPERATION_STARTED:
             HandleOperationStarted();
             stateListener->OnOperationHandled(START_STREAM, 0);
+            OnCheckActiveMusicTime("Started");
             break;
         case OPERATION_PAUSED:
             if (standByEnable_) {
@@ -281,11 +290,13 @@ void RendererInServer::OnStatusUpdate(IOperation operation)
             status_ = I_STATUS_PAUSED;
             stateListener->OnOperationHandled(PAUSE_STREAM, 0);
             playerDfx_->WriteDfxActionMsg(streamIndex_, RENDERER_STAGE_PAUSE_OK);
+            OnCheckActiveMusicTime("Paused");
             break;
         case OPERATION_STOPPED:
             status_ = I_STATUS_STOPPED;
             stateListener->OnOperationHandled(STOP_STREAM, 0);
             HandleOperationStopped(RENDERER_STAGE_STOP_OK);
+            OnCheckActiveMusicTime("Stopped");
             break;
         case OPERATION_FLUSHED:
             HandleOperationFlushed();
@@ -780,7 +791,7 @@ int32_t RendererInServer::OnWriteData(int8_t *inputData, size_t requestDataLen)
     uint64_t currentReadFrame = audioServerBuffer_->GetCurReadFrame();
     uint64_t currentWriteFrame = audioServerBuffer_->GetCurWriteFrame();
     CHECK_AND_RETURN_RET_LOG(spanSizeInFrame_ != 0, ERR_OPERATION_FAILED, "invalid span size");
-    int64_t cacheCount = audioServerBuffer_->GetReadableDataFrames() / spanSizeInFrame_;
+    int64_t cacheCount = audioServerBuffer_->GetReadableDataFrames() / static_cast<int64_t>(spanSizeInFrame_);
     Trace trace1(traceTag_ + " OnWriteData cacheCount:" + std::to_string(cacheCount));
     if (requestDataLen == 0 || currentReadFrame + requestDataInFrame > currentWriteFrame) {
         Trace trace2(traceTag_ + " near underrun"); // RendererInServer::sessionid:100001 near underrun
@@ -1418,9 +1429,9 @@ int32_t RendererInServer::Release(bool isSwitchStream)
     }
     status_ = I_STATUS_RELEASED;
     DisableAllInnerCap();
-    if (isDualToneEnabled_) {
-        DisableDualTone();
-    }
+
+    DisableDualTone();
+
     XperfAdapter::GetInstance().ReportStateChangeEventIfNeed(XPERF_EVENT_RELEASE,
         processConfig_.rendererInfo.streamUsage, streamIndex_, processConfig_.appInfo.appPid,
         processConfig_.appInfo.appUid);
@@ -1685,25 +1696,10 @@ int32_t RendererInServer::InitDupStreamVolume(uint32_t dupStreamIndex)
     return SUCCESS;
 }
 
-int32_t RendererInServer::EnableDualTone(const std::string &dupSinkName)
+int32_t RendererInServer::DisableDualToneInner()
 {
-    if (isDualToneEnabled_) {
-        AUDIO_INFO_LOG("DualTone is already enabled");
-        return SUCCESS;
-    }
-    int32_t ret = InitDualToneStream(dupSinkName);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "Init dual tone stream failed");
-    return SUCCESS;
-}
-
-int32_t RendererInServer::DisableDualTone()
-{
-    std::lock_guard<std::mutex> lock(dualToneMutex_);
-    if (!isDualToneEnabled_) {
-        AUDIO_WARNING_LOG("DualTone is already disabled.");
-        return ERR_INVALID_OPERATION;
-    }
     isDualToneEnabled_ = false;
+    dupSinkName_ = std::nullopt;
     AUDIO_INFO_LOG("Disable dual tone renderer:[%{public}u] with status: %{public}d",
         dualToneStreamIndex_, status_.load());
     IStreamManager::GetDualPlaybackManager().ReleaseRender(dualToneStreamIndex_);
@@ -1713,10 +1709,41 @@ int32_t RendererInServer::DisableDualTone()
     return ERROR;
 }
 
-int32_t RendererInServer::InitDualToneStream(const std::string &dupSinkName)
+int32_t RendererInServer::DisableDualTone()
+{
+    std::lock_guard<std::mutex> lock(dualToneMutex_);
+    if (!isDualToneEnabled_) {
+        AUDIO_WARNING_LOG("DualTone is already disabled.");
+        return ERR_INVALID_OPERATION;
+    }
+
+    return DisableDualToneInner();
+}
+
+void RendererInServer::PreDualToneBufferSilenceForOffload()
+{
+    if (offloadEnable_) {
+        size_t emptyBufferSize = OFFLOAD_DUAL_RENDER_PREBUF * spanSizeInByte_;
+        auto buffer = std::make_unique<uint8_t []>(emptyBufferSize);
+        BufferDesc emptyBufferDesc = {buffer.get(), emptyBufferSize, emptyBufferSize};
+        memset_s(emptyBufferDesc.buffer, emptyBufferSize, 0, emptyBufferSize);
+        dualToneStream_->EnqueueBuffer(emptyBufferDesc);
+    }
+}
+
+int32_t RendererInServer::EnableDualTone(const std::string &dupSinkName)
 {
     {
         std::lock_guard<std::mutex> lock(dualToneMutex_);
+        bool isEnabled = isDualToneEnabled_.load();
+        if (isEnabled && dupSinkName_ == dupSinkName) {
+            AUDIO_INFO_LOG("DualTone is already enabled");
+            return SUCCESS;
+        }
+
+        if (isEnabled) {
+            DisableDualToneInner();
+        }
 
         int32_t ret = IStreamManager::GetDualPlaybackManager().CreateRender(processConfig_, dualToneStream_,
             dupSinkName);
@@ -1730,7 +1757,10 @@ int32_t RendererInServer::InitDualToneStream(const std::string &dupSinkName)
             isSystemApp, processConfig_.rendererInfo.volumeMode, processConfig_.rendererInfo.isVirtualKeyboard };
         AudioVolume::GetInstance()->AddStreamVolume(streamVolumeParams);
 
+        PreDualToneBufferSilenceForOffload();
+
         isDualToneEnabled_ = true;
+        dupSinkName_ = dupSinkName;
     }
 
     if (audioServerBuffer_ != nullptr) {
