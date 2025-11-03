@@ -469,45 +469,6 @@ HWTEST_F(AudioSuiteOutputNodeTest, DoProcess_005, TestSize.Level0)
     EXPECT_EQ(ret, ERR_NOT_SUPPORTED);
 }
 
-// HWTEST_F(AudioSuiteOutputNodeTest, DoProcess_006, TestSize.Level0)
-// {
-//     AudioFormat format = {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_44100};
-//     std::shared_ptr<AudioOutputNode> outputNode = std::make_shared<AudioOutputNode>(format);
-//     EXPECT_NE(outputNode, nullptr);
-//     outputNode->Init();
-//     outputNode->bufferUsedOffset_ = 0;
-
-//     std::vector<uint8_t> audioData(AUDIO_DATA_SIZE);
-//     bool finished = false;
-//     int32_t writeDataSize = 0;
-//     outputNode->SetAudioNodeDataFinishedFlag(true);
-//     int32_t ret = outputNode->DoProcess(audioData.data(), AUDIO_DATA_SIZE, &writeDataSize, &finished);
-//     EXPECT_EQ(ret, SUCCESS);
-// }
-
-// HWTEST_F(AudioSuiteOutputNodeTest, DoProcess_007, TestSize.Level0)
-// {
-//     AudioFormat outformat = {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_11025};
-//     std::shared_ptr<AudioOutputNode> outputNode = std::make_shared<AudioOutputNode>(outformat);
-//     EXPECT_NE(outputNode, nullptr);
-//     outputNode->Init();
- 
-//     AudioFormat informat = {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_44100};
-//     std::shared_ptr<AudioInputNode> inputNode = std::make_shared<AudioInputNode>(informat);
-//     EXPECT_NE(inputNode, nullptr);
-//     inputNode->Init();
-//     std::unique_ptr<AudioSuitePcmBuffer> data = std::make_unique<AudioSuitePcmBuffer>(
-//         SAMPLE_RATE_44100, 2, AudioChannelLayout::CH_LAYOUT_STEREO);
-//     inputNode->GetOutputPort().get()->outputData_.push_back(data.get());
-//     outputNode->Connect(inputNode);
-//     outputNode->preNodeOutputNum_ = 1;
-//     AudioSuitePcmBuffer pcmBufferTest(SAMPLE_RATE_44100, 2, CH_LAYOUT_STEREO);
-//     outputNode->inputsPcmbuffer_.emplace_back(&pcmBufferTest);
-//     auto ret = outputNode->DoProcess();
-//     EXPECT_EQ(ret, SUCCESS);
-
-// }
-
 }
 }
 }  // namespace

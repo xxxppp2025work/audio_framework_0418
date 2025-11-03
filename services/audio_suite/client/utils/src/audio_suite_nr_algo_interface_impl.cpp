@@ -18,6 +18,7 @@
 #endif
 
 #include <dlfcn.h>
+#include <cstring>
 #include "audio_errors.h"
 #include "audio_suite_log.h"
 #include "audio_suite_nr_algo_interface_impl.h"
