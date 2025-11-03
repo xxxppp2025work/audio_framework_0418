@@ -156,6 +156,16 @@ int32_t AudioInterruptZoneManager::MigrateAudioInterruptZone(const int32_t zoneI
         }
         if (itFocus->second == ACTIVE || itFocus->second == DUCK) {
             service_->ActivateAudioInterruptInternal(toZoneId, itFocus->first, false, updateScene);
+
+            auto &toZoneFocusInfoList = tempMap[toZoneId]->audioFocusInfoList;
+            auto isPresent = [itFocus](const std::pair<AudioInterrupt, AudioFocuState> &item) {
+                return item.first.sessionId == itFocus->first.sessionId;
+            };
+            auto itNewFocus = std::find_if(toZoneFocusInfoList.begin(), toZoneFocusInfoList.end(), isPresent);
+            if (itNewFocus != toZoneFocusInfoList.end() && itFocus->second != itNewFocus->second) {
+                bool removeFocusInfo = false;
+                service_->SendInterruptEvent(itFocus->second, itNewFocus->second, itNewFocus, removeFocusInfo);
+            }
         } else {
             ForceStopAudioFocusInZone(zoneId, itFocus->first);
         }
