@@ -68,7 +68,9 @@ HWTEST_F(AudioSuiteEqNodeTest, testAudioSuiteEqNodeSetOptions, TestSize.Level0)
     EXPECT_EQ(value, "8:8:8:8:8:8:8:0:10:-10");
 
     EXPECT_NE(eq.SetOptions("-------------", "0:0:0:0:0:0:0:0:0:0"), 0);
+    EXPECT_NE(eq.SetOptions("-------------", "0:0:0:0:0:0:0:0:0:0"), 0);
     EXPECT_NE(eq.GetOptions("-------------", value), 0);
+    EXPECT_EQ(value, "8:8:8:8:8:8:8:0:10:-10");
     EXPECT_EQ(value, "8:8:8:8:8:8:8:0:10:-10");
 }
 

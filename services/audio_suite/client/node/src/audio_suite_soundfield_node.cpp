@@ -86,7 +86,7 @@ int32_t AudioSuiteSoundFieldNode::SetOptions(std::string name, std::string value
     CHECK_AND_RETURN_RET_LOG(algoInterface_ != nullptr, ERROR, "algo interface is null, need Init first");
 
     CHECK_AND_RETURN_RET_LOG(name == "SoundFieldType", ERROR, "SetOptions Unknow Type %{public}s", name.c_str());
-    
+
     paraName_ = name;
     paraValue_ = value;
 

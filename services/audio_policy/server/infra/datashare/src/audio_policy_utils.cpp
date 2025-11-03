@@ -153,6 +153,9 @@ int32_t AudioPolicyUtils::SetPreferredDevice(const PreferredType preferredType,
             AUDIO_WARNING_LOG("preferredType:%{public}d, not supported", preferredType);
             ret = ERR_INVALID_PARAM;
             break;
+        case AUDIO_RECOGNITION_CAPTURE:
+            audioStateManager_.SetPreferredRecognitionCaptureDevice(desc);
+            break;
         default:
             AUDIO_ERR_LOG("invalid preferredType: %{public}d", preferredType);
             ret = ERR_INVALID_PARAM;
@@ -224,6 +227,41 @@ uint32_t AudioPolicyUtils::PcmFormatToBytes(AudioSampleFormat format)
         default:
             return 2; // 2 byte
     }
+}
+
+bool AudioPolicyUtils::IsVoiceStreamType(StreamUsage streamUsage)
+{
+    bool result = false;
+
+    switch (streamUsage) {
+        case StreamUsage::STREAM_USAGE_VOICE_COMMUNICATION:
+        case StreamUsage::STREAM_USAGE_NOTIFICATION_RINGTONE:
+        case StreamUsage::STREAM_USAGE_VIDEO_COMMUNICATION:
+        case StreamUsage::STREAM_USAGE_VOICE_MODEM_COMMUNICATION:
+        case StreamUsage::STREAM_USAGE_VOICE_RINGTONE:
+            result = true;
+            break;
+        default:
+            result = false;
+            break;
+    }
+    return result;
+}
+
+bool AudioPolicyUtils::IsVoiceSourceType(SourceType sourceType)
+{
+    bool result = false;
+
+    switch (sourceType) {
+        case SourceType::SOURCE_TYPE_VOICE_CALL:
+        case SourceType::SOURCE_TYPE_VOICE_COMMUNICATION:
+            result = true;
+            break;
+        default:
+            result = false;
+            break;
+    }
+    return result;
 }
 
 std::string AudioPolicyUtils::GetNewSinkPortName(DeviceType deviceType)
