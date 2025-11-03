@@ -92,7 +92,8 @@ int32_t AudioSuiteFormatConversion::Resample(AudioSuitePcmBuffer *in, AudioSuite
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "DoResampleProcess fail with error code: %{public}d", ret);
 
     if (inRate == SAMPLE_RATE_11025) {
-        ret = proResampler_->Process(inputData, 0, outputData + (outFrameSize / DOUBLE_FRAME * inChannelCount), outFrameSize / DOUBLE_FRAME);
+        ret = proResampler_->Process(inputData, 0, outputData +
+            (outFrameSize / DOUBLE_FRAME * inChannelCount), outFrameSize / DOUBLE_FRAME);
         CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "DoResampleProcess fail with error code: %{public}d", ret);
     }
 
