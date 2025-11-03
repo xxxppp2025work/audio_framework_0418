@@ -21,7 +21,7 @@ namespace AudioSuite {
 
 bool CreateOutputPcmFile(const std::string &filename)
 {
-    if(std::filesystem::exists(filename)) {
+    if (std::filesystem::exists(filename)) {
         std::filesystem::remove(filename);
     }
 

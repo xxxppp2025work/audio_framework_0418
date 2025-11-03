@@ -35,7 +35,8 @@ static constexpr uint32_t DEFAULT_NODE_OUTPUT_NUM = 1;
 static constexpr uint32_t AUDIO_SEPARATION_NODE_OUTPUT_NUM = 2;
 
 AudioOutputNode::AudioOutputNode(AudioFormat format) :
-    AudioNode(AudioNodeType::NODE_TYPE_OUTPUT, format), preNodeOutputNum_(DEFAULT_NODE_OUTPUT_NUM)
+    AudioNode(AudioNodeType::NODE_TYPE_OUTPUT, format),
+    preNodeOutputNum_(DEFAULT_NODE_OUTPUT_NUM)
 {
     AUDIO_INFO_LOG("AudioOutputNode create nodeId is %{public}u.", GetAudioNodeId());
 }

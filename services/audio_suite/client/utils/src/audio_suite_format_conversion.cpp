@@ -27,6 +27,7 @@ namespace AudioStandard {
 namespace AudioSuite {
 
 static constexpr uint32_t RESAMPLE_QUAILTY = 5;
+static constexpr uint32_t DOUBLE_FRAME = 2;
 
 int32_t AudioSuiteFormatConversion::ChannelConvert(AudioSuitePcmBuffer *in, AudioSuitePcmBuffer *out)
 {
@@ -63,7 +64,7 @@ int32_t AudioSuiteFormatConversion::Resample(AudioSuitePcmBuffer *in, AudioSuite
     uint32_t inChannelCount = in->GetChannelCount();
 
     AUDIO_INFO_LOG("DoResample: inSampleRate: %{public}u, outSampleRate: %{public}u ", inRate, outRate);
-    if((inRate != resampleCfg_.inRate) ||
+    if ((inRate != resampleCfg_.inRate) ||
         (outRate != resampleCfg_.outRate) ||
         (inChannelCount != resampleCfg_.channels)) {
         resampleCfg_.outRate = outRate;
@@ -91,7 +92,7 @@ int32_t AudioSuiteFormatConversion::Resample(AudioSuitePcmBuffer *in, AudioSuite
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "DoResampleProcess fail with error code: %{public}d", ret);
 
     if (inRate == SAMPLE_RATE_11025) {
-        ret = proResampler_->Process(inputData, 0, outputData + (outFrameSize / 2 * inChannelCount), outFrameSize / 2);
+        ret = proResampler_->Process(inputData, 0, outputData + (outFrameSize / DOUBLE_FRAME * inChannelCount), outFrameSize / DOUBLE_FRAME);
         CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "DoResampleProcess fail with error code: %{public}d", ret);
     }
 
@@ -124,7 +125,7 @@ AudioSuitePcmBuffer *AudioSuiteFormatConversion::Process(AudioSuitePcmBuffer *in
     int32_t ret = SUCCESS;
     if (in->GetSampleRate() != outFormat.sampleRate) {
         AUDIO_INFO_LOG("ConvertRate, inrate:%{public}u, outrate: %{public}u ",
-                        in->GetSampleRate(), outFormat.sampleRate);
+            in->GetSampleRate(), outFormat.sampleRate);
         rateOut_.ResizePcmBuffer(PcmBufferFormat(outFormat.sampleRate, in->GetChannelCount(),
             in->GetChannelLayout(), SAMPLE_F32LE), duration);
         ret = Resample(in, &rateOut_);
@@ -143,7 +144,7 @@ AudioSuitePcmBuffer *AudioSuiteFormatConversion::Process(AudioSuitePcmBuffer *in
 
     if (outFormat.sampleFormat != SAMPLE_F32LE) {
         AUDIO_INFO_LOG("ConvertFromFloat, in: %{public}u, out: %{public}u.",
-                                        in->GetSampleFormat(), outFormat.sampleFormat);
+            in->GetSampleFormat(), outFormat.sampleFormat);
         formatOut_.ResizePcmBuffer(PcmBufferFormat(in->GetSampleRate(),
             in->GetChannelCount(), in->GetChannelLayout(), outFormat.sampleFormat), duration);
         HPAE::ConvertFromFloat(outFormat.sampleFormat, in->GetSampleCount(),

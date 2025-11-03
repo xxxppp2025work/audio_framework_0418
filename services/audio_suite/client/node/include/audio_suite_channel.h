@@ -39,7 +39,7 @@ public:
         uint32_t sourceSepara = 2;
         convert_.emplace_back(std::make_unique<AudioSuiteFormatConversion>());
         tmpData_.resize(1);
-        if (audioNode_->GetNodeType() == NODE_TYPE_AUDIO_SEPARATION) { 
+        if (audioNode_->GetNodeType() == NODE_TYPE_AUDIO_SEPARATION) {
             convert_.emplace_back(std::make_unique<AudioSuiteFormatConversion>());
             tmpData_.resize(sourceSepara);
         }

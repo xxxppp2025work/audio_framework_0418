@@ -199,7 +199,6 @@ HWTEST_F(AudioSuiteInputNodeTest, AudioSuiteInputNodeGetDataFromUser_002, TestSi
     inputNode->singleRequestSize_ = inputNode->cachedBuffer_.GetRestSpace() + 1;
     ret = inputNode->GetDataFromUser();
     EXPECT_EQ(ret, SUCCESS);
-   
 }
 
 HWTEST_F(AudioSuiteInputNodeTest, AudioSuiteInputNodeGetDataFromUser_003, TestSize.Level0)
