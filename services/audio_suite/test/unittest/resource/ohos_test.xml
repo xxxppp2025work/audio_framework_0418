@@ -103,7 +103,7 @@
             <option name="shell" value="restorecon -R /data/audiosuite/envnode"/>
             <option name="shell" value="mkdir -p /data/"/>
             <option name="push" value="mix1_48000_2_32f.pcm -> /data/" src="res"/>
-            <option name="push" value="mix2_48000_1_32f.pcm -> /data/" src="res"/>
+            <option name="push" value="mix2_48000_2_32f.pcm -> /data/" src="res"/>
             <option name="push" value="base_mix_48000_32_2.pcm -> /data/" src="res"/>
             <option name="shell" value="restorecon /data/"/>
             <option name="shell" value="mkdir -p /data/"/>
