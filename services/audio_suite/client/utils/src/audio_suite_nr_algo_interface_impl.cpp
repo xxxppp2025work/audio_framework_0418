@@ -19,7 +19,7 @@
 
 #include <dlfcn.h>
 #include <sstream>
-#include <string.h>
+#include <cstring>
 #include <iostream>
 #include "audio_errors.h"
 #include "audio_suite_log.h"
