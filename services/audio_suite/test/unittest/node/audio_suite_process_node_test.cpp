@@ -183,4 +183,30 @@ HWTEST_F(AudioSuiteProcessNodeTest, DoProcessWithFinishedPcmBufferTest, TestSize
     inputNodeOutputPort.reset();
 }
 
+HWTEST_F(AudioSuiteProcessNodeTest, DoProcessGetBypassTest, TestSize.Level0)
+{
+    int32_t ret = node_->SetBypassEffectNode(true);
+    EXPECT_EQ(ret, SUCCESS);
+
+    ret = node_->DoProcess();
+    EXPECT_EQ(ret, ERROR);
+
+    std::unique_ptr<AudioSuitePcmBuffer> buffer = std::make_unique<AudioSuitePcmBuffer>(SAMPLE_RATE_48000,
+        static_cast<uint32_t>(4), AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    std::shared_ptr<MockInputNode> mockInputNode_ = std::make_unique<MockInputNode>();
+    std::shared_ptr<OutputPort<AudioSuitePcmBuffer*>> inputNodeOutputPort =
+        std::make_shared<OutputPort<AudioSuitePcmBuffer*>>(mockInputNode_);
+    inputNodeOutputPort->WriteDataToOutput(buffer.get());
+    EXPECT_CALL(*mockInputNode_, GetOutputPort())
+        .Times(1).WillRepeatedly(::testing::Return(inputNodeOutputPort));
+    node_->Connect(mockInputNode_);
+
+    ret = node_->DoProcess();
+    EXPECT_EQ(ret, SUCCESS);
+    node_->DisConnect(mockInputNode_);
+    testing::Mock::VerifyAndClearExpectations(mockInputNode_.get());
+    mockInputNode_.reset();
+    inputNodeOutputPort.reset();
+}
+
 }

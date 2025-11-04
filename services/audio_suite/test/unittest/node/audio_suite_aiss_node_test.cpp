@@ -76,4 +76,18 @@ namespace {
         EXPECT_NE(outputBuffer, nullptr);
         inputFile.close();
     }
+
+    HWTEST_F(AudioSuiteAissNodeTest, DoProcessTest001, TestSize.Level0)
+    {
+        std::shared_ptr<AudioSuiteAissNode> impl = std::make_shared<AudioSuiteAissNode>();
+        int32_t ret = impl->DoProcess();
+        EXPECT_EQ(ret, ERROR);
+    }
+ 
+    HWTEST_F(AudioSuiteAissNodeTest, DoProcessTest002, TestSize.Level0)
+    {
+        std::shared_ptr<AudioSuiteAissNode> impl = std::make_shared<AudioSuiteAissNode>();
+        int32_t ret = impl->DeInit();
+        EXPECT_EQ(ret, ERROR);
+    }
 }
