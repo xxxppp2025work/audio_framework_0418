@@ -1174,7 +1174,7 @@ void AudioService::Dump(std::string &dumpString)
         }
     }
 #ifdef SUPPORT_LOW_LATENCY
-    std::lock_guard<std::mutex> processListLock(processListMutex_);
+    std::unique_lock<std::mutex> processListLock(processListMutex_);
     // dump process
     for (auto paired : linkedPairedList_) {
         paired.first->Dump(dumpString);
