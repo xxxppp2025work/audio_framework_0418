@@ -130,13 +130,14 @@ AudioSuitePcmBuffer* AudioSuiteAissNode::SignalProcess(const std::vector<AudioSu
     CHECK_AND_RETURN_RET_LOG(inputs[0] != nullptr, nullptr, "Input data is nullptr");
     CHECK_AND_RETURN_RET_LOG(inputs[0]->IsSameFormat(GetAudioNodeInPcmFormat()), nullptr, "Invalid input format");
 
-    std::vector<uint8_t *> tmpin = {inputs[0]->GetPcmData()};
-    std::vector<uint8_t *> tmpout = {
-        tmpOutput_.GetPcmData(), tmpHumanSoundOutput_.GetPcmData(), tmpBkgSoundOutput_.GetPcmData()};
+    tmpin_[0] = inputs[0]->GetPcmData();
+    tmpout_[0] = tmpOutput_.GetPcmData();
+    tmpout_[1] = tmpHumanSoundOutput_.GetPcmData();
+    tmpout_[2] = tmpBkgSoundOutput_.GetPcmData();
 
-    int32_t ret = aissAlgo_->Apply(tmpin, tmpout);
+    int32_t ret = aissAlgo_->Apply(tmpin_, tmpout_);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, nullptr, "AudioSuiteAissNode SignalProcess Apply failed");
-    
+
     AUDIO_DEBUG_LOG("AudioSuiteAissNode SignalProcess success");
     return &tmpOutput_;
 }

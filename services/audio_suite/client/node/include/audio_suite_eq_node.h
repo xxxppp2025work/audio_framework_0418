@@ -37,12 +37,11 @@ protected:
     AudioSuitePcmBuffer *SignalProcess(const std::vector<AudioSuitePcmBuffer *> &inputs) override;
 
 private:
-    bool IsEqNodeInit();
-    bool isEqNodeInit_ = false;
-    
     AudioSuitePcmBuffer outPcmBuffer_;
-
     std::shared_ptr<AudioSuiteEqAlgoInterfaceImpl> eqAlgoInterfaceImpl_;
+    std::vector<uint8_t *> tmpin_{nullptr};
+    std::vector<uint8_t *> tmpout_{nullptr};
+    bool isEqNodeInit_ = false;
 };
 
 }  // namespace AudioSuite

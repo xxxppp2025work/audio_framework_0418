@@ -40,6 +40,8 @@ protected:
 private:
     AudioSuitePcmBuffer outPcmBuffer_;
     std::shared_ptr<AudioSuiteAlgoInterface> algoInterface_;
+    std::vector<uint8_t *> algoInputs_{nullptr};
+    std::vector<uint8_t *> algoOutputs_{nullptr};
 };
 
 }  // namespace AudioSuite

@@ -40,10 +40,11 @@ protected:
 private:
     std::shared_ptr<AudioSuiteAlgoInterface> aissAlgo_{ nullptr };
     bool isInit_ = false;
-   
     AudioSuitePcmBuffer tmpOutput_;
     AudioSuitePcmBuffer tmpHumanSoundOutput_;
     AudioSuitePcmBuffer tmpBkgSoundOutput_;
+    std::vector<uint8_t *> tmpin_{nullptr};
+    std::vector<uint8_t *> tmpout_{nullptr, nullptr, nullptr};
 };
  
 }  // namespace AudioSuite

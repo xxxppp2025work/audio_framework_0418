@@ -82,16 +82,14 @@ AudioSuitePcmBuffer *AudioSuiteNrNode::SignalProcess(const std::vector<AudioSuit
     uint32_t frameCount = inputDataSize / frameSize;
     CHECK_AND_RETURN_RET_LOG(inputDataSize % frameSize == 0, nullptr, "Invalid inputPcmBuffer size");
 
-    std::vector<uint8_t *> algoInputs(1);
-    std::vector<uint8_t *> algoOutputs(1);
     uint8_t *inDataPtr = inputs[0]->GetPcmData();
     uint8_t *outDataPtr = outPcmBuffer_.GetPcmData();
     // apply algo for every frame
     for (uint32_t i = 0; i < frameCount; i++) {
-        algoInputs[0] = inDataPtr;
-        algoOutputs[0] = outDataPtr;
+        algoInputs_[0] = inDataPtr;
+        algoOutputs_[0] = outDataPtr;
 
-        int32_t ret = algoInterface_->Apply(algoInputs, algoOutputs);
+        int32_t ret = algoInterface_->Apply(algoInputs_, algoOutputs_);
         CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, nullptr, "NR node Apply algo fail");
 
         inDataPtr += frameSize;

@@ -36,7 +36,6 @@ protected:
 
 private:
     int32_t InitAudioLimiter();
-
     std::unique_ptr<AudioLimiter> limiter_ = nullptr;
     AudioSuitePcmBuffer tmpOutput_;
     AudioSuitePcmBuffer mixerOutput_;

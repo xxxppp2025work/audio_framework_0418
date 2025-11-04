@@ -78,10 +78,10 @@ AudioSuitePcmBuffer *AudioSuiteEqNode::SignalProcess(const std::vector<AudioSuit
     CHECK_AND_RETURN_RET_LOG(inputs[0] != nullptr, nullptr, "AudioSuiteEqNode SignalProcess inputs[0] is nullptr");
     CHECK_AND_RETURN_RET_LOG(inputs[0]->IsSameFormat(GetAudioNodeInPcmFormat()), nullptr, "Invalid inputs format");
 
-    std::vector<uint8_t *> tmpin = {inputs[0]->GetPcmData()};
-    std::vector<uint8_t *> tmpout = {outPcmBuffer_.GetPcmData()};
+    tmpin_[0] = inputs[0]->GetPcmData();
+    tmpout_[0] = outPcmBuffer_.GetPcmData();
     CHECK_AND_RETURN_RET_LOG(eqAlgoInterfaceImpl_ != nullptr, nullptr, "eqAlgoInterfaceImpl_ is nullptr");
-    int32_t ret = eqAlgoInterfaceImpl_->Apply(tmpin, tmpout);
+    int32_t ret = eqAlgoInterfaceImpl_->Apply(tmpin_, tmpout_);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, nullptr, "AudioSuiteEqNode SignalProcess Apply failed");
     return &outPcmBuffer_;
 }

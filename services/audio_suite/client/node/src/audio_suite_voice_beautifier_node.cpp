@@ -105,12 +105,10 @@ AudioSuitePcmBuffer *AudioSuiteVoiceBeautifierNode::SignalProcess(const std::vec
 
     // 调算法
     AUDIO_DEBUG_LOG("start apply algo.");
-    std::vector<uint8_t *> algoInputs = {inputs[0]->GetPcmData()};
-    std::vector<uint8_t *> algoOutputs = {outPcmBuffer_.GetPcmData()};
-    int32_t ret = algoInterface_->Apply(algoInputs, algoOutputs);
-    if (ret != SUCCESS) {
-        return nullptr;
-    }
+    vmAlgoInputs_[0] = inputs[0]->GetPcmData();
+    vmAlgoOutputs_[0] = outPcmBuffer_.GetPcmData();
+    int32_t ret = algoInterface_->Apply(vmAlgoInputs_, vmAlgoOutputs_);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, nullptr, "voiceBeautifierType node Apply algo fail");
     AUDIO_DEBUG_LOG("end apply algo.");
 
     return &outPcmBuffer_;
