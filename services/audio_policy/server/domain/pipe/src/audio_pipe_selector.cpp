@@ -441,6 +441,7 @@ bool AudioPipeSelector::ProcessConcurrency(std::shared_ptr<AudioStreamDescriptor
     bool isUpdate = false;
     switch (action) {
         case PLAY_BOTH:
+            RemoveForcedNormalForSwitchDevice(incomingStream);
             break;
         case CONCEDE_INCOMING:
             incomingStream->ResetToNormalRoute(false);
@@ -665,6 +666,8 @@ void AudioPipeSelector::ProcessModemCommunicationConcurrency(
 void AudioPipeSelector::SetOriginalFlagForcedNormalIfNeed(std::shared_ptr<AudioStreamDescriptor> &streamDesc)
 {
     CHECK_AND_RETURN_LOG(streamDesc != nullptr, "StreamDesc is nullptr");
+    CHECK_AND_RETURN_LOG(!RemoveForcedNormalForSwitchDevice(streamDesc),
+        "remove forced normal for switch device");
     if ((streamDesc->IsSelectFlagOffload() || streamDesc->IsSelectFlagHd()) && streamDesc->IsRouteNormal()) {
         AUDIO_INFO_LOG("Session %{public}u has been conceded to FORCED_NORMAL", streamDesc->sessionId_);
         streamDesc->SetOriginalFlagForcedNormal();
@@ -742,6 +745,24 @@ void AudioPipeSelector::UpdatePipeInfoFromStreamProp(std::shared_ptr<AudioStream
         pipeInfoPtr->name_.c_str(), info.moduleInfo_.channels.c_str(), info.moduleInfo_.channelLayout.c_str());
 
     info.InitAudioStreamInfo();
+}
+
+bool AudioPipeSelector::RemoveForcedNormalForSwitchDevice(std::shared_ptr<AudioStreamDescriptor> &streamDesc)
+{
+    bool ret = false;
+    CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, ret, "streamDesc is nullptr");
+    CHECK_AND_RETURN_RET_LOG(streamDesc->oldDeviceDescs_.size() != 0 && streamDesc->newDeviceDescs_.size() != 0, ret,
+        "deviceDesc is empty");
+    CHECK_AND_RETURN_RET_LOG(streamDesc->oldDeviceDescs_[0] != nullptr && streamDesc->newDeviceDescs_[0] != nullptr,
+        ret, "deviceDesc is nullptr");
+    CHECK_AND_RETURN_RET(!streamDesc->oldDeviceDescs_[0]->IsSameDeviceDescPtr(streamDesc->newDeviceDescs_[0]), ret);
+    CHECK_AND_RETURN_RET(streamDesc->IsDeviceRemote(), ret);
+    AUDIO_INFO_LOG("stream %{public}u is switching from other device to remote device, set offload flag",
+        streamDesc->GetSessionId());
+    streamDesc->SetOriginalFlagBackToOffload();
+    streamDesc->ResetToOffloadRoute();
+    ret = true;
+    return ret;
 }
 } // namespace AudioStandard
 } // namespace OHOS
