@@ -42,8 +42,8 @@ HWTEST_F(AudioSuitePcmBufferTest, AudioSuitePcmBufferInitPcmProcess_001, TestSiz
                             AudioSuitePcmBuffer(PcmBufferFormat(SAMPLE_RATE_44100, 2, CH_LAYOUT_STEREO, SAMPLE_S16LE));
     EXPECT_NE(testBuffer, nullptr);
 
-    auto ret = testBuffer->InitPcmProcess();
-    EXPECT_EQ(ret, 0);
+    testBuffer->InitPcmProcess();
+    EXPECT_EQ(testBuffer->frames_, 1);
 }
 
 HWTEST_F(AudioSuitePcmBufferTest, AudioSuitePcmBufferResizePcmBuffer_001, TestSize.Level0)
