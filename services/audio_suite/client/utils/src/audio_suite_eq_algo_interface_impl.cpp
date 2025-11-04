@@ -20,7 +20,7 @@
 #include <dlfcn.h>
 #include <vector>
 #include <sstream>
-#include <cstring>
+#include <string.h>
 #include <iostream>
 #include "audio_errors.h"
 #include "audio_suite_log.h"
