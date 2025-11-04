@@ -441,6 +441,7 @@ bool AudioPipeSelector::ProcessConcurrency(std::shared_ptr<AudioStreamDescriptor
     bool isUpdate = false;
     switch (action) {
         case PLAY_BOTH:
+            SetOffloadFlagForSwitchingRemoteDevice(incomingStream);
             break;
         case CONCEDE_INCOMING:
             incomingStream->ResetToNormalRoute(false);
@@ -742,6 +743,22 @@ void AudioPipeSelector::UpdatePipeInfoFromStreamProp(std::shared_ptr<AudioStream
         pipeInfoPtr->name_.c_str(), info.moduleInfo_.channels.c_str(), info.moduleInfo_.channelLayout.c_str());
 
     info.InitAudioStreamInfo();
+}
+
+void AudioPipeSelector::SetOffloadFlagForSwitchingRemoteDevice(std::shared_ptr<AudioStreamDescriptor> &streamDesc)
+{
+    CHECK_AND_RETURN_LOG(streamDesc != nullptr, "streamDesc is nullptr");
+    CHECK_AND_RETURN_LOG(streamDesc->oldDeviceDescs_.size() != 0 && streamDesc->newDeviceDescs_.size() != 0,
+        "deviceDesc is empty");
+    CHECK_AND_RETURN_LOG(streamDesc->oldDeviceDescs_[0] != nullptr && streamDesc->newDeviceDescs_[0] != nullptr,
+        "deviceDesc is nullptr");
+    if (streamDesc->oldDeviceDescs_[0]->networkId_ == LOCAL_NETWORK_ID &&
+        streamDesc->newDeviceDescs_[0]->networkId_ != LOCAL_NETWORK_ID) {
+        AUDIO_INFO_LOG("stream %{public}u is switching from other device to remote device, set offload flag",
+            streamDesc->GetSessionId());
+        streamDesc->SetOriginalFlagBackToOffload();
+        streamDesc->ResetToOffloadRoute();
+    }
 }
 } // namespace AudioStandard
 } // namespace OHOS
