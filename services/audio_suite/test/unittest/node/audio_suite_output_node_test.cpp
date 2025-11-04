@@ -216,7 +216,7 @@ static void CompareOutputWithReference(const std::string& outputFilePath, const 
     ASSERT_TRUE(outFileStream.is_open());
 
     std::vector<char> out_data;
-    std::vector<char> base_data
+    std::vector<char> base_data;
 
     outFileStream.seekg(0, std::ios::end);
     out_data.resize(outFileStream.tellg());

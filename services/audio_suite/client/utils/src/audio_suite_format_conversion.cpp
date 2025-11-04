@@ -71,7 +71,7 @@ int32_t AudioSuiteFormatConversion::Resample(AudioSuitePcmBuffer *in, AudioSuite
         resampleCfg_.channels = inChannelCount;
         resampleCfg_.inRate = inRate;
         if (proResampler_ == nullptr) {
-            proResampler_ = std::make_unique<HPAE::ProResampler>(inRate, outRate, inChannelCount, REASAMPLE_QUAILTY);
+            proResampler_ = std::make_unique<HPAE::ProResampler>(inRate, outRate, inChannelCount, RESAMPLE_QUAILTY);
         } else {
             proResampler_->Reset();
             int32_t ret = proResampler_->UpdateRates(inRate, outRate);

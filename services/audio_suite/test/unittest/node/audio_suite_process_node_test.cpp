@@ -191,8 +191,7 @@ HWTEST_F(AudioSuiteProcessNodeTest, DoProcessGetBypassTest, TestSize.Level0)
     ret = node_->DoProcess();
     EXPECT_EQ(ret, ERROR);
 
-    std::unique_ptr<AudioSuitePcmBuffer> buffer = std::make_unique<AudioSuitePcmBuffer>(SAMPLE_RATE_48000,
-        static_cast<uint32_t>(4), AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    std::unique_ptr<AudioSuitePcmBuffer> buffer = std::make_unique<AudioSuitePcmBuffer>(outFormat_);
     std::shared_ptr<MockInputNode> mockInputNode_ = std::make_unique<MockInputNode>();
     std::shared_ptr<OutputPort<AudioSuitePcmBuffer*>> inputNodeOutputPort =
         std::make_shared<OutputPort<AudioSuitePcmBuffer*>>(mockInputNode_);
