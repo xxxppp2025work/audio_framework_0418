@@ -56,7 +56,7 @@ typedef enum {
      *
      * @since 22
      */
-    OUT_NODE_TYPE_DEFAULT = 101,
+    OUTPUT_NODE_TYPE_DEFAULT = 101,
     /**
      * Equalization node type.
      * The audio format output by the equalizer node is as follows:
