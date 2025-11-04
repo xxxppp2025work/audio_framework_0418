@@ -1872,7 +1872,7 @@ int32_t AudioPolicyServerHandler::SetClientCallbacksEnable(const CallbackChange 
     lock_guard<mutex> runnerlock(handleMapMutex_);
     clientCallbacksMap_[clientId][callbackchange] = enable;
     string str = (enable ? "true" : "false");
-    AUDIO_INFO_LOG("zss debug Set clientId:%{public}d, callbacks:%{public}d, enable:%{public}s",
+    AUDIO_INFO_LOG("Set clientId:%{public}d, callbacks:%{public}d, enable:%{public}s",
         clientId, callbackchange, str.c_str());
     return AUDIO_OK;
 }

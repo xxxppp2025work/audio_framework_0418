@@ -135,7 +135,7 @@ int32_t HpaeRendererStreamImpl::InitParams(const std::string &deviceName)
         "sourceType %{public}d fadeType %{public}d encoding %{public}d", streamInfo.channels, streamInfo.channelLayout,
         streamInfo.customSampleRate == 0 ? streamInfo.samplingRate : streamInfo.customSampleRate, streamInfo.format,
         streamInfo.frameLen, streamInfo.streamType, streamInfo.sessionId, streamInfo.streamClassType,
-         streamInfo.streamClassType, streamInfo.sourceType, streamInfo.fadeType, streamInfo.encoding);
+        streamInfo.sourceType, streamInfo.fadeType, streamInfo.encoding);
     auto &hpaeManager = IHpaeManager::GetHpaeManager();
     int32_t ret = hpaeManager.CreateStream(streamInfo);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_INVALID_PARAM, "CreateStream is error");

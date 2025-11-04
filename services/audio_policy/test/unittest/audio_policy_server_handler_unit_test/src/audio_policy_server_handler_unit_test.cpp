@@ -1340,11 +1340,11 @@ HWTEST(AudioPolicyServerHandlerUnitTest, HandleAdaptiveSpatialRenderingEnabledCh
 }
 
 /**
- * @tc.name  : HandleAdaptiveSpatialRenderingEnabledChangeForAnyDeviceEvent_001
- * @tc.number: HandleAdaptiveSpatialRenderingEnabledChangeForAnyDeviceEvent_001
- * @tc.desc  : Test HandleAdaptiveSpatialRenderingEnabledChangeForAnyDeviceEvent function when eventContextObj is nullptr.
+ * @tc.name  : HandleAdaptiveSpatialRenderingEnabledChangeEvent_002
+ * @tc.number: HandleAdaptiveSpatialRenderingEnabledChangeEvent_002
+ * @tc.desc  : Test HandleAdaptiveSpatialRenderingEnabledChangeForAnyDeviceEvent when eventContextObj is nullptr.
  */
-HWTEST(AudioPolicyServerHandlerUnitTest, HandleAdaptiveSpatialRenderingEnabledChangeForAnyDeviceEvent_001, TestSize.Level2)
+HWTEST(AudioPolicyServerHandlerUnitTest, HandleAdaptiveSpatialRenderingEnabledChangeEvent_002, TestSize.Level2)
 {
     auto audioPolicyServerHandler_ = std::make_shared<AudioPolicyServerHandler>();
     EXPECT_NE(audioPolicyServerHandler_, nullptr);
