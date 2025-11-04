@@ -32,6 +32,7 @@ struct NodeCapability {
     std::string soName;
     std::string soPath;
     std::string general;
+    bool isLoaded = false;
     bool supportedOnThisDevice = false;
     bool isSupportRealtime = false;
 };
@@ -60,7 +61,7 @@ public:
         std::unordered_map<AudioNodeType, NodeCapability> &audioSuiteCapabilities);
 
 private:
-    bool ParseInternal(std::shared_ptr<AudioXmlNode> curNode,
+    bool ParseInternal(std::shared_ptr<AudioXmlNode> audioSuiteCapabilitiesXmlNode,
         std::unordered_map<AudioNodeType, NodeCapability> &audioSuiteCapabilities);
     void ParserNodeType(std::shared_ptr<AudioXmlNode> curNode,
         std::unordered_map<AudioNodeType, NodeCapability> &audioSuiteCapabilities);

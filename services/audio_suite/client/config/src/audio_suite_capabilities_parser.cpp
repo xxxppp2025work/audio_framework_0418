@@ -36,16 +36,17 @@ bool AudioSuiteCapabilitiesParser::LoadConfiguration(
 }
 
 bool AudioSuiteCapabilitiesParser::ParseInternal(
-    std::shared_ptr<AudioXmlNode> curNode, std::unordered_map<AudioNodeType, NodeCapability> &audioSuiteCapabilities)
+    std::shared_ptr<AudioXmlNode> audioSuiteCapabilitiesXmlNode,
+    std::unordered_map<AudioNodeType, NodeCapability> &audioSuiteCapabilities)
 {
-    for (; curNode->IsNodeValid(); curNode->MoveToNext()) {
-        if (!curNode->IsElementNode()) {
+    std::shared_ptr<AudioXmlNode> nodeCapabilityXmlNode = audioSuiteCapabilitiesXmlNode->GetChildrenNode();
+    std::shared_ptr<AudioXmlNode> nodeTypeXmlNode = nodeCapabilityXmlNode->GetChildrenNode();
+    for (; nodeTypeXmlNode->IsNodeValid(); nodeTypeXmlNode->MoveToNext()) {
+        if (!nodeTypeXmlNode->IsElementNode()) {
             continue;
         }
-        if (curNode->CompareName("nodeType")) {
-            ParserNodeType(curNode->GetCopyNode(), audioSuiteCapabilities);
-        } else {
-            ParseInternal(curNode->GetChildrenNode(), audioSuiteCapabilities);
+        if (nodeTypeXmlNode->CompareName("nodeType")) {
+            ParserNodeType(nodeTypeXmlNode->GetCopyNode(), audioSuiteCapabilities);
         }
     }
     return true;

@@ -28,35 +28,53 @@ namespace OHOS {
 namespace AudioStandard {
 namespace AudioSuite {
 
-static constexpr char GET_EQ_SPECS_FUNC_NAME[] = "iMedia_Eq_GetSPECS";
-static constexpr char GET_SF_SPECS_FUNC_NAME[] = "iMedia_Surround_GetSPECS";
-static constexpr char GET_ENV_SPECS_FUNC_NAME[] = "iMedia_Env_GetSPECS";
-static constexpr char GET_AINR_SPECS_FUNC_NAME[] = "AudioAinrGetSpec";
-static constexpr char GET_VB_SPECS_FUNC_NAME[] = "AudioVoiceMorphingGetSpec";
 const std::string AISS_LIBRARY_INFO_SYM_AS_STR = "AISSLIB";
-using FunGetSWSSpecs = iMedia_Support_SPECS (*)();
-using FunGetAinrSpecs = AudioAinrSpecPointer (*)();
-using FunGetVBSpecs = AudioVoiceMorhpingSpec (*)();
-
-enum CheckAndGetResultEnum {
-    SUPPORTED,
-    UNSUPPORTED,
-    UNCONFIGURED
-};
 
 class AudioSuiteCapabilities {
 public:
+    AudioSuiteCapabilities(const AudioSuiteCapabilities&) = delete;
+    AudioSuiteCapabilities& operator(const AudioSuiteCapabilities&) = delete;
+
+    static AudioSuiteCapabilities& getInstance()
+    {
+        static AudioSuiteCapabilities instance;
+        return instance;
+    }
+
+    int32_t isNodeTypeSupported(AudioNodeType nodeType, bool* isSupported);
+    int32_t getNodeCapability(AudioNodeType nodeType, NodeCapability &nodeCapability);
+
+private:
 
     AudioSuiteCapabilities();
     ~AudioSuiteCapabilities() = default;
 
-    CheckAndGetResultEnum checkAndGetEffectNodeCapability(AudioNodeType nodeType, NodeCapability &nodeCapability);
+    template <typename T>
+    int32_t AudioSuiteCapabilities::loadCapability(std::string functionName, std::string algoSoPath, T &specs)
+    {
+        AUDIO_INFO_LOG("loadCapability start.");
+        void *libHandle = dlopen(algoSoPath.c_str(), RTLD_LAZY | RTLD_GLOBAL);
+        CHECK_AND_RETURN_RET_LOG(libHandle != nullptr,
+            ERROR, "dlopen algo: %{private}s so fail, error: %{public}s",
+            algoSoPath.c_str(), dlerror());
+        using GetFunc = T (*)();
+        GetFunc getSpecsFunc = reinterpret_cast<GetFunc>(dlsym(libHandle, functionName.c_str()));
+        CHECK_AND_RETURN_RET_LOG(getSpecsFunc != nullptr,
+            ERROR, "dlsym algo: %{private}s so fail, function name: %{public}s",
+            algoSoPath.c_str(), functionName.c_str());
+        specs = getSpecsFunc();
+        dlclose(libHandle);
+        libHandle = nullptr;
+        AUDIO_INFO_LOG("loadCapability end.");
+        return SUCCESS;
+    }
 
-private:
-    int32_t loadSWSCapability();
-    int32_t loadAinrCapability();
-    int32_t loadVbCapability();
-    int32_t loadAissCapability();
+    int32_t loadVbCapability(NodeCapability &nc);
+    int32_t loadEqCapability(NodeCapability &nc);
+    int32_t loadAinrCapability(NodeCapability &nc);
+    int32_t loadSfCapability(NodeCapability &nc);
+    int32_t loadEnvCapability(NodeCapability &nc);
+    int32_t loadAissCapability(NodeCapability &nc);
     std::unordered_map<AudioNodeType, NodeCapability> audioSuiteCapabilities;
     AudioSuiteCapabilitiesParser audioSuiteCapabilitiesParser;
 };
