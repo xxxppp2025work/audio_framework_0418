@@ -37,8 +37,8 @@ using namespace AudioSuite;
 using namespace testing::ext;
 using namespace testing;
 
-std::string g_fileNameOne = "/data/mix_48000_2_f32le.pcm";
-std::string g_fileNameTwo = "/data/mix_48000_2_f32le.pcm";
+std::string g_fileNameOne = "/data/mix1_48000_2_32f.pcm";
+std::string g_fileNameTwo = "/data/mix2_48000_1_32f.pcm";
 std::string g_outFilename = "/data/out.pcm";
 std::string g_baseFilename = "/data/base_mix_48000_32_2.pcm";
 

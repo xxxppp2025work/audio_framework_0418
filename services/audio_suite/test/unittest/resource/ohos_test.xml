@@ -104,6 +104,7 @@
             <option name="shell" value="mkdir -p /data/"/>
             <option name="push" value="mix1_48000_2_32f.pcm -> /data/" src="res"/>
             <option name="push" value="mix2_48000_1_32f.pcm -> /data/" src="res"/>
+            <option name="push" value="base_mix_48000_32_2.pcm -> /data/" src="res"/>
             <option name="shell" value="restorecon /data/"/>
             <option name="shell" value="mkdir -p /data/"/>
             <option name="push" value="aiss_48000_2_S32LE.pcm -> /data/" src="res"/>
@@ -139,7 +140,7 @@
             <option name="push" value="soundfield_input_48000_2_S16LE.pcm -> /data/audiosuite/" src="res"/>
             <option name="push" value="soundfield_target_48000_2_S16LE.pcm -> /data/audiosuite/" src="res"/>
             <option name="shell" value="restorecon -R /data/audiosuite/"/>
-            <option name="shell" value="mkdir -p /data/audiosuite/vb/"/>>
+            <option name="shell" value="mkdir -p /data/audiosuite/vb/"/>
             <option name="push" value="voice_morph_input.pcm -> /data/audiosuite/vb/" src="res"/>
             <option name="push" value="voice_morph_pc_output_cd.pcm -> /data/audiosuite/vb/" src="res"/>
             <option name="shell" value="restorecon -R /data/audiosuite/vb/"/>
