@@ -84,6 +84,7 @@ private:
         std::shared_ptr<AudioPipeInfo> pipeInfo, const std::shared_ptr<AudioStreamDescriptor> &streamDesc);
     void UpdatePipeInfoFromStreamProp(std::shared_ptr<AudioStreamDescriptor> streamDesc,
         std::shared_ptr<PipeStreamPropInfo> streamPropInfo, AudioPipeInfo &info);
+    void SetOffloadFlagForSwitchingRemoteDevice(std::shared_ptr<AudioStreamDescriptor> &streamDesc);
 
     AudioPolicyConfigManager& configManager_;
 };
