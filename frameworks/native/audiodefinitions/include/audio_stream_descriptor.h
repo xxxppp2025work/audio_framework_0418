@@ -205,6 +205,11 @@ public:
 
     void ResetToNormalRoute(bool updateRoute);
 
+    void ResetToOffloadRoute()
+    {
+        routeFlag_ = (IsOldRouteOffload() ? oldRouteFlag_ : routeFlag_);
+    }
+
     bool IsOldRouteOffload() const
     {
         return (oldRouteFlag_ & AUDIO_OUTPUT_FLAG_LOWPOWER);
@@ -228,6 +233,11 @@ public:
     void SetOriginalFlagForcedNormal()
     {
         rendererInfo_.originalFlag = AUDIO_FLAG_FORCED_NORMAL;
+    }
+
+    void SetOriginalFlagBackToOffload()
+    {
+        rendererInfo_.originalFlag = AUDIO_FLAG_NORMAL;
     }
 
     // Device funcs above
