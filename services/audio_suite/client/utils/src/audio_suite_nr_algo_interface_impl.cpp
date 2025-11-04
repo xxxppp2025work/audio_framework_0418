@@ -20,6 +20,7 @@
 #include <dlfcn.h>
 #include <sstream>
 #include <cstring>
+#include "securec.h"
 #include <iostream>
 #include "audio_errors.h"
 #include "audio_suite_log.h"

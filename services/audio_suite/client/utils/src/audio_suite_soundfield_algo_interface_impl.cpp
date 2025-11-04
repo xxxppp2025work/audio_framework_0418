@@ -21,6 +21,7 @@
 #include <sstream>
 #include <cstring>
 #include <iostream>
+#include "securec.h"
 #include "audio_errors.h"
 #include "audio_suite_log.h"
 #include "audio_suite_soundfield_algo_interface_impl.h"
