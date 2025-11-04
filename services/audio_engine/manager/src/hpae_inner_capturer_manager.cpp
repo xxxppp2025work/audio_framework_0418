@@ -602,7 +602,8 @@ int32_t HpaeInnerCapturerManager::UpdateSpatializationState(
     return SUCCESS;
 }
 
-int32_t HpaeInnerCapturerManager::UpdateSpatializationState(bool spatializationEnabled, bool sourceSyncEnabled)
+int32_t HpaeInnerCapturerManager::UpdateSpatializationState(bool spatializationEnabled,
+    bool adaptiveSpatialRenderingEnabled)
 {
     return SUCCESS;
 }

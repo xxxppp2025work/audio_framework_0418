@@ -370,7 +370,8 @@ int32_t HpaeInjectorRendererManager::UpdateSpatializationState(uint32_t sessionI
     return SUCCESS;
 }
 
-int32_t HpaeInjectorRendererManager::UpdateSpatializationState(bool spatializationEnabled, bool sourceSyncEnabled)
+int32_t HpaeInjectorRendererManager::UpdateSpatializationState(bool spatializationEnabled,
+    bool adaptiveSpatialRenderingEnabled)
 {
     AUDIO_ERR_LOG("Unsupported operation");
     return SUCCESS;

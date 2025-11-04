@@ -674,7 +674,8 @@ int32_t HpaeOffloadRendererManager::UpdateSpatializationState(
     return SUCCESS;
 }
 
-int32_t HpaeOffloadRendererManager::UpdateSpatializationState(bool spatializationEnabled, bool sourceSyncEnabled)
+int32_t HpaeOffloadRendererManager::UpdateSpatializationState(bool spatializationEnabled,
+    bool adaptiveSpatialRenderingEnabled)
 {
     return SUCCESS;
 }

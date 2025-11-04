@@ -68,7 +68,7 @@ public:
     size_t GetWritableSize(uint32_t sessionId) override;
     int32_t UpdateSpatializationState(uint32_t sessionId, bool spatializationEnabled,
         bool headTrackingEnabled) override;
-    int32_t UpdateSpatializationState(bool spatializationEnabled, bool sourceSyncEnabled) override;
+    int32_t UpdateSpatializationState(bool spatializationEnabled, bool adaptiveSpatialRenderingEnabled) override;
     int32_t UpdateMaxLength(uint32_t sessionId, uint32_t maxLength) override;
     std::vector<SinkInput> GetAllSinkInputsInfo() override;
     int32_t GetSinkInputInfo(uint32_t sessionId, HpaeSinkInputInfo &sinkInputInfo) override;
