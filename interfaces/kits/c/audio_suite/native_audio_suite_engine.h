@@ -555,7 +555,7 @@ OH_AudioSuite_Result OH_AudioSuiteEngine_GetVoiceBeautifierType(
 *or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if param nullptr or not valid value.
 *@since 22
 */
-OH_AudioSuite_Result OH_AudioSuiteEngine_isNodeTypeSupported(OH_AudioNode_Type nodeType, bool* isSupported);
+OH_AudioSuite_Result OH_AudioSuiteEngine_IsNodeTypeSupported(OH_AudioNode_Type nodeType, bool* isSupported);
 
 #ifdef __cplusplus
 }

@@ -131,6 +131,26 @@ int32_t AudioSuiteCapabilities::loadVbCapability()
     AUDIO_INFO_LOG("loadVbCapability end.");
     return SUCCESS;
 }
+// 在外部获取nc，传入路径，传入外部初始化的结构体引用，进来后赋值，在外部将结构体中的值赋值到nc。
+template <typename T>
+int32_t AudioSuiteCapabilities::loadVbCapability(AudioNodeType nodeType, std::string functionName, std::string algoSoPath, T &specs)
+{
+    AUDIO_INFO_LOG("loadCapability start.");
+    void *libHandle = dlopen(algoSoPath.c_str(), RTLD_LAZY | RTLD_GLOBAL);
+    CHECK_AND_RETURN_RET_LOG(libHandle != nullptr,
+        ERROR, "dlopen algo: %{private}s so fail, error: %{public}s",
+        algoSoPath.c_str(), dlerror());
+    using GetFunc = T (*)();
+    GetFunc getSpecsFunc = reinterpret_cast<GetFunc>(dlsym(libHandle, functionName.c_str()));
+    CHECK_AND_RETURN_RET_LOG(getSpecsFunc != nullptr,
+        ERROR, "dlsym algo: %{private}s so fail, function name: %{public}s",
+        algoSoPath.c_str(), functionName.c_str());
+    specs = getSpecsFunc();
+    dlclose(libHandle);
+    libHandle = nullptr;
+    AUDIO_INFO_LOG("loadCapability end.");
+    return SUCCESS;
+}
 
 int32_t AudioSuiteCapabilities::loadAissCapability()
 {

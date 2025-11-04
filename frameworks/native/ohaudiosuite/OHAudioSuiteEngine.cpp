@@ -479,7 +479,7 @@ OH_AudioSuite_Result OH_AudioSuiteEngine_GetVoiceBeautifierType(
     return ConvertError(error);
 }
 
-OH_AudioSuite_Result OH_AudioSuiteEngine_isNodeTypeSupported(OH_AudioNode_Type nodeType, bool *isSupported) 
+OH_AudioSuite_Result OH_AudioSuiteEngine_IsNodeTypeSupported(OH_AudioNode_Type nodeType, bool *isSupported) 
 {
     OHAudioSuiteEngine *suiteEngine = OHAudioSuiteEngine::GetInstance();
     CHECK_AND_RETURN_RET_LOG(
