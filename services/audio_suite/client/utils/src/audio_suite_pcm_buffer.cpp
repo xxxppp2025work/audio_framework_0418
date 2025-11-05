@@ -17,6 +17,7 @@
 #define LOG_TAG "AudioSuitePcmBuffer"
 #endif
 
+#include <cinttypes>
 #include "audio_errors.h"
 #include "audio_suite_log.h"
 #include "audio_suite_pcm_buffer.h"
@@ -45,14 +46,15 @@ void AudioSuitePcmBuffer::InitPcmProcess()
     sampleCount_ = frameLen_ * pcmBufferFormat_.channelCount;
     dataByteSize_ = sampleCount_ * AudioSuiteUtil::GetSampleSize(pcmBufferFormat_.sampleFormat);
     pcmDataBuffer_.assign(dataByteSize_, 0);
-
-    AUDIO_DEBUG_LOG("AudioSuitePcmBuffer Init: rate:%{public}u, channelCount:%{public}u, layout:%{public}llu, "
-                    "format:%{public}u, duration:%{public}u",
+    
+    AUDIO_DEBUG_LOG("AudioSuitePcmBuffer Init: rate:%{public}u, channelCount:%{public}u,"
+        "channelLayout:%{public}" PRIu64 "sampleFormat:%{public}u, duration:%{public}u",
         pcmBufferFormat_.sampleRate,
         pcmBufferFormat_.channelCount,
         pcmBufferFormat_.channelLayout,
         pcmBufferFormat_.sampleFormat,
         duration_);
+    
 }
 
 PcmBufferFormat &AudioSuitePcmBuffer::GetPcmBufferFormat()
