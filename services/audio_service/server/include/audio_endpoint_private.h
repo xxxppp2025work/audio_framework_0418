@@ -65,29 +65,11 @@ public:
     bool StartDevice(EndpointStatus preferredState = INVALID,
         int64_t delayStopTime_ = INVALID_DELAY_STOP_HDI_TIME_NO_RUNNING_NS);
     void HandleStartDeviceFailed();
-    bool StopDevice();
 
     // when audio process start.
     int32_t OnStart(IAudioProcessStream *processStream) override;
     // when audio process pause.
     int32_t OnPause(IAudioProcessStream *processStream) override;
-
-    /**
-     * Call LinkProcessStream when first create process or link other process with this endpoint.
-     * Here are cases:
-     *   case1: endpointStatus_ = UNLINKED, link not running process; UNLINKED-->IDEL & godown
-     *   case2: endpointStatus_ = UNLINKED, link running process; UNLINKED-->IDEL & godown
-     *   case3: endpointStatus_ = IDEL, link not running process; IDEL-->IDEL
-     *   case4: endpointStatus_ = IDEL, link running process; IDEL-->STARTING-->RUNNING
-     *   case5: endpointStatus_ = RUNNING; RUNNING-->RUNNING
-    */
-    int32_t LinkProcessStream(IAudioProcessStream *processStream, bool startWhenLinking = true) override;
-
-    int32_t UnlinkProcessStream(IAudioProcessStream *processStream) override;
-
-    int32_t GetPreferBufferInfo(uint32_t &totalSizeInframe, uint32_t &spanSizeInframe) override;
-
-    void Dump(std::string &dumpString) override;
 
     std::string GetEndpointName() override;
     EndpointType GetEndpointType() override
@@ -252,6 +234,25 @@ private:
     void AddEndpointStreamVolume(IAudioProcessStream *processStream);
     void LinkProcessStreamExt(IAudioProcessStream *processStream,
         const std::shared_ptr<OHAudioBufferBase>& processBuffer);
+    
+    bool StopDevice();
+    
+    /**
+     * Call LinkProcessStream when first create process or link other process with this endpoint.
+     * Here are cases:
+     *   case1: endpointStatus_ = UNLINKED, link not running process; UNLINKED-->IDEL & godown
+     *   case2: endpointStatus_ = UNLINKED, link running process; UNLINKED-->IDEL & godown
+     *   case3: endpointStatus_ = IDEL, link not running process; IDEL-->IDEL
+     *   case4: endpointStatus_ = IDEL, link running process; IDEL-->STARTING-->RUNNING
+     *   case5: endpointStatus_ = RUNNING; RUNNING-->RUNNING
+    */
+    int32_t LinkProcessStream(IAudioProcessStream *processStream, bool startWhenLinking = true) override;
+
+    int32_t UnlinkProcessStream(IAudioProcessStream *processStream) override;
+
+    int32_t GetPreferBufferInfo(uint32_t &totalSizeInframe, uint32_t &spanSizeInframe) override;
+
+    void Dump(std::string &dumpString) override;
 private:
     static constexpr int64_t ONE_MILLISECOND_DURATION = 1000000; // 1ms
     static constexpr int64_t TWO_MILLISECOND_DURATION = 2000000; // 2ms
