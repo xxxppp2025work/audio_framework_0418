@@ -124,10 +124,6 @@ void HpaeRendererManager::CreateProcessClusterAndConnect(HpaeNodeInfo &nodeInfo,
 {
     uint32_t sessionId = nodeInfo.sessionId;
     HpaeNodeInfo processNodeInfo = nodeInfo;
-    processNodeInfo.samplingRate = (AudioSamplingRate)DEFAULT_EFFECT_RATE;
-    processNodeInfo.frameLen = (uint32_t)DEFAULT_EFFECT_FRAME_LEN;
-    processNodeInfo.channels = STEREO;
-    processNodeInfo.channelLayout = CH_LAYOUT_STEREO;
     CreateProcessCluster(processNodeInfo);
 
     CHECK_AND_RETURN_LOG(isConnect == true, "not need connect session:%{public}d", sessionId);
@@ -216,6 +212,9 @@ void HpaeRendererManager::CreateProcessCluster(HpaeNodeInfo &nodeInfo)
     if (!sessionNodeMap_[nodeInfo.sessionId].bypass) {
         sceneTypeToProcessClusterCountMap_[nodeInfo.sceneType]++;
     }
+    sceneClusterMap_[sceneTypeConnect]->CreateNodes(sinkInputNodeMap_[nodeInfo.sessionId]);
+    AUDIO_INFO_LOG("SessionId %{public}d, Create nodes in sceneCluster processorType %{public}d",
+        nodeInfo.sessionId, sceneTypeConnect);
     int32_t ret = sceneClusterMap_[sceneTypeConnect]->AudioRendererCreate(nodeInfo, sinkInfo_);
     if (ret != SUCCESS) {
         AUDIO_WARNING_LOG("update audio effect when creating failed, ret = %{public}d", ret);
@@ -393,6 +392,16 @@ int32_t HpaeRendererManager::DeleteProcessCluster(uint32_t sessionId)
     HpaeProcessorType sceneType = sinkInputNodeMap_[sessionId]->connectedProcessorType_;
     DereferenceInputCluster(sessionId);
     DisConnectOutputCluster(sceneType);
+    
+    HpaeProcessorType sceneTypeToDestroyNodes = GetProcessorType(sessionId);
+    CHECK_AND_RETURN_RET_LOG(SafeGetMap(sceneClusterMap_, sceneTypeToDestroyNodes), ERROR,
+        "SessionId %{public}u, sceneCluster processorType %{public}d not exist, cant destroy nodes",
+        sessionId, sceneTypeToDestroyNodes);
+    if (sceneClusterMap_[sceneTypeToDestroyNodes]->DestroyNodes(sessionId) != SUCCESS) {
+        AUDIO_INFO_LOG("SessionId %{public}d, Nodes not found in sceneCluster processorType %{public}d,"
+            "try to destroy nodes by traverse sceneCluster", sessionId, sceneTypeToDestroyNodes);
+        DeleteNodesByTraversal(sessionId);
+    }
     DeleteProcessClusterInner(sessionId, nodeInfo.sceneType);
     return SUCCESS;
 }
@@ -488,6 +497,17 @@ void HpaeRendererManager::ConnectProcessCluster(uint32_t sessionId, HpaeProcesso
 
 void HpaeRendererManager::ConnectInputCluster(uint32_t sessionId, HpaeProcessorType sceneType)
 {
+    CHECK_AND_RETURN_LOG(SafeGetMap(sceneClusterMap_, sceneType),
+        "SessionId %{public}u, sceneCluster processorType %{public}d not exist, cant connect nodes",
+        sessionId, sceneType);
+    if (sceneClusterMap_[sceneType]->CheckNodes(sessionId) != SUCCESS) {
+        AUDIO_INFO_LOG("SessionId %{public}d, Nodes not found in sceneCluster processorType %{public}d, "
+            "try to destroy nodes by traverse sceneCluster and recreate nodes", sessionId, sceneType);
+        DeleteNodesByTraversal(sessionId);
+        sceneClusterMap_[sceneType]->CreateNodes(sinkInputNodeMap_[sessionId]);
+        AUDIO_INFO_LOG("SessionId %{public}d, recreate nodes in sceneCluster processorType %{public}d",
+            sessionId, sceneType);
+    }
     sceneClusterMap_[sceneType]->Connect(sinkInputNodeMap_[sessionId]);
     sinkInputNodeMap_[sessionId]->connectedProcessorType_ =
         (sceneClusterMap_[sceneType] == SafeGetMap(sceneClusterMap_, HPAE_SCENE_DEFAULT)) ?
@@ -1345,7 +1365,9 @@ bool HpaeRendererManager::SetSessionFade(uint32_t sessionId, IOperation operatio
     if (SafeGetMap(sceneClusterMap_, sceneType)) {
         sessionGainNode = sceneClusterMap_[sceneType]->GetGainNodeById(sessionId);
     }
-    if (sessionGainNode == nullptr || !IsRunning()) {
+    if (sinkInputNodeMap_[sessionId]->GetState() == HPAE_SESSION_STOPPED ||
+        sinkInputNodeMap_[sessionId]->GetState() == HPAE_SESSION_PAUSED ||
+        sessionGainNode == nullptr || !IsRunning()) {
         AUDIO_WARNING_LOG("session %{public}d do not have gain node or sink is not running!", sessionId);
         if (operation != OPERATION_STARTED) {
             HpaeSessionState state = operation == OPERATION_STOPPED ? HPAE_SESSION_STOPPED : HPAE_SESSION_PAUSED;
@@ -1567,6 +1589,21 @@ bool HpaeRendererManager::QueryOneStreamUnderrun()
         lastOnUnderrunTime_ = 0;
     }
     return false;
+}
+
+void HpaeRendererManager::DeleteNodesByTraversal(uint32_t sessionId)
+{
+    auto it = sceneClusterMap_.begin();
+    for (; it != sceneClusterMap_.end(); ++it) {
+        if (SafeGetMap(sceneClusterMap_, it->first) && it->second->DestroyNodes(sessionId) == SUCCESS) {
+            AUDIO_INFO_LOG("SessionId %{public}d, Nodes found in processorType %{public}d and destroyed",
+                it->first, sessionId);
+            break;
+        }
+    }
+    if (it == sceneClusterMap_.end()) {
+        AUDIO_WARNING_LOG("SessionId %{public}u, Nodes not found in any sceneCluster", sessionId);
+    }
 }
 
 void HpaeRendererManager::UpdateBypassSpatializationForStereo()
