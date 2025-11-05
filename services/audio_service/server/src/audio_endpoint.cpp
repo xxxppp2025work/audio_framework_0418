@@ -996,6 +996,7 @@ bool AudioEndpointInner::StopDevice()
 
 int32_t AudioEndpointInner::OnStart(IAudioProcessStream *processStream)
 {
+    std::unique_lock<std::mutex> lock(updateThreadLock_);
     InitLatencyMeasurement();
     AUDIO_PRERELEASE_LOGI("OnStart endpoint status:%{public}s", GetStatusStr(endpointStatus_).c_str());
     if (endpointStatus_ == RUNNING) {
@@ -1018,6 +1019,7 @@ int32_t AudioEndpointInner::OnStart(IAudioProcessStream *processStream)
 
 int32_t AudioEndpointInner::OnPause(IAudioProcessStream *processStream)
 {
+    std::unique_lock<std::mutex> lock(updateThreadLock_);
     AUDIO_PRERELEASE_LOGI("OnPause endpoint status:%{public}s", GetStatusStr(endpointStatus_).c_str());
     if (endpointStatus_ == RUNNING) {
         UpdateEndpointStatus(IsAnyProcessRunning() ? RUNNING : IDEL);
@@ -1772,6 +1774,7 @@ void AudioEndpointInner::AsyncGetPosTime()
         if (stopUpdateThread_) {
             break;
         }
+        std::unique_lock<std::mutex> endpointLock(updateThreadLock_);
         if (endpointStatus_ == IDEL && isStarted_ && ClockTime::GetCurNano() > delayStopTime_) {
             AUDIO_INFO_LOG("IDEL for too long, let's call hdi stop");
             DelayStopDevice();
@@ -1781,6 +1784,7 @@ void AudioEndpointInner::AsyncGetPosTime()
             UpdateVirtualDeviceHandleInfo();
             continue;
         }
+        endpointLock.unlock();
         // get signaled, call get pos-time
         uint64_t curHdiHandlePos = posInFrame_;
         int64_t handleTime = timeInNano_;
