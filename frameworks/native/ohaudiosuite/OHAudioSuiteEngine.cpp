@@ -489,8 +489,7 @@ OH_AudioSuite_Result OH_AudioSuiteEngine_IsNodeTypeSupported(OH_AudioNode_Type n
     CHECK_AND_RETURN_RET_LOG(
         isSupported != nullptr, AUDIOSUITE_ERROR_INVALID_PARAM, "isSupported is nullptr.");
     AudioSuiteCapabilities &audioSuiteCapabilities = AudioSuiteCapabilities::getInstance();
-    int32_t error = audioSuiteCapabilities.IsNodeTypeSupported(
-        static_cast<AudioNodeType>(nodeType), isSupported);
+    int32_t error = audioSuiteCapabilities.IsNodeTypeSupported(static_cast<AudioNodeType>(nodeType), isSupported);
     AUDIO_INFO_LOG("IsNodeTypeSupported leave with code: %{public}d.", error);
     return ConvertError(error);
 }
