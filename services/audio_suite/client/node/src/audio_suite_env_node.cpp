@@ -30,14 +30,12 @@ static constexpr AudioChannelLayout ENV_ALGO_CHANNEL_LAYOUT = CH_LAYOUT_STEREO;
 const std::string setEnvMode = "EnvironmentType";
 }  // namespace
 
-AudioSuiteEnvNode::AudioSuiteEnvNode(NodeCapability &nc)
+AudioSuiteEnvNode::AudioSuiteEnvNode()
     : AudioSuiteProcessNode(NODE_TYPE_ENVIRONMENT_EFFECT,
           AudioFormat{{ENV_ALGO_CHANNEL_LAYOUT, ENV_ALGO_CHANNEL_COUNT}, ENV_ALGO_SAMPLE_FORMAT, ENV_ALGO_SAMPLE_RATE}),
       outPcmBuffer_(ENV_ALGO_SAMPLE_RATE, ENV_ALGO_CHANNEL_COUNT, ENV_ALGO_CHANNEL_LAYOUT),
       tmpPcmBuffer_(ENV_ALGO_SAMPLE_RATE, ENV_ALGO_CHANNEL_COUNT, ENV_ALGO_CHANNEL_LAYOUT)
-{
-    nodeCapability = nc;
-}
+{}
 
 AudioSuiteEnvNode::~AudioSuiteEnvNode()
 {

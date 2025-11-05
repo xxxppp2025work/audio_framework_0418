@@ -31,14 +31,12 @@ static constexpr uint32_t NR_ALGO_FRAME_LENGTH = 160;      // 10ms data
 static constexpr uint32_t NR_ALGO_FRAME_SIZE = NR_ALGO_FRAME_LENGTH * sizeof(int16_t);
 }
 
-AudioSuiteNrNode::AudioSuiteNrNode(NodeCapability &nc)
+AudioSuiteNrNode::AudioSuiteNrNode()
     : AudioSuiteProcessNode(AudioNodeType::NODE_TYPE_NOISE_REDUCTION,
           AudioFormat{{NR_ALGO_CHANNEL_LAYOUT, NR_ALGO_CHANNEL_COUNT}, NR_ALGO_SAMPLE_FORMAT, NR_ALGO_SAMPLE_RATE}),
       pcmBufferOutput_(NR_ALGO_SAMPLE_RATE, NR_ALGO_CHANNEL_COUNT, NR_ALGO_CHANNEL_LAYOUT),
       pcmBufferTmp_(NR_ALGO_SAMPLE_RATE, NR_ALGO_CHANNEL_COUNT, NR_ALGO_CHANNEL_LAYOUT)
-{
-    nodeCapability = nc;
-}
+{}
 
 AudioSuiteNrNode::~AudioSuiteNrNode()
 {

@@ -38,9 +38,6 @@ class AudioSuiteEngineManagerUnitTest : public testing::Test {
 public:
     void SetUp() {};
     void TearDown() {};
-
-private:
-    AudioSuiteCapabilities audioSuiteCapabilities;
 };
 
 class MockAudioSuiteManagerCallback : public AudioSuiteManagerCallback {
@@ -153,7 +150,7 @@ public:
     {
         return 0;
     }
-    int32_t CreateNode(AudioNodeBuilder builder, AudioSuiteCapabilities &audioSuiteCapabilities) override
+    int32_t CreateNode(AudioNodeBuilder builder) override
     {
         return 0;
     }
@@ -254,7 +251,7 @@ public:
 HWTEST_F(AudioSuiteEngineManagerUnitTest, constructEngineManagerTest, TestSize.Level0)
 {
     AudioSuiteManagerCallbackTestImpl callback;
-    AudioSuiteEngine engineManger(callback, audioSuiteCapabilities);
+    AudioSuiteEngine engineManger(callback);
     engineManger.Init();
     EXPECT_EQ(engineManger.IsInit(), true);
     sleep(1);
@@ -268,7 +265,7 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, constructEngineManagerTest, TestSize.L
 HWTEST_F(AudioSuiteEngineManagerUnitTest, createPipelineTest, TestSize.Level0)
 {
     AudioSuiteManagerCallbackTestImpl callback;
-    AudioSuiteEngine engineManger(callback, audioSuiteCapabilities);
+    AudioSuiteEngine engineManger(callback);
     engineManger.Init();
     EXPECT_EQ(engineManger.IsInit(), true);
 
@@ -289,7 +286,7 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, createPipelineTest, TestSize.Level0)
 HWTEST_F(AudioSuiteEngineManagerUnitTest, destroyPipelineTest, TestSize.Level0)
 {
     AudioSuiteManagerCallbackTestImpl callback;
-    AudioSuiteEngine engineManger(callback, audioSuiteCapabilities);
+    AudioSuiteEngine engineManger(callback);
 
     engineManger.Init();
     EXPECT_EQ(engineManger.IsInit(), true);
@@ -306,7 +303,7 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, destroyPipelineTest, TestSize.Level0)
 HWTEST_F(AudioSuiteEngineManagerUnitTest, startPipelineTest, TestSize.Level0)
 {
     AudioSuiteManagerCallbackTestImpl callback;
-    AudioSuiteEngine engineManger(callback, audioSuiteCapabilities);
+    AudioSuiteEngine engineManger(callback);
     engineManger.Init();
     EXPECT_EQ(engineManger.IsInit(), true);
     
@@ -322,7 +319,7 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, startPipelineTest, TestSize.Level0)
 HWTEST_F(AudioSuiteEngineManagerUnitTest, stopPipelineTest, TestSize.Level0)
 {
     AudioSuiteManagerCallbackTestImpl callback;
-    AudioSuiteEngine engineManger(callback, audioSuiteCapabilities);
+    AudioSuiteEngine engineManger(callback);
     engineManger.Init();
     EXPECT_EQ(engineManger.IsInit(), true);
     
@@ -338,7 +335,7 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, stopPipelineTest, TestSize.Level0)
 HWTEST_F(AudioSuiteEngineManagerUnitTest, getPipelineTest, TestSize.Level0)
 {
     AudioSuiteManagerCallbackTestImpl callback;
-    AudioSuiteEngine engineManger(callback, audioSuiteCapabilities);
+    AudioSuiteEngine engineManger(callback);
     engineManger.Init();
     EXPECT_EQ(engineManger.IsInit(), true);
     
@@ -354,7 +351,7 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, getPipelineTest, TestSize.Level0)
 HWTEST_F(AudioSuiteEngineManagerUnitTest, createNodeTest, TestSize.Level0)
 {
     AudioSuiteManagerCallbackTestImpl callback;
-    AudioSuiteEngine engineManger(callback, audioSuiteCapabilities);
+    AudioSuiteEngine engineManger(callback);
     engineManger.Init();
     EXPECT_EQ(engineManger.IsInit(), true);
     
@@ -371,7 +368,7 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, createNodeTest, TestSize.Level0)
 HWTEST_F(AudioSuiteEngineManagerUnitTest, destroyNodeTest, TestSize.Level0)
 {
     AudioSuiteManagerCallbackTestImpl callback;
-    AudioSuiteEngine engineManger(callback, audioSuiteCapabilities);
+    AudioSuiteEngine engineManger(callback);
     engineManger.Init();
     EXPECT_EQ(engineManger.IsInit(), true);
     
@@ -389,7 +386,7 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, destroyNodeTest, TestSize.Level0)
 HWTEST_F(AudioSuiteEngineManagerUnitTest, bypassEffectNodeTest, TestSize.Level0)
 {
     AudioSuiteManagerCallbackTestImpl callback;
-    AudioSuiteEngine engineManger(callback, audioSuiteCapabilities);
+    AudioSuiteEngine engineManger(callback);
     engineManger.Init();
     EXPECT_EQ(engineManger.IsInit(), true);
     
@@ -406,7 +403,7 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, bypassEffectNodeTest, TestSize.Level0)
 HWTEST_F(AudioSuiteEngineManagerUnitTest, getNodeEnableStatusTest, TestSize.Level0)
 {
     AudioSuiteManagerCallbackTestImpl callback;
-    AudioSuiteEngine engineManger(callback, audioSuiteCapabilities);
+    AudioSuiteEngine engineManger(callback);
     engineManger.Init();
     EXPECT_EQ(engineManger.IsInit(), true);
     
@@ -423,7 +420,7 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, getNodeEnableStatusTest, TestSize.Leve
 HWTEST_F(AudioSuiteEngineManagerUnitTest, setAudioFormatTest, TestSize.Level0)
 {
     AudioSuiteManagerCallbackTestImpl callback;
-    AudioSuiteEngine engineManger(callback, audioSuiteCapabilities);
+    AudioSuiteEngine engineManger(callback);
     engineManger.Init();
     EXPECT_EQ(engineManger.IsInit(), true);
     
@@ -441,7 +438,7 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, setAudioFormatTest, TestSize.Level0)
 HWTEST_F(AudioSuiteEngineManagerUnitTest, setWriteDataCallbackTest, TestSize.Level0)
 {
     AudioSuiteManagerCallbackTestImpl callback;
-    AudioSuiteEngine engineManger(callback, audioSuiteCapabilities);
+    AudioSuiteEngine engineManger(callback);
     std::shared_ptr<SuiteInputNodeWriteDataCallBack> suiteCallback =
         std::make_shared<SuiteInputNodeWriteDataCallBackTestImpl>();
     engineManger.Init();
@@ -460,7 +457,7 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, setWriteDataCallbackTest, TestSize.Lev
 HWTEST_F(AudioSuiteEngineManagerUnitTest, connectNodesTest_001, TestSize.Level0)
 {
     AudioSuiteManagerCallbackTestImpl callback;
-    AudioSuiteEngine engineManger(callback, audioSuiteCapabilities);
+    AudioSuiteEngine engineManger(callback);
     engineManger.Init();
     EXPECT_EQ(engineManger.IsInit(), true);
     
@@ -496,7 +493,7 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, connectNodesTest_001, TestSize.Level0)
 HWTEST_F(AudioSuiteEngineManagerUnitTest, connectNodesTest_002, TestSize.Level0)
 {
     AudioSuiteManagerCallbackTestImpl callback;
-    AudioSuiteEngine engineManger(callback, audioSuiteCapabilities);
+    AudioSuiteEngine engineManger(callback);
     engineManger.Init();
     EXPECT_EQ(engineManger.IsInit(), true);
     
@@ -532,7 +529,7 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, connectNodesTest_002, TestSize.Level0)
 HWTEST_F(AudioSuiteEngineManagerUnitTest, disConnectNodesTest, TestSize.Level0)
 {
     AudioSuiteManagerCallbackTestImpl callback;
-    AudioSuiteEngine engineManger(callback, audioSuiteCapabilities);
+    AudioSuiteEngine engineManger(callback);
     engineManger.Init();
     EXPECT_EQ(engineManger.IsInit(), true);
     
@@ -573,7 +570,7 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, disConnectNodesTest, TestSize.Level0)
 HWTEST_F(AudioSuiteEngineManagerUnitTest, renderFrameTest, TestSize.Level0)
 {
     AudioSuiteManagerCallbackTestImpl callback;
-    AudioSuiteEngine engineManger(callback, audioSuiteCapabilities);
+    AudioSuiteEngine engineManger(callback);
     engineManger.Init();
     EXPECT_EQ(engineManger.IsInit(), true);
     
@@ -589,7 +586,7 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, renderFrameTest, TestSize.Level0)
 HWTEST_F(AudioSuiteEngineManagerUnitTest, multiRenderFrameTest, TestSize.Level0)
 {
     AudioSuiteManagerCallbackTestImpl callback;
-    AudioSuiteEngine engineManger(callback, audioSuiteCapabilities);
+    AudioSuiteEngine engineManger(callback);
     engineManger.Init();
     EXPECT_EQ(engineManger.IsInit(), true);
 
@@ -606,7 +603,7 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, multiRenderFrameTest, TestSize.Level0)
 HWTEST_F(AudioSuiteEngineManagerUnitTest, setOptionsTest, TestSize.Level0)
 {
     AudioSuiteManagerCallbackTestImpl callback;
-    AudioSuiteEngine engineManger(callback, audioSuiteCapabilities);
+    AudioSuiteEngine engineManger(callback);
     engineManger.Init();
     EXPECT_EQ(engineManger.IsInit(), true);
    
@@ -625,7 +622,7 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, setOptionsTest, TestSize.Level0)
 HWTEST_F(AudioSuiteEngineManagerUnitTest, getOptionsTest, TestSize.Level0)
 {
     AudioSuiteManagerCallbackTestImpl callback;
-    AudioSuiteEngine engineManger(callback, audioSuiteCapabilities);
+    AudioSuiteEngine engineManger(callback);
     engineManger.Init();
     EXPECT_EQ(engineManger.IsInit(), true);
    
@@ -680,17 +677,17 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineCreateNodeTest, Test
 
     audioSuitePipeline.nodeCounts_[static_cast<std::size_t>(audioNodeBuilder.nodeType)] =
         audioSuitePipeline.GetMaxNodeNumsForType(audioNodeBuilder.nodeType) - 2;
-    int32_t result = audioSuitePipeline.CreateNode(audioNodeBuilder, audioSuiteCapabilities);
+    int32_t result = audioSuitePipeline.CreateNode(audioNodeBuilder);
 
     audioSuitePipeline.nodeCounts_[static_cast<std::size_t>(audioNodeBuilder.nodeType)] =
         audioSuitePipeline.GetMaxNodeNumsForType(audioNodeBuilder.nodeType) + 2;
-    result = audioSuitePipeline.CreateNode(audioNodeBuilder, audioSuiteCapabilities);
+    result = audioSuitePipeline.CreateNode(audioNodeBuilder);
 
     audioNodeBuilder.nodeType = NODE_TYPE_SOUND_FIELD;
     audioSuitePipeline.pipelineWorkMode_ = PIPELINE_REALTIME_MODE;
     audioSuitePipeline.nodeCounts_[static_cast<std::size_t>(audioNodeBuilder.nodeType)] =
         audioSuitePipeline.GetMaxNodeNumsForType(audioNodeBuilder.nodeType) - 2;
-    result = audioSuitePipeline.CreateNode(audioNodeBuilder, audioSuiteCapabilities);
+    result = audioSuitePipeline.CreateNode(audioNodeBuilder);
 
     EXPECT_EQ(result, SUCCESS);
 }
@@ -771,23 +768,23 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineCreateNodeForTypeTes
     AudioNodeBuilder audioNodeBuilder;
 
     audioNodeBuilder.nodeType = NODE_TYPE_INPUT;
-    std::shared_ptr<AudioNode> inputNode = audioSuitePipeline.CreateNodeForType(audioNodeBuilder, audioSuiteCapabilities);
+    std::shared_ptr<AudioNode> inputNode = audioSuitePipeline.CreateNodeForType(audioNodeBuilder);
     EXPECT_TRUE(inputNode != nullptr);
 
     audioNodeBuilder.nodeType = NODE_TYPE_OUTPUT;
-    std::shared_ptr<AudioNode> outputNode = audioSuitePipeline.CreateNodeForType(audioNodeBuilder, audioSuiteCapabilities);
+    std::shared_ptr<AudioNode> outputNode = audioSuitePipeline.CreateNodeForType(audioNodeBuilder);
     EXPECT_TRUE(outputNode != nullptr);
 
     audioNodeBuilder.nodeType = NODE_TYPE_SOUND_FIELD;
-    std::shared_ptr<AudioNode> sfNode = audioSuitePipeline.CreateNodeForType(audioNodeBuilder, audioSuiteCapabilities);
+    std::shared_ptr<AudioNode> sfNode = audioSuitePipeline.CreateNodeForType(audioNodeBuilder);
     EXPECT_TRUE(sfNode != nullptr);
 
     audioNodeBuilder.nodeType = NODE_TYPE_NOISE_REDUCTION;
-    std::shared_ptr<AudioNode> effNode = audioSuitePipeline.CreateNodeForType(audioNodeBuilder, audioSuiteCapabilities);
+    std::shared_ptr<AudioNode> effNode = audioSuitePipeline.CreateNodeForType(audioNodeBuilder);
     EXPECT_TRUE(effNode != nullptr);
 
     audioNodeBuilder.nodeType = NODE_TYPE_VOICE_BEAUTIFIER;
-    std::shared_ptr<AudioNode> vbNode = audioSuitePipeline.CreateNodeForType(audioNodeBuilder, audioSuiteCapabilities);
+    std::shared_ptr<AudioNode> vbNode = audioSuitePipeline.CreateNodeForType(audioNodeBuilder);
     EXPECT_TRUE(vbNode != nullptr);
 }
 

@@ -62,15 +62,11 @@ public:
 
     std::shared_ptr<AudioSuiteNrNode> nrNode_;
     std::vector<AudioSuitePcmBuffer *> inputs_;
-private:
-    NodeCapability nc;
 };
 
 void AudioSuiteNrNodeUnitTest::SetUp(void)
 {
-    nc.soName = "libimedia_vqe_ainr.z.so";
-    nc.soPath = "/system/lib64/";
-    nrNode_ = std::make_shared<AudioSuiteNrNode>(nc);
+    nrNode_ = std::make_shared<AudioSuiteNrNode>();
     inputs_.resize(1);
 }
 

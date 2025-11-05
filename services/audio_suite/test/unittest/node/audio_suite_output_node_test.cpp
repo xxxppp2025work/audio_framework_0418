@@ -439,8 +439,7 @@ HWTEST_F(AudioSuiteOutputNodeTest, Connection_002, TestSize.Level0)
     AudioFormat format;
     std::shared_ptr<AudioOutputNode> outputNode = std::make_shared<AudioOutputNode>(format);
     EXPECT_NE(outputNode, nullptr);
-    NodeCapability nc;
-    std::shared_ptr<AudioSuiteAissNode> node = std::make_shared<AudioSuiteAissNode>(nc);
+    std::shared_ptr<AudioSuiteAissNode> node = std::make_shared<AudioSuiteAissNode>();
     EXPECT_NE(node, nullptr);
     auto ret = outputNode->Connect(node);
     EXPECT_EQ(ret, SUCCESS);

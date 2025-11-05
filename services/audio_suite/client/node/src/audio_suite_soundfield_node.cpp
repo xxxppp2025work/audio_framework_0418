@@ -36,15 +36,13 @@ static const std::unordered_map<SoundFieldType, iMedia_Surround_PARA> soundField
 };
 }
 
-AudioSuiteSoundFieldNode::AudioSuiteSoundFieldNode(NodeCapability &nc)
+AudioSuiteSoundFieldNode::AudioSuiteSoundFieldNode()
     : AudioSuiteProcessNode(AudioNodeType::NODE_TYPE_SOUND_FIELD,
           AudioFormat{{SOUNDFIELD_ALGO_CHANNEL_LAYOUT, SOUNDFIELD_ALGO_CHANNEL_COUNT},
               SOUNDFIELD_ALGO_SAMPLE_FORMAT, SOUNDFIELD_ALGO_SAMPLE_RATE}),
       pcmBufferOutput_(SOUNDFIELD_ALGO_SAMPLE_RATE, SOUNDFIELD_ALGO_CHANNEL_COUNT, SOUNDFIELD_ALGO_CHANNEL_LAYOUT),
       pcmBufferTmp_(SOUNDFIELD_ALGO_SAMPLE_RATE, SOUNDFIELD_ALGO_CHANNEL_COUNT, SOUNDFIELD_ALGO_CHANNEL_LAYOUT)
-{
-    nodeCapability = nc;
-}
+{}
 
 AudioSuiteSoundFieldNode::~AudioSuiteSoundFieldNode()
 {

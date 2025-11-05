@@ -67,7 +67,6 @@ public:
     virtual int32_t SetSoundFieldType(uint32_t nodeId, SoundFieldType soundFieldType);
     virtual int32_t SetEnvironmentType(uint32_t nodeId, EnvironmentType environmentType);
     virtual int32_t SetVoiceBeautifierType(uint32_t nodeId, VoiceBeautifierType voiceBeautifierType);
-    virtual int32_t isNodeTypeSupported(AudioNodeType nodeType, bool *isSupported) = 0;
     virtual int32_t RenderFrame(
         uint32_t pipelineId, uint8_t *audioData,
         int32_t requestFrameSize, int32_t *responseSize, bool *finishedFlag) = 0;

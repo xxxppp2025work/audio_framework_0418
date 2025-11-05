@@ -35,7 +35,7 @@ public:
     virtual int32_t Stop() = 0;
     virtual int32_t GetPipelineState() = 0;
 
-    virtual int32_t CreateNode(AudioNodeBuilder builder, AudioSuiteCapabilities &audioSuiteCapabilities) = 0;
+    virtual int32_t CreateNode(AudioNodeBuilder builder) = 0;
     virtual int32_t DestroyNode(uint32_t nodeId) = 0;
     virtual int32_t BypassEffectNode(uint32_t nodeId, bool bypass) = 0;
     virtual int32_t GetNodeBypassStatus(uint32_t nodeId) = 0;

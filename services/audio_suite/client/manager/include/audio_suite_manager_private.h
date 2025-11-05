@@ -28,7 +28,6 @@
 #include "audio_suite_manager.h"
 #include "audio_suite_manager_callback.h"
 #include "audio_suite_node.h"
-#include "audio_suite_capabilities.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -78,7 +77,6 @@ public:
         AudioEqualizerFrequencyBandGains &frequencyBandGains) override;
     int32_t GetVoiceBeautifierType(uint32_t nodeId,
         VoiceBeautifierType &voiceBeautifierType) override;
-    int32_t isNodeTypeSupported(AudioNodeType nodeType, bool *isSupported) override;
 
     // callback Member functions
     void OnCreatePipeline(int32_t result, uint32_t pipelineId) override;
@@ -103,7 +101,6 @@ private:
 
 private:
     std::mutex lock_;
-    AudioSuiteCapabilities audioSuiteCapabilities;
     std::shared_ptr<IAudioSuiteEngine> suiteEngine_ = nullptr;
 
     std::unordered_map<uint32_t, std::unique_ptr<std::mutex>> pipelineLockMap_;

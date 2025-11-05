@@ -29,7 +29,7 @@ namespace AudioSuite {
  
 class AudioSuiteAissNode : public AudioSuiteProcessNode {
 public:
-    explicit AudioSuiteAissNode(NodeCapability &nc);
+    explicit AudioSuiteAissNode();
     ~AudioSuiteAissNode()
     {
         int32_t ret = DeInit();

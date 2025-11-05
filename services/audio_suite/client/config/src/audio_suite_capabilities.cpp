@@ -24,67 +24,70 @@ namespace AudioSuite {
 
 AudioSuiteCapabilities::AudioSuiteCapabilities()
 {
-    audioSuiteCapabilitiesParser.LoadConfiguration(audioSuiteCapabilities);
+    if (!(audioSuiteCapabilitiesParser_.LoadConfiguration(audioSuiteCapabilities_))) {
+        AUDIO_ERR_LOG("audioSuiteCapabilitiesParser LoadConfiguration failed, path: %{public}s.",
+            AUDIO_SUITE_CAPABILITIES_CONFIG_FILE);
+    }
 }
 
-int32_t AudioSuiteCapabilities::loadVbCapability(NodeCapability &nc)
+int32_t AudioSuiteCapabilities::LoadVbCapability(NodeCapability &nc)
 {
     AudioVoiceMorhpingSpec spec;
     CHECK_AND_RETURN_RET_LOG(
-        loadCapability("AudioVoiceMorphingGetSpec", nc.soPath + nc.soName, spec) == SUCCESS,
-        ERROR, "loadVbCapability failed.");
+        LoadCapability("AudioVoiceMorphingGetSpec", nc.soPath + nc.soName, spec) == SUCCESS,
+        ERROR, "LoadVbCapability failed.");
     nc.supportedOnThisDevice = specs.currentDeviceSupport;
     nc.isSupportRealtime = specs.realTimeSupport;
     return SUCCESS;
 }
 
-int32_t AudioSuiteCapabilities::loadEqCapability(NodeCapability &nc)
+int32_t AudioSuiteCapabilities::LoadEqCapability(NodeCapability &nc)
 {
     iMedia_Support_SPECS spec;
     CHECK_AND_RETURN_RET_LOG(
-        loadCapability("iMedia_Eq_GetSPECS", nc.soPath + nc.soName, spec) == SUCCESS,
-        ERROR, "loadEqCapability failed.");
+        LoadCapability("iMedia_Eq_GetSPECS", nc.soPath + nc.soName, spec) == SUCCESS,
+        ERROR, "LoadEqCapability failed.");
     nc.supportedOnThisDevice = specs.currentDeviceSupport;
     nc.isSupportRealtime = specs.realTimeSupport;
     return SUCCESS;
 }
 
-int32_t AudioSuiteCapabilities::loadSfCapability(NodeCapability &nc)
+int32_t AudioSuiteCapabilities::LoadSfCapability(NodeCapability &nc)
 {
     iMedia_Support_SPECS spec;
     CHECK_AND_RETURN_RET_LOG(
-        loadCapability("iMedia_Surround_GetSPECS", nc.soPath + nc.soName, spec) == SUCCESS,
-        ERROR, "loadSfCapability failed.");
+        LoadCapability("iMedia_Surround_GetSPECS", nc.soPath + nc.soName, spec) == SUCCESS,
+        ERROR, "LoadSfCapability failed.");
     nc.supportedOnThisDevice = specs.currentDeviceSupport;
     nc.isSupportRealtime = specs.realTimeSupport;
     return SUCCESS;
 }
 
-int32_t AudioSuiteCapabilities::loadEnvCapability(NodeCapability &nc)
+int32_t AudioSuiteCapabilities::LoadEnvCapability(NodeCapability &nc)
 {
     iMedia_Support_SPECS spec;
     CHECK_AND_RETURN_RET_LOG(
-        loadCapability("iMedia_Env_GetSPECS", nc.soPath + nc.soName, spec) == SUCCESS,
-        ERROR, "loadEnvCapability failed.");
+        LoadCapability("iMedia_Env_GetSPECS", nc.soPath + nc.soName, spec) == SUCCESS,
+        ERROR, "LoadEnvCapability failed.");
     nc.supportedOnThisDevice = specs.currentDeviceSupport;
     nc.isSupportRealtime = specs.realTimeSupport;
     return SUCCESS;
 }
 
-int32_t AudioSuiteCapabilities::loadAinrCapability(NodeCapability &nc)
+int32_t AudioSuiteCapabilities::LoadAinrCapability(NodeCapability &nc)
 {
     AudioAinrSpecPointer spec;
     CHECK_AND_RETURN_RET_LOG(
-        loadCapability("AudioAinrGetSpec", nc.soPath + nc.soName, spec) == SUCCESS,
-        ERROR, "loadAinrCapability failed.");
+        LoadCapability("AudioAinrGetSpec", nc.soPath + nc.soName, spec) == SUCCESS,
+        ERROR, "LoadAinrCapability failed.");
     nc.supportedOnThisDevice = specs->supportCurrdevice;
     nc.isSupportRealtime = specs->supportRealtimeProc;
     return SUCCESS;
 }
 
-int32_t AudioSuiteCapabilities::loadAissCapability(NodeCapability &nc)
+int32_t AudioSuiteCapabilities::LoadAissCapability(NodeCapability &nc)
 {
-    AUDIO_INFO_LOG("loadAissCapability start.");
+    AUDIO_INFO_LOG("LoadAissCapability start.");
     std::string algoSoPath = nc.soPath + nc.soName;
     void *libHandle = dlopen(algoSoPath.c_str(), RTLD_LAZY | RTLD_GLOBAL);
     CHECK_AND_RETURN_RET_LOG(libHandle != nullptr,
@@ -102,35 +105,35 @@ int32_t AudioSuiteCapabilities::loadAissCapability(NodeCapability &nc)
 
     dlclose(libHandle);
     libHandle = nullptr;
-    AUDIO_INFO_LOG("loadAissCapability end.");
+    AUDIO_INFO_LOG("LoadAissCapability end.");
     return SUCCESS;
 }
 
-int32_t AudioSuiteCapabilities::isNodeTypeSupported(AudioNodeType nodeType, bool* isSupported)
+int32_t AudioSuiteCapabilities::IsNodeTypeSupported(AudioNodeType nodeType, bool* isSupported)
 {
     if (!isSupported) {
-        AUDIO_ERR_LOG("isNodeTypeSupported isSupported is nullptr, nodeType: %{public}d.", nodeType);
+        AUDIO_ERR_LOG("IsNodeTypeSupported isSupported is nullptr, nodeType: %{public}d.", nodeType);
         return ERR_INVALID_PARAM;
     }
     if (nodeType == NODE_TYPE_INPUT || nodeType == NODE_TYPE_OUTPUT || nodeType == NODE_TYPE_AUDIO_MIXER) {
         *isSupported = true;
         return SUCCESS;
     }
-    auto it = audioSuiteCapabilities.find(nodeType);
-    if (it != audioSuiteCapabilities.end()) {
+    auto it = audioSuiteCapabilities_.find(nodeType);
+    if (it != audioSuiteCapabilities_.end()) {
         NodeCapability &nc = it->second;
         if (nc.general == "yes") {
             AUDIO_INFO_LOG("nodeType: %{public}d is general on all device.", nodeType);
             *isSupported = true;
             return SUCCESS;
         } else {
-            if (getNodeCapability(nodeType, nc) == SUCCESS) {
+            if (GetNodeCapability(nodeType, nc) == SUCCESS) {
                 AUDIO_INFO_LOG("nodeType: %{public}d isSupported status is %{public}d on this device.",
                     nodeType, nc.supportedOnThisDevice);
                 *isSupported = nc.supportedOnThisDevice;
                 return SUCCESS;
             } else {
-                AUDIO_ERR_LOG("getNodeCapability failed for node type: %{public}d.", nodeType);
+                AUDIO_ERR_LOG("GetNodeCapability failed for node type: %{public}d.", nodeType);
                 return ERR_INVALID_PARAM;
             }
         }
@@ -142,31 +145,31 @@ int32_t AudioSuiteCapabilities::isNodeTypeSupported(AudioNodeType nodeType, bool
 }
 
 // This function is only provided for effect node without mixerNode.
-int32_t AudioSuiteCapabilities::getNodeCapability(AudioNodeType nodeType, NodeCapability &nodeCapability)
+int32_t AudioSuiteCapabilities::GetNodeCapability(AudioNodeType nodeType, NodeCapability &nodeCapability)
 {
-    auto it = audioSuiteCapabilities.find(nodeType);
+    auto it = audioSuiteCapabilities_.find(nodeType);
     CHECK_AND_RETURN_RET_LOG(
-        it != audioSuiteCapabilities.end(), ERROR, "no such nodeType: %{public}d configured.", nodeType);
+        it != audioSuiteCapabilities_.end(), ERROR, "no such nodeType: %{public}d configured.", nodeType);
     NodeCapability &nc = it->second;
     if (!(nc.isLoaded)) {
         switch (nodeType) {
             case NODE_TYPE_AUDIO_SEPARATION:
-                CHECK_AND_RETURN_RET_LOG(loadAissCapability(nc) == SUCCESS, ERROR, "loadAissCapability failed.");
+                CHECK_AND_RETURN_RET_LOG(LoadAissCapability(nc) == SUCCESS, ERROR, "LoadAissCapability failed.");
                 break;
             case NODE_TYPE_VOICE_BEAUTIFIER:
-                CHECK_AND_RETURN_RET_LOG(loadVbCapability(nc) == SUCCESS, ERROR, "loadVbCapability failed.");
+                CHECK_AND_RETURN_RET_LOG(LoadVbCapability(nc) == SUCCESS, ERROR, "LoadVbCapability failed.");
                 break;
             case NODE_TYPE_EQUALIZER:
-                CHECK_AND_RETURN_RET_LOG(loadEqCapability(nc) == SUCCESS, ERROR, "loadEqCapability failed.");
+                CHECK_AND_RETURN_RET_LOG(LoadEqCapability(nc) == SUCCESS, ERROR, "LoadEqCapability failed.");
                 break;
             case NODE_TYPE_SOUND_FIELD:
-                CHECK_AND_RETURN_RET_LOG(loadSfCapability(nc) == SUCCESS, ERROR, "loadSfCapability failed.");
+                CHECK_AND_RETURN_RET_LOG(LoadSfCapability(nc) == SUCCESS, ERROR, "LoadSfCapability failed.");
                 break;
             case NODE_TYPE_ENVIRONMENT_EFFECT:
-                CHECK_AND_RETURN_RET_LOG(loadEnvCapability(nc) == SUCCESS, ERROR, "loadEnvCapability failed.");
+                CHECK_AND_RETURN_RET_LOG(LoadEnvCapability(nc) == SUCCESS, ERROR, "LoadEnvCapability failed.");
                 break;
             case NODE_TYPE_NOISE_REDUCTION:
-                CHECK_AND_RETURN_RET_LOG(loadAinrCapability(nc) == SUCCESS, ERROR, "loadAinrCapability failed.");
+                CHECK_AND_RETURN_RET_LOG(LoadAinrCapability(nc) == SUCCESS, ERROR, "LoadAinrCapability failed.");
                 break;
             default:
                 AUDIO_ERR_LOG("no such nodeType: %{public}d configured.", nodeType);

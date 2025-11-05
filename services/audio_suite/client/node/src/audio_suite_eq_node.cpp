@@ -30,14 +30,12 @@ static constexpr AudioChannelLayout EQ_ALGO_CHANNEL_LAYOUT = CH_LAYOUT_STEREO;
 const std::string setBandGains = "AudioEqualizerFrequencyBandGains";
 }  // namespace
 
-AudioSuiteEqNode::AudioSuiteEqNode(NodeCapability &nc)
+AudioSuiteEqNode::AudioSuiteEqNode()
     : AudioSuiteProcessNode(NODE_TYPE_EQUALIZER,
           AudioFormat{{EQ_ALGO_CHANNEL_LAYOUT, EQ_ALGO_CHANNEL_COUNT}, EQ_ALGO_SAMPLE_FORMAT, EQ_ALGO_SAMPLE_RATE}),
       outPcmBuffer_(EQ_ALGO_SAMPLE_RATE, EQ_ALGO_CHANNEL_COUNT, EQ_ALGO_CHANNEL_LAYOUT),
       tmpPcmBuffer_(EQ_ALGO_SAMPLE_RATE, EQ_ALGO_CHANNEL_COUNT, EQ_ALGO_CHANNEL_LAYOUT)
-{
-    nodeCapability = nc;
-}
+{}
 
 AudioSuiteEqNode::~AudioSuiteEqNode()
 {

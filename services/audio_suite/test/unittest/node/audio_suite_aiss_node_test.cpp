@@ -43,18 +43,13 @@ class AudioSuiteAissNodeTest : public testing::Test {
 public:
     void SetUp()
     {
-        nc.soName = "libaudio_aiss_intergration.z.so";
-        nc.soPath = "/system/lib64/";
-        impl = std::make_shared<AudioSuiteAissNode>(nc);
+        impl = std::make_shared<AudioSuiteAissNode>();
     };
     void TearDown()
     {
         impl = nullptr;
     };
     std::shared_ptr<AudioSuiteAissNode> impl = nullptr;
-
-private:
-    NodeCapability nc;
 };
 
 namespace {

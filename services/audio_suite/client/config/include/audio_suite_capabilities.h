@@ -41,8 +41,8 @@ public:
         return instance;
     }
 
-    int32_t isNodeTypeSupported(AudioNodeType nodeType, bool* isSupported);
-    int32_t getNodeCapability(AudioNodeType nodeType, NodeCapability &nodeCapability);
+    int32_t IsNodeTypeSupported(AudioNodeType nodeType, bool* isSupported);
+    int32_t GetNodeCapability(AudioNodeType nodeType, NodeCapability &nodeCapability);
 
 private:
 
@@ -50,7 +50,7 @@ private:
     ~AudioSuiteCapabilities() = default;
 
     template <typename T>
-    int32_t AudioSuiteCapabilities::loadCapability(std::string functionName, std::string algoSoPath, T &specs)
+    int32_t AudioSuiteCapabilities::LoadCapability(std::string functionName, std::string algoSoPath, T &specs)
     {
         AUDIO_INFO_LOG("loadCapability start.");
         void *libHandle = dlopen(algoSoPath.c_str(), RTLD_LAZY | RTLD_GLOBAL);
@@ -69,14 +69,14 @@ private:
         return SUCCESS;
     }
 
-    int32_t loadVbCapability(NodeCapability &nc);
-    int32_t loadEqCapability(NodeCapability &nc);
-    int32_t loadAinrCapability(NodeCapability &nc);
-    int32_t loadSfCapability(NodeCapability &nc);
-    int32_t loadEnvCapability(NodeCapability &nc);
-    int32_t loadAissCapability(NodeCapability &nc);
-    std::unordered_map<AudioNodeType, NodeCapability> audioSuiteCapabilities;
-    AudioSuiteCapabilitiesParser audioSuiteCapabilitiesParser;
+    int32_t LoadVbCapability(NodeCapability &nc);
+    int32_t LoadEqCapability(NodeCapability &nc);
+    int32_t LoadAinrCapability(NodeCapability &nc);
+    int32_t LoadSfCapability(NodeCapability &nc);
+    int32_t LoadEnvCapability(NodeCapability &nc);
+    int32_t LoadAissCapability(NodeCapability &nc);
+    std::unordered_map<AudioNodeType, NodeCapability> audioSuiteCapabilities_;
+    AudioSuiteCapabilitiesParser audioSuiteCapabilitiesParser_;
 };
 }
 }

@@ -78,7 +78,7 @@ int32_t AudioSuiteManager::Init()
     std::lock_guard<std::mutex> lock(lock_);
     CHECK_AND_RETURN_RET_LOG(suiteEngine_ == nullptr, ERR_ILLEGAL_STATE, "suite engine aleay inited");
 
-    suiteEngine_ = std::make_shared<AudioSuiteEngine>(*this, audioSuiteCapabilities);
+    suiteEngine_ = std::make_shared<AudioSuiteEngine>(*this);
     CHECK_AND_RETURN_RET_LOG(suiteEngine_ != nullptr,
         ERR_MEMORY_ALLOC_FAILED, "Create suite engine failed, mallocl error.");
 
@@ -571,26 +571,6 @@ int32_t AudioSuiteManager::GetVoiceBeautifierType(uint32_t nodeId,
     }
     voiceBeautifierType = static_cast<VoiceBeautifierType>(parseValue);
     return SUCCESS;
-}
-
-int32_t AudioSuiteManager::isNodeTypeSupported(AudioNodeType nodeType, bool *isSupported)
-{
-    AUDIO_INFO_LOG("isNodeTypeSupported enter.");
-    if (nodeType == NODE_TYPE_AUDIO_MIXER) {
-        AUDIO_INFO_LOG("MixerNode is supported on all device.");
-        *isSupported = true;
-        return SUCCESS;
-    }
-    NodeCapability nodeCapability;
-    if (audioSuiteCapabilities.checkAndGetEffectNodeCapability(nodeType, nodeCapability) != UNCONFIGURED) {
-        AUDIO_INFO_LOG("nodeType: %{public}d support status is %{public}d on this device.",
-            nodeType,
-            nodeCapability.supportedOnThisDevice);
-        *isSupported = nodeCapability.supportedOnThisDevice;
-        return SUCCESS;
-    }
-    AUDIO_ERR_LOG("Wrong effect nodeType: %{public}d.", nodeType);
-    return ERR_INVALID_PARAM;
 }
 
 int32_t AudioSuiteManager::RenderFrame(uint32_t pipelineId,

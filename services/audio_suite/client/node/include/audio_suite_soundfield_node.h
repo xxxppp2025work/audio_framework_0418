@@ -26,7 +26,7 @@ namespace AudioSuite {
 
 class AudioSuiteSoundFieldNode : public AudioSuiteProcessNode {
 public:
-    explicit AudioSuiteSoundFieldNode(NodeCapability &nc);
+    explicit AudioSuiteSoundFieldNode();
     ~AudioSuiteSoundFieldNode();
     bool Reset() override
     {

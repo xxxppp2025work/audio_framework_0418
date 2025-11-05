@@ -29,7 +29,6 @@
 #include "i_audio_suite_engine.h"
 #include "i_audio_suite_pipeline.h"
 #include "audio_suite_msg_channel.h"
-#include "audio_suite_capabilities.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -51,7 +50,7 @@ class AudioSuiteEngine : public IAudioSuiteEngine,
                          public ISendMsgCallback,
                          public std::enable_shared_from_this<AudioSuiteEngine> {
 public:
-    AudioSuiteEngine(AudioSuiteManagerCallback &callback, AudioSuiteCapabilities &capabilities);
+    AudioSuiteEngine(AudioSuiteManagerCallback& callback);
     ~AudioSuiteEngine();
 
     // sync interface
@@ -122,8 +121,6 @@ private:
     HpaeNoLockQueue engineNoLockQueue_;
 
     std::unordered_map<PipelineMsgCode, std::function<void(const std::any &)>> handlers_;
-
-    AudioSuiteCapabilities &audioSuiteCapabilities;
 };
 
 }  // namespace AudioSuite
