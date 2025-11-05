@@ -46,7 +46,7 @@ void AudioSuitePcmBuffer::InitPcmProcess()
     dataByteSize_ = sampleCount_ * AudioSuiteUtil::GetSampleSize(pcmBufferFormat_.sampleFormat);
     pcmDataBuffer_.assign(dataByteSize_, 0);
 
-    AUDIO_DEBUG_LOG("AudioSuitePcmBuffer Init: rate:%{public}u, channelCount:%{public}u, layout:%{public}lu, "
+    AUDIO_DEBUG_LOG("AudioSuitePcmBuffer Init: rate:%{public}u, channelCount:%{public}u, layout:%{public}llu, "
                     "format:%{public}u, duration:%{public}u",
         pcmBufferFormat_.sampleRate,
         pcmBufferFormat_.channelCount,
