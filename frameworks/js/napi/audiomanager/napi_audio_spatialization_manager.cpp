@@ -1242,32 +1242,32 @@ napi_value NapiAudioSpatializationManager::OnAdaptiveSpatialRenderingEnabledChan
 napi_value NapiAudioSpatializationManager::OffAdaptiveSpatialRenderingEnabledChange(
     napi_env env, napi_callback_info info)
 {
-    const size_t requireArgc = ARGS_ONE;
-    size_t argc = PARAM2;
+    const size_t requireArgc = ARGS_ZERO;
+    size_t argc = PARAM1;
 
     napi_value undefinedResult = nullptr;
     napi_get_undefined(env, &undefinedResult);
 
-    napi_value args[requireArgc + 1] = {nullptr, nullptr};
+    napi_value args[requireArgc + 1] = {nullptr};
     napi_value jsThis = nullptr;
     napi_status status = napi_get_cb_info(env, info, &argc, args, &jsThis, nullptr);
-    if (status != napi_ok || argc < requireArgc) {
-        AUDIO_ERR_LOG("Off fail to napi_get_cb_info/Requires min 1 parameters");
+    if (status != napi_ok) {
+        AUDIO_ERR_LOG("Off fail to napi_get_cb_info");
         NapiAudioError::ThrowError(env, NAPI_ERR_INPUT_INVALID,
             "mandatory parameters are left unspecified");
         return undefinedResult;
     }
 
-    napi_valuetype secondArgsType = napi_undefined;
+    napi_valuetype argsType = napi_undefined;
     if (argc > requireArgc &&
-        (napi_typeof(env, args[PARAM1], &secondArgsType) != napi_ok || secondArgsType != napi_function)) {
+        (napi_typeof(env, args[PARAM0], &argsType) != napi_ok || argsType != napi_function)) {
         NapiAudioError::ThrowError(env, NAPI_ERR_INPUT_INVALID,
             "incorrect parameter types: The type of callback must be function");
         return undefinedResult;
     }
 
     if (argc == requireArgc) {
-        args[PARAM1] = nullptr;
+        args[PARAM0] = nullptr;
     }
 
     NapiAudioSpatializationManager *napiAudioSpatializationManager = nullptr;
@@ -1296,16 +1296,16 @@ napi_value NapiAudioSpatializationManager::OffAdaptiveSpatialRenderingEnabledCha
     napi_value args[requireArgc + 1] = {nullptr};
     napi_value jsThis = nullptr;
     napi_status status = napi_get_cb_info(env, info, &argc, args, &jsThis, nullptr);
-    if (status != napi_ok || argc < requireArgc) {
-        AUDIO_ERR_LOG("Off fail to napi_get_cb_info/Requires min 1 parameters");
+    if (status != napi_ok) {
+        AUDIO_ERR_LOG("Off fail to napi_get_cb_info");
         NapiAudioError::ThrowError(env, NAPI_ERR_INPUT_INVALID,
             "mandatory parameters are left unspecified");
         return undefinedResult;
     }
 
-    napi_valuetype secondArgsType = napi_undefined;
+    napi_valuetype argsType = napi_undefined;
     if (argc > requireArgc &&
-        (napi_typeof(env, args[PARAM0], &secondArgsType) != napi_ok || secondArgsType != napi_function)) {
+        (napi_typeof(env, args[PARAM0], &argsType) != napi_ok || argsType != napi_function)) {
         NapiAudioError::ThrowError(env, NAPI_ERR_INPUT_INVALID,
             "incorrect parameter types: The type of callback must be function");
         return undefinedResult;
