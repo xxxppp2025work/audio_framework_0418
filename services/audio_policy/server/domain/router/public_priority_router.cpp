@@ -106,6 +106,11 @@ vector<std::shared_ptr<AudioDeviceDescriptor>> PublicPriorityRouter::GetRingRend
                 break;
         }
     } else if (latestConnDesc->getType() != DEVICE_TYPE_NONE) {
+        if (audioPolicyManager_.IsDPCastingConnect() && latestConnDesc->getType() == DEVICE_TYPE_DP &&
+            streamUsage == STREAM_USAGE_ALARM) {
+            AUDIO_INFO_LOG("Wired cast scenarios, alarm clock's sound on the local device.");
+            return descs;
+        }
         descs.push_back(move(latestConnDesc));
     } else {
         descs.push_back(make_shared<AudioDeviceDescriptor>());
