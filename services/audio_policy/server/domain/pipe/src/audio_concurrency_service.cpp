@@ -17,6 +17,7 @@
 #endif
 
 #include "audio_utils.h"
+#include "audio_stream_enum.h"
 #include "audio_stream_collector.h"
 #include "audio_concurrency_service.h"
 
@@ -25,24 +26,48 @@ namespace AudioStandard {
 namespace {
 static const int64_t DELAY_CONTROL_TIME_NS = 100000000; // 100ms
 }
+
+static const std::map<std::pair<AudioMode, uint32_t>, AudioPipeType> pipeTypeMap_ = {
+    {{AUDIO_MODE_PLAYBACK, AUDIO_OUTPUT_FLAG_FAST | AUDIO_OUTPUT_FLAG_VOIP}, PIPE_TYPE_OUT_VOIP},
+    {{AUDIO_MODE_PLAYBACK, AUDIO_OUTPUT_FLAG_FAST}, PIPE_TYPE_OUT_LOWLATENCY},
+    {{AUDIO_MODE_PLAYBACK, AUDIO_OUTPUT_FLAG_DIRECT | AUDIO_OUTPUT_FLAG_VOIP}, PIPE_TYPE_OUT_VOIP},
+    {{AUDIO_MODE_PLAYBACK, AUDIO_OUTPUT_FLAG_DIRECT}, PIPE_TYPE_OUT_DIRECT_NORMAL},
+    {{AUDIO_MODE_PLAYBACK, AUDIO_OUTPUT_FLAG_MULTICHANNEL}, PIPE_TYPE_OUT_MULTICHANNEL},
+    {{AUDIO_MODE_PLAYBACK, AUDIO_OUTPUT_FLAG_COMPRESS_OFFLOAD}, PIPE_TYPE_OUT_OFFLOAD},
+    {{AUDIO_MODE_PLAYBACK, AUDIO_OUTPUT_FLAG_MODEM_COMMUNICATION}, PIPE_TYPE_OUT_CELLULAR_CALL},
+    {{AUDIO_MODE_RECORD, AUDIO_INPUT_FLAG_FAST | AUDIO_INPUT_FLAG_VOIP}, PIPE_TYPE_IN_VOIP},
+    {{AUDIO_MODE_RECORD, AUDIO_INPUT_FLAG_FAST}, PIPE_TYPE_IN_LOWLATENCY},
+    {{AUDIO_MODE_RECORD, AUDIO_INPUT_FLAG_AI}, PIPE_TYPE_IN_NORMAL_AI}
+};
+
 void AudioConcurrencyService::Init()
 {
     AUDIO_INFO_LOG("AudioConcurrencyService Init");
     std::unique_ptr<AudioConcurrencyParser> parser = std::make_unique<AudioConcurrencyParser>();
     CHECK_AND_RETURN_LOG(parser != nullptr, "Create audioConcurrency parser failed!");
-    CHECK_AND_RETURN_LOG(!parser->LoadConfig(concurrencyCfgMap_), "Load audioConcurrency cfgMap failed!");
+    CHECK_AND_RETURN_LOG(!parser->LoadConfig(concurrencyConfigMap_), "Load audioConcurrency cfgMap failed!");
 }
 
 ConcurrencyAction AudioConcurrencyService::GetConcurrencyAction(
     const AudioPipeType existingPipe, const AudioPipeType commingPipe)
 {
     auto target = std::make_pair(existingPipe, commingPipe);
-    if (concurrencyCfgMap_.find(target) == concurrencyCfgMap_.end()) {
+    if (concurrencyConfigMap_.find(target) == concurrencyConfigMap_.end()) {
         AUDIO_ERR_LOG("Can not find matching action for existingPipe %{public}d and commingPipe %{public}d",
             existingPipe, commingPipe);
         return PLAY_BOTH;
     }
-    return concurrencyCfgMap_[target];
+    return concurrencyConfigMap_.at(target);
+}
+
+AudioPipeType AudioConcurrencyService::GetPipeTypeByAudioFlag(uint32_t flag, AudioMode audioMode)
+{
+    auto it = pipeTypeMap_.find({audioMode, flag});
+    if (it != pipeTypeMap_.end()) {
+        return it->second;
+    }
+
+    return (audioMode == AUDIO_MODE_PLAYBACK) ? PIPE_TYPE_OUT_NORMAL : PIPE_TYPE_IN_NORMAL;
 }
 } // namespace AudioStandard
 } // namespace OHOS
