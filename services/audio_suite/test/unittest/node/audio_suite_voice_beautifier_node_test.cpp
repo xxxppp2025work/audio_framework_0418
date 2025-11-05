@@ -48,7 +48,7 @@ public:
         vb.DeInit();
     }
 
-private:	
+private:
     AudioSuiteVoiceBeautifierNode vb;
 };
 

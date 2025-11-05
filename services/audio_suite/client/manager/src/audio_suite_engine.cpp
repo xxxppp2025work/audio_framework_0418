@@ -31,7 +31,7 @@ namespace AudioSuite {
 
 using namespace OHOS::AudioStandard::HPAE;
 
-AudioSuiteEngine::AudioSuiteEngine(AudioSuiteManagerCallback &callback)
+AudioSuiteEngine::AudioSuiteEngine(AudioSuiteManagerCallback& callback)
     : managerCallback_(callback), engineNoLockQueue_(CURRENT_REQUEST_COUNT)
 {
     RegisterHandler(START_PIPELINE, &AudioSuiteEngine::HandleStartPipeline);

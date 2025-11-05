@@ -2797,6 +2797,14 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_IsNodeTypeSupported001, TestS
     ret =  OH_AudioSuiteEngine_IsNodeTypeSupported(EFFECT_NODE_TYPE_AUDIO_MIXER, &isSupported);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
     EXPECT_EQ(isSupported, true);
+
+    ret =  OH_AudioSuiteEngine_IsNodeTypeSupported(INPUT_NODE_TYPE_DEFAULT, &isSupported);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+    EXPECT_EQ(isSupported, true);
+
+    ret =  OH_AudioSuiteEngine_IsNodeTypeSupported(OUT_NODE_TYPE_DEFAULT, &isSupported);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+    EXPECT_EQ(isSupported, true);
 }
 
 } // namespace AudioStandard
