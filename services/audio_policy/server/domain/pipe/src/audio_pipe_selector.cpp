@@ -665,6 +665,7 @@ void AudioPipeSelector::ProcessModemCommunicationConcurrency(
 void AudioPipeSelector::SetOriginalFlagForcedNormalIfNeed(std::shared_ptr<AudioStreamDescriptor> &streamDesc)
 {
     CHECK_AND_RETURN_LOG(streamDesc != nullptr, "StreamDesc is nullptr");
+    CHECK_AND_RETURN_LOG(!streamDesc->IsDeviceRemote(), "Remote device, no need to set forced normal");
     if ((streamDesc->IsSelectFlagOffload() || streamDesc->IsSelectFlagHd()) && streamDesc->IsRouteNormal()) {
         AUDIO_INFO_LOG("Session %{public}u has been conceded to FORCED_NORMAL", streamDesc->sessionId_);
         streamDesc->SetOriginalFlagForcedNormal();
