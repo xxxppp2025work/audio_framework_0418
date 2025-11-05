@@ -2673,7 +2673,7 @@ void HpaeManager::DeleteAudioport(const std::string &name)
 
 void HpaeManager::HandleBypassSpatializationForStereo(bool bypass)
 {
-    CHECK_AND_RETURN(bypassSpatializationForStereo_ == bypass);
+    CHECK_AND_RETURN(bypassSpatializationForStereo_ != bypass);
     bypassSpatializationForStereo_ = bypass;
     AUDIO_INFO_LOG("HpaeManager::HandleBypassSpatializationForStereo %{public}d", bypass);
     auto request = [bypass]() {
