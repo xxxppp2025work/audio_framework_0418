@@ -27,7 +27,7 @@ static constexpr AudioSamplingRate EQ_ALGO_SAMPLE_RATE = SAMPLE_RATE_48000;
 static constexpr AudioSampleFormat EQ_ALGO_SAMPLE_FORMAT = SAMPLE_S16LE;
 static constexpr AudioChannel EQ_ALGO_CHANNEL_COUNT = STEREO;
 static constexpr AudioChannelLayout EQ_ALGO_CHANNEL_LAYOUT = CH_LAYOUT_STEREO;
-const std::string setBandGains = "AudioEqualizerFrequencyBandGains";
+// const std::string setBandGains = "AudioEqualizerFrequencyBandGains";
 }  // namespace
 
 AudioSuiteEqNode::AudioSuiteEqNode()
@@ -131,7 +131,7 @@ int32_t AudioSuiteEqNode::SetOptions(std::string name, std::string value)
     paraValue_ = value;
 
     int32_t ret = eqAlgoInterfaceImpl_->SetParameter(value, value);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "SetParameter failed");
+    // CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "SetParameter failed");
     AUDIO_INFO_LOG("SetOptions SUCCESS");
     return SUCCESS;
 }
