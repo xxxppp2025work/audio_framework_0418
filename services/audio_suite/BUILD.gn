@@ -88,7 +88,15 @@ audio_ohos_library("audio_suite") {
     "client/utils/src/audio_suite_nr_algo_interface_impl.cpp",
     "client/utils/src/audio_suite_soundfield_algo_interface_impl.cpp",
     "client/utils/src/audio_suite_aiss_algo_interface_impl.cpp",
+<<<<<<< HEAD
     "client/utils/src/audio_suite_voice_beautifier_algo_interface_impl.cpp",
+=======
+    "client/node/src/audio_suite_general_voice_change_node.cpp",
+    "client/utils/src/audio_suite_pure_voice_change_algo_interface_impl.cpp",
+    "client/node/src/audio_suite_pure_voice_change_node.cpp",
+    "client/utils/src/audio_suite_voice_morphing_algo_interface_impl.cpp",
+    "client/node/src/audio_suite_voice_beautifier_node.cpp",
+>>>>>>> f44c09568 (Add VoiceMorphing Node And VoiceMph Node)
   ]
 
   deps = [
