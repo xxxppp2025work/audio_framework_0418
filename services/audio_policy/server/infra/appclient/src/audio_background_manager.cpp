@@ -64,7 +64,7 @@ void AudioBackgroundManager::SubscribeBackgroundTask()
     }
 }
 
-bool AudioBackgroundManager::IsAllowedPlayback(const int32_t &uid, const int32_t &pid)
+bool AudioBackgroundManager::IsAllowedPlayback(const int32_t &uid, const int32_t &pid, bool &isMuted)
 {
     std::lock_guard<std::mutex> lock(appStatesMapMutex_);
     if (!FindKeyInMap(pid)) {
@@ -78,14 +78,14 @@ bool AudioBackgroundManager::IsAllowedPlayback(const int32_t &uid, const int32_t
         "hasBackgroundTask: %{public}d, isFreeze: %{public}d", pid, appState.hasSession, appState.isBack,
         appState.hasBackTask, appState.isFreeze);
     if (appState.isBack && !appState.isSystem) {
-        bool mute = appState.hasBackTask ? false : (appState.isBinder ? true : false);
+        isMuted = appState.hasBackTask ? false : (appState.isBinder ? true : false);
         if (!appState.hasSession) {
             // for media
             HandleSessionStateChange(uid, pid);
             // for others
-            streamCollector_.HandleStartStreamMuteState(uid, pid, mute, true);
+            streamCollector_.HandleStartStreamMuteState(uid, pid, isMuted, true);
         } else {
-            streamCollector_.HandleStartStreamMuteState(uid, pid, mute, false);
+            streamCollector_.HandleStartStreamMuteState(uid, pid, isMuted, false);
         }
     } else {
         streamCollector_.HandleStartStreamMuteState(uid, pid, false, false);
