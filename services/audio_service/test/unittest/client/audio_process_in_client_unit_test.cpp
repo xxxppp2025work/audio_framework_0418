@@ -3029,6 +3029,9 @@ HWTEST(AudioProcessInClientUnitTest, AudioProcessInClientInner_WaitIfBufferEmpty
 
     auto ret = ptrAudioProcessInClientInner->WaitIfBufferEmpty(bufDesc);
     EXPECT_EQ(ret, true);
+
+    auto ret = ptrAudioProcessInClientInner->WaitIfBufferEmpty(bufDesc);
+    EXPECT_EQ(ret, true);
 }
 
 /**
