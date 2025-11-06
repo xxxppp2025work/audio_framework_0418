@@ -31,6 +31,8 @@ const std::string ALGO_PATH_BASE = "/system/lib64/";
 const std::string VM_ALGO_SO_NAME = "libaudio_voice_morph_bgm.z.so";
 constexpr int32_t DEFAULT_FRAME_LEN = 960; // single channel sample point number.
 constexpr int32_t DEFAULT_CHANNEL_COUNT = 2;
+const std::string setVoiceBeautifierMode = "VoiceBeautifierType";
+const std::string setGeneralVoiceChangeMode = "GeneralVoiceChangeType";
 }  // namespace
 
 AudioSuiteVoiceBeautifierAlgoInterfaceImpl::AudioSuiteVoiceBeautifierAlgoInterfaceImpl()
@@ -173,9 +175,17 @@ void AudioSuiteVoiceBeautifierAlgoInterfaceImpl::Release()
 int32_t AudioSuiteVoiceBeautifierAlgoInterfaceImpl::SetParameter(
     const std::string &paramType_, const std::string &paramValue)
 {
-    auto type = OPTIONS_MAP.find(paramValue);
-    if (type != OPTIONS_MAP.end()) {
-        return vmAlgoApi_.setParam(handle_, type->second);
+    AudioVoiceMorphingType type = AUDIO_VOICE_MORPH_CLEAR;
+    if(paramType_ == setVoiceBeautifierMode) {
+        type = voiceBeautifierTypeMap.find(paramValue);
+    } else if(paramType_ == setGeneralVoiceChangeMode) {
+        type = generalVoiceChangeTypeMap.find(paramValue);
+    }
+
+    if (type != voiceBeautifierTypeMap.end() && type != generalVoiceChangeTypeMap.end()) {
+        int32_t ret = vmAlgoApi_.setParam(handle_, type->second);
+        CHECK_AND_RETURN_RET_LOG(ret == AUDIO_VMP_EOK, ERROR, "Algo setParam failed with %{public}d", ret);
+        return SUCCESS;
     } else {
         AUDIO_ERR_LOG("SetOptions UNKNOWN TYPE");
         return ERROR;
