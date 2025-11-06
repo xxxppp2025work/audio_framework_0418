@@ -859,8 +859,8 @@ bool AudioInterruptService::AudioInterruptIsActiveInFocusList(const int32_t zone
         return pair.first.streamId == incomingStreamId && (pair.second == PAUSE);
     };
     if (mutedGameSessionId_.find(incomingStreamId) != mutedGameSessionId_.end()) {
-        auto iter = std::find_if(audioFocusInfoList.begin(), audioFocusInfoList.end(), isPresentPause);
-        if (iter != audioFocusInfoList.end()) {
+        auto itFocus = std::find_if(audioFocusInfoList.begin(), audioFocusInfoList.end(), isPresentPause);
+        if (itFocus != audioFocusInfoList.end()) {
             return true;
         }
     }
