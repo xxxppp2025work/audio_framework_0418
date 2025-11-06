@@ -40,6 +40,7 @@ bool AudioSuiteCapabilitiesParser::ParseInternal(
     std::unordered_map<AudioNodeType, NodeCapability> &audioSuiteCapabilities)
 {
     std::shared_ptr<AudioXmlNode> nodeCapabilityXmlNode = audioSuiteCapabilitiesXmlNode->GetChildrenNode();
+    nodeCapabilityXmlNode->MoveToNext();
     std::shared_ptr<AudioXmlNode> nodeTypeXmlNode = nodeCapabilityXmlNode->GetChildrenNode();
     for (; nodeTypeXmlNode->IsNodeValid(); nodeTypeXmlNode->MoveToNext()) {
         if (!nodeTypeXmlNode->IsElementNode()) {

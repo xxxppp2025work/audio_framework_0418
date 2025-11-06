@@ -76,12 +76,25 @@ int32_t AudioSuiteCapabilities::LoadEnvCapability(NodeCapability &nc)
 
 int32_t AudioSuiteCapabilities::LoadAinrCapability(NodeCapability &nc)
 {
-    AudioAinrSpecPointer specs;
-    CHECK_AND_RETURN_RET_LOG(
-        LoadCapability("AudioAinrGetSpec", nc.soPath + nc.soName, specs) == SUCCESS,
-        ERROR, "LoadAinrCapability failed.");
+    AUDIO_INFO_LOG("loadCapability start.");
+    std::string algoSoPath = nc.soPath + nc.soName;
+    void *libHandle = dlopen(algoSoPath.c_str(), RTLD_LAZY | RTLD_GLOBAL);
+    CHECK_AND_RETURN_RET_LOG(libHandle != nullptr,
+        ERROR, "dlopen algo: %{private}s so fail, error: %{public}s",
+        algoSoPath.c_str(), dlerror());
+    using GetFunc = AudioAinrSpecPointer (*)();
+    GetFunc getSpecsFunc = reinterpret_cast<GetFunc>(dlsym(libHandle, "AudioAinrGetSpec"));
+    CHECK_AND_RETURN_RET_LOG(getSpecsFunc != nullptr,
+        ERROR, "dlsym algo: %{private}s so fail, function name: %{public}s",
+        algoSoPath.c_str(), "AudioAinrGetSpec");
+    AudioAinrSpecPointer specs = getSpecsFunc();
+    CHECK_AND_RETURN_RET_LOG(specs != nullptr,
+        ERROR, "function: %{public}s return a nullptr.", "AudioAinrGetSpec");
     nc.supportedOnThisDevice = specs->supportCurrdevice;
     nc.isSupportRealtime = specs->supportRealtimeProc;
+    dlclose(libHandle);
+    libHandle = nullptr;
+    AUDIO_INFO_LOG("loadCapability end.");
     return SUCCESS;
 }
 
