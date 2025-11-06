@@ -164,7 +164,7 @@ void CoreServiceHandler::OnCheckActiveMusicTime(const std::string &reason)
     iCoreServiceProvider_->OnCheckActiveMusicTime(reason);
 }
 
-int32_t PolicyHandler::CaptureConcurrentCheck(const uint32_t sessionID)
+int32_t CoreServiceHandler::CaptureConcurrentCheck(const uint32_t sessionID)
 {
     CHECK_AND_RETURN_RET_LOG(iCoreServiceProvider_ != nullptr, ERROR, "iCoreServiceProvider_ is nullptr");
     return iCoreServiceProvider_->CaptureConcurrentCheck(sessionID);
