@@ -21,7 +21,7 @@
 #include "audio_errors.h"
 #include "audio_suite_log.h"
 #include "audio_suite_unittest_tools.h"
-#include "audio_suite_voice_beautifier_algo_interface_impl.h"
+#include "audio_suite_voice_morphing_algo_interface_impl.h"
 
 using namespace OHOS;
 using namespace AudioStandard;

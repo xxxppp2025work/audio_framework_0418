@@ -14,13 +14,13 @@
  */
 
 #ifndef LOG_TAG
-#define LOG_TAG "AudioSuiteVoiceBeautifierAlgoInterfaceImpl"
+#define LOG_TAG "AudioSuiteVoiceMorphingAlgoInterfaceImpl"
 #endif
 
 #include <dlfcn.h>
 #include "audio_errors.h"
 #include "audio_suite_log.h"
-#include "audio_suite_voice_beautifier_algo_interface_impl.h"
+#include "audio_suite_voice_morphing_algo_interface_impl.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -31,17 +31,19 @@ const std::string ALGO_PATH_BASE = "/system/lib64/";
 const std::string VM_ALGO_SO_NAME = "libaudio_voice_morph_bgm.z.so";
 constexpr int32_t DEFAULT_FRAME_LEN = 960; // single channel sample point number.
 constexpr int32_t DEFAULT_CHANNEL_COUNT = 2;
+const std::string voiceMorphingMode = "PureVoiceChangeType";
+const std::string generalVoiceChangeMode = "GeneralVoiceChangeType";
 }  // namespace
 
-AudioSuiteVoiceBeautifierAlgoInterfaceImpl::AudioSuiteVoiceBeautifierAlgoInterfaceImpl()
+AudioSuiteVoiceMorphingAlgoInterfaceImpl::AudioSuiteVoiceMorphingAlgoInterfaceImpl()
 {}
 
-AudioSuiteVoiceBeautifierAlgoInterfaceImpl::~AudioSuiteVoiceBeautifierAlgoInterfaceImpl()
+AudioSuiteVoiceMorphingAlgoInterfaceImpl::~AudioSuiteVoiceMorphingAlgoInterfaceImpl()
 {
     Deinit();
 }
 
-int32_t AudioSuiteVoiceBeautifierAlgoInterfaceImpl::LoadAlgorithmFunction(void)
+int32_t AudioSuiteVoiceMorphingAlgoInterfaceImpl::LoadAlgorithmFunction(void)
 {
     vmAlgoApi_.getSize = reinterpret_cast<FunAudioVoiceMorphingGetsize>(dlsym(libHandle_, "AudioVoiceMorphingGetsize"));
     vmAlgoApi_.init = reinterpret_cast<FunAudioVoiceMorphingInit>(dlsym(libHandle_, "AudioVoiceMorphingInit"));
@@ -55,7 +57,7 @@ int32_t AudioSuiteVoiceBeautifierAlgoInterfaceImpl::LoadAlgorithmFunction(void)
     return loadAlgoApiFail ? ERROR : SUCCESS;
 }
 
-int32_t AudioSuiteVoiceBeautifierAlgoInterfaceImpl::ApplyAndWaitReady(void)
+int32_t AudioSuiteVoiceMorphingAlgoInterfaceImpl::ApplyAndWaitReady(void)
 {
     AUDIO_INFO_LOG("start load vm algo so");
 
@@ -76,7 +78,7 @@ int32_t AudioSuiteVoiceBeautifierAlgoInterfaceImpl::ApplyAndWaitReady(void)
     return SUCCESS;
 }
 
-void AudioSuiteVoiceBeautifierAlgoInterfaceImpl::UnApply(void)
+void AudioSuiteVoiceMorphingAlgoInterfaceImpl::UnApply(void)
 {
     AUDIO_INFO_LOG("start unload vm algo so");
 
@@ -89,7 +91,7 @@ void AudioSuiteVoiceBeautifierAlgoInterfaceImpl::UnApply(void)
     AUDIO_INFO_LOG("end unload vm algo so");
 }
 
-int32_t AudioSuiteVoiceBeautifierAlgoInterfaceImpl::Init()
+int32_t AudioSuiteVoiceMorphingAlgoInterfaceImpl::Init()
 {
     AUDIO_INFO_LOG("start init voice Morphing algorithm");
 
@@ -141,7 +143,7 @@ int32_t AudioSuiteVoiceBeautifierAlgoInterfaceImpl::Init()
     return SUCCESS;
 }
 
-int32_t AudioSuiteVoiceBeautifierAlgoInterfaceImpl::Deinit()
+int32_t AudioSuiteVoiceMorphingAlgoInterfaceImpl::Deinit()
 {
     AUDIO_INFO_LOG("start deinit vm algorithm");
     Release();
@@ -150,7 +152,7 @@ int32_t AudioSuiteVoiceBeautifierAlgoInterfaceImpl::Deinit()
     return SUCCESS;
 }
 
-void AudioSuiteVoiceBeautifierAlgoInterfaceImpl::Release()
+void AudioSuiteVoiceMorphingAlgoInterfaceImpl::Release()
 {
     if (inBuf_) {
         delete[] inBuf_;
@@ -170,19 +172,27 @@ void AudioSuiteVoiceBeautifierAlgoInterfaceImpl::Release()
     }
 }
 
-int32_t AudioSuiteVoiceBeautifierAlgoInterfaceImpl::SetParameter(
+int32_t AudioSuiteVoiceMorphingAlgoInterfaceImpl::SetParameter(
     const std::string &paramType_, const std::string &paramValue)
 {
-    auto type = OPTIONS_MAP.find(paramValue);
-    if (type != OPTIONS_MAP.end()) {
-        return vmAlgoApi_.setParam(handle_, type->second);
+    AudioVoiceMorphingType type = AUDIO_VOICE_MORPH_CLEAR;
+    if(paramType_ == setVoiceMorphingMode) {
+        type = voiceMorphingTypeMap.find(paramValue);
+    } else if(paramType_ == setGeneralVoiceChangeMode) {
+        type = generalVoiceChangeTypeMap.find(paramValue);
+    }
+
+    if (type != voiceMorphingTypeMap.end() && type != generalVoiceChangeTypeMap.end()) {
+        int32_t ret = vmAlgoApi_.setParam(handle_, type->second);
+        CHECK_AND_RETURN_RET_LOG(ret == AUDIO_VMP_EOK, ERROR, "Algo setParam failed with %{public}d", ret);
+        return SUCCESS;
     } else {
         AUDIO_ERR_LOG("SetOptions UNKNOWN TYPE");
         return ERROR;
     }
 }
 
-int32_t AudioSuiteVoiceBeautifierAlgoInterfaceImpl::Apply(
+int32_t AudioSuiteVoiceMorphingAlgoInterfaceImpl::Apply(
     std::vector<uint8_t *> &audioInputs, std::vector<uint8_t *> &audioOutputs)
 {
     AUDIO_INFO_LOG("start apply vm algorithm");

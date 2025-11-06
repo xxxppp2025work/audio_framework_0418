@@ -13,8 +13,8 @@
  * limitations under the License.
  */
 
-#ifndef AUDIO_SUITE_VOICE_BEAUTIFIER_ALGO_INTERFACE_IMPL_H
-#define AUDIO_SUITE_VOICE_BEAUTIFIER_ALGO_INTERFACE_IMPL_H
+#ifndef AUDIO_SUITE_VOICE_MORPHING_ALGO_INTERFACE_IMPL_H
+#define AUDIO_SUITE_VOICE_MORPHING_ALGO_INTERFACE_IMPL_H
 
 #include "audio_voicemorphing_api.h"
 #include "audio_suite_algo_interface.h"
@@ -36,19 +36,25 @@ struct VoiceMorphingAlgoApi {
     FunAudioVoiceMorphingApply apply{nullptr};
 };
 
-static const std::string VOICE_BEAUTIFIER_CLEAR =
-    std::to_string(static_cast<int32_t>(AUDIO_SUITE_VOICE_BEAUTIFIER_TYPE_CLEAR));
-static const std::string VOICE_BEAUTIFIER_THEATRE =
-    std::to_string(static_cast<int32_t>(AUDIO_SUITE_VOICE_BEAUTIFIER_TYPE_THEATRE));
-static const std::string VOICE_BEAUTIFIER_CD =
-    std::to_string(static_cast<int32_t>(AUDIO_SUITE_VOICE_BEAUTIFIER_TYPE_CD));
-static const std::string VOICE_BEAUTIFIER_RECORDING_STUDIO =
-    std::to_string(static_cast<int32_t>(AUDIO_SUITE_VOICE_BEAUTIFIER_TYPE_STUDIO));
-static const std::map<std::string, AudioVoiceMorphingType> OPTIONS_MAP = {
-    {VOICE_BEAUTIFIER_CLEAR, AUDIO_VOICE_MORPH_CLEAR},
-    {VOICE_BEAUTIFIER_THEATRE, AUDIO_VOICE_MORPH_THEATRE},
-    {VOICE_BEAUTIFIER_CD, AUDIO_VOICE_MORPH_CD},
-    {VOICE_BEAUTIFIER_RECORDING_STUDIO, AUDIO_VOICE_MORPH_RECORDING_STUDIO}};
+static const std::unordered_map<std::string, AudioVoiceMorphingType> voiceBeautifierTypeMap = {
+    {"1", AUDIO_VOICE_MORPH_CLEAR},
+    {"2", AUDIO_VOICE_MORPH_THEATRE},
+    {"3", AUDIO_VOICE_MORPH_CD},
+    {"4", AUDIO_VOICE_MORPH_RECORDING_STUDIO}
+} ;
+
+static const std::unordered_map<std::string, AudioVoiceMorphingType> generalVoiceChangeTypeMap = {
+    {"1", AUDIO_VOICE_MPH_SEASONED},
+    {"2", AUDIO_VOICE_MPH_CUTE},
+    {"3", AUDIO_VOICE_MPH_FEMALE},
+    {"4", AUDIO_VOICE_MPH_MALE},
+    {"5", AUDIO_VOICE_MPH_MONSTER},
+    {"6", AUDIO_VOICE_MPH_TRILL},
+    {"7", AUDIO_VOICE_MPH_CYBERPUNK},
+    {"8", AUDIO_VOICE_MPH_WAR},
+    {"9", AUDIO_VOICE_MPH_MIX},
+    {"10", AUDIO_VOICE_MPH_SYNTH}
+}
 
 class AudioSuiteVoiceBeautifierAlgoInterfaceImpl : public AudioSuiteAlgoInterface {
 public:
