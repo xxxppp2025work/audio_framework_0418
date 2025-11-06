@@ -40,6 +40,10 @@ enum class AlgoType {
     AUDIO_NODE_TYPE_VOICE_BEAUTIFIER = 7,
 
     AUDIO_NODE_TYPE_ENVIRONMENT_EFFECT = 8,
+
+    AUDIO_NODE_TYPE_VOICE_MORPHING = 9,
+
+    AUDIO_NODE_TYPE_VOICE_MPH = 10,
 };
 
 class AudioSuiteAlgoInterface {

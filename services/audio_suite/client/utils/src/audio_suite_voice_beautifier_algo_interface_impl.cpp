@@ -173,9 +173,11 @@ void AudioSuiteVoiceBeautifierAlgoInterfaceImpl::Release()
 int32_t AudioSuiteVoiceBeautifierAlgoInterfaceImpl::SetParameter(
     const std::string &paramType_, const std::string &paramValue)
 {
-    auto type = OPTIONS_MAP.find(paramValue);
-    if (type != OPTIONS_MAP.end()) {
-        return vmAlgoApi_.setParam(handle_, type->second);
+    auto type = typeMap.find(paramValue);
+    if (type != typeMap.end()) {
+        int32_t ret = vmAlgoApi_.setParam(handle_, type->second);
+        CHECK_AND_RETURN_RET_LOG(ret == AUDIO_VMP_EOK, ERROR, "Algo setParam failed");
+        return SUCCESS;
     } else {
         AUDIO_ERR_LOG("SetOptions UNKNOWN TYPE");
         return ERROR;
