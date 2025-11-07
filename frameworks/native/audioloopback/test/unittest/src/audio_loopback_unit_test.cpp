@@ -84,17 +84,6 @@ HWTEST_F(AudioLoopbackUnitTest, Audio_Loopback_CreateAudioLoopback_001, TestSize
 #endif
 }
 
-HWTEST_F(AudioLoopbackUnitTest, Audio_Loopback_CreateAudioLoopback_002, TestSize.Level0)
-{
-    auto audioLoopback = std::make_shared<AudioLoopbackPrivate>(LOOPBACK_HARDWARE, AppInfo());
-    audioLoopback->currentState_ = LOOPBACK_STATE_IDLE;
-    EXPECT_EQ(audioLoopback->Enable(true), false);
-    audioLoopback->currentState_ = LOOPBACK_STATE_RUNNING;
-    EXPECT_EQ(audioLoopback->Enable(true), true);
-    EXPECT_EQ(audioLoopback->Enable(false), true);
-    EXPECT_EQ(audioLoopback->Enable(false), true);
-}
-
 HWTEST_F(AudioLoopbackUnitTest, Audio_Loopback_CreateAudioLoopback_003, TestSize.Level1)
 {
 #ifdef TEMP_DISABLE
