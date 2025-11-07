@@ -45,6 +45,8 @@ void MicrophoneDescriptor2FuzzTest()
     }
     micDesc->micId_ = g_fuzzUtils.GetData<int32_t>();
     MicrophoneDescriptor microphoneDescriptor(micDesc);
+    delete micDesc;
+    micDesc = nullptr;
 }
 
 void OperatorFuzzTest()
