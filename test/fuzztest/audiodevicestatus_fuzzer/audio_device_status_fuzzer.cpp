@@ -40,6 +40,7 @@
 #include "hpae_policy_manager.h"
 #include "audio_policy_state_monitor.h"
 #include "audio_device_info.h"
+#include "bluetooth_host.h"
 
 namespace OHOS {
 namespace AudioStandard {
