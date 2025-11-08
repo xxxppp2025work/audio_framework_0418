@@ -332,7 +332,7 @@ int32_t AudioCaptureSource::CaptureFrame(char *frame, uint64_t requestBytes, uin
         if (!capFrameloged_.load()) {
             AUDIO_WARNING_LOG("not start, invalid state");
             capFrameloged_.store(true);
-        } 
+        }
         return ERR_ILLEGAL_STATE;
     }
     if (capFrameloged_.load()) {
