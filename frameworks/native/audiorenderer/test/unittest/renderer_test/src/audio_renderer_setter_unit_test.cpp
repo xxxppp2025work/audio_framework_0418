@@ -1872,7 +1872,8 @@ HWTEST(AudioRendererUnitTest, Audio_Renderer_IsAllowedStartBackgroud_001, TestSi
     audioRenderer->appInfo_.appUid = -1;
     audioRenderer->appInfo_.appPid = -1;
     audioRenderer->rendererInfo_.streamUsage = STREAM_USAGE_MOVIE;
-    auto ret = audioRenderer->IsAllowedStartBackgroud();
+    bool silentControl = false;
+    auto ret = audioRenderer->IsAllowedStartBackgroud(audioRenderer->rendererInfo_.streamUsage, silentControl);
     EXPECT_EQ(ret, true);
 }
 
@@ -1891,7 +1892,8 @@ HWTEST(AudioRendererUnitTest, Audio_Renderer_IsAllowedStartBackgroud_002, TestSi
     audioRenderer->appInfo_.appUid = -1;
     audioRenderer->appInfo_.appPid = -1;
     audioRenderer->rendererInfo_.streamUsage = STREAM_USAGE_VOICE_COMMUNICATION;
-    auto ret = audioRenderer->IsAllowedStartBackgroud();
+    bool silentControl = false;
+    auto ret = audioRenderer->IsAllowedStartBackgroud(audioRenderer->rendererInfo_.streamUsage, silentControl);
     EXPECT_EQ(ret, true);
 }
 
