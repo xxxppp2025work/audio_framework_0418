@@ -23,6 +23,7 @@
 #include "iaudio_policy_client.h"
 #include "audio_policy_client_holder.h"
 #include "audio_policy_manager_listener.h"
+#include "audio_bundle_manager.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -825,6 +826,45 @@ void AudioPolicyServerHandler::HandleVolumeKeyEventToRssWhenAccountsChange(
     }
 }
 
+void AudioPolicyServerHandler::SetAudioClientInfoMgrCallback(sptr<IStandardAudioPolicyManagerListener> &callback)
+{
+    AUDIO_INFO_LOG("in");
+    CHECK_AND_RETURN_LOG(callback != nullptr, "callback is nullptr");
+    audioClientInfoMgrCallback_ = callback;
+}
+
+bool AudioPolicyServerHandler::IsForceGetDevByVolumeType(int32_t uid)
+{
+    std::string bundleName = AudioBundleManager::GetBundleNameFromUid(uid);
+    CHECK_AND_RETURN_RET_LOG(audioClientInfoMgrCallback_ != nullptr, false, "callback is nullptr");
+    bool ret = false;
+    audioClientInfoMgrCallback_->OnQueryIsForceGetDevByVolumeType(bundleName, ret);
+    return ret;
+}
+
+bool AudioPolicyServerHandler::IsTargetDeviceForVolumeKeyEvent(int32_t pid, const VolumeEvent &volumeEvent)
+{
+    CHECK_AND_RETURN_RET(volumeEvent.deviceType != DEVICE_TYPE_NONE, true);
+
+    int32_t uid = -1;
+    {
+        std::lock_guard<std::mutex> lock(clientTargetUidMapMutex_);
+        uid = clientTargetUidMap_.count(pid) > 0 ? clientTargetUidMap_[pid] : -1;
+    }
+    int32_t callerUid = pidUidMap_.count(pid) > 0 ? pidUidMap_[pid] : -1;
+    uid = uid == -1 ? callerUid : uid;
+
+    bool isByVolumeType = IsForceGetDevByVolumeType(uid);
+    auto deviceDesc = isByVolumeType ? AudioActiveDevice::GetInstance().GetDeviceForVolume(volumeEvent.volumeType) :
+        AudioActiveDevice::GetInstance().GetDeviceForVolume(uid);
+    CHECK_AND_RETURN_RET_LOG(deviceDesc != nullptr, false, "deviceDesc is nullptr");
+    bool ret = volumeEvent.deviceType == deviceDesc->deviceType_ && volumeEvent.networkId == deviceDesc->networkId_;
+    AUDIO_INFO_LOG("uid: %{public}d, [%{public}d, %{public}s] is target device [%{public}d, %{public}s]: %{public}s",
+        uid, deviceDesc->deviceType_, GetEncryptStr(deviceDesc->networkId_).c_str(), volumeEvent.deviceType,
+        GetEncryptStr(volumeEvent.networkId).c_str(), ret ? "true" : "false");
+    return ret;
+}
+
 void AudioPolicyServerHandler::HandleVolumeKeyEvent(const AppExecFwk::InnerEvent::Pointer &event)
 {
     std::shared_ptr<EventContextObj> eventContextObj = event->GetSharedObject<EventContextObj>();
@@ -845,6 +885,7 @@ void AudioPolicyServerHandler::HandleVolumeKeyEvent(const AppExecFwk::InnerEvent
             AUDIO_DEBUG_LOG("volumeChangeCb: Non system applications do not send system callbacks");
             continue;
         }
+        CHECK_AND_CONTINUE(IsTargetDeviceForVolumeKeyEvent(it->first, eventContextObj->volumeEvent));
         AUDIO_PRERELEASE_LOGI("Trigger volumeChangeCb clientPid : %{public}d, volumeType : %{public}d," \
             " volume : %{public}d, updateUi : %{public}d ", it->first,
             static_cast<int32_t>(eventContextObj->volumeEvent.volumeType), eventContextObj->volumeEvent.volume,
@@ -1804,7 +1845,8 @@ void AudioPolicyServerHandler::ProcessEvent(const AppExecFwk::InnerEvent::Pointe
     }
 }
 
-int32_t AudioPolicyServerHandler::SetClientCallbacksEnable(const CallbackChange &callbackchange, const bool &enable)
+int32_t AudioPolicyServerHandler::SetClientCallbacksEnable(const CallbackChange &callbackchange, const bool &enable,
+    int32_t originUid)
 {
     if (callbackchange <= CALLBACK_UNKNOWN || callbackchange >= CALLBACK_MAX) {
         AUDIO_ERR_LOG("Illegal parameter");
@@ -1814,14 +1856,18 @@ int32_t AudioPolicyServerHandler::SetClientCallbacksEnable(const CallbackChange 
     int32_t clientId = IPCSkeleton::GetCallingPid();
     int32_t uid = IPCSkeleton::GetCallingUid();
     pidUidMap_[clientId] = uid;
+    {
+        std::lock_guard<std::mutex> lock(clientTargetUidMapMutex_);
+        clientTargetUidMap_[clientId] = originUid;
+    }
     if (uid == RSS_UID) {
         pidOfRss_ = clientId;
     }
     lock_guard<mutex> runnerlock(handleMapMutex_);
     clientCallbacksMap_[clientId][callbackchange] = enable;
     string str = (enable ? "true" : "false");
-    AUDIO_INFO_LOG("Set clientId:%{public}d, callbacks:%{public}d, enable:%{public}s",
-        clientId, callbackchange, str.c_str());
+    AUDIO_INFO_LOG("Set clientId:%{public}d, callbacks:%{public}d, enable:%{public}s, originUid:%{public}d",
+        clientId, callbackchange, str.c_str(), originUid);
     return AUDIO_OK;
 }
 

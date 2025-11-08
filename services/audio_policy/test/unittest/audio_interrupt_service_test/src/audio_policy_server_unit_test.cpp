@@ -2870,6 +2870,8 @@ HWTEST(AudioPolicyUnitTest, AudioPolicyServer_133, TestSize.Level1)
     bool isUpdateUi = true;
     server->audioPolicyServerHandler_ = nullptr;
     server->SendVolumeKeyEventCbWithUpdateUiOrNot(AudioStreamType::STREAM_VOICE_CALL_ASSISTANT, isUpdateUi);
+    server->SendVolumeKeyEventCbWithUpdateUiOrNot(AudioStreamType::STREAM_VOICE_CALL_ASSISTANT,
+        isUpdateUi, 1); // 1: zoneId
 
     server->audioPolicyServerHandler_ = std::make_shared<AudioPolicyServerHandler>();
     server->SendVolumeKeyEventCbWithUpdateUiOrNot(AudioStreamType::STREAM_VOICE_CALL_ASSISTANT, isUpdateUi);
