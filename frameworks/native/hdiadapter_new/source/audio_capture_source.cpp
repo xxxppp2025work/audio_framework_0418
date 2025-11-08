@@ -86,6 +86,7 @@ static const std::unordered_map<AudioChannelLayout, AudioChannel> MAP_LAYOUT_TO_
 AudioCaptureSource::AudioCaptureSource(const uint32_t captureId, const std::string &halName)
     : captureId_(captureId), halName_(halName)
 {
+    logTag_ = (halName_ == "") ? "AudioSource" : (halName_ +"Source");
     audioSrcClock_ = std::make_shared<AudioCapturerSourceClock>();
     CapturerClockManager::GetInstance().RegisterAudioSourceClock(captureId, audioSrcClock_);
 }
@@ -93,13 +94,13 @@ AudioCaptureSource::AudioCaptureSource(const uint32_t captureId, const std::stri
 AudioCaptureSource::~AudioCaptureSource()
 {
     isCaptureThreadRunning_ = false;
-    AUDIO_INFO_LOG("[%{public}s] volumeDataCount: %{public}" PRId64, logUtilsTag_.c_str(), volumeDataCount_);
+    AUDIO_INFO_LOG("[%{public}s] volumeDataCount: %{public}" PRId64, logTag_.c_str(), volumeDataCount_);
     CapturerClockManager::GetInstance().DeleteAudioSourceClock(captureId_);
 }
 
 int32_t AudioCaptureSource::Init(const IAudioSourceAttr &attr)
 {
-    AUDIO_INFO_LOG("in");
+    AUDIO_INFO_LOG("%{public}s::Init", logTag_.c_str());
     std::lock_guard<std::mutex> lock(statusMutex_);
     if (attr.sourceType == SOURCE_TYPE_MIC_REF || attr.sourceType == SOURCE_TYPE_EC) {
         InitEcOrMicRefAttr(attr);
@@ -139,7 +140,7 @@ void AudioCaptureSource::DeInit(void)
     AudioXCollie audioXCollie("AudioCaptureSource::DeInit", TIMEOUT_SECONDS_5,
          nullptr, nullptr, AUDIO_XCOLLIE_FLAG_LOG);
 
-    AUDIO_INFO_LOG("halName: %{public}s, sourceType: %{public}d", halName_.c_str(), attr_.sourceType);
+    AUDIO_INFO_LOG("%{public}s::DeInit, sourceType: %{public}d", logTag_.c_str(), attr_.sourceType);
     sourceInited_ = false;
     started_.store(false);
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
@@ -195,7 +196,7 @@ void AudioCaptureSource::InitRunningLock(void)
 int32_t AudioCaptureSource::Start(void)
 {
     std::lock_guard<std::mutex> lock(statusMutex_);
-    AUDIO_INFO_LOG("halName: %{public}s, sourceType: %{public}d", halName_.c_str(), attr_.sourceType);
+    AUDIO_INFO_LOG("%{public}s::Start, sourceType: %{public}d", logTag_.c_str(), attr_.sourceType);
     Trace trace("AudioCaptureSource::Start");
     if (audioSrcClock_ != nullptr) {
         audioSrcClock_->Reset();
@@ -213,7 +214,6 @@ int32_t AudioCaptureSource::Start(void)
         std::to_string(attr_.sampleRate) + "_" + std::to_string(attr_.channel) + "_" +
         std::to_string(attr_.format) + ".pcm";
     DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_SERVER_PARA, dumpFileName_, &dumpFile_);
-    logUtilsTag_ = "AudioSource";
 
     if (started_.load()) {
         return SUCCESS;
@@ -254,7 +254,7 @@ int32_t AudioCaptureSource::Stop(void)
 int32_t AudioCaptureSource::Resume(void)
 {
     std::lock_guard<std::mutex> lock(statusMutex_);
-    AUDIO_INFO_LOG("halName: %{public}s", halName_.c_str());
+    AUDIO_INFO_LOG("%{public}s::Resume", logTag_.c_str());
     Trace trace("AudioCaptureSource::Resume");
     CHECK_AND_RETURN_RET_LOG(audioCapture_ != nullptr, ERR_INVALID_HANDLE, "capture is nullptr");
 
@@ -270,7 +270,7 @@ int32_t AudioCaptureSource::Resume(void)
 int32_t AudioCaptureSource::Pause(void)
 {
     std::lock_guard<std::mutex> lock(statusMutex_);
-    AUDIO_INFO_LOG("halName: %{public}s, sourceType: %{public}d", halName_.c_str(), attr_.sourceType);
+    AUDIO_INFO_LOG("%{public}s::Pause, sourceType: %{public}d", logTag_.c_str(), attr_.sourceType);
     Trace trace("AudioCaptureSource::Pause");
     CHECK_AND_RETURN_RET_LOG(audioCapture_ != nullptr, ERR_INVALID_HANDLE, "capture is nullptr");
     CHECK_AND_RETURN_RET_LOG(started_.load(), ERR_OPERATION_FAILED, "not start, invalid state");
@@ -284,7 +284,7 @@ int32_t AudioCaptureSource::Pause(void)
 int32_t AudioCaptureSource::Flush(void)
 {
     std::lock_guard<std::mutex> lock(statusMutex_);
-    AUDIO_INFO_LOG("halName: %{public}s, sourceType: %{public}d", halName_.c_str(), attr_.sourceType);
+    AUDIO_INFO_LOG("%{public}s::Flush, sourceType: %{public}d", logTag_.c_str(), attr_.sourceType);
     Trace trace("AudioCaptureSource::Flush");
     CHECK_AND_RETURN_RET_LOG(audioCapture_ != nullptr, ERR_INVALID_HANDLE, "capture is nullptr");
     CHECK_AND_RETURN_RET_LOG(started_.load(), ERR_OPERATION_FAILED, "not start, invalid state");
@@ -297,7 +297,7 @@ int32_t AudioCaptureSource::Flush(void)
 int32_t AudioCaptureSource::Reset(void)
 {
     std::lock_guard<std::mutex> lock(statusMutex_);
-    AUDIO_INFO_LOG("halName: %{public}s, sourceType: %{public}d", halName_.c_str(), attr_.sourceType);
+    AUDIO_INFO_LOG("%{public}s::Reset sourceType: %{public}d", logTag_.c_str(), attr_.sourceType);
     Trace trace("AudioCaptureSource::Reset");
     CHECK_AND_RETURN_RET_LOG(audioCapture_ != nullptr, ERR_INVALID_HANDLE, "capture is nullptr");
     CHECK_AND_RETURN_RET_LOG(started_.load(), ERR_OPERATION_FAILED, "not start, invalid state");
@@ -326,8 +326,14 @@ int32_t AudioCaptureSource::CaptureFrame(char *frame, uint64_t requestBytes, uin
 {
     CHECK_AND_RETURN_RET_LOG(audioCapture_ != nullptr, ERR_INVALID_HANDLE, "capture is nullptr");
     if (!started_.load()) {
-        AUDIO_WARNING_LOG("not start, invalid state");
+        if (!capFrameloged_.load()) {
+            AUDIO_WARNING_LOG("not start, invalid state");
+            capFrameloged_.store(true);
+        } 
         return ERR_ILLEGAL_STATE;
+    }
+    if (capFrameloged_.load()) {
+        capFrameloged_.store(false);
     }
 
     Trace trace("AudioCaptureSource::CaptureFrame");
@@ -357,7 +363,7 @@ int32_t AudioCaptureSource::CaptureFrame(char *frame, uint64_t requestBytes, uin
     }
     CheckLatencySignal(reinterpret_cast<uint8_t *>(frame), replyBytes);
 
-    HdiDfxUtils::PrintVolumeInfo(frame, replyBytes, attr_, logUtilsTag_, volumeDataCount_);
+    HdiDfxUtils::PrintVolumeInfo(frame, replyBytes, attr_, logTag_, volumeDataCount_);
     HdiDfxUtils::DumpData(frame, replyBytes, dumpFile_, dumpFileName_);
     CheckUpdateState(frame, requestBytes);
     stamp = (ClockTime::GetCurNano() - stamp) / AUDIO_US_PER_SECOND;
@@ -418,7 +424,7 @@ int32_t AudioCaptureSource::CaptureFrameWithEc(FrameDesc *fdesc, uint64_t &reply
             AUDIO_ERR_LOG("copy desc fail");
         } else {
             replyBytes = (attr_.sourceType == SOURCE_TYPE_EC) ? 0 : fdesc->frameLen;
-            HdiDfxUtils::PrintVolumeInfo(fdesc->frame, replyBytes, attr_, logUtilsTag_, volumeDataCount_);
+            HdiDfxUtils::PrintVolumeInfo(fdesc->frame, replyBytes, attr_, logTag_, volumeDataCount_);
             HdiDfxUtils::DumpData(fdesc->frame, replyBytes, dumpFile_, dumpFileName_);
         }
     }
@@ -1233,7 +1239,8 @@ void AudioCaptureSource::CaptureThreadLoop(void)
 
     uint32_t captureDataLen = FRAME_TIME_LEN_MS * attr_.sampleRate / SECOND_TO_MILLISECOND *
         static_cast<uint32_t>(GetByteSizeByFormat(attr_.format)) * attr_.channel;
-    AUDIO_INFO_LOG("start, sourceType: %{public}d, captureDataLen: %{public}u", attr_.sourceType, captureDataLen);
+    AUDIO_INFO_LOG("%{public}s::CapThread start, sourceType: %{public}d, captureDataLen: %{public}u",
+        logTag_.c_str(), attr_.sourceType, captureDataLen);
     std::vector<uint8_t> buffer;
     buffer.resize(captureDataLen);
     ScheduleThreadInServer(getpid(), gettid());
@@ -1255,7 +1262,7 @@ void AudioCaptureSource::CaptureThreadLoop(void)
         ringBufferHandler_->WriteDataToRingBuffer(buffer.data(), buffer.size());
     }
     UnscheduleThreadInServer(getpid(), gettid());
-    AUDIO_INFO_LOG("exit, sourceType: %{public}d", attr_.sourceType);
+    AUDIO_INFO_LOG("%{public}s::CapThread exit, sourceType: %{public}d", logTag_.c_str(), attr_.sourceType);
 }
 
 int32_t AudioCaptureSource::UpdateActiveDeviceWithoutLock(DeviceType inputDevice)
@@ -1293,7 +1300,7 @@ int32_t AudioCaptureSource::SetAccessoryDeviceState(bool state)
 
 int32_t AudioCaptureSource::DoStop(void)
 {
-    AUDIO_INFO_LOG("halName: %{public}s, sourcetype: %{public}d", halName_.c_str(), attr_.sourceType);
+    AUDIO_INFO_LOG("%{public}s::DoStop, sourcetype: %{public}d", logTag_.c_str(), attr_.sourceType);
     Trace trace("AudioCaptureSource::DoStop");
 
     if (IsNonblockingSource(adapterNameCase_)) {
