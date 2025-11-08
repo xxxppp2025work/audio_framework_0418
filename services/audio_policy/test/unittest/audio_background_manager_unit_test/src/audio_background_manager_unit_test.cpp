@@ -80,7 +80,9 @@ HWTEST(AudioBackgroundManagerUnitTest, AudioBackgroundManager_003, TestSize.Leve
     audioBackgroundManagerTest_->appStatesMap_.clear();
     audioBackgroundManagerTest_->InsertIntoAppStatesMap(pid, uid, appState);
 
-    bool ret = audioBackgroundManagerTest_->IsAllowedPlayback(0, pid);
+    StreamUsage streamUsage = StreamUsage::STREAM_USAGE_MUSIC;
+    bool silentControl = false;
+    bool ret = audioBackgroundManagerTest_->IsAllowedPlayback(0, pid, streamUsage, silentControl);
     EXPECT_EQ(ret, true);
 }
 
@@ -102,7 +104,9 @@ HWTEST(AudioBackgroundManagerUnitTest, AudioBackgroundManager_004, TestSize.Leve
     audioBackgroundManagerTest_->appStatesMap_.clear();
     audioBackgroundManagerTest_->InsertIntoAppStatesMap(pid, uid, appState);
 
-    bool ret = audioBackgroundManagerTest_->IsAllowedPlayback(1, 1);
+    StreamUsage streamUsage = StreamUsage::STREAM_USAGE_MUSIC;
+    bool silentControl = false;
+    bool ret = audioBackgroundManagerTest_->IsAllowedPlayback(1, 1, streamUsage, silentControl);
     EXPECT_EQ(ret, true);
 }
 
@@ -125,7 +129,9 @@ HWTEST(AudioBackgroundManagerUnitTest, AudioBackgroundManager_005, TestSize.Leve
     audioBackgroundManagerTest_->appStatesMap_.clear();
     audioBackgroundManagerTest_->InsertIntoAppStatesMap(pid, uid, appState);
 
-    bool ret = audioBackgroundManagerTest_->IsAllowedPlayback(1, 1);
+    StreamUsage streamUsage = StreamUsage::STREAM_USAGE_MUSIC;
+    bool silentControl = false;
+    bool ret = audioBackgroundManagerTest_->IsAllowedPlayback(1, 1, streamUsage, silentControl);
     EXPECT_EQ(ret, true);
 }
 
@@ -150,7 +156,9 @@ HWTEST(AudioBackgroundManagerUnitTest, AudioBackgroundManager_006, TestSize.Leve
     audioBackgroundManagerTest_->appStatesMap_.clear();
     audioBackgroundManagerTest_->InsertIntoAppStatesMap(pid, uid, appState);
 
-    bool ret = audioBackgroundManagerTest_->IsAllowedPlayback(1, pid);
+    StreamUsage streamUsage = StreamUsage::STREAM_USAGE_MUSIC;
+    bool silentControl = false;
+    bool ret = audioBackgroundManagerTest_->IsAllowedPlayback(1, pid, streamUsage, silentControl);
     EXPECT_EQ(ret, true);
 }
 
@@ -176,7 +184,9 @@ HWTEST(AudioBackgroundManagerUnitTest, AudioBackgroundManager_007, TestSize.Leve
     audioBackgroundManagerTest_->appStatesMap_.clear();
     audioBackgroundManagerTest_->InsertIntoAppStatesMap(pid, uid, appState);
 
-    bool ret = audioBackgroundManagerTest_->IsAllowedPlayback(1, pid);
+    StreamUsage streamUsage = StreamUsage::STREAM_USAGE_MUSIC;
+    bool silentControl = false;
+    bool ret = audioBackgroundManagerTest_->IsAllowedPlayback(1, pid, streamUsage, silentControl);
     EXPECT_EQ(ret, true);
 }
 
@@ -202,7 +212,9 @@ HWTEST(AudioBackgroundManagerUnitTest, AudioBackgroundManager_008, TestSize.Leve
     audioBackgroundManagerTest_->appStatesMap_.clear();
     audioBackgroundManagerTest_->InsertIntoAppStatesMap(pid, uid, appState);
 
-    bool ret = audioBackgroundManagerTest_->IsAllowedPlayback(1, pid);
+    StreamUsage streamUsage = StreamUsage::STREAM_USAGE_MUSIC;
+    bool silentControl = false;
+    bool ret = audioBackgroundManagerTest_->IsAllowedPlayback(1, pid, streamUsage, silentControl);
     EXPECT_EQ(ret, true);
 }
 
@@ -228,7 +240,9 @@ HWTEST(AudioBackgroundManagerUnitTest, AudioBackgroundManager_009, TestSize.Leve
     audioBackgroundManagerTest_->appStatesMap_.clear();
     audioBackgroundManagerTest_->InsertIntoAppStatesMap(pid, uid, appState);
 
-    bool ret = audioBackgroundManagerTest_->IsAllowedPlayback(1, pid);
+    StreamUsage streamUsage = StreamUsage::STREAM_USAGE_MUSIC;
+    bool silentControl = false;
+    bool ret = audioBackgroundManagerTest_->IsAllowedPlayback(1, pid, streamUsage, silentControl);
     EXPECT_EQ(ret, true);
 }
 
@@ -254,7 +268,9 @@ HWTEST(AudioBackgroundManagerUnitTest, AudioBackgroundManager_010, TestSize.Leve
     audioBackgroundManagerTest_->appStatesMap_.clear();
     audioBackgroundManagerTest_->InsertIntoAppStatesMap(pid, uid, appState);
 
-    bool ret = audioBackgroundManagerTest_->IsAllowedPlayback(1, pid);
+    StreamUsage streamUsage = StreamUsage::STREAM_USAGE_MUSIC;
+    bool silentControl = false;
+    bool ret = audioBackgroundManagerTest_->IsAllowedPlayback(1, pid, streamUsage, silentControl);
     EXPECT_EQ(ret, true);
 }
 
@@ -699,7 +715,8 @@ HWTEST(AudioBackgroundManagerUnitTest, AudioBackgroundManager_027, TestSize.Leve
     audioBackgroundManagerTest_->InsertIntoAppStatesMap(pid, uid, appState);
     EXPECT_EQ(audioBackgroundManagerTest_->appStatesMap_.empty(), false);
     
-    audioBackgroundManagerTest_->HandleSessionStateChange(uid, pid);
+    bool silentControl = false;
+    audioBackgroundManagerTest_->HandleSessionStateChange(uid, pid, silentControl);
     EXPECT_EQ(audioBackgroundManagerTest_->appStatesMap_.empty(), false);
     EXPECT_EQ(audioBackgroundManagerTest_->appStatesMap_[pid].hasSession, true);
 }
@@ -726,7 +743,8 @@ HWTEST(AudioBackgroundManagerUnitTest, AudioBackgroundManager_028, TestSize.Leve
     EXPECT_EQ(audioBackgroundManagerTest_->appStatesMap_.empty(), false);
     VolumeUtils::SetPCVolumeEnable(true);
 
-    audioBackgroundManagerTest_->HandleSessionStateChange(uid, pid);
+    bool silentControl = false;
+    audioBackgroundManagerTest_->HandleSessionStateChange(uid, pid, silentControl);
     EXPECT_EQ(audioBackgroundManagerTest_->appStatesMap_.empty(), false);
     EXPECT_EQ(audioBackgroundManagerTest_->appStatesMap_[pid].isBack, true);
 }
@@ -753,7 +771,8 @@ HWTEST(AudioBackgroundManagerUnitTest, AudioBackgroundManager_029, TestSize.Leve
     EXPECT_EQ(audioBackgroundManagerTest_->appStatesMap_.empty(), false);
     VolumeUtils::SetPCVolumeEnable(false);
 
-    audioBackgroundManagerTest_->HandleSessionStateChange(uid, pid);
+    bool silentControl = false;
+    audioBackgroundManagerTest_->HandleSessionStateChange(uid, pid, silentControl);
     EXPECT_EQ(audioBackgroundManagerTest_->appStatesMap_.empty(), false);
     EXPECT_EQ(audioBackgroundManagerTest_->appStatesMap_[pid].hasSession, false);
 }
