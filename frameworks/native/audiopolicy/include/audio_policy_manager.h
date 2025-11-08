@@ -309,7 +309,7 @@ public:
 
     int32_t UnsetVolumeKeyEventCallback(const std::shared_ptr<VolumeKeyEventCallback> &callback);
 
-    int32_t SetSystemVolumeChangeCallback(const int32_t clientPid,
+    int32_t SetSystemVolumeChangeCallback(const int32_t clientPid, const int32_t originUid,
         const std::shared_ptr<SystemVolumeChangeCallback> &callback);
 
     int32_t UnsetSystemVolumeChangeCallback(const std::shared_ptr<SystemVolumeChangeCallback> &callback);
@@ -730,7 +730,8 @@ private:
     ~AudioPolicyManager() {}
 
     int32_t RegisterPolicyCallbackClientFunc(const sptr<IAudioPolicy> &gsp);
-    int32_t SetClientCallbacksEnable(const CallbackChange &callbackchange, const bool &enable, bool block = true);
+    int32_t SetClientCallbacksEnable(const CallbackChange &callbackchange, const bool &enable, bool block = true,
+        int32_t originUid = -1);
     int32_t SetCallbackStreamInfo(const CallbackChange &callbackChange);
     int32_t SetCallbackRendererInfo(const AudioRendererInfo &rendererInfo, const int32_t uid = -1);
     int32_t SetCallbackCapturerInfo(const AudioCapturerInfo &capturerInfo);
