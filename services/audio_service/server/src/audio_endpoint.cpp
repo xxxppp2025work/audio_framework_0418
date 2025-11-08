@@ -1766,7 +1766,7 @@ void AudioEndpointInner::UpdateVirtualDeviceHandleInfo()
     // Calculate the new time in nanoseconds based on the updated frame position
     timeInNano_ += increasedFrame * AUDIO_NS_PER_SECOND / dstStreamInfo_.samplingRate;
 
-    Trace infoTrace("AudioEndpoint::UpdateVirtualDeviceHandleInfo posInFrame: " + std::to_string(posInFrame_) + 
+    Trace infoTrace("AudioEndpoint::UpdateVirtualDeviceHandleInfo posInFrame: " + std::to_string(posInFrame_) +
         " incFrame: " + std::to_string(increasedFrame) + " timeInNano:  " + std::to_string(timeInNano_));
 }
 
