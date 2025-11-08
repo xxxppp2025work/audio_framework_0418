@@ -72,7 +72,8 @@ void AudioBackgroundManagerHandleSessionStateChangeFuzzTest()
     if (isClear) {
         audioBackgroundManagerTest.appStatesMap_.clear();
     }
-    audioBackgroundManagerTest.HandleSessionStateChange(uid, pid);
+    bool silentControl = false;
+    audioBackgroundManagerTest.HandleSessionStateChange(uid, pid, silentControl);
 }
 
 void AudioBackgroundManagerNotifyFreezeStateChangeFuzzTest()
