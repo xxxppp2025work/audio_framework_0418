@@ -265,6 +265,7 @@ void AudioPolicyManagerFourFuzzTest()
     int32_t zoneId = GetData<int32_t>();
     int32_t clientPid = GetData<int32_t>();
     int32_t uid = GetData<int32_t>();
+    int32_t originUid = GetData<int32_t>();
     std::shared_ptr<VolumeKeyEventCallback> volumeKeyEventCallback;
     std::shared_ptr<VolumeKeyEventCallback> volumeDegreeEventCallback;
     API_VERSION api_v = GetData<API_VERSION>();
@@ -289,7 +290,7 @@ void AudioPolicyManagerFourFuzzTest()
     AudioPolicyManager::GetInstance().GetSessionInfoInFocus(audioInterrupt, zoneId);
     AudioPolicyManager::GetInstance().SetVolumeKeyEventCallback(clientPid, volumeKeyEventCallback, api_v);
     AudioPolicyManager::GetInstance().UnsetVolumeKeyEventCallback(volumeKeyEventCallback);
-    AudioPolicyManager::GetInstance().SetSystemVolumeChangeCallback(clientPid, systemVolumeChangeCallback);
+    AudioPolicyManager::GetInstance().SetSystemVolumeChangeCallback(clientPid, originUid, systemVolumeChangeCallback);
     AudioPolicyManager::GetInstance().UnsetSystemVolumeChangeCallback(systemVolumeChangeCallback);
     AudioPolicyManager::GetInstance().RegisterAudioRendererEventListener(audioRendererStateChangeCallback);
     AudioPolicyManager::GetInstance().UnregisterAudioRendererEventListener(audioRendererStateChangeCallbacks);
