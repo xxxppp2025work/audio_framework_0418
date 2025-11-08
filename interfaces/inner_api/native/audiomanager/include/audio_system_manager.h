@@ -760,7 +760,7 @@ public:
      * @since 20
      */
     int32_t RegisterSystemVolumeChangeCallback(const int32_t clientPid,
-        const std::shared_ptr<SystemVolumeChangeCallback> &callback);
+        const std::shared_ptr<SystemVolumeChangeCallback> &callback, const int32_t originUid = -1);
 
     /**
      * @brief Unregisters the systemVolumeChange callback listener

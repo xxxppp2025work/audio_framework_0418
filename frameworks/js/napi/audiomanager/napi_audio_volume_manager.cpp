@@ -1230,7 +1230,8 @@ napi_value NapiAudioVolumeManager::RegisterCallback(napi_env env, napi_value jsT
         undefinedResult = RegisterActiveVolumeTypeChangeCallback(env, args, cbName, napiVolumeManager);
     } else if (!cbName.compare(AUDIO_STREAM_VOLUME_CHANGE_CALLBACK_NAME)) {
         undefinedResult = RegisterStreamVolumeChangeCallback(env, args, cbName, napiVolumeManager);
-    } else if (!cbName.compare(AUDIO_SYSTEM_VOLUME_CHANGE_CALLBACK_NAME)) {
+    } else if (!cbName.compare(AUDIO_SYSTEM_VOLUME_CHANGE_CALLBACK_NAME) ||
+        !cbName.compare(AUDIO_SYSTEM_VOLUME_CHANGE_CALLBACK_FOR_UID_NAME)) {
         undefinedResult = RegisterSystemVolumeChangeCallback(env, args, cbName, napiVolumeManager);
     } else if (!cbName.compare(VOLUME_DEGREE_CHANGE_EVENT_CALLBACK_NAME)) {
         undefinedResult = RegisterVolumeDegreeChangeCallback(env, args, cbName, napiVolumeManager);
@@ -1410,8 +1411,18 @@ napi_value NapiAudioVolumeManager::RegisterSystemVolumeChangeCallback(napi_env e
     if (napiAudioVolumeManager->systemVolumeChangeCallbackNapi_ == nullptr) {
         napiAudioVolumeManager->systemVolumeChangeCallbackNapi_ = std::make_shared<
             NapiAudioSystemVolumeChangeCallback>(env);
+        int32_t originUid = -1;
+        if (!cbName.compare(AUDIO_SYSTEM_VOLUME_CHANGE_CALLBACK_FOR_UID_NAME)) {
+            napi_valuetype valueType = napi_undefined;
+            napi_typeof(env, args[PARAM1], &valueType);
+            CHECK_AND_RETURN_RET_LOG(valueType == napi_number, NapiAudioError::ThrowErrorAndReturn(env,
+                NAPI_ERR_INVALID_PARAM, "incorrect parameter types: The type of audioVolumeType must be number"),
+                "invalid valueType");
+            NapiParamUtils::GetValueInt32(env, originUid, args[PARAM1]);
+        }
         int32_t ret = napiAudioVolumeManager->audioSystemMngr_->RegisterSystemVolumeChangeCallback(
-            napiAudioVolumeManager->cachedClientId_, napiAudioVolumeManager->systemVolumeChangeCallbackNapi_);
+            napiAudioVolumeManager->cachedClientId_, napiAudioVolumeManager->systemVolumeChangeCallbackNapi_,
+            originUid);
         if (ret != SUCCESS) {
             if (ret == ERROR_INVALID_PARAM) {
                 NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_INVALID_PARAM,
@@ -1425,7 +1436,11 @@ napi_value NapiAudioVolumeManager::RegisterSystemVolumeChangeCallback(napi_env e
     std::shared_ptr<NapiAudioSystemVolumeChangeCallback> cb =
         std::static_pointer_cast<NapiAudioSystemVolumeChangeCallback>(
             napiAudioVolumeManager->systemVolumeChangeCallbackNapi_);
-    cb->SaveCallbackReference(cbName, args[PARAM1]);
+    if (!cbName.compare(AUDIO_SYSTEM_VOLUME_CHANGE_CALLBACK_FOR_UID_NAME)) {
+        cb->SaveCallbackReference(cbName, args[PARAM2]);
+    } else {
+        cb->SaveCallbackReference(cbName, args[PARAM1]);
+    }
     if (!cb->GetVolumeTsfnFlag()) {
         cb->CreateSystemVolumeChangeTsfn(env);
     }
