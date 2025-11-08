@@ -1061,8 +1061,8 @@ int32_t AudioCaptureSource::CreateCapture(void)
     audioCapture_ = static_cast<struct IAudioCapture *>(capture);
     CHECK_AND_RETURN_RET(IsCaptureInvalid(), ERR_NOT_STARTED);
 
-    AUDIO_INFO_LOG("create capture success, hdiCaptureId: %{public}u, desc: %{public}s", hdiCaptureId_,
-        deviceDesc.desc);
+    AUDIO_INFO_LOG("%{public}s::CreateCapture, hdiCaptureId: %{public}u, desc: %{public}s",
+        logTag_.c_str(), hdiCaptureId_, deviceDesc.desc);
     return SUCCESS;
 }
 
@@ -1086,7 +1086,7 @@ int32_t AudioCaptureSource::InitCapture(void)
         AUDIO_INFO_LOG("capture already inited");
         return SUCCESS;
     }
-    AUDIO_INFO_LOG("In, openMicL %{public}u, halName: %{public}s", openMic_, halName_.c_str());
+    AUDIO_INFO_LOG("%{public}s::InitCapture, openMicL %{public}u", logTag_.c_str(), openMic_);
     int32_t ret = CreateCapture();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_NOT_STARTED, "create capture fail");
     if (openMic_) {
