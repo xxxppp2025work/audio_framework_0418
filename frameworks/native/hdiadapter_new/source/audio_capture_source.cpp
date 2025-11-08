@@ -86,7 +86,10 @@ static const std::unordered_map<AudioChannelLayout, AudioChannel> MAP_LAYOUT_TO_
 AudioCaptureSource::AudioCaptureSource(const uint32_t captureId, const std::string &halName)
     : captureId_(captureId), halName_(halName)
 {
-    logTag_ = (halName_ == "") ? "AudioSource" : (halName_ +"Source");
+    logTag_ = (halName_ == ""|| halName_ == "primary") ? "AudioSource" : (halName_ +"Source");
+    if (halName_ == "usb") {
+        logTag_ = halName_ + "["+std::to_string(captureId_)+"]Source";
+    }
     audioSrcClock_ = std::make_shared<AudioCapturerSourceClock>();
     CapturerClockManager::GetInstance().RegisterAudioSourceClock(captureId, audioSrcClock_);
 }
@@ -333,6 +336,7 @@ int32_t AudioCaptureSource::CaptureFrame(char *frame, uint64_t requestBytes, uin
         return ERR_ILLEGAL_STATE;
     }
     if (capFrameloged_.load()) {
+        AUDIO_INFO_LOG("update capFrameloged:false");
         capFrameloged_.store(false);
     }
 
