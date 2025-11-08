@@ -161,7 +161,7 @@ private:
     // for dfx log
     int32_t logMode_ = 0;
     std::string logTag_ = "AudioSource";
-    std::atomic<bool> capFrameloged = false;
+    std::atomic<bool> capFrameloged_ = false;
     mutable int64_t volumeDataCount_ = 0;
     // for ec and mic_ref
     std::unique_ptr<std::thread> captureThread_ = nullptr;
