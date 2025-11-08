@@ -127,7 +127,7 @@ interface IAudioPolicy {
     void GetSupportedTones([in] String countryCode, [out] List<int> tones); // [macrodef FEATURE_DTMF_TONE]
     void GetPreferredOutputDeviceDescriptors([in] AudioRendererInfo rendererInfo, [in] boolean forceNoBTPermission, [out] List<sharedptr<AudioDeviceDescriptor>> retDevList);
     void GetPreferredInputDeviceDescriptors([in] AudioCapturerInfo captureInfo, [out] List<sharedptr<AudioDeviceDescriptor>> retDevList);
-    void SetClientCallbacksEnable([in] int callbackchange, [in] boolean enable);
+    void SetClientCallbacksEnable([in] int callbackchange, [in] boolean enable, [in] int originUid);
     void GetAudioFocusInfoList([out] List<OrderedMap<AudioInterrupt, int>> focusInfoList, [in] int zoneId); /*  zoneID default value: 0 -- local device */
     void SetSystemSoundUri([in] String key, [in] String uri);
     void GetSystemSoundUri([in] String key, [out] String retUri);

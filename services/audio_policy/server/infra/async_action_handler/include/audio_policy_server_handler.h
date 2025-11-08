@@ -205,7 +205,7 @@ public:
     bool SendHeadTrackingEnabledChangeEvent(const bool &enabled);
     bool SendHeadTrackingEnabledChangeForAnyDeviceEvent(
         const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool &enabled);
-    int32_t SetClientCallbacksEnable(const CallbackChange &callbackchange, const bool &enable);
+    int32_t SetClientCallbacksEnable(const CallbackChange &callbackchange, const bool &enable, int32_t originUid = -1);
     int32_t SetCallbackRendererInfo(const AudioRendererInfo &rendererInfo, const int32_t uid = -1);
     int32_t SetCallbackCapturerInfo(const AudioCapturerInfo &capturerInfo);
     bool SendAudioSceneChangeEvent(const AudioScene &audioScene);
@@ -218,6 +218,7 @@ public:
     bool SendAudioSessionDeviceChange(const AudioStreamDeviceChangeReason changeReason, int32_t callerPid = -1);
     bool SendAudioSessionInputDeviceChange(const AudioStreamDeviceChangeReason changeReason, int32_t callerPid = -1);
     void SendCollaborationEnabledChangeForCurrentDeviceEvent(const bool &enabled);
+    void SetAudioClientInfoMgrCallback(sptr<IStandardAudioPolicyManagerListener> &callback);
 
 protected:
     void ProcessEvent(const AppExecFwk::InnerEvent::Pointer &event) override;
@@ -280,11 +281,15 @@ private:
     std::vector<AudioRendererFilter> GetCallbackRendererInfoList(int32_t clientPid);
     std::vector<AudioCapturerInfo> GetCallbackCapturerInfoList(int32_t clientPid);
 
+    bool IsForceGetDevByVolumeType(int32_t uid);
+    bool IsTargetDeviceForVolumeKeyEvent(int32_t pid, const VolumeEvent &volumeEvent);
+
     std::mutex runnerMutex_;
     std::mutex handleMapMutex_;
     std::mutex clientCbRendererInfoMapMutex_;
     std::mutex clientCbCapturerInfoMapMutex_;
     std::mutex clientCbStreamUsageMapMutex_;
+    std::mutex clientTargetUidMapMutex_;
     std::weak_ptr<IAudioInterruptEventDispatcher> interruptEventDispatcher_;
     std::weak_ptr<IAudioZoneEventDispatcher> audioZoneEventDispatcher_;
 
@@ -296,11 +301,14 @@ private:
         std::shared_ptr<AudioPolicyManagerListenerCallback>> availableDeviceChangeCbsMap_;
     std::unordered_map<int32_t, sptr<IStandardAudioRoutingManagerListener>> distributedRoutingRoleChangeCbsMap_;
     std::unordered_map<int32_t,  std::unordered_map<CallbackChange, bool>> clientCallbacksMap_;
+    std::unordered_map<int32_t, int32_t> clientTargetUidMap_;
     int32_t pidOfRss_ = -1;
     std::unordered_map<int32_t, std::vector<AudioRendererFilter>> clientCbRendererInfoMap_;
     std::unordered_map<int32_t, std::vector<AudioCapturerInfo>> clientCbCapturerInfoMap_;
     std::unordered_map<int32_t, std::set<StreamUsage>> clientCbStreamUsageMap_;
     std::unordered_map<int32_t, int32_t> pidUidMap_;
+
+    sptr<IStandardAudioPolicyManagerListener> audioClientInfoMgrCallback_ = nullptr;
 };
 } // namespace AudioStandard
 } // namespace OHOS
