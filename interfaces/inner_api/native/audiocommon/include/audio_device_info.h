@@ -450,6 +450,7 @@ enum class AudioStreamDeviceChangeReason {
     OVERRODE = 3,
     AUDIO_SESSION_ACTIVATE = 4,
     STREAM_PRIORITY_CHANGED = 5,
+    SET_AUDIO_SCENE = 1001,
 };
 
 class AudioStreamDeviceChangeReasonExt : public Parcelable {
