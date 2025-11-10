@@ -420,9 +420,9 @@ bool AudioPipeSelector::ProcessConcurrency(std::shared_ptr<AudioStreamDescriptor
     std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamsToMove)
 {
     AudioConcurrencyService &serviceInstance = AudioConcurrencyService::GetInstance();
-    AudioPipeType existingPipe = serviceInstance.GetPipeTypeByAudioFlag(existingStream->routeFlag_,
+    AudioPipeType existingPipe = serviceInstance.GetPipeTypeByRouteFlag(existingStream->routeFlag_,
         existingStream->audioMode_);
-    AudioPipeType commingPipe = serviceInstance.GetPipeTypeByAudioFlag(incomingStream->routeFlag_,
+    AudioPipeType commingPipe = serviceInstance.GetPipeTypeByRouteFlag(incomingStream->routeFlag_,
         incomingStream->audioMode_);
     ConcurrencyAction action = serviceInstance.GetConcurrencyAction(existingPipe, commingPipe);
     action = IsSameAdapter(existingStream, incomingStream) ? action : PLAY_BOTH;
