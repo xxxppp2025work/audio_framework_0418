@@ -65,6 +65,7 @@ int32_t AudioRenderSink::Init(const IAudioSinkAttr &attr)
 {
     std::lock_guard<std::mutex> lock(sinkMutex_);
     attr_ = attr;
+
     adapterNameCase_ = attr_.adapterName;
     AUDIO_INFO_LOG("adapterNameCase_: %{public}s", adapterNameCase_.c_str());
     openSpeaker_ = attr_.openMicSpeaker;
