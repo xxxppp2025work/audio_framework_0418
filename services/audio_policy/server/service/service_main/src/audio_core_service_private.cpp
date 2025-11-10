@@ -2304,16 +2304,14 @@ int32_t AudioCoreService::SetDefaultOutputDevice(const DeviceType deviceType, co
     return ret;
 }
 
-int32_t AudioCoreService::HandleFetchOutputWhenNoRunningStream(const AudioStreamDeviceChangeReasonExt reason,
-    std::string caller)
+int32_t AudioCoreService::HandleFetchOutputWhenNoRunningStream(const AudioStreamDeviceChangeReasonExt reason)
 {
     vector<std::shared_ptr<AudioDeviceDescriptor>> descs =
         audioRouterCenter_.FetchOutputDevices(STREAM_USAGE_MEDIA, -1, "HandleFetchOutputWhenNoRunningStream");
     CHECK_AND_RETURN_RET_LOG(!descs.empty(), ERROR, "descs is empty");
     AudioDeviceDescriptor tmpOutputDeviceDesc = audioActiveDevice_.GetCurrentOutputDevice();
     if (descs.front()->deviceType_ != DEVICE_TYPE_NONE &&
-        (audioSceneManager_.GetAudioScene(true) != AUDIO_SCENE_DEFAULT ||
-        std::strcmp(caller.c_str(), "SetAudioScene") == 0)) {
+        (audioSceneManager_.GetAudioScene(true) != AUDIO_SCENE_DEFAULT || reason.IsSetAudioScene())) {
         audioActiveDevice_.UpdateActiveDeviceRoute(descs.front()->deviceType_, DeviceFlag::OUTPUT_DEVICES_FLAG,
             descs.front()->deviceName_, descs.front()->networkId_);
     }
