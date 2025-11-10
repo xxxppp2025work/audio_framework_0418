@@ -1441,7 +1441,7 @@ bool AudioEndpointInner::IsNearlinkAbsVolSupportStream(DeviceType deviceType, Au
 void AudioEndpointInner::GetAllReadyProcessDataSub(size_t i,
     std::vector<AudioStreamData> &audioDataList, uint64_t curRead, std::function<void()> &moveClientIndex)
 {
-    auto processServer = processList[i];
+    auto processServer = processList_[i];
     CHECK_AND_RETURN_LOG(processServer, "processServer is nullptr!");
     VolumeResult volResult = CalculateVolume(i);
     AudioStreamData streamData;
