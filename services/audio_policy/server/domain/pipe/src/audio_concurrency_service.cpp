@@ -62,7 +62,7 @@ ConcurrencyAction AudioConcurrencyService::GetConcurrencyAction(
     return concurrencyConfigMap_.at(target);
 }
 
-AudioPipeType AudioConcurrencyService::GetPipeTypeByAudioFlag(uint32_t flag, AudioMode audioMode)
+AudioPipeType AudioConcurrencyService::GetPipeTypeByRouteFlag(uint32_t flag, AudioMode audioMode)
 {
     auto it = pipeTypeMap_.find({audioMode, flag});
     if (it != pipeTypeMap_.end()) {
