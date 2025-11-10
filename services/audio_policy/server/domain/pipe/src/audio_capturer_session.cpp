@@ -310,9 +310,11 @@ bool AudioCapturerSession::FindRemainingNormalSession(uint32_t sessionId, bool f
     CHECK_AND_RETURN_RET(!findRunningSessionRet, true);
 
     SessionInfo targetSession;
+    AudioFlag reloadAudioFlag = sessionWithNormalSourceType_[sessionId].audioFlag;
     targetSession.sourceType = SOURCE_TYPE_INVALID;
     for (auto it : sessionWithNormalSourceType_) {
         CHECK_AND_CONTINUE(it.first != sessionId);
+        CHECK_AND_CONTINUE(it.second.audioFlag == reloadAudioFlag);
         hasRemainSession = true;
         SourceType higherSourceType = it.second.sourceType;
         CHECK_AND_CONTINUE(IsHigherPrioritySourceType(higherSourceType, targetSession.sourceType));
@@ -374,6 +376,7 @@ int32_t AudioCapturerSession::ReloadCaptureSession(uint32_t sessionId, SessionOp
     }
 
     SessionInfo targetSession = sessionWithNormalSourceType_[sessionId];
+
     bool findRunningSessionRet = FindRunningNormalSession(targetSessionId, runningSessionInfo);
     CHECK_AND_RETURN_RET_LOG(!(runningSessionInfo.capturerInfo_.sourceType == SOURCE_TYPE_MIC &&
         IsVirtualAudioRecognitionSession(sessionId)), ERROR, "skipping reload: va recognition stream detected");
@@ -432,6 +435,21 @@ bool AudioCapturerSession::IsVirtualAudioRecognitionSession(uint32_t sessionId)
     return isVARecognitionSession;
 }
 
+AudioFlag AudioCapturerSession::GetAudioFlagBySourceType(SourceType source)
+{
+    auto sourceStrategyMapget = AudioSourceStrategyData::GetInstance().GetSourceStrategyMap();
+    CHECK_AND_RETURN_RET(sourceStrategyMapget != nullptr, AUDIO_INPUT_FLAG_NORMAL);
+    auto smapIt = sourceStrategyMapget->find(sourceType);
+    CHECK_AND_RETURN_RET_LOG(smapIt != sourceStrategyMapget->end(), AUDIO_INPUT_FLAG_NORMAL,
+        "not find sourceType:%{public}d", sourceType);
+    AudioFlag audioFlag = AUDIO_INPUT_FLAG_NORMAL;
+    CHECK_AND_RETURN_RET_LOG(smapIt->second.audioFlag != AUDIO_FLAG_NONE, AUDIO_INPUT_FLAG_NORMAL,
+            "invalid audioFlag:%{public}d", smapIt->second.audioFlag);
+    }
+    audioFlag = smapIt->second.audioFlag;
+    return audioFlag;
+}
+
 int32_t AudioCapturerSession::OnCapturerSessionAdded(uint64_t sessionID, SessionInfo sessionInfo,
     AudioStreamInfo streamInfo)
 {
@@ -439,7 +457,7 @@ int32_t AudioCapturerSession::OnCapturerSessionAdded(uint64_t sessionID, Session
     AUDIO_INFO_LOG("sessionID: %{public}" PRIu64 " source: %{public}d", sessionID, sessionInfo.sourceType);
     CHECK_AND_RETURN_RET_LOG(isPolicyConfigParsered_ && audioVolumeManager_.GetLoadFlag(), ERROR,
         "policyConfig not loaded");
-
+    sessionInfo.audioFlag = GetAudioFlagBySourceType(sessionInfo.sourceType);
     if (sessionIdisRemovedSet_.count(sessionID) > 0) {
         sessionIdisRemovedSet_.erase(sessionID);
         AUDIO_INFO_LOG("sessionID: %{public}" PRIu64 " had already been removed earlier", sessionID);
@@ -487,7 +505,7 @@ void AudioCapturerSession::OnCapturerSessionRemoved(uint64_t sessionID)
         sessionWithSpecialSourceType_.erase(sessionID);
         return;
     }
-
+    AudioFlag removeSessionFlag = sessionWithNormalSourceType_[sessionId].audioFlag;
     if (sessionWithNormalSourceType_.count(sessionID) > 0) {
         if (sessionWithNormalSourceType_[sessionID].sourceType == SOURCE_TYPE_VOICE_COMMUNICATION) {
             audioEcManager_.ResetAudioEcInfo();
@@ -497,7 +515,9 @@ void AudioCapturerSession::OnCapturerSessionRemoved(uint64_t sessionID)
             return;
         }
         // close source when all capturer sessions removed
-        audioEcManager_.CloseNormalSource();
+        if (sessionWithNormalSourceType_.empty() && removeSessionFlag == AUDIO_INPUT_FLAG_NORMAL) {
+            audioEcManager_.CloseNormalSource();
+        }
         return;
     }
 

@@ -117,6 +117,7 @@ private:
     bool IsStreamValid(const std::shared_ptr<AudioStreamDescriptor> &stream);
     bool CompareIndependentxmlPriority(const std::shared_ptr<AudioPipeInfo> &pipe,
         uint32_t sessionId, AudioStreamDescriptor &runningSessionInfo, bool &hasSession);
+    AudioFlag GetAudioFlagBySourceType(SourceType source);
     bool IsRemainingSourceIndependent();
     bool hearingAidReloadFlag_ = false;
 private:
