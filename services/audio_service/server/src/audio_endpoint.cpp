@@ -480,7 +480,7 @@ bool AudioEndpointInner::ConfigInputPoint(const AudioDeviceDescriptor &deviceInf
     UpdateEndpointStatus(UNLINKED);
     isInited_.store(true);
     endpointWorkThread_ = std::thread([this] { this->RecordEndpointWorkLoopFuc(); });
-    pthread_setname_np(endpointWorkThread_.native_handle(), "OS_AudioRec``EpLoop");
+    pthread_setname_np(endpointWorkThread_.native_handle(), "OS_AudioRecEpLoop");
 
     updatePosTimeThread_ = std::thread([this] { this->AsyncGetPosTime(); });
     pthread_setname_np(updatePosTimeThread_.native_handle(), "OS_AudioEpUpdate");
