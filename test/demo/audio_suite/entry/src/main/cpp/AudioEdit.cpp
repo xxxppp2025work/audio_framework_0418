@@ -29,6 +29,7 @@
 #include "common/CompareFile.h"
 #include "common/SoundField.h"
 #include "common/Env.h"
+#include "multiPipelineEdit/MultiPipelineEdit.h"
 
 const int GLOBAL_RESMGR = 0xFF00;
 const char *TAG = "[AudioEditTestApp_AudioEdit_cpp]";
@@ -2134,7 +2135,26 @@ EXTERN_C_START static napi_value Init(napi_env env, napi_value exports)
         {"resetEnvEffect", nullptr, resetEnvEffect, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"compareTwoFilesBinary", nullptr, compareTwoFilesBinary, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"deleteNode", nullptr, DeleteNode, nullptr, nullptr, nullptr, napi_default, nullptr},
-        {"getOptions", nullptr, getOptions, nullptr, nullptr, nullptr, napi_default, nullptr}};
+        {"getOptions", nullptr, getOptions, nullptr, nullptr, nullptr, napi_default, nullptr}
+        // 多管线编辑接口
+        {"audioEditNodeInitMultiPipeline", nullptr, AudioEditNodeInitMultiPipeline, nullptr, nullptr, nullptr,
+         napi_default, nullptr},
+        {"multiAudioInAndOutInit", nullptr, multiAudioInAndOutInit, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"multiPipelineEnvPrepare", nullptr, multiPipelineEnvPrepare, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"multiSetFormat", nullptr, multiSetFormat, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"multiSetEqualizerMode", nullptr, multiSetEqualizerMode, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"multiSetEqualizerFrequencyBandGains", nullptr, multiSetEqualizerFrequencyBandGains, nullptr, nullptr, nullptr,
+         napi_default, nullptr},
+        {"multiStartFieldEffect", nullptr, multiStartFieldEffect, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"multiStartEnvEffect", nullptr, multiStartEnvEffect, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"multiAddAudioSeparation", nullptr, multiAddAudioSeparation, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"multiAddNoiseReduction", nullptr, multiAddNoiseReduction, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"multiStartVBEffect", nullptr, multiStartVBEffect, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"multiSaveFileBuffer", nullptr, multiSaveFileBuffer, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"multiGetSecondOutputAudio", nullptr, multiGetSecondOutputAudio, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"multiDeleteSong", nullptr, multiDeleteSong, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"destroyMultiPipeline", nullptr, destroyMultiPipeline, nullptr, nullptr, nullptr, napi_default, nullptr}
+    };
     napi_define_properties(env, exports, sizeof(desc) / sizeof(desc[0]), desc);
     return exports;
 }
