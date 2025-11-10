@@ -2095,7 +2095,8 @@ HWTEST_F(AudioCoreServicePrivateTest, HandleFetchOutputWhenNoRunningStream_002, 
 {
     auto audioCoreService = std::make_shared<AudioCoreService>();
     ASSERT_NE(audioCoreService, nullptr);
-    auto ret = audioCoreService->HandleFetchOutputWhenNoRunningStream(AudioStreamDeviceChangeReason::UNKNOWN);
+    auto ret = audioCoreService->HandleFetchOutputWhenNoRunningStream(
+        AudioStreamDeviceChangeReason::ExtEnum::SET_AUDIO_SCENE);
     EXPECT_EQ(ret, SUCCESS);
 }
 
