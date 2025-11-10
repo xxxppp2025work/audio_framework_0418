@@ -30,7 +30,7 @@ enum ConcurrencyAction {
     PLAY_BOTH,
     CONCEDE_INCOMING,
     CONCEDE_EXISTING,
-    CONCEDE_BOTH
+    CONCEDE_BOTH,
 };
 
 class AudioConcurrencyParser {
