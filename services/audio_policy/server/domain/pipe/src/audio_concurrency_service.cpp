@@ -68,7 +68,7 @@ AudioPipeType AudioConcurrencyService::GetPipeTypeByRouteFlag(uint32_t flag, Aud
     if (it != pipeTypeMap_.end()) {
         return it->second;
     }
-
+    AUDIO_ERR_LOG("Can not find matching pipeType for routeFlag %{public}u and audioMode %{public}d", flag, audioMode);
     return (audioMode == AUDIO_MODE_PLAYBACK) ? PIPE_TYPE_OUT_NORMAL : PIPE_TYPE_IN_NORMAL;
 }
 } // namespace AudioStandard
