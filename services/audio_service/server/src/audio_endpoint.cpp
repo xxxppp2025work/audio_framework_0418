@@ -480,7 +480,7 @@ bool AudioEndpointInner::ConfigInputPoint(const AudioDeviceDescriptor &deviceInf
     UpdateEndpointStatus(UNLINKED);
     isInited_.store(true);
     endpointWorkThread_ = std::thread([this] { this->RecordEndpointWorkLoopFuc(); });
-    pthread_setname_np(endpointWorkThread_.native_handle(), "OS_AudioRecEpLoop");
+    pthread_setname_np(endpointWorkThread_.native_handle(), "OS_AudioEpLoop");
 
     updatePosTimeThread_ = std::thread([this] { this->AsyncGetPosTime(); });
     pthread_setname_np(updatePosTimeThread_.native_handle(), "OS_AudioEpUpdate");
@@ -533,7 +533,7 @@ void AudioEndpointInner::StartThread(const IAudioSinkAttr &attr)
     UpdateEndpointStatus(UNLINKED);
     isInited_.store(true);
     endpointWorkThread_ = std::thread([this] { this->EndpointWorkLoopFuc(); });
-    pthread_setname_np(endpointWorkThread_.native_handle(), "OS_AudioPlayEpLoop");
+    pthread_setname_np(endpointWorkThread_.native_handle(), "OS_AudioEpLoop");
 
     updatePosTimeThread_ = std::thread([this] { this->AsyncGetPosTime(); });
     pthread_setname_np(updatePosTimeThread_.native_handle(), "OS_AudioEpUpdate");
