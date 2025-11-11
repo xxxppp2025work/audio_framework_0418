@@ -74,7 +74,6 @@ public:
     MOCK_METHOD(bool, GetSilentState, (), (override));
     MOCK_METHOD(void, SetSilentState, (bool state), (override));
 
-    MOCK_METHOD(void, AddMuteWriteFrameCnt, (int64_t muteFrameCnt), (override));
     MOCK_METHOD(void, AddMuteFrameSize, (int64_t muteFrameCnt), (override));
     MOCK_METHOD(void, AddNormalFrameSize, (), (override));
     MOCK_METHOD(void, AddNoDataFrameSize, (), (override));
