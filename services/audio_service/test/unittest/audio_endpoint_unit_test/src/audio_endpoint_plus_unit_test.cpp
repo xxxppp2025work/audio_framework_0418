@@ -86,6 +86,7 @@ public:
     MOCK_METHOD(bool, PrepareRingBuffer, (uint64_t curRead, RingBufferWrapper& ringBuffer), (override));
     MOCK_METHOD(void, PrepareStreamDataBuffer,
         (ize_t spanSizeInByte, RingBufferWrapper &ringBuffer, AudioStreamData &streamData), (override));
+    MOCK_METHOD(void, DfxOperationAndCalcMuteFrame, (BufferDesc &bufferDesc), (override));
 };
 
 void AudioEndpointPlusUnitTest::SetUpTestCase(void)
