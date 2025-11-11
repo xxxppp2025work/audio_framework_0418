@@ -1688,7 +1688,7 @@ struct SessionInfo {
     SourceType sourceType;
     uint32_t rate;
     uint32_t channels;
-    AudioFlag audioFlag = AUDIO_INPUT_FLAG_NORMAL;
+    uint32_t sessionFlag = 0X1000;
 };
 
 enum CastType {

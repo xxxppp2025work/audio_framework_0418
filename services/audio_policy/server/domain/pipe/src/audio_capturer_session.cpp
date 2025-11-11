@@ -22,6 +22,7 @@
 #include "parameter.h"
 #include "parameters.h"
 #include "audio_policy_log.h"
+#include "audio_stream_enum.h"
 
 #include "audio_policy_utils.h"
 #include "audio_core_service.h"
@@ -310,11 +311,11 @@ bool AudioCapturerSession::FindRemainingNormalSession(uint32_t sessionId, bool f
     CHECK_AND_RETURN_RET(!findRunningSessionRet, true);
 
     SessionInfo targetSession;
-    AudioFlag reloadAudioFlag = sessionWithNormalSourceType_[sessionId].audioFlag;
+    uint32_t reloadSessionFlag = sessionWithNormalSourceType_[sessionId].sessionFlag;
     targetSession.sourceType = SOURCE_TYPE_INVALID;
     for (auto it : sessionWithNormalSourceType_) {
         CHECK_AND_CONTINUE(it.first != sessionId);
-        CHECK_AND_CONTINUE(it.second.audioFlag == reloadAudioFlag);
+        CHECK_AND_CONTINUE(it.second.sessionFlag == reloadSessionFlag);
         hasRemainSession = true;
         SourceType higherSourceType = it.second.sourceType;
         CHECK_AND_CONTINUE(IsHigherPrioritySourceType(higherSourceType, targetSession.sourceType));
@@ -362,7 +363,7 @@ int32_t AudioCapturerSession::ReloadCaptureSessionSoftLink()
 
 int32_t AudioCapturerSession::ReloadCaptureSession(uint32_t sessionId, SessionOperation operation)
 {
-    AUDIO_INFO_LOG("prepare reload session: %{public}u with operation: %{public}d", sessionId, operation);
+    AUDIO_INFO_LOG("prepare reload sessionId: %{public}u with operation: %{public}d", sessionId, operation);
     std::lock_guard<std::mutex> lock(onCapturerSessionChangedMutex_);
     CHECK_AND_RETURN_RET_LOG(!hearingAidReloadFlag_, SUCCESS, "no need to reload session for hearingAid");
     uint32_t targetSessionId = sessionId;
@@ -435,18 +436,16 @@ bool AudioCapturerSession::IsVirtualAudioRecognitionSession(uint32_t sessionId)
     return isVARecognitionSession;
 }
 
-AudioFlag AudioCapturerSession::GetAudioFlagBySourceType(SourceType source)
+uint32_t AudioCapturerSession::GetAudioFlagBySourceType(SourceType SourceType)
 {
     auto sourceStrategyMapget = AudioSourceStrategyData::GetInstance().GetSourceStrategyMap();
     CHECK_AND_RETURN_RET(sourceStrategyMapget != nullptr, AUDIO_INPUT_FLAG_NORMAL);
     auto smapIt = sourceStrategyMapget->find(sourceType);
     CHECK_AND_RETURN_RET_LOG(smapIt != sourceStrategyMapget->end(), AUDIO_INPUT_FLAG_NORMAL,
         "not find sourceType:%{public}d", sourceType);
-    AudioFlag audioFlag = AUDIO_INPUT_FLAG_NORMAL;
     CHECK_AND_RETURN_RET_LOG(smapIt->second.audioFlag != AUDIO_FLAG_NONE, AUDIO_INPUT_FLAG_NORMAL,
-            "invalid audioFlag:%{public}d", smapIt->second.audioFlag);
-    }
-    audioFlag = smapIt->second.audioFlag;
+            "invalid audioFlag:%{public}u", smapIt->second.audioFlag);
+    uint32_t audioFlag = smapIt->second.audioFlag;
     return audioFlag;
 }
 
@@ -454,10 +453,12 @@ int32_t AudioCapturerSession::OnCapturerSessionAdded(uint64_t sessionID, Session
     AudioStreamInfo streamInfo)
 {
     std::lock_guard<std::mutex> lock(onCapturerSessionChangedMutex_);
-    AUDIO_INFO_LOG("sessionID: %{public}" PRIu64 " source: %{public}d", sessionID, sessionInfo.sourceType);
+    sessionInfo.sessionFlag = GetAudioFlagBySourceType(sessionInfo.sourceType);
+    AUDIO_INFO_LOG("sessionID: %{public}" PRIu64 " source: %{public}d sessionFlag:%{public}u",
+        sessionID, sessionInfo.sourceType, sessionFlag);
     CHECK_AND_RETURN_RET_LOG(isPolicyConfigParsered_ && audioVolumeManager_.GetLoadFlag(), ERROR,
         "policyConfig not loaded");
-    sessionInfo.audioFlag = GetAudioFlagBySourceType(sessionInfo.sourceType);
+
     if (sessionIdisRemovedSet_.count(sessionID) > 0) {
         sessionIdisRemovedSet_.erase(sessionID);
         AUDIO_INFO_LOG("sessionID: %{public}" PRIu64 " had already been removed earlier", sessionID);
@@ -497,7 +498,8 @@ bool AudioCapturerSession::IsRemainingSourceIndependent()
 void AudioCapturerSession::OnCapturerSessionRemoved(uint64_t sessionID)
 {
     std::lock_guard<std::mutex> lock(onCapturerSessionChangedMutex_);
-    AUDIO_INFO_LOG("sessionid:%{public}" PRIu64, sessionID);
+    uint32_t removedSessionFlag = sessionWithNormalSourceType_[sessionID].sessionFlag;
+    AUDIO_INFO_LOG("sessionFlag:%{public}u sessionId:%{public}" PRIu64, removedSessionFlag, sessionID);
     if (sessionWithSpecialSourceType_.count(sessionID) > 0) {
         if (sessionWithSpecialSourceType_[sessionID].sourceType == SOURCE_TYPE_REMOTE_CAST) {
             HandleRemoteCastDevice(false);
@@ -505,7 +507,7 @@ void AudioCapturerSession::OnCapturerSessionRemoved(uint64_t sessionID)
         sessionWithSpecialSourceType_.erase(sessionID);
         return;
     }
-    AudioFlag removeSessionFlag = sessionWithNormalSourceType_[sessionId].audioFlag;
+
     if (sessionWithNormalSourceType_.count(sessionID) > 0) {
         if (sessionWithNormalSourceType_[sessionID].sourceType == SOURCE_TYPE_VOICE_COMMUNICATION) {
             audioEcManager_.ResetAudioEcInfo();
@@ -515,7 +517,7 @@ void AudioCapturerSession::OnCapturerSessionRemoved(uint64_t sessionID)
             return;
         }
         // close source when all capturer sessions removed
-        if (sessionWithNormalSourceType_.empty() && removeSessionFlag == AUDIO_INPUT_FLAG_NORMAL) {
+        if (sessionWithNormalSourceType_.empty() && removedSessionFlag == AUDIO_INPUT_FLAG_NORMAL) {
             audioEcManager_.CloseNormalSource();
         }
         return;
