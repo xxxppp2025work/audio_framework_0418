@@ -181,6 +181,10 @@ void AudioInjectorPolicy::ReleaseCaptureInjector()
     auto pipeList = pipeManager_->GetPipeList();
     for (auto it = pipeList.rbegin(); it != pipeList.rend(); ++it) {
         CHECK_AND_CONTINUE_LOG((*it) != nullptr, "Injector::it is null");
+        //when the type is FAST_VOIP, only the FAST VOIP pipe can make isPortIdxUsed true
+        bool isPortIdxUsed = (voipType_ != FAST_VOIP ||
+            ((*it)->routeFlag_ & (AUDIO_INPUT_FLAG_FAST | AUDIO_INPUT_FLAG_VOIP)));
+        CHECK_AND_CONTINUE(isPortIdxUsed);
         if ((*it)->paIndex_ == capturePortIdx_ && (*it)->pipeRole_ == PIPE_ROLE_INPUT) {
             streamVec = (*it)->streamDescriptors_;
             break;
@@ -212,6 +216,10 @@ void AudioInjectorPolicy::RebuildCaptureInjector(uint32_t streamId)
                 streamDesc = stream;
             }
         }
+        //when the type is FAST_VOIP, only the FAST VOIP pipe can make isPortIdxUsed true
+        bool isPortIdxUsed = (voipType_ != FAST_VOIP ||
+            (pipe->routeFlag_ & (AUDIO_INPUT_FLAG_FAST | AUDIO_INPUT_FLAG_VOIP)));
+        CHECK_AND_CONTINUE(isPortIdxUsed);
         if (pipe->paIndex_ == capturePortIdx_ && pipe->pipeRole_ == PIPE_ROLE_INPUT) {
             streamVec = pipe->streamDescriptors_;
         }
