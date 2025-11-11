@@ -1685,9 +1685,9 @@ struct Vector3D {
 };
 
 struct SessionInfo {
-    SourceType sourceType;
-    uint32_t rate;
-    uint32_t channels;
+    SourceType sourceType = SOURCE_TYPE_INVALID;
+    uint32_t rate = 0;
+    uint32_t channels = 0;
     uint32_t sessionFlag = 0X1000;
 };
 
