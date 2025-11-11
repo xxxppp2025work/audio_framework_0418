@@ -416,13 +416,14 @@ void AudioPipeSelector::UpdateProcessConcurrency(AudioPipeType existingPipe, Aud
 }
 
 void AudioPipeSelector::SetPipeTypeBasedOnVoip(AudioPipeType &nowPipeType,
-    std::shared_ptr<AudioStreamDescriptor> &nowStream)
+    std::shared_ptr<AudioStreamDescriptor> &streamDesc)
 {
-    if (nowStream->rendererInfo_.streamUsage == STREAM_USAGE_VOICE_COMMUNICATION ||
-        nowStream->rendererInfo_.streamUsage == STREAM_USAGE_VIDEO_COMMUNICATION) {
+    CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, flag, "streamDesc is nullptr");
+    if (streamDesc->rendererInfo_.streamUsage == STREAM_USAGE_VOICE_COMMUNICATION ||
+        streamDesc->rendererInfo_.streamUsage == STREAM_USAGE_VIDEO_COMMUNICATION) {
         nowPipeType = PIPE_TYPE_CALL_OUT;
     }
-    if (nowStream->capturerInfo_.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION) {
+    if (streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION) {
         nowPipeType = PIPE_TYPE_CALL_IN;
     }
 }
