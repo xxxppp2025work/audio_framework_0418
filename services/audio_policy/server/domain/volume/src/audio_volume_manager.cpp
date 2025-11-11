@@ -516,7 +516,7 @@ int32_t AudioVolumeManager::SetSystemVolumeLevelInner(AudioStreamType streamType
             VolumeUtils::GetVolumeTypeFromStreamType(streamType), volumeLevel);
     }
     int32_t result = ERROR;
-    DeviceType curOutputDeviceType = audioActiveDevice_.GetCurrentOutputDeviceType();
+    DeviceType curOutputDeviceType = audioActiveDevice_.GetDeviceForVolume(streamType)->deviceType_;
     curOutputDeviceType_ = curOutputDeviceType;
     auto volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
     if (volumeType == STREAM_MUSIC &&
