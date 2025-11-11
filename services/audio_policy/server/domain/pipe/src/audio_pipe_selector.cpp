@@ -415,12 +415,26 @@ void AudioPipeSelector::UpdateProcessConcurrency(AudioPipeType existingPipe, Aud
     }
 }
 
+void AudioPipeSelector::SetPipeTypeBasedOnVoip(AudioPipeType &nowPipeType,
+    std::shared_ptr<AudioStreamDescriptor> &nowStream)
+{
+    if (nowStream->rendererInfo_.streamUsage == STREAM_USAGE_VOICE_COMMUNICATION ||
+        nowStream->rendererInfo_.streamUsage == STREAM_USAGE_VIDEO_COMMUNICATION) {
+        nowPipeType = PIPE_TYPE_CALL_OUT;
+    }
+    if (nowStream->capturerInfo_.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION) {
+        nowPipeType = PIPE_TYPE_CALL_IN;
+    }
+}
+
 bool AudioPipeSelector::ProcessConcurrency(std::shared_ptr<AudioStreamDescriptor> existingStream,
     std::shared_ptr<AudioStreamDescriptor> incomingStream,
     std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamsToMove)
 {
     AudioPipeType existingPipe = GetPipeType(existingStream->routeFlag_, existingStream->audioMode_);
     AudioPipeType commingPipe = GetPipeType(incomingStream->routeFlag_, incomingStream->audioMode_);
+    SetPipeTypeBasedOnVoip(existingPipe, existingStream);
+    SetPipeTypeBasedOnVoip(commingPipe, incomingStream);
     ConcurrencyAction action = AudioStreamCollector::GetAudioStreamCollector().GetConcurrencyAction(
         existingPipe, commingPipe);
     action = IsSameAdapter(existingStream, incomingStream) ? action : PLAY_BOTH;

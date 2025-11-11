@@ -1381,5 +1381,42 @@ HWTEST_F(AudioPipeSelectorUnitTest, IsNeedTempMoveToNormal_005, TestSize.Level1)
     EXPECT_FALSE(audioPipeSelector->IsNeedTempMoveToNormal(streamDesc1, streamDescToOldPipeInfo));
 }
 
+/**
+ * @tc.name: SetPipeTypeBasedOnVoip_001
+ * @tc.desc: Test SetPipeTypeBasedOnVoip_001
+ * @tc.type: FUNC
+ */
+HWTEST_F(AudioPipeSelectorUnitTest, SetPipeTypeBasedOnVoip_001, TestSize.Level1)
+{
+    auto audioPipeSelector = AudioPipeSelector::GetPipeSelector();
+    EXPECT_NE(audioPipeSelector, nullptr);
+
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    AudioPipeType pipeType = PIPE_TYPE_NORMAL_OUT;
+
+    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_VOICE_COMMUNICATION;
+    streamDesc->capturerInfo_.sourceType = SOURCE_TYPE_MIC;
+    audioPipeSelector->SetPipeTypeBasedOnVoip(pipeType, streamDesc);
+    EXPECT_EQ(pipeType, PIPE_TYPE_CALL_OUT);
+
+    pipeType = PIPE_TYPE_NORMAL_OUT;
+    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_VIDEO_COMMUNICATION;
+    streamDesc->capturerInfo_.sourceType = SOURCE_TYPE_MIC;
+    audioPipeSelector->SetPipeTypeBasedOnVoip(pipeType, streamDesc);
+    EXPECT_EQ(pipeType, PIPE_TYPE_CALL_OUT);
+
+    pipeType = PIPE_TYPE_NORMAL_IN;
+    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_MEDIA;
+    streamDesc->capturerInfo_.sourceType = SOURCE_TYPE_VOICE_COMMUNICATION;
+    audioPipeSelector->SetPipeTypeBasedOnVoip(pipeType, streamDesc);
+    EXPECT_EQ(pipeType, PIPE_TYPE_CALL_IN);
+
+    pipeType = PIPE_TYPE_NORMAL_IN;
+    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_MEDIA;
+    streamDesc->capturerInfo_.sourceType = SOURCE_TYPE_MIC;
+    audioPipeSelector->SetPipeTypeBasedOnVoip(pipeType, streamDesc);
+    EXPECT_EQ(pipeType, PIPE_TYPE_NORMAL_IN);
+}
+
 } // namespace AudioStandard
 } // namespace OHOS
