@@ -436,7 +436,7 @@ bool AudioCapturerSession::IsVirtualAudioRecognitionSession(uint32_t sessionId)
     return isVARecognitionSession;
 }
 
-uint32_t AudioCapturerSession::GetAudioFlagBySourceType(SourceType SourceType)
+uint32_t AudioCapturerSession::GetAudioFlagBySourceType(SourceType sourceType)
 {
     auto sourceStrategyMapget = AudioSourceStrategyData::GetInstance().GetSourceStrategyMap();
     CHECK_AND_RETURN_RET(sourceStrategyMapget != nullptr, AUDIO_INPUT_FLAG_NORMAL);
@@ -444,7 +444,7 @@ uint32_t AudioCapturerSession::GetAudioFlagBySourceType(SourceType SourceType)
     CHECK_AND_RETURN_RET_LOG(smapIt != sourceStrategyMapget->end(), AUDIO_INPUT_FLAG_NORMAL,
         "not find sourceType:%{public}d", sourceType);
     CHECK_AND_RETURN_RET_LOG(smapIt->second.audioFlag != AUDIO_FLAG_NONE, AUDIO_INPUT_FLAG_NORMAL,
-            "invalid audioFlag:%{public}u", smapIt->second.audioFlag);
+        "invalid audioFlag:%{public}u", smapIt->second.audioFlag);
     uint32_t audioFlag = smapIt->second.audioFlag;
     return audioFlag;
 }
@@ -455,7 +455,7 @@ int32_t AudioCapturerSession::OnCapturerSessionAdded(uint64_t sessionID, Session
     std::lock_guard<std::mutex> lock(onCapturerSessionChangedMutex_);
     sessionInfo.sessionFlag = GetAudioFlagBySourceType(sessionInfo.sourceType);
     AUDIO_INFO_LOG("sessionID: %{public}" PRIu64 " source: %{public}d sessionFlag:%{public}u",
-        sessionID, sessionInfo.sourceType, sessionFlag);
+        sessionID, sessionInfo.sourceType, sessionInfo.sessionFlag);
     CHECK_AND_RETURN_RET_LOG(isPolicyConfigParsered_ && audioVolumeManager_.GetLoadFlag(), ERROR,
         "policyConfig not loaded");
 
