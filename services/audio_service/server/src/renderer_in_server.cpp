@@ -2008,6 +2008,7 @@ int32_t RendererInServer::SetClientVolume()
         clientVolume, streamIndex_, currentTime.c_str());
     AudioVolume::GetInstance()->SaveAdjustStreamVolumeInfo(clientVolume, streamIndex_, currentTime,
         static_cast<uint32_t>(AdjustStreamVolume::STREAM_VOLUME_INFO));
+    CHECK_AND_RETURN_RET_LOG(stream_ != nullptr,ERROR, "stream_ is nullptr.");
     int32_t ret = stream_->SetClientVolume(clientVolume);
     SetStreamVolumeInfoForEnhanceChain();
     AudioVolume::GetInstance()->SetStreamVolume(streamIndex_, clientVolume);
@@ -2307,6 +2308,7 @@ void RendererInServer::SetNonInterruptMute(const bool muteFlag)
 
 RestoreStatus RendererInServer::RestoreSession(RestoreInfo restoreInfo)
 {
+    CHECK_AND_RETURN_RET_LOG(audioServerBuffer_ != nullptr,restoreStatus,"audioServerBuffer_ is null.");
     RestoreStatus restoreStatus = audioServerBuffer_->SetRestoreStatus(NEED_RESTORE);
     if (restoreStatus == NEED_RESTORE) {
         audioServerBuffer_->SetRestoreInfo(restoreInfo);

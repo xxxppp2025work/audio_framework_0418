@@ -881,6 +881,7 @@ void CapturerInServer::SetNonInterruptMute(const bool muteFlag)
 
 RestoreStatus CapturerInServer::RestoreSession(RestoreInfo restoreInfo)
 {
+    CHECK_AND_RETURN_RET_LOG(audioServerBuffer_ != nullptr, restoreStatus, "audioServerBuffer_ is null.");
     RestoreStatus restoreStatus = audioServerBuffer_->SetRestoreStatus(NEED_RESTORE);
     if (restoreStatus == NEED_RESTORE) {
         SwitchStreamInfo info = {
