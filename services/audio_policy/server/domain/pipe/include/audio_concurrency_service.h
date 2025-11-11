@@ -44,7 +44,7 @@ public:
     }
 
     ConcurrencyAction GetConcurrencyAction(const AudioPipeType existingPipe, const AudioPipeType commingPipe);
-    AudioPipeType GetPipeTypeByAudioFlag(uint32_t flag, AudioMode audioMode);
+    AudioPipeType GetPipeTypeByRouteFlag(uint32_t flag, AudioMode audioMode);
 
 private:
     std::map<std::pair<AudioPipeType, AudioPipeType>, ConcurrencyAction> concurrencyConfigMap_ = {};
