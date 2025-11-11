@@ -74,7 +74,6 @@ public:
     MOCK_METHOD(bool, GetSilentState, (), (override));
     MOCK_METHOD(void, SetSilentState, (bool state), (override));
 
-    MOCK_METHOD(void, AddMuteWriteFrameCnt, (int64_t muteFrameCnt), (override));
     MOCK_METHOD(void, AddMuteFrameSize, (int64_t muteFrameCnt), (override));
     MOCK_METHOD(void, AddNormalFrameSize, (), (override));
     MOCK_METHOD(void, AddNoDataFrameSize, (), (override));
@@ -86,7 +85,8 @@ public:
     MOCK_METHOD(int32_t, GetAudioHapticsSyncId, (), (override));
     MOCK_METHOD(bool, PrepareRingBuffer, (uint64_t curRead, RingBufferWrapper& ringBuffer), (override));
     MOCK_METHOD(void, PrepareStreamDataBuffer,
-        (ize_t spanSizeInByte, RingBufferWrapper &ringBuffer, AudioStreamData &streamData), (override));
+        (size_t spanSizeInByte, RingBufferWrapper &ringBuffer, AudioStreamData &streamData), (override));
+    MOCK_METHOD(void, DfxOperationAndCalcMuteFrame, (BufferDesc &bufferDesc), (override));
 };
 
 void AudioEndpointPlusUnitTest::SetUpTestCase(void)
