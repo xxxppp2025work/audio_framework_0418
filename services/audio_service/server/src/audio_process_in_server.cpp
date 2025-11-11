@@ -86,7 +86,7 @@ AudioProcessInServer::AudioProcessInServer(const AudioProcessConfig &processConf
     logUtilsTag_ += std::to_string(sessionId_);
     // eg: 100005_dump_process_server_play/rec_audio_48000_2_1.pcm
     dumpFileName_ = std::to_string(sessionId_);
-    dumpFileName_ += audioMode == AUDIO_MODE_PLAYBACK ? 
+    dumpFileName_ += audioMode == AUDIO_MODE_PLAYBACK ?
         "_dump_process_server_play_audio_" : "_dump_process_server_rec_audio_";
     dumpFileName_ += (std::to_string(samplingRate) + '_' + std::to_string(channels) + '_' + std::to_string(format) +
          ".pcm");
