@@ -147,6 +147,7 @@ interface IAudioPolicy {
     void IsAbsVolumeScene([out] boolean retVolume);
     void SetA2dpDeviceVolume([in] String macAddress, [in] int volume, [in] boolean updateUi);
     void SetNearlinkDeviceVolume([in] String macAddress, [in] int volumeType, [in] int volume, [in] boolean updateUi);
+    void SetSleVoiceStatusFlag([in] boolean isSleVoiceStatus);
     void GetAvailableDevices([in] int usage, [out] List<sharedptr<AudioDeviceDescriptor>> retDeviceList);
     void SetAvailableDeviceChangeCallback([in] int clientId, [in] int usage, [in] IRemoteObject object);
     void UnsetAvailableDeviceChangeCallback([in] int clientId, [in] int usage);
