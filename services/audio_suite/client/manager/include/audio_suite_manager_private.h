@@ -68,6 +68,10 @@ public:
         AudioDataArray *audioDataArray, int32_t *responseSize, bool *finishedFlag) override;
     int32_t SetEqualizerFrequencyBandGains(
         uint32_t nodeId, AudioEqualizerFrequencyBandGains frequencyBandGains) override;
+    int32_t SetSpaceRenderPositionParams(
+        uint32_t nodeId, AudioSpaceRenderPositionParams position) override;
+    int32_t GetSpaceRenderPositionParams(
+        uint32_t nodeId, AudioSpaceRenderPositionParams* position) override;
     int32_t SetSoundFieldType(uint32_t nodeId, SoundFieldType soundFieldType) override;
     int32_t SetEnvironmentType(uint32_t nodeId, EnvironmentType environmentType) override;
     int32_t SetVoiceBeautifierType(uint32_t nodeId, VoiceBeautifierType voiceBeautifierType) override;
@@ -156,6 +160,42 @@ void ParseValue(const std::string valueStr, T &result)
     float value;
     iss >> value;
     result = static_cast<T>(value);
+}
+
+void ParseValue(const std::string valueStr, AudioSpaceRenderPositionParams &result)
+{
+    std::istringstream iss(valueStr);
+    char comma;
+    iss >> result.x >> comma >> result.y >> comma >> result.z;
+}
+
+void ParseValue(const std::string valueStr, AudioSpaceRenderRotationParams &result)
+{
+    std::istringstream iss(valueStr);
+    char comma;
+    iss >> result.x >> comma >> result.y >> comma >> result.z >> comma >> result.surroundTime >> comma >>
+        result.surroundDirection;
+}
+
+void ParseValue(const std::string valueStr, AudioSpaceRenderExtensionParams &result)
+{
+    std::istringstream iss(valueStr);
+    char comma;
+    iss >> result.extRadius >> comma >> result.extAngle;
+}
+
+void ParseValue(const std::string valueStr, float &speed, float &pitch)
+{
+    std::istringstream iss(valueStr);
+    char comma;
+    iss >> speed >> comma >> pitch;
+}
+
+void ParseValue(const std::string valueStr, AudioPureVoiceChangeOption &option)
+{
+    std::istringstream iss(valueStr);
+    char comma;
+    iss >> option.optionGender >> comma >> option.optionType;
 }
 
 void ParseValue(const std::string &valueStr, int32_t *result)
