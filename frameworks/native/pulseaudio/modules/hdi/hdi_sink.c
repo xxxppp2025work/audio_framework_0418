@@ -4301,7 +4301,7 @@ static pa_hook_result_t SinkInputPutCb(pa_core *core, pa_sink_input *i, struct U
 
 static int32_t PrepareDevice(struct Userdata *u, const char *filePath)
 {
-    struct SinkAdapterAttr sample_attrs;
+    struct SinkAdapterAttr sample_attrs = {};
     int32_t ret;
 
     sample_attrs.format = ConvertPaToHdiAdapterFormat(u->ss.format);
@@ -4312,7 +4312,8 @@ static int32_t PrepareDevice(struct Userdata *u, const char *filePath)
     sample_attrs.volume = MAX_SINK_VOLUME_LEVEL;
     sample_attrs.filePath = filePath;
     sample_attrs.deviceNetworkId = u->deviceNetworkId;
-    sample_attrs.deviceType =  u->deviceType;
+    sample_attrs.deviceType = u->deviceType;
+    sample_attrs.aux = "";
 
     if (!strcmp(u->primary.sinkAdapter->deviceClass, DEVICE_CLASS_MULTICHANNEL)) {
         sample_attrs.channel = DEFAULT_MULTICHANNEL_NUM;
