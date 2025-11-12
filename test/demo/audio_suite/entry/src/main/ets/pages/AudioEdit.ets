@@ -1346,44 +1346,42 @@ export struct AudioEdit {
         })
       }.margin({ top: $r('app.float.margin_35') })
 
-      Column() {
-        Flex({ direction: FlexDirection.Row, justifyContent: FlexAlign.SpaceBetween, alignItems: ItemAlign.Center }) {
-          ForEach(this.balanceModeList.slice(0, 5), (item: string, index: number) => {
-            Button(item)
-              .align(Alignment.Center)
-              .fontColor(Color.White)
-              .borderRadius('20%')
-              .borderWidth('1vp')
-              .borderColor($r('app.color.index_audio_clip_card'))
-              .backgroundColor(this.equailizerMode === (index + 1) ? $r('app.color.index_audio_clip_card') :
-                Color.Gray)
-              .onClick(() => {
-                // audioNapi.setEquailizerMode(OH_Equalizer_Mode[index]);
-                Logger.info(TAG, `index + 1 is ${index + 1}`);
-                this.equailizerMode = index + 1;
-              })
-          })
-        }
+            Column() {
+                Flex({ direction: FlexDirection.Row, justifyContent: FlexAlign.spaceBetween, alignItems:ItemAlign.Center }) {
+                    ForEach(this.balanceModeList.slice(0, 5), (item: string, index: number) => {
+                        Button(item)
+                            .align(Alignment.Center)
+                            .fontColor(Color.White)
+                            .borderRadius('20%')
+                            .borderWidth('1vp')
+                            .borderColor($r('app.color.index_audio_clip_card'))
+                            .backgroundColor(this.equailizerMode === (index + 1) ? $r('app.color.index_audio_clip_card') :
+                                Color.Gray)
+                            .onClick(() => {
+                                Logger.info(TAG, `index + 1 is ${index + 1}`);
+                                this.equailizerMode = index + 1;
+                            })
+                    })
+                }
 
-        Flex({ direction: FlexDirection.Row, justifyContent: FlexAlign.SpaceBetween, alignItems: ItemAlign.Center }) {
-          ForEach(this.balanceModeList.slice(5, 10), (item: string, index: number) => {
-            Button(item)
-              .align(Alignment.Center)
-              .fontColor(Color.White)
-              .borderRadius('20%')
-              .borderWidth('1vp')
-              .borderColor($r('app.color.index_audio_clip_card'))
-              .backgroundColor(this.equailizerMode === (index + 6) ? $r('app.color.index_audio_clip_card') :
-                Color.Gray)
-              .onClick(() => {
-                // audioNapi.setEquailizerMode(OH_Equalizer_Mode[index]);
-                Logger.info(TAG, `index + 1 is ${index + 6}`);
-                this.equailizerMode = index + 6;
-              })
-          })
-        }
-        .margin({ top: '20vp', bottom: '70vp' })
-      }
+                Flex({ direction: FlexDirection.Row, justifyContent: FlexAlign.spaceBetween, alignItems:ItemAlign.Center }) {
+                    ForEach(this.balanceModeList.slice(5, 10), (item: string, index: number) => {
+                        Button(item)
+                            .align(Alignment.Center)
+                            .fontColor(Color.White)
+                            .borderRadius('20%')
+                            .borderWidth('1vp')
+                            .borderColor($r('app.color.index_audio_clip_card'))
+                            .backgroundColor(this.equailizerMode === (index + 6) ? $r('app.color.index_audio_clip_card') :
+                                Color.Gray)
+                            .onClick(() => {
+                                Logger.info(TAG, `index + 1 is ${index + 6}`);
+                                this.equailizerMode = index + 6;
+                            })
+                    })
+                }
+                .margin({ top: '20vp', bottom: '70vp'})
+            }
 
       Flex({ direction: FlexDirection.Row, justifyContent: FlexAlign.SpaceBetween, alignItems: ItemAlign.Center }) {
         ForEach(this.balanceBandGains, (item: number, index: number) => {
@@ -1837,63 +1835,64 @@ export struct AudioEdit {
       }
       .justifyContent(FlexAlign.SpaceBetween)
 
-      Row() {
-        List() {
-          ForEach(this.songWaveList.get(nodeId)?.nodes ?? [], (item: Node) => {
-            ListItem() {
-              Text(item.type)
-                .fontSize(14)
-                .fontColor('#ffffff')
+            Row() {
+                List() {
+                    ForEach(this.songWaveList.get(nodeId)?.nodes ?? [], (item: Node) => {
+                        ListItem() {
+                            Text(item.type)
+                                .fontSize(14)
+                                .fontColor('#ffffff')
+                        }
+                        .visibility(!(item.type === NodeType.INPUT || item.type === NodeType.OUTPUT ||
+                            item.type === NodeType.MIXER) ? Visibility.Visible : Visibility.None)
+                        .borderRadius(20)
+                        .margin($r('app.float.margin_5'))
+                        .padding($r('app.float.margin_5'))
+                        .backgroundColor(item.color)
+                    }, (item: Node) => JSON.stringify(item))
+                        .onMove((from: number, to: number) => {
+                            Logger.error(TAG, `onMove`);
+                            let tmp = this.songWaveList.get(nodeId)?.nodes?.splice(from, 1);
+                            if (tmp) {
+                                this.songWaveList.get(nodeId)?.nodes?.splice(to, 0, tmp[0]);
+                            }
+                        })
+                }
+                .width('100%')
+                .listDirection(Axis.Horizontal)
+                .alignListItem(ListItemAlign.Center)
+                .focusWrapMode(FocusWrapMode.WRAP_WITH_ARROW)
+                .scrollBar(BarState.Off)
             }
-            .visibility(!(item.type === NodeType.INPUT || item.type === NodeType.OUTPUT ||
-              item.type === NodeType.MIXER) ? Visibility.Visible : Visibility.None)
-            .borderRadius(20)
-            .margin($r('app.float.margin_5'))
-            .padding($r('app.float.margin_5'))
-            .backgroundColor(item.color)
-          }, (item: Node) => JSON.stringify(item))
-            .onMove((from: number, to: number) => {
-              let tmp = this.songWaveList.get(nodeId)?.nodes?.splice(from, 1);
-              if (tmp) {
-                this.songWaveList.get(nodeId)?.nodes?.splice(to, 0, tmp[0]);
-              }
-            })
         }
-        .width('100%')
-        .listDirection(Axis.Horizontal)
-        .alignListItem(ListItemAlign.Center)
-        .focusWrapMode(FocusWrapMode.WRAP_WITH_ARROW)
-        .scrollBar(BarState.Off)
-      }
+        .margin({ bottom: $r('app.float.margin_0') }).width('100%').onClick(() => {
+            this.pitchSong = nodeId;
+            this.effectBtnState = true;
+        })
     }
-    .margin({ bottom: $r('app.float.margin_0') }).width('100%').onClick(() => {
-      this.pitchSong = nodeId;
-      this.effectBtnState = true;
-    })
-  }
 
-  selectedAudio(info: SongInfo, inputId: string, outPutId: string, mixerId: string) {
-    Logger.info(TAG,
-      `songType : ${info.songType}, wavBuffer length : ${info.wavBuffer?.byteLength}`);
-    if (info.songType === 'wav' && info.wavBuffer) {
-      // 调用napi接口
-      try {
-        let result =
-          audioNapi.audioInAndOutInit(inputId, outPutId, mixerId, info.fd, info.wavBuffer.byteLength);
-        if (result !== 0) {
-          this.getUIContext().showAlertDialog({
-            title: '提示',
-            message: `error：${result}`
-          });
+    selectedAudio(info: SongInfo, inputId: string, outPutId: string, mixerId: string) {
+        Logger.info(TAG, 
+            `songType: ${info.songType},  wavBuffer length : ${info.wavBuffer?.byteLength}`);
+        if (info.songType === 'wav' && info.wavBuffer) {
+            // 调用napi接口
+            try {
+                let result =
+                    audioNapi.audioInAndOutInit(inputId, outPutId, mixerId, info.fd, info.wavBuffer.byteLength);
+                if (result !== 0) {
+                    this.getUIContext().showAlertDialog({
+                        title: '提示',
+                        message: `error: ${result}`
+                    });
+                }
+                audioNapi.audioRendererInit();
+            }catch(e) {
+                Logger.info(TAG, `err: ${e}`);
+            }
+        } else {
+            Logger.info(TAG, `get file failed`);
         }
-        audioNapi.audioRendererInit();
-      } catch (e) {
-        Logger.info(TAG, `err: ${e}}`);
-      }
-    } else {
-      Logger.info(TAG, `get file failed`);
     }
-  }
 
   // 强制渲染的cheat方式
   forceRenderByEffectBtn() {

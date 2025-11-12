@@ -53,101 +53,15 @@
 
 const int GLOBAL_RESMGR = 0xFF00;
 const char *TAG = "[AudioEditTestApp_AudioEdit_cpp]";
-std::shared_ptr<EffectNode> effectNode = nullptr;
-// 写入底层的音频数据缓冲区，目前 - 初始化input、用户保存数据后会释放以前的内存，，调用底层OH_AudioSuiteEngine_RenderFrame后，需要重新给g_totalBuff赋值
-const int TOTAL_BUFF = 8 * 1024 * 1024;
-char *g_totalBuff = (char *)malloc(TOTAL_BUFF);
-char *g_tapTotalBuff = (char *)malloc(TOTAL_BUFF);
 bool g_multiRenderFrameFlag = false;
-// 需要写入的音频数据大小
-size_t g_totalSize = 0;
-std::map<std::string, void *> anotherAudioChannel;
-std::string latestAissNodeId;
-ssize_t audioDataSize_ = 0;
-
-std::map<std::string, void *> tapCallbackResultMap;
-std::string g_processingAissNode = "";
-bool g_couldSetCallbackResult = false;
-double g_dataInputProcessing = 0;
-int g_writeIndex = 0;
-
-// 定义一个结构体来存储ID和数字
-struct UserData {
-    std::string id;                      // 根据id去writeDataBufferMap_获取对应的音频数据
-    int32_t bufferSize;                  // 音频总数据大小
-    ssize_t totalWriteAudioDataSize;     // 已经写入的音频数据大小
-    bool isResetTotalWriteAudioDataSize; // 音频是否从头开始写入
-};
-// 写入音频数据的map
-std::map<std::string, std::vector<uint8_t>> writeDataBufferMap_;
-// 存储UserData的map
-std::map<std::string, UserData *> userDataMap_;
-std::shared_ptr<NodeManager> g_nodeManager;
-OH_AudioSuiteEngine *audioSuiteEngine;
-OH_AudioSuitePipeline *audioSuitePipeline;
-// 创造 output builder 构造器
-OH_AudioNodeBuilder *builderOut;
-
-struct CallbackOriginData {
-    napi_env env;
-    napi_value recv;
-    napi_value callback;
-};
-struct SaveBufferCallbackParam {
-    void *pcmBuffer;
-    std::string filename;
-    std::string audioFormate;
-    int sampleRate;
-    int channels;
-    int bitsPerSample;
-};
-
-CallbackOriginData *g_callbackData = nullptr;
 void *g_aissTapAudioData = (char *)malloc(1024 * 1024 * 100);
 bool g_globalFinishFlag = true;
 ssize_t g_tapDataTotalSize = 0;
 
-OH_AudioFormat audioFormatInput;
-OH_AudioFormat audioFormatOutput;
-
-enum {
-    ARG_1 = 0,
-    ARG_2 = 1,
-    ARG_3 = 2,
-    ARG_4 = 3,
-    ARG_5 = 4,
-    ARG_6 = 5,
-    ARG_7 = 6,
-    ARG_8 = 7,
-    ARG_9 = 8
-};
-
-const int AUDIODATA_ARRAYSIZE = 1024 * 4;
-const int TOTALSIZE_MULTI = 100;
-const int ERROR_RESULT = -1;
 const int SAMPLINGRATE_MULTI = 20;
 const int CHANNELCOUNT_MULTI = 1000;
 const int BITSPERSAMPLE_MULTI = 8;
 const int INPUTNODES_SIZE2 = 2;
-const int DATAINPUT_PROCESSING = 100;
-const int AUDIODATAARRAY_SIZE = 2 * sizeof(void*);
-const double DATAINPUTPROCESSING_SIZE = 100;
-const int ACCESSAUDIODATA_ARRAY_NUM = 2;
-const int TOTAL_AUDIODATA_SIZE = 1024 * 1024 * 100;
-const int AUDIODATA_SIZE = 1024 * 4;
-const int FRAME_SIZE = 1024 * 4;
-
-struct RenderContext {
-    char *totalAudioData = nullptr;
-    char *tapTotalAudioData = nullptr;
-    char *audioData = nullptr;
-    int32_t writeSize = 0;
-    int32_t frameSize = 1024 * 4;
-    bool finishedFlag = false;
-    ssize_t resultTotalSize = 0;
-    ssize_t tapResultTotalSize = 0;
-    OH_AudioDataArray* ohAudioDataArray = nullptr;
-};
 
 napi_value ReturnResult(napi_env env, OH_AudioSuite_Result result)
 {
@@ -161,6 +75,29 @@ napi_value ReturnResult(napi_env env, OH_AudioSuite_Result result)
             "result: %{public}d, resultMessage: %{public}s", result, resultMessage.c_str());
     }
     napi_create_int64(env, static_cast<int>(result), &sum);
+}
+
+static napi_ref callbackStringArrayRef = nullptr;
+static napi_value RegisterAudioFormatCallback(napi_env env, napi_callback_info info)
+{
+    size_t argc = 1;
+    napi_value args[1];
+    napi_value callback;
+    napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    // 创建全局引用
+    napi_create_reference(env, args[0], 1, &callbackStringArrayRef);
+
+    // 创建线程安全函数
+    napi_value global;
+    napi_get_global(env, &global);
+    napi_get_reference_value(env, callbackStringArrayRef, &callback);
+    napi_value name;
+    napi_status status = napi_create_string_utf8(env, "CallStringArrayCallback", NAPI_AUTO_LENGTH, &name);
+    napi_create_threadsafe_function(env, callback, NULL, name, 1, 1, NULL, NULL, NULL, CallStringArrayThread, &tsfnStringArray);
+
+    napi_value result;
+    napi_get_undefined(env, &result);
+    return result;
 }
 
 static OH_AudioSuite_Result StartPipelineAndCheckState()
@@ -258,15 +195,17 @@ static napi_value SetFormat(napi_env env, napi_callback_info info) {
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest SetFormat channels: %{public}d, sampleRate: %{public}d, bitsPerSample: %{public}d",
                     channels, sampleRate, bitsPerSample);
     // 设置采样率
-    g_audioFormatOutput.samplingRate = setSamplingRate(sampleRate);
+    g_audioFormatOutput.samplingRate = SetSamplingRate(sampleRate);
     // 设置声道
     g_audioFormatOutput.channelCount = channels;
-    g_audioFormatOutput.channelLayout = setChannelLayout(channels);
+    g_audioFormatOutput.channelLayout = SetChannelLayout(channels);
     // 设置位深
-    g_audioFormatOutput.sampleFormat = setSampleFormat(bitsPerSample);
+    g_audioFormatOutput.sampleFormat = SetSampleFormat(bitsPerSample);
     // 设置编码格式
     g_audioFormatOutput.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
+    g_audioFormatOutput.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
     const std::vector<Node> outPutNodes = g_nodeManager->getNodesByType(OH_AudioNode_Type::OUTPUT_NODE_TYPE_DEFAULT);
+    OH_AudioSuite_Result result = OH_AudioSuiteEngine_SetAudioFormat(outPutNodes[0].physicalNode, &g_audioFormatOutput);
     OH_AudioSuite_Result result = OH_AudioSuiteEngine_SetAudioFormat(outPutNodes[0].physicalNode, &g_audioFormatOutput);
     napi_value napiValue;
     napi_create_int64(env, static_cast<int>(result), &napiValue);
@@ -536,7 +475,7 @@ static napi_value SaveFileBuffer(napi_env env, napi_callback_info info) {
         napi_create_arraybuffer(env, 0, &arrayBufferData, &napiValue);
         return napiValue;
     } else {
-        std::copy(g_totalBuff, g_totalBuff + g_totalSize, arrayBufferData);
+        std::copy(g_totalBuff, g_totalBuff + g_totalSize, static_cast<char *>(arrayBufferData));
         if (g_totalBuff != nullptr) {
             free(g_totalBuff);
             g_totalBuff = NULL;
@@ -718,8 +657,8 @@ static napi_value getAudioOfTap(napi_env env, napi_callback_info info) {
     return napiValue;
 }
 
-// 音频播放 -----------------------------------------------------------------------------------------
-static napi_ref callbackAudioRendererRef = nullptr;
+// 音频播放 -------------------------------------
+static napi_ref callbackAudioRendererRef = nullptr;                                               
 
 // 注册回调，获取音频播放的finished的值
 static napi_value RegisterFinishedCallback(napi_env env, napi_callback_info info) {
@@ -743,58 +682,62 @@ static napi_value RegisterFinishedCallback(napi_env env, napi_callback_info info
     return result;
 }
 
-static napi_value Record(napi_env env, napi_callback_info info) {
+static napi_value Record(napi_env env, napi_callback_info info)
+{
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest Record start");
     g_isRecord = true;
     return nullptr;
 }
 
-static napi_value RealTimeSaveFileBuffer(napi_env env, napi_callback_info info) {
+static napi_value RealTimeSaveFileBuffer(napi_env env, napi_callback_info info)
+{
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest RealTimeSaveFileBuffer start");
-    resetAllIsResetTotalWriteAudioDataSize();
+    ResetAllIsResetTotalWriteAudioDataSize();
     g_isRecord = false;
     napi_value napiValue = nullptr;
     void *arrayBufferData = nullptr;
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG,
-                 "audioEditTest RealTimeSaveFileBuffer g_play_resultTotalSize  is %{public}d", g_play_resultTotalSize);
+        "audioEditTest RealTimeSaveFileBuffer g_play_resultTotalSize is %{public}d", g_play_resultTotalSize);
     napi_status status = napi_create_arraybuffer(env, g_play_resultTotalSize, &arrayBufferData, &napiValue);
     if (status != napi_ok || arrayBufferData == nullptr) {
         OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest napi_create_arraybuffer status: %{public}d",
-                     static_cast<int>(status));
+            static_cast<int>(status));
         g_play_resultTotalSize = 0;
         if (g_play_totalAudioData != nullptr) {
             free(g_play_totalAudioData);
-            g_play_totalAudioData = (char *)malloc(1024 * 1024 * 100);
+            g_play_totalAudioData = nullptr;
         }
         // 创建 ArrayBuffer 失败， 返回一个大小为 0 的 ArrayBuffer
         napi_create_arraybuffer(env, 0, &arrayBufferData, &napiValue);
         return napiValue;
     } else {
-        memcpy(arrayBufferData, g_play_totalAudioData, g_play_resultTotalSize);
+        std::copy(g_play_totalAudioData, g_play_totalAudioData + g_play_resultTotalSize, static_cast<char *>(arrayBufferData));
         if (g_play_totalAudioData != nullptr) {
             free(g_play_totalAudioData);
-            g_play_totalAudioData = (char *)malloc(1024 * 1024 * 100);
+            g_play_totalAudioData = nullptr;
         }
+        g_play_resultTotalSize = 0;
         g_play_resultTotalSize = 0;
         return napiValue;
     }
 }
 
-static napi_value AudioRendererInit(napi_env env, napi_callback_info info) {
-    // 释放现有播放实例和构造器
-    releaseExistingResources();
-    // 创建构建器
+static napi_value AudioRendererInit(napi_env env, napi_callback_info info)
+{
+    ReleaseExistingResources();
+    // 创建构造器
     OH_AudioStream_Type type = OH_AudioStream_Type::AUDIOSTREAM_TYPE_RENDERER;
     OH_AudioStreamBuilder_Create(&rendererBuilder, type);
     // 获取位深
     int32_t bitsPerSample = 0;
     OH_AudioStream_SampleFormat streamSampleFormat;
-    
-    getBitsPerSampleAndStreamFormat(g_audioFormatOutput, &bitsPerSample, &streamSampleFormat);
+    GetBitsPerSampleAndStreamFormat(g_audioFormatOutput, &bitsPerSample, &streamSampleFormat);
 
     // 设置音频采样率。
     OH_AudioStreamBuilder_SetSamplingRate(rendererBuilder, g_audioFormatOutput.samplingRate);
+    OH_AudioStreamBuilder_SetSamplingRate(rendererBuilder, g_audioFormatOutput.samplingRate);
     // 设置音频声道。
+    OH_AudioStreamBuilder_SetChannelCount(rendererBuilder, g_audioFormatOutput.channelCount);
     OH_AudioStreamBuilder_SetChannelCount(rendererBuilder, g_audioFormatOutput.channelCount);
     // 设置音频采样格式。
     OH_AudioStreamBuilder_SetSampleFormat(rendererBuilder, streamSampleFormat);
@@ -803,15 +746,16 @@ static napi_value AudioRendererInit(napi_env env, napi_callback_info info) {
     // 设置输出音频流的工作场景。
     OH_AudioStreamBuilder_SetRendererInfo(rendererBuilder, AUDIOSTREAM_USAGE_MUSIC);
     // 设置 audioDataSize 长度 （待播放的数据大小）
-    g_play_dataSize = 20 * g_audioFormatOutput.samplingRate * g_audioFormatOutput.channelCount / 1000 * bitsPerSample / 8;
+    g_mixDataSize = SAMPLINGRATE_MULTI * g_audioFormatOutput.samplingRate *
+        g_audioFormatOutput.channelCount / CHANNELCOUNT_MULTI * bitsPerSample / BITSPERSAMPLE_MULTI;
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG,
-                 "audioEditTest playAudioRendererOnWriteData  g_play_dataSize: %{public}d, samplingRate: %{public}d, "
-                 "channelCount: %{public}d, bitsPerSample: %{public}d",
-                 g_play_dataSize, g_audioFormatOutput.samplingRate, g_audioFormatOutput.channelCount, bitsPerSample);
-    OH_AudioStreamBuilder_SetFrameSizeInCallback(rendererBuilder, g_play_dataSize);
+        "audioEditTest AudioRendererInit g_mixDataSize: %{public}d, samplingRate: %{public}d, "
+        "channelCount: %{public}d, bitsPerSample: %{public}d",
+        g_mixDataSize, g_audioFormatOutput.samplingRate, g_audioFormatOutput.channelCount, bitsPerSample);
+    OH_AudioStreamBuilder_SetFrameSizeInCallback(rendererBuilder, g_mixDataSize);
 
     // 配置写入音频数据回调函数。
-    OH_AudioRenderer_OnWriteDataCallback rendererCallbacks = playAudioRendererOnWriteData;
+    OH_AudioRenderer_OnWriteDataCallback rendererCallbacks = PlayAudioRendererOnWriteData;
     OH_AudioStreamBuilder_SetRendererWriteDataCallback(rendererBuilder, rendererCallbacks, nullptr);
 
     // 创建 OH_AudioRenderer 实例
