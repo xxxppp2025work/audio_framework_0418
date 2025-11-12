@@ -569,7 +569,6 @@ napi_value NapiAudioRenderer::SetTarget(napi_env env, napi_callback_info info)
         NapiAudioError::ThrowError(env, "SetTarget failed : no memory", NAPI_ERR_SYSTEM);
         return NapiParamUtils::GetUndefinedValue(env);
     }
-
     auto inputParser = [env, context](size_t argc, napi_value *argv) {
         NAPI_CHECK_ARGS_RETURN_VOID(context, argc >= ARGS_ONE, "invalid arguments",
             NAPI_ERR_INVALID_PARAM);
@@ -577,9 +576,7 @@ napi_value NapiAudioRenderer::SetTarget(napi_env env, napi_callback_info info)
         NAPI_CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok, "get Target failed",
             NAPI_ERR_INVALID_PARAM);
     };
-
     context->GetCbInfo(env, info, inputParser);
-
     auto executor = [context]() {
         CHECK_AND_RETURN_LOG(CheckContextStatus(context), "context object state is error.");
         auto obj = reinterpret_cast<NapiAudioRenderer*>(context->native);
@@ -593,20 +590,18 @@ napi_value NapiAudioRenderer::SetTarget(napi_env env, napi_callback_info info)
         }
         RenderTarget target = static_cast<RenderTarget>(context->target);
         context->intValue = napiAudioRenderer->audioRenderer_->SetTarget(target);
-        CHECK_AND_RETURN(context->intValue != SUCCESS);
-        if (context->intValue == ERR_PERMISSION_DENIED) {
-            context->SignError(NAPI_ERR_NO_PERMISSION, "Permission denied.");
-        } else if (context->intValue == ERR_SYSTEM_PERMISSION_DENIED) {
-            context->SignError(NAPI_ERR_PERMISSION_DENIED, "Caller is not a system application.");
-        } else if (context->intValue == ERR_ILLEGAL_STATE) {
-            context->SignError(NAPI_ERR_ILLEGAL_STATE, "Operation not permit at running and release state.");
-        } else if (context->intValue == ERR_NOT_SUPPORTED) {
-            context->SignError(NAPI_ERR_UNSUPPORTED, "Current renderer is not supported to set target.");
-        } else {
+        CHECK_AND_RETURN(context->intValue != SUCCESS);	
+        if (context->intValue == ERR_PERMISSION_DENIED) {	
+            context->SignError(NAPI_ERR_NO_PERMISSION, "Permission denied.");	
+        } else if (context->intValue == ERR_SYSTEM_PERMISSION_DENIED) {	
+            context->SignError(NAPI_ERR_PERMISSION_DENIED, "Caller is not a system application.");	
+        } else if (context->intValue == ERR_ILLEGAL_STATE) {	
+            context->SignError(NAPI_ERR_ILLEGAL_STATE, "Operation not permit at running and release state.");	
+        } else if (context->intValue == ERR_NOT_SUPPORTED) {	
+            context->SignError(NAPI_ERR_UNSUPPORTED, "Current renderer is not supported to set target.");	
+        } else {	
             context->SignError(NAPI_ERR_SYSTEM, "Audio client call audio service error, System error.");
-        }
     };
-
     auto complete = [env](napi_value &output) {
         output = NapiParamUtils::GetUndefinedValue(env);
     };
