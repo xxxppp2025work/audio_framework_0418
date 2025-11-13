@@ -665,6 +665,8 @@ private:
 
     AudioInjectorPolicy &audioInjectorPolicy_;
 
+    AudioCoreService &audioCoreService_;
+
     sptr<IStandardAudioPolicyManagerListener> queryBundleNameListCallback_ = nullptr;
 };
 }
