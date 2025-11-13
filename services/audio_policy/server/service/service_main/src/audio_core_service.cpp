@@ -88,7 +88,8 @@ AudioCoreService::AudioCoreService()
       audioPipeSelector_(AudioPipeSelector::GetPipeSelector()),
       audioSessionService_(OHOS::Singleton<AudioSessionService>::GetInstance()),
       pipeManager_(AudioPipeManager::GetPipeManager()),
-      audioInjectorPolicy_(AudioInjectorPolicy::GetInstance())
+      audioInjectorPolicy_(AudioInjectorPolicy::GetInstance()),
+      audioCoreService_(AudioCoreService::GetInstance())
 {
     AUDIO_INFO_LOG("Ctor");
 }
@@ -120,6 +121,8 @@ void AudioCoreService::Init()
 
     audioDeviceStatus_.Init(audioA2dpOffloadManager_, audioPolicyServerHandler_);
     audioCapturerSession_.Init(audioA2dpOffloadManager_);
+
+    audioCoreService_.Init();
 
     isFastControlled_ = GetFastControlParam();
     // Register device status listener
