@@ -164,7 +164,7 @@ public:
     static bool IsLegalInputArgumentAudioLoopbackReverbPreset(int32_t preset);
     static bool IsLegalInputArgumentAudioLoopbackEqualizerPreset(int32_t preset);
     static bool IsLegalInputArgumentSessionScene(int32_t scene);
-    static bool IsLegalRenderTargetType(int32_t type);
+    static bool IsLegalRenderTarget(int32_t target);
     static bool IsLegalBluetoothAndNearlinkPreferredRecordCategory(uint32_t category);
 
 private:
@@ -313,6 +313,7 @@ private:
     static const std::map<std::string, int32_t> outputDeviceChangeRecommendedActionMap;
     static const std::map<std::string, int32_t> effectFlagMap;
     static const std::map<std::string, int32_t> renderTargetMap;
+    static const std::map<std::string, int32_t> BluetoothAndNearlinkPreferredRecordCategoryMap;
     static std::unique_ptr<AudioParameters> sAudioParameters_;
 
     std::unique_ptr<AudioParameters> audioParameters_;

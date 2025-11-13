@@ -217,6 +217,7 @@ public:
     void ResetFirstFrameState() override;
     void SetAudioHapticsSyncId(const int32_t &audioHapticsSyncId) override;
     bool IsRestoreNeeded() override;
+    int32_t SetRebuildFlag() override;
     void SetSharedMemory(std::shared_ptr<AudioSharedMemory> sharedMemory) override;
     int32_t SetStaticBufferEventCallback(std::shared_ptr<StaticBufferEventCallback> callback) override;
     int32_t SetLoopTimes(uint64_t bufferLoopTimes) override;

@@ -298,22 +298,20 @@ static void MixTopCenter(float (&coeffTable)[MAX_CHANNELS][MAX_CHANNELS], std::p
     uint32_t inPos = posToBit.first;
     uint64_t existMiddleOuts =  outChLayout & (MASK_MIDDLE_FRONT | MASK_MIDDLE_REAR);
     uint64_t existTopOuts =  outChLayout & (MASK_TOP_FRONT | MASK_TOP_REAR);
-    uint32_t outChannelCount = BitCounts(outChLayout);
     if (existTopOuts) {
         uint64_t numChannels = BitCounts(existTopOuts);
         float coeff = 1.0f / sqrt(static_cast<float>(numChannels));
         uint64_t bitMsk = existTopOuts;
-        for (uint32_t i = 0; i < outChannelCount; i++) {
+        for (uint32_t i = 0; i < numChannels; i++) {
             uint64_t outBit = bitMsk & (~bitMsk + 1);
             coeffTable[channelPosMap[outBit]][inPos] = coeff;
             bitMsk ^= outBit;
         }
-    }
-    if (existMiddleOuts) {
+    } else if (existMiddleOuts) {
         uint64_t numChannels = BitCounts(existMiddleOuts);
         float coeff = 1.0f / sqrt(static_cast<float>(numChannels));
         uint64_t bitMsk = existMiddleOuts;
-        for (uint32_t i = 0; i < outChannelCount; i++) {
+        for (uint32_t i = 0; i < numChannels; i++) {
             uint64_t outBit = bitMsk & (~bitMsk + 1);
             coeffTable[channelPosMap[outBit]][inPos] = coeff;
             bitMsk ^= outBit;
@@ -599,6 +597,8 @@ bool SetDefaultChannelLayout(AudioChannel channels, AudioChannelLayout &channelL
 
 bool IsValidChLayout(AudioChannelLayout &chLayout, uint32_t chCounts)
 {
+    // for HOA, bitCount does not match channelCount
+    CHECK_AND_RETURN_RET(!CheckIsHOA(chLayout), true);
     if (chLayout == CH_LAYOUT_UNKNOWN || BitCounts(chLayout) != chCounts) {
         return SetDefaultChannelLayout(static_cast<AudioChannel>(chCounts), chLayout);
     }

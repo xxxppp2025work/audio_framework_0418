@@ -208,6 +208,9 @@ bool Util::IsScoSupportSource(const SourceType sourceType)
 
 bool Util::IsDualToneStreamType(const AudioStreamType streamType)
 {
+    if (VolumeUtils::IsPCVolumeEnable()) {
+        return false;
+    }
     return streamType == STREAM_RING || streamType == STREAM_VOICE_RING || streamType == STREAM_ALARM;
 }
 
@@ -1362,6 +1365,16 @@ std::string GetTime()
     return curTime;
 }
 
+std::string GetField(const std::string &src, const char* field, const char sep)
+{
+    auto str = std::string(field) + '=';
+    auto pos = src.find(str);
+    CHECK_AND_RETURN_RET(pos != std::string::npos, "");
+    pos += str.length();
+    auto end = src.find(sep, pos);
+    return end == std::string::npos ? src.substr(pos) : src.substr(pos, end - pos);
+}
+
 int32_t GetFormatByteSize(int32_t format)
 {
     int32_t formatByteSize;
@@ -1734,6 +1747,7 @@ const std::string AudioInfoDumpUtils::GetDeviceVolumeTypeName(DeviceVolumeType d
 }
 
 bool VolumeUtils::isPCVolumeEnable_ = false;
+bool VolumeUtils::isVolumeFixEnable_ = false;
 
 std::unordered_map<AudioStreamType, AudioVolumeType> VolumeUtils::defaultVolumeMap_ = {
     {STREAM_VOICE_CALL, STREAM_VOICE_CALL},
@@ -1908,6 +1922,16 @@ void VolumeUtils::SetPCVolumeEnable(const bool& isPCVolumeEnable)
 bool VolumeUtils::IsPCVolumeEnable()
 {
     return isPCVolumeEnable_;
+}
+
+void VolumeUtils::SetVolumeFixEnable(const bool& isVolumeFixEnable)
+{
+    isVolumeFixEnable_ = isVolumeFixEnable;
+}
+
+bool VolumeUtils::IsVolumeFixEnable()
+{
+    return isVolumeFixEnable_;
 }
 
 AudioVolumeType VolumeUtils::GetVolumeTypeFromStreamType(AudioStreamType streamType)

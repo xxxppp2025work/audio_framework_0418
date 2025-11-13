@@ -127,6 +127,11 @@ public:
     int32_t RemoveCaptureInjector(const uint32_t &sinkPortIndex, const SourceType &sourceType) override;
 
     void UpdateEndpointStatus(AudioEndpoint::EndpointStatus newStatus);
+
+    void StopByRestore(const RestoreInfo &restoreInfo) override;
+    
+    // This func is a virtual sync func, we can continully calculate frame rate and time even sink stoped
+    void UpdateVirtualDeviceHandleInfo();
 private:
     AudioProcessConfig GetInnerCapConfig();
     void StartThread(const IAudioSinkAttr &attr);
@@ -220,16 +225,12 @@ private:
     void HandleMuteWriteData(BufferDesc &bufferDesc, int32_t index);
     int32_t CreateDupBufferInner(int32_t innerCapId);
     int32_t WriteDupBufferInner(const BufferDesc &bufferDesc, int32_t innerCapId);
-    bool PrepareRingBuffer(size_t i, uint64_t curRead, RingBufferWrapper& ringBuffer);
     void SetupMoveCallback(size_t i, uint64_t curRead, const RingBufferWrapper& ringBuffer,
         std::function<void()>& moveClientIndex);
     void AddProcessStreamToList(IAudioProcessStream *processStream,
         const std::shared_ptr<OHAudioBufferBase> &processBuffer);
     void CheckAudioHapticsSync(uint64_t curWritePos);
     bool IsBufferDataInsufficient(int32_t readableDataFrame, uint32_t spanSizeInFrame);
-    bool NeedUseTempBuffer(const RingBufferWrapper &ringBuffer, size_t spanSizeInByte);
-    void PrepareStreamDataBuffer(size_t i, size_t spanSizeInByte,
-        RingBufferWrapper &ringBuffer, AudioStreamData &streamData);
 
     int32_t WriteDupBufferInnerForWriteModeInner(const BufferDesc &bufferDesc, int32_t innerCapId);
     int32_t WriteDupBufferInnerForCallbackModeInner(const BufferDesc &bufferDesc, int32_t innerCapId);
@@ -295,7 +296,6 @@ private:
     std::mutex listLock_;
     std::vector<IAudioProcessStream *> processList_;
     std::vector<std::shared_ptr<OHAudioBufferBase>> processBufferList_;
-    std::vector<std::vector<uint8_t>> processTmpBufferList_;
 
     std::atomic<bool> isInited_ = false;
 
@@ -387,12 +387,8 @@ private:
 
     //for inject dump pcm
     FILE *dumpPeekDup_ = nullptr; // client to inject peek dump file
-    FILE *dumpCovRendDup_ = nullptr; // client to inject convertRender dump file
-    FILE *dumpCovCapDup_ = nullptr; // client to inject convertCapture dump file
     FILE *dumpMixDup_ = nullptr; // client to inject mix dump file
     std::string dupPeekName_ = "";
-    std::string dupCovRendName_ = "";
-    std::string dupCovCapName_ = "";
     std::string dupMixName_ = "";
 };
 } // namespace AudioStandard
