@@ -122,7 +122,7 @@ public:
         return restoreStatus_;
     };
     int32_t SetAudioStreamInfo(const AudioStreamParams info,
-        const std::shared_ptr<AudioClientTracker> &proxyObj,
+        const std::shared_ptr<AudioClientTracker> &proxyObj, std::shared_ptr<AudioSharedMemory> &sharedBuffer,
         const AudioPlaybackCaptureConfig &config = AudioPlaybackCaptureConfig()) override { return SUCCESS; }
     void GetRestoreInfo(RestoreInfo &restoreInfo) override {};
     float GetDuckVolume() override { return RenderUT::DUCK_VOLUME; }

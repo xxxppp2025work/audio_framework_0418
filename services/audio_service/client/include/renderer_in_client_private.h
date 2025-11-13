@@ -224,6 +224,9 @@ public:
     int32_t SetRenderTarget(RenderTarget renderTarget) override;
     RenderTarget GetRenderTarget() override;
     bool IsRestoreNeeded() override;
+    void SetSharedMemory(std::shared_ptr<AudioSharedMemory> sharedMemory) override;
+    int32_t SetStaticBufferEventCallback(std::shared_ptr<StaticBufferEventCallback> callback) override;
+    int32_t SetLoopTimes(uint64_t bufferLoopTimes) override;
 
 private:
     void RegisterTracker(const std::shared_ptr<AudioClientTracker> &proxyObj);
@@ -390,6 +393,12 @@ private:
     sptr<IpcStreamListenerImpl> listener_ = nullptr;
     sptr<IIpcStream> ipcStream_ = nullptr;
     std::shared_ptr<OHAudioBufferBase> clientBuffer_ = nullptr;
+
+    // for static audio renderer
+    bool isStatic_ = false;
+    std::shared_ptr<StaticBufferEventCallback> audioStaticBufferEventCallback_ = nullptr;
+    std::mutex staticBufferMutex_;
+    std::shared_ptr<AudioSharedMemory> sharedMemory_ = nullptr;
 
     // buffer handle
     std::mutex writeMutex_; // used for prevent multi thread call write

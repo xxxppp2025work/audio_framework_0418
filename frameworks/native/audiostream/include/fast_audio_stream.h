@@ -217,6 +217,9 @@ public:
     void ResetFirstFrameState() override;
     void SetAudioHapticsSyncId(const int32_t &audioHapticsSyncId) override;
     bool IsRestoreNeeded() override;
+    void SetSharedMemory(std::shared_ptr<AudioSharedMemory> sharedMemory) override;
+    int32_t SetStaticBufferEventCallback(std::shared_ptr<StaticBufferEventCallback> callback) override;
+    int32_t SetLoopTimes(uint64_t bufferLoopTimes) override;
 
 private:
     void UpdateRegisterTrackerInfo(AudioRegisterTrackerInfo &registerTrackerInfo);
@@ -272,6 +275,10 @@ private:
     int32_t callbackLoopTid_ = -1;
     std::mutex callbackLoopTidMutex_;
     std::condition_variable callbackLoopTidCv_;
+
+    // for static audio renderer
+    std::shared_ptr<StaticBufferEventCallback> audioStaticBufferEventCallback_ = nullptr;
+    std::shared_ptr<AudioSharedMemory> sharedMemory_ = nullptr;
 
     enum {
         STATE_CHANGE_EVENT = 0

@@ -1042,6 +1042,20 @@ sptr<AudioProcessInServer> AudioService::GetAudioProcess(const AudioProcessConfi
     CheckFastSessionMuteState(sessionId, process);
 
     std::shared_ptr<OHAudioBufferBase> buffer = nullptr;
+
+    if (processConfig_.rendererInfo.isStatic) {
+        CHECK_AND_RETURN_RET_LOG(processConfig_.sharedMemory != nullptr, ERR_INVALID_PARAM, "sharedMemory is nullptr!");
+
+        uint32_t byteSizePerFrame = processConfig_.streamInfo.channels *
+            PcmFormatToBits(processConfig_.streamInfo.format);
+        uint32_t totalSizeInFrame = sharedMemory_->GetSize() / byteSizePerFrame;
+
+        buffer = OHAudioBufferBase::CreateFromRemote(totalSizeInFrame, byteSizePerFrame,
+            AudioBufferHolder::AUDIO_APP_SHARED, sharedMemory_->GetFd());
+        CHECK_AND_RETURN_RET_LOG(buffer != nullptr, ERROR, "SetStaticClientBuffer failed!");
+        AUDIO_INFO_LOG("SetStaticBuffer SUCCESS");
+    }
+
     int32_t ret = process->ConfigProcessBuffer(totalSizeInframe, spanSizeInframe, audioStreamInfo, buffer);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, nullptr, "ConfigProcessBuffer failed");
 

@@ -634,6 +634,7 @@ struct AudioRendererInfo : public Parcelable {
     bool forceToNormal = false;
     AudioPrivacyType privacyType = PRIVACY_TYPE_PUBLIC;
     bool toneFlag = false;
+    bool isStatic = false;
 
     AudioRendererInfo() {}
     AudioRendererInfo(ContentType contentTypeIn, StreamUsage streamUsageIn, int32_t rendererFlagsIn)
@@ -670,7 +671,8 @@ struct AudioRendererInfo : public Parcelable {
             && parcel.WriteUint32(audioFlag)
             && parcel.WriteBool(forceToNormal)
             && parcel.WriteInt32(privacyType)
-            && parcel.WriteBool(toneFlag);
+            && parcel.WriteBool(toneFlag)
+            && parcel.WriteBool(isStatic);
     }
     void UnmarshallingSelf(Parcel &parcel)
     {
@@ -698,6 +700,7 @@ struct AudioRendererInfo : public Parcelable {
         forceToNormal = parcel.ReadBool();
         privacyType = static_cast<AudioPrivacyType>(parcel.ReadInt32());
         toneFlag = parcel.ReadBool();
+        isStatic = parcel.ReadBool();
     }
 
     static AudioRendererInfo *Unmarshalling(Parcel &parcel)
@@ -1307,6 +1310,8 @@ struct AudioProcessConfig : public Parcelable {
 
     int32_t innerCapId = 0;
 
+    std::shared_ptr<AudioSharedMemory> sharedMemory = nullptr;
+
     AudioProcessConfig() {}
     bool Marshalling(Parcel &parcel) const override
     {
@@ -1344,6 +1349,7 @@ struct AudioProcessConfig : public Parcelable {
         parcel.WriteBool(rendererInfo.isLoopback);
         parcel.WriteInt32(static_cast<int32_t>(rendererInfo.loopbackMode));
         parcel.WriteBool(rendererInfo.isVirtualKeyboard);
+        parcel.WriteBool(rendererInfo.isStatic);
 
         //AudioPrivacyType
         parcel.WriteInt32(privacyType);
@@ -1370,6 +1376,11 @@ struct AudioProcessConfig : public Parcelable {
         // Original session id for re-create stream
         parcel.WriteUint32(originalSessionId);
         parcel.WriteInt32(innerCapId);
+
+        // StaticAudioRenderer
+        if (rendererInfo.isStatic) {
+            sharedMemory->Marshalling(parcel);
+        }
 
         return true;
     }
@@ -1414,6 +1425,7 @@ struct AudioProcessConfig : public Parcelable {
         config->rendererInfo.isLoopback = parcel.ReadBool();
         config->rendererInfo.loopbackMode = static_cast<AudioLoopbackMode>(parcel.ReadInt32());
         config->rendererInfo.isVirtualKeyboard = parcel.ReadBool();
+        config->rendererInfo.isStatic = parcel.ReadBool();
 
         //AudioPrivacyType
         config->privacyType = static_cast<AudioPrivacyType>(parcel.ReadInt32());
@@ -1440,6 +1452,13 @@ struct AudioProcessConfig : public Parcelable {
         // Original session id for re-create stream
         config->originalSessionId = parcel.ReadUint32();
         config->innerCapId = parcel.ReadInt32();
+
+        // Static Audiorenderer
+        if (config->rendererInfo.isStatic) {
+            config->sharedMemory = AudioSharedMemory::Unmarshalling(parcel);
+        } else {
+            config->sharedMemory = nullptr;
+        }
 
         return config;
     }
@@ -2068,6 +2087,14 @@ enum SplitStreamType {
     STREAM_TYPE_COMMUNICATION = 2,
     STREAM_TYPE_NAVIGATION = 13
 };
+
+/**
+ * static audiorenderer callback event enum
+ */
+enum StaticBufferEventId : int32_t {
+    BUFFER_END_EVENT = 0;
+    LOOP_END_EVENT = 1;
+}
 
 } // namespace AudioStandard
 } // namespace OHOS

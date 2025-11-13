@@ -217,6 +217,8 @@ const AudioProcessConfig RendererInClientInner::ConstructConfig()
 
     config.privacyType = privacyType_;
 
+    config.sharedMemory = sharedMemory_;
+
     clientConfig_ = config;
 
     return config;
@@ -528,6 +530,46 @@ bool RendererInClientInner::WriteCallbackFunc()
     Trace traceQueuePush("RendererInClientInner::QueueWaitPush");
     std::unique_lock<std::mutex> lockBuffer(cbBufferMutex_);
     cbBufferQueue_.WaitNotEmptyFor(std::chrono::milliseconds(WRITE_BUFFER_TIMEOUT_IN_MS));
+    return true;
+}
+
+bool RendererInClientInner::WriteStaticCallbackFunc()
+{
+    CHECK_AND_RETURN_RET_LOG(!cbThreadReleased_, false, "Callback thread released");
+    Trace traceLoop("RendererInClientInner::WriteStaticCallbackFunc");
+    if (!WaitForRunning()) {
+        return true;
+
+    Trace traceLoop("WaitForPlayFinishedOnce");
+    FutexCode futexRes = clientBuffer_->WaitFor(-1, // WJJ 这块死等是否合理？
+        [this] () {
+            if (state_ != RUNNING) {
+                return true;
+            }
+
+            if (IsRestoreNeeded()) {
+                return true;
+            }
+
+            return clientBuffer_->IsNeedSendLoopEndCallback() || clientBuffer_->IsNeedSendBufferEndCallback()
+        });
+    if (futexRes != SUCCESS) {
+        AUDIO_ERR_LOG("futex err: %{public}d", futexRes);
+    }
+
+    if (state_ != RUNNING) {
+        return true;
+    }
+
+    std::unique_lock<std::mutex> staticBufferLock(staticBufferMutex_);
+    while(clientBuffer_->IsNeedSendBufferEndCallback()) {
+        audioStaticBufferEventCallback_->OnStaticBufferEvent(BUFFER_END_EVENT);
+        clientBuffer_->DecreaseBufferEndCallbackSendTimes();
+    }
+    if (clientBuffer_->IsNeedSendLoopEndCallback()) {
+        audioStaticBufferEventCallback_->OnStaticBufferEvent(LOOP_END_EVENT);
+        clientBuffer_->SetIsNeedSendLoopEndCallback(false);
+    }
     return true;
 }
 
@@ -1037,5 +1079,41 @@ int32_t RendererInClientInner::SetSpeedInner(float speed)
     AUDIO_DEBUG_LOG("SetSpeed %{public}f, OffloadEnable %{public}d", speed_, offloadEnable_);
     return SUCCESS;
 }
+
+void RendererInClientInner::SetSharedMemory(std::shared_ptr<AudioSharedMemory> sharedMemory)
+{
+    isStatic_ = (sharedMemory != nullptr);
+    sharedMemory_ = sharedMemory;
+}
+
+void RendererInClientInner::SetStaticClientBuffer(std::shared_ptr<AudioSharedMemory> sharedMemory)
+{
+    CHECK_AND_RETURN(sharedMemory != nullptr);
+    CHECK_AND_RETURN_RET_LOG(IAudioStream::GetByteSizePerFrame(curStreamParams_, sizePerFrameInByte_) == SUCCESS,
+        ERROR_INVALID_PARAM, "GetByteSizePerFrame failed with invalid params");
+    uint32_t totalSizeInFrame = sharedMemory_->GetSize() / sizePerFrameInByte_;
+    clientBuffer_ = OHAudioBufferBase::CreateFromRemote(totalSizeInFrame, sizePerFrameInByte_,
+        AudioBufferHolder : AUDIO_APP_SHARED, sharedMemory_->GetFd());
+    CHECK_AND_RETURN_RET_LOG(clientBuffer_ != nullptr, ERROR, "SetStaticClientBuffer failed!");
+    AUDIO_INFO_LOG("SetStaticBuffer SUCCESS, totalSizeInFrame_[%{public}u] sizePerFrameInByte_[%{public}zu]",
+        totalSizeInFrame, sizePerFrameInByte_);
+}
+
+int32_t RendererInClientInner::SetStaticBufferEventCallback(std::shared_ptr<StaticBufferEventCallback> callback)
+{
+    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "Invalid null callback");
+    CHECK_AND_RETURN_RET_LOG(renderMode_ == RENDER_MODE_CALLBACK, ERR_INCORRECT_MODE, "incorrect render mode");
+    std::lock_guard<std::mutex> lock(staticBufferMutex_);
+    audioStaticBufferEventCallback_ = callback;
+    return SUCCESS;
+}
+
+int32_t RendererInClientInner::SetLoopTimes(uint64_t bufferLoopTimes)
+{
+    CHECK_AND_RETURN_RET_LOG(clientBuffer_ != nullptr, ERR_ILLEGAL_STATE, "clientBuffer is nullptr!");
+    CHECK_AND_RETURN_RET_LOG(!clientBuffer_->IsStreamInRunning(), ERR_ILLEGAL_STATE, "currentStream is running");
+    return clientBuffer_->SetLoopTimes(bufferLoopTimes);
+}
+
 } // namespace AudioStandard
 } // namespace OHOS

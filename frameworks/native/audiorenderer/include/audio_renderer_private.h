@@ -159,6 +159,7 @@ public:
     void ResetFirstFrameState() override;
 
     void SetInterruptEventCallbackType(InterruptEventCallbackType callbackType) override;
+    int32_t SetLoopTimes(uint64_t bufferLoopTimes) override;
 
     bool IsVirtualKeyboard(const int32_t flags);
     void HandleSetRendererInfoByOptions(const AudioRendererOptions &rendererOptions, const AppInfo &appInfo);
@@ -250,6 +251,9 @@ private:
     void SetReleaseFlagNoLock(bool releaseFlag);
     bool IsRestoreOrStopNeeded();
     void SetInSwitchingFlag(bool inSwitchingFlag);
+    void SetStaticRendererBuffer(std::shared_ptr<AudioSharedMemory> sharedBuffer);
+    bool IsStaticRenderer();
+    void SetStaticBufferCallback(std::shared_ptr<StaticBufferEventCallback> callback);
 
     std::shared_ptr<AudioInterruptCallback> audioInterruptCallback_ = nullptr;
     std::shared_ptr<AudioStreamCallback> audioStreamCallback_ = nullptr;
@@ -288,7 +292,6 @@ private:
 
     std::vector<uint32_t> usedSessionId_ = {};
     std::mutex silentModeAndMixWithOthersMutex_;
-    std::mutex setStreamCallbackMutex_;
     std::mutex setParamsMutex_;
     std::mutex rendererPolicyServiceDiedCbMutex_;
     int64_t framesAlreadyWritten_ = 0;
@@ -301,6 +304,8 @@ private:
     std::condition_variable taskLoopCv_;
     std::mutex inSwitchingMtx_;
     bool inSwitchingFlag_ = false;
+
+    std::shared_ptr<AudioSharedMemory> sharedMemory_ = nullptr;
 };
 
 class AudioRendererInterruptCallbackImpl : public AudioInterruptCallback {

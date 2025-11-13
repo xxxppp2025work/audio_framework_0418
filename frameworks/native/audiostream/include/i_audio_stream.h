@@ -342,6 +342,12 @@ public:
     virtual void SetAudioHapticsSyncId(const int32_t &audioHapticsSyncId) {}
 
     virtual bool IsRestoreNeeded() { return false; }
+
+    virtual int32_t SetLoopTimes(uint64_t bufferLoopTimes) = 0;
+
+    virtual void SetStaticClientBuffer(std::shared_ptr<AudioSharedMemory> sharedMemory) = 0;
+
+    virtual int32_t SetStaticBufferEventCallback(std::shared_ptr<StaticBufferEventCallback> callback) = 0;
 };
 } // namespace AudioStandard
 } // namespace OHOS

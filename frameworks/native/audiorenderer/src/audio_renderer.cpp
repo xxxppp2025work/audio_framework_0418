@@ -316,6 +316,18 @@ std::unique_ptr<AudioRenderer> AudioRenderer::Create(const std::string cachePath
     return std::make_unique<SharedAudioRendererWrapper>(sharedRenderer);
 }
 
+std::shared_ptr<AudioRenderer> AudioRenderer::Create(const AudioRendererOptions &rendererOptions,
+    std::shared_ptr<AudioSharedMemory> sharedMemory, std::shared_ptr<StaticBufferEventCallback> callback,
+    const AppInfo &appinfo = AppInfo())
+{
+    // todo: check is sharedbuffer valid(include buffer is nullptr);
+    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback param is null");
+    auto sharedRenderer = CreateRenderer(rendererOptions, appInfo, sharedMemory);
+    CHECK_AND_RETURN_RET_LOG(sharedRenderer != nullptr, nullptr, "renderer is null");
+    SetStaticBufferCallback(callback);
+    return sharedRenderer;
+}
+
 void AudioRendererPrivate::HandleSetRendererInfoByOptions(const AudioRendererOptions &rendererOptions,
     const AppInfo &appInfo)
 {
@@ -351,7 +363,7 @@ bool AudioRendererPrivate::GetFinalOffloadAllowed(bool originalAllowed)
 }
 
 std::shared_ptr<AudioRenderer> AudioRenderer::CreateRenderer(const AudioRendererOptions &rendererOptions,
-    const AppInfo &appInfo)
+    const AppInfo &appInfo, std::shared_ptr<AudioSharedMemory> sharedMemory)
 {
     Trace trace("KeyAction AudioRenderer::Create");
     std::lock_guard<std::mutex> lock(createRendererMutex_);
@@ -372,6 +384,7 @@ std::shared_ptr<AudioRenderer> AudioRenderer::CreateRenderer(const AudioRenderer
     }
     CHECK_AND_RETURN_RET_LOG(audioRenderer != nullptr, nullptr, "Failed to create renderer object");
 
+    audioRenderer->SetStaticRendererBuffer(sharedMemory);
     int32_t rendererFlags = rendererOptions.rendererInfo.rendererFlags;
     bool isVirtualKeyboard = audioRenderer->IsVirtualKeyboard(rendererFlags);
     rendererFlags = rendererFlags == AUDIO_FLAG_VKB_NORMAL ? AUDIO_FLAG_NORMAL : rendererFlags;
@@ -387,7 +400,8 @@ std::shared_ptr<AudioRenderer> AudioRenderer::CreateRenderer(const AudioRenderer
         rendererOptions.rendererInfo.contentType, rendererOptions.rendererInfo.streamUsage,
         rendererOptions.rendererInfo.isOffloadAllowed ? "T" : "F", rendererFlags, appInfo.appUid,
         rendererOptions.rendererInfo.toneFlag ? "T" : "F");
-    AUDIO_INFO_LOG("isVKB: %{public}s", isVirtualKeyboard ? "T" : "F");
+    AUDIO_INFO_LOG("isVKB: %{public}s isStatic: %{public}d",
+        isVirtualKeyboard ? "T" : "F", audioRenderer.IsStaticRenderer());
 
     audioRenderer->rendererInfo_.isVirtualKeyboard = isVirtualKeyboard;
     audioRenderer->rendererInfo_.rendererFlags = rendererFlags;
@@ -538,6 +552,7 @@ int32_t AudioRendererPrivate::InitAudioStream(AudioStreamParams audioStreamParam
     SetAudioPrivacyTypeInner(rendererInfo_.privacyType);
     audioStream_->SetStreamTrackerState(false);
 
+    audioStream_->SetSharedMemory(sharedMemory_);
     int32_t ret = audioStream_->SetAudioStreamInfo(audioStreamParams, rendererProxyObj_);
     CHECK_AND_RETURN_RET_LOG(!ret, ret, "SetParams SetAudioStreamInfo Failed");
 
@@ -568,6 +583,12 @@ void AudioRendererPrivate::SetAudioPrivacyType(AudioPrivacyType privacyType)
     CHECK_AND_RETURN_LOG(currentStream != nullptr, "audioStream_ is nullptr");
     rendererInfo_.privacyType = privacyType;
     currentStream->SetPrivacyType(privacyType);
+}
+
+int32_t AudioRendererPrivate::SetLoopTimes(uint64_t bufferLoopTimes)
+{
+    CHECK_AND_RETURN_RET_LOG(IsStaticRenderer(), ERR_NOT_SUPPORTED, "Can only be set in staticAudioRenderer!");
+    currentStream->SetLoopTimes()
 }
 
 AudioPrivacyType AudioRendererPrivate::GetAudioPrivacyType()
@@ -836,7 +857,6 @@ int32_t AudioRendererPrivate::SetRendererCallback(const std::shared_ptr<AudioRen
     if (callbackLoopTid_ != gettid()) { // No need to add lock in callback thread to prevent deadlocks
         lockShared = std::shared_lock<std::shared_mutex>(rendererMutex_);
     }
-    std::lock_guard<std::mutex> lock(setStreamCallbackMutex_);
     // If the client is using the deprecated SetParams API. SetRendererCallback must be invoked, after SetParams.
     // In general, callbacks can only be set after the renderer state is PREPARED.
     RendererState state = GetStatusInner();
@@ -3030,6 +3050,33 @@ RenderTarget AudioRendererPrivate::GetTarget() const
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
     CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, NORMAL_PLAYBACK, "audioStream_ is nullptr");
     return currentStream->GetRenderTarget();
+}
+
+bool AudioRendererPrivate::IsStaticRenderer()
+{
+    return rendererInfo_.isStatic;
+}
+
+void AudioRendererPrivate::SetStaticRendererBuffer(std::shared_ptr<AudioSharedMemory> sharedMemory)
+{
+    rendererInfo_.isStatic = (sharedMemory == nullptr ? false : true);
+    sharedMemory_ = sharedMemory
+}
+
+void AudioRendererPrivate::SetStaticBufferCallback(std::shared_ptr<StaticBufferEventCallback> callback)
+{
+    std::shared_lock<std::shared_mutex> lockShared;
+    if (callbackLoopTid_ != gettid()) { // No need to add lock in callback thread to prevent deadlocks
+        lockShared = std::shared_lock<std::shared_mutex>(rendererMutex_);
+    }
+    // If the client is using the deprecated SetParams API. SetRendererCallback must be invoked, after SetParams.
+    // In general, callbacks can only be set after the renderer state is PREPARED.
+    RendererState state = GetStatusInner();
+    CHECK_AND_RETURN_RET_LOG(state != RENDERER_NEW && state != RENDERER_RELEASED, ERR_ILLEGAL_STATE,
+        "incorrect state:%{public}d to register cb", state);
+    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback param is null");
+    (void)audioStream_->SetStaticBufferEventCallback(callback) ;
+    return SUCCESS;
 }
 }  // namespace AudioStandard
 }  // namespace OHOS

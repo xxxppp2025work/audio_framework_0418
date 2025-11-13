@@ -1430,19 +1430,24 @@ AudioEndpointInner::VolumeResult AudioEndpointInner::CalculateVolume(size_t i)
 
 bool AudioEndpointInner::PrepareRingBuffer(size_t i, uint64_t curRead, RingBufferWrapper& ringBuffer)
 {
-    int32_t ret = processBufferList_[i]->GetAllReadableBufferFromPosFrame(curRead, ringBuffer);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS && ringBuffer.dataLength > 0, false,
-        "getBuffer failed ret: %{public}d lenth: %{public}zu",
-        ret, ringBuffer.dataLength);
-
     auto byteSizePerFrame = processList_[i]->GetByteSizePerFrame();
     CHECK_AND_RETURN_RET_LOG(byteSizePerFrame != 0, false, "byteSizePerFrame is 0");
-
     size_t spanSizeInByte = processList_[i]->GetSpanSizeInFrame() * byteSizePerFrame;
+
+    if (processList_[i]->processConfig_.rendererInfo.isStatic) {
+        processTmpBufferList_[i].resize(0);
+        processTmpBufferList_[i].resize(spanSizeInByte);
+        processBufferList_[i]->GetDataFromStaticBuffer(processTmpBufferList_[i].data(), spanSizeInByte);
+    } else {
+        int32_t ret = processBufferList_[i]->GetAllReadableBufferFromPosFrame(curRead, ringBuffer);
+        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS && ringBuffer.dataLength > 0, false,
+            "getBuffer failed ret: %{public}d lenth: %{public}zu",
+            ret, ringBuffer.dataLength);
+    }
+
     if (ringBuffer.dataLength > spanSizeInByte) {
         ringBuffer.dataLength = spanSizeInByte;
     }
-
     processList_[i]->UpdateStreamInfo();
     return true;
 }
@@ -1488,11 +1493,15 @@ void AudioEndpointInner::PrepareStreamDataBuffer(size_t i, size_t spanSizeInByte
     if (NeedUseTempBuffer(ringBuffer, spanSizeInByte)) {
         processTmpBufferList_[i].resize(0);
         processTmpBufferList_[i].resize(spanSizeInByte);
-        RingBufferWrapper ringBufferDescForCotinueData;
-        ringBufferDescForCotinueData.dataLength = ringBuffer.dataLength;
-        ringBufferDescForCotinueData.basicBufferDescs[0].buffer = processTmpBufferList_[i].data();
-        ringBufferDescForCotinueData.basicBufferDescs[0].bufLength = ringBuffer.dataLength;
-        ringBufferDescForCotinueData.CopyInputBufferValueToCurBuffer(ringBuffer);
+        RingBufferWrapper ringBufferDescForContinuesData;
+        ringBufferDescForContinuesData.dataLength = ringBuffer.dataLength;
+        ringBufferDescForContinuesData.basicBufferDescs[0].buffer = processTmpBufferList_[i].data();
+        ringBufferDescForContinuesData.basicBufferDescs[0].bufLength = ringBuffer.dataLength;
+        ringBufferDescForContinuesData.CopyInputBufferValueToCurBuffer(ringBuffer);
+        streamData.bufferDesc.buffer = processTmpBufferList_[i].data();
+        streamData.bufferDesc.bufLength = spanSizeInByte;
+        streamData.bufferDesc.dataLength = spanSizeInByte;
+    } else if(processList_[i]->processConfig_.rendererInfo.isStatic) {
         streamData.bufferDesc.buffer = processTmpBufferList_[i].data();
         streamData.bufferDesc.bufLength = spanSizeInByte;
         streamData.bufferDesc.dataLength = spanSizeInByte;

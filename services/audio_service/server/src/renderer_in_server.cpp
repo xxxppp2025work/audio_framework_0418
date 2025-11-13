@@ -138,15 +138,25 @@ int32_t RendererInServer::ConfigServerBuffer()
         "spanSizeInByte_: %{public}zu, bufferTotalSizeInFrame_: %{public}zu", engineTotalSizeInFrame_,
         spanSizeInFrame_, byteSizePerFrame_, spanSizeInByte_, bufferTotalSizeInFrame_);
 
-    // create OHAudioBuffer in server
-    audioServerBuffer_ = OHAudioBufferBase::CreateFromLocal(bufferTotalSizeInFrame_, byteSizePerFrame_);
-    CHECK_AND_RETURN_RET_LOG(audioServerBuffer_ != nullptr, ERR_OPERATION_FAILED, "Create oh audio buffer failed");
+    if (processConfig_.rendererInfo.isStatic) {
+        CHECK_AND_RETURN_RET_LOG(processConfig_.sharedMemory != nullptr, ERR_INVALID_PARAM, "sharedMemory is nullptr!");
+        uint32_t totalSizeInFrame = sharedMemory_->GetSize() / byteSizePerFrame_;
+        audioServerBuffer_ = OHAudioBufferBase::CreateFromRemote(totalSizeInFrame, byteSizePerFrame_,
+            AudioBufferHolder::AUDIO_APP_SHARED, sharedMemory_->GetFd());
+        CHECK_AND_RETURN_RET_LOG(audioServerBuffer_ != nullptr, ERROR, "SetStaticClientBuffer failed!");
+        AUDIO_INFO_LOG("SetStaticBuffer SUCCESS");
+    } else {
+        // create OHAudioBuffer in server
+        audioServerBuffer_ = OHAudioBufferBase::CreateFromLocal(bufferTotalSizeInFrame_, byteSizePerFrame_);
+        CHECK_AND_RETURN_RET_LOG(audioServerBuffer_ != nullptr, ERR_OPERATION_FAILED, "Create oh audio buffer failed");
 
-    // we need to clear data buffer to avoid dirty data.
-    memset_s(audioServerBuffer_->GetDataBase(), audioServerBuffer_->GetDataSize(), 0,
-        audioServerBuffer_->GetDataSize());
-    int32_t ret = InitBufferStatus();
-    AUDIO_DEBUG_LOG("Clear data buffer, ret:%{public}d", ret);
+        // we need to clear data buffer to avoid dirty data.
+        memset_s(audioServerBuffer_->GetDataBase(), audioServerBuffer_->GetDataSize(), 0,
+            audioServerBuffer_->GetDataSize());
+        int32_t ret = InitBufferStatus();
+        AUDIO_DEBUG_LOG("Clear data buffer, ret:%{public}d", ret);
+    }
+
     uint32_t spanTime = spanSizeInFrame_ * AUDIO_MS_PER_SECOND / processConfig_.streamInfo.samplingRate;
     audioCheckFreq_ = threshold * AUDIO_MS_PER_SECOND / spanTime;
 
@@ -776,6 +786,10 @@ void RendererInServer::OnWriteDataFinish()
 
 int32_t RendererInServer::OnWriteData(int8_t *inputData, size_t requestDataLen)
 {
+    if (isStatic) {
+        return OnWriteDataInStaticMode(inputData, requestDataLen);
+    }
+
     size_t requestDataInFrame = requestDataLen / byteSizePerFrame_;
     uint64_t currentReadFrame = audioServerBuffer_->GetCurReadFrame();
     uint64_t currentWriteFrame = audioServerBuffer_->GetCurWriteFrame();
@@ -829,6 +843,19 @@ int32_t RendererInServer::OnWriteData(int8_t *inputData, size_t requestDataLen)
 
     OnWriteDataFinish();
 
+    return SUCCESS;
+}
+
+int32_t RendererInServer::OnWriteDataInStaticMode(int8_t *inputData, size_t requestDataLen)
+{
+    CHECK_AND_RETURN_RET_LOG(requestDataLen != 0, ERR_OPERATION_FAILED, "requestDataLen is 0.");
+    size_t requestDataInFrame = requestDataLen / byteSizePerFrame_;
+    Trace trace1(traceTag_ + " OnWriteDataInStaticMode requestDataInFrame:" + std::to_string(requestDataInFrame));
+
+    int32_t ret = audioServerBuffer_->GetDataFromStaticBuffer(inputData, requestDataLen);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "GetWritableStaticData failed!");
+    CHECK_AND_RETURN_RET_LOG(requestDataLen == frameBufferWrapper.dataLength, ERR_OPERATION_FAILED,
+        "requestDataLen != frameBufferWrapper.dataLength!");
     return SUCCESS;
 }
 
@@ -2636,5 +2663,18 @@ void RendererInServer::WaitForDataConnection()
         AUDIO_INFO_LOG("data-connection blocking ends, reason %{public}s.", stopWaiting ? "connected" : "timeout");
     }
 }
+
+// int32_t RendererInServer::SetSharedBuffer(std::shared_ptr<OHAudioBufferBase> buffer)
+// {
+//     // set shared buffer to server
+//     audioServerBuffer_ = buffer;
+//     int32_t ret = InitBufferStatus();
+//     isBufferConfiged_ = true;
+//     isInited_ = true;
+//     isStatic = true;
+
+//     return SUCCESS;
+// }
+
 } // namespace AudioStandard
 } // namespace OHOS

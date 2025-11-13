@@ -717,7 +717,8 @@ void RendererInClientInner::InitCallbackLoop()
                 AUDIO_INFO_LOG("RendererInClientInner destroyed");
                 break;
             }
-            keepRunning = strongRef->WriteCallbackFunc(); // Main operation in callback loop
+            // Main operation in callback loop
+            keepRunning = (isStatic_ ? strongRef->WriteStaticCallbackFunc() : strongRef->WriteCallbackFunc());
         }
         if (strongRef != nullptr) {
             AUDIO_INFO_LOG("CBThread end sessionID :%{public}d", strongRef->sessionId_);

@@ -179,6 +179,7 @@ private:
     void CallExitStandBy();
 
     bool ProcessCallbackFuc(uint64_t &curWritePos);
+    bool ProcessStaticCallbackFunc();
     bool RecordProcessCallbackFuc(uint64_t &curReadPos, int64_t clientReadCost);
     void InitPlaybackThread(std::weak_ptr<FastAudioStream> weakStream);
     void InitRecordThread(std::weak_ptr<FastAudioStream> weakStream);
@@ -204,6 +205,8 @@ private:
     void ExitStandByIfNeed();
 
     void WaitForReadableSpace() const;
+
+    int32_t SetStaticBufferEventCallback(std::shared_ptr<StaticBufferEventCallback> callback);
 private:
     static constexpr int64_t MILLISECOND_PER_SECOND = 1000; // 1000ms
     static constexpr int64_t ONE_MILLISECOND_DURATION = 1000000; // 1ms
@@ -285,6 +288,11 @@ private:
     };
 
     std::atomic<HandleInfo> lastHandleInfo_;
+
+    // for static audio renderer
+    bool isStatic_ = false;
+    std::mutex staticBufferMutex_;
+    std::shared_ptr<StaticBufferEventCallback> audioStaticBufferEventCallback_ = nullptr;
 };
 
 // ProcessCbImpl --> sptr | AudioProcessInClientInner --> shared_ptr
@@ -711,7 +719,7 @@ void AudioProcessInClientInner::InitPlaybackThread(std::weak_ptr<FastAudioStream
             // Check if FastAudioStream or AudioProcessInClientInner is already destroyed to avoid use after free.
             CHECK_AND_BREAK_LOG(strongStream != nullptr, "FastAudioStream destroyed, exit AudioPlayCb");
             // Main operation in callback loop
-            keepRunning = ProcessCallbackFuc(curWritePos);
+            keepRunning = (isStatic_ ? ProcessStaticCallbackFunc() : ProcessCallbackFuc(curWritePos));
         }
     });
     pthread_setname_np(callbackLoop_.native_handle(), "OS_AudioPlayCb");
@@ -1741,6 +1749,53 @@ bool AudioProcessInClientInner::ProcessCallbackFuc(uint64_t &curWritePos)
     return true;
 }
 
+bool AudioProcessInClientInner::ProcessStaticCallbackFunc()
+{
+    if (isCallbackLoopEnd_.load() && !startFadeout_.load()) {
+        return false;
+    }
+    if (!KeepLoopRunning()) {
+        return true;
+    }
+    threadStatus_ = INRUNNING;
+    Trace traceLoop("WaitForPlayFinishedOnce");
+    FutexCode futexRes = audioBuffer_->WaitFor(-1, // WJJ 这块死等是否合理？
+        [this] () {
+            if (state_ != RUNNING) {
+                return true;
+            }
+
+            if (IsRestoreNeeded()) {
+                return true;
+            }
+
+            return audioBuffer_->IsNeedSendLoopEndCallback() || audioBuffer_->IsNeedSendBufferEndCallback()
+        });
+    if (futexRes != SUCCESS) {
+        AUDIO_ERR_LOG("futex err: %{public}d", futexRes);
+    }
+
+    auto status = streamStatus_->load();
+    if (status != StreamStatus::STREAM_RUNNING && status != StreamStatus::STREAM_STAND_BY) {
+        return true;
+    }
+
+    std::unique_lock<std::mutex> staticBufferLock(staticBufferMutex_);
+    while(clientBuffer_->IsNeedSendBufferEndCallback()) {
+        audioStaticBufferEventCallback_->OnStaticBufferEvent(BUFFER_END_EVENT);
+        clientBuffer_->DecreaseBufferEndCallbackSendTimes();
+    }
+    if (clientBuffer_->IsNeedSendLoopEndCallback()) {
+        audioStaticBufferEventCallback_->OnStaticBufferEvent(LOOP_END_EVENT);
+        clientBuffer_->SetIsNeedSendLoopEndCallback(false);
+    }
+
+    traceLoop.End();
+    // start safe sleep
+    threadStatus_ = SLEEPING;
+    return true;
+}
+
 bool AudioProcessInClientInner::KeepLoopRunningIndependent()
 {
     switch (streamStatus_->load()) {
@@ -1843,5 +1898,21 @@ void AudioProcessInClientInner::SetAudioHapticsSyncId(const int32_t &audioHaptic
     CHECK_AND_RETURN_LOG(processProxy_ != nullptr, "SetAudioHapticsSyncId processProxy_ is nullptr");
     processProxy_->SetAudioHapticsSyncId(audioHapticsSyncId);
 }
+
+int32_t AudioProcessInClientInner::SetStaticBufferEventCallback(std::shared_ptr<StaticBufferEventCallback> callback)
+{
+    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "Invalid null callback");
+    std::lock_guard<std::mutex> lock(staticBufferMutex_);
+    audioStaticBufferEventCallback_ = callback;
+    return SUCCESS;
+}
+
+int32_t SetLoopTimes(uint64_t bufferLoopTimes)
+{
+    CHECK_AND_RETURN_RET_LOG(audioBuffer_ != nullptr, ERR_ILLEGAL_STATE, "clientBuffer is nullptr!");
+    CHECK_AND_RETURN_RET_LOG(!audioBuffer_->IsStreamInRunning(), ERR_ILLEGAL_STATE, "currentStream is running");
+    return audioBuffer_->SetLoopTimes(bufferLoopTimes);
+}
+
 } // namespace AudioStandard
 } // namespace OHOS
