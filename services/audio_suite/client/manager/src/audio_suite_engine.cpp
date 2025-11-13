@@ -66,6 +66,7 @@ int32_t AudioSuiteEngine::Init()
         AUDIO_INFO_LOG("AudioSuiteEngine::Init failed, alreay inited");
         return ERR_ILLEGAL_STATE;
     }
+    test_ = NO_DEFINE;
     engineThread_ = std::make_unique<AudioSuiteManagerThread>();
     engineThread_->ActivateThread(this);
     isInit_.store(true);
