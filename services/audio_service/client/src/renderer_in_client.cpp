@@ -232,7 +232,6 @@ int32_t RendererInClientInner::InitSharedBuffer()
 
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS && clientBuffer_ != nullptr, ret, "ResolveBuffer failed:%{public}d", ret);
     cacheSizeInFrame_ = engineSize;
-    AUDIO_INFO_LOG("using cache size:%{public}d", cacheSizeInFrame_.load());
 
     uint32_t totalSizeInFrame = 0;
     uint32_t byteSizePerFrame = 0;
@@ -325,14 +324,18 @@ void RendererInClientInner::InitCallbackBuffer(uint64_t bufferDurationInUs)
     // Calculate buffer size based on duration.
 
     size_t metaSize = 0;
+    uint32_t sampleRate = curStreamParams_.customSampleRate == 0 ? curStreamParams_.samplingRate :
+            curStreamParams_.customSampleRate;
     if (curStreamParams_.encoding == ENCODING_AUDIOVIVID) {
         CHECK_AND_RETURN_LOG(converter_ != nullptr, "converter is not inited");
         metaSize = converter_->GetMetaSize();
         converter_->GetInputBufferSize(cbBufferSize_);
     } else {
-        cbBufferSize_ = static_cast<size_t>(bufferDurationInUs * curStreamParams_.samplingRate / AUDIO_US_PER_S) *
+        cbBufferSize_ = static_cast<size_t>(bufferDurationInUs * sampleRate / AUDIO_US_PER_S) *
             sizePerFrameInByte_;
     }
+    uint64_t durationInFrame = bufferDurationInUs * sampleRate / AUDIO_US_PER_S;
+    SetCacheSize(durationInFrame);
     AUDIO_INFO_LOG("duration %{public}" PRIu64 ", ecodingType: %{public}d, size: %{public}zu, metaSize: %{public}zu",
         bufferDurationInUs, curStreamParams_.encoding, cbBufferSize_, metaSize);
     std::lock_guard<std::mutex> lock(cbBufferMutex_);
@@ -414,7 +417,7 @@ bool RendererInClientInner::CheckBufferNeedWrite()
     size_t writableSizeInByte = static_cast<size_t>(writableInFrame) * sizePerFrameInByte_;
 
     int32_t readableFrames = clientBuffer_->GetReadableDataFrames();
-    AUTO_CTRACE("CheckBufferNeedWrite writeable:%d readable:%d cacheSize:%d", writableInFrame, readableFrames,
+    AUTO_CTRACE("CheckBufferNeedWrite writeable:%d readable:%d cacheSize:%u", writableInFrame, readableFrames,
         cacheSizeInFrame_.load());
     if (writableInFrame <= 0) {
         return false;
@@ -429,7 +432,7 @@ bool RendererInClientInner::CheckBufferNeedWrite()
         return false;
     }
 
-    RETURN_RET_IF(readableFrames <= cacheSizeInFrame_, true);
+    RETURN_RET_IF(readableFrames <= static_cast<int32_t>(cacheSizeInFrame_), true);
 
     return false;
 }
@@ -539,8 +542,8 @@ bool RendererInClientInner::WriteStaticCallbackFunc()
     Trace traceLoop("RendererInClientInner::WriteStaticCallbackFunc");
     if (!WaitForRunning()) {
         return true;
-
-    Trace traceLoop("WaitForPlayFinishedOnce");
+    }
+    Trace trace("WaitForPlayFinishedOnce");
     FutexCode futexRes = clientBuffer_->WaitFor(-1, // WJJ 这块死等是否合理？
         [this] () {
             if (state_ != RUNNING) {
@@ -551,7 +554,7 @@ bool RendererInClientInner::WriteStaticCallbackFunc()
                 return true;
             }
 
-            return clientBuffer_->IsNeedSendLoopEndCallback() || clientBuffer_->IsNeedSendBufferEndCallback()
+            return clientBuffer_->IsNeedSendLoopEndCallback() || clientBuffer_->IsNeedSendBufferEndCallback();
         });
     if (futexRes != SUCCESS) {
         AUDIO_ERR_LOG("futex err: %{public}d", futexRes);
@@ -562,7 +565,7 @@ bool RendererInClientInner::WriteStaticCallbackFunc()
     }
 
     std::unique_lock<std::mutex> staticBufferLock(staticBufferMutex_);
-    while(clientBuffer_->IsNeedSendBufferEndCallback()) {
+    while (clientBuffer_->IsNeedSendBufferEndCallback()) {
         audioStaticBufferEventCallback_->OnStaticBufferEvent(BUFFER_END_EVENT);
         clientBuffer_->DecreaseBufferEndCallbackSendTimes();
     }
@@ -1086,19 +1089,6 @@ void RendererInClientInner::SetSharedMemory(std::shared_ptr<AudioSharedMemory> s
     sharedMemory_ = sharedMemory;
 }
 
-void RendererInClientInner::SetStaticClientBuffer(std::shared_ptr<AudioSharedMemory> sharedMemory)
-{
-    CHECK_AND_RETURN(sharedMemory != nullptr);
-    CHECK_AND_RETURN_RET_LOG(IAudioStream::GetByteSizePerFrame(curStreamParams_, sizePerFrameInByte_) == SUCCESS,
-        ERROR_INVALID_PARAM, "GetByteSizePerFrame failed with invalid params");
-    uint32_t totalSizeInFrame = sharedMemory_->GetSize() / sizePerFrameInByte_;
-    clientBuffer_ = OHAudioBufferBase::CreateFromRemote(totalSizeInFrame, sizePerFrameInByte_,
-        AudioBufferHolder : AUDIO_APP_SHARED, sharedMemory_->GetFd());
-    CHECK_AND_RETURN_RET_LOG(clientBuffer_ != nullptr, ERROR, "SetStaticClientBuffer failed!");
-    AUDIO_INFO_LOG("SetStaticBuffer SUCCESS, totalSizeInFrame_[%{public}u] sizePerFrameInByte_[%{public}zu]",
-        totalSizeInFrame, sizePerFrameInByte_);
-}
-
 int32_t RendererInClientInner::SetStaticBufferEventCallback(std::shared_ptr<StaticBufferEventCallback> callback)
 {
     CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "Invalid null callback");
@@ -1108,7 +1098,7 @@ int32_t RendererInClientInner::SetStaticBufferEventCallback(std::shared_ptr<Stat
     return SUCCESS;
 }
 
-int32_t RendererInClientInner::SetLoopTimes(uint64_t bufferLoopTimes)
+int32_t RendererInClientInner::SetLoopTimes(int64_t bufferLoopTimes)
 {
     CHECK_AND_RETURN_RET_LOG(clientBuffer_ != nullptr, ERR_ILLEGAL_STATE, "clientBuffer is nullptr!");
     CHECK_AND_RETURN_RET_LOG(!clientBuffer_->IsStreamInRunning(), ERR_ILLEGAL_STATE, "currentStream is running");

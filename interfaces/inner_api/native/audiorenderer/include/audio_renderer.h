@@ -282,7 +282,7 @@ public:
      * refer AudioRendererOptions in audio_info.h.
      * @param sharedMemory The shared memory structure containing the data to be played.
      * refer AudioSharedMemory in audio_shared_memory.h
-     * @param callback 此处需要一个注释
+     * @param callback Call the registered callback when the corresponding event ID operation is triggered.
      * @param appInfo Originating application's uid and token id can be passed here
      * 
      * @return Returns shared pointer to the AudioRenderer object
@@ -295,13 +295,13 @@ public:
         const AppInfo &appinfo = AppInfo());
 
     /**
-     * @brief Sets audio privacy type.
+     * @brief Sets buffer LoopTimes.
      *
-     * @param privacyType Indicates information about audio privacy type. For details, see
-     * {@link AudioPrivacyType}.
+     * @param bufferLoopTimes Indicates The cache will be played in a loop for the specified number of times.
+     * Setting it to -1 indicates continuous looping.
      * @since 22
      */
-    virtual int32_t SetLoopTimes(uint64_t bufferLoopTimes) = 0;
+    virtual int32_t SetLoopTimes(int64_t bufferLoopTimes) = 0;
 
     /**
      * @brief Sets audio privacy type.
@@ -1164,7 +1164,7 @@ public:
      * defined in {@link audio_errors.h} otherwise.
      * @since 22
      */
-    virtual int32_t SetTarget(RenderTarget target) const { return 0; };
+    virtual int32_t SetTarget(RenderTarget target) { return 0; };
 
     /**
      * @brief Obtains the current render target

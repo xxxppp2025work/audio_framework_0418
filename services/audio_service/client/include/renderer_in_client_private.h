@@ -226,7 +226,7 @@ public:
     bool IsRestoreNeeded() override;
     void SetSharedMemory(std::shared_ptr<AudioSharedMemory> sharedMemory) override;
     int32_t SetStaticBufferEventCallback(std::shared_ptr<StaticBufferEventCallback> callback) override;
-    int32_t SetLoopTimes(uint64_t bufferLoopTimes) override;
+    int32_t SetLoopTimes(int64_t bufferLoopTimes) override;
 
 private:
     void RegisterTracker(const std::shared_ptr<AudioClientTracker> &proxyObj);
@@ -248,6 +248,7 @@ private:
     void InitCallbackBuffer(uint64_t bufferDurationInUs);
     void CallClientHandle();
     bool WriteCallbackFunc();
+    bool WriteStaticCallbackFunc();
     // for callback mode. Check status if not running, wait for start or release.
     bool WaitForRunning();
     bool ProcessSpeed(uint8_t *&buffer, size_t &bufferSize, bool &speedCached);

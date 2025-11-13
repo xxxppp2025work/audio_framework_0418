@@ -58,20 +58,24 @@ public:
     int32_t AddCaptureInjectorInner();
     int32_t RemoveCaptureInjector(bool noCapturer);
     int32_t RemoveCaptureInjectorInner(bool noCapturer);
-    void ReleaseCaptureInjector(uint32_t streamId);
+    void ReleaseCaptureInjector();
     void RebuildCaptureInjector(uint32_t streamId);
     std::shared_ptr<AudioPipeInfo> FindCaptureVoipPipe(
-        std::vector<std::shared_ptr<AudioPipeInfo>> pipeInfos, VoipType &type);
-    void FetchCapDeviceInjectPreProc(std::vector<std::shared_ptr<AudioPipeInfo>> pipeInfos, bool &removeFlag);
-    void FetchCapDeviceInjectPostProc(std::vector<std::shared_ptr<AudioPipeInfo>> pipeInfos, bool &removeFlag);
+        std::vector<std::shared_ptr<AudioPipeInfo>> pipeInfos, uint32_t &streamId);
+    std::shared_ptr<AudioPipeInfo> FindPipeByStreamId(
+        std::vector<std::shared_ptr<AudioPipeInfo>> pipeInfos, VoipType &type, uint32_t &streamId);
+    void FetchCapDeviceInjectPreProc(std::vector<std::shared_ptr<AudioPipeInfo>> pipeInfos,
+        bool &removeFlag, uint32_t &streamId);
+    void FetchCapDeviceInjectPostProc(std::vector<std::shared_ptr<AudioPipeInfo>> pipeInfos,
+        bool &removeFlag, uint32_t &streamId);
     bool HasRunningVoipStream(const std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamVec);
 
     void AddInjectorStreamId(const uint32_t streamId);
     void DeleteInjectorStreamId(const uint32_t streamId);
     bool IsActivateInterruptStreamId(const uint32_t streamId);
     void SendInterruptEventToInjectorStreams(const std::shared_ptr<AudioPolicyServerHandler> &handler);
-    void SetAllRendererInjectStreamsMuteInner();
-    void SetAllRendererInjectStreamsMute();
+    void SetInjectStreamsMuteForInjection(uint32_t streamId);
+    void SetInjectStreamsMuteForPlayback(uint32_t streamId);
     void SetInjectorStreamsMute(bool newMicrophoneMute);
 
 private:
@@ -87,12 +91,12 @@ private:
     bool isConnected_;
     VoipType voipType_;
     std::unordered_map<uint32_t, std::shared_ptr<AudioStreamDescriptor>> rendererStreamMap_ = {};
+    std::unordered_map<uint32_t, bool> rendererMuteStreamMap_ = {};
     AudioIOHandleMap &audioIOHandleMap_;
     IAudioPolicyInterface &audioPolicyManager_;
     std::shared_ptr<AudioPipeManager> pipeManager_ = nullptr;
     std::shared_mutex injectLock_;
     std::unordered_set<uint32_t> injectorStreamIds_;
-    bool isNeedSetMuteRenderer_ = false;
     bool isNeedMuteRenderer_ = false;
 };
 } //  namespace AudioStandard

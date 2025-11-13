@@ -38,6 +38,7 @@ const int32_t AUDIO_POLICY_SERVICE_ID = 3009;
 const uint32_t LIMIT_MAX = static_cast<uint32_t>(AudioServerInterfaceCode::AUDIO_SERVER_CODE_MAX);
 const int32_t MAX_BYTES = 1024;
 const size_t MAX_BUNDLE_NAME_LENGTH = 64;
+constexpr size_t MAX_RANDOM_STRING_LENGTH = 128;
 const size_t THRESHOLD = 10;
 constexpr float SCALE = 128.0f;
 constexpr float BIAS  = 1.0f;
@@ -323,6 +324,31 @@ const std::vector<StreamUsage> g_streamUsages = {
     STREAM_USAGE_VOICE_CALL_ASSISTANT
 };
 
+static const std::vector<DataTransferStateChangeType> g_dataTransferStateChangeTypes = {
+    AUDIO_STREAM_START,
+    AUDIO_STREAM_STOP,
+    AUDIO_STREAM_PAUSE,
+    DATA_TRANS_STOP,
+    DATA_TRANS_RESUME,
+};
+
+AudioRendererDataTransferStateChangeInfo ConsumeAudioRendererDataTransferStateChangeInfo(FuzzedDataProvider &provider);
+
+AudioRendererDataTransferStateChangeInfo ConsumeAudioRendererDataTransferStateChangeInfo(FuzzedDataProvider &provider)
+{
+    AudioRendererDataTransferStateChangeInfo ret;
+    ret.clientPid = provider.ConsumeIntegral<int32_t>();
+    ret.clientUID = provider.ConsumeIntegral<int32_t>();
+    ret.sessionId = provider.ConsumeIntegral<int32_t>();
+    ret.streamUsage = g_streamUsages[provider.ConsumeIntegral<uint32_t>() % g_streamUsages.size()];
+    ret.stateChangeType = g_dataTransferStateChangeTypes[provider.ConsumeIntegral<uint32_t>() % g_streamUsages.size()];
+    ret.isBackground = provider.ConsumeIntegral<int32_t>() % NUM_2;
+    for (int i = 0; i < MAX_DATATRANS_TYPE; i++) {
+        ret.badDataRatio[i] = provider.ConsumeIntegral<int32_t>();
+    }
+    return ret;
+}
+
 class DataTransferStateChangeCallbackInnerFuzzTest : public DataTransferStateChangeCallbackInner {
 public:
     void OnDataTransferStateChange(const int32_t &callbackId,
@@ -468,20 +494,6 @@ void AudioServerGetMaxAmplitudeTest()
     MessageParcel reply;
     MessageOption option;
     AudioServerPtr->OnRemoteRequest(static_cast<uint32_t>(AudioServerInterfaceCode::GET_MAX_AMPLITUDE),
-        data, reply, option);
-}
-
-void AudioServerResetAudioEndpointTest()
-{
-    MessageParcel data;
-    data.WriteInterfaceToken(FORMMGR_INTERFACE_TOKEN);
-    sptr<AudioServer> AudioServerPtr = sptr<AudioServer>::MakeSptr(SYSTEM_ABILITY_ID, RUN_ON_CREATE);
-    MessageParcel reply;
-    MessageOption option;
-    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
-    int32_t deviceType = provider.ConsumeIntegral<int32_t>();
-    data.WriteInt32(deviceType);
-    AudioServerPtr->OnRemoteRequest(static_cast<uint32_t>(AudioServerInterfaceCode::RESET_AUDIO_ENDPOINT),
         data, reply, option);
 }
 
@@ -738,8 +750,6 @@ void AudioServerAudioWorkgroupCreateTest()
     MessageParcel data;
     data.WriteInterfaceToken(FORMMGR_INTERFACE_TOKEN);
     FuzzedDataProvider provider(RAW_DATA, g_dataSize);
-    int32_t testPid = provider.ConsumeIntegral<int32_t>();
-    data.WriteInt32(static_cast<int32_t>(testPid));
 
     sptr<AudioServer> AudioServerPtr = sptr<AudioServer>::MakeSptr(SYSTEM_ABILITY_ID, RUN_ON_CREATE);
     MessageParcel reply;
@@ -753,9 +763,7 @@ void AudioServerAudioWorkgroupReleaseTest()
     MessageParcel data;
     data.WriteInterfaceToken(FORMMGR_INTERFACE_TOKEN);
     FuzzedDataProvider provider(RAW_DATA, g_dataSize);
-    int32_t testPid = provider.ConsumeIntegral<int32_t>();
     int32_t workgroupId = provider.ConsumeIntegral<int32_t>();
-    data.WriteInt32(static_cast<int32_t>(testPid));
     data.WriteInt32(static_cast<int32_t>(workgroupId));
 
     sptr<AudioServer> AudioServerPtr = sptr<AudioServer>::MakeSptr(SYSTEM_ABILITY_ID, RUN_ON_CREATE);
@@ -770,10 +778,8 @@ void AudioServerAudioWorkgroupAddThreadTest()
     MessageParcel data;
     data.WriteInterfaceToken(FORMMGR_INTERFACE_TOKEN);
     FuzzedDataProvider provider(RAW_DATA, g_dataSize);
-    int32_t testPid = provider.ConsumeIntegral<int32_t>();
     int32_t workgroupId = provider.ConsumeIntegral<int32_t>();
     int32_t tokenId = provider.ConsumeIntegral<int32_t>();
-    data.WriteInt32(static_cast<int32_t>(testPid));
     data.WriteInt32(static_cast<int32_t>(workgroupId));
     data.WriteInt32(static_cast<int32_t>(tokenId));
 
@@ -789,10 +795,8 @@ void AudioServerAudioWorkgroupRemoveThreadTest()
     MessageParcel data;
     data.WriteInterfaceToken(FORMMGR_INTERFACE_TOKEN);
     FuzzedDataProvider provider(RAW_DATA, g_dataSize);
-    int32_t testPid = provider.ConsumeIntegral<int32_t>();
     int32_t workgroupId = provider.ConsumeIntegral<int32_t>();
     int32_t tokenId = provider.ConsumeIntegral<int32_t>();
-    data.WriteInt32(static_cast<int32_t>(testPid));
     data.WriteInt32(static_cast<int32_t>(workgroupId));
     data.WriteInt32(static_cast<int32_t>(tokenId));
 
@@ -808,11 +812,9 @@ void AudioServerAudioWorkgroupStartGroupTest()
     MessageParcel data;
     data.WriteInterfaceToken(FORMMGR_INTERFACE_TOKEN);
     FuzzedDataProvider provider(RAW_DATA, g_dataSize);
-    int32_t testPid = provider.ConsumeIntegral<int32_t>();
     int32_t workgroupId = provider.ConsumeIntegral<int32_t>();
     uint64_t startTime = provider.ConsumeIntegral<uint64_t>();
     uint64_t deadlineTime = provider.ConsumeIntegral<uint64_t>();
-    data.WriteInt32(static_cast<int32_t>(testPid));
     data.WriteInt32(static_cast<int32_t>(workgroupId));
     data.WriteUint64(static_cast<int32_t>(startTime));
     data.WriteUint64(static_cast<int32_t>(deadlineTime));
@@ -829,9 +831,7 @@ void AudioServerAudioWorkgroupStopGroupTest()
     MessageParcel data;
     data.WriteInterfaceToken(FORMMGR_INTERFACE_TOKEN);
     FuzzedDataProvider provider(RAW_DATA, g_dataSize);
-    int32_t testPid = provider.ConsumeIntegral<int32_t>();
     int32_t workgroupId = provider.ConsumeIntegral<int32_t>();
-    data.WriteInt32(static_cast<int32_t>(testPid));
     data.WriteInt32(static_cast<int32_t>(workgroupId));
 
     sptr<AudioServer> AudioServerPtr = sptr<AudioServer>::MakeSptr(SYSTEM_ABILITY_ID, RUN_ON_CREATE);
@@ -1675,30 +1675,27 @@ void AudioServerSetBtHdiInvalidStateFuzzTest()
 void AudioServerCreateAudioWorkgroupFuzzTest()
 {
     FuzzedDataProvider provider(RAW_DATA, g_dataSize);
-    int32_t pid = provider.ConsumeIntegral<int32_t>();
     sptr<IRemoteObject> object = nullptr;
     int32_t workgroupId = provider.ConsumeIntegral<int32_t>();
     sptr<AudioServer> audioServerPtr = sptr<AudioServer>::MakeSptr(SYSTEM_ABILITY_ID, RUN_ON_CREATE);
-    audioServerPtr->CreateAudioWorkgroup(pid, object, workgroupId);
+    audioServerPtr->CreateAudioWorkgroup(object, workgroupId);
 }
 
 void AudioServerReleaseAudioWorkgroupFuzzTest()
 {
     FuzzedDataProvider provider(RAW_DATA, g_dataSize);
-    int32_t pid = provider.ConsumeIntegral<int32_t>();
     int32_t workgroupId = provider.ConsumeIntegral<int32_t>();
     sptr<AudioServer> audioServerPtr = sptr<AudioServer>::MakeSptr(SYSTEM_ABILITY_ID, RUN_ON_CREATE);
-    audioServerPtr->ReleaseAudioWorkgroup(pid, workgroupId);
+    audioServerPtr->ReleaseAudioWorkgroup(workgroupId);
 }
 
 void AudioServerAddThreadToGroupFuzzTest()
 {
     FuzzedDataProvider provider(RAW_DATA, g_dataSize);
-    int32_t pid = provider.ConsumeIntegral<int32_t>();
     int32_t workgroupId = provider.ConsumeIntegral<int32_t>();
     int32_t tokenId = provider.ConsumeIntegral<int32_t>();
     sptr<AudioServer> audioServerPtr = sptr<AudioServer>::MakeSptr(SYSTEM_ABILITY_ID, RUN_ON_CREATE);
-    audioServerPtr->AddThreadToGroup(pid, workgroupId, tokenId);
+    audioServerPtr->AddThreadToGroup(workgroupId, tokenId);
 }
 
 void AudioServerForceStopAudioStreamFuzzTest()
@@ -1712,21 +1709,19 @@ void AudioServerForceStopAudioStreamFuzzTest()
 void AudioServerStartGroupFuzzTest()
 {
     FuzzedDataProvider provider(RAW_DATA, g_dataSize);
-    int32_t pid = provider.ConsumeIntegral<int32_t>();
     int32_t workgroupId = provider.ConsumeIntegral<int32_t>();
     uint64_t startTime = provider.ConsumeIntegral<uint64_t>();
     uint64_t deadlineTime = provider.ConsumeIntegral<uint64_t>();
     sptr<AudioServer> audioServerPtr = sptr<AudioServer>::MakeSptr(SYSTEM_ABILITY_ID, RUN_ON_CREATE);
-    audioServerPtr->StartGroup(pid, workgroupId, startTime, deadlineTime);
+    audioServerPtr->StartGroup(workgroupId, startTime, deadlineTime);
 }
 
 void AudioServerStopGroupFuzzTest()
 {
     FuzzedDataProvider provider(RAW_DATA, g_dataSize);
-    int32_t pid = provider.ConsumeIntegral<int32_t>();
     int32_t workgroupId = provider.ConsumeIntegral<int32_t>();
     sptr<AudioServer> audioServerPtr = sptr<AudioServer>::MakeSptr(SYSTEM_ABILITY_ID, RUN_ON_CREATE);
-    audioServerPtr->StopGroup(pid, workgroupId);
+    audioServerPtr->StopGroup(workgroupId);
 }
 
 void AudioServerSetActiveOutputDeviceFuzzTest()
@@ -1897,6 +1892,62 @@ void AudioServerSetRenderWhitelistFuzzTest()
     audioServerPtr->SetRenderWhitelist(list);
 }
 
+void AudioServerCheckVoiceCallRecorderPermissionFuzzTest()
+{
+    sptr<AudioServer> audioServerPtr = sptr<AudioServer>::MakeSptr(SYSTEM_ABILITY_ID, RUN_ON_CREATE);
+    CHECK_AND_RETURN(audioServerPtr != nullptr);
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+
+    auto tokenID = static_cast<Security::AccessToken::AccessTokenID>(provider.ConsumeIntegral<uint64_t>());
+
+    (void)audioServerPtr->CheckVoiceCallRecorderPermission(tokenID);
+}
+
+void AudioServerAddAndRemoveCaptureInjectorFuzzTest()
+{
+    sptr<AudioServer> audioServerPtr = sptr<AudioServer>::MakeSptr(SYSTEM_ABILITY_ID, RUN_ON_CREATE);
+    CHECK_AND_RETURN(audioServerPtr != nullptr);
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+
+    auto sinkPortidx = provider.ConsumeIntegral<uint32_t>();
+    auto rate = provider.ConsumeRandomLengthString(MAX_RANDOM_STRING_LENGTH);
+    auto format = provider.ConsumeRandomLengthString(MAX_RANDOM_STRING_LENGTH);
+    auto channels = provider.ConsumeRandomLengthString(MAX_RANDOM_STRING_LENGTH);
+    auto bufferSize = provider.ConsumeRandomLengthString(MAX_RANDOM_STRING_LENGTH);
+
+    (void)audioServerPtr->AddCaptureInjector(sinkPortidx, rate, format, channels, bufferSize);
+    (void)audioServerPtr->RemoveCaptureInjector(sinkPortidx);
+}
+
+void DataTransferStateChangeCallbackInnerImplOnDataTransferStateChangeFuzzTest()
+{
+    DataTransferStateChangeCallbackInnerImpl dataTransferStateChangeCallbackInnerImpl;
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+    
+    auto callbackId = provider.ConsumeIntegral<int32_t>();
+    auto info = ConsumeAudioRendererDataTransferStateChangeInfo(provider);
+
+    dataTransferStateChangeCallbackInnerImpl.OnDataTransferStateChange(callbackId, info);
+}
+
+void DataTransferStateChangeCallbackInnerImplReportEventFuzzTest()
+{
+    DataTransferStateChangeCallbackInnerImpl dataTransferStateChangeCallbackInnerImpl;
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+
+    auto info = ConsumeAudioRendererDataTransferStateChangeInfo(provider);
+
+    dataTransferStateChangeCallbackInnerImpl.ReportEvent(info);
+}
+
+void PipeInfoGuardSetReleaseFlagFuzzTest()
+{
+    PipeInfoGuard pipeinfoGuard(0);
+    FuzzedDataProvider provider(RAW_DATA, g_dataSize);
+
+    pipeinfoGuard.SetReleaseFlag(provider.ConsumeIntegral<int32_t>() % NUM_2);
+}
+
 TestFuncs g_testFuncs[] = {
     AudioServerDumpTest,
     AudioServerGetUsbParameterTest,
@@ -1918,7 +1969,6 @@ TestFuncs g_testFuncs[] = {
     AudioServerResetRouteForDisconnectFuzzTest,
     AudioServerGetEffectLatencyTest,
     AudioServerGetMaxAmplitudeTest,
-    AudioServerResetAudioEndpointTest,
     AudioServerCreatePlaybackCapturerManagerTest,
     AudioServerSetOutputDeviceSinkTest,
     AudioServerSetAudioMonoStateTest,
@@ -2007,6 +2057,11 @@ TestFuncs g_testFuncs[] = {
     AudioServerCheckRemoteDeviceStateSwitchCaseFuzzTest,
     AudioServerCheckInnerRecorderPermissionSourceTypeFuzzTest,
     AudioServerSetRenderWhitelistFuzzTest,
+    AudioServerCheckVoiceCallRecorderPermissionFuzzTest,
+    AudioServerAddAndRemoveCaptureInjectorFuzzTest,
+    DataTransferStateChangeCallbackInnerImplOnDataTransferStateChangeFuzzTest,
+    DataTransferStateChangeCallbackInnerImplReportEventFuzzTest,
+    PipeInfoGuardSetReleaseFlagFuzzTest,
 };
 
 void FuzzTest(const uint8_t* rawData, size_t size)

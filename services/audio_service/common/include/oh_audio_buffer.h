@@ -101,8 +101,8 @@ struct BasicBufferInfo {
     RestoreInfo restoreInfo;
 
     // only for static renderer
-    std::atomic<uint64_t> BufferEndCallbackSendTimes = 0;
-    std::atomic<bool> needSendLoopEndCallback_ = false;
+    std::atomic<uint64_t> bufferEndCallbackSendTimes = 0;
+    std::atomic<bool> needSendLoopEndCallback = false;
 };
 static_assert(std::is_standard_layout<BasicBufferInfo>::value == true, "is not standard layout!");
 static_assert(std::is_trivially_copyable<BasicBufferInfo>::value == true, "is not trivially copyable!");
@@ -246,7 +246,7 @@ public:
     void DecreaseBufferEndCallbackSendTimes();
     bool IsNeedSendBufferEndCallback();
     bool IsNeedSendLoopEndCallback();
-    void ResetSendLoopEndCallback();
+    void SetIsNeedSendLoopEndCallback(bool value);
 
     int32_t SetLoopTimes(uint64_t times);
     uint64_t GetTotalLoopTimes();
@@ -298,8 +298,8 @@ private:
 
     // for static renderer
     bool isStatic_ = false;
-    uint64_t totalLoopTimes_ = 0;
-    uint64_t currentLoopTimes_ = 0;
+    int64_t totalLoopTimes_ = 0;
+    int64_t currentLoopTimes_ = 0;
     size_t curStaticDataPos_ = 0;
 };
 

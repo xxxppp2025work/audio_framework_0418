@@ -106,7 +106,7 @@ public:
     float GetMaxStreamVolume() const override;
     int32_t GetCurrentOutputDevices(AudioDeviceDescriptor &deviceInfo) const override;
     uint32_t GetUnderflowCount() const override;
-    int32_t SetTarget(RenderTarget target) const override;
+    int32_t SetTarget(RenderTarget target) override;
     RenderTarget GetTarget() const override;
 
     int32_t RegisterOutputDeviceChangeWithInfoCallback(
@@ -159,10 +159,11 @@ public:
     void ResetFirstFrameState() override;
 
     void SetInterruptEventCallbackType(InterruptEventCallbackType callbackType) override;
-    int32_t SetLoopTimes(uint64_t bufferLoopTimes) override;
+    int32_t SetLoopTimes(int64_t bufferLoopTimes) override;
 
     bool IsVirtualKeyboard(const int32_t flags);
     void HandleSetRendererInfoByOptions(const AudioRendererOptions &rendererOptions, const AppInfo &appInfo);
+    void SetStaticRendererBuffer(std::shared_ptr<AudioSharedMemory> sharedBuffer);
     static inline AudioStreamParams ConvertToAudioStreamParams(const AudioRendererParams params)
     {
         AudioStreamParams audioStreamParams;
@@ -183,6 +184,7 @@ public:
     std::shared_ptr<IAudioStream> audioStream_;
     bool abortRestore_ = false;
     mutable bool isStillZeroStreamVolume_ = false;
+    std::shared_ptr<AudioSharedMemory> sharedMemory_ = nullptr;
 
     explicit AudioRendererPrivate(AudioStreamType audioStreamType, const AppInfo &appInfo, bool createStream = true);
 
@@ -251,9 +253,8 @@ private:
     void SetReleaseFlagNoLock(bool releaseFlag);
     bool IsRestoreOrStopNeeded();
     void SetInSwitchingFlag(bool inSwitchingFlag);
-    void SetStaticRendererBuffer(std::shared_ptr<AudioSharedMemory> sharedBuffer);
     bool IsStaticRenderer();
-    void SetStaticBufferCallback(std::shared_ptr<StaticBufferEventCallback> callback);
+    int32_t SetStaticBufferCallback(std::shared_ptr<StaticBufferEventCallback> callback);
 
     std::shared_ptr<AudioInterruptCallback> audioInterruptCallback_ = nullptr;
     std::shared_ptr<AudioStreamCallback> audioStreamCallback_ = nullptr;
@@ -304,8 +305,6 @@ private:
     std::condition_variable taskLoopCv_;
     std::mutex inSwitchingMtx_;
     bool inSwitchingFlag_ = false;
-
-    std::shared_ptr<AudioSharedMemory> sharedMemory_ = nullptr;
 };
 
 class AudioRendererInterruptCallbackImpl : public AudioInterruptCallback {

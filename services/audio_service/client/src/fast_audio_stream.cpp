@@ -1217,6 +1217,13 @@ void FastAudioStream::SetCallStartByUserTid(pid_t tid)
     lastCallStartByUserTid_ = tid;
 }
 
+int32_t FastAudioStream::SetRebuildFlag()
+{
+    CHECK_AND_RETURN_RET_LOG(processClient_ != nullptr, ERROR, "processClient_ is null");
+    processClient_->SetRebuildFlag();
+    return SUCCESS;
+}
+
 void FastAudioStream::SetCallbackLoopTid(int32_t tid)
 {
     std::unique_lock<std::mutex> waitLock(callbackLoopTidMutex_);
@@ -1279,7 +1286,7 @@ int32_t FastAudioStream::SetStaticBufferEventCallback(std::shared_ptr<StaticBuff
     return processClient_->SetStaticBufferEventCallback();
 }
 
-int32_t FastAudioStream::::SetLoopTimes(uint64_t bufferLoopTimes)
+int32_t FastAudioStream::::SetLoopTimes(int64_t bufferLoopTimes)
 {
     CHECK_AND_RETURN_RET_LOG(processClient_ != nullptr, false, "processClient_ is null");
     CHECK_AND_RETURN_RET_LOG(renderMode_ == RENDER_MODE_CALLBACK, ERR_INCORRECT_MODE, "incorrect render mode");

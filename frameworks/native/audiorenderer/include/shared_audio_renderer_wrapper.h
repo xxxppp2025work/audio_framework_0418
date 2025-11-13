@@ -482,7 +482,7 @@ public:
         return sharedAudioRenderer_->SetInterruptEventCallbackType(callbackType);
     }
 
-    int32_t SetTarget(RenderTarget target) const override
+    int32_t SetTarget(RenderTarget target) override
     {
         return sharedAudioRenderer_->SetTarget(target);
     }
@@ -492,7 +492,7 @@ public:
         return sharedAudioRenderer_->GetTarget();
     }
 
-    int32_t SetLoopTimes(uint64_t bufferLoopTimes) override
+    int32_t SetLoopTimes(int64_t bufferLoopTimes) override
     {
         return sharedAudioRenderer_->SetLoopTimes(bufferLoopTimes);
     }

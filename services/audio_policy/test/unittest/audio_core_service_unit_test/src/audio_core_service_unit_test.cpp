@@ -280,6 +280,57 @@ HWTEST_F(AudioCoreServiceUnitTest, SetPreferredInputDeviceIfValid_002, TestSize.
 
 /**
 * @tc.name  : Test AudioCoreService.
+* @tc.number: SetPreferredInputDeviceIfValid_003
+* @tc.desc  : Test CreateCapturerClient - Create stream with (S32 48k STEREO) will be successful..
+*/
+HWTEST_F(AudioCoreServiceUnitTest, SetPreferredInputDeviceIfValid_003, TestSize.Level1)
+{
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->preferredInputDevice.deviceType_ = DEVICE_TYPE_INVALID;
+    streamDesc->sessionId_ = 1;
+    streamDesc->capturerInfo_.sourceType = SOURCE_TYPE_INVALID;
+
+    AudioCoreService audioCoreService;
+
+    EXPECT_NO_THROW(audioCoreService.SetPreferredInputDeviceIfValid(streamDesc));
+}
+
+/**
+* @tc.name  : Test AudioCoreService.
+* @tc.number: SetPreferredInputDeviceIfValid_004
+* @tc.desc  : Test CreateCapturerClient - Create stream with (S32 48k STEREO) will be successful..
+*/
+HWTEST_F(AudioCoreServiceUnitTest, SetPreferredInputDeviceIfValid_004, TestSize.Level1)
+{
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->preferredInputDevice.deviceType_ = DEVICE_TYPE_SPEAKER;
+    streamDesc->sessionId_ = 1;
+    streamDesc->capturerInfo_.sourceType = SOURCE_TYPE_PLAYBACK_CAPTURE;
+
+    AudioCoreService audioCoreService;
+
+    EXPECT_NO_THROW(audioCoreService.SetPreferredInputDeviceIfValid(streamDesc));
+}
+
+/**
+* @tc.name  : Test AudioCoreService.
+* @tc.number: SetPreferredInputDeviceIfValid_005
+* @tc.desc  : Test CreateCapturerClient - Create stream with (S32 48k STEREO) will be successful..
+*/
+HWTEST_F(AudioCoreServiceUnitTest, SetPreferredInputDeviceIfValid_005, TestSize.Level1)
+{
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->preferredInputDevice.deviceType_ = DEVICE_TYPE_BT_SPP;
+    streamDesc->sessionId_ = 1;
+    streamDesc->capturerInfo_.sourceType = SOURCE_TYPE_VOICE_RECOGNITION;
+
+    AudioCoreService audioCoreService;
+
+    EXPECT_NO_THROW(audioCoreService.SetPreferredInputDeviceIfValid(streamDesc));
+}
+
+/**
+* @tc.name  : Test AudioCoreService.
 * @tc.number: SetDefaultOutputDevice_001
 * @tc.desc  : Test SetDefaultOutputDevice - Set DEVICE_TYPE_SPEAKER as default device to nonexistent session.
 */
@@ -395,6 +446,42 @@ HWTEST_F(AudioCoreServiceUnitTest, SetAudioScene_002, TestSize.Level1)
 {
     AUDIO_INFO_LOG("AudioCoreServiceUnitTest SetAudioScene_002 start");
     auto result = GetServerPtr()->eventEntry_->SetAudioScene(AUDIO_SCENE_DEFAULT);
+    EXPECT_EQ(result, SUCCESS);
+}
+
+/**
+* @tc.name  : Test AudioCoreService.
+* @tc.number: IsSameScene_001
+* @tc.desc  : Test IsSameScene.
+*/
+HWTEST_F(AudioCoreServiceUnitTest, IsSameScene_001, TestSize.Level1)
+{
+    GetServerPtr()->coreService_->audioActiveDevice_.currentActiveDevice_.deviceType_ =
+        DeviceType::DEVICE_TYPE_REMOTE_CAST;
+    GetServerPtr()->eventEntry_->SetAudioScene(AUDIO_SCENE_RINGING);
+    int32_t result = GetServerPtr()->eventEntry_->SetAudioScene(AUDIO_SCENE_DEFAULT);
+    EXPECT_EQ(result, SUCCESS);
+}
+
+/**
+* @tc.name  : Test AudioCoreService.
+* @tc.number: IsSameScene_002
+* @tc.desc  : Test IsSameScene.
+*/
+HWTEST_F(AudioCoreServiceUnitTest, IsSameScene_002, TestSize.Level1)
+{
+    GetServerPtr()->coreService_->audioActiveDevice_.currentActiveDevice_.deviceType_ =
+        DeviceType::DEVICE_TYPE_SPEAKER;
+    GetServerPtr()->coreService_->audioActiveDevice_.currentActiveDevice_.networkId_ =
+        REMOTE_NETWORK_ID;
+    GetServerPtr()->eventEntry_->SetAudioScene(AUDIO_SCENE_RINGING);
+    int32_t result = GetServerPtr()->eventEntry_->SetAudioScene(AUDIO_SCENE_DEFAULT);
+    EXPECT_EQ(result, SUCCESS);
+
+    GetServerPtr()->coreService_->audioActiveDevice_.currentActiveDevice_.networkId_ =
+        LOCAL_NETWORK_ID;
+    GetServerPtr()->eventEntry_->SetAudioScene(AUDIO_SCENE_RINGING);
+    result = GetServerPtr()->eventEntry_->SetAudioScene(AUDIO_SCENE_DEFAULT);
     EXPECT_EQ(result, SUCCESS);
 }
 
@@ -620,6 +707,31 @@ HWTEST_F(AudioCoreServiceUnitTest, SelectInputDevice_001, TestSize.Level1)
 
 /**
 * @tc.name  : Test AudioCoreService.
+* @tc.number: SelectInputDevice_002
+* @tc.desc  : Test SelectInputDevice - will return success.
+*/
+HWTEST_F(AudioCoreServiceUnitTest, SelectInputDevice_002, TestSize.Level1)
+{
+    AUDIO_INFO_LOG("AudioCoreServiceUnitTest SelectInputDevice_002 start");
+    sptr<AudioCapturerFilter> audioCapturerFilter = new(std::nothrow) AudioCapturerFilter();
+    vector<std::shared_ptr<AudioDeviceDescriptor>> devs;
+    auto inputDevs = AudioSystemManager::GetInstance()->GetDevices(DeviceFlag::INPUT_DEVICES_FLAG);
+    auto inputDevice =  inputDevs[0];
+    inputDevice->deviceRole_ = DeviceRole::INPUT_DEVICE;
+    inputDevice->networkId_ = LOCAL_NETWORK_ID;
+    devs.push_back(inputDevice);
+
+    constexpr int32_t BLUETOOTH_UID = 1002;
+    audioCapturerFilter->uid = BLUETOOTH_UID;
+    audioCapturerFilter->capturerInfo.sourceType == SOURCE_TYPE_VOICE_RECOGNITION;
+    audioCapturerFilter->capturerInfo.capturerFlags == 0;
+    AudioSceneManager::GetInstance().SetAudioScenePre(AUDIO_SCENE_DEFAULT);
+    auto ret = AudioRecoveryDevice::GetInstance().SelectInputDevice(audioCapturerFilter, devs);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+* @tc.name  : Test AudioCoreService.
 * @tc.number: NotifyRemoteRenderState_001
 * @tc.desc  : Test NotifyRemoteRenderState - will return success.
 */
@@ -728,39 +840,6 @@ HWTEST_F(AudioCoreServiceUnitTest, HandleNearlinkErrResult_001, TestSize.Level1)
     coreSvc->HandleNearlinkErrResult(result, devDesc, false);
     EXPECT_EQ(devDesc->deviceUsage_, static_cast<DeviceUsage>(static_cast<uint32_t>(devDesc->deviceUsage_) &
         ~static_cast<uint32_t>(DeviceUsage::MEDIA)));
-}
-
-/**
-* @tc.name  : Test AudioCoreService.
-* @tc.number: IsVoiceStreamType_001
-* @tc.desc  : Test IsVoiceStreamType
-*/
-HWTEST_F(AudioCoreServiceUnitTest, IsVoiceStreamType_001, TestSize.Level1)
-{
-    AUDIO_INFO_LOG("AudioCoreServiceUnitTest IsVoiceStreamType_001 start");
-    auto coreSvc = AudioCoreService::GetCoreService();
-    EXPECT_NE(coreSvc, nullptr);
-    EXPECT_TRUE(coreSvc->IsVoiceStreamType(StreamUsage::STREAM_USAGE_VOICE_COMMUNICATION));
-    EXPECT_TRUE(coreSvc->IsVoiceStreamType(StreamUsage::STREAM_USAGE_NOTIFICATION_RINGTONE));
-    EXPECT_TRUE(coreSvc->IsVoiceStreamType(StreamUsage::STREAM_USAGE_VIDEO_COMMUNICATION));
-    EXPECT_TRUE(coreSvc->IsVoiceStreamType(StreamUsage::STREAM_USAGE_VOICE_MODEM_COMMUNICATION));
-    EXPECT_TRUE(coreSvc->IsVoiceStreamType(StreamUsage::STREAM_USAGE_VOICE_RINGTONE));
-    EXPECT_FALSE(coreSvc->IsVoiceStreamType(StreamUsage::STREAM_USAGE_MUSIC));
-}
-
-/**
-* @tc.name  : Test AudioCoreService.
-* @tc.number: IsVoiceSourceType_001
-* @tc.desc  : Test IsVoiceSourceType
-*/
-HWTEST_F(AudioCoreServiceUnitTest, IsVoiceSourceType_001, TestSize.Level1)
-{
-    AUDIO_INFO_LOG("AudioCoreServiceUnitTest IsVoiceSourceType_001 start");
-    auto coreSvc = AudioCoreService::GetCoreService();
-    EXPECT_NE(coreSvc, nullptr);
-    EXPECT_TRUE(coreSvc->IsVoiceSourceType(SourceType::SOURCE_TYPE_VOICE_CALL));
-    EXPECT_TRUE(coreSvc->IsVoiceSourceType(SourceType::SOURCE_TYPE_VOICE_COMMUNICATION));
-    EXPECT_FALSE(coreSvc->IsVoiceSourceType(SourceType::SOURCE_TYPE_MIC));
 }
 
 /**
@@ -1065,13 +1144,6 @@ HWTEST_F(AudioCoreServiceUnitTest, IsForcedNormal_001, TestSize.Level1)
     result = GetServerPtr()->coreService_->IsForcedNormal(streamDesc);
     EXPECT_EQ(result, true);
     EXPECT_EQ(streamDesc->audioFlag_, AUDIO_OUTPUT_FLAG_NORMAL);
-    
-    streamDesc->rendererInfo_.rendererFlags = AUDIO_FLAG_NONE;
-    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_VIDEO_COMMUNICATION;
-    streamDesc->appInfo_.appUid = 666;
-    result = GetServerPtr()->coreService_->IsForcedNormal(streamDesc);
-    EXPECT_EQ(result, true);
-    EXPECT_EQ(streamDesc->audioFlag_, AUDIO_OUTPUT_FLAG_NORMAL);
 }
 
 /**
@@ -1084,19 +1156,23 @@ HWTEST_F(AudioCoreServiceUnitTest, IsForcedNormal_002, TestSize.Level1)
     ASSERT_NE(nullptr, GetServerPtr());
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     
-    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_VIDEO_COMMUNICATION;
-    streamDesc->appInfo_.appUid = 777;
+    streamDesc->rendererInfo_.originalFlag = AUDIO_FLAG_NONE;
+    streamDesc->rendererInfo_.rendererFlags = AUDIO_FLAG_NONE;
     bool result = GetServerPtr()->coreService_->IsForcedNormal(streamDesc);
     EXPECT_EQ(result, false);
-    EXPECT_EQ(streamDesc->audioFlag_, AUDIO_OUTPUT_FLAG_NORMAL);
+    EXPECT_EQ(streamDesc->audioFlag_, AUDIO_FLAG_NONE);
+
+    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_VIDEO_COMMUNICATION;
+    result = GetServerPtr()->coreService_->IsForcedNormal(streamDesc);
+    EXPECT_EQ(result, false);
+    EXPECT_EQ(streamDesc->audioFlag_, AUDIO_FLAG_NONE);
     
     streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_MEDIA;
     streamDesc->rendererInfo_.originalFlag = AUDIO_FLAG_NORMAL;
     streamDesc->rendererInfo_.rendererFlags = AUDIO_FLAG_NONE;
-    streamDesc->appInfo_.appUid = 888;
     result = GetServerPtr()->coreService_->IsForcedNormal(streamDesc);
     EXPECT_EQ(result, false);
-    EXPECT_EQ(streamDesc->audioFlag_, AUDIO_OUTPUT_FLAG_NORMAL);
+    EXPECT_EQ(streamDesc->audioFlag_, AUDIO_FLAG_NONE);
 }
 
 /**
@@ -1912,6 +1988,37 @@ HWTEST_F(AudioCoreServiceUnitTest, PlayBackToInjection_001, TestSize.Level1)
     ASSERT_NE(audioCoreService, nullptr);
     int32_t ret = audioCoreService->PlayBackToInjection(1111);
     EXPECT_NE(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : Test AudioCoreService.
+ * @tc.number: HandleMuteBeforeDeviceSwitch_001
+ * @tc.desc  : Test AudioCoreService::HandleMuteBeforeDeviceSwitch()
+ */
+HWTEST_F(AudioCoreServiceUnitTest, HandleMuteBeforeDeviceSwitch_001, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+
+    std::vector<AudioStreamStatus> streamStatusVec = {
+        STREAM_STATUS_NEW,
+        STREAM_STATUS_STARTED,
+        STREAM_STATUS_PAUSED,
+        STREAM_STATUS_STOPPED,
+        STREAM_STATUS_RELEASED
+    };
+    std::vector<std::shared_ptr<AudioStreamDescriptor>> streamDescs;
+    for (auto status : streamStatusVec) {
+        std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+        streamDesc->streamStatus_ = status;
+        streamDescs.push_back(streamDesc);
+    }
+
+    AudioStreamDeviceChangeReasonExt::ExtEnum extReason = AudioStreamDeviceChangeReasonExt::ExtEnum::OVERRODE;
+    AudioStreamDeviceChangeReasonExt reason(extReason);
+
+    auto result = audioCoreService->HandleMuteBeforeDeviceSwitch(streamDescs, reason);
+    EXPECT_TRUE(result);
 }
 
 /**

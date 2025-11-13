@@ -33,6 +33,7 @@
 #include <audio_session_info.h>
 #include <audio_stream_info.h>
 #include <audio_asr.h>
+#include "audio_shared_memory.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -351,6 +352,8 @@ enum CallbackChange : int32_t {
     CALLBACK_AUDIO_SESSION_DEVICE,
     CALLBACK_AUDIO_SESSION_INPUT_DEVICE,
     CALLBACK_SET_VOLUME_DEGREE_CHANGE,
+    CALLBACK_SET_DEVICE_INFO_UPDATE,
+    CALLBACK_COLLABORATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE,
     CALLBACK_MAX,
 };
 
@@ -409,6 +412,8 @@ constexpr CallbackChange CALLBACK_ENUMS[] = {
     CALLBACK_AUDIO_SESSION_DEVICE,
     CALLBACK_AUDIO_SESSION_INPUT_DEVICE,
     CALLBACK_SET_VOLUME_DEGREE_CHANGE,
+    CALLBACK_SET_DEVICE_INFO_UPDATE,
+    CALLBACK_COLLABORATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE,
 };
 
 static_assert((sizeof(CALLBACK_ENUMS) / sizeof(CallbackChange)) == static_cast<size_t>(CALLBACK_MAX),
@@ -1455,7 +1460,7 @@ struct AudioProcessConfig : public Parcelable {
 
         // Static Audiorenderer
         if (config->rendererInfo.isStatic) {
-            config->sharedMemory = AudioSharedMemory::Unmarshalling(parcel);
+            config->sharedMemory = std::shared_ptr<AudioSharedMemory>(AudioSharedMemory::Unmarshalling(parcel));
         } else {
             config->sharedMemory = nullptr;
         }
@@ -2092,9 +2097,9 @@ enum SplitStreamType {
  * static audiorenderer callback event enum
  */
 enum StaticBufferEventId : int32_t {
-    BUFFER_END_EVENT = 0;
-    LOOP_END_EVENT = 1;
-}
+    BUFFER_END_EVENT = 0,
+    LOOP_END_EVENT = 1
+};
 
 } // namespace AudioStandard
 } // namespace OHOS
