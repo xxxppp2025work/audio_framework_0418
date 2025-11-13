@@ -85,7 +85,7 @@ public:
 
     int32_t RegisterReadCallback(uint32_t sessionId, const std::weak_ptr<ICapturerStreamCallback> &callback) override;
     void OnNodeStatusUpdate(uint32_t sessionId, IOperation operation) override;
-    void OnFadeDone(uint32_t sessionId, IOperation operation) override;
+    void OnFadeDone(uint32_t sessionId) override;
     void OnRequestLatency(uint32_t sessionId, uint64_t &latency) override;
     void OnNotifyQueue() override;
     std::string GetThreadName() override;
@@ -143,13 +143,14 @@ private:
     void RefreshProcessClusterByDeviceInner(const std::shared_ptr<HpaeSinkInputNode> &node);
     void TriggerStreamState(uint32_t sessionId, const std::shared_ptr<HpaeSinkInputNode> &node);
     /**
-     * @brief Refresh the usage and type of the cluster corresponding to the given session id.
-     * @param sessionId session id of the target cluster.
+     * @brief Refresh the usage and type of the cluster corresponding to the given scene type.
+     * @param sceneType scene type of the target cluster.
      * @return errCode
      */
-    int32_t UpdateClusterBySessionId(uint32_t sessionId);
+    int32_t UpdateClusterStreamInfo(HpaeProcessorType sceneType);
     bool IsClusterDisConnected(HpaeProcessorType sceneType);
     bool QueryOneStreamUnderrun();
+    void DeleteNodesByTraversal(uint32_t sessionId);
 
 private:
 

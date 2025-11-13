@@ -226,7 +226,7 @@ public:
     bool IsRestoreNeeded() override;
     void SetSharedMemory(std::shared_ptr<AudioSharedMemory> sharedMemory) override;
     int32_t SetStaticBufferEventCallback(std::shared_ptr<StaticBufferEventCallback> callback) override;
-    int32_t SetLoopTimes(uint64_t bufferLoopTimes) override;
+    int32_t SetLoopTimes(int64_t bufferLoopTimes) override;
 
 private:
     void RegisterTracker(const std::shared_ptr<AudioClientTracker> &proxyObj);

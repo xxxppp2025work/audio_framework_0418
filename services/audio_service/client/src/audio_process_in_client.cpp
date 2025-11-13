@@ -59,6 +59,7 @@ constexpr int32_t MAX_RETRY_COUNT = 8;
 static constexpr int64_t FAST_WRITE_CACHE_TIMEOUT_IN_MS = 40; // 40ms
 static const uint32_t FAST_WAIT_FOR_NEXT_CB_US = 2500; // 2.5ms
 static const uint32_t VOIP_WAIT_FOR_NEXT_CB_US = 10000; // 10ms
+static constexpr int32_t LOG_COUNT_LIMIT = 200;
 }
 
 class ProcessCbImpl;
@@ -153,14 +154,14 @@ public:
 
     void SetAudioHapticsSyncId(const int32_t &audioHapticsSyncId) override;
 
+    void SetRebuildFlag() override;
+
     bool IsRestoreNeeded() override;
 
     static const sptr<IStandardAudioService> GetAudioServerProxy();
     static void AudioServerDied(pid_t pid, pid_t uid);
 
 private:
-    static bool ChannelFormatS16Convert(const AudioStreamData &srcData, const AudioStreamData &dstData);
-    static bool ChannelFormatS32Convert(const AudioStreamData &srcData, const AudioStreamData &dstData);
 
     bool InitAudioBuffer();
 
@@ -288,6 +289,7 @@ private:
     };
 
     std::atomic<HandleInfo> lastHandleInfo_;
+    int32_t sleepCount_ = LOG_COUNT_LIMIT;
 
     // for static audio renderer
     bool isStatic_ = false;
@@ -876,36 +878,6 @@ int32_t AudioProcessInClientInner::GetBufferDesc(BufferDesc &bufDesc) const
     return SUCCESS;
 }
 
-// only support convert to SAMPLE_S32LE STEREO
-bool AudioProcessInClientInner::ChannelFormatS32Convert(const AudioStreamData &srcData, const AudioStreamData &dstData)
-{
-    Trace traceConvert("APIC::ChannelFormatS32Convert");
-    if (srcData.streamInfo.samplingRate != dstData.streamInfo.samplingRate ||
-        srcData.streamInfo.encoding != dstData.streamInfo.encoding) {
-        return false;
-    }
-    if (srcData.streamInfo.format == SAMPLE_S16LE && srcData.streamInfo.channels == STEREO) {
-        return FormatConverter::S16StereoToS32Stereo(srcData.bufferDesc, dstData.bufferDesc) == 0;
-    }
-    if (srcData.streamInfo.format == SAMPLE_S16LE && srcData.streamInfo.channels == MONO) {
-        return FormatConverter::S16MonoToS32Stereo(srcData.bufferDesc, dstData.bufferDesc) == 0;
-    }
-    if (srcData.streamInfo.format == SAMPLE_S32LE && srcData.streamInfo.channels == MONO) {
-        return FormatConverter::S32MonoToS32Stereo(srcData.bufferDesc, dstData.bufferDesc) == 0;
-    }
-    if (srcData.streamInfo.format == SAMPLE_S32LE && srcData.streamInfo.channels == STEREO) {
-        return true; // no need convert, copy is done in NoFormatConvert:CopyData
-    }
-    if (srcData.streamInfo.format == SAMPLE_F32LE && srcData.streamInfo.channels == MONO) {
-        return FormatConverter::F32MonoToS32Stereo(srcData.bufferDesc, dstData.bufferDesc) == 0;
-    }
-    if (srcData.streamInfo.format == SAMPLE_F32LE && srcData.streamInfo.channels == STEREO) {
-        return FormatConverter::F32StereoToS32Stereo(srcData.bufferDesc, dstData.bufferDesc) == 0;
-    }
-
-    return false;
-}
-
 bool AudioProcessInClient::CheckIfSupport(const AudioProcessConfig &config)
 {
     if (config.rendererInfo.streamUsage == STREAM_USAGE_VOICE_COMMUNICATION ||
@@ -931,35 +903,6 @@ bool AudioProcessInClient::CheckIfSupport(const AudioProcessConfig &config)
         return false;
     }
     return true;
-}
-
-// only support convert to SAMPLE_S16LE STEREO
-bool AudioProcessInClientInner::ChannelFormatS16Convert(const AudioStreamData &srcData, const AudioStreamData &dstData)
-{
-    if (srcData.streamInfo.samplingRate != dstData.streamInfo.samplingRate ||
-        srcData.streamInfo.encoding != dstData.streamInfo.encoding) {
-        return false;
-    }
-    if (srcData.streamInfo.format == SAMPLE_S16LE && srcData.streamInfo.channels == STEREO) {
-        return true; // no need convert, copy is done in NoFormatConvert:CopyData
-    }
-    if (srcData.streamInfo.format == SAMPLE_S16LE && srcData.streamInfo.channels == MONO) {
-        return FormatConverter::S16MonoToS16Stereo(srcData.bufferDesc, dstData.bufferDesc) == 0;
-    }
-    if (srcData.streamInfo.format == SAMPLE_S32LE && srcData.streamInfo.channels == MONO) {
-        return FormatConverter::S32MonoToS16Stereo(srcData.bufferDesc, dstData.bufferDesc) == 0;
-    }
-    if (srcData.streamInfo.format == SAMPLE_S32LE && srcData.streamInfo.channels == STEREO) {
-        return FormatConverter::S32StereoToS16Stereo(srcData.bufferDesc, dstData.bufferDesc) == 0;
-    }
-    if (srcData.streamInfo.format == SAMPLE_F32LE && srcData.streamInfo.channels == MONO) {
-        return FormatConverter::F32MonoToS16Stereo(srcData.bufferDesc, dstData.bufferDesc) == 0;
-    }
-    if (srcData.streamInfo.format == SAMPLE_F32LE && srcData.streamInfo.channels == STEREO) {
-        return FormatConverter::F32StereoToS16Stereo(srcData.bufferDesc, dstData.bufferDesc) == 0;
-    }
-
-    return false;
 }
 
 void AudioProcessInClientInner::CopyWithVolume(const BufferDesc &srcDesc, const BufferDesc &dstDesc) const
@@ -1011,12 +954,7 @@ int32_t AudioProcessInClientInner::ProcessData(const BufferDesc &srcDesc, const 
     Trace traceConvert("APIC::FormatConvert");
     AudioStreamData srcData = {processConfig_.streamInfo, srcDesc, 0, 0};
     AudioStreamData dstData = {targetStreamInfo_, dstDesc, 0, 0};
-    bool succ = false;
-    if (targetStreamInfo_.format == SAMPLE_S16LE) {
-        succ = ChannelFormatS16Convert(srcData, dstData);
-    } else if (targetStreamInfo_.format == SAMPLE_S32LE) {
-        succ = ChannelFormatS32Convert(srcData, dstData);
-    }
+    bool succ = FormatConverter::AutoConvertToS16S32Stereo(targetStreamInfo_.format, srcData, dstData);
     CHECK_AND_RETURN_RET_LOG(succ, ERR_OPERATION_FAILED, "Convert data failed!");
     AudioBufferHolder bufferHolder = audioBuffer_->GetBufferHolder();
     if (bufferHolder == AudioBufferHolder::AUDIO_SERVER_INDEPENDENT) {
@@ -1116,10 +1054,15 @@ bool AudioProcessInClientInner::WaitIfBufferEmpty(const BufferDesc &bufDesc)
 {
     if (bufDesc.dataLength == 0) {
         const uint32_t sleepTimeUs = isVoipMmap_ ? VOIP_WAIT_FOR_NEXT_CB_US : FAST_WAIT_FOR_NEXT_CB_US;
-        AUDIO_WARNING_LOG("%{public}u", sleepTimeUs);
+        if (sleepCount_++ == LOG_COUNT_LIMIT) {
+            sleepCount_ = 0;
+            AUDIO_WARNING_LOG("1st or 200 times INVALID buffer");
+        }
         usleep(sleepTimeUs);
         return false;
     }
+
+    sleepCount_ = LOG_COUNT_LIMIT;
     return true;
 }
 
@@ -1140,7 +1083,7 @@ int32_t AudioProcessInClientInner::Enqueue(const BufferDesc &bufDesc)
         return SUCCESS;
     };
 
-    CHECK_AND_RETURN_RET(WaitIfBufferEmpty(bufDesc), ERR_INVALID_PARAM);
+    CHECK_AND_RETURN_RET(WaitIfBufferEmpty(bufDesc), SUCCESS);
 
     ExitStandByIfNeed();
 
@@ -1877,6 +1820,7 @@ RestoreStatus AudioProcessInClientInner::SetRestoreStatus(RestoreStatus restoreS
 void AudioProcessInClientInner::SaveAdjustStreamVolumeInfo(float volume, uint32_t sessionId, std::string adjustTime,
     uint32_t code)
 {
+    CHECK_AND_RETURN_LOG(processProxy_ != nullptr, "processProxy_ is null.");
     processProxy_->SaveAdjustStreamVolumeInfo(volume, sessionId, adjustTime, code);
 }
 
@@ -1893,6 +1837,12 @@ bool AudioProcessInClientInner::GetStopFlag() const
     return audioBuffer_->GetStopFlag();
 }
 
+void AudioProcessInClientInner::SetRebuildFlag()
+{
+    CHECK_AND_RETURN_LOG(processProxy_ != nullptr, "SetRebuildFlag processProxy_ is nullptr");
+    processProxy_->SetRebuildFlag();
+}
+
 void AudioProcessInClientInner::SetAudioHapticsSyncId(const int32_t &audioHapticsSyncId)
 {
     CHECK_AND_RETURN_LOG(processProxy_ != nullptr, "SetAudioHapticsSyncId processProxy_ is nullptr");
@@ -1907,7 +1857,7 @@ int32_t AudioProcessInClientInner::SetStaticBufferEventCallback(std::shared_ptr<
     return SUCCESS;
 }
 
-int32_t SetLoopTimes(uint64_t bufferLoopTimes)
+int32_t SetLoopTimes(int64_t bufferLoopTimes)
 {
     CHECK_AND_RETURN_RET_LOG(audioBuffer_ != nullptr, ERR_ILLEGAL_STATE, "clientBuffer is nullptr!");
     CHECK_AND_RETURN_RET_LOG(!audioBuffer_->IsStreamInRunning(), ERR_ILLEGAL_STATE, "currentStream is running");

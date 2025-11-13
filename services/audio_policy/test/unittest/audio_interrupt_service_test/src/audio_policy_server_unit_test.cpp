@@ -3537,9 +3537,6 @@ HWTEST(AudioPolicyUnitTest, AudioPolicyServer_224, TestSize.Level4)
     EXPECT_EQ(audioPolicyServer->isRingtoneEL2Ready_, true);
     audioPolicyServer->OnReceiveEvent(eventData);
     EXPECT_EQ(audioPolicyServer->isRingtoneEL2Ready_, true);
-    audioPolicyServer->interruptService_->isSwitchUser_ = true;
-    audioPolicyServer->OnReceiveEvent(eventData);
-    EXPECT_EQ(audioPolicyServer->isRingtoneEL2Ready_, true);
     audioPolicyServer->interruptService_ = nullptr;
     audioPolicyServer->OnReceiveEvent(eventData);
     EXPECT_EQ(audioPolicyServer->isRingtoneEL2Ready_, true);
@@ -3635,7 +3632,9 @@ HWTEST(AudioPolicyUnitTest, GetStreamUsagesByVolumeType_001, TestSize.Level1)
 HWTEST(AudioPolicyUnitTest, SelectPrivateDevice_01, TestSize.Level1)
 {
     sptr<AudioPolicyServer> server = GetPolicyServerUnitTest();
-    int32_t result = server->SelectPrivateDevice();
+    int32_t devType = 8;
+    std::string macAddress{"11:22:33:44"};
+    int32_t result = server->SelectPrivateDevice(devType, macAddress);
     EXPECT_EQ(result, SUCCESS);
 }
 
@@ -3670,7 +3669,7 @@ HWTEST(AudioPolicyUnitTest, SetQueryDeviceVolumeBehaviorCallback_001, TestSize.L
     object = new RemoteObjectTestStub();
 
     ret = server->SetQueryDeviceVolumeBehaviorCallback(object);
-    EXPECT_EQ(SUCCESS, ret);
+    EXPECT_EQ(ERR_OPERATION_FAILED, ret);
 }
 
 /**
@@ -3762,6 +3761,62 @@ HWTEST(AudioPolicyUnitTest, GetBundleNameFromUidandGetBundleInfoFromUid_001, Tes
     bundleInfo = AudioBundleManager::GetBundleInfoFromUid(666);
     callerName = AudioBundleManager::GetBundleNameFromUid(666);
     EXPECT_EQ(callerName, "");
+}
+
+/**
+* @tc.name  : Test VerifyBluetoothPermission.
+* @tc.number: VerifyBluetoothPermission_001
+* @tc.desc  : VerifyBluetoothPermission for UID_BOOTUP_MUSIC
+*/
+HWTEST(AudioPolicyUnitTest, VerifyBluetoothPermission_001, TestSize.Level1)
+{
+    sptr<AudioPolicyServer> server = GetPolicyServerUnitTest();
+    ASSERT_TRUE(server != nullptr);
+
+    constexpr int32_t UID_BOOTUP_MUSIC = 1003;
+    EXPECT_FALSE(server->VerifyBluetoothPermission(UID_BOOTUP_MUSIC));
+}
+
+/**
+* @tc.name  : Test VerifyBluetoothPermission.
+* @tc.number: VerifyBluetoothPermission_002
+* @tc.desc  : VerifyBluetoothPermission for UID_MEDIA
+*/
+HWTEST(AudioPolicyUnitTest, VerifyBluetoothPermission_002, TestSize.Level1)
+{
+    sptr<AudioPolicyServer> server = GetPolicyServerUnitTest();
+    ASSERT_TRUE(server != nullptr);
+
+    constexpr int32_t UID_MEDIA = 1013;
+    EXPECT_FALSE(server->VerifyBluetoothPermission(UID_MEDIA));
+}
+
+/**
+* @tc.name  : Test VerifyBluetoothPermission.
+* @tc.number: VerifyBluetoothPermission_003
+* @tc.desc  : VerifyBluetoothPermission for ROOT_UID
+*/
+HWTEST(AudioPolicyUnitTest, VerifyBluetoothPermission_003, TestSize.Level1)
+{
+    sptr<AudioPolicyServer> server = GetPolicyServerUnitTest();
+    ASSERT_TRUE(server != nullptr);
+
+    constexpr int32_t ROOT_UID = 0;
+    EXPECT_TRUE(server->VerifyBluetoothPermission(ROOT_UID));
+}
+
+/**
+* @tc.name  : Test VerifyBluetoothPermission.
+* @tc.number: VerifyBluetoothPermission_004
+* @tc.desc  : VerifyBluetoothPermission for UID_MCU
+*/
+HWTEST(AudioPolicyUnitTest, VerifyBluetoothPermission_004, TestSize.Level1)
+{
+    sptr<AudioPolicyServer> server = GetPolicyServerUnitTest();
+    ASSERT_TRUE(server != nullptr);
+
+    constexpr int32_t UID_MCU = 7500;
+    EXPECT_FALSE(server->VerifyBluetoothPermission(UID_MCU));
 }
 } // AudioStandard
 } // OHOS

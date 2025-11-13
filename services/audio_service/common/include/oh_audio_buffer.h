@@ -299,7 +299,7 @@ private:
     // for static renderer
     bool isStatic_ = false;
     uint64_t totalLoopTimes_ = 0;
-    uint64_t currentLoopTimes_ = 0;
+    int64_t currentLoopTimes_ = 0;
     size_t curStaticDataPos_ = 0;
 };
 

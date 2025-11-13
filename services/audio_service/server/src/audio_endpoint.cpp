@@ -1040,7 +1040,6 @@ void AudioEndpointInner::AddProcessStreamToList(IAudioProcessStream *processStre
     std::lock_guard<std::mutex> lock(listLock_);
     processList_.push_back(processStream);
     processBufferList_.push_back(processBuffer);
-    processTmpBufferList_.push_back({});
 }
 
 int32_t AudioEndpointInner::LinkProcessStream(IAudioProcessStream *processStream, bool startWhenLinking)
@@ -1139,18 +1138,15 @@ int32_t AudioEndpointInner::UnlinkProcessStream(IAudioProcessStream *processStre
     std::lock_guard<std::mutex> lock(listLock_);
     auto processItr = processList_.begin();
     auto bufferItr = processBufferList_.begin();
-    auto tmpBufferItr = processTmpBufferList_.begin();
     while (processItr != processList_.end()) {
         if (*processItr == processStream && *bufferItr == processBuffer) {
             processList_.erase(processItr);
             processBufferList_.erase(bufferItr);
-            processTmpBufferList_.erase(tmpBufferItr);
             isFind = true;
             break;
         } else {
             processItr++;
             bufferItr++;
-            tmpBufferItr++;
         }
     }
     if (processList_.size() == 0) {
@@ -1312,23 +1308,15 @@ void AudioEndpointInner::HandleRendererDataParams(const AudioStreamData &srcData
     if (srcData.streamInfo.format == SAMPLE_S16LE || srcData.streamInfo.format == SAMPLE_F32LE) {
         CHECK_AND_RETURN_LOG(processList_.size() > 0 && processList_[0] != nullptr, "No avaliable process");
         BufferDesc &convertedBuffer = processList_[0]->GetConvertedBuffer();
-        int32_t ret = -1;
-        if (srcData.streamInfo.format == SAMPLE_S16LE && srcData.streamInfo.channels == MONO) {
-            ret = FormatConverter::S16MonoToS16Stereo(srcData.bufferDesc, convertedBuffer);
-            CHECK_AND_RETURN_LOG(ret == SUCCESS, "Convert channel from s16 mono to s16 stereo failed");
-        } else if (srcData.streamInfo.format == SAMPLE_F32LE && srcData.streamInfo.channels == MONO) {
-            ret = FormatConverter::F32MonoToS16Stereo(srcData.bufferDesc, convertedBuffer);
-            CHECK_AND_RETURN_LOG(ret == SUCCESS, "Convert channel from f32 mono to s16 stereo failed");
-        } else if (srcData.streamInfo.format == SAMPLE_F32LE && srcData.streamInfo.channels == STEREO) {
-            ret = FormatConverter::F32StereoToS16Stereo(srcData.bufferDesc, convertedBuffer);
-            CHECK_AND_RETURN_LOG(ret == SUCCESS, "Convert channel from f32 stereo to s16 stereo failed");
-        } else {
-            CHECK_AND_RETURN_LOG(ret == SUCCESS, "Unsupport conversion");
-        }
+
+        bool converRet = FormatConverter::AutoConvertToS16Stereo(srcData, convertedBuffer);
+        CHECK_AND_RETURN_LOG(converRet, "Convert failed format: %{public}d channel: %{public}d",
+            srcData.streamInfo.format, srcData.streamInfo.channels);
+
         AudioStreamData dataAfterProcess = srcData;
         dataAfterProcess.bufferDesc = convertedBuffer;
         ProcessSingleData(dataAfterProcess, dstData, applyVol);
-        ret = memset_s(static_cast<void *>(convertedBuffer.buffer), convertedBuffer.bufLength, 0,
+        int32_t ret = memset_s(static_cast<void *>(convertedBuffer.buffer), convertedBuffer.bufLength, 0,
             convertedBuffer.bufLength);
         CHECK_AND_RETURN_LOG(ret == EOK, "memset converted buffer to 0 failed");
     }
@@ -1428,30 +1416,6 @@ AudioEndpointInner::VolumeResult AudioEndpointInner::CalculateVolume(size_t i)
     return result;
 }
 
-bool AudioEndpointInner::PrepareRingBuffer(size_t i, uint64_t curRead, RingBufferWrapper& ringBuffer)
-{
-    auto byteSizePerFrame = processList_[i]->GetByteSizePerFrame();
-    CHECK_AND_RETURN_RET_LOG(byteSizePerFrame != 0, false, "byteSizePerFrame is 0");
-    size_t spanSizeInByte = processList_[i]->GetSpanSizeInFrame() * byteSizePerFrame;
-
-    if (processList_[i]->processConfig_.rendererInfo.isStatic) {
-        processTmpBufferList_[i].resize(0);
-        processTmpBufferList_[i].resize(spanSizeInByte);
-        processBufferList_[i]->GetDataFromStaticBuffer(processTmpBufferList_[i].data(), spanSizeInByte);
-    } else {
-        int32_t ret = processBufferList_[i]->GetAllReadableBufferFromPosFrame(curRead, ringBuffer);
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS && ringBuffer.dataLength > 0, false,
-            "getBuffer failed ret: %{public}d lenth: %{public}zu",
-            ret, ringBuffer.dataLength);
-    }
-
-    if (ringBuffer.dataLength > spanSizeInByte) {
-        ringBuffer.dataLength = spanSizeInByte;
-    }
-    processList_[i]->UpdateStreamInfo();
-    return true;
-}
-
 void AudioEndpointInner::SetupMoveCallback(size_t i, uint64_t curRead, const RingBufferWrapper& ringBuffer,
     std::function<void()>& moveClientIndex
 )
@@ -1474,44 +1438,6 @@ bool AudioEndpointInner::IsNearlinkAbsVolSupportStream(DeviceType deviceType, Au
     return isNearlink && (isMusicStream || isVoiceCallStream);
 }
 
-bool AudioEndpointInner::NeedUseTempBuffer(const RingBufferWrapper &ringBuffer, size_t spanSizeInByte)
-{
-    if (ringBuffer.dataLength > ringBuffer.basicBufferDescs[0].bufLength) {
-        return true;
-    }
-
-    if (ringBuffer.dataLength < spanSizeInByte) {
-        return true;
-    }
-
-    return false;
-}
-
-void AudioEndpointInner::PrepareStreamDataBuffer(size_t i, size_t spanSizeInByte,
-    RingBufferWrapper &ringBuffer, AudioStreamData &streamData)
-{
-    if (NeedUseTempBuffer(ringBuffer, spanSizeInByte)) {
-        processTmpBufferList_[i].resize(0);
-        processTmpBufferList_[i].resize(spanSizeInByte);
-        RingBufferWrapper ringBufferDescForContinuesData;
-        ringBufferDescForContinuesData.dataLength = ringBuffer.dataLength;
-        ringBufferDescForContinuesData.basicBufferDescs[0].buffer = processTmpBufferList_[i].data();
-        ringBufferDescForContinuesData.basicBufferDescs[0].bufLength = ringBuffer.dataLength;
-        ringBufferDescForContinuesData.CopyInputBufferValueToCurBuffer(ringBuffer);
-        streamData.bufferDesc.buffer = processTmpBufferList_[i].data();
-        streamData.bufferDesc.bufLength = spanSizeInByte;
-        streamData.bufferDesc.dataLength = spanSizeInByte;
-    } else if(processList_[i]->processConfig_.rendererInfo.isStatic) {
-        streamData.bufferDesc.buffer = processTmpBufferList_[i].data();
-        streamData.bufferDesc.bufLength = spanSizeInByte;
-        streamData.bufferDesc.dataLength = spanSizeInByte;
-    } else {
-        streamData.bufferDesc.buffer = ringBuffer.basicBufferDescs[0].buffer;
-        streamData.bufferDesc.bufLength = ringBuffer.dataLength;
-        streamData.bufferDesc.dataLength = ringBuffer.dataLength;
-    }
-}
-
 void AudioEndpointInner::GetAllReadyProcessDataSub(size_t i,
     std::vector<AudioStreamData> &audioDataList, uint64_t curRead, std::function<void()> &moveClientIndex)
 {
@@ -1529,7 +1455,7 @@ void AudioEndpointInner::GetAllReadyProcessDataSub(size_t i,
         (volResult.muteFlag ? " muted" : " unmuted"));
 
     RingBufferWrapper ringBuffer;
-    if (!PrepareRingBuffer(i, curRead, ringBuffer)) {
+    if (!processList_[i]->PrepareRingBuffer(curRead, ringBuffer)) {
         auto tempProcess = processList_[i];
         CHECK_AND_RETURN_LOG(tempProcess, "tempProcess is nullptr!");
         if (tempProcess->GetStreamStatus() == STREAM_RUNNING) {
@@ -1544,7 +1470,7 @@ void AudioEndpointInner::GetAllReadyProcessDataSub(size_t i,
         ringBuffer.SetBuffersValueWithSpecifyDataLen(0);
     }
     size_t spanSizeInByte = processList_[i]->GetSpanSizeInFrame() * processList_[i]->GetByteSizePerFrame();
-    PrepareStreamDataBuffer(i, spanSizeInByte, ringBuffer, streamData);
+    processList_[i]->PrepareStreamDataBuffer(spanSizeInByte, ringBuffer, streamData);
     CheckPlaySignal(streamData.bufferDesc.buffer, streamData.bufferDesc.bufLength);
     audioDataList.push_back(streamData);
     processList_[i]->WriteDumpFile(static_cast<void *>(streamData.bufferDesc.buffer),
@@ -1617,13 +1543,14 @@ bool AudioEndpointInner::ProcessToEndpointDataHandle(uint64_t curWritePos, std::
 
 void AudioEndpointInner::CheckJank(uint64_t curWritePos)
 {
+    if (!isStarted_) {
+        return;
+    }
     if (syncInfoSize_ != 0) {
         CheckSyncInfo(curWritePos);
         lastWriteTime_ = ClockTime::GetCurNano();
     }
-    if (isStarted_) {
-        AudioPerformanceMonitor::GetInstance().RecordTimeStamp(adapterType_, ClockTime::GetCurNano());
-    }
+    AudioPerformanceMonitor::GetInstance().RecordTimeStamp(adapterType_, ClockTime::GetCurNano());
 }
 
 void AudioEndpointInner::CheckSyncInfo(uint64_t curWritePos)
@@ -1828,6 +1755,22 @@ bool AudioEndpointInner::GetDeviceHandleInfo(uint64_t &frames, int64_t &nanoTime
     return true;
 }
 
+void AudioEndpointInner::UpdateVirtualDeviceHandleInfo()
+{
+    uint64_t currentNanoTime = ClockTime::GetCurNano();
+    CHECK_AND_RETURN_LOG(currentNanoTime > timeInNano_, "currentNanoTime: %{public}" PRIu64"  "
+        ", timeInNano_: %{public}" PRIu64" ", currentNanoTime, timeInNano_.load());
+    uint64_t increasedTime = currentNanoTime - timeInNano_;
+    // Calculate the frame position increment based on the current and previous time, and update the frame position
+    uint64_t increasedFrame = increasedTime * dstStreamInfo_.samplingRate / AUDIO_NS_PER_SECOND;
+    posInFrame_ += increasedFrame;
+    // Calculate the new time in nanoseconds based on the updated frame position
+    timeInNano_ += increasedFrame * AUDIO_NS_PER_SECOND / dstStreamInfo_.samplingRate;
+
+    Trace infoTrace("AudioEndpoint::UpdateVirtualDeviceHandleInfo posInFrame: " + std::to_string(posInFrame_) +
+        " incFrame: " + std::to_string(increasedFrame) + " timeInNano:  " + std::to_string(timeInNano_));
+}
+
 void AudioEndpointInner::AsyncGetPosTime()
 {
     AUDIO_INFO_LOG("AsyncGetPosTime thread start.");
@@ -1843,6 +1786,7 @@ void AudioEndpointInner::AsyncGetPosTime()
             continue;
         }
         if (!isStarted_) {
+            UpdateVirtualDeviceHandleInfo();
             continue;
         }
         // get signaled, call get pos-time
@@ -2047,10 +1991,6 @@ void AudioEndpointInner::InjectToCaptureDataProc(const BufferDesc &readBuf)
     BufferDesc captureConvDesc = {};
     ret = ConvertDataFormat(readBuf, rendererOrgDesc, streamInfo, rendererConvDesc, captureConvDesc);
     CHECK_AND_RETURN_LOG(ret == SUCCESS, "convert format data fail.");
-    DumpFileUtil::WriteDumpFile(dumpCovRendDup_, static_cast<void *>(rendererConvDesc.buffer),
-        rendererConvDesc.bufLength);
-    DumpFileUtil::WriteDumpFile(dumpCovCapDup_, static_cast<void *>(captureConvDesc.buffer),
-        captureConvDesc.bufLength);
     /* mix */
     size_t floatBufLength = readBuf.bufLength * 2; // unit of byte, 2 is int16_t to float
     float *mixBuff = MixRendererAndCaptureData(floatBufLength, rendererConvDesc, captureConvDesc);
@@ -2119,7 +2059,8 @@ void AudioEndpointInner::RecordEndpointWorkLoopFuc()
             continue;
         }
         curTime = ClockTime::GetCurNano();
-        Trace loopTrace("Record_loop_trace");
+        Trace loopTrace("Record_loop_trace wakeT:" + std::to_string(wakeUpTime) +
+            " curT:" + std::to_string(curTime));
         if (curTime - wakeUpTime > THREE_MILLISECOND_DURATION) {
             AUDIO_WARNING_LOG("Wake up cost %{public}" PRId64" ms!", (curTime - wakeUpTime) / AUDIO_US_PER_SECOND);
         } else if (curTime - wakeUpTime > ONE_MILLISECOND_DURATION) {
@@ -2203,7 +2144,8 @@ void AudioEndpointInner::EndpointWorkLoopFuc()
         }
         threadStatus_ = INRUNNING;
         curTime = ClockTime::GetCurNano();
-        Trace loopTrace("AudioEndpoint::loop_trace " + std::to_string(wakeUpTime));
+        Trace loopTrace("AudioEndpoint::loop_trace wakeT:" + std::to_string(wakeUpTime) +
+            " curT:" + std::to_string(curTime));
         if (needReSyncPosition_) {
             ReSyncPosition();
             wakeUpTime = curTime;
@@ -2485,14 +2427,6 @@ int32_t AudioEndpointInner::AddCaptureInjector(const uint32_t &sinkPortIndex, co
         std::to_string(dstStreamInfo_.channels) + "_" + std::to_string(dstStreamInfo_.format) + ".pcm";
     DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_SERVER_PARA, dupPeekName_, &dumpPeekDup_);
 
-    dupCovRendName_ = GetEndpointName() + "injector_convRender_dup_" + std::to_string(dstStreamInfo_.samplingRate) +
-        "_" + std::to_string(dstStreamInfo_.channels) + "_" + std::to_string(SAMPLE_F32LE) + ".pcm";
-    DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_SERVER_PARA, dupCovRendName_, &dumpCovRendDup_);
-
-    dupCovCapName_ = GetEndpointName() + "injector_convCapture_dup_" + std::to_string(dstStreamInfo_.samplingRate) +
-        "_" + std::to_string(dstStreamInfo_.channels) + "_" + std::to_string(SAMPLE_F32LE) + ".pcm";
-    DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_SERVER_PARA, dupCovCapName_, &dumpCovCapDup_);
-
     dupMixName_ = GetEndpointName() + "injector_mix_dup_" + std::to_string(dstStreamInfo_.samplingRate) + "_" +
         std::to_string(dstStreamInfo_.channels) + "_" + std::to_string(SAMPLE_F32LE) + ".pcm";
     DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_SERVER_PARA, dupMixName_, &dumpMixDup_);
@@ -2513,8 +2447,6 @@ int32_t AudioEndpointInner::RemoveCaptureInjector(const uint32_t &sinkPortIndex,
     isNeedInject_ = false;
 
     DumpFileUtil::CloseDumpFile(&dumpPeekDup_);
-    DumpFileUtil::CloseDumpFile(&dumpCovRendDup_);
-    DumpFileUtil::CloseDumpFile(&dumpCovCapDup_);
     DumpFileUtil::CloseDumpFile(&dumpMixDup_);
     return SUCCESS;
 }
@@ -2524,6 +2456,17 @@ void AudioEndpointInner::UpdateEndpointStatus(AudioEndpoint::EndpointStatus newS
     // update the status corresponding to getEndpointName in the map
     if (checker != nullptr) {
         checker->UpdateStatus(fastRenderId_, GetEndpointName(), endpointStatus_.load());
+    }
+}
+
+void AudioEndpointInner::StopByRestore(const RestoreInfo &restoreInfo)
+{
+    if (deviceInfo_.deviceType_ == DEVICE_TYPE_BLUETOOTH_A2DP && restoreInfo.deviceChangeReason ==
+        static_cast<int32_t>(AudioStreamDeviceChangeReason::OLD_DEVICE_UNAVALIABLE)) {
+        AUDIO_INFO_LOG("Bluetooth device has been taken offline, let the sink stop");
+        std::shared_ptr<IAudioRenderSink> sink = HdiAdapterManager::GetInstance().GetRenderSink(fastRenderId_);
+        CHECK_AND_RETURN_LOG(sink != nullptr, "sink is null");
+        sink->Stop();
     }
 }
 } // namespace AudioStandard

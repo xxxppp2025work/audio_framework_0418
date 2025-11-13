@@ -189,15 +189,6 @@ void AudioServerProxy::SetAudioParameterProxy(const std::string &key, const std:
     IPCSkeleton::SetCallingIdentity(identity);
 }
 
-void AudioServerProxy::ResetAudioEndpointProxy()
-{
-    const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
-    CHECK_AND_RETURN_LOG(gsp != nullptr, "Service proxy unavailable");
-    std::string identity = IPCSkeleton::ResetCallingIdentity();
-    gsp->ResetAudioEndpoint();
-    IPCSkeleton::SetCallingIdentity(identity);
-}
-
 void AudioServerProxy::GetAllSinkInputsProxy(std::vector<SinkInput> &sinkInputs)
 {
     const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
@@ -698,17 +689,6 @@ int32_t AudioServerProxy::ForceStopAudioStreamProxy(StopAudioType audioType)
     int32_t res = gsp->ForceStopAudioStream(audioType);
     IPCSkeleton::SetCallingIdentity(identity);
     return res;
-}
-
-void AudioServerProxy::SendInterruptEventToAudioServerProxy(InterruptEventInternal interruptEvent,
-    int32_t sessionId)
-{
-    AUDIO_INFO_LOG("hintType:%{public}d for stream:%{public}u", interruptEvent.hintType, sessionId);
-    const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
-    CHECK_AND_RETURN_LOG(gsp != nullptr, "error for audio server proxy null");
-    std::string identity = IPCSkeleton::ResetCallingIdentity();
-    gsp->SendInterruptEventToAudioServer(sessionId, interruptEvent);
-    IPCSkeleton::SetCallingIdentity(identity);
 }
 
 int32_t AudioServerProxy::GetPrivacyType(const uint32_t sessionId, AudioPrivacyType &privacyType)

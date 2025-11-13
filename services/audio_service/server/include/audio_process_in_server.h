@@ -28,6 +28,7 @@
 #include "audio_stream_monitor.h"
 #include "audio_stream_checker.h"
 #include "audio_proresampler.h"
+#include "format_converter.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -91,6 +92,8 @@ public:
 
     int32_t RegisterThreadPriority(int32_t tid, const std::string &bundleName,
         uint32_t method) override;
+
+    int32_t SetRebuildFlag() override;
     
     int32_t SetAudioHapticsSyncId(int32_t audioHapticsSyncId) override;
     int32_t GetAudioHapticsSyncId() override;
@@ -124,6 +127,11 @@ public:
 
     AppInfo GetAppInfo() override final;
     BufferDesc &GetConvertedBuffer() override;
+
+    bool NeedUseTempBuffer(const RingBufferWrapper &ringBuffer, size_t spanSizeInByte);
+    virtual bool PrepareRingBuffer(uint64_t curRead, RingBufferWrapper& ringBuffer) override;
+    virtual void PrepareStreamDataBuffer(size_t spanSizeInByte,
+        RingBufferWrapper &ringBuffer, AudioStreamData &streamData) override;
 
     void WriteDumpFile(void *buffer, size_t bufferSize) override final;
 
@@ -170,6 +178,7 @@ private:
                                          const AudioStreamInfo &srcInfo, const AudioStreamInfo &dstInfo);
     int32_t WriteToRingBuffer(RingBufferWrapper &writeBuf, const BufferDesc &buffer);
     void RemoveStreamInfo();
+    void ReleaseCaptureInjector();
     void RebuildCaptureInjector();
     bool IsNeedRecordResampleConv(AudioSamplingRate srcSamplingRate);
 private:
@@ -186,7 +195,7 @@ private:
     bool isMicIndicatorOn_ = false;
 
     uint32_t sessionId_ = 0;
-    bool isInited_ = false;
+    std::atomic<bool> isInited_ = false;
     std::atomic<StreamStatus> *streamStatus_ = nullptr;
     std::mutex statusLock_;
 
@@ -198,6 +207,7 @@ private:
     uint32_t byteSizePerFrame_ = 0;
     bool isBufferConfiged_ = false;
     std::shared_ptr<OHAudioBufferBase> processBuffer_ = nullptr;
+    std::vector<uint8_t> processTmpBuffer_;
     std::mutex listenerListLock_;
     std::vector<std::shared_ptr<IProcessStatusListener>> listenerList_;
     BufferDesc convertedBuffer_ = {};
@@ -228,9 +238,9 @@ private:
 
     std::unique_ptr<HPAE::ProResampler> resampler_ = nullptr;
 
-    std::string dumpResampleName_;
+    std::atomic<bool> rebuildFlag_ = false;
+
     std::string dumpFACName_;
-    FILE *dumpResample_ = nullptr;
     FILE *dumpFAC_ = nullptr;
 };
 } // namespace AudioStandard
