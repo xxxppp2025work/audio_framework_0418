@@ -35,11 +35,15 @@
 #include "audioEffectNode/AissEffect.h"
 #include "realTimePlay/RealTimePlaying.h"
 #include "multiPipelineEdit/MultiPipelineEdit.h"
+#include "audioEffectNode/ParseNapiParam.h"
+#include "audioEffectNode/Equalizer.h"
+#include "audioEffectNode/CompareFile.h"
+#include "audioEffectNode/SoundField.h"
+#include "audioEffectNode/Env.h"
 #include "utils/Utils.h"
 #include <iomanip>
 #include <fstream>
 #include <filemanagement/file_uri/oh_file_uri.h>
-
 #include <multimedia/player_framework/native_avdemuxer.h>
 #include <multimedia/player_framework/native_avsource.h>
 #include <multimedia/player_framework/native_avcodec_base.h>
@@ -49,16 +53,40 @@
 
 const int GLOBAL_RESMGR = 0xFF00;
 const char *TAG = "[AudioEditTestApp_AudioEdit_cpp]";
-
-
 std::shared_ptr<EffectNode> effectNode = nullptr;
+// 写入底层的音频数据缓冲区，目前 - 初始化input、用户保存数据后会释放以前的内存，，调用底层OH_AudioSuiteEngine_RenderFrame后，需要重新给g_totalBuff赋值
+const int TOTAL_BUFF = 8 * 1024 * 1024;
+char *g_totalBuff = (char *)malloc(TOTAL_BUFF);
+char *g_tapTotalBuff = (char *)malloc(TOTAL_BUFF);
+bool g_multiRenderFrameFlag = false;
+// 需要写入的音频数据大小
+size_t g_totalSize = 0;
 std::map<std::string, void *> anotherAudioChannel;
 std::string latestAissNodeId;
 ssize_t audioDataSize_ = 0;
 
 std::map<std::string, void *> tapCallbackResultMap;
-std::string processingAissNode = "";
-bool couldSetCallbackResult = false;
+std::string g_processingAissNode = "";
+bool g_couldSetCallbackResult = false;
+double g_dataInputProcessing = 0;
+int g_writeIndex = 0;
+
+// 定义一个结构体来存储ID和数字
+struct UserData {
+    std::string id;                      // 根据id去writeDataBufferMap_获取对应的音频数据
+    int32_t bufferSize;                  // 音频总数据大小
+    ssize_t totalWriteAudioDataSize;     // 已经写入的音频数据大小
+    bool isResetTotalWriteAudioDataSize; // 音频是否从头开始写入
+};
+// 写入音频数据的map
+std::map<std::string, std::vector<uint8_t>> writeDataBufferMap_;
+// 存储UserData的map
+std::map<std::string, UserData *> userDataMap_;
+std::shared_ptr<NodeManager> g_nodeManager;
+OH_AudioSuiteEngine *audioSuiteEngine;
+OH_AudioSuitePipeline *audioSuitePipeline;
+// 创造 output builder 构造器
+OH_AudioNodeBuilder *builderOut;
 
 struct CallbackOriginData {
     napi_env env;
@@ -73,32 +101,89 @@ struct SaveBufferCallbackParam {
     int channels;
     int bitsPerSample;
 };
-CallbackOriginData *callbackData = nullptr;
-void *aissTapAudioData = (char *)malloc(1024 * 1024 * 100);
 
-static napi_ref callbackStringArrayRef = nullptr;
-static napi_value RegisterAudioFormatCallback(napi_env env, napi_callback_info info) {
-    size_t argc = 1;
-    napi_value args[1];
-    napi_value callback;
-    napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
-    // 创建全局引用
-    napi_create_reference(env, args[0], 1, &callbackStringArrayRef);
+CallbackOriginData *g_callbackData = nullptr;
+void *g_aissTapAudioData = (char *)malloc(1024 * 1024 * 100);
+bool g_globalFinishFlag = true;
+ssize_t g_tapDataTotalSize = 0;
 
-    // 创建线程安全函数
-    napi_value global;
-    napi_get_global(env, &global);
-    napi_get_reference_value(env, callbackStringArrayRef, &callback);
-    napi_value name;
-    napi_status status = napi_create_string_utf8(env, "callStringArrayCallback", NAPI_AUTO_LENGTH, &name);
-    napi_create_threadsafe_function(env, callback, NULL, name, 1, 1, NULL, NULL, NULL, callStringArrayThread, &tsfnStringArray);
+OH_AudioFormat audioFormatInput;
+OH_AudioFormat audioFormatOutput;
 
-    napi_value result;
-    napi_get_undefined(env, &result);
+enum {
+    ARG_1 = 0,
+    ARG_2 = 1,
+    ARG_3 = 2,
+    ARG_4 = 3,
+    ARG_5 = 4,
+    ARG_6 = 5,
+    ARG_7 = 6,
+    ARG_8 = 7,
+    ARG_9 = 8
+};
+
+const int AUDIODATA_ARRAYSIZE = 1024 * 4;
+const int TOTALSIZE_MULTI = 100;
+const int ERROR_RESULT = -1;
+const int SAMPLINGRATE_MULTI = 20;
+const int CHANNELCOUNT_MULTI = 1000;
+const int BITSPERSAMPLE_MULTI = 8;
+const int INPUTNODES_SIZE2 = 2;
+const int DATAINPUT_PROCESSING = 100;
+const int AUDIODATAARRAY_SIZE = 2 * sizeof(void*);
+const double DATAINPUTPROCESSING_SIZE = 100;
+const int ACCESSAUDIODATA_ARRAY_NUM = 2;
+const int TOTAL_AUDIODATA_SIZE = 1024 * 1024 * 100;
+const int AUDIODATA_SIZE = 1024 * 4;
+const int FRAME_SIZE = 1024 * 4;
+
+struct RenderContext {
+    char *totalAudioData = nullptr;
+    char *tapTotalAudioData = nullptr;
+    char *audioData = nullptr;
+    int32_t writeSize = 0;
+    int32_t frameSize = 1024 * 4;
+    bool finishedFlag = false;
+    ssize_t resultTotalSize = 0;
+    ssize_t tapResultTotalSize = 0;
+    OH_AudioDataArray* ohAudioDataArray = nullptr;
+};
+
+napi_value ReturnResult(napi_env env, OH_AudioSuite_Result result)
+{
+    std::string resultMessage = GetErrorMessage(result);
+    napi_value sum;
+    if (result != OH_AudioSuite_Result::AUDIOSUITE_SUCCESS) {
+        OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, TAG,
+            "result: %{public}d, resultMessage: %{public}s", result, resultMessage.c_str());
+    } else {
+        OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG,
+            "result: %{public}d, resultMessage: %{public}s", result, resultMessage.c_str());
+    }
+    napi_create_int64(env, static_cast<int>(result), &sum);
+}
+
+static OH_AudioSuite_Result StartPipelineAndCheckState()
+{
+    // 启动管线
+    OH_AudioSuite_Result result = OH_AudioSuiteEngine_StartPipeline(audioSuitePipeline);
+    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG,
+        "audioEditTest OH_audioSuiteEngine_StartPipeline result: %{public}d", static_cast<int>(result));
+    if (result != OH_AudioSuite_Result::AUDIOSUITE_SUCCESS) {
+        return result;
+    }
+
+    // 获取管线状态
+    OH_AudioSuite_PipelineState pipeLineState;
+    result = OH_AudioSuiteEngine_GetPipelineState(audioSuitePipeline, &pipeLineState);
+    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG,
+        "audioEditTest OH_audioSuiteEngine_GetPipelineState result: %{public}d --- pipeLineState: %{public}d",
+        static_cast<int>(result), static_cast<int>(pipeLineState));
     return result;
 }
 
-static napi_value AudioEditNodeInit(napi_env env, napi_callback_info info) {
+static napi_value AudioEditNodeInit(napi_env env, napi_callback_info info)
+{
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest AudioEditNodeInit start");
     size_t argc = 1;
     napi_value argv[1] = {nullptr};
@@ -128,9 +213,9 @@ static napi_value AudioEditNodeInit(napi_env env, napi_callback_info info) {
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG,
                  "audioEditTest OH_AudioEditEngine_CreatePipeline result: %{public}d", static_cast<int>(result));
     // 实例化NodeManager
-    g_nodeManager = std::make_shared<NodeManager>(g_audioSuitePipeline);
+    g_nodeManager = std::make_shared<NodeManager>(audioSuitePipeline);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest createNodeManager result: %{public}d",
-                 static_cast<int>(g_nodeManager->getAllNodes().size()));
+        static_cast<int>(g_nodeManager->getAllNodes().size()));
 
     return ReturnResult(env, static_cast<AudioSuiteResult>(result));
 }
@@ -207,31 +292,67 @@ static napi_value AudioInAndOutInit(napi_env env, napi_callback_info info) {
     if (trackFormat == nullptr) {
         return ReturnResult(env, AudioSuiteResult::DEMO_ERROR_FAILD);
     }
-    // 采样率， 声道，位深
-    int32_t sampleRate, channels, bitsPerSample;
-    if (!getAudioProperties(trackFormat, sampleRate, channels, bitsPerSample)) {
+    // 采样率，声道，位深
+    int32_t sampleRate;
+    int32_t channels;
+    int32_t bitsPerSample;
+    if (!GetAudioProperties(trackFormat, sampleRate, channels, bitsPerSample)) {
         return ReturnResult(env, AudioSuiteResult::DEMO_ERROR_FAILD);
     }
-    OH_LOG_Print(LOG_APP, LOG_WARN, GLOBAL_RESMGR, TAG, "sampleRate: %{public}d, channels: %{public}d, bitsPerSample: %{public}d", sampleRate, channels, bitsPerSample);
     // 为资源实例创建对应的解封器
     OH_AVDemuxer *demuxer = OH_AVDemuxer_CreateWithSource(source);
     if (demuxer == nullptr) {
         return ReturnResult(env, AudioSuiteResult::DEMO_ERROR_FAILD);
     }
-    runAudioThread(demuxer, params.fileLength);
+
+    RunAudioThread(demuxer, params.fileLength);
     napi_value napiValue;
     OH_AudioSuite_Result result;
-    Node inputNode = g_nodeManager->getNodeById(params.inputId);
+    Node inputNode = g_nodeManager->GetNodeById(params.inputId);
     if (inputNode.id.empty()) {
-        createInputNode(env, params.inputId, napiValue, result);
+        CreateInputNode(env, params.inputId, napiValue, result);
     } else {
         UpdateInputNodeParams updateInputNodeParams;
         updateInputNodeParams.inputId = params.inputId;
         updateInputNodeParams.channels = channels;
         updateInputNodeParams.sampleRate = sampleRate;
         updateInputNodeParams.bitsPerSample = bitsPerSample;
-        updateInputNode(napiValue, result, updateInputNodeParams);
+        UpdateInputNode(napiValue, result, updateInputNodeParams);
         return ReturnResult(env, static_cast<AudioSuiteResult>(result));
+    }
+    ManageOutputNodes(env, params.inputId, params.outputId, params.mixerId, result);
+    std::vector<std::string> audioFormat = {
+        std::to_string(sampleRate), std::to_string(channels), std::to_string(bitsPerSample)
+    };
+    CallStringArrayCallback(audioFormat);
+    return ReturnResult(env, static_cast<AudioSuiteResult>(result));
+}
+
+OH_AudioSuite_Result DeleteNodeOfSong(Node &node, int size)
+{
+    OH_AudioSuite_Result result;
+    Node nextNode;
+    if (size > INPUTNODES_SIZE2) {
+        while (node.type != OH_AudioNode_Type::EFFECT_NODE_TYPE_AUDIO_MIXER) {
+            nextNode = g_nodeManager->GetNodeById(node.nextNodeId);
+            result = g_nodeManager->removeNode(node.id);
+            return result;
+            node = nextNode;
+        }
+    } else if (size == INPUTNODES_SIZE2) {
+        while (node.type != OH_AudioNode_Type::OUTPUT_NODE_TYPE_DEFAULT) {
+            nextNode = g_nodeManager->GetNodeById(node.nextNodeId);
+            result = g_nodeManager->removeNode(node.id);
+            return result;
+            node = nextNode;
+        }
+    } else {
+        while (!node.id.empty()) {
+            nextNode = g_nodeManager->GetNodeById(node.nextNodeId);
+            result = g_nodeManager->removeNode(node.id);
+            return result;
+            node = nextNode;
+        }
     }
     manageOutputNodes(env, params.inputId, params.outputId, params.mixerId, result);
     std::vector<std::string> audioFormat = {std::to_string(sampleRate), std::to_string(channels), std::to_string(bitsPerSample)};
@@ -339,83 +460,35 @@ static napi_value DeleteNode(napi_env env, napi_callback_info info) {
     std::string nodeId;
     napi_status status = parseNapiString(env, argv[0], nodeId);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest DeleteNode nodeId is %{public}s",
-                 nodeId.c_str());
-
+        nodeId.c_str());
     result = g_nodeManager->removeNode(nodeId);
 
     napi_create_int64(env, static_cast<int>(result), &napiValue);
     return napiValue;
 }
 
-// 拖拽效果节点
-static napi_value DragEffectNode(napi_env env, napi_callback_info info) {
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest DeleteSong start");
-
-    OH_AudioSuite_Result result;
-    napi_value napiValue;
-    size_t argc = 1;
-    napi_value *argv = new napi_value[argc];
-    napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
-
-    std::string inputId;
-    std::string sourceId;
-    std::string targetId;
-
-    napi_status status = parseNapiString(env, argv[0], inputId);
-    status = parseNapiString(env, argv[1], sourceId);
-    status = parseNapiString(env, argv[2], targetId);
-
-    if (targetId.empty()) {
-        OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest DeleteSong targetId is empty");
-        Node node = g_nodeManager->getNodeById(inputId);
-        if (node.nextNodeId.empty()) {
-            napi_create_int64(env, static_cast<int>(-1), &napiValue);
-            return napiValue;
-        }
-        while (g_nodeManager->getNodeById(node.nextNodeId).type != OH_AudioNode_Type::EFFECT_NODE_TYPE_AUDIO_MIXER &&
-               g_nodeManager->getNodeById(node.nextNodeId).type != OH_AudioNode_Type::OUTPUT_NODE_TYPE_DEFAULT) {
-            node = g_nodeManager->getNodeById(node.nextNodeId);
-            OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG,
-                         "audioEditTest DragEffectNode targetId is empty : %{public}s", node.id.c_str());
-        }
-        result = g_nodeManager->moveNode(sourceId, node.id, Direction::LATER);
-    } else {
-        result = g_nodeManager->moveNode(sourceId, targetId, Direction::BEFORE);
-    }
-
-    return napiValue;
-}
-
 // 设置均衡器模式方法
-static napi_value SetEquailizerMode(napi_env env, napi_callback_info info) {
+static napi_value SetEquailizerMode(napi_env env, napi_callback_info info)
+{
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest SetEquailizerMode start");
     size_t argc = 3;
     napi_value *argv = new napi_value[argc];
     napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
     unsigned int equailizerMode = -1;
-    std::string equailizerId, inputId;
-    napi_status status = getEqModeParameters(env, argv, equailizerMode, equailizerId, inputId);
+    std::string equailizerId;
+    std::string inputId;
+    napi_status status = GetEqModeParameters(env, argv, equailizerMode, equailizerId, inputId);
     if (status != napi_ok) {
         return ReturnResult(env, static_cast<AudioSuiteResult>(AudioSuiteResult::DEMO_PARAMETER_ANALYSIS_ERROR));
     }
 
     // 创建均衡器效果节点
-    Node eqNode = getOrCreateEqualizerNodeByMode(equailizerId, inputId);
+    Node eqNode = GetOrCreateEqualizerNodeByMode(equailizerId, inputId);
     if (!eqNode.physicalNode) {
         return ReturnResult(env, static_cast<AudioSuiteResult>(AudioSuiteResult::DEMO_CREATE_NODE_ERROR));
     }
-    bool bypass = equailizerMode == 0;
-    OH_AudioSuite_Result result = OH_AudioSuiteEngine_BypassEffectNode(eqNode.physicalNode, bypass);
-    if (result != OH_AudioSuite_Result::AUDIOSUITE_SUCCESS) {
-        OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, TAG,
-            "audioEditTest---SetEquailizerMode OH_AudioSuiteEngine_BypassEffectNode ERROR %{public}zd", result);
-        return ReturnResult(env, static_cast<AudioSuiteResult>(result));
-    }
-    if (bypass) {
-        return ReturnResult(env, static_cast<AudioSuiteResult>(result));
-    }
 
-    result =
+    OH_AudioSuite_Result result =
         OH_AudioSuiteEngine_SetEqualizerFrequencyBandGains(eqNode.physicalNode, SetEqualizerMode(equailizerMode));
     return ReturnResult(env, static_cast<AudioSuiteResult>(result));
 }
@@ -428,16 +501,17 @@ static napi_value SetEqualizerFrequencyBandGains(napi_env env, napi_callback_inf
     napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
     OH_EqualizerFrequencyBandGains frequencyBandGains;
     EqBandGainsParams params;
-    napi_status status = getEqBandGainsParameters(env, argv,frequencyBandGains, params);
+
+    napi_status status = GetEqBandGainsParameters(env, argv, frequencyBandGains, params);
     if (status != napi_ok) {
         return ReturnResult(env, static_cast<AudioSuiteResult>(AudioSuiteResult::DEMO_PARAMETER_ANALYSIS_ERROR));
     }
-    // 创建均衡器频带节点
-    Node eqNode = getOrCreateEqualizerNodeByGains(params.equailizerId, params.inputId, params.selectedNodeId);
+    // 创建均衡器效果节点
+    Node eqNode = GetOrCreateEqualizerNodeByGains(params.equailizerId, params.inputId, params.selectedNodeId);
     if (!eqNode.physicalNode) {
         return ReturnResult(env, static_cast<AudioSuiteResult>(AudioSuiteResult::DEMO_CREATE_NODE_ERROR));
     }
-    
+
     OH_AudioSuite_Result result =
         OH_AudioSuiteEngine_SetEqualizerFrequencyBandGains(eqNode.physicalNode, frequencyBandGains);
     return ReturnResult(env, static_cast<AudioSuiteResult>(result));
@@ -462,8 +536,8 @@ static napi_value SaveFileBuffer(napi_env env, napi_callback_info info) {
         napi_create_arraybuffer(env, 0, &arrayBufferData, &napiValue);
         return napiValue;
     } else {
-        memcpy(arrayBufferData, g_totalBuff, g_totalSize);
-        if (g_totalBuff != NULL) {
+        std::copy(g_totalBuff, g_totalBuff + g_totalSize, arrayBufferData);
+        if (g_totalBuff != nullptr) {
             free(g_totalBuff);
             g_totalBuff = NULL;
         }
@@ -503,7 +577,6 @@ static napi_value resetVBEffect(napi_env env, napi_callback_info info) {
     if (status != napi_ok) {
         return ReturnResult(env, static_cast<AudioSuiteResult>(AudioSuiteResult::DEMO_PARAMETER_ANALYSIS_ERROR));
     }
-
     napi_value ret;
     int result = ModifyVBEffectNode(inputId, mode,voiceBeautifierId);
     napi_create_int64(env, result, &ret);
@@ -628,11 +701,11 @@ static napi_value resetFieldEffect(napi_env env, napi_callback_info info) {
         napi_create_int64(env, result, &ret);
         return ret;
     }
-
     napi_create_int64(env, result, &ret);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest resetFieldEffect: operation success");
     return ret;
 }
+
 static napi_value getAudioOfTap(napi_env env, napi_callback_info info) {
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest---getAudioOfTap---IN");
 
