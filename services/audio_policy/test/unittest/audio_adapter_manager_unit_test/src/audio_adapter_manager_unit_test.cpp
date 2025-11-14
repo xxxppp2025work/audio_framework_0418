@@ -651,6 +651,5 @@ HWTEST_F(AudioAdapterManagerUnitTest, SetAppVolumeMutedDB_002, TestSize.Level1)
     EXPECT_EQ(res, SUCCESS);
 }
 
-
 } // namespace AudioStandard
 } // namespace OHOS
