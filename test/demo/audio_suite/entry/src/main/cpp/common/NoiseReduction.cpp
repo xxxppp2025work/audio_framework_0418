@@ -32,18 +32,18 @@ napi_value addNoiseReduction(napi_env env, napi_callback_info info) {
     napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
 
     std::string uuidStr;
-    napi_status status = parseNapiString(env, argv[0], uuidStr);
+    napi_status status = parseNapiString(env, argv[g_argvIndex_0], uuidStr);
     std::string inputIdStr;
-    status = parseNapiString(env, argv[1], inputIdStr);
+    status = parseNapiString(env, argv[g_argvIndex_1], inputIdStr);
     std::string selectNodeId;
-    status = parseNapiString(env, argv[2], selectNodeId);
+    status = parseNapiString(env, argv[g_argvIndex_2], selectNodeId);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, NR_TAG, "uuid:%{public}s, inputId:%{public}s, "
                  "selectNodeId:%{public}s", uuidStr.c_str(), inputIdStr.c_str(), selectNodeId.c_str());
 
     napi_value ret = nullptr;
-    napi_create_int32(env, 1, &ret);
     Node node = createNodeByType(uuidStr, OH_AudioNode_Type::EFFECT_NODE_TYPE_NOISE_REDUCTION);
     if (node.physicalNode == nullptr) {
+        napi_create_int32(env, AUDIOSUITE_ERROR_SYSTEM, &ret);
         return ret;
     }
 
@@ -54,22 +54,23 @@ napi_value addNoiseReduction(napi_env env, napi_callback_info info) {
         insertRes = g_nodeManager->insertNode(uuidStr, selectNodeId, Direction::LATER);
     }
 
-    if (insertRes != 0) {
+    if (insertRes != AUDIOSUITE_SUCCESS) {
         OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, NR_TAG, "addEffectNodeToNodeManager ERROR!");
+        napi_create_int32(env, AUDIOSUITE_ERROR_SYSTEM, &ret);
         return ret;
     }
-    napi_create_int32(env, 0, &ret);
+    napi_create_int32(env, AUDIOSUITE_SUCCESS, &ret);
     return ret;
 }
 
 napi_value deleteNoiseReduction(napi_env env, napi_callback_info info) {
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, NR_TAG, "audioEditTest---deleteNoiseReduction IN");
     size_t argc = 1;
-    napi_value argv[1] = {nullptr};
+    napi_value *argv = new napi_value[argc];
     napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
 
     std::string uuidStr;
-    parseNapiString(env, argv[0], uuidStr);
+    parseNapiString(env, argv[g_argvIndex_0], uuidStr);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, NR_TAG, "uuid==%{public}s", uuidStr.c_str());
 
     OH_AudioSuite_Result result;

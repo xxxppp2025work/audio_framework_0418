@@ -33,13 +33,13 @@ napi_value startEnvEffect(napi_env env, napi_callback_info info) {
     napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
     napi_status status;
     std::string inputId;
-    status = parseNapiString(env, argv[0], inputId);
+    status = parseNapiString(env, argv[g_argvIndex_0], inputId);
     std::string effectNodeId;
-    status = parseNapiString(env, argv[1], effectNodeId);
+    status = parseNapiString(env, argv[g_argvIndex_1], effectNodeId);
     unsigned int mode = 0;
-    napi_get_value_uint32(env, argv[2], &mode);
+    napi_get_value_uint32(env, argv[g_argvIndex_2], &mode);
     std::string selectedNodeId;
-    status = parseNapiString(env, argv[3], selectedNodeId);
+    status = parseNapiString(env, argv[g_argvIndex_3], selectedNodeId);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, ENV_TAG, "inputId:%{public}s, uuid:%{public}s, mode:%{public}d, "
                   "selectedNodeId:%{public}s", inputId.c_str(), effectNodeId.c_str(), mode, selectedNodeId.c_str());
 
@@ -80,13 +80,11 @@ napi_value resetEnvEffect(napi_env env, napi_callback_info info) {
     napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
 
     std::string inputId;
-    parseNapiString(env, argv[0], inputId);
+    parseNapiString(env, argv[g_argvIndex_0], inputId);
     std::string effectNodeId;
-    parseNapiString(env, argv[1], effectNodeId);
+    parseNapiString(env, argv[g_argvIndex_1], effectNodeId);
     unsigned int mode = 0;
-    napi_get_value_uint32(env, argv[2], &mode);
-    std::string selectedNodeId;
-    parseNapiString(env, argv[3], selectedNodeId);
+    napi_get_value_uint32(env, argv[g_argvIndex_2], &mode);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, ENV_TAG, "inputId:%{public}s, uuid:%{public}s, mode:%{public}d",
                  inputId.c_str(), effectNodeId.c_str(), mode);
 
@@ -103,7 +101,7 @@ napi_value resetEnvEffect(napi_env env, napi_callback_info info) {
         return ret;
     }
     
-    napi_create_int64(env, 0, &ret);
+    napi_create_int64(env, AUDIOSUITE_SUCCESS, &ret);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, ENV_TAG, "resetEnvEffect: operation success");
     return ret;
 }

@@ -32,17 +32,17 @@ napi_value addAudioSeparation(napi_env env, napi_callback_info info) {
     napi_value *argv = new napi_value[argc];
     napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
     std::string uuidStr;
-    napi_status status = parseNapiString(env, argv[0], uuidStr);
+    napi_status status = parseNapiString(env, argv[g_argvIndex_0], uuidStr);
     std::string inputIdStr;
-    status = parseNapiString(env, argv[1], inputIdStr);
+    status = parseNapiString(env, argv[g_argvIndex_1], inputIdStr);
     std::string selectedNodeId;
-    status = parseNapiString(env, argv[2], selectedNodeId);
+    status = parseNapiString(env, argv[g_argvIndex_2], selectedNodeId);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, AISS_TAG, "uuid:%{public}s, inputId:%{public}s,"
                  "selectedNodeId:%{public}s", uuidStr.c_str(),inputIdStr.c_str(),selectedNodeId.c_str());
-    napi_value ret;
-    napi_create_int64(env, 0, &ret);
+    napi_value ret = nullptr;
     Node node = createNodeByType(uuidStr, OH_AudioNode_Type::EFFECT_MULTII_OUTPUT_NODE_TYPE_AUDIO_SEPARATION);
     if (node.physicalNode == nullptr) {
+        napi_create_int64(env, AUDIOSUITE_ERROR_SYSTEM, &ret);
         return ret;
     }
     if (selectedNodeId.empty()) {
@@ -54,14 +54,53 @@ napi_value addAudioSeparation(napi_env env, napi_callback_info info) {
     } else {
         OH_AudioSuite_Result result =
             g_nodeManager->insertNode(uuidStr, selectedNodeId, Direction::LATER);
-        if (result != OH_AudioSuite_Result::AUDIOSUITE_SUCCESS) {
+        if (result != AUDIOSUITE_SUCCESS) {
             OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, AISS_TAG,
                          "audioEditTest addAudioSeparation insertNode ERROR %{public}u", result);
         }
     }
     g_multiRenderFrameFlag = true;
-    napi_create_int64(env, 0, &ret);
+    napi_create_int64(env, AUDIOSUITE_SUCCESS, &ret);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, AISS_TAG, "addAudioSeparation: operation success");
+    return ret;
+}
+
+napi_value resetAudioSeparation(napi_env env, napi_callback_info info) {
+    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, AISS_TAG, "audioEditTest---resetAudioSeparation---IN");
+    size_t argc = 2;
+    napi_value argv[2] = {nullptr, nullptr};
+    napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+    // 获取一参分离mode
+    unsigned int arg1 = 0;
+    napi_get_value_uint32(env, argv[g_argvIndex_0], &arg1);
+    // 获取二参aissNodeId
+    std::string aissNodeId;
+    parseNapiString(env, argv[1], aissNodeId);
+    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, AISS_TAG, "audioEditTest---uuid==%{public}s,size==%{public}zd",
+                 aissNodeId.c_str(), aissNodeId.size());
+
+    napi_value ret;
+    Node node = g_nodeManager->getNodeById(aissNodeId);
+    
+    OH_AudioSuite_Result result;
+
+    result = g_nodeManager->disconnect(aissNodeId, node.nextNodeId);
+    if (result != AUDIOSUITE_SUCCESS) {
+        OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, AISS_TAG,
+                     "audioEditTest---resetAudioSeparation: disconnect ERROR---%{public}u", result);
+        napi_create_int32(env, result, &ret);
+        return ret;
+    }
+    result = g_nodeManager->connectByPort(aissNodeId, node.nextNodeId);
+    if (result != AUDIOSUITE_SUCCESS) {
+        OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, AISS_TAG,
+                     "audioEditTest---resetAudioSeparation: connectByPort ERROR---%{public}u", result);
+        napi_create_int32(env, result, &ret);
+        return ret;
+    }
+
+    napi_create_int32(env, 0, &ret);
+    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, AISS_TAG, "audioEditTest---resetAudioSeparation: operation success");
     return ret;
 }
 
@@ -72,7 +111,7 @@ napi_value deleteAudioSeparation(napi_env env, napi_callback_info info) {
     napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
     // 获取uuid
     std::string uuidStr;
-    parseNapiString(env, argv[0], uuidStr);
+    parseNapiString(env, argv[g_argvIndex_0], uuidStr);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, AISS_TAG, "uuid==%{public}s", uuidStr.c_str());
 
     OH_AudioSuite_Result result;

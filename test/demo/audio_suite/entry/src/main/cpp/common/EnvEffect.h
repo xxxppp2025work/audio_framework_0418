@@ -12,8 +12,11 @@
 class EnvEffect {
 
 };
+
 napi_value startEnvEffect(napi_env env, napi_callback_info info);
+
 napi_value resetEnvEffect(napi_env env, napi_callback_info info);
+
 OH_AudioSuite_Result createEnvNodeAndSetType(std::string uuidStr, unsigned int mode,  Node &node);
 
 #endif //AUDIOEDITTESTAPP_ENVEFFECT_H
