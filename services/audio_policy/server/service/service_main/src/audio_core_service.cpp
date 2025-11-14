@@ -541,6 +541,8 @@ void AudioCoreService::CheckForRemoteDeviceState(std::shared_ptr<AudioDeviceDesc
     std::string networkId = desc->networkId_;
     DeviceRole deviceRole = desc->deviceRole_;
     CHECK_AND_RETURN(networkId != LOCAL_NETWORK_ID);
+    int32_t ret = deviceRole == OUTPUT_DEVICE ? FetchOutputDeviceAndRoute("CheckForRemoteDeviceState") : 0;
+    CHECK_AND_RETURN_LOG(ret == SUCCESS, "FetchOutputDeviceAndRoute failed");
     int32_t res = AudioServerProxy::GetInstance().CheckRemoteDeviceStateProxy(networkId, deviceRole, true);
     CHECK_AND_RETURN_LOG(res == SUCCESS, "remote device state is invalid!");
 }
