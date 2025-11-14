@@ -107,6 +107,8 @@ int32_t FastAudioStream::InitializeAudioProcessConfig(AudioProcessConfig &config
         config.rendererInfo.expectedPlaybackDurationBytes = rendererInfo_.expectedPlaybackDurationBytes;
         config.rendererInfo.isLoopback = rendererInfo_.isLoopback;
         config.rendererInfo.loopbackMode = rendererInfo_.loopbackMode;
+        config.rendererInfo.isStatic = rendererInfo_.isStatic;
+        config.sharedMemory = sharedMemory_;
     } else if (eMode_ == AUDIO_MODE_RECORD) {
         AUDIO_DEBUG_LOG("FastAudioStream: Initialize recording");
         config.capturerInfo.sourceType = capturerInfo_.sourceType;
@@ -1270,5 +1272,26 @@ bool FastAudioStream::IsDataCallbackSet() const
 {
     return spkProcClientCb_ != nullptr || micProcClientCb_ != nullptr;
 }
+
+void FastAudioStream::SetSharedMemory(std::shared_ptr<AudioSharedMemory> sharedMemory)
+{
+    isStatic_ = (sharedMemory != nullptr);
+    sharedMemory_ = sharedMemory;
+}
+
+int32_t FastAudioStream::SetStaticBufferEventCallback(std::shared_ptr<StaticBufferEventCallback> callback)
+{
+    CHECK_AND_RETURN_RET_LOG(processClient_ != nullptr, false, "processClient_ is null");
+    CHECK_AND_RETURN_RET_LOG(renderMode_ == RENDER_MODE_CALLBACK, ERR_INCORRECT_MODE, "incorrect render mode");
+    return processClient_->SetStaticBufferEventCallback();
+}
+
+int32_t FastAudioStream::::SetLoopTimes(int64_t bufferLoopTimes)
+{
+    CHECK_AND_RETURN_RET_LOG(processClient_ != nullptr, false, "processClient_ is null");
+    CHECK_AND_RETURN_RET_LOG(renderMode_ == RENDER_MODE_CALLBACK, ERR_INCORRECT_MODE, "incorrect render mode");
+    return processClient_->SetLoopTimes(bufferLoopTimes);
+}
+
 } // namespace AudioStandard
 } // namespace OHOS
