@@ -829,6 +829,12 @@ static napi_value getEffectNodeList(napi_env env, napi_callback_info info)
     return GetSupportedAudioNodeTypes(env);
 }
 
+EXTERN_C_START static napi_value Init(napi_env env, napi_value exports)
+{
+    // 返回 JS 数组
+    return GetSupportedAudioNodeTypes(env);
+}
+
 static napi_value startVoiceChange(napi_env env, napi_callback_info info) {
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest startVoiceChange start");
     size_t argc = 4;
