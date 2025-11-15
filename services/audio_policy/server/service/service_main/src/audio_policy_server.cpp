@@ -36,6 +36,7 @@
 #include "audio_usb_manager.h"
 #endif
 #include "audio_zone_service.h"
+#include "audio_bluetooth_manager.h"
 #include "istandard_audio_zone_client.h"
 #include "audio_bundle_manager.h"
 #include "audio_server_proxy.h"
@@ -5444,6 +5445,12 @@ int32_t AudioPolicyServer::ForceSelectDevice(int32_t devType, const std::string 
     const sptr<AudioRendererFilter> &filter)
 {
     eventEntry_->OnForcedDeviceSelected(static_cast<DeviceType>(devType), macAddress, filter);
+    return SUCCESS;
+}
+
+int32_t AudioPolicyServer::DisconnectSco()
+{
+    Bluetooth::AudioHfpManager::DisconnectSco();
     return SUCCESS;
 }
 
