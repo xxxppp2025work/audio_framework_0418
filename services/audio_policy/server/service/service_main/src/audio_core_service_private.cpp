@@ -1083,7 +1083,7 @@ void AudioCoreService::ProcessInputPipeUpdate(std::shared_ptr<AudioPipeInfo> pip
             case AUDIO_STREAM_ACTION_NEW:
                 flag = desc->routeFlag_;
                 if (NON_CAPTURER_SISSION_INPUT_PIPE.count(pipeInfo->routeFlag_) == 0) {
-                    HandleAudioCaptureSisssionSet(desc);   
+                    HandleAudioCapturerSessionSet(desc);
                 }
                 break;
             case AUDIO_STREAM_ACTION_DEFAULT:
