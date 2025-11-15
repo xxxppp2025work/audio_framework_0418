@@ -82,6 +82,10 @@ static const std::unordered_set<SourceType> specialSourceTypeSet_ = {
     SOURCE_TYPE_VIRTUAL_CAPTURE,
     SOURCE_TYPE_REMOTE_CAST
 };
+
+static const std::unordered_set<uint32_t> NON_CAPTURER_SISSION_INPUT_PIPE = {
+    AUDIO_INPUT_FLAG_AI,
+};
 static const std::unordered_set<uid_t> skipAddSessionIdUidSet_ = {
     MCU_UID,
     TV_SERVICE_UID
@@ -1051,6 +1055,24 @@ void AudioCoreService::ProcessInputPipeNew(std::shared_ptr<AudioPipeInfo> pipeIn
     pipeManager_->AddAudioPipeInfo(pipeInfo);
 }
 
+void AudioCoreService::HandleAudioCapturerSessionSet(std::shared_ptr<AudioStreamDescriptor> desc)
+{
+    if (desc->audioMode_ == AUDIO_MODE_PLAYBACK) {
+        AUDIO_WARNING_LOG("Render stream should not be in this process.");
+        return;
+    }
+
+    Session sessionInfos;
+    sessionInfo.sourceType = desc ->capturerInfo_.sourceType;
+    sessionInfo.rate = des->streamInfo_.samplingRate;
+    sessionInfo.channels = desc->streamInfo_.channels;
+    if (specialSourceTypeSet_.count(sessionInfo.sourceType) == 0) {
+        audioCapturerSession_.SetNormalSourceInfo(desc->sessionId_, sessionInfo);
+    } else {
+        audioCapturerSession_.SetSpecialSourceInfo(desc->sessionId_, sessionInfo);
+    }
+}
+
 void AudioCoreService::ProcessInputPipeUpdate(std::shared_ptr<AudioPipeInfo> pipeInfo, uint32_t &flag)
 {
     std::vector<SourceOutput> sourceOutputs = GetSourceOutputs();
@@ -1060,6 +1082,9 @@ void AudioCoreService::ProcessInputPipeUpdate(std::shared_ptr<AudioPipeInfo> pip
         switch (desc->streamAction_) {
             case AUDIO_STREAM_ACTION_NEW:
                 flag = desc->routeFlag_;
+                if (NON_CAPTURER_SISSION_INPUT_PIPE.count(pipeInfo->routeFlag_) == 0) {
+                    HandleAudioCaptureSisssionSet(desc);   
+                }
                 break;
             case AUDIO_STREAM_ACTION_DEFAULT:
             case AUDIO_STREAM_ACTION_MOVE:

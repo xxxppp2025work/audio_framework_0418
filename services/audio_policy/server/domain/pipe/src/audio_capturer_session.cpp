@@ -773,5 +773,16 @@ void AudioCapturerSession::ReloadSourceForEffect(const AudioEnhancePropertyArray
     }
 }
 
+void AudioCapturerSession::SetNormalSourceInfo(uint32_t sessionId, Session &info)
+{
+    std::lock_guard<std::mutex> lock(onCapturerSessionChangedMutex_);
+    sessionWithNormalSourceType_[sessionId] = info;
+}
+
+void AudioCapturerSession::SetSpecialSourceInfo(uint32_t sessionId, Session &info)
+{
+    std::lock_guard<std::mutex> lock(onCapturerSessionChangedMutex_);
+    sessionWithSpecialSourceType_[sessionId] = info;
+}
 }
 }
