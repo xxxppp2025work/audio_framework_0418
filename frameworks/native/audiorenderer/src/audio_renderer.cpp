@@ -1900,6 +1900,7 @@ void AudioRendererPrivate::SetSilentModeAndMixWithOthers(bool on)
 {
     Trace trace(std::string("AudioRenderer::SetSilentModeAndMixWithOthers:") + (on ? "on" : "off"));
     AUDIO_INFO_LOG("%{public}d", on);
+    AUDIO_INFO_LOG("%{public}d", on);
     std::shared_lock<std::shared_mutex> sharedLockSwitch;
     if (callbackLoopTid_ != gettid()) { // No need to add lock in callback thread to prevent deadlocks
         sharedLockSwitch = std::shared_lock<std::shared_mutex>(rendererMutex_);
