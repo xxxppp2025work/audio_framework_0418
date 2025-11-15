@@ -1063,13 +1063,13 @@ void AudioCoreService::HandleAudioCapturerSessionSet(std::shared_ptr<AudioStream
     }
 
     sessionInfo sessionInfos;
-    sessionInfo.sourceType = desc->capturerInfo_.sourceType;
-    sessionInfo.rate = desc->streamInfo_.samplingRate;
-    sessionInfo.channels = desc->streamInfo_.channels;
-    if (specialSourceTypeSet_.count(sessionInfo.sourceType) == 0) {
-        audioCapturerSession_.SetNormalSourceInfo(desc->sessionId_, sessionInfo);
+    sessionInfos.sourceType = desc->capturerInfo_.sourceType;
+    sessionInfos.rate = desc->streamInfo_.samplingRate;
+    sessionInfos.channels = desc->streamInfo_.channels;
+    if (specialSourceTypeSet_.count(sessionInfos.sourceType) == 0) {
+        audioCapturerSession_.SetNormalSourceInfo(desc->sessionId_, sessionInfos);
     } else {
-        audioCapturerSession_.SetSpecialSourceInfo(desc->sessionId_, sessionInfo);
+        audioCapturerSession_.SetSpecialSourceInfo(desc->sessionId_, sessionInfos);
     }
 }
 
