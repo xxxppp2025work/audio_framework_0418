@@ -70,7 +70,7 @@ public:
     CapturerState GetCapturerState();
     int32_t ReloadCaptureSession(uint32_t sessionId, SessionOperation operation);
     void SetNormalSourceInfo(uint32_t sessionId, SessionInfo &info);
-    void SetSpecialSourceInfo(uint32_t sessionId, sessionInfo &info);
+    void SetSpecialSourceInfo(uint32_t sessionId, SessionInfo &info);
     int32_t ReloadCaptureSessionSoftLink();
     int32_t SetHearingAidReloadFlag(const bool hearingAidReloadFlag);
     int32_t ReloadCaptureSoftLink(std::shared_ptr<AudioPipeInfo> &pipeInfo, const AudioModuleInfo &moduleInfo);
