@@ -149,8 +149,9 @@ public:
     int32_t StopSession();
     StreamStatus GetStreamInServerStatus() override;
 
-    bool TurnOnMicIndicator(CapturerState capturerState);
-    bool TurnOffMicIndicator(CapturerState capturerState);
+    bool CheckAndSwitch(CapturerState capturerState, SwitchState state);
+    void TurnOnMicIndicator();
+    void TurnOffMicIndicator();
 
     uint32_t GetSpanSizeInFrame() override;
     uint32_t GetByteSizePerFrame() override;
@@ -193,6 +194,7 @@ private:
 
     bool needCheckBackground_ = false;
     bool isMicIndicatorOn_ = false;
+    bool needShowMic_ = false;
 
     uint32_t sessionId_ = 0;
     std::atomic<bool> isInited_ = false;
