@@ -57,6 +57,7 @@ CapturerInServer::CapturerInServer(AudioProcessConfig processConfig, std::weak_p
     processConfig_ = processConfig;
     streamListener_ = streamListener;
     innerCapId_ = processConfig.innerCapId;
+    needShowMic_ = PermissionUtil::NeedShowMicIndicator(processConfig.callerUid);
 }
 
 CapturerInServer::~CapturerInServer()
@@ -66,7 +67,10 @@ CapturerInServer::~CapturerInServer()
     }
     DumpFileUtil::CloseDumpFile(&dumpS2C_);
     if (needCheckBackground_) {
-        TurnOffMicIndicator(CAPTURER_INVALID);
+        CheckAndSwitch(CAPTURER_INVALID, SWITCH_STATE_FINISHED);
+    }
+    if (needCheckBackground_ || needShowMic_) {
+        TurnOffMicIndicator();
     }
 }
 
@@ -473,7 +477,7 @@ bool CapturerInServer::CheckBGCapture()
     return res;
 }
 
-bool CapturerInServer::TurnOnMicIndicator(CapturerState capturerState)
+bool CapturerInServer::CheckAndSwitch(CapturerState capturerState, SwitchState state)
 {
     uint32_t tokenId = processConfig_.appInfo.appTokenId;
     SwitchStreamInfo info = {
@@ -484,34 +488,27 @@ bool CapturerInServer::TurnOnMicIndicator(CapturerState capturerState)
         tokenId,
         capturerState,
     };
-    if (!SwitchStreamUtil::IsSwitchStreamSwitching(info, SWITCH_STATE_STARTED)) {
+    if (state == SWITCH_STATE_STARTED && !SwitchStreamUtil::IsSwitchStreamSwitching(info, state)) {
         CHECK_AND_RETURN_RET_LOG(CheckBGCapture(), false, "Verify failed");
     }
-    SwitchStreamUtil::UpdateSwitchStreamRecord(info, SWITCH_STATE_STARTED);
-
-    if (isMicIndicatorOn_) {
-        AUDIO_WARNING_LOG("MicIndicator:already on, Stream:%{public}u.", streamIndex_);
-    } else {
-        CHECK_AND_RETURN_RET_LOG(PermissionUtil::NotifyPrivacyStart(tokenId, streamIndex_),
-            false, "NotifyPrivacyStart failed!");
-        AUDIO_INFO_LOG("MicIndicator:turn on,Stream:%{public}u", streamIndex_);
-        isMicIndicatorOn_ = true;
-    }
+    SwitchStreamUtil::UpdateSwitchStreamRecord(info, state);
     return true;
 }
 
-bool CapturerInServer::TurnOffMicIndicator(CapturerState capturerState)
+void CapturerInServer::TurnOnMicIndicator()
 {
-    uint32_t tokenId = processConfig_.appInfo.appTokenId;
-    SwitchStreamInfo info = {
-        streamIndex_,
-        processConfig_.callerUid,
-        processConfig_.appInfo.appUid,
-        processConfig_.appInfo.appPid,
-        tokenId,
-        capturerState,
-    };
-    SwitchStreamUtil::UpdateSwitchStreamRecord(info, SWITCH_STATE_FINISHED);
+    if (isMicIndicatorOn_) {
+        AUDIO_WARNING_LOG("MicIndicator:already on, Stream:%{public}u.", streamIndex_);
+    } else {
+        CHECK_AND_RETURN_LOG(PermissionUtil::NotifyPrivacyStart(processConfig_.appInfo.appTokenId, streamIndex_),
+            "NotifyPrivacyStart failed!");
+        AUDIO_INFO_LOG("MicIndicator:turn on,Stream:%{public}u", streamIndex_);
+        isMicIndicatorOn_ = true;
+    }
+}
+
+void CapturerInServer::TurnOffMicIndicator()
+{
     if (isMicIndicatorOn_) {
         PermissionUtil::NotifyPrivacyStop(tokenId, streamIndex_);
         AUDIO_INFO_LOG("MicIndicator:turn off, Stream:%{public}u", streamIndex_);
@@ -555,8 +552,12 @@ int32_t CapturerInServer::StartInner()
         needCheckBackground_ = true;
     }
     if (needCheckBackground_) {
-        CHECK_AND_RETURN_RET_LOG(TurnOnMicIndicator(CAPTURER_RUNNING), ERR_PERMISSION_DENIED,
-            "Turn on micIndicator failed or check backgroud capture failed for stream:%{public}d!", streamIndex_);
+        CHECK_AND_RETURN_RET_LOG(CheckAndSwitch(CAPTURER_RUNNING, SWITCH_STATE_STARTED), ERR_PERMISSION_DENIED,
+            "check backgroud capture failed for stream:%{public}d!", streamIndex_);
+    }
+    
+    if (needCheckBackground_ || needShowMic_) {
+        TurnOnMicIndicator();
     }
 
     if (processConfig_.capturerInfo.sourceType != SOURCE_TYPE_PLAYBACK_CAPTURE) {
@@ -606,7 +607,10 @@ int32_t CapturerInServer::Pause()
         return ERR_ILLEGAL_STATE;
     }
     if (needCheckBackground_) {
-        TurnOffMicIndicator(CAPTURER_PAUSED);
+        CheckAndSwitch(CAPTURER_PAUSED, SWITCH_STATE_FINISHED);
+    }
+    if (needCheckBackground_ || needShowMic_) {
+        TurnOffMicIndicator();
     }
     if (CoreServiceHandler::GetInstance().ReloadCaptureSession(streamIndex_, SESSION_OPERATION_PAUSE) == SUCCESS) {
         AUDIO_INFO_LOG("ReloadCaptureSession success!");
@@ -685,7 +689,10 @@ int32_t CapturerInServer::Stop()
         capturerClock_->Stop();
     }
     if (needCheckBackground_) {
-        TurnOffMicIndicator(CAPTURER_STOPPED);
+        CheckAndSwitch(CAPTURER_STOPPED, SWITCH_STATE_FINISHED);
+    }
+    if (needCheckBackground_ || needShowMic_) {
+        TurnOffMicIndicator();
     }
     if (CoreServiceHandler::GetInstance().ReloadCaptureSession(streamIndex_, SESSION_OPERATION_STOP) == SUCCESS) {
         AUDIO_INFO_LOG("ReloadCaptureSession success!");
@@ -755,7 +762,10 @@ int32_t CapturerInServer::Release(bool isSwitchStream)
     }
 #endif
     if (needCheckBackground_) {
-        TurnOffMicIndicator(CAPTURER_RELEASED);
+        CheckAndSwitch(CAPTURER_RELEASED, SWITCH_STATE_FINISHED);
+    }
+    if (needCheckBackground_ || needShowMic_) {
+        TurnOffMicIndicator();
     }
     return SUCCESS;
 }
