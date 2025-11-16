@@ -119,6 +119,10 @@ const std::set<SourceType> NO_BACKGROUND_CHECK_SOURCE_TYPE = {
     SOURCE_TYPE_VOICE_CALL,
     SOURCE_TYPE_REMOTE_CAST
 };
+
+const std::set<int32_t> NEED_SHOW_MIC_INDICATOR_LIST = {
+    UID_DMSDP_SA
+};
 } // namespace
 
 static std::unordered_map<AudioStreamType, std::string> STREAM_TYPE_NAME_MAP = {
@@ -549,6 +553,11 @@ void PermissionUtil::UpdateBGSet()
         AUDIO_INFO_LOG("Is fold device!");
         RECORD_ALLOW_BACKGROUND_LIST.insert(UID_THPEXTRA_SA);
     }
+}
+
+bool PermissionUtil::NeedShowMicIndicator(int32_t callerUid)
+{
+    return NEED_SHOW_MIC_INDICATOR_LIST.find(callerUid) != NEED_SHOW_MIC_INDICATOR_LIST.end();
 }
 
 bool PermissionUtil::NeedVerifyBackgroundCapture(int32_t callingUid, SourceType sourceType)

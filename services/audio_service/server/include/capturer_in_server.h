@@ -66,8 +66,9 @@ public:
     int32_t StopSession();
     void SetRebuildFlag();
 
-    bool TurnOnMicIndicator(CapturerState capturerState);
-    bool TurnOffMicIndicator(CapturerState capturerState);
+    bool CheckAndSwitch(CapturerState capturerState, SwitchState state);
+    void TurnOnMicIndicator();
+    void TurnOffMicIndicator();
 
     void ReleaseCaptureInjector();
 
@@ -93,6 +94,7 @@ private:
 
     bool needCheckBackground_ = false;
     bool isMicIndicatorOn_ = false;
+    bool needShowMic_ = false;
 
     std::mutex filterConfigLock_;
     AudioPlaybackCaptureConfig filterConfig_;
