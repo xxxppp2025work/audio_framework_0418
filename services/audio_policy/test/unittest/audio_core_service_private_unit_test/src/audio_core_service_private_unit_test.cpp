@@ -2086,7 +2086,6 @@ HWTEST_F(AudioCoreServicePrivateTest, HandleFetchOutputWhenNoRunningStream_001, 
     EXPECT_EQ(ret, SUCCESS);
 }
 
-
 /**
  * @tc.name  : Test AudioCoreService.
  * @tc.number: HandleFetchOutputWhenNoRunningStream_003
