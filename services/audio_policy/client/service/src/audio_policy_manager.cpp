@@ -574,15 +574,6 @@ float AudioPolicyManager::GetLowPowerVolume(int32_t streamId)
     return outVolume;
 }
 
-AudioStreamInfo AudioPolicyManager::GetFastStreamInfo(uint32_t sessionId)
-{
-    AudioStreamInfo streamInfo = {SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, STEREO};
-    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, streamInfo, "audio policy manager proxy is NULL.");
-    gsp->GetFastStreamInfo(streamInfo, sessionId);
-    return streamInfo;
-}
-
 float AudioPolicyManager::GetSingleStreamVolume(int32_t streamId)
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
@@ -1808,6 +1799,13 @@ int32_t AudioPolicyManager::SetNearlinkDeviceVolume(const std::string &macAddres
     return gsp->SetNearlinkDeviceVolume(macAddress, volumeType, volume, updateUi);
 }
 
+int32_t AudioPolicyManager::SetSleVoiceStatusFlag(bool isSleVoiceStatus)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+    return gsp->SetSleVoiceStatusFlag(isSleVoiceStatus);
+}
+
 int32_t AudioPolicyManager::ConfigDistributedRoutingRole(
     std::shared_ptr<AudioDeviceDescriptor> descriptor, CastType type)
 {
@@ -2882,12 +2880,13 @@ int32_t AudioPolicyManager::LoadSplitModule(const std::string &splitArgs, const 
     return gsp->LoadSplitModule(splitArgs, networkId);
 }
 
-bool AudioPolicyManager::IsAllowedPlayback(const int32_t &uid, const int32_t &pid)
+bool AudioPolicyManager::IsAllowedPlayback(const int32_t &uid, const int32_t &pid,
+    StreamUsage streamUsage, bool &silentControl)
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, -1, "audio policy manager proxy is NULL.");
     bool isAllowed = false;
-    gsp->IsAllowedPlayback(uid, pid, isAllowed);
+    gsp->IsAllowedPlayback(uid, pid, streamUsage, isAllowed, silentControl);
     return isAllowed;
 }
 
@@ -3280,7 +3279,7 @@ int32_t AudioPolicyManager::SetVolumeDegreeCallback(const int32_t clientPid,
     const std::shared_ptr<VolumeKeyEventCallback> &callback, API_VERSION api_v)
 {
     AUDIO_INFO_LOG("client: %{public}d", clientPid);
-    if (api_v == API_11 && !PermissionUtil::VerifySystemPermission()) {
+    if (!PermissionUtil::VerifySystemPermission()) {
         AUDIO_ERR_LOG("No system permission");
         return ERR_PERMISSION_DENIED;
     }
@@ -3311,6 +3310,11 @@ int32_t AudioPolicyManager::UnsetVolumeDegreeCallback(
     const std::shared_ptr<VolumeKeyEventCallback> &callback)
 {
     AUDIO_DEBUG_LOG("Start to unregister");
+
+    if (!PermissionUtil::VerifySystemPermission()) {
+        AUDIO_ERR_LOG("No system permission");
+        return ERR_PERMISSION_DENIED;
+    }
     std::lock_guard<std::mutex> lockCbMap(callbackChangeInfos_[CALLBACK_SET_VOLUME_DEGREE_CHANGE].mutex);
     if (audioPolicyClientStubCB_ != nullptr) {
         audioPolicyClientStubCB_->RemoveVolumeDegreeCallback(callback);

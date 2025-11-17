@@ -130,8 +130,6 @@ public:
 
     int32_t SetLowPowerVolume(int32_t streamId, float volume) override;
 
-    int32_t GetFastStreamInfo(AudioStreamInfo &streamInfo, uint32_t sessionId) override;
-
     int32_t GetLowPowerVolume(int32_t streamId, float &outVolume) override;
 
     int32_t GetSingleStreamVolume(int32_t streamId, float &outVolume) override;
@@ -419,6 +417,8 @@ public:
     int32_t SetNearlinkDeviceVolume(const std::string &macAddress, int32_t volumeType,
         int32_t volume, bool updateUi) override;
 
+    int32_t SetSleVoiceStatusFlag(bool isSleVoiceStatus) override;
+
     int32_t GetAvailableDevices(int32_t usage,
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs) override;
 
@@ -571,7 +571,8 @@ public:
 
     int32_t LoadSplitModule(const std::string &splitArgs, const std::string &networkId) override;
 
-    int32_t IsAllowedPlayback(int32_t uid, int32_t pid, bool &isAllowed) override;
+    int32_t IsAllowedPlayback(int32_t uid, int32_t pid, int32_t streamUsage, bool &isAllowed,
+        bool &silentControl) override;
 
     int32_t SetVoiceRingtoneMute(bool isMute) override;
 
@@ -792,6 +793,7 @@ private:
     // Permission and privacy
     bool VerifyPermission(const std::string &permission, uint32_t tokenId = 0, bool isRecording = false);
     bool VerifyBluetoothPermission();
+    bool VerifyBluetoothPermission(const uid_t callingUid);
     int32_t SetAudioSceneInternal(AudioScene audioScene, const int32_t uid = INVALID_UID,
         const int32_t pid = INVALID_PID);
     bool VerifySessionId(uint32_t sessionId, uint32_t clientUid);
