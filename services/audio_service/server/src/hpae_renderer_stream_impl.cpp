@@ -384,6 +384,27 @@ int32_t HpaeRendererStreamImpl::GetLatency(uint64_t &latency)
     return SUCCESS;
 }
 
+int32_t HpaeRendererStreamImpl::GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag)
+{
+    uint64_t retLatency = 0;
+    if (flag & LATENCY_FLAG_HARDWARE) {
+        uint64_t timestamp = 0;
+        int32_t base = Timestamp::Timestampbase::MONOTONIC;
+        GetLatencyInner(timestamp, retLatency, base);
+    }
+
+    if (flag & LATENCY_FLAG_ENGINE) {
+        std::shared_lock<std::shared_mutex> lock(latencyMutex_);
+        // latencyMutex_ begin
+        retLatency += latency_;
+        AUDIO_DEBUG_LOG("pipe latency: %{public}" PRIu64, latency_);
+        // latencyMutex_ begin
+    }
+
+    latency = retLatency;
+    return SUCCESS;
+}
+
 void HpaeRendererStreamImpl::GetLatencyInner(uint64_t &timestamp, uint64_t &latencyUs, int32_t base)
 {
     int32_t baseUsed = base >= 0 && base < Timestamp::Timestampbase::BASESIZE ?
