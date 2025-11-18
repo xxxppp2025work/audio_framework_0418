@@ -69,7 +69,7 @@ const int32_t  ERR_ILLEGAL_STATE = BASE_AUDIO_ERR_OFFSET - 1;
 const int32_t  ERR_INVALID_PARAM = BASE_AUDIO_ERR_OFFSET - 2;
 
 /** Early media preparation */
-const int32_t  ERR_EARLY_PREPARE = BASE_AUDIO_ERR_OFFSET - 3;
+const int32_t  ERR_INIT_FAILED = BASE_AUDIO_ERR_OFFSET - 3;
 
 /** Invalid operation */
 const int32_t  ERR_INVALID_OPERATION = BASE_AUDIO_ERR_OFFSET - 4;
@@ -197,6 +197,9 @@ const int32_t ERR_AUDIO_SUITE_UNSUPPORT_CONNECT = BASE_AUDIO_ERR_OFFSET - 45;
 
 /** The number of created pipelines or nodes exceeds the system specification. */
 const int32_t ERR_AUDIO_SUITE_CREATED_EXCEED_SYSTEM_LIMITS = BASE_AUDIO_ERR_OFFSET - 46;
+
+/** Ipc related error */
+const int32_t  ERR_IPC = BASE_AUDIO_ERR_OFFSET - 100;
 
 /** Unknown error */
 const int32_t  ERR_UNKNOWN = BASE_AUDIO_ERR_OFFSET - 200;
