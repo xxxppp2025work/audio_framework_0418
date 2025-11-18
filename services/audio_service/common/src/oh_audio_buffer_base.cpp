@@ -18,6 +18,7 @@
 
 #include "oh_audio_buffer.h"
 
+#include <fcntl.h>
 #include <cinttypes>
 #include <climits>
 #include <memory>
@@ -36,6 +37,7 @@ namespace {
     static const size_t MAX_MMAP_BUFFER_SIZE = 10 * 1024 * 1024; // 10M
     static const std::string STATUS_INFO_BUFFER = "status_info_buffer";
     static constexpr int MINFD = 2;
+    static const size_t MAX_STATIC_BUFFER_SIZE = 1 * 1024 * 1024; // 1M
 }
 class AudioSharedMemoryImpl : public AudioSharedMemory {
 public:
@@ -362,7 +364,8 @@ bool OHAudioBufferBase::Marshalling(Parcel &parcel) const
     MessageParcel &messageParcel = static_cast<MessageParcel &>(parcel);
     AudioBufferHolder bufferHolder = bufferHolder_;
     CHECK_AND_RETURN_RET_LOG(bufferHolder == AudioBufferHolder::AUDIO_SERVER_SHARED ||
-        bufferHolder == AudioBufferHolder::AUDIO_SERVER_INDEPENDENT,
+        bufferHolder == AudioBufferHolder::AUDIO_SERVER_INDEPENDENT ||
+        bufferHolder == AudioBufferHolder::AUDIO_APP_SHARED,
         false, "buffer holder error:%{public}d", bufferHolder);
     CHECK_AND_RETURN_RET_LOG(dataMem_ != nullptr, false, "dataMem_ is nullptr.");
     CHECK_AND_RETURN_RET_LOG(statusInfoMem_ != nullptr, false, "statusInfoMem_ is nullptr.");
@@ -381,7 +384,8 @@ OHAudioBufferBase *OHAudioBufferBase::Unmarshalling(Parcel &parcel)
     uint32_t holder = messageParcel.ReadUint32();
     AudioBufferHolder bufferHolder = static_cast<AudioBufferHolder>(holder);
     if (bufferHolder != AudioBufferHolder::AUDIO_SERVER_SHARED &&
-        bufferHolder != AudioBufferHolder::AUDIO_SERVER_INDEPENDENT) {
+        bufferHolder != AudioBufferHolder::AUDIO_SERVER_INDEPENDENT &&
+        bufferHolder != AudioBufferHolder::AUDIO_APP_SHARED) {
         AUDIO_ERR_LOG("ReadFromParcel buffer holder error:%{public}d", bufferHolder);
         return nullptr;
     }
@@ -1019,6 +1023,14 @@ void OHAudioBufferBase::InitBasicBufferInfo()
     basicBufferInfo_->streamVolume.store(MAX_FLOAT_VOLUME);
     basicBufferInfo_->duckFactor.store(MAX_FLOAT_VOLUME);
     basicBufferInfo_->muteFactor.store(MAX_FLOAT_VOLUME);
+
+    // for static audio renderer
+    basicBufferInfo_->bufferEndCallbackSendTimes.store(0);
+    basicBufferInfo_->needSendLoopEndCallback.store(false);
+    basicBufferInfo_->isStatic_.store(false);
+    basicBufferInfo_->totalLoopTimes_.store(0);
+    basicBufferInfo_->currentLoopTimes_.store(0);
+    basicBufferInfo_->curStaticDataPos_.store(0);
 }
 
 void OHAudioBufferBase::WakeFutexIfNeed(uint32_t wakeVal)
@@ -1033,74 +1045,97 @@ void OHAudioBufferBase::WakeFutex(uint32_t wakeVal)
     WakeFutexIfNeed(wakeVal);
 }
 
-int32_t OHAudioBufferBase::SetLoopTimes(uint64_t times)
+int32_t OHAudioBufferBase::SetLoopTimes(int64_t times)
 {
-    CHECK_AND_RETURN_RET_LOG(isStatic_, ERR_ILLEGAL_STATE, "Cannot SetLoopTimes when not in static mode!");
-    totalLoopTimes_ = times;
-    curStaticDataPos_ = 0;
-    currentLoopTimes_ = 0;
+    CHECK_AND_RETURN_RET_LOG(GetStaticMode(), ERR_ILLEGAL_STATE, "Not in static mode");
+    basicBufferInfo_->totalLoopTimes_.store(times);
+    basicBufferInfo_->curStaticDataPos_.store(0);
+    basicBufferInfo_->currentLoopTimes_.store(0);
     return SUCCESS;
 }
 
 uint64_t OHAudioBufferBase::GetTotalLoopTimes()
 {
-    return totalLoopTimes_;
+    CHECK_AND_RETURN_RET_LOG(GetStaticMode(), ERR_ILLEGAL_STATE, "Not in static mode");
+    return basicBufferInfo_->totalLoopTimes_;
 }
 
 uint64_t OHAudioBufferBase::GetCurrentLoopTimes()
 {
-    return currentLoopTimes_;
+    CHECK_AND_RETURN_RET_LOG(GetStaticMode(), ERR_ILLEGAL_STATE, "Not in static mode");
+    return basicBufferInfo_->currentLoopTimes_;
 }
 
 int32_t OHAudioBufferBase::IncreaseCurrentLoopTimes()
 {
-    currentLoopTimes_ += 1;
-    if (totalLoopTimes_ == -1) {
+    CHECK_AND_RETURN_RET_LOG(GetStaticMode(), ERR_ILLEGAL_STATE, "Not in static mode");
+    if (basicBufferInfo_->currentLoopTimes_ > LLONG_MAX - 1) {
+        AUDIO_ERR_LOG("bufferEndCallbackSendTimes increase will overflow");
+        return ERROR_INVALID_PARAM;
+    }
+    basicBufferInfo_->currentLoopTimes_.fetch_add(1);
+    if (basicBufferInfo_->totalLoopTimes_ == -1) {
         return SUCCESS;
     }
-    CHECK_AND_RETURN_RET_LOG(currentLoopTimes_ <= totalLoopTimes_, ERROR,
-        "CurrentLoopTimes Reach %{public}zu", totalLoopTimes_);
+    CHECK_AND_RETURN_RET_LOG(basicBufferInfo_->currentLoopTimes_ <= basicBufferInfo_->totalLoopTimes_, ERROR,
+        "CurrentLoopTimes Reach %{public}zu", basicBufferInfo_->totalLoopTimes_);
     return SUCCESS;
 }
 
 void OHAudioBufferBase::SetStaticMode(bool state)
 {
-    isStatic_ = state;
+    CHECK_AND_RETURN_LOG(GetStaticMode(), "Not in static mode");
+    basicBufferInfo_->isStatic_.store(state);
 }
 
 bool OHAudioBufferBase::GetStaticMode()
 {
-    return isStatic_;
+    CHECK_AND_RETURN_RET_LOG(basicBufferInfo_ != nullptr, false, "basicBufferInfo_ is null");
+    return basicBufferInfo_->isStatic_;
 }
 
 void OHAudioBufferBase::IncreaseBufferEndCallbackSendTimes()
 {
+    CHECK_AND_RETURN_LOG(GetStaticMode(), "Not in static mode");
+    if (basicBufferInfo_->bufferEndCallbackSendTimes > ULLONG_MAX - 1) {
+        AUDIO_ERR_LOG("bufferEndCallbackSendTimes increase will overflow");
+        return;
+    }
     basicBufferInfo_->bufferEndCallbackSendTimes.fetch_add(1);
 }
 
 void OHAudioBufferBase::DecreaseBufferEndCallbackSendTimes()
 {
-    basicBufferInfo_->bufferEndCallbackSendTimes.fetch_add(-1);
+    CHECK_AND_RETURN_LOG(GetStaticMode(), "Not in static mode");
+    if (basicBufferInfo_->bufferEndCallbackSendTimes < 1) {
+        AUDIO_ERR_LOG("bufferEndCallbackSendTimes decrease will overflow");
+        return;
+    }
+    basicBufferInfo_->bufferEndCallbackSendTimes.fetch_sub(1);
 }
 
 bool OHAudioBufferBase::IsNeedSendBufferEndCallback()
 {
-    return basicBufferInfo_->bufferEndCallbackSendTimes.load() != 0;
+    CHECK_AND_RETURN_RET_LOG(GetStaticMode(), false, "Not in static mode");
+    return basicBufferInfo_->bufferEndCallbackSendTimes != 0;
 }
 
 bool OHAudioBufferBase::IsNeedSendLoopEndCallback()
 {
-    return basicBufferInfo_->needSendLoopEndCallback.load();
+    CHECK_AND_RETURN_RET_LOG(GetStaticMode(), false, "Not in static mode");
+    return basicBufferInfo_->needSendLoopEndCallback;
 }
 
 void OHAudioBufferBase::SetIsNeedSendLoopEndCallback(bool value)
 {
+    CHECK_AND_RETURN_LOG(GetStaticMode(), "Not in static mode");
     basicBufferInfo_->needSendLoopEndCallback.store(value);
 }
 
 int32_t OHAudioBufferBase::GetDataFromStaticBuffer(int8_t *inputData, size_t requestDataLen)
 {
-    if (currentLoopTimes_ == totalLoopTimes_) {
+    CHECK_AND_RETURN_RET_LOG(GetStaticMode(), ERR_ILLEGAL_STATE, "Not in static mode");
+    if (basicBufferInfo_->currentLoopTimes_ == basicBufferInfo_->totalLoopTimes_) {
         memset_s(inputData, requestDataLen, 0, requestDataLen);
         AUDIO_WARNING_LOG("reach totalLoopTimes, no need copyData!");
         return SUCCESS;
@@ -1108,23 +1143,24 @@ int32_t OHAudioBufferBase::GetDataFromStaticBuffer(int8_t *inputData, size_t req
 
     size_t offset = 0;
     size_t remainSize = requestDataLen;
+    size_t curStaticDataPos = basicBufferInfo_->curStaticDataPos_;
     while (remainSize > 0) {
         Trace loopTrace("CopyDataFromSharedBuffer " + std::to_string(remainSize));
-        size_t copySize = std::min({remainSize, totalSizeInByte_, totalSizeInByte_ - curStaticDataPos_});
-        CHECK_AND_RETURN_RET_LOG(curStaticDataPos_ + copySize <= totalSizeInByte_, ERROR_INVALID_PARAM,
+        size_t copySize = std::min({remainSize, totalSizeInByte_, totalSizeInByte_ - curStaticDataPos});
+        CHECK_AND_RETURN_RET_LOG(curStaticDataPos + copySize <= totalSizeInByte_, ERROR_INVALID_PARAM,
             "copySize exeeds totalSizeInByte");
-        int32_t ret = memcpy_s(inputData + offset, copySize, dataBase_ + curStaticDataPos_, copySize);
+        int32_t ret = memcpy_s(inputData + offset, copySize, dataBase_ + curStaticDataPos, copySize);
         CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR_INVALID_PARAM, "memcpy to inputData failed!");
-        curStaticDataPos_ += copySize;
+        curStaticDataPos += copySize;
         remainSize -= copySize;
         offset += copySize;
 
-        if (curStaticDataPos_ == totalSizeInByte_) {
+        if (curStaticDataPos == totalSizeInByte_) {
             // buffer copy finished once
             IncreaseCurrentLoopTimes();
-            curStaticDataPos_ = 0;
             IncreaseBufferEndCallbackSendTimes();
-            if (currentLoopTimes_ == totalLoopTimes_) {
+            curStaticDataPos = 0;
+            if (basicBufferInfo_->currentLoopTimes_ == basicBufferInfo_->totalLoopTimes_) {
                 SetIsNeedSendLoopEndCallback(true);
                 memset_s(inputData + offset, remainSize, 0, remainSize);
                 offset += remainSize;
@@ -1133,6 +1169,7 @@ int32_t OHAudioBufferBase::GetDataFromStaticBuffer(int8_t *inputData, size_t req
             WakeFutex();
         }
     }
+    basicBufferInfo_->curStaticDataPos_.store(curStaticDataPos);
 
     if (offset != requestDataLen || remainSize != 0) {
         AUDIO_ERR_LOG("GetDataFromStaticBuffer failed");
@@ -1144,9 +1181,22 @@ int32_t OHAudioBufferBase::GetDataFromStaticBuffer(int8_t *inputData, size_t req
 
 void OHAudioBufferBase::SetStaticBufferInfo(StaticBufferInfo staticBufferInfo)
 {
-    totalLoopTimes_ = staticBufferInfo.totalLoopTimes_;
-    currentLoopTimes_ = staticBufferInfo.currentLoopTimes_;
-    curStaticDataPos_ = staticBufferInfo.curStaticDataPos_;
+    CHECK_AND_RETURN_LOG(GetStaticMode(), "Not in static mode");
+    CHECK_AND_RETURN_LOG(staticBufferInfo.curStaticDataPos_ <= MAX_STATIC_BUFFER_SIZE,
+        "SetStaticBufferInfo invalid param");
+    basicBufferInfo_.totalLoopTimes_.store(staticBufferInfo.totalLoopTimes_);
+    basicBufferInfo_.currentLoopTimes_.store(staticBufferInfo.currentLoopTimes_);
+    basicBufferInfo_.curStaticDataPos_.store(staticBufferInfo.curStaticDataPos_);
+}
+
+int32_t OHAudioBufferBase::GetStaticBufferInfo(StaticBufferInfo &staticBufferInfo)
+{
+    CHECK_AND_RETURN_RET_LOG(GetStaticMode(), ERROR_ILLEGAL_STATE, "Not in static mode");
+    staticBufferInfo.totalLoopTimes_ =  basicBufferInfo_.totalLoopTimes_.load();
+    staticBufferInfo.currentLoopTimes_ = basicBufferInfo_.currentLoopTimes_.load();
+    staticBufferInfo.curStaticDataPos_ = basicBufferInfo_.curStaticDataPos_.load();
+    staticBufferInfo.sharedMemory_ = dataMem_;
+    return SUCCESS;
 }
 
 } // namespace AudioStandard

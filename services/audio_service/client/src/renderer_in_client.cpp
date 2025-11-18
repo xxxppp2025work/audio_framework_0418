@@ -217,7 +217,7 @@ const AudioProcessConfig RendererInClientInner::ConstructConfig()
 
     config.privacyType = privacyType_;
 
-    config.sharedMemory = sharedMemory_;
+    config.staticBufferInfo = staticBufferInfo_;
 
     clientConfig_ = config;
 
@@ -458,14 +458,16 @@ void RendererInClientInner::WaitForBufferNeedOperate()
     Trace trace("WaitForBufferNeedOperate");
     int32_t timeout = offloadEnable_ ? OFFLOAD_OPERATION_TIMEOUT_IN_MS : WRITE_CACHE_TIMEOUT_IN_MS;
     FutexCode futexRes = clientBuffer_->WaitFor(
-        isStatic_ ? -1 : static_cast<int64_t>(timeout) * AUDIO_US_PER_SECOND,
+        rendererInfo_.isStatic ? -1 : static_cast<int64_t>(timeout) * AUDIO_US_PER_SECOND,
         [this] () {
             if (state_ != RUNNING) {
                 return true;
             }
 
             if (IsRestoreNeeded()) {
-                proxyObj_->TriggerRecreate("Recreate in callbackFunc");
+                if (rendererInfo_.isStatic && sendStaticRecreateFunc_ != nullptr) {
+                    sendStaticRecreateFunc_();
+                }
                 return true;
             }
 
@@ -1066,7 +1068,7 @@ int32_t RendererInClientInner::SetSpeedInner(float speed)
 
 void RendererInClientInner::SetStaticBufferInfo(StaticBufferInfo &staticBufferInfo)
 {
-    CHECK_AND_RETURN_RET_LOG(rendererInfo_.isStatic, ERROR_UNSUPPORTED, "not support!");
+    CHECK_AND_RETURN_LOG(rendererInfo_.isStatic, "not support!");
     staticBufferInfo_ = staticBufferInfo;
 }
 
@@ -1074,9 +1076,19 @@ int32_t RendererInClientInner::SetStaticBufferEventCallback(std::shared_ptr<Stat
 {
     CHECK_AND_RETURN_RET_LOG(rendererInfo_.isStatic, ERROR_UNSUPPORTED, "not support!");
     CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "Invalid null callback");
-    CHECK_AND_RETURN_RET_LOG(renderMode_ == RENDER_MODE_CALLBACK, ERR_INCORRECT_MODE, "incorrect render mode");
+    CHECK_AND_RETURN_RET_LOG(renderMode_ == RENDER_MODE_STATIC, ERR_INCORRECT_MODE, "incorrect render mode");
     std::lock_guard<std::mutex> lock(staticBufferMutex_);
     audioStaticBufferEventCallback_ = callback;
+    return SUCCESS;
+}
+
+int32_t RendererInClientInner::SetStaticTriggerRecreateCallback(std::function<void()> sendStaticRecreateFunc)
+{
+    CHECK_AND_RETURN_RET_LOG(rendererInfo_.isStatic, ERROR_UNSUPPORTED, "not support!");
+    CHECK_AND_RETURN_RET_LOG(sendStaticRecreateFunc != nullptr, ERR_INVALID_PARAM, "Invalid null callback");
+    CHECK_AND_RETURN_RET_LOG(renderMode_ == RENDER_MODE_STATIC, ERR_INCORRECT_MODE, "incorrect render mode");
+    std::lock_guard<std::mutex> lock(staticBufferMutex_);
+    sendStaticRecreateFunc = sendStaticRecreateFunc;
     return SUCCESS;
 }
 
@@ -1084,6 +1096,7 @@ int32_t RendererInClientInner::SetLoopTimes(int64_t bufferLoopTimes)
 {
     CHECK_AND_RETURN_RET_LOG(rendererInfo_.isStatic, ERROR_UNSUPPORTED, "not support!");
     CHECK_AND_RETURN_RET_LOG(clientBuffer_ != nullptr, ERR_ILLEGAL_STATE, "clientBuffer is nullptr!");
+    CHECK_AND_RETURN_RET_LOG(renderMode_ == RENDER_MODE_STATIC, ERR_INCORRECT_MODE, "incorrect render mode");
     CHECK_AND_RETURN_RET_LOG(!clientBuffer_->IsStreamInRunning(), ERR_ILLEGAL_STATE, "currentStream is running");
     staticBufferInfo_.totalLoopTimes_ = bufferLoopTimes;
     staticBufferInfo_.curStaticDataPos_ = 0;
@@ -1094,8 +1107,11 @@ int32_t RendererInClientInner::SetLoopTimes(int64_t bufferLoopTimes)
 bool RendererInClientInner::CheckStaticAndOperate()
 {
     if (rendererInfo_.isStatic) {
-        staticBufferInfo_.currentLoopTimes_ = clientBuffer_->currentLoopTimes_;
-        staticBufferInfo_.curStaticDataPos_ = clientBuffer_->curStaticDataPos_;
+        StaticBufferInfo tempInfo;
+        CHECK_AND_RETURN_RET_LOG(clientBuffer_->GetStaticBufferInfo(tempInfo) == SUCCESS,
+            false, "GetStaticBufferInfo fail");
+        staticBufferInfo_.currentLoopTimes_ = tempInfo.currentLoopTimes_;
+        staticBufferInfo_.curStaticDataPos_ = tempInfo.curStaticDataPos_;
         return clientBuffer_->IsNeedSendLoopEndCallback() || clientBuffer_->IsNeedSendBufferEndCallback();
     }
     return false;

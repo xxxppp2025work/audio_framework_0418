@@ -145,8 +145,8 @@ int32_t RendererInServer::ConfigServerBuffer()
         audioServerBuffer_ = OHAudioBufferBase::CreateFromRemote(totalSizeInFrame, byteSizePerFrame_,
             AudioBufferHolder::AUDIO_APP_SHARED, processConfig_.staticBufferInfo.sharedMemory_->GetFd());
         CHECK_AND_RETURN_RET_LOG(audioServerBuffer_ != nullptr, ERROR, "SetStaticClientBuffer failed!");
-        audioServerBuffer_.isStatic = true;
-        audioServerBuffer_.SetStaticBufferInfo(processConfig_.staticBufferInfo);
+        audioServerBuffer_->SetStaticMode(true);
+        audioServerBuffer_->SetStaticBufferInfo(processConfig_.staticBufferInfo);
         AUDIO_INFO_LOG("SetStaticBuffer SUCCESS");
     } else {
         // create OHAudioBuffer in server
