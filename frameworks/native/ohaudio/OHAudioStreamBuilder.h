@@ -90,6 +90,7 @@ private:
     StreamUsage usage_ = STREAM_USAGE_UNKNOWN;
     AudioPrivacyType privacyType_ = PRIVACY_TYPE_PUBLIC;
     AudioVolumeMode volumeMode_ = AUDIOSTREAM_VOLUMEMODE_SYSTEM_GLOBAL;
+    bool keepRunning_ = false;
     // capturer params
     SourceType sourceType_ = SOURCE_TYPE_MIC;
 
