@@ -243,6 +243,9 @@ bool NapiAudioSystemVolumeChangeCallback::ContainSameJsCallback(napi_value args)
     std::lock_guard<std::mutex> lock(mutex_);
     for (auto &item : audioSystemVolumeChangeCbList_) {
         napi_ref ref = item->GetRef();
+        if (ref == nullptr) {
+            continue;
+        }
         bool isEquals = IsSameCallback(env_, args, ref);
         if (isEquals) {
             return true;
