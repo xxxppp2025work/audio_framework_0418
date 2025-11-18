@@ -257,7 +257,9 @@ public:
     bool GetStaticMode();
 
     int32_t GetDataFromStaticBuffer(int8_t *inputData, size_t requestDataLen);
-    void SetStaticBufferInfo(StaticBufferInfo staticBufferInfo) const;
+
+    void SetStaticBufferInfo(StaticBufferInfo staticBufferInfo);
+    int32_t GetStaticBufferInfo(StaticBufferInfo &staticBufferInfo);
 
 private:
     int32_t SizeCheck();

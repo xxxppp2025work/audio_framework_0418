@@ -18,6 +18,7 @@
 
 #include "oh_audio_buffer.h"
 
+#include <fcntl.h>
 #include <cinttypes>
 #include <climits>
 #include <memory>
@@ -1147,6 +1148,16 @@ void OHAudioBufferBase::SetStaticBufferInfo(StaticBufferInfo staticBufferInfo)
     totalLoopTimes_ = staticBufferInfo.totalLoopTimes_;
     currentLoopTimes_ = staticBufferInfo.currentLoopTimes_;
     curStaticDataPos_ = staticBufferInfo.curStaticDataPos_;
+}
+
+int32_t OHAudioBufferBase::GetStaticBufferInfo(StaticBufferInfo &staticBufferInfo)
+{
+    CHECK_AND_RETURN_RET_LOG(isStatic_, ERROR_ILLEGAL_STATE, "Not in static mode");
+    staticBufferInfo.totalLoopTimes_ = totalLoopTimes_;
+    staticBufferInfo.currentLoopTimes_ = currentLoopTimes_;
+    staticBufferInfo.curStaticDataPos_ = curStaticDataPos_;
+    staticBufferInfo.sharedMemory_ = dataMem_;
+    return SUCCESS;
 }
 
 } // namespace AudioStandard
