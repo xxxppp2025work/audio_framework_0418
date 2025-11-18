@@ -158,6 +158,10 @@ public:
 
     bool IsRestoreNeeded() override;
 
+    int32_t SetKeepRunning(bool keepRunning) override;
+
+    int32_t GetKeepRunning(bool &keepRunning) const override;
+
     static const sptr<IStandardAudioService> GetAudioServerProxy();
     static void AudioServerDied(pid_t pid, pid_t uid);
 
@@ -286,6 +290,8 @@ private:
     std::atomic<HandleInfo> lastHandleInfo_;
 
     int32_t sleepCount_ = LOG_COUNT_LIMIT;
+
+    bool keepRunning_ = false;
 };
 
 // ProcessCbImpl --> sptr | AudioProcessInClientInner --> shared_ptr

@@ -178,6 +178,7 @@ int32_t RendererInClientInner::UpdatePlaybackCaptureConfig(const AudioPlaybackCa
 
 void RendererInClientInner::SetRendererInfo(const AudioRendererInfo &rendererInfo)
 {
+    rendererInfo.keepRunning = false;
     rendererInfo_ = rendererInfo;
 
     rendererInfo_.sceneType = AudioManagerUtil::GetEffectSceneName(rendererInfo_.streamUsage);
