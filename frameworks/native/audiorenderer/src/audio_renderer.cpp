@@ -3045,5 +3045,12 @@ RenderTarget AudioRendererPrivate::GetTarget() const
     CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, NORMAL_PLAYBACK, "audioStream_ is nullptr");
     return currentStream->GetRenderTarget();
 }
+
+int32_t AudioRendererPrivate::GetKeepRunning(bool &keepRunning) const
+{
+    std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
+    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR, "audioStream_ is nullptr");
+    return currentStream->GetKeepRunning(keepRunning);
+}
 }  // namespace AudioStandard
 }  // namespace OHOS

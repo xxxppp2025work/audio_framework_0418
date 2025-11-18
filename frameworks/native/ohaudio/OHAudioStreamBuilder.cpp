@@ -92,6 +92,13 @@ OH_AudioStream_Result OH_AudioStreamBuilder_SetLatencyMode(OH_AudioStreamBuilder
     return audioStreamBuilder->SetLatencyMode(innerLatencyMode);
 }
 
+OH_AudioStream_Result OH_AudioStreamBuilder_SetRendererKeepRunning(OH_AudioStreamBuilder* builder, bool keepRunning)
+{
+    OHAudioStreamBuilder *audioStreamBuilder = convertBuilder(builder);
+    CHECK_AND_RETURN_RET_LOG(audioStreamBuilder != nullptr, AUDIOSTREAM_ERROR_INVALID_PARAM, "convert builder failed");
+    return audioStreamBuilder->SetRendererKeepRunning(keepRunning);
+}
+
 OH_AudioStream_Result OH_AudioStreamBuilder_SetChannelLayout(OH_AudioStreamBuilder *builder,
     OH_AudioChannelLayout channelLayout)
 {
@@ -475,7 +482,8 @@ OH_AudioStream_Result OHAudioStreamBuilder::Generate(OH_AudioRenderer **renderer
         CONTENT_TYPE_UNKNOWN,
         usage_,
         latencyMode_,
-        volumeMode_
+        volumeMode_,
+        keepRunning = keepRunning_
     };
 
     rendererInfo.playerType = PLAYER_TYPE_OH_AUDIO_RENDERER;
@@ -689,6 +697,14 @@ OH_AudioStream_Result OHAudioStreamBuilder::SetCapturerInterruptCallback(
     capturerCallbacks_.onInterruptEventCallback = callback;
     userData_ = userData;
     return AUDIOSTREAM_SUCCESS;
+}
+
+OH_AudioStream_Result OHAudioStreamBuilder::SetRendererKeepRunning(bool keepRunning)
+{
+    CHECK_AND_RETURN_RET_LOG(streamType_ != RENDERER_TYPE, AUDIOSTREAM_ERROR_INVALID_PARAM,
+        "SetRendererKeepRunning error, invalid type input.");
+    keepRunning_ = keepRunning;
+    return AUDIOSTREAM_SUCCESS
 }
 
 OH_AudioStream_Result OHAudioStreamBuilder::SetCapturerErrorCallback(

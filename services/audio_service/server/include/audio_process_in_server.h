@@ -140,6 +140,7 @@ public:
  
     bool GetSilentState() override;
     void SetSilentState(bool state) override;
+    bool GetKeepRunning() override;
     void AddMuteFrameSize(int64_t muteFrameCnt) override;
     void AddNormalFrameSize() override;
     void AddNoDataFrameSize() override;
@@ -182,6 +183,7 @@ private:
     void RemoveStreamInfo();
     void ReleaseCaptureInjector();
     void RebuildCaptureInjector();
+    void SetKeepRunning(bool keepRunning);
     bool IsNeedRecordResampleConv(AudioSamplingRate srcSamplingRate);
 private:
     std::atomic<bool> muteFlag_ = false;
@@ -221,7 +223,7 @@ private:
     int64_t enterStandbyTime_ = 0;
     std::time_t startMuteTime_ = 0;
     bool isInSilentState_ = false;
-
+    bool keepRunning_ = false;
     int64_t lastStartTime_{};
     int64_t lastStopTime_{};
     int64_t lastWriteFrame_{};
