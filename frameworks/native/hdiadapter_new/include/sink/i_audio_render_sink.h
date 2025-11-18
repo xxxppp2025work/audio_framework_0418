@@ -34,8 +34,12 @@ public:
     virtual ~IAudioSinkCallback() = default;
 
     virtual void OnRenderSinkParamChange(const std::string &networkId, const AudioParamKey key,
-        const std::string &condition, const std::string &value) {}
-    virtual void OnRenderSinkStateChange(uint32_t uniqueId, bool started) {}
+        const std::string &condition, const std::string &value) {};
+
+    virtual void OnRenderSinkStateChange(uint32_t uniqueId, bool started) {};
+
+    virtual void OnOutputPipeChange(AudioPipeChangeType changeType,
+        std::shared_ptr<AudioOutputPipeInfo>> &changedPipeInfo) {};
 };
 
 class IAudioRenderSink {

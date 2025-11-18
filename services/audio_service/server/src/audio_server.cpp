@@ -34,33 +34,38 @@
 #include "system_ability_definition.h"
 #include "hisysevent.h"
 #include "parameters.h"
+#include "media_monitor_manager.h"
+#include "app_bundle_manager.h"
 
+#include "audio_errors.h"
+#include "audio_common_log.h"
+#include "audio_info.h"
+#include "audio_schedule.h"
+#include "audio_utils.h"
+#include "async_action_handler.h"
+#include "audio_asr.h"
+
+#include "audio_service.h"
 #include "core_service_handler.h"
 #include "icore_service_provider_ipc.h"
 #include "manager/hdi_adapter_manager.h"
 #include "sink/i_audio_render_sink.h"
 #include "source/i_audio_capture_source.h"
 #include "util/id_handler.h"
-#include "audio_errors.h"
-#include "audio_common_log.h"
-#include "audio_asr.h"
-#include "audio_service.h"
-#include "audio_schedule.h"
-#include "audio_utils.h"
+
 #ifdef HAS_FEATURE_INNERCAPTURER
 #include "playback_capturer_manager.h"
 #endif
 #include "config/audio_param_parser.h"
-#include "media_monitor_manager.h"
 #include "offline_stream_in_server.h"
 #include "audio_dump_pcm.h"
-#include "audio_info.h"
+
 #include "i_hpae_manager.h"
 #include "audio_server_hpae_dump.h"
 #include "audio_resource_service.h"
 #include "audio_manager_listener.h"
-#include "app_bundle_manager.h"
 #include "audio_injector_service.h"
+
 #ifdef SUPPORT_OLD_ENGINE
 #define PA
 #ifdef PA
@@ -628,6 +633,9 @@ void AudioServer::OnStart()
     DlopenUtils::Init();
     InitMaxRendererStreamCntPerUid();
     AudioInnerCall::GetInstance()->RegisterAudioServer(this);
+    asyncHandler_ = std::make_shared<AsyncActionHandler>("OS_ASAsyncHandler");
+
+    // After publish, other process can call audioserver functions through ipc
     bool res = Publish(this);
     if (!res) {
         AUDIO_ERR_LOG("start err");
