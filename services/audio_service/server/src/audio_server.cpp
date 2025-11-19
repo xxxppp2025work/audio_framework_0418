@@ -61,6 +61,7 @@
 #include "audio_manager_listener.h"
 #include "app_bundle_manager.h"
 #include "audio_injector_service.h"
+#include "audio_sink_latency_fetcher.h"
 #ifdef SUPPORT_OLD_ENGINE
 #define PA
 #ifdef PA
@@ -2979,6 +2980,7 @@ int32_t AudioServer::CreateHdiSinkPort(const std::string &deviceClass, const std
         std::lock_guard<std::mutex> lock(setA2dpParamMutex_);
         sink->Init(attr);
     }
+    RegisterSinkLatencyFetcher(renderId);
     return SUCCESS;
 }
 
@@ -3014,6 +3016,7 @@ int32_t AudioServer::CreateSinkPort(uint32_t idBase, uint32_t idType, const std:
     if (!sink->IsInited()) {
         sink->Init(attr);
     }
+    RegisterSinkLatencyFetcher(renderId);
     return SUCCESS;
 }
 
@@ -3077,8 +3080,26 @@ int32_t AudioServer::DestroyHdiPort(uint32_t id)
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED,
         "refused for %{public}d", callingUid);
 
+    SinkLatencyFetcherManager::GetInstance().RemoveFetcherById(id);
     HdiAdapterManager::GetInstance().ReleaseId(id);
     return SUCCESS;
+}
+
+void AudioServer::RegisterSinkLatencyFetcher(uint32_t renderId)
+{
+    SinkLatencyFetcherManager::GetInstance().RegisterProvider(renderId,
+        [] (uint32_t renderId, uint32_t &latency) -> int32_t {
+        std::shared_ptr<IAudioRenderSink> audioRendererSink =
+            HdiAdapterManager::GetInstance().GetRenderSink(renderId, false);
+        CHECK_AND_RETURN_RET_LOG(audioRendererSink != nullptr, ERR_INVALID_OPERATION,
+            "audioRendererSink is null, renderId %{public}u", renderId);
+        return audioRendererSink->GetLatency(latency);
+    });
+    auto fetcher = SinkLatencyFetcherManager::GetInstance().EnsureFetcher(renderId);
+    if (fetcher != nullptr) {
+        uint32_t dummyLatency = 0;
+        (void)(*fetcher)(dummyLatency);
+    }
 }
 
 int32_t AudioServer::SetDeviceConnectedFlag(bool flag)
