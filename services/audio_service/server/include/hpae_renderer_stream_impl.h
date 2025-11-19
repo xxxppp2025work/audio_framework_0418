@@ -17,7 +17,10 @@
 #define HPAE_RENDERER_STREAM_IMPL_H
 
 #include <mutex>
+#include <condition_variable>
 #include <shared_mutex>
+#include <atomic>
+#include <functional>
 #include "i_renderer_stream.h"
 #include "audio_ring_cache.h"
 
@@ -83,6 +86,8 @@ public:
     void OnStatusUpdate(IOperation operation, uint32_t streamIndex) override;
 
     bool OnQueryUnderrun() override;
+
+    int32_t GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag) override;
 private:
     void SyncOffloadMode();
     void InitRingBuffer();
@@ -90,9 +95,17 @@ private:
     uint32_t GetA2dpOffloadLatency(); // unit ms
     uint32_t GetNearlinkLatency(); // unit ms
     uint32_t GetSinkLatency(); // unit ms
+    int32_t GetSinkLatencyInner(uint32_t &sinkLatency);
+    static int32_t GetSinkLatencyInner(const std::string &deviceClass, const std::string &deviceNetId, uint32_t &sinkLatency);
     void GetLatencyInner(uint64_t &timestamp, uint64_t &latencyUs, int32_t base);
     void OnDeviceClassChange(const AudioCallBackStreamInfo &callBackStreamInfo);
     int32_t GetRemoteOffloadSpeedPosition(uint64_t &framePosition, uint64_t &timestamp, uint64_t &latency);
+    bool WaitFirstStreamData();
+    void NotifyFirstStreamData();
+    void ResetSinkLatencyFetcher(const std::string &deviceClass, const std::string &deviceNetId);
+    std::shared_ptr<std::function<int32_t (uint32_t &)>> CreateSinkLatencyFetcher(
+        const std::string &deviceClass, const std::string &deviceNetId);
+    int32_t FetchSinkLatency(uint32_t &sinkLatency);
 
     uint32_t streamIndex_ = static_cast<uint32_t>(-1); // invalid index
     AudioProcessConfig processConfig_;
@@ -132,6 +145,9 @@ private:
     std::string deviceNetId_;
     // record latency
 
+    std::mutex sinkLatencyFetcherMutex_;
+    std::shared_ptr<std::function<int32_t (uint32_t &)>> sinkLatencyFetcher_ = nullptr;
+
     // buffer mode, write or callback
     bool isCallbackMode_ = true; // true is callback buffer mode, false is write buffer mode
     bool isMoveAble_ = true;
@@ -141,6 +157,9 @@ private:
 
     std::atomic<size_t> mutePaddingFrames_ = 0;
     bool noWaitDataFlag_ = true;
+    std::mutex firstStreamDataMutex_;
+    std::condition_variable firstStreamDataCv_;
+    std::atomic<bool> firstStreamDataReceived_ = false;
 };
 } // namespace AudioStandard
 } // namespace OHOS
