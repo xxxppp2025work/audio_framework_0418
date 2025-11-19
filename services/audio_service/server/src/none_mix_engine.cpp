@@ -29,6 +29,7 @@
 #include "format_converter.h"
 #include "audio_service.h"
 #include "audio_mute_factor_manager.h"
+#include "audio_sink_latency_fetcher.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -77,6 +78,7 @@ NoneMixEngine::~NoneMixEngine()
     if (sink && sink->IsInited()) {
         sink->Stop();
         sink->DeInit();
+        SinkLatencyFetcherManager::GetInstance().RemoveFetcherById(renderId_);
     }
     HdiAdapterManager::GetInstance().ReleaseId(renderId_);
     isStart_ = false;
@@ -98,6 +100,7 @@ int32_t NoneMixEngine::Init(const AudioDeviceDescriptor &type, bool isVoip)
         if (sink && sink->IsInited()) {
             sink->Stop();
             sink->DeInit();
+            SinkLatencyFetcherManager::GetInstance().RemoveFetcherById(renderId_);
         }
         HdiAdapterManager::GetInstance().ReleaseId(renderId_);
     }
@@ -339,6 +342,10 @@ int32_t NoneMixEngine::AddRenderer(const std::shared_ptr<IRendererStream> &strea
         if (result == SUCCESS) {
             stream_ = stream;
             isInit_ = true;
+            auto fetcher = sinkLatencyFetcher_;
+            if (fetcher) {
+                stream_->RegisterSinkLatencyFetcher(fetcher);
+            }
         }
         return result;
     } else if (stream->GetStreamIndex() != stream_->GetStreamIndex()) {
@@ -513,6 +520,7 @@ int32_t NoneMixEngine::InitSink(uint32_t channel, AudioSampleFormat format, uint
     if (ret != SUCCESS) {
         return ret;
     }
+    RegisterSinkLatencyFetcher(renderId_);
     auto mdmMute = AudioMuteFactorManager::GetInstance().GetMdmMuteStatus();
     float volume = mdmMute ? 0.0f : 1.0f;
     ret = sink->SetVolume(volume, volume);
@@ -529,6 +537,7 @@ int32_t NoneMixEngine::SwitchSink(const AudioStreamInfo &streamInfo, bool isVoip
     std::shared_ptr<IAudioRenderSink> sink = HdiAdapterManager::GetInstance().GetRenderSink(renderId_);
     if (sink != nullptr) {
         sink->DeInit();
+        SinkLatencyFetcherManager::GetInstance().RemoveFetcherById(renderId_);
     }
     isVoip_ = isVoip;
     return InitSink(streamInfo);
@@ -553,6 +562,31 @@ uint64_t NoneMixEngine::GetLatency() noexcept
     }
     AUDIO_INFO_LOG("latency value:%{public}" PRId64 " ns", latency_);
     return latency_;
+}
+
+void NoneMixEngine::RegisterSinkLatencyFetcher(uint32_t renderId)
+{
+    SinkLatencyFetcherManager::GetInstance().RegisterProvider(renderId, [] (uint32_t renderId, uint32_t &latency)
+        -> int32_t {
+        std::shared_ptr<IAudioRenderSink> audioRendererSink =
+            HdiAdapterManager::GetInstance().GetRenderSink(renderId, false);
+        CHECK_AND_RETURN_RET_LOG(audioRendererSink != nullptr, ERR_INVALID_OPERATION,
+            "audioRendererSink is null, renderId %{public}u", renderId);
+        int32_t ret = audioRendererSink->GetLatency(latency);
+        if (ret != SUCCESS) {
+            AUDIO_ERR_LOG("GetLatency failed, renderId %{public}u ret %{public}d, use default 40ms", renderId, ret);
+            latency = 40; // default latency in ms from hdi provider
+            return ERR_LATENCY_DEFAULT_VALUE;
+        }
+        return SUCCESS;
+    });
+    auto fetcher = SinkLatencyFetcherManager::GetInstance().EnsureFetcher(renderId);
+    CHECK_AND_RETURN_LOG(fetcher, "sinkLatencyFetcher is null, renderId %{public}u", renderId);
+    uint32_t dummyLatency = 0;
+    int32_t ret = fetcher(dummyLatency);
+    CHECK_AND_RETURN_LOG(ret == SUCCESS,
+        "Preload sink latency failed, renderId %{public}u, ret %{public}d", renderId, ret);
+    sinkLatencyFetcher_ = fetcher;
 }
 } // namespace AudioStandard
 } // namespace OHOS
