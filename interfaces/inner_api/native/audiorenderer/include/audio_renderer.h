@@ -434,6 +434,17 @@ public:
     virtual int32_t GetLatency(uint64_t &latency) const = 0;
 
     /**
+     * @brief Gets audio renderer latency with specific flag.
+     *
+     * @param latency Indicates latency (in frames) corresponding to requested flag.
+     * @param flag Indicates latency flag defined in {@link LatencyFlag}.
+     * @return Returns {@link SUCCESS} if the getting is successful; returns an error code defined
+     * in {@link audio_errors.h} otherwise.
+     * @since 18
+     */
+    virtual int32_t GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag) const = 0;
+
+    /**
      * @brief drain renderer buffer.
      *
      * @return Returns <b>true</b> if the buffer is successfully drained; returns <b>false</b> otherwise.
