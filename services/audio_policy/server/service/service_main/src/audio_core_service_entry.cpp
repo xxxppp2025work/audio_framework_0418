@@ -662,5 +662,11 @@ int32_t AudioCoreService::EventEntry::CaptureConcurrentCheck(uint32_t sessionId)
     CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr, ERROR, "coreService_ is nullptr");
     return coreService_->CaptureConcurrentCheck(sessionId);
 }
+
+int32_t AudioCoreService::EventEntry::SetVirtualCall(pid_t uid, const bool isVirtual)
+{
+    std::lock_guard<std::shared_mutex> lock(eventMutex_);
+    return coreService_->SetVirtualCall(uid, isVirtual);
+}
 }
 }
