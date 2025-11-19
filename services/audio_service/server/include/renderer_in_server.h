@@ -158,6 +158,8 @@ public:
     int32_t InitSoftLinkVolume(std::shared_ptr<HPAE::IHpaeSoftLink> softLinkPtr);
     void RemoveIdForInjector();
     int32_t SetTarget(RenderTarget target, int32_t &ret);
+
+    int32_t GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag);
 public:
     const AudioProcessConfig processConfig_;
 private:
