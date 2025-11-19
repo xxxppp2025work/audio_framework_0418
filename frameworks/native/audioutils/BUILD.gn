@@ -36,10 +36,12 @@ ohos_shared_library("audio_utils") {
     "./include",
     "../../../interfaces/inner_api/native/audiocommon/include/",
     "../../../services/audio_service/client/include",
+    "../hdiadapter_new/include",
   ]
 
   sources = [
     "./src/audio_channel_blend.cpp",
+    "./src/audio_sink_latency_fetcher.cpp",
     "./src/audio_performance_monitor.cpp",
     "./src/audio_speed.cpp",
     "./src/audio_utils.cpp",
@@ -56,6 +58,7 @@ ohos_shared_library("audio_utils") {
     "access_token:libprivacy_sdk",
     "access_token:libtokenid_sdk",
     "bundle_framework:appexecfwk_core",
+    "hdiadapter_new:hdiadapter_new",
     "c_utils:utils",
     "hicollie:libhicollie",
     "hilog:libhilog",
