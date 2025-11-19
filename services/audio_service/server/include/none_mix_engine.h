@@ -59,6 +59,7 @@ private:
 
     void GetTargetSinkStreamInfo(const AudioStreamInfo &clientStreamInfo, uint32_t &targetSampleRate,
         uint32_t &targetChannel, AudioSampleFormat &targetFormat, bool &isVoip);
+    void RegisterSinkLatencyFetcher(uint32_t renderId);
 
 private:
     bool isVoip_;
