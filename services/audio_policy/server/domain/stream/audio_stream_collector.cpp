@@ -123,6 +123,7 @@ AudioStreamCollector::AudioStreamCollector() : audioAbilityMgr_
     audioConcurrencyService_->Init();
 #ifdef ACTIVATED_RECLAIM_MEMORY
     activatedReclaimMemory_ = true;
+    AUDIO_INFO_LOG("activated Reclaim Memory is %{public}d", activatedReclaimMemory_);
 #endif
     AUDIO_INFO_LOG("AudioStreamCollector()");
 }
