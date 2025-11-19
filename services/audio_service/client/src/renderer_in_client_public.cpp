@@ -1485,6 +1485,13 @@ void RendererInClientInner::GetSwitchInfo(IAudioStream::SwitchInfo& info)
         std::lock_guard<std::mutex> lock(lastCallStartByUserTidMutex_);
         info.lastCallStartByUserTid = lastCallStartByUserTid_;
     }
+
+    {
+        std::lock_guard lock(firstFrameWritingMutex_);
+        if (firstFrameWritingCb_) {
+            info.rendererFirstFrameWritingCallback = firstFrameWritingCb_;
+        }
+    }
 }
 
 void RendererInClientInner::GetStreamSwitchInfo(IAudioStream::SwitchInfo& info)
