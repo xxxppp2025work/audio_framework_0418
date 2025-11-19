@@ -130,6 +130,7 @@ private:
     static napi_value GetUnderflowCountSync(napi_env env, napi_callback_info info);
     static napi_value GetAudioTimestampInfo(napi_env env, napi_callback_info info);
     static napi_value GetAudioTimestampInfoSync(napi_env env, napi_callback_info info);
+    static napi_value GetLatency(napi_env env, napi_callback_info info);
     static napi_value GetAudioEffectMode(napi_env env, napi_callback_info info);
     static napi_value SetAudioEffectMode(napi_env env, napi_callback_info info);
     static napi_value SetChannelBlendMode(napi_env env, napi_callback_info info);
