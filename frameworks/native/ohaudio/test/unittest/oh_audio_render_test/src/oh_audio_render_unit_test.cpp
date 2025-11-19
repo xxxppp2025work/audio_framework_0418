@@ -1769,6 +1769,7 @@ HWTEST(OHAudioRenderUnitTest, OH_AudioRenderer_GetAudioTimestampInfo_001, TestSi
     EXPECT_EQ(result, AUDIOSTREAM_ERROR_ILLEGAL_STATE);
 }
 
+
 /**
 * @tc.name  : Test OHAudioRendererErrorCallback API
 * @tc.number: OHAudioRenderer_036
