@@ -1770,6 +1770,180 @@ HWTEST(OHAudioRenderUnitTest, OH_AudioRenderer_GetAudioTimestampInfo_001, TestSi
 }
 
 /**
+ * @tc.name  : Test OH_AudioRenderer_GetLatency API invalid renderer.
+ * @tc.number: OH_Audio_Render_GetLatency_001
+ * @tc.desc  : Returns AUDIOSTREAM_ERROR_INVALID_PARAM when renderer is nullptr.
+ */
+HWTEST(OHAudioRenderUnitTest, OH_Audio_Render_GetLatency_001, TestSize.Level0)
+{
+    int32_t latencyMs = 0;
+    OH_AudioStream_Result result = OH_AudioRenderer_GetLatency(nullptr, AUDIOSTREAM_LATENCY_TYPE_ALL, &latencyMs);
+    EXPECT_EQ(result, AUDIOSTREAM_ERROR_INVALID_PARAM);
+}
+
+/**
+ * @tc.name  : Test OH_AudioRenderer_GetLatency API invalid latency pointer.
+ * @tc.number: OH_Audio_Render_GetLatency_002
+ * @tc.desc  : Returns AUDIOSTREAM_ERROR_INVALID_PARAM when latencyMs is nullptr.
+ */
+HWTEST(OHAudioRenderUnitTest, OH_Audio_Render_GetLatency_002, TestSize.Level0)
+{
+    OH_AudioStreamBuilder* builder = OHAudioRenderUnitTest::CreateRenderBuilder();
+    OH_AudioRenderer* renderer = nullptr;
+    OH_AudioStream_Result result = OH_AudioStreamBuilder_GenerateRenderer(builder, &renderer);
+    EXPECT_EQ(result, AUDIOSTREAM_SUCCESS);
+
+    result = OH_AudioRenderer_GetLatency(renderer, AUDIOSTREAM_LATENCY_TYPE_ALL, nullptr);
+    EXPECT_EQ(result, AUDIOSTREAM_ERROR_INVALID_PARAM);
+
+    OH_AudioRenderer_Release(renderer);
+    OH_AudioStreamBuilder_Destroy(builder);
+}
+
+/**
+ * @tc.name  : Test OH_AudioRenderer_GetLatency API invalid latency type.
+ * @tc.number: OH_Audio_Render_GetLatency_003
+ * @tc.desc  : Returns AUDIOSTREAM_ERROR_INVALID_PARAM when latency type is invalid.
+ */
+HWTEST(OHAudioRenderUnitTest, OH_Audio_Render_GetLatency_003, TestSize.Level0)
+{
+    OH_AudioStreamBuilder* builder = OHAudioRenderUnitTest::CreateRenderBuilder();
+    OH_AudioRenderer* renderer = nullptr;
+    OH_AudioStream_Result result = OH_AudioStreamBuilder_GenerateRenderer(builder, &renderer);
+    EXPECT_EQ(result, AUDIOSTREAM_SUCCESS);
+
+    int32_t latencyMs = 0;
+    result = OH_AudioRenderer_GetLatency(renderer, static_cast<OH_AudioStream_LatencyType>(-1), &latencyMs);
+    EXPECT_EQ(result, AUDIOSTREAM_ERROR_INVALID_PARAM);
+
+    OH_AudioRenderer_Release(renderer);
+    OH_AudioStreamBuilder_Destroy(builder);
+}
+
+/**
+ * @tc.name  : Test OH_AudioRenderer_GetLatency ALL type success.
+ * @tc.number: OH_Audio_Render_GetLatency_004
+ * @tc.desc  : Expect success when latency type is AUDIOSTREAM_LATENCY_TYPE_ALL.
+ */
+HWTEST(OHAudioRenderUnitTest, OH_Audio_Render_GetLatency_004, TestSize.Level0)
+{
+    OH_AudioStreamBuilder* builder = OHAudioRenderUnitTest::CreateRenderBuilder();
+    OH_AudioRenderer* renderer = nullptr;
+    OH_AudioStream_Result result = OH_AudioStreamBuilder_GenerateRenderer(builder, &renderer);
+    EXPECT_EQ(result, AUDIOSTREAM_SUCCESS);
+
+    int32_t latencyMs = 0;
+    result = OH_AudioRenderer_GetLatency(renderer, AUDIOSTREAM_LATENCY_TYPE_ALL, &latencyMs);
+    EXPECT_EQ(result, AUDIOSTREAM_SUCCESS);
+
+    OH_AudioRenderer_Release(renderer);
+    OH_AudioStreamBuilder_Destroy(builder);
+}
+
+/**
+ * @tc.name  : Test OH_AudioRenderer_GetLatency SOFTWARE type success.
+ * @tc.number: OH_Audio_Render_GetLatency_005
+ * @tc.desc  : Expect success when latency type is AUDIOSTREAM_LATENCY_TYPE_SOFTWARE.
+ */
+HWTEST(OHAudioRenderUnitTest, OH_Audio_Render_GetLatency_005, TestSize.Level0)
+{
+    OH_AudioStreamBuilder* builder = OHAudioRenderUnitTest::CreateRenderBuilder();
+    OH_AudioRenderer* renderer = nullptr;
+    OH_AudioStream_Result result = OH_AudioStreamBuilder_GenerateRenderer(builder, &renderer);
+    EXPECT_EQ(result, AUDIOSTREAM_SUCCESS);
+
+    int32_t latencyMs = 0;
+    result = OH_AudioRenderer_GetLatency(renderer, AUDIOSTREAM_LATENCY_TYPE_SOFTWARE, &latencyMs);
+    EXPECT_EQ(result, AUDIOSTREAM_SUCCESS);
+
+    OH_AudioRenderer_Release(renderer);
+    OH_AudioStreamBuilder_Destroy(builder);
+}
+
+/**
+ * @tc.name  : Test OH_AudioRenderer_GetLatency HARDWARE type success.
+ * @tc.number: OH_Audio_Render_GetLatency_006
+ * @tc.desc  : Expect success when latency type is AUDIOSTREAM_LATENCY_TYPE_HARDWARE.
+ */
+HWTEST(OHAudioRenderUnitTest, OH_Audio_Render_GetLatency_006, TestSize.Level0)
+{
+    OH_AudioStreamBuilder* builder = OHAudioRenderUnitTest::CreateRenderBuilder();
+    OH_AudioRenderer* renderer = nullptr;
+    OH_AudioStream_Result result = OH_AudioStreamBuilder_GenerateRenderer(builder, &renderer);
+    EXPECT_EQ(result, AUDIOSTREAM_SUCCESS);
+
+    int32_t latencyMs = 0;
+    result = OH_AudioRenderer_GetLatency(renderer, AUDIOSTREAM_LATENCY_TYPE_HARDWARE, &latencyMs);
+    EXPECT_EQ(result, AUDIOSTREAM_SUCCESS);
+
+    OH_AudioRenderer_Release(renderer);
+    OH_AudioStreamBuilder_Destroy(builder);
+}
+
+/**
+ * @tc.name  : Test OH_AudioRenderer_GetLatency ALL type success with movie usage.
+ * @tc.number: OH_Audio_Render_GetLatency_007
+ * @tc.desc  : Expect success when latency type is ALL and usage is movie.
+ */
+HWTEST(OHAudioRenderUnitTest, OH_Audio_Render_GetLatency_007, TestSize.Level0)
+{
+    OH_AudioStreamBuilder* builder = OHAudioRenderUnitTest::CreateRenderBuilder();
+    OH_AudioStreamBuilder_SetRendererInfo(builder, AUDIOSTREAM_USAGE_MOVIE);
+    OH_AudioRenderer* renderer = nullptr;
+    OH_AudioStream_Result result = OH_AudioStreamBuilder_GenerateRenderer(builder, &renderer);
+    EXPECT_EQ(result, AUDIOSTREAM_SUCCESS);
+
+    int32_t latencyMs = 0;
+    result = OH_AudioRenderer_GetLatency(renderer, AUDIOSTREAM_LATENCY_TYPE_ALL, &latencyMs);
+    EXPECT_EQ(result, AUDIOSTREAM_SUCCESS);
+
+    OH_AudioRenderer_Release(renderer);
+    OH_AudioStreamBuilder_Destroy(builder);
+}
+
+/**
+ * @tc.name  : Test OH_AudioRenderer_GetLatency SOFTWARE type success with movie usage.
+ * @tc.number: OH_Audio_Render_GetLatency_008
+ * @tc.desc  : Expect success when latency type is SOFTWARE and usage is movie.
+ */
+HWTEST(OHAudioRenderUnitTest, OH_Audio_Render_GetLatency_008, TestSize.Level0)
+{
+    OH_AudioStreamBuilder* builder = OHAudioRenderUnitTest::CreateRenderBuilder();
+    OH_AudioStreamBuilder_SetRendererInfo(builder, AUDIOSTREAM_USAGE_MOVIE);
+    OH_AudioRenderer* renderer = nullptr;
+    OH_AudioStream_Result result = OH_AudioStreamBuilder_GenerateRenderer(builder, &renderer);
+    EXPECT_EQ(result, AUDIOSTREAM_SUCCESS);
+
+    int32_t latencyMs = 0;
+    result = OH_AudioRenderer_GetLatency(renderer, AUDIOSTREAM_LATENCY_TYPE_SOFTWARE, &latencyMs);
+    EXPECT_EQ(result, AUDIOSTREAM_SUCCESS);
+
+    OH_AudioRenderer_Release(renderer);
+    OH_AudioStreamBuilder_Destroy(builder);
+}
+
+/**
+ * @tc.name  : Test OH_AudioRenderer_GetLatency HARDWARE type success with movie usage.
+ * @tc.number: OH_Audio_Render_GetLatency_009
+ * @tc.desc  : Expect success when latency type is HARDWARE and usage is movie.
+ */
+HWTEST(OHAudioRenderUnitTest, OH_Audio_Render_GetLatency_009, TestSize.Level0)
+{
+    OH_AudioStreamBuilder* builder = OHAudioRenderUnitTest::CreateRenderBuilder();
+    OH_AudioStreamBuilder_SetRendererInfo(builder, AUDIOSTREAM_USAGE_MOVIE);
+    OH_AudioRenderer* renderer = nullptr;
+    OH_AudioStream_Result result = OH_AudioStreamBuilder_GenerateRenderer(builder, &renderer);
+    EXPECT_EQ(result, AUDIOSTREAM_SUCCESS);
+
+    int32_t latencyMs = 0;
+    result = OH_AudioRenderer_GetLatency(renderer, AUDIOSTREAM_LATENCY_TYPE_HARDWARE, &latencyMs);
+    EXPECT_EQ(result, AUDIOSTREAM_SUCCESS);
+
+    OH_AudioRenderer_Release(renderer);
+    OH_AudioStreamBuilder_Destroy(builder);
+}
+
+/**
 * @tc.name  : Test OHAudioRendererErrorCallback API
 * @tc.number: OHAudioRenderer_036
 * @tc.desc  : Test OHAudioRendererErrorCallback::GetErrorResult()
