@@ -1718,5 +1718,14 @@ void AudioCoreService::OnCheckActiveMusicTime(const std::string &reason)
 {
     AudioVolumeManager::GetInstance().OnCheckActiveMusicTime(reason);
 }
+
+int32_t AudioCoreService::SetVirtualCall(pid_t uid, const bool isVirtual)
+{
+    auto scene = AudioSceneManager_.GetAudioScene(true);
+    CHECK_AND_RETURN_RET_LOG(scene == AUDIO_SCENE_DEFAULT, ERROR, "only support no call");
+    int32_t retFromHfp = Bluetooth::AudioHfpManager::SetVirtualCall(uid, isVirtual);
+    int32_t retFromSle = sleAudioDeviceManager_.SetVirtualCall(uid, isVirtual);
+    return SUCCESS;
+}
 } // namespace AudioStandard
 } // namespace OHOS
