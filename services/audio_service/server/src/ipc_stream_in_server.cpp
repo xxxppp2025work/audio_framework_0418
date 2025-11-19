@@ -575,5 +575,12 @@ int32_t IpcStreamInServer::SetAudioHapticsSyncId(int32_t audioHapticsSyncId)
     }
     return rendererInServer_->SetAudioHapticsSyncId(audioHapticsSyncId);
 }
+
+int32_t IpcStreamInServer::GetLatencyWithFlag(uint64_t &latency, uint32_t flag)
+{
+    CHECK_AND_RETURN_RET_LOG(mode_ == AUDIO_MODE_PLAYBACK && rendererInServer_ != nullptr, ERR_OPERATION_FAILED,
+        "GetLatencyWithFlag failed, invalid mode: %{public}d", static_cast<int32_t>(mode_));
+    return rendererInServer_->GetLatencyWithFlag(latency, static_cast<LatencyFlag>(flag));
+}
 } // namespace AudioStandard
 } // namespace OHOS
