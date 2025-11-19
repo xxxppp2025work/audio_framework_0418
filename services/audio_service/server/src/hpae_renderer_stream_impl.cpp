@@ -37,6 +37,7 @@
 #include "core_service_handler.h"
 #include "audio_volume.h"
 #include "volume_tools.h"
+#include "audio_sink_latency_fetcher.h"
 
 using namespace OHOS::AudioStandard::HPAE;
 namespace OHOS {
@@ -288,6 +289,16 @@ uint32_t HpaeRendererStreamImpl::GetSinkLatency()
 {
     Trace trace("HpaeRendererStreamImpl::GetSinkLatency");
     uint32_t sinkLatency = 0;
+    int32_t ret = GetSinkLatencyInner(sinkLatency);
+    if (ret != SUCCESS) {
+        AUDIO_WARNING_LOG("GetSinkLatencyInner failed, ret %{public}d", ret);
+        sinkLatency = 0;
+    }
+    return sinkLatency;
+}
+
+int32_t HpaeRendererStreamImpl::GetSinkLatencyInner(uint32_t &sinkLatency)
+{
     std::string deviceClass;
     std::string deviceNetId;
     {
@@ -295,11 +306,19 @@ uint32_t HpaeRendererStreamImpl::GetSinkLatency()
         deviceClass = deviceClass_;
         deviceNetId = deviceNetId_;
     }
+    return GetSinkLatencyInner(deviceClass, deviceNetId, sinkLatency);
+}
+
+int32_t HpaeRendererStreamImpl::GetSinkLatencyInner(const std::string &deviceClass,
+    const std::string &deviceNetId, uint32_t &sinkLatency)
+{
+    sinkLatency = 0;
     std::shared_ptr<IAudioRenderSink> audioRendererSink = GetRenderSinkInstance(deviceClass, deviceNetId);
-    if (audioRendererSink) {
-        audioRendererSink->GetLatency(sinkLatency);
-    }
-    return sinkLatency;
+    CHECK_AND_RETURN_RET_LOG(audioRendererSink != nullptr, ERR_INVALID_OPERATION,
+        "audioRendererSink is null, deviceClass %{public}s", deviceClass.c_str());
+    int32_t ret = audioRendererSink->GetLatency(sinkLatency);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "audioRendererSink GetLatency failed");
+    return SUCCESS;
 }
 
 int32_t HpaeRendererStreamImpl::GetRemoteOffloadSpeedPosition(uint64_t &framePosition, uint64_t &timestamp,
@@ -408,6 +427,61 @@ int32_t HpaeRendererStreamImpl::GetLatency(uint64_t &latency)
     latency += latency_;
     AUDIO_DEBUG_LOG("pipe latency: %{public}" PRIu64, latency_);
     // latencyMutex_ begin
+    return SUCCESS;
+}
+
+bool HpaeRendererStreamImpl::WaitFirstStreamData()
+{
+    if (firstStreamDataReceived_.load(std::memory_order_acquire)) {
+        return true;
+    }
+    std::unique_lock<std::mutex> readyLock(firstStreamDataMutex_);
+    return firstStreamDataCv_.wait_for(readyLock, std::chrono::seconds(1), [this]() {
+        return firstStreamDataReceived_.load(std::memory_order_acquire);
+    });
+}
+
+void HpaeRendererStreamImpl::NotifyFirstStreamData()
+{
+    if (firstStreamDataReceived_.load(std::memory_order_relaxed)) {
+        return;
+    }
+    std::lock_guard<std::mutex> readyLock(firstStreamDataMutex_);
+    firstStreamDataReceived_.store(true, std::memory_order_release);
+    firstStreamDataCv_.notify_all();
+}
+
+int32_t HpaeRendererStreamImpl::GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag)
+{
+    uint64_t retLatency = 0;
+    bool needHardware = (flag & LATENCY_FLAG_HARDWARE) != 0;
+    bool needEngine = (flag & LATENCY_FLAG_ENGINE) != 0;
+    if (needHardware || needEngine) {
+        bool ready = WaitFirstStreamData();
+        CHECK_AND_RETURN_RET_LOG(ready, ERR_OPERATION_FAILED,
+            "GetLatencyWithFlag wait latency timeout, stream %{public}u", streamIndex_);
+    }
+
+    if (needHardware) {
+        uint32_t sinkLatency = 0;
+        int32_t ret = FetchSinkLatency(sinkLatency);
+        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "FetchSinkLatency failed");
+        uint32_t a2dpOffloadLatency = GetA2dpOffloadLatency();
+        uint32_t nearlinkLatency = GetNearlinkLatency();
+        retLatency = static_cast<uint64_t>(sinkLatency) * AUDIO_US_PER_MS;
+        retLatency += static_cast<uint64_t>(a2dpOffloadLatency) * AUDIO_US_PER_MS;
+        retLatency += static_cast<uint64_t>(nearlinkLatency) * AUDIO_US_PER_MS;
+    }
+
+    if (needEngine) {
+        std::shared_lock<std::shared_mutex> lock(latencyMutex_);
+        // latencyMutex_ begin
+        retLatency += latency_;
+        AUDIO_DEBUG_LOG("pipe latency: %{public}" PRIu64, latency_);
+        // latencyMutex_ begin
+    }
+
+    latency = retLatency;
     return SUCCESS;
 }
 
@@ -524,6 +598,7 @@ void HpaeRendererStreamImpl::OnDeviceClassChange(const AudioCallBackStreamInfo &
 
 int32_t HpaeRendererStreamImpl::OnStreamData(AudioCallBackStreamInfo &callBackStreamInfo)
 {
+    bool needResetSinkLatencyFetcher = !firstStreamDataReceived_.load(std::memory_order_relaxed);
     {
         std::unique_lock<std::shared_mutex> lock(latencyMutex_);
         OnDeviceClassChange(callBackStreamInfo);
@@ -531,9 +606,19 @@ int32_t HpaeRendererStreamImpl::OnStreamData(AudioCallBackStreamInfo &callBackSt
         timestamp_ = callBackStreamInfo.timestamp;
         latency_ = callBackStreamInfo.latency;
         framesWritten_ = callBackStreamInfo.framesWritten;
+        needResetSinkLatencyFetcher |=
+            (deviceClass_ != callBackStreamInfo.deviceClass || deviceNetId_ != callBackStreamInfo.deviceNetId);
         deviceClass_ = callBackStreamInfo.deviceClass;
         deviceNetId_ = callBackStreamInfo.deviceNetId;
     }
+    if (needResetSinkLatencyFetcher) {
+        uint32_t renderId = HdiAdapterManager::GetInstance().GetRenderIdByDeviceClass(
+            callBackStreamInfo.deviceClass, callBackStreamInfo.deviceNetId, false);
+        auto fetcher = SinkLatencyFetcherManager::GetInstance().EnsureFetcher(renderId);
+        std::lock_guard<std::mutex> lock(sinkLatencyFetcherMutex_);
+        sinkLatencyFetcherWeak_ = fetcher;
+    }
+    NotifyFirstStreamData();
     if (isCallbackMode_) { // callback buffer
         auto requestDataLen = callBackStreamInfo.requestDataLen;
         auto writeCallback = writeCallback_.lock();
@@ -892,5 +977,29 @@ static inline FadeType GetFadeType(uint64_t expectedPlaybackDurationMs)
     // 0 is default; duration > 40ms do default fade
     return DEFAULT_FADE;
 }
+
+int32_t HpaeRendererStreamImpl::FetchSinkLatency(uint32_t &sinkLatency)
+{
+    std::string deviceClass;
+    std::string deviceNetId;
+    {
+        std::shared_lock<std::shared_mutex> lock(latencyMutex_);
+        deviceClass = deviceClass_;
+        deviceNetId = deviceNetId_;
+    }
+    uint32_t renderId = HdiAdapterManager::GetInstance().GetRenderIdByDeviceClass(deviceClass, deviceNetId, false);
+    std::shared_ptr<std::function<int32_t (uint32_t &)>> fetcher;
+    {
+        std::lock_guard<std::mutex> lock(sinkLatencyFetcherMutex_);
+        fetcher = sinkLatencyFetcherWeak_.lock();
+        if (fetcher == nullptr) {
+            fetcher = SinkLatencyFetcherManager::GetInstance().EnsureFetcher(renderId);
+            sinkLatencyFetcherWeak_ = fetcher;
+        }
+    }
+    CHECK_AND_RETURN_RET_LOG(fetcher != nullptr, ERR_OPERATION_FAILED, "sinkLatencyFetcher is null");
+    return (*fetcher)(sinkLatency);
+}
+
 } // namespace AudioStandard
 } // namespace OHOS
