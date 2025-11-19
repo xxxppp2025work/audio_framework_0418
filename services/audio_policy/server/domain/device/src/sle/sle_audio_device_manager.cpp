@@ -183,13 +183,35 @@ bool SleAudioDeviceManager::IsGameApp(int32_t uid)
     return it->second;
 }
 
+bool IsSupportedByVirtualCall(bool isVirtualCall, StreamUsage streamUsage)
+{
+    return isVirtualCall &&
+        (streamUsage == STREAM_USAGE_VOICE_COMMUNICATION || streamUsage == STREAM_USAGE_VIDEO_COMMUNICATION);
+}
+
+bool SleAudioDeviceManager::IsVirtualCall(int32_t uid)
+{
+    std::unique_lock<std::mutex> lock(virtualCallMutex_);
+    auto it = virtualCalls_.find(uid);
+    if (it == virtualCalls_.end()) {
+        return false;
+    }
+    return true;
+}
+
 uint32_t SleAudioDeviceManager::GetSleStreamTypeByStreamUsage(StreamUsage streamUsage, int32_t uid)
 {
     bool isGameApp = IsGameApp(uid);
+    if (IsSupportedByGameFastPath(isGameApp, streamUsage)) {
+        return SLE_AUDIO_STREAM_GAME;
+    }
+
+    bool isVirtualCall = IsVirtualCall(uid);
+    if (IsSupportedByVirtualCall(isVirtualCall, streamUsage)) {
+        return SLE_AUDIO_STREAM_VOICE_CALL;
+    }
+
     for (const auto &pair : STREAM_USAGE_TO_SLE_STREAM_TYPE) {
-        if (IsSupportedByGameFastPath(isGameApp, streamUsage)) {
-            return SLE_AUDIO_STREAM_GAME;
-        }
         if (pair.second.find(streamUsage) != pair.second.end()) {
             return pair.first;
         }
@@ -199,6 +221,11 @@ uint32_t SleAudioDeviceManager::GetSleStreamTypeByStreamUsage(StreamUsage stream
 
 uint32_t SleAudioDeviceManager::GetSleStreamTypeBySourceType(SourceType sourceType) const
 {
+    bool isVirtualCall = IsVirtualCall(uid);
+    if(IsSupportedByVirtualCall(isVirtualCall, sourceType)) {
+        return SLE_AUDIO_STREAM_VOICE_CALL;
+    }
+
     for (const auto &pair : SOURCE_TYPE_TO_SLE_STREAM_TYPE) {
         if (pair.second.find(sourceType) != pair.second.end()) {
             return pair.first;
@@ -508,6 +535,23 @@ int32_t SleAudioDeviceManager::GetVolumeLevelByVolumeType(AudioVolumeType volume
         return deviceVolumeConfigInfo_[deviceDesc.macAddress_].second.volumeLevel;
     }
     return 0;
+}
+
+int32_t SleAudioDeviceManager::SetVirtualCall(pid_t uid, const bool isVirtual)
+{
+    {
+        std::lock_guard<std::mutex> lock(virtualCallMutex_);
+        if (isVirtual) {
+            if (virtualCalls_.count(uid) > 0) {
+                virtualCalls_.erase(uid);
+            }
+        } else {
+            virtualCalls_[uid] = isVirtual;
+        }
+    }
+
+    AUDIO_INFO_LOG("set virtual call %{public}d by service %{public}d", isVirtual, uid);
+    return SUCCESS;
 }
 } // namespace AudioStandard
 } // namespace OHOS
