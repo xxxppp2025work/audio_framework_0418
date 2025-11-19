@@ -3050,5 +3050,12 @@ int32_t AudioRendererPrivate::GetKeepRunning(bool &keepRunning) const
     CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR, "audioStream_ is nullptr");
     return currentStream->GetKeepRunning(keepRunning);
 }
+
+int32_t AudioRendererPrivate::GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag) const
+{
+    std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
+    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    return currentStream->GetLatencyWithFlag(latency, flag);
+}
 }  // namespace AudioStandard
 }  // namespace OHOS
