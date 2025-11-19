@@ -24,6 +24,7 @@
 #include "i_stream_manager.h"
 #include "audio_effect.h"
 #include "audio_ring_cache.h"
+#include "audio_utils.h"
 #include "audio_stream_monitor.h"
 #include "audio_stream_checker.h"
 #include "player_dfx_writer.h"
@@ -158,6 +159,8 @@ public:
     int32_t InitSoftLinkVolume(std::shared_ptr<HPAE::IHpaeSoftLink> softLinkPtr);
     void RemoveIdForInjector();
     int32_t SetTarget(RenderTarget target, int32_t &ret);
+
+    int32_t GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag);
 public:
     const AudioProcessConfig processConfig_;
 private:
@@ -205,6 +208,8 @@ private:
     void UpdateStreamInfo();
     void RemoveStreamInfo();
     void OnWriteDataFinish();
+    void InitLatencyMeasurement();
+    void DetectLatency(uint8_t *inputData, size_t requestDataLen);
     void PauseInner();
     void InitDupBufferInner(int32_t innerCapId);
     void ClearInnerCapBufferForInject();
@@ -265,6 +270,7 @@ private:
     float oldAppliedVolume_ = MAX_FLOAT_VOLUME;
     std::mutex updateIndexLock_;
     int64_t startedTime_ = 0;
+    std::shared_ptr<SignalDetectAgent> signalDetectAgent_ = nullptr;
     int64_t pausedTime_ = 0;
     int64_t stopedTime_ = 0;
     int64_t flushedTime_ = 0;
