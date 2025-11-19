@@ -509,5 +509,23 @@ int32_t SleAudioDeviceManager::GetVolumeLevelByVolumeType(AudioVolumeType volume
     }
     return 0;
 }
+
+int32_t SleAudioDeviceManager::SetVirtualCall(pid_t uid, const bool isVirtual)
+{
+    {
+        std::lock_guard<std::mutex> sleDeviceLock(virtualCallMutex_);
+        if (isVirtual) {
+            if (virtualCalls_.count(uid) > 0) {
+                virtualCalls_.erase(uid);
+            }
+        } else {
+            virtualCalls_[uid] = isVirtual;
+        }
+    }
+
+    AUDIO_INFO_LOG("set virtual call %{public}d by service %{public}d", isVirtual, uid);
+    return SUCCESS;
+}
+
 } // namespace AudioStandard
 } // namespace OHOS
