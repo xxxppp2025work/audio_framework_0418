@@ -2234,4 +2234,32 @@ HWTEST_F(HpaeRendererManagerTest, DeleteInputSessionIdNotExit, TestSize.Level1)
     EXPECT_NE(injectorManager, nullptr);
     EXPECT_EQ(hpaeRendererManager_->DeleteInputSession(INVALID_ID), SUCCESS);
 }
+
+
+/**
+ * @tc.name: UpdateBypassSpatializationForStereo
+ * @tc.type: FUNC
+ * @tc.number: UpdateBypassSpatializationForStereo_001
+ * @tc.desc: Test UpdateBypassSpatializationForStereo
+ */
+HWTEST_F(HpaeRendererManagerTest, UpdateBypassSpatializationForStereo_001, TestSize.Level0)
+{
+    HpaeSinkInfo info;
+    auto hpaeRendererManager = std::make_shared<HpaeRendererManager>(info);
+    GetBtSpeakerSinkInfo(info);
+    auto mockCallback = std::make_shared<MockSendMsgCallback>();
+    EXPECT_CALL(*mockCallback, Invoke(UPDATE_BYPASS_SPATIALIZATION_FOR_STEREO, testing::_))
+        .Times(2);
+
+    hpaeRendererManager->weakCallback_ = mockCallback;
+    auto sinkInputNode = CreateTestNode(HPAE_SESSION_RUNNING);
+    mockCallback_ = std::make_shared<NiceMock<MockStreamCallback>>();
+    hpaeRendererManager->sinkInputNodeMap_[1] = sinkInputNode;
+    
+    hpaeRendererManager->isAdaptiveSpatialRenderingEnabled_ = false;
+    hpaeRendererManager->UpdateBypassSpatializationForStereo();
+
+    hpaeRendererManager->isAdaptiveSpatialRenderingEnabled_ = true;
+    hpaeRendererManager->UpdateBypassSpatializationForStereo();
+}
 }  // namespace

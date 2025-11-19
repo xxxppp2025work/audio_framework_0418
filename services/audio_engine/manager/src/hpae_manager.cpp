@@ -42,6 +42,7 @@ static inline const std::unordered_set<SourceType> INNER_SOURCE_TYPE_SET = {
 static constexpr int32_t SINK_INVALID_ID = -1;
 static const std::string BT_SINK_NAME = "Bt_Speaker";
 static const std::string DEFAULT_CORE_SOURCE_NAME = "Virtual_Capture";
+static const std::string SPEAKER_SINK_NAME = "Speaker";
 
 HpaeManagerThread::~HpaeManagerThread()
 {
@@ -112,6 +113,7 @@ HpaeManager::HpaeManager() : hpaeNoLockQueue_(CURRENT_REQUEST_COUNT)  // todo Me
     RegisterHandler(CONNECT_CO_BUFFER_NODE, &HpaeManager::HandleConnectCoBufferNode);
     RegisterHandler(DISCONNECT_CO_BUFFER_NODE, &HpaeManager::HandleDisConnectCoBufferNode);
     RegisterHandler(INIT_SOURCE_RESULT, &HpaeManager::HandleInitSourceResult);
+    RegisterHandler(UPDATE_BYPASS_SPATIALIZATION_FOR_STEREO, &HpaeManager::HandleBypassSpatializationForStereo);
 }
 
 HpaeManager::~HpaeManager()
@@ -1407,7 +1409,7 @@ int32_t HpaeManager::CreateStream(const HpaeStreamInfo &streamInfo)
             return CreateStreamForCapInner(streamInfo);
         } else if (streamInfo.streamClassType == HPAE_STREAM_CLASS_TYPE_PLAY) {
             std::string deviceName = streamInfo.deviceName == "" ? defaultSink_ : streamInfo.deviceName;
-            AUDIO_INFO_LOG("devicename:%{public}s, sessionId:%{public}u", deviceName.c_str(), streamInfo.sessionId);
+            AUDIO_INFO_LOG("devicename:%{public}s, sessionId:%{public}u", streamInfo.deviceName .c_str(), streamInfo.sessionId);
             CHECK_AND_RETURN_LOG(SafeGetMap(rendererManagerMap_, deviceName),
                 "can not find sink[%{public}s] in rendererManagerMap_",
                 deviceName.c_str());
@@ -2173,8 +2175,10 @@ void HpaeManager::SetOutputDeviceSink(int32_t device, const std::string &sinkNam
 
 int32_t HpaeManager::UpdateSpatializationState(AudioSpatializationState spatializationState)
 {
-    auto request = [spatializationState]() {
+    auto request = [this, spatializationState]() {
         HpaePolicyManager::GetInstance().UpdateSpatializationState(spatializationState);
+        adaptiveSpatialRenderingEnabled_ = spatializationState.adaptiveSpatialRenderingEnabled;
+        UpdateBypassSpatializationForStereo();
     };
     SendRequest(request, __func__);
     return SUCCESS;
@@ -2739,6 +2743,30 @@ std::vector<uint32_t> HpaeManager::GetAllCaptureSession(const std::string &name)
         }
     }
     return sessionIds;
+}
+
+void HpaeManager::UpdateBypassSpatializationForStereo()
+{
+    bool bypass = adaptiveSpatialRenderingEnabled_;
+    for (auto rendererManager : rendererManagerMap_) {
+        CHECK_AND_CONTINUE(rendererManager.first == BT_SINK_NAME || rendererManager.first == SPEAKER_SINK_NAME);
+        bypass = bypass && rendererManager.second->IsBypassSpatializationForStereo();
+        CHECK_AND_CONTINUE(!bypass);
+        break;
+    }
+
+    CHECK_AND_RETURN(bypassSpatializationForStereo_ != bypass);
+    bypassSpatializationForStereo_ = bypass;
+    AUDIO_INFO_LOG("HpaeManager::UpdateBypassSpatializationForStereo %{public}d", bypass);
+    HpaePolicyManager::GetInstance().SetBypassSpatializationForStereo(bypass);
+}
+
+void HpaeManager::HandleBypassSpatializationForStereo()
+{
+    auto request = [this]() {
+        UpdateBypassSpatializationForStereo();
+    };
+    SendRequest(request, __func__);
 }
 }  // namespace HPAE
 }  // namespace AudioStandard

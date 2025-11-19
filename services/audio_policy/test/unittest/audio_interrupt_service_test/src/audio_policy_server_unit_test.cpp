@@ -2242,9 +2242,9 @@ HWTEST(AudioPolicyUnitTest, AudioPolicyServer_083, TestSize.Level1)
     sptr<AudioPolicyServer> server = GetPolicyServerUnitTest();
     ASSERT_TRUE(server != nullptr);
 
-    std::string address = "test";
+    std::shared_ptr<AudioDeviceDescriptor> selectedAudioDevice = std::make_shared<AudioDeviceDescriptor>();
     auto ret = false;
-    server->IsSpatializationEnabled(address, ret);
+    server->IsSpatializationEnabled(selectedAudioDevice, ret);
     EXPECT_EQ(ret, false);
 }
 
