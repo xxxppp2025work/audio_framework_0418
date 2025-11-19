@@ -565,6 +565,13 @@ int32_t AudioRendererPrivate::GetLatency(uint64_t &latency) const
     return currentStream->GetLatency(latency);
 }
 
+int32_t AudioRendererPrivate::GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag) const
+{
+    std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
+    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    return currentStream->GetLatencyWithFlag(latency, flag);
+}
+
 void AudioRendererPrivate::SetAudioPrivacyType(AudioPrivacyType privacyType)
 {
     std::shared_ptr<IAudioStream> currentStream = GetInnerStream();

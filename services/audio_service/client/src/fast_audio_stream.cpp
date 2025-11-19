@@ -328,6 +328,13 @@ int32_t FastAudioStream::GetLatency(uint64_t &latency)
     return ret;
 }
 
+int32_t FastAudioStream::GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag)
+{
+    (void)flag;
+    latency = 20ULL * AUDIO_US_PER_MS; // default 20 ms
+    return SUCCESS;
+}
+
 int32_t FastAudioStream::SetAudioStreamType(AudioStreamType audioStreamType)
 {
     // Stream type can only be set when create.
