@@ -2689,5 +2689,10 @@ int32_t RendererInServer::OnWriteData(int8_t *inputData, size_t requestDataLen)
     OnWriteDataFinish();
     return SUCCESS;
 }
+
+int32_t RendererInServer::GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag)
+{
+    return stream_->GetLatencyWithFlag(latency, flag);
+}
 } // namespace AudioStandard
 } // namespace OHOS

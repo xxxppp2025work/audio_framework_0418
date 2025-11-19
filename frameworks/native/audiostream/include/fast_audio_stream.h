@@ -219,6 +219,7 @@ public:
     void SetAudioHapticsSyncId(const int32_t &audioHapticsSyncId) override;
     bool IsRestoreNeeded() override;
     int32_t SetRebuildFlag() override;
+    int32_t GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag) override;
 
 private:
     void UpdateRegisterTrackerInfo(AudioRegisterTrackerInfo &registerTrackerInfo);
