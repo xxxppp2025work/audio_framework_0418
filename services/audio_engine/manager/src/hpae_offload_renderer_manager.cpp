@@ -63,6 +63,7 @@ std::shared_ptr<HpaeSinkInputNode> HpaeOffloadRendererManager::CreateInputSessio
     auto sinkInputNode = std::make_shared<HpaeSinkInputNode>(nodeInfo);
     sinkInputNode->SetAppUid(streamInfo.uid);
     AddNodeToMap(sinkInputNode);
+    sinkInputNode->OnStreamInfoChange(false);
     return sinkInputNode;
 }
 
@@ -142,6 +143,7 @@ void HpaeOffloadRendererManager::AddSingleNodeToSink(const std::shared_ptr<HpaeS
         AUDIO_INFO_LOG("[FinishMove] session:%{public}u connect to sink:offload", sessionId);
         ConnectInputSession();
     }
+    node->OnStreamInfoChange(false);
 }
 
 int32_t HpaeOffloadRendererManager::AddAllNodesToSink(
