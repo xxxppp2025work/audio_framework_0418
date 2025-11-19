@@ -530,6 +530,22 @@ bool TaiheAudioEnum::IsLegalRenderTarget(int32_t target)
     return result;
 }
 
+bool TaiheAudioEnum::IsLegalInputArgumentAudioLatencyType(int32_t latencyType)
+{
+    bool result = false;
+    switch (latencyType) {
+        case TaiheAudioEnum::AudioLatencyType::LATENCY_TYPE_ALL:
+        case TaiheAudioEnum::AudioLatencyType::LATENCY_TYPE_SOFTWARE:
+        case TaiheAudioEnum::AudioLatencyType::LATENCY_TYPE_HARDWARE:
+            result = true;
+            break;
+        default:
+            result = false;
+            break;
+    }
+    return result;
+}
+
 OHOS::AudioStandard::AudioVolumeType TaiheAudioEnum::GetNativeAudioVolumeType(int32_t volumeType)
 {
     OHOS::AudioStandard::AudioVolumeType result = OHOS::AudioStandard::STREAM_MUSIC;

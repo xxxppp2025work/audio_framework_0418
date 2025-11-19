@@ -49,6 +49,12 @@ public:
         INJECT_TO_VOICE_COMMUNICATION_CAPTURE = 1
     };
 
+    enum AudioLatencyType {
+        LATENCY_TYPE_ALL = 0,
+        LATENCY_TYPE_SOFTWARE = 1,
+        LATENCY_TYPE_HARDWARE = 2
+    };
+
     enum AudioJsVolumeType {
         VOLUMETYPE_DEFAULT = -1,
         VOICE_CALL = 0,
@@ -115,6 +121,7 @@ public:
     static bool IsLegalInputArgumentVolType(int32_t inputType);
     static bool IsLegalInputArgumentRingMode(int32_t ringMode);
     static bool IsLegalRenderTarget(int32_t target);
+    static bool IsLegalInputArgumentAudioLatencyType(int32_t latencyType);
     static OHOS::AudioStandard::AudioVolumeType GetNativeAudioVolumeType(int32_t volumeType);
     static OHOS::AudioStandard::AudioRingerMode GetNativeAudioRingerMode(int32_t ringMode);
     static OHOS::AudioStandard::InterruptMode GetNativeInterruptMode(int32_t interruptMode);

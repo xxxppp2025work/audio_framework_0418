@@ -16,6 +16,8 @@
 #define LOG_TAG "NapiAudioRenderer"
 #endif
 
+#include <limits>
+
 #include "napi_audio_renderer.h"
 #if defined(ANDROID_PLATFORM) || defined(IOS_PLATFORM)
 #include "errors.h"
@@ -123,6 +125,7 @@ napi_status NapiAudioRenderer::InitNapiAudioRenderer(napi_env env, napi_value &c
         DECLARE_NAPI_FUNCTION("off", Off),
         DECLARE_NAPI_FUNCTION("setSilentModeAndMixWithOthers", SetSilentModeAndMixWithOthers),
         DECLARE_NAPI_FUNCTION("getSilentModeAndMixWithOthers", GetSilentModeAndMixWithOthers),
+        DECLARE_NAPI_FUNCTION("getLatency", GetLatency),
         DECLARE_NAPI_FUNCTION("getAudioTimestampInfo", GetAudioTimestampInfo),
         DECLARE_NAPI_FUNCTION("getAudioTimestampInfoSync", GetAudioTimestampInfoSync),
         DECLARE_NAPI_FUNCTION("setDefaultOutputDevice", SetDefaultOutputDevice),
@@ -864,6 +867,57 @@ napi_value NapiAudioRenderer::GetAudioTimestampInfoSync(napi_env env, napi_callb
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, result, "GetAudioTimeStamp failure!");
 
     NapiParamUtils::SetTimeStampInfo(env, timeStamp, result);
+    return result;
+}
+
+napi_value NapiAudioRenderer::GetLatency(napi_env env, napi_callback_info info)
+{
+    napi_value result = nullptr;
+    size_t argc = ARGS_ONE;
+    napi_value argv[ARGS_ONE] = {nullptr};
+    auto *napiAudioRenderer = GetParamWithSync(env, info, argc, argv);
+    CHECK_AND_RETURN_RET_LOG(argc == ARGS_ONE, NapiAudioError::ThrowErrorAndReturn(env,
+        NAPI_ERR_INPUT_INVALID), "argcCount invaild");
+    CHECK_AND_RETURN_RET_LOG(napiAudioRenderer != nullptr, result, "napiAudioRenderer is nullptr");
+    CHECK_AND_RETURN_RET_LOG(napiAudioRenderer->audioRenderer_ != nullptr, result, "audioRenderer_ is nullptr");
+
+    int32_t latencyType = NapiAudioEnum::AudioLatencyType::LATENCY_TYPE_ALL;
+    napi_status status = NapiParamUtils::GetValueInt32(env, latencyType, argv[PARAM0]);
+    CHECK_AND_RETURN_RET_LOG(status == napi_ok, NapiAudioError::ThrowErrorAndReturn(env,
+        NAPI_ERR_INPUT_INVALID), "get latency type failed");
+    CHECK_AND_RETURN_RET_LOG(NapiAudioEnum::IsLegalAudioLatencyType(latencyType),
+        NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_INVALID_PARAM,
+        "parameter verification failed: The param of type must be enum AudioLatencyType"),
+        "latencyType invalid");
+
+    LatencyFlag flag = LatencyFlag::LATENCY_FLAG_ALL;
+    switch (latencyType) {
+        case NapiAudioEnum::AudioLatencyType::LATENCY_TYPE_ALL:
+            flag = static_cast<LatencyFlag>(LatencyFlag::LATENCY_FLAG_ENGINE | LatencyFlag::LATENCY_FLAG_HARDWARE);
+            break;
+        case NapiAudioEnum::AudioLatencyType::LATENCY_TYPE_SOFTWARE:
+            flag = LatencyFlag::LATENCY_FLAG_ENGINE;
+            break;
+        case NapiAudioEnum::AudioLatencyType::LATENCY_TYPE_HARDWARE:
+            flag = LatencyFlag::LATENCY_FLAG_HARDWARE;
+            break;
+        default:
+            NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_INVALID_PARAM,
+                "parameter verification failed: The param of type must be enum AudioLatencyType");
+            return result;
+    }
+
+    uint64_t latencyUs = 0;
+    int32_t ret = napiAudioRenderer->audioRenderer_->GetLatencyWithFlag(latencyUs, flag);
+    if (ret != SUCCESS) {
+        NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_SYSTEM, "GetLatencyWithFlag failed");
+        return result;
+    }
+
+    int64_t latencyMs = static_cast<int64_t>(latencyUs / AUDIO_US_PER_MS);
+    CHECK_AND_RETURN_RET_LOG(latencyMs <= std::numeric_limits<int32_t>::max(),
+        NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_SYSTEM, "latency exceeds int32 range"), "latency overflow");
+    NapiParamUtils::SetValueInt32(env, static_cast<int32_t>(latencyMs), result);
     return result;
 }
 
