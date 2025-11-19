@@ -23,6 +23,7 @@
 #include "securec.h"
 #include "policy_handler.h"
 #include "audio_volume.h"
+#include "audio_sink_latency_fetcher.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -710,6 +711,35 @@ void ProRendererStreamImpl::BlockStream() noexcept
 {
     isBlock_ = true;
     AudioVolume::GetInstance()->SetHistoryVolume(streamIndex_, 0.f);
+}
+
+int32_t ProRendererStreamImpl::GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag)
+{
+    latency = 0;
+    bool needHardware = (flag & LATENCY_FLAG_HARDWARE) != 0;
+    if (!needHardware) {
+        return SUCCESS;
+    }
+    std::shared_ptr<std::function<int32_t (uint32_t &)>> fetcher;
+    {
+        std::lock_guard<std::mutex> lock(sinkLatencyFetcherMutex_);
+        fetcher = sinkLatencyFetcher_.lock();
+    }
+    CHECK_AND_RETURN_RET_LOG(fetcher != nullptr, ERR_OPERATION_FAILED, "sinkLatencyFetcher is null");
+    uint32_t latencyUs = 0;
+    int32_t ret = (*fetcher)(latencyUs);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "fetcher get latency failed %{public}d", ret);
+    latency = static_cast<uint64_t>(latencyUs);
+    return SUCCESS;
+}
+
+int32_t ProRendererStreamImpl::RegisterSinkLatencyFetcher(
+    const std::shared_ptr<std::function<int32_t (uint32_t &)>> &fetcher)
+{
+    CHECK_AND_RETURN_RET_LOG(fetcher != nullptr, ERR_INVALID_PARAM, "fetcher is null");
+    std::lock_guard<std::mutex> lock(sinkLatencyFetcherMutex_);
+    sinkLatencyFetcher_ = fetcher;
+    return SUCCESS;
 }
 } // namespace AudioStandard
 } // namespace OHOS
