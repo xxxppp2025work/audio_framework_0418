@@ -114,6 +114,9 @@ public:
     std::set<StreamUsage> GetStreamUsagesBySleStreamType(uint32_t streamType) const;
     std::set<SourceType> GetSourceTypesBySleStreamType(uint32_t streamType) const;
     bool IsGameApp(int32_t uid);
+    bool IsVirtualCall(int32_t uid);
+    int32_t SetVirtualCall(pid_t uid, const bool isVirtual);
+
 private:
     SleAudioDeviceManager() = default;
     virtual ~SleAudioDeviceManager() = default;
@@ -138,6 +141,9 @@ private:
 
     std::mutex clientTypeMapMutex_;
     std::unordered_map<int32_t, bool> clientTypeMap_;
+
+    std::mutex virtualCallMutex_;
+    std::map<pid_t, bool> virtualCalls_;
 };
 } // namespace AudioStandard
 } // namespace OHOS
