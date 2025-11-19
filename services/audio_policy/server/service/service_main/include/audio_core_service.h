@@ -158,6 +158,7 @@ public:
         int32_t UnexcludeOutputDevices(AudioDeviceUsage audioDevUsage,
             std::vector<std::shared_ptr<AudioDeviceDescriptor>> &audioDeviceDescriptors);
         int32_t SetSessionDefaultOutputDevice(const int32_t callerPid, const DeviceType &deviceType);
+        int32_t SetVirtualCall(pid_t uid, const bool isVirtual);
 
         // Functions related to get operations - device related
         bool IsArmUsbDevice(const AudioDeviceDescriptor &deviceDesc);
@@ -236,6 +237,7 @@ private:
     uint32_t GenerateSessionId();
     int32_t LoadSplitModule(const std::string &splitArgs, const std::string &networkId);
     void OnCheckActiveMusicTime(const std::string &reason);
+    int32_t SetVirtualCall(pid_t uid, const bool isVirtual);
 
     // IDeviceStatusObserver from EventEntry
     void OnDeviceInfoUpdated(AudioDeviceDescriptor &desc, const DeviceInfoUpdateCommand command);
