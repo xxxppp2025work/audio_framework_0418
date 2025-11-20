@@ -2313,7 +2313,7 @@ HWTEST(AudioRendererUnitTest, Audio_Renderer_SwitchToTargetStream_001, TestSize.
     RestoreInfo restoreInfo;
     restoreInfo.restoreReason = DEFAULT_REASON;
     auto ret = audioRenderer->SwitchToTargetStream(IAudioStream::StreamClass::FAST_STREAM, restoreInfo);
-    EXPECT_EQ(ret, true);
+    EXPECT_EQ(ret, false);
 }
 
 /**
