@@ -20,7 +20,6 @@
 #include "sink/remote_offload_audio_render_sink.h"
 #include <climits>
 #include <future>
-#include "audio_hdi_log.h"
 #include "audio_errors.h"
 #include "audio_dump_pcm.h"
 #include "volume_tools.h"
@@ -455,6 +454,7 @@ int32_t RemoteOffloadAudioRenderSink::GetHdiPresentationPosition(uint64_t &frame
     frames = lastHdiFramesUS_;
     timeSec = lastHdiTimeSec_;
     timeNanoSec = lastHdiTimeNanoSec_;
+    logSaver_.PrintLog(__FUNCTION__, "frames: %" PRIu64, frames);
     return SUCCESS;
 }
 

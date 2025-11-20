@@ -21,6 +21,8 @@
 #include <cstring>
 #include <v1_0/iaudio_manager.h>
 #include "audio_utils.h"
+#include "audio_hdi_log.h"
+#include "audio_log_saver.h"
 #include "adapter/i_device_manager.h"
 #include "util/audio_running_lock.h"
 #include "util/callback_wrapper.h"
@@ -192,6 +194,7 @@ private:
     // for dfx log
     std::string logUtilsTag_ = "RemoteOffloadSink";
     mutable int64_t volumeDataCount_ = 0;
+    AudioLogSaver logSaver_;
 #ifdef FEATURE_POWER_MANAGER
     std::shared_ptr<AudioRunningLock> runningLock_;
     bool runningLocked_ = false;
