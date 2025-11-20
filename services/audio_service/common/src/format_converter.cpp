@@ -380,6 +380,18 @@ int32_t FormatConverter::F32StereoToS16Mono(const BufferDesc &srcDesc, const Buf
     return 0;
 }
 
+int32_t FormatConverter::S16MonoToF32Stereo(const BufferDesc &srcDesc, const BufferDesc &dstDesc)
+{
+    CHECK_AND_RETURN_RET(srcDesc.buffer != nullptr, -1);
+    CHECK_AND_RETURN_RET(dstDesc.buffer != nullptr, -1);
+    size_t quart = 4;
+    if (srcDesc.bufLength != dstDesc.bufLength / quart) {
+        return -1;
+    }
+
+    return 0;
+}
+
 int32_t FormatConverter::S16StereoToF32Stereo(const BufferDesc &srcDesc, const BufferDesc &dstDesc)
 {
     CHECK_AND_RETURN_RET(srcDesc.buffer != nullptr, -1);
@@ -400,6 +412,42 @@ int32_t FormatConverter::S16StereoToF32Stereo(const BufferDesc &srcDesc, const B
     }
     return 0;
 }
+
+int32_t FormatConverter::S32MonoToF32Stereo(const BufferDesc &srcDesc, const BufferDesc &dstDesc)
+{
+    CHECK_AND_RETURN_RET(srcDesc.buffer != nullptr, -1);
+    CHECK_AND_RETURN_RET(dstDesc.buffer != nullptr, -1);
+    size_t half = 2;
+    if (srcDesc.bufLength != dstDesc.bufLength / half) {
+        return -1;
+    }
+
+    return 0;
+}
+
+int32_t FormatConverter::S32StereoToF32Stereo(const BufferDesc &srcDesc, const BufferDesc &dstDesc)
+{
+    CHECK_AND_RETURN_RET(srcDesc.buffer != nullptr, -1);
+    CHECK_AND_RETURN_RET(dstDesc.buffer != nullptr, -1);
+    if (srcDesc.bufLength != dstDesc.bufLength) {
+        return -1;
+    }
+
+    return 0;
+}
+
+int32_t FormatConverter::F32MonoToF32Stereo(const BufferDesc &srcDesc, const BufferDesc &dstDesc)
+{
+    CHECK_AND_RETURN_RET(srcDesc.buffer != nullptr, -1);
+    CHECK_AND_RETURN_RET(dstDesc.buffer != nullptr, -1);
+    size_t half = 2;
+    if (srcDesc.bufLength != dstDesc.bufLength / half) {
+        return -1;
+    }
+
+    return 0;
+}
+
 
 int32_t FormatConverter::S16StereoToF32Mono(const BufferDesc &srcDesc, const BufferDesc &dstDesc)
 {
@@ -517,12 +565,6 @@ FormatHandlerMap FormatConverter::formatHandlers = []() {
         return FormatConverter::S16StereoToS16Mono(inBuf, outBuf);
     };
     
-    handlers[{STEREO, SAMPLE_S16LE, STEREO, SAMPLE_F32LE}] =
-    [](const BufferDesc &inBuf, const BufferDesc &outBuf, bool &isDoConvert) {
-        isDoConvert = true;
-        return FormatConverter::S16StereoToF32Stereo(inBuf, outBuf);
-    };
-    
     handlers[{STEREO, SAMPLE_S16LE, MONO, SAMPLE_F32LE}] =
     [](const BufferDesc &inBuf, const BufferDesc &outBuf, bool &isDoConvert) {
         isDoConvert = true;
@@ -549,6 +591,7 @@ FormatHandlerMap FormatConverter::formatHandlers = []() {
 
     InitToS16StereoHandlers(handlers);
     InitToS32StereoHandlers(handlers);
+    InitToF32StereoHandlers(handlers);
     return handlers;
 }();
 
@@ -641,6 +684,47 @@ void FormatConverter::InitToS32StereoHandlers(FormatHandlerMap& handlers)
     [](const BufferDesc &inBuf, const BufferDesc &outBuf, bool &isDoConvert) {
         isDoConvert = true;
         return FormatConverter::F32StereoToS32Stereo(inBuf, outBuf);
+    };
+}
+
+// add convert to F32 and stereo handlers
+void FormatConverter::InitToF32StereoHandlers(FormatHandlerMap& handlers)
+{
+    handlers[{MONO, SAMPLE_S16LE, STEREO, SAMPLE_F32LE}] =
+    [](const BufferDesc &inBuf, const BufferDesc &outBuf, bool &isDoConvert) {
+        isDoConvert = true;
+        return FormatConverter::S16MonoToF32Stereo(inBuf, outBuf);
+    };
+
+    handlers[{STEREO, SAMPLE_S16LE, STEREO, SAMPLE_F32LE}] =
+    [](const BufferDesc &inBuf, const BufferDesc &outBuf, bool &isDoConvert) {
+        isDoConvert = true;
+        return FormatConverter::S16StereoToF32Stereo(inBuf, outBuf);
+    };
+
+    handlers[{MONO, SAMPLE_S32LE, STEREO, SAMPLE_F32LE}] =
+    [](const BufferDesc &inBuf, const BufferDesc &outBuf, bool &isDoConvert) {
+        isDoConvert = true;
+        return FormatConverter::S32MonoToF32Stereo(inBuf, outBuf);
+    };
+
+    handlers[{STEREO, SAMPLE_S32LE, STEREO, SAMPLE_F32LE}] =
+    [](const BufferDesc &inBuf, const BufferDesc &outBuf, bool &isDoConvert) {
+
+        isDoConvert = true;
+        return FormatConverter::S32StereoToF32Stereo(inBuf, outBuf);
+    };
+
+    handlers[{MONO, SAMPLE_F32LE, STEREO, SAMPLE_F32LE}] =
+    [](const BufferDesc &inBuf, const BufferDesc &outBuf, bool &isDoConvert) {
+        isDoConvert = true;
+        return FormatConverter::F32MonoToF32Stereo(inBuf, outBuf);
+    };
+
+    handlers[{STEREO, SAMPLE_F32LE, STEREO, SAMPLE_F32LE}] =
+    [](const BufferDesc &inBuf, const BufferDesc &outBuf, bool &isDoConvert) {
+        isDoConvert = false;
+        return 0;
     };
 }
 } // namespace AudioStandard
