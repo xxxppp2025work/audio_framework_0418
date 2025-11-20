@@ -53,6 +53,14 @@ private:
 
 class AudioProcessInServer : public AudioProcessStub, public IAudioProcessStream {
 public:
+
+    enum HandleDataType {
+        NONE_ACTION = 0,
+        CONVERT_SERVER_ACTION = 0x1,
+        RESAMPLE_ACTION = 0x10,
+        CONVERT_F32STEREO_ACTION = 0x100,
+    };
+
     static sptr<AudioProcessInServer> Create(const AudioProcessConfig &processConfig,
         ProcessReleaseCallback *releaseCallback);
     virtual ~AudioProcessInServer();
@@ -167,6 +175,11 @@ private:
     void PrepareStreamDataBufferInner(size_t spanSizeInByte, RingBufferWrapper &ringBuffer, BufferDesc &dstBufferDesc);
     AudioProcessInServer(const AudioProcessConfig &processConfig, ProcessReleaseCallback *releaseCallback);
     int32_t InitBufferStatus();
+    void InitRenderStream(uint32_t spanTime, const AudioStreamInfo &client, const AudioStreamInfo &server);
+    void RenderResample(BufferDesc &buffer);
+    void RenderConvertF32Stereo(BufferDesc &buffer);
+    void RenderConvertServer(BufferDesc &buffer);
+
     bool CheckBGCapturer();
     void WriterRenderStreamStandbySysEvent(uint32_t sessionId, int32_t standby);
     void ReportDataToResSched(std::unordered_map<std::string, std::string> payload, uint32_t type);
@@ -212,10 +225,14 @@ private:
     std::vector<uint8_t> processTmpBuffer_;
     std::mutex listenerListLock_;
     std::vector<std::shared_ptr<IProcessStatusListener>> listenerList_;
-    BufferDesc convertedBuffer_ = {};
-    bool needConvert_ = false;
     AudioStreamInfo serverStreamInfo_;
-    FormatKey formatKey_;
+    BufferDesc resampleBuffer_ = {};
+    BufferDesc f32StereoBuffer_ = {};
+    BufferDesc convertedBuffer_ = {};
+    FormatKey dataToServerKey_;
+    FormatKey clientToResampleKey_;
+    int32_t handleDataType_ = NONE_ACTION;
+    
     std::string dumpFileName_;
     FILE *dumpFile_ = nullptr;
     int64_t enterStandbyTime_ = 0;
