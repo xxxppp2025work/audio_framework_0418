@@ -2157,4 +2157,36 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeManagerGetUsedMoveInfos001, TestSize.Level1)
     results = hpaeManager_->GetUsedMoveInfos(moveInfos);
     EXPECT_EQ(results.size(), 0);
 }
+
+HWTEST_F(HpaeManagerUnitTest, StopAudioPort001, TestSize.Level0)
+{
+    EXPECT_NE(hpaeManager_, nullptr);
+    hpaeManager_->Init();
+    std::string sourceName = "test";
+    HpaeSourceInfo sourceInfo;
+    auto capturerManager = std::make_shared<HpaeCapturerManager>(sourceInfo);
+    hpaeManager_->capturerManagerMap_.insert_or_assign(sourceName, capturerManager);
+    hapeManager_->rendererManagerMap_["test"] = nullptr;
+    EXPECT_EQ(hpaeManager_->StopAudioPort("test"), SUCCESS);
+}
+
+HWTEST_F(HpaeManagerUnitTest, StopAudioPort002, TestSize.Level0)
+{
+    EXPECT_NE(hpaeManager_, nullptr);
+    hpaeManager_->Init();
+    std::string sourceName = "test";
+    HpaeSourceInfo sourceInfo;
+    auto renderManager = std::make_shared<HpaeRenderManager>(sourceInfo);
+    hpaeManager_->capturerManagerMap_.insert_or_assign(sourceName, renderManager);
+    EXPECT_EQ(hpaeManager_->StopAudioPort("test"), SUCCESS);
+}
+
+HWTEST_F(HpaeManagerUnitTest, StopAudioPort003, TestSize.Level0)
+{
+    EXPECT_NE(hpaeManager_, nullptr);
+    hpaeManager_->Init();
+    hapeManager_->rendererManagerMap_["test"] = nullptr;
+    hapeManager_->rendererManagerMap_["test"] = nullptr;
+    EXPECT_EQ(hpaeManager_->StopAudioPort("test"), SUCCESS);
+}
 }  // namespace
