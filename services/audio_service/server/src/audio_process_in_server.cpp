@@ -18,6 +18,7 @@
 
 #include "audio_process_in_server.h"
 #include "policy_handler.h"
+#include "audio_stream_common.h"
 
 #include "securec.h"
 #include "xperf_adapter.h"
@@ -115,6 +116,14 @@ AudioProcessInServer::~AudioProcessInServer()
     if (convertedBuffer_.buffer != nullptr) {
         delete [] convertedBuffer_.buffer;
     }
+    
+    if (resampleBuffer_.buffer != nullptr) {
+        delete [] resampleBuffer_.buffer;
+    }
+
+    if (f32StereoBuffer_.buffer != nullptr) {
+        delete [] f32StereoBuffer_.buffer;
+    }
     DumpFileUtil::CloseDumpFile(&dumpFile_);
     if (processConfig_.audioMode == AUDIO_MODE_RECORD && needCheckBackground_) {
         TurnOffMicIndicator(CAPTURER_INVALID);
@@ -182,20 +191,14 @@ void AudioProcessInServer::PrepareStreamDataBuffer(size_t spanSizeInByte,
 {
     streamData.streamInfo = serverStreamInfo_;
     streamData.isInnerCapeds = GetInnerCapState();
-    if (needConvert_) {
-        memset_s(static_cast<void *>(convertedBuffer_.buffer), convertedBuffer_.bufLength, 0,
-            convertedBuffer_.bufLength);
 
-        BufferDesc clientBufferDesc;
-        PrepareStreamDataBufferInner(spanSizeInByte, ringBuffer, clientBufferDesc);
-        streamData.bufferDesc = convertedBuffer_;
-        streamData.bufferDesc.bufLength = convertedBuffer_.dataLength;
-        streamData.bufferDesc.dataLength = convertedBuffer_.dataLength;
-        bool hasConvert = FormatConverter::AutoConvert(formatKey_, clientBufferDesc, convertedBuffer_);
-        CHECK_AND_RETURN_LOG(hasConvert, "convert fialed");
-    } else {
-        PrepareStreamDataBufferInner(spanSizeInByte, ringBuffer, streamData.bufferDesc);
-    }
+    PrepareStreamDataBufferInner(spanSizeInByte, ringBuffer, streamData.bufferDesc);
+
+    RenderConvertF32Stereo(streamData.bufferDesc);
+
+    RenderResample(streamData.bufferDesc);
+    
+    RenderConvertServer(streamData.bufferDesc);
 }
 
 int32_t AudioProcessInServer::GetSessionId(uint32_t &sessionId)
@@ -711,10 +714,103 @@ int32_t AudioProcessInServer::InitBufferStatus()
     return SUCCESS;
 }
 
+void InitBufferDesc(uint32_t spanTime,AudioSamplingRate samplingRate, AudioChannel channels,
+    AudioSampleFormat format, BufferDesc &buffer)
+{
+    uint32_t bufferSpanSizeInFrame = spanTime * samplingRate / AUDIO_MS_PER_SECOND;
+    size_t spanSizeInByte = static_cast<size_t>(channels * PcmFormatToBits(format) * bufferSpanSizeInFrame);
+    buffer.buffer = new uint8_t[spanSizeInByte];
+    buffer.bufLength = spanSizeInByte;
+    buffer.dataLength = spanSizeInByte;
+}
+
+void AudioProcessInServer::InitRenderStream(uint32_t spanTime,
+    const AudioStreamInfo &client, const AudioStreamInfo &server)
+{
+    AudioStreamInfo tmpClient = client;
+    if (client.samplingRate != server.samplingRate) {
+        if (client.channels != STEREO || client.format != SAMPLE_F32LE) {
+            clientToResampleKey_.srcChn =  client.channels;
+            clientToResampleKey_.srcFormat = client.format;
+            clientToResampleKey_.dstChn = STEREO;
+            clientToResampleKey_.dstFormat = SAMPLE_F32LE;
+            
+            tmpClient.channels = STEREO;
+            tmpClient.format = SAMPLE_F32LE;
+            
+            handleDataType_ = handleDataType_ | CONVERT_F32STEREO_ACTION;
+            InitBufferDesc(spanTime, client.samplingRate, STEREO, SAMPLE_F32LE, f32StereoBuffer_);
+        }
+        resampler_ = std::make_unique<HPAE::ProResampler>(client.samplingRate, server.samplingRate, STEREO, 1);
+        handleDataType_ = handleDataType_ | RESAMPLE_ACTION;
+        InitBufferDesc(spanTime, server.samplingRate, STEREO, SAMPLE_F32LE, resampleBuffer_);
+    }
+
+    if (!AudioStreamCommon::CompareFormatAndChannel(tmpClient, server)) {
+        dataToServerKey_.srcChn =  tmpClient.channels;
+        dataToServerKey_.srcFormat = tmpClient.format;
+        dataToServerKey_.dstChn = server.channels;
+        dataToServerKey_.dstFormat = server.format;
+
+        handleDataType_ = handleDataType_ | CONVERT_SERVER_ACTION;
+        InitBufferDesc(spanTime, server.samplingRate, server.channels, server.format, convertedBuffer_);
+    }
+}
+
+void AudioProcessInServer::RenderConvertF32Stereo(BufferDesc &buffer)
+{
+    if ((handleDataType_ & CONVERT_F32STEREO_ACTION) == 0) {
+        return;
+    }
+    CHECK_AND_RETURN_LOG(f32StereoBuffer_.buffer != nullptr, "f32StereoBuffer is null!");
+    memset_s(static_cast<void *>(f32StereoBuffer_.buffer), f32StereoBuffer_.bufLength, 0, f32StereoBuffer_.bufLength);
+    bool hasConvert = FormatConverter::AutoConvert(clientToResampleKey_, buffer, f32StereoBuffer_);
+    buffer.buffer = f32StereoBuffer_.buffer;
+    buffer.bufLength = f32StereoBuffer_.bufLength;
+    buffer.dataLength = f32StereoBuffer_.bufLength;
+    CHECK_AND_RETURN_LOG(hasConvert, "convert to F32Stereo fialed");
+}
+
+void AudioProcessInServer::RenderConvertServer(BufferDesc &buffer)
+{
+    if ((handleDataType_ & CONVERT_SERVER_ACTION) == 0) {
+        return;
+    }
+    CHECK_AND_RETURN_LOG(convertedBuffer_.buffer != nullptr, "convertedBuffer is null!");
+    memset_s(static_cast<void *>(convertedBuffer_.buffer), convertedBuffer_.bufLength, 0, convertedBuffer_.bufLength);
+    bool hasConvert = FormatConverter::AutoConvert(dataToServerKey_, buffer, convertedBuffer_);
+    buffer.buffer = convertedBuffer_.buffer;
+    buffer.bufLength = convertedBuffer_.bufLength;
+    buffer.dataLength = convertedBuffer_.bufLength;
+    CHECK_AND_RETURN_LOG(hasConvert, "convert to server fialed");
+}
+
+
+void AudioProcessInServer::RenderResample(BufferDesc &buffer)
+{
+    if ((handleDataType_ & RESAMPLE_ACTION) == 0) {
+        return;
+    }
+    CHECK_AND_RETURN_LOG(resampleBuffer_.buffer != nullptr, "resampleBuffer is null!");
+    memset_s(static_cast<void *>(resampleBuffer_.buffer), resampleBuffer_.bufLength, 0, resampleBuffer_.bufLength);
+    CHECK_AND_RETURN_LOG(resampler_ != nullptr, "init resample process failed!");
+
+    uint32_t byteSizePerFrame = STEREO * PcmFormatToBits(SAMPLE_F32LE);
+    uint32_t inFrameLen = buffer.bufLength / byteSizePerFrame;
+    uint32_t outFrameLen = resampleBuffer_.bufLength / byteSizePerFrame;
+
+    int32_t ret = resampler_->Process(reinterpret_cast<float*>(buffer.buffer), inFrameLen,
+            reinterpret_cast<float*>(resampleBuffer_.buffer), outFrameLen);
+    buffer.buffer = resampleBuffer_.buffer;
+    buffer.bufLength = resampleBuffer_.bufLength;
+    buffer.dataLength = resampleBuffer_.bufLength;
+
+    CHECK_AND_RETURN_LOG(ret == SUCCESS, "render data resample failed");
+}
+
 bool AudioProcessInServer::IsNeedRecordResampleConv(AudioSamplingRate srcSamplingRate)
 {
-    return ((processConfig_.audioMode == AUDIO_MODE_RECORD) &&
-        (processConfig_.streamInfo.samplingRate != srcSamplingRate) &&
+    return ((processConfig_.streamInfo.samplingRate != srcSamplingRate) &&
         (processConfig_.streamInfo.format != SAMPLE_F32LE));    // resample already conv f32
 }
 
@@ -734,26 +830,20 @@ int32_t AudioProcessInServer::ConfigProcessBuffer(uint32_t &totalSizeInframe,
     uint32_t spanTime = spanSizeInframe * AUDIO_MS_PER_SECOND / serverStreamInfo.samplingRate;
     spanSizeInframe_ = spanTime * processConfig_.streamInfo.samplingRate / AUDIO_MS_PER_SECOND;
     totalSizeInframe_ = totalSizeInframe / spanSizeInframe * spanSizeInframe_;
-
     uint32_t channel = processConfig_.streamInfo.channels;
     uint32_t formatbyte = PcmFormatToBits(processConfig_.streamInfo.format);
     byteSizePerFrame_ = channel * formatbyte;
-    if (serverStreamInfo.channels != processConfig_.streamInfo.channels ||
-        serverStreamInfo.format != processConfig_.streamInfo.format ||
-        IsNeedRecordResampleConv(serverStreamInfo.samplingRate)) {
-        size_t spanSizeInByte = 0;
-        if (processConfig_.audioMode == AUDIO_MODE_PLAYBACK) {
-            uint32_t serverByteSize = serverStreamInfo.channels * PcmFormatToBits(serverStreamInfo.format);
-            spanSizeInByte = static_cast<size_t>(spanSizeInframe * serverByteSize);
-        } else {
-            spanSizeInByte = static_cast<size_t>(spanSizeInframe_ * byteSizePerFrame_);
+
+    if (processConfig_.audioMode == AUDIO_MODE_PLAYBACK) {
+        InitRenderStream(spanTime, processConfig_.streamInfo, serverStreamInfo);
+    } else {
+        if ( IsNeedRecordResampleConv(serverStreamInfo.samplingRate) ||
+            !AudioStreamCommon::CompareFormatAndChannel(processConfig_.streamInfo, serverStreamInfo)) {
+                size_t spanSizeInByte = static_cast<size_t>(spanSizeInframe_ * byteSizePerFrame_);
+                convertedBuffer_.buffer = new uint8_t[spanSizeInByte];
+                convertedBuffer_.bufLength = spanSizeInByte;
+                convertedBuffer_.dataLength = spanSizeInByte;
         }
-        needConvert_ = true;
-        convertedBuffer_.buffer = new uint8_t[spanSizeInByte];
-        convertedBuffer_.bufLength = spanSizeInByte;
-        convertedBuffer_.dataLength = spanSizeInByte;
-        formatKey_ = {processConfig_.streamInfo.channels, processConfig_.streamInfo.format,
-            serverStreamInfo.channels, serverStreamInfo.format};
     }
 
     // create OHAudioBuffer in server.
