@@ -1864,6 +1864,63 @@ HWTEST(AudioProcessInServerUnitTest, RebuildCaptureInjector_002, TestSize.Level1
 /**
  * @tc.name  : Test AudioProcessInServer API
  * @tc.type  : FUNC
+ * @tc.number: RenderResample_001
+ * @tc.desc  : Test AudioProcessInServer interface.
+ */
+HWTEST(AudioProcessInServerUnitTest, RenderResample_001, TestSize.Level1)
+{
+    AudioProcessConfig configRet = InitProcessConfig();
+    configRet.capturerInfo.sourceType = SOURCE_TYPE_VOICE_COMMUNICATION;
+    AudioService *releaseCallbackRet = AudioService::GetInstance();
+    sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
+    EXPECT_NE(audioProcessInServer, nullptr);
+    BufferDesc buffer;
+    audioProcessInServer->RenderResample(buffer);
+    audioProcessInServer->handleDataType_ = AudioProcessInServer::RESAMPLE_ACTION;
+    audioProcessInServer->RenderResample(buffer);
+}
+
+/**
+ * @tc.name  : Test AudioProcessInServer API
+ * @tc.type  : FUNC
+ * @tc.number: RenderConvertServer_001
+ * @tc.desc  : Test AudioProcessInServer interface.
+ */
+HWTEST(AudioProcessInServerUnitTest, RenderConvertServer_001, TestSize.Level1)
+{
+    AudioProcessConfig configRet = InitProcessConfig();
+    configRet.capturerInfo.sourceType = SOURCE_TYPE_VOICE_COMMUNICATION;
+    AudioService *releaseCallbackRet = AudioService::GetInstance();
+    sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
+    EXPECT_NE(audioProcessInServer, nullptr);
+    BufferDesc buffer;
+    audioProcessInServer->RenderConvertServer(buffer);
+    audioProcessInServer->handleDataType_ = AudioProcessInServer::CONVERT_SERVER_ACTION;
+    audioProcessInServer->RenderConvertServer(buffer);
+}
+
+/**
+ * @tc.name  : Test AudioProcessInServer API
+ * @tc.type  : FUNC
+ * @tc.number: RenderConvertF32Stereo_001
+ * @tc.desc  : Test AudioProcessInServer interface.
+ */
+HWTEST(AudioProcessInServerUnitTest, RenderConvertF32Stereo_001, TestSize.Level1)
+{
+    AudioProcessConfig configRet = InitProcessConfig();
+    configRet.capturerInfo.sourceType = SOURCE_TYPE_VOICE_COMMUNICATION;
+    AudioService *releaseCallbackRet = AudioService::GetInstance();
+    sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
+    EXPECT_NE(audioProcessInServer, nullptr);
+    BufferDesc buffer;
+    audioProcessInServer->RenderConvertF32Stereo(buffer);
+    audioProcessInServer->handleDataType_ = AudioProcessInServer::CONVERT_F32STEREO_ACTION;
+    audioProcessInServer->RenderConvertF32Stereo(buffer);
+}
+
+/**
+ * @tc.name  : Test AudioProcessInServer API
+ * @tc.type  : FUNC
  * @tc.number: ReleaseCaptureInjector_001
  * @tc.desc  : Test AudioProcessInServer interface.
  */
