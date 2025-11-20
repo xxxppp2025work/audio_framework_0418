@@ -81,34 +81,6 @@ public:
 /**
  * @tc.name  : Test FormatConverter API
  * @tc.type  : FUNC
- * @tc.number: S16StereoToF32Stereo_001
- * @tc.desc  : Test FormatConverter interface.
- */
-HWTEST_F(FormatConverterUnitTest, S16StereoToF32Stereo_001, TestSize.Level1)
-{
-    BufferDesc srcDesc;
-    BufferDesc dstDesc;
-    int32_t ret = -1;
-    uint8_t srcBuffer[4] = {0};
-    uint8_t dstBuffer[8] = {0};
-
-    srcDesc.bufLength = 4;
-    srcDesc.buffer = srcBuffer;
-    dstDesc.bufLength = 2;
-    dstDesc.buffer = dstBuffer;
-
-    ret = FormatConverter::S16StereoToF32Stereo(srcDesc, dstDesc);
-    EXPECT_EQ(ret, -1);
-
-    dstDesc.bufLength = 8;
-
-    ret = FormatConverter::S16StereoToF32Stereo(srcDesc, dstDesc);
-    EXPECT_EQ(ret, 0);
-}
-
-/**
- * @tc.name  : Test FormatConverter API
- * @tc.type  : FUNC
  * @tc.number: S16StereoToF32Mono_001
  * @tc.desc  : Test FormatConverter interface.
  */
@@ -1300,6 +1272,121 @@ HWTEST_F(FormatConverterUnitTest, F32StereoToS32StereoTest_001, TestSize.Level1)
     srcBufferDesc.bufLength = 1;
     dstBufferDesc.bufLength = 8;
     ret = FormatConverter::F32StereoToS32Stereo(srcBufferDesc, dstBufferDesc);
+    EXPECT_EQ(ret, -1);
+}
+
+/**
+ * @tc.name  : Test FormatConverter API
+ * @tc.type  : FUNC
+ * @tc.number: S16MonoToF32StereoTest_001
+ * @tc.desc  : Test S16MonoToF32Stereo
+ */
+HWTEST_F(FormatConverterUnitTest, S16MonoToF32StereoTest_001, TestSize.Level1)
+{
+    uint8_t srcArray[NUMBER2] = {0};
+    BufferDesc srcBufferDesc = {srcArray, NUMBER2, NUMBER2};
+
+    uint8_t dstArray[NUMBER8] = {0};
+    BufferDesc dstBufferDesc = {dstArray, NUMBER8, NUMBER8};
+
+    auto ret = FormatConverter::S16MonoToF32Stereo(srcBufferDesc, dstBufferDesc);
+    EXPECT_EQ(ret, 0);
+
+    srcBufferDesc.bufLength = 1;
+    dstBufferDesc.bufLength = 8;
+    ret = FormatConverter::S16MonoToF32Stereo(srcBufferDesc, dstBufferDesc);
+    EXPECT_EQ(ret, -1);
+}
+
+/**
+ * @tc.name  : Test FormatConverter API
+ * @tc.type  : FUNC
+ * @tc.number: S16StereoToF32StereoTest_001
+ * @tc.desc  : Test S16StereoToF32Stereo
+ */
+HWTEST_F(FormatConverterUnitTest, S16StereoToF32StereoTest_001, TestSize.Level1)
+{
+    uint8_t srcArray[NUMBER4] = {0};
+    BufferDesc srcBufferDesc = {srcArray, NUMBER4, NUMBER4};
+
+    uint8_t dstArray[NUMBER8] = {0};
+    BufferDesc dstBufferDesc = {dstArray, NUMBER8, NUMBER8};
+
+    auto ret = FormatConverter::S16StereoToF32Stereo(srcBufferDesc, dstBufferDesc);
+    EXPECT_EQ(ret, 0);
+
+    srcBufferDesc.bufLength = 1;
+    dstBufferDesc.bufLength = 8;
+    ret = FormatConverter::S16StereoToF32Stereo(srcBufferDesc, dstBufferDesc);
+    EXPECT_EQ(ret, -1);
+}
+
+/**
+ * @tc.name  : Test FormatConverter API
+ * @tc.type  : FUNC
+ * @tc.number: S32MonoToF32StereoTest_001
+ * @tc.desc  : Test S32MonoToF32Stereo
+ */
+HWTEST_F(FormatConverterUnitTest, S32MonoToF32StereoTest_001, TestSize.Level1)
+{
+    uint8_t srcArray[NUMBER4] = {0};
+    BufferDesc srcBufferDesc = {srcArray, NUMBER4, NUMBER4};
+
+    uint8_t dstArray[NUMBER8] = {0};
+    BufferDesc dstBufferDesc = {dstArray, NUMBER8, NUMBER8};
+
+    auto ret = FormatConverter::S32MonoToF32Stereo(srcBufferDesc, dstBufferDesc);
+    EXPECT_EQ(ret, 0);
+
+    srcBufferDesc.bufLength = 1;
+    dstBufferDesc.bufLength = 8;
+    ret = FormatConverter::S32MonoToF32Stereo(srcBufferDesc, dstBufferDesc);
+    EXPECT_EQ(ret, -1);
+}
+
+/**
+ * @tc.name  : Test FormatConverter API
+ * @tc.type  : FUNC
+ * @tc.number: S32StereoToF32StereoTest_001
+ * @tc.desc  : Test S32StereoToF32Stereo
+ */
+HWTEST_F(FormatConverterUnitTest, S32StereoToF32StereoTest_001, TestSize.Level1)
+{
+    uint8_t srcArray[NUMBER8] = {0};
+    BufferDesc srcBufferDesc = {srcArray, NUMBER8, NUMBER8};
+
+    uint8_t dstArray[NUMBER8] = {0};
+    BufferDesc dstBufferDesc = {dstArray, NUMBER8, NUMBER8};
+
+    auto ret = FormatConverter::S32StereoToF32Stereo(srcBufferDesc, dstBufferDesc);
+    EXPECT_EQ(ret, 0);
+
+    srcBufferDesc.bufLength = 1;
+    dstBufferDesc.bufLength = 8;
+    ret = FormatConverter::S32StereoToF32Stereo(srcBufferDesc, dstBufferDesc);
+    EXPECT_EQ(ret, -1);
+}
+
+/**
+ * @tc.name  : Test FormatConverter API
+ * @tc.type  : FUNC
+ * @tc.number: F32MonoToF32Stereo_001
+ * @tc.desc  : Test F32MonoToF32Stereo
+ */
+HWTEST_F(FormatConverterUnitTest, F32MonoToF32StereoTest_001, TestSize.Level1)
+{
+    uint8_t srcArray[NUMBER4] = {0};
+    BufferDesc srcBufferDesc = {srcArray, NUMBER4, NUMBER4};
+
+    uint8_t dstArray[NUMBER8] = {0};
+    BufferDesc dstBufferDesc = {dstArray, NUMBER8, NUMBER8};
+
+    auto ret = FormatConverter::F32MonoToF32Stereo(srcBufferDesc, dstBufferDesc);
+    EXPECT_EQ(ret, 0);
+
+    srcBufferDesc.bufLength = 1;
+    dstBufferDesc.bufLength = 8;
+    ret = FormatConverter::F32MonoToF32Stereo(srcBufferDesc, dstBufferDesc);
     EXPECT_EQ(ret, -1);
 }
 }  // namespace OHOS::AudioStandard
