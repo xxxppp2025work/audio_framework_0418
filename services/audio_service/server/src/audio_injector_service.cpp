@@ -49,5 +49,18 @@ AudioModuleInfo &AudioInjectorService::GetModuleInfo()
 {
     return moduleInfo_;
 }
+
+void AudioInjectorService::UpdateModuleInfo(AudioStreamInfo &streamInfo)
+{
+    moduleInfo_.rate = ConvertToStringForSampleRate(streamInfo.samplingRate);
+    moduleInfo_.format = ConvertToStringForFormat(streamInfo.format);
+    moduleInfo_.channels = ConvertToStringForChannel(streamInfo.channels);
+
+    uint32_t formateByte = PCcmFormateToBits(streamInfo.format);
+    uint32_t channels = static_cast<uint32_t>(streamInfo.channels);
+    uint32_t samplingRate = static_cast<uint32_t>(streamInfo.samplingRate);
+    moduleInfo_.bufferSize =
+        std::to_string(samplingRate * channels * channels * 20 / AUDIO_MS_PER_SECOND);
+}
 }  //  namespace AudioStandard
 }  //  namespace OHOS
