@@ -31,6 +31,7 @@ public:
     void SetSinkPortIdx(uint32_t sinkPortIdx);
     uint32_t GetSinkPortIdx();
     AudioModuleInfo &GetModuleInfo();
+    void UpdateModuleInfo(AudioStreamInfo &streamInfo);
 private:
     AudioInjectorService();
     ~AudioInjectorService() = default;
