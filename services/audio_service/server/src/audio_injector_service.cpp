@@ -49,5 +49,12 @@ AudioModuleInfo &AudioInjectorService::GetModuleInfo()
 {
     return moduleInfo_;
 }
+
+void AudioInjectorService::UpdateModuleInfo(std::string samplingRate, std::string format, std::string channels)
+{
+    moduleInfo_.rate = samplingRate;
+    moduleInfo_.format = format;
+    moduleInfo_.channels = channels;
+}
 }  //  namespace AudioStandard
 }  //  namespace OHOS
