@@ -82,6 +82,8 @@ static const std::unordered_map<AudioChannelLayout, AudioChannel> MAP_LAYOUT_TO_
     {AudioChannelLayout::CH_LAYOUT_9POINT1POINT6, AudioChannel::CHANNEL_16},
     {AudioChannelLayout::CH_LAYOUT_HEXADECAGONAL, AudioChannel::CHANNEL_16},
 };
+static std::mutex usbAddressMtx;
+static std::unordered_map<uint32_t, std::string> usbAddressMap;
 
 AudioCaptureSource::AudioCaptureSource(const uint32_t captureId, const std::string &halName)
     : captureId_(captureId), halName_(halName)
@@ -95,6 +97,8 @@ AudioCaptureSource::~AudioCaptureSource()
     isCaptureThreadRunning_ = false;
     AUDIO_INFO_LOG("[%{public}s] volumeDataCount: %{public}" PRId64, logUtilsTag_.c_str(), volumeDataCount_);
     CapturerClockManager::GetInstance().DeleteAudioSourceClock(captureId_);
+    std::lock_guard<std::mutex> lg(usbAddressMtx);
+    usbAddressMap.erase(captureId_);
 }
 
 int32_t AudioCaptureSource::Init(const IAudioSourceAttr &attr)
@@ -624,7 +628,8 @@ int32_t AudioCaptureSource::UpdateAppsUid(const std::vector<int32_t> &appsUid)
 
 void AudioCaptureSource::SetAddress(const std::string &address)
 {
-    address_ = address;
+    std::lock_guard<std::mutex> lg(usbAddressMtx);
+    usbAddressMap[captureId_] = address;
 }
 
 void AudioCaptureSource::DumpInfo(std::string &dumpString)
@@ -965,11 +970,13 @@ void AudioCaptureSource::InitDeviceDesc(struct AudioDeviceDescriptor &deviceDesc
     deviceDesc.pins = PIN_IN_MIC;
     if (halName_ == HDI_ID_INFO_USB) {
         deviceDesc.pins = PIN_IN_USB_HEADSET;
-        if (address_.empty()) {
+        std::lock_guard<std::mutex> lg(usbAddressMtx);
+        auto &address = usbAddressMap[captureId_];
+        if (address.empty()) {
             AUDIO_INFO_LOG("use attr desc instead");
             deviceDesc.desc = const_cast<char *>(attr_.macAddress.c_str());
         } else {
-            deviceDesc.desc = const_cast<char *>(address_.c_str());
+            deviceDesc.desc = const_cast<char *>(address.c_str());
         }
         return;
     } else if (halName_ == HDI_ID_INFO_ACCESSORY) {
@@ -979,7 +986,8 @@ void AudioCaptureSource::InitDeviceDesc(struct AudioDeviceDescriptor &deviceDesc
             deviceDesc.pins = PIN_IN_UWB;
         }
     }
-    deviceDesc.desc = const_cast<char *>(address_.c_str());
+    std::lock_guard<std::mutex> lg(usbAddressMtx);
+    deviceDesc.desc = const_cast<char *>(usbAddressMap[captureId_].c_str());
 }
 
 void AudioCaptureSource::InitSceneDesc(struct AudioSceneDescriptor &sceneDesc, AudioScene audioScene)
@@ -1342,7 +1350,12 @@ void AudioCaptureSource::SetDmDeviceType(uint16_t dmDeviceType, DeviceType devic
 int32_t AudioCaptureSource::GetArmUsbDeviceStatus()
 {
     Trace trace("AudioCaptureSource::AudioGetALSADeviceInfo");
-    std::string address = address_.empty() ? attr_.macAddress.c_str() : address_;
+    std::string address;
+    {
+        std::lock_guard<std::mutex> lg(usbAddressMtx);
+        auto &addr = usbAddressMap[captureId_];
+        address = addr.empty() ? attr_.macAddress : addr;
+    }
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
     CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr, ERROR, "deviceManager is nullptr");
