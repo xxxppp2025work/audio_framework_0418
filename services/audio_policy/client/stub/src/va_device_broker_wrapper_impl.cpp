@@ -52,6 +52,7 @@ int32_t VADeviceBrokerWrapperImpl::OnDevicesConnected(
     sptr<IRemoteObject> controllerStubImplObject = controllerStubImpl->AsObject();
     if (controllerStubImplObject == nullptr) {
         AUDIO_ERR_LOG("Weird, controllerStubImplObject is nullptr");
+        delete controllerStubImpl;
         return ERROR;
     }
     ivaBroker->OnDevicesConnected(device, controllerStubImplObject);
