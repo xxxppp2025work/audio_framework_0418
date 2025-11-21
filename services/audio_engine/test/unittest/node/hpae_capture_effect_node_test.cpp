@@ -304,8 +304,8 @@ HWTEST_F(HpaeCaptureEffectNodeTest, HpaeCaptureEffectNodeTest_008, TestSize.Leve
 }
 
 static void RunHpaeCaptureEffectNodeTest(OHOS::AudioStandard::AudioSampleFormat format_val,
-                                 OHOS::AudioStandard::AudioSamplingRate sample_rate_val,
-                                 OHOS::AudioStandard::AudioChannel channels_val)
+                                         OHOS::AudioStandard::AudioSamplingRate sample_rate_val,
+                                         OHOS::AudioStandard::AudioChannel channels_val)
 {
     HpaeNodeInfo nodeInfo;
     nodeInfo.nodeId = DEFAULT_NODE_ID;

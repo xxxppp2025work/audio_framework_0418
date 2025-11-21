@@ -434,7 +434,7 @@ HWTEST_F(HpaeSourceProcessClusterTest, TestHpaeSourceProcessCluster_011, TestSiz
         .WillOnce(DoAll(SetArgReferee<0>(nodeInfo), Return(true)));
 
     int32_t result = cluster->CaptureEffectCreate(12345, CaptureEffectAttr{});
-    EXPECT_EQ(result, 0);  
+    EXPECT_EQ(result, 0);
 }
 
 /**
