@@ -40,6 +40,9 @@ public:
     }
 
     void DeInit();
+
+    void SetAsyncActionHandler(std::shared_ptr<AsyncActionHandler> &handler);
+
     std::unordered_map<std::string, AudioIOHandle> GetCopy();
     bool GetModuleIdByKey(std::string moduleName, AudioIOHandle& moduleId);
     void DelIOHandleInfo(std::string moduleName);
@@ -65,6 +68,8 @@ private:
     ~AudioIOHandleMap() {}
 
 private:
+    std::shared_ptr<AsyncActionHandler> asyncHandler_ = nullptr;
+
     std::mutex ioHandlesMutex_;
     std::unordered_map<std::string, AudioIOHandle> IOHandles_ = {};
 

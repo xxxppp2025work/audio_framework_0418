@@ -34,11 +34,11 @@
 #include "audio_mute_factor_manager.h"
 #include "audio_active_device.h"
 #include "audio_volume_utils.h"
-#include "audio_policy_async_action_handler.h"
+#include "async_action_handler.h"
 
 namespace OHOS {
 namespace AudioStandard {
-class CheckActiveMusicTimeAction : public PolicyAsyncAction {
+class CheckActiveMusicTimeAction : public AsyncActionHandler::AsyncAction {
 public:
     explicit CheckActiveMusicTimeAction(const std::string &reason) : reason_(reason)
     {}
@@ -138,6 +138,11 @@ void AudioVolumeManager::DeInit(void)
         safeVolumeDialogThrd_ = nullptr;
     }
     audioPolicyServerHandler_ = nullptr;
+}
+
+void AudioVolumeManager::SetAsyncActionHandler(std::shared_ptr<AsyncActionHandler> &handler)
+{
+    asyncHandler_ = handler;
 }
 
 int32_t AudioVolumeManager::GetMaxVolumeLevel(AudioVolumeType volumeType, DeviceType deviceType) const
@@ -929,10 +934,10 @@ int32_t AudioVolumeManager::CheckActiveMusicTime(const std::string &reason)
             std::shared_ptr<CheckActiveMusicTimeAction> action =
                 std::make_shared<CheckActiveMusicTimeAction>(reason);
             CHECK_AND_RETURN_RET_LOG(action != nullptr, -1, "action is nullptr");
-            AsyncActionDesc desc;
-            desc.action = std::static_pointer_cast<PolicyAsyncAction>(action);
+            AsyncActionHandler::AsyncActionDesc desc;
+            desc.action = std::static_pointer_cast<AsyncActionHandler::AsyncAction>(action);
             desc.delayTimeMs = MUSIC_ACTIVE_PERIOD_MS;
-            DelayedSingleton<AudioPolicyAsyncActionHandler>::GetInstance()->PostAsyncAction(desc);
+            asyncHandler_->PostAsyncAction(desc);
         }
         bool activeMusic = audioSceneManager_.IsStreamActive(STREAM_MUSIC);
         int32_t curDeviceVolume = GetSystemVolumeLevel(STREAM_MUSIC);
