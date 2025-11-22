@@ -98,6 +98,7 @@ private:
     static AudioCategory GetAudioCategory(AudioScene audioScene);
     AudioPortPin GetAudioPortPin(void) const noexcept;
     uint32_t GetUniqueId(void) const;
+    void CheckJank();
     void InitAudioSampleAttr(struct AudioSampleAttributes &param);
     void InitDeviceDesc(struct AudioDeviceDescriptor &deviceDesc);
     void InitSceneDesc(struct AudioSceneDescriptor &sceneDesc, AudioScene audioScene);
