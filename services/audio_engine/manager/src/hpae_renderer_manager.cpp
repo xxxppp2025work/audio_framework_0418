@@ -265,7 +265,7 @@ void HpaeRendererManager::RefreshProcessClusterByDeviceInner(const std::shared_p
         (processClusterDecision == USE_NONE_PROCESSCLUSTER && !sessionNodeMap_[nodeInfo.sessionId].bypass)) {
         if (node->connectedProcessorType_ == HPAE_SCENE_EFFECT_NONE &&
             processClusterDecision == USE_NONE_PROCESSCLUSTER) {
-            AUDIO_INFO_LOG("sessionId: %{public}u no need to refresh", nodeInfo.sessionId);
+            AUDIO_INFO_LOG("no need to refresh");
             CHECK_AND_RETURN_LOG(SafeGetMap(sceneClusterMap_, nodeInfo.sceneType),
                 "could not find processorType %{public}d", nodeInfo.sceneType);
             sceneClusterMap_[nodeInfo.sceneType]->AudioRendererRelease(nodeInfo, sinkInfo_);
@@ -279,15 +279,8 @@ void HpaeRendererManager::RefreshProcessClusterByDeviceInner(const std::shared_p
             }
             DeleteProcessClusterInner(nodeInfo.sessionId, nodeInfo.sceneType);
             CreateProcessCluster(nodeInfo);
-        } else if (node->connectedProcessorType_ == HPAE_SCENE_EFFECT_NONE &&
-            processClusterDecision != USE_NONE_PROCESSCLUSTER &&
-            GetProcessorType(nodeInfo.sessionId) == HPAE_SCENE_EFFECT_NONE) {
-            sceneClusterMap_[HPAE_SCENE_EFFECT_NONE]->AudioRendererRelease(nodeInfo, sinkInfo_);
-            CreateProcessCluster(nodeInfo);
-            AUDIO_INFO_LOG("sessionId: %{public}u no need to refresh", nodeInfo.sessionId);
-        }
         } else {
-            AUDIO_INFO_LOG("sessionId: %{public}u refresh to %{public}d", nodeInfo.sessionId, processClusterDecision);
+            AUDIO_INFO_LOG("refresh to %{public}d", processClusterDecision);
             TriggerStreamState(nodeInfo.sessionId, node);
             DeleteProcessCluster(nodeInfo.sessionId);
             CreateProcessClusterAndConnect(nodeInfo);
