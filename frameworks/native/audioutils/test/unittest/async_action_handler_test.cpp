@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025-2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2025 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -13,7 +13,8 @@
  * limitations under the License.
  */
 
-#include "audio_policy_async_action_handler.h"
+#include "async_action_handler.h"
+
 #include <gtest/gtest.h>
 #include <vector>
 #include <unistd.h>
@@ -27,9 +28,12 @@ static std::vector<int32_t> g_expectedParaVec;
 static std::mutex actionMutex;
 static const int32_t WAIT_FOR_ASYNC_ACTION_TIME_US = 100000; // 100ms
 static const int32_t ASYNC_ACTION_EXEC_TIME_US = 5000; // 5ms
+static std::shared_ptr<AsyncActionHandler> g_asyncHandler = nullptr;
 
-class AudioPolicyAsyncActionHandlerTest : public testing::Test {
+class AsyncActionHandlerTest : public testing::Test {
 public:
+    // SetUpTestCase: Called before all test cases
+    static void SetUpTestCase(void);
     // SetUp: Called before each test cases
     void SetUp(void) override
     {
@@ -38,9 +42,14 @@ public:
     }
 };
 
-class PolicyAsyncTestAction : public PolicyAsyncAction {
+void AsyncActionHandlerTest::SetUpTestCase(void)
+{
+    g_asyncHandler = std::make_shared<AsyncActionHandler>("TestAsyncActionHandler");
+}
+
+class TestAsyncAction : public AsyncActionHandler::AsyncAction {
 public:
-    explicit PolicyAsyncTestAction(int32_t para) : para_(para)
+    explicit TestAsyncAction(int32_t para) : para_(para)
     {}
 
     void Exec() override
@@ -55,19 +64,19 @@ private:
 };
 
 /**
- * @tc.name  : Test AudioPolicyAsyncActionHandler API
+ * @tc.name  : Test AsyncActionHandler API
  * @tc.type  : FUNC
  * @tc.number: LowPriorityActionTest
  * @tc.desc  : Low priority action test
  */
-HWTEST_F(AudioPolicyAsyncActionHandlerTest, LowPriorityActionTest, TestSize.Level1)
+HWTEST_F(AsyncActionHandlerTest, LowPriorityActionTest, TestSize.Level1)
 {
     int32_t realPara = 1;
-    std::shared_ptr<PolicyAsyncTestAction> action = std::make_shared<PolicyAsyncTestAction>(realPara);
+    std::shared_ptr<TestAsyncAction> action = std::make_shared<TestAsyncAction>(realPara);
     ASSERT_TRUE(action != nullptr);
     AsyncActionDesc desc;
-    desc.action = std::static_pointer_cast<PolicyAsyncAction>(action);
-    bool ret = DelayedSingleton<AudioPolicyAsyncActionHandler>::GetInstance()->PostAsyncAction(desc);
+    desc.action = std::static_pointer_cast<AsyncActionHandler::AsyncAction>(action);
+    bool ret = g_asyncHandler->PostAsyncAction(desc);
     EXPECT_TRUE(ret);
     usleep(WAIT_FOR_ASYNC_ACTION_TIME_US);
     std::lock_guard<std::mutex> lock(actionMutex);
@@ -76,20 +85,20 @@ HWTEST_F(AudioPolicyAsyncActionHandlerTest, LowPriorityActionTest, TestSize.Leve
 }
 
 /**
- * @tc.name  : Test AudioPolicyAsyncActionHandler API
+ * @tc.name  : Test AsyncActionHandler API
  * @tc.type  : FUNC
  * @tc.number: HighPriorityActionTest
  * @tc.desc  : High priority action test
  */
-HWTEST_F(AudioPolicyAsyncActionHandlerTest, HighPriorityActionTest, TestSize.Level1)
+HWTEST_F(AsyncActionHandlerTest, HighPriorityActionTest, TestSize.Level1)
 {
     int32_t realPara = 2;
-    std::shared_ptr<PolicyAsyncTestAction> action = std::make_shared<PolicyAsyncTestAction>(realPara);
+    std::shared_ptr<TestAsyncAction> action = std::make_shared<TestAsyncAction>(realPara);
     ASSERT_TRUE(action != nullptr);
     AsyncActionDesc desc;
     desc.priority = ActionPriority::HIGH;
-    desc.action = std::static_pointer_cast<PolicyAsyncAction>(action);
-    bool ret = DelayedSingleton<AudioPolicyAsyncActionHandler>::GetInstance()->PostAsyncAction(desc);
+    desc.action = std::static_pointer_cast<AsyncActionHandler::AsyncAction>(action);
+    bool ret = g_asyncHandler->PostAsyncAction(desc);
     EXPECT_TRUE(ret);
     usleep(WAIT_FOR_ASYNC_ACTION_TIME_US);
     std::lock_guard<std::mutex> lock(actionMutex);
@@ -98,20 +107,20 @@ HWTEST_F(AudioPolicyAsyncActionHandlerTest, HighPriorityActionTest, TestSize.Lev
 }
 
 /**
- * @tc.name  : Test AudioPolicyAsyncActionHandler API
+ * @tc.name  : Test AsyncActionHandler API
  * @tc.type  : FUNC
  * @tc.number: ImmediatePriorityActionTest
  * @tc.desc  : Immediate priority action test
  */
-HWTEST_F(AudioPolicyAsyncActionHandlerTest, ImmediatePriorityActionTest, TestSize.Level1)
+HWTEST_F(AsyncActionHandlerTest, ImmediatePriorityActionTest, TestSize.Level1)
 {
     int32_t realPara = 3;
-    std::shared_ptr<PolicyAsyncTestAction> action = std::make_shared<PolicyAsyncTestAction>(realPara);
+    std::shared_ptr<TestAsyncAction> action = std::make_shared<TestAsyncAction>(realPara);
     ASSERT_TRUE(action != nullptr);
     AsyncActionDesc desc;
     desc.priority = ActionPriority::IMMEDIATE;
-    desc.action = std::static_pointer_cast<PolicyAsyncAction>(action);
-    bool ret = DelayedSingleton<AudioPolicyAsyncActionHandler>::GetInstance()->PostAsyncAction(desc);
+    desc.action = std::static_pointer_cast<AsyncActionHandler::AsyncAction>(action);
+    bool ret = g_asyncHandler->PostAsyncAction(desc);
     EXPECT_TRUE(ret);
     usleep(WAIT_FOR_ASYNC_ACTION_TIME_US);
     std::lock_guard<std::mutex> lock(actionMutex);
@@ -120,20 +129,20 @@ HWTEST_F(AudioPolicyAsyncActionHandlerTest, ImmediatePriorityActionTest, TestSiz
 }
 
 /**
- * @tc.name  : Test AudioPolicyAsyncActionHandler API
+ * @tc.name  : Test AsyncActionHandler API
  * @tc.type  : FUNC
  * @tc.number: UnknownPriorityActionTest
  * @tc.desc  : Unknown priority action test
  */
-HWTEST_F(AudioPolicyAsyncActionHandlerTest, UnknownPriorityActionTest, TestSize.Level1)
+HWTEST_F(AsyncActionHandlerTest, UnknownPriorityActionTest, TestSize.Level1)
 {
     int32_t realPara = 3;
-    std::shared_ptr<PolicyAsyncTestAction> action = std::make_shared<PolicyAsyncTestAction>(realPara);
+    std::shared_ptr<TestAsyncAction> action = std::make_shared<TestAsyncAction>(realPara);
     ASSERT_TRUE(action != nullptr);
     AsyncActionDesc desc;
     desc.priority = static_cast<ActionPriority>(3);
-    desc.action = std::static_pointer_cast<PolicyAsyncAction>(action);
-    bool ret = DelayedSingleton<AudioPolicyAsyncActionHandler>::GetInstance()->PostAsyncAction(desc);
+    desc.action = std::static_pointer_cast<AsyncActionHandler::AsyncAction>(action);
+    bool ret = g_asyncHandler->PostAsyncAction(desc);
     EXPECT_FALSE(ret);
     usleep(WAIT_FOR_ASYNC_ACTION_TIME_US);
     std::lock_guard<std::mutex> lock(actionMutex);
@@ -141,41 +150,41 @@ HWTEST_F(AudioPolicyAsyncActionHandlerTest, UnknownPriorityActionTest, TestSize.
 }
 
 /**
- * @tc.name  : Test AudioPolicyAsyncActionHandler API
+ * @tc.name  : Test AsyncActionHandler API
  * @tc.type  : FUNC
  * @tc.number: MultiPriorityActionsTest
  * @tc.desc  : Multi priority action test
  */
-HWTEST_F(AudioPolicyAsyncActionHandlerTest, MultiPriorityActionsTest, TestSize.Level1)
+HWTEST_F(AsyncActionHandlerTest, MultiPriorityActionsTest, TestSize.Level1)
 {
     int32_t realPara1 = 1;
-    std::shared_ptr<PolicyAsyncTestAction> lowPriorityAction = std::make_shared<PolicyAsyncTestAction>(realPara1);
+    std::shared_ptr<TestAsyncAction> lowPriorityAction = std::make_shared<TestAsyncAction>(realPara1);
     ASSERT_TRUE(lowPriorityAction != nullptr);
     AsyncActionDesc lowPriorityDesc;
     lowPriorityDesc.delayTimeMs = 2; // delay 2 ms
-    lowPriorityDesc.action = std::static_pointer_cast<PolicyAsyncAction>(lowPriorityAction);
+    lowPriorityDesc.action = std::static_pointer_cast<AsyncActionHandler::AsyncAction>(lowPriorityAction);
 
     int32_t realPara2 = 2;
-    std::shared_ptr<PolicyAsyncTestAction> highPriorityAction = std::make_shared<PolicyAsyncTestAction>(realPara2);
+    std::shared_ptr<TestAsyncAction> highPriorityAction = std::make_shared<TestAsyncAction>(realPara2);
     ASSERT_TRUE(highPriorityAction != nullptr);
     AsyncActionDesc highPriorityDesc;
     highPriorityDesc.delayTimeMs = 2; // delay 2 ms
     highPriorityDesc.priority = ActionPriority::HIGH;
-    highPriorityDesc.action = std::static_pointer_cast<PolicyAsyncAction>(highPriorityAction);
+    highPriorityDesc.action = std::static_pointer_cast<AsyncActionHandler::AsyncAction>(highPriorityAction);
 
     int32_t realPara3 = 3;
-    std::shared_ptr<PolicyAsyncTestAction> immediatePriorityAction = std::make_shared<PolicyAsyncTestAction>(realPara3);
+    std::shared_ptr<TestAsyncAction> immediatePriorityAction = std::make_shared<TestAsyncAction>(realPara3);
     ASSERT_TRUE(immediatePriorityAction != nullptr);
     AsyncActionDesc immediatePriorityDesc;
     immediatePriorityDesc.delayTimeMs = 2; // delay 2 ms
     immediatePriorityDesc.priority = ActionPriority::IMMEDIATE;
-    immediatePriorityDesc.action = std::static_pointer_cast<PolicyAsyncAction>(immediatePriorityAction);
+    immediatePriorityDesc.action = std::static_pointer_cast<AsyncActionHandler::AsyncAction>(immediatePriorityAction);
 
-    bool ret = DelayedSingleton<AudioPolicyAsyncActionHandler>::GetInstance()->PostAsyncAction(lowPriorityDesc);
+    bool ret = g_asyncHandler->PostAsyncAction(lowPriorityDesc);
     EXPECT_TRUE(ret);
-    ret = DelayedSingleton<AudioPolicyAsyncActionHandler>::GetInstance()->PostAsyncAction(highPriorityDesc);
+    ret = g_asyncHandler->PostAsyncAction(highPriorityDesc);
     EXPECT_TRUE(ret);
-    ret = DelayedSingleton<AudioPolicyAsyncActionHandler>::GetInstance()->PostAsyncAction(immediatePriorityDesc);
+    ret = g_asyncHandler->PostAsyncAction(immediatePriorityDesc);
     EXPECT_TRUE(ret);
     usleep(WAIT_FOR_ASYNC_ACTION_TIME_US);
     std::lock_guard<std::mutex> lock(actionMutex);
@@ -186,36 +195,36 @@ HWTEST_F(AudioPolicyAsyncActionHandlerTest, MultiPriorityActionsTest, TestSize.L
 }
 
 /**
- * @tc.name  : Test AudioPolicyAsyncActionHandler API
+ * @tc.name  : Test AsyncActionHandler API
  * @tc.type  : FUNC
  * @tc.number: MultiActionsOrderTest
  * @tc.desc  : Multi action with same priority should sorted by handle time
  */
-HWTEST_F(AudioPolicyAsyncActionHandlerTest, MultiActionsOrderTest, TestSize.Level1)
+HWTEST_F(AsyncActionHandlerTest, MultiActionsOrderTest, TestSize.Level1)
 {
     int32_t realPara1 = 1;
-    std::shared_ptr<PolicyAsyncTestAction> action1 = std::make_shared<PolicyAsyncTestAction>(realPara1);
+    std::shared_ptr<TestAsyncAction> action1 = std::make_shared<TestAsyncAction>(realPara1);
     ASSERT_TRUE(action1 != nullptr);
     AsyncActionDesc desc1;
-    desc1.action = std::static_pointer_cast<PolicyAsyncAction>(action1);
+    desc1.action = std::static_pointer_cast<AsyncActionHandler::AsyncAction>(action1);
 
     int32_t realPara2 = 2;
-    std::shared_ptr<PolicyAsyncTestAction> action2 = std::make_shared<PolicyAsyncTestAction>(realPara2);
+    std::shared_ptr<TestAsyncAction> action2 = std::make_shared<TestAsyncAction>(realPara2);
     ASSERT_TRUE(action2 != nullptr);
     AsyncActionDesc desc2;
-    desc2.action = std::static_pointer_cast<PolicyAsyncAction>(action2);
+    desc2.action = std::static_pointer_cast<AsyncActionHandler::AsyncAction>(action2);
 
     int32_t realPara3 = 3;
-    std::shared_ptr<PolicyAsyncTestAction> action3 = std::make_shared<PolicyAsyncTestAction>(realPara3);
+    std::shared_ptr<TestAsyncAction> action3 = std::make_shared<TestAsyncAction>(realPara3);
     ASSERT_TRUE(action3 != nullptr);
     AsyncActionDesc desc3;
-    desc3.action = std::static_pointer_cast<PolicyAsyncAction>(action3);
+    desc3.action = std::static_pointer_cast<AsyncActionHandler::AsyncAction>(action3);
 
-    bool ret = DelayedSingleton<AudioPolicyAsyncActionHandler>::GetInstance()->PostAsyncAction(desc1);
+    bool ret = g_asyncHandler->PostAsyncAction(desc1);
     EXPECT_TRUE(ret);
-    ret = DelayedSingleton<AudioPolicyAsyncActionHandler>::GetInstance()->PostAsyncAction(desc2);
+    ret = g_asyncHandler->PostAsyncAction(desc2);
     EXPECT_TRUE(ret);
-    ret = DelayedSingleton<AudioPolicyAsyncActionHandler>::GetInstance()->PostAsyncAction(desc3);
+    ret = g_asyncHandler->PostAsyncAction(desc3);
     EXPECT_TRUE(ret);
     usleep(WAIT_FOR_ASYNC_ACTION_TIME_US);
     std::lock_guard<std::mutex> lock(actionMutex);
@@ -226,38 +235,38 @@ HWTEST_F(AudioPolicyAsyncActionHandlerTest, MultiActionsOrderTest, TestSize.Leve
 }
 
 /**
- * @tc.name  : Test AudioPolicyAsyncActionHandler API
+ * @tc.name  : Test AsyncActionHandler API
  * @tc.type  : FUNC
  * @tc.number: MultiDelayTimeActionsTest
  * @tc.desc  : Multi delayTimeMs action test
  */
-HWTEST_F(AudioPolicyAsyncActionHandlerTest, MultiDelayTimeActionsTest, TestSize.Level1)
+HWTEST_F(AsyncActionHandlerTest, MultiDelayTimeActionsTest, TestSize.Level1)
 {
     int32_t realPara1 = 1;
-    std::shared_ptr<PolicyAsyncTestAction> action1 = std::make_shared<PolicyAsyncTestAction>(realPara1);
+    std::shared_ptr<TestAsyncAction> action1 = std::make_shared<TestAsyncAction>(realPara1);
     ASSERT_TRUE(action1 != nullptr);
     AsyncActionDesc desc1;
     desc1.delayTimeMs = 5; // delay 5 ms
-    desc1.action = std::static_pointer_cast<PolicyAsyncAction>(action1);
+    desc1.action = std::static_pointer_cast<AsyncActionHandler::AsyncAction>(action1);
 
     int32_t realPara2 = 2;
-    std::shared_ptr<PolicyAsyncTestAction> action2 = std::make_shared<PolicyAsyncTestAction>(realPara2);
+    std::shared_ptr<TestAsyncAction> action2 = std::make_shared<TestAsyncAction>(realPara2);
     ASSERT_TRUE(action2 != nullptr);
     AsyncActionDesc desc2;
     desc2.delayTimeMs = 3; // delay 3 ms
-    desc2.action = std::static_pointer_cast<PolicyAsyncAction>(action2);
+    desc2.action = std::static_pointer_cast<AsyncActionHandler::AsyncAction>(action2);
 
     int32_t realPara3 = 3;
-    std::shared_ptr<PolicyAsyncTestAction> action3 = std::make_shared<PolicyAsyncTestAction>(realPara3);
+    std::shared_ptr<TestAsyncAction> action3 = std::make_shared<TestAsyncAction>(realPara3);
     ASSERT_TRUE(action3 != nullptr);
     AsyncActionDesc desc3;
-    desc3.action = std::static_pointer_cast<PolicyAsyncAction>(action3);
+    desc3.action = std::static_pointer_cast<AsyncActionHandler::AsyncAction>(action3);
 
-    bool ret = DelayedSingleton<AudioPolicyAsyncActionHandler>::GetInstance()->PostAsyncAction(desc1);
+    bool ret = g_asyncHandler->PostAsyncAction(desc1);
     EXPECT_TRUE(ret);
-    ret = DelayedSingleton<AudioPolicyAsyncActionHandler>::GetInstance()->PostAsyncAction(desc2);
+    ret = g_asyncHandler->PostAsyncAction(desc2);
     EXPECT_TRUE(ret);
-    ret = DelayedSingleton<AudioPolicyAsyncActionHandler>::GetInstance()->PostAsyncAction(desc3);
+    ret = g_asyncHandler->PostAsyncAction(desc3);
     EXPECT_TRUE(ret);
     usleep(WAIT_FOR_ASYNC_ACTION_TIME_US);
     std::lock_guard<std::mutex> lock(actionMutex);
