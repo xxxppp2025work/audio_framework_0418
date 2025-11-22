@@ -251,7 +251,7 @@ void AudioIOHandleMap::MuteSinkPort(const std::string &portName, int32_t duratio
     CHECK_AND_RETURN_LOG(action != nullptr, "action is nullptr");
     AsyncActionDesc desc;
     desc.action = std::static_pointer_cast<PolicyAsyncAction>(action);
-    DelayedSingleton<AudioPolicyAsyncActionHandler>::GetInstance()->PostAsyncAction(desc);
+    DelayedSingleton<AsyncActionHandler>::GetInstance()->PostAsyncAction(desc);
 
     if (isSleepEnabled) {
         usleep(WAIT_SET_MUTE_LATENCY_TIME_US); // sleep fix data cache pop.
@@ -299,7 +299,7 @@ void AudioIOHandleMap::UnmutePortAfterMuteDuration(int32_t muteDuration, const s
     AsyncActionDesc desc;
     desc.delayTimeMs = muteDuration / US_PER_MS;
     desc.action = std::static_pointer_cast<PolicyAsyncAction>(action);
-    DelayedSingleton<AudioPolicyAsyncActionHandler>::GetInstance()->PostAsyncAction(desc);
+    DelayedSingleton<AsyncActionHandler>::GetInstance()->PostAsyncAction(desc);
 }
 
 void AudioIOHandleMap::DoUnmutePort(int32_t muteDuration, const std::string &portName)

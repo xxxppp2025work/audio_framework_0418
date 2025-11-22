@@ -932,7 +932,7 @@ int32_t AudioVolumeManager::CheckActiveMusicTime(const std::string &reason)
             AsyncActionDesc desc;
             desc.action = std::static_pointer_cast<PolicyAsyncAction>(action);
             desc.delayTimeMs = MUSIC_ACTIVE_PERIOD_MS;
-            DelayedSingleton<AudioPolicyAsyncActionHandler>::GetInstance()->PostAsyncAction(desc);
+            DelayedSingleton<AsyncActionHandler>::GetInstance()->PostAsyncAction(desc);
         }
         bool activeMusic = audioSceneManager_.IsStreamActive(STREAM_MUSIC);
         int32_t curDeviceVolume = GetSystemVolumeLevel(STREAM_MUSIC);
