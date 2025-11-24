@@ -93,7 +93,7 @@ static OH_AudioSuite_Result ConvertError(int32_t err)
         return AUDIOSUITE_ERROR_MEMORY_ALLOC_FAILED;
     } else if (err == (int32_t)AUDIOSUITE_ERROR_REQUIRED_PARAMETERS_MISSING) {
         return AUDIOSUITE_ERROR_REQUIRED_PARAMETERS_MISSING;
-    } else if (err == (int32_t)AUDIOSUITE_ERROR_TIMEOUT) {
+    } else if (err == OHOS::AudioStandard::ERR_AUDIO_SUITE_TIMEOUT) {
         return AUDIOSUITE_ERROR_TIMEOUT;
     }
     return AUDIOSUITE_ERROR_SYSTEM;
