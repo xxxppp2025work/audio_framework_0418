@@ -911,7 +911,7 @@ void AudioVolumeManager::SetRestoreVolumeLevel(DeviceType deviceType, int32_t cu
 void AudioVolumeManager::OnCheckActiveMusicTime(const std::string &reason)
 {
     std::shared_ptr<CheckActiveMusicTimeAction> action =
-            std::make_shared<CheckActiveMusicTimeAction>(reason);
+        std::make_shared<CheckActiveMusicTimeAction>(reason);
     CHECK_AND_RETURN_RET_LOG(action != nullptr, "action is nullptr");
     AsyncActionDesc desc;
     desc.action = std::static_pointer_cast<PolicyAsyncAction>(action);
