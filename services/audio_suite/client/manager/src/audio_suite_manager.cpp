@@ -1083,7 +1083,7 @@ void AudioSuiteManager::OnConnectNodes(int32_t result)
 void AudioSuiteManager::OnDisConnectNodes(int32_t result)
 {
     if (result != SUCCESS &&
-        result != ERR_AUDIO_SUITE_UNSUPPORT_CONNECT) {
+        result != ERR_NOT_SUPPORTED) {
         std::ostringstream errorDescription;
         errorDescription << "engine DisConnectNodes failed, ret = " << result;
         WriteSuiteEngineExceptionEvent(NODE_SCENE, DISCONNECT_NODE_ERROR, errorDescription.str());
