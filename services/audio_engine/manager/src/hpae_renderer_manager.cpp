@@ -286,7 +286,6 @@ void HpaeRendererManager::RefreshProcessClusterByDeviceInner(const std::shared_p
             sceneClusterMap_[HPAE_SCENE_EFFECT_NONE]->AudioRendererRelease(nodeInfo, sinkInfo_);
             CreateProcessCluster(nodeInfo);
             AUDIO_INFO_LOG("sessionId: %{public}u no need to refresh", nodeInfo.sessionId);
-        }
         } else {
             AUDIO_INFO_LOG("sessionId: %{public}u refresh to %{public}d", nodeInfo.sessionId, processClusterDecision);
             TriggerStreamState(nodeInfo.sessionId, node);
