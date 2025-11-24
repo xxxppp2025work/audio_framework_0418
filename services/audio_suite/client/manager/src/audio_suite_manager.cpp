@@ -763,10 +763,7 @@ int32_t AudioSuiteManager::GetEnvironmentType(uint32_t nodeId, EnvironmentType &
         return isFinishGetOptions_;
     });
     CHECK_AND_RETURN_RET_LOG(stopWaiting, AUDIOSUITE_ERROR_TIMEOUT, "GetEnvironmentType timeout");
-    if (getOptionsResult_ != SUCCESS) {
-        AUDIO_ERR_LOG("GetEnvironmentType Error!");
-        return ERROR;
-    }
+    CHECK_AND_RETURN_RET_LOG(getOptionsResult_ == SUCCESS, ERROR, "GetEnvironmentType Error!");
     int32_t parseValue = StringToInt32(value);
     if (parseValue < static_cast<int32_t>(EnvironmentType::AUDIO_SUITE_ENVIRONMENT_TYPE_CLOSE)
         || parseValue > static_cast<int32_t>(EnvironmentType::AUDIO_SUITE_ENVIRONMENT_TYPE_GRAMOPHONE)) {
@@ -794,10 +791,7 @@ int32_t AudioSuiteManager::GetSoundFiledType(uint32_t nodeId, SoundFieldType &so
         return isFinishGetOptions_;
     });
     CHECK_AND_RETURN_RET_LOG(stopWaiting, AUDIOSUITE_ERROR_TIMEOUT, "GetSoundFiledType timeout");
-    if (getOptionsResult_ != SUCCESS) {
-        AUDIO_ERR_LOG("GetSoundFiledType Error!");
-        return ERROR;
-    }
+    CHECK_AND_RETURN_RET_LOG(getOptionsResult_ == SUCCESS, ERROR, "GetSoundFiledType Error!");
     int32_t parseValue = StringToInt32(value);
     if (parseValue < static_cast<int32_t>(SoundFieldType::AUDIO_SUITE_SOUND_FIELD_CLOSE)
         || parseValue > static_cast<int32_t>(SoundFieldType::AUDIO_SUITE_SOUND_FIELD_WIDE)) {
@@ -827,10 +821,7 @@ int32_t AudioSuiteManager::GetEqualizerFrequencyBandGains(uint32_t nodeId,
         return isFinishGetOptions_;
     });
     CHECK_AND_RETURN_RET_LOG(stopWaiting, AUDIOSUITE_ERROR_TIMEOUT, "GetEqualizerFrequencyBandGains timeout");
-    if (getOptionsResult_ != SUCCESS) {
-        AUDIO_ERR_LOG("GetEqualizerFrequencyBandGains Error!");
-        return ERROR;
-    }
+    CHECK_AND_RETURN_RET_LOG(getOptionsResult_ == SUCCESS, ERROR, "GetEqualizerFrequencyBandGains Error!");
     int32_t parseValue[EQUALIZER_BAND_NUM] = {0};
     ParseValue(value, parseValue);
     for (size_t idx = 0; idx < sizeof(parseValue) / sizeof(parseValue[0]); idx++) {
@@ -859,10 +850,7 @@ int32_t AudioSuiteManager::GetVoiceBeautifierType(uint32_t nodeId,
         return isFinishGetOptions_;
     });
     CHECK_AND_RETURN_RET_LOG(stopWaiting, AUDIOSUITE_ERROR_TIMEOUT, "GetVoiceBeautifierType timeout");
-    if (getOptionsResult_ != SUCCESS) {
-        AUDIO_ERR_LOG("GetVoiceBeautifierType Error!");
-        return ERROR;
-    }
+    CHECK_AND_RETURN_RET_LOG(getOptionsResult_ == SUCCESS, ERROR, "GetVoiceBeautifierType Error!");
     int32_t parseValue = StringToInt32(value);
     if (parseValue < static_cast<int32_t>(VoiceBeautifierType::AUDIO_SUITE_VOICE_BEAUTIFIER_TYPE_CLEAR)
         || parseValue > static_cast<int32_t>(VoiceBeautifierType::AUDIO_SUITE_VOICE_BEAUTIFIER_TYPE_STUDIO)) {
