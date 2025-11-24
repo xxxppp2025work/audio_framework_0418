@@ -145,6 +145,8 @@ public:
     virtual void SetRebuildFlag() = 0;
 
     virtual bool IsRestoreNeeded() = 0;
+
+    virtual bool GetKeepRunning() = 0;
 };
 } // namespace AudioStandard
 } // namespace OHOS
