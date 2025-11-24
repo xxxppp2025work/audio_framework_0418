@@ -136,6 +136,7 @@ public:
 
     int32_t SetTarget(int32_t target, int32_t &ret) override;
     int32_t SetRebuildFlag() override;
+    int32_t GetKeepRunning(bool &keepRunning) override;
     // for inner-capturer
     std::shared_ptr<RendererInServer> GetRenderer();
     std::shared_ptr<CapturerInServer> GetCapturer();

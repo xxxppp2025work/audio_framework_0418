@@ -1276,6 +1276,7 @@ bool FastAudioStream::IsDataCallbackSet() const
 
 int32_t FastAudioStream::GetKeepRunning(bool &keepRunning) const
 {
+    int32_t ret = processClient_->GetKeepRunning();
     keepRunning = rendererInfo_.keepRunning;
     return SUCCESS;
 }

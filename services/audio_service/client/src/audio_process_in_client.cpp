@@ -156,6 +156,8 @@ public:
 
     void SetRebuildFlag() override;
 
+    bool GetKeepRunning() override;
+
     bool IsRestoreNeeded() override;
 
     static const sptr<IStandardAudioService> GetAudioServerProxy();
@@ -1754,6 +1756,14 @@ void AudioProcessInClientInner::SetRebuildFlag()
 {
     CHECK_AND_RETURN_LOG(processProxy_ != nullptr, "SetRebuildFlag processProxy_ is nullptr");
     processProxy_->SetRebuildFlag();
+}
+
+bool udioProcessInClientInner::GetKeepRunning()
+{
+    CHECK_AND_RETURN_RET_LOG(processProxy_ != nullptr, false, "GetKeepRunning processProxy_ is nullptr");
+    bool keepRunning = false;
+    processProxy_->GetServerKeepRunning(&keepRunning);
+    return keepRunning;
 }
 
 void AudioProcessInClientInner::SetAudioHapticsSyncId(const int32_t &audioHapticsSyncId)
