@@ -118,6 +118,11 @@ void HpaeRemoteSinkOutputNode::DoProcess()
         if (outputData == nullptr || (!outputData->IsValid() && !needEmptyChunk_)) {
             continue;
         }
+        // navigation not send empty
+        if (type == STREAM_NAVIGATION && !outputData->IsValid()) {
+            AUDIO_WARNING_LOG("navigation not send empty chunk");
+            continue;
+        }
         SplitStreamType splitStreamType = outputData->GetSplitStreamType();
         AudioStreamType type = outputData->GetAudioStreamType();
         StreamUsage usage = outputData->IsValid() ? outputData->GetAudioStreamUsage() : STREAM_USAGE_UNKNOWN;
