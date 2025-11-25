@@ -145,7 +145,7 @@ public:
     int32_t GetMinVolumeDegree(AudioVolumeType volumeType, DeviceType deviceType) const;
     void OnCheckActiveMusicTime(const std::string &reason);
     int32_t CheckActiveMusicTime(const std::string &reason = "Default");
-
+    void RefreshActiveDeviceVolume();        
 private:
     AudioVolumeManager() : audioPolicyManager_(AudioPolicyManagerFactory::GetAudioPolicyManager()),
         audioA2dpDevice_(AudioA2dpDevice::GetInstance()),
