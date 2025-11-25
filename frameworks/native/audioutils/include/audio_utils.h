@@ -427,7 +427,6 @@ private:
     std::unique_ptr<int16_t[]> signalData_ = nullptr;
 };
 
-
 class LatencyMonitor {
 public:
     static LatencyMonitor& GetInstance();
