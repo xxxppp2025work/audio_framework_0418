@@ -1,4 +1,3 @@
-LOG
 /*
  * Copyright (c) 2024 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -71,6 +70,31 @@ int32_t AudioSuiteCapabilities::LoadEnvCapability(NodeCapability &nc)
         ERROR, "LoadEnvCapability failed.");
     nc.supportedOnThisDevice = specs.currentDeviceSupport;
     nc.isSupportRealtime = specs.realTimeSupport;
+    return SUCCESS;
+}
+
+int32_t LoadSrCapability(NodeCapability &nc)
+{
+    AUDIO_INFO_LOG("loadSrCapability start.");
+    std::string algoSoPath = nc.soPath + nc.soName;
+    void *libHandle = dlopen(algoSoPath.c_str(), RTLD_LAZY | RTLD_GLOBAL);
+    CHECK_AND_RETURN_RET_LOG(libHandle != nullptr,
+        ERROR, "dlopen algo: %{private}s so fail, error: %{public}s",
+        algoSoPath.c_str(), dlerror());
+ 
+    using FunSpaceRenderGetSpeces = SpaceRenderSpeces (*)();
+    FunSpaceRenderGetSpeces getSpecsFunc =
+        reinterpret_cast<FunSpaceRenderGetSpeces>(dlsym(libHandle, "SpaceRenderGetSpeces"));
+    
+    CHECK_AND_RETURN_RET_LOG(getSpecsFunc != nullptr,
+        ERROR, "dlsym algo: %{private}s so fail, function name: %{public}s",
+        algoSoPath.c_str(), "SpaceRenderGetSpeces");
+    SpaceRenderSpeces specs = getSpecsFunc();
+    nc.supportedOnThisDevice = specs.currentDeviceSupport;
+    nc.isSupportRealtime = specs.realTimeSupport;
+    dlclose(libHandle);
+    libHandle = nullptr;
+    AUDIO_INFO_LOG("loadCapability end.");
     return SUCCESS;
 }
 
