@@ -31,6 +31,7 @@ namespace AudioSuite {
 namespace {
 constexpr int32_t DEFAULT_FRAME_LEN = 640;
 constexpr int32_t NUMBER_OF_PARAMETER = 2;
+constexpr int32_t NUMBER_OF_CHANNEL = 2;
 }
 
 AudioSuitePureVoiceChangeAlgoInterfaceImpl::AudioSuitePureVoiceChangeAlgoInterfaceImpl(NodeCapability &nc)
@@ -119,10 +120,8 @@ int32_t AudioSuitePureVoiceChangeAlgoInterfaceImpl::Init()
 
     int32_t ret = ApplyAndWaitReady();
     CHECK_AND_RETURN_RET(ret == SUCCESS, ret);
-
     AudioVoiceMphMemSize* memSize = new AudioVoiceMphMemSize();
     ret = vmAlgoApi_.getSize(memSize);
-
     if (ret != AUDIO_VOICEMPH_EOK) {
         AUDIO_ERR_LOG("AudioVoiceMphGetsize fail");
         delete memSize;
@@ -228,7 +227,7 @@ int32_t AudioSuitePureVoiceChangeAlgoInterfaceImpl::Apply(
     int16_t *outPcm = reinterpret_cast<int16_t *>(audioOutputs[0]);
 
     int32_t src_index = 0;
-    for (int32_t i = 0; i < DEFAULT_FRAME_LEN; i++, src_index += 2) {
+    for (int32_t i = 0; i < DEFAULT_FRAME_LEN; i++, src_index += NUMBER_OF_CHANNEL) {
         inBuf_[i] = (static_cast<float>(inPcm[src_index]) + static_cast<float>(inPcm[src_index + 1])) * 0.5f / 32768.0f;
     }
 

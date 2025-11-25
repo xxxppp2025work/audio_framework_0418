@@ -139,9 +139,9 @@ int32_t AudioSuiteVoiceMorphingAlgoInterfaceImpl::SetParameter(
     using typeIterator = std::unordered_map<std::string, AudioVoiceMorphingType>::const_iterator;
     typeIterator beautyType = voiceBeautifierTypeMap.end();
     typeIterator generalType = generalVoiceChangeTypeMap.end();
-    if(paramType_ == voiceMorphingMode) {
+    if (paramType_ == voiceMorphingMode) {
         beautyType = voiceBeautifierTypeMap.find(paramValue);
-    } else if(paramType_ == generalVoiceChangeMode) {
+    } else if (paramType_ == generalVoiceChangeMode) {
         generalType = generalVoiceChangeTypeMap.find(paramValue);
     }
  

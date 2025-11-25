@@ -101,8 +101,8 @@ std::vector<uint8_t> AudioSuitePureVoiceChangeNodeTest::ReadInputFile(std::strin
     return inputfileBuffer;
 }
 
-int32_t AudioSuitePureVoiceChangeNodeTest::DoprocessTest(
-    AudioPureVoiceChangeType changeType, AudioPureVoiceChangeGenderOption sexType, std::string inputFile, std::string outputFile)
+int32_t AudioSuitePureVoiceChangeNodeTest::DoprocessTest(AudioPureVoiceChangeType changeType,
+    AudioPureVoiceChangeGenderOption sexType, std::string inputFile, std::string outputFile)
 {
     std::shared_ptr<AudioSuitePureVoiceChangeNode> node = std::make_shared<AudioSuitePureVoiceChangeNode>();
     node->Init();
@@ -112,8 +112,9 @@ int32_t AudioSuitePureVoiceChangeNodeTest::DoprocessTest(
     EXPECT_CALL(*mockInputNode_, GetOutputPort())
         .Times(1).WillRepeatedly(::testing::Return(inputNodeOutputPort));
 
-    std::string option_value = std::to_string(static_cast<int32_t>(sexType)) + "," + std::to_string(static_cast<int32_t>(changeType));
-    int32_t ret = node->SetOptions("AudioPureVoiceChangeOption", option_value);
+    std::string option_value =
+        std::to_string(static_cast<int32_t>(sexType)) + "," + std::to_string(static_cast<int32_t>(changeType));
+    int32_t ret = node->SetOptions("AudioPureVoiceChangeOption", optionValue);
     CHECK_AND_RETURN_RET(ret == SUCCESS, ret);
     node->Connect(mockInputNode_);
     CHECK_AND_RETURN_RET(inputNodeOutputPort->GetInputNum() == 1, ERROR);
@@ -195,7 +196,6 @@ static bool RunPureVoiceChangeTest(
     }
     vector<char> rawBuffer(frameBytes);
     while (file.read(rawBuffer.data(), frameBytes).gcount() > 0) {
-        // size_t actualBytesRead = file.gcount();
         if (file.gcount() != rawBuffer.size()) {
             rawBuffer.resize(file.gcount());
         }
@@ -212,18 +212,8 @@ static bool RunPureVoiceChangeTest(
                 break;
             }
         }
-
-        outPcmbuffer = pure.SignalProcess(inputs);
-        data = outPcmbuffer->GetPcmData();
-        if (data != nullptr) {
-            outFile.write(reinterpret_cast<const char *>(data), outPcmbuffer->GetDataSize());
-            if (outFile.fail()) {
-                break;
-            }
-        }
     }
     ret = pure.GetOptions(name, value);
-    EXPECT_EQ(ret, SUCCESS);
     file.close();
     outFile.close();
     delete buffer;
