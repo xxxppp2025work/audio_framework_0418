@@ -35,6 +35,7 @@
 #include "audio_suite_voice_beautifier_node.h"
 #include "audio_suite_general_voice_change_node.h"
 #include "audio_suite_pure_voice_change_node.h"
+#include "audio_suite_tempo_pitch_node.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -339,6 +340,9 @@ std::shared_ptr<AudioNode> AudioSuitePipeline::CreateNodeForType(AudioNodeBuilde
     } else if (builder.nodeType == NODE_TYPE_AUDIO_SEPARATION) {
         AUDIO_INFO_LOG("Create AudioSuiteAissNode");
         node = std::make_shared<AudioSuiteAissNode>();
+    } else if (builder.nodeType == NODE_TYPE_TEMPO_PITCH) {
+        AUDIO_INFO_LOG("Create AudioSuiteTempoPitchNode");
+        node = std::make_shared<AudioSuiteTempoPitchNode>();
     } else {
         AUDIO_ERR_LOG("Create node failed, current type = %{public}d not support.",
             static_cast<int32_t>(builder.nodeType));

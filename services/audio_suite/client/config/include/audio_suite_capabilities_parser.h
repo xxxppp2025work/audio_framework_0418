@@ -46,6 +46,7 @@ static const std::map<std::string, AudioNodeType>
         {"ENVIRONMENT_EFFECT", NODE_TYPE_ENVIRONMENT_EFFECT},
         {"PURE_CHANGE", NODE_TYPE_PURE_VOICE_CHANGE},
         {"GENERAL_CHANGE", NODE_TYPE_GENERAL_VOICE_CHANGE}};
+        {"TEMPO_PITCH", NODE_TYPE_TEMPO_PITCH}};
 
 class AudioSuiteCapabilitiesParser {
 public:
