@@ -840,7 +840,7 @@ bool PermissionUtil::NotifyPrivacyStop(uint32_t targetTokenId, uint32_t sessionI
 static std::mutex g_sourceMutex;
 static std::unordered_map<int32_t, std::pair<uint32_t, std::string>> g_solePipeSourceMap = {};
 
-void SolePipe::SetSolePipeSourceInfo(int32_t sourceType, uint32_t routeFlag, const std::string& pipeName)
+void SolePipe::SetSolePipeSourceInfo(int32_t sourceType, uint32_t routeFlag, const std::string &pipeName)
 {
     std::lock_guard<std::mutex> lock(g_sourceMutex);
     AUDIO_INFO_LOG("source:%{public}d flag:%{public}u pipe:%{public}s", sourceType, routeFlag, pipeName.c_str());
@@ -852,7 +852,7 @@ bool SolePipe::IsSolePipeSource(int32_t sourceType)
     return g_solePipeSourceMap.find(sourceType) != g_solePipeSourceMap.end();
 }
 
-bool SolePipe::GetSolePipeBySourceType(int32_t sourceType, uint32_t routeFlag, const std::string& pipeName)
+bool SolePipe::GetSolePipeBySourceType(int32_t sourceType, uint32_t &routeFlag, std::string &pipeName)
 {
     auto it = g_solePipeSourceMap.find(sourceType);
     CHECK_AND_RETURN_RET_LOG(it != g_solePipeSourceMap.end(), false, "can not find sourceType:%{public}d", sourceType);

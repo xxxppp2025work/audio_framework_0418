@@ -183,9 +183,9 @@ private:
 
 class SolePipe {
 public:
-    static void SetSolePipeSourceInfo(init32_t sourceType, uint32_t routeFlag, const std::string& pipeName);
+    static void SetSolePipeSourceInfo(int32_t sourceType, uint32_t routeFlag, const std::string &pipeName);
     static bool IsSolePipeSource(int32_t sourceType);
-    static bool GetSolePipeBySourceType(init32_t sourceType, uint32_t routeFlag, std::string& pipeName);
+    static bool GetSolePipeBySourceType(int32_t sourceType, uint32_t &routeFlag, std::string &pipeName);
 }
 
 void AdjustStereoToMonoForPCM8Bit(int8_t *data, uint64_t len);
