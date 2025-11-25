@@ -145,7 +145,9 @@ std::vector<AudioSuitePcmBuffer*>& AudioSuitePureVoiceChangeNode::ReadDoubleProc
     CHECK_AND_RETURN_RET_LOG(ret == EOK, tmpDataPointers_, "memcpy failed, ret is %{public}d.", ret);
     if (GetAudioNodeDataFinishedFlag()) {
         ret = memset_s(tmpData_[0].GetPcmData() + preOutputsFirst[0]->GetDataSize(), // Copy the second frame 20ms data
-                       tmpData_[0].GetDataSize() - preOutputsFirst[0]->GetDataSize(), 0, preOutputsFirst[0]->GetDataSize());
+                       tmpData_[0].GetDataSize() - preOutputsFirst[0]->GetDataSize(),
+                       0,
+                       preOutputsFirst[0]->GetDataSize());
         CHECK_AND_RETURN_RET_LOG(ret == EOK, tmpDataPointers_, "memset failed, ret is %{public}d.", ret);
     } else {
         std::vector<AudioSuitePcmBuffer*>& preOutputsSecond = ReadProcessNodePreOutputData();  // Need second data
