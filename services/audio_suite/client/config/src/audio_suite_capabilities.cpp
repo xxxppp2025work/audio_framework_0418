@@ -121,6 +121,28 @@ int32_t AudioSuiteCapabilities::LoadAissCapability(NodeCapability &nc)
     return SUCCESS;
 }
 
+int32_t AudioSuiteCapabilities::LoadGeneralCapability(NodeCapability &nc)
+{
+    AudioVoiceMorhpingSpec specs;
+    CHECK_AND_RETURN_RET_LOG(
+        LoadCapability("AudioVoiceMorphingGetSpec", nc.soPath + nc.soName, specs) == SUCCESS,
+        ERROR, "LoadGeneralCapability failed.");
+    nc.supportedOnThisDevice = specs.currentDeviceSupport;
+    nc.isSupportRealtime = specs.realTimeSupport;
+    return SUCCESS;
+}
+ 
+int32_t AudioSuiteCapabilities::LoadPureCapability(NodeCapability &nc)
+{
+    AudioVoiceMphTradSpec specs;
+    CHECK_AND_RETURN_RET_LOG(
+        LoadCapability("AudioVoiceMphTradGetSpec", nc.soPath + nc.soName, specs) == SUCCESS,
+        ERROR, "LoadPureCapability failed.");
+    nc.supportedOnThisDevice = specs.currentDeviceSupport;
+    nc.isSupportRealtime = specs.realTimeSupport;
+    return SUCCESS;
+}
+
 int32_t AudioSuiteCapabilities::IsNodeTypeSupported(AudioNodeType nodeType, bool* isSupported)
 {
     CHECK_AND_RETURN_RET_LOG(isSupported != nullptr,
@@ -181,6 +203,12 @@ int32_t AudioSuiteCapabilities::GetNodeCapability(AudioNodeType nodeType, NodeCa
                 break;
             case NODE_TYPE_NOISE_REDUCTION:
                 CHECK_AND_RETURN_RET_LOG(LoadAinrCapability(nc) == SUCCESS, ERROR, "LoadAinrCapability failed.");
+                break;
+            case NODE_TYPE_GENERAL_VOICE_CHANGE:
+                CHECK_AND_RETURN_RET_LOG(LoadGeneralCapability(nc) == SUCCESS, ERROR, "LoadGeneralCapability failed.");
+                break;
+            case NODE_TYPE_PURE_VOICE_CHANGE:
+                CHECK_AND_RETURN_RET_LOG(LoadPureCapability(nc) == SUCCESS, ERROR, "LoadPureCapability failed.");
                 break;
             default:
                 AUDIO_ERR_LOG("no such nodeType: %{public}d configured.", nodeType);
