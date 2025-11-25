@@ -1,4 +1,3 @@
-LOG
 /*
  * Copyright (c) 2024 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -25,6 +24,7 @@ LOG
 #include "audio_voicemorphing_api.h"
 #include "audio_suite_tempo_pitch_api.h"
 #include "audio_effect.h"
+#include "audio_hms_space_render_api.h"
 
 namespace OHOS {
 namespace AudioStandard {
