@@ -39,6 +39,16 @@
 #include "volume_tools.h"
 
 using namespace OHOS::AudioStandard::HPAE;
+
+#define AUDIO_LIMIT_LOG(fmt, ...)                 \
+    do {                                          \
+        if (CheckLogTimeStamp(__FUNCTION__)) {    \
+            AUDIO_INFO_LOG(fmt, ##__VA_ARGS__);   \
+        } else {                                  \
+            AUDIO_DEBUG_LOG(fmt, ##__VA_ARGS__);  \
+        }                                         \
+    } while (0)
+
 namespace OHOS {
 namespace AudioStandard {
 
@@ -301,6 +311,15 @@ uint32_t HpaeRendererStreamImpl::GetSinkLatency()
     return sinkLatency;
 }
 
+bool HpaeRendererStreamImpl::CheckLogTimeStamp(const std::string &funcName)
+{
+    std::lock_guard<std::mutex> lock(lastLogTimeStampMapMutex_);
+    int64_t curTime = ClockTime::GetCurNano();
+    CHECK_AND_RETURN_RET(lastLogTimeStampMap_[funcName] + PRINT_TIMESTAMP_INTERVAL_NS < ClockTime::GetCurNano(), false);
+    lastLogTimeStampMap_[funcName] = curTime;
+    return true;
+}
+
 int32_t HpaeRendererStreamImpl::GetRemoteOffloadSpeedPosition(uint64_t &framePosition, uint64_t &timestamp,
     uint64_t &latency)
 {
@@ -326,7 +345,8 @@ int32_t HpaeRendererStreamImpl::GetRemoteOffloadSpeedPosition(uint64_t &framePos
     uint64_t frames = framesUS * processConfig_.streamInfo.samplingRate / AUDIO_US_PER_S;
     framePosition = lastHdiFramePosition_ + frames;
     timestamp = static_cast<uint64_t>(ClockTime::GetCurNano());
-    AUDIO_DEBUG_LOG("frame: %{public}" PRIu64, framePosition);
+    AUDIO_LIMIT_LOG("framesUS: %{public}" PRIu64 ", frames: %{public}" PRIu64 ", framePosition: %{public}" PRIu64
+        "curLatencyUS: %{public}u, latency: %{public}" PRIu64, framesUS, frames, framePosition, curLatencyUS, latency);
     // latencyMutex_ end
     return SUCCESS;
 }
@@ -365,7 +385,7 @@ int32_t HpaeRendererStreamImpl::GetCurrentPosition(uint64_t &framePosition, uint
     framePosition = framePosition_;
     uint64_t mutePaddingFrames = mutePaddingFrames_.load();
     framePosition = (framePosition > mutePaddingFrames) ? (framePosition - mutePaddingFrames) : 0;
-    AUDIO_DEBUG_LOG("Latency info: framePosition: %{public}" PRIu64 ", latency %{public}" PRIu64,
+    AUDIO_LIMIT_LOG("Latency info: framePosition: %{public}" PRIu64 ", latency %{public}" PRIu64,
         framePosition, latency);
     // latencyMutex_ end
     return SUCCESS;
@@ -379,7 +399,7 @@ int32_t HpaeRendererStreamImpl::GetLatency(uint64_t &latency)
     std::shared_lock<std::shared_mutex> lock(latencyMutex_);
     // latencyMutex_ begin
     latency += latency_;
-    AUDIO_DEBUG_LOG("pipe latency: %{public}" PRIu64, latency_);
+    AUDIO_LIMIT_LOG("pipe latency: %{public}" PRIu64, latency_);
     // latencyMutex_ begin
     return SUCCESS;
 }
@@ -493,6 +513,8 @@ void HpaeRendererStreamImpl::OnDeviceClassChange(const AudioCallBackStreamInfo &
             // from time (us) to sample
             callBackStreamInfo.hdiFramePosition * processConfig_.streamInfo.samplingRate / AUDIO_US_PER_S;
     }
+    AUDIO_LIMIT_LOG("lastFramePosition: %{public}" PRIu64 ", lastHdiFramePosition: %{public}" PRIu64,
+        lastFramePosition_, lastHdiFramePosition_);
 }
 
 int32_t HpaeRendererStreamImpl::OnStreamData(AudioCallBackStreamInfo &callBackStreamInfo)

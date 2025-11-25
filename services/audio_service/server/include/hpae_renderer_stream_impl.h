@@ -93,6 +93,7 @@ private:
     void GetLatencyInner(uint64_t &timestamp, uint64_t &latencyUs, int32_t base);
     void OnDeviceClassChange(const AudioCallBackStreamInfo &callBackStreamInfo);
     int32_t GetRemoteOffloadSpeedPosition(uint64_t &framePosition, uint64_t &timestamp, uint64_t &latency);
+    bool CheckLogTimeStamp(const std::string &funcName);
 
     uint32_t streamIndex_ = static_cast<uint32_t>(-1); // invalid index
     AudioProcessConfig processConfig_;
@@ -127,6 +128,8 @@ private:
     uint64_t latency_ = 0;
     uint64_t framesWritten_ = 0;
     std::atomic<uint64_t> lastPrintTimestamp_ = 0;
+    std::mutex lastLogTimeStampMapMutex_;
+    std::unordered_map<std::string, int64_t> lastLogTimeStampMap_;
 
     std::string deviceClass_;
     std::string deviceNetId_;

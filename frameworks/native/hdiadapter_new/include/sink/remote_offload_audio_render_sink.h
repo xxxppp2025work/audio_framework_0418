@@ -147,6 +147,7 @@ private:
     int32_t EstimateRenderPosition();
     int32_t FlushInner(void);
     void CheckFlushThread();
+    bool CheckLogTimeStamp(const std::string &funcName);
 
 private:
     static constexpr uint32_t AUDIO_CHANNELCOUNT = 2;
@@ -157,6 +158,7 @@ private:
     static constexpr uint16_t GET_MAX_AMPLITUDE_FRAMES_THRESHOLD = 10;
     static constexpr int32_t HALF_FACTOR = 2;
     static constexpr size_t OFFLOAD_DFX_SPLIT = 2;
+    static constexpr int64_t LOG_TIME_INTERVAL_NS = 1000000000;
 #ifdef FEATURE_POWER_MANAGER
     static constexpr const char *RUNNING_LOCK_NAME = "AudioRemoteOffloadBackgroundPlay";
     static constexpr int32_t RUNNING_LOCK_TIMEOUTMS_LASTING = -1;
@@ -193,6 +195,8 @@ private:
     // for dfx log
     std::string logUtilsTag_ = "RemoteOffloadSink";
     mutable int64_t volumeDataCount_ = 0;
+    std::mutex lastLogTimeStampMapMutex_;
+    std::unordered_map<std::string, int64_t> lastLogTimeStampMap_;
 #ifdef FEATURE_POWER_MANAGER
     std::shared_ptr<AudioRunningLock> runningLock_;
     bool runningLocked_ = false;
