@@ -808,20 +808,5 @@ HWTEST(AudioUtilsPlusUnitTest, GetStreamUsageByVolumeTypeForFetchDevice, TestSiz
     EXPECT_EQ(usages.size(), 1);
 }
 
-/**
-* @tc.name  : Test 
-* @tc.type  : FUNC
-* @tc.number: GetStreamUsageByVolumeTypeForFetchDevice
-* @tc.desc  : Test GetStreamUsageByVolumeTypeForFetchDevice
-*/
-HWTEST(AudioUtilsPlusUnitTest, GetStreamUsageByVolumeTypeForFetchDevice, TestSize.Level4)
-{
-    std::vector<StreamUsage> usages =
-        VolumeUtils::GetStreamUsageByVolumeTypeForFetchDevice(STREAM_MUSIC);
-    EXPECT_EQ(usages.size(), 1);
-    usages = VolumeUtils::GetStreamUsageByVolumeTypeForFetchDevice(STREAM_ALL);
-    EXPECT_EQ(usages.size(), 1);
-}
-
 } // namespace AudioStandard
 } // namespace OHOS
