@@ -730,12 +730,14 @@ HWTEST(AudioUtilsProUnitTest, SolePipe_001, TestSize.Level1)
     int32_t testSource = 10010;
     uint32_t testFlag = 20020;
     std::string testPipe = "testPipe";
+
     bool ret = SolePipe::IsSolePipeSource(testSource);
     EXPECT_EQ(ret, false);
     ret = SolePipe::GetSolePipeBySourceType(testSource, testFlag, testPipe);
     EXPECT_EQ(ret, false);
+
     testSource = 10086;
-    bool ret = SolePipe::IsSolePipeSource(testSource);
+    ret = SolePipe::IsSolePipeSource(testSource);
     EXPECT_EQ(ret, true);
     ret = SolePipe::GetSolePipeBySourceType(testSource, testFlag, testPipe);
     EXPECT_EQ(ret, true);
