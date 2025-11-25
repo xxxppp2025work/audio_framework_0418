@@ -140,7 +140,7 @@ std::vector<AudioSuitePcmBuffer*>& AudioSuitePureVoiceChangeNode::ReadDoubleProc
     tmpData_[0].Reset();  // Clear the 40ms of data required by the algorithm before storing it.
     std::vector<AudioSuitePcmBuffer*>& preOutputsFirst = ReadProcessNodePreOutputData(); // Need data for the first time
     
-    int32_t ret = memcpy_s(tmpData_[0].GetPcmData(), tmpData_[0].GetDataSize(),   // Copy the first frame 20ms data
+    int32_t ret = memcpy_s(tmpData_[0].GetPcmData(), tmpData_[0].GetDataSize(), // Copy the first frame 20ms data
         preOutputsFirst[0]->GetPcmData(), preOutputsFirst[0]->GetDataSize());
     CHECK_AND_RETURN_RET_LOG(ret == EOK, tmpDataPointers_, "memcpy failed, ret is %{public}d.", ret);
     if (GetAudioNodeDataFinishedFlag()) {
