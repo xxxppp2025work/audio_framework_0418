@@ -1,4 +1,3 @@
-LOG
 /*
  * Copyright (c) 2024 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -45,7 +44,9 @@ static const std::map<std::string, AudioNodeType>
         {"AUDIO_SEPARATION", NODE_TYPE_AUDIO_SEPARATION},
         {"VOICE_BEAUTIFIER", NODE_TYPE_VOICE_BEAUTIFIER},
         {"ENVIRONMENT_EFFECT", NODE_TYPE_ENVIRONMENT_EFFECT},
-        {"TEMPO_PITCH", NODE_TYPE_TEMPO_PITCH}};
+        {"TEMPO_PITCH", NODE_TYPE_TEMPO_PITCH}},
+        {"ENVIRONMENT_EFFECT", NODE_TYPE_ENVIRONMENT_EFFECT},
+        {"SPACE_RENDER", NODE_TYPE_SPACE_RENDER}};
 
 class AudioSuiteCapabilitiesParser {
 public:
