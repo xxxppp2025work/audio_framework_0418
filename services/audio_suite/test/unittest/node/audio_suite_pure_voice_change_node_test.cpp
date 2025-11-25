@@ -112,7 +112,7 @@ int32_t AudioSuitePureVoiceChangeNodeTest::DoprocessTest(AudioPureVoiceChangeTyp
     EXPECT_CALL(*mockInputNode_, GetOutputPort())
         .Times(1).WillRepeatedly(::testing::Return(inputNodeOutputPort));
 
-    std::string option_value =
+    std::string optionValue =
         std::to_string(static_cast<int32_t>(sexType)) + "," + std::to_string(static_cast<int32_t>(changeType));
     int32_t ret = node->SetOptions("AudioPureVoiceChangeOption", optionValue);
     CHECK_AND_RETURN_RET(ret == SUCCESS, ret);
