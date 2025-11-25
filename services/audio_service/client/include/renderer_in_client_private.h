@@ -343,6 +343,7 @@ private:
     FILE *dumpOutFd_ = nullptr;
     mutable int64_t volumeDataCount_ = 0;
     std::string logUtilsTag_ = "";
+    bool haveSoundData_ = false;
 
     std::shared_ptr<AudioRendererFirstFrameWritingCallback> firstFrameWritingCb_ = nullptr;
     std::mutex firstFrameWritingMutex_;

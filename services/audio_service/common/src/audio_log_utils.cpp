@@ -27,8 +27,9 @@ namespace {
 static const uint32_t MEDIUM_FREQ_PRINT_LOG = 100;
 static const uint32_t LOW_FREQ_PRINT_LOG = 1000;
 }
-void AudioLogUtils::ProcessVolumeData(const std::string &logTag, const ChannelVolumes &vols, int64_t &count)
+bool AudioLogUtils::ProcessVolumeData(const std::string &logTag, const ChannelVolumes &vols, int64_t &count)
 {
+    bool haveSoundData = false;
     bool isDataSilent = true;
     for (int32_t i = 0; i < vols.channel; i++) {
         if (vols.volStart[i] != 0) {
@@ -45,6 +46,7 @@ void AudioLogUtils::ProcessVolumeData(const std::string &logTag, const ChannelVo
         count--;
         IncSilentData(logTag, vols, -count);
     } else {
+        haveSoundData = true;
         if (count < 0) {
             AUDIO_WARNING_LOG("[%{public}s] slient %{public}" PRId64 "frames change to not slient",
                 logTag.c_str(), -count);
@@ -53,6 +55,7 @@ void AudioLogUtils::ProcessVolumeData(const std::string &logTag, const ChannelVo
         count++;
         IncSoundData(logTag, vols, count);
     }
+    return haveSoundData;
 }
 
 void AudioLogUtils::IncSilentData(const std::string &logTag, const ChannelVolumes &vols, int64_t count)

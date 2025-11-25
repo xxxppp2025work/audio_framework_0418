@@ -1132,9 +1132,10 @@ bool RendererInClientInner::StopAudioStream()
     // in plan: call HiSysEventWrite
     SafeSendCallbackEvent(STATE_CHANGE_EVENT, state_);
 
-    HILOG_COMM_INFO("Stop SUCCESS, sessionId: %{public}d, uid: %{public}d, volume data counts: %{public}" PRId64,
-        sessionId_, clientUid_, volumeDataCount_);
+    HILOG_COMM_INFO("Stop SUCCESS, sessionId: %{public}d, uid: %{public}d, data: %{public}s",
+        sessionId_, clientUid_, haveSoundData_ ? "have sound data" : "all silent data");
     UpdateTracker("STOPPED");
+    haveSoundData_ = false;
     return true;
 }
 
@@ -1194,12 +1195,13 @@ bool RendererInClientInner::ReleaseAudioStream(bool releaseRunner, bool isSwitch
     lock.unlock();
 
     UpdateTracker("RELEASED");
-    HILOG_COMM_INFO("Release end, sessionId: %{public}d, uid: %{public}d, volume data counts: %{public}" PRId64,
-        sessionId_, clientUid_, volumeDataCount_);
+    HILOG_COMM_INFO("Release end, sessionId: %{public}d, uid: %{public}d, data: %{public}s",
+        sessionId_, clientUid_, haveSoundData_ ? "have sound data" : "all silent data");
 
     std::lock_guard lockSpeed(speedMutex_);
     audioSpeed_.reset();
     audioSpeed_ = nullptr;
+    haveSoundData_ = false;
     return true;
 }
 

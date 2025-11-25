@@ -550,13 +550,14 @@ ChannelVolumes VolumeTools::CountVolumeLevel(const BufferDesc &buffer, AudioSamp
     return channelVols;
 }
 
-void VolumeTools::DfxOperation(const BufferDesc &buffer, AudioStreamInfo streamInfo, std::string logTag,
+bool VolumeTools::DfxOperation(const BufferDesc &buffer, AudioStreamInfo streamInfo, std::string logTag,
     int64_t &volumeDataCount, size_t split)
 {
+    bool haveSoundData = false;
     size_t byteSizePerData = GetByteSize(streamInfo.format);
     size_t frameLen = byteSizePerData * static_cast<size_t>(streamInfo.channels) *
         static_cast<size_t>(streamInfo.samplingRate) * 0.02; // 0.02s
-    CHECK_AND_RETURN_LOG(frameLen > 0, "frameLen is invalid");
+    CHECK_AND_RETURN_RET_LOG(frameLen > 0, false, "frameLen is invalid");
     int64_t minVolume = INT_32_MAX;
     for (size_t index = 0; index < (buffer.bufLength + frameLen - 1) / frameLen; index++) {
         BufferDesc temp = {buffer.buffer + frameLen * index, std::min(buffer.bufLength - frameLen * index, frameLen),
@@ -568,9 +569,10 @@ void VolumeTools::DfxOperation(const BufferDesc &buffer, AudioStreamInfo streamI
             minVolume = std::min(minVolume, static_cast<int64_t>(vols.volStart[0]) / HALF_FACTOR
             + static_cast<int64_t>(vols.volStart[1]) / HALF_FACTOR);
         }
-        AudioLogUtils::ProcessVolumeData(logTag, vols, volumeDataCount);
+        haveSoundData = AudioLogUtils::ProcessVolumeData(logTag, vols, volumeDataCount);
     }
     Trace::Count(logTag, minVolume);
+    return haveSoundData;
 }
 
 void VolumeTools::CalcMuteFrame(BufferDesc &buffer, AudioStreamInfo streamInfo, std::string logTag,

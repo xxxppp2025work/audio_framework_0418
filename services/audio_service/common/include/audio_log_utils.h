@@ -28,7 +28,7 @@ struct ChannelVolumes {
 };
 class AudioLogUtils {
 public:
-    static void ProcessVolumeData(const std::string &logTag, const ChannelVolumes &vols, int64_t &count);
+    static bool ProcessVolumeData(const std::string &logTag, const ChannelVolumes &vols, int64_t &count);
 
 private:
     static void IncSilentData(const std::string &logTag, const ChannelVolumes &vols, int64_t count);
