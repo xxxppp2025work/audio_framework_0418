@@ -30,6 +30,7 @@
 #include "futex_tool.h"
 #include "audio_utils.h"
 #include "audio_parcel_helper.h"
+#include "audio_speed.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -38,6 +39,7 @@ namespace {
     static const std::string STATUS_INFO_BUFFER = "status_info_buffer";
     static constexpr int MINFD = 2;
     static const size_t MAX_STATIC_BUFFER_SIZE = 1 * 1024 * 1024; // 1M
+    static const int32_t MAX_SPEED_BUFFER_FACTOR = 2.5;
 }
 class AudioSharedMemoryImpl : public AudioSharedMemory {
 public:
@@ -1031,6 +1033,8 @@ void OHAudioBufferBase::InitBasicBufferInfo()
     basicBufferInfo_->totalLoopTimes_.store(0);
     basicBufferInfo_->currentLoopTimes_.store(0);
     basicBufferInfo_->curStaticDataPos_.store(0);
+    basicBufferInfo_->staticSpeed_.store(1.0f);
+    basicBufferInfo_->staticPitch_.store(1.0f);
 }
 
 void OHAudioBufferBase::WakeFutexIfNeed(uint32_t wakeVal)
@@ -1146,9 +1150,10 @@ void OHAudioBufferBase::SetIsNeedSendLoopEndCallback(bool value)
 int32_t OHAudioBufferBase::GetDataFromStaticBuffer(int8_t *inputData, size_t requestDataLen)
 {
     CHECK_AND_RETURN_RET_LOG(GetStaticMode(), ERR_ILLEGAL_STATE, "Not in static mode");
-    if (basicBufferInfo_->currentLoopTimes_ == basicBufferInfo_->totalLoopTimes_) {
+    if (basicBufferInfo_->currentLoopTimes_ == basicBufferInfo_->totalLoopTimes_ ||
+        basicBufferInfo_->streamStatus.load() != STREAM_RUNNING) {
         memset_s(inputData, requestDataLen, 0, requestDataLen);
-        AUDIO_WARNING_LOG("reach totalLoopTimes, no need copyData!");
+        AUDIO_WARNING_LOG("reach totalLoopTimes or stream is not running, no need copyData!");
         return ERR_OPERATION_FAILED;
     }
 
@@ -1157,16 +1162,17 @@ int32_t OHAudioBufferBase::GetDataFromStaticBuffer(int8_t *inputData, size_t req
     size_t curStaticDataPos = basicBufferInfo_->curStaticDataPos_;
     while (remainSize > 0) {
         Trace loopTrace("CopyDataFromSharedBuffer " + std::to_string(remainSize));
-        size_t copySize = std::min({remainSize, totalSizeInByte_, totalSizeInByte_ - curStaticDataPos});
-        CHECK_AND_RETURN_RET_LOG(curStaticDataPos + copySize <= totalSizeInByte_, ERROR_INVALID_PARAM,
+        size_t copySize =
+            std::min({remainSize, processedStaticBufferSize_, processedStaticBufferSize_ - curStaticDataPos});
+        CHECK_AND_RETURN_RET_LOG(curStaticDataPos + copySize <= processedStaticBufferSize_, ERROR_INVALID_PARAM,
             "copySize exeeds totalSizeInByte");
-        int32_t ret = memcpy_s(inputData + offset, copySize, dataBase_ + curStaticDataPos, copySize);
+        int32_t ret = memcpy_s(inputData + offset, copySize, processedStaticBuffer_ + curStaticDataPos, copySize);
         CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR_INVALID_PARAM, "memcpy to inputData failed!");
         curStaticDataPos += copySize;
         remainSize -= copySize;
         offset += copySize;
 
-        if (curStaticDataPos == totalSizeInByte_) {
+        if (curStaticDataPos == processedStaticBufferSize_) {
             // buffer copy finished once
             IncreaseCurrentLoopTimes();
             IncreaseBufferEndCallbackSendTimes();
@@ -1207,6 +1213,51 @@ int32_t OHAudioBufferBase::GetStaticBufferInfo(StaticBufferInfo &staticBufferInf
     staticBufferInfo.currentLoopTimes_ = basicBufferInfo_->currentLoopTimes_.load();
     staticBufferInfo.curStaticDataPos_ = basicBufferInfo_->curStaticDataPos_.load();
     staticBufferInfo.sharedMemory_ = dataMem_;
+    return SUCCESS;
+}
+
+int32_t OHAudioBufferBase::SetStaticRenderRate(AudioRendererRate renderRate)
+{
+    CHECK_AND_RETURN_RET_LOG(GetStaticMode(), ERROR_ILLEGAL_STATE, "Not in static mode");
+    CHECK_AND_RETURN_RET_LOG(basicBufferInfo_->streamStatus.load() != STREAM_RUNNING, ERROR_ILLEGAL_STATE,
+        "Stream is RUNNING, cannot set renderRate!");
+    basicBufferInfo_->staticRenderRate_.store(renderRate);
+    isStaticBufferSpeedProcessed = false;
+    return SUCCESS;
+}
+
+int32_t OHAudioBufferBase::ProcessStaticBuffer(AudioStreamInfo streamInfo)
+{
+    CHECK_AND_RETURN_RET_LOG(GetStaticMode(), ERROR_ILLEGAL_STATE, "Not in static mode");
+    CHECK_AND_RETURN_RET_LOG(basicBufferInfo_->streamStatus.load() != STREAM_RUNNING, ERROR_ILLEGAL_STATE,
+        "Stream is RUNNING, cannot set ProcessStaticBuffer!");
+
+    float speed = ConvertAudioRenderRateToSpeed(basicBufferInfo_->staticRenderRate_.load());
+    AUDIO_INFO_LOG("Start process Speed %{public}f", speed);
+    Trace trace("OHAudioBufferBase::ProcessStaticBuffer speed: " + std::to_string(speed));
+
+    if (isEqual(speed, SPEED_NORMAL)) {
+        processedStaticBuffer_ = dataBase_;
+        processedStaticBufferSize_ = totalSizeInByte_;
+        return SUCCESS;
+    }
+
+    if (audioSpeed_ == nullptr) {
+        audioSpeed_ = std::make_unique<AudioSpeed>(streamInfo.samplingRate, streamInfo.format, streamInfo.channels);
+    }
+    audioSpeed_->SetSpeed(speed);
+    std::unique_ptr<uint8_t[]> speedBuffer = std::make_unique<uint8_t[]>(totalSizeInByte_ * MAX_SPEED_BUFFER_FACTOR);
+
+    int32_t outBufferSize = 0;
+    if (audioSpeed_->ChangeSpeedFunc(dataBase_, totalSizeInByte_, speedBuffer, outBufferSize) == 0) {
+        AUDIO_ERR_LOG("process speed error");
+        return ERROR_SYSTEM;
+    }
+    CHECK_AND_RETURN_RET_LOG(outBufferSize != 0, ERROR_SYSTEM, "speed bufferSize is 0");
+
+    processedStaticBuffer_ = speedBuffer.get();
+    processedStaticBufferSize_ = static_cast<size_t>(outBufferSize);
+    isStaticBufferSpeedProcessed = true;
     return SUCCESS;
 }
 

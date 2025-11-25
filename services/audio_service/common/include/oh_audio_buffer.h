@@ -108,6 +108,7 @@ struct BasicBufferInfo {
     std::atomic<int64_t> totalLoopTimes_;
     std::atomic<int64_t> currentLoopTimes_;
     std::atomic<size_t> curStaticDataPos_;
+    std::atomic<float> staticRenderRate_;
 };
 static_assert(std::is_standard_layout<BasicBufferInfo>::value == true, "is not standard layout!");
 static_assert(std::is_trivially_copyable<BasicBufferInfo>::value == true, "is not trivially copyable!");
@@ -260,12 +261,12 @@ public:
     int32_t IncreaseCurrentLoopTimes();
     void SetStaticMode(bool state);
     bool GetStaticMode();
-
-    int32_t GetDataFromStaticBuffer(int8_t *inputData, size_t requestDataLen);
-
+    int32_t SetStaticRenderRate(AudioRendererRate renderRate);
     void SetStaticBufferInfo(StaticBufferInfo staticBufferInfo);
     int32_t GetStaticBufferInfo(StaticBufferInfo &staticBufferInfo);
 
+    int32_t GetDataFromStaticBuffer(int8_t *inputData, size_t requestDataLen);
+    int32_t ProcessStaticBuffer(AudioStreamInfo streamInfo);
 private:
     int32_t SizeCheck();
 
@@ -304,6 +305,11 @@ private:
     uint8_t *dataBase_ = nullptr;
     volatile uint32_t *syncReadFrame_ = nullptr;
     volatile uint32_t *syncWriteFrame_ = nullptr;
+
+    bool isStaticBufferSpeedProcessed = false;
+    uint8_t *processedStaticBuffer_ = nullptr;
+    size_t processedStaticBufferSize_ = 0;
+    std::unique_ptr<AudioSpeed> audioSpeed_ = nullptr;
 };
 
 class OHAudioBuffer : public Parcelable {
