@@ -111,7 +111,7 @@ AudioSuitePcmBuffer *AudioSuiteSpaceRenderNode::SignalProcess(const std::vector<
         return &outPcmBuffer_;
     }
     isSecondFlag = true;
-    int32_t ret = algoInterface_->Apply(tmpin, tmpout);
+    ret = algoInterface_->Apply(tmpin, tmpout);
  
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, nullptr, "AudioSuiteSpaceRenderNode SignalProcess Apply failed");
  
