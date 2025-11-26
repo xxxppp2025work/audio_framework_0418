@@ -155,6 +155,7 @@ std::vector<AudioSuitePcmBuffer*>& AudioSuiteSpaceRenderNode::ReadDoubleProcessN
         CHECK_AND_RETURN_RET_LOG(ret == EOK, emptyVector, "memcpy failed, ret is %{public}d.\n", ret);
     }
 
+    tmpDataPointers.clear();
     for (AudioSuitePcmBuffer& buffer : tmpData_) {
         tmpDataPointers.push_back(&buffer);
     }
