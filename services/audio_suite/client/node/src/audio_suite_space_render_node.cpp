@@ -144,8 +144,7 @@ std::vector<AudioSuitePcmBuffer*>& AudioSuiteSpaceRenderNode::ReadDoubleProcessN
         CHECK_AND_RETURN_RET_LOG(ret == EOK, emptyVector, "memset failed, ret is %{public}d.\n", ret);
     } else {
         std::vector<AudioSuitePcmBuffer*>& preOutputsSecond = ReadProcessNodePreOutputData();
-        if (preOutputsFirst[0]->GetIsFinished())
-        {
+        if (preOutputsFirst[0]->GetIsFinished()) {
             SetAudioNodeDataFinishedFlag(finishFlag);
             finishFlag = true;
         }
