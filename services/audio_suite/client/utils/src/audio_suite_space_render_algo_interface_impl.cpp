@@ -31,9 +31,9 @@
 namespace OHOS {
 namespace AudioStandard {
 namespace AudioSuite {
-constexpr uint32_t SPACE_RENDER_POSITIONS_PAEAMS_NUM = 3;
-constexpr uint32_t SPACE_RENDER_ROTATION_PAEAMS_NUM = 5;
-constexpr uint32_t SPACE_RENDER_EXTENSION_PAEAMS_NUM = 2;
+constexpr uint32_t SPACE_RENDER_POSITIONS_PARAMS_NUM = 3;
+constexpr uint32_t SPACE_RENDER_ROTATION_PARAMS_NUM = 5;
+constexpr uint32_t SPACE_RENDER_EXTENSION_PARAMS_NUM = 2;
 
 constexpr uint32_t PARAMTER_NUM_ZERO = 0;
 constexpr uint32_t PARAMTER_NUM_ONE = 1;
@@ -115,7 +115,7 @@ int AudioSuiteSpaceRenderAlgoInterfaceImpl::SetPositionParameter(const std::stri
     params.mode = SPACE_RENDER_MODE_STATIC;
     std::vector<std::string> tokens = splitString(paramValue, ',');
  
-    CHECK_AND_RETURN_RET_LOG(tokens.size() == SPACE_RENDER_POSITIONS_PAEAMS_NUM,
+    CHECK_AND_RETURN_RET_LOG(tokens.size() == SPACE_RENDER_POSITIONS_PARAMS_NUM,
         SPACE_RENDER_INV_MODE_PARAM, "Invalid Position parameter format.");
  
     params.cartPoint[PARAMTER_NUM_ZERO] = std::stof(tokens[PARAMTER_NUM_ZERO]);
@@ -131,7 +131,7 @@ int AudioSuiteSpaceRenderAlgoInterfaceImpl::SetRotationParameter(const std::stri
     params.mode = SPACE_RENDER_MODE_ROTATION;
     std::vector<std::string> tokens = splitString(paramValue, ',');
  
-    CHECK_AND_RETURN_RET_LOG(tokens.size() == SPACE_RENDER_ROTATION_PAEAMS_NUM,
+    CHECK_AND_RETURN_RET_LOG(tokens.size() == SPACE_RENDER_ROTATION_PARAMS_NUM,
         SPACE_RENDER_INV_MODE_PARAM, "Invalid Rotation parameter format.");
  
     params.cartPoint[PARAMTER_NUM_ZERO] = std::stof(tokens[PARAMTER_NUM_ZERO]);
@@ -147,7 +147,7 @@ int AudioSuiteSpaceRenderAlgoInterfaceImpl::SetExtensionParameter(const std::str
     params.mode = SPACE_RENDER_MODE_EXPAND;
     std::vector<std::string> tokens = splitString(paramValue, ',');
  
-    CHECK_AND_RETURN_RET_LOG(tokens.size() == SPACE_RENDER_EXTENSION_PAEAMS_NUM,
+    CHECK_AND_RETURN_RET_LOG(tokens.size() == SPACE_RENDER_EXTENSION_PARAMS_NUM,
         SPACE_RENDER_INV_MODE_PARAM, "Invalid Extension parameter format.");
  
     params.expandRadius = std::stof(tokens[PARAMTER_NUM_ZERO]);
