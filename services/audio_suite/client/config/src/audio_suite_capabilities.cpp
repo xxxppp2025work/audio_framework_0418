@@ -85,10 +85,13 @@ int32_t LoadSrCapability(NodeCapability &nc)
     using FunSpaceRenderGetSpeces = SpaceRenderSpeces (*)();
     FunSpaceRenderGetSpeces getSpecsFunc =
         reinterpret_cast<FunSpaceRenderGetSpeces>(dlsym(libHandle, "SpaceRenderGetSpeces"));
-    
-    CHECK_AND_RETURN_RET_LOG(getSpecsFunc != nullptr,
-        ERROR, "dlsym algo: %{private}s so fail, function name: %{public}s",
-        algoSoPath.c_str(), "SpaceRenderGetSpeces");
+    if (getSpecsFunc == nullptr) {
+        dlclose(libHandle);
+        libHandle = nullptr;
+        AUDIO_ERR_LOG("dlsym algo: %{private}s so fail, function name: %{public}s",
+            algoSoPath.c_str(), "SpaceRenderGetSpeces");
+        return ERROR;
+    }
     SpaceRenderSpeces specs = getSpecsFunc();
     nc.supportedOnThisDevice = specs.currentDeviceSupport;
     nc.isSupportRealtime = specs.realTimeSupport;
