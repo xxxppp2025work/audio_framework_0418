@@ -931,7 +931,7 @@ void AudioVolumeManager::DealWithPauseAndStop(const std::string &reason)
 std::string AudioVolumeManager::DoLoopCheck(const std::string &reason)
 {
     std::string innerReason = "";
-    if (std::string("Defalut") == reason) {
+    if (std::string("Default") == reason) {
         std::shared_ptr<CheckActiveMusicTimeAction> action =
             std::make_shared<CheckActiveMusicTimeAction>(reason);
         CHECK_AND_RETURN_RET_LOG(action != nullptr, "", "action is nullptr");
