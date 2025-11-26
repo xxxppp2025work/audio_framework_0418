@@ -952,7 +952,7 @@ int32_t AudioVolumeManager::CheckActiveMusicTime(const std::string &reason)
     AUDIO_INFO_LOG("enter");
     int32_t safeVolume = audioPolicyManager_.GetSafeVolumeLevel();
     std::string innerReason = "";
-    if (!safeVolumeExit_) { 
+    if (!safeVolumeExit_) {
         innerReason = DoLoopCheck(reason);
         bool activeMusic = audioSceneManager_.IsStreamActive(STREAM_MUSIC);
         int32_t curDeviceVolume = GetSystemVolumeLevel(STREAM_MUSIC);
