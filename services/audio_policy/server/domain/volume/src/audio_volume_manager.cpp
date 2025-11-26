@@ -939,7 +939,7 @@ std::string AudioVolumeManager::DoLoopCheck(const std::string &reason)
         desc.action = std::static_pointer_cast<PolicyAsyncAction>(action);
         desc.delayTimeMs = MUSIC_ACTIVE_PERIOD_MS;
         DelayedSingleton<AudioPolicyAsyncActionHandler>::GetInstance()->PostAsyncAction(desc);
-        innerReason = "Defalut";
+        innerReason = "Default";
     } else {
         innerReason = "Offload";
     }
