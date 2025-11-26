@@ -100,10 +100,7 @@ AudioSuitePcmBuffer *AudioSuiteSpaceRenderNode::SignalProcess(const std::vector<
     std::vector<uint8_t *> tmpin = {inputs[0]->GetPcmData()};
     std::vector<uint8_t *> tmpout = {outTmpPcmBuffer_.GetPcmData()};
     CHECK_AND_RETURN_RET_LOG(algoInterface_ != nullptr, nullptr, "algoInterface_ is nullptr");
- 
-    AUDIO_INFO_LOG("SpaceRender Apply in buffer %{public}d out buffer %{public}d",
-        inputs[0]->GetDataSize(), outTmpPcmBuffer_.GetDataSize());
- 
+
     if (isSecondFlag) {
         ret = memcpy_s(outPcmBuffer_.GetPcmData(), outPcmBuffer_.GetDataSize(),
             outTmpPcmBuffer_.GetPcmData() + outPcmBuffer_.GetDataSize(), outPcmBuffer_.GetDataSize());
