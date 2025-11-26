@@ -80,9 +80,9 @@ AudioSuitePcmBuffer *AudioSuiteEnvNode::SignalProcess(const std::vector<AudioSui
     CHECK_AND_RETURN_RET_LOG(inputs[0]->IsSameFormat(GetAudioNodeInPcmFormat()), nullptr, "Invalid inputs format");
 
     tmpIn_[0] = inputs[0]->GetPcmData();
-    tmpout_[0] = outPcmBuffer_.GetPcmData();
+    tmpOut_[0] = outPcmBuffer_.GetPcmData();
     CHECK_AND_RETURN_RET_LOG(envAlgoInterfaceImpl_ != nullptr, nullptr, "envAlgoInterfaceImpl_ is nullptr");
-    int32_t ret = envAlgoInterfaceImpl_->Apply(tmpIn_, tmpout_);
+    int32_t ret = envAlgoInterfaceImpl_->Apply(tmpIn_, tmpOut_);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, nullptr, "AudioSuiteEnvNode SignalProcess Apply failed");
 
     return &outPcmBuffer_;
