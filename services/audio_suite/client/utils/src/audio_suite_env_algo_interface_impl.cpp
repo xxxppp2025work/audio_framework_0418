@@ -102,6 +102,7 @@ int32_t StringToEnvMode(const std::string &modStr, iMedia_Env_PARA &para)
         AUDIO_INFO_LOG("Set EnvMode to TELEPHONE_RECEIVER");
         para = IMEDIA_SWS_ENV_TELEPHONE_RECEIVER;
     } else if (modStr == "3") {
+        
         AUDIO_INFO_LOG("Set EnvMode to UNDER_WATER");
         para = IMEDIA_SWS_ENV_UNDER_WATER;
     } else if (modStr == "4") {
