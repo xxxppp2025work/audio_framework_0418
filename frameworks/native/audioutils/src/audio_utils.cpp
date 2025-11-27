@@ -2333,6 +2333,21 @@ bool IsInnerCapSinkName(char *pattern)
     return result;
 }
 
+std::string GenerateAppsUidStr(std::unordered_set<int32_t> appsUid)
+{
+    std::ostringstream uidStream;
+    uidStream << "AppInfo=";
+    bool first = true;
+    for (const auto &uid : appsUid) {
+        if (!first) {
+            uidStream << ";";
+        }
+        uidStream << "0," << uid;
+        first = false;
+    }
+    return uidStream.str();
+}
+
 #ifdef __cplusplus
 }
 #endif
