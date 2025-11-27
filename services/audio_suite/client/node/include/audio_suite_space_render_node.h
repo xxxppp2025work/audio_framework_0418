@@ -38,6 +38,7 @@ protected:
 
 private:
     std::vector<AudioSuitePcmBuffer*>& ReadDoubleProcessNodePreOutputData();
+    AudioSuitePcmBuffer *BypassSignalProcess(const std::vector<AudioSuitePcmBuffer *> &inputs);
 
     std::vector<AudioSuitePcmBuffer*> emptyVector_;
     AudioSuitePcmBuffer *emptyPcmBuffer_ = nullptr;
