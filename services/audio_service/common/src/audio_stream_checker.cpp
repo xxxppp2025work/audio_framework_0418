@@ -148,8 +148,8 @@ void AudioStreamChecker::CheckVolume()
 
     for (const auto &para : paramVector) {
         AudioStreamMonitor::GetInstance().OnMuteCallback(para.pid,
-                para.callbackId, streamConfig_.appInfo.appUid,
-                streamConfig_.originalSessionId, muteFlag);
+            para.callbackId, streamConfig_.appInfo.appUid,
+            streamConfig_.originalSessionId, muteFlag);
     }
 
     preVolume_ = curVolume_;
