@@ -1903,6 +1903,42 @@ HWTEST_F(AudioPolicyServiceFourthUnitTest, GetDynamicStreamPropInfoFromPipe_002,
 
 /**
 * @tc.name  : Test AudioPolicyConfigManager.
+* @tc.number: GetDynamicStreamPropInfoFromPipe_003
+* @tc.desc  : Test GetDynamicStreamPropInfoFromPipe
+*/
+HWTEST_F(AudioPolicyServiceFourthUnitTest, GetDynamicStreamPropInfoFromPipe_003, TestSize.Level1)
+{
+    AudioPolicyConfigManager &manager = AudioPolicyConfigManager::GetInstance();
+    EXPECT_EQ(manager.Init(true), true);
+    std::vector<AudioChannel> channelVec = {AudioChannel::MONO, AudioChannel::CHANNEL_8};
+    std::vector<AudioChannelLayout> channelLayoutVec = {
+        AudioChannelLayout::CH_LAYOUT_STEREO, AudioChannelLayout::CH_LAYOUT_7POINT1};
+    std::vector<uint32_t> sampleRateVec = {192000, 41000};
+    std::vector<AudioSampleFormat> formatVec = {AudioSampleFormat::SAMPLE_S16LE, AudioSampleFormat::SAMPLE_S24LE
+        AudioSampleFormat::SAMPLE_S32LE};
+    std::shared_ptr<AdapterPipeInfo> info = std::make_shared<AdapterPipeInfo>();
+    for (size_t i = 0; i < channelVec.size(); i++) {
+        std::shared_ptr<PipeStreamPropInfo> temp = std::make_shared<PipeStreamPropInfo>();
+        temp->channels_ = channelVec[i];
+        temp->sampleRate_ = sampleRateVec[i];
+        temp->channelLayout_ = channelLayoutVec[i];
+        temp->format_ = formatVec[i];
+        info->dynamicStreamPropInfos_.push_back(temp);
+    }
+
+    std::shared_ptr<PipeStreamPropInfo> defaultStreamProp = nullptr;
+    AudioSampleFormat format = AudioSampleFormat::SAMPLE_S24LE;
+    uint32_t sampleRate = 48000;
+    AudioChannel channels = AudioChannel::CHANNEL_8;
+    AudioChannelLayout channelLayout = AudioChannelLayout::CH_LAYOUT_7POINT1;
+
+    AudioStreamInfo temp_0(static_cast<AudioSamplingRate>(sampleRate), ENCODING_PCM, format, channels);
+    defaultStreamProp = manager.GetDynamicStreamPropInfoFromPipe(info, temp_0);
+    EXPECT_TRUE(defaultStreamProp->format_ == formatVec[1]);
+}
+
+/**
+* @tc.name  : Test AudioPolicyConfigManager.
 * @tc.number: ParseFormat_001
 * @tc.desc  : Test ParseFormat
 */
