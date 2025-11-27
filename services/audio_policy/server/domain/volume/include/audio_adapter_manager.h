@@ -341,6 +341,7 @@ public:
     float GetSystemVolumeInDbByDegree(AudioVolumeType volumeType, DeviceType deviceType, bool mute);
     int32_t SetZoneVolumeDegreeToMap(int32_t zoneId, AudioStreamType streamType, int32_t volumeDegree);
     int32_t GetZoneVolumeDegree(int32_t zoneId, AudioStreamType streamType);
+    void SetOffloadVolumeForStreamVolumeChange(int32_t sessionId, AudioStreamType streamType);
 private:
     friend class PolicyCallbackImpl;
 
