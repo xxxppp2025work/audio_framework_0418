@@ -9,10 +9,12 @@ import buffer from '@ohos.buffer';
 import { common } from '@kit.AbilityKit';
 import { fileUri, ListFileOptions, picker } from '@kit.CoreFileKit';
 import fs from '@ohos.file.fs';
-import { NodeType, ColorMap, SceneInfo, OutputFile, InputFile, ExpectedOutput } from '../utils/autoTest/Interface'
-import{ ExecuteReport, NodeInfo, PipelineInfo, JsonFileInfo, DisplayPipelineInfo } from '../utils/autoTest/Interface'
+import {NodeType, colorMap, inputStringToNodeTypeMap} from '../utils/importSongs/InterfaceInfo'
+import { SceneInfo, OutputFile, InputFile, ExpectedOutput, ExecuteReport,
+         NodeInfo, PipelineInfo, JsonFileInfo, DisplayPipelineInfo } from '../utils/autoTest/Interface'
 import { BusinessError } from '@kit.BasicServicesKit';
-import { multiPipelineSaveFileBuffer, writeWavFileHeader } from '../utils/ExportFile';
+import { multiPipelineSaveFileBuffer, writeWavFileHeader, multiPipelineRealTimeSaveFileBuffer } from '../utils/ExportFile';
+import { MultiInitPipelineSonMsg, multiInitPipeline, multiInitInput, initAllInputNode } from '../utils/autoTest/AsyncTask'
 import audioNapi from 'libentry.so';
 import { cryptoFramework } from '@kit.CryptoArchitectureKit';
 
@@ -121,7 +123,8 @@ function parseJsonObject(jsonObjectStr: string): SceneInfo {
       channels: 0,
       effect: [],
       inputPathId: '',
-      inputId: util.generateRandomUUID(true)
+      inputId: util.generateRandomUUID(true),
+      effectStr: []
     };
     let originInputFileStr: string = (Object(jsonObjectStr)["input_files"])[i]["path"];
     inputFile.path = originInputFileStr;
@@ -133,6 +136,7 @@ function parseJsonObject(jsonObjectStr: string): SceneInfo {
     inputFile.effect = []
 
     let effectLen: number = (Object(jsonObjectStr)["input_files"])[i]["effect"]["length"];
+    inputFile.effectStr = (Object(jsonObjectStr)["input_files"])[i]["effect"];
 
     for (let j = 0; j < effectLen; j++) {
       let nodeInfo: NodeInfo = {
@@ -227,229 +231,6 @@ function checkMd5IsEqual(outputFileMd5: string[], expectedFileMd5: string[]): bo
   return ret;
 }
 
-@Concurrent
-async function initAllInputNode(jsonFileInfo:JsonFileInfo, sceneInfoIdToSceneInfoMap: Map<string, SceneInfo>, pipelineIdToPipelineInfoMap:Map<string, PipelineInfo>): Promise<number> {
-  const TAG: string = 'AudioEditTestApp_AudioEdit';
-  const inputDir = `/storage/Users/currentUser/Download/src.main.audiodemo/input_files`;
-  const SUCCESS: number = 0;
-  const FAILED: number = 1;
-  Logger.info(TAG, `initMultiPipelineTask start`);
-
-  for (const sceneInfoId of jsonFileInfo.sceneInfos) {
-    const sceneInfo = sceneInfoIdToSceneInfoMap.get(sceneInfoId);
-    const pipelineId = sceneInfo?.pipelineId;
-    if (sceneInfo == undefined || pipelineId == undefined) {
-      Logger.error(TAG, `initAllInputNode get null sceneInfo`);
-      return FAILED;
-    }
-    const pipelineInfo = pipelineIdToPipelineInfoMap.get(pipelineId);
-    if (pipelineInfo == undefined) {
-      Logger.error(TAG, `initAllInputNode get null pipelineInfo`);
-      return FAILED;
-    }
-    let status = audioNapi.multiPipelineEnvPrepare(pipelineId);
-    if (status != SUCCESS) {
-      Logger.error(TAG, `multiPipelineEnvPrepare ERROR while initAllInputNode`);
-      return FAILED;
-    }
-    for (const inputFile of sceneInfo.inputFiles) {
-    // 获取文件内容
-    let inputPath = `${inputDir}/${inputFile.path}`;
-    let file = fs.openSync(inputPath, fs.OpenMode.READ_WRITE);
-    let fsStat = fs.statSync(inputPath);
-    let buffer = new ArrayBuffer(fsStat.size);
-    fs.readSync(file.fd, buffer);
-    Logger.info(TAG, `input FIle: ${inputPath}, buffer.length: ${buffer.byteLength}`);
-    let inputNodeStatus =
-      audioNapi.multiAudioInAndOutInit(inputFile.inputId, pipelineInfo.outputId, pipelineInfo.mixerId, file.fd,
-        buffer.byteLength);
-    fs.closeSync(file.fd);
-    if (inputNodeStatus != SUCCESS) {
-      Logger.error(TAG, `input node init ERROR, inputId:${inputFile.inputId}, pipelineId :${pipelineId}`);
-      return FAILED;
-    }
-    Logger.info(TAG, `input node init done, inputId:${inputFile.inputId}, pipelineId :${pipelineId}`);
-    }
-  Logger.info(TAG, `all input node had inited , pipelineId:${pipelineId}`);
-  }
-  return SUCCESS;
-}
-
-@Concurrent
-async function multiInitPipeline(sceneInfoId: string, pipelineId: string): Promise<number> {
-  const TAG: string = 'AudioEditTestApp_AudioEdit';
-  Logger.info(TAG, ' AutoTest multiInitPipeline start');
-  let ret = audioNapi.audioEditNodeInitMultiPipeline(pipelineId);
-  let msg: MultiInitPipelineSonMsg = {
-    sceneInfoId: sceneInfoId,
-    pipelineId: pipelineId,
-    outputId: util.generateRandomUUID(true),
-    mixerId: util.generateRandomUUID(true)
-  }
-  taskpool.Task.sendData(msg);
-  Logger.info(TAG, ' AutoTest multiInitPipeline end');
-  return ret;
-}
-
-async function noticePipelineTask(msg: MultiInitPipelineSonMsg) {
-  Logger.info(TAG, `noticePipelineTask start msg: ${JSON.stringify(msg)}`);
-  const sceneInfo = sceneInfoIdToSceneInfoMap.get(msg.sceneInfoId);
-  if (sceneInfo === undefined) {
-    return;
-  }
-  let pipelineInfo: PipelineInfo = {
-    outputId: msg.outputId,
-    mixerId: msg.mixerId,
-    inputIdList: [],
-    pipelineId: msg.pipelineId,
-    multiRenderFrameFlag: false,
-    sceneInfoId: msg.sceneInfoId
-  }
-  sceneInfo.pipelineId = msg.pipelineId;
-  preparedPipelineList.push(msg.pipelineId);
-  pipelineIdToPipelineInfoMap.set(msg.pipelineId, pipelineInfo);
-  Logger.info(TAG, `noticePipelineTask end`);
-}
-
-@Concurrent
-async function multiInitInput(inputId: string, outputId: string, mixerId: string, pipelineId: string, audioFile: string,
-  multiPipelineFlag: boolean): Promise<number> {
-  const TAG: string = 'AudioEditTestApp_AudioEdit';
-  Logger.info(TAG, ` AutoTest multiInitInput start, inputId:${inputId}, pipelineId:${pipelineId}`);
-  const inputDir = `/storage/Users/currentUser/Download/src.main.audiodemo/input_files`;
-
-  // 获取文件内容
-  let inputPath = `${inputDir}/${audioFile}`;
-  let file = fs.openSync(inputPath, fs.OpenMode.READ_WRITE);
-  let fsStat = fs.statSync(inputPath);
-  let buffer = new ArrayBuffer(fsStat.size);
-  fs.readSync(file.fd, buffer);
-
-  Logger.info(TAG, `input FIle: ${inputPath}, buffer.length: ${buffer.byteLength}`);
-
-  const wavView = new Uint8Array(buffer);
-  let wavHeaderBuffer = wavView.slice(0, 44).buffer;
-  const dataView = new DataView(wavHeaderBuffer);
-  // 获取通道数, 通道数位于22字节
-  const channels: number = dataView.getUint16(22, true);
-  // 获取采样率, 采样率位于第 24 到28 字节
-  const sampleRate: number = dataView.getUint32(24, true);
-  // 获取位深，位深位于 34字节
-  const bitsPerSample: number = dataView.getUint16(34, true);
-  // 获取音频的长度
-  const fmtSize = dataView.getUint32(16, true); // fmt chunk size
-  let offset = 20 + fmtSize;
-  let pcmLength = 0;
-  while (offset <= buffer.byteLength) {
-    const chunkId = dataView.getUint32(offset, true);
-    offset += 4;
-    const chunkSize = dataView.getUint32(offset, true);
-    offset += 4;
-    // 'data' 在 ASCII 小端字节
-    if (chunkId === 0x61746164) {
-      // 找到了 data 块，返回其大小
-      pcmLength = chunkSize;
-      break;
-    }
-    offset += chunkSize;
-  }
-  Logger.info(TAG, `pcmLength: ${pcmLength}`);
-  Logger.info(TAG,
-    `audioEffectNodeTestSuccess01 sampleRate: ${sampleRate}, bitsPerSample: ${bitsPerSample}, channels: ${channels}`);
-  if (multiPipelineFlag) {
-    audioNapi.multiPipelineEnvPrepare(pipelineId);
-  }
-  let ret = audioNapi.multiAudioInAndOutInit(inputId, outputId, mixerId, file.fd, buffer.byteLength);
-  fs.closeSync(file.fd);
-  Logger.info(TAG, ` AutoTest multiInitInput end, inputId:${inputId}, pipelineId:${pipelineId}`);
-  return ret;
-}
-
-@Concurrent
-async function multiInitEffect(inputId: string | undefined, nodeType: NodeType, effect: NodeInfo,
-  pipelineId: string, multiPipelineFlag: boolean): Promise<number> {
-  const TAG: string = 'AudioEditTestApp_AudioEdit';
-  Logger.info(TAG, ' AutoTest multiInitEffect start');
-  let ret: number = 0;
-
-  if (multiPipelineFlag) {
-    audioNapi.multiPipelineEnvPrepare(pipelineId);
-  }
-  switch (nodeType) {
-    case NodeType.NR:
-      let NRId: string = util.generateRandomUUID(true);
-      let ret: number = audioNapi.multiAddNoiseReduction(NRId, inputId);
-      if (ret != 0) {
-        Logger.error(TAG, `addNoiseReduction error number is ${ret}`);
-      } else {
-        Logger.info(TAG, `addNoiseReduction node successful!!!`);
-      }
-      break;
-    case NodeType.AISS:
-      let AISSId: string = util.generateRandomUUID(true);
-      ret = audioNapi.multiAddAudioSeparation(effect.mode, AISSId, inputId);
-      if (ret != 0) {
-        Logger.error(TAG, `addAudioSeparation error number is ${ret}`);
-      } else {
-        Logger.info(TAG, `addAudioSeparation node successful!!!`);
-      }
-      taskpool.Task.sendData(pipelineId);
-      break;
-    case NodeType.ENV:
-      let ENVId: string = util.generateRandomUUID(true);
-      ret = audioNapi.multiStartEnvEffect(inputId, ENVId, effect.mode);
-      if (ret != 0) {
-        Logger.error(TAG, `multiStartEnvEffect error number is ${ret}`);
-      } else {
-        Logger.info(TAG, `multiStartEnvEffect node successful!!!`);
-      }
-      break;
-    case NodeType.FIELD:
-      let FIELDId: string = util.generateRandomUUID(true);
-      ret = audioNapi.multiStartFieldEffect(inputId, effect.mode, FIELDId);
-      if (ret != 0) {
-        Logger.error(TAG, `startFieldEffect error number is ${ret}`);
-      } else {
-        Logger.info(TAG, `startFieldEffect node successful!!!`);
-      }
-      break;
-    case NodeType.VB:
-      let VBId: string = util.generateRandomUUID(true);
-      ret = audioNapi.multiStartVBEffect(inputId, effect.mode, VBId);
-      if (ret != 0) {
-        Logger.error(TAG, `startVBEffect error number is ${ret}`);
-      } else {
-        Logger.info(TAG, `startVBEffect node successful!!!`);
-      }
-      break;
-    case NodeType.EQ:
-      let EQId: string = util.generateRandomUUID(true);
-      if (effect.gains == undefined || effect.gains.length == 0) {
-        ret = audioNapi.multiSetEqualizerMode(effect.mode, EQId, inputId);
-      } else {
-        ret = audioNapi.multiSetEqualizerFrequencyBandGains(effect.gains, EQId, inputId);
-      }
-      if (ret != 0) {
-        Logger.error(TAG, `startVBEffect error number is ${ret}`);
-      } else {
-        Logger.info(TAG, `startVBEffect node successful!!!`);
-      }
-      break;
-  }
-  Logger.info(TAG, ' AutoTest multiInitEffect end');
-  return ret;
-}
-
-async function noticeEffectTask(msg: string) {
-  Logger.info(TAG, `noticeEffectTask start pipelineId: ${JSON.stringify(msg)}`);
-  const pipelineInfo = pipelineIdToPipelineInfoMap.get(msg);
-  if (pipelineInfo === undefined) {
-    return;
-  }
-  pipelineInfo.multiRenderFrameFlag = true;
-  Logger.info(TAG, `noticePipelineTask end`);
-}
-
 @Builder
 export function AutoTestBuilder() {
   AutoTest()
@@ -467,6 +248,9 @@ export struct AutoTest {
     type: ''
   }
   @State displayPipelineInfoList: DisplayPipelineInfo[] = [];
+  @State autoTestProcessMap: Map<string, number> = new Map();
+  @State exeOneStateEffect: boolean = true;
+  @State executeProcessState: boolean = false;
   pageInfos: NavPathStack = new NavPathStack();
 
   async aboutToAppear(): Promise<void> {
@@ -632,15 +416,19 @@ export struct AutoTest {
 
       Flex({ direction: FlexDirection.Row, justifyContent: FlexAlign.SpaceAround, alignItems: ItemAlign.Center }) {
         Button() {
-          Text(`执行选中用例`)
+          Text(this.exeOneStateEffect?`执行选中用例`:`执行中...`)
         }
-        .onClick(() => {
-          this.executeSingleFile(`${this.selectedFileSummary}`);
+        .onClick(async () => {
+          this.exeOneStateEffect = false;
+          this.executeProcessState = true;
+          await this.executeSingleFileWithSyncInit(`${this.selectedFileSummary}`);
+          this.exeOneStateEffect = true;
         })
         .backgroundColor(0x317aff)
         .borderRadius(10)
         .width(100)
         .height(50)
+        .enabled(this.exeOneStateEffect)
 
         Button() {
           Text(`执行全部用例`)
@@ -656,6 +444,26 @@ export struct AutoTest {
       }.height('20%').width('100%')
 
     }
+    .bindSheet(this.executeProcessState && this.autoTestProcessMap.size > 0, this.ExecuteProcessDialog(), {
+      height: '100%',
+      backgroundColor: Color.White,
+      maskColor: Color.Transparent,
+      showClose: false,
+      onWillAppear: () => {
+      },
+      onAppear: () => {
+      },
+      onWillDisappear: () => {
+      },
+      onDisappear: () => {
+        this.executeProcessState = false;
+      },
+      onWillDismiss: (DismissSheetAction: DismissSheetAction) => {
+        if (DismissSheetAction.reason != DismissReason.TOUCH_OUTSIDE) {
+          DismissSheetAction.dismiss()
+        }
+      }
+    })
     .onReady((context: NavDestinationContext) => {
       this.pageInfos = context.pathStack;
     })
@@ -750,7 +558,7 @@ export struct AutoTest {
           .wordBreak(WordBreak.BREAK_WORD)
           .lineBreakStrategy(LineBreakStrategy.BALANCED)
       }
-      .backgroundColor(ColorMap.get(getNodeTypeFromString(nodeInfo.type)))
+      .backgroundColor(colorMap.get(getNodeTypeFromString(nodeInfo.type)))
       .borderRadius(10)
       .width(60)
       .height(60)
@@ -827,11 +635,38 @@ export struct AutoTest {
 
   }
 
+  @Builder
+  ExecuteProcessDialog() {
+    Flex({ direction: FlexDirection.Column, justifyContent: FlexAlign.SpaceBetween }) {
+      Row() {
+        Image($r('app.media.close_window'))
+          .width(20)
+          .height('8%')
+          .onClick(() => {
+            this.executeProcessState = false;
+          })
+        Text(`用例执行进度`).fontColor($r('app.color.index_audio_clip_card')).fontSize(30).margin({left:50})
+      }
+ 
+      Text(`${this.selectedFileSummary}`).fontColor($r('app.color.index_audio_clip_card')).fontSize(25)
+      ForEach(Array.from(this.autoTestProcessMap.keys()), (pipelineId:string)=>{
+        Text(`pipeline：${pipelineIdToPipelineInfoMap.get(pipelineId)?.sceneInfoName}`).fontColor($r('app.color.index_audio_clip_card'))
+        Row() {
+          Progress({ value: this.autoTestProcessMap.get(pipelineId), total: 100, type: ProgressType.Linear }).width(200).height(50)
+          Text(`${this.autoTestProcessMap.get(pipelineId)}%`)
+            .fontSize(20)
+            .margin({ left: 20 })
+        }
+      })
+    }
+  }
+
   async executeAllFile() {
     Logger.info(TAG, "executeAllFile start");
     const jsonFiles = Array.from(jsonSummaryToJsonFileInfoMap.values());
     for (const jsonFile of jsonFiles) {
       Logger.info(TAG, `before task jsonFile=${jsonFile.summary}`);
+      this.selectedFileSummary = jsonFile.summary;
       let ret = await this.executeSingleFile(jsonFile.summary, false);
       Logger.info(TAG, `before task ret = ${ret}`);
     }
@@ -839,61 +674,6 @@ export struct AutoTest {
     this.destroyPipeline();
     Logger.info(TAG, "executeAllFile end");
   }
-
-  // async executeSingleFile(fileSummary: string, reportFlag: boolean = true): Promise<number> {
-  //   const jsonFileInfo = jsonSummaryToJsonFileInfoMap.get(fileSummary);
-  //   if (jsonFileInfo == undefined) {
-  //     return 1;
-  //   } else if (jsonFileInfo.sceneInfos.length >= 1) {
-  //     let scenePromises = jsonFileInfo.sceneInfos.map(async (sceneInfoId: string) => {
-  //       const sceneInfo = sceneInfoIdToSceneInfoMap.get(sceneInfoId);
-  //       if (sceneInfo == undefined) {
-  //         return;
-  //       }
-  //       const pipelineId = util.generateRandomUUID(true);
-  //       const pipelineInfo: PipelineInfo = {
-  //         pipelineId: pipelineId,
-  //         inputIdList: [],
-  //         outputId: '',
-  //         mixerId: '',
-  //         multiRenderFrameFlag: false,
-  //         sceneInfoId: ''
-  //       }
-  //       const start = new Date().getTime();
-  //       const singleReport: ExecuteReport = {
-  //         sceneInfoId: jsonFileInfo.sceneInfos[0],
-  //         sceneName: sceneInfo.sceneName,
-  //         startTime: getDateStringWithTimeStamp(start),
-  //         startTimeStamp: start,
-  //         endTime: '',
-  //         endTimeStamp: 0,
-  //         costTime: 0,
-  //         result: false,
-  //         exeReportPath: '',
-  //       }
-  //       pipelineIdToSingleReportMap.set(pipelineId, singleReport);
-  //       pipelineIdToPipelineInfoMap.set(pipelineId, pipelineInfo);
-  //       sceneInfo.pipelineId = pipelineId;
-  //
-  //       let ret = await this.initMultiPipelineTask(sceneInfo.sceneInfoId, pipelineId);
-  //       Logger.info(TAG, `initMultiPipelineTask done pipelineId：${pipelineId}`);
-  //       let outputInfo = sceneInfo.outputFile;
-  //       const multiRenderFrameFlag = pipelineInfo.multiRenderFrameFlag;
-  //       const buffer: object =
-  //         await taskpool.execute(multiPipelineSaveFileBuffer, pipelineId, outputInfo, multiRenderFrameFlag);
-  //       await this.saveSingleFile(pipelineId, buffer as ArrayBuffer[], ".wav", outputInfo, multiRenderFrameFlag)
-  //       this.generateSingleReportInfo(pipelineId);
-  //     })
-  //     await Promise.all(scenePromises).then(async () => {
-  //       Logger.info(TAG, `scenePromises done `);
-  //       if (reportFlag) {
-  //         await this.saveSingleCaseExecuteReport(fileSummary);
-  //       }
-  //       this.destroyPipeline();
-  //     })
-  //   }
-  //   return 0;
-  // }
 
   async executeSingleFile(fileSummary: string, reportFlag: boolean = true): Promise<number> {
     Logger.info(TAG, `executeSingleFile start fileSummary:${fileSummary}`);
@@ -1221,6 +1001,334 @@ export struct AutoTest {
     Logger.info(TAG, "destroyPipeline end");
   }
 
+  async executeSingleFileWithSyncInit(fileSummary: string, reportFlag: boolean = true): Promise<number> {
+    Logger.info(TAG, `executeSingleFileWithSyncInit start fileSummary:${fileSummary}`);
+    this.autoTestProcessMap.clear();
+    const jsonFileInfo = jsonSummaryToJsonFileInfoMap.get(fileSummary);
+    if (jsonFileInfo == undefined || jsonFileInfo.sceneInfos.length == 0) {
+      return FAILED;
+    } else if (jsonFileInfo.sceneInfos.length >= 1) {
+      let status = this.initAllPipeline(jsonFileInfo);
+      if (status != SUCCESS) {
+        Logger.error(TAG, `initAllPipeline ERROR`);
+        return FAILED;
+      }
+      let taskExeStatus = await taskpool.execute(initAllInputNode, jsonFileInfo, sceneInfoIdToSceneInfoMap, pipelineIdToPipelineInfoMap);
+      if (taskExeStatus != SUCCESS) {
+        Logger.error(TAG, `initAllInputNode ERROR`);
+        return FAILED;
+      }
+      Logger.info(TAG, `initAllInputNode successed, ready to initAllEffectNode`);
+      status = this.initAllEffectNode(jsonFileInfo);
+      if (status != SUCCESS) {
+        Logger.error(TAG, `initAllEffectNode ERROR`);
+        return FAILED;
+      }
+      Logger.info(TAG, `initAllEffectNode successed, ready to render frame`);
+      let timer = setInterval(()=>{
+        Logger.error(TAG, `getAutoTestProcess start`);
+        let processObj: Record<string, number> = audioNapi.getAutoTestProcess();
+        let newMap = new Map(Object.entries(processObj));
+        let continueFlag: boolean = false;
+        if (newMap.size == 0) {
+          Logger.error(TAG, `newMap size is 0`);
+          clearInterval(timer);
+          this.destroyPipeline();
+          return;
+        }
+        Logger.error(TAG, `newMap size is ${newMap.size}`);
+        if (this.autoTestProcessMap.size == 0) {
+          this.autoTestProcessMap = new Map(newMap);
+        } else if (newMap.size >= this.autoTestProcessMap.size) {
+          this.autoTestProcessMap = new Map(newMap);
+        }
+
+        this.autoTestProcessMap.forEach((value, key)=>{
+          Logger.error(TAG, `key:${key}----value:${value}`);
+          if (value < 100) {
+            continueFlag = true;
+          }
+        })
+        if (!continueFlag) {
+          Logger.info(TAG, `process done, ready to clear timer.`);
+          clearInterval(timer);
+          this.destroyPipeline();
+        }
+      }, 200);
+      let scenePromises = jsonFileInfo.sceneInfos.map(async (sceneInfoId: string) => {
+        const sceneInfo = sceneInfoIdToSceneInfoMap.get(sceneInfoId);
+        const pipelineId = sceneInfo?.pipelineId;
+        if (sceneInfo == undefined || pipelineId == undefined) {
+          Logger.error(TAG, `executeSingleFile get null sceneInfo`);
+          return FAILED;
+        }
+        const pipelineInfo = pipelineIdToPipelineInfoMap.get(pipelineId);
+        if (pipelineInfo == undefined) {
+          Logger.error(TAG, `executeSingleFile get null pipelineInfo`);
+          return FAILED;
+        }
+
+        let outputInfo = sceneInfo.outputFile;
+        const multiRenderFrameFlag = pipelineInfo.multiRenderFrameFlag;
+        if (jsonFileInfo.realTime) {
+          const buffer: object = await taskpool.execute(multiPipelineRealTimeSaveFileBuffer, pipelineId, outputInfo, multiRenderFrameFlag);
+          await this.saveSingleFile(pipelineId, buffer as ArrayBuffer[], ".wav", outputInfo, multiRenderFrameFlag)
+        } else {
+          const buffer: object = await taskpool.execute(multiPipelineSaveFileBuffer, pipelineId, outputInfo, multiRenderFrameFlag);
+          await this.saveSingleFile(pipelineId, buffer as ArrayBuffer[], ".wav", outputInfo, multiRenderFrameFlag)
+        }
+        this.generateSingleReportInfo(pipelineId);
+        return SUCCESS;
+      })
+      await Promise.all(scenePromises).then(async () => {
+        Logger.info(TAG, `scenePromises done `);
+        if (reportFlag) {
+          await this.saveSingleCaseExecuteReport(fileSummary);
+        }
+      })
+    }
+    return SUCCESS;
+  }
+  // sync init pipeline/inputNode/effectNode
+  initAllPipeline(jsonFileInfo:JsonFileInfo): number {
+    Logger.info(TAG, `initAllPipeline start`);
+    for (const sceneInfoId of jsonFileInfo.sceneInfos) {
+      const sceneInfo = sceneInfoIdToSceneInfoMap.get(sceneInfoId);
+      if (sceneInfo == undefined) {
+        return FAILED;
+      }
+      const pipelineId = util.generateRandomUUID(true);
+      const pipelineInfo: PipelineInfo = {
+        pipelineId: pipelineId,
+        inputIdList: [],
+        outputId: util.generateRandomUUID(true),
+        mixerId: util.generateRandomUUID(true),
+        multiRenderFrameFlag: false,
+        sceneInfoId: sceneInfoId,
+        sceneInfoName: sceneInfo.sceneName
+      }
+      const start = new Date().getTime();
+      const singleReport: ExecuteReport = {
+        sceneInfoId: jsonFileInfo.sceneInfos[0],
+        sceneName: sceneInfo.sceneName,
+        startTime: getDateStringWithTimeStamp(start, 0),
+        startTimeStamp: start,
+        endTime: '',
+        endTimeStamp: 0,
+        costTime: 0,
+        result: false,
+        exeReportPath: '',
+      }
+      pipelineIdToSingleReportMap.set(pipelineId, singleReport);
+      pipelineIdToPipelineInfoMap.set(pipelineId, pipelineInfo);
+      sceneInfo.pipelineId = pipelineId;
+      let pipelineStatus = audioNapi.audioEditNodeInitMultiPipeline(pipelineId)
+      if (pipelineStatus != SUCCESS) {
+        Logger.error(TAG, `pipeline init ERROR, pipelineId :${pipelineId}`);
+        return FAILED;
+      }
+      sceneInfo.pipelineId = pipelineId;
+      preparedPipelineList.push(pipelineId);
+      pipelineIdToPipelineInfoMap.set(pipelineId, pipelineInfo);
+      Logger.info(TAG, `pipeline inited, pipelineId: ${pipelineId}`);
+    }
+    Logger.info(TAG, `all pipeline inited`);
+    return SUCCESS;
+  }
+
+  initAllEffectNode(jsonFileInfo:JsonFileInfo): number {
+    Logger.info(TAG, `initAllEffectNode start`);
+    for (const sceneInfoId of jsonFileInfo.sceneInfos) {
+      const sceneInfo = sceneInfoIdToSceneInfoMap.get(sceneInfoId);
+      const pipelineId = sceneInfo?.pipelineId;
+      if (sceneInfo == undefined || pipelineId == undefined) {
+        Logger.error(TAG, `initAllEffectNode get null sceneInfo`);
+        return FAILED;
+      }
+      const pipelineInfo = pipelineIdToPipelineInfoMap.get(pipelineId);
+      if (pipelineInfo == undefined) {
+        Logger.error(TAG, `initAllEffectNode get null pipelineInfo`);
+        return FAILED;
+      }
+      let status = audioNapi.multiPipelineEnvPrepare(pipelineId);
+      if (status != SUCCESS) {
+        Logger.error(TAG, `multiPipelineEnvPrepare ERROR while initAllInputNode`);
+        return FAILED;
+      }
+      for (const inputFile of sceneInfo.inputFiles) {
+        const inputId = inputFile.inputId;
+        let effectIndex = 0;
+        for (const effect of inputFile.effect) {
+          const effectObj = inputFile.effectStr[effectIndex++];
+          const nodeType: NodeType = getNodeTypeFromString(effect.type);
+          switch (nodeType) {
+            case NodeType.NR:
+              let NRId: string = util.generateRandomUUID(true);
+              let status: number = audioNapi.addNoiseReduction(NRId, inputId);
+              if (status != SUCCESS) {
+                Logger.error(TAG, `addNoiseReduction error number is ${status}`);
+                return FAILED;
+              } else {
+                Logger.info(TAG, `addNoiseReduction node successful!!!`);
+              }
+              break;
+            case NodeType.SEPARATION:
+              let AISSId: string = util.generateRandomUUID(true);
+              status = audioNapi.addAudioSeparation(0, AISSId, inputId);
+              if (status != SUCCESS) {
+                Logger.error(TAG, `addAudioSeparation error number is ${status}`);
+                return FAILED;
+              } else {
+                Logger.info(TAG, `addAudioSeparation node successful!!!`);
+              }
+              pipelineInfo.multiRenderFrameFlag = true
+              break;
+            case NodeType.ENV:
+              let ENVId: string = util.generateRandomUUID(true);
+              const envMode:number = Object(effectObj)["mode"];
+              Logger.info(TAG, `multiStartEnvEffect mode=${envMode}`);
+              status = audioNapi.startEnvEffect(inputId, ENVId, envMode);
+              if (status != SUCCESS) {
+                Logger.error(TAG, `multiStartEnvEffect error number is ${status}`);
+                return FAILED;
+              } else {
+                Logger.info(TAG, `multiStartEnvEffect node successful!!!`);
+              }
+              break;
+            case NodeType.FIELD:
+              let FIELDId: string = util.generateRandomUUID(true);
+              const fieldMode:number = Object(effectObj)["mode"];
+              Logger.info(TAG, `multiStartFieldEffect mode=${fieldMode}`);
+              status = audioNapi.startFieldEffect(inputId, fieldMode, FIELDId);
+              if (status != SUCCESS) {
+                Logger.error(TAG, `startFieldEffect error number is ${status}`);
+                return FAILED;
+              } else {
+                Logger.info(TAG, `startFieldEffect node successful!!!`);
+              }
+              break;
+            case NodeType.VB:
+              let VBId: string = util.generateRandomUUID(true);
+              const vbMode:number = Object(effectObj)["mode"];
+              Logger.info(TAG, `multiStartVBEffect mode=${vbMode}`);
+              status = audioNapi.startVBEffect(inputId, vbMode, VBId);
+              if (status != SUCCESS) {
+                Logger.error(TAG, `startVBEffect error number is ${status}`);
+                return FAILED;
+              } else {
+                Logger.info(TAG, `startVBEffect node successful!!!`);
+              }
+              break;
+            case NodeType.EQ:
+              let EQId: string = util.generateRandomUUID(true);
+              const eqMode = effect.mode;
+              Logger.info(TAG, `multiStartVBEffect mode=${eqMode}`);
+              if (effect.gains == undefined || effect.gains.length == 0) {
+                status = audioNapi.setEquailizerMode(eqMode, EQId, inputId);
+              } else {
+                status = audioNapi.setEqualizerFrequencyBandGains(effect.gains, EQId, inputId);
+              }
+              if (status != SUCCESS) {
+                Logger.error(TAG, `EQ Effect error number is ${status}`);
+                return FAILED;
+              } else {
+                Logger.info(TAG, `EQ Effect node successful!!!`);
+              }
+              break;
+            case NodeType.GENERAL_VOICE_CHANGE:
+              let generalId: string = util.generateRandomUUID(true);
+              const generalMode = effect.mode;
+              Logger.info(TAG, `startGeneralVoiceChange mode=${generalMode}`);
+              status = audioNapi.startGeneralVoiceChange(inputId, generalMode, generalId);
+              if (status != SUCCESS) {
+                Logger.error(TAG, `startGeneralVoiceChange error number is ${status}`);
+                return FAILED;
+              } else {
+                Logger.info(TAG, `startGeneralVoiceChange successful!!!`);
+              }
+              break;
+            case NodeType.PURE_VOICE_CHANGE:
+              let pureId: string = util.generateRandomUUID(true);
+              const gender:number = Object(effectObj)["gender"];
+              const changeType:number = Object(effectObj)["changeType"];
+              status = audioNapi.startPureVoiceChange(inputId, pureId, gender, 0, changeType);
+              if (status != SUCCESS) {
+                Logger.error(TAG, `startPureVoiceChange error number is ${status}`);
+                return FAILED;
+              } else {
+                Logger.info(TAG, `startPureVoiceChange successful!!!`);
+              }
+              break;
+            case NodeType.SOUND_SPEED_TONE:
+              let soundSpeedToneId: string = util.generateRandomUUID(true);
+              const pureMode = effect.mode;
+              Logger.info(TAG, `startPureVoiceChange mode=${pureMode}`);
+              const soundSpeed:number = Object(effectObj)["soundSpeed"];
+              const soundTone:number = Object(effectObj)["soundTone"];
+              status = audioNapi.setSoundSpeedTone(inputId, soundSpeedToneId, soundSpeed, soundTone);
+              if (status != SUCCESS) {
+                Logger.error(TAG, `setSoundSpeedTone error number is ${status}`);
+                return FAILED;
+              } else {
+                Logger.info(TAG, `setSoundSpeedTone successful!!!`);
+              }
+              break;
+            case NodeType.SPACE_RENDER:
+              let spaceRenderId: string = util.generateRandomUUID(true);
+              const spaceRenderMode = effect.mode;
+              const x:number = Object(effectObj)["x"];
+              const y:number = Object(effectObj)["y"];
+              const z:number = Object(effectObj)["z"];
+              status = FAILED;
+              if (spaceRenderMode === 0) {
+                status = audioNapi.startFixedPositionEffect(x, y, z, spaceRenderId, inputId);
+              }
+              if (spaceRenderMode === 1) {
+                const surroundTime:number = Object(effectObj)["surroundTime"];
+                const surroundDirection:number = Object(effectObj)["surroundDirection"];
+                status = audioNapi.startDynamicRenderEffect(x,  y, z, surroundTime, surroundDirection, spaceRenderId, inputId);
+              }
+              if (spaceRenderMode === 2) {
+                const extRadius:number = Object(effectObj)["extRadius"];
+                const extAngle:number = Object(effectObj)["extAngle"];
+                status = audioNapi.startExpandEffect(extRadius, extAngle, spaceRenderId, inputId);
+              }
+              if (status != SUCCESS) {
+                Logger.error(TAG, `SPACE_RENDER error number is ${status}`);
+                return FAILED;
+              } else {
+                Logger.info(TAG, `add SPACE_RENDER successful!!!`);
+              }
+              break;
+          }
+        }
+        Logger.info(TAG, `all effect node of input inited, inputId :${inputId}, pipelineId:${pipelineId}`);
+      }
+      Logger.info(TAG, `all effect node of pipeline inited, pipelineId:${pipelineId}`);
+    }
+    return SUCCESS;
+  }
+
+  destroyPipeline() {
+    Logger.info(TAG, "destroyPipeline start");
+    if (preparedPipelineList.length == 0) {
+      return;
+    }
+    preparedPipelineList.forEach((pipelineId: string) => {
+      pipelineIdToPipelineInfoMap.get(pipelineId)?.inputIdList.forEach((inputId: string) => {
+        audioNapi.multiPipelineEnvPrepare(pipelineId);
+        audioNapi.multiDeleteSong(inputId);
+      })
+    })
+    if (preparedPipelineList.length >= 1) {
+      audioNapi.destroyMultiPipeline();
+    } else {
+      Logger.error(TAG, 'pipelineList is blank while destroy');
+    }
+    preparedPipelineList.length = 0;
+    Logger.info(TAG, "destroyPipeline end");
+  }
+
   async saveSingleFile(pipelineId: string, pcmBuffer: ArrayBuffer[], audioFormate: string, outputInfo: OutputFile,
     multiRenderFrameFlag: boolean): Promise<number> {
 
@@ -1229,9 +1337,9 @@ export struct AutoTest {
     })
     try {
       let newFileName1 = `${outputInfo.nameTemplate}${multiRenderFrameFlag ? "_Voice" :
-        ""}_${getDateStringWithTimeStamp(new Date().getTime(), 1)}.wav`;
+        ""}_${getDateStringWithTimeStamp(new Date().getTime())}.wav`;
       let newFileName2 = `${outputInfo.nameTemplate}${multiRenderFrameFlag ? "_Accompaniment" :
-        ""}_${getDateStringWithTimeStamp(new Date().getTime(), 1)}.wav`;
+        ""}_${getDateStringWithTimeStamp(new Date().getTime())}.wav`;
       const outputFilePath = multiRenderFrameFlag ? [`${outputPath}/${newFileName1}`, `${outputPath}/${newFileName2}`] :
         [`${outputPath}/${newFileName1}`];
       outputFilePath.forEach((path: string, index: number) => {
@@ -1269,7 +1377,7 @@ export struct AutoTest {
       } catch (e) {
         Logger.error(TAG, `Get MD5 failed, error : ${e}`)
       }
-      if (expectedFileMd5 != undefined && checkMd5IsEqual(outputFileMd5, expectedFileMd5)) {
+      if (expectedFileMd5 != undefined && !checkMd5IsEqual(outputFileMd5, expectedFileMd5)) {
         Logger.error(TAG,
           `file MD5 compare ERROR --- file:${outputFilePath}; md5Value:${outputFileMd5}; expectedMd5:${expectedFileMd5}`);
         this.getUIContext().showAlertDialog({
@@ -1287,33 +1395,6 @@ export struct AutoTest {
     }
   }
 
-  async initAutoTestDir() {
-    let documentSaveOptions = new picker.DocumentSaveOptions();
-    documentSaveOptions.pickerMode = 1;
-    let context = getContext() as common.Context;
-    let documentPicker = new picker.DocumentViewPicker(context);
-    documentPicker.save(documentSaveOptions, (err: BusinessError, documentSaveResult: Array<string>) => {
-      if (err) {
-        Logger.error(TAG,
-          `DocumentViewPicker.save failed with err, code is: ${err.code}, message is: ${err.message}`);
-        return;
-      }
-      Logger.info(TAG,
-        'DocumentViewPicker.save successfully, documentSaveResult uri: ' + JSON.stringify(documentSaveResult));
-      let uri = documentSaveResult[0];
-      let filePath = new fileUri.FileUri(uri + `/init.txt`).path;
-      // documentSaveResult数组中只有一个路径
-      let file = fs.openSync(filePath, fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE);
-      fs.writeSync(file.fd, new ArrayBuffer(0));
-      Logger.info(TAG, `audiodemo dir init success`);
-      fs.closeSync(file);
-      dirCheckList.forEach((dir: string) => {
-        let dirPath = new fileUri.FileUri(`${uri}/${dir}`).path;
-        fs.mkdirSync(dirPath);
-      })
-    })
-  }
-
   makeNodeMapNotBlank(nodeId: string): NodeInfo {
     let nodeInfo = nodeInfoIdToNodeInfoMap.get(nodeId);
     if (nodeInfo == undefined) {
@@ -1324,13 +1405,13 @@ export struct AutoTest {
 
   generateSingleReportInfo(pipelineId: string) {
     const endTime = new Date().getTime();
-    const csvFileSavePath = `execute_report_${getDateStringWithTimeStamp(endTime, 1)}.csv`;
+    const csvFileSavePath = `execute_report_${getDateStringWithTimeStamp(endTime)}.csv`;
     const singleReport = pipelineIdToSingleReportMap.get(pipelineId);
     if (singleReport == undefined) {
       return;
     }
     singleReport.endTimeStamp = endTime;
-    singleReport.endTime = getDateStringWithTimeStamp(endTime);
+    singleReport.endTime = getDateStringWithTimeStamp(endTime, 0);
     singleReport.costTime = endTime - singleReport.startTimeStamp;
     singleReport.result = true;
     singleReport.exeReportPath = csvFileSavePath;
@@ -1339,7 +1420,7 @@ export struct AutoTest {
 
   async saveSingleCaseExecuteReport(summary: string) {
     Logger.info(TAG, `saveSingleCaseExecuteReport start summary=${summary}`);
-    const csvFileSavePath = `${outputPath}/execute_report_${getDateStringWithTimeStamp(new Date().getTime(), 1)}.csv`;
+    const csvFileSavePath = `${outputPath}/execute_report_${getDateStringWithTimeStamp(new Date().getTime())}.csv`;
     let csvFileInfoText = await this.getCsvTextOfSingeCase(summary);
     let csvText = `执行用例: ${summary},,,,,,,\n` + csvReportHeaderText + csvFileInfoText + ",,,,,,,\n";
     const csvTextWithBom = this.addBOMToStartOfString(csvText);
@@ -1352,7 +1433,7 @@ export struct AutoTest {
 
   async saveAllCaseExecuteReport() {
     Logger.info(TAG, "saveAllCaseExecuteReport start");
-    const csvFileSavePath = `${outputPath}/execute_report_${getDateStringWithTimeStamp(new Date().getTime(), 1)}.csv`;
+    const csvFileSavePath = `${outputPath}/execute_report_${getDateStringWithTimeStamp(new Date().getTime())}.csv`;
     let csvText = ``;
     const summaryArray = Array.from(jsonSummaryToJsonFileInfoMap.keys());
     const promises = summaryArray.map(async (summary: string) => {
@@ -1403,7 +1484,7 @@ export struct AutoTest {
         inputFileReportText = inputCsvRet[0];
         inputDurationText = inputCsvRet[1];
       })
-    await this.getMetadataCsvTextOfoutputFiles(sceneInfoIdToSceneInfoMap.get(singleReport.sceneInfoId)?.outputFile.outputFileList)
+    await this.getMetadataCsvTextOfOutputFiles(sceneInfoIdToSceneInfoMap.get(singleReport.sceneInfoId)?.outputFile.outputFileList)
       .then((outputCsvRet: string) => {
         outputFileReportText = outputCsvRet;
       })
@@ -1461,7 +1542,7 @@ export struct AutoTest {
     return [ret, durationStr];
   }
 
-  async getMetadataCsvTextOfoutputFiles(outputFiles: string[] | undefined): Promise<string> {
+  async getMetadataCsvTextOfOutputFiles(outputFiles: string[] | undefined): Promise<string> {
     if (outputFiles == undefined) {
       return "OutputFiles open FAILED";
     }

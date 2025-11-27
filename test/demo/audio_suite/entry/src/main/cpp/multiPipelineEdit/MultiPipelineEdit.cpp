@@ -17,10 +17,19 @@
 #include <multiPipelineEdit/MultiPipelineEdit.h>
 #include "./callback/RegisterCallback.h"
 #include "./audioEffectNode/Output.h"
-#include "/audioEffectNode/Equailizer.h"
-#include "/audioEffectNode/VoiceBeautifier.h"
-#include "/audioEffectNode/Input.h"
-#include "audioEffectNode/SoundField.h"
+#include <./utils/Utils.h>
+#include "ohaudio/native_audio_suite_base.h"
+#include "ohaudio/native_audio_suite_engine.h"
+#include "NodeManager.h"
+#include "PipelineManager.h"
+ 
+#include "audioSuiteError/AudioSuiteError.h"
+#include <multimedia/player_framework/native_avdemuxer.h>
+#include <multimedia/player_framework/native_avsource.h>
+#include <multimedia/player_framework/native_avcodec_base.h>
+#include <multimedia/player_framework/native_avformat.h>
+#include <multimedia/player_framework/native_avbuffer.h>
+
 
 const int GLOBAL_RESMGR = 0xFF00;
 const int FIRST_ARGV_PARAM = 0;
@@ -59,22 +68,82 @@ OH_AudioSuitePipeline **g_multiAudioSuitePipeline =
 int g_initedPipelineNum = 0;
 // engine全局唯一,不可重复创建
 bool g_engineInitedFlag = false;
+std::atomic<bool> g_startMultiProcess {true};
 OH_AudioSuiteEngine *g_multiAudioSuiteEngine;
 // 创造 output builder 构造器
 OH_AudioNodeBuilder *g_multiBuilderOut;
 std::unordered_map<std::string, std::shared_ptr<PipelineManager>> pipelineIdToPipelineManagerMap;
+std::vector<std::string> initedPipelineIdArray = {};
 
 void MultiStoreTotalBuffToMap(const char *totalBuff, size_t size, const std::string &key)
 {
     std::lock_guard<std::mutex> lock(g_threadLock);
     OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
                  "audioEditTest storeTotalBuffToMap totalBuff:%{public}p, size:%{public}zu", totalBuff, size);
-    if (size > 0 && totalBuff != nullptr) {
-        std::vector<uint8_t> buffer(totalBuff, totalBuff + size);
-        threadPipelineManager->writeDataBufferMap[key] = buffer;
-        return;
-    }
     OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "audioEditTest storeTotalBuffToMap failed");
+}
+
+void MultiRenderFrameAsync(RenderFrameAsyncParam *param)
+{
+    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "RenderFrameAsync start pipelineId:%{public}s",
+                 threadPipelineManager->pipelineId.c_str());
+    std::future<OH_AudioSuite_Result> futureTask = std::async(std::launch::async, OH_AudioSuiteEngine_MultiRenderFrame,
+        param->audioSuitePipeline,param->ohAudioDataArray, &param->responseSize, &param->finishedFlag);
+    OH_AudioSuite_Result futureResult = futureTask.get();
+    if (futureResult == AUDIOSUITE_SUCCESS) {
+        memcpy(static_cast<char *>(param->firAudioData) + *param->firstBufferSize,
+               param->ohAudioDataArray->audioDataArray[BITS_PER_SAMPLE_0], param->responseSize);
+        memcpy(static_cast<char *>(param->secAudioData) + *param->secondBufferSize,
+                param->ohAudioDataArray->audioDataArray[BITS_PER_SAMPLE_1], param->responseSize);
+        *param->secondBufferSize += param->responseSize;
+        *param->firstBufferSize += param->responseSize;
+        OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
+                     "audioEditTest OH_AudioSuiteEngine_RenderFrame frameSize: %{public}d, resultTotalSize: %{public}zu"
+                     ", writeSize : %{public}d, finished: %{public}s",  param->requestFrameSize,
+                     *param->firstBufferSize, param-> responseSize, (param->finishedFlag ? "true" : "false"));
+        if (!param->finishedFlag) {
+            MultiRenderFrameAsync(param);
+        } else {
+            FreeBuffer(param->firstAudioBuffer);
+            *param->firstAudioBuffer = (char *)malloc(*param->firstBufferSize);
+            memcpy(param->firstAudioBuffer, param->firAudioData, *param->firstBufferSize);
+            OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "audioEditTest renDerFrame memcpy "
+                     "firBuff: %{public}p, firstBufferSize:%{public}zu", param->firstAudioBuffer, *param->firstBufferSize);
+                        FreeBuffer(param->secondAudioBuffer);
+            param->secondAudioBuffer = (char *)malloc(*param->secondBufferSize);
+            memcpy(param->secondAudioBuffer, param->secAudioData, *param->secondBufferSize);
+            OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "audioEditTest renDerFrame "
+                         "memcpy secBuff: %{public}p, g_totalSize:%{public}zu", param->secondAudioBuffer, *param->secondBufferSize);
+        }
+    }
+}
+
+void RenderFrameAsync(RenderFrameAsyncParam *param)
+{
+    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "RenderFrameAsync start pipelineId:%{public}s",
+                 threadPipelineManager->pipelineId.c_str());
+    std::future<OH_AudioSuite_Result> futureTask = std::async(std::launch::async, OH_AudioSuiteEngine_RenderFrame,
+        param->audioSuitePipeline,param->audioData,param->requestFrameSize,&param->responseSize, &param->finishedFlag);
+    OH_AudioSuite_Result futureResult = futureTask.get();
+    if (futureResult == AUDIOSUITE_SUCCESS) {
+        memcpy(static_cast<char *>(param->firAudioData) + *param->firstBufferSize, param->audioData, param->responseSize);
+        *param->firstBufferSize += param->responseSize;
+        OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
+                     "audioEditTest OH_AudioSuiteEngine_RenderFrame frameSize: %{public}d, resultTotalSize: %{public}zu"
+                     ", writeSize : %{public}d, finished: %{public}s", param->requestFrameSize,
+                     *param->firstBufferSize, param-> responseSize, (param->finishedFlag ? "true" : "false"));
+        if (!param->finishedFlag) {
+            RenderFrameAsync(param);
+        } else {
+            FreeBuffer(param->firstAudioBuffer);
+            *param->firstAudioBuffer = (char *)malloc(*param->firstBufferSize);
+            memcpy(*param->firstAudioBuffer, param->firAudioData, *param->firstBufferSize);
+            OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "audioEditTest renDerFrame memcpy "
+                     "firBuff: %{public}p, firstBufferSize:%{public}zu",
+                     *param->firstAudioBuffer, *param->firstBufferSize);
+            freeBuffer(param);
+        }
+    }
 }
 
 OH_AudioSuite_Result GetMultiRenderFrameOutput(char *&firData, char *&secData, size_t &firDataSize,
@@ -82,7 +151,6 @@ OH_AudioSuite_Result GetMultiRenderFrameOutput(char *&firData, char *&secData, s
 {
     OH_AudioSuitePipeline *threadPipeline = threadPipelineManager->audioSuitePipeline;
     OH_AudioFormat threadAudioFormatOutput = threadPipelineManager->audioFormatOutput;
-    int32_t writeSize = 0;
     int32_t bitsPerSample = GetBitsPerSample(threadAudioFormatOutput.sampleFormat);
     int32_t frameSize =
         20 * threadAudioFormatOutput.samplingRate * threadAudioFormatOutput.channelCount / 1000 * bitsPerSample / 8;
@@ -94,35 +162,23 @@ OH_AudioSuite_Result GetMultiRenderFrameOutput(char *&firData, char *&secData, s
     ohAudioDataArray->arraySize = ARRAY_SIZE_2;
     ohAudioDataArray->requestFrameSize = frameSize;
     OH_AudioSuite_Result result;
-
-    do {
-        result =
-            OH_AudioSuiteEngine_MultiRenderFrame(threadPipeline, ohAudioDataArray, &writeSize, &finishedFlag);
-        OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-                     "audioEditTest OH_AudioSuiteEngine_MultiRenderFrame "
-                     "frameSize: %{public}d,writeSize:%{public}d,finishedFlag : %{public}s",
-                     ohAudioDataArray->requestFrameSize, writeSize, (finishedFlag ? "true" : "false"));
-        if (result != OH_AudioSuite_Result::AUDIOSUITE_SUCCESS) {
-            OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-                         "audioEditTest OH_audioSuiteEngine_RenderFrame result is %{public}d",
-                         static_cast<int>(result));
-            return result;
-        }
-
-        // 每次保存一次获取的buffer值 ...
-        std::copy(static_cast<const char*>(ohAudioDataArray->audioDataArray[0]),
-            static_cast<const char*>(ohAudioDataArray->audioDataArray[0]) + writeSize,
-            static_cast<char*>(firData) + firDataSize);
-        std::copy(static_cast<const char*>(ohAudioDataArray->audioDataArray[1]),
-            static_cast<const char*>(ohAudioDataArray->audioDataArray[1]) + writeSize,
-            static_cast<char*>(secData) + secDataSize);
-        firDataSize += writeSize;
-        secDataSize += writeSize;
-        OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-                     "audioEditTest OH_AudioSuiteEngine_RenderFrame resultTotalSize: %{public}zu, writeSize : "
-                     "%{public}d, finished: %{public}s",
-                     firDataSize, writeSize, (finishedFlag ? "true" : "false"));
-    } while (!finishedFlag);
+    RenderFrameAsyncParam *param = new RenderFrameAsyncParam();
+    param->audioSuitePipeline = threadPipeline;
+    param->ohAudioDataArray = ohAudioDataArray;
+    param->firAudioData = firData;
+    param->firstBufferSize = &firDataSize;
+    param->secAudioData = secData;
+    param->secondBufferSize = &secDataSize;
+    param->requestFrameSize = frameSize;
+    param->responseSize = 0;
+    param->finishedFlag = finishedFlag;
+    param->firstAudioBuffer = &threadPipelineManager->firstAudioBuffer;
+    param->secondAudioBuffer = threadPipelineManager->secondAudioBuffer;
+    MultiRenderFrameAsync(param);
+    for (int i = 0; i < ARRAY_SIZE_2; i++) {
+        FreeBuffer((char **)ohAudioDataArray->audioDataArray[i]);
+    }
+    FreeBuffer((char **)&param);
     return result;
 }
 
@@ -130,7 +186,6 @@ OH_AudioSuite_Result GetRenderFrameOutput(char *&firData, size_t frameSize, size
 {
     OH_AudioSuitePipeline *threadPipeline = threadPipelineManager->audioSuitePipeline;
     OH_AudioSuite_Result result;
-    int32_t writeSize = 0;
     if (frameSize <= 0 || frameSize > MAX_FRAME_SIZE) {
         OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
             "audioEditTest GetRenderFrameOutput frameSize is invalid, cannot allocate memory");
@@ -141,36 +196,24 @@ OH_AudioSuite_Result GetRenderFrameOutput(char *&firData, size_t frameSize, size
     OH_AudioSuite_PipelineState pipeLineState;
     result = OH_AudioSuiteEngine_GetPipelineState(threadPipeline, &pipeLineState);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-        "audioEditTest OH_audioSuiteEngine_GetPipelineState11111 result: %{public}d --- pipeLineState: %{public}d",
+        "audioEditTest OH_audioSuiteEngine_GetPipelineState result: %{public}d --- pipeLineState: %{public}d",
         static_cast<int>(result), static_cast<int>(pipeLineState));
-    OH_LOG_Print(LOG_APP, LOG_WARN, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-        "audioEditTest renDerFrame frameSize:%{public}d", frameSize);
-    do {
-        result = OH_AudioSuiteEngine_RenderFrame(threadPipeline, audioData, frameSize, &writeSize, &finishedFlag);
-        OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-                     "audioEditTest OH_AudioSuiteEngine_RenderFrame frameSize: %{public}zu,writeSize:%{public}d "
-                     "finishedFlag : %{public}s, result: %{public}d",
-                     frameSize, writeSize, (finishedFlag ? "true" : "false"), static_cast<int>(result));
-        if (result != OH_AudioSuite_Result::AUDIOSUITE_SUCCESS) {
-            OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-                         "audioEditTest OH_audioSuiteEngine_RenderFrame result is %{public}d",
-                         static_cast<int>(result));
-            break;
-        }
-        // 每次保存一次获取的buffer值 ...
-        std::copy(static_cast<const char*>(audioData),
-            static_cast<const char*>(audioData) + writeSize,
-            static_cast<char*>(firData) + firDataSize);
-        firDataSize += writeSize;
-        OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-                     "audioEditTest OH_AudioSuiteEngine_RenderFrame resultTotalSize: %{public}zu, writeSize : "
-                     "%{public}d, finished: %{public}s",
-                     firDataSize, writeSize, (finishedFlag ? "true" : "false"));
-    } while (!finishedFlag);
-    return result;
+    RenderFrameAsyncParam *param = new RenderFrameAsyncParam();
+    param->audioSuitePipeline = threadPipeline;
+    param->firAudioData = firData;
+    param->firstBufferSize = &threadPipelineManager->firstBufferSize;
+    param->requestFrameSize = frameSize;
+    param->responseSize = 0;
+    param->audioData = audioData;
+    param->finishedFlag = finishedFlag;
+    param->firstAudioBuffer = &threadPipelineManager->firstAudioBuffer;
+    RenderFrameAsync(param);
+    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, 
+                 "RenderFrameAsync done, pipeline:%{public}s", threadPipelineManager->pipelineId.c_str());
+    return OH_AudioSuite_Result::AUDIOSUITE_SUCCESS;
 }
 
-OH_AudioSuite_Result MultiPipelineRenderFrame()
+OH_AudioSuite_Result MultiPipelineRenderFrame(napi_env env)
 {
     OH_AudioSuitePipeline *threadPipeline = threadPipelineManager->audioSuitePipeline;
     bool &multiRenderFrameFlag = threadPipelineManager->multiRenderFrameFlag;
@@ -256,6 +299,7 @@ napi_value MultiPipelineEnvPrepare(napi_env env, napi_callback_info info)
                      pipelineId.c_str());
     }
     threadPipelineManager = pipelineManager;
+    g_nodeManager = pipelineManager->nodeManager;
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
                  "multiPipelinePrepare threadPipelineManager=%{public}p", threadPipelineManager.get());
     napi_create_int64(env, static_cast<int>(result), &napiValue);
@@ -305,6 +349,7 @@ napi_value AudioEditNodeInitMultiPipeline(napi_env env, napi_callback_info info)
                      "pipelineIdToPipelineManagerMap key=%{public}s,value=%{public}p", pair.first.c_str(),
                      pair.second.get());
     }
+    initedPipelineIdArray.push_back(pipelineId);
     g_initedPipelineNum++;
     napi_value napiValue;
     napi_create_int64(env, static_cast<int>(result), &napiValue);
@@ -333,6 +378,15 @@ napi_value DestroyMultiPipeline(napi_env env, napi_callback_info info)
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
                  "audioEditTest OH_audioSuiteEngine_Destroy result: %{public}d", static_cast<int>(result));
     g_engineInitedFlag = false;
+    g_engineInitedFlag = false;
+    g_startMultiProcess = true;
+    g_nodeManager = g_singlePipelineNodeManager;
+    multiPipelineProcessMap.clear();
+    initedPipelineIdArray.clear();
+    napi_value napiValue;
+    for (FILE* file : g_activedFileArray) {
+        fclose(file);
+    }
     napi_value napiValue;
     napi_create_int64(env, static_cast<int>(result), &napiValue);
     return napiValue;
@@ -408,28 +462,24 @@ int32_t MultiWriteDataCallBack(OH_AudioNode *audioNode, void *userData, void *au
     // 处理音频数据   此处如果是nullptr，是demo获取音频数据的问题，非底层接口问题
     MultiUserData *curMultiUserData = static_cast<MultiUserData *>(userData);
     std::string inputId = curMultiUserData->inputId;
+    std::string pipelineId = curMultiUserData->pipelineId;
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,"WriteDataCallBack inputId: %{public}s,"
-                  "pipelineId:%{public}s", inputId.c_str(), curMultiUserData->pipelineId.c_str());
-    std::shared_ptr<PipelineManager> threadPipelineManager =
-        pipelineIdToPipelineManagerMap[curMultiUserData->pipelineId];
-    std::map<std::string, std::vector<uint8_t>> &writeDataBufferMap = threadPipelineManager->writeDataBufferMap;
+                  "pipelineId:%{public}s", inputId.c_str(), pipelineId.c_str());
+    if (pipelineIdToPipelineManagerMap.find(pipelineId) == pipelineIdToPipelineManagerMap.end()) {
+        OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "pipelineIdToPipelineManagerMap get null");
+        return 0;
+    }
+    std::shared_ptr<PipelineManager> threadPipelineManager = pipelineIdToPipelineManagerMap[pipelineId];
+    std::map<std::string, FILE*> writeDataFileMap = threadPipelineManager->writeDataFileMap;
     float &inputDataProgress = threadPipelineManager->inputDataProgress;
     int32_t totalSize = curMultiUserData->bufferSize;
     size_t &totalWriteAudioDataSize = curMultiUserData->totalWriteAudioDataSize;
-    auto it = writeDataBufferMap.find(inputId);
-    if (it == writeDataBufferMap.end()) {
-        OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-                     "audioEditTest WriteDataCallBack writeDataBufferMap_ is end");
-        *finished = true;
-        return 0;
-    }
+    auto it = writeDataFileMap.find(inputId);
     int32_t remainingDataSize = totalSize - totalWriteAudioDataSize;
     int32_t actualDataSize = std::min(audioDataSize, remainingDataSize);
     inputDataProgress += (static_cast<double>(actualDataSize) / static_cast<double>(totalSize) * HUNDRED_NUM);
     // 将数据从inputBuffer复制到audioData
-    std::copy(reinterpret_cast<const char*>(it->second.data() + totalWriteAudioDataSize),
-        reinterpret_cast<const char*>(it->second.data() + totalWriteAudioDataSize) + actualDataSize,
-        static_cast<char*>(audioData));
+    fread(audioData, 1, actualDataSize, it->second);
     // 跟新已写入的数据量
     totalWriteAudioDataSize += actualDataSize;
     int32_t padSize = audioDataSize - remainingDataSize;
@@ -438,13 +488,20 @@ int32_t MultiWriteDataCallBack(OH_AudioNode *audioNode, void *userData, void *au
         std::fill(static_cast<char*>(audioData) + actualDataSize,
             static_cast<char*>(audioData) + actualDataSize + padSize, 0);
     }
-
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
+    double process = (double)totalWriteAudioDataSize / totalSize;
+    if (multiPipelineProcessMap.find(pipelineId) != multiPipelineProcessMap.end()) {
+        multiPipelineProcessMap[pipelineId] = process;
+    }
+        OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
                  "audioEditTest WriteDataCallBack totalSize: %{public}d, totalWriteAudioDataSize: %{public}zu, "
-                 "audioDataSize: %{public}d, actualDataSize:%{public}d, padSize: %{public}d",
-                 totalSize, totalWriteAudioDataSize, audioDataSize, actualDataSize, padSize);
+                 "audioDataSize: %{public}d, actualDataSize:%{public}d, padSize: %{public}d, process: %{public}f",
+                 totalSize, totalWriteAudioDataSize, audioDataSize, actualDataSize, padSize, process);
     if (totalWriteAudioDataSize >= totalSize) {
+        OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
+                     "audioEditTest WriteDataCallBack is finished");
+        *finished = true;
         inputDataProgress = 100.f;
+        multiPipelineProcessMap[pipelineId] = 1;
     }
     return actualDataSize;
 }
@@ -499,9 +556,7 @@ void MultiCreateInputNode(napi_env env, const std::string &inputId, napi_value &
     char *threadinputBuffer = threadPipelineManager->inputBuffer;
     size_t threadtotalInputDataSize = threadPipelineManager->totalInputDataSize;
     MultiStoreTotalBuffToMap(threadinputBuffer, threadtotalInputDataSize, inputId);
-    auto it = threadPipelineManager->writeDataBufferMap.find(inputId);
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-                 "audioEditTest AudioInAndOutInit writeDataBufferMap_[inputId] length: %{public}zu", it->second.size());
+
     // 创造 builder 构造器
     OH_AudioNodeBuilder *builderIn;
     result = OH_AudioSuiteNodeBuilder_Create(&builderIn);
@@ -543,7 +598,6 @@ void MultiUpdateInputNode(OH_AudioSuite_Result &result, const UpdateInputNodePar
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "audioEditTest MultiUpdateInputNode start");
     OH_AudioFormat &audioFormatInput = threadPipelineManager->audioFormatInput;
     OH_AudioFormat &audioFormatOutput = threadPipelineManager->audioFormatOutput;
-    std::map<std::string, std::vector<uint8_t>> writeDataBufferMap = threadPipelineManager->writeDataBufferMap;
     // 设置采样率
     audioFormatInput.samplingRate = SetSamplingRate(params.sampleRate);
     // 设置声道
@@ -564,74 +618,8 @@ void MultiUpdateInputNode(OH_AudioSuite_Result &result, const UpdateInputNodePar
     result = OH_AudioSuiteEngine_SetAudioFormat(inPutNodes[0].physicalNode, &audioFormatInput);
     const std::vector<Node> outPutNodes = g_nodeManager->getNodesByType(OH_AudioNode_Type::OUTPUT_NODE_TYPE_DEFAULT);
     result = OH_AudioSuiteEngine_SetAudioFormat(outPutNodes[0].physicalNode, &audioFormatOutput);
-    // 添加音频，将音频的buffer出存储到map中，， 上一行中的memcpy可以考虑删除了
-    if (g_writeDataBufferMap.find(params.inputId) != g_writeDataBufferMap.end()) {
-        // 键存在，执行删除操作
-        g_writeDataBufferMap.erase(params.inputId);
-    }
     MultiStoreTotalBuffToMap(threadPipelineManager->inputBuffer, threadPipelineManager->totalInputDataSize,
                              params.inputId);
-    auto it = g_writeDataBufferMap.find(params.inputId);
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-                 "audioEditTest AudioInAndOutInit g_writeDataBufferMap[inputId] length: %{public}d", it->second.size());
-    UserData *data = new UserData();
-    data->id = params.inputId;
-    // 后面可以考虑去掉totalSize_，用入参形式传入
-    data->bufferSize = g_totalSize;
-    data->totalWriteAudioDataSize = 0;
-    data->isResetTotalWriteAudioDataSize = false;
-}
-
-void MultiReadTrackSamples(OH_AVDemuxer *demuxer, uint32_t trackIndex, int bufferSize, std::atomic<bool> &isEnd,
-                           std::shared_ptr<PipelineManager> threadPipelineManager)
-{
-    char *&threadinputBuffer = threadPipelineManager->inputBuffer;
-    size_t &threadtotalInputDataSize = threadPipelineManager->totalInputDataSize;
-    threadtotalInputDataSize = 0;
-    threadinputBuffer = nullptr;
-    // 添加解封装轨道
-    if (OH_AVDemuxer_SelectTrackByID(demuxer, trackIndex) != AV_ERR_OK) {
-        OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "select audio track failed: %{pbulic}d",
-                     trackIndex);
-    }
-    // 创建缓冲区
-    if (bufferSize <= 0 || bufferSize > MAX_BUFFER_SIZE) {
-        OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-            "audioEditTest GetRenderFrameOutput bufferSize is invalid, cannot allocate memory");
-        return;
-    }
-    OH_AVBuffer *buffer = OH_AVBuffer_Create(bufferSize);
-    char *totalBuffer = (char *)malloc(bufferSize);
-    if (buffer == nullptr) {
-        OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "create buffer failed");
-    }
-    OH_AVCodecBufferAttr info;
-    int32_t ret;
-
-    while (!isEnd.load()) {
-        ret = OH_AVDemuxer_ReadSampleBuffer(demuxer, trackIndex, buffer);
-        if (ret == AV_ERR_OK) {
-            OH_AVBuffer_GetBufferAttr(buffer, &info);
-            // 将当前样本的数据复制到 totalBuff 中
-            std::copy(reinterpret_cast<const char*>(OH_AVBuffer_GetAddr(buffer)),
-                reinterpret_cast<const char*>(OH_AVBuffer_GetAddr(buffer)) + info.size,
-                static_cast<char*>(totalBuffer) + threadtotalInputDataSize);
-            threadtotalInputDataSize += info.size;
-            if (info.flags == OH_AVCodecBufferFlags::AVCODEC_BUFFER_FLAGS_EOS) {
-                isEnd.store(true);
-            }
-        } else {
-            OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-                         "get buffer failed");
-        }
-    }
-    threadinputBuffer = (char *)malloc(threadtotalInputDataSize);
-    std::copy(static_cast<const char*>(totalBuffer),
-        static_cast<const char*>(totalBuffer) + threadtotalInputDataSize,
-        static_cast<char*>(threadinputBuffer));
-    // 销毁缓冲区
-    free(totalBuffer);
-    OH_AVBuffer_Destroy(buffer);
 }
 
 bool MultiGetAudioProperties(OH_AVFormat *trackFormat, int32_t &sampleRate, int32_t &channels, int32_t &bitsPerSample)
@@ -667,13 +655,6 @@ bool MultiGetAudioProperties(OH_AVFormat *trackFormat, int32_t &sampleRate, int3
     threadAudioFormatOutput.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
 
     return true;
-}
-
-void MultiRunAudioThread(OH_AVDemuxer *demuxer, int32_t fileLength)
-{
-    std::atomic<bool> audioIsEnd{false};
-    std::thread audioThread(MultiReadTrackSamples, demuxer, 0, fileLength, std::ref(audioIsEnd), threadPipelineManager);
-    audioThread.join();
 }
 
 void MultiManageExistingOutputNodes(const std::string &inputId, const std::string &mixerId,
@@ -770,6 +751,15 @@ napi_value MultiAudioInAndOutInit(napi_env env, napi_callback_info info)
     if (status != napi_ok) {
         return ReturnResult(env, static_cast<AudioSuiteResult>(status));
     }
+    OH_LOG_Print(
+        LOG_APP, LOG_ERROR, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
+        "inputId: %{public}s, outputId: %{public}s, mixerId: %{public}s, fileName: %{public}s",
+        inputId.c_str(), outputId.c_str(), mixerId.c_str(), fileName.c_str());
+
+    FILE *inputFile = fopen(fileName.c_str(), "r");
+    int fd = fileno(inputFile);
+    fseek(inputFile, 0, SEEK_END);
+    int fileLength = ftell(inputFile);
     OH_AVSource *source = OH_AVSource_CreateWithFD(params.fd, 0, params.fileLength);
     if (source == nullptr) {
         return ReturnResult(env, AudioSuiteResult::DEMO_ERROR_FAILD);
@@ -791,7 +781,10 @@ napi_value MultiAudioInAndOutInit(napi_env env, napi_callback_info info)
         return ReturnResult(env, AudioSuiteResult::DEMO_ERROR_FAILD);
     }
     std::shared_ptr<NodeManager> &threadNodeManager = threadPipelineManager->nodeManager;
-    MultiRunAudioThread(demuxer, params.fileLength);
+    std::map<std::string, FILE*> &writeDataFileMap = threadPipelineManager->writeDataFileMap;
+    writeDataFileMap[inputId] = inputFile;
+    threadPipelineManager->totalInputDataSize = fileLength;
+    g_activedFileArray.push_back(inputFile);
     napi_value napiValue;
     OH_AudioSuite_Result result;
     Node inputNode = threadNodeManager->GetNodeById(params.inputId);
@@ -807,50 +800,6 @@ napi_value MultiAudioInAndOutInit(napi_env env, napi_callback_info info)
                                             std::to_string(bitsPerSample)};
     CallStringArrayCallback(audioFormat);
     return ReturnResult(env, static_cast<AudioSuiteResult>(result));
-}
-
-int MultiAddEffectNodeToNodeManager(std::string &inputNodeId, std::string &effectNodeId)
-{
-    std::shared_ptr<NodeManager> &threadNodeManager = threadPipelineManager->nodeManager;
-    OH_LOG_Print(
-        LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-        "audioEditTest AddEffectNodeToNodeManager start and inputNodeId is : %{public}s, effectNodeId is %{public}s,"
-        "threadNodeManager: %{public}p",
-        inputNodeId.c_str(), effectNodeId.c_str(), threadNodeManager.get());
-    // 添加效果节点，检查是否有混音节点，没有混音节点就将效果节点添加到output节点之前；有混音节点，获取到对应input节点id，按序插入到混音节点之前
-    const std::vector<Node> mixerNodes =
-        threadNodeManager->getNodesByType(OH_AudioNode_Type::EFFECT_NODE_TYPE_AUDIO_MIXER);
-    OH_AudioSuite_Result result;
-    Node node = threadNodeManager->GetNodeById(effectNodeId);
-    if (node.id.empty()) {
-        return -1;
-    }
-
-    if (mixerNodes.size() > 0) {
-        OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-                     "audioEditTest AddEffectNodeToNodeManager has mixerNodes");
-        Node node = threadNodeManager->GetNodeById(inputNodeId);
-        if (node.nextNodeId.empty()) {
-            return -ERROR_CODE_3;
-        }
-        while (threadNodeManager->GetNodeById(node.nextNodeId).type !=
-               OH_AudioNode_Type::EFFECT_NODE_TYPE_AUDIO_MIXER) {
-            node = threadNodeManager->GetNodeById(node.nextNodeId);
-            OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-                         "audioEditTest AddEffectNodeToNodeManager has mixerNodes and nextNode : %{public}s",
-                         node.id.c_str());
-        }
-        result = threadNodeManager->insertNode(effectNodeId, node.id, Direction::LATER);
-    } else {
-        const std::vector<Node> outPutNodes =
-            threadNodeManager->getNodesByType(OH_AudioNode_Type::OUTPUT_NODE_TYPE_DEFAULT);
-        result = threadNodeManager->insertNode(effectNodeId, outPutNodes[0].id, Direction::BEFORE);
-    }
-
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-                 "audioEditTest AddEffectNodeToNodeManager end and result is: %{public}d", static_cast<int>(result));
-
-    return result;
 }
 
 OH_AudioSuite_Result RemoveNodeMoreThanTwoSize(std::shared_ptr<NodeManager> &threadNodeManager, std::string inputId)
@@ -953,112 +902,6 @@ napi_value MultiDeleteSong(napi_env env, napi_callback_info info)
     return napiValue;
 }
 
-napi_value MultiSetEqualizerMode(napi_env env, napi_callback_info info)
-{
-    std::shared_ptr<NodeManager> &threadNodeManager = threadPipelineManager->nodeManager;
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-                 "SetEquailizerMode start, threadNodeManager:%{public}p", threadNodeManager.get());
-    napi_value napiValue;
-    size_t argc = 3;
-    napi_value *argv = new napi_value[argc];
-    napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
-    unsigned int equailizerMode = -1;
-    napi_get_value_uint32(env, argv[FIRST_ARGV_PARAM], &equailizerMode);
-    std::string equalizerId;
-    std::string inputId;
-    napi_status status = ParseNapiString(env, argv[SECOND_ARGV_PARAM], equalizerId);
-    status = ParseNapiString(env, argv[THIRD_ARGV_PARAM], inputId);
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "equalizerId: %{public}s, inputId: %{public}s, "
-                 "equailizerMode:%{public}d,", equalizerId.c_str(), inputId.c_str(), equailizerMode);
-    
-    Node eqNode = threadNodeManager->GetNodeById(equalizerId);
-    if (eqNode.physicalNode) {
-        OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-                     "audioEditTest SetEquailizerMode equalizer is exist");
-    } else {
-        // 创建均衡器节点
-        OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-                     "audioEditTest SetEquailizerMode crate EQUALIZER node");
-        eqNode.id = equalizerId;
-        eqNode.type = OH_AudioNode_Type::EFFECT_NODE_TYPE_EQUALIZER;
-        threadNodeManager->createNode(equalizerId, OH_AudioNode_Type::EFFECT_NODE_TYPE_EQUALIZER);
-        // 获取效果节点
-        eqNode = threadNodeManager->GetNodeById(equalizerId);
-        int resultInt = MultiAddEffectNodeToNodeManager(inputId, equalizerId);
-        OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-                     "audioEditTest AddEffectNodeToNodeManager result: %{public}d", resultInt);
-        if (resultInt != 0) {
-            napi_create_int64(env, resultInt, &napiValue);
-            return napiValue;
-        }
-    }
-
-    OH_AudioSuite_Result result =
-        OH_AudioSuiteEngine_SetEqualizerFrequencyBandGains(eqNode.physicalNode, SetEqualizerMode(equailizerMode));
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-                 "audioEditTest OH_AudioSuiteEngine_SetEqualizerMode result: %{public}d", static_cast<int>(result));
-
-    napi_create_int64(env, static_cast<int>(result), &napiValue);
-    return napiValue;
-}
-Node MultiGetOrCreateEqualizerNodeByGains(std::string& equailizerId, std::string& inputId, std::string& selectedNodeId)
-{
-    std::shared_ptr<NodeManager> &threadNodeManager = threadPipelineManager->nodeManager;
-    Node eqNode = threadNodeManager->GetNodeById(equailizerId);
-    if (!eqNode.physicalNode) {
-        // 创建均衡器节点
-        OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-                     "audioEditTest SetEqualizerFrequencyBandGains crate equalizer node");
-        eqNode.id = equailizerId;
-        eqNode.type = OH_AudioNode_Type::EFFECT_NODE_TYPE_EQUALIZER;
-        threadNodeManager->createNode(equailizerId, OH_AudioNode_Type::EFFECT_NODE_TYPE_EQUALIZER);
-        // 获取效果节点
-        eqNode = threadNodeManager->GetNodeById(equailizerId);
-        if (selectedNodeId.empty()) {
-            int resultInt = MultiAddEffectNodeToNodeManager(inputId, equailizerId);
-            OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-                         "audioEditTest AddEffectNodeToNodeManager AddEffectNodeToNodeManager result: %{public}d",
-                         resultInt);
-            if (resultInt != 0) {
-                eqNode.physicalNode = nullptr; // 标记为失败
-            }
-        } else {
-            int resultInt = threadNodeManager->insertNode(equailizerId, selectedNodeId, Direction::LATER);
-            OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-                         "audioEditTest AddEffectNodeToNodeManager insertNode result: %{public}d", resultInt);
-            if (resultInt != 0) {
-                eqNode.physicalNode = nullptr; // 标记为失败
-            }
-        }
-    }
-    return eqNode;
-}
-
-napi_value MultiSetEqualizerFrequencyBandGains(napi_env env, napi_callback_info info)
-{
-    std::shared_ptr<NodeManager> &threadNodeManager = threadPipelineManager->nodeManager;
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-                 "SetEqualizerFrequencyBandGains start, threadNodeManager:%{public}p", threadNodeManager.get());
-    size_t argc = 4;
-    napi_value *argv = new napi_value[argc];
-    napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
-    OH_EqualizerFrequencyBandGains frequencyBandGains;
-    EqBandGainsParams params;
-    napi_status status = GetEqBandGainsParameters(env, argv, frequencyBandGains, params);
-    if (status != napi_ok) {
-        return ReturnResult(env, static_cast<AudioSuiteResult>(AudioSuiteResult::DEMO_PARAMETER_ANALYSIS_ERROR));
-    }
-    // 创建均衡器频带节点
-    Node eqNode = MultiGetOrCreateEqualizerNodeByGains(params.equailizerId, params.inputId, params.selectedNodeId);
-    if (!eqNode.physicalNode) {
-        return ReturnResult(env, static_cast<AudioSuiteResult>(AudioSuiteResult::DEMO_CREATE_NODE_ERROR));
-    }
-    
-    OH_AudioSuite_Result result =
-        OH_AudioSuiteEngine_SetEqualizerFrequencyBandGains(eqNode.physicalNode, frequencyBandGains);
-    return ReturnResult(env, static_cast<AudioSuiteResult>(result));
-}
-
 napi_value MultiSaveFileBuffer(napi_env env, napi_callback_info info)
 {
     pthread_t thisId = gettid();
@@ -1101,296 +944,6 @@ napi_value MultiSaveFileBuffer(napi_env env, napi_callback_info info)
     }
 }
 
-Node MultiCreateNodeByType(std::string uuid, OH_AudioNode_Type nodeType)
-{
-    std::shared_ptr<NodeManager> &threadNodeManager = threadPipelineManager->nodeManager;
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-                 "audioEditTest CreateNodeByType start, "
-                 "threadNodeManager:%{public}p",
-                 threadNodeManager.get());
-    OH_AudioSuite_Result result = threadNodeManager->createNode(uuid, nodeType);
-    if (result != AUDIOSUITE_SUCCESS) {
-        OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-                     "audioEditTest---create AudioSeparation Node Failed");
-    }
-    Node node = threadNodeManager->GetNodeById(uuid);
-    return node;
-}
-
-napi_value MultiAddNoiseReduction(napi_env env, napi_callback_info info)
-{
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "audioEditTest---addNoiseReduction IN");
-    size_t argc = 3;
-    napi_value *argv = new napi_value[argc];
-    napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
-    // 获取uuid
-    std::string uuidStr;
-    napi_status status = ParseNapiString(env, argv[FIRST_ARGV_PARAM], uuidStr);
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "audioEditTest---uuid==%{public}s",
-                 uuidStr.c_str());
-
-    // 获取二参inputId
-    std::string inputIdStr;
-    status = ParseNapiString(env, argv[SECOND_ARGV_PARAM], inputIdStr);
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "audioEditTest---inputId==%{public}s",
-                 inputIdStr.c_str());
-
-    // 获取当前选中的节点id
-    std::string selectNodeId;
-    status = ParseNapiString(env, argv[THIRD_ARGV_PARAM], selectNodeId);
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-                 "audioEditTest---addNoiseReduction---selectNodeId==%{public}s", selectNodeId.c_str());
-
-    napi_value ret = nullptr;
-    napi_create_int32(env, 1, &ret);
-    Node node = MultiCreateNodeByType(uuidStr, OH_AudioNode_Type::EFFECT_NODE_TYPE_NOISE_REDUCTION);
-    if (node.physicalNode == nullptr) {
-        return ret;
-    }
-
-    int insertRes = -1;
-    if (selectNodeId.empty()) {
-        insertRes = MultiAddEffectNodeToNodeManager(inputIdStr, uuidStr);
-    } else {
-        insertRes = threadPipelineManager->nodeManager->insertNode(uuidStr, selectNodeId, Direction::LATER);
-    }
-
-    if (insertRes != 0) {
-        OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-                     "audioEditTest---AddEffectNodeToNodeManager ERROR!");
-        return ret;
-    }
-    napi_create_int32(env, 0, &ret);
-    return ret;
-}
-
-int MultiAddVBEffectNode(std::string inputId, int mode, std::string voiceBeautifierId, std::string selectNodeId)
-{
-    OH_VoiceBeautifierType type;
-    switch (mode) {
-        case VB_MODE_CLEAR:
-            type = OH_VoiceBeautifierType::VOICE_BEAUTIFIER_TYPE_CLEAR;
-            break;
-        case VB_MODE_THEATRE:
-            type = OH_VoiceBeautifierType::VOICE_BEAUTIFIER_TYPE_THEATRE;
-            break;
-        case VB_MODE_CD:
-            type = OH_VoiceBeautifierType::VOICE_BEAUTIFIER_TYPE_CD;
-            break;
-        case VB_MODE_RECORDING_STUDIO:
-            type = OH_VoiceBeautifierType::VOICE_BEAUTIFIER_TYPE_RECORDING_STUDIO;
-            break;
-        default:
-            type = OH_VoiceBeautifierType::VOICE_BEAUTIFIER_TYPE_CLEAR;
-            break;
-    }
-    Node node = CreateNodeByType(voiceBeautifierId, OH_AudioNode_Type::EFFECT_NODE_TYPE_VOICE_BEAUTIFIER);
-    bool bypass = mode == 0;
-    OH_AudioSuite_Result result = OH_AudioSuiteEngine_BypassEffectNode(node.physicalNode, bypass);
-    if (result != OH_AudioSuite_Result::AUDIOSUITE_SUCCESS) {
-        OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-            "audioEditTest---startVBEffect OH_AudioSuiteEngine_BypassEffectNode ERROR %{public}zd", result);
-        return result;
-    }
-    if (bypass) {
-        return result;
-    }
-    result = OH_AudioSuiteEngine_SetVoiceBeautifierType(node.physicalNode, type);
-    if (result != OH_AudioSuite_Result::AUDIOSUITE_SUCCESS) {
-        OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-                     "audioEditTest---startVBEffect OH_AudioSuiteEngine_SetVoiceBeautifierType ERROR!");
-        return result;
-    }
-    int res = -1;
-    if (selectNodeId.empty()) {
-        res = AddEffectNodeToNodeManager(inputId, voiceBeautifierId);
-    } else {
-        res = g_nodeManager->insertNode(voiceBeautifierId, selectNodeId, Direction::LATER);
-    }
-    if (res != 0) {
-        OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "AddEffectNodeToNodeManager ERROR!");
-        return res;
-    }
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "startVBEffect: operation success");
-    return result;
-}
-
-napi_value MultiStartVBEffect(napi_env env, napi_callback_info info)
-{
-    std::shared_ptr<NodeManager> &threadNodeManager = threadPipelineManager->nodeManager;
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-                 "MultiStartVBEffect start, threadNodeManager:%{public}p", threadNodeManager.get());
-    size_t argc = 4;
-    napi_value argv[4] = {nullptr, nullptr, nullptr, nullptr};
-    napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
-    // inputId
-    std::string inputId;
-    napi_status status = ParseNapiString(env, argv[ARG_0], inputId);
-    // 获取二参、美化类型
-    int mode = -1;
-    napi_get_value_int32(env, argv[ARG_1], &mode);
-    // 获取三参、效果节点id
-    std::string voiceBeautifierId;
-    status = ParseNapiString(env, argv[ARG_2], voiceBeautifierId);
-    // 获取当前选中的节点id
-    std::string selectNodeId;
-    status = ParseNapiString(env, argv[ARG_3], selectNodeId);
-    //调用添加美化效果节点接口
-    napi_value ret;
-    int result = AddVBEffectNode(inputId, mode, voiceBeautifierId, selectNodeId);
-    napi_create_int64(env, result, &ret);
-    return ret;
-}
-
-napi_value MultiStartFieldEffect(napi_env env, napi_callback_info info)
-{
-    std::shared_ptr<NodeManager> &threadNodeManager = threadPipelineManager->nodeManager;
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-                 "MultiStartFieldEffect start, threadNodeManager:%{public}p", threadNodeManager.get());
-    size_t argc = 4;
-    napi_value argv[4] = {nullptr, nullptr, nullptr, nullptr};
-    napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
-    std::string inputId;
-    std::string fieldEffectId;
-    std::string selectedNodeId;
-    unsigned int mode = -1;
-    napi_status status = ParseNapiString(env, argv[FIRST_ARGV_PARAM], inputId);
-    napi_get_value_uint32(env, argv[SECOND_ARGV_PARAM], &mode);
-    status = ParseNapiString(env, argv[THIRD_ARGV_PARAM], fieldEffectId);
-    status = ParseNapiString(env, argv[FORTH_ARGV_PARAM], selectedNodeId);
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-        "audioEditTest startFieldEffect inputId:%{public}s"
-        ",mode:%{public}u,fieldEffectId:%{public}s,selectedNodeId is %{public}s",
-        inputId.c_str(), mode, fieldEffectId.c_str(), selectedNodeId.c_str());
-    OH_SoundFieldType type = getSoundFieldTypeByNum(mode);
-    napi_value ret;
-    Node node = MultiCreateNodeByType(fieldEffectId, OH_AudioNode_Type::EFFECT_NODE_TYPE_SOUND_FIELD);
-    OH_AudioSuite_Result result = OH_AudioSuiteEngine_SetSoundFieldType(node.physicalNode, type);
-    if (result != OH_AudioSuite_Result::AUDIOSUITE_SUCCESS) {
-        OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "SetSoundFiledType ERROR!");
-        napi_create_int64(env, result, &ret);
-        return ret;
-    }
-    if (selectedNodeId.empty()) {
-        int res = MultiAddEffectNodeToNodeManager(inputId, fieldEffectId);
-        if (res != 0) {
-            napi_create_int64(env, res, &ret);
-            return ret;
-        }
-    } else {
-        result = threadNodeManager->insertNode(fieldEffectId, selectedNodeId, Direction::LATER);
-        if (result != OH_AudioSuite_Result::AUDIOSUITE_SUCCESS) {
-            napi_create_int64(env, result, &ret);
-            return ret;
-        }
-    }
-
-    napi_create_int64(env, result, &ret);
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "startFieldEffect: operation success");
-    return ret;
-}
-
-napi_value MultiAddAudioSeparation(napi_env env, napi_callback_info info)
-{
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "audioEditTest---addAudioSeparation---IN");
-    size_t argc = 4;
-    napi_value *argv = new napi_value[argc];
-    napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
-    // 获取一参
-    unsigned int arg1 = 0;
-    napi_get_value_uint32(env, argv[FIRST_ARGV_PARAM], &arg1);
-    // 获取二参uuid
-    std::string uuidStr;
-    napi_status status = ParseNapiString(env, argv[SECOND_ARGV_PARAM], uuidStr);
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "audioEditTest---uuid==%{public}s",
-                 uuidStr.c_str());
-
-    // 获取三参inputId
-    std::string inputIdStr;
-    status = ParseNapiString(env, argv[THIRD_ARGV_PARAM], inputIdStr);
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "audioEditTest---inputId==%{public}s",
-                 inputIdStr.c_str());
-
-    // 获取四参
-    std::string selectedNodeId;
-    status = ParseNapiString(env, argv[FORTH_ARGV_PARAM], selectedNodeId);
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-                 "audioEditTest addAudioSeparation selectedNodeId is %{public}s", selectedNodeId.c_str());
-
-    napi_value ret;
-    napi_create_int64(env, AUDIOSUITE_ERROR_SYSTEM_CODE, &ret);
-    Node node = MultiCreateNodeByType(uuidStr, OH_AudioNode_Type::EFFECT_MULTII_OUTPUT_NODE_TYPE_AUDIO_SEPARATION);
-    if (node.physicalNode == nullptr) {
-        return ret;
-    }
-
-    if (selectedNodeId.empty()) {
-        int insertRes = MultiAddEffectNodeToNodeManager(inputIdStr, uuidStr);
-        if (insertRes == -1) {
-            return ret;
-        }
-    } else {
-        OH_AudioSuite_Result result =
-            (threadPipelineManager->nodeManager)->insertNode(uuidStr, selectedNodeId, Direction::LATER);
-    }
-    threadPipelineManager->multiRenderFrameFlag = true;
-    napi_create_int64(env, 0, &ret);
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-                 "audioEditTest---addAudioSeparation: operation success");
-    return ret;
-}
-
-napi_value MultiStartEnvEffect(napi_env env, napi_callback_info info)
-{
-    std::shared_ptr<NodeManager> &threadNodeManager = threadPipelineManager->nodeManager;
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
-                 "MultiStartEnvEffect start, threadNodeManager:%{public}p", threadNodeManager.get());
-    size_t argc = 4;
-    napi_value *argv = new napi_value[argc];
-    napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
-    napi_status status;
-    std::string inputIdStr;
-    std::string uuidStr;
-    std::string selectedNodeId;
-    unsigned int mode = 0;
-    status = ParseNapiString(env, argv[FIRST_ARGV_PARAM], inputIdStr);
-    status = ParseNapiString(env, argv[SECOND_ARGV_PARAM], uuidStr);
-    napi_get_value_uint32(env, argv[THIRD_ARGV_PARAM], &mode);
-    status = ParseNapiString(env, argv[FORTH_ARGV_PARAM], selectedNodeId);
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "inputId:%{public}s,uuid:%{public}s,mode:"
-        "%{public}u,selectedNodeId:%{public}s", inputIdStr.c_str(), uuidStr.c_str(), mode, selectedNodeId.c_str());
-    OH_EnvironmentType type = GetEnvEnumByNumber(mode);
-    napi_value ret;
-    Node node = MultiCreateNodeByType(uuidStr, OH_AudioNode_Type::EFFECT_NODE_TYPE_ENVIRONMENT_EFFECT);
-    if (node.physicalNode == nullptr) {
-        napi_create_int64(env, AUDIOSUITE_ERROR_SYSTEM_CODE, &ret);
-        return ret;
-    }
-    OH_AudioSuite_Result result = OH_AudioSuiteEngine_SetEnvironmentType(node.physicalNode, type);
-    if (result != AUDIOSUITE_SUCCESS) {
-        napi_create_int64(env, result, &ret);
-        return ret;
-    }
-    if (selectedNodeId.empty()) {
-        int insertRes = MultiAddEffectNodeToNodeManager(inputIdStr, uuidStr);
-        if (insertRes == -1) {
-            OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "AddEffectNodeToNodeManager ERROR!");
-            napi_create_int64(env, insertRes, &ret);
-            return ret;
-        }
-    } else {
-        result = threadNodeManager->insertNode(uuidStr, selectedNodeId, Direction::LATER);
-        if (result != OH_AudioSuite_Result::AUDIOSUITE_SUCCESS) {
-            OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "startEnvEffect insertNode ERROR!");
-            napi_create_int64(env, result, &ret);
-            return ret;
-        }
-    }
-    napi_create_int64(env, 0, &ret);
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "MultiStartEnvEffect: operation success");
-    return ret;
-}
-
 napi_value MultiGetSecondOutputAudio(napi_env env, napi_callback_info info)
 {
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "audioEditTest---getAudioOfTap---IN");
@@ -1407,4 +960,27 @@ napi_value MultiGetSecondOutputAudio(napi_env env, napi_callback_info info)
     std::fill(static_cast<char*>(secData), static_cast<char*>(secData) + threadSecDataSize, 0);
     threadSecDataSize = 0;
     return napiValue;
+}
+
+napi_value GetAutoTestProcess(napi_env env, napi_callback_info info)
+{
+    napi_value jsMap;
+    napi_create_object(env, &jsMap);
+    bool endFlag = true;
+    for (const auto& [key, value] : multiPipelineProcessMap) {
+    napi_value keyVal, valVal;
+    napi_create_string_utf8(env, key.c_str(), NAPI_AUTO_LENGTH, &keyVal);
+    double roundedValue = std::round(value * 1000.0) / 10;
+    napi_create_double(env, roundedValue, &valVal);
+    if (value != 1.0) {
+        endFlag = false;
+    }
+    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "roundedValue:%{public}.1f", roundedValue);
+    napi_set_property(env, jsMap, keyVal, valVal);
+    }
+    if (endFlag) {
+       OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "process is ended");
+    }
+    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "ready to return process");
+    return jsMap;
 }

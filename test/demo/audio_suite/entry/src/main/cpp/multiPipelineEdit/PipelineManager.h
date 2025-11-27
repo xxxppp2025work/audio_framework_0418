@@ -24,23 +24,40 @@ public:
     ~MultiUserData();
 };
 
+class RenderFrameAsyncParam {
+public:
+    OH_AudioSuitePipeline* audioSuitePipeline;
+    OH_AudioDataArray* ohAudioDataArray;
+    char** firstAudioBuffer;
+    void* audioData;
+    int32_t requestFrameSize;
+    int32_t responseSize;
+    bool finishedFlag;
+    char* firAudioData;
+    size_t* firstBufferSize;
+    void* secAudioData;
+    char* secondAudioBuffer;
+    size_t* secondBufferSize;
+};
+
 class PipelineManager {
 public:
     std::string pipelineId;
-    OH_AudioSuitePipeline *audioSuitePipeline;
+    OH_AudioSuitePipeline* audioSuitePipeline;
     std::shared_ptr<NodeManager> nodeManager;
     OH_AudioFormat audioFormatInput;
     OH_AudioFormat audioFormatOutput;
-    char *firstAudioBuffer = nullptr;
-    char *secondAudioBuffer = nullptr;
-    char *inputBuffer = nullptr;
+    char* firstAudioBuffer = nullptr;
+    char* secondAudioBuffer = nullptr;
+    char* playAudioBuffer = nullptr;
+    char* inputBuffer = nullptr;
     bool multiRenderFrameFlag = false;
     size_t firstBufferSize = 0;
     size_t secondBufferSize = 0;
     size_t totalInputDataSize = 0;
     bool renderFrameFinishFlag = false;
     float inputDataProgress = 0.f;
-    std::map<std::string, std::vector<uint8_t>> writeDataBufferMap;
+    std::map<std::string, FILE*> writeDataFileMap;
     std::map<std::string, std::shared_ptr<MultiUserData>> userDataMap;
 public:
     PipelineManager(std::string pipelineId, OH_AudioSuitePipeline *audioSuitePipeLine,
