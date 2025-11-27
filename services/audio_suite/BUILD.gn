@@ -101,6 +101,8 @@ audio_ohos_library("audio_suite") {
       "client/utils/src/audio_suite_tempo_pitch_algo_interface_impl.cpp",
       "client/config/src/audio_suite_capabilities_parser.cpp",
       "client/config/src/audio_suite_capabilities.cpp",
+      "client/node/src/audio_suite_space_render_node.cpp",
+      "client/utils/src/audio_suite_space_render_algo_interface_impl.cpp",
     ]
 
     deps = [
