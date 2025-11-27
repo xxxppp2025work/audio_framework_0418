@@ -125,9 +125,9 @@ AudioSuitePcmBuffer *AudioSuiteSpaceRenderNode::SignalProcess(const std::vector<
 AudioSuitePcmBuffer *AudioSuiteSpaceRenderNode::BypassSignalProcess(const std::vector<AudioSuitePcmBuffer *> &inputs)
 {
     int32_t ret;
-    CHECK_AND_RETURN_RET_LOG(!inputs.empty(), nullptr, "AudioSuiteSpaceRenderNode SignalProcess inputs is empty");
+    CHECK_AND_RETURN_RET_LOG(!inputs.empty(), nullptr, "AudioSuiteSpaceRenderNode BypassSignalProcess inputs is empty");
     CHECK_AND_RETURN_RET_LOG(inputs[0] != nullptr, nullptr,
-        "AudioSuiteSpaceRenderNode SignalProcess inputs[0] is nullptr");
+        "AudioSuiteSpaceRenderNode BypassSignalProcess inputs[0] is nullptr");
 
     if (isSecondEnterFlag_) {
         ret = memcpy_s(outPcmBuffer_.GetPcmData(), outPcmBuffer_.GetDataSize(),
