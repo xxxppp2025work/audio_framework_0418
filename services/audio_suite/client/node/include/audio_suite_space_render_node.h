@@ -12,13 +12,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
- 
+
 #ifndef AUDIO_SUITE_SPACE_RENDER_NODE_H
 #define AUDIO_SUITE_SPACE_RENDER_NODE_H
- 
+
 #include "audio_suite_space_render_algo_interface_impl.h"
 #include "audio_suite_process_node.h"
- 
+
 namespace OHOS {
 namespace AudioStandard {
 namespace AudioSuite {
@@ -45,8 +45,8 @@ private:
 
     std::vector<AudioSuitePcmBuffer*> tmpDataPointers_;
 
-    std::vector<AudioSuitePcmBuffer> tmpData_;
-    AudioSuitePcmBuffer tmpDataBuffer_;
+    std::vector<AudioSuitePcmBuffer> readDataVector_;
+    AudioSuitePcmBuffer doubleDataBuffer_;
     AudioSuitePcmBuffer outTmpPcmBuffer_;
     AudioSuitePcmBuffer outPcmBuffer_;
     std::shared_ptr<AudioSuiteAlgoInterface> algoInterface_;
