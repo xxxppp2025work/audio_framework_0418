@@ -883,6 +883,11 @@ uint32_t AudioCaptureSource::GetUniqueId(void) const
 
 uint32_t AudioCaptureSource::GetUniqueIdBySourceType(void) const
 {
+    AudioInputType hdiSource = MappingAudioInputType(attr_.hdiSourceType);
+    if (hdiSource != AUDIO_INPUT_DEFAULT_TYPE) {
+        return GenerateUniqueID(AUDIO_HDI_CAPTURE_ID_BASE, HDI_CAPTURE_OFFSET_VOICE_TRANSCRIPTION);
+    }
+
     switch (attr_.sourceType) {
         case SOURCE_TYPE_EC:
             return GenerateUniqueID(AUDIO_HDI_CAPTURE_ID_BASE, HDI_CAPTURE_OFFSET_EC);
@@ -890,8 +895,6 @@ uint32_t AudioCaptureSource::GetUniqueIdBySourceType(void) const
             return GenerateUniqueID(AUDIO_HDI_CAPTURE_ID_BASE, HDI_CAPTURE_OFFSET_MIC_REF);
         case SOURCE_TYPE_WAKEUP:
             return GenerateUniqueID(AUDIO_HDI_CAPTURE_ID_BASE, HDI_CAPTURE_OFFSET_WAKEUP);
-        case SOURCE_TYPE_VOICE_TRANSCRIPTION:
-            return GenerateUniqueID(AUDIO_HDI_CAPTURE_ID_BASE, HDI_CAPTURE_OFFSET_VOICE_TRANSCRIPTION);
         case SOURCE_TYPE_OFFLOAD_CAPTURE:
             return GenerateUniqueID(AUDIO_HDI_CAPTURE_ID_BASE, HDI_CAPTURE_OFFSET_OFFLOAD_CAPTURE);
         default:
@@ -975,14 +978,14 @@ void AudioCaptureSource::InitAudioSampleAttr(struct AudioSampleAttributes &param
 void AudioCaptureSource::InitDeviceDesc(struct AudioDeviceDescriptor &deviceDesc)
 {
     deviceDesc.pins = PIN_IN_MIC;
-    std::string address = GetAddress(captureId_);
+    address_ = GetAddress(captureId_);
     if (halName_ == HDI_ID_INFO_USB) {
         deviceDesc.pins = PIN_IN_USB_HEADSET;
-        if (address.empty()) {
+        if (address_.empty()) {
             AUDIO_INFO_LOG("use attr desc instead");
             deviceDesc.desc = const_cast<char *>(attr_.macAddress.c_str());
         } else {
-            deviceDesc.desc = const_cast<char *>(address.c_str());
+            deviceDesc.desc = const_cast<char *>(address_.c_str());
         }
         return;
     } else if (halName_ == HDI_ID_INFO_ACCESSORY) {
@@ -992,7 +995,7 @@ void AudioCaptureSource::InitDeviceDesc(struct AudioDeviceDescriptor &deviceDesc
             deviceDesc.pins = PIN_IN_UWB;
         }
     }
-    deviceDesc.desc = const_cast<char *>(address.c_str());
+    deviceDesc.desc = const_cast<char *>(address_.c_str());
 }
 
 void AudioCaptureSource::InitSceneDesc(struct AudioSceneDescriptor &sceneDesc, AudioScene audioScene)
@@ -1355,8 +1358,8 @@ void AudioCaptureSource::SetDmDeviceType(uint16_t dmDeviceType, DeviceType devic
 int32_t AudioCaptureSource::GetArmUsbDeviceStatus()
 {
     Trace trace("AudioCaptureSource::AudioGetALSADeviceInfo");
-    std::string address = GetAddress(captureId_);
-    address = address.empty() ? attr_.macAddress : address;
+    address_ = GetAddress(captureId_);
+    std::string address = address_.empty() ? attr_.macAddress.c_str() : address_;
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
     CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr, ERROR, "deviceManager is nullptr");
