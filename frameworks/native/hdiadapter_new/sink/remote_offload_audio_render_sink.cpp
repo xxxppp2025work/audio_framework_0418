@@ -778,6 +778,21 @@ int32_t RemoteOffloadAudioRenderSink::UpdateAppsUid(const std::vector<int32_t> &
     CHECK_AND_RETURN_RET_LOG(runningLock_, ERR_INVALID_HANDLE, "running lock is nullptr");
     runningLock_->UpdateAppsUid(appsUid.cbegin(), appsUid.cend());
 #endif
+    std::unordered_set<int32_t> lastAppsUid = appsUid_;
+    std::unordered_set<int32_t> appsUidSet(appsUid.cbegin(), appsUid.cend());
+    appsUid_ = std::move(appsUidSet);
+    if (appsUid_ != lastAppsUid || !isAlreadySend_) {
+        if (audioRender_ != nullptr) {
+            std::string appInfoStr = GenerateAppsUidStr(appsUid_);
+            int32_t ret = audioRender_->SetExtraParams(appInfoStr.c_str());
+            if (ret == SUCCESS) {
+                isAlreadySend_ = true;
+                AUDIO_INFO_LOG("set parameter success");
+                return SUCCESS;
+            }
+        }
+        isAlreadySend_ = false;
+    }
     return SUCCESS;
 }
 
