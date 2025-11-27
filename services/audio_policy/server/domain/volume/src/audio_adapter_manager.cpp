@@ -3502,7 +3502,7 @@ void AudioAdapterManager::SetPrimarySinkExist(bool isPrimarySinkExist)
     isPrimarySinkExist_ = isPrimarySinkExist;
 }
 
-void SetOffloadVolumeForStreamVolumeChange(int32_t sessionId, AudioStreamType streamType)
+void AudioAdapterManager::SetOffloadVolumeForStreamVolumeChange(int32_t sessionId, AudioStreamType streamType)
 {
     struct VolumeValues volumes = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
     float volumeDb = AudioVolume::GetInstance()->GetVolume(sessionId, streamType, OFFLOAD_CLASS, &volumes);
