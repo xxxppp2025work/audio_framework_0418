@@ -308,6 +308,14 @@ int32_t RemoteAudioRenderSink::RestoreRenderSink(void)
 void RemoteAudioRenderSink::SetAudioParameter(const AudioParamKey key, const std::string &condition,
     const std::string &value)
 {
+    AUDIO_INFO_LOG("key: %{public}d, condition: %{public}s, value: %{public}s", key, condition.c_str(), value.c_str());
+    std::shared_lock<std::shared_mutex> lock(renderWrapperMutex_);
+    for (const auto &wrapper : audioRenderWrapperMap_) {
+        CHECK_AND_RETURN_RET_LOG(wrapper.second.audioRender_ != nullptr, ERR_INVALID_HANDLE,
+            "render is nullptr, type: %{public}d", wrapper.first);
+        int32_t ret = wrapper.second.audioRender_->SetExtraParams(value.c_str());
+        CHECK_AND_RETURN_LOG(ret != SUCCESS, "set parameter success, ret: %{public}d", ret);
+    }
 }
 
 std::string RemoteAudioRenderSink::GetAudioParameter(const AudioParamKey key, const std::string &condition)
@@ -459,7 +467,14 @@ int32_t RemoteAudioRenderSink::UpdateAppsUid(const int32_t appsUid[MAX_MIX_CHANN
 
 int32_t RemoteAudioRenderSink::UpdateAppsUid(const std::vector<int32_t> &appsUid)
 {
-    return ERR_NOT_SUPPORTED;
+    std::lock_guard<std::mutex> lock(appInfoMutex_);
+    std::unordered_set<int32_t> lastAppsUid = appsUid_;
+    std::unordered_set<int32_t> appsUidSet(appsUid.cbegin(), appsUid.cend());
+    appsUid_ = std::move(appsUidSet);
+    if (appsUid_ != lastAppsUid) {
+        SetAudioParameter(AudioParamKey::NONE, "", GenerateAppsUidStr(appsUid_).c_str);
+    }
+    return success;
 }
 
 int32_t RemoteAudioRenderSink::SplitRenderFrame(char &data, uint64_t len, uint64_t &writeLen,

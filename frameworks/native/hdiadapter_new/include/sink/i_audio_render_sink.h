@@ -144,6 +144,21 @@ public:
     virtual void RegisterCurrentDeviceCallback(const std::function<void(bool)> &callback) {}
 
     virtual void SetBluetoothSinkParam(AudioParamKey key, std::string condition, std::string value) {}
+
+    std::string GenerateAppsUidStr(std::unordered_map<int32_t> appsUid)
+    {
+        std::ostringstream uidStream;
+        uidStream << "AppInfo=";
+        bool first = true;
+        for (const auto &uid : appsUid) {
+            if (!first) {
+                uidStream << ";";
+            }
+            uidStream << "0," << uid;
+            first = false;
+        }
+        return uidStream.str();
+    }
 };
 
 } // namespace AudioStandard
