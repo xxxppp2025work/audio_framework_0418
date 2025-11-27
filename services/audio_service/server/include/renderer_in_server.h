@@ -215,6 +215,7 @@ private:
     void PreDualToneBufferSilenceForOffload();
 
     int32_t WriteData(int8_t *inputData, size_t requestDataLen);
+    void PauseDirectStream();
 private:
     std::mutex statusLock_;
     std::condition_variable statusCv_;
@@ -284,7 +285,7 @@ private:
     bool isInSilentState_ = false;
     std::atomic<bool> silentModeAndMixWithOthers_ = false;
     int32_t effectModeWhenDual_ = EFFECT_DEFAULT;
-    int32_t renderEmptyCountForInnerCap_ = 0;
+    std::map<int32_t, int32_t> renderEmptyCountForInnerCapToInnerCapIdMap_;
 
     // only read & write in CheckAndWriterRenderStreamStandbySysEvent
     bool lastWriteStandbyEnableStatus_ = false;

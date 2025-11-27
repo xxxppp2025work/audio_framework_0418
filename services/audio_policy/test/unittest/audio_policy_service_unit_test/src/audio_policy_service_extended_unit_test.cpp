@@ -139,10 +139,10 @@ static const std::vector<BluetoothOffloadState>flags = {
 };
 static const std::vector<AudioPipeType>pipeTypes = {
     PIPE_TYPE_UNKNOWN,
-    PIPE_TYPE_NORMAL_OUT,
-    PIPE_TYPE_NORMAL_IN,
-    PIPE_TYPE_OFFLOAD,
-    PIPE_TYPE_MULTICHANNEL
+    PIPE_TYPE_OUT_NORMAL,
+    PIPE_TYPE_IN_NORMAL,
+    PIPE_TYPE_OUT_OFFLOAD,
+    PIPE_TYPE_OUT_MULTICHANNEL
 };
 static const std::vector<Media::MediaMonitor::PreferredType>preferredTypes = {
     Media::MediaMonitor::MEDIA_RENDER,
@@ -255,17 +255,6 @@ static const std::vector<AudioRingerMode>audioRingerModes = {
     RINGER_MODE_VIBRATE,
     RINGER_MODE_NORMAL
 };
-/**
-* @tc.name  : Test AudioPolicyService.
-* @tc.number: CaptureConcurrentCheck
-* @tc.desc  : Test CaptureConcurrentCheck.
-*/
-HWTEST_F(AudioPolicyServiceExtendedUnitTest, CaptureConcurrentCheck, TestSize.Level1)
-{
-    uint32_t sessionId = 0;
-    int32_t ret = AudioPolicyService::GetAudioPolicyService().CaptureConcurrentCheck(sessionId);
-    EXPECT_EQ(ret, ERR_NULL_POINTER);
-}
 
 /**
 * @tc.name  : Test AudioPolicyService.
