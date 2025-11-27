@@ -2270,6 +2270,21 @@ void SetInjectEnable(bool injectSwitch)
     g_injectSwitch = injectSwitch;
 }
 
+std::string GenerateAppsUidStr(std::unordered_set<int32_t> appsUid)
+{
+    std::ostringstream uidStream;
+    uidStream << "AppInfo=";
+    bool first = true;
+    for (const auto &uid : appsUid) {
+        if (!first) {
+            uidStream << ";";
+        }
+        uidStream << "0," << uid;
+        first = false;
+    }
+    return uidStream.str();
+}
+
 } // namespace AudioStandard
 } // namespace OHOS
 
