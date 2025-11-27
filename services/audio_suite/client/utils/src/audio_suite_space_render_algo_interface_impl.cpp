@@ -186,7 +186,7 @@ int32_t AudioSuiteSpaceRenderAlgoInterfaceImpl::SetParameter(const std::string &
  
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Failed to set parameter.");
  
-    uint32_t handleSize = algoApi_.getSize(&spaceRenderParam_);
+    int32_t handleSize = algoApi_.getSize(&spaceRenderParam_);
     CHECK_AND_RETURN_RET_LOG(handleSize >= 0, handleSize, "getSize error.");
  
     spaceRenderHandle_.resize(handleSize);
