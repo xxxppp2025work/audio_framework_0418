@@ -59,6 +59,28 @@ void AudioPolicyServiceFourthUnitTest::TearDown(void)
     AUDIO_INFO_LOG("AudioPolicyServiceFourthUnitTest::TearDown start-end");
 }
 
+GetDynamicInfoTestData::GetDynamicInfoTestData(AudioStreamInfo streamInfo, AudioSampleFormat format,
+    uint32_t sampleRate, AudioChannelLayout channelLayout, AudioChannel channels)
+    : streamInfo_(streamInfo)
+{
+    streamPropInfo_ = std::make_shared<PipeStreamPropInfo>();
+    streamPropInfo_->format_ = format;
+    streamPropInfo_->sampleRate_ = sampleRate;
+    streamPropInfo_->channelLayout_ = channelLayout;
+    streamPropInfo_->channels_ = channels;
+}
+
+bool GetDynamicInfoTestData::Check(std::shared_ptr<PipeStreamPropInfo> streamPropInfo)
+{
+    if (streamPropInfo == nullptr) {
+        return false;
+    }
+    return streamPropInfo->sampleRate_ == streamPropInfo_->sampleRate_ &&
+        streamPropInfo->channels_ == streamPropInfo_->channels_ &&
+        streamPropInfo->format_ == streamPropInfo_->format_ &&
+        streamPropInfo->channelLayout_ == streamPropInfo_->channelLayout_;
+}
+
 static void GetPermission()
 {
     if (!g_hasPermissioned) {
@@ -92,6 +114,21 @@ static void GetPermission()
         OHOS::Security::AccessToken::AccessTokenKit::ReloadNativeTokenInfo();
         g_hasPermissioned = true;
     }
+}
+
+static std::shared_ptr<AdapterPipeInfo> CreateAdapterPipeInfo(const std::vector<StreamPropTestInfo> &testInfos)
+{
+    std::shared_ptr<AdapterPipeInfo> info = std::make_shared<AdapterPipeInfo>();
+
+    for (auto &testInfo : testInfos) {
+        std::shared_ptr<PipeStreamPropInfo> pipeStreamPropInfo = std::make_shared<PipeStreamPropInfo>();
+        pipeStreamPropInfo->format_ = testInfo.format_;
+        pipeStreamPropInfo->sampleRate_ = testInfo.sampleRate_;
+        pipeStreamPropInfo->channelLayout_ = testInfo.channelLayout_;
+        pipeStreamPropInfo->channels_ = testInfo.channels_;
+        info->dynamicStreamPropInfos_.push_back(pipeStreamPropInfo);
+    }
+    return info;
 }
 
 /**
@@ -1899,6 +1936,35 @@ HWTEST_F(AudioPolicyServiceFourthUnitTest, GetDynamicStreamPropInfoFromPipe_002,
     AudioStreamInfo temp_0(static_cast<AudioSamplingRate>(sampleRate), ENCODING_PCM, format, channels);
     defaultStreamProp = manager.GetDynamicStreamPropInfoFromPipe(info, temp_0);
     EXPECT_EQ(channelLayoutVec[1], defaultStreamProp->channelLayout_);
+}
+
+/**
+* @tc.name  : Test AudioPolicyConfigManager.
+* @tc.number: GetDynamicStreamPropInfoFromPipe_003
+* @tc.desc  : Test GetDynamicStreamPropInfoFromPipe
+*/
+HWTEST_F(AudioPolicyServiceFourthUnitTest, GetDynamicStreamPropInfoFromPipe_003, TestSize.Level1)
+{
+    AudioPolicyConfigManager &manager = AudioPolicyConfigManager::GetInstance();
+    EXPECT_EQ(manager.Init(true), true);
+
+    std::vector<StreamPropTestInfo> propVec = {
+        { AudioSampleFormat::SAMPLE_S16LE, 48000, AudioChannelLayout::CH_LAYOUT_7POINT1, AudioChannel::CHANNEL_8 }
+    };
+    auto info = CreateAdapterPipeInfo(propVec);
+    EXPECT_NE(info, nullptr);
+
+    std::vector<GetDynamicInfoTestData> testData = {
+        {
+            { SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, CHANNEL_8, CH_LAYOUT_7POINT1 },
+            SAMPLE_S16LE, SAMPLE_RATE_48000, CH_LAYOUT_7POINT1, CHANNEL_8
+        },
+    };
+
+    for (auto &data : testData) {
+        auto streamProp = manager.GetDynamicStreamPropInfoFromPipe(info, data.streamInfo_);
+        EXPECT_EQ(data.Check(streamProp), true);
+    }
 }
 
 /**
