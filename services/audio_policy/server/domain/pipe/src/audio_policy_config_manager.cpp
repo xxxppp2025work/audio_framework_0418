@@ -789,10 +789,11 @@ void AudioPolicyConfigManager::UpdateBasicStreamInfo(std::shared_ptr<AudioStream
     }
 }
 
-std::shared_ptr<PipeStreamPropInfo> AudioPolicyConfigManager::GetSuitableStreamPropInfo(
-    std::list<std::shared_ptr<PipeStreamPropInfo>> &dynamicStreamPropInfos, uint32_t sampleRate)
+std::shared_ptr<PipeStreamPropInfo> AudioPolicyConfigManager::GetSuitableStreamPropInfo(const AudioSampleFormat &format,
+    uint32_t sampleRate, std::list<std::shared_ptr<PipeStreamPropInfo>> &dynamicStreamPropInfos)
 {
-    // Firstly match same channels, and then match sampleRate.The result is greater than and closest to target.
+    // Firstly select set with same sampleRate, where all elements are greater than and closest to target. Then select
+    // result has same format with target from the set, otherwise the largest one.
     dynamicStreamPropInfos.sort([](const auto &a, const auto &b) {
         if (a == nullptr) {
             return true;
@@ -803,14 +804,33 @@ std::shared_ptr<PipeStreamPropInfo> AudioPolicyConfigManager::GetSuitableStreamP
         }
     });
 
+    std::vector<std::shared_ptr<PipeStreamPropInfo>> suitableStreamPropInfos;
     for (auto &streamProp : dynamicStreamPropInfos) {
-        CHECK_AND_RETURN_RET(!(streamProp && streamProp->sampleRate_ >= sampleRate), streamProp);
+        CHECK_AND_CONTINUE(streamProp && streamProp->sampleRate_ >= sampleRate);
+
+        if (suitableStreamPropInfos.empty()) {
+            suitableStreamPropInfos.push_back(streamProp);
+        } else if (suitableStreamPropInfos.back()->sampleRate_ == streamProp->sampleRate_) {
+            suitableStreamPropInfos.push_back(streamProp);
+        } else {
+            break;
+        }
     }
 
-    return dynamicStreamPropInfos.back();
+    std::shared_ptr<PipeStreamPropInfo> streamPropInfoResult = !suitableStreamPropInfos.empty() ?
+        suitableStreamPropInfos.front() : nullptr;
+    for (auto &streamProp : suitableStreamPropInfos) {
+        CHECK_AND_RETURN_RET(streamProp->format_ != format, streamProp);
+
+        streamPropInfoResult = streamPropInfoResult.format_ < streamProp->format_ ?
+            streamProp : streamPropInfoResult;
+    }
+
+    return streamPropInfoResult != nullptr ? streamPropInfoResult : dynamicStreamPropInfos.back();
 }
 
-std::shared_ptr<PipeStreamPropInfo> AudioPolicyConfigManager::GetDynamicStreamPropInfoFromPipe(
+std::shared_ptr<PipeStreamPropInfo> AudioPolicyConfigManager::GetDynamic
+treamPropInfoFromPipe(
     std::shared_ptr<AdapterPipeInfo> &info, const AudioStreamInfo &streamInfo)
 {
     std::unique_lock<std::mutex> lock(info->dynamicMtx_);
@@ -821,6 +841,7 @@ std::shared_ptr<PipeStreamPropInfo> AudioPolicyConfigManager::GetDynamicStreamPr
     AudioChannel channels = streamInfo.channels;
     AudioChannelLayout channelLayout = streamInfo.channelLayout;
     uint32_t sampleRate = streamInfo.samplingRate;
+    AudioSampleFormat format = streamInfo.format;
     // for audiovivid, need convert to 5.1.2 channelLayout
     if (streamInfo.encoding == AudioEncodingType::ENCODING_AUDIOVIVID) {
         channels = CHANNEL_8;
@@ -834,18 +855,20 @@ std::shared_ptr<PipeStreamPropInfo> AudioPolicyConfigManager::GetDynamicStreamPr
         channelLayoutMatchInfos.push_back(streamProp);
     }
     if (!channelLayoutMatchInfos.empty()) {
-        return GetSuitableStreamPropInfo(channelLayoutMatchInfos, sampleRate);
+        return GetSuitableStreamPropInfo(format, sampleRate, channelLayoutMatchInfos);
     }
 
-    // second match channels
+    // second match channels, when channelLayout mismatching and not equal to UNKNOWN, use STEREO by default
     std::list<std::shared_ptr<PipeStreamPropInfo>> channelMatchInfos;
+    channels = channelLayout != CH_LAYOUT_UNKNOWN ? STEREO : channels;
     for (auto &streamProp : info->dynamicStreamPropInfos_) {
         CHECK_AND_CONTINUE(streamProp && streamProp->channels_ == channels);
         channelMatchInfos.push_back(streamProp);
     }
 
-    return channelMatchInfos.size() == 0 ? GetSuitableStreamPropInfo(info->dynamicStreamPropInfos_, sampleRate)
-        : GetSuitableStreamPropInfo(channelMatchInfos, sampleRate);
+    return !channelMatchInfos.empty() ?
+        GetSuitableStreamPropInfo(format, sampleRate, channelMatchInfos) :
+        GetSuitableStreamPropInfo(format, sampleRate, info->dynamicStreamPropInfos_);
 }
 
 bool AudioPolicyConfigManager::MatchStreamPropInfo(std::shared_ptr<PipeStreamPropInfo> &info,
