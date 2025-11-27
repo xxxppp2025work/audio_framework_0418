@@ -122,6 +122,31 @@ AudioSuitePcmBuffer *AudioSuiteSpaceRenderNode::SignalProcess(const std::vector<
     return &outPcmBuffer_;
 }
 
+AudioSuitePcmBuffer *AudioSuiteSpaceRenderNode::BypassSignalProcess(const std::vector<AudioSuitePcmBuffer *> &inputs)
+{
+    int32_t ret;
+    CHECK_AND_RETURN_RET_LOG(!inputs.empty(), nullptr, "AudioSuiteSpaceRenderNode SignalProcess inputs is empty");
+    CHECK_AND_RETURN_RET_LOG(inputs[0] != nullptr, nullptr,
+        "AudioSuiteSpaceRenderNode SignalProcess inputs[0] is nullptr");
+
+    if (isSecondEnterFlag_) {
+        ret = memcpy_s(outPcmBuffer_.GetPcmData(), outPcmBuffer_.GetDataSize(),
+            inputs[0]->GetPcmData() + outPcmBuffer_.GetDataSize(),
+            inputs[0]->GetDataSize() - outPcmBuffer_.GetDataSize());
+        CHECK_AND_RETURN_RET_LOG(ret == EOK, emptyPcmBuffer_, "memcpy failed, ret is %{public}d.\n", ret);
+        isSecondEnterFlag_ = false;
+ 
+        return &outPcmBuffer_;
+    }
+    isSecondEnterFlag_ = true;
+ 
+    ret = memcpy_s(outPcmBuffer_.GetPcmData(), outPcmBuffer_.GetDataSize(),
+        inputs[0]->GetPcmData(), outPcmBuffer_.GetDataSize());
+    CHECK_AND_RETURN_RET_LOG(ret == EOK, emptyPcmBuffer_, "memcpy failed, ret is %{public}d.\n", ret);
+    
+    return &outPcmBuffer_;
+}
+
 std::vector<AudioSuitePcmBuffer*>& AudioSuiteSpaceRenderNode::ReadDoubleProcessNodePreOutputData()
 {
     if (isSecondEnterFlag_) {
@@ -195,7 +220,7 @@ int32_t AudioSuiteSpaceRenderNode::DoProcess()
             "node %{public}d do SignalProcess failed, return a nullptr", GetNodeType());
     } else if (!preOutputs.empty()) {
         AUDIO_DEBUG_LOG("node type = %{public}d signalProcess is not enabled.", GetNodeType());
-        tempOut = preOutputs[0];
+        tempOut = BypassSignalProcess(preOutputs);
         CHECK_AND_RETURN_RET_LOG(tempOut != nullptr, ERR_INVALID_READ,
             "node %{public}d get a null pcmbuffer from prenode", GetNodeType());
     } else {
