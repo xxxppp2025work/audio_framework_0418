@@ -94,6 +94,17 @@ static void GetPermission()
     }
 }
 
+struct TempStreamPropInfo {
+    TempStreamPropInfo(AudioChannel channels, AudioChannelLayout channelLayout, uint32_t sampleRate,
+        AudioSampleFormat format) : channels_(channels), channelLayout_(channelLayout), sampleRate_(sampleRate),
+        format_(format) {}
+
+    AudioChannel channels_ = CHANNEL_UNKNOW;
+    AudioChannelLayout channelLayout_ = CH_LAYOUT_UNKNOWN;
+    uint32_t sampleRate_ = 0;
+    AudioSampleFormat format_ = INVALID_WIDTH;
+};
+
 /**
 * @tc.name  : Test AudioPolicyService.
 * @tc.number: AudioPolicyServiceTest_001
@@ -1899,6 +1910,46 @@ HWTEST_F(AudioPolicyServiceFourthUnitTest, GetDynamicStreamPropInfoFromPipe_002,
     AudioStreamInfo temp_0(static_cast<AudioSamplingRate>(sampleRate), ENCODING_PCM, format, channels);
     defaultStreamProp = manager.GetDynamicStreamPropInfoFromPipe(info, temp_0);
     EXPECT_EQ(channelLayoutVec[1], defaultStreamProp->channelLayout_);
+}
+
+/**
+* @tc.name  : Test AudioPolicyConfigManager.
+* @tc.number: GetDynamicStreamPropInfoFromPipe_003
+* @tc.desc  : Test GetDynamicStreamPropInfoFromPipe
+*/
+HWTEST_F(AudioPolicyServiceFourthUnitTest, GetDynamicStreamPropInfoFromPipe_003, TestSize.Level1)
+{
+    AudioPolicyConfigManager &manager = AudioPolicyConfigManager::GetInstance();
+    EXPECT_EQ(manager.Init(true), true);
+    std::vector<TempStreamPropInfo> propVec = {
+        {AudioChannel::CHANNEL_8, AudioChannelLayout::CH_LAYOUT_7POINT1, 48000, AudioSampleFormat::SAMPLE_S16LE},
+        {AudioChannel::CHANNEL_8, AudioChannelLayout::CH_LAYOUT_7POINT1, 48000, AudioSampleFormat::SAMPLE_S24LE},
+        {AudioChannel::CHANNEL_8, AudioChannelLayout::CH_LAYOUT_7POINT1, 96000, AudioSampleFormat::SAMPLE_S32LE},
+    };
+    std::shared_ptr<AdapterPipeInfo> info = std::make_shared<AdapterPipeInfo>();
+    for (size_t i = 0; i < propVec.size(); i++) {
+        std::shared_ptr<PipeStreamPropInfo> temp = std::make_shared<PipeStreamPropInfo>();
+        temp->channels_ = propVec[i].channels_;
+        temp->sampleRate_ = propVec[i].sampleRate_;
+        temp->channelLayout_ = propVec[i].channelLayout_;
+        temp->format_ = propVec[i].format_;
+        info->dynamicStreamPropInfos_.push_back(temp);
+    }
+
+    std::shared_ptr<PipeStreamPropInfo> defaultStreamProp = nullptr;
+    AudioSampleFormat format = AudioSampleFormat::SAMPLE_S16LE;
+    uint32_t sampleRate = 48000;
+    AudioChannel channels = AudioChannel::CHANNEL_8;
+    AudioChannelLayout channelLayout = AudioChannelLayout::CH_LAYOUT_7POINT1;
+
+    AudioStreamInfo temp_0(static_cast<AudioSamplingRate>(sampleRate), ENCODING_PCM, format, channels, channelLayout);
+    defaultStreamProp = manager.GetDynamicStreamPropInfoFromPipe(info, temp_0);
+    EXPECT_TRUE(defaultStreamProp->format_ == propVec[0].format_);
+
+    format = AudioSampleFormat::SAMPLE_S24LE;
+    AudioStreamInfo temp_1(static_cast<AudioSamplingRate>(sampleRate), ENCODING_PCM, format, channels, channelLayout);
+    defaultStreamProp = manager.GetDynamicStreamPropInfoFromPipe(info, temp_1);
+    EXPECT_TRUE(defaultStreamProp->format_ == propVec[1].format_);
 }
 
 /**
