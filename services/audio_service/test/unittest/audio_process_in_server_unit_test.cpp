@@ -944,19 +944,24 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_037, TestSize.Level1)
 /**
  * @tc.name  : Test AudioProcessInServer API
  * @tc.type  : FUNC
- * @tc.number: AudioProcessInServer_038
+ * @tc.number: CheckAudioHapticsSyncId
  * @tc.desc  : Test AudioProcessInServer interface.
  */
-HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_038, TestSize.Level1)
+HWTEST(AudioProcessInServerUnitTest, CheckAudioHapticsSyncId_001, TestSize.Level1)
 {
     AudioProcessConfig configRet = InitProcessConfig();
     AudioService *releaseCallbackRet = AudioService::GetInstance();
     AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
 
+    int32_t getSyncId = 0;
+    audioProcessInServerRet.SetAudioHapticsSyncId(0);
+    audioProcessInServerRet.CheckAudioHapticsSyncId(getSyncId);
+    EXPECT_EQ(ret, 0);
+
     int32_t syncId = 100;
-    audioProcessInServerRet.audioHapticsSyncId_.store(syncId);
-    auto ret = audioProcessInServerRet.GetAudioHapticsSyncId();
-    EXPECT_EQ(ret, syncId);
+    audioProcessInServerRet.SetAudioHapticsSyncId(syncId);
+    audioProcessInServerRet.CheckAudioHapticsSyncId(getSyncId);
+    EXPECT_EQ(getSyncId, syncId);
 }
 
 /**
