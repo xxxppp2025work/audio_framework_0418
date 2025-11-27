@@ -166,5 +166,35 @@ HWTEST_F(RemoteAudioRenderSinkUnitTest, RemoteSinkUnitTest_006, TestSize.Level1)
     EXPECT_EQ(ret, ERR_NOT_SUPPORTED);
 }
 
+/**
+ * @tc.name   : Test RemoteSink API
+ * @tc.number : RemoteSinkUnitTest_007
+ * @tc.desc   : Test remote sink update app uid
+ */
+HWTEST_F(RemoteAudioRenderSinkUnitTest, RemoteSinkUnitTest_007, TestSize.Level1)
+{
+    EXPECT_TRUE(sink_ && sink_->IsInited());
+    sink_->DeInit();
+    int32_t ret = sink_->Init(attr_);
+    EXPECT_EQ(ret, SUCCESS);
+
+    std::vector<int32_t> appsUid = { 20000001, 20000002, 20000003 };
+    ret = sink_->UpdateAppsUid(appsUid);
+    EXPECT_EQ(ret, SUCCESS);
+
+    ret = sink_->Start();
+    EXPECT_EQ(ret, SUCCESS);
+
+    ret = sink_->UpdateAppsUid(appsUid);
+    EXPECT_EQ(ret, SUCCESS);
+
+    appsUid.clear();
+    ret = sink_->UpdateAppsUid(appsUid);
+    EXPECT_EQ(ret, SUCCESS);
+
+    ret = sink_->Stop();
+    EXPECT_EQ(ret, SUCCESS);
+}
+
 } // namespace AudioStandard
 } // namespace OHOS
