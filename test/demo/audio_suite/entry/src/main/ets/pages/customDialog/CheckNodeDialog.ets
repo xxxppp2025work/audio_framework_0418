@@ -455,7 +455,6 @@ struct AudioSeparationComponent {
     }
 }
 
-// 音速音调
 @Component
 struct SoundSpeedToneComponent {
   // 音速
@@ -540,11 +539,9 @@ struct SoundSpeedToneComponent {
   }
 }
 
-// 通用变声
 @Component
 struct GeneralVoiceChangeComponent {
   private scrollerIndex: Scroller = new Scroller();
-  // 通用变声类型
   @Link generalVoiceChangeType: GeneralVoiceChangeType;
   onCancel?: () => void;
   onAgree?: () => void;
@@ -705,13 +702,10 @@ struct GeneralVoiceChangeComponent {
   }
 }
 
-// 传统变声
 @Component
 struct PureVoiceChangeComponent {
   private scrollerIndex: Scroller = new Scroller();
-  // 性别
   @Link pureVoiceGender: PureVoiceChangeGenderOption;
-  // 变声类型
   @Link pureVoiceChangeType: PureVoiceChangeType;
   onCancel?: () => void;
   onAgree?: () => void;
@@ -909,6 +903,9 @@ struct EffectNodeDialog {
     @State soundSpeed: number = 1.0;
     // 音调
     @State soundTone: number = 1.0;
+    @State generalVoiceChangeType: GeneralVoiceChangeType = GeneralVoiceChangeType.GENERAL_VOICE_CHANGE_TYPE_CLOSE;
+    @State pureVoiceGender: PureVoiceChangeGenderOption = PureVoiceChangeGenderOption.PURE_VOICE_CHANGE_CLOSE;
+    @State pureVoiceChangeType: PureVoiceChangeType = PureVoiceChangeType.PURE_VOICE_CHANGE_TYPE_CLOSE;
     // 实时播放（音源分离）
     @Consume isSeparation: boolean = false;
     controllerTwo?: CustomDialogController;
@@ -1183,7 +1180,6 @@ struct EffectNodeDialog {
                     this.controllerTwo?.close();
                 },
                 onAgree: () => {
-                    // 调用napi的底层效果节点
                     const nodeId = util.generateRandomUUID(true);
                     let result = audioNapi.startGeneralVoiceChange(this.currentInputId, this.generalVoiceChangeType, nodeId, this.selectedNode);
                     if (result !== 0) {
@@ -1193,7 +1189,6 @@ struct EffectNodeDialog {
                     });
                     return;
                     }
-                    //添加效果节点到混音台---数据处理
                     let node: Node = {
                     id: nodeId,
                     type: this.selectedEffectNode,
@@ -1213,7 +1208,6 @@ struct EffectNodeDialog {
                     this.controllerTwo?.close();
                 },
                 onAgree: () => {
-                    // 调用napi的底层效果节点
                     const nodeId = util.generateRandomUUID(true);
                     let result = audioNapi.startPureVoiceChange(this.currentInputId, nodeId, this.pureVoiceGender, 0, this.pureVoiceChangeType, this.selectedNode);
                     if (result !== 0) {
@@ -1223,7 +1217,6 @@ struct EffectNodeDialog {
                     });
                     return;
                     }
-                    //添加效果节点到混音台---数据处理
                     let node: Node = {
                     id: nodeId,
                     type: this.selectedEffectNode,
@@ -1495,6 +1488,9 @@ struct SetNodeDialog {
     @State soundSpeed: number = 1.0;
     // 音调
     @State soundTone: number = 1.0;
+    @State generalVoiceChangeType: GeneralVoiceChangeType = GeneralVoiceChangeType.GENERAL_VOICE_CHANGE_TYPE_CLOSE;
+    @State pureVoiceGender: PureVoiceChangeGenderOption = PureVoiceChangeGenderOption.PURE_VOICE_CHANGE_CLOSE;
+    @State pureVoiceChangeType: PureVoiceChangeType = PureVoiceChangeType.PURE_VOICE_CHANGE_TYPE_CLOSE;
     setNodeController?: CustomDialogController;
 
     aboutToAppear(): void {
@@ -1745,7 +1741,6 @@ struct SetNodeDialog {
                         this.setNodeController?.close();
                         },
                         onAgree: () => {
-                        // 调用napi的底层效果节点
                         const nodeId = util.generateRandomUUID(true);
                         let result = audioNapi.resetGeneralVoiceChange(this.currentInputId, this.generalVoiceChangeType, nodeId);
                         if (result !== 0) {
@@ -1766,7 +1761,6 @@ struct SetNodeDialog {
                         this.setNodeController?.close();
                         },
                         onAgree: () => {
-                        // 调用napi的底层效果节点
                         const nodeId = util.generateRandomUUID(true);
                         let result = audioNapi.resetPureVoiceChange(this.currentInputId, nodeId, this.pureVoiceGender, 0, this.pureVoiceChangeType);
                         if (result !== 0) {

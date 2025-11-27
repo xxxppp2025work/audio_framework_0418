@@ -159,7 +159,7 @@ napi_value StartGeneralVoiceChange(napi_env env, napi_callback_info info)
 
     if (selectedNodeId.empty()) {
         int insertRes = addEffectNodeToNodeManager(inputId, effectNodeId);
-        if (insertRes == AudioSuiteResult::NODE_MANAGER_OPERATION_ERROR) {
+        if (insertRes == (int)AudioSuiteResult::NODE_MANAGER_OPERATION_ERROR) {
             OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, CHANGE_TAG, "addEffectNodeToNodeManager ERROR!");
             napi_create_int64(env, insertRes, &ret);
             return ret;
@@ -251,7 +251,7 @@ napi_value StartPureVoiceChange(napi_env env, napi_callback_info info)
 
     if (selectedNodeId.empty()) {
         int insertRes = addEffectNodeToNodeManager(inputId, effectNodeId);
-        if (insertRes == AudioSuiteResult::NODE_MANAGER_OPERATION_ERROR) {
+        if (insertRes == (int)AudioSuiteResult::NODE_MANAGER_OPERATION_ERROR) {
             OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, CHANGE_TAG, "addEffectNodeToNodeManager ERROR!");
             napi_create_int64(env, insertRes, &ret);
             return ret;
