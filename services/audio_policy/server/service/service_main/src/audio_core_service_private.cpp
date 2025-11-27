@@ -2546,8 +2546,8 @@ void AudioCoreService::UpdateTracker(AudioMode &mode, AudioStreamChangeInfo &str
         AudioStreamType streamType = streamCollector_.GetStreamType(streamChangeInfo.audioRendererChangeInfo.sessionId);
         if (streamType == STREAM_MUSIC) {
             AudioVolume::GetInstance()->SetStreamVolumeMute(streamChangeInfo.audioRendererChangeInfo.sessionId, false);
-            audioPolicyManager_.SetOffloadVolumeForStreamVolumeChange(streamChangeInfo.audioRendererChangeInfo.sessionId,
-                STREAM_MUSIC);
+            audioPolicyManager_.SetOffloadVolumeForStreamVolumeChange(
+                streamChangeInfo.audioRendererChangeInfo.sessionId, STREAM_MUSIC);
         }
     }
 }
