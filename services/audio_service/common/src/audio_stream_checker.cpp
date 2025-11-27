@@ -126,26 +126,32 @@ void AudioStreamChecker::OnRemoteAppDied(const int32_t pid)
 void AudioStreamChecker::CheckVolume()
 {
     std::lock_guard<std::mutex> lock(volumeLock_);
+    bool muteFlag = false;
+    bool needCallback = false;
+
+    std::vector<CheckerParam> paramVector;
+
     if (VolumeTools::IsZeroVolume(curVolume_) && !VolumeTools::IsZeroVolume(preVolume_)) {
         AUDIO_INFO_LOG("sessionId %{public}u change to mute", streamConfig_.originalSessionId);
-        std::unique_lock<std::recursive_mutex> lock(checkLock_);
-        for (size_t index = 0; index < checkParaVector_.size(); index++) {
-            AudioStreamMonitor::GetInstance().OnMuteCallback(checkParaVector_[index].pid,
-                checkParaVector_[index].callbackId, streamConfig_.appInfo.appUid,
-                streamConfig_.originalSessionId, true);
-        }
-        lock.unlock();
-    }
-    if (!VolumeTools::IsZeroVolume(curVolume_) && VolumeTools::IsZeroVolume(preVolume_)) {
+        needCallback = true;
+        muteFlag = true;
+    } else if (!VolumeTools::IsZeroVolume(curVolume_) && VolumeTools::IsZeroVolume(preVolume_)) {
         AUDIO_INFO_LOG("sessionId %{public}u change to unmute", streamConfig_.originalSessionId);
-        std::unique_lock<std::recursive_mutex> lock(checkLock_);
-        for (size_t index = 0; index < checkParaVector_.size(); index++) {
-            AudioStreamMonitor::GetInstance().OnMuteCallback(checkParaVector_[index].pid,
-                checkParaVector_[index].callbackId, streamConfig_.appInfo.appUid,
-                streamConfig_.originalSessionId, false);
-        }
-        lock.unlock();
+        needCallback = true;
+        muteFlag = false;
     }
+
+    if (needCallback) {
+        std::unique_lock<std::recursive_mutex> lock(checkLock_);
+        paramVector = checkParaVector_;
+    }
+
+    for (const auto &para : paramVector) {
+        AudioStreamMonitor::GetInstance().OnMuteCallback(para.pid,
+                para.callbackId, streamConfig_.appInfo.appUid,
+                streamConfig_.originalSessionId, muteFlag);
+    }
+
     preVolume_ = curVolume_;
 }
 
