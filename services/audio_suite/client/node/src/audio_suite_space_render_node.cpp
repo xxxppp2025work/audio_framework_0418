@@ -35,7 +35,7 @@ AudioSuiteSpaceRenderNode::AudioSuiteSpaceRenderNode()
     : AudioSuiteProcessNode(NODE_TYPE_SPACE_RENDER,
           AudioFormat{{SPACE_RENDER_ALGO_CHANNEL_LAYOUT, SPACE_RENDER_ALGO_CHANNEL_COUNT},
               SPACE_RENDER_ALGO_SAMPLE_FORMAT, SPACE_RENDER_ALGO_SAMPLE_RATE}),
-    tmpDataBuffer_(PcmBufferFormat{
+    doubleDataBuffer_(PcmBufferFormat{
         SPACE_RENDER_ALGO_SAMPLE_RATE, SPACE_RENDER_ALGO_CHANNEL_COUNT,
           SPACE_RENDER_ALGO_CHANNEL_LAYOUT, SPACE_RENDER_ALGO_SAMPLE_FORMAT}, PCM_DATA_DURATION_40_MS),
     outTmpPcmBuffer_(PcmBufferFormat{
@@ -45,7 +45,7 @@ AudioSuiteSpaceRenderNode::AudioSuiteSpaceRenderNode()
         SPACE_RENDER_ALGO_SAMPLE_RATE, SPACE_RENDER_ALGO_CHANNEL_COUNT,
           SPACE_RENDER_ALGO_CHANNEL_LAYOUT, SPACE_RENDER_ALGO_SAMPLE_FORMAT})
 {
-    tmpData_.push_back(tmpDataBuffer_);
+    readDataVector_.push_back(doubleDataBuffer_);
     emptyVector_.clear();
 }
 
@@ -149,6 +149,9 @@ AudioSuitePcmBuffer *AudioSuiteSpaceRenderNode::BypassSignalProcess(const std::v
 
 std::vector<AudioSuitePcmBuffer*>& AudioSuiteSpaceRenderNode::ReadDoubleProcessNodePreOutputData()
 {
+    CHECK_AND_RETURN_RET_LOG(!readDataVector_.empty(), emptyVector_,
+        "readDataVector_ is empty");
+
     if (isSecondEnterFlag_) {
         if (finishFlag_) {
             AUDIO_ERR_LOG("Data read finished.");
@@ -157,20 +160,20 @@ std::vector<AudioSuitePcmBuffer*>& AudioSuiteSpaceRenderNode::ReadDoubleProcessN
         return tmpDataPointers_;
     }
 
-    tmpData_[0].Reset();
+    readDataVector_[0].Reset();
 
     std::vector<AudioSuitePcmBuffer*>& preOutputsFirst = ReadProcessNodePreOutputData();
     CHECK_AND_RETURN_RET_LOG((!preOutputsFirst.empty() && (preOutputsFirst[0] != nullptr)), emptyVector_,
         "node %{public}d can't get pcmbuffer from prenodes", GetNodeType());
 
-    errno_t ret = memcpy_s(tmpData_[0].GetPcmData(), tmpData_[0].GetDataSize(),
+    errno_t ret = memcpy_s(readDataVector_[0].GetPcmData(), readDataVector_[0].GetDataSize(),
         preOutputsFirst[0]->GetPcmData(), preOutputsFirst[0]->GetDataSize());
     CHECK_AND_RETURN_RET_LOG(ret == EOK, emptyVector_, "memcpy failed, ret is %{public}d.\n", ret);
 
     if (preOutputsFirst[0]->GetIsFinished()) {
         AUDIO_ERR_LOG("Data is less than 40ms");
-        ret = memset_s(tmpData_[0].GetPcmData() + preOutputsFirst[0]->GetDataSize(),
-            tmpData_[0].GetDataSize() - preOutputsFirst[0]->GetDataSize(), 0, preOutputsFirst[0]->GetDataSize());
+        ret = memset_s(readDataVector_[0].GetPcmData() + preOutputsFirst[0]->GetDataSize(),
+            readDataVector_[0].GetDataSize() - preOutputsFirst[0]->GetDataSize(), 0, preOutputsFirst[0]->GetDataSize());
         CHECK_AND_RETURN_RET_LOG(ret == EOK, emptyVector_, "memset failed, ret is %{public}d.\n", ret);
     } else {
         std::vector<AudioSuitePcmBuffer*>& preOutputsSecond = ReadProcessNodePreOutputData();
@@ -181,14 +184,14 @@ std::vector<AudioSuitePcmBuffer*>& AudioSuiteSpaceRenderNode::ReadDoubleProcessN
             finishFlag_ = true;
         }
 
-        ret = memcpy_s(tmpData_[0].GetPcmData() + preOutputsSecond[0]->GetDataSize(),
-            tmpData_[0].GetDataSize() - preOutputsSecond[0]->GetDataSize(), preOutputsSecond[0]->GetPcmData(),
+        ret = memcpy_s(readDataVector_[0].GetPcmData() + preOutputsSecond[0]->GetDataSize(),
+            readDataVector_[0].GetDataSize() - preOutputsSecond[0]->GetDataSize(), preOutputsSecond[0]->GetPcmData(),
             preOutputsSecond[0]->GetDataSize());
         CHECK_AND_RETURN_RET_LOG(ret == EOK, emptyVector_, "memcpy failed, ret is %{public}d.\n", ret);
     }
 
     tmpDataPointers_.clear();
-    for (AudioSuitePcmBuffer& buffer : tmpData_) {
+    for (AudioSuitePcmBuffer& buffer : readDataVector_) {
         tmpDataPointers_.push_back(&buffer);
     }
     return tmpDataPointers_;
