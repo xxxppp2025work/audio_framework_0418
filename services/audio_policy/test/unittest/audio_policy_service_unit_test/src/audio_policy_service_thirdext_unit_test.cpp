@@ -59,6 +59,28 @@ void AudioPolicyServiceFourthUnitTest::TearDown(void)
     AUDIO_INFO_LOG("AudioPolicyServiceFourthUnitTest::TearDown start-end");
 }
 
+GetDynamicInfoTestData::GetDynamicInfoTestData(AudioStreamInfo streamInfo, AudioSampleFormat format,
+    uint32_t sampleRate, AudioChannelLayout channelLayout, AudioChannel channels)
+    : streamInfo_(streamInfo)
+{
+    streamPropInfo_ = std::make_shared<PipeStreamPropInfo>();
+    streamPropInfo_->format_ = format;
+    streamPropInfo_->sampleRate_ = sampleRate;
+    streamPropInfo_->channelLayout_ = channelLayout;
+    streamPropInfo_->channels_ = channels;
+}
+
+bool GetDynamicInfoTestData::Check(std::shared_ptr<PipeStreamPropInfo> streamPropInfo)
+{
+    if (streamPropInfo == nullptr) {
+        return false;
+    }
+    return streamPropInfo->sampleRate_ == streamPropInfo_->sampleRate_ &&
+        streamPropInfo->channels_ == streamPropInfo_->channels_ &&
+        streamPropInfo->format_ == streamPropInfo_->format_ &&
+        streamPropInfo->channelLayout_ == streamPropInfo_->channelLayout_;
+}
+
 static void GetPermission()
 {
     if (!g_hasPermissioned) {
@@ -92,6 +114,21 @@ static void GetPermission()
         OHOS::Security::AccessToken::AccessTokenKit::ReloadNativeTokenInfo();
         g_hasPermissioned = true;
     }
+}
+
+static std::shared_ptr<AdapterPipeInfo> CreateAdapterPipeInfo(const std::vector<StreamPropTestInfo> &testInfos)
+{
+    std::shared_ptr<AdapterPipeInfo> info = std::make_shared<AdapterPipeInfo>();
+
+    for (auto &testInfo : testInfos) {
+        std::shared_ptr<PipeStreamPropInfo> pipeStreamPropInfo = std::make_shared<PipeStreamPropInfo>();
+        pipeStreamPropInfo->format_ = testInfo.format_;
+        pipeStreamPropInfo->sampleRate_ = testInfo.sampleRate_;
+        pipeStreamPropInfo->channelLayout_ = testInfo.channelLayout_;
+        pipeStreamPropInfo->channels_ = testInfo.channels_;
+        info->dynamicStreamPropInfos_.push_back(pipeStreamPropInfo);
+    }
+    return info;
 }
 
 /**
@@ -1899,6 +1936,69 @@ HWTEST_F(AudioPolicyServiceFourthUnitTest, GetDynamicStreamPropInfoFromPipe_002,
     AudioStreamInfo temp_0(static_cast<AudioSamplingRate>(sampleRate), ENCODING_PCM, format, channels);
     defaultStreamProp = manager.GetDynamicStreamPropInfoFromPipe(info, temp_0);
     EXPECT_EQ(channelLayoutVec[1], defaultStreamProp->channelLayout_);
+}
+
+/**
+* @tc.name  : Test AudioPolicyConfigManager.
+* @tc.number: GetDynamicStreamPropInfoFromPipe_003
+* @tc.desc  : Test GetDynamicStreamPropInfoFromPipe
+*/
+HWTEST_F(AudioPolicyServiceFourthUnitTest, GetDynamicStreamPropInfoFromPipe_003, TestSize.Level1)
+{
+    AudioPolicyConfigManager &manager = AudioPolicyConfigManager::GetInstance();
+    EXPECT_EQ(manager.Init(true), true);
+
+    std::vector<StreamPropTestInfo> propVec = {
+        {AudioSampleFormat::SAMPLE_S16LE, 48000, AudioChannelLayout::CH_LAYOUT_STEREO, AudioChannel::STEREO},
+        {AudioSampleFormat::SAMPLE_S16LE, 96000, AudioChannelLayout::CH_LAYOUT_STEREO, AudioChannel::STEREO},
+        {AudioSampleFormat::SAMPLE_S16LE, 48000, AudioChannelLayout::CH_LAYOUT_5POINT1, AudioChannel::CHANNEL_6},
+        {AudioSampleFormat::SAMPLE_S16LE, 48000, AudioChannelLayout::CH_LAYOUT_5POINT1POINT4, AudioChannel::CHANNEL_10},
+        {AudioSampleFormat::SAMPLE_S16LE, 48000, AudioChannelLayout::CH_LAYOUT_7POINT1POINT4, AudioChannel::CHANNEL_12},
+        {AudioSampleFormat::SAMPLE_S24LE, 48000, AudioChannelLayout::CH_LAYOUT_7POINT1POINT4, AudioChannel::CHANNEL_12},
+    };
+    auto info = CreateAdapterPipeInfo(propVec);
+    EXPECT_NE(info, nullptr);
+
+    std::vector<GetDynamicInfoTestData> testData = {
+        {SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, CHANNEL_10, CH_LAYOUT_5POINT1POINT4},
+        {SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S24LE, CHANNEL_10, CH_LAYOUT_5POINT1POINT4},
+        {SAMPLE_RATE_192000, ENCODING_PCM, SAMPLE_S16LE, CHANNEL_10, CH_LAYOUT_5POINT1POINT4},
+        {SAMPLE_RATE_192000, ENCODING_PCM, SAMPLE_S24LE, CHANNEL_10, CH_LAYOUT_5POINT1POINT4},
+        {SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, CHANNEL_8, CH_LAYOUT_7POINT1},
+        {SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S24LE, CHANNEL_8, CH_LAYOUT_7POINT1},
+        {SAMPLE_RATE_192000, ENCODING_PCM, SAMPLE_S16LE, CHANNEL_8, CH_LAYOUT_7POINT1},
+        {SAMPLE_RATE_192000, ENCODING_PCM, SAMPLE_S24LE, CHANNEL_8, CH_LAYOUT_7POINT1},
+        {SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, CHANNEL_8, CH_LAYOUT_UNKNOWN},
+        {SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S24LE, CHANNEL_8, CH_LAYOUT_UNKNOWN},
+        {SAMPLE_RATE_192000, ENCODING_PCM, SAMPLE_S16LE, CHANNEL_8, CH_LAYOUT_UNKNOWN},
+        {SAMPLE_RATE_192000, ENCODING_PCM, SAMPLE_S24LE, CHANNEL_8, CH_LAYOUT_UNKNOWN},
+    };
+
+    std::shared_ptr<PipeStreamPropInfo> streamProp = std::make_shared<PipeStreamPropInfo>();
+    streamProp = manager.GetDynamicStreamPropInfoFromPipe(info, testData[0].streamInfo_);
+    EXPECT_EQ(testData[0].Check(propVec[3]), true);
+    streamProp = manager.GetDynamicStreamPropInfoFromPipe(info, testData[1].streamInfo_);
+    EXPECT_EQ(testData[1].Check(propVec[3]), true);
+    streamProp = manager.GetDynamicStreamPropInfoFromPipe(info, testData[2].streamInfo_);
+    EXPECT_EQ(testData[2].Check(propVec[3]), true);
+    streamProp = manager.GetDynamicStreamPropInfoFromPipe(info, testData[3].streamInfo_);
+    EXPECT_EQ(testData[3].Check(propVec[3]), true);
+    streamProp = manager.GetDynamicStreamPropInfoFromPipe(info, testData[4].streamInfo_);
+    EXPECT_EQ(testData[4].Check(propVec[0]), true);
+    streamProp = manager.GetDynamicStreamPropInfoFromPipe(info, testData[5].streamInfo_);
+    EXPECT_EQ(testData[5].Check(propVec[1]), true);
+    streamProp = manager.GetDynamicStreamPropInfoFromPipe(info, testData[6].streamInfo_);
+    EXPECT_EQ(testData[6].Check(propVec[1]), true);
+    streamProp = manager.GetDynamicStreamPropInfoFromPipe(info, testData[7].streamInfo_);
+    EXPECT_EQ(testData[7].Check(propVec[1]), true);
+    streamProp = manager.GetDynamicStreamPropInfoFromPipe(info, testData[8].streamInfo_);
+    EXPECT_EQ(testData[8].Check(propVec[0]), true);
+    streamProp = manager.GetDynamicStreamPropInfoFromPipe(info, testData[9].streamInfo_);
+    EXPECT_EQ(testData[9].Check(propVec[5]), true);
+    streamProp = manager.GetDynamicStreamPropInfoFromPipe(info, testData[10].streamInfo_);
+    EXPECT_EQ(testData[10].Check(propVec[1]), true);
+    streamProp = manager.GetDynamicStreamPropInfoFromPipe(info, testData[11].streamInfo_);
+    EXPECT_EQ(testData[11].Check(propVec[1]), true);
 }
 
 /**
