@@ -34,8 +34,12 @@ public:
     virtual ~IAudioSinkCallback() = default;
 
     virtual void OnRenderSinkParamChange(const std::string &networkId, const AudioParamKey key,
-        const std::string &condition, const std::string &value) {}
-    virtual void OnRenderSinkStateChange(uint32_t uniqueId, bool started) {}
+        const std::string &condition, const std::string &value) {};
+
+    virtual void OnRenderSinkStateChange(uint32_t uniqueId, bool started) {};
+
+    virtual void OnOutputPipeChange(AudioPipeChangeType changeType,
+        std::shared_ptr<AudioOutputPipeInfo>> &changedPipeInfo) {};
 };
 
 class IAudioRenderSink {
@@ -93,6 +97,7 @@ public:
 
     virtual void DumpInfo(std::string &dumpString) = 0;
     virtual bool IsSinkInited(void) NOT_SUPPORT_RET
+    virtual std::shared_ptr<AudioOutputPipeInfo> GetOutputPipeInfo() = 0;
 
     // mmap extend function
     virtual int32_t GetMmapBufferInfo(int &fd, uint32_t &totalSizeInframe, uint32_t &spanSizeInframe,
