@@ -1,0 +1,202 @@
+/*
+ * Copyright (c) 2025 Huawei Device Co., Ltd.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#ifndef AUDIO_ENGINE_CALLBACK_TYPES_H
+#define AUDIO_ENGINE_CALLBACK_TYPES_H
+
+#include <vector>
+#include <map>
+#include <mutex>
+
+#include "parcel.h"
+
+#include "audio_common_log.h"
+#include "audio_info.h"
+
+namespace OHOS {
+namespace AudioStandard {
+
+enum AudioPipeChangeType : uint32_t {
+    PIPE_CHANGE_TYPE_PIPE_STATUS = 0,
+    PIPE_CHANGE_TYPE_PIPE_STREAM,
+    PIPE_CHANGE_TYPE_PIPE_DEVICE,
+};
+
+class AudioOutputPipeInfo : public Parcelable {
+public:
+    AudioOutputPipeInfo() = default;
+    AudioOutputPipeInfo(uint32_t id, AudioPipeRole role, uint32_t adapter, uint32_t routeFlag)
+        : id_(id), role_(role), adapter_(adapter), routeFlag_(routeFlag)
+    {};
+    virtual ~AudioOutputPipeInfo() = default;
+
+    void SetStatus(AudioPipeStatus status)
+    {
+        status_ = status;
+    }
+
+    void SetDevices(std::vector<DeviceType> &devices)
+    {
+        std::lock_guard<std::mutex> lock(lock_);
+        devices_ = devices;
+    }
+
+    void AddStream(uint32_t streamId, StreamUsage usage, RendererState state)
+    {
+        std::lock_guard<std::mutex> lock(lock_);
+        RendererStreamInfo info;
+        info.streamId_ = streamId;
+        info.usage_ = usage;
+        info.state_ = state;
+        streams_[streamId] = info;
+    }
+
+    void RemoveStream(uint32_t streamId)
+    {
+        std::lock_guard<std::mutex> lock(lock_);
+        streams_.erase(streamId);
+    }
+
+    void RemoveAllStreams()
+    {
+        std::lock_guard<std::mutex> lock(lock_);
+        streams_.clear();
+    }
+
+    void UpdateStream(uint32_t streamId, RendererState state)
+    {
+        std::lock_guard<std::mutex> lock(lock_);
+        if (streams_.find(streamId) != streams_.end()) {
+            streams_[streamId].state_ = state;
+        }
+    }
+
+    bool Marshalling(Parcel &parcel) const override
+    {
+        std::lock_guard<std::mutex> lock(lock_);
+        return parcel.WriteUint32(id_) &&
+            parcel.WriteInt32(role_) &&
+            parcel.WriteInt32(adapter_) &&
+            parcel.WriteUint32(routeFlag_) &&
+            WriteDeviceTypeVector(parcel, devices_);
+            WriteRendererStreamInfoMap(parcel, streams_);
+    }
+
+    static AudioOutputPipeInfo *Unmarshalling(Parcel &parcel)
+    {
+        AudioOutputPipeInfo *out = new (std::nothrow) AudioOutputPipeInfo();
+        CHECK_AND_RETURN_RET(out != nullptr, nullptr);
+
+        out->id_ = parcel.ReadUint32();
+        out->role_ = static_cast<AudioPipeRole>(parcel.ReadInt32());
+        out->adapter_ = parcel.ReadInt32();
+        out->routeFlag_ = parcel.ReadUint32();
+        out->ReadDeviceTypeVector(parcel);
+        out->ReadRendererStreamInfoMap(parcel);
+        return out;
+    }
+
+private:
+    bool WriteDeviceTypeVector(Parcel &parcel, const std::vector<DeviceType> &devices) const
+    {
+        size_t vSize = devices.size();
+        CHECK_AND_RETURN_RET(vSize <= MAX_COMMON_IPC_ARRAY_SIZE, false);
+        bool ret = parcel.WriteUint32(vSize);
+        CHECK_AND_RETURN_RET_LOG(ret, false, "write vector size failed");
+
+        for (auto &device : devices) {
+            ret = parcel.WriteInt32(static_cast<int32_t>(device));
+            CHECK_AND_RETURN_RET_LOG(ret, false, "write stream info failed");
+        }
+        return true;
+    }
+
+    bool WriteRendererStreamInfoMap(Parcel &parcel, const std::map<uint32_t, RendererStreamInfo> &streams) const
+    {
+        size_t vSize = streams.size();
+        CHECK_AND_RETURN_RET(vSize <= MAX_COMMON_IPC_ARRAY_SIZE, false);
+        bool ret = parcel.WriteUint32(vSize);
+        CHECK_AND_RETURN_RET_LOG(ret, false, "write vector size failed");
+
+        for (auto &stream : streams) {
+            ret = parcel.WriteUint32(stream.second.streamId_) &&
+                parcel.WriteInt32(stream.second.state_) &&
+                parcel.WriteInt32(stream.second.usage_);
+            CHECK_AND_RETURN_RET_LOG(ret, false, "write stream info failed");
+        }
+        return true;
+    }
+
+    void ReadDeviceTypeVector(Parcel &parcel)
+    {
+        std::lock_guard<std::mutex> lock(lock_);
+        size_t vSize = parcel.ReadUint32();
+        CHECK_AND_RETURN(vSize <= MAX_COMMON_IPC_ARRAY_SIZE);
+        for (size_t i = 0; i < vSize; i++) {
+            devices_.push_back(static_cast<DeviceType>(parcel.ReadInt32()));
+        }
+    }
+
+    void ReadRendererStreamInfoMap(Parcel &parcel)
+    {
+        std::lock_guard<std::mutex> lock(lock_);
+        size_t vSize = parcel.ReadUint32();
+        CHECK_AND_RETURN(vSize <= MAX_COMMON_IPC_ARRAY_SIZE);
+        for (size_t i = 0; i < vSize; i++) {
+            RendererStreamInfo stream;
+            stream.streamId_ = parcel.ReadUint32();
+            stream.state_ = static_cast<RendererState>(parcel.ReadInt32());
+            stream.usage_ = static_cast<StreamUsage>(parcel.ReadInt32());
+            streams_[stream.streamId_] = stream;
+        }
+    }
+
+private:
+    uint32_t id_ = PIPE_ID_INVALID;
+
+    AudioPipeRole role_ = PIPE_ROLE_OUTPUT;
+
+    uint32_t adapter_ = 0;
+
+    uint32_t routeFlag_ = 0;
+
+    AudioPipeStatus status_ = PIPE_STATUS_CLOSE;
+
+    std::vector<DeviceType> devices_ = { DEVICE_TYPE_NONE };
+
+    std::map<uint32_t, RendererStreamInfo> streams_ = {};
+
+    std::mutex lock_;
+};
+
+class AudioOutputPipeCallback {
+public:
+    virtual ~AudioOutputPipeCallback() = default;
+    /**
+     * Event for pipe state change, including pipe state, stream state and audio device change.
+     */
+    virtual void OnOutputPipeChange(AudioPipeChangeType changeType,
+        const std::shared_ptr<AudioOutputPipeInfo> &changedPipeInfo) = 0;
+};
+
+enum AudioEngineCallbackId : uint32_t {
+    CALLBACK_OUTPUT_PIPE_CHANGE = 0,
+    CALLBACK_INPUT_PIPE_CHANGE = 0,
+    CALLBACK_ID_MAX,
+};
+
+} // namespace AudioStandard
+} // namespace OHOS
+#endif // AUDIO_ENGINE_CALLBACK_TYPES_H

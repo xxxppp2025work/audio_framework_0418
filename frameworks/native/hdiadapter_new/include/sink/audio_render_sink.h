@@ -81,6 +81,8 @@ public:
     void SetAddress(const std::string &address) override;
 
     void DumpInfo(std::string &dumpString) override;
+    std::shared_ptr<AudioOutputPipeInfo> GetOutputPipeInfo() override;
+
     // for a2dp_offload connection state
     int32_t UpdatePrimaryConnectionState(uint32_t operation) override;
 
@@ -120,6 +122,14 @@ private:
     void UpdateSinkState(bool started);
     void WaitForDataLinkConnected();
     void UpdateNearlinkOutputRoute();
+
+    // Funcs to handle pipe info
+    void InitPipeInfo();
+    void ChangePipeStatus(AudioPipeStatus state);
+    void ChangePipeDevice(std::vector<DeviceType> &devices);
+    void ChangePipeStream(StreamChangeType change,
+        uint32_t streamId, StreamUsage usage, RendererState state);
+    void DeinitPipeInfo();
 
 private:
     static constexpr uint32_t AUDIO_CHANNELCOUNT = 2;
@@ -201,6 +211,10 @@ private:
     bool isDataLinkConnected_ = false;
     std::condition_variable dataConnectionCV_;
     std::function<void(bool)> deviceCallback_ = nullptr;
+
+    // For sink info notify
+    std::shared_ptr<AudioOutputPipeInfo> pipeInfo_ = nullptr;
+    std::mutex pipeLock_;
 };
 
 } // namespace AudioStandard
