@@ -152,6 +152,7 @@ private:
     bool IsClusterDisConnected(HpaeProcessorType sceneType);
     bool QueryOneStreamUnderrun();
     void DeleteNodesByTraversal(uint32_t sessionId);
+    void NotifyStreamChangeToSink(uint32_t sessionId, StreamChangeType change, HpaeSessionState state);
 
 private:
 

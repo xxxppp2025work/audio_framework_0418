@@ -30,6 +30,7 @@ public:
     static void SetVolumeFixEnable(const bool& isPCVolumeEnable);
     static bool IsVolumeFixEnable();
     static AudioVolumeType GetVolumeTypeFromStreamUsage(StreamUsage streamUsage);
+    static StreamUsage GetStreamUsageByStreamType(AudioStreamType streamType);
     static std::set<StreamUsage> GetOverlapStreamUsageSet(const std::set<StreamUsage>& streamUsages,
         AudioVolumeType volumeType);
     static std::vector<AudioVolumeType> GetSupportedAudioVolumeTypes();

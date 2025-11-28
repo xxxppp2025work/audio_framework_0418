@@ -227,6 +227,12 @@ int32_t HpaeOutputCluster::UpdateAppsUid(const std::vector<int32_t> &appsUid)
     return hpaeSinkOutputNode_->UpdateAppsUid(appsUid);
 }
 
+void HpaeOutputCluster::NotifyStreamChangeToSink(uint32_t sessionId, AudioStreamType streamType,
+    StreamChangeType change, HpaeSessionState state)
+{
+    hpaeSinkOutputNode_->NotifyStreamChangeToSink(sessionId, streamType, change, state);
+}
+
 int32_t HpaeOutputCluster::SetPriPaPower(void)
 {
     return hpaeSinkOutputNode_->RenderSinkSetPriPaPower();

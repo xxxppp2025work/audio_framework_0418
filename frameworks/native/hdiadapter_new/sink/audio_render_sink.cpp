@@ -31,6 +31,7 @@
 #include "manager/hdi_adapter_manager.h"
 #include "manager/hdi_monitor.h"
 #include "adapter/i_device_manager.h"
+#include "audio_common_utils.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -78,6 +79,8 @@ int32_t AudioRenderSink::Init(const IAudioSinkAttr &attr)
     CHECK_AND_RETURN_RET(deviceManager != nullptr, ERR_INVALID_HANDLE);
 
     sinkInited_ = true;
+
+    InitPipeInfo();
     return SUCCESS;
 }
 
@@ -1277,6 +1280,54 @@ void AudioRenderSink::WaitForDataLinkConnected()
         isDataLinkConnected_ = true;
     }
     dataConnectionWaitLock.unlock();
+}
+
+void AudioRenderSink::NotifyStreamChangeToSink(uint32_t sessionId, AudioStreamType streamType,
+    StreamChangeType change, int32_t state)
+{
+    StreamUsage usage = VolumeUtils::GetStreamUsageByStreamType(streamType);
+    ChangePipeStream(sessionId, usage, change, state);
+}
+
+void AudioRenderSink::InitPipeInfo()
+{
+    std::lock_guard<std::mutex> lock(pipeLock_);
+    pipeInfo_ = std::make_shared<AudioOutputPipeInfo>(
+        renderId_, PIPE_ROLE_OUTPUT, HalNameToType(halName_), AUDIO_OUTPUT_FLAG_NORMAL);
+    pipeInfo_->SetStatus(PIPE_STATUS_OPEN);
+    callback_.OnOutputPipeChange(PIPE_CHANGE_TYPE_PIPE_STATE, pipeInfo_);
+}
+
+void AudioRenderSink::ChangePipeState(AudioPipeStatus state)
+{
+    std::lock_guard<std::mutex> lock(pipeLock_);
+    CHECK_AND_RETURN_LOG(pipeInfo_ != nullptr, "pipe info not inited");
+    pipeInfo_->SetStatus(state);
+    callback_.OnOutputPipeChange(PIPE_CHANGE_TYPE_PIPE_STATUS, pipeInfo_);
+}
+
+void AudioRenderSink::ChangePipeDevice(std::vector<DeviceType> &devices)
+{
+    std::lock_guard<std::mutex> lock(pipeLock_);
+    CHECK_AND_RETURN_LOG(pipeInfo_ != nullptr, "pipe info not inited");
+    pipeInfo_->SetDevices(devices);
+    callback_.OnOutputPipeChange(PIPE_CHANGE_TYPE_PIPE_DEVICE, pipeInfo_);
+}
+
+void AudioRenderSink::ChangePipeStream()
+{
+    std::lock_guard<std::mutex> lock(pipeLock_);
+    CHECK_AND_RETURN_LOG(pipeInfo_ != nullptr, "pipe info not inited");
+    callback_.OnOutputPipeChange(PIPE_CHANGE_TYPE_PIPE_STREAM, pipeInfo_);
+}
+
+void AudioRenderSink::DeinitPipeInfo()
+{
+    std::lock_guard<std::mutex> lock(pipeLock_);
+    CHECK_AND_RETURN_LOG(pipeInfo_ != nullptr, "pipe info not inited");
+    pipeInfo_->SetStatus(PIPE_STATUS_CLOSE);
+    callback_.OnOutputPipeChange(PIPE_CHANGE_TYPE_PIPE_STATUS, pipeInfo_);
+    pipeInfo_ = nullptr;
 }
 
 } // namespace AudioStandard
