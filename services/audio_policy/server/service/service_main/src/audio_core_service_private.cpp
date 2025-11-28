@@ -1712,6 +1712,7 @@ void AudioCoreService::UpdateOutputRoute(std::shared_ptr<AudioStreamDescriptor> 
             if (!AudioCoreServiceUtils::IsDualStreamWhenRingDual(streamType)) {
                 streamsWhenRingDualOnPrimarySpeaker_.push_back(make_pair(streamDesc->sessionId_, streamType));
                 AudioVolume::GetInstance()->SetStreamVolumeMute(streamDesc->sessionId_, true);
+                audioPolicyManager_.SetOffloadVolumeForStreamVolumeChange(streamDesc->sessionId_, STREAM_MUSIC);
             }
             shouldUpdateDeviceDueToDualTone_ = true;
         } else {
@@ -2707,6 +2708,7 @@ void AudioCoreService::CheckAndSleepBeforeRingDualDeviceSet(std::shared_ptr<Audi
                 AudioStreamType streamType = streamCollector_.GetStreamType(sessionId);
                 streamsWhenRingDualOnPrimarySpeaker_.push_back(make_pair(sessionId, streamType));
                 AudioVolume::GetInstance()->SetStreamVolumeMute(sessionId, true);
+                audioPolicyManager_.SetOffloadVolumeForStreamVolumeChange(sessionId, STREAM_MUSIC);
             }
         }
         usleep(MEDIA_PAUSE_TO_DOUBLE_RING_DELAY_US);
