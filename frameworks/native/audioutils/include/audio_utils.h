@@ -445,6 +445,8 @@ private:
     std::string dspAfterSmartPa_ = "";
     std::string dspMockTime_ = "";
     size_t extraStrLen_ = 0;
+
+    std::mutex mutex_;
 };
 
 class AudioDump {
