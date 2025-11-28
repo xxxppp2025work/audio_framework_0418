@@ -451,7 +451,7 @@ void AudioPipeSelector::UpdateProcessConcurrency(AudioPipeType existingPipe, Aud
                                                  ConcurrencyAction &action)
 {
     /* becasue call in indicate voip and cell, so can't modify xml */
-    CHECK_AND_RETURN(IsInjectEnable() && action != PLAY_BOTH);
+    CHECK_AND_RETURN(action != PLAY_BOTH);
     if (existingPipe == PIPE_TYPE_IN_VOIP && commingPipe == PIPE_TYPE_IN_VOIP) {
         action = PLAY_BOTH;
     }

@@ -770,7 +770,6 @@ HWTEST_F(AudioPipeSelectorUnitTest, UpdateProcessConcurrency_001, TestSize.Level
     AudioPipeType commingPipe = PIPE_TYPE_IN_VOIP;
     ConcurrencyAction action = CONCEDE_INCOMING; // Initial action
 
-    SetInjectEnable(true);
     audioPipeSelector->UpdateProcessConcurrency(existingPipe, commingPipe, action);
 
     // Verify that action is updated to PLAY_BOTH when both pipes are CALL_IN and injection is enabled
@@ -791,7 +790,6 @@ HWTEST_F(AudioPipeSelectorUnitTest, UpdateProcessConcurrency_002, TestSize.Level
     ConcurrencyAction originalAction = CONCEDE_EXISTING;
     ConcurrencyAction action = originalAction;
 
-    SetInjectEnable(true);
     audioPipeSelector->UpdateProcessConcurrency(existingPipe, commingPipe, action);
 
     // Verify that action remains unchanged when pipe types are different
@@ -812,7 +810,6 @@ HWTEST_F(AudioPipeSelectorUnitTest, UpdateProcessConcurrency_003, TestSize.Level
     ConcurrencyAction originalAction = PLAY_BOTH;
     ConcurrencyAction action = originalAction;
 
-    SetInjectEnable(true);
     audioPipeSelector->UpdateProcessConcurrency(existingPipe, commingPipe, action);
 
     // Verify that action remains PLAY_BOTH when it's already set
@@ -828,7 +825,6 @@ HWTEST_F(AudioPipeSelectorUnitTest, UpdateProcessConcurrency_003, TestSize.Level
 HWTEST_F(AudioPipeSelectorUnitTest, UpdateProcessConcurrency_004, TestSize.Level4)
 {
     auto audioPipeSelector = AudioPipeSelector::GetPipeSelector();
-    SetInjectEnable(true);
 
     // Test case 1: Both pipes are CALL_IN, injection enabled, action should be updated to PLAY_BOTH
     ConcurrencyAction action = CONCEDE_INCOMING;

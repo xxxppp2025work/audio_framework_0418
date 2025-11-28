@@ -1025,7 +1025,7 @@ ReuseEndpointType AudioService::GetReuseEndpointType(AudioDeviceDescriptor &devi
 
     bool reuse = false;
     AudioStreamInfo oldStreamInfo = endpointList_[deviceKey]->GetAudioStreamInfo();
-    if (IsInjectEnable() && endpointList_[deviceKey]->GetDeviceRole() == INPUT_DEVICE &&
+    if (endpointList_[deviceKey]->GetDeviceRole() == INPUT_DEVICE &&
         endpointFlag == AUDIO_FLAG_VOIP_FAST) {
         /* capture voip fast support resample, so can reuse at not same sample */
         if (IsSameAudioStreamInfoNotIncludeSample(streamInfo, oldStreamInfo)) {
