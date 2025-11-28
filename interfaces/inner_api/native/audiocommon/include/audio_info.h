@@ -97,6 +97,9 @@ const char* OFFLOAD_CAPTURER_SOURCE = "InnerCapturerSource";
 const char* REMOTE_CAST_INNER_CAPTURER_SINK_NAME = "RemoteCastInnerCapturer";
 const char* DUP_STREAM = "DupStream";
 const char* VIRTUAL_INJECTOR = "Virtual_Injector";
+
+// For ipc
+constexpr uint32_t MAX_COMMON_IPC_ARRAY_SIZE = 1000;
 }
 
 //#ifdef FEATURE_DTMF_TONE  cant contain this macro due to idl dependency

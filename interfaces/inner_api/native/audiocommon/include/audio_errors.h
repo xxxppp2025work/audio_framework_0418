@@ -69,7 +69,7 @@ const int32_t  ERR_ILLEGAL_STATE = BASE_AUDIO_ERR_OFFSET - 1;
 const int32_t  ERR_INVALID_PARAM = BASE_AUDIO_ERR_OFFSET - 2;
 
 /** Early media preparation */
-const int32_t  ERR_EARLY_PREPARE = BASE_AUDIO_ERR_OFFSET - 3;
+const int32_t  ERR_INIT_FAILED = BASE_AUDIO_ERR_OFFSET - 3;
 
 /** Invalid operation */
 const int32_t  ERR_INVALID_OPERATION = BASE_AUDIO_ERR_OFFSET - 4;
@@ -201,8 +201,14 @@ const int32_t ERR_AUDIO_SUITE_CREATED_EXCEED_SYSTEM_LIMITS = BASE_AUDIO_ERR_OFFS
 /** Audio suite function timed out during execution. */
 const int32_t ERR_AUDIO_SUITE_TIMEOUT = BASE_AUDIO_ERR_OFFSET - 47;
 
+/** no memory to allocate */
+const int32_t ERR_NO_MEMORY = BASE_AUDIO_ERR_OFFSET - 48;
+
+/** Ipc related error */
+const int32_t ERR_IPC = BASE_AUDIO_ERR_OFFSET - 100;
+
 /** Unknown error */
-const int32_t  ERR_UNKNOWN = BASE_AUDIO_ERR_OFFSET - 200;
+const int32_t ERR_UNKNOWN = BASE_AUDIO_ERR_OFFSET - 200;
 
 /** success but not continue */
 const int32_t SUCCESS_BUT_NOT_CONTINUE = BASE_AUDIO_ERR_OFFSET - 300;
