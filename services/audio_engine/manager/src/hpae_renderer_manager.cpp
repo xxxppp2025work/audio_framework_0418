@@ -1205,6 +1205,13 @@ void HpaeRendererManager::UpdateAppsUid()
     outputCluster_->UpdateAppsUid(appsUid_);
 }
 
+void HpaeRendererManager::NotifyStreamChangeToSink(
+    StreamChangeType change, uint32_t sessionId, RendererState state)
+{
+    StreamUsage usage = AudioTypeUtils::GetStreamUsageByStreamType(sinkInputNodeMap_[sessionId]->GetStreamType());
+    outputCluster_->NotifyStreamChangeToSink(change, sessionId, usage, state);
+}
+
 size_t HpaeRendererManager::GetWritableSize(uint32_t sessionId)
 {
     return SUCCESS;
