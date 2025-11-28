@@ -1041,7 +1041,6 @@ int32_t AudioEndpointInner::OnPause(IAudioProcessStream *processStream)
         delayStopTime_ = ClockTime::GetCurNano() + ((audioMode == AUDIO_MODE_PLAYBACK)
             ? PLAYBACK_DELAY_STOP_HDI_TIME_NS : RECORDER_DELAY_STOP_HDI_TIME_NS);
     }
-    // todo
     return SUCCESS;
 }
 
@@ -2419,6 +2418,14 @@ void AudioEndpointInner::StopByRestore(const RestoreInfo &restoreInfo)
         CHECK_AND_RETURN_LOG(sink != nullptr, "sink is null");
         sink->Stop();
     }
+}
+
+void AudioEndpointInner::NotifyStreamChangeToSink(StreamChangeType change,
+    uint32_t streamId, StreamUsage usage, RendererState state)
+{
+    auto sink = HdiAdapterManager::GetInstance().GetRenderSink(fastRenderId_);
+    CHECK_AND_RETURN_LOG(sink, "sink is invalid");
+    sink->NotifyStreamChangeToSink(change, streamId, usage, state);
 }
 } // namespace AudioStandard
 } // namespace OHOS
