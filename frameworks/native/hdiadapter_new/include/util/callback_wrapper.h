@@ -39,6 +39,8 @@ public:
     void OnRenderSinkParamChange(const std::string &networkId, const AudioParamKey key,
         const std::string &condition, const std::string &value) override;
     void OnRenderSinkStateChange(uint32_t uniqueId, bool started) override;
+    void OnOutputPipeChange(AudioPipeChangeType changeType,
+        std::shared_ptr<AudioOutputPipeInfo> &changedPipeInfo) override;
 
 private:
     std::unordered_map<uint32_t, std::shared_ptr<IAudioSinkCallback> > cbs_;
