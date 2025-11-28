@@ -97,7 +97,21 @@ const char* OFFLOAD_CAPTURER_SOURCE = "InnerCapturerSource";
 const char* REMOTE_CAST_INNER_CAPTURER_SINK_NAME = "RemoteCastInnerCapturer";
 const char* DUP_STREAM = "DupStream";
 const char* VIRTUAL_INJECTOR = "Virtual_Injector";
+
+// For ipc
+constexpr uint32_t MAX_COMMON_IPC_ARRAY_SIZE = 1000;
 }
+
+// For common stream and pipe
+constexpr uint32_t STREAM_ID_INVALID = 0;
+
+constexpr uint32_t PIPE_ID_INVALID = 0;
+
+enum AudioPipeRole {
+    PIPE_ROLE_OUTPUT = 0,
+    PIPE_ROLE_INPUT,
+    PIPE_ROLE_NONE,
+};
 
 //#ifdef FEATURE_DTMF_TONE  cant contain this macro due to idl dependency
 // Maximun number of sine waves in a tone segment

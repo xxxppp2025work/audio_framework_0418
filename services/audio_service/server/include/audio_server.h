@@ -43,6 +43,8 @@
 #include "audio_resource_service.h"
 #include "audio_stream_monitor.h"
 #include "standard_audio_service_stub.h"
+#include "async_action_handler.h"
+#include "iaudio_engine_callback_handle.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -145,9 +147,14 @@ public:
     int32_t CreateAudioProcess(const AudioProcessConfig &config, int32_t &errorCode,
         const AudioPlaybackCaptureConfig &filterConfig, sptr<IRemoteObject>& client) override;
 
-    // ISinkParameterCallback
+    // Implement IAudioSinkCallback interfaces
     void OnRenderSinkParamChange(const std::string &networkId, const AudioParamKey key,
         const std::string &condition, const std::string &value) override;
+
+    void OnRenderSinkStateChange(uint32_t sinkId, bool started) override;
+
+    void OnOutputPipeChange(AudioPipeChangeType changeType,
+        std::shared_ptr<AudioOutputPipeInfo> &changedPipeInfo) override;
 
     // IAudioSourceCallback
     void OnWakeupClose() override;
@@ -205,8 +212,6 @@ public:
     int32_t SetOffloadMode(uint32_t sessionId, int32_t state, bool isAppBack) override;
 
     int32_t UnsetOffloadMode(uint32_t sessionId) override;
-
-    void OnRenderSinkStateChange(uint32_t sinkId, bool started) override;
 
     int32_t CheckHibernateState(bool hibernate) override;
 
@@ -274,6 +279,27 @@ protected:
     void OnAddSystemAbility(int32_t systemAbilityId, const std::string& deviceId) override;
 
 private:
+    class CallbackHandle : public IRemoteObject::DeathRecipient {
+    public:
+        CallbackHandle(const sptr<AudioServer>& owner,
+            const sptr<IAudioEngineCallbackHandle>& cbHandle, pid_t pid, uid_t uid);
+        virtual ~CallbackHandle() = default;
+
+        // Func of DeathRecipient
+        void OnRemoteDied(const wptr<IRemoteObject> &remote) override;
+
+        void OnOutputPipeChange(AudioPipeChangeType changeType,
+            std::shared_ptr<AudioOutputPipeInfo> &changedPipeInfo);
+
+    private:
+        const sptr<AudioServer> owner_;
+        const sptr<IAudioEngineCallbackHandle> cbHandle_;
+        const pid_t pid_;
+        const uid_t uid_;
+        std::mutex lock_;
+    };
+
+private:
 #ifdef HAS_FEATURE_INNERCAPTURER
     bool HandleCheckCaptureLimit(AudioProcessConfig &resetConfig,
         const AudioPlaybackCaptureConfig &filterConfig);
@@ -304,11 +330,13 @@ private:
     bool CheckConfigFormat(const AudioProcessConfig &config);
     int32_t GetHapBuildApiVersion(int32_t callerUid);
 
+    // Server callbacks
     void AudioServerDied(pid_t pid, pid_t uid);
     void RegisterPolicyServerDeathRecipient();
     void RegisterAudioCapturerSourceCallback();
     void RegisterAudioRendererSinkCallback();
     void RegisterDataTransferStateChangeCallback();
+    void RemoveCallbackHandle(pid_t pid);
 
     int32_t SetIORoutes(std::vector<std::pair<DeviceType, DeviceFlag>> &activeDevices,
         BluetoothOffloadState a2dpOffloadFlag, const std::string &deviceName = "");
@@ -392,6 +420,7 @@ private:
     std::mutex audioParameterMutex_;
     std::mutex audioSceneMutex_;
     std::unique_ptr<AudioEffectServer> audioEffectServer_;
+    std::shared_ptr<AsyncActionHandler> asyncHandler_ = nullptr;
 
     std::atomic<bool> isAudioParameterParsed_ = false;
     std::mutex audioParameterCacheMutex_;
@@ -417,6 +446,9 @@ private:
     std::map<int32_t, std::shared_ptr<DataTransferStateChangeCallbackInner>> audioDataTransferCbMap_;
 
     std::mutex setA2dpParamMutex_;
+
+    std::map<pid_t, sptr<CallbackHandle>> cbHandles;
+    std::mutex cbLock_;
 };
 
 class DataTransferStateChangeCallbackInnerImpl : public DataTransferStateChangeCallbackInner {
