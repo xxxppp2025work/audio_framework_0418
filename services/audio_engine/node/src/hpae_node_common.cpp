@@ -131,6 +131,18 @@ static std::unordered_map<std::string, AudioPipeType> g_deviceClassToPipeMap = {
     {"multichannel", PIPE_TYPE_OUT_MULTICHANNEL},
 };
 
+static std::map<HpaeSessionState, RendererState> g_hapeToRendererStateMap = {
+    {HPAE_SESSION_INVALID, RENDERER_INVALID},
+    {HPAE_SESSION_NEW, RENDERER_NEW},
+    {HPAE_SESSION_PREPARED, RENDERER_PREPARED},
+    {HPAE_SESSION_RUNNING, RENDERER_RUNNING},
+    {HPAE_SESSION_PAUSING, RENDERER_PAUSED},
+    {HPAE_SESSION_PAUSED, RENDERER_PAUSED},
+    {HPAE_SESSION_STOPPING, RENDERER_STOPPED},
+    {HPAE_SESSION_STOPPED, RENDERER_STOPPED},
+    {HPAE_SESSION_RELEASED, RENDERER_RELEASED},
+};
+
 static long StringToNum(const std::string &str)
 {
     char *endptr;
@@ -163,6 +175,15 @@ std::string ConvertStreamManagerState2Str(StreamManagerState state)
         return "UNKNOWN";
     }
     return g_streamMgrStateToStrMap[state];
+}
+
+RendererState ConvertHpaeToRendererState(HpaeSessionState state)
+{
+    auto it = g_hapeToRendererStateMap.find(state);
+    if (it != g_hapeToRendererStateMap.end()) {
+        return it->second;
+    }
+    return RENDERER_INVALID;
 }
 
 HpaeProcessorType TransStreamTypeToSceneType(AudioStreamType streamType)
