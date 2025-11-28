@@ -355,6 +355,14 @@ int32_t HpaeSinkOutputNode::UpdateAppsUid(const std::vector<int32_t> &appsUid)
     return audioRendererSink_->UpdateAppsUid(appsUid);
 }
 
+void HpaeSinkOutputNode::NotifyStreamChangeToSink(uint32_t sessionId, AudioStreamType streamType,
+    StreamChangeType change, HpaeSessionState state)
+{
+    CHECK_AND_RETURN_RET_LOG(audioRendererSink_ != nullptr, ERROR, "audioRendererSink_ is nullptr");
+    CHECK_AND_RETURN_RET_LOG(audioRendererSink_->IsInited(), ERR_ILLEGAL_STATE, "audioRendererSink_ not init");
+    return audioRendererSink_->NotifyStreamChangeToSink(sessionId, streamType, change, static_cast<int32_t>(state));
+}
+
 void HpaeSinkOutputNode::HandlePaPower(HpaePcmBuffer *pcmBuffer)
 {
     if (GetDeviceClass() != "primary") {

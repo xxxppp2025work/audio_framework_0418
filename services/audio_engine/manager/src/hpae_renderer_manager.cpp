@@ -1205,6 +1205,12 @@ void HpaeRendererManager::UpdateAppsUid()
     outputCluster_->UpdateAppsUid(appsUid_);
 }
 
+void HpaeRendererManager::NotifyStreamChangeToSink(
+    uint32_t sessionId, StreamChangeType change, HpaeSessionState state)
+{
+    outputCluster_->UpdateStreamStateToSink(sessionId, sinkInputNodeMap_[sessionId]->GetStreamType(), change, state);
+}
+
 size_t HpaeRendererManager::GetWritableSize(uint32_t sessionId)
 {
     return SUCCESS;
