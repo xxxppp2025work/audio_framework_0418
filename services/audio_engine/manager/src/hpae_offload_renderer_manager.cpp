@@ -695,6 +695,13 @@ void HpaeOffloadRendererManager::UpdateAppsUid()
     sinkOutputNode_->UpdateAppsUid(appsUid_);
 }
 
+void HpaeOffloadRendererManager::NotifyStreamChangeToSink(
+    StreamChangeType change, uint32_t sessionId, RendererState state)
+{
+    StreamUsage usage = AudioTypeUtils::GetStreamUsageByStreamType(sinkInputNodeMap_[sessionId]->GetStreamType());
+    sinkOutputNode_->NotifyStreamChangeToSink(change, sessionId, usage, state);
+}
+
 int32_t HpaeOffloadRendererManager::SetOffloadPolicy(uint32_t sessionId, int32_t state)
 {
     auto request = [this, sessionId, state]() {
