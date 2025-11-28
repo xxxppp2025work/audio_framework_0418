@@ -2420,5 +2420,13 @@ void AudioEndpointInner::StopByRestore(const RestoreInfo &restoreInfo)
         sink->Stop();
     }
 }
+
+void AudioEndpointInner::NotifyStreamChangeToSink(StreamChangeType change,
+    uint32_t streamId, StreamUsage usage, RendererState state)
+{
+    auto sink = HdiAdapterManager::GetInstance().GetRenderSink(fastRenderId_);
+    CHECK_AND_RETURN_LOG(sink, "sink is invalid");
+    sink->NotifyStreamChangeToSink(change, sessionId, usage, state);
+}
 } // namespace AudioStandard
 } // namespace OHOS
