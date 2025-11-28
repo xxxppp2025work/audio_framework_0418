@@ -87,6 +87,8 @@ public:
 
     void DumpInfo(std::string &dumpString);
 
+    int32_t GetCurrentOutputPipeChangeInfos(std::vector<std::shared_ptr<AudioOutputPipeInfo>> &pipeChangeInfos);
+
 private:
     HdiAdapterManager() = default;
     ~HdiAdapterManager();
