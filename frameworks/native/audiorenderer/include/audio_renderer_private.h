@@ -300,6 +300,8 @@ private:
     int32_t audioHapticsSyncId_ = 0;
     bool releaseFlag_ = false;
     std::condition_variable taskLoopCv_;
+    std::condition_variable switchStreamSt_;
+    std::mutex switchStreamMt_;
     std::mutex inSwitchingMtx_;
     bool inSwitchingFlag_ = false;
 };
