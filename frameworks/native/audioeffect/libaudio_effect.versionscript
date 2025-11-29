@@ -98,6 +98,9 @@
     *DeleteStreamVolume*;
     *ExistAudioEffectChainArm*;
     *IsChannelLayoutSupportedForDspEffect*;
+    *SetBypassSpatializationForStereo*;
+    *IsSpatializationEnabledForChains*;
+    *GetFadingCounts*;
   local:
     *;
 };
