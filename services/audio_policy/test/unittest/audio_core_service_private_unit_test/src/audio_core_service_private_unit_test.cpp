@@ -3857,5 +3857,101 @@ HWTEST_F(AudioCoreServicePrivateTest, FetchRendererPipesAndExecute_001, TestSize
     configData.deviceInfoMap.erase(deviceKey);
     AudioPolicyConfigData::GetInstance().ClearDynamicStreamProps("remote", "offload_distributed_output");
 }
+
+/**
+* @tc.name  : Test NeedSleepBeforeRing
+* @tc.number: NeedSleepBeforeRing_001
+* @tc.desc  : Test NeedSleepBeforeRing stream status
+*/
+HWTEST_F(AudioCoreServicePrivateTest, NeedSleepBeforeRing_001, TestSize.Level1)
+{
+    std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
+    ASSERT_NE(nullptr, audioCoreService);
+
+    auto streamDesc = std::make_shared<AudioStreamDescriptor>();
+    ASSERT_NE(nullptr, streamDesc);
+    streamDesc->streamStatus_ = STREAM_STATUS_STARTED;
+    streamDesc->newDeviceDescs_ = {
+        std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_BLUETOOTH_A2DP, OUTPUT_DEVICE),
+        std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE)
+    };
+    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_ALARM;
+
+    EXPECT_FALSE(audioCoreService->NeedSleepBeforeRing(streamDesc, true, true));
+}
+
+/**
+* @tc.name  : Test NeedSleepBeforeRing
+* @tc.number: NeedSleepBeforeRing_002
+* @tc.desc  : Test NeedSleepBeforeRing stream new devices
+*/
+HWTEST_F(AudioCoreServicePrivateTest, NeedSleepBeforeRing_002, TestSize.Level1)
+{
+    std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
+    ASSERT_NE(nullptr, audioCoreService);
+
+    auto streamDesc = std::make_shared<AudioStreamDescriptor>();
+    ASSERT_NE(nullptr, streamDesc);
+    streamDesc->streamStatus_ = STREAM_STATUS_NEW;
+    streamDesc->newDeviceDescs_ = {
+        std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE)
+    };
+    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_ALARM;
+
+    EXPECT_FALSE(audioCoreService->NeedSleepBeforeRing(streamDesc, true, true));
+
+    streamDesc->newDeviceDescs_ = {
+        std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_DP, OUTPUT_DEVICE),
+        std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE)
+    };
+    EXPECT_FALSE(audioCoreService->NeedSleepBeforeRing(streamDesc, true, true));
+}
+
+/**
+* @tc.name  : Test NeedSleepBeforeRing
+* @tc.number: NeedSleepBeforeRing_003
+* @tc.desc  : Test NeedSleepBeforeRing stream usage
+*/
+HWTEST_F(AudioCoreServicePrivateTest, NeedSleepBeforeRing_003, TestSize.Level1)
+{
+    std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
+    ASSERT_NE(nullptr, audioCoreService);
+
+    auto streamDesc = std::make_shared<AudioStreamDescriptor>();
+    ASSERT_NE(nullptr, streamDesc);
+    streamDesc->streamStatus_ = STREAM_STATUS_NEW;
+    streamDesc->newDeviceDescs_ = {
+        std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_BLUETOOTH_A2DP, OUTPUT_DEVICE),
+        std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE)
+    };
+    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_MEDIA;
+
+    EXPECT_FALSE(audioCoreService->NeedSleepBeforeRing(streamDesc, true, true));
+}
+
+/**
+* @tc.name  : Test NeedSleepBeforeRing
+* @tc.number: NeedSleepBeforeRing_004
+* @tc.desc  : Test NeedSleepBeforeRing playing stream
+*/
+HWTEST_F(AudioCoreServicePrivateTest, NeedSleepBeforeRing_004, TestSize.Level1)
+{
+    std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
+    ASSERT_NE(nullptr, audioCoreService);
+
+    auto streamDesc = std::make_shared<AudioStreamDescriptor>();
+    ASSERT_NE(nullptr, streamDesc);
+    streamDesc->streamStatus_ = STREAM_STATUS_NEW;
+    streamDesc->newDeviceDescs_ = {
+        std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_BLUETOOTH_A2DP, OUTPUT_DEVICE),
+        std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE)
+    };
+    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_ALARM;
+
+    EXPECT_FALSE(audioCoreService->NeedSleepBeforeRing(streamDesc, false, false));
+    EXPECT_TRUE(audioCoreService->NeedSleepBeforeRing(streamDesc, false, true));
+    EXPECT_TRUE(audioCoreService->NeedSleepBeforeRing(streamDesc, true, false));
+    EXPECT_TRUE(audioCoreService->NeedSleepBeforeRing(streamDesc, true, true));
+}
 } // namespace AudioStandard
 } // namespace OHOS

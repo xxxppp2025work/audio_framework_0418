@@ -2698,11 +2698,9 @@ void AudioCoreService::CheckAndSleepBeforeVoiceCallDeviceSet(const AudioStreamDe
 void AudioCoreService::CheckAndSleepBeforeRingDualDeviceSet(std::shared_ptr<AudioStreamDescriptor> &streamDesc)
 {
     CHECK_AND_RETURN_LOG(streamDesc != nullptr && !streamDesc->newDeviceDescs_.empty(), "Invalid streamDesc");
-    bool isRingOrAlarmStream = Util::IsRingerOrAlarmerStreamUsage(streamDesc->rendererInfo_.streamUsage);
-    DeviceType deviceType = streamDesc->newDeviceDescs_.front()->deviceType_;
-    if (streamDesc->streamStatus_ == STREAM_STATUS_NEW &&
-        streamDesc->newDeviceDescs_.size() > 1 && streamCollector_.IsMediaPlaying() &&
-        IsRingerOrAlarmerDualDevicesRange(deviceType) && isRingOrAlarmStream) {
+    auto needSleepBeforeRing = NeedSleepBeforeRing(streamDesc, streamCollector_.IsMediaPlaying(),
+        streamCollector_.IsStreamRunning(STREAM_USAGE_ALARM));
+    if (needSleepBeforeRing) {
         if (AudioCoreServiceUtils::IsRingDualToneOnPrimarySpeaker(
             streamDesc->newDeviceDescs_, streamDesc->sessionId_)) {
             vector<std::int32_t> sessionIdList = streamCollector_.GetPlayingMediaSessionIdList();
@@ -2715,6 +2713,33 @@ void AudioCoreService::CheckAndSleepBeforeRingDualDeviceSet(std::shared_ptr<Audi
         }
         usleep(MEDIA_PAUSE_TO_DOUBLE_RING_DELAY_US);
     }
+}
+
+bool AudioCoreService::NeedSleepBeforeRing(std::shared_ptr<AudioStreamDescriptor> &streamDesc,
+    bool isMediaPlaying, bool isAlarmPlaying)
+{
+    CHECK_AND_RETURN_RET(streamDesc != nullptr, false);
+    if (streamDesc->streamStatus_ != STREAM_STATUS_NEW) {
+        return false;
+    }
+
+    if (streamDesc->newDeviceDescs_.size() < 2) {
+        return false;
+    }
+
+    if (!isMediaPlaying && !isAlarmPlaying) {
+        return false;
+    }
+
+    if (!IsRingerOrAlarmerDualDevicesRange(streamDesc->newDeviceDescs_.front()->deviceType_)) {
+        return false;
+    }
+
+    if (!Util::IsRingerOrAlarmerStreamUsage(streamDesc->rendererInfo_.streamUsage)) {
+        return false;
+    }
+
+    return true;
 }
 
 /**
