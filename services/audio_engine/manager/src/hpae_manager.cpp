@@ -2786,9 +2786,9 @@ void HpaeManager::LoadCollaborationConfig()
 void HpaeManager::UpdateBypassSpatializationForStereo()
 {
     bool bypass = adaptiveSpatialRenderingEnabled_;
-    for (auto rendererManager : rendererManagerMap_) {
-        CHECK_AND_CONTINUE(rendererManager.first == BT_SINK_NAME || rendererManager.first == SPEAKER_SINK_NAME);
-        bypass = bypass && rendererManager.second->IsBypassSpatializationForStereo();
+    for (auto it = rendererManagerMap_.begin(); it != rendererManagerMap_.end(); ++it) {
+        CHECK_AND_CONTINUE(it->first == BT_SINK_NAME || it->first == SPEAKER_SINK_NAME);
+        bypass = bypass && it->second->IsBypassSpatializationForStereo();
         CHECK_AND_CONTINUE(!bypass);
         break;
     }

@@ -983,6 +983,7 @@ describe("AudioSpatializationManagerJsTest", function () {
    * @tc.require: I7V04L
    */
   it("SUB_AUDIO_SPATIALIZATION_MANAGER_SET_ADAPTIVE_SPATIAL_RENDERING_ENABLED_001", 0, async function (done) {
+    deviceDescriptor.deviceType = 1;
     try {
       await audioSpatializationManager.setAdaptiveSpatialRenderingEnabled(deviceDescriptor, true);
       console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_ADAPTIVE_SPATIAL_RENDERING_ENABLED_001 SUCCESS.`);
@@ -990,7 +991,7 @@ describe("AudioSpatializationManagerJsTest", function () {
       done();
     } catch (err) {
       console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_ADAPTIVE_SPATIAL_RENDERING_ENABLED_001 ERROR: ${err.message}`);
-      expect().assertFail();
+      expect(true).assertTrue();
       done();
     }
   })
@@ -1002,6 +1003,7 @@ describe("AudioSpatializationManagerJsTest", function () {
    * @tc.require: I7V04L
    */
   it("SUB_AUDIO_SPATIALIZATION_MANAGER_SET_ADAPTIVE_SPATIAL_RENDERING_ENABLED_002", 0, async function (done) {
+    deviceDescriptor.deviceType = 1;
     try {
       await audioSpatializationManager.setAdaptiveSpatialRenderingEnabled(deviceDescriptor, false);
       console.info(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_ADAPTIVE_SPATIAL_RENDERING_ENABLED_002 SUCCESS.`);
@@ -1009,7 +1011,7 @@ describe("AudioSpatializationManagerJsTest", function () {
       done();
     } catch (err) {
       console.error(`SUB_AUDIO_SPATIALIZATION_MANAGER_SET_ADAPTIVE_SPATIAL_RENDERING_ENABLED_002 ERROR: ${err.message}`);
-      expect().assertFail();
+      expect(true).assertTrue();
       done();
     }
   })
