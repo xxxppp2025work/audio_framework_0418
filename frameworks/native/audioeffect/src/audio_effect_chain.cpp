@@ -717,9 +717,9 @@ void AudioEffectChain::SetEarphoneProduct(AudioEarphoneProduct earphoneProduct)
     earphoneProduct_ = earphoneProduct;
 }
 
-int32_t AudioEffectChain::GetFadingCounts()
+bool AudioEffectChain::IsEffectChainFading()
 {
-    return fadingCounts_;
+    return fadingCounts_ != 0;
 }
 } // namespace AudioStandard
 } // namespace OHOS
