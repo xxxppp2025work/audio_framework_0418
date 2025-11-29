@@ -108,7 +108,7 @@ public:
      *
      * @param deviceDescriptor audio device description.
      * @param enabled the adaptive spatial rendering enabled state.
-     * @since 22
+     * @since 23
      */
     virtual void OnAdaptiveSpatialRenderingEnabledChangeForAnyDevice(
         const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor, const bool &enabled) = 0;
@@ -245,7 +245,7 @@ public:
      *
      * @return Returns {@link SUCCESS} if callback registration is successful; returns an error code
      * defined in {@link audio_errors.h} otherwise.
-     * @since 22
+     * @since 23
      */
     int32_t RegisterAdaptiveSpatialRenderingEnabledEventListener(
         const std::shared_ptr<AudioAdaptiveSpatialRenderingEnabledChangeCallback> &callback);
@@ -282,7 +282,7 @@ public:
      *
      * @return Returns {@link SUCCESS} if callback unregistration is successful; returns an error code
      * defined in {@link audio_errors.h} otherwise.
-     * @since 22
+     * @since 23
      */
     int32_t UnregisterAdaptiveSpatialRenderingEnabledEventListener();
 
@@ -374,7 +374,7 @@ public:
      *
      * @return Returns <b>true</b> if the adaptive spatial rendering is successfully enabled;
      * returns <b>false</b> otherwise.
-     * @since 22
+     * @since 23
      */
     bool IsAdaptiveSpatialRenderingEnabled(const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice);
 
@@ -382,7 +382,7 @@ public:
      * @brief Set the adaptive spatial rendering enabled or disabled by the specified device.
      *
      * @return Returns success or not
-     * @since 22
+     * @since 23
      */
     int32_t SetAdaptiveSpatialRenderingEnabled(
         const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool enable);
