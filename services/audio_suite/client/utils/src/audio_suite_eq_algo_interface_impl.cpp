@@ -205,6 +205,10 @@ int32_t AudioSuiteEqAlgoInterfaceImpl::Apply(std::vector<uint8_t *> &pcmInBuf, s
             dataIn_[i] <<= TWO_BYTES_WIDTH;
         }
 
+
+
+
+        
         result = algoApi_.applyAlgo(runBuf_.data(), scratchBuf_.data(), scratchBuf_.size(), &stData_);
         if (IMEDIA_SWS_EOK != result) {
             AUDIO_ERR_LOG("iMedia_SWS_Apply ERROR:%{public}d", result);
