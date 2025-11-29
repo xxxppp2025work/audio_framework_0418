@@ -81,6 +81,7 @@ public:
     void updateDumpName();
     void SetAbsVolumeStateToEffectChain(const bool absVolumeState);
     void SetEarphoneProduct(AudioEarphoneProduct earphoneProduct);
+    int32_t GetFadingCounts();
 private:
     AudioEffectConfig GetIoBufferConfig();
     void ReleaseEffectChain();
