@@ -80,7 +80,7 @@ public:
     void SetCurrChannelLayoutNoCheck(const uint64_t channelLayout);
     void updateDumpName();
     void SetAbsVolumeStateToEffectChain(const bool absVolumeState);
-    int32_t GetFadingCounts();
+    bool IsEffectChainFading();
 private:
     AudioEffectConfig GetIoBufferConfig();
     void ReleaseEffectChain();

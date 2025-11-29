@@ -705,9 +705,9 @@ void AudioEffectChain::SetAbsVolumeStateToEffectChain(const bool absVolumeState)
     absVolumeState_ = absVolumeState;
 }
 
-int32_t AudioEffectChain::GetFadingCounts()
+bool AudioEffectChain::IsEffectChainFading()
 {
-    return fadingCounts_;
+    return fadingCounts_ != 0;
 }
 } // namespace AudioStandard
 } // namespace OHOS

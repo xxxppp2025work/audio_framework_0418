@@ -2787,6 +2787,7 @@ void HpaeManager::HandleBypassSpatializationForStereo()
         UpdateBypassSpatializationForStereo();
     };
     SendRequest(request, __func__);
+}
 }  // namespace HPAE
 }  // namespace AudioStandard
 }  // namespace OHOS

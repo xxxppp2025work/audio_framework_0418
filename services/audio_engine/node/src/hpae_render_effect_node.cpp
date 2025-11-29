@@ -139,7 +139,7 @@ HpaePcmBuffer *HpaeRenderEffectNode::SignalProcess(const std::vector<HpaePcmBuff
 
     if (AudioEffectChainManager::GetInstance()->GetOffloadEnabled() ||
         (!AudioEffectChainManager::GetInstance()->IsSpatializationEnabledForChains() &&
-        AudioEffectChainManager::GetInstance()->GetFadingCounts(sceneType_) == 0)) {
+        !AudioEffectChainManager::GetInstance()->IsEffectChainFading(sceneType_))) {
         return inputs[0];
     }
     if (IsByPassEffectZeroVolume(inputs[0])) {
@@ -418,9 +418,9 @@ void HpaeRenderEffectNode::ReconfigOutputBuffer()
 
 int32_t HpaeRenderEffectNode::GetExpectedInputChannelInfo(AudioBasicFormat &basicFormat)
 {
-    bool isSpatializationEnabled = 
+    bool isSpatializationEnabled =
         AudioEffectChainManager::GetInstance()->IsSpatializationEnabledForChains() ||
-        AudioEffectChainManager::GetInstance()->GetFadingCounts(sceneType_) != 0;
+        AudioEffectChainManager::GetInstance()->IsEffectChainFading(sceneType_);
     basicFormat.rate = isSpatializationEnabled ?
         static_cast<AudioSamplingRate>(DEFUALT_EFFECT_RATE) : basicFormat.rate;
     uint64_t channelLayout = 0;
