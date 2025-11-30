@@ -1129,6 +1129,7 @@ void AudioCoreService::RegisteredTrackerClientDied(pid_t uid, pid_t pid)
     CHECK_AND_RETURN_LOG(pipeManager_ != nullptr, "pipeManager is nullptr");
     auto sessionIds = pipeManager_->GetStreamIdsByUidAndPid(curUid, curPid);
     for (auto sessionId : sessionIds) {
+        RemoveSwitchingStream(sessionId);
         ReleaseClient(sessionId);
         UnsetAudioRouteCallback(sessionId);
     }

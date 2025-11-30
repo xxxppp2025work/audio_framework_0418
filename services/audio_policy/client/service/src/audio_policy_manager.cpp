@@ -3404,6 +3404,20 @@ int32_t AudioPolicyManager::UnregisterCollaborationEnabledForCurrentDeviceEventL
     return SUCCESS;
 }
 
+int32_t AudioPolicyManager::StartSwitchingStream(uint32_t sessionId)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, -1, "audio policy manager proxy is NULL.");
+    return gsp->StartSwitchingStream(sessionId);
+}
+
+int32_t AudioPolicyManager::FinishSwitchingStream(uint32_t sessionId)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, -1, "audio policy manager proxy is NULL.");
+    return gsp->FinishSwitchingStream(sessionId);
+}
+
 AudioPolicyManager& AudioPolicyManager::GetInstance()
 {
     static AudioPolicyManager policyManager;

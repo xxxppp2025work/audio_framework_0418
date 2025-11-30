@@ -5155,6 +5155,20 @@ int32_t AudioPolicyServer::GetVirtualCall(bool &isVirtual)
     return SUCCESS;
 }
 
+int32_t AudioPolicyServer::StartSwitchingStream(uint32_t sessionId)
+{
+    CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr, ERROR, "coreService_ is nullptr");
+    coreService_->AddSwitchingStream(sessionId);
+    return SUCCESS;
+}
+
+int32_t AudioPolicyServer::FinishSwitchingStream(uint32_t sessionId)
+{
+    CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr, ERROR, "coreService_ is nullptr");
+    coreService_->RemoveSwitchingStream(sessionId);
+    return SUCCESS;
+}
+
 int32_t AudioPolicyServer::SetDeviceConnectionStatus(const std::shared_ptr<AudioDeviceDescriptor> &desc,
     bool isConnected)
 {

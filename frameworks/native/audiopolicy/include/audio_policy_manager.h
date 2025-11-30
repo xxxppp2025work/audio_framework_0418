@@ -728,6 +728,8 @@ public:
     int32_t RegisterCollaborationEnabledForCurrentDeviceEventListener(
         const std::shared_ptr<AudioCollaborationEnabledChangeForCurrentDeviceCallback> &callback);
     int32_t UnregisterCollaborationEnabledForCurrentDeviceEventListener();
+    int32_t StartSwitchingStream(uint32_t sessionId);
+    int32_t FinishSwitchingStream(uint32_t sessionId);
 
 private:
     AudioPolicyManager() {}

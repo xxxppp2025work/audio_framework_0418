@@ -590,6 +590,10 @@ public:
 
     int32_t GetVirtualCall(bool &isVirtual) override;
 
+    int32_t StartSwitchingStream(uint32_t sessionId) override;
+    
+    int32_t FinishSwitchingStream(uint32_t sessionId) override;
+
     int32_t SetDeviceConnectionStatus(const std::shared_ptr<AudioDeviceDescriptor> &desc, bool isConnected) override;
 
     int32_t SetQueryAllowedPlaybackCallback(const sptr<IRemoteObject> &object) override;

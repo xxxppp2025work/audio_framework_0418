@@ -96,16 +96,22 @@ public:
     int32_t IsCaptureVoipCall();
     uint32_t GetPaIndexByName(std::string portName);
     bool HasPrimarySink();
+    void AddSwitchingStream(uint32_t sessionId);
+    void RemoveSwitchingStream(uint32_t sessionId);
 
 private:
     bool IsSpecialPipe(uint32_t routeFlag);
     bool IsNormalRecordPipe(std::shared_ptr<AudioPipeInfo> pipeInfo);
+    void GetStreamDescsInner(std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamDescs, AudioPipeRole role);
+    void SwitchingStreamCheck(std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamDescs, AudioMode mode);
     std::shared_ptr<AudioPipeInfo> GetPipeByModuleAndFlag(const std::string moduleName, const uint32_t routeFlag);
 
     std::unordered_map<uint32_t, std::shared_ptr<AudioStreamDescriptor>> modemCommunicationIdMap_{};
     std::unordered_map<uint32_t, std::shared_ptr<AudioStreamDescriptor>> ringAndVoipDescMap_{};
     std::vector<std::shared_ptr<AudioPipeInfo>> curPipeList_{};
     std::shared_mutex pipeListLock_;
+    std::mutex switchingStreamMapMutex_;
+    std::unordered_map<uint32_t, std::shared_ptr<AudioStreamDescriptor>> switchingStreamMap_{};
 };
 } // namespace AudioStandard
 } // namespace OHOS

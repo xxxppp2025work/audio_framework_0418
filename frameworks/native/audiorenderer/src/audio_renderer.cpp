@@ -974,6 +974,7 @@ int32_t AudioRendererPrivate::StartSwitchProcess(RestoreInfo &restoreInfo, IAudi
     FastStatus fastStatus = GetFastStatusInner();
     // Switch to target audio stream. Deactivate audio interrupt if switch failed.
     AUDIO_INFO_LOG("Before %{public}s, restore audiorenderer %{public}u", callingFunc.c_str(), sessionID_);
+    AudioPolicyManager::GetInstance().StartSwitchingStream(sessionID_);
     if (!SwitchToTargetStream(targetClass, restoreInfo)) {
         if (audioRendererErrorCallback_) {
             audioRendererErrorCallback_->OnError(ERROR_SYSTEM); // Notify app if switch failed.
@@ -991,7 +992,7 @@ int32_t AudioRendererPrivate::StartSwitchProcess(RestoreInfo &restoreInfo, IAudi
     } else {
         FastStatusChangeCallback(fastStatus);
     }
-
+    AudioPolicyManager::GetInstance().FinishSwitchingStream(sessionID_);
     // Unblock interrupt callback.
     if (interruptCbImpl) {
         interruptCbImpl->FinishSwitch();

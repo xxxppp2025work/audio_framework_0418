@@ -257,27 +257,15 @@ std::shared_ptr<AudioDeviceDescriptor> AudioPipeManager::GetProcessDeviceInfoByS
 
 std::vector<std::shared_ptr<AudioStreamDescriptor>> AudioPipeManager::GetAllOutputStreamDescs()
 {
-    std::shared_lock<std::shared_mutex> pLock(pipeListLock_);
     std::vector<std::shared_ptr<AudioStreamDescriptor>> streamDescs;
-    for (auto &it : curPipeList_) {
-        CHECK_AND_CONTINUE_LOG(it != nullptr, "pipeInfo is nullptr");
-        if (it->pipeRole_ == PIPE_ROLE_OUTPUT) {
-            streamDescs.insert(streamDescs.end(), it->streamDescriptors_.begin(), it->streamDescriptors_.end());
-        }
-    }
+    GetStreamDescsInner(streamDescs, PIPE_ROLE_OUTPUT);
     return streamDescs;
 }
 
 std::vector<std::shared_ptr<AudioStreamDescriptor>> AudioPipeManager::GetAllInputStreamDescs()
 {
-    std::shared_lock<std::shared_mutex> pLock(pipeListLock_);
     std::vector<std::shared_ptr<AudioStreamDescriptor>> streamDescs;
-    for (auto &it : curPipeList_) {
-        CHECK_AND_CONTINUE_LOG(it != nullptr, "pipeInfo is nullptr");
-        if (it->pipeRole_ == PIPE_ROLE_INPUT) {
-            streamDescs.insert(streamDescs.end(), it->streamDescriptors_.begin(), it->streamDescriptors_.end());
-        }
-    }
+    GetStreamDescsInner(streamDescs, PIPE_ROLE_INPUT);
     return streamDescs;
 }
 
@@ -739,6 +727,57 @@ bool AudioPipeManager::HasPrimarySink()
         }
     }
     return false;
+}
+
+void AudioPipeManager::AddSwitchingStream(uint32_t sessionId)
+{
+    auto streamDesc = GetStreamDescById(sessionId);
+    CHECK_AND_RETURN_LOG(streamDesc != nullptr, "stream is null : %{public}u", sessionId);
+    std::lock_guard<std::mutex> lock(switchingStreamMapMutex_);
+    switchingStreamMap_[sessionId] = streamDesc;
+}
+
+void AudioPipeManager::RemoveSwitchingStream(uint32_t sessionId)
+{
+    std::lock_guard<std::mutex> lock(switchingStreamMapMutex_);
+    if (switchingStreamMap_.count(sessionId) > 0) {
+        switchingStreamMap_.erase(sessionId);
+    }
+}
+
+void AudioPipeManager::GetStreamDescsInner(
+    std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamDescs, AudioPipeRole role)
+{
+    std::shared_lock<std::shared_mutex> pLock(pipeListLock_);
+    for (auto &it : curPipeList_) {
+        CHECK_AND_CONTINUE_LOG(it != nullptr, "pipeInfo is nullptr");
+        if (it->pipeRole_ == role PIPE_ROLE_OUTPUT) {
+            streamDescs.insert(streamDescs.end(), it->streamDescriptors_.begin(), it->streamDescriptors_.end());
+        }
+    }
+
+    SwitchingStreamCheck(streamDescs, PIPE_ROLE_OUTPUT == role ? AUDIO_MODE_PLAYBACK : AUDIO_MODE_RECORD);
+}
+
+void AudioPipeManager::SwitchingStreamCheck(
+    std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamDescs, AudioMode mode)
+{
+    std::lock_guard<std::mutex> lock(switchingStreamMapMutex_);
+    CHECK_AND_RETURN(switchingStreamMap_.size() > 0);
+
+    std::set<uint32_t> sessionIds;
+    for(auto &item : streamDescs) {
+        CHECK_AND_CONTINUE_LOG(item != nullptr);
+        sessionIds.insert(item->sessionId_);
+    }
+
+    for (auto &stream : switchingStreamMap_)
+    {
+        CHECK_AND_CONTINUE(stream.second != nullptr);
+        CHECK_AND_CONTINUE(stream.second.audioMode_ == mode);
+        CHECK_AND_CONTINUE(sessionIds.count(stream.first) == 0);
+        streamDescs.push_back(stream.second);
+    }
 }
 } // namespace AudioStandard
 } // namespace OHOS

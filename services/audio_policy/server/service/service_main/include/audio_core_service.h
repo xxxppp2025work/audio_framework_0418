@@ -356,6 +356,8 @@ private:
     void ActivateNearlinkDeviceAsync(const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
         const AudioStreamDeviceChangeReasonExt reason);
     void HandleNearlinkErrResultAsync(int32_t result, shared_ptr<AudioDeviceDescriptor> devDesc);
+    void AddSwitchingStream(uint32_t sessionId);
+    void RemoveSwitchingStream(uint32_t sessionId);
 
 private:
     static std::string GetEncryptAddr(const std::string &addr);

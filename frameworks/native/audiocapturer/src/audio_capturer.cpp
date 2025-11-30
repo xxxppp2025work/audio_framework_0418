@@ -739,6 +739,7 @@ int32_t AudioCapturerPrivate::CheckAndRestoreAudioCapturer(std::string callingFu
     FastStatus fastStatus = GetFastStatusInner();
     // Switch to target audio stream. Deactivate audio interrupt if switch failed.
     AUDIO_INFO_LOG("Before %{public}s, restore audio capturer %{public}u", callingFunc.c_str(), sessionID_);
+    AudioPolicyManager::GetInstance().StartSwitchingStream(sessionID_);
     if (!SwitchToTargetStream(targetClass, restoreInfo)) {
         AudioInterrupt audioInterrupt = audioInterrupt_;
         int32_t ret = AudioPolicyManager::GetInstance().DeactivateAudioInterrupt(audioInterrupt);
@@ -746,7 +747,7 @@ int32_t AudioCapturerPrivate::CheckAndRestoreAudioCapturer(std::string callingFu
     } else {
         FastStatusChangeCallback(fastStatus);
     }
-
+    AudioPolicyManager::GetInstance().FinishSwitchingStream(sessionID_);
     // Unblock interrupt callback.
     if (interruptCbImpl) {
         interruptCbImpl->FinishSwitch();

@@ -1187,6 +1187,7 @@ void AudioCoreService::AddSessionId(const uint32_t sessionId)
         // There is no audio stream for the session id of MCU. So no need to save it.
         return;
     }
+    RemoveSwitchingStream(sessionId);
     std::lock_guard<std::mutex> lock(sessionIdMutex_);
     sessionIdMap_[sessionId] = callingUid;
 }
@@ -3530,6 +3531,18 @@ void AudioCoreService::HandleNearlinkErrResultAsync(int32_t result, shared_ptr<A
         devDesc->exceptionFlag_ = true;
         GetEventEntry()->OnDeviceInfoUpdated(*devDesc, EXCEPTION_FLAG_UPDATE);
     }
+}
+
+void AudioCoreService::AddSwitchingStream(uint32_t sessionId)
+{
+    CHECK_AND_RETURN_RET_LOG(pipeManager_ != nullptr, ERROR, "pipeManager_ is null");
+    pipeManager_->AddSwitchingStream(sessionId);
+}
+
+void AudioCoreService::RemoveSwitchingStream(uint32_t sessionId)
+{
+    CHECK_AND_RETURN_RET_LOG(pipeManager_ != nullptr, ERROR, "pipeManager_ is null");
+    pipeManager_->RemoveSwitchingStream(sessionId);
 }
 } // namespace AudioStandard
 } // namespace OHOS
