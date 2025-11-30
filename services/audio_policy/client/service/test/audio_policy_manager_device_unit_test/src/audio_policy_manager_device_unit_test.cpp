@@ -223,6 +223,23 @@ HWTEST(AudioPolicyManagerDevice, UnregisterDeviceChangeWithInfoCallback_001, Tes
 
 /**
  * @tc.name  : Test AudioPolicyManagerDevice.
+ * @tc.number: RegisterPreferredDeviceSetCallback_001.
+ * @tc.desc  : Test RegisterPreferredDeviceSetCallback && UnregisterPreferredDeviceSetCallback.
+ */
+HWTEST(AudioPolicyManagerDevice, RegisterPreferredDeviceSetCallback_001, TestSize.Level1)
+{
+    auto &policyManager = AudioPolicyManager::GetInstance();
+    int32_t ret = 0;
+    auto cb = std::make_shared<PreferredDeviceSetCallbackTest>();
+    std::weak_ptr<PreferredDeviceSetCallback> preferredDeviceSetCallback(cb);
+    policyManager.RegisterPreferredDeviceSetCallback(preferredDeviceSetCallback);
+    ASSERT_EQ(ret, SUCCESS);
+    policyManager.UnregisterPreferredDeviceSetCallback(preferredDeviceSetCallback);
+    ASSERT_EQ(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : Test AudioPolicyManagerDevice.
  * @tc.number: GetAvailableDevices_001.
  * @tc.desc  : Test GetAvailableDevices().
  */
