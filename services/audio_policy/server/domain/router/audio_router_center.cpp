@@ -273,10 +273,10 @@ void AudioRouterCenter::DealRingRenderRouters(std::vector<std::shared_ptr<AudioD
     FetchDeviceInfo &info, RouterType &routerType)
 {
     bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
+    auto streamCollector = AudioStreamCollector::GetAudioStreamCollector();
     AudioScene audioScene = AudioSceneManager::GetInstance().GetAudioScene(hasSystemPermission);
-    StreamUsage callStreamUsage =
-                AudioStreamCollector::GetAudioStreamCollector().GetLastestRunningCallStreamUsage();
-    bool isVoipStream = AudioStreamCollector::GetAudioStreamCollector().IsCallStreamUsage(callStreamUsage);
+    StreamUsage callStreamUsage = streamCollector.GetLastestRunningCallStreamUsage();
+    bool isVoipStream = streamCollector.IsCallStreamUsage(callStreamUsage);
     AUDIO_INFO_LOG("ring render router streamUsage:%{public}d, audioScene:%{public}d, isVoipStream:%{public}d.",
         info.streamUsage, audioScene, isVoipStream);
     if (audioScene == AUDIO_SCENE_PHONE_CALL || audioScene == AUDIO_SCENE_PHONE_CHAT ||
@@ -290,7 +290,9 @@ void AudioRouterCenter::DealRingRenderRouters(std::vector<std::shared_ptr<AudioD
         }
         descs.push_back(move(desc));
     } else if ((audioScene == AUDIO_SCENE_RINGING || audioScene == AUDIO_SCENE_VOICE_RINGING) &&
-        info.streamUsage == STREAM_USAGE_ALARM) {
+        info.streamUsage == STREAM_USAGE_ALARM &&
+        (streamCollector.IsStreamRunning(STREAM_USAGE_RINGTONE) ||
+        streamCollector.IsStreamRunning(STREAM_USAGE_VOICE_RINGTONE)) {
         AUDIO_INFO_LOG("alarm follow ring strategy, replace usage alarm to ringtone");
         descs = FetchRingRenderDevices(STREAM_USAGE_RINGTONE, info.clientUID, routerType);
     } else {
