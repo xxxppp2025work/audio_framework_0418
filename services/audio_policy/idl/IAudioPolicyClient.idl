@@ -94,4 +94,6 @@ interface IAudioPolicyClient {
     void OnVolumeDegreeEvent([in] VolumeEvent volumeEvent);
     void OnDeviceInfoUpdate([in] DeviceChangeAction deviceChangeAction);
     void OnCollaborationEnabledChangeForCurrentDevice([in] boolean enabled);
+    void OnPreferredDeviceSet([in] int preferredType, [in] sharedptr<AudioDeviceDescriptor> deviceDesc,
+        [in] int uid, [in] String caller);
 }

@@ -85,6 +85,7 @@ public:
         VOLUME_DEGREE_EVENT,
         AUDIO_DEVICE_INFO_UPDATE,
         COLLABORATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE,
+        PREFERRED_DEVICE_SET,
     };
     /* event data */
     class EventContextObj {
@@ -116,6 +117,9 @@ public:
         std::shared_ptr<AudioZoneEvent> audioZoneEvent;
         uint32_t routeFlag;
         AudioErrors errorCode;
+        PreferredType preferredType_;
+        int32_t uid_;
+        std::string caller_;
         int32_t callerPid_ = -1;
         bool collaborationEnabled;
     };
@@ -218,6 +222,8 @@ public:
     bool SendAudioSessionDeviceChange(const AudioStreamDeviceChangeReason changeReason, int32_t callerPid = -1);
     bool SendAudioSessionInputDeviceChange(const AudioStreamDeviceChangeReason changeReason, int32_t callerPid = -1);
     void SendCollaborationEnabledChangeForCurrentDeviceEvent(const bool &enabled);
+    bool SendPreferredDeviceSetEvent(PreferredType preferredType,
+        const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc, int32_t uid, const std::string &caller);
 
 protected:
     void ProcessEvent(const AppExecFwk::InnerEvent::Pointer &event) override;
@@ -276,6 +282,7 @@ private:
 
     void HandleVolumeKeyEventToRssWhenAccountsChange(std::shared_ptr<EventContextObj> &eventContextObj);
     void HandleCollaborationEnabledChangeForCurrentDeviceEvent(const AppExecFwk::InnerEvent::Pointer &event);
+    void HandlePreferredDeviceSetEvent(const AppExecFwk::InnerEvent::Pointer &event);
 
     std::vector<AudioRendererFilter> GetCallbackRendererInfoList(int32_t clientPid);
     std::vector<AudioCapturerInfo> GetCallbackCapturerInfoList(int32_t clientPid);
