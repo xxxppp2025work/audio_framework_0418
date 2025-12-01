@@ -19,7 +19,7 @@
 #include "audio_suite_log.h"
 #include "audio_stream_info.h"
 #include <dlfcn.h>
-#include <filesystem>
+#include <stdlib.h>
 
 namespace OHOS {
 namespace AudioStandard {
@@ -89,10 +89,8 @@ public:
 
 class AudioSuiteLibraryManager {
     public:
-        bool isValidLibraryPath(const std::string libraryPath);
+        bool IsValidPath(const char *path);
         void* LoadLibrary(const std::string& libraryPath);
-        void CloseLibrary(void* libraryHandle);
-        void CheckFilePath(const std::string libraryPath);
 };
 
 }
