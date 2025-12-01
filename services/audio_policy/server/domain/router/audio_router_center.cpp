@@ -160,11 +160,38 @@ bool AudioRouterCenter::IsMediaFollowCallStrategy(AudioScene audioScene)
     if (audioScene == AUDIO_SCENE_PHONE_CHAT) {
         return true;
     }
+    return false;
+}
+
+bool AudioRouterCenter::IsMediaFollowRingStrategy(AudioScene audioScene)
+{
     if ((audioScene == AUDIO_SCENE_RINGING || audioScene == AUDIO_SCENE_VOICE_RINGING) &&
         HasScoDevice()) {
         return true;
     }
+    if (AudioStreamCollector::GetAudioStreamCollector().GetLastestRunningRingStreamUsage() != STREAM_USAGE_UNKNOWN) {
+        return true;
+    }
     return false;
+}
+
+void AudioRouterCenter::HandleMediaFollowCall(FetchDeviceInfo &bak, RouterType &routerType,
+    const RouterType &bypassType, AudioScene audioScene, std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs)
+{
+    bak.streamUsage = AudioStreamCollector::GetAudioStreamCollector().GetLastestRunningCallStreamUsage();
+    bak.streamUsage = (bak.streamUsage == STREAM_USAGE_UNKNOWN) ? STREAM_USAGE_VOICE_COMMUNICATION : bak.streamUsage;
+    AUDIO_INFO_LOG("Media follow call strategy, replace usage %{public}d to %{public}d", streamUsage, bak.streamUsage);
+    desc = FetchCallRenderDevice(bak.streamUsage, bak.clientUID, routerType, bypassType, GetBypassWithSco(audioScene));
+    descs.push_back(move(desc));
+}
+
+void AudioRouterCenter::HandleMediaFollowRing(FetchDeviceInfo &bak, RouterType &routerType,
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs)
+{
+    bak.streamUsage = AudioStreamCollector::GetAudioStreamCollector().GetLastestRunningRingStreamUsage();
+    bak.streamUsage = (bak.streamUsage == STREAM_USAGE_UNKNOWN) ? STREAM_USAGE_RINGTONE : bak.streamUsage;
+    AUDIO_INFO_LOG("Media follow ring strategy, replace usage %{public}d to %{public}d", streamUsage, bak.streamUsage);
+    DealRingRenderRouters(descs, bak, routerType);
 }
 
 std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioRouterCenter::FetchOutputDevicesInner(
@@ -182,17 +209,13 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioRouterCenter::FetchOutp
         AudioScene audioScene = AudioSceneManager::GetInstance().GetAudioScene(hasSystemPermission);
         shared_ptr<AudioDeviceDescriptor> desc = make_shared<AudioDeviceDescriptor>();
         if (IsMediaFollowCallStrategy(audioScene)) {
-            bak.streamUsage = AudioStreamCollector::GetAudioStreamCollector().GetLastestRunningCallStreamUsage();
-            bak.streamUsage = (bak.streamUsage == STREAM_USAGE_UNKNOWN) ? STREAM_USAGE_VOICE_COMMUNICATION :
-                bak.streamUsage;
-            AUDIO_INFO_LOG("Media follow call strategy, replace usage %{public}d to %{public}d", streamUsage,
-                bak.streamUsage);
-            desc = FetchCallRenderDevice(bak.streamUsage, clientUID, routerType, bypassType,
-                GetBypassWithSco(audioScene));
+            HandleMediaFollowCall(bak, routerType, bypassType, audioScene, descs);
+        } else if (IsMediaFollowRingStrategy(audioScene)) {
+            HandleMediaFollowRing(bak, routerType, descs);
         } else {
             desc = FetchMediaRenderDevice(streamUsage, clientUID, routerType, bypassType);
+            descs.push_back(move(desc));
         }
-        descs.push_back(move(desc));
     } else if (renderConfigMap_[streamUsage] == RING_RENDER_ROUTERS) {
         DealRingRenderRouters(descs, bak, routerType);
     } else if (renderConfigMap_[streamUsage] == CALL_RENDER_ROUTERS) {
