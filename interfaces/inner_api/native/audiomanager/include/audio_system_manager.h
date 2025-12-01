@@ -773,28 +773,6 @@ public:
         const std::shared_ptr<SystemVolumeChangeCallback> &callback = nullptr);
 
     /**
-     * @brief registers the renderer data transfer callback listener
-     *
-     * @param param {@link DataTransferMonitorParam}
-     * @return Returns {@link SUCCESS} if callback registration is successful; returns an error code
-     * defined in {@link audio_errors.h} otherwise.
-     * @since 20
-     */
-    int32_t RegisterRendererDataTransferCallback(const DataTransferMonitorParam &param,
-        const std::shared_ptr<AudioRendererDataTransferStateChangeCallback> &callback);
-
-    /**
-     * @brief Unregisters the renderer data transfer callback listener
-     *
-     * @param param {@link DataTransferMonitorParam}
-     * @return Returns {@link SUCCESS} if callback unregistration is successful; returns an error code
-     * defined in {@link audio_errors.h} otherwise.
-     * @since 20
-     */
-    int32_t UnregisterRendererDataTransferCallback(
-        const std::shared_ptr<AudioRendererDataTransferStateChangeCallback> &callback);
-
-    /**
      * @brief Set mono audio state
      *
      * @param monoState mono state
