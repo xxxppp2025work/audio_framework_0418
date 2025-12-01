@@ -309,6 +309,26 @@
                 ],
                 "header_base": "//foundation/multimedia/audio_framework/frameworks/native/audiosuite/include"
               }
+            },
+            {
+              "type": "none",
+              "name": "//foundation/multimedia/audio_framework/services/audio_service:audio_renderer_info_manager",
+              "header": {
+                "header_files": [
+                  "audio_renderer_info_manager.h"
+                ],
+                "header_base": "//foundation/multimedia/audio_framework/interfaces/inner_api/native/audiomanager/include"
+              }
+            },
+            {
+              "type": "none",
+              "name": "//foundation/multimedia/audio_framework/services/audio_service:audio_stream_manager",
+              "header": {
+                "header_files": [
+                  "audio_stream_manager_ext.h"
+                ],
+                "header_base": "//foundation/multimedia/audio_framework/interfaces/inner_api/native/audiomanager/include"
+              }
             }
           ],
           "test": [
