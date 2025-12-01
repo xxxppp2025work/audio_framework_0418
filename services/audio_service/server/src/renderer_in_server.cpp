@@ -1040,14 +1040,14 @@ int32_t RendererInServer::StartInner()
         ret = CoreServiceHandler::GetInstance().StartInjection(streamIndex_);
         CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "StartInjection failed");
     }
-    std::unique_lock<std::mutex> lock(statusLock_);
     if (standByEnable_) {
+        std::unique_lock<std::mutex> lock(standbyMutex_);
         return StartInnerDuringStandby();
     } else {
         audioStreamChecker_->MonitorOnAllCallback(AUDIO_STREAM_START, false);
     }
     needForceWrite_ = 0;
-    
+    std::unique_lock<std::mutex> lock(statusLock_);
     if (status_ != I_STATUS_IDLE && status_ != I_STATUS_PAUSED && status_ != I_STATUS_STOPPED) {
         AUDIO_ERR_LOG("failed, Illegal state: %{public}u", status_.load());
         return ERR_ILLEGAL_STATE;
@@ -1145,6 +1145,7 @@ int32_t RendererInServer::Pause()
     status_ = I_STATUS_PAUSING;
     bool isStandbyTmp = false;
     if (standByEnable_) {
+        std::unique_lock<std::mutex> lock(standbyMutex_);
         AUDIO_INFO_LOG("sessionId: %{public}u call Pause while stand by", streamIndex_);
         CHECK_AND_RETURN_RET_LOG(audioServerBuffer_->GetStreamStatus() != nullptr,
             ERR_OPERATION_FAILED, "stream status is nullptr");
@@ -1318,9 +1319,8 @@ int32_t RendererInServer::Stop()
             return ERR_ILLEGAL_STATE;
         }
         status_ = I_STATUS_STOPPING;
-        int32_t ret = StopInner();
     }
-    
+    int32_t ret = StopInner();
     XperfAdapter::GetInstance().ReportStateChangeEventIfNeed(XPERF_EVENT_STOP,
         processConfig_.rendererInfo.streamUsage, streamIndex_, processConfig_.appInfo.appPid,
         processConfig_.appInfo.appUid);
@@ -1333,6 +1333,7 @@ int32_t RendererInServer::Stop()
 int32_t RendererInServer::StopInner()
 {
     if (standByEnable_) {
+        std::unique_lock<std::mutex> lock(standbyMutex_);
         AUDIO_INFO_LOG("sessionId: %{public}u call Stop while stand by", streamIndex_);
         CHECK_AND_RETURN_RET_LOG(audioServerBuffer_->GetStreamStatus() != nullptr,
             ERR_OPERATION_FAILED, "stream status is nullptr");
