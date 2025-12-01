@@ -112,7 +112,6 @@ uint32_t AudioSuiteRingBuffer::GetSize() const
 
 bool AudioSuiteLibraryManager::IsValidPath(const char *path) {
     CHECK_AND_RETURN_RET_LOG(path, false, "Path is null");
-    const char *prefix = "system/lib/";
     CHECK_AND_RETURN_RET_LOG(
         strncmp(path, prefix, strlen(prefix)) != 0, false, "Error: Path must start with 'system/lib/'.");
     return true;
@@ -121,11 +120,10 @@ bool AudioSuiteLibraryManager::IsValidPath(const char *path) {
 void* AudioSuiteLibraryManager::LoadLibrary(const std::string& libraryPath) {
     char *canonicalPath = realpath(libraryPath.c_str(), nullptr);
     CHECK_AND_RETURN_RET_LOG(canonicalPath, nullptr, "libraryPath is invalid");
-    if (!IsValidPath(canonicalPath)) {
-    }
-
+    CHECK_AND_RETURN_RET_LOG(IsValidPath(canonicalPath), nullptr, "libraryPath is invalid");
     free(canonicalPath);
     canonicalPath = nullptr;
+    
     void *handle = dlopen(libraryPath.c_str(), RTLD_LAZY | RTLD_GLOBAL);
     CHECK_AND_RETURN_RET_LOG(handle != nullptr,
         nullptr,
@@ -134,7 +132,6 @@ void* AudioSuiteLibraryManager::LoadLibrary(const std::string& libraryPath) {
         dlerror());
     return handle;
 }
-
 
 }
 }
