@@ -84,40 +84,40 @@ void MultiStoreTotalBuffToMap(const char *totalBuff, size_t size, const std::str
     OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "audioEditTest storeTotalBuffToMap failed");
 }
 
-OH_AudioSuite_Result GetMultiRenderFrameOutput(char *&firData, char *&secData, size_t &firDataSize,	
-    size_t &secDataSize, bool &finishedFlag)	
-{	
-    OH_AudioSuitePipeline *threadPipeline = threadPipelineManager->audioSuitePipeline;	
-    OH_AudioFormat threadAudioFormatOutput = threadPipelineManager->audioFormatOutput;	
+OH_AudioSuite_Result GetMultiRenderFrameOutput(char *&firData, char *&secData, size_t &firDataSize,
+    size_t &secDataSize, bool &finishedFlag)
+{
+    OH_AudioSuitePipeline *threadPipeline = threadPipelineManager->audioSuitePipeline;
+    OH_AudioFormat threadAudioFormatOutput = threadPipelineManager->audioFormatOutput;
     int32_t writeSize = 0;
-    int32_t bitsPerSample = GetBitsPerSample(threadAudioFormatOutput.sampleFormat);	
-    int32_t frameSize =	
-        20 * threadAudioFormatOutput.samplingRate * threadAudioFormatOutput.channelCount / 1000 * bitsPerSample / 8;	
-    OH_AudioDataArray *ohAudioDataArray = new OH_AudioDataArray();	
-    ohAudioDataArray->audioDataArray = (void **)malloc(sizeof(void *) + sizeof(void *));	
-    for (int i = 0; i < ARRAY_SIZE_2; i++) {	
-        ohAudioDataArray->audioDataArray[i] = (void *)malloc(frameSize);	
-    }	
-    ohAudioDataArray->arraySize = ARRAY_SIZE_2;	
-    ohAudioDataArray->requestFrameSize = frameSize;	
-    OH_AudioSuite_Result result;	
+    int32_t bitsPerSample = GetBitsPerSample(threadAudioFormatOutput.sampleFormat);
+    int32_t frameSize =
+        20 * threadAudioFormatOutput.samplingRate * threadAudioFormatOutput.channelCount / 1000 * bitsPerSample / 8;
+    OH_AudioDataArray *ohAudioDataArray = new OH_AudioDataArray();
+    ohAudioDataArray->audioDataArray = (void **)malloc(sizeof(void *) + sizeof(void *));
+    for (int i = 0; i < ARRAY_SIZE_2; i++) {
+        ohAudioDataArray->audioDataArray[i] = (void *)malloc(frameSize);
+    }
+    ohAudioDataArray->arraySize = ARRAY_SIZE_2;
+    ohAudioDataArray->requestFrameSize = frameSize;
+    OH_AudioSuite_Result result;
 
-    do {	
-        result =	
-            OH_AudioSuiteEngine_MultiRenderFrame(threadPipeline, ohAudioDataArray, &writeSize, &finishedFlag);	
-        OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,	
-                     "audioEditTest OH_AudioSuiteEngine_MultiRenderFrame "	
-                     "frameSize: %{public}d,writeSize:%{public}d,finishedFlag : %{public}s",	
-                     ohAudioDataArray->requestFrameSize, writeSize, (finishedFlag ? "true" : "false"));	
-        if (result != OH_AudioSuite_Result::AUDIOSUITE_SUCCESS) {	
-            OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,	
-                         "audioEditTest OH_audioSuiteEngine_RenderFrame result is %{public}d",	
-                         static_cast<int>(result));	
-            return result;	
-        }	
+    do {
+        result =
+            OH_AudioSuiteEngine_MultiRenderFrame(threadPipeline, ohAudioDataArray, &writeSize, &finishedFlag);
+        OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
+                     "audioEditTest OH_AudioSuiteEngine_MultiRenderFrame "
+                     "frameSize: %{public}d,writeSize:%{public}d,finishedFlag : %{public}s",
+                     ohAudioDataArray->requestFrameSize, writeSize, (finishedFlag ? "true" : "false"));
+        if (result != OH_AudioSuite_Result::AUDIOSUITE_SUCCESS) {
+            OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
+                         "audioEditTest OH_audioSuiteEngine_RenderFrame result is %{public}d",
+                         static_cast<int>(result));
+            return result;
+        }
 
-        // 每次保存一次获取的buffer值 ...	
-        std::copy(static_cast<const char*>(ohAudioDataArray->audioDataArray[0]),	
+        // 每次保存一次获取的buffer值 ...
+        std::copy(static_cast<const char*>(ohAudioDataArray->audioDataArray[0]),
             static_cast<const char*>(ohAudioDataArray->audioDataArray[0]) + writeSize,
             static_cast<char*>(firData) + firDataSize);
         std::copy(static_cast<const char*>(ohAudioDataArray->audioDataArray[1]),
@@ -130,43 +130,39 @@ OH_AudioSuite_Result GetMultiRenderFrameOutput(char *&firData, char *&secData, s
                      "%{public}d, finished: %{public}s",
                      firDataSize, writeSize, (finishedFlag ? "true" : "false"));
     } while (!finishedFlag);
-    return result;	
+    return result;
 }	
 
-OH_AudioSuite_Result GetRenderFrameOutput(char *&firData, size_t frameSize, size_t &firDataSize, bool &finishedFlag)	
-{	
-    OH_AudioSuitePipeline *threadPipeline = threadPipelineManager->audioSuitePipeline;	
-    OH_AudioSuite_Result result;	
+OH_AudioSuite_Result GetRenderFrameOutput(char *&firData, size_t frameSize, size_t &firDataSize, bool &finishedFlag)
+{
+    OH_AudioSuitePipeline *threadPipeline = threadPipelineManager->audioSuitePipeline;
+    OH_AudioSuite_Result result;
     int32_t writeSize = 0;
-    if (frameSize <= 0 || frameSize > MAX_FRAME_SIZE) {	
-        OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,	
-            "audioEditTest GetRenderFrameOutput frameSize is invalid, cannot allocate memory");	
-        return AUDIOSUITE_ERROR_INVALID_PARAM;	
-    }	
-    char *audioData = (char *)malloc(frameSize);	
-
-
-
-
-    // 获取管线状态	
-    OH_AudioSuite_PipelineState pipeLineState;	
-    result = OH_AudioSuiteEngine_GetPipelineState(threadPipeline, &pipeLineState);	
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,	
-        "audioEditTest OH_audioSuiteEngine_GetPipelineState11111 result: %{public}d --- pipeLineState: %{public}d",	
-        static_cast<int>(result), static_cast<int>(pipeLineState));	
-    OH_LOG_Print(LOG_APP, LOG_WARN, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,	
-        "audioEditTest renDerFrame frameSize:%{public}d", frameSize);	
-    do {	
-        result = OH_AudioSuiteEngine_RenderFrame(threadPipeline, audioData, frameSize, &writeSize, &finishedFlag);	
-        OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,	
-                     "audioEditTest OH_AudioSuiteEngine_RenderFrame frameSize: %{public}zu,writeSize:%{public}d "	
-                     "finishedFlag : %{public}s, result: %{public}d",	
-                     frameSize, writeSize, (finishedFlag ? "true" : "false"), static_cast<int>(result));	
-        if (result != OH_AudioSuite_Result::AUDIOSUITE_SUCCESS) {	
-            OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,	
-                         "audioEditTest OH_audioSuiteEngine_RenderFrame result is %{public}d",	
-                         static_cast<int>(result));	
-            break;	
+    if (frameSize <= 0 || frameSize > MAX_FRAME_SIZE) {
+        OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
+            "audioEditTest GetRenderFrameOutput frameSize is invalid, cannot allocate memory");
+        return AUDIOSUITE_ERROR_INVALID_PARAM;
+    }
+    char *audioData = (char *)malloc(frameSize);
+    // 获取管线状态
+    OH_AudioSuite_PipelineState pipeLineState;
+    result = OH_AudioSuiteEngine_GetPipelineState(threadPipeline, &pipeLineState);
+    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
+        "audioEditTest OH_audioSuiteEngine_GetPipelineState11111 result: %{public}d --- pipeLineState: %{public}d",
+        static_cast<int>(result), static_cast<int>(pipeLineState));
+    OH_LOG_Print(LOG_APP, LOG_WARN, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
+        "audioEditTest renDerFrame frameSize:%{public}d", frameSize);
+    do {
+        result = OH_AudioSuiteEngine_RenderFrame(threadPipeline, audioData, frameSize, &writeSize, &finishedFlag);
+        OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
+                     "audioEditTest OH_AudioSuiteEngine_RenderFrame frameSize: %{public}zu,writeSize:%{public}d "
+                     "finishedFlag : %{public}s, result: %{public}d",
+                     frameSize, writeSize, (finishedFlag ? "true" : "false"), static_cast<int>(result));
+        if (result != OH_AudioSuite_Result::AUDIOSUITE_SUCCESS) {
+            OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
+                         "audioEditTest OH_audioSuiteEngine_RenderFrame result is %{public}d",
+                         static_cast<int>(result));
+            break;
         }
         // 每次保存一次获取的buffer值 ...
         std::copy(static_cast<const char*>(audioData),
