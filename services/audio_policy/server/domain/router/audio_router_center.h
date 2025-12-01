@@ -129,8 +129,14 @@ private:
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs);
     RouterType GetBypassWithSco(AudioScene audioScene);
     bool IsMediaFollowCallStrategy(AudioScene audioScene);
+    bool IsMediaFollowRingStrategy(AudioScene audioScene);
     shared_ptr<AudioDeviceDescriptor> FetchCapturerInputDevice(SourceType sourceType,
         int32_t clientUID, RouterType &routerType, const uint32_t sessionID);
+    void HandleMediaFollowCall(FetchDeviceInfo &bak, StreamUsage streamUsage, RouterType &routerType,
+        const RouterType &bypassType, AudioScene audioScene,
+        std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs);
+    void HandleMediaFollowRing(FetchDeviceInfo &bak, StreamUsage streamUsage, RouterType &routerType,
+        std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs);
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> FetchOutputDevicesInner(FetchDeviceInfo info,
         RouterType &routerType, const RouterType &bypassType,
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs);
