@@ -37,7 +37,7 @@ sptr<IStandardAudioService> g_asProxy = nullptr;
 sptr<AudioRendererListenerStubImpl> g_audioListener = nullptr;
 constexpr unsigned int XCOLLIE_TIME_OUT_SECONDS = 10;
 constexpr int32_t MAX_REGISTER_COUNT = 10;
-inline const sptr<IStandardAudioService> GetAudioRendererInfoManagerProxy()
+const sptr<IStandardAudioService> GetAudioRendererInfoManagerProxy()
 {
     AudioXCollie xcollieGetAudioRendererInfoManagerProxy("GetAudioRendererInfoManagerProxy", XCOLLIE_TIME_OUT_SECONDS,
          nullptr, nullptr, AUDIO_XCOLLIE_FLAG_LOG);
