@@ -37,8 +37,6 @@ public:
     void SetParameterCallback(const std::weak_ptr<AudioParameterCallback>& callback);
     void SetWakeupSourceCallback(const std::weak_ptr<WakeUpSourceCallback>& callback);
 private:
-    using ParamPair = std::pair<DataTransferMonitorParam,
-        std::shared_ptr<AudioRendererDataTransferStateChangeCallback>>;
     std::weak_ptr<AudioParameterCallback> callback_;
     std::weak_ptr<WakeUpSourceCallback> wakeUpCallback_;
 };
