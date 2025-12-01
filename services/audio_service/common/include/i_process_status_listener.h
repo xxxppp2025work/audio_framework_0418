@@ -30,7 +30,7 @@ public:
 
     virtual ~IProcessStatusListener() = default;
 
-    virtual void StopByRestore(const RestoreInfo &restoreInfo) = 0;
+    virtual void DeInitByRestore(const RestoreInfo &restoreInfo) = 0;
 };
 } // namespace AudioStandard
 } // namespace OHOS

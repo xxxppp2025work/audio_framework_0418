@@ -128,7 +128,7 @@ public:
 
     void UpdateEndpointStatus(AudioEndpoint::EndpointStatus newStatus);
 
-    void StopByRestore(const RestoreInfo &restoreInfo) override;
+    void DeInitByRestore(const RestoreInfo &restoreInfo) override;
     
     // This func is a virtual sync func, we can continully calculate frame rate and time even sink stoped
     void UpdateVirtualDeviceHandleInfo();
