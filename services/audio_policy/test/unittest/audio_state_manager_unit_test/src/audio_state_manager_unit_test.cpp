@@ -291,9 +291,16 @@ HWTEST_F(AudioStateManagerUnitTest, AudioStateManagerUnitTest_012, TestSize.Leve
 */
 HWTEST_F(AudioStateManagerUnitTest, AudioStateManagerUnitTest_013, TestSize.Level1)
 {
+    vector<shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptors;
     AudioDeviceUsage usage = CALL_INPUT_DEVICES;
-    auto ret = AudioStateManager::GetAudioStateManager().GetExcludedDevices(usage);
-    EXPECT_EQ(0, ret.size());
+    audioDeviceDescriptors = AudioStateManager::GetAudioStateManager().GetExcludedDevices(usage);
+    EXPECT_EQ(0, audioDeviceDescriptors.size());
+    AudioDeviceUsage usage = ALL_MEDIA_DEVICES;
+    audioDeviceDescriptors = AudioStateManager::GetAudioStateManager().GetExcludedDevices(usage);
+    EXPECT_NE(0, audioDeviceDescriptors.size());
+    AudioDeviceUsage usage = ALL_CALL_DEVICES;
+    audioDeviceDescriptors = AudioStateManager::GetAudioStateManager().GetExcludedDevices(usage);
+    EXPECT_NE(0, audioDeviceDescriptors.size());
 }
 
 /**
@@ -325,6 +332,25 @@ HWTEST_F(AudioStateManagerUnitTest, AudioStateManagerUnitTest_014, TestSize.Leve
     EXPECT_EQ(deviceDesc->deviceType_, DEVICE_TYPE_SPEAKER);
     AudioStateManager::GetAudioStateManager().SetPreferredCallRenderDevice(desc, 0);
 }
+
+/**
+* @tc.name  : Test AudioStateManager.
+* @tc.number: AudioStateManagerUnitTest_015
+* @tc.desc  : Test IsExcludedDevice interface.
+*/
+HWTEST_F(AudioStateManagerUnitTest, AudioStateManagerUnitTest_015, TestSize.Level1)
+{
+    bool res;
+    shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
+    AudioDeviceUsage usage = ALL_MEDIA_DEVICES;
+    res = AudioStateManager::GetAudioStateManager().IsExcludedDevice(usage, audioDeviceDescriptor);
+    EXPECT_FALSE(res);
+    AudioDeviceUsage usage = ALL_CALL_DEVICES;
+    res = AudioStateManager::GetAudioStateManager().IsExcludedDevice(usage, audioDeviceDescriptor);
+    EXPECT_FALSE(res);
+    AudioDeviceUsage usage = CALL_INPUT_DEVICES;
+    res = AudioStateManager::GetAudioStateManager().IsExcludedDevice(usage, audioDeviceDescriptor);
+    EXPECT_FALSE(res);
 } // namespace AudioStandard
 } // namespace OHOS
  

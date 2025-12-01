@@ -46,6 +46,18 @@ HWTEST(PairDeviceRouterUnitTest, PairDeviceRouter_001, TestSize.Level4)
 }
 
 /**
+ * @tc.name  : Test GetRecordCaptureDevice.
+ * @tc.number: GetRecordCaptureDevice_001
+ * @tc.desc  : Test PairDeviceRouter GetRecordCaptureDevice interface.
+ */
+HWTEST(PairDeviceRouterUnitTest, PairDeviceRouter_001, TestSize.Level4)
+{
+    PairDeviceRouter router;
+    auto dev = router.GetRecordCaptureDevice(SOURCE_TYPE_WAKEUP, 0);
+    EXPECT_EQ(dev, nullptr);
+}
+
+/**
  * @tc.name  : Test PairDeviceRouter.
  * @tc.number: PairDeviceRouter_002
  * @tc.desc  : Test PairDeviceRouter GetCallCaptureDevice interface.
