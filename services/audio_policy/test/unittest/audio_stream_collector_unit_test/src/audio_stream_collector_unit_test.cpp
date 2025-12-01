@@ -1380,6 +1380,62 @@ HWTEST_F(AudioStreamCollectorUnitTest, AudioStreamCollector_046, TestSize.Level1
 }
 
 /**
+* @tc.name  : Test GetLastestRunningRingStreamUsage.
+* @tc.number: GetLastestRunningRingStreamUsage_001
+* @tc.desc  : Test GetLastestRunningRingStreamUsage.
+*/
+HWTEST_F(AudioStreamCollectorUnitTest, GetLastestRunningRingStreamUsage_001, TestSize.Level1)
+{
+    AudioStreamCollector collector;
+    StreamUsage callStreamUsage = collector.GetLastestRunningRingStreamUsage();
+    EXPECT_EQ(STREAM_USAGE_UNKNOWN, callStreamUsage);
+
+    shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
+    rendererChangeInfo->rendererInfo.streamUsage = STREAM_USAGE_ALARM;
+    rendererChangeInfo->rendererState = RENDERER_RUNNING;
+    collector.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
+
+    callStreamUsage = collector.GetLastestRunningRingStreamUsage();
+    EXPECT_EQ(STREAM_USAGE_ALARM, callStreamUsage);
+}
+
+/**
+* @tc.name  : Test GetLastestRunningRingStreamUsage.
+* @tc.number: GetLastestRunningRingStreamUsage_002
+* @tc.desc  : Test GetLastestRunningRingStreamUsage.
+*/
+HWTEST_F(AudioStreamCollectorUnitTest, GetLastestRunningRingStreamUsage_002, TestSize.Level1)
+{
+    AudioStreamCollector collector;
+
+    shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
+    rendererChangeInfo->rendererInfo.streamUsage = STREAM_USAGE_ALARM;
+    rendererChangeInfo->rendererState = RENDERER_PAUSED;
+    collector.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
+
+    callStreamUsage = collector.GetLastestRunningRingStreamUsage();
+    EXPECT_EQ(STREAM_USAGE_UNKNOWN, callStreamUsage);
+}
+
+/**
+* @tc.name  : Test GetLastestRunningRingStreamUsage.
+* @tc.number: GetLastestRunningRingStreamUsage_003
+* @tc.desc  : Test GetLastestRunningRingStreamUsage.
+*/
+HWTEST_F(AudioStreamCollectorUnitTest, GetLastestRunningRingStreamUsage_003, TestSize.Level1)
+{
+    AudioStreamCollector collector;
+    
+    shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
+    rendererChangeInfo->rendererInfo.streamUsage = STREAM_USAGE_MEDIA;
+    rendererChangeInfo->rendererState = RENDERER_RUNNING;
+    collector.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
+
+    callStreamUsage = collector.GetLastestRunningRingStreamUsage();
+    EXPECT_EQ(STREAM_USAGE_UNKNOWN, callStreamUsage);
+}
+
+/**
 * @tc.name  : IsMediaPlaying_Test01
 * @tc.number: AudioStreamCollectorUnitTest_IsMediaPlaying_Test01
 * @tc.desc  : Test IsMediaPlaying function when there is at least one media renderer running.
