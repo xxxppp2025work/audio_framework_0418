@@ -222,12 +222,13 @@ void parsePureVoiceChangeArguments(napi_callback_info info, napi_env env, PureVo
     napi_get_value_int32(env, argv[g_argvIndex_2], &params.gender);
     double pitchDouble = 0;
     napi_get_value_double(env, argv[g_argvIndex_3], &pitchDouble);
-    params.pitch = std::round(pitchDouble * 10) / 10.0f;
+    const int precision = 10;
+    params.pitch = std::round(pitchDouble * precision) / static_cast<double>(precision);
     napi_get_value_int32(env, argv[g_argvIndex_4], &params.optionType);
     parseNapiString(env, argv[g_argvIndex_5], params.selectedNodeId);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, CHANGE_TAG, "inputId:%{public}s, uuid:%{public}s, gender:%{public}d,"
-                 "pitch:%{public}f, optionType:%{public}d, selectedNodeId:%{public}s", 
-                 params.inputId.c_str(), params.effectNodeId.c_str(), params.gender, 
+                 "pitch:%{public}f, optionType:%{public}d, selectedNodeId:%{public}s",
+                 params.inputId.c_str(), params.effectNodeId.c_str(), params.gender,
                  params.pitch, params.optionType, params.selectedNodeId.c_str());
 }
 
@@ -239,7 +240,7 @@ napi_value StartPureVoiceChange(napi_env env, napi_callback_info info)
 
     Node node;
     napi_value ret;
-    OH_AudioSuite_PureVoiceChangeOption option = 
+    OH_AudioSuite_PureVoiceChangeOption option =
         getPureVoiceChangeOptionByMode(params.gender, params.pitch, params.optionType);
     OH_AudioSuite_Result result = createPureVCNodeAndSetType(params.effectNodeId, option, node);
     if (result != AUDIOSUITE_SUCCESS) {
@@ -275,7 +276,7 @@ napi_value ResetPureVoiceChange(napi_env env, napi_callback_info info)
     PureVoiceChangeParam params;
     parsePureVoiceChangeArguments(info,  env, params);
 
-    OH_AudioSuite_PureVoiceChangeOption option = 
+    OH_AudioSuite_PureVoiceChangeOption option =
         getPureVoiceChangeOptionByMode(params.gender, params.pitch,  params.optionType);
     napi_value ret;
     Node node = g_nodeManager->getNodeById(params.effectNodeId);

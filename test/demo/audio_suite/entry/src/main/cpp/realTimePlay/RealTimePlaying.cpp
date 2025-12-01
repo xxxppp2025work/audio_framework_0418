@@ -93,7 +93,7 @@ OH_AudioSuite_Result OneRenDerFrame(int32_t audioDataSize, int32_t *writeSize)
         "audioEditTest OH_AudioSuiteEngine_RenderFrame writeSize : %{public}d, g_playFinishedFlag: %{public}s",
         *writeSize, (g_playFinishedFlag ? "true" : "false"));
     FreeBuffer(audioData);
-    free(g_playAudioData);
+    FreeBuffer(g_playAudioData);
     return result;
 }
 

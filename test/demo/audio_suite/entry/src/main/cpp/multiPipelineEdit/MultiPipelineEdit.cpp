@@ -111,8 +111,8 @@ void MultiRenderFrameAsync(RenderFrameAsyncParam *param)
             *param->firstAudioBuffer = (char *)malloc(*param->firstBufferSize);
             std::copy(param->firAudioData, param->firAudioData + *param->firstBufferSize, param->firstAudioBuffer);
             OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "audioEditTest renDerFrame memcpy "
-                        "firBuff: %{public}p, firstBufferSize:%{public}zu",
-                        *param->firstAudioBuffer, *param->firstBufferSize);
+                         "firBuff: %{public}p, firstBufferSize:%{public}zu",
+                         *param->firstAudioBuffer, *param->firstBufferSize);
             FreeBuffer(param->secondAudioBuffer);
             param->secondAudioBuffer = (char *)malloc(*param->secondBufferSize);
             std::copy(param->secAudioData, param->secAudioData + *param->secondBufferSize, param->secondAudioBuffer);
@@ -147,7 +147,7 @@ void RenderFrameAsync(RenderFrameAsyncParam *param)
             std::copy(param->firAudioData, *param->firstBufferSize, *param->firstAudioBuffer);
             OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "audioEditTest renDerFrame memcpy "
                 "firBuff: %{public}p, firstBufferSize:%{public}zu", *param->firstAudioBuffer, *param->firstBufferSize);
-            FreeBufferOfVoid((void**)&param);
+            delete param;
         }
     }
 }
@@ -751,10 +751,10 @@ napi_status ParseInputArguments(napi_env env, napi_callback_info info, InputAudi
     size_t argc = 4;
     napi_value *argv = new napi_value[argc];
     napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
-    napi_status status = parseNapiString(env, argv[0], params.inputId);
-    status = parseNapiString(env, argv[1], params.outputId);
-    status = parseNapiString(env, argv[2], params.mixerId);
-    status = parseNapiString(env, argv[3], params.fileName);
+    napi_status status = parseNapiString(env, argv[ARG_0], params.inputId);
+    status = parseNapiString(env, argv[ARG_1], params.outputId);
+    status = parseNapiString(env, argv[ARG_2], params.mixerId);
+    status = parseNapiString(env, argv[ARG_3], params.fileName);
     OH_LOG_Print(
         LOG_APP, LOG_ERROR, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
         "inputId: %{public}s, outputId: %{public}s, mixerId: %{public}s, fileName: %{public}s",
@@ -765,7 +765,7 @@ napi_status ParseInputArguments(napi_env env, napi_callback_info info, InputAudi
 
 int GetFileLength(FILE *inputFile)
 {
-    if (fseek(inputFile, 0, SEEK_END) != 0){
+    if (fseek(inputFile, 0, SEEK_END) != 0) {
         fclose(inputFile);
         OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "fseek ERROR")
         return VALID_FILE_LENGTH;
