@@ -281,7 +281,8 @@ OH_AudioSuite_Result GetMultiRenderFrameOutputAsync(char *&firData, char *&secDa
     return result;
 }
 
-OH_AudioSuite_Result GetRenderFrameOutputAsync(char *&firData, size_t frameSize, size_t &firDataSize, bool &finishedFlag)
+OH_AudioSuite_Result GetRenderFrameOutputAsync(char *&firData, size_t frameSize,
+                                               size_t &firDataSize, bool &finishedFlag)
 {
     OH_AudioSuitePipeline *threadPipeline = threadPipelineManager->audioSuitePipeline;
     OH_AudioSuite_Result result = AUDIOSUITE_SUCCESS;
