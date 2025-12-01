@@ -72,5 +72,5 @@ OH_EnvironmentType GetEnvEnumByNumber(int num);
 napi_value ReturnResult(napi_env env, AudioSuiteResult result);
 
 void FreeBuffer(char **buffer);
-void FreeBufferOfVoid(void *buffer);
+void FreeBufferOfVoid(void **buffer);
 #endif //#define AUDIOEDITTESTAPP_UTILS_H
