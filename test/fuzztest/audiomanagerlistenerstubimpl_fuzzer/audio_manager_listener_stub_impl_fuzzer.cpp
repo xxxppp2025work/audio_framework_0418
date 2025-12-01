@@ -17,6 +17,7 @@
 
 #include "audio_log.h"
 #include "audio_manager_listener_stub_impl.h"
+#include "audio_renderer_info_manager.h"
 #include "../fuzz_utils.h"
 
 namespace OHOS {
@@ -89,27 +90,27 @@ void OnAudioParameterChangeFuzzTest()
 
 void OnDataTransferStateChangeFuzzTest()
 {
-    AudioManagerListenerStubImpl audioManagerListenerStubImpl;
+    AudioRendererListenerStubImpl audioRendererListenerStubImpl;
     int32_t callbackId = g_fuzzUtils.GetData<int32_t>();
     AudioRendererDataTransferStateChangeInfo info;
-    audioManagerListenerStubImpl.OnDataTransferStateChange(callbackId, info);
+    audioRendererListenerStubImpl.OnDataTransferStateChange(callbackId, info);
 }
 
 void AddDataTransferStateChangeCallbackFuzzTest()
 {
-    AudioManagerListenerStubImpl audioManagerListenerStubImpl;
+    AudioRendererListenerStubImpl audioRendererListenerStubImpl;
     DataTransferMonitorParam param;
     std::shared_ptr<AudioRendererDataTransferStateChangeCallback> cb;
-    audioManagerListenerStubImpl.AddDataTransferStateChangeCallback(param, cb);
+    audioRendererListenerStubImpl.AddDataTransferStateChangeCallback(param, cb);
 }
 
 void RemoveDataTransferStateChangeCallbackFuzzTest()
 {
-    AudioManagerListenerStubImpl audioManagerListenerStubImpl;
+    AudioRendererListenerStubImpl audioRendererListenerStubImpl;
     DataTransferMonitorParam param;
     std::shared_ptr<AudioRendererDataTransferStateChangeCallback> cb;
-    audioManagerListenerStubImpl.AddDataTransferStateChangeCallback(param, cb);
-    audioManagerListenerStubImpl.RemoveDataTransferStateChangeCallback(cb);
+    audioRendererListenerStubImpl.AddDataTransferStateChangeCallback(param, cb);
+    audioRendererListenerStubImpl.RemoveDataTransferStateChangeCallback(cb);
 }
 
 vector<TestFuncs> g_testFuncs = {
