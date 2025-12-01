@@ -1712,8 +1712,12 @@ void AudioCoreService::UpdateOutputRoute(std::shared_ptr<AudioStreamDescriptor> 
     } else {
         if (isRingDualToneOnPrimarySpeaker_ && streamUsage != STREAM_USAGE_VOICE_MODEM_COMMUNICATION) {
             std::vector<std::pair<InternalDeviceType, DeviceFlag>> activeDevices;
-            activeDevices.push_back(make_pair(deviceType, DeviceFlag::OUTPUT_DEVICES_FLAG));
-            activeDevices.push_back(make_pair(DEVICE_TYPE_SPEAKER, DeviceFlag::OUTPUT_DEVICES_FLAG));
+            for(auto deviceDesc : streamDesc->newDeviceDescs_){
+                if(deviceDesc == nullptr) {
+                    break;
+                }
+                activeDevices.push_back(make_pair(deviceDesc->deviceType_, DeviceFlag::OUTPUT_DEVICES_FLAG));
+            }
             audioActiveDevice_.UpdateActiveDevicesRoute(activeDevices);
             AUDIO_INFO_LOG("Update desc [%{public}d] with speaker on session [%{public}d]",
                 deviceType, streamDesc->sessionId_);

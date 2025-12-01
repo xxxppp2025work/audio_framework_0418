@@ -1725,6 +1725,19 @@ StreamUsage AudioStreamCollector::GetLastestRunningCallStreamUsage()
     return STREAM_USAGE_UNKNOWN;
 }
 
+StreamUsage AudioStreamCollector::GetLastestRunningRingStreamUsage()
+{
+    std::lock_guard<std::mutex> lock(streamsInfoMutex_);
+    for (const auto &changeInfo : audioRendererChangeInfos_) {
+        StreamUsage usage = changeInfo->rendererInfo.streamUsage;
+        RendererState state = changeInfo->rendererState;
+        if (Util::IsRingerOrAlarmerStreamUsage(usage) && state == RENDERER_RUNNING) {
+            return usage;
+        }
+    }
+    return STREAM_USAGE_UNKNOWN;
+}
+
 std::vector<uint32_t> AudioStreamCollector::GetAllRendererSessionIDForUID(int32_t uid)
 {
     std::lock_guard<std::mutex> lock(streamsInfoMutex_);
