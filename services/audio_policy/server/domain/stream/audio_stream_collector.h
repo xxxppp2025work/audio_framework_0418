@@ -93,6 +93,7 @@ public:
     StreamUsage GetRunningStreamUsageNoUltrasonic();
     SourceType GetRunningSourceTypeNoUltrasonic();
     StreamUsage GetLastestRunningCallStreamUsage();
+    StreamUsage GetLastestRunningRingStreamUsage();
     std::vector<uint32_t> GetAllRendererSessionIDForUID(int32_t uid);
     std::vector<uint32_t> GetAllCapturerSessionIDForUID(int32_t uid);
     std::vector<int32_t> GetPlayingMediaSessionIdList();
