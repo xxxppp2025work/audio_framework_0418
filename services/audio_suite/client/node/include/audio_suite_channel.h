@@ -281,6 +281,7 @@ std::vector<T> OutputPort<T>::PullOutputData(PcmBufferFormat outFormat, bool nee
         } else {
             AudioSuitePcmBuffer *convertData = convert_[idx]->Process(data, outFormat);
             convertData->SetIsFinished(data->GetIsFinished());
+            CHECK_AND_RETURN_RET_LOG(convertData != nullptr, std::vector<T>(), "convertData is nullptr.");
             outData.push_back(convertData);
         }
     }
