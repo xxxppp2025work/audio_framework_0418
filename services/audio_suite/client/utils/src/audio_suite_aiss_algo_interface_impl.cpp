@@ -71,7 +71,7 @@ int32_t AudioSuiteAissAlgoInterfaceImpl::Init()
         AUDIO_ERR_LOG("Check file path failed");
         return ERROR;
     }
-    soHandle_ = dlopen(soPath.c_str(), RTLD_LAZY | RTLD_GLOBAL);
+    soHandle_ = algoLibrary_.LoadLibrary(soPath);
     if (!soHandle_) {
         AUDIO_ERR_LOG("Error loading audio aiss so: %s", dlerror());
         return ERROR;
