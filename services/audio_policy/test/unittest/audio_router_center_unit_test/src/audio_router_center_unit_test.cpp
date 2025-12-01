@@ -108,8 +108,6 @@ HWTEST(AudioRouterCenterUnitTest, AudioRouterCenter_005, TestSize.Level1)
 
     EXPECT_TRUE(audioRouterCenter.IsMediaFollowCallStrategy(AUDIO_SCENE_PHONE_CALL));
     EXPECT_TRUE(audioRouterCenter.IsMediaFollowCallStrategy(AUDIO_SCENE_PHONE_CHAT));
-    EXPECT_FALSE(audioRouterCenter.IsMediaFollowCallStrategy(AUDIO_SCENE_RINGING));
-    EXPECT_FALSE(audioRouterCenter.IsMediaFollowCallStrategy(AUDIO_SCENE_VOICE_RINGING));
     EXPECT_FALSE(audioRouterCenter.IsMediaFollowCallStrategy(AUDIO_SCENE_DEFAULT));
 }
 
@@ -198,6 +196,80 @@ HWTEST(AudioRouterCenterUnitTest, AudioRouterCenter_010, TestSize.Level1)
     EXPECT_FALSE(audioRouterCenter.HasScoDevice());
     desc->deviceCategory_ = BT_CAR;
     EXPECT_TRUE(audioRouterCenter.HasScoDevice());
+}
+
+/**
+ * @tc.name  : Test IsMediaFollowRingStrategy.
+ * @tc.number: AudioRouterCenter_011
+ * @tc.desc  : Test IsMediaFollowRingStrategy interface.
+ */
+HWTEST(AudioRouterCenterUnitTest, AudioRouterCenter_011, TestSize.Level1)
+{
+    AudioRouterCenter audioRouterCenter;
+
+    EXPECT_FALSE(audioRouterCenter.IsMediaFollowRingStrategy(AUDIO_SCENE_RINGING));
+    EXPECT_FALSE(audioRouterCenter.IsMediaFollowRingStrategy(AUDIO_SCENE_VOICE_RINGING));
+    EXPECT_FALSE(audioRouterCenter.IsMediaFollowRingStrategy(AUDIO_SCENE_DEFAULT));
+    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_BLUETOOTH_SCO, DeviceRole::OUTPUT_DEVICE);
+    AudioDeviceManager::GetAudioDeviceManager().commRenderPrivacyDevices_.push_back(desc);
+    EXPECT_TRUE(audioRouterCenter.IsMediaFollowRingStrategy(AUDIO_SCENE_RINGING));
+    EXPECT_TRUE(audioRouterCenter.IsMediaFollowRingStrategy(AUDIO_SCENE_VOICE_RINGING));
+    EXPECT_FALSE(audioRouterCenter.IsMediaFollowRingStrategy(AUDIO_SCENE_DEFAULT));
+}
+
+/**
+ * @tc.name  : Test IsMediaFollowRingStrategy.
+ * @tc.number: AudioRouterCenter_012
+ * @tc.desc  : Test IsMediaFollowRingStrategy interface.
+ */
+HWTEST(AudioRouterCenterUnitTest, AudioRouterCenter_012, TestSize.Level1)
+{
+    AudioRouterCenter audioRouterCenter;
+
+    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_BLUETOOTH_SCO, DeviceRole::OUTPUT_DEVICE);
+    AudioDeviceManager::GetAudioDeviceManager().commRenderPrivacyDevices_.push_back(desc);
+    shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
+    rendererChangeInfo->rendererInfo.streamUsage = STREAM_USAGE_ALARM;
+    rendererChangeInfo->rendererState = RENDERER_RUNNING;
+    AudioStreamCollector::GetAudioStreamCollector().audioRendererChangeInfos_.push_back(rendererChangeInfo);
+
+    EXPECT_TRUE(audioRouterCenter.IsMediaFollowRingStrategy(AUDIO_SCENE_DEFAULT));
+}
+
+/**
+ * @tc.name  : Test IsMediaFollowRingStrategy.
+ * @tc.number: AudioRouterCenter_013
+ * @tc.desc  : Test IsMediaFollowRingStrategy interface.
+ */
+HWTEST(AudioRouterCenterUnitTest, AudioRouterCenter_013, TestSize.Level1)
+{
+    AudioRouterCenter audioRouterCenter;
+
+    shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
+    rendererChangeInfo->rendererInfo.streamUsage = STREAM_USAGE_ALARM;
+    rendererChangeInfo->rendererState = RENDERER_RUNNING;
+    AudioStreamCollector::GetAudioStreamCollector().audioRendererChangeInfos_.push_back(rendererChangeInfo);
+
+    EXPECT_TRUE(audioRouterCenter.IsMediaFollowRingStrategy(AUDIO_SCENE_RINGING));
+}
+
+/**
+ * @tc.name  : Test IsMediaFollowRingStrategy.
+ * @tc.number: AudioRouterCenter_014
+ * @tc.desc  : Test IsMediaFollowRingStrategy interface.
+ */
+HWTEST(AudioRouterCenterUnitTest, AudioRouterCenter_014, TestSize.Level1)
+{
+    AudioRouterCenter audioRouterCenter;
+
+    shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
+    rendererChangeInfo->rendererInfo.streamUsage = STREAM_USAGE_MEDIA;
+    rendererChangeInfo->rendererState = RENDERER_RUNNING;
+    AudioStreamCollector::GetAudioStreamCollector().audioRendererChangeInfos_.push_back(rendererChangeInfo);
+
+    EXPECT_FALSE(audioRouterCenter.IsMediaFollowRingStrategy(AUDIO_SCENE_RINGING));
 }
 
 class MockStandardAudioRoutingManagerListener : public StandardAudioRoutingManagerListenerStub {
