@@ -24,9 +24,6 @@ using namespace std;
 
 namespace OHOS {
 namespace AudioStandard {
-namespace {
-    constexpr int32_t MAX_REGISTER_COUNT = 10;
-}
 
 void AudioManagerListenerStubImpl::SetParameterCallback(const std::weak_ptr<AudioParameterCallback>& callback)
 {
@@ -70,72 +67,6 @@ int32_t AudioManagerListenerStubImpl::OnWakeupClose()
         AUDIO_WARNING_LOG("OnWakeupClose error");
     }
     return SUCCESS;
-}
-
-int32_t AudioManagerListenerStubImpl::OnDataTransferStateChange(int32_t callbackId,
-    const AudioRendererDataTransferStateChangeInfo &info)
-{
-    std::shared_ptr<AudioRendererDataTransferStateChangeCallback> callback = nullptr;
-    std::unique_lock<std::mutex> lock(stateChangeMutex_);
-    if (stateChangeCallbackMap_.count(callbackId) > 0) {
-        callback = stateChangeCallbackMap_[callbackId].second;
-    }
-    lock.unlock();
-    if (callback) {
-        callback->OnDataTransferStateChange(info);
-    }
-    return SUCCESS;
-}
-
-int32_t AudioManagerListenerStubImpl::OnMuteStateChange(int32_t callbackId, int32_t uid,
-    uint32_t sessionId, bool isMuted)
-{
-    std::shared_ptr<AudioRendererDataTransferStateChangeCallback> callback = nullptr;
-    std::unique_lock<std::mutex> lock(stateChangeMutex_);
-    auto it = stateChangeCallbackMap_.find(callbackId);
-    CHECK_AND_RETURN_RET(it != stateChangeCallbackMap_.end(), SUCCESS);
-    callback = stateChangeCallbackMap_[callbackId].second;
-    lock.unlock();
-    CHECK_AND_RETURN_RET(callback != nullptr, SUCCESS);
-    callback->OnMuteStateChange(uid, sessionId, isMuted);
-
-    return SUCCESS;
-}
-
-int32_t AudioManagerListenerStubImpl::AddDataTransferStateChangeCallback(const DataTransferMonitorParam &param,
-    std::shared_ptr<AudioRendererDataTransferStateChangeCallback> cb)
-{
-    std::lock_guard<std::mutex> lock(stateChangeMutex_);
-    if (stateChangeCallbackMap_.size() >= MAX_REGISTER_COUNT) {
-        return -1;
-    }
-
-    for (auto it = stateChangeCallbackMap_.begin(); it != stateChangeCallbackMap_.end(); ++it) {
-        if (it->second.first == param && it->second.second == cb) {
-            return it->first;
-        }
-    }
-
-    ++callbackId_;
-    stateChangeCallbackMap_[callbackId_] = std::make_pair(param, cb);
-    return callbackId_;
-}
-
-std::vector<int32_t> AudioManagerListenerStubImpl::RemoveDataTransferStateChangeCallback(
-    std::shared_ptr<AudioRendererDataTransferStateChangeCallback> cb)
-{
-    std::lock_guard<std::mutex> lock(stateChangeMutex_);
-    std::vector<int32_t> callbackIds;
-    for (auto it = stateChangeCallbackMap_.begin(); it != stateChangeCallbackMap_.end();) {
-        if (it->second.second == cb) {
-            callbackIds.push_back(it->first);
-            it = stateChangeCallbackMap_.erase(it);
-        } else {
-            ++it;
-        }
-    }
-
-    return callbackIds;
 }
 
 } // namespace AudioStandard
