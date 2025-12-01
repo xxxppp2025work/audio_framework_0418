@@ -60,9 +60,12 @@ private:
         CHECK_AND_RETURN_RET_LOG(libHandle != nullptr, ERROR, "dlopen algo: %{private}s so fail", algoSoPath.c_str());
         using GetFunc = T (*)();
         GetFunc getSpecsFunc = reinterpret_cast<GetFunc>(dlsym(libHandle, functionName.c_str()));
-        CHECK_AND_RETURN_RET_LOG(getSpecsFunc != nullptr,
-            ERROR, "dlsym algo: %{private}s so fail, function name: %{public}s",
-            algoSoPath.c_str(), functionName.c_str());
+        if(getSpecsFunc == nullptr){
+            dlclose(libHandle);
+            AUDIO_ERR_LOG("dlsym failed");
+            return ERROR;
+        }
+        
         specs = getSpecsFunc();
         dlclose(libHandle);
         libHandle = nullptr;
