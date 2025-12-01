@@ -59,6 +59,8 @@ static float UnifyFloatValue(float value)
 AudioSuiteAissAlgoInterfaceImpl::AudioSuiteAissAlgoInterfaceImpl(NodeCapability &nc)
 {
     nodeCapability = nc;
+    inAudioBuffer_.frameLength = 0;
+    outAudioBuffer_.frameLength = 0;
 }
 
 int32_t AudioSuiteAissAlgoInterfaceImpl::Init()
