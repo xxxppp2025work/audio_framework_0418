@@ -3603,6 +3603,28 @@ HWTEST_F(AudioCoreServicePrivateTest, IsDupDeviceChange_005, TestSize.Level1)
 }
 
 /**
+ * @tc.name   : AudioCoreServicePrivateTest_SetActiveDevicesRoute_001
+ * @tc.number : SetActiveDevicesRoute_001
+ * @tc.desc   : Test SetActiveDevicesRoute()
+ */
+HWTEST_F(AudioCoreServicePrivateTest, SetActiveDevicesRoute_001, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    std::vector<std::pair<InternalDeviceType, DeviceFlag>> activeDevices;
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+
+    std::shared_ptr<AudioDeviceDescriptor> ThirdDevice = std::make_shared<AudioDeviceDescriptor>();
+    streamDesc->newDeviceDescs_.push_back(ThirdDevice);
+    std::shared_ptr<AudioDeviceDescriptor> firstDevice;
+    streamDesc->newDeviceDescs_.push_back(firstDevice);
+    std::shared_ptr<AudioDeviceDescriptor> SecondDevice = std::make_shared<AudioDeviceDescriptor>();
+    streamDesc->newDeviceDescs_.push_back(SecondDevice);
+
+    audioCoreService->SetActiveDevicesRoute(activeDevices, streamDesc);
+    EXPECT_EQ(activeDevices.size(), 1);
+}
+
+/**
  * @tc.name   : AudioCoreServicePrivateTest_CheckAndUpdateOffloadEnableForStream_001
  * @tc.number : CheckAndUpdateOffloadEnableForStream_001
  * @tc.desc   : Test CheckAndUpdateOffloadEnableForStream() for offload new case

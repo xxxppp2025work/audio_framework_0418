@@ -1695,6 +1695,17 @@ void AudioCoreService::UpdateDupDeviceOutputRoute(std::shared_ptr<AudioStreamDes
     }
 }
 
+void AudioCoreService::SetActiveDevicesRoute(std::vector<std::pair<InternalDeviceType, DeviceFlag>> &activeDevices,
+    std::shared_ptr<AudioStreamDescriptor> streamDesc)
+{
+    for (auto deviceDesc : streamDesc->newDeviceDescs_) {
+        if (deviceDesc == nullptr) {
+            break;
+        }
+        activeDevices.push_back(make_pair(deviceDesc->deviceType_, DeviceFlag::OUTPUT_DEVICES_FLAG));
+    }
+}
+
 void AudioCoreService::UpdateOutputRoute(std::shared_ptr<AudioStreamDescriptor> streamDesc)
 {
     CHECK_AND_RETURN_LOG(streamDesc != nullptr && streamDesc->newDeviceDescs_.size() > 0 &&
@@ -1712,8 +1723,7 @@ void AudioCoreService::UpdateOutputRoute(std::shared_ptr<AudioStreamDescriptor> 
     } else {
         if (isRingDualToneOnPrimarySpeaker_ && streamUsage != STREAM_USAGE_VOICE_MODEM_COMMUNICATION) {
             std::vector<std::pair<InternalDeviceType, DeviceFlag>> activeDevices;
-            activeDevices.push_back(make_pair(deviceType, DeviceFlag::OUTPUT_DEVICES_FLAG));
-            activeDevices.push_back(make_pair(DEVICE_TYPE_SPEAKER, DeviceFlag::OUTPUT_DEVICES_FLAG));
+            SetActiveDevicesRoute(activeDevices, streamDesc);
             audioActiveDevice_.UpdateActiveDevicesRoute(activeDevices);
             AUDIO_INFO_LOG("Update desc [%{public}d] with speaker on session [%{public}d]",
                 deviceType, streamDesc->sessionId_);
