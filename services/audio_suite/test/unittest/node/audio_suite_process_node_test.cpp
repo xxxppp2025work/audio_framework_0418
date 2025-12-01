@@ -240,4 +240,90 @@ HWTEST_F(AudioSuiteProcessNodeTest, FlushTest, TestSize.Level0)
     node.DeInit();
 }
 
+HWTEST_F(AudioSuiteProcessNodeTest, CheckEffectNodeProcessTimeTest_001, TestSize.Level0)
+{
+    AudioFormat audioFormat = {
+            {CH_LAYOUT_STEREO, STEREO},
+            SAMPLE_S16LE,
+            SAMPLE_RATE_48000};
+
+    // for example, the baseline realtime factor of NODE_TYPE_EQUALIZER is 0.15
+    auto node = TestAudioSuiteProcessNode(NODE_TYPE_EQUALIZER, audioFormat);
+
+    int32_t dataDurationMS = 20;  // 20 ms pcmbuf duration for example
+
+    // realtime factor is normal
+    uint64_t testDurationNormal = 1;   // 1 microsecond
+    std::fill(node.rtfOvertimeCounters_.begin(), node.rtfOvertimeCounters_.end(), 0);
+    node.CheckEffectNodeProcessTime(dataDurationMS, testDurationNormal);
+    std::array<int32_t, RTF_OVERTIME_LEVELS> expectedArrayNormal = {0, 0, 0};
+    EXPECT_EQ(node.rtfOvertimeCounters_, expectedArrayNormal);
+    EXPECT_EQ(node.rtfOver100Count_, 0);
+
+    // DurationBase is for compare use, dataduration * rtfBase(0.15 for eq node)
+    uint64_t processDurationBase = dataDurationMS * MILLISECONDS_TO_MICROSECONDS * node.GetBaselineRTFConfig();
+
+    // rtf over baseline 
+    std::fill(node.rtfOvertimeCounters_.begin(), node.rtfOvertimeCounters_.end(), 0);
+    uint64_t testDurationOverBase = processDurationBase * RTF_OVERTIME_THRESHOLDS[RtfOvertimeLevel::OVER_BASE];
+    node.CheckEffectNodeProcessTime(dataDurationMS, testDurationOverBase);
+    std::array<int32_t, RTF_OVERTIME_LEVELS> expectedArrayOverBase = {1, 0, 0};
+    EXPECT_EQ(node.rtfOvertimeCounters_, expectedArrayOverBase);
+
+    // rtf over 110% baseline
+    std::fill(node.rtfOvertimeCounters_.begin(), node.rtfOvertimeCounters_.end(), 0);
+    uint64_t testDurationOver110Base = processDurationBase * RTF_OVERTIME_THRESHOLDS[RtfOvertimeLevel::OVER_110BASE];
+    node.CheckEffectNodeProcessTime(dataDurationMS, testDurationOver110Base);
+    std::array<int32_t, RTF_OVERTIME_LEVELS> expectedArrayOver110Base = {1, 1, 0};
+    EXPECT_EQ(node.rtfOvertimeCounters_, expectedArrayOver110Base);
+
+    // rtf over 120% baseline
+    std::fill(node.rtfOvertimeCounters_.begin(), node.rtfOvertimeCounters_.end(), 0);
+    uint64_t testDurationOver120Base = processDurationBase * RTF_OVERTIME_THRESHOLDS[RtfOvertimeLevel::OVER_120BASE];
+    node.CheckEffectNodeProcessTime(dataDurationMS, testDurationOver120Base);
+    std::array<int32_t, RTF_OVERTIME_LEVELS> expectedArrayOver120Base = {1, 1, 1};
+    EXPECT_EQ(node.rtfOvertimeCounters_, expectedArrayOver120Base);
+
+    // rtf over 100%
+    node.rtfOver100Count_ = 0;
+    uint64_t testDuration = dataDurationMS * MILLISECONDS_TO_MICROSECONDS;
+    node.CheckEffectNodeProcessTime(dataDurationMS, testDuration);
+    EXPECT_EQ(node.rtfOver100Count_, 1);
+
+    node.rtfOver100Count_ = 0;
+    uint64_t testDurationOver100 = dataDurationMS * MILLISECONDS_TO_MICROSECONDS + 1;
+    node.CheckEffectNodeProcessTime(dataDurationMS, testDurationOver100);
+    EXPECT_EQ(node.rtfOver100Count_, 1);
 }
+
+HWTEST_F(AudioSuiteProcessNodeTest, CheckEffectNodeOvertimeCountTest_001, TestSize.Level0)
+{
+    AudioFormat audioFormat = {
+            {CH_LAYOUT_STEREO, STEREO},
+            SAMPLE_S16LE,
+            SAMPLE_RATE_48000};
+
+    auto node = TestAudioSuiteProcessNode(NODE_TYPE_EQUALIZER, audioFormat);
+    
+    // normal
+    node.rtfOvertimeCounters_ = {0, 0, 0};
+    node.rtfOver100Count_ = 0;
+    node.SetAudioNodeWorkMode(PIPELINE_REALTIME_MODE);
+    node.CheckEffectNodeOvertimeCount();
+
+    node.SetAudioNodeWorkMode(PIPELINE_EDIT_MODE);
+    node.CheckEffectNodeOvertimeCount();
+    
+    // Counters not zero, report event
+    node.rtfOvertimeCounters_ = {1, 0, 0};
+    node.rtfOver100Count_ = 0;
+    node.SetAudioNodeWorkMode(PIPELINE_REALTIME_MODE);
+    node.CheckEffectNodeOvertimeCount();
+
+    node.rtfOvertimeCounters_ = {1, 0, 0};
+    node.rtfOver100Count_ = 0;
+    node.SetAudioNodeWorkMode(PIPELINE_EDIT_MODE);
+    node.CheckEffectNodeOvertimeCount();
+}
+
+}  // namespace

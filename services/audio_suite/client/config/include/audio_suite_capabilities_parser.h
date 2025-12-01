@@ -35,11 +35,13 @@ struct NodeCapability {
     bool isLoaded = false;
     bool supportedOnThisDevice = false;
     bool isSupportRealtime = false;
+    std::string realtimeFactor;
 };
 
 static const std::map<std::string, AudioNodeType>
     NODE_TYPE_MAP = {{"EQUALIZER", NODE_TYPE_EQUALIZER},
         {"NOISE_REDUCTION", NODE_TYPE_NOISE_REDUCTION},
+        {"AUDIO_MIXER", NODE_TYPE_AUDIO_MIXER},
         {"SOUND_FIELD", NODE_TYPE_SOUND_FIELD},
         {"AUDIO_SEPARATION", NODE_TYPE_AUDIO_SEPARATION},
         {"VOICE_BEAUTIFIER", NODE_TYPE_VOICE_BEAUTIFIER},

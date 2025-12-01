@@ -1310,4 +1310,79 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineCheckPipelineNodeTes
     EXPECT_FALSE(result);
 }
 
+HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineCheckRenderFrameTimeTest_001, TestSize.Level0)
+{
+    AudioSuitePipeline pl(PIPELINE_REALTIME_MODE);
+    pl.Init();
+    EXPECT_EQ(pl.IsInit(), true);
+
+    int32_t frameDurationMS = 20;  // 20 ms frame duraion
+
+    // DurationBase is for compare use, dataduration * rtfBase(1.0 for pipeline)
+    uint64_t processDurationBase = frameDurationMS * MILLISECONDS_TO_MICROSECONDS;
+
+    // realtime factor is normal
+    uint64_t testDurationNormal = 1;   // 1 microsecond
+    std::fill(pl.renderFrameOvertimeCounters_.begin(), pl.renderFrameOvertimeCounters_.end(), 0);
+    pl.CheckRenderFrameTime(frameDurationMS, testDurationNormal);
+    std::array<int32_t, RTF_OVERTIME_LEVELS> expectedArrayNormal = {0, 0, 0};
+    EXPECT_EQ(pl.renderFrameOvertimeCounters_, expectedArrayNormal);
+
+    // rtf equal or over baseline 
+    std::fill(pl.renderFrameOvertimeCounters_.begin(), pl.renderFrameOvertimeCounters_.end(), 0);
+    uint64_t testDurationOverBase = processDurationBase * RTF_OVERTIME_THRESHOLDS[RtfOvertimeLevel::OVER_BASE];
+    pl.CheckRenderFrameTime(frameDurationMS, testDurationOverBase);
+    std::array<int32_t, RTF_OVERTIME_LEVELS> expectedArrayOverBase = {1, 0, 0};
+    EXPECT_EQ(pl.renderFrameOvertimeCounters_, expectedArrayOverBase);
+
+    // rtf equal or over 110% baseline
+    std::fill(pl.renderFrameOvertimeCounters_.begin(), pl.renderFrameOvertimeCounters_.end(), 0);
+    uint64_t testDurationOver110Base = processDurationBase * RTF_OVERTIME_THRESHOLDS[RtfOvertimeLevel::OVER_110BASE];
+    pl.CheckRenderFrameTime(frameDurationMS, testDurationOver110Base);
+    std::array<int32_t, RTF_OVERTIME_LEVELS> expectedArrayOver110Base = {1, 1, 0};
+    EXPECT_EQ(pl.renderFrameOvertimeCounters_, expectedArrayOver110Base);
+
+    // rtf equal or over 120% baseline
+    std::fill(pl.renderFrameOvertimeCounters_.begin(), pl.renderFrameOvertimeCounters_.end(), 0);
+    uint64_t testDuration120Base = processDurationBase * RTF_OVERTIME_THRESHOLDS[RtfOvertimeLevel::OVER_120BASE];
+    pl.CheckRenderFrameTime(frameDurationMS, testDuration120Base);
+    std::array<int32_t, RTF_OVERTIME_LEVELS> expectedArray120Base = {1, 1, 1};
+    EXPECT_EQ(pl.renderFrameOvertimeCounters_, expectedArray120Base);
+
+    // rtf over 120% baseline
+    std::fill(pl.renderFrameOvertimeCounters_.begin(), pl.renderFrameOvertimeCounters_.end(), 0);
+    uint64_t testDurationOver120Base = processDurationBase * RTF_OVERTIME_THRESHOLDS[RtfOvertimeLevel::OVER_120BASE];
+    testDurationOver120Base++;
+    pl.CheckRenderFrameTime(frameDurationMS, testDurationOver120Base);
+    std::array<int32_t, RTF_OVERTIME_LEVELS> expectedArrayOver120Base = {1, 1, 1};
+    EXPECT_EQ(pl.renderFrameOvertimeCounters_, expectedArrayOver120Base);
+}
+
+HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineCheckRenderFrameOverTimeCountTest_001, TestSize.Level0)
+{
+    // realtime mode
+    AudioSuitePipeline audioSuitePipeline(PIPELINE_REALTIME_MODE);
+    audioSuitePipeline.Init();
+    EXPECT_EQ(audioSuitePipeline.IsInit(), true);
+
+    audioSuitePipeline.renderFrameOvertimeCounters_ = {0, 0, 0};
+    audioSuitePipeline.CheckRenderFrameOverTimeCount();
+    audioSuitePipeline.renderFrameOvertimeCounters_ = {1, 0, 0};
+    audioSuitePipeline.CheckRenderFrameOverTimeCount();
+    audioSuitePipeline.renderFrameOvertimeCounters_ = {1, 1, 1};
+    audioSuitePipeline.CheckRenderFrameOverTimeCount();
+
+    // edit mode
+    AudioSuitePipeline audioSuitePipelineEdit(PIPELINE_EDIT_MODE);
+    audioSuitePipelineEdit.Init();
+    EXPECT_EQ(audioSuitePipelineEdit.IsInit(), true);
+
+    audioSuitePipelineEdit.renderFrameOvertimeCounters_ = {0, 0, 0};
+    audioSuitePipelineEdit.CheckRenderFrameOverTimeCount();
+    audioSuitePipelineEdit.renderFrameOvertimeCounters_ = {1, 0, 0};
+    audioSuitePipelineEdit. CheckRenderFrameOverTimeCount();
+    audioSuitePipelineEdit.renderFrameOvertimeCounters_ = {1, 1, 1};
+    audioSuitePipelineEdit.CheckRenderFrameOverTimeCount();
+}
+
 }  // namespace

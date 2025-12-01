@@ -59,6 +59,8 @@ void AudioSuiteCapabilitiesParser::ParserNodeType(
     curNode->GetProp("soName", nodeCapability.soName);
     curNode->GetProp("soPath", nodeCapability.soPath);
     curNode->GetProp("general", nodeCapability.general);
+    curNode->GetProp("realtimeFactor", nodeCapability.realtimeFactor);
+
     auto it = NODE_TYPE_MAP.find(name);
     CHECK_AND_RETURN_LOG(
         it != NODE_TYPE_MAP.end(), "parse node cabability error, unexpected type name: %{public}s.", name.c_str());
