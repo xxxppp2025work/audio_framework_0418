@@ -131,7 +131,7 @@ OH_AudioSuite_Result GetMultiRenderFrameOutput(char *&firData, char *&secData, s
                      firDataSize, writeSize, (finishedFlag ? "true" : "false"));
     } while (!finishedFlag);
     return result;
-}	
+}
 
 OH_AudioSuite_Result GetRenderFrameOutput(char *&firData, size_t frameSize, size_t &firDataSize, bool &finishedFlag)
 {
