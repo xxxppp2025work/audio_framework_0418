@@ -27,11 +27,10 @@ public:
     /**
      * @brief Registers the renderer event callback listener.
      *
-     * @param clientPid client PID
+     * @param callback
      * @return Returns {@link SUCCESS} if callback registration is successful; returns an error code
      * defined in {@link audio_errors.h} otherwise.
-     * @since 9
-     * @deprecated since 12
+     * @since 12
      */
     int32_t RegisterAudioRendererEventListener(
         const std::shared_ptr<AudioRendererStateChangeCallback> &callback);
@@ -39,11 +38,10 @@ public:
     /**
      * @brief Unregisters the renderer event callback listener.
      *
-     * @param clientPid client PID
+     * @param callback need to unregister.
      * @return Returns {@link SUCCESS} if callback registration is successful; returns an error code
      * defined in {@link audio_errors.h} otherwise.
-     * @since 9
-     * @deprecated since 12
+     * @since 12
      */
     int32_t UnregisterAudioRendererEventListener(
         const std::shared_ptr<AudioRendererStateChangeCallback> &callback);
