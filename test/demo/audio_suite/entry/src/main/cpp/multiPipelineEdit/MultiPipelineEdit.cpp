@@ -66,9 +66,9 @@ thread_local std::shared_ptr<PipelineManager> threadPipelineManager;
 int g_maxPipelineSize = 10;
 OH_AudioSuitePipeline **g_multiAudioSuitePipeline =
     (OH_AudioSuitePipeline **)malloc(g_maxPipelineSize * sizeof(OH_AudioSuitePipeline *));
-int g_initedPipelineNum = 0;
+std::atomic<int> g_initedPipelineNum {0};
 // engine全局唯一,不可重复创建
-bool g_engineInitedFlag = false;
+std::atomic<bool> g_engineInitedFlag {false};
 std::atomic<bool> g_startMultiProcess {true};
 OH_AudioSuiteEngine *g_multiAudioSuiteEngine;
 // 创造 output builder 构造器

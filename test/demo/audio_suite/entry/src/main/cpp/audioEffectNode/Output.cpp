@@ -47,6 +47,8 @@ OH_AudioSuite_Result RenDerFrame()
     result = AudioRenderFrame(totalAudioData, tapTotalAudioData, frameSize, finishedFlag);
     OH_LOG_Print(LOG_APP, LOG_WARN, GLOBAL_RESMGR, OUTPUT_TAG,
         "audioEditTest RenDerFrame result: %{public}d", static_cast<int>(result));
+    FreeBuffer(&totalAudioData);
+    FreeBuffer(&tapTotalAudioData);
     return result;
 }
 
@@ -83,7 +85,6 @@ OH_AudioSuite_Result AudioRenderFrame(
     }
     ohAudioDataArray->arraySize = ACCESSAUDIODATA_ARRAY_NUM;
     ohAudioDataArray->requestFrameSize = frameSize;
-
     int32_t writeSize = 0;
     int32_t resultTotalSize = 0;
     int32_t tapResultTotalSize = 0;
@@ -94,9 +95,6 @@ OH_AudioSuite_Result AudioRenderFrame(
                                                           ohAudioDataArray, &writeSize, &finishedFlag);
             LogRenderResult(result, ohAudioDataArray->requestFrameSize, writeSize, finishedFlag,
                 "OH_AudioSuiteEngine_MultiRenderFrame");
-            if (result != OH_AudioSuite_Result::AUDIOSUITE_SUCCESS) {
-                break;
-            }
             SaveBuffer(totalAudioData, resultTotalSize, ohAudioDataArray->audioDataArray[0], writeSize);
             SaveBuffer(tapTotalAudioData, tapResultTotalSize, ohAudioDataArray->audioDataArray[1], writeSize);
         } else if (frameSize > 0) {
@@ -104,19 +102,22 @@ OH_AudioSuite_Result AudioRenderFrame(
             result = OH_AudioSuiteEngine_RenderFrame(g_audioSuitePipeline, audioData,
                                                      frameSize, &writeSize, &finishedFlag);
             LogRenderResult(result, frameSize, writeSize, finishedFlag, "OH_AudioSuiteEngine_RenderFrame");
-            if (result != OH_AudioSuite_Result::AUDIOSUITE_SUCCESS) {
-                free(audioData);
-                break;
-            }
+
             SaveBuffer(totalAudioData, resultTotalSize, audioData, writeSize);
             free(audioData);
+        }
+        if (result != OH_AudioSuite_Result::AUDIOSUITE_SUCCESS) {
+            break;
         }
         if (finishedFlag) {
             g_globalFinishFlag = true;
             break;
         }
     } while (!finishedFlag);
-    delete ohAudioDataArray;
+    for (int i = 0; i < ACCESSAUDIODATA_ARRAY_NUM; i++) {
+        FreeBufferOfVoid(ohAudioDataArray->audioDataArray[i]);
+    }
+    free(ohAudioDataArray);
     AudioRenderContext context = {
         totalAudioData, tapTotalAudioData, frameSize, finishedFlag, resultTotalSize, tapResultTotalSize
     };
@@ -148,10 +149,14 @@ void UpdateGlobalBuffers(AudioRenderContext &context)
     }
     g_totalSize = context.resultTotalSize;
     g_totalBuff = (char *)malloc(g_totalSize);
+    if (g_totalBuff == nullptr) {
+        return;
+    }
     std::copy(context.totalAudioData, context.totalAudioData + g_totalSize, g_totalBuff);
 
     if (g_multiRenderFrameFlag) {
         g_totalSize = context.tapResultTotalSize;
+        FreeBuffer(g_tapTotalBuff);
         g_tapTotalBuff = (char *)malloc(g_totalSize);
         g_tapDataTotalSize = g_totalSize;
         std::copy(context.tapTotalAudioData, context.tapTotalAudioData + g_totalSize, g_tapTotalBuff);
