@@ -64,14 +64,14 @@ private:
     std::vector<char> scratchBuf_;
 
     void *libHandle_{nullptr};
-    EnvAlgoApi algoApi_{0};
+    EnvAlgoApi algoApi_;
     iMedia_SWS_DATA stData_;
     std::vector<uint32_t> dataIn_;
     std::vector<uint32_t> dataOut_;
     iMedia_Env_PARA para_;
     iMedia_SWS_MEM_SIZE stSize_;
     size_t frameLen_;
-    size_t inputSamples_;
+    AudioSuiteLibraryManager algoLibrary_;
 };
 
 }  // namespace AudioSuite
