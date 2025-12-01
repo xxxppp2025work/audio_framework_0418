@@ -320,6 +320,120 @@ ohos_shared_library("audio_client") {
   part_name = "audio_framework"
 }
 
+ohos_shared_library("audio_renderer_info_manager") {
+  branch_protector_ret = "pac_ret"
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    cfi_vcall_icall_only = true
+    debug = false
+    integer_overflow = true
+    ubsan = true
+    boundary_sanitize = true
+  }
+  install_enable = true
+  sources = [
+    "client/src/audio_renderer_info_manager.cpp",
+  ]
+ 
+  public_configs = [ 
+    "${audio_framework_root}/services/audio_service/idl:audio_service_sa_idl_config",
+  ]
+ 
+  deps = [
+    ":audio_common",
+    "../../frameworks/native/audioutils:audio_utils",
+    "${audio_framework_root}/services/audio_service/idl:audio_framework_interface",
+  ]
+ 
+  include_dirs = [
+    "server/include",
+    "client/include",
+    "common/include",
+    "../../interfaces/inner_api/native/audiomanager/include",
+  ]
+ 
+  external_deps = [
+    "c_utils:utils",
+    "hilog:libhilog",
+    "ipc:ipc_single",
+    "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
+  ]
+ 
+  version_script = "../../audio_framework.versionscript"
+  innerapi_tags = [ "platformsdk" ]
+ 
+  cflags = [
+    "-Wall",
+    "-Werror",
+    "-Os",
+  ]
+  cflags_cc = cflags
+ 
+  if (target_cpu == "arm") {
+    cflags += [ "-DBINDER_IPC_32BIT" ]
+  }
+ 
+  subsystem_name = "multimedia"
+  part_name = "audio_framework"
+}
+ 
+ohos_shared_library("audio_stream_manager") {
+  branch_protector_ret = "pac_ret"
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    cfi_vcall_icall_only = true
+    debug = false
+    integer_overflow = true
+    ubsan = true
+    boundary_sanitize = true
+  }
+  install_enable = true
+  sources = [
+    "client/src/audio_stream_manager_ext.cpp",
+  ]
+ 
+  public_configs = [ 
+    "${audio_framework_root}/services/audio_service/idl:audio_policy_sa_idl_config",
+  ]
+ 
+  deps = [
+    "../audio_policy:audio_policy_client",
+    "../../frameworks/native/audioutils:audio_utils",
+    "${audio_framework_root}/services/audio_service/idl:audio_framework_interface",
+  ]
+ 
+  include_dirs = [
+    "../../interfaces/inner_api/native/audiomanager/include",
+    "../../frameworks/native/audiopolicy/include",
+  ]
+ 
+  external_deps = [
+    "c_utils:utils",
+    "hilog:libhilog",
+    "ipc:ipc_single",
+  ]
+ 
+  version_script = "../../audio_framework.versionscript"
+  innerapi_tags = [ "platformsdk" ]
+ 
+  cflags = [
+    "-Wall",
+    "-Werror",
+    "-Os",
+  ]
+  cflags_cc = cflags
+ 
+  if (target_cpu == "arm") {
+    cflags += [ "-DBINDER_IPC_32BIT" ]
+  }
+ 
+  subsystem_name = "multimedia"
+  part_name = "audio_framework"
+}
+
 ohos_prebuilt_etc("audio_server_init") {
   source = "etc/audio_server.cfg"
   relative_install_dir = "init"
