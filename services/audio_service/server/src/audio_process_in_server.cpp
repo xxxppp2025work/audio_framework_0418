@@ -125,7 +125,6 @@ AudioProcessInServer::~AudioProcessInServer()
     }
 
     NotifyXperfOnPlayback(processConfig_.audioMode, XPERF_EVENT_RELEASE);
-    AudioStreamMonitor::GetInstance().DeleteCheckForMonitor(processConfig_.originalSessionId);
 }
 
 bool AudioProcessInServer::PrepareRingBuffer(uint64_t curRead,
