@@ -31,23 +31,16 @@ public:
     int32_t OnCapturerState(bool isActive) override;
     int32_t OnWakeupClose() override;
     int32_t OnDataTransferStateChange(int32_t callbackId,
-        const AudioRendererDataTransferStateChangeInfo &info) override;
-    int32_t OnMuteStateChange(int32_t callbackId, int32_t uid, uint32_t sessionId, bool isMuted) override;
+        const AudioRendererDataTransferStateChangeInfo &info) override {return 0; }
+    int32_t OnMuteStateChange(int32_t callbackId, int32_t uid, uint32_t sessionId, bool isMuted) override {return 0; }
 
     void SetParameterCallback(const std::weak_ptr<AudioParameterCallback>& callback);
     void SetWakeupSourceCallback(const std::weak_ptr<WakeUpSourceCallback>& callback);
-    int32_t AddDataTransferStateChangeCallback(const DataTransferMonitorParam &param,
-        std::shared_ptr<AudioRendererDataTransferStateChangeCallback> cb);
-    std::vector<int32_t> RemoveDataTransferStateChangeCallback(
-        std::shared_ptr<AudioRendererDataTransferStateChangeCallback> cb);
 private:
     using ParamPair = std::pair<DataTransferMonitorParam,
         std::shared_ptr<AudioRendererDataTransferStateChangeCallback>>;
     std::weak_ptr<AudioParameterCallback> callback_;
     std::weak_ptr<WakeUpSourceCallback> wakeUpCallback_;
-    int32_t callbackId_ = 0;
-    std::mutex stateChangeMutex_;
-    std::unordered_map<int32_t, ParamPair> stateChangeCallbackMap_;
 };
 } // namespace AudioStandard
 } // namespace OHOS
