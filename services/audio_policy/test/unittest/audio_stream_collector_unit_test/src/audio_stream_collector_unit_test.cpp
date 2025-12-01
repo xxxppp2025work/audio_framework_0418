@@ -1380,6 +1380,26 @@ HWTEST_F(AudioStreamCollectorUnitTest, AudioStreamCollector_046, TestSize.Level1
 }
 
 /**
+* @tc.name  : Test AudioStreamCollector.
+* @tc.number: AudioStreamCollector_047
+* @tc.desc  : Test GetLastestRunningRingStreamUsage.
+*/
+HWTEST_F(AudioStreamCollectorUnitTest, AudioStreamCollector_047, TestSize.Level1)
+{
+    AudioStreamCollector collector;
+    StreamUsage callStreamUsage = collector.GetLastestRunningRingStreamUsage();
+    EXPECT_EQ(STREAM_USAGE_UNKNOWN, callStreamUsage);
+
+    shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
+    rendererChangeInfo->rendererInfo.streamUsage = STREAM_USAGE_ALARM;
+    rendererChangeInfo->rendererState = RENDERER_RUNNING;
+    collector.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
+
+    callStreamUsage = collector.GetLastestRunningRingStreamUsage();
+    EXPECT_EQ(STREAM_USAGE_ALARM, callStreamUsage);
+}
+
+/**
 * @tc.name  : IsMediaPlaying_Test01
 * @tc.number: AudioStreamCollectorUnitTest_IsMediaPlaying_Test01
 * @tc.desc  : Test IsMediaPlaying function when there is at least one media renderer running.
