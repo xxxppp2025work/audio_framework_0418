@@ -62,7 +62,8 @@ export enum BackColor {
     INPUT_COLOR = '#9869E0',
     OUTPUT_COLOR = '#9869E0',
     ENV_COLOR = '#9869E0',
-    SOUND_SPEED_TONE = '#9869E0'
+    SOUND_SPEED_TONE = '#9869E0',
+    SPACE_RENDER_COLOR = '#9869E0'
 }
 
 export enum NodeType {
@@ -77,6 +78,7 @@ export enum NodeType {
     'OUTPUT' = '输出',
     'MIXER' = '混音',
     'VB' = '美化',
+    'SPACE_RENDER' = '空间渲染',
     'SOUND_SPEED_TONE' = '音速音调'
 }
 
@@ -92,7 +94,8 @@ export const ColorMap = new Map<NodeType, BackColor>([
     [NodeType.OUTPUT, BackColor.OUTPUT_COLOR],
     [NodeType.ENV, BackColor.ENV_COLOR],
     [NodeType.SEPARATION, BackColor.SEPARATION_COLOR],
-    [NodeType.SOUND_SPEED_TONE, BackColor.SOUND_SPEED_TONE]
+    [NodeType.SOUND_SPEED_TONE, BackColor.SOUND_SPEED_TONE],
+    [NodeType.SPACE_RENDER, BackColor.SPACE_RENDER_COLOR]
 ])
 
 export enum SoundFiledType {
@@ -236,8 +239,49 @@ export const NumberToNodeTypeMap = new Map<number, NodeType>([
   [204, NodeType.SEPARATION],
   [205, NodeType.VB],
   [206, NodeType.ENV],
+  [208, NodeType.SPACE_RENDER],
   [211, NodeType.SOUND_SPEED_TONE]
 ]);
+
+export interface SpaceRender {
+  mode: SpaceRenderMode;
+  fixedPosition?: SpacePosition;
+  dynamicPosition?: SpacePosition;
+  singleWeekCycleTime?: number;
+  clockWise?: ClockWise;
+  expansionRadius?: number;
+  expansionAngle?: number;
+}
+
+export interface SpacePosition {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export enum SpaceRenderMode {
+  CLOSE = -1,
+  FIXED_POSITION = 0,
+  DYNAMIC_RENDER = 1,
+  EXPAND = 2
+}
+
+export const SpaceRenderModeMap = new Map<SpaceRenderMode, string>([
+  [SpaceRenderMode.CLOSE, '无模式'],
+  [SpaceRenderMode.FIXED_POSITION, '固定摆位'],
+  [SpaceRenderMode.DYNAMIC_RENDER, '动态渲染'],
+  [SpaceRenderMode.EXPAND, '扩展']
+])
+
+export enum ClockWise {
+  CLOCK_WISE = 0,
+  Counter_Clock_Wise = 1
+}
+
+export const ClockWiseMap = new Map<ClockWise, string>([
+  [ClockWise.CLOCK_WISE, '顺时针'],
+  [ClockWise.Counter_Clock_Wise, '逆时针']
+])
 
 export const OFFLINEPIPELINE = 1;
  
