@@ -42,6 +42,14 @@ extern std::map<std::string, UserData *> g_userDataMap;
 // 创造 output builder 构造器
 extern OH_AudioNodeBuilder *builderOut;
 
+struct AudioParams {
+    std::string inputId;
+    std::string outputId;
+    std::string mixerId;
+    unsigned int fd;
+    unsigned int fileLength;
+};
+
 struct UpdateInputNodeParams {
     std::string inputId;
     unsigned int channels;

@@ -49,7 +49,7 @@ napi_value addAudioSeparation(napi_env env, napi_callback_info info)
     }
     if (selectedNodeId.empty()) {
         int insertRes = AddEffectNodeToNodeManager(inputIdStr, uuidStr);
-        if (insertRes == NODE_MANAGER_OPERATION_ERROR) {
+        if (insertRes == static_cast<int>(AudioSuiteResult::NODE_MANAGER_OPERATION_ERROR)) {
             OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, AISS_TAG, "AddEffectNodeToNodeManager ERROR!");
             return ret;
         }

@@ -22,13 +22,14 @@
 #include "ohaudio/native_audio_suite_engine.h"
 #include "NodeManager.h"
 #include "PipelineManager.h"
- 
 #include "audioSuiteError/AudioSuiteError.h"
 #include <multimedia/player_framework/native_avdemuxer.h>
 #include <multimedia/player_framework/native_avsource.h>
 #include <multimedia/player_framework/native_avcodec_base.h>
 #include <multimedia/player_framework/native_avformat.h>
 #include <multimedia/player_framework/native_avbuffer.h>
+#include <future>
+#include <ohaudio/native_audiostreambuilder.h>
 
 
 const int GLOBAL_RESMGR = 0xFF00;
@@ -185,11 +186,11 @@ void MultiRenderFrameAsync(RenderFrameAsyncParam *param)
         param->audioSuitePipeline, param->ohAudioDataArray, &param->responseSize, &param->finishedFlag);
     OH_AudioSuite_Result futureResult = futureTask.get();
     if (futureResult == AUDIOSUITE_SUCCESS) {
-        std::copy(param->ohAudioDataArray->audioDataArray[BITS_PER_SAMPLE_0],
-                  param->ohAudioDataArray->audioDataArray[BITS_PER_SAMPLE_0] + param->responseSize,
+        std::copy(static_cast<char *>(param->ohAudioDataArray->audioDataArray[BITS_PER_SAMPLE_0]),
+                  static_cast<char *>(param->ohAudioDataArray->audioDataArray[BITS_PER_SAMPLE_0]) + param->responseSize,
                   static_cast<char *>(param->firAudioData) + *param->firstBufferSize);
-        std::copy(param->ohAudioDataArray->audioDataArray[BITS_PER_SAMPLE_1],
-                  param->ohAudioDataArray->audioDataArray[BITS_PER_SAMPLE_1] + param->responseSize,
+        std::copy(static_cast<char *>(param->ohAudioDataArray->audioDataArray[BITS_PER_SAMPLE_1]),
+                  static_cast<char *>(param->ohAudioDataArray->audioDataArray[BITS_PER_SAMPLE_1]) + param->responseSize,
                   static_cast<char *>(param->secAudioData) + *param->secondBufferSize);
         *param->secondBufferSize += param->responseSize;
         *param->firstBufferSize += param->responseSize;
@@ -202,13 +203,14 @@ void MultiRenderFrameAsync(RenderFrameAsyncParam *param)
         } else {
             FreeBuffer(param->firstAudioBuffer);
             *param->firstAudioBuffer = (char *)malloc(*param->firstBufferSize);
-            std::copy(param->firAudioData, param->firAudioData + *param->firstBufferSize, param->firstAudioBuffer);
+            std::copy(param->firAudioData, param->firAudioData + *param->firstBufferSize, *param->firstAudioBuffer);
             OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "audioEditTest renDerFrame memcpy "
                          "firBuff: %{public}p, firstBufferSize:%{public}zu",
                          *param->firstAudioBuffer, *param->firstBufferSize);
             FreeBuffer(param->secondAudioBuffer);
-            param->secondAudioBuffer = (char *)malloc(*param->secondBufferSize);
-            std::copy(param->secAudioData, param->secAudioData + *param->secondBufferSize, param->secondAudioBuffer);
+            *param->secondAudioBuffer = (char *)malloc(*param->secondBufferSize);
+            :copy(static_cast<char *>(param->secAudioData),
+                      static_cast<char *>(param->secAudioData) + *param->secondBufferSize, *param->secondAudioBuffer);
             OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "audioEditTest renDerFrame "
                          "memcpy secBuff: %{public}p, g_totalSize:%{public}zu",
                          param->secondAudioBuffer, *param->secondBufferSize);
@@ -225,7 +227,7 @@ void RenderFrameAsync(RenderFrameAsyncParam *param)
         &param->finishedFlag);
     OH_AudioSuite_Result futureResult = futureTask.get();
     if (futureResult == AUDIOSUITE_SUCCESS) {
-        std::copy(param->audioData, param->responseSize,
+        std::copy(static_cast<char *>(param->audioData), static_cast<char *>(param->audioData) + param->responseSize,
                   static_cast<char *>(param->firAudioData) + *param->firstBufferSize);
         *param->firstBufferSize += param->responseSize;
         OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
@@ -237,7 +239,8 @@ void RenderFrameAsync(RenderFrameAsyncParam *param)
         } else {
             FreeBuffer(param->firstAudioBuffer);
             *param->firstAudioBuffer = (char *)malloc(*param->firstBufferSize);
-            std::copy(param->firAudioData, *param->firstBufferSize, *param->firstAudioBuffer);
+            std::copy(static_cast<char *>(param->audioData),
+                      static_cast<char *>(param->audioData) + *param->firstBufferSize, *param->firstAudioBuffer);
             OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "audioEditTest renDerFrame memcpy "
                 "firBuff: %{public}p, firstBufferSize:%{public}zu", *param->firstAudioBuffer, *param->firstBufferSize);
             delete param;
@@ -272,12 +275,13 @@ OH_AudioSuite_Result GetMultiRenderFrameOutputAsync(char *&firData, char *&secDa
     param->responseSize = 0;
     param->finishedFlag = finishedFlag;
     param->firstAudioBuffer = &threadPipelineManager->firstAudioBuffer;
-    param->secondAudioBuffer = threadPipelineManager->secondAudioBuffer;
+    param->secondAudioBuffer = &threadPipelineManager->secondAudioBuffer;
     MultiRenderFrameAsync(param);
     for (int i = 0; i < ARRAY_SIZE_2; i++) {
         FreeBufferOfVoid(ohAudioDataArray->audioDataArray[i]);
     }
-    FreeBufferOfVoid(&param);
+    delete param;
+    param = nullptr;
     return result;
 }
 
@@ -351,7 +355,7 @@ OH_AudioSuite_Result MultiPipelineRenderFrame(napi_env env)
         result = GetRenderFrameOutput(firAudioData, frameSize, firstBufferSize, finishedFlag);
     }
     if (result == OH_AudioSuite_Result::AUDIOSUITE_SUCCESS) {
-        FreeBuffer(firstAudioBuffer);
+        FreeBuffer(&firstAudioBuffer);
         firstAudioBuffer = (char *)malloc(firstBufferSize);
         std::copy(static_cast<const char*>(firAudioData),
             static_cast<const char*>(firAudioData) + firstBufferSize,
@@ -359,7 +363,7 @@ OH_AudioSuite_Result MultiPipelineRenderFrame(napi_env env)
         OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "audioEditTest renDerFrame std::copy "
                      "firBuff: %{public}p, firstBufferSize:%{public}zu", firstAudioBuffer, firstBufferSize);
         if (multiRenderFrameFlag) {
-            FreeBuffer(secondAudioBuffer);
+            FreeBuffer(&secondAudioBuffer);
             secondAudioBuffer = (char *)malloc(secondBufferSize);
             std::copy(static_cast<const char*>(secAudioData),
                 static_cast<const char*>(secAudioData) + secondBufferSize,
