@@ -1934,7 +1934,6 @@ void DataTransferStateChangeCallbackInnerImplOnDataTransferStateChangeFuzzTest()
     
     auto callbackId = provider.ConsumeIntegral<int32_t>();
     auto info = ConsumeAudioRendererDataTransferStateChangeInfo(provider);
-
     dataTransferStateChangeCallbackInnerImpl.OnDataTransferStateChange(callbackId, info);
 }
 
