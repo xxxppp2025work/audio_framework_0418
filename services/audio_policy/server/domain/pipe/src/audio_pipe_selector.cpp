@@ -46,11 +46,12 @@ static bool IsRemoteOffloadNeedRecreate(std::shared_ptr<AudioPipeInfo> newPipe, 
 {
     CHECK_AND_RETURN_RET(newPipe != nullptr && oldPipe != nullptr, false);
     CHECK_AND_RETURN_RET(newPipe->moduleInfo_.className == "remote_offload" &&
-        oldPipe->moduleInfo_.className == "remote_offload", false);
+                             oldPipe->moduleInfo_.className == "remote_offload",
+                         false);
     return (newPipe->moduleInfo_.format != oldPipe->moduleInfo_.format) ||
-        (newPipe->moduleInfo_.rate != oldPipe->moduleInfo_.rate) ||
-        (newPipe->moduleInfo_.channels != oldPipe->moduleInfo_.channels) ||
-        (newPipe->moduleInfo_.bufferSize != oldPipe->moduleInfo_.bufferSize);
+           (newPipe->moduleInfo_.rate != oldPipe->moduleInfo_.rate) ||
+           (newPipe->moduleInfo_.channels != oldPipe->moduleInfo_.channels) ||
+           (newPipe->moduleInfo_.bufferSize != oldPipe->moduleInfo_.bufferSize);
 }
 
 AudioPipeSelector::AudioPipeSelector() : configManager_(AudioPolicyConfigManager::GetInstance())
