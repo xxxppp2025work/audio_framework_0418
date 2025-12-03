@@ -22,7 +22,7 @@
 #include <multimedia/player_framework/native_avformat.h>
 #include <multimedia/player_framework/native_avbuffer.h>
 
-// 对外napi接口
+// External NAPI interface
 napi_value AudioEditNodeInitMultiPipeline(napi_env env, napi_callback_info info);
 napi_value MultiAudioInAndOutInit(napi_env env, napi_callback_info info);
 napi_value MultiPipelineEnvPrepare(napi_env env, napi_callback_info info);
@@ -39,7 +39,7 @@ napi_value MultiGetSecondOutputAudio(napi_env env, napi_callback_info info);
 napi_value MultiDeleteSong(napi_env env, napi_callback_info info);
 napi_value DestroyMultiPipeline(napi_env env, napi_callback_info info);
 
-// 实现多管线功能函数
+// Implementing multi-pipeline functional functions
 void MultiStoreTotalBuffToMap(const char *totalBuff, size_t size, const std::string &key);
 OH_AudioSuite_Result MultiPipelineRenderFrame();
 int32_t MultiWriteDataCallBack(OH_AudioNode *audioNode, void *userData, void *audioData, int32_t audioDataSize,

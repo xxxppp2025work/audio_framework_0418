@@ -49,19 +49,19 @@ const int ERROR_CODE_3 = 3;
 const double HUNDRED_NUM = 100;
 const char *MULTI_PIPELINE_TAG = "[AudioEditTestApp_multiPipelineEdit_cpp]";
 
-// 多线程共享锁
+// Multi-thread shared lock
 std::mutex g_threadLock;
-// 线程私有pipelineManager
+// Thread private pipelineManager
 thread_local std::shared_ptr<PipelineManager> threadPipelineManager;
-// pipeline最大并行数设置为10
+// Set the maximum number of parallel pipelines to 10
 int g_maxPipelineSize = 10;
 OH_AudioSuitePipeline **g_multiAudioSuitePipeline =
     (OH_AudioSuitePipeline **)malloc(g_maxPipelineSize * sizeof(OH_AudioSuitePipeline *));
 int g_initedPipelineNum = 0;
-// engine全局唯一,不可重复创建
+// The engine is globally unique and cannot be created repeatedly
 bool g_engineInitedFlag = false;
 OH_AudioSuiteEngine *g_multiAudioSuiteEngine;
-// 创造 output builder 构造器
+// Create output builder constructor
 OH_AudioNodeBuilder *g_multiBuilderOut;
 std::unordered_map<std::string, std::shared_ptr<PipelineManager>> pipelineIdToPipelineManagerMap;
 
@@ -110,7 +110,7 @@ OH_AudioSuite_Result GetMultiRenderFrameOutput(char *&firData, char *&secData, s
             continue;
         }
 
-        // 每次保存一次获取的buffer值 ...
+        // Save the obtained buffer value each time ...
         std::copy(static_cast<const char*>(ohAudioDataArray->audioDataArray[0]),
             static_cast<const char*>(ohAudioDataArray->audioDataArray[0]) + writeSize,
             static_cast<char*>(firData) + firDataSize);
@@ -141,7 +141,7 @@ OH_AudioSuite_Result GetRenderFrameOutput(char *&firData, size_t frameSize, size
         return AUDIOSUITE_ERROR_INVALID_PARAM;
     }
     char *audioData = (char *)malloc(frameSize);
-    // 获取管线状态
+    // Obtains pipeline status
     OH_AudioSuite_PipelineState pipeLineState;
     result = OH_AudioSuiteEngine_GetPipelineState(threadPipeline, &pipeLineState);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
@@ -161,7 +161,7 @@ OH_AudioSuite_Result GetRenderFrameOutput(char *&firData, size_t frameSize, size
                          static_cast<int>(result));
             continue;
         }
-        // 每次保存一次获取的buffer值 ...
+        // Save the obtained buffer value each time ...
         std::copy(static_cast<const char*>(audioData),
             static_cast<const char*>(audioData) + writeSize,
             static_cast<char*>(firData) + firDataSize);
@@ -284,19 +284,19 @@ napi_value AudioEditNodeInitMultiPipeline(napi_env env, napi_callback_info info)
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
                  "audioEditTest AudioEditNodeInitMultiPipeline pipelineId:%{public}s", pipelineId.c_str());
 
-    // 创建引擎
+    // Create Engine
     if (!g_engineInitedFlag) {
         g_engineInitedFlag = true;
         result = OH_AudioSuiteEngine_Create(&g_multiAudioSuiteEngine);
     }
     OH_AudioSuite_PipelineWorkMode workMode;
 
-    // 创建管线
+    // Create Pipeline
     result = OH_AudioSuiteEngine_CreatePipeline(g_multiAudioSuiteEngine,
         &g_multiAudioSuitePipeline[g_initedPipelineNum], workMode);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
                  "audioEditTest OH_AudioEditEngine_CreatePipeline result: %{public}d", static_cast<int>(result));
-    // 实例化PipelineManager
+    // instantiation PipelineManager
     std::shared_ptr<NodeManager> nodeManager =
         std::make_shared<NodeManager>(g_multiAudioSuitePipeline[g_initedPipelineNum]);
     std::shared_ptr<PipelineManager> pipelineManager =
@@ -352,7 +352,7 @@ napi_value MultiSetFormat(napi_env env, napi_callback_info info)
     size_t argc = 3;
     napi_value *argv = new napi_value[argc];
     napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
-    // 获取通道数
+    // get Number of Channels
     unsigned int channels;
     unsigned int sampleRate;
     unsigned int bitsPerSample;
@@ -381,14 +381,14 @@ napi_value MultiSetFormat(napi_env env, napi_callback_info info)
                  channels, sampleRate, bitsPerSample);
     OH_AudioFormat &threadAudioFormatOutput = threadPipelineManager->audioFormatOutput;
     const std::shared_ptr<NodeManager> &threadNodeManager = threadPipelineManager->nodeManager;
-    // 设置采样率
+    // Set Sampling Rate
     threadAudioFormatOutput.samplingRate = SetSamplingRate(sampleRate);
-    // 设置声道
+    // Set audio channels
     threadAudioFormatOutput.channelCount = channels;
     threadAudioFormatOutput.channelLayout = SetChannelLayout(channels);
-    // 设置位深
+    // Set bit depth
     threadAudioFormatOutput.sampleFormat = SetSampleFormat(bitsPerSample);
-    // 设置编码格式
+    // Set the encoding format
     threadAudioFormatOutput.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
                  "audioEditTest SetFormat threadAudioFormatOutput is %{public}p", &threadAudioFormatOutput);
@@ -405,14 +405,14 @@ int32_t MultiWriteDataCallBack(OH_AudioNode *audioNode, void *userData, void *au
                                bool *finished)
 {
     std::lock_guard<std::mutex> lock(g_threadLock);
-    // 检查audioNode参数， 底层接口问题
+    // Check the audioNode parameter; it is an underlying interface issue
     if (audioNode == nullptr || audioData == nullptr || finished == nullptr) {
         OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "WriteDataCallBack audioNode is nullptr");
         *finished = true;
         return 0;
     }
     
-    // 处理音频数据   此处如果是nullptr，是demo获取音频数据的问题，非底层接口问题
+    // Processing audio is nullptr here, it is an issue with the demo's method of obtaining audio data, not a problem with the underlying interface
     MultiUserData *curMultiUserData = static_cast<MultiUserData *>(userData);
     std::string inputId = curMultiUserData->inputId;
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,"WriteDataCallBack inputId: %{public}s,"
@@ -437,11 +437,11 @@ int32_t MultiWriteDataCallBack(OH_AudioNode *audioNode, void *userData, void *au
     int32_t remainingDataSize = totalSize - totalWriteAudioDataSize;
     int32_t actualDataSize = std::min(audioDataSize, remainingDataSize);
     inputDataProgress += (static_cast<double>(actualDataSize) / static_cast<double>(totalSize) * HUNDRED_NUM);
-    // 将数据从inputBuffer复制到audioData
+    // Copy data from inputBuffer to audioData
     std::copy(reinterpret_cast<const char*>(it->second.data() + totalWriteAudioDataSize),
         reinterpret_cast<const char*>(it->second.data() + totalWriteAudioDataSize) + actualDataSize,
         static_cast<char*>(audioData));
-    // 跟新已写入的数据量
+    // Amount of data written and updated
     totalWriteAudioDataSize += actualDataSize;
     int32_t padSize = audioDataSize - remainingDataSize;
     if (padSize > 0) {
@@ -474,7 +474,7 @@ OH_AudioSuite_Result MultiSetParamsAndWriteData(OH_AudioNodeBuilder *builder, st
     }
     std::shared_ptr<MultiUserData> userData =
         std::make_shared<MultiUserData>(threadPipelineManager->pipelineId, inputId);
-    // 后面可以考虑去掉totalInputDataSize，用入参形式传入
+    // Later, we can consider removing totalInputDataSize and pass it as an input parameter
     userData->inputId = inputId;
     userData->pipelineId = threadPipelineManager->pipelineId;
     userData->bufferSize = threadPipelineManager->totalInputDataSize;
@@ -488,7 +488,7 @@ OH_AudioSuite_Result MultiSetParamsAndWriteData(OH_AudioNodeBuilder *builder, st
         LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
         "audioEditTest OH_AudioNodeBuilder_SetFormat MultiUserData inputId is %{public}s, pipelineId is %{public}s",
         userData->inputId.c_str(), userData->pipelineId.c_str());
-    // 设置OH_AudioSuiteNodeBuilder_SetRequestDataCallback回调, 创建节点之前
+    // Set the OH_AudioSuiteNodeBuilder_SetRequestDataCallback callback before creating the node.
     result = OH_AudioSuiteNodeBuilder_SetRequestDataCallback(builder, MultiWriteDataCallBack, (void *)userData.get());
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
                  "audioEditTest OH_AudioSuiteNodeBuilder_SetRequestDataCallback result is %{public}d",
@@ -497,7 +497,7 @@ OH_AudioSuite_Result MultiSetParamsAndWriteData(OH_AudioNodeBuilder *builder, st
     if (result != OH_AudioSuite_Result::AUDIOSUITE_SUCCESS) {
         return result;
     }
-    // 将MultiUserData实例存入映射表中
+    // Store the MultiUserData instance into the mapping table
     threadPipelineManager->userDataMap[inputId] = userData;
     return result;
 }
@@ -506,14 +506,14 @@ void MultiCreateInputNode(napi_env env, const std::string &inputId, napi_value &
                           OH_AudioSuite_Result &result)
 {
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "audioEditTest createInputNode start");
-    // 添加音频，将音频的buffer出存储到map中，， 上一行中的memcpy可以考虑删除了
+    // Add audio, store the audio buffer in the map. The memcpy in the previous line can be considered for removal
     char *threadinputBuffer = threadPipelineManager->inputBuffer;
     size_t threadtotalInputDataSize = threadPipelineManager->totalInputDataSize;
     MultiStoreTotalBuffToMap(threadinputBuffer, threadtotalInputDataSize, inputId);
     auto it = threadPipelineManager->writeDataBufferMap.find(inputId);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
                  "audioEditTest AudioInAndOutInit writeDataBufferMap_[inputId] length: %{public}zu", it->second.size());
-    // 创造 builder 构造器
+    // Creating a builder constructor
     OH_AudioNodeBuilder *builderIn;
     result = OH_AudioSuiteNodeBuilder_Create(&builderIn);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
@@ -522,7 +522,7 @@ void MultiCreateInputNode(napi_env env, const std::string &inputId, napi_value &
         napi_create_int64(env, static_cast<int>(result), &napiValue);
         return;
     }
-    // 透传节点类型
+    // Transparent transmission node type
     result = OH_AudioSuiteNodeBuilder_SetNodeType(builderIn, OH_AudioNode_Type::INPUT_NODE_TYPE_DEFAULT);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
                  "NodeManagerTest createNode OH_AudioSuiteNodeBuilder_SetNodeType result: %{public}d",
@@ -532,7 +532,7 @@ void MultiCreateInputNode(napi_env env, const std::string &inputId, napi_value &
         return;
     }
 
-    // 封装方法，设置 音频文件的 参数 以及 写入音频文件到缓冲区
+    // Packaging method, setting parameters for audio files, and writing audio files to a buffer
     result = MultiSetParamsAndWriteData(builderIn, inputId, OH_AudioNode_Type::INPUT_NODE_TYPE_DEFAULT);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
                  "audioEditTest SetParamsAndWriteData result: %{public}d", static_cast<int>(result));
@@ -541,7 +541,7 @@ void MultiCreateInputNode(napi_env env, const std::string &inputId, napi_value &
         return;
     }
 
-    // 创建input节点
+    // Creating an input node
     std::shared_ptr<NodeManager> &threadNodeManager = threadPipelineManager->nodeManager;
     OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
                  "audioEditTest CreateInputNode threadNodeManager: %{public}p , inputId:%{public}s",
@@ -555,14 +555,14 @@ void MultiUpdateInputNode(OH_AudioSuite_Result &result, const UpdateInputNodePar
     OH_AudioFormat &audioFormatInput = threadPipelineManager->audioFormatInput;
     OH_AudioFormat &audioFormatOutput = threadPipelineManager->audioFormatOutput;
     std::map<std::string, std::vector<uint8_t>> writeDataBufferMap = threadPipelineManager->writeDataBufferMap;
-    // 设置采样率
+    // Set Sampling Rate
     audioFormatInput.samplingRate = SetSamplingRate(params.sampleRate);
-    // 设置声道
+    // Set audio channels
     audioFormatInput.channelCount = params.channels;
     audioFormatInput.channelLayout = SetChannelLayout(params.channels);
-    // 设置位深
+    // Set bit depth
     audioFormatInput.sampleFormat = SetSampleFormat(params.bitsPerSample);
-    // 设置编码格式
+    // Set the encoding format
     audioFormatInput.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
     
     audioFormatOutput.samplingRate = audioFormatInput.samplingRate;
@@ -575,9 +575,9 @@ void MultiUpdateInputNode(OH_AudioSuite_Result &result, const UpdateInputNodePar
     result = OH_AudioSuiteEngine_SetAudioFormat(inPutNodes[0].physicalNode, &audioFormatInput);
     const std::vector<Node> outPutNodes = g_nodeManager->getNodesByType(OH_AudioNode_Type::OUTPUT_NODE_TYPE_DEFAULT);
     result = OH_AudioSuiteEngine_SetAudioFormat(outPutNodes[0].physicalNode, &audioFormatOutput);
-    // 添加音频，将音频的buffer出存储到map中，， 上一行中的memcpy可以考虑删除了
+    // Add audio, store the audio buffer in the map. The memcpy in the previous line can be considered for removal.
     if (g_writeDataBufferMap.find(params.inputId) != g_writeDataBufferMap.end()) {
-        // 键存在，执行删除操作
+        // Key exists, proceed with deletion.
         g_writeDataBufferMap.erase(params.inputId);
     }
     MultiStoreTotalBuffToMap(threadPipelineManager->inputBuffer, threadPipelineManager->totalInputDataSize,
@@ -594,12 +594,12 @@ void MultiReadTrackSamples(OH_AVDemuxer *demuxer, uint32_t trackIndex, int buffe
     size_t &threadtotalInputDataSize = threadPipelineManager->totalInputDataSize;
     threadtotalInputDataSize = 0;
     threadinputBuffer = nullptr;
-    // 添加解封装轨道
+    // Add Decapsulation Track
     if (OH_AVDemuxer_SelectTrackByID(demuxer, trackIndex) != AV_ERR_OK) {
         OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "select audio track failed: %{pbulic}d",
                      trackIndex);
     }
-    // 创建缓冲区
+    // Create Buffer
     if (bufferSize <= 0 || bufferSize > MAX_BUFFER_SIZE) {
         OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
             "audioEditTest GetRenderFrameOutput bufferSize is invalid, cannot allocate memory");
@@ -617,7 +617,7 @@ void MultiReadTrackSamples(OH_AVDemuxer *demuxer, uint32_t trackIndex, int buffe
         ret = OH_AVDemuxer_ReadSampleBuffer(demuxer, trackIndex, buffer);
         if (ret == AV_ERR_OK) {
             OH_AVBuffer_GetBufferAttr(buffer, &info);
-            // 将当前样本的数据复制到 totalBuff 中
+            // Copy the data of the current sample into totalBuff
             if (threadtotalInputDataSize > bufferSize) {
                 return;
             }
@@ -637,7 +637,7 @@ void MultiReadTrackSamples(OH_AVDemuxer *demuxer, uint32_t trackIndex, int buffe
     std::copy(static_cast<const char*>(totalBuffer),
         static_cast<const char*>(totalBuffer) + threadtotalInputDataSize,
         static_cast<char*>(threadinputBuffer));
-    // 销毁缓冲区
+    // Destroy buffer
     OH_AVBuffer_Destroy(buffer);
     FreeBuffer(&totalBuffer);
 }
@@ -658,14 +658,14 @@ bool MultiGetAudioProperties(OH_AVFormat *trackFormat, int32_t &sampleRate, int3
     }
     OH_AudioFormat &threadAudioFormatInput = threadPipelineManager->audioFormatInput;
     OH_AudioFormat &threadAudioFormatOutput = threadPipelineManager->audioFormatOutput;
-    // 设置采样率
+    // Set Sampling Rate
     threadAudioFormatInput.samplingRate = SetSamplingRate(sampleRate);
-    // 设置声道
+    // Set audio channels
     threadAudioFormatInput.channelCount = channels;
     threadAudioFormatInput.channelLayout = SetChannelLayout(channels);
-    // 设置位深
+    // Set bit depth
     threadAudioFormatInput.sampleFormat = SetSampleFormat(bitsPerSample);
-    // 设置编码格式
+    // Set the encoding format
     threadAudioFormatInput.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
 
     threadAudioFormatOutput.samplingRate = threadAudioFormatInput.samplingRate;
@@ -825,7 +825,8 @@ int MultiAddEffectNodeToNodeManager(std::string &inputNodeId, std::string &effec
         "audioEditTest AddEffectNodeToNodeManager start and inputNodeId is : %{public}s, effectNodeId is %{public}s,"
         "threadNodeManager: %{public}p",
         inputNodeId.c_str(), effectNodeId.c_str(), threadNodeManager.get());
-    // 添加效果节点，检查是否有混音节点，没有混音节点就将效果节点添加到output节点之前；有混音节点，获取到对应input节点id，按序插入到混音节点之前
+    // Add effect nodes, check if there is a mixer node. 
+    // If there is no mixer node, add the effect nodes before the output node; if there is a mixer node, obtain the corresponding input node ID and insert the effect nodes sequentially before the mixer node.
     const std::vector<Node> mixerNodes =
         threadNodeManager->getNodesByType(OH_AudioNode_Type::EFFECT_NODE_TYPE_AUDIO_MIXER);
     OH_AudioSuite_Result result;
@@ -984,13 +985,13 @@ napi_value MultiSetEqualizerMode(napi_env env, napi_callback_info info)
         OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
                      "audioEditTest SetEqualizerMode equalizer is exist");
     } else {
-        // 创建均衡器节点
+        // Creating a Balancer Node
         OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
                      "audioEditTest SetEqualizerMode crate EQUALIZER node");
         eqNode.id = equalizerId;
         eqNode.type = OH_AudioNode_Type::EFFECT_NODE_TYPE_EQUALIZER;
         threadNodeManager->createNode(equalizerId, OH_AudioNode_Type::EFFECT_NODE_TYPE_EQUALIZER);
-        // 获取效果节点
+        // Obtaining the Effect Node
         eqNode = threadNodeManager->GetNodeById(equalizerId);
         int resultInt = MultiAddEffectNodeToNodeManager(inputId, equalizerId);
         OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
@@ -1014,13 +1015,13 @@ Node MultiGetOrCreateEqualizerNodeByGains(std::string& equalizerId, std::string&
     std::shared_ptr<NodeManager> &threadNodeManager = threadPipelineManager->nodeManager;
     Node eqNode = threadNodeManager->GetNodeById(equalizerId);
     if (!eqNode.physicalNode) {
-        // 创建均衡器节点
+        // Creating a Balancer Node
         OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
                      "audioEditTest SetEqualizerFrequencyBandGains crate equalizer node");
         eqNode.id = equalizerId;
         eqNode.type = OH_AudioNode_Type::EFFECT_NODE_TYPE_EQUALIZER;
         threadNodeManager->createNode(equalizerId, OH_AudioNode_Type::EFFECT_NODE_TYPE_EQUALIZER);
-        // 获取效果节点
+        // Obtaining the Effect Node
         eqNode = threadNodeManager->GetNodeById(equalizerId);
         if (selectedNodeId.empty()) {
             int resultInt = MultiAddEffectNodeToNodeManager(inputId, equalizerId);
@@ -1028,14 +1029,14 @@ Node MultiGetOrCreateEqualizerNodeByGains(std::string& equalizerId, std::string&
                          "audioEditTest AddEffectNodeToNodeManager AddEffectNodeToNodeManager result: %{public}d",
                          resultInt);
             if (resultInt != 0) {
-                eqNode.physicalNode = nullptr; // 标记为失败
+                eqNode.physicalNode = nullptr; // Marked as failed
             }
         } else {
             int resultInt = threadNodeManager->insertNode(equalizerId, selectedNodeId, Direction::LATER);
             OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
                          "audioEditTest AddEffectNodeToNodeManager insertNode result: %{public}d", resultInt);
             if (resultInt != 0) {
-                eqNode.physicalNode = nullptr; // 标记为失败
+                eqNode.physicalNode = nullptr; // Marked as failed
             }
         }
     }
@@ -1056,7 +1057,7 @@ napi_value MultiSetEqualizerFrequencyBandGains(napi_env env, napi_callback_info 
     if (status != napi_ok) {
         return ReturnResult(env, static_cast<AudioSuiteResult>(AudioSuiteResult::DEMO_PARAMETER_ANALYSIS_ERROR));
     }
-    // 创建均衡器频带节点
+    // Create Equalizer Band Node
     Node eqNode = MultiGetOrCreateEqualizerNodeByGains(params.equalizerId, params.inputId, params.selectedNodeId);
     if (!eqNode.physicalNode) {
         return ReturnResult(env, static_cast<AudioSuiteResult>(AudioSuiteResult::DEMO_CREATE_NODE_ERROR));
@@ -1087,7 +1088,7 @@ napi_value MultiSaveFileBuffer(napi_env env, napi_callback_info info)
         OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
                      "audioEditTest OH_AudioSuiteEngine_RenderFrame status: %{public}d", static_cast<int>(status));
         FreeBuffer(&threadBuffer);
-        // 创建 ArrayBuffer 失败， 返回一个大小为 0 的 ArrayBuffer
+        // Failed to create ArrayBuffer; returned an ArrayBuffer with a size of 0
         napi_create_arraybuffer(env, 0, &arrayBufferData, &napiValue);
         return napiValue;
     } else {
@@ -1125,19 +1126,19 @@ napi_value MultiAddNoiseReduction(napi_env env, napi_callback_info info)
     size_t argc = 3;
     napi_value *argv = new napi_value[argc];
     napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
-    // 获取uuid
+    // get uuid
     std::string uuidStr;
     napi_status status = ParseNapiString(env, argv[FIRST_ARGV_PARAM], uuidStr);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "audioEditTest---uuid==%{public}s",
                  uuidStr.c_str());
 
-    // 获取二参inputId
+    // Get Parameter 2 inputId
     std::string inputIdStr;
     status = ParseNapiString(env, argv[SECOND_ARGV_PARAM], inputIdStr);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "audioEditTest---inputId==%{public}s",
                  inputIdStr.c_str());
 
-    // 获取当前选中的节点id
+    // Get the ID of the currently selected node
     std::string selectNodeId;
     status = ParseNapiString(env, argv[THIRD_ARGV_PARAM], selectNodeId);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
@@ -1228,16 +1229,16 @@ napi_value MultiStartVBEffect(napi_env env, napi_callback_info info)
     // inputId
     std::string inputId;
     napi_status status = ParseNapiString(env, argv[ARG_0], inputId);
-    // 获取二参、美化类型
+    // Get Parameter 2 、Beautification Type
     int mode = -1;
     napi_get_value_int32(env, argv[ARG_1], &mode);
-    // 获取三参、效果节点id
+    // Get Parameter 3、 Effect node ID
     std::string voiceBeautifierId;
     status = ParseNapiString(env, argv[ARG_2], voiceBeautifierId);
-    // 获取当前选中的节点id
+    // Get the ID of the currently selected node
     std::string selectNodeId;
     status = ParseNapiString(env, argv[ARG_3], selectNodeId);
-    //调用添加美化效果节点接口
+    // Invoke the interface for adding beautification effects node
     napi_value ret;
     int result = AddVBEffectNode(inputId, mode, voiceBeautifierId, selectNodeId);
     napi_create_int64(env, result, &ret);
@@ -1298,22 +1299,22 @@ napi_value MultiAddAudioSeparation(napi_env env, napi_callback_info info)
     size_t argc = 4;
     napi_value *argv = new napi_value[argc];
     napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
-    // 获取一参
+    // Get Parameter 1
     unsigned int arg1 = 0;
     napi_get_value_uint32(env, argv[FIRST_ARGV_PARAM], &arg1);
-    // 获取二参uuid
+    // Get Parameter 2 uuid
     std::string uuidStr;
     napi_status status = ParseNapiString(env, argv[SECOND_ARGV_PARAM], uuidStr);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "audioEditTest---uuid==%{public}s",
                  uuidStr.c_str());
 
-    // 获取三参inputId
+    // Get Parameter 3 inputId
     std::string inputIdStr;
     status = ParseNapiString(env, argv[THIRD_ARGV_PARAM], inputIdStr);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG, "audioEditTest---inputId==%{public}s",
                  inputIdStr.c_str());
 
-    // 获取四参
+    // Get Parameter 4
     std::string selectedNodeId;
     status = ParseNapiString(env, argv[FORTH_ARGV_PARAM], selectedNodeId);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, MULTI_PIPELINE_TAG,
