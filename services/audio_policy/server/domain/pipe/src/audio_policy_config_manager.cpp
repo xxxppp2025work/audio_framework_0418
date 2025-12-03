@@ -702,7 +702,7 @@ void AudioPolicyConfigManager::GetStreamPropInfo(std::shared_ptr<AudioStreamDesc
     CHECK_AND_RETURN_LOG(deviceInfo != nullptr, "Find device failed, none streamProp");
 
     for (const auto &busAddress : busAddresses) {
-        // First, locate the pipe based on the busAddress name, 
+        // First, locate the pipe based on the busAddress name,
         // then check whether the stream information matches the PipeStreamPropInfo under the pipe.
         auto pipeIt = std::find_if(deviceInfo->supportPipeMap_.begin(), deviceInfo->supportPipeMap_.end(),
                                    [](const auto &pair) { return pair.second->paProp_.moduleName_ == busAddress; });
