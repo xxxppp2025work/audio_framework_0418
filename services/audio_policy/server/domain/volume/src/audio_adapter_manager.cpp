@@ -816,6 +816,7 @@ void AudioAdapterManager::SetOffloadVolume(AudioStreamType streamType, float vol
 
 void AudioAdapterManager::SetOffloadSessionId(uint32_t sessionId, OffloadAdapter offloadAdapter)
 {
+    CHECK_AND_RETURN_LOG(offloadAdapter < OFFLOAD_IN_ADAPTER_SIZE, "Invalid offload adapter");
     if (sessionId < MIN_STREAMID || sessionId > MAX_STREAMID) {
         AUDIO_PRERELEASE_LOGE("set sessionId[%{public}d] error", sessionId);
     } else {
@@ -826,6 +827,7 @@ void AudioAdapterManager::SetOffloadSessionId(uint32_t sessionId, OffloadAdapter
 
 void AudioAdapterManager::ResetOffloadSessionId(OffloadAdapter offloadAdapter)
 {
+    CHECK_AND_RETURN_LOG(offloadAdapter < OFFLOAD_IN_ADAPTER_SIZE, "Invalid offload adapter");
     if (offloadSessionID_[offloadAdapter].has_value()) {
         AUDIO_PRERELEASE_LOGI("reset offload sessionId[%{public}d]", offloadSessionID_[offloadAdapter].value());
         offloadSessionID_[offloadAdapter].reset();
