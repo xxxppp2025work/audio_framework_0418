@@ -207,11 +207,11 @@ void AudioPipeSelector::HandleFindBusPipe(const std::vector<std::string> &busAdd
         // Vehicle system scenario enter, Filter newPipeInfoList based on busAddress.
         std::vector<std::shared_ptr<AudioPipeInfo>> filterPipeInfos(newPipeInfoList.size());
         std::copy_if(newPipeInfoList.begin(), newPipeInfoList.end(), std::back_inserter(filterPipeInfos),
-                    [&busAddresses](const auto &pipeInfo) {
-                        return std::any_if(busAddresses.begin(), busAddresses.end(), [&](const auto &busAddress) {
-                            return pipeInfo->moduleInfo_.name == busAddress;
-                        });
-                    });
+                     [&busAddresses](const auto &pipeInfo)
+                     {
+                         return std::any_if(busAddresses.begin(), busAddresses.end(), [&](const auto &busAddress)
+                                            { return pipeInfo->moduleInfo_.name == busAddress; });
+                     });
         busPipeInter = findPipe(filterPipeInfos, [&](const std::shared_ptr<AudioPipeInfo> &newPipeInfo) {
             return newPipeInfo->routeFlag_ == streamDesc->routeFlag_ &&
                            newPipeInfo->adapterName_ == streamDescAdapterName &&
@@ -223,7 +223,7 @@ void AudioPipeSelector::HandleFindBusPipe(const std::vector<std::string> &busAdd
 void AudioPipeSelector::HandleFindMatchPipe(
     const std::vector<std::string> &busAddresses, const std::vector<std::shared_ptr<AudioPipeInfo>> &newPipeInfoList,
     const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
-    const std::map<uint32_t, std::shared_ptr<AudioPipeInfo>> &streamDescToOldPipeInfo, 
+    const std::map<uint32_t, std::shared_ptr<AudioPipeInfo>> &streamDescToOldPipeInfo,
     std::vector<std::shared_ptr<AudioPipeInfo>>::iterator &matchPipeIter)
 {
     std::string streamDescAdapterName = GetAdapterNameByStreamDesc(streamDesc);
@@ -240,14 +240,13 @@ void AudioPipeSelector::HandleFindMatchPipe(
             streamDesc->routeFlag_ = AUDIO_OUTPUT_FLAG_NORMAL;
             streamDescAdapterName = "primary";
         }
-        auto findPipe = [](const std::vector<std::shared_ptr<AudioPipeInfo>> &pipeInfos, const auto &condition) {
-            return std::find_if(pipeInfos.begin(), pipeInfos.end(), condition);
-        };
         // find if curStream's prefer pipe has already exist
-        matchPipeIter = findPipe([&](const std::shared_ptr<AudioPipeInfo> &newPipeInfo) {
-            return newPipeInfo->routeFlag_ == streamDesc->routeFlag_ &&
-                   newPipeInfo->adapterName_ == streamDescAdapterName;
-        });
+        matchPipeIter = std::find_if(newPipeInfoList.begin(), newPipeInfoList.end()
+                                    [&](const std::shared_ptr<AudioPipeInfo> &newPipeInfo) {
+                                        return newPipeInfo->routeFlag_ == streamDesc->routeFlag_ &&
+                                               newPipeInfo->adapterName_ == streamDescAdapterName;
+                                    });
+    }
 }
 
 // add streamDescs to prefer newPipe based on final routeFlag, create newPipe if needed
@@ -480,7 +479,7 @@ bool AudioPipeSelector::IsSameAdapter(std::shared_ptr<AudioStreamDescriptor> str
 
 #ifdef CAR_AUDIO_DETECT
         std::string portNameA = AudioPolicyUtils::GetInstance().GetSinkName(deviceDescA, streamDescA->sessionId_);
-#else     
+#else
         AudioPipeType pipeTypeA = GetPipeType(streamDescA->routeFlag_, streamDescA->audioMode_);
         std::string portNameA = AudioPolicyUtils::GetInstance().GetSinkPortName(deviceDescA->deviceType_, pipeTypeA);
 #endif
@@ -870,6 +869,5 @@ int32_t AudioPipeSelector::SetCustomAudioMix(const std::string &zoneName, const 
 {
     return AudioBusSelector::GetBusSelector().SetCustomAudioMix(zoneName, audioMixes);
 }
-
 } // namespace AudioStandard
 } // namespace OHOS
