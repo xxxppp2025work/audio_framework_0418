@@ -43,7 +43,7 @@ sequenceable audio_effect..OHOS.AudioStandard.AudioEnhancePropertyArray;
 sequenceable audio_info..OHOS.AudioStandard.ToneInfo;
 sequenceable audio_zone_info..OHOS.AudioStandard.AudioZoneStream;
 sequenceable audio_device_info..OHOS.AudioStandard.VolumeBehavior;
-sequenceable audio_bus_selector..OHOS.AudioStandard.AudioMix;
+sequenceable audio_zone_info..OHOS.AudioStandard.AudioMix;
 
 interface IAudioPolicy {
     [ipccode 0] void GetMaxVolumeLevel([in] int volumeType, [out] int volumeLevel, [in] int deviceType); // AudioVolumeType volumeType, DeviceType deviceType

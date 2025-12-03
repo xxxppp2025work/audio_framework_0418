@@ -39,7 +39,7 @@
 #include "sle_audio_operation_callback_stub_impl.h"
 #include "audio_capturer_options.h"
 #include "audio_collaborative_manager.h"
-#include "audio_bus_selector.h"
+#include "audio_zone_info.h"
 
 namespace OHOS {
 namespace AudioStandard {

@@ -181,6 +181,42 @@ struct AudioZoneStream : public Parcelable {
         return stream;
     }
 };
+
+struct AudioMix : public Parcelable {
+    std::vector<StreamUsage> streamUsages{};
+    AudioEncodingType encodingType = ENCODING_INVALID;
+    DeviceType deviceType = DEVICE_TYPE_NONE;
+    DeviceRole deviceRole = DEVICE_ROLE_NONE;
+    std::string busAddress;
+    
+    AudioMix() = default;
+    ~AudioMix() = default;
+
+    bool Marshalling(Parcel &parcel) const override
+    {
+        parcel.WriteInt32(static_cast<int32_t>(encodingType));
+        parcel.WriteInt32(static_cast<int32_t>(deviceType));
+        parcel.WriteInt32(static_cast<int32_t>(deviceRole));
+        parcel.WriteString(busAddress);
+        parcel.WriteInt32Vector(streamUsages);
+        return true;
+    }
+
+    static AudioMix *Unmarshalling(Parcel &parcel)
+    {
+        auto info = new (std::nothrow) AudioMix();
+        if (info == nullptr) {
+            return nullptr;
+        }
+
+        info->encodingType = static_cast<AudioEncodingType>(parcel.ReadInt32());
+        info->deviceType = static_cast<DeviceType>(parcel.ReadInt32());
+        info->deviceRole = static_cast<DeviceRole>(parcel.ReadInt32());
+        info->busAddress = parcel.ReadString();
+        info->streamUsages = parcel.ReadInt32Vector();
+        return info;
+    }
+};
 } // namespace AudioStandard
 } // namespace OHOS
 #endif // AUDIO_ZONE_INFO_H
