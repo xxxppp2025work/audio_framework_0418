@@ -200,7 +200,8 @@ void AudioPipeSelector::ProcessNewPipeList(std::vector<std::shared_ptr<AudioPipe
         CHECK_AND_RETURN_LOG(streamDesc != nullptr, "streamDesc is null");
         std::string streamDescAdapterName = "";
         std::vector<std::shared_ptr<AudioPipeInfo>>::iterator newPipeIter = newPipeInfoList.end();
-        // Search for the bus names in the vehicle system scenario, if it's a car system scenario, busAddresses should not empty.
+        // Search for the bus names in the vehicle system scenario, 
+        // if it's a car system scenario, busAddresses should not empty.
         std::vector<std::string> busAddresses =
            AudioBusSelector::GetBusSelector().GetBusAddressesByStreamDesc(streamDesc);
         if (streamDesc->rendererTarget_ == INJECT_TO_VOICE_COMMUNICATION_CAPTURE) {
@@ -216,7 +217,7 @@ void AudioPipeSelector::ProcessNewPipeList(std::vector<std::shared_ptr<AudioPipe
             streamDescAdapterName = GetAdapterNameByStreamDesc(streamDesc);
             if (busAddress.size() == 1) {
                 // Vehicle system scenario enter.
-                newPipeIter = 
+                newPipeIter =
                     findPipe(newPipeInfoList, [&busAddress](const std::shared_ptr<AudioPipeInfo> &newPipeInfo) {
                         return newPipeInfo->moduleInfo_.name == busAddresses[0];
                     }); 
@@ -229,8 +230,7 @@ void AudioPipeSelector::ProcessNewPipeList(std::vector<std::shared_ptr<AudioPipe
                                 return std::any_if(
                                     bubAddresses.begin(), busAddresses.end(),
                                     [&](const auto &busAddress) { return pipeInfo->moduleInfo_.name == busAddress; });
-                             });
-
+                });
                 newPipeIter = findPipe(filterPipeInfos, [&](const std::shared_ptr<AudioPipeInfo> &newPipeInfo) {
                     return newPipeInfo->routeFlag_ == streamDesc->routeFlag_ &&
                            newPipeInfo->adapterName_ == streamDescAdapterName &&
@@ -238,7 +238,7 @@ void AudioPipeSelector::ProcessNewPipeList(std::vector<std::shared_ptr<AudioPipe
                 });             
                 
             } else {
-                // When the paused offload/multichannel stream needs to recons, in pipeManager the stream has reconstucted,
+                // When the paused offload/multichannel stream needs recons, pipeManager the stream has reconstucted,
                 // but due to delay recons, the actual recons operation do not occur, the stream is still in old pipe,
                 // which may cause two offload/multichannel streams running in concurrency.
                 if (IsNeedTempMoveToNormal(streamDesc, streamDescToOldPipeInfo)) {
@@ -462,10 +462,10 @@ bool AudioPipeSelector::IsSameAdapter(std::shared_ptr<AudioStreamDescriptor> str
 
 #ifdef CAR_AUDIO_DETECT
         std::string portNameA = AudioPolicyUtils::GetInstance().GetSinkName(deviceDescA, streamDescA->sessionId_);
-#else         
+#else        
         AudioPipeType pipeTypeA = GetPipeType(streamDescA->routeFlag_, streamDescA->audioMode_);
         std::string portNameA = AudioPolicyUtils::GetInstance().GetSinkPortName(deviceDescA->deviceType_, pipeTypeA);
-#endif        
+#endif      
         bool isRemoteA = deviceDescA->networkId_ != LOCAL_NETWORK_ID;
         hasRemote = isRemoteA ? true : hasRemote;
         for (auto deviceDescB : streamDescB->newDeviceDescs_) {
@@ -473,9 +473,9 @@ bool AudioPipeSelector::IsSameAdapter(std::shared_ptr<AudioStreamDescriptor> str
 
 #ifdef CAR_AUDIO_DETECT
             std::string portNameB = AudioPolicyUtils::GetInstance().GetSinkName(deviceDescB, streamDescB->sessionId_);
-#else         
+#else        
             AudioPipeType pipeTypeB = GetPipeType(streamDescB->routeFlag_, streamDescB->audioMode_);
-            std::string portNameB = 
+            std::string portNameB =
                 AudioPolicyUtils::GetInstance().GetSinkPortName(deviceDescB->deviceType_, pipeTypeB);
 #endif 
             bool isRemoteB = deviceDescB->networkId_ != LOCAL_NETWORK_ID;
@@ -848,7 +848,7 @@ void AudioPipeSelector::UpdateRendererPipeInfo(std::shared_ptr<AudioStreamDescri
     AudioStreamCollector::GetAudioStreamCollector().UpdateRendererPipeInfo(streamDesc->sessionId_, type);
 }
 
-int32_t AudioPipeSelector::SetCustomAudioMix(const std::string &zoneName, const std::vector<AudioMix> &audioMixes) 
+int32_t AudioPipeSelector::SetCustomAudioMix(const std::string &zoneName, const std::vector<AudioMix> &audioMixes)
 {
     return AudioBusSelector::GetBusSelector().SetCustomAudioMix(zoneName, audioMixes);
 }

@@ -362,7 +362,7 @@ std::string AudioPolicyUtils::GetSinkName(const AudioDeviceDescriptor &desc, int
     if (desc.networkId_ == LOCAL_NETWORK_ID) {
 #ifdef CAR_AUDIO_DETECT
         return AudioBusSelector::GetBusSelector().GetSinkNameByStreamId(sessionId);
-#else 
+#else
         AudioPipeType pipeType = PIPE_TYPE_UNKNOWN;
         streamCollector_.GetPipeType(sessionId, pipeType);
         return GetSinkPortName(desc.deviceType_, pipeType);

@@ -13,25 +13,25 @@
  * limitations under the License.
  */
 
- #ifndef LOG_TAG
- #define LOG_TAG "AudioBusSelector"
- #endif
+#ifndef LOG_TAG
+#define LOG_TAG "AudioBusSelector"
+#endif
 
- #include "audio_bus_selector.h"
- #include "audio_errors.h"
- #include "audio_zone_service.h"
- #include "audio_pipe_manager.h"
- #include "audio_module_info.h"
+#include "audio_bus_selector.h"
+#include "audio_errors.h"
+#include "audio_zone_service.h"
+#include "audio_pipe_manager.h"
+#include "audio_module_info.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B84
 
 namespace OHOS {
 namespace AudioStandard {
-std::shared_ptr<AudioBusSelector> AudioBusSelector::GetBusSelector()    
+std::shared_ptr<AudioBusSelector> AudioBusSelector::GetBusSelector()
 {
     static std::shared_ptr<AudioBusSelector> instance = std::make_shared<AudioBusSelector>();
-    return instance;    
+    return instance;
 }
 
 int32_t AudioBusSelector::SetCustomAudioMix(const std::string &zoneName, const std::vector<AudioMix> &audioMixes)
@@ -66,8 +66,8 @@ std::vector<std::string> AudioBusSelector::GetBusAddressesByStreamDesc(
             std::any_of(
                 audioMix.streamUsages.begin(), audioMix.streamUsages.end(),
                 [&streamDesc](const StreamUsage &usage) { return usage == streamDesc->rendererInfo_.streamUsage; })) {
-            busAddressed.push_back(audioMix.busAddress);        
-        }  
+            busAddressed.push_back(audioMix.busAddress);
+        }
     }
     return busAddresses;
 }
@@ -83,5 +83,5 @@ std::string AudioBusSelector::GetSinkNameByStreamId(int32_t streamId)
     return PORT_NONE;
 }
 
-}    
+}
 }

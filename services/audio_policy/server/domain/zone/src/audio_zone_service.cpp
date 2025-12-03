@@ -385,7 +385,7 @@ std::string AudioZoneService::FindAudioZoneNameByUid(int32_t uid)
             return it.second->GetName();
         }
     }
-    return "";    
+    return "";
 }
 
 int32_t AudioZoneService::FindAudioSessionZoneid(int32_t callerUid, int32_t callerPid, bool isActivate)

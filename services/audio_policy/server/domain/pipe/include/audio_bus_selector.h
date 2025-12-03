@@ -76,7 +76,7 @@ private:
 
     std::map<std::string, std::vector<AudioMix>> audioMixMap_;
     std::mutex audioMixMutex_;
-}; 
+};
 
 } // namespace AudioStandard
 } // namespace OHOS
