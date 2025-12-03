@@ -575,6 +575,8 @@ public:
     AudioChannelLayout channelLayout  = AudioChannelLayout::CH_LAYOUT_UNKNOWN;
     // Add customSampleRate Init Value 0
     uint32_t customSampleRate = 0;
+    bool isRemoteSpatialChannel = false;
+    uint64_t remoteChannelLayout = 0ULL;
 
     AudioStreamInfo(AudioSamplingRate samplingRate_, AudioEncodingType encoding_, AudioSampleFormat format_,
         AudioChannel channels_, AudioChannelLayout channelLayout_ = AudioChannelLayout::CH_LAYOUT_UNKNOWN)
