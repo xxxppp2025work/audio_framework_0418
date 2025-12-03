@@ -1,4 +1,3 @@
-dd
 /*
  * Copyright (c) 2025-2025 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -30,7 +29,6 @@ dd
 namespace OHOS {
 namespace AudioStandard {
 namespace {
-    static constexpr int32_t AUDIO_MAX_PROCESS = 2;
     static constexpr int32_t AUDIO_MAX_GRP_PER_PROCESS = 2;
     static constexpr int32_t AUDIO_MAX_RT_THREADS = 4;
 }
@@ -62,11 +60,8 @@ int32_t AudioResourceService::AudioWorkgroupCheck(int32_t pid)
         for (const auto& [key, process] : audioWorkgroupMap_) {
             if (!process.hasSystemPermission) {
                 normalPidCount++;
+                AUDIO_INFO_LOG("[WorkgroupInServer] current normal pid count:%{public}d\n", normalPidCount);
             }
-        }
-        if (normalPidCount >= AUDIO_MAX_PROCESS) {
-            AUDIO_INFO_LOG("[WorkgroupInServer] more than %{public}d processes is not allowed\n", AUDIO_MAX_PROCESS);
-            return ERR_NOT_SUPPORTED;
         }
     }
     return SUCCESS;
