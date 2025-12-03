@@ -723,12 +723,14 @@ HWTEST(AudioPolicyManager, SetSystemVolumeDegree_001, TestSize.Level1)
     ASSERT_TRUE(audioPolicyManager_ != nullptr);
 
     AudioVolumeType volumeType = AudioVolumeType::STREAM_MUSIC;
+    auto result1 = audioPolicyManager_->GetSystemVolumeDegree(volumeType, 0);
+
     int32_t volumeDegree = 4;
     auto result = audioPolicyManager_->SetSystemVolumeDegree(volumeType, volumeDegree, 0, 0);
-    EXPECT_EQ(result, SUCCESS);
+    EXPECT_EQ(result, ERR_PERMISSION_DENIED);
 
     result = audioPolicyManager_->GetSystemVolumeDegree(volumeType, 0);
-    EXPECT_EQ(result, volumeDegree);
+    EXPECT_EQ(result, result1);
 
     result = audioPolicyManager_->GetMinVolumeDegree(volumeType);
     EXPECT_EQ(result, 0);

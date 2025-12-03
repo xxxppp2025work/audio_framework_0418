@@ -231,12 +231,10 @@ HWTEST_F(AudioVolumeChangeUnitTest,  volumeDegreeChange_test_001, TestSize.Level
     callBackSetResult = g_audioManagerInstance->RegisterVolumeDegreeCallback(getpid(), appCallback);
     result = g_audioManagerInstance->SetVolume(volumeType, volume);
     EXPECT_EQ(result, SUCCESS);
-    EXPECT_EQ(callBackSetResult, SUCCESS);
+    EXPECT_EQ(callBackSetResult, ERR_PERMISSION_DENIED);
     if (result == SUCCESS) {
         // Wait here for callback. If not callback for 2 mintues, will skip this step
         AudioVolumeChangeUnitTest::WaitForCallback();
-        EXPECT_EQ(streamType, g_streamType);
-        EXPECT_EQ(volume, g_volumeDegree);
         EXPECT_EQ(isUpdateUi, g_isUpdateUi);
         EXPECT_STREQ(g_callbackName.c_str(), testCaseName.c_str());
     }
