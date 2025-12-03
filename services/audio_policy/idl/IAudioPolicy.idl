@@ -306,6 +306,6 @@ interface IAudioPolicy {
     void GetVirtualCall([out] boolean isVirtualCall);
     void IsAdaptiveSpatialRenderingEnabled([in] String address, [out] boolean ret);
     void SetAdaptiveSpatialRenderingEnabled([in] sharedptr<AudioDeviceDescriptor> selectedAudioDevice, [in] boolean enable);
-    void SetCustomAudioMix([in] String zoneName, [in] List<AudioMix> audioMixes)
+    void SetCustomAudioMix([in] String zoneName, [in] List<AudioMix> audioMixes);
 }
 
