@@ -209,7 +209,7 @@ void AudioPipeSelector::HandleFindBusPipe(const std::vector<std::string> &busAdd
         std::copy_if(newPipeInfoList.begin(), newPipeInfoList.end(), std::back_inserter(filterPipeInfos),
                      [&busAddresses](const auto &pipeInfo) {
                          return std::any_if(busAddresses.begin(), busAddresses.end(), [&](const auto &busAddress) {
-                            return pipeInfo->moduleInfo_.name == busAddress;
+                             return pipeInfo->moduleInfo_.name == busAddress;
                          });
                      });
         busPipeInter = findPipe(filterPipeInfos, [&](const std::shared_ptr<AudioPipeInfo> &newPipeInfo) {
