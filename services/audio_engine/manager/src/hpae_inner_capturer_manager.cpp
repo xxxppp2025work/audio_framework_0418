@@ -185,10 +185,6 @@ int32_t HpaeInnerCapturerManager::MoveStream(uint32_t sessionId, const std::stri
 
 int32_t HpaeInnerCapturerManager::CreateStream(const HpaeStreamInfo &streamInfo)
 {
-    if (!IsInit()) {
-        AUDIO_INFO_LOG("not init");
-        return ERR_INVALID_OPERATION;
-    }
     int32_t checkRet = CheckStreamInfo(streamInfo);
     if (checkRet != SUCCESS) {
         return checkRet;
@@ -217,9 +213,6 @@ int32_t HpaeInnerCapturerManager::CreateStream(const HpaeStreamInfo &streamInfo)
 
 int32_t HpaeInnerCapturerManager::DestroyStream(uint32_t sessionId)
 {
-    if (!IsInit()) {
-        return ERR_INVALID_OPERATION;
-    }
     auto request = [this, sessionId]() {
         CHECK_AND_RETURN_LOG(SafeGetMap(sinkInputNodeMap_, sessionId) ||
             SafeGetMap(sourceOutputNodeMap_, sessionId),
@@ -888,12 +881,6 @@ void HpaeInnerCapturerManager::SetSessionStateForCapturer(uint32_t sessionId, Hp
 
 void HpaeInnerCapturerManager::SendRequestInner(Request &&request, const std::string &funcName, bool isInit)
 {
-    if (!isInit && !IsInit()) {
-        AUDIO_INFO_LOG("not init, %{public}s excute failed", funcName.c_str());
-        HpaeMessageQueueMonitor::ReportMessageQueueException(HPAE_INNER_CAPTURE_MANAGER_TYPE,
-            funcName, "HpaeInnerCapturerManager not init");
-        return;
-    }
     hpaeNoLockQueue_.PushRequest(std::move(request));
     if (hpaeSignalProcessThread_ == nullptr) {
         AUDIO_INFO_LOG("hpaeSignalProcessThread_  inner capturer sink is nullptr, %{public}s excute failed",

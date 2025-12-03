@@ -158,9 +158,6 @@ int32_t HpaeOffloadRendererManager::AddAllNodesToSink(
 
 int32_t HpaeOffloadRendererManager::CreateStream(const HpaeStreamInfo &streamInfo)
 {
-    if (!IsInit()) {
-        return ERR_INVALID_OPERATION;
-    }
     int32_t checkRet = CheckStreamInfo(streamInfo);
     if (checkRet != SUCCESS) {
         return checkRet;
@@ -184,9 +181,6 @@ void HpaeOffloadRendererManager::DeleteInputSession()
 
 int32_t HpaeOffloadRendererManager::DestroyStream(uint32_t sessionId)
 {
-    if (!IsInit()) {
-        return ERR_INVALID_OPERATION;
-    }
     auto request = [this, sessionId]() {
         Trace trace("[" + std::to_string(sessionId) + "]HpaeOffloadRendererManager::DestroyStream");
         auto node = SafeGetMap(sinkInputNodeMap_, sessionId);
@@ -795,12 +789,6 @@ HpaeSinkInfo HpaeOffloadRendererManager::GetSinkInfo()
 
 void HpaeOffloadRendererManager::SendRequest(Request &&request, const std::string &funcName, bool isInit)
 {
-    if (!isInit && !IsInit()) {
-        AUDIO_ERR_LOG("HpaeOffloadRendererManager not init, %{public}s excute failed", funcName.c_str());
-        HpaeMessageQueueMonitor::ReportMessageQueueException(HPAE_OFFLOAD_MANAGER_TYPE, funcName,
-            "HpaeOffloadRendererManager not init");
-        return;
-    }
     hpaeNoLockQueue_.PushRequest(std::move(request));
     if (hpaeSignalProcessThread_ == nullptr) {
         AUDIO_ERR_LOG("hpaeSignalProcessThread_ is nullptr, %{public}s excute failed", funcName.c_str());
