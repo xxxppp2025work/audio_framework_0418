@@ -20,6 +20,7 @@
 #include "audio_stream_info.h"
 #include "audio_policy_config_manager.h"
 #include "audio_concurrency_parser.h"
+#include "audio_bus_selector.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -52,7 +53,8 @@ private:
     void SortStreamDescsByStartTime(std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamDescs);
     AudioPipeType GetPipeType(uint32_t flag, AudioMode audioMode);
     void HandlePipeNotExist(std::vector<std::shared_ptr<AudioPipeInfo>> &newPipeInfoList,
-        std::shared_ptr<AudioStreamDescriptor> &streamDesc);
+                            std::shared_ptr<AudioStreamDescriptor> &streamDesc,
+                            const std::vector<std::string> &busAddresses = {});
     bool IsSameAdapter(std::shared_ptr<AudioStreamDescriptor> streamDescA,
         std::shared_ptr<AudioStreamDescriptor> streamDescB);
     void DecideFinalRouteFlag(std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamDescs);
@@ -85,6 +87,7 @@ private:
         std::shared_ptr<AudioPipeInfo> pipeInfo);
     void CheckFastStreamOverLimitToNormal(std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamDescs);
     void SetPipeTypeByStreamType(AudioPipeType &nowPipeType, std::shared_ptr<AudioStreamDescriptor> &streamDesc);
+    int32_t SetCustomAudioMix(const std::string &zoneName, const std::vector<AudioMix> &audioMixes);
 
     AudioPolicyConfigManager& configManager_;
 };

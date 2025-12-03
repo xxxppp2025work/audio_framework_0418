@@ -691,6 +691,36 @@ bool AudioPolicyConfigManager::PreferMultiChannelPipe(std::shared_ptr<AudioStrea
 }
 
 void AudioPolicyConfigManager::GetStreamPropInfo(std::shared_ptr<AudioStreamDescriptor> &desc,
+                                                 std::shared_ptr<PipeStreamPropInfo> &info,
+                                                 const std::vector<std::string> &busAddresses)
+{
+    // Vehicle system scenario enter
+    CHECK_AND_RETURN_LOG(desc != nullptr && !busAddresses.empty(), "StreamDesc is null, none streamDrop");
+    auto newDeviceDesc = desc->newDeviceDescs_.front();
+    std::shared_ptr<AdapterDeviceInfo> deviceInfo = audioPolicyConfig_.GetAdapterDeviceInfo(newDeviceDesc->deviceType_,
+        newDeviceDesc->deviceRole_, newDeviceDesc->networkId_, desc->audioFlag_, newDeviceDesc->a2dpOffloadFlag_);
+    CHECK_AND_RETURN_LOG(deviceInfo != nullptr, "Find device failed, none streamProp");
+
+    for (const auto &busAddress : busAddresses) {
+        // First, locate the pipe based on the busAddress name, then check whether the stream information matches the PipeStreamPropInfo under the pipe.
+        auto pipeIt = std::find_if(deviceInfo->supportPipeMap_.begin(), deviceInfo->supportPipeMap_.end(),
+                                   [](const auto &pair) { return pair.second->paProp_.moduleName_ == busAddress; });
+        CHECK_AND_CONTINUE(pipeIt != deviceInfo->supportPipeMap_.end());
+
+        AudioStreamInfo temp = desc->streamInfo_;
+        UpdateBasicStreamInfo(desc, pipeIt->second, temp);
+
+        bool matchState = MatchStreamPropInfo(info, pipeIt->second, temp);
+        CHECK_AND_RETURN(!matchState);        
+    }
+
+    AUDIO_INFO_LOG("Find streamPropInfo failed, choose first pipe.");
+    auto pipeIt = std::find_if(deviceInfo->supportPipeMap_.begin(), deviceInfo->supportPipeMap_.end(),
+                               [](const auto &pair) { return pair.second->paProp_.moduleName_ == busAddress[0]; });
+    info = pipeIt->second->streamPropInfos_.front();
+}
+
+void AudioPolicyConfigManager::GetStreamPropInfo(std::shared_ptr<AudioStreamDescriptor> &desc,
     std::shared_ptr<PipeStreamPropInfo> &info)
 {
     auto newDeviceDesc = desc->newDeviceDescs_.front();

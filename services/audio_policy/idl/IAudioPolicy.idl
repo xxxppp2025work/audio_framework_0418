@@ -43,6 +43,7 @@ sequenceable audio_effect..OHOS.AudioStandard.AudioEnhancePropertyArray;
 sequenceable audio_info..OHOS.AudioStandard.ToneInfo;
 sequenceable audio_zone_info..OHOS.AudioStandard.AudioZoneStream;
 sequenceable audio_device_info..OHOS.AudioStandard.VolumeBehavior;
+sequenceable audio_bus_selector..OHOS.AudioStandard.AudioMix;
 
 interface IAudioPolicy {
     [ipccode 0] void GetMaxVolumeLevel([in] int volumeType, [out] int volumeLevel, [in] int deviceType); // AudioVolumeType volumeType, DeviceType deviceType
@@ -305,5 +306,6 @@ interface IAudioPolicy {
     void GetVirtualCall([out] boolean isVirtualCall);
     void IsAdaptiveSpatialRenderingEnabled([in] String address, [out] boolean ret);
     void SetAdaptiveSpatialRenderingEnabled([in] sharedptr<AudioDeviceDescriptor> selectedAudioDevice, [in] boolean enable);
+    void SetCustomAudioMix([in] String zoneName, [in] List<AudioMix> audioMixes)
 }
 

@@ -287,11 +287,16 @@ audio_ohos_library("audio_policy_service") {
     "server/domain/pipe/src/audio_pipe_manager.cpp",
     "server/domain/pipe/src/audio_pipe_selector.cpp",
     "server/service/service_main/src/audio_injector_policy.cpp",
+    "server/domain/pipe/src/audio_bus_selector.cpp",
   ]
 
   defines = []
   if (!audio_framework_feature_mutesink_enable) {
     defines += [ "MUTE_SINK_DISABLE" ]
+  }
+
+  if (!audio_framework_feature_car_audio) {
+    defines += [ "CAR_AUDIO_DETECT" ]
   }
 
   if (audio_framework_feature_wired_audio) {

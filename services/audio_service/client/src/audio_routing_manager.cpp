@@ -156,5 +156,11 @@ int32_t AudioRoutingManager::SetDeviceConnectionStatus(const std::shared_ptr<Aud
     CHECK_AND_RETURN_RET_LOG(desc != nullptr, ERR_INVALID_PARAM, "desc is nullptr");
     return AudioPolicyManager::GetInstance().SetDeviceConnectionStatus(desc, isConnected);
 }
+
+int32_t AudioRoutingManager::SetCustomAudioMix(const std::string &zoneName, const std::vector<AudioMix> &audioMixes)
+{
+    return AudioPolicyManager::GetInstance().SetCustomAudioMix(zoneName, audioMixes);
+}
+
 } // namespace AudioStandard
 } // namespace OHOS

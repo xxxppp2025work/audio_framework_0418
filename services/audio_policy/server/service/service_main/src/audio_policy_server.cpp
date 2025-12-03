@@ -602,8 +602,8 @@ void AudioPolicyServer::TriggerMuteCheck()
         if (info == nullptr || info->outputDeviceInfo.networkId_ != LOCAL_NETWORK_ID) {
             continue;
         }
-        auto deviceType = info->outputDeviceInfo.getType();
-        std::string sinkPortName = audioPolicyUtils_.GetSinkPortName(deviceType, info->rendererInfo.pipeType);
+
+        std::string sinkPortName = audioPolicyUtils_.GetSinkName(info->outputDeviceInfo, info->sessionId);
         std::string deviceClass = audioPolicyUtils_.GetOutputDeviceClassBySinkPortName(sinkPortName);
         deviceClassSet.insert(deviceClass);
         AUDIO_INFO_LOG("uid-%{public}d pid-%{public}d:[%{public}d] running with pipe %{public}d on sink:%{public}s",
@@ -5598,5 +5598,11 @@ int32_t AudioPolicyServer::GetMinVolumeDegree(int32_t volumeType, int32_t device
         static_cast<DeviceType>(deviceType));
     return SUCCESS;
 }
+
+int32_t AudioPolicyServer::SetCustomAudioMix(const std::string &zoneName, const std::vector<AudioMix> &audioMixes)
+{
+    return AudioPipeSelector::GetPipeSelector().SetCustomAudioMix(zoneName, audioMixes);
+}
+
 } // namespace AudioStandard
 } // namespace OHOS
