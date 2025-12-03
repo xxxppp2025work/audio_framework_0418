@@ -208,8 +208,8 @@ void AudioPipeSelector::HandleFindBusPipe(const std::vector<std::string> &busAdd
         std::vector<std::shared_ptr<AudioPipeInfo>> filterPipeInfos(newPipeInfoList.size());
         std::copy_if(newPipeInfoList.begin(), newPipeInfoList.end(), std::back_inserter(filterPipeInfos),
                     [&busAddresses](const auto &pipeInfo) {
-                        return std::any_if(busAddresses.begin(), busAddresses.end(),[&](const auto &busAddress) { 
-                            return pipeInfo->moduleInfo_.name == busAddress; 
+                        return std::any_if(busAddresses.begin(), busAddresses.end(), [&](const auto &busAddress) {
+                            return pipeInfo->moduleInfo_.name == busAddress;
                         });
                     });
         busPipeInter = findPipe(filterPipeInfos, [&](const std::shared_ptr<AudioPipeInfo> &newPipeInfo) {
@@ -218,6 +218,36 @@ void AudioPipeSelector::HandleFindBusPipe(const std::vector<std::string> &busAdd
                            newPipeInfo->audioStreamInfo_ == streamDesc->streamInfo_;
         });
     }
+}
+
+void AudioPipeSelector::HandleFindMatchPipe(
+    const std::vector<std::string> &busAddresses, const std::vector<std::shared_ptr<AudioPipeInfo>> &newPipeInfoList,
+    const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
+    const std::map<uint32_t, std::shared_ptr<AudioPipeInfo>> &streamDescToOldPipeInfo, 
+    std::vector<std::shared_ptr<AudioPipeInfo>>::iterator &matchPipeIter)
+{
+    std::string streamDescAdapterName = GetAdapterNameByStreamDesc(streamDesc);
+    if (busAddresses.size() >= 1) {
+        // Vehicle system scenario enter.
+        HandleFindBusPipe(busAddresses, newPipeInfoList, streamDescAdapterName, matchPipeIter);
+    } else {
+        // When the paused offload/multichannel stream needs recons, pipeManager the stream has reconstucted,
+        // but due to delay recons, the actual recons operation do not occur, the stream is still in old pipe,
+        // which may cause two offload/multichannel streams running in concurrency.
+        if (IsNeedTempMoveToNormal(streamDesc, streamDescToOldPipeInfo)) {
+            AUDIO_INFO_LOG("[PipeFetchInfo] Temporarily move recons stream %{public}d to primary."
+                           " routeFlag %{public}d", streamDesc->GetSessionId(), streamDesc->routeFlag_);
+            streamDesc->routeFlag_ = AUDIO_OUTPUT_FLAG_NORMAL;
+            streamDescAdapterName = "primary";
+        }
+        auto findPipe = [](const std::vector<std::shared_ptr<AudioPipeInfo>> &pipeInfos, const auto &condition) {
+            return std::find_if(pipeInfos.begin(), pipeInfos.end(), condition);
+        };
+        // find if curStream's prefer pipe has already exist
+        matchPipeIter = findPipe([&](const std::shared_ptr<AudioPipeInfo> &newPipeInfo) {
+            return newPipeInfo->routeFlag_ == streamDesc->routeFlag_ &&
+                   newPipeInfo->adapterName_ == streamDescAdapterName;
+        });
 }
 
 // add streamDescs to prefer newPipe based on final routeFlag, create newPipe if needed
@@ -241,30 +271,7 @@ void AudioPipeSelector::ProcessNewPipeList(std::vector<std::shared_ptr<AudioPipe
                     return newPipeInfo->adapterName_ == streamDescAdapterName;
                 });
         } else {
-            auto findPipe = [](const std::vector<std::shared_ptr<AudioPipeInfo>> &pipeInfos, const auto &condition) {
-                return std::find_if(pipeInfos.begin(), pipeInfos.end(), condition);
-            };
-            streamDescAdapterName = GetAdapterNameByStreamDesc(streamDesc);
-            if (busAddress.size() >= 1) {
-                // Vehicle system scenario enter.
-                HandleFindBusPipe(busAddresses, newPipeInfoList, streamDescAdapterName, newPipeIter);
-            } else {
-                // When the paused offload/multichannel stream needs recons, pipeManager the stream has reconstucted,
-                // but due to delay recons, the actual recons operation do not occur, the stream is still in old pipe,
-                // which may cause two offload/multichannel streams running in concurrency.
-                if (IsNeedTempMoveToNormal(streamDesc, streamDescToOldPipeInfo)) {
-                    AUDIO_INFO_LOG("[PipeFetchInfo] Temporarily move recons stream %{public}d to primary."
-                        " routeFlag %{public}d", streamDesc->GetSessionId(), streamDesc->routeFlag_);
-                    streamDesc->routeFlag_ = AUDIO_OUTPUT_FLAG_NORMAL;
-                    streamDescAdapterName = "primary";
-                }
-
-                // find if curStream's prefer pipe has already exist
-                newPipeIter = findPipe([&](const std::shared_ptr<AudioPipeInfo> &newPipeInfo) {
-                        return newPipeInfo->routeFlag_ == streamDesc->routeFlag_ &&
-                            newPipeInfo->adapterName_ == streamDescAdapterName;
-                });
-            }
+            HandleFindMatchPipe(busAddresses, newPipeInfoList, streamDesc, streamDescToOldPipeInfo, newPipeIter);
         }
         std::shared_ptr<PipeStreamPropInfo> streamPropInfo = std::make_shared<PipeStreamPropInfo>();
         configManager_.GetStreamPropInfo(streamDesc, streamPropInfo);
@@ -473,7 +480,7 @@ bool AudioPipeSelector::IsSameAdapter(std::shared_ptr<AudioStreamDescriptor> str
 
 #ifdef CAR_AUDIO_DETECT
         std::string portNameA = AudioPolicyUtils::GetInstance().GetSinkName(deviceDescA, streamDescA->sessionId_);
-#else       
+#else     
         AudioPipeType pipeTypeA = GetPipeType(streamDescA->routeFlag_, streamDescA->audioMode_);
         std::string portNameA = AudioPolicyUtils::GetInstance().GetSinkPortName(deviceDescA->deviceType_, pipeTypeA);
 #endif
