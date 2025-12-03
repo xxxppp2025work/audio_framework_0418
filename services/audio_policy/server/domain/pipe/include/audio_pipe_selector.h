@@ -61,6 +61,10 @@ private:
     void ProcessNewPipeList(std::vector<std::shared_ptr<AudioPipeInfo>> &newPipeInfoList,
         std::map<uint32_t, std::shared_ptr<AudioPipeInfo>> streamDescToOldPipeInfo,
         std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamDescs);
+    void HandleFindBusPipe(const std::vector<std::string> &busAddresses,
+                           const std::vector<std::shared_ptr<AudioPipeInfo>> &newPipeInfoList,
+                           const std::string &streamDescAdapterName,
+                           std::vector<std::shared_ptr<AudioPipeInfo>>::iterator &busPipeInter);
     void DecidePipesAndStreamAction(std::vector<std::shared_ptr<AudioPipeInfo>> &newPipeInfoList,
         std::map<uint32_t, std::shared_ptr<AudioPipeInfo>> streamDescToOldPipeInfo);
     void MoveStreamsToNormalPipes(std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamsToMove,
