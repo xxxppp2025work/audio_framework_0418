@@ -517,7 +517,8 @@ int32_t AudioVolumeManager::SetSystemVolumeLevel(AudioStreamType streamType, int
         return audioPolicyManager_.SetZoneVolumeLevel(zoneId,
             VolumeUtils::GetVolumeTypeFromStreamType(streamType), volumeLevel, volDeviceDesc);
     }
-    DeviceType curOutputDeviceType = audioActiveDevice_.GetCurrentOutputDeviceType();
+    CHECK_AND_RETURN_LOG(audioActiveDevice_.GetDeviceForVolume(streamType) != nullptr, "current device is nullptr");
+    DeviceType curOutputDeviceType = (audioActiveDevice_.GetDeviceForVolume(streamType))->deviceType_;
     curOutputDeviceType_ = curOutputDeviceType;
     int32_t ret = SetSystemVolumeLevelExternal(streamType, volumeLevel);
     if (ret == SUCCESS) {
