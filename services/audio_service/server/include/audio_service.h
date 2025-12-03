@@ -97,6 +97,7 @@ public:
     int32_t LinkProcessToEndpoint(sptr<AudioProcessInServer> process, std::shared_ptr<AudioEndpoint> endpoint);
     int32_t UnlinkProcessToEndpoint(sptr<AudioProcessInServer> process, std::shared_ptr<AudioEndpoint> endpoint);
     std::shared_ptr<AudioEndpoint> GetEndPointByType(AudioEndpoint::EndpointType type);
+    void SetEndpointMuteForSwitchDevice(bool isMmap, bool mute);
 #endif
 
     void Dump(std::string &dumpString);
@@ -163,7 +164,6 @@ private:
 
     void CheckFastSessionMuteState(uint32_t sessionId, sptr<AudioProcessInServer> process);
     int32_t GetReleaseDelayTime(std::shared_ptr<AudioEndpoint> endpoint, bool isSwitchStream, bool isRecord);
-    void SetEndpointMuteForSwitchDevice(bool isMmap, bool mute);
 #endif
     InnerCapFilterPolicy GetInnerCapFilterPolicy(int32_t innerCapId);
     bool ShouldBeInnerCap(const AudioProcessConfig &rendererConfig, int32_t innerCapId);
