@@ -890,6 +890,7 @@ void AudioService::CheckInnerCapForProcess(sptr<AudioProcessInServer> process, s
 int32_t AudioService::LinkProcessToEndpoint(sptr<AudioProcessInServer> process,
     std::shared_ptr<AudioEndpoint> endpoint)
 {
+    CHECK_AND_RETURN_RET_LOG(endpoint, false, "endpoint is null");
     int32_t ret = endpoint->LinkProcessStream(process, !GetHibernateState());
     if (ret != SUCCESS && endpoint->GetLinkedProcessCount() == 0 &&
         endpointList_.count(endpoint->GetEndpointName())) {
@@ -1105,6 +1106,7 @@ void AudioService::Dump(std::string &dumpString)
     std::unique_lock<std::mutex> processListLock(processListMutex_);
     // dump process
     for (auto paired : linkedPairedList_) {
+        CHECK_AND_RETURN_RET_LOG(paired.first != nullptr, false, "paired.first is nullptr");
         paired.first->Dump(dumpString);
     }
     // dump endpoint
