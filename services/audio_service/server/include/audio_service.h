@@ -163,6 +163,7 @@ private:
 
     void CheckFastSessionMuteState(uint32_t sessionId, sptr<AudioProcessInServer> process);
     int32_t GetReleaseDelayTime(std::shared_ptr<AudioEndpoint> endpoint, bool isSwitchStream, bool isRecord);
+    void SetEndpointMuteForSwitchDevice(bool isMmap, bool mute);
 #endif
     InnerCapFilterPolicy GetInnerCapFilterPolicy(int32_t innerCapId);
     bool ShouldBeInnerCap(const AudioProcessConfig &rendererConfig, int32_t innerCapId);
