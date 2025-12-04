@@ -122,6 +122,10 @@ public:
     int32_t ForceStopAudioStreamProxy(StopAudioType audioType);
     int32_t GetPrivacyType(const uint32_t sessionId, AudioPrivacyType &privacyType);
     int32_t SetNonInterruptMuteProxy(uint32_t sessionId, bool muteFlag);
+    void AddSinkAppInfoWhenMoveDevice(const uint32_t renderId, const int32_t type, const int32_t uid);
+    void RemoveSinkAppInfoWhenMoveDevice(const uint32_t renderId, const int32_t type, const int32_t uid);
+    void AddSourceAppInfoWhenMoveDevice(const uint32_t captureId, const int32_t type, const int32_t uid);
+    void RemoveSourceAppInfoWhenMoveDevice(const uint32_t captureId, const int32_t type, const int32_t uid);
 private:
     AudioServerProxy() {}
     ~AudioServerProxy() {}
