@@ -96,6 +96,7 @@ public:
     bool IsSupportedNearlink(const std::string &bundleName, int32_t apiVersion, bool hasSystemPermission);
 
     bool IsWirelessDevice(DeviceType deviceType);
+    static AudioStreamType GetStreamTypeFromStreamUsage(StreamUsage streamUsage);
 private:
     AudioPolicyUtils() : streamCollector_(AudioStreamCollector::GetAudioStreamCollector()),
         audioStateManager_(AudioStateManager::GetAudioStateManager()),
@@ -118,6 +119,7 @@ private:
     AudioPolicyConfigManager& audioConfigManager_;
 
     sptr<IStandardAudioPolicyManagerListener> queryBundleNameListCallback_ = nullptr;
+    static std::unordered_map<StreamUsage, AudioStreamType> streamUsageMap_;
 };
 
 }
