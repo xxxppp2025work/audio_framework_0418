@@ -544,10 +544,10 @@ napi_value NapiAudioSpatializationManager::updateAdaptiveSpatialRenderingEnabled
 
         if (context->intValue == ERR_PERMISSION_DENIED) {
             context->SignError(NAPI_ERR_NO_PERMISSION);
-        } else if (context->intValue != SUCCESS) {
-            context->SignError(NAPI_ERR_SYSTEM);
         } else if (context->intValue == ERR_DEVICE_NOT_SUPPORTED) {
             context->SignError(NAPI_ERR_UNAVAILABLE_ON_DEVICE);
+        } else if (context->intValue != SUCCESS) {
+            context->SignError(NAPI_ERR_SYSTEM);
         }
     };
 
