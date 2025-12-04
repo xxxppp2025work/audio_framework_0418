@@ -927,7 +927,8 @@ void AudioSpatializationService::UpdateDeviceSpatialMapInfo(std::string address,
     addressToDeviceSpatialInfoMap_[encryptedAddress] = deviceSpatialInfo;
 }
 
-void AudioSpatializationService::UpdateSpatialStateToNewDevice(std::string address) {
+void AudioSpatializationService::UpdateSpatialStateToNewDevice(std::string address)
+{
     std::lock_guard<std::mutex> lock(spatializationServiceMutex_);
     CHECK_AND_RETURN(!addressToSpatialEnabledMap_.count(address));
     AUDIO_INFO_LOG("UpdateSpatialStateToNewDevice enter");
