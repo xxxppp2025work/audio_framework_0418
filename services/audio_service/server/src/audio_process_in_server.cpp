@@ -691,6 +691,11 @@ AudioStreamType AudioProcessInServer::GetAudioStreamType()
     return processConfig_.streamType;
 }
 
+StreamUsage AudioProcessInServer::GetUsage()
+{
+    return processConfig_.rendererInfo.streamUsage;
+}
+
 AudioProcessConfig AudioProcessInServer::GetAudioProcessConfig()
 {
     return processConfig_;
