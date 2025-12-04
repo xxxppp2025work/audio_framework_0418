@@ -198,7 +198,11 @@ struct AudioMix : public Parcelable {
         parcel.WriteInt32(static_cast<int32_t>(deviceType));
         parcel.WriteInt32(static_cast<int32_t>(deviceRole));
         parcel.WriteString(busAddress);
-        parcel.WriteInt32Vector(streamUsages);
+        std::vector<int32_t> streamUsagesInt;
+        for(const auto &usage : streamUsages) {
+            streamUsagesInt.push_back(static_cast<int32_t>(usage));
+        }
+        parcel.WriteInt32Vector(streamUsagesInt);
         return true;
     }
 
@@ -213,7 +217,7 @@ struct AudioMix : public Parcelable {
         info->deviceType = static_cast<DeviceType>(parcel.ReadInt32());
         info->deviceRole = static_cast<DeviceRole>(parcel.ReadInt32());
         info->busAddress = parcel.ReadString();
-        info->streamUsages = parcel.ReadInt32Vector();
+        CHECK_AND_RETURN_LOG(parcel.ReadInt32Vector(&info->streamUsages), "Read stream usages fail");
         return info;
     }
 };
