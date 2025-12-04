@@ -19,8 +19,6 @@
 
 #include "audio_bus_selector.h"
 #include "audio_errors.h"
-#include "audio_zone_service.h"
-#include "audio_pipe_manager.h"
 #include "audio_module_info.h"
 
 #undef LOG_DOMAIN
@@ -53,7 +51,7 @@ std::vector<std::string> AudioBusSelector::GetBusAddressesByStreamDesc(
         return {};
     }
 
-    std::string zoneName = AudioZoneService::GetInstance().FindAudioZoneNameByUid(streamDesc->callerUid_);
+    std::string zoneName = audioZoneService_.FindAudioZoneNameByUid(streamDesc->callerUid_);
     CHECK_AND_RETURN_RET(zoneName != "", {});
 
     std::lock_guard<std::mutex> lock(audioMixMutex_);
@@ -74,7 +72,7 @@ std::vector<std::string> AudioBusSelector::GetBusAddressesByStreamDesc(
 
 std::string AudioBusSelector::GetSinkNameByStreamId(int32_t streamId)
 {
-    const auto &pipeInfoList = AudioPipeManager::GetPipeManager()->GetPipeList();
+    const auto &pipeInfoList = audioPipeManager_->GetPipeList();
     for (const auto &pipeInfo : pipeInfoList) {
         bool matchStream = std::any_of(pipeInfo->streamDescriptors_.begin(), pipeInfo->streamDescriptors_.end(),
                                        [streamId](const auto &desc) { return desc->sessionId_ == streamId; });
