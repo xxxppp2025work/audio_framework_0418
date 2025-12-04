@@ -28,9 +28,9 @@
 
 namespace OHOS {
 namespace AudioStandard {
-std::shared_ptr<AudioBusSelector> AudioBusSelector::GetBusSelector()
+AudioBusSelector &AudioBusSelector::GetBusSelector() noexcept
 {
-    static std::shared_ptr<AudioBusSelector> instance = std::make_shared<AudioBusSelector>();
+    static AudioBusSelector instance;
     return instance;
 }
 

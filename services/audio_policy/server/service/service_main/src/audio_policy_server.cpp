@@ -5601,7 +5601,7 @@ int32_t AudioPolicyServer::GetMinVolumeDegree(int32_t volumeType, int32_t device
 
 int32_t AudioPolicyServer::SetCustomAudioMix(const std::string &zoneName, const std::vector<AudioMix> &audioMixes)
 {
-    return AudioPipeSelector::GetPipeSelector().SetCustomAudioMix(zoneName, audioMixes);
+    return AudioPipeSelector::GetPipeSelector()->SetCustomAudioMix(zoneName, audioMixes);
 }
 
 } // namespace AudioStandard

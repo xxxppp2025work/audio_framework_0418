@@ -29,7 +29,7 @@ public:
     AudioBusSelector(const AudioBusSelector &) = delete;
     AudioBusSelector &operator=(const AudioBusSelector &) = delete;
 
-    static std::shared_ptr<AudioBusSelector> GetBusSelector();
+    static AudioBusSelector &GetBusSelector();
     int32_t SetCustomAudioMix(const std::string &zoneName, const std::vector<AudioMix> &audioMixes);
     std::vector<std::string> GetBusAddressesByStreamDesc(const std::shared_ptr<AudioStreamDescriptor> &streamDesc);
     std::string GetSinkNameByStreamId(int32_t streamId);
