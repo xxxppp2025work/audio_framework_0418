@@ -81,6 +81,9 @@ public:
     void OnAudioParamChange(const std::string &adapterName, const AudioParamKey key, const std::string &condition,
         const std::string &value) override;
 
+    int32_t AddAppInfo(SourceType type, int32_t uid, int32_t userId = 0) override;
+    int32_t RemoveAppInfo(SourceType type, int32_t uid, int32_t userId = 0) override;
+
 private:
     int32_t GetMmapBufferInfo(int &fd, uint32_t &totalSizeInframe, uint32_t &spanSizeInframe,
         uint32_t &byteSizePerFrame, uint32_t &syncInfoSize) override;
@@ -142,6 +145,8 @@ private:
     sptr<Ashmem> ashmemSource_ = nullptr;
     size_t bufferSize_ = 0;
 #endif
+    std::mutex appInfoMutex_;
+    std::unordered_map<SourceType, std::set<std::pair<int32_t, int32_t>>> streamAppInfoMap_;
 };
 
 } // namespace AudioStandard
