@@ -35,7 +35,7 @@ AudioBusSelector &AudioBusSelector::GetBusSelector() noexcept
 int32_t AudioBusSelector::SetCustomAudioMix(const std::string &zoneName, const std::vector<AudioMix> &audioMixes)
 {
     std::lock_guard<std::mutex> lock(audioMixMutex_);
-    AUDIO_INFO_LOG("Entered %{public}s, zoneName: %{public}s, audioMix size: %{public}zu", __func__, zoneName,
+    AUDIO_INFO_LOG("Entered %{public}s, zoneName: %{public}s, audioMix size: %{public}zu", __func__, zoneName.c_str(),
                    audioMixes.size());
     CHECK_AND_RETURN_RET_LOG(zoneName != "" && audioMixes.size() > 0, ERR_INVALID_PARAM,
                              "zoneName is empty or audioMix is empty.");
@@ -59,12 +59,12 @@ std::vector<std::string> AudioBusSelector::GetBusAddressesByStreamDesc(
     CHECK_AND_RETURN_RET(iter != audioMixMap_.end(), {});
 
     std::vector<std::string> busAddresses;
-    for (const auto &audioMix : iter.second) {
+    for (const auto &audioMix : iter->second) {
         if (audioMix.encodingType == streamDesc->rendererInfo_.encodingType &&
             std::any_of(
                 audioMix.streamUsages.begin(), audioMix.streamUsages.end(),
                 [&streamDesc](const StreamUsage &usage) { return usage == streamDesc->rendererInfo_.streamUsage; })) {
-            busAddressed.push_back(audioMix.busAddress);
+            busAddresses.push_back(audioMix.busAddress);
         }
     }
     return busAddresses;
@@ -75,7 +75,7 @@ std::string AudioBusSelector::GetSinkNameByStreamId(int32_t streamId)
     const auto &pipeInfoList = audioPipeManager_->GetPipeList();
     for (const auto &pipeInfo : pipeInfoList) {
         bool matchStream = std::any_of(pipeInfo->streamDescriptors_.begin(), pipeInfo->streamDescriptors_.end(),
-                                       [streamId](const auto &desc) { return desc->sessionId_ == streamId; });
+                                       [streamId](const auto &desc) { return static_cast<int32_t>(desc->sessionId_) == streamId; });
         CHECK_AND_RETURN_RET(!matchStream, pipeInfo->moduleInfo_.name);
     }
     return PORT_NONE;

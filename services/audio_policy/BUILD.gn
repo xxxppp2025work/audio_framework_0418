@@ -94,6 +94,7 @@ config("audio_policy_public_config") {
     "../../frameworks/native/hdiadapter_new/include/common",
     "../../interfaces/inner_api/native/audiocommon/include",
     "../../interfaces/inner_api/native/audiomanager/include",
+    "server/domain/zone/include",
   ]
 
   cflags = [
