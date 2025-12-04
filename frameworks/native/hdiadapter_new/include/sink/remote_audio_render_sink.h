@@ -103,6 +103,9 @@ public:
 
     void SetDmDeviceType(uint16_t dmDeviceType, DeviceType deviceType) override;
 
+    int32_t AddAppInfo(AudioStreamType type, int32_t uid, int32_t userId = 0) override;
+    int32_t RemoveAppInfo(AudioStreamType type, int32_t uid, int32_t userId = 0) override;
+
 private:
     static RemoteAudioFormat ConvertToHdiFormat(AudioSampleFormat format);
     static RemoteAudioCategory GetAudioCategory(AudioScene audioScene);
@@ -164,7 +167,8 @@ private:
     std::unordered_map<SplitStreamType, AudioStreamType> streamTypeMap_;
     std::unordered_map<SplitStreamType, StreamUsage> streamUsageMap_;
     bool appInfoNeedReset_ = false;
-    std::unordered_set<int32_t> appsUid_;
+    std::mutex appInfoMutex_;
+    std::unordered_map<AudioStreamType, std::set<std::pair<int32_t, int32_t>>> streamAppInfoMap_;
 };
 
 } // namespace AudioStandard

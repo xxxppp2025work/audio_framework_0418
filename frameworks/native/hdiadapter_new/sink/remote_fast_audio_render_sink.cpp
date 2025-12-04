@@ -106,6 +106,11 @@ int32_t RemoteFastAudioRenderSink::Start(void)
         return SUCCESS;
     }
 
+    {
+        std::lock_guard<std::mutex> lock(appInfoMutex_);
+        SetAudioParameter(AudioParamKey::NONE, "", GenerateAppInfoStr(streamAppInfoMap_));
+    }
+
     CHECK_AND_RETURN_RET_LOG(audioRender_ != nullptr, ERR_INVALID_HANDLE, "render is nullptr");
     int32_t ret = audioRender_->Start();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_NOT_STARTED, "start fail, ret: %{public}d", ret);
@@ -211,6 +216,10 @@ int32_t RemoteFastAudioRenderSink::RestoreRenderSink(void)
 void RemoteFastAudioRenderSink::SetAudioParameter(const AudioParamKey key, const std::string &condition,
     const std::string &value)
 {
+    AUDIO_INFO_LOG("key: %{public}d, condition: %{public}s, value: %{public}s", key, condition.c_str(), value.c_str());
+    CHECK_AND_RETURN_LOG(audioRender_ != nullptr, "render is nullptr");
+    int32_t ret = audioRender_->SetExtraParams(value.c_str());
+    CHECK_AND_RETURN_LOG(ret == SUCCESS, "set parameter fail, error code: %{public}d", ret);
 }
 
 std::string RemoteFastAudioRenderSink::GetAudioParameter(const AudioParamKey key, const std::string &condition)
@@ -534,6 +543,26 @@ int32_t RemoteFastAudioRenderSink::CheckPositionTime(void)
             AUDIO_INFO_LOG("check succ");
             return SUCCESS;
         }
+    }
+    return ERR_OPERATION_FAILED;
+}
+
+int32_t RemoteFastAudioRenderSink::AddAppInfo(AudioStreamType type, int32_t uid, int32_t userId)
+{
+    std::lock_guard<std::mutex> lock(appInfoMutex_);
+    streamAppInfoMap_[type].insert(std::make_pair(userId, uid));
+    SetAudioParameter(AudioParamKey::NONE, "", GenerateAppInfoStr(streamAppInfoMap_));
+    return SUCCESS;
+}
+
+int32_t RemoteFastAudioRenderSink::RemoveAppInfo(AudioStreamType type, int32_t uid, int32_t userId)
+{
+    std::lock_guard<std::mutex> lock(appInfoMutex_);
+    auto it = streamAppInfoMap_.find(type);
+    if (it != streamAppInfoMap_.end()) {
+        it->second.erase(std::make_pair(userId, uid));
+        SetAudioParameter(AudioParamKey::NONE, "", GenerateAppInfoStr(streamAppInfoMap_));
+        return SUCCESS;
     }
     return ERR_OPERATION_FAILED;
 }

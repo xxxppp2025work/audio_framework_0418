@@ -34,6 +34,7 @@
 #include "volume_tools.h"
 #include "core_service_handler.h"
 #include "stream_dfx_manager.h"
+#include "manager/hdi_adapter_manager.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -567,6 +568,7 @@ int32_t CapturerInServer::StartInner()
     }
 
     status_ = I_STATUS_STARTING;
+    AddSourceAppInfoForRemote();
     if (processConfig_.capturerInfo.sourceType == SOURCE_TYPE_PLAYBACK_CAPTURE) {
         PlaybackCapturerManager::GetInstance()->InitAllDupBuffer(innerCapId_);
     }
@@ -612,6 +614,7 @@ int32_t CapturerInServer::Pause()
     }
 
     status_ = I_STATUS_PAUSING;
+    RemoveSourceAppInfoForRemote();
     int ret = stream_->Pause();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Pause stream failed, reason: %{public}d", ret);
     CoreServiceHandler::GetInstance().UpdateSessionOperation(streamIndex_, SESSION_OPERATION_PAUSE);
@@ -680,6 +683,7 @@ int32_t CapturerInServer::Stop()
         return ERR_ILLEGAL_STATE;
     }
     status_ = I_STATUS_STOPPING;
+    RemoveSourceAppInfoForRemote();
 
     if (capturerClock_ != nullptr) {
         capturerClock_->Stop();
@@ -936,6 +940,26 @@ inline void CapturerInServer::CaptureConcurrentCheck(uint32_t streamIndex)
     std::atomic_store(&lastStatus_, status_);
     int32_t ret = CoreServiceHandler::GetInstance().CaptureConcurrentCheck(streamIndex);
     AUDIO_INFO_LOG("ret:%{public}d streamIndex_:%{public}d status_:%{public}u", ret, streamIndex, status_.load());
+}
+
+void CapturerInServer::AddSourceAppInfoForRemote()
+{
+    uint32_t sourceId = CoreServiceHandler::GetInstance().GetRenderOrSourceIdBySessionId(streamIndex_);
+    CHECK_AND_RETURN(sourceId != HDI_INVALID_ID);
+    std::shared_ptr<IAudioCaptureSource> audioCapturerSource =
+        HdiAdapterManager::GetInstance().GetCaptureSource(sourceId, false);
+    CHECK_AND_RETURN_LOG(audioCapturerSource != nullptr, "get source failed");
+    audioCapturerSource->AddAppInfo(processConfig_.capturerInfo.sourceType, processConfig_.appInfo.appUid);
+}
+
+void CapturerInServer::RemoveSourceAppInfoForRemote()
+{
+    uint32_t sourceId = CoreServiceHandler::GetInstance().GetRenderOrSourceIdBySessionId(streamIndex_);
+    CHECK_AND_RETURN(sourceId != HDI_INVALID_ID);
+    std::shared_ptr<IAudioCaptureSource> audioCapturerSource =
+        HdiAdapterManager::GetInstance().GetCaptureSource(sourceId, false);
+    CHECK_AND_RETURN_LOG(audioCapturerSource != nullptr, "get source failed");
+    audioCapturerSource->RemoveAppInfo(processConfig_.capturerInfo.sourceType, processConfig_.appInfo.appUid);
 }
 // LCOV_EXCL_STOP
 } // namespace AudioStandard
