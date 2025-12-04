@@ -2159,7 +2159,7 @@ int32_t AudioRendererPrivate::UnsetOffloadModeInner() const
 
 // Inner function. Must be called with AudioRendererPrivate::rendererMutex_
 // or AudioRendererPrivate::streamMutex_ held.
-RendererState AudioRendererPrivate::GetStatusInner()
+RendererState AudioRendererPrivate::GetStatusInner() const
 {
     if (IsNoStreamRenderer()) {
         return state_;
