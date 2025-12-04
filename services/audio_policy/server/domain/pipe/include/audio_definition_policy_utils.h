@@ -34,6 +34,7 @@ class AudioDefinitionPolicyUtils {
 public:
     static uint32_t PcmFormatToBytes(AudioSampleFormat format);
     static AudioChannel ConvertLayoutToAudioChannel(AudioChannelLayout layout);
+    static DeviceType GetDeviceTypeFromStr(std::string deviceTypeStr);
 private:
     AudioDefinitionPolicyUtils() {}
     ~AudioDefinitionPolicyUtils() {}
