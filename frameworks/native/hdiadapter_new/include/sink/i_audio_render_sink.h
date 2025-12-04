@@ -144,6 +144,9 @@ public:
     virtual void RegisterCurrentDeviceCallback(const std::function<void(bool)> &callback) {}
 
     virtual void SetBluetoothSinkParam(AudioParamKey key, std::string condition, std::string value) {}
+
+    virtual int32_t AddAppInfo(StreamUsage type, int32_t uid, int32_t userId = 0) SUCCESS_RET
+    virtual int32_t RemoveAppInfo(StreamUsage type, int32_t uid, int32_t userId = 0) SUCCESS_RET
 };
 
 } // namespace AudioStandard

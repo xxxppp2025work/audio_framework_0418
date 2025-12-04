@@ -196,5 +196,25 @@ HWTEST_F(RemoteAudioCaptureSourceUnitTest, RemoteSourceUnitTest_008, TestSize.Le
     EXPECT_EQ(ret, ERR_NOT_SUPPORTED);
 }
 
+/**
+ * @tc.name   : Test RemoteSource API
+ * @tc.number : RemoteSourceUnitTest_009
+ * @tc.desc   : Test remote source update app info
+ */
+HWTEST_F(RemoteAudioCaptureSourceUnitTest, RemoteSourceUnitTest_009, TestSize.Level1)
+{
+    EXPECT_TRUE(source_ && source_->IsInited());
+    int32_t ret = source_->AddAppInfo(SOURCE_TYPE_MIC, 0, 20000001);
+    EXPECT_EQ(ret, SUCCESS);
+    ret = source_->AddAppInfo(SOURCE_TYPE_VOICE_CALL, 0, 20000002);
+    EXPECT_EQ(ret, SUCCESS);
+    ret = source_->RemoveAppInfo(SOURCE_TYPE_VOICE_COMMUNICATION, 0, 20000003);
+    EXPECT_NE(ret, SUCCESS);
+    ret = source_->RemoveAppInfo(SOURCE_TYPE_MIC, 0, 20000001);
+    EXPECT_EQ(ret, SUCCESS);
+    ret = source_->RemoveAppInfo(SOURCE_TYPE_VOICE_CALL, 0, 20000002);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
 } // namespace AudioStandard
 } // namespace OHOS

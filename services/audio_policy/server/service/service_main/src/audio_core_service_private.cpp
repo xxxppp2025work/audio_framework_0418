@@ -1075,7 +1075,7 @@ void AudioCoreService::ProcessInputPipeNew(std::shared_ptr<AudioPipeInfo> pipeIn
                 if (desc->streamStatus_ != STREAM_STATUS_STARTED) {
                     MoveStreamSource(desc, sourceOutputs);
                 } else {
-                    MoveToNewInputDevice(desc, sourceOutputs);
+                    MoveToNewInputDevice(desc, sourceOutputs, pipeInfo);
                 }
                 break;
             case AUDIO_STREAM_ACTION_RECREATE:
@@ -1113,7 +1113,7 @@ void AudioCoreService::ProcessInputPipeUpdate(std::shared_ptr<AudioPipeInfo> pip
                 if (desc->streamStatus_ != STREAM_STATUS_STARTED) {
                     MoveStreamSource(desc, sourceOutputs);
                 } else {
-                    MoveToNewInputDevice(desc, sourceOutputs);
+                    MoveToNewInputDevice(desc, sourceOutputs, pipeInfo);
                 }
                 break;
             case AUDIO_STREAM_ACTION_RECREATE:
@@ -1165,6 +1165,12 @@ std::string AudioCoreService::GetAdapterNameBySessionId(uint32_t sessionId)
     AUDIO_INFO_LOG("SessionId %{public}u", sessionId);
     std::string adapterName = pipeManager_->GetAdapterNameBySessionId(sessionId);
     return adapterName;
+}
+
+uint32_t AudioCoreService::GetRenderOrSourceIdBySessionId(uint32_t sessionId)
+{
+    uint32_t renderId = pipeManager_->GetRenderOrSourceIdBySessionId(sessionId);
+    return renderId;
 }
 
 int32_t AudioCoreService::GetProcessDeviceInfoBySessionId(uint32_t sessionId,
@@ -1340,6 +1346,8 @@ void AudioCoreService::MoveToNewOutputDevice(std::shared_ptr<AudioStreamDescript
 
     CHECK_AND_RETURN_LOG(IsNewDevicePlaybackSupported(streamDesc), "new device not support playback");
 
+    UpdateAppInfoWhenMoveDevice(streamDesc, pipeInfo);
+
     auto ret = (newDeviceDesc->networkId_ == LOCAL_NETWORK_ID)
         ? MoveToLocalOutputDevice(targetSinkInputs, pipeInfo, newDeviceDesc)
         : MoveToRemoteOutputDevice(targetSinkInputs, pipeInfo, newDeviceDesc);
@@ -1469,7 +1477,7 @@ void AudioCoreService::MoveStreamSource(std::shared_ptr<AudioStreamDescriptor> s
 }
 
 void AudioCoreService::MoveToNewInputDevice(std::shared_ptr<AudioStreamDescriptor> streamDesc,
-    const std::vector<SourceOutput>& sourceOutputs)
+    const std::vector<SourceOutput> &sourceOutputs, const std::shared_ptr<AudioPipeInfo> &pipeInfo)
 {
     Trace trace("AudioCoreService::MoveToNewInputDevice");
     std::vector<SourceOutput> targetSourceOutputs = FilterSourceOutputs(streamDesc->sessionId_, sourceOutputs);
@@ -1485,6 +1493,8 @@ void AudioCoreService::MoveToNewInputDevice(std::shared_ptr<AudioStreamDescripto
             streamDesc->newDeviceDescs_.front()->deviceType_,
             GetEncryptAddr(streamDesc->newDeviceDescs_.front()->macAddress_).c_str());
     }
+
+    UpdateAppInfoWhenMoveDevice(streamDesc, pipeInfo);
 
     // MoveSourceOuputByIndexName
     auto ret = (streamDesc->newDeviceDescs_.front()->networkId_ == LOCAL_NETWORK_ID)
@@ -3533,6 +3543,39 @@ void AudioCoreService::HandleNearlinkErrResultAsync(int32_t result, shared_ptr<A
     } else {
         devDesc->exceptionFlag_ = true;
         GetEventEntry()->OnDeviceInfoUpdated(*devDesc, EXCEPTION_FLAG_UPDATE);
+    }
+}
+
+void AudioCoreService::UpdateAppInfoWhenMoveDevice(std::shared_ptr<AudioStreamDescriptor> streamDesc,
+    std::shared_ptr<AudioPipeInfo> pipeInfo)
+{
+    CHECK_AND_RETURN_LOG(pipeInfo != nullptr, "pipeInfo is nullptr");
+    uint32_t prePipeId = HDI_INVALID_ID;
+    if (streamDesc->oldDeviceDescs_.size() > 0 &&
+        streamDesc->oldDeviceDescs_.front()->IsRemote()) {
+        prePipeId = AudioPipeManager::GetPipeManager()->GetRenderOrSourceIdBySessionId(streamDesc->sessionId_);
+    }
+    CHECK_AND_RETURN_LOG(prePipeId != pipeInfo->id_, "same pipe no need update");
+
+    int32_t appUid = streamDesc->appInfo_.appUid;
+    if (prePipeId != HDI_INVALID_ID) {
+        if (pipeInfo->pipeRole_ == PIPE_ROLE_INPUT) {
+            AudioServerProxy::GetInstance().RemoveSourceAppInfoWhenMoveDevice(prePipeId,
+                static_cast<int32_t>(streamDesc->capturerInfo_.sourceType), appUid);
+        } else if (pipeInfo->pipeRole_ == PIPE_ROLE_OUTPUT) {
+            AudioServerProxy::GetInstance().RemoveSinkAppInfoWhenMoveDevice(prePipeId,
+                static_cast<int32_t>(streamDesc->rendererInfo_.streamUsage), appUid);
+        }
+    }
+
+    if (pipeInfo->adapterName_ == "remote") {
+        if (pipeInfo->pipeRole_ == PIPE_ROLE_INPUT) {
+            AudioServerProxy::GetInstance().AddSourceAppInfoWhenMoveDevice(prePipeId,
+                static_cast<int32_t>(streamDesc->capturerInfo_.sourceType), appUid);
+        } else if (pipeInfo->pipeRole_ == PIPE_ROLE_OUTPUT) {
+            AudioServerProxy::GetInstance().AddSinkAppInfoWhenMoveDevice(prePipeId,
+                static_cast<int32_t>(streamDesc->rendererInfo_.streamUsage), appUid);
+        }
     }
 }
 } // namespace AudioStandard
