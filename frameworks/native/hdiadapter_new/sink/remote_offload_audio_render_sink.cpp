@@ -139,6 +139,10 @@ int32_t RemoteOffloadAudioRenderSink::Start(void)
     }
     AudioXCollie audioXCollie("RemoteOffloadAudioRenderSink::Start", TIMEOUT_SECONDS_10,
          nullptr, nullptr, AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
+    {
+        std::lock_guard<std::mutex> lock(appInfoMutex_);
+        SetAudioParameter(AudioParamKey::NONE, "", GenerateAppInfoStr(streamAppInfoMap_));
+    }
     CHECK_AND_RETURN_RET_LOG(audioRender_ != nullptr, ERR_INVALID_HANDLE, "render is nullptr");
     int32_t ret = audioRender_->Start();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_NOT_STARTED, "start fail, ret: %{public}d", ret);
@@ -791,18 +795,6 @@ int32_t RemoteOffloadAudioRenderSink::UpdateAppsUid(const std::vector<int32_t> &
     CHECK_AND_RETURN_RET_LOG(runningLock_, ERR_INVALID_HANDLE, "running lock is nullptr");
     runningLock_->UpdateAppsUid(appsUid.cbegin(), appsUid.cend());
 #endif
-    std::unordered_set<int32_t> lastAppsUid = appsUid_;
-    std::unordered_set<int32_t> appsUidSet(appsUid.cbegin(), appsUid.cend());
-    appsUid_ = std::move(appsUidSet);
-    if (appsUid_ != lastAppsUid || appInfoNeedReset_) {
-        appInfoNeedReset_ = true;
-        CHECK_AND_RETURN_RET_LOG(audioRender_ != nullptr, ERR_INVALID_HANDLE, "audioRender_ is null");
-        std::string appInfoStr = GenerateAppsUidStr(appsUid_);
-        int32_t ret = audioRender_->SetExtraParams(appInfoStr.c_str());
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_INVALID_HANDLE, "SetExtraParams error");
-        AUDIO_INFO_LOG("set parameter: %{public}s", appInfoStr.c_str());
-        appInfoNeedReset_ = false;
-    }
     return SUCCESS;
 }
 
@@ -1106,6 +1098,26 @@ void RemoteOffloadAudioRenderSink::UpdateSinkState(bool started)
 {
     callback_.OnRenderSinkStateChange(GenerateUniqueID(AUDIO_HDI_RENDER_ID_BASE, HDI_RENDER_OFFSET_REMOTE_OFFLOAD),
         started);
+}
+
+int32_t RemoteOffloadAudioRenderSink::AddAppInfo(AudioStreamType type, int32_t uid, int32_t userId)
+{
+    std::lock_guard<std::mutex> lock(appInfoMutex_);
+    streamAppInfoMap_[type].insert(std::make_pair<userId, uid>);
+    SetAudioParameter(AudioParamKey::NONE, "", GenerateAppInfoStr(streamAppInfoMap_));
+    return SUCCESS;
+}
+
+int32_t RemoteOffloadAudioRenderSink::RemoveAppInfo(AudioStreamType type, int32_t uid, int32_t userId)
+{
+    std::lock_guard<std::mutex> lock(appInfoMutex_);
+    auto it = streamAppInfoMap_.find(type);
+    if (it != streamAppInfoMap_.end()) {
+        it->second.erase(std::make_pair(userId, uid));
+        SetAudioParameter(AudioParamKey::NONE, "", GenerateAppInfoStr(streamAppInfoMap_));
+        return SUCCESS;
+    }
+    return ERR_OPERATION_FAILED;
 }
 
 } // namespace AudioStandard
