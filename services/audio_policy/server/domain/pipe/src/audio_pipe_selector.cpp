@@ -193,14 +193,14 @@ void AudioPipeSelector::DecideFinalRouteFlag(std::vector<std::shared_ptr<AudioSt
 void AudioPipeSelector::HandleFindBusPipe(const std::vector<std::string> &busAddresses,
                                           const std::vector<std::shared_ptr<AudioPipeInfo>> &newPipeInfoList,
                                           const std::string &streamDescAdapterName,
-                                          std::vector<std::shared_ptr<AudioPipeInfo>>::iterator &busPipeInter)
+                                          std::vector<std::shared_ptr<AudioPipeInfo>>::iterator &busPipeIter)
 {
-    auto findPipe = [](const std::vector<std::shared_ptr<AudioPipeInfo>> &pipeInfos, const auto &condition) {
+    auto findPipe = [&](const std::vector<std::shared_ptr<AudioPipeInfo>> &pipeInfos, const auto &condition) {
                 return std::find_if(pipeInfos.begin(), pipeInfos.end(), condition);
     };
     if (busAddresses.size() == 1) {
         // Vehicle system scenario enter.
-        busPipeInter = findPipe(newPipeInfoList, [&busAddresses](const std::shared_ptr<AudioPipeInfo> &newPipeInfo) {
+        busPipeIter = findPipe(newPipeInfoList, [&busAddresses](const std::shared_ptr<AudioPipeInfo> &newPipeInfo) {
             return newPipeInfo->moduleInfo_.name == busAddresses[0];
         });
     } else if (busAddresses.size() > 1) {
@@ -208,11 +208,11 @@ void AudioPipeSelector::HandleFindBusPipe(const std::vector<std::string> &busAdd
         std::vector<std::shared_ptr<AudioPipeInfo>> filterPipeInfos(newPipeInfoList.size());
         std::copy_if(newPipeInfoList.begin(), newPipeInfoList.end(), std::back_inserter(filterPipeInfos),
                      [&busAddresses](const auto &pipeInfo) {
-                         return std::any_if(busAddresses.begin(), busAddresses.end(), [&](const auto &busAddress) {
+                         return std::any_of(busAddresses.begin(), busAddresses.end(), [&](const auto &busAddress) {
                              return pipeInfo->moduleInfo_.name == busAddress;
                          });
                      });
-        busPipeInter = findPipe(filterPipeInfos, [&](const std::shared_ptr<AudioPipeInfo> &newPipeInfo) {
+        busPipeIter = findPipe(filterPipeInfos, [&](const std::shared_ptr<AudioPipeInfo> &newPipeInfo) {
             return newPipeInfo->routeFlag_ == streamDesc->routeFlag_ &&
                            newPipeInfo->adapterName_ == streamDescAdapterName &&
                            newPipeInfo->audioStreamInfo_ == streamDesc->streamInfo_;
@@ -241,7 +241,7 @@ void AudioPipeSelector::HandleFindMatchPipe(
             streamDescAdapterName = "primary";
         }
         // find if curStream's prefer pipe has already exist
-        matchPipeIter = std::find_if(newPipeInfoList.begin(), newPipeInfoList.end()
+        matchPipeIter = std::find_if(newPipeInfoList.begin(), newPipeInfoList.end(),
                                     [&](const std::shared_ptr<AudioPipeInfo> &newPipeInfo) {
                                         return newPipeInfo->routeFlag_ == streamDesc->routeFlag_ &&
                                                newPipeInfo->adapterName_ == streamDescAdapterName;

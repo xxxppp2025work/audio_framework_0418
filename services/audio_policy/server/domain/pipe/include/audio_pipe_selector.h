@@ -65,7 +65,7 @@ private:
     void HandleFindBusPipe(const std::vector<std::string> &busAddresses,
                            const std::vector<std::shared_ptr<AudioPipeInfo>> &newPipeInfoList,
                            const std::string &streamDescAdapterName,
-                           std::vector<std::shared_ptr<AudioPipeInfo>>::iterator &busPipeInter);
+                           std::vector<std::shared_ptr<AudioPipeInfo>>::iterator &busPipeIter);
     void HandleFindMatchPipe(const std::vector<std::string> &busAddresses,
                              const std::vector<std::shared_ptr<AudioPipeInfo>> &newPipeInfoList,
                              const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
