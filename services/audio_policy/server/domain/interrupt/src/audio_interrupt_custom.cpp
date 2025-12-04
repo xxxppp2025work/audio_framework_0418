@@ -69,7 +69,7 @@ void AudioInterruptCustom::CeliaCustomFocus(const AudioInterrupt &incomingInterr
     const AudioInterrupt &activeInterrupt, AudioFocuState &incomingState,
     InterruptEventInternal &interruptEvent, const std::string &appName)
 {
-    if (appName != CELIA_APP_NAME) {
+    if (appName.empty() || appName != CELIA_APP_NAME) {
         return;
     }
     SourceType incomingSourceType = incomingInterrupt.audioFocusType.sourceType;
