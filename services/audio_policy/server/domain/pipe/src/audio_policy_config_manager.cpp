@@ -840,7 +840,7 @@ void AudioPolicyConfigManager::SortStreamPropInfosBySampleRate(
 }
 
 std::shared_ptr<PipeStreamPropInfo> AudioPolicyConfigManager::GetDynamicStreamPropInfoFromPipe(
-    std::shared_ptr<AdapterPipeInfo> &info, const AudioStreamInfo &streamInfo)
+    std::shared_ptr<AdapterPipeInfo> &info, AudioStreamInfo matchStreamInfo)
 {
     std::unique_lock<std::mutex> lock(info->dynamicMtx_);
     CHECK_AND_RETURN_RET(info && !info->dynamicStreamPropInfos_.empty(), nullptr);
@@ -848,12 +848,6 @@ std::shared_ptr<PipeStreamPropInfo> AudioPolicyConfigManager::GetDynamicStreamPr
     AUDIO_INFO_LOG("use dynamic streamProp");
 
     SortStreamPropInfosBySampleRate(info->dynamicStreamPropInfos_);
-    AudioStreamInfo matchStreamInfo = streamInfo;
-    // for audiovivid, need convert to 5.1.2 channelLayout
-    if (streamInfo.encoding == AudioEncodingType::ENCODING_AUDIOVIVID) {
-        matchStreamInfo.channels = CHANNEL_8;
-        matchStreamInfo.channelLayout = CH_LAYOUT_5POINT1POINT2;
-    }
 
     std::list<std::shared_ptr<PipeStreamPropInfo>> matchInfos;
     std::function<bool(std::shared_ptr<PipeStreamPropInfo>)> limitFunc;
@@ -892,6 +886,29 @@ std::shared_ptr<PipeStreamPropInfo> AudioPolicyConfigManager::GetDynamicStreamPr
         GetSuitableStreamPropInfo(matchStreamInfo.format, matchStreamInfo.samplingRate, info->dynamicStreamPropInfos_);
 }
 
+std::shared_ptr<PipeStreamPropInfo> AudioPolicyConfigManager::GetDynamicStreamPropInfoFromPipeForViVid(
+    std::shared_ptr<AdapterPipeInfo> &info, AudioStreamInfo streamInfo)
+{
+    std::vector<std::pair<AudioChannel, AudioChannelLayout>> channelLayouts = {
+        {CHANNEL_12, CH_LAYOUT_7POINT1POINT4},
+        {CHANNEL_8, CH_LAYOUT_5POINT1POINT2}
+    };
+    AudioStreamInfo matchStreamInfo = streamInfo;
+    for (auto layout : channelLayouts) {
+        matchStreamInfo.channels = layout.first;
+        matchStreamInfo.channelLayout = layout.second;
+        auto prop = GetDynamicStreamPropInfoFromPipe(info, matchStreamInfo);
+        CHECK_AND_CONTINUE(prop != nullptr && prop->channelLayout_ == layout.second);
+        AUDIO_INFO_LOG("select channelLayout %{public}llx from device ability",
+            static_cast<unsigned long long>(layout.second));
+        return prop;
+    }
+    AUDIO_INFO_LOG("no match channelLayout, use default");
+    matchStreamInfo.channels = channelLayouts.back().first;
+    matchStreamInfo.channelLayout = channelLayouts.back().second;
+    return GetDynamicStreamPropInfoFromPipe(info, matchStreamInfo);
+}
+
 bool AudioPolicyConfigManager::MatchStreamPropInfo(std::shared_ptr<PipeStreamPropInfo> &info,
     std::shared_ptr<AdapterPipeInfo> &adapterPipeInfo, const AudioStreamInfo &streamInfo)
 {
@@ -911,7 +928,12 @@ std::shared_ptr<PipeStreamPropInfo> AudioPolicyConfigManager::GetStreamPropInfoF
     CHECK_AND_RETURN_RET_LOG(info != nullptr, nullptr, "info is nullptr");
     // use dynamic streamprop
     if (!info->dynamicStreamPropInfos_.empty()) {
-        return GetDynamicStreamPropInfoFromPipe(info, streamInfo);
+        if (streamInfo.encoding == AudioEncodingType::ENCODING_AUDIOVIVID) {
+            return GetDynamicStreamPropInfoFromPipeForViVid(info, streamInfo);
+        } else {
+            AudioStreamInfo matchStreamInfo = streamInfo;
+            return GetDynamicStreamPropInfoFromPipe(info, matchStreamInfo);
+        }
     }
 
     // use xml config streamprop
