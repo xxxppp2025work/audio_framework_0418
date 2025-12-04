@@ -1106,7 +1106,7 @@ void AudioService::Dump(std::string &dumpString)
     std::unique_lock<std::mutex> processListLock(processListMutex_);
     // dump process
     for (auto paired : linkedPairedList_) {
-        CHECK_AND_RETURN_LOG(paired.first != nullptr, false, "paired.first is nullptr");
+        CHECK_AND_RETURN_LOG(paired.first != nullptr, "paired.first is nullptr");
         paired.first->Dump(dumpString);
     }
     // dump endpoint
