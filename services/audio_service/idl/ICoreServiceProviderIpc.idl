@@ -61,4 +61,5 @@ interface ICoreServiceProviderIpc {
     void A2dpOffloadGetRenderPosition([out] unsigned int delayValue, [out] unsigned long sendDataSize, [out] unsigned int timeStamp, [out] int ret);
     void OnCheckActiveMusicTime([in] String reason);
     [oneway] void CaptureConcurrentCheck([in] unsigned int sessionID);
+    void GetRenderOrSourceIdBySessionId([in] unsigned int sessionId, [out] unsigned int pipeId);
 }

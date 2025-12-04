@@ -714,5 +714,44 @@ int32_t AudioServerProxy::SetNonInterruptMuteProxy(uint32_t sessionId, bool mute
     IPCSkeleton::SetCallingIdentity(identity);
     return ret;
 }
+
+void AudioServerProxy::AddSinkAppInfoWhenMoveDevice(const uint32_t renderId, const int32_t type,
+    const int32_t uid)
+{
+    const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
+    CHECK_AND_RETURN_LOG(gsp != nullptr, "Service proxy unavailable");
+    std::string identity = IPCSkeleton::ResetCallingIdentity();
+    gsp->AddSinkAppInfoWhenMoveDevice();
+    IPCSkeleton::SetCallingIdentity(identity);
+}
+
+void AudioServerProxy::RemoveSinkAppInfoWhenMoveDevice(const uint32_t renderId, const int32_t type,
+    const int32_t uid)
+{
+    const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
+    CHECK_AND_RETURN_LOG(gsp != nullptr, "Service proxy unavailable");
+    std::string identity = IPCSkeleton::ResetCallingIdentity();
+    gsp->RemoveSinkAppInfoWhenMoveDevice();
+    IPCSkeleton::SetCallingIdentity(identity);
+}
+
+void AudioServerProxy::AddSourceAppInfoWhenMoveDevice(const uint32_t captureId, const int32_t type,
+    const int32_t uid)
+{
+    const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
+    CHECK_AND_RETURN_LOG(gsp != nullptr, "Service proxy unavailable");
+    std::string identity = IPCSkeleton::ResetCallingIdentity();
+    gsp->AddSourceAppInfoWhenMoveDevice();
+    IPCSkeleton::SetCallingIdentity(identity);
+}
+
+void AudioServerProxy::RemoveSourceAppInfoWhenMoveDevice(const uint32_t captureId, const int32_t type, const int32_t uid)
+{
+    const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
+    CHECK_AND_RETURN_LOG(gsp != nullptr, "Service proxy unavailable");
+    std::string identity = IPCSkeleton::ResetCallingIdentity();
+    gsp->RemoveSourceAppInfoWhenMoveDevice();
+    IPCSkeleton::SetCallingIdentity(identity);
+}
 }
 }

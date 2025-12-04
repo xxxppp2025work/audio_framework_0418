@@ -3491,16 +3491,19 @@ HWTEST(AudioUtilsUnitTest, GetStreamUsagesByVolumeType_001, TestSize.Level1)
 }
 
 /**
-* @tc.name  : Test GenerateAppsUidStr  API
+* @tc.name  : Test GenerateAppInfoStr  API
 * @tc.type  : FUNC
-* @tc.number: GenerateAppsUidStr_001
-* @tc.desc  : Test GenerateAppsUidStr API
+* @tc.number: GenerateAppInfoStr_001
+* @tc.desc  : Test GenerateAppInfoStr API
 */
-HWTEST(AudioUtilsUnitTest, GenerateAppsUidStr_001, TestSize.Level1)
+HWTEST(AudioUtilsUnitTest, GenerateAppInfoStr_001, TestSize.Level1)
 {
-    std::unordered_set<int32_t> appsUid = { 20000001, 20000002 };
+    std::unordered_map<AudioStreamType, std::set<std::pair<int32_t, int32_t>>> streamAppInfoMap = {
+        {STREAM_MUSIC, {{0, 20000001}, {0, 20000002}}},
+        {STREAM_MOVIE, {{0, 20000003}, {0, 20000004}}},
+    };
     std::string ret = "";
-    ret = GenerateAppsUidStr(appsUid);
+    ret = GenerateAppInfoStr(streamAppInfoMap);
     EXPECT_NE(ret, "");
 }
 } // namespace AudioStandard
