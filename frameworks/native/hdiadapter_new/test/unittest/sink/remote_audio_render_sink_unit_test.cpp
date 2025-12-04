@@ -169,31 +169,20 @@ HWTEST_F(RemoteAudioRenderSinkUnitTest, RemoteSinkUnitTest_006, TestSize.Level1)
 /**
  * @tc.name   : Test RemoteSink API
  * @tc.number : RemoteSinkUnitTest_007
- * @tc.desc   : Test remote sink update app uid
+ * @tc.desc   : Test remote sink add app info
  */
 HWTEST_F(RemoteAudioRenderSinkUnitTest, RemoteSinkUnitTest_007, TestSize.Level1)
 {
     EXPECT_TRUE(sink_ && sink_->IsInited());
-    std::vector<int32_t> appsUid = {};
-    int32_t ret = sink_->UpdateAppsUid(appsUid);
+    int32_t ret = sink_->AddAppInfo(STREAM_USAGE_MUSIC, 0, 20000001);
     EXPECT_EQ(ret, SUCCESS);
-
-    appsUid.push_back(20000001);
-    appsUid.push_back(20000002);
-    ret = sink_->UpdateAppsUid(appsUid);
+    ret = sink_->AddAppInfo(STREAM_USAGE_MOVIE, 0, 20000002);
     EXPECT_EQ(ret, SUCCESS);
-
-    ret = sink_->Start();
+    ret = sink_->RemoveAppInfo(STREAM_USAGE_GAME, 0, 20000003);
+    EXPECT_NE(ret, SUCCESS);
+    ret = sink_->RemoveAppInfo(STREAM_USAGE_MUSIC, 0, 20000001);
     EXPECT_EQ(ret, SUCCESS);
-
-    ret = sink_->UpdateAppsUid(appsUid);
-    EXPECT_EQ(ret, SUCCESS);
-
-    appsUid.clear();
-    ret = sink_->UpdateAppsUid(appsUid);
-    EXPECT_EQ(ret, SUCCESS);
-
-    ret = sink_->Stop();
+    ret = sink_->RemoveAppInfo(STREAM_USAGE_MOVIE, 0, 20000002);
     EXPECT_EQ(ret, SUCCESS);
 }
 

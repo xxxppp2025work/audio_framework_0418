@@ -1519,5 +1519,39 @@ HWTEST_F(AudioPipeManagerUnitTest, GetPaIndexByName_001, TestSize.Level1)
     ret = audioPipeManager->GetPaIndexByName("aaa");
     EXPECT_EQ(123, ret);
 }
+
+/**
+ * @tc.name: GetRenderOrSourceIdBySessionId_001
+ * @tc.desc: Test GetRenderOrSourceIdBySessionId when finding a matching sessionId.
+ * @tc.type: FUNC
+ * @tc.require: #I5Y4MZ
+ */
+HWTEST_F(AudioPipeManagerUnitTest, GetRenderOrSourceIdBySessionId_001, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    EXPECT_NE(nullptr, audioPipeManager);
+    audioPipeManager->curPipeList_.clear();
+
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->id_ = 1;
+    pipeInfo->adapterName_ = "remote";
+
+    std::make_shared<AudioStreamDescriptor> desc1 = std::make_shared<AudioStreamDescriptor>();
+    desc1->sessionId_ = 123;
+    desc1->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
+    desc1->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_SPEAKER;
+    pipeInfo->streamDescriptors_.push_back(desc1);
+
+    std::make_shared<AudioStreamDescriptor> desc2 = std::make_shared<AudioStreamDescriptor>();
+    desc2->sessiondId_ = 456;
+    desc2->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
+    desc2->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_SPEAKER;
+    pipeInfo->streamDescriptors_.push_back(desc2);
+    audioPipeManager->AddAudioPipeInfo(pipeInfo);
+
+    uint32_t targetSessionId = 123;
+    uint32_t result = audioPipeManager->GetRenderOrSourceIdBySessionId(targetSessionId);
+    EXPECT_NE(result, HDI_INVALID_ID);
+}
 } // namespace AudioStandard
 } // namespace OHOS
