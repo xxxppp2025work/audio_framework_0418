@@ -24,6 +24,10 @@ using namespace testing::ext;
 
 namespace OHOS {
 namespace AudioStandard {
+
+const uint32_t TEST_SESSION_ID = 10000;
+const int32_t TEST_ERR_STREAM_CHANGE_TYPE = 100;
+
 class OffloadAudioRenderSinkUnitTest : public testing::Test {
 public:
     static void SetUpTestCase();
@@ -172,6 +176,62 @@ HWTEST_F(OffloadAudioRenderSinkUnitTest, OffloadSinkUnitTest_007, TestSize.Level
     sink_->SetSpeed(1.0f);
     sink_->SetSpeed(3.0f);
     sink_->SetSpeed(3.25f);
+}
+
+/**
+ * @tc.name   : Test ChangePipeStream API
+ * @tc.number : ChangePipeStream_001
+ * @tc.desc   : Test ChangePipeStream() add, change and remove for default sink
+ */
+HWTEST_F(OffloadAudioRenderSinkUnitTest, ChangePipeStream_001, TestSize.Level1)
+{
+    sink_->InitPipeInfo();
+
+    sink_->ChangePipeStream(STREAM_CHANGE_TYPE_ADD, TEST_SESSION_ID, STREAM_USAGE_MUSIC, RENDERER_PREPARED);
+    sink_->ChangePipeStream(
+        STREAM_CHANGE_TYPE_STATE_CHANGE, TEST_SESSION_ID, STREAM_USAGE_MUSIC, RENDERER_RUNNING);
+    sink_->ChangePipeStream(
+        STREAM_CHANGE_TYPE_REMOVE, TEST_SESSION_ID, STREAM_USAGE_MUSIC, RENDERER_RUNNING);
+
+    auto pipeInfo = sink_->GetOutputPipeInfo();
+    EXPECT_NE(nullptr, pipeInfo);
+    std::map<uint32_t, RendererStreamInfo> streams = pipeInfo->GetStreams();
+    EXPECT_EQ(0, streams.size());
+}
+
+/**
+ * @tc.name   : Test ChangePipeStream API
+ * @tc.number : ChangePipeStream_002
+ * @tc.desc   : Test ChangePipeStream() remove all for default sink
+ */
+HWTEST_F(OffloadAudioRenderSinkUnitTest, ChangePipeStream_002, TestSize.Level1)
+{
+    sink_->InitPipeInfo();
+    sink_->ChangePipeStream(STREAM_CHANGE_TYPE_ADD, TEST_SESSION_ID, STREAM_USAGE_MUSIC, RENDERER_PREPARED);
+    sink_->ChangePipeStream(
+        STREAM_CHANGE_TYPE_REMOVE_ALL, TEST_SESSION_ID, STREAM_USAGE_MUSIC, RENDERER_RUNNING);
+
+    auto pipeInfo = sink_->GetOutputPipeInfo();
+    EXPECT_NE(nullptr, pipeInfo);
+    std::map<uint32_t, RendererStreamInfo> streams = pipeInfo->GetStreams();
+    EXPECT_EQ(0, streams.size());
+}
+
+/**
+ * @tc.name   : Test ChangePipeStream API
+ * @tc.number : ChangePipeStream_003
+ * @tc.desc   : Test ChangePipeStream() abnormal case for default sink
+ */
+HWTEST_F(OffloadAudioRenderSinkUnitTest, ChangePipeStream_003, TestSize.Level4)
+{
+    sink_->InitPipeInfo();
+    sink_->ChangePipeStream(static_cast<StreamChangeType>(TEST_ERR_STREAM_CHANGE_TYPE),
+        TEST_SESSION_ID, STREAM_USAGE_MUSIC, RENDERER_PREPARED);
+
+    auto pipeInfo = sink_->GetOutputPipeInfo();
+    EXPECT_NE(nullptr, pipeInfo);
+    std::map<uint32_t, RendererStreamInfo> streams = pipeInfo->GetStreams();
+    EXPECT_EQ(0, streams.size());
 }
 } // namespace AudioStandard
 } // namespace OHOS

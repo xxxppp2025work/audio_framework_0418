@@ -29,6 +29,9 @@ namespace AudioStandard {
 
 const uint32_t DEFAULT_SIZE = 8;
 const uint32_t UNIQUE_ID_INTERVAL = 8;
+const uint32_t TEST_SESSION_ID = 10000;
+const int32_t TEST_ERR_STREAM_CHANGE_TYPE = 100;
+
 class AudioCaptureSourceUnitTest : public testing::Test {
 public:
     static void SetUpTestCase();
@@ -636,5 +639,70 @@ HWTEST_F(AudioCaptureSourceUnitTest, GetUniqueIdBySourceType_010, TestSize.Level
     id = captureSource->GetUniqueIdBySourceType();
     EXPECT_EQ(id, AUDIO_HDI_CAPTURE_ID_BASE + HDI_CAPTURE_OFFSET_PRIMARY * UNIQUE_ID_INTERVAL);
 }
+
+/**
+ * @tc.name   : Test ChangePipeStream API
+ * @tc.number : ChangePipeStream_001
+ * @tc.desc   : Test ChangePipeStream() add, change and remove for primary source
+ */
+HWTEST_F(AudioCaptureSourceUnitTest, ChangePipeStream_001, TestSize.Level1)
+{
+    InitPrimarySource();
+    primarySource_->InitPipeInfo();
+    primarySource_->ChangePipeStream(STREAM_CHANGE_TYPE_ADD, TEST_SESSION_ID, SOURCE_TYPE_MIC, CAPTURER_PREPARED);
+    primarySource_->ChangePipeStream(
+        STREAM_CHANGE_TYPE_STATE_CHANGE, TEST_SESSION_ID, SOURCE_TYPE_MIC, CAPTURER_RUNNING);
+    primarySource_->ChangePipeStream(
+        STREAM_CHANGE_TYPE_REMOVE, TEST_SESSION_ID, SOURCE_TYPE_MIC, CAPTURER_RELEASED);
+
+    auto pipeInfo = primarySource_->GetInputPipeInfo();
+    EXPECT_NE(nullptr, pipeInfo);
+    std::map<uint32_t, CapturerStreamInfo> streams = pipeInfo->GetStreams();
+    EXPECT_EQ(0, streams.size());
+
+    DeInitPrimarySource();
+}
+
+/**
+ * @tc.name   : Test ChangePipeStream API
+ * @tc.number : ChangePipeStream_002
+ * @tc.desc   : Test ChangePipeStream() remove all for primary source
+ */
+HWTEST_F(AudioCaptureSourceUnitTest, ChangePipeStream_002, TestSize.Level1)
+{
+    InitPrimarySource();
+    primarySource_->InitPipeInfo();
+    primarySource_->ChangePipeStream(STREAM_CHANGE_TYPE_ADD, TEST_SESSION_ID, SOURCE_TYPE_MIC, CAPTURER_PREPARED);
+    primarySource_->ChangePipeStream(
+        STREAM_CHANGE_TYPE_REMOVE_ALL, TEST_SESSION_ID, SOURCE_TYPE_MIC, CAPTURER_RELEASED);
+
+    auto pipeInfo = primarySource_->GetInputPipeInfo();
+    EXPECT_NE(nullptr, pipeInfo);
+    std::map<uint32_t, CapturerStreamInfo> streams = pipeInfo->GetStreams();
+    EXPECT_EQ(0, streams.size());
+
+    DeInitPrimarySource();
+}
+
+/**
+ * @tc.name   : Test ChangePipeStream API
+ * @tc.number : ChangePipeStream_003
+ * @tc.desc   : Test ChangePipeStream() abnormal case for primary source
+ */
+HWTEST_F(AudioCaptureSourceUnitTest, ChangePipeStream_003, TestSize.Level4)
+{
+    InitPrimarySource();
+    primarySource_->InitPipeInfo();
+    primarySource_->ChangePipeStream(static_cast<StreamChangeType>(TEST_ERR_STREAM_CHANGE_TYPE),
+        TEST_SESSION_ID, SOURCE_TYPE_MIC, CAPTURER_PREPARED);
+
+    auto pipeInfo = primarySource_->GetInputPipeInfo();
+    EXPECT_NE(nullptr, pipeInfo);
+    std::map<uint32_t, CapturerStreamInfo> streams = pipeInfo->GetStreams();
+    EXPECT_EQ(0, streams.size());
+
+    DeInitPrimarySource();
+}
+
 } // namespace AudioStandard
 } // namespace OHOS

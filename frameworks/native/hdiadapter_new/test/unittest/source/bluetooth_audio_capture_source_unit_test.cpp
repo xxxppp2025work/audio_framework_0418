@@ -190,5 +190,60 @@ HWTEST_F(BluetoothAudioCaptureSourceUnitTest, BluetoothSourceUnitTest_008, TestS
     EXPECT_FALSE(source_->IsInited());
 }
 
+/**
+ * @tc.name   : Test ChangePipeStream API
+ * @tc.number : ChangePipeStream_001
+ * @tc.desc   : Test ChangePipeStream() add, change and remove for default source
+ */
+HWTEST_F(BluetoothAudioCaptureSourceUnitTest, ChangePipeStream_001, TestSize.Level1)
+{
+    source_->InitPipeInfo();
+    source_->ChangePipeStream(STREAM_CHANGE_TYPE_ADD, TEST_SESSION_ID, SOURCE_TYPE_MIC, CAPTURER_PREPARED);
+    source_->ChangePipeStream(
+        STREAM_CHANGE_TYPE_STATE_CHANGE, TEST_SESSION_ID, SOURCE_TYPE_MIC, CAPTURER_RUNNING);
+    source_->ChangePipeStream(
+        STREAM_CHANGE_TYPE_REMOVE, TEST_SESSION_ID, SOURCE_TYPE_MIC, CAPTURER_RELEASED);
+
+    auto pipeInfo = source_->GetInputPipeInfo();
+    EXPECT_NE(nullptr, pipeInfo);
+    std::map<uint32_t, CapturerStreamInfo> streams = pipeInfo->GetStreams();
+    EXPECT_EQ(0, streams.size());
+}
+
+/**
+ * @tc.name   : Test ChangePipeStream API
+ * @tc.number : ChangePipeStream_002
+ * @tc.desc   : Test ChangePipeStream() remove all for default source
+ */
+HWTEST_F(BluetoothAudioCaptureSourceUnitTest, ChangePipeStream_002, TestSize.Level1)
+{
+    source_->InitPipeInfo();
+    source_->ChangePipeStream(STREAM_CHANGE_TYPE_ADD, TEST_SESSION_ID, SOURCE_TYPE_MIC, CAPTURER_PREPARED);
+    source_->ChangePipeStream(
+        STREAM_CHANGE_TYPE_REMOVE_ALL, TEST_SESSION_ID, SOURCE_TYPE_MIC, CAPTURER_RELEASED);
+
+    auto pipeInfo = source_->GetInputPipeInfo();
+    EXPECT_NE(nullptr, pipeInfo);
+    std::map<uint32_t, CapturerStreamInfo> streams = pipeInfo->GetStreams();
+    EXPECT_EQ(0, streams.size());
+}
+
+/**
+ * @tc.name   : Test ChangePipeStream API
+ * @tc.number : ChangePipeStream_003
+ * @tc.desc   : Test ChangePipeStream() abnormal case for default source
+ */
+HWTEST_F(BluetoothAudioCaptureSourceUnitTest, ChangePipeStream_003, TestSize.Level4)
+{
+    source_->InitPipeInfo();
+    source_->ChangePipeStream(static_cast<StreamChangeType>(TEST_ERR_STREAM_CHANGE_TYPE),
+        TEST_SESSION_ID, SOURCE_TYPE_MIC, CAPTURER_PREPARED);
+
+    auto pipeInfo = source_->GetInputPipeInfo();
+    EXPECT_NE(nullptr, pipeInfo);
+    std::map<uint32_t, CapturerStreamInfo> streams = pipeInfo->GetStreams();
+    EXPECT_EQ(0, streams.size());
+}
+
 } // namespace AudioStandard
 } // namespace OHOS

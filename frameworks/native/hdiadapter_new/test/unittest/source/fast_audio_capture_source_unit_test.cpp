@@ -241,5 +241,70 @@ HWTEST_F(FastAudioCaptureSourceUnitTest, FastVoipSourceUnitTest_004, TestSize.Le
     DeInitFastVoipSource();
 }
 
+/**
+ * @tc.name   : Test ChangePipeStream API
+ * @tc.number : ChangePipeStream_001
+ * @tc.desc   : Test ChangePipeStream() add, change and remove for default source
+ */
+HWTEST_F(FastAudioCaptureSourceUnitTest, ChangePipeStream_001, TestSize.Level1)
+{
+    InitFastSource();
+    
+    fastSource_->InitPipeInfo();
+    fastSource_->ChangePipeStream(STREAM_CHANGE_TYPE_ADD, TEST_SESSION_ID, SOURCE_TYPE_MIC, CAPTURER_PREPARED);
+    fastSource_->ChangePipeStream(
+        STREAM_CHANGE_TYPE_STATE_CHANGE, TEST_SESSION_ID, SOURCE_TYPE_MIC, CAPTURER_RUNNING);
+    fastSource_->ChangePipeStream(
+        STREAM_CHANGE_TYPE_REMOVE, TEST_SESSION_ID, SOURCE_TYPE_MIC, CAPTURER_RELEASED);
+
+    auto pipeInfo = fastSource_->GetInputPipeInfo();
+    EXPECT_NE(nullptr, pipeInfo);
+    std::map<uint32_t, CapturerStreamInfo> streams = pipeInfo->GetStreams();
+    EXPECT_EQ(0, streams.size());
+
+    DeInitFastSource();
+}
+
+/**
+ * @tc.name   : Test ChangePipeStream API
+ * @tc.number : ChangePipeStream_002
+ * @tc.desc   : Test ChangePipeStream() remove all for default source
+ */
+HWTEST_F(FastAudioCaptureSourceUnitTest, ChangePipeStream_002, TestSize.Level1)
+{
+    InitFastSource();
+    fastSource_->InitPipeInfo();
+    fastSource_->ChangePipeStream(STREAM_CHANGE_TYPE_ADD, TEST_SESSION_ID, SOURCE_TYPE_MIC, CAPTURER_PREPARED);
+    fastSource_->ChangePipeStream(
+        STREAM_CHANGE_TYPE_REMOVE_ALL, TEST_SESSION_ID, SOURCE_TYPE_MIC, CAPTURER_RELEASED);
+
+    auto pipeInfo = fastSource_->GetInputPipeInfo();
+    EXPECT_NE(nullptr, pipeInfo);
+    std::map<uint32_t, CapturerStreamInfo> streams = pipeInfo->GetStreams();
+    EXPECT_EQ(0, streams.size());
+
+    DeInitFastSource();
+}
+
+/**
+ * @tc.name   : Test ChangePipeStream API
+ * @tc.number : ChangePipeStream_003
+ * @tc.desc   : Test ChangePipeStream() abnormal case for default source
+ */
+HWTEST_F(FastAudioCaptureSourceUnitTest, ChangePipeStream_003, TestSize.Level4)
+{
+    InitFastSource();
+    fastSource_->InitPipeInfo();
+    fastSource_->ChangePipeStream(static_cast<StreamChangeType>(TEST_ERR_STREAM_CHANGE_TYPE),
+        TEST_SESSION_ID, SOURCE_TYPE_MIC, CAPTURER_PREPARED);
+
+    auto pipeInfo = fastSource_->GetInputPipeInfo();
+    EXPECT_NE(nullptr, pipeInfo);
+    std::map<uint32_t, CapturerStreamInfo> streams = pipeInfo->GetStreams();
+    EXPECT_EQ(0, streams.size());
+
+    DeInitFastSource();
+}
+
 } // namespace AudioStandard
 } // namespace OHOS
