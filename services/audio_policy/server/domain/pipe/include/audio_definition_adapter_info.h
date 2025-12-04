@@ -110,6 +110,7 @@ struct PaPropInfo {
     std::string moduleName_ = STR_INITED;
     std::string fixedLatency_ = STR_INITED;
     std::string renderInIdleState_ = STR_INITED;
+    std::string busAddress_ = STR_INITED;
 };
 
 class PipeStreamPropInfo;

@@ -149,6 +149,8 @@ private:
     void ReloadA2dpOffloadOnDeviceChanged(DeviceType deviceType, const std::string &macAddress,
         const std::string &deviceName, const AudioStreamInfo &streamInfo);
     void AddAudioDevice(AudioModuleInfo& moduleInfo, DeviceType devType);
+    void AddDevice(const PolicyAdapterInfo &adapterInfo, const AdapterDeviceInfo &deviceInfo);
+    void addPreloadDevices();
     bool OpenPortAndAddDeviceOnServiceConnected(AudioModuleInfo &moduleInfo);
     int32_t GetModuleInfo(ClassType classType, std::string &moduleInfoStr);
     int32_t LoadDpModule(std::string deviceInfo);
