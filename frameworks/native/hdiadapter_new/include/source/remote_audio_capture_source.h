@@ -78,6 +78,9 @@ public:
     void OnAudioParamChange(const std::string &adapterName, const AudioParamKey key, const std::string &condition,
         const std::string &value) override;
 
+    int32_t AddAppInfo(SourceType type, int32_t uid, int32_t userId = 0) override;
+    int32_t RemoveAppInfo(SourceType type, int32_t uid, int32_t userId = 0) override;
+
 private:
     static RemoteAudioFormat ConvertToHdiFormat(AudioSampleFormat format);
     static RemoteAudioCategory GetAudioCategory(AudioScene audioScene);
@@ -116,6 +119,8 @@ private:
     std::string logUtilsTag_ = "RemoteAudioSource";
     mutable int64_t volumeDataCount_ = 0;
     bool muteState_ = false;
+    std::mutex appInfoMutex_;
+    std::unordered_map<SourceType, std::set<std::pair<int32_t, int32_t>>> streamAppInfoMap_;
 };
 
 } // namespace AudioStandard
