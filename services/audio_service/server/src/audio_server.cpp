@@ -3239,6 +3239,52 @@ int32_t AudioServer::RemoveCaptureInjector(uint32_t sinkPortidx)
 #endif
     return ret;
 }
+
+int32_t AudioServer::AddSinkAppInfoWhenMoveDevice(const uint32_t renderId, const int32_t type, const int32_t uid)
+{
+    int32_t callingUid = IPCSkeleton::GetCallingUid();
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED,
+        "refused for %{public}d", callingUid);
+    std::shared_ptr<IAudioRenderSink> renderSink = HdiAdapterManager::GetInstance().GetRenderSink(renderId);
+    CHECK_AND_RETURN_RET_LOG(renderSink != nullptr, ERR_NOT_SUPPORTED, "get sink failed, id: %{public}d", renderId);
+    renderSink->AddAppInfo(static_cast<StreamUsage>(type), uid);
+    return SUCCESS;
+}
+
+int32_t AudioServer::RemoveSinkAppInfoWhenMoveDevice(const uint32_t renderId, const int32_t type, const int32_t uid)
+{
+    int32_t callingUid = IPCSkeleton::GetCallingUid();
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED,
+        "refused for %{public}d", callingUid);
+    std::shared_ptr<IAudioRenderSink> renderSink = HdiAdapterManager::GetInstance().GetRenderSink(renderId);
+    CHECK_AND_RETURN_RET_LOG(renderSink != nullptr, ERR_NOT_SUPPORTED, "get sink failed, id: %{public}d", renderId);
+    renderSink->RemoveAppInfo(static_cast<StreamUsage>(type), uid);
+    return SUCCESS;
+}
+
+int32_t AudioServer::AddSourceAppInfoWhenMoveDevice(const uint32_t sourceId, const int32_t type, const int32_t uid)
+{
+    int32_t callingUid = IPCSkeleton::GetCallingUid();
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED,
+        "refused for %{public}d", callingUid);
+    std::shared_ptr<IAudioCaptureSource> capturerSource = HdiAdapterManager::GetInstance().GetCaptureSource(sourceId);
+    CHECK_AND_RETURN_RET_LOG(capturerSource != nullptr, ERR_NOT_SUPPORTED,
+        "get source failed, id: %{public}d", sourceId);
+    capturerSource->AddAppInfo(static_cast<SourceType>(type), uid);
+    return SUCCESS;
+}
+
+int32_t AudioServer::RemoveSourceAppInfoWhenMoveDevice(const uint32_t sourceId, const int32_t type, const int32_t uid)
+{
+    int32_t callingUid = IPCSkeleton::GetCallingUid();
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED,
+        "refused for %{public}d", callingUid);
+    std::shared_ptr<IAudioCaptureSource> capturerSource = HdiAdapterManager::GetInstance().GetCaptureSource(sourceId);
+    CHECK_AND_RETURN_RET_LOG(capturerSource != nullptr, ERR_NOT_SUPPORTED,
+        "get source failed, id: %{public}d", sourceId);
+    capturerSource->AddAppInfo(static_cast<SourceType>(type), uid);
+    return SUCCESS;
+}
 // LCOV_EXCL_STOP
 } // namespace AudioStandard
 } // namespace OHOS

@@ -161,7 +161,10 @@ int32_t RemoteAudioRenderSink::Start(void)
             isThreadRunning_.store(false);
             return;
         }
-    
+        {
+            std::lock_guard<std::mutex> lock(appInfoMutex_);
+            SetAudioParameter(AudioParamKey::NONE, "", GenerateAppInfoStr(streamAppInfoMap_));
+        }
         std::shared_lock<std::shared_mutex> wrapperLock(renderWrapperMutex_);
         for (auto &it : audioRenderWrapperMap_) {
             CHECK_AND_RETURN_LOG(it.second.audioRender_ != nullptr,
@@ -308,6 +311,13 @@ int32_t RemoteAudioRenderSink::RestoreRenderSink(void)
 void RemoteAudioRenderSink::SetAudioParameter(const AudioParamKey key, const std::string &condition,
     const std::string &value)
 {
+    AUDIO_INFO_LOG("key: %{public}d, condition: %{public}s, value: %{public}s", key, condition.c_str(), value.c_str());
+    std::shared_lock<std::shared_mutex> lock(renderWrapperMutex_);
+    for (const auto &wrapper : audioRenderWrapperMap_) {
+        CHECK_AND_CONTINUE(wrapper.second.audioRender_ != nullptr);
+        int32_t ret = wrapper.second.audioRender_->SetExtraParams(value.c_str());
+        CHECK_AND_RETURN(ret != SUCCESS);
+    }
 }
 
 std::string RemoteAudioRenderSink::GetAudioParameter(const AudioParamKey key, const std::string &condition)
@@ -460,23 +470,7 @@ int32_t RemoteAudioRenderSink::UpdateAppsUid(const int32_t appsUid[MAX_MIX_CHANN
 // does not involve multithreading operation
 int32_t RemoteAudioRenderSink::UpdateAppsUid(const std::vector<int32_t> &appsUid)
 {
-    Trace trace("RemoteAudioRenderSink:UpdateAppsUid");
-    std::unordered_set<int32_t> lastAppsUid = appsUid_;
-    std::unordered_set<int32_t> appsUidSet(appsUid.cbegin(), appsUid.cend());
-    appsUid_ = std::move(appsUidSet);
-    if (appsUid_ != lastAppsUid || appInfoNeedReset_) {
-        std::shared_lock<std::shared_mutex> lock(renderWrapperMutex_);
-        appInfoNeedReset_ = false;
-        for (const auto &wrapper : audioRenderWrapperMap_) {
-            CHECK_AND_CONTINUE(wrapper.second.audioRender_ != nullptr);
-            std::string appInfoStr = GenerateAppsUidStr(appsUid_);
-            int32_t ret = wrapper.second.audioRender_->SetExtraParams(appInfoStr.c_str());
-            AUDIO_INFO_LOG("set parameter: %{public}s", appInfoStr.c_str());
-            CHECK_AND_RETURN_RET(ret != SUCCESS, SUCCESS);
-        }
-        appInfoNeedReset_ = true;
-    }
-    return SUCCESS;
+    return ERR_NOT_SUPPORTED;
 }
 
 int32_t RemoteAudioRenderSink::SplitRenderFrame(char &data, uint64_t len, uint64_t &writeLen,
@@ -764,6 +758,26 @@ int32_t RemoteAudioRenderSink::RenderFrame(char &data, uint64_t len, uint64_t &w
         AUDIO_WARNING_LOG("len: [%{public}" PRIu64 "], cost: [%{public}" PRId64 "]ms", len, stamp);
     }
     return SUCCESS;
+}
+
+int32_t RemoteAudioRenderSink::AddAppInfo(StreamUsage type, int32_t uid, int32_t userId)
+{
+    std::lock_guard<std::mutex> lock(appInfoMutex_);
+    streamAppInfoMap_[type].insert(std::make_pair(userId, uid));
+    SetAudioParameter(AudioParamKey::NONE, "", GenerateAppInfoStr(streamAppInfoMap_));
+    return SUCCESS;
+}
+
+int32_t RemoteAudioRenderSink::RemoveAppInfo(StreamUsage type, int32_t uid, int32_t userId)
+{
+    std::lock_guard<std::mutex> lock(appInfoMutex_);
+    auto it = streamAppInfoMap_.find(type);
+    if (it != streamAppInfoMap_.end()) {
+        it->second.erase(std::make_pair(userId, uid));
+        SetAudioParameter(AudioParamKey::NONE, "", GenerateAppInfoStr(streamAppInfoMap_));
+        return SUCCESS;
+    }
+    return ERR_OPERATION_FAILED;
 }
 
 } // namespace AudioStandard
