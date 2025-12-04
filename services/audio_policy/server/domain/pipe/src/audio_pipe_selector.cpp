@@ -83,7 +83,7 @@ std::vector<std::shared_ptr<AudioPipeInfo>> AudioPipeSelector::FetchPipeAndExecu
     streamDesc->streamAction_ = AUDIO_STREAM_ACTION_NEW;
     std::shared_ptr<PipeStreamPropInfo> streamPropInfo = std::make_shared<PipeStreamPropInfo>();
 
-    std::vector<std::string> busAddresses = AudioBusSelector::GetBusSelector()->GetBusAddressesByStreamDesc(streamDesc);
+    std::vector<std::string> busAddresses = AudioBusSelector::GetBusSelector().GetBusAddressesByStreamDesc(streamDesc);
     if (!busAddresses.empty()) {
         configManager_.GetStreamPropInfo(streamDesc, streamPropInfo, busAddresses);
     } else {
