@@ -46,6 +46,8 @@ public:
     MOCK_METHOD(AudioStreamInfo, GetStreamInfo, (), (override));
     MOCK_METHOD(uint32_t, GetAudioSessionId, (), (override));
     MOCK_METHOD(AudioStreamType, GetAudioStreamType, (), (override));
+    MOCK_METHOD(StreamUsage, GetUsage, (), (override));
+    MOCK_METHOD(SourceType, GetSource, (), (override));
 
     MOCK_METHOD(void, SetInnerCapState, (bool isInnerCapped, int32_t innerCapId), (override));
     MOCK_METHOD(bool, GetInnerCapState, (int32_t innerCapId), (override));

@@ -24,6 +24,10 @@ using namespace testing::ext;
 
 namespace OHOS {
 namespace AudioStandard {
+
+const uint32_t TEST_SESSION_ID = 10000;
+const int32_t TEST_ERR_STREAM_CHANGE_TYPE = 100;
+
 class AudioRenderSinkUnitTest : public testing::Test {
 public:
     static void SetUpTestCase();
@@ -325,6 +329,70 @@ HWTEST_F(AudioRenderSinkUnitTest, RegisterCurrentDeviceType_001, TestSize.Level1
     EXPECT_TRUE(primarySink_ && primarySink_->IsInited());
     std::function<void(bool)> callback = [](bool state) { EXPECT_FALSE(state); };
     primarySink_->RegisterCurrentDeviceCallback(callback);
+    DeInitPrimarySink();
+}
+
+/**
+ * @tc.name   : Test ChangePipeStream API
+ * @tc.number : ChangePipeStream_001
+ * @tc.desc   : Test ChangePipeStream() add, change and remove for primary sink
+ */
+HWTEST_F(AudioRenderSinkUnitTest, ChangePipeStream_001, TestSize.Level1)
+{
+    InitPrimarySink();
+    primarySink_->InitPipeInfo();
+    primarySink_->ChangePipeStream(STREAM_CHANGE_TYPE_ADD, TEST_SESSION_ID, STREAM_USAGE_MUSIC, RENDERER_PREPARED);
+    primarySink_->ChangePipeStream(
+        STREAM_CHANGE_TYPE_STATE_CHANGE, TEST_SESSION_ID, STREAM_USAGE_MUSIC, RENDERER_RUNNING);
+    primarySink_->ChangePipeStream(
+        STREAM_CHANGE_TYPE_REMOVE, TEST_SESSION_ID, STREAM_USAGE_MUSIC, RENDERER_RUNNING);
+
+    auto pipeInfo = primarySink_->GetOutputPipeInfo();
+    EXPECT_NE(nullptr, pipeInfo);
+    std::map<uint32_t, RendererStreamInfo> streams = pipeInfo->GetStreams();
+    EXPECT_EQ(0, streams.size());
+
+    DeInitPrimarySink();
+}
+
+/**
+ * @tc.name   : Test ChangePipeStream API
+ * @tc.number : ChangePipeStream_002
+ * @tc.desc   : Test ChangePipeStream() remove all for primary sink
+ */
+HWTEST_F(AudioRenderSinkUnitTest, ChangePipeStream_002, TestSize.Level1)
+{
+    InitPrimarySink();
+    primarySink_->InitPipeInfo();
+    primarySink_->ChangePipeStream(STREAM_CHANGE_TYPE_ADD, TEST_SESSION_ID, STREAM_USAGE_MUSIC, RENDERER_PREPARED);
+    primarySink_->ChangePipeStream(
+        STREAM_CHANGE_TYPE_REMOVE_ALL, TEST_SESSION_ID, STREAM_USAGE_MUSIC, RENDERER_RUNNING);
+
+    auto pipeInfo = primarySink_->GetOutputPipeInfo();
+    EXPECT_NE(nullptr, pipeInfo);
+    std::map<uint32_t, RendererStreamInfo> streams = pipeInfo->GetStreams();
+    EXPECT_EQ(0, streams.size());
+
+    DeInitPrimarySink();
+}
+
+/**
+ * @tc.name   : Test ChangePipeStream API
+ * @tc.number : ChangePipeStream_003
+ * @tc.desc   : Test ChangePipeStream() abnormal case for primary sink
+ */
+HWTEST_F(AudioRenderSinkUnitTest, ChangePipeStream_003, TestSize.Level4)
+{
+    InitPrimarySink();
+    primarySink_->InitPipeInfo();
+    primarySink_->ChangePipeStream(static_cast<StreamChangeType>(TEST_ERR_STREAM_CHANGE_TYPE),
+        TEST_SESSION_ID, STREAM_USAGE_MUSIC, RENDERER_PREPARED);
+
+    auto pipeInfo = primarySink_->GetOutputPipeInfo();
+    EXPECT_NE(nullptr, pipeInfo);
+    std::map<uint32_t, RendererStreamInfo> streams = pipeInfo->GetStreams();
+    EXPECT_EQ(0, streams.size());
+
     DeInitPrimarySink();
 }
 
