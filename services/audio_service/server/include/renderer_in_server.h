@@ -216,6 +216,8 @@ private:
 
     int32_t WriteData(int8_t *inputData, size_t requestDataLen);
     void PauseDirectStream();
+    void AddSinkAppInfoForRemote();
+    void RemoveSinkAppInfoForRemote();
 private:
     std::mutex statusLock_;
     std::condition_variable statusCv_;

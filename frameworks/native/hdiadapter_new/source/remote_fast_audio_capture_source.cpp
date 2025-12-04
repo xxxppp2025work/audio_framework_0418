@@ -224,8 +224,10 @@ std::string RemoteFastAudioCaptureSource::GetAudioParameter(const AudioParamKey 
 void RemoteFastAudioCaptureSource::SetAudioParameter(
     const AudioParamKey key, const std::string &condition, const std::string &value)
 {
-    AUDIO_WARNING_LOG("not support");
-    return;
+    AUDIO_INFO_LOG("key: %{public}d, condition: %{public}s, value: %{public}s", key, condition.c_str(), value.c_str());
+    CHECK_AND_RETURN_LOG(audioCapture_ != nullptr, "render is nullptr");
+    int32_t ret = audioCapture_->SetExtraParams(value.c_str());
+    CHECK_AND_RETURN_LOG(ret == SUCCESS, "set parameter fail, error code: %{public}d", ret);
 }
 
 int32_t RemoteFastAudioCaptureSource::SetVolume(float left, float right)
@@ -568,6 +570,26 @@ int32_t RemoteFastAudioCaptureSource::CheckPositionTime(void)
 void RemoteFastAudioCaptureSource::SetDmDeviceType(uint16_t dmDeviceType, DeviceType deviceType)
 {
     AUDIO_INFO_LOG("not support");
+}
+
+int32_t RemoteFastAudioCaptureSource::AddAppInfo(SourceType type, int32_t uid, int32_t userId)
+{
+    std::lock_guard<std::mutex> lock(appInfoMutex_);
+    streamAppInfoMap_[type].insert(std::make_pair(userId, uid));
+    SetAudioParameter(AudioParamKey::NONE, "", GenerateAppInfoStr(streamAppInfoMap_));
+    return SUCCESS;
+}
+
+int32_t RemoteFastAudioCaptureSource::RemoveAppInfo(SourceType type, int32_t uid, int32_t userId)
+{
+    std::lock_guard<std::mutex> lock(appInfoMutex_);
+    auto it = streamAppInfoMap_.find(type);
+    if (it != streamAppInfoMap_.end()) {
+        it->second.erase(std::make_pair(userId, uid));
+        SetAudioParameter(AudioParamKey::NONE, "", GenerateAppInfoStr(streamAppInfoMap_));
+        return SUCCESS;
+    }
+    return ERR_OPERATION_FAILED;
 }
 
 } // namespace AudioStandard
