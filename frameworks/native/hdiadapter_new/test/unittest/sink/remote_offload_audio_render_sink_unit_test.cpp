@@ -163,26 +163,20 @@ HWTEST_F(RemoteOffloadAudioRenderSinkUnitTest, RemoteOffloadSinkUnitTest_006, Te
 /**
  * @tc.name   : Test OffloadSink API
  * @tc.number : RemoteOffloadSinkUnitTest_007
- * @tc.desc   : Test remote offload sink update app uid
+ * @tc.desc   : Test remote offload sink update app info
  */
 HWTEST_F(RemoteOffloadAudioRenderSinkUnitTest, RemoteOffloadSinkUnitTest_007, TestSize.Level1)
 {
     EXPECT_TRUE(sink_);
-    int32_t ret = sink_->LockOffloadRunningLock();
+    int32_t ret = sink_->AddAppInfo(STREAM_USAGE_MUSIC, 0, 20000001);
     EXPECT_EQ(ret, SUCCESS);
-
-    std::vector<int32_t> appsUid = { 20000001, 20000002, 20000003 };
-    ret = sink_->UpdateAppsUid(appsUid);
-    EXPECT_EQ(ret, ERR_INVALID_HANDLE);
-
-    ret = sink_->UpdateAppsUid(appsUid);
-    EXPECT_EQ(ret, ERR_INVALID_HANDLE);
-
-    appsUid.clear();
-    ret = sink_->UpdateAppsUid(appsUid);
-    EXPECT_EQ(ret, ERR_INVALID_HANDLE);
-
-    ret = sink_->UnLockOffloadRunningLock();
+    ret = sink_->AddAppInfo(STREAM_USAGE_MOVIE, 0, 20000002);
+    EXPECT_EQ(ret, SUCCESS);
+    ret = sink_->RemoveAppInfo(STREAM_USAGE_GAME, 0, 20000003);
+    EXPECT_NE(ret, SUCCESS);
+    ret = sink_->RemoveAppInfo(STREAM_USAGE_MUSIC, 0, 20000001);
+    EXPECT_EQ(ret, SUCCESS);
+    ret = sink_->RemoveAppInfo(STREAM_USAGE_MOVIE, 0, 20000002);
     EXPECT_EQ(ret, SUCCESS);
 }
 

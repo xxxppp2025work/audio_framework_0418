@@ -236,6 +236,27 @@ std::string AudioPipeManager::GetAdapterNameBySessionId(uint32_t sessionId)
     return "";
 }
 
+uint32_t AudioPipeManager::GetRenderOrSourceIdBySessionId(uint32_t sessionId)
+{
+    std::shared_lock<std::shared_mutex> pLock(pipeListLock_);
+    for (auto &pipeInfo : curPipeList_) {
+        CHECK_AND_CONTINUE_LOG(pipeInfo != nullptr, "pipeInfo is nullptr");
+        for (auto &desc : pipeInfo->streamDescriptors_) {
+            CHECK_AND_CONTINUE_LOG(desc != nullptr && desc->newDeviceDescs_.size() > 0 &&
+                desc->newDeviceDescs_.front() != nullptr, "desc is nullptr");
+            if (desc->sessionId_ != sessionId) {
+                continue;
+            }
+            CHECK_AND_RETURN_RET_LOG(pipeInfo->adapterName_ == "remote", HDI_INVALID_ID, "not remote pipe");
+            AUDIO_INFO_LOG("deviceClass: %{public}s, pipeId: %{public}d",
+                pipeInfo->moduleInfo_.className.c_str(), pipeInfo->id_);
+            return pipeInfo->id_;
+        }
+    }
+    AUDIO_WARNING_LOG("cannot find sessionId: %{public}u", sessionId);
+    return HDI_INVALID_ID;
+}
+
 std::shared_ptr<AudioDeviceDescriptor> AudioPipeManager::GetProcessDeviceInfoBySessionId(
     uint32_t sessionId, AudioStreamInfo &streamInfo)
 {
