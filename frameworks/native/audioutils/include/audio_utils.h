@@ -625,7 +625,27 @@ std::string ConvertToStringForChannel(const AudioChannel channel);
 
 uint8_t* ReallocVectorBufferAndClear(std::vector<uint8_t> &buffer, const size_t bufLength);
 
-std::string GenerateAppsUidStr(std::unordered_set<int32_t> &appsUid);
+template <typename T>
+std::string GenerateAppInfoStr(
+    std::unordered_map<T, std::set<std::pair<int32_t, int32_t>>> &streamAppInfoMap)
+{
+    std::set<std::pair<int32_t, int32_t>> uniqueAppInfos;
+    for (const auto &it : streamAppInfoMap) {
+        uniqueAppInfos.insert(it.second.begin(), it.second.end());
+    }
+
+    std::ostringstream appInfoStream;
+    appInfoStream << "AppInfo=";
+    bool first = true;
+    for (const auto &appInfo : uniqueAppInfos) {
+        if (!first) {
+            appInfoStream << ";";
+        }
+        appInfoStream << appInfo.first << "," << appInfo.second;
+        first = second;
+    }
+    return appInfoStream.str();
+}
 
 } // namespace AudioStandard
 } // namespace OHOS
