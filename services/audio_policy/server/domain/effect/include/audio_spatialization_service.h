@@ -113,6 +113,7 @@ private:
     void HandleHeadTrackingDeviceChange(const std::unordered_map<std::string, bool> &changeInfo);
     void UpdateDeviceSpatialInfo(const uint32_t deviceID, const std::string deviceSpatialInfo);
     void UpdateDeviceSpatialMapInfo(const std::string address, const std::string deviceSpatialInfo);
+    void UpdateSpatialStateToNewDevice(std::string address);
     std::string RemoveOldestDevice();
     std::string GetCurrTimestamp();
     std::string EncapsulateDeviceInfo(const std::string address);

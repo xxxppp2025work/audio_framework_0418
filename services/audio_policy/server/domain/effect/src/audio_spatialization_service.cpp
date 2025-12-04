@@ -388,6 +388,7 @@ int32_t AudioSpatializationService::UpdateSpatialDeviceState(const AudioSpatialD
     std::string encryptedAddress = GetSha256EncryptAddress(audioSpatialDeviceState.address);
     {
         std::lock_guard<std::mutex> lock(spatializationSupportedMutex_);
+        UpdateSpatialStateToNewDevice(encryptedAddress);
         if (addressToSpatialDeviceStateMap_.count(encryptedAddress) > 0 &&
             IsAudioSpatialDeviceStateEqual(addressToSpatialDeviceStateMap_[encryptedAddress],
             audioSpatialDeviceState)) {
@@ -445,11 +446,6 @@ void AudioSpatializationService::UpdateCurrentDevice(
     const std::string macAddress = selectedAudioDevice->macAddress_;
     std::string currEncryptedAddress_ = GetSha256EncryptAddress(macAddress);
     if (!macAddress.empty()) {
-        if (!addressToSpatialEnabledMap_.count(currEncryptedAddress_)) {
-            addressToSpatialEnabledMap_[currEncryptedAddress_] = {true, false, true};
-            HandleSpatializationEnabledChange(selectedAudioDevice, true);
-            HandleAdaptiveSpatialRenderingEnabledChange(selectedAudioDevice, true);
-        }
         std::string deviceSpatialInfo = EncapsulateDeviceInfo(macAddress);
         UpdateDeviceSpatialMapInfo(macAddress, deviceSpatialInfo);
         WriteSpatializationStateToDb(WRITE_DEVICESPATIAL_INFO, macAddress);
@@ -550,7 +546,8 @@ int32_t AudioSpatializationService::UpdateSpatializationStateReal(bool outputDev
             IsHeadTrackingSupported() && IsHeadTrackingSupportedForDevice(currentDeviceAddress_) &&
             spatializationEnabled;
         adaptiveSpatialRenderingEnabled =
-            addressToSpatialEnabledMap_[currEncryptedAddress_].adaptiveSpatialRenderingEnabled;
+            addressToSpatialEnabledMap_[currEncryptedAddress_].adaptiveSpatialRenderingEnabled &&
+            IsSpatializationSupportedForDevice(currentDeviceAddress_);
     }
 
     if ((spatializationEnabledReal_ == spatializationEnabled) && (headTrackingEnabledReal_ == headTrackingEnabled) &&
@@ -918,6 +915,14 @@ void AudioSpatializationService::UpdateDeviceSpatialMapInfo(std::string address,
         }
     }
     addressToDeviceSpatialInfoMap_[encryptedAddress] = deviceSpatialInfo;
+}
+
+void AudioSpatializationService::UpdateSpatialStateToNewDevice(std::string address) {
+    std::lock_guard<std::mutex> lock(spatializationServiceMutex_);
+    CHECK_AND_RETURN(!addressToSpatialEnabledMap_.count(address));
+    AUDIO_INFO_LOG("UpdateSpatialStateToNewDevice enter");
+    addressToSpatialEnabledMap_[address].spatializationEnabled = true;
+    addressToSpatialEnabledMap_[address].adaptiveSpatialRenderingEnabled = true;
 }
 } // namespace AudioStandard
 } // namespace OHOS

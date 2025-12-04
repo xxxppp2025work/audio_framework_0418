@@ -450,6 +450,43 @@ void AudioSpatializationServiceSetSpatializationSceneTypeFuzzTest()
     ptrAudioSpatializationService->SetSpatializationSceneType(spatializationSceneType);
 }
 
+void AudioSpatializationServiceIsAdaptiveSpatialRenderingEnabledFuzzTest()
+{
+    auto ptrAudioSpatializationService = std::make_shared<AudioSpatializationService>();
+    if (ptrAudioSpatializationService == nullptr) {
+        return;
+    }
+
+    std::string address = "test_address";
+    ptrAudioSpatializationService->IsAdaptiveSpatialRenderingEnabled(address);
+}
+
+void AudioSpatializationServiceSetAdaptiveSpatialRenderingEnabledFuzzTest()
+{
+    auto ptrAudioSpatializationService = std::make_shared<AudioSpatializationService>();
+    if (ptrAudioSpatializationService == nullptr) {
+        return;
+    }
+
+    const std::shared_ptr<AudioDeviceDescriptor> selectedAudioDevice = std::make_shared<AudioDeviceDescriptor>();
+    const bool enable = GetData<bool>();
+
+    ptrAudioSpatializationService->SetAdaptiveSpatialRenderingEnabled(selectedAudioDevice, enable);
+}
+
+void AudioSpatializationServiceHandleAdaptiveSpatialRenderingEnabledChangeFuzzTest()
+{
+    auto ptrAudioSpatializationService = std::make_shared<AudioSpatializationService>();
+    if (ptrAudioSpatializationService == nullptr) {
+        return;
+    }
+
+    const bool enable = GetData<bool>();
+    const std::shared_ptr<AudioDeviceDescriptor> selectedAudioDevice = std::make_shared<AudioDeviceDescriptor>();
+    ptrAudioSpatializationService->audioPolicyServerHandler_ = std::make_shared<AudioPolicyServerHandler>();
+    ptrAudioSpatializationService->HandleAdaptiveSpatialRenderingEnabledChange(selectedAudioDevice, enable);
+}
+
 TestFuncs g_testFuncs[] = {
     UpdateCurrentDeviceFuzzTest,
     RemoveOldestDeviceFuzzTest,
@@ -475,6 +512,9 @@ TestFuncs g_testFuncs[] = {
     AudioSpatializationServiceGetSpatializationSceneTypeFuzzTest,
     AudioSpatializationServiceUnregisterSpatializationStateEventListenerFuzzTest,
     AudioSpatializationServiceSetSpatializationSceneTypeFuzzTest,
+    AudioSpatializationServiceIsAdaptiveSpatialRenderingEnabledFuzzTest,
+    AudioSpatializationServiceSetAdaptiveSpatialRenderingEnabledFuzzTest,
+    AudioSpatializationServiceHandleAdaptiveSpatialRenderingEnabledChangeFuzzTest,
 };
 
 bool FuzzTest(const uint8_t* rawData, size_t size)

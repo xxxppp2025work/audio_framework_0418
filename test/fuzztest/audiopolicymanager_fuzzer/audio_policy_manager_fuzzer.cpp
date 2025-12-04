@@ -369,6 +369,8 @@ void AudioPolicyManagerSixFuzzTest()
     std::shared_ptr<AudioSpatializationEnabledChangeForCurrentDeviceCallback> currentDeviceCallback;
     std::shared_ptr<AudioHeadTrackingEnabledChangeCallback> audioHeadTrackingEnabledChangeCallback;
     std::shared_ptr<AudioNnStateChangeCallback> audioNnStateChangeCallback;
+    std::shared_ptr<AudioAdaptiveSpatialRenderingEnabledChangeCallback>
+        audioAdaptiveSpatialRenderingEnabledChangeCallback;
 
     AudioPolicyManager::GetInstance().SetDeviceAbsVolumeSupported(macAddress, support, volume);
     AudioPolicyManager::GetInstance().IsAbsVolumeScene();
@@ -386,15 +388,20 @@ void AudioPolicyManagerSixFuzzTest()
     AudioPolicyManager::GetInstance().IsHeadTrackingEnabled(address);
     AudioPolicyManager::GetInstance().SetHeadTrackingEnabled(enable);
     AudioPolicyManager::GetInstance().SetHeadTrackingEnabled(selectedAudioDevice, enable);
+    AudioPolicyManager::GetInstance().IsAdaptiveSpatialRenderingEnabled(address);
+    AudioPolicyManager::GetInstance().SetAdaptiveSpatialRenderingEnabled(selectedAudioDevice, enable);
     AudioPolicyManager::GetInstance().RegisterSpatializationEnabledEventListener(
         audioSpatializationEnabledChangeCallback);
     AudioPolicyManager::GetInstance().RegisterSpatializationEnabledForCurrentDeviceEventListener(currentDeviceCallback);
     AudioPolicyManager::GetInstance().RegisterHeadTrackingEnabledEventListener(audioHeadTrackingEnabledChangeCallback);
     AudioPolicyManager::GetInstance().RegisterNnStateEventListener(audioNnStateChangeCallback);
+    AudioPolicyManager::GetInstance().RegisterAdaptiveSpatialRenderingEnabledEventListener(
+        audioAdaptiveSpatialRenderingEnabledChangeCallback);
     AudioPolicyManager::GetInstance().UnregisterSpatializationEnabledEventListener();
     AudioPolicyManager::GetInstance().UnregisterSpatializationEnabledForCurrentDeviceEventListener();
     AudioPolicyManager::GetInstance().UnregisterHeadTrackingEnabledEventListener();
     AudioPolicyManager::GetInstance().UnregisterNnStateEventListener();
+    AudioPolicyManager::GetInstance().UnregisterAdaptiveSpatialRenderingEnabledEventListener();
 }
 
 void AudioPolicyManagerSevenFuzzTest()
