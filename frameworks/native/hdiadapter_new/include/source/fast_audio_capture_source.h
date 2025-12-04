@@ -63,6 +63,8 @@ public:
 
     int32_t UpdateAppsUid(const int32_t appsUid[PA_MAX_OUTPUTS_PER_SOURCE], const size_t size) final;
     int32_t UpdateAppsUid(const std::vector<int32_t> &appsUid) final;
+    void NotifyStreamChangeToSource(StreamChangeType change,
+        uint32_t sessionId, StreamUsage usage, RendererState state) override;
 
     void DumpInfo(std::string &dumpString) override;
 
@@ -87,6 +89,13 @@ private:
     int32_t PrepareMmapBuffer(void);
     int32_t CheckPositionTime(void);
     int32_t StopInner();
+
+    // Funcs to handle pipe info
+    void InitPipeInfo();
+    void ChangePipeStatus(AudioPipeStatus state);
+    void ChangePipeStream(StreamChangeType change,
+        uint32_t streamId, StreamUsage usage, RendererState state);
+    void DeinitPipeInfo();
 
 private:
     static constexpr uint32_t AUDIO_CHANNELCOUNT = 2;
