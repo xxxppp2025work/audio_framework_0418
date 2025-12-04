@@ -396,9 +396,9 @@ int32_t AudioSpatializationService::UpdateSpatialDeviceState(const AudioSpatialD
         "isSpatializationSupported = %{public}d, isHeadTrackingSupported = %{public}d",
         audioSpatialDeviceState.isSpatializationSupported, audioSpatialDeviceState.isHeadTrackingSupported);
     std::string encryptedAddress = GetSha256EncryptAddress(audioSpatialDeviceState.address);
+    UpdateSpatialStateToNewDevice(encryptedAddress);
     {
         std::lock_guard<std::mutex> lock(spatializationSupportedMutex_);
-        UpdateSpatialStateToNewDevice(encryptedAddress);
         if (addressToSpatialDeviceStateMap_.count(encryptedAddress) > 0 &&
             IsAudioSpatialDeviceStateEqual(addressToSpatialDeviceStateMap_[encryptedAddress],
             audioSpatialDeviceState)) {
