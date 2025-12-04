@@ -245,6 +245,12 @@ void HpaeSourceInputCluster::SetInjectState(bool isInjecting)
 {
     sourceInputNode_->SetInjectState(isInjecting);
 }
+
+void HpaeSourceInputCluster::NotifyStreamChangeToSource(StreamChangeType change,
+    uint32_t sessionId, SourceType source, CapturerState state)
+{
+    sourceInputNode_->NotifyStreamChangeToSource(change, sessionId, source, state);
+}
 }  // namespace HPAE
 }  // namespace AudioStandard
 }  // namespace OHOS
