@@ -29,6 +29,9 @@ namespace AudioStandard {
 
 const uint32_t DEFAULT_SIZE = 8;
 const uint32_t UNIQUE_ID_INTERVAL = 8;
+const uint32_t TEST_SESSION_ID = 10000;
+const int32_t TEST_ERR_STREAM_CHANGE_TYPE = 100;
+
 class AudioCaptureSourceUnitTest : public testing::Test {
 public:
     static void SetUpTestCase();
@@ -636,5 +639,6 @@ HWTEST_F(AudioCaptureSourceUnitTest, GetUniqueIdBySourceType_010, TestSize.Level
     id = captureSource->GetUniqueIdBySourceType();
     EXPECT_EQ(id, AUDIO_HDI_CAPTURE_ID_BASE + HDI_CAPTURE_OFFSET_PRIMARY * UNIQUE_ID_INTERVAL);
 }
+
 } // namespace AudioStandard
 } // namespace OHOS
