@@ -270,6 +270,14 @@ public:
     int32_t AddCaptureInjector(uint32_t sinkPortidx, std::string &rate, std::string &format,
         std::string &channels, std::string &bufferSize) override;
     int32_t RemoveCaptureInjector(uint32_t sinkPortidx) override;
+    int32_t AddSinkAppInfoWhenMoveDevice(const uint32_t renderId, const int32_t type,
+        const int32_t uid) override;
+    int32_t RemoveSinkAppInfoWhenMoveDevice(const uint32_t renderId, const int32_t type,
+        const int32_t uid) override;
+    int32_t AddSourceAppInfoWhenMoveDevice(const uint32_t captureId, const int32_t type,
+        const int32_t uid) override;
+    int32_t RemoveSourceAppInfoWhenMoveDevice(const uint32_t captureId, const int32_t type,
+        const int32_t uid) override;
 protected:
     void OnAddSystemAbility(int32_t systemAbilityId, const std::string& deviceId) override;
 

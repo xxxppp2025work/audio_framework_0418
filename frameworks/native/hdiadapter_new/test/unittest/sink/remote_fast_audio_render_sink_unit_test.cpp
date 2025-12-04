@@ -163,5 +163,24 @@ HWTEST_F(RemoteFastAudioRenderSinkUnitTest, RemoteFastSinkUnitTest_006, TestSize
     EXPECT_EQ(ret, ERR_NOT_SUPPORTED);
 }
 
+/**
+ * @tc.name   : Test RemoteFastSink API
+ * @tc.number : RemoteFastSinkUnitTest_007
+ * @tc.desc   : Test remote fast sink update app Info
+ */
+HWTEST_F(RemoteFastAudioRenderSinkUnitTest, RemoteFastSinkUnitTest_007, TestSize.Level1)
+{
+    EXPECT_TRUE(sink_);
+    int32_t ret = sink_->AddAppInfo(STREAM_USAGE_MUSIC, 0, 20000001);
+    EXPECT_EQ(ret, SUCCESS);
+    ret = sink_->AddAppInfo(STREAM_USAGE_MOVIE, 0, 20000002);
+    EXPECT_EQ(ret, SUCCESS);
+    ret = sink_->RemoveAppInfo(STREAM_USAGE_GAME, 0, 20000003);
+    EXPECT_NE(ret, SUCCESS);
+    ret = sink_->RemoveAppInfo(STREAM_USAGE_MUSIC, 0, 20000001);
+    EXPECT_EQ(ret, SUCCESS);
+    ret = sink_->RemoveAppInfo(STREAM_USAGE_MOVIE, 0, 20000002);
+    EXPECT_EQ(ret, SUCCESS);
+}
 } // namespace AudioStandard
 } // namespace OHOS

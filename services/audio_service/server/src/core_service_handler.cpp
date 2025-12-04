@@ -21,6 +21,8 @@
 #include "audio_errors.h"
 #include "audio_common_log.h"
 
+#define HDI_INVALID_ID  0xFFFFFFFF
+
 namespace OHOS {
 namespace AudioStandard {
 namespace {
@@ -168,6 +170,14 @@ int32_t CoreServiceHandler::CaptureConcurrentCheck(const uint32_t sessionID)
 {
     CHECK_AND_RETURN_RET_LOG(iCoreServiceProvider_ != nullptr, ERROR, "iCoreServiceProvider_ is nullptr");
     return iCoreServiceProvider_->CaptureConcurrentCheck(sessionID);
+}
+
+uint32_t CoreServiceHandler::GetRenderOrSourceIdBySessionId(uint32_t sessionId)
+{
+    CHECK_AND_RETURN_RET_LOG(iCoreServiceProvider_ != nullptr, HDI_INVALID_ID, "iCoreServiceProvider_ is nullptr!");
+    uint32_t pipeId = HDI_INVALID_ID;
+    iCoreServiceProvider_->GetRenderOrSourceIdBySessionId(sessionId, pipeId);
+    return pipeId;
 }
 } // namespace AudioStandard
 } // namespace OHOS
