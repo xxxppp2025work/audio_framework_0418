@@ -830,7 +830,7 @@ int32_t AudioSuitePipeline::RenderFrame(
     CHECK_AND_RETURN_RET_LOG(IsInit(), ERR_ILLEGAL_STATE, "pipeline not init, can not RenderFrame.");
 
     auto request = [this, audioData, requestFrameSize, responseSize, finishedFlag]() {
-        AUDIO_INFO_LOG("AudioSuitePipeline::RenderFrame enter request");
+        AUDIO_DEBUG_LOG("AudioSuitePipeline::RenderFrame enter request");
         if (pipelineState_ != PIPELINE_RUNNING) {
             AUDIO_ERR_LOG("RenderFrame failed, pipelineState state is not running.");
             TriggerCallback(RENDER_FRAME, ERR_ILLEGAL_STATE, id_);
@@ -871,7 +871,7 @@ int32_t AudioSuitePipeline::MultiRenderFrame(
 {
     AUDIO_INFO_LOG("AudioSuitePipeline::MultiRenderFrame enter");
     auto request = [this, audioDataArray, arraySize, requestFrameSize, responseSize, finishedFlag]() {
-        AUDIO_INFO_LOG("AudioSuitePipeline::MultiRenderFrame enter request");
+        AUDIO_DEBUG_LOG("AudioSuitePipeline::MultiRenderFrame enter request");
         if (pipelineState_ != PIPELINE_RUNNING) {
             AUDIO_ERR_LOG("MultiRenderFrame failed, pipelineState state is not running.");
             TriggerCallback(MULTI_RENDER_FRAME, ERR_ILLEGAL_STATE, id_);
