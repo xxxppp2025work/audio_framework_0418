@@ -828,6 +828,7 @@ void AudioPolicyServerHandler::HandleVolumeChangeCallback(int32_t clientId,
         streamVolumeEvent.volumeGroupId = volumeEvent.volumeGroupId;
         streamVolumeEvent.networkId = volumeEvent.networkId;
         streamVolumeEvent.volumeMode = volumeEvent.volumeMode;
+        streamVolumeEvent.previousVolume = volumeEvent.previousVolume;
         audioPolicyClient->OnStreamVolumeChange(streamVolumeEvent);
     }
 }
@@ -907,9 +908,9 @@ void AudioPolicyServerHandler::HandleVolumeKeyEvent(const AppExecFwk::InnerEvent
             continue;
         }
         AUDIO_PRERELEASE_LOGI("Trigger volumeChangeCb clientPid : %{public}d, volumeType : %{public}d," \
-            " volume : %{public}d, updateUi : %{public}d ", it->first,
+            " volume : %{public}d, updateUi : %{public}d, previousVolume : %{public}d ", it->first,
             static_cast<int32_t>(eventContextObj->volumeEvent.volumeType), eventContextObj->volumeEvent.volume,
-            static_cast<int32_t>(eventContextObj->volumeEvent.updateUi));
+            static_cast<int32_t>(eventContextObj->volumeEvent.updateUi), eventContextObj->volumeEvent.previousVolume);
         CHECK_AND_CONTINUE(IsTargetDeviceForVolumeKeyEvent(it->first, eventContextObj->volumeEvent));
         if (clientCallbacksMap_.count(it->first) > 0 &&
             clientCallbacksMap_[it->first].count(CALLBACK_SET_VOLUME_KEY_EVENT) > 0 &&
@@ -1662,7 +1663,7 @@ void AudioPolicyServerHandler::HandleDeviceConfigChangedEvent(const AppExecFwk::
     std::shared_ptr<EventContextObj> eventContextObj = event->GetSharedObject<EventContextObj>();
     CHECK_AND_RETURN_LOG(eventContextObj != nullptr, "EventContextObj get nullptr");
     std::lock_guard<std::mutex> lock(handleMapMutex_);
-    CHECK_AND_RETURN_LOG(eventContextObj->descriptor != nullptr, "EventContextObj get nullptr");
+    CHECK_AND_RETURN_LOG(eventContextObj->descriptor != nullptr, "EventContextObj->descriptor get nullptr");
     AudioCoreService::GetCoreService()->GetEventEntry()->HandleDeviceConfigChanged(eventContextObj->descriptor);
 }
 

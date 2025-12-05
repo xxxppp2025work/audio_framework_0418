@@ -2156,5 +2156,6 @@ HWTEST_F(AudioCoreServiceUnitTest, UpdateAppInfoWhenMoveDevice_002, TestSize.Lev
     AudioPipeManager::GetPipeManager()->RemoveAudioPipeInfo(oldPipeInfo);
 }
 
+>>>>>>> master
 } // namespace AudioStandard
 } // namespace OHOS
