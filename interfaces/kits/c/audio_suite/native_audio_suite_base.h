@@ -140,7 +140,7 @@ typedef enum {
     /**
      * Pure voice change node type.
      * The audio format output by the pure voice change node is as follows:
-     * Sample rate: 48000 Hz.
+     * Sample rate: 16000 Hz.
      * Sample format: {@link AUDIO_SAMPLE_S16LE}.
      * Channels: 1.
      *
@@ -152,7 +152,7 @@ typedef enum {
      * The audio format output by the general voice change node is as follows:
      * Sample rate: 48000 Hz.
      * Sample format: {@link AUDIO_SAMPLE_S16LE}.
-     * Channels: 1.
+     * Channels: 2.
      *
      * @since 23
      */
