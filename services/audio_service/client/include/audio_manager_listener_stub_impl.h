@@ -19,7 +19,8 @@
 #include <thread>
 
 #include "audio_policy_interface.h"
-#include "audio_system_manager.h"
+#include "audio_system_manager_ext.h"
+#include "audio_wakeup_manager.h"
 #include "standard_audio_server_manager_listener_stub.h"
 
 namespace OHOS {

@@ -16,7 +16,7 @@
 #define LOG_TAG "VolumeGroupInfo"
 #endif
 
-#include "audio_system_manager.h"
+#include "audio_volume_api_manager.h"
 
 namespace OHOS {
 namespace AudioStandard {
