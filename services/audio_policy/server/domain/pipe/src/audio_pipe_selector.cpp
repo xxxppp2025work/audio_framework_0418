@@ -244,10 +244,10 @@ void AudioPipeSelector::HandleFindMatchPipe(
         }
         // find if curStream's prefer pipe has already exist
         matchPipeIter = std::find_if(newPipeInfoList.begin(), newPipeInfoList.end(),
-                                    [&](const std::shared_ptr<AudioPipeInfo> &newPipeInfo) {
-                                        return newPipeInfo->routeFlag_ == streamDesc->routeFlag_ &&
-                                               newPipeInfo->adapterName_ == streamDescAdapterName;
-                                    });
+                                     [&](const std::shared_ptr<AudioPipeInfo> &newPipeInfo) {
+                                         return newPipeInfo->routeFlag_ == streamDesc->routeFlag_ &&
+                                                newPipeInfo->adapterName_ == streamDescAdapterName;
+                                     });
     }
 }
 

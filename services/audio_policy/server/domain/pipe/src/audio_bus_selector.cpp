@@ -75,7 +75,8 @@ std::string AudioBusSelector::GetSinkNameByStreamId(int32_t streamId)
     const auto &pipeInfoList = audioPipeManager_->GetPipeList();
     for (const auto &pipeInfo : pipeInfoList) {
         bool matchStream = std::any_of(pipeInfo->streamDescriptors_.begin(), pipeInfo->streamDescriptors_.end(),
-                                       [streamId](const auto &desc) { return static_cast<int32_t>(desc->sessionId_) == streamId; });
+                                       [streamId](const auto &desc)
+                                       { return static_cast<int32_t>(desc->sessionId_) == streamId; });
         CHECK_AND_RETURN_RET(!matchStream, pipeInfo->moduleInfo_.name);
     }
     return PORT_NONE;
