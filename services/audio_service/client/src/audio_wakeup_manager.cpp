@@ -1,0 +1,94 @@
+/*
+ * Copyright (c) 2021-2025 Huawei Device Co., Ltd.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "audio_wakeup_manager.h"
+#include "audio_service_proxy.h"
+
+#include <memory>
+#include "audio_common_log.h"
+#include "audio_errors.h"
+#include "audio_manager_listener_stub_impl.h"
+
+namespace OHOS {
+namespace AudioStandard {
+AudioWakeupManager &AudioWakeupManager::GetInstance()
+{
+    static AudioWakeupManager instance;
+    return instance;
+}
+
+class WakeUpCallbackImpl : public WakeUpSourceCallback {
+    public:
+        WakeUpCallbackImpl()
+        {
+        }
+        void OnCapturerState(bool isActive) override
+        {
+            AudioWakeupManager::GetInstance().OnCapturerState(isActive);
+        }
+        void OnWakeupClose() override
+        {
+            AudioWakeupManager::GetInstance().OnWakeupClose();
+        }
+};
+
+int32_t AudioWakeupManager::RegisterWakeupSourceCallback()
+{
+    AUDIO_INFO_LOG("RegisterWakeupSourceCallback");
+    remoteWakeUpCallback_ = std::make_shared<WakeUpCallbackImpl>();
+
+    sptr<AudioManagerListenerStubImpl> wakeupCloseCbStub = new(std::nothrow) AudioManagerListenerStubImpl();
+    CHECK_AND_RETURN_RET_LOG(wakeupCloseCbStub != nullptr, ERROR,
+        "wakeupCloseCbStub is null");
+    wakeupCloseCbStub->SetWakeupSourceCallback(remoteWakeUpCallback_);
+
+    const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, ERROR, "GetAudioParameter::Audio service unavailable.");
+
+    sptr<IRemoteObject> object = wakeupCloseCbStub->AsObject();
+    if (object == nullptr) {
+        AUDIO_ERR_LOG("SetWakeupCloseCallback listenerStub object is nullptr");
+        return ERROR;
+    }
+    return gasp->SetWakeupSourceCallback(object);
+}
+
+int32_t AudioWakeupManager::SetAudioCapturerSourceCallback(
+    const std::shared_ptr<AudioCapturerSourceCallback> &callback)
+{
+    audioCapturerSourceCallback_ = callback;
+    return RegisterWakeupSourceCallback();
+}
+
+int32_t AudioWakeupManager::SetWakeUpSourceCloseCallback(const std::shared_ptr<WakeUpSourceCloseCallback> &callback)
+{
+    audioWakeUpSourceCloseCallback_ = callback;
+    return RegisterWakeupSourceCallback();
+}
+
+void AudioWakeupManager::OnCapturerState(bool isActive)
+{
+    if (audioCapturerSourceCallback_ != nullptr) {
+        audioCapturerSourceCallback_ -> OnCapturerState(isActive);
+    }
+}
+void AudioWakeupManager::OnWakeupClose()
+{
+    if (audioWakeUpSourceCloseCallback_ != nullptr) {
+        audioWakeUpSourceCloseCallback_ -> OnWakeupClose();
+    }
+}
+} // namespace AudioStandard
+} // namespace OHOS
