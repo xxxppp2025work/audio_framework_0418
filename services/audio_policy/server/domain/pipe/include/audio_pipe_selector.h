@@ -63,11 +63,11 @@ private:
         std::map<uint32_t, std::shared_ptr<AudioPipeInfo>> streamDescToOldPipeInfo,
         std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamDescs);
     void HandleFindBusPipe(const std::vector<std::string> &busAddresses,
-                           const std::vector<std::shared_ptr<AudioPipeInfo>> &newPipeInfoList,
-                           const std::string &streamDescAdapterName,
+                           std::vector<std::shared_ptr<AudioPipeInfo>> &newPipeInfoList,
+                           const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
                            std::vector<std::shared_ptr<AudioPipeInfo>>::iterator &busPipeIter);
     void HandleFindMatchPipe(const std::vector<std::string> &busAddresses,
-                             const std::vector<std::shared_ptr<AudioPipeInfo>> &newPipeInfoList,
+                             std::vector<std::shared_ptr<AudioPipeInfo>> &newPipeInfoList,
                              const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
                              const std::map<uint32_t, std::shared_ptr<AudioPipeInfo>> &streamDescToOldPipeInfo,
                              std::vector<std::shared_ptr<AudioPipeInfo>>::iterator &matchPipeIter);

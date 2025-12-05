@@ -192,11 +192,11 @@ void AudioPipeSelector::DecideFinalRouteFlag(std::vector<std::shared_ptr<AudioSt
 }
 
 void AudioPipeSelector::HandleFindBusPipe(const std::vector<std::string> &busAddresses,
-                                          const std::vector<std::shared_ptr<AudioPipeInfo>> &newPipeInfoList,
-                                          const std::string &streamDescAdapterName,
+                                          std::vector<std::shared_ptr<AudioPipeInfo>> &newPipeInfoList,
+                                          const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
                                           std::vector<std::shared_ptr<AudioPipeInfo>>::iterator &busPipeIter)
 {
-    auto findPipe = [&](const std::vector<std::shared_ptr<AudioPipeInfo>> &pipeInfos, const auto &condition) {
+    auto findPipe = [&](std::vector<std::shared_ptr<AudioPipeInfo>> &pipeInfos, const auto &condition) {
                 return std::find_if(pipeInfos.begin(), pipeInfos.end(), condition);
     };
     if (busAddresses.size() == 1) {
@@ -206,7 +206,8 @@ void AudioPipeSelector::HandleFindBusPipe(const std::vector<std::string> &busAdd
         });
     } else if (busAddresses.size() > 1) {
         // Vehicle system scenario enter, Filter newPipeInfoList based on busAddress.
-        std::vector<std::shared_ptr<AudioPipeInfo>> filterPipeInfos(newPipeInfoList.size());
+        std::string streamDescAdapterName = GetAdapterNameByStreamDesc(streamDesc);
+        std::vector<std::shared_ptr<AudioPipeInfo>> filterPipeInfos;
         std::copy_if(newPipeInfoList.begin(), newPipeInfoList.end(), std::back_inserter(filterPipeInfos),
                      [&busAddresses](const auto &pipeInfo) {
                          return std::any_of(busAddresses.begin(), busAddresses.end(), [&](const auto &busAddress) {
@@ -222,16 +223,16 @@ void AudioPipeSelector::HandleFindBusPipe(const std::vector<std::string> &busAdd
 }
 
 void AudioPipeSelector::HandleFindMatchPipe(
-    const std::vector<std::string> &busAddresses, const std::vector<std::shared_ptr<AudioPipeInfo>> &newPipeInfoList,
+    const std::vector<std::string> &busAddresses, std::vector<std::shared_ptr<AudioPipeInfo>> &newPipeInfoList,
     const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
     const std::map<uint32_t, std::shared_ptr<AudioPipeInfo>> &streamDescToOldPipeInfo,
     std::vector<std::shared_ptr<AudioPipeInfo>>::iterator &matchPipeIter)
 {
-    std::string streamDescAdapterName = GetAdapterNameByStreamDesc(streamDesc);
     if (busAddresses.size() >= 1) {
         // Vehicle system scenario enter.
-        HandleFindBusPipe(busAddresses, newPipeInfoList, streamDescAdapterName, matchPipeIter);
+        HandleFindBusPipe(busAddresses, newPipeInfoList, streamDesc, matchPipeIter);
     } else {
+        std::string streamDescAdapterName = GetAdapterNameByStreamDesc(streamDesc);
         // When the paused offload/multichannel stream needs recons, pipeManager the stream has reconstucted,
         // but due to delay recons, the actual recons operation do not occur, the stream is still in old pipe,
         // which may cause two offload/multichannel streams running in concurrency.
