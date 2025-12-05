@@ -20,7 +20,7 @@
 #include "audio_stream_info.h"
 #include "audio_policy_config_manager.h"
 #include "audio_concurrency_parser.h"
-#include "audio_bus_selector.h"
+#include "audio_zone_info.h"
 
 namespace OHOS {
 namespace AudioStandard {

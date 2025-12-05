@@ -24,6 +24,7 @@
 #include <algorithm>
 #include "audio_service_enum.h"
 #include "audio_injector_policy.h"
+#include "audio_bus_selector.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B84
