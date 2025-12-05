@@ -272,6 +272,16 @@
             },
             {
               "type": "none",
+              "name": "//foundation/multimedia/audio_framework/frameworks/native/audioutils:audio_xml_utils",
+              "header": {
+                "header_files": [
+                  "./include/audio_xml_parser.h"
+                ],
+                "header_base": "//foundation/multimedia/audio_framework/audioutils"
+              }
+            },
+            {
+              "type": "none",
               "name": "//foundation/multimedia/audio_framework/frameworks/native/offlineaudioeffect:offline_audio_effect",
               "header": {
                 "header_files": [
