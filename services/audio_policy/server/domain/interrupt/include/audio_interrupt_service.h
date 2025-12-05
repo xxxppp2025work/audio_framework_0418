@@ -35,7 +35,7 @@
 #include "audio_interrupt_zone.h"
 #include "audio_info.h"
 #include "istandard_audio_service.h"
-
+#include "audio_stream_collector.h"
 namespace OHOS {
 namespace AudioStandard {
 
@@ -380,6 +380,9 @@ private:
 
     std::mutex audioServerProxyMutex_;
     std::unordered_set<uint32_t> mutedGameSessionId_;
+
+    AuioStreamCollector& streamCollector_;
+    std::shard_ptr<AudioPolicyServerHandler> AudioPolicyServerHander_;
 };
 } // namespace AudioStandard
 } // namespace OHOS
