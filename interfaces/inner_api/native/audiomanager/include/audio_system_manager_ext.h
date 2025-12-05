@@ -31,7 +31,6 @@
 #include "audio_group_manager.h"
 #include "audio_routing_manager.h"
 #include "audio_policy_interface.h"
-#include "audio_workgroup_ipc.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -61,54 +60,6 @@ public:
     virtual ~InterruptGroupInfo();
     bool Marshalling(Parcel &parcel) const override;
     static InterruptGroupInfo *Unmarshalling(Parcel &parcel);
-};
-
-class VolumeGroupInfo;
-class VolumeGroupInfo : public Parcelable {
-    friend class AudioSystemManager;
-public:
-    int32_t volumeGroupId_ = 0;
-    int32_t mappingId_ = 0;
-    std::string groupName_;
-    std::string networkId_;
-    ConnectType connectType_ = CONNECT_TYPE_LOCAL;
-
-    /**
-     * @brief Volume group info.
-     *
-     * @since 9
-     */
-    VolumeGroupInfo();
-
-    /**
-     * @brief Volume group info.
-     *
-     * @param volumeGroupId volumeGroupId
-     * @param mappingId mappingId
-     * @param groupName groupName
-     * @param networkId networkId
-     * @param type type
-     * @since 9
-     */
-    VolumeGroupInfo(int32_t volumeGroupId, int32_t mappingId, std::string groupName, std::string networkId,
-        ConnectType type);
-    virtual ~VolumeGroupInfo();
-
-    /**
-     * @brief Marshall.
-     *
-     * @since 8
-     * @return bool
-     */
-    bool Marshalling(Parcel &parcel) const override;
-
-    /**
-     * @brief Unmarshall.
-     *
-     * @since 8
-     * @return Returns volume group info
-     */
-    static VolumeGroupInfo *Unmarshalling(Parcel &parcel);
 };
 
 /**
@@ -286,27 +237,6 @@ public:
         const std::string& condition, const std::string& value) = 0;
 };
 
-class AudioCapturerSourceCallback {
-public:
-    virtual ~AudioCapturerSourceCallback() = default;
-    virtual void OnCapturerState(bool isActive) = 0;
-};
-
-class WakeUpSourceCloseCallback {
-public:
-    virtual ~WakeUpSourceCloseCallback() = default;
-    virtual void OnWakeupClose() = 0;
-};
-
-class WakeUpSourceCallback : public AudioCapturerSourceCallback, public WakeUpSourceCloseCallback {
-public:
-    virtual ~WakeUpSourceCallback() = default;
-    // Stop all listening capturers from sending false callbacks;
-    // when all capturers have stopped, allow one capturer to start sending true callbacks
-    virtual void OnCapturerState(bool isActive) = 0;
-    virtual void OnWakeupClose() = 0;
-};
-
 class AudioPreferredOutputDeviceChangeCallback;
 
 class AudioDistributedRoutingRoleCallback {
@@ -362,12 +292,6 @@ public:
     virtual void OnDataTransferStateChange(const AudioRendererDataTransferStateChangeInfo &info) = 0;
 
     virtual void OnMuteStateChange(const int32_t &uid, const uint32_t &sessionId, const bool &isMuted) = 0;
-};
-
-class AudioWorkgroupChangeCallback {
-public:
-    virtual ~AudioWorkgroupChangeCallback() = default;
-    virtual void OnWorkgroupChange(const AudioWorkgroupChangeInfo &info) = 0;
 };
 } // namespace AudioStandard
 } // namespace OHOS
