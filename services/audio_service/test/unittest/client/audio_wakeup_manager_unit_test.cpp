@@ -1,0 +1,136 @@
+/*
+ * Copyright (c) 2025 Huawei Device Co., Ltd.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include <gtest/gtest.h>
+
+#include "audio_errors.h"
+#include "audio_log.h"
+#include "audio_client_wakeup_manager.h"
+
+using namespace testing::ext;
+
+namespace OHOS {
+namespace AudioStandard {
+namespace {
+class AudioClientWakeupManagerStateGuard {
+public:
+    explicit AudioClientWakeupManagerStateGuard(AudioClientWakeupManager &manager)
+        : manager_(manager),
+          audioCapturerSourceCallbackBackup_(manager.audioCapturerSourceCallback_),
+          audioWakeUpSourceCloseCallbackBackup_(manager.audioWakeUpSourceCloseCallback_),
+          remoteWakeUpCallbackBackup_(manager.remoteWakeUpCallback_) {}
+
+    ~AudioClientWakeupManagerStateGuard()
+    {
+        manager_.audioCapturerSourceCallback_ = audioCapturerSourceCallbackBackup_;
+        manager_.audioWakeUpSourceCloseCallback_ = audioWakeUpSourceCloseCallbackBackup_;
+        manager_.remoteWakeUpCallback_ = remoteWakeUpCallbackBackup_;
+    }
+
+private:
+    AudioClientWakeupManager &manager_;
+    std::shared_ptr<AudioCapturerSourceCallback> audioCapturerSourceCallbackBackup_;
+    std::shared_ptr<WakeUpSourceCloseCallback> audioWakeUpSourceCloseCallbackBackup_;
+    std::shared_ptr<WakeUpSourceCallback> remoteWakeUpCallbackBackup_;
+};
+
+class DummyCapturerCallback : public AudioCapturerSourceCallback {
+public:
+    void OnCapturerState(bool isActive) override
+    {
+        called = true;
+        activeFlag = isActive;
+    }
+    bool called = false;
+    bool activeFlag = false;
+};
+
+class DummyWakeupCloseCallback : public WakeUpSourceCloseCallback {
+public:
+    void OnWakeupClose() override
+    {
+        called = true;
+    }
+    bool called = false;
+};
+} // namespace
+
+class AudioClientWakeupManagerUnitTest : public testing::Test {
+public:
+    void SetUp() override
+    {
+        manager_ = &AudioClientWakeupManager::GetInstance();
+        guard_ = std::make_unique<AudioClientWakeupManagerStateGuard>(*manager_);
+        manager_->audioCapturerSourceCallback_ = nullptr;
+        manager_->audioWakeUpSourceCloseCallback_ = nullptr;
+        manager_->remoteWakeUpCallback_ = nullptr;
+    }
+
+    void TearDown() override
+    {
+        guard_.reset();
+    }
+
+protected:
+    AudioClientWakeupManager *manager_ = nullptr;
+    std::unique_ptr<AudioClientWakeupManagerStateGuard> guard_;
+};
+
+/**
+ * @tc.name   : OnCapturerState_WithCallback
+ * @tc.number : AudioClientWakeupManager_OnCapturerState_001
+ * @tc.desc   : Verify OnCapturerState forwards active flag when callback exists.
+ */
+HWTEST_F(AudioClientWakeupManagerUnitTest, AudioClientWakeupManager_OnCapturerState_001, TestSize.Level1)
+{
+    auto callback = std::make_shared<DummyCapturerCallback>();
+    manager_->audioCapturerSourceCallback_ = callback;
+
+    manager_->OnCapturerState(true);
+
+    EXPECT_TRUE(callback->called);
+    EXPECT_TRUE(callback->activeFlag);
+}
+
+/**
+ * @tc.name   : OnWakeupClose_WithCallback
+ * @tc.number : AudioClientWakeupManager_OnWakeupClose_001
+ * @tc.desc   : Verify OnWakeupClose notifies close callback.
+ */
+HWTEST_F(AudioClientWakeupManagerUnitTest, AudioClientWakeupManager_OnWakeupClose_001, TestSize.Level1)
+{
+    auto callback = std::make_shared<DummyWakeupCloseCallback>();
+    manager_->audioWakeUpSourceCloseCallback_ = callback;
+
+    manager_->OnWakeupClose();
+
+    EXPECT_TRUE(callback->called);
+}
+
+/**
+ * @tc.name  : Test RegisterWakeupSourceCallback API
+ * @tc.type  : FUNC
+ * @tc.number: RegisterWakeupSourceCallback_001
+ * @tc.desc  : Test RegisterWakeupSourceCallback interface.
+ */
+HWTEST_F(AudioClientWakeupManagerUnitTest, RegisterWakeupSourceCallback_001, TestSize.Level1)
+{
+    AUDIO_INFO_LOG("AudioSystemManagerUnitTest RegisterWakeupSourceCallback_001 start");
+    int32_t result = AudioClientWakeupManager::GetInstance().RegisterWakeupSourceCallback();
+    AUDIO_INFO_LOG("AudioSystemManagerUnitTest ->RegisterWakeupSourceCallback_001() result:%{public}d", result);
+    EXPECT_NE(result, ERROR);
+}
+} // namespace AudioStandard
+} // namespace OHOS
