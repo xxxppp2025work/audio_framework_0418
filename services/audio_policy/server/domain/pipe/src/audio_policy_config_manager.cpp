@@ -706,7 +706,7 @@ void AudioPolicyConfigManager::GetStreamPropInfo(std::shared_ptr<AudioStreamDesc
         // then check whether the stream information matches the PipeStreamPropInfo under the pipe.
         auto pipeIt =
             std::find_if(deviceInfo->supportPipeMap_.begin(), deviceInfo->supportPipeMap_.end(),
-                                   [&busAddress](const auto &pair) { return pair.second->paProp_.moduleName_ == busAddress; });
+                         [&busAddress](const auto &pair) { return pair.second->paProp_.moduleName_ == busAddress; });
         CHECK_AND_CONTINUE(pipeIt != deviceInfo->supportPipeMap_.end());
 
         AudioStreamInfo temp = desc->streamInfo_;
@@ -719,7 +719,7 @@ void AudioPolicyConfigManager::GetStreamPropInfo(std::shared_ptr<AudioStreamDesc
     AUDIO_INFO_LOG("Find streamPropInfo failed, choose first pipe.");
     auto pipeIt =
         std::find_if(deviceInfo->supportPipeMap_.begin(), deviceInfo->supportPipeMap_.end(),
-                               [&busAddresses](const auto &pair) { return pair.second->paProp_.moduleName_ == busAddresses[0]; });
+                     [&busAddresses](const auto &pair) { return pair.second->paProp_.moduleName_ == busAddresses[0]; });
     info = pipeIt->second->streamPropInfos_.front();
 }
 
