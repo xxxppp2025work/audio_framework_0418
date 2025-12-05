@@ -2091,15 +2091,15 @@ HWTEST_F(AudioCoreServiceUnitTest, UpdateAppInfoWhenMoveDevice_001, TestSize.Lev
     ASSERT_NE(audioCoreService, nullptr);
 
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    streamDesc->sessiondId_ = 100001;
+    streamDesc->sessionId_ = 100001;
     std::shared_ptr<AudioDeviceDescriptor> oldDesc =
         std::make_shared<AudioDeviceDescriptor>(DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
-    oldDesc->networkId_ = "NOT_LOCAL_NETWORK_ID"
+    oldDesc->networkId_ = "NOT_LOCAL_NETWORK_ID";
     std::shared_ptr<AudioDeviceDescriptor> newDesc =
         std::make_shared<AudioDeviceDescriptor>(DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
-    newDesc->networkId_ = "NOT_LOCAL_NETWORK_ID"
-    streamDesc->oldDeviceDesc.push_back(oldDesc);
-    streamDesc->newDeviceDesc.push_back(newDesc);
+    newDesc->networkId_ = "NOT_LOCAL_NETWORK_ID";
+    streamDesc->oldDeviceDescs_.push_back(oldDesc);
+    streamDesc->newDeviceDescs_.push_back(newDesc);
 
     std::shared_ptr<AudioPipeInfo> newPipeInfo = std::make_shared<AudioPipeInfo>();
     newPipeInfo->id_ = 512;
@@ -2129,15 +2129,15 @@ HWTEST_F(AudioCoreServiceUnitTest, UpdateAppInfoWhenMoveDevice_002, TestSize.Lev
     ASSERT_NE(audioCoreService, nullptr);
 
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    streamDesc->sessiondId_ = 100001;
+    streamDesc->sessionId_ = 100001;
     std::shared_ptr<AudioDeviceDescriptor> oldDesc =
         std::make_shared<AudioDeviceDescriptor>(DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
-    oldDesc->networkId_ = "NOT_LOCAL_NETWORK_ID"
+    oldDesc->networkId_ = "NOT_LOCAL_NETWORK_ID";
     std::shared_ptr<AudioDeviceDescriptor> newDesc =
         std::make_shared<AudioDeviceDescriptor>(DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
-    newDesc->networkId_ = "NOT_LOCAL_NETWORK_ID"
-    streamDesc->oldDeviceDesc.push_back(oldDesc);
-    streamDesc->newDeviceDesc.push_back(newDesc);
+    newDesc->networkId_ = "NOT_LOCAL_NETWORK_ID";
+    streamDesc->oldDeviceDescs_.push_back(oldDesc);
+    streamDesc->newDeviceDescs_.push_back(newDesc);
 
     std::shared_ptr<AudioPipeInfo> newPipeInfo = std::make_shared<AudioPipeInfo>();
     newPipeInfo->id_ = 512;
@@ -2156,6 +2156,5 @@ HWTEST_F(AudioCoreServiceUnitTest, UpdateAppInfoWhenMoveDevice_002, TestSize.Lev
     AudioPipeManager::GetPipeManager()->RemoveAudioPipeInfo(oldPipeInfo);
 }
 
->>>>>>> master
 } // namespace AudioStandard
 } // namespace OHOS
