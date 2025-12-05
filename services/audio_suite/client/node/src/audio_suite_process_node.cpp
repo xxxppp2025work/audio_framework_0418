@@ -28,7 +28,7 @@ namespace OHOS {
 namespace AudioStandard {
 namespace AudioSuite {
 AudioSuiteProcessNode::AudioSuiteProcessNode(AudioNodeType nodeType, AudioFormat audioFormat)
-    : AudioNode(nodeType, audioFormat), inputStream_(std::make_shared<InputPort<AudioSuitePcmBuffer*>>())
+    : AudioNode(nodeType, audioFormat)
 {
     AudioSuiteCapabilities &audioSuiteCapabilities = AudioSuiteCapabilities::GetInstance();
     CHECK_AND_RETURN_LOG((audioSuiteCapabilities.GetNodeCapability(nodeType, nodeCapability) == SUCCESS),
@@ -41,13 +41,7 @@ int32_t AudioSuiteProcessNode::DoProcess()
         AUDIO_DEBUG_LOG("Current node type = %{public}d does not have more data to process.", GetNodeType());
         return SUCCESS;
     }
-    if (!outputStream_) {
-        outputStream_ = std::make_shared<OutputPort<AudioSuitePcmBuffer*>>(GetSharedInstance());
-    }
-    if (!inputStream_) {
-        AUDIO_ERR_LOG("node type = %{public}d inputstream is null!", GetNodeType());
-        return ERR_INVALID_PARAM;
-    }
+    CHECK_AND_RETURN_RET_LOG(outputStream_ != nullptr, ERROR, "outputStream_ is nullptr");
     AudioSuitePcmBuffer* tempOut = nullptr;
     std::vector<AudioSuitePcmBuffer*>& preOutputs = ReadProcessNodePreOutputData();
     if ((GetNodeBypassStatus() == false) && !preOutputs.empty()) {
@@ -88,13 +82,10 @@ int32_t AudioSuiteProcessNode::DoProcess()
 
 std::vector<AudioSuitePcmBuffer*>& AudioSuiteProcessNode::ReadProcessNodePreOutputData()
 {
-    if (!inputStream_) {
-        AUDIO_ERR_LOG("node type = %{public}d inputstream is null! will trigger crash.", GetNodeType());
-    }
     bool isFinished = true;
-    auto& preOutputs = inputStream_->getInputDataRef();
+    auto& preOutputs = inputStream_.getInputDataRef();
     preOutputs.clear();
-    auto& preOutputMap = inputStream_->GetPreOutputMap();
+    auto& preOutputMap = inputStream_.GetPreOutputMap();
 
     for (auto& o : preOutputMap) {
         if (o.first == nullptr || !o.second) {
@@ -140,6 +131,18 @@ int32_t AudioSuiteProcessNode::Flush()
     return SUCCESS;
 }
 
+int32_t AudioSuiteProcessNode::Init()
+{
+    if (!inputStream_) {
+        AUDIO_ERR_LOG("node type = %{public}d inputstream is null!", GetNodeType());
+        return ERR_INVALID_PARAM;
+    if (outputStream_ == nullptr) {
+        outputStream_ = std::make_shared<OutputPort<AudioSuitePcmBuffer*>>(GetSharedInstance());
+        CHECK_AND_RETURN_RET_LOG(outputStream_ != nullptr, ERROR, "Create OutputPort is null");
+     }
+    return SUCCESS;
+}
+
 int32_t AudioSuiteProcessNode::Connect(const std::shared_ptr<AudioNode>& preNode)
 {
     if (!inputStream_) {
@@ -150,7 +153,7 @@ int32_t AudioSuiteProcessNode::Connect(const std::shared_ptr<AudioNode>& preNode
         AUDIO_ERR_LOG("node type = %{public}d preNode is null!", GetNodeType());
         return ERR_INVALID_PARAM;
     }
-    inputStream_->Connect(preNode->GetSharedInstance(), preNode->GetOutputPort().get());
+    inputStream_.Connect(preNode->GetSharedInstance(), preNode->GetOutputPort().get());
     return SUCCESS;
 }
 
@@ -160,7 +163,7 @@ int32_t AudioSuiteProcessNode::DisConnect(const std::shared_ptr<AudioNode>& preN
         AUDIO_ERR_LOG("node type = %{public}d inputstream is null!", GetNodeType());
         return ERR_INVALID_PARAM;
     }
-    inputStream_->DisConnect(preNode);
+    inputStream_.DisConnect(preNode);
     return SUCCESS;
 }
 
