@@ -133,15 +133,13 @@ int32_t AudioSuiteProcessNode::Flush()
 
 int32_t AudioSuiteProcessNode::Init()
 {
-    if (!inputStream_) {
-        AUDIO_ERR_LOG("node type = %{public}d inputstream is null!", GetNodeType());
-        return ERR_INVALID_PARAM;
     if (outputStream_ == nullptr) {
         outputStream_ = std::make_shared<OutputPort<AudioSuitePcmBuffer*>>(GetSharedInstance());
         CHECK_AND_RETURN_RET_LOG(outputStream_ != nullptr, ERROR, "Create OutputPort is null");
-     }
+    }
     return SUCCESS;
 }
+
 
 int32_t AudioSuiteProcessNode::Connect(const std::shared_ptr<AudioNode>& preNode)
 {
