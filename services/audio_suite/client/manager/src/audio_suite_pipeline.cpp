@@ -192,12 +192,6 @@ int32_t AudioSuitePipeline::Stop()
             return;
         }
 
-        if (!outputNode_->GetAudioNodeDataFinishedFlag()) {
-            AUDIO_INFO_LOG("Current pipeline being rendered, id is %{public}d", id_);
-            TriggerCallback(STOP_PIPELINE, ERR_ILLEGAL_STATE);
-            return;
-        }
-
         for (const auto& [nodeId, node] : nodeMap_) {
             if (node != nullptr) {
                 node->Flush();
