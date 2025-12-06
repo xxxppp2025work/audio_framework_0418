@@ -131,7 +131,7 @@ int32_t AudioSuiteProcessNode::Flush()
     return SUCCESS;
 }
 
-int32_t AudioSuiteProcessNode::Init()
+int32_t AudioSuiteProcessNode::InitOutputStream()
 {
     if (outputStream_ == nullptr) {
         outputStream_ = std::make_shared<OutputPort<AudioSuitePcmBuffer*>>(GetSharedInstance());
