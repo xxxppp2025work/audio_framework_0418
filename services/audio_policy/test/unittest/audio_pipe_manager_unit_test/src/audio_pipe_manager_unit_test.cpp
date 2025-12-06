@@ -1536,13 +1536,13 @@ HWTEST_F(AudioPipeManagerUnitTest, GetRenderOrSourceIdBySessionId_001, TestSize.
     pipeInfo->id_ = 1;
     pipeInfo->adapterName_ = "remote";
 
-    std::make_shared<AudioStreamDescriptor> desc1 = std::make_shared<AudioStreamDescriptor>();
+    std::shared_ptr<AudioStreamDescriptor> desc1 = std::make_shared<AudioStreamDescriptor>();
     desc1->sessionId_ = 123;
     desc1->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     desc1->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_SPEAKER;
     pipeInfo->streamDescriptors_.push_back(desc1);
 
-    std::make_shared<AudioStreamDescriptor> desc2 = std::make_shared<AudioStreamDescriptor>();
+    std::shared_ptr<AudioStreamDescriptor> desc2 = std::make_shared<AudioStreamDescriptor>();
     desc2->sessiondId_ = 456;
     desc2->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     desc2->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_SPEAKER;

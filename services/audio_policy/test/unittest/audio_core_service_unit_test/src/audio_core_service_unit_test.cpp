@@ -2126,6 +2126,7 @@ HWTEST_F(AudioCoreServiceUnitTest, CheckStaticModeAndSelectFlag_001, TestSize.Le
     EXPECT_TRUE(audioCoreService->CheckStaticModeAndSelectFlag(streamDesc));
 }
 
+/**
  * @tc.name  : Test AudioCoreService.
  * @tc.number: UpdateAppInfoWhenMoveDevice_001
  * @tc.desc  : Test AudioCoreService::UpdateAppInfoWhenMoveDevice()
