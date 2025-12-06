@@ -28,7 +28,7 @@ namespace OHOS {
 namespace AudioStandard {
 AudioBusSelector &AudioBusSelector::GetBusSelector() noexcept
 {
-    static AudioBusSelector instance;
+    static AudioBusSelector instance(AudioZoneService::GetInstance(), AudioPipeManager::GetPipeManager());
     return instance;
 }
 

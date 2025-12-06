@@ -37,15 +37,15 @@ public:
     std::string GetSinkNameByStreamId(int32_t streamId);
 
 private:
-    AudioBusSelector()
-        : audioZoneService_(AudioZoneService::GetInstance()),
-          audioPipeManager_(AudioPipeManager::GetPipeManager())
+    AudioBusSelector(AudioZoneService &audioZoneService, const std::shared_ptr<AudioPipeManager> audioPipeManager)
+        : audioZoneService_(audioZoneService),
+          audioPipeManager_(audioPipeManager)
     {
     }
     ~AudioBusSelector() = default;
 
     AudioZoneService &audioZoneService_;
-    std::shared_ptr<AudioPipeManager> audioPipeManager_{nullptr};
+    const std::shared_ptr<AudioPipeManager> audioPipeManager_{nullptr};
     std::map<std::string, std::vector<AudioMix>> audioMixMap_;
     std::mutex audioMixMutex_;
 };
