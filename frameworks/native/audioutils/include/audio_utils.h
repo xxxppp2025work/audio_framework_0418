@@ -647,6 +647,8 @@ std::string GenerateAppInfoStr(
     return appInfoStream.str();
 }
 
+float ConvertAudioRenderRateToSpeed(AudioRendererRate renderRate);
+
 } // namespace AudioStandard
 } // namespace OHOS
 #endif // AUDIO_UTILS_H
