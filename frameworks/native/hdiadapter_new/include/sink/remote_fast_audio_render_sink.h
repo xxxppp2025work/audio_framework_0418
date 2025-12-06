@@ -86,8 +86,8 @@ public:
 
     void SetDmDeviceType(uint16_t dmDeviceType, DeviceType deviceType) override;
 
-    int32_t AddAppInfo(StreamUsage type, int32_t uid, int32_t userId = 0) override;
-    int32_t RemoveAppInfo(StreamUsage type, int32_t uid, int32_t userId = 0) override;
+    int32_t AddAppInfo(StreamUsage type, int32_t uid) override;
+    int32_t RemoveAppInfo(StreamUsage type, int32_t uid) override;
 
 private:
     int32_t GetMmapBufferInfo(int &fd, uint32_t &totalSizeInframe, uint32_t &spanSizeInframe,
@@ -136,7 +136,7 @@ private:
     size_t bufferSize_ = 0;
 #endif
     std::mutex appInfoMutex_;
-    std::unordered_map<StreamUsage, std::set<std::pair<int32_t, int32_t>>> streamAppInfoMap_;
+    std::unordered_map<StreamUsage, std::set<int32_t>> streamAppInfoMap_;
 };
 
 } // namespace AudioStandard

@@ -627,9 +627,9 @@ uint8_t* ReallocVectorBufferAndClear(std::vector<uint8_t> &buffer, const size_t 
 
 template <typename T>
 std::string GenerateAppInfoStr(
-    std::unordered_map<T, std::set<std::pair<int32_t, int32_t>>> &streamAppInfoMap)
+    std::unordered_map<T, std::set<int32_t>> &streamAppInfoMap)
 {
-    std::set<std::pair<int32_t, int32_t>> uniqueAppInfos;
+    std::set<int32_t> uniqueAppInfos;
     for (const auto &it : streamAppInfoMap) {
         uniqueAppInfos.insert(it.second.begin(), it.second.end());
     }
@@ -641,11 +641,13 @@ std::string GenerateAppInfoStr(
         if (!first) {
             appInfoStream << ";";
         }
-        appInfoStream << appInfo.first << "," << appInfo.second;
+        appInfoStream << "0," << appInfo;
         first = false;
     }
     return appInfoStream.str();
 }
+
+float ConvertAudioRenderRateToSpeed(AudioRendererRate renderRate);
 
 } // namespace AudioStandard
 } // namespace OHOS

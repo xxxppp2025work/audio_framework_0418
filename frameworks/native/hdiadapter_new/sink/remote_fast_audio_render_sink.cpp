@@ -547,20 +547,20 @@ int32_t RemoteFastAudioRenderSink::CheckPositionTime(void)
     return ERR_OPERATION_FAILED;
 }
 
-int32_t RemoteFastAudioRenderSink::AddAppInfo(StreamUsage type, int32_t uid, int32_t userId)
+int32_t RemoteFastAudioRenderSink::AddAppInfo(StreamUsage type, int32_t uid)
 {
     std::lock_guard<std::mutex> lock(appInfoMutex_);
-    streamAppInfoMap_[type].insert(std::make_pair(userId, uid));
+    streamAppInfoMap_[type].insert(uid);
     SetAudioParameter(AudioParamKey::NONE, "", GenerateAppInfoStr(streamAppInfoMap_));
     return SUCCESS;
 }
 
-int32_t RemoteFastAudioRenderSink::RemoveAppInfo(StreamUsage type, int32_t uid, int32_t userId)
+int32_t RemoteFastAudioRenderSink::RemoveAppInfo(StreamUsage type, int32_t uid)
 {
     std::lock_guard<std::mutex> lock(appInfoMutex_);
     auto it = streamAppInfoMap_.find(type);
     if (it != streamAppInfoMap_.end()) {
-        it->second.erase(std::make_pair(userId, uid));
+        it->second.erase(uid);
         SetAudioParameter(AudioParamKey::NONE, "", GenerateAppInfoStr(streamAppInfoMap_));
         return SUCCESS;
     }
