@@ -932,6 +932,12 @@ int32_t AudioSystemManager::SetQueryClientTypeCallback(const std::shared_ptr<Aud
     return AudioPolicyManager::GetInstance().SetQueryClientTypeCallback(callback);
 }
 
+int32_t AudioSystemManager::SetAncoSourceOutputStreamMute(int32_t uid, bool setMute)
+{
+    AUDIO_INFO_LOG("In");
+    return AudioPolicyManager::GetInstance().SetAncoSourceOutputStreamMute(uid, setMute);
+}
+
 int32_t AudioSystemManager::SetAudioClientInfoMgrCallback(const std::shared_ptr<AudioClientInfoMgrCallback> &callback)
 {
     AUDIO_INFO_LOG("In");
