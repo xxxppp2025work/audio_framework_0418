@@ -168,15 +168,15 @@ HWTEST_F(RemoteOffloadAudioRenderSinkUnitTest, RemoteOffloadSinkUnitTest_006, Te
 HWTEST_F(RemoteOffloadAudioRenderSinkUnitTest, RemoteOffloadSinkUnitTest_007, TestSize.Level1)
 {
     EXPECT_TRUE(sink_);
-    int32_t ret = sink_->AddAppInfo(STREAM_USAGE_MUSIC, 0, 20000001);
+    int32_t ret = sink_->AddAppInfo(STREAM_USAGE_MUSIC, 20000001);
     EXPECT_EQ(ret, SUCCESS);
-    ret = sink_->AddAppInfo(STREAM_USAGE_MOVIE, 0, 20000002);
+    ret = sink_->AddAppInfo(STREAM_USAGE_MOVIE, 20000002);
     EXPECT_EQ(ret, SUCCESS);
-    ret = sink_->RemoveAppInfo(STREAM_USAGE_GAME, 0, 20000003);
+    ret = sink_->RemoveAppInfo(STREAM_USAGE_GAME, 20000003);
     EXPECT_NE(ret, SUCCESS);
-    ret = sink_->RemoveAppInfo(STREAM_USAGE_MUSIC, 0, 20000001);
+    ret = sink_->RemoveAppInfo(STREAM_USAGE_MUSIC, 20000001);
     EXPECT_EQ(ret, SUCCESS);
-    ret = sink_->RemoveAppInfo(STREAM_USAGE_MOVIE, 0, 20000002);
+    ret = sink_->RemoveAppInfo(STREAM_USAGE_MOVIE, 20000002);
     EXPECT_EQ(ret, SUCCESS);
 }
 

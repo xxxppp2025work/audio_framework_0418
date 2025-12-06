@@ -3498,7 +3498,7 @@ HWTEST(AudioUtilsUnitTest, GetStreamUsagesByVolumeType_001, TestSize.Level1)
 */
 HWTEST(AudioUtilsUnitTest, GenerateAppInfoStr_001, TestSize.Level1)
 {
-    std::unordered_map<AudioStreamType, std::set<std::pair<int32_t, int32_t>>> streamAppInfoMap = {
+    std::unordered_map<AudioStreamType, std::set<int32_t>> streamAppInfoMap = {
         {STREAM_MUSIC, {20000001, 20000002}},
         {STREAM_MOVIE, {20000003, 20000004}},
     };

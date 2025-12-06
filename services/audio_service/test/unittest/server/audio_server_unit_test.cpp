@@ -20,6 +20,7 @@
 #include "audio_service.h"
 #include "system_ability_definition.h"
 #include "audio_service_types.h"
+#include "manager/hdi_adapter_manager.h"
 
 using namespace testing::ext;
 
