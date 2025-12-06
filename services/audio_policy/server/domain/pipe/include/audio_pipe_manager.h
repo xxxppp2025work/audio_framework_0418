@@ -29,7 +29,7 @@ namespace AudioStandard {
 class AudioPipeManager {
 public:
     AudioPipeManager();
-    ~AudioPipeManager();
+    virtual ~AudioPipeManager();
 
     static std::shared_ptr<AudioPipeManager> GetPipeManager()
     {
