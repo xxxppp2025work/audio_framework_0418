@@ -673,7 +673,19 @@ int32_t AudioCoreService::SetAudioScene(AudioScene audioScene, const int32_t uid
     bool isSameScene = audioSceneManager_.IsSameAudioScene();
     int32_t result = audioSceneManager_.SetAudioSceneAfter(audioScene, audioA2dpOffloadFlag_.GetA2dpOffloadFlag());
     CHECK_AND_RETURN_RET_LOG(result == SUCCESS, ERR_OPERATION_FAILED, "failed [%{public}d]", result);
+
+    if ((lastAudioScene == AUDIO_SCENE_VOICE_RINGING ||lastAudioScene == AUDIO_SCENE_RINGRING) &&
+        audioScene ==AUDIO_SCENE_DUFAULT) {
+        AUDIO_INFO_LOG("disable primary speaker dual tone when audio scene change from ring to default");
+        isRingDualToneOnPrimarySpeaker_ = false;
+    }
     FetchDeviceAndRoute("SetAudioScene", AudioStreamDeviceChangeReasonExt::ExtEnum::SET_AUDIO_SCENE);
+
+    for (std::pair<uint32_t, AudioStreamType> stream : streamsWhenRingDualOnPrimarySpeaker_) {
+        AudioVolume::GetInstance()->SetStreamVolumeMute(stream.first, false);
+        audioPolicyManager_.SetOffloadVolumeForStreamVolumeChange(stream.first);
+    }
+    streamsWhenRingDualOnPrimarySpeaker_.clear();
 
     if (!isSameScene) {
         SetSleVoiceStatusFlag(audioScene);
