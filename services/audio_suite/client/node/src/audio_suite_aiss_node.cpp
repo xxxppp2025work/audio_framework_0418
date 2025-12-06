@@ -93,12 +93,11 @@ int32_t AudioSuiteAissNode::Init()
         AUDIO_DEBUG_LOG("AudioSuiteAissNode has inited");
         return SUCCESS;
     }
+    CHECK_AND_RETURN_RET_LOG(InitOutputStream() == SUCCESS, ERROR, "Init OutPutStream error");
     if (!aissAlgo_) {
         aissAlgo_ =
             AudioSuiteAlgoInterface::CreateAlgoInterface(AlgoType::AUDIO_NODE_TYPE_AUDIO_SEPARATION, nodeCapability);
     }
-    
-    AudioSuiteProcessNode::Init();
 
     if (aissAlgo_->Init() != SUCCESS) {
         AUDIO_ERR_LOG("InitAlgorithm failed");
