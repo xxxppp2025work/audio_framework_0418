@@ -451,6 +451,48 @@ HWTEST_F(AudioCoreServiceUnitTest, SetAudioScene_002, TestSize.Level1)
 
 /**
 * @tc.name  : Test AudioCoreService.
+* @tc.number: SetAudioScene_008
+* @tc.desc  : Test SetAudioScene - audioScene is AUDIO_SCENE_DEFAULT.
+*/
+HWTEST_F(AudioCoreServiceUnitTest, SetAudioScene_008, TestSize.Level1)
+{
+    AUDIO_INFO_LOG("AudioCoreServiceUnitTest SetAudioScene_008 start");
+    GetServerPtr()->coreService_->audioSceneManager_.lastAudioScene_ = AUDIO_SCENE_DEFAULT;
+    auto result = GetServerPtr()->eventEntry_->SetAudioScene(AUDIO_SCENE_DEFAULT);
+    EXPECT_EQ(result, SUCCESS);
+
+    GetServerPtr()->coreService_->audioSceneManager_.lastAudioScene_ = AUDIO_SCENE_RINGING;
+    result = GetServerPtr()->eventEntry_->SetAudioScene(AUDIO_SCENE_DEFAULT);
+    EXPECT_EQ(result, SUCCESS);
+
+    GetServerPtr()->coreService_->audioSceneManager_.lastAudioScene_ = AUDIO_SCENE_VOICE_RINGING;
+    result = GetServerPtr()->eventEntry_->SetAudioScene(AUDIO_SCENE_DEFAULT);
+    EXPECT_EQ(result, SUCCESS);
+}
+
+/**
+* @tc.name  : Test AudioCoreService.
+* @tc.number: SetAudioScene_009
+* @tc.desc  : Test SetAudioScene - audioScene is AUDIO_SCENE_PHONE_CALL.
+*/
+HWTEST_F(AudioCoreServiceUnitTest, SetAudioScene_009, TestSize.Level1)
+{
+    AUDIO_INFO_LOG("AudioCoreServiceUnitTest SetAudioScene_009 start");
+    GetServerPtr()->coreService_->audioSceneManager_.lastAudioScene_ = AUDIO_SCENE_DEFAULT;
+    auto result = GetServerPtr()->eventEntry_->SetAudioScene(AUDIO_SCENE_PHONE_CALL);
+    EXPECT_EQ(result, SUCCESS);
+
+    GetServerPtr()->coreService_->audioSceneManager_.lastAudioScene_ = AUDIO_SCENE_RINGING;
+    result = GetServerPtr()->eventEntry_->SetAudioScene(AUDIO_SCENE_PHONE_CALL);
+    EXPECT_EQ(result, SUCCESS);
+
+    GetServerPtr()->coreService_->audioSceneManager_.lastAudioScene_ = AUDIO_SCENE_VOICE_RINGING;
+    result = GetServerPtr()->eventEntry_->SetAudioScene(AUDIO_SCENE_PHONE_CALL);
+    EXPECT_EQ(result, SUCCESS);
+}
+
+/**
+* @tc.name  : Test AudioCoreService.
 * @tc.number: IsSameScene_001
 * @tc.desc  : Test IsSameScene.
 */
