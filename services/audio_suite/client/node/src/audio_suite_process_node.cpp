@@ -147,12 +147,17 @@ int32_t AudioSuiteProcessNode::Connect(const std::shared_ptr<AudioNode>& preNode
         AUDIO_ERR_LOG("node type = %{public}d preNode is null!", GetNodeType());
         return ERR_INVALID_PARAM;
     }
+    CHECK_AND_RETURN_RET_LOG(preNode->GetOutputPort() != nullptr, ERROR, "OutputPort is null");
     inputStream_.Connect(preNode->GetSharedInstance(), preNode->GetOutputPort().get());
     return SUCCESS;
 }
 
 int32_t AudioSuiteProcessNode::DisConnect(const std::shared_ptr<AudioNode>& preNode)
 {
+    if (!preNode) {
+        AUDIO_ERR_LOG("node type = %{public}d preNode is null!", GetNodeType());
+        return ERR_INVALID_PARAM;
+    }
     inputStream_.DisConnect(preNode);
     return SUCCESS;
 }
