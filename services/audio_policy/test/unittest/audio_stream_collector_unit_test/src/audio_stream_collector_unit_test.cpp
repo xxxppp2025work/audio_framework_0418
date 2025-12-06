@@ -140,7 +140,7 @@ HWTEST_F(AudioStreamCollectorUnitTest, UpdateCapturerStreamInternal_001, TestSiz
     capturerChangeInfo->clientUID = 1001;
     capturerChangeInfo->createrUID = 1001;
     capturerChangeInfo->sessionId = 2001;
-    capturerChangeInfo->capturerInfo.pipeType = PIPE_TYPE_MULTICHANNEL;
+    capturerChangeInfo->capturerInfo.pipeType = PIPE_TYPE_OUT_MULTICHANNEL;
     collector.audioCapturerChangeInfos_.push_back(move(capturerChangeInfo));
 
     ret = collector.UpdateCapturerStreamInternal(streamChangeInfo);
@@ -648,9 +648,9 @@ HWTEST_F(AudioStreamCollectorUnitTest, AudioStreamCollector_013, TestSize.Level1
     rendererChangeInfo->createrUID = streamChangeInfo.audioRendererChangeInfo.createrUID;
     rendererChangeInfo->clientUID = streamChangeInfo.audioRendererChangeInfo.clientUID;
     collector.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
-    collector.audioRendererChangeInfos_[0]->rendererInfo.pipeType = PIPE_TYPE_MULTICHANNEL;
+    collector.audioRendererChangeInfos_[0]->rendererInfo.pipeType = PIPE_TYPE_OUT_MULTICHANNEL;
 
-    pipeType = PIPE_TYPE_MULTICHANNEL;
+    pipeType = PIPE_TYPE_OUT_MULTICHANNEL;
     result = collector.ExistStreamForPipe(pipeType);
     EXPECT_TRUE(result);
 }
@@ -766,7 +766,7 @@ HWTEST_F(AudioStreamCollectorUnitTest, AudioStreamCollector_018, TestSize.Level1
     rendererChangeInfo->clientUID = 1001;
     rendererChangeInfo->createrUID = 1001;
     rendererChangeInfo->sessionId = 2001;
-    rendererChangeInfo->rendererInfo.pipeType = PIPE_TYPE_MULTICHANNEL;
+    rendererChangeInfo->rendererInfo.pipeType = PIPE_TYPE_OUT_MULTICHANNEL;
     collector.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
 
     result = collector.CheckRendererInfoChanged(streamChangeInfo);
@@ -812,7 +812,7 @@ HWTEST_F(AudioStreamCollectorUnitTest, AudioStreamCollector_020, TestSize.Level1
     rendererChangeInfo->clientUID = 1001;
     rendererChangeInfo->createrUID = 1001;
     rendererChangeInfo->sessionId = 2001;
-    rendererChangeInfo->rendererInfo.pipeType = PIPE_TYPE_MULTICHANNEL;
+    rendererChangeInfo->rendererInfo.pipeType = PIPE_TYPE_OUT_MULTICHANNEL;
     collector.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
 
     ret = collector.UpdateRendererStreamInternal(streamChangeInfo);
@@ -838,7 +838,7 @@ HWTEST_F(AudioStreamCollectorUnitTest, AudioStreamCollector_021, TestSize.Level1
     rendererChangeInfo->clientUID = 1001;
     rendererChangeInfo->createrUID = 1001;
     rendererChangeInfo->sessionId = 2001;
-    rendererChangeInfo->rendererInfo.pipeType = PIPE_TYPE_MULTICHANNEL;
+    rendererChangeInfo->rendererInfo.pipeType = PIPE_TYPE_OUT_MULTICHANNEL;
     collector.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
 
     ret = collector.GetPipeType(sessionId, pipeType);
@@ -864,7 +864,7 @@ HWTEST_F(AudioStreamCollectorUnitTest, AudioStreamCollector_022, TestSize.Level1
     rendererChangeInfo->clientUID = 1001;
     rendererChangeInfo->createrUID = 1001;
     rendererChangeInfo->sessionId = 2001;
-    rendererChangeInfo->rendererInfo.pipeType = PIPE_TYPE_MULTICHANNEL;
+    rendererChangeInfo->rendererInfo.pipeType = PIPE_TYPE_OUT_MULTICHANNEL;
     collector.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
 
     ret = collector.GetRendererDeviceInfo(sessionId, deviceInfo);
@@ -880,13 +880,13 @@ HWTEST_F(AudioStreamCollectorUnitTest, AudioStreamCollector_023, TestSize.Level1
 {
     AudioStreamCollector collector;
     int32_t sessionId = 2001;
-    AudioPipeType normalPipe = PIPE_TYPE_NORMAL_OUT;
+    AudioPipeType normalPipe = PIPE_TYPE_OUT_NORMAL;
     shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
 
     rendererChangeInfo->clientUID = 1001;
     rendererChangeInfo->createrUID = 1001;
     rendererChangeInfo->sessionId = 2001;
-    rendererChangeInfo->rendererInfo.pipeType = PIPE_TYPE_MULTICHANNEL;
+    rendererChangeInfo->rendererInfo.pipeType = PIPE_TYPE_OUT_MULTICHANNEL;
     collector.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
 
     int32_t ret = collector.UpdateRendererPipeInfo(sessionId, normalPipe);
@@ -988,7 +988,7 @@ HWTEST_F(AudioStreamCollectorUnitTest, AudioStreamCollector_029, TestSize.Level1
     rendererChangeInfo->clientUID = 1001;
     rendererChangeInfo->createrUID = 1001;
     rendererChangeInfo->sessionId = 2001;
-    rendererChangeInfo->rendererInfo.pipeType = PIPE_TYPE_MULTICHANNEL;
+    rendererChangeInfo->rendererInfo.pipeType = PIPE_TYPE_OUT_MULTICHANNEL;
     collector.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
 
     EXPECT_NO_THROW(
@@ -2209,12 +2209,12 @@ HWTEST_F(AudioStreamCollectorUnitTest, AudioStreamCollector_100, TestSize.Level1
     auto changeInfo = std::make_shared<AudioCapturerChangeInfo>();
     changeInfo->sessionId = 123;
     changeInfo->muted = false;
-    collector.audioCaptureChangeInfos_.push_back(changeInfo);
+    collector.audioCapturerChangeInfos_.push_back(changeInfo);
 
     int32_t ret = collector.CapturerMutedFlagChange(123, true);
     EXPECT_EQ(ret, SUCCESS);
     EXPECT_TRUE(changeInfo->muted);
-    EXPECT_FALSE(collector.audioCaptureChangeInfos_.empty());
+    EXPECT_FALSE(collector.audioCapturerChangeInfos_.empty());
 }
 
 /**
@@ -2228,12 +2228,12 @@ HWTEST_F(AudioStreamCollectorUnitTest, AudioStreamCollector_101, TestSize.Level1
     auto changeInfo = std::make_shared<AudioCapturerChangeInfo>();
     changeInfo->sessionId = 456;
     changeInfo->muted = true;
-    collector.audioCaptureChangeInfos_.push_back(changeInfo);
+    collector.audioCapturerChangeInfos_.push_back(changeInfo);
 
     int32_t ret = collector.CapturerMutedFlagChange(456, true);
     EXPECT_EQ(ret, SUCCESS);
     EXPECT_TRUE(changeInfo->muted);
-    EXPECT_TRUE(collector.audioCaptureChangeInfos_.empty());
+    EXPECT_TRUE(collector.audioCapturerChangeInfos_.empty());
 }
 
 /**
@@ -2246,24 +2246,122 @@ HWTEST_F(AudioStreamCollectorUnitTest, AudioStreamCollector_102, TestSize.Level1
     AudioStreamCollector collector;
     auto changeInfo = std::make_shared<AudioCapturerChangeInfo>();
     changeInfo->sessionId = 789;
-    collector.audioCaptureChangeInfos_.push_back(changeInfo);
+    collector.audioCapturerChangeInfos_.push_back(changeInfo);
 
     int32_t ret = collector.CapturerMutedFlagChange(999, true);
     EXPECT_EQ(ret, SUCCESS);
     EXPECT_FALSE(changeInfo->muted);
-    EXPECT_TRUE(collector.audioCaptureChangeInfos_.empty());
+    EXPECT_TRUE(collector.audioCapturerChangeInfos_.empty());
 }
 
 /**
 * @tc.name  : Test AudioStreamCollector.
 * @tc.number: AudioStreamCollector_103
-* @tc.desc  : Test CapturerMutedFlagChange with emppty audioCapturerChangerInfos_.
+* @tc.desc  : Test CapturerMutedFlagChange with empty audioCapturerChangerInfos_.
 */
 HWTEST_F(AudioStreamCollectorUnitTest, AudioStreamCollector_103, TestSize.Level1)
 {
     AudioStreamCollector collector;
     int32_t ret = collector.CapturerMutedFlagChange(1, true);
     EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+* @tc.name  : Test AudioStreamCollector.
+* @tc.number: AudioStreamCollector_104
+* @tc.desc  : Test CapturerMutedFlagChange with multiple matching session IDs.
+*/
+HWTEST_F(AudioStreamCollectorUnitTest, AudioStreamCollector_104, TestSize.Level1)
+{
+    AudioStreamCollector collector;
+    
+    // 创建多个sessionId相同的AudioCapturerChangeInfo
+    auto changeInfo1 = std::make_shared<AudioCapturerChangeInfo>();
+    changeInfo1->sessionId = 100;
+    changeInfo1->muted = false;
+    collector.audioCapturerChangeInfos_.push_back(changeInfo1);
+    
+    auto changeInfo2 = std::make_shared<AudioCapturerChangeInfo>();
+    changeInfo2->sessionId = 100;  // 相同sessionId
+    changeInfo2->muted = true;
+    collector.audioCapturerChangeInfos_.push_back(changeInfo2);
+    
+    auto changeInfo3 = std::make_shared<AudioCapturerChangeInfo>();
+    changeInfo3->sessionId = 200;  // 不同sessionId
+    changeInfo3->muted = false;
+    collector.audioCapturerChangeInfos_.push_back(changeInfo3);
+
+    int32_t ret = collector.CapturerMutedFlagChange(100, true);
+    EXPECT_EQ(ret, SUCCESS);
+    
+    // 验证sessionId为100的两个info都被更新为muted=true
+    EXPECT_TRUE(changeInfo1->muted);
+    EXPECT_TRUE(changeInfo2->muted);
+    
+    // 验证sessionId为200的info没有被修改
+    EXPECT_FALSE(changeInfo3->muted);
+    
+    // 验证列表不为空，应该触发SendCapturerInfoEvent
+    EXPECT_FALSE(collector.audioCapturerChangeInfos_.empty());
+}
+
+/**
+* @tc.name  : Test AudioStreamCollector.
+* @tc.number: AudioStreamCollector_105
+* @tc.desc  : Test CapturerMutedFlagChange SendCapturerInfoEvent call verification.
+*/
+HWTEST_F(AudioStreamCollectorUnitTest, AudioStreamCollector_105, TestSize.Level1)
+{
+    AudioStreamCollector collector;
+    
+    // Mock audioPolicyServerHandler_ 来验证SendCapturerInfoEvent是否被调用
+    auto mockHandler = std::make_shared<MockAudioPolicyServerHandler>();
+    collector.audioPolicyServerHandler_ = mockHandler;
+    
+    // 创建测试数据
+    auto changeInfo = std::make_shared<AudioCapturerChangeInfo>();
+    changeInfo->sessionId = 300;
+    changeInfo->muted = false;
+    collector.audioCapturerChangeInfos_.push_back(changeInfo);
+    
+    // 设置期望：SendCapturerInfoEvent应该被调用一次
+    EXPECT_CALL(*mockHandler, SendCapturerInfoEvent(_)).Times(1);
+    
+    int32_t ret = collector.CapturerMutedFlagChange(300, true);
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_TRUE(changeInfo->muted);
+}
+
+/**
+* @tc.name  : Test AudioStreamCollector.
+* @tc.number: AudioStreamCollector_106
+* @tc.desc  : Test CapturerMutedFlagChange with no matching session ID but list not empty.
+*/
+HWTEST_F(AudioStreamCollectorUnitTest, AudioStreamCollector_106, TestSize.Level1)
+{
+    AudioStreamCollector collector;
+    
+    // 创建多个不同sessionId的info
+    auto changeInfo1 = std::make_shared<AudioCapturerChangeInfo>();
+    changeInfo1->sessionId = 400;
+    changeInfo1->muted = false;
+    collector.audioCapturerChangeInfos_.push_back(changeInfo1);
+    
+    auto changeInfo2 = std::make_shared<AudioCapturerChangeInfo>();
+    changeInfo2->sessionId = 500;
+    changeInfo2->muted = true;
+    collector.audioCapturerChangeInfos_.push_back(changeInfo2);
+
+    int32_t ret = collector.CapturerMutedFlagChange(600, false);  // 不存在的sessionId
+    
+    EXPECT_EQ(ret, SUCCESS);
+    
+    // 验证所有info的muted状态保持不变
+    EXPECT_FALSE(changeInfo1->muted);
+    EXPECT_TRUE(changeInfo2->muted);
+    
+    // 列表不为空，应该触发SendCapturerInfoEvent
+    EXPECT_FALSE(collector.audioCapturerChangeInfos_.empty());
 }
 
 } // namespace AudioStandard

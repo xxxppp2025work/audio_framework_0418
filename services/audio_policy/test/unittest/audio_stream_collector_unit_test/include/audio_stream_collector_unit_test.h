@@ -41,6 +41,11 @@ public:
     void TearDown(void);
 };
 
+class MockAudioPolicyServerHandler : public AudioPolicyServerHandler {
+public:
+    MOCK_METHOD1(SendCapturerInfoEvent, void(const std::vector<std::shared_ptr<AudioCapturerChangeInfo>>&));
+};
+
 class AudioClientTrackerTest : public AudioClientTracker {
 public:
     virtual ~AudioClientTrackerTest() = default;
