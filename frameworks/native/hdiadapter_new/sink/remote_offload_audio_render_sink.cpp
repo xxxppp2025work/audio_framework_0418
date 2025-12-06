@@ -100,6 +100,7 @@ void RemoteOffloadAudioRenderSink::DeInit(void)
     sinkInited_.store(false);
     renderInited_.store(false);
     started_.store(false);
+    CheckFlushThread();
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_REMOTE);
     CHECK_AND_RETURN(deviceManager != nullptr);
