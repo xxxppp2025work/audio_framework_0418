@@ -95,8 +95,8 @@ void RemoteOffloadAudioRenderSink::DeInit(void)
 {
     AUDIO_INFO_LOG("in");
     Trace trace("RemoteOffloadAudioRenderSink::DeInit");
+    CheckFlushThread();
     std::lock_guard<std::mutex> lock(sinkMutex_);
-    std::lock_guard<std::mutex> switchDeviceLock(switchDeviceMutex_);
     sinkInited_.store(false);
     renderInited_.store(false);
     started_.store(false);
@@ -220,6 +220,7 @@ int32_t RemoteOffloadAudioRenderSink::FlushInner(void)
 
     CheckFlushThread();
     isFlushing_.store(true);
+    std::lock_guard<std::mutex> lock(flushThreadMutex_);
     flushThread_ = std::make_shared<std::thread>([&] {
         auto future = async(std::launch::async, [&] {
             std::lock_guard<std::mutex> lock(sinkMutex_);
@@ -254,6 +255,7 @@ int32_t RemoteOffloadAudioRenderSink::Flush(void)
 
 void RemoteOffloadAudioRenderSink::CheckFlushThread()
 {
+    std::lock_guard<std::mutex> lock(flushThreadMutex_);
     if (flushThread_ != nullptr && flushThread_->joinable()) {
         flushThread_->join();
     }
@@ -348,7 +350,6 @@ std::string RemoteOffloadAudioRenderSink::GetAudioParameter(const AudioParamKey 
 int32_t RemoteOffloadAudioRenderSink::SetVolume(float left, float right)
 {
     std::lock_guard<std::mutex> sinkLock(sinkMutex_);
-    std::lock_guard<std::mutex> lock(switchDeviceMutex_);
     Trace trace("RemoteOffloadAudioRenderSink::SetVolume");
 
     leftVolume_ = left;
@@ -690,7 +691,6 @@ void RemoteOffloadAudioRenderSink::SetAudioBalanceValue(float audioBalance)
 int32_t RemoteOffloadAudioRenderSink::SetSinkMuteForSwitchDevice(bool mute)
 {
     std::lock_guard<std::mutex> sinkLock(sinkMutex_);
-    std::lock_guard<std::mutex> lock(switchDeviceMutex_);
     AUDIO_INFO_LOG("set offload mute %{public}d", mute);
 
     if (mute) {
