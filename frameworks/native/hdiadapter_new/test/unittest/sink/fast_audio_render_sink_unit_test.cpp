@@ -25,6 +25,10 @@ using namespace testing::ext;
 
 namespace OHOS {
 namespace AudioStandard {
+
+const uint32_t TEST_SESSION_ID = 10000;
+const int32_t TEST_ERR_STREAM_CHANGE_TYPE = 100;
+
 class FastAudioRenderSinkUnitTest : public testing::Test {
 public:
     static void SetUpTestCase();
@@ -280,5 +284,6 @@ HWTEST_F(FastAudioRenderSinkUnitTest, FastSinkUnitTest_010, TestSize.Level1)
     fastAudioRenderSink->InitDeviceDesc(deviceDesc);
     EXPECT_EQ(deviceDesc.pins, PIN_OUT_SPEAKER);
 }
+
 } // namespace AudioStandard
 } // namespace OHOS

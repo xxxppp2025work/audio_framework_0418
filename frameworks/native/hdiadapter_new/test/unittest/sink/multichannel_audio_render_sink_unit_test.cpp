@@ -25,6 +25,10 @@ using namespace testing::ext;
 
 namespace OHOS {
 namespace AudioStandard {
+
+const uint32_t TEST_SESSION_ID = 10000;
+const int32_t TEST_ERR_STREAM_CHANGE_TYPE = 100;
+
 class MultichannelAudioRenderSinkUnitTest : public testing::Test {
 public:
     static void SetUpTestCase();
@@ -687,5 +691,6 @@ HWTEST_F(MultichannelAudioRenderSinkUnitTest, MultichannelSinkUnitTest_034, Test
     ret = multichannelAudioRenderSink->SetSinkMuteForSwitchDevice(false);
     EXPECT_EQ(ret, SUCCESS);
 }
+
 } // namespace AudioStandard
 } // namespace OHOS

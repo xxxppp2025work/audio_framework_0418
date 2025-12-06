@@ -24,6 +24,10 @@ using namespace testing::ext;
 
 namespace OHOS {
 namespace AudioStandard {
+
+const uint32_t TEST_SESSION_ID = 10000;
+const int32_t TEST_ERR_STREAM_CHANGE_TYPE = 100;
+
 class AudioRenderSinkUnitTest : public testing::Test {
 public:
     static void SetUpTestCase();
