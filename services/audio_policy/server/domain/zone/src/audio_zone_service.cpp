@@ -338,8 +338,8 @@ int32_t AudioZoneService::AddKeyToAudioZone(int32_t zoneId, int32_t uid,
     std::shared_ptr<AudioInterruptService> tmp = nullptr;
     int32_t srcZoneId;
     {
-        AUDIO_DEBUG_LOG("add key %{public}d,%{public}s,%{public}s to zone %{public}d",
-            uid, deviceTag.c_str(), streamTag.c_str(), zoneId);
+        AUDIO_DEBUG_LOG("add key %{public}d,%{public}s,%{public}s,%{public}d to zone %{public}d",
+            uid, deviceTag.c_str(), streamTag.c_str(), usage, zoneId);
         std::lock_guard<std::mutex> lock(zoneMutex_);
         srcZoneId = FindAudioZoneByKey(uid, deviceTag, streamTag, usage);
         auto zone = FindZone(zoneId);
@@ -402,8 +402,19 @@ int32_t AudioZoneService::FindAudioSessionZoneid(int32_t callerUid, int32_t call
 int32_t AudioZoneService::FindAudioZone(int32_t uid, StreamUsage usage)
 {
     std::lock_guard<std::mutex> lock(zoneMutex_);
-    int32_t zoneId = FindAudioZoneByKey(uid, "", "", StreamUsage::STREAM_USAGE_INVALID);
-    return zoneId != 0 ? zoneId : FindAudioZoneByKey(INVALID_UID, "", "", usage);
+    if (const int32_t zoneIdByUidUsage = FindAudioZoneByKey(uid, "", "", usage); zoneIdByUidUsage != 0) {
+        AUDIO_DEBUG_LOG("find zone %{public}d by uid %{public}d and usage %{public}d",
+            zoneIdByUidUsage, uid, usage);
+        return zoneIdByUidUsage;
+    }
+    if (const int32_t zoneIdByUid = FindAudioZoneByKey(uid, "", "", StreamUsage::STREAM_USAGE_INVALID);
+        zoneIdByUid != 0) {
+        AUDIO_DEBUG_LOG("find zone %{public}d by uid %{public}d", zoneIdByUid, uid);
+        return zoneIdByUid;
+    }
+    const int32_t zoneIdByUsage = FindAudioZoneByKey(INVALID_UID, "", "", usage);
+    AUDIO_DEBUG_LOG("find zone %{public}d by usage %{public}d", zoneIdByUsage, usage);
+    return zoneIdByUsage;
 }
 
 int32_t AudioZoneService::FindAudioZoneByKey(int32_t uid, const std::string &deviceTag,
@@ -422,6 +433,69 @@ int32_t AudioZoneService::FindAudioZoneByKey(int32_t uid, const std::string &dev
 int32_t AudioZoneService::RemoveUidFromAudioZone(int32_t zoneId, int32_t uid)
 {
     return RemoveKeyFromAudioZone(zoneId, uid, "", "", StreamUsage::STREAM_USAGE_INVALID);
+}
+
+int32_t AudioZoneService::AddUidUsagesToAudioZone(int32_t zoneId, int32_t uid, const std::set<StreamUsage> &usages)
+{
+    std::shared_ptr<AudioInterruptService> tmp = nullptr;
+    int32_t srcZoneId;
+    {
+        std::lock_guard<std::mutex> lock(zoneMutex_);
+        for (const auto &usage : usages) {
+            AUDIO_INFO_LOG("add uid %{public}d, usage %{public}d to zone %{public}d", uid, usage, zoneId);
+            srcZoneId = FindAudioZoneByKey(uid, "", "", usage);
+            auto zone = FindZone(zoneId);
+            CHECK_AND_RETURN_RET_LOG(zone != nullptr, ERROR, "zone id %{public}d is not found", zoneId);
+            for (const auto &[mZoneId, mZone] : zoneMaps_) {
+                CHECK_AND_CONTINUE_LOG(mZoneId != zoneId && mZone != nullptr, "zoneId is duplicate or zone is nullptr");
+                mZone->RemoveKey(AudioZoneBindKey(uid, usage));
+            }
+            zone->BindByKey(AudioZoneBindKey(uid, usage));
+            tmp = interruptService_;
+        }
+    }
+
+    CHECK_AND_RETURN_RET_LOG(tmp != nullptr, ERROR, "interruptService_ tmp is nullptr");
+    auto reporter = AudioZoneInterruptReporter::CreateReporter(tmp,
+        zoneClientManager_, AudioZoneInterruptReason::BIND_APP_TO_ZONE);
+    tmp->MigrateAudioInterruptZone(srcZoneId,
+        [this](int32_t uid, const std::string &deviceTag, const std::string &streamTag,
+            const StreamUsage &usage)->int32_t {
+            return this->FindAudioZoneByKey(uid, deviceTag, streamTag, usage);
+    });
+    for (const auto &report : reporter) {
+        report->ReportInterrupt();
+    }
+    return SUCCESS;
+}
+
+int32_t AudioZoneService::RemoveUidUsagesFromAudioZone(int32_t zoneId, int32_t uid, const std::set<StreamUsage> &usages)
+{
+    int32_t ret = SUCCESS;
+    std::shared_ptr<AudioInterruptService> tmp = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(zoneMutex_);
+        for (const auto &usage : usages) {
+            AUDIO_INFO_LOG("remove uid %{public}d, usage %{public}d to zone %{public}d", uid, usage, zoneId);
+            auto zone = FindZone(zoneId);
+            CHECK_AND_RETURN_RET_LOG(zone != nullptr, ERROR, "zone id %{public}d is not found", zoneId);
+            zone->RemoveKey(AudioZoneBindKey(uid, usage));
+            tmp = interruptService_;
+        }
+    }
+    CHECK_AND_RETURN_RET_LOG(tmp != nullptr, ERROR, "interruptService_ tmp is nullptr");
+
+    auto reporter = AudioZoneInterruptReporter::CreateReporter(tmp,
+        zoneClientManager_, AudioZoneInterruptReason::UNBIND_APP_FROM_ZONE);
+    tmp->MigrateAudioInterruptZone(zoneId,
+        [this](int32_t uid, const std::string &deviceTag, const std::string &streamTag,
+            const StreamUsage &usage)->int32_t {
+            return this->FindAudioZoneByKey(uid, deviceTag, streamTag, usage);
+    });
+    for (const auto &report : reporter) {
+        report->ReportInterrupt();
+    }
+    return SUCCESS;
 }
 
 int32_t AudioZoneService::RemoveKeyFromAudioZone(int32_t zoneId, int32_t uid,
