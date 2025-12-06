@@ -513,6 +513,5 @@ HWTEST(AudioServerUnitTest, CacheExtraParameters_001, TestSize.Level1)
     audioServer->ParseAudioParameter();
     EXPECT_TRUE(audioServer->audioExtraParameterCacheVector_.empty());
 }
-
 } // namespace AudioStandard
 } //
