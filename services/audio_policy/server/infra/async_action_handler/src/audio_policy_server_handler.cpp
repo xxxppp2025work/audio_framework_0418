@@ -24,6 +24,9 @@
 #include "audio_policy_client_holder.h"
 #include "audio_policy_manager_listener.h"
 #include "audio_bundle_manager.h"
+#include "audio_active_device.h"
+#include "audio_zone_service.h"
+#include "audio_bundle_manager.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -1252,7 +1255,13 @@ void AudioPolicyServerHandler::HandlePreferredOutputDeviceUpdated()
             if (clientCallbacksMap_.count(clientPid) > 0 &&
                 clientCallbacksMap_[clientPid].count(CALLBACK_PREFERRED_OUTPUT_DEVICE_CHANGE) > 0 &&
                 clientCallbacksMap_[clientPid][CALLBACK_PREFERRED_OUTPUT_DEVICE_CHANGE]) {
-                CHECK_AND_RETURN_LOG(deviceDescs[0] != nullptr, "device is null.");
+                if (AudioBundleManager::GetBundleNameFromUid(PidUidMap_[clientPid]) == "com.ohos.sceneboard") {
+                    int32_t zoneId = AudioActiveDevice::GetInstance().GetAdjustVolumeZoneId();
+                    if (zoneId > 0) {
+                        deviceDescs = AudioZoneService::GetInstance().FetchOutputDevices(zoneId, STREAM_USAGE_UNKNOWN, 0, ROUTER_TYPE_DEFAULT);
+                    }
+                }
+                CHECK_AND_RETURN_LOG(deviceDescs.size() != 0 && deviceDescs[0] != nullptr, "device is null.");
                 deviceInfoStream << deviceDescs[0]->deviceType_ << ":" << deviceDescs[0]->deviceId_ << ",";
                 clientInfoStream << clientPid << ":" << rendererFilter.rendererInfo.streamUsage << ",";
                 it->second->OnPreferredOutputDeviceUpdated(rendererFilter.rendererInfo, deviceDescs);
