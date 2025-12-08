@@ -137,7 +137,7 @@ int32_t AudioPolicyManager::AddUidUsagesToAudioZone(int32_t zoneId, int32_t uid,
 {
     std::set<int32_t> usageSet;
     for (const auto &usage : usages) {
-        CHECK_AND_RETURN_RET_LOG(usage >= STREAM_USAGE_INVALID && usage < STREAM_USAGE_MAX, ERR_INVALID_PARAM,
+        CHECK_AND_RETURN_RET_LOG(usage >= STREAM_USAGE_UNKNOWN && usage <= STREAM_USAGE_MAX, ERR_INVALID_PARAM,
             "usage is invalid");
         usageSet.insert(static_cast<int32_t>(usage));
     }
@@ -153,7 +153,7 @@ int32_t AudioPolicyManager::RemoveUidUsagesFromAudioZone(
 {
     std::set<int32_t> usageSet;
     for (const auto &usage : usages) {
-        CHECK_AND_RETURN_RET_LOG(usage >= STREAM_USAGE_INVALID && usage < STREAM_USAGE_MAX, ERR_INVALID_PARAM,
+        CHECK_AND_RETURN_RET_LOG(usage >= STREAM_USAGE_UNKNOWN && usage <= STREAM_USAGE_MAX, ERR_INVALID_PARAM,
             "usage is invalid");
         usageSet.insert(static_cast<int32_t>(usage));
     }
