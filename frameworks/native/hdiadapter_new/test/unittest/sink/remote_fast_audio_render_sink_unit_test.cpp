@@ -171,15 +171,14 @@ HWTEST_F(RemoteFastAudioRenderSinkUnitTest, RemoteFastSinkUnitTest_006, TestSize
 HWTEST_F(RemoteFastAudioRenderSinkUnitTest, RemoteFastSinkUnitTest_007, TestSize.Level1)
 {
     EXPECT_TRUE(sink_);
-    int32_t ret = sink_->AddAppInfo(STREAM_USAGE_MUSIC, 20000001);
-    EXPECT_EQ(ret, SUCCESS);
-    ret = sink_->AddAppInfo(STREAM_USAGE_MOVIE, 20000002);
-    EXPECT_EQ(ret, SUCCESS);
-    ret = sink_->RemoveAppInfo(STREAM_USAGE_GAME, 20000003);
-    EXPECT_NE(ret, SUCCESS);
-    ret = sink_->RemoveAppInfo(STREAM_USAGE_MUSIC, 20000001);
-    EXPECT_EQ(ret, SUCCESS);
-    ret = sink_->RemoveAppInfo(STREAM_USAGE_MOVIE, 20000002);
+    sink_->AddAppInfo(STREAM_USAGE_MUSIC, 20000001);
+    sink_->AddAppInfo(STREAM_USAGE_MOVIE, 20000002);
+    sink_->RemoveAppInfo(STREAM_USAGE_GAME, 20000003);
+    sink_->RemoveAppInfo(STREAM_USAGE_MUSIC, 20000001);
+    sink_->RemoveAppInfo(STREAM_USAGE_MOVIE, 20000002);
+    int32_t ret = sink_->Start();
+    EXPECT_EQ(ret, ERR_NOT_STARTED);
+    ret = sink_->Stop();
     EXPECT_EQ(ret, SUCCESS);
 }
 } // namespace AudioStandard

@@ -56,7 +56,7 @@ void AudioPipeManager::RemoveAudioPipeInfo(std::shared_ptr<AudioPipeInfo> info)
     std::unique_lock<std::shared_mutex> pLock(pipeListLock_);
     for (auto iter = curPipeList_.begin(); iter != curPipeList_.end();) {
         if (IsSamePipe(info, *iter)) {
-            AUDIO_INFO_LOG("Remove id:%{public}u, name %{public}s", info->id_, info->name_.c_str());
+            HILOG_COMM_INFO("Remove id:%{public}u, name: %{public}s", info->id_, info->name_.c_str());
             iter = curPipeList_.erase(iter);
         } else {
             ++iter;
@@ -69,7 +69,7 @@ void AudioPipeManager::RemoveAudioPipeInfo(AudioIOHandle id)
     std::unique_lock<std::shared_mutex> pLock(pipeListLock_);
     for (auto iter = curPipeList_.begin(); iter != curPipeList_.end();) {
         if ((*iter)->id_ == id) {
-            AUDIO_INFO_LOG("Remove id:%{public}u, name: %{public}s", id, (*iter)->name_.c_str());
+            HILOG_COMM_INFO("Remove id:%{public}u, name: %{public}s", id, (*iter)->name_.c_str());
             iter = curPipeList_.erase(iter);
         } else {
             ++iter;
@@ -242,8 +242,7 @@ uint32_t AudioPipeManager::GetRenderOrSourceIdBySessionId(uint32_t sessionId)
     for (auto &pipeInfo : curPipeList_) {
         CHECK_AND_CONTINUE_LOG(pipeInfo != nullptr, "pipeInfo is nullptr");
         for (auto &desc : pipeInfo->streamDescriptors_) {
-            CHECK_AND_CONTINUE_LOG(desc != nullptr && desc->newDeviceDescs_.size() > 0 &&
-                desc->newDeviceDescs_.front() != nullptr, "desc is nullptr");
+            CHECK_AND_CONTINUE_LOG(desc != nullptr, "desc is nullptr");
             if (desc->sessionId_ != sessionId) {
                 continue;
             }
