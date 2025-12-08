@@ -120,6 +120,13 @@ void AudioActiveDevice::SetCurrentOutputDevice(const AudioDeviceDescriptor &desc
     std::lock_guard<std::mutex> lock(curOutputDevice_);
     AUDIO_INFO_LOG("Set as type: %{public}d id: %{public}d", desc.deviceType_, desc.deviceId_);
     CHECK_AND_RETURN(desc.deviceType_ != DEVICE_TYPE_SYSTEM_PRIVATE);
+
+    if (currentActiveDevice_.deviceType_ != DEVICE_TYPE_EARPIECE && desc.deviceType_ == DEVICE_TYPE_EARPIECE) {
+        AudioServiceProxy::GetInstance().SetAudioBalanceEnabledFlagProxy(false);
+    } else if (currentActiveDevice_.deviceType_ == DEVICE_TYPE_EARPIECE && desc.deviceType_ != DEVICE_TYPE_EARPIECE) {
+        AudioServiceProxy::GetInstance().SetAudioBalanceEnabledFlagProxy(true);
+    }
+
     currentActiveDevice_ = AudioDeviceDescriptor(desc);
 }
 
