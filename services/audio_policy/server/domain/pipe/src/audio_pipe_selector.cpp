@@ -206,6 +206,7 @@ void AudioPipeSelector::HandleFindBusPipe(const std::vector<std::string> &busAdd
         });
     } else if (busAddresses.size() > 1) {
         // Vehicle system scenario enter, Filter newPipeInfoList based on busAddress.
+        CHECK_AND_RETURN_LOG(streamDesc != nullptr, "streamDesc is nullptr");
         std::string streamDescAdapterName = GetAdapterNameByStreamDesc(streamDesc);
         std::vector<std::shared_ptr<AudioPipeInfo>> filterPipeInfos;
         std::copy_if(newPipeInfoList.begin(), newPipeInfoList.end(), std::back_inserter(filterPipeInfos),
@@ -232,6 +233,7 @@ void AudioPipeSelector::HandleFindMatchPipe(
         // Vehicle system scenario enter.
         HandleFindBusPipe(busAddresses, newPipeInfoList, streamDesc, matchPipeIter);
     } else {
+        CHECK_AND_RETURN_LOG(streamDesc != nullptr, "streamDesc is nullptr");
         std::string streamDescAdapterName = GetAdapterNameByStreamDesc(streamDesc);
         // When the paused offload/multichannel stream needs recons, pipeManager the stream has reconstucted,
         // but due to delay recons, the actual recons operation do not occur, the stream is still in old pipe,
@@ -578,12 +580,18 @@ uint32_t AudioPipeSelector::GetRouteFlagByStreamDesc(std::shared_ptr<AudioStream
     return flag;
 }
 
-std::string AudioPipeSelector::GetAdapterNameByStreamDesc(std::shared_ptr<AudioStreamDescriptor> streamDesc)
+std::string AudioPipeSelector::GetAdapterNameByStreamDesc(std::shared_ptr<AudioStreamDescriptor> streamDesc,
+                                                          const std::vector<std::string> &busAddresses)
 {
     std::string name = "";
     CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, name, "streamDesc is nullptr");
     std::shared_ptr<PipeStreamPropInfo> streamPropInfo = std::make_shared<PipeStreamPropInfo>();
-    configManager_.GetStreamPropInfo(streamDesc, streamPropInfo);
+
+    if (!busAddresses.empty()) {
+        configManager_.GetStreamPropInfo(streamDesc, streamPropInfo, busAddresses);
+    } else {
+        configManager_.GetStreamPropInfo(streamDesc, streamPropInfo);
+    }
     CHECK_AND_RETURN_RET_LOG(streamPropInfo != nullptr, "", "StreamProp Info is null");
 
     std::shared_ptr<AdapterPipeInfo> pipeInfoPtr = streamPropInfo->pipeInfo_.lock();

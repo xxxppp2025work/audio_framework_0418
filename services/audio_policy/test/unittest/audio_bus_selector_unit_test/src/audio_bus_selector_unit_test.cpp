@@ -90,7 +90,7 @@ HWTEST_F(AudioBusSelectorUnitTest, GetBusAddressesByStreamDesc_001, TestSize.Lev
 {
     MockAudioZoneService audioZoneServiceMock;
     AudioBusSelector busSelector(audioZoneServiceMock, std::make_shared<MockAudioPipeManager>());
-    EXPECT_CALL(audioZoneServiceMock, FindAudioZoneNameByUid(_)).WillOnce(::testing::Return("primary"));
+    EXPECT_CALL(audioZoneServiceMock, FindAudioZoneNameByUid(::testing::_)).WillOnce(::testing::Return("primary"));
 
     auto result = busSelector.GetBusAddressesByStreamDesc(nullptr);
     EXPECT_TRUE(result.empty());
@@ -106,7 +106,7 @@ HWTEST_F(AudioBusSelectorUnitTest, GetBusAddressesByStreamDesc_002, TestSize.Lev
 {
     MockAudioZoneService audioZoneServiceMock;
     AudioBusSelector busSelector(audioZoneServiceMock, std::make_shared<MockAudioPipeManager>());
-    EXPECT_CALL(audioZoneServiceMock, FindAudioZoneNameByUid(_)).WillOnce(::testing::Return(""));
+    EXPECT_CALL(audioZoneServiceMock, FindAudioZoneNameByUid(::testing::_)).WillOnce(::testing::Return(""));
 
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->callerUid_ = 123;
@@ -124,7 +124,7 @@ HWTEST_F(AudioBusSelectorUnitTest, GetBusAddressesByStreamDesc_003, TestSize.Lev
 {
     MockAudioZoneService audioZoneServiceMock;
     AudioBusSelector busSelector(audioZoneServiceMock, std::make_shared<MockAudioPipeManager>());
-    EXPECT_CALL(audioZoneServiceMock, FindAudioZoneNameByUid(_)).WillOnce(::testing::Return("primary-2"));
+    EXPECT_CALL(audioZoneServiceMock, FindAudioZoneNameByUid(::testing::_)).WillOnce(::testing::Return("primary-2"));
 
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->callerUid_ = 123;
@@ -142,13 +142,16 @@ HWTEST_F(AudioBusSelectorUnitTest, GetBusAddressesByStreamDesc_004, TestSize.Lev
 {
     MockAudioZoneService audioZoneServiceMock;
     AudioBusSelector busSelector(audioZoneServiceMock, std::make_shared<MockAudioPipeManager>());
-    EXPECT_CALL(audioZoneServiceMock, FindAudioZoneNameByUid(_)).WillOnce(::testing::Return("primary"));
+    EXPECT_CALL(audioZoneServiceMock, FindAudioZoneNameByUid(::testing::_)).WillOnce(::testing::Return("primary"));
 
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->callerUid_ = 123;
     streamDesc->rendererInfo_.encodingType = AudioEncodingType::ENCODING_PCM;
     streamDesc->rendererInfo_.streamUsage = StreamUsage::STREAM_USAGE_MUSIC;
-    busSelector.audioMixMap_["primary"] = {AudioMix{{}, AudioEncodingType::ENCODING_PCM}};
+    AudioMix audioMix;
+    audioMix.streamUsages = {};
+    audioMix.encodingType = AudioEncodingType::ENCODING_PCM;
+    busSelector.audioMixMap_["primary"] = {audioMix};
     auto result = busSelector.GetBusAddressesByStreamDesc(streamDesc);
     EXPECT_TRUE(result.empty());
 }
@@ -163,18 +166,19 @@ HWTEST_F(AudioBusSelectorUnitTest, GetBusAddressesByStreamDesc_005, TestSize.Lev
 {
     MockAudioZoneService audioZoneServiceMock;
     AudioBusSelector busSelector(audioZoneServiceMock, std::make_shared<MockAudioPipeManager>());
-    EXPECT_CALL(audioZoneServiceMock, FindAudioZoneNameByUid(_)).WillOnce(::testing::Return("primary"));
+    EXPECT_CALL(audioZoneServiceMock, FindAudioZoneNameByUid(::testing::_)).WillOnce(::testing::Return("primary"));
 
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->callerUid_ = 123;   
     streamDesc->rendererInfo_.encodingType = AudioEncodingType::ENCODING_PCM;
     streamDesc->rendererInfo_.streamUsage = StreamUsage::STREAM_USAGE_MUSIC;
-
-    busSelector.audioMixMap_["primary"] = {AudioMix{{StreamUsage::STREAM_USAGE_MUSIC},
-                                                    AudioEncodingType::ENCODING_PCM,
-                                                    DEVICE_TYPE_NONE,
-                                                    DEVICE_ROLE_NONE,
-                                                    "bus1"}};
+    AudioMix audioMix;
+    audioMix.streamUsages = {};
+    audioMix.encodingType = AudioEncodingType::ENCODING_PCM;
+    audioMix.deviceType = DEVICE_TYPE_NONE;
+    audioMix.deviceRole = DEVICE_ROLE_NONE;
+    audioMix.busAddress = "bus1";
+    busSelector.audioMixMap_["primary"] = {audioMix};
     auto result = busSelector.GetBusAddressesByStreamDesc(streamDesc);
     EXPECT_FALSE(result.empty());
 }
@@ -191,11 +195,12 @@ HWTEST_F(AudioBusSelectorUnitTest, GetSinkNameByStreamId_001, TestSize.Level1)
     pipeInfo->moduleInfo_.name = "TestModule";
     pipeInfo->streamDescriptors_.emplace_back(std::make_shared<AudioStreamDescriptor>());
     pipeInfo->streamDescriptors_.front()->sessionId_ = 123;
+    const std::vector<std::shared_ptr<AudioPipeInfo>> pipeList{pipeInfo};
 
     MockAudioZoneService audioZoneServiceMock;
-    std::shared_ptr<MockAudioPipeManager> audioPipeManagerMock = std::make_shared<MockAudioPipeManager>()
+    std::shared_ptr<MockAudioPipeManager> audioPipeManagerMock = std::make_shared<MockAudioPipeManager>();
     AudioBusSelector busSelector(audioZoneServiceMock, audioPipeManagerMock);
-    EXPECT_CALL(audioPipeManagerMock, GetPipeList()).WillOnce(::testing::Return({pipeInfo}));
+    EXPECT_CALL(*audioPipeManagerMock, GetPipeList()).WillOnce(::testing::Return(pipeList));
     auto result = busSelector.GetSinkNameByStreamId(123);
     EXPECT_EQ(result, "TestModule");
 }
@@ -212,11 +217,12 @@ HWTEST_F(AudioBusSelectorUnitTest, GetSinkNameByStreamId_002, TestSize.Level1)
     pipeInfo->moduleInfo_.name = "TestModule";
     pipeInfo->streamDescriptors_.emplace_back(std::make_shared<AudioStreamDescriptor>());
     pipeInfo->streamDescriptors_.front()->sessionId_ = 123;
+    const std::vector<std::shared_ptr<AudioPipeInfo>> pipeList{pipeInfo};
 
     MockAudioZoneService audioZoneServiceMock;
-    std::shared_ptr<MockAudioPipeManager> audioPipeManagerMock = std::make_shared<MockAudioPipeManager>()
+    std::shared_ptr<MockAudioPipeManager> audioPipeManagerMock = std::make_shared<MockAudioPipeManager>();
     AudioBusSelector busSelector(audioZoneServiceMock, audioPipeManagerMock);
-    EXPECT_CALL(audioPipeManagerMock, GetPipeList()).WillOnce(::testing::Return({pipeInfo}));
+    EXPECT_CALL(*audioPipeManagerMock, GetPipeList()).WillOnce(::testing::Return(pipeList));
     auto result = busSelector.GetSinkNameByStreamId(456);
     EXPECT_EQ(result, PORT_NONE);
 }
