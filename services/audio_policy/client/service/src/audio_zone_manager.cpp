@@ -277,6 +277,7 @@ int32_t AudioZoneManagerInner::AddUidUsagesToAudioZone(int32_t zoneId, int32_t u
 {
     AUDIO_INFO_LOG("in");
     CHECK_AND_RETURN_RET_LOG(zoneId > 0, ERR_INVALID_PARAM, "zoneId is invalid");
+    CHECK_AND_RETURN_RET_LOG(usages.size() > 0, ERR_INVALID_PARAM, "usages is empty");
 
     int32_t result = AudioPolicyManager::GetInstance().AddUidUsagesToAudioZone(zoneId, uid, usages);
     CHECK_AND_RETURN_RET_LOG(result == SUCCESS, ERR_OPERATION_FAILED,
@@ -289,6 +290,7 @@ int32_t AudioZoneManagerInner::RemoveUidUsagesFromAudioZone(int32_t zoneId, int3
 {
     AUDIO_INFO_LOG("in");
     CHECK_AND_RETURN_RET_LOG(zoneId > 0, ERR_INVALID_PARAM, "zoneId is invalid");
+    CHECK_AND_RETURN_RET_LOG(usages.size() > 0, ERR_INVALID_PARAM, "usages is empty");
 
     int32_t result = AudioPolicyManager::GetInstance().RemoveUidUsagesFromAudioZone(zoneId, uid, usages);
     CHECK_AND_RETURN_RET_LOG(result == SUCCESS, ERR_OPERATION_FAILED,
