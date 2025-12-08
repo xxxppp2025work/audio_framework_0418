@@ -81,8 +81,8 @@ public:
     void OnAudioParamChange(const std::string &adapterName, const AudioParamKey key, const std::string &condition,
         const std::string &value) override;
 
-    int32_t AddAppInfo(SourceType type, int32_t uid) override;
-    int32_t RemoveAppInfo(SourceType type, int32_t uid) override;
+    void AddAppInfo(SourceType type, int32_t uid) override;
+    void RemoveAppInfo(SourceType type, int32_t uid) override;
 
 private:
     int32_t GetMmapBufferInfo(int &fd, uint32_t &totalSizeInframe, uint32_t &spanSizeInframe,
@@ -146,7 +146,7 @@ private:
     size_t bufferSize_ = 0;
 #endif
     std::mutex appInfoMutex_;
-    std::unordered_map<SourceType, std::set<int32_t>> streamAppInfoMap_;
+    std::unordered_map<int32_t, std::set<SourceType>> streamAppInfoMap_;
 };
 
 } // namespace AudioStandard
