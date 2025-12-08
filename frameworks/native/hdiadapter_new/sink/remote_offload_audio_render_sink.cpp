@@ -1100,24 +1100,23 @@ void RemoteOffloadAudioRenderSink::UpdateSinkState(bool started)
         started);
 }
 
-int32_t RemoteOffloadAudioRenderSink::AddAppInfo(StreamUsage type, int32_t uid)
+void RemoteOffloadAudioRenderSink::AddAppInfo(StreamUsage type, int32_t uid)
 {
     std::lock_guard<std::mutex> lock(appInfoMutex_);
-    streamAppInfoMap_[type].insert(uid);
+    streamAppInfoMap_[uid].insert(type);
     SetAudioParameter(AudioParamKey::NONE, "", GenerateAppInfoStr(streamAppInfoMap_));
-    return SUCCESS;
 }
 
-int32_t RemoteOffloadAudioRenderSink::RemoveAppInfo(StreamUsage type, int32_t uid)
+void RemoteOffloadAudioRenderSink::RemoveAppInfo(StreamUsage type, int32_t uid)
 {
     std::lock_guard<std::mutex> lock(appInfoMutex_);
-    auto it = streamAppInfoMap_.find(type);
+    auto it = streamAppInfoMap_.find(uid);
     if (it != streamAppInfoMap_.end()) {
-        it->second.erase(uid);
+        it->second.erase(type);
+        CHECK_AND_RETURN(it->second.size() == 0);
+        streamAppInfoMap_.erase(it);
         SetAudioParameter(AudioParamKey::NONE, "", GenerateAppInfoStr(streamAppInfoMap_));
-        return SUCCESS;
     }
-    return ERR_OPERATION_FAILED;
 }
 
 } // namespace AudioStandard
