@@ -1164,58 +1164,73 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineDisConnectNodesForRu
 
 HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineRenderFrameTest, TestSize.Level0)
 {
-    AudioSuitePipeline audioSuitePipeline(PIPELINE_EDIT_MODE);
-    audioSuitePipeline.Init();
-    EXPECT_EQ(audioSuitePipeline.IsInit(), true);
-    
-    uint8_t *audioData = nullptr;
-    int32_t frameSize = 0;
-    int32_t *writeLen = nullptr;
-    bool *finishedFlag = nullptr;
-    audioSuitePipeline.pipelineState_ = PIPELINE_STOPPED;
+    std::array<PipelineWorkMode, 2> workModeArray = {PIPELINE_REALTIME_MODE, PIPELINE_EDIT_MODE};
+    for (PipelineWorkMode workMode : workModeArray) {
+        AudioSuitePipeline audioSuitePipeline(workMode);
+        audioSuitePipeline.Init();
+        EXPECT_EQ(audioSuitePipeline.IsInit(), true);
 
-    int32_t result = audioSuitePipeline.RenderFrame(audioData, frameSize, writeLen, finishedFlag);
-    EXPECT_EQ(result, SUCCESS);
+        int32_t result = audioSuitePipeline.Start();
+        EXPECT_EQ(result, SUCCESS);
 
-    audioSuitePipeline.pipelineState_ = PIPELINE_RUNNING;
-    audioSuitePipeline.outputNode_ = nullptr;
-    result = audioSuitePipeline.RenderFrame(audioData, frameSize, writeLen, finishedFlag);
-    EXPECT_EQ(result, SUCCESS);
+        uint8_t *audioData = nullptr;
+        int32_t frameSize = 0;
+        int32_t *writeLen = nullptr;
+        bool *finishedFlag = nullptr;
+        audioSuitePipeline.pipelineState_ = PIPELINE_STOPPED;
 
-    AudioFormat audioFormat;
-    audioSuitePipeline.outputNode_ = std::make_shared<AudioOutputNode>(audioFormat);
-    result = audioSuitePipeline.RenderFrame(audioData, frameSize, writeLen, finishedFlag);
-    EXPECT_EQ(result, SUCCESS);
+        result = audioSuitePipeline.RenderFrame(audioData, frameSize, writeLen, finishedFlag);
+        EXPECT_EQ(result, SUCCESS);
+
+        audioSuitePipeline.pipelineState_ = PIPELINE_RUNNING;
+        audioSuitePipeline.outputNode_ = nullptr;
+        result = audioSuitePipeline.RenderFrame(audioData, frameSize, writeLen, finishedFlag);
+        EXPECT_EQ(result, SUCCESS);
+
+        AudioFormat audioFormat;
+        audioSuitePipeline.outputNode_ = std::make_shared<AudioOutputNode>(audioFormat);
+        result = audioSuitePipeline.RenderFrame(audioData, frameSize, writeLen, finishedFlag);
+        EXPECT_EQ(result, SUCCESS);
+
+        result = audioSuitePipeline.Stop();
+        EXPECT_EQ(result, SUCCESS);
+
+        result = audioSuitePipeline.DeInit();
+        EXPECT_EQ(result, SUCCESS);
+    }
 }
 
 HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineMultiRenderFrameTest, TestSize.Level0)
 {
-    AudioSuitePipeline audioSuitePipeline(PIPELINE_EDIT_MODE);
-    audioSuitePipeline.Init();
-    EXPECT_EQ(audioSuitePipeline.IsInit(), true);
-    
-    uint8_t **audioDataArray = nullptr;
-    int arraySize = 0;
-    int32_t requestFrameSize = 0;
-    int32_t *responseSize = nullptr;
-    bool *finishedFlag = nullptr;
-    audioSuitePipeline.pipelineState_ = PIPELINE_STOPPED;
+    std::array<PipelineWorkMode, 2> workModeArray = {PIPELINE_REALTIME_MODE, PIPELINE_EDIT_MODE};
+    for (PipelineWorkMode workMode : workModeArray) {
+        AudioSuitePipeline audioSuitePipeline(workMode);
+        audioSuitePipeline.Init();
+        EXPECT_EQ(audioSuitePipeline.IsInit(), true);
 
-    int32_t result = audioSuitePipeline.MultiRenderFrame(
-        audioDataArray, arraySize, requestFrameSize, responseSize, finishedFlag);
-    EXPECT_EQ(result, SUCCESS);
+        uint8_t **audioDataArray = nullptr;
+        int arraySize = 0;
+        int32_t requestFrameSize = 0;
+        int32_t *responseSize = nullptr;
+        bool *finishedFlag = nullptr;
+        audioSuitePipeline.pipelineState_ = PIPELINE_STOPPED;
 
-    audioSuitePipeline.pipelineState_ = PIPELINE_RUNNING;
-    audioSuitePipeline.outputNode_ = nullptr;
-    result = audioSuitePipeline.MultiRenderFrame(
-        audioDataArray, arraySize, requestFrameSize, responseSize, finishedFlag);
-    EXPECT_EQ(result, SUCCESS);
+        int32_t result = audioSuitePipeline.MultiRenderFrame(
+            audioDataArray, arraySize, requestFrameSize, responseSize, finishedFlag);
+        EXPECT_EQ(result, SUCCESS);
 
-    AudioFormat audioFormat;
-    audioSuitePipeline.outputNode_ = std::make_shared<AudioOutputNode>(audioFormat);
-    result = audioSuitePipeline.MultiRenderFrame(
-        audioDataArray, arraySize, requestFrameSize, responseSize, finishedFlag);
-    EXPECT_EQ(result, SUCCESS);
+        audioSuitePipeline.pipelineState_ = PIPELINE_RUNNING;
+        audioSuitePipeline.outputNode_ = nullptr;
+        result = audioSuitePipeline.MultiRenderFrame(
+            audioDataArray, arraySize, requestFrameSize, responseSize, finishedFlag);
+        EXPECT_EQ(result, SUCCESS);
+
+        AudioFormat audioFormat;
+        audioSuitePipeline.outputNode_ = std::make_shared<AudioOutputNode>(audioFormat);
+        result = audioSuitePipeline.MultiRenderFrame(
+            audioDataArray, arraySize, requestFrameSize, responseSize, finishedFlag);
+        EXPECT_EQ(result, SUCCESS);
+    }
 }
 
 HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineSetOptionsTest, TestSize.Level0)
