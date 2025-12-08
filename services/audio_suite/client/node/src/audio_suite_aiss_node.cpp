@@ -58,7 +58,17 @@ int32_t AudioSuiteAissNode::DoProcess()
         AUDIO_DEBUG_LOG("AudioSuiteProcessNode::DoProcess: node type = %{public}d need "
             "do SignalProcess.", GetNodeType());
         Trace trace("AudioSuiteAissNode::SignalProcess Start");
+
+        // for dfx
+        auto startTime = std::chrono::steady_clock::now();
+
         tempOut = SignalProcess(preOutputs);
+
+        // for dfx
+        auto endTime = std::chrono::steady_clock::now();
+        auto processDuration = std::chrono::duration_cast<std::chrono::microseconds>(endTime - startTime).count();
+        CheckEffectNodeProcessTime(preOutputs[0]->GetDataDuration(), static_cast<uint64_t>(processDuration));
+
         trace.End();
         if (tempOut == nullptr) {
             AUDIO_ERR_LOG("AudioSuiteProcessNode::DoProcess: node %{public}d do SignalProcess failed, "

@@ -25,6 +25,7 @@
 #include "audio_suite_log.h"
 #include "media_monitor_manager.h"
 #include "media_monitor_info.h"
+#include "audio_system_manager.h"
 #include "audio_suite_eq_node.h"
 #include "audio_suite_env_node.h"
 #include "audio_suite_pipeline.h"
@@ -43,6 +44,9 @@
 namespace OHOS {
 namespace AudioStandard {
 namespace AudioSuite {
+
+static constexpr int32_t DDL_MIN = 20;   // 20 ms, lowwer limit of deadlinetime param
+static constexpr int32_t DDL_MAX = 100;  // 100 ms, upper limit of deadlinetime param
 
 using namespace OHOS::AudioStandard::HPAE;
 
@@ -77,6 +81,12 @@ int32_t AudioSuitePipeline::Init()
     }
     pipelineThread_ = std::make_unique<AudioSuiteManagerThread>();
     pipelineThread_->ActivateThread(this);
+    // for DDL
+    if (pipelineWorkMode_ == PIPELINE_REALTIME_MODE) {
+        workGroupID_ = AudioSystemManager::GetInstance()->CreateAudioWorkgroup();
+        CHECK_AND_RETURN_RET_LOG(workGroupID_ > 0, ERROR, "CreateAudioWorkgroup failed.");
+        AUDIO_INFO_LOG("CreateAudioWorkgroup success, group id:%{public}u", workGroupID_);
+    }
     isInit_.store(true);
     AUDIO_INFO_LOG("AudioSuitePipeline::Init end");
     return SUCCESS;
@@ -100,6 +110,11 @@ int32_t AudioSuitePipeline::DeInit()
     nodeMap_.clear();
     connections_.clear();
     reverseConnections_.clear();
+    // for DDL
+    if (pipelineWorkMode_ == PIPELINE_REALTIME_MODE) {
+        AudioSystemManager::GetInstance()->ReleaseAudioWorkgroup(workGroupID_);
+        workGroupID_ = 0;
+    }
 
     AUDIO_INFO_LOG("AudioSuitePipeline::DeInit end");
     return SUCCESS;
@@ -166,6 +181,13 @@ int32_t AudioSuitePipeline::Start()
 
         pipelineState_ = PIPELINE_RUNNING;
         AUDIO_INFO_LOG("Start pipeline, id is %{public}d", id_);
+
+        // for DDL, add thread to ddl group
+        if (pipelineWorkMode_ == PIPELINE_REALTIME_MODE) {
+            AudioSystemManager::GetInstance()->AddThreadToGroup(workGroupID_, gettid());
+            AUDIO_INFO_LOG("Add current pipeline thread %{public}d to group %{public}u", gettid(), workGroupID_);
+        }
+
         TriggerCallback(START_PIPELINE, SUCCESS);
     };
     SendRequest(request, __func__);
@@ -179,6 +201,12 @@ int32_t AudioSuitePipeline::Stop()
 
     auto request = [this]() {
         AUDIO_INFO_LOG("Stop pipeline, id is %{public}d", id_);
+
+        // for DDL, remove thread from ddl group
+        if (pipelineWorkMode_ == PIPELINE_REALTIME_MODE) {
+            AudioSystemManager::GetInstance()->RemoveThreadFromGroup(workGroupID_, gettid());
+            AUDIO_INFO_LOG("Remove thread %{public}d from group %{public}u", gettid(), workGroupID_);
+        }
 
         if (pipelineState_ == PIPELINE_STOPPED) {
             AUDIO_INFO_LOG("Current pipeline already stop, id is %{public}d", id_);
@@ -849,8 +877,19 @@ int32_t AudioSuitePipeline::RenderFrame(
             return;
         }
 
-        int32_t frameDuration =  GetFrameDuration(requestFrameSize, outputNode_->GetAudioNodeFormat());
+        // for dfx
+        int32_t frameDuration = GetFrameDuration(requestFrameSize, outputNode_->GetAudioNodeFormat());
         auto startTime = std::chrono::steady_clock::now();
+
+        // for DDL, start ddl group
+        if (pipelineWorkMode_ == PIPELINE_REALTIME_MODE) {
+            uint64_t startTime = 0;
+            uint64_t deadlineTime = static_cast<uint64_t>(std::clamp(frameDuration, DDL_MIN, DDL_MAX));
+            std::unordered_map<int32_t, bool> threads{{gettid(), true}};
+            bool needUpdatePrio = true;
+            AudioSystemManager::GetInstance()->StartGroup(
+                workGroupID_, startTime, deadlineTime, threads, needUpdatePrio);
+        }
 
         int32_t ret = outputNode_->DoProcess(audioData, requestFrameSize, responseSize, finishedFlag);
         if (ret != SUCCESS) {
@@ -863,6 +902,11 @@ int32_t AudioSuitePipeline::RenderFrame(
         auto endTime = std::chrono::steady_clock::now();
         auto processDuration = std::chrono::duration_cast<std::chrono::microseconds>(endTime - startTime).count();
         CheckRenderFrameTime(frameDuration, static_cast<uint64_t>(processDuration));
+
+        // for DDL, stop ddl group
+        if (pipelineWorkMode_ == PIPELINE_REALTIME_MODE) {
+            AudioSystemManager::GetInstance()->StopGroup(workGroupID_);
+        }
 
         TriggerCallback(RENDER_FRAME, SUCCESS, id_);
     };
@@ -890,11 +934,35 @@ int32_t AudioSuitePipeline::MultiRenderFrame(
             return;
         }
 
+        // for dfx
+        int32_t frameDuration = GetFrameDuration(requestFrameSize, outputNode_->GetAudioNodeFormat());
+        auto startTime = std::chrono::steady_clock::now();
+
+        // for DDL, start ddl group
+        if (pipelineWorkMode_ == PIPELINE_REALTIME_MODE) {
+            uint64_t startTime = 0;
+            uint64_t deadlineTime = static_cast<uint64_t>(std::clamp(frameDuration, DDL_MIN, DDL_MAX));
+            std::unordered_map<int32_t, bool> threads{{gettid(), true}};
+            bool needUpdatePrio = true;
+            AudioSystemManager::GetInstance()->StartGroup(
+                workGroupID_, startTime, deadlineTime, threads, needUpdatePrio);
+        }
+
         int32_t ret = outputNode_->DoProcess(audioDataArray, arraySize, requestFrameSize, responseSize, finishedFlag);
         if (ret != SUCCESS) {
             AUDIO_ERR_LOG("MultiRenderFrame, ret = %{public}d.", ret);
             TriggerCallback(MULTI_RENDER_FRAME, ret, id_);
             return;
+        }
+
+        // for dfx
+        auto endTime = std::chrono::steady_clock::now();
+        auto processDuration = std::chrono::duration_cast<std::chrono::microseconds>(endTime - startTime).count();
+        CheckRenderFrameTime(frameDuration, static_cast<uint64_t>(processDuration));
+
+        // for DDL, stop ddl group
+        if (pipelineWorkMode_ == PIPELINE_REALTIME_MODE) {
+            AudioSystemManager::GetInstance()->StopGroup(workGroupID_);
         }
 
         TriggerCallback(MULTI_RENDER_FRAME, SUCCESS, id_);
