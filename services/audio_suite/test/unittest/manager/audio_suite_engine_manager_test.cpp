@@ -1369,4 +1369,21 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineCheckRenderFrameTime
     }
 }
 
+HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineDDLTest, TestSize.Level0)
+{
+    std::vector<PipelineWorkMode> workModeVec = {PIPELINE_REALTIME_MODE, PIPELINE_EDIT_MODE};
+    for (PipelineWorkMode workMode : workModeVec) {
+        AudioSuitePipeline audioSuitePipeline(workMode);
+        audioSuitePipeline.Init();
+        EXPECT_EQ(audioSuitePipeline.IsInit(), true);
+
+        audioSuitePipeline.CreateDDLGroup();
+        audioSuitePipeline.AddDDLThread();
+        audioSuitePipeline.StartDDL(20);
+        audioSuitePipeline.StopDDL();
+        audioSuitePipeline.RemoveDDLThread();
+        audioSuitePipeline.ReleaseDDLGroup();
+    }
+}
+
 }  // namespace
