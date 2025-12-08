@@ -1576,6 +1576,5 @@ HWTEST_F(AudioPipeSelectorUnitTest, HandleFindBusPipe_002, TestSize.Level1)
                                                             busPipeIter);
     EXPECT_NE(busPipeIter, newPipeInfoList.end());
 }
-
 } // namespace AudioStandard
 } // namespace OHOS
