@@ -4480,7 +4480,7 @@ int32_t AudioPolicyServer::AddUidUsagesToAudioZone(int32_t zoneId, int32_t uid, 
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED, "no system permission");
 
     const size_t size = usages.size();
-    CHECK_AND_RETURN_RET_LOG(size > 0 && size < MAX_STREAM_USAGE_COUNT, ERR_INVALID_PARAM, "size upper limit");
+    CHECK_AND_RETURN_RET_LOG(size > 0 && size <= MAX_STREAM_USAGE_COUNT, ERR_INVALID_PARAM, "size upper limit");
     std::set<StreamUsage> streamUsages;
     for (const auto &usage : usages) {
         CHECK_AND_RETURN_RET_LOG(usage >= STREAM_USAGE_UNKNOWN && usage <= STREAM_USAGE_MAX, ERR_INVALID_PARAM,
@@ -4497,7 +4497,7 @@ int32_t AudioPolicyServer::RemoveUidUsagesFromAudioZone(int32_t zoneId, int32_t 
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED, "no system permission");
 
     const size_t size = usages.size();
-    CHECK_AND_RETURN_RET_LOG(size > 0 && size < MAX_STREAM_USAGE_COUNT, ERR_INVALID_PARAM, "size upper limit");
+    CHECK_AND_RETURN_RET_LOG(size > 0 && size <= MAX_STREAM_USAGE_COUNT, ERR_INVALID_PARAM, "size upper limit");
     std::set<StreamUsage> streamUsages;
     for (const auto &usage : usages) {
         CHECK_AND_RETURN_RET_LOG(usage >= STREAM_USAGE_UNKNOWN && usage <= STREAM_USAGE_MAX, ERR_INVALID_PARAM,
