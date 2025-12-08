@@ -117,6 +117,7 @@ private:
     static uint32_t allocateId;
 
     uint32_t id_;
+    uint32_t workGroupID_ = 0;
     PipelineWorkMode pipelineWorkMode_;
     std::atomic<bool> isInit_ = false;
     AudioEdiPipelineCfg pipelineCfg_;
