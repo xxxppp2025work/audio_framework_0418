@@ -204,15 +204,14 @@ HWTEST_F(RemoteAudioCaptureSourceUnitTest, RemoteSourceUnitTest_008, TestSize.Le
 HWTEST_F(RemoteAudioCaptureSourceUnitTest, RemoteSourceUnitTest_009, TestSize.Level1)
 {
     EXPECT_TRUE(source_ && source_->IsInited());
-    int32_t ret = source_->AddAppInfo(SOURCE_TYPE_MIC, 20000001);
-    EXPECT_EQ(ret, SUCCESS);
-    ret = source_->AddAppInfo(SOURCE_TYPE_VOICE_CALL, 20000002);
-    EXPECT_EQ(ret, SUCCESS);
-    ret = source_->RemoveAppInfo(SOURCE_TYPE_VOICE_COMMUNICATION, 20000003);
-    EXPECT_NE(ret, SUCCESS);
-    ret = source_->RemoveAppInfo(SOURCE_TYPE_MIC, 20000001);
-    EXPECT_EQ(ret, SUCCESS);
-    ret = source_->RemoveAppInfo(SOURCE_TYPE_VOICE_CALL, 20000002);
+    source_->AddAppInfo(SOURCE_TYPE_MIC, 20000001);
+    source_->AddAppInfo(SOURCE_TYPE_VOICE_CALL, 20000002);
+    source_->RemoveAppInfo(SOURCE_TYPE_VOICE_COMMUNICATION, 20000003);
+    source_->RemoveAppInfo(SOURCE_TYPE_MIC, 20000001);
+    source_->RemoveAppInfo(SOURCE_TYPE_VOICE_CALL, 20000002);
+    int32_t ret = source_->Start();
+    EXPECT_EQ(ret, ERR_NOT_STARTED);
+    ret = source_->Stop();
     EXPECT_EQ(ret, SUCCESS);
 }
 

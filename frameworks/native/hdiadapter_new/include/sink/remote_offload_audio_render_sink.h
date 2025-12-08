@@ -136,8 +136,8 @@ public:
 
     void SetDmDeviceType(uint16_t dmDeviceType, DeviceType deviceType) override;
 
-    int32_t AddAppInfo(StreamUsage type, int32_t uid) override;
-    int32_t RemoveAppInfo(StreamUsage type, int32_t uid) override;
+    void AddAppInfo(StreamUsage type, int32_t uid) override;
+    void RemoveAppInfo(StreamUsage type, int32_t uid) override;
 
 private:
     static uint32_t PcmFormatToBit(AudioSampleFormat format);
@@ -241,7 +241,7 @@ private:
     int64_t lastHdiTimeNanoSec_ = 0;
     std::shared_ptr<std::thread> flushThread_;
     std::mutex appInfoMutex_;
-    std::unordered_map<StreamUsage, std::set<int32_t>> streamAppInfoMap_;
+    std::unordered_map<int32_t, std::set<StreamUsage>> streamAppInfoMap_;
 };
 
 } // namespace AudioStandard
