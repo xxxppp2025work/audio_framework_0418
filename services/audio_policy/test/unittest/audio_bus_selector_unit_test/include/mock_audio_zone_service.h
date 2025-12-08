@@ -19,7 +19,7 @@
 #include "audio_zone_service.h"
 #include "gmock/gmock.h"
 
-namespace OHOS{
+namespace OHOS {
 namespace AudioStandard {
 
 class MockAudioZoneService : public AudioZoneService {
@@ -27,7 +27,7 @@ public:
     MockAudioZoneService() = default;
     virtual ~MockAudioZoneService() = default;
     MOCK_METHOD(std::string, FindAudioZoneNameByUid, (int32_t uid), (override));
-};    
+};
 } // namespace AudioStandard
 } // namespace OHOS
 

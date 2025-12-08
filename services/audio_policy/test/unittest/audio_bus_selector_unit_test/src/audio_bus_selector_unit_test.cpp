@@ -20,7 +20,7 @@
 
 using namespace testing::ext;
 
-namespace OHOS{
+namespace OHOS {
 namespace AudioStandard {
 
 void AudioBusSelectorUnitTest::SetUpTestCase(void) {}
@@ -169,11 +169,11 @@ HWTEST_F(AudioBusSelectorUnitTest, GetBusAddressesByStreamDesc_005, TestSize.Lev
     EXPECT_CALL(audioZoneServiceMock, FindAudioZoneNameByUid(::testing::_)).WillOnce(::testing::Return("primary"));
 
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    streamDesc->callerUid_ = 123;   
+    streamDesc->callerUid_ = 123;
     streamDesc->rendererInfo_.encodingType = AudioEncodingType::ENCODING_PCM;
     streamDesc->rendererInfo_.streamUsage = StreamUsage::STREAM_USAGE_MUSIC;
     AudioMix audioMix;
-    audioMix.streamUsages = {};
+    audioMix.streamUsages = {StreamUsage::STREAM_USAGE_MUSIC};
     audioMix.encodingType = AudioEncodingType::ENCODING_PCM;
     audioMix.deviceType = DEVICE_TYPE_NONE;
     audioMix.deviceRole = DEVICE_ROLE_NONE;
@@ -226,7 +226,6 @@ HWTEST_F(AudioBusSelectorUnitTest, GetSinkNameByStreamId_002, TestSize.Level1)
     auto result = busSelector.GetSinkNameByStreamId(456);
     EXPECT_EQ(result, PORT_NONE);
 }
-
 }
 }
  

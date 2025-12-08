@@ -19,7 +19,7 @@
 #include "audio_pipe_manager.h"
 #include "gmock/gmock.h"
 
-namespace OHOS{
+namespace OHOS {
 namespace AudioStandard {
 
 class MockAudioPipeManager : public AudioPipeManager {
@@ -27,7 +27,7 @@ public:
     MockAudioPipeManager() = default;
     virtual ~MockAudioPipeManager() = default;
     MOCK_METHOD(const std::vector<std::shared_ptr<AudioPipeInfo>>, GetPipeList, (), (override));
-};    
+};
 } // namespace AudioStandard
 } // namespace OHOS
 
