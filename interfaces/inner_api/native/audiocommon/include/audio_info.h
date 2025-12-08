@@ -1094,6 +1094,7 @@ struct AudioPlaybackCaptureConfig : public Parcelable {
 
 struct AppInfo {
     int32_t appUid { INVALID_UID };
+    int32_t realAppUid { INVALID_UID };
     uint32_t appTokenId { 0 };
     int32_t appPid { 0 };
     uint64_t appFullTokenId { 0 };
@@ -1368,6 +1369,7 @@ struct AudioProcessConfig : public Parcelable {
     {
         // AppInfo
         parcel.WriteInt32(appInfo.appUid);
+        parcel.WriteInt32(appInfo.realAppUid);
         parcel.WriteUint32(appInfo.appTokenId);
         parcel.WriteInt32(appInfo.appPid);
         parcel.WriteUint64(appInfo.appFullTokenId);
@@ -1428,6 +1430,7 @@ struct AudioProcessConfig : public Parcelable {
         }
         // AppInfo
         config->appInfo.appUid = parcel.ReadInt32();
+        config->appInfo.realAppUid = parcel.ReadInt32();
         config->appInfo.appTokenId = parcel.ReadUint32();
         config->appInfo.appPid = parcel.ReadInt32();
         config->appInfo.appFullTokenId = parcel.ReadUint64();
@@ -2162,6 +2165,14 @@ public:
     virtual ~StaticBufferEventCallback() = default;
 
     virtual void OnStaticBufferEvent(StaticBufferEventId eventId) = 0;
+};
+
+enum LatencyFlag : uint32_t {
+    LATENCY_FLAG_SHARED_BUFFER = 1U << 0,
+    LATENCY_FLAG_ENGINE = 1U << 1,
+    LATENCY_FLAG_SOFTWARE = 0X0FFFFFFF,
+    LATENCY_FLAG_HARDWARE = 1U << 31,
+    LATENCY_FLAG_ALL = 0XFFFFFFFF
 };
 } // namespace AudioStandard
 } // namespace OHOS

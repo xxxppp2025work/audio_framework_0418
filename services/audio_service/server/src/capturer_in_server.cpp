@@ -965,7 +965,7 @@ void CapturerInServer::AddSourceAppInfoForRemote()
     std::shared_ptr<IAudioCaptureSource> audioCapturerSource =
         HdiAdapterManager::GetInstance().GetCaptureSource(sourceId, false);
     CHECK_AND_RETURN_LOG(audioCapturerSource != nullptr, "get source failed");
-    audioCapturerSource->AddAppInfo(processConfig_.capturerInfo.sourceType, processConfig_.appInfo.appUid);
+    audioCapturerSource->AddAppInfo(processConfig_.capturerInfo.sourceType, processConfig_.appInfo.realAppUid);
 }
 
 void CapturerInServer::RemoveSourceAppInfoForRemote()
@@ -975,7 +975,7 @@ void CapturerInServer::RemoveSourceAppInfoForRemote()
     std::shared_ptr<IAudioCaptureSource> audioCapturerSource =
         HdiAdapterManager::GetInstance().GetCaptureSource(sourceId, false);
     CHECK_AND_RETURN_LOG(audioCapturerSource != nullptr, "get source failed");
-    audioCapturerSource->RemoveAppInfo(processConfig_.capturerInfo.sourceType, processConfig_.appInfo.appUid);
+    audioCapturerSource->RemoveAppInfo(processConfig_.capturerInfo.sourceType, processConfig_.appInfo.realAppUid);
 }
 // LCOV_EXCL_STOP
 } // namespace AudioStandard

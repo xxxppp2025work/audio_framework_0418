@@ -426,6 +426,7 @@ const AudioProcessConfig CapturerInClientInner::ConstructConfig()
     // in plan: get token id
     config.appInfo.appPid = clientPid_;
     config.appInfo.appUid = clientUid_;
+    config.appInfo.realAppUid = appUid_;
     config.appInfo.appTokenId = appTokenId_;
     config.appInfo.appFullTokenId = fullTokenId_;
 
@@ -1883,6 +1884,13 @@ int32_t CapturerInClientInner::SetRebuildFlag()
 {
     CHECK_AND_RETURN_RET_LOG(ipcStream_ != nullptr, ERR_OPERATION_FAILED, "ipcStream is not inited!");
     return ipcStream_->SetRebuildFlag();
+}
+
+int32_t CapturerInClientInner::GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag)
+{
+    (void)latency;
+    (void)flag;
+    return ERR_NOT_SUPPORTED;
 }
 
 bool CapturerInClientInner::IsRestoreNeeded()
