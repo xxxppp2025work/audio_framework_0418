@@ -91,7 +91,7 @@ public:
 
     static void MapInputDeviceType(std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs);
 
-    void SetDeviceInfo(std::string deviceName, std::string macAddress);
+    void SetDeviceInfo(std::string deviceName, std::string macAddress, std::string networkId, std::string model);
 
     void SetDeviceCapability(const std::list<DeviceStreamInfo> &audioStreamInfo, int32_t channelMask,
         int32_t channelIndexMasks = 0);
@@ -119,6 +119,8 @@ public:
     DeviceType MapInternalToExternalDeviceType(int32_t apiVersion, bool isSupportedNearlink = true) const;
 
     DeviceStreamInfo GetDeviceStreamInfo(void) const;
+
+    void BuildCapabilitiesFromDeviceStreamInfo();
 
     void Dump(std::string &dumpString);
 
@@ -186,7 +188,9 @@ public:
     std::string networkId_;
     uint16_t dmDeviceType_{0};
     std::string displayName_;
+    std::string model_ = "unknown";
     std::list<DeviceStreamInfo> audioStreamInfo_;
+    std::list<AudioStreamInfo> capabilities_;
     DeviceCategory deviceCategory_ = CATEGORY_DEFAULT;
     ConnectState connectState_ = CONNECTED;
     DeviceUsage deviceUsage_ = ALL_USAGE;
