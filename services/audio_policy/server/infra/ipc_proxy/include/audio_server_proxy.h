@@ -123,6 +123,7 @@ public:
     int32_t ForceStopAudioStreamProxy(StopAudioType audioType);
     int32_t GetPrivacyType(const uint32_t sessionId, AudioPrivacyType &privacyType);
     int32_t SetNonInterruptMuteProxy(uint32_t sessionId, bool muteFlag);
+    void SetAudioBalanceEnabledFlagProxy(bool flag);
 private:
     AudioServerProxy() {}
     ~AudioServerProxy() {}
