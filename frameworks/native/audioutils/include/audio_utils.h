@@ -435,6 +435,7 @@ public:
     void ShowTimestamp(bool isRenderer);
     void ShowBluetoothTimestamp();
     void UpdateClientTime(bool isRenderer, std::string &timestamp);
+    void UpdateRendererInServerTime(std::string &timestamp);
     void UpdateSinkOrSourceTime(bool isRenderer, std::string &timestamp);
     void UpdateDspTime(std::string dspTime);
 
@@ -446,6 +447,7 @@ private:
     LatencyMonitor() = default;
 
     std::string rendererMockTime_ = "";
+    std::string rendererInServerDetectedTime_ = "";
     std::string sinkDetectedTime_ = "";
     std::string dspDetectedTime_ = "";
     std::string capturerDetectedTime_ = "";
@@ -627,21 +629,16 @@ uint8_t* ReallocVectorBufferAndClear(std::vector<uint8_t> &buffer, const size_t 
 
 template <typename T>
 std::string GenerateAppInfoStr(
-    std::unordered_map<T, std::set<int32_t>> &streamAppInfoMap)
+    const std::unordered_map<int32_t, std::set<T>> &streamAppInfoMap)
 {
-    std::set<int32_t> uniqueAppInfos;
-    for (const auto &it : streamAppInfoMap) {
-        uniqueAppInfos.insert(it.second.begin(), it.second.end());
-    }
-
     std::ostringstream appInfoStream;
     appInfoStream << "AppInfo=";
     bool first = true;
-    for (const auto &appInfo : uniqueAppInfos) {
+    for (const auto &it : streamAppInfoMap) {
         if (!first) {
             appInfoStream << ";";
         }
-        appInfoStream << "0," << appInfo;
+        appInfoStream << "0," << it.first;
         first = false;
     }
     return appInfoStream.str();
