@@ -1077,7 +1077,7 @@ void AudioCoreService::ProcessInputPipeNew(std::shared_ptr<AudioPipeInfo> pipeIn
                 if (desc->streamStatus_ != STREAM_STATUS_STARTED) {
                     MoveStreamSource(desc, sourceOutputs);
                 } else {
-                    MoveToNewInputDevice(desc, sourceOutputs, pipeInfo);
+                    MoveToNewInputDevice(desc, sourceOutputs);
                 }
                 break;
             case AUDIO_STREAM_ACTION_RECREATE:
@@ -1115,7 +1115,7 @@ void AudioCoreService::ProcessInputPipeUpdate(std::shared_ptr<AudioPipeInfo> pip
                 if (desc->streamStatus_ != STREAM_STATUS_STARTED) {
                     MoveStreamSource(desc, sourceOutputs);
                 } else {
-                    MoveToNewInputDevice(desc, sourceOutputs, pipeInfo);
+                    MoveToNewInputDevice(desc, sourceOutputs);
                 }
                 break;
             case AUDIO_STREAM_ACTION_RECREATE:
@@ -1476,7 +1476,7 @@ void AudioCoreService::MoveStreamSource(std::shared_ptr<AudioStreamDescriptor> s
 }
 
 void AudioCoreService::MoveToNewInputDevice(std::shared_ptr<AudioStreamDescriptor> streamDesc,
-    const std::vector<SourceOutput> &sourceOutputs, const std::shared_ptr<AudioPipeInfo> &pipeInfo)
+    const std::vector<SourceOutput>& sourceOutputs)
 {
     Trace trace("AudioCoreService::MoveToNewInputDevice");
     std::vector<SourceOutput> targetSourceOutputs = FilterSourceOutputs(streamDesc->sessionId_, sourceOutputs);
@@ -3541,6 +3541,15 @@ void AudioCoreService::HandleNearlinkErrResultAsync(int32_t result, shared_ptr<A
     } else {
         devDesc->exceptionFlag_ = true;
         GetEventEntry()->OnDeviceInfoUpdated(*devDesc, EXCEPTION_FLAG_UPDATE);
+    }
+}
+
+void AudioCoreService::HandleRingToDefaultSceneChange(AudioScene lastAudioScene, AudioScene audioScene)
+{
+    if ((lastAudioScene == AUDIO_SCENE_VOICE_RINGING || lastAudioScene == AUDIO_SCENE_RINGING) &&
+        audioScene == AUDIO_SCENE_DEFAULT) {
+        AUDIO_INFO_LOG("disable primary speaker dual tone when audio scene change from ring to default");
+        isRingDualToneOnPrimarySpeaker_ = false;
     }
 }
 
