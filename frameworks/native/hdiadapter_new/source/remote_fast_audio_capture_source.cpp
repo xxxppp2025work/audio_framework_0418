@@ -576,6 +576,7 @@ void RemoteFastAudioCaptureSource::AddAppInfo(SourceType type, int32_t uid)
 {
     AUDIO_INFO_LOG("type: %{public}d uid: %{public}d", static_cast<uint32_t>(type), uid);
     std::lock_guard<std::mutex> lock(appInfoMutex_);
+    CHECK_AND_RETURN(streamAppInfoMap_[uid].count(type) == 0);
     streamAppInfoMap_[uid].insert(type);
     SetAudioParameter(AudioParamKey::NONE, "", GenerateAppInfoStr(streamAppInfoMap_));
 }

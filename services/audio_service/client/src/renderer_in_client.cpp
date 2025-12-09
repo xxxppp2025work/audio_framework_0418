@@ -191,7 +191,7 @@ const AudioProcessConfig RendererInClientInner::ConstructConfig()
 
     config.appInfo.appPid = clientPid_;
     config.appInfo.appUid = clientUid_;
-    config.appInfo.realAppUid = appUid_;
+    config.appInfo.actualAppUid = appUid_;
     config.appInfo.appTokenId = appTokenId_;
     config.appInfo.appFullTokenId = fullTokenId_;
 

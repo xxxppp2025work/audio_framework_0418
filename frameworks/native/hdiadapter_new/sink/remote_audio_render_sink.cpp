@@ -161,7 +161,7 @@ int32_t RemoteAudioRenderSink::Start(void)
             isThreadRunning_.store(false);
             return;
         }
-
+    
         std::shared_lock<std::shared_mutex> wrapperLock(renderWrapperMutex_);
         for (auto &it : audioRenderWrapperMap_) {
             CHECK_AND_RETURN_LOG(it.second.audioRender_ != nullptr,
@@ -310,12 +310,13 @@ void RemoteAudioRenderSink::SetAudioParameter(const AudioParamKey key, const std
 {
     AUDIO_INFO_LOG("key: %{public}d, condition: %{public}s, value: %{public}s", key, condition.c_str(), value.c_str());
     std::shared_lock<std::shared_mutex> lock(renderWrapperMutex_);
+    int32_t ret = SUCCESS;
     for (const auto &wrapper : audioRenderWrapperMap_) {
         CHECK_AND_CONTINUE(wrapper.second.audioRender_ != nullptr);
-        int32_t ret = wrapper.second.audioRender_->SetExtraParams(value.c_str());
+        ret = wrapper.second.audioRender_->SetExtraParams(value.c_str());
         CHECK_AND_RETURN(ret != SUCCESS);
     }
-    AUDIO_ERR_LOG("set parameter fail");
+    AUDIO_ERR_LOG("set parameter fail, ret: %{public}d", ret);
 }
 
 std::string RemoteAudioRenderSink::GetAudioParameter(const AudioParamKey key, const std::string &condition)
@@ -769,6 +770,7 @@ void RemoteAudioRenderSink::AddAppInfo(StreamUsage type, int32_t uid)
 {
     AUDIO_INFO_LOG("type: %{public}d uid: %{public}d", static_cast<uint32_t>(type), uid);
     std::lock_guard<std::mutex> lock(appInfoMutex_);
+    CHECK_AND_RETURN(streamAppInfoMap_[uid].count(type) == 0);
     streamAppInfoMap_[uid].insert(type);
     SetAudioParameter(AudioParamKey::NONE, "", GenerateAppInfoStr(streamAppInfoMap_));
 }

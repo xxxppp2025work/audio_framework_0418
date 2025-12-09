@@ -1161,6 +1161,7 @@ void RendererInServer::RecordStandbyTime(bool isStandby, bool isStandbyStart)
 
 void RendererInServer::PauseInner()
 {
+    RemoveSinkAppInfoForRemote();
     AudioPerformanceMonitor::GetInstance().PauseSilenceMonitor(streamIndex_);
     XperfAdapter::GetInstance().ReportStateChangeEventIfNeed(XPERF_EVENT_STOP, processConfig_.rendererInfo.streamUsage,
         streamIndex_, processConfig_.appInfo.appPid, processConfig_.appInfo.appUid);
@@ -1177,7 +1178,6 @@ int32_t RendererInServer::Pause()
     CHECK_AND_RETURN_RET_LOG(status_ == I_STATUS_STARTED, ERR_ILLEGAL_STATE,
         "RendererInServer::Pause failed, Illegal state: %{public}u", status_.load());
     status_ = I_STATUS_PAUSING;
-    RemoveSinkAppInfoForRemote();
     bool isStandbyTmp = false;
     if (standByEnable_) {
         AUDIO_INFO_LOG("sessionId: %{public}u call Pause while stand by", streamIndex_);
@@ -1461,6 +1461,7 @@ int32_t RendererInServer::Release(bool isSwitchStream)
         HandleOperationStopped(RENDERER_STAGE_STOP_BY_RELEASE);
     }
     status_ = I_STATUS_RELEASED;
+    RemoveSinkAppInfoForRemote();
     DisableAllInnerCap();
 
     DisableDualTone();
@@ -2824,7 +2825,7 @@ void RendererInServer::AddSinkAppInfoForRemote()
     std::shared_ptr<IAudioRenderSink> audioRenderSink =
         HdiAdapterManager::GetInstance().GetRenderSink(renderId, false);
     CHECK_AND_RETURN_LOG(audioRenderSink != nullptr, "get sink failed");
-    audioRenderSink->AddAppInfo(processConfig_.rendererInfo.streamUsage, processConfig_.appInfo.realAppUid);
+    audioRenderSink->AddAppInfo(processConfig_.rendererInfo.streamUsage, processConfig_.appInfo.actualAppUid);
 }
 
 void RendererInServer::RemoveSinkAppInfoForRemote()
@@ -2834,7 +2835,7 @@ void RendererInServer::RemoveSinkAppInfoForRemote()
     std::shared_ptr<IAudioRenderSink> audioRenderSink =
         HdiAdapterManager::GetInstance().GetRenderSink(renderId, false);
     CHECK_AND_RETURN_LOG(audioRenderSink != nullptr, "get sink failed");
-    audioRenderSink->RemoveAppInfo(processConfig_.rendererInfo.streamUsage, processConfig_.appInfo.realAppUid);
+    audioRenderSink->RemoveAppInfo(processConfig_.rendererInfo.streamUsage, processConfig_.appInfo.actualAppUid);
 }
 } // namespace AudioStandard
 } // namespace OHOS
