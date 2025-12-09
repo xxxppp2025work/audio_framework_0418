@@ -1127,11 +1127,19 @@ int32_t AudioRendererPrivate::AsyncCheckAudioRenderer(std::string callingFunc)
         sharedRenderer->isSwitchStreamSt_ = true;
         sharedRenderer->switchStreamSt_.notify_all();
     });
-    std::unique_lock<std::mutex> lock(switchStreamMt_);
-    switchStreamSt_.wait_for(lock, std::chrono::milliseconds(SWITCH_WAIT_TIME_MS), [this] {
-        return isSwitchStreamSt_;
-    });
+    IsStartWaitFor(callingFunc);
     return SUCCESS;
+}
+
+bool AudioRendererPrivate::IsStartWaitFor(std::string callingFunc)
+{
+    if (callingFunc == "Start") {
+        std::unique_lock<std::mutex> lock(switchStreamMt_);
+        return switchStreamSt_.wait_for(lock, std::chrono::milliseconds(SWITCH_WAIT_TIME_MS), [this] {
+            return isSwitchStreamSt_;
+        });
+    }
+    return true;
 }
 
 bool AudioRendererPrivate::Start(StateChangeCmdType cmdType)
