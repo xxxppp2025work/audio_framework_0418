@@ -19,6 +19,7 @@
 #include "audio_static_buffer_provider.h"
 #include <cinttypes>
 #include "audio_errors.h"
+#include "audio_static_buffer_processor.h
 
 namespace OHOS {
 namespace AudioStandard {
@@ -33,8 +34,8 @@ std::shared_ptr<AudioStaticBufferProvider> AudioStaticBufferProvider::CreateInst
     return std::make_shared<AudioStaticBufferProvider>(sharedBuffer);
 }
 
-AudioStaticBufferProvider::AudioStaticBufferProvider(std::shared_ptr<OHAudioBufferBase> sharedBuffer)
-    : sharedBuffer_(sharedBuffer) {}
+AudioStaticBufferProvider::AudioStaticBufferProvider(AudioStreamInfo streamInfo,
+    std::shared_ptr<OHAudioBufferBase> sharedBuffer) :streamInfo_(streamInfo), sharedBuffer_(sharedBuffer) {}
 
 int32_t AudioStaticBufferProvider::GetDataFromStaticBuffer(int8_t *inputData, size_t requestDataLen)
 {
@@ -78,7 +79,16 @@ int32_t AudioStaticBufferProvider::GetDataFromStaticBuffer(int8_t *inputData, si
         }
     }
 
-    return CheckIsValid(inputData, offset, requestDataLen, remainSize);
+    CHECK_AND_RETURN_RET_LOG(CheckIsValid(inputData, offset, requestDataLen, remainSize) == SUCCESS,
+        ERR_OPERATION_FAILED, "GetStaticBuffer is not valid, reset buffer!");
+
+    std::unique_lock<std::mutex> lock(fadeMutex_);
+    CHECK_AND_RETURN_RET(needFadeIn_ || needFadeOut_, SUCCESS);
+    int32_t ret = AudioStaticBufferProcessor::ProcessFadeInOut(
+        &inputData, requestDataLen, streamInfo_.channels, needFadeOut_);
+    needFadeIn_ = false;
+    needFadeOut_ = false;
+    return SUCCESS;
 }
 
 int32_t AudioStaticBufferProvider::CheckIsValid(int8_t *inputData,
@@ -121,30 +131,17 @@ void AudioStaticBufferProvider::SetProcessedBuffer(uint8_t **bufferBase, size_t 
 
 void AudioStaticBufferProvider::PreSetLoopTimes(int64_t times)
 {
-    needRefreshLoopTimes_ = true;
     preSetTotalLoopTimes_ = times;
 }
 
 void AudioStaticBufferProvider::RefreshLoopTimes()
 {
     totalLoopTimes_ = preSetTotalLoopTimes_;
-    needRefreshLoopTimes_ = false;
-    AUDIO_INFO_LOG("RefreshLoopTimes, curTotalLoopTimes %{public}" PRId64, totalLoopTimes_);
-}
-
-bool AudioStaticBufferProvider::NeedRefreshLoopTimes()
-{
-    return needRefreshLoopTimes_;
-}
-
-int32_t AudioStaticBufferProvider::ResetLoopStatus()
-{
-    CHECK_AND_RETURN_RET_LOG(sharedBuffer_ != nullptr, ERR_NULL_POINTER, "Not in static mode");
     currentLoopTimes_ = 0;
     curStaticDataPos_ = 0;
     sharedBuffer_->ResetBufferEndCallbackSendTimes();
     sharedBuffer_->SetIsNeedSendLoopEndCallback(false);
-    return SUCCESS;
+    AUDIO_INFO_LOG("RefreshLoopTimes, curTotalLoopTimes %{public}" PRId64, totalLoopTimes_);
 }
 
 int32_t AudioStaticBufferProvider::IncreaseCurrentLoopTimes()
@@ -164,6 +161,19 @@ int32_t AudioStaticBufferProvider::IncreaseCurrentLoopTimes()
     return SUCCESS;
 }
 
+void AudioStaticBufferProvider::NeedProcessFadeIn()
+{
+    std::unique_lock<std::mutex> lock(fadeMutex_);
+    needFadeIn_ = true;
+    needFadeOut_ = false;
+}
+
+void AudioStaticBufferProvider::NeedProcessFadeOut()
+{
+    std::unique_lock<std::mutex> lock(fadeMutex_);
+    needFadeIn_ = false;
+    needFadeOut_ = true;
+}
 
 } // namespace AudioStandard
 } // namespace OHOS

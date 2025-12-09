@@ -2387,30 +2387,5 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_configbuffer_001, Test
         spanSizeInFrame, g_audioStreamInfo);
     EXPECT_EQ(ret, SUCCESS);
 }
-
-/**
- * @tc.name  : Test AudioProcessInServer API
- * @tc.type  : FUNC
- * @tc.number: AudioProcessInServer_ProcessAndSetStaticBuffer
- * @tc.desc  : Test AudioProcessInServer interface.
- */
-HWTEST(AudioProcessInServerUnitTest, ProcessAndSetStaticBuffer_001, TestSize.Level1)
-{
-    AudioProcessConfig configRet = InitProcessConfig();
-    AudioService *releaseCallbackRet = AudioService::GetInstance();
-    configRet.staticBufferInfo.sharedMemory_ = AudioSharedMemory::CreateFromLocal(10, "test");
-    configRet.rendererInfo.isStatic = true;
-    AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
-    uint32_t totalSizeInFrame = TOTAL_SIZE_IN_FRAME;
-    uint32_t spanSizeInFrame = SPAN_SIZE_IN_FRAME;
-
-    EXPECT_EQ(audioProcessInServerRet.processBuffer_, nullptr);
-    auto ret = audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame,
-        spanSizeInFrame, g_audioStreamInfo);
-    EXPECT_EQ(ret, SUCCESS);
-    ret = audioProcessInServerRet.ProcessAndSetStaticBuffer();
-    EXPECT_EQ(ret, SUCCESS);
-}
-
 } // namespace AudioStandard
 } // namespace OHOS

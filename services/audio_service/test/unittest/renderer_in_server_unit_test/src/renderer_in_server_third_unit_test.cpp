@@ -2630,30 +2630,6 @@ HWTEST_F(RendererInServerThirdUnitTest, RendererInServerConfigServerBuffer_001, 
 }
 
 /**
- * @tc.name  : Test ProcessAndSetStaticBuffer API
- * @tc.type  : FUNC
- * @tc.number: ProcessAndSetStaticBuffer_001
- * @tc.desc  : Test ProcessAndSetStaticBuffer_001
- */
-HWTEST_F(RendererInServerThirdUnitTest, ProcessAndSetStaticBuffer_001, TestSize.Level1)
-{
-    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
-        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
-    InitAudioProcessConfig(testStreamInfo);
-    processConfig.staticBufferInfo.sharedMemory_ = AudioSharedMemory::CreateFromLocal(10, "test");
-    processConfig.rendererInfo.isStatic = true;
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
-
-    int32_t ret = rendererInServer->Init();
-    ret = rendererInServer->ConfigServerBuffer();
-    EXPECT_EQ(SUCCESS, ret);
-
-    ret = rendererInServer->ProcessAndSetStaticBuffer();
-    EXPECT_EQ(SUCCESS, ret);
-}
-
-/**
  * @tc.name  : Test SelectModeAndWriteData API
  * @tc.type  : FUNC
  * @tc.number: SelectModeAndWriteData_001

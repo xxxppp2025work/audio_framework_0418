@@ -1086,8 +1086,9 @@ int32_t RendererInServer::StartInner()
     fadeoutFlag_ = NO_FADING;
     fadeLock.unlock();
 
-    CHECK_AND_RETURN_RET_LOG(ProcessAndSetStaticBuffer() == SUCCESS,
+    CHECK_AND_RETURN_RET_LOG(ProcessAndSetStaticBuffer(needRefreshBufferStatus_) == SUCCESS,
         ERR_OPERATION_FAILED, "ProcessAndSetStaticBuffer fail!");
+    needRefreshBufferStatus_ = false;
 
     ret = CoreServiceHandler::GetInstance().UpdateSessionOperation(streamIndex_, SESSION_OPERATION_START);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Policy start client failed, reason: %{public}d", ret);
@@ -1386,7 +1387,7 @@ int32_t RendererInServer::StopInner()
 
     if (processConfig_.rendererInfo.isStatic) {
         CHECK_AND_RETURN_RET_LOG(staticBufferProvider_ != nullptr, ERR_NULL_POINTER, "BufferProvider_ is nullptr!");
-        staticBufferProvider_->ResetLoopStatus();
+        staticBufferProvider_->RefreshLoopTimes();
     }
 
     if (IsMovieOffloadStream()) {
@@ -1546,6 +1547,7 @@ int32_t RendererInServer::GetLatency(uint64_t &latency)
 int32_t RendererInServer::SetRate(int32_t rate)
 {
     audioRenderRate_ = static_cast<AudioRendererRate>(rate);
+    needRefreshBufferStatus_ = true;
     return stream_->SetRate(rate);
 }
 
@@ -2735,6 +2737,7 @@ int32_t RendererInServer::PreSetLoopTimes(int64_t bufferLoopTimes)
 {
     CHECK_AND_RETURN_RET_LOG(staticBufferProvider_ != nullptr, ERR_OPERATION_FAILED, "bufferProvider_ is nullptr!");
     staticBufferProvider_->PreSetLoopTimes(bufferLoopTimes);
+    needRefreshBufferStatus_ = true;
     return SUCCESS;
 }
 
@@ -2744,12 +2747,9 @@ int32_t RendererInServer::GetStaticBufferInfo(StaticBufferInfo &staticBufferInfo
     return staticBufferProvider_->GetStaticBufferInfo(staticBufferInfo);
 }
 
-int32_t RendererInServer::ProcessAndSetStaticBuffer()
+int32_t RendererInServer::ProcessAndSetStaticBuffer(bool needRefreshBufferStatus)
 {
-    if (!processConfig_.rendererInfo.isStatic) {
-        return SUCCESS;
-    }
-
+    CHECK_AND_RETURN_RET(processConfig_.rendererInfo.isStatic && needRefreshBufferStatus, SUCCESS);
     CHECK_AND_RETURN_RET_LOG(staticBufferProvider_ != nullptr, ERR_OPERATION_FAILED, "BufferProvider_ is nullptr!");
     CHECK_AND_RETURN_RET_LOG(staticBufferProcessor_ != nullptr, ERR_OPERATION_FAILED, "BufferProcessor_ is nullptr!");
     int32_t ret = staticBufferProcessor_->ProcessBuffer(audioRenderRate_);
@@ -2760,7 +2760,6 @@ int32_t RendererInServer::ProcessAndSetStaticBuffer()
     ret = staticBufferProcessor_->GetProcessedBuffer(&bufferBase, bufferSize);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "GetProcessedBuffer fail!");
     staticBufferProvider_->SetProcessedBuffer(&bufferBase, bufferSize);
-
     staticBufferProvider_->RefreshLoopTimes();
     return SUCCESS;
 }

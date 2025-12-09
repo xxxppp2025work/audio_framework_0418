@@ -18,6 +18,7 @@
 
 #include "audio_static_buffer_processor.h"
 #include "audio_errors.h"
+#include "audio_log_utils.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -27,6 +28,19 @@ std::shared_ptr<AudioStaticBufferProcessor> AudioStaticBufferProcessor::CreateIn
 {
     CHECK_AND_RETURN_RET_LOG(sharedBuffer != nullptr, nullptr, "sharedBuffer is nullptr");
     return std::make_shared<AudioStaticBufferProcessor>(streamInfo, sharedBuffer);
+}
+
+int32_t AudioStaticBufferProcessor::ProcessFadeInOut(uint8_t **bufferBase, size_t bufferSize,
+    AudioChannel channel, bool isFadeOut)
+{
+    ChannelVolumes mapVols = isFadeOut ? VolumeTools::GetChannelVolumes(channel, 1.0f, 0.0f) :
+        VolumeTools::GetChannelVolumes(channel, 0.0f, 1.0f);
+    BufferDesc fadeBufferDesc{};
+    fadeBufferDesc.buffer = *bufferBase;
+    fadeBufferDesc.bufLength = bufferSize;
+    fadeBufferDesc.dataLength = bufferSize;
+    int32_t ret = VolumeTools::Process(fadeBufferDesc, processConfig_.streamInfo.format, mapVols);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "VolumeTools::Process failed: %{public}d", ret);
 }
 
 AudioStaticBufferProcessor::AudioStaticBufferProcessor(AudioStreamInfo streamInfo,
@@ -41,6 +55,8 @@ int32_t AudioStaticBufferProcessor::ProcessBuffer(AudioRendererRate renderRate)
 {
     float speed = ConvertAudioRenderRateToSpeed(renderRate);
     if (isEqual(speed, SPEED_NORMAL)) {
+        speedBuffer_ = nullptr;
+        speedBufferSize_ = 0;
         curSpeed_ = speed;
         return SUCCESS;
     }

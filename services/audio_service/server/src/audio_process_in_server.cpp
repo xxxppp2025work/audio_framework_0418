@@ -411,8 +411,9 @@ int32_t AudioProcessInServer::StartInner()
             "Turn on micIndicator failed or check backgroud capture failed for stream:%{public}d!", sessionId_);
     }
 
-    CHECK_AND_RETURN_RET_LOG(ProcessAndSetStaticBuffer() == SUCCESS,
+    CHECK_AND_RETURN_RET_LOG(ProcessAndSetStaticBuffer(needRefreshBufferStatus_) == SUCCESS,
         ERR_OPERATION_FAILED, "ProcessAndSetStaticBuffer fail!");
+    needRefreshBufferStatus_ = false;
 
     if (processConfig_.audioMode == AUDIO_MODE_RECORD) {
         AudioService::GetInstance()->NotifyVoIPStart(
@@ -519,6 +520,10 @@ int32_t AudioProcessInServer::Resume()
         }
     }
 
+    CHECK_AND_RETURN_RET_LOG(ProcessAndSetStaticBuffer(needRefreshBufferStatus_) == SUCCESS,
+        ERR_OPERATION_FAILED, "ProcessAndSetStaticBuffer fail!");
+    needRefreshBufferStatus_ = false;
+
     CoreServiceHandler::GetInstance().UpdateSessionOperation(sessionId_, SESSION_OPERATION_START);
     StreamDfxManager::GetInstance().CheckStreamOccupancy(sessionId_, processConfig_, true);
     for (size_t i = 0; i < listenerList_.size(); i++) {
@@ -554,7 +559,7 @@ int32_t AudioProcessInServer::Stop(int32_t stage)
 
     if (processConfig_.rendererInfo.isStatic) {
         CHECK_AND_RETURN_RET_LOG(staticBufferProvider_ != nullptr, ERR_NULL_POINTER, "BufferProvider_ is nullptr");
-        staticBufferProvider_->ResetLoopStatus();
+        staticBufferProvider_->RefreshLoopTimes();
     }
 
     lastStopTime_ = std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -1353,9 +1358,9 @@ int32_t AudioProcessInServer::PreSetLoopTimes(int64_t bufferLoopTimes)
 {
     CHECK_AND_RETURN_RET_LOG(staticBufferProvider_ != nullptr, ERR_NULL_POINTER, "bufferProvider_ is nullptr!");
     staticBufferProvider_->PreSetLoopTimes(bufferLoopTimes);
+    needRefreshBufferStatus_ = true;
     return SUCCESS;
 }
-
 
 int32_t AudioProcessInServer::GetStaticBufferInfo(StaticBufferInfo &staticBufferInfo)
 {
@@ -1368,15 +1373,13 @@ int32_t AudioProcessInServer::SetStaticRenderRate(uint32_t renderRate)
     CHECK_AND_RETURN_RET_LOG(processBuffer_ != nullptr, ERR_INVALID_HANDLE, "process buffer is null.");
     CHECK_AND_RETURN_RET_LOG(processBuffer_->GetStaticMode(), ERR_INCORRECT_MODE, "not in static Mode");
     audioRenderRate_ = static_cast<AudioRendererRate>(renderRate);
+    needRefreshBufferStatus_ = true;
     return SUCCESS;
 }
 
-int32_t AudioProcessInServer::ProcessAndSetStaticBuffer()
+int32_t AudioProcessInServer::ProcessAndSetStaticBuffer(bool needRefreshBufferStatus)
 {
-    if (!processConfig_.rendererInfo.isStatic) {
-        return SUCCESS;
-    }
-
+    CHECK_AND_RETURN_RET(processConfig_.rendererInfo.isStatic && needRefreshBufferStatus, SUCCESS);
     CHECK_AND_RETURN_RET_LOG(staticBufferProvider_ != nullptr, ERR_OPERATION_FAILED, "BufferProvider_ is nullptr!");
     CHECK_AND_RETURN_RET_LOG(staticBufferProcessor_ != nullptr, ERR_OPERATION_FAILED, "BufferProcessor_ is nullptr!");
     int32_t ret = staticBufferProcessor_->ProcessBuffer(audioRenderRate_);
@@ -1386,7 +1389,6 @@ int32_t AudioProcessInServer::ProcessAndSetStaticBuffer()
     ret = staticBufferProcessor_->GetProcessedBuffer(&bufferBase, bufferSize);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "GetProcessedBuffer fail!");
     staticBufferProvider_->SetProcessedBuffer(&bufferBase, bufferSize);
-
     staticBufferProvider_->RefreshLoopTimes();
     return SUCCESS;
 }

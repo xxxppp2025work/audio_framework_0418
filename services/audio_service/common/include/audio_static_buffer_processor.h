@@ -30,6 +30,8 @@ class AudioStaticBufferProcessor {
 public:
     static std::shared_ptr<AudioStaticBufferProcessor> CreateInstance(AudioStreamInfo streamInfo,
         std::shared_ptr<OHAudioBufferBase> sharedBuffer);
+    static int32_t ProcessFadeInOut()
+
     AudioStaticBufferProcessor(AudioStreamInfo streamInfo, std::shared_ptr<OHAudioBufferBase> sharedBuffer);
 
     int32_t ProcessBuffer(AudioRendererRate renderRate);

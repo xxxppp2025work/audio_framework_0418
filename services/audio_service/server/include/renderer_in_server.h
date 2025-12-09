@@ -228,7 +228,7 @@ private:
     void PauseDirectStream();
 
     int32_t CreateServerBuffer();
-    int32_t ProcessAndSetStaticBuffer();
+    int32_t ProcessAndSetStaticBuffer(bool needRefreshBufferStatus);
     int32_t SelectModeAndWriteData(int8_t *inputData, size_t requestDataLen);
 private:
     std::mutex statusLock_;
@@ -333,6 +333,7 @@ private:
     std::mutex dataConnectionMutex_;
     std::condition_variable dataConnectionCV_;
 
+    bool needRefreshBufferStatus_ = true;
     AudioRendererRate audioRenderRate_ = RENDER_RATE_NORMAL;
     std::shared_ptr<AudioStaticBufferProcessor> staticBufferProcessor_ = nullptr;
     std::shared_ptr<AudioStaticBufferProvider> staticBufferProvider_ = nullptr;
