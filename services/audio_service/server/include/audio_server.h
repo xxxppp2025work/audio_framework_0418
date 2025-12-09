@@ -290,6 +290,8 @@ public:
     int32_t GetCurrentInputPipeChangeInfos(
         std::vector<std::shared_ptr<AudioInputPipeInfo>> &pipeChangeInfos) override;
 
+    int32_t SetAudioBalanceEnabledFlag(bool flag) override;
+
 protected:
     void OnAddSystemAbility(int32_t systemAbilityId, const std::string& deviceId) override;
 
@@ -466,6 +468,11 @@ private:
 
     pthread_t m_paDaemonThread;
     AudioScene audioScene_ = AUDIO_SCENE_DEFAULT;
+
+    bool isAudioBalanceEnabled_ = true;
+    float audioBalanceValue_ = 0.0f;
+    std::mutex audioBalanceStateMutex_;
+    std::mutex audioBalanceValueMutex_;
 
     // Capturer status flags: each capturer is represented by a single bit.
     // 0 indicates the capturer has stopped; 1 indicates the capturer has started.
