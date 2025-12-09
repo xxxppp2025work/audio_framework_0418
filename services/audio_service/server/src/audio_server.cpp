@@ -1412,8 +1412,7 @@ int32_t AudioServer::SetAudioSceneInner(AudioScene audioScene, BluetoothOffloadS
     SetAudioSceneForAllSink(audioScene, scoExcludeFlag);
 
     bool inPhoneScene = (audioScene == AUDIO_SCENE_PHONE_CALL || audioScene == AUDIO_SCENE_PHONE_CHAT);
-    SetAudioBalanceEnabledFlag(inPhoneScene ? false : true);
-
+    SetAudioBalanceEnabledFlag(!inPhoneScene);
     audioScene_ = audioScene;
     return SUCCESS;
 }
@@ -1435,7 +1434,6 @@ int32_t AudioServer::SetIORoutes(std::vector<std::pair<DeviceType, DeviceFlag>> 
         type, deviceTypes.size(), flag);
     int32_t ret = networkId == LOCAL_NETWORK_ID ? SetIORoutes(type, flag, deviceTypes, a2dpOffloadFlag, deviceName) :
         SetIORoutesForRemote(type, flag, deviceTypes, networkId);
-    SetAudioBalanceEnabledFlag(type == DEVICE_TYPE_EARPIECE ? false , true);
     return ret;
 }
 
@@ -1459,6 +1457,7 @@ int32_t AudioServer::SetIORoutes(DeviceType type, DeviceFlag flag, std::vector<D
         ERR_INVALID_PARAM, "SetIORoutes failed for null instance!");
 
     std::lock_guard<std::mutex> lock(audioSceneMutex_);
+    SetAudioBalanceEnabledFlag(!(type == DEVICE_TYPE_EARPIECE));
     if (flag == DeviceFlag::INPUT_DEVICES_FLAG) {
         UpdateDeviceForAllSource(source, type);
     } else if (flag == DeviceFlag::OUTPUT_DEVICES_FLAG) {
@@ -1480,6 +1479,7 @@ int32_t AudioServer::SetIORoutesForRemote(DeviceType type, DeviceFlag flag, std:
     const std::string &networkId)
 {
     std::lock_guard<std::mutex> lock(audioSceneMutex_);
+    SetAudioBalanceEnabledFlag(!(type == DEVICE_TYPE_EARPIECE));
     CHECK_AND_RETURN_RET(flag == DeviceFlag::DISTRIBUTED_OUTPUT_DEVICES_FLAG, ERR_INVALID_PARAM);
     std::shared_ptr<IAudioRenderSink> sink = GetSinkByProp(HDI_ID_TYPE_REMOTE, networkId, true);
     CHECK_AND_RETURN_RET_LOG(sink != nullptr, ERR_INVALID_PARAM, "sink is nullptr");
@@ -1566,14 +1566,13 @@ int32_t AudioServer::SetAudioMonoState(bool audioMono)
     return SUCCESS;
 }
 
-int32_t AudioServer::SetAudioBalanceEnabledFlag(bool flag)
+int32_t AudioServer::SetAudioBalanceEnabledFlag(bool setEnable)
 {
-    bool inPhoneScene = (audioScene == AUDIO_SCENE_PHONE_CALL || audioScene == AUDIO_SCENE_PHONE_CHAT);
-    AUDIO_INFO_LOG("flag: %{public}d inPhoneScene: %{public}d", flag, inPhoneScene);
-    
-    std::lock_guard<std::mutex> lock(audioBalanceStateMutex_);
-    isAudioBalanceEnabled_ = !inPhoneScene ? flag : false;
-    return SetAudioBalanceValue(audioBalanceValue_);
+    bool inPhoneScene = (audioScene_ == AUDIO_SCENE_PHONE_CALL || audioScene_ == AUDIO_SCENE_PHONE_CHAT);
+    AUDIO_INFO_LOG("setEnable: %{public}d inPhoneScene: %{public}d", setEnable, inPhoneScene);
+    // force disable in Cellular or VoIP voice call scene, otherwise depend on the value of 'setEnable'.
+    isAudioBalanceEnabled_ = (!inPhoneScene) && setEnable;
+    return SetAudioBalanceValueInner(isAudioBalanceEnabled_, audioBalanceValue_);
 }
 
 int32_t AudioServer::SetAudioBalanceValue(float audioBalance)
@@ -1584,7 +1583,13 @@ int32_t AudioServer::SetAudioBalanceValue(float audioBalance)
         "refused for %{public}d", callingUid);
     CHECK_AND_RETURN_RET_LOG(audioBalance >= -1.0f && audioBalance <= 1.0f, ERR_INVALID_PARAM,
         "audioBalance value %{public}f is out of range [-1.0, 1.0]", audioBalance);
+    std::lock_guard<std::mutex> lock( );
+    return SetAudioBalanceValueInner(isAudioBalanceEnabled_, audioBalance);
+}
 
+
+int32_t AudioServer::SetAudioBalanceValueInner(bool isAudioBalanceEnable, float audioBalance)
+{
     auto limitFunc = [](uint32_t renderId) -> bool {
         uint32_t type = IdHandler::GetInstance().ParseType(renderId);
         std::string info = IdHandler::GetInstance().ParseInfo(renderId);
@@ -1599,14 +1604,13 @@ int32_t AudioServer::SetAudioBalanceValue(float audioBalance)
         }
         return false;
     };
-    auto processFunc = [this, audioBalance, limitFunc](uint32_t renderId, std::shared_ptr<IAudioRenderSink> sink) -> int32_t {
+    auto processFunc = [isAudioBalanceEnable, audioBalance, limitFunc](uint32_t renderId, std::shared_ptr<IAudioRenderSink> sink) -> int32_t {
         CHECK_AND_RETURN_RET(limitFunc(renderId), SUCCESS);
         CHECK_AND_RETURN_RET(sink != nullptr, SUCCESS);
-        sink->SetAudioBalanceValue(isAudioBalanceEnabled_ ? audioBalance : 0.0f);
+        sink->SetAudioBalanceValue(isAudioBalanceEnable ? audioBalance : 0.0f);
         return SUCCESS;
     };
 
-    std::lock_guard<std::mutex> lock(audioBalanceValueMutex_);
     (void)HdiAdapterManager::GetInstance().ProcessSink(processFunc);
     HdiAdapterManager::GetInstance().UpdateSinkPrestoreInfo<float>(PRESTORE_INFO_AUDIO_BALANCE, audioBalance);
     audioBalanceValue_ = audioBalance;
