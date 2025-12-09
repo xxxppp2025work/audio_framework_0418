@@ -1574,12 +1574,7 @@ int32_t AudioServer::SetAudioMonoState(bool audioMono)
 }
 
 int32_t AudioServer::SetAudioBalanceEnabledFlag(bool flag)
-{
-    AUDIO_INFO_LOG("flag: %{public}d", flag);
-    int32_t callingUid = IPCSkeleton::GetCallingUid();
-    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED,
-        "DisableAudioBalance refused for %{public}d", callingUid);
-    
+{  
     std::lock_guard<std::mutex> lock(audioBalanceStateMutex_);
     isAudioBalanceEnabled_ = flag;
     return SetAudioBalanceValue(audioBalanceValue_);
