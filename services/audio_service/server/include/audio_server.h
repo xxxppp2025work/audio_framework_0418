@@ -290,8 +290,6 @@ public:
     int32_t GetCurrentInputPipeChangeInfos(
         std::vector<std::shared_ptr<AudioInputPipeInfo>> &pipeChangeInfos) override;
 
-    int32_t SetAudioBalanceEnabledFlag(bool flag) override;
-
 protected:
     void OnAddSystemAbility(int32_t systemAbilityId, const std::string& deviceId) override;
 
@@ -454,6 +452,7 @@ private:
     int32_t ImproveAudioWorkgroupPrio(const std::unordered_map<int32_t, bool> &threads) override;
     int32_t RestoreAudioWorkgroupPrio(const std::unordered_map<int32_t, int32_t> &threads) override;
     int32_t GetPrivacyTypeAudioServer(uint32_t sessionId, int32_t &privacyType, int32_t &ret) override;
+    int32_t SetAudioBalanceEnabledFlag(bool flag);
 
 private:
     static constexpr int32_t MEDIA_SERVICE_UID = 1013;
