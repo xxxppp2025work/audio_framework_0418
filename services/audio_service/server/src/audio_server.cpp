@@ -1570,6 +1570,7 @@ int32_t AudioServer::SetAudioBalanceEnabledFlag(bool flag)
 {
     bool inPhoneScene = (audioScene == AUDIO_SCENE_PHONE_CALL || audioScene == AUDIO_SCENE_PHONE_CHAT);
     AUDIO_INFO_LOG("flag: %{public}d inPhoneScene: %{public}d", flag, inPhoneScene);
+    
     std::lock_guard<std::mutex> lock(audioBalanceStateMutex_);
     isAudioBalanceEnabled_ = !inPhoneScene ? flag : false;
     return SetAudioBalanceValue(audioBalanceValue_);
