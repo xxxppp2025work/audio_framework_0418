@@ -1411,11 +1411,8 @@ int32_t AudioServer::SetAudioSceneInner(AudioScene audioScene, BluetoothOffloadS
     SetAudioSceneForAllSource(audioScene);
     SetAudioSceneForAllSink(audioScene, scoExcludeFlag);
 
-    if (audioScene == AUDIO_SCENE_PHONE_CALL || audioScene == AUDIO_SCENE_PHONE_CHAT) { 
-        SetAudioBalanceEnabledFlag(false);
-    } else {
-        SetAudioBalanceEnabledFlag(true);
-    }
+    bool inPhoneScene = (audioScene == AUDIO_SCENE_PHONE_CALL || audioScene == AUDIO_SCENE_PHONE_CHAT);
+    SetAudioBalanceEnabledFlag(inPhoneScene ? false : true);
 
     audioScene_ = audioScene;
     return SUCCESS;
@@ -1438,11 +1435,7 @@ int32_t AudioServer::SetIORoutes(std::vector<std::pair<DeviceType, DeviceFlag>> 
         type, deviceTypes.size(), flag);
     int32_t ret = networkId == LOCAL_NETWORK_ID ? SetIORoutes(type, flag, deviceTypes, a2dpOffloadFlag, deviceName) :
         SetIORoutesForRemote(type, flag, deviceTypes, networkId);
-    if (type == DEVICE_TYPE_EARPIECE) {
-        SetAudioBalanceEnabledFlag(false);
-    } else {
-        SetAudioBalanceEnabledFlag(true);
-    }
+    SetAudioBalanceEnabledFlag(type == DEVICE_TYPE_EARPIECE ? false , true);
     return ret;
 }
 
@@ -1574,9 +1567,11 @@ int32_t AudioServer::SetAudioMonoState(bool audioMono)
 }
 
 int32_t AudioServer::SetAudioBalanceEnabledFlag(bool flag)
-{  
+{
+    bool inPhoneScene = (audioScene == AUDIO_SCENE_PHONE_CALL || audioScene == AUDIO_SCENE_PHONE_CHAT);
+    AUDIO_INFO_LOG("flag: %{public}d inPhoneScene: %{public}d", flag, inPhoneScene);
     std::lock_guard<std::mutex> lock(audioBalanceStateMutex_);
-    isAudioBalanceEnabled_ = flag;
+    isAudioBalanceEnabled_ = !inPhoneScene ? flag : false;
     return SetAudioBalanceValue(audioBalanceValue_);
 }
 
