@@ -180,10 +180,6 @@ int32_t AudioA2dpManager::SetActiveA2dpDevice(const std::string& macAddress)
         }
     } else {
         AUDIO_INFO_LOG("Deactive A2DP device");
-        activeA2dpDevice_ = device;
-    }
-    if (macAddress == activeA2dpDevice_.GetDeviceAddr()) {
-        return SUCCESS;
     }
     int32_t ret = a2dpInstance_->SetActiveSinkDevice(device);
     if (ret != 0) {
@@ -509,11 +505,6 @@ int32_t AudioHfpManager::SetActiveHfpDevice(const std::string &macAddress)
             HILOG_COMM_ERROR("DisconnectSco failed, result: %{public}d", ret);
             return ERROR;
         }
-    } else {
-        if (macAddress == "") {
-            activeHfpDevice_ = device;
-        }
-        return SUCCESS;
     }
     int32_t res = BluetoothHfpInterface::GetInstance().SetActiveDevice(device);
     if (res != SUCCESS) {
