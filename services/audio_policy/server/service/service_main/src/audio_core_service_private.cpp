@@ -1003,6 +1003,7 @@ void AudioCoreService::ProcessOutputPipeUpdate(std::shared_ptr<AudioPipeInfo> pi
         CHECK_AND_CONTINUE_LOG(desc != nullptr, "desc is nullptr");
         HILOG_COMM_INFO("[StreamExecInfo] Stream: %{public}u, action: %{public}d, belong to %{public}s",
             desc->sessionId_, desc->streamAction_, pipeInfo->name_.c_str());
+        UpdateAppInfoWhenMoveDevice(desc, pipeInfo);
         switch (desc->streamAction_) {
             case AUDIO_STREAM_ACTION_NEW:
                 CheckAndUpdateOffloadEnableForStream(OFFLOAD_NEW, desc);
@@ -1077,7 +1078,7 @@ void AudioCoreService::ProcessInputPipeNew(std::shared_ptr<AudioPipeInfo> pipeIn
                 if (desc->streamStatus_ != STREAM_STATUS_STARTED) {
                     MoveStreamSource(desc, sourceOutputs);
                 } else {
-                    MoveToNewInputDevice(desc, sourceOutputs, pipeInfo);
+                    MoveToNewInputDevice(desc, sourceOutputs);
                 }
                 break;
             case AUDIO_STREAM_ACTION_RECREATE:
@@ -1106,6 +1107,7 @@ void AudioCoreService::ProcessInputPipeUpdate(std::shared_ptr<AudioPipeInfo> pip
     for (auto desc : pipeInfo->streamDescriptors_) {
         HILOG_COMM_INFO("[StreamExecInfo] Stream: %{public}u, action: %{public}d, belong to %{public}s",
             desc->sessionId_, desc->streamAction_, pipeInfo->name_.c_str());
+        UpdateAppInfoWhenMoveDevice(desc, pipeInfo);
         switch (desc->streamAction_) {
             case AUDIO_STREAM_ACTION_NEW:
                 flag = desc->routeFlag_;
@@ -1115,7 +1117,7 @@ void AudioCoreService::ProcessInputPipeUpdate(std::shared_ptr<AudioPipeInfo> pip
                 if (desc->streamStatus_ != STREAM_STATUS_STARTED) {
                     MoveStreamSource(desc, sourceOutputs);
                 } else {
-                    MoveToNewInputDevice(desc, sourceOutputs, pipeInfo);
+                    MoveToNewInputDevice(desc, sourceOutputs);
                 }
                 break;
             case AUDIO_STREAM_ACTION_RECREATE:
@@ -1476,7 +1478,7 @@ void AudioCoreService::MoveStreamSource(std::shared_ptr<AudioStreamDescriptor> s
 }
 
 void AudioCoreService::MoveToNewInputDevice(std::shared_ptr<AudioStreamDescriptor> streamDesc,
-    const std::vector<SourceOutput> &sourceOutputs, const std::shared_ptr<AudioPipeInfo> &pipeInfo)
+    const std::vector<SourceOutput>& sourceOutputs)
 {
     Trace trace("AudioCoreService::MoveToNewInputDevice");
     std::vector<SourceOutput> targetSourceOutputs = FilterSourceOutputs(streamDesc->sessionId_, sourceOutputs);
@@ -3541,6 +3543,15 @@ void AudioCoreService::HandleNearlinkErrResultAsync(int32_t result, shared_ptr<A
     } else {
         devDesc->exceptionFlag_ = true;
         GetEventEntry()->OnDeviceInfoUpdated(*devDesc, EXCEPTION_FLAG_UPDATE);
+    }
+}
+
+void AudioCoreService::HandleRingToDefaultSceneChange(AudioScene lastAudioScene, AudioScene audioScene)
+{
+    if ((lastAudioScene == AUDIO_SCENE_VOICE_RINGING || lastAudioScene == AUDIO_SCENE_RINGING) &&
+        audioScene == AUDIO_SCENE_DEFAULT) {
+        AUDIO_INFO_LOG("disable primary speaker dual tone when audio scene change from ring to default");
+        isRingDualToneOnPrimarySpeaker_ = false;
     }
 }
 
