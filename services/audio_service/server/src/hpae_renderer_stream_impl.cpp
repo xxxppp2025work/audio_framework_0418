@@ -643,6 +643,9 @@ int32_t HpaeRendererStreamImpl::OnStreamData(AudioCallBackStreamInfo &callBackSt
         auto writeCallback = writeCallback_.lock();
         CHECK_AND_RETURN_RET(writeCallback != nullptr, ERROR);
         if (callBackStreamInfo.needData) {
+            bool sendDataEnabled = sendDataEnabled_.load();
+            CHECK_AND_RETURN_RET_LOG(sendDataEnabled, ERR_OPERATION_FAILED,
+                "Send data disabled, sessionId %{public}u", streamIndex_);
             writeCallback->GetAvailableSize(requestDataLen);
             requestDataLen = std::min(requestDataLen, callBackStreamInfo.requestDataLen);
             size_t mutePaddingSize = 0;
@@ -929,6 +932,9 @@ int32_t HpaeRendererStreamImpl::WriteDataFromRingBuffer(bool forceData, int8_t *
 {
     CHECK_AND_RETURN_RET_LOG(inputData != nullptr, ERROR, "inputData is nullptr");
     CHECK_AND_RETURN_RET_LOG(ringBuffer_ != nullptr, ERROR, "RingBuffer is nullptr");
+    bool sendDataEnabled = sendDataEnabled_.load();
+    CHECK_AND_RETURN_RET_LOG(sendDataEnabled, ERR_OPERATION_FAILED,
+        "Send data disabled, sessionId %{public}u", streamIndex_);
     OptResult result = ringBuffer_->GetReadableSize();
     CHECK_AND_RETURN_RET_LOG(result.ret == OPERATION_SUCCESS, ERROR,
         "RingBuffer get readable size failed, size is:%{public}zu", result.size);
@@ -959,6 +965,11 @@ void HpaeRendererStreamImpl::OnStatusUpdate(IOperation operation, uint32_t strea
     if (statusCallback) {
         statusCallback->OnStatusUpdate(operation);
     }
+}
+
+void HpaeRendererStreamImpl::SetSendDataEnabled(bool enabled)
+{
+    sendDataEnabled_.store(enabled);
 }
 
 bool HpaeRendererStreamImpl::OnQueryUnderrun()
