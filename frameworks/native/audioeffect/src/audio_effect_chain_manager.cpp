@@ -401,7 +401,7 @@ void AudioEffectChainManager::ConfigureAudioEffectChain(std::shared_ptr<AudioEff
     audioEffectChain->SetSpatializationEnabled(enabled);
     audioEffectChain->SetLidState(lidState_);
     audioEffectChain->SetFoldState(foldState_);
-    audioEffectChain->SetSystemLoadState(systemLoadState_)
+    audioEffectChain->SetSystemLoadState(systemLoadState_);
     audioEffectChain->SetAbsVolumeStateToEffectChain(absVolumeState_);
     audioEffectChain->SetEarphoneProduct(earphoneProduct_);
 }
@@ -1033,7 +1033,7 @@ void AudioEffectChainManager::UpdateParamExtra(
     } else if (mainkey == "device_status" && subkey == "lid_state") {
         updateParam(lidState_, HDI_LID_STATE);
     } else if (mainkey == "audio_effect" && subkey == "systemLoad_state") {
-        updateParam(overloadByPassState_, HDI_SYSTEMLOAD_STATE);
+        updateParam(systemLoadState_, HDI_SYSTEMLOAD_STATE);
     } else {
         AUDIO_INFO_LOG("UpdateParamExtra failed, mainkey is %{public}s, subkey is %{public}s, "
             "value is %{public}s", mainkey.c_str(), subkey.c_str(), value.c_str());

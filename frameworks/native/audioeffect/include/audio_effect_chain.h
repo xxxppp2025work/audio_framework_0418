@@ -48,6 +48,7 @@ public:
     void SetExtraSceneType(const std::string &extraSceneType);
     void SetFoldState(const std::string &foldState);
     void SetLidState(const std::string &lidState);
+    void SetSystemLoadState(const std::string &systemLoadState);
     void SetEffectCurrSceneType(AudioEffectScene currSceneType);
     void SetSpatializationSceneType(AudioSpatializationSceneType spatializationSceneType);
     void SetSpatializationEnabled(bool enabled);
