@@ -2844,6 +2844,7 @@ void AudioRendererPrivate::MockPcmData(uint8_t *buffer, size_t bufferSize) const
     if (!latencyMeasEnabled_) {
         return;
     }
+    CHECK_AND_RETURN_LOG(latencyMeasurement_ != nullptr, "latencyMeasurement_ is nullptr." );
     if (latencyMeasurement_->MockPcmData(buffer, bufferSize)) {
         std::string timestamp = GetTime();
         audioStream_->UpdateLatencyTimestamp(timestamp, true);
