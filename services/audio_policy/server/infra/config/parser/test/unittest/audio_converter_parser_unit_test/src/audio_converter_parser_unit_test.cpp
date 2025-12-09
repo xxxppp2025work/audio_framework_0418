@@ -224,7 +224,7 @@ HWTEST_F(AudioConverterParserUnitTest, AudioConverterParserUnitTest_009, TestSiz
     EXPECT_CALL(*(mockAudioXmlNode_), CompareName(StrEq("layout_conf"))).WillOnce(Return(true));
     std::string outChannelLayout = "CH_LAYOUT_5POINT1POINT2";
     EXPECT_CALL(*(mockAudioXmlNode_), GetProp(StrEq("out_channel_layout"), _))
-        .WillOnce(DoAll(SetArgReferee<1>(input), Return(0)));
+        .WillOnce(DoAll(SetArgReferee<1>(outChannelLayout), Return(0)));
     EXPECT_CALL(*(mockAudioXmlNode_), MoveToNext()).Times(1);
 
     std::unique_ptr<ConverterConfig> cfg = std::make_unique<ConverterConfig>();
