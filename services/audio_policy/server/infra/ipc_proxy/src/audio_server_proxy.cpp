@@ -714,5 +714,14 @@ int32_t AudioServerProxy::SetNonInterruptMuteProxy(uint32_t sessionId, bool mute
     IPCSkeleton::SetCallingIdentity(identity);
     return ret;
 }
+
+void AudioServerProxy::SetAudioBalanceEnabledFlagProxy(bool flag)
+{
+    const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
+    CHECK_AND_RETURN_LOG(gsp != nullptr, "Service proxy unavailable");
+    std::string identity = IPCSkeleton::ResetCallingIdentity();
+    gsp->SetAudioBalanceEnabledFlag(flag);
+    IPCSkeleton::SetCallingIdentity(identity);
+}
 }
 }
