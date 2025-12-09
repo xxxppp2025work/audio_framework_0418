@@ -1413,7 +1413,7 @@ int32_t AudioServer::SetAudioSceneInner(AudioScene audioScene, BluetoothOffloadS
 
     if (audioScene == AUDIO_SCENE_PHONE_CALL || audioScene == AUDIO_SCENE_PHONE_CHAT) { 
         SetAudioBalanceEnabledFlag(false);
-    } else if (wasInPhoneScene && !isInPhoneScene) {
+    } else {
         SetAudioBalanceEnabledFlag(true);
     }
 
