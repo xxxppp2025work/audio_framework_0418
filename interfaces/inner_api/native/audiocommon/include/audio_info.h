@@ -436,7 +436,7 @@ struct VolumeEvent : public Parcelable {
     int32_t volume;
     int32_t volumeDegree = -1;
     bool updateUi;
-    int32_t previousVolume = -1;
+    int32_t previousVolume = 0;
     int32_t volumeGroupId = 0;
     std::string networkId = LOCAL_NETWORK_ID;
     DeviceType deviceType = DEVICE_TYPE_NONE;
