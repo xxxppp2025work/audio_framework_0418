@@ -756,6 +756,7 @@ int32_t CapturerInServer::Release(bool isSwitchStream)
         AUDIO_INFO_LOG("ReloadCaptureSession success!");
     }
     status_ = I_STATUS_RELEASED;
+    RemoveSourceAppInfoForRemote();
 
     CapturerClockManager::GetInstance().DeleteCapturerClock(streamIndex_);
 #ifdef HAS_FEATURE_INNERCAPTURER
