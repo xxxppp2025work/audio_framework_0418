@@ -756,6 +756,7 @@ int32_t CapturerInServer::Release(bool isSwitchStream)
         AUDIO_INFO_LOG("ReloadCaptureSession success!");
     }
     status_ = I_STATUS_RELEASED;
+    RemoveSourceAppInfoForRemote();
 
     CapturerClockManager::GetInstance().DeleteCapturerClock(streamIndex_);
 #ifdef HAS_FEATURE_INNERCAPTURER
@@ -965,7 +966,7 @@ void CapturerInServer::AddSourceAppInfoForRemote()
     std::shared_ptr<IAudioCaptureSource> audioCapturerSource =
         HdiAdapterManager::GetInstance().GetCaptureSource(sourceId, false);
     CHECK_AND_RETURN_LOG(audioCapturerSource != nullptr, "get source failed");
-    audioCapturerSource->AddAppInfo(processConfig_.capturerInfo.sourceType, processConfig_.appInfo.realAppUid);
+    audioCapturerSource->AddAppInfo(processConfig_.capturerInfo.sourceType, processConfig_.appInfo.actualAppUid);
 }
 
 void CapturerInServer::RemoveSourceAppInfoForRemote()
@@ -975,7 +976,7 @@ void CapturerInServer::RemoveSourceAppInfoForRemote()
     std::shared_ptr<IAudioCaptureSource> audioCapturerSource =
         HdiAdapterManager::GetInstance().GetCaptureSource(sourceId, false);
     CHECK_AND_RETURN_LOG(audioCapturerSource != nullptr, "get source failed");
-    audioCapturerSource->RemoveAppInfo(processConfig_.capturerInfo.sourceType, processConfig_.appInfo.realAppUid);
+    audioCapturerSource->RemoveAppInfo(processConfig_.capturerInfo.sourceType, processConfig_.appInfo.actualAppUid);
 }
 // LCOV_EXCL_STOP
 } // namespace AudioStandard
