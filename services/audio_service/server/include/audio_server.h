@@ -453,6 +453,7 @@ private:
     int32_t RestoreAudioWorkgroupPrio(const std::unordered_map<int32_t, int32_t> &threads) override;
     int32_t GetPrivacyTypeAudioServer(uint32_t sessionId, int32_t &privacyType, int32_t &ret) override;
     int32_t SetAudioBalanceEnabledFlag(bool flag);
+    int32_t SetAudioBalanceValueInner(bool isAudioBalanceEnable, float audioBalance);
 
 private:
     static constexpr int32_t MEDIA_SERVICE_UID = 1013;
@@ -470,8 +471,6 @@ private:
 
     bool isAudioBalanceEnabled_ = true;
     float audioBalanceValue_ = 0.0f;
-    std::mutex audioBalanceStateMutex_;
-    std::mutex audioBalanceValueMutex_;
 
     // Capturer status flags: each capturer is represented by a single bit.
     // 0 indicates the capturer has stopped; 1 indicates the capturer has started.
