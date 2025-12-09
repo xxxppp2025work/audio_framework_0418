@@ -1435,7 +1435,7 @@ int32_t AudioServer::SetIORoutes(std::vector<std::pair<DeviceType, DeviceFlag>> 
         type, deviceTypes.size(), flag);
     int32_t ret = networkId == LOCAL_NETWORK_ID ? SetIORoutes(type, flag, deviceTypes, a2dpOffloadFlag, deviceName) :
         SetIORoutesForRemote(type, flag, deviceTypes, networkId);
-    SetAudioBalanceEnabledFlag(type == DEVICE_TYPE_EARPIECE ? false , true);
+    SetAudioBalanceEnabledFlag(type == DEVICE_TYPE_EARPIECE ? false : true);
     return ret;
 }
 
