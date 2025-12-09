@@ -26,11 +26,14 @@
     *A2dpOffloadSessionRequest*;
     *OffloadStartPlaying*;
     *GetActiveA2dpDevice*;
+    *GetActiveA2dpDeviceInner*;
     *activeA2dpDevice_*;
     *IsRecognitionStatus*;
     *SendUserSelectionEvent*;
     *SetActiveHfpDevice*;
     *ClearActiveHfpDevice*;
+    *GetActiveHfpDevice*;
+    *GetActiveHfpDeviceInner*;
     *RegisterA2dpPlayingStateChangedListener*;
     *Connect*;
     *DisconnectBluetoothHfpSink*;
