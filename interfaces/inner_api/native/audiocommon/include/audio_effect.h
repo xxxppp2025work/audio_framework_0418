@@ -54,6 +54,7 @@ enum HdiSetParamCommandCode {
     HDI_LID_STATE = 13,
     HDI_QUERY_CHANNELLAYOUT = 14,
     HDI_ABS_VOLUME_STATE = 15,
+    HDI_SYSTEMLOAD_STATE = 16,
 };
 
 enum AudioSpatialDeviceType {
@@ -739,6 +740,7 @@ enum AudioEffectChainSetParamIndex {
     LOUDNESS_GAIN_INDEX = 12,
     ABS_VOLUME_STATE = 13,
     EARPHONE_PRODUCT = 14,
+    SYSTEMLOAD_STATE_INDEX = 15,
     MAX_PARAM_INDEX,
 };
 
