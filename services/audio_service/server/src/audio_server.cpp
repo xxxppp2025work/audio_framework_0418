@@ -1566,13 +1566,13 @@ int32_t AudioServer::SetAudioMonoState(bool audioMono)
     return SUCCESS;
 }
 
-int32_t AudioServer::SetAudioBalanceEnabledFlag(bool flag)
+int32_t AudioServer::SetAudioBalanceEnabledFlag(bool setEnable)
 {
     bool inPhoneScene = (audioScene == AUDIO_SCENE_PHONE_CALL || audioScene == AUDIO_SCENE_PHONE_CHAT);
-    AUDIO_INFO_LOG("flag: %{public}d inPhoneScene: %{public}d", flag, inPhoneScene);
+    AUDIO_INFO_LOG("setEnable: %{public}d inPhoneScene: %{public}d", setEnable, inPhoneScene);
     
     std::lock_guard<std::mutex> lock(audioBalanceStateMutex_);
-    isAudioBalanceEnabled_ = !inPhoneScene ? flag : false;
+    isAudioBalanceEnabled_ = !inPhoneScene ? setEnable : false;
     return SetAudioBalanceValue(audioBalanceValue_);
 }
 
