@@ -1195,7 +1195,6 @@ int32_t RendererInServer::Pause()
     GetEAC3ControlParam();
     int32_t ret = (managerType_ == DIRECT_PLAYBACK || managerType_ == VOIP_PLAYBACK || managerType_ == EAC3_PLAYBACK) ?
         IStreamManager::GetPlaybackManager(managerType_).PauseRender(streamIndex_) : stream_->Pause();
-
     if (IsMovieOffloadStream()) {
         SetSoftLinkFunc([](auto &softLink) { softLink->Stop(); });
     } else {
@@ -1224,7 +1223,6 @@ int32_t RendererInServer::Pause()
     StreamDfxManager::GetInstance().CheckStreamOccupancy(streamIndex_, processConfig_, false);
     audioStreamChecker_->MonitorOnAllCallback(AUDIO_STREAM_PAUSE, isStandbyTmp);
     PauseInner();
-
     return SUCCESS;
 }
 
@@ -1461,6 +1459,7 @@ int32_t RendererInServer::Release(bool isSwitchStream)
         HandleOperationStopped(RENDERER_STAGE_STOP_BY_RELEASE);
     }
     status_ = I_STATUS_RELEASED;
+    RemoveSinkAppInfoForRemote();
     DisableAllInnerCap();
 
     DisableDualTone();
