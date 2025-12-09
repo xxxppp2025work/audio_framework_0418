@@ -218,7 +218,6 @@ private:
     void PauseDirectStream();
 private:
     std::mutex statusLock_;
-    std::mutex standbyMutex_;
     std::condition_variable statusCv_;
     std::shared_ptr<IRendererStream> stream_ = nullptr;
     uint32_t streamIndex_ = -1;
