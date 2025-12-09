@@ -2250,6 +2250,7 @@ int32_t AudioRendererPrivate::GetAudioStreamIdInner(uint32_t &sessionID) const
 // or AudioRendererPrivate::streamMutex_ held.
 float AudioRendererPrivate::GetVolumeInner() const
 {
+    CHECK_AND_RETURN_LOG(audioStream_ != nullptr,false,"audioStream_ is nullptr.");
     return audioStream_->GetVolume();
 }
 
@@ -2843,8 +2844,10 @@ void AudioRendererPrivate::MockPcmData(uint8_t *buffer, size_t bufferSize) const
     if (!latencyMeasEnabled_) {
         return;
     }
+    CHECK_AND_RETURN_LOG(latencyMeasurement_ != nullptr, "latencyMeasurement_ is nullptr." );
     if (latencyMeasurement_->MockPcmData(buffer, bufferSize)) {
         std::string timestamp = GetTime();
+        CHECK_AND_RETURN_LOG(audioStream_ != nullptr, "audioStream_ is nullptr.");
         audioStream_->UpdateLatencyTimestamp(timestamp, true);
     }
 }
