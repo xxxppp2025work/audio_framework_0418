@@ -2250,7 +2250,7 @@ int32_t AudioRendererPrivate::GetAudioStreamIdInner(uint32_t &sessionID) const
 // or AudioRendererPrivate::streamMutex_ held.
 float AudioRendererPrivate::GetVolumeInner() const
 {
-    CHECK_AND_RETURN_RET_LOG(audioStream_ != nullptr,false,"audioStream_ is nullptr.");
+    CHECK_AND_RETURN_RET_LOG(audioStream_ != nullptr, false, "audioStream_ is nullptr.");
     return audioStream_->GetVolume();
 }
 
