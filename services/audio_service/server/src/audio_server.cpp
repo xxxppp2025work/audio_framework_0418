@@ -1570,6 +1570,7 @@ int32_t AudioServer::SetAudioBalanceEnabledFlag(bool setEnable)
 {
     bool inPhoneScene = (audioScene_ == AUDIO_SCENE_PHONE_CALL || audioScene_ == AUDIO_SCENE_PHONE_CHAT);
     AUDIO_INFO_LOG("setEnable: %{public}d inPhoneScene: %{public}d", setEnable, inPhoneScene);
+    // force disable in Cellular or VoIP voice call scene, otherwise depend on the value of 'setEnable'.
     isAudioBalanceEnabled_ = (!inPhoneScene) && setEnable;
     return SetAudioBalanceValueInner(isAudioBalanceEnabled_, audioBalanceValue_);
 }
@@ -1582,7 +1583,7 @@ int32_t AudioServer::SetAudioBalanceValue(float audioBalance)
         "refused for %{public}d", callingUid);
     CHECK_AND_RETURN_RET_LOG(audioBalance >= -1.0f && audioBalance <= 1.0f, ERR_INVALID_PARAM,
         "audioBalance value %{public}f is out of range [-1.0, 1.0]", audioBalance);
-    std::lock_guard<std::mutex> lock(audioSceneMutex_);
+    std::lock_guard<std::mutex> lock( );
     return SetAudioBalanceValueInner(isAudioBalanceEnabled_, audioBalance);
 }
 
