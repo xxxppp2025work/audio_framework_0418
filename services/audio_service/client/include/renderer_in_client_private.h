@@ -286,6 +286,8 @@ private:
 
     int32_t SetSpeedInner(float speed);
 
+    int32_t CallStartWhenInStandby(); 
+
     void WaitForBufferNeedWrite();
 
     void UpdatePauseReadIndex();
