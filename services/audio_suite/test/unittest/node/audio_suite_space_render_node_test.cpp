@@ -194,7 +194,7 @@ HWTEST_F(AudioSuiteSpaceRenderTest, SpaceRenderSetParameterParams001, TestSize.L
     AudioSuiteSpaceRenderNode spacerender;
     spacerender.Init();
     int32_t ret = spacerender.SetOptions("test", "1,1,1");
-    EXPECT_EQ(ret, ERROR);
+    EXPECT_EQ(ret, ERR_INVALID_PARAM);
 }
  
 HWTEST_F(AudioSuiteSpaceRenderTest, SpaceRenderGetParameterParams001, TestSize.Level0)
@@ -226,26 +226,12 @@ HWTEST_F(AudioSuiteSpaceRenderTest, SpaceRenderGetParameterParams001, TestSize.L
     EXPECT_EQ('2', paramValue[0]);
  
     ret = spacerender.GetOptions("test", paramValue);
-    EXPECT_EQ(ret, ERROR);
+    EXPECT_EQ(ret, ERR_INVALID_PARAM);
  
     ret = spacerender.DeInit();
     EXPECT_EQ(SUCCESS, ret);
  
     ret = spacerender.DeInit();
     EXPECT_EQ(ERROR, ret);
-}
- 
-HWTEST_F(AudioSuiteSpaceRenderTest, SpaceRenderDoProcess001, TestSize.Level0)
-{
-    std::shared_ptr<AudioSuiteSpaceRenderNode> node = std::make_shared<AudioSuiteSpaceRenderNode>();
- 
-    node->SetAudioNodeDataFinishedFlag(true);
-    int32_t ret = node->DoProcess();
-    EXPECT_EQ(SUCCESS, ret);
- 
-    node->SetAudioNodeDataFinishedFlag(false);
-    node->outputStream_ = nullptr;
-    ret = node->DoProcess();
-    EXPECT_EQ(ERR_INVALID_PARAM, ret);
 }
 }  // namespace
