@@ -112,7 +112,7 @@ int32_t AudioSuiteSpaceRenderNode::SetOptions(std::string name, std::string valu
     paraValue_ = value;
 
     int32_t ret = algoInterface_->SetParameter(name, value);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "SetParameter failed ret: %{public}d", ret);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "SetParameter failed ret: %{public}d", ret);
     AUDIO_INFO_LOG("SetOptions SUCCESS");
     return SUCCESS;
 }
@@ -123,7 +123,7 @@ int32_t AudioSuiteSpaceRenderNode::GetOptions(std::string name, std::string &val
     CHECK_AND_RETURN_RET_LOG(algoInterface_ != nullptr, ERROR, "algoInterface_ is nullptr");
     
     int32_t ret = algoInterface_->GetParameter(name, value);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "GetParameter failed");
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "GetParameter failed");
     AUDIO_INFO_LOG("GetOptions SUCCESS");
     return SUCCESS;
 }
