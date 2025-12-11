@@ -191,7 +191,6 @@ const AudioProcessConfig RendererInClientInner::ConstructConfig()
 
     config.appInfo.appPid = clientPid_;
     config.appInfo.appUid = clientUid_;
-    config.appInfo.actualAppUid = appUid_;
     config.appInfo.appTokenId = appTokenId_;
     config.appInfo.appFullTokenId = fullTokenId_;
 
@@ -707,12 +706,7 @@ int32_t RendererInClientInner::WriteInner(uint8_t *buffer, size_t bufferSize)
         return ERR_INVALID_PARAM;
     }
 
-    if (clientBuffer_->GetStreamStatus()->load() == STREAM_STAND_BY) {
-        Trace trace2(traceTag_+ " call start to exit stand-by");
-        CHECK_AND_RETURN_RET_LOG(ipcStream_ != nullptr, ERROR, "ipcStream is not inited!");
-        int32_t ret = ipcStream_->Start();
-        AUDIO_INFO_LOG("%{public}u call start to exit stand-by ret %{public}u", sessionId_, ret);
-    }
+    CallStartWhenInStandby();
 
     FirstFrameProcess();
 
@@ -1140,5 +1134,16 @@ void RendererInClientInner::CheckFrozenStateInStaticMode()
     }
 }
 
+int32_t RendererInClientInner::CallStartWhenInStandby()
+{
+    CHECK_AND_RETURN_RET(clientBuffer_->GetStreamStatus()->load() != STREAM_STAND_BY, ERROR);
+    Trace trace2(traceTag_+ " call start to exit stand-by");
+    CHECK_AND_RETURN_RET_LOG(ipcStream_ != nullptr, ERROR, "ipcStream is not inited!");
+    std::unique_lock<std::mutex> stateLock(statusMutex_);
+    CHECK_AND_RETURN_RET_LOG(state_ == RUNNING, ERROR, "Client is not RUNNING!");
+    int32_t ret = ipcStream_->Start();
+    AUDIO_INFO_LOG("%{public}u call start to exit stand-by ret %{public}u", sessionId_, ret);
+    return ret;
+}
 } // namespace AudioStandard
 } // namespace OHOS
