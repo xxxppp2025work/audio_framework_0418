@@ -537,7 +537,7 @@ HWTEST(AudioServerUnitTest, AddSinkAppInfoWhenMoveDevice_001, TestSize.Level1)
         static_cast<int32_t>(STREAM_USAGE_MUSIC), 20000001);
     EXPECT_NE(ret, SUCCESS);
 
-    uint32_t captureId = 512;
+    uint32_t captureId = 4608;
     std::shared_ptr<IAudioCaptureSource> capturerSource =
         HdiAdapterManager::GetInstance().GetCaptureSource(captureId, true);
     EXPECT_NE(capturerSource, nullptr);
