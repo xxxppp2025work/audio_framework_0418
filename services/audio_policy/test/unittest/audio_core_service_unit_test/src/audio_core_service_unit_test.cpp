@@ -2128,6 +2128,42 @@ HWTEST_F(AudioCoreServiceUnitTest, CheckStaticModeAndSelectFlag_002, TestSize.Le
 
 /**
  * @tc.name  : Test AudioCoreService.
+ * @tc.number: AddAppInfoByStreamDesc_001
+ * @tc.desc  : Test AudioCoreService::AddAppInfoByStreamDesc()
+ */
+HWTEST_F(AudioCoreServiceUnitTest, AddAppInfoByStreamDesc_001, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+
+    std::shared_ptr<AudioStreamDescriptor> streamDesc1 = std::make_shared<AudioStreamDescriptor>();
+    streamDesc1->sessionId_ = 100001;
+    streamDesc1->audioMode_ = AUDIO_MODE_PLAYBACK;
+    streamDesc1->appInfo_.appUid = 2000001;
+
+    std::shared_ptr<AudioStreamDescriptor> streamDesc2 = std::make_shared<AudioStreamDescriptor>();
+    streamDesc2->sessionId_ = 100001;
+    streamDesc2->audioMode_ = AUDIO_MODE_RECORD;
+    streamDesc2->appInfo_.appUid = 2000002;
+
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->id_ = 1024;
+    pipeInfo->adapterName_ = "remote";
+    pipeInfo->streamDescriptors_.push_back(streamDesc1);
+    pipeInfo->streamDescriptors_.push_back(streamDesc2);
+    AudioPipeManager::GetPipeManager()->AddAudioPipeInfo(pipeInfo);
+
+    audioCoreService->AddAppInfoByStreamDesc(streamDesc1);
+    audioCoreService->RemoveAppInfoByStreamDesc(streamDesc1);
+    audioCoreService->AddAppInfoByStreamDesc(streamDesc2);
+    audioCoreService->RemoveAppInfoByStreamDesc(streamDesc2);
+    EXPECT_EQ(pipeInfo->adapterName_, "remote");
+
+    AudioPipeManager::GetPipeManager()->RemoveAudioPipeInfo(pipeInfo);
+}
+
+/**
+ * @tc.name  : Test AudioCoreService.
  * @tc.number: UpdateAppInfoWhenMoveDevice_001
  * @tc.desc  : Test AudioCoreService::UpdateAppInfoWhenMoveDevice()
  */
