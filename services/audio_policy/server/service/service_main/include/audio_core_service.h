@@ -97,7 +97,6 @@ public:
         int32_t SetDefaultOutputDevice(const DeviceType deviceType, const uint32_t sessionId,
             const StreamUsage streamUsage, bool isRunning, bool skipForce = false) override;
         std::string GetAdapterNameBySessionId(uint32_t sessionId) override;
-        uint32_t GetRenderOrSourceIdBySessionId(uint32_t sessionId) override;
         int32_t GetProcessDeviceInfoBySessionId(uint32_t sessionId, AudioDeviceDescriptor &deviceInfo,
             AudioStreamInfo &streamInfo, bool isReloadProcess = false) override;
         uint32_t GenerateSessionId() override;
@@ -189,6 +188,8 @@ public:
             uint32_t &timeStamp) override;
         int32_t CaptureConcurrentCheck(uint32_t sessionId) override;
         void HandleDeviceConfigChanged(const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice);
+        void AddAppInfoByStreamDesc(const std::shared_ptr<AudioStreamDescriptor> &streamDesc);
+        void RemoveAppInfoByStreamDesc(const std::shared_ptr<AudioStreamDescriptor> &streamDesc);
 private:
         std::shared_ptr<AudioCoreService> coreService_;
         std::shared_mutex eventMutex_;
@@ -231,7 +232,6 @@ private:
         const DeviceType deviceType, const uint32_t sessionID, const StreamUsage streamUsage, bool isRunning,
         bool skipForce = false);
     std::string GetAdapterNameBySessionId(uint32_t sessionId);
-    uint32_t GetRenderOrSourceIdBySessionId(uint32_t sessionId);
     int32_t GetProcessDeviceInfoBySessionId(uint32_t sessionId, AudioDeviceDescriptor &deviceInfo,
         AudioStreamInfo &streamInfo);
     uint32_t GenerateSessionId();

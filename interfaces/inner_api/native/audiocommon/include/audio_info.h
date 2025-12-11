@@ -1103,7 +1103,6 @@ struct AudioPlaybackCaptureConfig : public Parcelable {
 
 struct AppInfo {
     int32_t appUid { INVALID_UID };
-    int32_t actualAppUid { INVALID_UID };
     uint32_t appTokenId { 0 };
     int32_t appPid { 0 };
     uint64_t appFullTokenId { 0 };
@@ -1378,7 +1377,6 @@ struct AudioProcessConfig : public Parcelable {
     {
         // AppInfo
         parcel.WriteInt32(appInfo.appUid);
-        parcel.WriteInt32(appInfo.actualAppUid);
         parcel.WriteUint32(appInfo.appTokenId);
         parcel.WriteInt32(appInfo.appPid);
         parcel.WriteUint64(appInfo.appFullTokenId);
@@ -1439,7 +1437,6 @@ struct AudioProcessConfig : public Parcelable {
         }
         // AppInfo
         config->appInfo.appUid = parcel.ReadInt32();
-        config->appInfo.actualAppUid = parcel.ReadInt32();
         config->appInfo.appTokenId = parcel.ReadUint32();
         config->appInfo.appPid = parcel.ReadInt32();
         config->appInfo.appFullTokenId = parcel.ReadUint64();

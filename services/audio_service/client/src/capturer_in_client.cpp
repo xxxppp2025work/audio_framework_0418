@@ -423,7 +423,6 @@ const AudioProcessConfig CapturerInClientInner::ConstructConfig()
     // in plan: get token id
     config.appInfo.appPid = clientPid_;
     config.appInfo.appUid = clientUid_;
-    config.appInfo.actualAppUid = appUid_;
     config.appInfo.appTokenId = appTokenId_;
     config.appInfo.appFullTokenId = fullTokenId_;
 

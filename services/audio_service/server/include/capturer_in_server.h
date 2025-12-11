@@ -86,8 +86,6 @@ private:
     void RebuildCaptureInjector();
     inline void CaptureConcurrentCheck(uint32_t streamIndex);
     void RecordOverflowStatus(bool currentStatus);
-    void AddSourceAppInfoForRemote();
-    void RemoveSourceAppInfoForRemote();
 
     std::mutex statusLock_;
     std::condition_variable statusCv_;
