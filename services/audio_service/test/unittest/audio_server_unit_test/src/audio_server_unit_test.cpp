@@ -2648,5 +2648,201 @@ HWTEST_F(AudioServerUnitTest, AudioWorkgroupIPC_001, TestSize.Level1)
     result = audioServer->StopGroup(1234);
     EXPECT_NE(result, 0);
 }
+
+/**
+ * @tc.name  : Test SetAudioBalanceEnabledFlag API
+ * @tc.type  : FUNC
+ * @tc.number: AudioServerSetAudioScene_001
+ * @tc.desc  : Test SetAudioBalanceEnabledFlag interface. 
+ */
+HWTEST_F(AudioServerUnitTest, SetAudioBalanceEnabledFlag_001, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    audioServer->audioScene_ = AUDIO_SCENE_PHONE_CALL;
+    audioServer->SetAudioBalanceEnabledFlag(true);
+    EXPECT_FALSE(audioServer->isAudioBalanceEnabled_);
+
+    audioServer->audioScene_ = AUDIO_SCENE_PHONE_CALL;
+    audioServer->SetAudioBalanceEnabledFlag(false);
+    EXPECT_FALSE(audioServer->isAudioBalanceEnabled_);
+
+    audioServer->audioScene_ = AUDIO_SCENE_PHONE_CHAT;
+    audioServer->SetAudioBalanceEnabledFlag(true);
+    EXPECT_FALSE(audioServer->isAudioBalanceEnabled_);
+
+    audioServer->audioScene_ = AUDIO_SCENE_PHONE_CHAT;
+    audioServer->SetAudioBalanceEnabledFlag(false);
+    EXPECT_FALSE(audioServer->isAudioBalanceEnabled_);
+
+    audioServer->audioScene_ = AUDIO_SCENE_DEFAULT;
+    audioServer->SetAudioBalanceEnabledFlag(true);
+    EXPECT_TRUE(audioServer->isAudioBalanceEnabled_);
+
+    audioServer->audioScene_ = AUDIO_SCENE_DEFAULT;
+    audioServer->SetAudioBalanceEnabledFlag(false);
+    EXPECT_FALSE(audioServer->isAudioBalanceEnabled_);
+}
+
+/**
+ * @tc.name  : Test SetAudioBalanceEnabledFlag API
+ * @tc.type  : FUNC
+ * @tc.number: SetAudioBalanceEnabledFlag_002
+ * @tc.desc  : Test SetAudioBalanceEnabledFlag interface. 
+ */
+HWTEST_F(AudioServerUnitTest, SetAudioBalanceEnabledFlag_002, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    BluetoothOffloadState a2dpOffloadFlag = NO_A2DP_DEVICE;
+    bool scoExcludeFlag = false;
+
+    AudioScene audioScene = AUDIO_SCENE_DEFAULT;
+    audioServer->isAudioBalanceEnabled_ = false;
+    audioServer->SetAudioSceneInner(audioScene, a2dpOffloadFlag, scoExcludeFlag);
+    EXPECT_TRUE(audioServer->isAudioBalanceEnabled_);
+
+    audioScene = AUDIO_SCENE_PHONE_CALL;
+    audioServer->isAudioBalanceEnabled_ = true;
+    audioServer->SetAudioSceneInner(audioScene, a2dpOffloadFlag, scoExcludeFlag);
+    EXPECT_FALSE(audioServer->isAudioBalanceEnabled_);
+
+    audioScene = AUDIO_SCENE_PHONE_CHAT;
+    audioServer->isAudioBalanceEnabled_ = true;
+    audioServer->SetAudioSceneInner(audioScene, a2dpOffloadFlag, scoExcludeFlag);
+    EXPECT_FALSE(audioServer->isAudioBalanceEnabled_);
+}
+
+/**
+ * @tc.name  : Test SetAudioBalanceEnabledFlag API
+ * @tc.type  : FUNC
+ * @tc.number: SetAudioBalanceEnabledFlag_003
+ * @tc.desc  : Test SetAudioBalanceEnabledFlag interface. 
+ */
+HWTEST_F(AudioServerUnitTest, SetAudioBalanceEnabledFlag_003, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    std::vector<DeviceType> deviceTypes;
+    deviceTypes.push_back(DeviceType::DEVICE_TYPE_SPEAKER);
+    BluetoothOffloadState a2dpOffloadFlag = A2DP_NOT_OFFLOAD;
+    std::string deviceName = "test";
+    DeviceType type = DEVICE_TYPE_EARPIECE;
+    DeviceFlag flag = ALL_DEVICES_FLAG;
+
+    audioServer->audioScene_ = AUDIO_SCENE_DEFAULT;
+    audioServer->isAudioBalanceEnabled_ = true;
+    audioServer->SetIORoutes(type, flag, deviceTypes, a2dpOffloadFlag, deviceName);
+    EXPECT_FALSE(audioServer->isAudioBalanceEnabled_);
+}
+
+/**
+ * @tc.name  : Test SetAudioBalanceEnabledFlag API
+ * @tc.type  : FUNC
+ * @tc.number: SetAudioBalanceEnabledFlag_004
+ * @tc.desc  : Test SetAudioBalanceEnabledFlag interface. 
+ */
+HWTEST_F(AudioServerUnitTest, SetAudioBalanceEnabledFlag_004, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    std::vector<DeviceType> deviceTypes;
+    deviceTypes.push_back(DeviceType::DEVICE_TYPE_SPEAKER);
+    BluetoothOffloadState a2dpOffloadFlag = A2DP_NOT_OFFLOAD;
+    std::string deviceName = "test";
+    DeviceType type = DEVICE_TYPE_ACCESSORY;
+    DeviceFlag flag = ALL_DEVICES_FLAG;
+
+    audioServer->audioScene_ = AUDIO_SCENE_DEFAULT;
+    audioServer->isAudioBalanceEnabled_ = false;
+    audioServer->SetIORoutes(type, flag, deviceTypes, a2dpOffloadFlag, deviceName);
+    EXPECT_TRUE(audioServer->isAudioBalanceEnabled_);
+}
+
+/**
+ * @tc.name  : Test SetAudioBalanceEnabledFlag API
+ * @tc.type  : FUNC
+ * @tc.number: SetAudioBalanceEnabledFlag_005
+ * @tc.desc  : Test SetAudioBalanceEnabledFlag interface. 
+ */
+HWTEST_F(AudioServerUnitTest, SetAudioBalanceEnabledFlag_005, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    std::vector<DeviceType> deviceTypes;
+    deviceTypes.push_back(DeviceType::DEVICE_TYPE_SPEAKER);
+    BluetoothOffloadState a2dpOffloadFlag = A2DP_NOT_OFFLOAD;
+    std::string deviceName = "test";
+    DeviceType type = DEVICE_TYPE_ACCESSORY;
+    DeviceFlag flag = ALL_DEVICES_FLAG;
+
+    audioServer->audioScene_ = AUDIO_SCENE_PHONE_CALL;
+    audioServer->isAudioBalanceEnabled_ = false;
+    audioServer->SetIORoutes(type, flag, deviceTypes, a2dpOffloadFlag, deviceName);
+    EXPECT_TRUE(audioServer->isAudioBalanceEnabled_);
+}
+
+/**
+ * @tc.name  : Test SetAudioBalanceEnabledFlag API
+ * @tc.type  : FUNC
+ * @tc.number: SetAudioBalanceEnabledFlag_006
+ * @tc.desc  : Test SetAudioBalanceEnabledFlag interface. 
+ */
+HWTEST_F(AudioServerUnitTest, SetAudioBalanceEnabledFlag_006, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    std::vector<DeviceType> deviceTypes;
+    deviceTypes.push_back(DeviceType::DEVICE_TYPE_SPEAKER);
+    DeviceType type = DEVICE_TYPE_ACCESSORY;
+    DeviceFlag flag = ALL_DEVICES_FLAG;
+
+    audioServer->audioScene_ = AUDIO_SCENE_DEFAULT;
+    audioServer->isAudioBalanceEnabled_ = false;
+    audioServer->SetIORoutesForRemote(type, flag, deviceTypes, REMOTE_NETWORK_ID);
+    EXPECT_TRUE(audioServer->isAudioBalanceEnabled_);
+}
+
+/**
+ * @tc.name  : Test SetAudioBalanceEnabledFlag API
+ * @tc.type  : FUNC
+ * @tc.number: SetAudioBalanceEnabledFlag_007
+ * @tc.desc  : Test SetAudioBalanceEnabledFlag interface. 
+ */
+HWTEST_F(AudioServerUnitTest, SetAudioBalanceEnabledFlag_007, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    std::vector<DeviceType> deviceTypes;
+    deviceTypes.push_back(DeviceType::DEVICE_TYPE_SPEAKER);
+    DeviceType type = DEVICE_TYPE_EARPIECE;
+    DeviceFlag flag = ALL_DEVICES_FLAG;
+
+    audioServer->audioScene_ = AUDIO_SCENE_PHONE_CALL;
+    audioServer->isAudioBalanceEnabled_ = false;
+    audioServer->SetIORoutesForRemote(type, flag, deviceTypes, REMOTE_NETWORK_ID);
+    EXPECT_FALSE(audioServer->isAudioBalanceEnabled_);
+}
+
+/**
+ * @tc.name  : Test SetAudioBalanceValueInner API
+ * @tc.type  : FUNC
+ * @tc.number: SetAudioBalanceValueInner_001
+ * @tc.desc  : Test SetAudioBalanceValueInner interface. 
+ */
+HWTEST_F(AudioServerUnitTest, SetAudioBalanceValueInner_001, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    bool isAudioBalanceEnable = false;
+    float audioBalance = 0.8f;
+    audioServer->SetAudioBalanceValueInner(isAudioBalanceEnable, audioBalance);
+    EXPECT_TRUE(std::abs(audioServer->audioBalanceValue_ - 0.8f) <= std::numeric_limits<float>::epsilon());
+    
+    isAudioBalanceEnable = true;
+    audioBalance = -0.8f;
+    audioServer->SetAudioBalanceValueInner(isAudioBalanceEnable, audioBalance);
+    EXPECT_TRUE(std::abs(audioServer->audioBalanceValue_ - (-0.8f)) <= std::numeric_limits<float>::epsilon());
+}
 } // namespace AudioStandard
 } // namespace OHOS
