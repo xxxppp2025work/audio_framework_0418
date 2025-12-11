@@ -572,22 +572,22 @@ void RemoteFastAudioCaptureSource::SetDmDeviceType(uint16_t dmDeviceType, Device
     AUDIO_INFO_LOG("not support");
 }
 
-void RemoteFastAudioCaptureSource::AddAppInfo(SourceType type, int32_t uid)
+void RemoteFastAudioCaptureSource::AddAppInfo(SourceType sourceType, int32_t uid)
 {
-    AUDIO_INFO_LOG("type: %{public}d uid: %{public}d", static_cast<uint32_t>(type), uid);
+    AUDIO_INFO_LOG("sourceType: %{public}d uid: %{public}d", static_cast<uint32_t>(sourceType), uid);
     std::lock_guard<std::mutex> lock(appInfoMutex_);
-    CHECK_AND_RETURN(streamAppInfoMap_[uid].count(type) == 0);
-    streamAppInfoMap_[uid].insert(type);
+    CHECK_AND_RETURN(streamAppInfoMap_[uid].count(sourceType) == 0);
+    streamAppInfoMap_[uid].insert(sourceType);
     SetAudioParameter(AudioParamKey::NONE, "", GenerateAppInfoStr(streamAppInfoMap_));
 }
 
-void RemoteFastAudioCaptureSource::RemoveAppInfo(SourceType type, int32_t uid)
+void RemoteFastAudioCaptureSource::RemoveAppInfo(SourceType sourceType, int32_t uid)
 {
-    AUDIO_INFO_LOG("type: %{public}d uid: %{public}d", static_cast<uint32_t>(type), uid);
+    AUDIO_INFO_LOG("sourceType: %{public}d uid: %{public}d", static_cast<uint32_t>(sourceType), uid);
     std::lock_guard<std::mutex> lock(appInfoMutex_);
     auto it = streamAppInfoMap_.find(uid);
     if (it != streamAppInfoMap_.end()) {
-        it->second.erase(type);
+        it->second.erase(sourceType);
         CHECK_AND_RETURN(it->second.size() == 0);
         streamAppInfoMap_.erase(it);
         SetAudioParameter(AudioParamKey::NONE, "", GenerateAppInfoStr(streamAppInfoMap_));

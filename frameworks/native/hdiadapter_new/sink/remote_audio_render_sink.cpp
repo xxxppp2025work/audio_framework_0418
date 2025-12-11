@@ -766,22 +766,22 @@ int32_t RemoteAudioRenderSink::RenderFrame(char &data, uint64_t len, uint64_t &w
     return SUCCESS;
 }
 
-void RemoteAudioRenderSink::AddAppInfo(StreamUsage type, int32_t uid)
+void RemoteAudioRenderSink::AddAppInfo(StreamUsage streamUsage, int32_t uid)
 {
-    AUDIO_INFO_LOG("type: %{public}d uid: %{public}d", static_cast<uint32_t>(type), uid);
+    AUDIO_INFO_LOG("streamUsage: %{public}d uid: %{public}d", static_cast<uint32_t>(streamUsage), uid);
     std::lock_guard<std::mutex> lock(appInfoMutex_);
-    CHECK_AND_RETURN(streamAppInfoMap_[uid].count(type) == 0);
-    streamAppInfoMap_[uid].insert(type);
+    CHECK_AND_RETURN(streamAppInfoMap_[uid].count(streamUsage) == 0);
+    streamAppInfoMap_[uid].insert(streamUsage);
     SetAudioParameter(AudioParamKey::NONE, "", GenerateAppInfoStr(streamAppInfoMap_));
 }
 
-void RemoteAudioRenderSink::RemoveAppInfo(StreamUsage type, int32_t uid)
+void RemoteAudioRenderSink::RemoveAppInfo(StreamUsage streamUsage, int32_t uid)
 {
-    AUDIO_INFO_LOG("type: %{public}d uid: %{public}d", static_cast<uint32_t>(type), uid);
+    AUDIO_INFO_LOG("streamUsage: %{public}d uid: %{public}d", static_cast<uint32_t>(streamUsage), uid);
     std::lock_guard<std::mutex> lock(appInfoMutex_);
     auto it = streamAppInfoMap_.find(uid);
     if (it != streamAppInfoMap_.end()) {
-        it->second.erase(type);
+        it->second.erase(streamUsage);
         CHECK_AND_RETURN(it->second.size() == 0);
         streamAppInfoMap_.erase(it);
         SetAudioParameter(AudioParamKey::NONE, "", GenerateAppInfoStr(streamAppInfoMap_));

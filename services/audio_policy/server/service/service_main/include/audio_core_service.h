@@ -97,7 +97,6 @@ public:
         int32_t SetDefaultOutputDevice(const DeviceType deviceType, const uint32_t sessionId,
             const StreamUsage streamUsage, bool isRunning, bool skipForce = false) override;
         std::string GetAdapterNameBySessionId(uint32_t sessionId) override;
-        uint32_t GetRenderOrSourceIdBySessionId(uint32_t sessionId) override;
         int32_t GetProcessDeviceInfoBySessionId(uint32_t sessionId, AudioDeviceDescriptor &deviceInfo,
             AudioStreamInfo &streamInfo, bool isReloadProcess = false) override;
         uint32_t GenerateSessionId() override;
@@ -231,7 +230,6 @@ private:
         const DeviceType deviceType, const uint32_t sessionID, const StreamUsage streamUsage, bool isRunning,
         bool skipForce = false);
     std::string GetAdapterNameBySessionId(uint32_t sessionId);
-    uint32_t GetRenderOrSourceIdBySessionId(uint32_t sessionId);
     int32_t GetProcessDeviceInfoBySessionId(uint32_t sessionId, AudioDeviceDescriptor &deviceInfo,
         AudioStreamInfo &streamInfo);
     uint32_t GenerateSessionId();
@@ -588,6 +586,8 @@ private:
 
     bool IsDescInSourceStrategyMap(std::shared_ptr<AudioStreamDescriptor> desc);
 
+    void AddAppInfoByStreamDesc(const std::shared_ptr<AudioStreamDescriptor> &streamDesc);
+    void RemoveAppInfoByStreamDesc(const std::shared_ptr<AudioStreamDescriptor> &streamDesc);
     void UpdateAppInfoWhenMoveDevice(std::shared_ptr<AudioStreamDescriptor> streamDesc,
         std::shared_ptr<AudioPipeInfo> pipeInfo);
 

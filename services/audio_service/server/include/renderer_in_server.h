@@ -230,9 +230,6 @@ private:
     int32_t CreateServerBuffer();
     int32_t ProcessAndSetStaticBuffer();
     int32_t SelectModeAndWriteData(int8_t *inputData, size_t requestDataLen);
-
-    void AddSinkAppInfoForRemote();
-    void RemoveSinkAppInfoForRemote();
 private:
     std::mutex statusLock_;
     std::condition_variable statusCv_;

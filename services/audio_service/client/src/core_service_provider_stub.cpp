@@ -147,12 +147,5 @@ int32_t CoreServiceProviderWrapper::CaptureConcurrentCheck(const uint32_t sessio
     CHECK_AND_RETURN_RET_LOG(coreServiceWorker_ != nullptr, AUDIO_INIT_FAIL, "coreServiceWorker_ is null");
     return coreServiceWorker_->CaptureConcurrentCheck(sessionId);
 }
-
-int32_t CoreServiceProviderWrapper::GetRenderOrSourceIdBySessionId(uint32_t sessionId, uint32_t &pipeId)
-{
-    CHECK_AND_RETURN_RET_LOG(coreServiceWorker_ != nullptr, AUDIO_INIT_FAIL, "coreServiceWorker_ is null");
-    pipeId = coreServiceWorker_->GetRenderOrSourceIdBySessionId(sessionId);
-    return SUCCESS;
-}
 } // namespace AudioStandard
 } // namespace OHOS

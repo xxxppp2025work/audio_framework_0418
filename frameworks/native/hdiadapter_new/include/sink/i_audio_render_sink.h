@@ -153,8 +153,8 @@ public:
 
     virtual void SetBluetoothSinkParam(AudioParamKey key, std::string condition, std::string value) {}
 
-    virtual void AddAppInfo(StreamUsage type, int32_t uid) {}
-    virtual void RemoveAppInfo(StreamUsage type, int32_t uid) {}
+    virtual void AddAppInfo(StreamUsage streamUsage, int32_t uid) {}
+    virtual void RemoveAppInfo(StreamUsage streamUsage, int32_t uid) {}
 };
 
 } // namespace AudioStandard

@@ -2332,21 +2332,6 @@ uint8_t* ReallocVectorBufferAndClear(std::vector<uint8_t> &buffer, const size_t 
     return buffer.data();
 }
 
-std::string GenerateAppsUidStr(std::unordered_set<int32_t> &appsUid)
-{
-    std::ostringstream uidStream;
-    uidStream << "AppInfo=";
-    bool first = true;
-    for (const auto &uid : appsUid) {
-        if (!first) {
-            uidStream << ";";
-        }
-        uidStream << "0," << uid;
-        first = false;
-    }
-    return uidStream.str();
-}
-
 float ConvertAudioRenderRateToSpeed(AudioRendererRate renderRate)
 {
     float speed = 1.0f;
