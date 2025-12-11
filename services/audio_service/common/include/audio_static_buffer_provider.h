@@ -39,19 +39,22 @@ public:
     int32_t IncreaseCurrentLoopTimes();
     void NeedProcessFadeIn();
     void NeedProcessFadeOut();
-    int32_t ProcessFadeInOut();
+    bool IsLoopEnd();
 
 private:
     int32_t CheckIsValid(int8_t *inputData, size_t offset, size_t requestDataLen, size_t remainSize);
+    bool NeedProvideData();
+
+private:
     std::shared_ptr<OHAudioBufferBase> sharedBuffer_ = nullptr;
     AudioStreamInfo streamInfo_;
     uint8_t *processedBuffer_ = nullptr;
     size_t processedBufferSize_ = 0;
-
     int64_t preSetTotalLoopTimes_ = 0;
     int64_t totalLoopTimes_ = 0;
     int64_t currentLoopTimes_ = 0;
     size_t curStaticDataPos_ = 0;
+    bool needRefreshLoopTimes_ = false;
 
     std::mutex fadeMutex_;
     bool needFadeIn_ = false;

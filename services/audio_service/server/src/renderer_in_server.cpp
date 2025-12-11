@@ -285,12 +285,14 @@ void RendererInServer::OnStatusUpdate(IOperation operation)
             }
             status_ = I_STATUS_PAUSED;
             stateListener->OnOperationHandled(PAUSE_STREAM, 0);
+            audioServerBuffer_->GetStreamStatus()->store(STREAM_PAUSED);
             playerDfx_->WriteDfxActionMsg(streamIndex_, RENDERER_STAGE_PAUSE_OK);
             OnCheckActiveMusicTime("Paused");
             break;
         case OPERATION_STOPPED:
             status_ = I_STATUS_STOPPED;
             stateListener->OnOperationHandled(STOP_STREAM, 0);
+            audioServerBuffer_->GetStreamStatus()->store(STREAM_STOPPED);
             HandleOperationStopped(RENDERER_STAGE_STOP_OK);
             OnCheckActiveMusicTime("Stopped");
             break;
@@ -1086,6 +1088,8 @@ int32_t RendererInServer::StartInner()
     fadeoutFlag_ = NO_FADING;
     fadeLock.unlock();
 
+    CHECK_AND_RETURN_RET_LOG(audioServerBuffer_->GetStreamStatus() != nullptr, ERR_OPERATION_FAILED, "null stream");
+    audioServerBuffer_->GetStreamStatus()->store(STREAM_STARTING);
     CHECK_AND_RETURN_RET_LOG(ProcessAndSetStaticBuffer(needRefreshBufferStatus_) == SUCCESS,
         ERR_OPERATION_FAILED, "ProcessAndSetStaticBuffer fail!");
     needRefreshBufferStatus_ = false;
@@ -1191,6 +1195,14 @@ int32_t RendererInServer::Pause()
     }
     standByCounter_ = 0;
     GetEAC3ControlParam();
+
+    if (processConfig_.rendererInfo.isStatic) {
+        CHECK_AND_RETURN_RET_LOG(staticBufferProvider_ != nullptr, ERR_OPERATION_FAILED, "BufferProvider is nullptr");
+        if (!staticBufferProvider_->IsLoopEnd()) {
+            staticBufferProvider_->NeedProcessFadeOut();
+        }
+    }
+
     int32_t ret = (managerType_ == DIRECT_PLAYBACK || managerType_ == VOIP_PLAYBACK || managerType_ == EAC3_PLAYBACK) ?
         IStreamManager::GetPlaybackManager(managerType_).PauseRender(streamIndex_) : stream_->Pause();
 
@@ -1387,6 +1399,9 @@ int32_t RendererInServer::StopInner()
 
     if (processConfig_.rendererInfo.isStatic) {
         CHECK_AND_RETURN_RET_LOG(staticBufferProvider_ != nullptr, ERR_NULL_POINTER, "BufferProvider_ is nullptr!");
+        if (!staticBufferProvider_->IsLoopEnd()) {
+            staticBufferProvider_->NeedProcessFadeOut();
+        }
         staticBufferProvider_->RefreshLoopTimes();
     }
 
@@ -2749,9 +2764,11 @@ int32_t RendererInServer::GetStaticBufferInfo(StaticBufferInfo &staticBufferInfo
 
 int32_t RendererInServer::ProcessAndSetStaticBuffer(bool needRefreshBufferStatus)
 {
-    CHECK_AND_RETURN_RET(processConfig_.rendererInfo.isStatic && needRefreshBufferStatus, SUCCESS);
+    CHECK_AND_RETURN_RET(processConfig_.rendererInfo.isStatic, SUCCESS);
     CHECK_AND_RETURN_RET_LOG(staticBufferProvider_ != nullptr, ERR_OPERATION_FAILED, "BufferProvider_ is nullptr!");
     CHECK_AND_RETURN_RET_LOG(staticBufferProcessor_ != nullptr, ERR_OPERATION_FAILED, "BufferProcessor_ is nullptr!");
+    staticBufferProvider_->NeedProcessFadeIn();
+    CHECK_AND_RETURN_RET(needRefreshBufferStatus, SUCCESS);
     int32_t ret = staticBufferProcessor_->ProcessBuffer(audioRenderRate_);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "ProcessStaticBuffer fail!");
 
@@ -2784,7 +2801,8 @@ int32_t RendererInServer::CreateServerBuffer()
         CHECK_AND_RETURN_RET_LOG(audioServerBuffer_ != nullptr, ERROR, "SetStaticClientBuffer failed!");
         AUDIO_INFO_LOG("SetStaticBuffer SUCCESS");
 
-        staticBufferProvider_ = AudioStaticBufferProvider::CreateInstance(audioServerBuffer_);
+        staticBufferProvider_ =
+            AudioStaticBufferProvider::CreateInstance(processConfig_.streamInfo, audioServerBuffer_);
         CHECK_AND_RETURN_RET_LOG(staticBufferProvider_ != nullptr,
             ERR_OPERATION_FAILED, "staticBufferProvider_ is nullptr!");
         staticBufferProvider_->SetStaticBufferInfo(processConfig_.staticBufferInfo);

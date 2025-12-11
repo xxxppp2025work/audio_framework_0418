@@ -2399,8 +2399,10 @@ HWTEST_F(RendererInServerThirdUnitTest, AudioStaticBufferProvider_001, TestSize.
 {
     std::shared_ptr<OHAudioBufferBase> buffer = OHAudioBufferBase::CreateFromLocal(100, 10);
     buffer->SetStaticMode(true);
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     std::shared_ptr<AudioStaticBufferProvider> staticBufferProviderTest =
-        AudioStaticBufferProvider::CreateInstance(buffer);
+        AudioStaticBufferProvider::CreateInstance(testStreamInfo, buffer);
     ASSERT_TRUE(staticBufferProviderTest != nullptr);
 
     int8_t *inputData = new int8_t[10];
@@ -2444,8 +2446,10 @@ HWTEST_F(RendererInServerThirdUnitTest, AudioStaticBufferProvider_002, TestSize.
 {
     std::shared_ptr<OHAudioBufferBase> buffer = OHAudioBufferBase::CreateFromLocal(10, 10);
     buffer->SetStaticMode(true);
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     std::shared_ptr<AudioStaticBufferProvider> staticBufferProviderTest =
-        AudioStaticBufferProvider::CreateInstance(buffer);
+        AudioStaticBufferProvider::CreateInstance(testStreamInfo, buffer);
     ASSERT_TRUE(staticBufferProviderTest != nullptr);
 
     int8_t *inputData = new int8_t[10];
@@ -2476,8 +2480,10 @@ HWTEST_F(RendererInServerThirdUnitTest, AudioStaticBufferProvider_003, TestSize.
 {
     std::shared_ptr<OHAudioBufferBase> buffer = OHAudioBufferBase::CreateFromLocal(10, 10);
     buffer->SetStaticMode(true);
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     std::shared_ptr<AudioStaticBufferProvider> staticBufferProviderTest =
-        AudioStaticBufferProvider::CreateInstance(buffer);
+        AudioStaticBufferProvider::CreateInstance(testStreamInfo, buffer);
     ASSERT_TRUE(staticBufferProviderTest != nullptr);
 
     int8_t *inputData = new int8_t[10];
@@ -2507,8 +2513,10 @@ HWTEST_F(RendererInServerThirdUnitTest, AudioStaticBufferProvider_004, TestSize.
 {
     std::shared_ptr<OHAudioBufferBase> buffer = OHAudioBufferBase::CreateFromLocal(10, 10);
     buffer->SetStaticMode(true);
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     std::shared_ptr<AudioStaticBufferProvider> staticBufferProviderTest =
-        AudioStaticBufferProvider::CreateInstance(buffer);
+        AudioStaticBufferProvider::CreateInstance(testStreamInfo, buffer);
     ASSERT_TRUE(staticBufferProviderTest != nullptr);
     int8_t *inputData = nullptr;
 
@@ -2546,8 +2554,10 @@ HWTEST_F(RendererInServerThirdUnitTest, AudioStaticBufferProvider_005, TestSize.
 {
     std::shared_ptr<OHAudioBufferBase> buffer = OHAudioBufferBase::CreateFromLocal(10, 10);
     buffer->SetStaticMode(true);
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     std::shared_ptr<AudioStaticBufferProvider> staticBufferProviderTest =
-        AudioStaticBufferProvider::CreateInstance(buffer);
+        AudioStaticBufferProvider::CreateInstance(testStreamInfo, buffer);
     ASSERT_TRUE(staticBufferProviderTest != nullptr);
 
     staticBufferProviderTest->currentLoopTimes_ = LLONG_MAX;

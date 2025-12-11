@@ -19,7 +19,8 @@
 #include "audio_static_buffer_provider.h"
 #include <cinttypes>
 #include "audio_errors.h"
-#include "audio_static_buffer_processor.h
+#include "audio_static_buffer_processor.h"
+#include "audio_utils.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -28,28 +29,27 @@ namespace {
 }
 
 std::shared_ptr<AudioStaticBufferProvider> AudioStaticBufferProvider::CreateInstance(
-    std::shared_ptr<OHAudioBufferBase> sharedBuffer)
+    AudioStreamInfo streamInfo, std::shared_ptr<OHAudioBufferBase> sharedBuffer)
 {
     CHECK_AND_RETURN_RET_LOG(sharedBuffer != nullptr, nullptr, "sharedBuffer is nullptr");
-    return std::make_shared<AudioStaticBufferProvider>(sharedBuffer);
+    return std::make_shared<AudioStaticBufferProvider>(streamInfo, sharedBuffer);
 }
 
 AudioStaticBufferProvider::AudioStaticBufferProvider(AudioStreamInfo streamInfo,
-    std::shared_ptr<OHAudioBufferBase> sharedBuffer) :streamInfo_(streamInfo), sharedBuffer_(sharedBuffer) {}
+    std::shared_ptr<OHAudioBufferBase> sharedBuffer) : sharedBuffer_(sharedBuffer), streamInfo_(streamInfo) {}
 
 int32_t AudioStaticBufferProvider::GetDataFromStaticBuffer(int8_t *inputData, size_t requestDataLen)
 {
     CHECK_AND_RETURN_RET_LOG(sharedBuffer_ != nullptr && processedBuffer_ != nullptr, ERR_INVALID_OPERATION,
         "sharedBuffer is nullptr or read data before processBuffer!");
-    if (currentLoopTimes_ == totalLoopTimes_ ||
-        sharedBuffer_->CheckFrozenAndSetLastProcessTime(BUFFER_IN_SERVER) ||
-        sharedBuffer_->GetStreamStatus()->load() != STREAM_RUNNING) {
+    if (IsLoopEnd() || sharedBuffer_->CheckFrozenAndSetLastProcessTime(BUFFER_IN_SERVER) || !NeedProvideData()) {
         memset_s(inputData, requestDataLen, 0, requestDataLen);
-        AUDIO_WARNING_LOG("GetDataFromStaticBuffer fail, isReachLoopTimes %{public}d, isStatusRunning %{public}d",
-            currentLoopTimes_ == totalLoopTimes_, sharedBuffer_->GetStreamStatus()->load() != STREAM_RUNNING);
+        Trace tracezero("GetDataFromStaticBuffer ZeroData IsLoopEnd " + std::to_string(IsLoopEnd()) +
+            " NeedProvideData " + std::to_string(NeedProvideData()));
         return ERR_OPERATION_FAILED;
     }
 
+    Trace traceNormal("GetDataFromStaticBuffer NormalData");
     size_t offset = 0;
     size_t remainSize = requestDataLen;
     while (remainSize > 0) {
@@ -74,6 +74,8 @@ int32_t AudioStaticBufferProvider::GetDataFromStaticBuffer(int8_t *inputData, si
                 memset_s(inputData + offset, remainSize, 0, remainSize);
                 offset += remainSize;
                 remainSize = 0;
+                needFadeOut_ = true;
+                sharedBuffer_->GetStreamStatus()->store(STREAM_IDEL);
             }
             sharedBuffer_->WakeFutex();
         }
@@ -84,11 +86,18 @@ int32_t AudioStaticBufferProvider::GetDataFromStaticBuffer(int8_t *inputData, si
 
     std::unique_lock<std::mutex> lock(fadeMutex_);
     CHECK_AND_RETURN_RET(needFadeIn_ || needFadeOut_, SUCCESS);
-    int32_t ret = AudioStaticBufferProcessor::ProcessFadeInOut(
-        &inputData, requestDataLen, streamInfo_.channels, needFadeOut_);
-    needFadeIn_ = false;
-    needFadeOut_ = false;
-    return SUCCESS;
+    Trace traceFade("CopyDataFromSharedBuffer " + std::string(needFadeOut_ ? "FadeOutData" : "FadeInData"));
+    int32_t ret = AudioStaticBufferProcessor::ProcessFadeInOut(inputData, requestDataLen, streamInfo_, needFadeOut_);
+    if (needFadeOut_) {
+        needFadeOut_ = false;
+    } else {
+        needFadeIn_ = false;
+    }
+
+    if (needRefreshLoopTimes_) {
+        RefreshLoopTimes();
+    }
+    return ret;
 }
 
 int32_t AudioStaticBufferProvider::CheckIsValid(int8_t *inputData,
@@ -136,12 +145,19 @@ void AudioStaticBufferProvider::PreSetLoopTimes(int64_t times)
 
 void AudioStaticBufferProvider::RefreshLoopTimes()
 {
+    Trace trace("RefreshLoopTimes");
+    if (needFadeOut_ && !IsLoopEnd()) {
+        Trace trace1("RefreshLoopTimes need delay Refresh");
+        needRefreshLoopTimes_ = true;
+        return;
+    }
     totalLoopTimes_ = preSetTotalLoopTimes_;
     currentLoopTimes_ = 0;
     curStaticDataPos_ = 0;
     sharedBuffer_->ResetBufferEndCallbackSendTimes();
     sharedBuffer_->SetIsNeedSendLoopEndCallback(false);
     AUDIO_INFO_LOG("RefreshLoopTimes, curTotalLoopTimes %{public}" PRId64, totalLoopTimes_);
+    needRefreshLoopTimes_ = false;
 }
 
 int32_t AudioStaticBufferProvider::IncreaseCurrentLoopTimes()
@@ -163,16 +179,33 @@ int32_t AudioStaticBufferProvider::IncreaseCurrentLoopTimes()
 
 void AudioStaticBufferProvider::NeedProcessFadeIn()
 {
+    Trace trace("NeedProcessFadeIn");
     std::unique_lock<std::mutex> lock(fadeMutex_);
     needFadeIn_ = true;
-    needFadeOut_ = false;
 }
 
 void AudioStaticBufferProvider::NeedProcessFadeOut()
 {
+    Trace trace("NeedProcessFadeOut");
     std::unique_lock<std::mutex> lock(fadeMutex_);
-    needFadeIn_ = false;
     needFadeOut_ = true;
+}
+
+bool AudioStaticBufferProvider::NeedProvideData()
+{
+    if (sharedBuffer_->GetStreamStatus()->load() != STREAM_RUNNING && needFadeOut_) {
+        return true;
+    }
+
+    return sharedBuffer_->GetStreamStatus()->load() != STREAM_PAUSED &&
+        sharedBuffer_->GetStreamStatus()->load() != STREAM_STOPPED &&
+        sharedBuffer_->GetStreamStatus()->load() != STREAM_STARTING &&
+        sharedBuffer_->GetStreamStatus()->load() != STREAM_IDEL;
+}
+
+bool AudioStaticBufferProvider::IsLoopEnd()
+{
+    return currentLoopTimes_ == totalLoopTimes_;
 }
 
 } // namespace AudioStandard

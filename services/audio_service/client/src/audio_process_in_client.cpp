@@ -1616,6 +1616,9 @@ bool AudioProcessInClientInner::CheckAndWaitBufferReadyForPlayback()
         AUDIO_US_PER_SECOND,
         [this] () {
         if (streamStatus_->load() != StreamStatus::STREAM_RUNNING) {
+            if (processConfig_.rendererInfo.isStatic && streamStatus_->load() == StreamStatus::STREAM_STAND_BY) {
+                return false;
+            }
             return true;
         }
 

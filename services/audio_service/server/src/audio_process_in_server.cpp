@@ -140,7 +140,7 @@ bool AudioProcessInServer::PrepareRingBuffer(uint64_t curRead,
         processTmpBuffer_.resize(spanSizeInByte);
         int32_t ret = staticBufferProvider_->GetDataFromStaticBuffer(
             reinterpret_cast<int8_t*>(processTmpBuffer_.data()), spanSizeInByte);
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, false, "getStaticBuffer failed ret: %{public}d", ret);
+        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, false);
         processBuffer_->SetLastWrittenTime(ClockTime::GetCurNano());
     } else {
         int32_t ret = processBuffer_->GetAllReadableBufferFromPosFrame(curRead, ringBuffer);
@@ -474,6 +474,13 @@ int32_t AudioProcessInServer::Pause(bool isFlush)
         TurnOffMicIndicator(CAPTURER_PAUSED);
     }
 
+    if (processConfig_.rendererInfo.isStatic) {
+        CHECK_AND_RETURN_RET_LOG(staticBufferProvider_ != nullptr, ERR_NULL_POINTER, "BufferProvider_ is nullptr");
+        if (!staticBufferProvider_->IsLoopEnd()) {
+            staticBufferProvider_->NeedProcessFadeOut();
+        }
+    }
+
     for (size_t i = 0; i < listenerList_.size(); i++) {
         listenerList_[i]->OnPause(this);
     }
@@ -553,13 +560,17 @@ int32_t AudioProcessInServer::Stop(int32_t stage)
     if (processConfig_.audioMode == AUDIO_MODE_RECORD && needCheckBackground_) {
         TurnOffMicIndicator(CAPTURER_STOPPED);
     }
-    for (size_t i = 0; i < listenerList_.size(); i++) {
-        listenerList_[i]->OnPause(this); // notify endpoint?
-    }
 
     if (processConfig_.rendererInfo.isStatic) {
         CHECK_AND_RETURN_RET_LOG(staticBufferProvider_ != nullptr, ERR_NULL_POINTER, "BufferProvider_ is nullptr");
-        staticBufferProvider_->RefreshLoopTimes();
+        if (!staticBufferProvider_->IsLoopEnd()) {
+            staticBufferProvider_->RefreshLoopTimes();
+        }
+        staticBufferProvider_->NeedProcessFadeOut();
+    }
+
+    for (size_t i = 0; i < listenerList_.size(); i++) {
+        listenerList_[i]->OnPause(this); // notify endpoint?
     }
 
     lastStopTime_ = std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -1379,9 +1390,12 @@ int32_t AudioProcessInServer::SetStaticRenderRate(uint32_t renderRate)
 
 int32_t AudioProcessInServer::ProcessAndSetStaticBuffer(bool needRefreshBufferStatus)
 {
-    CHECK_AND_RETURN_RET(processConfig_.rendererInfo.isStatic && needRefreshBufferStatus, SUCCESS);
+    CHECK_AND_RETURN_RET(processConfig_.rendererInfo.isStatic, SUCCESS);
     CHECK_AND_RETURN_RET_LOG(staticBufferProvider_ != nullptr, ERR_OPERATION_FAILED, "BufferProvider_ is nullptr!");
     CHECK_AND_RETURN_RET_LOG(staticBufferProcessor_ != nullptr, ERR_OPERATION_FAILED, "BufferProcessor_ is nullptr!");
+
+    staticBufferProvider_->NeedProcessFadeIn();
+    CHECK_AND_RETURN_RET(needRefreshBufferStatus, SUCCESS);
     int32_t ret = staticBufferProcessor_->ProcessBuffer(audioRenderRate_);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "ProcessStaticBuffer fail!");
     uint8_t *bufferBase = nullptr;
@@ -1407,7 +1421,7 @@ int32_t AudioProcessInServer::CreateServerBuffer()
         CHECK_AND_RETURN_RET_LOG(processBuffer_ != nullptr, ERR_OPERATION_FAILED, "SetStaticClientBuffer failed!");
         AUDIO_INFO_LOG("SetStaticBuffer SUCCESS");
 
-        staticBufferProvider_ = AudioStaticBufferProvider::CreateInstance(processBuffer_);
+        staticBufferProvider_ = AudioStaticBufferProvider::CreateInstance(processConfig_.streamInfo, processBuffer_);
         CHECK_AND_RETURN_RET_LOG(staticBufferProvider_ != nullptr, ERR_OPERATION_FAILED, "bufferProvider_ is nullptr!");
         staticBufferProvider_->SetStaticBufferInfo(processConfig_.staticBufferInfo);
 
