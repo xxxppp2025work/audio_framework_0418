@@ -2332,21 +2332,6 @@ uint8_t* ReallocVectorBufferAndClear(std::vector<uint8_t> &buffer, const size_t 
     return buffer.data();
 }
 
-std::string GenerateAppsUidStr(std::unordered_set<int32_t> &appsUid)
-{
-    std::ostringstream uidStream;
-    uidStream << "AppInfo=";
-    bool first = true;
-    for (const auto &uid : appsUid) {
-        if (!first) {
-            uidStream << ";";
-        }
-        uidStream << "0," << uid;
-        first = false;
-    }
-    return uidStream.str();
-}
-
 float ConvertAudioRenderRateToSpeed(AudioRendererRate renderRate)
 {
     float speed = 1.0f;
@@ -2364,6 +2349,22 @@ float ConvertAudioRenderRateToSpeed(AudioRendererRate renderRate)
             speed = 1.0f;
     }
     return speed;
+}
+
+template <typename T>
+std::string GenerateAppInfoStr(const std::unordered_map<int32_t, std::set<T>> &streamAppInfoMap)
+{
+    std::ostringstream appInfoStream;
+    appInfoStream << "AppInfo=";
+    bool first = true;
+    for (const auto &it : streamAppInfoMap) {
+        if (!first) {
+            appInfoStream << ";";
+        }
+        appInfoStream << "0," << it.first;
+        first = false;
+    }
+    return appInfoStream.str();
 }
 
 } // namespace AudioStandard

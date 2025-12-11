@@ -81,8 +81,8 @@ public:
     void OnAudioParamChange(const std::string &adapterName, const AudioParamKey key, const std::string &condition,
         const std::string &value) override;
 
-    void AddAppInfo(SourceType type, int32_t uid) override;
-    void RemoveAppInfo(SourceType type, int32_t uid) override;
+    void AddAppInfo(SourceType sourceType, int32_t uid) override;
+    void RemoveAppInfo(SourceType sourceType, int32_t uid) override;
 
 private:
     int32_t GetMmapBufferInfo(int &fd, uint32_t &totalSizeInframe, uint32_t &spanSizeInframe,
