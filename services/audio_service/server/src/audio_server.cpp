@@ -1603,7 +1603,8 @@ int32_t AudioServer::SetAudioBalanceValueInner(bool isAudioBalanceEnable, float 
         }
         return false;
     };
-    auto processFunc = [isAudioBalanceEnable, audioBalance, limitFunc](uint32_t renderId, std::shared_ptr<IAudioRenderSink> sink) -> int32_t {
+    auto processFunc = [isAudioBalanceEnable, audioBalance, limitFunc](
+        uint32_t renderId, std::shared_ptr<IAudioRenderSink> sink) -> int32_t {
         CHECK_AND_RETURN_RET(limitFunc(renderId), SUCCESS);
         CHECK_AND_RETURN_RET(sink != nullptr, SUCCESS);
         sink->SetAudioBalanceValue(isAudioBalanceEnable ? audioBalance : 0.0f);
