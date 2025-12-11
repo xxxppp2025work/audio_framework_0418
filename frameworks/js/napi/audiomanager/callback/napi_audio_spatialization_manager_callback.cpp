@@ -78,7 +78,7 @@ void NapiAudioSpatializationEnabledChangeCallback::SaveSpatializationEnabledChan
         CHECK_AND_RETURN_LOG(status == napi_ok && callback != nullptr,
             "NapiAudioSpatializationEnabledChangeCallback: creating reference for callback fail");
 
-        std::shared_ptr<AutoRef> cb = std::make_shared<AutoRef>(env_, callback);
+        std::shared_ptr<AutoRef> cb = std::make_shared<AutoRef>(env_, callback, cbName.c_str());
         CHECK_AND_RETURN_LOG(cb != nullptr, "NapiAudioSpatializationEnabledChangeCallback: creating callback failed");
         spatializationEnabledChangeCbList_.push_back(cb);
     } else if (!cbName.compare(SPATIALIZATION_ENABLED_CHANGE_FOR_ANY_DEVICES_CALLBACK_NAME)) {
@@ -92,7 +92,7 @@ void NapiAudioSpatializationEnabledChangeCallback::SaveSpatializationEnabledChan
         CHECK_AND_RETURN_LOG(status == napi_ok && callback != nullptr,
             "NapiAudioSpatializationEnabledChangeCallback: creating reference for callback fail");
 
-        std::shared_ptr<AutoRef> cb = std::make_shared<AutoRef>(env_, callback);
+        std::shared_ptr<AutoRef> cb = std::make_shared<AutoRef>(env_, callback, cbName.c_str());
         CHECK_AND_RETURN_LOG(cb != nullptr, "NapiAudioSpatializationEnabledChangeCallback: creating callback failed");
         spatializationEnabledChangeCbForAnyDeviceList_.push_back(cb);
     }
@@ -288,7 +288,7 @@ void NapiAudioCurrentSpatializationEnabledChangeCallback::SaveCurrentSpatializat
     CHECK_AND_RETURN_LOG(status == napi_ok && callback != nullptr,
         "NapiAudioCurrentSpatializationEnabledChangeCallback: creating reference for callback fail");
 
-    std::shared_ptr<AutoRef> cb = std::make_shared<AutoRef>(env_, callback);
+    std::shared_ptr<AutoRef> cb = std::make_shared<AutoRef>(env_, callback, cbName.c_str());
     CHECK_AND_RETURN_LOG(cb != nullptr, "NapiAudioCurrentSpatializationEnabledChangeCallback:creating callback failed");
 
     spatializationEnabledChangeCbForCurrentDeviceList_.push_back(cb);
@@ -449,7 +449,7 @@ void NapiAudioHeadTrackingEnabledChangeCallback::SaveHeadTrackingEnabledChangeCa
         CHECK_AND_RETURN_LOG(status == napi_ok && callback != nullptr,
             "NapiAudioHeadTrackingEnabledChangeCallback: creating reference for callback fail");
 
-        std::shared_ptr<AutoRef> cb = std::make_shared<AutoRef>(env_, callback);
+        std::shared_ptr<AutoRef> cb = std::make_shared<AutoRef>(env_, callback, cbName.c_str());
         CHECK_AND_RETURN_LOG(cb != nullptr, "NapiAudioHeadTrackingEnabledChangeCallback: creating callback failed");
 
         headTrackingEnabledChangeCbList_.push_back(cb);
@@ -464,7 +464,7 @@ void NapiAudioHeadTrackingEnabledChangeCallback::SaveHeadTrackingEnabledChangeCa
         CHECK_AND_RETURN_LOG(status == napi_ok && callback != nullptr,
             "NapiAudioHeadTrackingEnabledChangeCallback: creating reference for callback fail");
 
-        std::shared_ptr<AutoRef> cb = std::make_shared<AutoRef>(env_, callback);
+        std::shared_ptr<AutoRef> cb = std::make_shared<AutoRef>(env_, callback, cbName.c_str());
         CHECK_AND_RETURN_LOG(cb != nullptr, "NapiAudioHeadTrackingEnabledChangeCallback: creating callback failed");
 
         headTrackingEnabledChangeCbForAnyDeviceList_.push_back(cb);
@@ -664,6 +664,9 @@ void NapiAdaptiveSpatialRenderingEnabledChangeCallback::SaveAdaptiveSpatialRende
     std::lock_guard<std::mutex> lock(mutex_);
     napi_ref callback = nullptr;
     const int32_t refCount = ARGS_ONE;
+
+    const char* cbName = "NapiAdaptiveSpatialRenderingEnabledChangeCallback::"
+                         "SaveAdaptiveSpatialRenderingEnabledChangeCallbackReference";
     for (auto it = adaptiveSpatialRenderingEnabledChangeCbForAnyDeviceList_.begin();
         it != adaptiveSpatialRenderingEnabledChangeCbForAnyDeviceList_.end(); ++it) {
         bool isSameCallback = NapiAudioManagerCallback::IsSameCallback(env_, args, (*it)->cb_);
@@ -674,7 +677,7 @@ void NapiAdaptiveSpatialRenderingEnabledChangeCallback::SaveAdaptiveSpatialRende
     CHECK_AND_RETURN_LOG(status == napi_ok && callback != nullptr,
         "NapiAdaptiveSpatialRenderingEnabledChangeCallback: creating reference for callback fail");
 
-    std::shared_ptr<AutoRef> cb = std::make_shared<AutoRef>(env_, callback);
+    std::shared_ptr<AutoRef> cb = std::make_shared<AutoRef>(env_, callback, cbName);
     CHECK_AND_RETURN_LOG(cb != nullptr,
         "NapiAdaptiveSpatialRenderingEnabledChangeCallback: creating callback failed");
 

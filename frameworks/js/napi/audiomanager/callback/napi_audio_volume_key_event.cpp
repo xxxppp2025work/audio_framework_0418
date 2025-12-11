@@ -89,7 +89,7 @@ void NapiAudioVolumeKeyEvent::SaveCallbackReference(const std::string &callbackN
     CHECK_AND_RETURN_LOG(status == napi_ok && callback != nullptr,
         "NapiAudioVolumeKeyEvent: creating reference for callback fail");
     callback_ = callback;
-    std::shared_ptr<AutoRef> cb = std::make_shared<AutoRef>(env_, callback);
+    std::shared_ptr<AutoRef> cb = std::make_shared<AutoRef>(env_, callback, callbackName.c_str());
     if (callbackName == VOLUME_KEY_EVENT_CALLBACK_NAME ||
         callbackName == VOLUME_DEGREE_CHANGE_EVENT_CALLBACK_NAME) {
         audioVolumeKeyEventJsCallback_ = cb;
@@ -226,7 +226,7 @@ void NapiAudioVolumeKeyEventEx::SaveCallbackReference(const std::string &callbac
 
     napi_status status = napi_create_reference(env_, callback, refCount, &callbackRef);
     CHECK_AND_RETURN_LOG(status == napi_ok && callbackRef != nullptr, "creating reference for callback fail");
-    std::shared_ptr<AutoRef> cb = std::make_shared<AutoRef>(env_, callbackRef);
+    std::shared_ptr<AutoRef> cb = std::make_shared<AutoRef>(env_, callbackRef, callbackName.c_str());
     audioVolumeKeyEventCbList_.push_back(cb);
     AUDIO_INFO_LOG("save callback ref success, list size [%{public}zu]", audioVolumeKeyEventCbList_.size());
 }
