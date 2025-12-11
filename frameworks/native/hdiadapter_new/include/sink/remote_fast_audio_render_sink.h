@@ -86,8 +86,8 @@ public:
 
     void SetDmDeviceType(uint16_t dmDeviceType, DeviceType deviceType) override;
 
-    void AddAppInfo(StreamUsage type, int32_t uid) override;
-    void RemoveAppInfo(StreamUsage type, int32_t uid) override;
+    void AddAppInfo(StreamUsage streamUsage, int32_t uid) override;
+    void RemoveAppInfo(StreamUsage streamUsage, int32_t uid) override;
 
 private:
     int32_t GetMmapBufferInfo(int &fd, uint32_t &totalSizeInframe, uint32_t &spanSizeInframe,

@@ -46,7 +46,6 @@
 #include "stream_dfx_manager.h"
 #include "audio_stream_enum.h"
 #include "audio_stream_concurrency_detector.h"
-#include "manager/hdi_adapter_manager.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B83
@@ -1082,7 +1081,6 @@ int32_t RendererInServer::StartInner()
         return ERR_ILLEGAL_STATE;
     }
     status_ = I_STATUS_STARTING;
-    AddSinkAppInfoForRemote();
     std::unique_lock<std::mutex> fadeLock(fadeoutLock_);
     AUDIO_INFO_LOG("fadeoutFlag_ = NO_FADING");
     fadeoutFlag_ = NO_FADING;
@@ -1161,7 +1159,6 @@ void RendererInServer::RecordStandbyTime(bool isStandby, bool isStandbyStart)
 
 void RendererInServer::PauseInner()
 {
-    RemoveSinkAppInfoForRemote();
     AudioPerformanceMonitor::GetInstance().PauseSilenceMonitor(streamIndex_);
     XperfAdapter::GetInstance().ReportStateChangeEventIfNeed(XPERF_EVENT_STOP, processConfig_.rendererInfo.streamUsage,
         streamIndex_, processConfig_.appInfo.appPid, processConfig_.appInfo.appUid);
@@ -1354,7 +1351,6 @@ int32_t RendererInServer::Stop()
             return ERR_ILLEGAL_STATE;
         }
         status_ = I_STATUS_STOPPING;
-        RemoveSinkAppInfoForRemote();
     }
     int32_t ret = StopInner();
     XperfAdapter::GetInstance().ReportStateChangeEventIfNeed(XPERF_EVENT_STOP,
@@ -1461,7 +1457,6 @@ int32_t RendererInServer::Release(bool isSwitchStream)
         HandleOperationStopped(RENDERER_STAGE_STOP_BY_RELEASE);
     }
     status_ = I_STATUS_RELEASED;
-    RemoveSinkAppInfoForRemote();
     DisableAllInnerCap();
 
     DisableDualTone();
@@ -2816,26 +2811,6 @@ int32_t RendererInServer::CreateServerBuffer()
 int32_t RendererInServer::GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag)
 {
     return stream_->GetLatencyWithFlag(latency, flag);
-}
-
-void RendererInServer::AddSinkAppInfoForRemote()
-{
-    uint32_t renderId = CoreServiceHandler::GetInstance().GetRenderOrSourceIdBySessionId(streamIndex_);
-    CHECK_AND_RETURN(renderId != HDI_INVALID_ID);
-    std::shared_ptr<IAudioRenderSink> audioRenderSink =
-        HdiAdapterManager::GetInstance().GetRenderSink(renderId, false);
-    CHECK_AND_RETURN_LOG(audioRenderSink != nullptr, "get sink failed");
-    audioRenderSink->AddAppInfo(processConfig_.rendererInfo.streamUsage, processConfig_.appInfo.actualAppUid);
-}
-
-void RendererInServer::RemoveSinkAppInfoForRemote()
-{
-    uint32_t renderId = CoreServiceHandler::GetInstance().GetRenderOrSourceIdBySessionId(streamIndex_);
-    CHECK_AND_RETURN(renderId != HDI_INVALID_ID);
-    std::shared_ptr<IAudioRenderSink> audioRenderSink =
-        HdiAdapterManager::GetInstance().GetRenderSink(renderId, false);
-    CHECK_AND_RETURN_LOG(audioRenderSink != nullptr, "get sink failed");
-    audioRenderSink->RemoveAppInfo(processConfig_.rendererInfo.streamUsage, processConfig_.appInfo.actualAppUid);
 }
 } // namespace AudioStandard
 } // namespace OHOS

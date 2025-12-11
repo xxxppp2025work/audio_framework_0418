@@ -3491,23 +3491,6 @@ HWTEST(AudioUtilsUnitTest, GetStreamUsagesByVolumeType_001, TestSize.Level1)
 }
 
 /**
-* @tc.name  : Test GenerateAppInfoStr  API
-* @tc.type  : FUNC
-* @tc.number: GenerateAppInfoStr_001
-* @tc.desc  : Test GenerateAppInfoStr API
-*/
-HWTEST(AudioUtilsUnitTest, GenerateAppInfoStr_001, TestSize.Level1)
-{
-    std::unordered_map<int32_t, std::set<AudioStreamType>> streamAppInfoMap = {
-        {20000001, {STREAM_MUSIC, STREAM_MOVIE}},
-        {20000002, {}},
-    };
-    std::string ret = "";
-    ret = GenerateAppInfoStr(streamAppInfoMap);
-    EXPECT_NE(ret, "");
-}
-
-/**
  * @tc.name  : Test ConvertAudioRenderRateToSpeed API with normal rate
  * @tc.type  : FUNC
  * @tc.number: ConvertAudioRenderRateToSpeed_001
@@ -3530,6 +3513,23 @@ HWTEST(AudioUtilsUnitTest, ConvertAudioRenderRateToSpeed_001, TestSize.Level1)
     renderRate = static_cast<AudioRendererRate>(999);
     ret = ConvertAudioRenderRateToSpeed(renderRate);
     EXPECT_FLOAT_EQ(ret, 1.0f);
+}
+
+/**
+* @tc.name  : Test GenerateAppInfoStr  API
+* @tc.type  : FUNC
+* @tc.number: GenerateAppInfoStr_001
+* @tc.desc  : Test GenerateAppInfoStr API
+*/
+HWTEST(AudioUtilsUnitTest, GenerateAppInfoStr_001, TestSize.Level1)
+{
+    std::unordered_map<int32_t, std::set<AudioStreamType>> streamAppInfoMap = {
+        {20000001, {STREAM_MUSIC, STREAM_MOVIE}},
+        {20000002, {}},
+    };
+    std::string ret = "";
+    ret = GenerateAppInfoStr(streamAppInfoMap);
+    EXPECT_NE(ret, "");
 }
 
 } // namespace AudioStandard
