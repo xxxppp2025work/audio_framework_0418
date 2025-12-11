@@ -2138,6 +2138,21 @@ HWTEST_F(AudioCoreServiceUnitTest, UpdateAppInfoWhenMoveDevice_001, TestSize.Lev
 
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->sessionId_ = 100001;
+    streamDesc->audioMode_ = AUDIO_MODE_PLAYBACK;
+    streamDesc->appInfo_.appUid = 2000001;
+
+    std::shared_ptr<AudioPipeInfo> newPipeInfo = std::make_shared<AudioPipeInfo>();
+    newPipeInfo->id_ = 512;
+    newPipeInfo->pipeRole_ = PIPE_ROLE_OUTPUT;
+
+    audioCoreService->UpdateAppInfoWhenMoveDevice(streamDesc, newPipeInfo);
+    EXPECT_NE(newPipeInfo->adapterName_, "remote");
+
+    newPipeInfo->adapterName_ = "remote";
+    newPipeInfo->pipeRole_ = PIPE_ROLE_NONE;
+    audioCoreService->UpdateAppInfoWhenMoveDevice(streamDesc, newPipeInfo);
+    EXPECT_EQ(newPipeInfo->adapterName_, "remote");
+
     std::shared_ptr<AudioDeviceDescriptor> oldDesc =
         std::make_shared<AudioDeviceDescriptor>(DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
     oldDesc->networkId_ = "NOT_LOCAL_NETWORK_ID";
@@ -2147,17 +2162,16 @@ HWTEST_F(AudioCoreServiceUnitTest, UpdateAppInfoWhenMoveDevice_001, TestSize.Lev
     streamDesc->oldDeviceDescs_.push_back(oldDesc);
     streamDesc->newDeviceDescs_.push_back(newDesc);
 
-    std::shared_ptr<AudioPipeInfo> newPipeInfo = std::make_shared<AudioPipeInfo>();
-    newPipeInfo->id_ = 512;
-    newPipeInfo->adapterName_ = "remote";
-    newPipeInfo->pipeRole_ = PIPE_ROLE_OUTPUT;
-
     std::shared_ptr<AudioPipeInfo> oldPipeInfo = std::make_shared<AudioPipeInfo>();
     oldPipeInfo->id_ = 1024;
     oldPipeInfo->adapterName_ = "remote";
     oldPipeInfo->streamDescriptors_.push_back(streamDesc);
     AudioPipeManager::GetPipeManager()->AddAudioPipeInfo(oldPipeInfo);
 
+    audioCoreService->AddAppInfoByStreamDesc(streamDesc);
+    audioCoreService->RemoveAppInfoByStreamDesc(streamDesc);
+
+    newPipeInfo->pipeRole_ = PIPE_ROLE_OUTPUT;
     audioCoreService->UpdateAppInfoWhenMoveDevice(streamDesc, newPipeInfo);
     EXPECT_EQ(newPipeInfo->adapterName_, "remote");
 
@@ -2176,6 +2190,9 @@ HWTEST_F(AudioCoreServiceUnitTest, UpdateAppInfoWhenMoveDevice_002, TestSize.Lev
 
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->sessionId_ = 100001;
+    streamDesc->audioMode_ = AUDIO_MODE_RECORD;
+    streamDesc->appInfo_.appUid = 2000002;
+
     std::shared_ptr<AudioDeviceDescriptor> oldDesc =
         std::make_shared<AudioDeviceDescriptor>(DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
     oldDesc->networkId_ = "NOT_LOCAL_NETWORK_ID";
@@ -2195,6 +2212,9 @@ HWTEST_F(AudioCoreServiceUnitTest, UpdateAppInfoWhenMoveDevice_002, TestSize.Lev
     oldPipeInfo->adapterName_ = "remote";
     oldPipeInfo->streamDescriptors_.push_back(streamDesc);
     AudioPipeManager::GetPipeManager()->AddAudioPipeInfo(oldPipeInfo);
+
+    audioCoreService->AddAppInfoByStreamDesc(streamDesc);
+    audioCoreService->RemoveAppInfoByStreamDesc(streamDesc);
 
     audioCoreService->UpdateAppInfoWhenMoveDevice(streamDesc, newPipeInfo);
     EXPECT_EQ(newPipeInfo->adapterName_, "remote");

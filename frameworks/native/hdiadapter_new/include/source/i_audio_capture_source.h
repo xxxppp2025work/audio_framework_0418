@@ -97,8 +97,8 @@ public:
         uint32_t &byteSizePerFrame, uint32_t &syncInfoSize) NOT_SUPPORT_RET
     virtual int32_t GetMmapHandlePosition(uint64_t &frames, int64_t &timeSec, int64_t &timeNanoSec) NOT_SUPPORT_RET
 
-    virtual void AddAppInfo(SourceType type, int32_t uid) {}
-    virtual void RemoveAppInfo(SourceType type, int32_t uid) {}
+    virtual void AddAppInfo(SourceType sourceType, int32_t uid) {}
+    virtual void RemoveAppInfo(SourceType sourceType, int32_t uid) {}
 };
 
 } // namespace AudioStandard

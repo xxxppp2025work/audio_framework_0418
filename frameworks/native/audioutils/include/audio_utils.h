@@ -634,21 +634,7 @@ std::string ConvertToStringForChannel(const AudioChannel channel);
 uint8_t* ReallocVectorBufferAndClear(std::vector<uint8_t> &buffer, const size_t bufLength);
 
 template <typename T>
-std::string GenerateAppInfoStr(
-    const std::unordered_map<int32_t, std::set<T>> &streamAppInfoMap)
-{
-    std::ostringstream appInfoStream;
-    appInfoStream << "AppInfo=";
-    bool first = true;
-    for (const auto &it : streamAppInfoMap) {
-        if (!first) {
-            appInfoStream << ";";
-        }
-        appInfoStream << "0," << it.first;
-        first = false;
-    }
-    return appInfoStream.str();
-}
+std::string GenerateAppInfoStr(const std::unordered_map<int32_t, std::set<T>> &streamAppInfoMap);
 
 float ConvertAudioRenderRateToSpeed(AudioRendererRate renderRate);
 
