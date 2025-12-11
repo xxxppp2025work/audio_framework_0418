@@ -1171,12 +1171,6 @@ std::string AudioCoreService::GetAdapterNameBySessionId(uint32_t sessionId)
     return adapterName;
 }
 
-uint32_t AudioCoreService::GetRenderOrSourceIdBySessionId(uint32_t sessionId)
-{
-    uint32_t renderId = pipeManager_->GetRenderOrSourceIdBySessionId(sessionId);
-    return renderId;
-}
-
 int32_t AudioCoreService::GetProcessDeviceInfoBySessionId(uint32_t sessionId,
     AudioDeviceDescriptor &deviceInfo, AudioStreamInfo &streamInfo)
 {
@@ -3555,6 +3549,20 @@ void AudioCoreService::HandleRingToDefaultSceneChange(AudioScene lastAudioScene,
     }
 }
 
+void AudioCoreService::UpdateAppInfoByStreamDesc(const std::shared_ptr<AudioStreamDescriptor> &streamDesc)
+{
+    CHECK_AND_RETURN(streamDesc != nullptr, "streamDesc is null");
+    uint32_t pipeId = pipeManager_->GetRenderOrSourceIdBySessionId(streamDesc->sessionId_);
+    CHECK_AND_RETURN(pipeId != HDI_INVALID_ID);
+    if (streamDesc->audioMode_ == AUDIO_MODE_PLAYBACK) {
+        AudioServerProxy::GetInstance().AddSinkAppInfoWhenMoveDevice(pipeId,
+            static_cast<int32_t>(streamDesc->capturerInfo_.sourceType), streamDesc->appInfo_.appUid);
+    } else if (streamDesc->audioMode_ == AUDIO_MODE_RECORD) {
+        AudioServerProxy::GetInstance().AddSourceAppInfoWhenMoveDevice(pipeId,
+            static_cast<int32_t>(streamDesc->capturerInfo_.sourceType), streamDesc->appInfo_.appUid);
+    }
+}
+
 void AudioCoreService::UpdateAppInfoWhenMoveDevice(std::shared_ptr<AudioStreamDescriptor> streamDesc,
     std::shared_ptr<AudioPipeInfo> pipeInfo)
 {
@@ -3562,7 +3570,7 @@ void AudioCoreService::UpdateAppInfoWhenMoveDevice(std::shared_ptr<AudioStreamDe
     uint32_t prePipeId = HDI_INVALID_ID;
     if (streamDesc->oldDeviceDescs_.size() > 0 &&
         streamDesc->oldDeviceDescs_.front()->IsRemote()) {
-        prePipeId = AudioPipeManager::GetPipeManager()->GetRenderOrSourceIdBySessionId(streamDesc->sessionId_);
+        prePipeId = pipeManager_->GetRenderOrSourceIdBySessionId(streamDesc->sessionId_);
     }
     CHECK_AND_RETURN_LOG(prePipeId != pipeInfo->id_, "same pipe no need update");
 
