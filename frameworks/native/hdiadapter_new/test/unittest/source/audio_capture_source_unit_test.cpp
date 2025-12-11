@@ -350,11 +350,8 @@ HWTEST_F(AudioCaptureSourceUnitTest, PrimarySourceUnitTest_014, TestSize.Level1)
 }
 
 /**
-
 @tc.name : Test PrimarySource API
-
 @tc.number : PrimarySourceUnitTest_015
-
 @tc.desc : Test offload source CaptureFrameEC
 */
 HWTEST_F(AudioCaptureSourceUnitTest, PrimarySourceUnitTest_015, TestSize.Level1)
@@ -393,6 +390,88 @@ HWTEST_F(AudioCaptureSourceUnitTest, PrimarySourceUnitTest_015, TestSize.Level1)
     EXPECT_EQ(offloadSource_->CaptureFrameWithEc(&fdesc, replyBytes, &fdescEc, replyBytesEc), SUCCESS);
     offloadSource_->attr_.sourceType = SOURCE_TYPE_LIVE;
     EXPECT_EQ(offloadSource_->CaptureFrameWithEc(&fdesc, replyBytes, &fdescEc, replyBytesEc), SUCCESS);
+}
+
+/**
+@tc.name : Test PrimarySource API
+@tc.number : PrimarySourceUnitTest_015
+@tc.desc : Test HandeleCapFrame
+*/
+HWTEST_F(AudioCaptureSourceUnitTest, HandeleCapFrame_001, TestSize.Level1)
+{
+    auto Source_ = std::make_shared<AudioCaptureSource>(10004, "device001");
+    if (offloadSource_ == nullptr) {
+        return;
+    }
+    attr_.adapterName = "primary";
+    attr_.sampleRate = 48000; // 48000: sample rate
+    attr_.channel = 2; // 2: channel
+    attr_.format = SAMPLE_S16LE;
+    attr_.channelLayout = 3; // 3: channel layout
+    attr_.deviceType = DEVICE_TYPE_MIC;
+    attr_.openMicSpeaker = 1;
+    Source_->Init(attr_);
+
+    uint64_t replyBytes = 0;
+    uint64_t replyBytesEc = 0;
+    std::vector buffer{'8', '8', '8', '8', '8', '8', '8', '8'};
+    std::vector bufferEc{'8', '8', '8', '8', '8', '8', '8', '8'};
+    FrameDesc fdesc = {
+        .frame = buffer.data(),
+        .frameLen = buffer.size(),
+    };
+    FrameDesc fdescEc = {
+        .frame = bufferEc.data(),
+        .frameLen = bufferEc.size(),
+    };
+    struct AudioCaptureFrameInfo frameInfo = {};
+    int32_t status = Source_->HandeleCapFrame(&fdesc, replyBytes, &fdescEc, frameInfo);
+    EXPECT_EQ(status, ERR_INVALID_HANDLE);
+    frameInfo.frame = std::vector<uint8_t> inputFrame(DEFAULT_SIZE, 0);
+    status = Source_->HandeleCapFrame(&fdesc, replyBytes, &fdescEc, frameInfo);
+    EXPECT_EQ(status, ERR_INVALID_READ);
+}
+
+/**
+@tc.name : Test PrimarySource API
+@tc.number : PrimarySourceUnitTest_015
+@tc.desc : Test HandeleCapFrame
+*/
+HWTEST_F(AudioCaptureSourceUnitTest, HandeleCapFrame_002, TestSize.Level1)
+{
+    auto Source_ = std::make_shared<AudioCaptureSource>(10004, "device001");
+    if (offloadSource_ == nullptr) {
+        return;
+    }
+    attr_.adapterName = "primary";
+    attr_.sampleRate = 48000; // 48000: sample rate
+    attr_.channel = 2; // 2: channel
+    attr_.format = SAMPLE_S16LE;
+    attr_.channelLayout = 3; // 3: channel layout
+    attr_.deviceType = DEVICE_TYPE_MIC;
+    attr_.openMicSpeaker = 1;
+    Source_->Init(attr_);
+
+    uint64_t replyBytes = 0;
+    uint64_t replyBytesEc = 0;
+    std::vector buffer{'8', '8', '8', '8', '8', '8', '8', '8'};
+    std::vector bufferEc{'8', '8', '8', '8', '8', '8', '8', '8'};
+    FrameDesc fdesc = {
+        .frame = buffer.data(),
+        .frameLen = buffer.size(),
+    };
+    FrameDesc fdescEc = {
+        .frame = bufferEc.data(),
+        .frameLen = bufferEc.size(),
+    };
+    struct AudioCaptureFrameInfo frameInfo = {
+        .replyBytes = fdesc.frameLen,
+    };
+    int32_t status = Source_->HandeleCapFrame(&fdesc, replyBytes, &fdescEc, frameInfo);
+    EXPECT_EQ(status, SUCCESS);
+    frameInfo.frame = std::vector<uint8_t> inputFrame(4, 0);
+    status = Source_->HandeleCapFrame(&fdesc, replyBytes, &fdescEc, frameInfo);
+    EXPECT_EQ(status, SUCCESS);
 }
 
 
