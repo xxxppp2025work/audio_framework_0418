@@ -83,6 +83,8 @@ static const std::map<AudioStreamType, StreamUsage> STREAM_TYPE_USAGE_MAP = {
     {STREAM_SYSTEM_ENFORCED, STREAM_USAGE_ENFORCED_TONE},
     {STREAM_ULTRASONIC, STREAM_USAGE_ULTRASONIC},
     {STREAM_VOICE_RING, STREAM_USAGE_VOICE_RINGTONE},
+    {STREAM_ANNOUNCEMENT, STREAM_USAGE_ANNOUNCEMENT},
+    {STREAM_EMERGENCY, STREAM_USAGE_EMERGENCY}
 };
 
 static const std::map<AudioFlag, int32_t> OUTPUT_ROUTE_TO_STREAM_MAP = {
@@ -430,6 +432,14 @@ std::shared_ptr<AudioRenderer> AudioRenderer::CreateRenderer(const AudioRenderer
         AudioRenderer::SendRendererCreateError(rendererOptions.rendererInfo.streamUsage, ERR_INVALID_PARAM);
         AUDIO_ERR_LOG("ULTRASONIC can only create by MSDP");
         return nullptr;
+    }
+
+    if ((audioStreamType == STREAM_ANNOUNCEMENT) || (audioStreamType == STREAM_EMERGENCY)) {
+        if (!PermissionUtil::VerifySystemPermission()) {
+            AudioRenderer::SendRendererCreateError(rendererOptions.rendererInfo.streamUsage, ERR_PERMISSION_DENIED);
+            AUDIO_ERR_LOG("ANNOUNCEMENT or EMERGENCY can only create by system app");
+            return nullptr;
+        }
     }
 
     auto audioRenderer = std::make_shared<AudioRendererPrivate>(audioStreamType, appInfo, false);
