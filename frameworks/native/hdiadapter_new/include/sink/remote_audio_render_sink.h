@@ -110,6 +110,7 @@ private:
     void InitAudioSampleAttr(RemoteAudioSampleAttributes &param, RemoteAudioCategory type);
     void InitDeviceDesc(RemoteAudioDeviceDescriptor &deviceDesc);
     int32_t CreateRender(RemoteAudioCategory type);
+    void DestroyRender();
     int32_t DoSetOutputRoute(void);
     void CheckUpdateState(char *data, uint64_t len);
     int32_t RenderFrame(char &data, uint64_t len, uint64_t &writeLen, RemoteAudioCategory type);
