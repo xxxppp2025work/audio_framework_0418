@@ -970,8 +970,8 @@ enum ProcessClusterOperation {
     CREATE_EXTRA_PROCESSCLUSTER
 };
 
-//std::unordered_map<std::pair<mainkey, subkey>, code>
-const std::unordered_map<std::pair<std::string, std::string>, HdiSetParamCommandCode> MainKeyAndSubkeyToCodeMap = {
+//std::map<std::pair<mainkey, subkey>, code>
+const std::map<std::pair<std::string, std::string>, HdiSetParamCommandCode> MainKeyAndSubkeyToCodeMap = {
     {{"audio_effect", "update_audio_effect_type"}, HDI_EXTRA_SCENE_TYPE},
     {{"device_status", "fold_state"}, HDI_FOLD_STATE},
     {{"device_status", "lid_state"}, HDI_LID_STATE},

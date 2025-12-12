@@ -737,7 +737,7 @@ void AudioEffectChain::SetSuperLoudnessMode(const std::string &superLoudnessMode
         superLoudnessMode_ = 1;
     } else if (superLoudnessMode == "music_off") {
         superLoudnessMode_ = 0;
-    } 
+    }
 }
 } // namespace AudioStandard
 } // namespace OHOS

@@ -43,19 +43,24 @@ const std::vector<std::string> AUDIO_PERSISTENCE_SCENE {"SCENE_VOIP_DOWN"};
 }
 const std::unordered_map<HdiSetParamCommandCode, std::function<void(std::shared_ptr<AudioEffectChain>, std::string)>>
     ParamCodeToUpdateEffectChainParamTable = {
-    {HdiSetParamCommandCode::HDI_EXTRA_SCENE_TYPE, [](std::shared_ptr<AudioEffectChain> audioEffectChain, std::string value) {
+    {HdiSetParamCommandCode::HDI_EXTRA_SCENE_TYPE, [](std::shared_ptr<AudioEffectChain> audioEffectChain,
+        std::string value) {
         audioEffectChain->SetExtraSceneType(value);
     }},
-    {HdiSetParamCommandCode::HDI_FOLD_STATE, [](std::shared_ptr<AudioEffectChain> audioEffectChain, std::string value) {
+    {HdiSetParamCommandCode::HDI_FOLD_STATE, [](std::shared_ptr<AudioEffectChain> audioEffectChain,
+        std::string value) {
         audioEffectChain->SetFoldState(value);
     }},
-    {HdiSetParamCommandCode::HDI_LID_STATE, [](std::shared_ptr<AudioEffectChain> audioEffectChain, std::string value) {
+    {HdiSetParamCommandCode::HDI_LID_STATE, [](std::shared_ptr<AudioEffectChain> audioEffectChain,
+        std::string value) {
         audioEffectChain->SetLidState(value);
     }},
-    {HdiSetParamCommandCode::HDI_OUTDOOR_MODE, [](std::shared_ptr<AudioEffectChain> audioEffectChain, std::string value) {
+    {HdiSetParamCommandCode::HDI_OUTDOOR_MODE, [](std::shared_ptr<AudioEffectChain> audioEffectChain,
+        std::string value) {
         audioEffectChain->SetOutdoorMode(value);
     }},
-    {HdiSetParamCommandCode::HDI_SUPER_LOUDNESS_MODE, [](std::shared_ptr<AudioEffectChain> audioEffectChain, std::string value) {
+    {HdiSetParamCommandCode::HDI_SUPER_LOUDNESS_MODE, [](std::shared_ptr<AudioEffectChain> audioEffectChain,
+        std::string value) {
         audioEffectChain->SetSuperLoudnessMode(value);
     }},
 };
@@ -423,6 +428,7 @@ void AudioEffectChainManager::ConfigureAudioEffectChain(std::shared_ptr<AudioEff
         auto tempUpdateEffectChainParam = ParamCodeToUpdateEffectChainParamMap_.find(it.first);
         if (tempUpdateEffectChainParam != ParamCodeToUpdateEffectChainParamMap_.end()) {
             tempUpdateEffectChainParam->second(audioEffectChain, it.second);
+        }
     }
 }
 
@@ -1028,8 +1034,6 @@ void AudioEffectChainManager::UpdateParamExtra(
         mainkey.c_str(), subkey.c_str(), value.c_str());
     SendAudioParamToHDI(code, value, DEVICE_TYPE_SPEAKER);
     SendAudioParamToARM(code, value);
-    };
-
 }
 // LCOV_EXCL_STOP
 
