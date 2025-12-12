@@ -50,6 +50,9 @@ ohos_shared_library("audio") {
       "audiocapturer/callback/napi_capturer_period_position_callback.cpp",
       "audiocapturer/callback/napi_capturer_position_callback.cpp",
       "audiocapturer/napi_audio_capturer.cpp",
+      "audioloopback/callback/napi_audio_loopback_callback.cpp",
+      "audioloopback/callback/napi_audio_loopback_callback_inner.cpp",
+      "audioloopback/napi_audio_loopback.cpp",
       "audiomanager/callback/napi_active_volume_type_change_callback.cpp",
       "audiomanager/callback/napi_appvolume_change_callback.cpp",
       "audiomanager/callback/napi_audio_capturer_state_callback.cpp",
@@ -67,9 +70,9 @@ ohos_shared_library("audio") {
       "audiomanager/callback/napi_audio_session_input_device_callback.cpp",
       "audiomanager/callback/napi_audio_session_state_callback.cpp",
       "audiomanager/callback/napi_audio_spatialization_manager_callback.cpp",
-      "audiomanager/callback/napi_audio_volume_key_event.cpp",
       "audiomanager/callback/napi_audio_stream_volume_change_callback.cpp",
       "audiomanager/callback/napi_audio_system_volume_change_callback.cpp",
+      "audiomanager/callback/napi_audio_volume_key_event.cpp",
       "audiomanager/napi_audio_collaborative_manager.cpp",
       "audiomanager/napi_audio_effect_manager.cpp",
       "audiomanager/napi_audio_interrupt_manager.cpp",
@@ -89,15 +92,12 @@ ohos_shared_library("audio") {
       "audiorenderer/callback/napi_renderer_period_position_callback.cpp",
       "audiorenderer/callback/napi_renderer_position_callback.cpp",
       "audiorenderer/napi_audio_renderer.cpp",
-      "audioloopback/callback/napi_audio_loopback_callback_inner.cpp",
-      "audioloopback/callback/napi_audio_loopback_callback.cpp",
-      "audioloopback/napi_audio_loopback.cpp",
       "common/napi_async_work.cpp",
       "common/napi_audio_entry.cpp",
       "common/napi_audio_enum.cpp",
       "common/napi_audio_error.cpp",
-      "common/napi_param_utils.cpp",
       "common/napi_dfx_utils.cpp",
+      "common/napi_param_utils.cpp",
     ]
   }
 
@@ -106,8 +106,8 @@ ohos_shared_library("audio") {
     "../../../services/audio_policy:audio_policy_client",
     "../../../services/audio_service:audio_client",
     "../../native/audiocapturer:audio_capturer",
-    "../../native/audiorenderer:audio_renderer",
     "../../native/audioloopback:audio_loopback",
+    "../../native/audiorenderer:audio_renderer",
     "../../native/audioutils:audio_utils",
   ]
 
@@ -118,6 +118,10 @@ ohos_shared_library("audio") {
     sources += [ "audiorenderer/napi_toneplayer.cpp" ]
 
     deps += [ "../../native/toneplayer:audio_toneplayer" ]
+  }
+
+  if (audio_framework_feature_multi_alarm_level) {
+    defines += [ "MULTI_ALARM_LEVEL" ]
   }
 
   external_deps = [
@@ -135,9 +139,9 @@ ohos_shared_library("audio") {
     "init:libbegetutil",
     "ipc:ipc_single",
     "libuv:uv",
-    "napi:ace_napi",
     "media_foundation:media_monitor_client",
     "media_foundation:media_monitor_common",
+    "napi:ace_napi",
   ]
 
   if (audio_framework_feature_hiview_enable) {
