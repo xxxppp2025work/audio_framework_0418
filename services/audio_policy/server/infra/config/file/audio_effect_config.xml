@@ -148,6 +148,8 @@
             <streamUsage name="STREAM_USAGE_ACCESSIBILITY" scene="SCENE_SPEECH"/>
             <streamUsage name="STREAM_USAGE_ALARM" scene="SCENE_RING"/>
             <streamUsage name="STREAM_USAGE_RINGTONE" scene="SCENE_RING"/>
+            <streamUsage name="STREAM_USAGE_ANNOUNCEMENT" scene="SCENE_RING"/>
+            <streamUsage name="STREAM_USAGE_EMERGENCY" scene="SCENE_RING"/>
         </sceneMap>
     </postProcess>
 </audio_effects_conf>
