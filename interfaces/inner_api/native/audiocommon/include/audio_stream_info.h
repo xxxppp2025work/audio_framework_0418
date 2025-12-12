@@ -173,9 +173,19 @@ enum AudioStreamType {
     STREAM_APP = 28,
 
     /**
+     * Indicates audio streams for announcement.
+     */
+    STREAM_ANNOUNCEMENT = 29,
+
+    /**
+     * Indicates audio streams for emergency.
+     */
+    STREAM_EMERGENCY = 30,
+
+    /**
      * Indicates the max value of audio stream type (except STREAM_ALL).
      */
-    STREAM_TYPE_MAX = STREAM_APP,
+    STREAM_TYPE_MAX = STREAM_EMERGENCY,
 
     /**
      * Indicates audio streams used for only one volume bar of a device.
@@ -218,7 +228,9 @@ enum StreamUsage {
     STREAM_USAGE_VOICE_MODEM_COMMUNICATION,
     STREAM_USAGE_VOICE_RINGTONE,
     STREAM_USAGE_VOICE_CALL_ASSISTANT,
-    STREAM_USAGE_MAX = STREAM_USAGE_VOICE_CALL_ASSISTANT
+    STREAM_USAGE_ANNOUNCEMENT,
+    STREAM_USAGE_EMERGENCY,
+    STREAM_USAGE_MAX = STREAM_USAGE_EMERGENCY
 };
 
 /**
@@ -578,6 +590,8 @@ const std::vector<StreamUsage> AUDIO_SUPPORTED_STREAM_USAGES {
     STREAM_USAGE_VOICE_MODEM_COMMUNICATION,
     STREAM_USAGE_VOICE_RINGTONE,
     STREAM_USAGE_VOICE_CALL_ASSISTANT,
+    STREAM_USAGE_ANNOUNCEMENT,
+    STREAM_USAGE_EMERGENCY
 };
 
 enum SetLoudVolMode {
