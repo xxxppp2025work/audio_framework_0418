@@ -41,6 +41,24 @@ const std::unordered_map<std::string, std::string> AUDIO_PERSISTENCE_EFFECT_KEY 
 };
 const std::vector<std::string> AUDIO_PERSISTENCE_SCENE {"SCENE_VOIP_DOWN"};
 }
+const std::unordered_map<HdiSetParamCommandCode, std::function<void(std::shared_ptr<AudioEffectChain>, std::string)>>
+    ParamCodeToUpdateEffectChainParamTable = {
+    {HdiSetParamCommandCode::HDI_EXTRA_SCENE_TYPE, [](std::shared_ptr<AudioEffectChain> audioEffectChain, std::string value) {
+        audioEffectChain->SetExtraSceneType(value);
+    }},
+    {HdiSetParamCommandCode::HDI_FOLD_STATE, [](std::shared_ptr<AudioEffectChain> audioEffectChain, std::string value) {
+        audioEffectChain->SetFoldState(value);
+    }},
+    {HdiSetParamCommandCode::HDI_LID_STATE, [](std::shared_ptr<AudioEffectChain> audioEffectChain, std::string value) {
+        audioEffectChain->SetLidState(value);
+    }},
+    {HdiSetParamCommandCode::HDI_OUTDOOR_MODE, [](std::shared_ptr<AudioEffectChain> audioEffectChain, std::string value) {
+        audioEffectChain->SetOutdoorMode(value);
+    }},
+    {HdiSetParamCommandCode::HDI_SUPER_LOUDNESS_MODE, [](std::shared_ptr<AudioEffectChain> audioEffectChain, std::string value) {
+        audioEffectChain->SetSuperLoudnessMode(value);
+    }},
+};
 
 // LCOV_EXCL_START
 static int32_t CheckValidEffectLibEntry(const std::shared_ptr<AudioEffectLibEntry> &libEntry, const std::string &effect,
@@ -394,15 +412,18 @@ void AudioEffectChainManager::ConfigureAudioEffectChain(std::shared_ptr<AudioEff
     const std::string &effectMode)
 {
     audioEffectChain->SetEffectMode(effectMode);
-    audioEffectChain->SetExtraSceneType(extraSceneType_);
     audioEffectChain->SetSpatialDeviceType(spatialDeviceType_);
     audioEffectChain->SetSpatializationSceneType(spatializationSceneType_);
     bool enabled = IsSpatializationEnabledForChains();
     audioEffectChain->SetSpatializationEnabled(enabled);
-    audioEffectChain->SetLidState(lidState_);
-    audioEffectChain->SetFoldState(foldState_);
     audioEffectChain->SetAbsVolumeStateToEffectChain(absVolumeState_);
     audioEffectChain->SetEarphoneProduct(earphoneProduct_);
+
+    for (auto it : ParamCodeToValueMap_) {
+        auto tempUpdateEffectChainParam = ParamCodeToUpdateEffectChainParamMap_.find(it.first);
+        if (tempUpdateEffectChainParam != ParamCodeToUpdateEffectChainParamMap_.end()) {
+            tempUpdateEffectChainParam->second(audioEffectChain, it.second);
+    }
 }
 
 bool AudioEffectChainManager::CheckAndRemoveSessionID(const std::string &sessionID)
@@ -982,28 +1003,13 @@ void AudioEffectChainManager::SendAudioParamToARM(HdiSetParamCommandCode code, c
         if (audioEffectChain == nullptr) {
             continue;
         }
-
-        bool paramUpdated = false;
-        switch (code) {
-            case HDI_EXTRA_SCENE_TYPE:
-                audioEffectChain->SetExtraSceneType(value);
-                paramUpdated = true;
-                break;
-            case HDI_FOLD_STATE:
-                audioEffectChain->SetFoldState(value);
-                paramUpdated = true;
-                break;
-            case HDI_LID_STATE:
-                audioEffectChain->SetLidState(value);
-                paramUpdated = true;
-                break;
-            default:
-                break;
-        }
-
-        if (paramUpdated && audioEffectChain->UpdateEffectParam() != SUCCESS) {
+        auto it = ParamCodeToUpdateEffectChainParamTable.find(code);
+        CHECK_AND_RETURN_LOG(it != ParamCodeToUpdateEffectChainParamTable.end(),
+            "no find in ParamCodeToUpdateEffectChainParamTable, code: %{public}d", code);
+        it->second(audioEffectChain, value);
+        if (audioEffectChain->UpdateEffectParam() != SUCCESS) {
             AUDIO_WARNING_LOG("Update effect chain failed for code %{public}d and value %{public}s",
-                              code, value.c_str());
+                code, value.c_str());
         }
     }
 }
@@ -1014,24 +1020,16 @@ void AudioEffectChainManager::UpdateParamExtra(
     const std::string &mainkey, const std::string &subkey, const std::string &value)
 {
     std::lock_guard<std::mutex> lock(dynamicMutex_);
-    auto updateParam = [&](std::string &param, HdiSetParamCommandCode code) {
-        AUDIO_INFO_LOG("Set %{public}s: %{public}s to hdi and arm", subkey.c_str(), value.c_str());
-        param = value;
-        SendAudioParamToHDI(code, value, DEVICE_TYPE_SPEAKER);
-        SendAudioParamToARM(code, value);
+    auto it = MainKeyAndSubkeyToCodeMap.find({mainkey, subkey});
+    CHECK_AND_RETURN_LOG(it != MainKeyAndSubkeyToCodeMap.end(), "no find, no need updateParam");
+    HdiSetParamCommandCode code = it->second;
+    ParamCodeToValueMap_[code] = value;
+    AUDIO_INFO_LOG("Set Param, mainkey: %{public}s, subkey: %{public}s, value: %{public}s",
+        mainkey.c_str(), subkey.c_str(), value.c_str());
+    SendAudioParamToHDI(code, value, DEVICE_TYPE_SPEAKER);
+    SendAudioParamToARM(code, value);
     };
 
-    if (mainkey == "audio_effect" && subkey == "update_audio_effect_type") {
-        updateParam(extraSceneType_, HDI_EXTRA_SCENE_TYPE);
-    } else if (mainkey == "device_status" && subkey == "fold_state") {
-        updateParam(foldState_, HDI_FOLD_STATE);
-    } else if (mainkey == "device_status" && subkey == "lid_state") {
-        updateParam(lidState_, HDI_LID_STATE);
-    } else {
-        AUDIO_INFO_LOG("UpdateParamExtra failed, mainkey is %{public}s, subkey is %{public}s, "
-            "value is %{public}s", mainkey.c_str(), subkey.c_str(), value.c_str());
-        return;
-    }
 }
 // LCOV_EXCL_STOP
 

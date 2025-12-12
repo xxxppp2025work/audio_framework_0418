@@ -54,6 +54,8 @@ enum HdiSetParamCommandCode {
     HDI_LID_STATE = 13,
     HDI_QUERY_CHANNELLAYOUT = 14,
     HDI_ABS_VOLUME_STATE = 15,
+    HDI_OUTDOOR_MODE = 16,
+    HDI_SUPER_LOUDNESS_MODE = 17,
 };
 
 enum AudioSpatialDeviceType {
@@ -739,6 +741,8 @@ enum AudioEffectChainSetParamIndex {
     LOUDNESS_GAIN_INDEX = 12,
     ABS_VOLUME_STATE = 13,
     EARPHONE_PRODUCT = 14,
+    OUTDOOR_MODE = 15,
+    SUPER_LOUDNESS_MODE = 16,
     MAX_PARAM_INDEX,
 };
 
@@ -964,6 +968,15 @@ enum ProcessClusterOperation {
     USE_DEFAULT_PROCESSCLUSTER,
     USE_NONE_PROCESSCLUSTER,
     CREATE_EXTRA_PROCESSCLUSTER
+};
+
+//std::unordered_map<std::pair<mainkey, subkey>, code>
+const std::unordered_map<std::pair<std::string, std::string>, HdiSetParamCommandCode> MainKeyAndSubkeyToCodeMap = {
+    {{"audio_effect", "update_audio_effect_type"}, HDI_EXTRA_SCENE_TYPE},
+    {{"device_status", "fold_state"}, HDI_FOLD_STATE},
+    {{"device_status", "lid_state"}, HDI_LID_STATE},
+    {{"audio_effect", "outdoor_modle"}, HDI_OUTDOOR_MODE}, //no send to hdi
+    {{"LOUD_VOLUME_MODE", "super_loudness_mode"}, HDI_SUPER_LOUDNESS_MODE}, //no send to hdi
 };
 } // namespace AudioStandard
 } // namespace OHOS

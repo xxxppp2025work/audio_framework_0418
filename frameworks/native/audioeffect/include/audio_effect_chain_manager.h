@@ -234,12 +234,10 @@ private:
     std::unordered_map<std::string, std::string> effectPropertyMap_;
     std::unordered_map<std::string, std::string> defaultPropertyMap_;
     std::vector<std::pair<std::string, int32_t>> sceneTypeCountList_;
+    std::unordered_map<HdiSetParamCommandCode, std::string> ParamCodeToValueMap_;
     DeviceType deviceType_ = DEVICE_TYPE_SPEAKER;
     std::string deviceSink_ = DEFAULT_DEVICE_SINK;
     std::string deviceClass_ = "";
-    std::string extraSceneType_ = "0";
-    std::string foldState_ = "0";
-    std::string lidState_ = "0";
     std::string maxSessionIDToSceneType_ = "";
     std::string maxDefaultSessionIDToSceneType_ = "";
     bool isInitialized_ = false;
