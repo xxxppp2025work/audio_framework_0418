@@ -88,14 +88,9 @@ void RemoteAudioRenderSink::DeInit(void)
     started_.store(false);
     paused_.store(false);
 
-    HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
-    std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_REMOTE);
-    CHECK_AND_RETURN(deviceManager != nullptr);
+    DestroyRender();
     std::unique_lock<std::shared_mutex> wrapperLock(renderWrapperMutex_);
     for (auto &it : audioRenderWrapperMap_) {
-        deviceManager->DestroyRender(deviceNetworkId_, it.second.hdiRenderId_);
-        deviceManager->UnRegistRenderSinkCallback(deviceNetworkId_, it.second.hdiRenderId_);
-        it.second.audioRender_.ForceSetRefPtr(nullptr);
         DumpFileUtil::CloseDumpFile(&it.second.dumpFile_);
     }
     audioRenderWrapperMap_.clear();
@@ -198,8 +193,13 @@ int32_t RemoteAudioRenderSink::Stop(void)
         CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_NOT_STARTED, "stop fail, type: %{public}d, ret: %{public}d",
             it.first, ret);
     }
+    lock.unlock();
     started_.store(false);
     isThreadRunning_.store(false);
+    if (renderInited_.load()) {
+        DestroyRender();
+        renderInited_.store(false);
+    }
     return SUCCESS;
 }
 
@@ -692,6 +692,20 @@ int32_t RemoteAudioRenderSink::CreateRender(AudioCategory type)
     stamp = (ClockTime::GetCurNano() - stamp) / AUDIO_US_PER_SECOND;
     AUDIO_INFO_LOG("create render success, cost: [%{public}" PRId64 "]ms", stamp);
     return SUCCESS;
+}
+
+void RemoteAudioRenderSink::DestroyRender()
+{
+    AUDIO_INFO_LOG("destroy render");
+    HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
+    std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_REMOTE);
+    CHECK_AND_RETURN(deviceManager != nullptr);
+    std::shared_lock<std::shared_mutex> lock(renderWrapperMutex_);
+    for (auto &it : audioRenderWrapperMap_) {
+        deviceManager->DestroyRender(deviceNetworkId_, it.second.hdiRenderId_);
+        deviceManager->UnRegistRenderSinkCallback(deviceNetworkId_, it.second.hdiRenderId_);
+        it.second.audioRender_.ForceSetRefPtr(nullptr);
+    }
 }
 
 int32_t RemoteAudioRenderSink::DoSetOutputRoute(void)
