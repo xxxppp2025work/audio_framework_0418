@@ -345,6 +345,8 @@ public:
 
     BluetoothAndNearlinkPreferredRecordCategory GetPreferBluetoothAndNearlinkRecord();
 
+    int32_t EnableMuteSuggestionWhenMixWithOthers(bool enable);
+
 private:
     std::mutex setDefaultOutputDeviceMutex_;
     bool setDefaultOutputDevice_ = false;

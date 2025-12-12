@@ -251,6 +251,20 @@ int32_t AudioSessionManager::UnsetAudioSessionCurrentInputDeviceChangeCallback(
     return ret;
 }
 
+int32_t AudioSessionManager::EnableMuteSuggestionWhenMixWithOthers(bool enable)
+{
+    AUDIO_INFO_LOG("enable mute suggestion when mix with others, enable:%{public}d", enable);
+
+    int32_t result = AudioPolicyManager::GetInstance().EnableMuteSuggestionWhenMixWithOthers(enable);
+    CHECK_AND_RETURN_RET_LOG(result == SUCCESS, result,
+        "EnableMuteSuggestionWhenMixWithOthers failed, result:%{public}d", result);
+
+    RegisterAudioPolicyServerDiedCb();
+    // restoreParams_.RecordAudioSessionOpt(AudioSessionRestoreParams::OperationType::AUDIO_SESSION_SET_SCENE,
+    //     static_cast<int32_t>(audioSessionScene));
+    return result;
+}
+
 void AudioSessionManager::RegisterAudioPolicyServerDiedCb()
 {
     std::lock_guard<std::mutex> lock(sessionManagerRestoreMutex_);

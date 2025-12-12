@@ -475,5 +475,15 @@ bool AudioSession::IsSystemApp(void) const
     return isSystemApp_;
 }
 
+void AudioSession::EnableMuteSuggestionWhenMixWithOthers(bool enable)
+{
+    isMuteSuggestionEnabled = enable;
+}
+
+bool AudioSession::IsMuteSuggestionWhenMixWithOthersEnabled()
+{
+    return isMuteSuggestionEnabled;
+}
+
 } // namespace AudioStandard
 } // namespace OHOS
