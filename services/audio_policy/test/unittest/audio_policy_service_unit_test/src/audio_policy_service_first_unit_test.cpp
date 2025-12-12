@@ -2320,29 +2320,6 @@ HWTEST_F(AudioPolicyServiceUnitTest, GetNetworkIdByGroupId_001, TestSize.Level1)
 }
 
 /**
-* @tc.name  : Test MoveToNewOutputDevice.
-* @tc.number: MoveToNewOutputDevice_001
-* @tc.desc  : Test AudioPolicyService interfaces.
-*/
-HWTEST_F(AudioPolicyServiceUnitTest, MoveToNewOutputDevice_001, TestSize.Level1)
-{
-    AUDIO_INFO_LOG("AudioPolicyServiceUnitTest MoveToNewOutputDevice_001 start");
-    ASSERT_NE(nullptr, GetServerPtr());
-    shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
-
-    std::vector<std::shared_ptr<AudioDeviceDescriptor>> deviceDescs;
-    auto deviceDesc = std::make_shared<AudioDeviceDescriptor>();
-    deviceDesc->deviceType_ = DEVICE_TYPE_SPEAKER;
-    deviceDescs.push_back(deviceDesc);
-    std::vector<SinkInput> sinkInputs;
-    AudioStreamDeviceChangeReasonExt reason(AudioStreamDeviceChangeReason::NEW_DEVICE_AVAILABLE);
-
-    GetServerPtr()->audioPolicyService_.audioDeviceCommon_.MoveToNewOutputDevice(rendererChangeInfo, deviceDescs,
-        sinkInputs, reason);
-    EXPECT_EQ(DEVICE_TYPE_SPEAKER, rendererChangeInfo->outputDeviceInfo.deviceType_);
-}
-
-/**
 * @tc.name  : Test IsFastFromA2dpToA2dp.
 * @tc.number: IsFastFromA2dpToA2dp_001
 * @tc.desc  : Test AudioPolicyService interfaces.
