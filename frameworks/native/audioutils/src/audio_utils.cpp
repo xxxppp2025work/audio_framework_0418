@@ -481,6 +481,15 @@ bool PermissionUtil::VerifyIsAudio()
     return false;
 }
 
+bool PermissionUtil::VerifyIsAudioBroker()
+{
+    int32_t callingUid = IPCSkeleton::GetCallingUid();
+    if (UID_AUDIO_BROKER == callingUid) {
+        return true;
+    }
+    return false;
+}
+
 bool PermissionUtil::VerifyIsSystemApp()
 {
 #ifdef AUDIO_BUILD_VARIANT_ROOT
