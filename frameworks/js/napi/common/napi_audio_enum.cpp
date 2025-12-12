@@ -114,7 +114,9 @@ const std::map<std::string, int32_t> NapiAudioEnum::streamUsageMap = {
     {"STREAM_USAGE_DTMF", STREAM_USAGE_DTMF},
     {"STREAM_USAGE_ENFORCED_TONE", STREAM_USAGE_ENFORCED_TONE},
     {"STREAM_USAGE_ULTRASONIC", STREAM_USAGE_ULTRASONIC},
-    {"STREAM_USAGE_VIDEO_COMMUNICATION", STREAM_USAGE_VIDEO_COMMUNICATION}
+    {"STREAM_USAGE_VIDEO_COMMUNICATION", STREAM_USAGE_VIDEO_COMMUNICATION},
+    {"STREAM_USAGE_ANNOUNCEMENT", STREAM_USAGE_ANNOUNCEMENT},
+    {"STREAM_USAGE_EMERGENCY", STREAM_USAGE_EMERGENCY}
 };
 
 const std::map<std::string, int32_t> NapiAudioEnum::deviceRoleMap = {
@@ -1402,6 +1404,21 @@ int32_t NapiAudioEnum::GetJsAudioVolumeType(AudioStreamType volumeType)
 #endif
             break;
         default:
+            result = GetJsAudioVolumeTypeFir(volumeType);
+            break;
+    }
+    return result;
+}
+
+int32_t NapiAudioEnum::GetJsAudioVolumeTypeFir(AudioStreamType volumeType)
+{
+    int32_t result = MEDIA;
+    switch (volumeType) {
+        case AudioStreamType::STREAM_ANNOUNCEMENT:
+        case AudioStreamType::STREAM_EMERGENCY:
+            result = NapiAudioEnum::ALARM;
+            break;
+        default:
             result = NapiAudioEnum::MEDIA;
             break;
     }
@@ -1638,6 +1655,8 @@ bool NapiAudioEnum::IsLegalInputArgumentStreamUsage(int32_t streamUsage)
         case STREAM_USAGE_VIDEO_COMMUNICATION:
         case STREAM_USAGE_VOICE_CALL_ASSISTANT:
         case STREAM_USAGE_VOICE_RINGTONE:
+        case STREAM_USAGE_ANNOUNCEMENT:
+        case STREAM_USAGE_EMERGENCY:
             result = true;
             break;
         default:

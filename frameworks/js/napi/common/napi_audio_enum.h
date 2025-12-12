@@ -148,6 +148,7 @@ public:
     static bool IsLegalInputArgumentDeviceFlag(int32_t deviceFlag);
     static bool IsLegalInputArgumentActiveDeviceType(int32_t activeDeviceFlag);
     static int32_t GetJsAudioVolumeType(AudioStreamType volumeType);
+    static int32_t GetJsAudioVolumeTypeFir(AudioStreamType volumeType);
     static int32_t GetJsStreamUsage(StreamUsage streamUsage);
     static int32_t GetJsStreamUsageFir(StreamUsage streamUsage);
     static int32_t GetJsAudioVolumeMode(AudioVolumeMode volumeMode);
