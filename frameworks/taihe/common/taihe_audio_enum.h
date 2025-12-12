@@ -61,6 +61,8 @@ public:
         ULTRASONIC = 10,
         NOTIFICATION = 11,
         NAVIGATION = 12,
+        ANNOUNCEMENT = 13,
+        EMERGENCY = 14,
         VOLUMETYPE_MAX,
         ALL = 100
     };
@@ -101,6 +103,8 @@ public:
         USAGE_ULTRASONIC = 16,
         USAGE_VIDEO_COMMUNICATION = 17,
         USAGE_VOICE_CALL_ASSISTANT = 21,
+        USAGE_ANNOUNCEMENT = 22,
+        USAGE_EMERGENCY = 23,
         USAGE_MAX = 100
     };
 

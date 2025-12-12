@@ -114,7 +114,9 @@ const std::map<std::string, int32_t> NapiAudioEnum::streamUsageMap = {
     {"STREAM_USAGE_DTMF", STREAM_USAGE_DTMF},
     {"STREAM_USAGE_ENFORCED_TONE", STREAM_USAGE_ENFORCED_TONE},
     {"STREAM_USAGE_ULTRASONIC", STREAM_USAGE_ULTRASONIC},
-    {"STREAM_USAGE_VIDEO_COMMUNICATION", STREAM_USAGE_VIDEO_COMMUNICATION}
+    {"STREAM_USAGE_VIDEO_COMMUNICATION", STREAM_USAGE_VIDEO_COMMUNICATION},
+    {"STREAM_USAGE_ANNOUNCEMENT", STREAM_USAGE_ANNOUNCEMENT},
+    {"STREAM_USAGE_EMERGENCY", STREAM_USAGE_EMERGENCY}
 };
 
 const std::map<std::string, int32_t> NapiAudioEnum::deviceRoleMap = {
@@ -1270,6 +1272,8 @@ bool NapiAudioEnum::IsLegalInputArgumentVolType(int32_t inputType)
         case AudioJsVolumeType::ULTRASONIC:
         case AudioJsVolumeType::NOTIFICATION:
         case AudioJsVolumeType::NAVIGATION:
+        case AudioJsVolumeType::ANNOUNCEMENT:
+        case AudioJsVolumeType::EMERGENCY:
         case AudioJsVolumeType::ALL:
             result = true;
             break;
@@ -1402,6 +1406,23 @@ int32_t NapiAudioEnum::GetJsAudioVolumeType(AudioStreamType volumeType)
 #endif
             break;
         default:
+            result = GetJsAudioVolumeTypeFir(volumeType);
+            break;
+    }
+    return result;
+}
+
+int32_t NapiAudioEnum::GetJsAudioVolumeTypeFir(AudioStreamType volumeType)
+{
+    int32_t result = MEDIA;
+    switch (volumeType) {
+        case AudioStreamType::STREAM_ANNOUNCEMENT:
+            result = NapiAudioEnum::ANNOUNCEMENT;
+            break;
+        case AudioStreamType::STREAM_EMERGENCY:
+            result = NapiAudioEnum::EMERGENCY;
+            break;
+        default:
             result = NapiAudioEnum::MEDIA;
             break;
     }
@@ -1482,6 +1503,12 @@ int32_t NapiAudioEnum::GetJsStreamUsageFir(StreamUsage streamUsage)
         case StreamUsage::STREAM_USAGE_VOICE_RINGTONE:
         case StreamUsage::STREAM_USAGE_VOICE_CALL_ASSISTANT:
             result = NapiAudioEnum::USAGE_VOICE_CALL_ASSISTANT;
+            break;
+        case StreamUsage::STREAM_USAGE_ANNOUNCEMENT:
+            result = NapiAudioEnum::USAGE_ANNOUNCEMENT;
+            break;
+        case StreamUsage::STREAM_USAGE_EMERGENCY:
+            result = NapiAudioEnum::USAGE_EMERGENCY;
             break;
         default:
             result = NapiAudioEnum::USAGE_UNKNOW;
@@ -1638,6 +1665,8 @@ bool NapiAudioEnum::IsLegalInputArgumentStreamUsage(int32_t streamUsage)
         case STREAM_USAGE_VIDEO_COMMUNICATION:
         case STREAM_USAGE_VOICE_CALL_ASSISTANT:
         case STREAM_USAGE_VOICE_RINGTONE:
+        case STREAM_USAGE_ANNOUNCEMENT:
+        case STREAM_USAGE_EMERGENCY:
             result = true;
             break;
         default:
@@ -1710,6 +1739,12 @@ AudioVolumeType NapiAudioEnum::GetNativeAudioVolumeType(int32_t volumeType)
             break;
         case NapiAudioEnum::NAVIGATION:
             result = STREAM_MUSIC;
+            break;
+        case NapiAudioEnum::ANNOUNCEMENT:
+            result = STREAM_ANNOUNCEMENT;
+            break;
+        case NapiAudioEnum::EMERGENCY:
+            result = STREAM_EMERGENCY;
             break;
         case NapiAudioEnum::ALL:
             result = STREAM_ALL;
@@ -1797,6 +1832,12 @@ StreamUsage NapiAudioEnum::GetNativeStreamUsageFir(int32_t streamUsage)
             break;
         case NapiAudioEnum::USAGE_VOICE_CALL_ASSISTANT:
             result = STREAM_USAGE_VOICE_CALL_ASSISTANT;
+            break;
+        case NapiAudioEnum::USAGE_ANNOUNCEMENT:
+            result = STREAM_USAGE_ANNOUNCEMENT;
+            break;
+        case NapiAudioEnum::USAGE_EMERGENCY:
+            result = STREAM_USAGE_EMERGENCY;
             break;
         case NapiAudioEnum::USAGE_MAX:
             result = STREAM_USAGE_MAX;
