@@ -619,5 +619,39 @@ bool AudioSessionService::IsSystemAppWithMixStrategy(const AudioInterrupt &audio
     return false;
 }
 
+int32_t AudioSessionService::EnableMuteSuggestionWhenMixWithOthers(int32_t callerPid, bool enable)
+{
+    AUDIO_INFO_LOG("callerPid %{public}d, isMuteSuggestionEnabled %{public}d",
+        callerPid, enable);
+    std::lock_guard<std::mutex> lock(sessionServiceMutex_);
+
+    auto session = sessionMap_.find(callerPid);
+    CHECK_AND_RETURN_RET_LOG(session != sessionMap_.end() && session->second != nullptr, ERROR_ILLEGAL_STATE,
+        "The audio session of pid %{public}d has not been created", callerPid);
+
+    std::shared_ptr<AudioSession> audioSession = session->second;
+    CHECK_AND_RETURN_RET_LOG(audioSession->IsSceneParameterSet(), ERROR_ILLEGAL_STATE,
+        "The audio session of pid %{public}d not set audio session scene", callerPid);
+
+    CHECK_AND_RETURN_RET_LOG(!audioSession->IsActivated(), ERROR_ILLEGAL_STATE,
+        "The audio session of pid %{public}d mute suggestion must be set before activating the audio session",
+        callerPid);
+
+    audioSession->EnableMuteSuggestionWhenMixWithOthers(enable);
+    return SUCCESS;
+}
+
+bool AudioSessionService::IsMuteSuggestionWhenMixEnabled(int32_t callerPid)
+{
+    std::lock_guard<std::mutex> lock(sessionServiceMutex_);
+    auto session = sessionMap_.find(callerPid);
+    if (session == sessionMap_.end() || session->second == nullptr) {
+        AUDIO_WARNING_LOG("The audio session of pid %{public}d has not been created", callerPid);
+        return false;
+    }
+
+    return session->second->IsMuteSuggestionWhenMixEnabled();
+}
+
 } // namespace AudioStandard
 } // namespace OHOS
