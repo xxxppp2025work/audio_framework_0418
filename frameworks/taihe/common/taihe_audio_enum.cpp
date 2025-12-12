@@ -489,6 +489,8 @@ bool TaiheAudioEnum::IsLegalInputArgumentVolType(int32_t inputType)
         case AudioJsVolumeType::ULTRASONIC:
         case AudioJsVolumeType::NOTIFICATION:
         case AudioJsVolumeType::NAVIGATION:
+        case AudioJsVolumeType::ANNOUNCEMENT:
+        case AudioJsVolumeType::EMERGENCY:
         case AudioJsVolumeType::ALL:
             result = true;
             break;
@@ -564,6 +566,12 @@ OHOS::AudioStandard::AudioVolumeType TaiheAudioEnum::GetNativeAudioVolumeType(in
             break;
         case AudioJsVolumeType::NAVIGATION:
             result = OHOS::AudioStandard::STREAM_MUSIC;
+            break;
+        case AudioJsVolumeType::ANNOUNCEMENT:
+            result = OHOS::AudioStandard::STREAM_ANNOUNCEMENT;
+            break;
+        case AudioJsVolumeType::EMERGENCY:
+            result = OHOS::AudioStandard::STREAM_EMERGENCY;
             break;
         case AudioJsVolumeType::ALL:
             result = OHOS::AudioStandard::STREAM_ALL;
@@ -694,6 +702,12 @@ OHOS::AudioStandard::StreamUsage TaiheAudioEnum::GetNativeStreamUsageFir(int32_t
         case TaiheAudioEnum::USAGE_VOICE_CALL_ASSISTANT:
             result = OHOS::AudioStandard::STREAM_USAGE_VOICE_CALL_ASSISTANT;
             break;
+        case TaiheAudioEnum::USAGE_ANNOUNCEMENT:
+            result = OHOS::AudioStandard::STREAM_USAGE_ANNOUNCEMENT;
+            break;
+        case TaiheAudioEnum::USAGE_EMERGENCY:
+            result = OHOS::AudioStandard::STREAM_USAGE_EMERGENCY;
+            break;
         case TaiheAudioEnum::USAGE_MAX:
             result = OHOS::AudioStandard::STREAM_USAGE_MAX;
             break;
@@ -762,6 +776,12 @@ AudioVolumeType TaiheAudioEnum::GetJsAudioVolumeTypeMore(OHOS::AudioStandard::Au
 #else
             result = TaiheAudioEnum::ToTaiheAudioVolumeType(TaiheAudioEnum::RINGTONE);
 #endif
+            break;
+        case OHOS::AudioStandard::AudioStreamType::STREAM_ANNOUNCEMENT:
+            result = TaiheAudioEnum::ToTaiheAudioVolumeType(TaiheAudioEnum::ANNOUNCEMENT);
+            break;
+        case OHOS::AudioStandard::AudioStreamType::STREAM_EMERGENCY:
+            result = TaiheAudioEnum::ToTaiheAudioVolumeType(TaiheAudioEnum::EMERGENCY);
             break;
         default:
             result = TaiheAudioEnum::ToTaiheAudioVolumeType(TaiheAudioEnum::MEDIA);
@@ -846,6 +866,13 @@ StreamUsage TaiheAudioEnum::GetJsStreamUsageFir(OHOS::AudioStandard::StreamUsage
             result = TaiheAudioEnum::ToTaiheStreamUsage(
                 OHOS::AudioStandard::StreamUsage::STREAM_USAGE_VOICE_CALL_ASSISTANT);
             break;
+        case OHOS::AudioStandard::StreamUsage::STREAM_USAGE_ANNOUNCEMENT:
+            result = TaiheAudioEnum::ToTaiheStreamUsage(streamUsage);
+            break;
+        case OHOS::AudioStandard::StreamUsage::STREAM_USAGE_EMERGENCY:
+            result = TaiheAudioEnum::ToTaiheStreamUsage(streamUsage);
+            break;
+        case OHOS::AudioStandard::StreamUsage::STREAM_USAGE_MAX:
         default:
             result = TaiheAudioEnum::ToTaiheStreamUsage(OHOS::AudioStandard::StreamUsage::STREAM_USAGE_UNKNOWN);
             break;
@@ -984,6 +1011,8 @@ bool TaiheAudioEnum::IsLegalInputArgumentStreamUsage(int32_t streamUsage)
         case OHOS::AudioStandard::StreamUsage::STREAM_USAGE_ULTRASONIC:
         case OHOS::AudioStandard::StreamUsage::STREAM_USAGE_VIDEO_COMMUNICATION:
         case OHOS::AudioStandard::StreamUsage::STREAM_USAGE_VOICE_CALL_ASSISTANT:
+        case OHOS::AudioStandard::StreamUsage::STREAM_USAGE_ANNOUNCEMENT:
+        case OHOS::AudioStandard::StreamUsage::STREAM_USAGE_EMERGENCY:
             result = true;
             break;
         default:
