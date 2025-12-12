@@ -2694,8 +2694,8 @@ int32_t AudioPolicyServer::SetQueryClientTypeCallback(const sptr<IRemoteObject> 
 
 int32_t AudioPolicyServer::SetAncoSourceOutputStreamMute(int32_t uid, bool setMute)
 {
-    if (!PermissionUtil::VerifyIsAudioBroker()) {
-        AUDIO_ERR_LOG("not audio broker calling!");
+    if (!PermissionUtil::VerifyIsAudio()) {
+        AUDIO_ERR_LOG("not audio calling!");
         return ERR_OPERATION_FAILED;
     }
     audioPolicyService_.SetAncoSourceOutputStreamMute(uid, setMute);
