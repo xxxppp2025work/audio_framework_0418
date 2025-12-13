@@ -113,6 +113,7 @@ public:
     int32_t SetVirtualCall(pid_t uid, const bool isVirtual);
     bool GetVirtualCall(pid_t uid);
     void NotifyDistributedOutputChange(const AudioDeviceDescriptor &deviceDesc);
+    void DeactivateRemoteDevice(const std::string &networkId, DeviceType deviceType);
 private:
     AudioDeviceCommon() : audioPolicyManager_(AudioPolicyManagerFactory::GetAudioPolicyManager()),
         streamCollector_(AudioStreamCollector::GetAudioStreamCollector()),
