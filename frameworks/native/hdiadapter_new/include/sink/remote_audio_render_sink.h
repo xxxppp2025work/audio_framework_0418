@@ -97,6 +97,8 @@ public:
     void UpdateStreamInfo(const SplitStreamType splitStreamType, const AudioStreamType type,
         const StreamUsage usage) override;
 
+    int32_t ReleaseActiveDevice(DeviceType type) override;
+
     void DumpInfo(std::string &dumpString) override;
 
     void OnAudioParamChange(const std::string &adapterName, const AudioParamKey key, const std::string &condition,
