@@ -536,6 +536,26 @@ void RemoteAudioRenderSink::UpdateStreamUsage(const SplitStreamType splitStreamT
     this->streamUsageMap_[splitStreamType] = usage;
 }
 
+int32_t RemoteAudioRenderSink::ReleaseActiveDevice(DeviceType type)
+{
+    AUDIO_INFO_LOG("device: %{public}d", type);
+    HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
+    std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_REMOTE);
+    CHECK_AND_RETURN_RET(deviceManager != nullptr, ERR_INVALID_HANDLE);
+    if (renderInited_.load()) {
+        std::shared_lock<std::shared_mutex> lock(renderWrapperMutex_);
+        for (auto &it : audioRenderWrapperMap_) {
+            deviceManager->DestroyRender(deviceNetworkId_, it.second.hdiRenderId_);
+            deviceManager->UnRegistRenderSinkCallback(deviceNetworkId_, it.second.hdiRenderId_);
+            it.second.audioRender_.ForceSetRefPtr(nullptr);
+        }
+        renderInited_.store(false);
+    } else {
+        deviceManager->ReleaseOutputRoute();
+    }
+    return SUCCESS;
+}
+
 void RemoteAudioRenderSink::DumpInfo(std::string &dumpString)
 {
     dumpString += "type: RemoteSink\tstarted: " + std::string(started_.load() ? "true" : "false") +
