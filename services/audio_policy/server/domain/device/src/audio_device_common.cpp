@@ -1462,6 +1462,14 @@ void AudioDeviceCommon::NotifyDistributedOutputChange(const AudioDeviceDescripto
     }
 }
 
+void AudioDeviceCommon::DeactivateRemoteDevice(const std::string &networkId, DeviceType deviceType)
+{
+    CHECK_AND_RETURN(networkId != LOCAL_NETWORK_ID);
+    std::string moduleName = AudioPolicyUtils::GetInstance().GetRemoteModuleName(networkId,
+        AudioPolicyUtils::GetInstance().GetDeviceRole(deviceType));
+    audioPolicyManager_.StopAudioPort(moduleName);
+}
+
 int32_t AudioDeviceCommon::MoveToRemoteOutputDevice(std::vector<SinkInput> sinkInputIds,
     std::shared_ptr<AudioDeviceDescriptor> remoteDeviceDescriptor)
 {
