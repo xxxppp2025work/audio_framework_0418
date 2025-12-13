@@ -351,6 +351,7 @@ int32_t RemoteAudioRenderSink::GetLatency(uint32_t &latency)
     CHECK_AND_RETURN_RET_LOG(renderInited_.load(), ERR_ILLEGAL_STATE, "not create, invalid state");
     uint32_t hdiLatency = 0;
     std::shared_lock<std::shared_mutex> lock(renderWrapperMutex_);
+    CHECK_AND_RETURN_RET(!audioRenderWrapperMap_.empty(), ERR_OPERATION_FAILED);
     for (const auto &wrapper : audioRenderWrapperMap_) {
         CHECK_AND_RETURN_RET_LOG(wrapper.second.audioRender_ != nullptr, ERR_INVALID_HANDLE,
             "render is nullptr, type: %{public}d", wrapper.first);
