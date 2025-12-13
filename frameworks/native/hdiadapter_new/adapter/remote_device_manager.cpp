@@ -499,6 +499,16 @@ void RemoteDeviceManager::DestroyAllChannels(const std::string &adapterName)
     AUDIO_INFO_LOG("end %{public}s", GetEncryptStr(adapterName).c_str());
 }
 
+void RemoteDeviceManager::ReleaseOutputRoute()
+{
+    std::shared_ptr<RemoteAdapterWrapper> wrapper = GetAdapter(adapterName);
+    CHECK_AND_RETURN_RET_LOG(wrapper != nullptr && wrapper->adapter_ != nullptr, nullptr,
+        "adapter %{public}s is nullptr", GetEncryptStr(adapterName).c_str());
+    if (wrapper->routeHandle_ != -1) {
+        wrapper->adapter_->ReleaseAudioRoute(wrapper->routeHandle_);
+    }
+}
+
 int32_t RemoteDeviceManager::SwitchAdapterDesc(const std::vector<AudioAdapterDescriptor> &descs,
     const std::string &adapterName)
 {
