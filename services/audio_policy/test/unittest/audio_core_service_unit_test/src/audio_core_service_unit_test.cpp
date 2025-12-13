@@ -2126,5 +2126,26 @@ HWTEST_F(AudioCoreServiceUnitTest, CheckStaticModeAndSelectFlag_002, TestSize.Le
     EXPECT_TRUE(audioCoreService->CheckStaticModeAndSelectFlag(streamDesc));
 }
 
+/**
+ * @tc.name   : Test AudioCoreServiceUnit
+ * @tc.number : FetchOutputDeviceAndRoute_001
+ * @tc.desc   : Test FetchOutputDeviceAndRoute when  running streams exist
+ */
+HWTEST_F(AudioCoreServiceUnitTest, FetchOutputDeviceAndRoute_001, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+    audioCoreService->Init();
+
+    std::shared_ptr<AudioPipeInfo> audioPipeInfo = make_shared<AudioPipeInfo>();
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    audioPipeInfo->streamDescriptors_.push_back(streamDesc);
+    audioCoreService->pipeManager_->curPipeList_.push_back(audioPipeInfo);
+
+    audioCoreService->pipeManager_->modemCommunicationIdMap_[1010] = streamDesc;
+
+    int32_t ret = audioCoreService->FetchOutputDeviceAndRoute("test_001");
+    EXPECT_EQ(ret, SUCCESS);
+}
 } // namespace AudioStandard
 } // namespace OHOS
