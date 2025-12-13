@@ -28,6 +28,8 @@ namespace OHOS {
 namespace AudioStandard {
 bool g_hasPermission = false;
 const uint32_t TEST_SESSION_ID = 100001;
+const uint32_t RING_SESSION = 1;
+const uint32_t VOIP_SESSION = 2;
 static AudioPolicyServer* GetServerPtr()
 {
     return GetServerUtil::GetServerPtr();
@@ -2126,5 +2128,28 @@ HWTEST_F(AudioCoreServiceUnitTest, CheckStaticModeAndSelectFlag_002, TestSize.Le
     EXPECT_TRUE(audioCoreService->CheckStaticModeAndSelectFlag(streamDesc));
 }
 
+/**
+ * @tc.name   : Test AudioCoreServiceUnit
+ * @tc.number : FetchOutputDeviceAndRoute_001
+ * @tc.desc   : Test FetchOutputDeviceAndRoute when  running streams exist
+ */
+HWTEST_F(AudioCoreServiceUnitTest, FetchOutputDeviceAndRoute_001, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+    audioCoreService->Init();
+
+    std::shared_ptr<AudioPipeInfo> audioPipeInfo = make_shared<AudioPipeInfo>();
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->streamStatus_ = STREAM_STATUS_STARTED;
+    audioPipeInfo->streamDescriptors_.push_back(streamDesc);
+    audioCoreService->pipeManager_->curPipeList_.push_back(audioPipeInfo);
+    audioCoreService->pipeManager_->modemCommunicationIdMap_[1010] = streamDesc;
+    audioCoreService->pipeManager_->ringAndVoipDescMap_[RING_SESSIONID] = streamDesc;
+    audioCoreService->pipeManager_->ringAndVoipDescMap_[VOIP_SESSIONID] = streamDesc;
+
+    int32_t ret = audioCoreService->FetchOutputDeviceAndRoute("test_001");
+    EXPECT_EQ(ret, SUCCESS);
+}
 } // namespace AudioStandard
 } // namespace OHOS
