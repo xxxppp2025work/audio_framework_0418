@@ -28,6 +28,8 @@ namespace OHOS {
 namespace AudioStandard {
 bool g_hasPermission = false;
 const uint32_t TEST_SESSION_ID = 100001;
+const uint32_t RING_SESSIONID = 1;
+const uint32_t VOIP_SESSIONID = 2;
 static AudioPolicyServer* GetServerPtr()
 {
     return GetServerUtil::GetServerPtr();
@@ -2125,6 +2127,5 @@ HWTEST_F(AudioCoreServiceUnitTest, CheckStaticModeAndSelectFlag_002, TestSize.Le
     streamDesc->rendererInfo_.originalFlag = AUDIO_FLAG_NORMAL;
     EXPECT_TRUE(audioCoreService->CheckStaticModeAndSelectFlag(streamDesc));
 }
-
 } // namespace AudioStandard
 } // namespace OHOS
