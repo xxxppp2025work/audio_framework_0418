@@ -206,27 +206,6 @@ int64_t DirectAudioRenderSink::GetVolumeDataCount()
 {
     AUDIO_WARNING_LOG("not supported");
     return 0;
-}
-
-int32_t DirectAudioRenderSink::SuspendRenderSink(void)
-{
-    return SUCCESS;
-}
-
-int32_t DirectAudioRenderSink::RestoreRenderSink(void)
-{
-    return SUCCESS;
-}
-
-void DirectAudioRenderSink::SetAudioParameter(const AudioParamKey key, const std::string &condition,
-    const std::string &value)
-{
-}
-
-std::string DirectAudioRenderSink::GetAudioParameter(const AudioParamKey key, const std::string &condition)
-{
-    return "";
-}
 
 int32_t DirectAudioRenderSink::SetVolume(float left, float right)
 {
@@ -300,47 +279,6 @@ void DirectAudioRenderSink::SetAudioBalanceValue(float audioBalance)
 }
 
 int32_t DirectAudioRenderSink::SetSinkMuteForSwitchDevice(bool mute)
-{
-    AUDIO_INFO_LOG("not support");
-    return ERR_NOT_SUPPORTED;
-}
-
-int32_t DirectAudioRenderSink::SetAudioScene(AudioScene audioScene, bool scoExcludeFlag)
-{
-    AUDIO_INFO_LOG("not support");
-    return ERR_NOT_SUPPORTED;
-}
-
-int32_t DirectAudioRenderSink::GetAudioScene(void)
-{
-    AUDIO_INFO_LOG("not support");
-    return ERR_NOT_SUPPORTED;
-}
-
-int32_t DirectAudioRenderSink::UpdateActiveDevice(std::vector<DeviceType> &outputDevices)
-{
-    AUDIO_INFO_LOG("not support");
-    return ERR_NOT_SUPPORTED;
-}
-
-void DirectAudioRenderSink::RegistCallback(uint32_t type, IAudioSinkCallback *callback)
-{
-    std::lock_guard<std::mutex> lock(sinkMutex_);
-    callback_.RegistCallback(type, callback);
-    AUDIO_INFO_LOG("regist succ");
-}
-
-void DirectAudioRenderSink::ResetActiveDeviceForDisconnect(DeviceType device)
-{
-}
-
-int32_t DirectAudioRenderSink::SetPaPower(int32_t flag)
-{
-    AUDIO_INFO_LOG("not support");
-    return ERR_NOT_SUPPORTED;
-}
-
-int32_t DirectAudioRenderSink::SetPriPaPower(void)
 {
     AUDIO_INFO_LOG("not support");
     return ERR_NOT_SUPPORTED;
