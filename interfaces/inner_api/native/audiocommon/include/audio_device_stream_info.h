@@ -28,6 +28,7 @@
 namespace OHOS {
 namespace AudioStandard {
 constexpr size_t AUDIO_DEVICE_INFO_SIZE_LIMIT = 30;
+constexpr uint32_t BASE_DEC = 10;
 
 template<typename T> bool MarshallingSetInt32(const std::set<T> &value, Parcel &parcel)
 {
@@ -293,21 +294,35 @@ struct DeviceStreamInfo {
         return ss.str();
     }
 
+    bool StringToNum(const std::string &str, uint64_t &num)
+    {
+        char *endPtr = nullptr;
+        num = std::strtoull(str.c_str(), &endPtr, BASE_DEC);
+        return endPtr != nullptr && *endPtr == '\0';
+    }
+
     void Deserialize(const std::string &data)
     {
         std::vector<std::string> strList = SplitStr(data, ',');
         if (strList.size() != 4) { // 4: member num
             return;
         }
-        encoding = static_cast<AudioEncodingType>(std::stoi(strList[0])); // 0: encoding
-        format = static_cast<AudioSampleFormat>(std::stoi(strList[1])); // 1: format
+        uint64_t convertResult = 0;
+        encoding = StringToNum(strList[0], convertResult) ?
+            static_cast<AudioEncodingType>(convertResult) : encoding; // 0: encoding
+        format = StringToNum(strList[1], convertResult) ?
+            static_cast<AudioSampleFormat>(convertResult) : format; // 1: format
         std::vector<std::string> rateList = SplitStr(strList[2], ':'); // 2: sampling rate
         for (const auto &str : rateList) {
-            samplingRate.insert(static_cast<AudioSamplingRate>(std::stoi(str)));
+            if (StringToNum(str, convertResult)) {
+                samplingRate.insert(static_cast<AudioSamplingRate>(convertResult));
+            }
         }
         std::vector<std::string> layoutList = SplitStr(strList[3], ':'); // 3: channel layout
         for (const auto &str : layoutList) {
-            channelLayout.insert(static_cast<AudioChannelLayout>(std::stoll(str)));
+            if (StringToNum(str, convertResult)) {
+                channelLayout.insert(static_cast<AudioChannelLayout>(convertResult));
+            }
         }
     }
 
