@@ -378,6 +378,11 @@ void AudioCoreService::CheckRingAndVoipScene(const AudioStreamDeviceChangeReason
     }
 }
 
+bool AudioCoreService::CheckRingAndVoipStreamStatus()
+{
+    return pipeManager_->CheckRingAndVoipStreamStatus();
+}
+
 int32_t AudioCoreService::UpdateModemRoute(std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs)
 {
     if (!pipeManager_->IsModemCommunicationIdExist()) {
