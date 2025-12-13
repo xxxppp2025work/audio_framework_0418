@@ -74,19 +74,14 @@ public:
 
     virtual int32_t UpdateActiveDevice(DeviceType inputDevice) = 0;
     virtual int32_t UpdateSourceType(SourceType sourceType) SUCCESS_RET
-    virtual void RegistCallback(uint32_t type, IAudioSourceCallback *callback) {}
-    virtual void RegistCallback(uint32_t type, std::shared_ptr<IAudioSourceCallback> callback) {}
 
     virtual int32_t UpdateAppsUid(const int32_t appsUid[PA_MAX_OUTPUTS_PER_SOURCE], const size_t size) = 0;
     virtual int32_t UpdateAppsUid(const std::vector<int32_t> &appsUid) = 0;
-    virtual void NotifyStreamChangeToSource(StreamChangeType change,
-        uint32_t streamId, SourceType source, CapturerState state) {};
 
     virtual void SetAddress(const std::string &address) {}
     virtual void SetInvalidState(void) {}
 
     virtual void DumpInfo(std::string &dumpString) {}
-    virtual std::shared_ptr<AudioInputPipeInfo> GetInputPipeInfo() { return nullptr; }
 
     virtual void SetDmDeviceType(uint16_t dmDeviceType, DeviceType deviceType) {}
     virtual bool IsCaptureInvalid(void) NOT_SUPPORT_RET
@@ -96,6 +91,32 @@ public:
     virtual int32_t GetMmapBufferInfo(int &fd, uint32_t &totalSizeInframe, uint32_t &spanSizeInframe,
         uint32_t &byteSizePerFrame, uint32_t &syncInfoSize) NOT_SUPPORT_RET
     virtual int32_t GetMmapHandlePosition(uint64_t &frames, int64_t &timeSec, int64_t &timeNanoSec) NOT_SUPPORT_RET
+
+    // Implement by self
+    virtual void RegistCallback(uint32_t type, IAudioSourceCallback *callback);
+    virtual void RegistCallback(uint32_t type, std::shared_ptr<IAudioSourceCallback> callback);
+
+    virtual void NotifyStreamChangeToSource(StreamChangeType change,
+        uint32_t streamId, SourceType source, CapturerState state);
+    virtual std::shared_ptr<AudioInputPipeInfo> GetInputPipeInfo();
+
+protected:
+    // Funcs to handle pipe info
+    virtual void InitPipeInfo(uint32_t id, HdiAdapterType adapter, uint32_t routeFlag,
+        std::vector<DeviceType> devices = { DEVICE_TYPE_NONE });
+    virtual void ChangePipeStatus(AudioPipeStatus state);
+    virtual void ChangePipeDevice(const std::vector<DeviceType> &devices);
+    virtual void ChangePipeStream(StreamChangeType change,
+        uint32_t streamId, SourceType source, CapturerState state);
+    virtual void DeinitPipeInfo();
+
+    // Common variables
+    SourceCallbackWrapper callback_ = {};
+
+private:
+    // For source info notify
+    std::shared_ptr<AudioInputPipeInfo> pipeInfo_ = nullptr;
+    std::mutex pipeLock_;
 };
 
 } // namespace AudioStandard

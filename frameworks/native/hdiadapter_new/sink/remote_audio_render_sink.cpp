@@ -431,12 +431,6 @@ int32_t RemoteAudioRenderSink::UpdateActiveDevice(std::vector<DeviceType> &outpu
     return DoSetOutputRoute();
 }
 
-void RemoteAudioRenderSink::RegistCallback(uint32_t type, IAudioSinkCallback *callback)
-{
-    AUDIO_INFO_LOG("in");
-    callback_.RegistCallback(type, callback);
-}
-
 void RemoteAudioRenderSink::ResetActiveDeviceForDisconnect(DeviceType device)
 {
     AUDIO_INFO_LOG("not support");

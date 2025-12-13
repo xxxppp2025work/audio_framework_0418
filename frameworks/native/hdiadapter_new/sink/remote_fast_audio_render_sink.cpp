@@ -302,12 +302,6 @@ int32_t RemoteFastAudioRenderSink::UpdateActiveDevice(std::vector<DeviceType> &o
     return ERR_NOT_SUPPORTED;
 }
 
-void RemoteFastAudioRenderSink::RegistCallback(uint32_t type, IAudioSinkCallback *callback)
-{
-    AUDIO_INFO_LOG("in");
-    callback_.RegistCallback(type, callback);
-}
-
 void RemoteFastAudioRenderSink::ResetActiveDeviceForDisconnect(DeviceType device)
 {
     AUDIO_INFO_LOG("not support");

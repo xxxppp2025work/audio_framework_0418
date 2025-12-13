@@ -18,6 +18,7 @@
 
 #include <iostream>
 #include <string>
+#include <mutex>
 #include <functional>
 #include "audio_info.h"
 #include "audio_errors.h"
@@ -82,8 +83,7 @@ public:
     virtual int32_t GetAudioScene(void) = 0;
 
     virtual int32_t UpdateActiveDevice(std::vector<DeviceType> &outputDevices) = 0;
-    virtual void RegistCallback(uint32_t type, IAudioSinkCallback *callback) {}
-    virtual void RegistCallback(uint32_t type, std::shared_ptr<IAudioSinkCallback> callback) {}
+
     virtual void ResetActiveDeviceForDisconnect(DeviceType device) = 0;
 
     virtual int32_t SetPaPower(int32_t flag) = 0;
@@ -91,8 +91,6 @@ public:
 
     virtual int32_t UpdateAppsUid(const int32_t appsUid[MAX_MIX_CHANNELS], const size_t size) = 0;
     virtual int32_t UpdateAppsUid(const std::vector<int32_t> &appsUid) = 0;
-    virtual void NotifyStreamChangeToSink(StreamChangeType change,
-        uint32_t streamId, StreamUsage usage, RendererState state) {};
 
     virtual int32_t SetRenderEmpty(int32_t durationUs) SUCCESS_RET
     virtual void SetAddress(const std::string &address) {}
@@ -100,7 +98,6 @@ public:
 
     virtual void DumpInfo(std::string &dumpString) = 0;
     virtual bool IsSinkInited(void) NOT_SUPPORT_RET
-    virtual std::shared_ptr<AudioOutputPipeInfo> GetOutputPipeInfo() { return nullptr; }
 
     // mmap extend function
     virtual int32_t GetMmapBufferInfo(int &fd, uint32_t &totalSizeInframe, uint32_t &spanSizeInframe,
@@ -152,6 +149,33 @@ public:
     virtual void RegisterCurrentDeviceCallback(const std::function<void(bool)> &callback) {}
 
     virtual void SetBluetoothSinkParam(AudioParamKey key, std::string condition, std::string value) {}
+
+    // Implement by self
+    virtual void RegistCallback(uint32_t type, IAudioSinkCallback *callback);
+    virtual void RegistCallback(uint32_t type, std::shared_ptr<IAudioSinkCallback> callback);
+
+    virtual std::shared_ptr<AudioOutputPipeInfo> GetOutputPipeInfo();
+    virtual void NotifyStreamChangeToSink(StreamChangeType change,
+        uint32_t streamId, StreamUsage usage, RendererState state);
+
+protected:
+    // Funcs to handle pipe info
+    virtual void InitPipeInfo(uint32_t id, HdiAdapterType adapter, uint32_t routeFlag,
+        std::vector<DeviceType> devices = { DEVICE_TYPE_NONE });
+    virtual void ChangePipeStatus(AudioPipeStatus state);
+    virtual void ChangePipeDevice(const std::vector<DeviceType> &devices);
+    virtual void ChangePipeStream(StreamChangeType change,
+        uint32_t streamId, StreamUsage usage, RendererState state);
+    virtual void DeinitPipeInfo();
+
+    // Common variables
+    SinkCallbackWrapper callback_ = {};
+    std::mutex sinkMutex_;
+
+private:
+    // For sink info notify
+    std::shared_ptr<AudioOutputPipeInfo> pipeInfo_ = nullptr;
+    std::mutex pipeLock_;
 };
 
 } // namespace AudioStandard

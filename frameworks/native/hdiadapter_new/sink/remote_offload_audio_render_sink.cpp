@@ -750,13 +750,6 @@ int32_t RemoteOffloadAudioRenderSink::UpdateActiveDevice(std::vector<DeviceType>
     return ERR_NOT_SUPPORTED;
 }
 
-void RemoteOffloadAudioRenderSink::RegistCallback(uint32_t type, IAudioSinkCallback *callback)
-{
-    std::lock_guard<std::mutex> lock(sinkMutex_);
-    callback_.RegistCallback(type, callback);
-    AUDIO_INFO_LOG("regist succ");
-}
-
 void RemoteOffloadAudioRenderSink::ResetActiveDeviceForDisconnect(DeviceType device)
 {
     AUDIO_INFO_LOG("not support");

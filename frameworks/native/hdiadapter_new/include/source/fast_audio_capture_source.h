@@ -59,12 +59,9 @@ public:
     int32_t SetAudioScene(AudioScene audioScene, bool scoExcludeFlag = false) override;
 
     int32_t UpdateActiveDevice(DeviceType inputDevice) override;
-    void RegistCallback(uint32_t type, std::shared_ptr<IAudioSourceCallback> callback) override;
 
     int32_t UpdateAppsUid(const int32_t appsUid[PA_MAX_OUTPUTS_PER_SOURCE], const size_t size) final;
     int32_t UpdateAppsUid(const std::vector<int32_t> &appsUid) final;
-    void NotifyStreamChangeToSource(StreamChangeType change,
-        uint32_t streamId, SourceType source, CapturerState state) override;
 
     void DumpInfo(std::string &dumpString) override;
     std::shared_ptr<AudioInputPipeInfo> GetInputPipeInfo() override;
@@ -91,14 +88,6 @@ private:
     int32_t CheckPositionTime(void);
     int32_t StopInner();
 
-    // Funcs to handle pipe info
-    void InitPipeInfo();
-    void ChangePipeStatus(AudioPipeStatus state);
-    void ChangePipeDevice(const std::vector<DeviceType> &devices);
-    void ChangePipeStream(StreamChangeType change,
-        uint32_t streamId, SourceType source, CapturerState state);
-    void DeinitPipeInfo();
-
 private:
     static constexpr uint32_t AUDIO_CHANNELCOUNT = 2;
     static constexpr int32_t MAX_GET_POSITION_TRY_COUNT = 50;
@@ -112,7 +101,6 @@ private:
 #endif
 
     IAudioSourceAttr attr_ = {};
-    SourceCallbackWrapper callback_ = {};
     bool sourceInited_ = false;
     bool started_ = false;
     bool paused_ = false;

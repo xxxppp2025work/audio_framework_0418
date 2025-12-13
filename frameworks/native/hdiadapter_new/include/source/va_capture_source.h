@@ -72,8 +72,6 @@ public:
     int32_t SetAudioScene(AudioScene audioScene, bool scoExcludeFlag = false) override;
 
     int32_t UpdateActiveDevice(DeviceType inputDevice) override;
-    void RegistCallback(uint32_t type, IAudioSourceCallback* callback) override;
-    void RegistCallback(uint32_t type, std::shared_ptr<IAudioSourceCallback> callback) override;
 
     int32_t UpdateAppsUid(const int32_t appsUid[PA_MAX_OUTPUTS_PER_SOURCE], const size_t size) final;
     int32_t UpdateAppsUid(const std::vector<int32_t>& appsUid) final;
@@ -94,7 +92,6 @@ private:
     std::shared_ptr<VASharedBufferOperator> bufferOperator_;
     uint32_t captureId_ = HDI_INVALID_ID;
     IAudioSourceAttr attr_ = {};
-    SourceCallbackWrapper callback_ = {};
     std::atomic<bool> sourceInited_ = false;
     std::atomic<bool> started_ = false;
     std::mutex statusMutex_;

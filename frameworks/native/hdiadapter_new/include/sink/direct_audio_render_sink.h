@@ -72,7 +72,6 @@ public:
     int32_t GetAudioScene(void) override;
 
     int32_t UpdateActiveDevice(std::vector<DeviceType> &outputDevices) override;
-    void RegistCallback(uint32_t type, IAudioSinkCallback *callback) override;
     void ResetActiveDeviceForDisconnect(DeviceType device) override;
 
     int32_t SetPaPower(int32_t flag) override;
@@ -105,7 +104,6 @@ private:
 #endif
 
     IAudioSinkAttr attr_ = {};
-    SinkCallbackWrapper callback_ = {};
     struct DirectHdiCallback hdiCallback_ = {};
     bool sinkInited_ = false;
     bool started_ = false;
@@ -125,7 +123,6 @@ private:
 #endif
     FILE *dumpFile_ = nullptr;
     std::string dumpFileName_ = "";
-    std::mutex sinkMutex_;
     std::thread testThread_;
 };
 

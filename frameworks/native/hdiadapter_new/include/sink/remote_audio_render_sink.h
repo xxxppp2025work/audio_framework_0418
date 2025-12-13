@@ -81,7 +81,6 @@ public:
     int32_t GetAudioScene(void) override;
 
     int32_t UpdateActiveDevice(std::vector<DeviceType> &outputDevices) override;
-    void RegistCallback(uint32_t type, IAudioSinkCallback *callback) override;
     void ResetActiveDeviceForDisconnect(DeviceType device) override;
 
     int32_t SetPaPower(int32_t flag) override;
@@ -135,7 +134,6 @@ private:
 
     const std::string deviceNetworkId_ = "";
     IAudioSinkAttr attr_ = {};
-    SinkCallbackWrapper callback_ = {};
     std::atomic<bool> sinkInited_ = false;
     std::atomic<bool> renderInited_ = false;
     std::atomic<bool> isThreadRunning_ = false;
@@ -146,7 +144,7 @@ private:
 
     float leftVolume_ = DEFAULT_VOLUME_LEVEL;
     float rightVolume_ = DEFAULT_VOLUME_LEVEL;
-    std::mutex sinkMutex_;
+
     std::shared_mutex renderWrapperMutex_;
     std::mutex createRenderMutex_;
     std::mutex threadMutex_;

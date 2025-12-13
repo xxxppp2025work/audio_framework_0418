@@ -67,17 +67,13 @@ public:
     int32_t SetAudioScene(AudioScene audioScene, bool scoExcludeFlag = false) override;
 
     int32_t UpdateActiveDevice(DeviceType inputDevice) override;
-    void RegistCallback(uint32_t type, std::shared_ptr<IAudioSourceCallback> callback) override;
 
     int32_t UpdateAppsUid(const int32_t appsUid[PA_MAX_OUTPUTS_PER_SOURCE], const size_t size) final;
     int32_t UpdateAppsUid(const std::vector<int32_t> &appsUid) final;
-    void NotifyStreamChangeToSource(StreamChangeType change,
-        uint32_t streamId, SourceType source, CapturerState state) override;
 
     void SetInvalidState(void) override;
 
     void DumpInfo(std::string &dumpString) override;
-    std::shared_ptr<AudioInputPipeInfo> GetInputPipeInfo() override;
 
     void SetDmDeviceType(uint16_t dmDeviceType, DeviceType deviceType) override;
 
@@ -94,13 +90,6 @@ private:
     int32_t DoStop(void);
     bool IsValidState(void);
 
-    // Funcs to handle pipe info
-    void InitPipeInfo();
-    void ChangePipeStatus(AudioPipeStatus state);
-    void ChangePipeStream(StreamChangeType change,
-        uint32_t streamId, SourceType source, CapturerState state);
-    void DeinitPipeInfo();
-
 private:
     static constexpr uint32_t AUDIO_CHANNELCOUNT = 2;
     static constexpr uint32_t AUDIO_SAMPLE_RATE_48K = 48000;
@@ -116,7 +105,6 @@ private:
     uint32_t captureId_ = HDI_INVALID_ID;
     std::string halName_ = "";
     IAudioSourceAttr attr_ = {};
-    SourceCallbackWrapper callback_ = {};
     bool sourceInited_ = false;
     bool started_ = false;
     bool paused_ = false;
@@ -150,10 +138,6 @@ private:
     bool muteState_ = false;
 
     std::shared_ptr<AudioSourceClock> audioSrcClock_ = nullptr;
-
-    // For source info notify
-    std::shared_ptr<AudioInputPipeInfo> pipeInfo_ = nullptr;
-    std::mutex pipeLock_;
 };
 
 } // namespace AudioStandard

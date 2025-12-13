@@ -108,7 +108,6 @@ public:
     int32_t GetAudioScene(void) override;
 
     int32_t UpdateActiveDevice(std::vector<DeviceType> &outputDevices) override;
-    void RegistCallback(uint32_t type, IAudioSinkCallback *callback) override;
     void ResetActiveDeviceForDisconnect(DeviceType device) override;
 
     int32_t SetPaPower(int32_t flag) override;
@@ -176,7 +175,6 @@ private:
 
     const std::string deviceNetworkId_ = "";
     IAudioSinkAttr attr_ = {};
-    SinkCallbackWrapper callback_ = {};
     struct RemoteOffloadHdiCallback hdiCallback_ = {};
     std::atomic<bool> sinkInited_ = false;
     std::atomic<bool> renderInited_ = false;
@@ -213,7 +211,7 @@ private:
     FILE *dumpFile_ = nullptr;
     std::string dumpFileName_ = "";
     uint64_t renderPos_ = 0;
-    std::mutex sinkMutex_;
+
     // sample count (before scaling to one times speed)
     uint64_t lastHdiFramesUS_ = 0;
     // sample count (after scaling to one times speed)

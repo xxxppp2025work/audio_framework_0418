@@ -323,13 +323,6 @@ int32_t DirectAudioRenderSink::UpdateActiveDevice(std::vector<DeviceType> &outpu
     return ERR_NOT_SUPPORTED;
 }
 
-void DirectAudioRenderSink::RegistCallback(uint32_t type, IAudioSinkCallback *callback)
-{
-    std::lock_guard<std::mutex> lock(sinkMutex_);
-    callback_.RegistCallback(type, callback);
-    AUDIO_INFO_LOG("regist succ");
-}
-
 void DirectAudioRenderSink::ResetActiveDeviceForDisconnect(DeviceType device)
 {
 }
