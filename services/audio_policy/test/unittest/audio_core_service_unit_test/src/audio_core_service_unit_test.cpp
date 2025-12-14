@@ -2126,5 +2126,34 @@ HWTEST_F(AudioCoreServiceUnitTest, CheckStaticModeAndSelectFlag_002, TestSize.Le
     EXPECT_TRUE(audioCoreService->CheckStaticModeAndSelectFlag(streamDesc));
 }
 
+/**
+ * @tc.name   : Test AudioCoreService::HandleA2dpSuspendWhenLoad
+ * @tc.number : HandleA2dpSuspendWhenLoad_001
+ * @tc.desc   : Test HandleA2dpSuspendWhenLoad when a2dp need suspend
+ */
+HWTEST_F(AudioCoreServiceUnitTest, HandleA2dpSuspendWhenLoad_001, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+    audioCoreService->Init();
+
+    audioCoreService->a2dpNeedSuspend_.store(true);
+    EXPECT_TRUE(audioCoreService->HandleA2dpSuspendWhenLoad());
+}
+
+/**
+ * @tc.name   : Test AudioCoreService::HandleA2dpSuspendWhenLoad
+ * @tc.number : HandleA2dpSuspendWhenLoad_002
+ * @tc.desc   : Test HandleA2dpSuspendWhenLoad when a2dp needn't suspend
+ */
+HWTEST_F(AudioCoreServiceUnitTest, HandleA2dpSuspendWhenLoad_002, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+    audioCoreService->Init();
+
+    audioCoreService->a2dpNeedSuspend_.store(false);
+    EXPECT_FALSE(audioCoreService->HandleA2dpSuspendWhenLoad());
+}
 } // namespace AudioStandard
 } // namespace OHOS
