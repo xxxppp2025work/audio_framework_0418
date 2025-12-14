@@ -915,6 +915,20 @@ int32_t AudioServer::SetAudioParameter(const std::string &key, const std::string
     AudioParamKey parmKey = AudioParamKey::NONE;
     std::string valueNew = value;
     std::string halName = "primary";
+    if (key == "LOUD_VOLUMN_MODE") {
+        parmKey = AudioParamKey::NONE;
+        char param[128] = {0};
+        memcpy_s(param, sizeof(param), value.c_str(), value.length());
+        char *subkey = std::strtok(param, "=");
+        char *strvalue = std::strtok(NULL, "=");
+        RecognizeAudioEffectType(key, (std::string)subkey, (std::string)strvalue);
+        AUDIO_INFO_LOG("LOUD_VOLUMN_MODE mainkey = %{public}s, key = %{public}s, value = %{public}s", key.c_str(), subkey, strvalue);
+    } else if (key == "outdoor_modle") {
+        valueNew = key += value;
+        std::string mainkey1 = "audio_effect";
+        AUDIO_INFO_LOG("outdoor_modle key = %{public}s, value = %{public}s", key.c_str(), value.c_str());
+        RecognizeAudioEffectType(mainkey1, key, value);
+    }
     CHECK_AND_RETURN_RET(UpdateAudioParameterInfo(key, value, parmKey, valueNew, halName), SUCCESS);
 
     CHECK_AND_RETURN_RET_LOG(audioParameters.size() < PARAMETER_SET_LIMIT, ERR_INVALID_PARAM, "too large!");
@@ -959,6 +973,8 @@ bool AudioServer::UpdateAudioParameterInfo(const std::string &key, const std::st
         parmKey = AudioParamKey::USB_DEVICE;
         halName = "usb";
         valueNew = key + "=" +value;
+    } else if (key == "outdoor_modle") {
+        parmKey = AudioParamKey::NONE;
     } else {
         return false;
     }
