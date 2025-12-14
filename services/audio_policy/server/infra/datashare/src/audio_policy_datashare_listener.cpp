@@ -80,7 +80,7 @@ void AudioPolicyDataShareListener::RegisterAccessiblilityBroadcast()
     AudioSettingProvider &settingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
     AudioSettingObserver::UpdateFunc updateFuncBroadcast = [&](const std::string &key) {
         std::string value = "0";
-        ErrCode ret = settingProvider.GetIntValue(CONFIG_AUDIO_BROADCAST_KEY, value, "broadcast");
+        ErrCode ret = settingProvider.GetStringValue(CONFIG_AUDIO_BROADCAST_KEY, value, "broadcast");
         CHECK_AND_RETURN_LOG(ret == SUCCESS, "get Broadcast value failed");
         if (value == "true") {
             value = "1";
@@ -98,7 +98,7 @@ void AudioPolicyDataShareListener::RegisterAccessiblilityBroadcast()
     } else {
         AUDIO_INFO_LOG("RRegisterObserver broadcast successfully");
     }
-    updateFuncMono(CONFIG_AUDIO_BROADCAST_KEY);
+    updateFuncBroadcast(CONFIG_AUDIO_BROADCAST_KEY);
 }
 
 } // namespace AudioStandard
