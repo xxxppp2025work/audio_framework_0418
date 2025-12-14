@@ -922,9 +922,10 @@ int32_t AudioServer::SetAudioParameter(const std::string &key, const std::string
         char *subkey = std::strtok(param, "=");
         char *strvalue = std::strtok(NULL, "=");
         RecognizeAudioEffectType(key, (std::string)subkey, (std::string)strvalue);
-        AUDIO_INFO_LOG("LOUD_VOLUMN_MODE mainkey = %{public}s, key = %{public}s, value = %{public}s", key.c_str(), subkey, strvalue);
+        AUDIO_INFO_LOG("LOUD_VOLUMN_MODE mainkey = %{public}s, key = %{public}s, value = %{public}s",
+            key.c_str(), subkey, strvalue);
     } else if (key == "outdoor_modle") {
-        valueNew = key += value;
+        valueNew = key + "=" + value;
         std::string mainkey1 = "audio_effect";
         AUDIO_INFO_LOG("outdoor_modle key = %{public}s, value = %{public}s", key.c_str(), value.c_str());
         RecognizeAudioEffectType(mainkey1, key, value);
