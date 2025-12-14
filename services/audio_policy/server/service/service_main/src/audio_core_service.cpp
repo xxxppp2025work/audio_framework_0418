@@ -1401,6 +1401,7 @@ int32_t AudioCoreService::FetchOutputDeviceAndRoute(std::string caller, const Au
         UpdateStreamDevicesForStart(streamDesc, caller + "FetchOutputDeviceAndRoute");
     }
 
+    HandleA2dpSuspendWhenFetch(reason, audioActiveDevice_.GetCurrentOutputDevice(), outputStreamDescs);
     // this will update volume device map
     audioActiveDevice_.UpdateStreamDeviceMap("FetchOutputDeviceAndRoute");
     // here will update volume must after UpdateStreamDeviceMap
@@ -1412,6 +1413,20 @@ int32_t AudioCoreService::FetchOutputDeviceAndRoute(std::string caller, const Au
         HandleFetchOutputWhenNoRunningStream(reason);
     }
     return ret;
+}
+
+bool AudioCoreService::HandleA2dpSuspendWhenLoad()
+{
+    if (a2dpNeedSuspend_.load(std::memory_order_acquire)) {
+        std::lock_guard<std::mutex> lock(a2dpSuspendMutex_);
+        if (a2dpNeedSuspend_) {
+            AUDIO_INFO_LOG("keep suspend a2dp");
+            AudioServerProxy::GetInstance().SuspendRenderSinkProxy("a2dp");
+            return true;
+        }
+    }
+
+    return false;
 }
 
 int32_t AudioCoreService::FetchInputDeviceAndRoute(std::string caller, const AudioStreamDeviceChangeReasonExt reason)

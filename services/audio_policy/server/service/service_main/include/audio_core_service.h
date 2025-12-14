@@ -323,6 +323,7 @@ private:
     int32_t SetRingerMode(AudioRingerMode ringMode);
     int32_t FetchOutputDeviceAndRoute(std::string caller,
         const AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReason::UNKNOWN);
+    bool HandleA2dpSuspendWhenLoad();
     int32_t FetchInputDeviceAndRoute(std::string caller,
         const AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReason::UNKNOWN);
     void SetAudioServerProxy();
@@ -546,6 +547,10 @@ private:
     void UpdateStreamDevicesForCreate(std::shared_ptr<AudioStreamDescriptor> &streamDesc, std::string caller);
     void UpdateStreamDevicesForStart(std::shared_ptr<AudioStreamDescriptor> &streamDesc, std::string caller);
     bool IsNoRunningStream(std::vector<std::shared_ptr<AudioStreamDescriptor>> outputStreamDescs);
+    bool HandleA2dpSuspendWhenFetch(const AudioStreamDeviceChangeReasonExt &reason,
+        const AudioDeviceDescriptor &actived, const std::vector<std::shared_ptr<AudioStreamDescriptor>> &streams);
+    void HandleA2dpSuspend();
+    void HandleA2dpRestore();
     void UpdateActiveDeviceAndVolumeBeforeMoveSession(std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamDesc,
         const AudioStreamDeviceChangeReasonExt reason);
     void CheckAndSetCurrentOutputDevice(std::shared_ptr<AudioDeviceDescriptor> &desc, int32_t sessionId);
@@ -649,6 +654,10 @@ private:
     int32_t shouldUpdateDeviceDueToDualTone_ = false;
     bool isFastControlled_ = true;
     std::mutex serviceFlagMutex_;
+
+    std::atomic<bool> a2dpNeedSuspend_ = { false };
+    std::chrono::steady_clock::time_point a2dpSuspendUntil_;
+    std::mutex a2dpSuspendMutex_;
 
     // offload delay release
     // isOffloadOpened_ check whether offload is need open
