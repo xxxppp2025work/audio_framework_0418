@@ -64,6 +64,9 @@ std::shared_ptr<IAudioRenderSink> AudioRenderSinkUnitTest::voipSink_ = nullptr;
 IAudioSinkAttr AudioRenderSinkUnitTest::attr_ = {};
 bool AudioRenderSinkUnitTest::primarySinkInited_ = false;
 
+static const TEST_RENDER_ID = 1;
+static const TEST_STREAM_ID = 100000;
+
 void AudioRenderSinkUnitTest::SetUpTestCase()
 {
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
@@ -681,6 +684,66 @@ HWTEST_F(AudioRenderSinkUnitTest, VoipSinkUnitTest_005, TestSize.Level1)
     int32_t ret = voipSink_->SetVolume(1.0f, 1.0f);
     EXPECT_EQ(ret, SUCCESS);
     DeInitVoipSink();
+}
+
+/**
+ * @tc.name   : Test PrimarySink API
+ * @tc.number : ChangePipeStream_001
+ * @tc.desc   : Test ChangePipeStream() add, change and remove cases
+ */
+HWTEST_F(AudioRenderSinkUnitTest, ChangePipeStream_001, TestSize.Level2)
+{
+    InitPrimarySink();
+    EXPECT_TRUE(primarySink_ && primarySink_->IsInited());
+
+    primarySink_->InitPipeInfo(TEST_RENDER_ID, HDI_ADAPTER_TYPE_PRIMARY, AUDIO_OUTPUT_FLAG_NORMAL);
+
+    primarySink_->ChangePipeStream(STREAM_CHANGE_TYPE_ADD,
+        TEST_STREAM_ID, STREAM_USAGE_MUSIC, RENDERER_PREPARED);
+    auto pipeInfo = primarySink_->GetOutputPipeInfo();
+    EXPECT_EQ(1, pipeInfo->GetStreams().size());
+
+    primarySink_->ChangePipeStream(STREAM_CHANGE_TYPE_STATE_CHANGE,
+        TEST_STREAM_ID, STREAM_USAGE_MUSIC, RENDERER_RUNNING);
+    pipeInfo = primarySink_->GetOutputPipeInfo();
+    auto streams = pipeInfo->GetStreams();
+    if (streams.size() != 1) {
+        DeInitPrimarySink();
+        FAIL();
+    }
+    EXPECT_EQ(RENDERER_RUNNING, streams.begin().second.state_);
+
+    primarySink_->ChangePipeStream(STREAM_CHANGE_TYPE_REMOVE,
+        TEST_STREAM_ID, STREAM_USAGE_MUSIC, RENDERER_PREPARED);
+    pipeInfo = primarySink_->GetOutputPipeInfo();
+    EXPECT_EQ(0, pipeInfo->GetStreams().size());
+
+    DeInitPrimarySink();
+}
+
+/**
+ * @tc.name   : Test PrimarySink API
+ * @tc.number : ChangePipeStream_002
+ * @tc.desc   : Test ChangePipeStream() remove all cases
+ */
+HWTEST_F(AudioRenderSinkUnitTest, ChangePipeStream_002, TestSize.Level2)
+{
+    InitPrimarySink();
+    EXPECT_TRUE(primarySink_ && primarySink_->IsInited());
+
+    primarySink_->InitPipeInfo(TEST_RENDER_ID, HDI_ADAPTER_TYPE_PRIMARY, AUDIO_OUTPUT_FLAG_NORMAL);
+
+    primarySink_->ChangePipeStream(STREAM_CHANGE_TYPE_ADD,
+        TEST_STREAM_ID, STREAM_USAGE_MUSIC, RENDERER_PREPARED);
+    auto pipeInfo = primarySink_->GetOutputPipeInfo();
+    EXPECT_EQ(1, pipeInfo->GetStreams().size());
+
+    primarySink_->ChangePipeStream(STREAM_CHANGE_TYPE_REMOVE_ALL,
+        TEST_STREAM_ID, STREAM_USAGE_MUSIC, RENDERER_RUNNING);
+    pipeInfo = primarySink_->GetOutputPipeInfo();
+    EXPECT_EQ(0, pipeInfo->GetStreams().size());
+
+    DeInitPrimarySink();
 }
 
 } // namespace AudioStandard
