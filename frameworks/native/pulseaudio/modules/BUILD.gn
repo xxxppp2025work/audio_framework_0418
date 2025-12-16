@@ -43,7 +43,7 @@ group("pa_extend_modules") {
       "pulseaudio:pulseaudio",
       "pulseaudio:pulsecommon",
       "pulseaudio:pulsecore",
-      "pulseaudio:sonic",
+      "sonic:sonic",
     ]
   }
 }

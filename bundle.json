@@ -93,6 +93,7 @@
             "sensor",
             "bounds_checking_function",
             "pulseaudio",
+            "sonic",
             "libuv",
             "libxml2",
             "cJSON",
