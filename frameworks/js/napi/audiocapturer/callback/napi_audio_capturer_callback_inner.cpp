@@ -33,7 +33,7 @@ void NapiAudioCapturerCallbackInner::SaveCallbackReferenceInner(const std::strin
     CHECK_AND_RETURN_LOG(status == napi_ok && callback != nullptr, "Creating reference for callback fail");
 
     if (successed != nullptr) {
-        std::shared_ptr<AutoRef> cb = std::make_shared<AutoRef>(env, callback);
+        std::shared_ptr<AutoRef> cb = std::make_shared<AutoRef>(env, callback, callbackName.c_str());
         successed(cb);
     }
 };
