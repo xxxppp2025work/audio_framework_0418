@@ -999,7 +999,7 @@ void AudioEffectChainManager::SendAudioParamToARM(HdiSetParamCommandCode code, c
                 audioEffectChain->SetLidState(value);
                 paramUpdated = true;
                 break;
-            case HID_OUTDOOR_MODE:
+            case HDI_OUTDOOR_MODE:
                 audioEffectChain->SetOutdoorMode(value);
                 paramUpdated = true;
                 break;
