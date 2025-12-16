@@ -999,7 +999,7 @@ void AudioEffectChainManager::SendAudioParamToARM(HdiSetParamCommandCode code, c
                 audioEffectChain->SetLidState(value);
                 paramUpdated = true;
                 break;
-            case HID_OUTDOOR_MODE:
+            case HDI_OUTDOOR_MODE:
                 audioEffectChain->SetOutdoorMode(value);
                 paramUpdated = true;
                 break;
@@ -1038,9 +1038,9 @@ void AudioEffectChainManager::UpdateParamExtra(
     } else if (mainkey == "device_status" && subkey == "lid_state") {
         updateParam(lidState_, HDI_LID_STATE);
     } else if (mainkey == "audio_effect" && subkey == "outdoor_mode") {
-        updateParam(lidState_, HDI_OUTDOOR_MODE);
+        updateParam(outdoorModle_, HDI_OUTDOOR_MODE);
     } else if (mainkey == "LOUD_VOLUME_MODE" && subkey == "super_loudness_mode") {
-        updateParam(lidState_, HDI_SUPER_LOUDNESS_MODE);
+        updateParam(superLoudnessMode_, HDI_SUPER_LOUDNESS_MODE);
     } else {
         AUDIO_INFO_LOG("UpdateParamExtra failed, mainkey is %{public}s, subkey is %{public}s, "
             "value is %{public}s", mainkey.c_str(), subkey.c_str(), value.c_str());
