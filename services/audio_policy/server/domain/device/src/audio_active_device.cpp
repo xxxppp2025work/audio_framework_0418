@@ -338,13 +338,19 @@ int32_t AudioActiveDevice::SetDeviceActive(DeviceType deviceType, bool active, c
     CHECK_AND_RETURN_RET_LOG(itr != deviceList.end(), ERR_OPERATION_FAILED,
         "Requested device not available %{public}d ", deviceType);
     if (!active) {
-        AudioPolicyUtils::GetInstance().SetPreferredDevice(AUDIO_CALL_RENDER,
-            std::make_shared<AudioDeviceDescriptor>(), uid, "SetDeviceActive");
+        auto desc = std::make_shared<AudioDeviceDescriptor>();
+        CHECK_AND_RETURN_RET_LOG(!AudioStateManager::GetAudioStateManager().IsRepetiedPreferredCallRenderer(desc, uid),
+            SUCCESS, "redundant preferred call renderer")
+        AudioPolicyUtils::GetInstance().SetPreferredDevice(AUDIO_CALL_RENDER, desc,
+            uid, "SetDeviceActive");
 #ifdef BLUETOOTH_ENABLE
         HandleNegtiveBt(deviceType);
 #endif
     } else {
-        AudioPolicyUtils::GetInstance().SetPreferredDevice(AUDIO_CALL_RENDER, *itr, uid, "SetDeviceActive");
+        const auto &desc = *itr;
+        CHECK_AND_RETURN_RET_LOG(!AudioStateManager::GetAudioStateManager().IsRepetiedPreferredCallRenderer(desc, uid),
+            SUCCESS, "redundant preferred call renderer");
+        AudioPolicyUtils::GetInstance().SetPreferredDevice(AUDIO_CALL_RENDER, desc, uid, "SetDeviceActive");
 #ifdef BLUETOOTH_ENABLE
         HandleActiveBt(deviceType, (*itr)->macAddress_);
 #endif
