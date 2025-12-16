@@ -1748,6 +1748,7 @@ std::vector<uint32_t> AudioStreamCollector::GetAllRendererSessionIDForUID(int32_
     std::lock_guard<std::mutex> lock(streamsInfoMutex_);
     std::vector<uint32_t> sessionIDSet;
     for (const auto &changeInfo : audioRendererChangeInfos_) {
+        CHECK_AND_RETURN_RET_LOG(changeInfo != nullptr, nullptr, "changeInfo is nullptr");
         if (changeInfo->clientUID == uid) {
             sessionIDSet.push_back(changeInfo->sessionId);
         }
@@ -1760,6 +1761,7 @@ std::vector<uint32_t> AudioStreamCollector::GetAllCapturerSessionIDForUID(int32_
     std::lock_guard<std::mutex> lock(streamsInfoMutex_);
     std::vector<uint32_t> sessionIDSet;
     for (const auto &changeInfo : audioCapturerChangeInfos_) {
+        CHECK_AND_RETURN_RET_LOG(changeInfo != nullptr, nullptr, "changeInfo is nullptr");
         if (changeInfo->clientUID == uid) {
             sessionIDSet.push_back(changeInfo->sessionId);
         }
@@ -1801,6 +1803,7 @@ bool AudioStreamCollector::HasRunningRendererStream()
     // judge stream state is running
     bool hasRunningRendererStream = std::any_of(audioRendererChangeInfos_.begin(), audioRendererChangeInfos_.end(),
         [](const auto &changeInfo) {
+            CHECK_AND_RETURN_RET_LOG(changeInfo != nullptr, false, "changeInfo is empty");
             return ((changeInfo->rendererState == RENDERER_RUNNING) || (changeInfo->rendererInfo.streamUsage ==
                 STREAM_USAGE_VOICE_MODEM_COMMUNICATION && changeInfo->rendererState == RENDERER_PREPARED));
         });
