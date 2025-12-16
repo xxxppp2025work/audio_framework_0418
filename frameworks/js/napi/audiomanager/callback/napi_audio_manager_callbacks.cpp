@@ -114,7 +114,11 @@ int32_t NapiAudioManagerCallback::GetAudioManagerDeviceChangeCbListSize()
 void NapiAudioManagerCallback::SaveRoutingManagerDeviceChangeCbRef(DeviceFlag deviceFlag, napi_value callback)
 {
     std::lock_guard<std::mutex> lock(mutex_);
+<<<<<<< HEAD
     const char* callbackName = "AudioManagerCallback::SaveRoutingManagerDeviceChangeCbRef";
+=======
+    const char* callbackName = "NapiAudioManagerCallback::SaveRoutingManagerDeviceChangeCbRef";
+>>>>>>> 8bd689c7178d53192ddfd966b261217a965ab236
     napi_ref callbackRef = nullptr;
     const int32_t refCount = ARGS_ONE;
 

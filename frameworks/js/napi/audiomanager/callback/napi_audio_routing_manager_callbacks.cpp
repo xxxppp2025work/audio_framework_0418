@@ -61,7 +61,11 @@ void NapiAudioPreferredOutputDeviceChangeCallback::SaveCallbackReference(napi_va
 {
     napi_ref callbackRef = nullptr;
     const int32_t refCount = ARGS_ONE;
+<<<<<<< HEAD
     const char *callbackName = "AudioPreferredOutputDeviceChangeCallback::SaveCallbackReference";
+=======
+    const char *callbackName = "NapiAudioPreferredOutputDeviceChangeCallback::SaveCallbackReference";
+>>>>>>> 8bd689c7178d53192ddfd966b261217a965ab236
     napi_status status = napi_create_reference(env_, callback, refCount, &callbackRef);
     CHECK_AND_RETURN_LOG(status == napi_ok && callbackRef != nullptr,
         "SaveCallbackReference: creating reference for callback fail");
@@ -173,7 +177,11 @@ void NapiAudioPreferredInputDeviceChangeCallback::SaveCallbackReference(napi_val
 {
     napi_ref callbackRef = nullptr;
     const int32_t refCount = ARGS_ONE;
+<<<<<<< HEAD
     const char *callbackName = "AudioPreferredInputDeviceChangeCallback::SaveCallbackReference";
+=======
+    const char *callbackName = "NapiAudioPreferredInputDeviceChangeCallback::SaveCallbackReference";
+>>>>>>> 8bd689c7178d53192ddfd966b261217a965ab236
     napi_status status = napi_create_reference(env_, callback, refCount, &callbackRef);
     CHECK_AND_RETURN_LOG(status == napi_ok && callbackRef != nullptr,
         "SaveCallbackReference: creating reference for callback fail");

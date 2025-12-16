@@ -62,7 +62,11 @@ void NapiAudioSessionAvailableDeviceChangeCallback::SaveSessionAvailbleDeviceCha
     std::lock_guard<std::mutex> lock(mutex_);
     napi_ref callbackRef = nullptr;
     const int32_t refCount = ARGS_ONE;
+<<<<<<< HEAD
     const char *callbackName = "SaveSessionAvailbleDeviceChangeCbRef";
+=======
+    const char *callbackName = "NapiAudioSessionAvailableDeviceChangeCallback::SaveSessionAvailbleDeviceChangeCbRef";
+>>>>>>> 8bd689c7178d53192ddfd966b261217a965ab236
     for (auto it = availableDeviceChangeCbList_.begin(); it != availableDeviceChangeCbList_.end(); ++it) {
         bool isSameCallback = NapiAudioManagerCallback::IsSameCallback(env_, callback, (*it).first->cb_);
         CHECK_AND_RETURN_LOG(!isSameCallback,
