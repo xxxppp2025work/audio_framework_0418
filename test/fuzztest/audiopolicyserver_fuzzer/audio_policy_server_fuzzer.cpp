@@ -2061,6 +2061,86 @@ void AudioPolicyServerAddRemoveUidUsagesToAudioZoneFuzzTest()
     server->ReleaseAudioZone(zoneId);
 }
 
+void AudioPolicyServerGetMinVolumeDegree()
+{
+    auto server = GetServerPtr();
+    CHECK_AND_RETURN(server != nullptr);
+    int32_t volumeType = GetData<int32_t>();
+    int32_t deviceType = GetData<int32_t>();
+    int32_t volumeDegree = GetData<int32_t>();
+    server->GetMinVolumeDegree(volumeType, deviceType, volumeDegree);
+}
+
+void AudioPolicyServerGetSystemVolumeDegree()
+{
+    auto server = GetServerPtr();
+    CHECK_AND_RETURN(server != nullptr);
+    int32_t streamtype = GetData<int32_t>();
+    int32_t uid = GetData<int32_t>();
+    int32_t volumeDegree = GetData<int32_t>();
+    server->GetSystemVolumeDegree(streamType, uid, volumeDegree);
+}
+
+void AudioPolicyServerSetSystemVolumeDegree()
+{
+    auto server = GetServerPtr();
+    CHECK_AND_RETURN(server != nullptr);
+    int32_t streamtype = GetData<int32_t>();
+    int32_t volumeDegree = GetData<int32_t>();
+    int32_t volumeFlag = GetData<int32_t>();
+    int32_t uid = GetData<int32_t>();
+    server->SetSystemVolumeDegree(streamType, volumeDegree, volumeFlag, uid);
+}
+
+void AudioPolicyServerRestoreDistributedDeviceInfo()
+{
+    auto server = GetServerPtr();
+    CHECK_AND_RETURN(server != nullptr);
+    server->RestoreDistributedDeviceInfo();
+}
+
+void AudioPolicyServerIsIntelligentNoiseReductionEnabledForCurrentDevice()
+{
+    auto server = GetServerPtr();
+    CHECK_AND_RETURN(server != nullptr);
+    int32_t sourceType = GetData<int32_t>();
+    bool result = GetData<bool>();
+    server->IsIntelligentNoiseReductionEnabledForCurrentDevice(sourceType, result);
+}
+
+void AudioPolicyServerForceSelectDevice()
+{
+    auto server = GetServerPtr();
+    CHECK_AND_RETURN(server != nullptr);
+    int32_t deviceType = GetData<int32_t>();
+    std::string macAddress = "ForceSelectDevice";
+    sptr<AudioRendererFilter> audioRendererFilter = new AudioRendererFilter();
+    if (audioRendererFilter == nullptr) {
+        return;
+    }
+    audioRendererFilter->uid = GetData<int32_t>();
+    audioRendererFilter->rendererInfo.rendererFlags = GetData<int32_t>();
+    server->ForceSelectDevice(deviceType, macAddress, audioRendererFilter);
+}
+
+void AudioPolicyServerSelectPrivateDevice()
+{
+    auto server = GetServerPtr();
+    CHECK_AND_RETURN(server != nullptr);
+    int32_t deviceType = GetData<int32_t>();
+    std::string macAddress = "SelectPrivateDevice";
+    server->SelectPrivateDevice(deviceType, macAddress);
+}
+
+void AudioPolicyServerForceVolumeKeyControlType()
+{
+    auto server = GetServerPtr();
+    CHECK_AND_RETURN(server != nullptr);
+    int32_t volumeType = GetData<int32_t>();
+    int32_t duration = GetData<int32_t>();
+    server->ForceVolumeKeyControlType(volumeType, duration);
+}
+
 TestFuncs g_testFuncs[] = {
     AudioPolicyServerRegisterDefaultVolumeTypeListenerFuzzTest,
     AudioPolicyServerOnAddSystemAbilityExtractFuzzTest,
@@ -2242,6 +2322,14 @@ TestFuncs g_testFuncs[] = {
     AudioPolicyServerStateOnChangeFuzzTest,
     AudioPolicyServerSetActiveHfpDeviceFuzzTest,
     AudioPolicyServerUpdateMicPrivacyByCapturerStateFuzzTest,
+    AudioPolicyServerGetMinVolumeDegree,
+    AudioPolicyServerGetSystemVolumeDegree,
+    AudioPolicyServerSetSystemVolumeDegree,
+    AudioPolicyServerRestoreDistributedDeviceInfo,
+    AudioPolicyServerIsIntelligentNoiseReductionEnabledForCurrentDevice,
+    AudioPolicyServerForceSelectDevice,
+    AudioPolicyServerSelectPrivateDevice,
+    AudioPolicyServerForceVolumeKeyControlType,
 };
 
 bool FuzzTest(const uint8_t* rawData, size_t size)
