@@ -117,7 +117,7 @@ ohos_shared_library("audio_xml_utils") {
 
   sources = [ "./src/audio_xml_parser.cpp" ]
 
-  external_deps = [ 
+  external_deps = [
     "hilog:libhilog",
     "libxml2:libxml2",
   ]
