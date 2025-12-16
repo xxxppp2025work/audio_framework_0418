@@ -191,7 +191,7 @@ int32_t AudioEffectChain::SetEffectParamToHandle(AudioEffectHandle handle, int32
     effectParam->valueSize = 0;
     int32_t *data = &(effectParam->data[0]);
     BuildEffectParamData(data);
-    AUDIO_INFO_LOG("outdoor and superLoudness set param to handle, sceneType: %{public}d, effectMode: %{public}d, rotation: %{public}d, "
+    AUDIO_INFO_LOG("outdoor set param to handle, sceneType: %{public}d, effectMode: %{public}d, rotation: %{public}d, "
         "volume: %{public}d, extraSceneType: %{public}d, spatialDeviceType: %{public}d, spatializationSceneType: "
         "%{public}d, spatializationEnabled: %{public}d, streamUsage: %{public}d, absVolumeState: %{public}d, "
         "earphoneProduct: %{public}d, outdoorModle: %{public}d, superLoudnessMode: %{public}d",
