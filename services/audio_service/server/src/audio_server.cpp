@@ -975,7 +975,7 @@ bool AudioServer::UpdateAudioParameterInfo(const std::string &key, const std::st
         parmKey = AudioParamKey::USB_DEVICE;
         halName = "usb";
         valueNew = key + "=" +value;
-    } else if (key == "outdoor_modle") {
+    } else if (key == "outdoor_mode") {
         parmKey = AudioParamKey::NONE;
         valueNew = key + "=" + value;
         std::string mainkey1 = "audio_effect";
