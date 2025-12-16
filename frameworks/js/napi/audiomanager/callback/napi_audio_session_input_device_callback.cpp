@@ -61,11 +61,12 @@ void NapiAudioSessionInputDeviceCallback::SaveCallbackReference(napi_value args)
     std::lock_guard<std::mutex> lock(mutex_);
     napi_ref callback = nullptr;
     const int32_t refCount = 1;
+    const char *callbackName = "NapiAudioSessionInputDeviceCallback::SaveCallbackReference";
     napi_status status = napi_create_reference(env_, args, refCount, &callback);
     CHECK_AND_RETURN_LOG(status == napi_ok && callback != nullptr,
         "NapiAudioSessionInputDeviceCallback: creating reference for callback fail");
     callback_ = callback;
-    std::shared_ptr<AutoRef> cb = std::make_shared<AutoRef>(env_, callback);
+    std::shared_ptr<AutoRef> cb = std::make_shared<AutoRef>(env_, callback, callbackName);
     audioSessionInputDeviceJsCallback_ = cb;
 }
 
