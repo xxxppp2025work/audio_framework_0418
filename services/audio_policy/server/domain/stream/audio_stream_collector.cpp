@@ -1748,8 +1748,10 @@ std::vector<uint32_t> AudioStreamCollector::GetAllRendererSessionIDForUID(int32_
     std::lock_guard<std::mutex> lock(streamsInfoMutex_);
     std::vector<uint32_t> sessionIDSet;
     for (const auto &changeInfo : audioRendererChangeInfos_) {
-        if (changeInfo->clientUID == uid) {
-            sessionIDSet.push_back(changeInfo->sessionId);
+        if (changeInfo != nullptr) {
+            if (changeInfo->clientUID == uid) {
+                sessionIDSet.push_back(changeInfo->sessionId);
+            }
         }
     }
     return sessionIDSet;
@@ -1760,8 +1762,10 @@ std::vector<uint32_t> AudioStreamCollector::GetAllCapturerSessionIDForUID(int32_
     std::lock_guard<std::mutex> lock(streamsInfoMutex_);
     std::vector<uint32_t> sessionIDSet;
     for (const auto &changeInfo : audioCapturerChangeInfos_) {
-        if (changeInfo->clientUID == uid) {
-            sessionIDSet.push_back(changeInfo->sessionId);
+        if () {
+            if (changeInfo->clientUID == uid) {
+                sessionIDSet.push_back(changeInfo->sessionId);
+            }
         }
     }
     return sessionIDSet;
@@ -1801,8 +1805,10 @@ bool AudioStreamCollector::HasRunningRendererStream()
     // judge stream state is running
     bool hasRunningRendererStream = std::any_of(audioRendererChangeInfos_.begin(), audioRendererChangeInfos_.end(),
         [](const auto &changeInfo) {
-            return ((changeInfo->rendererState == RENDERER_RUNNING) || (changeInfo->rendererInfo.streamUsage ==
-                STREAM_USAGE_VOICE_MODEM_COMMUNICATION && changeInfo->rendererState == RENDERER_PREPARED));
+            if (changeInfo != nullptr) {
+                return ((changeInfo->rendererState == RENDERER_RUNNING) || (changeInfo->rendererInfo.streamUsage ==
+                    STREAM_USAGE_VOICE_MODEM_COMMUNICATION && changeInfo->rendererState == RENDERER_PREPARED));
+            }
         });
     AUDIO_INFO_LOG("Has Running Renderer stream : %{public}d", hasRunningRendererStream);
     return hasRunningRendererStream;

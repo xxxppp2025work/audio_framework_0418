@@ -50,6 +50,7 @@ void AudioStateManager::SetPreferredCallRenderDevice(const std::shared_ptr<Audio
     int32_t callerUid = uid;
     auto callerPid = IPCSkeleton::GetCallingPid();
     std::string bundleName = AudioBundleManager::GetBundleNameFromUid(callerUid);
+    CHECK_AND_RETURN_LOG(deviceDescriptor != nullptr, "deviceDescriptor is nullptr");
     AUDIO_INFO_LOG(
         "deviceType: %{public}d, callerUid: %{public}d, callerPid: %{public}d, ownerUid:%{public}d,\
         bundle name: %{public}s, caller: %{public}s",
