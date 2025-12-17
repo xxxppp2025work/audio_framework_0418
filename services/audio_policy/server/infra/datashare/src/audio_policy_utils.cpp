@@ -387,6 +387,7 @@ std::string AudioPolicyUtils::GetSourcePortName(DeviceType deviceType, uint32_t 
     switch (deviceType) {
         case InternalDeviceType::DEVICE_TYPE_MIC:
         case InternalDeviceType::DEVICE_TYPE_NEARLINK_IN:
+        case InternalDeviceType::DEVICE_TYPE_WIRED_HEADSET:
             if (routeFlag == AUDIO_INPUT_FLAG_AI) {
                 portName = PRIMARY_AI_MIC;
                 AUDIO_INFO_LOG("use PRIMARY_AI_IC for devicetype: %{public}d", deviceType);
