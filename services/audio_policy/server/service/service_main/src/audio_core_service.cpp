@@ -593,18 +593,17 @@ int32_t AudioCoreService::StartClient(uint32_t sessionId)
     // Update a2dp offload flag for update active route, if a2dp offload flag is not true, audioserver
     // will reset a2dp device to none.
     audioA2dpOffloadManager_->UpdateA2dpOffloadFlagForStartStream(static_cast<int32_t>(sessionId));
-    std::shared_ptr<AudioDeviceDescriptor> deviceDesc = streamDesc->newDeviceDescs_.front();
-    CHECK_AND_RETURN_RET_LOG(deviceDesc, ERR_NULL_POINTER, "deviceDesc is nullptr");
+    CHECK_AND_RETURN_RET_LOG(streamDesc->newDeviceDescs_[0], ERR_NULL_POINTER, "deviceDesc is nullptr");
     if (streamDesc->audioMode_ == AUDIO_MODE_PLAYBACK) {
-        int32_t ret = FetchAndActivateOutputDevice(deviceDesc, streamDesc);
+        int32_t ret = FetchAndActivateOutputDevice(streamDesc->newDeviceDescs_[0], streamDesc);
         CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "FetchAndActivateOutputDevice fail!");
-        CheckAndSetCurrentOutputDevice(deviceDesc, streamDesc->sessionId_);
-        SetVolumeForSwitchDeviceIfNeed(deviceDesc, !streamDesc->rendererInfo_.isStatic);
+        CheckAndSetCurrentOutputDevice(streamDesc->newDeviceDescs_[0], streamDesc->sessionId_);
+        SetVolumeForSwitchDeviceIfNeed(streamDesc->newDeviceDescs_[0], !streamDesc->rendererInfo_.isStatic);
         std::vector<std::pair<DeviceType, DeviceFlag>> activeDevices;
         if (policyConfigMananger_.GetUpdateRouteSupport()) {
             UpdateOutputRoute(streamDesc);
         }
-        streamCollector_.UpdateRendererDeviceInfo(deviceDesc);
+        streamCollector_.UpdateRendererDeviceInfo(streamDesc->newDeviceDescs_[0]);
     } else {
         RecordDeviceInfo info {
             .uid_ = GetRealUid(streamDesc), .sourceType_ = streamDesc->capturerInfo_.sourceType,
@@ -614,16 +613,16 @@ int32_t AudioCoreService::StartClient(uint32_t sessionId)
         int32_t inputRet = ActivateInputDevice(streamDesc);
         CHECK_AND_RETURN_RET_LOG(inputRet != REFETCH_DEVICE, SUCCESS, "Activate input device failed, refetch device");
         CHECK_AND_RETURN_RET_LOG(inputRet == SUCCESS, inputRet, "Activate input device failed");
-        CheckAndSetCurrentInputDevice(deviceDesc);
+        CheckAndSetCurrentInputDevice(streamDesc->newDeviceDescs_[0]);
         audioActiveDevice_.UpdateActiveDeviceRoute(
             streamDesc->newDeviceDescs_[0]->deviceType_, DeviceFlag::INPUT_DEVICES_FLAG,
             streamDesc->newDeviceDescs_[0]->deviceName_, streamDesc->newDeviceDescs_[0]->networkId_);
-        streamCollector_.UpdateCapturerDeviceInfo(deviceDesc);
+        streamCollector_.UpdateCapturerDeviceInfo(streamDesc->newDeviceDescs_[0]);
     }
     streamDesc->startTimeStamp_ = ClockTime::GetCurNano();
     sleAudioDeviceManager_.UpdateSleStreamTypeCount(streamDesc, false);
 
-    CheckForRemoteDeviceState(deviceDesc);
+    CheckForRemoteDeviceState(streamDesc->newDeviceDescs_[0]);
     return SUCCESS;
 }
 
