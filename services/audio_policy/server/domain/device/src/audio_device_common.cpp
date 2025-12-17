@@ -1686,7 +1686,9 @@ void AudioDeviceCommon::ClientDiedDisconnectScoNormal()
 {
     bool isRecord = streamCollector_.HasRunningNormalCapturerStream(DEVICE_TYPE_BLUETOOTH_SCO);
     AudioScene scene = audioSceneManager_.GetAudioScene(true);
+    if (!isRecord) {
     Bluetooth::AudioHfpManager::UpdateAudioScene(scene, isRecord);
+    }
 }
 
 void AudioDeviceCommon::ClientDiedDisconnectScoRecognition()
