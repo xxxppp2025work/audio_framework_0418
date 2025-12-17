@@ -942,6 +942,29 @@ HWTEST_F(AudioEndpointUnitTest, ZeroVolumeCheck_005, TestSize.Level1)
 }
 
 /*
+ * @tc.name  : Test ZeroVolumeCheck API
+ * @tc.type  : FUNC
+ * @tc.number: ZeroVolumeCheck_006
+ * @tc.desc  : Test ZeroVolumeCheck interface
+ */
+HWTEST_F(AudioEndpointUnitTest, ZeroVolumeCheck_006, TestSize.Level1)
+{
+    std::shared_ptr<AudioEndpointInner> audioEndpointInner = CreateOutputEndpointInner(AudioEndpoint::TYPE_MMAP);
+    audioEndpointInner->fastSinkType_ = AudioEndpointInner::FAST_SINK_TYPE_REMOTE;
+    auto policyHandler_  = PolicyHandler::GetInstance();
+    EXPECT_NE(nullptr, policyHandler_);
+    policyHandler_.SetActiveOutputDevice(DEVICE_TYPE_NEARLINK);
+    audioEndpointInner->zeroVolumeState_ = AudioEndpointInner::IN_TIMING;
+    audioEndpointInner->ZeroVolumeCheck(0);
+    EXPECT_EQ(audioEndpointInner->zeroVolumeState_, AudioEndpointInner::IN_TIMING);
+
+    policyHandler_.SetActiveOutputDevice(DEVICE_TYPE_SPEAKER);
+    audioEndpointInner->zeroVolumeState_ = AudioEndpointInner::INACTIVE;
+    audioEndpointInner->ZeroVolumeCheck(0);
+    EXPECT_EQ(audioEndpointInner->zeroVolumeState_, AudioEndpointInner::INACTIVE);
+}
+
+/*
  * @tc.name  : Test HandleZeroVolumeStartEvent API
  * @tc.type  : FUNC
  * @tc.number: HandleZeroVolumeStartEvent_001
