@@ -406,7 +406,7 @@ int32_t HpaeRendererManager::DeleteProcessCluster(uint32_t sessionId)
     HpaeProcessorType sceneType = sinkInputNodeMap_[sessionId]->connectedProcessorType_;
     DereferenceInputCluster(sessionId);
     if (sceneType == HPAE_SCENE_COLLABORATIVE && hpaeCoBufferNode_ != nullptr
-        && SafeGetMap(sceneClusterMap_, sceneType) ) {
+        && SafeGetMap(sceneClusterMap_, sceneType)) {
         hpaeCoBufferNode_->DisConnect(sceneClusterMap_[sceneType]);
         TriggerCallback(DISCONNECT_CO_BUFFER_NODE, hpaeCoBufferNode_);
     }
