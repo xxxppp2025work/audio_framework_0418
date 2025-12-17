@@ -405,6 +405,12 @@ int32_t HpaeRendererManager::DeleteProcessCluster(uint32_t sessionId)
     HpaeNodeInfo nodeInfo = sinkInputNodeMap_[sessionId]->GetNodeInfo();
     HpaeProcessorType sceneType = sinkInputNodeMap_[sessionId]->connectedProcessorType_;
     DereferenceInputCluster(sessionId);
+    if (sceneType == HPAE_SCENE_COLLABORATIVE && hpaeCoBufferNode_ != nullptr
+        && SafeGetMap(sceneClusterMap_, sceneType) ) {
+        hpaeCoBufferNode_->DisConnect(sceneClusterMap_[sceneType]);
+        TriggerCallback(DISCONNECT_CO_BUFFER_NODE, hpaeCoBufferNode_);
+    }
+    
     DisConnectOutputCluster(sceneType, true);
     
     HpaeProcessorType sceneTypeToDestroyNodes = GetProcessorType(sessionId);
@@ -1215,7 +1221,7 @@ void HpaeRendererManager::Process()
     if (outputCluster_ != nullptr && IsRunning()) {
         UpdateAppsUid();
         // no stream running & over 3s need stop
-        if (appsUid_.empty()) {
+        if (appsUid_.empty() && !coBufferNodeIsConnected_) {
             int64_t now = ClockTime::GetCurNano();
             noneStreamTime_ = noneStreamTime_ == 0 ? now : noneStreamTime_;
             if (now - noneStreamTime_ > SUSPEND_TIME_OUT_S * AUDIO_NS_PER_SECOND) {
@@ -1535,6 +1541,8 @@ int32_t HpaeRendererManager::ConnectCoBufferNode(const std::shared_ptr<HpaeCoBuf
         if (!coBufferNode->IsOutputClusterConnected()) {
             outputCluster_->Connect(coBufferNode);
             coBufferNode->SetOutputClusterConnected(true);
+            coBufferNodeIsConnected_ = true;
+            AUDIO_INFO_LOG("finish connectCoBufferNode");
         }
         if (outputCluster_->GetState() != STREAM_MANAGER_RUNNING && !isSuspend_) {
             outputCluster_->Start();
@@ -1552,6 +1560,8 @@ int32_t HpaeRendererManager::DisConnectCoBufferNode(const std::shared_ptr<HpaeCo
         if (coBufferNode->IsOutputClusterConnected()) {
             outputCluster_->DisConnect(coBufferNode);
             coBufferNode->SetOutputClusterConnected(false);
+            coBufferNodeIsConnected_ = false;
+            AUDIO_INFO_LOG("finish disConnectCoBufferNode");
         }
     };
     SendRequest(request, __func__);

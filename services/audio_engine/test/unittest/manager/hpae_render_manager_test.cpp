@@ -1934,6 +1934,12 @@ HWTEST_F(HpaeRendererManagerTest, ConnectInputCluster_001, TestSize.Level0)
     // delete nodes in noneProcessCluster
     EXPECT_EQ(hpaeRendererManager->DeleteProcessCluster(sessionId), SUCCESS);
     EXPECT_EQ(hpaeRendererManager->sceneClusterMap_[HPAE_SCENE_EFFECT_NONE]->CheckNodes(sessionId), ERROR);
+    hpaeRendererManager->sceneClusterMap_[HPAE_SCENE_COLLABORATIVE] =
+        hpaeRendererManager->sceneClusterMap_[HPAE_SCENE_MUSIC];
+    hpaeRendererManager->sinkInputNodeMap_[sessionId]->connectedProcessorType_ = HPAE_SCENE_COLLABORATIVE;
+    hpaeRendererManager->hpaeCoBufferNode_ = std::make_shared<HpaeCoBufferNode>();
+    hpaeRendererManager->hpaeCoBufferNode_->Connect(hpaeRendererManager->sceneClusterMap_[HPAE_SCENE_COLLABORATIVE]);
+    EXPECT_EQ(hpaeRendererManager->DeleteProcessCluster(sessionId) == SUCCESS, true);
 
     WaitForMsgProcessing(hpaeRendererManager);
     EXPECT_EQ(hpaeRendererManager->DeInit() == SUCCESS, true);
