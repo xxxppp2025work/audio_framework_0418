@@ -997,6 +997,10 @@ void AudioEffectChainManager::SendAudioParamToARM(HdiSetParamCommandCode code, c
                 audioEffectChain->SetLidState(value);
                 paramUpdated = true;
                 break;
+            case HDI_LOUD_VOLUM:
+                audioEffectChain->SetLoudVolume(value);
+                paramUpdated = true;
+                break;
             default:
                 break;
         }
@@ -1027,6 +1031,8 @@ void AudioEffectChainManager::UpdateParamExtra(
         updateParam(foldState_, HDI_FOLD_STATE);
     } else if (mainkey == "device_status" && subkey == "lid_state") {
         updateParam(lidState_, HDI_LID_STATE);
+    } else if (mainkey == "device_status" && subkey == "loud_volume") {
+        updateParam(loudvolume_, HDI_LOUD_VOLUME);
     } else {
         AUDIO_INFO_LOG("UpdateParamExtra failed, mainkey is %{public}s, subkey is %{public}s, "
             "value is %{public}s", mainkey.c_str(), subkey.c_str(), value.c_str());

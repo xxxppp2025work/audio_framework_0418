@@ -386,6 +386,7 @@ void AudioAdapterManager::SendLoudVolumeModeToDsp(LoudVolumeHoldType funcHoldTyp
     std::string key = "LOUD_VOLUME_MODE";
     std::string value = "super_loudness_mode=voice_off";
     std::string identity = IPCSkeleton::ResetCallingIdentity();
+    std::vector<StringPair> Pairs;
     CHECK_AND_RETURN_LOG(audioServerProxy_ != nullptr, "audioServerProxy_ null");
 
     if (LOUD_VOLUME_MODE_VOICE == funcHoldType) {
@@ -397,8 +398,10 @@ void AudioAdapterManager::SendLoudVolumeModeToDsp(LoudVolumeHoldType funcHoldTyp
         IPCSkeleton::SetCallingIdentity(identity);
         return;
     }
- 
+    std::string loud_volume_state = state ? "1" : "0";
+    Pairs.push_back({"loud_volume",loud_volume_state});
     audioServerProxy_->SetAudioParameter(key, value);
+    audioServerProxy_->SetExtraParameters("device_status", pairs);
     IPCSkeleton::SetCallingIdentity(identity);
     AUDIO_INFO_LOG("update LoudVolume [%{public}s]", value.c_str());
     return;
