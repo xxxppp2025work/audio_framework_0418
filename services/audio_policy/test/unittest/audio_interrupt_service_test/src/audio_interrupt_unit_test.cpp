@@ -4084,6 +4084,77 @@ HWTEST_F(AudioInterruptUnitTest, AudioInterruptService_134, TestSize.Level1)
 }
 
 /**
+* @tc.name  : Test AudioInterruptService
+* @tc.number: UpdateWindowFocusStrategy
+* @tc.desc  : Test AudioInterruptService
+*/
+HWTEST_F(AudioInterruptUnitTest, UpdateWindowFocusStrategy, TestSize.Level1)
+{
+    auto audioInterruptService = std::make_shared<AudioInterruptService>();
+    ASSERT_NE(audioInterruptService, nullptr);
+    audioInterruptService->Init(GetPolicyServerTest());
+    audioInterruptService->SetCallbackHandler(GetServerHandlerTest());
+
+    int32_t currentPid = 101;
+    int32_t incomingPid = 101;
+    AudioStreamType incomingStreamType = STREAM_MUSIC;
+    AudioStreamType existStreamType = STREAM_MUSIC;
+    AudioFocusEntry focusEntry;
+    focusEntry.hintType = INTERRUPT_HINT_EXIT_STANDALONE;
+    audioInterruptService->UpdateWindowFocusStrategy(currentPid, incomingPid, existStreamType, incomingStreamType, focusEntry);
+    EXPECT_NE(INTERRUPT_HINT_NONE, focusEntry.hintType);
+
+    currentPid = 101;
+    incomingPid = 102;
+    incomingStreamType = STREAM_MUSIC;
+    existStreamType = STREAM_ALARM;
+    audioInterruptService->UpdateWindowFocusStrategy(currentPid, incomingPid, existStreamType, incomingStreamType, focusEntry);
+    EXPECT_NE(INTERRUPT_HINT_NONE, focusEntry.hintType);
+
+    currentPid = 101;
+    incomingPid = 102;
+    incomingStreamType = STREAM_MOVIE;
+    existStreamType = STREAM_ALARM;
+    audioInterruptService->UpdateWindowFocusStrategy(currentPid, incomingPid, existStreamType, incomingStreamType, focusEntry);
+    EXPECT_NE(INTERRUPT_HINT_NONE, focusEntry.hintType);
+
+    currentPid = 101;
+    incomingPid = 102;
+    incomingStreamType = STREAM_SPEECH;
+    existStreamType = STREAM_ALARM;
+    audioInterruptService->UpdateWindowFocusStrategy(currentPid, incomingPid, existStreamType, incomingStreamType, focusEntry);
+    EXPECT_NE(INTERRUPT_HINT_NONE, focusEntry.hintType);
+
+    currentPid = 101;
+    incomingPid = 102;
+    incomingStreamType = STREAM_ALARM;
+    existStreamType = STREAM_MUSIC;
+    audioInterruptService->UpdateWindowFocusStrategy(currentPid, incomingPid, existStreamType, incomingStreamType, focusEntry);
+    EXPECT_NE(INTERRUPT_HINT_NONE, focusEntry.hintType);
+
+    currentPid = 101;
+    incomingPid = 102;
+    incomingStreamType = STREAM_ALARM;
+    existStreamType = STREAM_MOVIE;
+    audioInterruptService->UpdateWindowFocusStrategy(currentPid, incomingPid, existStreamType, incomingStreamType, focusEntry);
+    EXPECT_NE(INTERRUPT_HINT_NONE, focusEntry.hintType);
+
+    currentPid = 101;
+    incomingPid = 102;
+    incomingStreamType = STREAM_ALARM;
+    existStreamType = STREAM_SPEECH;
+    audioInterruptService->UpdateWindowFocusStrategy(currentPid, incomingPid, existStreamType, incomingStreamType, focusEntry);
+    EXPECT_NE(INTERRUPT_HINT_NONE, focusEntry.hintType);
+
+    currentPid = 101;
+    incomingPid = 102;
+    incomingStreamType = STREAM_MUSIC;
+    existStreamType = STREAM_MOVIE;
+    audioInterruptService->UpdateWindowFocusStrategy(currentPid, incomingPid, existStreamType, incomingStreamType, focusEntry);
+    EXPECT_NE(INTERRUPT_HINT_NONE, focusEntry.hintType);
+}
+
+/**
 * @tc.name  : Test RegisterDefaultVolumeTypeListener
 * @tc.number: RegisterDefaultVolumeTypeListenerTest
 * @tc.desc  : Test RegisterDefaultVolumeTypeListener
