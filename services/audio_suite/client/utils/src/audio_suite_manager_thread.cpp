@@ -42,7 +42,7 @@ void AudioSuiteManagerThread::ActivateThread(IAudioSuiteManagerThread *audioSuit
     m_audioSuiteManager = audioSuiteManager;
     auto threadFunc = std::bind(&AudioSuiteManagerThread::Run, this);
     thread_ = std::thread(threadFunc);
-    pthread_setname_np(thread_.native_handle(), "AudioSuiteManager");
+    pthread_setname_np(thread_.native_handle(), "SuiteManager");
 }
 
 void AudioSuiteManagerThread::Run()
