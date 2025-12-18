@@ -1042,7 +1042,7 @@ void AudioEffectChainManager::UpdateParamExtra(
         updateParam(foldState_, HDI_FOLD_STATE);
     } else if (mainkey == "device_status" && subkey == "lid_state") {
         updateParam(lidState_, HDI_LID_STATE);
-    } else if (mainkey == "audio_effect" && subkey == "systemLoad_state") {
+    } else if (mainkey == "audio_effect" && subkey == SYSTEM_LOAD_SUBKEY) {
         updateParam(systemLoadState_, HDI_SYSTEMLOAD_STATE);
     } else if (mainkey == "audio_effect" && subkey == "outdoor_mode") {
         updateParam(outdoorModle_, HDI_OUTDOOR_MODE);
