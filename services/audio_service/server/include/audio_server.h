@@ -20,6 +20,7 @@
 #include <condition_variable>
 #include <pthread.h>
 #include <unordered_map>
+#include <optional>
 
 #include "accesstoken_kit.h"
 #include "ipc_skeleton.h"
@@ -372,7 +373,7 @@ private:
     bool CheckRecorderPermission(const AudioProcessConfig &config);
     bool HandleCheckRecorderBackgroundCapture(const AudioProcessConfig &config);
     bool CheckVoiceCallRecorderPermission(Security::AccessToken::AccessTokenID tokenId);
-    void RegisterSinkLatencyFetcher(uint32_t renderId);
+    void RegisterSinkLatencyFetcher(uint32_t renderId, std::optional<uint32_t> sinkLatency = std::nullopt);
 
     void ResetRecordConfig(AudioProcessConfig &config);
     AudioProcessConfig ResetProcessConfig(const AudioProcessConfig &config);
