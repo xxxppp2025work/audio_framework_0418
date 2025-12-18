@@ -3406,7 +3406,7 @@ HWTEST(AudioEffectChainManagerUnitTest, UpdateParamExtra_002, TestSize.Level1)
 HWTEST(AudioEffectChainManagerUnitTest, UpdateParamExtra_003, TestSize.Level1)
 {
     std::string mainkey = "audio_effect";
-    std::string subkey = "systemLoad_state";
+    std::string subkey = SYSTEM_LOAD_SUBKEY;
     std::string value = "0";
     AudioEffectChainManager::GetInstance()->UpdateParamExtra(mainkey, subkey, value);
     EXPECT_EQ(AudioEffectChainManager::GetInstance()->systemLoadState_, value);
