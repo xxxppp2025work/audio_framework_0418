@@ -1577,21 +1577,6 @@ HWTEST_F(AudioDeviceCommonUnitTest, AudioDeviceCommon_091, TestSize.Level1)
 }
 
 /**
-* @tc.name  : Test AudioDeviceCommon.
-* @tc.number: AudioDeviceCommon_092
-* @tc.desc  : Test IsRingOverPlayback interface.
-*/
-HWTEST_F(AudioDeviceCommonUnitTest, AudioDeviceCommon_092, TestSize.Level1)
-{
-    audioDeviceCommon.streamCollector_.audioRendererChangeInfos_.clear();
-    EXPECT_EQ(ClientDiedDisconnectScoNormal());
-    std::shared_ptr<AudioRendererChangeInfo> changeInfo = std::make_shared<AudioRendererChangeInfo>();
-    changeInfo->sessionID = 1;
-    audioDeviceCommon.streamCollector_.audioRendererChangeInfos_.push_back(changeInfo);
-    EXPECT_EQ(ClientDiedDisconnectScoNormal());
-}
-
-/**
 * @tc.name  : Test GetPreferredOutputDeviceDescInner.
 * @tc.number: GetPreferredOutputDeviceDescInner
 * @tc.desc  : Test GetPreferredOutputDeviceDescInner interface.
