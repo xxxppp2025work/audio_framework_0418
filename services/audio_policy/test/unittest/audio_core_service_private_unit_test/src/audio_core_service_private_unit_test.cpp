@@ -388,6 +388,10 @@ HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_011, TestSize.Leve
     streamChangeInfo.audioCapturerChangeInfo.capturerState = CAPTURER_RELEASED;
     streamChangeInfo.audioCapturerChangeInfo.capturerInfo.sourceType = SOURCE_TYPE_VOICE_RECOGNITION;
 
+    audioDeviceCommon.streamCollector_.audioRendererChangeInfos_.clear();
+    audioCoreService->HandleAudioCaptureState(mode, streamChangeInfo);
+    changeInfo->sessionID = 1;
+    audioDeviceCommon.streamCollector_.audioRendererChangeInfos_.push_back(changeInfo);
     audioCoreService->HandleAudioCaptureState(mode, streamChangeInfo);
     EXPECT_NE(audioCoreService, nullptr);
 }
@@ -407,6 +411,10 @@ HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_012, TestSize.Leve
     streamChangeInfo.audioCapturerChangeInfo.capturerState = CAPTURER_STOPPED;
     streamChangeInfo.audioCapturerChangeInfo.capturerInfo.sourceType = SOURCE_TYPE_MIC;
 
+    audioDeviceCommon.streamCollector_.audioRendererChangeInfos_.clear();
+    audioCoreService->HandleAudioCaptureState(mode, streamChangeInfo);
+    changeInfo->sessionID = 1;
+    audioDeviceCommon.streamCollector_.audioRendererChangeInfos_.push_back(changeInfo);
     audioCoreService->HandleAudioCaptureState(mode, streamChangeInfo);
     EXPECT_NE(audioCoreService, nullptr);
 }
@@ -425,6 +433,10 @@ HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_013, TestSize.Leve
     AudioStreamChangeInfo streamChangeInfo;
     streamChangeInfo.audioCapturerChangeInfo.capturerState = CAPTURER_NEW;
 
+    audioDeviceCommon.streamCollector_.audioRendererChangeInfos_.clear();
+    audioCoreService->HandleAudioCaptureState(mode, streamChangeInfo);
+    changeInfo->sessionID = 1;
+    audioDeviceCommon.streamCollector_.audioRendererChangeInfos_.push_back(changeInfo);
     audioCoreService->HandleAudioCaptureState(mode, streamChangeInfo);
     EXPECT_NE(audioCoreService, nullptr);
 }
@@ -443,6 +455,10 @@ HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_014, TestSize.Leve
     AudioStreamChangeInfo streamChangeInfo;
     streamChangeInfo.audioCapturerChangeInfo.capturerState = CAPTURER_NEW;
 
+    audioDeviceCommon.streamCollector_.audioRendererChangeInfos_.clear();
+    audioCoreService->HandleAudioCaptureState(mode, streamChangeInfo);
+    changeInfo->sessionID = 1;
+    audioDeviceCommon.streamCollector_.audioRendererChangeInfos_.push_back(changeInfo);
     audioCoreService->HandleAudioCaptureState(mode, streamChangeInfo);
     EXPECT_NE(audioCoreService, nullptr);
 }
@@ -1002,6 +1018,10 @@ HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_044, TestSize.Leve
 
     auto audioCoreService = AudioCoreService::GetCoreService();
 
+    audioDeviceCommon.streamCollector_.audioRendererChangeInfos_.clear();
+    audioCoreService->HandleAudioCaptureState(mode, streamChangeInfo);
+    changeInfo->sessionID = 1;
+    audioDeviceCommon.streamCollector_.audioRendererChangeInfos_.push_back(changeInfo);
     audioCoreService->HandleAudioCaptureState(mode, streamChangeInfo);
 
     EXPECT_NE(audioCoreService, nullptr);
@@ -1021,6 +1041,10 @@ HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_045, TestSize.Leve
 
     auto audioCoreService = AudioCoreService::GetCoreService();
 
+    audioDeviceCommon.streamCollector_.audioRendererChangeInfos_.clear();
+    audioCoreService->HandleAudioCaptureState(mode, streamChangeInfo);
+    changeInfo->sessionID = 1;
+    audioDeviceCommon.streamCollector_.audioRendererChangeInfos_.push_back(changeInfo);
     audioCoreService->HandleAudioCaptureState(mode, streamChangeInfo);
 
     EXPECT_NE(audioCoreService, nullptr);
@@ -1040,8 +1064,11 @@ HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_046, TestSize.Leve
 
     auto audioCoreService = AudioCoreService::GetCoreService();
 
+    audioDeviceCommon.streamCollector_.audioRendererChangeInfos_.clear();
     audioCoreService->HandleAudioCaptureState(mode, streamChangeInfo);
-
+    changeInfo->sessionID = 1;
+    audioDeviceCommon.streamCollector_.audioRendererChangeInfos_.push_back(changeInfo);
+    audioCoreService->HandleAudioCaptureState(mode, streamChangeInfo);
     EXPECT_NE(audioCoreService, nullptr);
 }
 
@@ -1058,6 +1085,10 @@ HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_047, TestSize.Leve
 
     auto audioCoreService = AudioCoreService::GetCoreService();
 
+    audioDeviceCommon.streamCollector_.audioRendererChangeInfos_.clear();
+    audioCoreService->HandleAudioCaptureState(mode, streamChangeInfo);
+    changeInfo->sessionID = 1;
+    audioDeviceCommon.streamCollector_.audioRendererChangeInfos_.push_back(changeInfo);
     audioCoreService->HandleAudioCaptureState(mode, streamChangeInfo);
 
     EXPECT_NE(audioCoreService, nullptr);
@@ -1076,6 +1107,10 @@ HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_048, TestSize.Leve
 
     auto audioCoreService = AudioCoreService::GetCoreService();
 
+    audioDeviceCommon.streamCollector_.audioRendererChangeInfos_.clear();
+    audioCoreService->HandleAudioCaptureState(mode, streamChangeInfo);
+    changeInfo->sessionID = 1;
+    audioDeviceCommon.streamCollector_.audioRendererChangeInfos_.push_back(changeInfo);
     audioCoreService->HandleAudioCaptureState(mode, streamChangeInfo);
 
     EXPECT_NE(audioCoreService, nullptr);
