@@ -208,6 +208,8 @@ public:
 
     void SetAbsVolumeScene(bool isAbsVolumeScene, int32_t volume);
 
+    int32_t SetNearlinkDeviceVolume(AudioVolumeType volumeType, int32_t volume);
+
     bool IsAbsVolumeScene() const;
 
     void SetAbsVolumeMute(bool mute);
@@ -356,7 +358,7 @@ private:
     static constexpr int32_t DP_DEFAULT_VOLUME_LEVEL = 25;
     static constexpr int32_t APP_MAX_VOLUME_LEVEL = 100;
     static constexpr int32_t APP_MIN_VOLUME_LEVEL = 0;
-    static constexpr int32_t APP_DEFAULT_VOLUME_LEVEL = 25;
+    static constexpr int32_t APP_DEFAULT_VOLUME_LEVEL = 100;
     static constexpr int32_t CONST_FACTOR = 100;
     static constexpr int32_t DEFAULT_SAFE_VOLUME_TIMEOUT = 1140;
     static constexpr int32_t CONVERT_FROM_MS_TO_SECONDS = 1000;
@@ -470,6 +472,8 @@ private:
         std::shared_ptr<AudioDeviceDescriptor> desc);
     void SetPrimarySinkExist(bool isPrimarySinkExist);
     int32_t StopAudioPort(std::string oldSinkName);
+    void DealDoNotDisturbStatus();
+    void DealDoNotDisturbStatusWhiteList();
 
     template<typename T>
     std::vector<uint8_t> TransferTypeToByteArray(const T &t)
@@ -541,6 +545,7 @@ private:
     bool isLoaded_ = false;
     bool isAllCopyDone_ = false;
     bool isNeedConvertSafeTime_ = false;
+    bool isDataShareReady_ = false;
     sptr<IStandardAudioService> audioServerProxy_ = nullptr;
     std::optional<uint32_t> offloadSessionID_[OFFLOAD_IN_ADAPTER_SIZE] = {};
     std::mutex audioVolumeMutex_;

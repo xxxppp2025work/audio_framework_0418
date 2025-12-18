@@ -357,6 +357,7 @@ void AudioAdapterManager::SaveRingtoneVolumeToLocal(std::shared_ptr<AudioDeviceD
 void AudioAdapterManager::SetDataShareReady(std::atomic<bool> isDataShareReady)
 {
     volumeDataMaintainer_.SetDataShareReady(std::atomic_load(&isDataShareReady));
+    isDataShareReady_ = isDataShareReady.load();
 
     CHECK_AND_RETURN_LOG(isDataShareReady, "isDataShareReady is false");
     char firstboot[3] = {0};
@@ -516,7 +517,7 @@ int32_t AudioAdapterManager::SetZoneVolumeLevel(int32_t zoneId, AudioStreamType 
     CHECK_AND_RETURN_RET_LOG(volumeLevel >= mimRet && volumeLevel <= maxRet, ERR_OPERATION_FAILED,
         "volumeLevel not in scope,mimRet:%{public}d maxRet:%{public}d", mimRet, maxRet);
 
-    volumeDataMaintainer_.SaveVolumeToMap(devices[0], streamType, volumeLevel);
+    SaveVolumeData(devices[0], streamType, volumeLevel, false, true);
     return SetVolumeDbForDeviceInPipe(devices[0], streamType);
 }
 
@@ -699,7 +700,8 @@ int32_t AudioAdapterManager::SetVolumeDb(std::shared_ptr<AudioDeviceDescriptor> 
     bool useSpeaker = Util::IsDualToneStreamType(streamType);
     DeviceType deviceType = useSpeaker ? DEVICE_TYPE_SPEAKER : device->deviceType_;
     int32_t volumeDegree = GetStreamVolumeDegreeInternal(device, streamType) * muteFactor;
-    float volumeDb = CalculateVolumeDbByDegree(deviceType, streamType, volumeDegree);
+    float volumeDb = volumeAdjustZoneId_ == 0 ? CalculateVolumeDbByDegree(deviceType, streamType, volumeDegree) :
+        CalculateVolumeDbNonlinear(streamType, deviceType, volumeLevel);
     // Set voice call assistant stream to full volume
     if (streamType == STREAM_VOICE_CALL_ASSISTANT) {
         volumeDb = 1.0f;
@@ -1216,6 +1218,7 @@ AudioRingerMode AudioAdapterManager::GetRingerMode() const
 bool AudioAdapterManager::IsPaRoute(uint32_t routeFlag)
 {
     if ((routeFlag & AUDIO_OUTPUT_FLAG_DIRECT) ||
+        (routeFlag & AUDIO_OUTPUT_FLAG_HWDECODING) ||
         (routeFlag & AUDIO_OUTPUT_FLAG_FAST) ||
         (routeFlag & AUDIO_INPUT_FLAG_FAST)) {
         return false;
@@ -1410,6 +1413,11 @@ AudioIOHandle AudioAdapterManager::OpenNotPaAudioPort(std::shared_ptr<AudioPipeI
 void AudioAdapterManager::GetSinkIdInfoAndIdType(
     std::shared_ptr<AudioPipeInfo> pipeInfo, std::string &idInfo, HdiIdType &idType)
 {
+    if (pipeInfo->routeFlag_ & AUDIO_OUTPUT_FLAG_HWDECODING) {
+        idType = HDI_ID_TYPE_HWDECODE;
+        idInfo = HDI_ID_INFO_DP;
+    }
+
     if (pipeInfo->adapterName_ == "primary") {
         if (pipeInfo->routeFlag_ & AUDIO_OUTPUT_FLAG_FAST) {
             idType = HDI_ID_TYPE_FAST;
@@ -2175,11 +2183,16 @@ void AudioAdapterManager::DeleteAudioPolicyKvStore()
 
 void AudioAdapterManager::UpdateUsbSafeVolume(std::shared_ptr<AudioDeviceDescriptor> &device)
 {
+    if (!isDataShareReady_) {
+        AUDIO_INFO_LOG("DataShare is not ready, return");
+        return;
+    }
     if (GetStreamVolumeInternal(device, STREAM_MUSIC) <= safeVolume_) {
         AUDIO_INFO_LOG("1st connect bt device volume is safe");
         isWiredBoot_ = false;
         return;
     }
+    AUDIO_INFO_LOG("isWiredBoot_:%{public}d, safeStatus_:%{public}d", isWiredBoot_, safeStatus_);
     if (isWiredBoot_ || safeStatus_) {
         AUDIO_INFO_LOG("1st connect wired device:%{public}d after boot, update current volume to safevolume",
             device->deviceType_);
@@ -2191,6 +2204,7 @@ void AudioAdapterManager::UpdateUsbSafeVolume(std::shared_ptr<AudioDeviceDescrip
 void AudioAdapterManager::UpdateSafeVolumeInner(std::shared_ptr<AudioDeviceDescriptor> &device)
 {
     CHECK_AND_RETURN_LOG(device != nullptr, "device is null");
+    AUDIO_INFO_LOG("current device type:%{public}d", device->deviceType_);
     switch (device->deviceType_) {
         case DEVICE_TYPE_WIRED_HEADSET:
         case DEVICE_TYPE_WIRED_HEADPHONES:
@@ -3043,6 +3057,15 @@ DeviceType AudioAdapterManager::GetActiveDevice()
     return audioActiveDevice_.GetDeviceForVolume()->deviceType_;
 }
 
+int32_t AudioAdapterManager::SetNearlinkDeviceVolume(AudioVolumeType volumeType, int32_t volume)
+{
+    auto desc = audioConnectedDevice_.GetDeviceByDeviceType(DEVICE_TYPE_NEARLINK);
+    CHECK_AND_RETURN_RET_LOG(desc, ERROR, "DEVICE_TYPE_NEARLINK device is null");
+    SaveVolumeData(desc, volumeType, volume, true, true);
+    SetVolumeDbForDeviceInPipe(desc, volumeType);
+    return SUCCESS;
+}
+
 void AudioAdapterManager::SetAbsVolumeScene(bool isAbsVolumeScene, int32_t volume)
 {
     AUDIO_PRERELEASE_LOGI("SetAbsVolumeScene: %{public}d, volume: %{public}d", isAbsVolumeScene, volume);
@@ -3105,6 +3128,8 @@ void AudioAdapterManager::NotifyAccountsChanged(const int &id)
     }
     LoadMuteStatusMap();
     UpdateVolumeForStreams();
+    DealDoNotDisturbStatus();
+    DealDoNotDisturbStatusWhiteList();
 }
 
 void AudioAdapterManager::MuteMediaWhenAccountsChanged()
@@ -3233,13 +3258,7 @@ void AudioAdapterManager::RegisterDoNotDisturbStatus()
 {
     AudioSettingProvider &settingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
     AudioSettingObserver::UpdateFunc updateFuncDoNotDisturb = [&](const std::string &key) {
-        int32_t isDoNotDisturb = 0;
-        int32_t ret = settingProvider.GetIntValue(DO_NOT_DISTURB_STATUS, isDoNotDisturb, "secure");
-        CHECK_AND_RETURN_LOG(ret == SUCCESS, "get doNotDisturbStatus failed");
-        AUDIO_INFO_LOG("doNotDisturbStatus = %{public}s", isDoNotDisturb != 0 ? "true" : "false");
-        auto audioVolume = AudioVolume::GetInstance();
-        CHECK_AND_RETURN_LOG(audioVolume != nullptr, "audioVolume handle null, set DoNotDisturbStatus failed");
-        audioVolume->SetDoNotDisturbStatus(isDoNotDisturb != 0);
+        DealDoNotDisturbStatus();
     };
     sptr observer = settingProvider.CreateObserver(DO_NOT_DISTURB_STATUS, updateFuncDoNotDisturb);
     ErrCode ret = settingProvider.RegisterObserver(observer, "secure");
@@ -3254,15 +3273,7 @@ void AudioAdapterManager::RegisterDoNotDisturbStatusWhiteList()
 {
     AudioSettingProvider &settingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
     AudioSettingObserver::UpdateFunc updateFuncDoNotDisturbWhiteList = [&](const std::string &key) {
-        std::vector<std::map<std::string, std::string>> doNotDisturbWhiteList;
-        int32_t ret = settingProvider.GetMapValue(DO_NOT_DISTURB_STATUS_WHITE_LIST,
-            doNotDisturbWhiteList, "secure");
-        CHECK_AND_RETURN_LOG(ret == SUCCESS, "get doNotDisturbStatus WhiteList failed");
-        AUDIO_INFO_LOG("doNotDisturbStatusWhiteList changed");
-        auto audioVolume = AudioVolume::GetInstance();
-        CHECK_AND_RETURN_LOG(audioVolume != nullptr, "audioVolume handle null, \
-            set doNotDisturbStatusWhiteList failed");
-        audioVolume->SetDoNotDisturbStatusWhiteListVolume(doNotDisturbWhiteList);
+        DealDoNotDisturbStatusWhiteList();
     };
     sptr observer = settingProvider.CreateObserver(DO_NOT_DISTURB_STATUS_WHITE_LIST,
         updateFuncDoNotDisturbWhiteList);
@@ -3272,6 +3283,32 @@ void AudioAdapterManager::RegisterDoNotDisturbStatusWhiteList()
     } else {
         AUDIO_INFO_LOG("Register doNotDisturbStatus WhiteList successfully");
     }
+}
+
+void AudioAdapterManager::DealDoNotDisturbStatus()
+{
+    AudioSettingProvider &settingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
+    int32_t isDoNotDisturb = 0;
+    int32_t ret = settingProvider.GetIntValue(DO_NOT_DISTURB_STATUS, isDoNotDisturb, "secure");
+    JUDGE_AND_ERR_LOG(ret != SUCCESS, "get doNotDisturbStatus failed");
+    AUDIO_INFO_LOG("doNotDisturbStatus = %{public}s", isDoNotDisturb != 0 ? "true" : "false");
+    auto audioVolume = AudioVolume::GetInstance();
+    CHECK_AND_RETURN_LOG(audioVolume != nullptr, "audioVolume handle null, set DoNotDisturbStatus failed");
+    audioVolume->SetDoNotDisturbStatus(isDoNotDisturb != 0);
+}
+
+void AudioAdapterManager::DealDoNotDisturbStatusWhiteList()
+{
+    AudioSettingProvider &settingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
+    std::vector<std::map<std::string, std::string>> doNotDisturbWhiteList;
+    int32_t ret = settingProvider.GetMapValue(DO_NOT_DISTURB_STATUS_WHITE_LIST,
+        doNotDisturbWhiteList, "secure");
+    JUDGE_AND_ERR_LOG(ret != SUCCESS, "get doNotDisturbStatus WhiteList failed");
+    AUDIO_INFO_LOG("doNotDisturbStatusWhiteList changed");
+    auto audioVolume = AudioVolume::GetInstance();
+    CHECK_AND_RETURN_LOG(audioVolume != nullptr, "audioVolume handle null, \
+        set doNotDisturbStatusWhiteList failed");
+    audioVolume->SetDoNotDisturbStatusWhiteListVolume(doNotDisturbWhiteList);
 }
 
 void AudioAdapterManager::RegisterMdmMuteSwitchCallback()

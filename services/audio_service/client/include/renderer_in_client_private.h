@@ -240,6 +240,14 @@ private:
 
     int32_t InitIpcStream();
 
+    void InitDFXOperaiton();
+
+    bool GetHWDecodingTime(Timestamp &timestamp, Timestamp::Timestampbase base);
+
+    int32_t GetRawBuffer(BufferDesc &bufDesc);
+
+    int32_t WriteRawBuffer(BufferDesc &bufferDesc);
+
     const AudioProcessConfig ConstructConfig();
 
     int32_t InitSharedBuffer();
@@ -314,6 +322,8 @@ private:
     int32_t GetStaticBufferInfo(StaticBufferInfo &staticBufferInfo);
 
     void CheckFrozenStateInStaticMode();
+
+    int32_t CallStartWhenInStandby();
 private:
     AudioStreamType eStreamType_ = AudioStreamType::STREAM_DEFAULT;
     int32_t appUid_ = 0;
@@ -335,6 +345,8 @@ private:
     RenderTarget renderTarget_ = NORMAL_PLAYBACK;
     AudioStreamParams curStreamParams_ = {0}; // in plan next: replace it with AudioRendererParams
     AudioStreamParams streamParams_ = {0};
+
+    bool isHWDecodingType_ = false;
 
     // for data process
     bool isBlendSet_ = false;
@@ -492,10 +504,17 @@ private:
     bool isUpEvent_ = false;
     std::shared_ptr<AudioClientTracker> proxyObj_ = nullptr;
     int64_t preWriteEndTime_ = 0;
-    bool loudVolumeModeEnable_ = false;
+    int32_t loudVolumeSupportMode_ = 0;
 
     uint64_t lastFlushReadIndex_ = 0;
     uint64_t lastSpeedFlushReadIndex_ = 0;
+
+    enum LoudVolumeSupportType {
+        LOUD_VOLUME_NOT_SUPPORT = 0,
+        LOUD_VOLUME_SUPPORT,
+        LOUD_VOLUME_SUPPORT_ONLY_MUSIC,
+        LOUD_VOLUME_SUPPORT_ONLY_VOICE,
+    };
 
     enum {
         STATE_CHANGE_EVENT = 0,

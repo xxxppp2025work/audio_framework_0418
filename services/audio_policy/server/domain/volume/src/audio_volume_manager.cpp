@@ -182,8 +182,8 @@ bool AudioVolumeManager::SetSharedVolume(AudioVolumeType streamType, DeviceType 
     AUDIO_INFO_LOG("Success Set Shared Volume with StreamType:%{public}d, DeviceType:%{public}d, \
         volume:%{public}d, volumeDegree:%{public}d",
         streamType, deviceType, vol.volumeInt, vol.volumeDegree);
-    auto mdmMute = AudioMuteFactorManager::GetInstance().GetMdmMuteStatus();
-    float volumeActual = mdmMute ? 0.0f : vol.volumeFloat;
+    float mdmMuteFactor = AudioMuteFactorManager::GetInstance().GetMdmMuteFactor();
+    float volumeActual = vol.volumeFloat * mdmMuteFactor;
     AudioServerProxy::GetInstance().NotifyStreamVolumeChangedProxy(streamType, volumeActual);
     return true;
 }
@@ -739,15 +739,7 @@ int32_t AudioVolumeManager::SetNearlinkDeviceVolume(const std::string &macAddres
 
 int32_t AudioVolumeManager::SetNearlinkDeviceVolumeEx(AudioVolumeType streamType, int32_t volumeLevel)
 {
-    DeviceType curOutputDeviceType = audioActiveDevice_.GetCurrentOutputDeviceType();
-    if (curOutputDeviceType != DEVICE_TYPE_NEARLINK) {
-        return SaveSpecifiedDeviceVolume(streamType, volumeLevel, DEVICE_TYPE_NEARLINK);
-    } else {
-        SetSystemVolumeDegreeByLevel(streamType, volumeLevel);
-        std::shared_ptr<AudioDeviceDescriptor> deviceDesc = nullptr;
-        return audioPolicyManager_.SetSystemVolumeLevel(VolumeUtils::GetVolumeTypeFromStreamType(streamType),
-            volumeLevel, deviceDesc);
-    }
+    return audioPolicyManager_.SetNearlinkDeviceVolume(streamType, volumeLevel);
 }
 
 void AudioVolumeManager::PublishSafeVolumeNotification(int32_t notificationId)

@@ -25,6 +25,8 @@ static const int32_t BLUETOOTH_FETCH_RESULT_CONTINUE = 1;
 static const int32_t BLUETOOTH_FETCH_RESULT_ERROR = 2;
 static const uint32_t TEST_STREAM_1_SESSION_ID = 100001;
 static const uint32_t TEST_STREAM_2_SESSION_ID = 100002;
+inline static const std::string EMPTY_ADDRESS{"00:00:00:00:00:00"};
+inline static const std::string NULL_ADDRESS{""};
 
 void AudioCoreServicePrivateTest::SetUp(void)
 {
@@ -3338,6 +3340,44 @@ HWTEST_F(AudioCoreServicePrivateTest, CheckAndSleepBeforeRingDualDeviceSet_004, 
 
 /**
  * @tc.name  : Test AudioCoreService.
+ * @tc.number: CheckAndSleepBeforeRingDualDeviceSet_005
+ * @tc.desc  : Test AudioCoreService::CheckAndSleepBeforeRingDualDeviceSet()
+ */
+HWTEST_F(AudioCoreServicePrivateTest, CheckAndSleepBeforeRingDualDeviceSet_005, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+
+    // Test7
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->streamStatus_ == STREAM_STATUS_NEW;
+    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_RINGTONE;
+
+    std::shared_ptr<AudioDeviceDescriptor> newDesc1 = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_USB_HEADSET, DeviceRole::OUTPUT_DEVICE);
+    std::shared_ptr<AudioDeviceDescriptor> newDesc2 = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
+    streamDesc->newDeviceDescs_.push_back(newDesc1);
+    streamDesc->newDeviceDescs_.push_back(newDesc2);
+
+    auto info = std::make_shared<AudioRendererChangeInfo>();
+    info->rendererInfo.streamUsage = STREAM_USAGE_ALARM;
+    info->rendererState = RENDERER_RUNNING;
+    audioCoreService->streamCollector_.audioRendererChangeInfos_.push_back(info);
+
+    auto start = std::chrono::steady_clock::now();
+    audioCoreService->CheckAndSleepBeforeRingDualDeviceSet(streamDesc);
+    auto end = std::chrono::steady_clock::now();
+    auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
+
+    uint32_t targetTime = 120000; //120ms
+    EXPECT_GE(duration, targetTime);
+    streamDesc->newDeviceDescs_.clear();
+    audioCoreService->streamCollector_.audioRendererChangeInfos_.clear();
+}
+
+/**
+ * @tc.name  : Test AudioCoreService.
  * @tc.number: SleepForSwitchDevice_001
  * @tc.desc  : Test AudioCoreService::SleepForSwitchDevice()
  */
@@ -3686,6 +3726,22 @@ HWTEST_F(AudioCoreServicePrivateTest, CheckAndUpdateOffloadEnableForStream_007, 
 }
 
 /**
+ * @tc.name   : AudioCoreServicePrivateTest_DeactivateBluetoothDevice_001
+ * @tc.number : DeactivateBluetoothDevice_001
+ * @tc.desc   : Test DeactivateBluetoothDevice for empty A2dpdevice MAC address and empty hfpdevice MAC address
+ */
+HWTEST_F(AudioCoreServicePrivateTest, DeactivateBluetoothDevice_001, TestSize.Level3)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    EXPECT_NE(audioCoreService, nullptr);
+
+    bool isRunning = true;
+    audioCoreService->DeactivateBluetoothDevice(isRunning);
+    EXPECT_EQ(Bluetooth::AudioA2dpManager::GetActiveA2dpDeviceLocal(), EMPTY_ADDRESS);
+    EXPECT_EQ(Bluetooth::AudioHfpManager::GetActiveHfpDeviceLocal(), EMPTY_ADDRESS);
+}
+
+/**
  * @tc.name  : AudioCoreServicePrivateTest_FetchRendererPipeAndExecute_001
  * @tc.number: FetchRendererPipeAndExecute_001
  * @tc.desc  : Test AudioCoreService::FetchRendererPipeAndExecute()
@@ -3837,6 +3893,35 @@ HWTEST_F(AudioCoreServicePrivateTest, FetchRendererPipesAndExecute_001, TestSize
     auto deviceKey = std::make_pair<DeviceType, DeviceRole>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
     configData.deviceInfoMap.erase(deviceKey);
     AudioPolicyConfigData::GetInstance().ClearDynamicStreamProps("remote", "offload_distributed_output");
+}
+
+/**
+ * @tc.name   : AudioCoreServicePrivateTest_HandleRingToDefaultSceneChange_001
+ * @tc.number : HandleRingToDefaultSceneChange_001
+ * @tc.desc   : Test HandleRingToDefaultSceneChange() for audioscene change.
+ */
+HWTEST_F(AudioCoreServicePrivateTest, HandleRingToDefaultSceneChange_001, TestSize.Level3)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    EXPECT_NE(audioCoreService, nullptr);
+
+    audioCoreService->isRingDualToneOnPrimarySpeaker_ = true;
+    audioCoreService->HandleRingToDefaultSceneChange(AUDIO_SCENE_VOICE_RINGING, AUDIO_SCENE_DEFAULT);
+    EXPECT_FALSE(audioCoreService->isRingDualToneOnPrimarySpeaker_);
+
+    audioCoreService->isRingDualToneOnPrimarySpeaker_ = true;
+    audioCoreService->HandleRingToDefaultSceneChange(AUDIO_SCENE_RINGING, AUDIO_SCENE_DEFAULT);
+    EXPECT_FALSE(audioCoreService->isRingDualToneOnPrimarySpeaker_);
+
+    audioCoreService->isRingDualToneOnPrimarySpeaker_ = true;
+    audioCoreService->HandleRingToDefaultSceneChange(AUDIO_SCENE_DEFAULT, AUDIO_SCENE_DEFAULT);
+    EXPECT_TRUE(audioCoreService->isRingDualToneOnPrimarySpeaker_);
+    audioCoreService->HandleRingToDefaultSceneChange(AUDIO_SCENE_VOICE_RINGING, AUDIO_SCENE_PHONE_CALL);
+    EXPECT_TRUE(audioCoreService->isRingDualToneOnPrimarySpeaker_);
+    audioCoreService->HandleRingToDefaultSceneChange(AUDIO_SCENE_RINGING, AUDIO_SCENE_PHONE_CALL);
+    EXPECT_TRUE(audioCoreService->isRingDualToneOnPrimarySpeaker_);
+    audioCoreService->HandleRingToDefaultSceneChange(AUDIO_SCENE_DEFAULT, AUDIO_SCENE_PHONE_CALL);
+    EXPECT_TRUE(audioCoreService->isRingDualToneOnPrimarySpeaker_);
 }
 } // namespace AudioStandard
 } // namespace OHOS

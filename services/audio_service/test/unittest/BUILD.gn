@@ -85,13 +85,13 @@ ohos_unittest("audio_balance_unit_test") {
 
   external_deps = [
     "c_utils:utils",
+    "eventhandler:libeventhandler",
     "googletest:gtest",
     "hilog:libhilog",
     "hisysevent:libhisysevent",
     "ipc:ipc_single",
     "safwk:system_ability_fwk",
     "samgr:samgr_proxy",
-    "eventhandler:libeventhandler",
     "frame_aware_sched:rtg_interface",
     "qos_manager:concurrent_task_client",
   ]
@@ -102,6 +102,14 @@ ohos_unittest("audio_balance_unit_test") {
   }
   if (audio_framework_feature_low_latency) {
     defines += [ "SUPPORT_LOW_LATENCY" ]
+  }
+
+  if (audio_framework_feature_call_manager_enable) {
+    external_deps += [
+      "call_manager:tel_call_manager_api",
+      "ability_base:want",
+    ]
+    defines += [ "FEATURE_CALL_MANAGER" ]
   }
 }
 
@@ -374,6 +382,7 @@ ohos_unittest("audio_service_unit_test") {
     "access_token:libnativetoken_shared",
     "access_token:libprivacy_sdk",
     "c_utils:utils",
+    "eventhandler:libeventhandler",
     "googletest:gtest",
     "googletest:gmock",
     "hilog:libhilog",
@@ -382,7 +391,6 @@ ohos_unittest("audio_service_unit_test") {
     "qos_manager:concurrent_task_client",
     "safwk:system_ability_fwk",
     "samgr:samgr_proxy",
-    "eventhandler:libeventhandler",
     "access_token:libtokensetproc_shared", 
   ]
 
@@ -395,6 +403,14 @@ ohos_unittest("audio_service_unit_test") {
     deps +=
         [ "../../../../frameworks/native/playbackcapturer:playback_capturer" ]
     defines += [ "HAS_FEATURE_INNERCAPTURER" ]
+  }
+
+  if (audio_framework_feature_call_manager_enable) {
+    external_deps += [
+      "call_manager:tel_call_manager_api",
+      "ability_base:want",
+    ]
+    defines += [ "FEATURE_CALL_MANAGER" ]
   }
 }
 
@@ -663,6 +679,14 @@ ohos_unittest("audio_process_in_server_unit_test") {
   if (audio_framework_feature_low_latency) {
     defines += [ "SUPPORT_LOW_LATENCY" ]
   }
+
+  if (audio_framework_feature_call_manager_enable) {
+    external_deps += [
+      "call_manager:tel_call_manager_api",
+      "ability_base:want",
+    ]
+    defines += [ "FEATURE_CALL_MANAGER" ]
+  }
 }
 
 ohos_unittest("capturer_in_client_unit_test") {
@@ -847,6 +871,8 @@ ohos_unittest("audio_process_in_client_unit_test") {
     "../../../../services/audio_service/server/src/capturer_in_server.cpp",
     "../../../../services/audio_service/server/src/core_service_handler.cpp",
     "../../../../services/audio_service/server/src/direct_playback_engine.cpp",
+    "../../../../services/audio_service/server/src/hw_decoding_adapter_manager.cpp",
+    "../../../../services/audio_service/server/src/hw_decoding_renderer_impl.cpp",
     "../../../../services/audio_service/server/src/none_mix_engine.cpp",
     "../../../../services/audio_service/server/src/offline_stream_in_server.cpp",
     "../../../../services/audio_service/server/src/policy_handler.cpp",
@@ -905,8 +931,6 @@ ohos_unittest("audio_process_in_client_unit_test") {
     "frame_aware_sched:rtg_interface",
     "qos_manager:concurrent_task_client",
     "googletest:gmock",
-    "call_manager:tel_call_manager_api",
-    "ability_base:want",
   ]
 
   defines = []
@@ -924,6 +948,14 @@ ohos_unittest("audio_process_in_client_unit_test") {
   if (ressche_enable == true) {
     external_deps += [ "resource_schedule_service:ressched_client" ]
     defines += [ "RESSCHE_ENABLE" ]
+  }
+
+  if (audio_framework_feature_call_manager_enable) {
+    external_deps += [
+      "call_manager:tel_call_manager_api",
+      "ability_base:want",
+    ]
+    defines += [ "FEATURE_CALL_MANAGER" ]
   }
 
   if (audio_framework_feature_low_latency) {
@@ -976,6 +1008,8 @@ ohos_unittest("audio_process_in_client_second_unit_test") {
     "../../../../services/audio_service/server/src/hpae_adapter_manager.cpp",
     "../../../../services/audio_service/server/src/hpae_capturer_stream_impl.cpp",
     "../../../../services/audio_service/server/src/hpae_renderer_stream_impl.cpp",
+    "../../../../services/audio_service/server/src/hw_decoding_adapter_manager.cpp",
+    "../../../../services/audio_service/server/src/hw_decoding_renderer_impl.cpp",
     "../../../../services/audio_service/server/src/i_stream_manager.cpp",
     "../../../../services/audio_service/server/src/ipc_stream_in_server.cpp",
     "../../../../services/audio_service/server/src/none_mix_engine.cpp",
@@ -1048,14 +1082,20 @@ ohos_unittest("audio_process_in_client_second_unit_test") {
     "frame_aware_sched:rtg_interface",
     "qos_manager:concurrent_task_client",
     "googletest:gmock",
-    "call_manager:tel_call_manager_api",
-    "ability_base:want",
   ]
 
   defines = []
   if (ressche_enable == true) {
     external_deps += [ "resource_schedule_service:ressched_client" ]
     defines += [ "RESSCHE_ENABLE" ]
+  }
+
+  if (audio_framework_feature_call_manager_enable) {
+    external_deps += [
+      "call_manager:tel_call_manager_api",
+      "ability_base:want",
+    ]
+    defines += [ "FEATURE_CALL_MANAGER" ]
   }
 
   if (audio_framework_feature_low_latency) {
@@ -1112,6 +1152,8 @@ ohos_unittest("capturer_in_server_unit_test") {
     "../../../../services/audio_service/server/src/hpae_adapter_manager.cpp",
     "../../../../services/audio_service/server/src/hpae_capturer_stream_impl.cpp",
     "../../../../services/audio_service/server/src/hpae_renderer_stream_impl.cpp",
+    "../../../../services/audio_service/server/src/hw_decoding_adapter_manager.cpp",
+    "../../../../services/audio_service/server/src/hw_decoding_renderer_impl.cpp",
     "../../../../services/audio_service/server/src/i_stream_manager.cpp",
     "../../../../services/audio_service/server/src/ipc_stream_in_server.cpp",
     "../../../../services/audio_service/server/src/none_mix_engine.cpp",
@@ -1175,8 +1217,6 @@ ohos_unittest("capturer_in_server_unit_test") {
     "samgr:samgr_proxy",
     "frame_aware_sched:rtg_interface",
     "qos_manager:concurrent_task_client",
-    "call_manager:tel_call_manager_api",
-    "ability_base:want",
   ]
 
   defines = []
@@ -1192,6 +1232,15 @@ ohos_unittest("capturer_in_server_unit_test") {
     ]
     defines += [ "SUPPORT_OLD_ENGINE" ]
   }
+
+  if (audio_framework_feature_call_manager_enable) {
+    external_deps += [
+      "call_manager:tel_call_manager_api",
+      "ability_base:want",
+    ]
+    defines += [ "FEATURE_CALL_MANAGER" ]
+  }
+
   if (ressche_enable == true) {
     external_deps += [ "resource_schedule_service:ressched_client" ]
     defines += [ "RESSCHE_ENABLE" ]

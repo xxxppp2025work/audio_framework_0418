@@ -1678,10 +1678,11 @@ void LatencyMonitor::ShowTimestamp(bool isRenderer)
 void LatencyMonitor::ShowBluetoothTimestamp()
 {
     std::lock_guard lock(mutex_);
-    AUDIO_INFO_LOG("LatencyMeas RendererMockTime:%{public}s, BTSinkDetectedTime:%{public}s",
-        rendererMockTime_.c_str(), sinkDetectedTime_.c_str());
-    AUTO_CTRACE("LatencyMeas RendererMockTime:%s, BTSinkDetectedTime:%s",
-        rendererMockTime_.c_str(), sinkDetectedTime_.c_str());
+    AUDIO_INFO_LOG("LatencyMeas RendererMockTime:%{public}s, RendererInServerDetectedTime:%{public}s, "
+                   "BTSinkDetectedTime:%{public}s", rendererMockTime_.c_str(),
+        rendererInServerDetectedTime_.c_str(), sinkDetectedTime_.c_str());
+    AUTO_CTRACE("LatencyMeas RendererMockTime:%s, RendererInServerDetectedTime:%s, BTSinkDetectedTime:%s",
+        rendererMockTime_.c_str(), rendererInServerDetectedTime_.c_str(), sinkDetectedTime_.c_str());
 }
 
 const std::string AudioInfoDumpUtils::GetStreamName(AudioStreamType streamType)
@@ -1950,6 +1951,39 @@ std::unordered_set<AudioVolumeType> VolumeUtils::audioVolumeTypeSet_ = {
     STREAM_ALL,
 };
 
+static const std::map<AudioStreamType, StreamUsage> STREAMTYPE_TO_USAGE_MAP = {
+    {STREAM_MUSIC, STREAM_USAGE_MUSIC},
+    {STREAM_VOICE_CALL, STREAM_USAGE_VOICE_COMMUNICATION},
+    {STREAM_VOICE_CALL_ASSISTANT, STREAM_USAGE_VOICE_CALL_ASSISTANT},
+    {STREAM_VOICE_ASSISTANT, STREAM_USAGE_VOICE_ASSISTANT},
+    {STREAM_ALARM, STREAM_USAGE_ALARM},
+    {STREAM_VOICE_MESSAGE, STREAM_USAGE_VOICE_MESSAGE},
+    {STREAM_RING, STREAM_USAGE_RINGTONE},
+    {STREAM_NOTIFICATION, STREAM_USAGE_NOTIFICATION},
+    {STREAM_ACCESSIBILITY, STREAM_USAGE_ACCESSIBILITY},
+    {STREAM_SYSTEM, STREAM_USAGE_SYSTEM},
+    {STREAM_MOVIE, STREAM_USAGE_MOVIE},
+    {STREAM_GAME, STREAM_USAGE_GAME},
+    {STREAM_SPEECH, STREAM_USAGE_AUDIOBOOK},
+    {STREAM_NAVIGATION, STREAM_USAGE_NAVIGATION},
+    {STREAM_DTMF, STREAM_USAGE_DTMF},
+    {STREAM_SYSTEM_ENFORCED, STREAM_USAGE_ENFORCED_TONE},
+    {STREAM_ULTRASONIC, STREAM_USAGE_ULTRASONIC},
+    {STREAM_VOICE_RING, STREAM_USAGE_VOICE_RINGTONE},
+};
+
+static const std::map<std::string, HdiAdapterType> HALNAME_TO_TYPE_MAP = {
+    {"primary", HDI_ADAPTER_TYPE_PRIMARY},
+    {"a2dp", HDI_ADAPTER_TYPE_A2DP},
+    {"usb", HDI_ADAPTER_TYPE_USB},
+    {"dp", HDI_ADAPTER_TYPE_DP},
+    {"remote", HDI_ADAPTER_TYPE_REMOTE},
+    {"hearing_aid", HDI_ADAPTER_TYPE_HEARING_AID},
+    {"accessory", HDI_ADAPTER_TYPE_ACCESSORY},
+    {"sle", HDI_ADAPTER_TYPE_SLE},
+    {"va", HDI_ADAPTER_TYPE_VA},
+};
+
 std::unordered_map<AudioStreamType, AudioVolumeType>& VolumeUtils::GetVolumeMap()
 {
     if (isPCVolumeEnable_) {
@@ -2109,6 +2143,24 @@ int32_t VolumeUtils::GetVolumeLevelMaxDegree(int32_t level, int32_t maxLevel)
     return ceiling;
 }
 
+StreamUsage AudioTypeUtils::GetStreamUsageByStreamType(AudioStreamType streamType)
+{
+    auto it = STREAMTYPE_TO_USAGE_MAP.find(streamType);
+    if (it != STREAMTYPE_TO_USAGE_MAP.end()) {
+        return it->second;
+    }
+    return STREAM_USAGE_UNKNOWN;
+}
+
+HdiAdapterType AudioTypeUtils::HalNameToType(std::string halName)
+{
+    auto it = HALNAME_TO_TYPE_MAP.find(halName);
+    if (it != HALNAME_TO_TYPE_MAP.end()) {
+        return it->second;
+    }
+    return HDI_ADAPTER_TYPE_PRIMARY;
+}
+
 std::string GetEncryptStr(const std::string &src)
 {
     if (src.empty()) {
@@ -2170,6 +2222,31 @@ std::string AudioDump::GetVersionType()
     return versionType_;
 }
 
+bool IsHWDecodingType(AudioEncodingType type)
+{
+    return HWDECODING_TYPES.count(type);
+}
+
+const std::unordered_map<AudioEncodingType, std::string> g_EncodingTypeToStringMap = {
+    {ENCODING_PCM, "PCM"},
+    {ENCODING_AUDIOVIVID, "AUDIOVIVID"},
+    {ENCODING_EAC3, "EAC3"},
+    {ENCODING_AC3, "AC3"},
+    {ENCODING_TRUE_HD, "TRUE_HD"},
+    {ENCODING_DTS_HD, "DTS_HD"},
+    {ENCODING_DTS_X, "DTS_X"},
+    {ENCODING_AUDIOVIVID_DIRECT, "AUDIOVIVID_DIRECT"}
+};
+
+std::string EncodingTypeStr(AudioEncodingType type)
+{
+    auto it = g_EncodingTypeToStringMap.find(type);
+    if (it == g_EncodingTypeToStringMap.end()) {
+        return "INVALID";
+    }
+    return it->second;
+}
+
 int32_t CheckSupportedParams(const AudioStreamInfo &info)
 {
     CHECK_AND_RETURN_RET_LOG(!NotContain(AUDIO_SUPPORTED_SAMPLING_RATES, info.samplingRate),
@@ -2214,14 +2291,14 @@ std::string GetBundleNameByToken(const uint32_t &tokenIdNum)
     using namespace Security::AccessToken;
     AUDIO_INFO_LOG("GetBundlNameByToken id %{public}u", tokenIdNum);
     AccessTokenID tokenId = static_cast<AccessTokenID>(tokenIdNum);
-    ATokenTypeEnum tokenType = AccessTokenKit::GetTokenType(tokenId);
+    ATokenTypeEnum tokenType = AccessTokenKit::GetTokenTypeFlag(tokenId);
     CHECK_AND_RETURN_RET_LOG(tokenType == TOKEN_HAP || tokenType == TOKEN_NATIVE, "unknown",
         "invalid token type %{public}u", tokenType);
     if (tokenType == TOKEN_HAP) {
-        HapTokenInfoExt tokenInfo = {};
-        int32_t ret = AccessTokenKit::GetHapTokenInfoExtension(tokenId, tokenInfo);
+        HapTokenInfo tokenInfo = {};
+        int32_t ret = AccessTokenKit::GetHapTokenInfo(tokenId, tokenInfo);
         CHECK_AND_RETURN_RET_LOG(ret == 0, "unknown-hap", "hap %{public}u failed: %{public}d", tokenIdNum, ret);
-        return tokenInfo.baseInfo.bundleName;
+        return tokenInfo.bundleName;
     } else {
         NativeTokenInfo tokenInfo = {};
         int32_t ret = AccessTokenKit::GetNativeTokenInfo(tokenId, tokenInfo);

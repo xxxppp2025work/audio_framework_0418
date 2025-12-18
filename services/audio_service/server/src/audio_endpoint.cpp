@@ -1019,6 +1019,11 @@ int32_t AudioEndpointInner::OnStart(IAudioProcessStream *processStream)
 {
     InitLatencyMeasurement();
     AUDIO_PRERELEASE_LOGI("OnStart endpoint status:%{public}s", GetStatusStr(endpointStatus_).c_str());
+
+    if (processStream != nullptr) {
+        NotifyStreamChange(STREAM_CHANGE_TYPE_STATE_CHANGE, processStream, RENDERER_RUNNING);
+    }
+
     if (endpointStatus_ == RUNNING) {
         AUDIO_INFO_LOG("OnStart find endpoint already in RUNNING.");
         return SUCCESS;
@@ -1040,6 +1045,11 @@ int32_t AudioEndpointInner::OnStart(IAudioProcessStream *processStream)
 int32_t AudioEndpointInner::OnPause(IAudioProcessStream *processStream)
 {
     AUDIO_PRERELEASE_LOGI("OnPause endpoint status:%{public}s", GetStatusStr(endpointStatus_).c_str());
+
+    if (processStream != nullptr) {
+        NotifyStreamChange(STREAM_CHANGE_TYPE_STATE_CHANGE, processStream, RENDERER_PAUSED);
+    }
+
     if (endpointStatus_ == RUNNING) {
         UpdateEndpointStatus(IsAnyProcessRunning() ? RUNNING : IDEL);
     }
@@ -1051,7 +1061,6 @@ int32_t AudioEndpointInner::OnPause(IAudioProcessStream *processStream)
         delayStopTime_ = ClockTime::GetCurNano() + ((audioMode == AUDIO_MODE_PLAYBACK)
             ? PLAYBACK_DELAY_STOP_HDI_TIME_NS : RECORDER_DELAY_STOP_HDI_TIME_NS);
     }
-    // todo
     return SUCCESS;
 }
 
@@ -1061,6 +1070,7 @@ void AudioEndpointInner::AddProcessStreamToList(IAudioProcessStream *processStre
     std::lock_guard<std::mutex> lock(listLock_);
     processList_.push_back(processStream);
     processBufferList_.push_back(processBuffer);
+    NotifyStreamChange(STREAM_CHANGE_TYPE_ADD, processStream, RENDERER_PREPARED);
 }
 
 int32_t AudioEndpointInner::LinkProcessStream(IAudioProcessStream *processStream, bool startWhenLinking)
@@ -1162,6 +1172,7 @@ int32_t AudioEndpointInner::UnlinkProcessStream(IAudioProcessStream *processStre
             processList_.erase(processItr);
             processBufferList_.erase(bufferItr);
             isFind = true;
+            NotifyStreamChange(STREAM_CHANGE_TYPE_REMOVE, processStream, RENDERER_RELEASED);
             break;
         } else {
             processItr++;
@@ -1384,11 +1395,11 @@ AudioEndpointInner::VolumeResult AudioEndpointInner::CalculateVolume(size_t i)
 
     int32_t doNotDisturbStatusVolume = static_cast<int32_t>(AudioVolume::GetInstance()->GetDoNotDisturbStatusVolume(
         streamType, appUid, processList_[i]->GetAudioSessionId()));
-    float mdmMuteStatus = AudioMuteFactorManager::GetInstance().GetMdmMuteStatus() ? 0.0f : 1.0f;
+    float mdmMuteFactor = AudioMuteFactorManager::GetInstance().GetMdmMuteFactor();
     float appVolume = AudioVolume::GetInstance()->GetAppVolume(appUid, volumeMode);
     int32_t volumeFromOhaudioBuffer = processBufferList_[i]->GetStreamVolume() *
         processBufferList_[i]->GetDuckFactor() * processBufferList_[i]->GetMuteFactor() * (1 << VOLUME_SHIFT_NUMBER);
-    float baseVolume = volumeFromOhaudioBuffer * appVolume * doNotDisturbStatusVolume * mdmMuteStatus;
+    float baseVolume = volumeFromOhaudioBuffer * appVolume * doNotDisturbStatusVolume * mdmMuteFactor;
 
     VolumeResult result;
     if (deviceInfo_.networkId_ != LOCAL_NETWORK_ID || (deviceType == DEVICE_TYPE_BLUETOOTH_A2DP
@@ -1428,7 +1439,8 @@ bool AudioEndpointInner::IsNearlinkAbsVolSupportStream(DeviceType deviceType, Au
     bool isNearlink = deviceType == DEVICE_TYPE_NEARLINK;
     bool isMusicStream = volumeType == STREAM_MUSIC;
     bool isVoiceCallStream = volumeType == STREAM_VOICE_CALL;
-    return isNearlink && ((isMusicStream && PolicyHandler::GetInstance().IsAbsVolumeSupported()) || isVoiceCallStream);
+    return isNearlink && ((isMusicStream && PolicyHandler::GetInstance().IsSleAbsVolumeSupported()) ||
+        isVoiceCallStream);
 }
 
 void AudioEndpointInner::GetAllReadyProcessDataSub(size_t i,
@@ -1730,10 +1742,11 @@ void AudioEndpointInner::UpdateVirtualDeviceHandleInfo()
         ", timeInNano_: %{public}" PRId64" ", currentNanoTime, timeInNano_.load());
     int64_t increasedTime = currentNanoTime - timeInNano_;
     // Calculate the frame position increment based on the current and previous time, and update the frame position
-    uint64_t increasedFrame = static_cast<uint64_t>(increasedTime) * dstStreamInfo_.samplingRate / AUDIO_NS_PER_SECOND;
+    uint64_t increasedFrame = dstStreamInfo_.samplingRate / AUDIO_MS_PER_SECOND
+        * static_cast<uint64_t>(increasedTime) / AUDIO_US_PER_SECOND;
     posInFrame_ += increasedFrame;
     // Calculate the new time in nanoseconds based on the updated frame position
-    timeInNano_ += increasedFrame * AUDIO_NS_PER_SECOND / dstStreamInfo_.samplingRate;
+    timeInNano_ += increasedFrame * AUDIO_US_PER_SECOND / dstStreamInfo_.samplingRate * AUDIO_MS_PER_SECOND;
 
     Trace infoTrace("AudioEndpoint::UpdateVirtualDeviceHandleInfo posInFrame: " + std::to_string(posInFrame_) +
         " incFrame: " + std::to_string(increasedFrame) + " timeInNano:  " + std::to_string(timeInNano_));
@@ -2431,6 +2444,24 @@ void AudioEndpointInner::StopByRestore(const RestoreInfo &restoreInfo)
         std::shared_ptr<IAudioRenderSink> sink = HdiAdapterManager::GetInstance().GetRenderSink(fastRenderId_);
         CHECK_AND_RETURN_LOG(sink != nullptr, "sink is null");
         sink->Stop();
+    }
+}
+
+void AudioEndpointInner::NotifyStreamChange(StreamChangeType change,
+    IAudioProcessStream *processStream, RendererState state)
+{
+    CHECK_AND_RETURN(processStream != nullptr);
+
+    if (audioMode_ == AUDIO_MODE_PLAYBACK) {
+        auto sink = HdiAdapterManager::GetInstance().GetRenderSink(fastRenderId_);
+        CHECK_AND_RETURN_LOG(sink, "sink is invalid");
+        sink->NotifyStreamChangeToSink(change,
+            processStream->GetAudioSessionId(), processStream->GetUsage(), state);
+    } else {
+        auto source = HdiAdapterManager::GetInstance().GetCaptureSource(fastCaptureId_);
+        CHECK_AND_RETURN_LOG(source, "source is invalid");
+        source->NotifyStreamChangeToSource(change,
+            processStream->GetAudioSessionId(), processStream->GetSource(), static_cast<CapturerState>(state));
     }
 }
 } // namespace AudioStandard

@@ -34,6 +34,7 @@
 #include <audio_stream_info.h>
 #include <audio_asr.h>
 #include "audio_shared_memory.h"
+#include "audio_pipe_types.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -79,6 +80,7 @@ constexpr uint64_t AUDIO_MS_PER_S = 1000;
 constexpr uint64_t MAX_CBBUF_IN_USEC = 100000;
 constexpr uint64_t MIN_CBBUF_IN_USEC = 20000;
 constexpr uint64_t MIN_FAST_CBBUF_IN_USEC = 5000;
+constexpr size_t FIXED_BUFFER_SIZE = 128 * 1024; // 128K
 
 constexpr int32_t FAST_DUAL_CAP_ID = 100000;
 
@@ -98,7 +100,13 @@ const char* OFFLOAD_CAPTURER_SOURCE = "InnerCapturerSource";
 const char* REMOTE_CAST_INNER_CAPTURER_SINK_NAME = "RemoteCastInnerCapturer";
 const char* DUP_STREAM = "DupStream";
 const char* VIRTUAL_INJECTOR = "Virtual_Injector";
+
+// For ipc
+constexpr uint32_t MAX_COMMON_IPC_ARRAY_SIZE = 1000;
 }
+
+// For common stream
+constexpr uint32_t STREAM_ID_INVALID = 0;
 
 //#ifdef FEATURE_DTMF_TONE  cant contain this macro due to idl dependency
 // Maximun number of sine waves in a tone segment
@@ -355,6 +363,7 @@ enum CallbackChange : int32_t {
     CALLBACK_SET_VOLUME_DEGREE_CHANGE,
     CALLBACK_SET_DEVICE_INFO_UPDATE,
     CALLBACK_COLLABORATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE,
+    CALLBACK_PREFERRED_DEVICE_SET,
     CALLBACK_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE,
     CALLBACK_MAX,
 };
@@ -416,6 +425,7 @@ constexpr CallbackChange CALLBACK_ENUMS[] = {
     CALLBACK_SET_VOLUME_DEGREE_CHANGE,
     CALLBACK_SET_DEVICE_INFO_UPDATE,
     CALLBACK_COLLABORATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE,
+    CALLBACK_PREFERRED_DEVICE_SET,
     CALLBACK_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE,
 };
 
@@ -481,6 +491,7 @@ struct StreamVolumeEvent : public Parcelable {
     int32_t volumeGroupId = -1;
     int32_t previousVolume = -1;
     std::string networkId = "";
+    DeviceType deviceType = DEVICE_TYPE_NONE;
     AudioVolumeMode volumeMode = AUDIOSTREAM_VOLUMEMODE_SYSTEM_GLOBAL;
     bool Marshalling(Parcel &parcel) const override
     {
@@ -1678,10 +1689,19 @@ struct DStatusInfo {
     int32_t deviceId;
     int32_t channelMasks;
     std::string deviceName = "";
+    std::string model = "unknown";
     bool isConnected = false;
     std::string macAddress;
     std::list<DeviceStreamInfo> streamInfo = {};
     ConnectType connectType = CONNECT_TYPE_LOCAL;
+    uint16_t dmDeviceType = 0;
+    std::string dmDeviceInfo = "";
+};
+
+struct HWDecodingInfo {
+    uint64_t pts = 0;
+    uint32_t size = 0;
+    int32_t optCode = 0;
 };
 
 struct AudioRendererDataInfo {
@@ -2137,6 +2157,22 @@ struct FetchDeviceInfo : public Parcelable {
         privacyType = static_cast<AudioPrivacyType>(parcel.ReadInt32());
         caller = parcel.ReadString();
     }
+};
+
+struct RendererStreamInfo {
+    uint32_t streamId_ = STREAM_ID_INVALID;
+
+    StreamUsage usage_ = STREAM_USAGE_INVALID;
+
+    RendererState state_ = RENDERER_INVALID;
+};
+
+struct CapturerStreamInfo {
+    uint32_t streamId_ = STREAM_ID_INVALID;
+
+    SourceType source_ = SOURCE_TYPE_INVALID;
+
+    CapturerState state_ = CAPTURER_INVALID;
 };
 
 /**

@@ -87,7 +87,7 @@ RendererInClientInner::RendererInClientInner(AudioStreamType eStreamType, int32_
 {
     AUDIO_INFO_LOG("Create with StreamType:%{public}d appUid:%{public}d ", eStreamType_, appUid_);
     audioStreamTracker_ = std::make_unique<AudioStreamTracker>(AUDIO_MODE_PLAYBACK, appUid);
-    loudVolumeModeEnable_ = OHOS::system::GetBoolParameter("const.audio.loudvolume", false);
+    loudVolumeSupportMode_ = OHOS::system::GetIntParameter("const.audio.loudvolume", 0);
     state_ = NEW;
 }
 
@@ -123,10 +123,6 @@ int32_t RendererInClientInner::OnOperationHandled(Operation operation, int64_t r
 
     if (operation == RESTORE_SESSION) {
         // fix it when restoreAudioStream work right
-        if (audioStreamTracker_ && audioStreamTracker_.get()) {
-            audioStreamTracker_->FetchOutputDeviceForTrack(sessionId_,
-                state_, clientPid_, rendererInfo_, AudioStreamDeviceChangeReasonExt::ExtEnum::UNKNOWN);
-        }
         return SUCCESS;
     }
 
@@ -227,6 +223,7 @@ int32_t RendererInClientInner::SetAudioStreamInfo(const AudioStreamParams info,
          nullptr, nullptr, AUDIO_XCOLLIE_FLAG_LOG);
 
     streamParams_ = curStreamParams_ = info; // keep it for later use
+    isHWDecodingType_ = IsHWDecodingType(static_cast<AudioEncodingType>(streamParams_.encoding));
     if (curStreamParams_.encoding == ENCODING_AUDIOVIVID) {
         ConverterConfig cfg = AudioPolicyManager::GetInstance().GetConverterConfig();
         if (info.isRemoteSpatialChannel) {
@@ -255,14 +252,7 @@ int32_t RendererInClientInner::SetAudioStreamInfo(const AudioStreamParams info,
     CHECK_AND_RETURN_RET_LOG(initRet == SUCCESS, initRet, "Init stream failed: %{public}d", initRet);
     state_ = PREPARED;
 
-    // eg: 100005_44100_2_1_client_out.pcm
-    dumpOutFile_ = std::to_string(sessionId_) + "_" +
-        std::to_string(curStreamParams_.customSampleRate == 0 ?
-        curStreamParams_.samplingRate : curStreamParams_.customSampleRate) + "_" +
-        std::to_string(curStreamParams_.channels) + "_" + std::to_string(curStreamParams_.format) + "_client_out.pcm";
-
-    DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_CLIENT_PARA, dumpOutFile_, &dumpOutFd_);
-    logUtilsTag_ = "[" + std::to_string(sessionId_) + "]NormalRenderer";
+    InitDFXOperaiton();
     InitDirectPipeType();
 
     proxyObj_ = proxyObj;
@@ -364,11 +354,29 @@ void RendererInClientInner::SetSwitchInfoTimestamp(
     }
 }
 
+// time base is not used by hdi
+bool RendererInClientInner::GetHWDecodingTime(Timestamp &timestamp, Timestamp::Timestampbase base)
+{
+    CHECK_AND_RETURN_RET_LOG(ipcStream_ != nullptr, false, "ipcStream is not inited!");
+    uint64_t readIdx = 0;
+    uint64_t timestampVal = 0;
+    uint64_t latency = 0;
+    int32_t ret = ipcStream_->GetAudioPosition(readIdx, timestampVal, latency, base);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, false, "failed to get time:%{public}d", ret);
+
+    timestamp.framePosition = readIdx;
+    timestamp.time.tv_sec = static_cast<time_t>(timestampVal / AUDIO_NS_PER_SECOND);
+    timestamp.time.tv_nsec = static_cast<time_t>(timestampVal % AUDIO_NS_PER_SECOND);
+    Trace trace("GetHWDecodingTime::ReadIndex:" + std::to_string(readIdx) + ",time:" + std::to_string(timestampVal));
+    return true;
+}
+
 bool RendererInClientInner::GetAudioPosition(Timestamp &timestamp, Timestamp::Timestampbase base)
 {
     CHECK_AND_RETURN_RET_LOG(state_ == RUNNING, false, "Renderer stream state is not RUNNING");
     CHECK_AND_RETURN_RET_LOG(base >= 0 && base < Timestamp::Timestampbase::BASESIZE,
         ERR_INVALID_PARAM, "Timestampbase is not allowed");
+    RETURN_RET_IF(isHWDecodingType_, GetHWDecodingTime(timestamp, base));
     CHECK_AND_RETURN_RET_LOG(ipcStream_ != nullptr, false, "ipcStream is not inited!");
     uint64_t readIdx = 0;
     uint64_t timestampVal = 0;
@@ -675,6 +683,13 @@ void RendererInClientInner::NotifyRouteUpdate(uint32_t routeFlag, const std::str
 
 int32_t RendererInClientInner::SetSpeed(float speed)
 {
+    if (isHWDecodingType_) {
+        CHECK_AND_RETURN_RET_LOG(ipcStream_ != nullptr, ERR_INVALID_HANDLE, "ipcStream is not inited!");
+        std::lock_guard lock(speedMutex_);
+        realSpeed_ = speed;
+        ipcStream_->SetSpeed(speed);
+        return SUCCESS;
+    }
     std::lock_guard lock(speedMutex_);
     realSpeed_ = speed;
     if (isHdiSpeed_.load()) {
@@ -688,6 +703,7 @@ int32_t RendererInClientInner::SetSpeed(float speed)
 
 int32_t RendererInClientInner::SetPitch(float pitch)
 {
+    RETURN_RET_IF(isHWDecodingType_, SUCCESS);
     std::lock_guard lock(speedMutex_);
     if (audioSpeed_ == nullptr) {
         audioSpeed_ = std::make_unique<AudioSpeed>(curStreamParams_.samplingRate, curStreamParams_.format,
@@ -809,12 +825,26 @@ int32_t RendererInClientInner::SetCapturerReadCallback(const std::shared_ptr<Aud
     return ERROR;
 }
 
+int32_t RendererInClientInner::GetRawBuffer(BufferDesc &bufDesc)
+{
+    if (clientBuffer_ == nullptr) {
+        AUDIO_ERR_LOG("buffer is not inited");
+        return ERR_OPERATION_FAILED;
+    }
+    size_t bufferSize = clientBuffer_->GetDataSize();
+    int32_t ret = clientBuffer_->GetRawBuffer(bufferSize, bufDesc);
+    return ret;
+}
+
 int32_t RendererInClientInner::GetBufferDesc(BufferDesc &bufDesc)
 {
     Trace trace("RendererInClientInner::GetBufferDesc");
     if (renderMode_ != RENDER_MODE_CALLBACK) {
         AUDIO_ERR_LOG("GetBufferDesc is not supported. Render mode is not callback.");
         return ERR_INCORRECT_MODE;
+    }
+    if (isHWDecodingType_) {
+        return GetRawBuffer(bufDesc);
     }
     std::lock_guard<std::mutex> lock(cbBufferMutex_);
     bufDesc.buffer = cbBuffer_.get();
@@ -999,9 +1029,6 @@ bool RendererInClientInner::StartAudioStream(StateChangeCmdType cmdType,
     CHECK_AND_RETURN_RET_LOG(state_ == PREPARED || state_ == STOPPED || state_ == PAUSED, false, "Start failed");
 
     hasFirstFrameWrited_ = false;
-    if (audioStreamTracker_ && audioStreamTracker_.get()) {
-        audioStreamTracker_->FetchOutputDeviceForTrack(sessionId_, RUNNING, clientPid_, rendererInfo_, reason);
-    }
     CHECK_AND_RETURN_RET_LOG(ipcStream_ != nullptr, false, "ipcStream is not inited!");
     int32_t ret = ipcStream_->Start();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, false, "Start call server failed:%{public}u", ret);
@@ -1016,7 +1043,7 @@ bool RendererInClientInner::StartAudioStream(StateChangeCmdType cmdType,
     }
 
     waitLock.unlock();
-    if (loudVolumeModeEnable_) {
+    if (loudVolumeSupportMode_ != LOUD_VOLUME_NOT_SUPPORT) {
         AudioPolicyManager::GetInstance().ReloadLoudVolumeMode(eStreamType_, LOUD_VOLUME_SWITCH_AUTO);
     }
 
@@ -1299,6 +1326,7 @@ int32_t RendererInClientInner::Write(uint8_t *buffer, size_t bufferSize)
 
 void RendererInClientInner::SetPreferredFrameSize(int32_t frameSize, bool isRecreate)
 {
+    CHECK_AND_RETURN_LOG(isHWDecodingType_ == false, "not support HWDecoding");
     std::lock_guard<std::mutex> lockSetPreferredFrameSize(setPreferredFrameSizeMutex_);
     userSettedPreferredFrameSize_ = frameSize;
     CHECK_AND_RETURN_LOG(curStreamParams_.encoding != ENCODING_AUDIOVIVID,
@@ -1951,12 +1979,6 @@ RestoreStatus RendererInClientInner::SetRestoreStatus(RestoreStatus restoreStatu
 void RendererInClientInner::FetchDeviceForSplitStream()
 {
     AUDIO_INFO_LOG("Fetch output device for split stream %{public}u", sessionId_);
-    if (audioStreamTracker_ && audioStreamTracker_.get()) {
-        audioStreamTracker_->FetchOutputDeviceForTrack(sessionId_,
-            state_, clientPid_, rendererInfo_, AudioStreamDeviceChangeReasonExt::ExtEnum::UNKNOWN);
-    } else {
-        AUDIO_WARNING_LOG("Tracker is nullptr, fail to split stream %{public}u", sessionId_);
-    }
     SetRestoreStatus(NO_NEED_FOR_RESTORE);
 }
 

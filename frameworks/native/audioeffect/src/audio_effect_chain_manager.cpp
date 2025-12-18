@@ -404,6 +404,8 @@ void AudioEffectChainManager::ConfigureAudioEffectChain(std::shared_ptr<AudioEff
     audioEffectChain->SetSystemLoadState(systemLoadState_);
     audioEffectChain->SetAbsVolumeStateToEffectChain(absVolumeState_);
     audioEffectChain->SetEarphoneProduct(earphoneProduct_);
+    audioEffectChain->SetOutdoorMode(outdoorModle_);
+    audioEffectChain->SetSuperLoudnessMode(superLoudnessMode_);
 }
 
 bool AudioEffectChainManager::CheckAndRemoveSessionID(const std::string &sessionID)
@@ -998,6 +1000,14 @@ void AudioEffectChainManager::SendAudioParamToARM(HdiSetParamCommandCode code, c
                 audioEffectChain->SetLidState(value);
                 paramUpdated = true;
                 break;
+            case HDI_OUTDOOR_MODE:
+                audioEffectChain->SetOutdoorMode(value);
+                paramUpdated = true;
+                break;
+            case HDI_SUPER_LOUDNESS_MODE:
+                audioEffectChain->SetSuperLoudnessMode(value);
+                paramUpdated = true;
+                break;
             case HDI_SYSTEMLOAD_STATE:
                 audioEffectChain->SetSystemLoadState(value);
                 paramUpdated = true;
@@ -1034,6 +1044,10 @@ void AudioEffectChainManager::UpdateParamExtra(
         updateParam(lidState_, HDI_LID_STATE);
     } else if (mainkey == "audio_effect" && subkey == "systemLoad_state") {
         updateParam(systemLoadState_, HDI_SYSTEMLOAD_STATE);
+    } else if (mainkey == "audio_effect" && subkey == "outdoor_mode") {
+        updateParam(outdoorModle_, HDI_OUTDOOR_MODE);
+    } else if (mainkey == "LOUD_VOLUME_MODE" && subkey == "super_loudness_mode") {
+        updateParam(superLoudnessMode_, HDI_SUPER_LOUDNESS_MODE);
     } else {
         AUDIO_INFO_LOG("UpdateParamExtra failed, mainkey is %{public}s, subkey is %{public}s, "
             "value is %{public}s", mainkey.c_str(), subkey.c_str(), value.c_str());
@@ -1060,19 +1074,35 @@ void AudioEffectChainManager::SetSpatializationSceneTypeToChains()
 // LCOV_EXCL_STOP
 
 // LCOV_EXCL_START
+bool AudioEffectChainManager::HasRunningSessionForEffectChain(std::shared_ptr<AudioEffectChain> audioEffectChain)
+{
+    for (const auto& [sessionId, effectInfo] : sessionIDToEffectInfoMap_) {
+        CHECK_AND_CONTINUE(effectInfo.sceneMode != "EFFECT_NONE");
+        std::string sceneTypeTemp = effectInfo.sceneType;
+        std::string sceneTypeAndDeviceKeyTemp = sceneTypeTemp + "_&_" + GetDeviceTypeName();
+        CHECK_AND_CONTINUE_LOG(sceneTypeToEffectChainMap_.count(sceneTypeAndDeviceKeyTemp) > 0 &&
+            sceneTypeToEffectChainMap_[sceneTypeAndDeviceKeyTemp] != nullptr, "null audioEffectChain");
+        auto audioEffectChainTemp = sceneTypeToEffectChainMap_[sceneTypeAndDeviceKeyTemp];
+        if (audioEffectChainTemp == audioEffectChain) {
+            return true;
+        }
+    }
+    return false;
+}
+// LCOV_EXCL_STOP
+
+// LCOV_EXCL_START
 void AudioEffectChainManager::SetSpatializationEnabledToChains()
 {
-    for (auto it = sceneTypeToEffectChainMap_.begin(); it != sceneTypeToEffectChainMap_.end(); ++it) {
-        auto audioEffectChain = it->second;
+    bool enabled = btOffloadEnabled_ ? false : IsSpatializationEnabledForChains();
+    for (const auto& [key, audioEffectChain] : sceneTypeToEffectChainMap_) {
         if (audioEffectChain == nullptr) {
             continue;
         }
-
-        if (btOffloadEnabled_ == false) {
-            bool enabled = IsSpatializationEnabledForChains();
+        if (HasRunningSessionForEffectChain(audioEffectChain)) {
             audioEffectChain->SetSpatializationEnabledForFading(enabled);
         } else {
-            audioEffectChain->SetSpatializationEnabledForFading(false);
+            audioEffectChain->SetSpatializationEnabled(enabled);
         }
     }
 }

@@ -12,19 +12,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef OFFLIEN_STREAM_IN_SERVER_FUZZ_H
-#define OFFLIEN_STREAM_IN_SERVER_FUZZ_H
 
-#include "offline_stream_in_server.h"
-#include "audio_info.h"
-namespace OHOS {
-namespace AudioStandard {
-class OfflineStreamInServerFuzzTest {
-public:
-    void OfflineStreamInServerFuzz();
-    std::vector<std::function<void()>> Funcs_;
-    std::shared_ptr<OfflineStreamInServer> offlineStreamInServer_;
-};
-} // namespace AudioStandard
-} // namespace OHOS
-#endif // OFFLIEN_STREAM_IN_SERVER_FUZZ_H
+package OHOS.AudioStandard;
+
+sequenceable audio_engine_callback_types..OHOS.AudioStandard.AudioOutputPipeInfo;
+sequenceable audio_engine_callback_types..OHOS.AudioStandard.AudioInputPipeInfo;
+
+interface IAudioEngineCallbackHandle {
+    [ipccode 0, oneway] void OnOutputPipeChange([in] int changeType, [in] sharedptr<AudioOutputPipeInfo> changedPipeInfo);
+    [oneway] void OnInputPipeChange([in] int changeType, [in] sharedptr<AudioInputPipeInfo> changedPipeInfo);
+}

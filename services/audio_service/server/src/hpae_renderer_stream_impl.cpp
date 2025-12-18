@@ -49,11 +49,13 @@ static constexpr uint64_t FRAME_LEN_10MS = 10;
 static constexpr uint64_t FRAME_LEN_20MS = 20;
 static constexpr uint64_t FRAME_LEN_40MS = 40;
 static constexpr uint32_t FRAME_LEN_100MS = 100;
+static constexpr uint64_t FIXED_LATENCY_IN_MS = 40;
 static constexpr uint64_t PRINT_TIMESTAMP_INTERVAL_NS = 1000000000;
 // to judge whether customSampleRate is multiples of 50
 static constexpr uint32_t CUSTOM_SAMPLE_RATE_MULTIPLES = 50;
 static const std::string DEVICE_CLASS_OFFLOAD = "offload";
 static const std::string DEVICE_CLASS_REMOTE_OFFLOAD = "remote_offload";
+static const std::string DEVICE_CLASS_A2DP = "a2dp";
 static constexpr float AUDIO_VOLUME_EPSILON = 0.0001;
 static constexpr int64_t TIME_INTERVAL_NS = 200 * 1000000LL;
 static std::shared_ptr<IAudioRenderSink> GetRenderSinkInstance(std::string deviceClass, std::string deviceNetId);
@@ -61,29 +63,24 @@ static inline FadeType GetFadeType(uint64_t expectedPlaybackDurationMs);
 HpaeRendererStreamImpl::HpaeRendererStreamImpl(AudioProcessConfig processConfig, bool isMoveAble, bool isCallbackMode)
 {
     processConfig_ = processConfig;
-    if (processConfig.streamInfo.customSampleRate == 0) {
-        spanSizeInFrame_ = processConfig.streamInfo.samplingRate == SAMPLE_RATE_11025 ?
-            FRAME_LEN_40MS * static_cast<uint32_t>(processConfig.streamInfo.samplingRate) / AUDIO_MS_PER_S :
-            FRAME_LEN_20MS * static_cast<uint32_t>(processConfig.streamInfo.samplingRate) / AUDIO_MS_PER_S;
-    } else if (processConfig.streamInfo.customSampleRate == SAMPLE_RATE_11025) {
-        spanSizeInFrame_ =
-            FRAME_LEN_40MS * static_cast<uint32_t>(processConfig.streamInfo.customSampleRate) / AUDIO_MS_PER_S;
+    usedSampleRate_ = processConfig.streamInfo.customSampleRate == 0 ?
+        static_cast<uint32_t>(processConfig.streamInfo.samplingRate) : processConfig.streamInfo.customSampleRate;
+    if (usedSampleRate_ % CUSTOM_SAMPLE_RATE_MULTIPLES == 0) {
+        spanSizeInFrame_ = FRAME_LEN_20MS * usedSampleRate_ / AUDIO_MS_PER_S;
+    } else if (usedSampleRate_ == SAMPLE_RATE_11025) {
+        spanSizeInFrame_ = FRAME_LEN_40MS * usedSampleRate_ / AUDIO_MS_PER_S;
     } else {
-        spanSizeInFrame_ = processConfig.streamInfo.customSampleRate % CUSTOM_SAMPLE_RATE_MULTIPLES == 0 ?
-            FRAME_LEN_20MS * static_cast<uint32_t>(processConfig.streamInfo.customSampleRate) / AUDIO_MS_PER_S :
-            FRAME_LEN_100MS * static_cast<uint32_t>(processConfig.streamInfo.customSampleRate) / AUDIO_MS_PER_S;
+        spanSizeInFrame_ = FRAME_LEN_100MS * usedSampleRate_ / AUDIO_MS_PER_S;
     }
     byteSizePerFrame_ = (processConfig.streamInfo.channels *
         static_cast<size_t>(GetSizeFromFormat(processConfig.streamInfo.format)));
     minBufferSize_ = MIN_BUFFER_SIZE * byteSizePerFrame_ * spanSizeInFrame_;
-    if (byteSizePerFrame_ == 0 ||
-        (processConfig.streamInfo.samplingRate == 0 && processConfig.streamInfo.customSampleRate == 0)) {
+    if (byteSizePerFrame_ == 0 || usedSampleRate_ == 0) {
         expectedPlaybackDurationMs_ = 0;
     } else {
         expectedPlaybackDurationMs_ =
             (processConfig.rendererInfo.expectedPlaybackDurationBytes * AUDIO_MS_PER_S / byteSizePerFrame_) /
-                (processConfig.streamInfo.customSampleRate == 0 ?
-                processConfig.streamInfo.samplingRate : processConfig.streamInfo.customSampleRate);
+                usedSampleRate_;
     }
     isCallbackMode_ = isCallbackMode;
     isMoveAble_ = isMoveAble;
@@ -320,6 +317,8 @@ int32_t HpaeRendererStreamImpl::GetSinkLatencyInner(const std::string &deviceCla
         "audioRendererSink is null, deviceClass %{public}s", deviceClass.c_str());
     int32_t ret = audioRendererSink->GetLatency(sinkLatency);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "audioRendererSink GetLatency failed");
+    auto compensation = (deviceClass == DEVICE_CLASS_A2DP) * FIXED_LATENCY_IN_MS;
+    sinkLatency = sinkLatency >= compensation ? sinkLatency - compensation :sinkLatency;
     return SUCCESS;
 }
 
@@ -343,9 +342,9 @@ int32_t HpaeRendererStreamImpl::GetRemoteOffloadSpeedPosition(uint64_t &framePos
     // Here, latency and sampling count are calculated, and latency is exposed to the client as 0.
     std::shared_lock<std::shared_mutex> lock(latencyMutex_);
     // latencyMutex_ begin
-    latency = static_cast<uint64_t>(curLatencyUS) * processConfig_.streamInfo.samplingRate / AUDIO_US_PER_S;
+    latency = static_cast<uint64_t>(curLatencyUS) * usedSampleRate_ / AUDIO_US_PER_S;
 
-    uint64_t frames = framesUS * processConfig_.streamInfo.samplingRate / AUDIO_US_PER_S;
+    uint64_t frames = framesUS * usedSampleRate_ / AUDIO_US_PER_S;
     framePosition = lastHdiFramePosition_ + frames;
     timestamp = static_cast<uint64_t>(ClockTime::GetCurNano());
     bool checkResult = ClockTime::CheckTimeInterval(lastLogTimestampArr_[GET_REMOTE_OFFLOAD_SPEED_POSITION],
@@ -382,7 +381,7 @@ int32_t HpaeRendererStreamImpl::GetSpeedPosition(uint64_t &framePosition, uint64
     framePosition = lastHdiFramePosition_ + framePosition_ - lastFramePosition_;
     uint64_t mutePaddingFrames = mutePaddingFrames_.load();
     framePosition = (framePosition > mutePaddingFrames) ? (framePosition - mutePaddingFrames) : 0;
-    latency = latencyUs * static_cast<uint64_t>(processConfig_.streamInfo.samplingRate) / AUDIO_US_PER_S;
+    latency = latencyUs * static_cast<uint64_t>(usedSampleRate_) / AUDIO_US_PER_S;
     // latencyMutex_ end
     positionData.framePosition = framePosition;
     positionData.timestamp = timestamp;
@@ -409,7 +408,7 @@ int32_t HpaeRendererStreamImpl::GetCurrentPosition(uint64_t &framePosition, uint
     // latencyMutex_ begin
     latencyUs += latency_;
     AUDIO_DEBUG_LOG("pipe latency: %{public}" PRIu64, latency_);
-    latency = latencyUs * static_cast<uint64_t>(processConfig_.streamInfo.samplingRate) / AUDIO_US_PER_S;
+    latency = latencyUs * static_cast<uint64_t>(usedSampleRate_) / AUDIO_US_PER_S;
     framePosition = framePosition_;
     uint64_t mutePaddingFrames = mutePaddingFrames_.load();
     framePosition = (framePosition > mutePaddingFrames) ? (framePosition - mutePaddingFrames) : 0;
@@ -601,7 +600,7 @@ void HpaeRendererStreamImpl::OnDeviceClassChange(const AudioCallBackStreamInfo &
     if (callBackStreamInfo.hdiFramePosition > 0) {
         lastHdiFramePosition_ +=
             // from time (us) to sample
-            callBackStreamInfo.hdiFramePosition * processConfig_.streamInfo.samplingRate / AUDIO_US_PER_S;
+            callBackStreamInfo.hdiFramePosition * usedSampleRate_ / AUDIO_US_PER_S;
     }
     bool checkResult = ClockTime::CheckTimeInterval(lastLogTimestampArr_[ON_DEVICE_CLASS_CHANGE],
         PRINT_TIMESTAMP_INTERVAL_NS);
@@ -638,32 +637,32 @@ int32_t HpaeRendererStreamImpl::OnStreamData(AudioCallBackStreamInfo &callBackSt
         ResetSinkLatencyFetcher(callBackStreamInfo);
     }
     NotifyFirstStreamData();
+    CHECK_AND_RETURN_RET(callBackStreamInfo.needData, SUCCESS);
+    CHECK_AND_RETURN_RET_LOG(sendDataEnabled_.load(), ERR_OPERATION_FAILED,
+        "Send data disabled, sessionId %{public}u", streamIndex_);
     if (isCallbackMode_) { // callback buffer
         auto requestDataLen = callBackStreamInfo.requestDataLen;
         auto writeCallback = writeCallback_.lock();
         CHECK_AND_RETURN_RET(writeCallback != nullptr, ERROR);
-        if (callBackStreamInfo.needData) {
-            writeCallback->GetAvailableSize(requestDataLen);
-            requestDataLen = std::min(requestDataLen, callBackStreamInfo.requestDataLen);
-            size_t mutePaddingSize = 0;
-            if (callBackStreamInfo.requestDataLen > requestDataLen) {
-                mutePaddingSize = callBackStreamInfo.requestDataLen - requestDataLen;
-                int chToFill = (processConfig_.streamInfo.format == SAMPLE_U8) ? 0x7f : 0;
-                memset_s(callBackStreamInfo.inputData + requestDataLen,
-                    mutePaddingSize, chToFill, mutePaddingSize);
-                requestDataLen = callBackStreamInfo.forceData && noWaitDataFlag_ ? requestDataLen : 0;
-            }
-            callBackStreamInfo.requestDataLen = requestDataLen;
-            int32_t ret = writeCallback->OnWriteData(callBackStreamInfo.inputData,
-                requestDataLen);
-            CHECK_AND_RETURN_RET(ret == SUCCESS, ret);
-            noWaitDataFlag_ = true;
-            size_t mutePaddingFrames = (byteSizePerFrame_ == 0) ? 0 : (mutePaddingSize / byteSizePerFrame_);
-            CHECK_AND_RETURN_RET(mutePaddingFrames != 0, SUCCESS);
-            mutePaddingFrames_.fetch_add(mutePaddingFrames);
-            Trace trace("HpaeRendererStreamImpl::underrun mute frames " + std::to_string(mutePaddingFrames));
-            AUDIO_INFO_LOG("Padding mute frames %{public}zu, sessionId %{public}u", mutePaddingFrames, streamIndex_);
+        writeCallback->GetAvailableSize(requestDataLen);
+        requestDataLen = std::min(requestDataLen, callBackStreamInfo.requestDataLen);
+        size_t mutePaddingSize = 0;
+        if (callBackStreamInfo.requestDataLen > requestDataLen) {
+            mutePaddingSize = callBackStreamInfo.requestDataLen - requestDataLen;
+            int chToFill = (processConfig_.streamInfo.format == SAMPLE_U8) ? 0x7f : 0;
+            memset_s(callBackStreamInfo.inputData + requestDataLen,
+                mutePaddingSize, chToFill, mutePaddingSize);
+            requestDataLen = callBackStreamInfo.forceData && noWaitDataFlag_ ? requestDataLen : 0;
         }
+        callBackStreamInfo.requestDataLen = requestDataLen;
+        int32_t ret = writeCallback->OnWriteData(callBackStreamInfo.inputData, requestDataLen);
+        CHECK_AND_RETURN_RET(ret == SUCCESS, ret);
+        noWaitDataFlag_ = true;
+        size_t mutePaddingFrames = (byteSizePerFrame_ == 0) ? 0 : (mutePaddingSize / byteSizePerFrame_);
+        CHECK_AND_RETURN_RET(mutePaddingFrames != 0, SUCCESS);
+        mutePaddingFrames_.fetch_add(mutePaddingFrames);
+        Trace trace("HpaeRendererStreamImpl::underrun mute frames " + std::to_string(mutePaddingFrames));
+        AUDIO_INFO_LOG("Padding mute frames %{public}zu, sessionId %{public}u", mutePaddingFrames, streamIndex_);
     } else { // write buffer
         return WriteDataFromRingBuffer(callBackStreamInfo.forceData,
             callBackStreamInfo.inputData, callBackStreamInfo.requestDataLen);
@@ -919,7 +918,7 @@ void HpaeRendererStreamImpl::InitRingBuffer()
     }
 
     std::string dumpEnqueueInFileName = std::to_string(processConfig_.originalSessionId) + "_dual_in_" +
-        std::to_string(processConfig_.streamInfo.samplingRate) + "_" +
+        std::to_string(usedSampleRate_) + "_" +
         std::to_string(processConfig_.streamInfo.channels) + "_" +
         std::to_string(processConfig_.streamInfo.format) + ".pcm";
     DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_SERVER_PARA, dumpEnqueueInFileName, &dumpEnqueueIn_);
@@ -959,6 +958,11 @@ void HpaeRendererStreamImpl::OnStatusUpdate(IOperation operation, uint32_t strea
     if (statusCallback) {
         statusCallback->OnStatusUpdate(operation);
     }
+}
+
+void HpaeRendererStreamImpl::SetSendDataEnabled(bool enabled)
+{
+    sendDataEnabled_.store(enabled);
 }
 
 bool HpaeRendererStreamImpl::OnQueryUnderrun()

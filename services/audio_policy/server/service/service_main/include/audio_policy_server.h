@@ -392,6 +392,8 @@ public:
 
     int32_t GetSystemSoundUri(const std::string &key, std::string &uri) override;
 
+    int32_t GetSystemSoundPath(const int32_t systemSoundType, std::string &path) override;
+
     int32_t GetMinStreamVolume(float &volume) override;
 
     int32_t GetMaxStreamVolume(float &volume) override;
@@ -511,6 +513,10 @@ public:
 
     int32_t RemoveUidFromAudioZone(int32_t zoneId, int32_t uid) override;
 
+    int32_t AddUidUsagesToAudioZone(int32_t zoneId, int32_t uid, const std::set<int32_t> &usages) override;
+
+    int32_t RemoveUidUsagesFromAudioZone(int32_t zoneId, int32_t uid, const std::set<int32_t> &usages) override;
+
     int32_t EnableSystemVolumeProxy(int32_t zoneId, bool enable) override;
 
     int32_t AddStreamToAudioZone(int32_t zoneId, const AudioZoneStream &stream) override;
@@ -543,11 +549,6 @@ public:
     int32_t GetActiveBluetoothDevice(std::shared_ptr<AudioDeviceDescriptor> &descs) override;
 
     int32_t GetConverterConfig(ConverterConfig &cfg) override;
-
-    int32_t FetchOutputDeviceForTrack(const AudioStreamChangeInfo &streamChangeInfo,
-        const AudioStreamDeviceChangeReasonExt &reason) override;
-
-    int32_t FetchInputDeviceForTrack(const AudioStreamChangeInfo &streamChangeInfo) override;
 
     int32_t GetSpatializationSceneType(int32_t &type) override;
 
@@ -933,7 +934,7 @@ private:
     bool screenOffAdjustVolumeEnable_ = false;
     bool supportVibrator_ = false;
 #ifdef FEATURE_MULTIMODALINPUT_INPUT
-    bool loudVolumeModeEnable_ = false;
+    int32_t loudVolumeSupportMode_ = 0;
 #endif
     bool isHighResolutionExist_ = false;
     std::mutex descLock_;

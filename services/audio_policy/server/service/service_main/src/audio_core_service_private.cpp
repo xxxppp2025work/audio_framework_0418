@@ -76,6 +76,8 @@ static const uint32_t VOICE_CALL_DEVICE_SET_DELAY_US = 120000; // 120ms
 static const uint32_t BT_BUFFER_ADJUSTMENT_FACTOR = 50;
 static const int32_t WAIT_OFFLOAD_CLOSE_TIME_SEC = 10;
 static const char* CHECK_FAST_BLOCK_PREFIX = "Is_Fast_Blocked_For_AppName#";
+inline static const std::string EMPTY_ADDRESS{"00:00:00:00:00:00"};
+inline static const std::string NULL_ADDRESS{""};
 static const std::unordered_set<SourceType> specialSourceTypeSet_ = {
     SOURCE_TYPE_PLAYBACK_CAPTURE,
     SOURCE_TYPE_WAKEUP,
@@ -374,6 +376,11 @@ void AudioCoreService::CheckRingAndVoipScene(const AudioStreamDeviceChangeReason
     if (asyncHandler_ != nullptr) {
         asyncHandler_->PostAsyncAction(desc);
     }
+}
+
+bool AudioCoreService::CheckRingAndVoipStreamRunning()
+{
+    return pipeManager_->CheckRingAndVoipStreamRunning();
 }
 
 int32_t AudioCoreService::UpdateModemRoute(std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs)
@@ -1252,9 +1259,8 @@ void AudioCoreService::OnDeviceStatusUpdated(AudioDeviceDescriptor &updatedDesc,
     }
     if (isConnected && isActualConnection
         && devType == DEVICE_TYPE_BLUETOOTH_SCO
-        && updatedDesc.deviceCategory_ != BT_UNWEAR_HEADPHONE
         && !audioDeviceManager_.GetScoState()
-        && updatedDesc.deviceCategory_ != BT_WATCH) {
+        && (updatedDesc.deviceCategory_ == BT_HEADPHONE || updatedDesc.deviceCategory_ == BT_GLASSES)) {
         Bluetooth::AudioHfpManager::SetActiveHfpDevice(macAddress);
     }
 #endif
@@ -2046,16 +2052,6 @@ uint32_t AudioCoreService::OpenNewAudioPortAndRoute(std::shared_ptr<AudioPipeInf
     return id;
 }
 
-bool AudioCoreService::IsPaRoute(uint32_t routeFlag)
-{
-    if ((routeFlag & AUDIO_OUTPUT_FLAG_DIRECT) ||
-        (routeFlag & AUDIO_OUTPUT_FLAG_FAST) ||
-        (routeFlag & AUDIO_INPUT_FLAG_FAST)) {
-        return false;
-    }
-    return true;
-}
-
 bool AudioCoreService::RecoverFetchedDescs(const std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamDescs)
 {
     for (auto &streamDesc : streamDescs) {
@@ -2712,7 +2708,8 @@ void AudioCoreService::CheckAndSleepBeforeRingDualDeviceSet(std::shared_ptr<Audi
     bool isRingOrAlarmStream = Util::IsRingerOrAlarmerStreamUsage(streamDesc->rendererInfo_.streamUsage);
     DeviceType deviceType = streamDesc->newDeviceDescs_.front()->deviceType_;
     if (streamDesc->streamStatus_ == STREAM_STATUS_NEW &&
-        streamDesc->newDeviceDescs_.size() > 1 && streamCollector_.IsMediaPlaying() &&
+        streamDesc->newDeviceDescs_.size() > 1 &&
+        (streamCollector_.IsMediaPlaying() || streamCollector_.IsStreamRunning(STREAM_USAGE_ALARM)) &&
         IsRingerOrAlarmerDualDevicesRange(deviceType) && isRingOrAlarmStream) {
         if (AudioCoreServiceUtils::IsRingDualToneOnPrimarySpeaker(
             streamDesc->newDeviceDescs_, streamDesc->sessionId_)) {
@@ -3111,8 +3108,12 @@ void AudioCoreService::DeactivateBluetoothDevice(bool isRunning)
 {
     CHECK_AND_RETURN(isRunning);
     audioPolicyManager_.StopAudioPort(BLUETOOTH_SPEAKER);
-    Bluetooth::AudioHfpManager::SetActiveHfpDevice("");
-    Bluetooth::AudioA2dpManager::SetActiveA2dpDevice("");
+    if (Bluetooth::AudioA2dpManager::GetActiveA2dpDeviceLocal() != EMPTY_ADDRESS) {
+        Bluetooth::AudioA2dpManager::SetActiveA2dpDevice(NULL_ADDRESS);
+    }
+    if (Bluetooth::AudioHfpManager::GetActiveHfpDeviceLocal() != EMPTY_ADDRESS) {
+        Bluetooth::AudioHfpManager::SetActiveHfpDevice(NULL_ADDRESS);
+    }
 }
 
 int32_t AudioCoreService::ActivateNearlinkDevice(const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
@@ -3368,7 +3369,6 @@ void AudioCoreService::LogCapturerConcurrentResult(const std::unique_ptr<Concurr
     size_t count = result->existingAppName.size();
     for (size_t i = 0; i < count; ++i) {
         AUDIO_INFO_LOG("------------------APP%{public}zu begin---------------------", i);
-        AUDIO_INFO_LOG("AppName:          %{public}s", result->existingAppName[i].c_str());
         AUDIO_INFO_LOG("AppState:         %{public}d", result->existingAppState[i]);
         AUDIO_INFO_LOG("SourceType:       %{public}d", result->existingSourceType[i]);
         AUDIO_INFO_LOG("CaptureState:     %{public}d", result->existingCaptureState[i]);
@@ -3477,10 +3477,10 @@ void AudioCoreService::FetchOutputDevicesForDescs(const std::shared_ptr<AudioStr
     const std::vector<std::shared_ptr<AudioStreamDescriptor>> &outputDescs)
 {
     for (auto &desc : outputDescs) {
-    CHECK_AND_CONTINUE_LOG(desc != nullptr, "desc is null");
-    desc->newDeviceDescs_ = audioRouterCenter_.FetchOutputDevices(desc->rendererInfo_.streamUsage,
-        GetRealUid(desc), "StartClient", RouterType::ROUTER_TYPE_NONE,
-        streamDesc->rendererInfo_.privacyType);
+        CHECK_AND_CONTINUE_LOG(desc != nullptr, "desc is null");
+        desc->newDeviceDescs_ = audioRouterCenter_.FetchOutputDevices(desc->rendererInfo_.streamUsage,
+            GetRealUid(desc), "StartClient", RouterType::ROUTER_TYPE_NONE,
+            streamDesc->rendererInfo_.privacyType);
     }
 }
 
@@ -3497,8 +3497,7 @@ void AudioCoreService::ActivateNearlinkDeviceAsync(const std::shared_ptr<AudioSt
     if (deviceDesc->deviceType_ == DEVICE_TYPE_NEARLINK || deviceDesc->deviceType_ == DEVICE_TYPE_NEARLINK_IN) {
         ResetNearlinkDeviceState(deviceDesc, isRunning);
 
-        Bluetooth::AudioHfpManager::SetActiveHfpDevice("");
-        Bluetooth::AudioA2dpManager::SetActiveA2dpDevice("");
+        DeactivateBluetoothDevice(isRunning);
 
         int32_t ret = sleAudioDeviceManager_.SetActiveDevice(*deviceDesc, audioStreamConfig);
         CHECK_AND_RETURN_LOG(ret == SUCCESS, "Activating Nearlink device fails, ret: %{public}d", ret);
@@ -3532,6 +3531,15 @@ void AudioCoreService::HandleNearlinkErrResultAsync(int32_t result, shared_ptr<A
     } else {
         devDesc->exceptionFlag_ = true;
         GetEventEntry()->OnDeviceInfoUpdated(*devDesc, EXCEPTION_FLAG_UPDATE);
+    }
+}
+
+void AudioCoreService::HandleRingToDefaultSceneChange(AudioScene lastAudioScene, AudioScene audioScene)
+{
+    if ((lastAudioScene == AUDIO_SCENE_VOICE_RINGING || lastAudioScene == AUDIO_SCENE_RINGING) &&
+        audioScene == AUDIO_SCENE_DEFAULT) {
+        AUDIO_INFO_LOG("disable primary speaker dual tone when audio scene change from ring to default");
+        isRingDualToneOnPrimarySpeaker_ = false;
     }
 }
 } // namespace AudioStandard

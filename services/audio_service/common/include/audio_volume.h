@@ -57,6 +57,7 @@ public:
     void SetStreamVolumeDuckFactor(uint32_t sessionId, float duckFactor);
     void SetStreamVolumeLowPowerFactor(uint32_t sessionId, float lowPowerFactor);
     void SetStreamVolumeMute(uint32_t sessionId, bool isMuted);
+    void SetNonInterruptMute(uint32_t sessionId, bool muteFlag);
 
     // system volume
     void SetSystemVolume(SystemVolume &systemVolume);
@@ -99,6 +100,7 @@ private:
     AudioVolume();
     float GetAppVolumeInternal(int32_t appUid, AudioVolumeMode mode);
     bool IsVgsVolumeSupported() const;
+    uint32_t GetDoNotDisturbStatusVolumeInternal(int32_t volumeType, int32_t appUid, uint32_t sessionId);
 private:
     std::unordered_map<uint32_t, StreamVolume> streamVolume_ {};
     std::unordered_map<std::string, SystemVolume> systemVolume_ {};
@@ -145,6 +147,7 @@ public:
     float duckFactor_ = 1.0f;
     float lowPowerFactor_ = 1.0f;
     bool isMuted_ = false;
+    bool nonInterruptMute_ = false;
 
     // Indicates whether the stream is muted by SetAppRingMuted API.
     // This flag is only applicable to ring stream.
