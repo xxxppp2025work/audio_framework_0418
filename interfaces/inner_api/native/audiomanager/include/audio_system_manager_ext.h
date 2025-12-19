@@ -24,6 +24,8 @@
 #include <unordered_map>
 
 #include "parcel.h"
+#include "audio_stream_types.h"
+#include "audio_interrupt_types.h"
 #include "audio_stutter.h"
 #include "audio_device_descriptor.h"
 #include "audio_stream_change_info.h"
@@ -43,23 +45,6 @@ struct AudioSpatialEnabledStateForDevice {
 struct DistributedRoutingInfo {
     std::shared_ptr<AudioDeviceDescriptor> descriptor;
     CastType type;
-};
-
-class InterruptGroupInfo;
-class InterruptGroupInfo : public Parcelable {
-    friend class AudioSystemManager;
-public:
-    int32_t interruptGroupId_ = 0;
-    int32_t mappingId_ = 0;
-    std::string groupName_;
-    std::string networkId_;
-    ConnectType connectType_ = CONNECT_TYPE_LOCAL;
-    InterruptGroupInfo();
-    InterruptGroupInfo(int32_t interruptGroupId, int32_t mappingId, std::string groupName, std::string networkId,
-        ConnectType type);
-    virtual ~InterruptGroupInfo();
-    bool Marshalling(Parcel &parcel) const override;
-    static InterruptGroupInfo *Unmarshalling(Parcel &parcel);
 };
 
 class VolumeGroupInfo : public Parcelable {
@@ -164,76 +149,6 @@ struct MicrophoneBlockedInfo : public Parcelable {
     }
 };
 
-/**
- * @brief AudioRendererFilter is used for select speficed AudioRenderer.
- */
-class AudioRendererFilter;
-class AudioRendererFilter : public Parcelable {
-    friend class AudioSystemManager;
-public:
-    AudioRendererFilter();
-    virtual ~AudioRendererFilter();
-
-    int32_t uid = -1;
-    AudioRendererInfo rendererInfo = {};
-    AudioStreamType streamType = AudioStreamType::STREAM_DEFAULT;
-    int32_t streamId = -1;
-
-    bool Marshalling(Parcel &parcel) const override;
-    static AudioRendererFilter* Unmarshalling(Parcel &parcel);
-};
-
-/**
- * @brief AudioCapturerFilter is used for select speficed audiocapturer.
- */
-class AudioCapturerFilter;
-class AudioCapturerFilter : public Parcelable {
-    friend class AudioSystemManager;
-public:
-    AudioCapturerFilter();
-    virtual ~AudioCapturerFilter();
-
-    int32_t uid = -1;
-    AudioCapturerInfo capturerInfo = {SOURCE_TYPE_INVALID, 0};
-
-    bool Marshalling(Parcel &parcel) const override;
-    static AudioCapturerFilter *Unmarshalling(Parcel &in);
-};
-
-// AudioManagerCallback OnInterrupt is added to handle compilation error in call manager
-// Once call manager adapt to new interrupt APIs, this will be removed
-class AudioManagerCallback {
-public:
-    virtual ~AudioManagerCallback() = default;
-    /**
-     * Called when an interrupt is received.
-     *
-     * @param interruptAction Indicates the InterruptAction information needed by client.
-     * For details, refer InterruptAction struct in audio_info.h
-     */
-    virtual void OnInterrupt(const InterruptAction &interruptAction) = 0;
-    std::mutex cbMutex_;
-};
-
-class AudioManagerInterruptCallbackImpl : public AudioInterruptCallback {
-public:
-    explicit AudioManagerInterruptCallbackImpl();
-    virtual ~AudioManagerInterruptCallbackImpl();
-
-    /**
-     * Called when an interrupt is received.
-     *
-     * @param interruptAction Indicates the InterruptAction information needed by client.
-     * For details, refer InterruptAction struct in audio_info.h
-     * @since 7
-     */
-    void OnInterrupt(const InterruptEventInternal &interruptEvent) override;
-    void SaveCallback(const std::weak_ptr<AudioManagerCallback> &callback);
-private:
-    std::weak_ptr<AudioManagerCallback> callback_;
-    std::shared_ptr<AudioManagerCallback> cb_;
-};
-
 class AudioQueryBundleNameListCallback {
 public:
     virtual ~AudioQueryBundleNameListCallback() = default;
@@ -330,16 +245,6 @@ public:
     virtual ~AudioDeviceAnahs() = default;
 
     virtual int32_t OnExtPnpDeviceStatusChanged(std::string anahsStatus, std::string anahsShowType) = 0;
-};
-
-
-class AudioRendererDataTransferStateChangeCallback {
-public:
-    virtual ~AudioRendererDataTransferStateChangeCallback() = default;
-
-    virtual void OnDataTransferStateChange(const AudioRendererDataTransferStateChangeInfo &info) = 0;
-
-    virtual void OnMuteStateChange(const int32_t &uid, const uint32_t &sessionId, const bool &isMuted) = 0;
 };
 } // namespace AudioStandard
 } // namespace OHOS
