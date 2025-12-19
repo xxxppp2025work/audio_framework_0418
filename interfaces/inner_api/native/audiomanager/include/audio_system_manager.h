@@ -1169,8 +1169,6 @@ public:
      */
     int32_t DisableSafeMediaVolume();
 
-    static void AudioServerDied(pid_t pid, pid_t uid);
-
     int32_t SetMicrophoneBlockedCallback(const std::shared_ptr<AudioManagerMicrophoneBlockedCallback>& callback);
     int32_t UnsetMicrophoneBlockedCallback(std::shared_ptr<AudioManagerMicrophoneBlockedCallback> callback = nullptr);
 
@@ -1553,14 +1551,8 @@ public:
         const std::unordered_map<int32_t, bool> threads, bool &needUpdatePrio);
 
 private:
-
-    static const std::map<std::pair<ContentType, StreamUsage>, AudioStreamType> streamTypeMap_;
-
     AudioSystemManager();
     virtual ~AudioSystemManager();
-
-    static std::map<std::pair<ContentType, StreamUsage>, AudioStreamType> CreateStreamMap();
-    static void CreateStreamMap(std::map<std::pair<ContentType, StreamUsage>, AudioStreamType> &streamMap);
     int32_t GetCallingPid() const;
 
     void OtherDeviceTypeCases(DeviceType deviceType) const;
