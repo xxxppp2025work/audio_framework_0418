@@ -331,16 +331,6 @@ public:
 
     virtual int32_t OnExtPnpDeviceStatusChanged(std::string anahsStatus, std::string anahsShowType) = 0;
 };
-
-
-class AudioRendererDataTransferStateChangeCallback {
-public:
-    virtual ~AudioRendererDataTransferStateChangeCallback() = default;
-
-    virtual void OnDataTransferStateChange(const AudioRendererDataTransferStateChangeInfo &info) = 0;
-
-    virtual void OnMuteStateChange(const int32_t &uid, const uint32_t &sessionId, const bool &isMuted) = 0;
-};
 } // namespace AudioStandard
 } // namespace OHOS
 #endif // ST_AUDIO_SYSTEM_MANAGER_EXT_H
