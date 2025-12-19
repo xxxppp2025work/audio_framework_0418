@@ -1156,6 +1156,7 @@ bool AudioRendererPrivate::ValidateStartConditions(bool& silentControl)
         "volume: %{public}f, interruptMode: %{public}d",
         sessionID_, audioInterrupt_.audioFocusType.streamType, GetVolumeInner(), audioInterrupt_.mode);
     AUDIO_INFO_LOG("isVKB: %{public}s", rendererInfo_.isVirtualKeyboard ? "T" : "F");
+    bool silentControl = false;
     CHECK_AND_RETURN_RET_LOG(IsAllowedStartBackground(audioInterrupt_.streamUsage, silentControl),
         false, "Start failed. IsAllowedStartBackground is false");
     RendererState state = GetStatusInner();
@@ -1170,6 +1171,18 @@ bool AudioRendererPrivate::ValidateStartConditions(bool& silentControl)
     }
 
     CHECK_AND_RETURN_RET_LOG(audioStream_ != nullptr, false, "audio stream is null");
+
+    float duckVolume = audioStream_->GetDuckVolume();
+    bool isMute = audioStream_->GetMute() || silentControl;
+    AUDIO_INFO_LOG("VolumeInfo for Renderer::Start. duckVolume: %{public}f, isMute: %{public}d", duckVolume, isMute);
+
+    if ((GetVolumeInner() == 0 && isStillZeroStreamVolume_) || isMute) {
+        AUDIO_INFO_LOG("StreamClientState for Renderer::Start. volume=%{public}f, isStillZeroStreamVolume_=%{public}d"
+            " isMute=%{public}d", GetVolumeInner(), isStillZeroStreamVolume_, isMute);
+        audioInterrupt_.sessionStrategy.concurrencyMode = AudioConcurrencyMode::SILENT;
+    } else {
+        isStillZeroStreamVolume_ = false;
+    }
     return true;
 }
 
@@ -1184,20 +1197,7 @@ bool AudioRendererPrivate::Start(StateChangeCmdType cmdType)
     if (callbackLoopTid_ != gettid()) { // No need to add lock in callback thread to prevent deadlocks
         lock = std::unique_lock<std::shared_mutex>(rendererMutex_);
     }
-    bool silentControl = false;
-    CHECK_AND_RETURN_RET(ValidateStartConditions(silentControl), false);
-
-    float duckVolume = audioStream_->GetDuckVolume();
-    bool isMute = audioStream_->GetMute() || silentControl;
-    AUDIO_INFO_LOG("VolumeInfo for Renderer::Start. duckVolume: %{public}f, isMute: %{public}d", duckVolume, isMute);
-
-    if ((GetVolumeInner() == 0 && isStillZeroStreamVolume_) || isMute) {
-        AUDIO_INFO_LOG("StreamClientState for Renderer::Start. volume=%{public}f, isStillZeroStreamVolume_=%{public}d"
-            " isMute=%{public}d", GetVolumeInner(), isStillZeroStreamVolume_, isMute);
-        audioInterrupt_.sessionStrategy.concurrencyMode = AudioConcurrencyMode::SILENT;
-    } else {
-        isStillZeroStreamVolume_ = false;
-    }
+    CHECK_AND_RETURN_RET(ValidateStartConditions(), false);
     std::shared_ptr<AudioRendererInterruptCallbackImpl> cbInterrupt = nullptr;
  
     if (audioInterruptCallback_ != nullptr) {
