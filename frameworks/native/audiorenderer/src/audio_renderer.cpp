@@ -1166,7 +1166,7 @@ bool AudioRendererPrivate::ValidateStartConditions()
     CHECK_AND_RETURN_RET_LOG(!isSwitching_, false, "Start failed. Switching state: %{public}d", isSwitching_);
 
     if (audioInterrupt_.audioFocusType.streamType == STREAM_DEFAULT ||
-        audioInterrupt_.sessionId == INVALID_SESSION_ID) {
+        audioInterrupt_.streamId == INVALID_SESSION_ID) {
         return false;
     }
 
