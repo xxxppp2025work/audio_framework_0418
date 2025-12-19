@@ -43,9 +43,7 @@ void AudioSuiteManagerThread::ActivateThread(IAudioSuiteManagerThread *audioSuit
     auto threadFunc = std::bind(&AudioSuiteManagerThread::Run, this);
     thread_ = std::thread(threadFunc);
     int ret = pthread_setname_np(thread_.native_handle(), threadName.c_str());
-    if (ret != 0) {
-        AUDIO_INFO_LOG("Failed to set thread name: %s", strerror(ret));
-    }
+    CHECK_AND_RETURN_LOG(ret == 0, "Failed to set thread name: %s", strerror(ret));
 }
 
 void AudioSuiteManagerThread::Run()
