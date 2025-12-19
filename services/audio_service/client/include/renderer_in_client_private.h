@@ -126,6 +126,7 @@ public:
     bool StartAudioStream(StateChangeCmdType cmdType = CMD_FROM_CLIENT,
         AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReasonExt::ExtEnum::UNKNOWN) override;
     bool PauseAudioStream(StateChangeCmdType cmdType = CMD_FROM_CLIENT) override;
+    bool PauseAudioStreamWithoutCheckState(StateChangeCmdType cmdType = CMD_FROM_CLIENT) override;
     bool StopAudioStream() override;
     bool ReleaseAudioStream(bool releaseRunner = true, bool isSwitchStream = false) override;
     bool FlushAudioStream() override;
@@ -314,6 +315,8 @@ private:
     void RecordDropPosition(size_t dataLength);
 
     void GetRendererFirstFrameWritingCallback(IAudioStream::SwitchInfo& info);
+
+    bool PauseAudioStreamInternal(StateChangeCmdType cmdType, bool checkState);
 
     bool CheckStaticAndOperate();
 
