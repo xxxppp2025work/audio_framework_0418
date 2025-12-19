@@ -325,6 +325,7 @@ public:
     void UpdateAudioStream(const std::shared_ptr<IAudioStream> &audioStream);
     void StartSwitch();
     void FinishSwitch();
+    void SetIsStarting(bool value);
 private:
     void NotifyEvent(const InterruptEvent &interruptEvent);
     InterruptCallbackEvent HandleAndNotifyForcedEvent(const InterruptEventInternal &interruptEvent);
@@ -341,6 +342,7 @@ private:
     std::mutex mutex_;
     bool switching_ = false;
     std::condition_variable switchStreamCv_;
+    std::atomic<bool> isStarting_ = false;
 };
 
 class AudioStreamCallbackRenderer : public AudioStreamCallback {
