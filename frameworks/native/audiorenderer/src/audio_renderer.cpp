@@ -1191,18 +1191,35 @@ bool AudioRendererPrivate::Start(StateChangeCmdType cmdType)
     } else {
         isStillZeroStreamVolume_ = false;
     }
+    std::shared_ptr<AudioRendererInterruptCallbackImpl> cbInterrupt = nullptr;
+ 
+    if (audioInterruptCallback_ != nullptr) {
+        cbInterrupt = std::static_pointer_cast<AudioRendererInterruptCallbackImpl>(audioInterruptCallback_);
+    }
+ 
+    auto setStartingState = [cbInterrupt](bool isStarting) {
+        if (cbInterrupt != nullptr) {
+            cbInterrupt->SetIsStarting(isStarting);
+        }
+    };
     {
         std::lock_guard<std::mutex> lockSilentMode(silentModeAndMixWithOthersMutex_);
         if (audioStream_->GetSilentModeAndMixWithOthers()) {
             audioInterrupt_.sessionStrategy.concurrencyMode = AudioConcurrencyMode::SILENT;
         }
+        setStartingState(true);
         int32_t ret = AudioPolicyManager::GetInstance().ActivateAudioInterrupt(audioInterrupt_);
-        CHECK_AND_RETURN_RET_LOG(ret == 0, false, "ActivateAudioInterrupt Failed");
+        if (ret != 0) {
+            AUDIO_INFO_LOG("ActivateAudioInterrupt Failed");
+            setStartingState(false);
+            return false;
+        }
     }
 
     if (IsNoStreamRenderer()) {
         // no stream renderer only need to activate audio interrupt
         state_ = RENDERER_RUNNING;
+        setStartingState(false);
         return true;
     }
 
@@ -1686,6 +1703,12 @@ void AudioRendererInterruptCallbackImpl::FinishSwitch()
     AUDIO_INFO_LOG("SwitchStream finish, notify interrupt callback");
 }
 
+void AudioRendererInterruptCallbackImpl::SetIsStarting(bool value)
+{
+    isStarting_ = value;
+    AUDIO_INFO_LOG("ysceshi is renderer starting :%{public}s", isStarting_ ? "true" : "false");
+}
+
 void AudioRendererInterruptCallbackImpl::NotifyEvent(const InterruptEvent &interruptEvent)
 {
     if (cb_ != nullptr && interruptEvent.callbackToApp) {
@@ -1724,8 +1747,12 @@ InterruptCallbackEvent AudioRendererInterruptCallbackImpl::HandleAndNotifyForced
     audioStream_->GetAudioSessionID(sessionID_);
     switch (interruptEvent.hintType) {
         case INTERRUPT_HINT_PAUSE:
-            if (currentState == RUNNING || currentState == PREPARED) {
-                (void)audioStream_->PauseAudioStream(); // Just Pause, do not deactivate here
+            if (isStarting_) {
+                (void)audioStream_->PauseAudioStreamWithoutCheckState(); // Pause stream without checking state
+                (void)audioStream_->SetDuckVolume(1.0f);
+                isForcePaused_ = true;
+            } else if (currentState == RUNNING || currentState == PREPARED) {
+                (void)audioStream_->PauseAudioStream(); // Pause stream, do not deactivate here
                 (void)audioStream_->SetDuckVolume(1.0f);
                 isForcePaused_ = true;
             } else {
