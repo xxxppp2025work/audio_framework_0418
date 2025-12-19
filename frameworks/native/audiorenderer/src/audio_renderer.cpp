@@ -1715,7 +1715,6 @@ void AudioRendererInterruptCallbackImpl::FinishSwitch()
 void AudioRendererInterruptCallbackImpl::SetIsStarting(bool value)
 {
     isStarting_ = value;
-    AUDIO_INFO_LOG("ysceshi is renderer starting :%{public}s", isStarting_ ? "true" : "false");
 }
 
 void AudioRendererInterruptCallbackImpl::NotifyEvent(const InterruptEvent &interruptEvent)
