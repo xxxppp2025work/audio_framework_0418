@@ -24,6 +24,7 @@
 #include <unordered_map>
 
 #include "parcel.h"
+#include "audio_stream_types.h"
 #include "audio_stutter.h"
 #include "audio_device_descriptor.h"
 #include "audio_stream_change_info.h"
@@ -164,42 +165,6 @@ struct MicrophoneBlockedInfo : public Parcelable {
     }
 };
 
-/**
- * @brief AudioRendererFilter is used for select speficed AudioRenderer.
- */
-class AudioRendererFilter;
-class AudioRendererFilter : public Parcelable {
-    friend class AudioSystemManager;
-public:
-    AudioRendererFilter();
-    virtual ~AudioRendererFilter();
-
-    int32_t uid = -1;
-    AudioRendererInfo rendererInfo = {};
-    AudioStreamType streamType = AudioStreamType::STREAM_DEFAULT;
-    int32_t streamId = -1;
-
-    bool Marshalling(Parcel &parcel) const override;
-    static AudioRendererFilter* Unmarshalling(Parcel &parcel);
-};
-
-/**
- * @brief AudioCapturerFilter is used for select speficed audiocapturer.
- */
-class AudioCapturerFilter;
-class AudioCapturerFilter : public Parcelable {
-    friend class AudioSystemManager;
-public:
-    AudioCapturerFilter();
-    virtual ~AudioCapturerFilter();
-
-    int32_t uid = -1;
-    AudioCapturerInfo capturerInfo = {SOURCE_TYPE_INVALID, 0};
-
-    bool Marshalling(Parcel &parcel) const override;
-    static AudioCapturerFilter *Unmarshalling(Parcel &in);
-};
-
 // AudioManagerCallback OnInterrupt is added to handle compilation error in call manager
 // Once call manager adapt to new interrupt APIs, this will be removed
 class AudioManagerCallback {
@@ -330,16 +295,6 @@ public:
     virtual ~AudioDeviceAnahs() = default;
 
     virtual int32_t OnExtPnpDeviceStatusChanged(std::string anahsStatus, std::string anahsShowType) = 0;
-};
-
-
-class AudioRendererDataTransferStateChangeCallback {
-public:
-    virtual ~AudioRendererDataTransferStateChangeCallback() = default;
-
-    virtual void OnDataTransferStateChange(const AudioRendererDataTransferStateChangeInfo &info) = 0;
-
-    virtual void OnMuteStateChange(const int32_t &uid, const uint32_t &sessionId, const bool &isMuted) = 0;
 };
 } // namespace AudioStandard
 } // namespace OHOS
