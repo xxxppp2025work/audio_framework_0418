@@ -17,7 +17,6 @@
 #include "audio_common_log.h"
 #include "audio_errors.h"
 #include "audio_policy_manager.h"
-#include "audio_service_proxy.h"
 #include "audio_utils.h"
 #include "ipc_skeleton.h"
 
@@ -389,17 +388,6 @@ int32_t AudioVolumeClientManager::UnregisterSystemVolumeChangeCallback(const int
     if (!ret) {
         AUDIO_DEBUG_LOG("UnsetSystemVolumeChangeCallback success");
     }
-    return ret;
-}
-
-int32_t AudioVolumeClientManager::GetVolumeBySessionId(const uint32_t &sessionId, float &volume)
-{
-    const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, ERR_INVALID_PARAM, "Audio service unavailable.");
-    std::string identity = IPCSkeleton::ResetCallingIdentity();
-    int32_t ret = gasp->GetVolumeBySessionId(sessionId, volume);
-    IPCSkeleton::SetCallingIdentity(identity);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "failed: %{public}d", ret);
     return ret;
 }
 
