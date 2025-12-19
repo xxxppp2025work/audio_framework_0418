@@ -1124,13 +1124,13 @@ bool RendererInClientInner::PauseAudioStreamInternal(StateChangeCmdType cmdType,
 
 bool RendererInClientInner::PauseAudioStreamWithoutCheckState(StateChangeCmdType cmdType)
 {
-    AUDIO_INFO_LOG("ysceshi pause audio stream without check stream state");
+    AUDIO_INFO_LOG("pause audio stream without check stream state");
     return PauseAudioStreamInternal(cmdType, false);
 }
  
 bool RendererInClientInner::PauseAudioStream(StateChangeCmdType cmdType)
 {
-    AUDIO_INFO_LOG("ysceshi pause audio stream");
+    AUDIO_INFO_LOG("pause audio stream");
     return PauseAudioStreamInternal(cmdType, true);
 }
 
