@@ -218,6 +218,26 @@ const int32_t ERR_UNKNOWN = BASE_AUDIO_ERR_OFFSET - 200;
 
 /** success but not continue */
 const int32_t SUCCESS_BUT_NOT_CONTINUE = BASE_AUDIO_ERR_OFFSET - 300;
+
+enum AudioErrors {
+    /**
+     * Common errors.
+     */
+    ERROR_INVALID_PARAM = 6800101,
+    ERROR_NO_MEMORY     = 6800102,
+    ERROR_ILLEGAL_STATE = 6800103,
+    ERROR_UNSUPPORTED   = 6800104,
+    ERROR_TIMEOUT       = 6800105,
+    ERROR_UNSUPPORTED_FORMAT = 6800106,
+    /**
+     * Audio specific errors.
+     */
+    ERROR_STREAM_LIMIT  = 6800201,
+    /**
+     * Default error.
+     */
+    ERROR_SYSTEM        = 6800301
+};
 }  // namespace AudioStandard
 }  // namespace OHOS
 #endif  // AUDIO_ERRORS_H

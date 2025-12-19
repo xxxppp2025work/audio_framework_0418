@@ -35,6 +35,7 @@
 #include <audio_asr.h>
 #include "audio_shared_memory.h"
 #include "audio_pipe_types.h"
+#include "audio_errors.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -273,26 +274,6 @@ enum FocusType {
      * Recording type.
      */
     FOCUS_TYPE_RECORDING = 0,
-};
-
-enum AudioErrors {
-    /**
-     * Common errors.
-     */
-    ERROR_INVALID_PARAM = 6800101,
-    ERROR_NO_MEMORY     = 6800102,
-    ERROR_ILLEGAL_STATE = 6800103,
-    ERROR_UNSUPPORTED   = 6800104,
-    ERROR_TIMEOUT       = 6800105,
-    ERROR_UNSUPPORTED_FORMAT = 6800106,
-    /**
-     * Audio specific errors.
-     */
-    ERROR_STREAM_LIMIT  = 6800201,
-    /**
-     * Default error.
-     */
-    ERROR_SYSTEM        = 6800301
 };
 
 // Ringer Mode

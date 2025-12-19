@@ -23,6 +23,8 @@ namespace AudioStandard {
 class AppBundleManager {
 public:
     static std::string GetBundleNameFromUid(int32_t uid);
+
+    static std::string GetSelfBundleName(int32_t uid = -1);
 };
 } // namespace AudioStandard
 } //namespace OHOS
