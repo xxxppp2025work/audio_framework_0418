@@ -1079,14 +1079,16 @@ void RendererInClientInner::FlushBeforeStart()
     }
 }
 
-bool RendererInClientInner::PauseAudioStream(StateChangeCmdType cmdType)
+bool RendererInClientInner::PauseAudioStreamInternal(StateChangeCmdType cmdType, bool checkState)
 {
     Trace trace("RendererInClientInner::PauseAudioStream " + std::to_string(sessionId_));
     MonitorMutePlay(true);
     std::unique_lock<std::mutex> statusLock(statusMutex_);
-    if (state_ != RUNNING) {
-        AUDIO_ERR_LOG("State is not RUNNING. Illegal state:%{public}u", state_.load());
-        return false;
+    if (checkState) {
+        if (state_ != RUNNING) {
+            AUDIO_ERR_LOG("State is not RUNNING. Illegal state:%{public}u", state_.load());
+            return false;
+        }
     }
 
     CHECK_AND_RETURN_RET_LOG(ipcStream_ != nullptr, false, "ipcStream is not inited!");
@@ -1118,6 +1120,18 @@ bool RendererInClientInner::PauseAudioStream(StateChangeCmdType cmdType)
         clientUid_, renderMode_ == RENDER_MODE_NORMAL ? "RENDER_MODE_NORMAL" : "RENDER_MODE_CALLBACK");
     UpdateTracker("PAUSED");
     return true;
+}
+
+bool RendererInClientInner::PauseAudioStreamWithoutCheckState(StateChangeCmdType cmdType)
+{
+    AUDIO_INFO_LOG("ysceshi pause audio stream without check stream state");
+    return PauseAudioStreamInternal(cmdType, false);
+}
+ 
+bool RendererInClientInner::PauseAudioStream(StateChangeCmdType cmdType)
+{
+    AUDIO_INFO_LOG("ysceshi pause audio stream");
+    return PauseAudioStreamInternal(cmdType, true);
 }
 
 bool RendererInClientInner::StopAudioStream()
