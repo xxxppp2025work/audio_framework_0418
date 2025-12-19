@@ -1150,7 +1150,7 @@ bool AudioRendererPrivate::IsStartWaitFor(bool isStartStateWaitFor)
     return true;
 }
 
-bool AudioRendererPrivate::ValidateStartConditions(bool& silentControl)
+bool AudioRendererPrivate::ValidateStartConditions()
 {
     HILOG_COMM_INFO("StreamClientState for Renderer::Start. id: %{public}u, streamType: %{public}d, "\
         "volume: %{public}f, interruptMode: %{public}d",
