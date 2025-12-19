@@ -17,7 +17,7 @@
 #define AUDIO_SYSTEM_CLIENT_POLICY_MANAGER_H
 
 #include "audio_info.h"
-#include "audio_system_manager_ext.h"
+#include "audio_policy_interface.h"
 #include "audio_group_manager.h"
 
 namespace OHOS {

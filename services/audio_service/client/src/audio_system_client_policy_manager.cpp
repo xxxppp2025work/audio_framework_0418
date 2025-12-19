@@ -24,6 +24,74 @@ namespace OHOS {
 namespace AudioStandard {
 const std::string BUNDLE_NAME_SCENE_BOARD = "com.ohos.sceneboard";
 
+class AudioDistributedRoutingRoleCallbackImpl : public AudioDistributedRoutingRoleCallback {
+public:
+    explicit AudioDistributedRoutingRoleCallbackImpl()
+    {
+        AUDIO_INFO_LOG("AudioDistributedRoutingRoleCallbackImpl constructor");
+    }
+    virtual ~AudioDistributedRoutingRoleCallbackImpl()
+    {
+        AUDIO_INFO_LOG("AudioDistributedRoutingRoleCallbackImpl destroy");
+    }
+
+    /**
+     * Called when audio device descriptor change.
+     *
+     * @param descriptor Indicates the descriptor needed by client.
+     * For details, refer AudioDeviceDescriptor in audio_system_manager.h
+     * @since 9
+     */
+    void OnDistributedRoutingRoleChange(std::shared_ptr<AudioDeviceDescriptor>descriptor,
+        const CastType type) override
+    {
+        std::vector<std::shared_ptr<AudioDistributedRoutingRoleCallback>> temp_;
+        std::unique_lock<std::mutex> cbListLock(cbListMutex_);
+        for (auto callback = callbackList_.begin(); callback != callbackList_.end(); ++callback) {
+            cb_ = (*callback);
+            if (cb_ != nullptr) {
+                AUDIO_DEBUG_LOG("OnDistributedRoutingRoleChange : Notify event to app complete");
+                temp_.push_back(cb_);
+            } else {
+                AUDIO_ERR_LOG("OnDistributedRoutingRoleChange: callback is null");
+            }
+        }
+        cbListLock.unlock();
+        for (uint32_t i = 0; i < temp_.size(); i++) {
+            temp_[i]->OnDistributedRoutingRoleChange(descriptor, type);
+        }
+        return;
+    }
+
+    void SaveCallback(const std::shared_ptr<AudioDistributedRoutingRoleCallback> &callback)
+    {
+        bool hasCallback = false;
+        std::lock_guard<std::mutex> cbListLock(cbListMutex_);
+        for (auto it = callbackList_.begin(); it != callbackList_.end(); ++it) {
+            if ((*it) == callback) {
+                hasCallback = true;
+            }
+        }
+        if (!hasCallback) {
+            callbackList_.push_back(callback);
+        }
+    }
+
+    void RemoveCallback(const std::shared_ptr<AudioDistributedRoutingRoleCallback> &callback)
+    {
+        AUDIO_INFO_LOG("Entered %{public}s", __func__);
+        std::lock_guard<std::mutex> cbListLock(cbListMutex_);
+        callbackList_.remove_if([&callback](std::shared_ptr<AudioDistributedRoutingRoleCallback> &callback_) {
+            return callback_ == callback;
+        });
+    }
+
+private:
+    std::list<std::shared_ptr<AudioDistributedRoutingRoleCallback>> callbackList_;
+    std::shared_ptr<AudioDistributedRoutingRoleCallback> cb_;
+    std::mutex cbListMutex_;
+};
+
 int32_t AudioSystemClientPolicyManager::ConfigDistributedRoutingRole(
     std::shared_ptr<AudioDeviceDescriptor> descriptor, CastType type)
 {
@@ -228,10 +296,13 @@ int32_t AudioSystemClientPolicyManager::SetAudioScene(const AudioScene &scene)
 AudioScene AudioSystemClientPolicyManager::GetAudioScene() const
 {
     auto audioScene = AudioPolicyManager::GetInstance().GetAudioScene();
+<<<<<<< HEAD
     std::string bundleName = AppBundleManager::GetBundleNameFromUid(static_cast<int32_t>(getuid()));
     if (bundleName == BUNDLE_NAME_SCENE_BOARD) {
         audioScene = AudioPolicyManager::GetInstance().GetAudioSceneFromAllZones();
     }
+=======
+>>>>>>> cf683d48bb (split deivces form audio system manager)
     AUDIO_DEBUG_LOG("origin audioScene: %{public}d", audioScene);
     switch (audioScene) {
         case AUDIO_SCENE_CALL_START:

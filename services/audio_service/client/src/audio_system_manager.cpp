@@ -18,29 +18,23 @@
 
 #include "audio_system_manager.h"
 
-#include "system_ability_definition.h"
-#include "bundle_mgr_interface.h"
-#include "bundle_mgr_proxy.h"
-#include "iservice_registry.h"
-
+#include "app_bundle_manager.h"
 #include "audio_common_log.h"
 #include "audio_errors.h"
 #include "audio_policy_manager.h"
 #include "audio_utils.h"
+#include "audio_type_convert.h"
 #include "audio_volume_client_manager.h"
 #include "audio_stream_client_manager.h"
 #include "audio_devices_client_manager.h"
 #include "audio_interrupt_client_manager.h"
 #include "audio_system_client_engine_manager.h"
 #include "audio_system_client_policy_manager.h"
-#include "audio_service_proxy.h"
+#include "audio_asr_client_manager.h"
 
 namespace OHOS {
 namespace AudioStandard {
 using namespace std;
-constexpr unsigned int GET_BUNDLE_INFO_TIME_OUT_SECONDS = 10;
-const map<pair<ContentType, StreamUsage>, AudioStreamType> AudioSystemManager::streamTypeMap_
-    = AudioSystemManager::CreateStreamMap();
 AudioSystemManager::AudioSystemManager()
 {
     AUDIO_DEBUG_LOG("AudioSystemManager start");
@@ -61,89 +55,11 @@ int32_t AudioSystemManager::GetCallingPid() const
     return getpid();
 }
 
-map<pair<ContentType, StreamUsage>, AudioStreamType> AudioSystemManager::CreateStreamMap()
-{
-    map<pair<ContentType, StreamUsage>, AudioStreamType> streamMap;
-    // Mapping relationships from content and usage to stream type in design
-    streamMap[make_pair(CONTENT_TYPE_UNKNOWN, STREAM_USAGE_UNKNOWN)] = STREAM_MUSIC;
-    streamMap[make_pair(CONTENT_TYPE_SPEECH, STREAM_USAGE_VOICE_COMMUNICATION)] = STREAM_VOICE_COMMUNICATION;
-    streamMap[make_pair(CONTENT_TYPE_SPEECH, STREAM_USAGE_VIDEO_COMMUNICATION)] = STREAM_VOICE_COMMUNICATION;
-    streamMap[make_pair(CONTENT_TYPE_SPEECH, STREAM_USAGE_VOICE_MODEM_COMMUNICATION)] = STREAM_VOICE_CALL;
-    streamMap[make_pair(CONTENT_TYPE_SPEECH, STREAM_USAGE_VOICE_CALL_ASSISTANT)] = STREAM_VOICE_CALL_ASSISTANT;
-    streamMap[make_pair(CONTENT_TYPE_PROMPT, STREAM_USAGE_SYSTEM)] = STREAM_SYSTEM;
-    streamMap[make_pair(CONTENT_TYPE_MUSIC, STREAM_USAGE_NOTIFICATION_RINGTONE)] = STREAM_RING;
-    streamMap[make_pair(CONTENT_TYPE_MUSIC, STREAM_USAGE_MEDIA)] = STREAM_MUSIC;
-    streamMap[make_pair(CONTENT_TYPE_MOVIE, STREAM_USAGE_MEDIA)] = STREAM_MOVIE;
-    streamMap[make_pair(CONTENT_TYPE_GAME, STREAM_USAGE_MEDIA)] = STREAM_GAME;
-    streamMap[make_pair(CONTENT_TYPE_SPEECH, STREAM_USAGE_MEDIA)] = STREAM_SPEECH;
-    streamMap[make_pair(CONTENT_TYPE_MUSIC, STREAM_USAGE_ALARM)] = STREAM_ALARM;
-    streamMap[make_pair(CONTENT_TYPE_PROMPT, STREAM_USAGE_NOTIFICATION)] = STREAM_NOTIFICATION;
-    streamMap[make_pair(CONTENT_TYPE_PROMPT, STREAM_USAGE_ENFORCED_TONE)] = STREAM_SYSTEM_ENFORCED;
-    streamMap[make_pair(CONTENT_TYPE_DTMF, STREAM_USAGE_VOICE_COMMUNICATION)] = STREAM_DTMF;
-    streamMap[make_pair(CONTENT_TYPE_SPEECH, STREAM_USAGE_VOICE_ASSISTANT)] = STREAM_VOICE_ASSISTANT;
-    streamMap[make_pair(CONTENT_TYPE_SPEECH, STREAM_USAGE_ACCESSIBILITY)] = STREAM_ACCESSIBILITY;
-    streamMap[make_pair(CONTENT_TYPE_ULTRASONIC, STREAM_USAGE_SYSTEM)] = STREAM_ULTRASONIC;
-    streamMap[make_pair(CONTENT_TYPE_MUSIC, STREAM_USAGE_ANNOUNCEMENT)] = STREAM_ANNOUNCEMENT;
-    streamMap[make_pair(CONTENT_TYPE_MUSIC, STREAM_USAGE_EMERGENCY)] = STREAM_EMERGENCY;
-
-    // Old mapping relationships from content and usage to stream type
-    streamMap[make_pair(CONTENT_TYPE_MUSIC, STREAM_USAGE_VOICE_ASSISTANT)] = STREAM_VOICE_ASSISTANT;
-    streamMap[make_pair(CONTENT_TYPE_SONIFICATION, STREAM_USAGE_UNKNOWN)] = STREAM_NOTIFICATION;
-    streamMap[make_pair(CONTENT_TYPE_SONIFICATION, STREAM_USAGE_MEDIA)] = STREAM_NOTIFICATION;
-    streamMap[make_pair(CONTENT_TYPE_SONIFICATION, STREAM_USAGE_NOTIFICATION_RINGTONE)] = STREAM_RING;
-    streamMap[make_pair(CONTENT_TYPE_RINGTONE, STREAM_USAGE_UNKNOWN)] = STREAM_RING;
-    streamMap[make_pair(CONTENT_TYPE_RINGTONE, STREAM_USAGE_MEDIA)] = STREAM_RING;
-    streamMap[make_pair(CONTENT_TYPE_RINGTONE, STREAM_USAGE_NOTIFICATION_RINGTONE)] = STREAM_RING;
-
-    AudioSystemManager::CreateStreamMap(streamMap);
-    return streamMap;
-}
-
-void AudioSystemManager::CreateStreamMap(map<pair<ContentType, StreamUsage>, AudioStreamType> &streamMap)
-{
-    // Only use stream usage to choose stream type
-    streamMap[make_pair(CONTENT_TYPE_UNKNOWN, STREAM_USAGE_MEDIA)] = STREAM_MUSIC;
-    streamMap[make_pair(CONTENT_TYPE_UNKNOWN, STREAM_USAGE_MUSIC)] = STREAM_MUSIC;
-    streamMap[make_pair(CONTENT_TYPE_UNKNOWN, STREAM_USAGE_VOICE_COMMUNICATION)] = STREAM_VOICE_COMMUNICATION;
-    streamMap[make_pair(CONTENT_TYPE_UNKNOWN, STREAM_USAGE_VIDEO_COMMUNICATION)] = STREAM_VOICE_COMMUNICATION;
-    streamMap[make_pair(CONTENT_TYPE_UNKNOWN, STREAM_USAGE_VOICE_MODEM_COMMUNICATION)] = STREAM_VOICE_CALL;
-    streamMap[make_pair(CONTENT_TYPE_UNKNOWN, STREAM_USAGE_VOICE_CALL_ASSISTANT)] = STREAM_VOICE_CALL_ASSISTANT;
-    streamMap[make_pair(CONTENT_TYPE_UNKNOWN, STREAM_USAGE_VOICE_ASSISTANT)] = STREAM_VOICE_ASSISTANT;
-    streamMap[make_pair(CONTENT_TYPE_UNKNOWN, STREAM_USAGE_ALARM)] = STREAM_ALARM;
-    streamMap[make_pair(CONTENT_TYPE_UNKNOWN, STREAM_USAGE_VOICE_MESSAGE)] = STREAM_VOICE_MESSAGE;
-    streamMap[make_pair(CONTENT_TYPE_UNKNOWN, STREAM_USAGE_NOTIFICATION_RINGTONE)] = STREAM_RING;
-    streamMap[make_pair(CONTENT_TYPE_UNKNOWN, STREAM_USAGE_RINGTONE)] = STREAM_RING;
-    streamMap[make_pair(CONTENT_TYPE_UNKNOWN, STREAM_USAGE_NOTIFICATION)] = STREAM_NOTIFICATION;
-    streamMap[make_pair(CONTENT_TYPE_UNKNOWN, STREAM_USAGE_ACCESSIBILITY)] = STREAM_ACCESSIBILITY;
-    streamMap[make_pair(CONTENT_TYPE_UNKNOWN, STREAM_USAGE_SYSTEM)] = STREAM_SYSTEM;
-    streamMap[make_pair(CONTENT_TYPE_UNKNOWN, STREAM_USAGE_MOVIE)] = STREAM_MOVIE;
-    streamMap[make_pair(CONTENT_TYPE_UNKNOWN, STREAM_USAGE_GAME)] = STREAM_GAME;
-    streamMap[make_pair(CONTENT_TYPE_UNKNOWN, STREAM_USAGE_AUDIOBOOK)] = STREAM_SPEECH;
-    streamMap[make_pair(CONTENT_TYPE_UNKNOWN, STREAM_USAGE_NAVIGATION)] = STREAM_NAVIGATION;
-    streamMap[make_pair(CONTENT_TYPE_UNKNOWN, STREAM_USAGE_DTMF)] = STREAM_DTMF;
-    streamMap[make_pair(CONTENT_TYPE_UNKNOWN, STREAM_USAGE_ENFORCED_TONE)] = STREAM_SYSTEM_ENFORCED;
-    streamMap[make_pair(CONTENT_TYPE_UNKNOWN, STREAM_USAGE_ULTRASONIC)] = STREAM_ULTRASONIC;
-    streamMap[make_pair(CONTENT_TYPE_UNKNOWN, STREAM_USAGE_VOICE_RINGTONE)] = STREAM_VOICE_RING;
-    streamMap[make_pair(CONTENT_TYPE_UNKNOWN, STREAM_USAGE_ANNOUNCEMENT)] = STREAM_ANNOUNCEMENT;
-    streamMap[make_pair(CONTENT_TYPE_UNKNOWN, STREAM_USAGE_EMERGENCY)] = STREAM_EMERGENCY;
-}
-
 AudioStreamType AudioSystemManager::GetStreamType(ContentType contentType, StreamUsage streamUsage)
 {
-    AudioStreamType streamType = AudioStreamType::STREAM_MUSIC;
-    auto pos = streamTypeMap_.find(make_pair(contentType, streamUsage));
-    if (pos != streamTypeMap_.end()) {
-        streamType = pos->second;
-    } else {
-        AUDIO_ERR_LOG("The pair of contentType and streamUsage is not in design. Use the default stream type");
-    }
-
-    if (streamType == AudioStreamType::STREAM_MEDIA) {
-        streamType = AudioStreamType::STREAM_MUSIC;
-    }
-
-    return streamType;
+    return AudioTypeConvert::GetStreamType(contentType, streamUsage);
 }
+
 int32_t AudioSystemManager::RegisterRendererDataTransferCallback(const DataTransferMonitorParam &param,
     const std::shared_ptr<AudioRendererDataTransferStateChangeCallback> &callback)
 {
@@ -164,25 +80,7 @@ int32_t AudioSystemManager::SetRingerMode(AudioRingerMode ringMode)
 
 std::string AudioSystemManager::GetSelfBundleName(int32_t uid)
 {
-    AudioXCollie audioXCollie("AudioSystemManager::GetSelfBundleName_FromUid", GET_BUNDLE_INFO_TIME_OUT_SECONDS,
-         nullptr, nullptr, AUDIO_XCOLLIE_FLAG_LOG);
-    std::string bundleName = "";
-
-    WatchTimeout guard("SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager():GetSelfBundleName");
-    sptr<ISystemAbilityManager> systemAbilityManager =
-        SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
-    guard.CheckCurrTimeout();
-    sptr<OHOS::IRemoteObject> remoteObject =
-        systemAbilityManager->CheckSystemAbility(BUNDLE_MGR_SERVICE_SYS_ABILITY_ID);
-    CHECK_AND_RETURN_RET_LOG(remoteObject != nullptr, bundleName, "remoteObject is null");
-
-    sptr<AppExecFwk::IBundleMgr> iBundleMgr = iface_cast<AppExecFwk::IBundleMgr>(remoteObject);
-    CHECK_AND_RETURN_RET_LOG(iBundleMgr != nullptr, bundleName, "bundlemgr interface is null");
-
-    WatchTimeout reguard("bundleMgrProxy->GetBundleNameForUid:GetSelfBundleName");
-    iBundleMgr->GetBundleNameForUid(uid, bundleName);
-    reguard.CheckCurrTimeout();
-    return bundleName;
+    return AppBundleManager::GetSelfBundleName(uid);
 }
 
 AudioRingerMode AudioSystemManager::GetRingerMode()
@@ -210,11 +108,6 @@ bool AudioSystemManager::IsDeviceActive(DeviceType deviceType) const
     return AudioDevicesClientManager::GetInstance().IsDeviceActive(deviceType);
 }
 
-inline const sptr<IStandardAudioService> GetAudioSystemManagerProxy()
-{
-    return AudioServiceProxy::GetAudioSystemManagerProxy();
-}
-
 DeviceType AudioSystemManager::GetActiveOutputDevice()
 {
     return AudioDevicesClientManager::GetInstance().GetActiveOutputDevice();
@@ -232,70 +125,42 @@ bool AudioSystemManager::IsStreamActive(AudioVolumeType volumeType) const
 
 int32_t AudioSystemManager::SetAsrAecMode(const AsrAecMode asrAecMode)
 {
-    const sptr<IStandardAudioService> gasp = GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, 0, "Audio service unavailable.");
-    return gasp->SetAsrAecMode(static_cast<int32_t>(asrAecMode));
+    return AudioAsrClientManager::GetInstance().SetAsrAecMode(asrAecMode);
 }
 
 int32_t AudioSystemManager::GetAsrAecMode(AsrAecMode &asrAecMode)
 {
-    const sptr<IStandardAudioService> gasp = GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, 0, "Audio service unavailable.");
-    int32_t mode = 0;
-    int32_t ret = gasp->GetAsrAecMode(mode);
-    CHECK_AND_RETURN_RET_LOG(ret == 0, AUDIO_ERR, "Get AsrAec Mode audio parameters failed");
-    asrAecMode = static_cast<AsrAecMode>(mode);
-    return 0;
+    return AudioAsrClientManager::GetInstance().GetAsrAecMode(asrAecMode);
 }
 
 int32_t AudioSystemManager::SetAsrNoiseSuppressionMode(const AsrNoiseSuppressionMode asrNoiseSuppressionMode)
 {
-    const sptr<IStandardAudioService> gasp = GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, 0, "Audio service unavailable.");
-    return gasp->SetAsrNoiseSuppressionMode(static_cast<int32_t>(asrNoiseSuppressionMode));
+    return AudioAsrClientManager::GetInstance().SetAsrNoiseSuppressionMode(asrNoiseSuppressionMode);
 }
 
 int32_t AudioSystemManager::GetAsrNoiseSuppressionMode(AsrNoiseSuppressionMode &asrNoiseSuppressionMode)
 {
-    const sptr<IStandardAudioService> gasp = GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, 0, "Audio service unavailable.");
-    int32_t mode = 0;
-    int32_t ret = gasp->GetAsrNoiseSuppressionMode(mode);
-    CHECK_AND_RETURN_RET_LOG(ret == 0, AUDIO_ERR, "Get AsrAec Mode audio parameters failed");
-    asrNoiseSuppressionMode = static_cast<AsrNoiseSuppressionMode>(mode);
-    return 0;
+    return AudioAsrClientManager::GetInstance().GetAsrNoiseSuppressionMode(asrNoiseSuppressionMode);
 }
 
 int32_t AudioSystemManager::SetAsrWhisperDetectionMode(const AsrWhisperDetectionMode asrWhisperDetectionMode)
 {
-    const sptr<IStandardAudioService> gasp = GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, 0, "Audio service unavailable.");
-    return gasp->SetAsrWhisperDetectionMode(static_cast<int32_t>(asrWhisperDetectionMode));
+    return AudioAsrClientManager::GetInstance().SetAsrWhisperDetectionMode(asrWhisperDetectionMode);
 }
 
 int32_t AudioSystemManager::GetAsrWhisperDetectionMode(AsrWhisperDetectionMode &asrWhisperDetectionMode)
 {
-    const sptr<IStandardAudioService> gasp = GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, 0, "Audio service unavailable.");
-    int32_t mode = 0;
-    int32_t ret = gasp->GetAsrWhisperDetectionMode(mode);
-    CHECK_AND_RETURN_RET_LOG(ret == 0, AUDIO_ERR, "Get AsrWhisperDetection Mode audio parameters failed");
-    asrWhisperDetectionMode = static_cast<AsrWhisperDetectionMode>(mode);
-    return 0;
+    return AudioAsrClientManager::GetInstance().GetAsrWhisperDetectionMode(asrWhisperDetectionMode);
 }
 
 int32_t AudioSystemManager::SetAsrVoiceControlMode(const AsrVoiceControlMode asrVoiceControlMode, bool on)
 {
-    const sptr<IStandardAudioService> gasp = GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, 0, "Audio service unavailable.");
-    return gasp->SetAsrVoiceControlMode(static_cast<int32_t>(asrVoiceControlMode), on);
+    return AudioAsrClientManager::GetInstance().SetAsrVoiceControlMode(asrVoiceControlMode, on);
 }
 
 int32_t AudioSystemManager::SetAsrVoiceMuteMode(const AsrVoiceMuteMode asrVoiceMuteMode, bool on)
 {
-    const sptr<IStandardAudioService> gasp = GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, 0, "Audio service unavailable.");
-    return gasp->SetAsrVoiceMuteMode(static_cast<int32_t>(asrVoiceMuteMode), on);
+    return AudioAsrClientManager::GetInstance().SetAsrVoiceMuteMode(asrVoiceMuteMode, on);
 }
 
 int32_t AudioSystemManager::IsWhispering()
@@ -578,32 +443,8 @@ int32_t AudioSystemManager::SelectOutputDevice(sptr<AudioRendererFilter> audioRe
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptors,
     const int32_t audioDeviceSelectMode) const
 {
-    // basic check
-    CHECK_AND_RETURN_RET_LOG(audioRendererFilter != nullptr && audioDeviceDescriptors.size() != 0,
-        ERR_INVALID_PARAM, "invalid parameter");
-
-    size_t validDeviceSize = 1;
-    CHECK_AND_RETURN_RET_LOG(audioDeviceDescriptors.size() <= validDeviceSize &&
-        audioDeviceDescriptors[0] != nullptr, ERR_INVALID_OPERATION, "device error");
-    audioRendererFilter->streamType = AudioSystemManager::GetStreamType(audioRendererFilter->rendererInfo.contentType,
-        audioRendererFilter->rendererInfo.streamUsage);
-    // operation check
-    CHECK_AND_RETURN_RET_LOG(audioDeviceDescriptors[0]->deviceRole_ == DeviceRole::OUTPUT_DEVICE,
-        ERR_INVALID_OPERATION, "not an output device.");
-
-    CHECK_AND_RETURN_RET_LOG(audioRendererFilter->uid >= 0 || (audioRendererFilter->uid == -1),
-        ERR_INVALID_PARAM, "invalid uid.");
-
-    CHECK_AND_RETURN_RET_LOG(audioDeviceSelectMode == 0 || audioDeviceSelectMode == 1,
-        ERR_INVALID_PARAM, "invalid audioDeviceSelectMode.");
-
-    AUDIO_DEBUG_LOG("[%{public}d] SelectOutputDevice: uid<%{public}d> streamType<%{public}d> device<name:%{public}s> " \
-        " audioDeviceSelectMode<%{public}d>", getpid(), audioRendererFilter->uid,
-        static_cast<int32_t>(audioRendererFilter->streamType), (audioDeviceDescriptors[0]->networkId_.c_str()),
-        audioDeviceSelectMode);
-
-    return AudioPolicyManager::GetInstance().SelectOutputDevice(audioRendererFilter, audioDeviceDescriptors,
-        audioDeviceSelectMode);
+    return AudioDevicesClientManager::GetInstance().SelectOutputDevice(audioRendererFilter,
+        audioDeviceDescriptors, audioDeviceSelectMode);
 }
 
 int32_t AudioSystemManager::SelectInputDevice(sptr<AudioCapturerFilter> audioCapturerFilter,
@@ -871,47 +712,6 @@ std::shared_ptr<AudioGroupManager> AudioSystemManager::GetGroupManager(int32_t g
     return AudioVolumeClientManager::GetInstance().GetGroupManager(groupId);
 }
 
-AudioManagerInterruptCallbackImpl::AudioManagerInterruptCallbackImpl()
-{
-    AUDIO_INFO_LOG("AudioManagerInterruptCallbackImpl constructor");
-}
-
-AudioManagerInterruptCallbackImpl::~AudioManagerInterruptCallbackImpl()
-{
-    AUDIO_DEBUG_LOG("AudioManagerInterruptCallbackImpl: instance destroy");
-}
-
-void AudioManagerInterruptCallbackImpl::SaveCallback(const std::weak_ptr<AudioManagerCallback> &callback)
-{
-    auto wp = callback.lock();
-    if (wp != nullptr) {
-        callback_ = callback;
-    } else {
-        AUDIO_ERR_LOG("callback is nullptr");
-    }
-}
-
-void AudioManagerInterruptCallbackImpl::OnInterrupt(const InterruptEventInternal &interruptEvent)
-{
-    cb_ = callback_.lock();
-    if (cb_ != nullptr) {
-        cb_->cbMutex_.lock();
-        InterruptAction interruptAction = {};
-        interruptAction.actionType = (interruptEvent.eventType == INTERRUPT_TYPE_BEGIN)
-            ? TYPE_INTERRUPT : TYPE_ACTIVATED;
-        interruptAction.interruptType = interruptEvent.eventType;
-        interruptAction.interruptHint = interruptEvent.hintType;
-        interruptAction.activated = (interruptEvent.eventType == INTERRUPT_TYPE_BEGIN) ? false : true;
-        cb_->OnInterrupt(interruptAction);
-        AUDIO_DEBUG_LOG("Notify event to app complete");
-        cb_->cbMutex_.unlock();
-    } else {
-        AUDIO_ERR_LOG("callback is null");
-    }
-
-    return;
-}
-
 bool AudioSystemManager::RequestIndependentInterrupt(FocusType focusType)
 {
     return AudioInterruptClientManager::GetInstance().RequestIndependentInterrupt(focusType);
@@ -931,31 +731,7 @@ int32_t AudioSystemManager::UpdateStreamState(const int32_t clientUid,
 
 std::string AudioSystemManager::GetSelfBundleName()
 {
-    AudioXCollie audioXCollie("AudioSystemManager::GetSelfBundleName", GET_BUNDLE_INFO_TIME_OUT_SECONDS,
-         nullptr, nullptr, AUDIO_XCOLLIE_FLAG_LOG);
-
-    std::string bundleName = "";
-
-    WatchTimeout guard("SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();GetSelfBundleName");
-    sptr<ISystemAbilityManager> systemAbilityManager =
-        SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
-    guard.CheckCurrTimeout();
-    sptr<OHOS::IRemoteObject> remoteObject =
-        systemAbilityManager->CheckSystemAbility(BUNDLE_MGR_SERVICE_SYS_ABILITY_ID);
-    CHECK_AND_RETURN_RET_LOG(remoteObject != nullptr, bundleName, "remoteObject is null");
-
-    sptr<AppExecFwk::IBundleMgr> iBundleMgr = iface_cast<AppExecFwk::IBundleMgr>(remoteObject);
-    CHECK_AND_RETURN_RET_LOG(iBundleMgr != nullptr, bundleName, "bundlemgr interface is null");
-
-    AppExecFwk::BundleInfo bundleInfo;
-    WatchTimeout reguard("iBundleMgr->GetBundleInfoForSelf:GetSelfBundleName");
-    if (iBundleMgr->GetBundleInfoForSelf(0, bundleInfo) == ERR_OK) {
-        bundleName = bundleInfo.name;
-    } else {
-        AUDIO_DEBUG_LOG("Get bundle info failed");
-    }
-    reguard.CheckCurrTimeout();
-    return bundleName;
+    return AppBundleManager::GetSelfBundleName();
 }
 
 int32_t AudioSystemManager::SetDeviceAbsVolumeSupported(const std::string &macAddress, const bool support,
@@ -989,145 +765,12 @@ int32_t AudioSystemManager::SetSleVoiceStatusFlag(bool isSleVoiceStatus)
 
 AudioPin AudioSystemManager::GetPinValueFromType(DeviceType deviceType, DeviceRole deviceRole) const
 {
-    AudioPin pin = AUDIO_PIN_NONE;
-    uint16_t dmDeviceType = 0;
-    switch (deviceType) {
-        case OHOS::AudioStandard::DEVICE_TYPE_NONE:
-        case OHOS::AudioStandard::DEVICE_TYPE_INVALID:
-            pin = AUDIO_PIN_NONE;
-            break;
-        case OHOS::AudioStandard::DEVICE_TYPE_DEFAULT:
-            if (deviceRole == DeviceRole::INPUT_DEVICE) {
-                pin = AUDIO_PIN_IN_DAUDIO_DEFAULT;
-            } else {
-                pin = AUDIO_PIN_OUT_DAUDIO_DEFAULT;
-            }
-            break;
-        case OHOS::AudioStandard::DEVICE_TYPE_SPEAKER:
-            pin = AUDIO_PIN_OUT_SPEAKER;
-            break;
-        case OHOS::AudioStandard::DEVICE_TYPE_MIC:
-        case OHOS::AudioStandard::DEVICE_TYPE_WAKEUP:
-            pin = AUDIO_PIN_IN_MIC;
-            break;
-        case OHOS::AudioStandard::DEVICE_TYPE_WIRED_HEADSET:
-        case OHOS::AudioStandard::DEVICE_TYPE_WIRED_HEADPHONES:
-        case OHOS::AudioStandard::DEVICE_TYPE_DP:
-        case OHOS::AudioStandard::DEVICE_TYPE_USB_HEADSET:
-        case OHOS::AudioStandard::DEVICE_TYPE_HDMI:
-        case OHOS::AudioStandard::DEVICE_TYPE_ACCESSORY:
-            pin = GetPinValueForPeripherals(deviceType, deviceRole, dmDeviceType);
-            break;
-        default:
-            OtherDeviceTypeCases(deviceType);
-            break;
-    }
-    return pin;
-}
-
-void AudioSystemManager::OtherDeviceTypeCases(DeviceType deviceType) const
-{
-    switch (deviceType) {
-        case OHOS::AudioStandard::DEVICE_TYPE_FILE_SINK:
-        case OHOS::AudioStandard::DEVICE_TYPE_FILE_SOURCE:
-        case OHOS::AudioStandard::DEVICE_TYPE_BLUETOOTH_SCO:
-        case OHOS::AudioStandard::DEVICE_TYPE_BLUETOOTH_A2DP:
-        case OHOS::AudioStandard::DEVICE_TYPE_MAX:
-            AUDIO_INFO_LOG("don't supported the device type");
-            break;
-        default:
-            AUDIO_INFO_LOG("invalid input parameter");
-            break;
-    }
-}
-
-AudioPin AudioSystemManager::GetPinValueForPeripherals(DeviceType deviceType, DeviceRole deviceRole,
-    uint16_t dmDeviceType) const
-{
-    AudioPin pin = AUDIO_PIN_NONE;
-    switch (deviceType) {
-        case OHOS::AudioStandard::DEVICE_TYPE_WIRED_HEADSET:
-            if (deviceRole == DeviceRole::INPUT_DEVICE) {
-                pin = AUDIO_PIN_IN_HS_MIC;
-            } else {
-                pin = AUDIO_PIN_OUT_HEADSET;
-            }
-            break;
-        case OHOS::AudioStandard::DEVICE_TYPE_WIRED_HEADPHONES:
-            pin = AUDIO_PIN_OUT_HEADPHONE;
-            break;
-        case OHOS::AudioStandard::DEVICE_TYPE_DP:
-            pin = AUDIO_PIN_OUT_DP;
-            break;
-        case OHOS::AudioStandard::DEVICE_TYPE_USB_HEADSET:
-            if (deviceRole == DeviceRole::INPUT_DEVICE) {
-                pin = AUDIO_PIN_IN_USB_HEADSET;
-            } else {
-                pin = AUDIO_PIN_OUT_USB_HEADSET;
-            }
-            break;
-        case OHOS::AudioStandard::DEVICE_TYPE_HDMI:
-            pin = AUDIO_PIN_OUT_HDMI;
-            break;
-        case OHOS::AudioStandard::DEVICE_TYPE_ACCESSORY:
-            dmDeviceType = GetDmDeviceType();
-            if (dmDeviceType == DM_DEVICE_TYPE_PENCIL) {
-                pin = AUDIO_PIN_IN_PENCIL;
-            } else if (dmDeviceType == DM_DEVICE_TYPE_UWB) {
-                pin = AUDIO_PIN_IN_UWB;
-            }
-            break;
-        default:
-            AUDIO_INFO_LOG("other case");
-    }
-    return pin;
+    return AudioTypeConvert::GetPinValueFromType(deviceType, deviceRole);
 }
 
 DeviceType AudioSystemManager::GetTypeValueFromPin(AudioPin pin) const
 {
-    DeviceType type = DEVICE_TYPE_NONE;
-    switch (pin) {
-        case OHOS::AudioStandard::AUDIO_PIN_NONE:
-            type = DEVICE_TYPE_NONE;
-            break;
-        case OHOS::AudioStandard::AUDIO_PIN_OUT_SPEAKER:
-            type = DEVICE_TYPE_SPEAKER;
-            break;
-        case OHOS::AudioStandard::AUDIO_PIN_OUT_HEADSET:
-            break;
-        case OHOS::AudioStandard::AUDIO_PIN_OUT_LINEOUT:
-            break;
-        case OHOS::AudioStandard::AUDIO_PIN_OUT_HDMI:
-            break;
-        case OHOS::AudioStandard::AUDIO_PIN_OUT_USB:
-            break;
-        case OHOS::AudioStandard::AUDIO_PIN_OUT_USB_EXT:
-            break;
-        case OHOS::AudioStandard::AUDIO_PIN_OUT_DAUDIO_DEFAULT:
-            type = DEVICE_TYPE_DEFAULT;
-            break;
-        case OHOS::AudioStandard::AUDIO_PIN_IN_MIC:
-            type = DEVICE_TYPE_MIC;
-            break;
-        case OHOS::AudioStandard::AUDIO_PIN_IN_HS_MIC:
-            type = DEVICE_TYPE_WIRED_HEADSET;
-            break;
-        case OHOS::AudioStandard::AUDIO_PIN_IN_LINEIN:
-            break;
-        case OHOS::AudioStandard::AUDIO_PIN_IN_USB_EXT:
-            break;
-        case OHOS::AudioStandard::AUDIO_PIN_IN_DAUDIO_DEFAULT:
-            type = DEVICE_TYPE_DEFAULT;
-            break;
-        case OHOS::AudioStandard::AUDIO_PIN_IN_PENCIL:
-        case OHOS::AudioStandard::AUDIO_PIN_IN_UWB:
-            type = DEVICE_TYPE_ACCESSORY;
-            break;
-        default:
-            AUDIO_INFO_LOG("invalid input parameter");
-            break;
-    }
-    return type;
+    return AudioTypeConvert::GetTypeValueFromPin(pin);
 }
 
 int32_t AudioSystemManager::SetAudioCapturerSourceCallback(
@@ -1172,62 +815,6 @@ int32_t AudioSystemManager::UnsetDistributedRoutingRoleCallback(
     const std::shared_ptr<AudioDistributedRoutingRoleCallback> &callback)
 {
     return AudioSystemClientPolicyManager::GetInstance().UnsetDistributedRoutingRoleCallback(callback);
-}
-
-void AudioDistributedRoutingRoleCallbackImpl::SaveCallback(
-    const std::shared_ptr<AudioDistributedRoutingRoleCallback> &callback)
-{
-    bool hasCallback = false;
-    std::lock_guard<std::mutex> cbListLock(cbListMutex_);
-    for (auto it = callbackList_.begin(); it != callbackList_.end(); ++it) {
-        if ((*it) == callback) {
-            hasCallback = true;
-        }
-    }
-    if (!hasCallback) {
-        callbackList_.push_back(callback);
-    }
-}
-
-void AudioDistributedRoutingRoleCallbackImpl::RemoveCallback(
-    const std::shared_ptr<AudioDistributedRoutingRoleCallback> &callback)
-{
-    AUDIO_INFO_LOG("Entered %{public}s", __func__);
-    std::lock_guard<std::mutex> cbListLock(cbListMutex_);
-    callbackList_.remove_if([&callback](std::shared_ptr<AudioDistributedRoutingRoleCallback> &callback_) {
-        return callback_ == callback;
-    });
-}
-
-void AudioDistributedRoutingRoleCallbackImpl::OnDistributedRoutingRoleChange(
-    std::shared_ptr<AudioDeviceDescriptor>descriptor, const CastType type)
-{
-    std::vector<std::shared_ptr<AudioDistributedRoutingRoleCallback>> temp_;
-    std::unique_lock<mutex> cbListLock(cbListMutex_);
-    for (auto callback = callbackList_.begin(); callback != callbackList_.end(); ++callback) {
-        cb_ = (*callback);
-        if (cb_ != nullptr) {
-            AUDIO_DEBUG_LOG("OnDistributedRoutingRoleChange : Notify event to app complete");
-            temp_.push_back(cb_);
-        } else {
-            AUDIO_ERR_LOG("OnDistributedRoutingRoleChange: callback is null");
-        }
-    }
-    cbListLock.unlock();
-    for (uint32_t i = 0; i < temp_.size(); i++) {
-        temp_[i]->OnDistributedRoutingRoleChange(descriptor, type);
-    }
-    return;
-}
-
-AudioDistributedRoutingRoleCallbackImpl::AudioDistributedRoutingRoleCallbackImpl()
-{
-    AUDIO_INFO_LOG("AudioDistributedRoutingRoleCallbackImpl constructor");
-}
-
-AudioDistributedRoutingRoleCallbackImpl::~AudioDistributedRoutingRoleCallbackImpl()
-{
-    AUDIO_INFO_LOG("AudioDistributedRoutingRoleCallbackImpl destroy");
 }
 
 int32_t AudioSystemManager::SetCallDeviceActive(DeviceType deviceType, bool flag, std::string address,
@@ -1288,11 +875,6 @@ int32_t AudioSystemManager::OnVoiceWakeupState(bool state)
 {
     AUDIO_INFO_LOG("%{public}d", state);
     return SUCCESS;
-}
-
-uint16_t AudioSystemManager::GetDmDeviceType() const
-{
-    return AudioPolicyManager::GetInstance().GetDmDeviceType();
 }
 
 int32_t AudioSystemManager::NotifySessionStateChange(const int32_t uid, const int32_t pid, const bool hasSession)
