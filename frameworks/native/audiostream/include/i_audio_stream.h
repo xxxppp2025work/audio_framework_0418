@@ -231,6 +231,10 @@ public:
     virtual bool StartAudioStream(StateChangeCmdType cmdType = CMD_FROM_CLIENT,
         AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReasonExt::ExtEnum::UNKNOWN) = 0;
     virtual bool PauseAudioStream(StateChangeCmdType cmdType = CMD_FROM_CLIENT) = 0;
+    virtual bool PauseAudioStreamWithoutCheckState(StateChangeCmdType cmdType = CMD_FROM_CLIENT)
+    {
+        return PauseAudioStream(cmdType);
+    }
     virtual bool StopAudioStream() = 0;
     virtual bool ReleaseAudioStream(bool releaseRunner = true, bool destroyAtOnce = false) = 0;
     virtual bool FlushAudioStream() = 0;
