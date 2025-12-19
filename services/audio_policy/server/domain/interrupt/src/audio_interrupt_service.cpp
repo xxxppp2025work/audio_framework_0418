@@ -368,6 +368,7 @@ int32_t AudioInterruptService::DeactivateAudioSession(const int32_t zoneId, cons
 
     // audio session v2
     if (HasAudioSessionFakeInterrupt(zoneId, callerPid)) {
+        RemovePidRecord(callerPid);
         std::vector<AudioInterrupt> streamsInSession = sessionService_.GetStreams(callerPid);
         if (streamsInSession.size() > 0) {
             // Wait for the streams managed by session to stop
@@ -1092,6 +1093,7 @@ int32_t AudioInterruptService::DeactivateAudioInterrupt(const int32_t zoneId, co
         incomingStreamId, currAudioInterrupt.pid, (currAudioInterrupt.audioFocusType).streamType,
         currAudioInterrupt.streamUsage, incomingSourceType);
 
+    RemoveStreamIdRecord(currAudioInterrupt.sessionId);
     DeactivateAudioInterruptInternal(zoneId, currAudioInterrupt);
 
     if (HasAudioSessionFakeInterrupt(zoneId, currAudioInterrupt.pid)) {
@@ -1683,6 +1685,21 @@ void AudioInterruptService::ProcessRemoteInterrupt(std::set<int32_t> streamIds, 
     targetZoneIt->second->audioFocusInfoList = tmpFocusInfoList;
 }
 
+bool AudioInterruptService::ActiveInterruptContinue(const AudioFocusEntry &focusEntry,
+    const AudioInterrupt &incomingInterrupt, const std::pair<AudioInterrupt, AudioFocuState> &activeInterrupt)
+{
+    if (focusEntry.actionOn != CURRENT || IsSameAppInShareMode(incomingInterrupt, activeInterrupt.first) ||
+        activeInterrupt.second == PLACEHOLDER) {
+        return true;
+    }
+    bool ret = CanMixForSession(incomingInterrupt, activeInterrupt.first, focusEntry);
+    if (ret) {
+        SuggestionProcessWhenMixWithOthers(focusEntry, activeInterrupt.first, incomingInterrupt);
+    }
+    // incomming peeling should not stop/pause/duck other playing instances
+    return ret || (IsLowestPriorityRecording(incomingInterrupt) && !IsRecordingInterruption(activeInterrupt.first));
+}
+
 void AudioInterruptService::ProcessActiveInterrupt(const int32_t zoneId, const AudioInterrupt &incomingInterrupt)
 {
     // Use local variable to record target focus info list, can be optimized
@@ -1701,10 +1718,7 @@ void AudioInterruptService::ProcessActiveInterrupt(const int32_t zoneId, const A
         AudioFocusEntry focusEntry =
             focusCfgMap_[std::make_pair((iterActive->first).audioFocusType, incomingInterrupt.audioFocusType)];
         UpdateAudioFocusStrategy(iterActive->first, incomingInterrupt, focusEntry);
-        if (focusEntry.actionOn != CURRENT || IsSameAppInShareMode(incomingInterrupt, iterActive->first) ||
-            iterActive->second == PLACEHOLDER || CanMixForSession(incomingInterrupt, iterActive->first, focusEntry) ||
-            // incomming peeling should not stop/pause/duck other playing instances
-            (IsLowestPriorityRecording(incomingInterrupt) && !IsRecordingInterruption(iterActive->first))) {
+        if (ActiveInterruptContinue(focusEntry, incomingInterrupt, *iterActive)) {
             ++iterActive;
             continue;
         }

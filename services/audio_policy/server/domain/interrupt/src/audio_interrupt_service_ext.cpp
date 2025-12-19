@@ -316,5 +316,130 @@ int32_t AudioInterruptService::ClearAudioFocusBySessionID(const int32_t &session
 
     return SUCCESS;
 }
+
+void AudioInterruptService::RemoveStreamIdRecord(int32_t streamId)
+{
+    bool hasRecord = false;
+    for (auto it = suggestionStreamIdRecords_.begin(); it != suggestionStreamIdRecords_.end(); ++it) {
+        if (it->second.count(streamId) > 0) {
+            it->second.erase(streamId);
+            hasRecord = true;
+            AUDIO_INFO_LOG("remove mute stream record %{public}d for streamId %{public}d", streamId, it->first);
+        }
+    }
+    if (hasRecord) {
+        RemoveMuteSuggestionRecord();
+    }
+}
+ 
+void AudioInterruptService::RemovePidRecord(int32_t pid)
+{
+    bool hasRecord = false;
+    for (auto it = suggestionPidRecords_.begin(); it != suggestionPidRecords_.end(); ++it) {
+        it->second.erase(pid);
+        if (it->second.count(pid) > 0) {
+            it->second.erase(pid);
+            hasRecord = true;
+            AUDIO_INFO_LOG("remove mute session record %{public}d for streamId %{public}d", pid, it->first);
+        }
+    }
+    if (hasRecord) {
+        RemoveMuteSuggestionRecord();
+    }
+}
+ 
+bool AudioInterruptService::hasMuteSuggestionRecord(uint32_t streamId)
+{
+    auto pidRecord = suggestionPidRecords_.find(streamId);
+    if (pidRecord != suggestionPidRecords_.end() && pidRecord->second.size() > 0) {
+        return true;
+    }
+    auto streamIdRecord = suggestionStreamIdRecords_.find(streamId);
+    if (streamIdRecord != suggestionStreamIdRecords_.end() && streamIdRecord->second.size() > 0) {
+        return true;
+    }
+    return false;
+}
+ 
+void AudioInterruptService::SendUnMuteSuggestionInterruptEvent(uint32_t streamId)
+{
+    if (!hasMuteSuggestionRecord(streamId)) {
+        auto it = suggestionInterrupts_.find(streamId);
+        if (it == suggestionInterrupts_.end()) {
+            return;
+        }
+        auto currentInterrupt = it->second;
+        AUDIO_INFO_LOG("Send unmute suggestion for streamId %{public}d", streamId);
+        InterruptEventInternal interruptEvent = {INTERRUPT_TYPE_BEGIN, INTERRUPT_FORCE, INTERRUPT_HINT_UNMUTE_SUGGESTION, 1.0f};
+        SendInterruptEventCallback(interruptEvent, currentInterrupt->sessionId, *currentInterrupt);
+        suggestionInterrupts_.erase(streamId);
+        suggestionStreamIdRecords_.erase(streamId);
+        suggestionPidRecords_.erase(streamId);
+    }
+}
+ 
+void AudioInterruptService::DelayRemoveMuteSuggestionRecord(uint32_t streamId)
+{
+    auto audioInterruptService = shared_from_this();
+    auto removeTask = [audioInterruptService, streamId] {
+        if (audioInterruptService == nullptr) {
+            return;
+        }
+        std::this_thread::sleep_for(std::chrono::seconds(1));
+        audioInterruptService->SendUnMuteSuggestionInterruptEvent(streamId);
+    };
+ 
+    std::thread(removeTask).detach();
+    AUDIO_INFO_LOG("Started unmute suggestion for streamId %{public}d with 1s delay", streamId);
+}
+ 
+void AudioInterruptService::RemoveMuteSuggestionRecord()
+{
+    for (auto it = suggestionInterrupts_.begin(); it != suggestionInterrupts_.end(); ++it) {
+        auto streamId = it->first;
+        if (!hasMuteSuggestionRecord(streamId)) {
+            DelayRemoveMuteSuggestionRecord(streamId);
+        }
+    }
+}
+ 
+void AudioInterruptService::AddMuteSuggestionRecord(const AudioFocusEntry &focusEntry,
+    const AudioInterrupt &currentInterrupt, const AudioInterrupt &incomingInterrupt)
+{
+    auto currentSessionId = currentInterrupt.sessionId;
+    auto it = suggestionInterrupts_.find(currentSessionId);
+    if (it == suggestionInterrupts_.end()) {
+        std::shared_ptr<AudioInterrupt> sp = std::make_shared<AudioInterrupt>(currentInterrupt);
+        suggestionInterrupts_[currentSessionId] = sp;
+        AUDIO_INFO_LOG("Send mute suggestion for streamId %{public}d", currentInterrupt.sessionId);
+        InterruptEventInternal interruptEvent = {INTERRUPT_TYPE_BEGIN, focusEntry.forceType,
+            INTERRUPT_HINT_MUTE_SUGGESTION, 1.0f};
+        SendInterruptEventCallback(interruptEvent, currentInterrupt.sessionId, currentInterrupt);
+    }
+    if (sessionService_.IsAudioSessionFocusMode(incomingInterrupt.pid) &&
+        suggestionPidRecords_[currentSessionId].count(incomingInterrupt.pid) <= 0) {
+        suggestionPidRecords_[currentSessionId].insert(incomingInterrupt.pid);
+        AUDIO_INFO_LOG("add mute session record %{public}d for streamId %{public}d",
+            incomingInterrupt.pid, currentSessionId);
+    } else if (!sessionService_.IsAudioSessionFocusMode(incomingInterrupt.pid) &&
+        suggestionStreamIdRecords_[currentSessionId].count(incomingInterrupt.sessionId) <= 0) {
+        suggestionStreamIdRecords_[currentSessionId].insert(incomingInterrupt.sessionId);
+        AUDIO_INFO_LOG("add mute stream record %{public}d for streamId %{public}d",
+            incomingInterrupt.sessionId, currentSessionId);
+    }
+}
+ 
+void AudioInterruptService::SuggestionProcessWhenMixWithOthers(const AudioFocusEntry &focusEntry,
+    const AudioInterrupt &currentInterrupt, const AudioInterrupt &incomingInterrupt)
+{
+    if (focusEntry.hintType != INTERRUPT_HINT_PAUSE && focusEntry.hintType != INTERRUPT_HINT_STOP) {
+        return;
+    }
+    if (sessionService_.IsAudioSessionFocusMode(currentInterrupt.pid) &&
+        sessionService_.GetSessionStrategy(currentInterrupt.pid) == AudioConcurrencyMode::MIX_WITH_OTHERS &&
+        sessionService_.IsMuteSuggestionWhenMixEnabled(currentInterrupt.pid)) {
+        AddMuteSuggestionRecord(focusEntry, currentInterrupt, incomingInterrupt);
+    }
+}
 }
 } // namespace OHOS
