@@ -257,7 +257,7 @@ private:
     void SetReleaseFlagWithLock(bool releaseFlag);
     void SetReleaseFlagNoLock(bool releaseFlag);
     bool IsRestoreOrStopNeeded();
-    bool ValidateStartConditions(bool& silentControl);
+    bool ValidateStartConditions();
     void SetInSwitchingFlag(bool inSwitchingFlag);
     void UpdateAudioStreamParamsByStreamDescriptor(AudioStreamParams &audioStreamParams,
         const std::shared_ptr<AudioStreamDescriptor> &streamDesc);
