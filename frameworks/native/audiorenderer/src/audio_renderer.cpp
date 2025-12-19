@@ -1230,7 +1230,9 @@ bool AudioRendererPrivate::Start(StateChangeCmdType cmdType)
         return true;
     }
 
-    return GetStartStreamResult(cmdType);
+    bool result = GetStartStreamResult(cmdType);
+    setStartingState(false);
+    return result;
 }
 
 int32_t AudioRendererPrivate::Write(uint8_t *buffer, size_t bufferSize)
