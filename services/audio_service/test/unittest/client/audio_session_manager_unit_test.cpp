@@ -123,7 +123,7 @@ HWTEST(AudioSessionManagerUnitTest, AudioSessionRestoreParams_002, TestSize.Leve
     AudioSessionRestoreParams restoreParams;
     restoreParams.actions_.clear();
     restoreParams.RecordAudioSessionOpt(AudioSessionRestoreParams::OperationType::AUDIO_SESSION_SET_SCENE, 0);
-    restoreParams.MoveMuteAfterSceneIfBefore();
+    restoreParams.EnsureMuteAfterScene();
     bool ret = false;
     ret = restoreParams.actions_.size() > 0 && restoreParams.actions_[0] != nullptr &&
         restoreParams.actions_[0]->type == AudioSessionRestoreParams::OperationType::AUDIO_SESSION_SET_SCENE;
@@ -131,7 +131,7 @@ HWTEST(AudioSessionManagerUnitTest, AudioSessionRestoreParams_002, TestSize.Leve
 
     restoreParams.actions_.clear();
     restoreParams.RecordAudioSessionOpt(AudioSessionRestoreParams::OperationType::AUDIO_SESSION_MUTE_SUGGESTION, 0);
-    restoreParams.MoveMuteAfterSceneIfBefore();
+    restoreParams.EnsureMuteAfterScene();
     ret = restoreParams.actions_.size() > 0 && restoreParams.actions_[0] != nullptr &&
         restoreParams.actions_[0]->type == AudioSessionRestoreParams::OperationType::AUDIO_SESSION_MUTE_SUGGESTION;
     EXPECT_TRUE(ret);
@@ -139,7 +139,7 @@ HWTEST(AudioSessionManagerUnitTest, AudioSessionRestoreParams_002, TestSize.Leve
     restoreParams.actions_.clear();
     restoreParams.RecordAudioSessionOpt(AudioSessionRestoreParams::OperationType::AUDIO_SESSION_SET_SCENE, 0);
     restoreParams.RecordAudioSessionOpt(AudioSessionRestoreParams::OperationType::AUDIO_SESSION_MUTE_SUGGESTION, 0);
-    restoreParams.MoveMuteAfterSceneIfBefore();
+    restoreParams.EnsureMuteAfterScene();
     ret = restoreParams.actions_.size() > 0 && restoreParams.actions_[0] != nullptr &&
         restoreParams.actions_[0]->type == AudioSessionRestoreParams::OperationType::AUDIO_SESSION_SET_SCENE;
     EXPECT_TRUE(ret);
@@ -147,7 +147,7 @@ HWTEST(AudioSessionManagerUnitTest, AudioSessionRestoreParams_002, TestSize.Leve
     restoreParams.actions_.clear();
     restoreParams.RecordAudioSessionOpt(AudioSessionRestoreParams::OperationType::AUDIO_SESSION_MUTE_SUGGESTION, 0);
     restoreParams.RecordAudioSessionOpt(AudioSessionRestoreParams::OperationType::AUDIO_SESSION_SET_SCENE, 0);
-    restoreParams.MoveMuteAfterSceneIfBefore();
+    restoreParams.EnsureMuteAfterScene();
     ret = restoreParams.actions_.size() > 0 && restoreParams.actions_[0] != nullptr &&
         restoreParams.actions_[0]->type == AudioSessionRestoreParams::OperationType::AUDIO_SESSION_SET_SCENE;
     EXPECT_TRUE(ret);
