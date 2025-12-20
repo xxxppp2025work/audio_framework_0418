@@ -46,6 +46,8 @@ private:
     bool isGainChanged_ = false;
     bool needGainState_ = true;
     bool fadeInState_ = false;
+    uint32_t remainDurationMs_ = 0;
+    uint32_t durationMs_ = 0;
     FadeOutState fadeOutState_ = FadeOutState::NO_FADEOUT;
     IOperation operation_ = OPERATION_INVALID;
     void DoGain(HpaePcmBuffer *input, uint32_t frameLen, uint32_t channelCount);
