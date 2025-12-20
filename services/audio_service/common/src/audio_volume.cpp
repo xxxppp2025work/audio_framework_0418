@@ -96,6 +96,7 @@ float AudioVolume::GetVolume(uint32_t sessionId, int32_t streamType, const std::
         volumes->volumeStream = it->second.totalVolume_;
         volumes->volumeHistory = it->second.historyVolume_;
         volumes->volumeApp = it->second.appVolume_;
+        volumes->durationMs = it->second.durationMs_;
         appUid = it->second.GetAppUid();
         if (volumeType == STREAM_VOICE_ASSISTANT && !it->second.IsSystemApp()) {
             volumeType = STREAM_MUSIC;
@@ -216,13 +217,24 @@ float AudioVolume::GetHistoryVolume(uint32_t sessionId)
     return 0.0f;
 }
 
-void AudioVolume::SetHistoryVolume(uint32_t sessionId, float volume)
+uint32_t AudioVolume::GetDurationMs(uint32_t sessionId){
+    std::shared_lock<std::shared_mutex> lock(volumeMutex_);
+    auto it = streamVolume_.find(sessionId);
+    if (it != streamVolume_.end()) {
+        return it->second.durationMs_;
+    }
+    return 0;
+}
+
+void AudioVolume::SetHistoryVolume(uint32_t sessionId, float volume, uint32_t durationMs)
 {
     AUDIO_DEBUG_LOG("history volume, sessionId:%{public}u, volume:%{public}f", sessionId, volume);
     std::unique_lock<std::shared_mutex> lock(volumeMutex_);
     auto it = streamVolume_.find(sessionId);
     if (it != streamVolume_.end()) {
         it->second.historyVolume_ = volume;
+        it->second.durationMs_ = durationMs;
+
     }
 }
 
