@@ -3571,5 +3571,12 @@ void AudioAdapterManager::LoadCollaborationConfig()
     audioServiceAdapter_->LoadCollaborationConfig();
 }
 
+void AudioAdapterManager::SetDualStreamVolumeMute(int32_t sessionId, bool isDualMute) {
+    AudioVolume::GetInstance()->SetDualStreamVolumeMute(sessionId, isDualMute);
+    struct VolumeValues volumes = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+    float volumeDb = AudioVolume::GetInstance()->GetVolume(sessionId, STREAM_MUSIC, OFFLOAD_CLASS, &volumes);
+    SetOffloadVolume(STREAM_MUSIC, volumeDb, OFFLOAD_CLASS);
+}
+
 } // namespace AudioStandard
 } // namespace OHOS

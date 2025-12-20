@@ -57,6 +57,7 @@ public:
     void SetStreamVolumeDuckFactor(uint32_t sessionId, float duckFactor);
     void SetStreamVolumeLowPowerFactor(uint32_t sessionId, float lowPowerFactor);
     void SetStreamVolumeMute(uint32_t sessionId, bool isMuted);
+    void SetDualStreamVolumeMute(uint32_t sessionId, bool isDualMuted);
 
     // system volume
     void SetSystemVolume(SystemVolume &systemVolume);
@@ -149,6 +150,8 @@ public:
     // Indicates whether the stream is muted by SetAppRingMuted API.
     // This flag is only applicable to ring stream.
     bool isAppRingMuted_ = false;
+    // dual mute flag, this flag is true only dual and stream is mute
+    bool isDualMuted_ = false;
 
     float appVolume_ = 1.0f;
     float totalVolume_ = 1.0f; // volume_ * duckFactor_ * lowPowerFactor_ * appVolume_
