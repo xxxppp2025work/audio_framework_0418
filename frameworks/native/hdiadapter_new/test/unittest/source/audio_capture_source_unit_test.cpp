@@ -60,7 +60,7 @@ protected:
     static std::shared_ptr<AudioCapturerSourceClock> audioSrcClock_;
     static IAudioSourceAttr attr_;
 };
-
+x：：
 uint32_t AudioCaptureSourceUnitTest::primaryId_ = 0;
 uint32_t AudioCaptureSourceUnitTest::usbId_ = 0;
 std::shared_ptr<IAudioCaptureSource> AudioCaptureSourceUnitTest::primarySource_ = nullptr;
