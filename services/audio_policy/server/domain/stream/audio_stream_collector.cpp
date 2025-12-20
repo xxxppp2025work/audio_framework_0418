@@ -1286,7 +1286,7 @@ void AudioStreamCollector::HandleBackTaskStateChange(int32_t uid, bool hasSessio
     }
 }
 
-void AudioStreamCollector::HandleStartStreamMuteState(int32_t uid, int32_t pid, bool mute,
+void AudioStreamCollector::HandleStartStreamMuteState(int32_t uid, int32_t pid, int32_t sessionId, bool mute,
     bool skipMedia, bool &silentControl)
 {
     std::lock_guard<std::mutex> lock(streamsInfoMutex_);
@@ -1310,7 +1310,9 @@ void AudioStreamCollector::HandleStartStreamMuteState(int32_t uid, int32_t pid, 
                 setStateEvent.streamSetState = StreamSetState::STREAM_MUTE;
                 callback->MuteStreamImpl(setStateEvent);
                 changeInfo->backMute = true;
-                silentControl = true;
+                if (sessionId == changeInfo->sessionId) {
+                    silentControl = true;
+                }
             } else if (!mute && changeInfo->backMute) {
                 AUDIO_INFO_LOG("Unmute the stream in uid=%{public}d", uid);
                 setStateEvent.streamSetState = StreamSetState::STREAM_UNMUTE;
