@@ -349,7 +349,7 @@ public:
     void SetOffloadVolumeForStreamVolumeChange(int32_t sessionId);
     void updateCollaborativeProductId(const std::string &productId);
     void LoadCollaborationConfig();
-
+    void SetDualStreamVolumeMute(int32_t sessionId, bool isDualMute);
     void SetVolumeFromRemote(std::string networkId, int32_t volumeDegress);
     void SetMuteFromRemote(std::string networkId, bool mute);
 
@@ -357,7 +357,6 @@ public:
         void OnAudioParameterChange(const std::string networkId, const AudioParamKey key,
             const std::string& condition, const std::string& value) override;
     };
-
 private:
     friend class PolicyCallbackImpl;
 
