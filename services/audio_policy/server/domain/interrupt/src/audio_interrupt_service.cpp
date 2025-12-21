@@ -543,6 +543,47 @@ bool AudioInterruptService::IsAudioSessionActivated(const int32_t callerPid)
     return sessionService_.IsAudioSessionActivated(callerPid);
 }
 
+bool AudioInterruptService::IsOtherMediaPlaying(const int32_t callerPid)
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    int32_t zoneId = zoneManager_.FindZoneByPid(callerPid);
+    auto itZone = zonesMap_.find(zoneId);
+    std::list<std::pair<AudioInterrupt, AudioFocuState>> audioFocusInfoList {};
+    if (itZone != zonesMap_.end() && itZone->second != nullptr) {
+        audioFocusInfoList = itZone->second->audioFocusInfoList;
+    }
+
+    for (auto iter = audioFocusInfoList.begin(); iter != audioFocusInfoList.end(); ++iter) {
+        CHECK_AND_CONTINUE(iter->first.pid != callerPid);
+        if (iter->second != ACTIVE && iter->second != DUCK) {
+            continue;
+        }
+        if (iter->first.audioFocusType.streamType == AudioStreamType::STREAM_MUSIC ||
+            iter->first.audioFocusType.streamType == AudioStreamType::STREAM_MOVIE ||
+            iter->first.audioFocusType.streamType == AudioStreamType::STREAM_GAME ||
+            iter->first.audioFocusType.streamType == AudioStreamType::STREAM_SPEECH) {
+            
+            if (iter->first.isAudioSessionInterrupt) {
+                std::vector<AudioInterrupt> sessionStreams = sessionService_.GetStreams(iter->first.pid);
+                CHECK_AND_CONTINUE(sessionStreams.size() != 0);
+                for (auto stream : sessionStreams) {
+                    bool streamBackMute = streamCollector_.GetBackMuteBySessionId(stream.sessionId);
+                    CHECK_AND_CONTINUE(streamBackMute == false);
+                    AUDIO_INFO_LOG("existence sessionId:%{public}d, pid:%{public}d", stream.sessionId, stream.pid);
+                    return true;
+                }
+            } else {
+                bool backMute = streamCollector_.GetBackMuteBySessionId(iter->first.sessionId);
+                CHECK_AND_CONTINUE(backMute == false);
+                AUDIO_INFO_LOG("existence sessionId:%{public}d, pid:%{public}d",
+                    iter->first.sessionId, iter->first.pid);
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 bool AudioInterruptService::IsCanMixInterrupt(const AudioInterrupt &incomingInterrupt,
     const AudioInterrupt &activeInterrupt)
 {
