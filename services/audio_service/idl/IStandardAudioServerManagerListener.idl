@@ -18,6 +18,7 @@ package OHOS.AudioStandard;
 sequenceable audio_stutter..OHOS.AudioStandard.AudioRendererDataTransferStateChangeInfo;
 interface IStandardAudioServerManagerListener {
     [ipccode 1, oneway] void OnAudioParameterChange([in] String networkId, [in] int key, [in] String condition, [in] String value);
+    [oneway] void OnHdiRouteStateChange([in] String networkId, [in] boolean enable);
     void OnCapturerState([in] boolean isActive);
     void OnWakeupClose();
     [oneway] void OnDataTransferStateChange([in] int callbackId, [in] AudioRendererDataTransferStateChangeInfo info);
