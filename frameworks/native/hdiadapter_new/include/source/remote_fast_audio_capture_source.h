@@ -37,7 +37,7 @@ typedef OHOS::HDI::DistributedAudio::Audio::V1_0::AudioSceneDescriptor RemoteAud
 class RemoteFastAudioCaptureSource : public IAudioCaptureSource, public IDeviceManagerCallback,
     public std::enable_shared_from_this<RemoteFastAudioCaptureSource> {
 public:
-    RemoteFastAudioCaptureSource(const std::string &deviceNetworkId);
+    RemoteFastAudioCaptureSource(const uint32_t captureId, const std::string &deviceNetworkId);
     ~RemoteFastAudioCaptureSource();
 
     int32_t Init(const IAudioSourceAttr &attr) override;

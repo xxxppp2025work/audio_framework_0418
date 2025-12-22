@@ -45,8 +45,8 @@ const std::unordered_map<SplitStreamType, AudioCategory> RemoteAudioRenderSink::
     { SplitStreamType::STREAM_TYPE_COMMUNICATION, AudioCategory::AUDIO_IN_COMMUNICATION },
 };
 
-RemoteAudioRenderSink::RemoteAudioRenderSink(const std::string &deviceNetworkId)
-    : deviceNetworkId_(deviceNetworkId)
+RemoteAudioRenderSink::RemoteAudioRenderSink(const uint32_t renderId, const std::string &deviceNetworkId)
+    : IAudioRenderSink(renderId), deviceNetworkId_(deviceNetworkId)
 {
     AUDIO_DEBUG_LOG("construction");
 }

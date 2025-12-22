@@ -52,7 +52,7 @@ int32_t OffloadAudioRenderSink::Init(const IAudioSinkAttr &attr)
 
     InitLatencyMeasurement();
     sinkInited_ = true;
-    InitPipeInfo(hdiRenderId_, HDI_ADAPTER_TYPE_PRIMARY, AUDIO_OUTPUT_FLAG_LOWPOWER);
+    InitPipeInfo(renderId_, HDI_ADAPTER_TYPE_PRIMARY, AUDIO_OUTPUT_FLAG_LOWPOWER);
     return SUCCESS;
 }
 

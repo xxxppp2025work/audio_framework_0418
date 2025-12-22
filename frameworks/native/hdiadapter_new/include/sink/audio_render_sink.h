@@ -139,7 +139,7 @@ private:
     static constexpr uint32_t DATA_CONNECTION_TIMEOUT_IN_MS = 1000;
     static constexpr uint32_t DATA_LINK_CONNECTING = 10; // DATA_LINK_CONNECTING in audio_a2dp_offload_manager.cpp
     static constexpr uint32_t DATA_LINK_CONNECTED = 11; // DATA_LINK_CONNECTED in audio_a2dp_offload_manager.cpp
-    uint32_t renderId_ = HDI_INVALID_ID;
+
     const std::string halName_ = "";
     IAudioSinkAttr attr_ = {};
     bool sinkInited_ = false;

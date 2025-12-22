@@ -34,6 +34,7 @@ namespace AudioStandard {
 
 class IAudioCaptureSource {
 public:
+    IAudioCaptureSource(const uint32_t captureId) : captureId_(captureId) {};
     virtual ~IAudioCaptureSource() = default;
 
     virtual int32_t Init(const IAudioSourceAttr &attr) = 0;
@@ -105,6 +106,7 @@ protected:
     virtual void DeinitPipeInfo();
 
     // Common variables
+    uint32_t captureId_ = HDI_INVALID_ID;
     SourceCallbackWrapper callback_ = {};
 
 private:

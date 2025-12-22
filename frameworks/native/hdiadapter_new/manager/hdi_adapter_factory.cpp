@@ -70,32 +70,32 @@ std::shared_ptr<IAudioRenderSink> HdiAdapterFactory::CreateRenderSink(uint32_t r
             sink = CreatePrimaryRenderSink(renderId, info);
             break;
         case HDI_ID_TYPE_BLUETOOTH:
-            sink = CreateBluetoothRenderSink(info);
+            sink = CreateBluetoothRenderSink(renderId, info);
             break;
         case HDI_ID_TYPE_FAST:
-            sink = std::make_shared<FastAudioRenderSink>();
+            sink = std::make_shared<FastAudioRenderSink>(renderId);
             break;
         case HDI_ID_TYPE_FILE:
-            sink = std::make_shared<FileAudioRenderSink>();
+            sink = std::make_shared<FileAudioRenderSink>(renderId);
             break;
         case HDI_ID_TYPE_MULTICHANNEL:
-            sink = std::make_shared<MultichannelAudioRenderSink>(info);
+            sink = std::make_shared<MultichannelAudioRenderSink>(renderId, info);
             break;
         case HDI_ID_TYPE_OFFLOAD:
-            sink = std::make_shared<OffloadAudioRenderSink>();
+            sink = std::make_shared<OffloadAudioRenderSink>(renderId);
             break;
         case HDI_ID_TYPE_HWDECODE:
-            sink = std::make_shared<DirectAudioRenderSink>();
+            sink = std::make_shared<DirectAudioRenderSink>(renderId);
             break;
 #ifdef FEATURE_DISTRIBUTE_AUDIO
         case HDI_ID_TYPE_REMOTE:
-            sink = CreateRemoteRenderSink(info);
+            sink = CreateRemoteRenderSink(renderId, info);
             break;
         case HDI_ID_TYPE_REMOTE_FAST:
-            sink = CreateRemoteFastRenderSink(info);
+            sink = CreateRemoteFastRenderSink(renderId, info);
             break;
         case HDI_ID_TYPE_REMOTE_OFFLOAD:
-            sink = CreateRemoteOffloadRenderSink(info);
+            sink = CreateRemoteOffloadRenderSink(renderId, info);
             break;
 #endif
         default:
@@ -130,17 +130,17 @@ std::shared_ptr<IAudioCaptureSource> HdiAdapterFactory::CreateCaptureSource(uint
             source = std::make_shared<WakeupAudioCaptureSource>(captureId);
             break;
         case HDI_ID_TYPE_FAST:
-            source = std::make_shared<FastAudioCaptureSource>();
+            source = std::make_shared<FastAudioCaptureSource>(captureId);
             break;
         case HDI_ID_TYPE_FILE:
-            source = std::make_shared<FileAudioCaptureSource>();
+            source = std::make_shared<FileAudioCaptureSource>(captureId);
             break;
 #ifdef FEATURE_DISTRIBUTE_AUDIO
         case HDI_ID_TYPE_REMOTE:
-            source = CreateRemoteCaptureSource(info);
+            source = CreateRemoteCaptureSource(captureId, info);
             break;
         case HDI_ID_TYPE_REMOTE_FAST:
-            source = CreateRemoteFastCaptureSource(info);
+            source = CreateRemoteFastCaptureSource(captureId, info);
             break;
 #endif
         default:

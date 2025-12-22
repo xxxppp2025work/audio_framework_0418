@@ -93,7 +93,6 @@ private:
     static constexpr int32_t RUNNING_LOCK_TIMEOUTMS_LASTING = -1;
 #endif
 
-    uint32_t captureId_ = HDI_INVALID_ID;
     std::string halName_ = "";
     IAudioSourceAttr attr_ = {};
     bool sourceInited_ = false;
