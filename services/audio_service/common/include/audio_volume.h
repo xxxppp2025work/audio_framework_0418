@@ -46,7 +46,7 @@ public:
         VolumeValues *volumes); // all volume
     float GetStreamVolume(uint32_t sessionId); // only stream volume factor
     float GetAppVolume(int32_t appUid, AudioVolumeMode mode);
-     uint32_t GetDurationMs(uint32_t sessionId);
+    uint32_t GetDurationMs(uint32_t sessionId);
     // history volume
     float GetHistoryVolume(uint32_t sessionId);
     void SetHistoryVolume(uint32_t sessionId, float volume, uint32_t durationMs = 0);
