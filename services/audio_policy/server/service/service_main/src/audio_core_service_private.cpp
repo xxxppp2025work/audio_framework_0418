@@ -410,9 +410,10 @@ void AudioCoreService::CheckRingAndVoipScene(const AudioStreamDeviceChangeReason
     pipeManager_->UpdateRingAndVoipStreamStatus(audioScene);
     pipeManager_->UpdateRingAndVoipStreamDevice(ringDescs, voipDescs);
 
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = pipeManager_->GetStreamDescForAudioScene(audioScene);
+    CHECK_AND_RETURN(IsStreamDeviceChanged(streamDesc));
     std::shared_ptr<ActivateNearlinkDeviceAction> action =
-        std::make_shared<ActivateNearlinkDeviceAction>(pipeManager_->GetStreamDescForAudioScene(audioScene),
-        pipeManager_->GetRingAndVoipDescMap(), reason);
+        std::make_shared<ActivateNearlinkDeviceAction>(streamDesc, pipeManager_->GetRingAndVoipDescMap(), reason);
     CHECK_AND_RETURN_LOG(action != nullptr, "action is nullptr");
     AsyncActionHandler::AsyncActionDesc desc;
     desc.action = std::static_pointer_cast<AsyncActionHandler::AsyncAction>(action);
@@ -424,6 +425,14 @@ void AudioCoreService::CheckRingAndVoipScene(const AudioStreamDeviceChangeReason
 bool AudioCoreService::CheckRingAndVoipStreamRunning()
 {
     return pipeManager_->CheckRingAndVoipStreamRunning();
+}
+
+bool AudioCoreService::IsStreamDeviceChanged(std::shared_ptr<AudioStreamDescriptor> streamDesc)
+{
+    CHECK_AND_RETURN_RET(streamDesc != nullptr, false);
+    CHECK_AND_RETURN_RET(!streamDesc->oldDeviceDescs_.empty() || !streamDesc->newDeviceDescs_.empty(), false);
+    CHECK_AND_RETURN_RET(!streamDesc->oldDeviceDescs_.empty() && !streamDesc->newDeviceDescs_.empty(), true);
+    return !streamDesc->oldDeviceDescs_[0]->IsSameDeviceDescPtr(streamDesc->newDeviceDescs_[0]);
 }
 
 int32_t AudioCoreService::UpdateModemRoute(std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs)
