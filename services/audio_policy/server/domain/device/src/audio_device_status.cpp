@@ -1621,7 +1621,6 @@ uint32_t AudioDeviceStatus::GetPaIndexByPortName(const std::string &portName)
 
 void AudioDeviceStatus::UpdateDeviceDescriptorByCapability(AudioDeviceDescriptor &device)
 {
-    
     std::string remoteAudioParameter =
         AudioServerProxy::GetInstance().GetRemoteAudioParameterProxy(device.networkId);
     AUDIO_INFO_LOG("Get Remote AudioParameter: %{public}s", remoteAudioParameter.c_str());
