@@ -70,32 +70,32 @@ std::shared_ptr<IAudioRenderSink> HdiAdapterFactory::CreateRenderSink(uint32_t r
             sink = CreatePrimaryRenderSink(renderId, info);
             break;
         case HDI_ID_TYPE_BLUETOOTH:
-            sink = CreateBluetoothRenderSink(info);
+            sink = CreateBluetoothRenderSink(renderId, info);
             break;
         case HDI_ID_TYPE_FAST:
-            sink = std::make_shared<FastAudioRenderSink>();
+            sink = std::make_shared<FastAudioRenderSink>(renderId);
             break;
         case HDI_ID_TYPE_FILE:
-            sink = std::make_shared<FileAudioRenderSink>();
+            sink = std::make_shared<FileAudioRenderSink>(renderId);
             break;
         case HDI_ID_TYPE_MULTICHANNEL:
-            sink = std::make_shared<MultichannelAudioRenderSink>(info);
+            sink = std::make_shared<MultichannelAudioRenderSink>(renderId, info);
             break;
         case HDI_ID_TYPE_OFFLOAD:
-            sink = std::make_shared<OffloadAudioRenderSink>();
+            sink = std::make_shared<OffloadAudioRenderSink>(renderId);
             break;
         case HDI_ID_TYPE_HWDECODE:
-            sink = std::make_shared<DirectAudioRenderSink>();
+            sink = std::make_shared<DirectAudioRenderSink>(renderId);
             break;
 #ifdef FEATURE_DISTRIBUTE_AUDIO
         case HDI_ID_TYPE_REMOTE:
-            sink = CreateRemoteRenderSink(info);
+            sink = CreateRemoteRenderSink(renderId, info);
             break;
         case HDI_ID_TYPE_REMOTE_FAST:
-            sink = CreateRemoteFastRenderSink(info);
+            sink = CreateRemoteFastRenderSink(renderId, info);
             break;
         case HDI_ID_TYPE_REMOTE_OFFLOAD:
-            sink = CreateRemoteOffloadRenderSink(info);
+            sink = CreateRemoteOffloadRenderSink(renderId, info);
             break;
 #endif
         default:
@@ -130,17 +130,17 @@ std::shared_ptr<IAudioCaptureSource> HdiAdapterFactory::CreateCaptureSource(uint
             source = std::make_shared<WakeupAudioCaptureSource>(captureId);
             break;
         case HDI_ID_TYPE_FAST:
-            source = std::make_shared<FastAudioCaptureSource>();
+            source = std::make_shared<FastAudioCaptureSource>(captureId);
             break;
         case HDI_ID_TYPE_FILE:
-            source = std::make_shared<FileAudioCaptureSource>();
+            source = std::make_shared<FileAudioCaptureSource>(captureId);
             break;
 #ifdef FEATURE_DISTRIBUTE_AUDIO
         case HDI_ID_TYPE_REMOTE:
-            source = CreateRemoteCaptureSource(info);
+            source = CreateRemoteCaptureSource(captureId, info);
             break;
         case HDI_ID_TYPE_REMOTE_FAST:
-            source = CreateRemoteFastCaptureSource(info);
+            source = CreateRemoteFastCaptureSource(captureId, info);
             break;
 #endif
         default:
@@ -182,39 +182,43 @@ std::shared_ptr<IAudioRenderSink> HdiAdapterFactory::CreatePrimaryRenderSink(con
     return std::make_shared<AudioRenderSink>(renderId);
 }
 
-std::shared_ptr<IAudioRenderSink> HdiAdapterFactory::CreateBluetoothRenderSink(const std::string &info)
+std::shared_ptr<IAudioRenderSink> HdiAdapterFactory::CreateBluetoothRenderSink(
+    const uint32_t renderId, const std::string &info)
 {
     if (info == HDI_ID_INFO_MMAP) {
-        return std::make_shared<BluetoothAudioRenderSink>(true);
+        return std::make_shared<BluetoothAudioRenderSink>(renderId, true);
     }
     if (info == HDI_ID_INFO_HEARING_AID) {
-        return std::make_shared<BluetoothAudioRenderSink>(false, info);
+        return std::make_shared<BluetoothAudioRenderSink>(renderId, false, info);
     }
-    return std::make_shared<BluetoothAudioRenderSink>();
+    return std::make_shared<BluetoothAudioRenderSink>(renderId);
 }
 
 #ifdef FEATURE_DISTRIBUTE_AUDIO
-std::shared_ptr<IAudioRenderSink> HdiAdapterFactory::CreateRemoteRenderSink(const std::string &info)
+std::shared_ptr<IAudioRenderSink> HdiAdapterFactory::CreateRemoteRenderSink(
+    const uint32_t renderId, const std::string &info)
 {
     CHECK_AND_RETURN_RET_LOG(!info.empty(), nullptr, "deviceNetworkId is nullptr");
-    return std::make_shared<RemoteAudioRenderSink>(info);
+    return std::make_shared<RemoteAudioRenderSink>(renderId, info);
 }
 
-std::shared_ptr<IAudioRenderSink> HdiAdapterFactory::CreateRemoteFastRenderSink(const std::string &info)
+std::shared_ptr<IAudioRenderSink> HdiAdapterFactory::CreateRemoteFastRenderSink(
+    const uint32_t renderId, const std::string &info)
 {
     CHECK_AND_RETURN_RET_LOG(!info.empty(), nullptr, "deviceNetworkId is nullptr");
-    return std::make_shared<RemoteFastAudioRenderSink>(info);
+    return std::make_shared<RemoteFastAudioRenderSink>(renderId, info);
 }
 
-std::shared_ptr<IAudioRenderSink> HdiAdapterFactory::CreateRemoteOffloadRenderSink(const std::string &info)
+std::shared_ptr<IAudioRenderSink> HdiAdapterFactory::CreateRemoteOffloadRenderSink(
+    const uint32_t renderId, const std::string &info)
 {
     CHECK_AND_RETURN_RET_LOG(!info.empty(), nullptr, "deviceNetworkId is nullptr");
-    return std::make_shared<RemoteOffloadAudioRenderSink>(info);
+    return std::make_shared<RemoteOffloadAudioRenderSink>(renderId, info);
 }
 #endif
 
-std::shared_ptr<IAudioCaptureSource> HdiAdapterFactory::CreatePrimaryCaptureSource(const uint32_t captureId,
-    const std::string &info)
+std::shared_ptr<IAudioCaptureSource> HdiAdapterFactory::CreatePrimaryCaptureSource(
+    const uint32_t captureId, const std::string &info)
 {
     AUDIO_INFO_LOG("info: %{public}s", info.c_str());
     if (info == HDI_ID_INFO_USB || info == HDI_ID_INFO_ACCESSORY) {
@@ -224,16 +228,18 @@ std::shared_ptr<IAudioCaptureSource> HdiAdapterFactory::CreatePrimaryCaptureSour
 }
 
 #ifdef FEATURE_DISTRIBUTE_AUDIO
-std::shared_ptr<IAudioCaptureSource> HdiAdapterFactory::CreateRemoteCaptureSource(const std::string &info)
+std::shared_ptr<IAudioCaptureSource> HdiAdapterFactory::CreateRemoteCaptureSource(
+    const uint32_t captureId, const std::string &info)
 {
     CHECK_AND_RETURN_RET_LOG(!info.empty(), nullptr, "deviceNetworkId is nullptr");
-    return std::make_shared<RemoteAudioCaptureSource>(info);
+    return std::make_shared<RemoteAudioCaptureSource>(captureId, info);
 }
 
-std::shared_ptr<IAudioCaptureSource> HdiAdapterFactory::CreateRemoteFastCaptureSource(const std::string &info)
+std::shared_ptr<IAudioCaptureSource> HdiAdapterFactory::CreateRemoteFastCaptureSource(
+    const uint32_t captureId, const std::string &info)
 {
     CHECK_AND_RETURN_RET_LOG(!info.empty(), nullptr, "deviceNetworkId is nullptr");
-    return std::make_shared<RemoteFastAudioCaptureSource>(info);
+    return std::make_shared<RemoteFastAudioCaptureSource>(captureId, info);
 }
 #endif
 

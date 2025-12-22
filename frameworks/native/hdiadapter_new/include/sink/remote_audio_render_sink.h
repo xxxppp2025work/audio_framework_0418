@@ -46,7 +46,7 @@ public:
     };
 
 public:
-    explicit RemoteAudioRenderSink(const std::string &deviceNetworkId);
+    explicit RemoteAudioRenderSink(const uint32_t renderId, const std::string &deviceNetworkId);
     ~RemoteAudioRenderSink();
 
     int32_t Init(const IAudioSinkAttr &attr) override;

@@ -29,8 +29,8 @@ using namespace OHOS::HDI::DistributedAudio::Audio::V1_0;
 
 namespace OHOS {
 namespace AudioStandard {
-RemoteFastAudioRenderSink::RemoteFastAudioRenderSink(const std::string &deviceNetworkId)
-    : deviceNetworkId_(deviceNetworkId)
+RemoteFastAudioRenderSink::RemoteFastAudioRenderSink(const uint32_t renderId, const std::string &deviceNetworkId)
+    : IAudioRenderSink(renderId), deviceNetworkId_(deviceNetworkId)
 {
     AUDIO_DEBUG_LOG("construction");
 }

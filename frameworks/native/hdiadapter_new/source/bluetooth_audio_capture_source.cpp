@@ -37,7 +37,7 @@ using namespace OHOS::HDI::Audio_Bluetooth;
 namespace OHOS {
 namespace AudioStandard {
 BluetoothAudioCaptureSource::BluetoothAudioCaptureSource(const uint32_t captureId)
-    : captureId_(captureId)
+    : IAudioCaptureSource(captureId)
 {
     halName_ = "bt_hdap";
     audioSrcClock_ = std::make_shared<AudioSourceClock>();
@@ -74,7 +74,7 @@ int32_t BluetoothAudioCaptureSource::Init(const IAudioSourceAttr &attr)
     if (audioSrcClock_ != nullptr) {
         audioSrcClock_->Init(attr.sampleRate, attr.format, attr.channel);
     }
-    InitPipeInfo(hdiCaptureId_, HDI_ADAPTER_TYPE_A2DP, AUDIO_INPUT_FLAG_NORMAL,
+    InitPipeInfo(captureId_, HDI_ADAPTER_TYPE_A2DP, AUDIO_INPUT_FLAG_NORMAL,
         { DEVICE_TYPE_BLUETOOTH_A2DP_IN });
     return SUCCESS;
 }
