@@ -393,7 +393,7 @@ void DirectAudioRenderSink::InitAudioSampleAttr(struct AudioSampleAttributes &pa
     param.sampleRate = AUDIO_SAMPLE_RATE_48K;
     param.interleaved = true;
     param.streamId = static_cast<int32_t>(GenerateUniqueID(AUDIO_HDI_RENDER_ID_BASE, HDI_RENDER_OFFSET_HWDECODING));
-    param.type = AUDIO_DP;
+    param.type = AUDIO_OFFLOAD;
     param.period = DEEP_BUFFER_RENDER_PERIOD_SIZE;
     param.isBigEndian = false;
     param.isSignedData = true;
