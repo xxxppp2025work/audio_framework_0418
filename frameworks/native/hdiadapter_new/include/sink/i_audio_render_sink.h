@@ -36,6 +36,8 @@ namespace AudioStandard {
 
 class IAudioRenderSink {
 public:
+    IAudioRenderSink() = default;
+    IAudioRenderSink(const uint32_t renderId) : renderId_(renderId) {};
     virtual ~IAudioRenderSink() = default;
 
     virtual int32_t Init(const IAudioSinkAttr &attr) = 0;
@@ -161,6 +163,7 @@ protected:
     virtual void DeinitPipeInfo();
 
     // Common variables
+    uint32_t renderId_ = HDI_INVALID_ID;
     SinkCallbackWrapper callback_ = {};
     std::mutex sinkMutex_;
 

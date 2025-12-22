@@ -36,7 +36,8 @@
 namespace OHOS {
 namespace AudioStandard {
 
-VACaptureSource::VACaptureSource(const uint32_t captureId) : captureId_(captureId)
+VACaptureSource::VACaptureSource(const uint32_t captureId)
+    : IAudioCaptureSource(captureId)
 {
     audioSrcClock_ = std::make_shared<AudioCapturerSourceClock>();
     CapturerClockManager::GetInstance().RegisterAudioSourceClock(captureId, audioSrcClock_);

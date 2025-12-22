@@ -29,7 +29,7 @@ namespace OHOS {
 namespace AudioStandard {
 class MultichannelAudioRenderSink : public IAudioRenderSink {
 public:
-    explicit MultichannelAudioRenderSink(const std::string &halName = "multichannel");
+    explicit MultichannelAudioRenderSink(const uint32_t renderId, const std::string &halName = "multichannel");
     ~MultichannelAudioRenderSink();
 
     int32_t Init(const IAudioSinkAttr &attr) override;

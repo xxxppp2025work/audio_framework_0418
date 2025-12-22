@@ -70,7 +70,7 @@ class RemoteOffloadAudioRenderSink : public IAudioRenderSink, public IDeviceMana
     public std::enable_shared_from_this<RemoteOffloadAudioRenderSink> {
     friend class RemoteOffloadHdiCallbackImpl;
 public:
-    explicit RemoteOffloadAudioRenderSink(const std::string &deviceNetworkId);
+    explicit RemoteOffloadAudioRenderSink(const uint32_t renderId, const std::string &deviceNetworkId);
     ~RemoteOffloadAudioRenderSink();
 
     int32_t Init(const IAudioSinkAttr &attr) override;

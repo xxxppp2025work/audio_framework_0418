@@ -34,7 +34,7 @@ typedef OHOS::HDI::DistributedAudio::Audio::V1_0::AudioDeviceDescriptor RemoteAu
 class RemoteFastAudioRenderSink : public IAudioRenderSink, public IDeviceManagerCallback,
     public std::enable_shared_from_this<RemoteFastAudioRenderSink> {
 public:
-    explicit RemoteFastAudioRenderSink(const std::string &deviceNetworkId);
+    explicit RemoteFastAudioRenderSink(const uint32_t renderId, const std::string &deviceNetworkId);
     ~RemoteFastAudioRenderSink();
 
     int32_t Init(const IAudioSinkAttr &attr) override;

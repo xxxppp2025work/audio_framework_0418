@@ -93,7 +93,7 @@ static std::string GetAddress(uint32_t key)
 }
 
 AudioCaptureSource::AudioCaptureSource(const uint32_t captureId, const std::string &halName)
-    : captureId_(captureId), halName_(halName)
+    : IAudioCaptureSource(captureId), halName_(halName)
 {
     audioSrcClock_ = std::make_shared<AudioCapturerSourceClock>();
     CapturerClockManager::GetInstance().RegisterAudioSourceClock(captureId, audioSrcClock_);
@@ -139,7 +139,7 @@ int32_t AudioCaptureSource::Init(const IAudioSourceAttr &attr)
         audioSrcClock_->Init(attr.sampleRate, attr.format, attr.channel);
     }
 
-    InitPipeInfo(hdiCaptureId_, AudioTypeUtils::HalNameToType(halName_), AUDIO_INPUT_FLAG_NORMAL,
+    InitPipeInfo(captureId_, AudioTypeUtils::HalNameToType(halName_), AUDIO_INPUT_FLAG_NORMAL,
         { currentActiveDevice_ });
 
     return SUCCESS;

@@ -35,6 +35,7 @@ struct OffloadHdiCallback {
 class OffloadAudioRenderSink : public IAudioRenderSink {
 public:
     OffloadAudioRenderSink() = default;
+    OffloadAudioRenderSink(const uint32_t renderId) : IAudioRenderSink(renderId) {};
     ~OffloadAudioRenderSink();
 
     int32_t Init(const IAudioSinkAttr &attr) override;

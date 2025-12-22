@@ -29,8 +29,9 @@ using namespace OHOS::HDI::DistributedAudio::Audio::V1_0;
 
 namespace OHOS {
 namespace AudioStandard {
-RemoteFastAudioCaptureSource::RemoteFastAudioCaptureSource(const std::string &deviceNetworkId)
-    : deviceNetworkId_(deviceNetworkId)
+RemoteFastAudioCaptureSource::RemoteFastAudioCaptureSource(
+    const uint32_t captureId, const std::string &deviceNetworkId)
+    : IAudioCaptureSource(captureId), deviceNetworkId_(deviceNetworkId)
 {
     AUDIO_INFO_LOG("construction");
 }

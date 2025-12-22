@@ -26,6 +26,9 @@ using namespace testing::ext;
 
 namespace OHOS {
 namespace AudioStandard {
+
+static const uint32_t TEST_PIPE_ID = 1;
+
 class AdapterUnitTest : public testing::Test {
 public:
     static void SetUpTestCase() {}
@@ -150,13 +153,13 @@ HWTEST_F(AdapterUnitTest, AdapterUnitTest_006, TestSize.Level1)
 HWTEST_F(AdapterUnitTest, AdapterUnitTest_007, TestSize.Level1)
 {
     HdiAdapterFactory &fac = HdiAdapterFactory::GetInstance();
-    auto sink = fac.CreateBluetoothRenderSink(HDI_ID_INFO_HEARING_AID);
+    auto sink = fac.CreateBluetoothRenderSink(TEST_PIPE_ID, HDI_ID_INFO_HEARING_AID);
     ASSERT_TRUE(sink != nullptr);
 
-    sink = fac.CreateBluetoothRenderSink(HDI_ID_INFO_MMAP);
+    sink = fac.CreateBluetoothRenderSink(TEST_PIPE_ID, HDI_ID_INFO_MMAP);
     ASSERT_TRUE(sink != nullptr);
 
-    sink = fac.CreateBluetoothRenderSink(HDI_ID_INFO_DEFAULT);
+    sink = fac.CreateBluetoothRenderSink(TEST_PIPE_ID, HDI_ID_INFO_DEFAULT);
     ASSERT_TRUE(sink != nullptr);
 }
 
@@ -168,7 +171,7 @@ HWTEST_F(AdapterUnitTest, AdapterUnitTest_007, TestSize.Level1)
 HWTEST_F(AdapterUnitTest, DoSetSinkPrestoreInfo_001, TestSize.Level1)
 {
     HdiAdapterFactory &fac = HdiAdapterFactory::GetInstance();
-    auto sink = fac.CreateBluetoothRenderSink("bluetooth");
+    auto sink = fac.CreateBluetoothRenderSink(TEST_PIPE_ID, "bluetooth");
 
     HdiAdapterManager::GetInstance().
         UpdateSinkPrestoreInfo<std::pair<AudioParamKey, std::pair<std::string, std::string>>>(

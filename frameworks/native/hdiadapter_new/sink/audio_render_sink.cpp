@@ -40,7 +40,7 @@ const int64_t RENDER_FRAME_LIMIT = 50; // 50ms
 const int64_t RENDER_FRAME_REPORT_LIMIT = 100000000; // 100ms
 }
 AudioRenderSink::AudioRenderSink(const uint32_t renderId, const std::string &halName)
-    : renderId_(renderId), halName_(halName)
+    : IAudioRenderSink(renderId), halName_(halName)
 {
     if (halName_ == HDI_ID_INFO_DIRECT || halName_ == HDI_ID_INFO_VOIP) {
         sinkType_ = ADAPTER_TYPE_DIRECT;
@@ -80,7 +80,7 @@ int32_t AudioRenderSink::Init(const IAudioSinkAttr &attr)
 
     InitLatencyMeasurement();
     sinkInited_ = true;
-    InitPipeInfo(hdiRenderId_, AudioTypeUtils::HalNameToType(halName_), AUDIO_OUTPUT_FLAG_NORMAL,
+    InitPipeInfo(renderId_, AudioTypeUtils::HalNameToType(halName_), AUDIO_OUTPUT_FLAG_NORMAL,
         { currentActiveDevice_ });
 
     return SUCCESS;
