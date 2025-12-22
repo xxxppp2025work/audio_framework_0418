@@ -76,10 +76,11 @@ public:
 
 private:
     static constexpr uint16_t GET_MAX_AMPLITUDE_FRAMES_THRESHOLD = 10;
+
     sptr<IVADeviceController> deviceController_;
     sptr<IVAInputStream> inputStream_;
     std::shared_ptr<VASharedBufferOperator> bufferOperator_;
-    uint32_t captureId_ = HDI_INVALID_ID;
+
     IAudioSourceAttr attr_ = {};
     std::atomic<bool> sourceInited_ = false;
     std::atomic<bool> started_ = false;

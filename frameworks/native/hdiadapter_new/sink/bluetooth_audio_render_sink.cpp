@@ -39,8 +39,9 @@ namespace AudioStandard {
 namespace {
 constexpr int64_t MONITOR_WRITE_COST = 1 * 1000 * 1000 * 1000; // 1s
 }
-BluetoothAudioRenderSink::BluetoothAudioRenderSink(bool isBluetoothLowLatency, const std::string &halName)
-    : isBluetoothLowLatency_(isBluetoothLowLatency), halName_(halName)
+BluetoothAudioRenderSink::BluetoothAudioRenderSink(const uint32_t renderId,
+    bool isBluetoothLowLatency, const std::string &halName)
+    : renderId_(renderId), isBluetoothLowLatency_(isBluetoothLowLatency), halName_(halName)
 {
     if (halName_ == HDI_ID_INFO_HEARING_AID) {
         sinkType_ = ADAPTER_TYPE_HEARING_AID;
@@ -87,7 +88,7 @@ int32_t BluetoothAudioRenderSink::Init(const IAudioSinkAttr &attr)
     ++sinkInitCount_;
     started_ = false;
     DeviceType device = (halName_ == HDI_ID_INFO_HEARING_AID ? DEVICE_TYPE_HEARING_AID : DEVICE_TYPE_BLUETOOTH_A2DP);
-    InitPipeInfo(hdiRenderId_,
+    InitPipeInfo(renderId_,
         (halName_ == HDI_ID_INFO_HEARING_AID ? HDI_ADAPTER_TYPE_HEARING_AID : HDI_ADAPTER_TYPE_A2DP),
         (isBluetoothLowLatency_ ? AUDIO_OUTPUT_FLAG_FAST : AUDIO_OUTPUT_FLAG_NORMAL),
         { device });

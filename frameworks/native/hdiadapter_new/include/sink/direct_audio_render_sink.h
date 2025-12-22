@@ -36,6 +36,7 @@ struct DirectHdiCallback {
 class DirectAudioRenderSink : public IAudioRenderSink {
 public:
     DirectAudioRenderSink() = default;
+    DirectAudioRenderSink(const uint32_t renderId) : renderId_(renderId) {};
     ~DirectAudioRenderSink();
 
     int32_t Init(const IAudioSinkAttr &attr) override;

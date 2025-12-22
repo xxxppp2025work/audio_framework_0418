@@ -105,6 +105,7 @@ protected:
     virtual void DeinitPipeInfo();
 
     // Common variables
+    uint32_t captureId_ = HDI_INVALID_ID;
     SourceCallbackWrapper callback_ = {};
 
 private:

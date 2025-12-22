@@ -33,7 +33,8 @@ typedef struct OHOS::HDI::Audio_Bluetooth::AudioRender BtAudioRender;
 
 class BluetoothAudioRenderSink : public IAudioRenderSink {
 public:
-    BluetoothAudioRenderSink(bool isBluetoothLowLatency = false, const std::string &halName = "");
+    BluetoothAudioRenderSink(const uint32_t renderId,
+        bool isBluetoothLowLatency = false, const std::string &halName = "");
     ~BluetoothAudioRenderSink();
 
     int32_t Init(const IAudioSinkAttr &attr) override;

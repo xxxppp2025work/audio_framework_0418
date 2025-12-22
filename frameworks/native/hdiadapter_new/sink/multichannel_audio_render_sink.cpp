@@ -34,8 +34,8 @@ const std::string DEFAULT_NAME = "multichannel";
 }
 namespace OHOS {
 namespace AudioStandard {
-MultichannelAudioRenderSink::MultichannelAudioRenderSink(const std::string &halName)
-    : halName_(halName == HDI_ID_INFO_DEFAULT ? DEFAULT_NAME : halName)
+MultichannelAudioRenderSink::MultichannelAudioRenderSink(const uint32_t renderId, const std::string &halName)
+    : renderId_(renderId), halName_(halName == HDI_ID_INFO_DEFAULT ? DEFAULT_NAME : halName)
 {
     AUDIO_INFO_LOG("construction");
 }
@@ -62,7 +62,7 @@ int32_t MultichannelAudioRenderSink::Init(const IAudioSinkAttr &attr)
     CHECK_AND_RETURN_RET(deviceManager != nullptr, ERR_INVALID_HANDLE);
 
     sinkInited_ = true;
-    InitPipeInfo(hdiRenderId_, HDI_ADAPTER_TYPE_PRIMARY, AUDIO_OUTPUT_FLAG_MULTICHANNEL);
+    InitPipeInfo(renderId_, HDI_ADAPTER_TYPE_PRIMARY, AUDIO_OUTPUT_FLAG_MULTICHANNEL);
 
     return SUCCESS;
 }

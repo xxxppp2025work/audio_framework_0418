@@ -62,8 +62,9 @@ int32_t RemoteOffloadHdiCallbackImpl::ParamCallback(AudioExtParamKey key, const 
     return SUCCESS;
 }
 
-RemoteOffloadAudioRenderSink::RemoteOffloadAudioRenderSink(const std::string &deviceNetworkId)
-    : deviceNetworkId_(deviceNetworkId)
+RemoteOffloadAudioRenderSink::RemoteOffloadAudioRenderSink(
+    const uint32_t renderId, const std::string &deviceNetworkId)
+    : renderId_(renderId), deviceNetworkId_(deviceNetworkId)
 {
     AUDIO_DEBUG_LOG("construction");
 }

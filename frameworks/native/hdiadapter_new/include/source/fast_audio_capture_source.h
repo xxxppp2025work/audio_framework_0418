@@ -28,6 +28,7 @@ namespace AudioStandard {
 class FastAudioCaptureSource : public IAudioCaptureSource {
 public:
     FastAudioCaptureSource() = default;
+    FastAudioCaptureSource(const uint32_t captureId) : captureId_(captureId) {};
     ~FastAudioCaptureSource();
 
     int32_t Init(const IAudioSourceAttr &attr) override;

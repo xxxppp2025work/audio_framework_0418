@@ -29,6 +29,7 @@ namespace AudioStandard {
 class FastAudioRenderSink : public IAudioRenderSink {
 public:
     FastAudioRenderSink() = default;
+    FastAudioRenderSink(const uint32_t renderId) : renderId_(renderId) {};
     ~FastAudioRenderSink();
 
     int32_t Init(const IAudioSinkAttr &attr) override;

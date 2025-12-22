@@ -30,8 +30,8 @@ using namespace OHOS::HDI::DistributedAudio::Audio::V1_0;
 
 namespace OHOS {
 namespace AudioStandard {
-RemoteAudioCaptureSource::RemoteAudioCaptureSource(const std::string &deviceNetworkId)
-    : deviceNetworkId_(deviceNetworkId)
+RemoteAudioCaptureSource::RemoteAudioCaptureSource(const uint32_t captureId, const std::string &deviceNetworkId)
+    : captureId_(captureId), deviceNetworkId_(deviceNetworkId)
 {
 }
 

@@ -80,7 +80,7 @@ int32_t AudioRenderSink::Init(const IAudioSinkAttr &attr)
 
     InitLatencyMeasurement();
     sinkInited_ = true;
-    InitPipeInfo(hdiRenderId_, AudioTypeUtils::HalNameToType(halName_), AUDIO_OUTPUT_FLAG_NORMAL,
+    InitPipeInfo(renderId_, AudioTypeUtils::HalNameToType(halName_), AUDIO_OUTPUT_FLAG_NORMAL,
         { currentActiveDevice_ });
 
     return SUCCESS;

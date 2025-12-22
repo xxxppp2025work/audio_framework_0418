@@ -25,6 +25,7 @@ namespace AudioStandard {
 class FileAudioCaptureSource : public IAudioCaptureSource {
 public:
     FileAudioCaptureSource() = default;
+    FileAudioCaptureSource(const uint32_t captureId) : captureId_(captureId) {};
     ~FileAudioCaptureSource();
 
     int32_t Init(const IAudioSourceAttr &attr) override;

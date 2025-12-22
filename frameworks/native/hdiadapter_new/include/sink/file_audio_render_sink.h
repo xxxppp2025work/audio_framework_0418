@@ -25,6 +25,7 @@ namespace AudioStandard {
 class FileAudioRenderSink : public IAudioRenderSink {
 public:
     FileAudioRenderSink() = default;
+    FileAudioRenderSink(const uint32_t renderId) : renderId_(renderId) {};
     ~FileAudioRenderSink();
 
     int32_t Init(const IAudioSinkAttr &attr) override;

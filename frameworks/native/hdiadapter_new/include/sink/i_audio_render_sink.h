@@ -161,6 +161,7 @@ protected:
     virtual void DeinitPipeInfo();
 
     // Common variables
+    uint32_t renderId_ = HDI_INVALID_ID;
     SinkCallbackWrapper callback_ = {};
     std::mutex sinkMutex_;
 
