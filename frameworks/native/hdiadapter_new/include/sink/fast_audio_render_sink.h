@@ -61,7 +61,6 @@ public:
     int32_t UpdateAppsUid(const std::vector<int32_t> &appsUid) final;
 
     void DumpInfo(std::string &dumpString) override;
-
 private:
     int32_t GetMmapBufferInfo(int &fd, uint32_t &totalSizeInframe, uint32_t &spanSizeInframe,
         uint32_t &byteSizePerFrame, uint32_t &syncInfoSize) override;
@@ -104,6 +103,7 @@ private:
     float rightVolume_ = DEFAULT_VOLUME_LEVEL;
     uint32_t hdiRenderId_ = HDI_INVALID_ID;
     struct IAudioRender *audioRender_ = nullptr;
+    DeviceType currentActiveDevice_ = DEVICE_TYPE_NONE;
     // for device switch
     std::mutex switchDeviceMutex_;
     int32_t muteCount_ = 0;
