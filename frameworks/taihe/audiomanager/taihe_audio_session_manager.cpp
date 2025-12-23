@@ -91,7 +91,7 @@ bool AudioSessionManagerImpl::IsAudioSessionActivated()
 bool AudioSessionManagerImpl::IsOtherMediaPlaying()
 {
     if (audioSessionMngr_ == nullptr) {
-        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_SYSTEM, "audioSessionMngr_ is nullptr");
+        AUDIO_ERR_LOG("audioSessionMngr_ is nullptr");
         return false;
     }
     return audioSessionMngr_->IsOtherMediaPlaying();
