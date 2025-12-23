@@ -1399,7 +1399,6 @@ int32_t AudioPolicyManager::RegisterAudioRendererEventListener(
         callbackChangeInfos_[CALLBACK_RENDERER_STATE_CHANGE].isEnable = true;
         SetClientCallbacksEnable(CALLBACK_RENDERER_STATE_CHANGE, true);
     }
-    isAudioRendererEventListenerRegistered = true;
     return SUCCESS;
 }
 
@@ -1408,13 +1407,12 @@ int32_t AudioPolicyManager::UnregisterAudioRendererEventListener(
 {
     AUDIO_DEBUG_LOG("in");
     std::lock_guard<std::mutex> lockCbMap(callbackChangeInfos_[CALLBACK_RENDERER_STATE_CHANGE].mutex);
-    if ((audioPolicyClientStubCB_ != nullptr) && isAudioRendererEventListenerRegistered) {
+    if (audioPolicyClientStubCB_ != nullptr) {
         audioPolicyClientStubCB_->RemoveRendererStateChangeCallback(callbacks);
         if (audioPolicyClientStubCB_->GetRendererStateChangeCallbackSize() == 0) {
             callbackChangeInfos_[CALLBACK_RENDERER_STATE_CHANGE].isEnable = false;
             SetClientCallbacksEnable(CALLBACK_RENDERER_STATE_CHANGE, false);
         }
-        isAudioRendererEventListenerRegistered = false;
     }
     return SUCCESS;
 }
@@ -1424,13 +1422,12 @@ int32_t AudioPolicyManager::UnregisterAudioRendererEventListener(
 {
     AUDIO_DEBUG_LOG("in");
     std::lock_guard<std::mutex> lockCbMap(callbackChangeInfos_[CALLBACK_RENDERER_STATE_CHANGE].mutex);
-    if ((audioPolicyClientStubCB_ != nullptr) && isAudioRendererEventListenerRegistered) {
+    if (audioPolicyClientStubCB_ != nullptr) {
         audioPolicyClientStubCB_->RemoveRendererStateChangeCallback(callback);
         if (audioPolicyClientStubCB_->GetRendererStateChangeCallbackSize() == 0) {
             callbackChangeInfos_[CALLBACK_RENDERER_STATE_CHANGE].isEnable = false;
             SetClientCallbacksEnable(CALLBACK_RENDERER_STATE_CHANGE, false);
         }
-        isAudioRendererEventListenerRegistered = false;
     }
     return SUCCESS;
 }
