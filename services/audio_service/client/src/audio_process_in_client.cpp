@@ -25,7 +25,9 @@
 #include <string>
 #include <mutex>
 #include <thread>
+#include <cmath>
 #include <algorithm>
+#include <deque>
 
 #include "iservice_registry.h"
 #include "system_ability_definition.h"
@@ -253,12 +255,18 @@ private:
     uint32_t totalSizeInFrame_ = 0;
     uint32_t spanSizeInFrame_ = 0;
     uint32_t byteSizePerFrame_ = 0;
-    uint32_t spanSizeInMs_ = 0;
+    double spanSizeInMs_ = 0.0;
     size_t spanSizeInByte_ = 0;
     std::weak_ptr<AudioDataCallback> audioDataCallback_;
     std::weak_ptr<ClientUnderrunCallBack> underrunCallback_;
 
     std::unique_ptr<uint8_t[]> callbackBuffer_ = nullptr;
+    // accumulation buffer for when client preferred span != server span
+    std::deque<uint8_t> clientAccBuf_ = {};
+    std::mutex recordDataMutex_;
+    bool recordDataReady_ = false;
+    double accFrames_ = 0.0; // accumulator (in frames) for scheduling client callbacks
+    int32_t ReadServerSpan(void *outBuf, size_t outBufLen);
 
     std::mutex statusSwitchLock_;
     std::atomic<StreamStatus> *streamStatus_ = nullptr;
@@ -582,29 +590,24 @@ int64_t AudioProcessInClientInner::GetFramesRead()
 
 void AudioProcessInClientInner::SetPreferredFrameSize(int32_t frameSize, bool isRecreate)
 {
-    size_t originalSpanSizeInFrame = static_cast<size_t>(spanSizeInFrame_);
-    size_t tmp = static_cast<size_t>(frameSize);
-    size_t count = static_cast<size_t>(frameSize) / spanSizeInFrame_;
-    size_t rest = static_cast<size_t>(frameSize) % spanSizeInFrame_;
-    if (tmp <= originalSpanSizeInFrame) {
-        clientSpanSizeInFrame_ = originalSpanSizeInFrame;
-    } else if (tmp >= MAX_TIMES * originalSpanSizeInFrame) {
-        clientSpanSizeInFrame_ = MAX_TIMES * originalSpanSizeInFrame;
-    } else {
-        if (rest <= originalSpanSizeInFrame / DIV) {
-            clientSpanSizeInFrame_ = count * spanSizeInFrame_;
-        } else {
-            count++;
-            clientSpanSizeInFrame_ = count * spanSizeInFrame_;
-        }
+    // Allow clients to request callback sizes smaller than server span (e.g. 2.5ms = 120 frames at 48kHz).
+    // Clamp to reasonable bounds [1, MAX_TIMES * spanSizeInFrame_]. Keep integer frame units.
+    size_t requested = static_cast<size_t>(std::max(1, frameSize));
+    size_t minSize = 1;
+    size_t maxSize = MAX_TIMES * static_cast<size_t>(spanSizeInFrame_);
+    if (requested < minSize) {
+        requested = minSize;
     }
-    if (clientByteSizePerFrame_ == 0) {
-        clientSpanSizeInByte_ = count * spanSizeInByte_;
-    } else {
-        clientSpanSizeInByte_ = clientSpanSizeInFrame_ * clientByteSizePerFrame_;
+    if (requested > maxSize) {
+        requested = maxSize;
     }
+    clientSpanSizeInFrame_ = requested;
+
+    // Compute byte size: prefer clientByteSizePerFrame_ when available, otherwise fall back to server byte size per frame.
+    size_t perFrameByte = (clientByteSizePerFrame_ > 0) ? clientByteSizePerFrame_ : static_cast<size_t>(byteSizePerFrame_);
+    clientSpanSizeInByte_ = clientSpanSizeInFrame_ * perFrameByte;
     callbackBuffer_ = std::make_unique<uint8_t[]>(clientSpanSizeInByte_);
-    AUDIO_INFO_LOG("Set preferred callbackBuffer size:%{public}zu", clientSpanSizeInByte_);
+    AUDIO_INFO_LOG("Set preferred callbackBuffer size:%{public}zu frame:%{public}zu", clientSpanSizeInByte_, clientSpanSizeInFrame_);
     memset_s(callbackBuffer_.get(), clientSpanSizeInByte_, 0, clientSpanSizeInByte_);
 }
 
@@ -633,7 +636,8 @@ bool AudioProcessInClientInner::InitAudioBuffer()
 
     audioBuffer_->GetSizeParameter(totalSizeInFrame_, byteSizePerFrame_);
     spanSizeInByte_ = spanSizeInFrame_ * byteSizePerFrame_;
-    spanSizeInMs_ = spanSizeInFrame_ * MILLISECOND_PER_SECOND / processConfig_.streamInfo.samplingRate;
+    spanSizeInMs_ = static_cast<double>(spanSizeInFrame_) * static_cast<double>(MILLISECOND_PER_SECOND) /
+        static_cast<double>(processConfig_.streamInfo.samplingRate);
 
     clientSpanSizeInByte_ = spanSizeInFrame_ * clientByteSizePerFrame_;
     clientSpanSizeInFrame_ = spanSizeInFrame_;
@@ -642,7 +646,7 @@ bool AudioProcessInClientInner::InitAudioBuffer()
     }
 
     AUDIO_INFO_LOG("Using totalSizeInFrame_ %{public}d spanSizeInFrame_ %{public}d byteSizePerFrame_ %{public}d "
-        "spanSizeInByte_ %{public}zu, spanSizeInMs_ %{public}u", totalSizeInFrame_, spanSizeInFrame_,
+        "spanSizeInByte_ %{public}zu, spanSizeInMs_ %{public}.3f", totalSizeInFrame_, spanSizeInFrame_,
         byteSizePerFrame_, spanSizeInByte_, spanSizeInMs_);
 
     callbackBuffer_ = std::make_unique<uint8_t[]>(clientSpanSizeInByte_);
@@ -831,6 +835,39 @@ void AudioProcessInClientInner::WaitForReadableSpace() const
 }
 
 int32_t AudioProcessInClientInner::ReadFromProcessClient() const
+
+int32_t AudioProcessInClientInner::ReadServerSpan(void *outBuf, size_t outBufLen)
+{
+    CHECK_AND_RETURN_RET_LOG(audioBuffer_ != nullptr, ERR_INVALID_HANDLE,
+        "%{public}s audio buffer is null.", __func__);
+    WaitForReadableSpace();
+    uint64_t curReadPos = audioBuffer_->GetCurReadFrame();
+    RingBufferWrapper ringBuffer;
+    int32_t ret = audioBuffer_->GetAllReadableBufferFromPosFrame(curReadPos, ringBuffer);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS && (ringBuffer.dataLength >= spanSizeInByte_),
+        ERR_OPERATION_FAILED, "get client mmap read buffer failed, ret %{public}d.", ret);
+    if (outBufLen < spanSizeInByte_) {
+        AUDIO_ERR_LOG("outBuf too small %{public}zu < %{public}zu", outBufLen, spanSizeInByte_);
+        return ERR_INVALID_PARAM;
+    }
+
+    ringBuffer.dataLength = spanSizeInByte_;
+    // copy into provided buffer
+    ret = RingBufferWrapper{
+        .basicBufferDescs = {{
+            {.buffer = static_cast<uint8_t *>(outBuf), .bufLength = outBufLen},
+            {.buffer = nullptr, .bufLength = 0}}},
+        .dataLength = spanSizeInByte_}.CopyInputBufferValueToCurBuffer(ringBuffer);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "%{public}s memcpy fail, ret %{public}d,"
+        " spanSizeInByte %{public}zu.", __func__, ret, spanSizeInByte_);
+    DumpFileUtil::WriteDumpFile(dumpFile_, outBuf, spanSizeInByte_);
+    VolumeTools::DfxOperation(BufferDesc{.buffer = static_cast<uint8_t *>(outBuf),
+        .bufLength = outBufLen, .dataLength = spanSizeInByte_},
+        processConfig_.streamInfo, logUtilsTag_, volumeDataCount_);
+
+    ringBuffer.SetBuffersValueWithSpecifyDataLen(0);
+    return SUCCESS;
+}
 {
     CHECK_AND_RETURN_RET_LOG(audioBuffer_ != nullptr, ERR_INVALID_HANDLE,
         "%{public}s audio buffer is null.", __func__);
@@ -866,7 +903,12 @@ int32_t AudioProcessInClientInner::GetBufferDesc(BufferDesc &bufDesc) const
     Trace trace("AudioProcessInClient::GetBufferDesc");
 
     if (processConfig_.audioMode == AUDIO_MODE_RECORD) {
-        ReadFromProcessClient();
+        std::lock_guard<std::mutex> lock(const_cast<std::mutex &>(recordDataMutex_));
+        if (const_cast<AudioProcessInClientInner *>(this)->recordDataReady_) {
+            const_cast<AudioProcessInClientInner *>(this)->recordDataReady_ = false;
+        } else {
+            ReadFromProcessClient();
+        }
     }
 
     bufDesc.buffer = callbackBuffer_.get();
@@ -1501,7 +1543,30 @@ bool AudioProcessInClientInner::RecordProcessCallbackFuc(uint64_t &curReadPos, i
         return true;
     }
 
-    CallClientHandleCurrent();
+    // Read one server span into local buffer and accumulate/split into client callbacks
+    std::shared_ptr<AudioDataCallback> cb = audioDataCallback_.lock();
+    CHECK_AND_RETURN_RET_LOG(cb != nullptr, true, "audio data callback is null.");
+    std::vector<uint8_t> serverBuf(spanSizeInByte_);
+    int32_t ret = ReadServerSpan(serverBuf.data(), serverBuf.size());
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, true, "ReadServerSpan failed.");
+
+    // append to accumulation buffer
+    clientAccBuf_.insert(clientAccBuf_.end(), serverBuf.begin(), serverBuf.end());
+
+    // while we have enough data for one client callback, deliver it
+    while (clientAccBuf_.size() >= clientSpanSizeInByte_) {
+        // copy chunk to callbackBuffer_
+        std::copy_n(clientAccBuf_.begin(), clientSpanSizeInByte_, callbackBuffer_.get());
+        {
+            std::lock_guard<std::mutex> lock(recordDataMutex_);
+            recordDataReady_ = true;
+        }
+        cb->OnHandleData(clientSpanSizeInByte_);
+        // remove used bytes from front
+        for (size_t i = 0; i < clientSpanSizeInByte_; ++i) {
+            clientAccBuf_.pop_front();
+        }
+    }
 
     curReadPos = audioBuffer_->GetCurReadFrame();
     int32_t recordFinish = RecordFinishHandleCurrent(curReadPos, clientReadCost);
@@ -1673,8 +1738,21 @@ bool AudioProcessInClientInner::ProcessCallbackFuc(uint64_t &curWritePos)
     }
 
     CheckOperations();
-    // call client write
-    CallClientHandleCurrent();
+    // schedule client write according to accumulated frames
+    if (clientSpanSizeInFrame_ == 0) {
+        CallClientHandleCurrent();
+    } else {
+        accFrames_ += static_cast<double>(spanSizeInFrame_);
+        int safety = 0;
+        while (static_cast<double>(clientSpanSizeInFrame_) > 0.0 &&
+               accFrames_ + 1e-9 >= static_cast<double>(clientSpanSizeInFrame_)) {
+            CallClientHandleCurrent();
+            accFrames_ -= static_cast<double>(clientSpanSizeInFrame_);
+            if (++safety > 16) { // avoid pathological infinite loops
+                break;
+            }
+        }
+    }
     // client write done, check if time out
 
     traceLoop.End();
@@ -1715,7 +1793,7 @@ void AudioProcessInClientInner::CheckIfWakeUpTooLate(int64_t &curTime, int64_t &
 {
     curTime = ClockTime::GetCurNano();
     int64_t round = static_cast<int64_t>(spanSizeInFrame_ == 0 ? 1 : clientSpanSizeInFrame_ / spanSizeInFrame_);
-    int64_t clientBufferDurationInMs = static_cast<int64_t>(spanSizeInMs_) * ONE_MILLISECOND_DURATION * round;
+    int64_t clientBufferDurationInMs = static_cast<int64_t>(std::llround(spanSizeInMs_ * ONE_MILLISECOND_DURATION * round));
     if (wakeUpTime - curTime > clientBufferDurationInMs + clientWriteCost) {
         Trace trace("BigWakeUpTime curTime[" + std::to_string(curTime) + "] target[" + std::to_string(wakeUpTime) +
             "] delay " + std::to_string(wakeUpTime - curTime) + "ns");

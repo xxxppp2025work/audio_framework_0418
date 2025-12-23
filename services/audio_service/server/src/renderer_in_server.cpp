@@ -26,6 +26,7 @@
 #include "audio_utils.h"
 #include "audio_service.h"
 #include "futex_tool.h"
+#include <cmath>
 #include "xperf_adapter.h"
 #include "i_stream_manager.h"
 #ifdef RESSCHE_ENABLE
@@ -163,10 +164,11 @@ int32_t RendererInServer::ConfigServerBuffer()
 
     CHECK_AND_RETURN_RET_LOG(CreateServerBuffer() == SUCCESS, ERR_OPERATION_FAILED, "CreateServerBuffer failed");
 
-    uint32_t spanTime = spanSizeInFrame_ * AUDIO_MS_PER_SECOND /
-        (processConfig_.streamInfo.customSampleRate == 0 ? processConfig_.streamInfo.samplingRate :
-        processConfig_.streamInfo.customSampleRate);
-    audioCheckFreq_ = threshold * AUDIO_MS_PER_SECOND / spanTime;
+    double spanTimeMs = static_cast<double>(spanSizeInFrame_) * static_cast<double>(AUDIO_MS_PER_SECOND) /
+        static_cast<double>((processConfig_.streamInfo.customSampleRate == 0 ?
+        processConfig_.streamInfo.samplingRate : processConfig_.streamInfo.customSampleRate));
+    audioCheckFreq_ = static_cast<uint32_t>(std::llround(static_cast<double>(threshold) *
+        static_cast<double>(AUDIO_MS_PER_SECOND) / spanTimeMs));
 
     isBufferConfiged_ = true;
     isInited_ = true;

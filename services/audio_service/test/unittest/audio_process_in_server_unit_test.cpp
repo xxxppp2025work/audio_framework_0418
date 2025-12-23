@@ -1981,11 +1981,11 @@ HWTEST(AudioProcessInServerUnitTest, InitRendererStream_001, TestSize.Level1)
     sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
     EXPECT_NE(audioProcessInServer, nullptr);
 
-    uint32_t spanTime = 5;
+    double spanTimeMs = 5.0;
     AudioStreamInfo client {SAMPLE_RATE_16000, AudioEncodingType::ENCODING_PCM, SAMPLE_F32LE, STEREO};
     AudioStreamInfo server {SAMPLE_RATE_48000, AudioEncodingType::ENCODING_PCM, SAMPLE_F32LE, STEREO};
 
-    audioProcessInServer->InitRendererStream(spanTime, client, server);
+    audioProcessInServer->InitRendererStream(spanTimeMs, client, server);
     EXPECT_NE(audioProcessInServer->resampleBuffer_.buffer, nullptr);
 }
 
@@ -2002,11 +2002,11 @@ HWTEST(AudioProcessInServerUnitTest, InitRendererStream_002, TestSize.Level1)
     sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
     EXPECT_NE(audioProcessInServer, nullptr);
 
-    uint32_t spanTime = 5;
+    double spanTimeMs = 5.0;
     AudioStreamInfo client {SAMPLE_RATE_16000, AudioEncodingType::ENCODING_PCM, SAMPLE_S16LE, MONO};
     AudioStreamInfo server {SAMPLE_RATE_48000, AudioEncodingType::ENCODING_PCM, SAMPLE_F32LE, STEREO};
 
-    audioProcessInServer->InitRendererStream(spanTime, client, server);
+    audioProcessInServer->InitRendererStream(spanTimeMs, client, server);
     EXPECT_NE(audioProcessInServer->f32Buffer_.buffer, nullptr);
     EXPECT_NE(audioProcessInServer->resampleBuffer_.buffer, nullptr);
 }
@@ -2024,11 +2024,11 @@ HWTEST(AudioProcessInServerUnitTest, InitRendererStream_003, TestSize.Level1)
     sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
     EXPECT_NE(audioProcessInServer, nullptr);
 
-    uint32_t spanTime = 5;
+    double spanTimeMs = 5.0;
     AudioStreamInfo client {SAMPLE_RATE_48000, AudioEncodingType::ENCODING_PCM, SAMPLE_F32LE, MONO};
     AudioStreamInfo server {SAMPLE_RATE_48000, AudioEncodingType::ENCODING_PCM, SAMPLE_F32LE, STEREO};
 
-    audioProcessInServer->InitRendererStream(spanTime, client, server);
+    audioProcessInServer->InitRendererStream(spanTimeMs, client, server);
     EXPECT_NE(audioProcessInServer->convertedBuffer_.buffer, nullptr);
 }
 

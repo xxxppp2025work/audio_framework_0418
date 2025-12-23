@@ -1358,7 +1358,10 @@ void CapturerInClientInner::SetPreferredFrameSize(int32_t frameSize, bool isRecr
     AUDIO_INFO_LOG("NSetPreferredFrameSize to %{public}d", frameSize);
     int32_t sampleRate = clientConfig_.streamInfo.samplingRate;
     CHECK_AND_RETURN(sampleRate != 0);
-    int32_t duration = frameSize * AUDIO_US_PER_SECOND / sampleRate * AUDIO_MS_PER_SECOND;
+    // duration expects microseconds: duration_us = frames * 1e6 / sampleRate
+    int32_t duration = static_cast<int32_t>(std::llround(
+        static_cast<double>(frameSize) * static_cast<double>(AUDIO_US_PER_SECOND) /
+        static_cast<double>(sampleRate)));
     InitCallbackBuffer(duration);
 }
 

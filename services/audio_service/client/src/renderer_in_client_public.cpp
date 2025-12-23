@@ -318,7 +318,10 @@ bool RendererInClientInner::GetAudioTime(Timestamp &timestamp, Timestamp::Timest
             std::chrono::system_clock::now().time_since_epoch()).count());
         int64_t deltaTimeStamp = (static_cast<int64_t>(timeNow) - static_cast<int64_t>(timestampHdi)) * AUDIO_NS_PER_US;
         uint64_t paWriteIndexNs = paWriteIndex * AUDIO_NS_PER_US;
-        uint64_t readPosNs = readPos * AUDIO_MS_PER_SECOND / curStreamParams_.samplingRate * AUDIO_US_PER_S;
+        // convert readPos (frames) to nanoseconds precisely: round(readPos * 1e9 / sampleRate)
+        uint64_t readPosNs = static_cast<uint64_t>(std::llround(
+            static_cast<double>(readPos) * static_cast<double>(AUDIO_NS_PER_SECOND) /
+            static_cast<double>(curStreamParams_.samplingRate)));
 
         int64_t deltaPaWriteIndexNs = static_cast<int64_t>(readPosNs) - static_cast<int64_t>(paWriteIndexNs);
         int64_t cacheTimeNow = cacheTime - deltaTimeStamp + deltaPaWriteIndexNs;

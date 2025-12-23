@@ -21,6 +21,7 @@
 #include "audio_stream_common.h"
 
 #include "securec.h"
+#include <cmath>
 #include "xperf_adapter.h"
 #include "iprocess_cb.h"
 #include "audio_errors.h"
@@ -773,11 +774,16 @@ void AllocateBufferDesc(size_t spanSizeInByte, BufferDesc &buffer,  std::unique_
     buffer.dataLength = spanSizeInByte;
 }
 
-size_t CalcSpanSize(uint32_t spanTime, AudioSamplingRate samplingRate, AudioChannel channels,
+size_t CalcSpanSize(double spanTimeMs, AudioSamplingRate samplingRate, AudioChannel channels,
     AudioSampleFormat format)
 {
-    uint32_t bufferSpanSizeInFrame = spanTime * samplingRate / AUDIO_MS_PER_SECOND;
-    size_t spanSizeInByte = static_cast<size_t>(channels * PcmFormatToBits(format) * bufferSpanSizeInFrame);
+    int64_t bufferSpanSizeInFrame = std::llround(spanTimeMs * static_cast<double>(samplingRate) /
+        static_cast<double>(AUDIO_MS_PER_SECOND));
+    if (bufferSpanSizeInFrame < 0) {
+        bufferSpanSizeInFrame = 0;
+    }
+    size_t spanSizeInByte = static_cast<size_t>(static_cast<size_t>(channels) * PcmFormatToBits(format) *
+        static_cast<size_t>(bufferSpanSizeInFrame));
     return spanSizeInByte;
 }
 
@@ -790,7 +796,7 @@ void AudioProcessInServer::InitCapturerStream(uint32_t spanSizeInByte,
     }
 }
 
-void AudioProcessInServer::InitRendererStream(uint32_t spanTime,
+void AudioProcessInServer::InitRendererStream(double spanTimeMs,
     const AudioStreamInfo &clientStreamInfo, const AudioStreamInfo &serverStreamInfo)
 {
     AudioStreamInfo resampleStreamInfo = clientStreamInfo;
@@ -804,14 +810,14 @@ void AudioProcessInServer::InitRendererStream(uint32_t spanTime,
             clientToResampleKey_.dstFormat = resampleStreamInfo.format;
             
             handleRendererDataType_ = handleRendererDataType_ | CONVERT_TO_F32_ACTION;
-            auto f32SpanSize = CalcSpanSize(spanTime, clientStreamInfo.samplingRate, clientStreamInfo.channels,
+            auto f32SpanSize = CalcSpanSize(spanTimeMs, clientStreamInfo.samplingRate, clientStreamInfo.channels,
                 resampleStreamInfo.format);
             AllocateBufferDesc(f32SpanSize, f32Buffer_, f32BufferNew_);
         }
         resampler_ = std::make_unique<HPAE::ProResampler>(clientStreamInfo.samplingRate,
             serverStreamInfo.samplingRate, clientStreamInfo.channels, 1);
         handleRendererDataType_ = handleRendererDataType_ | RESAMPLE_ACTION;
-        auto resampleSpanSize = CalcSpanSize(spanTime, serverStreamInfo.samplingRate,
+        auto resampleSpanSize = CalcSpanSize(spanTimeMs, serverStreamInfo.samplingRate,
             clientStreamInfo.channels, resampleStreamInfo.format);
         AllocateBufferDesc(resampleSpanSize, resampleBuffer_, resampleBufferNew_);
     }
@@ -823,7 +829,7 @@ void AudioProcessInServer::InitRendererStream(uint32_t spanTime,
         dataToServerKey_.dstFormat = serverStreamInfo.format;
 
         handleRendererDataType_ = handleRendererDataType_ | CONVERT_TO_SERVER_ACTION;
-        auto convertBufferSpanSize = CalcSpanSize(spanTime, serverStreamInfo.samplingRate,
+        auto convertBufferSpanSize = CalcSpanSize(spanTimeMs, serverStreamInfo.samplingRate,
             serverStreamInfo.channels, serverStreamInfo.format);
         AllocateBufferDesc(convertBufferSpanSize, convertedBuffer_, convertedBufferNew_);
     }
@@ -903,15 +909,17 @@ int32_t AudioProcessInServer::ConfigProcessBuffer(uint32_t &totalSizeInframe,
     
     serverStreamInfo_ = serverStreamInfo;
 
-    uint32_t spanTime = spanSizeInframe * AUDIO_MS_PER_SECOND / serverStreamInfo.samplingRate;
-    spanSizeInframe_ = spanTime * processConfig_.streamInfo.samplingRate / AUDIO_MS_PER_SECOND;
+    double spanTimeMs = static_cast<double>(spanSizeInframe) * static_cast<double>(AUDIO_MS_PER_SECOND) /
+        static_cast<double>(serverStreamInfo.samplingRate);
+    spanSizeInframe_ = static_cast<uint32_t>(std::llround(static_cast<double>(spanSizeInframe) *
+        static_cast<double>(processConfig_.streamInfo.samplingRate) / static_cast<double>(serverStreamInfo.samplingRate)));
     totalSizeInframe_ = totalSizeInframe / spanSizeInframe * spanSizeInframe_;
     uint32_t channel = processConfig_.streamInfo.channels;
     uint32_t formatbyte = PcmFormatToBits(processConfig_.streamInfo.format);
     byteSizePerFrame_ = channel * formatbyte;
 
     if (processConfig_.audioMode == AUDIO_MODE_PLAYBACK) {
-        InitRendererStream(spanTime, processConfig_.streamInfo, serverStreamInfo);
+        InitRendererStream(spanTimeMs, processConfig_.streamInfo, serverStreamInfo);
     } else {
         size_t spanSizeInByte = static_cast<size_t>(spanSizeInframe_ * byteSizePerFrame_);
         InitCapturerStream(spanSizeInByte, processConfig_.streamInfo, serverStreamInfo);
@@ -923,7 +931,8 @@ int32_t AudioProcessInServer::ConfigProcessBuffer(uint32_t &totalSizeInframe,
     CHECK_AND_RETURN_RET_LOG(streamStatus_ != nullptr, ERR_OPERATION_FAILED, "Create process buffer failed.");
     isBufferConfiged_ = true;
     isInited_ = true;
-    audioCheckFreq_ = threshold * AUDIO_MS_PER_SECOND / spanTime;
+    audioCheckFreq_ = static_cast<uint32_t>(std::llround(static_cast<double>(threshold) *
+        static_cast<double>(AUDIO_MS_PER_SECOND) / spanTimeMs));
     return SUCCESS;
 }
 

@@ -885,6 +885,7 @@ ohos_unittest("audio_process_in_client_unit_test") {
     "../../../../services/audio_service/server/src/audio_workgroup.cpp",
     "../../../../services/audio_service/server/src/audio_resource_service.cpp",
     "./client/audio_process_in_client_unit_test.cpp",
+    "./client/span_ms_mixed_unit_test.cpp",
   ]
 
   configs = [

@@ -188,7 +188,7 @@ private:
     void PrepareStreamDataBufferInner(size_t spanSizeInByte, RingBufferWrapper &ringBuffer, BufferDesc &dstBufferDesc);
     AudioProcessInServer(const AudioProcessConfig &processConfig, ProcessReleaseCallback *releaseCallback);
     int32_t InitBufferStatus();
-    void InitRendererStream(uint32_t spanTime,
+    void InitRendererStream(double spanTimeMs,
         const AudioStreamInfo &clientStreamInfo, const AudioStreamInfo &serverStreamInfo);
     void InitCapturerStream(uint32_t spanSizeInByte,
         const AudioStreamInfo &clientStreamInfo, const AudioStreamInfo &serverStreamInfo);

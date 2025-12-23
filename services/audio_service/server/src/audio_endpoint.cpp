@@ -25,6 +25,7 @@
 #include "audio_schedule.h"
 #include "audio_qosmanager.h"
 #include "audio_utils.h"
+#include <cmath>
 #include "manager/hdi_adapter_manager.h"
 #include "format_converter.h"
 #include "policy_handler.h"
@@ -721,12 +722,13 @@ int32_t AudioEndpointInner::PrepareDeviceBuffer(const AudioDeviceDescriptor &dev
         "get adapter buffer Info fail, ret %{public}d.", ret);
 
     // spanDuration_ may be less than the correct time of dstSpanSizeInframe_.
-    spanDuration_ = static_cast<int64_t>(dstSpanSizeInframe_) * AUDIO_NS_PER_SECOND /
-        static_cast<int64_t>(dstStreamInfo_.samplingRate);
-    int64_t temp = spanDuration_ / 5 * 3; // 3/5 spanDuration
+    spanDuration_ = static_cast<int64_t>(std::llround(static_cast<double>(dstSpanSizeInframe_) *
+        static_cast<double>(AUDIO_NS_PER_SECOND) / static_cast<double>(dstStreamInfo_.samplingRate)));
+    int64_t temp = static_cast<int64_t>(std::llround(static_cast<double>(spanDuration_) / 5.0 * 3.0)); // 3/5 spanDuration
     int64_t setTime = -1;
-    int64_t maxSetTime = (static_cast<int64_t>(dstTotalSizeInframe_ - dstSpanSizeInframe_)) *
-        AUDIO_NS_PER_SECOND / static_cast<int64_t>(dstStreamInfo_.samplingRate);
+    int64_t maxSetTime = static_cast<int64_t>(std::llround(
+        static_cast<double>(dstTotalSizeInframe_ - dstSpanSizeInframe_) * static_cast<double>(AUDIO_NS_PER_SECOND) /
+        static_cast<double>(dstStreamInfo_.samplingRate)));
     GetSysPara("persist.multimedia.serveraheadreadtime", setTime);
     temp = setTime > 0 && setTime < maxSetTime ? setTime : temp;
     serverAheadReadTime_ = temp < ONE_MILLISECOND_DURATION ? ONE_MILLISECOND_DURATION : temp; // at least 1ms ahead.
@@ -1740,11 +1742,15 @@ void AudioEndpointInner::UpdateVirtualDeviceHandleInfo()
         ", timeInNano_: %{public}" PRId64" ", currentNanoTime, timeInNano_.load());
     int64_t increasedTime = currentNanoTime - timeInNano_;
     // Calculate the frame position increment based on the current and previous time, and update the frame position
-    uint64_t increasedFrame = dstStreamInfo_.samplingRate / AUDIO_MS_PER_SECOND
-        * static_cast<uint64_t>(increasedTime) / AUDIO_US_PER_SECOND;
+    // increasedTime is in ns. Compute increased frames = round(samplingRate * increasedTime / 1e9)
+    double framesD = static_cast<double>(dstStreamInfo_.samplingRate) *
+        static_cast<double>(increasedTime) / static_cast<double>(AUDIO_NS_PER_SECOND);
+    uint64_t increasedFrame = static_cast<uint64_t>(std::llround(framesD));
     posInFrame_ += increasedFrame;
-    // Calculate the new time in nanoseconds based on the updated frame position
-    timeInNano_ += increasedFrame * AUDIO_US_PER_SECOND / dstStreamInfo_.samplingRate * AUDIO_MS_PER_SECOND;
+    // Recompute timeInNano_ advance based on frames -> ns with rounding to avoid truncation
+    double incTimeNsD = static_cast<double>(increasedFrame) *
+        static_cast<double>(AUDIO_NS_PER_SECOND) / static_cast<double>(dstStreamInfo_.samplingRate);
+    timeInNano_ += static_cast<int64_t>(std::llround(incTimeNsD));
 
     Trace infoTrace("AudioEndpoint::UpdateVirtualDeviceHandleInfo posInFrame: " + std::to_string(posInFrame_) +
         " incFrame: " + std::to_string(increasedFrame) + " timeInNano:  " + std::to_string(timeInNano_));
