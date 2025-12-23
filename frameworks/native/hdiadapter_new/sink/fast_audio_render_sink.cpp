@@ -658,5 +658,17 @@ void FastAudioRenderSink::PreparePosition(void)
         curWritePos_);
 #endif
 }
+
+int32_t FastAudioRenderSink::UpdateActiveDevice(std::vector<DeviceType> &outputDevices)
+{
+    CHECK_AND_RETURN_RET_LOG(!outputDevices.empty() && outputDevices.size() == 1, ERR_INVALID_PARAM, "invalid device");
+    currentActiveDevice_ = outputDevices[0];
+    return SUCCESS;
+}
+
+bool FastAudioRenderSink::IsInA2dpOffload()
+{
+    return currentActiveDevice_ == DEVICE_TYPE_BLUETOOTH_A2DP;
+}
 } // namespace AudioStandard
 } // namespace OHOS
