@@ -595,7 +595,7 @@ void AudioDeviceCommon::FetchOutputDevice(std::vector<std::shared_ptr<AudioRende
             int32_t ret = HandleScoOutputDeviceFetched(descs.front(), rendererChangeInfos, reason);
             CHECK_AND_RETURN_LOG(ret == SUCCESS, "sco [%{public}s] is not connected yet", encryptMacAddr.c_str());
         } else if (descs.front()->deviceType_ == DEVICE_TYPE_USB_ARM_HEADSET) {
-            audioEcManager_.ActivateArmDevice(descs.front()->macAddress_, descs.front()->deviceRole_);
+            audioEcManager_.ActivateArmDevice(descs.front());
         }
         if (needUpdateActiveDevice) {
             isUpdateActiveDevice = audioActiveDevice_.UpdateDevice(descs.front(), reason, rendererChangeInfo);
@@ -1139,7 +1139,7 @@ void AudioDeviceCommon::FetchInputDeviceInner(
         HandleBluetoothInputDeviceFetched(desc, capturerChangeInfos, sourceType);
         CHECK_AND_RETURN_LOG(desc != nullptr, "desc is nullptr");
         if (desc->deviceType_ == DEVICE_TYPE_USB_ARM_HEADSET) {
-            audioEcManager_.ActivateArmDevice(desc->macAddress_, desc->deviceRole_);
+            audioEcManager_.ActivateArmDevice(desc);
         }
         if (needUpdateActiveDevice) {
             std::shared_ptr<AudioDeviceDescriptor> preferredDesc = audioAffinityManager_.GetCapturerDevice(clientUID);
@@ -1282,7 +1282,7 @@ void AudioDeviceCommon::FetchInputDeviceWhenNoRunningStream()
     }
     audioActiveDevice_.SetCurrentInputDevice(*desc);
     if (desc->deviceType_ == DEVICE_TYPE_USB_ARM_HEADSET) {
-        audioEcManager_.PresetArmIdleInput(desc->macAddress_);
+        audioEcManager_.PresetArmIdleInput(desc);
     }
     DeviceType deviceType = audioActiveDevice_.GetCurrentInputDeviceType();
     AUDIO_DEBUG_LOG("currentActiveInputDevice update %{public}d", deviceType);
