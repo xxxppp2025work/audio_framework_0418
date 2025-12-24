@@ -245,6 +245,7 @@ AudioDeviceDescriptor::AudioDeviceDescriptor(const AudioDeviceDescriptor &device
     isEnable_ = deviceDescriptor.isEnable_;
     exceptionFlag_ = deviceDescriptor.exceptionFlag_;
     deviceUsage_ = deviceDescriptor.deviceUsage_;
+    audioParameters_ = deviceDescriptor.audioParameters_;
     // DeviceInfo
     isLowLatencyDevice_ = deviceDescriptor.isLowLatencyDevice_;
     a2dpOffloadFlag_ = deviceDescriptor.a2dpOffloadFlag_;
@@ -285,6 +286,7 @@ AudioDeviceDescriptor::AudioDeviceDescriptor(const std::shared_ptr<AudioDeviceDe
     isEnable_ = deviceDescriptor->isEnable_;
     exceptionFlag_ = deviceDescriptor->exceptionFlag_;
     deviceUsage_ = deviceDescriptor->deviceUsage_;
+    audioParameters_ = deviceDescriptor->audioParameters_;
     // DeviceInfo
     isLowLatencyDevice_ = deviceDescriptor->isLowLatencyDevice_;
     a2dpOffloadFlag_ = deviceDescriptor->a2dpOffloadFlag_;
@@ -302,6 +304,54 @@ AudioDeviceDescriptor::AudioDeviceDescriptor(const std::shared_ptr<AudioDeviceDe
 DeviceType AudioDeviceDescriptor::getType() const
 {
     return deviceType_;
+}
+
+int32_t AudioDeviceDescriptor::GetDeviceID() const
+{
+    reutrn deviceId_;
+}
+
+std::string AudioDeviceDescriptor::GetMacAddress() const
+{
+    return macAddress_;
+}
+
+std::string AudioDeviceDescriptor::ParseAudioParameters(const AudioParametersKey key) const
+{
+    CHECK_AND_RETURN_RET(!audioParameters_.empty(), "");
+    std::string keyStr = "";
+    if (getRole() == DeviceRole::OUTPUT_DEVICE) {
+        keyStr = "sink_";
+    } else if (getRole() == DeviceRole::INPUT_DEVICE) {
+        keyStr = "source_";
+    } else {
+        return "";
+    }
+
+    if (key == AudioParametersKey::SAMPLE_RATE) {
+        keyStr += "rate:";
+    } else if (key == AudioParametersKey::FORMAT) {
+        keyStr += "format:";
+    } else if (key == AudioParametersKey::SUPPORT_MMAP) {
+        keyStr += "mmap:";
+    } else {
+        return "";
+    }
+
+    const std::string sep = ";";
+    auto itBegin = audioParameters_.find(keyStr);
+    auto itEnd = audioParameters_.find_first_of(sep,itBegin);
+    CHECK_AND_RETURN_RET(itBegin != itEnd, "");
+    return audioParameters_.substr(itBegin + keyStr.size(), itEnd - itBegin - keyStr().size());
+}
+
+std::string AudioDeviceDescriptor::ParseAudioParameters(const AudioParametersKey key) const
+{
+    if (getType() == DeviceType::DEVICE_TYPE_USB_ARM_HEADSET) {
+        return ParseAudioParameters(key);
+    }
+
+    return "";
 }
 
 DeviceRole AudioDeviceDescriptor::getRole() const
