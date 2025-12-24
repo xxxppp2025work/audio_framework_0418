@@ -178,9 +178,10 @@ static void GetUsbModuleInfo(string deviceInfo, AudioModuleInfo &moduleInfo)
             "convert invalid moduleInfo.channels: %{public}s", moduleInfo.channels.c_str());
 
         uint32_t bufferSize = rateValue * channelValue *
-            AudioPolicyUtils::GetInstance().PcmFormatToBytes(static_cast<AudioSampleFormat>(
-                formatFromParserStrToEnum[moduleInfo.format])) * BUFFER_CALC_20MS / static_cast<uint32_t>(MS_PER_S);
+            AudioPolicyUtils::GetInstance().PcmFormatToBytes(formatStrToEnum[moduleInfo.format]) *
+            BUFFER_CALC_20MS / static_cast<uint32_t>(MS_PER_S);
         moduleInfo.bufferSize = std::to_string(bufferSize);
+        AUDIO_INFO_LOG("update arm usb buffer size: %{public}s", moduleInfo.bufferSize.c_str());
     }
 }
 
@@ -549,8 +550,9 @@ void AudioEcManager::ResetAudioEcInfo()
     audioEcInfo_.outputDevice.deviceType_ = DEVICE_TYPE_NONE;
 }
 
-void AudioEcManager::PresetArmIdleInput(const string& address)
+void AudioEcManager::PresetArmIdleInput(const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc)
 {
+    std::string address = deviceDesc->GetMacAddress();
     AUDIO_INFO_LOG("Entry. address=%{public}s", GetEncryptAddr(address).c_str());
     std::list<AudioModuleInfo> moduleInfoList;
     bool ret = audioConfigManager_.GetModuleListByType(ClassType::TYPE_USB, moduleInfoList);
@@ -558,7 +560,7 @@ void AudioEcManager::PresetArmIdleInput(const string& address)
     for (auto &moduleInfo : moduleInfoList) {
         DeviceRole configRole = moduleInfo.role == "sink" ? OUTPUT_DEVICE : INPUT_DEVICE;
         if (configRole != INPUT_DEVICE) {continue;}
-        UpdateArmModuleInfo(address, INPUT_DEVICE, moduleInfo);
+        UpdateArmModuleInfo(deviceDesc, moduleInfo);
         if (isEcFeatureEnable_) {
             usbSourceModuleInfo_ = moduleInfo;
         }
@@ -566,8 +568,11 @@ void AudioEcManager::PresetArmIdleInput(const string& address)
     }
 }
 
-void AudioEcManager::ActivateArmDevice(const string& address, const DeviceRole role)
+void AudioEcManager::ActivateArmDevice(const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc)
 {
+    CHECK_AND_RETURN_LOG(deviceDesc != nullptr, "AudioDeviceDescriptor is nullptr");
+    std::string address = deviceDesc->GetMacAddress();
+    DeviceRole role = deviceDesc->getRole();
     AUDIO_INFO_LOG("address=%{public}s, role=%{public}d", GetEncryptAddr(address).c_str(), role);
     string &activeArmAddr = role == INPUT_DEVICE ? activeArmInputAddr_ : activeArmOutputAddr_;
     CHECK_AND_RETURN_LOG(address != activeArmAddr, "usb device addr already active");
@@ -583,7 +588,7 @@ void AudioEcManager::ActivateArmDevice(const string& address, const DeviceRole r
                 AudioPolicyUtils::GetInstance().GetSinkPortName(audioActiveDevice_.GetCurrentOutputDeviceType()));
             audioIOHandleMap_.ClosePortAndEraseIOHandle(moduleInfo.name);
         }
-        UpdateArmModuleInfo(address, role, moduleInfo);
+        UpdateArmModuleInfo(device, moduleInfo);
         if (isEcFeatureEnable_) {
             if (role == OUTPUT_DEVICE) {
                 int32_t ret = audioIOHandleMap_.OpenPortAndInsertIOHandle(moduleInfo.name, moduleInfo);
@@ -623,28 +628,37 @@ void AudioEcManager::CloseUsbArmDevice(const AudioDeviceDescriptor &device)
     activeArmAddr = "";
 }
 
-void AudioEcManager::UpdateArmModuleInfo(const string& address, const DeviceRole role, AudioModuleInfo& moduleInfo)
+void AudioEcManager::UpdateArmModuleInfo(const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc,
+    AudioModuleInfo& moduleInfo)
 {
-    string condition = string("address=") + address + " role=" + to_string(role);
-    string deviceInfo = AudioServerProxy::GetInstance().GetAudioParameterProxy(LOCAL_NETWORK_ID, USB_DEVICE,
-        condition);
-    AUDIO_INFO_LOG("device info from usb hal is %{public}s", deviceInfo.c_str());
-    if (!deviceInfo.empty()) {
-        GetUsbModuleInfo(deviceInfo, moduleInfo);
-        if (isEcFeatureEnable_) {
-            uint32_t rateValue = 0;
-            uint32_t channelValue = 0;
-            CHECK_AND_RETURN_LOG(StringConverter(moduleInfo.rate, rateValue),
-                "convert invalid moduleInfo.rate: %{public}s", moduleInfo.rate.c_str());
-            CHECK_AND_RETURN_LOG(StringConverter(moduleInfo.channels, channelValue),
-                "convert invalid moduleInfo.channels: %{public}s", moduleInfo.channels.c_str());
-            uint32_t bufferSize = rateValue * channelValue *
-                AudioPolicyUtils::GetInstance().PcmFormatToBytes(formatStrToEnum[moduleInfo.format]) *
-                RENDER_FRAME_INTERVAL_IN_SECONDS;
-            moduleInfo.bufferSize = std::to_string(bufferSize);
-            AUDIO_INFO_LOG("update arm usb buffer size: %{public}s", moduleInfo.bufferSize.c_str());
-        }
+    CHECK_AND_RETURN_LOG(deviceDesc != nullptr, "AudioDeviceDescriptor is nullptr");
+    std::string halRate = deviceDesc->ParseAudioParameters(AudioDeviceDescriptor::AudioParametersKey::SAMPLE_RATE);
+    std::string halFormat = deviceDesc->ParseAudioParameters(AudioDeviceDescriptor::AudioParametersKey::FORMAT);
+    AUDIO_INFO_LOG("RATE from hal is: %{public}s, formate from hal is: %{public}s",
+        halRate.c_str(), halFormat.c_str());
+    if (!halRate.empty()) {
+        moduleInfo.rate = halRate;
     }
+    if (!halFormat.empty()) {
+        moduleInfo.format = halFormat;
+    }
+
+    if (!moduleInfo.rate.empty() && !moduleInfo.format.empty() && !moduleInfo.channels.empty()) {
+        uint32_t rateValue = 0;
+        uint32_t channelValue = 0;
+        CHECK_AND_RETURN_LOG(StringConverter(moduleInfo.rate, rateValue),
+            "convert invalid moduleInfo.rate: %{public}s", moduleInfo.rate.c_str());
+        CHECK_AND_RETURN_LOG(StringConverter(moduleInfo.channels, channelValue),
+            "convert invalid moduleInfo.channels: %{public}s", moduleInfo.channels.c_str());
+
+        uint32_t bufferSize = rateValue * channelValue *
+            AudioPolicyUtils::GetInstance().PcmFormatToBytes(formatStrToEnum[moduleInfo.format]) *
+            BUFFER_CALC_20MS / static_cast<uint32_t>(MS_PER_S);
+        moduleInfo.bufferSize = std::to_string(bufferSize);
+        AUDIO_INFO_LOG("update arm usb buffer size: %{public}s", moduleInfo.bufferSize.c_str());
+    }
+    
+    moduleInfo.macAddress = device.GetMacAddress;
 }
 
 void AudioEcManager::GetTargetSourceTypeAndMatchingFlag(SourceType source,
