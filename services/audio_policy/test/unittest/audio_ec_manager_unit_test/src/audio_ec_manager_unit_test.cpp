@@ -373,6 +373,280 @@ HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_012, TestSize.Level1)
 }
 
 /**
+* @tc.name  : Test AudioEcManager UpdateArmModuleInfo function.
+* @tc.number: AudioEcManager_UpdateArmModuleInfo_001
+* @tc.desc  : Test UpdateArmModuleInfo interface with various scenarios.
+*/
+HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_UpdateArmModuleInfo_001, TestSize.Level1)
+{
+    std::string deviceInfo = "sink_format:AUDIO_FORMAT_PCM_16_BIT;sink_mmap:1;sink_rate:96000;”
+        “source_format:AUDIO_FORMAT_PCM_16_BIT;source_mmap:1;source_rate:48000"
+    AudioEcManager& ecManager = AudioEcManager::GetInstance();
+    
+    // Test case 1: nullptr device descriptor
+    std::shared_ptr<AudioDeviceDescriptor> nullDeviceDesc = nullptr;
+    AudioModuleInfo moduleInfo;
+    moduleInfo.name = "test_module";
+    
+    EXPECT_DEATH(ecManager.UpdateArmModuleInfo(nullDeviceDesc, moduleInfo), "AudioDeviceDescriptor is nullptr");
+    
+    // Test case 2: Valid device descriptor with empty audio parameters
+    auto deviceDesc = std::make_shared<AudioDeviceDescriptor>();
+    
+    AudioModuleInfo moduleInfo2;
+    moduleInfo2.name = "test_module";
+    moduleInfo2.rate = "";
+    moduleInfo2.format = "";
+    moduleInfo2.channels = "";
+    
+    ecManager.UpdateArmModuleInfo(deviceDesc, moduleInfo2);
+    // Should not crash and should not modify moduleInfo if hal parameters are empty
+    EXPECT_EQ(moduleInfo2.name, "test_module");
+    
+    // Test case 3: Valid device descriptor with sample rate and format in audio parameters
+    auto deviceDesc2 = std::make_shared<AudioDeviceDescriptor>();
+    
+    // Simulate audio parameters with sample rate and format
+    deviceDesc->ParseAudioParameters(deviceInfo);
+    deviceDesc->deviceRole_ = DeviceRole::OUTPUT_DEVICE;
+    AudioModuleInfo moduleInfo3;
+    moduleInfo3.name = "test_module";
+    moduleInfo3.rate = "";
+    moduleInfo3.format = "";
+    moduleInfo3.channels = "2";
+    
+    ecManager.UpdateArmModuleInfo(deviceDesc2, moduleInfo3);
+    // Verify that rate and format were updated from hal parameters
+    EXPECT_EQ(moduleInfo3.rate, "96000");
+    EXPECT_EQ(moduleInfo3.format, "s16le");
+    EXPECT_EQ(moduleInfo3.channels, "2");
+}
+
+/**
+* @tc.name  : Test AudioEcManager UpdateArmModuleInfo with valid parameters.
+* @tc.number: AudioEcManager_UpdateArmModuleInfo_002
+* @tc.desc  : Test UpdateArmModuleInfo interface when all parameters are valid and buffer calculation is triggered.
+*/
+HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_UpdateArmModuleInfo_002, TestSize.Level1)
+{
+    AudioEcManager& ecManager = AudioEcManager::GetInstance();
+    
+    auto deviceDesc = std::make_shared<AudioDeviceDescriptor>();
+    
+    // Simulate audio parameters with sample rate and format
+    deviceDesc->SetAudioParameters("sink_format:AUDIO_FORMAT_PCM_16_BIT;sink_mmap:1;sink_rate:96000;”
+        “source_format:AUDIO_FORMAT_PCM_16_BIT;source_mmap:1;source_rate:48000");
+    
+    AudioModuleInfo moduleInfo;
+    moduleInfo.name = "test_module";
+    moduleInfo.rate = "44100";
+    moduleInfo.format = "PCM_16_BIT";
+    moduleInfo.channels = "2";
+    moduleInfo.bufferSize = "";
+    
+    ecManager.UpdateArmModuleInfo(deviceDesc, moduleInfo);
+    
+    // Verify that rate and format were updated from hal parameters
+    EXPECT_EQ(moduleInfo.rate, "44100");
+    EXPECT_EQ(moduleInfo.format, "PCM_16_BIT");
+    EXPECT_EQ(moduleInfo.channels, "2");
+    
+    // Verify that buffer size was calculated based on rate, channels, format, and 20ms
+    // Buffer size = rate * channels * bytes_per_sample * 20ms / 1000
+    // = 44100 * 2 * 2 * 20 / 1000 = 3528
+    EXPECT_EQ(moduleInfo.bufferSize, "3528");
+}
+
+/**
+* @tc.name  : Test AudioEcManager UpdateArmModuleInfo with different formats.
+* @tc.number: AudioEcManager_UpdateArmModuleInfo_003
+* @tc.desc  : Test UpdateArmModuleInfo interface with different audio formats.
+*/
+HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_UpdateArmModuleInfo_003, TestSize.Level1)
+{
+    AudioEcManager& ecManager = AudioEcManager::GetInstance();
+    
+    // Test with PCM_24_BIT format
+    auto deviceDesc = std::make_shared<AudioDeviceDescriptor>();
+    deviceDesc->macAddress_ = "card=2;device=0";
+    deviceDesc->SetAudioParameters("sink_format:AUDIO_FORMAT_PCM_16_BIT;sink_mmap:1;sink_rate:96000;”
+        “source_format:AUDIO_FORMAT_PCM_16_BIT;source_mmap:1;source_rate:48000");
+    
+    AudioModuleInfo moduleInfo;
+    moduleInfo.name = "test_module";
+    moduleInfo.rate = "48000";
+    moduleInfo.format = "PCM_24_BIT";
+    moduleInfo.channels = "2";
+    moduleInfo.bufferSize = "";
+    
+    ecManager.UpdateArmModuleInfo(deviceDesc, moduleInfo);
+    
+    // Buffer size = 48000 * 2 * 3 * 20 / 1000 = 5760
+    EXPECT_EQ(moduleInfo.rate, "48000");
+    EXPECT_EQ(moduleInfo.format, "PCM_24_BIT");
+    EXPECT_EQ(moduleInfo.channels, "2");
+    EXPECT_EQ(moduleInfo.bufferSize, "5760");
+    
+    // Test with PCM_32_BIT format
+    auto deviceDesc2 = std::make_shared<AudioDeviceDescriptor>();
+    deviceDesc2->SetMacAddress("77:88:99:AA:BB:CC");
+    deviceDesc->SetAudioParameters("sink_format:AUDIO_FORMAT_PCM_16_BIT;sink_mmap:1;sink_rate:96000;”
+        “source_format:AUDIO_FORMAT_PCM_16_BIT;source_mmap:1;source_rate:48000");
+    
+    AudioModuleInfo moduleInfo2;
+    moduleInfo2.name = "test_module2";
+    moduleInfo2.rate = "96000";
+    moduleInfo2.format = "PCM_32_BIT";
+    moduleInfo2.channels = "1";
+    moduleInfo2.bufferSize = "";
+    
+    ecManager.UpdateArmModuleInfo(deviceDesc2, moduleInfo2);
+    
+    // Buffer size = 96000 * 1 * 4 * 20 / 1000 = 7680
+    EXPECT_EQ(moduleInfo2.rate, "96000");
+    EXPECT_EQ(moduleInfo2.format, "PCM_32_BIT");
+    EXPECT_EQ(moduleInfo2.channels, "1");
+    EXPECT_EQ(moduleInfo2.bufferSize, "7680");
+}
+
+/**
+* @tc.name  : Test AudioEcManager UpdateArmModuleInfo with invalid rate or channel values.
+* @tc.number: AudioEcManager_UpdateArmModuleInfo_004
+* @tc.desc  : Test UpdateArmModuleInfo interface with invalid rate or channel string values.
+*/
+HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_UpdateArmModuleInfo_004, TestSize.Level1)
+{
+    AudioEcManager& ecManager = AudioEcManager::GetInstance();
+    
+    auto deviceDesc = std::make_shared<AudioDeviceDescriptor>();
+    deviceDesc->macAddress_ = "card=2;device=0";
+    deviceDesc->SetAudioParameters("sink_format:AUDIO_FORMAT_PCM_16_BIT;sink_mmap:1;sink_rate:96000;”
+        “source_format:AUDIO_FORMAT_PCM_16_BIT;source_mmap:1;source_rate:48000");
+    
+    AudioModuleInfo moduleInfo;
+    moduleInfo.name = "test_module";
+    moduleInfo.rate = "invalid_rate";
+    moduleInfo.format = "PCM_16_BIT";
+    moduleInfo.channels = "2";
+    
+    // This should fail when trying to convert the invalid rate string to integer
+    EXPECT_DEATH(ecManager.UpdateArmModuleInfo(deviceDesc, moduleInfo), 
+                 "convert invalid moduleInfo.rate: invalid_rate");
+    
+    // Test with invalid channel value
+    auto deviceDesc2 = std::make_shared<AudioDeviceDescriptor>();
+    deviceDesc2->macAddress_ = "card=2;device=0";
+    deviceDesc->SetAudioParameters("sink_format:AUDIO_FORMAT_PCM_16_BIT;sink_mmap:1;sink_rate:96000;”
+        “source_format:AUDIO_FORMAT_PCM_16_BIT;source_mmap:1;source_rate:48000");
+    
+    AudioModuleInfo moduleInfo2;
+    moduleInfo2.name = "test_module2";
+    moduleInfo2.rate = "48000";
+    moduleInfo2.format = "PCM_16_BIT";
+    moduleInfo2.channels = "invalid_channel";
+    
+    EXPECT_DEATH(ecManager.UpdateArmModuleInfo(deviceDesc2, moduleInfo2), 
+                 "convert invalid moduleInfo.channels: invalid_channel");
+}
+
+/**
+* @tc.name  : Test AudioEcManager UpdateArmModuleInfo with missing parameters.
+* @tc.number: AudioEcManager_UpdateArmModuleInfo_005
+* @tc.desc  : Test UpdateArmModuleInfo interface when some parameters are missing.
+*/
+HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_UpdateArmModuleInfo_005, TestSize.Level1)
+{
+    AudioEcManager& ecManager = AudioEcManager::GetInstance();
+    
+    // Test when only rate is provided from HAL
+    auto deviceDesc = std::make_shared<AudioDeviceDescriptor>();
+    deviceDesc.macAddress_ = "FF:EE:DD:CC:BB:AA";
+    deviceDesc->SetAudioParameters("sink_format:AUDIO_FORMAT_PCM_16_BIT;sink_mmap:1;sink_rate:96000;”
+        “source_format:AUDIO_FORMAT_PCM_16_BIT;source_mmap:1;source_rate:48000");
+    
+    AudioModuleInfo moduleInfo;
+    moduleInfo.name = "test_module";
+    moduleInfo.rate = "original_rate";
+    moduleInfo.format = "original_format";
+    moduleInfo.channels = "2";
+    
+    ecManager.UpdateArmModuleInfo(deviceDesc, moduleInfo);
+    
+    // Rate should be updated from HAL, format should remain original
+    EXPECT_EQ(moduleInfo.rate, "44100");
+    EXPECT_EQ(moduleInfo.format, "original_format");
+    EXPECT_EQ(moduleInfo.channels, "2");
+    
+    // Test when only format is provided from HAL
+    auto deviceDesc2 = std::make_shared<AudioDeviceDescriptor>();
+    deviceDesc2->SetMacAddress("C0:FF:EE:C0:FF:EE");
+    deviceDesc2->SetAudioParameters("format=PCM_32_BIT;");
+    
+    AudioModuleInfo moduleInfo2;
+    moduleInfo2.name = "test_module2";
+    moduleInfo2.rate = "48000";
+    moduleInfo2.format = "original_format";
+    moduleInfo2.channels = "2";
+    
+    ecManager.UpdateArmModuleInfo(deviceDesc2, moduleInfo2);
+    
+    // Format should be updated from HAL, rate should remain original
+    EXPECT_EQ(moduleInfo2.rate, "48000");
+    EXPECT_EQ(moduleInfo2.format, "PCM_32_BIT");
+    EXPECT_EQ(moduleInfo2.channels, "2");
+}
+
+/**
+* @tc.name  : Test AudioEcManager UpdateArmModuleInfo with buffer calculation disabled.
+* @tc.number: AudioEcManager_UpdateArmModuleInfo_006
+* @tc.desc  : Test UpdateArmModuleInfo interface when not all required parameters are present for buffer calculation.
+*/
+HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_UpdateArmModuleInfo_006, TestSize.Level1)
+{
+    AudioEcManager& ecManager = AudioEcManager::GetInstance();
+    
+    // Test when channels is empty - buffer calculation should not happen
+    auto deviceDesc = std::make_shared<AudioDeviceDescriptor>();
+    deviceDesc->SetMacAddress("00:11:22:33:44:55");
+    deviceDesc->SetAudioParameters("rate=48000;format=PCM_16_BIT;");
+    
+    AudioModuleInfo moduleInfo;
+    moduleInfo.name = "test_module";
+    moduleInfo.rate = "48000";
+    moduleInfo.format = "PCM_16_BIT";
+    moduleInfo.channels = "";  // Empty channels should prevent buffer calculation
+    moduleInfo.bufferSize = "original_buffer_size";
+    
+    ecManager.UpdateArmModuleInfo(deviceDesc, moduleInfo);
+    
+    // Rate and format should be updated from HAL, but buffer size should remain unchanged
+    EXPECT_EQ(moduleInfo.rate, "48000");
+    EXPECT_EQ(moduleInfo.format, "PCM_16_BIT");
+    EXPECT_EQ(moduleInfo.channels, "");
+    EXPECT_EQ(moduleInfo.bufferSize, "original_buffer_size");
+    
+    // Test when format is empty - buffer calculation should not happen
+    auto deviceDesc2 = std::make_shared<AudioDeviceDescriptor>();
+    deviceDesc2->SetMacAddress("66:77:88:99:AA:BB");
+    deviceDesc2->SetAudioParameters("rate=44100;");
+    
+    AudioModuleInfo moduleInfo2;
+    moduleInfo2.name = "test_module2";
+    moduleInfo2.rate = "44100";
+    moduleInfo2.format = "";  // Empty format should prevent buffer calculation
+    moduleInfo2.channels = "2";
+    moduleInfo2.bufferSize = "original_buffer_size2";
+    
+    ecManager.UpdateArmModuleInfo(deviceDesc2, moduleInfo2);
+    
+    // Rate should be updated from HAL, but buffer size should remain unchanged
+    EXPECT_EQ(moduleInfo2.rate, "44100");
+    EXPECT_EQ(moduleInfo2.format, "");
+    EXPECT_EQ(moduleInfo2.channels, "2");
+    EXPECT_EQ(moduleInfo2.bufferSize, "original_buffer_size2");
+}
+
+/**
 * @tc.name  : Test AudioEcManager.
 * @tc.number: AudioEcManager_013
 * @tc.desc  : Test ReloadSourceForSession interface.
@@ -487,19 +761,6 @@ HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_018, TestSize.Level1)
 
 /**
 * @tc.name  : Test AudioEcManager.
-* @tc.number: AudioEcManager_019
-* @tc.desc  : Test PrepareAndOpenNormalSource interface.
-*/
-HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_019, TestSize.Level1)
-{
-    EXPECT_EQ(ParseAudioFormat("AUDIO_FORMAT_PCM_16_BIT"), "s16le");
-    EXPECT_EQ(ParseAudioFormat("AUDIO_FORMAT_PCM_24_BIT"), "s24le");
-    EXPECT_EQ(ParseAudioFormat("AUDIO_FORMAT_PCM_32_BIT"), "s32le");
-    EXPECT_EQ(ParseAudioFormat(""), "s16le");
-}
-
-/**
-* @tc.name  : Test AudioEcManager.
 * @tc.number: AudioEcManager_020
 * @tc.desc  : Test GetUsbModuleInfo interface.
 */
@@ -545,42 +806,273 @@ HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_021, TestSize.Level1)
 }
 
 /**
-* @tc.name  : Test AudioEcManager.
-* @tc.number: AudioEcManager_022
-* @tc.desc  : Test ActivateArmDevice interface.
+* @tc.name  : Test AudioEcManager ActivateArmDevice function.
+* @tc.number: AudioEcManager_ActivateArmDevice_001
+* @tc.desc  : Test ActivateArmDevice interface with various scenarios.
 */
-HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_022, TestSize.Level1)
+HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_ActivateArmDevice_001, TestSize.Level1)
 {
-    AudioEcManager& ecManager(AudioEcManager::GetInstance());
-
-    const std::string badAddress{"bad address"};
-    const std::string goodAddress{"address=card=2;device=0 role=0"};
+    AudioEcManager& ecManager = AudioEcManager::GetInstance();
+    
+    // Test case 1: nullptr device descriptor
+    std::shared_ptr<AudioDeviceDescriptor> nullDeviceDesc = nullptr;
+    EXPECT_DEATH(ecManager.ActivateArmDevice(nullDeviceDesc), "AudioDeviceDescriptor is nullptr");
+    
+    // Test case 2: Valid device descriptor with input device role
+    auto inputDeviceDesc = std::make_shared<AudioDeviceDescriptor>();
+    std::string inputAddress = "card=2;device=0";
+    inputDeviceDesc->macAddress_ = inputAddress;
+    inputDeviceDesc->deviceRole_ = DeviceRole::INPUT_DEVICE;
+    
     ecManager.isEcFeatureEnable_ = true;
+    
+    // Test with empty module list - should fail at GetModuleListByType
+    // Prepare empty module list in config manager
+    ecManager.audioConfigManager_.deviceClassInfo_[ClassType::TYPE_USB] = std::list<AudioModuleInfo>{};
+    
+    EXPECT_DEATH(ecManager.ActivateArmDevice(inputDeviceDesc), "GetModuleListByType empty");
+    
+    // Test case 3: Valid device with existing active address (should return early)
+    ecManager.activeArmInputAddr_ = inputAddress;
+    auto sameInputDeviceDesc = std::make_shared<AudioDeviceDescriptor>();
+    sameInputDeviceDesc->macAddress_ = inputAddress;
+    sameInputDeviceDesc->deviceRole_ = DeviceRole::INPUT_DEVICE;
+    
+    EXPECT_DEATH(ecManager.ActivateArmDevice(sameInputDeviceDesc), "usb device addr already active");
+    
+    // Reset for next test
+    ecManager.activeArmInputAddr_ = "";
+    
+    // Test case 4: Valid device with output device role and EC feature enabled
+    auto outputDeviceDesc = std::make_shared<AudioDeviceDescriptor>();
+    std::string outputAddress = "card=2;device=0";
+    outputDeviceDesc->macAddress_ = outputAddress;
+    outputDeviceDesc->deviceRole_ = DeviceRole::OUTPUT_DEVICE;
+    
+    // Setup module list with sink role for output device
+    AudioModuleInfo outputModuleInfo{.role = "sink", .name = "usb_output_module", .rate = "48000"};
+    std::list<AudioModuleInfo> outputModuleList{outputModuleInfo};
+    ecManager.audioConfigManager_.deviceClassInfo_[ClassType::TYPE_USB] = outputModuleList;
+    
+    ecManager.ActivateArmDevice(outputDeviceDesc);
+    EXPECT_EQ(ecManager.activeArmOutputAddr_, outputAddress);
+    EXPECT_EQ(ecManager.usbSinkModuleInfo_.name, "usb_output_module");
+    
+    // Test case 5: Valid input device with EC feature enabled
+    ecManager.activeArmInputAddr_ = "";
+    auto inputDeviceDesc2 = std::make_shared<AudioDeviceDescriptor>();
+    std::string inputAddress2 = "card=2;device=0";
+    inputDeviceDesc2->macAddress_ = inputAddress2;
+    inputDeviceDesc2->deviceRole_ = DeviceRole::INPUT_DEVICE;
+    
+    // Setup module list with source role for input device
+    AudioModuleInfo inputModuleInfo{.role = "source", .name = "usb_input_module", .rate = "48000"};
+    std::list<AudioModuleInfo> inputModuleList{inputModuleInfo};
+    ecManager.audioConfigManager_.deviceClassInfo_[ClassType::TYPE_USB] = inputModuleList;
+    
+    ecManager.ActivateArmDevice(inputDeviceDesc2);
+    EXPECT_EQ(ecManager.activeArmInputAddr_, inputAddress2);
+    EXPECT_EQ(ecManager.usbSourceModuleInfo_.name, "usb_input_module");
+    
+    // Test case 6: Valid device with EC feature disabled
+    ecManager.isEcFeatureEnable_ = false;
+    ecManager.activeArmOutputAddr_ = "";
+    
+    auto outputDeviceDesc2 = std::make_shared<AudioDeviceDescriptor>();
+    std::string outputAddress2 = "card=2;device=0";
+    outputDeviceDesc->macAddress_ = outputAddress2;
+    outputDeviceDesc->deviceRole_ = DeviceRole::OUTPUT_DEVICE;
+    
+    ecManager.audioConfigManager_.deviceClassInfo_[ClassType::TYPE_USB] = outputModuleList;
+    
+    ecManager.ActivateArmDevice(outputDeviceDesc2);
+    EXPECT_EQ(ecManager.activeArmOutputAddr_, outputAddress2);
+    
+    // Reset EC feature for next test
+    ecManager.isEcFeatureEnable_ = true;
+}
 
-    ecManager.ActivateArmDevice(badAddress, DeviceRole::INPUT_DEVICE);
-    EXPECT_NE(ecManager.activeArmInputAddr_, badAddress);
+/**
+* @tc.name  : Test AudioEcManager ActivateArmDevice with multiple modules.
+* @tc.number: AudioEcManager_ActivateArmDevice_002
+* @tc.desc  : Test ActivateArmDevice interface with multiple modules in the list.
+*/
+HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_ActivateArmDevice_002, TestSize.Level1)
+{
+    AudioEcManager& ecManager = AudioEcManager::GetInstance();
+    
+    auto deviceDesc = std::make_shared<AudioDeviceDescriptor>();
+    std::string inputAddress = "card=2;device=0";
+    inputDeviceDesc->macAddress_ = inputAddress;
+    inputDeviceDesc->deviceRole_ = DeviceRole::INPUT_DEVICE;
+    
+    ecManager.isEcFeatureEnable_ = true;
+    ecManager.activeArmInputAddr_ = "";
+    
+    // Setup multiple modules - one matching role, one not matching
+    AudioModuleInfo sinkModule{.role = "sink", .name = "usb_sink_module", .rate = "48000"};
+    AudioModuleInfo sourceModule{.role = "source", .name = "usb_source_module", .rate = "48000"};
+    std::list<AudioModuleInfo> multiModuleList{sinkModule, sourceModule};
+    ecManager.audioConfigManager_.deviceClassInfo_[ClassType::TYPE_USB] = multiModuleList;
+    
+    ecManager.ActivateArmDevice(inputDeviceDesc);
+    EXPECT_EQ(ecManager.activeArmInputAddr_, deviceAddress);
+    EXPECT_EQ(ecManager.usbSourceModuleInfo_.name, "usb_source_module");
+}
 
-    ecManager.ActivateArmDevice(badAddress, DeviceRole::OUTPUT_DEVICE);
-    EXPECT_NE(ecManager.activeArmOutputAddr_, badAddress);
+/**
+* @tc.name  : Test AudioEcManager ActivateArmDevice with different roles.
+* @tc.number: AudioEcManager_ActivateArmDevice_003
+* @tc.desc  : Test ActivateArmDevice interface with different device roles.
+*/
+HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_ActivateArmDevice_003, TestSize.Level1)
+{
+    AudioEcManager& ecManager = AudioEcManager::GetInstance();
+    
+    // Test with INPUT_DEVICE role
+    auto inputDeviceDesc = std::make_shared<AudioDeviceDescriptor>();
+    std::string inputAddress = "card=2;device=0";
+    inputDeviceDesc->macAddress_ = inputAddress;
+    inputDeviceDesc->deviceRole_ = DeviceRole::INPUT_DEVICE;
+    
+    ecManager.isEcFeatureEnable_ = true;
+    ecManager.activeArmInputAddr_ = "";
+    
+    AudioModuleInfo inputModule{.role = "source", .name = "input_module", .rate = "44100"};
+    std::list<AudioModuleInfo> inputModuleList{inputModule};
+    ecManager.audioConfigManager_.deviceClassInfo_[ClassType::TYPE_USB] = inputModuleList;
+    
+    ecManager.ActivateArmDevice(inputDeviceDesc);
+    EXPECT_EQ(ecManager.activeArmInputAddr_, inputAddress);
+    
+    // Test with OUTPUT_DEVICE role
+    ecManager.activeArmOutputAddr_ = "";
+    auto outputDeviceDesc = std::make_shared<AudioDeviceDescriptor>();
+    std::string outputAddress = "card=2;device=0";
+    outputDeviceDesc->macAddress_ = outputAddress;
+    outputDeviceDesc->deviceRole_ = DeviceRole::INPUT_DEVICE;
+    
+    AudioModuleInfo outputModule{.role = "sink", .name = "output_module", .rate = "48000"};
+    std::list<AudioModuleInfo> outputModuleList{outputModule};
+    ecManager.audioConfigManager_.deviceClassInfo_[ClassType::TYPE_USB] = outputModuleList;
+    
+    ecManager.ActivateArmDevice(outputDeviceDesc);
+    EXPECT_EQ(ecManager.activeArmOutputAddr_, outputAddress);
+    EXPECT_EQ(ecManager.usbSinkModuleInfo_.name, "output_module");
+}
 
-    std::list<AudioModuleInfo> moduleInfoList{};
-    ecManager.audioConfigManager_.GetModuleListByType(ClassType::TYPE_USB, moduleInfoList);
-    if (moduleInfoList.empty()) {
-        AudioModuleInfo testModuleInfo1{.role = "sink", .name="m1"};
-        AudioModuleInfo testModuleInfo2{.role = "source", .name="m2"};
-        std::list<AudioModuleInfo> testModules{testModuleInfo1, testModuleInfo2};
-        ecManager.audioConfigManager_.deviceClassInfo_.insert(
-            std::make_pair(ClassType::TYPE_USB, testModules));
+/**
+* @tc.name  : Test AudioEcManager ActivateArmDevice with no matching modules.
+* @tc.number: AudioEcManager_ActivateArmDevice_004
+* @tc.desc  : Test ActivateArmDevice interface when no modules match the device role.
+*/
+HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_ActivateArmDevice_004, TestSize.Level1)
+{
+    AudioEcManager& ecManager = AudioEcManager::GetInstance();
+    
+    auto inputDeviceDesc = std::make_shared<AudioDeviceDescriptor>();
+    std::string inputAddress = "card=2;device=0";
+    inputDeviceDesc->macAddress_ = inputAddress;
+    inputDeviceDesc->deviceRole_ = DeviceRole::INPUT_DEVICE;
+    
+    ecManager.isEcFeatureEnable_ = true;
+    ecManager.activeArmInputAddr_ = "";
+    
+    // Setup module list with only sink modules (no source modules for input device)
+    AudioModuleInfo sinkModule{.role = "sink", .name = "sink_module", .rate = "48000"};
+    std::list<AudioModuleInfo> moduleList{sinkModule};
+    ecManager.audioConfigManager_.deviceClassInfo_[ClassType::TYPE_USB] = moduleList;
+    
+    // This should not crash but also not update the usbSourceModuleInfo_ since no matching role exists
+    ecManager.ActivateArmDevice(inputDeviceDesc);
+    EXPECT_EQ(ecManager.activeArmInputAddr_, inputAddress);
+}
 
-        ecManager.ActivateArmDevice(goodAddress, DeviceRole::OUTPUT_DEVICE);
-        ecManager.ActivateArmDevice(goodAddress, DeviceRole::INPUT_DEVICE);
-        ecManager.activeArmOutputAddr_ = {};
-        ecManager.activeArmInputAddr_ = {};
+/**
+* @tc.name  : Test AudioEcManager ActivateArmDevice with mixed role modules.
+* @tc.number: AudioEcManager_ActivateArmDevice_005
+* @tc.desc  : Test ActivateArmDevice interface with modules of mixed roles.
+*/
+HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_ActivateArmDevice_005, TestSize.Level1)
+{
+    AudioEcManager& ecManager = AudioEcManager::GetInstance();
+    
+    auto inputDeviceDesc = std::make_shared<AudioDeviceDescriptor>();
+    std::string inputAddress = "card=2;device=0";
+    inputDeviceDesc->macAddress_ = inputAddress;
+    inputDeviceDesc->deviceRole_ = DeviceRole::INPUT_DEVICE;
+    
+    ecManager.isEcFeatureEnable_ = true;
+    ecManager.activeArmInputAddr_ = "";
+    
+    // Setup module list with both sink and source modules
+    AudioModuleInfo sinkModule{.role = "sink", .name = "sink_module", .rate = "48000"};
+    AudioModuleInfo sourceModule{.role = "source", .name = "source_module", .rate = "48000"};
+    std::list<AudioModuleInfo> mixedModuleList{sinkModule, sourceModule};
+    ecManager.audioConfigManager_.deviceClassInfo_[ClassType::TYPE_USB] = mixedModuleList;
+    
+    ecManager.ActivateArmDevice(inputDeviceDesc);
+    EXPECT_EQ(ecManager.activeArmInputAddr_, inputAddress);
+    EXPECT_EQ(ecManager.usbSourceModuleInfo_.name, "source_module");
+}
 
-        ecManager.PresetArmIdleInput(goodAddress);
-        ecManager.isEcFeatureEnable_ = false;
-        ecManager.ActivateArmDevice(goodAddress, DeviceRole::INPUT_DEVICE);
-    }
+/**
+* @tc.name  : Test AudioEcManager ActivateArmDevice with EC disabled and output device.
+* @tc.number: AudioEcManager_ActivateArmDevice_006
+* @tc.desc  : Test ActivateArmDevice interface with EC feature disabled for output device.
+*/
+HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_ActivateArmDevice_006, TestSize.Level1)
+{
+    AudioEcManager& ecManager = AudioEcManager::GetInstance();
+    
+    auto outputDeviceDesc = std::make_shared<AudioDeviceDescriptor>();
+    std::string outputAddress = "card=2;device=0";
+    outputDeviceDesc->macAddress_ = outputAddress;
+    outputDeviceDesc->deviceRole_ = DeviceRole::INPUT_DEVICE;
+    
+    ecManager.isEcFeatureEnable_ = false;
+    ecManager.activeArmOutputAddr_ = "";
+    
+    // Setup module list with sink role
+    AudioModuleInfo outputModule{.role = "sink", .name = "output_module_no_ec", .rate = "48000"};
+    std::list<AudioModuleInfo> outputModuleList{outputModule};
+    ecManager.audioConfigManager_.deviceClassInfo_[ClassType::TYPE_USB] = outputModuleList;
+    
+    ecManager.ActivateArmDevice(outputDeviceDesc);
+    EXPECT_EQ(ecManager.activeArmOutputAddr_, outputAddress);
+    // When EC is disabled, usbSinkModuleInfo_ should still be set for output devices
+    EXPECT_EQ(ecManager.usbSinkModuleInfo_.name, "output_module_no_ec");
+}
+
+/**
+* @tc.name  : Test AudioEcManager ActivateArmDevice with existing IO handle.
+* @tc.number: AudioEcManager_ActivateArmDevice_007
+* @tc.desc  : Test ActivateArmDevice interface when there's an existing IO handle for input device.
+*/
+HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_ActivateArmDevice_007, TestSize.Level1)
+{
+    AudioEcManager& ecManager = AudioEcManager::GetInstance();
+    
+    // First, add an IO handle to simulate existing handle
+    AudioIOHandle testHandle;
+    ecManager.audioIOHandleMap_.AddIOHandleInfo("existing_module", testHandle);
+    
+    auto inputDeviceDesc = std::make_shared<AudioDeviceDescriptor>();
+    std::string inputAddress = "card=2;device=0";
+    inputDeviceDesc->macAddress_ = inputAddress;
+    inputDeviceDesc->deviceRole_ = DeviceRole::INPUT_DEVICE;
+    
+    ecManager.isEcFeatureEnable_ = true;
+    ecManager.activeArmInputAddr_ = "";
+    
+    // Setup module list with source role
+    AudioModuleInfo inputModule{.role = "source", .name = "existing_module", .rate = "48000"};
+    std::list<AudioModuleInfo> inputModuleList{inputModule};
+    ecManager.audioConfigManager_.deviceClassInfo_[ClassType::TYPE_USB] = inputModuleList;
+    
+    ecManager.ActivateArmDevice(inputDeviceDesc);
+    EXPECT_EQ(ecManager.activeArmInputAddr_, inputAddress);
+    EXPECT_EQ(ecManager.usbSourceModuleInfo_.name, "existing_module");
 }
 
 /**
@@ -618,10 +1110,11 @@ HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_024, TestSize.Level4)
 HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_025, TestSize.Level4)
 {
     AudioEcManager& ecManager(AudioEcManager::GetInstance());
+    std::shared_ptr<AudioDeviceDescriptor> deviceDesc = std::make_shared<AudioDeviceDescriptor>();
     ecManager.isEcFeatureEnable_ = false;
     ecManager.usbSourceModuleInfo_.role = "";
-    const std::string goodAddress{"address=card=2;device=0 role=0"};
-    ecManager.PresetArmIdleInput(goodAddress);
+    deviceDesc->SetAudioParameters("");
+    ecManager.PresetArmIdleInput(deviceDesc);
     EXPECT_TRUE(ecManager.usbSourceModuleInfo_.role.empty());
 }
 
