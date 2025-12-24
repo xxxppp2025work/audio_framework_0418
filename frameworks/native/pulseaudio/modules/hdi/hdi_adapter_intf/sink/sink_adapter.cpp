@@ -78,6 +78,19 @@ int32_t SinkAdapterInit(struct SinkAdapter *adapter, const struct SinkAdapterAtt
     CHECK_AND_RETURN_RET_LOG(adapter != nullptr && adapter->renderId != HDI_INVALID_ID, ERR_INVALID_HANDLE,
         "invalid adapter");
     CHECK_AND_RETURN_RET_LOG(attr != nullptr, ERR_INVALID_PARAM, "attr is nullptr");
+    
+    AUDIO_INFO_LOG("SinkAdapterInit: adapterName=%{public}s, format=%{public}d, "
+        "sampleRate=%{public}u, channel=%{public}u, deviceType=%{public}d, "
+        "channelLayout=%{public}llu, aux=%{public}p, openMicSpeaker=%{public}d",
+        attr->adapterName, attr->format, attr->sampleRate, attr->channel,
+        attr->deviceType, (unsigned long long)attr->channelLayout,
+        attr->aux, attr->openMicSpeaker);
+
+    if (attr->adapterName == nullptr) {
+        AUDIO_ERR_LOG("SinkAdapterInit: adapterName is null");
+        return ERR_INVALID_PARAM;
+    }
+    
     std::shared_ptr<IAudioRenderSink> sink = GetRenderSink(adapter->renderId);
     CHECK_AND_RETURN_RET_LOG(sink != nullptr, ERR_INVALID_HANDLE, "get sink fail");
     if (sink->IsInited()) {
@@ -94,9 +107,14 @@ int32_t SinkAdapterInit(struct SinkAdapter *adapter, const struct SinkAdapterAtt
     sinkAttr.deviceNetworkId = attr->deviceNetworkId;
     sinkAttr.deviceType = attr->deviceType;
     sinkAttr.channelLayout = attr->channelLayout;
-    sinkAttr.aux = attr->aux;
-
-    return sink->Init(sinkAttr);
+    if (attr->aux != nullptr) {
+        sinkAttr.aux = attr->aux;
+    } else {
+        sinkAttr.aux.clear();
+    }
+    int32_t ret = sink->Init(sinkAttr);
+    AUDIO_INFO_LOG("SinkAdapterInit: sink->Init ret=%{public}d", ret);
+    return ret;
 }
 
 void SinkAdapterDeInit(struct SinkAdapter *adapter)

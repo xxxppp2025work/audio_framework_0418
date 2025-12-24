@@ -31,6 +31,7 @@
 #include "manager/hdi_adapter_manager.h"
 #include "manager/hdi_monitor.h"
 #include "adapter/i_device_manager.h"
+#include <string>
 
 namespace OHOS {
 namespace AudioStandard {
@@ -141,6 +142,9 @@ int32_t AudioRenderSink::Start(void)
     AudioPerformanceMonitor::GetInstance().RecordTimeStamp(sinkType_, INIT_LASTWRITTEN_TIME);
     started_ = true;
     isDataLinkConnected_ = false;
+
+    usbRecoverTried_ = false;
+
     return SUCCESS;
 }
 
@@ -266,6 +270,25 @@ int32_t AudioRenderSink::RenderFrame(char &data, uint64_t len, uint64_t &writeLe
     int64_t stamp = ClockTime::GetCurNano();
     int32_t ret = audioRender_->RenderFrame(audioRender_, reinterpret_cast<int8_t *>(&data), static_cast<uint32_t>(len),
         &writeLen);
+    
+    if (ret != SUCCESS && IsUsbSink() && !usbRecovering_ && !usbRecoverTried_) {
+        AUDIO_WARNING_LOG("RenderFrame: usb write failed, try recover once, ret=%{public}x", ret);
+        usbRecovering_ = true;
+        usbRecoverTried_ = true;
+        int32_t recoverRet = RecoverUsbRender_l(data, len, writeLen);
+        usbRecovering_ = false;
+
+        if (recoverRet == SUCCESS && audioRender_ != nullptr) {
+            AUDIO_INFO_LOG("RenderFrame: usb recover success, retry RenderFrame once");
+            ret = audioRender_->RenderFrame(audioRender_, reinterpret_cast<int8_t *>(&data),
+                static_cast<uint32_t>(len), &writeLen);
+            AUDIO_INFO_LOG("RenderFrame leave(2nd), halName: %{public}s, ret: %{public}x, writeLen: %{public}" PRIu64,
+                halName_.c_str(), ret, writeLen);
+        } else {
+            AUDIO_ERR_LOG("RenderFrame: usb recover failed, recoverRet=%{public}x", recoverRet);
+        }
+    }
+    
     stamp = (ClockTime::GetCurNano() - stamp) / AUDIO_US_PER_SECOND;
     AudioPerformanceMonitor::GetInstance().RecordTimeStamp(sinkType_, ClockTime::GetCurNano());
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_WRITE_FAILED, "fail, ret: %{public}x", ret);
@@ -282,6 +305,36 @@ int32_t AudioRenderSink::RenderFrame(char &data, uint64_t len, uint64_t &writeLe
             static_cast<int32_t>(stamp), "call RenderFrame too long, " + halName_);
     }
 
+    return SUCCESS;
+}
+
+int32_t AudioRenderSink::RecoverUsbRender_l(char &data, uint64_t len, uint64_t &writeLen)
+{
+    AUDIO_INFO_LOG("RecoverUsbRender_l: begin, halName=%{public}s, deviceType=%{public}d",
+        halName_.c_str(), attr_.deviceType);
+
+    if (!IsUsbSink()) {
+        AUDIO_WARNING_LOG("RecoverUsbRender_l: not usb sink, skip");
+        return ERR_INVALID_OPERATION;
+    }
+    int32_t ret = Stop();
+    if (ret != SUCCESS) {
+        AUDIO_WARNING_LOG("RecoverUsbRender_l: Stop failed, ret=%{public}d", ret);
+    }
+
+    DeInit();
+
+    ret = Init(attr_);
+    if (ret != SUCCESS) {
+        AUDIO_ERR_LOG("RecoverUsbRender_l: Init failed, ret=%{public}d", ret);
+        return ret;
+    }
+    ret = Start();
+    if (ret != SUCCESS) {
+        AUDIO_ERR_LOG("RecoverUsbRender_l: Start failed, ret=%{public}d", ret);
+        return ret;
+    }
+    AUDIO_INFO_LOG("RecoverUsbRender_l: success, ready for retry");
     return SUCCESS;
 }
 
@@ -761,6 +814,8 @@ AudioPortPin AudioRenderSink::GetAudioPortPin(void) const noexcept
             return PIN_OUT_BLUETOOTH_SCO;
         case DEVICE_TYPE_USB_HEADSET:
             return PIN_OUT_USB_EXT;
+        case DEVICE_TYPE_USB_ARM_HEADSET:
+            return PIN_OUT_USB_HEADSET;
         case DEVICE_TYPE_HDMI:
              return PIN_OUT_HDMI;
         case DEVICE_TYPE_NONE:
@@ -822,13 +877,12 @@ void AudioRenderSink::InitAudioSampleAttr(struct AudioSampleAttributes &param)
 
 void AudioRenderSink::InitDeviceDesc(struct AudioDeviceDescriptor &deviceDesc)
 {
-    if (halName_ == HDI_ID_INFO_USB) {
-        deviceDesc.desc = const_cast<char *>(address_.c_str());
-    } else {
-        deviceDesc.desc = const_cast<char *>(attr_.address.c_str());
-    }
+    deviceDesc.desc = const_cast<char *>(attr_.address.c_str());
     deviceDesc.pins = GetAudioPortPin();
     if (halName_ == HDI_ID_INFO_USB) {
+        if (attr_.address.empty() && !address_.empty()) {
+            deviceDesc.desc = const_cast<char *>(address_.c_str());
+        }
         deviceDesc.pins = PIN_OUT_USB_HEADSET;
     } else if (halName_ == HDI_ID_INFO_DP) {
         deviceDesc.pins = PIN_OUT_DP;
@@ -863,7 +917,11 @@ void AudioRenderSink::SetAudioRouteInfoForEnhanceChain(void)
         AudioEnhanceChainManager *audioEnhanceChainManager = AudioEnhanceChainManager::GetInstance();
         CHECK_AND_RETURN_LOG(audioEnhanceChainManager != nullptr, "audioEnhanceChainManager is nullptr");
         if (halName_ == HDI_ID_INFO_USB) {
-            audioEnhanceChainManager->SetOutputDevice(renderId_, DEVICE_TYPE_USB_ARM_HEADSET);
+            DeviceType type = static_cast<DeviceType>(attr_.deviceType);
+            if (type == DEVICE_TYPE_INVALID || type == DEVICE_TYPE_NONE) {
+                type = DEVICE_TYPE_USB_ARM_HEADSET;
+            }
+            audioEnhanceChainManager->SetOutputDevice(renderId_, type);
         } else if (halName_ == HDI_ID_INFO_DP) {
             audioEnhanceChainManager->SetOutputDevice(renderId_, DEVICE_TYPE_DP);
         } else {

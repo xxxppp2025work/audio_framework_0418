@@ -319,8 +319,8 @@ bool AudioLoopbackPrivate::IsAudioLoopbackSupported()
 
 bool AudioLoopbackPrivate::CheckDeviceSupport()
 {
-    isRendererUsb_ = AudioPolicyManager::GetInstance().GetActiveOutputDevice() == DEVICE_TYPE_USB_HEADSET;
-    isCapturerUsb_ = AudioPolicyManager::GetInstance().GetActiveInputDevice() == DEVICE_TYPE_USB_HEADSET;
+    isRendererUsb_ = (AudioPolicyManager::GetInstance().GetActiveOutputDevice() == DEVICE_TYPE_USB_ARM_HEADSET) || (AudioPolicyManager::GetInstance().GetActiveInputDevice() == DEVICE_TYPE_USB_HEADSET);
+    isCapturerUsb_ = (AudioPolicyManager::GetInstance().GetActiveInputDevice() == DEVICE_TYPE_USB_ARM_HEADSET) || (AudioPolicyManager::GetInstance().GetActiveInputDevice() == DEVICE_TYPE_USB_HEADSET);
     return isRendererUsb_ && isCapturerUsb_;
 }
 
@@ -368,7 +368,7 @@ void AudioLoopbackPrivate::RendererCallbackImpl::OnStateChange(
 void AudioLoopbackPrivate::RendererCallbackImpl::OnOutputDeviceChange(const AudioDeviceDescriptor &deviceInfo,
     const AudioStreamDeviceChangeReason __attribute__((unused)) reason)
 {
-    parent_.isRendererUsb_ = (deviceInfo.deviceType_ == DEVICE_TYPE_USB_HEADSET);
+    parent_.isRendererUsb_ = (deviceInfo.deviceType_ == DEVICE_TYPE_USB_ARM_HEADSET) || (deviceInfo.deviceType_ == DEVICE_TYPE_USB_HEADSET);
     parent_.UpdateStatus();
 }
 
@@ -389,7 +389,7 @@ void AudioLoopbackPrivate::CapturerCallbackImpl::OnStateChange(const CapturerSta
 
 void AudioLoopbackPrivate::CapturerCallbackImpl::OnStateChange(const AudioDeviceDescriptor &deviceInfo)
 {
-    parent_.isCapturerUsb_ = (deviceInfo.deviceType_ == DEVICE_TYPE_USB_HEADSET);
+    parent_.isCapturerUsb_ = (deviceInfo.deviceType_ == DEVICE_TYPE_USB_ARM_HEADSET) || (deviceInfo.deviceType_ == DEVICE_TYPE_USB_HEADSET);
     parent_.UpdateStatus();
 }
 

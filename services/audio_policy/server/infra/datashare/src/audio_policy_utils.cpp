@@ -276,6 +276,9 @@ std::string AudioPolicyUtils::GetSinkPortName(DeviceType deviceType, AudioPipeTy
                 portName = PRIMARY_SPEAKER;
             }
             break;
+        case DeviceType::DEVICE_TYPE_USB_ARM_HEADSET:
+            portName = USB_SPEAKER;
+            break;
         case DeviceType::DEVICE_TYPE_HDMI:
         case DeviceType::DEVICE_TYPE_LINE_DIGITAL:
             portName = AudioPolicyConfigManager::GetInstance().GetDefaultAdapterEnable() ? DP_SINK : PRIMARY_SPEAKER;
@@ -625,6 +628,7 @@ DeviceRole AudioPolicyUtils::GetDeviceRole(AudioPin pin) const
         case OHOS::AudioStandard::AUDIO_PIN_IN_HS_MIC:
         case OHOS::AudioStandard::AUDIO_PIN_IN_LINEIN:
         case OHOS::AudioStandard::AUDIO_PIN_IN_USB_EXT:
+        case OHOS::AudioStandard::AUDIO_PIN_IN_USB_HEADSET:
         case OHOS::AudioStandard::AUDIO_PIN_IN_PENCIL:
         case OHOS::AudioStandard::AUDIO_PIN_IN_UWB:
         case OHOS::AudioStandard::AUDIO_PIN_IN_DAUDIO_DEFAULT:
@@ -649,6 +653,8 @@ DeviceType AudioPolicyUtils::GetDeviceType(const std::string &deviceName)
         devType = DEVICE_TYPE_FILE_SINK;
     } else if (deviceName == "file_source") {
         devType = DEVICE_TYPE_FILE_SOURCE;
+    } else if (deviceName == "USB_HEADSET_In") {
+        devType = DEVICE_TYPE_USB_ARM_HEADSET;
     }
     return devType;
 }

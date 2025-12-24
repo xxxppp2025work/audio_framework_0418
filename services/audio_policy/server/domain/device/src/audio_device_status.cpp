@@ -229,7 +229,7 @@ void AudioDeviceStatus::WriteHeadsetSysEvents(const std::shared_ptr<AudioDeviceD
 {
     CHECK_AND_RETURN_LOG(desc != nullptr, "desc is null");
     if ((desc->deviceType_ == DEVICE_TYPE_WIRED_HEADSET) ||
-        (desc->deviceType_ == DEVICE_TYPE_USB_HEADSET) ||
+        (desc->deviceType_ == DEVICE_TYPE_USB_HEADSET) || (desc->deviceType_ == DEVICE_TYPE_USB_ARM_HEADSET) ||
         (desc->deviceType_ == DEVICE_TYPE_WIRED_HEADPHONES)) {
         std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
             Media::MediaMonitor::AUDIO, Media::MediaMonitor::HEADSET_CHANGE,

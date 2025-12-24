@@ -85,7 +85,7 @@ void AudioActiveDevice::SetActiveBtInDeviceMac(const std::string macAddress)
 bool AudioActiveDevice::IsDirectSupportedDevice()
 {
     DeviceType dev = GetCurrentOutputDeviceType();
-    return dev == DEVICE_TYPE_WIRED_HEADSET || dev == DEVICE_TYPE_USB_HEADSET;
+    return dev == DEVICE_TYPE_WIRED_HEADSET || dev == DEVICE_TYPE_USB_HEADSET || dev == DEVICE_TYPE_USB_ARM_HEADSET;
 }
 
 bool AudioActiveDevice::CheckActiveOutputDeviceSupportOffload()
@@ -97,7 +97,7 @@ bool AudioActiveDevice::CheckActiveOutputDeviceSupportOffload()
 
     return dev == DEVICE_TYPE_SPEAKER ||
         (dev == DEVICE_TYPE_BLUETOOTH_A2DP && audioA2dpOffloadFlag_.GetA2dpOffloadFlag() == A2DP_OFFLOAD) ||
-        dev == DEVICE_TYPE_USB_HEADSET;
+        dev == DEVICE_TYPE_USB_HEADSET || dev == DEVICE_TYPE_USB_ARM_HEADSET;
 }
 
 void AudioActiveDevice::SetCurrentInputDevice(const AudioDeviceDescriptor &desc)

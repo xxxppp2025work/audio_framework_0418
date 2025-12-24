@@ -1778,7 +1778,8 @@ bool RendererInServer::IsHighResolution() const noexcept
 {
     Trace trace("CheckHighResolution");
     if (processConfig_.deviceType != DEVICE_TYPE_WIRED_HEADSET &&
-        processConfig_.deviceType != DEVICE_TYPE_USB_HEADSET) {
+        processConfig_.deviceType != DEVICE_TYPE_USB_HEADSET &&
+        processConfig_.deviceType != DEVICE_TYPE_USB_ARM_HEADSET) {
         AUDIO_INFO_LOG("normal stream,device type:%{public}d", processConfig_.deviceType);
         return false;
     }

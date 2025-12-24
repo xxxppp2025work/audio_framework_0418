@@ -52,6 +52,9 @@
                 <Affinity networkId="LocalDevice" deviceType="DEVICE_TYPE_BLUETOOTH_SCO" supportedConcurrency="False"/>
                 <Affinity networkId="LocalDevice" deviceType="DEVICE_TYPE_MIC" supportedConcurrency="False"/>
             </AffinityGroup>
+            <AffinityGroup name="usb" isPrimary="False">
+                <Affinity networkId="LocalDevice" deviceType="DEVICE_TYPE_USB_ARM_HEADSET" supportedConcurrency="True"/>
+            </AffinityGroup>
             <AffinityGroup name="dp" isPrimary="False">
                 <Affinity networkId="LocalDevice" deviceType="DEVICE_TYPE_DP" supportedConcurrency="True"/>
             </AffinityGroup>

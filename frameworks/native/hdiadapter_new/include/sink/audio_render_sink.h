@@ -191,6 +191,16 @@ private:
     // for setdeviceconnect flag
     bool deviceConnectedFlag_ = false;
 
+    bool usbRecovering_ = false;
+    bool usbRecoverTried_ = false;
+    int32_t RecoverUsbRender_l(char &data, uint64_t len, uint64_t &writeLen);
+    bool IsUsbSink() const
+    {
+        return (halName_ == HDI_ID_INFO_USB) ||
+            (attr_.deviceType == DEVICE_TYPE_USB_HEADSET ||
+             attr_.deviceType == DEVICE_TYPE_USB_ARM_HEADSET);
+    }
+
     // for a2dp_offload datalink connection
     std::mutex dataConnectionMutex_;
     bool isDataLinkConnected_ = false;

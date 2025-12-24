@@ -87,6 +87,7 @@ std::unordered_map<std::string, AudioPin> AudioDefinitionPolicyUtils::pinStrToEn
     {"PIN_IN_PENCIL", AUDIO_PIN_IN_PENCIL},
     {"PIN_IN_UWB", AUDIO_PIN_IN_UWB},
     {"PIN_IN_NEARLINK", AUDIO_PIN_IN_NEARLINK},
+    {"PIN_IN_USB_HEADSET", AUDIO_PIN_IN_USB_HEADSET},
 };
 
 std::unordered_map<std::string, AudioSampleFormat> AudioDefinitionPolicyUtils::formatStrToEnum = {

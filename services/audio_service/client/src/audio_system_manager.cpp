@@ -1698,6 +1698,7 @@ AudioPin AudioSystemManager::GetPinValueFromType(DeviceType deviceType, DeviceRo
         case OHOS::AudioStandard::DEVICE_TYPE_WIRED_HEADPHONES:
         case OHOS::AudioStandard::DEVICE_TYPE_DP:
         case OHOS::AudioStandard::DEVICE_TYPE_USB_HEADSET:
+        case OHOS::AudioStandard::DEVICE_TYPE_USB_ARM_HEADSET:
         case OHOS::AudioStandard::DEVICE_TYPE_HDMI:
         case OHOS::AudioStandard::DEVICE_TYPE_ACCESSORY:
             pin = GetPinValueForPeripherals(deviceType, deviceRole, dmDeviceType);
@@ -1743,6 +1744,7 @@ AudioPin AudioSystemManager::GetPinValueForPeripherals(DeviceType deviceType, De
         case OHOS::AudioStandard::DEVICE_TYPE_DP:
             pin = AUDIO_PIN_OUT_DP;
             break;
+        case OHOS::AudioStandard::DEVICE_TYPE_USB_ARM_HEADSET:
         case OHOS::AudioStandard::DEVICE_TYPE_USB_HEADSET:
             if (deviceRole == DeviceRole::INPUT_DEVICE) {
                 pin = AUDIO_PIN_IN_USB_HEADSET;
@@ -1795,6 +1797,9 @@ DeviceType AudioSystemManager::GetTypeValueFromPin(AudioPin pin) const
             break;
         case OHOS::AudioStandard::AUDIO_PIN_IN_HS_MIC:
             type = DEVICE_TYPE_WIRED_HEADSET;
+            break;
+        case OHOS::AudioStandard::AUDIO_PIN_IN_USB_HEADSET:
+            type = DEVICE_TYPE_USB_ARM_HEADSET;
             break;
         case OHOS::AudioStandard::AUDIO_PIN_IN_LINEIN:
             break;

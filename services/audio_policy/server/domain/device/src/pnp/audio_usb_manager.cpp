@@ -237,7 +237,7 @@ void AudioUsbManager::SubscribeEvent()
 
 void AudioUsbManager::NotifyDevice(const UsbAudioDevice &device, const bool isConnected)
 {
-    DeviceType devType = DeviceType::DEVICE_TYPE_USB_HEADSET;
+    DeviceType devType = DeviceType::DEVICE_TYPE_USB_ARM_HEADSET;
     string macAddress = GetDeviceAddr(device.cardNum_);
     AudioStreamInfo streamInfo{};
     string deviceName = device.name_ + "-" + to_string(device.cardNum_);
@@ -319,9 +319,18 @@ void AudioUsbManager::HandleAudioDeviceEvent(pair<UsbAudioDevice, bool> &&p)
     AUDIO_INFO_LOG("Entry. deviceName=%{public}s, busNum=%{public}d, devAddr=%{public}d, isAttach=%{public}d",
         p.first.name_.c_str(), p.first.usbAddr_.busNum_, p.first.usbAddr_.devAddr_, p.second);
     lock_guard<mutex> lock(mutex_);
+    SoundCard card;
+    card.cardNum_ = p.first.usbAddr_.busNum_;
+    card.isCapturer_ = true;
+    card.isPlayer_ = true;
+    std::stringstream oss;
+    oss << std::setw(3) << std::setfill('0') << static_cast<int>(p.first.usbAddr_.busNum_)
+        << "/"
+        << std::setw(3) << std::setfill('0') << static_cast<int>(p.first.usbAddr_.devAddr_);
+    card.usbBus_ = oss.str();
     auto it = find(audioDevices_.begin(), audioDevices_.end(), p.first);
     if (p.second) {
-        soundCardMap_ = GetUsbSoundCardMap();
+        soundCardMap_[p.first.usbAddr_] = card;
         CHECK_AND_RETURN_LOG(FillUsbAudioDevice(p.first), "Error: FillUsbAudioDevice Failed");
         UpdateDevice(p.first, it);
         NotifyDevice(p.first, true);

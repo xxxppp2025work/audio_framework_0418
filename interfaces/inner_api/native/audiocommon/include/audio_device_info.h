@@ -293,6 +293,7 @@ inline const std::unordered_set<DeviceType> ACTIVE_DEVICE_TYPE_SET = {
     DeviceType::DEVICE_TYPE_BLUETOOTH_SCO,
     DeviceType::DEVICE_TYPE_USB_HEADSET,
     DeviceType::DEVICE_TYPE_FILE_SINK,
+    DeviceType::DEVICE_TYPE_USB_ARM_HEADSET,
 };
 
 inline bool IsActiveDeviceType(DeviceType deviceType)

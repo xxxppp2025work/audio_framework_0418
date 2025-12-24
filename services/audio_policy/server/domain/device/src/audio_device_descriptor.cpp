@@ -502,7 +502,6 @@ DeviceType AudioDeviceDescriptor::MapInternalToExternalDeviceType(int32_t apiVer
 {
     switch (deviceType_) {
         case DEVICE_TYPE_USB_HEADSET:
-        case DEVICE_TYPE_USB_ARM_HEADSET:
             if (!hasPair_ && apiVersion >= API_VERSION_18) {
 #ifdef DETECT_SOUNDBOX
                 return DEVICE_TYPE_USB_DEVICE;
@@ -513,6 +512,8 @@ DeviceType AudioDeviceDescriptor::MapInternalToExternalDeviceType(int32_t apiVer
 #endif
             }
             return DEVICE_TYPE_USB_HEADSET;
+        case DEVICE_TYPE_USB_ARM_HEADSET:
+            return DEVICE_TYPE_USB_ARM_HEADSET;
         case DEVICE_TYPE_BLUETOOTH_A2DP_IN:
             return DEVICE_TYPE_BLUETOOTH_A2DP;
         case DEVICE_TYPE_NEARLINK_IN:

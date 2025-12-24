@@ -61,7 +61,7 @@ static DeviceType GetInternalDeviceType(PnpDeviceType pnpDeviceType)
             internalDeviceType = DEVICE_TYPE_WIRED_HEADPHONES;
             break;
         case PnpDeviceType::PNP_DEVICE_USB_HEADSET:
-            internalDeviceType = DEVICE_TYPE_USB_HEADSET;
+            internalDeviceType = DEVICE_TYPE_USB_ARM_HEADSET;
             break;
         case PnpDeviceType::PNP_DEVICE_ADAPTER_DEVICE:
             internalDeviceType = DEVICE_TYPE_EXTERN_CABLE;
