@@ -851,43 +851,6 @@ struct AudioEffectLibEntry {
     std::vector<std::string> effectName;
 };
 
-struct AudioSpatializationState : public Parcelable {
-    bool spatializationEnabled = false;
-    bool headTrackingEnabled = false;
-    bool adaptiveSpatialRenderingEnabled = false;
-
-    AudioSpatializationState() = default;
-    AudioSpatializationState(bool spatializationEnabled, bool headTrackingEnabled)
-    {
-        this->spatializationEnabled = spatializationEnabled;
-        this->headTrackingEnabled = headTrackingEnabled;
-    }
-
-    AudioSpatializationState(bool spatializationEnabled, bool headTrackingEnabled, bool adaptiveSpatialRenderingEnabled)
-    {
-        this->spatializationEnabled = spatializationEnabled;
-        this->headTrackingEnabled = headTrackingEnabled;
-        this->adaptiveSpatialRenderingEnabled = adaptiveSpatialRenderingEnabled;
-    }
-
-    bool Marshalling(Parcel &parcel) const override
-    {
-        return parcel.WriteBool(spatializationEnabled)
-            && parcel.WriteBool(headTrackingEnabled);
-    }
-
-    static AudioSpatializationState *Unmarshalling(Parcel &parcel)
-    {
-        auto info = new(std::nothrow) AudioSpatializationState();
-        if (info == nullptr) {
-            return nullptr;
-        }
-        info->spatializationEnabled = parcel.ReadBool();
-        info->headTrackingEnabled = parcel.ReadBool();
-        return info;
-    }
-};
-
 struct ConverterConfig : public Parcelable {
     std::string version;
     Library library;
@@ -927,20 +890,6 @@ struct ConverterConfig : public Parcelable {
         }
         return config;
     }
-};
-
-enum AudioSpatializationSceneType {
-    SPATIALIZATION_SCENE_TYPE_DEFAULT = 0,
-    SPATIALIZATION_SCENE_TYPE_MUSIC = 1,
-    SPATIALIZATION_SCENE_TYPE_MOVIE = 2,
-    SPATIALIZATION_SCENE_TYPE_AUDIOBOOK = 3,
-    SPATIALIZATION_SCENE_TYPE_MAX = SPATIALIZATION_SCENE_TYPE_AUDIOBOOK,
-};
-
-struct AudioRendererInfoForSpatialization {
-    RendererState rendererState;
-    std::string deviceMacAddress;
-    StreamUsage streamUsage;
 };
 
 struct AudioEnhanceParam {

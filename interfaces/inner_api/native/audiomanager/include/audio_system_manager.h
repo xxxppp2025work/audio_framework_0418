@@ -16,7 +16,14 @@
 #ifndef ST_AUDIO_SYSTEM_MANAGER_H
 #define ST_AUDIO_SYSTEM_MANAGER_H
 
-#include "audio_system_manager_ext.h"
+#include "audio_stutter.h"
+#include "audio_policy_interface.h"
+#include "audio_stream_types.h"
+#include "audio_interrupt_types.h"
+#include "audio_device_descriptor.h"
+#include "audio_stream_change_info.h"
+#include "audio_interrupt_callback.h"
+#include "audio_group_manager.h"
 #include "audio_workgroup_client_manager.h"
 #include "audio_wakeup_client_manager.h"
 
