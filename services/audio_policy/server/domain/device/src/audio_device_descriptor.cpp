@@ -304,6 +304,85 @@ DeviceType AudioDeviceDescriptor::getType() const
     return deviceType_;
 }
 
+int32_t AudioDeviceDescriptor::GetDeviceId() const
+{
+    return deviceId_;
+}
+
+std::string AudioDeviceDescriptor::GetMacAddress() const
+{
+    return macAddress_;
+}
+
+std::list<DeviceStreamInfo> AudioDeviceDescriptor::GetAudioStreamInfo() const
+{
+    return audioStreamInfo_;
+}
+
+void AudioDeviceDescriptor::SetDeviceSupportMmap(const uint32_t deviceSupportMmap)
+{
+    deviceSupportMmap_ = deviceSupportMmap;
+}
+
+uint32_t AudioDeviceDescriptor::GetDeviceSupportMmap() const
+{
+    return deviceSupportMmap_;
+}
+
+uint32_t AudioDeviceDescriptor::ParseArmUsbAudioParameters(const string &audioParameters, AudioParametersKey key)
+{
+    CHECK_AND_RETURN_RET_LOG(!audioParameters_.empty(), 0, "audioParameters_ is empty, can not parse");
+    std::string keyStr = "";
+    DeviceRole role = getRole();
+    switch (role) {
+        case DeviceRole::OUTPUT_DEVICE:
+            keyStr = "sink_";
+            break;
+        case DeviceRole::INPUT_DEVICE:
+            keyStr = "source_";
+            break;
+        default:
+            return 0;
+    }
+    switch (key) {
+        case: AudioParametersKey::SAMPLE_RATE:
+            keyStr += "rate:";
+            break;
+        case: AudioParametersKey::FORMAT:
+            keyStr += "format:";
+            break;
+        case: AudioParametersKey::SUPPORT_MMAP:
+            keyStr += "mmap:";
+            break;
+        default:
+            return 0;
+    }
+
+    const std::string sep = ";";
+    auto itBegin = audioParameters_.find(keyStr);
+    auto itEnd = audioParameters_.find_first_of(sep,itBegin);
+    CHECK_AND_RETURN_RET(itBegin != itEnd, "");
+    std::string parseRet = audioParameters_.substr(itBegin + keyStr.size(), itEnd - itBegin - keyStr().size());
+    uint32_t ret = 0;
+    CHECK_AND_RETURN_LOG(StringConverter(parseRet, ret), "convert invalid moduleInfo.rate: %{public}s", 0);
+    return ret;
+}
+
+void AudioDeviceDescriptor::ParseAudioParameters(const DeviceType deviceType, const string &audioParameters)
+{
+    if (deviceType == DeviceType::DEVICE_TYPE_USB_ARM_HEADSET) {
+        DeviceStreamInfo streamInfo = {};
+        streamInfo.samplingRate.insert(
+            static_cast<AudioSamplingRate>(ParseArmUsbAudioParameters(audioParameter,
+            AudioParametersKey::SAMPLE_RATE)));
+        streamInfo.format =
+            static_cast<AudioSampleFormat>(ParseArmUsbAudioParameters(audioParameter, AudioParametersKey::FORMAT));
+        audioStreamInfo_.push_back(streamInfo);
+
+        supportMmap_ = AudioDeviceDescriptor::ParseArmUsbAudioParameters(audioParameter, AudioParametersKey::FORMAT);
+    }
+}
+
 DeviceRole AudioDeviceDescriptor::getRole() const
 {
     return deviceRole_;
