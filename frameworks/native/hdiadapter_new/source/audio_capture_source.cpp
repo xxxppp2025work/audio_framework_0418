@@ -1030,15 +1030,11 @@ void AudioCaptureSource::InitAudioSampleAttr(struct AudioSampleAttributes &param
 void AudioCaptureSource::InitDeviceDesc(struct AudioDeviceDescriptor &deviceDesc)
 {
     deviceDesc.pins = PIN_IN_MIC;
-    address_ = GetAddress(captureId_);
+    address_ = attr_.macAddress.c_str();
     if (halName_ == HDI_ID_INFO_USB) {
         deviceDesc.pins = PIN_IN_USB_HEADSET;
-        if (address_.empty()) {
-            AUDIO_INFO_LOG("use attr desc instead");
-            deviceDesc.desc = const_cast<char *>(attr_.macAddress.c_str());
-        } else {
-            deviceDesc.desc = const_cast<char *>(address_.c_str());
-        }
+        AUDIO_INFO_LOG("use attr desc instead");
+        deviceDesc.desc = const_cast<char *>(attr_.macAddress.c_str());
         return;
     } else if (halName_ == HDI_ID_INFO_ACCESSORY) {
         if (dmDeviceTypeMap_[DEVICE_TYPE_ACCESSORY] == DM_DEVICE_TYPE_PENCIL) {
@@ -1413,7 +1409,6 @@ void AudioCaptureSource::SetDmDeviceType(uint16_t dmDeviceType, DeviceType devic
 int32_t AudioCaptureSource::GetArmUsbDeviceStatus()
 {
     Trace trace("AudioCaptureSource::AudioGetALSADeviceInfo");
-    address_ = GetAddress(captureId_);
     std::string address = address_.empty() ? attr_.macAddress.c_str() : address_;
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);

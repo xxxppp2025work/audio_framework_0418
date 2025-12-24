@@ -48,6 +48,12 @@ public:
         DEVICE_INFO,
     };
 
+    enum class AudioParametersKey {
+        SAMPLE_RATE,
+        FORMAT,
+        SUPPORT_MMP,
+    };
+
     class ClientInfo {
     public:
         bool hasBTPermission_ = false;
@@ -79,6 +85,12 @@ public:
 
     DeviceRole getRole() const;
 
+    int32_t GetDeviceID() const;
+
+    std::string GetMacAddress() const;
+
+    std::string ParseAudioParameters(const AudioParametersKey key) const;
+
     DeviceCategory GetDeviceCategory() const;
 
     bool IsAudioDeviceDescriptor() const;
@@ -90,6 +102,8 @@ public:
     static AudioDeviceDescriptor *Unmarshalling(Parcel &parcel);
 
     static void MapInputDeviceType(std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs);
+
+    void SetAudioParameters(const std::string &audioParameters);
 
     void SetDeviceInfo(std::string deviceName, std::string macAddress);
 
@@ -175,6 +189,8 @@ private:
 
     bool MarshallingToDeviceInfo(Parcel &parcel, bool hasBTPermission, bool hasSystemPermission,
         int32_t apiVersion, bool isSupportedNearlink = true) const;
+    
+    std::string ParseArmUsbAudioParameters(const AudioParametersKey key) const;
 public:
     DeviceType deviceType_ = DEVICE_TYPE_NONE;
     DeviceRole deviceRole_ = DEVICE_ROLE_NONE;
@@ -216,6 +232,7 @@ public:
     bool modemCallSupported_ = true;
     bool highQualityRecordingSupported_ = false;
     std::string dmDeviceInfo_ = "";
+    std::string audioParameters_ = "";
 
 private:
     bool IsOutput()
