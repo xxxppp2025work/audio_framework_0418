@@ -667,6 +667,11 @@ void AudioEndpointInner::InitSinkAttr(IAudioSinkAttr &attr, const AudioDeviceDes
     attr.deviceNetworkId = deviceInfo.networkId_.c_str();
     attr.deviceType = static_cast<int32_t>(deviceInfo.deviceType_);
     attr.audioStreamFlag = endpointType_ == TYPE_VOIP_MMAP ? AUDIO_FLAG_VOIP_FAST : AUDIO_FLAG_MMAP;
+    attr.isTv = HdiAdapterManager::GetInstance().HasPrimarySink();
+    if (attr.isTV) {
+        attr.adapterName = "dp";
+        AUDIO_INFO_LOG("isTV");
+    }
 }
 
 int32_t AudioEndpointInner::GetAdapterBufferInfo(const AudioDeviceDescriptor &deviceInfo)

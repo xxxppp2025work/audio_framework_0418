@@ -38,6 +38,7 @@ typedef struct IAudioSinkAttr : public Parcelable {
     int32_t audioStreamFlag = 0;
     std::string address;
     std::string aux = "";
+    bool isTV = false;
 
     bool Marshalling(Parcel &parcel) const override
     {

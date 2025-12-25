@@ -220,6 +220,20 @@ void HdiAdapterManager::RegistSinkCallback(HdiAdapterCallbackType type, std::sha
     AUDIO_INFO_LOG("regist sink callback succ, type: %{public}u", type);
 }
 
+bool HdiAdapterManager::HasPrimarySink()
+{
+    bool ret = false;
+    auto func = [&ret](uint32_t renderId, std::shared_ptr<IAudioRenderSink> sink) -> int32_t {
+        if (!ret && renderId == IdHandler::GetInstance().GetId(
+            HDI_ID_BASE_RENDER, HDI_ID_TYPE_PRIMARY, HDI_ID_INFO_DEFAULT)) {
+            ret = true;
+        }
+        return SUCCESS;
+    };
+    std::ignore = ProcessSink(func);
+    return ret;
+}
+
 void HdiAdapterManager::RegistSinkCallback(HdiAdapterCallbackType type, IAudioSinkCallback *cb,
     const std::function<bool(uint32_t)> &limitFunc)
 {

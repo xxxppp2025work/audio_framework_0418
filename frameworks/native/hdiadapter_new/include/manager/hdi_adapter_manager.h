@@ -79,6 +79,7 @@ public:
     void RegistSourceCallbackGenerator(HdiAdapterCallbackType type,
         const std::function<std::shared_ptr<IAudioSourceCallback>(uint32_t)> cbGenerator,
         const std::function<bool(uint32_t)> &limitFunc = [](uint32_t id) -> bool { return false; });
+    bool HasPrimarySink();
 
     template<typename T>
     void UpdateSinkPrestoreInfo(const std::string infoKey, const T &info)

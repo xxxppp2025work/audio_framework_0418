@@ -490,6 +490,11 @@ void FastAudioRenderSink::InitAudioSampleAttr(struct AudioSampleAttributes &para
 
 void FastAudioRenderSink::InitDeviceDesc(struct AudioDeviceDescriptor &deviceDesc)
 {
+    if (attr_.isTV) {
+        deviceDesc.pins = PIN_OUT_DP;
+        deviceDesc.desc = const_cast<char *>("dp_fast");
+        return;
+    }
     switch (static_cast<DeviceType>(attr_.deviceType)) {
         case DEVICE_TYPE_EARPIECE:
             deviceDesc.pins = PIN_OUT_EARPIECE;
