@@ -367,6 +367,7 @@ HWTEST_F(AudioVolumeUnitTest, SetSystemVolumeMute_002, TestSize.Level1)
     EXPECT_TRUE(it != AudioVolume::GetInstance()->systemVolume_.end());
 }
 
+#ifdef MULTI_ALARM_LEVEL
 /**
  * @tc.name  : Test AudioVolume API
  * @tc.type  : FUNC
@@ -396,6 +397,7 @@ HWTEST_F(AudioVolumeUnitTest, SetSystemVolumeMute_004, TestSize.Level1)
     auto it = AudioVolume::GetInstance()->systemVolume_.find("1test");
     EXPECT_EQ(it, AudioVolume::GetInstance()->systemVolume_.end());
 }
+#endif
 
 /**
  * @tc.name  : Test AudioVolume API
@@ -1451,6 +1453,7 @@ HWTEST_F(AudioVolumeUnitTest, SetSystemVolume_005, TestSize.Level1)
     EXPECT_EQ(it->second.totalVolume_, volume);
 }
 
+#ifdef MULTI_ALARM_LEVEL
 /**
  * @tc.name  : Test AudioVolume API
  * @tc.type  : FUNC
@@ -1496,6 +1499,7 @@ HWTEST_F(AudioVolumeUnitTest, SetSystemVolume_008, TestSize.Level1)
     auto it = AudioVolume::GetInstance()->systemVolume_.find("1speaker");
     EXPECT_EQ(it, AudioVolume::GetInstance()->systemVolume_.end());
 }
+#endif
 
 /**
  * @tc.name  : Test GetSimpleBufferAvg API
