@@ -1364,6 +1364,8 @@ void AudioCoreService::MoveToNewOutputDevice(std::shared_ptr<AudioStreamDescript
     DeviceType oldDeviceType = DEVICE_TYPE_NONE;
     bool isNeedTriggerCallback = true;
     std::shared_ptr<AudioDeviceDescriptor> newDeviceDesc = streamDesc->newDeviceDescs_.front();
+    std::shared_ptr<AudioDeviceDescriptor> oldDeviceDesc = streamDesc->oldDeviceDescs_.front();
+    CHECK_AND_RETURN_LOG(newDeviceDesc != nullptr && oldDeviceDesc != nullptr, "Invalid deviceDesc");
     std::string oldSinkName = "";
     if (streamDesc->oldDeviceDescs_.size() == 0) {
         HILOG_COMM_INFO("[StreamExecInfo] Move stream %{public}u to [%{public}d][%{public}s], reason %{public}d",
@@ -1380,8 +1382,11 @@ void AudioCoreService::MoveToNewOutputDevice(std::shared_ptr<AudioStreamDescript
     if (isNeedTriggerCallback && audioPolicyServerHandler_) {
         std::shared_ptr<AudioDeviceDescriptor> callbackDesc = std::make_shared<AudioDeviceDescriptor>(*newDeviceDesc);
         callbackDesc->descriptorType_ = AudioDeviceDescriptor::DEVICE_INFO;
+        AudioStreamDeviceChangeReasonExt newReason = (oldDeviceDesc->dmDeviceType_ == DM_DEVICE_TYPE_WIFI_SOUNDBOX &&
+            reason.IsDistributedDeviceUnavailable()) ?
+            AudioStreamDeviceChangeReasonExt::ExtEnum::OLD_DEVICE_UNAVALIABLE : reason;
         audioPolicyServerHandler_->SendRendererDeviceChangeEvent(streamDesc->callerPid_,
-            streamDesc->sessionId_, callbackDesc, reason);
+            streamDesc->sessionId_, callbackDesc, newReason);
     }
 
     SleepForSwitchDevice(streamDesc, reason);
