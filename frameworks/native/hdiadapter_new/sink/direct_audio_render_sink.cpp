@@ -192,7 +192,8 @@ int32_t DirectAudioRenderSink::RenderFrame(char &data, uint64_t len, uint64_t &w
         DumpFileUtil::WriteDumpFile(dumpFile_, static_cast<void *>(ptr), dataLen);
         uint64_t temp = *reinterpret_cast<uint64_t *>(&data);
         CHECK_AND_RETURN_RET_LOG(temp >= mockPts_, ERR_OPERATION_FAILED, "mock write failed");
-        usleep(temp - mockPts_);
+        uint64_t sleepTime = temp - mockPts_ > AUDIO_US_PER_SECOND ? AUDIO_US_PER_SECOND : temp - mockPts_;
+        usleep(sleepTime);
         mockPts_ = temp;
         return SUCCESS;
     } else {
