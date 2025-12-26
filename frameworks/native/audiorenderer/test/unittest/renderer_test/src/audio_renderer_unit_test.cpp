@@ -4079,11 +4079,10 @@ HWTEST(AudioRendererUnitTest, InitSwitchInfo_001, TestSize.Level1)
     AppInfo appInfo = {};
     std::shared_ptr<AudioRendererPrivate> audioRendererPrivate =
         std::make_shared<AudioRendererPrivate>(AudioStreamType::STREAM_MEDIA, appInfo);
-    IAudioStream::StreamClass targetClass = IAudioStream::VOIP_STREAM;
     IAudioStream::SwitchInfo info;
     audioRendererPrivate->rendererInfo_.rendererFlags = AUDIO_FLAG_DIRECT;
 
-    audioRendererPrivate->InitSwitchInfo(targetClass, info);
+    audioRendererPrivate->InitSwitchInfo(info);
     EXPECT_EQ(info.params.originalSessionId, INVALID_SESSION_ID);
 }
 
@@ -4556,11 +4555,10 @@ HWTEST(AudioRendererUnitTest, InitSwitchInfo_002, TestSize.Level1)
     AppInfo appInfo = {};
     std::shared_ptr<AudioRendererPrivate> audioRendererPrivate =
         std::make_shared<AudioRendererPrivate>(AudioStreamType::STREAM_MEDIA, appInfo);
-    IAudioStream::StreamClass targetClass = IAudioStream::VOIP_STREAM;
     IAudioStream::SwitchInfo info;
     audioRendererPrivate->rendererInfo_.rendererFlags = AUDIO_FLAG_VOIP_DIRECT;
 
-    audioRendererPrivate->InitSwitchInfo(targetClass, info);
+    audioRendererPrivate->InitSwitchInfo(info);
     EXPECT_EQ(info.params.originalSessionId, INVALID_SESSION_ID);
 }
 
@@ -4772,5 +4770,28 @@ HWTEST(AudioRendererUnitTest, Audio_Renderer_StaticCreate_002, TestSize.Level0)
     EXPECT_EQ(nullptr, audioRenderer);
 }
 
+/**
+ * @tc.name  : Test AudioRendererPrivate API
+ * @tc.type  : FUNC
+ * @tc.number: AudioRendererPrivate_010
+ * @tc.desc  : Test AudioRendererPrivate::GenerateNewStream
+ */
+HWTEST(AudioCapturerUnitTest, AudioRendererPrivate_010, TestSize.Level1)
+{
+    AppInfo appInfo = {};
+    auto renderer = std::make_shared<AudioRendererPrivate>(AudioStreamType::STREAM_VOICE_CALL, appInfo, true);
+    ASSERT_NE(renderer, nullptr);
+
+    IAudioStream::SwitchInfo switchInfo;
+    RestoreInfo restoreInfo = {};
+    RendererState previousState = RENDERER_NEW;
+
+    IAudioStream::StreamClass targetClass = IAudioStream::VOIP_STREAM;
+
+    bool result = renderer->GenerateNewStream(targetClass, restoreInfo, previousState, switchInfo);
+
+    EXPECT_TRUE(result);
+    EXPECT_EQ(switchInfo.rendererInfo.originalFlag, AUDIO_FLAG_VOIP_FAST);
+}
 } // namespace AudioStandard
 } // namespace OHOS

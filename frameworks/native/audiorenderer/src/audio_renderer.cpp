@@ -2262,7 +2262,7 @@ uint32_t AudioRendererPrivate::GetUnderflowCountInner() const
 }
 
 // Only called in SwitchToTargetStream, with AudioRendererPrivate::rendererMutex_ held.
-void AudioRendererPrivate::InitSwitchInfo(IAudioStream::StreamClass targetClass, IAudioStream::SwitchInfo &info)
+void AudioRendererPrivate::InitSwitchInfo(IAudioStream::SwitchInfo &info)
 {
     audioStream_->GetSwitchInfo(info);
 
@@ -2324,7 +2324,7 @@ bool AudioRendererPrivate::FinishOldStream(IAudioStream::StreamClass targetClass
             switchResult = true;
         }
     }
-    InitSwitchInfo(targetClass, switchInfo);
+    InitSwitchInfo(switchInfo);
     if (restoreInfo.restoreReason == SERVER_DIED) {
         AUDIO_INFO_LOG("Server died, reset session id: %{public}d", switchInfo.params.originalSessionId);
         switchInfo.params.originalSessionId = 0;
