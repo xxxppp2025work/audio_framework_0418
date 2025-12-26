@@ -415,14 +415,13 @@ void AudioCoreService::CheckRingAndVoipScene(const AudioStreamDeviceChangeReason
     pipeManager_->UpdateRingAndVoipStreamStatus(audioScene);
     pipeManager_->UpdateRingAndVoipStreamDevice(ringDescs, voipDescs);
 
-    std::shared_ptr<ActivateNearlinkDeviceAction> action =
-        std::make_shared<ActivateNearlinkDeviceAction>(pipeManager_->GetStreamDescForAudioScene(audioScene),
-        pipeManager_->GetRingAndVoipDescMap(), reason);
-    CHECK_AND_RETURN_LOG(action != nullptr, "action is nullptr");
-    AsyncActionHandler::AsyncActionDesc desc;
-    desc.action = std::static_pointer_cast<AsyncActionHandler::AsyncAction>(action);
-    if (asyncHandler_ != nullptr) {
-        asyncHandler_->PostAsyncAction(desc);
+    ActivateNearlinkDevice(pipeManager_->GetStreamDescForAudioScene(audioScene), reason);
+
+    std::unordered_map<uint32_t, std::shared_ptr<AudioStreamDescriptor>> ringAndVoipDescMap =
+        pipeManager_->GetRingAndVoipDescMap();
+    for (auto &entry : ringAndVoipDescMap) {
+        CHECK_AND_CONTINUE_LOG(entry.second != nullptr, "StreamDesc is nullptr");
+        sleAudioDeviceManager_.UpdateSleStreamTypeCount(entry.second);
     }
 }
 
@@ -3539,35 +3538,6 @@ void AudioCoreService::FetchOutputDevicesForDescs(const std::shared_ptr<AudioStr
     }
 }
 
-void AudioCoreService::ActivateNearlinkDeviceAsync(const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
-    const AudioStreamDeviceChangeReasonExt reason)
-{
-    AUDIO_INFO_LOG("in");
-    CHECK_AND_RETURN_LOG(streamDesc != nullptr, "Stream desc is nullptr");
-    auto deviceDesc = streamDesc->newDeviceDescs_.front();
-    CHECK_AND_RETURN_LOG(deviceDesc != nullptr, "Device desc is nullptr");
-
-    StreamUsage audioStreamConfig = streamDesc->rendererInfo_.streamUsage;
-    bool isRunning = streamDesc->streamStatus_ == STREAM_STATUS_STARTED;
-    if (deviceDesc->deviceType_ == DEVICE_TYPE_NEARLINK || deviceDesc->deviceType_ == DEVICE_TYPE_NEARLINK_IN) {
-        ResetNearlinkDeviceState(deviceDesc, isRunning);
-
-        DeactivateBluetoothDevice(isRunning);
-
-        int32_t ret = sleAudioDeviceManager_.SetActiveDevice(*deviceDesc, audioStreamConfig);
-        CHECK_AND_RETURN_LOG(ret == SUCCESS, "Activating Nearlink device fails, ret: %{public}d", ret);
-        CHECK_AND_RETURN_LOG(isRunning, "Stream is not running, no needs start playing");
-        int32_t result = sleAudioDeviceManager_.StartPlaying(*deviceDesc, audioStreamConfig, streamDesc->GetRealUid());
-        if (result != SUCCESS) {
-            AUDIO_ERR_LOG("NearlinkAsync device activation failed, macAddress: %{public}s, result: %{public}d",
-                GetEncryptAddr(deviceDesc->macAddress_).c_str(), result);
-            HandleNearlinkErrResultAsync(result, deviceDesc);
-            return;
-        }
-        sleAudioDeviceManager_.UpdateSleStreamTypeCount(streamDesc);
-    }
-}
-
 void AudioCoreService::HandleNearlinkErrResultAsync(int32_t result, shared_ptr<AudioDeviceDescriptor> devDesc)
 {
     CHECK_AND_RETURN(result != SUCCESS);
@@ -3593,8 +3563,8 @@ bool AudioCoreService::HandleRingToDefaultSceneChange(AudioScene lastAudioScene,
 {
     bool ret = false;
     if ((lastAudioScene == AUDIO_SCENE_VOICE_RINGING || lastAudioScene == AUDIO_SCENE_RINGING) &&
-        audioScene == AUDIO_SCENE_DEFAULT) {
-        AUDIO_INFO_LOG("disable primary speaker dual tone when audio scene change from ring to default");
+        (audioScene == AUDIO_SCENE_DEFAULT || AUDIO_SCENE_PHONE_CALL || AUDIO_SCENE_PHONE_CHAT)) {
+        AUDIO_INFO_LOG("disable primary speaker dual tone when audio scene change from ring to non-ring");
         isRingDualToneOnPrimarySpeaker_ = false;
         ret = true;
     }
