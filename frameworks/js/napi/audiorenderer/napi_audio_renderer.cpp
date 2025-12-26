@@ -48,6 +48,7 @@ int32_t NapiAudioRenderer::isConstructSuccess_ = SUCCESS;
 std::unique_ptr<AudioRendererOptions> NapiAudioRenderer::sRendererOptions_ = nullptr;
 static constexpr double MIN_LOUDNESS_GAIN_IN_DOUBLE = -90.0;
 static constexpr double MAX_LOUDNESS_GAIN_IN_DOUBLE = 24.0;
+static constexpr int32_t AUDIO_ERR_ILLEGAL_STATE = -62980097;
 std::atomic<bool> NapiAudioRenderer::firstWriteCalled_{false};
 std::atomic<bool> NapiAudioRenderer::firstRegWriteCbCalled_{false};
 
@@ -913,7 +914,7 @@ napi_value NapiAudioRenderer::GetLatency(napi_env env, napi_callback_info info)
 
     uint64_t latencyUs = 0;
     int32_t ret = napiAudioRenderer->audioRenderer_->GetLatencyWithFlag(latencyUs, flag);
-    CHECK_AND_RETURN_RET_LOG(ret != ERR_ILLEGAL_STATE, NapiAudioError::ThrowErrorAndReturn(env,
+    CHECK_AND_RETURN_RET_LOG(ret != AUDIO_ERR_ILLEGAL_STATE, NapiAudioError::ThrowErrorAndReturn(env,
         NAPI_ERR_ILLEGAL_STATE, "GetLatencyWithFlag illegal state"), "err illegal state");
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, NapiAudioError::ThrowErrorAndReturn(env,
         NAPI_ERR_SYSTEM, "GetLatencyWithFlag failed"), "GetLatencyWithFlag failed");
