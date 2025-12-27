@@ -665,6 +665,8 @@ public:
 
     int32_t RestoreDistributedDeviceInfo() override;
 
+    bool IsPublishCalled() const;
+
     class RemoteParameterCallback : public AudioParameterCallback {
     public:
         RemoteParameterCallback(sptr<AudioPolicyServer> server);

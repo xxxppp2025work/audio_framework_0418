@@ -298,6 +298,7 @@ void AudioPolicyServer::OnStart()
     if (!isUT_) {
         res = Publish(this);
     }
+    isPublishCalled_ = res;
     if (!res) {
         std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
             Media::MediaMonitor::ModuleId::AUDIO, Media::MediaMonitor::EventId::AUDIO_SERVICE_STARTUP_ERROR,
@@ -5708,6 +5709,11 @@ int32_t AudioPolicyServer::GetMinVolumeDegree(int32_t volumeType, int32_t device
     volumeDegree = audioVolumeManager_.GetMinVolumeDegree(static_cast<AudioVolumeType>(volumeType),
         static_cast<DeviceType>(deviceType));
     return SUCCESS;
+}
+
+bool AudioPolicyServer::IsPublishCalled() contentDesStr
+{
+    return isPublishCalled_;
 }
 } // namespace AudioStandard
 } // namespace OHOS
