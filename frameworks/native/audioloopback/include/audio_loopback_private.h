@@ -20,6 +20,35 @@
 #include "audio_capturer.h"
 namespace OHOS {
 namespace AudioStandard {
+enum class AudioLoopbackErrorScope {
+    PLATFORM = 0,
+    DEVICE,
+    STREAM,
+};
+
+enum AudioLoopbackErrorType {
+    DEFAULT_OK = -1,
+    ERROR_PLATFORM_NOT_SUPPORT = 0,
+    ERROR_DEVICE_NOT_SUPPORT,
+    ERROR_DEVICE_MISMATCH,
+    ERROR_DEVICE_RECORD_PERMISSION_DENIED,
+    ERROR_RENDER_CREATE_FAIL,
+    ERROR_RENDER_CREATE_FAST_STREAM_FAIL,
+    ERROR_RENDER_START_FAIL,
+    ERROR_CAPTURE_CREATE_FAIL,
+    ERROR_CAPTURE_CREATE_FAST_STREAM_FAIL,
+    ERROR_CAPTURE_START_FAIL,
+};
+
+struct AudioLoopbackReportInfo {
+    int32_t appUid = INVALID_UID;
+    std::string appName;
+    DeviceType renderDeviceType = DEVICE_TYPE_NONE;
+    DeviceType captureDeviceType = DEVICE_TYPE_NONE;
+    AudioLoopbackErrorScope errScope = AudioLoopbackErrorScope::PLATFORM;
+    AudioLoopbackErrorType errType = ERROR_DEFAULT;
+    std::string errMsg;
+}
 
 class AudioLoopbackPrivate : public AudioLoopback,
                              public std::enable_shared_from_this<AudioLoopbackPrivate>,
@@ -42,6 +71,7 @@ public:
     bool SetEqualizerPreset(AudioLoopbackEqualizerPreset preset) override;
     AudioLoopbackEqualizerPreset GetEqualizerPreset() override;
 
+    static void ReportAudioLoopbackException(const AudioLoopbackReportInfo &info);
 private:
 
     class RendererCallbackImpl : public AudioRendererCallback,
@@ -83,7 +113,7 @@ private:
     void DestroyAudioLoopback();
     void DestroyAudioLoopbackInner();
     bool IsAudioLoopbackSupported();
-    bool CheckDeviceSupport();
+    AudioLoopbackErrorType CheckDeviceSupport();
     bool EnableLoopback();
     void DisableLoopback();
     void StartAudioLoopback();
@@ -111,6 +141,9 @@ private:
     std::atomic<FastStatus> capturerFastStatus_ = FASTSTATUS_NORMAL;
     AudioLoopbackReverbPreset currentReverbPreset_ = REVERB_PRESET_THEATER;
     AudioLoopbackEqualizerPreset currentEqualizerPreset_ = EQUALIZER_PRESET_FULL;
+
+    DeviceType activeOutputDevice_ = DEVICE_TYPE_NONE;
+    DeviceType activeInputDevice_ = DEVICE_TYPE_NONE;
 };
 }  // namespace AudioStandard
 }  // namespace OHOS

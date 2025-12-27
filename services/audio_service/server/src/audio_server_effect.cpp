@@ -494,7 +494,7 @@ int32_t AudioServer::IsAcousticEchoCancelerSupported(int32_t sourceType,  bool& 
     return SUCCESS;
 }
 
-int32_t AudioServer::SetKaraokeParameters(const std::string &parameters, bool &ret)
+int32_t AudioServer::SetKaraokeParameters(int32_t deviceType, const std::string &parameters, bool &ret)
 {
     int32_t callingUid = IPCSkeleton::GetCallingUid();
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED,
@@ -502,7 +502,11 @@ int32_t AudioServer::SetKaraokeParameters(const std::string &parameters, bool &r
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
     CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr, ERROR, "local device manager is nullptr");
-    deviceManager->SetAudioParameter("primary", AudioParamKey::NONE, "", parameters);
+    if (static_cast<DeviceType>(deviceType) == DEVICE_TYPE_USB_ARM_HEADSET) {
+        deviceManager->SetAudioParameter("usb", AudioParamKey::NONE, "", parameters);
+    } else {
+        deviceManager->SetAudioParameter("primary", AudioParamKey::NONE, "", parameters);
+    }
     ret = true;
     return SUCCESS;
 }

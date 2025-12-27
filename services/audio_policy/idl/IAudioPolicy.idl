@@ -270,7 +270,7 @@ interface IAudioPolicy {
     void SetCallbackStreamUsageInfo([in] Set<int> streamUsages);
     void UpdateDeviceInfo([in] sharedptr<AudioDeviceDescriptor> deviceDesc, [in] int command);
     void SetSleAudioOperationCallback([in] IRemoteObject object);
-    void SetKaraokeParameters([in] String parameters, [out] boolean ret);
+    void SetKaraokeParameters([in] int deviceType, [in] String parameters, [out] boolean ret);
     void IsAudioLoopbackSupported([in] int mode, [out] boolean isSupported);
     void SetCollaborativePlaybackEnabledForDevice([in] sharedptr<AudioDeviceDescriptor> selectedAudioDevice, [in] boolean enabled);
     void IsCollaborativePlaybackSupported([out] boolean ret);
