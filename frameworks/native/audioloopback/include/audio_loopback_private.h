@@ -46,9 +46,9 @@ struct AudioLoopbackReportInfo {
     DeviceType renderDeviceType = DEVICE_TYPE_NONE;
     DeviceType captureDeviceType = DEVICE_TYPE_NONE;
     AudioLoopbackErrorScope errScope = AudioLoopbackErrorScope::PLATFORM;
-    AudioLoopbackErrorType errType = ERROR_DEFAULT;
+    AudioLoopbackErrorType errType = DEFAULT_OK;
     std::string errMsg;
-}
+};
 
 class AudioLoopbackPrivate : public AudioLoopback,
                              public std::enable_shared_from_this<AudioLoopbackPrivate>,
@@ -119,6 +119,8 @@ private:
     void StartAudioLoopback();
     AudioLoopbackStatus StateToStatus(AudioLoopbackState state);
     bool SetKaraokeParameters(const std::string &parameters);
+    AudioLoopbackReportInfo GetReportInfo(AudioLoopbackErrorScope scope, AudioLoopbackErrorType type,
+        std::string errMsg);
 
     AudioRendererOptions rendererOptions_;
     AudioCapturerOptions capturerOptions_;

@@ -60,7 +60,7 @@ std::shared_ptr<AudioLoopback> AudioLoopback::CreateAudioLoopback(AudioLoopbackM
         AudioLoopbackReportInfo info = {
             .appUid = appInfo.appUid,
             .appName = bundleName,
-            .errScope = AuidioLoopbackErrorScope::PLATFORM,
+            .errScope = AudioLoopbackErrorScope::PLATFORM,
             .errType = ERROR_DEVICE_RECORD_PERMISSION_DENIED,
             .errMsg = "Record permission denied",
         };
@@ -152,7 +152,7 @@ bool AudioLoopbackPrivate::Enable(bool enable)
         if ( ret != DEFAULT_OK) {
             HILOG_COMM_INFO("[Enable]Device not support");
             std::string msg = ret == ERROR_DEVICE_MISMATCH ? "loopback fail while input and ouput device mismatch" :
-                "active device not support loopback"
+                "active device not support loopback";
             ReportAudioLoopbackException(GetReportInfo(AudioLoopbackErrorScope::DEVICE, ret, msg));
             return false;
         }
@@ -326,7 +326,7 @@ void AudioLoopbackPrivate::CreateAudioLoopback()
     if (capturerInfo.capturerFlags != STREAM_FLAG_FAST) {
         HILOG_COMM_INFO("[CreateAudioLoopback]CreateFastCapturer failed");
         ReportAudioLoopbackException(GetReportInfo(AudioLoopbackErrorScope::STREAM,
-            ERROR_CAPTURE_CREATE_FAST_STREAM_FAIL, "render create fast stream fail"));
+            ERROR_CAPTURE_CREATE_FAST_STREAM_FAIL, "capture create fast stream fail"));
         return;
     }
 
@@ -498,7 +498,10 @@ void AudioLoopbackPrivate::RendererCallbackImpl::OnFastStatusChange(FastStatus s
 {
     parent_.rendererFastStatus_ = status;
     parent_.UpdateStatus();
-    if (status )
+    if (status != FASTSTATUS_FAST) {
+        ReportAudioLoopbackException(parent_.GetReportInfo(AudioLoopbackErrorScope::STREAM,
+            ERROR_RENDER_CREATE_FAST_STREAM_FAIL, "render stream falls back to normal stream"));
+    }
 }
 
 AudioLoopbackPrivate::CapturerCallbackImpl::CapturerCallbackImpl(AudioLoopbackPrivate &parent)
@@ -520,6 +523,10 @@ void AudioLoopbackPrivate::CapturerCallbackImpl::OnFastStatusChange(FastStatus s
 {
     parent_.capturerFastStatus_ = status;
     parent_.UpdateStatus();
+    if (status != FASTSTATUS_FAST) {
+        ReportAudioLoopbackException(parent_.GetReportInfo(AudioLoopbackErrorScope::STREAM,
+            ERROR_CAPTURE_CREATE_FAST_STREAM_FAIL, "capture stream falls back to normal stream"));
+    }
 }
 
 void AudioLoopbackPrivate::InitializeCallbacks()
