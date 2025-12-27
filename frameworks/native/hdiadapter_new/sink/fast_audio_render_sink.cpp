@@ -45,10 +45,11 @@ int32_t FastAudioRenderSink::Init(const IAudioSinkAttr &attr)
     int32_t ret = CreateRender();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_NOT_STARTED, "create render fail");
     ret = PrepareMmapBuffer();
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_NOT_STARTED, "prepare mmap buffer fail");
+    CHECK_AND_CALL_RET_FUNC(ret == SUCCESS, ERR_NOT_STARTED,
+        HILOG_COMM_ERROR("[Init]prepare mmap buffer fail"));
 
     sinkInited_ = true;
-    InitPipeInfo();
+    InitPipeInfo(hdiRenderId_, HDI_ADAPTER_TYPE_PRIMARY, AUDIO_OUTPUT_FLAG_FAST);
 
     return SUCCESS;
 }
@@ -95,11 +96,12 @@ int32_t FastAudioRenderSink::Start(void)
     }
     CHECK_AND_RETURN_RET_LOG(audioRender_ != nullptr, ERR_INVALID_HANDLE, "render is nullptr");
     int32_t ret = audioRender_->Start(audioRender_);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_NOT_STARTED, "start fail");
+    CHECK_AND_CALL_RET_FUNC(ret == SUCCESS, ERR_NOT_STARTED, HILOG_COMM_ERROR("[Start]start fail"));
     UpdateSinkState(true);
     ChangePipeStatus(PIPE_STATUS_RUNNING);
     ret = CheckPositionTime();
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_NOT_STARTED, "check position time fail");
+    CHECK_AND_CALL_RET_FUNC(ret == SUCCESS, ERR_NOT_STARTED,
+        HILOG_COMM_ERROR("[Start]check position time fail"));
 #ifdef FEATURE_POWER_MANAGER
     if (runningLock_ == nullptr) {
         WatchTimeout guard("create AudioRunningLock start");
@@ -109,7 +111,7 @@ int32_t FastAudioRenderSink::Start(void)
     if (runningLock_ != nullptr) {
         runningLock_->Lock(RUNNING_LOCK_TIMEOUTMS_LASTING);
     } else {
-        HILOG_COMM_ERROR("running lock is null, playback can not work well");
+        HILOG_COMM_ERROR("[FastAudioRenderSink::Start]running lock is null, playback can not work well");
     }
 #endif
     AudioPerformanceMonitor::GetInstance().RecordTimeStamp(ADAPTER_TYPE_FAST, INIT_LASTWRITTEN_TIME);
@@ -141,7 +143,8 @@ int32_t FastAudioRenderSink::Stop(void)
     int32_t ret = audioRender_->Stop(audioRender_);
     UpdateSinkState(false);
     ChangePipeStatus(PIPE_STATUS_STANDBY);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_NOT_STARTED, "stop fail, ret: %{public}d", ret);
+    CHECK_AND_CALL_RET_FUNC(ret == SUCCESS, ERR_NOT_STARTED,
+        HILOG_COMM_ERROR("[Stop]stop fail, ret: %{public}d", ret));
     started_ = false;
     return SUCCESS;
 }
@@ -156,7 +159,8 @@ int32_t FastAudioRenderSink::Resume(void)
         return SUCCESS;
     }
     int32_t ret = audioRender_->Resume(audioRender_);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "resume fail");
+    CHECK_AND_CALL_RET_FUNC(ret == SUCCESS, ERR_OPERATION_FAILED,
+        HILOG_COMM_ERROR("[Resume]resume fail"));
     AudioPerformanceMonitor::GetInstance().RecordTimeStamp(ADAPTER_TYPE_FAST, INIT_LASTWRITTEN_TIME);
     paused_ = false;
     return SUCCESS;
@@ -171,7 +175,8 @@ int32_t FastAudioRenderSink::Pause(void)
         return SUCCESS;
     }
     int32_t ret = audioRender_->Pause(audioRender_);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "pause fail");
+    CHECK_AND_CALL_RET_FUNC(ret == SUCCESS, ERR_OPERATION_FAILED,
+        HILOG_COMM_ERROR("[Pause]pause fail"));
     paused_ = true;
     return SUCCESS;
 }
@@ -183,7 +188,8 @@ int32_t FastAudioRenderSink::Flush(void)
     CHECK_AND_RETURN_RET_LOG(started_, ERR_OPERATION_FAILED, "not start, invalid state");
 
     int32_t ret = audioRender_->Flush(audioRender_);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "flush fail");
+    CHECK_AND_CALL_RET_FUNC(ret == SUCCESS, ERR_OPERATION_FAILED,
+        HILOG_COMM_ERROR("[Flush]flush fail"));
     return SUCCESS;
 }
 
@@ -249,28 +255,14 @@ int64_t FastAudioRenderSink::GetVolumeDataCount()
     return 0;
 }
 
-int32_t FastAudioRenderSink::SuspendRenderSink(void)
-{
-    return SUCCESS;
-}
-
-int32_t FastAudioRenderSink::RestoreRenderSink(void)
-{
-    return SUCCESS;
-}
-
 void FastAudioRenderSink::SetAudioParameter(const AudioParamKey key, const std::string &condition,
     const std::string &value)
 {
-    HILOG_COMM_INFO("key: %{public}d, condition: %{public}s, value: %{public}s", key, condition.c_str(), value.c_str());
+    HILOG_COMM_INFO("[SetAudioParameter]key: %{public}d, condition: %{public}s, "
+        "value: %{public}s", key, condition.c_str(), value.c_str());
     CHECK_AND_RETURN_LOG(audioRender_ != nullptr, "render is nullptr");
     int32_t ret = audioRender_->SetExtraParams(audioRender_, value.c_str());
     AUDIO_INFO_LOG("SetExtraParams ret: %{public}d", ret);
-}
-
-std::string FastAudioRenderSink::GetAudioParameter(const AudioParamKey key, const std::string &condition)
-{
-    return "";
 }
 
 int32_t FastAudioRenderSink::SetVolume(float left, float right)
@@ -374,48 +366,6 @@ int32_t FastAudioRenderSink::SetSinkMuteForSwitchDevice(bool mute)
     return SUCCESS;
 }
 
-int32_t FastAudioRenderSink::SetAudioScene(AudioScene audioScene, bool scoExcludeFlag)
-{
-    AUDIO_INFO_LOG("not support");
-    return SUCCESS;
-}
-
-int32_t FastAudioRenderSink::GetAudioScene(void)
-{
-    AUDIO_INFO_LOG("not support");
-    return ERR_NOT_SUPPORTED;
-}
-
-int32_t FastAudioRenderSink::UpdateActiveDevice(std::vector<DeviceType> &outputDevices)
-{
-    AUDIO_INFO_LOG("not support");
-    return ERR_NOT_SUPPORTED;
-}
-
-void FastAudioRenderSink::RegistCallback(uint32_t type, IAudioSinkCallback *callback)
-{
-    std::lock_guard<std::mutex> lock(sinkMutex_);
-    callback_.RegistCallback(type, callback);
-    AUDIO_INFO_LOG("regist succ");
-}
-
-void FastAudioRenderSink::ResetActiveDeviceForDisconnect(DeviceType device)
-{
-    AUDIO_INFO_LOG("not support");
-}
-
-int32_t FastAudioRenderSink::SetPaPower(int32_t flag)
-{
-    AUDIO_INFO_LOG("not support");
-    return ERR_NOT_SUPPORTED;
-}
-
-int32_t FastAudioRenderSink::SetPriPaPower(void)
-{
-    AUDIO_INFO_LOG("not support");
-    return ERR_NOT_SUPPORTED;
-}
-
 int32_t FastAudioRenderSink::UpdateAppsUid(const int32_t appsUid[MAX_MIX_CHANNELS], const size_t size)
 {
     return SUCCESS;
@@ -434,11 +384,6 @@ int32_t FastAudioRenderSink::UpdateAppsUid(const std::vector<int32_t> &appsUid)
 void FastAudioRenderSink::DumpInfo(std::string &dumpString)
 {
     dumpString += "type: FastSink\tstarted: " + std::string(started_ ? "true" : "false") + "\n";
-}
-
-void FastAudioRenderSink::SetDmDeviceType(uint16_t dmDeviceType, DeviceType deviceType)
-{
-    AUDIO_INFO_LOG("not support");
 }
 
 int32_t FastAudioRenderSink::GetMmapBufferInfo(int &fd, uint32_t &totalSizeInframe, uint32_t &spanSizeInframe,
@@ -468,9 +413,10 @@ int32_t FastAudioRenderSink::GetMmapHandlePosition(uint64_t &frames, int64_t &ti
         frames, curReadPos_);
 #endif
     int64_t maxSec = 9223372036; // (9223372036 + 1) * 10^9 > INT64_MAX, seconds should not bigger than it
-    CHECK_AND_RETURN_RET_LOG(stamp.tvSec >= 0 && stamp.tvSec <= maxSec && stamp.tvNSec >= 0 &&
+    CHECK_AND_CALL_RET_FUNC(stamp.tvSec >= 0 && stamp.tvSec <= maxSec && stamp.tvNSec >= 0 &&
         stamp.tvNSec <= SECOND_TO_NANOSECOND, ERR_OPERATION_FAILED,
-        "get invalid time, second: %{public}" PRId64 ", nanosecond: %{public}" PRId64, stamp.tvSec, stamp.tvNSec);
+        HILOG_COMM_ERROR("[GetMmapHandlePosition]get invalid time, second: %{public}" PRId64 ", "
+            "nanosecond: %{public}" PRId64, stamp.tvSec, stamp.tvNSec));
     timeSec = stamp.tvSec;
     timeNanoSec = stamp.tvNSec;
     return ret;
@@ -551,6 +497,7 @@ void FastAudioRenderSink::InitAudioSampleAttr(struct AudioSampleAttributes &para
 
 void FastAudioRenderSink::InitDeviceDesc(struct AudioDeviceDescriptor &deviceDesc)
 {
+    deviceDesc.desc = const_cast<char *>("");
     switch (static_cast<DeviceType>(attr_.deviceType)) {
         case DEVICE_TYPE_EARPIECE:
             deviceDesc.pins = PIN_OUT_EARPIECE;
@@ -567,12 +514,15 @@ void FastAudioRenderSink::InitDeviceDesc(struct AudioDeviceDescriptor &deviceDes
         case DEVICE_TYPE_BLUETOOTH_SCO:
             deviceDesc.pins = PIN_OUT_BLUETOOTH_SCO;
             break;
+        case DEVICE_TYPE_USB_ARM_HEADSET:
+            deviceDesc.desc = const_cast<char *>(attr_.address.c_str());
+            deviceDesc.pins = PIN_OUT_USB_HEADSET;
+            break;
         default:
             AUDIO_WARNING_LOG("unsupport, use default, deviceType: %{public}d", attr_.deviceType);
             deviceDesc.pins = PIN_OUT_SPEAKER;
             break;
     }
-    deviceDesc.desc = const_cast<char *>("");
 }
 
 int32_t FastAudioRenderSink::CreateRender(void)
@@ -599,6 +549,16 @@ void FastAudioRenderSink::UpdateSinkState(bool started)
     callback_.OnRenderSinkStateChange(GenerateUniqueID(AUDIO_HDI_RENDER_ID_BASE, HDI_RENDER_OFFSET_FAST), started);
 }
 
+void FastAudioRenderSink::EnableSyncInfo(const int32_t syncInfoSize)
+{
+    if (syncInfoSize == 0) {
+        AUDIO_WARNING_LOG("syncInfo for fast is not enabled");
+        return;
+    }
+    syncInfoSize_ = syncInfoSize;
+    AUDIO_INFO_LOG("syncInfo for fast is enabled: %{public}d", syncInfoSize);
+}
+
 int32_t FastAudioRenderSink::PrepareMmapBuffer(void)
 {
     uint32_t totalBufferInMs = 40; // 40: 5 * (6 + 2 * (1)) = 40ms, the buffer size, not latency
@@ -607,35 +567,31 @@ int32_t FastAudioRenderSink::PrepareMmapBuffer(void)
     CHECK_AND_RETURN_RET_LOG(audioRender_ != nullptr, ERR_INVALID_HANDLE, "render is nullptr");
 
     int32_t ret = audioRender_->ReqMmapBuffer(audioRender_, reqBufferFrameSize, &desc);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "request mmap buffer fail, ret: %{public}d", ret);
+    CHECK_AND_CALL_RET_FUNC(ret == SUCCESS, ERR_OPERATION_FAILED,
+        HILOG_COMM_ERROR("[PrepareMmapBuffer]request mmap buffer fail, ret: %{public}d", ret));
     AUDIO_INFO_LOG("memoryAddress: [%{private}p], memoryFd: [%{public}d], totalBufferFrames: [%{public}d], "
         "transferFrameSize: [%{public}d], isShareable: [%{public}d], offset: [%{public}d]", desc.memoryAddress,
         desc.memoryFd, desc.totalBufferFrames, desc.transferFrameSize, desc.isShareable, desc.offset);
 
     bufferFd_ = desc.memoryFd; // fcntl(fd, 1030, 3) after dup?
     int32_t periodFrameMaxSize = 1920000; // 192khz * 10s
-    CHECK_AND_RETURN_RET_LOG(desc.totalBufferFrames >= 0 && desc.transferFrameSize >= 0 &&
+    CHECK_AND_CALL_RET_FUNC(desc.totalBufferFrames >= 0 && desc.transferFrameSize >= 0 &&
         desc.transferFrameSize <= periodFrameMaxSize, ERR_OPERATION_FAILED,
-        "invalid value, totalBufferFrames: [%{public}d], transferFrameSize: [%{public}d]", desc.totalBufferFrames,
-        desc.transferFrameSize);
+        HILOG_COMM_ERROR("[PrepareMmapBuffer]invalid value, totalBufferFrames: [%{public}d], "
+            "transferFrameSize: [%{public}d]", desc.totalBufferFrames, desc.transferFrameSize));
 
     frameSizeInByte_ = PcmFormatToBit(attr_.format) * attr_.channel / PCM_8_BIT;
     bufferTotalFrameSize_ = static_cast<uint32_t>(desc.totalBufferFrames); // 1440 ~ 3840
     eachReadFrameSize_ = static_cast<uint32_t>(desc.transferFrameSize); // 240
     CHECK_AND_RETURN_RET_LOG(frameSizeInByte_ <= ULLONG_MAX / bufferTotalFrameSize_, ERR_OPERATION_FAILED,
         "buffer size will overflow");
-    if (desc.syncInfoSize != 0) {
-        AUDIO_INFO_LOG("syncInfo for fast is enabled: %{public}d", desc.syncInfoSize);
-        syncInfoSize_ = desc.syncInfoSize;
-    } else {
-        AUDIO_WARNING_LOG("syncInfo for fast is not enabled");
-    }
     bufferSize_ = bufferTotalFrameSize_ * frameSizeInByte_;
+    EnableSyncInfo(desc.syncInfoSize);
 #ifdef DEBUG_DIRECT_USE_HDI
     privBufferFd_ = dup(bufferFd_);
     bufferAddress_ = (char *)mmap(nullptr, bufferSize_, PROT_READ | PROT_WRITE, MAP_SHARED, privBufferFd_, 0);
-    CHECK_AND_RETURN_RET_LOG(bufferAddress_ != nullptr && bufferAddress_ != MAP_FAILED, ERR_OPERATION_FAILED,
-        "mmap buffer fail");
+    CHECK_AND_CALL_RET_FUNC(bufferAddress_ != nullptr && bufferAddress_ != MAP_FAILED, ERR_OPERATION_FAILED,
+        HILOG_COMM_ERROR("[PrepareMmapBuffer]mmap buffer fail"));
 #endif
     return SUCCESS;
 }
@@ -719,89 +675,5 @@ void FastAudioRenderSink::PreparePosition(void)
         curWritePos_);
 #endif
 }
-
-void FastAudioRenderSink::NotifyStreamChangeToSink(StreamChangeType change,
-    uint32_t streamId, StreamUsage usage, RendererState state)
-{
-    ChangePipeStream(change, streamId, usage, state);
-}
-
-std::shared_ptr<AudioOutputPipeInfo> FastAudioRenderSink::GetOutputPipeInfo()
-{
-    std::lock_guard<std::mutex> lock(pipeLock_);
-    CHECK_AND_RETURN_RET(pipeInfo_ != nullptr, nullptr);
-    auto copyPipe = std::make_shared<AudioOutputPipeInfo>(*pipeInfo_);
-    return copyPipe;
-}
-
-void FastAudioRenderSink::InitPipeInfo()
-{
-    std::lock_guard<std::mutex> lock(pipeLock_);
-    pipeInfo_ = std::make_shared<AudioOutputPipeInfo>(
-        hdiRenderId_, HDI_ADAPTER_TYPE_PRIMARY, AUDIO_OUTPUT_FLAG_FAST);
-    pipeInfo_->SetStatus(PIPE_STATUS_OPEN);
-
-    auto copyPipe = std::make_shared<AudioOutputPipeInfo>(*pipeInfo_);
-    callback_.OnOutputPipeChange(PIPE_CHANGE_TYPE_PIPE_STATUS, copyPipe);
-}
-
-void FastAudioRenderSink::ChangePipeStatus(AudioPipeStatus state)
-{
-    std::lock_guard<std::mutex> lock(pipeLock_);
-    CHECK_AND_RETURN_LOG(pipeInfo_ != nullptr, "pipe info not inited");
-    pipeInfo_->SetStatus(state);
-
-    auto copyPipe = std::make_shared<AudioOutputPipeInfo>(*pipeInfo_);
-    callback_.OnOutputPipeChange(PIPE_CHANGE_TYPE_PIPE_STATUS, copyPipe);
-}
-
-void FastAudioRenderSink::ChangePipeDevice(const std::vector<DeviceType> &devices)
-{
-    std::lock_guard<std::mutex> lock(pipeLock_);
-    CHECK_AND_RETURN_LOG(pipeInfo_ != nullptr, "pipe info not inited");
-    pipeInfo_->SetDevices(devices);
-
-    auto copyPipe = std::make_shared<AudioOutputPipeInfo>(*pipeInfo_);
-    callback_.OnOutputPipeChange(PIPE_CHANGE_TYPE_PIPE_DEVICE, copyPipe);
-}
-
-void FastAudioRenderSink::ChangePipeStream(StreamChangeType change,
-    uint32_t streamId, StreamUsage usage, RendererState state)
-{
-    std::lock_guard<std::mutex> lock(pipeLock_);
-    CHECK_AND_RETURN_LOG(pipeInfo_ != nullptr, "pipe info not inited");
-
-    switch (change) {
-        case STREAM_CHANGE_TYPE_ADD:
-            pipeInfo_->AddStream(streamId, usage, state);
-            break;
-        case STREAM_CHANGE_TYPE_REMOVE:
-            pipeInfo_->RemoveStream(streamId);
-            break;
-        case STREAM_CHANGE_TYPE_STATE_CHANGE:
-            pipeInfo_->UpdateStream(streamId, state);
-            break;
-        default:
-            return;
-    }
-
-    auto copyPipe = std::make_shared<AudioOutputPipeInfo>(*pipeInfo_);
-    callback_.OnOutputPipeChange(PIPE_CHANGE_TYPE_PIPE_STREAM, copyPipe);
-}
-
-void FastAudioRenderSink::DeinitPipeInfo()
-{
-    std::lock_guard<std::mutex> lock(pipeLock_);
-    CHECK_AND_RETURN_LOG(pipeInfo_ != nullptr, "pipe info not inited");
-    pipeInfo_->RemoveAllStreams();
-    pipeInfo_->SetStatus(PIPE_STATUS_CLOSE);
-
-    auto copyPipe = std::make_shared<AudioOutputPipeInfo>(*pipeInfo_);
-    callback_.OnOutputPipeChange(PIPE_CHANGE_TYPE_PIPE_STATUS, copyPipe);
-
-    // clear pipe for get func
-    pipeInfo_ = nullptr;
-}
-
 } // namespace AudioStandard
 } // namespace OHOS

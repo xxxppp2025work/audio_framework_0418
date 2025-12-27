@@ -261,7 +261,11 @@ public:
 
     int32_t IsAudioSessionActivated(bool &active) override;
 
+    int32_t IsOtherMediaPlaying(bool &existence) override;
+
     int32_t SetAudioSessionScene(int32_t audioSessionScene) override;
+
+    int32_t EnableMuteSuggestionWhenMixWithOthers(bool enable) override;
 
     int32_t GetDefaultOutputDevice(int32_t &deviceType) override;
 
@@ -583,7 +587,7 @@ public:
 
     int32_t LoadSplitModule(const std::string &splitArgs, const std::string &networkId) override;
 
-    int32_t IsAllowedPlayback(int32_t uid, int32_t pid, int32_t streamUsageIn, bool &isAllowed,
+    int32_t IsAllowedPlayback(int32_t uid, int32_t pid, uint32_t sessionId, int32_t streamUsageIn, bool &isAllowed,
         bool &silentControl) override;
 
     int32_t SetVoiceRingtoneMute(bool isMute) override;
@@ -667,6 +671,7 @@ public:
         // AudioParameterCallback
         void OnAudioParameterChange(const std::string networkId, const AudioParamKey key, const std::string &condition,
             const std::string &value) override;
+        void OnHdiRouteStateChange(const std::string &networkId, bool enable) override;
     private:
         sptr<AudioPolicyServer> server_;
         void VolumeOnChange(const std::string networkId, const std::string &condition);
@@ -814,7 +819,8 @@ private:
 
     // externel function call
 #ifdef FEATURE_MULTIMODALINPUT_INPUT
-    bool MaxOrMinVolumeOption(const int32_t &volLevel, const int32_t keyType, const AudioStreamType &streamInFocus);
+    bool MaxOrMinVolumeOption(const int32_t &volLevel, const int32_t keyType, const AudioStreamType &streamInFocus,
+        int32_t zoneId = 0);
     int32_t RegisterVolumeKeyEvents(const int32_t keyType);
     int32_t RegisterVolumeKeyMuteEvents();
     void SubscribeVolumeKeyEvents();
@@ -934,7 +940,7 @@ private:
     bool screenOffAdjustVolumeEnable_ = false;
     bool supportVibrator_ = false;
 #ifdef FEATURE_MULTIMODALINPUT_INPUT
-    bool loudVolumeModeEnable_ = false;
+    int32_t loudVolumeSupportMode_ = 0;
 #endif
     bool isHighResolutionExist_ = false;
     std::mutex descLock_;
@@ -945,6 +951,7 @@ private:
     std::shared_ptr<AudioOsAccountInfo> accountObserver_ = nullptr;
 
     int32_t sessionIdByRemote_ = -1;
+    bool isUT_ = false;
     sptr<IStandardAudioPolicyManagerListener> queryBundleNameListCallback_ = nullptr;
     bool isAlreadyRegisterCommonEventListener_ = false;
     std::mutex distributeDeviceMutex_;

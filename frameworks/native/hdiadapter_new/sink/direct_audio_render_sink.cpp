@@ -192,7 +192,8 @@ int32_t DirectAudioRenderSink::RenderFrame(char &data, uint64_t len, uint64_t &w
         DumpFileUtil::WriteDumpFile(dumpFile_, static_cast<void *>(ptr), dataLen);
         uint64_t temp = *reinterpret_cast<uint64_t *>(&data);
         CHECK_AND_RETURN_RET_LOG(temp >= mockPts_, ERR_OPERATION_FAILED, "mock write failed");
-        usleep(temp - mockPts_);
+        uint64_t sleepTime = temp - mockPts_ > AUDIO_US_PER_SECOND ? AUDIO_US_PER_SECOND : temp - mockPts_;
+        usleep(sleepTime);
         mockPts_ = temp;
         return SUCCESS;
     } else {
@@ -225,26 +226,6 @@ int64_t DirectAudioRenderSink::GetVolumeDataCount()
 {
     AUDIO_WARNING_LOG("not supported");
     return 0;
-}
-
-int32_t DirectAudioRenderSink::SuspendRenderSink(void)
-{
-    return SUCCESS;
-}
-
-int32_t DirectAudioRenderSink::RestoreRenderSink(void)
-{
-    return SUCCESS;
-}
-
-void DirectAudioRenderSink::SetAudioParameter(const AudioParamKey key, const std::string &condition,
-    const std::string &value)
-{
-}
-
-std::string DirectAudioRenderSink::GetAudioParameter(const AudioParamKey key, const std::string &condition)
-{
-    return "";
 }
 
 void DirectAudioRenderSink::SetSpeed(float speed)
@@ -298,6 +279,8 @@ int32_t DirectAudioRenderSink::GetPresentationPosition(uint64_t &frames, int64_t
         "get invalid time, second: %{public}" PRId64 ", nanosecond: %{public}" PRId64, stamp.tvSec, stamp.tvNSec);
     timeSec = stamp.tvSec;
     timeNanoSec = stamp.tvNSec;
+    Trace trace("DirectAudioRenderSink::GetRenderPosition:frames:" + std::to_string(frames) + " Sec:" +
+        std::to_string(timeSec) + " NSec:" + std::to_string(timeNanoSec));
     return ret;
 }
 
@@ -332,47 +315,6 @@ void DirectAudioRenderSink::SetAudioBalanceValue(float audioBalance)
 }
 
 int32_t DirectAudioRenderSink::SetSinkMuteForSwitchDevice(bool mute)
-{
-    AUDIO_INFO_LOG("not support");
-    return ERR_NOT_SUPPORTED;
-}
-
-int32_t DirectAudioRenderSink::SetAudioScene(AudioScene audioScene, bool scoExcludeFlag)
-{
-    AUDIO_INFO_LOG("not support");
-    return ERR_NOT_SUPPORTED;
-}
-
-int32_t DirectAudioRenderSink::GetAudioScene(void)
-{
-    AUDIO_INFO_LOG("not support");
-    return ERR_NOT_SUPPORTED;
-}
-
-int32_t DirectAudioRenderSink::UpdateActiveDevice(std::vector<DeviceType> &outputDevices)
-{
-    AUDIO_INFO_LOG("not support");
-    return ERR_NOT_SUPPORTED;
-}
-
-void DirectAudioRenderSink::RegistCallback(uint32_t type, IAudioSinkCallback *callback)
-{
-    std::lock_guard<std::mutex> lock(sinkMutex_);
-    callback_.RegistCallback(type, callback);
-    AUDIO_INFO_LOG("regist succ");
-}
-
-void DirectAudioRenderSink::ResetActiveDeviceForDisconnect(DeviceType device)
-{
-}
-
-int32_t DirectAudioRenderSink::SetPaPower(int32_t flag)
-{
-    AUDIO_INFO_LOG("not support");
-    return ERR_NOT_SUPPORTED;
-}
-
-int32_t DirectAudioRenderSink::SetPriPaPower(void)
 {
     AUDIO_INFO_LOG("not support");
     return ERR_NOT_SUPPORTED;
@@ -421,11 +363,6 @@ void DirectAudioRenderSink::DumpInfo(std::string &dumpString)
     dumpString += "type: directSink\tstarted: " + std::string(started_ ? "true" : "false") + "\n";
 }
 
-void DirectAudioRenderSink::SetDmDeviceType(uint16_t dmDeviceType, DeviceType deviceType)
-{
-    AUDIO_INFO_LOG("not support");
-}
-
 int32_t DirectAudioRenderSink::DirectRenderCallback(struct IAudioCallback *self, enum AudioCallbackType type,
     int8_t *reserved, int8_t *cookie)
 {
@@ -446,12 +383,33 @@ int32_t DirectAudioRenderSink::DirectRenderCallback(struct IAudioCallback *self,
 
 void DirectAudioRenderSink::InitAudioSampleAttr(struct AudioSampleAttributes &param)
 {
-    param.format = AUDIO_FORMAT_TYPE_EAC3; // in plan: add type switcher
+    switch (attr_.encodingType) {
+        case ENCODING_EAC3:
+            param.format = AUDIO_FORMAT_TYPE_EAC3;
+            break;
+        case ENCODING_AC3:
+            param.format = AUDIO_FORMAT_TYPE_AC3;
+            break;
+        case ENCODING_TRUE_HD:
+            param.format = AUDIO_FORMAT_TYPE_TRUE_HD;
+            break;
+        case ENCODING_DTS_HD:
+            param.format = AUDIO_FORMAT_TYPE_DTS_HD;
+            break;
+        case ENCODING_DTS_X:
+            param.format = AUDIO_FORMAT_TYPE_DTS_X;
+            break;
+        case ENCODING_AUDIOVIVID_DIRECT:
+            param.format = AUDIO_FORMAT_TYPE_AV3A;
+            break;
+        default:
+            AUDIO_WARNING_LOG("unknown format type, use PCM_16 as default");
+            param.format = AUDIO_FORMAT_TYPE_PCM_16_BIT;
+    }
     param.channelCount = attr_.channel;
-    param.sampleRate = AUDIO_SAMPLE_RATE_48K;
     param.interleaved = true;
     param.streamId = static_cast<int32_t>(GenerateUniqueID(AUDIO_HDI_RENDER_ID_BASE, HDI_RENDER_OFFSET_HWDECODING));
-    param.type = AUDIO_DP;
+    param.type = AUDIO_OFFLOAD;
     param.period = DEEP_BUFFER_RENDER_PERIOD_SIZE;
     param.isBigEndian = false;
     param.isSignedData = true;
@@ -459,6 +417,12 @@ void DirectAudioRenderSink::InitAudioSampleAttr(struct AudioSampleAttributes &pa
     param.silenceThreshold = 0;
     param.sampleRate = attr_.sampleRate;
     param.channelLayout = attr_.channelLayout;
+
+    AUDIO_INFO_LOG("Init offloadInfo with format:%{public}s", EncodingTypeStr(attr_.encodingType).c_str());
+    param.offloadInfo.sampleRate = attr_.sampleRate;
+    param.offloadInfo.channelCount = attr_.channel;
+    param.offloadInfo.format = param.format;
+    param.offloadInfo.channelLayout = attr_.channelLayout;
 }
 
 void DirectAudioRenderSink::InitDeviceDesc(struct AudioDeviceDescriptor &deviceDesc)

@@ -128,7 +128,7 @@ public:
 
     virtual int32_t SetMute(bool isMute) override { return (isMute ? SUCCESS : ERROR); }
 
-    virtual int32_t SetDuckFactor(float duckFactor) override { return 0; }
+    virtual int32_t SetDuckFactor(float duckFactor, uint32_t durationMs) override { return 0; }
 
     virtual int32_t RegisterThreadPriority(pid_t tid, const std::string &bundleName, uint32_t method) override
     {
@@ -153,7 +153,7 @@ public:
 
     virtual int32_t SetAudioHapticsSyncId(int32_t audioHapticsSyncId) override { return 0; }
 
-    virtual int32_t PreSetLoopTimes(int64_t bufferLoopTimes) override { return SUCCESS; }
+    virtual int32_t SetLoopTimes(int64_t bufferLoopTimes) override { return SUCCESS; }
 
     virtual int32_t GetStaticBufferInfo(StaticBufferInfo &staticBufferInfo) override { return SUCCESS; }
 };
@@ -1427,6 +1427,7 @@ HWTEST(RendererInClientInnerUnitTest, RendererInClientInner_051, TestSize.Level1
     auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(eStreamType, appUid);
 
     ASSERT_TRUE(ptrRendererInClientInner != nullptr);
+    ptrRendererInClientInner->ipcStream_ = new(std::nothrow) IpcStreamTest();
 
     float speed = 2.0f;
     auto ret = ptrRendererInClientInner->SetSpeed(speed);
@@ -1450,6 +1451,7 @@ HWTEST(RendererInClientInnerUnitTest, WriteRawBuffer_001, TestSize.Level1)
     auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(eStreamType, appUid);
 
     ASSERT_TRUE(ptrRendererInClientInner != nullptr);
+    ptrRendererInClientInner->ipcStream_ = new(std::nothrow) IpcStreamTest();
 
     BufferDesc bufferDesc;
     bufferDesc.buffer = nullptr;
@@ -1463,6 +1465,10 @@ HWTEST(RendererInClientInnerUnitTest, WriteRawBuffer_001, TestSize.Level1)
     bufferDesc.dataLength = 1;
     ptrRendererInClientInner->WriteRawBuffer(bufferDesc);
     EXPECT_NE(ptrRendererInClientInner->sleepCount_, 0);
+
+    ptrRendererInClientInner->AudioServerDied(0, 0);
+    ret = ptrRendererInClientInner->WriteRawBuffer(bufferDesc);
+    EXPECT_NE(ret, ERR_WRITE_BUFFER);
 }
 
 /**
@@ -1953,6 +1959,10 @@ HWTEST(RendererInClientInnerUnitTest, RendererInClientInner_066, TestSize.Level1
 HWTEST(RendererInClientInnerUnitTest, RendererInClientInner_067, TestSize.Level1)
 {
     auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_DEFAULT, getpid());
+    uint32_t totalSizeInFrame = 100;
+    uint32_t byteSizePerFrame = 1;
+    ptrRendererInClientInner->clientBuffer_ = OHAudioBufferBase::CreateFromLocal(totalSizeInFrame, byteSizePerFrame);
+    ptrRendererInClientInner->ipcStream_ = new(std::nothrow) IpcStreamTest();
     float volume = -0.1f;
     int32_t ret = ptrRendererInClientInner->SetDuckVolume(volume);
     EXPECT_EQ(ret, ERR_INVALID_PARAM);
@@ -1960,6 +1970,10 @@ HWTEST(RendererInClientInnerUnitTest, RendererInClientInner_067, TestSize.Level1
     volume = 1.1f;
     ret = ptrRendererInClientInner->SetDuckVolume(volume);
     EXPECT_EQ(ret, ERR_INVALID_PARAM);
+
+    volume = 0.2f;
+    ret = ptrRendererInClientInner->SetDuckVolume(volume);
+    EXPECT_EQ(ret, SUCCESS);
 }
 
 /**

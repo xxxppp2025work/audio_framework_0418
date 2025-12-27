@@ -62,7 +62,7 @@ int32_t MultichannelAudioRenderSink::Init(const IAudioSinkAttr &attr)
     CHECK_AND_RETURN_RET(deviceManager != nullptr, ERR_INVALID_HANDLE);
 
     sinkInited_ = true;
-    InitPipeInfo();
+    InitPipeInfo(hdiRenderId_, HDI_ADAPTER_TYPE_PRIMARY, AUDIO_OUTPUT_FLAG_MULTICHANNEL);
 
     return SUCCESS;
 }
@@ -228,16 +228,6 @@ int32_t MultichannelAudioRenderSink::RenderFrame(char &data, uint64_t len, uint6
             AUDIO_WARNING_LOG("call memset_s fail");
         }
     }
-    if (emptyFrameCount_ > 0) {
-        Trace trace("MultichannelAudioRenderSink::RenderFrame::renderEmpty");
-        if (memset_s(reinterpret_cast<void *>(&data), static_cast<size_t>(len), 0, static_cast<size_t>(len)) != EOK) {
-            AUDIO_WARNING_LOG("call memset_s fail");
-        }
-        --emptyFrameCount_;
-        if (emptyFrameCount_ == 0) {
-            updateActiveDeviceCV_.notify_all();
-        }
-    }
 
     BufferDesc buffer = { reinterpret_cast<uint8_t *>(&data), len, len };
     AudioStreamInfo streamInfo(static_cast<AudioSamplingRate>(attr_.sampleRate), AudioEncodingType::ENCODING_PCM,
@@ -263,21 +253,6 @@ int32_t MultichannelAudioRenderSink::RenderFrame(char &data, uint64_t len, uint6
 int64_t MultichannelAudioRenderSink::GetVolumeDataCount()
 {
     return volumeDataCount_;
-}
-
-int32_t MultichannelAudioRenderSink::SuspendRenderSink(void)
-{
-    return SUCCESS;
-}
-
-int32_t MultichannelAudioRenderSink::RestoreRenderSink(void)
-{
-    return SUCCESS;
-}
-
-void MultichannelAudioRenderSink::SetAudioParameter(const AudioParamKey key, const std::string &condition,
-    const std::string &value)
-{
 }
 
 std::string MultichannelAudioRenderSink::GetAudioParameter(const AudioParamKey key, const std::string &condition)
@@ -414,27 +389,7 @@ int32_t MultichannelAudioRenderSink::UpdateActiveDevice(std::vector<DeviceType> 
         return SUCCESS;
     }
     currentActiveDevice_ = outputDevices[0];
-
-    emptyFrameCount_ = 5; // 5: frame count before update route
-    std::unique_lock<std::mutex> lock(switchDeviceMutex_);
-    updateActiveDeviceCV_.wait_for(lock, std::chrono::milliseconds(SLEEP_TIME_FOR_EMPTY_FRAME), [this] {
-        if (emptyFrameCount_ == 0) {
-            AUDIO_INFO_LOG("wait for empty frame end");
-            return true;
-        }
-        AUDIO_DEBUG_LOG("emptyFrameCount: %{public}d", emptyFrameCount_.load());
-        return false;
-    });
-    int32_t ret = DoSetOutputRoute(outputDevices);
-    emptyFrameCount_ = 5; // 5: frame count after update route
-    return ret;
-}
-
-void MultichannelAudioRenderSink::RegistCallback(uint32_t type, IAudioSinkCallback *callback)
-{
-    std::lock_guard<std::mutex> lock(sinkMutex_);
-    callback_.RegistCallback(type, callback);
-    AUDIO_INFO_LOG("regist succ");
+    return SUCCESS;
 }
 
 void MultichannelAudioRenderSink::ResetActiveDeviceForDisconnect(DeviceType device)
@@ -442,18 +397,6 @@ void MultichannelAudioRenderSink::ResetActiveDeviceForDisconnect(DeviceType devi
     if (currentActiveDevice_ == device) {
         currentActiveDevice_ = DEVICE_TYPE_NONE;
     }
-}
-
-int32_t MultichannelAudioRenderSink::SetPaPower(int32_t flag)
-{
-    AUDIO_INFO_LOG("not support");
-    return ERR_NOT_SUPPORTED;
-}
-
-int32_t MultichannelAudioRenderSink::SetPriPaPower(void)
-{
-    AUDIO_INFO_LOG("not support");
-    return ERR_NOT_SUPPORTED;
 }
 
 int32_t MultichannelAudioRenderSink::UpdateAppsUid(const int32_t appsUid[MAX_MIX_CHANNELS], const size_t size)
@@ -479,11 +422,6 @@ void MultichannelAudioRenderSink::DumpInfo(std::string &dumpString)
 {
     dumpString += "type: MchSink\tstarted: " + std::string(started_ ? "true" : "false") + "\thalName: " + halName_ +
         "\tcurrentActiveDevice: " + std::to_string(currentActiveDevice_) + "\n";
-}
-
-void MultichannelAudioRenderSink::SetDmDeviceType(uint16_t dmDeviceType, DeviceType deviceType)
-{
-    AUDIO_INFO_LOG("not support");
 }
 
 uint32_t MultichannelAudioRenderSink::PcmFormatToBit(AudioSampleFormat format)
@@ -757,87 +695,10 @@ int32_t MultichannelAudioRenderSink::SetSinkMuteForSwitchDevice(bool mute)
     return SUCCESS;
 }
 
-void MultichannelAudioRenderSink::NotifyStreamChangeToSink(StreamChangeType change,
-    uint32_t streamId, StreamUsage usage, RendererState state)
+bool MultichannelAudioRenderSink::IsInA2dpOffload()
 {
-    ChangePipeStream(change, streamId, usage, state);
+    return currentActiveDevice_ == DEVICE_TYPE_BLUETOOTH_A2DP;
 }
 
-std::shared_ptr<AudioOutputPipeInfo> MultichannelAudioRenderSink::GetOutputPipeInfo()
-{
-    std::lock_guard<std::mutex> lock(pipeLock_);
-    CHECK_AND_RETURN_RET(pipeInfo_ != nullptr, nullptr);
-    auto copyPipe = std::make_shared<AudioOutputPipeInfo>(*pipeInfo_);
-    return copyPipe;
-}
-
-void MultichannelAudioRenderSink::InitPipeInfo()
-{
-    std::lock_guard<std::mutex> lock(pipeLock_);
-    pipeInfo_ = std::make_shared<AudioOutputPipeInfo>(
-        hdiRenderId_, HDI_ADAPTER_TYPE_PRIMARY, AUDIO_OUTPUT_FLAG_MULTICHANNEL);
-    pipeInfo_->SetStatus(PIPE_STATUS_OPEN);
-
-    auto copyPipe = std::make_shared<AudioOutputPipeInfo>(*pipeInfo_);
-    callback_.OnOutputPipeChange(PIPE_CHANGE_TYPE_PIPE_STATUS, copyPipe);
-}
-
-void MultichannelAudioRenderSink::ChangePipeStatus(AudioPipeStatus state)
-{
-    std::lock_guard<std::mutex> lock(pipeLock_);
-    CHECK_AND_RETURN_LOG(pipeInfo_ != nullptr, "pipe info not inited");
-    pipeInfo_->SetStatus(state);
-
-    auto copyPipe = std::make_shared<AudioOutputPipeInfo>(*pipeInfo_);
-    callback_.OnOutputPipeChange(PIPE_CHANGE_TYPE_PIPE_STATUS, copyPipe);
-}
-
-void MultichannelAudioRenderSink::ChangePipeDevice(const std::vector<DeviceType> &devices)
-{
-    std::lock_guard<std::mutex> lock(pipeLock_);
-    CHECK_AND_RETURN_LOG(pipeInfo_ != nullptr, "pipe info not inited");
-    pipeInfo_->SetDevices(devices);
-
-    auto copyPipe = std::make_shared<AudioOutputPipeInfo>(*pipeInfo_);
-    callback_.OnOutputPipeChange(PIPE_CHANGE_TYPE_PIPE_DEVICE, copyPipe);
-}
-
-void MultichannelAudioRenderSink::ChangePipeStream(StreamChangeType change,
-    uint32_t streamId, StreamUsage usage, RendererState state)
-{
-    std::lock_guard<std::mutex> lock(pipeLock_);
-    CHECK_AND_RETURN_LOG(pipeInfo_ != nullptr, "pipe info not inited");
-
-    switch (change) {
-        case STREAM_CHANGE_TYPE_ADD:
-            pipeInfo_->AddStream(streamId, usage, state);
-            break;
-        case STREAM_CHANGE_TYPE_REMOVE:
-            pipeInfo_->RemoveStream(streamId);
-            break;
-        case STREAM_CHANGE_TYPE_STATE_CHANGE:
-            pipeInfo_->UpdateStream(streamId, state);
-            break;
-        default:
-            return;
-    }
-
-    auto copyPipe = std::make_shared<AudioOutputPipeInfo>(*pipeInfo_);
-    callback_.OnOutputPipeChange(PIPE_CHANGE_TYPE_PIPE_STREAM, copyPipe);
-}
-
-void MultichannelAudioRenderSink::DeinitPipeInfo()
-{
-    std::lock_guard<std::mutex> lock(pipeLock_);
-    CHECK_AND_RETURN_LOG(pipeInfo_ != nullptr, "pipe info not inited");
-    pipeInfo_->RemoveAllStreams();
-    pipeInfo_->SetStatus(PIPE_STATUS_CLOSE);
-
-    auto copyPipe = std::make_shared<AudioOutputPipeInfo>(*pipeInfo_);
-    callback_.OnOutputPipeChange(PIPE_CHANGE_TYPE_PIPE_STATUS, copyPipe);
-
-    // clear pipe for get func
-    pipeInfo_ = nullptr;
-}
 } // namespace AudioStandard
 } // namespace OHOS

@@ -1495,7 +1495,9 @@ HWTEST_F(RendererInServerThirdUnitTest, RendererInServerPause_001, TestSize.Leve
     int32_t ret = rendererInServer->Init();
     rendererInServer->OnStatusUpdate(OPERATION_STARTED);
     rendererInServer->standByEnable_ = true;
-    rendererInServer->playerDfx_ = 0;
+    AppInfo appInfo;
+    uint32_t index = 0;
+    rendererInServer->playerDfx_ = std::make_unique<PlayerDfxWriter>(appInfo, index);
     rendererInServer->managerType_ = DIRECT_PLAYBACK;
     
     ret = rendererInServer->Pause();
@@ -1519,7 +1521,9 @@ HWTEST_F(RendererInServerThirdUnitTest, RendererInServerPause_002, TestSize.Leve
     int32_t ret = rendererInServer->Init();
     rendererInServer->OnStatusUpdate(OPERATION_STARTED);
     rendererInServer->standByEnable_ = true;
-    rendererInServer->playerDfx_ = 0;
+    AppInfo appInfo;
+    uint32_t index = 0;
+    rendererInServer->playerDfx_ = std::make_unique<PlayerDfxWriter>(appInfo, index);
     rendererInServer->managerType_ = VOIP_PLAYBACK;
     
     ret = rendererInServer->Pause();
@@ -1543,7 +1547,9 @@ HWTEST_F(RendererInServerThirdUnitTest, RendererInServerPause_003, TestSize.Leve
     int32_t ret = rendererInServer->Init();
     rendererInServer->OnStatusUpdate(OPERATION_STARTED);
     rendererInServer->standByEnable_ = true;
-    rendererInServer->playerDfx_ = 0;
+    AppInfo appInfo;
+    uint32_t index = 0;
+    rendererInServer->playerDfx_ = std::make_unique<PlayerDfxWriter>(appInfo, index);
     rendererInServer->managerType_ = EAC3_PLAYBACK;
     
     ret = rendererInServer->Pause();
@@ -1567,7 +1573,9 @@ HWTEST_F(RendererInServerThirdUnitTest, RendererInServerPause_004, TestSize.Leve
     int32_t ret = rendererInServer->Init();
     rendererInServer->OnStatusUpdate(OPERATION_STARTED);
     rendererInServer->standByEnable_ = true;
-    rendererInServer->playerDfx_ = 0;
+    AppInfo appInfo;
+    uint32_t index = 0;
+    rendererInServer->playerDfx_ = std::make_unique<PlayerDfxWriter>(appInfo, index);
     rendererInServer->managerType_ = RECORDER;
     
     ret = rendererInServer->Pause();
@@ -2023,7 +2031,7 @@ HWTEST_F(RendererInServerThirdUnitTest, RendererInServerSetDuckFactor_001, TestS
 
     float duckFactor = 0.2f;
     rendererInServer->isDualToneEnabled_ = true;
-    int32_t ret = rendererInServer->SetDuckFactor(duckFactor);
+    int32_t ret = rendererInServer->SetDuckFactor(duckFactor, 0);
     EXPECT_EQ(SUCCESS, ret);
 }
 
@@ -2038,7 +2046,7 @@ HWTEST_F(RendererInServerThirdUnitTest, RendererInServerSetDuckFactor_002, TestS
     EXPECT_NE(nullptr, rendererInServer);
 
     float duckFactor = -0.2f;
-    int32_t ret = rendererInServer->SetDuckFactor(duckFactor);
+    int32_t ret = rendererInServer->SetDuckFactor(duckFactor, 0);
     EXPECT_NE(SUCCESS, ret);
 }
 
@@ -2053,7 +2061,7 @@ HWTEST_F(RendererInServerThirdUnitTest, RendererInServerSetDuckFactor_003, TestS
     EXPECT_NE(nullptr, rendererInServer);
 
     float duckFactor = 2.0f;
-    int32_t ret = rendererInServer->SetDuckFactor(duckFactor);
+    int32_t ret = rendererInServer->SetDuckFactor(duckFactor, 0);
     EXPECT_NE(SUCCESS, ret);
 }
 
@@ -2379,11 +2387,11 @@ HWTEST_F(RendererInServerThirdUnitTest, AudioStaticBufferProcessor_004, TestSize
     bufferProcessorTest->speedBufferSize_ = 100;
     bufferProcessorTest->GetProcessedBuffer(&dataBase, dataSize);
 
-    bufferProcessorTest->speedBuffer_ = std::make_unique<uint8_t[]>(100);;
+    bufferProcessorTest->speedBuffer_ = std::make_unique<uint8_t[]>(100);
     bufferProcessorTest->speedBufferSize_ = 0;
     bufferProcessorTest->GetProcessedBuffer(&dataBase, dataSize);
 
-    bufferProcessorTest->speedBuffer_ = std::make_unique<uint8_t[]>(100);;
+    bufferProcessorTest->speedBuffer_ = std::make_unique<uint8_t[]>(100);
     bufferProcessorTest->speedBufferSize_ = 100;
     bufferProcessorTest->GetProcessedBuffer(&dataBase, dataSize);
     EXPECT_TRUE(dataBase != nullptr && dataSize != 0);
@@ -2596,13 +2604,13 @@ HWTEST_F(RendererInServerThirdUnitTest, AudioStaticBufferProvider_006, TestSize.
     size_t dataSize = 10;
     staticBufferProviderTest->processedBufferSize_ = dataSize;
 
-    staticBufferProviderTest->delayRefreshLoopTimes_ = true;
+    staticBufferProviderTest->delayRefreshBufferStatus_ = true;
     staticBufferProviderTest->needFadeOut_ = true;
     staticBufferProviderTest->needFadeIn_ = false;
     staticBufferProviderTest->ProcessFadeInOutIfNeed(inputData, dataSize);
     EXPECT_FALSE(staticBufferProviderTest->needFadeOut_);
 
-    staticBufferProviderTest->delayRefreshLoopTimes_ = false;
+    staticBufferProviderTest->delayRefreshBufferStatus_ = false;
     staticBufferProviderTest->needFadeOut_ = false;
     staticBufferProviderTest->needFadeIn_ = true;
     staticBufferProviderTest->ProcessFadeInOutIfNeed(inputData, dataSize);
@@ -2615,7 +2623,7 @@ HWTEST_F(RendererInServerThirdUnitTest, AudioStaticBufferProvider_006, TestSize.
  * @tc.name  : Test AudioStaticBufferProvider API
  * @tc.type  : FUNC
  * @tc.number: AudioStaticBufferProvider_007
- * @tc.desc  : Test AudioStaticBufferProvider RefreshLoopTimes
+ * @tc.desc  : Test AudioStaticBufferProvider RefreshBufferStatus
  */
 HWTEST_F(RendererInServerThirdUnitTest, AudioStaticBufferProvider_007, TestSize.Level1)
 {
@@ -2627,33 +2635,33 @@ HWTEST_F(RendererInServerThirdUnitTest, AudioStaticBufferProvider_007, TestSize.
         AudioStaticBufferProvider::CreateInstance(testStreamInfo, buffer);
     ASSERT_TRUE(staticBufferProviderTest != nullptr);
 
-    staticBufferProviderTest->delayRefreshLoopTimes_ = false;
+    staticBufferProviderTest->delayRefreshBufferStatus_ = false;
     staticBufferProviderTest->needFadeOut_ = true;
     staticBufferProviderTest->currentLoopTimes_ = 1;
     staticBufferProviderTest->totalLoopTimes_ = 1;
-    staticBufferProviderTest->RefreshLoopTimes();
-    EXPECT_FALSE(staticBufferProviderTest->delayRefreshLoopTimes_);
+    staticBufferProviderTest->RefreshBufferStatus();
+    EXPECT_FALSE(staticBufferProviderTest->delayRefreshBufferStatus_);
 
-    staticBufferProviderTest->delayRefreshLoopTimes_ = true;
+    staticBufferProviderTest->delayRefreshBufferStatus_ = true;
     staticBufferProviderTest->needFadeOut_ = false;
     staticBufferProviderTest->currentLoopTimes_ = 1;
     staticBufferProviderTest->totalLoopTimes_ = 1;
-    staticBufferProviderTest->RefreshLoopTimes();
-    EXPECT_FALSE(staticBufferProviderTest->delayRefreshLoopTimes_);
+    staticBufferProviderTest->RefreshBufferStatus();
+    EXPECT_FALSE(staticBufferProviderTest->delayRefreshBufferStatus_);
 
-    staticBufferProviderTest->delayRefreshLoopTimes_ = true;
+    staticBufferProviderTest->delayRefreshBufferStatus_ = true;
     staticBufferProviderTest->needFadeOut_ = true;
     staticBufferProviderTest->currentLoopTimes_ = 0;
     staticBufferProviderTest->totalLoopTimes_ = 1;
-    staticBufferProviderTest->RefreshLoopTimes();
-    EXPECT_TRUE(staticBufferProviderTest->delayRefreshLoopTimes_);
+    staticBufferProviderTest->RefreshBufferStatus();
+    EXPECT_TRUE(staticBufferProviderTest->delayRefreshBufferStatus_);
 
-    staticBufferProviderTest->delayRefreshLoopTimes_ = true;
+    staticBufferProviderTest->delayRefreshBufferStatus_ = true;
     staticBufferProviderTest->needFadeOut_ = false;
     staticBufferProviderTest->currentLoopTimes_ = 0;
     staticBufferProviderTest->totalLoopTimes_ = 1;
-    staticBufferProviderTest->RefreshLoopTimes();
-    EXPECT_FALSE(staticBufferProviderTest->delayRefreshLoopTimes_);
+    staticBufferProviderTest->RefreshBufferStatus();
+    EXPECT_FALSE(staticBufferProviderTest->delayRefreshBufferStatus_);
 }
 
 /**
@@ -2804,32 +2812,32 @@ HWTEST_F(RendererInServerThirdUnitTest, RendererInServer_MarkStaticFadeOut_002, 
     ASSERT_TRUE(rendererInServer->staticBufferProvider_ != nullptr);
 
     rendererInServer->staticBufferProvider_->needFadeOut_ = false;
-    rendererInServer->staticBufferProvider_->delayRefreshLoopTimes_ = true;
+    rendererInServer->staticBufferProvider_->delayRefreshBufferStatus_ = true;
     rendererInServer->staticBufferProvider_->currentLoopTimes_ = 0;
     rendererInServer->staticBufferProvider_->totalLoopTimes_ = 1;
     rendererInServer->MarkStaticFadeOut(false);
-    EXPECT_TRUE(rendererInServer->staticBufferProvider_->delayRefreshLoopTimes_);
+    EXPECT_TRUE(rendererInServer->staticBufferProvider_->delayRefreshBufferStatus_);
 
     rendererInServer->staticBufferProvider_->needFadeOut_ = false;
-    rendererInServer->staticBufferProvider_->delayRefreshLoopTimes_ = true;
+    rendererInServer->staticBufferProvider_->delayRefreshBufferStatus_ = true;
     rendererInServer->staticBufferProvider_->currentLoopTimes_ = 0;
     rendererInServer->staticBufferProvider_->totalLoopTimes_ = 1;
     rendererInServer->MarkStaticFadeOut(true);
-    EXPECT_TRUE(rendererInServer->staticBufferProvider_->delayRefreshLoopTimes_);
+    EXPECT_TRUE(rendererInServer->staticBufferProvider_->delayRefreshBufferStatus_);
 
     rendererInServer->staticBufferProvider_->needFadeOut_ = false;
-    rendererInServer->staticBufferProvider_->delayRefreshLoopTimes_ = true;
+    rendererInServer->staticBufferProvider_->delayRefreshBufferStatus_ = true;
     rendererInServer->staticBufferProvider_->currentLoopTimes_ = 1;
     rendererInServer->staticBufferProvider_->totalLoopTimes_ = 1;
     rendererInServer->MarkStaticFadeOut(false);
-    EXPECT_FALSE(rendererInServer->staticBufferProvider_->delayRefreshLoopTimes_);
+    EXPECT_FALSE(rendererInServer->staticBufferProvider_->delayRefreshBufferStatus_);
 
     rendererInServer->staticBufferProvider_->needFadeOut_ = false;
-    rendererInServer->staticBufferProvider_->delayRefreshLoopTimes_ = true;
+    rendererInServer->staticBufferProvider_->delayRefreshBufferStatus_ = true;
     rendererInServer->staticBufferProvider_->currentLoopTimes_ = 1;
     rendererInServer->staticBufferProvider_->totalLoopTimes_ = 1;
     rendererInServer->MarkStaticFadeOut(true);
-    EXPECT_FALSE(rendererInServer->staticBufferProvider_->delayRefreshLoopTimes_);
+    EXPECT_FALSE(rendererInServer->staticBufferProvider_->delayRefreshBufferStatus_);
 }
 
 /**
