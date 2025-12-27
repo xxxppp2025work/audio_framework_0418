@@ -676,6 +676,7 @@ int32_t AudioCoreService::PauseClient(uint32_t sessionId)
         audioUsrSelectManager_.UpdateRecordDeviceInfo(UpdateType::STOP_CLIENT, info);
     }
     ForceRemoveSleStreamType(streamDesc);
+    FetchOutputDeviceAndRoute("UpdateTracker_1");
     return SUCCESS;
 }
 
@@ -688,6 +689,7 @@ int32_t AudioCoreService::StopClient(uint32_t sessionId)
         audioUsrSelectManager_.UpdateRecordDeviceInfo(UpdateType::STOP_CLIENT, info);
     }
     ForceRemoveSleStreamType(streamDesc);
+    FetchOutputDeviceAndRoute("UpdateTracker_1");
     return SUCCESS;
 }
 
@@ -704,6 +706,7 @@ int32_t AudioCoreService::ReleaseClient(uint32_t sessionId, SessionOperationMsg 
     if (streamDesc != nullptr && streamDesc->audioMode_ == AUDIO_MODE_RECORD) {
         RecordDeviceInfo info {.uid_ = GetRealUid(streamDesc)};
         audioUsrSelectManager_.UpdateRecordDeviceInfo(UpdateType::RELEASE_CLIENT, info);
+       
     }
     ForceRemoveSleStreamType(streamDesc);
     pipeManager_->RemoveClient(sessionId);
@@ -713,7 +716,7 @@ int32_t AudioCoreService::ReleaseClient(uint32_t sessionId, SessionOperationMsg 
         RemoveUnusedRecordPipe();
     }
     DeleteSessionId(sessionId);
-
+    FetchOutputDeviceAndRoute("UpdateTracker_1");
     return SUCCESS;
 }
 
