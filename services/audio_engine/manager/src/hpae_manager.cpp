@@ -41,6 +41,7 @@ static inline const std::unordered_set<SourceType> INNER_SOURCE_TYPE_SET = {
 }  // namespace
 static constexpr int32_t SINK_INVALID_ID = -1;
 static const std::string BT_SINK_NAME = "Bt_Speaker";
+static const std::string USB_SPEAKER = "Usb_arm_speaker";
 static const std::string DEFAULT_CORE_SOURCE_NAME = "Virtual_Capture";
 static const std::string SPEAKER_SINK_NAME = "Speaker";
 
@@ -2814,6 +2815,35 @@ void HpaeManager::HandleBypassSpatializationForStereo()
         UpdateBypassSpatializationForStereo();
     };
     SendRequest(request, __func__);
+}
+
+std::shared_ptr<IHpaeRendererManager> HpaeManager::GetAuxiliaryRendererManager()
+{
+    std::shared_ptr<IHpaeRendererManager> btSpkManager = GetRendererManagerByName(BT_SINK_NAME);
+    std::shared_ptr<IHpaeRendererManager> usbSpkManager = GetRendererManagerByName(USB_SPEAKER);
+    CHECK_AND_RETURN_RET_LOG(usbSpkManager != nullptr, btSpkManager, "get bt, usb is null");
+    CHECK_AND_RETURN_RET_LOG(btSpkManager != nullptr, usbSpkManager, "get usb, bt is null and usb is not null");
+
+    bool isBtRunning = btSpkManager->IsRunning();
+    bool isUsbRunning = usbSpkManager->IsRunning();
+    CHECK_AND_RETURN_RET_LOG(isUsbRunning, btSpkManager, "get bt, usb not running");
+    CHECK_AND_RETURN_RET_LOG(isBtRunning, usbSpkManager, "get usb, usb running but bt not running");
+    AUDIO_INFO_LOG("get bt, both bt and usb are running");
+    return btSpkManager;
+}
+
+int32_t HpaeManager::SetAuxiliarySinkEnable(bool isEnabled)
+{
+    AUDIO_INFO_LOG("set to isEnabled:[%{public}s]", isEnabled ? "true" : "false");
+    auxiliarySinkEnable_ = isEnabled;
+    
+    auto request = [this, isEnabled]() {
+        std::shared_ptr<IHpaeRendererManager> rendererManager = GetAuxiliaryRendererManager();
+        CHECK_AND_RETURN_LOG( rendererManager != nullptr, "can not find bt_speaker and usb_speaker");
+        rendererManager->SetAuxiliarySinkEnable(isEnabled);
+    };
+    SendRequest(request, __func__);
+    return SUCCESS;
 }
 }  // namespace HPAE
 }  // namespace AudioStandard
