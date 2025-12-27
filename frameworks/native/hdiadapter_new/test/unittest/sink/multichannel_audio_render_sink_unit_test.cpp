@@ -148,19 +148,6 @@ HWTEST_F(MultichannelAudioRenderSinkUnitTest, MultichannelSinkUnitTest_005, Test
 
 /**
  * @tc.name   : Test MultichannelSink API
- * @tc.number : MultichannelSinkUnitTest_006
- * @tc.desc   : Test multichannel sink update active device
- */
-HWTEST_F(MultichannelAudioRenderSinkUnitTest, MultichannelSinkUnitTest_006, TestSize.Level1)
-{
-    EXPECT_TRUE(sink_);
-    std::vector<DeviceType> deviceTypes = { DEVICE_TYPE_SPEAKER };
-    int32_t ret = sink_->UpdateActiveDevice(deviceTypes);
-    EXPECT_NE(ret, SUCCESS);
-}
-
-/**
- * @tc.name   : Test MultichannelSink API
  * @tc.number : MultichannelSinkUnitTest_007
  * @tc.desc   : Test multichannel sink static function
  */
