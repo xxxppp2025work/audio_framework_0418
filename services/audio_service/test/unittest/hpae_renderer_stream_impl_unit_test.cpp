@@ -996,10 +996,13 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_035, TestSize.Level1)
     auto unit = std::make_shared<HpaeRendererStreamImpl>(processConfig, 0, 1); // callback mode
  
     AudioCallBackStreamInfo info = {
-        .needData = false
+        .needData = true
     };
 
     EXPECT_NE(unit->OnStreamData(info), SUCCESS); // writecallback nullptr
+
+    info.needData = false;
+    EXPECT_EQ(unit->OnStreamData(info), SUCCESS);
 
     auto mockWriteCallback = std::make_shared<MockWriteCallback>();
     unit->writeCallback_ = mockWriteCallback;
@@ -1175,6 +1178,54 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_040, TestSize.Level1)
     EXPECT_EQ(framePosition, framePosition2);
     EXPECT_EQ(timestamp, timestamp2);
     EXPECT_EQ(latency, latency2);
+}
+
+/**
+ * @tc.name  : Test WriteDataFromRingBuffer prebuf not ready.
+ * @tc.type  : FUNC
+ * @tc.number: HpaeRenderer_041
+ * @tc.desc  : Test WriteDataFromRingBuffer prebuf not ready.
+ */
+HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_0341, TestSize.Level1)
+{
+    AudioProcessConfig processConfig = GetInnerCapConfig();
+    constexpr size_t prebufSize = 8;
+    auto unit = std::make_shared<HpaeRendererStreamImpl>(processConfig, 0, 0, prebufSize); // write mode
+    EXPECT_NE(unit, nullptr);
+
+    unit->ringBuffer_ = AudioRingCache::Create(prebufSize * 2);
+    std::vector<int8_t> inBuffer(prebufSize, 1);
+    unit->ringBuffer_->Enqueue({reinterpret_cast<uint8_t *>(inBuffer.data()), prebufSize - 1});
+
+    size_t requestDataLen = prebufSize - 1;
+    std::vector<int8_t> outBuffer(prebufSize, 0);
+    int32_t ret = unit->WriteDataFromRingBuffer(true, outBuffer.data(), requestDataLen);
+    EXPECT_EQ(ret, ERROR);
+    EXPECT_FALSE(unit->prebufDone_);
+}
+
+/**
+ * @tc.name  : Test WriteDataFromRingBuffer prebuf ready.
+ * @tc.type  : FUNC
+ * @tc.number: HpaeRenderer_042
+ * @tc.desc  : Test WriteDataFromRingBuffer prebuf ready.
+ */
+HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_0342, TestSize.Level1)
+{
+    AudioProcessConfig processConfig = GetInnerCapConfig();
+    constexpr size_t prebufSize = 8;
+    auto unit = std::make_shared<HpaeRendererStreamImpl>(processConfig, 0, 0, prebufSize); // write mode
+    EXPECT_NE(unit, nullptr);
+
+    unit->ringBuffer_ = AudioRingCache::Create(prebufSize * 2);
+    std::vector<int8_t> inBuffer(prebufSize, 1);
+    unit->ringBuffer_->Enqueue({reinterpret_cast<uint8_t *>(inBuffer.data()), prebufSize});
+
+    size_t requestDataLen = prebufSize;
+    std::vector<int8_t> outBuffer(prebufSize, 0);
+    int32_t ret = unit->WriteDataFromRingBuffer(true, outBuffer.data(), requestDataLen);
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_TRUE(unit->prebufDone_);
 }
 }
 }
