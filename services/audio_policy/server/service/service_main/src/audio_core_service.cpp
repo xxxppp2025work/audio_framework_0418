@@ -676,7 +676,7 @@ int32_t AudioCoreService::PauseClient(uint32_t sessionId)
         audioUsrSelectManager_.UpdateRecordDeviceInfo(UpdateType::STOP_CLIENT, info);
     }
     ForceRemoveSleStreamType(streamDesc);
-    FetchOutputDeviceAndRoute("UpdateTracker_1")
+    FetchOutputDeviceAndRoute("UpdateTracker_1");
     return SUCCESS;
 }
 
@@ -689,7 +689,7 @@ int32_t AudioCoreService::StopClient(uint32_t sessionId)
         audioUsrSelectManager_.UpdateRecordDeviceInfo(UpdateType::STOP_CLIENT, info);
     }
     ForceRemoveSleStreamType(streamDesc);
-    FetchOutputDeviceAndRoute("UpdateTracker_1")
+    FetchOutputDeviceAndRoute("UpdateTracker_1");
     return SUCCESS;
 }
 
@@ -700,7 +700,7 @@ int32_t AudioCoreService::ReleaseClient(uint32_t sessionId, SessionOperationMsg 
         sleAudioDeviceManager_.UpdateSleStreamTypeCount(pipeManager_->GetModemCommunicationStreamDescById(sessionId),
             true);
         pipeManager_->RemoveModemCommunicationId(sessionId);
-        FetchOutputDeviceAndRoute("UpdateTracker_1")
+        FetchOutputDeviceAndRoute("UpdateTracker_1");
         return SUCCESS;
     }
     std::shared_ptr<AudioStreamDescriptor> streamDesc = pipeManager_->GetStreamDescById(sessionId);
@@ -712,7 +712,7 @@ int32_t AudioCoreService::ReleaseClient(uint32_t sessionId, SessionOperationMsg 
     pipeManager_->RemoveClient(sessionId);
     audioOffloadStream_.UnsetOffloadStatus(sessionId);
     RemoveUnusedPipe();
-    FetchOutputDeviceAndRoute("UpdateTracker_1")
+    FetchOutputDeviceAndRoute("UpdateTracker_1");
     if (opMsg == SESSION_OP_MSG_REMOVE_PIPE) {
         RemoveUnusedRecordPipe();
     }
