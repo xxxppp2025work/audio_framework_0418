@@ -1275,25 +1275,14 @@ const std::string AudioServer::GetUsbParameter(const std::string &condition)
         "convert invalid value: %{public}s", GetField(condition, "role", ' ').c_str());
     DeviceRole role = static_cast<DeviceRole>(deviceRoleNum);
     lock_guard<mutex> lg(mtxGetUsbParameter_);
-    std::shared_ptr<IAudioRenderSink> sink = GetSinkByProp(HDI_ID_TYPE_PRIMARY, HDI_ID_INFO_USB, true);
-    CHECK_AND_RETURN_RET_LOG(sink, "", "rendererSink is nullptr");
+    HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
+    std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
+    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr, "", "deviceManager is nullptr");
     std::string infoCond = std::string("get_usb_info#C") + GetField(address, "card", ';') + "D0";
-    if (role == OUTPUT_DEVICE) {
-        sink->SetAddress(address);
+    if (role == OUTPUT_DEVICE  || role == INPUT_DEVICE) {
         auto it = usbInfoMap_.find(address);
         if (it == usbInfoMap_.end()) {
-            usbInfoStr = sink->GetAudioParameter(USB_DEVICE, infoCond);
-            usbInfoMap_[address] = usbInfoStr;
-        } else {
-            usbInfoStr = it->second;
-        }
-    } else if (role == INPUT_DEVICE) {
-        std::shared_ptr<IAudioCaptureSource> source = GetSourceByProp(HDI_ID_TYPE_PRIMARY, HDI_ID_INFO_USB, true);
-        CHECK_AND_RETURN_RET_LOG(source, "", "capturerSource is nullptr");
-        source->SetAddress(address);
-        auto it = usbInfoMap_.find(address);
-        if (it == usbInfoMap_.end()) {
-            usbInfoStr = sink->GetAudioParameter(USB_DEVICE, infoCond);
+            usbInfoStr = deviceManager->GetAudioParameter("usb", USB_DEVICE, infoCond);
             usbInfoMap_[address] = usbInfoStr;
         } else {
             usbInfoStr = it->second;
@@ -3105,6 +3094,16 @@ int32_t AudioServer::CreateHdiSinkPort(const std::string &deviceClass, const std
     return SUCCESS;
 }
 
+bool AudioServer::NeedDelayCreateSink(const uint32_t idBase, const uint32_t idType, const std::string &idInfo)
+{
+    CHECK_AND_RETURN_RET(idBase == HDI_ID_BASE_RENDER, false);
+    if (HDI_ID_TYPE_FAST == idType || HDI_ID_INFO_MMAP == idInfo || HDI_ID_INFO_USB == idInfo) {
+        AUDIO_INFO_LOG("delay create");
+        return true;
+    }
+    return false;
+}
+
 int32_t AudioServer::CreateSinkPort(uint32_t idBase, uint32_t idType, const std::string &idInfo,
     const IAudioSinkAttr &attr, uint32_t &renderId)
 {
@@ -3124,10 +3123,7 @@ int32_t AudioServer::CreateSinkPort(uint32_t idBase, uint32_t idType, const std:
     }
 
     // if stream is fast, create when endpoint config to reduce power
-    if (idBase == HDI_ID_BASE_RENDER && (HDI_ID_TYPE_FAST == idType || HDI_ID_INFO_MMAP == idInfo)) {
-        AUDIO_INFO_LOG("Fast stream delay create");
-        return SUCCESS;
-    }
+    CHECK_AND_RETURN_RET(!NeedDelayCreateSink(idBase, idType, idInfo), SUCCESS);
     std::shared_ptr<IAudioRenderSink> sink = HdiAdapterManager::GetInstance().GetRenderSink(renderId, true);
     if (sink == nullptr) {
         AUDIO_WARNING_LOG("Sink is nullptr");
@@ -3140,6 +3136,16 @@ int32_t AudioServer::CreateSinkPort(uint32_t idBase, uint32_t idType, const std:
     }
     RegisterSinkLatencyFetcher(renderId);
     return SUCCESS;
+}
+
+bool AudioServer::NeedDelayCreateSource(const uint32_t idBase, const uint32_t idType, const std::string &idInfo)
+{
+    CHECK_AND_RETURN_RET(idBase == HDI_ID_BASE_CAPTURE, false);
+    if (HDI_ID_TYPE_FAST == idType || HDI_ID_INFO_MMAP == idInfo || HDI_ID_INFO_USB == idInfo) {
+        AUDIO_INFO_LOG("delay create");
+        return true;
+    }
+    return false;
 }
 
 int32_t AudioServer::CreateSourcePort(uint32_t idBase, uint32_t idType, const std::string &idInfo,
@@ -3156,10 +3162,7 @@ int32_t AudioServer::CreateSourcePort(uint32_t idBase, uint32_t idType, const st
     CHECK_AND_RETURN_RET(captureId != HDI_INVALID_ID, SUCCESS);
 
     // if stream is fast, create when endpoint config to reduce power
-    if (idBase == HDI_ID_BASE_CAPTURE && HDI_ID_TYPE_FAST == idType) {
-        AUDIO_INFO_LOG("Fast stream delay create");
-        return SUCCESS;
-    }
+    CHECK_AND_RETURN_RET(!NeedDelayCreateSource(idBase, idType, idInfo), SUCCESS);
     std::shared_ptr<IAudioCaptureSource> source = HdiAdapterManager::GetInstance().GetCaptureSource(captureId, true);
     if (source == nullptr) {
         AUDIO_WARNING_LOG("Source is nullptr");
