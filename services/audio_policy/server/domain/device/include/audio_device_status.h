@@ -116,6 +116,7 @@ private:
     void UpdateLocalGroupInfo(bool isConnected, const std::string& macAddress,
         const std::string& deviceName, const DeviceStreamInfo& streamInfo, AudioDeviceDescriptor& deviceDesc);
     int32_t HandleLocalDeviceConnected(AudioDeviceDescriptor &updatedDesc);
+    void FetchAndParseArmParameters(AudioDeviceDescriptor &updatedDesc);
     int32_t HandleLocalDeviceDisconnected(const AudioDeviceDescriptor &updatedDesc);
     void UpdateActiveA2dpDeviceWhenDisconnecting(const std::string& macAddress);
     int32_t RehandlePnpDevice(DeviceType deviceType, DeviceRole deviceRole, const std::string &address);
