@@ -67,6 +67,12 @@ public:
         int32_t inputType) override;
     void SetMicMute(const std::string &adapterName, bool isMute) override;
 
+    // only for auxiliarySink
+    int32_t CreateCognitionStream(const std::string &adapterName, viod *param, int32_t &sinkId, void *buffer) override;
+    int32_t DestoryCognitionStream(const std::string &adapterName, viod *param, const int32_t &sinkId) override;
+    int32_t NotifyCognitionData(const std::string &adapterName, const int32_t &sinkId,
+        uint32_t size, uint32_t offset) override;
+
     void *CreateRender(const std::string &adapterName, void *param, void *deviceDesc, uint32_t &hdiRenderId) override;
     void DestroyRender(const std::string &adapterName, uint32_t hdiRenderId) override;
     void *CreateCapture(const std::string &adapterName, void *param, void *deviceDesc, uint32_t &hdiCaptureId) override;

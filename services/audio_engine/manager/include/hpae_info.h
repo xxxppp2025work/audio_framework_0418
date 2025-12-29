@@ -105,6 +105,7 @@ struct HpaeStreamInfo {
 
 struct HpaeSinkInfo {
     uint32_t sinkId;
+    std::string sinkInfo;
     std::string deviceNetId;
     std::string deviceClass;
     std::string adapterName;
@@ -127,6 +128,7 @@ struct HpaeSinkInfo {
     uint32_t sinkLatency = 0;
     std::string splitMode;
     bool needEmptyChunk = true;
+    bool auxiliarySinkEnable = false;
 };
 
 enum HpaeEcType {

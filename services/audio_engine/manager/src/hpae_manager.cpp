@@ -278,6 +278,7 @@ int32_t HpaeManager::ReloadRenderManager(const AudioModuleInfo &audioModuleInfo,
     sinkInfo.sinkId = sinkNameSinkIdMap_[audioModuleInfo.name];
     uint32_t oldId = sinkInfo.sinkId;
     int32_t ret = TransModuleInfoToHpaeSinkInfo(audioModuleInfo, sinkInfo);
+    sinkInfo.auxSinkEnable = auxSinkEnable_;
     if (ret != SUCCESS) {
         OnCallbackOpenOrReloadFailed(isReload);
         return ret;
@@ -312,6 +313,7 @@ int32_t HpaeManager::CreateRendererManager(const AudioModuleInfo &audioModuleInf
     HpaeSinkInfo sinkInfo;
     sinkInfo.sinkId = sinkSourceIndex;
     int32_t ret = TransModuleInfoToHpaeSinkInfo(audioModuleInfo, sinkInfo);
+    sinkInfo.auxSinkEnable = auxSinkEnable_;
     if (ret != SUCCESS) {
         OnCallbackOpenOrReloadFailed(isReload);
         return ret;
@@ -446,6 +448,7 @@ int32_t HpaeManager::OpenVirtualAudioPort(const AudioModuleInfo &audioModuleInfo
     HpaeSinkInfo sinkInfo;
     sinkInfo.sinkId = sinkSourceIndex;
     int32_t ret = TransModuleInfoToHpaeSinkInfo(audioModuleInfo, sinkInfo);
+    sinkInfo.auxSinkEnable = auxSinkEnable_;
     sinkInfo.deviceClass = audioModuleInfo.name;
     sinkInfo.adapterName = audioModuleInfo.name;
     if (ret != SUCCESS) {
@@ -2627,6 +2630,7 @@ void HpaeManager::UpdateAudioPortInfo(const uint32_t &sinkPortIndex, const Audio
             sinkIdSinkNameMap_[sinkPortIndex].c_str());
         HpaeSinkInfo sinkInfo;
         int32_t ret = TransModuleInfoToHpaeSinkInfo(audioPortInfo, sinkInfo);
+        sinkInfo.auxSinkEnable = auxSinkEnable_;
         if (ret != SUCCESS) {
             return;
         }

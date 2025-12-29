@@ -25,6 +25,7 @@ namespace AudioStandard {
 // if attr struct change, please check ipc serialize and deserialize code
 typedef struct IAudioSinkAttr : public Parcelable {
     std::string adapterName = "";
+    std::string sinkName = "";
     uint32_t openMicSpeaker = 0;
     AudioEncodingType encodingType = ENCODING_PCM;
     AudioSampleFormat format = AudioSampleFormat::INVALID_WIDTH;
@@ -38,10 +39,12 @@ typedef struct IAudioSinkAttr : public Parcelable {
     int32_t audioStreamFlag = 0;
     std::string address;
     std::string aux = "";
+    bool auxSinkEnable = false;
 
     bool Marshalling(Parcel &parcel) const override
     {
         return parcel.WriteString(adapterName) &&
+            parcel.WriteString(sinkName) &&
             parcel.WriteUint32(openMicSpeaker) &&
             parcel.WriteUint32(static_cast<uint32_t>(encodingType)) &&
             parcel.WriteUint8(static_cast<uint8_t>(format)) &&
@@ -54,7 +57,8 @@ typedef struct IAudioSinkAttr : public Parcelable {
             parcel.WriteUint64(channelLayout) &&
             parcel.WriteInt32(audioStreamFlag) &&
             parcel.WriteString(address) &&
-            parcel.WriteString(aux);
+            parcel.WriteString(aux) &&
+            parcel.WriteBool(auxSinkEnable);
     }
 
     static IAudioSinkAttr *Unmarshalling(Parcel &parcel)
@@ -65,6 +69,7 @@ typedef struct IAudioSinkAttr : public Parcelable {
         }
 
         attr->adapterName = parcel.ReadString();
+        attr->sinkName = parcel.ReadString();
         attr->openMicSpeaker = parcel.ReadUint32();
         attr->encodingType = static_cast<AudioEncodingType>(parcel.ReadUint32());
         attr->format = static_cast<AudioSampleFormat>(parcel.ReadUint8());
@@ -78,6 +83,7 @@ typedef struct IAudioSinkAttr : public Parcelable {
         attr->audioStreamFlag = parcel.ReadInt32();
         attr->address = parcel.ReadString();
         attr->aux = parcel.ReadString();
+        attr->auxSinkEnable = parcel.ReadBool();
         return attr;
     }
 } IAudioSinkAttr;

@@ -30,6 +30,15 @@ void HdiDfxUtils::PrintVolumeInfo(char *data, uint64_t &len, const IAudioSourceA
     VolumeTools::DfxOperation(buffer, streamInfo, logUtilsTag, volumeDataCount);
 }
 
+void HdiDfxUtils::PrintSinkVolInfo(char *data, uint64_t &len, const IAudioSinkAttr &attr, std::string logUtilsTag,
+    int64_t &volumeDataCount)
+{
+    BufferDesc buffer = { reinterpret_cast<uint8_t*>(data), len, len };
+    AudioStreamInfo streamInfo(static_cast<AudioSamplingRate>(attr.sampleRate), AudioEncodingType::ENCODING_PCM,
+        static_cast<AudioSampleFormat>(attr.format), static_cast<AudioChannel>(attr.channel));
+    VolumeTools::DfxOperation(buffer, streamInfo, logUtilsTag, volumeDataCount);
+}
+
 void HdiDfxUtils::DumpData(char *data, uint64_t &len, FILE *dumpFile, std::string dumpFileName)
 {
     CHECK_AND_RETURN(AudioDump::GetInstance().GetVersionType() == DumpFileUtil::BETA_VERSION);

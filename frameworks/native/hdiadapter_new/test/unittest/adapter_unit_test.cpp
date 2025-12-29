@@ -227,5 +227,30 @@ HWTEST_F(AdapterUnitTest, ReportBundleNameEvent_003, TestSize.Level1)
     EXPECT_EQ(value, "output_mute=false");
 }
 
+/**
+ * @tc.name   : Test CognitionStream API
+ * @tc.number : CognitionStream_001
+ * @tc.desc   : Test CognitionStream
+ */
+HWTEST_F(AdapterUnitTest, CognitionStream_001, TestSize.Level1)
+{
+    std::shared_ptr<IDeviceManager> deviceManager = HdiAdapterManager::GetInstance().GetDeviceManager(type);
+    ASSERT_NE(deviceManager, nullptr);
+
+    auto ret = deviceManager->LoadAdapter(adapterName_);
+    EXPECT_NE(ret, SUCCESS);
+
+    uint32_t id = 0;
+    void *render = deviceManager->CreateRender(adapterName_, nullptr, nullptr, id);
+    EXPECT_EQ(render, nullptr);
+    deviceManager->DestroyRender(adapterName_, id);
+
+    void *capture = deviceManager->CreateCapture(adapterName_, nullptr, nullptr, id);
+    EXPECT_EQ(capture, nullptr);
+    deviceManager->DestroyCapture(adapterName_, id);
+
+    deviceManager->UnloadAdapter(adapterName_);
+}
+
 } // namespace AudioStandard
 } // namespace OHOS

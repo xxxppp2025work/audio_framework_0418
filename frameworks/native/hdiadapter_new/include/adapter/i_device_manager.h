@@ -70,6 +70,14 @@ public:
 
     virtual void UnRegistAdapterManagerCallback(const std::string &adapterName) {}
 
+    // only for auxiliarySink
+    virtual int32_t CreateCognitionStream(const std::string &adapterName, viod *param,
+        int32_t &sinkId, void *buffer) { return ERR_NOT_SUPPORTED; }
+    virtual int32_t DestoryCognitionStream(const std::string &adapterName, viod *param,
+        const int32_t &sinkId) { return ERR_NOT_SUPPORTED; }
+    virtual int32_t NotifyCognitionData(const std::string &adapterName, const int32_t &sinkId,
+        uint32_t size, uint32_t offset) { return ERR_NOT_SUPPORTED; }
+
     virtual void *CreateRender(const std::string &adapterName, void *param, void *deviceDesc,
         uint32_t &hdiRenderId) = 0;
     virtual void DestroyRender(const std::string &adapterName, uint32_t hdiRenderId) = 0;
