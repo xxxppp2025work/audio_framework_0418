@@ -43,7 +43,7 @@ namespace {
         {EQUALIZER_PRESET_FULL, "full"},
         {EQUALIZER_PRESET_BRIGHT, "bright"},
     };
-    static constexpr std::unordered_set<DeviceType> g_deviceSupportedMap = {
+    static const std::unordered_set<DeviceType> g_deviceSupportedMap = {
         DEVICE_TYPE_USB_HEADSET,
         DEVICE_TYPE_USB_ARM_HEADSET,
     };
@@ -65,7 +65,7 @@ std::shared_ptr<AudioLoopback> AudioLoopback::CreateAudioLoopback(AudioLoopbackM
             .errMsg = "Record permission denied",
         };
         AudioLoopbackPrivate::ReportAudioLoopbackException(info);
-        AUDIO_ERR_LOG("Permission denied [tid:%{public}d]", tokenI);
+        AUDIO_ERR_LOG("Permission denied [tid:%{public}d]", tokenId);
         return nullptr;
     }
     static std::shared_ptr<AudioLoopback> instance = std::make_shared<AudioLoopbackPrivate>(mode, appInfo);
