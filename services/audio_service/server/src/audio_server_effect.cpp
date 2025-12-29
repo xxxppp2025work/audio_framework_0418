@@ -525,7 +525,9 @@ int32_t AudioServer::IsAudioLoopbackSupported(int32_t mode, bool &isSupported)
         std::string ret = deviceManager->GetAudioParameter("primary", AudioParamKey::PARAM_KEY_STATE,
             "is_audioloop_support");
         AUDIO_INFO_LOG("IsAudioLoopbackSupported ret: %{public}s", ret.c_str());
-        isSupported = ret == "true";
+        std::string retUsb = deviceManager->GetAudioParameter("primary", AudioParamKey::PARAM_KEY_STATE,
+            "arm_usb_audio_loop_support");
+        isSupported = ret == "true" || retUsb == "true";
         return SUCCESS;
     }
 #endif
