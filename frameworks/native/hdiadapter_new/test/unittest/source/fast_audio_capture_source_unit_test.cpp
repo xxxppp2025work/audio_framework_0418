@@ -250,11 +250,11 @@ HWTEST_F(FastAudioRenderSinkUnitTest, EnableSyncInfo_001, TestSize.Level1)
 {
     InitFastSource();
 
-    fastSource_->EnableSyncInfo(true);
-    EXPECT_EQ(fastSource_->syncInfoSize_, true);
-
     fastSource_->EnableSyncInfo(false);
     EXPECT_EQ(fastSource_->syncInfoSize_, false);
+
+    fastSource_->EnableSyncInfo(true);
+    EXPECT_EQ(fastSource_->syncInfoSize_, true);
 
     DeInitFastSource();
 }

@@ -269,11 +269,11 @@ HWTEST_F(FastAudioRenderSinkUnitTest, EnableSyncInfo_001, TestSize.Level1)
 {
     auto fastAudioRenderSink = std::make_shared<FastAudioRenderSink>();
 
-    fastAudioRenderSink->EnableSyncInfo(true);
-    EXPECT_EQ(fastAudioRenderSink->syncInfoSize_, true);
-
     fastAudioRenderSink->EnableSyncInfo(false);
     EXPECT_EQ(fastAudioRenderSink->syncInfoSize_, false);
+
+    fastAudioRenderSink->EnableSyncInfo(true);
+    EXPECT_EQ(fastAudioRenderSink->syncInfoSize_, true);
 }
 } // namespace AudioStandard
 } // namespace OHOS
