@@ -34,11 +34,13 @@
 #include "audio_system_client_engine_manager.h"
 #include "audio_system_client_policy_manager.h"
 #include "audio_service_proxy.h"
+#include "app_bundle_manager.h"
 
 namespace OHOS {
 namespace AudioStandard {
 using namespace std;
 constexpr unsigned int GET_BUNDLE_INFO_TIME_OUT_SECONDS = 10;
+const std::string BUNDLE_NAME_SCENE_BOARD = "com.ohos.sceneboard";
 const map<pair<ContentType, StreamUsage>, AudioStreamType> AudioSystemManager::streamTypeMap_
     = AudioSystemManager::CreateStreamMap();
 AudioSystemManager::AudioSystemManager()
@@ -197,7 +199,23 @@ int32_t AudioSystemManager::SetAudioScene(const AudioScene &scene)
 
 AudioScene AudioSystemManager::GetAudioScene() const
 {
-    return AudioSystemClientPolicyManager::GetInstance().GetAudioScene();
+    auto audioScene = AudioPolicyManager::GetInstance().GetAudioScene();
+    std::string bundleName = AppBundleManager::GetBundleNameFromUid(static_cast<int32_t>(getuid()));
+    if (bundleName == BUNDLE_NAME_SCENE_BOARD) {
+        audioScene = AudioPolicyManager::GetInstance().GetAudioSceneFromAllZones();
+    }
+    AUDIO_DEBUG_LOG("origin audioScene: %{public}d", audioScene);
+    switch (audioScene) {
+        case AUDIO_SCENE_CALL_START:
+        case AUDIO_SCENE_CALL_END:
+            return AUDIO_SCENE_DEFAULT;
+
+        case AUDIO_SCENE_VOICE_RINGING:
+            return AUDIO_SCENE_RINGING;
+
+        default:
+            return audioScene;
+    }
 }
 
 int32_t AudioSystemManager::SetDeviceActive(DeviceType deviceType, bool flag, const int32_t clientUid) const
