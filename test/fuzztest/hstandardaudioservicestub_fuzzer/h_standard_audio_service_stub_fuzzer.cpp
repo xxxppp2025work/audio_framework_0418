@@ -29,6 +29,8 @@ namespace AudioStandard {
 using namespace std;
 const int32_t SYSTEM_ABILITY_ID = 3001;
 const bool RUN_ON_CREATE = false;
+void FuzzTestOne(FuzzedDataProvider &provider);
+void FuzzTestTwo(FuzzedDataProvider &provider);
 
 void GetAudioParameter(FuzzedDataProvider &provider)
 {
