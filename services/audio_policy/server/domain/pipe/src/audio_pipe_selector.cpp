@@ -244,8 +244,11 @@ void AudioPipeSelector::ProcessNewPipeList(std::vector<std::shared_ptr<AudioPipe
             // find if curStream's prefer pipe has already exist
             newPipeIter = std::find_if(newPipeInfoList.begin(), newPipeInfoList.end(),
                 [&](const std::shared_ptr<AudioPipeInfo> &newPipeInfo) {
+                    bool IsExtraInfoMatch = IsRemoteNetworkIdNotMatch(streamDesc, newPipeInfo) ? false : true;
+
                     return newPipeInfo->routeFlag_ == streamDesc->routeFlag_ &&
-                        newPipeInfo->adapterName_ == streamDescAdapterName;
+                        newPipeInfo->adapterName_ == streamDescAdapterName &&
+                        IsExtraInfoMatch;
                 });
         }
         std::shared_ptr<PipeStreamPropInfo> streamPropInfo = std::make_shared<PipeStreamPropInfo>();
@@ -783,6 +786,8 @@ bool AudioPipeSelector::FindExistingPipe(std::vector<std::shared_ptr<AudioPipeIn
         CHECK_AND_CONTINUE(pipeInfo->adapterName_ == adapterInfoPtr->adapterName &&
             pipeInfo->routeFlag_ == streamDesc->routeFlag_);
 
+        CHECK_AND_CONTINUE(!IsRemoteNetworkIdNotMatch(streamDesc, pipeInfo));
+
         MatchRemoteOffloadPipe(streamPropInfo, pipeInfo, streamDesc);
 
         pipeInfo->streamDescriptors_.push_back(streamDesc);
@@ -846,6 +851,17 @@ void AudioPipeSelector::UpdateRendererPipeInfo(std::shared_ptr<AudioStreamDescri
  
     AudioPipeType type = GetPipeType(streamDesc->routeFlag_, streamDesc->audioMode_);
     AudioStreamCollector::GetAudioStreamCollector().UpdateRendererPipeInfo(streamDesc->sessionId_, type);
+}
+
+bool AudioPipeSelector::IsRemoteNetworkIdNotMatch(const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
+    const std::shared_ptr<AudioPipeInfo> &pipeInfo)
+{
+    // Use networkId to distinguish multiple remote devices that may exist
+    CHECK_AND_RETURN_RET(streamDesc != nullptr && pipeInfo != nullptr, false);
+
+    return streamDesc->newDeviceDescs_.size() > 0 &&
+        streamDesc->newDeviceDescs_[0]->networkId_ != LOCAL_NETWORK_ID &&
+        pipeInfo->moduleInfo_.networkId != streamDesc->newDeviceDescs_[0]->networkId_;
 }
 } // namespace AudioStandard
 } // namespace OHOS
