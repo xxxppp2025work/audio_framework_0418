@@ -54,7 +54,6 @@ std::shared_ptr<AudioLoopback> AudioLoopback::CreateAudioLoopback(AudioLoopbackM
     Security::AccessToken::AccessTokenID tokenId = appInfo.appTokenId;
     tokenId = (tokenId == Security::AccessToken::INVALID_TOKENID) ? IPCSkeleton::GetCallingTokenID() : tokenId;
     int res = Security::AccessToken::AccessTokenKit::VerifyAccessToken(tokenId, MICROPHONE_PERMISSION);
-
     if (res != Security::AccessToken::PermissionState::PERMISSION_GRANTED) {
         std::string bundleName = AudioSystemManager::GetInstance()->GetSelfBundleName(appInfo.appUid);
         AudioLoopbackReportInfo info = {
@@ -149,7 +148,7 @@ bool AudioLoopbackPrivate::Enable(bool enable)
         CHECK_AND_RETURN_RET_LOG(GetCurrentState() != LOOPBACK_STATE_RUNNING, true, "AudioLoopback already running");
         InitStatus();
         auto ret = CheckDeviceSupport();
-        if ( ret != DEFAULT_OK) {
+        if (ret != DEFAULT_OK) {
             HILOG_COMM_INFO("[Enable]Device not support");
             std::string msg = ret == ERROR_DEVICE_MISMATCH ? "loopback fail while input and ouput device mismatch" :
                 "active device not support loopback";
@@ -451,7 +450,8 @@ bool AudioLoopbackPrivate::EnableLoopback()
         parameters = param.first + "=" + param.second + ";";
         auto ret = SetKaraokeParameters(parameters);
         if (!ret) {
-            ReportAudioLoopbackException(GetReportInfo(AudioLoopbackErrorScope::DEVICE, DEFAULT_OK, parameters +" fail"));
+            ReportAudioLoopbackException(GetReportInfo(AudioLoopbackErrorScope::DEVICE, DEFAULT_OK,
+                parameters +" fail"));
         }
         CHECK_AND_RETURN_RET_LOG(ret, false,
             "EnableLoopback failed");
@@ -500,7 +500,7 @@ void AudioLoopbackPrivate::RendererCallbackImpl::OnFastStatusChange(FastStatus s
     parent_.UpdateStatus();
     if (status != FASTSTATUS_FAST) {
         ReportAudioLoopbackException(parent_.GetReportInfo(AudioLoopbackErrorScope::STREAM,
-            ERROR_RENDER_CREATE_FAST_STREAM_FAIL, "render stream falls back to normal stream"));
+            ERROR_RENDER_FALL_BACK_NORMAL, "render stream falls back to normal stream"));
     }
 }
 
@@ -525,7 +525,7 @@ void AudioLoopbackPrivate::CapturerCallbackImpl::OnFastStatusChange(FastStatus s
     parent_.UpdateStatus();
     if (status != FASTSTATUS_FAST) {
         ReportAudioLoopbackException(parent_.GetReportInfo(AudioLoopbackErrorScope::STREAM,
-            ERROR_CAPTURE_CREATE_FAST_STREAM_FAIL, "capture stream falls back to normal stream"));
+            ERROR_CAPTURE_FALL_BACK_NORMAL, "capture stream falls back to normal stream"));
     }
 }
 

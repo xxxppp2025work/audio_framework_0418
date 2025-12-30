@@ -307,8 +307,9 @@ void AudioServerProxyIsAcousticEchoCancelerSupportedFuzzTest()
 void AudioServerProxySetKaraokeParametersFuzzTest()
 {
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
+    DeviceType deviceType = DEVICE_TYPE_NONE;
     std::string parameters = "testParameters";
-    audioServerProxy.SetKaraokeParameters(parameters);
+    audioServerProxy.SetKaraokeParameters(deviceType, parameters);
 }
  
 void AudioServerProxyIsAudioLoopbackSupportedFuzzTest()
