@@ -2218,6 +2218,11 @@ HWTEST_F(AudioServerUnitTest, CheckPlaybackPermission_002, TestSize.Level1)
     config.callerUid = 6699; // msdp
     ret = audioServer->CheckPlaybackPermission(config);
     EXPECT_EQ(ret, true);
+
+    config.rendererInfo.streamUsage = STREAM_USAGE_ENFORCED_TONE;
+    config.rendererInfo.playerType = PLAYER_TYPE_SYSTEM_SOUND_PLAYER;
+    ret = audioServer->CheckPlaybackPermission(config);
+    EXPECT_EQ(ret, true);
 }
 
 /**
