@@ -245,7 +245,8 @@ void AudioPipeSelector::ProcessNewPipeList(std::vector<std::shared_ptr<AudioPipe
             newPipeIter = std::find_if(newPipeInfoList.begin(), newPipeInfoList.end(),
                 [&](const std::shared_ptr<AudioPipeInfo> &newPipeInfo) {
                     return newPipeInfo->routeFlag_ == streamDesc->routeFlag_ &&
-                        newPipeInfo->adapterName_ == streamDescAdapterName;
+                        newPipeInfo->adapterName_ == streamDescAdapterName &&
+                        CheckRemotePipe(streamDesc, newPipeInfo);
                 });
         }
         std::shared_ptr<PipeStreamPropInfo> streamPropInfo = std::make_shared<PipeStreamPropInfo>();
@@ -783,6 +784,8 @@ bool AudioPipeSelector::FindExistingPipe(std::vector<std::shared_ptr<AudioPipeIn
         CHECK_AND_CONTINUE(pipeInfo->adapterName_ == adapterInfoPtr->adapterName &&
             pipeInfo->routeFlag_ == streamDesc->routeFlag_);
 
+        CHECK_AND_CONTINUE(CheckRemotePipe(streamDesc, pipeInfo));
+
         MatchRemoteOffloadPipe(streamPropInfo, pipeInfo, streamDesc);
 
         pipeInfo->streamDescriptors_.push_back(streamDesc);
@@ -846,6 +849,17 @@ void AudioPipeSelector::UpdateRendererPipeInfo(std::shared_ptr<AudioStreamDescri
  
     AudioPipeType type = GetPipeType(streamDesc->routeFlag_, streamDesc->audioMode_);
     AudioStreamCollector::GetAudioStreamCollector().UpdateRendererPipeInfo(streamDesc->sessionId_, type);
+}
+
+bool AudioPipeSelector::CheckRemotePipe(const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
+    const std::shared_ptr<AudioPipeInfo> &pipeInfo)
+{
+    // Use networkId to distinguish multiple remote devices that may exist
+    CHECK_AND_RETURN_RET(streamDesc != nullptr && pipeInfo != nullptr && streamDesc->newDeviceDescs_.size() > 0, true);
+
+    CHECK_AND_RETURN_RET(streamDesc->newDeviceDescs_[0]->networkId_ != LOCAL_NETWORK_ID, true);
+
+    return pipeInfo->moduleInfo_.networkId == streamDesc->newDeviceDescs_[0]->networkId_;
 }
 } // namespace AudioStandard
 } // namespace OHOS
