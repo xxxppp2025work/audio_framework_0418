@@ -35,7 +35,7 @@ void Convert2CAudioCapturerChangeInfo(
 void Convert2CArrDeviceDescriptor(CArrDeviceDescriptor& devices,
     const std::vector<std::shared_ptr<AudioDeviceDescriptor>>& deviceDescriptors, int32_t* errorCode);
 void Convert2CDeviceDescriptor(CDeviceDescriptor* device, const AudioDeviceDescriptor& deviceInfo, int32_t* errorCode);
-void Convert2CArrDeviceDescriptorByDeviceInfo(
+FFI_EXPORT void Convert2CArrDeviceDescriptorByDeviceInfo(
     CArrDeviceDescriptor& devices, const AudioDeviceDescriptor& deviceInfo, int32_t* errorCode);
 void ConvertAudioDeviceDescriptor2DeviceInfo(
     AudioDeviceDescriptor& deviceInfo, std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor);

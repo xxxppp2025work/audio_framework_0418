@@ -32,6 +32,12 @@ ohos_shared_library("cj_multimedia_audio_ffi") {
     debug = false
   }
 
+  cflags = [
+    "-fdata-sections",
+    "-ffunction-sections",
+    "-fvisibility=hidden",
+  ]
+
   include_dirs = [
     "include",
     "../../frameworks/native/include",

@@ -129,6 +129,9 @@ void Convert2CAudioCapturerChangeInfo(
 void Convert2CArrDeviceDescriptorByDeviceInfo(
     CArrDeviceDescriptor& devices, const AudioDeviceDescriptor& deviceInfo, int32_t* errorCode)
 {
+    if (errorCode == nullptr) {
+        return;
+    }
     size_t deviceSize = 1;
     int32_t mallocSize = static_cast<int32_t>(sizeof(CDeviceDescriptor) * deviceSize);
     if (mallocSize <= 0 || mallocSize > static_cast<int32_t>(sizeof(CDeviceDescriptor) * MAX_MEM_MALLOC_SIZE)) {
