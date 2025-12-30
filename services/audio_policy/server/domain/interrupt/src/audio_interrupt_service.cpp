@@ -539,6 +539,20 @@ void AudioInterruptService::RemovePlaceholderInterruptForSession(const int32_t c
             DeactivateAudioInterruptInternal(zoneId, placeholder, isSessionTimeout);
         }
     }
+
+    if (zoneId != 0) {
+        CHECK_AND_RETURN_LOG(zonesMap_.find(0) != zonesMap_.end() && zonesMap_[0] != nullptr,
+            "can not find zoneId");
+        audioFocusInfoList = zonesMap_[0]->audioFocusInfoList;
+        for (auto iter = audioFocusInfoList.begin(); iter != audioFocusInfoList.end(); ++iter) {
+            if (iter->first.pid == callerPid && iter->second == PLACEHOLDER) {
+                AudioInterrupt placeholder = iter->first;
+                AUDIO_INFO_LOG("Remove stream id %{public}u (placeholder for pid%{public}d)",
+                    placeholder.streamId, callerPid);
+                DeactivateAudioInterruptInternal(0, placeholder, isSessionTimeout);
+            }
+        }
+    }
 }
 
 bool AudioInterruptService::IsAudioSessionActivated(const int32_t callerPid)
