@@ -677,7 +677,6 @@ int32_t AudioCoreService::PauseClient(uint32_t sessionId)
     }
     ForceRemoveSleStreamType(streamDesc);
     if (streamDesc->audioMode_ == AUDIO_MODE_PLAYBACK) {
-        
         FetchOutputDeviceAndRoute("PauseClient");
     }
     return SUCCESS;
