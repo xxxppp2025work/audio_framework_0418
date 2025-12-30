@@ -67,17 +67,15 @@ bool AudioPipeSelector::IsBothFastArmUsbNeedRecreate(std::shared_ptr<AudioPipeIn
     CHECK_AND_RETURN_RET(newPipe != nullptr && oldPipe != nullptr, false);
     CHECK_AND_RETURN_RET(!newPipe->streamDescriptors_.empty(), false);
     const auto streamDesc = newPipe->streamDescriptors_.front();
-    CHECK_AND_RETURN_RET(!!streamDesc->newDeviceDescs_.empty() && !streamDesc->oldDeviceDescs_.empty(), false);
+    CHECK_AND_RETURN_RET(!streamDesc->newDeviceDescs_.empty() && !streamDesc->oldDeviceDescs_.empty(), false);
     const auto newDeviceID = streamDesc->newDeviceDescs_.front()->GetDeviceId();
     const auto oldDeviceID = streamDesc->oldDeviceDescs_.front()->GetDeviceId();
-
-    if (!newPipe->IsRouteFast() || !oldPipe->IsRouteFast()) {
-        return false;
+    if (newPipe->IsRouteFast() && oldPipe->IsRouteFast() &&
+        newPipe->moduleInfo_.className == "usb" && oldPipe->moduleInfo_.className == "usb" &&
+        newDeviceID != oldDeviceID) {
+        return true;
     }
-    if (newPipe->moduleInfo_.className != "usb" && oldPipe->moduleInfo_.className != "usb") {
-        return false;
-    }
-    return newDeviceID != oldDeviceID;
+    return false;
 }
 
 AudioPipeSelector::AudioPipeSelector() : configManager_(AudioPolicyConfigManager::GetInstance())
@@ -632,7 +630,6 @@ void AudioPipeSelector::ConvertStreamDescToPipeInfo(std::shared_ptr<AudioStreamD
         streamPropInfo->channelLayout_));
     info.moduleInfo_.bufferSize = std::to_string(streamPropInfo->bufferSize_);
 
-    info.moduleInfo_.sourceType = std::to_string(streamDesc->capturerInfo_.sourceType);
     if (streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT) {
         info.moduleInfo_.ecType = std::to_string(EC_TYPE_SAME_ADAPTER);
         info.moduleInfo_.ecSamplingRate = std::to_string(streamDesc->ecStreamInfo_.samplingRate);
@@ -651,6 +648,9 @@ void AudioPipeSelector::ConvertStreamDescToPipeInfo(std::shared_ptr<AudioStreamD
         "info.moduleInfo_.channelLayout: %{public}s", info.moduleInfo_.channels.c_str(),
         info.moduleInfo_.channelLayout.c_str());
     FillSpecialPipeInfo(info, pipeInfoPtr, streamDesc, streamPropInfo);
+
+    info.moduleInfo_.sourceType = std::to_string(streamDesc->capturerInfo_.sourceType);
+    info.moduleInfo_.renderInIdleState = pipeInfoPtr->paProp_.renderInIdleState_;
 
     if (!streamDesc->newDeviceDescs_.empty()) {
         UpdateMouleInfoWitchDevice(streamDesc->newDeviceDescs_[0], info.moduleInfo_);

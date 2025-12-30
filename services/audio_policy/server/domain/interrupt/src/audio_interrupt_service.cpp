@@ -563,6 +563,10 @@ bool AudioInterruptService::IsOtherMediaPlaying()
         if (iter->second != ACTIVE && iter->second != DUCK) {
             continue;
         }
+        if (iter->first.api == PLAYER_TYPE_SOUND_POOL &&
+            iter->first.sessionStrategy.concurrencyMode == AudioConcurrencyMode::MIX_WITH_OTHERS) {
+            continue;
+        }
         if (iter->first.audioFocusType.streamType == AudioStreamType::STREAM_MUSIC ||
             iter->first.audioFocusType.streamType == AudioStreamType::STREAM_MOVIE ||
             iter->first.audioFocusType.streamType == AudioStreamType::STREAM_GAME ||
@@ -1301,6 +1305,13 @@ int32_t AudioInterruptService::ReleaseAudioInterruptZone(const int32_t zoneId, G
     AudioScene targetAudioScene = GetHighestPriorityAudioScene(ZONEID_DEFAULT);
     PostUpdateAudioSceneFromInterruptAction(targetAudioScene, ACTIVATE_AUDIO_INTERRUPT);
     return SUCCESS;
+}
+
+void AudioInterruptService::UpdateContextForAudioZone(const int32_t zoneId,
+    const AudioZoneContext &context)
+{
+    std::unique_lock<std::mutex> lock(mutex_);
+    zoneManager_.UpdateContextForAudioZone(zoneId, context);
 }
 
 int32_t AudioInterruptService::MigrateAudioInterruptZone(const int32_t zoneId, GetZoneIdFunc func)
@@ -3242,6 +3253,24 @@ void AudioInterruptService::PublishCtrlCmdEvent(int32_t hintType, int32_t uid, i
     int32_t ret = EventFwk::CommonEventManager::NewPublishCommonEvent(data, publishInfo);
     AUDIO_INFO_LOG("publish ret:%{public}d hintType:%{public}d uid:%{public}d streamId:%{public}d",
         ret, hintType, uid, streamId);
+}
+
+AudioScene AudioInterruptService::GetHighestPriorityAudioSceneFromAllZones()
+{
+    AudioScene finalAudioScene = AUDIO_SCENE_DEFAULT;
+    int32_t finalAudioScenePriority = GetAudioScenePriority(finalAudioScene);
+    std::unique_lock<std::mutex> lock(mutex_);
+    for (auto &it : zonesMap_) {
+        AudioScene itAudioScene = GetHighestPriorityAudioScene(it.first);
+        int32_t itAudioScenePriority = GetAudioScenePriority(itAudioScene);
+        AUDIO_INFO_LOG("zoneId : %{public}d, audioScene : %{public}d", it.first, itAudioScene);
+        if (itAudioScenePriority >= finalAudioScenePriority) {
+            finalAudioScene = itAudioScene;
+            finalAudioScenePriority = itAudioScenePriority;
+        }
+    }
+    lock.unlock();
+    return finalAudioScene;
 }
 // LCOV_EXCL_STOP
 } // namespace AudioStandard

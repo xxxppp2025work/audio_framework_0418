@@ -1445,6 +1445,11 @@ void AudioAdapterManager::GetSinkIdInfoAndIdType(
             idType = HDI_ID_TYPE_BLUETOOTH;
             idInfo = HDI_ID_INFO_MMAP;
         }
+    } else if (pipeInfo->adapterName_ == "dp") {
+        if (pipeInfo->routeFlag_ & AUDIO_OUTPUT_FLAG_FAST) {
+            idType = HDI_ID_TYPE_FAST;
+            idInfo = HDI_ID_INFO_DP_FAST;
+        }
     } else if (pipeInfo->adapterName_ == "usb") {
         if (pipeInfo->routeFlag_ & AUDIO_OUTPUT_FLAG_FAST) {
             idType = HDI_ID_TYPE_FAST;
@@ -3675,7 +3680,7 @@ void AudioAdapterManager::SendVolumeKeyEventCbWithUpdateUi(AudioStreamType strea
     bool mute = GetStreamMuteInternal(device, streamType);
     volumeEvent.volume = GetStreamVolumeInternal(device, streamType) * (mute ? 0 : 1);
     volumeEvent.volumeDegree = GetStreamVolumeDegreeInternal(device, streamType) * (mute ? 0 : 1);
-    volumeEvent.updateUi = true;
+    volumeEvent.updateUi = false;
     volumeEvent.volumeGroupId = 0;
     volumeEvent.networkId = device->networkId_;
     volumeEvent.deviceType = device->deviceType_;
