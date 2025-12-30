@@ -53,6 +53,7 @@
     do {                                               \
         if (!(cond)) {                                 \
             func;                                      \
+            return;                                    \
         }                                              \
     } while (0)
 
