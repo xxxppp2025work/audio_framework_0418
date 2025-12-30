@@ -118,7 +118,7 @@ public:
     int32_t SetVoiceBeautifierType(
         OHAudioNode *node, OH_VoiceBeautifierType voiceBeautifierType);
     int32_t GetEnvironmentType(OHAudioNode *node, OH_EnvironmentType *environmentType);
-    int32_t GetSoundFiledType(OHAudioNode *node, OH_SoundFieldType *soundFieldType);
+    int32_t GetSoundFieldType(OHAudioNode *node, OH_SoundFieldType *soundFieldType);
     int32_t GetEqualizerFrequencyBandGains(OHAudioNode *node,
         OH_EqualizerFrequencyBandGains *frequencyBandGains);
     int32_t GetVoiceBeautifierType(OHAudioNode *node,

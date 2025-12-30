@@ -394,7 +394,8 @@ OH_AudioSuite_Result TemplateGetter(
     OHAudioSuiteEngine *suiteEngine = OHAudioSuiteEngine::GetInstance();
     CHECK_AND_RETURN_RET_LOG(
         suiteEngine != nullptr, AUDIOSUITE_ERROR_ENGINE_NOT_EXIST, "%{public}s suiteEngine is nullptr", getterName);
-
+    CHECK_AND_RETURN_RET_LOG(
+        getter != nullptr, AUDIOSUITE_ERROR_INVALID_PARAM, "%{public}s getter is nullptr", getterName);
     int32_t error = (suiteEngine->*getter)(node, params...);
     return ConvertError(error);
 }
