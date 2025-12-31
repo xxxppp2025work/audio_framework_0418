@@ -64,5 +64,57 @@ HWTEST_F(AudioRecoveryDeviceUnitTest, AudioRecoveryDeviceUnitTest_003, TestSize.
         excludedDevices);
     EXPECT_EQ(result, ERROR);
 }
+
+/**
+* @tc.name  : Test SelectOutputDevice.
+* @tc.number: AudioRecoveryDeviceUnitTest_004.
+* @tc.desc  : Test SelectOutputDevice.
+*/
+HWTEST_F(AudioRecoveryDeviceUnitTest, AudioRecoveryDeviceUnitTest_004, TestSize.Level1)
+{
+    auto audioRecoveryDevice = std::make_shared<AudioRecoveryDevice>();
+    sptr<AudioRendererFilter> audioRendererFilter = new(std::nothrow) AudioRendererFilter();
+    ASSERT_NE(nullptr, audioRendererFilter) << "audioRendererFilter is nullptr.";
+    audioRendererFilter->uid = getuid();
+    audioRendererFilter->rendererInfo.rendererFlags = AUDIO_FLAG_NORMAL;
+    audioRendererFilter->rendererInfo.streamUsage = STREAM_USAGE_MUSIC;
+
+    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
+    ASSERT_NE(nullptr, audioDeviceDescriptor) << "audioDeviceDescriptor is nullptr.";
+    audioDeviceDescriptor->deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
+    audioDeviceDescriptor->deviceRole_ = DeviceRole::OUTPUT_DEVICE;
+    vector<std::shared_ptr<AudioDeviceDescriptor>> deviceDescriptorVector;
+    deviceDescriptorVector.push_back(audioDeviceDescriptor);
+
+    auto result = audioRecoveryDevice->SelectOutputDevice(audioRendererFilter, deviceDescriptorVector, 
+        AudioDeviceSelectMode::SELECT_STRATEGY_DEFAULT, false);
+    EXPECT_EQ(result, SUCCESS);
+}
+
+/**
+* @tc.name  : Test SelectOutputDevice.
+* @tc.number: AudioRecoveryDeviceUnitTest_005.
+* @tc.desc  : Test SelectOutputDevice.
+*/
+HWTEST_F(AudioRecoveryDeviceUnitTest, AudioRecoveryDeviceUnitTest_004, TestSize.Level1)
+{
+    auto audioRecoveryDevice = std::make_shared<AudioRecoveryDevice>();
+    sptr<AudioRendererFilter> audioRendererFilter = new(std::nothrow) AudioRendererFilter();
+    ASSERT_NE(nullptr, audioRendererFilter) << "audioRendererFilter is nullptr.";
+    audioRendererFilter->uid = getuid();
+    audioRendererFilter->rendererInfo.rendererFlags = AUDIO_FLAG_NORMAL;
+    audioRendererFilter->rendererInfo.streamUsage = STREAM_USAGE_MUSIC;
+
+    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
+    ASSERT_NE(nullptr, audioDeviceDescriptor) << "audioDeviceDescriptor is nullptr.";
+    audioDeviceDescriptor->deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
+    audioDeviceDescriptor->deviceRole_ = DeviceRole::OUTPUT_DEVICE;
+    vector<std::shared_ptr<AudioDeviceDescriptor>> deviceDescriptorVector;
+    deviceDescriptorVector.push_back(audioDeviceDescriptor);
+
+    auto result = audioRecoveryDevice->SelectOutputDevice(audioRendererFilter, deviceDescriptorVector, 
+        AudioDeviceSelectMode::SELECT_STRATEGY_DEFAULT, true);
+    EXPECT_EQ(result, SUCCESS);
+}
 } // namespace AudioStandard
 } // namespace OHOS
