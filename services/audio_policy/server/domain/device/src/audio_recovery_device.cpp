@@ -227,6 +227,8 @@ int32_t AudioRecoveryDevice::SelectOutputDevice(sptr<AudioRendererFilter> audioR
         CHECK_AND_RETURN_RET_LOG(res == SUCCESS, res, "UnexcludeOutputDevicesInner fail");
     }
 
+    audioActiveDevice_.NotifyUserSelectionEventToRemote(selectedDesc[0]);
+
     bool isVirtualDevice = audioDeviceManager_.IsVirtualConnectedDevice(selectedDesc[0]);
     if (isVirtualDevice == true) {
         selectedDesc[0]->connectState_ = VIRTUAL_CONNECTED;
@@ -352,6 +354,8 @@ int32_t AudioRecoveryDevice::SetRenderDeviceForUsage(StreamUsage streamUsage,
 int32_t AudioRecoveryDevice::ConnectVirtualDevice(std::shared_ptr<AudioDeviceDescriptor> &selectedDesc)
 {
     CHECK_AND_RETURN_RET_LOG(selectedDesc != nullptr, ERROR_INVALID_PARAM, "selectedDesc is nullptr");
+    CHECK_AND_RETURN_RET_LOG(selectedDesc->networkId_ == LOCAL_NETWORK_ID, SUCCESS,
+        "Virtual remote device, not process");
 
     AUDIO_INFO_LOG("Connect virtual device[%{public}s]", GetEncryptAddr(selectedDesc->macAddress_).c_str());
     if (selectedDesc->deviceType_ == DEVICE_TYPE_BLUETOOTH_A2DP ||
@@ -515,6 +519,7 @@ int32_t AudioRecoveryDevice::ExcludeOutputDevices(AudioDeviceUsage audioDevUsage
     }
     for (const auto &desc : audioDeviceDescriptors) {
         CHECK_AND_RETURN_RET_LOG(desc != nullptr, ERR_INVALID_PARAM, "Invalid device descriptor");
+        ClearActiveHfpDevice(desc);
         if (userSelectedDevice != nullptr && desc->IsSameDeviceDesc(*userSelectedDevice)) {
             AudioPolicyUtils::GetInstance().SetPreferredDevice(preferredType,
                 make_shared<AudioDeviceDescriptor>(), CLEAR_UID, "ExcludeOutputDevices");
@@ -535,6 +540,12 @@ int32_t AudioRecoveryDevice::ExcludeOutputDevices(AudioDeviceUsage audioDevUsage
         audioA2dpOffloadManager_->UpdateA2dpOffloadFlagForA2dpDeviceOut();
     } else {
         audioA2dpOffloadManager_->UpdateA2dpOffloadFlagForAllStream(currentOutputDevice.deviceType_);
+    }
+
+    for (const auto &desc : audioDeviceDescriptors) {
+        CHECK_AND_RETURN_RET_LOG(desc != nullptr, ERR_INVALID_PARAM, "Invalid device descriptor");
+        audioActiveDevice_.NotifyUserDisSelectionEventToRemote(desc);
+        AudioCoreService::GetCoreService()->NotifyRemoteRouteStateChange(desc->networkId_, desc->deviceType_, false);
     }
     return SUCCESS;
 }
@@ -665,6 +676,14 @@ void AudioRecoveryDevice::WriteUnexcludeOutputSysEvents(const AudioDeviceUsage a
     bean->Add("DEVICE_NAME", desc->deviceName_);
     bean->Add("BT_TYPE", desc->deviceCategory_);
     Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
+}
+
+int32_t AudioRecoveryDevice::ClearActiveHfpDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc)
+{
+    if (desc->deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO) {
+        return Bluetooth::AudioHfpManager::ClearActiveHfpDevice(desc->macAddress_);
+    }
+    return SUCCESS;
 }
 } // namespace AudioStandard
 } // namespace OHOS

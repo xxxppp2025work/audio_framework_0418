@@ -17,7 +17,10 @@
 #define HPAE_RENDERER_STREAM_IMPL_H
 
 #include <mutex>
+#include <condition_variable>
 #include <shared_mutex>
+#include <atomic>
+#include <future>
 #include "i_renderer_stream.h"
 #include "audio_ring_cache.h"
 
@@ -97,6 +100,9 @@ public:
     void OnStatusUpdate(IOperation operation, uint32_t streamIndex) override;
 
     bool OnQueryUnderrun() override;
+    void SetSendDataEnabled(bool enabled) override;
+
+    int32_t GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag) override;
 private:
     void SyncOffloadMode();
     void InitRingBuffer();
@@ -104,15 +110,26 @@ private:
     uint32_t GetA2dpOffloadLatency(); // unit ms
     uint32_t GetNearlinkLatency(); // unit ms
     uint32_t GetSinkLatency(); // unit ms
+    int32_t GetSinkLatencyInner(uint32_t &sinkLatency);
+    static int32_t GetSinkLatencyInner(const std::string &deviceClass, const std::string &deviceNetId,
+        uint32_t &sinkLatency);
     void GetLatencyInner(uint64_t &timestamp, uint64_t &latencyUs, int32_t base);
     void OnDeviceClassChange(const AudioCallBackStreamInfo &callBackStreamInfo);
     int32_t GetRemoteOffloadSpeedPosition(uint64_t &framePosition, uint64_t &timestamp, uint64_t &latency);
+    bool WaitFirstStreamData();
+    void NotifyFirstStreamData();
+    int32_t FetchSinkLatency(uint32_t &sinkLatency);
+    void ResetSinkLatencyFetcher(const AudioCallBackStreamInfo &callBackStreamInfo);
+    int32_t GetA2dpOffloadLatencyInner(uint32_t &sinkLatency);
+    void OffloadVolumeRmap(uint32_t sessionId, AudioStreamType streamType,
+        std::string volumeDeviceClass, std::string deviceClass, std::string deviceNetId);
 
     uint32_t streamIndex_ = static_cast<uint32_t>(-1); // invalid index
     AudioProcessConfig processConfig_;
     std::weak_ptr<IStatusCallback> statusCallback_;
     std::weak_ptr<IWriteCallback> writeCallback_;
     State state_ = INVALID;
+    std::future<void> offloadVolumeRmap_;
 
     size_t byteSizePerFrame_ = 0;
     size_t spanSizeInFrame_ = 0;
@@ -143,6 +160,9 @@ private:
     std::atomic<uint64_t> lastPrintTimestamp_ = 0;
     std::atomic<int64_t> lastLogTimestampArr_[TIMESTAMP_TAG_NUM];
 
+    std::mutex sinkLatencyFetcherMutex_;
+    std::function<int32_t (uint32_t &)> sinkLatencyFetcher_;
+
     std::string deviceClass_;
     std::string deviceNetId_;
     // record latency
@@ -159,6 +179,13 @@ private:
 
     std::unordered_map<int32_t, PositionData> currentPositionData;
     std::unordered_map<int32_t, PositionData> speedPositionData;
+
+    uint32_t usedSampleRate_ = 0;
+
+    std::mutex firstStreamDataMutex_;
+    std::condition_variable firstStreamDataCv_;
+    std::atomic<bool> firstStreamDataReceived_ = false;
+    std::atomic<bool> sendDataEnabled_ = true;
 };
 } // namespace AudioStandard
 } // namespace OHOS
