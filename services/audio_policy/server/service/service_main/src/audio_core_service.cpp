@@ -671,14 +671,13 @@ int32_t AudioCoreService::PauseClient(uint32_t sessionId)
 {
     pipeManager_->PauseClient(sessionId);
     std::shared_ptr<AudioStreamDescriptor> streamDesc = pipeManager_->GetStreamDescById(sessionId);
-    if (streamDesc != nullptr && streamDesc->audioMode_ == AUDIO_MODE_RECORD) {
-        RecordDeviceInfo info {.uid_ = GetRealUid(streamDesc)};
-        audioUsrSelectManager_.UpdateRecordDeviceInfo(UpdateType::STOP_CLIENT, info);
-    }
     ForceRemoveSleStreamType(streamDesc);
-    if (streamDesc->audioMode_ == AUDIO_MODE_PLAYBACK) {
+    if (streamDesc != nullptr && streamDesc->audioMode_ == AUDIO_MODE_PLAYBACK) {
         FetchOutputDeviceAndRoute("PauseClient");
     }
+    CHECK_AND_RETURN_RET(streamDesc != nullptr && streamDesc->audioMode_ == AUDIO_MODE_RECORD, SUCCESS);
+    RecordDeviceInfo info {.uid_ = GetRealUid(streamDesc)};
+    audioUsrSelectManager_.UpdateRecordDeviceInfo(UpdateType::STOP_CLIENT, info);
     return SUCCESS;
 }
 
@@ -686,14 +685,13 @@ int32_t AudioCoreService::StopClient(uint32_t sessionId)
 {
     pipeManager_->StopClient(sessionId);
     std::shared_ptr<AudioStreamDescriptor> streamDesc = pipeManager_->GetStreamDescById(sessionId);
-    if (streamDesc != nullptr && streamDesc->audioMode_ == AUDIO_MODE_RECORD) {
-        RecordDeviceInfo info {.uid_ = GetRealUid(streamDesc)};
-        audioUsrSelectManager_.UpdateRecordDeviceInfo(UpdateType::STOP_CLIENT, info);
-    }
     ForceRemoveSleStreamType(streamDesc);
-    if (streamDesc->audioMode_ == AUDIO_MODE_PLAYBACK) {
+    if (streamDesc != nullptr && streamDesc->audioMode_ == AUDIO_MODE_PLAYBACK) {
         FetchOutputDeviceAndRoute("StopClient");
     }
+    CHECK_AND_RETURN_RET(streamDesc != nullptr && streamDesc->audioMode_ == AUDIO_MODE_RECORD, SUCCESS);
+    RecordDeviceInfo info {.uid_ = GetRealUid(streamDesc)};
+    audioUsrSelectManager_.UpdateRecordDeviceInfo(UpdateType::STOP_CLIENT, info);
     return SUCCESS;
 }
 
@@ -708,19 +706,19 @@ int32_t AudioCoreService::ReleaseClient(uint32_t sessionId, SessionOperationMsg 
         return SUCCESS;
     }
     std::shared_ptr<AudioStreamDescriptor> streamDesc = pipeManager_->GetStreamDescById(sessionId);
+    ForceRemoveSleStreamType(streamDesc);
     if (streamDesc != nullptr && streamDesc->audioMode_ == AUDIO_MODE_RECORD) {
         RecordDeviceInfo info {.uid_ = GetRealUid(streamDesc)};
         audioUsrSelectManager_.UpdateRecordDeviceInfo(UpdateType::RELEASE_CLIENT, info);
     }
-    ForceRemoveSleStreamType(streamDesc);
     pipeManager_->RemoveClient(sessionId);
     audioOffloadStream_.UnsetOffloadStatus(sessionId);
     RemoveUnusedPipe();
+    DeleteSessionId(sessionId);
     if (opMsg == SESSION_OP_MSG_REMOVE_PIPE) {
         RemoveUnusedRecordPipe();
     }
-    DeleteSessionId(sessionId);
-    if (streamDesc->audioMode_ == AUDIO_MODE_PLAYBACK) {
+    if (streamDesc != nullptr && streamDesc->audioMode_ == AUDIO_MODE_PLAYBACK) {
         FetchOutputDeviceAndRoute("ReleaseClient");
     }
     return SUCCESS;
