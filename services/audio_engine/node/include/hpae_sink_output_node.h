@@ -60,12 +60,26 @@ public:
     uint32_t GetLatency();
     void NotifyStreamChangeToSink(StreamChangeType change,
         uint32_t sessionId, StreamUsage usage, RendererState state);
+    int32_t SetAuxiliarySinkEnable(bool isEnabled);
 
 private:
     void HandleRemoteTiming();
     void HandlePaPower(HpaePcmBuffer *pcmBuffer);
     void HandleHapticParam(uint64_t syncTime);
     bool ReadDataAndConvertFormat();
+
+    // only for auxiliarysink
+    int32_t GetAuxiliarySinkInstance(const std::string &deviceClsee);
+    int32_t AuxiliarySinkInit();
+    int32_t AuxiliarySinkDeInit();
+    void RenderFrameForAuxiliarySink();
+    void UpdateAuxiliarySinkState(StreamChangeType change,
+    uint32_t sessionId, StreamUsage usage, RendererState state);
+    std:: shared_ptr<IAudioRenderSink> auxiliarySink_ = nullptr;
+    bool auxiliarySinkEnable_ = false;
+    StreamManagerState auxSinkState_ = STREAM_MANAGER_RUNNING;
+    std::unordered_map<uint32_t, StreamUsage> sessionsWithAuxiliarySinkFilter_;
+
     InputPort<HpaePcmBuffer *> inputStream_;
     std::vector<char, AlignedAllocator<char, 16>> renderFrameData_; // 16 for alignment in byte
     std::vector<float> interleveData_;

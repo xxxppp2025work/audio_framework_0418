@@ -242,6 +242,11 @@ int32_t HpaeOutputCluster::SetPriPaPower(void)
     return hpaeSinkOutputNode_->RenderSinkSetPriPaPower();
 }
 
+int32_t HpaeOutputCluster::SetAuxiliarySinkEnable(bool isEnabled)
+{
+    return hpaeSinkOutputNode_->SetAuxiliarySinkEnable(isEnabled);
+}
+
 uint32_t HpaeOutputCluster::GetHdiLatency()
 {
     return hpaeSinkOutputNode_->GetLatency();
