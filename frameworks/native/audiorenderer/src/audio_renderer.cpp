@@ -1201,14 +1201,14 @@ bool AudioRendererPrivate::Start(StateChangeCmdType cmdType)
         return false;
     }
 
-    CHECK_AND_CALL_RET_FUNC(audioStream_ != nullptr, false,
-        HILOG_COMM_ERROR("[Start]audio stream is null"));
+    CHECK_AND_CALL_RET_FUNC(audioStream_ != nullptr, false, HILOG_COMM_ERROR("[Start]audio stream is null"));
 
     float duckVolume = audioStream_->GetDuckVolume();
     bool isMute = audioStream_->GetMute() || silentControl;
     AUDIO_INFO_LOG("VolumeInfo for Renderer::Start. duckVolume: %{public}f, isMute: %{public}d", duckVolume, isMute);
 
-    if ((GetVolumeInner() == 0 && isStillZeroStreamVolume_) || isMute) {
+    if ((std::abs(GetVolumeInner() - 0.0f) == std::numeric_limits<float>::epsilon() &&
+        isStillZeroStreamVolume_) || isMute) {
         AUDIO_INFO_LOG("StreamClientState for Renderer::Start. volume=%{public}f, isStillZeroStreamVolume_=%{public}d"
             " isMute=%{public}d", GetVolumeInner(), isStillZeroStreamVolume_, isMute);
         audioInterrupt_.sessionStrategy.concurrencyMode = AudioConcurrencyMode::SILENT;
