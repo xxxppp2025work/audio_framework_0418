@@ -1646,10 +1646,9 @@ bool AudioProcessInClientInner::CheckAndWaitBufferReadyForRecord()
             return true;
         }
 
-        uint32_t writableSizeInFrame = static_cast<uint32_t>(audioBuffer_->GetWritableDataFrames());
-        if ((writableSizeInFrame > 0) && ((totalSizeInFrame_ - writableSizeInFrame) >= spanSizeInFrame_)) {
-            return true;
-        }
+        int32_t writableSizeInFrame = static_cast<uint32_t>(audioBuffer_->GetWritableDataFrames());
+        CHECK_AND_RETURN_RET((writableSizeInFrame > 0), false);
+        CHECK_AND_RETURN_RET(!((totalSizeInFrame_ - writableSizeInFrame) >= spanSizeInFrame_), true);
         return false;
     });
 
@@ -1859,10 +1858,9 @@ bool AudioProcessInClientInner::CheckStaticAndOperate()
     if (processConfig_.rendererInfo.isStatic) {
         return audioBuffer_->IsNeedSendLoopEndCallback() || audioBuffer_->IsNeedSendBufferEndCallback();
     } else {
-        uint32_t writableSizeInFrame = static_cast<uint32_t>(audioBuffer_->GetWritableDataFrames());
-        if ((writableSizeInFrame > 0) && ((totalSizeInFrame_ - writableSizeInFrame) < spanSizeInFrame_)) {
-            return true;
-        }
+        int32_t writableSizeInFrame = static_cast<uint32_t>(audioBuffer_->GetWritableDataFrames());
+        CHECK_AND_RETURN_RET((writableSizeInFrame > 0), false);
+        CHECK_AND_RETURN_RET(!((totalSizeInFrame_ - writableSizeInFrame) < spanSizeInFrame_), true);
     }
     return false;
 }
