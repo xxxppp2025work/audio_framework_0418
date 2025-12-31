@@ -234,3 +234,8 @@ void StandaloneModeManager::EraseDeactivateAudioStream(const int32_t appUid,
 
 } // namespace AudioStandard
 } // namespace OHOS
+
+if (interruptEvent.hintType == INTERRUPT_HINT_PAUSE
+        || interruptEvent.hintType == INTERRUPT_HINT_STOP) {
+        RemoveStreamIdSuggestionRecord(streamId);
+    }
