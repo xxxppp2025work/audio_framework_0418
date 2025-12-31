@@ -573,6 +573,7 @@ float OHAudioBufferBase::GetDuckFactor()
 
 float OHAudioBufferBase::GetVolumeFromOh()
 {
+    CHECK_AND_RETURN_RET_LOG(basicBufferInfo_ != nullptr, MAX_FLOAT_VOLUME, "buffer is not inited!");
     float volumeStream = GetStreamVolume();
     uint32_t durationMs = basicBufferInfo_->durationMs.load();
     uint32_t beginDurationMs = basicBufferInfo_->beginDurationMs.load();

@@ -290,6 +290,11 @@ bool OHAudioBuffer::CheckWriteOrReadFrame(uint64_t writeOrReadFrame)
     return true;
 }
 
+float OHAudioBuffer::GetVolumeFromOh()
+{
+    return ohAudioBufferBase_.GetVolumeFromOh();
+}
+
 uint64_t OHAudioBuffer::GetCurWriteFrame()
 {
     return ohAudioBufferBase_.GetCurWriteFrame();
