@@ -176,6 +176,9 @@ private:
     void HandleDistributedDeviceDisConnected(DStatusInfo &statusInfo,
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descForCb,
         AudioStreamDeviceChangeReasonExt &reason, AudioDeviceDescriptor &deviceDesc);
+    bool AudioDeviceStatus::CheckIsIndexValidAndHandleErr(
+        std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamDescs,
+        uint32_t paIndex, AudioIOHandle ioHandle, std::string &currentActivePort);
 private:
     IAudioPolicyInterface& audioPolicyManager_;
     AudioStreamCollector& streamCollector_;
