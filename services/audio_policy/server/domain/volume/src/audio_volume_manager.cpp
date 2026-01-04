@@ -596,8 +596,7 @@ int32_t AudioVolumeManager::SelectDealSafeVolume(AudioStreamType streamType, int
         // Safe Volume only applying to  STREAM_MUSIC
         return sVolumeLevel;
     }
-    DeviceType curOutputDeviceType = (deviceType == DEVICE_TYPE_NONE) ?
-        audioActiveDevice_.GetCurrentOutputDeviceType() : deviceType;
+    DeviceType curOutputDeviceType = audioActiveDevice_.GetDeviceForVolume(streamType)->deviceType_;
     DeviceCategory curOutputDeviceCategory = audioPolicyManager_.GetCurrentOutputDeviceCategory();
     if (sVolumeLevel > audioPolicyManager_.GetSafeVolumeLevel()) {
         switch (curOutputDeviceType) {
