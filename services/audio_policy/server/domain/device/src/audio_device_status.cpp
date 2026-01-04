@@ -1596,11 +1596,6 @@ int32_t AudioDeviceStatus::RestoreNewA2dpPort(std::vector<std::shared_ptr<AudioS
     } else {
         ioHandle = audioPolicyManager_.OpenAudioPort(moduleInfo, paIndex);
     }
-    if (ioHandle == HDI_INVALID_ID || paIndex == OPEN_PORT_FAILURE) {
-        audioPolicyManager_.SuspendAudioDevice(currentActivePort, false);
-        AUDIO_ERR_LOG("AudioPort failed, ioHandle: %{public}u, paIndex: %{public}u", ioHandle, paIndex);
-        return ERROR;
-    }
     audioIOHandleMap_.AddIOHandleInfo(moduleInfo.name, ioHandle);
 
     std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
@@ -1621,7 +1616,21 @@ int32_t AudioDeviceStatus::RestoreNewA2dpPort(std::vector<std::shared_ptr<AudioS
     pipeInfo->InitAudioStreamInfo();
     pipeInfo->streamDescriptors_.insert(pipeInfo->streamDescriptors_.end(), streamDescs.begin(), streamDescs.end());
     AudioPipeManager::GetPipeManager()->AddAudioPipeInfo(pipeInfo);
-    return SUCCESS;
+
+    CHECK_AND_RETURN_RET(ioHandle == HDI_INVALID_ID || paIndex == OPEN_PORT_FAILURE, SUCCESS);
+
+    audioPolicyManager_.SuspendAudioDevice(currentActivePort, false);
+    AUDIO_ERR_LOG("AudioPort failed, ioHandle: %{public}u, paIndex: %{public}u", ioHandle, paIndex);
+    CHECK_AND_RETURN_RET_LOG(streamDescs.begin() != streamDescs.end() &&
+        (*streamDescs.begin())->newDeviceDescs_.size() > 0, ERROR, "a2dpAudioPort streamDescs is nullptr!");
+    shared_ptr<AudioDeviceDescriptor> desc = (*streamDescs.begin())->newDeviceDescs_[0];
+    desc->exceptionFlag_ = true;
+    audioDeviceManager_.UpdateDevicesListInfo(
+        std::make_shared<AudioDeviceDescriptor>(*desc), EXCEPTION_FLAG_UPDATE);
+    AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReason::OLD_DEVICE_UNAVALIABLE;
+    AudioCoreService::GetCoreService()->FetchOutputDeviceAndRoute("RestoreNewA2dpPort", reason);
+    AudioCoreService::GetCoreService()->FetchInputDeviceAndRoute("RestoreNewA2dpPort", reason);
+    return ERROR;
 }
 
 uint32_t AudioDeviceStatus::GetPaIndexByPortName(const std::string &portName)
