@@ -193,12 +193,12 @@ void SetDefaultOutputDeviceFuzzTest()
     eventEntry->SetDefaultOutputDevice(deviceType, sessionID, streamUsage, isRunning);
 }
 
-void GetAdapterNameBySessionIdFuzzTest()
+void GetModuleNameBySessionIdFuzzTest()
 {
     auto audioCoreService = std::make_shared<AudioCoreService>();
     auto eventEntry = std::make_shared<AudioCoreService::EventEntry>(audioCoreService);
     uint32_t sessionId = 0;
-    eventEntry->GetAdapterNameBySessionId(sessionId);
+    eventEntry->GetModuleNameBySessionId(sessionId);
 }
 
 void GetProcessDeviceInfoBySessionIdFuzzTest()
@@ -208,7 +208,8 @@ void GetProcessDeviceInfoBySessionIdFuzzTest()
     uint32_t sessionId = 0;
     AudioDeviceDescriptor deviceInfo;
     AudioStreamInfo info;
-    auto ret = eventEntry->GetProcessDeviceInfoBySessionId(sessionId, deviceInfo, info);
+    int32_t pin;
+    auto ret = eventEntry->GetProcessDeviceInfoBySessionId(sessionId, deviceInfo, info, pin);
 }
 
 void GenerateSessionIdFuzzTest()
@@ -551,14 +552,6 @@ void AudioCoreServiceEventEntryGetVolumeGroupInfosFuzzTest()
     eventEntry->GetVolumeGroupInfos();
 }
 
-void AudioCoreServiceEventEntryFetchInputDeviceForTrackFuzzTest()
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    auto eventEntry = std::make_shared<AudioCoreService::EventEntry>(audioCoreService);
-    AudioStreamChangeInfo streamChangeInfo;
-    eventEntry->FetchInputDeviceForTrack(streamChangeInfo);
-}
-
 void AudioCoreServiceEventEntryExcludeOutputDevicesFuzzTest()
 {
     auto audioCoreService = std::make_shared<AudioCoreService>();
@@ -624,7 +617,7 @@ TestFuncs g_testFuncs[] = {
     CreateRendererClientFuzzTest,
     CreateCapturerClientFuzzTest,
     SetDefaultOutputDeviceFuzzTest,
-    GetAdapterNameBySessionIdFuzzTest,
+    GetModuleNameBySessionIdFuzzTest,
     GetProcessDeviceInfoBySessionIdFuzzTest,
     GenerateSessionIdFuzzTest,
     OnDeviceInfoUpdatedFuzzTest,
@@ -658,7 +651,6 @@ TestFuncs g_testFuncs[] = {
     AudioCoreServiceEventEntryOnCapturerSessionRemovedFuzzTest,
     AudioCoreServiceEventEntryTriggerFetchDeviceFuzzTest,
     AudioCoreServiceEventEntryGetVolumeGroupInfosFuzzTest,
-    AudioCoreServiceEventEntryFetchInputDeviceForTrackFuzzTest,
     AudioCoreServiceEventEntryExcludeOutputDevicesFuzzTest,
     AudioCoreServiceEventEntryUnexcludeOutputDevicesFuzzTest,
     AudioCoreServiceEventEntryGetExcludedDevicesFuzzTest,
