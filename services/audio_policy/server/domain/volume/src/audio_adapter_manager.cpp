@@ -2292,7 +2292,6 @@ void AudioAdapterManager::InitVolumeMap(bool isFirstBoot)
 {
     if (!isFirstBoot) {
         LoadVolumeMap();
-        UpdateSafeVolume();
         return;
     }
     bool resetFirstFlag = false;
@@ -2378,6 +2377,7 @@ bool AudioAdapterManager::LoadVolumeMap(void)
 {
     if (isNeedCopyVolumeData_ && (audioPolicyKvStore_ != nullptr)) {
         CloneVolumeMap();
+        UpdateSafeVolume();
     }
     return true;
 }
