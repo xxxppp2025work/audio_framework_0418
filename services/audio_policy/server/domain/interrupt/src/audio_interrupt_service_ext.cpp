@@ -407,7 +407,9 @@ void AudioInterruptService::RemoveMuteSuggestionRecord()
         if (!HasMuteSuggestionRecord(currentpid)) {
             DelayRemoveMuteSuggestionRecord(currentpid);
             for (auto record = suggestionPidRecords_.begin(); record != suggestionPidRecords_.end(); ++record) {
-                record->second.insert(currentpid);
+                if (record->first != currentpid) {
+                    record->second.insert(currentpid);
+                }
             }
             return;
         }
