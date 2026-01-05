@@ -24,6 +24,9 @@
 #include "audio_server.h"
 #include "../fuzz_utils.h"
 static int32_t NUM_32 = 32;
+static int32_t OPERATION_1 = 1;
+static int32_t OPERATION_2 = 2;
+static int32_t OPERATION_3 = 3;
 namespace OHOS {
 namespace AudioStandard {
 using namespace std;
@@ -900,17 +903,17 @@ void FuzzTest(FuzzedDataProvider &provider)
 {
     int32_t operation = provider.ConsumeIntegral<int32_t>(1, 3);
     switch (operation) {
-    case 1:
-        FuzzTestOne(provider);
-        break;
-    case 2:
-        FuzzTestTwo(provider);
-        break;
-    case 3:
-        FuzzTestThr(provider);
-        break;
-    default:
-        break;
+        case OPERATION_1:
+            FuzzTestOne(provider);
+            break;
+        case OPERATION_2:
+            FuzzTestTwo(provider);
+            break;
+        case OPERATION_3:
+            FuzzTestThr(provider);
+            break;
+        default:
+            break;
     }
 }
 
