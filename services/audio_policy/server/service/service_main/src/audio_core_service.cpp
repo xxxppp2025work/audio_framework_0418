@@ -1801,6 +1801,7 @@ void AudioCoreService::NotifyRemoteRouteStateChange(const std::string &networkId
     desc->connectState_ = enable ? CONNECTED : VIRTUAL_CONNECTED;
     OnDeviceInfoUpdated(*desc, CONNECTSTATE_UPDATE);
     CHECK_AND_RETURN(!enable);
+    audioActiveDevice_.NotifyUserDisSelectionEventToRemote(desc);
     DeactivateRemoteDevice(networkId, deviceType);
 }
 
