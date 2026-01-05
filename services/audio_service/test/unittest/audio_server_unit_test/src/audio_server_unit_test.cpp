@@ -2685,5 +2685,23 @@ HWTEST_F(AudioServerUnitTest, SetAudioBalanceValueInner_001, TestSize.Level1)
     audioServer->SetAudioBalanceValueInner(isAudioBalanceEnable, audioBalance);
     EXPECT_TRUE(std::abs(audioServer->audioBalanceValue_ - (-0.8f)) <= std::numeric_limits<float>::epsilon());
 }
+
+/**
+ * @tc.name  : Test SetKaraokeParameters API
+ * @tc.type  : FUNC
+ * @tc.number: SetKaraokeParameters_001
+ * @tc.desc  : Test SetKaraokeParameters interface.
+ */
+HWTEST_F(AudioServerUnitTest, SetKaraokeParameters_001, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+    std::string parameters;
+    bool ret = false;
+    EXPECT_EQ(audioServer->SetKaraokeParameters(DEVICE_TYPE_USB_ARM_HEADSET, parameters, ret), SUCCESS);
+    EXPECT_TRUE(ret);
+    ret = false;
+    EXPECT_EQ(audioServer->SetKaraokeParameters(DEVICE_TYPE_NONE, parameters, ret), SUCCESS);
+    EXPECT_TRUE(ret);
+}
 } // namespace AudioStandard
 } // namespace OHOS

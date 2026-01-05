@@ -43,7 +43,7 @@ namespace {
         {EQUALIZER_PRESET_FULL, "full"},
         {EQUALIZER_PRESET_BRIGHT, "bright"},
     };
-    static const std::unordered_set<DeviceType> g_deviceSupportedMap = {
+    static const std::unordered_set<DeviceType> g_deviceMaybeSupportedSet = {
         DEVICE_TYPE_USB_HEADSET,
         DEVICE_TYPE_USB_ARM_HEADSET,
     };
@@ -111,11 +111,37 @@ AudioLoopback::~AudioLoopback() = default;
 AudioLoopbackPrivate::~AudioLoopbackPrivate()
 {
     AUDIO_INFO_LOG("~AudioLoopbackPrivate");
+    std::lock_guard<std::mutex> lock(loopbackMutex_);
     std::unique_lock<std::mutex> stateLock(stateMutex_);
     CHECK_AND_RETURN_LOG(currentState_ == LOOPBACK_STATE_RUNNING, "AudioLoopback not Running");
     currentState_ = LOOPBACK_STATE_DESTROYING;
     stateLock.unlock();
     DestroyAudioLoopbackInner();
+}
+
+std::unordered_set<DeviceType> &AudioLoopbackPrivate::GetValidDevice(AudioLoopbackMode mode)
+{
+    static std::unordered_map<AudioLoopbackMode, std::unordered_set<DeviceType>> cache;
+    static std::mutex mtx;
+
+    {
+        auto it = cache.find(mode);
+        CHECK_AND_RETURN_RET(it == cache.end(), it->second);
+    }
+    
+    std::lock_guard<std::mutex> lock(mtx);
+
+    std::unordered_set<DeviceType> instance = [mode]() -> std::unordered_set<DeviceType> {
+        std::unordered_set<DeviceType> validDevice;
+        for (auto type : g_deviceMaybeSupportedSet) {
+            CHECK_AND_CONTINUE(AudioPolicyManager::GetInstance().IsAudioLoopbackSupported(mode, type));
+            validDevice.insert(type);
+        }
+        return validDevice;
+    }();
+    
+    auto [it, _] = cache.try_emplace(mode, std::move(instance));
+    return it->second;
 }
 
 AudioLoopbackReportInfo AudioLoopbackPrivate::GetReportInfo(AudioLoopbackErrorScope scope,
@@ -137,6 +163,8 @@ bool AudioLoopbackPrivate::Enable(bool enable)
 {
     Trace trace("AudioLoopbackPrivate::Enable");
     std::lock_guard<std::mutex> lock(loopbackMutex_);
+    std::string msg = std::string("audioloopback ") + (enable ? "enable" : "disable") + " called";
+    ReportAudioLoopbackException(GetReportInfo(AudioLoopbackErrorScope::DEFAULT, DEFAULT_OK, msg));
     if (!IsAudioLoopbackSupported()) {
         HILOG_COMM_INFO("[Enable]AudioLoopback not support");
         ReportAudioLoopbackException(GetReportInfo(AudioLoopbackErrorScope::PLATFORM, ERROR_PLATFORM_NOT_SUPPORT,
@@ -422,19 +450,21 @@ AudioCapturerOptions AudioLoopbackPrivate::GenerateCapturerConfig()
 bool AudioLoopbackPrivate::IsAudioLoopbackSupported()
 {
     Trace trace("AudioLoopbackPrivate::IsAudioLoopbackSupported");
-    return AudioPolicyManager::GetInstance().IsAudioLoopbackSupported(mode_);
+    auto &validDevice = GetValidDevice();
+    return !validDevice.empty();
 }
 
 AudioLoopbackErrorType AudioLoopbackPrivate::CheckDeviceSupport()
 {
+    // hifi  usb // enable
     activeOutputDevice_ = AudioPolicyManager::GetInstance().GetActiveOutputDevice();
     activeInputDevice_ = AudioPolicyManager::GetInstance().GetActiveInputDevice();
     CHECK_AND_RETURN_RET_LOG(activeOutputDevice_ == activeInputDevice_, ERROR_DEVICE_MISMATCH,
         "outputdevice dismatch inputdevice, output = %{public}u, input = %{public}u",
         activeOutputDevice_, activeInputDevice_);
-
-    isRendererUsb_ = g_deviceSupportedMap.find(activeOutputDevice_) != g_deviceSupportedMap.end();
-    isCapturerUsb_ = g_deviceSupportedMap.find(activeInputDevice_) != g_deviceSupportedMap.end();
+    auto &validDevice = GetValidDevice();
+    isRendererUsb_ = validDevice.find(activeOutputDevice_) != validDevice.end();
+    isCapturerUsb_ = validDevice.find(activeInputDevice_) != validDevice.end();
     CHECK_AND_RETURN_RET_LOG(isRendererUsb_ && isCapturerUsb_, ERROR_DEVICE_NOT_SUPPORT,
         "device not support, output = %{public}u, input = %{public}u",
         activeOutputDevice_, activeInputDevice_);
@@ -449,10 +479,6 @@ bool AudioLoopbackPrivate::EnableLoopback()
     for (auto &param : karaokeParams_) {
         parameters = param.first + "=" + param.second + ";";
         auto ret = SetKaraokeParameters(parameters);
-        if (!ret) {
-            ReportAudioLoopbackException(GetReportInfo(AudioLoopbackErrorScope::DEVICE, DEFAULT_OK,
-                parameters +" fail"));
-        }
         CHECK_AND_RETURN_RET_LOG(ret, false,
             "EnableLoopback failed");
     }
@@ -490,7 +516,7 @@ void AudioLoopbackPrivate::RendererCallbackImpl::OnStateChange(
 void AudioLoopbackPrivate::RendererCallbackImpl::OnOutputDeviceChange(const AudioDeviceDescriptor &deviceInfo,
     const AudioStreamDeviceChangeReason __attribute__((unused)) reason)
 {
-    parent_.isRendererUsb_ = g_deviceSupportedMap.find(deviceInfo.deviceType_) != g_deviceSupportedMap.end();
+    parent_.isRendererUsb_ = parent_.activeOutputDevice_ == AudioPolicyManager::GetInstance().GetActiveOutputDevice();
     parent_.UpdateStatus();
 }
 
@@ -515,7 +541,7 @@ void AudioLoopbackPrivate::CapturerCallbackImpl::OnStateChange(const CapturerSta
 
 void AudioLoopbackPrivate::CapturerCallbackImpl::OnStateChange(const AudioDeviceDescriptor &deviceInfo)
 {
-    parent_.isCapturerUsb_ = g_deviceSupportedMap.find(deviceInfo.deviceType_) != g_deviceSupportedMap.end();
+    parent_.isCapturerUsb_ = parent_.activeInputDevice_ == AudioPolicyManager::GetInstance().GetActiveInputDevice();
     parent_.UpdateStatus();
 }
 

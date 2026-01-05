@@ -387,7 +387,7 @@ TONE_PLAYBACK_FAILED:
   ERROR_REASON: {type: STRING, desc: Detailed description of error type}
 
 LOOPBACK_EXCEPTION:
-  __BASE: {type: FAULT, level: CRITICAL, desc: loopback exception}
+  __BASE: {type: STATISTIC, level: CRITICAL, desc: loopback exception}
   APP_UID: {type: INT32, desc: app uid}
   APP_NAME: {type: STRING, desc: app name}
   RENDER_DEVICE_TYPE: {type: INT32, desc: render device type}

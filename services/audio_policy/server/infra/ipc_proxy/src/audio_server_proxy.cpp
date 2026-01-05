@@ -643,7 +643,7 @@ bool AudioServerProxy::IsAcousticEchoCancelerSupported(SourceType sourceType)
     return isSupported;
 }
 
-bool AudioServerProxy::SetKaraokeParameters(const DeviceType deviceType, const std::string &parameters)
+bool AudioServerProxy::SetKaraokeParameters(DeviceType deviceType, const std::string &parameters)
 {
     const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, false, "Service proxy unavailable");
@@ -654,13 +654,13 @@ bool AudioServerProxy::SetKaraokeParameters(const DeviceType deviceType, const s
     return res;
 }
 
-bool AudioServerProxy::IsAudioLoopbackSupported(AudioLoopbackMode mode)
+bool AudioServerProxy::IsAudioLoopbackSupported(AudioLoopbackMode mode, DeviceType deviceType)
 {
     const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, false, "Service proxy unavailable");
     std::string identity = IPCSkeleton::ResetCallingIdentity();
     bool res = false;
-    gsp->IsAudioLoopbackSupported(mode, res);
+    gsp->IsAudioLoopbackSupported(mode, deviceType, res);
     IPCSkeleton::SetCallingIdentity(identity);
     return res;
 }

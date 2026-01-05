@@ -21,25 +21,26 @@
 namespace OHOS {
 namespace AudioStandard {
 enum class AudioLoopbackErrorScope {
-    PLATFORM = 0,
+    DEFAULT = 0,
+    PLATFORM,
     DEVICE,
     STREAM,
 };
 
 enum AudioLoopbackErrorType {
-    DEFAULT_OK = -1,
-    ERROR_PLATFORM_NOT_SUPPORT = 0,
-    ERROR_DEVICE_NOT_SUPPORT,
-    ERROR_DEVICE_MISMATCH,
-    ERROR_DEVICE_RECORD_PERMISSION_DENIED,
-    ERROR_RENDER_CREATE_FAIL,
-    ERROR_RENDER_CREATE_FAST_STREAM_FAIL,
-    ERROR_RENDER_START_FAIL,
-    ERROR_RENDER_FALL_BACK_NORMAL,
-    ERROR_CAPTURE_CREATE_FAIL,
-    ERROR_CAPTURE_CREATE_FAST_STREAM_FAIL,
-    ERROR_CAPTURE_START_FAIL,
-    ERROR_CAPTURE_FALL_BACK_NORMAL,
+    ERROR_PLATFORM_NOT_SUPPORT = -100,
+    ERROR_DEVICE_NOT_SUPPORT = -200,
+    ERROR_DEVICE_MISMATCH = -201,
+    ERROR_DEVICE_RECORD_PERMISSION_DENIED = -202,
+    ERROR_RENDER_CREATE_FAIL = -300,
+    ERROR_RENDER_CREATE_FAST_STREAM_FAIL = -301,
+    ERROR_RENDER_START_FAIL = -302,
+    ERROR_RENDER_FALL_BACK_NORMAL = -303,
+    ERROR_CAPTURE_CREATE_FAIL = -304,
+    ERROR_CAPTURE_CREATE_FAST_STREAM_FAIL = -305,
+    ERROR_CAPTURE_START_FAIL = -306,
+    ERROR_CAPTURE_FALL_BACK_NORMAL = -307,
+    DEFAULT_OK = 0,
 };
 
 struct AudioLoopbackReportInfo {
@@ -123,6 +124,7 @@ private:
     bool SetKaraokeParameters(const std::string &parameters);
     AudioLoopbackReportInfo GetReportInfo(AudioLoopbackErrorScope scope, AudioLoopbackErrorType type,
         std::string errMsg);
+    static std::unordered_set<DeviceType> &GetValidDevice(AudioLoopbackMode mode = LOOPBACK_HARDWARE);
 
     AudioRendererOptions rendererOptions_;
     AudioCapturerOptions capturerOptions_;
