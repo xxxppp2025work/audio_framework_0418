@@ -31,6 +31,7 @@ const int32_t SYSTEM_ABILITY_ID = 3001;
 const bool RUN_ON_CREATE = false;
 void FuzzTestOne(FuzzedDataProvider &provider);
 void FuzzTestTwo(FuzzedDataProvider &provider);
+void FuzzTestThr(FuzzedDataProvider &provider);
 
 void GetAudioParameter(FuzzedDataProvider &provider)
 {
@@ -419,7 +420,7 @@ void GetEffectOffloadEnabled(FuzzedDataProvider &provider)
     audioServer->GetEffectOffloadEnabled(isEffectOffloadEnabled);
 }
 
-void GetAudioEffectProperty(FuzzedDataProvider &provider)
+void GetAudioEffectPropertyV3(FuzzedDataProvider &provider)
 {
     sptr<AudioServer> audioServer = sptr<AudioServer>::MakeSptr(SYSTEM_ABILITY_ID, RUN_ON_CREATE);
     AudioEffectPropertyArrayV3 propertyArray;
@@ -427,7 +428,7 @@ void GetAudioEffectProperty(FuzzedDataProvider &provider)
     audioServer->GetAudioEffectProperty(propertyArray, deviceType);
 }
 
-void SetAudioEffectProperty(FuzzedDataProvider &provider)
+void SetAudioEffectPropertyV3(FuzzedDataProvider &provider)
 {
     sptr<AudioServer> audioServer = sptr<AudioServer>::MakeSptr(SYSTEM_ABILITY_ID, RUN_ON_CREATE);
     AudioEffectPropertyArrayV3 propertyArray;
@@ -482,7 +483,7 @@ void RestoreRenderSink(FuzzedDataProvider &provider)
 void LoadHdiEffectModel(FuzzedDataProvider &provider)
 {
     sptr<AudioServer> audioServer = sptr<AudioServer>::MakeSptr(SYSTEM_ABILITY_ID, RUN_ON_CREATE);
-    audioServer->LoadHdiEffectModel(sinkName);
+    audioServer->LoadHdiEffectModel();
 }
 
 void UpdateEffectBtOffloadSupported(FuzzedDataProvider &provider)
@@ -897,11 +898,19 @@ void GetPrivacyTypeAudioServer(FuzzedDataProvider &provider)
 
 void FuzzTest(FuzzedDataProvider &provider)
 {
-    bool flag = provider.ConsumeBool();
-    if (flag) {
+    int32_t operation = provider.ConsumeIntegral<int32_t>(1, 3);
+    switch (operation) {
+    case 1:
         FuzzTestOne(provider);
-    } else {
+        break;
+    case 2:
         FuzzTestTwo(provider);
+        break;
+    case 3:
+        FuzzTestThr(provider);
+        break;
+    default:
+        break;
     }
 }
 
@@ -927,21 +936,15 @@ void FuzzTestOne(FuzzedDataProvider &provider)
         SetAudioMonoState,
         SetAudioBalanceValue,
         CreateAudioProcess,
-        LoadAudioEffectLibraries,
-        CreateEffectChainManager,
         SetOutputDeviceSink,
         SetActiveOutputDevice,
         CreatePlaybackCapturerManager,
         RegiestPolicyProvider,
         SetWakeupSourceCallback,
-        UpdateSpatializationState,
-        UpdateSpatialDeviceType,
         OffloadSetVolume,
         NotifyStreamVolumeChanged,
-        SetSpatializationSceneType,
         GetMaxAmplitude,
         ResetRouteForDisconnect,
-        GetEffectLatency,
         UpdateLatencyTimestamp,
         SetAsrAecMode,
         GetAsrAecMode,
@@ -955,19 +958,9 @@ void FuzzTestOne(FuzzedDataProvider &provider)
         SetAsrVoiceControlMode,
         SetAsrVoiceMuteMode,
         IsWhispering,
-        GetEffectOffloadEnabled,
-        GetAudioEffectProperty,
-        SetAudioEffectProperty,
-        GetAudioEnhanceProperty,
-        GetAudioEffectProperty,
-        SetAudioEnhanceProperty,
-        SetAudioEffectProperty,
         SuspendRenderSink,
         RestoreRenderSink,
-        LoadHdiEffectModel,
-        UpdateEffectBtOffloadSupported,
         SetSinkMuteForSwitchDevice,
-        SetRotationToEffect,
         UpdateSessionConnectionState,
     });
     func(provider);
@@ -978,8 +971,6 @@ void FuzzTestTwo(FuzzedDataProvider &provider)
     auto func = provider.PickValueInArray({
         SetNonInterruptMute,
         RestoreSession,
-        CreateIpcOfflineStream,
-        GetOfflineAudioEffectChains,
         GetStandbyStatus,
         GenerateSessionId,
         GetAllSinkInputs,
@@ -1021,6 +1012,31 @@ void FuzzTestTwo(FuzzedDataProvider &provider)
         SetForegroundList,
         GetVolumeDataCount,
         GetPrivacyTypeAudioServer,
+    });
+    func(provider);
+}
+
+void FuzzTestThr(FuzzedDataProvider &provider)
+{
+    auto func = provider.PickValueInArray({
+        LoadAudioEffectLibraries,
+ 	    CreateEffectChainManager,
+        UpdateSpatializationState,
+ 	    UpdateSpatialDeviceType,
+        SetSpatializationSceneType,
+        GetEffectLatency,
+        GetEffectOffloadEnabled,
+ 	    GetAudioEffectPropertyV3,
+ 	    SetAudioEffectPropertyV3,
+ 	    GetAudioEnhanceProperty,
+ 	    GetAudioEffectProperty,
+ 	    SetAudioEnhanceProperty,
+ 	    SetAudioEffectProperty,
+        LoadHdiEffectModel,
+ 	    UpdateEffectBtOffloadSupported,
+        SetRotationToEffect,
+        CreateIpcOfflineStream,
+ 	    GetOfflineAudioEffectChains,
     });
     func(provider);
 }
