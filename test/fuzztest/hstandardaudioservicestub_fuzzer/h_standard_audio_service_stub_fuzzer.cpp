@@ -24,9 +24,9 @@
 #include "audio_server.h"
 #include "../fuzz_utils.h"
 static int32_t NUM_32 = 32;
-static int32_t OPERATION_1 = 1;
-static int32_t OPERATION_2 = 2;
-static int32_t OPERATION_3 = 3;
+static const int32_t OPERATION_1 = 1;
+static const int32_t OPERATION_2 = 2;
+static const int32_t OPERATION_3 = 3;
 namespace OHOS {
 namespace AudioStandard {
 using namespace std;
