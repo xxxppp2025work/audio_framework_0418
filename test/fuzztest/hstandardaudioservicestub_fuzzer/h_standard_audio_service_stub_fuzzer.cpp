@@ -901,7 +901,7 @@ void GetPrivacyTypeAudioServer(FuzzedDataProvider &provider)
 
 void FuzzTest(FuzzedDataProvider &provider)
 {
-    int32_t operation = provider.ConsumeIntegral<int32_t>(1, 3);
+    int32_t operation = provider.ConsumeIntegralInRange<int32_t>(1, 3);
     switch (operation) {
         case OPERATION_1:
             FuzzTestOne(provider);
