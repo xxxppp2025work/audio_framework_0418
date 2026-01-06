@@ -1,0 +1,43 @@
+fix log warning
+
+
+Signed-off-by: fengyulong <fengyulong3@h-partners.com>
+
+# Please enter the commit message for your changes. Lines starting
+# with '#' will be ignored, and an empty message aborts the commit.
+#
+# Date:      Tue Jan 6 21:47:10 2026 +0800
+#
+# On branch pr_13269
+# Changes to be committed:
+#	modified:   services/audio_suite/BUILD.gn
+#	modified:   services/audio_suite/client/config/include/audio_suite_capabilities.h
+#	modified:   services/audio_suite/client/config/include/audio_suite_capabilities_parser.h
+#	modified:   services/audio_suite/client/config/src/audio_suite_capabilities.cpp
+#	modified:   services/audio_suite/client/config/src/audio_suite_capabilities_parser.cpp
+#	modified:   services/audio_suite/client/node/include/audio_suite_aiss_node.h
+#	modified:   services/audio_suite/client/node/include/audio_suite_channel.h
+#	modified:   services/audio_suite/client/node/include/audio_suite_node.h
+#	modified:   services/audio_suite/client/node/src/audio_suite_aiss_node.cpp
+#	new file:   services/audio_suite/client/node/src/audio_suite_channel.cpp
+#	modified:   services/audio_suite/client/node/src/audio_suite_env_node.cpp
+#	modified:   services/audio_suite/client/node/src/audio_suite_eq_node.cpp
+#	modified:   services/audio_suite/client/node/src/audio_suite_general_voice_change_node.cpp
+#	new file:   services/audio_suite/client/node/src/audio_suite_node.cpp
+#	modified:   services/audio_suite/client/node/src/audio_suite_nr_node.cpp
+#	modified:   services/audio_suite/client/node/src/audio_suite_process_node.cpp
+#	modified:   services/audio_suite/client/node/src/audio_suite_pure_voice_change_node.cpp
+#	modified:   services/audio_suite/client/node/src/audio_suite_soundfield_node.cpp
+#	modified:   services/audio_suite/client/node/src/audio_suite_space_render_node.cpp
+#	modified:   services/audio_suite/client/node/src/audio_suite_tempo_pitch_node.cpp
+#	modified:   services/audio_suite/client/node/src/audio_suite_voice_beautifier_node.cpp
+#	modified:   services/audio_suite/client/utils/include/audio_suite_aiss_algo_interface_impl.h
+#	modified:   services/audio_suite/client/utils/include/audio_suite_tempo_pitch_algo_interface_impl.h
+#	modified:   services/audio_suite/client/utils/src/audio_suite_aiss_algo_interface_impl.cpp
+#	modified:   services/audio_suite/client/utils/src/audio_suite_tempo_pitch_algo_interface_impl.cpp
+#	modified:   services/audio_suite/test/unittest/node/audio_suite_process_node_test.cpp
+#	modified:   services/audio_suite/test/unittest/node/audio_suite_pure_voice_change_node_test.cpp
+#	modified:   services/audio_suite/test/unittest/node/audio_suite_tempo_pitch_node_test.cpp
+#	modified:   services/audio_suite/test/unittest/tool/audio_suite_unittest_tools.cpp
+#	modified:   services/audio_suite/test/unittest/tool/audio_suite_unittest_tools.h
+#

@@ -55,51 +55,11 @@ private:
     ~AudioSuiteCapabilities() = default;
 
     template <typename T>
-    int32_t LoadCapability(std::string functionName, std::string algoSoPath, T &specs)
-    {
-        AUDIO_INFO_LOG("loadCapability start.");
-        void *libHandle = algoLibrary_.LoadLibrary(algoSoPath);
-        CHECK_AND_RETURN_RET_LOG(
-            libHandle != nullptr, ERROR, "LoadLibrary failed with path: %{private}s", algoSoPath.c_str());
-        using GetFunc = T (*)();
-        GetFunc getSpecsFunc = reinterpret_cast<GetFunc>(dlsym(libHandle, functionName.c_str()));
-        if (getSpecsFunc == nullptr) {
-            dlclose(libHandle);
-            AUDIO_ERR_LOG("dlsym failed");
-            return ERROR;
-        }
-
-        specs = getSpecsFunc();
-        dlclose(libHandle);
-        libHandle = nullptr;
-        AUDIO_INFO_LOG("loadCapability end.");
-        return SUCCESS;
-    }
+    int32_t LoadCapability(std::string functionName, std::string algoSoPath, T &specs);
 
     template <typename T>
-    int32_t SetAudioParameters(NodeCapability &nc, T &specs)
-    {
-        nc.supportedOnThisDevice = specs.isSupport;
-        if (specs.frameLen != 0) {
-            nc.frameLen = specs.frameLen;
-        }
-        nc.inSampleRate = specs.inSampleRate;
-        nc.inChannels = specs.inChannels;
-        nc.inFormat = specs.inFormat;
-        nc.outSampleRate = specs.outSampleRate;
-        nc.outChannels = specs.outChannels;
-        nc.outFormat = specs.outFormat;
-        AUDIO_INFO_LOG("inChannels:%{public}d, inFormat:%{public}d, inSampleRate:%{public}d  ",
-            nc.inChannels,
-            nc.inFormat,
-            nc.inSampleRate);
-        AUDIO_INFO_LOG("outChannels:%{public}d, outFormat:%{public}d, outSampleRate:%{public}d, frameLen:%{public}d",
-            nc.outChannels,
-            nc.outFormat,
-            nc.outSampleRate,
-            nc.frameLen);
-        return SUCCESS;
-    }
+    int32_t SetAudioParameters(NodeCapability &nc, T &specs);
+
     int32_t LoadVbCapability(NodeCapability &nc);
     int32_t LoadEqCapability(NodeCapability &nc);
     int32_t LoadAinrCapability(NodeCapability &nc);
