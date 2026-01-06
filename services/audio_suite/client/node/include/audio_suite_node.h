@@ -22,7 +22,6 @@
 #include <set>
 #include <sstream>
 #include "audio_errors.h"
-#include "audio_suite_log.h"
 #include "audio_suite_manager.h"
 #include "audio_suite_pcm_buffer.h"
 

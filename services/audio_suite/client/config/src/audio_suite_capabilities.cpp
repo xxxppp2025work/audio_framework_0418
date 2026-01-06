@@ -18,6 +18,7 @@
 
 #include <filesystem>
 #include <audio_suite_capabilities.h>
+#include "audio_suite_log.h"
 
 namespace OHOS {
 namespace AudioStandard {
