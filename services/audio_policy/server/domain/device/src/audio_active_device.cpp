@@ -38,6 +38,7 @@
 #include "sle_audio_device_manager.h"
 #include "audio_pipe_manager.h"
 #include "audio_zone_service.h"
+#include "audio_core_service.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B87
@@ -278,6 +279,7 @@ bool AudioActiveDevice::UpdateDevice(std::shared_ptr<AudioDeviceDescriptor> &des
         && desc->deviceType_ != preferredDesc->deviceType_)
         || ((preferredDesc->deviceType_ == DEVICE_TYPE_NONE) && !desc->IsSameDeviceInfo(tmpOutputDeviceDesc))) {
         WriteOutputRouteChangeEvent(desc, reason);
+        AudioCoreService::GetCoreService()->UpdateDeviceStateWhenSwitchingFromRemote(desc);
         SetCurrentOutputDevice(*desc);
         AUDIO_DEBUG_LOG("currentActiveDevice update %{public}d", GetCurrentOutputDeviceType());
         return true;
