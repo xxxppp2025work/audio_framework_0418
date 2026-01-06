@@ -24,15 +24,15 @@ namespace OHOS {
 namespace AudioStandard {
 namespace AudioSuite {
 
-    AudioSuiteCapabilitiesParser::AudioSuiteCapabilitiesParser()
-    {
-        AUDIO_DEBUG_LOG("AudioSuiteCapabilitiesParser ctor");
-    }
+AudioSuiteCapabilitiesParser::AudioSuiteCapabilitiesParser()
+{
+    AUDIO_DEBUG_LOG("AudioSuiteCapabilitiesParser ctor");
+}
 
-    ~AudioSuiteCapabilitiesParser::AudioSuiteCapabilitiesParser()
-    {
-        AUDIO_DEBUG_LOG("AudioSuiteCapabilitiesParser dtor");
-    }
+AudioSuiteCapabilitiesParser::~AudioSuiteCapabilitiesParser()
+{
+    AUDIO_DEBUG_LOG("AudioSuiteCapabilitiesParser dtor");
+}
 
 bool AudioSuiteCapabilitiesParser::LoadConfiguration(
     std::unordered_map<AudioNodeType, NodeCapability> &audioSuiteCapabilities)
