@@ -63,6 +63,12 @@ AudioSuiteAissAlgoInterfaceImpl::AudioSuiteAissAlgoInterfaceImpl(NodeCapability 
     outAudioBuffer_.frameLength = 0;
 }
 
+AudioSuiteAissAlgoInterfaceImpl::~AudioSuiteAissAlgoInterfaceImpl()
+{
+    int32_t ret = Deinit();
+    CHECK_AND_RETURN_LOG(ret == SUCCESS, "AudioSuiteAissAlgoInterfaceImpl Deinit failed");
+}
+
 int32_t AudioSuiteAissAlgoInterfaceImpl::Init()
 {
     Deinit();
