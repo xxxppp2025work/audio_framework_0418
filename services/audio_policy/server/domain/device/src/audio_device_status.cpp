@@ -1175,6 +1175,7 @@ int32_t AudioDeviceStatus::OnServiceConnected(AudioServiceIndex serviceIndex)
         AUDIO_INFO_LOG("[module_load]::Setting speaker as active device on bootup");
         hasModulesLoaded = true;
         shared_ptr<AudioDeviceDescriptor> outDevice = audioDeviceManager_.GetRenderDefaultDevice();
+        audioActiveDevice_.UpdateDeviceStateWhenSwitchingFromRemote(*outDevice);
         audioActiveDevice_.SetCurrentOutputDevice(*outDevice);
         shared_ptr<AudioDeviceDescriptor> inDevice = audioDeviceManager_.GetCaptureDefaultDevice();
         audioActiveDevice_.SetCurrentInputDevice(*inDevice);

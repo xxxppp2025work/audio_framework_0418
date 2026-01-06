@@ -278,6 +278,7 @@ bool AudioActiveDevice::UpdateDevice(std::shared_ptr<AudioDeviceDescriptor> &des
         && desc->deviceType_ != preferredDesc->deviceType_)
         || ((preferredDesc->deviceType_ == DEVICE_TYPE_NONE) && !desc->IsSameDeviceInfo(tmpOutputDeviceDesc))) {
         WriteOutputRouteChangeEvent(desc, reason);
+        UpdateDeviceStateWhenSwitchingFromRemote(*desc);
         SetCurrentOutputDevice(*desc);
         AUDIO_DEBUG_LOG("currentActiveDevice update %{public}d", GetCurrentOutputDeviceType());
         return true;
@@ -560,6 +561,16 @@ bool AudioActiveDevice::IsAvailableFrontDeviceInVector(
 void AudioActiveDevice::SetAdjustVolumeForZone(int32_t zoneId)
 {
     volumeAdjustZoneId_ = zoneId;
+}
+
+// For special remote devices, e.g. wifi soundbox, when switching from remote to other devices, update device state
+void AudioActiveDevice::UpdateDeviceStateWhenSwitchingFromRemote(const AudioDeviceDescriptor &newDesc)
+{
+    AudioDeviceDescriptor currentDesc = GetCurrentOutputDevice();
+    CHECK_AND_RETURN(currentDesc.dmDeviceType_ == DM_DEVICE_TYPE_WIFI_SOUNDBOX &&
+        newDesc.dmDeviceType_ != DM_DEVICE_TYPE_WIFI_SOUNDBOX);
+    ReleaseActiveDeviceRoute(currentDesc.deviceType_, DeviceFlag::DISTRIBUTED_OUTPUT_DEVICES_FLAG,
+        currentDesc.networkId_);
 }
 
 std::shared_ptr<AudioDeviceDescriptor> AudioActiveDevice::GetDeviceForVolume(AudioVolumeType volumeType)
