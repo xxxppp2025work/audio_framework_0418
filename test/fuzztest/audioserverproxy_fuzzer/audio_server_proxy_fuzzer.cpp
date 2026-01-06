@@ -316,7 +316,8 @@ void AudioServerProxyIsAudioLoopbackSupportedFuzzTest()
 {
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
     AudioLoopbackMode mode = LOOPBACK_HARDWARE;
-    audioServerProxy.IsAudioLoopbackSupported(mode);
+    DeviceType deviceType = DEVICE_TYPE_NONE;
+    audioServerProxy.IsAudioLoopbackSupported(mode, deviceType);
 }
  
 void AudioServerProxySetSessionMuteStateFuzzTest()
