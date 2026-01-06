@@ -224,6 +224,7 @@ bool AudioStaticBufferProvider::NeedProvideData()
         return false;
     }
 
+    CHECK_AND_RETURN(sharedBuffer_->GetStreamStatus() != nullptr);
     if (sharedBuffer_->GetStreamStatus()->load() != STREAM_RUNNING && needFadeOut_) {
         return true;
     }
