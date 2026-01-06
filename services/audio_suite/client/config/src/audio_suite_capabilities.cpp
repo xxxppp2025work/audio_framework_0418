@@ -31,6 +31,67 @@ AudioSuiteCapabilities::AudioSuiteCapabilities()
         AUDIO_SUITE_CAPABILITIES_CONFIG_FILE);
 }
 
+template <typename T>
+int32_t AudioSuiteCapabilities::LoadCapability(std::string functionName, std::string algoSoPath, T &specs)
+{
+    AUDIO_INFO_LOG("loadCapability start.");
+    void *libHandle = algoLibrary_.LoadLibrary(algoSoPath);
+    CHECK_AND_RETURN_RET_LOG(
+        libHandle != nullptr, ERROR, "LoadLibrary failed with path: %{private}s", algoSoPath.c_str());
+    using GetFunc = T (*)();
+    GetFunc getSpecsFunc = reinterpret_cast<GetFunc>(dlsym(libHandle, functionName.c_str()));
+    if (getSpecsFunc == nullptr) {
+        dlclose(libHandle);
+        AUDIO_ERR_LOG("dlsym failed");
+        return ERROR;
+    }
+
+    specs = getSpecsFunc();
+    dlclose(libHandle);
+    libHandle = nullptr;
+    AUDIO_INFO_LOG("loadCapability end.");
+    return SUCCESS;
+}
+
+template int32_t AudioSuiteCapabilities::LoadCapability(std::string functionName,
+    std::string algoSoPath, AudioVoiceMorhpingSpec &specs);
+template int32_t AudioSuiteCapabilities::LoadCapability(std::string functionName,
+    std::string algoSoPath, iMedia_Support_SPECS &specs);
+template int32_t AudioSuiteCapabilities::LoadCapability(std::string functionName,
+    std::string algoSoPath, AudioVoiceMphTradSpec &specs);
+
+template <typename T>
+int32_t AudioSuiteCapabilities::SetAudioParameters(NodeCapability &nc, T &specs)
+{
+    nc.supportedOnThisDevice = specs.isSupport;
+    if (specs.frameLen != 0) {
+        nc.frameLen = specs.frameLen;
+    }
+    nc.inSampleRate = specs.inSampleRate;
+    nc.inChannels = specs.inChannels;
+    nc.inFormat = specs.inFormat;
+    nc.outSampleRate = specs.outSampleRate;
+    nc.outChannels = specs.outChannels;
+    nc.outFormat = specs.outFormat;
+    AUDIO_INFO_LOG("inChannels:%{public}d, inFormat:%{public}d, inSampleRate:%{public}d  ",
+        nc.inChannels,
+        nc.inFormat,
+        nc.inSampleRate);
+    AUDIO_INFO_LOG("outChannels:%{public}d, outFormat:%{public}d, outSampleRate:%{public}d, frameLen:%{public}d",
+        nc.outChannels,
+        nc.outFormat,
+        nc.outSampleRate,
+        nc.frameLen);
+    return SUCCESS;
+}
+
+template int32_t AudioSuiteCapabilities::SetAudioParameters(NodeCapability &nc, AudioVoiceMorhpingSpec &specs);
+template int32_t AudioSuiteCapabilities::SetAudioParameters(NodeCapability &nc, iMedia_Support_SPECS &specs);
+template int32_t AudioSuiteCapabilities::SetAudioParameters(NodeCapability &nc, SpaceRenderSpeces &specs);
+template int32_t AudioSuiteCapabilities::SetAudioParameters(NodeCapability &nc, AlgoSupportConfig &specs);
+template int32_t AudioSuiteCapabilities::SetAudioParameters(NodeCapability &nc, AudioVoiceMphTradSpec &specs);
+template int32_t AudioSuiteCapabilities::SetAudioParameters(NodeCapability &nc, AudioPVSpec &specs);
+
 int32_t AudioSuiteCapabilities::LoadVbCapability(NodeCapability &nc)
 {
     AudioVoiceMorhpingSpec specs;
