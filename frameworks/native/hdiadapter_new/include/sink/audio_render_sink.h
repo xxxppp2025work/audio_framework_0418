@@ -195,6 +195,7 @@ private:
     bool isDataLinkConnected_ = false;
     std::condition_variable dataConnectionCV_;
     std::function<void(bool)> deviceCallback_ = nullptr;
+    
 };
 
 } // namespace AudioStandard

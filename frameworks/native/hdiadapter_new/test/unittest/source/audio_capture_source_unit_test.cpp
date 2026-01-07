@@ -922,5 +922,6 @@ HWTEST_F(AudioCaptureSourceUnitTest, ChangePipeStream_003, TestSize.Level4)
 
     DeInitPrimarySource();
 }
+
 } // namespace AudioStandard
 } // namespace OHOS

@@ -767,5 +767,6 @@ HWTEST_F(AudioRenderSinkUnitTest, ChangePipeStream_003, TestSize.Level4)
     DeInitPrimarySink();
 }
 
+
 } // namespace AudioStandard
 } // namespace OHOS

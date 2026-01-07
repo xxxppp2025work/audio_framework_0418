@@ -47,6 +47,7 @@ AudioRenderSink::AudioRenderSink(const uint32_t renderId, const std::string &hal
     }
 }
 
+
 AudioRenderSink::~AudioRenderSink()
 {
     AUDIO_WARNING_LOG("in");

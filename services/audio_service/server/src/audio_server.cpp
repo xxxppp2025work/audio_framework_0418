@@ -1475,7 +1475,7 @@ int32_t AudioServer::SetAudioSceneInner(AudioScene audioScene, BluetoothOffloadS
     AudioXCollie audioXCollie("AudioServer::SetAudioScene", TIME_OUT_SECONDS,
          nullptr, nullptr, AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
 
-    SetAudioSceneForAllSource(audioScene);
+    SetAudioSceneForAllSource(audioScene, scoExcludeFlag);
     SetAudioSceneForAllSink(audioScene, scoExcludeFlag);
     audioScene_ = audioScene;
     SetAudioBalanceStatus();

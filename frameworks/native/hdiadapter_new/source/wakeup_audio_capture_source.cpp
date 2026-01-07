@@ -255,7 +255,7 @@ float WakeupAudioCaptureSource::GetMaxAmplitude(void)
 
 int32_t WakeupAudioCaptureSource::SetAudioScene(AudioScene audioScene, bool scoExcludeFlag)
 {
-    return audioCaptureSource_.SetAudioScene(audioScene);
+    return audioCaptureSource_.SetAudioScene(audioScene, scoExcludeFlag);
 }
 
 int32_t WakeupAudioCaptureSource::UpdateActiveDevice(DeviceType inputDevice)

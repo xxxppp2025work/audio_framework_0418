@@ -98,6 +98,7 @@ AudioCaptureSource::~AudioCaptureSource()
     CapturerClockManager::GetInstance().DeleteAudioSourceClock(captureId_);
 }
 
+
 int32_t AudioCaptureSource::Init(const IAudioSourceAttr &attr)
 {
     AUDIO_INFO_LOG("in");
