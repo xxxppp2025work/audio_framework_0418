@@ -54,19 +54,8 @@ std::shared_ptr<AudioLoopback> AudioLoopback::CreateAudioLoopback(AudioLoopbackM
     Security::AccessToken::AccessTokenID tokenId = appInfo.appTokenId;
     tokenId = (tokenId == Security::AccessToken::INVALID_TOKENID) ? IPCSkeleton::GetCallingTokenID() : tokenId;
     int res = Security::AccessToken::AccessTokenKit::VerifyAccessToken(tokenId, MICROPHONE_PERMISSION);
-    if (res != Security::AccessToken::PermissionState::PERMISSION_GRANTED) {
-        std::string bundleName = AudioSystemManager::GetInstance()->GetSelfBundleName(appInfo.appUid);
-        AudioLoopbackReportInfo info = {
-            .appUid = appInfo.appUid,
-            .appName = bundleName,
-            .errScope = AudioLoopbackErrorScope::PLATFORM,
-            .errType = ERROR_DEVICE_RECORD_PERMISSION_DENIED,
-            .errMsg = "Record permission denied",
-        };
-        AudioLoopbackPrivate::ReportAudioLoopbackException(info);
-        AUDIO_ERR_LOG("Permission denied [tid:%{public}d]", tokenId);
-        return nullptr;
-    }
+    CHECK_AND_RETURN_RET_LOG(res == Security::AccessToken::PermissionState::PERMISSION_GRANTED, nullptr,
+        "Permission denied [tid:%{public}d]", tokenId);
     static std::shared_ptr<AudioLoopback> instance = std::make_shared<AudioLoopbackPrivate>(mode, appInfo);
     return instance;
 }
@@ -82,7 +71,6 @@ void AudioLoopbackPrivate::ReportAudioLoopbackException(const AudioLoopbackRepor
     bean->Add("CAPTURE_DEVICE_TYPE", static_cast<int32_t>(info.captureDeviceType));
     bean->Add("ERROR_SCOPE", static_cast<int32_t>(info.errScope));
     bean->Add("ERROR_TYPE", static_cast<int32_t>(info.errType));
-    bean->Add("ERROR_DESCRIPTION", info.errMsg);
     Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
 }
 
@@ -145,7 +133,7 @@ std::unordered_set<DeviceType> &AudioLoopbackPrivate::GetValidDevice(AudioLoopba
 }
 
 AudioLoopbackReportInfo AudioLoopbackPrivate::GetReportInfo(AudioLoopbackErrorScope scope,
-    AudioLoopbackErrorType type, std::string errMsg)
+    AudioLoopbackErrorType type)
 {
     AudioLoopbackReportInfo info = {
         .appUid = appInfo_.appUid,
@@ -154,7 +142,6 @@ AudioLoopbackReportInfo AudioLoopbackPrivate::GetReportInfo(AudioLoopbackErrorSc
         .captureDeviceType = activeInputDevice_,
         .errScope = scope,
         .errType = type,
-        .errMsg = errMsg,
     };
     return info;
 }
@@ -163,12 +150,9 @@ bool AudioLoopbackPrivate::Enable(bool enable)
 {
     Trace trace("AudioLoopbackPrivate::Enable");
     std::lock_guard<std::mutex> lock(loopbackMutex_);
-    std::string msg = std::string("audioloopback ") + (enable ? "enable" : "disable") + " called";
-    ReportAudioLoopbackException(GetReportInfo(AudioLoopbackErrorScope::DEFAULT, DEFAULT_OK, msg));
     if (!IsAudioLoopbackSupported()) {
         HILOG_COMM_INFO("[Enable]AudioLoopback not support");
-        ReportAudioLoopbackException(GetReportInfo(AudioLoopbackErrorScope::PLATFORM, ERROR_PLATFORM_NOT_SUPPORT,
-            "platform not support audio loopback"));
+        ReportAudioLoopbackException(GetReportInfo(AudioLoopbackErrorScope::PLATFORM, ERROR_PLATFORM_NOT_SUPPORT));
         return false;
     }
     AUDIO_INFO_LOG("Enable %{public}d, currentState_ %{public}d", enable, currentState_);
@@ -178,9 +162,7 @@ bool AudioLoopbackPrivate::Enable(bool enable)
         auto ret = CheckDeviceSupport();
         if (ret != DEFAULT_OK) {
             HILOG_COMM_INFO("[Enable]Device not support");
-            std::string msg = ret == ERROR_DEVICE_MISMATCH ? "loopback fail while input and ouput device mismatch" :
-                "active device not support loopback";
-            ReportAudioLoopbackException(GetReportInfo(AudioLoopbackErrorScope::DEVICE, ret, msg));
+            ReportAudioLoopbackException(GetReportInfo(AudioLoopbackErrorScope::DEVICE, ret));
             return false;
         }
         CreateAudioLoopback();
@@ -327,14 +309,13 @@ void AudioLoopbackPrivate::CreateAudioLoopback()
     audioRenderer_ = AudioRenderer::CreateRenderer(rendererOptions_, appInfo_);
     if (audioRenderer_ == nullptr) {
         HILOG_COMM_INFO("[CreateAudioLoopback]CreateRenderer failed");
-        ReportAudioLoopbackException(GetReportInfo(AudioLoopbackErrorScope::STREAM, ERROR_RENDER_CREATE_FAIL,
-            "render stream create fail"));
+        ReportAudioLoopbackException(GetReportInfo(AudioLoopbackErrorScope::STREAM, ERROR_RENDER_CREATE_FAIL));
         return;
     }
     if (!audioRenderer_->IsFastRenderer()) {
         HILOG_COMM_INFO("[CreateAudioLoopback]CreateFastRenderer failed");
         ReportAudioLoopbackException(GetReportInfo(AudioLoopbackErrorScope::STREAM,
-            ERROR_RENDER_CREATE_FAST_STREAM_FAIL, "render create fast stream fail"));
+            ERROR_RENDER_CREATE_FAST_STREAM_FAIL));
         return;
     }
 
@@ -343,8 +324,7 @@ void AudioLoopbackPrivate::CreateAudioLoopback()
     audioCapturer_ = AudioCapturer::CreateCapturer(capturerOptions_, appInfo_);
     if (audioCapturer_ == nullptr) {
         HILOG_COMM_INFO("[CreateAudioLoopback]CreateCapturer failed");
-        ReportAudioLoopbackException(GetReportInfo(AudioLoopbackErrorScope::STREAM, ERROR_CAPTURE_CREATE_FAIL,
-            "capture stream create fail"));
+        ReportAudioLoopbackException(GetReportInfo(AudioLoopbackErrorScope::STREAM, ERROR_CAPTURE_CREATE_FAIL));
         return;
     }
 
@@ -353,7 +333,7 @@ void AudioLoopbackPrivate::CreateAudioLoopback()
     if (capturerInfo.capturerFlags != STREAM_FLAG_FAST) {
         HILOG_COMM_INFO("[CreateAudioLoopback]CreateFastCapturer failed");
         ReportAudioLoopbackException(GetReportInfo(AudioLoopbackErrorScope::STREAM,
-            ERROR_CAPTURE_CREATE_FAST_STREAM_FAIL, "capture create fast stream fail"));
+            ERROR_CAPTURE_CREATE_FAST_STREAM_FAIL));
         return;
     }
 
@@ -368,15 +348,13 @@ void AudioLoopbackPrivate::StartAudioLoopback()
 {
     if (!audioRenderer_->Start()) {
         HILOG_COMM_INFO("[StartAudioLoopback]audioRenderer Start failed");
-        ReportAudioLoopbackException(GetReportInfo(AudioLoopbackErrorScope::STREAM, ERROR_RENDER_START_FAIL,
-            "render stream start fail"));
+        ReportAudioLoopbackException(GetReportInfo(AudioLoopbackErrorScope::STREAM, ERROR_RENDER_START_FAIL));
         return;
     }
     rendererState_ = RENDERER_RUNNING;
     if (!audioCapturer_->Start()) {
         HILOG_COMM_INFO("[StartAudioLoopback]audioCapturer Start failed");
-        ReportAudioLoopbackException(GetReportInfo(AudioLoopbackErrorScope::STREAM, ERROR_CAPTURE_START_FAIL,
-            "capture stream start fail"));
+        ReportAudioLoopbackException(GetReportInfo(AudioLoopbackErrorScope::STREAM, ERROR_CAPTURE_START_FAIL));
         return;
     }
     capturerState_ = CAPTURER_RUNNING;
@@ -526,7 +504,7 @@ void AudioLoopbackPrivate::RendererCallbackImpl::OnFastStatusChange(FastStatus s
     parent_.UpdateStatus();
     if (status != FASTSTATUS_FAST) {
         ReportAudioLoopbackException(parent_.GetReportInfo(AudioLoopbackErrorScope::STREAM,
-            ERROR_RENDER_FALL_BACK_NORMAL, "render stream falls back to normal stream"));
+            ERROR_RENDER_FALL_BACK_NORMAL));
     }
 }
 
@@ -551,7 +529,7 @@ void AudioLoopbackPrivate::CapturerCallbackImpl::OnFastStatusChange(FastStatus s
     parent_.UpdateStatus();
     if (status != FASTSTATUS_FAST) {
         ReportAudioLoopbackException(parent_.GetReportInfo(AudioLoopbackErrorScope::STREAM,
-            ERROR_CAPTURE_FALL_BACK_NORMAL, "capture stream falls back to normal stream"));
+            ERROR_CAPTURE_FALL_BACK_NORMAL));
     }
 }
 

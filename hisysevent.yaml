@@ -394,4 +394,3 @@ LOOPBACK_EXCEPTION:
   CAPTURE_DEVICE_TYPE: {type: INT32, desc: capture device type}
   ERROR_SCOPE: {type: INT32, desc: error scope}
   ERROR_TYPE: {type: INT32, desc: error type}
-  ERROR_DESCRIPTION: {type: STRING, desc: error description}
