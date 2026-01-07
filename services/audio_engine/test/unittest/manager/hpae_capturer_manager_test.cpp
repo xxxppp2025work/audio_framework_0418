@@ -1732,6 +1732,255 @@ HWTEST_F(HpaeCapturerManagerTest, NotifyStreamChangeToSource_001, TestSize.Level
     capturerManager->NotifyStreamChangeToSource(STREAM_CHANGE_TYPE_ADD, streamInfo.sessionId, CAPTURER_PREPARED);
     EXPECT_EQ(capturerManager->sourceOutputNodeMap_.size(), 1);
 }
+
+static void InitStreamInfo(HpaeStreamInfo &streamInfo)
+{
+    streamInfo.channels = STEREO;
+    streamInfo.samplingRate = SAMPLE_RATE_48000;
+    streamInfo.format = SAMPLE_S16LE;
+    streamInfo.frameLen = DEFAULT_FRAME_LENGTH;
+    streamInfo.sessionId = DEFAULT_SESSION_ID;
+    streamInfo.streamType = STREAM_MUSIC;
+    streamInfo.streamClassType = HPAE_STREAM_CLASS_TYPE_RECORD;
+    streamInfo.deviceName = "Built_in_mic";
+    streamInfo.sourceType = SOURCE_TYPE_MIC;
+}
+
+/**
+ * @tc.name  : Test HpaeCapturerManager CreateStream API
+ * @tc.type  : FUNC
+ * @tc.number: CreateStream_004
+ * @tc.desc  : Test HpaeCapturerManager CreateStream() cases
+ */
+HWTEST_F(HpaeCapturerManagerTest, CreateStream_004, TestSize.Level2)
+{
+    HpaeSourceInfo sourceInfo;
+    InitSourceInfo(sourceInfo);
+
+    std::shared_ptr<HpaeCapturerManager> capturerManager = std::make_shared<HpaeCapturerManager>(sourceInfo);
+    EXPECT_EQ(capturerManager->Init(), SUCCESS);
+    WaitForMsgProcessing(capturerManager);
+    EXPECT_EQ(capturerManager->sourceOutputNodeMap_.size(), 0);
+
+    HpaeStreamInfo streamInfo;
+    InitStreamInfo(streamInfo);
+    EXPECT_EQ(capturerManager->sourceOutputNodeMap_.find(streamInfo.sessionId),
+        capturerManager->sourceOutputNodeMap_.end());
+    EXPECT_EQ(capturerManager->CreateStream(streamInfo), SUCCESS);
+    WaitForMsgProcessing(capturerManager);
+    HpaeSourceOutputInfo sourceOutputInfo;
+    EXPECT_EQ(capturerManager->GetSourceOutputInfo(streamInfo.sessionId, sourceOutputInfo), SUCCESS);
+    EXPECT_EQ(sourceOutputInfo.capturerSessionInfo.state, HPAE_SESSION_PREPARED);
+
+    EXPECT_EQ(capturerManager->DestroyStream(streamInfo.sessionId), SUCCESS);
+    WaitForMsgProcessing(capturerManager);
+    EXPECT_EQ(capturerManager->DeInit(), SUCCESS);
+    WaitForMsgProcessing(capturerManager);
+}
+
+/**
+ * @tc.name  : Test HpaeCapturerManager CreateStream API
+ * @tc.type  : FUNC
+ * @tc.number: CreateStream_005
+ * @tc.desc  : Test HpaeCapturerManager CreateStream() cases
+ */
+HWTEST_F(HpaeCapturerManagerTest, CreateStream_005, TestSize.Level2)
+{
+    HpaeSourceInfo sourceInfo;
+    InitSourceInfo(sourceInfo);
+    std::shared_ptr<HpaeCapturerManager> capturerManager = std::make_shared<HpaeCapturerManager>(sourceInfo);
+    EXPECT_EQ(capturerManager->Init(), SUCCESS);
+    WaitForMsgProcessing(capturerManager);
+
+    uint32_t sessionId = 2001;
+    capturerManager->sourceOutputNodeMap_[sessionId] = nullptr;
+    EXPECT_NE(capturerManager->sourceOutputNodeMap_.find(sessionId),
+        capturerManager->sourceOutputNodeMap_.end());
+    EXPECT_EQ(capturerManager->sourceOutputNodeMap_[sessionId], nullptr);
+
+    HpaeStreamInfo streamInfo;
+    streamInfo.sessionId = sessionId;
+    streamInfo.channels = STEREO;
+    streamInfo.samplingRate = SAMPLE_RATE_48000;
+    streamInfo.format = SAMPLE_S16LE;
+    streamInfo.frameLen = DEFAULT_FRAME_LENGTH;
+    streamInfo.streamType = STREAM_MUSIC;
+    streamInfo.streamClassType = HPAE_STREAM_CLASS_TYPE_RECORD;
+    streamInfo.deviceName = "Built_in_mic";
+    streamInfo.sourceType = SOURCE_TYPE_MIC;
+    EXPECT_EQ(capturerManager->CreateStream(streamInfo), SUCCESS);
+    WaitForMsgProcessing(capturerManager);
+    EXPECT_EQ(capturerManager->DeInit(), SUCCESS);
+    WaitForMsgProcessing(capturerManager);
+}
+
+/**
+ * @tc.name  : Test HpaeCapturerManager CreateStream API
+ * @tc.type  : FUNC
+ * @tc.number: CreateStream_006
+ * @tc.desc  : Test HpaeCapturerManager CreateStream() cases
+ */
+HWTEST_F(HpaeCapturerManagerTest, CreateStream_006, TestSize.Level2)
+{
+    HpaeSourceInfo sourceInfo;
+    InitSourceInfo(sourceInfo);
+    std::shared_ptr<HpaeCapturerManager> capturerManager = std::make_shared<HpaeCapturerManager>(sourceInfo);
+    EXPECT_EQ(capturerManager->Init(), SUCCESS);
+    WaitForMsgProcessing(capturerManager);
+
+    HpaeStreamInfo streamInfo;
+    InitStreamInfo(streamInfo);
+    EXPECT_EQ(capturerManager->CreateStream(streamInfo), SUCCESS);
+    WaitForMsgProcessing(capturerManager);
+    EXPECT_NE(capturerManager->sourceOutputNodeMap_.find(streamInfo.sessionId),
+        capturerManager->sourceOutputNodeMap_.end());
+    EXPECT_NE(capturerManager->sourceOutputNodeMap_[streamInfo.sessionId], nullptr);
+    EXPECT_EQ(capturerManager->CreateStream(streamInfo), SUCCESS);
+    WaitForMsgProcessing(capturerManager);
+
+    EXPECT_EQ(capturerManager->DestroyStream(streamInfo.sessionId), SUCCESS);
+    WaitForMsgProcessing(capturerManager);
+    EXPECT_EQ(capturerManager->DeInit(), SUCCESS);
+    WaitForMsgProcessing(capturerManager);
+}
+
+static void InitCaptureMoveInfo(HpaeCaptureMoveInfo &moveInfo, uint32_t sessionId)
+{
+    moveInfo.sessionId = sessionId;
+    moveInfo.sourceOutputNode = nullptr;
+    moveInfo.sessionInfo.state = HPAE_SESSION_PREPARED;
+    moveInfo.sessionInfo.sceneType = HPAE_SCENE_RECORD;
+}
+
+/**
+ * @tc.name  : Test HpaeCapturerManager AddSingleNodeToSource API
+ * @tc.type  : FUNC
+ * @tc.number: AddSingleNodeToSource_001
+ * @tc.desc  : Test HpaeCapturerManager AddSingleNodeToSource() cases
+ */
+HWTEST_F(HpaeCapturerManagerTest, AddSingleNodeToSource_001, TestSize.Level2)
+{
+    HpaeSourceInfo sourceInfo;
+    InitSourceInfo(sourceInfo);
+
+    std::shared_ptr<HpaeCapturerManager> capturerManager = std::make_shared<HpaeCapturerManager>(sourceInfo);
+    EXPECT_EQ(capturerManager->Init(), SUCCESS);
+    WaitForMsgProcessing(capturerManager);
+    EXPECT_EQ(capturerManager->sourceOutputNodeMap_.size(), 0);
+    HpaeCaptureMoveInfo moveInfo;
+    InitCaptureMoveInfo(moveInfo, 1001);
+
+    HpaeNodeInfo nodeInfo;
+    nodeInfo.sessionId = moveInfo.sessionId;
+    nodeInfo.channels = STEREO;
+    nodeInfo.format = SAMPLE_S16LE;
+    nodeInfo.frameLen = DEFAULT_FRAME_LENGTH;
+    nodeInfo.samplingRate = SAMPLE_RATE_48000;
+    nodeInfo.sceneType = HPAE_SCENE_RECORD;
+    nodeInfo.sourceBufferType = HPAE_SOURCE_BUFFER_TYPE_MIC;
+    auto mockNode = std::make_shared<HpaeSourceOutputNode>(nodeInfo);
+    moveInfo.sourceOutputNode = mockNode;
+    EXPECT_EQ(capturerManager->sourceOutputNodeMap_.find(moveInfo.sessionId),
+        capturerManager->sourceOutputNodeMap_.end());
+
+    capturerManager->AddSingleNodeToSource(moveInfo, true);
+    WaitForMsgProcessing(capturerManager);
+    EXPECT_NE(capturerManager->sourceOutputNodeMap_.find(moveInfo.sessionId),
+        capturerManager->sourceOutputNodeMap_.end());
+
+    EXPECT_EQ(capturerManager->DeInit(), SUCCESS);
+    WaitForMsgProcessing(capturerManager);
+}
+
+/**
+ * @tc.name  : Test HpaeCapturerManager AddSingleNodeToSource API
+ * @tc.type  : FUNC
+ * @tc.number: AddSingleNodeToSource_002
+ * @tc.desc  : Test HpaeCapturerManager AddSingleNodeToSource() cases
+ */
+HWTEST_F(HpaeCapturerManagerTest, AddSingleNodeToSource_002, TestSize.Level2)
+{
+    HpaeSourceInfo sourceInfo;
+    InitSourceInfo(sourceInfo);
+    std::shared_ptr<HpaeCapturerManager> capturerManager = std::make_shared<HpaeCapturerManager>(sourceInfo);
+    EXPECT_EQ(capturerManager->Init(), SUCCESS);
+    WaitForMsgProcessing(capturerManager);
+
+    uint32_t sessionId = 2001;
+    capturerManager->sourceOutputNodeMap_[sessionId] = nullptr;
+    EXPECT_NE(capturerManager->sourceOutputNodeMap_.find(sessionId),
+        capturerManager->sourceOutputNodeMap_.end());
+    EXPECT_EQ(capturerManager->sourceOutputNodeMap_[sessionId], nullptr);
+
+    HpaeCaptureMoveInfo moveInfo;
+    InitCaptureMoveInfo(moveInfo, sessionId);
+    HpaeNodeInfo nodeInfo;
+    nodeInfo.sessionId = moveInfo.sessionId;
+    nodeInfo.channels = STEREO;
+    nodeInfo.format = SAMPLE_S16LE;
+    nodeInfo.frameLen = DEFAULT_FRAME_LENGTH;
+    nodeInfo.samplingRate = SAMPLE_RATE_48000;
+    nodeInfo.sceneType = HPAE_SCENE_RECORD;
+    nodeInfo.sourceBufferType = HPAE_SOURCE_BUFFER_TYPE_MIC;
+    auto mockNode = std::make_shared<HpaeSourceOutputNode>(nodeInfo);
+    moveInfo.sourceOutputNode = mockNode;
+    capturerManager->AddSingleNodeToSource(moveInfo, true);
+    WaitForMsgProcessing(capturerManager);
+
+    EXPECT_EQ(capturerManager->DeInit(), SUCCESS);
+    WaitForMsgProcessing(capturerManager);
+}
+
+/**
+ * @tc.name  : Test HpaeCapturerManager AddSingleNodeToSource API
+ * @tc.type  : FUNC
+ * @tc.number: AddSingleNodeToSource_003
+ * @tc.desc  : Test HpaeCapturerManager AddSingleNodeToSource() cases
+ */
+HWTEST_F(HpaeCapturerManagerTest, AddSingleNodeToSource_003, TestSize.Level2)
+{
+    HpaeSourceInfo sourceInfo;
+    InitSourceInfo(sourceInfo);
+    std::shared_ptr<HpaeCapturerManager> capturerManager = std::make_shared<HpaeCapturerManager>(sourceInfo);
+    EXPECT_EQ(capturerManager->Init(), SUCCESS);
+    WaitForMsgProcessing(capturerManager);
+
+    HpaeStreamInfo streamInfo;
+    streamInfo.channels = STEREO;
+    streamInfo.samplingRate = SAMPLE_RATE_48000;
+    streamInfo.format = SAMPLE_S16LE;
+    streamInfo.frameLen = DEFAULT_FRAME_LENGTH;
+    streamInfo.sessionId = 3001;
+    streamInfo.streamType = STREAM_MUSIC;
+    streamInfo.streamClassType = HPAE_STREAM_CLASS_TYPE_RECORD;
+    streamInfo.deviceName = "Built_in_mic";
+    streamInfo.sourceType = SOURCE_TYPE_MIC;
+    EXPECT_EQ(capturerManager->CreateStream(streamInfo), SUCCESS);
+    WaitForMsgProcessing(capturerManager);
+    EXPECT_NE(capturerManager->sourceOutputNodeMap_.find(streamInfo.sessionId),
+        capturerManager->sourceOutputNodeMap_.end());
+    EXPECT_NE(capturerManager->sourceOutputNodeMap_[streamInfo.sessionId], nullptr);
+
+    HpaeCaptureMoveInfo moveInfo;
+    InitCaptureMoveInfo(moveInfo, streamInfo.sessionId);
+    HpaeNodeInfo nodeInfo;
+    nodeInfo.sessionId = moveInfo.sessionId;
+    nodeInfo.channels = STEREO;
+    nodeInfo.format = SAMPLE_S16LE;
+    nodeInfo.frameLen = DEFAULT_FRAME_LENGTH;
+    nodeInfo.samplingRate = SAMPLE_RATE_48000;
+    nodeInfo.sceneType = HPAE_SCENE_RECORD;
+    nodeInfo.sourceBufferType = HPAE_SOURCE_BUFFER_TYPE_MIC;
+    auto mockNode = std::make_shared<HpaeSourceOutputNode>(nodeInfo);
+    moveInfo.sourceOutputNode = mockNode;
+    capturerManager->AddSingleNodeToSource(moveInfo, true);
+    WaitForMsgProcessing(capturerManager);
+
+    EXPECT_EQ(capturerManager->DestroyStream(streamInfo.sessionId), SUCCESS);
+    WaitForMsgProcessing(capturerManager);
+    EXPECT_EQ(capturerManager->DeInit(), SUCCESS);
+    WaitForMsgProcessing(capturerManager);
+}
 } // namespace HPAE
 } // namespace AudioStandard
 } // namespace OHOS
