@@ -32,8 +32,8 @@ using namespace ohos::multimedia::audio;
 
 class AudioRendererImpl {
 public:
-    AudioRendererImpl();
-    explicit AudioRendererImpl(std::shared_ptr<AudioRendererImpl> obj);
+    AudioRendererImpl(const OHOS::AudioStandard::AudioRendererOptions &rendererOptions);
+    AudioRendererImpl(AudioRendererImpl&&) = default;
     ~AudioRendererImpl() = default;
 
     static void CreateRendererFailed();
@@ -47,7 +47,6 @@ public:
 #endif
     std::mutex writeCallbackMutex_;
     std::condition_variable writeCallbackCv_;
-    bool enqueued_ = false;
 
     void StartSync();
     int64_t GetAudioTimeSync();
@@ -146,6 +145,8 @@ private:
 
     OHOS::AudioStandard::ContentType contentType_;
     OHOS::AudioStandard::StreamUsage streamUsage_;
+
+    const OHOS::AudioStandard::AudioRendererOptions rendererOptions_;
 };
 } // namespace ANI::Audio
 
