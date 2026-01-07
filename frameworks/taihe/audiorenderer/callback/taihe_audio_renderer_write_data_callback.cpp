@@ -90,7 +90,7 @@ void TaiheRendererWriteDataCallback::OnWriteData(size_t length)
     std::lock_guard<std::mutex> lock(mutex_);
     CHECK_AND_RETURN_LOG(rendererWriteDataCallback_ != nullptr, "Cannot find the reference of writeData callback");
 
-    std::unique_ptr<RendererWriteDataJsCallback> cb = std::make_unique<RendererWriteDataJsCallback>();
+    sptr<RendererWriteDataJsCallback> cb = sptr<RendererWriteDataJsCallback>::MakeSptr();
     CHECK_AND_RETURN_LOG(cb != nullptr, "Memory allocation failed!!");
     cb->callback = rendererWriteDataCallback_;
     cb->callbackName = WRITE_DATA_CALLBACK_NAME;
@@ -112,25 +112,21 @@ void TaiheRendererWriteDataCallback::OnWriteData(size_t length)
         cb->bufDesc.dataLength = length;
     }
 
-    return OnJsRendererWriteDataCallback(cb);
+    return OnJsRendererWriteDataCallback(cb.GetRefPtr());
 }
 
-void TaiheRendererWriteDataCallback::OnJsRendererWriteDataCallback(std::unique_ptr<RendererWriteDataJsCallback> &jsCb)
+void TaiheRendererWriteDataCallback::OnJsRendererWriteDataCallback(RendererWriteDataJsCallback *event)
 {
-    if (jsCb == nullptr || jsCb.get() == nullptr) {
-        AUDIO_ERR_LOG("OnJsRendererWriteDataCallback: jsCb.get() is null");
-        return;
-    }
-
     CHECK_AND_RETURN_LOG(mainHandler_ != nullptr, "mainHandler_ is nullptr");
-    RendererWriteDataJsCallback *event = jsCb.release();
     CHECK_AND_RETURN_LOG((event != nullptr) && (event->callback != nullptr), "event is nullptr.");
 
+    event->IncStrongRef(nullptr);
     auto sharePtr = shared_from_this();
     auto task = [event, sharePtr]() {
         if (sharePtr != nullptr) {
             sharePtr->SafeJsCallbackWriteDataWork(event);
         }
+        event->DecStrongRef(nullptr);
     };
     mainHandler_->PostTask(task, "OnWriteData", 0, OHOS::AppExecFwk::EventQueue::Priority::IMMEDIATE, {});
 
@@ -140,13 +136,16 @@ void TaiheRendererWriteDataCallback::OnJsRendererWriteDataCallback(std::unique_p
     std::unique_lock<std::mutex> writeCallbackLock(taiheRenderer_->writeCallbackMutex_);
     bool ret = taiheRenderer_->writeCallbackCv_.wait_for(writeCallbackLock,
         std::chrono::milliseconds(WRITE_CALLBACK_TIMEOUT_IN_MS), [this] () {
-            return taiheRenderer_->enqueued_;
+            return event->enqueued;
         });
     if (!ret) {
         AUDIO_ERR_LOG("Client OnWriteData operation timed out");
     }
-    taiheRenderer_->enqueued_ = false;
     writeCallbackLock.unlock();
+
+#if !defined(ANDROID_PLATFORM) && !defined(IOS_PLATFORM)
+    taiheRenderer_->audioRenderer_->Enqueue(event->bufDesc);
+#endif
 }
 
 void TaiheRendererWriteDataCallback::CheckWriteDataCallbackResult(OHOS::AudioStandard::BufferDesc &bufDesc,
@@ -163,13 +162,6 @@ void TaiheRendererWriteDataCallback::CheckWriteDataCallbackResult(OHOS::AudioSta
 void TaiheRendererWriteDataCallback::SafeJsCallbackWriteDataWork(RendererWriteDataJsCallback *event)
 {
     CHECK_AND_RETURN_LOG((event != nullptr) && (event->callback != nullptr), "event is nullptr.");
-    std::shared_ptr<RendererWriteDataJsCallback> safeContext(
-        static_cast<RendererWriteDataJsCallback*>(event),
-        [](RendererWriteDataJsCallback *ptr) {
-            if (ptr != nullptr) {
-                delete ptr;
-            }
-    });
     std::string request = event->callbackName;
     do {
         std::shared_ptr<taihe::callback<AudioDataCallbackResult(array_view<uint8_t>)>> cacheCallback =
@@ -192,13 +184,11 @@ void TaiheRendererWriteDataCallback::SafeJsCallbackWriteDataWork(RendererWriteDa
         } else {
             AUDIO_INFO_LOG("TaiheRendererWriteDataCallback is finalize.");
         }
-#else
-        event->rendererTaiheObj->audioRenderer_->Enqueue(event->bufDesc);
 #endif
     } while (0);
     CHECK_AND_RETURN_LOG(event->rendererTaiheObj != nullptr, "TaiheAudioRenderer object is nullptr");
     std::unique_lock<std::mutex> writeCallbackLock(event->rendererTaiheObj->writeCallbackMutex_);
-    event->rendererTaiheObj->enqueued_ = true;
+    event->enqueued_ = true;
     event->rendererTaiheObj->writeCallbackCv_.notify_all();
     writeCallbackLock.unlock();
 }
