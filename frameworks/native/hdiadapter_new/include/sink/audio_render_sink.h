@@ -180,6 +180,7 @@ private:
     std::string dumpFileName_ = "";
     DeviceType currentActiveDevice_ = DEVICE_TYPE_NONE;
     AudioScene currentAudioScene_ = AUDIO_SCENE_DEFAULT;
+    bool currentScoExcludeFlag_ = false;
     int32_t currentDevicesSize_ = 0;
     bool forceSetRouteFlag_ = false;
     std::atomic<int32_t> paStatus_ = 1;
@@ -195,7 +196,6 @@ private:
     bool isDataLinkConnected_ = false;
     std::condition_variable dataConnectionCV_;
     std::function<void(bool)> deviceCallback_ = nullptr;
-    
 };
 
 } // namespace AudioStandard
