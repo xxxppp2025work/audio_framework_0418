@@ -216,6 +216,8 @@ int32_t HpaeCapturerManager::CreateStream(const HpaeStreamInfo &streamInfo)
     auto request = [this, streamInfo]() {
         CreateOutputSession(streamInfo);
         SetSessionState(streamInfo.sessionId, HPAE_SESSION_PREPARED);
+        CHECK_AND_RETURN_LOG(sourceOutputNodeMap_.find(streamInfo.sessionId) != sourceOutputNodeMap_.end(),
+            "sourceOutputNodeMap_[%{public}d] is not initialized", streamInfo.sessionId);
         NotifyStreamChangeToSource(STREAM_CHANGE_TYPE_ADD, streamInfo.sessionId, CAPTURER_PREPARED,
             sourceOutputNodeMap_[streamInfo.sessionId]->GetAppUid());
     };
@@ -934,6 +936,8 @@ void HpaeCapturerManager::AddSingleNodeToSource(const HpaeCaptureMoveInfo &moveI
         ConnectOutputSession(sessionId);
         CHECK_AND_RETURN_LOG(CapturerSourceStart() == SUCCESS, "CapturerSourceStart error.");
     }
+    CHECK_AND_RETURN_LOG(sourceOutputNodeMap_.find(sessionId) != sourceOutputNodeMap_.end(),
+        "sourceOutputNodeMap_[%{public}d] is not initialized", sessionId);
     NotifyStreamChangeToSource(STREAM_CHANGE_TYPE_ADD, sessionId,
         ConvertHpaeToCapturerState(moveInfo.sessionInfo.state), sourceOutputNodeMap_[sessionId]->GetAppUid());
 }
