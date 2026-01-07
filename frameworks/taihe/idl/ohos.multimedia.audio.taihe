@@ -522,12 +522,20 @@ interface AudioVolumeManager {
 
   ForceVolumeKeyControlType(volumeType: AudioVolumeType, duration: i32): void;
 
+  GetSystemVolumePercentage(volumeType: AudioVolumeType): i32;
+
+  @gen_promise("setSystemVolumePercentage")
+  SetSystemVolumePercentageSync(volumeType: AudioVolumeType, percentage: i32): void;
+
+  GetMinSystemVolumePercentage(volumeType: AudioVolumeType): i32;
+
   OnVolumeChange(callback: (data: VolumeEvent) => void): void;
   OnAppVolumeChange(callback: (data: VolumeEvent) => void): void;
   OnActiveVolumeTypeChange(callback: (data: AudioVolumeType) => void): void;
   OnSystemVolumeChange(callback: (data: VolumeEvent) => void): void;
   OnAppVolumeChangeForUid(uid: i32, callback: (data: VolumeEvent) => void): void;
   OnStreamVolumeChange(streamUsage: StreamUsage, callback: (data: StreamVolumeEvent) => void): void;
+  OnVolumePercentageChange(callback: (data: VolumeEvent) => void): void;
 
   OffVolumeChange(callback: Optional<(data: VolumeEvent)=> void>): void;
   OffAppVolumeChange(callback: Optional<(data: VolumeEvent)=> void>): void;
@@ -535,6 +543,7 @@ interface AudioVolumeManager {
   OffActiveVolumeTypeChange(callback: Optional<(data: AudioVolumeType)=> void>): void;
   OffSystemVolumeChange(callback: Optional<(data: VolumeEvent)=> void>): void;
   OffStreamVolumeChange(callback: Optional<(data: StreamVolumeEvent)=> void>): void;
+  OffVolumePercentageChange(callback: Optional<(data: VolumeEvent)=> void>): void;
 }
 
 interface AudioVolumeGroupManager {

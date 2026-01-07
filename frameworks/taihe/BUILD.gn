@@ -111,6 +111,7 @@ taihe_shared_library("audio_taihe") {
     "audiorenderer/taihe_audio_renderer.cpp",
     "common/taihe_audio_enum.cpp",
     "common/taihe_audio_error.cpp",
+    "common/taihe_dfx_utils.cpp",
     "common/taihe_param_utils.cpp",
     "src/ani_constructor.cpp",
   ]
@@ -133,6 +134,8 @@ taihe_shared_library("audio_taihe") {
     "hilog:libhilog",
     "init:libbegetutil",
     "ipc:ipc_single",
+    "media_foundation:media_monitor_client",
+    "media_foundation:media_monitor_common",
     "napi:ace_napi",
   ]
 
