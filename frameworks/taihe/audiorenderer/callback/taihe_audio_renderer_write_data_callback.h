@@ -34,15 +34,16 @@ public:
     void RemoveCallbackReference(std::shared_ptr<uintptr_t> &callback);
 
 private:
-    struct RendererWriteDataJsCallback {
+    struct RendererWriteDataJsCallback : public OHOS::RefBase {
         std::shared_ptr<AutoRef> callback = nullptr;
         std::string callbackName = "unknown";
         OHOS::AudioStandard::BufferDesc bufDesc {};
         AudioRendererImpl *rendererTaiheObj;
+        bool enqueued = false;
     };
 
     static void SafeJsCallbackWriteDataWork(RendererWriteDataJsCallback *event);
-    void OnJsRendererWriteDataCallback(std::unique_ptr<RendererWriteDataJsCallback> &jsCb);
+    void OnJsRendererWriteDataCallback(sptr<RendererWriteDataJsCallback> &cb);
     static void CheckWriteDataCallbackResult(OHOS::AudioStandard::BufferDesc &bufDesc, AudioDataCallbackResult result);
 
     std::mutex mutex_;
