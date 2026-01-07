@@ -26,7 +26,7 @@ using namespace ohos::multimedia::audio;
 class TaiheRendererWriteDataCallback : public OHOS::AudioStandard::AudioRendererWriteCallback,
     public std::enable_shared_from_this<TaiheRendererWriteDataCallback> {
 public:
-    explicit TaiheRendererWriteDataCallback(AudioRendererImpl *taiheRenderer);
+    explicit TaiheRendererWriteDataCallback(AudioRendererImpl *taiheRenderer, size_t bufferSize);
     virtual ~TaiheRendererWriteDataCallback();
     void OnWriteData(size_t length) override;
 
@@ -39,17 +39,19 @@ private:
         std::string callbackName = "unknown";
         OHOS::AudioStandard::BufferDesc bufDesc {};
         AudioRendererImpl *rendererTaiheObj;
+        bool enqueued = false;
     };
 
     static void SafeJsCallbackWriteDataWork(RendererWriteDataJsCallback *event);
-    void OnJsRendererWriteDataCallback(std::unique_ptr<RendererWriteDataJsCallback> &jsCb);
+    void OnJsRendererWriteDataCallback(std::shared_ptr<RendererWriteDataJsCallback> &cb);
     static void CheckWriteDataCallbackResult(OHOS::AudioStandard::BufferDesc &bufDesc, AudioDataCallbackResult result);
 
     std::mutex mutex_;
     std::shared_ptr<AutoRef> rendererWriteDataCallback_ = nullptr;
     AudioRendererImpl *taiheRenderer_;
     std::shared_ptr<OHOS::AppExecFwk::EventHandler> mainHandler_ = nullptr;
-
+    const size_t bufferSize_ = 0;
+    const std::unique_ptr<uint8_t[]> callbackBuffer_ = nullptr;
 #if defined(ANDROID_PLATFORM) || defined(IOS_PLATFORM)
     static vector<AudioRendererImpl*> activeRenderers_;
 #endif
