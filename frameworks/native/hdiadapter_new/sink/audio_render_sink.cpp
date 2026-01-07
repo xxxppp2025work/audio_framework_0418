@@ -47,7 +47,6 @@ AudioRenderSink::AudioRenderSink(const uint32_t renderId, const std::string &hal
     }
 }
 
-
 AudioRenderSink::~AudioRenderSink()
 {
     AUDIO_WARNING_LOG("in");
@@ -474,7 +473,8 @@ int32_t AudioRenderSink::SetAudioScene(AudioScene audioScene, bool scoExcludeFla
         return SUCCESS;
     }
 
-    if (audioScene != currentAudioScene_ && !scoExcludeFlag) {
+    if ((audioScene != currentAudioScene_ && !scoExcludeFlag) || (currentScoExcludeFlag_ && !scoExcludeFlag)) {
+        forceSetRouteFlag_ = currentScoExcludeFlag_ == true ? true : false;
         struct AudioSceneDescriptor sceneDesc;
         InitSceneDesc(sceneDesc, audioScene);
 
@@ -482,6 +482,7 @@ int32_t AudioRenderSink::SetAudioScene(AudioScene audioScene, bool scoExcludeFla
         int32_t ret = audioRender_->SelectScene(audioRender_, &sceneDesc);
         CHECK_AND_RETURN_RET_LOG(ret >= 0, ERR_OPERATION_FAILED, "select scene fail, ret: %{public}d", ret);
     }
+    currentScoExcludeFlag_ = scoExcludeFlag;
     bool isRingingToDefaultScene = false;
     bool isChangeScene = false;
     if (audioScene != currentAudioScene_) {
