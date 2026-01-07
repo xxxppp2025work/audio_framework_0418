@@ -66,21 +66,9 @@ static void UnregisterAudioRendererSingletonCallbackTemplate(std::shared_ptr<uin
     return;
 }
 
-AudioRendererImpl::AudioRendererImpl()
+AudioRendererImpl::AudioRendererImpl(const OHOS::AudioStandard::AudioRendererOptions &rendererOptions)
     : audioRenderer_(nullptr), contentType_(OHOS::AudioStandard::ContentType::CONTENT_TYPE_MUSIC),
-    streamUsage_(OHOS::AudioStandard::StreamUsage::STREAM_USAGE_MEDIA) {}
-
-AudioRendererImpl::AudioRendererImpl(std::shared_ptr<AudioRendererImpl> obj)
-    : audioRenderer_(nullptr), contentType_(OHOS::AudioStandard::ContentType::CONTENT_TYPE_MUSIC),
-    streamUsage_(OHOS::AudioStandard::StreamUsage::STREAM_USAGE_MEDIA)
-{
-    if (obj != nullptr) {
-        audioRenderer_ = obj->audioRenderer_;
-        contentType_ = obj->contentType_;
-        streamUsage_ = obj->streamUsage_;
-        callbackTaihe_ = obj->callbackTaihe_;
-    }
-}
+    streamUsage_(OHOS::AudioStandard::StreamUsage::STREAM_USAGE_MEDIA), rendererOptions_(rendererOptions) {}
 
 void AudioRendererImpl::CreateRendererFailed()
 {
@@ -93,13 +81,12 @@ void AudioRendererImpl::CreateRendererFailed()
 
 std::shared_ptr<AudioRendererImpl> AudioRendererImpl::CreateAudioRendererNativeObject()
 {
-    std::shared_ptr<AudioRendererImpl> audioRendererImpl = std::make_shared<AudioRendererImpl>();
-    CHECK_AND_RETURN_RET_LOG(audioRendererImpl != nullptr, nullptr, "No memory");
     CHECK_AND_RETURN_RET_LOG(sRendererOptions_ != nullptr, nullptr, "sRendererOptions_ is nullptr");
+    OHOS::AudioStandard::AudioRendererOptions rendererOptions = *sRendererOptions_;
+    std::shared_ptr<AudioRendererImpl> audioRendererImpl = std::make_shared<AudioRendererImpl>(rendererOptions);
     audioRendererImpl->contentType_ = sRendererOptions_->rendererInfo.contentType;
     audioRendererImpl->streamUsage_ = sRendererOptions_->rendererInfo.streamUsage;
 
-    OHOS::AudioStandard::AudioRendererOptions rendererOptions = *sRendererOptions_;
     /* AudioRenderer not support other rendererFlags, only support flag 0 */
     if (rendererOptions.rendererInfo.rendererFlags != 0) {
         rendererOptions.rendererInfo.rendererFlags = 0;
@@ -145,7 +132,7 @@ AudioRendererOrNull AudioRendererImpl::CreateAudioRendererWrapper(
         TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_INVALID_PARAM, "failed to CreateAudioRendererNativeObject");
         return AudioRendererOrNull::make_type_null();
     }
-    return AudioRendererOrNull::make_type_audioRenderer(make_holder<AudioRendererImpl, AudioRenderer>(impl));
+    return AudioRendererOrNull::make_type_audioRenderer(make_holder<AudioRendererImpl, AudioRenderer>(std::move(impl));
 }
 
 void AudioRendererImpl::StartSync()
@@ -895,8 +882,13 @@ void AudioRendererImpl::RegisterRendererWriteDataCallback(std::shared_ptr<uintpt
         AUDIO_WARNING_LOG("writeData already subscribed. The old writeData function will be overwritten.");
     }
 
+    const auto &streamInfo = taiheRenderer->rendererOptions_.streamInfo;
+    uint32_t sampleRate = streamInfo.samplingRate;
+    uint32_t bytesPerSample = (streamInfo.channels * OHOS::AudioStandard::Util::GetSamplePerFrame(streamInfo.format));
+    size_t bufferSize = OHOS::AudioStandard::Util::CalculatePcmSizeFromDurationCeiling(
+        std::chrono::microseconds(OHOS::AudioStandard::MAX_CBBUF_IN_USEC), sampleRate, bytesPerSample);
     taiheRenderer->rendererWriteDataCallbackTaihe_ =
-        std::make_shared<TaiheRendererWriteDataCallback>(taiheRenderer);
+        std::make_shared<TaiheRendererWriteDataCallback>(taiheRenderer, bufferSize);
     taiheRenderer->audioRenderer_->SetRenderMode(OHOS::AudioStandard::RENDER_MODE_CALLBACK);
     CHECK_AND_RETURN_LOG(taiheRenderer->rendererWriteDataCallbackTaihe_ != nullptr, "writeDataCbTaihe_ is nullpur");
     int32_t ret = taiheRenderer->audioRenderer_->SetRendererWriteCallback(
