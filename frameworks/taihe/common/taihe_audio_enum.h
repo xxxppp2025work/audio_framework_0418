@@ -45,7 +45,7 @@ public:
     };
 
     enum RenderTarget {
-        NORMAL_PLAYBACK = 0,
+        PLAYBACK = 0,
         INJECT_TO_VOICE_COMMUNICATION_CAPTURE = 1
     };
 

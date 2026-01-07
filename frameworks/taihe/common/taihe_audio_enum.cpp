@@ -401,7 +401,7 @@ static const std::map<OHOS::AudioStandard::OutputDeviceChangeRecommendedAction,
 };
 
 static const std::map<OHOS::AudioStandard::RenderTarget, RenderTarget> RENDER_TARGET_TAIHE_MAP = {
-    {OHOS::AudioStandard::RenderTarget::NORMAL_PLAYBACK, RenderTarget::key_t::NORMAL_PLAYBACK},
+    {OHOS::AudioStandard::RenderTarget::NORMAL_PLAYBACK, RenderTarget::key_t::PLAYBACK},
     {OHOS::AudioStandard::RenderTarget::INJECT_TO_VOICE_COMMUNICATION_CAPTURE,
         RenderTarget::key_t::INJECT_TO_VOICE_COMMUNICATION_CAPTURE},
 };
@@ -523,7 +523,7 @@ bool TaiheAudioEnum::IsLegalRenderTarget(int32_t target)
 {
     bool result = false;
     switch (target) {
-        case TaiheAudioEnum::RenderTarget::NORMAL_PLAYBACK:
+        case TaiheAudioEnum::RenderTarget::PLAYBACK:
         case TaiheAudioEnum::RenderTarget::INJECT_TO_VOICE_COMMUNICATION_CAPTURE:
             result = true;
             break;
@@ -1458,7 +1458,7 @@ ohos::multimedia::audio::RenderTarget TaiheAudioEnum::ToTaiheRenderTarget(OHOS::
     if (iter == RENDER_TARGET_TAIHE_MAP.end()) {
         AUDIO_WARNING_LOG("ToTaiheRenderTarget invalid mode: %{public}d", static_cast<int32_t>(target));
         TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_SYSTEM, "ToTaiheRenderTarget fail");
-        return ohos::multimedia::audio::RenderTarget::key_t::NORMAL_PLAYBACK;
+        return ohos::multimedia::audio::RenderTarget::key_t::PLAYBACK;
     }
     return iter->second;
 }
