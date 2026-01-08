@@ -1016,8 +1016,11 @@ int32_t AudioDeviceStatus::HandleDistributedDeviceUpdate(DStatusInfo &statusInfo
     std::list<DeviceStreamInfo> streamInfoList = statusInfo.streamInfo.empty() ?
         std::list<DeviceStreamInfo>{ streamInfo } : statusInfo.streamInfo;
     deviceDesc.SetDeviceCapability(streamInfoList, 0);
-    deviceDesc.SetExtraDeviceInfo(statusInfo, PermissionUtil::VerifySystemPermission());
+    deviceDesc.networkId_ = networkId;
+    if (statusInfo.model == "hiplay") { deviceDesc.model_ = "hiplay"; }
     deviceDesc.BuildCapabilitiesFromDeviceStreamInfo();
+    deviceDesc.SetExtraDeviceInfo(statusInfo.dmDeviceType, statusInfo.dmDeviceInfo,
+        PermissionUtil::VerifySystemPermission());
     audioVolumeManager_.UpdateGroupInfo(VOLUME_TYPE, GROUP_NAME_DEFAULT, deviceDesc.volumeGroupId_, networkId,
         statusInfo.isConnected, statusInfo.mappingVolumeId);
     audioVolumeManager_.UpdateGroupInfo(INTERRUPT_TYPE, GROUP_NAME_DEFAULT, deviceDesc.interruptGroupId_, networkId,
@@ -1654,6 +1657,15 @@ void AudioDeviceStatus::UpdateDeviceDescriptorByCapability(AudioDeviceDescriptor
     if (!capability.deviceName_.empty()) {
         device.deviceName_ = capability.deviceName_;
     }
+
+    if (!capability.dmDeviceInfo_.empty()) {
+        std::vector<std::string> strList = SplitStr(capability.dmDeviceInfo_, ','); // str:deviceSN,dmDeviceType,isStereo
+        CHECK_AND_RETURN_LOG(strList.size() == 3, "invalid extra info num"); // 3:member num
+        uint16_t dmDeviceType = static_cast<uint16_t>(HexStrToNum(strList[1])); // 1:dmDeviceType
+        device.SetExtraDeviceInfo(dmDeviceType, capability.dmDeviceInfo_, PermissionUtil::VerifySystemPermission());
+        AUDIO_INFO_LOG("Update device info as %{public}s", device.dmDeviceInfo_.c_str());
+    }
+
     if (capability.protocol_ == 0) {
         device.model_ = "hiplay";
     }
