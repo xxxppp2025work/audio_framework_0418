@@ -19,7 +19,7 @@
 #include "audio_info.h"
 #include "audio_engine_log.h"
 #include "idevice_status_observer.h"
-#include "../fuzz_utils.h"
+#include "../../fuzz_utils.h"
 #include "bluetooth_sco_manager.h"
 #include "bluetooth_host.h"
 
