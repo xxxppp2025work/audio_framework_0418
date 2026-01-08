@@ -748,7 +748,9 @@ void TaiheParamUtils::ConvertDeviceInfoToAudioDeviceDescriptor(
     audioDeviceDescriptor->volumeGroupId_ = deviceInfo.volumeGroupId_;
     audioDeviceDescriptor->networkId_ = deviceInfo.networkId_;
     audioDeviceDescriptor->displayName_ = deviceInfo.displayName_;
+    audioDeviceDescriptor->model_ = deviceInfo.model_;
     audioDeviceDescriptor->audioStreamInfo_ = deviceInfo.audioStreamInfo_;
+    audioDeviceDescriptor->capabilities_ = deviceInfo.capabilities_;
 }
 
 taihe::array<AudioDeviceDescriptor> TaiheParamUtils::SetValueDeviceInfo(
@@ -837,5 +839,30 @@ bool TaiheParamUtils::IsSameRef(std::shared_ptr<uintptr_t> src, std::shared_ptr<
     CHECK_AND_RETURN_RET_LOG(srcPtr != nullptr, false, "srcPtr is null");
     CHECK_AND_RETURN_RET_LOG(dstPtr != nullptr, false, "dstPtr is null");
     return *srcPtr == *dstPtr;
+}
+
+AudioDeviceDescriptor TaiheParamUtils::MakeEmptyDeviceDescriptor()
+{
+    AudioDeviceDescriptor emptyDescriptor {
+        .deviceRole = DeviceRole::key_t::INPUT_DEVICE,
+        .deviceType = DeviceType::key_t::INVALID,
+        .id = 0,
+        .name = "",
+        .address = "",
+        .sampleRates = taihe::array<int32_t>(0),
+        .channelCounts = taihe::array<int32_t>(0),
+        .channelMasks = taihe::array<int32_t>(0),
+        .networkId = "",
+        .interruptGroupId = 0,
+        .volumeGroupId = 0,
+        .displayName = "",
+        .encodingTypes = optional<taihe::array<AudioEncodingType>>(std::nullopt),
+        .spatializationSupported = optional<bool>(std::nullopt),
+        .dmDeviceType = optional<int32_t>(std::nullopt),
+        .highQualityRecordingSupported = optional<bool>(std::nullopt),
+        .model = optional<taihe::string>(std::nullopt),
+        .capabilities = optional<taihe::array<AudioStreamInfo>>(std::nullopt),
+    };
+    return emptyDescriptor;
 }
 } // namespace ANI::Audio

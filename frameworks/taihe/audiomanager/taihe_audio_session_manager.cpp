@@ -550,4 +550,121 @@ std::shared_ptr<TaiheAudioSessionDeviceCallback> AudioSessionManagerImpl::GetAud
     }
     return cb;
 }
+
+void AudioSessionManagerImpl::SelectMediaInputDeviceSync(AudioDeviceDescriptor const& inputAudioDevice)
+{
+    bool bArgTransFlag = true;
+    std::shared_ptr<OHOS::AudioStandard::AudioDeviceDescriptor> deviceDescriptor =
+        std::make_shared<OHOS::AudioStandard::AudioDeviceDescriptor>();
+    TaiheParamUtils::GetAudioDeviceDescriptor(deviceDescriptor, bArgTransFlag, inputAudioDevice);
+
+    if (audioSessionMngr_ == nullptr) {
+        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_SYSTEM, "audioSessionMngr_ is nullptr");
+        return;
+    }
+    if (!bArgTransFlag) {
+        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_INVALID_PARAM);
+        return;
+    }
+    int32_t intValue = audioSessionMngr_->SelectInputDevice(deviceDescriptor);
+    if (intValue != OHOS::AudioStandard::SUCCESS) {
+        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_SYSTEM, "SelectInputDevice failed");
+        return;
+    }
+}
+
+array<AudioDeviceDescriptor> AudioSessionManagerImpl::GetAvailableDevices(DeviceUsage deviceUsage)
+{
+    std::vector<AudioDeviceDescriptor> emptyResult;
+    int32_t intValue = deviceUsage.get_value();
+    if (!TaiheAudioEnum::IsLegalDeviceUsage(intValue)) {
+        AUDIO_ERR_LOG("invalid deviceusage");
+        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_INVALID_PARAM,
+            "parameter verification failed: The param of deviceUsage must be enum DeviceUsage");
+        return array<AudioDeviceDescriptor>(emptyResult);
+    }
+
+    CHECK_AND_RETURN_RET_LOG(audioSessionMngr_ != nullptr,
+        array<AudioDeviceDescriptor>(emptyResult), "audioSessionMngr_ is nullptr");
+    OHOS::AudioStandard::AudioDeviceUsage usage = static_cast<OHOS::AudioStandard::AudioDeviceUsage>(intValue);
+
+    std::vector<std::shared_ptr<OHOS::AudioStandard::AudioDeviceDescriptor>> availableDescs =
+        audioSessionMngr_->GetAvailableDevices(usage);
+
+    std::vector<std::shared_ptr<OHOS::AudioStandard::AudioDeviceDescriptor>> availableSptrDescs;
+    for (const auto &availableDesc : availableDescs) {
+        std::shared_ptr<OHOS::AudioStandard::AudioDeviceDescriptor> dec =
+            std::make_shared<OHOS::AudioStandard::AudioDeviceDescriptor>(*availableDesc);
+        CHECK_AND_BREAK_LOG(dec != nullptr, "dec mallac failed,no memery.");
+        availableSptrDescs.push_back(dec);
+    }
+    return TaiheParamUtils::SetDeviceDescriptors(availableSptrDescs);
+}
+
+AudioDeviceDescriptor AudioSessionManagerImpl::GetSelectedMediaInputDevice()
+{
+    AudioDeviceDescriptor emptyDesciptor = TaiheParamUtils::MakeEmptyDeviceDescriptor();
+    if (audioSessionMngr_ == nullptr) {
+        AUDIO_ERR_LOG("audioSessionMngr_ is nullptr");
+        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_INVALID_PARAM, "can not get session");
+        return emptyDesciptor;
+    }
+    std::shared_ptr<OHOS::AudioStandard::AudioDeviceDescriptor> descriptor =
+        audioSessionMngr_->GetSelectedInputDevice();
+    if (descriptor == nullptr) {
+        AUDIO_ERR_LOG("GetSelectedMediaInputDevice Failed");
+        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_ILLEGAL_STATE, "get selected input device error");
+        return emptyDesciptor;
+    }
+    return TaiheParamUtils::SetDeviceDescriptor(descriptor);
+}
+
+void AudioSessionManagerImpl::ClearSelectedMediaInputDeviceSync()
+{
+    if (audioSessionMngr_ == nullptr) {
+        AUDIO_ERR_LOG("audioSessionMngr_ is nullptr");
+        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_SYSTEM, "System error. Internal variable exception.");
+        return;
+    }
+
+    int32_t intValue = audioSessionMngr_->ClearSelectedInputDevice();
+    if (intValue != OHOS::AudioStandard::SUCCESS) {
+        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_SYSTEM, "System error. Set app volume fail.");
+        return;
+    }
+}
+
+void AudioSessionManagerImpl::SetBluetoothAndNearlinkPreferredRecordCategorySync(
+    BluetoothAndNearlinkPreferredRecordCategory category)
+{
+    uint32_t recCategory = category.get_value();
+    if (!TaiheAudioEnum::IsLegalBluetoothAndNearlinkPreferredRecordCategory(recCategory)) {
+        TaiheAudioError::ThrowError(TAIHE_ERR_INVALID_PARAM,
+            "parameter verification failed: category wrong value");
+    }
+
+    if (audioSessionMngr_ == nullptr) {
+        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_SYSTEM, "audioSessionMngr_ is nullptr");
+        return;
+    }
+
+    auto recordCategory = static_cast<OHOS::AudioStandard::BluetoothAndNearlinkPreferredRecordCategory>(recCategory);
+    int32_t intValue = audioSessionMngr_->PreferBluetoothAndNearlinkRecord(recordCategory);
+    if (intValue != OHOS::AudioStandard::SUCCESS) {
+        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_SYSTEM, "PreferBluetoothAndNearlinkRecord failed");
+        return;
+    }
+}
+
+BluetoothAndNearlinkPreferredRecordCategory AudioSessionManagerImpl::GetBluetoothAndNearlinkPreferredRecordCategory()
+{
+    if (audioSessionMngr_ == nullptr) {
+        AUDIO_ERR_LOG("audioSessionMngr_ is nullptr");
+        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_INVALID_PARAM, "can not get session");
+        return BluetoothAndNearlinkPreferredRecordCategory::key_t::PREFERRED_NONE;
+    }
+
+    auto ret = audioSessionMngr_->GetPreferBluetoothAndNearlinkRecord();
+    return TaiheAudioEnum::ToTaiheBluetoothAndNearlinkPreferredRecordCategory(ret);
+}
 } // namespace ANI::Audio

@@ -406,6 +406,18 @@ static const std::map<OHOS::AudioStandard::RenderTarget, RenderTarget> RENDER_TA
         RenderTarget::key_t::INJECT_TO_VOICE_COMMUNICATION_CAPTURE},
 };
 
+static const std::map<OHOS::AudioStandard::BluetoothAndNearlinkPreferredRecordCategory,
+    BluetoothAndNearlinkPreferredRecordCategory> BLUETOOTH_AND_NEARLINK_PREFERRED_RECORD_CATEGORY_TAIHE_MAP = {
+    {OHOS::AudioStandard::BluetoothAndNearlinkPreferredRecordCategory::PREFERRED_NONE,
+        BluetoothAndNearlinkPreferredRecordCategory::key_t::PREFERRED_NONE},
+    {OHOS::AudioStandard::BluetoothAndNearlinkPreferredRecordCategory::PREFERRED_DEFAULT,
+        BluetoothAndNearlinkPreferredRecordCategory::key_t::PREFERRED_DEFAULT},
+    {OHOS::AudioStandard::BluetoothAndNearlinkPreferredRecordCategory::PREFERRED_LOW_LATENCY,
+        BluetoothAndNearlinkPreferredRecordCategory::key_t::PREFERRED_LOW_LATENCY},
+    {OHOS::AudioStandard::BluetoothAndNearlinkPreferredRecordCategory::PREFERRED_HIGH_QUALITY,
+        BluetoothAndNearlinkPreferredRecordCategory::key_t::PREFERRED_HIGH_QUALITY},
+};
+
 bool TaiheAudioEnum::IsLegalInputArgumentInterruptMode(int32_t interruptMode)
 {
     bool result = false;
@@ -1037,6 +1049,23 @@ bool TaiheAudioEnum::IsValidSourceType(int32_t intValue)
     }
 }
 
+bool TaiheAudioEnum::IsLegalBluetoothAndNearlinkPreferredRecordCategory(uint32_t category)
+{
+    bool result = false;
+    switch (category) {
+        case OHOS::AudioStandard::BluetoothAndNearlinkPreferredRecordCategory::PREFERRED_NONE:
+        case OHOS::AudioStandard::BluetoothAndNearlinkPreferredRecordCategory::PREFERRED_DEFAULT:
+        case OHOS::AudioStandard::BluetoothAndNearlinkPreferredRecordCategory::PREFERRED_LOW_LATENCY:
+        case OHOS::AudioStandard::BluetoothAndNearlinkPreferredRecordCategory::PREFERRED_HIGH_QUALITY:
+            result = true;
+            break;
+        default:
+            result = false;
+            break;
+    }
+    return result;
+}
+
 bool TaiheAudioEnum::IsLegalDeviceUsage(int32_t usage)
 {
     bool result = false;
@@ -1459,6 +1488,20 @@ ohos::multimedia::audio::RenderTarget TaiheAudioEnum::ToTaiheRenderTarget(OHOS::
         AUDIO_WARNING_LOG("ToTaiheRenderTarget invalid mode: %{public}d", static_cast<int32_t>(target));
         TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_SYSTEM, "ToTaiheRenderTarget fail");
         return ohos::multimedia::audio::RenderTarget::key_t::NORMAL_PLAYBACK;
+    }
+    return iter->second;
+}
+
+BluetoothAndNearlinkPreferredRecordCategory TaiheAudioEnum::ToTaiheBluetoothAndNearlinkPreferredRecordCategory(
+    OHOS::AudioStandard::BluetoothAndNearlinkPreferredRecordCategory category)
+{
+    auto iter = BLUETOOTH_AND_NEARLINK_PREFERRED_RECORD_CATEGORY_TAIHE_MAP.find(category);
+    if (iter == BLUETOOTH_AND_NEARLINK_PREFERRED_RECORD_CATEGORY_TAIHE_MAP.end()) {
+        AUDIO_WARNING_LOG("ToTaiheBluetoothAndNearlinkPreferredRecordCategory invalid mode: %{public}d",
+            static_cast<int32_t>(category));
+        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_SYSTEM,
+            "ToTaiheBluetoothAndNearlinkPreferredRecordCategory fail");
+        return BluetoothAndNearlinkPreferredRecordCategory::key_t::PREFERRED_NONE;
     }
     return iter->second;
 }

@@ -52,6 +52,12 @@ public:
     void OffAudioSessionDeactivated(optional_view<callback<void(AudioSessionDeactivatedEvent const&)>> callback);
     void OffAudioSessionStateChanged(optional_view<callback<void(AudioSessionStateChangedEvent const&)>> callback);
     void OffCurrentOutputDeviceChanged(optional_view<callback<void(CurrentOutputDeviceChangedEvent const&)>> callback);
+    void SelectMediaInputDeviceSync(AudioDeviceDescriptor const& inputAudioDevice);
+    array<AudioDeviceDescriptor> GetAvailableDevices(DeviceUsage deviceUsage);
+    AudioDeviceDescriptor GetSelectedMediaInputDevice();
+    void ClearSelectedMediaInputDeviceSync();
+    void SetBluetoothAndNearlinkPreferredRecordCategorySync(BluetoothAndNearlinkPreferredRecordCategory category);
+    BluetoothAndNearlinkPreferredRecordCategory GetBluetoothAndNearlinkPreferredRecordCategory();
 
 private:
     static void RegisterAudioSessionCallback(std::shared_ptr<uintptr_t> &callback,

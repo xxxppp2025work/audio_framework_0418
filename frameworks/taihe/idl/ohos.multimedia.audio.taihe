@@ -669,6 +669,7 @@ struct AudioDeviceDescriptor {
   @readonly encodingTypes: Optional<Array<AudioEncodingType>>;
   @readonly spatializationSupported: Optional<bool>;
   @readonly dmDeviceType: Optional<i32>;
+  @readonly highQualityRecordingSupported: Optional<bool>;
   @readonly model: Optional<String>;
   @readonly capabilities: Optional<Array<AudioStreamInfo>>;
 }
@@ -819,6 +820,13 @@ struct CurrentOutputDeviceChangedEvent {
   recommendedAction: OutputDeviceChangeRecommendedAction;
 }
 
+enum BluetoothAndNearlinkPreferredRecordCategory: i32 {
+  PREFERRED_NONE = 0,
+  PREFERRED_DEFAULT = 1,
+  PREFERRED_LOW_LATENCY = 2,
+  PREFERRED_HIGH_QUALITY = 3,
+}
+
 interface AudioSessionManager {
   @gen_promise("activateAudioSession")
   ActivateAudioSessionSync(strategy: AudioSessionStrategy): void;
@@ -838,6 +846,21 @@ interface AudioSessionManager {
   SetDefaultOutputDeviceSync(deviceType: DeviceType): void;
 
   EnableMuteSuggestionWhenMixWithOthers(enable: bool): void;
+
+  GetAvailableDevices(deviceUsage: DeviceUsage): Array<AudioDeviceDescriptor>;
+
+  @gen_promise("selectMediaInputDevice")
+  SelectMediaInputDeviceSync(inputAudioDevice: AudioDeviceDescriptor): void;
+
+  GetSelectedMediaInputDevice(): AudioDeviceDescriptor;
+
+  @gen_promise("clearSelectedMediaInputDevice")
+  ClearSelectedMediaInputDeviceSync(): void;
+
+  @gen_promise("setBluetoothAndNearlinkPreferredRecordCategory")
+  SetBluetoothAndNearlinkPreferredRecordCategorySync(category: BluetoothAndNearlinkPreferredRecordCategory): void;
+
+  GetBluetoothAndNearlinkPreferredRecordCategory(): BluetoothAndNearlinkPreferredRecordCategory;
 
   OnAudioSessionDeactivated(callback: (data: AudioSessionDeactivatedEvent) => void): void;
   OnAudioSessionStateChanged(callback: (data: AudioSessionStateChangedEvent) => void): void;

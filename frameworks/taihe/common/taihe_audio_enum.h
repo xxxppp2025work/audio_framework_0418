@@ -136,6 +136,7 @@ public:
     static bool IsLegalInputArgumentVolumeMode(int32_t volumeMode);
     static bool IsLegalInputArgumentStreamUsage(int32_t streamUsage);
     static bool IsValidSourceType(int32_t intValue);
+    static bool IsLegalBluetoothAndNearlinkPreferredRecordCategory(uint32_t category);
     static bool IsLegalDeviceUsage(int32_t usage);
     static bool IsLegalInputArgumentSpatializationSceneType(int32_t spatializationSceneType);
     static bool IsLegalInputArgumentSessionScene(int32_t scene);
@@ -178,6 +179,8 @@ public:
         OHOS::AudioStandard::OutputDeviceChangeRecommendedAction action);
     static AudioLoopbackStatus ToTaiheAudioLoopbackStatus(OHOS::AudioStandard::AudioLoopbackStatus status);
     static ohos::multimedia::audio::RenderTarget ToTaiheRenderTarget(OHOS::AudioStandard::RenderTarget target);
+    static BluetoothAndNearlinkPreferredRecordCategory ToTaiheBluetoothAndNearlinkPreferredRecordCategory(
+        OHOS::AudioStandard::BluetoothAndNearlinkPreferredRecordCategory category);
     
     static const std::map<std::string, int32_t> deviceTypeMap;
 };
