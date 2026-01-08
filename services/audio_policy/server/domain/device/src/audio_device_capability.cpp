@@ -29,6 +29,7 @@ std::string RemoteDeviceCapability::GetJsonString() const
     cJSON_AddNumberToObject(interface, "init_volume", initVolume_);
     cJSON_AddBoolToObject(interface, "init_mute_status", initMuteStatus_);
     cJSON_AddStringToObject(interface, "device_name", deviceName_.c_str());
+    cJSON_AddStringToObject(interface, "device_info", deviceInfo_.c_str());
     cJSON_AddNumberToObject(interface, "protocol", protocol_);
     char *pChar = cJSON_PrintUnformatted(interface);
     CHECK_AND_RETURN_RET_LOG(pChar != nullptr, "", "pChar is null");
@@ -66,6 +67,12 @@ void RemoteDeviceCapability::FromJsonString(const std::string &jsonString)
     if (deviceNameObj && cJSON_IsString(deviceNameObj)) {
         deviceName_ = deviceNameObj->valuestring;
     }
+
+    cJSON *deviceInfoObj = cJSON_GetObjectItem(root, "device_info");
+    if (deviceInfoObj && cJSON_IsString(deviceInfoObj)) {
+        deviceInfo_ = deviceInfoObj->valuestring;
+    }
+
     cJSON *protocolObj = cJSON_GetObjectItem(root, "protocol");
     if (protocolObj && cJSON_IsNumber(protocolObj)) {
         protocol_ = static_cast<int32_t>(protocolObj->valueint);

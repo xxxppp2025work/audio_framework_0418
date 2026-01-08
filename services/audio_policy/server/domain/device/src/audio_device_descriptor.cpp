@@ -661,13 +661,12 @@ void AudioDeviceDescriptor::SetDeviceCapability(const std::list<DeviceStreamInfo
     channelIndexMasks_ = channelIndexMasks;
 }
 
-void AudioDeviceDescriptor::SetExtraDeviceInfo(const DStatusInfo &statusInfo, bool hasSystemPermission)
+void AudioDeviceDescriptor::SetExtraDeviceInfo(uint16_t dmDeviceType, std::string dmDeviceInfo,
+    bool hasSystemPermission)
 {
-    if (statusInfo.model == "hiplay") { model_ = "hiplay"; }
-    networkId_ = statusInfo.networkId;
-    dmDeviceType_ = statusInfo.dmDeviceType;
+    dmDeviceType_ = dmDeviceType;
     connectState_ = dmDeviceType_ == DM_DEVICE_TYPE_WIFI_SOUNDBOX ? VIRTUAL_CONNECTED : CONNECTED;
-    dmDeviceInfo_ = hasSystemPermission ? statusInfo.dmDeviceInfo : "";
+    dmDeviceInfo_ = hasSystemPermission ? dmDeviceInfo : "";
 }
 
 bool AudioDeviceDescriptor::IsSameDeviceDesc(const AudioDeviceDescriptor &deviceDescriptor) const

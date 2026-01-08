@@ -30,6 +30,7 @@ public:
     int32_t initVolume_ = REMOTE_DEFAULT_VOLUME;
     bool initMuteStatus_ = false;
     std::string deviceName_ = "";
+    std::string deviceInfo_ = "";
     int32_t protocol_ = 0;
 
     std::string GetJsonString() const;

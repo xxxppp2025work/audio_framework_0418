@@ -30,6 +30,7 @@ namespace OHOS {
 namespace AudioStandard {
 constexpr size_t AUDIO_DEVICE_INFO_SIZE_LIMIT = 30;
 constexpr uint32_t BASE_DEC = 10;
+constexpr uint32_t BASE_HEX = 16;
 
 template<typename T> bool MarshallingSetInt32(const std::set<T> &value, Parcel &parcel)
 {
@@ -197,6 +198,13 @@ static bool StringToNum(const std::string &str, uint64_t &num)
     char *endPtr = nullptr;
     num = std::strtoull(str.c_str(), &endPtr, BASE_DEC);
     return endPtr != nullptr && *endPtr == '\0';
+}
+
+static uint64_t HexStrToNum(const std::string &str)
+{
+    char *endPtr = nullptr;
+    uint64_t num = std::strtoull(str.c_str(), &endPtr, BASE_HEX);
+    return endPtr != nullptr && *endPtr == '\0' ? num : 0;
 }
 } // namespace AudioStandard
 } // namespace OHOS
