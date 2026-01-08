@@ -112,7 +112,7 @@ public:
     void SetDeviceCapability(const std::list<DeviceStreamInfo> &audioStreamInfo, int32_t channelMask,
         int32_t channelIndexMasks = 0);
 
-    void SetExtraDeviceInfo(const DStatusInfo &statusInfo, bool hasSystemPermission);
+    void SetExtraDeviceInfo(uint16_t dmDeviceType, std::string dmDeviceInfo, bool hasSystemPermission);
 
     void SetDeviceSupportMmap(const uint32_t deviceSupportMmap);
 

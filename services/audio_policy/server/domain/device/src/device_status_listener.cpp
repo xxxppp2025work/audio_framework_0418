@@ -127,7 +127,7 @@ static void ParseDeviceExtraInfo(std::string &info, DStatusInfo &statusInfo)
     std::vector<std::string> strList = SplitStr(deviceExtraInfoStr, ',');
     CHECK_AND_RETURN_LOG(strList.size() == 3, "invalid extra info num"); // 3:member num
     statusInfo.dmDeviceInfo = deviceExtraInfoStr; // str: deviceSN,dmDeviceType,isStereo
-    statusInfo.dmDeviceType = static_cast<uint16_t>(std::stoul(strList[1], nullptr, HEX_BASE)); // 1: dmDeviceType
+    statusInfo.dmDeviceType = static_cast<uint16_t>(HexStrToNum(strList[1])); // 1:dmDeviceType
 }
 
 static void ReceviceDistributedInfo(struct ServiceStatus* serviceStatus, std::string & info,
