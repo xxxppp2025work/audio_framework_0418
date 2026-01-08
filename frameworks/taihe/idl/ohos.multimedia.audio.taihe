@@ -428,6 +428,9 @@ interface AudioRoutingManager {
   OffPreferOutputDeviceChangeForRendererInfo(callback: Optional<(data: Array<AudioDeviceDescriptor>) => void>): void;
   OffDeviceChange(callback: Optional<(data: DeviceChangeAction) => void>): void;
   OffAvailableDeviceChange(callback: Optional<(data: DeviceChangeAction) => void>): void;
+
+  OnPreferredOutputDeviceChangeByFilter(filter: AudioRendererFilter, callback: (data: Array<AudioDeviceDescriptor>) => void): void;
+  OffPreferredOutputDeviceChangeByFilter(callback: Optional<(data: Array<AudioDeviceDescriptor>) => void>): void;
 }
 
 interface AudioStreamManager {
@@ -450,6 +453,7 @@ interface AudioStreamManager {
   IsStreamActive(streamUsage: StreamUsage): bool;
 
   IsAcousticEchoCancelerSupported(sourceType: SourceType): bool;
+  isIntelligentNoiseReductionEnabledForCurrentDevice(sourceType: SourceType): bool;
 
   IsRecordingAvailable(capturerInfo: AudioCapturerInfo): bool;
 
