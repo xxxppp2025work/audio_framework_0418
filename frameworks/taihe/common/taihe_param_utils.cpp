@@ -185,7 +185,16 @@ int32_t TaiheParamUtils::GetCapturerOptions(OHOS::AudioStandard::AudioCapturerOp
     status = GetCapturerInfo(opts->capturerInfo, options.capturerInfo);
     CHECK_AND_RETURN_RET_LOG(status == AUDIO_OK, status, "ParseCapturerInfo failed");
 
-    CHECK_AND_RETURN_RET_LOG(status == AUDIO_OK, status, "ParsePlaybackCaptureConfig failed");
+    if (options.preferredInputDevice.has_value()) {
+        std::shared_ptr<OHOS::AudioStandard::AudioDeviceDescriptor> device =
+        std::make_shared<OHOS::AudioStandard::AudioDeviceDescriptor>();
+        bool argTransFlag = false;
+        status = TaiheParamUtils::GetAudioDeviceDescriptor(device, argTransFlag, options.preferredInputDevice.value());
+        CHECK_AND_RETURN_RET_LOG(status == AUDIO_OK, status, "Parse PreferInputDevice failed");
+        CHECK_AND_RETURN_RET_LOG(argTransFlag, AUDIO_ERR, "PreferInputDevice argTransFlag is false");
+        opts->preferredInputDevice = device;
+    }
+
     AUDIO_INFO_LOG("ParseCapturerOptions, without playbackCaptureConfig");
     return AUDIO_OK;
 }
@@ -589,6 +598,10 @@ VolumeEvent TaiheParamUtils::SetValueVolumeEvent(const OHOS::AudioStandard::Volu
         .updateUi = volumeEvent.updateUi,
         .volumeGroupId = volumeEvent.volumeGroupId,
         .networkId = ::taihe::string(volumeEvent.networkId),
+        .volumeMode = taihe::optional<AudioVolumeMode>(std::in_place_t{},
+            TaiheAudioEnum::GetJsAudioVolumeMode(volumeEvent.volumeMode)),
+        .percentage = taihe::optional<int32_t>(std::in_place_t{}, volumeEvent.volumeDegree),
+        
     };
     return taiheVolumeEvent;
 }

@@ -99,6 +99,8 @@ static const std::map<OHOS::AudioStandard::StreamUsage, StreamUsage> STREAM_USAG
         StreamUsage::key_t::STREAM_USAGE_VIDEO_COMMUNICATION},
     {OHOS::AudioStandard::StreamUsage::STREAM_USAGE_VOICE_CALL_ASSISTANT,
         StreamUsage::key_t::STREAM_USAGE_VOICE_CALL_ASSISTANT},
+    {OHOS::AudioStandard::StreamUsage::STREAM_USAGE_ANNOUNCEMENT, StreamUsage::key_t::STREAM_USAGE_ANNOUNCEMENT},
+    {OHOS::AudioStandard::StreamUsage::STREAM_USAGE_EMERGENCY, StreamUsage::key_t::STREAM_USAGE_EMERGENCY},
 };
 
 static const std::map<OHOS::AudioStandard::SourceType, SourceType> SOURCE_TYPE_TAIHE_MAP = {
@@ -341,7 +343,11 @@ const std::map<std::string, int32_t> TaiheAudioEnum::deviceTypeMap = {
     {"WIRED_HEADPHONES", OHOS::AudioStandard::DeviceType::DEVICE_TYPE_WIRED_HEADPHONES},
     {"BLUETOOTH_SCO", OHOS::AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_SCO},
     {"BLUETOOTH_A2DP", OHOS::AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP},
+    {"BLUETOOTH_SPP", OHOS::AudioStandard::DeviceType::DEVICE_TYPE_BT_SPP},
     {"NEARLINK", OHOS::AudioStandard::DeviceType::DEVICE_TYPE_NEARLINK},
+    {"NEARLINK_PORT", OHOS::AudioStandard::DeviceType::DEVICE_TYPE_NEARLINK_PORT},
+    {"SYSTEM_PRIVATE", OHOS::AudioStandard::DeviceType::DEVICE_TYPE_SYSTEM_PRIVATE},
+    {"HEARING_AID", OHOS::AudioStandard::DeviceType::DEVICE_TYPE_HEARING_AID},
     {"MIC", OHOS::AudioStandard::DeviceType::DEVICE_TYPE_MIC},
     {"WAKEUP", OHOS::AudioStandard::DeviceType::DEVICE_TYPE_WAKEUP},
     {"USB_HEADSET", OHOS::AudioStandard::DeviceType::DEVICE_TYPE_USB_HEADSET},
@@ -416,6 +422,28 @@ static const std::map<OHOS::AudioStandard::BluetoothAndNearlinkPreferredRecordCa
         BluetoothAndNearlinkPreferredRecordCategory::key_t::PREFERRED_LOW_LATENCY},
     {OHOS::AudioStandard::BluetoothAndNearlinkPreferredRecordCategory::PREFERRED_HIGH_QUALITY,
         BluetoothAndNearlinkPreferredRecordCategory::key_t::PREFERRED_HIGH_QUALITY},
+};
+
+static const std::map<OHOS::AudioStandard::AudioLoopbackReverbPreset,
+    AudioLoopbackReverbPreset> AUDIO_LOOPBACK_REVERB_PRESET_TAIHE_MAP = {
+    {OHOS::AudioStandard::AudioLoopbackReverbPreset::REVERB_PRESET_ORIGINAL,
+        AudioLoopbackReverbPreset::key_t::ORIGINAL},
+    {OHOS::AudioStandard::AudioLoopbackReverbPreset::REVERB_PRESET_KTV,
+        AudioLoopbackReverbPreset::key_t::KTV},
+    {OHOS::AudioStandard::AudioLoopbackReverbPreset::REVERB_PRESET_THEATER,
+        AudioLoopbackReverbPreset::key_t::THEATER},
+    {OHOS::AudioStandard::AudioLoopbackReverbPreset::REVERB_PRESET_CONCERT,
+        AudioLoopbackReverbPreset::key_t::CONCERT},
+};
+
+static const std::map<OHOS::AudioStandard::AudioLoopbackEqualizerPreset,
+    AudioLoopbackEqualizerPreset> AUDIO_LOOPBACK_EQUALIZER_PRESET_TAIHE_MAP = {
+    {OHOS::AudioStandard::AudioLoopbackEqualizerPreset::EQUALIZER_PRESET_FLAT,
+        AudioLoopbackEqualizerPreset::key_t::FLAT},
+    {OHOS::AudioStandard::AudioLoopbackEqualizerPreset::EQUALIZER_PRESET_FULL,
+        AudioLoopbackEqualizerPreset::key_t::FULL},
+    {OHOS::AudioStandard::AudioLoopbackEqualizerPreset::EQUALIZER_PRESET_BRIGHT,
+        AudioLoopbackEqualizerPreset::key_t::BRIGHT},
 };
 
 bool TaiheAudioEnum::IsLegalInputArgumentInterruptMode(int32_t interruptMode)
@@ -725,6 +753,25 @@ OHOS::AudioStandard::StreamUsage TaiheAudioEnum::GetNativeStreamUsageFir(int32_t
             break;
     }
 
+    return result;
+}
+
+AudioVolumeMode TaiheAudioEnum::GetJsAudioVolumeMode(OHOS::AudioStandard::AudioVolumeMode audioVolumeMode)
+{
+    AudioVolumeMode result = TaiheAudioEnum::ToTaiheAudioVolumeMode(
+        OHOS::AudioStandard::AudioVolumeMode::AUDIOSTREAM_VOLUMEMODE_SYSTEM_GLOBAL);
+    switch (audioVolumeMode) {
+        case OHOS::AudioStandard::AudioVolumeMode::AUDIOSTREAM_VOLUMEMODE_SYSTEM_GLOBAL:
+            result = TaiheAudioEnum::ToTaiheAudioVolumeMode(audioVolumeMode);
+            break;
+        case OHOS::AudioStandard::AudioVolumeMode::AUDIOSTREAM_VOLUMEMODE_APP_INDIVIDUAL:
+            result = TaiheAudioEnum::ToTaiheAudioVolumeMode(audioVolumeMode);
+            break;
+        default:
+            result = TaiheAudioEnum::ToTaiheAudioVolumeMode(
+                OHOS::AudioStandard::AudioVolumeMode::AUDIOSTREAM_VOLUMEMODE_SYSTEM_GLOBAL);
+            break;
+    }
     return result;
 }
 
@@ -1132,6 +1179,39 @@ bool TaiheAudioEnum::IsLegalInputArgumentAudioLoopbackMode(int32_t inputMode)
     return result;
 }
 
+bool TaiheAudioEnum::IsLegalInputArgumentAudioLoopbackReverbPreset(int32_t preset)
+{
+    bool result = false;
+    switch (preset) {
+        case OHOS::AudioStandard::AudioLoopbackReverbPreset::REVERB_PRESET_ORIGINAL:
+        case OHOS::AudioStandard::AudioLoopbackReverbPreset::REVERB_PRESET_KTV:
+        case OHOS::AudioStandard::AudioLoopbackReverbPreset::REVERB_PRESET_THEATER:
+        case OHOS::AudioStandard::AudioLoopbackReverbPreset::REVERB_PRESET_CONCERT:
+            result = true;
+            break;
+        default:
+            result = false;
+            break;
+    }
+    return result;
+}
+
+bool TaiheAudioEnum::IsLegalInputArgumentAudioLoopbackEqualizerPreset(int32_t preset)
+{
+    bool result = false;
+    switch (preset) {
+        case OHOS::AudioStandard::AudioLoopbackEqualizerPreset::EQUALIZER_PRESET_FLAT:
+        case OHOS::AudioStandard::AudioLoopbackEqualizerPreset::EQUALIZER_PRESET_FULL:
+        case OHOS::AudioStandard::AudioLoopbackEqualizerPreset::EQUALIZER_PRESET_BRIGHT:
+            result = true;
+            break;
+        default:
+            result = false;
+            break;
+    }
+    return result;
+}
+
 OHOS::AudioStandard::AudioScene TaiheAudioEnum::GetJsAudioScene(OHOS::AudioStandard::AudioScene audioScene)
 {
     OHOS::AudioStandard::AudioScene newAudioScene = OHOS::AudioStandard::AudioScene::AUDIO_SCENE_DEFAULT;
@@ -1505,4 +1585,30 @@ BluetoothAndNearlinkPreferredRecordCategory TaiheAudioEnum::ToTaiheBluetoothAndN
     }
     return iter->second;
 }
+
+AudioLoopbackReverbPreset TaiheAudioEnum::ToTaiheAudioLoopbackReverbPreset(
+    OHOS::AudioStandard::AudioLoopbackReverbPreset preset)
+{
+    auto iter = AUDIO_LOOPBACK_REVERB_PRESET_TAIHE_MAP.find(preset);
+    if (iter == AUDIO_LOOPBACK_REVERB_PRESET_TAIHE_MAP.end()) {
+        AUDIO_WARNING_LOG("ToTaiheAudioLoopbackReverbPreset invalid set: %{public}d", static_cast<int32_t>(preset));
+        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_SYSTEM, "ToTaiheAudioLoopbackReverbPreset fail");
+        return AudioLoopbackReverbPreset::key_t::ORIGINAL;
+    }
+    return iter->second;
+}
+
+AudioLoopbackEqualizerPreset TaiheAudioEnum::ToTaiheAudioLoopbackEqualizerPreset(
+    OHOS::AudioStandard::AudioLoopbackEqualizerPreset preset)
+{
+    auto iter = AUDIO_LOOPBACK_EQUALIZER_PRESET_TAIHE_MAP.find(preset);
+    if (iter == AUDIO_LOOPBACK_EQUALIZER_PRESET_TAIHE_MAP.end()) {
+        AUDIO_WARNING_LOG("ToTaiheAudioLoopbackEqualizerPreset invalid set: %{public}d", static_cast<int32_t>(preset));
+        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_SYSTEM, "ToTaiheAudioLoopbackEqualizerPreset fail");
+        return AudioLoopbackEqualizerPreset::key_t::FLAT;
+    }
+    return iter->second;
+}
+
+
 } // namespace ANI::Audio
