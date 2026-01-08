@@ -2562,6 +2562,12 @@ int32_t AudioPolicyServer::GetPersistentMicMuteState(bool &mute)
     return SUCCESS;
 }
 
+int32_t AudioPolicyServer::VerifyClientMicPermission(bool &ret)
+{
+   ret = VerifyPermission(MICROPHONE_PERMISSION);
+   return SUCCESS;
+}
+
 // deprecated since 9.
 int32_t AudioPolicyServer::IsMicrophoneMuteLegacy(bool &mute)
 {

@@ -87,6 +87,7 @@ interface IAudioPolicy {
     void GetAudioScene([out] int retScene);
     void SetMicrophoneMute([in] boolean isMute);
     void SetMicrophoneMuteAudioConfig([in] boolean isMute);
+    void VerifyClientMicPermission([out] boolean ret);
     void IsMicrophoneMuteLegacy([out] boolean retIsMute);
     void IsMicrophoneMute([out] boolean retIsMute);
     void SetAudioInterruptCallback([in] unsigned int sessionID, [in] IRemoteObject object, [in] unsigned int clientUid, [in] int zoneId); /* zoneID default value: 0 -- local device */

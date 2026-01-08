@@ -459,6 +459,15 @@ bool AudioPolicyManager::GetPersistentMicMuteState()
     return mute;
 }
 
+bool AudioPolicyManager::VerifyClientMicPermission()
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, false, "audio policy manager proxy is NULL.");
+    bool ret = true;
+    gsp->VerifyClientMicPermission(ret);
+    return ret;
+}
+
 bool AudioPolicyManager::IsMicrophoneMuteLegacy()
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();

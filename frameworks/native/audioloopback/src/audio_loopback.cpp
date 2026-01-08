@@ -45,11 +45,8 @@ namespace {
 
 std::shared_ptr<AudioLoopback> AudioLoopback::CreateAudioLoopback(AudioLoopbackMode mode, const AppInfo &appInfo)
 {
-    Security::AccessToken::AccessTokenID tokenId = appInfo.appTokenId;
-    tokenId = (tokenId == Security::AccessToken::INVALID_TOKENID) ? IPCSkeleton::GetCallingTokenID() : tokenId;
-    int res = Security::AccessToken::AccessTokenKit::VerifyAccessToken(tokenId, MICROPHONE_PERMISSION);
-    CHECK_AND_RETURN_RET_LOG(res == Security::AccessToken::PermissionState::PERMISSION_GRANTED,
-        nullptr, "Permission denied [tid:%{public}d]", tokenId);
+    CHECK_AND_RETURN_RET_LOG(AudioPolicyManager::GetInstance().VerifyClientMicPermission(),
+        nullptr, "Permission denied");
     static std::shared_ptr<AudioLoopback> instance = std::make_shared<AudioLoopbackPrivate>(mode, appInfo);
     return instance;
 }

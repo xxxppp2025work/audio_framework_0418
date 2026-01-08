@@ -178,6 +178,8 @@ public:
 
     bool GetPersistentMicMuteState();
 
+    bool VerifyClientMicPermission();
+
     bool IsMicrophoneMuteLegacy();
 
     bool IsMicrophoneMute();

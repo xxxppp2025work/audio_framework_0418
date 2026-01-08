@@ -249,7 +249,9 @@ public:
 
     int32_t GetPersistentMicMuteState(bool &mute) override;
 
-    int32_t IsMicrophoneMuteLegacy(bool &mute) override;
+    int32_t VerifyClientMicPermission(bool &ret) override;
+
+    int32_t IsMicrophoneMuteLegacy(bool &mute) override;    
 
     int32_t IsMicrophoneMute(bool &mute) override;
 
