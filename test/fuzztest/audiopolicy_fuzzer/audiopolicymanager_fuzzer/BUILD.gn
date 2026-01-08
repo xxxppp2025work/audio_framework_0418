@@ -122,7 +122,7 @@ ohos_fuzztest("AudioPolicyManagerFuzzTest") {
 
   if (bluetooth_part_enable == true) {
     deps +=
-        [ "../../../frameworks/native/bluetoothclient:audio_bluetooth_client" ]
+        [ "../../../../frameworks/native/bluetoothclient:audio_bluetooth_client" ]
     external_deps += [ "bluetooth:btframework" ]
   }
 
