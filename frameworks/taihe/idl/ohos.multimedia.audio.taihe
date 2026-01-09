@@ -428,12 +428,14 @@ interface AudioRoutingManager {
   OnDeviceChange(deviceFlag: DeviceFlag, callback: (data: DeviceChangeAction) => void): void;
   OnAvailableDeviceChange(deviceUsage: DeviceUsage, callback: (data: DeviceChangeAction) => void): void;
   OnPreferOutputDeviceChangeForRendererInfo(rendererInfo: AudioRendererInfo, callback: (data: Array<AudioDeviceDescriptor>) => void): void;
+  OnPreferredOutputDeviceChangeByFilter(filter: AudioRendererFilter, callback: (data: Array<AudioDeviceDescriptor>) => void): void;
 
   OffMicBlockStatusChanged(callback: Optional<(data: DeviceBlockStatusInfo) => void>): void;
   OffPreferredInputDeviceChangeForCapturerInfo(callback: Optional<(data: Array<AudioDeviceDescriptor>) => void>): void;
   OffPreferOutputDeviceChangeForRendererInfo(callback: Optional<(data: Array<AudioDeviceDescriptor>) => void>): void;
   OffDeviceChange(callback: Optional<(data: DeviceChangeAction) => void>): void;
   OffAvailableDeviceChange(callback: Optional<(data: DeviceChangeAction) => void>): void;
+  OffPreferredOutputDeviceChangeByFilter(callback: Optional<(data: Array<AudioDeviceDescriptor>) => void>): void;
 }
 
 interface AudioStreamManager {
@@ -456,6 +458,8 @@ interface AudioStreamManager {
   IsStreamActive(streamUsage: StreamUsage): bool;
 
   IsAcousticEchoCancelerSupported(sourceType: SourceType): bool;
+
+  IsIntelligentNoiseReductionEnabledForCurrentDevice(sourceType: SourceType): bool;
 
   IsRecordingAvailable(capturerInfo: AudioCapturerInfo): bool;
 
