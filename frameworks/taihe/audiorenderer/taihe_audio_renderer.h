@@ -33,11 +33,10 @@ using namespace ohos::multimedia::audio;
 class AudioRendererImpl {
 public:
     AudioRendererImpl(const OHOS::AudioStandard::AudioRendererOptions &rendererOptions);
-    AudioRendererImpl(AudioRendererImpl &&rendererImpl);
     ~AudioRendererImpl() = default;
 
     static void CreateRendererFailed();
-    static std::shared_ptr<AudioRendererImpl> CreateAudioRendererNativeObject();
+    static AudioRendererOrNull CreateAudioRendererNativeObject();
     static AudioRendererOrNull CreateAudioRendererWrapper(OHOS::AudioStandard::AudioRendererOptions rendererOptions);
 
 #if !defined(ANDROID_PLATFORM) && !defined(IOS_PLATFORM)
