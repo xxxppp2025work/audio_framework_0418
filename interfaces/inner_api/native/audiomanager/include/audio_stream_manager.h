@@ -19,7 +19,8 @@
 #include <iostream>
 #include <map>
 #include "audio_effect.h"
-#include "audio_system_manager.h"
+#include "audio_policy_interface.h"
+#include "audio_stream_types.h"
 #include "audio_stream_change_info.h"
 
 namespace OHOS {

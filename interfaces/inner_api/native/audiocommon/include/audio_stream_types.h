@@ -18,6 +18,7 @@
 
 #include "audio_stutter.h"
 #include "audio_stream_info.h"
+#include "audio_device_descriptor.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -69,6 +70,47 @@ public:
         const std::string& condition, const std::string& value) = 0;
 
     virtual void OnHdiRouteStateChange(const std::string &networkId, bool enable) = 0;
+};
+
+class AudioCollaborationEnabledChangeForCurrentDeviceCallback {
+public:
+    virtual ~AudioCollaborationEnabledChangeForCurrentDeviceCallback() = default;
+    /**
+     * @brief AudioCollaborationEnabledChangeForCurrentDeviceCallback will be executed
+     *  when collboration enabled state changes
+     *
+     * @param enabled the collboration enabled state for current device.
+     * @since 20
+     */
+    virtual void OnCollaborationEnabledChangeForCurrentDevice(const bool &enabled) {}
+};
+
+class AudioNnStateChangeCallback {
+public:
+    virtual ~AudioNnStateChangeCallback() = default;
+
+    virtual void OnNnStateChange(const int32_t &nnState) = 0;
+};
+
+class AudioCapturerSourceCallback {
+public:
+    virtual ~AudioCapturerSourceCallback() = default;
+    virtual void OnCapturerState(bool isActive) = 0;
+};
+
+class WakeUpSourceCloseCallback {
+public:
+    virtual ~WakeUpSourceCloseCallback() = default;
+    virtual void OnWakeupClose() = 0;
+};
+
+class WakeUpSourceCallback : public AudioCapturerSourceCallback, public WakeUpSourceCloseCallback {
+public:
+    virtual ~WakeUpSourceCallback() = default;
+    // Stop all listening capturers from sending false callbacks;
+    // when all capturers have stopped, allow one capturer to start sending true callbacks
+    virtual void OnCapturerState(bool isActive) = 0;
+    virtual void OnWakeupClose() = 0;
 };
 } // namespace AudioStandard
 } // namespace OHOS
