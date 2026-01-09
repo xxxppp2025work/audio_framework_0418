@@ -577,7 +577,7 @@ int32_t CapturerInServer::StartInner()
 
     std::shared_ptr<AudioDeviceDescriptor> deviceDesc = CoreServiceHandler::GetInstance().GetDeviceBySessionId(
         streamIndex_);
-    if (deviceDesc != nullptr && deviceDesc->isRemote()) {
+    if (deviceDesc != nullptr && deviceDesc->IsRemote()) {
         stream_->TriggerAppsUidUpdate();
     }
 
