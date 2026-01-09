@@ -1418,6 +1418,9 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_ConnectNodes_011, TestSize.Le
 }
 
 /**
+ * @tc.name  : Test OH_AudioSuiteEngine_ConnectNodes.
+
+/**
  * @tc.name  : Test OH_AudioSuiteEngine_DisconnectNodes.
  * @tc.number: OH_AudioSuiteEngine_DisconnectNodes_001
  * @tc.desc  : Test nullptr.

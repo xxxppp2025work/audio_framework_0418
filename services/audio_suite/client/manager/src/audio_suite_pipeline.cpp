@@ -511,7 +511,8 @@ int32_t AudioSuitePipeline::SetAudioFormat(uint32_t nodeId, AudioFormat audioFor
             return;
         }
 
-        if (pipelineState_ != PIPELINE_STOPPED) {
+        if ((pipelineState_ == PIPELINE_STOPPED) &&
+            ) {
             AUDIO_ERR_LOG("SetAudioFormat failed, pipeline is not stop.");
             TriggerCallback(SET_AUDIO_FORMAT, ERR_ILLEGAL_STATE);
             return;
@@ -532,7 +533,8 @@ int32_t AudioSuitePipeline::SetRequestDataCallback(uint32_t nodeId,
     CHECK_AND_RETURN_RET_LOG(IsInit(), ERR_ILLEGAL_STATE, "pipeline not init, can not SetRequestDataCallback.");
 
     auto request = [this, nodeId, callback]() {
-        if (pipelineState_ != PIPELINE_STOPPED) {
+        if ((pipelineState_ == PIPELINE_STOPPED) &&
+            ) {
             AUDIO_ERR_LOG("SetRequestDataCallback failed, pipelineState status is not stopped.");
             TriggerCallback(SET_WRITEDATA_CALLBACK, ERR_ILLEGAL_STATE);
             return;
