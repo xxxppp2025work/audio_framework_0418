@@ -512,8 +512,8 @@ int32_t AudioSuitePipeline::SetAudioFormat(uint32_t nodeId, AudioFormat audioFor
         }
 
         if ((pipelineState_ == PIPELINE_RUNNING) &&
-            ((outputNode_ == nullptr) || (IsDirectConnected(nodeId, outputNode_->GetAudioNodeId())))) {
-            AUDIO_ERR_LOG("SetAudioFormat failed, pipeline is not stop.");
+            ((outputNode_ == nullptr) || (IsConnected(outputNode_->GetAudioNodeId(), nodeId)))) {
+            AUDIO_ERR_LOG("SetAudioFormat failed, pipeline status is running.");
             TriggerCallback(SET_AUDIO_FORMAT, ERR_ILLEGAL_STATE);
             return;
         }
@@ -534,8 +534,8 @@ int32_t AudioSuitePipeline::SetRequestDataCallback(uint32_t nodeId,
 
     auto request = [this, nodeId, callback]() {
         if ((pipelineState_ == PIPELINE_RUNNING) &&
-            ((outputNode_ == nullptr) || (IsDirectConnected(nodeId, outputNode_->GetAudioNodeId())))) {
-            AUDIO_ERR_LOG("SetRequestDataCallback failed, pipelineState status is not stopped.");
+            ((outputNode_ == nullptr) || (IsConnected(outputNode_->GetAudioNodeId(), nodeId)))) {
+            AUDIO_ERR_LOG("SetRequestDataCallback failed, pipeline status is running.");
             TriggerCallback(SET_WRITEDATA_CALLBACK, ERR_ILLEGAL_STATE);
             return;
         }

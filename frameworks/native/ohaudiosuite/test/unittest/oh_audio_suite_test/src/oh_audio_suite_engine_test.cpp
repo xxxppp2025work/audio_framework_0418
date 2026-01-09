@@ -1473,11 +1473,11 @@ HWTEST(OHAudioSuiteEngineTest, OH_AudioSuiteEngine_ConnectNodes_012, TestSize.Le
     audioFormat.channelCount = AudioChannel::STEREO;
     audioFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_STEREO;
     audioFormat.sampleFormat = AUDIO_SAMPLE_U8;
-    ret = OH_AudioSuiteEngine_SetAudioFormat(inputNodeFormix, audioFormat);
-    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
+    ret = OH_AudioSuiteEngine_SetAudioFormat(inputNodeFormix, &audioFormat);
+    EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_STATE);
 
     ret = OH_AudioSuiteEngine_DestroyPipeline(pipeline);
-    EXPECT_EQ(ret, AUDIOSUITE_ERROR_INVALID_STATE);
+    EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
 
     ret = OH_AudioSuiteEngine_Destroy(audioSuiteEngine);
     EXPECT_EQ(ret, AUDIOSUITE_SUCCESS);
