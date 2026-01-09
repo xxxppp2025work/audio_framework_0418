@@ -834,6 +834,11 @@ enum BluetoothAndNearlinkPreferredRecordCategory: i32 {
   PREFERRED_HIGH_QUALITY = 3,
 }
 
+struct CurrentInputDeviceChangedEvent {
+  devices: Array<AudioDeviceDescriptor>;
+  changeReason: AudioStreamDeviceChangeReason;
+}
+
 interface AudioSessionManager {
   @gen_promise("activateAudioSession")
   ActivateAudioSessionSync(strategy: AudioSessionStrategy): void;
@@ -872,10 +877,14 @@ interface AudioSessionManager {
   OnAudioSessionDeactivated(callback: (data: AudioSessionDeactivatedEvent) => void): void;
   OnAudioSessionStateChanged(callback: (data: AudioSessionStateChangedEvent) => void): void;
   OnCurrentOutputDeviceChanged(callback: (data: CurrentOutputDeviceChangedEvent) => void): void;
+  OnCurrentInputDeviceChanged(callback: (data: CurrentInputDeviceChangedEvent) => void): void;
+  OnAvailableDeviceChange(deviceUsage: DeviceUsage, callback: (data: DeviceChangeAction) => void): void;
 
   OffAudioSessionDeactivated(callback: Optional<(data: AudioSessionDeactivatedEvent) => void>): void;
   OffAudioSessionStateChanged(callback: Optional<(data: AudioSessionStateChangedEvent) => void>): void;
   OffCurrentOutputDeviceChanged(callback: Optional<(data: CurrentOutputDeviceChangedEvent) => void>): void;
+  OffCurrentInputDeviceChanged(callback: Optional<(data: CurrentInputDeviceChangedEvent) => void>): void;
+  OffAvailableDeviceChange(callback: Optional<(data: DeviceChangeAction) => void>): void;
 }
 
 enum EffectFlag: i32 {
@@ -981,7 +990,7 @@ interface AudioCapturer {
   OnMarkReach(frame: i64, callback: (data: i64) => void): void;
 
   OffStateChange(callback: Optional<(data: AudioState) => void>): void;
-  OffAudioInterrupt(callback: Optional<(data: InterruptEvent) => void>): void;
+  OffAudioInterrupt(): void;
   OffInputDeviceChange(callback: Optional<(data:  Array<AudioDeviceDescriptor>) => void>): void;
   OffAudioCapturerChange(callback: Optional<(data: AudioCapturerChangeInfo) => void>): void;
   OffReadData(callback: Optional<(data: @arraybuffer Array<u8>) => void>): void;

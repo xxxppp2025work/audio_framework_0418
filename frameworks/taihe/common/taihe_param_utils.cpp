@@ -878,4 +878,14 @@ AudioDeviceDescriptor TaiheParamUtils::MakeEmptyDeviceDescriptor()
     };
     return emptyDescriptor;
 }
+
+CurrentInputDeviceChangedEvent TaiheParamUtils::SetValueCurrentInputDeviceChangedEvent(
+    const OHOS::AudioStandard::CurrentInputDeviceChangedEvent &event)
+{
+    CurrentInputDeviceChangedEvent currentInputDeviceChangedEvent {
+        .devices = TaiheParamUtils::SetDeviceDescriptors(event.devices),
+        .changeReason = TaiheAudioEnum::ToTaiheAudioStreamDeviceChangeReason(event.changeReason),
+    };
+    return currentInputDeviceChangedEvent;
+}
 } // namespace ANI::Audio
