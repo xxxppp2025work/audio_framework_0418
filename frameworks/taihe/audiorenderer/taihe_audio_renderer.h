@@ -37,7 +37,7 @@ public:
     ~AudioRendererImpl() = default;
 
     static void CreateRendererFailed();
-    static std::shared_ptr<AudioRendererImpl> CreateAudioRendererNativeObject();
+    static AudioRendererOrNull CreateAudioRendererNativeObject();
     static AudioRendererOrNull CreateAudioRendererWrapper(OHOS::AudioStandard::AudioRendererOptions rendererOptions);
 
 #if !defined(ANDROID_PLATFORM) && !defined(IOS_PLATFORM)
