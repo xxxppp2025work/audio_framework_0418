@@ -17,6 +17,7 @@
 #include <gmock/gmock.h>
 #include "audio_suite_tempo_pitch_node.h"
 #include "audio_suite_unittest_tools.h"
+#include "audio_suite_log.h"
 
 using namespace OHOS;
 using namespace AudioStandard;
@@ -89,17 +90,16 @@ int32_t AudioSuiteTempoPitchNodeTest::DoprocessTest(
     std::shared_ptr<AudioSuiteTempoPitchNode> node = std::make_shared<AudioSuiteTempoPitchNode>();
     node->Init();
     std::shared_ptr<MockInputNode> mockInputNode_ = std::make_shared<MockInputNode>();
-    std::shared_ptr<OutputPort<AudioSuitePcmBuffer*>> inputNodeOutputPort =
-        std::make_shared<OutputPort<AudioSuitePcmBuffer*>>(mockInputNode_);
-    inputNodeOutputPort->SetOutputPort(mockInputNode_);
+    OutputPort<AudioSuitePcmBuffer*> inputNodeOutputPort;
+    inputNodeOutputPort.SetOutputPort(mockInputNode_);
     EXPECT_CALL(*mockInputNode_, GetOutputPort())
-        .Times(g_expectedGetOutputPortCalls).WillRepeatedly(::testing::Return(inputNodeOutputPort.get()));
+        .Times(g_expectedGetOutputPortCalls).WillRepeatedly(::testing::Return(&inputNodeOutputPort));
 
     std::string option_value = std::to_string(speed) + "," + std::to_string(pitch);
     int32_t ret = node->SetOptions("speedAndPitch", option_value);
     CHECK_AND_RETURN_RET(ret == SUCCESS, ret);
     node->Connect(mockInputNode_);
-    CHECK_AND_RETURN_RET(inputNodeOutputPort->GetInputNum() == 1, ERROR);
+    CHECK_AND_RETURN_RET(inputNodeOutputPort.GetInputNum() == 1, ERROR);
     OutputPort<AudioSuitePcmBuffer*>* nodeOutputPort = node->GetOutputPort();
 
     size_t frameSizeInput = buffer->GetDataSize();
@@ -119,7 +119,7 @@ int32_t AudioSuiteTempoPitchNodeTest::DoprocessTest(
                 buffer->SetIsFinished(true);
             }
             memcpy_s(buffer->GetPcmData(), frameSizeInput, readPtr, frameSizeInput);
-            inputNodeOutputPort->WriteDataToOutput(buffer.get());
+            inputNodeOutputPort.WriteDataToOutput(buffer.get());
             frameIndex++;
             readPtr += frameSizeInput;
             return SUCCESS;
@@ -131,12 +131,11 @@ int32_t AudioSuiteTempoPitchNodeTest::DoprocessTest(
 
     outFile.close();
     node->DisConnect(mockInputNode_);
-    CHECK_AND_RETURN_RET(inputNodeOutputPort->GetInputNum() == 0, ERROR);
+    CHECK_AND_RETURN_RET(inputNodeOutputPort.GetInputNum() == 0, ERROR);
     testing::Mock::VerifyAndClearExpectations(mockInputNode_.get());
     buffer->SetIsFinished(false);
     node->Flush();
     mockInputNode_.reset();
-    inputNodeOutputPort.reset();
     return SUCCESS;
 }
 
