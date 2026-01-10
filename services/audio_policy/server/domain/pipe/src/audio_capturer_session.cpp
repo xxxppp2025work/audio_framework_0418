@@ -22,6 +22,7 @@
 #include "parameter.h"
 #include "parameters.h"
 #include "audio_policy_log.h"
+#include "audio_system_manager.h"
 
 #include "audio_policy_utils.h"
 #include "audio_core_service.h"

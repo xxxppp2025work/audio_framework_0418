@@ -26,6 +26,7 @@
 #include "audio_adapter_manager.h"
 #include "audio_device_status.h"
 #include "audio_pipe_manager.h"
+#include "audio_system_manager.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B87
