@@ -41,6 +41,7 @@
 #include "audio_volume_manager.h"
 #include "audio_a2dp_offload_manager.h"
 #include "audio_service_enum.h"
+#include "audio_system_manager.h"
 
 namespace OHOS {
 namespace AudioStandard {
