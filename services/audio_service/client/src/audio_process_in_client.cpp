@@ -169,9 +169,14 @@ public:
     int32_t GetStaticBufferInfo(StaticBufferInfo &staticBufferInfo) override;
 
     int32_t SetStaticRenderRate(AudioRendererRate renderRate) override;
+
+    int32_t SetFirstFrameWritingCallback(
+        const std::shared_ptr<AudioRendererFirstFrameWritingCallback> &callback) override;
+
+    void SetFirstFrameState(bool value) override;
+
     static const sptr<IStandardAudioService> GetAudioServerProxy();
     static void AudioServerDied(pid_t pid, pid_t uid);
-
 private:
 
     bool InitAudioBuffer();
@@ -305,6 +310,7 @@ private:
     std::shared_ptr<StaticBufferEventCallback> audioStaticBufferEventCallback_ = nullptr;
     std::function<void()> sendStaticRecreateFunc_ = nullptr;
     std::mutex staticBufferMutex_;
+    std::shared_ptr<AudioRendererFirstFrameWritingCallback> firstFrameWritingCb_ = nullptr;
 };
 
 // ProcessCbImpl --> sptr | AudioProcessInClientInner --> shared_ptr
@@ -1822,6 +1828,13 @@ void AudioProcessInClientInner::CheckOperations()
             audioStaticBufferEventCallback_->OnStaticBufferEvent(LOOP_END_EVENT);
             audioBuffer_->SetIsNeedSendLoopEndCallback(false);
         }
+        CHECK_AND_RETURN_LOG(firstFrameWritingCb_ != nullptr, "firstFrameWritingCb is nullptr");
+        if (audioBuffer_->isFirstFrame()) {
+            uint64_t latency = 0;
+            (void)GetLatency(latency);
+            firstFrameWritingCb_->OnFirstFrameWriting(latency);
+            audioBuffer_->SetIsFirstFrame(false);
+        }
         return;
     }
 }
@@ -1879,6 +1892,23 @@ int32_t AudioProcessInClientInner::SetStaticRenderRate(AudioRendererRate renderR
     CHECK_AND_RETURN_RET_LOG(processProxy_ != nullptr,
         ERR_NULL_POINTER, "SetStaticRenderRate processProxy_ is nullptr");
     return processProxy_->SetStaticRenderRate(renderRate);
+}
+
+int32_t AudioProcessInClientInner::SetFirstFrameWritingCallback(
+    const std::shared_ptr<AudioRendererFirstFrameWritingCallback> &callback)
+{
+    CHECK_AND_RETURN_RET_LOG(processConfig_.rendererInfo.isStatic, ERROR_UNSUPPORTED, "not support!");
+    CHECK_AND_RETURN_RET_LOG(processProxy_ != nullptr,
+        ERR_NULL_POINTER, "SetStaticRenderRate processProxy_ is nullptr");
+    firstFrameWritingCb_ = callback;
+    return SUCCESS;
+}
+
+void AudioProcessInClientInner::SetIsFirstFrame(bool value)
+{
+    CHECK_AND_RETURN_LOG(processConfig_.rendererInfo.isStatic, "not support!");
+    CHECK_AND_RETURN_LOG(audioBuffer_ != nullptr, "audioBuffer is nullptr");
+    audioBuffer_->SetIsFirstFrame(value);
 }
 
 } // namespace AudioStandard

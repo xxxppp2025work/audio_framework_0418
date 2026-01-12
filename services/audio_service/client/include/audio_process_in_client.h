@@ -157,6 +157,11 @@ public:
     virtual int32_t SetLoopTimes(int64_t bufferLoopTimes) = 0;
 
     virtual int32_t SetStaticRenderRate(AudioRendererRate renderRate) = 0;
+
+    virtual int32_t SetFirstFrameWritingCallback(
+        const std::shared_ptr<AudioRendererFirstFrameWritingCallback> &callback) = 0;
+
+    virtual void SetIsFirstFrame(bool value) = 0;
 };
 } // namespace AudioStandard
 } // namespace OHOS
