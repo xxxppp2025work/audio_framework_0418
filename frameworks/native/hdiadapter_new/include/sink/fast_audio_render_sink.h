@@ -73,6 +73,7 @@ private:
     void InitDeviceDesc(struct AudioDeviceDescriptor &deviceDesc);
     int32_t CreateRender(void);
     void UpdateSinkState(bool started);
+    int32_t UpdateActiveDevice(std::vector<DeviceType> &outputDevices) override;
 
     // low latency
     int32_t PrepareMmapBuffer(void);
@@ -121,6 +122,7 @@ private:
     uint32_t eachReadFrameSize_ = 0;
     uint32_t syncInfoSize_ = 0;
     size_t bufferSize_ = 0;
+    DeviceType currentActiveDevice_ = DEVICE_TYPE_NONE;
 #ifdef DEBUG_DIRECT_USE_HDI
     int32_t privBufferFd_ = INVALID_FD;
     char *bufferAddress_ = nullptr;

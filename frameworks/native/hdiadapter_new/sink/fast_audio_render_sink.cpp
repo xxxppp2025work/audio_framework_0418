@@ -37,6 +37,19 @@ FastAudioRenderSink::~FastAudioRenderSink()
     }
 }
 
+int32_t FastAudioRenderSink::UpdateActiveDevice(std::vector<DeviceType> &outputDevices)
+{
+    CHECK_AND_RETURN_RET_LOG(!outputDevices.empty(), ERR_INVALID_PARAM, "invalid device");
+    AUDIO_INFO_LOG("device: %{public}d, currentActiveDevice: %{public}d", outputDevices[0], currentActiveDevice_);
+    CHECK_AND_RETURN_RET(currentActiveDevice_ != outputDevices.front(), SUCCESS);
+    currentActiveDevice_ = outputDevices.front();
+    ChangePipeDevice(outputDevices);
+    auto deviceManager = HdiAdapterManager::GetInstance().GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
+    CHECK_AND_RETURN_RET(deviceManager != nullptr, ERR_INVALID_PARAM);
+    return deviceManager->SetOutputRoute(attr_.adapterName, outputDevices,
+        GenerateUniqueID(AUDIO_HDI_RENDER_ID_BASE, HDI_RENDER_OFFSET_PRIMARY));
+}
+
 int32_t FastAudioRenderSink::Init(const IAudioSinkAttr &attr)
 {
     AUDIO_INFO_LOG("init with format:%{public}d", attr.format);
@@ -94,6 +107,8 @@ int32_t FastAudioRenderSink::Start(void)
     if (started_) {
         return SUCCESS;
     }
+    std::vector<DeviceType> devices = {static_cast<DeviceType>(attr_.deviceType)};
+    CHECK_AND_RETURN_RET_LOG(UpdateActiveDevice(devices) == SUCCESS, ERR_NOT_STARTED, "update active device fail");
     CHECK_AND_RETURN_RET_LOG(audioRender_ != nullptr, ERR_INVALID_HANDLE, "render is nullptr");
     int32_t ret = audioRender_->Start(audioRender_);
     CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, ERR_NOT_STARTED, HILOG_COMM_ERROR("[Start]start fail"));
