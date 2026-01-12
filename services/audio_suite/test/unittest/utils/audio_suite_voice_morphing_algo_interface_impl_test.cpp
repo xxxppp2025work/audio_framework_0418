@@ -177,3 +177,5 @@ HWTEST_F(AudioSuiteVbAlgoInterfaceImplUnitTest, TestVbAlgoApply_005, TestSize.Le
 }
 
 }  // namespace
+
+
