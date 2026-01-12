@@ -1153,6 +1153,10 @@ void RendererInClientInner::CheckOperations()
             audioStaticBufferEventCallback_->OnStaticBufferEvent(LOOP_END_EVENT);
             clientBuffer_->SetIsNeedSendLoopEndCallback(false);
         }
+        if (clientBuffer_->IsFirstFrame()) {
+            OnFirstFrameWriting();
+            clientBuffer_->SetIsFirstFrame(false);
+        }
     }
 }
 
