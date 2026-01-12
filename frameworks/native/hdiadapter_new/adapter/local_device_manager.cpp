@@ -114,7 +114,8 @@ void LocalDeviceManager::AllAdapterSetMicMute(bool isMute)
     }
 }
 
-std::unordered_set<std::string> muteType = {"output_mute", "input_mute", "mute_tts", "mute_call", "ouput_mute_ex"};
+static const std::unordered_set<std::string> muteType = {
+    "output_mute", "input_mute", "mute_tts", "mute_call", "ouput_mute_ex"};
 
 void LocalDeviceManager::ReportBundleNameEvent(const std::string &value)
 {
