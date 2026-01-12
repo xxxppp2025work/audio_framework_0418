@@ -30,8 +30,10 @@ namespace OHOS {
 namespace AudioStandard {
 int32_t LocalDeviceManager::LoadAdapter(const std::string &adapterName)
 {
+    adapterMtx_.lock();
     CHECK_AND_RETURN_RET_LOG(adapters_.count(adapterName) == 0 || adapters_[adapterName] == nullptr, SUCCESS,
         "adapter %{public}s already loaded", adapterName.c_str());
+    adapterMtx_.unlock();
 
     if (audioManager_ == nullptr) {
         InitAudioManager();
