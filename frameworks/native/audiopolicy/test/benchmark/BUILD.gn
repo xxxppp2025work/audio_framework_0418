@@ -23,7 +23,12 @@ ohos_benchmarktest("BenchmarkAudioManagerTest") {
     "../../../../../interfaces/inner_api/native/audiocommon/include",
   ]
   sources = [ "benchmark_audiomanager_test.cpp" ]
-  deps = [ "../../../../../services/audio_service:audio_client" ]
+  deps = [
+    "../../../../../services/audio_service:audio_client",
+    "../../../../../services/audio_service:audio_client_engine",
+    "../../../../../services/audio_service:audio_client_policy",
+    "../../../../../services/audio_service:audio_client_base",
+  ]
   external_deps = [ "ipc:ipc_core" ]
 }
 
