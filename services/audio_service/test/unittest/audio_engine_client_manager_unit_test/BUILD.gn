@@ -31,6 +31,9 @@ ohos_unittest("audio_engine_client_manager_unit_test") {
 
   deps = [
     "../../../:audio_client",
+    "../../../:audio_client_engine",
+    "../../../:audio_client_policy",
+    "../../../:audio_client_base",
   ]
 
   external_deps = [

@@ -16,12 +16,8 @@
 #ifndef ST_AUDIO_STREAM_MANAGER_H
 #define ST_AUDIO_STREAM_MANAGER_H
 
-#include <iostream>
-#include <map>
-#include "audio_effect.h"
-#include "audio_policy_interface.h"
-#include "audio_stream_types.h"
-#include "audio_stream_change_info.h"
+#include "audio_stream_policy_manager.h"
+#include "audio_system_manager.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -308,9 +304,6 @@ public:
      * @since 21
      */
     bool IsIntelligentNoiseReductionEnabledForCurrentDevice(SourceType sourceType);
-private:
-    std::mutex rendererStateChangeCallbacksMutex_;
-    std::vector<std::shared_ptr<AudioRendererStateChangeCallback>> rendererStateChangeCallbacks_;
 };
 } // namespace AudioStandard
 } // namespace OHOS
