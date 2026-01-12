@@ -91,7 +91,7 @@ private:
     void AdjustAudioBalance(char *data, uint64_t len);
     void CheckUpdateState(char *data, uint64_t len);
     int32_t SetVolumeInner(float left, float right, uint32_t durationMs = 0);
-    bool NeedToSetOffloadVolume(const float newVolume)
+    bool NeedToSetOffloadVolume(const float newVolume);
     void UpdateSinkState(bool started);
     int32_t FlushInner(void);
     void CheckFlushThread();
