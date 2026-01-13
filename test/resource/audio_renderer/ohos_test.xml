@@ -13,6 +13,41 @@
      See the License for the specific language governing permissions and
      limitations under the License.s
 -->
+
+ **错误码：**
+ 	 以下错误码的详细介绍请参见[通用错误码说明文档](../errorcode-universal.md)和[Audio错误码](errorcode-audio.md)。
+ 	 
+ 	 | 错误码ID | 错误信息 |
+ 	 | ------- | --------------------------------------------|
+ 	 | 201 | Permission denied. |
+ 	 | 202 | Not system App. |
+ 	 | 6800101 | Parameter verification failed. |
+ 	 | 6800301  | Crash or blocking occurs in system process. |
+
+ ```c
+    // 应用侧可根据state处理，去做对应处理。
+    static void MyPlaybackCaptureStartCallback(OH_AudioCapturer* capturer,
+                                          void* userData,
+                                          OH_AudioStream_PlaybackCaptureStartState state) {
+    OH_LOG_INFO(LOG_APP, "The application side can handle it based on the state:  result=%{public}d", state);
+}
+ 	 ```
+
+ ```c
+    static OH_AudioCapturer* g_capturer = nullptr;
+    void *userData = nullptr;
+    // 应用侧开启内录的接口。
+    OH_AudioStream_Result startResult = OH_AudioCapturer_RequestPlaybackCaptureStart(g_capturer, MyPlaybackCaptureStartCallback, userData);
+    OH_LOG_INFO(LOG_APP, "OH_AudioCapturer_Start ret=%{public}d", startResult);
+ 	 ```
+
+ ```c
+    、、
+    // 设置内录模式的接口。
+    OH_AudioStreamBuilder_SetPlaybackCaptureMode(g_capturerBuilder, AUDIOSTREAM_PLAYBACKCAPTURE_MODE_MEDIA|
+        AUDIOSTREAM_PLAYBACKCAPTURE_MODE_DEFAULT|AUDIOSTREAM_PLAYBACKCAPTURE_MODE_EXCLUDING_SELF);
+ 	 ```
+
 <configuration ver="2.0">
     <target name="audio_renderer_multi_test">
         <depend resource="test_audiofile/test_44100_2.wav" pushpath="/data" findpath="res" presetcmd=""/>
