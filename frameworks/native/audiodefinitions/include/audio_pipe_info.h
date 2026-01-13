@@ -151,12 +151,18 @@ public:
 
     void InitAudioStreamInfo();
 
+    void SetUltraFastFlag(bool ultraFastFlag);
+
+    bool GetUltraFastFlag() const;
+
 private:
     void DumpCommonAttrs(std::string &dumpString);
 
     void DumpOutputAttrs(std::string &dumpString);
 
     void DumpInputAttrs(std::string &dumpString);
+
+    bool ultraFastPipe_ = false;
 };
 } // namespace AudioStandard
 } // namespace OHOS

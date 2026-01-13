@@ -92,6 +92,7 @@ const int BUNDLE_MGR_SERVICE_SYS_ABILITY_ID = 401;
 const int32_t MAX_VOLUME_DEGREE = 100;
 const int32_t MIN_VOLUME_DEGREE = 0;
 const int32_t VOLUME_LEVEL_ZERO = 0;
+const int32_t MID_CORE_START = 4;
 
 const char* DUMP_PULSE_DIR = "/data/data/.pulse_dir/";
 const char* DUMP_SERVICE_DIR = "/data/local/tmp/";
@@ -2397,6 +2398,19 @@ float ConvertAudioRenderRateToSpeed(AudioRendererRate renderRate)
     return speed;
 }
 
+void BindBigAndMidCore()
+{
+    cpu_set_t cpuSet;
+    CPU_ZERO(&cpuSet);
+    int32_t cpuNum = sysconf(_SC_NPROCESSORS_CONF);
+    for (int32_t i = MID_CORE_START; i < cpuNum; i++) {
+        CPU_SET(i, &cpuSet); // bind to mid cores
+    }
+    int32_t result = sched_setaffinity(gettid(), sizeof(cpu_set_t), &cpuSet);
+    CHECK_AND_CALL_FUNC_RETURN(result == 0,
+        HILOG_COMM_ERROR("[BindBigAndMidCore] Set target cpu failed, ret: %{public}d", result));
+    AUDIO_INFO_LOG("Bind pid: %{public}d, tid: %{public}d to big and mid cores success", getpid(), gettid());
+}
 } // namespace AudioStandard
 } // namespace OHOS
 

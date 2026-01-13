@@ -774,10 +774,11 @@ void AllocateBufferDesc(size_t spanSizeInByte, BufferDesc &buffer,  std::unique_
     buffer.dataLength = spanSizeInByte;
 }
 
-size_t CalcSpanSize(uint32_t spanTime, AudioSamplingRate samplingRate, AudioChannel channels,
+size_t CalcSpanSize(float spanTime, AudioSamplingRate samplingRate, AudioChannel channels,
     AudioSampleFormat format)
 {
-    uint32_t bufferSpanSizeInFrame = spanTime * samplingRate / AUDIO_MS_PER_SECOND;
+    uint32_t bufferSpanSizeInFrame = static_cast<uint32_t>(spanTime * static_cast<float>(samplingRate) /
+        static_cast<float>(AUDIO_MS_PER_SECOND));
     size_t spanSizeInByte = static_cast<size_t>(channels * PcmFormatToBits(format) * bufferSpanSizeInFrame);
     return spanSizeInByte;
 }
@@ -791,7 +792,7 @@ void AudioProcessInServer::InitCapturerStream(uint32_t spanSizeInByte,
     }
 }
 
-void AudioProcessInServer::InitRendererStream(uint32_t spanTime,
+void AudioProcessInServer::InitRendererStream(float spanTime,
     const AudioStreamInfo &clientStreamInfo, const AudioStreamInfo &serverStreamInfo)
 {
     AudioStreamInfo resampleStreamInfo = clientStreamInfo;
@@ -905,9 +906,19 @@ int32_t AudioProcessInServer::ConfigProcessBuffer(uint32_t &totalSizeInframe,
     
     serverStreamInfo_ = serverStreamInfo;
 
-    uint32_t spanTime = spanSizeInframe * AUDIO_MS_PER_SECOND / serverStreamInfo.samplingRate;
-    spanSizeInframe_ = spanTime * processConfig_.streamInfo.samplingRate / AUDIO_MS_PER_SECOND;
-    totalSizeInframe_ = totalSizeInframe / spanSizeInframe * spanSizeInframe_;
+    float spanTime = static_cast<float>(spanSizeInframe) * static_cast<float>(AUDIO_MS_PER_SECOND) /
+        static_cast<float>(serverStreamInfo.samplingRate);
+    spanSizeInframe_ = static_cast<uint32_t>(spanTime * static_cast<float>(processConfig_.streamInfo.samplingRate) /
+        static_cast<float>(AUDIO_MS_PER_SECOND));
+    if (abs(DEFAULT_FAST_SPAN_SIZE_FLOAT_IN_MS - spanTime) < std::numeric_limits<float>::epsilon()) {
+        totalSizeInframe_ = totalSizeInframe / spanSizeInframe * DEFAULT_FAST_SPAN_SIZE_INT_IN_MS *
+            processConfig_.streamInfo.samplingRate / AUDIO_MS_PER_SECOND;
+    } else {
+        totalSizeInframe_ = totalSizeInframe / spanSizeInframe * spanSizeInframe_;
+    }
+    AUDIO_INFO_LOG("SpanTime: %{public}f ms, SpanSizeInframe: %{public}u, TotalSizeInframe: %{public}u",
+        spanTime, spanSizeInframe_, totalSizeInframe_);
+
     uint32_t channel = processConfig_.streamInfo.channels;
     uint32_t formatbyte = PcmFormatToBits(processConfig_.streamInfo.format);
     byteSizePerFrame_ = channel * formatbyte;

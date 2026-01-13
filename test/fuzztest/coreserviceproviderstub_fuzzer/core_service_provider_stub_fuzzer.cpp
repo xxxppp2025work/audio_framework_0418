@@ -124,8 +124,8 @@ void GetProcessDeviceInfoBySessionIdFuzzTest()
     AudioDeviceDescriptor deviceInfo;
     bool reload = GetData<bool>();
     AudioStreamInfo info;
-    int32_t pin;
-    coreServiceProviderWrapper.GetProcessDeviceInfoBySessionId(sessionId, deviceInfo, info, pin, reload);
+    bool isUltraFast = false;
+    coreServiceProviderWrapper.GetProcessDeviceInfoBySessionId(sessionId, deviceInfo, info, isUltraFast, reload);
 }
 
 void GenerateSessionIdFuzzTest()

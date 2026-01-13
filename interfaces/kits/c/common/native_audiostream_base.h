@@ -319,7 +319,12 @@ typedef enum {
      *
      * @since 10
      */
-    AUDIOSTREAM_LATENCY_MODE_FAST = 1
+    AUDIOSTREAM_LATENCY_MODE_FAST = 1,
+    /**
+     * This is an ultra low latency audio scene.
+     *
+     */
+    AUDIOSTREAM_LATENCY_MODE_ULTRA_FAST = 11,
 } OH_AudioStream_LatencyMode;
 
 /**
