@@ -526,7 +526,6 @@ int32_t AudioSuitePipeline::SetAudioFormat(uint32_t nodeId, AudioFormat audioFor
     return SUCCESS;
 }
 
-
 int32_t AudioSuitePipeline::SetRequestDataCallback(uint32_t nodeId,
     std::shared_ptr<InputNodeRequestDataCallBack> callback)
 {
@@ -766,7 +765,6 @@ int32_t AudioSuitePipeline::DisConnectNodesForRun(uint32_t srcNodeId, uint32_t d
 
     return destNode->DisConnect(srcNode);
 }
-
 
 void AudioSuitePipeline::RemovceForwardConnet(uint32_t nodeId, std::shared_ptr<AudioNode> node)
 {
