@@ -41,5 +41,8 @@ ohos_unittest("audio_routing_manager_test") {
   deps = [
     "../../../../../../services/audio_policy:audio_foundation",
     "../../../../../../services/audio_service:audio_client",
+    "../../../../../../services/audio_service:audio_client_engine",
+    "../../../../../../services/audio_service:audio_client_policy",
+    "../../../../../../services/audio_service:audio_stream_client",
   ]
 }
