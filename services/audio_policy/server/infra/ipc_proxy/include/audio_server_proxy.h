@@ -128,6 +128,7 @@ public:
     void SetRemoteAudioParameterProxy(const std::string& networkId, bool isVol, int32_t val);
     void RegistAdapterManagerCallback(const sptr<IRemoteObject>& object, const std::string& neowtrokId);
     void UnRegistAdapterManagerCallback(const std::string& networkId);
+    void SetRemoteHdiInvalidState();
 private:
     AudioServerProxy() {}
     ~AudioServerProxy() {}
