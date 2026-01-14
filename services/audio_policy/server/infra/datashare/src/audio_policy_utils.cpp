@@ -197,7 +197,7 @@ bool AudioPolicyUtils::IsSelectedByMediaController()
     std::lock_guard<std::mutex> lock(mutex_);
     auto callerUid = IPCSkeleton::GetCallingUid();
     std::string bundleName = AudioBundleManager::GetBundleNameFromUid(callerUid);
-    CHECK_AND_RETURN(audioClienInfoMgrCallback_ != nullptr, false);
+    CHECK_AND_RETURN(audioClientInfoMgrCallback_ != nullptr, false);
     bool ret = false;
     audioClientInfoMgrCallback_->OnCheckMediaControllerBundle(bundleName, ret);
     return ret;
