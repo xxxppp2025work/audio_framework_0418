@@ -51,6 +51,9 @@ if (!audio_framework_feature_offline_effect) {
 
     deps = [
       "../../../services/audio_service:audio_client",
+      "../../../services/audio_service:audio_client_engine",
+      "../../../services/audio_service:audio_client_policy",
+      "../../../services/audio_service:audio_client_base",
       "../audioutils:audio_utils",
     ]
 
