@@ -116,6 +116,9 @@ audio_ohos_library("audio_suite") {
       "../audio_service:audio_common",
       "../../frameworks/native/audioutils:audio_xml_utils",
       "../audio_service:audio_client",
+      "../audio_service:audio_client_engine",
+      "../audio_service:audio_client_policy",
+      "../audio_service:audio_client_base",
     ]
 
     external_deps = [
