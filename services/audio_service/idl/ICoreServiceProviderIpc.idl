@@ -36,7 +36,7 @@ interface ICoreServiceProviderIpc {
         [in] unsigned int sessionID,
         [out] AudioDeviceDescriptor deviceInfo,
         [out] AudioStreamInfo streamInfo,
-        [out] int pin,
+        [out] boolean isUltraFast,
         [in] boolean isReloadProcess);
     void GenerateSessionId([out] unsigned int sessionId);
     void ReloadCaptureSession(

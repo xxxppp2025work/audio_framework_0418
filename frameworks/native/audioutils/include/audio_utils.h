@@ -55,6 +55,9 @@ namespace AudioStandard {
 const uint32_t STRING_BUFFER_SIZE = 4096;
 const size_t MILLISECOND_PER_SECOND = 1000;
 const uint32_t AUDIO_ID = 1041;
+static constexpr int32_t DEFAULT_FAST_SPAN_SIZE_INT_IN_MS = 5;
+static constexpr float DEFAULT_FAST_SPAN_SIZE_FLOAT_IN_MS = 5.0;
+static constexpr float ULTRA_FAST_PERIOD_TIME_IN_MS = 2.5;
 
 // Ringer or alarmer dual tone
 const size_t AUDIO_CONCURRENT_ACTIVE_DEVICES_LIMIT = 2;
@@ -648,6 +651,8 @@ uint8_t* ReallocVectorBufferAndClear(std::vector<uint8_t> &buffer, const size_t 
 std::string GenerateAppsUidStr(std::unordered_set<int32_t> &appsUid);
 
 float ConvertAudioRenderRateToSpeed(AudioRendererRate renderRate);
+
+void BindBigAndMidCore();
 } // namespace AudioStandard
 } // namespace OHOS
 #endif // AUDIO_UTILS_H

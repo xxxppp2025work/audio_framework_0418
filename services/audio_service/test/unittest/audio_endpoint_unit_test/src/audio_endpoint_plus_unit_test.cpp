@@ -1807,8 +1807,16 @@ HWTEST_F(AudioEndpointPlusUnitTest, NotifyStreamChange_001, TestSize.Level4)
     AudioStreamInfo audioStreamInfo = { SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, STEREO, CH_LAYOUT_STEREO };
     deviceInfo.networkId_ = LOCAL_NETWORK_ID;
     std::string adapterName = "";
-    int32_t pin = 0;
-    testEndpoint->Config(deviceInfo, audioStreamInfo, adapterName, pin, config.streamType);
+    bool isUltraFast = false;
+    AudioEndpointConfig endpointConfig = {
+        .deviceInfo = deviceInfo,
+        .streamInfo = audioStreamInfo,
+        .adapterName = adapterName,
+        .audioMode = config.audioMode,
+        .streamType = config.streamType,
+        .isUltraFast = isUltraFast
+    };
+    testEndpoint->Config(endpointConfig);
 
     MockAudioProcessStream mockProcessStream;
     EXPECT_CALL(mockProcessStream, GetUsage()).WillOnce(Return(StreamUsage::STREAM_USAGE_MUSIC));
@@ -1833,8 +1841,16 @@ HWTEST_F(AudioEndpointPlusUnitTest, NotifyStreamChange_002, TestSize.Level4)
     AudioStreamInfo audioStreamInfo = { SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, STEREO, CH_LAYOUT_STEREO };
     deviceInfo.networkId_ = LOCAL_NETWORK_ID;
     std::string adapterName = "";
-    int32_t pin = 0;
-    testEndpoint->Config(deviceInfo, audioStreamInfo, adapterName, pin, config.streamType);
+    bool isUltraFast = false;
+    AudioEndpointConfig endpointConfig = {
+        .deviceInfo = deviceInfo,
+        .streamInfo = audioStreamInfo,
+        .adapterName = adapterName,
+        .audioMode = config.audioMode,
+        .streamType = config.streamType,
+        .isUltraFast = isUltraFast
+    };
+    testEndpoint->Config(endpointConfig);
 
     MockAudioProcessStream mockProcessStream;
     EXPECT_CALL(mockProcessStream, GetSource()).WillOnce(Return(SourceType::SOURCE_TYPE_MIC));
@@ -1887,22 +1903,22 @@ HWTEST_F(AudioEndpointPlusUnitTest, InitSinkAttr_001, TestSize.Level1)
     auto audioEndpointInner = std::make_shared<AudioEndpointInner>(type, id, clientConfig.audioMode);
     ASSERT_NE(audioEndpointInner, nullptr);
     std::string adapterName = "";
-    int32_t pin = 0;
+    bool isUltraFast = false;
 
     IAudioSinkAttr attr;
     AudioDeviceDescriptor deviceInfo(AudioDeviceDescriptor::DEVICE_INFO);
     deviceInfo.networkId_ = LOCAL_NETWORK_ID;
     deviceInfo.deviceType_ = DEVICE_TYPE_USB_ARM_HEADSET;
-    attr = audioEndpointInner->InitSinkAttr(deviceInfo, adapterName, pin);
+    attr = audioEndpointInner->InitSinkAttr(deviceInfo, adapterName, isUltraFast);
     EXPECT_EQ(attr.adapterName, "usb");
 
     deviceInfo.networkId_ = LOCAL_NETWORK_ID;
     deviceInfo.deviceType_ = DEVICE_TYPE_SPEAKER;
-    attr = audioEndpointInner->InitSinkAttr(deviceInfo, adapterName, pin);
+    attr = audioEndpointInner->InitSinkAttr(deviceInfo, adapterName, isUltraFast);
     EXPECT_EQ(attr.adapterName, "primary");
 
     deviceInfo.networkId_ = REMOTE_NETWORK_ID;
-    attr = audioEndpointInner->InitSinkAttr(deviceInfo, adapterName, pin);
+    attr = audioEndpointInner->InitSinkAttr(deviceInfo, adapterName, isUltraFast);
     EXPECT_EQ(attr.adapterName, "remote");
 }
 

@@ -314,6 +314,16 @@ public:
         return false;
     }
 
+    void SetUltraFastFlag(const bool ultraFastFlag)
+    {
+        ultraFastStream_ = ultraFastFlag;
+    }
+
+    bool GetUltraFastFlag() const
+    {
+        return ultraFastStream_;
+    }
+
     int32_t GetRealUid() const;
 
 private:
@@ -327,6 +337,7 @@ private:
     void DumpDeviceAttrs(std::string &dumpString);
 
     std::mutex lock_;
+    bool ultraFastStream_ = false;
 };
 } // namespace AudioStandard
 } // namespace OHOS

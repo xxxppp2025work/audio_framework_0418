@@ -482,8 +482,9 @@ HWTEST_F(AudioCoreServiceUnitTest, GetProcessDeviceInfoBySessionId_001, TestSize
     uint32_t sessionID = 100001; // sessionId
     AudioDeviceDescriptor deviceDesc;
     AudioStreamInfo info;
-    int32_t pin;
-    auto result = GetServerPtr()->eventEntry_->GetProcessDeviceInfoBySessionId(sessionID, deviceDesc, info, pin);
+    bool isUltraFast = false;
+    auto result =
+        GetServerPtr()->eventEntry_->GetProcessDeviceInfoBySessionId(sessionID, deviceDesc, info, isUltraFast);
     EXPECT_EQ(result, SUCCESS);
 }
 
@@ -1784,7 +1785,7 @@ HWTEST_F(AudioCoreServiceUnitTest, SetAudioScene_006, TestSize.Level1)
 /**
 * @tc.name  : Test AudioCoreService
 * @tc.number: SetFlagForMmapStream_001
-* @tc.desc  : Test SetFlagForMmapStream() when device type is DEVICE_TYPE_BLUETOOTH_A2DP
+* @tc.desc  : Test GetFlagForMmapStream() when device type is DEVICE_TYPE_BLUETOOTH_A2DP
 */
 HWTEST_F(AudioCoreServiceUnitTest, SetFlagForMmapStream_001, TestSize.Level4)
 {
@@ -1800,7 +1801,7 @@ HWTEST_F(AudioCoreServiceUnitTest, SetFlagForMmapStream_001, TestSize.Level4)
     deviceDesc->deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
     streamDesc->newDeviceDescs_.push_back(deviceDesc);
 
-    auto ret = coreService_->SetFlagForMmapStream(streamDesc);
+    auto ret = coreService_->GetFlagForMmapStream(streamDesc);
     EXPECT_EQ(AUDIO_OUTPUT_FLAG_FAST, ret);
 }
 
