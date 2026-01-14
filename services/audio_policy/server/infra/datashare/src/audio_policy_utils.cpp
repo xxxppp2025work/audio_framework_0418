@@ -147,7 +147,7 @@ int32_t AudioPolicyUtils::SetPreferredDevice(const PreferredType preferredType,
         return ERR_INVALID_PARAM;
     }
     int32_t ret = SUCCESS;
-    bool mediaControllerFlag = false;
+    bool mediaControllerFlag = IsSelectedByMediaController();
     switch (preferredType) {
         case AUDIO_MEDIA_RENDER:
             audioStateManager_.SetPreferredMediaRenderDevice(desc);
@@ -159,7 +159,6 @@ int32_t AudioPolicyUtils::SetPreferredDevice(const PreferredType preferredType,
             audioStateManager_.SetPreferredCallCaptureDevice(desc);
             break;
         case AUDIO_RECORD_CAPTURE:
-            mediaControllerFlag = IsSelectedByMediaController();
             {
                 RecordDeviceInfo info {.uid_ = uid, .activeSelectedDevice_ = desc};
                 AudioUsrSelectManager::GetAudioUsrSelectManager().UpdateRecordDeviceInfo(
