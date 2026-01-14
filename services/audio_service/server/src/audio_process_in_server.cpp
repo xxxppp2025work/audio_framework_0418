@@ -906,6 +906,8 @@ int32_t AudioProcessInServer::ConfigProcessBuffer(uint32_t &totalSizeInframe,
     
     serverStreamInfo_ = serverStreamInfo;
 
+    CHECK_AND_RETURN_RET_LOG(serverStreamInfo.samplingRate != 0, ERR_INVALID_PARAM,
+        "invalid sampling rate!");
     float spanTime = static_cast<float>(spanSizeInframe) * static_cast<float>(AUDIO_MS_PER_SECOND) /
         static_cast<float>(serverStreamInfo.samplingRate);
     spanSizeInframe_ = static_cast<uint32_t>(spanTime * static_cast<float>(processConfig_.streamInfo.samplingRate) /

@@ -93,7 +93,7 @@ private:
         const std::shared_ptr<AudioPipeInfo> &pipeInfo, const std::string &adapterName);
     void CheckIfConcedeExisting(ConcurrencyAction &action, const std::shared_ptr<AudioStreamDescriptor> &existingStream,
         const std::shared_ptr<AudioStreamDescriptor> &incomingStream);
-    void ProcessUltraFastWhenCreate(std::shared_ptr<AudioStreamDescriptor> &streamDesc);
+    void ProcessUltraFastWhenCreate(const std::shared_ptr<AudioStreamDescriptor> &streamDesc);
 
     AudioPolicyConfigManager& configManager_;
 };

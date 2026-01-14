@@ -879,7 +879,7 @@ bool AudioPipeSelector::IsPipeMatch(const std::shared_ptr<AudioStreamDescriptor>
     return pipeInfo->IsSameNetworkId(deviceDesc->networkId_);
 }
 
-void AudioPipeSelector::ProcessUltraFastWhenCreate(std::shared_ptr<AudioStreamDescriptor> &streamDesc)
+void AudioPipeSelector::ProcessUltraFastWhenCreate(const std::shared_ptr<AudioStreamDescriptor> &streamDesc)
 {
     CHECK_AND_RETURN_LOG(streamDesc != nullptr, "streamDesc is nullptr");
     CHECK_AND_RETURN(streamDesc->GetUltraFastFlag());

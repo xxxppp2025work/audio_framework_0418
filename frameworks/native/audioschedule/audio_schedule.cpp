@@ -221,7 +221,7 @@ AudioScheduleGuard::AudioScheduleGuard(pid_t pid, pid_t tid, const std::string &
         struct sched_param param = {0};
         param.sched_priority = SCHED_PRIORITY_NUM_4;
         int32_t ret = sched_setscheduler(tid, SCHED_FIFO | SCHED_RESET_ON_FORK, &param);
-        CHECK_AND_RETURN_RET_LOG(ret == 0, , "Set thread 4 priority fail, ret=%{public}d", ret);
+        CHECK_AND_RETURN_LOG(ret == 0, "Set thread 4 priority fail, ret=%{public}d", ret);
     } else {
         ScheduleReportData(pid, tid, bundleName.c_str());
     }
