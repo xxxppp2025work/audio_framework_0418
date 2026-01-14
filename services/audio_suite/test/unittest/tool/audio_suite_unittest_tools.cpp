@@ -163,7 +163,7 @@ bool IsFilesEqual(const std::string &filename1, const std::string &filename2)
 
     return true;
 }
-
+1
 }  // namespace AudioSuite
 }  // namespace AudioStandard
 }  // namespace OHOS
