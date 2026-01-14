@@ -78,6 +78,9 @@ if (!audio_framework_feature_opensl_es) {
 
     deps = [
       "../../../services/audio_service:audio_client",
+      "../../../services/audio_service:audio_client_engine",
+      "../../../services/audio_service:audio_client_policy",
+      "../../../services/audio_service:audio_client_base",
       "../audiocapturer:audio_capturer",
       "../audiorenderer:audio_renderer",
     ]
