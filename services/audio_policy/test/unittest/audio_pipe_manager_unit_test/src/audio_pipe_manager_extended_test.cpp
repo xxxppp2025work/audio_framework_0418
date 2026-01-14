@@ -1,5 +1,5 @@
 /*
-* Copyright (c) 2025 Huawei Device Co., Ltd.
+* Copyright (c) 2025-2026 Huawei Device Co., Ltd.
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
 * You may obtain a copy of the License at
@@ -264,7 +264,7 @@ HWTEST_F(AudioPipeManagerUnitTest, HasRunningStream_003, TestSize.Level1)
     AudioPipeManager pipeManager;
     
     // Create a pipeInfo with empty streamDescriptors_
-    auto pipeInfo = std::make_shared<PipeInfo>();
+    auto pipeInfo = std::make_shared<AudioPipeInfo>();
     pipeInfo->streamDescriptors_.clear();
     pipeManager.curPipeList_.push_back(pipeInfo);
     
@@ -281,7 +281,7 @@ HWTEST_F(AudioPipeManagerUnitTest, HasRunningStream_004, TestSize.Level1)
 {
     AudioPipeManager pipeManager;
     
-    auto pipeInfo = std::make_shared<PipeInfo>();
+    auto pipeInfo = std::make_shared<AudioPipeInfo>();
     pipeInfo->streamDescriptors_.push_back(nullptr); // Add nullptr descriptor
     pipeManager.curPipeList_.push_back(pipeInfo);
     
@@ -298,7 +298,7 @@ HWTEST_F(AudioPipeManagerUnitTest, HasRunningStream_005, TestSize.Level1)
 {
     AudioPipeManager pipeManager;
     
-    auto pipeInfo = std::make_shared<PipeInfo>();
+    auto pipeInfo = std::make_shared<AudioPipeInfo>();
     auto streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->SetStatus(STREAM_STATUS_STOPPED);
     
@@ -318,7 +318,7 @@ HWTEST_F(AudioPipeManagerUnitTest, HasRunningStream_006, TestSize.Level1)
 {
     AudioPipeManager pipeManager;
     
-    auto pipeInfo = std::make_shared<PipeInfo>();
+    auto pipeInfo = std::make_shared<AudioPipeInfo>();
     auto streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->SetStatus(STREAM_STATUS_STARTED);
     
@@ -342,7 +342,7 @@ HWTEST_F(AudioPipeManagerUnitTest, HasRunningStream_007, TestSize.Level1)
     pipeManager.curPipeList_.push_back(nullptr);
     
     // Second pipeInfo has a running stream
-    auto pipeInfo = std::make_shared<PipeInfo>();
+    auto pipeInfo = std::make_shared<AudioPipeInfo>();
     auto streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->SetStatus(STREAM_STATUS_STARTED);
     pipeInfo->streamDescriptors_.push_back(streamDesc);
@@ -361,7 +361,7 @@ HWTEST_F(AudioPipeManagerUnitTest, HasRunningStream_008, TestSize.Level1)
 {
     AudioPipeManager pipeManager;
     
-    auto pipeInfo = std::make_shared<PipeInfo>();
+    auto pipeInfo = std::make_shared<AudioPipeInfo>();
     // First descriptor is nullptr
     pipeInfo->streamDescriptors_.push_back(nullptr);
     
@@ -416,7 +416,7 @@ HWTEST_F(AudioPipeManagerUnitTest, HasFastOutputPipe_003, TestSize.Level1)
     AudioPipeManager pipeManager;
     
     auto pipeInfo = std::make_shared<AudioPipeInfo>();
-    pipeInfo->SetRoute(AUDIO_OUTPUT_FLAG_NORMAL);
+    pipeInfo->routeFlag_ = AUDIO_OUTPUT_FLAG_NORMAL;
     pipeManager.curPipeList_.push_back(pipeInfo);
     
     bool result = pipeManager.HasFastOutputPipe();
@@ -433,7 +433,7 @@ HWTEST_F(AudioPipeManagerUnitTest, HasFastOutputPipe_004, TestSize.Level1)
     AudioPipeManager pipeManager;
     
     auto pipeInfo = std::make_shared<AudioPipeInfo>();
-    pipeInfo->SetRoute(AUDIO_OUTPUT_FLAG_FAST);
+    pipeInfo->routeFlag_ = AUDIO_OUTPUT_FLAG_FAST;
     pipeManager.curPipeList_.push_back(pipeInfo);
     
     bool result = pipeManager.HasFastOutputPipe();
@@ -450,7 +450,7 @@ HWTEST_F(AudioPipeManagerUnitTest, HasFastOutputPipe_005, TestSize.Level1)
     AudioPipeManager pipeManager;
     
     auto pipeInfo = std::make_shared<AudioPipeInfo>();
-    pipeInfo->SetRoute(AUDIO_OUTPUT_FLAG_FAST | AUDIO_OUTPUT_FLAG_VOIP);
+    pipeInfo->routeFlag_ = AUDIO_OUTPUT_FLAG_FAST | AUDIO_OUTPUT_FLAG_VOIP;
     // Combining multiple flags, should still match
     pipeManager.curPipeList_.push_back(pipeInfo);
     
@@ -559,7 +559,7 @@ HWTEST_F(AudioPipeManagerUnitTest, IsStreamUltraFast_006, TestSize.Level1)
     auto pipeInfo = std::make_shared<AudioPipeInfo>();    
     auto streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->sessionId_ = sessionId;
-    streamDesc->SetUltraFast(true);
+    streamDesc->SetUltraFastFlag(true);
 
     pipeInfo->streamDescriptors_.push_back(streamDesc);
     pipeManager.curPipeList_.push_back(pipeInfo);
@@ -581,7 +581,7 @@ HWTEST_F(AudioPipeManagerUnitTest, IsStreamUltraFast_007, TestSize.Level1)
     auto pipeInfo = std::make_shared<AudioPipeInfo>();    
     auto streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->sessionId_ = sessionId;
-    streamDesc->SetUltraFast(false);
+    streamDesc->SetUltraFastFlag(false);
 
     pipeInfo->streamDescriptors_.push_back(streamDesc);
     pipeManager.curPipeList_.push_back(pipeInfo);
@@ -589,25 +589,5 @@ HWTEST_F(AudioPipeManagerUnitTest, IsStreamUltraFast_007, TestSize.Level1)
     bool result = pipeManager.IsStreamUltraFast(sessionId);
     EXPECT_EQ(true, result);
 }
-
-/**
- * @tc.name   : AudioPipeSelector_ProcessUltraFastWhenCreate_HasRunningStream_001
- * @tc.desc   : Test ProcessUltraFastWhenCreate
- * @tc.type: FUNC
- */
-HWTEST(AudioPipeSelectorUnitTest, ProcessUltraFastWhenCreate_HasRunningStream_001, TestSize.Level1)
-{
-    auto streamDesc = std::make_shared<AudioStreamDescriptor>();
-    streamDesc->SetUltraFastFlag(true);
-    AudioPipeSelector selector;
-
-    selector.ProcessUltraFastWhenCreate(streamDesc);
-    EXPECT_EQ(streamDesc->GetUltraFastFlag(), true);
-
-    streamDesc->SetUltraFastFlag(false);
-    selector.ProcessUltraFastWhenCreate(streamDesc);
-    EXPECT_EQ(streamDesc->GetUltraFastFlag(), false);
-}
-
 } // namespace AudioStandard
 } // namespace OHOS

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2024-2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2024-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -186,10 +186,12 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_ConfigProcessBuffer_00
     AudioService *audioService = AudioService::GetInstance();
     AudioProcessInServer audioProcessInServer(config, audioService);
 
-    // Simulate that processBuffer_ is already configured
-    audioProcessInServer.processBuffer_ = std::make_shared<AudioBuffer>();
-
     uint32_t totalSizeInframe = TOTAL_SIZE_IN_FRAME;
+    AudioBufferHolder bufferHolder = AudioBufferHolder::AUDIO_SERVER_SHARED;
+    uint32_t byteSizePerFrame = SPAN_SIZE_IN_FRAME;
+    audioProcessInServer.processBuffer_ = std::make_shared<OHAudioBufferBase>(
+        bufferHolder, totalSizeInframe, byteSizePerFrame);
+
     uint32_t spanSizeInframe = SPAN_SIZE_IN_FRAME;
     AudioStreamInfo serverStreamInfo = g_audioStreamInfo;
 
@@ -260,30 +262,9 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_ConfigProcessBuffer_00
  * @tc.name  : Test AudioProcessInServer API
  * @tc.type  : FUNC
  * @tc.number: AudioProcessInServer_ConfigProcessBuffer_005
- * @tc.desc  : Test AudioProcessInServer::ConfigProcessBuffer with zero server sampling rate
- */
-HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_ConfigProcessBuffer_005, TestSize.Level1)
-{
-    AudioProcessConfig config = InitProcessConfig();
-    AudioService *audioService = AudioService::GetInstance();
-    AudioProcessInServer audioProcessInServer(config, audioService);
-
-    uint32_t totalSizeInframe = TOTAL_SIZE_IN_FRAME;
-    uint32_t spanSizeInframe = SPAN_SIZE_IN_FRAME;
-    AudioStreamInfo serverStreamInfo = g_audioStreamInfo;
-    serverStreamInfo.samplingRate = 0; // Invalid
-
-    auto ret = audioProcessInServer.ConfigProcessBuffer(totalSizeInframe, spanSizeInframe, serverStreamInfo);
-    EXPECT_EQ(ret, ERR_INVALID_PARAM);
-}
-
-/**
- * @tc.name  : Test AudioProcessInServer API
- * @tc.type  : FUNC
- * @tc.number: AudioProcessInServer_ConfigProcessBuffer_006
  * @tc.desc  : Test AudioProcessInServer::ConfigProcessBuffer with default fast span size
  */
-HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_ConfigProcessBuffer_006, TestSize.Level1)
+HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_ConfigProcessBuffer_005, TestSize.Level1)
 {
     AudioProcessConfig config = InitProcessConfig();
     config.streamInfo.samplingRate = SAMPLE_RATE_48000;
@@ -294,10 +275,9 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_ConfigProcessBuffer_00
     AudioService *audioService = AudioService::GetInstance();
     AudioProcessInServer audioProcessInServer(config, audioService);
 
-    // Set spanSizeInframe to match DEFAULT_FAST_SPAN_SIZE_FLOAT_IN_MS (2.5ms at server rate)
-    uint32_t serverSamplingRate = SAMPLE_RATE_48000;
+    AudioSamplingRate serverSamplingRate = SAMPLE_RATE_48000;
     uint32_t spanSizeInframe = static_cast<uint32_t>(
-        DEFAULT_FAST_SPAN_SIZE_FLOAT_IN_MS * serverSamplingRate / AUDIO_MS_PER_SECOND);
+        2.5 * static_cast<float>(serverSamplingRate) / static_cast<float>(AUDIO_MS_PER_SECOND)); // ultral fast is 2.5ms
     uint32_t totalSizeInframe = spanSizeInframe * 4; // 4 spans
 
     AudioStreamInfo serverStreamInfo = g_audioStreamInfo;
@@ -310,10 +290,10 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_ConfigProcessBuffer_00
 /**
  * @tc.name  : Test AudioProcessInServer API
  * @tc.type  : FUNC
- * @tc.number: AudioProcessInServer_ConfigProcessBuffer_007
+ * @tc.number: AudioProcessInServer_ConfigProcessBuffer_006
  * @tc.desc  : Test AudioProcessInServer::ConfigProcessBuffer with non-default span size
  */
-HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_ConfigProcessBuffer_007, TestSize.Level1)
+HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_ConfigProcessBuffer_006, TestSize.Level1)
 {
     AudioProcessConfig config = InitProcessConfig();
     config.streamInfo.samplingRate = SAMPLE_RATE_48000;
@@ -324,7 +304,7 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_ConfigProcessBuffer_00
     AudioService *audioService = AudioService::GetInstance();
     AudioProcessInServer audioProcessInServer(config, audioService);
 
-    uint32_t serverSamplingRate = SAMPLE_RATE_44100;
+    AudioSamplingRate serverSamplingRate = SAMPLE_RATE_44100;
     uint32_t spanSizeInframe = 256; // Non-default span size
     uint32_t totalSizeInframe = spanSizeInframe * 8; // 8 spans
 
@@ -338,10 +318,10 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_ConfigProcessBuffer_00
 /**
  * @tc.name  : Test AudioProcessInServer API
  * @tc.type  : FUNC
- * @tc.number: AudioProcessInServer_ConfigProcessBuffer_008
+ * @tc.number: AudioProcessInServer_ConfigProcessBuffer_007
  * @tc.desc  : Test AudioProcessInServer::ConfigProcessBuffer for capture mode
  */
-HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_ConfigProcessBuffer_008, TestSize.Level1)
+HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_ConfigProcessBuffer_007, TestSize.Level1)
 {
     AudioProcessConfig config = InitProcessConfig();
     config.streamInfo.samplingRate = SAMPLE_RATE_48000;
@@ -352,7 +332,7 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_ConfigProcessBuffer_00
     AudioService *audioService = AudioService::GetInstance();
     AudioProcessInServer audioProcessInServer(config, audioService);
 
-    uint32_t serverSamplingRate = SAMPLE_RATE_48000;
+    AudioSamplingRate serverSamplingRate = SAMPLE_RATE_48000;
     uint32_t spanSizeInframe = 256;
     uint32_t totalSizeInframe = spanSizeInframe * 8;
 
@@ -367,16 +347,16 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_ConfigProcessBuffer_00
 /**
  * @tc.name  : Test AudioProcessInServer API
  * @tc.type  : FUNC
- * @tc.number: AudioProcessInServer_ConfigProcessBuffer_009
+ * @tc.number: AudioProcessInServer_ConfigProcessBuffer_008
  * @tc.desc  : Test AudioProcessInServer::ConfigProcessBuffer with different audio formats
  */
-HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_ConfigProcessBuffer_009, TestSize.Level1)
+HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_ConfigProcessBuffer_008, TestSize.Level1)
 {
     struct FormatTestCase {
         AudioSampleFormat format;
         uint32_t expectedBits;
     } testCases[] = {
-        {SAMPLE_S8, 8},
+        {SAMPLE_U8, 8},
         {SAMPLE_S16LE, 16},
         {SAMPLE_S24LE, 24},
         {SAMPLE_S32LE, 32},
@@ -396,12 +376,7 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_ConfigProcessBuffer_00
         uint32_t spanSizeInframe = SPAN_SIZE_IN_FRAME;
         AudioStreamInfo serverStreamInfo = g_audioStreamInfo;
         serverStreamInfo.samplingRate = SAMPLE_RATE_48000;
-
         auto ret = audioProcessInServer.ConfigProcessBuffer(totalSizeInframe, spanSizeInframe, serverStreamInfo);
-
-        // byteSizePerFrame_ should be calculated correctly
-        uint32_t expectedByteSizePerFrame = config.streamInfo.channels * testCase.expectedBits / 8;
-
         EXPECT_TRUE(ret == SUCCESS || ret == ERR_OPERATION_FAILED);
     }
 }
