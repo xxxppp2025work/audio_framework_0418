@@ -200,7 +200,7 @@ bool AudioPolicyUtils::IsSelectedByMediaController()
     std::string bundleName = AudioBundleManager::GetBundleNameFromUid(callerUid);
     CHECK_AND_RETURN(audioClienInfoMgrCallback_ != nullptr, false);
     bool ret = false;
-    audioClienInfoMgrCallback_->OnCheckMediaControllerBundle(bundleName, ret);
+    audioClientInfoMgrCallback_->OnCheckMediaControllerBundle(bundleName, ret);
     return ret;
 }
 
