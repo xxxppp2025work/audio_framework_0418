@@ -164,6 +164,32 @@ bool IsFilesEqual(const std::string &filename1, const std::string &filename2)
     return true;
 }
 
+static const std::unordered_set<AudioNodeType>
+    NODE_TYPE_MAP_TEST = {
+        NODE_TYPE_EQUALIZER,
+        NODE_TYPE_NOISE_REDUCTION,
+        NODE_TYPE_SOUND_FIELD,
+        NODE_TYPE_AUDIO_SEPARATION,
+        NODE_TYPE_VOICE_BEAUTIFIER,
+        NODE_TYPE_ENVIRONMENT_EFFECT,
+        NODE_TYPE_PURE_VOICE_CHANGE,
+        NODE_TYPE_GENERAL_VOICE_CHANGE,
+        NODE_TYPE_TEMPO_PITCH,
+        NODE_TYPE_SPACE_RENDER};
+
+bool AreAllNodeTypesSupported()
+{
+    AudioSuiteCapabilities capabilities;
+    for (const auto& nodeType : NODE_TYPE_MAP_TEST) {
+        bool isCurrentSupported = false;
+        int32_t ret = capabilities.IsNodeTypeSupported(nodeType, &isCurrentSupported);
+        if (ret != SUCCESS || !isCurrentSupported) {
+            return false;
+        }
+    }
+    return true;
+}
+
 }  // namespace AudioSuite
 }  // namespace AudioStandard
 }  // namespace OHOS
