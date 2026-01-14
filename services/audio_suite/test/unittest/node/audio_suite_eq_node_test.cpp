@@ -30,7 +30,11 @@ public:
 };
 
 void AudioSuiteEqNodeTest::SetUp()
-{}
+{
+    if (!AreAllNodeTypesSupported()) {
+        GTEST_SKIP() << "not support all node types, skip this test";
+    }
+}
 
 void AudioSuiteEqNodeTest::TearDown()
 {}
