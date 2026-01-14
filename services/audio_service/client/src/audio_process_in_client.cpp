@@ -169,6 +169,9 @@ public:
     int32_t GetStaticBufferInfo(StaticBufferInfo &staticBufferInfo) override;
 
     int32_t SetStaticRenderRate(AudioRendererRate renderRate) override;
+
+    void SetIsFirstFrame(bool value) override;
+
     static const sptr<IStandardAudioService> GetAudioServerProxy();
     static void AudioServerDied(pid_t pid, pid_t uid);
 
@@ -305,6 +308,7 @@ private:
     std::shared_ptr<StaticBufferEventCallback> audioStaticBufferEventCallback_ = nullptr;
     std::function<void()> sendStaticRecreateFunc_ = nullptr;
     std::mutex staticBufferMutex_;
+    std::shared_ptr<AudioRendererFirstFrameWritingCallback> firstFrameWritingCb_ = nullptr;
 };
 
 // ProcessCbImpl --> sptr | AudioProcessInClientInner --> shared_ptr
@@ -1313,7 +1317,13 @@ int32_t AudioProcessInClientInner::Release(bool isSwitchStream)
 // client should call GetBufferDesc and Enqueue in OnHandleData
 void AudioProcessInClientInner::CallClientHandleCurrent()
 {
-    CHECK_AND_RETURN(!processConfig_.rendererInfo.isStatic);
+    if (processConfig_.rendererInfo.isStatic) {
+        CHECK_AND_RETURN_LOG(audioBuffer_ != nullptr, "audioBuffer is nullptr!");
+        if (!audioBuffer_->IsFirstFrame()) {
+            return;
+        }
+        audioBuffer_->SetIsFirstFrame(false);
+    }
     Trace trace("AudioProcessInClient::CallClientHandleCurrent");
     std::shared_ptr<AudioDataCallback> cb = audioDataCallback_.lock();
     CHECK_AND_RETURN_LOG(cb != nullptr, "audio data callback is null.");
@@ -1879,6 +1889,13 @@ int32_t AudioProcessInClientInner::SetStaticRenderRate(AudioRendererRate renderR
     CHECK_AND_RETURN_RET_LOG(processProxy_ != nullptr,
         ERR_NULL_POINTER, "SetStaticRenderRate processProxy_ is nullptr");
     return processProxy_->SetStaticRenderRate(renderRate);
+}
+
+void AudioProcessInClientInner::SetIsFirstFrame(bool value)
+{
+    CHECK_AND_RETURN_LOG(processConfig_.rendererInfo.isStatic, "not support!");
+    CHECK_AND_RETURN_LOG(audioBuffer_ != nullptr, "audioBuffer is nullptr");
+    audioBuffer_->SetIsFirstFrame(value);
 }
 
 } // namespace AudioStandard

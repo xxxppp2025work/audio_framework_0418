@@ -732,6 +732,7 @@ bool FastAudioStream::StartAudioStream(StateChangeCmdType cmdType,
         AUDIO_DEBUG_LOG("%{public}s: reset the first frame state before starting", logTag_.c_str());
         spkProcClientCb_->ResetFirstFrameState();
     }
+    processClient_->SetIsFirstFrame(true);
     int32_t ret = ERROR;
     if (state_ == PAUSED || state_ == STOPPED) {
         ret = processClient_->Resume();
@@ -1062,6 +1063,8 @@ void FastAudioStream::ResetFirstFrameState()
         AUDIO_DEBUG_LOG("%{public}s: reset the first frame state", logTag_.c_str());
         spkProcClientCb_->ResetFirstFrameState();
     }
+    CHECK_AND_RETURN(processClient_ != nullptr && rendererInfo_.isStatic);
+    processClient_->SetIsFirstFrame(true);
 }
 
 void FastAudioStream::SetAudioHapticsSyncId(const int32_t &audioHapticsSyncId)
@@ -1072,12 +1075,13 @@ void FastAudioStream::SetAudioHapticsSyncId(const int32_t &audioHapticsSyncId)
 
 void FastAudioStreamRenderCallback::OnHandleData(size_t length)
 {
-    CHECK_AND_RETURN_LOG(rendererWriteCallback_!= nullptr, "OnHandleData failed: rendererWriteCallback_ is null.");
     if (!hasFirstFrameWrited_.load()) {
         AUDIO_DEBUG_LOG("OnHandleData: send the first frame writing event to audio haptic player");
         audioStreamImpl_.OnFirstFrameWriting();
         hasFirstFrameWrited_.store(true);
     }
+    CHECK_AND_RETURN(renderMode_ == RENDER_MODE_CALLBACK);
+    CHECK_AND_RETURN_LOG(rendererWriteCallback_ != nullptr, "OnHandleData failed: rendererWriteCallback_ is null.");
     rendererWriteCallback_->OnWriteData(length);
 }
 
