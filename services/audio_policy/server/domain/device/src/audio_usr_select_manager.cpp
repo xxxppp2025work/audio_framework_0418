@@ -163,7 +163,7 @@ void AudioUsrSelectManager::UpdateRecordDeviceInfo(UpdateType updateType, Record
             if (index >= 0) {
                 recordDeviceInfoList_.erase(recordDeviceInfoList_.begin() + index);
             }
-            CHECK_AND_BREAK_LOG(mcSelectedFlag_ && !HasMCSourceTypeStreamRunning(), "no need to restore");
+            CHECK_AND_RETURN(mcSelectedFlag_ && !HasMCSourceTypeStreamRunning());
             for (auto &recordDeviceInfo : recordDeviceInfoList_) {
                 CHECK_AND_CONTINUE(!(IsSourceTypeSupportedByMC(recordDeviceInfo.sourceType_)));
                 recordDeviceInfo.activeSelectedDevice_ = recordDeviceInfo.selectedDevice_;
