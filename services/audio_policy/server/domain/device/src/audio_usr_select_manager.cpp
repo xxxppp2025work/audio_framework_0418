@@ -247,7 +247,7 @@ void AudioUsrSelectManager::UpdateRecordDeviceInfoForSystemSelectInner(int32_t i
     bool mcRestoreFlag = mcFlag && info.activeSelectedDevice_->deviceType_ == DEVICE_TYPE_NONE;
     if (info.activeSelectedDevice_->deviceType_ != DEVICE_TYPE_NONE) {
         for (auto &recordDeviceInfo : recordDeviceInfoList_) {
-            CHECK_AND_CONTINUE(!(mcSelectedFlag_ && 
+            CHECK_AND_CONTINUE(!(mcSelectedFlag_ &&
             !IsSourceTypeSupportedByMC(recordDeviceInfo.sourceType_) && !HasMCSourceTypeStreamRunning()));
             recordDeviceInfo.activeSelectedDevice_ = info.activeSelectedDevice_;
         }
