@@ -32,7 +32,12 @@ ohos_unittest("audio_volume_change_unit_test") {
 
   sources = [ "src/audio_volume_change_unit_test.cpp" ]
 
-  deps = [ "../../../../../../services/audio_service:audio_client" ]
+  deps = [
+    "../../../../../../services/audio_service:audio_client",
+    "../../../../../../services/audio_service:audio_client_engine",
+    "../../../../../../services/audio_service:audio_client_policy",
+    "../../../../../../services/audio_service:audio_client_base",
+  ]
   external_deps = [
     "hilog:libhilog",
     "ipc:ipc_core",
