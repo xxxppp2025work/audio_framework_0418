@@ -469,7 +469,7 @@ void AudioSessionService::AudioSessionInfoDump(std::string &dumpString)
     dumpString += "\n";
 }
 
-int32_t AudioSessionService::SetSessionDefaultOutputDevice(const int32_t callerPid, const DeviceType &deviceType, 
+int32_t AudioSessionService::SetSessionDefaultOutputDevice(const int32_t callerPid, const DeviceType &deviceType,
     bool forceFetch)
 {
     std::lock_guard<std::mutex> lock(sessionServiceMutex_);
