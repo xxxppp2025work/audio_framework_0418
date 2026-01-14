@@ -242,7 +242,7 @@ void AudioUsrSelectManager::UpdateRecordDeviceInfoForSystemSelectInner(int32_t i
     RecordDeviceInfo info, bool mcFlag)
 {
     mcSelectedFlag_ = mcFlag && info.activeSelectedDevice_->deviceType_ != DEVICE_TYPE_NONE;
-    mcInputPreferred_ = 
+    mcInputPreferred_ =
         mcSelectedFlag_ ? info.activeSelectedDevice_ : std::make_shared<AudioDeviceDescriptor>();
     bool mcRestoreFlag = mcFlag && info.activeSelectedDevice_->deviceType_ == DEVICE_TYPE_NONE;
     if (info.activeSelectedDevice_->deviceType_ != DEVICE_TYPE_NONE) {
