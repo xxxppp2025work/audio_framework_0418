@@ -140,5 +140,6 @@ HWTEST_F(AudioUsrSelectManagerUnitTest, AudioUsrSelectManager_JudgeFinalSelectDe
     auto judge = audioUsrSelectManager.JudgeFinalSelectDevice(desc, SOURCE_TYPE_CAMCORDER, PREFERRED_DEFAULT);
     EXPECT_NE(judge, nullptr);
 }
+
 } // namespace AudioStandard
 } // namespace OHOS

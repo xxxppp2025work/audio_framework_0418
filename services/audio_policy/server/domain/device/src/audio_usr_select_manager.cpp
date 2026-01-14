@@ -90,7 +90,7 @@ std::shared_ptr<AudioDeviceDescriptor> AudioUsrSelectManager::JudgeFinalSelectDe
     const std::shared_ptr<AudioDeviceDescriptor> &desc, SourceType sourceType,
     BluetoothAndNearlinkPreferredRecordCategory category)
 {
-    // 判断设备是不是存在且处于连接状态
+    // 判断设备是不是存在且处于连接状�?
     bool isConnected = AudioDeviceManager::GetAudioDeviceManager().IsConnectedDevices(desc);
 
     if (desc->deviceType_ != DEVICE_TYPE_BLUETOOTH_SCO || category == PREFERRED_LOW_LATENCY) {
@@ -138,7 +138,7 @@ int32_t AudioUsrSelectManager::GetIdFromRecordDeviceInfoList(int32_t uid)
     return -1;
 }
 
-void AudioUsrSelectManager::UpdateRecordDeviceInfo(UpdateType updateType, RecordDeviceInfo info)
+void AudioUsrSelectManager::UpdateRecordDeviceInfo(UpdateType updateType, RecordDeviceInfo info, bool mcFlag)
 {
     std::lock_guard<std::mutex> lock(mutex_);
     int32_t index = GetIdFromRecordDeviceInfoList(info.uid_);

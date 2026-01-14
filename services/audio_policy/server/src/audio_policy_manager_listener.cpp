@@ -62,6 +62,14 @@ bool AudioPolicyManagerListenerCallback::OnCheckClientInfo(const std::string &bu
     return ret;
 }
 
+bool AudioPolicyManagerListenerCallback::OnCheckMediaControllerBundle(const std::string &bundleName)
+{
+    CHECK_AND_RETURN_RET_LOG(listener_ != nullptr, false, "listener_ is nullptr");
+    bool ret = false;
+    listener_->OnCheckMediaControllerBundle(bundleName, ret);
+    return ret;
+}
+
 bool AudioPolicyManagerListenerCallback::OnQueryAllowedPlayback(int32_t uid, int32_t pid)
 {
     CHECK_AND_RETURN_RET_LOG(listener_ != nullptr, false, "listener_ is nullptr");
