@@ -15,7 +15,7 @@
 
 #include <gtest/gtest.h>
 #include "none_mix_engine.h"
-#include "audio_engine_manager.h"
+#include "hape_engine_manager.h"
 #include "pro_renderer_stream_impl.h"
 
 using namespace testing::ext;
