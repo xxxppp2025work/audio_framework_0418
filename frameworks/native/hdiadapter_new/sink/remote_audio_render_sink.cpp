@@ -86,6 +86,7 @@ void RemoteAudioRenderSink::DeInit(void)
 
     sinkInited_.store(false);
     renderInited_.store(false);
+    isThreadRunning_.store(false);
     started_.store(false);
     paused_.store(false);
 
@@ -95,6 +96,7 @@ void RemoteAudioRenderSink::DeInit(void)
         DumpFileUtil::CloseDumpFile(&it.second.dumpFile_);
     }
     audioRenderWrapperMap_.clear();
+    validState_.store(true);
     AUDIO_INFO_LOG("end");
 }
 
@@ -120,15 +122,7 @@ int32_t RemoteAudioRenderSink::Start(void)
     AUDIO_INFO_LOG("in");
     std::lock_guard<std::mutex> lock(createRenderMutex_);
 
-    std::shared_lock<std::shared_mutex> wrapperLock(renderWrapperMutex_);
-    for (auto &it : audioRenderWrapperMap_) {
-        it.second.dumpFileName_ = std::string(DUMP_REMOTE_RENDER_SINK_FILENAME) + "_" + std::to_string(it.first) +
-            '_' + GetTime() + "_" + std::to_string(attr_.sampleRate) + "_" + std::to_string(attr_.channel) + "_" +
-            std::to_string(attr_.format) + ".pcm";
-        DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_SERVER_PARA, it.second.dumpFileName_ + std::to_string(it.first) +
-            ".pcm", &(it.second.dumpFile_));
-    }
-    wrapperLock.unlock();
+    InitDumpFile();
 
     CHECK_AND_RETURN_RET_LOG(sinkInited_.load(), ERR_ILLEGAL_STATE, "not inited");
 
@@ -147,8 +141,12 @@ int32_t RemoteAudioRenderSink::Start(void)
             std::unique_lock<std::shared_mutex> wrapperLock(renderWrapperMutex_);
             for (auto &it : audioRenderWrapperMap_) {
                 int32_t ret = CreateRender(it.first);
-                CHECK_AND_RETURN_LOG(ret == SUCCESS, "create render fail");
+                if (ret != SUCCESS) {
+                    AUDIO_ERROR_LOG("create render fail");
+                    isThreadRunning_.store(false);
+                }
                 renderInited_.store(true);
+                validState_.store(true);
             }
         }
     
@@ -158,6 +156,7 @@ int32_t RemoteAudioRenderSink::Start(void)
             return;
         }
     
+        CHECK_AND_RETURN(IsValidState());
         std::shared_lock<std::shared_mutex> wrapperLock(renderWrapperMutex_);
         for (auto &it : audioRenderWrapperMap_) {
             CHECK_AND_RETURN_LOG(it.second.audioRender_ != nullptr,
@@ -186,6 +185,7 @@ int32_t RemoteAudioRenderSink::Stop(void)
         return SUCCESS;
     }
 
+    CHECK_AND_RETURN_RET(IsValidState(), ERR_INVALID_HANDLE);
     std::shared_lock<std::shared_mutex> lock(renderWrapperMutex_);
     for (auto &it : audioRenderWrapperMap_) {
         CHECK_AND_RETURN_RET_LOG(it.second.audioRender_ != nullptr, ERR_INVALID_HANDLE,
@@ -210,6 +210,7 @@ int32_t RemoteAudioRenderSink::Resume(void)
         return SUCCESS;
     }
 
+    CHECK_AND_RETURN_RET(IsValidState(), ERR_INVALID_HANDLE);
     std::shared_lock<std::shared_mutex> lock(renderWrapperMutex_);
     for (auto &it : audioRenderWrapperMap_) {
         CHECK_AND_RETURN_RET_LOG(it.second.audioRender_ != nullptr, ERR_INVALID_HANDLE,
@@ -233,6 +234,7 @@ int32_t RemoteAudioRenderSink::Pause(void)
         return SUCCESS;
     }
 
+    CHECK_AND_RETURN_RET(IsValidState(), ERR_INVALID_HANDLE);
     std::shared_lock<std::shared_mutex> lock(renderWrapperMutex_);
     for (auto &it : audioRenderWrapperMap_) {
         CHECK_AND_RETURN_RET_LOG(it.second.audioRender_ != nullptr, ERR_INVALID_HANDLE,
@@ -250,6 +252,7 @@ int32_t RemoteAudioRenderSink::Flush(void)
     Trace trace("RemoteAudioRenderSink::Flush");
     AUDIO_INFO_LOG("in");
     CHECK_AND_RETURN_RET_LOG(started_.load(), ERR_ILLEGAL_STATE, "not start, invalid state");
+    CHECK_AND_RETURN_RET(IsValidState(), ERR_INVALID_HANDLE);
 
     std::shared_lock<std::shared_mutex> lock(renderWrapperMutex_);
     for (auto &it : audioRenderWrapperMap_) {
@@ -267,6 +270,7 @@ int32_t RemoteAudioRenderSink::Reset(void)
     Trace trace("RemoteAudioRenderSink::Reset");
     AUDIO_INFO_LOG("in");
     CHECK_AND_RETURN_RET_LOG(started_.load(), ERR_ILLEGAL_STATE, "not start, invalid state");
+    CHECK_AND_RETURN_RET(IsValidState(), ERR_INVALID_HANDLE);
 
     std::shared_lock<std::shared_mutex> lock(renderWrapperMutex_);
     for (auto &it : audioRenderWrapperMap_) {
@@ -305,6 +309,7 @@ int32_t RemoteAudioRenderSink::SetVolume(float left, float right)
         volume = (leftVolume_ + rightVolume_) / HALF_FACTOR;
     }
 
+    CHECK_AND_RETURN_RET(IsValidState(), ERR_INVALID_HANDLE);
     std::shared_lock<std::shared_mutex> lock(renderWrapperMutex_);
     for (const auto &wrapper : audioRenderWrapperMap_) {
         CHECK_AND_RETURN_RET_LOG(wrapper.second.audioRender_ != nullptr, ERR_INVALID_HANDLE,
@@ -326,6 +331,7 @@ int32_t RemoteAudioRenderSink::GetLatency(uint32_t &latency)
 {
     CHECK_AND_RETURN_RET_LOG(renderInited_.load(), ERR_ILLEGAL_STATE, "not create, invalid state");
     uint32_t hdiLatency = 0;
+    CHECK_AND_RETURN_RET(IsValidState(), ERR_INVALID_HANDLE);
     std::shared_lock<std::shared_mutex> lock(renderWrapperMutex_);
     for (const auto &wrapper : audioRenderWrapperMap_) {
         CHECK_AND_RETURN_RET_LOG(wrapper.second.audioRender_ != nullptr, ERR_INVALID_HANDLE,
@@ -414,6 +420,7 @@ int32_t RemoteAudioRenderSink::UpdateAppsUid(const std::vector<int32_t> &appsUid
     std::unordered_set<int32_t> appsUidSet(appsUid.cbegin(), appsUid.cend());
     appsUid_ = std::move(appsUidSet);
     if (appsUid_ != lastAppsUid || appInfoNeedReset_) {
+        CHECK_AND_RETURN_RET(IsValidState(), ERR_INVALID_HANDLE);
         std::shared_lock<std::shared_mutex> lock(renderWrapperMutex_);
         appInfoNeedReset_ = false;
         for (const auto &wrapper : audioRenderWrapperMap_) {
@@ -453,6 +460,7 @@ int32_t RemoteAudioRenderSink::NotifyHdiEvent(SplitStreamType splitStreamType, c
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_REMOTE);
     CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr, ERR_NULL_POINTER, "device manager is nullptr");
+    CHECK_AND_RETURN_RET(IsValidState(), ERR_INVALID_HANDLE);
     std::string outputVal = std::to_string(renderId) + '-' + val;
     return deviceManager->SetAudioParameter(deviceNetworkId_, AudioParamKey::PARAM_KEY_STATE, key, outputVal);
 }
@@ -491,6 +499,18 @@ void RemoteAudioRenderSink::ReleaseActiveDevice(DeviceType type)
         started_.store(false);
     }
     ReleaseOutputRoute();
+}
+
+void RemoteAudioRenderSink::SetInvalidState(void)
+{
+    AUDIO_INFO_LOG("update validState:false");
+    std::lock_guard<std::mutex> lock(sinkMutex_);
+    validState_.store(false);
+    sinkInited_.store(false);
+    renderInited_.store(false);
+    isThreadRunning_.store(false);
+    started_.store(false);
+    paused_.store(false);
 }
 
 void RemoteAudioRenderSink::DumpInfo(std::string &dumpString)
@@ -623,6 +643,19 @@ void RemoteAudioRenderSink::InitDeviceDesc(AudioDeviceDescriptor &deviceDesc)
     deviceDesc.desc = "";
 }
 
+void RemoteAudioRenderSink::InitDumpFile()
+{
+    std::shared_lock<std::shared_mutex> wrapperLock(renderWrapperMutex_);
+    for (auto &it : audioRenderWrapperMap_) {
+        it.second.dumpFileName_ = std::string(DUMP_REMOTE_RENDER_SINK_FILENAME) + "_" + std::to_string(it.first) +
+            '_' + GetTime() + "_" + std::to_string(attr_.sampleRate) + "_" + std::to_string(attr_.channel) + "_" +
+            std::to_string(attr_.format) + ".pcm";
+        DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_SERVER_PARA, it.second.dumpFileName_ + std::to_string(it.first) +
+            ".pcm", &(it.second.dumpFile_));
+    }
+    wrapperLock.unlock();
+}
+
 int32_t RemoteAudioRenderSink::CreateRender(AudioCategory type)
 {
     int64_t stamp = ClockTime::GetCurNano();
@@ -653,6 +686,7 @@ void RemoteAudioRenderSink::DestroyRender()
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_REMOTE);
     CHECK_AND_RETURN_LOG(deviceManager != nullptr, "deviceManager is nullptr");
+    CHECK_AND_RETURN(IsValidState());
     std::shared_lock<std::shared_mutex> lock(renderWrapperMutex_);
     for (auto &it : audioRenderWrapperMap_) {
         deviceManager->DestroyRender(deviceNetworkId_, it.second.hdiRenderId_);
@@ -671,6 +705,7 @@ int32_t RemoteAudioRenderSink::DoSetOutputRoute(void)
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_REMOTE);
     CHECK_AND_RETURN_RET(deviceManager != nullptr, ERR_INVALID_HANDLE);
+    CHECK_AND_RETURN_RET(IsValidState(), ERR_INVALID_HANDLE);
     int32_t ret = deviceManager->SetOutputRoute(deviceNetworkId_, { DEVICE_TYPE_SPEAKER }, static_cast<int32_t>(
         GenerateUniqueID(AUDIO_HDI_RENDER_ID_BASE, HDI_RENDER_OFFSET_REMOTE)));
     return ret;
@@ -681,6 +716,7 @@ void RemoteAudioRenderSink::ReleaseOutputRoute()
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_REMOTE);
     CHECK_AND_RETURN_LOG(deviceManager != nullptr, "deviceManager is nullptr");
+    CHECK_AND_RETURN(IsValidState());
     deviceManager->ReleaseOutputRoute(deviceNetworkId_);
 }
 
@@ -735,6 +771,7 @@ void RemoteAudioRenderSink::CheckUpdateState(char *data, uint64_t len)
 int32_t RemoteAudioRenderSink::RenderFrame(char &data, uint64_t len, uint64_t &writeLen, AudioCategory type)
 {
     CHECK_AND_RETURN_RET_LOG(renderInited_.load(), ERR_ILLEGAL_STATE, "not create, invalid state");
+    CHECK_AND_RETURN_RET(IsValidState(), ERR_INVALID_HANDLE);
     AUDIO_DEBUG_LOG("type: %{public}d", type);
     int64_t stamp = ClockTime::GetCurNano();
     std::shared_lock<std::shared_mutex> lock(renderWrapperMutex_);
@@ -774,6 +811,12 @@ int32_t RemoteAudioRenderSink::RenderFrame(char &data, uint64_t len, uint64_t &w
         AUDIO_WARNING_LOG("len: [%{public}" PRIu64 "], cost: [%{public}" PRId64 "]ms", len, stamp);
     }
     return SUCCESS;
+}
+
+bool RemoteAudioRenderSink::IsValidState()
+{
+    JUDGE_AND_WARNING_LOG(!validState_, "disconnected, render invalid");
+    return validState_;
 }
 
 } // namespace AudioStandard
