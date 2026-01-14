@@ -1017,6 +1017,7 @@ void AudioDeviceStatus::HandleDistributedDeviceDisConnected(DStatusInfo &statusI
     audioPolicyManager_.SuspendAudioDevice(currentActivePort, true);
     audioRouteMap_.RemoveDeviceInRouterMap(moduleName);
     audioRouteMap_.RemoveDeviceInFastRouterMap(networkId);
+    AudioServerProxy::GetInstance().SetRemoteHdiInvalidState();
     AudioServerProxy::GetInstance().UnloadHdiAdapterProxy(HDI_DEVICE_MANAGER_TYPE_REMOTE, networkId, true);
 }
 
@@ -1572,6 +1573,7 @@ void AudioDeviceStatus::HandleOfflineDistributedDevice()
             if (AudioPolicyUtils::GetInstance().GetDeviceRole(deviceDesc->deviceType_) == DeviceRole::INPUT_DEVICE) {
                 remoteCapturerSwitch_ = true;
             }
+            AudioServerProxy::GetInstance().SetRemoteHdiInvalidState();
             AudioServerProxy::GetInstance().UnloadHdiAdapterProxy(HDI_DEVICE_MANAGER_TYPE_REMOTE, networkId, true);
         }
     }

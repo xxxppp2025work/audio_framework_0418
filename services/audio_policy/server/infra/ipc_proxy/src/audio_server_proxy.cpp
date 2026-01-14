@@ -774,5 +774,14 @@ void AudioServerProxy::UnRegistAdapterManagerCallback(const std::string& network
     gsp->UnRegistAdapterManagerCallback(networkId);
     IPCSkeleton::SetCallingIdentity(identity);
 }
+
+void AudioServerProxy::SetRemoteHdiInvalidState()
+{
+    const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
+    CHECK_AND_RETURN_LOG(gsp != nullptr, "Service proxy unavailable");
+    std::string identity = IPCSkeleton::ResetCallingIdentity();
+    gsp->SetRemoteHdiInvalidState();
+    IPCSkeleton::SetCallingIdentity(identity);
+}
 }
 }
