@@ -248,5 +248,66 @@ HWTEST_F(AudioPipeInfoUnitTest, IsSameRole_001, TestSize.Level4)
     auto recordStream = AudioDefinitionsUnitTestUtil::GenerateCommonStream(AUDIO_MODE_RECORD);
     EXPECT_EQ(false, testOutputPipe_->IsSameRole(recordStream));
 }
+
+/**
+ * @tc.name   : AudioPipeInfo_UltraFastFlag_001
+ * @tc.number : UltraFastFlag_001
+ * @tc.desc   : Test SetUltraFastFlag/GetUltraFastFlag on default output pipe
+ */
+HWTEST_F(AudioPipeInfoUnitTest, UltraFastFlag_001, TestSize.Level2)
+{
+    // default value may be false, set to true and verify
+    testOutputPipe_->SetUltraFastFlag(true);
+    EXPECT_EQ(true, testOutputPipe_->GetUltraFastFlag());
+
+    // set back to false and verify
+    testOutputPipe_->SetUltraFastFlag(false);
+    EXPECT_EQ(false, testOutputPipe_->GetUltraFastFlag());
+}
+
+/**
+ * @tc.name   : AudioPipeInfo_DumpOutputAttrs_NoFast_001
+ * @tc.number : DumpOutputAttrs_NoFast_001
+ * @tc.desc   : Test DumpOutputAttrs when route is not fast
+ */
+HWTEST_F(AudioPipeInfoUnitTest, DumpOutputAttrs_NoFast_001, TestSize.Level2)
+{
+    std::string dumpStr;
+    testOutputPipe_->routeFlag_ = AUDIO_OUTPUT_FLAG_NORMAL;
+    testOutputPipe_->SetUltraFastFlag(true);
+    dumpStr.clear();
+    testOutputPipe_->Dump(dumpStr);
+    EXPECT_EQ(std::string::npos, dumpStr.find("UltralFastPipe"));
+}
+
+/**
+ * @tc.name   : AudioPipeInfo_DumpOutputAttrs_FastTrue_001
+ * @tc.number : DumpOutputAttrs_FastTrue_001
+ * @tc.desc   : Test DumpOutputAttrs when route is fast and ultraFast flag is true
+ */
+HWTEST_F(AudioPipeInfoUnitTest, DumpOutputAttrs_FastTrue_001, TestSize.Level2)
+{
+    std::string dumpStr;
+    testOutputPipe_->routeFlag_ = AUDIO_OUTPUT_FLAG_FAST;
+    testOutputPipe_->SetUltraFastFlag(true);
+    dumpStr.clear();
+    testOutputPipe_->Dump(dumpStr);
+    EXPECT_NE(std::string::npos, dumpStr.find("UltralFastPipe: 1"));
+}
+
+/**
+ * @tc.name   : AudioPipeInfo_DumpOutputAttrs_FastFalse_001
+ * @tc.number : DumpOutputAttrs_FastFalse_001
+ * @tc.desc   : Test DumpOutputAttrs when route is fast and ultraFast flag is false
+ */
+HWTEST_F(AudioPipeInfoUnitTest, DumpOutputAttrs_FastFalse_001, TestSize.Level2)
+{
+    std::string dumpStr;
+    testOutputPipe_->routeFlag_ = AUDIO_OUTPUT_FLAG_FAST;
+    testOutputPipe_->SetUltraFastFlag(false);
+    dumpStr.clear();
+    testOutputPipe_->Dump(dumpStr);
+    EXPECT_NE(std::string::npos, dumpStr.find("UltralFastPipe: 0"));
+}
 } // namespace AudioStandard
 } // namespace OHOS
