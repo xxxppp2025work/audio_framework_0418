@@ -42,6 +42,9 @@ ohos_fuzztest("AudioServiceCommonEnhanceFuzzTest") {
   deps = [
     "../../../services/audio_policy:audio_policy_client",
     "../../../services/audio_service:audio_client",
+    "../../../services/audio_service:audio_client_engine",
+    "../../../services/audio_service:audio_client_policy",
+    "../../../services/audio_service:audio_client_base",
     "../../../services/audio_service:audio_common",
     "../../../services/audio_service:audio_process_service",
     "../../../services/audio_service:audio_service",
