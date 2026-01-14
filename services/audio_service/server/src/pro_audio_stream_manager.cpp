@@ -23,7 +23,7 @@
 #include "direct_playback_engine.h"
 #include "policy_handler.h"
 #include "pro_renderer_stream_impl.h"
-#include "audio_engine_manager.h"
+#include "hape_engine_manager.h"
 #include "none_mix_engine.h"
 #include "audio_utils.h"
 #include "core_service_handler.h"

@@ -12,8 +12,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef AUDIO_ENGINE_MANAGER_H
-#define AUDIO_ENGINE_MANAGER_H
+#ifndef hape_engine_manager_H
+#define hape_engine_manager_H
 #include <unordered_map>
 #include "audio_playback_engine.h"
 

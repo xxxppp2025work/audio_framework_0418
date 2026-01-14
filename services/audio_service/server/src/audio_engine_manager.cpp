@@ -12,7 +12,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "audio_engine_manager.h"
+#include "hape_engine_manager.h"
 #include "none_mix_engine.h"
 
 namespace OHOS {
