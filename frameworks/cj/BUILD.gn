@@ -61,6 +61,9 @@ ohos_shared_library("cj_multimedia_audio_ffi") {
   deps = [
     "../../services/audio_policy:audio_policy_client",
     "../../services/audio_service:audio_client",
+    "../../services/audio_service:audio_client_engine",
+    "../../services/audio_service:audio_client_policy",
+    "../../services/audio_service:audio_client_base",
     "../native/audiocapturer:audio_capturer",
     "../native/audiorenderer:audio_renderer",
     "../native/audioutils:audio_utils",

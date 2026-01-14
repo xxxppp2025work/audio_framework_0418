@@ -32,6 +32,9 @@ ohos_unittest("audio_group_manager_unit_test") {
 
   deps = [
     "../../../../../../services/audio_service:audio_client",
+    "../../../../../../services/audio_service:audio_client_engine",
+    "../../../../../../services/audio_service:audio_client_policy",
+    "../../../../../../services/audio_service:audio_client_base",
     "../../../../audiorenderer:audio_renderer",
   ]
 
