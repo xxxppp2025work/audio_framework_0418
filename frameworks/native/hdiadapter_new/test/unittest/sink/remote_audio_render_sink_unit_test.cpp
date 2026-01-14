@@ -346,5 +346,19 @@ HWTEST_F(RemoteAudioRenderSinkUnitTest, RemoteSinkUnitTest_011, TestSize.Level1)
     sink->ReleaseActiveDevice(DEVICE_TYPE_SPEAKER);
     EXPECT_EQ(sink->renderInited_.load(), false);
 }
+
+/**
+ * @tc.name   : Test RemoteSink API
+ * @tc.number : RemoteSinkUnitTest_012
+ * @tc.desc   : Test remote sink set invalid state
+ */
+HWTEST_F(RemoteAudioRenderSinkUnitTest, RemoteSinkUnitTest_012, TestSize.Level1)
+{
+    std::shared_ptr<RemoteAudioRenderSink> sink = std::make_shared<RemoteAudioRenderSink>("test");
+    sink->sinkInited_.store(true);
+    sink->SetInvalidState();
+    int32_t ret = sink->Start();
+    EXPECT_EQ(ret, ERR_ILLEGAL_STATE);
+}
 } // namespace AudioStandard
 } // namespace OHOS
