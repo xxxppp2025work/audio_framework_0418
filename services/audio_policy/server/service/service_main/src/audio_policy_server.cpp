@@ -5708,7 +5708,7 @@ int32_t AudioPolicyServer::GetSystemVolumeDegreeInternal(AudioStreamType streamT
         streamType = STREAM_MUSIC;
     }
     int32_t volumeDegree = audioVolumeManager_.GetSystemVolumeDegree(streamType, zoneId);
-    AUDIO_DEBUG_LOG("GetVolume streamType[%{public}d],volumeDegree[%{public}d]", streamType, volumeDegree);
+    AUDIO_INFO_LOG("GetVolume streamType[%{public}d],volumeDegree[%{public}d]", streamType, volumeDegree);
     return volumeDegree;
 }
 
