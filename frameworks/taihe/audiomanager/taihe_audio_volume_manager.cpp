@@ -1268,8 +1268,6 @@ void AudioVolumeManagerImpl::UnregisterVolumeDegreeChangeCallback(std::shared_pt
     std::lock_guard<std::mutex> lock(audioVolMngrImpl->mutex_);
     CHECK_AND_RETURN_RET_LOG(audioVolMngrImpl->audioSystemMngr_ != nullptr,
         TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_NO_MEMORY), "audioSystemMngr_ is nullptr");
-    CHECK_AND_RETURN_RET_LOG(audioVolMngrImpl->systemVolumeChangeCallbackTaihe_ != nullptr,
-        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_SYSTEM), "UnregisterSystemVolumeChangeCallback failed");
     if (!OHOS::AudioStandard::PermissionUtil::VerifySelfPermission()) {
         TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_PERMISSION_DENIED, "No system permission");
         return;

@@ -30,8 +30,9 @@ class TaiheAudioSessionInputDeviceCallback : public OHOS::AudioStandard::AudioSe
 public:
     explicit TaiheAudioSessionInputDeviceCallback();
     virtual ~TaiheAudioSessionInputDeviceCallback();
-    
-    void OnAudioSessionCurrentInputDeviceChanged(const OHOS::AudioStandard::CurrentInputDeviceChangedEvent &deviceEvent);
+
+    void OnAudioSessionCurrentInputDeviceChanged(
+        const OHOS::AudioStandard::CurrentInputDeviceChangedEvent &deviceEvent);
     void SaveCallbackReference(const std::shared_ptr<uintptr_t> &callback);
     bool ContainSameJsCallback(std::shared_ptr<uintptr_t> callback);
     

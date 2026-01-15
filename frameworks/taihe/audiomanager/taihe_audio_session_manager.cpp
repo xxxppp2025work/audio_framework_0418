@@ -766,7 +766,8 @@ void AudioSessionManagerImpl::UnregisterSessionInputDeviceCallback(std::shared_p
     std::shared_ptr<OHOS::AudioStandard::AudioSessionCurrentInputDeviceChangedCallback> deviceCallback =
         std::static_pointer_cast<OHOS::AudioStandard::AudioSessionCurrentInputDeviceChangedCallback>(cb);
 
-    int32_t ret = taiheSessionManager->audioSessionMngr_->UnsetAudioSessionCurrentInputDeviceChangeCallback(deviceCallback);
+    int32_t ret =
+        taiheSessionManager->audioSessionMngr_->UnsetAudioSessionCurrentInputDeviceChangeCallback(deviceCallback);
     if (ret != OHOS::AudioStandard::SUCCESS) {
         AUDIO_ERR_LOG("UnsetAudioSessionCurrentInputDeviceChangeCallback is failed, ret = %{public}d", ret);
         TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_SYSTEM);

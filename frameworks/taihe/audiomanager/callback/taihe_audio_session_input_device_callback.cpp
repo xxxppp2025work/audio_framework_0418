@@ -65,7 +65,8 @@ void TaiheAudioSessionInputDeviceCallback::SaveCallbackReference(const std::shar
     }
 }
 
-void TaiheAudioSessionInputDeviceCallback::SafeJsCallbackAudioSessionInputDeviceWork(AudioSessionInputDeviceJsCallback *event)
+void TaiheAudioSessionInputDeviceCallback::SafeJsCallbackAudioSessionInputDeviceWork(
+    AudioSessionInputDeviceJsCallback *event)
 {
     CHECK_AND_RETURN_LOG((event != nullptr) && (event->callback != nullptr),
         "OnJsCallbackAudioSessionInputDevice: no memory");
