@@ -258,8 +258,8 @@ void GetAudioSessionStreamUsageForDeviceFuzzTest(FuzzedDataProvider& fdp)
 {
     auto audioSession = CreateAudioSession();
     CHECK_AND_RETURN(audioSession != nullptr);
-    uint32_t streamId = g_fuzzUtils.GetData<uint32_t>();
-    audioSession->GetAudioSessionStreamUsageForDevice(streamId);
+    int32_t callerPid = g_fuzzUtils.GetData<int32_t>();
+    audioSession->GetAudioSessionStreamUsageForDevice(callerPid);
 }
 
 void Test(FuzzedDataProvider& fdp)
