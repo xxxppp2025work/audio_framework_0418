@@ -15,6 +15,7 @@
 #include <cstring>
 #include "audio_collaborative_service_unit_test.h"
 #include "audio_errors.h"
+#include "audio_core_service.h"
 
 using namespace testing::ext;
 using namespace testing;
@@ -67,10 +68,13 @@ HWTEST_F(AudioCollaborativeServiceUnitTest, AudioCollaborativeService_001, TestS
 */
 HWTEST_F(AudioCollaborativeServiceUnitTest, AudioCollaborativeService_002, TestSize.Level0)
 {
+    audioCollaborativeService_.isCollaborativePlaybackSupported_ = true;
+    audioCollaborativeService_.isCollaborativeStateEnabled_ = true;
     const std::shared_ptr<AudioDeviceDescriptor> audioDevice1 = std::make_shared<AudioDeviceDescriptor>();
     audioDevice1->macAddress_ = testAddr1;
+    AudioCoreService::GetCoreService()->Init();
     int32_t ret = audioCollaborativeService_.SetCollaborativePlaybackEnabledForDevice(audioDevice1, true);
-    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_EQ(ret, ERR_OPERATION_FAILED);
     ret = audioCollaborativeService_.SetCollaborativePlaybackEnabledForDevice(audioDevice1, true);
     EXPECT_EQ(ret, SUCCESS);
     ret = audioCollaborativeService_.SetCollaborativePlaybackEnabledForDevice(audioDevice1, false);
@@ -86,6 +90,8 @@ HWTEST_F(AudioCollaborativeServiceUnitTest, AudioCollaborativeService_002, TestS
 */
 HWTEST_F(AudioCollaborativeServiceUnitTest, AudioCollaborativeService_003, TestSize.Level0)
 {
+    audioCollaborativeService_.isCollaborativePlaybackSupported_ = true;
+    audioCollaborativeService_.isCollaborativeStateEnabled_ = true;
     const std::shared_ptr<AudioDeviceDescriptor> AudioDevice1 = std::make_shared<AudioDeviceDescriptor>();
     const std::shared_ptr<AudioDeviceDescriptor> AudioDevice2 = std::make_shared<AudioDeviceDescriptor>();
     const std::shared_ptr<AudioDeviceDescriptor> AudioDevice3 = std::make_shared<AudioDeviceDescriptor>();
@@ -93,7 +99,7 @@ HWTEST_F(AudioCollaborativeServiceUnitTest, AudioCollaborativeService_003, TestS
     AudioDevice2->macAddress_ = testAddr2;
     AudioDevice3->macAddress_ = testAddr3;
     int32_t ret = audioCollaborativeService_.SetCollaborativePlaybackEnabledForDevice(AudioDevice1, true);
-    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_EQ(ret, ERR_OPERATION_FAILED);
     ret = audioCollaborativeService_.SetCollaborativePlaybackEnabledForDevice(AudioDevice2, false);
     EXPECT_EQ(ret, SUCCESS);
     bool isEnabled = audioCollaborativeService_.IsCollaborativePlaybackEnabledForDevice(AudioDevice1);
@@ -112,6 +118,8 @@ HWTEST_F(AudioCollaborativeServiceUnitTest, AudioCollaborativeService_003, TestS
 */
 HWTEST_F(AudioCollaborativeServiceUnitTest, AudioCollaborativeService_004, TestSize.Level0)
 {
+    audioCollaborativeService_.isCollaborativePlaybackSupported_ = true;
+    audioCollaborativeService_.isCollaborativeStateEnabled_ = true;
     const std::shared_ptr<AudioDeviceDescriptor> AudioDevice1 = std::make_shared<AudioDeviceDescriptor>();
     const std::shared_ptr<AudioDeviceDescriptor> AudioDevice2 = std::make_shared<AudioDeviceDescriptor>();
     const std::shared_ptr<AudioDeviceDescriptor> AudioDevice3 = std::make_shared<AudioDeviceDescriptor>();
