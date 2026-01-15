@@ -1335,7 +1335,7 @@ void AudioStreamCollector::HandleStartStreamMuteState(StartStreamInfo startStrea
             setStateEvent.streamSetState = StreamSetState::STREAM_MUTE;
             callback->MuteStreamImpl(setStateEvent);
             changeInfo->backMute = true;
-            if (startStreamInfo.sessionId == changeInfo->sessionId) {
+            if (startStreamInfo.sessionId == static_cast<uint32_t>(changeInfo->sessionId)) {
                 silentControl = true;
             }
         } else if (!mute && changeInfo->backMute) {
@@ -1365,6 +1365,24 @@ bool AudioStreamCollector::IsStreamActive(AudioStreamType volumeType)
             }
         }
         if (rendererVolumeType == volumeType) {
+            // An active stream has been found, return true directly.
+            AUDIO_INFO_LOG("matched clientUid: %{public}d id: %{public}d",
+                changeInfo->clientUID, changeInfo->sessionId);
+            return true;
+        }
+    }
+    return result;
+}
+
+bool AudioStreamCollector::IsStreamActiveByStreamUsage(StreamUsage streamUsage)
+{
+    std::lock_guard<std::mutex> lock(streamsInfoMutex_);
+    bool result = false;
+    for (auto &changeInfo: audioRendererChangeInfos_) {
+        if (changeInfo->rendererState != RENDERER_RUNNING) {
+            continue;
+        }
+        if ((changeInfo->rendererInfo).streamUsage == streamUsage) {
             // An active stream has been found, return true directly.
             AUDIO_INFO_LOG("matched clientUid: %{public}d id: %{public}d",
                 changeInfo->clientUID, changeInfo->sessionId);
