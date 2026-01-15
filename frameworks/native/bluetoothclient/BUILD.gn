@@ -31,6 +31,7 @@ audio_ohos_library("audio_bluetooth_client") {
     "bluetooth_device_manager.cpp",
     "bluetooth_sco_manager.cpp",
     "bluetooth_hfp_interface.cpp",
+    "bluetooth_a2dp_interface.cpp",
     "bluetooth_device_utils.cpp",
   ]
 
