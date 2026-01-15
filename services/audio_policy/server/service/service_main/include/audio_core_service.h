@@ -530,7 +530,7 @@ private:
     void MuteSinkPortForSwitchDevice(std::shared_ptr<AudioStreamDescriptor> &streamDesc,
         const AudioStreamDeviceChangeReasonExt reason);
     void CheckAndSleepBeforeVoiceCallDeviceSet(const AudioStreamDeviceChangeReasonExt reason);
-    void CheckAndSleepBeforeRingDualDeviceSet(std::shared_ptr<AudioStreamDescriptor> &streamDesc);
+    void CheckAndSleepBeforeRingDeviceSet(std::shared_ptr<AudioStreamDescriptor> &streamDesc);
     void HandlePrimaryMediaMuteForDualRing(std::shared_ptr<AudioStreamDescriptor> &streamDesc);
     void SleepForSwitchDevice(std::shared_ptr<AudioStreamDescriptor> &streamDesc,
         const AudioStreamDeviceChangeReasonExt reason);
@@ -575,6 +575,7 @@ private:
     void FetchOutputDevicesForDescs(const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
         const std::vector<std::shared_ptr<AudioStreamDescriptor>> &outputDescs);
     void DeactivateBluetoothDevice(bool isRunning);
+    bool ShouldUpdateOutputRoute(const AudioStreamDeviceChangeReasonExt reason);
 
     // For offload
     void CheckAndUpdateOffloadEnableForStream(

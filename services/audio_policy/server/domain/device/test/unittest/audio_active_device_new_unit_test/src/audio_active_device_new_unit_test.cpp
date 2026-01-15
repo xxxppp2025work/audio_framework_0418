@@ -400,6 +400,5 @@ HWTEST_F(AudioActiveDeviceNewUnitTest, GetRealUid, TestSize.Level4)
     streamDesc->appInfo_.appUid = 0;
     EXPECT_NE(tmp->GetRealUid(streamDesc), 0);
 }
-
 } // namespace AudioStandard
 } // namespace OHOS

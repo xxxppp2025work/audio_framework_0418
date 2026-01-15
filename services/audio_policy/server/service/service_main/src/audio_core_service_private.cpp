@@ -1366,6 +1366,15 @@ bool AudioCoreService::IsNewDevicePlaybackSupported(std::shared_ptr<AudioStreamD
     return true;
 }
 
+bool AudioCoreService::ShouldUpdateOutputRoute(const AudioStreamDeviceChangeReasonExt reason)
+{
+    AudioScene lastAudioScene = audioSceneManager_.GetLastAudioScene();
+    AudioScene audioScene = audioSceneManager_.GetAudioScene();
+    bool isSceneChangedFromDefaultToRinging = (lastAudioScene == AUDIO_SCENE_DEFAULT) &&
+        (audioScene == AUDIO_SCENE_RINGING || audioScene == AUDIO_SCENE_VOICE_RINGING);
+    return !reason.IsSetAudioScene() || !isSceneChangedFromDefaultToRinging;
+}
+
 void AudioCoreService::MoveToNewOutputDevice(std::shared_ptr<AudioStreamDescriptor> streamDesc,
     std::shared_ptr<AudioPipeInfo> pipeInfo, const AudioStreamDeviceChangeReasonExt reason)
 {
@@ -1411,7 +1420,8 @@ void AudioCoreService::MoveToNewOutputDevice(std::shared_ptr<AudioStreamDescript
     }
 
     sleAudioDeviceManager_.UpdateSleStreamTypeCount(streamDesc, false);
-    if (policyConfigMananger_.GetUpdateRouteSupport()) {
+    bool shouldUpdateOutputRoute = ShouldUpdateOutputRoute(reason);
+    if (policyConfigMananger_.GetUpdateRouteSupport() && shouldUpdateOutputRoute) {
         UpdateOutputRoute(streamDesc);
     }
 
@@ -2374,6 +2384,7 @@ int32_t AudioCoreService::HandleFetchOutputWhenNoRunningStream(const AudioStream
     AudioDeviceDescriptor tmpOutputDeviceDesc = audioActiveDevice_.GetCurrentOutputDevice();
     if (descs.front()->deviceType_ == DEVICE_TYPE_NONE || IsSameDevice(descs.front(), tmpOutputDeviceDesc)) {
         AUDIO_DEBUG_LOG("output device is not change");
+        audioActiveDevice_.ClearActivePrimaryOutputDevices();
         return SUCCESS;
     }
     OnRemoteDeviceStatusUpdatedWhenNoRunningStream(descs.front());
@@ -2391,6 +2402,7 @@ int32_t AudioCoreService::HandleFetchOutputWhenNoRunningStream(const AudioStream
             descs.front()->deviceName_, descs.front()->networkId_);
     }
     OnPreferredOutputDeviceUpdated(audioActiveDevice_.GetCurrentOutputDevice(), reason);
+    audioActiveDevice_.ClearActivePrimaryOutputDevices();
     return SUCCESS;
 }
 
@@ -2755,7 +2767,11 @@ void AudioCoreService::CheckAndSleepBeforeVoiceCallDeviceSet(const AudioStreamDe
  */
 void AudioCoreService::HandlePrimaryMediaMuteForDualRing(std::shared_ptr<AudioStreamDescriptor> &streamDesc)
 {
-    CHECK_AND_RETURN_LOG(streamDesc != nullptr && !streamDesc->newDeviceDescs_.empty(), "Invalid streamDesc");
+    CHECK_AND_RETURN_LOG(streamDesc != nullptr && !streamDesc->newDeviceDescs_.empty() &&
+        streamDesc->newDeviceDescs_.front() != nullptr, "Invalid streamDesc");
+    if (!IsRingerOrAlarmerDualDevicesRange(streamDesc->newDeviceDescs_.front()->deviceType_)) {
+        return;
+    }
     if (!AudioCoreServiceUtils::IsRingDualToneOnPrimarySpeaker(streamDesc->newDeviceDescs_, streamDesc->sessionId_)) {
         return;
     }
@@ -2771,22 +2787,33 @@ void AudioCoreService::HandlePrimaryMediaMuteForDualRing(std::shared_ptr<AudioSt
     }
 }
 
-// After media playback is interrupted by the alarm or ring,
-// a delay is required before switching to dual output (e.g., speaker + headset).
-// This ensures that the remaining audio buffer is drained,
-// preventing any residual media sound from leaking through the speaker.
-void AudioCoreService::CheckAndSleepBeforeRingDualDeviceSet(std::shared_ptr<AudioStreamDescriptor> &streamDesc)
+/**
+ * When a stream playing on the primary output (e.g. headset) is interrupted by an alarm or ring,
+ * a delay is required before switching to the other output (e.g., speaker + headset).
+ * This allows the primary output buffer to be fully drained,
+ * preventing residual media audio from leaking through the speaker.
+ */
+void AudioCoreService::CheckAndSleepBeforeRingDeviceSet(std::shared_ptr<AudioStreamDescriptor> &streamDesc)
 {
     CHECK_AND_RETURN_LOG(streamDesc != nullptr && !streamDesc->newDeviceDescs_.empty(), "Invalid streamDesc");
-    bool isRingOrAlarmStream = Util::IsRingerOrAlarmerStreamUsage(streamDesc->rendererInfo_.streamUsage);
-    DeviceType deviceType = streamDesc->newDeviceDescs_.front()->deviceType_;
-    if (streamDesc->streamStatus_ == STREAM_STATUS_NEW &&
-        streamDesc->newDeviceDescs_.size() > 1 &&
-        (streamCollector_.IsMediaPlaying() || streamCollector_.IsStreamRunning(STREAM_USAGE_ALARM)) &&
-        IsRingerOrAlarmerDualDevicesRange(deviceType) && isRingOrAlarmStream) {
-        HandlePrimaryMediaMuteForDualRing(streamDesc);
-        usleep(MEDIA_PAUSE_TO_DOUBLE_RING_DELAY_US);
+    const auto &mainDeviceDesc = streamDesc->newDeviceDescs_.front();
+    if (streamDesc->GetStreamStatusTransition() != AudioStreamStatusTransition::TRANSITION_NEW_TO_STARTED) {
+        return;
     }
+    if (!Util::IsRingerOrAlarmerStreamUsage(streamDesc->rendererInfo_.streamUsage)) {
+        return;
+    }
+    if (!AudioPolicyUtils::GetInstance().IsOnPrimarySink(mainDeviceDesc, streamDesc->sessionId_)) {
+        return;
+    }
+    if (!audioActiveDevice_.IsPrimaryOutputDeviceChanged(streamDesc->newDeviceDescs_)) {
+        return;
+    }
+
+    // Special case: mute primary media for dual ring
+    HandlePrimaryMediaMuteForDualRing(streamDesc);
+
+    usleep(MEDIA_PAUSE_TO_DOUBLE_RING_DELAY_US);
 }
 
 /**
