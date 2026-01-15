@@ -316,6 +316,10 @@ public:
 
     int32_t GetRealUid() const;
 
+    void UpdateStreamStatusTransition(AudioStreamStatus newStatus);
+    AudioStreamStatusTransition GetStreamStatusTransition() const; 
+    void ClearStreamStatusTransition();
+
 private:
     bool WriteDeviceDescVectorToParcel(
         Parcel &parcel, std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs) const;
@@ -327,6 +331,7 @@ private:
     void DumpDeviceAttrs(std::string &dumpString);
 
     std::mutex lock_;
+    AudioStreamStatusTransition currentTransition_ = AudioStreamStatusTransition::TRANSTION_NONE;
 };
 } // namespace AudioStandard
 } // namespace OHOS
