@@ -3173,7 +3173,7 @@ HWTEST_F(AudioCoreServicePrivateTest, CheckAndSleepBeforeVoiceCallDeviceSet_001,
 /**
  * @tc.name  : Test AudioCoreService.
  * @tc.number: HandlePrimaryMediaMuteForDualRing_001
- * @tc.desc  : Test AudioCoreService::HandlePrimaryMediaMuteForDualRing()
+ * @tc.desc  : Execute mute when all conditions are met
  */
 HWTEST_F(AudioCoreServicePrivateTest, HandlePrimaryMediaMuteForDualRing_001, TestSize.Level1)
 {
@@ -3182,7 +3182,7 @@ HWTEST_F(AudioCoreServicePrivateTest, HandlePrimaryMediaMuteForDualRing_001, Tes
 
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     std::shared_ptr<AudioDeviceDescriptor> newDesc1 = std::make_shared<AudioDeviceDescriptor>(
-        DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP, DeviceRole::OUTPUT_DEVICE);
+        DeviceType::DEVICE_TYPE_USB_HEADSET, DeviceRole::OUTPUT_DEVICE);
     newDesc1->networkId_ = LOCAL_NETWORK_ID;
     std::shared_ptr<AudioDeviceDescriptor> newDesc2 = std::make_shared<AudioDeviceDescriptor>(
         DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
@@ -3194,69 +3194,7 @@ HWTEST_F(AudioCoreServicePrivateTest, HandlePrimaryMediaMuteForDualRing_001, Tes
     info->rendererInfo.streamUsage = STREAM_USAGE_MUSIC;
     info->rendererState = RENDERER_RUNNING;
     info->sessionId = 10000;
-    info->outputDeviceInfo.deviceType_ = DEVICE_TYPE_BLUETOOTH_SCO;
-    info->outputDeviceInfo.networkId_ = LOCAL_NETWORK_ID;
-    audioCoreService->streamCollector_.audioRendererChangeInfos_.push_back(info);
-
-    audioCoreService->HandlePrimaryMediaMuteForDualRing(streamDesc);
-    EXPECT_EQ(0, audioCoreService->streamsWhenRingDualOnPrimarySpeaker_.size());
-    streamDesc->newDeviceDescs_.clear();
-    audioCoreService->streamCollector_.audioRendererChangeInfos_.clear();
-    audioCoreService->streamsWhenRingDualOnPrimarySpeaker_.clear();
-}
-
-/**
- * @tc.name  : Test AudioCoreService.
- * @tc.number: HandlePrimaryMediaMuteForDualRing_002
- * @tc.desc  : Test AudioCoreService::HandlePrimaryMediaMuteForDualRing()
- */
-HWTEST_F(AudioCoreServicePrivateTest, HandlePrimaryMediaMuteForDualRing_002, TestSize.Level1)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    ASSERT_NE(audioCoreService, nullptr);
-
-    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    std::shared_ptr<AudioDeviceDescriptor> newDesc1 = std::make_shared<AudioDeviceDescriptor>(
-        DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP, DeviceRole::OUTPUT_DEVICE);
-    newDesc1->networkId_ = LOCAL_NETWORK_ID;
-    std::shared_ptr<AudioDeviceDescriptor> newDesc2 = std::make_shared<AudioDeviceDescriptor>(
-        DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
-    newDesc2->networkId_ = LOCAL_NETWORK_ID;
-    streamDesc->newDeviceDescs_.push_back(newDesc1);
-    streamDesc->newDeviceDescs_.push_back(newDesc2);
-
-    audioCoreService->HandlePrimaryMediaMuteForDualRing(streamDesc);
-    EXPECT_EQ(0, audioCoreService->streamsWhenRingDualOnPrimarySpeaker_.size());
-    streamDesc->newDeviceDescs_.clear();
-    audioCoreService->streamCollector_.audioRendererChangeInfos_.clear();
-    audioCoreService->streamsWhenRingDualOnPrimarySpeaker_.clear();
-}
-
-/**
- * @tc.name  : Test AudioCoreService.
- * @tc.number: HandlePrimaryMediaMuteForDualRing_003
- * @tc.desc  : Test AudioCoreService::HandlePrimaryMediaMuteForDualRing()
- */
-HWTEST_F(AudioCoreServicePrivateTest, HandlePrimaryMediaMuteForDualRing_003, TestSize.Level1)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    ASSERT_NE(audioCoreService, nullptr);
-
-    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    std::shared_ptr<AudioDeviceDescriptor> newDesc1 = std::make_shared<AudioDeviceDescriptor>(
-        DeviceType::DEVICE_TYPE_BLUETOOTH_SCO, DeviceRole::OUTPUT_DEVICE);
-    newDesc1->networkId_ = LOCAL_NETWORK_ID;
-    std::shared_ptr<AudioDeviceDescriptor> newDesc2 = std::make_shared<AudioDeviceDescriptor>(
-        DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
-    newDesc2->networkId_ = LOCAL_NETWORK_ID;
-    streamDesc->newDeviceDescs_.push_back(newDesc1);
-    streamDesc->newDeviceDescs_.push_back(newDesc2);
-
-    auto info = std::make_shared<AudioRendererChangeInfo>();
-    info->rendererInfo.streamUsage = STREAM_USAGE_MUSIC;
-    info->rendererState = RENDERER_RUNNING;
-    info->sessionId = 10000;
-    info->outputDeviceInfo.deviceType_ = DEVICE_TYPE_BLUETOOTH_SCO;
+    info->outputDeviceInfo.deviceType_ = DEVICE_TYPE_USB_HEADSET;
     info->outputDeviceInfo.networkId_ = LOCAL_NETWORK_ID;
     audioCoreService->streamCollector_.audioRendererChangeInfos_.push_back(info);
 
@@ -3269,213 +3207,256 @@ HWTEST_F(AudioCoreServicePrivateTest, HandlePrimaryMediaMuteForDualRing_003, Tes
 
 /**
  * @tc.name  : Test AudioCoreService.
- * @tc.number: CheckAndSleepBeforeRingDualDeviceSet_001
- * @tc.desc  : Test AudioCoreService::CheckAndSleepBeforeRingDualDeviceSet()
+ * @tc.number: HandlePrimaryMediaMuteForDualRing_002
+ * @tc.desc  : Do nothing when device is neither ring nor alarm device
  */
-HWTEST_F(AudioCoreServicePrivateTest, CheckAndSleepBeforeRingDualDeviceSet_001, TestSize.Level1)
+HWTEST_F(AudioCoreServicePrivateTest, HandlePrimaryMediaMuteForDualRing_002, TestSize.Level1)
 {
     auto audioCoreService = std::make_shared<AudioCoreService>();
     ASSERT_NE(audioCoreService, nullptr);
 
-    // Test1
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    streamDesc->streamStatus_ == STREAM_STATUS_NEW;
-    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_RINGTONE;
-
     std::shared_ptr<AudioDeviceDescriptor> newDesc1 = std::make_shared<AudioDeviceDescriptor>(
-        DeviceType::DEVICE_TYPE_USB_HEADSET, DeviceRole::OUTPUT_DEVICE);
+        DeviceType::DEVICE_TYPE_EARPIECE, DeviceRole::OUTPUT_DEVICE);
+    newDesc1->networkId_ = LOCAL_NETWORK_ID;
     std::shared_ptr<AudioDeviceDescriptor> newDesc2 = std::make_shared<AudioDeviceDescriptor>(
         DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
+    newDesc2->networkId_ = LOCAL_NETWORK_ID;
     streamDesc->newDeviceDescs_.push_back(newDesc1);
     streamDesc->newDeviceDescs_.push_back(newDesc2);
 
     auto info = std::make_shared<AudioRendererChangeInfo>();
     info->rendererInfo.streamUsage = STREAM_USAGE_MUSIC;
     info->rendererState = RENDERER_RUNNING;
+    info->sessionId = 10000;
+    info->outputDeviceInfo.deviceType_ = DEVICE_TYPE_SPEAKER;
+    info->outputDeviceInfo.networkId_ = LOCAL_NETWORK_ID;
     audioCoreService->streamCollector_.audioRendererChangeInfos_.push_back(info);
 
+    audioCoreService->HandlePrimaryMediaMuteForDualRing(streamDesc);
+    EXPECT_EQ(0, audioCoreService->streamsWhenRingDualOnPrimarySpeaker_.size());
+    streamDesc->newDeviceDescs_.clear();
+    audioCoreService->streamCollector_.audioRendererChangeInfos_.clear();
+    audioCoreService->streamsWhenRingDualOnPrimarySpeaker_.clear();
+}
+
+/**
+ * @tc.name  : Test AudioCoreService.
+ * @tc.number: HandlePrimaryMediaMuteForDualRing_003
+ * @tc.desc  : Do nothing when ringtone is not double-played on the primary output
+ */
+HWTEST_F(AudioCoreServicePrivateTest, HandlePrimaryMediaMuteForDualRing_003, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    std::shared_ptr<AudioDeviceDescriptor> newDesc1 = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_BLUETOOTH_SCO, DeviceRole::OUTPUT_DEVICE);
+    newDesc1->networkId_ = LOCAL_NETWORK_ID;
+    streamDesc->newDeviceDescs_.push_back(newDesc1);
+
+    auto info = std::make_shared<AudioRendererChangeInfo>();
+    info->rendererInfo.streamUsage = STREAM_USAGE_MUSIC;
+    info->rendererState = RENDERER_RUNNING;
+    info->sessionId = 10000;
+    info->outputDeviceInfo.deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
+    info->outputDeviceInfo.networkId_ = LOCAL_NETWORK_ID;
+    audioCoreService->streamCollector_.audioRendererChangeInfos_.push_back(info);
+
+    audioCoreService->HandlePrimaryMediaMuteForDualRing(streamDesc);
+    EXPECT_EQ(0, audioCoreService->streamsWhenRingDualOnPrimarySpeaker_.size());
+    streamDesc->newDeviceDescs_.clear();
+    audioCoreService->streamCollector_.audioRendererChangeInfos_.clear();
+    audioCoreService->streamsWhenRingDualOnPrimarySpeaker_.clear();
+}
+
+/**
+ * @tc.name  : Test AudioCoreService.
+ * @tc.number: CheckAndSleepBeforeRingDeviceSet_001
+ * @tc.desc  : Execute sleep when all conditions are met
+ */
+HWTEST_F(AudioCoreServicePrivateTest, CheckAndSleepBeforeRingDeviceSet_001, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->streamStatus_ == STREAM_STATUS_NEW;
+    streamDesc->UpdateStreamStatusTransition(STREAM_STATUS_STARTED);
+    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_RINGTONE;
+
+    std::shared_ptr<AudioDeviceDescriptor> newDesc1 = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_USB_HEADSET, DeviceRole::OUTPUT_DEVICE);
+    newDesc1->networkId_ = LOCAL_NETWORK_ID;
+    std::shared_ptr<AudioDeviceDescriptor> newDesc2 = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
+    newDesc2->networkId_ = LOCAL_NETWORK_ID;
+    streamDesc->newDeviceDescs_.push_back(newDesc1);
+    streamDesc->newDeviceDescs_.push_back(newDesc2);
+
+    audioCoreService->audioActiveDevice_.AddActivePrimaryOutputDevice(DEVICE_TYEP_USB_HEADSET);
+
     auto start = std::chrono::steady_clock::now();
-    audioCoreService->CheckAndSleepBeforeRingDualDeviceSet(streamDesc);
+    audioCoreService->CheckAndSleepBeforeRingDeviceSet(streamDesc);
     auto end = std::chrono::steady_clock::now();
     auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
 
     uint32_t targetTime = 120000; //120ms
     EXPECT_GE(duration, targetTime);
     streamDesc->newDeviceDescs_.clear();
-    audioCoreService->streamCollector_.audioRendererChangeInfos_.clear();
-
-    // Test2
-    std::shared_ptr<AudioDeviceDescriptor> newDesc3 = std::make_shared<AudioDeviceDescriptor>(
-        DeviceType::DEVICE_TYPE_EARPIECE, DeviceRole::OUTPUT_DEVICE);
-    streamDesc->newDeviceDescs_.push_back(newDesc3);
-
-    start = std::chrono::steady_clock::now();
-    audioCoreService->CheckAndSleepBeforeRingDualDeviceSet(streamDesc);
-    end = std::chrono::steady_clock::now();
-    duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
-
-    uint32_t deltaUs = 5000; // 5ms
-    EXPECT_LE(duration, deltaUs);
-    audioCoreService->streamCollector_.audioRendererChangeInfos_.clear();
+    streamDesc->ClearStreamStatusTransition();
+    audioCoreService->audioActiveDevice_.ClearActivePrimaryOutputDevices();
 }
 
 /**
  * @tc.name  : Test AudioCoreService.
- * @tc.number: CheckAndSleepBeforeRingDualDeviceSet_002
- * @tc.desc  : Test AudioCoreService::CheckAndSleepBeforeRingDualDeviceSet()
+ * @tc.number: CheckAndSleepBeforeRingDeviceSet_002
+ * @tc.desc  : Do nothing when stream status transition is not NEW_TO_STARTED
  */
-HWTEST_F(AudioCoreServicePrivateTest, CheckAndSleepBeforeRingDualDeviceSet_002, TestSize.Level1)
+HWTEST_F(AudioCoreServicePrivateTest, CheckAndSleepBeforeRingDeviceSet_002, TestSize.Level1)
 {
     auto audioCoreService = std::make_shared<AudioCoreService>();
     ASSERT_NE(audioCoreService, nullptr);
 
-    // Test3
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    streamDesc->streamStatus_ == STREAM_STATUS_NEW;
     streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_RINGTONE;
-
-    auto info = std::make_shared<AudioRendererChangeInfo>();
-    info->rendererInfo.streamUsage = STREAM_USAGE_MUSIC;
-    info->rendererState = RENDERER_RUNNING;
-    audioCoreService->streamCollector_.audioRendererChangeInfos_.push_back(info);
-
-    auto start = std::chrono::steady_clock::now();
-    audioCoreService->CheckAndSleepBeforeRingDualDeviceSet(streamDesc);
-    auto end = std::chrono::steady_clock::now();
-    auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
-
-    uint32_t deltaUs = 5000; // 5ms
-    EXPECT_LE(duration, deltaUs);
-    audioCoreService->streamCollector_.audioRendererChangeInfos_.clear();
-}
-
-/**
- * @tc.name  : Test AudioCoreService.
- * @tc.number: CheckAndSleepBeforeRingDualDeviceSet_003
- * @tc.desc  : Test AudioCoreService::CheckAndSleepBeforeRingDualDeviceSet()
- */
-HWTEST_F(AudioCoreServicePrivateTest, CheckAndSleepBeforeRingDualDeviceSet_003, TestSize.Level1)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    ASSERT_NE(audioCoreService, nullptr);
-
-    // Test4
-    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    streamDesc->streamStatus_ == STREAM_STATUS_NEW;
-    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_MOVIE;
 
     std::shared_ptr<AudioDeviceDescriptor> newDesc1 = std::make_shared<AudioDeviceDescriptor>(
         DeviceType::DEVICE_TYPE_USB_HEADSET, DeviceRole::OUTPUT_DEVICE);
+    newDesc1->networkId_ = LOCAL_NETWORK_ID;
     std::shared_ptr<AudioDeviceDescriptor> newDesc2 = std::make_shared<AudioDeviceDescriptor>(
         DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
+    newDesc2->networkId_ = LOCAL_NETWORK_ID;
     streamDesc->newDeviceDescs_.push_back(newDesc1);
     streamDesc->newDeviceDescs_.push_back(newDesc2);
 
-    auto info = std::make_shared<AudioRendererChangeInfo>();
-    info->rendererInfo.streamUsage = STREAM_USAGE_MUSIC;
-    info->rendererState = RENDERER_RUNNING;
-    audioCoreService->streamCollector_.audioRendererChangeInfos_.push_back(info);
+    audioCoreService->audioActiveDevice_.AddActivePrimaryOutputDevice(DEVICE_TYEP_USB_HEADSET);
 
     auto start = std::chrono::steady_clock::now();
-    audioCoreService->CheckAndSleepBeforeRingDualDeviceSet(streamDesc);
+    audioCoreService->CheckAndSleepBeforeRingDeviceSet(streamDesc);
     auto end = std::chrono::steady_clock::now();
     auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
 
-    uint32_t deltaUs = 5000; // 5ms
+    uint32_t deltaUs = 5000; //5ms
     EXPECT_LE(duration, deltaUs);
     streamDesc->newDeviceDescs_.clear();
-    audioCoreService->streamCollector_.audioRendererChangeInfos_.clear();
-
-    // Test5
-    streamDesc->streamStatus_ == STREAM_STATUS_NEW;
-    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_ALARM;
-
-    info->rendererState = RENDERER_STOPPED;
-    audioCoreService->streamCollector_.audioRendererChangeInfos_.push_back(info);
-
-    start = std::chrono::steady_clock::now();
-    audioCoreService->CheckAndSleepBeforeRingDualDeviceSet(streamDesc);
-    end = std::chrono::steady_clock::now();
-    duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
-
-    EXPECT_LE(duration, deltaUs);
-    audioCoreService->streamCollector_.audioRendererChangeInfos_.clear();
+    audioCoreService->audioActiveDevice_.ClearActivePrimaryOutputDevices();
 }
 
 /**
  * @tc.name  : Test AudioCoreService.
- * @tc.number: CheckAndSleepBeforeRingDualDeviceSet_004
- * @tc.desc  : Test AudioCoreService::CheckAndSleepBeforeRingDualDeviceSet()
+ * @tc.number: CheckAndSleepBeforeRingDeviceSet_003
+ * @tc.desc  : Do nothing when not a ring or alarm stream
  */
-HWTEST_F(AudioCoreServicePrivateTest, CheckAndSleepBeforeRingDualDeviceSet_004, TestSize.Level1)
+HWTEST_F(AudioCoreServicePrivateTest, CheckAndSleepBeforeRingDeviceSet_003, TestSize.Level1)
 {
     auto audioCoreService = std::make_shared<AudioCoreService>();
     ASSERT_NE(audioCoreService, nullptr);
 
-    // Test6
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->streamStatus_ == STREAM_STATUS_NEW;
-    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_ALARM;
+    streamDesc->UpdateStreamStatusTransition(STREAM_STATUS_STARTED);
+    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_MUSIC;
+
+    std::shared_ptr<AudioDeviceDescriptor> newDesc1 = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_USB_HEADSET, DeviceRole::OUTPUT_DEVICE);
+    newDesc1->networkId_ = LOCAL_NETWORK_ID;
+    std::shared_ptr<AudioDeviceDescriptor> newDesc2 = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
+    newDesc2->networkId_ = LOCAL_NETWORK_ID;
+    streamDesc->newDeviceDescs_.push_back(newDesc1);
+    streamDesc->newDeviceDescs_.push_back(newDesc2);
+
+    audioCoreService->audioActiveDevice_.AddActivePrimaryOutputDevice(DEVICE_TYEP_USB_HEADSET);
+
+    auto start = std::chrono::steady_clock::now();
+    audioCoreService->CheckAndSleepBeforeRingDeviceSet(streamDesc);
+    auto end = std::chrono::steady_clock::now();
+    auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
+
+    uint32_t deltaUs = 5000; //5ms
+    EXPECT_LE(duration, deltaUs);
+    streamDesc->newDeviceDescs_.clear();
+    streamDesc->ClearStreamStatusTransition();
+    audioCoreService->audioActiveDevice_.ClearActivePrimaryOutputDevices();
+}
+
+/**
+ * @tc.name  : Test AudioCoreService.
+ * @tc.number: CheckAndSleepBeforeRingDeviceSet_004
+ * @tc.desc  : Do nothing when ring or alarm stream not on primary sink
+ */
+HWTEST_F(AudioCoreServicePrivateTest, CheckAndSleepBeforeRingDeviceSet_004, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->streamStatus_ == STREAM_STATUS_NEW;
+    streamDesc->UpdateStreamStatusTransition(STREAM_STATUS_STARTED);
+    streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_RINGTONE;
 
     std::shared_ptr<AudioDeviceDescriptor> newDesc1 = std::make_shared<AudioDeviceDescriptor>(
         DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP, DeviceRole::OUTPUT_DEVICE);
+    newDesc1->networkId_ = LOCAL_NETWORK_ID;
     std::shared_ptr<AudioDeviceDescriptor> newDesc2 = std::make_shared<AudioDeviceDescriptor>(
         DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
+    newDesc2->networkId_ = LOCAL_NETWORK_ID;
     streamDesc->newDeviceDescs_.push_back(newDesc1);
     streamDesc->newDeviceDescs_.push_back(newDesc2);
 
-    auto info = std::make_shared<AudioRendererChangeInfo>();
-    info->rendererInfo.streamUsage = STREAM_USAGE_MUSIC;
-    info->rendererState = RENDERER_RUNNING;
-    audioCoreService->streamCollector_.audioRendererChangeInfos_.push_back(info);
+    audioCoreService->audioActiveDevice_.AddActivePrimaryOutputDevice(DEVICE_TYPE_BLUETOOTH_A2DP);
 
     auto start = std::chrono::steady_clock::now();
-    audioCoreService->CheckAndSleepBeforeRingDualDeviceSet(streamDesc);
+    audioCoreService->CheckAndSleepBeforeRingDeviceSet(streamDesc);
     auto end = std::chrono::steady_clock::now();
     auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
 
-    uint32_t targetTime = 120000; //120ms
-    EXPECT_GE(duration, targetTime);
+    uint32_t deltaUs = 5000; //5ms
+    EXPECT_LE(duration, deltaUs);
     streamDesc->newDeviceDescs_.clear();
-    audioCoreService->streamCollector_.audioRendererChangeInfos_.clear();
+    streamDesc->ClearStreamStatusTransition();
+    audioCoreService->audioActiveDevice_.ClearActivePrimaryOutputDevices();
 }
 
 /**
  * @tc.name  : Test AudioCoreService.
- * @tc.number: CheckAndSleepBeforeRingDualDeviceSet_005
- * @tc.desc  : Test AudioCoreService::CheckAndSleepBeforeRingDualDeviceSet()
+ * @tc.number: CheckAndSleepBeforeRingDeviceSet_005
+ * @tc.desc  : Do nothing when primary output device not changed
  */
-HWTEST_F(AudioCoreServicePrivateTest, CheckAndSleepBeforeRingDualDeviceSet_005, TestSize.Level1)
+HWTEST_F(AudioCoreServicePrivateTest, CheckAndSleepBeforeRingDeviceSet_005, TestSize.Level1)
 {
     auto audioCoreService = std::make_shared<AudioCoreService>();
     ASSERT_NE(audioCoreService, nullptr);
 
-    // Test7
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->streamStatus_ == STREAM_STATUS_NEW;
+    streamDesc->UpdateStreamStatusTransition(STREAM_STATUS_STARTED);
     streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_RINGTONE;
 
     std::shared_ptr<AudioDeviceDescriptor> newDesc1 = std::make_shared<AudioDeviceDescriptor>(
         DeviceType::DEVICE_TYPE_USB_HEADSET, DeviceRole::OUTPUT_DEVICE);
+    newDesc1->networkId_ = LOCAL_NETWORK_ID;
     std::shared_ptr<AudioDeviceDescriptor> newDesc2 = std::make_shared<AudioDeviceDescriptor>(
         DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
+    newDesc2->networkId_ = LOCAL_NETWORK_ID;
     streamDesc->newDeviceDescs_.push_back(newDesc1);
     streamDesc->newDeviceDescs_.push_back(newDesc2);
 
-    auto info = std::make_shared<AudioRendererChangeInfo>();
-    info->rendererInfo.streamUsage = STREAM_USAGE_ALARM;
-    info->rendererState = RENDERER_RUNNING;
-    audioCoreService->streamCollector_.audioRendererChangeInfos_.push_back(info);
+    audioCoreService->audioActiveDevice_.AddActivePrimaryOutputDevice(DEVICE_TYEP_USB_HEADSET);
+    audioCoreService->audioActiveDevice_.AddActivePrimaryOutputDevice(DEVICE_TYEP_SPEAKER);
 
     auto start = std::chrono::steady_clock::now();
-    audioCoreService->CheckAndSleepBeforeRingDualDeviceSet(streamDesc);
+    audioCoreService->CheckAndSleepBeforeRingDeviceSet(streamDesc);
     auto end = std::chrono::steady_clock::now();
     auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
 
-    uint32_t targetTime = 120000; //120ms
-    EXPECT_GE(duration, targetTime);
+    uint32_t deltaUs = 5000; //5ms
+    EXPECT_LE(duration, deltaUs);
     streamDesc->newDeviceDescs_.clear();
-    audioCoreService->streamCollector_.audioRendererChangeInfos_.clear();
+    streamDesc->ClearStreamStatusTransition();
+    audioCoreService->audioActiveDevice_.ClearActivePrimaryOutputDevices();
 }
 
 /**
@@ -3576,6 +3557,45 @@ HWTEST_F(AudioCoreServicePrivateTest, SleepForSwitchDevice_003, TestSize.Level1)
     EXPECT_LE(duration, deltaUs);
 
     audioCoreService->audioSceneManager_.audioScene_ = AUDIO_SCENE_DEFAULT;
+}
+
+/**
+ * @tc.name  : Test AudioCoreService.
+ * @tc.number: ShouldUpdateOutputRoute_001
+ * @tc.desc  : Test AudioCoreService::ShouldUpdateOutputRoute()
+ */
+HWTEST_F(AudioCoreServicePrivateTest, ShouldUpdateOutputRoute_001, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+
+    AudioStreamDeviceChangeReasonExt::ExtEnum extReason =
+        AudioStreamDeviceChangeReasonExt::ExtEnum::OLD_DEVICE_UNAVALIABLE;
+    AudioStreamDeviceChangeReasonExt reason(extReason);
+
+    bool ret = audioCoreService->ShouldUpdateOutputRoute(reason);
+    EXPECT_TRUE(ret);
+}
+
+/**
+ * @tc.name  : Test AudioCoreService.
+ * @tc.number: ShouldUpdateOutputRoute_0012
+ * @tc.desc  : Test AudioCoreService::ShouldUpdateOutputRoute()
+ */
+HWTEST_F(AudioCoreServicePrivateTest, ShouldUpdateOutputRoute_002, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+
+    AudioStreamDeviceChangeReasonExt::ExtEnum extReason =
+        AudioStreamDeviceChangeReasonExt::ExtEnum::SET_AUDIO_SCENE;
+    AudioStreamDeviceChangeReasonExt reason(extReason);
+
+    audioCoreService->audioSceneManager_.lastAudioScene_ = AUDIO_SCENE_DEFAULT;
+    audioCoreService->audioSceneManager_.audioScene_ = AUDIO_SCENE_RINGING;
+
+    bool ret = audioCoreService->ShouldUpdateOutputRoute(reason);
+    EXPECT_FALSE(ret); 
 }
 
 /**

@@ -57,4 +57,9 @@ enum AudioStreamStatus : uint32_t {
     STREAM_STATUS_STOPPED,
     STREAM_STATUS_RELEASED,
 };
+
+enum class AudioStreamStatusTransition : uint32_t {
+    TRANSITION_NONE = 0,
+    TRANSITION_NEW_TO_STARTED,
+};
 #endif // AUDIO_STREAM_ENUM_H

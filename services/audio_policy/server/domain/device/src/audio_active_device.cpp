@@ -427,9 +427,12 @@ void AudioActiveDevice::UpdateActiveDevicesRoute(std::vector<std::pair<DeviceTyp
 {
     CHECK_AND_RETURN_LOG(!activeDevices.empty(), "activeDevices is empty.");
 
+    ClearActivePrimaryOutputDevices();
     std::string deviceTypesInfo = "";
     for (size_t i = 0; i < activeDevices.size(); i++) {
-        deviceTypesInfo = deviceTypesInfo + " " + std::to_string(activeDevices[i].first);
+        DeviceType deviceType = activeDevices[i].first;
+        deviceTypesInfo = deviceTypesInfo + " " + std::to_string(deviceType);
+        AddActivePrimaryOutputDevice(deviceType);
     }
     AUDIO_INFO_LOG("[PipeExecInfo] types[%{public}s]", deviceTypesInfo.c_str());
 
@@ -692,6 +695,44 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioActiveDevice::GetActive
         copy.push_back(newDevice);
     }
     return copy;
+}
+
+void AudioActiveDevice::ClearActivePrimaryOutputDevices()
+{
+    std::lock_guard<std::mutex> lock(activePrimaryOutputDevicesMutex_);
+    activePrimaryOutputDevices_.clear();
+}
+
+void AudioActiveDevice::AddActivePrimaryOutputDevice(DeviceType deviceType)
+{
+    std::lock_guard<std::mutex> lock(activePrimaryOutputDevicesMutex_);
+    if (deviceType == DEVICE_TYPE_BLUETOOTH_A2DP) {
+        if (audioA2dpOffloadFlag_.GetA2dpOffloadFlag() == BluetoothOffloadState::A2DP_OFFLOAD) {
+            activePrimaryOutputDevices_.push_back(deviceType);
+        }
+    } else {
+        activePrimaryOutputDevices_.push_back(deviceType);
+    }
+}
+
+bool AudioActiveDevice::IsPrimaryOutputDeviceChanged(
+    const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &newDevices)
+{
+    if (activePrimaryOutputDevices_.empty() || newDevices.empty()) {
+        return false;
+    }
+
+    if (activePrimaryOutputDevices_.size() != newDevices.size()) {
+        return true;
+    }
+
+    for (size_t i = 0; i < newDevices.size(); ++i) {
+        if (newDevices[i] != nullptr && newDevices[i]->deviceType_ != activePrimaryOutputDevices_[i]) {
+            return true;
+        }
+    }
+    
+    return false;
 }
 }
 }
