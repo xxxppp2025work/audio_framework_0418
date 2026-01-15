@@ -66,10 +66,10 @@ static std::shared_ptr<AudioEndpointInner> CreateEndpointInner(AudioEndpoint::En
     bool isUltraFast = false;
     AudioEndpointConfig endpointConfig = {
         .deviceInfo = deviceInfo,
-        .streamInfo = audioStreamInfo,
+        .streamInfo = streamInfo,
         .adapterName = adapterName,
-        .audioMode = config.audioMode,
-        .streamType = config.streamType,
+        .audioMode = clientConfig.audioMode,
+        .streamType = clientConfig.streamType,
         .isUltraFast = isUltraFast
     };
     if (!audioEndpoint->Config(endpointConfig)) {

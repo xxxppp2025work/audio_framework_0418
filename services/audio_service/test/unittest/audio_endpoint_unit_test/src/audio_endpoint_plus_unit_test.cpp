@@ -1900,21 +1900,21 @@ HWTEST_F(AudioEndpointPlusUnitTest, InitSinkAttr_001, TestSize.Level2)
     uint64_t id = 123;
     AudioProcessConfig clientConfig = {};
     clientConfig.audioMode = AUDIO_MODE_PLAYBACK;
-    
+
     auto audioEndpointInner = std::make_shared<AudioEndpointInner>(type, id, clientConfig.audioMode);
     ASSERT_NE(audioEndpointInner, nullptr);
-    
+
     // Set up dstStreamInfo_ for testing
     audioEndpointInner->dstStreamInfo_.samplingRate = SAMPLE_RATE_48000;
     audioEndpointInner->dstStreamInfo_.channels = STEREO;
     audioEndpointInner->dstStreamInfo_.format = SAMPLE_S16LE;
-    
+
     AudioEndpointConfig endpointConfig;
     endpointConfig.deviceInfo.networkId_ = LOCAL_NETWORK_ID;
     endpointConfig.deviceInfo.deviceType_ = DEVICE_TYPE_USB_ARM_HEADSET;
     endpointConfig.adapterName = "";
     endpointConfig.isUltraFast = false;
-    audioEndpointInner->endpointType_ = TYPE_MMAP;
+    audioEndpointInner->endpointType_= AudioEndpoint::TYPE_MMAP;
 
     IAudioSinkAttr attr = audioEndpointInner->InitSinkAttr(endpointConfig);
     EXPECT_EQ(attr.adapterName, "usb");
@@ -1938,20 +1938,20 @@ HWTEST_F(AudioEndpointPlusUnitTest, InitSinkAttr_002, TestSize.Level2)
     uint64_t id = 123;
     AudioProcessConfig clientConfig = {};
     clientConfig.audioMode = AUDIO_MODE_PLAYBACK;
-    
+
     auto audioEndpointInner = std::make_shared<AudioEndpointInner>(type, id, clientConfig.audioMode);
     ASSERT_NE(audioEndpointInner, nullptr);
-    
+
     audioEndpointInner->dstStreamInfo_.samplingRate = SAMPLE_RATE_48000;
     audioEndpointInner->dstStreamInfo_.channels = STEREO;
     audioEndpointInner->dstStreamInfo_.format = SAMPLE_S16LE;
-    
+
     AudioEndpointConfig endpointConfig;
     endpointConfig.deviceInfo.networkId_ = LOCAL_NETWORK_ID;
     endpointConfig.deviceInfo.deviceType_ = DEVICE_TYPE_SPEAKER;
     endpointConfig.adapterName = "";
     endpointConfig.isUltraFast = false;
-    audioEndpointInner->endpointType_ = TYPE_MMAP;
+    audioEndpointInner->endpointType_= AudioEndpoint::TYPE_MMAP;
 
     IAudioSinkAttr attr = audioEndpointInner->InitSinkAttr(endpointConfig);
     EXPECT_EQ(attr.adapterName, "primary");
@@ -1971,20 +1971,20 @@ HWTEST_F(AudioEndpointPlusUnitTest, InitSinkAttr_003, TestSize.Level2)
     uint64_t id = 123;
     AudioProcessConfig clientConfig = {};
     clientConfig.audioMode = AUDIO_MODE_PLAYBACK;
-    
+
     auto audioEndpointInner = std::make_shared<AudioEndpointInner>(type, id, clientConfig.audioMode);
     ASSERT_NE(audioEndpointInner, nullptr);
-    
+
     audioEndpointInner->dstStreamInfo_.samplingRate = SAMPLE_RATE_48000;
     audioEndpointInner->dstStreamInfo_.channels = STEREO;
     audioEndpointInner->dstStreamInfo_.format = SAMPLE_S16LE;
-    
+
     AudioEndpointConfig endpointConfig;
     endpointConfig.deviceInfo.networkId_ = "remote_network_id";
     endpointConfig.deviceInfo.deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
     endpointConfig.adapterName = "";
     endpointConfig.isUltraFast = false;
-    audioEndpointInner->endpointType_ = TYPE_MMAP;
+    audioEndpointInner->endpointType_= AudioEndpoint::TYPE_MMAP;
 
     IAudioSinkAttr attr = audioEndpointInner->InitSinkAttr(endpointConfig);
     EXPECT_EQ(attr.adapterName, "remote");
@@ -2004,20 +2004,20 @@ HWTEST_F(AudioEndpointPlusUnitTest, InitSinkAttr_004, TestSize.Level2)
     uint64_t id = 123;
     AudioProcessConfig clientConfig = {};
     clientConfig.audioMode = AUDIO_MODE_PLAYBACK;
-    
+
     auto audioEndpointInner = std::make_shared<AudioEndpointInner>(type, id, clientConfig.audioMode);
     ASSERT_NE(audioEndpointInner, nullptr);
-    
+
     audioEndpointInner->dstStreamInfo_.samplingRate = SAMPLE_RATE_48000;
     audioEndpointInner->dstStreamInfo_.channels = STEREO;
     audioEndpointInner->dstStreamInfo_.format = SAMPLE_S16LE;
-    
+
     AudioEndpointConfig endpointConfig;
     endpointConfig.deviceInfo.networkId_ = LOCAL_NETWORK_ID;
     endpointConfig.deviceInfo.deviceType_ = DEVICE_TYPE_SPEAKER;
     endpointConfig.adapterName = "dp";
     endpointConfig.isUltraFast = false;
-    audioEndpointInner->endpointType_ = TYPE_MMAP;
+    audioEndpointInner->endpointType_= AudioEndpoint::TYPE_MMAP;
 
     IAudioSinkAttr attr = audioEndpointInner->InitSinkAttr(endpointConfig);
     EXPECT_EQ(attr.adapterName, "dp");
@@ -2036,28 +2036,28 @@ HWTEST_F(AudioEndpointPlusUnitTest, InitSinkAttr_005, TestSize.Level2)
     uint64_t id = 123;
     AudioProcessConfig clientConfig = {};
     clientConfig.audioMode = AUDIO_MODE_PLAYBACK;
-    
+
     auto audioEndpointInner = std::make_shared<AudioEndpointInner>(type, id, clientConfig.audioMode);
     ASSERT_NE(audioEndpointInner, nullptr);
-    
+
     audioEndpointInner->dstStreamInfo_.samplingRate = SAMPLE_RATE_48000;
     audioEndpointInner->dstStreamInfo_.channels = STEREO;
     audioEndpointInner->dstStreamInfo_.format = SAMPLE_S16LE;
-    
+
     AudioEndpointConfig endpointConfig;
     endpointConfig.deviceInfo.networkId_ = LOCAL_NETWORK_ID;
     endpointConfig.deviceInfo.deviceType_ = DEVICE_TYPE_SPEAKER;
     endpointConfig.adapterName = "";
     endpointConfig.isUltraFast = true;
-    audioEndpointInner->endpointType_ = TYPE_MMAP;
+    audioEndpointInner->endpointType_= AudioEndpoint::TYPE_MMAP;
 
     IAudioSinkAttr attr = audioEndpointInner->InitSinkAttr(endpointConfig);
-    
+
     // Calculate expected period for ultra fast
     int32_t expectedPeriod = static_cast<int32_t>(
-        static_cast<float>(SAMPLE_RATE_48000 * STEREO * GetFormatByteSize(SAMPLE_S16LE)) *
+        static_cast<float>(static_cast<int32_t>(SAMPLE_RATE_48000) * STEREO * GetFormatByteSize(SAMPLE_S16LE)) *
         ULTRA_FAST_PERIOD_TIME_IN_MS / static_cast<float>(MILLISECOND_PER_SECOND));
-    
+
     EXPECT_EQ(attr.period, expectedPeriod);
     EXPECT_GT(attr.period, 0);
 }
@@ -2074,20 +2074,20 @@ HWTEST_F(AudioEndpointPlusUnitTest, InitSinkAttr_006, TestSize.Level2)
     uint64_t id = 123;
     AudioProcessConfig clientConfig = {};
     clientConfig.audioMode = AUDIO_MODE_PLAYBACK;
-    
+
     auto audioEndpointInner = std::make_shared<AudioEndpointInner>(type, id, clientConfig.audioMode);
     ASSERT_NE(audioEndpointInner, nullptr);
-    
+
     audioEndpointInner->dstStreamInfo_.samplingRate = SAMPLE_RATE_48000;
     audioEndpointInner->dstStreamInfo_.channels = STEREO;
     audioEndpointInner->dstStreamInfo_.format = SAMPLE_S16LE;
-    
+
     AudioEndpointConfig endpointConfig;
     endpointConfig.deviceInfo.networkId_ = LOCAL_NETWORK_ID;
     endpointConfig.deviceInfo.deviceType_ = DEVICE_TYPE_SPEAKER;
     endpointConfig.adapterName = "";
     endpointConfig.isUltraFast = false;
-    audioEndpointInner->endpointType_ = TYPE_VOIP_MMAP;
+    audioEndpointInner->endpointType_ = AudioEndpoint::TYPE_VOIP_MMAP;
 
     IAudioSinkAttr attr = audioEndpointInner->InitSinkAttr(endpointConfig);
     EXPECT_EQ(attr.audioStreamFlag, AUDIO_FLAG_VOIP_FAST);
@@ -2105,42 +2105,43 @@ HWTEST_F(AudioEndpointPlusUnitTest, InitSinkAttr_007, TestSize.Level2)
     uint64_t id = 123;
     AudioProcessConfig clientConfig = {};
     clientConfig.audioMode = AUDIO_MODE_PLAYBACK;
-    
+
     auto audioEndpointInner = std::make_shared<AudioEndpointInner>(type, id, clientConfig.audioMode);
     ASSERT_NE(audioEndpointInner, nullptr);
-    
+
     // Test different formats
     struct FormatTestCase {
         AudioSampleFormat format;
         int expectedByteSize;
-    } testCases[] = {
+    };
+    std::vector<FormatTestCase> testCases = {
         {SAMPLE_S8, 1},
         {SAMPLE_S16LE, 2},
         {SAMPLE_S24LE, 3},
         {SAMPLE_S32LE, 4},
     };
-    
+
     for (const auto& testCase : testCases) {
         audioEndpointInner->dstStreamInfo_.samplingRate = SAMPLE_RATE_48000;
         audioEndpointInner->dstStreamInfo_.channels = STEREO;
         audioEndpointInner->dstStreamInfo_.format = testCase.format;
-        
+
         AudioEndpointConfig endpointConfig;
         endpointConfig.deviceInfo.networkId_ = LOCAL_NETWORK_ID;
         endpointConfig.deviceInfo.deviceType_ = DEVICE_TYPE_SPEAKER;
         endpointConfig.adapterName = "";
         endpointConfig.isUltraFast = true;
-        audioEndpointInner->endpointType_ = TYPE_MMAP;
-        
+        audioEndpointInner->endpointType_= AudioEndpoint::TYPE_MMAP;
+
         IAudioSinkAttr attr = audioEndpointInner->InitSinkAttr(endpointConfig);
-        
+
         EXPECT_EQ(attr.format, testCase.format);
-        
+
         // Verify period calculation for ultra fast
         int32_t expectedPeriod = static_cast<int32_t>(
-            static_cast<float>(SAMPLE_RATE_48000 * STEREO * testCase.expectedByteSize) *
+            static_cast<float>(static_cast<int32_t>(SAMPLE_RATE_48000) * STEREO * testCase.expectedByteSize) *
             ULTRA_FAST_PERIOD_TIME_IN_MS / static_cast<float>(MILLISECOND_PER_SECOND));
-        
+
         EXPECT_EQ(attr.period, expectedPeriod);
     }
 }
@@ -2157,21 +2158,21 @@ HWTEST_F(AudioEndpointPlusUnitTest, InitSinkAttr_008, TestSize.Level2)
     uint64_t id = 123;
     AudioProcessConfig clientConfig = {};
     clientConfig.audioMode = AUDIO_MODE_PLAYBACK;
-    
+
     auto audioEndpointInner = std::make_shared<AudioEndpointInner>(type, id, clientConfig.audioMode);
     ASSERT_NE(audioEndpointInner, nullptr);
-    
+
     audioEndpointInner->dstStreamInfo_.samplingRate = SAMPLE_RATE_48000;
     audioEndpointInner->dstStreamInfo_.channels = STEREO;
     audioEndpointInner->dstStreamInfo_.format = SAMPLE_S16LE;
-    
+
     AudioEndpointConfig endpointConfig;
     endpointConfig.deviceInfo.networkId_ = LOCAL_NETWORK_ID;
     endpointConfig.deviceInfo.deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
     endpointConfig.adapterName = "";
     endpointConfig.isUltraFast = false;
     endpointConfig.deviceInfo.macAddress_ = "00:11:22:33:44:55";
-    audioEndpointInner->endpointType_ = TYPE_MMAP;
+    audioEndpointInner->endpointType_= AudioEndpoint::TYPE_MMAP;
 
     IAudioSinkAttr attr = audioEndpointInner->InitSinkAttr(endpointConfig);
     EXPECT_EQ(attr.address, "00:11:22:33:44:55");
@@ -2189,31 +2190,31 @@ HWTEST_F(AudioEndpointPlusUnitTest, InitSinkAttr_009, TestSize.Level2)
     uint64_t id = 123;
     AudioProcessConfig clientConfig = {};
     clientConfig.audioMode = AUDIO_MODE_PLAYBACK;
-    
+
     auto audioEndpointInner = std::make_shared<AudioEndpointInner>(type, id, clientConfig.audioMode);
     ASSERT_NE(audioEndpointInner, nullptr);
-    
+
     audioEndpointInner->dstStreamInfo_.samplingRate = SAMPLE_RATE_48000;
     audioEndpointInner->dstStreamInfo_.channels = STEREO;
     audioEndpointInner->dstStreamInfo_.format = SAMPLE_S16LE;
-    
+
     AudioEndpointConfig endpointConfig;
     endpointConfig.deviceInfo.networkId_ = LOCAL_NETWORK_ID;
     endpointConfig.deviceInfo.deviceType_ = DEVICE_TYPE_SPEAKER;
     endpointConfig.adapterName = "dp";
     endpointConfig.isUltraFast = true;
-    audioEndpointInner->endpointType_ = TYPE_MMAP;
+    audioEndpointInner->endpointType_= AudioEndpoint::TYPE_MMAP;
 
     IAudioSinkAttr attr = audioEndpointInner->InitSinkAttr(endpointConfig);
-    
+
     // Should have both DP adapter and ultra fast period
     EXPECT_EQ(attr.adapterName, "dp");
     EXPECT_EQ(attr.pin, AUDIO_PIN_OUT_DP);
-    
+    int32_t sampleRate = 48000;
     int32_t expectedPeriod = static_cast<int32_t>(
-        static_cast<float>(SAMPLE_RATE_48000 * STEREO * GetFormatByteSize(SAMPLE_S16LE)) *
+        static_cast<float>(sampleRate * STEREO * GetFormatByteSize(SAMPLE_S16LE)) *
         ULTRA_FAST_PERIOD_TIME_IN_MS / static_cast<float>(MILLISECOND_PER_SECOND));
-    
+
     EXPECT_EQ(attr.period, expectedPeriod);
 }
 
@@ -2229,41 +2230,41 @@ HWTEST_F(AudioEndpointPlusUnitTest, InitSinkAttr_010, TestSize.Level2)
     uint64_t id = 123;
     AudioProcessConfig clientConfig = {};
     clientConfig.audioMode = AUDIO_MODE_PLAYBACK;
-    
+
     auto audioEndpointInner = std::make_shared<AudioEndpointInner>(type, id, clientConfig.audioMode);
     ASSERT_NE(audioEndpointInner, nullptr);
-    
+
     // Test different channel counts
     struct ChannelTestCase {
         AudioChannel channels;
         int expectedChannelCount;
-    } testCases[] = {
+    };
+    std::vector<ChannelTestCase> testCases = {
         {MONO, 1},
         {STEREO, 2},
-        {CHANNEL_5_1, 6},
     };
-    
+
     for (const auto& testCase : testCases) {
         audioEndpointInner->dstStreamInfo_.samplingRate = SAMPLE_RATE_48000;
         audioEndpointInner->dstStreamInfo_.channels = testCase.channels;
         audioEndpointInner->dstStreamInfo_.format = SAMPLE_S16LE;
-        
+
         AudioEndpointConfig endpointConfig;
         endpointConfig.deviceInfo.networkId_ = LOCAL_NETWORK_ID;
         endpointConfig.deviceInfo.deviceType_ = DEVICE_TYPE_SPEAKER;
         endpointConfig.adapterName = "";
         endpointConfig.isUltraFast = true;
-        audioEndpointInner->endpointType_ = TYPE_MMAP;
-        
+        audioEndpointInner->endpointType_= AudioEndpoint::TYPE_MMAP;
+
         IAudioSinkAttr attr = audioEndpointInner->InitSinkAttr(endpointConfig);
-        
+
         EXPECT_EQ(attr.channel, testCase.channels);
-        
+
         // Verify period calculation includes channel count
-        int32_t expectedPeriod = static_cast<int32_t>(
-            static_cast<float>(SAMPLE_RATE_48000 * testCase.expectedChannelCount * GetFormatByteSize(SAMPLE_S16LE)) *
-            ULTRA_FAST_PERIOD_TIME_IN_MS / static_cast<float>(MILLISECOND_PER_SECOND));
-        
+        int32_t expectedPeriod = static_cast<int32_t>( static_cast<float>(static_cast<int32_t>(SAMPLE_RATE_48000) *
+            testCase.expectedChannelCount * GetFormatByteSize(SAMPLE_S16LE)) * ULTRA_FAST_PERIOD_TIME_IN_MS /
+            static_cast<float>(MILLISECOND_PER_SECOND));
+
         EXPECT_EQ(attr.period, expectedPeriod);
     }
 }

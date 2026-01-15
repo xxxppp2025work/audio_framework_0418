@@ -231,7 +231,7 @@ HWTEST_F(AudioPipeManagerExtendedUnitTest, AudioPipeManager_009, TestSize.Level4
 HWTEST_F(AudioPipeManagerUnitTest, HasRunningStream_001, TestSize.Level1)
 {
     AudioPipeManager pipeManager;
-    
+
     // curPipeList_ should be empty by default
     bool result = pipeManager.HasRunningStream();
     EXPECT_EQ(false, result);
@@ -245,10 +245,10 @@ HWTEST_F(AudioPipeManagerUnitTest, HasRunningStream_001, TestSize.Level1)
 HWTEST_F(AudioPipeManagerUnitTest, HasRunningStream_002, TestSize.Level1)
 {
     AudioPipeManager pipeManager;
-    
+
     // Add a nullptr pipeInfo to curPipeList_
     pipeManager.curPipeList_.push_back(nullptr);
-    
+
     bool result = pipeManager.HasRunningStream();
     EXPECT_EQ(false, result);
 }
@@ -262,12 +262,12 @@ HWTEST_F(AudioPipeManagerUnitTest, HasRunningStream_002, TestSize.Level1)
 HWTEST_F(AudioPipeManagerUnitTest, HasRunningStream_003, TestSize.Level1)
 {
     AudioPipeManager pipeManager;
-    
+
     // Create a pipeInfo with empty streamDescriptors_
     auto pipeInfo = std::make_shared<AudioPipeInfo>();
     pipeInfo->streamDescriptors_.clear();
     pipeManager.curPipeList_.push_back(pipeInfo);
-    
+
     bool result = pipeManager.HasRunningStream();
     EXPECT_EQ(false, result);
 }
@@ -280,11 +280,11 @@ HWTEST_F(AudioPipeManagerUnitTest, HasRunningStream_003, TestSize.Level1)
 HWTEST_F(AudioPipeManagerUnitTest, HasRunningStream_004, TestSize.Level1)
 {
     AudioPipeManager pipeManager;
-    
+
     auto pipeInfo = std::make_shared<AudioPipeInfo>();
     pipeInfo->streamDescriptors_.push_back(nullptr); // Add nullptr descriptor
     pipeManager.curPipeList_.push_back(pipeInfo);
-    
+
     bool result = pipeManager.HasRunningStream();
     EXPECT_EQ(false, result);
 }
@@ -297,14 +297,14 @@ HWTEST_F(AudioPipeManagerUnitTest, HasRunningStream_004, TestSize.Level1)
 HWTEST_F(AudioPipeManagerUnitTest, HasRunningStream_005, TestSize.Level1)
 {
     AudioPipeManager pipeManager;
-    
+
     auto pipeInfo = std::make_shared<AudioPipeInfo>();
     auto streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->SetStatus(STREAM_STATUS_STOPPED);
-    
+
     pipeInfo->streamDescriptors_.push_back(streamDesc);
     pipeManager.curPipeList_.push_back(pipeInfo);
-    
+
     bool result = pipeManager.HasRunningStream();
     EXPECT_EQ(false, result);
 }
@@ -317,14 +317,14 @@ HWTEST_F(AudioPipeManagerUnitTest, HasRunningStream_005, TestSize.Level1)
 HWTEST_F(AudioPipeManagerUnitTest, HasRunningStream_006, TestSize.Level1)
 {
     AudioPipeManager pipeManager;
-    
+
     auto pipeInfo = std::make_shared<AudioPipeInfo>();
     auto streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->SetStatus(STREAM_STATUS_STARTED);
-    
+
     pipeInfo->streamDescriptors_.push_back(streamDesc);
     pipeManager.curPipeList_.push_back(pipeInfo);
-    
+
     bool result = pipeManager.HasRunningStream();
     EXPECT_EQ(true, result);
 }
@@ -337,17 +337,17 @@ HWTEST_F(AudioPipeManagerUnitTest, HasRunningStream_006, TestSize.Level1)
 HWTEST_F(AudioPipeManagerUnitTest, HasRunningStream_007, TestSize.Level1)
 {
     AudioPipeManager pipeManager;
-    
+
     // First pipeInfo is nullptr
     pipeManager.curPipeList_.push_back(nullptr);
-    
+
     // Second pipeInfo has a running stream
     auto pipeInfo = std::make_shared<AudioPipeInfo>();
     auto streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->SetStatus(STREAM_STATUS_STARTED);
     pipeInfo->streamDescriptors_.push_back(streamDesc);
     pipeManager.curPipeList_.push_back(pipeInfo);
-    
+
     bool result = pipeManager.HasRunningStream();
     EXPECT_EQ(true, result);
 }
@@ -360,18 +360,18 @@ HWTEST_F(AudioPipeManagerUnitTest, HasRunningStream_007, TestSize.Level1)
 HWTEST_F(AudioPipeManagerUnitTest, HasRunningStream_008, TestSize.Level1)
 {
     AudioPipeManager pipeManager;
-    
+
     auto pipeInfo = std::make_shared<AudioPipeInfo>();
     // First descriptor is nullptr
     pipeInfo->streamDescriptors_.push_back(nullptr);
-    
+
     // Second descriptor is running
     auto streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->SetStatus(STREAM_STATUS_STARTED);
     pipeInfo->streamDescriptors_.push_back(streamDesc);
-    
+
     pipeManager.curPipeList_.push_back(pipeInfo);
-    
+
     bool result = pipeManager.HasRunningStream();
     EXPECT_EQ(true, result);
 }
@@ -384,7 +384,7 @@ HWTEST_F(AudioPipeManagerUnitTest, HasRunningStream_008, TestSize.Level1)
 HWTEST_F(AudioPipeManagerUnitTest, HasFastOutputPipe_001, TestSize.Level1)
 {
     AudioPipeManager pipeManager;
-    
+
     // curPipeList_ should be empty by default
     bool result = pipeManager.HasFastOutputPipe();
     EXPECT_EQ(false, result);
@@ -398,10 +398,10 @@ HWTEST_F(AudioPipeManagerUnitTest, HasFastOutputPipe_001, TestSize.Level1)
 HWTEST_F(AudioPipeManagerUnitTest, HasFastOutputPipe_002, TestSize.Level1)
 {
     AudioPipeManager pipeManager;
-    
+
     // Add a nullptr pipeInfo to curPipeList_
     pipeManager.curPipeList_.push_back(nullptr);
-    
+
     bool result = pipeManager.HasFastOutputPipe();
     EXPECT_EQ(false, result);
 }
@@ -414,11 +414,11 @@ HWTEST_F(AudioPipeManagerUnitTest, HasFastOutputPipe_002, TestSize.Level1)
 HWTEST_F(AudioPipeManagerUnitTest, HasFastOutputPipe_003, TestSize.Level1)
 {
     AudioPipeManager pipeManager;
-    
+
     auto pipeInfo = std::make_shared<AudioPipeInfo>();
     pipeInfo->routeFlag_ = AUDIO_OUTPUT_FLAG_NORMAL;
     pipeManager.curPipeList_.push_back(pipeInfo);
-    
+
     bool result = pipeManager.HasFastOutputPipe();
     EXPECT_EQ(false, result);
 }
@@ -431,11 +431,11 @@ HWTEST_F(AudioPipeManagerUnitTest, HasFastOutputPipe_003, TestSize.Level1)
 HWTEST_F(AudioPipeManagerUnitTest, HasFastOutputPipe_004, TestSize.Level1)
 {
     AudioPipeManager pipeManager;
-    
+
     auto pipeInfo = std::make_shared<AudioPipeInfo>();
     pipeInfo->routeFlag_ = AUDIO_OUTPUT_FLAG_FAST;
     pipeManager.curPipeList_.push_back(pipeInfo);
-    
+
     bool result = pipeManager.HasFastOutputPipe();
     EXPECT_EQ(true, result);
 }
@@ -448,12 +448,12 @@ HWTEST_F(AudioPipeManagerUnitTest, HasFastOutputPipe_004, TestSize.Level1)
 HWTEST_F(AudioPipeManagerUnitTest, HasFastOutputPipe_005, TestSize.Level1)
 {
     AudioPipeManager pipeManager;
-    
+
     auto pipeInfo = std::make_shared<AudioPipeInfo>();
     pipeInfo->routeFlag_ = AUDIO_OUTPUT_FLAG_FAST | AUDIO_OUTPUT_FLAG_VOIP;
     // Combining multiple flags, should still match
     pipeManager.curPipeList_.push_back(pipeInfo);
-    
+
     bool result = pipeManager.HasFastOutputPipe();
     EXPECT_EQ(true, result);
 }
@@ -467,7 +467,7 @@ HWTEST_F(AudioPipeManagerUnitTest, IsStreamUltraFast_001, TestSize.Level1)
 {
     AudioPipeManager pipeManager;
     uint32_t sessionId = 1001;
-    
+
     bool result = pipeManager.IsStreamUltraFast(sessionId);
     EXPECT_EQ(false, result);
 }
@@ -481,9 +481,9 @@ HWTEST_F(AudioPipeManagerUnitTest, IsStreamUltraFast_002, TestSize.Level1)
 {
     AudioPipeManager pipeManager;
     uint32_t sessionId = 1001;
-    
+
     pipeManager.curPipeList_.push_back(nullptr);
-    
+
     bool result = pipeManager.IsStreamUltraFast(sessionId);
     EXPECT_EQ(false, result);
 }
@@ -497,11 +497,11 @@ HWTEST_F(AudioPipeManagerUnitTest, IsStreamUltraFast_003, TestSize.Level1)
 {
     AudioPipeManager pipeManager;
     uint32_t sessionId = 1001;
-    
+
     auto pipeInfo = std::make_shared<AudioPipeInfo>();
     pipeInfo->streamDescriptors_.clear();
     pipeManager.curPipeList_.push_back(pipeInfo);
-    
+
     bool result = pipeManager.IsStreamUltraFast(sessionId);
     EXPECT_EQ(false, result);
 }
@@ -515,11 +515,11 @@ HWTEST_F(AudioPipeManagerUnitTest, IsStreamUltraFast_004, TestSize.Level1)
 {
     AudioPipeManager pipeManager;
     uint32_t sessionId = 1001;
-    
+
     auto pipeInfo = std::make_shared<AudioPipeInfo>();
     pipeInfo->streamDescriptors_.push_back(nullptr);
     pipeManager.curPipeList_.push_back(pipeInfo);
-    
+
     bool result = pipeManager.IsStreamUltraFast(sessionId);
     EXPECT_EQ(false, result);
 }
@@ -534,14 +534,14 @@ HWTEST_F(AudioPipeManagerUnitTest, IsStreamUltraFast_005, TestSize.Level1)
     AudioPipeManager pipeManager;
     uint32_t targetSessionId = 1001;
     uint32_t differentSessionId = 1002;
-    
+
     auto pipeInfo = std::make_shared<AudioPipeInfo>();
     auto streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->sessionId_ = differentSessionId;
 
     pipeInfo->streamDescriptors_.push_back(streamDesc);
     pipeManager.curPipeList_.push_back(pipeInfo);
-    
+
     bool result = pipeManager.IsStreamUltraFast(targetSessionId);
     EXPECT_EQ(false, result);
 }
@@ -555,7 +555,7 @@ HWTEST_F(AudioPipeManagerUnitTest, IsStreamUltraFast_006, TestSize.Level1)
 {
     AudioPipeManager pipeManager;
     uint32_t sessionId = 1001;
-    
+
     auto pipeInfo = std::make_shared<AudioPipeInfo>();    
     auto streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->sessionId_ = sessionId;
@@ -563,7 +563,7 @@ HWTEST_F(AudioPipeManagerUnitTest, IsStreamUltraFast_006, TestSize.Level1)
 
     pipeInfo->streamDescriptors_.push_back(streamDesc);
     pipeManager.curPipeList_.push_back(pipeInfo);
-    
+
     bool result = pipeManager.IsStreamUltraFast(sessionId);
     EXPECT_EQ(true, result);
 }
@@ -577,7 +577,7 @@ HWTEST_F(AudioPipeManagerUnitTest, IsStreamUltraFast_007, TestSize.Level1)
 {
     AudioPipeManager pipeManager;
     uint32_t sessionId = 1001;
-    
+
     auto pipeInfo = std::make_shared<AudioPipeInfo>();    
     auto streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->sessionId_ = sessionId;
@@ -585,7 +585,7 @@ HWTEST_F(AudioPipeManagerUnitTest, IsStreamUltraFast_007, TestSize.Level1)
 
     pipeInfo->streamDescriptors_.push_back(streamDesc);
     pipeManager.curPipeList_.push_back(pipeInfo);
-    
+
     bool result = pipeManager.IsStreamUltraFast(sessionId);
     EXPECT_EQ(true, result);
 }
