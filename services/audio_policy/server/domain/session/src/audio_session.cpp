@@ -435,18 +435,21 @@ StreamUsage AudioSession::GetSessionStreamUsage()
     return GetStreamUsageInner();
 }
 
-StreamUsage AudioSession::GetAudioSessionStreamUsageForDevice(const uint32_t streamId)
+StreamUsage AudioSession::GetAudioSessionStreamUsageForDevice(const int32_t callerPid)
 {
     StreamUsage streamUsage = GetStreamUsageInner();
     if (streamUsage != StreamUsage::STREAM_USAGE_VOICE_COMMUNICATION) {
         return streamUsage;
     }
-    for (auto &iter : streamsInSession_) {
-        if (iter.streamId == streamId && iter.audioFocusType.streamType == STREAM_RING) {
-            AUDIO_INFO_LOG("get audio session stream usage for device is stream ring");
-            return iter.streamUsage;
-        }
+    auto isRingtoneExists = [callerPid] (const AudioInterrupt &iter) {
+        return iter.pid == callerPid && (iter.audioFocusType.streamType == STREAM_RING);
+    };
+    auto iter = std::find_if(streamsInSession_.begin(), streamsInSession_.end(), isRingtoneExists);
+    if (iter != streamsInSession_.end()) {
+        AUDIO_INFO_LOG("pid [%{public}d] ringtone exists", callerPid);
+        return iter->streamUsage;
     }
+    
     return streamUsage;
 }
 
