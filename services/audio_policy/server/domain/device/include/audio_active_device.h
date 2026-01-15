@@ -89,6 +89,8 @@ public:
     bool IsDeviceInActiveOutputDevices(DeviceType type, bool isRemote);
     bool IsDeviceInActiveOutputDevices(std::shared_ptr<AudioDeviceDescriptor> desc);
     void SetAdjustVolumeForZone(int32_t zoneId);
+    void ClearActivePrimaryOutputDevices();
+    bool IsPrimaryOutputDeviceChanged(const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &newDevices);
 
     std::shared_ptr<AudioDeviceDescriptor> GetDeviceForVolume(StreamUsage streamUsage);
     std::shared_ptr<AudioDeviceDescriptor> GetDeviceForVolume(AudioStreamType streamType);
@@ -115,6 +117,7 @@ private:
     int32_t GetRealUid(std::shared_ptr<AudioStreamDescriptor> streamDesc);
     bool IsAvailableFrontDeviceInVector(
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> descs);
+    void AddActivePrimaryOutputDevice(DeviceType deviceType);
 
 private:
     std::mutex curOutputDevice_; // lock this mutex to operate currentActiveDevice_
@@ -127,6 +130,8 @@ private:
     std::string activeBTDevice_;
     std::string activeBTInDevice_;
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> activeOutputDevices_;
+    std::mutex activePrimaryOutputDevicesMutex_;
+    std::vector<DeviceType> activePrimaryOutputDevices_;
     std::unordered_map<AudioVolumeType, std::vector<std::shared_ptr<AudioDeviceDescriptor>>> volumeTypeDeviceMap_;
     std::unordered_map<StreamUsage, std::vector<std::shared_ptr<AudioDeviceDescriptor>>> streamUsageDeviceMap_;
     std::shared_ptr<AudioDeviceDescriptor> defaultOutputDevice_ =

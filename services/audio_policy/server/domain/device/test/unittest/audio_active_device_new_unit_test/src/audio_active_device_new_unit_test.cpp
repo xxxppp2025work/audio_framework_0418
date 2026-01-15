@@ -401,5 +401,110 @@ HWTEST_F(AudioActiveDeviceNewUnitTest, GetRealUid, TestSize.Level4)
     EXPECT_NE(tmp->GetRealUid(streamDesc), 0);
 }
 
+/**
+ * @tc.name  : Test AudioActiveDevice
+ * @tc.number: AddActivePrimaryOutputDevice_001
+ * @tc.desc  : Test AudioActiveDevice::AddActivePrimaryOutputDevice.
+ */
+HWTEST_F(AudioActiveDeviceNewUnitTest, AddActivePrimaryOutputDevice_001, TestSize.Level4)
+{
+    auto audioActiveDevice = std::make_shared<AudioActiveDevice>();
+    ASSERT_NE(audioActiveDevice, nullptr);
+
+    audioActiveDevice->AddActivePrimaryOutputDevice(DEVICE_TYPE_BLUETOOTH_SCO);
+    EXPECT_EQ(audioActiveDevice->activePrimaryOutputDevices_.size(), 1);
+    audioActiveDevice->ClearActivePrimaryOutputDevices();
+
+    audioActiveDevice->audioA2dpOffloadFlag_.SetA2dpOffloadFlag(BluetoothOffloadState::A2DP_OFFLOAD);
+    audioActiveDevice->AddActivePrimaryOutputDevice(DEVICE_TYPE_BLUETOOTH_A2DP);
+    EXPECT_EQ(audioActiveDevice->activePrimaryOutputDevices_.size(), 1);
+    audioActiveDevice->ClearActivePrimaryOutputDevices();
+
+    audioActiveDevice->audioA2dpOffloadFlag_.SetA2dpOffloadFlag(BluetoothOffloadState::A2DP_NOT_OFFLOAD);
+    audioActiveDevice->AddActivePrimaryOutputDevice(DEVICE_TYPE_BLUETOOTH_A2DP);
+    EXPECT_EQ(audioActiveDevice->activePrimaryOutputDevices_.size(), 0);
+    audioActiveDevice->ClearActivePrimaryOutputDevices();
+}
+
+/**
+ * @tc.name  : Test AudioActiveDevice::IsPrimaryOutputDeviceChanged
+ * @tc.number: IsPrimaryOutputDeviceChanged_001
+ * @tc.desc  : Test when either device list is empty
+ */
+HWTEST_F(AudioActiveDeviceNewUnitTest, IsPrimaryOutputDeviceChanged_001, TestSize.Level4)
+{
+    auto audioActiveDevice = std::make_shared<AudioActiveDevice>();
+    ASSERT_NE(audioActiveDevice, nullptr);
+
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> newDevices = {};
+    bool ret = audioActiveDevice->IsPrimaryOutputDeviceChanged(newDevices);
+    EXPECT_FALSE(ret);
+
+    audioActiveDevice->AddActivePrimaryOutputDevice(DEVICE_TYPE_BLUETOOTH_SCO);
+    ret = audioActiveDevice->IsPrimaryOutputDeviceChanged(newDevices);
+    EXPECT_FALSE(ret);
+    audioActiveDevice->ClearActivePrimaryOutputDevices();
+}
+
+/**
+ * @tc.name  : Test AudioActiveDevice::IsPrimaryOutputDeviceChanged
+ * @tc.number: IsPrimaryOutputDeviceChanged_002
+ * @tc.desc  : Test when device counts differ
+ */
+HWTEST_F(AudioActiveDeviceNewUnitTest, IsPrimaryOutputDeviceChanged_002, TestSize.Level4)
+{
+    auto audioActiveDevice = std::make_shared<AudioActiveDevice>();
+    ASSERT_NE(audioActiveDevice, nullptr);
+
+    std::shared_ptr<AudioDeviceDescriptor> desc1 = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP, DeviceRole::OUTPUT_DEVICE);
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> newDevices = {};
+    newDevices.push_back(desc1);
+    audioActiveDevice->AddActivePrimaryOutputDevice(DEVICE_TYPE_BLUETOOTH_SCO);
+    audioActiveDevice->AddActivePrimaryOutputDevice(DEVICE_TYPE_SPEAKER);
+    bool ret = audioActiveDevice->IsPrimaryOutputDeviceChanged(newDevices);
+    EXPECT_TRUE(ret);
+    audioActiveDevice->ClearActivePrimaryOutputDevices();
+}
+
+/**
+ * @tc.name  : Test AudioActiveDevice::IsPrimaryOutputDeviceChanged
+ * @tc.number: IsPrimaryOutputDeviceChanged_003
+ * @tc.desc  : Test when device types differ
+ */
+HWTEST_F(AudioActiveDeviceNewUnitTest, IsPrimaryOutputDeviceChanged_003, TestSize.Level4)
+{
+    auto audioActiveDevice = std::make_shared<AudioActiveDevice>();
+    ASSERT_NE(audioActiveDevice, nullptr);
+
+    std::shared_ptr<AudioDeviceDescriptor> desc1 = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_EARPIECE, DeviceRole::OUTPUT_DEVICE);
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> newDevices = {};
+    newDevices.push_back(desc1);
+    audioActiveDevice->AddActivePrimaryOutputDevice(DEVICE_TYPE_SPEAKER);
+    bool ret = audioActiveDevice->IsPrimaryOutputDeviceChanged(newDevices);
+    EXPECT_TRUE(ret);
+    audioActiveDevice->ClearActivePrimaryOutputDevices();
+}
+
+/**
+ * @tc.name  : Test AudioActiveDevice::IsPrimaryOutputDeviceChanged
+ * @tc.number: IsPrimaryOutputDeviceChanged_004
+ * @tc.desc  : Test when device are identical
+ */
+HWTEST_F(AudioActiveDeviceNewUnitTest, IsPrimaryOutputDeviceChanged_004, TestSize.Level4)
+{
+    auto audioActiveDevice = std::make_shared<AudioActiveDevice>();
+    ASSERT_NE(audioActiveDevice, nullptr);
+
+    std::shared_ptr<AudioDeviceDescriptor> desc1 = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> newDevices = {};
+    newDevices.push_back(desc1);
+    audioActiveDevice->AddActivePrimaryOutputDevice(DEVICE_TYPE_SPEAKER);
+    bool ret = audioActiveDevice->IsPrimaryOutputDeviceChanged(newDevices);
+    EXPECT_FALSE(ret);
+    audioActiveDevice->ClearActivePrimaryOutputDevices();
+}
 } // namespace AudioStandard
 } // namespace OHOS

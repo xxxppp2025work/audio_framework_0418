@@ -358,5 +358,32 @@ HWTEST_F(AudioStreamDescriptorUnitTest, IsMediaScene_001, TestSize.Level2)
     EXPECT_FALSE(testRendererStream_->IsMediaScene());
 }
 
+/**
+ * @tc.name   : AudioStreamDescriptor::UpdateStreamStatusTransition
+ * @tc.number : UpdateStreamStatusTransition_001
+ * @tc.desc   : Test transition from NEW to STARTED status
+ */
+HWTEST_F(AudioStreamDescriptorUnitTest, UpdateStreamStatusTransition_001, TestSize.Level2)
+{
+    testRendererStream_->streamStatus_ = STREAM_STATUS_NEW;
+    testRendererStream_->UpdateStreamStatusTransition(STREAM_STATUS_STARTED);
+
+    EXPECT_EQ(testRendererStream_->currentTransition_, AudioStreamStatusTransition::TRANSITION_NEW_TO_STARTED);
+    testRendererStream_->ClearStreamStatusTransition();
+}
+
+/**
+ * @tc.name   : AudioStreamDescriptor::UpdateStreamStatusTransition
+ * @tc.number : UpdateStreamStatusTransition_001
+ * @tc.desc   : Test transition from NEW to RELEASED status
+ */
+HWTEST_F(AudioStreamDescriptorUnitTest, UpdateStreamStatusTransition_001, TestSize.Level2)
+{
+    testRendererStream_->streamStatus_ = STREAM_STATUS_NEW;
+    testRendererStream_->UpdateStreamStatusTransition(STREAM_STATUS_RELEASED);
+
+    EXPECT_EQ(testRendererStream_->currentTransition_, AudioStreamStatusTransition::TRANSITION_NONE);
+    testRendererStream_->ClearStreamStatusTransition();
+}
 } // namespace AudioStandard
 } // namespace OHOS

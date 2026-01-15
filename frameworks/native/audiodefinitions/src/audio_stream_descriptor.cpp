@@ -317,5 +317,26 @@ int32_t AudioStreamDescriptor::GetRealUid() const
     }
     return callerUid_;
 }
+
+void AudioStreamDescriptor::UpdateStreamStatusTransition(AudioStreamStatus newStatus)
+{
+    AudioStreamStatus oldStatus = streamStatus_;
+
+    if (oldStatus == STREAM_STATUS_NEW && newStatus == STREAM_STATUS_STARTED) {
+        currentTransition_ = AudioStreamStatusTransition::TRANSITION_NEW_TO_STARTED;
+    } else {
+        currentTransition_ = AudioStreamStatusTransition::TRANSITION_NONE;
+    }
+}
+
+AudioStreamStatusTransition AudioStreamDescriptor::GetStreamStatusTransition() const
+{
+    return currentTransition_;
+}
+
+void AudioStreamDescriptor::ClearStreamStatusTransition()
+{
+    currentTransition_ = AudioStreamStatusTransition::TRANSITION_NONE;
+}
 } // AudioStandard
 } // namespace OHOS

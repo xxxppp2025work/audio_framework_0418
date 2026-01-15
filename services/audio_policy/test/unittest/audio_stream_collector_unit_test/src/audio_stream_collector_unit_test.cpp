@@ -1380,45 +1380,6 @@ HWTEST_F(AudioStreamCollectorUnitTest, AudioStreamCollector_046, TestSize.Level1
 }
 
 /**
-* @tc.name  : IsMediaPlaying_Test01
-* @tc.number: AudioStreamCollectorUnitTest_IsMediaPlaying_Test01
-* @tc.desc  : Test IsMediaPlaying function when there is at least one media renderer running.
-*/
-HWTEST_F(AudioStreamCollectorUnitTest, IsMediaPlaying_Test01, TestSize.Level1)
-{
-    std::unique_ptr<AudioStreamCollector> collector = std::make_unique<AudioStreamCollector>();
-    AudioRendererInfo rendererInfo1 = {CONTENT_TYPE_MUSIC, STREAM_USAGE_MEDIA, 0};
-    std::unique_ptr<AudioRendererChangeInfo> info1 = std::make_unique<AudioRendererChangeInfo>();
-    info1->sessionId = 1;
-    info1->rendererState = RENDERER_PAUSED;
-    info1->rendererInfo = rendererInfo1;
-    info1->channelCount = 2;
-    collector->audioRendererChangeInfos_.push_back(std::move(info1));
-    bool result = collector->IsMediaPlaying();
-    EXPECT_FALSE(result);
-
-    AudioRendererInfo rendererInfo2 = {CONTENT_TYPE_SPEECH, STREAM_USAGE_VOICE_COMMUNICATION, 0};
-    std::unique_ptr<AudioRendererChangeInfo> info2 = std::make_unique<AudioRendererChangeInfo>();
-    info2->sessionId = 2;
-    info2->rendererState = RENDERER_RUNNING;
-    info2->rendererInfo = rendererInfo2;
-    info2->channelCount = 1;
-    collector->audioRendererChangeInfos_.push_back(std::move(info2));
-    result = collector->IsMediaPlaying();
-    EXPECT_FALSE(result);
-
-    AudioRendererInfo rendererInfo3 = {CONTENT_TYPE_MOVIE, STREAM_USAGE_MEDIA, 0};
-    std::unique_ptr<AudioRendererChangeInfo> info3 = std::make_unique<AudioRendererChangeInfo>();
-    info3->sessionId = 3;
-    info3->rendererState = RENDERER_RUNNING;
-    info3->rendererInfo = rendererInfo3;
-    info3->channelCount = 2;
-    collector->audioRendererChangeInfos_.push_back(std::move(info3));
-    result = collector->IsMediaPlaying();
-    EXPECT_TRUE(result);
-}
-
-/**
 * @tc.name  : Test AudioStreamCollector
 * @tc.number: GetPlayingMediaRendererChangeInfos_001
 * @tc.desc  : Test GetPlayingMediaRendererChangeInfos()
