@@ -121,6 +121,11 @@ enum CommunicationDeviceType: i32 {
   SPEAKER = 2
 }
 
+enum AudioDevcieSelectStrategy: i32 {
+  SELECT_STRATEGY_DEFAULT = 0,
+  SELECT_STRATEGY_INDEPENDENT = 1,
+}
+
 enum AudioRingMode: i32 {
   RINGER_MODE_SILENT = 0,
   RINGER_MODE_VIBRATE = 1,
@@ -389,8 +394,13 @@ interface AudioRoutingManager {
 
   @gen_async("selectOutputDeviceByFilter")
   @gen_promise("selectOutputDeviceByFilter")
-  SelectOutputDeviceByFilterSync(filter: AudioRendererFilter, outputAudioDevices:
-      Array<AudioDeviceDescriptor>): void;
+  @overload("SelectOutputDeviceByFilterSync")
+  SelectOutputDeviceByFilterSync(filter: AudioRendererFilter, outputAudioDevices: Array<AudioDeviceDescriptor>): void;
+
+  @gen_promise("selectOutputDeviceByFilter")
+  @overload("SelectOutputDeviceByFilterSync")
+  SelectOutputDeviceByFilterWithStrategySync(filter: AudioRendererFilter,
+    outputAudioDevices: Array<AudioDeviceDescriptor>, strategy: AudioDevcieSelectStrategy): void;
 
   @gen_async("selectInputDevice")
   @gen_promise("selectInputDevice")

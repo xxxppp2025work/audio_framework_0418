@@ -262,6 +262,33 @@ void AudioRoutingManagerImpl::SelectOutputDeviceByFilterSync(AudioRendererFilter
     }
 }
 
+void AudioRoutingManagerImpl::SelectOutputDeviceByFilterWithStrategySync(AudioRendererFilter const &filter,
+    array_view<AudioDeviceDescriptor> outputAudioDevices, AudioDevcieSelectStrategy strategy)
+{
+    bool bArgTransFlag = true;
+    int32_t audioDeviceSelectMode = strategy.get_value();
+
+    OHOS::sptr<OHOS::AudioStandard::AudioRendererFilter> audioRendererFilter;
+    TaiheParamUtils::GetAudioRendererFilter(audioRendererFilter, bArgTransFlag, filter);
+
+    std::vector<std::shared_ptr<OHOS::AudioStandard::AudioDeviceDescriptor>> deviceDescriptors;
+    TaiheParamUtils::GetAudioDeviceDescriptorVector(deviceDescriptors, bArgTransFlag, outputAudioDevices);
+
+    if (!bArgTransFlag) {
+        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_UNSUPPORTED);
+        return;
+    }
+
+    if (audioMngr_ == nullptr) {
+        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_SYSTEM, "audioMngr_ is nullptr");
+        return;
+    }
+    if (audioMngr_->SelectOutputDevice(audioRendererFilter, deviceDescriptors, audioDeviceSelectMode) !=
+        OHOS::AudioStandard::SUCCESS) {
+        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_SYSTEM, "SelectOutputDeviceByFilterWithStrategySync failed");
+    }
+}
+
 array<AudioDeviceDescriptor> AudioRoutingManagerImpl::GetPreferredInputDeviceByFilter(AudioCapturerFilter const &filter)
 {
     std::vector<AudioDeviceDescriptor> emptyResult;

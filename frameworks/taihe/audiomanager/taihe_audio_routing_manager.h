@@ -48,6 +48,8 @@ public:
     void SelectOutputDeviceSync(array_view<AudioDeviceDescriptor> outputAudioDevices);
     void SelectOutputDeviceByFilterSync(AudioRendererFilter const &filter,
         array_view<AudioDeviceDescriptor> outputAudioDevices);
+    void SelectOutputDeviceByFilterWithStrategySync(AudioRendererFilter const &filter,
+        array_view<AudioDeviceDescriptor> outputAudioDevices, AudioDevcieSelectStrategy strategy);
     array<AudioDeviceDescriptor> GetPreferredInputDeviceByFilter(AudioCapturerFilter const &filter);
     array<AudioDeviceDescriptor> GetPreferredOutputDeviceByFilter(AudioRendererFilter const &filter);
     void SelectInputDeviceByFilterSync(AudioCapturerFilter const &filter,
