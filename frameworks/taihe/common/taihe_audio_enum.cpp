@@ -685,12 +685,14 @@ OHOS::AudioStandard::StreamUsage TaiheAudioEnum::GetNativeStreamUsageFir(int32_t
         case TaiheAudioEnum::USAGE_VOICE_CALL_ASSISTANT:
             result = OHOS::AudioStandard::STREAM_USAGE_VOICE_CALL_ASSISTANT;
             break;
+#ifdef MULTI_ALARM_LEVEL
         case TaiheAudioEnum::USAGE_ANNOUNCEMENT:
             result = OHOS::AudioStandard::STREAM_USAGE_ANNOUNCEMENT;
             break;
         case TaiheAudioEnum::USAGE_EMERGENCY:
             result = OHOS::AudioStandard::STREAM_USAGE_EMERGENCY;
             break;
+#endif
         case TaiheAudioEnum::USAGE_MAX:
             result = OHOS::AudioStandard::STREAM_USAGE_MAX;
             break;
@@ -760,10 +762,12 @@ AudioVolumeType TaiheAudioEnum::GetJsAudioVolumeTypeMore(OHOS::AudioStandard::Au
             result = TaiheAudioEnum::ToTaiheAudioVolumeType(TaiheAudioEnum::RINGTONE);
 #endif
             break;
+#ifdef MULTI_ALARM_LEVEL
         case OHOS::AudioStandard::AudioStreamType::STREAM_ANNOUNCEMENT:
         case OHOS::AudioStandard::AudioStreamType::STREAM_EMERGENCY:
             result = TaiheAudioEnum::ToTaiheAudioVolumeType(TaiheAudioEnum::ALARM);
             break;
+#endif
         default:
             result = TaiheAudioEnum::ToTaiheAudioVolumeType(TaiheAudioEnum::MEDIA);
             break;
@@ -847,12 +851,14 @@ StreamUsage TaiheAudioEnum::GetJsStreamUsageFir(OHOS::AudioStandard::StreamUsage
             result = TaiheAudioEnum::ToTaiheStreamUsage(
                 OHOS::AudioStandard::StreamUsage::STREAM_USAGE_VOICE_CALL_ASSISTANT);
             break;
+#ifdef MULTI_ALARM_LEVEL
         case OHOS::AudioStandard::StreamUsage::STREAM_USAGE_ANNOUNCEMENT:
             result = TaiheAudioEnum::ToTaiheStreamUsage(streamUsage);
             break;
         case OHOS::AudioStandard::StreamUsage::STREAM_USAGE_EMERGENCY:
             result = TaiheAudioEnum::ToTaiheStreamUsage(streamUsage);
             break;
+#endif
         default:
             result = TaiheAudioEnum::ToTaiheStreamUsage(OHOS::AudioStandard::StreamUsage::STREAM_USAGE_UNKNOWN);
             break;
