@@ -1217,7 +1217,9 @@ HWTEST(AudioPolicyUnitTest, MaxOrMinVolumeOption_001, TestSize.Level1)
     int32_t volLevel = 20;
     int32_t keyType = OHOS::MMI::KeyEvent::KEYCODE_VOLUME_UP;
     AudioStreamType streamInFocus = AudioStreamType::STREAM_MUSIC;
-    bool result = ptrAudioPolicyServer->MaxOrMinVolumeOption(volLevel, keyType, streamInFocus);
+    bool result = ptrAudioPolicyServer->MaxOrMinVolumeOption(volLevel, keyType, streamInFocus, 0);
+    EXPECT_FALSE(result);
+    result = ptrAudioPolicyServer->MaxOrMinVolumeOption(volLevel, keyType, streamInFocus, 1);
     EXPECT_FALSE(result);
 }
 
@@ -1678,22 +1680,6 @@ HWTEST(AudioPolicyUnitTest, AudioPolicyServer_051, TestSize.Level1)
     EXPECT_EQ(ret, SUCCESS);
     ret = ptrAudioPolicyServer->SetRingerMode(60);
     EXPECT_EQ(ret, ERR_PERMISSION_DENIED);
-}
-
-/**
-* @tc.name  : Test AudioPolicyServer.
-* @tc.number: AudioPolicyServer_052
-* @tc.desc  : Test ArgInfoDump.
-*/
-HWTEST(AudioPolicyUnitTest, AudioPolicyServer_052, TestSize.Level1)
-{
-    sptr<AudioPolicyServer> server = GetPolicyServerUnitTest();
-    ASSERT_TRUE(server != nullptr);
-
-    std::string dumpString;
-    std::queue<std::u16string> argQue;
-    server->OnStart();
-    server->ArgInfoDump(dumpString, argQue);
 }
 
 /**

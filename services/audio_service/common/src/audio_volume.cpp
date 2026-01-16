@@ -26,6 +26,7 @@
 #include "media_monitor_manager.h"
 #include "audio_stream_monitor.h"
 #include "audio_mute_factor_manager.h"
+#include "volume_tools.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -52,15 +53,18 @@ static const std::unordered_map<std::string, AudioStreamType> STREAM_TYPE_STRING
     {"ultrasonic", STREAM_ULTRASONIC},
     {"wakeup", STREAM_WAKEUP},
     {"voice_message", STREAM_VOICE_MESSAGE},
-    {"navigation", STREAM_NAVIGATION}
+    {"navigation", STREAM_NAVIGATION},
+    {"announcement", STREAM_ANNOUNCEMENT},
+    {"emergency", STREAM_EMERGENCY},
 };
 
 uint64_t DURATION_TIME_DEFAULT = 40;
 uint64_t DURATION_TIME_SHORT = 10;
 static const float DEFAULT_APP_VOLUME = 1.0f;
-uint32_t VOIP_CALL_VOICE_SERVICE = 5523;
+uint32_t VOIP_CALL_VOICE_SERVICE = 1001;
 uint32_t DISTURB_STATE_VOLUME_MUTE = 0;
 uint32_t DISTURB_STATE_VOLUME_UNMUTE = 1;
+static constexpr float AUDIO_VOLUME_EPSILON = 0.0001;
 
 AudioVolume *AudioVolume::GetInstance()
 {
@@ -81,13 +85,35 @@ AudioVolume::~AudioVolume()
     doNotDisturbStatusWhiteListVolume_.clear();
 }
 
+void AudioVolume::ConstructEnforcedToneVolumeValues(VolumeValues *volumes)
+{
+    float fixedVolume = VolumeUtils::GetEnforcedToneVolumeFixed();
+    volumes->volumeSystem = fixedVolume;
+    volumes->volumeStream = 1.0f;
+    volumes->volumeApp = 1.0f;
+    volumes->volume = fixedVolume;
+    volumes->volumeHistory = fixedVolume;
+}
+
 // Note: Time-consuming logic operations cannot be performed on GetVolume.
 float AudioVolume::GetVolume(uint32_t sessionId, int32_t streamType, const std::string &deviceClass,
     VolumeValues *volumes)
 {
     // read or write volume must be called AudioVolume::volumeMutex_
     std::shared_lock<std::shared_mutex> lock(volumeMutex_);
-    AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(static_cast<AudioStreamType>(streamType));
+    AudioStreamType srcStreamType = static_cast<AudioStreamType>(streamType);
+    if (srcStreamType == STREAM_SYSTEM_ENFORCED && VolumeUtils::IsEnforcedToneVolumeFixed()) {
+        ConstructEnforcedToneVolumeValues(volumes);
+        return volumes->volume;
+    }
+    GetVolumeValues(sessionId, srcStreamType, deviceClass, volumes);
+    return volumes->volume;
+}
+
+void AudioVolume::GetVolumeValues(uint32_t sessionId, AudioStreamType streamType, const std::string &deviceClass,
+    VolumeValues *volumes)
+{
+    AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
     int32_t volumeLevel = 0;
     int32_t appUid = -1;
     volumes->volumeStream = 1.0f;
@@ -96,6 +122,7 @@ float AudioVolume::GetVolume(uint32_t sessionId, int32_t streamType, const std::
         volumes->volumeStream = it->second.totalVolume_;
         volumes->volumeHistory = it->second.historyVolume_;
         volumes->volumeApp = it->second.appVolume_;
+        volumes->durationMs = it->second.durationMs_;
         appUid = it->second.GetAppUid();
         if (volumeType == STREAM_VOICE_ASSISTANT && !it->second.IsSystemApp()) {
             volumeType = STREAM_MUSIC;
@@ -132,7 +159,6 @@ float AudioVolume::GetVolume(uint32_t sessionId, int32_t streamType, const std::
     }
     Trace trace("AudioVolume::GetVolume " + std::to_string(volumes->volume));
     AudioStreamMonitor::GetInstance().UpdateMonitorVolume(sessionId, volumes->volume);
-    return volumes->volume;
 }
 
 uint32_t AudioVolume::GetDoNotDisturbStatusVolume(int32_t volumeType, int32_t appUid, uint32_t sessionId)
@@ -194,7 +220,7 @@ float AudioVolume::GetStreamVolume(uint32_t sessionId)
     if (it != streamVolume_.end()) {
         // only stream volume factor
         volumeStream =
-            it->second.isMuted_ || it->second.nonInterruptMute_ ?
+            it->second.isMuted_ || it->second.nonInterruptMute_ || it->second.isDualMuted_ ?
             0.0f : it->second.volume_ * it->second.duckFactor_ * it->second.lowPowerFactor_;
     } else {
         HILOG_COMM_ERROR("[GetStreamVolume]stream volume not exist, sessionId:%{public}u", sessionId);
@@ -216,13 +242,24 @@ float AudioVolume::GetHistoryVolume(uint32_t sessionId)
     return 0.0f;
 }
 
-void AudioVolume::SetHistoryVolume(uint32_t sessionId, float volume)
+uint32_t AudioVolume::GetDurationMs(uint32_t sessionId)
+{
+    std::shared_lock<std::shared_mutex> lock(volumeMutex_);
+    auto it = streamVolume_.find(sessionId);
+    if (it != streamVolume_.end()) {
+        return it->second.durationMs_;
+    }
+    return 0;
+}
+
+void AudioVolume::SetHistoryVolume(uint32_t sessionId, float volume, uint32_t durationMs)
 {
     AUDIO_DEBUG_LOG("history volume, sessionId:%{public}u, volume:%{public}f", sessionId, volume);
     std::unique_lock<std::shared_mutex> lock(volumeMutex_);
     auto it = streamVolume_.find(sessionId);
     if (it != streamVolume_.end()) {
         it->second.historyVolume_ = volume;
+        it->second.durationMs_ = durationMs;
     }
 }
 
@@ -270,14 +307,17 @@ void AudioVolume::SetStreamVolume(uint32_t sessionId, float volume)
     }
 }
 
-void AudioVolume::SetStreamVolumeDuckFactor(uint32_t sessionId, float duckFactor)
+void AudioVolume::SetStreamVolumeDuckFactor(uint32_t sessionId, float duckFactor, uint32_t durationMs)
 {
-    AUDIO_INFO_LOG("[SetStreamVolumeDuckFactor]stream volume, sessionId:%{public}u, duckFactor:%{public}f",
-        sessionId, duckFactor);
+    AUDIO_INFO_LOG("stream volume, sessionId:%{public}u, duckFactor:%{public}f, durationMs:%{public}d",
+        sessionId, duckFactor, durationMs);
     std::unique_lock<std::shared_mutex> lock(volumeMutex_);
     auto it = streamVolume_.find(sessionId);
     if (it != streamVolume_.end()) {
-        it->second.duckFactor_ = duckFactor;
+        if (!IsVolumeSame(it->second.duckFactor_, duckFactor, AUDIO_VOLUME_EPSILON)) {
+            it->second.duckFactor_ = duckFactor;
+            it->second.durationMs_ = durationMs;
+        }
         it->second.appVolume_ = GetAppVolumeInternal(it->second.GetAppUid(), it->second.GetVolumeMode());
         it->second.totalVolume_ = (it->second.isMuted_ || it->second.isAppRingMuted_ || it->second.nonInterruptMute_ ||
             it->second.isDualMuted_) ? 0.0f :
@@ -502,6 +542,12 @@ void AudioVolume::SetSystemVolume(SystemVolume &systemVolume)
 {
     auto volumeType = systemVolume.GetVolumeType();
     auto deviceClass = systemVolume.GetDeviceClass();
+#ifdef MULTI_ALARM_LEVEL
+    if (volumeType == STREAM_ANNOUNCEMENT || volumeType == STREAM_EMERGENCY) {
+        AUDIO_WARNING_LOG("SetSystemVolume system volume, volumeType:%{public}d is not settable", volumeType);
+        return;
+    }
+#endif
     systemVolume.totalVolume_ = systemVolume.isMuted_ ? 0.0f : systemVolume.volume_;
     std::string key = std::to_string(volumeType) + deviceClass;
     std::unique_lock<std::shared_mutex> lock(volumeMutex_);
@@ -524,6 +570,12 @@ void AudioVolume::SetSystemVolume(SystemVolume &systemVolume)
 void AudioVolume::SetSystemVolume(int32_t volumeType, const std::string &deviceClass,
     float volume, int32_t volumeLevel)
 {
+#ifdef MULTI_ALARM_LEVEL
+    if (volumeType == STREAM_ANNOUNCEMENT || volumeType == STREAM_EMERGENCY) {
+        AUDIO_WARNING_LOG("SetSystemVolume system volume, volumeType:%{public}d is not settable", volumeType);
+        return;
+    }
+#endif
     std::string key = std::to_string(volumeType) + deviceClass;
     std::unique_lock<std::shared_mutex> lock(volumeMutex_);
     auto it = systemVolume_.find(key);
@@ -544,6 +596,12 @@ void AudioVolume::SetSystemVolume(int32_t volumeType, const std::string &deviceC
 
 void AudioVolume::SetSystemVolumeMute(int32_t volumeType, const std::string &deviceClass, bool isMuted)
 {
+#ifdef MULTI_ALARM_LEVEL
+    if (volumeType == STREAM_ANNOUNCEMENT || volumeType == STREAM_EMERGENCY) {
+        AUDIO_WARNING_LOG("SetSystemVolumeMute system volume, volumeType:%{public}d is not settable", volumeType);
+        return;
+    }
+#endif
     AUDIO_INFO_LOG("system volume, volumeType:%{public}d, deviceClass:%{public}s, isMuted:%{public}d",
         volumeType, deviceClass.c_str(), isMuted);
     std::string key = std::to_string(volumeType) + deviceClass;

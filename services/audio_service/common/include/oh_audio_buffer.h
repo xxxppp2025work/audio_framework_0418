@@ -98,7 +98,14 @@ struct BasicBufferInfo {
     std::atomic<uint64_t> timeStamp;
 
     std::atomic<float> streamVolume;
+     
+    std::atomic<uint32_t> beginDurationMs;
+    std::atomic<uint32_t> durationMs;
     std::atomic<float> duckFactor;
+    std::atomic<float> oldDuckFactor;
+    std::atomic<float> lastEventFactor;
+    std::atomic<uint32_t> lastEventTime;
+
     std::atomic<float> muteFactor;
     std::atomic<RestoreStatus> restoreStatus = NO_NEED_FOR_RESTORE;
     std::atomic<bool> isNeedStop = false;
@@ -187,7 +194,7 @@ public:
     bool SetStreamVolume(float streamVolume);
 
     float GetDuckFactor();
-    bool SetDuckFactor(float duckFactor);
+    bool SetDuckFactor(float duckFactor, uint32_t durationMs);
 
     float GetMuteFactor();
     bool SetMuteFactor(float muteFactor);
@@ -278,6 +285,8 @@ private:
 
     void WakeFutexIfNeed(uint32_t wakeVal = IS_READY);
 
+    float GetFactorFromRamp();
+
     uint32_t sessionId_ = 0;
 
     AudioBufferHolder bufferHolder_;
@@ -339,7 +348,7 @@ public:
     bool SetStreamVolume(float streamVolume);
 
     float GetDuckFactor();
-    bool SetDuckFactor(float duckFactor);
+    bool SetDuckFactor(float duckFactor, uint32_t durationMs);
 
     float GetMuteFactor();
     bool SetMuteFactor(float muteFactor);

@@ -58,6 +58,7 @@ public:
     mutable std::vector<std::shared_ptr<AudioDeviceDescriptor>> newDupDeviceDescs_ = {};
     std::string bundleName_ = "";
     int32_t oldOriginalFlag_ = AUDIO_FLAG_NORMAL;
+    AudioStreamInfo ecStreamInfo_ = {};
 
     AudioStreamDescriptor() = default;
     AudioStreamDescriptor(AudioStreamInfo streamInfo, AudioRendererInfo rendererInfo, AppInfo appInfo);
@@ -200,6 +201,10 @@ public:
         return callerPid_ == pid && callerUid_ == uid;
     }
 
+    bool IsSamePid(int32_t pid) const
+    {
+        return callerPid_ == pid;
+    }
     bool IsNoRunningOffload() const
     {
         return IsRouteOffload() && !IsRunning();

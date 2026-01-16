@@ -110,6 +110,13 @@ bool OH_AudioSessionManager_IsAudioSessionActivated(
     return ohAudioSessionManager->IsAudioSessionActivated();
 }
 
+bool OH_AudioSessionManager_IsOtherMediaPlaying(OH_AudioSessionManager *audioSessionManager)
+{
+    OHAudioSessionManager* ohAudioSessionManager = convertManager(audioSessionManager);
+    CHECK_AND_RETURN_RET_LOG(ohAudioSessionManager != nullptr, false, "ohAudioSessionManager is nullptr");
+    return ohAudioSessionManager->IsOtherMediaPlaying();
+}
+
 OH_AudioCommon_Result OH_AudioSessionManager_GetAvailableDevices(OH_AudioSessionManager *audioSessionManager,
     OH_AudioDevice_Usage deviceUsage, OH_AudioDeviceDescriptorArray **audioDeviceDescriptorArray)
 {
@@ -586,6 +593,12 @@ bool OHAudioSessionManager::IsAudioSessionActivated()
     return audioSessionManager_->IsAudioSessionActivated();
 }
 
+bool OHAudioSessionManager::IsOtherMediaPlaying()
+{
+    CHECK_AND_RETURN_RET_LOG(audioSessionManager_ != nullptr, false, "failed, audioSessionManager_ is null");
+    return audioSessionManager_->IsOtherMediaPlaying();
+}
+
 OH_AudioCommon_Result OHAudioSessionManager::SetAudioSessionScene(AudioSessionScene sene)
 {
     CHECK_AND_RETURN_RET_LOG(audioSessionManager_ != nullptr,
@@ -857,7 +870,7 @@ OH_AudioCommon_Result OHAudioSessionManager::EnableMuteSuggestionWhenMixWithOthe
 
 void OHAudioSessionCallback::OnAudioSessionDeactive(const AudioSessionDeactiveEvent &deactiveEvent)
 {
-    OH_AudioSession_DeactivatedEvent event;
+    OH_AudioSession_DeactivatedEvent event = {};
     event.reason = static_cast<OH_AudioSession_DeactivatedReason>(deactiveEvent.deactiveReason);
     callback_(event);
 }
@@ -865,7 +878,7 @@ void OHAudioSessionCallback::OnAudioSessionDeactive(const AudioSessionDeactiveEv
 void OHAudioSessionStateCallback::OnAudioSessionStateChanged(const AudioSessionStateChangedEvent &stateChangedEvent)
 {
     CHECK_AND_RETURN_LOG(callback_ != nullptr, "failed, pointer to the function is nullptr");
-    OH_AudioSession_StateChangedEvent event;
+    OH_AudioSession_StateChangedEvent event = {};
     event.stateChangeHint = static_cast<OH_AudioSession_StateChangeHint>(stateChangedEvent.stateChangeHint);
     callback_(event);
 }

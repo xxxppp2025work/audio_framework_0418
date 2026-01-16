@@ -17,7 +17,6 @@
 #include "audio_common_log.h"
 #include "audio_errors.h"
 #include "audio_policy_manager.h"
-#include "audio_service_proxy.h"
 #include "audio_utils.h"
 #include "ipc_skeleton.h"
 
@@ -63,6 +62,8 @@ int32_t AudioVolumeClientManager::SetVolume(AudioVolumeType volumeType, int32_t 
         case STREAM_VOICE_RING:
             break;
         case STREAM_ULTRASONIC:
+        case STREAM_ANNOUNCEMENT:
+        case STREAM_EMERGENCY:
         case STREAM_ALL:{
             bool ret = PermissionUtil::VerifySelfPermission();
             CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "No system permission");
@@ -97,6 +98,8 @@ int32_t AudioVolumeClientManager::SetVolumeWithDevice(AudioVolumeType volumeType
         case STREAM_VOICE_RING:
             break;
         case STREAM_ULTRASONIC:
+        case STREAM_ANNOUNCEMENT:
+        case STREAM_EMERGENCY:
         case STREAM_ALL:{
             bool ret = PermissionUtil::VerifySelfPermission();
             CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "No system permission");
@@ -126,6 +129,8 @@ int32_t AudioVolumeClientManager::GetVolume(AudioVolumeType volumeType, int32_t 
         case STREAM_VOICE_RING:
             break;
         case STREAM_ULTRASONIC:
+        case STREAM_ANNOUNCEMENT:
+        case STREAM_EMERGENCY:
         case STREAM_ALL:{
             bool ret = PermissionUtil::VerifySelfPermission();
             CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "No system permission");
@@ -235,6 +240,8 @@ int32_t AudioVolumeClientManager::SetMute(AudioVolumeType volumeType, bool mute,
         case STREAM_VOICE_RING:
             break;
         case STREAM_ULTRASONIC:
+        case STREAM_ANNOUNCEMENT:
+        case STREAM_EMERGENCY:
         case STREAM_ALL:{
             bool ret = PermissionUtil::VerifySelfPermission();
             CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "No system permission");
@@ -266,6 +273,8 @@ bool AudioVolumeClientManager::IsStreamMute(AudioVolumeType volumeType) const
         case STREAM_VOICE_RING:
             break;
         case STREAM_ULTRASONIC:
+        case STREAM_ANNOUNCEMENT:
+        case STREAM_EMERGENCY:
         case STREAM_ALL:{
             bool ret = PermissionUtil::VerifySelfPermission();
             CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "No system permission");
@@ -277,6 +286,36 @@ bool AudioVolumeClientManager::IsStreamMute(AudioVolumeType volumeType) const
     }
 
     return AudioPolicyManager::GetInstance().GetStreamMute(volumeType);
+}
+
+
+bool AudioVolumeClientManager::IsStreamActive(AudioVolumeType volumeType) const
+{
+    switch (volumeType) {
+        case STREAM_MUSIC:
+        case STREAM_RING:
+        case STREAM_NOTIFICATION:
+        case STREAM_VOICE_CALL:
+        case STREAM_VOICE_COMMUNICATION:
+        case STREAM_VOICE_ASSISTANT:
+        case STREAM_ALARM:
+        case STREAM_SYSTEM:
+        case STREAM_ACCESSIBILITY:
+        case STREAM_VOICE_RING:
+        case STREAM_CAMCORDER:
+            break;
+        case STREAM_ULTRASONIC:{
+            bool ret = PermissionUtil::VerifySelfPermission();
+            CHECK_AND_RETURN_RET_LOG(ret, false, "volumeType=%{public}d. No system permission", volumeType);
+            break;
+        }
+        case STREAM_ALL:
+        default:
+            AUDIO_ERR_LOG("volumeType=%{public}d not supported", volumeType);
+            return false;
+    }
+
+    return AudioPolicyManager::GetInstance().IsStreamActive(volumeType);
 }
 
 float AudioVolumeClientManager::GetVolumeInUnitOfDb(AudioVolumeType volumeType, int32_t volumeLevel, DeviceType device)
@@ -393,17 +432,6 @@ int32_t AudioVolumeClientManager::UnregisterSystemVolumeChangeCallback(const int
     return ret;
 }
 
-int32_t AudioVolumeClientManager::GetVolumeBySessionId(const uint32_t &sessionId, float &volume)
-{
-    const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gasp != nullptr, ERR_INVALID_PARAM, "Audio service unavailable.");
-    std::string identity = IPCSkeleton::ResetCallingIdentity();
-    int32_t ret = gasp->GetVolumeBySessionId(sessionId, volume);
-    IPCSkeleton::SetCallingIdentity(identity);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "failed: %{public}d", ret);
-    return ret;
-}
-
 int32_t AudioVolumeClientManager::SetVolumeDegree(AudioVolumeType volumeType, int32_t degree, int32_t uid)
 {
     AUDIO_INFO_LOG("volumeType[%{public}d], volumeDegree[%{public}d]", volumeType, degree);
@@ -420,6 +448,8 @@ int32_t AudioVolumeClientManager::SetVolumeDegree(AudioVolumeType volumeType, in
         case STREAM_VOICE_ASSISTANT:
                 break;
         case STREAM_ULTRASONIC:
+        case STREAM_ANNOUNCEMENT:
+        case STREAM_EMERGENCY:
         case STREAM_ALL:{
             bool ret = PermissionUtil::VerifySelfPermission();
             CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "No system permission");
@@ -448,6 +478,8 @@ int32_t AudioVolumeClientManager::GetVolumeDegree(AudioVolumeType volumeType, in
         case STREAM_VOICE_RING:
             break;
         case STREAM_ULTRASONIC:
+        case STREAM_ANNOUNCEMENT:
+        case STREAM_EMERGENCY:
         case STREAM_ALL:{
             bool ret = PermissionUtil::VerifySelfPermission();
             CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "No system permission");
@@ -495,7 +527,9 @@ int32_t AudioVolumeClientManager::GetMaxVolumeByUsage(StreamUsage streamUsage)
         case STREAM_USAGE_SYSTEM:
         case STREAM_USAGE_DTMF:
         case STREAM_USAGE_ENFORCED_TONE:
-        case STREAM_USAGE_ULTRASONIC: {
+        case STREAM_USAGE_ULTRASONIC:
+        case STREAM_USAGE_ANNOUNCEMENT:
+        case STREAM_USAGE_EMERGENCY: {
             bool ret = PermissionUtil::VerifySelfPermission();
             CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "No system permission");
             break;
@@ -529,7 +563,9 @@ int32_t AudioVolumeClientManager::GetMinVolumeByUsage(StreamUsage streamUsage)
         case STREAM_USAGE_SYSTEM:
         case STREAM_USAGE_DTMF:
         case STREAM_USAGE_ENFORCED_TONE:
-        case STREAM_USAGE_ULTRASONIC: {
+        case STREAM_USAGE_ULTRASONIC:
+        case STREAM_USAGE_ANNOUNCEMENT:
+        case STREAM_USAGE_EMERGENCY: {
             bool ret = PermissionUtil::VerifySelfPermission();
             CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "No system permission");
             break;
@@ -563,7 +599,9 @@ int32_t AudioVolumeClientManager::GetVolumeByUsage(StreamUsage streamUsage)
         case STREAM_USAGE_SYSTEM:
         case STREAM_USAGE_DTMF:
         case STREAM_USAGE_ENFORCED_TONE:
-        case STREAM_USAGE_ULTRASONIC: {
+        case STREAM_USAGE_ULTRASONIC:
+        case STREAM_USAGE_ANNOUNCEMENT:
+        case STREAM_USAGE_EMERGENCY: {
             bool ret = PermissionUtil::VerifySelfPermission();
             CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "No system permission");
             break;
@@ -597,7 +635,9 @@ int32_t AudioVolumeClientManager::IsStreamMuteByUsage(StreamUsage streamUsage, b
         case STREAM_USAGE_SYSTEM:
         case STREAM_USAGE_DTMF:
         case STREAM_USAGE_ENFORCED_TONE:
-        case STREAM_USAGE_ULTRASONIC: {
+        case STREAM_USAGE_ULTRASONIC:
+        case STREAM_USAGE_ANNOUNCEMENT:
+        case STREAM_USAGE_EMERGENCY: {
             bool ret = PermissionUtil::VerifySelfPermission();
             CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "No system permission");
             break;
@@ -633,7 +673,9 @@ float AudioVolumeClientManager::GetVolumeInDbByStream(StreamUsage streamUsage,
         case STREAM_USAGE_SYSTEM:
         case STREAM_USAGE_DTMF:
         case STREAM_USAGE_ENFORCED_TONE:
-        case STREAM_USAGE_ULTRASONIC: {
+        case STREAM_USAGE_ULTRASONIC:
+        case STREAM_USAGE_ANNOUNCEMENT:
+        case STREAM_USAGE_EMERGENCY: {
             bool ret = PermissionUtil::VerifySelfPermission();
             CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "No system permission");
             break;

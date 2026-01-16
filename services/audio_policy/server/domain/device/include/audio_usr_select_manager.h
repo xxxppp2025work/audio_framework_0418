@@ -16,13 +16,10 @@
 #ifndef ST_AUDIO_USR_SELECT_MANAGER_H
 #define ST_AUDIO_USR_SELECT_MANAGER_H
 
-#include "audio_system_manager.h"
-
 #include "audio_device_manager.h"
 #include "audio_stream_descriptor.h"
 
 #include "ipc_skeleton.h"
-
 #include <shared_mutex>
 #include <unordered_map>
 #include <list>
@@ -71,7 +68,7 @@ private:
 
     std::shared_ptr<AudioDeviceDescriptor> JudgeFinalSelectDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc,
         SourceType sourceType, BluetoothAndNearlinkPreferredRecordCategory category);
-    std::shared_ptr<AudioDeviceDescriptor> GetPreferDevice();
+    std::shared_ptr<AudioDeviceDescriptor> GetPreferDevice(int32_t index);
     int32_t GetIdFromRecordDeviceInfoList(int32_t uid);
     void UpdateRecordDeviceInfoForStartInner(int32_t index, RecordDeviceInfo info);
     void UpdateRecordDeviceInfoForSelectInner(int32_t index, RecordDeviceInfo info);

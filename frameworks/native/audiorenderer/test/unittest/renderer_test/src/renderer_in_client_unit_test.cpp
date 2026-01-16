@@ -21,6 +21,7 @@
 #include "i_stream_listener.h"
 #include "meta/audio_types.h"
 #include "oh_audio_buffer.h"
+#include "audio_stream_enum.h"
 
 
 using namespace testing::ext;
@@ -72,6 +73,9 @@ public:
 
     virtual int32_t GetAudioPosition(uint64_t &framePos, uint64_t &timestamp, uint64_t &latency, int32_t base) override
     {
+        std::vector<uint64_t> vec;
+        ClockTime::GetAllTimeStamp(vec);
+        timestamp = vec[0];
         return 0;
     }
 
@@ -128,7 +132,7 @@ public:
 
     virtual int32_t SetMute(bool isMute) override { return (isMute ? SUCCESS : ERROR); }
 
-    virtual int32_t SetDuckFactor(float duckFactor) override { return 0; }
+    virtual int32_t SetDuckFactor(float duckFactor, uint32_t durationMs) override { return 0; }
 
     virtual int32_t RegisterThreadPriority(pid_t tid, const std::string &bundleName, uint32_t method) override
     {
@@ -1465,6 +1469,10 @@ HWTEST(RendererInClientInnerUnitTest, WriteRawBuffer_001, TestSize.Level1)
     bufferDesc.dataLength = 1;
     ptrRendererInClientInner->WriteRawBuffer(bufferDesc);
     EXPECT_NE(ptrRendererInClientInner->sleepCount_, 0);
+
+    ptrRendererInClientInner->AudioServerDied(0, 0);
+    ret = ptrRendererInClientInner->WriteRawBuffer(bufferDesc);
+    EXPECT_EQ(ret, ERR_WRITE_BUFFER);
 }
 
 /**
@@ -1955,6 +1963,10 @@ HWTEST(RendererInClientInnerUnitTest, RendererInClientInner_066, TestSize.Level1
 HWTEST(RendererInClientInnerUnitTest, RendererInClientInner_067, TestSize.Level1)
 {
     auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_DEFAULT, getpid());
+    uint32_t totalSizeInFrame = 100;
+    uint32_t byteSizePerFrame = 1;
+    ptrRendererInClientInner->clientBuffer_ = OHAudioBufferBase::CreateFromLocal(totalSizeInFrame, byteSizePerFrame);
+    ptrRendererInClientInner->ipcStream_ = new(std::nothrow) IpcStreamTest();
     float volume = -0.1f;
     int32_t ret = ptrRendererInClientInner->SetDuckVolume(volume);
     EXPECT_EQ(ret, ERR_INVALID_PARAM);
@@ -1962,6 +1974,10 @@ HWTEST(RendererInClientInnerUnitTest, RendererInClientInner_067, TestSize.Level1
     volume = 1.1f;
     ret = ptrRendererInClientInner->SetDuckVolume(volume);
     EXPECT_EQ(ret, ERR_INVALID_PARAM);
+
+    volume = 0.2f;
+    ret = ptrRendererInClientInner->SetDuckVolume(volume);
+    EXPECT_EQ(ret, SUCCESS);
 }
 
 /**

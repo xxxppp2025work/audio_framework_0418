@@ -82,6 +82,10 @@ public:
     int32_t DeactivateAudioSession(const int32_t zoneId, const int32_t callerPid);
     bool IsAudioSessionActivated(const int32_t callerPid);
 
+    bool IsOtherMediaPlaying();
+
+    bool CheckPlaying(const AudioInterrupt &audioInterrupt);
+
     // deprecated interrupt interfaces
     int32_t SetAudioManagerInterruptCallback(const sptr<IRemoteObject> &object);
     int32_t UnsetAudioManagerInterruptCallback();
@@ -114,6 +118,7 @@ public:
     int32_t GetAudioFocusInfoList(const int32_t zoneId, AudioFocusList &focusInfoList);
     int32_t GetAudioFocusInfoList(const int32_t zoneId, const std::string &deviceTag,
         AudioFocusList &focusInfoList);
+    void UpdateContextForAudioZone(const int32_t zoneId, const AudioZoneContext &context);
 
     int32_t SetAudioFocusInfoCallback(const int32_t zoneId, const sptr<IRemoteObject> &object);
     int32_t GetStreamTypePriority(AudioStreamType streamType);
@@ -148,6 +153,8 @@ public:
     void PostUpdateAudioSceneFromInterruptAction(const AudioScene audioScene,
         AudioInterruptChangeType changeType, int32_t zoneId = ZONEID_DEFAULT);
     std::future<void> stopFuture_;
+
+    AudioScene GetHighestPriorityAudioSceneFromAllZones();
 
 private:
     static constexpr int32_t ZONEID_DEFAULT = 0;
@@ -267,9 +274,11 @@ private:
         std::shared_ptr<AudioInterruptZone> &zoneInfo,
         std::list<int32_t> &removeFocusInfoPidList);
     void PrintLogsOfFocusStrategyBaseMusic(const AudioInterrupt &audioInterrupt);
-    void UpdateMicFocusStrategy(SourceType existSourceType, SourceType incomingSourceType,
-        const AudioStreamType &existStreamType, const AudioStreamType &incomingStreamType,
-        const std::string &currentBundleName, const std::string &incomingBundleName, AudioFocusEntry &focusEntry);
+    void UpdateMicFocusStrategy(const AudioFocusType &existAudioFocusType,
+        const AudioFocusType &incomingAudioFocusType, const std::string &currentBundleName,
+        const std::string &incomingBundleName, AudioFocusEntry &focusEntry);
+    void UpdateMicFocusByUid(const AudioInterrupt &currentInterrupt,
+        const AudioInterrupt &incomingInterrupt, AudioFocusEntry &focusEntry);
     void UpdateWindowFocusStrategy(const int32_t &currentPid, const int32_t &incomingPid,
         const AudioStreamType &existStreamType, const AudioStreamType &incomingStreamType,
         AudioFocusEntry &focusTypess);
@@ -367,6 +376,7 @@ private:
     bool HasMuteSuggestionRecord(uint32_t streamId);
     void SendUnMuteSuggestionInterruptEvent(uint32_t streamId);
     void DelayRemoveMuteSuggestionRecord(uint32_t streamId);
+    void UpdateMuteSuggestionRecords(uint32_t currentpid);
     void RemoveMuteSuggestionRecord();
     void AddMuteSuggestionRecord(const AudioFocusEntry &focusEntry, const AudioInterrupt &currentInterrupt,
         const AudioInterrupt &incomingInterrupt);
