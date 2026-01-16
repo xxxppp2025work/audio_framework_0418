@@ -49,7 +49,7 @@ public:
     MOCK_METHOD(int32_t, RegisterProcessCb, (const &sptr<object>), (override));
 
     MOCK_METHOD(int32_t, RegisterThreadPriority,
-        (int32_t tid, const std::string &bundleName, uint32_t method), (override));
+        (int32_t tid, const std::string &bundleName, uint32_t method, uint32_t threadPriority), (override));
 
     MOCK_METHOD(int32_t, SetDefaultOutputDevice, (int32_t defaultOutputDevice, bool skipForce), (override));
     MOCK_METHOD(int32_t, SetSilentModeAndMixWithOthers, (bool on), (override));

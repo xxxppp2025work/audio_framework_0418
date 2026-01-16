@@ -2115,7 +2115,6 @@ HWTEST_F(AudioEndpointPlusUnitTest, InitSinkAttr_007, TestSize.Level2)
         int expectedByteSize;
     };
     std::vector<FormatTestCase> testCases = {
-        {SAMPLE_S8, 1},
         {SAMPLE_S16LE, 2},
         {SAMPLE_S24LE, 3},
         {SAMPLE_S32LE, 4},

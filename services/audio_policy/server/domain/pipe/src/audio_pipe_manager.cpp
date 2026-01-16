@@ -843,7 +843,7 @@ bool AudioPipeManager::IsStreamUltraFast(uint32_t sessionId)
         for (auto &desc : pipeInfo->streamDescriptors_) {
             CHECK_AND_CONTINUE_LOG(desc != nullptr, "desc is nullptr");
             CHECK_AND_CONTINUE(desc->GetSessionId() == sessionId);
-            return pipeInfo->GetUltraFastFlag();
+            return desc->GetUltraFastFlag();
         }
     }
     return false;

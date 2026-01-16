@@ -101,7 +101,7 @@ public:
     int32_t RegisterProcessCb(const sptr<IRemoteObject>& object) override;
 
     int32_t RegisterThreadPriority(int32_t tid, const std::string &bundleName,
-        uint32_t method) override;
+        uint32_t method, uint32_t threadPriority) override;
 
     int32_t SetRebuildFlag() override;
 

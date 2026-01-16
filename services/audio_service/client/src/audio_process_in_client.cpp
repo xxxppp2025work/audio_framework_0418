@@ -146,7 +146,8 @@ public:
 
     void SaveAdjustStreamVolumeInfo(float volume, uint32_t sessionId, std::string adjustTime, uint32_t code) override;
 
-    int32_t RegisterThreadPriority(pid_t tid, const std::string &bundleName, BoostTriggerMethod method) override;
+    int32_t RegisterThreadPriority(pid_t tid, const std::string &bundleName, BoostTriggerMethod method,
+        ThreadPriorityConfig threadPriority) override;
 
     bool GetStopFlag() const override;
 
@@ -716,8 +717,10 @@ void AudioProcessInClientInner::InitPlaybackThread(std::weak_ptr<FastAudioStream
 #endif
     std::unique_lock<std::mutex> statusLock(loopMutex_);
     callbackLoop_ = std::thread([this, weakStream] {
+        ThreadPriorityConfig threadPriority = THREAD_PRIORITY_QOS_7;
         if (processConfig_.isUltraFast) {
             BindBigAndMidCore();
+            threadPriority = THREAD_PRIORITY_4;
         }
         bool keepRunning = true;
         uint64_t curWritePos = 0;
@@ -727,7 +730,8 @@ void AudioProcessInClientInner::InitPlaybackThread(std::weak_ptr<FastAudioStream
         processProxy_->RegisterThreadPriority(
             gettid(),
             AppBundleManager::GetSelfBundleName(processConfig_.appInfo.appUid),
-            METHOD_WRITE_OR_READ);
+            METHOD_WRITE_OR_READ,
+            threadPriority);
         // Callback loop
         while (keepRunning) {
             strongStream = weakStream.lock();
@@ -758,7 +762,8 @@ void AudioProcessInClientInner::InitRecordThread(std::weak_ptr<FastAudioStream> 
         processProxy_->RegisterThreadPriority(
             gettid(),
             AppBundleManager::GetSelfBundleName(processConfig_.appInfo.appUid),
-            METHOD_WRITE_OR_READ);
+            METHOD_WRITE_OR_READ,
+            THREAD_PRIORITY_QOS_7);
         // Callback loop
         while (keepRunning) {
             strongStream = weakStream.lock();
@@ -1759,10 +1764,10 @@ void AudioProcessInClientInner::SaveAdjustStreamVolumeInfo(float volume, uint32_
 }
 
 int32_t AudioProcessInClientInner::RegisterThreadPriority(pid_t tid, const std::string &bundleName,
-    BoostTriggerMethod method)
+    BoostTriggerMethod method, ThreadPriorityConfig threadPriority)
 {
     CHECK_AND_RETURN_RET_LOG(processProxy_ != nullptr, ERR_OPERATION_FAILED, "ipcProxy is null.");
-    return processProxy_->RegisterThreadPriority(tid, bundleName, method);
+    return processProxy_->RegisterThreadPriority(tid, bundleName, method, threadPriority);
 }
 
 bool AudioProcessInClientInner::GetStopFlag() const

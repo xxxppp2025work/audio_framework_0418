@@ -2111,6 +2111,11 @@ enum BoostTriggerMethod : uint32_t {
     METHOD_MAX
 };
 
+enum ThreadPriorityConfig : uint32_t {
+    THREAD_PRIORITY_QOS_7 = 0,
+    THREAD_PRIORITY_4,
+};
+
 enum XperfEventId : int32_t {
     XPERF_EVENT_START = 0,
     XPERF_EVENT_STOP = 1,

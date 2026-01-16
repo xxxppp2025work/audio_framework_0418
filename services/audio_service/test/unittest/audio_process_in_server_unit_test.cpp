@@ -885,7 +885,7 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_025, TestSize.Level1)
     AudioService *releaseCallbackRet = AudioService::GetInstance();
     AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
     std::string name = "unit_test";
-    auto ret = audioProcessInServerRet.RegisterThreadPriority(0, name, METHOD_WRITE_OR_READ);
+    auto ret = audioProcessInServerRet.RegisterThreadPriority(0, name, METHOD_WRITE_OR_READ, THREAD_PRIORITY_QOS_7);
     EXPECT_EQ(ret, SUCCESS);
 }
 /**

@@ -556,7 +556,7 @@ HWTEST_F(AudioPipeManagerUnitTest, IsStreamUltraFast_006, TestSize.Level1)
     AudioPipeManager pipeManager;
     uint32_t sessionId = 1001;
 
-    auto pipeInfo = std::make_shared<AudioPipeInfo>();    
+    auto pipeInfo = std::make_shared<AudioPipeInfo>();
     auto streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->sessionId_ = sessionId;
     streamDesc->SetUltraFastFlag(true);
@@ -587,7 +587,7 @@ HWTEST_F(AudioPipeManagerUnitTest, IsStreamUltraFast_007, TestSize.Level1)
     pipeManager.curPipeList_.push_back(pipeInfo);
 
     bool result = pipeManager.IsStreamUltraFast(sessionId);
-    EXPECT_EQ(true, result);
+    EXPECT_EQ(false, result);
 }
 } // namespace AudioStandard
 } // namespace OHOS

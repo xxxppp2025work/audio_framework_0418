@@ -213,10 +213,12 @@ std::map<std::pair<pid_t, pid_t>,
 std::mutex SharedAudioScheduleGuard::mutex_;
 std::condition_variable SharedAudioScheduleGuard::cv_;
 
-AudioScheduleGuard::AudioScheduleGuard(pid_t pid, pid_t tid, const std::string &bundleName)
+AudioScheduleGuard::AudioScheduleGuard(pid_t pid, pid_t tid, uint32_t threadPriority,
+    const std::string &bundleName)
     : pid_(pid), tid_(tid), bundleName_(bundleName)
 {
-    if (USE_PRIORITY_4_BUNDLE_SET.find(bundleName) != USE_PRIORITY_4_BUNDLE_SET.end()) {
+    if (USE_PRIORITY_4_BUNDLE_SET.find(bundleName) != USE_PRIORITY_4_BUNDLE_SET.end() &&
+        threadPriority == THREAD_PRIORITY_4) {
         struct sched_param param = {0};
         param.sched_priority = SCHED_PRIORITY_NUM_4;
         int32_t ret = sched_setscheduler(tid, SCHED_FIFO | SCHED_RESET_ON_FORK, &param);
@@ -244,7 +246,7 @@ AudioScheduleGuard::~AudioScheduleGuard()
 }
 
 std::shared_ptr<SharedAudioScheduleGuard> SharedAudioScheduleGuard::Create(pid_t pid, pid_t tid,
-    const std::string &bundleName)
+    uint32_t threadPriority, const std::string &bundleName)
 {
     std::shared_ptr<SharedAudioScheduleGuard> sharedGuard = nullptr;
     std::unique_lock lock(mutex_);
@@ -269,7 +271,7 @@ std::shared_ptr<SharedAudioScheduleGuard> SharedAudioScheduleGuard::Create(pid_t
     }
 
     if (!guardMap_.contains({pid, tid})) {
-        sharedGuard = std::make_shared<SharedAudioScheduleGuard>(pid, tid, bundleName);
+        sharedGuard = std::make_shared<SharedAudioScheduleGuard>(pid, tid, threadPriority, bundleName);
         CHECK_AND_RETURN_RET_LOG(sharedGuard, nullptr, "no mem");
         guardMap_.insert({{pid, tid}, sharedGuard});
         return sharedGuard;
