@@ -3643,6 +3643,7 @@ bool AudioCoreService::IsSupportUltraFast(std::shared_ptr<AudioStreamDescriptor>
 {
     CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr && streamDesc->newDeviceDescs_.size() > 0 &&
         streamDesc->newDeviceDescs_.front() != nullptr, false, "Invalid stream desc");
+    CHECK_AND_RETURN_RET_LOG(isSupportUltraFast_, false, "Ultra fast is not supported");
     CHECK_AND_RETURN_RET_LOG(
         supportUltraFastBundleSet_.find(streamDesc->GetBundleName()) != supportUltraFastBundleSet_.end(), false,
         "Bundle name %{public}s is not in ultra fast support list", streamDesc->GetBundleName().c_str());

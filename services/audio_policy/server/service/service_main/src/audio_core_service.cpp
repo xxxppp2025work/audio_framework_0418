@@ -133,7 +133,7 @@ void AudioCoreService::Init()
         AUDIO_ERR_LOG("Register for device status events failed");
     }
 
-    GetSysPara("const.multimedia.audio.ultra_fast_enable", isSupportUltraFast_);
+    isSupportUltraFast_ = policyConfigMananger_.GetUltraFastFlag();
 }
 
 void AudioCoreService::DeInit()
