@@ -180,8 +180,11 @@ bool AudioStreamManager::IsStreamActive(AudioVolumeType volumeType) const
         case STREAM_NAVIGATION:
             break;
         case STREAM_ULTRASONIC:
+#ifdef MULTI_ALARM_LEVEL
         case STREAM_ANNOUNCEMENT:
-        case STREAM_EMERGENCY:{
+        case STREAM_EMERGENCY:
+#endif
+        {
             bool ret = PermissionUtil::VerifySelfPermission();
             CHECK_AND_RETURN_RET_LOG(ret, false, "volumeType=%{public}d. No system permission", volumeType);
             break;
@@ -220,8 +223,11 @@ bool AudioStreamManager::IsStreamActiveByStreamUsage(StreamUsage streamUsage) co
         case STREAM_USAGE_ENFORCED_TONE:
         case STREAM_USAGE_VOICE_CALL_ASSISTANT:
         case STREAM_USAGE_ULTRASONIC:
+#ifdef MULTI_ALARM_LEVEL
         case STREAM_USAGE_ANNOUNCEMENT:
-        case STREAM_USAGE_EMERGENCY:{
+        case STREAM_USAGE_EMERGENCY:
+#endif
+        {
             bool ret = PermissionUtil::VerifySelfPermission();
             CHECK_AND_RETURN_RET_LOG(ret, false, "streamUsage=%{public}d. No system permission", streamUsage);
             break;
