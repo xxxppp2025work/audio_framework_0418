@@ -1829,11 +1829,9 @@ void AudioProcessInClientInner::CheckOperations()
             audioBuffer_->SetIsNeedSendLoopEndCallback(false);
         }
         if (audioBuffer_->IsFirstFrame()) {
-            uint64_t latency = 0;
-            (void)GetLatency(latency);
             std::shared_ptr<AudioFirstFrameCallback> cb = staticFirstFrameCallback_.lock();
             CHECK_AND_RETURN_LOG(cb != nullptr, "audio staticFirstFrameCallback is null.");
-            cb->OnFirstFrameWriting(latency);
+            cb->OnFirstFrameWriting();
             audioBuffer_->SetIsFirstFrame(false);
         }
         return;
