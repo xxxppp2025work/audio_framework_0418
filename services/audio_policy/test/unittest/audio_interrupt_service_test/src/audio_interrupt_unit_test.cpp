@@ -2190,9 +2190,6 @@ static void AddVoipInterruptToList(AudioFocusList &list, int32_t streamId, int32
 HWTEST_F(AudioInterruptUnitTest, MigrateAudioInterruptZone_006, TestSize.Level1)
 {
     sptr<AudioPolicyServer> server = new (std::nothrow) AudioPolicyServer(SYSTEM_ABILITY_ID, RUN_ON_CREATE);
-    server->coreService_ = AudioCoreService::GetCoreService();
-    server->coreService_->Init();
-    server->eventEntry_ = server->coreService_->GetEventEntry();
     server->interruptService_ = std::make_shared<AudioInterruptService>();
     server->interruptService_->Init(server);
     auto interruptServiceTest = server->interruptService_;
