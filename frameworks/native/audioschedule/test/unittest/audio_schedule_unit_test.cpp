@@ -31,7 +31,6 @@ namespace OHOS {
 namespace AudioStandard {
 
 const int32_t HIGH_LEVEL_THREAD_PRIORITY = 4;
-const int32_t AUDIO_DEFAULT_PRIORITY = 1;
 
 int32_t GetIntParameter(const char* key, int32_t defaultValue)
 {
