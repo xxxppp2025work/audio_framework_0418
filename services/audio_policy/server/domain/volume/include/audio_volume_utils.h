@@ -100,6 +100,9 @@ public:
     bool IsDistributedDevice(std::shared_ptr<AudioDeviceDescriptor> desc);
     bool IsDeviceWithSafeVolume(std::shared_ptr<AudioDeviceDescriptor> desc);
 
+    int32_t SetAudioZoneVolumeConfig(const std::string &zoneName,
+        std::vector<AudioZoneVolumeConfig> configs);
+
 private:
     AudioVolumeUtils() {};
     ~AudioVolumeUtils() {};
@@ -107,7 +110,9 @@ private:
     bool LoadConfig();
 
     std::map<AudioVolumeType, std::shared_ptr<StreamVolumeInfo>> streamVolumeInfos_;
+    std::map<std::string, std::vector<AudioZoneVolumeConfig>> audioZoneVolumeConfigMap_;
     std::mutex streamVolumeInfosMutex_;
+    std::mutex audioZoneVolumeConfigMapMutex_;
 };
 }
 }

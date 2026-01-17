@@ -102,6 +102,9 @@ public:
     
     int32_t InjectInterruptToAudioZone(int32_t zoneId, const std::string &deviceTag,
         const std::list<std::pair<AudioInterrupt, AudioFocuState>> &interrupts) override;
+    
+    int32_t SetAudioZoneVolumeConfig(const std::string &zoneName,
+        std::vector<AudioZoneVolumeConfig> configs) override;
 
 private:
     sptr<AudioZoneClient> client_;
@@ -481,6 +484,19 @@ int32_t AudioZoneManagerInner::InjectInterruptToAudioZone(int32_t zoneId, const 
     int32_t result = AudioPolicyManager::GetInstance().InjectInterruptToAudioZone(zoneId, deviceTag, interrupts);
     CHECK_AND_RETURN_RET_LOG(result == SUCCESS, ERR_OPERATION_FAILED,
         "InjectInterruptToAudioZone result:%{public}d", result);
+    return result;
+}
+
+int32_t AudioZoneManagerInner::SetAudioZoneVolumeConfig(const std::string &zoneName,
+        std::vector<AudioZoneVolumeConfig> configs)
+{
+    AUDIO_INFO_LOG("in");
+    CHECK_AND_RETURN_RET_LOG(!zoneName.empty(), ERR_INVALID_PARAM, "zoneName is empty");
+    CHECK_AND_RETURN_RET_LOG(!configs.empty(), ERR_INVALID_PARAM, "configs is empty");
+
+    int32_t result = AudioPolicyManager::GetInstance().SetAudioZoneVolumeConfig(zoneName, configs);
+    CHECK_AND_RETURN_RET_LOG(result == SUCCESS, ERR_OPERATION_FAILED,
+        "SetAudioZoneVolumeConfig result:%{public}d", result);
     return result;
 }
 } // namespace AudioStandard

@@ -5734,5 +5734,11 @@ int32_t AudioPolicyServer::GetAudioSceneFromAllZones(int32_t &audioScene)
     audioScene = static_cast<int32_t>(audioPolicyService_.GetAudioSceneFromAllZones());
     return SUCCESS;
 }
+
+int32_t AudioPolicyServer::SetAudioZoneVolumeConfig(const std::string &zoneName,
+        std::vector<AudioZoneVolumeConfig> configs)
+{
+    return AudioVolumeUtils::GetInstance().SetAudioZoneVolumeConfig(zoneName, configs);
+}
 } // namespace AudioStandard
 } // namespace OHOS

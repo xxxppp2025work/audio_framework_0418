@@ -269,5 +269,13 @@ bool AudioVolumeUtils::IsDeviceWithSafeVolume(std::shared_ptr<AudioDeviceDescrip
             return false;
     }
 }
+
+int32_t AudioVolumeUtils::SetAudioZoneVolumeConfig(const std::string &zoneName,
+        std::vector<AudioZoneVolumeConfig> configs)
+{
+    std::lock_guard<std::mutex> lock(audioZoneVolumeConfigMapMutex_);
+    audioZoneVolumeConfigMap_[zoneName] = configs;
+    return SUCCESS;
+}
 } // namespace AudioStandard
 } // namespace OHOS
