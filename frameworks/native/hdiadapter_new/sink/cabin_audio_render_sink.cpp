@@ -73,7 +73,6 @@ void CabinAudioRenderSink::DeInit(void)
         deviceManager->DestroyRender(attr_.adapterName, hdiRenderId_);
         audioRender_ = nullptr;
     }
-    hdiCallback_ = {};
     DumpFileUtil::CloseDumpFile(&dumpFile_);
 }
 

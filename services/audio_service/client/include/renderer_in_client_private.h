@@ -343,7 +343,7 @@ private:
 
     int32_t direct3DATestFlag = 0;
     std::vector<uint8_t> outPackedBuf_;
-    size_t outPackedLen = 0;
+    size_t outPackedLen_ = 0;
     std::unique_ptr<AudioStreamTracker> audioStreamTracker_;
 
     AudioRendererInfo rendererInfo_ = {};

@@ -85,7 +85,6 @@ private:
 #endif
 
     IAudioSinkAttr attr_ = {};
-    struct DirectHdiCallback hdiCallback_ = {};
     bool sinkInited_ = false;
     bool started_ = false;
     int32_t testFlag_ = 0;
@@ -107,7 +106,7 @@ private:
 #endif
     FILE *dumpFile_ = nullptr;
     std::string dumpFileName_ = "";
-    std::thread testThread_;
+    std::mutex sinkMutex_;
 };
 
 } // namespace AudioStandard

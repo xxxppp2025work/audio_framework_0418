@@ -638,15 +638,17 @@ void RendererInClientInner::WriteAudioVividDirect(uint8_t *pcmBuffer, size_t pcm
     if (outPackedBuf_.size() < totalLen) {
         outPackedBuf_.resize(totalLen);
     }
-    auto error = memcpy_s(outPackedBuf_.data(), pcmBufferSize, pcmBuffer, pcmBufferSize);
+    auto error = memcpy_s(outPackedBuf_.data(), outPackedBuf_.size(), pcmBuffer, pcmBufferSize);
     if (error != EOK) {
         AUDIO_ERR_LOG("memcpy_s failed");
+        return;
     }
     if (metaBuffer != nullptr  && metaBufferSize > 0) {
         error = memcpy_s(outPackedBuf_.data() + pcmBufferSize, totalLen - pcmBufferSize, 
             metaBuffer, metaBufferSize);
         if (error != EOK) {
             AUDIO_ERR_LOG("memcpy_s failed");
+            return;
         }
     }
 
@@ -671,7 +673,7 @@ int32_t RendererInClientInner::WriteInner(uint8_t *pcmBuffer, size_t pcmBufferSi
     GetSysPara("persist.multimedia.3dadirecttest", direct3DATestFlag);
     if (direct3DATestFlag == 1){
         WriteAudioVividDirect(pcmBuffer, pcmBufferSize, metaBuffer, metaBufferSize);
-        return WriteInner(outPackedBuf_.data(), outPackedLen);
+        return WriteInner(outPackedBuf_.data(), outPackedLen_);
     } 
 
     converter_->Process(bufDesc);

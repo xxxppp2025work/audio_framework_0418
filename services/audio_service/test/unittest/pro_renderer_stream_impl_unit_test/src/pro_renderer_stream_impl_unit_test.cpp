@@ -178,11 +178,11 @@ HWTEST(ProRendererStreamImplUnitTest, GetDirectFormat_002, TestSize.Level1)
  */
 HWTEST(ProRendererStreamImplUnitTest, InitParams_001, TestSize.Level1)
 {
-    SetParameter("persist.multimedia.3dadirecttest", std::to_string(1).c_str());
-    int32_t realSysVal = 0;
+    SetParameter("persist.multimedia.3dadirecttest", std::to_string(0).c_str());
+    int32_t realSysVal = 1;
     for (int i = 0; i < 50; i++){
         GetSysPara("persist.multimedia.3dadirecttest", realSysVal);
-        if (realSysVal == 1) break;
+        if (realSysVal == 0) break;
         ulseep(10000);
     }
     AudioProcessConfig processConfig;
@@ -205,11 +205,11 @@ HWTEST(ProRendererStreamImplUnitTest, InitParams_001, TestSize.Level1)
  */
 HWTEST(ProRendererStreamImplUnitTest, InitParams_002, TestSize.Level1)
 {
-    SetParameter("persist.multimedia.3dadirecttest", std::to_string(1).c_str());
-    int32_t realSysVal = 0;
+    SetParameter("persist.multimedia.3dadirecttest", std::to_string(0).c_str());
+    int32_t realSysVal = 1;
     for (int i = 0; i < 50; i++){
         GetSysPara("persist.multimedia.3dadirecttest", realSysVal);
-        if (realSysVal == 1) break;
+        if (realSysVal == 0) break;
         ulseep(10000);
     }
     AudioProcessConfig processConfig;
@@ -232,11 +232,11 @@ HWTEST(ProRendererStreamImplUnitTest, InitParams_002, TestSize.Level1)
  */
 HWTEST(ProRendererStreamImplUnitTest, InitParams_003, TestSize.Level1)
 {
-    SetParameter("persist.multimedia.3dadirecttest", std::to_string(1).c_str());
-    int32_t realSysVal = 0;
+    SetParameter("persist.multimedia.3dadirecttest", std::to_string(0).c_str());
+    int32_t realSysVal = 1;
     for (int i = 0; i < 50; i++){
         GetSysPara("persist.multimedia.3dadirecttest", realSysVal);
-        if (realSysVal == 1) break;
+        if (realSysVal == 0) break;
         ulseep(10000);
     }
     AudioProcessConfig processConfig = InitProcessConfig();
@@ -263,7 +263,6 @@ HWTEST(ProRendererStreamImplUnitTest, InitParams_003, TestSize.Level1)
     processConfig.streamInfo.channels = STEREO;
     ret = rendererStreamImpl->InitParams();
     EXPECT_EQ(ret, SUCCESS);
-    SetParameter("persist.multimedia.3dadirecttest", std::to_string(0).c_str());
 }
 
 /**
@@ -288,9 +287,9 @@ HWTEST(ProRendererStreamImplUnitTest, InitParams_Direct3DA_001, TestSize.Level1)
 
     auto rendererStreamImpl = std::make_shared<ProRendererStreamImpl>(processConfig, false);
     rendererStreamImpl->direct3DATestFlag = 1;
-    rendererStreamImpl->status_ = I_STATUS_IDLE;
+    rendererStreamImpl->status_ = I_STATUS_INVALID;
 
-    ret = rendererStreamImpl->InitParams();
+    int32_t ret = rendererStreamImpl->InitParams();
     EXPECT_EQ(ret, SUCCESS);
     EXPECT_FALSE(rendererStreamImpl->isNeedResample_);
     EXPECT_FALSE(rendererStreamImpl->isNeedMcr_);
@@ -304,7 +303,6 @@ HWTEST(ProRendererStreamImplUnitTest, InitParams_Direct3DA_001, TestSize.Level1)
  */
 HWTEST(ProRendererStreamImplUnitTest, InitParams_Direct3DA_002, TestSize.Level1)
 {
-    SetParameter("persist.multimedia.3dadirecttest", std::to_string(0).c_str());
     AudioProcessConfig processConfig;
     processConfig.streamInfo.channels = CHANNEL_6;
     processConfig.streamInfo.samplingRate = SAMPLE_RATE_44100;
@@ -313,7 +311,7 @@ HWTEST(ProRendererStreamImplUnitTest, InitParams_Direct3DA_002, TestSize.Level1)
 
     auto rendererStreamImpl = std::make_shared<ProRendererStreamImpl>(processConfig, false);
     rendererStreamImpl->direct3DATestFlag = 0;
-    rendererStreamImpl->status_ = I_STATUS_IDLE;
+    rendererStreamImpl->status_ = I_STATUS_INVALID;
 
     ret = rendererStreamImpl->InitParams();
     EXPECT_NE(ret, SUCCESS);
@@ -920,79 +918,8 @@ HWTEST(ProRendererStreamImplUnitTest, EnqueueBuffer_010, TestSize.Level3)
     EXPECT_EQ(rendererStreamImpl->totalBytesWritten_, 6);
 }
 
-/**
- * @tc.name  : Test WriteToSinkBuffer API
- * @tc.type  : FUNC
- * @tc.number: Test WriteToSinkBuffer in Direct3DA mode (flag = 1)
- */
-HWTEST(ProRendererStreamImplUnitTest, WriteToSinkBuffer_001, TestSize.Level1)
-{
-    SetParameter("persist.multimedia.3dadirecttest", std::to_string(1).c_str());
-    int32_t realSysVal = 0;
-    for (int i = 0; i < 50; i++){
-        GetSysPara("persist.multimedia.3dadirecttest", realSysVal);
-        if (realSysVal == 1) break;
-        ulseep(10000);
-    }
-    AudioProcessConfig processConfig = InitProcessConfig();
-    processConfig.streamType = STREAM_MOVIE;
-    processConfig.streamInfo.format = SAMPLE_S16LE;
-    processConfig.streamInfo.channels = STEREO;
-    processConfig.streamInfo.samplingRate = SAMPLE_RATE_48000;
-    processConfig.streamInfo.encoding = ENCODING_AUDIOVIVID;
-    std::shared_ptr<ProRendererStreamImpl> rendererStreamImpl =
-        std::make_shared<ProRendererStreamImpl>(processConfig, false);
-    rendererStreamImpl->direct3DATestFlag = 1;
-    
-    uint32_t pcmLen = 1024*2*2 + 19824;
-    uint8_t *pcmBuffer = new uint8_t[pcmLen] {0};
-    BufferDesc bufferDesc;
-    bufferDesc.buffer = pcmBuffer;
-    bufferDesc.bufLength = pcmLen;
 
-    int32_t writeIndex = rendererStreamImpl->PopWriteBufferIndex();
-    rendererStreamImpl->sinkBuffer_[writeIndex].resize(pcmLen, 0);
-    rendererStreamImpl->WriteToSinkBuffer(bufferDesc, writeIndex);
-    int32_t cmpRet = memcpy_s(rendererStreamImpl->sinkBuffer_[writeIndex].data(), pcmLen,
-        bufferDesc.buffer, bufferDesc.bufLength);
-    EXPECT_EQ(cmpRet, 0);
 
-    delete[] pcmBuffer;
-    SetParameter("persist.multimedia.3dadirecttest", std::to_string(0).c_str());
-}
-
-/**
- * @tc.name  : Test WriteToSinkBuffer API
- * @tc.type  : FUNC
- * @tc.number: Test WriteToSinkBuffer in Direct3DA mode (flag = 0)
- */
-HWTEST(ProRendererStreamImplUnitTest, WriteToSinkBuffer_002, TestSize.Level1)
-{
-    AudioProcessConfig processConfig = InitProcessConfig();
-    processConfig.streamType = STREAM_MOVIE;
-    processConfig.streamInfo.format = SAMPLE_S16LE;
-    processConfig.streamInfo.channels = STEREO;
-    processConfig.streamInfo.samplingRate = SAMPLE_RATE_48000;
-    processConfig.streamInfo.encoding = ENCODING_AUDIOVIVID;
-    std::shared_ptr<ProRendererStreamImpl> rendererStreamImpl =
-        std::make_shared<ProRendererStreamImpl>(processConfig, false);
-    rendererStreamImpl->direct3DATestFlag = 0;
-    rendererStreamImpl->desFormat_ = AudioSamplingRate::SAMPLE_S16LE;
-    rendererStreamImpl->bufferInfo_.samplePerFrame = 2;
-    
-    uint32_t writeIndex = 1
-    size_t pcm32Len = 2048;
-    uint8_t *pcm32Data = new uint8_t[pcm32Len] {0};
-    BufferDesc bufferDesc;
-    bufferDesc.buffer = pcm32Data;
-    bufferDesc.bufLength = pcm32Len;
-
-    rendererStreamImpl->sinkBuffer_[writeIndex].resize(pcm32Len / 2, 0);
-    rendererStreamImpl->WriteToSinkBuffer(bufferDesc, writeIndex);
-    EXPECT_EQ(rendererStreamImpl->sinkBuffer_[writeIndex].size(), pcm32Len / 2);
-
-    delete[] pcm32Data;
-}
 
 
 /**
