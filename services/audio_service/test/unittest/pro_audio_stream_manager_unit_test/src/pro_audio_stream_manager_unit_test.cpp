@@ -642,8 +642,8 @@ HWTEST(ProAudioStreamManagerUnitTest, ProAudioStreamManager_023, TestSize.Level1
     shared_ptr<IRendererStream> rendererStream = audioStreamManager->CreateRendererStream(config);
     ASSERT_TRUE(rendererStream != nullptr);
 
-    int32_t result = audioStreamManager->CreateRender(config, rendererStream);
-    EXPECT_NE(SUCCESS, result);
+    int result = audioStreamManager->CreateRender(config, rendererStream);
+    EXPECT_NE(ERROR, result);
 }
 
 /**

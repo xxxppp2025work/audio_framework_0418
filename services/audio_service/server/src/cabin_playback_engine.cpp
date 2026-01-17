@@ -33,9 +33,9 @@
 
 namespace OHOS {
 namespace AudioStandard {
-static constecpr int32_t AUDIO_VIVID_3DA_STOP_TIMEOUT_IN_SEC = 8; // 8S
+static constexpr int32_t AUDIO_VIVID_3DA_STOP_TIMEOUT_IN_SEC = 8; // 8S
 const std::string AV_SINK_NAME = "3DA";
-const char *PRIMARY_ADAPTER_NAME = "primary";
+const char *PRIMARY_ADAPTER_TYPE = "primary";
 constexpr int32_t DELTA_TIME = 4000000; // 4ms
 constexpr int32_t PERIOD_NS_48K_1024 = 21333333; // 21.333ms
 constexpr int32_t AUDIO_DEFAULT_LATENCY_US = 160000;
@@ -54,7 +54,7 @@ CabinPlayBackEngine::CabinPlayBackEngine()
       firstSetVolume_(true),
       stream_(nullptr)
 {
-    AUDIO_INFO_LOG("Constructor 3DA direct");
+    AUDIO_INFO_LOG("Constructor 3da direct");
 }
 
 CabinPlayBackEngine::~CabinPlayBackEngine()
@@ -69,7 +69,6 @@ CabinPlayBackEngine::~CabinPlayBackEngine()
     if (sink && sink->IsInited()) {
         sink->Stop();
         sink->DeInit();
-        SinkLatencyFetcherManager::GetInstance().RemoveFetcherById(renderId_);
     }
     HdiAdapterManager::GetInstance().ReleaseId(renderId_);
     isStart_ = false;
@@ -90,7 +89,6 @@ int32_t CabinPlayBackEngine::Init(const AudioDeviceDescriptor &type, bool isVoip
         if (sink && sink->IsInited()) {
             sink->Stop();
             sink->DeInit();
-            SinkLatencyFetcherManager::GetInstance().RemoveFetcherById(renderId_);
         }
         HdiAdapterManager::GetInstance().ReleaseId(renderId_);
     }
@@ -126,7 +124,7 @@ void CabinPlayBackEngine::StandbySleep()
         ClockTime::RelativeSleep(PERIOD_NS_48K_1024);
         return;
     }
-    int64_t nextWriteTime = static_cast<int64_t>(fwkSyncTime_) + 
+    int64_t nextWriteTime = static_cast<int64_t>(fwkSyncTime_) +\
         static_cast<int64_t>(writeCount_) * PERIOD_NS_48K_1024 + DELTA_TIME;
     ClockTime::AbsoluteSleep(nextWriteTime);
 }
@@ -143,7 +141,7 @@ void CabinPlayBackEngine::PollAndWrite()
     int32_t result = stream_->Peek(&audioBuffer, index);
     int32_t appUid = stream_->GetAudioProcessConfig().appInfo.appUid;
     uint32_t sessionId = stream_->GetStreamIndex();
-    if (index < 0) {
+    if (result < 0) {
         AUDIO_WARNING_LOG("peek buffer failed.result:%{public}d,buffer size:%{public}d", result, index);
         AudioPerformanceMonitor::GetInstance().RecordSilenceState(sessionId, true, PIPE_TYPE_OUT_3DA_DIRECT, appUid);
         stream_->ReturnIndex(index);
@@ -170,7 +168,7 @@ int32_t CabinPlayBackEngine::Stop()
         return ret;
     }
     AudioXCollie audioXCollie(
-        "NoneMixEngine::Stop", AUDIO_VIVID_3DA_STOP_TIMEOUT_IN_SEC,
+        "CabinPlayBackEngine::Stop", AUDIO_VIVID_3DA_STOP_TIMEOUT_IN_SEC,
         [](void *) { AUDIO_ERR_LOG("stop timeout"); }, nullptr,
         AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
 
@@ -205,12 +203,9 @@ int32_t CabinPlayBackEngine::Pause(bool isStandby)
         AUDIO_INFO_LOG("already stopped");
         return SUCCESS;
     }
-    if (isStandby) {
-        PauseAsync();
-        return SUCCESS;
-    }
+
     AudioXCollie audioXCollie(
-        "NoneMixEngine::Pause", DIRECT_STOP_TIMEOUT_IN_SEC,
+        "CabinPlayBackEngine::Pause", DIRECT_STOP_TIMEOUT_IN_SEC,
         [](void *) { AUDIO_ERR_LOG("stop timeout"); }, nullptr,
         AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
 
@@ -236,12 +231,11 @@ void CabinPlayBackEngine::AdjustVolume()
 {
     uint32_t streamIndx = stream_->GetStreamIndex();
     AudioProcessConfig config = stream_->GetAudioProcessConfig();
-    struct VolumeValues volumes = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+    struct VolumeValues volumes = {0.0f, 0.0f, 0.0f, 0.0f, 0u};
     float volumeEd = AudioVolume::GetInstance()->GetVolume(streamIndx, config.streamType,
-        std::string(PRIMARY_ADAPTER_NAME), &volumes);
+        std::string(PRIMARY_ADAPTER_TYPE), &volumes);
     float volumeBg = volumes.volumeHistory;
     if ((!firstSetVolume_ && abs(volumeBg - volumeEd) > FLOAT_EPS) || firstSetVolume_) {
-        AUDIO_INFO_LOG("Adjust voip volume");
         AudioVolume::GetInstance()->SetHistoryVolume(streamIndx, volumeEd);
         AudioVolume::GetInstance()->Monitor(streamIndx, true);
         std::shared_ptr<IAudioRenderSink> sink = HdiAdapterManager::GetInstance().GetRenderSink(renderId_);
@@ -259,7 +253,6 @@ void CabinPlayBackEngine::DoRenderFrame(std::vector<char> &audioBufferConverted,
     sink->RenderFrame(*audioBufferConverted.data(), audioBufferConverted.size(), written);
     CHECK_AND_RETURN(stream_ != nullptr);
     stream_->ReturnIndex(index);
-    sink->UpdateAppsUid({appUid});
 }
 
 
@@ -314,7 +307,7 @@ int32_t CabinPlayBackEngine::InitSink(const AudioStreamInfo &clientStreamInfo)
     uint32_t samplingRate = clientStreamInfo.samplingRate;
     AudioSampleFormat format = clientStreamInfo.format;
     AudioChannelLayout channelLayout = clientStreamInfo.channelLayout;
-    std::shared_ptr<IAudioRenderSink> sink = HdiAdapterManager::GetInstance().GetRenderSink(renderId_);
+    std::shared_ptr<IAudioRenderSink> sink = HdiAdapterManager::GetInstance().GetRenderSink(renderId_, true);
     if (isInit_ && sink) {
         if (uChannel_ != channel || uFormat_ != format || uSampleRate_ != samplingRate) {
             if (sink && sink->IsInited()) {
@@ -326,10 +319,10 @@ int32_t CabinPlayBackEngine::InitSink(const AudioStreamInfo &clientStreamInfo)
         }
     }
     HdiAdapterManager::GetInstance().ReleaseId(renderId_);
-    return InitSink(channel, samplingRate, format, channelLayout);
+    return InitSink(channel, format, samplingRate, channelLayout);
 }
 
-int32_t CabinPlayBackEngine::InitSink(uint32_t channel, AudioSampleFormat format, uint32_t rate， 
+int32_t CabinPlayBackEngine::InitSink(uint32_t channel, AudioSampleFormat format, uint32_t rate,
     AudioChannelLayout layout)
 {
     std::string sinkName = AV_SINK_NAME;
@@ -341,7 +334,7 @@ int32_t CabinPlayBackEngine::InitSink(uint32_t channel, AudioSampleFormat format
         return ERR_INVALID_HANDLE;
     }
     IAudioSinkAttr attr = {};
-    attr.adapterName = PRIMARY_ADAPTER_NAME;
+    attr.adapterName = PRIMARY_ADAPTER_TYPE;
     attr.sampleRate = rate;
     attr.channel = channel;
     attr.format = format;
@@ -352,28 +345,29 @@ int32_t CabinPlayBackEngine::InitSink(uint32_t channel, AudioSampleFormat format
     attr.encodingType = ENCODING_AUDIOVIVID_3DA_DIRECT;
     AUDIO_INFO_LOG("sinkName:%{public}s,device:%{public}d,sample rate:%{public}d,format:%{public}d,channel:%{public}d,"
         "encodingType: %{public}d",
-        sinkName.c_str(), attr.deviceType, attr.sampleRate, attr.format, attr.channel, attr.channelLayout);
+        sinkName.c_str(), attr.deviceType, attr.sampleRate, attr.format, attr.channel, attr.encodingType);
     int32_t ret = sink->Init(attr);
     if (ret != SUCCESS) {
         AUDIO_ERR_LOG("init sink fail, sinkName: %{public}s", sinkName.c_str());
         return ret;
     }
     RegisterSinkLatencyFetcher(renderId_);
-    float mdmMute = AudioMuteFactorManager::GetInstance().GetMdmMuteFactor();
+    auto mdmMute = AudioMuteFactorManager::GetInstance().GetMdmMuteStatus();
     float volume = mdmMute ? 0.0f : 1.0f;
     ret = sink->SetVolume(volume, volume);
     uChannel_ = attr.channel;
     uSampleRate_ = attr.sampleRate;
     uFormat_ = GetFormatByteSize(attr.format);
 
-    dumpFileName = std::to_string(renderId) + "_av_playback_engine_" +
-        std::to_string("dump file name: %{public}s", dumpFileName_.c_str());
+    dumpFileName = std::to_string(renderId) + "_av_playback_engine_" + std::to_string(rate) + "_" +
+        std::to_string(channel) + "_" + stf::string(format) + ".pcm";
+    AUDIO_DEBUG_LOG("dump file name: %{public}s", dumpFileName_.c_str());
     DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_SERVER_PARA, dumpFileName_, &dump3DA_);
 
     return ret;
 }
 
-uint64_t NoneMixEngine::GetLatency() noexcept
+uint64_t CabinPlayBackEngine::GetLatency() noexcept
 {
     if (!isStart_) {
         return 0;

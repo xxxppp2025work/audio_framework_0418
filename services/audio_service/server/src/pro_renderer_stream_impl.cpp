@@ -185,7 +185,7 @@ int32_t ProRendererStreamImpl::InitParams()
     if (direct3DATestFlag == 1) {
         Init3DADirectMode(bufferSize);
     } else {
-        InitNormalMode(streamInfo, bufferSize);
+        int32_t ret = InitNormalMode(streamInfo, bufferSize);
         if (ret != SUCCESS) return ret;
     }
 
@@ -424,14 +424,13 @@ BufferDesc ProRendererStreamImpl::DequeueBuffer(size_t length)
 
 void ProRendererStreamImpl::WriteToSinkBuffer(const BufferDesc &bufferDesc, uint32_t writeIndex)
 {
-    int32_t direct3DATestFlag = 0;
     GetSysPara("persist.multimedia.3dadirecttest", direct3DATestFlag);
     if (direct3DATestFlag == 1){
         if (sinkBuffer_[writeIndex].size() >= bufferDesc.bufLength){
             memcpy_s(sinkBuffer_[writeIndex].data(), sinkBuffer_[writeIndex].size(),
                 bufferDesc.buffer, bufferDesc.bufLength);   
         } else {
-            AUDIO_ERR_LOG("sinkBuffer sieze too small! index: %{public}u", writeIndex);
+            AUDIO_ERR_LOG("sinkBuffer size too small! index: %{public}u", writeIndex);
         }
         return;
     } 
@@ -745,7 +744,6 @@ void ProRendererStreamImpl::InitBasicInfo(const AudioStreamInfo &streamInfo)
     desFormat_ = GetDirectFormat(streamInfo.format);
     spanSizeInFrame_ = (streamInfo.samplingRate * DEFAULT_BUFFER_MILLISECOND) / SECOND_TO_MILLISECOND;
     byteSizePerFrame_ = Util::GetSamplePerFrame(streamInfo.format) * streamInfo.channels;
-    int32_t direct3DATestFlag = 0;
     GetSysPara("persist.multimedia.3dadirecttest", direct3DATestFlag);
     if (direct3DATestFlag == 1){
         spanSizeInFrame_ = AUDIO_VIVID_SAMPLES;

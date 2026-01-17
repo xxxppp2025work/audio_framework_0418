@@ -15,7 +15,7 @@
 
 
 #include <gtest/gtest.h>
-#include "sink/cabin_audio_render_sink.h"
+#include "cabin_audio_render_sink.h"
 #include "audio_errors.h"
 #include "parameter.h"
 
@@ -26,8 +26,8 @@ namespace AudioStandard {
 
 class CabinAudioRenderSinkUnitTest : public testing::Test {
 public:
-    static void SetUpTestCase();
-    static void TearDownTestCase();
+    static void SetUpTestCase(void) {}
+    static void TearDownTestCase(void) {}
     void SetUp() override {
         sink_ = std::make_unique<CabinAudioRenderSink>();
     } 
@@ -35,7 +35,7 @@ public:
         sink_ = nullptr;
     }
    
-    static std::shared_ptr<DirectAudioRenderSink> sink_;
+    std::unique_ptr<CabinAudioRenderSink> sink_;
 };
 
 /**
@@ -45,8 +45,6 @@ public:
 */
 HWTEST_F(CabinAudioRenderSinkUnitTest, Init_001, TestSize.Level1)
 {
-    SetParameter("persist.multimedia.3dadirecttest", std::to_string(1).c_str());
-    usleep(20000);
     IAudioSinkAttr attr = {};
     attr.adapterName = "primary";
     attr.sampleRate = 48000;
@@ -57,12 +55,11 @@ HWTEST_F(CabinAudioRenderSinkUnitTest, Init_001, TestSize.Level1)
     attr.volume = 1.0f;
     attr.openMicSpeaker = 1;
     attr.encodingType = ENCODING_AUDIOVIVID_3DA_DIRECT;
+    sink_->direct3DATestFlag = 1;
 
     int32_t ret = sink_->Init(attr);
     EXPECT_EQ(ret, SUCCESS);
     EXPECT_TRUE(sink_->IsInited());
-
-    SetParameter("persist.multimedia.3dadirecttest", std::to_string(0).c_str());
 }
 
 /**
@@ -72,8 +69,6 @@ HWTEST_F(CabinAudioRenderSinkUnitTest, Init_001, TestSize.Level1)
 */
 HWTEST_F(CabinAudioRenderSinkUnitTest, Start_Stop_001, TestSize.Level1)
 {
-    SetParameter("persist.multimedia.3dadirecttest", std::to_string(1).c_str());
-    usleep(20000);
     IAudioSinkAttr attr = {};
     attr.adapterName = "primary";
     attr.sampleRate = 48000;
@@ -84,12 +79,13 @@ HWTEST_F(CabinAudioRenderSinkUnitTest, Start_Stop_001, TestSize.Level1)
     attr.volume = 1.0f;
     attr.openMicSpeaker = 1;
     attr.encodingType = ENCODING_AUDIOVIVID_3DA_DIRECT;
-    int32_t ret = sink_->Init(attr);
+    sink_->direct3DATestFlag = 1;
+    sink_->Init(attr);
 
     EXPECT_EQ(sink_->Start(), SUCCESS);
-    EXPECT_EQ(sink_->Stop(), SUCCESS);
+    EXPECT_EQ(sink_->Start(), SUCCESS);
 
-    SetParameter("persist.multimedia.3dadirecttest", std::to_string(0).c_str());
+    EXPECT_EQ(sink_->Stop(), SUCCESS);
 }
 
 /**
@@ -99,8 +95,6 @@ HWTEST_F(CabinAudioRenderSinkUnitTest, Start_Stop_001, TestSize.Level1)
 */
 HWTEST_F(CabinAudioRenderSinkUnitTest, RenderFrame_001, TestSize.Level1)
 {
-    SetParameter("persist.multimedia.3dadirecttest", std::to_string(1).c_str());
-    usleep(20000);
     IAudioSinkAttr attr = {};
     attr.adapterName = "primary";
     attr.sampleRate = 48000;
@@ -111,6 +105,8 @@ HWTEST_F(CabinAudioRenderSinkUnitTest, RenderFrame_001, TestSize.Level1)
     attr.volume = 1.0f;
     attr.openMicSpeaker = 1;
     attr.encodingType = ENCODING_AUDIOVIVID_3DA_DIRECT;
+    sink_->direct3DATestFlag = 1;
+
     sink_->Init(attr);
     sink_->Start();
 
@@ -119,9 +115,8 @@ HWTEST_F(CabinAudioRenderSinkUnitTest, RenderFrame_001, TestSize.Level1)
     uint64_t writeLen = 0;
 
     int32_t ret = sink_->RenderFrame(testData, len, writeLen);
-    EXPECT_EQ(ret, SUCCESS)
+    EXPECT_EQ(ret, SUCCESS);
 
-    SetParameter("persist.multimedia.3dadirecttest", std::to_string(0).c_str());
 }
 
 /**
@@ -131,9 +126,6 @@ HWTEST_F(CabinAudioRenderSinkUnitTest, RenderFrame_001, TestSize.Level1)
 */
 HWTEST_F(CabinAudioRenderSinkUnitTest, RenderFrame_002, TestSize.Level1)
 {
-    SetParameter("persist.multimedia.3dadirecttest", std::to_string(0).c_str());
-    
-
     IAudioSinkAttr attr = {};
     attr.adapterName = "primary";
     attr.sampleRate = 48000;
@@ -144,13 +136,15 @@ HWTEST_F(CabinAudioRenderSinkUnitTest, RenderFrame_002, TestSize.Level1)
     attr.volume = 1.0f;
     attr.openMicSpeaker = 1;
     attr.encodingType = ENCODING_AUDIOVIVID_3DA_DIRECT;
+    sink_->direct3DATestFlag = 0;
+
     sink_->Init(attr);
 
     char testData = 0;
     uint64_t writeLen = 0;
 
     int32_t ret = sink_->RenderFrame(testData, 100, writeLen);
-    EXPECT_EQ(ret, SUCCESS)
+    EXPECT_EQ(ret, SUCCESS);
 
 }
 
@@ -162,7 +156,7 @@ HWTEST_F(CabinAudioRenderSinkUnitTest, RenderFrame_002, TestSize.Level1)
 HWTEST_F(CabinAudioRenderSinkUnitTest, FormatConversion_Test, TestSize.Level1)
 {
     EXPECT_EQ(sink_->ConvertToHdiFormat(SAMPLE_S16LE), AUDIO_FORMAT_TYPE_PCM_16_BIT);
-    EXPECT_EQ(sink_->ConvertToHdiFormat(SAMPLE_S24LE), AUDIO_FORMAT_TYPE_PCM_24_BIT);
+    EXPECT_EQ(sink_->ConvertToHdiFormat(SAMPLE_S32LE), AUDIO_FORMAT_TYPE_PCM_216BIT);
 
     EXPECT_EQ(sink_->PcmFormatToBit(SAMPLE_S16LE), 16);
     EXPECT_EQ(sink_->PcmFormatToBit(SAMPLE_S24LE), 24);
@@ -193,8 +187,6 @@ HWTEST_F(CabinAudioRenderSinkUnitTest, Misc_Interface_Test, TestSize.Level1)
 */
 HWTEST_F(CabinAudioRenderSinkUnitTest, Pause_001, TestSize.Level1)
 {
-    SetParameter("persist.multimedia.3dadirecttest", std::to_string(1).c_str());
-    usleep(20000);
     IAudioSinkAttr attr = {};
     attr.adapterName = "primary";
     attr.sampleRate = 48000;
@@ -205,13 +197,14 @@ HWTEST_F(CabinAudioRenderSinkUnitTest, Pause_001, TestSize.Level1)
     attr.volume = 1.0f;
     attr.openMicSpeaker = 1;
     attr.encodingType = ENCODING_AUDIOVIVID_3DA_DIRECT;
+    sink_->direct3DATestFlag = 1;
+
     sink_->Init(attr);
-    sink_->Start()
+    sink_->Start();
     int32_t ret = sink_->Pause()
     EXPECT_EQ(ret, SUCCESS);
     EXPECT_EQ(sink_->Stop(), SUCCESS);
 
-    SetParameter("persist.multimedia.3dadirecttest", std::to_string(0).c_str());
 }
 
 /**
@@ -266,9 +259,9 @@ HWTEST_F(CabinAudioRenderSinkUnitTest, UpdateAppsUid_001, TestSize.Level1)
     EXPECT_EQ(retArray, SUCCESS);
 #endif
 
-    std::vector<int32_t> appsUid = {1003, 1004};
-    int32_t retVec = sink_->UpdateAppsUid(appsUid);
-#if FEATURE_POWER_MANAGER
+    std::vector<int32_t> appsUidVec = {1003, 1004};
+    int32_t retVec = sink_->UpdateAppsUid(appsUidVec);
+#ifdef FEATURE_POWER_MANAGER
     EXPECT_EQ(retVec, ERR_INVALID_HANDLE);
 #else 
     EXPECT_EQ(retVec, SUCCESS);
@@ -291,22 +284,24 @@ HWTEST_F(CabinAudioRenderSinkUnitTest, DumpInfo_001, TestSize.Level1)
 }
 
 /**
-* @tc.name   : DeInit_flagzero_001
+* @tc.name   : DeInit_flagZero_001
 * @tc.type   : FUNC
 * @tc.desc   : Test DeInit when direct3DATestFlag is 0
 */
-HWTEST_F(CabinAudioRenderSinkUnitTest, DumpInfo_001, TestSize.Level1)
+HWTEST_F(CabinAudioRenderSinkUnitTest, DeInit_flagZero_001, TestSize.Level1)
 {
     sink_->sinkInited_ = true;
     sink_->started_ = true;
     sink_->direct3DATestFlag = 0;
     sink_->attr_.adapterName = "primary";
 
-    sink_->DeInit();
 
+    sink_->DeInit();
     EXPECT_FALSE(sink_->sinkInited_);
     EXPECT_FALSE(sink_->started_);
     EXPECT_EQ(sink_->audioRender_, nullptr);
+
+
 }
 
 
@@ -315,15 +310,15 @@ HWTEST_F(CabinAudioRenderSinkUnitTest, DumpInfo_001, TestSize.Level1)
 * @tc.type   : FUNC
 * @tc.desc   : Test stop when direct3DATestFlag is 0
 */
-HWTEST_F(CabinAudioRenderSinkUnitTest, DumpInfo_001, TestSize.Level1)
+HWTEST_F(CabinAudioRenderSinkUnitTest, Stop_001, TestSize.Level1)
 {
 
     sink_->started_ = true;
     sink_->direct3DATestFlag = 0;
 
     int32_t ret = sink_->Stop();
-    EXPECT_FALSE(sink_->started_);
     EXPECT_EQ(ret, SUCCESS);
+    EXPECT_FALSE(sink_->started_);
 }
 
 

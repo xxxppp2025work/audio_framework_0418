@@ -18,8 +18,7 @@
 
 #include <iostream>
 #include <cstring>
-#include <thread>
-#include "v6_0/iaudio_manager.h"
+#include <v6_0/iaudio_manager.h>
 #include "audio_utils.h"
 #include "sink/i_audio_render_sink.h"
 #include "util/audio_running_lock.h"
@@ -85,11 +84,10 @@ private:
 #endif
 
     IAudioSinkAttr attr_ = {};
-    struct DirectHdiCallback hdiCallback_ = {};
+    struct Cabin3DAHdiCallback hdiCallback_ = {};
     bool sinkInited_ = false;
     bool started_ = false;
     int32_t testFlag_ = 0;
-    uint64_t mockPts_ = 0;
     float leftVolume_ = DEFAULT_VOLUME_LEVEL;
     float rightVolume_ = DEFAULT_VOLUME_LEVEL;
     uint32_t hdiRenderId_ = 0;
@@ -107,7 +105,7 @@ private:
 #endif
     FILE *dumpFile_ = nullptr;
     std::string dumpFileName_ = "";
-    std::thread testThread_;
+    std::mutex sinkMutex_;
 };
 
 } // namespace AudioStandard

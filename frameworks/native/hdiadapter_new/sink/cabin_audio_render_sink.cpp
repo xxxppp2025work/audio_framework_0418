@@ -66,7 +66,7 @@ void CabinAudioRenderSink::DeInit(void)
     std::lock_guard<std::mutex> lock(sinkMutex_);
     sinkInited_ = false;
     started_ = false;
-    if (!testFlag_) {
+    if (!direct3DATestFlag) {
         HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
         std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
         CHECK_AND_RETURN(deviceManager != nullptr);
@@ -114,15 +114,7 @@ int32_t CabinAudioRenderSink::Stop(void)
     if (!started_) {
         return SUCCESS;
     }
-    if (!testFlag_) {
-#ifdef FEATURE_POWER_MANAGER
-        if (runningLock_ != nullptr) {
-            std::thread runningLockThread([this] {
-                runningLock_->UnLock();
-            });
-            runningLockThread.join();
-        }
-#endif
+    if (!direct3DATestFlag) {
         AudioXCollie audioXCollie("CabinAudioRenderSink::Stop", TIMEOUT_SECONDS_10,
             nullptr, nullptr, AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
     }
@@ -136,7 +128,7 @@ int32_t CabinAudioRenderSink::Resume(void)
     return ERR_NOT_SUPPORTED;
 }
 
-int32_t DirectAudioRenderSink::Pause(void)
+int32_t CabinAudioRenderSink::Pause(void)
 {
     std::lock_guard<std::mutex> lock(sinkMutex_);
     AudioXCollie audioXCollie("CabinAudioRenderSink::Pause", TIMEOUT_SECONDS_10, nullptr, nullptr,
@@ -171,15 +163,16 @@ int32_t CabinAudioRenderSink::RenderFrame(char &data, uint64_t len, uint64_t &wr
     return SUCCESS;
 }
 
-int64_t CabinAudioRenderSink::GetVolumeDataCount()
+int32_t CabinAudioRenderSink::GetVolumeDataCount(int64_t &volumeData)
 {
     AUDIO_WARNING_LOG("not supported");
-    return 0;
+    return ERR_NOT_SUPPORTED;
 }
 
 void CabinAudioRenderSink::SetSpeed(float speed)
 {
     std::lock_guard<std::mutex> lock(sinkMutex_);
+    return;
 }
 
 int32_t CabinAudioRenderSink::SetVolume(float left, float right)
@@ -265,10 +258,12 @@ AudioFormat CabinAudioRenderSink::ConvertToHdiFormat(AudioSampleFormat format)
             break;
         case SAMPLE_S24LE:
             hdiFormat = AUDIO_FORMAT_TYPE_PCM_24_BIT;
+            break;
         default:
             hdiFormat = AUDIO_FORMAT_TYPE_PCM_16_BIT;
             break;
     }
+    return hdiFormat;
 }
 
 uint32_t CabinAudioRenderSink::PcmFormatToBit(AudioSampleFormat format)
@@ -285,11 +280,12 @@ uint32_t CabinAudioRenderSink::PcmFormatToBit(AudioSampleFormat format)
     }
 }
 
-void DirectAudioRenderSink::InitAudioSampleAttr(struct AudioSampleAttributes &param)
+void CabinAudioRenderSink::InitAudioSampleAttr(struct AudioSampleAttributes &param)
 {
     param.channelCount = attr_.channel;
     param.interleaved = true;
-    param.streamId = static_cast<int32_t>(GenerateUniqueID(AUDIO_HDI_RENDER_ID_BASE, HDI_RENDER_OFFSET_AUDIO_VIVID_3DA_DIRECT));
+    param.streamId = static_cast<int32_t>(GenerateUniqueID(AUDIO_HDI_RENDER_ID_BASE,
+        HDI_RENDER_OFFSET_AUDIO_VIVID_3DA_DIRECT));
     param.type = AUDIO_MULTI_CHANNEL;
     param.period = DEEP_BUFFER_RENDER_PERIOD_SIZE;
     param.isBigEndian = false;
@@ -300,9 +296,12 @@ void DirectAudioRenderSink::InitAudioSampleAttr(struct AudioSampleAttributes &pa
     param.channelLayout = attr_.channelLayout;
     param.format = ConvertToHdiFormat(attr_.format);
     param.frameSize = PcmFormatToBit(attr_.format) * param.channelCount / PCM_8_BIT;
-
-    AUDIO_INFO_LOG("encoding type:%{public}d, format:%{public}d, channelCount:%{public}d, sampleRate:%{public}d, channelLayout:%{public}" PRIu64, 
-        attr_.encodingType. param.format, param.channelCount, param.sampleRate, param.channelLayout);
+    if (param.frameSize != 0) {
+        param.startThreshold = DEEP_BUFFER_RENDER_PERIOD_SIZE / (param.frameSize);
+    }
+    AUDIO_INFO_LOG("encoding type:%{public}d, format:%{public}d, channelCount:%{public}d, sampleRate:%{public}d,"
+        "channelLayout:%{public}" PRIu64, 
+        attr_.encodingType, param.format, param.channelCount, param.sampleRate, param.channelLayout);
 }
 
 void CabinAudioRenderSink::InitDeviceDesc(struct AudioDeviceDescriptor &deviceDesc)
@@ -326,10 +325,7 @@ int32_t CabinAudioRenderSink::CreateRender(void)
          nullptr, nullptr, AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
-    CHECK_AND_RETURN_RET(deviceManager != nullptr, ERR_INVALID_HANDLE);
-    void *render = deviceManager->CreateRender(attr_.adapterName, &param, &deviceDesc, hdiRenderId_);
-    audioRender_ = static_cast<struct IAudioRender *>(render);
-    CHECK_AND_RETURN_RET(audioRender_ != nullptr, ERR_NOT_STARTED);
+    CHECK_AND_RETURN_RET_LOG(deviceManager != nullptr, ERR_INVALID_HANDLE, "DEVICE MANAGER NO");
 
     return SUCCESS;
 }

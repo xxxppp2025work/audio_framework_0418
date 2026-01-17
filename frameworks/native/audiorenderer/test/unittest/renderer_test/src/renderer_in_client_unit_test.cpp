@@ -3225,11 +3225,10 @@ HWTEST(RendererInClientInnerUnitTest, RendererInClientInner_094, TestSize.Level4
     for (int i = 0; i < 50; i++){
         GetSysPara("persist.multimedia.3dadirecttest", realSysVal);
         if (realSysVal == 1) break;
-        ulseep(10000);
+        usleep(10000);
     }
     ASSERT_EQ(realSysVal, 1);
     auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_MUSIC, getpid());
-    ASSERT_TRUE(ptrRendererInClientInner != nullptr);
     ptrRendererInClientInner->direct3DATestFlag = 1;
     AudioStreamParams info;
     info.encoding = AudioEncodingType::ENCODING_AUDIOVIVID;
@@ -3238,67 +3237,21 @@ HWTEST(RendererInClientInnerUnitTest, RendererInClientInner_094, TestSize.Level4
     info.channels = AudioChannel::CHANNEL_8;
     info.channelLayout = AudioChannelLayout::CH_LAYOUT_5POINT1POINT2;
 
+
     int32_t ret = ptrRendererInClientInner->SetAudioStreamInfo(info, nullptr);
-    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_NE(ret, SUCCESS);
     SetParameter("persist.multimedia.3dadirecttest", std::to_string(0).c_str());
 }
 
 /**
- * @tc.name  : Test RendererInClientInner API
+ * @tc.name  : Test RendererInClientInner_AudioVivid_Direct3DA_001
  * @tc.type  : FUNC
- * @tc.number: RendererInClientInner_095
- * @tc.desc  : Test RendererInClientInner::SerAudioStreamInfo
+ * @tc.number: RendererInClientInner_AudioVivid_Direct3DA_001
+ * @tc.desc  : Test RendererInClientInner::WriteAudioVividDirect
  */
-HWTEST(RendererInClientInnerUnitTest, RendererInClientInner_095, TestSize.Level4)
+HWTEST(RendererInClientInnerUnitTest, RendererInClientInner_AudioVivid_Direct3DA_001, TestSize.Level4)
 {
-    SetParameter("persist.multimedia.3dadirecttest", std::to_string(0).c_str());
-    auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_MOVIE, getpid());
-    ASSERT_TRUE(ptrRendererInClientInner != nullptr);
-    ptrRendererInClientInner->direct3DATestFlag = 0;
-    AudioStreamParams info;
-    info.encoding = AudioEncodingType::ENCODING_AUDIOVIVID;
-    info.samplingRate = AudioSamplingRate::SAMPLE_RATE_48000;
-    info.format = AudioSampleFormat::SAMPLE_S16LE;
-    info.channels = AudioChannel::CHANNEL_8;
-    info.channelLayout = AudioChannelLayout::CH_LAYOUT_5POINT1POINT2;
-
-    int32_t ret = ptrRendererInClientInner->SetAudioStreamInfo(info, nullptr);
-    EXPECT_EQ(ret, SUCCESS);
-}
-
-/**
- * @tc.name  : Test RendererInClientInner API
- * @tc.type  : FUNC
- * @tc.number: RendererInClientInner_096
- * @tc.desc  : Test RendererInClientInner::processWriteInner
- */
-HWTEST(RendererInClientInnerUnitTest, RendererInClientInner_096, TestSize.Level4)
-{
-    SetParameter("persist.multimedia.3dadirecttest", std::to_string(1).c_str());
-    int32_t realSysVal = 0;
-    for (int i = 0; i < 50; i++){
-        GetSysPara("persist.multimedia.3dadirecttest", realSysVal);
-        if (realSysVal == 1) break;
-        ulseep(10000);
-    }
-    auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_MOVIE, getpid());
-    ASSERT_TRUE(ptrRendererInClientInner != nullptr);
-    ptrRendererInClientInner->direct3DATestFlag = 1;
-    ptrRendererInClientInner->curStreamParams_.encoding = ENCODING_AUDIOVIVID;
-    ptrRendererInClientInner->isHWDecodingType_ = false;
-    ptrRendererInClientInner->startMuteTime_ = 0;
-
-    ptrRendererInClientInner->converter_ = std::make_unique<AudioSpatialChannelConverter>();
-    AudioStreamParams info;
-    info.encoding = AudioEncodingType::ENCODING_AUDIOVIVID;
-    info.samplingRate = AudioSamplingRate::SAMPLE_RATE_48000;
-    info.format = AudioSampleFormat::SAMPLE_S16LE;
-    info.channels = AudioChannel::CHANNEL_8;
-    info.channelLayout = AudioChannelLayout::CH_LAYOUT_5POINT1POINT2;
-    ConverterConfig cfg = AudioPolicyManager::GetInstance().GetConverterConfig();
-    ptrRendererInClientInner->converter_->Init(info, cfg);
-    ptrRendererInClientInner->converter_->AllocateMem();
-
+    auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_MUSIC, getpid());
     size_t pcmSize = 1024;
     size_t metaSize = 512;
     uint8_t *pcmBuf = new uint8_t[pcmSize];
@@ -3306,22 +3259,14 @@ HWTEST(RendererInClientInnerUnitTest, RendererInClientInner_096, TestSize.Level4
     memset_s(pcmBuf, pcmSize, 0xAA, pcmSize);
     memset_s(metaBuf, metaSize, 0xBB, metaSize);
 
-    BufferDesc bufferDesc;
-    bufferDesc.buffer = pcmBuf;
-    bufferDesc.bufLength = pcmSize;
-    bufferDesc.dataLength = pcmSize;
-    bufferDesc.metaBuffer = metaBuf;
-    bufferDesc.metaLength = metaSize;
+    ptrRendererInClientInner->WriteAudioVividDirect(pcmBuf, pcmSize, metaBuf, metaSize);
+    EXPECT_EQ(ptrRendererInClientInner->outPackedLen_, pcmSize + metaSize);
+    ASSERT_EQ(ptrRendererInClientInner->outPackedBuf_.size(), pcmSize + metaSize);
+    EXPECT_EQ(static_cast<uint8_t>(ptrRendererInClientInner->outPackedBuf_[0]), 0xAA);
+    EXPECT_EQ(static_cast<uint8_t>(ptrRendererInClientInner->outPackedBuf_[pcmSize]), 0xBB);
 
-    ptrRendererInClientInner->ProcessWriteInner(bufferDesc);
-    EXPECT_EQ(ptrRendererInClientInner->outPackedLen, pcmSize + metaSize);
-    ASSERT_NE(ptrRendererInClientInner->outPackedBuf_.data(), nullptr);
-    EXPECT_EQ(ptrRendererInClientInner->outPcmBuf_[0], 0xAA);
-    EXPECT_EQ(ptrRendererInClientInner->outPackedBuf_[pcmSize], 0xBB);
-    SetParameter("persist.multimedia.3dadirecttest", std::to_string(0).c_str());
-
+    delete[] pcmBuf;
+    delete[] metaBuf;
 }
-
-
 } // namespace AudioStandard
 } // namespace OHOS

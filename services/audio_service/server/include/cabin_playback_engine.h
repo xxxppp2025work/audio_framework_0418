@@ -23,7 +23,7 @@
 
 namespace OHOS {
 namespace AudioStandard {
-class CabinPlayBackEngine : public CabinPlayBackEngine {
+class CabinPlayBackEngine : public AudioPlaybackEngine {
 public:
     CabinPlayBackEngine();
     ~CabinPlayBackEngine() override;
@@ -36,7 +36,6 @@ public:
 
     int32_t AddRenderer(const std::shared_ptr<IRendererStream> &stream) override;
     void RemoveRenderer(const std::shared_ptr<IRendererStream> &stream) override;
-    bool IsPlaybackEngineRunning() const noexcept override;
 
     uint64_t GetLatency() noexcept override;
 
@@ -50,8 +49,8 @@ private:
     void DoRenderFrame(std::vector<char> &audioBufferConverted, int32_t index, int32_t appUid);
     int32_t GetFormatByteSize(AudioSampleFormat format);
     void PollAndWrite();
-    int32_t RegisterSinkLatencyFetcherToStreamIfNeed();
-    int32_t RegisterSinkLatencyFetcher(uint32_t renderId);
+    void RegisterSinkLatencyFetcherToStreamIfNeeded();
+    void RegisterSinkLatencyFetcher(uint32_t renderId);
     void AdjustVolume();
     void StandbySleep();
 
@@ -60,11 +59,12 @@ private:
     bool isStart_;
     bool isInit_;
     FILE *dump3DA_ = nullptr;
+    std::string dumpFileName_ = "";
     AudioDeviceDescriptor device_ = AudioDeviceDescriptor(AudioDeviceDescriptor::DEVICE_INFO);
     uint64_t writeCount_;
     uint64_t fwkSyncTime_;
     uint32_t uChannel_;
-    int32_t format_;
+    int32_t uformat_;
     uint32_t uSampleRate_;
     uint64_t latency_;
     bool firstSetVolume_;

@@ -75,6 +75,7 @@ namespace {
     // a2dp offload data connection max cost
     const int32_t DATA_CONNECTION_TIMEOUT_IN_MS = 800; // ms
     static const size_t MAX_INNERCAP_BUFFER_SIZE = 16 * 1024 * 1024;
+    static constexpr int32_t AVS3METADATA_SIZE = 19824;
 }
 
 RendererInServer::RendererInServer(AudioProcessConfig processConfig, std::weak_ptr<IStreamListener> streamListener)
@@ -154,10 +155,11 @@ int32_t RendererInServer::ConfigServerBuffer()
     CHECK_AND_CALL_FUNC_RETURN_RET(spanSizeInByte_ != 0, ERR_OPERATION_FAILED,
         HILOG_COMM_ERROR("[ConfigServerBuffer]Config oh audio buffer failed!"));
 
-    int32_t direct3DATestFlag = 0;
     GetSysPara("persist.multimedia.3dadirecttest", direct3DATestFlag);
     if (direct3DATestFlag == 1) {
-        uint32_t totalCombinedByte = (spanSizeInByte_ + AVS3METADATA_SIZE) * DEFAULT_SPAN_SIZE;
+        uint32_t metadataSize = AVS3METADATA_SIZE;
+        uint32_t combinedSpanInByte = spanSizeInByte_ + metadataSize;
+        uint32_t totalCombinedByte = combinedSpanInByte * DEFAULT_SPAN_SIZE;
         bufferTotalSizeInFrame_ = totalCombinedByte / byteSizePerFrame_;
         AUDIO_INFO_LOG("ConfigCombined: pcm %{public}" PRIu64, ", totalFrames %{public}" PRIu64,
             spanSizeInByte_, bufferTotalSizeInFrame_);
