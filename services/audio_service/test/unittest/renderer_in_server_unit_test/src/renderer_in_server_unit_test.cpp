@@ -14,6 +14,7 @@
  */
 
 #include "renderer_in_server_unit_test.h"
+#include "parameter.h"
 
 using namespace testing::ext;
 
@@ -245,6 +246,44 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerConfigServerBuffer_002, TestS
         testStreamInfo.customSampleRate / AUDIO_US_PER_S);
     EXPECT_EQ(SUCCESS, ret);
 }
+
+/**
+ * @tc.name  : Test ConfigServerBuffer API
+ * @tc.type  : FUNC
+ * @tc.number: RendererInServerConfigServerBuffer_003
+ * @tc.desc  : verif the server-side buffer calculation when Direct3DA test flag is enabled
+ */
+HWTEST_F(RendererInServerUnitTest, RendererInServerConfigServerBuffer_003, TestSize.Level1)
+{
+    SetParameter("persist.multimedia.3dadirecttest", std::to_string(1).c_str());
+    int32_t realSysVal = 0;
+    for (int i = 0; i < 50; i++){
+        GetSysPara("persist.multimedia.3dadirecttest", realSysVal);
+        if (realSysVal == 1) break;
+        ulseep(10000);
+    }
+
+    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    EXPECT_NE(nullptr, rendererInServer);
+    rendererInServer->audioServerBuffer_ = nullptr;
+    rendererInServer->isHWDecodingType_ = false;
+    rendererInServer->direct3DATestFlag = 1;
+    int32_t ret = rendererInServer->Init();
+    ret = rendererInServer->ConfigServerBuffer();
+    EXPECT_EQ(SUCCESS, ret);
+
+    size_t spanSizeInByte = rendererInServer->spanSizeInFrame_ * rendererInServer->byteSizePerFrame_;
+    uint32_t expectedCombinedSpan = spanSizeInByte + 19824;
+    uint32_t expectedTotalByte = expectedCombinedSpan * 2;
+    size_t expectedTotalFrames = expectedTotalByte / rendererInServer->byteSizePerFrame_;
+    EXPECT_EQ(rendererInServer->bufferTotalSizeInFrame_, expectedTotalFrames);
+    EXPECT_TRUE(RendererInServer->isBufferConfiged_);
+    ASSERT_NE(rendererInServer->audioServerBuffer_, nullptr);
+    EXPECT_GE(RendererInServer->engineTotalSizeInFrame_, expectedTotalByte);
+  
+    SetParameter("persist.multimedia.3dadirecttest", std::to_string(0).c_str());
+}
+
 
 /**
  * @tc.name  : Test InitBufferStatus API
