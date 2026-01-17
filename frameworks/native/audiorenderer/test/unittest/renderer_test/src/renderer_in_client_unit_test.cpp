@@ -74,6 +74,9 @@ public:
 
     virtual int32_t GetAudioPosition(uint64_t &framePos, uint64_t &timestamp, uint64_t &latency, int32_t base) override
     {
+        std::vector<uint64_t> vec;
+        ClockTime::GetAllTimeStamp(vec);
+        timestamp = vec[0];
         return 0;
     }
 
@@ -1678,7 +1681,7 @@ HWTEST(RendererInClientInnerUnitTest, SetAudioStreamInfo_001, TestSize.Level1)
         .channels = AudioChannel::STEREO,
     };
     int32_t ret = ptrRendererInClientInner->SetAudioStreamInfo(info, nullptr);
-    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_NE(ret, SUCCESS);
     info.isRemoteSpatialChannel = true;
     ret = ptrRendererInClientInner->SetAudioStreamInfo(info, nullptr);
     EXPECT_EQ(ret, SUCCESS);

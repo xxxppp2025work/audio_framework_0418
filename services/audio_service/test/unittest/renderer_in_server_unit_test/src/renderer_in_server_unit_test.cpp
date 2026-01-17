@@ -972,6 +972,41 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerWriteData_007, TestSize.Level
 }
 
 /**
+ * @tc.name  : Test WriteData API
+ * @tc.type  : FUNC
+ * @tc.number: RendererInServerWriteData_008
+ * @tc.desc  : Test WriteData when currentReadFrame add spanSizeInFrame_ is different from currentWriteFrame
+ */
+HWTEST_F(RendererInServerUnitTest, RendererInServerWriteData_007, TestSize.Level1)
+{
+    SetParameter("persist.multimedia.3dadirecttest", std::to_string(1).c_str());
+    int32_t realSysVal = 0;
+    for (int i = 0; i < 50; i++){
+        GetSysPara("persist.multimedia.3dadirecttest", realSysVal);
+        if (realSysVal == 1) break;
+        ulseep(10000);
+    }
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_AUDIOVIVID, SAMPLE_S24LE, STEREO);
+    InitAudioProcessConfig(testStreamInfo);
+    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    EXPECT_NE(nullptr, rendererInServer);
+
+    ASSERT_NE(SUCCESS,rendererInServer->Init());
+    rendererInServer->byteSizePerFrame_ = 4;
+    rendererInServer->spanSizeInFrame_ = 4;
+    rendererInServer->spanSizeInBytes_ = 16;
+    auto& basicInfo = rendererInServer->audioServerBuffer_->basicBufferInfo_;
+    basicInfo->totalSizeInFrame = 100;
+    basicInfo->curWriteFrame.store(20);
+    basicInfo->curReadFrame.store(0);
+    int32_t ret = rendererInServer->WriteData();
+    EXPECT_EQ(SUCCESS, ret);
+
+    SetParameter("persist.multimedia.3dadirecttest", std::to_string(0).c_str());
+}
+
+
+/**
  * @tc.name  : Test ResolveBuffer API
  * @tc.type  : FUNC
  * @tc.number: RendererInServerResolveBuffer_001
@@ -1234,6 +1269,37 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerStart_009, TestSize.Level1)
     int32_t ret = rendererInServer->Init();
     rendererInServer->standByEnable_ = true;
     rendererInServer->OnStatusUpdate(OPERATION_PAUSED);
+
+    ret = rendererInServer->Start();
+    EXPECT_NE(SUCCESS, ret);
+}
+
+/**
+ * @tc.name  : Test Start API
+ * @tc.type  : FUNC
+ * @tc.number: RendererInServerStart_010
+ * @tc.desc  : Test Start and OnStatusUpdate in OPERATION_PAUSED when standByEnable_ true with managerType is
+ * AUDIO_VIVID_3DA_DIRECT_PLAYBACK.
+ */
+HWTEST_F(RendererInServerUnitTest, RendererInServerStart_009, TestSize.Level1)
+{
+    SetParameter("persist.multimedia.3dadirecttest", std::to_string(1).c_str());
+    int32_t realSysVal = 0;
+    for (int i = 0; i < 50; i++){
+        GetSysPara("persist.multimedia.3dadirecttest", realSysVal);
+        if (realSysVal == 1) break;
+        ulseep(10000);
+    }
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    InitAudioProcessConfig(testStreamInfo, DEVICE_TYPE_USB_HEADSET, AUDIO_FLAG_VOIP_DIRECT);
+    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    EXPECT_NE(nullptr, rendererInServer);
+    rendererInServer->direct3DATestFlag = 1;
+
+    int32_t ret = rendererInServer->Init();
+    rendererInServer->standByEnable_ = false;
+    rendererInServer->managerType_ = AUDIO_VIVID_3DA_DIRECT_PLAYBACK;
 
     ret = rendererInServer->Start();
     EXPECT_NE(SUCCESS, ret);

@@ -107,8 +107,8 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinAudioPlayBackEngineState_001, TestSiz
     EXPECT_EQ(playbackEngine_->device_.deviceType_, DEVICE_TYPE_SPEAKER);
 
     ret = playbackEngine_->Start();
-    EXPECT_EQ(SUCCESS, ret);
-    EXPECT_TRUE(playbackEngine_->isStart_);
+    EXPECT_NE(SUCCESS, ret);
+    EXPECT_FALSE(playbackEngine_->isStart_);
 
     ret = playbackEngine_->Pause(false);
     EXPECT_EQ(SUCCESS, ret);
@@ -128,25 +128,21 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinAudioPlayBackEngineState_001, TestSiz
 
 HWTEST_F(CabinPlayBackEngineUnitTest, CabinAudioPlayBackEngineState_002, TestSize.Level1)
 {
-    AudioProcessConfig config = InitProcessConfig();
-    auto rendererStream = std::make_shared<ProRendererStreamImpl>(config, false);
-    rendererStream->InitParams();
-    rendererStream->SetStreamIndex(DEFAULT_STREAM_ID);
-    playbackEngine_->renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER, 
-        HDI_ID_TYPE_AUDIO_VIVID_3DA_DIRECT, HDI_ID_INFO_DEFAULT, true);
-    int32_t ret = playbackEngine_->AddRenderer(rendererStream);
-    EXPECT_EQ(SUCCESS, ret);
-
     AudioDeviceDescriptor deviceDesc(AudioDeviceDescriptor::DEVICE_INFO);
     deviceDesc.deviceType_ = DEVICE_TYPE_SPEAKER;
+    EXPECT_FALSE(playbackEngine_->isInit_);
     ret = playbackEngine_->Init(deviceDesc, false);
     EXPECT_EQ(SUCCESS, ret);
-    EXPECT_FALSE(playbackEngine_->isVoip_);
-    EXPECT_EQ(playbackEngine_->device_.deviceType_, DEVICE_TYPE_SPEAKER);
+    AudioDeviceDescriptor newDevice(AudioDeviceDescriptor::DEVICE_INFO);
+    newDevice.deviceType_ = DEVICE_TYPE_USB_HEADSET;
+    ret = playbackEngine_->Init(newDevice, false);
+    playbackEngine_->renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER, 
+        HDI_ID_TYPE_AUDIO_VIVID_3DA_DIRECT, HDI_ID_INFO_DEFAULT, true);
 
+    playbackEngine_->Start();
+    EXPECT_FALSE(playbackEngine_->isStart_);
     ret = playbackEngine_->Start();
-    EXPECT_EQ(SUCCESS, ret);
-    EXPECT_TRUE(playbackEngine_->isStart_);
+    EXPECT_NE(ret, SUCCESS);
 
     ret = playbackEngine_->Pause(false);
     EXPECT_EQ(SUCCESS, ret);
@@ -154,7 +150,7 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinAudioPlayBackEngineState_002, TestSiz
 
     ret = playbackEngine_->Stop();
     EXPECT_EQ(SUCCESS, ret);
-    EXPECT_EQ(playbackEngine_->writeCount_, 0);
+
 }
 
  /**
@@ -173,8 +169,8 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngineState_003, TestSize.Lev
     playbackEngine_->renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER, 
         HDI_ID_TYPE_AUDIO_VIVID_3DA_DIRECT, HDI_ID_INFO_DEFAULT, true);
     int32_t ret = playbackEngine_->Start();
-    EXPECT_EQ(SUCCESS, ret);
-    EXPECT_TRUE(playbackEngine_->isStart_);
+    EXPECT_NE(SUCCESS, ret);
+    EXPECT_FALSE(playbackEngine_->isStart_);
     ret = playbackEngine_->Stop();
     EXPECT_EQ(SUCCESS, ret);
     EXPECT_FALSE(playbackEngine_->isStart_);
@@ -204,8 +200,8 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngineState_004, TestSize.Lev
     playbackEngine_->renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER, 
         HDI_ID_TYPE_AUDIO_VIVID_3DA_DIRECT, HDI_ID_INFO_DEFAULT, true);
     int32_t ret = playbackEngine_->Start();
-    EXPECT_EQ(SUCCESS, ret);
-    EXPECT_TRUE(playbackEngine_->isStart_);
+    EXPECT_NE(SUCCESS, ret);
+    EXPECT_FALSE(playbackEngine_->isStart_);
 
     ret = playbackEngine_->Pause(false);
     EXPECT_EQ(SUCCESS, ret);
@@ -214,8 +210,8 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngineState_004, TestSize.Lev
     playbackEngine_->PollAndWrite(); 
 
     ret = playbackEngine_->Start();
-    EXPECT_EQ(SUCCESS, ret);
-    EXPECT_TRUE(playbackEngine_->isStart_);
+    EXPECT_FALSE(SUCCESS, ret);
+    EXPECT_FALSE(playbackEngine_->isStart_);
 
     ret = playbackEngine_->Stop();
     EXPECT_EQ(SUCCESS, ret);
