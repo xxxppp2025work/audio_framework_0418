@@ -141,23 +141,35 @@ int32_t RendererInServer::ConfigServerBuffer()
         return ConfigFixedSizeBuffer();
     }
     stream_->GetSpanSizePerFrame(spanSizeInFrame_);
+    stream_->GetByteSizePerFrame(byteSizePerFrame_);
     // default to 2, 40ms cache size for write mode
     engineTotalSizeInFrame_ = spanSizeInFrame_ * DEFAULT_SPAN_SIZE;
-
-    stream_->GetByteSizePerFrame(byteSizePerFrame_);
+    
     if (engineTotalSizeInFrame_ == 0 || spanSizeInFrame_ == 0 || engineTotalSizeInFrame_ % spanSizeInFrame_ != 0) {
         AUDIO_ERR_LOG("ConfigProcessBuffer: ERR_INVALID_PARAM");
         return ERR_INVALID_PARAM;
     }
 
-    // 100 * 2 + 20 = 220ms, buffer total size.
-    bufferTotalSizeInFrame_ = (MAX_CBBUF_IN_USEC * DEFAULT_SPAN_SIZE + MIN_CBBUF_IN_USEC) *
-        (processConfig_.streamInfo.customSampleRate == 0 ? processConfig_.streamInfo.samplingRate :
-        processConfig_.streamInfo.customSampleRate) / AUDIO_US_PER_S;
-
     spanSizeInByte_ = spanSizeInFrame_ * byteSizePerFrame_;
     CHECK_AND_CALL_FUNC_RETURN_RET(spanSizeInByte_ != 0, ERR_OPERATION_FAILED,
         HILOG_COMM_ERROR("[ConfigServerBuffer]Config oh audio buffer failed!"));
+
+    int32_t direct3DATestFlag = 0;
+    GetSysPara("persist.multimedia.3dadirecttest", direct3DATestFlag);
+    if (direct3DATestFlag == 1) {
+        uint32_t metadataSize = AVS3METADATA_SIZE;
+        uint32_t combinedSpanInByte = spanSizeInByte_ + metadataSize;
+        uint32_t totalCombinedByte = combinedSpanInByte * DEFAULT_SPAN_SIZE;
+        bufferTotalSizeInFrame_ = totalCombinedByte / byteSizePerFrame_;
+        AUDIO_INFO_LOG("ConfigCombined: pcm %{public}" PRIu64, ", totalFrames %{public}" PRIu64,
+            spanSizeInByte_, bufferTotalSizeInFrame_);
+    } else {  
+        // 100 * 2 + 20 = 220ms, buffer total size.
+        bufferTotalSizeInFrame_ = (MAX_CBBUF_IN_USEC * DEFAULT_SPAN_SIZE + MIN_CBBUF_IN_USEC) *
+            (processConfig_.streamInfo.customSampleRate == 0 ? processConfig_.streamInfo.samplingRate :
+            processConfig_.streamInfo.customSampleRate) / AUDIO_US_PER_S;
+    }
+
     AUDIO_INFO_LOG("engineTotalSizeInFrame_: %{public}zu, spanSizeInFrame_: %{public}zu, byteSizePerFrame_:%{public}zu "
         "spanSizeInByte_: %{public}zu, bufferTotalSizeInFrame_: %{public}zu", engineTotalSizeInFrame_,
         spanSizeInFrame_, byteSizePerFrame_, spanSizeInByte_, bufferTotalSizeInFrame_);
@@ -1170,7 +1182,8 @@ int32_t RendererInServer::StartInner()
     // and also before stream_->Start(), where the stream is actually started.
     WaitForDataConnection();
 
-    ret = (managerType_ == DIRECT_PLAYBACK || managerType_ == VOIP_PLAYBACK || managerType_ == EAC3_PLAYBACK) ?
+    ret = (managerType_ == DIRECT_PLAYBACK || managerType_ == VOIP_PLAYBACK || managerType_ == EAC3_PLAYBACK ||
+        managerType_ == AUDIO_VIVID_3DA_DIRECT_PLAYBACK) ?
         IStreamManager::GetPlaybackManager(managerType_).StartRender(streamIndex_) : stream_->Start();
     CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, ret,
         HILOG_COMM_ERROR("[StartInner]Start stream failed, reason: %{public}d", ret));
@@ -1254,11 +1267,12 @@ int32_t RendererInServer::Pause()
         isStandbyTmp = true;
     }
     standByCounter_ = 0;
-
+    Get3daDirectControlParm();
     MarkStaticFadeOut(false);
 
     // remove eac3 param check
-    int32_t ret = (managerType_ == DIRECT_PLAYBACK || managerType_ == VOIP_PLAYBACK || managerType_ == EAC3_PLAYBACK) ?
+    int32_t ret = (managerType_ == DIRECT_PLAYBACK || managerType_ == VOIP_PLAYBACK || managerType_ == EAC3_PLAYBACK ||
+        managerType_ == AUDIO_VIVID_3DA_DIRECT_PLAYBACK) ?
         IStreamManager::GetPlaybackManager(managerType_).PauseRender(streamIndex_) : stream_->Pause();
 
     if (IsMovieOffloadStream()) {
@@ -1458,7 +1472,8 @@ int32_t RendererInServer::StopInner()
         fadeoutFlag_ = NO_FADING;
     }
     // remove eac3 param check
-    int32_t ret = (managerType_ == DIRECT_PLAYBACK || managerType_ == VOIP_PLAYBACK || managerType_ == EAC3_PLAYBACK) ?
+    int32_t ret = (managerType_ == DIRECT_PLAYBACK || managerType_ == VOIP_PLAYBACK || managerType_ == EAC3_PLAYBACK ||
+        managerType_ == AUDIO_VIVID_3DA_DIRECT_PLAYBACK) ?
         IStreamManager::GetPlaybackManager(managerType_).StopRender(streamIndex_) : stream_->Stop();
 
     AudioVolume::GetInstance()->SetStreamVolumeMute(streamIndex_, false);
