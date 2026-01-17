@@ -413,10 +413,12 @@ HWTEST(SleAudioDeviceManagerUnitTest, GetSleStreamType_003, TestSize.Level1)
         std::make_shared<SleAudioDeviceManager>();
     
     StreamUsage streamUsage = STREAM_USAGE_MUSIC;
-    bool isGame = true;
+    int32_t gameUid = 1;
+    sleAudioDeviceManager_->clientTypeMap_[gameUid] = true;
 
-    uint32_t ret = sleAudioDeviceManager_->GetSleStreamTypeByStreamUsage(streamUsage, isGame);
+    uint32_t ret = sleAudioDeviceManager_->GetSleStreamTypeByStreamUsage(streamUsage, gameUid);
     EXPECT_EQ(ret, SLE_AUDIO_STREAM_GAME);
+    sleAudioDeviceManager_->clientTypeMap_.clear();
 }
 
 /**
