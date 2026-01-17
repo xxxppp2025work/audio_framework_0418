@@ -42,6 +42,7 @@ public:
     const std::vector<std::shared_ptr<AudioZoneDescriptor>> GetAllAudioZone();
     const std::shared_ptr<AudioZoneDescriptor> GetAudioZone(int32_t zoneId);
     int32_t GetAudioZoneByName(std::string name);
+    std::string GetZoneNameById(int32_t zoneId);
 
     int32_t BindDeviceToAudioZone(int32_t zoneId,
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> devices);
@@ -95,7 +96,9 @@ public:
         StreamUsage streamUsage, int32_t clientUid, const RouterType &bypassType);
     std::shared_ptr<AudioDeviceDescriptor> FetchInputDevice(int32_t zoneId,
        SourceType sourceType, int32_t clientUid);
-    
+
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> GetAddedOutputDevices(int32_t zoneId);
+
     const std::string GetZoneStringDescriptor(int32_t zoneId);
     int32_t ClearAudioFocusBySessionID(const int32_t &sessionID);
     bool CheckZoneExist(int32_t zoneId);
@@ -117,6 +120,8 @@ private:
     std::set<pid_t> zoneReportClientList_;
     std::mutex zoneMutex_;
     bool zoneDeviceVisible_ = true;
+    pid_t mainZoneVolumeProxyClientPid_ = 0;
+    bool mainZoneVolumeProxyEnabled_ = false;
 
     std::shared_ptr<AudioZone> FindZone(int32_t zoneId);
     int32_t AddKeyToAudioZone(int32_t zoneId, int32_t uid, const std::string &deviceTag,
@@ -126,6 +131,11 @@ private:
         const StreamUsage &usage);
     bool CheckIsZoneValid(int32_t zoneId);
     void RemoveDeviceFromGlobal(std::shared_ptr<AudioDeviceDescriptor> device);
+
+    pid_t GetMainZoneVolumeProxyClientPid() const;
+    bool IsMainZoneVolumeProxyEnabled() const;
+    void SetMainZoneVolumeProxyClientPid(pid_t clientPid);
+    void SetMainZoneVolumeProxyEnabled(bool enabled);
 };
 } // namespace AudioStandard
 } // namespace OHOS

@@ -157,12 +157,12 @@ int32_t AudioVolumeManager::GetMaxVolumeLevel(AudioVolumeType volumeType, Device
     return audioPolicyManager_.GetMaxVolumeLevel(volumeType, deviceType);
 }
 
-int32_t AudioVolumeManager::GetMinVolumeLevel(AudioVolumeType volumeType, DeviceType deviceType) const
+int32_t AudioVolumeManager::GetMinVolumeLevel(AudioVolumeType volumeType, DeviceType deviceType, int32_t zoneId) const
 {
     if (volumeType == STREAM_ALL) {
         volumeType = STREAM_MUSIC;
     }
-    return audioPolicyManager_.GetMinVolumeLevel(volumeType, deviceType);
+    return audioPolicyManager_.GetMinVolumeLevel(volumeType, deviceType, zoneId);
 }
 
 bool AudioVolumeManager::SetSharedVolume(AudioVolumeType streamType, DeviceType deviceType, Volume vol)
@@ -233,9 +233,11 @@ int32_t AudioVolumeManager::GetAppVolumeLevel(int32_t appUid, int32_t &volumeLev
 
 int32_t AudioVolumeManager::GetSystemVolumeLevel(AudioStreamType streamType, int32_t zoneId)
 {
+#ifndef FEATURE_AUDIO_ZONE
     if (zoneId > 0) {
         return audioPolicyManager_.GetZoneVolumeLevel(zoneId, streamType);
     }
+#endif
     if (streamType == STREAM_RING && !IsRingerModeMute()) {
         AUDIO_PRERELEASE_LOGW("return 0 when dual tone ring");
         return DUAL_TONE_RING_VOLUME;
@@ -258,7 +260,7 @@ int32_t AudioVolumeManager::GetSystemVolumeLevel(AudioStreamType streamType, int
         (volumeType == STREAM_MUSIC || volumeType == STREAM_VOICE_CALL)) {
         return SleAudioDeviceManager::GetInstance().GetVolumeLevelByVolumeType(volumeType, deviceDesc);
     }
-    int32_t volume = audioPolicyManager_.GetSystemVolumeLevel(streamType);
+    int32_t volume = audioPolicyManager_.GetSystemVolumeLevel(streamType, zoneId);
     Trace trace("AudioVolumeManager::GetSystemVolumeLevel device" + std::to_string(deviceDesc.deviceType_) + " stream "
         + std::to_string(streamType) + " volume " + std::to_string(volume));
     return volume;
