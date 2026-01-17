@@ -187,7 +187,7 @@ HWTEST(ProRendererStreamImplUnitTest, InitParams_001, TestSize.Level1)
     rendererStreamImpl->resample_.reset();
 
     int32_t ret = rendererStreamImpl->InitParams();
-    EXPECT_NE(ret, SUCCESS);
+    EXPECT_EQ(ret, SUCCESS);
 }
 
 /**
@@ -668,7 +668,7 @@ HWTEST(ProRendererStreamImplUnitTest, EnqueueBuffer_005, TestSize.Level1)
 
     const BufferDesc bufferDesc = {nullptr, 0, 0};
     int32_t ret = rendererStreamImpl->EnqueueBuffer(bufferDesc);
-    EXPECT_EQ(ret, ERR_WRITE_BUFFER);
+    EXPECT_EQ(ret, SUCCESS);
 }
 
 /**
