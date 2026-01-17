@@ -322,6 +322,52 @@ HWTEST(ProRendererStreamImplUnitTest, InitParams_Direct3DA_002, TestSize.Level1)
 }
 
 /**
+ * @tc.name  : InitParams_Direct3DA_001
+ * @tc.type  : FUNC
+ * @tc.number: Test InitParams when direct3DATestFlag is 1 to verify bypass logic and buffer allocation
+ */
+HWTEST(ProRendererStreamImplUnitTest, InitParams_Direct3DA_001, TestSize.Level1)
+{
+    AudioProcessConfig processConfig;
+    processConfig.streamInfo.channels = CHANNEL_8;
+    processConfig.streamInfo.samplingRate = SAMPLE_RATE_48000;
+    processConfig.streamInfo.format = SAMPLE_S16LE;
+    processConfig.streamInfo.channelLayout = AudioChannelLayout::CH_LAYOUT_5POINT1POINT2;
+
+    auto rendererStreamImpl = std::make_shared<ProRendererStreamImpl>(processConfig, false);
+    rendererStreamImpl->direct3DATestFlag = 1;
+    rendererStreamImpl->status_ = I_STATUS_IDLE;
+
+    ret = rendererStreamImpl->InitParams();
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_FALSE(rendererStreamImpl->isNeedResample_);
+    EXPECT_FALSE(rendererStreamImpl->isNeedMcr_);
+}
+
+/**
+ * @tc.name  : InitParams_Direct3DA_002
+ * @tc.type  : FUNC
+ * @tc.number: Test InitParams when direct3DATestFlag is 0 to verify bypass logic and buffer allocation
+ */
+HWTEST(ProRendererStreamImplUnitTest, InitParams_Direct3DA_002, TestSize.Level1)
+{
+    AudioProcessConfig processConfig;
+    processConfig.streamInfo.channels = CHANNEL_6;
+    processConfig.streamInfo.samplingRate = SAMPLE_RATE_44100;
+    processConfig.streamInfo.format = SAMPLE_S16LE;
+    processConfig.streamType = STREAM_MUSIC;
+
+    auto rendererStreamImpl = std::make_shared<ProRendererStreamImpl>(processConfig, false);
+    rendererStreamImpl->direct3DATestFlag = 0;
+    rendererStreamImpl->status_ = I_STATUS_IDLE;
+
+    ret = rendererStreamImpl->InitParams();
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_TRUE(rendererStreamImpl->isNeedResample_);
+    EXPECT_TRUE(rendererStreamImpl->isNeedMcr_);
+}
+
+/**
  * @tc.name  : Test Start API
  * @tc.type  : FUNC
  * @tc.number:Start_001
