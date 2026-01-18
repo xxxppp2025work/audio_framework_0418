@@ -358,8 +358,7 @@ int32_t CabinPlayBackEngine::InitSink(uint32_t channel, AudioSampleFormat format
     uSampleRate_ = attr.sampleRate;
     uformat_ = GetFormatByteSize(attr.format);
 
-    dumpFileName_ = std::to_string(renderId) + "_av_playback_engine_" + std::to_string(attr.sampleRate) + "_" +
-        std::to_string(attr.channel) + "_" + std::string(attr.format) + ".pcm";
+    dumpFileName_ = "3da_playback_engine_.pcm";
     AUDIO_DEBUG_LOG("dump file name: %{public}s", dumpFileName_.c_str());
     DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_SERVER_PARA, dumpFileName_, &dump3DA_);
 

@@ -100,7 +100,7 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinAudioPlayBackEngineState_001, TestSiz
 
     int32_t ret = playbackEngine_->AddRenderer(rendererStream);
     EXPECT_EQ(SUCCESS, ret);
-    playbackEngine_->renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER, 
+    playbackEngine_->renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER,
         HDI_ID_TYPE_AUDIO_VIVID_3DA_DIRECT, HDI_ID_INFO_DEFAULT, true);
 
     AudioDeviceDescriptor deviceDesc(AudioDeviceDescriptor::DEVICE_INFO);
@@ -160,7 +160,6 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinAudioPlayBackEngineState_002, TestSiz
 
     ret = playbackEngine_->Stop();
     EXPECT_EQ(SUCCESS, ret);
-
 }
 
  /**
@@ -169,7 +168,6 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinAudioPlayBackEngineState_002, TestSiz
  * @tc.number: CabinAudioPlayBackEngineState_003
  * @tc.desc  : Test state consistency after stop/destruction and verify invalid state transitions
  */
-
 HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngineState_003, TestSize.Level1)
 {
     AudioProcessConfig config = InitProcessConfig();

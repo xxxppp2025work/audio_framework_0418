@@ -161,8 +161,6 @@ int32_t RendererInServer::ConfigServerBuffer()
         size_t combinedSpanInByte = spanSizeInByte_ + metadataSize;
         size_t totalCombinedByte = combinedSpanInByte * DEFAULT_SPAN_SIZE;
         bufferTotalSizeInFrame_ = totalCombinedByte / byteSizePerFrame_;
-        AUDIO_INFO_LOG("ConfigCombined: pcm %{public}" PRIu64 ", totalFrames %{public}" PRIu64,
-            spanSizeInByte_, bufferTotalSizeInFrame_);
     } else {
         // 100 * 2 + 20 = 220ms, buffer total size.
         bufferTotalSizeInFrame_ = (MAX_CBBUF_IN_USEC * DEFAULT_SPAN_SIZE + MIN_CBBUF_IN_USEC) *
