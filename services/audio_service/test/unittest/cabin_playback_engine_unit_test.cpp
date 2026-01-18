@@ -650,7 +650,6 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_013, TestSize.Level1)
  */
 HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_014, TestSize.Level1)
 {
-
     playbackEngine_->renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER, 
         HDI_ID_TYPE_AUDIO_VIVID_3DA_DIRECT, HDI_ID_INFO_DEFAULT, true);
     playbackEngine_->RegisterSinkLatencyFetcher(playbackEngine_->renderId_);
