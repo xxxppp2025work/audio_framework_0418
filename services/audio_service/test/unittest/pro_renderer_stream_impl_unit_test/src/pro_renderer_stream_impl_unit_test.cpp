@@ -251,7 +251,7 @@ HWTEST(ProRendererStreamImplUnitTest, InitParams_Direct3DA_001, TestSize.Level1)
 {
     SetParameter("persist.multimedia.3dadirecttest", std::to_string(1).c_str());
     int32_t realSysVal = 0;
-    for (int i = 0; i < 50; i++){
+    for (int i = 0; i < 50; i++) {
         GetSysPara("persist.multimedia.3dadirecttest", realSysVal);
         if (realSysVal == 1) break;
         usleep(10000);
@@ -1583,7 +1583,7 @@ HWTEST(ProRendererStreamImplUnitTest, InitBasicInfo_002, TestSize.Level0)
 {
     SetParameter("persist.multimedia.3dadirecttest", std::to_string(1).c_str());
     int32_t realSysVal = 0;
-    for (int i = 0; i < 50; i++){
+    for (int i = 0; i < 50; i++) {
         GetSysPara("persist.multimedia.3dadirecttest", realSysVal);
         if (realSysVal == 1) break;
         ulseep(10000);
@@ -1597,9 +1597,8 @@ HWTEST(ProRendererStreamImplUnitTest, InitBasicInfo_002, TestSize.Level0)
     streamInfo.format = SAMPLE_S16LE;
     streamInfo.channels = STEREO;
     rendererStreamImpl->InitBasicInfo(streamInfo);
-    EXPECT_EQ(rendererStreamImpl->minBufferSize_, 1024*2*2);
+    EXPECT_EQ(rendererStreamImpl->minBufferSize_, 1024 * 2 * 2); // 1024 for samples 2 for stereo 2 bit format
     SetParameter("persist.multimedia.3dadirecttest", std::to_string(0).c_str());
-
 }
 
 /**

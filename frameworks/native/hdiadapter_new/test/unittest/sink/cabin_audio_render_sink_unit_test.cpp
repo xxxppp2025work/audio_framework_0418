@@ -28,10 +28,12 @@ class CabinAudioRenderSinkUnitTest : public testing::Test {
 public:
     static void SetUpTestCase(void) {}
     static void TearDownTestCase(void) {}
-    void SetUp() override {
+    void SetUp() override
+    {
         sink_ = std::make_unique<CabinAudioRenderSink>();
     } 
-    void TearDown() override {
+    void TearDown() override
+    {
         sink_ = nullptr;
     }
    
@@ -116,13 +118,12 @@ HWTEST_F(CabinAudioRenderSinkUnitTest, RenderFrame_001, TestSize.Level1)
 
     int32_t ret = sink_->RenderFrame(testData, len, writeLen);
     EXPECT_EQ(ret, SUCCESS);
-
 }
 
 /**
 * @tc.name   : RenderFrame_002
 * @tc.type   : FUNC
-* @tc.desc   : Test RenderFrame branch when testFlag is disabled (Normal path) 
+* @tc.desc   : Test RenderFrame branch when testFlag is disabled (Normal path)
 */
 HWTEST_F(CabinAudioRenderSinkUnitTest, RenderFrame_002, TestSize.Level1)
 {
@@ -145,7 +146,6 @@ HWTEST_F(CabinAudioRenderSinkUnitTest, RenderFrame_002, TestSize.Level1)
 
     int32_t ret = sink_->RenderFrame(testData, 100, writeLen);
     EXPECT_EQ(ret, SUCCESS);
-
 }
 
 /**
@@ -201,10 +201,9 @@ HWTEST_F(CabinAudioRenderSinkUnitTest, Pause_001, TestSize.Level1)
 
     sink_->Init(attr);
     sink_->Start();
-    int32_t ret = sink_->Pause()
+    int32_t ret = sink_->Pause();
     EXPECT_EQ(ret, SUCCESS);
     EXPECT_EQ(sink_->Stop(), SUCCESS);
-
 }
 
 /**
@@ -255,7 +254,7 @@ HWTEST_F(CabinAudioRenderSinkUnitTest, UpdateAppsUid_001, TestSize.Level1)
     int32_t retArray = sink_->UpdateAppsUid(appsUid, size);
 #ifdef FEATURE_POWER_MANAGER
     EXPECT_EQ(retArray, ERR_INVALID_HANDLE);
-#else 
+#else
     EXPECT_EQ(retArray, SUCCESS);
 #endif
 
@@ -263,7 +262,7 @@ HWTEST_F(CabinAudioRenderSinkUnitTest, UpdateAppsUid_001, TestSize.Level1)
     int32_t retVec = sink_->UpdateAppsUid(appsUidVec);
 #ifdef FEATURE_POWER_MANAGER
     EXPECT_EQ(retVec, ERR_INVALID_HANDLE);
-#else 
+#else
     EXPECT_EQ(retVec, SUCCESS);
 #endif
 }
@@ -290,20 +289,18 @@ HWTEST_F(CabinAudioRenderSinkUnitTest, DumpInfo_001, TestSize.Level1)
 */
 HWTEST_F(CabinAudioRenderSinkUnitTest, DeInit_flagZero_001, TestSize.Level1)
 {
-    sink_->sinkInited_ = true;
-    sink_->started_ = true;
-    sink_->direct3DATestFlag = 0;
-    sink_->attr_.adapterName = "primary";
+    auto sink = std::make_shared<CabinAudioRenderSink>();
+    sink->sinkInited_ = true;
+    sink->started_ = true;
+    sink->direct3DATestFlag = 0;
+    sink->attr_.adapterName = "primary";
+    sink->hdiRenderId_ = 100;
 
-
-    sink_->DeInit();
-    EXPECT_FALSE(sink_->sinkInited_);
-    EXPECT_FALSE(sink_->started_);
-    EXPECT_EQ(sink_->audioRender_, nullptr);
-
-
+    sink->DeInit();
+    EXPECT_FALSE(sink->sinkInited_);
+    EXPECT_FALSE(sink->started_);
+    EXPECT_EQ(sink->audioRender_, nullptr);
 }
-
 
 /**
 * @tc.name   : stop_001
@@ -312,15 +309,13 @@ HWTEST_F(CabinAudioRenderSinkUnitTest, DeInit_flagZero_001, TestSize.Level1)
 */
 HWTEST_F(CabinAudioRenderSinkUnitTest, Stop_001, TestSize.Level1)
 {
+    auto sink = std::make_shared<CabinAudioRenderSink>();
+    sink->started_ = true;
+    sink->direct3DATestFlag = 0;
 
-    sink_->started_ = true;
-    sink_->direct3DATestFlag = 0;
-
-    int32_t ret = sink_->Stop();
+    int32_t ret = sink->Stop();
     EXPECT_EQ(ret, SUCCESS);
-    EXPECT_FALSE(sink_->started_);
+    EXPECT_FALSE(sink->started_);
 }
-
-
 }
 }

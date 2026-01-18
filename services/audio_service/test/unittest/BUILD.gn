@@ -175,11 +175,13 @@ ohos_unittest("cabin_playback_engine_unit_test") {
   deps = [
     "../../../../frameworks/native/audioutils:audio_utils",
     "../../../../frameworks/native/hdiadapter_new:hdiadapter_new",
+    "../../../../services/audio_service:audio_client",
     "../../../../services/audio_service:audio_common",
     "../../../../services/audio_service:audio_process_service_static",
   ]
 
   external_deps = [
+    "init:libbegetutil",
     "c_utils:utils",
     "hilog:libhilog",
   ]

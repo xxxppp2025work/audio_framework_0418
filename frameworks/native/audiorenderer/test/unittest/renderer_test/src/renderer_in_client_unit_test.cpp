@@ -3222,9 +3222,11 @@ HWTEST(RendererInClientInnerUnitTest, RendererInClientInner_094, TestSize.Level4
 {
     SetParameter("persist.multimedia.3dadirecttest", std::to_string(1).c_str());
     int32_t realSysVal = 0;
-    for (int i = 0; i < 50; i++){
+    for (int i = 0; i < 50; i++) {
         GetSysPara("persist.multimedia.3dadirecttest", realSysVal);
-        if (realSysVal == 1) break;
+        if (realSysVal == 1) {
+            break;
+        }
         usleep(10000);
     }
     ASSERT_EQ(realSysVal, 1);
@@ -3236,7 +3238,6 @@ HWTEST(RendererInClientInnerUnitTest, RendererInClientInner_094, TestSize.Level4
     info.format = AudioSampleFormat::SAMPLE_S16LE;
     info.channels = AudioChannel::CHANNEL_8;
     info.channelLayout = AudioChannelLayout::CH_LAYOUT_5POINT1POINT2;
-
 
     int32_t ret = ptrRendererInClientInner->SetAudioStreamInfo(info, nullptr);
     EXPECT_NE(ret, SUCCESS);

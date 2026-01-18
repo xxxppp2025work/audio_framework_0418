@@ -94,8 +94,6 @@ private:
     void SetOffloadDisable();
     void InitBasicInfo(const AudioStreamInfo &streamInfo);
     void WriteToSinkBuffer(const BufferDesc &bufferDesc, uint32_t writeIndex);
-    int32_t InitNormalMode(const AudioStreamInfo &streamInfo, uint32_t &bufferSize);
-    void Init3DADirectMode(uint32_t &bufferSize);
 
 private:
     bool isDirect_;

@@ -34,8 +34,8 @@
 namespace OHOS {
 namespace AudioStandard {
 static constexpr int32_t AUDIO_VIVID_3DA_STOP_TIMEOUT_IN_SEC = 8; // 8S
-const std::string AV_SINK_NAME = "3DA";
-const char *PRIMARY_ADAPTER_TYPE = "primary";
+static const std::string AV_SINK_NAME = "3DA";
+static const char *PRIMARY_ADAPTER_TYPE = "primary";
 constexpr int32_t DELTA_TIME = 4000000; // 4ms
 constexpr int32_t PERIOD_NS_48K_1024 = 21333333; // 21.333ms
 constexpr int32_t AUDIO_DEFAULT_LATENCY_US = 160000;
@@ -182,8 +182,6 @@ int32_t CabinPlayBackEngine::Stop()
     return ret;
 }
 
-
-
 int32_t CabinPlayBackEngine::StopAudioSink()
 {
     int32_t ret = SUCCESS;
@@ -205,12 +203,12 @@ int32_t CabinPlayBackEngine::Pause(bool isStandby)
     }
 
     AudioXCollie audioXCollie(
-        "CabinPlayBackEngine::Pause", DIRECT_STOP_TIMEOUT_IN_SEC,
+        "CabinPlayBackEngine::Pause", AUDIO_VIVID_3DA_STOP_TIMEOUT_IN_SEC,
         [](void *) { AUDIO_ERR_LOG("stop timeout"); }, nullptr,
         AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
 
     writeCount_ = 0;
-    if ( playbackThread_) {
+    if (playbackThread_) {
         playbackThread_->Pause();
     }
 
@@ -297,7 +295,7 @@ int32_t CabinPlayBackEngine::GetFormatByteSize(AudioSampleFormat format)
         case AudioSampleFormat::SAMPLE_S24LE:
             return 3u;
         default:
-            return sizeof(int16_t); 
+            return sizeof(int32_t);
     }
 }
 
@@ -326,7 +324,8 @@ int32_t CabinPlayBackEngine::InitSink(uint32_t channel, AudioSampleFormat format
     AudioChannelLayout layout)
 {
     std::string sinkName = AV_SINK_NAME;
-    renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER, HDI_ID_TYPE_AUDIO_VIVID_3DA_DIRECT, sinkName, true);
+    renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER, HDI_ID_TYPE_AUDIO_VIVID_3DA_DIRECT,
+        sinkName, true);
     std::shared_ptr<IAudioRenderSink> sink = HdiAdapterManager::GetInstance().GetRenderSink(renderId_, true);
     if (sink == nullptr) {
         AUDIO_ERR_LOG("get render fail, sinkName: %{public}s", sinkName.c_str());
@@ -360,7 +359,7 @@ int32_t CabinPlayBackEngine::InitSink(uint32_t channel, AudioSampleFormat format
     uFormat_ = GetFormatByteSize(attr.format);
 
     dumpFileName = std::to_string(renderId) + "_av_playback_engine_" + std::to_string(rate) + "_" +
-        std::to_string(channel) + "_" + stf::string(format) + ".pcm";
+        std::to_string(channel) + "_" + std::string(format) + ".pcm";
     AUDIO_DEBUG_LOG("dump file name: %{public}s", dumpFileName_.c_str());
     DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_SERVER_PARA, dumpFileName_, &dump3DA_);
 

@@ -188,7 +188,7 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngineState_003, TestSize.Lev
     EXPECT_TRUE(playbackEngine_->stream_ == nullptr);
     ret = playbackEngine_->Start();
     if (ret == SUCCESS) {
-        playbackEngine_->PollAndWrite(); 
+        playbackEngine_->PollAndWrite();
         EXPECT_EQ(playbackEngine_->writeCount_, 0);
     }
     ret = playbackEngine_->Stop();
@@ -235,11 +235,10 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngineState_004, TestSize.Lev
  * @tc.desc  : Verify if Flush correctly resets write count and synchronization timestamps
  */
 HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngineState_005, TestSize.Level1)
-{   
-
+{
     AudioDeviceDescriptor deviceDesc(AudioDeviceDescriptor::DEVICE_INFO);
     deviceDesc.deviceType_ = DEVICE_TYPE_SPEAKER;
-    playbackEngine_->renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER, 
+    playbackEngine_->renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER,
         HDI_ID_TYPE_AUDIO_VIVID_3DA_DIRECT, HDI_ID_INFO_DEFAULT, true);
     playbackEngine_->Init(deviceDesc, false);
     
@@ -251,14 +250,11 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngineState_005, TestSize.Lev
     uint64_t afterFlushNano = static_cast<uint64_t>(ClockTime::GetCurNano());
 
     EXPECT_EQ(ret, SUCCESS);
-    
     EXPECT_EQ(playbackEngine_->writeCount_, 0);
-
     EXPECT_GE(playbackEngine_->fwkSyncTime_, beforeFlushNano);
     EXPECT_LE(playbackEngine_->fwkSyncTime_, afterFlushNano);
 
-    int64_t nextSleepTime = static_cast<int64_t>(playbackEngine_->fwkSyncTime_) + 
-        (0 * 21333333LL) + 2000000LL; 
+    int64_t nextSleepTime = static_cast<int64_t>(playbackEngine_->fwkSyncTime_) + 2000000LL; // 20ms
     
     EXPECT_GT(nextSleepTime, static_cast<int64_t>(beforeFlushNano));
 }
@@ -267,7 +263,7 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngineState_005, TestSize.Lev
  * @tc.name  : CabinPlayabackEngineState_006
  * @tc.type  : FUNC
  * @tc.number: CabinAudioPlayBackEngineState_006
- * @tc.desc  : Test the cleanup logic after removing the renderer stream 
+ * @tc.desc  : Test the cleanup logic after removing the renderer stream
  */
 HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngineState_006, TestSize.Level1)
 {   
@@ -282,7 +278,7 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngineState_006, TestSize.Lev
     playbackEngine_->Start();
     EXPECT_TRUE(playbackEngine_->isStart_);
 
-    int32_t ret = rendererStream->Drain(); 
+    int32_t ret = rendererStream->Drain();
     EXPECT_EQ(SUCCESS, ret);
 
     playbackEngine_->RemoveRenderer(rendererStream);
@@ -300,7 +296,7 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngineState_006, TestSize.Lev
  */
 HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_Init_002, TestSize.Level1)
 {
-    playbackEngine_->renderId_ = HDI_INVALID_ID; 
+    playbackEngine_->renderId_ = HDI_INVALID_ID;
     playbackEngine_->isInit_ = false;
 
     AudioDeviceDescriptor deviceDesc(AudioDeviceDescriptor::DEVICE_INFO);
@@ -312,7 +308,7 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_Init_002, TestSize.Lev
     EXPECT_EQ(playbackEngine_->renderId_, HDI_INVALID_ID);
 
     auto sink = HdiAdapterManager::GetInstance().GetRenderSink(playbackEngine_->renderId_);
-    EXPECT_EQ(sink, nullptr); 
+    EXPECT_EQ(sink, nullptr);
 }
 
  /**
@@ -324,7 +320,7 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_Init_002, TestSize.Lev
 HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_Stop_003, TestSize.Level1)
 {
     EXPECT_FALSE(playbackEngine_->isStart_);
-    playbackEngine_->renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER, 
+    playbackEngine_->renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER,
         HDI_ID_TYPE_AUDIO_VIVID_3DA_DIRECT, HDI_ID_INFO_DEFAULT, true);
     int32_t ret = playbackEngine_->Stop();
     EXPECT_EQ(ret, SUCCESS);
@@ -350,10 +346,10 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_Stop_003, TestSize.Lev
  */
 HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_Pause_004, TestSize.Level1)
 {
-    playbackEngine_->renderId_ = 101; 
+    playbackEngine_->renderId_ = 101;
     AudioDeviceDescriptor deviceDesc(AudioDeviceDescriptor::DEVICE_INFO);
     deviceDesc.deviceType_ = DEVICE_TYPE_SPEAKER;
-    playbackEngine_->renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER, 
+    playbackEngine_->renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER,
         HDI_ID_TYPE_AUDIO_VIVID_3DA_DIRECT, HDI_ID_INFO_DEFAULT, true);
     playbackEngine_->Init(deviceDesc, false);
     playbackEngine_->Start();
@@ -369,7 +365,7 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_Pause_004, TestSize.Le
     ret = playbackEngine_->Pause(false);
     EXPECT_EQ(ret, SUCCESS);
 
-    playbackEngine_->isStart_ = true; 
+    playbackEngine_->isStart_ = true;
     playbackEngine_->playbackThread_ = nullptr;
     
     ret = playbackEngine_->Pause(true);
@@ -390,7 +386,7 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_AddRenderer_005, TestS
 
     AudioProcessConfig config1;
     auto stream1 = std::make_shared<ProRendererStreamImpl>(config1, false);
-    stream1->SetStreamIndex(10); 
+    stream1->SetStreamIndex(10);
     ret = playbackEngine_->AddRenderer(stream1);
     EXPECT_EQ(ret, SUCCESS);
     EXPECT_EQ(playbackEngine_->stream_, stream1);
@@ -423,18 +419,17 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_RemoveRenderer_006, Te
     EXPECT_EQ(playbackEngine_->stream_, stream1);
 
     playbackEngine_->RemoveRenderer(nullptr);
-    EXPECT_EQ(playbackEngine_->stream_, stream1); 
+    EXPECT_EQ(playbackEngine_->stream_, stream1);
 
     auto stream2 = std::make_shared<ProRendererStreamImpl>(config, false);
-    stream2->SetStreamIndex(999); 
+    stream2->SetStreamIndex(999); // 999 for index
     playbackEngine_->RemoveRenderer(stream2);
-    EXPECT_EQ(playbackEngine_->stream_, stream1); 
-    EXPECT_TRUE(playbackEngine_->isStart_);       
-
+    EXPECT_EQ(playbackEngine_->stream_, stream1);
+    EXPECT_TRUE(playbackEngine_->isStart_);
    
     playbackEngine_->RemoveRenderer(stream1);
     EXPECT_EQ(playbackEngine_->stream_, nullptr);
-    EXPECT_FALSE(playbackEngine_->isStart_); 
+    EXPECT_FALSE(playbackEngine_->isStart_);
 
     playbackEngine_->RemoveRenderer(stream1);
     EXPECT_EQ(playbackEngine_->stream_, nullptr);
@@ -459,7 +454,6 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_Start_007, TestSize.Le
     EXPECT_NE(ret, SUCCESS);
     EXPECT_FALSE(playbackEngine_->isStart_);
     EXPECT_EQ(playbackEngine_->writeCount_, 0);
-    // EXPECT_GE(playbackEngine_->fwkSyncTime_, beforeTime); 
     if (playbackEngine_->playbackThread_) {
         EXPECT_TRUE(playbackEngine_->playbackThread_->CheckThreadIsRunning());
     }
@@ -494,7 +488,7 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_PollAndWrite_008, Test
     BufferDesc buffer;
     buffer.bufLength = 1024 * 2 * 2 + 19824;
     buffer.buffer = new uint8_t[buffer.bufLength];
-    stream->EnqueueBuffer(buffer); 
+    stream->EnqueueBuffer(buffer);
 
     playbackEngine_->AddRenderer(stream);
 
@@ -570,7 +564,7 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_009, TestSize.Level1)
     streamInfo.format = SAMPLE_S16LE;
 
     playbackEngine_->isInit_ = true;
-    playbackEngine_->renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER, 
+    playbackEngine_->renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER,
         HDI_ID_TYPE_AUDIO_VIVID_3DA_DIRECT, HDI_ID_INFO_DEFAULT, true);
     playbackEngine_->uChannel_ = CHANNEL_8;
     playbackEngine_->uSampleRate_ = SAMPLE_RATE_48000;
@@ -589,19 +583,19 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_009, TestSize.Level1)
 HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_010, TestSize.Level1)
 {
     AudioStreamInfo streamInfo;
-    streamInfo.channels = CHANNEL_6;// 与缓存参数不同
+    streamInfo.channels = CHANNEL_6; // 与缓存参数不同
     streamInfo.samplingRate = SAMPLE_RATE_48000;
     streamInfo.format = SAMPLE_S32LE;
 
     playbackEngine_->isInit_ = true;
-    playbackEngine_->renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER, 
+    playbackEngine_->renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER,
         HDI_ID_TYPE_AUDIO_VIVID_3DA_DIRECT, HDI_ID_INFO_DEFAULT, true);
     playbackEngine_->uChannel_ = CHANNEL_8;
-    playbackEngine_->uSampleRate_ = SAMPLE_RATE_44100; 
+    playbackEngine_->uSampleRate_ = SAMPLE_RATE_44100;
     playbackEngine_->uFormat_ = SAMPLE_S16LE;
 
     auto ret = playbackEngine_->InitSink(streamInfo);
-    EXPECT_EQ(ret, SUCCESS); 
+    EXPECT_EQ(ret, SUCCESS);
 }
 
  /**
@@ -673,7 +667,7 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_015, TestSize.Level1)
     AudioProcessConfig config;
     auto stream = std::make_shared<ProRendererStreamImpl>(config, true);
     playbackEngine_->stream_ = stream;
-    playbackEngine_->sinkLatencyFetcher_ = [](uint32_t &latency){
+    playbackEngine_->sinkLatencyFetcher_ = [](uint32_t &latency) {
         latency = 20;
         return 0;
     };
@@ -704,7 +698,6 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_016, TestSize.Level1)
 
     playbackEngine_->firstSetVolume_ = false;
     playbackEngine_->AdjustVolume();
-    
 }
 
  /**
@@ -717,7 +710,7 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_017, TestSize.Level1)
 {
     SetParameter("persist.multimedia.3dadirecttest", std::to_string(1).c_str());
     int32_t realSysVal = 0;
-    for (int i = 0; i < 50; i++){
+    for (int i = 0; i < 50; i++) {
         GetSysPara("persist.multimedia.3dadirecttest", realSysVal);
         if (realSysVal == 1) break;
         usleep(10000);
@@ -740,7 +733,7 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_017, TestSize.Level1)
 
     playbackEngine_->DoRenderFrame(audioBufferConverted, testIndex, testAppUid);
     EXPECT_EQ(audioBufferConverted.size(), 4);
-     SetParameter("persist.multimedia.3dadirecttest", std::to_string(0).c_str());   
+    SetParameter("persist.multimedia.3dadirecttest", std::to_string(0).c_str());
 }
 
  /**
@@ -751,12 +744,9 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_017, TestSize.Level1)
  */
 HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_018, TestSize.Level1)
 {
-
     EXPECT_EQ(playbackEngine_->GetFormatByteSize(SAMPLE_S16LE), sizeof(int16_t));
     EXPECT_EQ(playbackEngine_->GetFormatByteSize(SAMPLE_S24LE), 3u);
     EXPECT_EQ(playbackEngine_->GetFormatByteSize(SAMPLE_S32LE), sizeof(int32_t));
 }
-
-
 }
 }

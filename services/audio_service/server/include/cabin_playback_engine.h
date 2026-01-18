@@ -18,6 +18,7 @@
 
 #include <mutex>
 #include <atomic>
+#include <cstdio>
 #include "audio_playback_engine.h"
 #include "common/hdi_adapter_info.h"
 
@@ -38,9 +39,6 @@ public:
     void RemoveRenderer(const std::shared_ptr<IRendererStream> &stream) override;
 
     uint64_t GetLatency() noexcept override;
-
-protected:
-    
 
 private:
     int32_t InitSink(const AudioStreamInfo &clientStreamInfo);

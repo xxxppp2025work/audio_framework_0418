@@ -300,7 +300,7 @@ void CabinAudioRenderSink::InitAudioSampleAttr(struct AudioSampleAttributes &par
         param.startThreshold = DEEP_BUFFER_RENDER_PERIOD_SIZE / (param.frameSize);
     }
     AUDIO_INFO_LOG("encoding type:%{public}d, format:%{public}d, channelCount:%{public}d, sampleRate:%{public}d,"
-        "channelLayout:%{public}" PRIu64, 
+        "channelLayout:%{public}" PRIu64,
         attr_.encodingType, param.format, param.channelCount, param.sampleRate, param.channelLayout);
 }
 

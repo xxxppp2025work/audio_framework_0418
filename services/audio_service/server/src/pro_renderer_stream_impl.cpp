@@ -123,52 +123,6 @@ AudioSampleFormat ProRendererStreamImpl::GetDirectFormat(AudioSampleFormat forma
     }
 }
 
-void ProRendererStreamImpl::Init3DADirectMode(uint32_t &bufferSize)
-{
-    bufferSize = minBufferSize_;
-    isNeedResample_ = false;
-    isNeedMcr_ = false;
-    AUDIO_INFO_LOG("3DA Direct Mode: bypass resample and mixer, buffersize=%{public}u", bufferSize);
-}
-
-int32_t ProRendererStreamImpl::InitNormalMode(const AudioStreamInfo &streamInfo, uint32_t &bufferSize)
-{
-    size_t frameSize = spanSizeInFrame_ * streamInfo.channels;
-    uint32_t desChannels = streamInfo.channels >= STEREO_CHANNEL_COUNT ? STEREO_CHANNEL_COUNT : 1;
-    uint32_t desSpanSize = (desSamplingRate_ * DEFAULT_BUFFER_MILLISECOND) / SECOND_TO_MILLISECOND;
-    if (streamInfo.samplingRate != desSamplingRate_) {
-        Trace::Count("ProRendererStreamImpl::InitParams", streamInfo.samplingRate);
-        AUDIO_INFO_LOG("stream need resample, dest:%{public}d", desSamplingRate_);
-        isNeedResample_ = true;
-        resample_ = std::make_shared<AudioResample>(desChannels, streamInfo.samplingRate, desSamplingRate_,
-            DEFAULT_RESAMPLE_QUANTITY);
-        if (!resample_->IsResampleInit()) {
-            AUDIO_ERR_LOG("resample not supported.");
-            return ERR_INVALID_PARAM;
-        }
-        resampleSrcBuffer.resize(frameSize, 0.f);
-        resampleDesBuffer.resize(desSpanSize * desChannels, 0.f);
-        resample_->ProcessFloatResample(resampleSrcBuffer, resampleDesBuffer);
-    }
-    if (streamInfo.channels > STEREO_CHANNEL_COUNT) {
-        Trace::Count("ProRendererStreamImpl::InitParams", streamInfo.channels);
-        isNeedMcr_ = true;
-        if (!isNeedResample_) {
-            resampleSrcBuffer.resize(frameSize, 0.f);
-            resampleDesBuffer.resize(desSpanSize * desChannels, 0.f);
-        }
-        downMixer_ = std::make_unique<AudioDownMixStereo>();
-        int32_t ret = downMixer_->InitMixer(streamInfo.channelLayout, streamInfo.channels);
-        if (ret != SUCCESS) {
-            AUDIO_ERR_LOG("down mixer not supported.");
-            return ret;
-        }
-    }
-    bufferSize = Util::GetSamplePerFrame(desFormat_) * desSpanSize * desChannels;
-
-    return SUCCESS;
-}
-
 int32_t ProRendererStreamImpl::InitParams()
 {
     Trace trace("ProRendererStreamImpl::InitParams");
@@ -180,13 +134,45 @@ int32_t ProRendererStreamImpl::InitParams()
         streamInfo.format, streamInfo.samplingRate);
     InitBasicInfo(streamInfo);
     uint32_t bufferSize = 0;
-    int32_t direct3DATestFlag = 0;
     GetSysPara("persist.multimedia.3dadirecttest", direct3DATestFlag);
     if (direct3DATestFlag == 1) {
-        Init3DADirectMode(bufferSize);
+        bufferSize = minBufferSize_;
+        isNeedResample_ = false;
+        isNeedMcr_ = false;
+        AUDIO_INFO_LOG("3DA Direct Mode: bypass resample and mixer, buffersize=%{public}u", bufferSize);
     } else {
-        int32_t ret = InitNormalMode(streamInfo, bufferSize);
-        if (ret != SUCCESS) return ret;
+        size_t frameSize = spanSizeInFrame_ * streamInfo.channels;
+        uint32_t desChannels = streamInfo.channels >= STEREO_CHANNEL_COUNT ? STEREO_CHANNEL_COUNT : 1;
+        uint32_t desSpanSize = (desSamplingRate_ * DEFAULT_BUFFER_MILLISECOND) / SECOND_TO_MILLISECOND;
+        if (streamInfo.samplingRate != desSamplingRate_) {
+            Trace::Count("ProRendererStreamImpl::InitParams", streamInfo.samplingRate);
+            AUDIO_INFO_LOG("stream need resample, dest:%{public}d", desSamplingRate_);
+            isNeedResample_ = true;
+            resample_ = std::make_shared<AudioResample>(desChannels, streamInfo.samplingRate, desSamplingRate_,
+                DEFAULT_RESAMPLE_QUANTITY);
+            if (!resample_->IsResampleInit()) {
+                AUDIO_ERR_LOG("resample not supported.");
+                return ERR_INVALID_PARAM;
+            }
+            resampleSrcBuffer.resize(frameSize, 0.f);
+            resampleDesBuffer.resize(desSpanSize * desChannels, 0.f);
+            resample_->ProcessFloatResample(resampleSrcBuffer, resampleDesBuffer);
+        }
+        if (streamInfo.channels > STEREO_CHANNEL_COUNT) {
+            Trace::Count("ProRendererStreamImpl::InitParams", streamInfo.channels);
+            isNeedMcr_ = true;
+            if (!isNeedResample_) {
+                resampleSrcBuffer.resize(frameSize, 0.f);
+                resampleDesBuffer.resize(desSpanSize * desChannels, 0.f);
+            }
+            downMixer_ = std::make_unique<AudioDownMixStereo>();
+            int32_t ret = downMixer_->InitMixer(streamInfo.channelLayout, streamInfo.channels);
+            if (ret != SUCCESS) {
+                AUDIO_ERR_LOG("down mixer not supported.");
+                return ret;
+            }
+        }
+        bufferSize = Util::GetSamplePerFrame(desFormat_) * desSpanSize * desChannels;
     }
 
     sinkBuffer_.resize(DEFAULT_TOTAL_SPAN_COUNT, std::vector<char>(bufferSize, 0));
@@ -425,21 +411,21 @@ BufferDesc ProRendererStreamImpl::DequeueBuffer(size_t length)
 void ProRendererStreamImpl::WriteToSinkBuffer(const BufferDesc &bufferDesc, uint32_t writeIndex)
 {
     GetSysPara("persist.multimedia.3dadirecttest", direct3DATestFlag);
-    if (direct3DATestFlag == 1){
-        if (sinkBuffer_[writeIndex].size() >= bufferDesc.bufLength){
+    if (direct3DATestFlag == 1) {
+        if (sinkBuffer_[writeIndex].size() >= bufferDesc.bufLength) {
             memcpy_s(sinkBuffer_[writeIndex].data(), sinkBuffer_[writeIndex].size(),
-                bufferDesc.buffer, bufferDesc.bufLength);   
+                bufferDesc.buffer, bufferDesc.bufLength);
         } else {
             AUDIO_ERR_LOG("sinkBuffer size too small! index: %{public}u", writeIndex);
         }
         return;
-    } 
+    }
 
     bufferInfo_.bufLength = bufferDesc.bufLength;
     bufferInfo_.frameSize = bufferDesc.bufLength / bufferInfo_.samplePerFrame;
     bufferInfo_.buffer = bufferDesc.buffer;
     if (desFormat_ == AudioSampleFormat::SAMPLE_S16LE) {
-         AudioCommonConverter::ConvertBufferTo16Bit(bufferInfo_, sinkBuffer_[writeIndex]);
+        AudioCommonConverter::ConvertBufferTo16Bit(bufferInfo_, sinkBuffer_[writeIndex]);
     } else {
         AudioCommonConverter::ConvertBufferTo32Bit(bufferInfo_, sinkBuffer_[writeIndex]);
     }
@@ -745,7 +731,7 @@ void ProRendererStreamImpl::InitBasicInfo(const AudioStreamInfo &streamInfo)
     spanSizeInFrame_ = (streamInfo.samplingRate * DEFAULT_BUFFER_MILLISECOND) / SECOND_TO_MILLISECOND;
     byteSizePerFrame_ = Util::GetSamplePerFrame(streamInfo.format) * streamInfo.channels;
     GetSysPara("persist.multimedia.3dadirecttest", direct3DATestFlag);
-    if (direct3DATestFlag == 1){
+    if (direct3DATestFlag == 1) {
         spanSizeInFrame_ = AUDIO_VIVID_SAMPLES;
         minBufferSize_ = spanSizeInFrame_ * byteSizePerFrame_ + AVS3METADATA_SIZE;
     } else {
