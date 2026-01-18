@@ -380,7 +380,6 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_Pause_004, TestSize.Le
  */
 HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_AddRenderer_005, TestSize.Level1)
 {
-    
     int32_t ret = playbackEngine_->AddRenderer(nullptr);
     EXPECT_EQ(ret, ERR_INVALID_PARAM);
 
@@ -508,7 +507,7 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_PollAndWrite_008, Test
  */
 HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_PollAndWrite_009, TestSize.Level1)
 {
-    playbackEngine_->renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER, 
+    playbackEngine_->renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER,
         HDI_ID_TYPE_AUDIO_VIVID_3DA_DIRECT, HDI_ID_INFO_DEFAULT, true);
     playbackEngine_->stream_ = nullptr;
     playbackEngine_->PollAndWrite();
