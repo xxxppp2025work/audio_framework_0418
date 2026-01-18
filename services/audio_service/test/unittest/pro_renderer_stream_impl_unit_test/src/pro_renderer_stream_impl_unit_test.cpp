@@ -1586,7 +1586,7 @@ HWTEST(ProRendererStreamImplUnitTest, InitBasicInfo_002, TestSize.Level0)
     for (int i = 0; i < 50; i++) {
         GetSysPara("persist.multimedia.3dadirecttest", realSysVal);
         if (realSysVal == 1) break;
-        ulseep(10000);
+        usleep(10000);
     }
     AudioStreamInfo streamInfo;
     AudioProcessConfig processConfig = InitProcessConfig();
