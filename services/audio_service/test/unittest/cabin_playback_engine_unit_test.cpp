@@ -268,7 +268,7 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngineState_006, TestSize.Lev
     AudioProcessConfig config = InitProcessConfig();
     auto rendererStream = std::make_shared<ProRendererStreamImpl>(config, true);
     rendererStream->InitParams();
-    playbackEngine_->renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER, 
+    playbackEngine_->renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER,
         HDI_ID_TYPE_AUDIO_VIVID_3DA_DIRECT, HDI_ID_INFO_DEFAULT, true);
     
     playbackEngine_->AddRenderer(rendererStream);
