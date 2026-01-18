@@ -157,9 +157,9 @@ int32_t RendererInServer::ConfigServerBuffer()
 
     GetSysPara("persist.multimedia.3dadirecttest", direct3DATestFlag);
     if (direct3DATestFlag == 1) {
-        uint32_t metadataSize = AVS3METADATA_SIZE;
-        uint32_t combinedSpanInByte = spanSizeInByte_ + metadataSize;
-        uint32_t totalCombinedByte = combinedSpanInByte * DEFAULT_SPAN_SIZE;
+        size_t metadataSize = AVS3METADATA_SIZE;
+        size_t combinedSpanInByte = spanSizeInByte_ + metadataSize;
+        size_t totalCombinedByte = combinedSpanInByte * DEFAULT_SPAN_SIZE;
         bufferTotalSizeInFrame_ = totalCombinedByte / byteSizePerFrame_;
         AUDIO_INFO_LOG("ConfigCombined: pcm %{public}" PRIu64 ", totalFrames %{public}" PRIu64,
             spanSizeInByte_, bufferTotalSizeInFrame_);
