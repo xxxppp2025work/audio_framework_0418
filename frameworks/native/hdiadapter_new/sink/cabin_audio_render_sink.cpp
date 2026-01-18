@@ -153,7 +153,7 @@ int32_t CabinAudioRenderSink::RenderFrame(char &data, uint64_t len, uint64_t &wr
 {
     std::lock_guard<std::mutex> lock(sinkMutex_);
     if (direct3DATestFlag) {
-        AUDIO_DEBUG_LOG("CabinAudioRenderSink::mockRenderFrame")
+        AUDIO_DEBUG_LOG("CabinAudioRenderSink::mockRenderFrame");
         int8_t *ptr = reinterpret_cast<int8_t *>(&data);
         DumpFileUtil::WriteDumpFile(dumpFile_, static_cast<void *>(ptr), len);
         return SUCCESS;
