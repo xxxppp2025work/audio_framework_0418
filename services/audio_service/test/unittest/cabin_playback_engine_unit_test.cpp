@@ -636,7 +636,7 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_013, TestSize.Level1)
     EXPECT_EQ(playbackEngine_->GetLatency(), 50000);
     
     playbackEngine_->latency_ = 0;
-    playbackEngine_->renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER, 
+    playbackEngine_->renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER,
         HDI_ID_TYPE_AUDIO_VIVID_3DA_DIRECT, HDI_ID_INFO_DEFAULT, true);
     auto retLatency = playbackEngine_->GetLatency();
     EXPECT_EQ(retLatency, 0);

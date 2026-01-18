@@ -307,7 +307,7 @@ int32_t CabinPlayBackEngine::InitSink(const AudioStreamInfo &clientStreamInfo)
     AudioChannelLayout channelLayout = clientStreamInfo.channelLayout;
     std::shared_ptr<IAudioRenderSink> sink = HdiAdapterManager::GetInstance().GetRenderSink(renderId_, true);
     if (isInit_ && sink) {
-        if (uChannel_ != channel || uFormat_ != format || uSampleRate_ != samplingRate) {
+        if (uChannel_ != channel || uformat_ != format || uSampleRate_ != samplingRate) {
             if (sink && sink->IsInited()) {
                 sink->Stop();
                 sink->DeInit();
