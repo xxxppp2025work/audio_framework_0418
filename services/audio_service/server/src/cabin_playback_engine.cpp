@@ -49,7 +49,7 @@ CabinPlayBackEngine::CabinPlayBackEngine()
       writeCount_(0),
       fwkSyncTime_(0),
       uChannel_(0),
-      uFormat_(sizeof(int32_t)),
+      uformat_(sizeof(int32_t)),
       uSampleRate_(0),
       firstSetVolume_(true),
       stream_(nullptr)
@@ -356,7 +356,7 @@ int32_t CabinPlayBackEngine::InitSink(uint32_t channel, AudioSampleFormat format
     ret = sink->SetVolume(volume, volume);
     uChannel_ = attr.channel;
     uSampleRate_ = attr.sampleRate;
-    uFormat_ = GetFormatByteSize(attr.format);
+    uformat_ = GetFormatByteSize(attr.format);
 
     dumpFileName = std::to_string(renderId) + "_av_playback_engine_" + std::to_string(rate) + "_" +
         std::to_string(channel) + "_" + std::string(format) + ".pcm";
