@@ -1846,6 +1846,27 @@ void AudioCoreService::NotifyRemoteDeviceStatusUpdate(std::shared_ptr<AudioDevic
     DeactivateRemoteDevice(desc->networkId_, desc->deviceType_);
 }
 
+std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioCoreService::GetCurrentRemoteOutputDevices()
+{
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> remoteDevices;
+    CHECK_AND_RETURN_LOG(pipeManager_ != nullptr, "pipeManager_ is nullptr");
+    std::vector<std::shared_ptr<AudioStreamDescriptor>> outputStreamDescs = pipeManager_->GetAllOutputStreamDescs();
+    if (outputStreamDescs.size() != 0) {
+        for (auto &streamDesc : outputStreamDescs) {
+            CHECK_AND_CONTINUE(streamDesc != nullptr && streamDesc->newDeviceDescs_.size() != 0);
+            CHECK_AND_CONTINUE(streamDesc->newDeviceDescs_.front()->networkId_ != LOCAL_NETWORK_ID &&
+                streamDesc->newDeviceDescs_.front()->deviceType_ == DEVICE_TYPE_SPEAKER);
+            remoteDevices.push_back(streamDesc->newDeviceDescs_.front());
+        }
+    } else {
+        auto currentDesc = std::make_shared<AudioDeviceDescriptor>(audioActiveDevice_.GetCurrentOutputDevice());
+        CHECK_AND_RETURN_RET(currentDesc != nullptr && currentDesc->networkId_ != LOCAL_NETWORK_ID &&
+            currentDesc->deviceType_ == DEVICE_TYPE_SPEAKER, remoteDevices);
+        remoteDevices.push_back(currentDesc);
+    }
+    return remoteDevices;
+}
+
 int32_t AudioCoreService::FetchAndActivateOutputDevice(std::shared_ptr<AudioDeviceDescriptor> &deviceDesc,
     std::shared_ptr<AudioStreamDescriptor> &streamDesc)
 {
