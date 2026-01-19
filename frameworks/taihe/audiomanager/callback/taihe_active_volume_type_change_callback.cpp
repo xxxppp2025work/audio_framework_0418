@@ -167,6 +167,7 @@ void TaiheAudioManagerActiveVolumeTypeChangeCallback::RemoveCallbackReference(st
 
 int32_t TaiheAudioManagerActiveVolumeTypeChangeCallback::GetActiveVolumeTypeChangeListSize()
 {
+    std::lock_guard<std::mutex> lock(mutex_);
     return activeVolumeTypeChangeList_.size();
 }
 } // namespace ANI::Audio

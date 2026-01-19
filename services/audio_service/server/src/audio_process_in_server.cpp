@@ -388,6 +388,7 @@ int32_t AudioProcessInServer::Start()
         lastWriteFrame_ = static_cast<int64_t>(processBuffer_->GetCurReadFrame());
     }
     lastWriteMuteFrame_ = 0;
+    // 此处需要加锁 单号新的
     streamStatusInServer_ = STREAM_RUNNING;
     return ret;
 }

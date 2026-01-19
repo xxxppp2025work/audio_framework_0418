@@ -122,6 +122,7 @@ void TaiheAudioRendererDeviceChangeCallback::OnOutputDeviceChange(
 
 int32_t TaiheAudioRendererDeviceChangeCallback::GetCallbackListSize() const
 {
+    std::lock_guard<std::mutex> lock(mutex_);
     return callbacks_.size();
 }
 
@@ -225,6 +226,7 @@ void TaiheAudioRendererOutputDeviceChangeWithInfoCallback::RemoveCallbackReferen
 
 int32_t TaiheAudioRendererOutputDeviceChangeWithInfoCallback::GetCallbackListSize() const
 {
+    std::lock_guard<std::mutex> lock(mutex_);
     return callbacks_.size();
 }
 
