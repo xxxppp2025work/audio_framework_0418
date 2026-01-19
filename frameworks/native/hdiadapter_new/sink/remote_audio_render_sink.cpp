@@ -482,15 +482,15 @@ void RemoteAudioRenderSink::UpdateStreamUsage(const SplitStreamType splitStreamT
     this->streamUsageMap_[splitStreamType] = usage;
 }
 
-void RemoteAudioRenderSink::ReleaseActiveDevice(DeviceType type)
+void RemoteAudioRenderSink::ReleaseActiveDevice(DeviceType type, bool isOccupied)
 {
-    AUDIO_INFO_LOG("device: %{public}d", type);
+    AUDIO_INFO_LOG("device: %{public}d, isOccupied: %{public}d", type, isOccupied);
     if (renderInited_.load()) {
         DestroyRender();
         renderInited_.store(false);
         started_.store(false);
     }
-    ReleaseOutputRoute();
+    ReleaseOutputRoute(isOccupied);
 }
 
 void RemoteAudioRenderSink::DumpInfo(std::string &dumpString)
@@ -676,12 +676,12 @@ int32_t RemoteAudioRenderSink::DoSetOutputRoute(void)
     return ret;
 }
 
-void RemoteAudioRenderSink::ReleaseOutputRoute()
+void RemoteAudioRenderSink::ReleaseOutputRoute(bool isOccupied)
 {
     HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
     std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_REMOTE);
     CHECK_AND_RETURN_LOG(deviceManager != nullptr, "deviceManager is nullptr");
-    deviceManager->ReleaseOutputRoute(deviceNetworkId_);
+    deviceManager->ReleaseOutputRoute(deviceNetworkId_, isOccupied);
 }
 
 void RemoteAudioRenderSink::InitLatencyMeasurement(void)

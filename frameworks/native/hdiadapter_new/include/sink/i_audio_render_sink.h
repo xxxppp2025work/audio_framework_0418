@@ -118,7 +118,7 @@ public:
     virtual void UpdateStreamInfo(const SplitStreamType splitStreamType, const AudioStreamType type,
         const StreamUsage usage) {};
 
-    virtual void ReleaseActiveDevice(DeviceType type) {}
+    virtual void ReleaseActiveDevice(DeviceType type, bool isOccupied = false) {}
 
     // primary extend function
     virtual int32_t SetDeviceConnectedFlag(bool flag) NOT_SUPPORT_RET

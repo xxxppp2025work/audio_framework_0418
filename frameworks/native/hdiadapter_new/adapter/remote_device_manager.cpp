@@ -213,13 +213,13 @@ int32_t RemoteDeviceManager::SetInputRoute(const std::string &adapterName, Devic
     return SUCCESS;
 }
 
-void RemoteDeviceManager::ReleaseOutputRoute(const std::string &adapterName)
+void RemoteDeviceManager::ReleaseOutputRoute(const std::string &adapterName, bool isOccupied)
 {
     std::shared_ptr<RemoteAdapterWrapper> wrapper = GetAdapter(adapterName);
     CHECK_AND_RETURN_LOG(wrapper != nullptr && wrapper->adapter_ != nullptr, "adapter %{public}s is nullptr",
         GetEncryptStr(adapterName).c_str());
     CHECK_AND_RETURN(wrapper->routeHandle_ != -1);
-    wrapper->adapter_->ReleaseAudioRoute(wrapper->routeHandle_);
+    wrapper->adapter_->ReleaseAudioRoute(wrapper->routeHandle_, isOccupied);
     wrapper->routeHandle_ = -1;
 }
 

@@ -85,7 +85,7 @@ public:
     void UpdateStreamInfo(const SplitStreamType splitStreamType, const AudioStreamType type,
         const StreamUsage usage) override;
 
-    void ReleaseActiveDevice(DeviceType type) override;
+    void ReleaseActiveDevice(DeviceType type, bool isOccupied = false) override;
 
     void DumpInfo(std::string &dumpString) override;
 
@@ -101,7 +101,7 @@ private:
     int32_t CreateRender(RemoteAudioCategory type);
     void DestroyRender();
     int32_t DoSetOutputRoute(void);
-    void ReleaseOutputRoute();
+    void ReleaseOutputRoute(bool isOccupied = false);
     void InitLatencyMeasurement(void);
     void CheckLatencySignal(uint8_t *data, size_t len);
     void CheckUpdateState(char *data, uint64_t len);
