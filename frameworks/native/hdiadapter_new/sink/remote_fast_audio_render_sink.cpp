@@ -107,7 +107,6 @@ int32_t RemoteFastAudioRenderSink::Start(void)
     }
 
     CHECK_AND_RETURN_RET_LOG(audioRender_ != nullptr, ERR_INVALID_HANDLE, "render is nullptr");
-    SetAudioParameter(AudioParamKey::NONE, "", GenerateAppsUidStr(appsUid_));
     int32_t ret = audioRender_->Start();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_NOT_STARTED, "start fail, ret: %{public}d", ret);
     ret = CheckPositionTime();
