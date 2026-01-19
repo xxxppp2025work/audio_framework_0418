@@ -369,6 +369,8 @@ private:
     void DeactivateRemoteDevice(const std::string &networkId, DeviceType deviceType);
     void NotifyRemoteRouteStateChange(const std::string &networkId, DeviceType deviceType, bool enable);
     void NotifyRemoteDeviceStatusUpdate(std::shared_ptr<AudioDeviceDescriptor> desc);
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> GetCurrentRemoteOutputDevices();
+    void SetHdiRouteDisconnectingMap(std::string oldNetworkId, std::shared_ptr<AudioDeviceDescriptor> newDesc);
 
 private:
     static std::string GetEncryptAddr(const std::string &addr);
@@ -692,6 +694,10 @@ private:
     // route update callback
     std::unordered_map<uint32_t, sptr<IStandardAudioPolicyManagerListener>> routeUpdateCallback_;
     std::mutex routeUpdateCallbackMutex_;
+
+    // hdi route state
+    std::mutex hdiRouteDisconnectingMutex_;
+    std::unordered_map<std::string, std::shared_ptr<AudioDeviceDescriptor>> hdiRouteDisconnectingMap_;
 
     std::mutex updateModemRouteMutex_;
     std::condition_variable updateModemRouteCV_;

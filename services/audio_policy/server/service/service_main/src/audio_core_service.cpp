@@ -1834,6 +1834,13 @@ void AudioCoreService::NotifyRemoteRouteStateChange(const std::string &networkId
     OnDeviceInfoUpdated(*desc, CONNECTSTATE_UPDATE);
     CHECK_AND_RETURN(!enable);
     DeactivateRemoteDevice(networkId, deviceType);
+
+    std::unique_lock<std::mutex> lock(hdiRouteDisconnectingMutex_);
+    CHECK_AND_RETURN(hdiRouteDisconnectingMap_.size() != 0);
+    AUDIO_INFO_LOG("already release old route, update new route");
+    CHECK_AND_RETURN_LOG(hdiRouteDisconnectingMap_.count(networkId) != 0, "networkId not exists");
+    audioActiveDevice_.NotifyUserSelectionEventToRemote(hdiRouteDisconnectingMap_[networkId]);
+    hdiRouteDisconnectingMap_.erase(networkId);
 }
 
 void AudioCoreService::NotifyRemoteDeviceStatusUpdate(std::shared_ptr<AudioDeviceDescriptor> desc)
@@ -1844,6 +1851,34 @@ void AudioCoreService::NotifyRemoteDeviceStatusUpdate(std::shared_ptr<AudioDevic
     desc->connectState_ = VIRTUAL_CONNECTED;
     audioDeviceManager_.UpdateDevicesListInfo(desc, CONNECTSTATE_UPDATE);
     DeactivateRemoteDevice(desc->networkId_, desc->deviceType_);
+}
+
+std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioCoreService::GetCurrentRemoteOutputDevices()
+{
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> remoteDevices;
+    CHECK_AND_RETURN_RET_LOG(pipeManager_ != nullptr, remoteDevices, "pipeManager_ is nullptr");
+    std::vector<std::shared_ptr<AudioStreamDescriptor>> outputStreamDescs = pipeManager_->GetAllOutputStreamDescs();
+    if (outputStreamDescs.size() != 0) {
+        for (auto &streamDesc : outputStreamDescs) {
+            CHECK_AND_CONTINUE(streamDesc != nullptr && streamDesc->newDeviceDescs_.size() != 0);
+            CHECK_AND_CONTINUE(streamDesc->newDeviceDescs_.front()->networkId_ != LOCAL_NETWORK_ID &&
+                streamDesc->newDeviceDescs_.front()->deviceType_ == DEVICE_TYPE_SPEAKER);
+            remoteDevices.push_back(streamDesc->newDeviceDescs_.front());
+        }
+    } else {
+        auto currentDesc = std::make_shared<AudioDeviceDescriptor>(audioActiveDevice_.GetCurrentOutputDevice());
+        CHECK_AND_RETURN_RET(currentDesc != nullptr && currentDesc->networkId_ != LOCAL_NETWORK_ID &&
+            currentDesc->deviceType_ == DEVICE_TYPE_SPEAKER, remoteDevices);
+        remoteDevices.push_back(currentDesc);
+    }
+    return remoteDevices;
+}
+
+void AudioCoreService::SetHdiRouteDisconnectingMap(std::string oldNetworkId,
+    std::shared_ptr<AudioDeviceDescriptor> newDesc)
+{
+    std::unique_lock<std::mutex> lock(hdiRouteDisconnectingMutex_);
+    hdiRouteDisconnectingMap_.insert(std::make_pair(oldNetworkId, newDesc));
 }
 
 int32_t AudioCoreService::FetchAndActivateOutputDevice(std::shared_ptr<AudioDeviceDescriptor> &deviceDesc,
