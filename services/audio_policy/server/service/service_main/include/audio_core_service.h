@@ -369,6 +369,7 @@ private:
     void DeactivateRemoteDevice(const std::string &networkId, DeviceType deviceType);
     void NotifyRemoteRouteStateChange(const std::string &networkId, DeviceType deviceType, bool enable);
     void NotifyRemoteDeviceStatusUpdate(std::shared_ptr<AudioDeviceDescriptor> desc);
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> GetCurrentRemoteOutputDevices();
 
 private:
     static std::string GetEncryptAddr(const std::string &addr);
