@@ -469,8 +469,8 @@ void AudioSessionService::AudioSessionInfoDump(std::string &dumpString)
     dumpString += "\n";
 }
 
-int32_t AudioSessionService::SetSessionDefaultOutputDevice(const int32_t callerPid, const DeviceType &deviceType, 
-    bool forchFench)
+int32_t AudioSessionService::SetSessionDefaultOutputDevice(const int32_t callerPid, const DeviceType &deviceType,
+    bool forceFetch)
 {
     std::lock_guard<std::mutex> lock(sessionServiceMutex_);
     AUDIO_INFO_LOG("SetSessionDefaultOutputDevice: callerPid %{public}d, deviceType %{public}d",
