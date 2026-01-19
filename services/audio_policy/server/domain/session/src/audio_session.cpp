@@ -312,7 +312,6 @@ int32_t AudioSession::EnableDefaultDevice(bool forchFench)
     if (EnableVoipStreamsDefaultOutputDevice() == SUCCESS) {
         return SUCCESS;
     }
-
     return ret;
 }
 
