@@ -3609,8 +3609,7 @@ void AudioCoreService::OnRemoteDeviceStatusUpdatedWhenNoRunningStream(std::share
     // with no running stream, update device status
     auto currentDesc = std::make_shared<AudioDeviceDescriptor>(audioActiveDevice_.GetCurrentOutputDevice());
     CHECK_AND_RETURN_LOG(currentDesc != nullptr && newDesc != nullptr, "desc is nullptr");
-    CHECK_AND_RETURN(currentDesc->dmDeviceType_ == DM_DEVICE_TYPE_WIFI_SOUNDBOX &&
-        newDesc->dmDeviceType_ != DM_DEVICE_TYPE_WIFI_SOUNDBOX);
+    CHECK_AND_RETURN(IsNeedUpdateRemoteDeviceStatus(currentDesc, newDesc));
     NotifyRemoteDeviceStatusUpdate(currentDesc);
 }
 
@@ -3630,12 +3629,21 @@ void AudioCoreService::OnRemoteDeviceStatusUpdated()
         oldDesc = streamDesc->oldDeviceDescs_.front();
         newDesc = streamDesc->newDeviceDescs_.front();
         CHECK_AND_CONTINUE(oldDesc != nullptr && newDesc != nullptr);
-        CHECK_AND_CONTINUE(oldDesc->dmDeviceType_ != DM_DEVICE_TYPE_WIFI_SOUNDBOX ||
-            newDesc->dmDeviceType_ == DM_DEVICE_TYPE_WIFI_SOUNDBOX);
-        isNeedUpdate = false;
+        isNeedUpdate = IsNeedUpdateRemoteDeviceStatus(oldDesc, newDesc);
     }
     CHECK_AND_RETURN(isNeedUpdate);
     NotifyRemoteDeviceStatusUpdate(oldDesc);
+}
+
+bool AudioCoreService::IsNeedUpdateRemoteDeviceStatus(std::shared_ptr<AudioDeviceDescriptor> oldDesc,
+    std::shared_ptr<AudioDeviceDescriptor> newDesc)
+{
+    CHECK_AND_RETURN_RET_LOG(oldDesc != nullptr && newDesc != nullptr, false, "desc is nullptr");
+    return (oldDesc->dmDeviceType_ == DM_DEVICE_TYPE_WIFI_SOUNDBOX &&
+        newDesc->dmDeviceType_ != DM_DEVICE_TYPE_WIFI_SOUNDBOX) ||
+        (oldDesc->dmDeviceType_ == DM_DEVICE_TYPE_WIFI_SOUNDBOX &&
+        newDesc->dmDeviceType_ == DM_DEVICE_TYPE_WIFI_SOUNDBOX &&
+        oldDesc->networkId_ != newDesc->networkId_);
 }
 } // namespace AudioStandard
 } // namespace OHOS
