@@ -246,11 +246,13 @@ void AudioActiveDevice::NotifyUserSelectionEventToRemote(std::shared_ptr<AudioDe
         desc->networkId_);
 }
 
-void AudioActiveDevice::NotifyUserDisSelectionEventToRemote(std::shared_ptr<AudioDeviceDescriptor> desc)
+void AudioActiveDevice::NotifyUserDisSelectionEventToRemote(std::shared_ptr<AudioDeviceDescriptor> desc,
+    bool isOccupied)
 {
     CHECK_AND_RETURN_LOG(desc != nullptr, "desc is nullptr");
     CHECK_AND_RETURN(desc->networkId_ != LOCAL_NETWORK_ID);
-    ReleaseActiveDeviceRoute(desc->deviceType_, DeviceFlag::DISTRIBUTED_OUTPUT_DEVICES_FLAG, desc->networkId_);
+    ReleaseActiveDeviceRoute(desc->deviceType_, DeviceFlag::DISTRIBUTED_OUTPUT_DEVICES_FLAG, desc->networkId_,
+        isOccupied);
 }
 
 void AudioActiveDevice::WriteOutputRouteChangeEvent(std::shared_ptr<AudioDeviceDescriptor> &desc,
@@ -440,10 +442,11 @@ void AudioActiveDevice::UpdateActiveDevicesRoute(std::vector<std::pair<DeviceTyp
 }
 
 void AudioActiveDevice::ReleaseActiveDeviceRoute(InternalDeviceType deviceType, DeviceFlag deviceFlag,
-    const std::string &networkId)
+    const std::string &networkId, bool isOccupied)
 {
     Trace trace("KeyAction AudioActiveDevice::ReleaseActiveDeviceRoute DeviceType:" + std::to_string(deviceType));
-    auto ret = AudioServerProxy::GetInstance().ReleaseActiveDeviceRouteProxy(deviceType, deviceFlag, networkId);
+    auto ret = AudioServerProxy::GetInstance().ReleaseActiveDeviceRouteProxy(deviceType, deviceFlag, networkId,
+        isOccupied);
     CHECK_AND_RETURN_LOG(ret == SUCCESS, "Failed to release the route for %{public}d", deviceType);
 }
 

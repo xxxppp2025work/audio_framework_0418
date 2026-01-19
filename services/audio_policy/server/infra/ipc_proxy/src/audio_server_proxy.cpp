@@ -141,12 +141,12 @@ int32_t AudioServerProxy::UpdateActiveDevicesRouteProxy(std::vector<std::pair<De
 }
 
 int32_t AudioServerProxy::ReleaseActiveDeviceRouteProxy(DeviceType deviceType, DeviceFlag deviceFlag,
-    const std::string &networkId)
+    const std::string &networkId, bool isOccupied)
 {
     const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERR_OPERATION_FAILED, "Service proxy unavailable");
     std::string identity = IPCSkeleton::ResetCallingIdentity();
-    int32_t ret = gsp->ReleaseActiveDeviceRoute(deviceType, deviceFlag, networkId);
+    int32_t ret = gsp->ReleaseActiveDeviceRoute(deviceType, deviceFlag, networkId, isOccupied);
     IPCSkeleton::SetCallingIdentity(identity);
     return ret;
 }

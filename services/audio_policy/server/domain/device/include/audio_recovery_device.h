@@ -115,6 +115,7 @@ private:
     void WriteUnexcludeOutputSysEvents(AudioDeviceUsage audioDevUsage,
         const std::shared_ptr<AudioDeviceDescriptor> &desc);
     int32_t ClearActiveHfpDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc);
+    void NotifyUserSelectionEventToRemote(std::shared_ptr<AudioDeviceDescriptor> desc);
 private:
     AudioStreamCollector& streamCollector_;
     AudioDeviceManager &audioDeviceManager_;

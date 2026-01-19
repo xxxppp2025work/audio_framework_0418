@@ -1607,7 +1607,8 @@ int32_t AudioServer::UpdateActiveDevicesRoute(const std::vector<IntPair> &active
         networkId);
 }
 
-int32_t AudioServer::ReleaseActiveDeviceRoute(int32_t deviceType, int32_t deviceFlag, const std::string &networkId)
+int32_t AudioServer::ReleaseActiveDeviceRoute(int32_t deviceType, int32_t deviceFlag, const std::string &networkId,
+    bool isOccupied)
 {
     int32_t callingUid = IPCSkeleton::GetCallingUid();
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_NOT_SUPPORTED, "refused for %{public}d", callingUid);
@@ -1615,7 +1616,7 @@ int32_t AudioServer::ReleaseActiveDeviceRoute(int32_t deviceType, int32_t device
     std::lock_guard<std::mutex> lock(audioSceneMutex_);
     std::shared_ptr<IAudioRenderSink> sink = GetSinkByProp(HDI_ID_TYPE_REMOTE, networkId, true);
     CHECK_AND_RETURN_RET_LOG(sink != nullptr, ERR_INVALID_PARAM, "sink is nullptr");
-    sink->ReleaseActiveDevice(static_cast<DeviceType>(deviceType));
+    sink->ReleaseActiveDevice(static_cast<DeviceType>(deviceType), isOccupied);
     return SUCCESS;
 }
 
