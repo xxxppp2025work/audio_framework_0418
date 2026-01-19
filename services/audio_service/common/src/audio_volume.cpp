@@ -518,7 +518,7 @@ void AudioVolume::SetAppVolume(AppVolume &appVolume)
     }
 
     HILOG_COMM_INFO("[SetAppVolume] system volume, appUId:%{public}d, "
-        " volume:%{public}f, volumeLevel:%{public}d, isMuted:%{public}d, systemVolumeSize:%{public}zu",
+        "volume:%{public}f, volumeLevel:%{public}d, isMuted:%{public}d, systemVolumeSize:%{public}zu",
         appUid, appVolume.volume_, appVolume.volumeLevel_, appVolume.isMuted_,
         appVolume_.size());
     for (auto &streamVolume : streamVolume_) {
