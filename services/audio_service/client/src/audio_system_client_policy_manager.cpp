@@ -117,6 +117,7 @@ int32_t AudioSystemClientPolicyManager::SetDistributedRoutingRoleCallback(
         return ERR_INVALID_PARAM;
     }
 
+    std::unique_lock<std::mutex> lock(distributedRoutingRoleMutex_);
     if (audioDistributedRoutingRoleCallback_ == nullptr) {
         audioDistributedRoutingRoleCallback_ = std::make_shared<AudioDistributedRoutingRoleCallbackImpl>();
         if (audioDistributedRoutingRoleCallback_ == nullptr) {
@@ -133,6 +134,7 @@ int32_t AudioSystemClientPolicyManager::SetDistributedRoutingRoleCallback(
 
     std::shared_ptr<AudioDistributedRoutingRoleCallbackImpl> cbImpl =
         std::static_pointer_cast<AudioDistributedRoutingRoleCallbackImpl>(audioDistributedRoutingRoleCallback_);
+    lock.unlock();
     if (cbImpl == nullptr) {
         AUDIO_ERR_LOG("AudioSystemManger cbImpl is nullptr");
         return ERROR;
@@ -145,6 +147,7 @@ int32_t AudioSystemClientPolicyManager::UnsetDistributedRoutingRoleCallback(
     const std::shared_ptr<AudioDistributedRoutingRoleCallback> &callback)
 {
     int32_t ret = AudioPolicyManager::GetInstance().UnsetDistributedRoutingRoleCallback();
+    std::unique_lock<std::mutex> lock(distributedRoutingRoleMutex_);
     if (audioDistributedRoutingRoleCallback_ != nullptr) {
         audioDistributedRoutingRoleCallback_.reset();
         audioDistributedRoutingRoleCallback_ = nullptr;
@@ -152,6 +155,7 @@ int32_t AudioSystemClientPolicyManager::UnsetDistributedRoutingRoleCallback(
 
     std::shared_ptr<AudioDistributedRoutingRoleCallbackImpl> cbImpl =
         std::static_pointer_cast<AudioDistributedRoutingRoleCallbackImpl>(audioDistributedRoutingRoleCallback_);
+    lock.unlock();
     if (cbImpl == nullptr) {
         AUDIO_ERR_LOG("AudioSystemManger cbImpl is nullptr");
         return ERROR;

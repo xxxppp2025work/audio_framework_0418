@@ -233,11 +233,13 @@ void TaiheAudioManagerAppVolumeChangeCallback::RemoveAllSelfAudioVolumeChangeCbR
 
 int32_t TaiheAudioManagerAppVolumeChangeCallback::GetAppVolumeChangeForUidListSize()
 {
+    std::lock_guard<std::mutex> lock(mutex_);
     return appVolumeChangeForUidList_.size();
 }
 
 int32_t TaiheAudioManagerAppVolumeChangeCallback::GetSelfAppVolumeChangeListSize()
 {
+    std::lock_guard<std::mutex> lock(mutex_);
     return selfAppVolumeChangeList_.size();
 }
 } // namespace ANI::Audio

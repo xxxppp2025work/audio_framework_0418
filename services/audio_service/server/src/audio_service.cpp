@@ -1213,6 +1213,7 @@ std::shared_ptr<RendererInServer> AudioService::GetRendererBySessionID(const uin
 
 std::shared_ptr<CapturerInServer> AudioService::GetCapturerBySessionID(const uint32_t &sessionID)
 {
+    std::lock_guard<std::mutex> lock(rendererMapMutex_);
     if (allCapturerMap_.count(sessionID)) {
         return allCapturerMap_[sessionID].lock();
     } else {
@@ -1525,6 +1526,7 @@ bool AudioService::IsExceedingMaxStreamCntPerUid(int32_t callingUid, int32_t app
 
 void AudioService::GetCreatedAudioStreamMostUid(int32_t &mostAppUid, int32_t &mostAppNum)
 {
+    std::lock_guard<std::mutex> lock(streamLifeCycleMutex_);
     for (auto it = appUseNumMap_.begin(); it != appUseNumMap_.end(); it++) {
         if (it->second > mostAppNum) {
             mostAppNum = it->second;
