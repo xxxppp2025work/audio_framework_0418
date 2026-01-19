@@ -388,7 +388,6 @@ int32_t AudioProcessInServer::Start()
         lastWriteFrame_ = static_cast<int64_t>(processBuffer_->GetCurReadFrame());
     }
     lastWriteMuteFrame_ = 0;
-    streamStatusInServer_ = STREAM_RUNNING;
     return ret;
 }
 
@@ -442,6 +441,7 @@ int32_t AudioProcessInServer::StartInner()
     AudioPerformanceMonitor::GetInstance().StartSilenceMonitor(sessionId_, processConfig_.appInfo.appTokenId);
     NotifyXperfOnPlayback(processConfig_.audioMode, XPERF_EVENT_START);
     HILOG_COMM_INFO("[StartInner]Start in server success!");
+    streamStatusInServer_ = STREAM_RUNNING;
     return SUCCESS;
 }
 

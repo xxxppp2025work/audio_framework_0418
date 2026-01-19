@@ -158,6 +158,8 @@ private:
 
     std::shared_ptr<AudioInterruptCallback> audioInterruptCallback_ = nullptr;
     std::shared_ptr<AudioFocusInfoChangeCallback> audioFocusInfoCallback_ = nullptr;
+    std::mutex audioFocusInfoCallbackMutex_;
+    std::mutex audioInterruptCallbackMutex_;
 };
 } // namespace AudioStandard
 } // namespace OHOS

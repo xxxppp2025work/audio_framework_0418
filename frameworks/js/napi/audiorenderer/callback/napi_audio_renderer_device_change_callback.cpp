@@ -111,6 +111,7 @@ void NapiAudioRendererDeviceChangeCallback::RemoveAllCallbacks()
 
 int32_t NapiAudioRendererDeviceChangeCallback::GetCallbackListSize() const
 {
+    std::lock_guard<std::mutex> lock(mutex_);
     return callbacks_.size();
 }
 
@@ -265,6 +266,7 @@ void NapiAudioRendererOutputDeviceChangeWithInfoCallback::RemoveAllCallbacks()
 
 int32_t NapiAudioRendererOutputDeviceChangeWithInfoCallback::GetCallbackListSize() const
 {
+    std::lock_guard<std::mutex> lock(mutex_);
     return callbacks_.size();
 }
 

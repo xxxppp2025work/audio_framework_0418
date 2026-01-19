@@ -329,6 +329,7 @@ private:
     std::mutex ringerModeCallbackMutex_;
 
     std::shared_ptr<AudioDistributedRoutingRoleCallback> audioDistributedRoutingRoleCallback_ = nullptr;
+    std::mutex distributedRoutingRoleMutex_;
 };
 } // namespace AudioStandard
 } // namespace OHOS

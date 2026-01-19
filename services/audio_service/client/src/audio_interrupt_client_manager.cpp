@@ -88,6 +88,7 @@ int32_t AudioInterruptClientManager::RegisterFocusInfoChangeCallback(
     CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is null");
 
     int32_t clientId = getpid();
+    std::unique_lock<std::mutex> lock(audioFocusInfoCallbackMutex_);
     AUDIO_DEBUG_LOG("RegisterFocusInfoChangeCallback clientId:%{public}d", clientId);
     if (audioFocusInfoCallback_ == nullptr) {
         audioFocusInfoCallback_ = std::make_shared<AudioFocusInfoChangeCallbackImpl>();
@@ -101,6 +102,7 @@ int32_t AudioInterruptClientManager::RegisterFocusInfoChangeCallback(
     std::shared_ptr<AudioFocusInfoChangeCallbackImpl> cbFocusInfo =
         std::static_pointer_cast<AudioFocusInfoChangeCallbackImpl>(audioFocusInfoCallback_);
     CHECK_AND_RETURN_RET_LOG(cbFocusInfo != nullptr, ERROR, "cbFocusInfo is nullptr");
+    lock.unlock();
     cbFocusInfo->SaveCallback(callback);
 
     return SUCCESS;
@@ -112,6 +114,7 @@ int32_t AudioInterruptClientManager::UnregisterFocusInfoChangeCallback(
     int32_t clientId = getpid();
     int32_t ret = 0;
 
+    std::unique_lock<std::mutex> lock(audioFocusInfoCallbackMutex_);
     if (callback == nullptr) {
         ret = AudioPolicyManager::GetInstance().UnregisterFocusInfoChangeCallback(clientId);
         audioFocusInfoCallback_.reset();
@@ -125,6 +128,7 @@ int32_t AudioInterruptClientManager::UnregisterFocusInfoChangeCallback(
         "Failed to allocate memory for audioInterruptCallback");
     std::shared_ptr<AudioFocusInfoChangeCallbackImpl> cbFocusInfo =
         std::static_pointer_cast<AudioFocusInfoChangeCallbackImpl>(audioFocusInfoCallback_);
+    lock.unlock();
     cbFocusInfo->RemoveCallback(callback);
 
     return ret;
@@ -171,13 +175,12 @@ int32_t AudioInterruptClientManager::SetAudioManagerInterruptCallback(
     AUDIO_INFO_LOG("client id: %{public}d", clientId);
     CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is null");
 
+    std::unique_lock<std::mutex> lock(audioInterruptCallbackMutex_);
     if (audioInterruptCallback_ != nullptr) {
-        callback->cbMutex_.lock();
         AUDIO_DEBUG_LOG("reset existing callback object");
         AudioPolicyManager::GetInstance().UnsetAudioManagerInterruptCallback(clientId);
         audioInterruptCallback_.reset();
         audioInterruptCallback_ = nullptr;
-        callback->cbMutex_.unlock();
     }
 
     audioInterruptCallback_ = std::make_shared<AudioManagerInterruptCallbackImpl>();
@@ -187,6 +190,7 @@ int32_t AudioInterruptClientManager::SetAudioManagerInterruptCallback(
     int32_t ret =
         AudioPolicyManager::GetInstance().SetAudioManagerInterruptCallback(clientId, audioInterruptCallback_);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "Failed set callback");
+    lock.unlock();
 
     std::shared_ptr<AudioManagerInterruptCallbackImpl> cbInterrupt =
         std::static_pointer_cast<AudioManagerInterruptCallbackImpl>(audioInterruptCallback_);
@@ -201,6 +205,8 @@ int32_t AudioInterruptClientManager::UnsetAudioManagerInterruptCallback()
     int32_t clientId = getpid();
     AUDIO_INFO_LOG("client id: %{public}d", clientId);
 
+    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is null");
+    std::lock_guard<std::mutex> lock(audioInterruptCallbackMutex_);
     int32_t ret = AudioPolicyManager::GetInstance().UnsetAudioManagerInterruptCallback(clientId);
     if (audioInterruptCallback_ != nullptr) {
         audioInterruptCallback_.reset();
