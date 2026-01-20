@@ -1355,14 +1355,14 @@ function CreateAsrProcessingController(audioCapturer: AudioCapturer): AsrProcess
 
 enum AudioLoopbackReverbPreset: i32 {
   ORIGINAL = 1,
-  KTV = 1,
+  KTV = 2,
   THEATER = 3,
   CONCERT = 4,
 }
 
 enum AudioLoopbackEqualizerPreset: i32 {
   FLAT = 1,
-  FULL = 1,
+  FULL = 2,
   BRIGHT = 3,
 }
 
