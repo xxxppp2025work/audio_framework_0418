@@ -489,6 +489,12 @@ void AudioInterruptService::RemoveInterruptFocusInfoList(const std::pair<AudioIn
         HandleLowPriorityEvent(activeInterrupt.pid, activeInterrupt.sessionId)) {
         RemovePlaceholderInterruptForSession(activeInterrupt.pid);
     }
+    for (auto& audioFocusPair : muteAudioFocus_) {
+        auto& activeFocusList = audioFocusPair.second;
+        activeFocusList.remove_if([&activeInterrupt](const std::pair<AudioInterrupt, AudioFocuState>& pair){
+            return pair.first.sessionId == activeInterrupt.sessionId;
+        });
+    }
 }
 
 void AudioInterruptService::NotifyStreamSilentChange(uint32_t streamId)
