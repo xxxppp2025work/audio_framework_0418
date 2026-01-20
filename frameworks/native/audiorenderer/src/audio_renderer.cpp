@@ -798,7 +798,7 @@ int32_t AudioRendererPrivate::PrepareAudioStream(AudioStreamParams &audioStreamP
 
     int32_t direct3DATestFlag = 0;
     GetSysPara("persist.multimedia.3dadirecttest", direct3DATestFlag);
-    if ((direct3DATestFlag == 1) && (params.encodingType == ENCODING_AUDIOVIVID)) {
+    if ((direct3DATestFlag == 1) && (audioStreamParams.encodingType == ENCODING_AUDIOVIVID)) {
         flag |= AUDIO_OUTPUT_FLAG_3DA_DIRECT;
         AUDIO_INFO_LOG("3DA Direct mode re-applied to flag: %{public}u", flag);
     }
