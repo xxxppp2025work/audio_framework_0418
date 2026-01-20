@@ -207,7 +207,10 @@ void RendererInServer::ProcessManagerType()
     }
 
     if ((processConfig_.rendererInfo.rendererFlags == AUDIO_FLAG_3DA_DIRECT) &&
-        (processConfig_.streamInfo.encoding == ENCODING_AUDIOVIVID))
+        (processConfig_.streamInfo.encoding == ENCODING_AUDIOVIVID)) {
+            AUDIO_INFO_LOG("current stream marked as 3DA stream");
+            managerType_ = AUDIO_VIVID_3DA_DIRECT_PLAYBACK;
+        }
 
     if (processConfig_.rendererInfo.rendererFlags == AUDIO_FLAG_VOIP_DIRECT) {
         if (IStreamManager::GetPlaybackManager(VOIP_PLAYBACK).GetStreamCount() <= 0) {
