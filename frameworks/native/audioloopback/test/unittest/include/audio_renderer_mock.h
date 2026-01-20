@@ -116,8 +116,8 @@ public:
     MOCK_METHOD(void, SetSourceDuration, (int64_t duration), (override));
     MOCK_METHOD(int32_t, SetDefaultOutputDevice, (DeviceType deviceType), (override));
     MOCK_METHOD(FastStatus, GetFastStatus, (), (override));
-    MOCK_METHOD(bool, Mute, (StateChangeCmdType cmdType), (const, override));
-    MOCK_METHOD(bool, Unmute, (StateChangeCmdType cmdType), (const, override));
+    MOCK_METHOD(bool, Mute, (StateChangeCmdType cmdType), (override));
+    MOCK_METHOD(bool, Unmute, (StateChangeCmdType cmdType), (override));
     MOCK_METHOD(int32_t, GetAudioTimestampInfo,
         (Timestamp &timestamp, Timestamp::Timestampbase base), (const, override));
     MOCK_METHOD(int32_t, StartDataCallback, (), (override));
