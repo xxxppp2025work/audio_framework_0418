@@ -787,6 +787,12 @@ int32_t AudioRendererPrivate::PrepareAudioStream(AudioStreamParams &audioStreamP
     flag = isHWDecodingType_ ? AUDIO_OUTPUT_FLAG_HWDECODING : flag;
     UpdateAudioStreamParamsByStreamDescriptor(audioStreamParams, streamDesc);
 
+    int32_t direct3DATestFlag = 0;
+    GetSysPara("persist.multimedia.3dadirecttest", direct3DATestFlag);
+    if ((direct3DATestFlag == 1) && (audioStreamParams.encoding == ENCODING_AUDIOVIVID)) {
+        flag |= AUDIO_OUTPUT_FLAG_3DA_DIRECT;
+        AUDIO_INFO_LOG("3DA Direct mode re-applied to flag: %{public}u", flag);
+    }
     streamClass = DecideStreamClassAndUpdateRendererInfo(flag);
 
     if (audioStream_ == nullptr) {
