@@ -347,17 +347,13 @@ void AudioInterruptService::AddActiveInterruptToSession(const int32_t callerPid)
         return;
     }
 
-    int32_t zoneId = zoneManager_.FindZoneByPid(callerPid);
-    auto itZone = zonesMap_.find(zoneId);
-    CHECK_AND_CALL_FUNC_RETURN(itZone != zonesMap_.end(),
-        HILOG_COMM_ERROR("[AddActiveInterruptToSession]can not find zoneid"));
-    std::list<std::pair<AudioInterrupt, AudioFocuState>> audioFocusInfoList {};
-    if (itZone != zonesMap_.end() && itZone->second != nullptr) {
-        audioFocusInfoList = itZone->second->audioFocusInfoList;
-    }
-    for (auto iterActive = audioFocusInfoList.begin(); iterActive != audioFocusInfoList.end(); ++iterActive) {
-        if ((iterActive->first).pid == callerPid) {
-            sessionService_.AddStreamInfo(iterActive->first);
+    for (const auto &itZone : zonesMap_) {
+        CHECK_AND_CONTINUE(itZone.second != nullptr);
+        std::list<std::pair<AudioInterrupt, AudioFocuState>> audioFocusInfoList = itZone.second->audioFocusInfoList;
+        for (auto iterActive = audioFocusInfoList.begin(); iterActive != audioFocusInfoList.end(); ++iterActive) {
+            if ((iterActive->first).pid == callerPid) {
+                sessionService_.AddStreamInfo(iterActive->first);
+            }
         }
     }
 }
@@ -522,21 +518,16 @@ void AudioInterruptService::RemovePlaceholderInterruptForSession(const int32_t c
         return;
     }
 
-    int32_t zoneId = zoneManager_.FindZoneByPid(callerPid);
-    auto itZone = zonesMap_.find(zoneId);
-    CHECK_AND_CALL_FUNC_RETURN(itZone != zonesMap_.end(),
-        HILOG_COMM_ERROR("[RemovePlaceholderInterruptForSession]can not find zoneid"));
-    std::list<std::pair<AudioInterrupt, AudioFocuState>> audioFocusInfoList {};
-    if (itZone != zonesMap_.end() && itZone->second != nullptr) {
-        audioFocusInfoList = itZone->second->audioFocusInfoList;
-    }
-
-    for (auto iter = audioFocusInfoList.begin(); iter != audioFocusInfoList.end(); ++iter) {
-        if (iter->first.pid == callerPid && iter->second == PLACEHOLDER) {
-            AudioInterrupt placeholder = iter->first;
-            AUDIO_INFO_LOG("Remove stream id %{public}u (placeholder for pid%{public}d)",
-                placeholder.streamId, callerPid);
-            DeactivateAudioInterruptInternal(zoneId, placeholder, isSessionTimeout);
+    for (const auto &itZone : zonesMap_) {
+        CHECK_AND_CONTINUE(itZone.second != nullptr);
+        std::list<std::pair<AudioInterrupt, AudioFocuState>> audioFocusInfoList = itZone.second->audioFocusInfoList;
+        for (auto iter = audioFocusInfoList.begin(); iter != audioFocusInfoList.end(); ++iter) {
+            if (iter->first.pid == callerPid && iter->second == PLACEHOLDER) {
+                AudioInterrupt placeholder = iter->first;
+                AUDIO_INFO_LOG("Remove stream id %{public}u (placeholder for pid%{public}d)",
+                    placeholder.streamId, callerPid);
+                DeactivateAudioInterruptInternal(itZone.first, placeholder, isSessionTimeout);
+            }
         }
     }
 }
