@@ -134,6 +134,7 @@ void NapiAudioRendererDeviceChangeCallback::SafeJsCallbackRendererDeviceInfoWork
         static_cast<AudioRendererDeviceChangeJsCallback*>(data),
         [](AudioRendererDeviceChangeJsCallback *ptr) {
             delete ptr;
+            ptr = nullptr;
     });
     napi_ref callback = event->callback_;
     napi_handle_scope scope = nullptr;
@@ -290,6 +291,7 @@ void NapiAudioRendererOutputDeviceChangeWithInfoCallback::SafeJsCallbackOutputDe
         static_cast<AudioRendererOutputDeviceChangeWithInfoJsCallback*>(data),
         [](AudioRendererOutputDeviceChangeWithInfoJsCallback *ptr) {
             delete ptr;
+            ptr = nullptr;
     });
     napi_ref callback = event->callback_;
     napi_handle_scope scope = nullptr;

@@ -102,6 +102,7 @@ void NapiAudioCapturerInfoChangeCallback::SafeJsCallbackCapturerChangeInfoWork(
         static_cast<AudioCapturerChangeInfoJsCallback*>(data),
         [](AudioCapturerChangeInfoJsCallback *ptr) {
             delete ptr;
+            ptr = nullptr;
     });
     if (event == nullptr || event->callback_ == nullptr) {
         AUDIO_ERR_LOG("OnJsCallbackCapturerChangeInfo: no memory");
