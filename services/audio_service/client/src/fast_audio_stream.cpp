@@ -1024,7 +1024,6 @@ void FastAudioStream::GetSwitchInfo(IAudioStream::SwitchInfo& info)
     info.renderMode = renderMode_;
     info.captureMode = captureMode_;
     info.renderRate = renderRate_;
-    info.backMute = backMute_;
 
     info.underFlowCount = GetUnderflowCount();
     info.overFlowCount = GetOverflowCount();
@@ -1135,6 +1134,7 @@ void FastAudioStream::UpdateRegisterTrackerInfo(AudioRegisterTrackerInfo &regist
     registerTrackerInfo.state = state_;
     registerTrackerInfo.rendererInfo = rendererInfo_;
     registerTrackerInfo.capturerInfo = capturerInfo_;
+    registerTrackerInfo.backMute = backMute_;
 }
 
 bool FastAudioStream::RestoreAudioStream(bool needStoreState)

@@ -1346,7 +1346,7 @@ bool AudioRendererPrivate::PauseTransitent(StateChangeCmdType cmdType)
     return result;
 }
 
-bool AudioRendererPrivate::Mute(StateChangeCmdType cmdType) const
+bool AudioRendererPrivate::Mute(StateChangeCmdType cmdType)
 {
     Trace trace("AudioRenderer::Mute");
     std::shared_lock<std::shared_mutex> lock;
@@ -1354,11 +1354,13 @@ bool AudioRendererPrivate::Mute(StateChangeCmdType cmdType) const
         lock = std::shared_lock<std::shared_mutex>(rendererMutex_);
     }
     AUDIO_INFO_LOG("StreamClientState for Renderer::Mute for background control. id: %{public}u", sessionID_);
+    backMute_ = true;
+    audioStream_->SetBackMute(true);
     (void)audioStream_->SetMute(true, cmdType);
     return true;
 }
 
-bool AudioRendererPrivate::Unmute(StateChangeCmdType cmdType) const
+bool AudioRendererPrivate::Unmute(StateChangeCmdType cmdType)
 {
     Trace trace("AudioRenderer::Unmute");
     std::shared_lock<std::shared_mutex> lock;
@@ -1366,6 +1368,8 @@ bool AudioRendererPrivate::Unmute(StateChangeCmdType cmdType) const
         lock = std::shared_lock<std::shared_mutex>(rendererMutex_);
     }
     AUDIO_INFO_LOG("StreamClientState for Renderer::Unmute for background control. id: %{public}u", sessionID_);
+    backMute_ = false;
+    audioStream_->SetBackMute(false);
     (void)audioStream_->SetMute(false, cmdType);
     UpdateAudioInterruptStrategy(GetVolumeInner(), false);
     return true;
@@ -2200,7 +2204,7 @@ bool AudioRendererPrivate::SetSwitchInfo(IAudioStream::SwitchInfo info, std::sha
     res = audioStream->SetDuckVolume(info.duckVolume);
     CHECK_AND_RETURN_RET_LOG(res == SUCCESS, false, "SetDuckVolume failed");
     audioStream->SetUnderflowCount(info.underFlowCount);
-    if (info.backMute) {
+    if (backMute_) {
         audioStream->SetMute(true, CMD_FROM_SYSTEM);
     }
 
@@ -3200,7 +3204,7 @@ void AudioRendererPrivate::SetSwitchInfoInner(IAudioStream::SwitchInfo &info,
         audioStream->SetStaticBufferInfo(info.staticBufferInfo);
         audioStream->SetRenderRate(info.renderRate);
     }
-    if (info.backMute) {
+    if (backMute_) {
         // resume the backMute flag for new stream
         audioStream->SetBackMute(true);
     }

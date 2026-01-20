@@ -1080,7 +1080,7 @@ public:
      * @return Returns <b>true</b> if the rendering is successfully Paused; returns <b>false</b> otherwise.
      * @since 10
      */
-    virtual bool Mute(StateChangeCmdType cmdType = CMD_FROM_CLIENT) const {return false;};
+    virtual bool Mute(StateChangeCmdType cmdType = CMD_FROM_CLIENT) = 0;
 
     /**
      * @brief Unmute audio rendering.
@@ -1088,7 +1088,7 @@ public:
      * @return Returns <b>true</b> if the rendering is successfully Paused; returns <b>false</b> otherwise.
      * @since 10
      */
-    virtual bool Unmute(StateChangeCmdType cmdType = CMD_FROM_CLIENT) const {return false;};
+    virtual bool Unmute(StateChangeCmdType cmdType = CMD_FROM_CLIENT) = 0;
 
     /**
      * @brief Obtains the position info after speed convert.
