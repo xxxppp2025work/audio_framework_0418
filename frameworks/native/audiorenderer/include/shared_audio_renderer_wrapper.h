@@ -442,12 +442,12 @@ public:
         return FASTSTATUS_NORMAL;
     }
 
-    bool Mute(StateChangeCmdType cmdType = CMD_FROM_CLIENT) const override
+    bool Mute(StateChangeCmdType cmdType = CMD_FROM_CLIENT) override
     {
         return sharedAudioRenderer_->Mute(cmdType);
     }
 
-    bool Unmute(StateChangeCmdType cmdType = CMD_FROM_CLIENT) const override
+    bool Unmute(StateChangeCmdType cmdType = CMD_FROM_CLIENT) override
     {
         return sharedAudioRenderer_->Unmute(cmdType);
     }
