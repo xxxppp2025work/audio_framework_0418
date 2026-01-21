@@ -91,7 +91,8 @@ void AudioZoneService::ReleaseAudioZone(int32_t zoneId)
             RemoveUidFromAudioZone(zoneId, uid);
         }
     }
-
+    AudioVolumeManager &volumeManager = AudioVolumeManager::GetInstance();
+    volumeManager.SetAdjustVolumeForZone(0);
     std::shared_ptr<AudioInterruptService> tmp = nullptr;
     {
         std::lock_guard<std::mutex> lock(zoneMutex_);
