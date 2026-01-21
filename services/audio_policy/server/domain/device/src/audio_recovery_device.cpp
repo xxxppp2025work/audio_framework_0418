@@ -265,7 +265,7 @@ int32_t AudioRecoveryDevice::SelectOutputDevice(sptr<AudioRendererFilter> audioR
         audioActiveDevice_.NotifyUserSelectionEventToBt(selectedDesc[0], strUsage);
     }
     HandleFetchDeviceChange(AudioStreamDeviceChangeReason::OVERRODE, "SelectOutputDevice");
-    if (selectedDesc[0]->deviceType_ != DEVICE_TYPE_BLUETOOTH_A2DP) {
+    if (selectedDesc[0]->deviceType_ != DEVICE_TYPE_BLUETOOTH_A2DP || !isVirtualDevice) {
         audioDeviceCommon_.OnPreferredOutputDeviceUpdated(audioActiveDevice_.GetCurrentOutputDevice(),
             AudioStreamDeviceChangeReason::OVERRODE);
     }
@@ -534,6 +534,8 @@ int32_t AudioRecoveryDevice::ExcludeOutputDevices(AudioDeviceUsage audioDevUsage
         CHECK_AND_RETURN_RET_LOG(desc != nullptr, ERR_INVALID_PARAM, "Invalid device descriptor");
         AudioCoreService::GetCoreService()->NotifyRemoteDeviceStatusUpdate(desc);
     }
+    audioDeviceCommon_.OnPreferredOutputDeviceUpdated(audioActiveDevice_.GetCurrentOutputDevice(),
+        AudioStreamDeviceChangeReason::OVERRODE);
     return SUCCESS;
 }
 
