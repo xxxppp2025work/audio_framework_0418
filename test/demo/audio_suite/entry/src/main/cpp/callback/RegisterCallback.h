@@ -12,10 +12,22 @@
 extern napi_threadsafe_function tsfnStringArray;
 extern napi_threadsafe_function tsfnBoolean;
 
+extern napi_threadsafe_function tsfnString;
+
+extern napi_threadsafe_function tsfnAudioCache;
+
 void CallStringArrayThread(napi_env env, napi_value js_callback, void *context, void *data);
 void CallStringArrayCallback(const std::vector<std::string>& strings);
 
 void CallBoolThread(napi_env env, napi_value js_callback, void *context, void *data);
 void CallBooleanCallback(int result);
+
+void callStringThread(napi_env env, napi_value js_callback, void *context, void *data);
+
+void callStringCallback(const std::string &result);
+
+void CallAudioCacheThread(napi_env env, napi_value js_callback, void *context, void *data);
+
+void CallAudioCacheCallback(int result);
 
 #endif //REGISTERCALLBACK_H
