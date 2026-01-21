@@ -326,5 +326,35 @@ void AudioPolicyClientHolder::OnAdaptiveSpatialRenderingEnabledChangeForAnyDevic
         audioPolicyClient_->OnAdaptiveSpatialRenderingEnabledChangeForAnyDevice(deviceDescriptor, false);
     }
 }
+
+void AudioPolicyClientHolder::OnSpatializationEnabledChangeForBTDevice(
+    const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor, const bool &enabled, const bool &headTrackingEnabled)
+{
+    CHECK_AND_RETURN_LOG(audioPolicyClient_ != nullptr, "audioPolicyClient_ is nullptr.");
+    AUDIO_INFO_LOG("AudioPolicyClientHolder::OnSpatializationEnabledChangeForBTDevice");
+    if (hasSystemPermission_) {
+        AudioDeviceDescriptor::ClientInfo clientInfo { apiVersion_ };
+        clientInfo.isSupportedNearlink_ = isSupportedNearlink_;
+        deviceDescriptor->SetClientInfo(clientInfo);
+        AUDIO_INFO_LOG("AudioPolicyClientHolder::OnSpatializationEnabledChangeForBTDevice %{public}d %{public}d", enabled, headTrackingEnabled);
+        audioPolicyClient_->OnSpatializationEnabledChangeForBTDevice(deviceDescriptor, enabled, headTrackingEnabled);
+    } else {
+        AUDIO_INFO_LOG("AudioPolicyClientHolder::OnSpatializationEnabledChangeForBTDevice 0 0");
+        audioPolicyClient_->OnSpatializationEnabledChangeForBTDevice(deviceDescriptor, false, false);
+    }
+}
+
+void AudioPolicyClientHolder::OnEffectModeChange(const SpatialAudioEffectMode &mode)
+{
+    CHECK_AND_RETURN_LOG(audioPolicyClient_ != nullptr, "audioPolicyClient_ is nullptr.");
+    AUDIO_INFO_LOG("AudioPolicyClientHolder::OnEffectModeChange");
+    if (hasSystemPermission_) {
+        AUDIO_INFO_LOG("AudioPolicyClientHolder::OnEffectModeChange %{public}d", mode);
+        audioPolicyClient_->OnEffectModeChange(mode);
+    } else {
+        AUDIO_INFO_LOG("AudioPolicyClientHolder::OnEffectModeChange 0 0");
+        audioPolicyClient_->OnEffectModeChange(EFFECT_MODE_STEREO);
+    }
+}
 } // namespace AudioStandard
 } // namespace OHOS

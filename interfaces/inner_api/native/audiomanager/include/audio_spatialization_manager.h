@@ -93,6 +93,13 @@ public:
         const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor, const bool &enabled) = 0;
 };
 
+class AudioEffectModeChangeCallback {
+public:
+    virtual ~AudioEffectModeChangeCallback() = default;
+
+    virtual void OnEffectModeChange(const SpatialAudioEffectMode &mode) = 0;
+};
+
 class HeadTrackingDataRequestedChangeCallback {
 public:
     virtual ~HeadTrackingDataRequestedChangeCallback() = default;
@@ -229,6 +236,8 @@ public:
     int32_t RegisterAdaptiveSpatialRenderingEnabledEventListener(
         const std::shared_ptr<AudioAdaptiveSpatialRenderingEnabledChangeCallback> &callback);
 
+    int32_t RegisterEffectModeEventListener(const std::shared_ptr<AudioEffectModeChangeCallback> &callback);
+
     /**
      * @brief Unregister the spatialization enabled change callback listener
      *
@@ -264,6 +273,8 @@ public:
      * @since 23
      */
     int32_t UnregisterAdaptiveSpatialRenderingEnabledEventListener();
+
+    int32_t UnregisterEffectModeEventListener();
 
     /**
      * @brief Check whether the spatialization is supported
@@ -365,6 +376,8 @@ public:
      */
     int32_t SetAdaptiveSpatialRenderingEnabled(
         const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool enable);
+    
+    int32_t GetEffectMode();
 private:
     AudioSpatializationManager();
     virtual ~AudioSpatializationManager();

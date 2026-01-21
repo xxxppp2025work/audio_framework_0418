@@ -2131,13 +2131,14 @@ bool AudioEffectChainManager::IsSpatializationEnabledForChains()
     return spatializationEnabled_ && (!bypassSpatializationForStereo_ || !IsDeviceTypeSupportingSpatialization());
 }
 
-bool AudioEffectChainManager::IsEffectChainFading(const std::string &sceneType)
+bool AudioEffectChainManager::IsDownSamplingForSpatialization(const std::string &sceneType)
 {
     std::string sceneTypeAndDeviceKey = sceneType + "_&_" + GetDeviceTypeName();
     CHECK_AND_RETURN_RET(sceneTypeToEffectChainMap_.count(sceneTypeAndDeviceKey) != 0 &&
-        sceneTypeToEffectChainMap_[sceneTypeAndDeviceKey] != nullptr, false);
+        sceneTypeToEffectChainMap_[sceneTypeAndDeviceKey] != nullptr, true);
     auto audioEffectChain = sceneTypeToEffectChainMap_[sceneTypeAndDeviceKey];
-    return audioEffectChain->IsEffectChainFading();
+    return audioEffectChain->IsEffectChainFading() || !(spatializationEnabled_ && bypassSpatializationForStereo_ &&
+        IsDeviceTypeSupportingSpatialization());
 }
 } // namespace AudioStandard
 } // namespace OHOS

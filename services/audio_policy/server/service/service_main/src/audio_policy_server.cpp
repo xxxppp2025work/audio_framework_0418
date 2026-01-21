@@ -4308,6 +4308,16 @@ int32_t AudioPolicyServer::SetAdaptiveSpatialRenderingEnabled(
     return audioSpatializationService_.SetAdaptiveSpatialRenderingEnabled(selectedAudioDevice, enable);
 }
 
+int32_t AudioPolicyServer::GetEffectMode(int32_t &ret)
+{
+    bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
+    if (!hasSystemPermission) {
+        return ERR_PERMISSION_DENIED;
+    }
+    ret = audioSpatializationService_.GetEffectMode();
+    return SUCCESS;
+}
+
 int32_t AudioPolicyServer::GetSpatializationState(int32_t streamUsage,
     AudioSpatializationState &state)
 {

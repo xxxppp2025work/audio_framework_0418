@@ -822,5 +822,170 @@ void NapiAdaptiveSpatialRenderingEnabledChangeCallback::OnJsCallbackAdaptiveSpat
     napi_acquire_threadsafe_function(amAdaptiveSpatialRenderingTsfn_);
     napi_call_threadsafe_function(amAdaptiveSpatialRenderingTsfn_, event, napi_tsfn_blocking);
 }
+
+NapiEffectModeChangeCallback::NapiEffectModeChangeCallback(
+    napi_env env) : env_(env)
+{
+    AUDIO_DEBUG_LOG("NapiEffectModeChangeCallback: instance create");
+}
+
+NapiEffectModeChangeCallback::~NapiEffectModeChangeCallback()
+{
+    if (regAmEffectModeTsfn_) {
+        napi_release_threadsafe_function(amEffectModeTsfn_, napi_tsfn_abort);
+    }
+    AUDIO_DEBUG_LOG("NapiEffectModeChangeCallback: instance destroy");
+}
+
+void NapiEffectModeChangeCallback::SaveEffectModeChangeCallbackReference(
+    napi_value args)
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    napi_ref callback = nullptr;
+    const int32_t refCount = ARGS_ONE;
+
+    std::string taskName = "NapiEffectModeChangeCallback::destroy";
+    for (auto it = effectModeChangeCbList_.begin();
+        it != effectModeChangeCbList_.end(); ++it) {
+        bool isSameCallback = NapiAudioManagerCallback::IsSameCallback(env_, args, (*it)->cb_);
+        CHECK_AND_RETURN_LOG(!isSameCallback, "SaveCallbackReference: spatialization manager has same callback");
+    }
+
+    napi_status status = napi_create_reference(env_, args, refCount, &callback);
+    CHECK_AND_RETURN_LOG(status == napi_ok && callback != nullptr,
+        "NapiEffectModeChangeCallback: creating reference for callback fail");
+
+    std::shared_ptr<AutoRef> cb = std::make_shared<AutoRef>(env_, callback, taskName);
+    CHECK_AND_RETURN_LOG(cb != nullptr,
+        "NapiEffectModeChangeCallback: creating callback failed");
+
+    effectModeChangeCbList_.push_back(cb);
+}
+
+void NapiEffectModeChangeCallback::CreateEffectModeTsfn(napi_env env)
+{
+    regAmEffectModeTsfn_ = true;
+    napi_value cbName;
+    std::string callbackName = "AudioEffectMode";
+    napi_create_string_utf8(env, callbackName.c_str(), callbackName.length(), &cbName);
+    napi_create_threadsafe_function(env, nullptr, nullptr, cbName, 0, 1, nullptr,
+        EffectModeTsfnFinalize, nullptr, SafeJsCallbackEffectModeWork,
+        &amEffectModeTsfn_);
+}
+
+bool NapiEffectModeChangeCallback::GetEffectModeTsfnFlag()
+{
+    return regAmEffectModeTsfn_;
+}
+
+void NapiEffectModeChangeCallback::RemoveEffectModeChangeCallbackReference(
+    napi_env env, napi_value args)
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    for (auto it = effectModeChangeCbList_.begin();
+        it != effectModeChangeCbList_.end(); ++it) {
+        bool isSameCallback = NapiAudioManagerCallback::IsSameCallback(env_, args, (*it)->cb_);
+        if (isSameCallback) {
+            AUDIO_INFO_LOG("RemoveEffectModeChangeCallback: find js callback, delete it");
+            napi_delete_reference(env, (*it)->cb_);
+            (*it)->cb_ = nullptr;
+            effectModeChangeCbList_.erase(it);
+            return;
+        }
+    }
+    AUDIO_INFO_LOG("RemoveEffectModeChangeCallbackReference: js callback no find");
+}
+
+void NapiEffectModeChangeCallback::RemoveAllEffectModeChangeCallbackReference(
+    )
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    for (auto it = effectModeChangeCbList_.begin();
+        it != effectModeChangeCbList_.end(); ++it) {
+        napi_delete_reference(env_, (*it)->cb_);
+        (*it)->cb_ = nullptr;
+    }
+    effectModeChangeCbList_.clear();
+    AUDIO_INFO_LOG("RemoveAllEffectModeChangeCallbackReference: remove all js callbacks success");
+}
+
+int32_t NapiEffectModeChangeCallback::GetEffectModeChangeCbListSize()
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    return effectModeChangeCbList_.size();
+}
+
+void NapiEffectModeChangeCallback::OnEffectModeChange(const SpatialAudioEffectMode &mode)
+{
+    AUDIO_INFO_LOG("OnEffectModeChange by the specified device entered");
+    std::lock_guard<std::mutex> lock(mutex_);
+    for (auto it = effectModeChangeCbList_.begin();
+        it != effectModeChangeCbList_.end(); it++) {
+        std::unique_ptr<AudioEffectModeJsCallback> cb =
+            std::make_unique<AudioEffectModeJsCallback>();
+        CHECK_AND_RETURN_LOG(cb != nullptr, "No memory!!");
+        cb->callback = (*it);
+        cb->mode = mode;
+        OnJsCallbackEffectMode(cb);
+    }
+
+    return;
+}
+
+void NapiEffectModeChangeCallback::SafeJsCallbackEffectModeWork(
+    napi_env env, napi_value js_cb, void *context, void *data)
+{
+    AudioEffectModeJsCallback *event =
+        reinterpret_cast<AudioEffectModeJsCallback *>(data);
+    CHECK_AND_RETURN_LOG((event != nullptr) && (event->callback != nullptr),
+        "OnJsCallbackEffectMode: no memory");
+    std::shared_ptr<AudioEffectModeJsCallback> safeContext(
+        static_cast<AudioEffectModeJsCallback*>(data),
+        [](AudioEffectModeJsCallback *ptr) {
+            delete ptr;
+    });
+    napi_ref callback = event->callback->cb_;
+    napi_handle_scope scope = nullptr;
+    napi_open_handle_scope(env, &scope);
+    CHECK_AND_RETURN_LOG(scope != nullptr, "scope is nullptr");
+    AUDIO_INFO_LOG("SafeJsCallbackEffectModeWork: safe js callback working.");
+
+    do {
+        napi_value jsCallback = nullptr;
+        napi_status nstatus = napi_get_reference_value(env, callback, &jsCallback);
+        CHECK_AND_BREAK_LOG(nstatus == napi_ok && jsCallback != nullptr, "callback get reference value fail");
+        napi_value args[ARGS_ONE] = { nullptr };
+        const size_t argCount = ARGS_ONE;
+        napi_value result = nullptr;
+
+        NapiParamUtils::SetValueInt32(env, event->mode, args[PARAM0]);
+        CHECK_AND_BREAK_LOG(nstatus == napi_ok && args[PARAM0] != nullptr, "fail to convert to jsobj");
+        
+        nstatus = napi_call_function(env, nullptr, jsCallback, argCount, args, &result);
+        CHECK_AND_BREAK_LOG(nstatus == napi_ok, "Fail to call effect mode change callback");
+    } while (0);
+    napi_close_handle_scope(env, scope);
+}
+
+void NapiEffectModeChangeCallback::EffectModeTsfnFinalize(
+    napi_env env, void *data, void *hint)
+{
+    AUDIO_INFO_LOG("AdaptiveSpatialRenderingEnabledTsfnFinalize: safe thread resource release.");
+}
+
+void NapiEffectModeChangeCallback::OnJsCallbackEffectMode(
+    std::unique_ptr<AudioEffectModeJsCallback> &jsCb)
+{
+    if (jsCb.get() == nullptr) {
+        AUDIO_ERR_LOG("OnJsCallbackEffectMode: jsCb.get() is null");
+        return;
+    }
+
+    AudioEffectModeJsCallback *event = jsCb.release();
+    CHECK_AND_RETURN_LOG((event != nullptr) && (event->callback != nullptr), "event is nullptr.");
+
+    napi_acquire_threadsafe_function(amEffectModeTsfn_);
+    napi_call_threadsafe_function(amEffectModeTsfn_, event, napi_tsfn_blocking);
+}
 } // namespace AudioStandard
 } // namespace OHOS

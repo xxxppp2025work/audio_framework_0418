@@ -102,7 +102,7 @@
     *LoadCollaborationConfig*;
     *SetBypassSpatializationForStereo*;
     *IsSpatializationEnabledForChains*;
-    *IsEffectChainFading*;
+    *IsDownSamplingForSpatialization*;
   local:
     *;
 };
