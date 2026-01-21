@@ -40,7 +40,7 @@ const int64_t RENDER_FRAME_LIMIT = 50; // 50ms
 const int64_t RENDER_FRAME_REPORT_LIMIT = 100000000; // 100ms
 }
 AudioRenderSink::AudioRenderSink(const uint32_t renderId, const std::string &halName)
-    : renderId_(renderId), halName_(halName)
+    : renderId_(renderId), halName_(halName), needSetHdiVolume_(halName == HDI_ID_INFO_VOIP)
 {
     if (halName_ == HDI_ID_INFO_DIRECT || halName_ == HDI_ID_INFO_VOIP) {
         sinkType_ = ADAPTER_TYPE_DIRECT;
@@ -430,7 +430,8 @@ int32_t AudioRenderSink::SetSinkMuteForSwitchDevice(bool mute)
 {
     std::lock_guard<std::mutex> lock(switchDeviceMutex_);
     AUDIO_INFO_LOG("set %{public}s mute %{public}d", halName_.c_str(), mute);
-    CHECK_AND_RETURN_RET_LOG(audioRender_ != nullptr, ERR_INVALID_HANDLE, "render is nullptr");
+
+    CHECK_AND_RETURN_RET_LOG((audioRender_ != nullptr || !needSetHdiVolume_), ERR_INVALID_HANDLE, "render is nullptr");
 
     if (mute) {
         muteCount_++;
@@ -439,7 +440,7 @@ int32_t AudioRenderSink::SetSinkMuteForSwitchDevice(bool mute)
             return SUCCESS;
         }
         switchDeviceMute_ = true;
-        if (halName_ == HDI_ID_INFO_VOIP) {
+        if (needSetHdiVolume_) {
             audioRender_->SetVolume(audioRender_, 0.0f);
         }
     } else {
@@ -450,7 +451,7 @@ int32_t AudioRenderSink::SetSinkMuteForSwitchDevice(bool mute)
         }
         switchDeviceMute_ = false;
         muteCount_ = 0;
-        if (halName_ == HDI_ID_INFO_VOIP) {
+        if (needSetHdiVolume_) {
             SetVolume(leftVolume_, rightVolume_);
         }
     }
