@@ -102,6 +102,7 @@
     *LoadCollaborationConfig*;
     *SetBypassSpatializationForStereo*;
     *IsSpatializationEnabledForChains*;
+    *GetCollaborationLatency*;
     *IsDownSamplingForSpatialization*;
   local:
     *;
