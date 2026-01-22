@@ -236,6 +236,16 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, createPipelineTest, TestSize.Level0)
     EXPECT_EQ(engineManger.IsInit(), true);
 
     int32_t result = engineManger.CreatePipeline(PIPELINE_EDIT_MODE);
+    EXPECT_EQ(result, SUCCESS);
+
+    result = engineManger.CreatePipeline(PIPELINE_REALTIME_MODE);
+    EXPECT_EQ(result, SUCCESS);
+
+    result = engineManger.CreatePipeline(PIPELINE_EDIT_MODE);
+    EXPECT_EQ(result, SUCCESS);
+
+    result = engineManger.CreatePipeline(PIPELINE_REALTIME_MODE);
+    EXPECT_EQ(result, SUCCESS);
     for (size_t i = 1;i < engineManger.engineCfg_.maxPipelineNum_ + 3; ++i)
     {
         engineManger.pipelineMap_[i]=std::make_shared<AudioSuitePipeline>(AudioSuite::PIPELINE_EDIT_MODE);
@@ -894,6 +904,20 @@ HWTEST_F(AudioSuiteEngineManagerUnitTest, audioSuitePipelineConnectNodesTest_001
     destNodeId = 14;
     audioSuitePipeline.nodeMap_[13] = std::make_shared<AudioNodeTestImpl>(NODE_TYPE_AUDIO_SEPARATION);
     audioSuitePipeline.nodeMap_[14] = std::make_shared<AudioNodeTestImpl>(NODE_TYPE_INPUT);
+    result = audioSuitePipeline.ConnectNodes(srcNodeId, destNodeId);
+    EXPECT_EQ(result, SUCCESS);
+
+    srcNodeId = 15;
+    destNodeId = 16;
+    audioSuitePipeline.nodeMap_[15] = std::make_shared<AudioNodeTestImpl>(NODE_TYPE_AUDIO_SEPARATION);
+    audioSuitePipeline.nodeMap_[16] = std::make_shared<AudioNodeTestImpl>(NODE_TYPE_VOICE_BEAUTIFIER);
+    result = audioSuitePipeline.ConnectNodes(srcNodeId, destNodeId);
+    EXPECT_EQ(result, SUCCESS);
+
+    srcNodeId = 17;
+    destNodeId = 18;
+    audioSuitePipeline.nodeMap_[17] = std::make_shared<AudioNodeTestImpl>(NODE_TYPE_AUDIO_SEPARATION);
+    audioSuitePipeline.nodeMap_[18] = std::make_shared<AudioNodeTestImpl>(NODE_TYPE_OUTPUT);
     result = audioSuitePipeline.ConnectNodes(srcNodeId, destNodeId);
     EXPECT_EQ(result, SUCCESS);
 }
