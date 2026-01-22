@@ -307,10 +307,10 @@ void AuxiliarySink::DumpInfo(std::string &dumpString)
         std::to_string(attr_.format) + "]";
 }
 
-int64_t AuxiliarySink::GetVolumeDataCount()
+int32_t AuxiliarySink::GetVolumeDataCount(int64_t &volumeData)
 {
     AUDIO_WARNING_LOG("not supported");
-    return 0;
+    return SUCCESS;
 }
 
 int32_t AuxiliarySink::SetVolume(float left, float right)
