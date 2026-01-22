@@ -3217,6 +3217,7 @@ void AudioRendererPrivate::SetSwitchInfoInner(IAudioStream::SwitchInfo &info,
     if (info.rendererInfo.isStatic) {
         audioStream->SetStaticBufferInfo(info.staticBufferInfo);
         audioStream->SetRenderRate(info.renderRate);
+        audioStream_->SetStaticTriggerRecreateCallback([this]() {AsyncCheckAudioRenderer("StaticRecreate", false);});
     }
     if (info.backMute) {
         // resume the backMute flag for new stream
