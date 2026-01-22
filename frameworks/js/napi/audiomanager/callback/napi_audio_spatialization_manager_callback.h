@@ -188,7 +188,7 @@ public:
         napi_env env, napi_value args);
     void RemoveAllEffectModeChangeCallbackReference();
     int32_t GetEffectModeChangeCbListSize();
-    void OnEffectModeChange(const SpatialAudioEffectMode &mode) override;
+    void OnEffectModeChange(const SpatialAudioSourceType &mode) override;
     void CreateEffectModeTsfn(napi_env env);
     bool GetEffectModeTsfnFlag();
 
@@ -196,7 +196,7 @@ private:
     struct AudioEffectModeJsCallback {
         std::shared_ptr<AutoRef> callback = nullptr;
         std::string callbackName = "unknown";
-        SpatialAudioEffectMode mode;
+        SpatialAudioSourceType mode;
     };
 
     void OnJsCallbackEffectMode(

@@ -281,7 +281,7 @@ int32_t AudioSpatializationService::SetAdaptiveSpatialRenderingEnabled(
     if (address == currentDeviceAddress_) {
         HandleDeviceConfigChanged(selectedAudioDevice);
         bool bypass = addressToSpatialEnabledMap_[encryptedAddress].adaptiveSpatialRenderingEnabled &&
-            (!addressToSpatialEnabledMap_[encryptedAddress].spatializationEnabled || effectMode_ == EFFECT_MODE_STEREO);
+            (!addressToSpatialEnabledMap_[encryptedAddress].spatializationEnabled || effectMode_ == SPATIAL_AUDIO_SOURCE_TYPE_STEREO);
         SetBypassSpatialForStereo(selectedAudioDevice, bypass);
     }
     std::string deviceSpatialInfo = EncapsulateDeviceInfo(address);
@@ -311,7 +311,7 @@ int32_t AudioSpatializationService::GetEffectMode()
     return effectMode_;
 }
 
-void AudioSpatializationService::SetEffectMode(SpatialAudioEffectMode mode)
+void AudioSpatializationService::SetEffectMode(SpatialAudioSourceType mode)
 {
     effectMode_ = mode;
     if (audioPolicyServerHandler_ != nullptr) {
@@ -491,13 +491,10 @@ int32_t AudioSpatializationService::UnregisterSpatializationStateEventListener(c
     return SUCCESS;
 }
 
-void AudioSpatializationService::UpdateCurrentDevice(
-    const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice)
+void AudioSpatializationService::UpdateCurrentDevice(const std::string macAddress)
 {
     AUDIO_INFO_LOG("UpdateCurrentDevice Entered");
     std::lock_guard<std::mutex> lock(spatializationServiceMutex_);
-    const std::string macAddress = selectedAudioDevice->macAddress_;
-    std::string currEncryptedAddress_ = GetSha256EncryptAddress(macAddress);
     if (!macAddress.empty()) {
         std::string deviceSpatialInfo = EncapsulateDeviceInfo(macAddress);
         UpdateDeviceSpatialMapInfo(macAddress, deviceSpatialInfo);
@@ -509,6 +506,7 @@ void AudioSpatializationService::UpdateCurrentDevice(
     }
     std::string preDeviceAddress = currentDeviceAddress_;
     currentDeviceAddress_ = macAddress;
+    std::string currEncryptedAddress_ = GetSha256EncryptAddress(macAddress);
     if (addressToSpatialDeviceStateMap_.find(currEncryptedAddress_) != addressToSpatialDeviceStateMap_.end()) {
         auto nextSpatialDeviceType{ addressToSpatialDeviceStateMap_[currEncryptedAddress_].spatialDeviceType };
         AUDIO_INFO_LOG("currSpatialDeviceType_ = %{public}d,  nextSpatialDeviceType_ = %{public}d",

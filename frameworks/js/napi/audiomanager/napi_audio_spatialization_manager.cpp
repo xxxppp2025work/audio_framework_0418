@@ -1282,7 +1282,7 @@ napi_value NapiAudioSpatializationManager::GetEffectMode(napi_env env, napi_call
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySelfPermission(),
         NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_PERMISSION_DENIED), "No system permission");
 
-    int32_t effectMode = SpatialAudioEffectMode::EFFECT_MODE_STEREO;
+    int32_t effectMode = SpatialAudioSourceType::SPATIAL_AUDIO_SOURCE_TYPE_STEREO;
     size_t argc = PARAM0;
     auto *napiAudioSpatializationManager = GetParamWithSync(env, info, argc, nullptr);
     CHECK_AND_RETURN_RET_LOG(argc == PARAM0, NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_INPUT_INVALID),

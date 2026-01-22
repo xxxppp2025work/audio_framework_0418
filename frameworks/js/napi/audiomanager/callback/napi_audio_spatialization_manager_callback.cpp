@@ -915,7 +915,7 @@ int32_t NapiEffectModeChangeCallback::GetEffectModeChangeCbListSize()
     return effectModeChangeCbList_.size();
 }
 
-void NapiEffectModeChangeCallback::OnEffectModeChange(const SpatialAudioEffectMode &mode)
+void NapiEffectModeChangeCallback::OnEffectModeChange(const SpatialAudioSourceType &mode)
 {
     AUDIO_INFO_LOG("OnEffectModeChange by the specified device entered");
     std::lock_guard<std::mutex> lock(mutex_);

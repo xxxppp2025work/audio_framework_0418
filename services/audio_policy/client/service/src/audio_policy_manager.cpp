@@ -1905,7 +1905,7 @@ int32_t AudioPolicyManager::GetEffectMode()
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
-    int32_t ret = EFFECT_MODE_STEREO;
+    int32_t ret = SPATIAL_AUDIO_SOURCE_TYPE_STEREO;
     gsp->GetEffectMode(ret);
     return ret;
 }

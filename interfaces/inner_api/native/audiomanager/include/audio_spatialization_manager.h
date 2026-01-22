@@ -97,7 +97,7 @@ class AudioEffectModeChangeCallback {
 public:
     virtual ~AudioEffectModeChangeCallback() = default;
 
-    virtual void OnEffectModeChange(const SpatialAudioEffectMode &mode) = 0;
+    virtual void OnEffectModeChange(const SpatialAudioSourceType &mode) = 0;
 };
 
 class HeadTrackingDataRequestedChangeCallback {

@@ -76,7 +76,7 @@ public:
         const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor, const bool &enabled);
     void OnSpatializationEnabledChangeForBTDevice(
         const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor, const bool &enabled, const bool &headTrackingEnabled);
-    void OnEffectModeChange(const SpatialAudioEffectMode &mode);
+    void OnEffectModeChange(const SpatialAudioSourceType &mode);
 
 public:
     bool hasBTPermission_ = true;

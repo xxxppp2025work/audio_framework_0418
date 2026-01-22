@@ -1462,7 +1462,7 @@ int32_t AudioPolicyClientStubImpl::OnEffectModeChange(int32_t mode)
 {
     std::lock_guard<std::mutex> lockCbMap(effectModeChangeMutex_);
     for (const auto &callback : effectModeChangeCallbackList_) {
-        callback->OnEffectModeChange(SpatialAudioEffectMode(mode));
+        callback->OnEffectModeChange(SpatialAudioSourceType(mode));
     }
     return SUCCESS;
 }

@@ -344,7 +344,7 @@ void AudioPolicyClientHolder::OnSpatializationEnabledChangeForBTDevice(
     }
 }
 
-void AudioPolicyClientHolder::OnEffectModeChange(const SpatialAudioEffectMode &mode)
+void AudioPolicyClientHolder::OnEffectModeChange(const SpatialAudioSourceType &mode)
 {
     CHECK_AND_RETURN_LOG(audioPolicyClient_ != nullptr, "audioPolicyClient_ is nullptr.");
     AUDIO_INFO_LOG("AudioPolicyClientHolder::OnEffectModeChange");
@@ -353,7 +353,7 @@ void AudioPolicyClientHolder::OnEffectModeChange(const SpatialAudioEffectMode &m
         audioPolicyClient_->OnEffectModeChange(mode);
     } else {
         AUDIO_INFO_LOG("AudioPolicyClientHolder::OnEffectModeChange 0 0");
-        audioPolicyClient_->OnEffectModeChange(EFFECT_MODE_STEREO);
+        audioPolicyClient_->OnEffectModeChange(SPATIAL_AUDIO_SOURCE_TYPE_STEREO);
     }
 }
 } // namespace AudioStandard

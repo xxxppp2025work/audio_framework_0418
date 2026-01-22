@@ -137,7 +137,6 @@ struct HpaeDfxNodeInfo {
     std::string deviceName;
     std::string nodeName;
     SourceType sourceType;
-    AudioEncodingType encoding;
 };
 
 struct OffloadCallbackData {
@@ -161,6 +160,7 @@ public:
         OffloadCallbackData data {false, 0};
         return data;
     }
+    virtual void SetCollDelayCount(){};
 };
 
 class IOffloadCallback {

@@ -554,10 +554,10 @@ enum StreamChangeType : int32_t {
     STREAM_CHANGE_TYPE_STATE_CHANGE,
 };
 
-enum SpatialAudioEffectMode : int32_t {
-    EFFECT_MODE_STEREO,
-    EFFECT_MODE_AUDIO_VIVID,
-    EFFECT_MODE_MULTICHANNEL,
+enum SpatialAudioSourceType : int32_t {
+    SPATIAL_AUDIO_SOURCE_TYPE_STEREO,
+    SPATIAL_AUDIO_SOURCE_TYPE_AUDIO_VIVID,
+    SPATIAL_AUDIO_SOURCE_TYPE_MULTI_CHANNEL,
 };
 } // namespace AudioStandard
 } // namespace OHOS

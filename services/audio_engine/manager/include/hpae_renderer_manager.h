@@ -100,6 +100,7 @@ public:
     int32_t ConnectCoBufferNode(const std::shared_ptr<HpaeCoBufferNode> &coBufferNode) override;
     int32_t SetAuxiliarySinkEnable(bool isEnabled) override;
     int32_t DisConnectCoBufferNode(const std::shared_ptr<HpaeCoBufferNode> &coBufferNode) override;
+    bool IsBypassSpatializationForStereo() override;
 
 private:
     void SendRequest(Request &&request, const std::string &funcName, bool isInit = false);

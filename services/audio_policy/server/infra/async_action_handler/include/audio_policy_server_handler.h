@@ -130,7 +130,7 @@ public:
         std::string caller_;
         int32_t callerPid_ = -1;
         bool collaborationEnabled;
-        SpatialAudioEffectMode mode = EFFECT_MODE_STEREO;
+        SpatialAudioSourceType mode = SPATIAL_AUDIO_SOURCE_TYPE_STEREO;
     };
 
     struct RendererDeviceChangeEvent {
@@ -238,7 +238,7 @@ public:
     bool SendAdaptiveSpatialRenderingEnabledChangeForAnyDeviceEvent(
         const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool &enabled);
     bool SendBypassSpatialForStereo(const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, bool spatialization, bool headtracking);
-    bool SendEffectModeChangeEvent(SpatialAudioEffectMode mode);
+    bool SendEffectModeChangeEvent(SpatialAudioSourceType mode);
 protected:
     void ProcessEvent(const AppExecFwk::InnerEvent::Pointer &event) override;
 
@@ -306,9 +306,12 @@ private:
     std::vector<AudioCapturerInfo> GetCallbackCapturerInfoList(int32_t clientPid);
 
     bool IsForceGetDevByVolumeType(int32_t uid);
+    bool IsForceGetZoneDevice(int32_t uid);
     bool IsTargetDeviceForVolumeKeyEvent(int32_t pid, const VolumeEvent &volumeEvent);
     bool BuildStateChangedEvent(InterruptHint hintType, float &duckVolume,
         AudioSessionStateChangedEvent &stateChangedEvent);
+    void ValidatePreferredOutputDeviceCallback(int32_t clientPid,
+        std::vector<std::shared_ptr<AudioDeviceDescriptor>> &deviceDescs);
 
     std::mutex runnerMutex_;
     std::mutex handleMapMutex_;

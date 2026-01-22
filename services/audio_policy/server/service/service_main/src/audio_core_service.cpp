@@ -620,7 +620,7 @@ void AudioCoreService::CheckAndUpdateEffect(std::shared_ptr<AudioStreamDescripto
         return;
     }
 
-    SpatialAudioEffectMode effectMode = EFFECT_MODE_STEREO;
+    SpatialAudioSourceType effectMode = SPATIAL_AUDIO_SOURCE_TYPE_STEREO;
     std::vector<std::shared_ptr<AudioPipeInfo>> pipeList = pipeManager_->GetPipeList();
     for(auto pipe : pipeList) {
             pipe->id_, pipe->name_.c_str());
@@ -633,13 +633,13 @@ void AudioCoreService::CheckAndUpdateEffect(std::shared_ptr<AudioStreamDescripto
         }
     }
     if (streamDesc->streamInfo_.encoding == ENCODING_AUDIOVIVID) {
-        effectMode = EFFECT_MODE_AUDIO_VIVID;
+        effectMode = SPATIAL_AUDIO_SOURCE_TYPE_AUDIO_VIVID;
     } else if (streamDesc->streamInfo_.channels > STEREO) {
-        effectMode = EFFECT_MODE_MULTICHANNEL;
+        effectMode = SPATIAL_AUDIO_SOURCE_TYPE_MULTI_CHANNEL;
     }
     AUDIO_INFO_LOG("AudioCoreService::CheckAndUpdateEffect need update effectMode %{public}d", effectMode);
     // 通知hpaemanager音效模式变化 最终通知给audioeffectchain
-    HPAE::IHpaeManager::GetHpaeManager().HandleBypassSpatializationForStereo(effectMode == EFFECT_MODE_STEREO);
+    HPAE::IHpaeManager::GetHpaeManager().HandleBypassSpatializationForStereo(effectMode == SPATIAL_AUDIO_SOURCE_TYPE_STEREO);
     // AudioSpatializationService里面调用回调通知管家音效模式变化
     AudioSpatializationService::GetAudioSpatializationService().SetEffectMode(effectMode);
 
@@ -650,7 +650,7 @@ void AudioCoreService::CheckAndUpdateEffect(std::shared_ptr<AudioStreamDescripto
     }
     // 通知星闪、蓝牙空间音频、头动开关变化
     AudioSpatializationService::GetAudioSpatializationService().SetBypassSpatialForStereo(
-        streamDesc->newDeviceDescs_[0], effectMode == EFFECT_MODE_STEREO);
+        streamDesc->newDeviceDescs_[0], effectMode == SPATIAL_AUDIO_SOURCE_TYPE_STEREO);
 }
 
 int32_t AudioCoreService::StartClient(uint32_t sessionId)

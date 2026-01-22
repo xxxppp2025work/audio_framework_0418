@@ -83,7 +83,7 @@ public:
     int32_t RegisterSpatializationStateEventListener(const uint32_t sessionID, const StreamUsage streamUsage,
         const sptr<IRemoteObject> &object);
     int32_t UnregisterSpatializationStateEventListener(const uint32_t sessionID);
-    void UpdateCurrentDevice(const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice);
+    void UpdateCurrentDevice(const std::string macAddress);
     AudioSpatializationSceneType GetSpatializationSceneType();
     int32_t SetSpatializationSceneType(const AudioSpatializationSceneType spatializationSceneType);
     bool IsHeadTrackingDataRequested(const std::string &macAddress);
@@ -92,7 +92,7 @@ public:
     std::string GetCurrentDeviceAddress() const;
     void UpdateSpatializationSupported(const std::string encryptedAddress);
     int32_t GetEffectMode();
-    void SetEffectMode(SpatialAudioEffectMode mode);
+    void SetEffectMode(SpatialAudioSourceType mode);
 private:
     AudioSpatializationService()
         :audioPolicyServerHandler_(DelayedSingleton<AudioPolicyServerHandler>::GetInstance())
@@ -149,7 +149,7 @@ private:
     std::unordered_map<uint32_t, std::pair<std::shared_ptr<AudioSpatializationStateChangeCallback>, StreamUsage>>
         spatializationStateCBMap_;
     std::map<std::string, AudioSpatialDeviceState> addressToSpatialDeviceStateMap_;
-    SpatialAudioEffectMode effectMode_ = EFFECT_MODE_STEREO;
+    SpatialAudioSourceType effectMode_ = SPATIAL_AUDIO_SOURCE_TYPE_STEREO;
 };
 } // namespace AudioStandard
 } // namespace OHOS
