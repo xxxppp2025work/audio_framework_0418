@@ -1555,9 +1555,13 @@ void RendererInClientInner::GetSwitchInfo(IAudioStream::SwitchInfo& info)
     info.target = renderTarget_;
 
     if (rendererInfo_.isStatic) {
-        GetStaticBufferInfo(info.staticBufferInfo);
+        CHECK_AND_RETURN_LOG(clientBuffer_ != nullptr, "Client OHAudioBuffer is nullptr");
+        clientBuffer_->GetStaticPlayPosition(
+            info.staticbufferinfo.currentLoopTimes_, info.staticbufferinfo.curStaticDataPos_);
+        info.staticBufferInfo.sharedMemory_ = staticBufferInfo_.sharedMemory_;
+        info.staticBufferInfo.totalLoopTimes_ = staticBufferInfo_.totalLoopTimes_;
+        info.staticBufferEventCallback = audioStaticBufferEventCallback_;
     }
-    info.staticBufferEventCallback = audioStaticBufferEventCallback_;
     GetStreamSwitchInfo(info);
 
     {
