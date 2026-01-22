@@ -217,10 +217,10 @@ public:
 
     int32_t UnsetMicStateChangeCallback(const std::shared_ptr<AudioManagerMicStateChangeCallback> &callback);
 
-    int32_t SetAudioInterruptCallback(const uint32_t sessionID,
+    int32_t SetAudioInterruptCallback(const uint32_t streamId,
         const std::shared_ptr<AudioInterruptCallback> &callback, uint32_t clientUid, const int32_t zoneID = 0);
 
-    int32_t UnsetAudioInterruptCallback(const uint32_t sessionID, const int32_t zoneID = 0);
+    int32_t UnsetAudioInterruptCallback(const uint32_t streamId, const int32_t zoneID = 0);
 
     int32_t ActivateAudioInterrupt(
         AudioInterrupt &audioInterrupt, const int32_t zoneID = 0, const bool isUpdatedAudioStrategy = false);
@@ -313,10 +313,10 @@ public:
     int32_t UnsetSystemVolumeChangeCallback(const std::shared_ptr<SystemVolumeChangeCallback> &callback);
 
     int32_t CreateRendererClient(std::shared_ptr<AudioStreamDescriptor> &streamDesc,
-        uint32_t &flag, uint32_t &sessionId, std::string &networkId);
+        uint32_t &flag, uint32_t &streamId, std::string &networkId);
 
     int32_t CreateCapturerClient(
-        std::shared_ptr<AudioStreamDescriptor> streamDesc, uint32_t &flag, uint32_t &sessionId);
+        std::shared_ptr<AudioStreamDescriptor> streamDesc, uint32_t &flag, uint32_t &streamId);
 
     int32_t RegisterAudioRendererEventListener(const std::shared_ptr<AudioRendererStateChangeCallback> &callback);
 
@@ -332,9 +332,9 @@ public:
     int32_t UnregisterAudioCapturerEventListener(const int32_t clientPid);
 
     int32_t RegisterDeviceChangeWithInfoCallback(
-        const uint32_t sessionID, const std::weak_ptr<DeviceChangeWithInfoCallback> &callback);
+        const uint32_t streamId, const std::weak_ptr<DeviceChangeWithInfoCallback> &callback);
 
-    int32_t UnregisterDeviceChangeWithInfoCallback(const uint32_t sessionID);
+    int32_t UnregisterDeviceChangeWithInfoCallback(const uint32_t streamId);
 
     int32_t RegisterTracker(AudioMode &mode, AudioStreamChangeInfo &streamChangeInfo,
         const std::shared_ptr<AudioClientTracker> &clientTrackerObj);
@@ -418,7 +418,7 @@ public:
 
     void RecoverAudioPolicyCallbackClient();
 
-    std::vector<sptr<MicrophoneDescriptor>> GetAudioCapturerMicrophoneDescriptors(int32_t sessionID);
+    std::vector<sptr<MicrophoneDescriptor>> GetAudioCapturerMicrophoneDescriptors(int32_t streamId);
 
     std::vector<sptr<MicrophoneDescriptor>> GetAvailableMicrophones();
 
@@ -509,7 +509,7 @@ public:
 
     int32_t UpdateSpatialDeviceState(const AudioSpatialDeviceState audioSpatialDeviceState);
 
-    int32_t RegisterSpatializationStateEventListener(const uint32_t sessionID, const StreamUsage streamUsage,
+    int32_t RegisterSpatializationStateEventListener(const uint32_t streamId, const StreamUsage streamUsage,
         const std::shared_ptr<AudioSpatializationStateChangeCallback> &callback);
 
     int32_t ConfigDistributedRoutingRole(std::shared_ptr<AudioDeviceDescriptor> descriptor, CastType type);
@@ -518,7 +518,7 @@ public:
 
     int32_t UnsetDistributedRoutingRoleCallback();
 
-    int32_t UnregisterSpatializationStateEventListener(const uint32_t sessionID);
+    int32_t UnregisterSpatializationStateEventListener(const uint32_t streamId);
 
     int32_t RegisterAudioZoneClient(const sptr<IRemoteObject>& object);
 
@@ -623,7 +623,7 @@ public:
 
     void ResetClientTrackerStubMap();
 
-    void RemoveClientTrackerStub(int32_t sessionId);
+    void RemoveClientTrackerStub(int32_t streamId);
 
     void CheckAndRemoveClientTrackerStub(const AudioMode &mode, const AudioStreamChangeInfo &streamChangeInfo);
 
@@ -655,8 +655,8 @@ public:
     bool IsSupportInnerCaptureOffload();
     bool IsIntelligentNoiseReductionEnabledForCurrentDevice(SourceType sourceType);
     bool SetKaraokeParameters(DeviceType deviceType, const std::string &parameters);
-    int32_t SetAudioRouteCallback(uint32_t sessionId, std::shared_ptr<AudioRouteCallback> callback, uint32_t clientUid);
-    int32_t UnsetAudioRouteCallback(uint32_t sessionId);
+    int32_t SetAudioRouteCallback(uint32_t streamId, std::shared_ptr<AudioRouteCallback> callback, uint32_t clientUid);
+    int32_t UnsetAudioRouteCallback(uint32_t streamId);
 
     int32_t SetAudioSceneChangeCallback(const int32_t clientId,
         const std::shared_ptr<AudioManagerAudioSceneChangedCallback> &callback);
@@ -666,7 +666,7 @@ public:
 
     int32_t LoadSplitModule(const std::string &splitArgs, const std::string &networkId);
 
-    bool IsAllowedPlayback(const int32_t &uid, const int32_t &pid, const uint32_t sessionId,
+    bool IsAllowedPlayback(const int32_t &uid, const int32_t &pid, const uint32_t streamId,
         StreamUsage streamUsage, bool &silentControl);
 
     int32_t SetVoiceRingtoneMute(bool isMute);
@@ -685,7 +685,7 @@ public:
 
     bool GetVirtualCall();
 
-    int32_t SetInputDevice(const DeviceType deviceType, const uint32_t sessionId,
+    int32_t SetInputDevice(const DeviceType deviceType, const uint32_t streamId,
         const SourceType sourceType, bool isRunning);
 
     int32_t SetDeviceConnectionStatus(const std::shared_ptr<AudioDeviceDescriptor> &desc, const bool isConnected);

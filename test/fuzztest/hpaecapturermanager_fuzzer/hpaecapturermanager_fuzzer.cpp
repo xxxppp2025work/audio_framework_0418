@@ -169,7 +169,7 @@ void InitSourceInfo(HpaeSourceInfo &sourceInfo)
 void InitReloadStreamInfo(HpaeStreamInfo &streamInfo)
 {
     RoundStreamInfo(streamInfo);
-    streamInfo.sessionId = DEFAULT_SESSION_ID;
+    streamInfo.streamId = DEFAULT_SESSION_ID;
     streamInfo.streamType = STREAM_MUSIC;
     streamInfo.streamClassType = HPAE_STREAM_CLASS_TYPE_RECORD;
     streamInfo.deviceName = "Built_in_mic";
@@ -212,7 +212,7 @@ HpaeCaptureMoveInfo GetHpaeCaptureMoveInfo()
     HpaeCaptureMoveInfo moveInfo;
     HpaeNodeInfo nodeInfo;
     GetFuzzNodeInfo(nodeInfo);
-    moveInfo.sessionId = GetData<uint32_t>();
+    moveInfo.streamId = GetData<uint32_t>();
     moveInfo.sourceOutputNode = std::make_shared<HpaeSourceOutputNode>(nodeInfo);
     return moveInfo;
 }
@@ -228,69 +228,69 @@ static void WaitForMsgProcessing(std::shared_ptr<HpaeCapturerManager> &capturerM
 void StateControlFuzzTest(std::shared_ptr<HpaeCapturerManager> &capturerManager, HpaeStreamInfo &streamInfo,
     HpaeSourceOutputInfo &sourceOutputInfo)
 {
-    uint32_t sessionId = GetData<uint32_t>();
-    capturerManager->Start(sessionId);
+    uint32_t streamId = GetData<uint32_t>();
+    capturerManager->Start(streamId);
     WaitForMsgProcessing(capturerManager);
-    capturerManager->GetSourceOutputInfo(sessionId, sourceOutputInfo);
+    capturerManager->GetSourceOutputInfo(streamId, sourceOutputInfo);
     capturerManager->IsRunning();
     
-    capturerManager->Pause(sessionId);
+    capturerManager->Pause(streamId);
     WaitForMsgProcessing(capturerManager);
-    capturerManager->GetSourceOutputInfo(sessionId, sourceOutputInfo);
+    capturerManager->GetSourceOutputInfo(streamId, sourceOutputInfo);
     capturerManager->IsRunning();
 
-    capturerManager->Start(sessionId);
+    capturerManager->Start(streamId);
     bool isMute = GetData<bool>();
     capturerManager->SetMute(isMute);
     WaitForMsgProcessing(capturerManager);
-    capturerManager->GetSourceOutputInfo(sessionId, sourceOutputInfo);
+    capturerManager->GetSourceOutputInfo(streamId, sourceOutputInfo);
     capturerManager->IsRunning();
-    capturerManager->Flush(sessionId);
-    capturerManager->Drain(sessionId);
-    capturerManager->Stop(sessionId);
-    capturerManager->OnNodeStatusUpdate(sessionId, OPERATION_STOPPED);
+    capturerManager->Flush(streamId);
+    capturerManager->Drain(streamId);
+    capturerManager->Stop(streamId);
+    capturerManager->OnNodeStatusUpdate(streamId, OPERATION_STOPPED);
     WaitForMsgProcessing(capturerManager);
-    capturerManager->GetSourceOutputInfo(sessionId, sourceOutputInfo);
+    capturerManager->GetSourceOutputInfo(streamId, sourceOutputInfo);
     capturerManager->IsRunning();
 
-    capturerManager->Release(sessionId);
+    capturerManager->Release(streamId);
     WaitForMsgProcessing(capturerManager);
     
-    capturerManager->GetSourceOutputInfo(sessionId, sourceOutputInfo);
+    capturerManager->GetSourceOutputInfo(streamId, sourceOutputInfo);
     capturerManager->IsRunning();
 }
 
 void StateControlTest(std::shared_ptr<HpaeCapturerManager> &capturerManager, HpaeStreamInfo &streamInfo,
     HpaeSourceOutputInfo &sourceOutputInfo)
 {
-    capturerManager->Start(streamInfo.sessionId);
+    capturerManager->Start(streamInfo.streamId);
     WaitForMsgProcessing(capturerManager);
-    capturerManager->GetSourceOutputInfo(streamInfo.sessionId, sourceOutputInfo);
+    capturerManager->GetSourceOutputInfo(streamInfo.streamId, sourceOutputInfo);
     capturerManager->IsRunning();
     
-    capturerManager->Pause(streamInfo.sessionId);
+    capturerManager->Pause(streamInfo.streamId);
     WaitForMsgProcessing(capturerManager);
-    capturerManager->GetSourceOutputInfo(streamInfo.sessionId, sourceOutputInfo);
+    capturerManager->GetSourceOutputInfo(streamInfo.streamId, sourceOutputInfo);
     capturerManager->IsRunning();
 
-    capturerManager->Start(streamInfo.sessionId);
+    capturerManager->Start(streamInfo.streamId);
     bool isMute = true;
     capturerManager->SetMute(isMute);
     WaitForMsgProcessing(capturerManager);
-    capturerManager->GetSourceOutputInfo(streamInfo.sessionId, sourceOutputInfo);
+    capturerManager->GetSourceOutputInfo(streamInfo.streamId, sourceOutputInfo);
     capturerManager->IsRunning();
-    capturerManager->Flush(streamInfo.sessionId);
-    capturerManager->Drain(streamInfo.sessionId);
-    capturerManager->Stop(streamInfo.sessionId);
-    capturerManager->OnNodeStatusUpdate(streamInfo.sessionId, OPERATION_STOPPED);
+    capturerManager->Flush(streamInfo.streamId);
+    capturerManager->Drain(streamInfo.streamId);
+    capturerManager->Stop(streamInfo.streamId);
+    capturerManager->OnNodeStatusUpdate(streamInfo.streamId, OPERATION_STOPPED);
     WaitForMsgProcessing(capturerManager);
-    capturerManager->GetSourceOutputInfo(streamInfo.sessionId, sourceOutputInfo);
+    capturerManager->GetSourceOutputInfo(streamInfo.streamId, sourceOutputInfo);
     capturerManager->IsRunning();
 
-    capturerManager->Release(streamInfo.sessionId);
+    capturerManager->Release(streamInfo.streamId);
     WaitForMsgProcessing(capturerManager);
     
-    capturerManager->GetSourceOutputInfo(streamInfo.sessionId, sourceOutputInfo);
+    capturerManager->GetSourceOutputInfo(streamInfo.streamId, sourceOutputInfo);
     capturerManager->IsRunning();
 }
 
@@ -307,7 +307,7 @@ void HpaeCapturerManagerFuzzTest1()
     capturerManager->CreateStream(streamInfo);
     WaitForMsgProcessing(capturerManager);
     HpaeSourceOutputInfo sourceOutputInfo;
-    capturerManager->GetSourceOutputInfo(streamInfo.sessionId, sourceOutputInfo);
+    capturerManager->GetSourceOutputInfo(streamInfo.streamId, sourceOutputInfo);
 
     StateControlTest(capturerManager, streamInfo, sourceOutputInfo);
     capturerManager->OnNotifyQueue();
@@ -325,7 +325,7 @@ void HpaeCapturerManagerFuzzTest2()
     capturerManager->CreateStream(streamInfo);
     WaitForMsgProcessing(capturerManager);
     HpaeSourceOutputInfo sourceOutputInfo;
-    capturerManager->GetSourceOutputInfo(streamInfo.sessionId, sourceOutputInfo);
+    capturerManager->GetSourceOutputInfo(streamInfo.streamId, sourceOutputInfo);
     StateControlFuzzTest(capturerManager, streamInfo, sourceOutputInfo);
     capturerManager->OnNotifyQueue();
     capturerManager->DeInit();
@@ -344,7 +344,7 @@ void HpaeCapturerManagerFuzzTest3()
     capturerManager->CreateStream(streamInfo);
     WaitForMsgProcessing(capturerManager);
     HpaeSourceOutputInfo sourceOutputInfo;
-    capturerManager->GetSourceOutputInfo(streamInfo.sessionId, sourceOutputInfo);
+    capturerManager->GetSourceOutputInfo(streamInfo.streamId, sourceOutputInfo);
 
     StateControlFuzzTest(capturerManager, streamInfo, sourceOutputInfo);
     capturerManager->DeInit();
@@ -367,10 +367,10 @@ void HpaeCapturerManagerReloadFuzzTest1()
     capturerManager->CreateStream(streamInfo);
     WaitForMsgProcessing(capturerManager);
     HpaeSourceOutputInfo sourceOutputInfo;
-    capturerManager->GetSourceOutputInfo(streamInfo.sessionId, sourceOutputInfo);
+    capturerManager->GetSourceOutputInfo(streamInfo.streamId, sourceOutputInfo);
     capturerManager->ReloadCaptureManager(newSourceInfo);
     WaitForMsgProcessing(capturerManager);
-    capturerManager->GetSourceOutputInfo(streamInfo.sessionId, sourceOutputInfo);
+    capturerManager->GetSourceOutputInfo(streamInfo.streamId, sourceOutputInfo);
     capturerManager->DeInit();
 }
 
@@ -388,10 +388,10 @@ void HpaeCapturerManagerReloadFuzzTest2()
     capturerManager->CreateStream(streamInfo);
     WaitForMsgProcessing(capturerManager);
     HpaeSourceOutputInfo sourceOutputInfo;
-    capturerManager->GetSourceOutputInfo(streamInfo.sessionId, sourceOutputInfo);
+    capturerManager->GetSourceOutputInfo(streamInfo.streamId, sourceOutputInfo);
     capturerManager->ReloadCaptureManager(newSourceInfo);
     WaitForMsgProcessing(capturerManager);
-    capturerManager->GetSourceOutputInfo(streamInfo.sessionId, sourceOutputInfo);
+    capturerManager->GetSourceOutputInfo(streamInfo.streamId, sourceOutputInfo);
     capturerManager->DeInit();
 }
 
@@ -411,10 +411,10 @@ void HpaeCapturerManagerReloadFuzzTest3()
     capturerManager->CreateStream(streamInfo);
     WaitForMsgProcessing(capturerManager);
     HpaeSourceOutputInfo sourceOutputInfo;
-    capturerManager->GetSourceOutputInfo(streamInfo.sessionId, sourceOutputInfo);
+    capturerManager->GetSourceOutputInfo(streamInfo.streamId, sourceOutputInfo);
     capturerManager->ReloadCaptureManager(newSourceInfo);
     WaitForMsgProcessing(capturerManager);
-    capturerManager->GetSourceOutputInfo(streamInfo.sessionId, sourceOutputInfo);
+    capturerManager->GetSourceOutputInfo(streamInfo.streamId, sourceOutputInfo);
     capturerManager->DeInit();
 }
 
@@ -424,11 +424,11 @@ void MoveStreamFuzzTest()
     InitSourceInfo(sourceInfo);
     auto capturerManager = std::make_shared<HpaeCapturerManager>(sourceInfo);
     capturerManager->Init();
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     std::string sourceName = sourceInfo.sourceName;
-    capturerManager->MoveStream(sessionId, sourceName);
-    std::vector<uint32_t> sessionIds = {GetData<uint32_t>(), GetData<uint32_t>(), GetData<uint32_t>()};
-    capturerManager->MoveAllStream(sourceName, sessionIds);
+    capturerManager->MoveStream(streamId, sourceName);
+    std::vector<uint32_t> streamIds = {GetData<uint32_t>(), GetData<uint32_t>(), GetData<uint32_t>()};
+    capturerManager->MoveAllStream(sourceName, streamIds);
     capturerManager->DeInit();
 }
 
@@ -449,9 +449,9 @@ void OnRequestLatencyFuzzTest()
     InitSourceInfo(sourceInfo);
     auto capturerManager = std::make_shared<HpaeCapturerManager>(sourceInfo);
     capturerManager->Init();
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     uint64_t latency = 0;
-    capturerManager->OnRequestLatency(sessionId, latency);
+    capturerManager->OnRequestLatency(streamId, latency);
     capturerManager->DeInit();
 }
 
@@ -521,18 +521,18 @@ void CaptureEffectCreateFuzzTest()
     capturerManager->Init();
     WaitForMsgProcessing(capturerManager);
 
-    std::vector<uint32_t> sessionIds;
+    std::vector<uint32_t> streamIds;
 
     HpaeStreamInfo streamInfo;
     InitReloadStreamInfo(streamInfo);
     streamInfo.sourceType = GetData<SourceType>();
-    streamInfo.sessionId = GetData<uint32_t>();
-    sessionIds.push_back(streamInfo.sessionId);
+    streamInfo.streamId = GetData<uint32_t>();
+    streamIds.push_back(streamInfo.streamId);
 
     capturerManager->CreateStream(streamInfo);
 
-    for (uint32_t sessionId : sessionIds) {
-        capturerManager->DestroyStream(sessionId);
+    for (uint32_t streamId : streamIds) {
+        capturerManager->DestroyStream(streamId);
     }
 
     capturerManager->DeInit();
@@ -554,16 +554,16 @@ void StartWithEcAndMicRefFuzzTest()
     HpaeStreamInfo streamInfo;
     InitReloadStreamInfo(streamInfo);
     streamInfo.sourceType = GetData<SourceType>();
-    streamInfo.sessionId = GetData<uint32_t>();
+    streamInfo.streamId = GetData<uint32_t>();
 
     capturerManager->CreateStream(streamInfo);
     WaitForMsgProcessing(capturerManager);
 
-    capturerManager->Start(streamInfo.sessionId);
+    capturerManager->Start(streamInfo.streamId);
     WaitForMsgProcessing(capturerManager);
 
-    capturerManager->Stop(streamInfo.sessionId);
-    capturerManager->Release(streamInfo.sessionId);
+    capturerManager->Stop(streamInfo.streamId);
+    capturerManager->Release(streamInfo.streamId);
     capturerManager->DeInit();
 }
 
@@ -629,7 +629,7 @@ void RegisterReadCallbackFuzzTest()
 
     auto callback = std::make_shared<DummyCapturerStreamCallback>();
     CHECK_AND_RETURN(callback != nullptr);
-    capturerManager->RegisterReadCallback(streamInfo.sessionId, callback);
+    capturerManager->RegisterReadCallback(streamInfo.streamId, callback);
     WaitForMsgProcessing(capturerManager);
 
     uint32_t invalidSessionId = GetData<uint32_t>();
@@ -650,11 +650,11 @@ void CheckIfAnyStreamRunningFuzzTest()
 
     HpaeStreamInfo streamInfo;
     InitReloadStreamInfo(streamInfo);
-    streamInfo.sessionId = GetData<uint32_t>();
+    streamInfo.streamId = GetData<uint32_t>();
     capturerManager->CreateStream(streamInfo);
     WaitForMsgProcessing(capturerManager);
 
-    capturerManager->Start(streamInfo.sessionId);
+    capturerManager->Start(streamInfo.streamId);
     WaitForMsgProcessing(capturerManager);
 
     HpaeSourceInfo newSourceInfo;
@@ -693,7 +693,7 @@ void AddAllNodesToSourceAdvancedFuzzTest()
     nodeInfo.sceneType = GetData<HpaeProcessorType>();
 
     HpaeCaptureMoveInfo moveInfo;
-    moveInfo.sessionId = GetData<uint32_t>();
+    moveInfo.streamId = GetData<uint32_t>();
     moveInfo.sourceOutputNode = std::make_shared<HpaeSourceOutputNode>(nodeInfo);
 
     moveInfo.sessionInfo.state = GetData<HpaeSessionState>();
@@ -723,16 +723,16 @@ void DisConnectSceneClusterFromSourceInputClusterFuzzTest()
     HpaeStreamInfo streamInfo;
     InitReloadStreamInfo(streamInfo);
     streamInfo.sourceType = GetData<SourceType>();
-    streamInfo.sessionId = GetData<uint32_t>();
+    streamInfo.streamId = GetData<uint32_t>();
 
     capturerManager->CreateStream(streamInfo);
     WaitForMsgProcessing(capturerManager);
 
-    capturerManager->Start(streamInfo.sessionId);
+    capturerManager->Start(streamInfo.streamId);
     WaitForMsgProcessing(capturerManager);
 
-    capturerManager->Stop(streamInfo.sessionId);
-    capturerManager->Release(streamInfo.sessionId);
+    capturerManager->Stop(streamInfo.streamId);
+    capturerManager->Release(streamInfo.streamId);
 
     capturerManager->DeInit();
 }
@@ -754,12 +754,12 @@ void ConnectOutputSessionFuzzTest()
     HpaeStreamInfo streamInfo;
     InitReloadStreamInfo(streamInfo);
     streamInfo.sourceType = GetData<SourceType>();
-    streamInfo.sessionId = GetData<uint32_t>();
+    streamInfo.streamId = GetData<uint32_t>();
 
     capturerManager->CreateStream(streamInfo);
     WaitForMsgProcessing(capturerManager);
 
-    capturerManager->Start(streamInfo.sessionId);
+    capturerManager->Start(streamInfo.streamId);
 
     capturerManager->DeInit();
 }
@@ -777,15 +777,15 @@ void PauseFuzzTest()
 
     HpaeStreamInfo streamInfo;
     InitReloadStreamInfo(streamInfo);
-    streamInfo.sessionId = GetData<uint32_t>();
+    streamInfo.streamId = GetData<uint32_t>();
 
     capturerManager->CreateStream(streamInfo);
     WaitForMsgProcessing(capturerManager);
 
-    capturerManager->Start(streamInfo.sessionId);
+    capturerManager->Start(streamInfo.streamId);
     WaitForMsgProcessing(capturerManager);
 
-    capturerManager->Pause(streamInfo.sessionId);
+    capturerManager->Pause(streamInfo.streamId);
 
     capturerManager->DeInit();
 }
@@ -803,13 +803,13 @@ void SetStreamMuteFuzzTest()
 
     HpaeStreamInfo streamInfo;
     InitReloadStreamInfo(streamInfo);
-    streamInfo.sessionId = GetData<uint32_t>();
+    streamInfo.streamId = GetData<uint32_t>();
 
     capturerManager->CreateStream(streamInfo);
     WaitForMsgProcessing(capturerManager);
 
     bool isMute1 = GetData<bool>();
-    capturerManager->SetStreamMute(streamInfo.sessionId, isMute1);
+    capturerManager->SetStreamMute(streamInfo.streamId, isMute1);
     WaitForMsgProcessing(capturerManager);
 
     uint32_t invalidSessionId = GetData<uint32_t>();
@@ -831,7 +831,7 @@ void ReloadCaptureManagerFuzzTest()
 
     HpaeStreamInfo streamInfo;
     InitReloadStreamInfo(streamInfo);
-    streamInfo.sessionId = GetData<uint32_t>();
+    streamInfo.streamId = GetData<uint32_t>();
 
     capturerManager->CreateStream(streamInfo);
     WaitForMsgProcessing(capturerManager);
@@ -856,7 +856,7 @@ void DeInitFuzzTest()
 
     HpaeStreamInfo streamInfo;
     InitReloadStreamInfo(streamInfo);
-    streamInfo.sessionId = GetData<uint32_t>();
+    streamInfo.streamId = GetData<uint32_t>();
 
     capturerManager->CreateStream(streamInfo);
     WaitForMsgProcessing(capturerManager);
@@ -880,13 +880,13 @@ void GetSourceOutputInfoFuzzTest()
 
     HpaeStreamInfo streamInfo;
     InitReloadStreamInfo(streamInfo);
-    streamInfo.sessionId = GetData<uint32_t>();
+    streamInfo.streamId = GetData<uint32_t>();
 
     capturerManager->CreateStream(streamInfo);
     WaitForMsgProcessing(capturerManager);
 
     HpaeSourceOutputInfo sourceOutputInfo;
-    capturerManager->GetSourceOutputInfo(streamInfo.sessionId, sourceOutputInfo);
+    capturerManager->GetSourceOutputInfo(streamInfo.streamId, sourceOutputInfo);
     capturerManager->DeInit();
 }
 

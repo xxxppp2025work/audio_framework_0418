@@ -67,7 +67,7 @@ int32_t AudioStreamMonitor::RegisterAudioRendererDataTransferStateListener(
     AUDIO_INFO_LOG("Register audio stream monitor success");
     for (auto &item : audioStreamCheckers_) {
         if (item.second->GetAppUid() == param.clientUID || param.clientUID == CHECK_ALL_RENDER_UID) {
-            AUDIO_INFO_LOG("Find and init checker, sessionId = %{public}u, uid = %{public}d",
+            AUDIO_INFO_LOG("Find and init checker, streamId = %{public}u, uid = %{public}d",
                 item.first, param.clientUID);
             item.second->InitChecker(param, pid, callbackId);
             AudioStreamCheckerThread::GetInstance()->AddThreadTask(item.second);
@@ -102,21 +102,21 @@ void AudioStreamMonitor::OnCallback(int32_t pid, int32_t callbackId,
     if (audioServer_ == nullptr) {
         return;
     }
-    AUDIO_INFO_LOG("pid = %{public}d, callbackid = %{public}d, sessionId = %{public}d, type = %{public}d",
-        pid, callbackId, info.sessionId, info.stateChangeType);
+    AUDIO_INFO_LOG("pid = %{public}d, callbackid = %{public}d, streamId = %{public}d, type = %{public}d",
+        pid, callbackId, info.streamId, info.stateChangeType);
     audioServer_->OnDataTransferStateChange(pid, callbackId, info);
 }
 
 void AudioStreamMonitor::OnMuteCallback(const int32_t &pid, const int32_t &callbackId,
-    const int32_t &uid, const uint32_t &sessionId, const bool &isMuted)
+    const int32_t &uid, const uint32_t &streamId, const bool &isMuted)
 {
     std::lock_guard<std::mutex> lock(callbackMutex_);
     if (audioServer_ == nullptr) {
         return;
     }
-    AUDIO_INFO_LOG("pid = %{public}d, uid = %{public}d, sessionId = %{public}d, isMuted = %{public}d",
-        pid, uid, sessionId, isMuted);
-    audioServer_->OnMuteStateChange(pid, callbackId, uid, sessionId, isMuted);
+    AUDIO_INFO_LOG("pid = %{public}d, uid = %{public}d, streamId = %{public}d, isMuted = %{public}d",
+        pid, uid, streamId, isMuted);
+    audioServer_->OnMuteStateChange(pid, callbackId, uid, streamId, isMuted);
 }
 
 void AudioStreamMonitor::SetAudioServerPtr(DataTransferStateChangeCallbackForMonitor *ptr)
@@ -125,13 +125,13 @@ void AudioStreamMonitor::SetAudioServerPtr(DataTransferStateChangeCallbackForMon
     audioServer_ = ptr;
 }
 
-void AudioStreamMonitor::AddCheckForMonitor(uint32_t sessionId, std::shared_ptr<AudioStreamChecker> &checker)
+void AudioStreamMonitor::AddCheckForMonitor(uint32_t streamId, std::shared_ptr<AudioStreamChecker> &checker)
 {
     std::lock_guard<std::mutex> lock(regStatusMutex_);
-    AUDIO_INFO_LOG("Add checker for monitor, sessionId = %{public}u", sessionId);
-    auto iter = audioStreamCheckers_.find(sessionId);
+    AUDIO_INFO_LOG("Add checker for monitor, streamId = %{public}u", streamId);
+    auto iter = audioStreamCheckers_.find(streamId);
     if (iter == audioStreamCheckers_.end()) {
-        audioStreamCheckers_[sessionId] = checker;
+        audioStreamCheckers_[streamId] = checker;
         AUDIO_INFO_LOG("Add checker for monitor success, uid = %{public}d", checker->GetAppUid());
     }
     for (auto item : registerInfo_) {
@@ -160,19 +160,19 @@ void AudioStreamMonitor::OnCallbackAppDied(const int32_t pid)
     }
 }
 
-void AudioStreamMonitor::DeleteCheckForMonitor(uint32_t sessionId)
+void AudioStreamMonitor::DeleteCheckForMonitor(uint32_t streamId)
 {
     std::lock_guard<std::mutex> lock(regStatusMutex_);
     for (auto iter = audioStreamCheckers_.begin(); iter != audioStreamCheckers_.end();) {
-        if (iter->first == sessionId) {
-            AUDIO_INFO_LOG("Find checker and delete, sessionId = %{public}u", sessionId);
+        if (iter->first == streamId) {
+            AUDIO_INFO_LOG("Find checker and delete, streamId = %{public}u", streamId);
             AudioStreamCheckerThread::GetInstance()->DeleteThreadTask(iter->second);
             iter = audioStreamCheckers_.erase(iter);
         } else {
             iter++;
         }
     }
-    AUDIO_INFO_LOG("Can not find checker, sessionId = %{public}u", sessionId);
+    AUDIO_INFO_LOG("Can not find checker, streamId = %{public}u", streamId);
 }
 
 void AudioStreamMonitor::ReportStreamFreezen(int64_t intervalTime)
@@ -191,20 +191,20 @@ void AudioStreamMonitor::NotifyAppStateChange(const int32_t uid, bool isBackgrou
     }
 }
 
-void AudioStreamMonitor::UpdateMonitorVolume(const uint32_t &sessionId, const float &volume)
+void AudioStreamMonitor::UpdateMonitorVolume(const uint32_t &streamId, const float &volume)
 {
     Trace trace("AudioStreamMonitor::UpdateMonitorVolume");
     std::lock_guard<std::mutex> lock(regStatusMutex_);
-    auto iter = audioStreamCheckers_.find(sessionId);
+    auto iter = audioStreamCheckers_.find(streamId);
     if (iter != audioStreamCheckers_.end()) {
         iter->second->SetVolume(volume);
     }
 }
 
-int32_t AudioStreamMonitor::GetVolumeBySessionId(const uint32_t &sessionId, float &volume)
+int32_t AudioStreamMonitor::GetVolumeByStreamId(const uint32_t &streamId, float &volume)
 {
     std::lock_guard<std::mutex> lock(regStatusMutex_);
-    auto iter = audioStreamCheckers_.find(sessionId);
+    auto iter = audioStreamCheckers_.find(streamId);
     if (iter != audioStreamCheckers_.end()) {
         volume = iter->second->GetVolume();
         return SUCCESS;

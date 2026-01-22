@@ -431,7 +431,7 @@ int32_t AudioSpatializationService::UpdateSpatialDeviceState(const AudioSpatialD
     return SPATIALIZATION_SERVICE_OK;
 }
 
-int32_t AudioSpatializationService::RegisterSpatializationStateEventListener(const uint32_t sessionID,
+int32_t AudioSpatializationService::RegisterSpatializationStateEventListener(const uint32_t streamId,
     const StreamUsage streamUsage, const sptr<IRemoteObject> &object)
 {
     std::lock_guard<std::mutex> lock(spatializationStateChangeListnerMutex_);
@@ -446,14 +446,14 @@ int32_t AudioSpatializationService::RegisterSpatializationStateEventListener(con
     CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM,
         "failed to create spatialization state cb obj");
 
-    spatializationStateCBMap_[sessionID] = std::make_pair(callback, streamUsage);
+    spatializationStateCBMap_[streamId] = std::make_pair(callback, streamUsage);
     return SUCCESS;
 }
 
-int32_t AudioSpatializationService::UnregisterSpatializationStateEventListener(const uint32_t sessionID)
+int32_t AudioSpatializationService::UnregisterSpatializationStateEventListener(const uint32_t streamId)
 {
     std::lock_guard<std::mutex> lock(spatializationStateChangeListnerMutex_);
-    spatializationStateCBMap_.erase(sessionID);
+    spatializationStateCBMap_.erase(streamId);
     return SUCCESS;
 }
 
@@ -676,7 +676,7 @@ void AudioSpatializationService::HandleSpatializationStateChange(bool outputDevi
     for (auto it = spatializationStateCBMap_.begin(); it != spatializationStateCBMap_.end(); ++it) {
         std::shared_ptr<AudioSpatializationStateChangeCallback> spatializationStateChangeCb = (it->second).first;
         if (spatializationStateChangeCb == nullptr) {
-            AUDIO_ERR_LOG("spatializationStateChangeCb : nullptr for sessionID : %{public}d",
+            AUDIO_ERR_LOG("spatializationStateChangeCb : nullptr for streamId : %{public}d",
                 static_cast<int32_t>(it->first));
             it = spatializationStateCBMap_.erase(it);
             continue;

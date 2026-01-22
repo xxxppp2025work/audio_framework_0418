@@ -97,9 +97,9 @@ HWTEST(AudioPolicyUtilsUnitTest, AudioPolicyUtilsUnitTest_004, TestSize.Level1)
     std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>(descriptorType);;
     desc->networkId_ = LOCAL_NETWORK_ID;
     desc->deviceType_ = DEVICE_TYPE_BLUETOOTH_SCO;
-    int32_t sessionId = 0;
+    int32_t streamId = 0;
 
-    std::string ret = audioPolicyUtilsTest_->GetSinkName(desc, sessionId);
+    std::string ret = audioPolicyUtilsTest_->GetSinkName(desc, streamId);
     EXPECT_EQ(ret, PRIMARY_SPEAKER);
 }
 
@@ -119,10 +119,10 @@ HWTEST(AudioPolicyUtilsUnitTest, AudioPolicyUtilsUnitTest_005, TestSize.Level1)
     std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>(descriptorType);;
     desc->networkId_ = "";
     desc->deviceRole_ = DeviceRole::OUTPUT_DEVICE;
-    int32_t sessionId = 0;
+    int32_t streamId = 0;
     std::string test_result = "_out";
 
-    std::string ret = audioPolicyUtilsTest_->GetSinkName(desc, sessionId);
+    std::string ret = audioPolicyUtilsTest_->GetSinkName(desc, streamId);
     EXPECT_EQ(ret, test_result);
 }
 

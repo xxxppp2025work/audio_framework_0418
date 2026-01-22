@@ -156,15 +156,15 @@ void HpaeProcessCluster::ConnectMixerNode()
     return;
 }
 
-void HpaeProcessCluster::CreateGainNode(uint32_t sessionId, const HpaeNodeInfo &preNodeInfo)
+void HpaeProcessCluster::CreateGainNode(uint32_t streamId, const HpaeNodeInfo &preNodeInfo)
 {
-    if (!SafeGetMap(idGainMap_, sessionId)) {
+    if (!SafeGetMap(idGainMap_, streamId)) {
         HpaeNodeInfo gainNodeInfo = preNodeInfo;
-        idGainMap_[sessionId] = std::make_shared<HpaeGainNode>(gainNodeInfo);
+        idGainMap_[streamId] = std::make_shared<HpaeGainNode>(gainNodeInfo);
     }
 }
 
-void HpaeProcessCluster::CreateConverterNode(uint32_t sessionId, const HpaeNodeInfo &preNodeInfo)
+void HpaeProcessCluster::CreateConverterNode(uint32_t streamId, const HpaeNodeInfo &preNodeInfo)
 {
     AudioBasicFormat basicFormat;
     if (renderEffectNode_ != nullptr) {
@@ -179,38 +179,38 @@ void HpaeProcessCluster::CreateConverterNode(uint32_t sessionId, const HpaeNodeI
     outputNodeInfo.channels = channels == 0 ? sinkInfo_.channels : static_cast<AudioChannel>(channels);
     outputNodeInfo.channelLayout = channelLayout == 0 ? static_cast<AudioChannelLayout>(sinkInfo_.channelLayout) :
         static_cast<AudioChannelLayout>(channelLayout);
-    idConverterMap_[sessionId] = std::make_shared<HpaeAudioFormatConverterNode>(preNodeInfo, outputNodeInfo);
+    idConverterMap_[streamId] = std::make_shared<HpaeAudioFormatConverterNode>(preNodeInfo, outputNodeInfo);
     // if there is no loudness gain or effect, query information will not change
-    idConverterMap_[sessionId]->RegisterCallback(this);
+    idConverterMap_[streamId]->RegisterCallback(this);
     // processCluster comes with outputCluster, which has a limiter, so for converter in process cluster,
     // downmix normalization can be disabled to preserve the loudness of input
-    idConverterMap_[sessionId]->SetDownmixNormalization(false);
+    idConverterMap_[streamId]->SetDownmixNormalization(false);
 }
 
-void HpaeProcessCluster::CreateLoudnessGainNode(uint32_t sessionId, const HpaeNodeInfo &preNodeInfo)
+void HpaeProcessCluster::CreateLoudnessGainNode(uint32_t streamId, const HpaeNodeInfo &preNodeInfo)
 {
-    CHECK_AND_RETURN_LOG(!SafeGetMap(idLoudnessGainNodeMap_, sessionId),
-        "sessionId %{public}d loudnessGainNode already exist", sessionId);
+    CHECK_AND_RETURN_LOG(!SafeGetMap(idLoudnessGainNodeMap_, streamId),
+        "streamId %{public}d loudnessGainNode already exist", streamId);
     HpaeNodeInfo loudnessGainNodeInfo = preNodeInfo;
-    idLoudnessGainNodeMap_[sessionId] = std::make_shared<HpaeLoudnessGainNode>(loudnessGainNodeInfo);
+    idLoudnessGainNodeMap_[streamId] = std::make_shared<HpaeLoudnessGainNode>(loudnessGainNodeInfo);
 }
 
 void HpaeProcessCluster::Connect(const std::shared_ptr<OutputNode<HpaePcmBuffer *>> &preNode)
 {
     HpaeNodeInfo &preNodeInfo = preNode->GetNodeInfo();
-    uint32_t sessionId = preNodeInfo.sessionId;
-    AUDIO_INFO_LOG("sessionId is %{public}u, streamType is %{public}d, sceneType is %{public}d, "
+    uint32_t streamId = preNodeInfo.streamId;
+    AUDIO_INFO_LOG("streamId is %{public}u, streamType is %{public}d, sceneType is %{public}d, "
         "rate is %{public}u, ch is %{public}u, "
         "preNodeId %{public}u, preNodeName is %{public}s",
-        preNodeInfo.sessionId, preNodeInfo.streamType, preNodeInfo.sceneType,
+        preNodeInfo.streamId, preNodeInfo.streamType, preNodeInfo.sceneType,
         preNodeInfo.customSampleRate == 0 ? preNodeInfo.samplingRate : preNodeInfo.customSampleRate,
         preNodeInfo.channels, preNodeInfo.nodeId, preNodeInfo.nodeName.c_str());
     
     ConnectMixerNode();
-    mixerNode_->Connect(idGainMap_[sessionId]);
-    idGainMap_[sessionId]->Connect(idLoudnessGainNodeMap_[sessionId]);
-    idLoudnessGainNodeMap_[sessionId]->Connect(idConverterMap_[sessionId]);
-    idConverterMap_[sessionId]->Connect(preNode);
+    mixerNode_->Connect(idGainMap_[streamId]);
+    idGainMap_[streamId]->Connect(idLoudnessGainNodeMap_[streamId]);
+    idLoudnessGainNodeMap_[streamId]->Connect(idConverterMap_[streamId]);
+    idConverterMap_[streamId]->Connect(preNode);
     // update mixer node info
     HpaeNodeInfo tmpNodeinfo = mixerNode_->GetNodeInfo();
     tmpNodeinfo.streamType = preNodeInfo.streamType;
@@ -221,14 +221,14 @@ void HpaeProcessCluster::Connect(const std::shared_ptr<OutputNode<HpaePcmBuffer 
 
 void HpaeProcessCluster::DisConnect(const std::shared_ptr<OutputNode<HpaePcmBuffer *>> &preNode)
 {
-    uint32_t sessionId = preNode->GetNodeInfo().sessionId;
-    AUDIO_INFO_LOG("sessionId is %{public}u, streamType is %{public}d, sceneType is %{public}d",
-        sessionId, preNode->GetNodeInfo().streamType, preNode->GetNodeInfo().sceneType);
-    if (SafeGetMap(idConverterMap_, sessionId)) {
-        idConverterMap_[sessionId]->DisConnect(preNode);
-        idLoudnessGainNodeMap_[sessionId]->DisConnect(idConverterMap_[sessionId]);
-        idGainMap_[sessionId]->DisConnect(idLoudnessGainNodeMap_[sessionId]);
-        mixerNode_->DisConnect(idGainMap_[sessionId]);
+    uint32_t streamId = preNode->GetNodeInfo().streamId;
+    AUDIO_INFO_LOG("streamId is %{public}u, streamType is %{public}d, sceneType is %{public}d",
+        streamId, preNode->GetNodeInfo().streamType, preNode->GetNodeInfo().sceneType);
+    if (SafeGetMap(idConverterMap_, streamId)) {
+        idConverterMap_[streamId]->DisConnect(preNode);
+        idLoudnessGainNodeMap_[streamId]->DisConnect(idConverterMap_[streamId]);
+        idGainMap_[streamId]->DisConnect(idLoudnessGainNodeMap_[streamId]);
+        mixerNode_->DisConnect(idGainMap_[streamId]);
         AUDIO_INFO_LOG("Exist converterNode preOutNum is %{public}zu", mixerNode_->GetPreOutNum());
     }
     if (mixerNode_->GetPreOutNum() == 0) {
@@ -250,53 +250,53 @@ int32_t HpaeProcessCluster::CreateNodes(const std::shared_ptr<OutputNode<HpaePcm
 {
     CHECK_AND_RETURN_RET_LOG(preNode != nullptr, ERROR, "Fail create all nodes");
     HpaeNodeInfo &preNodeInfo = preNode->GetNodeInfo();
-    uint32_t sessionId = preNodeInfo.sessionId;
-    CreateConverterNode(sessionId, preNodeInfo);
-    CreateLoudnessGainNode(sessionId, preNodeInfo);
-    CreateGainNode(sessionId, preNodeInfo);
+    uint32_t streamId = preNodeInfo.streamId;
+    CreateConverterNode(streamId, preNodeInfo);
+    CreateLoudnessGainNode(streamId, preNodeInfo);
+    CreateGainNode(streamId, preNodeInfo);
     AUDIO_INFO_LOG("SessionId %{public}u, Success create all nodes: "
         "converterNodeId %{public}u, loudnessGainNodeId %{public}u, gainNodeId %{public}u",
-        sessionId, idConverterMap_[sessionId]->GetNodeId(), idLoudnessGainNodeMap_[sessionId]->GetNodeId(),
-        idGainMap_[sessionId]->GetNodeId());
+        streamId, idConverterMap_[streamId]->GetNodeId(), idLoudnessGainNodeMap_[streamId]->GetNodeId(),
+        idGainMap_[streamId]->GetNodeId());
     return SUCCESS;
 }
  
-int32_t HpaeProcessCluster::CheckNodes(uint32_t sessionId)
+int32_t HpaeProcessCluster::CheckNodes(uint32_t streamId)
 {
-    if (SafeGetMap(idConverterMap_, sessionId) && SafeGetMap(idLoudnessGainNodeMap_, sessionId) &&
-        SafeGetMap(idGainMap_, sessionId)) {
+    if (SafeGetMap(idConverterMap_, streamId) && SafeGetMap(idLoudnessGainNodeMap_, streamId) &&
+        SafeGetMap(idGainMap_, streamId)) {
         AUDIO_INFO_LOG("SessionId %{public}u, Success check nodes in this processcluster: "
             "converterNodeId %{public}u, loudnessGainNodeId %{public}u, gainNodeId %{public}u",
-            sessionId, idConverterMap_[sessionId]->GetNodeId(), idLoudnessGainNodeMap_[sessionId]->GetNodeId(),
-            idGainMap_[sessionId]->GetNodeId());
+            streamId, idConverterMap_[streamId]->GetNodeId(), idLoudnessGainNodeMap_[streamId]->GetNodeId(),
+            idGainMap_[streamId]->GetNodeId());
         return SUCCESS;
     }
-    AUDIO_INFO_LOG("SessionId %{public}u, No nodes in this processcluster, cant connect or destroy", sessionId);
+    AUDIO_INFO_LOG("SessionId %{public}u, No nodes in this processcluster, cant connect or destroy", streamId);
     return ERROR;
 }
  
-int32_t HpaeProcessCluster::DestroyNodes(uint32_t sessionId)
+int32_t HpaeProcessCluster::DestroyNodes(uint32_t streamId)
 {
-    CHECK_AND_RETURN_RET(CheckNodes(sessionId) == SUCCESS, ERROR);
-    idConverterMap_.erase(sessionId);
-    idLoudnessGainNodeMap_.erase(sessionId);
-    idGainMap_.erase(sessionId);
-    AUDIO_INFO_LOG("SessionId %{public}u, Success destroy all nodes", sessionId);
+    CHECK_AND_RETURN_RET(CheckNodes(streamId) == SUCCESS, ERROR);
+    idConverterMap_.erase(streamId);
+    idLoudnessGainNodeMap_.erase(streamId);
+    idGainMap_.erase(streamId);
+    AUDIO_INFO_LOG("SessionId %{public}u, Success destroy all nodes", streamId);
     return SUCCESS;
 }
 
-void HpaeProcessCluster::InitEffectBuffer(const uint32_t sessionId)
+void HpaeProcessCluster::InitEffectBuffer(const uint32_t streamId)
 {
     CHECK_AND_RETURN_LOG(renderEffectNode_ != nullptr, "renderEffectNode is nullptr");
-    renderEffectNode_->InitEffectBuffer(sessionId);
-    AUDIO_INFO_LOG("init sessionId: %{public}u", sessionId);
+    renderEffectNode_->InitEffectBuffer(streamId);
+    AUDIO_INFO_LOG("init streamId: %{public}u", streamId);
 }
 
-int32_t HpaeProcessCluster::GetNodeInputFormatInfo(uint32_t sessionId, AudioBasicFormat &basicFormat)
+int32_t HpaeProcessCluster::GetNodeInputFormatInfo(uint32_t streamId, AudioBasicFormat &basicFormat)
 {
     // get format input from loundness gain node
-    if (SafeGetMap(idLoudnessGainNodeMap_, sessionId)) {
-        if (idLoudnessGainNodeMap_[sessionId]->IsLoudnessAlgoOn()) { // loundess algorithm needs 48k sample rate
+    if (SafeGetMap(idLoudnessGainNodeMap_, streamId)) {
+        if (idLoudnessGainNodeMap_[streamId]->IsLoudnessAlgoOn()) { // loundess algorithm needs 48k sample rate
             basicFormat.rate = SAMPLE_RATE_48000;
             basicFormat.audioChannelInfo.numChannels = sinkInfo_.channels;
             basicFormat.audioChannelInfo.channelLayout = static_cast<AudioChannelLayout>(sinkInfo_.channelLayout);
@@ -372,14 +372,14 @@ bool HpaeProcessCluster::CheckNeedNotifyEffectNode(HpaeSinkInfo sinkInfo)
     return true;
 }
 
-std::shared_ptr<HpaeGainNode> HpaeProcessCluster::GetGainNodeById(uint32_t sessionId) const
+std::shared_ptr<HpaeGainNode> HpaeProcessCluster::GetGainNodeById(uint32_t streamId) const
 {
-    return SafeGetMap(idGainMap_, sessionId);
+    return SafeGetMap(idGainMap_, streamId);
 }
 
-std::shared_ptr<HpaeAudioFormatConverterNode> HpaeProcessCluster::GetConverterNodeById(uint32_t sessionId) const
+std::shared_ptr<HpaeAudioFormatConverterNode> HpaeProcessCluster::GetConverterNodeById(uint32_t streamId) const
 {
-    return SafeGetMap(idConverterMap_, sessionId);
+    return SafeGetMap(idConverterMap_, streamId);
 }
 
 void HpaeProcessCluster::SetConnectedFlag(bool flag)
@@ -401,24 +401,24 @@ int32_t HpaeProcessCluster::SetupAudioLimiter()
     return ERROR;
 }
 
-int32_t HpaeProcessCluster::SetLoudnessGain(uint32_t sessionId, float loudnessGain)
+int32_t HpaeProcessCluster::SetLoudnessGain(uint32_t streamId, float loudnessGain)
 {
-    AUDIO_INFO_LOG("set sessionId %{public}d loudness gain to %{public}f", sessionId, loudnessGain);
-    std::shared_ptr<HpaeLoudnessGainNode> loudneesGainNode = SafeGetMap(idLoudnessGainNodeMap_, sessionId);
+    AUDIO_INFO_LOG("set streamId %{public}d loudness gain to %{public}f", streamId, loudnessGain);
+    std::shared_ptr<HpaeLoudnessGainNode> loudneesGainNode = SafeGetMap(idLoudnessGainNodeMap_, streamId);
     CHECK_AND_RETURN_RET_LOG(loudneesGainNode, ERROR,
-        "sessionId %{public}d loudnessGainNode doesNodeExists", sessionId);
+        "streamId %{public}d loudnessGainNode doesNodeExists", streamId);
     return loudneesGainNode->SetLoudnessGain(loudnessGain);
 }
 
-uint64_t HpaeProcessCluster::GetLatency(uint32_t sessionId)
+uint64_t HpaeProcessCluster::GetLatency(uint32_t streamId)
 {
     uint64_t latency = 0;
 
-    latency += SafeGetMap(idConverterMap_, sessionId) ? idConverterMap_[sessionId]->GetLatency() : 0;
+    latency += SafeGetMap(idConverterMap_, streamId) ? idConverterMap_[streamId]->GetLatency() : 0;
 
-    latency += SafeGetMap(idLoudnessGainNodeMap_, sessionId) ? idLoudnessGainNodeMap_[sessionId]->GetLatency() : 0;
+    latency += SafeGetMap(idLoudnessGainNodeMap_, streamId) ? idLoudnessGainNodeMap_[streamId]->GetLatency() : 0;
 
-    latency += SafeGetMap(idGainMap_, sessionId) ? idGainMap_[sessionId]->GetLatency() : 0;
+    latency += SafeGetMap(idGainMap_, streamId) ? idGainMap_[streamId]->GetLatency() : 0;
 
     latency += mixerNode_ ? mixerNode_->GetLatency() : 0;
 

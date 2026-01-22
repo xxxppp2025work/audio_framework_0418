@@ -49,7 +49,7 @@ shared_ptr<AudioDeviceDescriptor> PairDeviceRouter::GetCallRenderDevice(StreamUs
 }
 
 shared_ptr<AudioDeviceDescriptor> PairDeviceRouter::GetCallCaptureDevice(SourceType sourceType, int32_t clientUID,
-    const uint32_t sessionID)
+    const uint32_t streamId)
 {
     auto id = AudioActiveDevice::GetInstance().GetCurrentOutputDevice().deviceId_;
     auto desc = AudioDeviceManager::GetAudioDeviceManager().FindConnectedDeviceById(id);
@@ -124,7 +124,7 @@ vector<shared_ptr<AudioDeviceDescriptor>> PairDeviceRouter::DecideRingRenderDevi
 }
 
 shared_ptr<AudioDeviceDescriptor> PairDeviceRouter::GetRecordCaptureDevice(SourceType sourceType, int32_t clientUID,
-    const uint32_t sessionID)
+    const uint32_t streamId)
 {
     if (AudioDeviceManager::GetAudioDeviceManager().GetScoState()) {
         std::string scoMac = Bluetooth::AudioHfpManager::GetAudioScoDeviceMac();

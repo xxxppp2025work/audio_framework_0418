@@ -64,7 +64,7 @@ void AudioBackgroundManager::SubscribeBackgroundTask()
     }
 }
 
-bool AudioBackgroundManager::IsAllowedPlayback(const int32_t &uid, const int32_t &pid, const uint32_t sessionId,
+bool AudioBackgroundManager::IsAllowedPlayback(const int32_t &uid, const int32_t &pid, const uint32_t streamId,
     StreamUsage streamUsage, bool &silentControl)
 {
     std::lock_guard<std::mutex> lock(appStatesMapMutex_);
@@ -78,7 +78,7 @@ bool AudioBackgroundManager::IsAllowedPlayback(const int32_t &uid, const int32_t
     AUDIO_INFO_LOG("appStatesMap_ start pid: %{public}d with hasSession: %{public}d, isBack: %{public}d, "
         "hasBackgroundTask: %{public}d, isFreeze: %{public}d, isSystem: %{public}d", pid, appState.hasSession,
         appState.isBack, appState.hasBackTask, appState.isFreeze, appState.isSystem);
-    StartStreamInfo startStreamInfo = {uid, pid, sessionId};
+    StartStreamInfo startStreamInfo = {uid, pid, streamId};
     if (!(appState.isBack && !appState.isSystem)) {
         streamCollector_.HandleStartStreamMuteState(startStreamInfo, false, false, silentControl);
         return true;

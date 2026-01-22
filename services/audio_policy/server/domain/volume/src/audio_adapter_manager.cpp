@@ -816,20 +816,20 @@ void AudioAdapterManager::SetOffloadVolume(AudioStreamType streamType, float vol
     IPCSkeleton::SetCallingIdentity(identity);
 }
 
-void AudioAdapterManager::SetOffloadSessionId(uint32_t sessionId, OffloadAdapter offloadAdapter)
+void AudioAdapterManager::SetOffloadSessionId(uint32_t streamId, OffloadAdapter offloadAdapter)
 {
-    if (sessionId < MIN_STREAMID || sessionId > MAX_STREAMID) {
-        AUDIO_PRERELEASE_LOGE("set sessionId[%{public}d] error", sessionId);
+    if (streamId < MIN_STREAMID || streamId > MAX_STREAMID) {
+        AUDIO_PRERELEASE_LOGE("set streamId[%{public}d] error", streamId);
     } else {
-        AUDIO_PRERELEASE_LOGI("set sessionId[%{public}d]", sessionId);
+        AUDIO_PRERELEASE_LOGI("set streamId[%{public}d]", streamId);
     }
-    offloadSessionID_[offloadAdapter] = sessionId;
+    offloadSessionID_[offloadAdapter] = streamId;
 }
 
 void AudioAdapterManager::ResetOffloadSessionId(OffloadAdapter offloadAdapter)
 {
     if (offloadSessionID_[offloadAdapter].has_value()) {
-        AUDIO_PRERELEASE_LOGI("reset offload sessionId[%{public}d]", offloadSessionID_[offloadAdapter].value());
+        AUDIO_PRERELEASE_LOGI("reset offload streamId[%{public}d]", offloadSessionID_[offloadAdapter].value());
         offloadSessionID_[offloadAdapter].reset();
     }
 }
@@ -1178,8 +1178,8 @@ void AudioAdapterManager::UpdateVolumeForStream(std::shared_ptr<AudioStreamDescr
     SetVolumeDb(desc, volumeType);
     UpdateVolumeForLowLatency(desc, volumeType);
     HILOG_COMM_INFO("[UpdateVolumeForStreams]volume: %{public}d, mute: %{public}d for stream type %{public}d, "
-        "device: %{public}s, sessionId: %{public}d", volumeLevel, GetStreamMuteInternal(desc, volumeType),
-        volumeType, desc->GetName().c_str(), targetStream->sessionId_);
+        "device: %{public}s, streamId: %{public}d", volumeLevel, GetStreamMuteInternal(desc, volumeType),
+        volumeType, desc->GetName().c_str(), targetStream->streamId_);
     
     volumeDataMaintainer_.SaveVolumeUpdateStateToMap(desc, volumeType, false);
     AudioVolumeManager::GetInstance().SetSharedAbsVolumeScene(IsAbsVolumeScene());
@@ -1203,8 +1203,8 @@ void AudioAdapterManager::UpdateVolumeForStreams()
         SetVolumeDb(desc, volumeType);
         UpdateVolumeForLowLatency(desc, volumeType);
         HILOG_COMM_INFO("[UpdateVolumeForStreams]volume: %{public}d, mute: %{public}d for stream type %{public}d, "
-            "device: %{public}s, sessionId: %{public}d", volumeLevel, GetStreamMuteInternal(desc, volumeType),
-            volumeType, desc->GetName().c_str(), streamDesc->sessionId_);
+            "device: %{public}s, streamId: %{public}d", volumeLevel, GetStreamMuteInternal(desc, volumeType),
+            volumeType, desc->GetName().c_str(), streamDesc->streamId_);
     }
     AudioVolumeManager::GetInstance().SetSharedAbsVolumeScene(IsAbsVolumeScene());
 }
@@ -3653,10 +3653,10 @@ void AudioAdapterManager::SetPrimarySinkExist(bool isPrimarySinkExist)
     isPrimarySinkExist_ = isPrimarySinkExist;
 }
 
-void AudioAdapterManager::SetOffloadVolumeForStreamVolumeChange(int32_t sessionId)
+void AudioAdapterManager::SetOffloadVolumeForStreamVolumeChange(int32_t streamId)
 {
     struct VolumeValues volumes = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
-    float volumeDb = AudioVolume::GetInstance()->GetVolume(sessionId, STREAM_MUSIC, OFFLOAD_CLASS, &volumes);
+    float volumeDb = AudioVolume::GetInstance()->GetVolume(streamId, STREAM_MUSIC, OFFLOAD_CLASS, &volumes);
     SetOffloadVolume(STREAM_MUSIC, volumeDb, OFFLOAD_CLASS);
 }
 
@@ -3681,11 +3681,11 @@ void AudioAdapterManager::UpdateRingerMuteByRingerMode(std::shared_ptr<AudioDevi
     AUDIO_INFO_LOG("update mute: %{public}d for ring by ringermode: %{public}d", mute, ringerMode_);
 }
 
-void AudioAdapterManager::SetDualStreamVolumeMute(int32_t sessionId, bool isDualMute)
+void AudioAdapterManager::SetDualStreamVolumeMute(int32_t streamId, bool isDualMute)
 {
-    AudioVolume::GetInstance()->SetDualStreamVolumeMute(sessionId, isDualMute);
+    AudioVolume::GetInstance()->SetDualStreamVolumeMute(streamId, isDualMute);
     struct VolumeValues volumes = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
-    float volumeDb = AudioVolume::GetInstance()->GetVolume(sessionId, STREAM_MUSIC, OFFLOAD_CLASS, &volumes);
+    float volumeDb = AudioVolume::GetInstance()->GetVolume(streamId, STREAM_MUSIC, OFFLOAD_CLASS, &volumes);
     SetOffloadVolume(STREAM_MUSIC, volumeDb, OFFLOAD_CLASS);
 }
 

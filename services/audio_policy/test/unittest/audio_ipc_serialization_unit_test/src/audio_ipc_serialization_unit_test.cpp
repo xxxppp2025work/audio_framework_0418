@@ -244,7 +244,7 @@ HWTEST(AudioIpcSerializationUnitTest, AudioStreamDescriptor_001, TestSize.Level1
     descriptor.rendererInfo_.streamUsage = STREAM_USAGE_MUSIC;
     descriptor.capturerInfo_.sourceType = SOURCE_TYPE_REMOTE_CAST;
     descriptor.appInfo_ = { TEST_VALUE_1, TEST_VALUE_2, TEST_VALUE_3, TEST_VALUE_4 };
-    descriptor.sessionId_ = TEST_VALUE_1;
+    descriptor.streamId_ = TEST_VALUE_1;
     descriptor.callerUid_ = TEST_VALUE_2;
     descriptor.callerPid_ = TEST_VALUE_3;
     descriptor.streamAction_ = AUDIO_STREAM_ACTION_MOVE;
@@ -264,7 +264,7 @@ HWTEST(AudioIpcSerializationUnitTest, AudioStreamDescriptor_001, TestSize.Level1
     EXPECT_EQ(newDescriptor->rendererInfo_.streamUsage, descriptor.rendererInfo_.streamUsage);
     EXPECT_EQ(newDescriptor->capturerInfo_.sourceType, descriptor.capturerInfo_.sourceType);
     EXPECT_TRUE(IsAppInfoEqual(newDescriptor->appInfo_, descriptor.appInfo_));
-    EXPECT_EQ(newDescriptor->sessionId_, descriptor.sessionId_);
+    EXPECT_EQ(newDescriptor->streamId_, descriptor.streamId_);
     EXPECT_EQ(newDescriptor->callerUid_, descriptor.callerUid_);
     EXPECT_EQ(newDescriptor->callerPid_, descriptor.callerPid_);
     EXPECT_EQ(newDescriptor->streamAction_, descriptor.streamAction_);

@@ -273,7 +273,7 @@ HWTEST(AudioUtilsUnitTest, CallEndAndClear_002, TestSize.Level0)
 HWTEST(AudioUtilsUnitTest, AudioLatencyMeasurement_001, TestSize.Level1)
 {
     AudioLatencyMeasurement audioLatencyMeasurement(44100, 2, 16, "com.example.null", 1);
-    EXPECT_EQ(audioLatencyMeasurement.sessionId_, 1);
+    EXPECT_EQ(audioLatencyMeasurement.streamId_, 1);
 }
 
 /**

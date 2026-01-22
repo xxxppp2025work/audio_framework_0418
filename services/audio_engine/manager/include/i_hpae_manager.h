@@ -67,37 +67,37 @@ public:
     virtual int32_t GetAllSinks() = 0;
 
     virtual int32_t CreateStream(const HpaeStreamInfo &streamInfo) = 0;
-    virtual int32_t DestroyStream(HpaeStreamClassType streamClassType, uint32_t sessionId) = 0;
-    virtual int32_t Start(HpaeStreamClassType streamClassType, uint32_t sessionId) = 0;
-    virtual int32_t StartWithSyncId(HpaeStreamClassType streamClassType, uint32_t sessionId, int32_t syncId) = 0;
-    virtual int32_t Pause(HpaeStreamClassType streamClassType, uint32_t sessionId) = 0;
-    virtual int32_t Flush(HpaeStreamClassType streamClassType, uint32_t sessionId) = 0;
-    virtual int32_t Drain(HpaeStreamClassType streamClassType, uint32_t sessionId) = 0;
-    virtual int32_t Stop(HpaeStreamClassType streamClassType, uint32_t sessionId) = 0;
-    virtual int32_t Release(HpaeStreamClassType streamClassType, uint32_t sessionId) = 0;
-    virtual int32_t RegisterStatusCallback(HpaeStreamClassType streamClassType, uint32_t sessionId,
+    virtual int32_t DestroyStream(HpaeStreamClassType streamClassType, uint32_t streamId) = 0;
+    virtual int32_t Start(HpaeStreamClassType streamClassType, uint32_t streamId) = 0;
+    virtual int32_t StartWithSyncId(HpaeStreamClassType streamClassType, uint32_t streamId, int32_t syncId) = 0;
+    virtual int32_t Pause(HpaeStreamClassType streamClassType, uint32_t streamId) = 0;
+    virtual int32_t Flush(HpaeStreamClassType streamClassType, uint32_t streamId) = 0;
+    virtual int32_t Drain(HpaeStreamClassType streamClassType, uint32_t streamId) = 0;
+    virtual int32_t Stop(HpaeStreamClassType streamClassType, uint32_t streamId) = 0;
+    virtual int32_t Release(HpaeStreamClassType streamClassType, uint32_t streamId) = 0;
+    virtual int32_t RegisterStatusCallback(HpaeStreamClassType streamClassType, uint32_t streamId,
         const std::weak_ptr<IStreamStatusCallback> &callback) = 0;
 
-    virtual int32_t RegisterReadCallback(uint32_t sessionId,
+    virtual int32_t RegisterReadCallback(uint32_t streamId,
         const std::weak_ptr<ICapturerStreamCallback> &callback) = 0;
-    virtual int32_t GetSourceOutputInfo(uint32_t sessionId, HpaeStreamInfo &streamInfo) = 0;
+    virtual int32_t GetSourceOutputInfo(uint32_t streamId, HpaeStreamInfo &streamInfo) = 0;
 
-    virtual int32_t SetClientVolume(uint32_t sessionId, float volume) = 0;
-    virtual int32_t SetLoudnessGain(uint32_t sessionId, float loudnessGain) = 0;
-    virtual int32_t SetRate(uint32_t sessionId, int32_t rate) = 0;
-    virtual int32_t SetAudioEffectMode(uint32_t sessionId, int32_t effectMode) = 0;
-    virtual int32_t GetAudioEffectMode(uint32_t sessionId, int32_t &effectMode) = 0;
-    virtual int32_t SetPrivacyType(uint32_t sessionId, int32_t privacyType) = 0;
-    virtual int32_t GetPrivacyType(uint32_t sessionId, int32_t &privacyType) = 0;
-    virtual int32_t RegisterWriteCallback(uint32_t sessionId, const std::weak_ptr<IStreamCallback> &callback) = 0;
+    virtual int32_t SetClientVolume(uint32_t streamId, float volume) = 0;
+    virtual int32_t SetLoudnessGain(uint32_t streamId, float loudnessGain) = 0;
+    virtual int32_t SetRate(uint32_t streamId, int32_t rate) = 0;
+    virtual int32_t SetAudioEffectMode(uint32_t streamId, int32_t effectMode) = 0;
+    virtual int32_t GetAudioEffectMode(uint32_t streamId, int32_t &effectMode) = 0;
+    virtual int32_t SetPrivacyType(uint32_t streamId, int32_t privacyType) = 0;
+    virtual int32_t GetPrivacyType(uint32_t streamId, int32_t &privacyType) = 0;
+    virtual int32_t RegisterWriteCallback(uint32_t streamId, const std::weak_ptr<IStreamCallback> &callback) = 0;
 
-    virtual int32_t SetOffloadPolicy(uint32_t sessionId, int32_t state) = 0;
-    virtual size_t GetWritableSize(uint32_t sessionId) = 0;
+    virtual int32_t SetOffloadPolicy(uint32_t streamId, int32_t state) = 0;
+    virtual size_t GetWritableSize(uint32_t streamId) = 0;
     virtual int32_t UpdateSpatializationState(
-        uint32_t sessionId, bool spatializationEnabled, bool headTrackingEnabled) = 0;
-    virtual int32_t UpdateMaxLength(uint32_t sessionId, uint32_t maxLength) = 0;
-    virtual int32_t SetOffloadRenderCallbackType(uint32_t sessionId, int32_t type) = 0;
-    virtual void SetSpeed(uint32_t sessionId, float speed) = 0;
+        uint32_t streamId, bool spatializationEnabled, bool headTrackingEnabled) = 0;
+    virtual int32_t UpdateMaxLength(uint32_t streamId, uint32_t maxLength) = 0;
+    virtual int32_t SetOffloadRenderCallbackType(uint32_t streamId, int32_t type) = 0;
+    virtual void SetSpeed(uint32_t streamId, float speed) = 0;
 
     // interfaces for render effect
     virtual void InitAudioEffectChainManager(const std::vector<EffectChain> &effectChains,
@@ -124,7 +124,7 @@ public:
     virtual int32_t SetOutputDevice(const uint32_t &renderId, const DeviceType &outputDevice) = 0;
     virtual int32_t SetVolumeInfo(const AudioVolumeType &volumeType, const float &systemVol) = 0;
     virtual int32_t SetMicrophoneMuteInfo(const bool &isMute) = 0;
-    virtual int32_t SetStreamVolumeInfo(const uint32_t &sessionId, const float &streamVol) = 0;
+    virtual int32_t SetStreamVolumeInfo(const uint32_t &streamId, const float &streamVol) = 0;
     virtual int32_t SetAudioEnhanceProperty(
         const AudioEffectPropertyArrayV3 &propertyArray, DeviceType deviceType = DEVICE_TYPE_NONE) = 0;
     virtual int32_t GetAudioEnhanceProperty(

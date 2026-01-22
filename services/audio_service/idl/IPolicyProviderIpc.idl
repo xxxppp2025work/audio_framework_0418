@@ -24,7 +24,7 @@ sequenceable audio_device_descriptor..OHOS.AudioStandard.AudioCapturerInfo;
 interface IPolicyProviderIpc {
     [ipccode 0] void GetProcessDeviceInfo([in] AudioProcessConfig config, [in] boolean lockFlag, [out] AudioDeviceDescriptor deviceInfo);
     void InitSharedVolume([out] sharedptr<AudioSharedMemory> buffer);
-    void NotifyCapturerAdded([in] AudioCapturerInfo capturerInfo, [in] AudioStreamInfo streamInfo, [in] unsigned int sessionId);
+    void NotifyCapturerAdded([in] AudioCapturerInfo capturerInfo, [in] AudioStreamInfo streamInfo, [in] unsigned int streamId);
     void NotifyWakeUpCapturerRemoved();
     void IsAbsVolumeSupported([out] boolean isSupported);
     void OffloadGetRenderPosition([out] unsigned int delayValue, [out] unsigned long sendDataSize, [out] unsigned int timeStamp);
@@ -32,7 +32,7 @@ interface IPolicyProviderIpc {
     void GetAndSaveClientType([in] unsigned int uid, [in] String bundleName);
     void GetMaxRendererInstances([out] int maxInstances);
     void IsSupportInnerCaptureOffload([out] boolean isSupported);
-    void NotifyCapturerRemoved([in] unsigned long sessionId);
+    void NotifyCapturerRemoved([in] unsigned long streamId);
     void LoadModernInnerCapSink([in] int innerCapId);
     void UnloadModernInnerCapSink([in] int innerCapId);
     void LoadModernOffloadCapSource();

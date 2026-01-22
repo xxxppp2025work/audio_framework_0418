@@ -103,26 +103,26 @@ void AudioCoreService::EventEntry::NotifyServiceReady()
 }
 
 int32_t AudioCoreService::EventEntry::CreateRendererClient(
-    std::shared_ptr<AudioStreamDescriptor> &streamDesc, uint32_t &flag, uint32_t &sessionId, std::string &networkId)
+    std::shared_ptr<AudioStreamDescriptor> &streamDesc, uint32_t &flag, uint32_t &streamId, std::string &networkId)
 {
     int32_t waitRet = WaitForServiceReady();
     CHECK_AND_RETURN_RET(waitRet != ERR_RETRY_IN_CLIENT, ERR_RETRY_IN_CLIENT);
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
-    coreService_->CreateRendererClient(streamDesc, flag, sessionId, networkId);
+    coreService_->CreateRendererClient(streamDesc, flag, streamId, networkId);
     return SUCCESS;
 }
 
 int32_t AudioCoreService::EventEntry::CreateCapturerClient(
-    std::shared_ptr<AudioStreamDescriptor> streamDesc, uint32_t &flag, uint32_t &sessionId)
+    std::shared_ptr<AudioStreamDescriptor> streamDesc, uint32_t &flag, uint32_t &streamId)
 {
     int32_t waitRet = WaitForServiceReady();
     CHECK_AND_RETURN_RET(waitRet != ERR_RETRY_IN_CLIENT, ERR_RETRY_IN_CLIENT);
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
-    coreService_->CreateCapturerClient(streamDesc, flag, sessionId);
+    coreService_->CreateCapturerClient(streamDesc, flag, streamId);
     return SUCCESS;
 }
 
-int32_t AudioCoreService::EventEntry::UpdateSessionOperation(uint32_t sessionId, SessionOperation operation,
+int32_t AudioCoreService::EventEntry::UpdateSessionOperation(uint32_t streamId, SessionOperation operation,
     SessionOperationMsg opMsg)
 {
     // This function is called frequently, add xcollie here to avoid freezing for a very long time
@@ -130,63 +130,63 @@ int32_t AudioCoreService::EventEntry::UpdateSessionOperation(uint32_t sessionId,
         nullptr, nullptr, AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
 
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
-    HILOG_COMM_INFO("[UpdateSessionOperation]withlock sessionId %{public}u, operation %{public}s, msg %{public}s",
-        sessionId, SessionOperationToString(operation), SessionOperationMsgToString(opMsg));
+    HILOG_COMM_INFO("[UpdateSessionOperation]withlock streamId %{public}u, operation %{public}s, msg %{public}s",
+        streamId, SessionOperationToString(operation), SessionOperationMsgToString(opMsg));
     switch (operation) {
         case SESSION_OPERATION_START:
-            return coreService_->StartClient(sessionId);
+            return coreService_->StartClient(streamId);
         case SESSION_OPERATION_PAUSE:
-            return coreService_->PauseClient(sessionId);
+            return coreService_->PauseClient(streamId);
         case SESSION_OPERATION_STOP:
-            return coreService_->StopClient(sessionId);
+            return coreService_->StopClient(streamId);
         case SESSION_OPERATION_RELEASE:
-            return coreService_->ReleaseClient(sessionId, opMsg);
+            return coreService_->ReleaseClient(streamId, opMsg);
         default:
             return SUCCESS;
     }
 }
 
-int32_t AudioCoreService::EventEntry::ReloadCaptureSession(uint32_t sessionId, SessionOperation operation)
+int32_t AudioCoreService::EventEntry::ReloadCaptureSession(uint32_t streamId, SessionOperation operation)
 {
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
-    return AudioCapturerSession::GetInstance().ReloadCaptureSession(sessionId, operation);
+    return AudioCapturerSession::GetInstance().ReloadCaptureSession(streamId, operation);
 }
 
-std::string AudioCoreService::EventEntry::GetAdapterNameBySessionId(uint32_t sessionId)
+std::string AudioCoreService::EventEntry::GetAdapterNameBySessionId(uint32_t streamId)
 {
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
-    return coreService_->GetAdapterNameBySessionId(sessionId);
+    return coreService_->GetAdapterNameBySessionId(streamId);
 }
 
-std::string AudioCoreService::EventEntry::GetModuleNameBySessionId(uint32_t sessionId)
+std::string AudioCoreService::EventEntry::GetModuleNameBySessionId(uint32_t streamId)
 {
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
-    return coreService_->GetModuleNameBySessionId(sessionId);
+    return coreService_->GetModuleNameBySessionId(streamId);
 }
 
-int32_t AudioCoreService::EventEntry::GetProcessDeviceInfoBySessionId(uint32_t sessionId,
+int32_t AudioCoreService::EventEntry::GetProcessDeviceInfoBySessionId(uint32_t streamId,
     AudioDeviceDescriptor &deviceInfo, AudioStreamInfo &streamInfo, bool &isUltraFast, bool isReloadProcess)
 {
     if (isReloadProcess) {
         // Get process from reload does not require lock
-        return coreService_->GetProcessDeviceInfoBySessionId(sessionId, deviceInfo, streamInfo, isUltraFast);
+        return coreService_->GetProcessDeviceInfoBySessionId(streamId, deviceInfo, streamInfo, isUltraFast);
     }
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
-    return coreService_->GetProcessDeviceInfoBySessionId(sessionId, deviceInfo, streamInfo, isUltraFast);
+    return coreService_->GetProcessDeviceInfoBySessionId(streamId, deviceInfo, streamInfo, isUltraFast);
 }
 
-uint32_t AudioCoreService::EventEntry::GenerateSessionId()
+uint32_t AudioCoreService::EventEntry::GenerateStreamId()
 {
-    return coreService_->GenerateSessionId();
+    return coreService_->GenerateStreamId();
 }
 
-int32_t AudioCoreService::EventEntry::SetDefaultOutputDevice(const DeviceType deviceType, const uint32_t sessionID,
+int32_t AudioCoreService::EventEntry::SetDefaultOutputDevice(const DeviceType deviceType, const uint32_t streamId,
     const StreamUsage streamUsage, bool isRunning, bool skipForce)
 {
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
-    AUDIO_INFO_LOG("withlock device %{public}d, sessionId %{public}u, streamUsage %{public}d, running %{public}d",
-        deviceType, sessionID, streamUsage, isRunning);
-    int32_t ret = coreService_->SetDefaultOutputDevice(deviceType, sessionID, streamUsage, isRunning, skipForce);
+    AUDIO_INFO_LOG("withlock device %{public}d, streamId %{public}u, streamUsage %{public}d, running %{public}d",
+        deviceType, streamId, streamUsage, isRunning);
+    int32_t ret = coreService_->SetDefaultOutputDevice(deviceType, streamId, streamUsage, isRunning, skipForce);
     return ret;
 }
 
@@ -315,12 +315,12 @@ int32_t AudioCoreService::EventEntry::SetDeviceActive(InternalDeviceType deviceT
     return coreService_->SetDeviceActive(deviceType, active, uid);
 }
 
-int32_t AudioCoreService::EventEntry::SetInputDevice(const DeviceType deviceType, const uint32_t sessionID,
+int32_t AudioCoreService::EventEntry::SetInputDevice(const DeviceType deviceType, const uint32_t streamId,
     const SourceType sourceType, bool isRunning)
 {
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
     AUDIO_INFO_LOG("withlock");
-    return coreService_->SetInputDevice(deviceType, sessionID, sourceType, isRunning);
+    return coreService_->SetInputDevice(deviceType, streamId, sourceType, isRunning);
 }
 
 std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioCoreService::EventEntry::GetPreferredOutputDeviceDescriptors(
@@ -425,10 +425,10 @@ vector<sptr<MicrophoneDescriptor>> AudioCoreService::EventEntry::GetAvailableMic
 }
 
 vector<sptr<MicrophoneDescriptor>> AudioCoreService::EventEntry::GetAudioCapturerMicrophoneDescriptors(
-    int32_t sessionId)
+    int32_t streamId)
 {
     std::shared_lock<std::shared_mutex> lock(eventMutex_);
-    return coreService_->GetAudioCapturerMicrophoneDescriptors(sessionId);
+    return coreService_->GetAudioCapturerMicrophoneDescriptors(streamId);
 }
 
 void AudioCoreService::EventEntry::OnReceiveUpdateDeviceNameEvent(const std::string macAddress,
@@ -518,17 +518,17 @@ void AudioCoreService::EventEntry::NotifyRemoteRenderState(
     coreService_->NotifyRemoteRenderState(networkId, condition, value);
 }
 
-int32_t AudioCoreService::EventEntry::OnCapturerSessionAdded(uint64_t sessionID, SessionInfo sessionInfo,
+int32_t AudioCoreService::EventEntry::OnCapturerSessionAdded(uint64_t streamId, SessionInfo sessionInfo,
     AudioStreamInfo streamInfo)
 {
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
-    return coreService_->OnCapturerSessionAdded(sessionID, sessionInfo, streamInfo);
+    return coreService_->OnCapturerSessionAdded(streamId, sessionInfo, streamInfo);
 }
 
-void AudioCoreService::EventEntry::OnCapturerSessionRemoved(uint64_t sessionID)
+void AudioCoreService::EventEntry::OnCapturerSessionRemoved(uint64_t streamId)
 {
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
-    coreService_->OnCapturerSessionRemoved(sessionID);
+    coreService_->OnCapturerSessionRemoved(streamId);
 }
 
 void AudioCoreService::EventEntry::CloseWakeUpAudioCapturer()
@@ -626,18 +626,18 @@ int32_t AudioCoreService::EventEntry::ReleaseOffloadPipe(AudioIOHandle id, uint3
 }
 
 int32_t AudioCoreService::EventEntry::SetRendererTarget(RenderTarget target, RenderTarget lastTarget,
-    uint32_t sessionId)
+    uint32_t streamId)
 {
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
     CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr, ERROR, "Injector::coreService_ is nullptr");
-    return coreService_->SetRendererTarget(target, lastTarget, sessionId);
+    return coreService_->SetRendererTarget(target, lastTarget, streamId);
 }
 
-int32_t AudioCoreService::EventEntry::StartInjection(uint32_t sessionId)
+int32_t AudioCoreService::EventEntry::StartInjection(uint32_t streamId)
 {
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
     CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr, ERROR, "Injector::coreService_ is nullptr");
-    return coreService_->StartInjection(sessionId);
+    return coreService_->StartInjection(streamId);
 }
 
 void AudioCoreService::EventEntry::RemoveIdForInjector(uint32_t streamId)
@@ -674,11 +674,11 @@ void AudioCoreService::EventEntry::OnCheckActiveMusicTime(const std::string &rea
     coreService_->OnCheckActiveMusicTime(reason);
 }
 
-int32_t AudioCoreService::EventEntry::CaptureConcurrentCheck(uint32_t sessionId)
+int32_t AudioCoreService::EventEntry::CaptureConcurrentCheck(uint32_t streamId)
 {
     std::lock_guard<std::shared_mutex> lock(eventMutex_);
     CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr, ERROR, "coreService_ is nullptr");
-    return coreService_->CaptureConcurrentCheck(sessionId);
+    return coreService_->CaptureConcurrentCheck(streamId);
 }
 
 void AudioCoreService::EventEntry::HandleDeviceConfigChanged(const std::shared_ptr<AudioDeviceDescriptor>

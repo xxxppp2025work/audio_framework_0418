@@ -55,18 +55,18 @@ public:
         BluetoothOffloadState state, const std::string &deviceName = "",
         const std::string &networkId = LOCAL_NETWORK_ID);
     int32_t ReleaseActiveDeviceRouteProxy(DeviceType deviceType, DeviceFlag deviceFlag, const std::string &networkId);
-    int32_t UpdateDualToneStateProxy(const bool &enable, const int32_t &sessionId,
+    int32_t UpdateDualToneStateProxy(const bool &enable, const int32_t &streamId,
         const std::string &dupSinkName = "Speaker");
-    void UpdateSessionConnectionStateProxy(const int32_t &sessionID, const int32_t &state);
+    void UpdateSessionConnectionStateProxy(const int32_t &streamId, const int32_t &state);
     int32_t CheckRemoteDeviceStateProxy(std::string networkId, DeviceRole deviceRole, bool isStartDevice);
     void SetAudioParameterProxy(const std::string &key, const std::string &value);
     bool NotifyStreamVolumeChangedProxy(AudioStreamType streamType, float volume);
     void OffloadSetVolumeProxy(float volume, const std::string &deviceClass, const std::string &networkId);
     void SetVoiceVolumeProxy(float volume);
-    void UnsetOffloadModeProxy(uint32_t sessionId);
-    void SetOffloadModeProxy(uint32_t sessionId, int32_t state, bool isAppBack);
+    void UnsetOffloadModeProxy(uint32_t streamId);
+    void SetOffloadModeProxy(uint32_t streamId, int32_t state, bool isAppBack);
     void CheckHibernateStateProxy(bool hibernate);
-    void RestoreSessionProxy(const uint32_t &sessionID, RestoreInfo RestoreInfo);
+    void RestoreSessionProxy(const uint32_t &streamId, RestoreInfo RestoreInfo);
     int32_t GetAudioEnhancePropertyProxy(AudioEnhancePropertyArray &propertyArray,
         DeviceType deviceType = DEVICE_TYPE_NONE);
     int32_t SetAudioEnhancePropertyProxy(const AudioEnhancePropertyArray &propertyArray,
@@ -118,12 +118,12 @@ public:
     bool IsAcousticEchoCancelerSupported(SourceType sourceType);
     bool SetKaraokeParameters(DeviceType deviceType, const std::string &parameters);
     bool IsAudioLoopbackSupported(AudioLoopbackMode mode, DeviceType deviceType);
-    void SetLatestMuteState(const uint32_t sessionId, const bool muteFlag);
-    void SetSessionMuteState(const uint32_t sessionId, const bool insert, const bool muteFlag);
+    void SetLatestMuteState(const uint32_t streamId, const bool muteFlag);
+    void SetStreamMuteState(const uint32_t streamId, const bool insert, const bool muteFlag);
     void SetBtHdiInvalidState();
     int32_t ForceStopAudioStreamProxy(StopAudioType audioType);
-    int32_t GetPrivacyType(const uint32_t sessionId, AudioPrivacyType &privacyType);
-    int32_t SetNonInterruptMuteProxy(uint32_t sessionId, bool muteFlag);
+    int32_t GetPrivacyType(const uint32_t streamId, AudioPrivacyType &privacyType);
+    int32_t SetNonInterruptMuteProxy(uint32_t streamId, bool muteFlag);
     std::string GetRemoteAudioParameterProxy(const std::string& networkId);
     void SetRemoteAudioParameterProxy(const std::string& networkId, bool isVol, int32_t val);
     void RegistAdapterManagerCallback(const sptr<IRemoteObject>& object, const std::string& neowtrokId);

@@ -35,12 +35,12 @@ StreamDfxManager& StreamDfxManager::GetInstance()
     return instance;
 }
 
-void StreamDfxManager::CheckStreamOccupancy(uint32_t sessionId, const AudioProcessConfig &processConfig, bool isStart)
+void StreamDfxManager::CheckStreamOccupancy(uint32_t streamId, const AudioProcessConfig &processConfig, bool isStart)
 {
     int64_t currentTime = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::system_clock::now().time_since_epoch()).count();
-    AUDIO_DEBUG_LOG("check stream occupancy, sessionId %{public}u, isStart %{public}d, currentTime %{public}" PRId64,
-        sessionId, isStart, currentTime);
+    AUDIO_DEBUG_LOG("check stream occupancy, streamId %{public}u, isStart %{public}d, currentTime %{public}" PRId64,
+        streamId, isStart, currentTime);
     std::lock_guard<std::mutex> lock(streamMutex_);
     for (auto item = streamRecordMap_.begin(); item != streamRecordMap_.end(); ++item) {
         int64_t startTime = item->second.startTime;
@@ -53,20 +53,20 @@ void StreamDfxManager::CheckStreamOccupancy(uint32_t sessionId, const AudioProce
 
     if (isStart) {
         StreamRecord streamInfo = {processConfig, currentTime, currentTime};
-        streamRecordMap_[sessionId] = streamInfo;
+        streamRecordMap_[streamId] = streamInfo;
     } else {
-        streamRecordMap_.erase(sessionId);
+        streamRecordMap_.erase(streamId);
     }
 }
 
-void StreamDfxManager::ReportStreamOccupancyTimeout(uint32_t sessionId, int64_t startTime, int64_t currentTime)
+void StreamDfxManager::ReportStreamOccupancyTimeout(uint32_t streamId, int64_t startTime, int64_t currentTime)
 {
-    auto streamInfo = streamRecordMap_.find(sessionId);
-    CHECK_AND_RETURN_LOG(streamInfo != streamRecordMap_.end(), "sessionId not found");
+    auto streamInfo = streamRecordMap_.find(streamId);
+    CHECK_AND_RETURN_LOG(streamInfo != streamRecordMap_.end(), "streamId not found");
     AudioProcessConfig &processConfig = streamInfo->second.processConfig;
-    AUDIO_INFO_LOG("sessionId %{public}u timeout, start time %{public}" PRId64 ", "\
+    AUDIO_INFO_LOG("streamId %{public}u timeout, start time %{public}" PRId64 ", "\
         "current time %{public}" PRId64 ", streamUsage %{public}d, sourcetype %{public}d, uid %{private}d",
-        sessionId, startTime, currentTime, processConfig.rendererInfo.streamUsage,
+        streamId, startTime, currentTime, processConfig.rendererInfo.streamUsage,
         processConfig.capturerInfo.sourceType, processConfig.appInfo.appUid);
 
     std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
@@ -75,7 +75,7 @@ void StreamDfxManager::ReportStreamOccupancyTimeout(uint32_t sessionId, int64_t 
     CHECK_AND_RETURN_LOG(bean != nullptr, "bean is nullptr");
 
     bean->Add("IS_PLAYBACK", processConfig.audioMode == AUDIO_MODE_PLAYBACK);
-    bean->Add("SESSIONID", static_cast<int32_t>(sessionId));
+    bean->Add("SESSIONID", static_cast<int32_t>(streamId));
     bean->Add("UID", processConfig.appInfo.appUid);
     int32_t streamTypeInt = (processConfig.audioMode == AUDIO_MODE_PLAYBACK) ?
         static_cast<int32_t>(processConfig.rendererInfo.streamUsage) :

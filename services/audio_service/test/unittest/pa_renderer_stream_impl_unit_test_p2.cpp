@@ -83,8 +83,8 @@ std::shared_ptr<PaRendererStreamImpl> PaRendererStreamUnitTestP2::CreatePaRender
     PaAdapterManager *adapterManager = new PaAdapterManager(DUP_PLAYBACK);
     adapterManager->InitPaContext();
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    uint32_t sessionId = 123456;
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    uint32_t streamId = 123456;
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
     std::shared_ptr<IRendererStream> rendererStream = adapterManager->CreateRendererStream(processConfig, stream);
     std::shared_ptr<PaRendererStreamImpl> rendererStreamImpl =
         std::static_pointer_cast<PaRendererStreamImpl>(rendererStream);
@@ -105,9 +105,9 @@ HWTEST_F(PaRendererStreamUnitTestP2, PaRenderer_004, TestSize.Level1)
     auto unit = CreatePaRendererStreamImpl();
     PaAdapterManager *adapterManager = new PaAdapterManager(DUP_PLAYBACK);
     adapterManager->InitPaContext();
-    uint32_t sessionId = 123456;
+    uint32_t streamId = 123456;
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
     unit->paStream_ = stream;
     if (stream == nullptr) {
         std::cout << "stream is nullptr" << std::endl;
@@ -131,9 +131,9 @@ HWTEST_F(PaRendererStreamUnitTestP2, PaRenderer_005, TestSize.Level1)
     auto unit = CreatePaRendererStreamImpl();
     PaAdapterManager *adapterManager = new PaAdapterManager(DUP_PLAYBACK);
     adapterManager->InitPaContext();
-    uint32_t sessionId = 123456;
+    uint32_t streamId = 123456;
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
     unit->paStream_ = stream;
     if (stream == nullptr) {
         std::cout << "stream is nullptr" << std::endl;
@@ -157,9 +157,9 @@ HWTEST_F(PaRendererStreamUnitTestP2, PaRenderer_006, TestSize.Level1)
     auto unit = CreatePaRendererStreamImpl();
     PaAdapterManager *adapterManager = new PaAdapterManager(DUP_PLAYBACK);
     adapterManager->InitPaContext();
-    uint32_t sessionId = 123456;
+    uint32_t streamId = 123456;
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
     unit->paStream_ = stream;
     if (stream == nullptr) {
         std::cout << "stream is nullptr" << std::endl;
@@ -181,9 +181,9 @@ HWTEST_F(PaRendererStreamUnitTestP2, PaRenderer_007, TestSize.Level1)
     auto unit = CreatePaRendererStreamImpl();
     PaAdapterManager *adapterManager = new PaAdapterManager(DUP_PLAYBACK);
     adapterManager->InitPaContext();
-    uint32_t sessionId = 123456;
+    uint32_t streamId = 123456;
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
     unit->paStream_ = stream;
     int32_t ret = unit->InitParams();
     EXPECT_EQ(ret, SUCCESS);
@@ -200,9 +200,9 @@ HWTEST_F(PaRendererStreamUnitTestP2, PaRenderer_008, TestSize.Level1)
     auto unit = CreatePaRendererStreamImpl();
     PaAdapterManager *adapterManager = new PaAdapterManager(DUP_PLAYBACK);
     adapterManager->InitPaContext();
-    uint32_t sessionId = 123456;
+    uint32_t streamId = 123456;
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
     unit->paStream_ = stream;
     unit->offloadEnable_ = true;
     EXPECT_NE(unit->OffloadSetVolume(), SUCCESS);
@@ -219,9 +219,9 @@ HWTEST_F(PaRendererStreamUnitTestP2, PaRenderer_009, TestSize.Level1)
     auto unit = CreatePaRendererStreamImpl();
     PaAdapterManager *adapterManager = new PaAdapterManager(DUP_PLAYBACK);
     adapterManager->InitPaContext();
-    uint32_t sessionId = 123456;
+    uint32_t streamId = 123456;
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
     unit->paStream_ = stream;
     if (stream == nullptr) {
         std::cout << "stream is nullptr" << std::endl;
@@ -242,9 +242,9 @@ HWTEST_F(PaRendererStreamUnitTestP2, PaRenderer_010, TestSize.Level1)
     auto unit = CreatePaRendererStreamImpl();
     PaAdapterManager *adapterManager = new PaAdapterManager(DUP_PLAYBACK);
     adapterManager->InitPaContext();
-    uint32_t sessionId = 123456;
+    uint32_t streamId = 123456;
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
     unit->paStream_ = stream;
     if (stream == nullptr) {
         std::cout << "stream is nullptr" << std::endl;
@@ -281,9 +281,9 @@ HWTEST_F(PaRendererStreamUnitTestP2, PaRenderer_012, TestSize.Level1)
     auto unit = CreatePaRendererStreamImpl();
     PaAdapterManager *adapterManager = new PaAdapterManager(DUP_PLAYBACK);
     adapterManager->InitPaContext();
-    uint32_t sessionId = 123456;
+    uint32_t streamId = 123456;
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
     unit->paStream_ = stream;
     unit->offloadEnable_ = true;
     unit->lastOffloadUpdateFinishTime_ = -1;
@@ -302,9 +302,9 @@ HWTEST_F(PaRendererStreamUnitTestP2, PaRenderer_013, TestSize.Level1)
     auto unit = CreatePaRendererStreamImpl();
     PaAdapterManager *adapterManager = new PaAdapterManager(DUP_PLAYBACK);
     adapterManager->InitPaContext();
-    uint32_t sessionId = 123456;
+    uint32_t streamId = 123456;
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
     unit->paStream_ = stream;
     if (stream == nullptr) {
         std::cout << "stream is nullptr" << std::endl;
@@ -328,9 +328,9 @@ HWTEST_F(PaRendererStreamUnitTestP2, PaRenderer_014, TestSize.Level1)
     auto unit = CreatePaRendererStreamImpl();
     PaAdapterManager *adapterManager = new PaAdapterManager(DUP_PLAYBACK);
     adapterManager->InitPaContext();
-    uint32_t sessionId = 123456;
+    uint32_t streamId = 123456;
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
     unit->paStream_ = stream;
     if (stream == nullptr) {
         std::cout << "stream is nullptr" << std::endl;
@@ -354,9 +354,9 @@ HWTEST_F(PaRendererStreamUnitTestP2, PaRenderer_015, TestSize.Level1)
     auto unit = CreatePaRendererStreamImpl();
     PaAdapterManager *adapterManager = new PaAdapterManager(DUP_PLAYBACK);
     adapterManager->InitPaContext();
-    uint32_t sessionId = 123456;
+    uint32_t streamId = 123456;
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
     unit->paStream_ = stream;
     uint64_t latency = 0;
     unit->firstGetLatency_= false;
@@ -378,9 +378,9 @@ HWTEST_F(PaRendererStreamUnitTestP2, PaRenderer_016, TestSize.Level1)
     auto unit = CreatePaRendererStreamImpl();
     std::shared_ptr<PaAdapterManager> adapterManager = std::make_shared<PaAdapterManager>(DUP_PLAYBACK);
     adapterManager->InitPaContext();
-    uint32_t sessionId = 123456;
+    uint32_t streamId = 123456;
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
     unit->paStream_ = stream;
     void *userdataRet = nullptr;
 

@@ -33,53 +33,53 @@ CoreServiceProviderWrapper::CoreServiceProviderWrapper(ICoreServiceProvider *cor
 {
 }
 
-int32_t CoreServiceProviderWrapper::UpdateSessionOperation(uint32_t sessionId, uint32_t operation, uint32_t opMsg)
+int32_t CoreServiceProviderWrapper::UpdateSessionOperation(uint32_t streamId, uint32_t operation, uint32_t opMsg)
 {
     CHECK_AND_RETURN_RET_LOG(coreServiceWorker_ != nullptr, AUDIO_INIT_FAIL, "coreServiceWorker_ is null");
-    return coreServiceWorker_->UpdateSessionOperation(sessionId, static_cast<SessionOperation>(operation),
+    return coreServiceWorker_->UpdateSessionOperation(streamId, static_cast<SessionOperation>(operation),
         static_cast<SessionOperationMsg>(opMsg));
 }
 
-int32_t CoreServiceProviderWrapper::ReloadCaptureSession(uint32_t sessionId, uint32_t operation)
+int32_t CoreServiceProviderWrapper::ReloadCaptureSession(uint32_t streamId, uint32_t operation)
 {
     CHECK_AND_RETURN_RET_LOG(coreServiceWorker_ != nullptr, AUDIO_INIT_FAIL, "coreServiceWorker_ is null");
-    return coreServiceWorker_->ReloadCaptureSession(sessionId, static_cast<SessionOperation>(operation));
+    return coreServiceWorker_->ReloadCaptureSession(streamId, static_cast<SessionOperation>(operation));
 }
 
 int32_t CoreServiceProviderWrapper::SetDefaultOutputDevice(int32_t defaultOutputDevice,
-    uint32_t sessionID, int32_t streamUsage, bool isRunning, bool skipForce)
+    uint32_t streamId, int32_t streamUsage, bool isRunning, bool skipForce)
 {
     CHECK_AND_RETURN_RET_LOG(coreServiceWorker_ != nullptr, AUDIO_INIT_FAIL, "coreServiceWorker_ is null");
-    return coreServiceWorker_->SetDefaultOutputDevice(static_cast<DeviceType>(defaultOutputDevice), sessionID,
+    return coreServiceWorker_->SetDefaultOutputDevice(static_cast<DeviceType>(defaultOutputDevice), streamId,
         static_cast<StreamUsage>(streamUsage), isRunning, skipForce);
 }
 
-int32_t CoreServiceProviderWrapper::GetAdapterNameBySessionId(uint32_t sessionID, std::string& name)
+int32_t CoreServiceProviderWrapper::GetAdapterNameBySessionId(uint32_t streamId, std::string& name)
 {
     CHECK_AND_RETURN_RET_LOG(coreServiceWorker_ != nullptr, AUDIO_INIT_FAIL, "coreServiceWorker_ is null");
-    name = coreServiceWorker_->GetAdapterNameBySessionId(sessionID);
+    name = coreServiceWorker_->GetAdapterNameBySessionId(streamId);
     return SUCCESS;
 }
 
-int32_t CoreServiceProviderWrapper::GetModuleNameBySessionId(uint32_t sessionID, std::string& name)
+int32_t CoreServiceProviderWrapper::GetModuleNameBySessionId(uint32_t streamId, std::string& name)
 {
     CHECK_AND_RETURN_RET_LOG(coreServiceWorker_ != nullptr, AUDIO_INIT_FAIL, "coreServiceWorker_ is null");
-    name = coreServiceWorker_->GetModuleNameBySessionId(sessionID);
+    name = coreServiceWorker_->GetModuleNameBySessionId(streamId);
     return SUCCESS;
 }
 
-int32_t CoreServiceProviderWrapper::GetProcessDeviceInfoBySessionId(uint32_t sessionId,
+int32_t CoreServiceProviderWrapper::GetProcessDeviceInfoBySessionId(uint32_t streamId,
     AudioDeviceDescriptor &deviceInfo, AudioStreamInfo &streamInfo, bool &isUltraFast, bool isReloadProcess)
 {
     CHECK_AND_RETURN_RET_LOG(coreServiceWorker_ != nullptr, AUDIO_INIT_FAIL, "coreServiceWorker_ is null");
-    return coreServiceWorker_->GetProcessDeviceInfoBySessionId(sessionId, deviceInfo, streamInfo, isUltraFast,
+    return coreServiceWorker_->GetProcessDeviceInfoBySessionId(streamId, deviceInfo, streamInfo, isUltraFast,
         isReloadProcess);
 }
 
-int32_t CoreServiceProviderWrapper::GenerateSessionId(uint32_t &sessionId)
+int32_t CoreServiceProviderWrapper::GenerateSessionId(uint32_t &streamId)
 {
     CHECK_AND_RETURN_RET_LOG(coreServiceWorker_ != nullptr, 0, "coreServiceWorker_ is null");
-    sessionId = coreServiceWorker_->GenerateSessionId();
+    streamId = coreServiceWorker_->GenerateStreamId();
     return SUCCESS;
 }
 
@@ -99,11 +99,11 @@ int32_t CoreServiceProviderWrapper::GetPaIndexByPortName(const std::string &port
 }
 
 int32_t CoreServiceProviderWrapper::SetRendererTarget(uint32_t target, uint32_t lastTarget,
-    uint32_t sessionId, int32_t &ret)
+    uint32_t streamId, int32_t &ret)
 {
     CHECK_AND_RETURN_RET_LOG(coreServiceWorker_ != nullptr, AUDIO_INIT_FAIL, "Injector::coreServiceWorker_ is null");
     ret = coreServiceWorker_->SetRendererTarget(static_cast<RenderTarget>(target),
-        static_cast<RenderTarget>(lastTarget), sessionId);
+        static_cast<RenderTarget>(lastTarget), streamId);
     return SUCCESS;
 }
 
@@ -150,10 +150,10 @@ int32_t CoreServiceProviderWrapper::OnCheckActiveMusicTime(const std::string &re
     return SUCCESS;
 }
 
-int32_t CoreServiceProviderWrapper::CaptureConcurrentCheck(const uint32_t sessionId)
+int32_t CoreServiceProviderWrapper::CaptureConcurrentCheck(const uint32_t streamId)
 {
     CHECK_AND_RETURN_RET_LOG(coreServiceWorker_ != nullptr, AUDIO_INIT_FAIL, "coreServiceWorker_ is null");
-    return coreServiceWorker_->CaptureConcurrentCheck(sessionId);
+    return coreServiceWorker_->CaptureConcurrentCheck(streamId);
 }
 } // namespace AudioStandard
 } // namespace OHOS

@@ -440,10 +440,10 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_021, TestSize.Level1)
     audioVolumeManager.SetDefaultDeviceLoadFlag(true);
 
 
-    uint64_t sessionID = 1;
-    audioCapturerSession->OnCapturerSessionRemoved(sessionID);
+    uint64_t streamId = 1;
+    audioCapturerSession->OnCapturerSessionRemoved(streamId);
 
-    auto ret = audioCapturerSession->OnCapturerSessionAdded(sessionID, sessionInfo, streamInfo);
+    auto ret = audioCapturerSession->OnCapturerSessionAdded(streamId, sessionInfo, streamInfo);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -460,9 +460,9 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_022, TestSize.Level1)
     SessionInfo sessionInfo;
     AudioStreamInfo streamInfo;
 
-    uint64_t sessionID = 1;
+    uint64_t streamId = 1;
 
-    auto ret = audioCapturerSession->OnCapturerSessionAdded(sessionID, sessionInfo, streamInfo);
+    auto ret = audioCapturerSession->OnCapturerSessionAdded(streamId, sessionInfo, streamInfo);
     EXPECT_NE(ret, SUCCESS);
 }
 
@@ -516,7 +516,7 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_025, TestSize.Level1)
     const uint64_t testSessionId = 99;
     audioCapturerSession->audioEcManager_.isEcFeatureEnable_ = true;
     audioCapturerSession->audioEcManager_.normalSourceOpened_ = SOURCE_TYPE_MIC;
-    audioCapturerSession->audioEcManager_.sessionIdUsedToOpenSource_ = testSessionId;
+    audioCapturerSession->audioEcManager_.streamIdUsedToOpenSource_ = testSessionId;
 
     audioCapturerSession->ReloadSourceForDeviceChange(inputDevice, outputDevice, caller);
     EXPECT_EQ(audioCapturerSession->audioEcManager_.GetOpenedNormalSourceSessionId(), testSessionId);
@@ -532,10 +532,10 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_026, TestSize.Level1)
     auto audioCapturerSession = std::make_shared<AudioCapturerSession>();
     EXPECT_NE(audioCapturerSession, nullptr);
 
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
     SessionOperation operation = SESSION_OPERATION_START;
-    audioCapturerSession->ReloadCaptureSession(sessionId, operation);
-    EXPECT_NE(audioCapturerSession->ReloadCaptureSession(sessionId, operation), ERROR);
+    audioCapturerSession->ReloadCaptureSession(streamId, operation);
+    EXPECT_NE(audioCapturerSession->ReloadCaptureSession(streamId, operation), ERROR);
 }
 
 /**
@@ -556,7 +556,7 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_027, TestSize.Level1)
     const uint64_t testSessionId = 99;
     audioCapturerSession->audioEcManager_.isEcFeatureEnable_ = true;
     audioCapturerSession->audioEcManager_.normalSourceOpened_ = SOURCE_TYPE_MIC;
-    audioCapturerSession->audioEcManager_.sessionIdUsedToOpenSource_ = testSessionId;
+    audioCapturerSession->audioEcManager_.streamIdUsedToOpenSource_ = testSessionId;
     audioCapturerSession->inputDeviceForReload_.deviceType_ = DEVICE_TYPE_DEFAULT;
 
     audioCapturerSession->ReloadSourceForDeviceChange(inputDevice, outputDevice, caller);
@@ -581,7 +581,7 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_028, TestSize.Level1)
     const uint64_t testSessionId = 99;
     audioCapturerSession->audioEcManager_.isEcFeatureEnable_ = true;
     audioCapturerSession->audioEcManager_.normalSourceOpened_ = SOURCE_TYPE_MIC;
-    audioCapturerSession->audioEcManager_.sessionIdUsedToOpenSource_ = testSessionId;
+    audioCapturerSession->audioEcManager_.streamIdUsedToOpenSource_ = testSessionId;
     audioCapturerSession->inputDeviceForReload_.deviceType_ = DEVICE_TYPE_MIC;
 
     audioCapturerSession->ReloadSourceForDeviceChange(inputDevice, outputDevice, caller);
@@ -610,7 +610,7 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_032, TestSize.Level1)
     pipeInfoTwo->adapterName_ = "test_two";
     pipeInfoTwo->pipeRole_ = AudioPipeRole::PIPE_ROLE_OUTPUT;
     std::shared_ptr<AudioStreamDescriptor> streamDescriptor = std::make_shared<AudioStreamDescriptor>();
-    streamDescriptor->sessionId_ = 0;
+    streamDescriptor->streamId_ = 0;
     pipeInfoTwo->streamDescriptors_.push_back(streamDescriptor);
     pipeManager->AddAudioPipeInfo(pipeInfoTwo);
 
@@ -620,13 +620,13 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_032, TestSize.Level1)
     pipeInfoThree->pipeRole_ = AudioPipeRole::PIPE_ROLE_INPUT;
     pipeInfoThree->routeFlag_ = AUDIO_INPUT_FLAG_NORMAL;
     std::shared_ptr<AudioStreamDescriptor> streamDescriptorOne = std::make_shared<AudioStreamDescriptor>();
-    streamDescriptorOne->sessionId_ = 1;
+    streamDescriptorOne->streamId_ = 1;
     pipeInfoThree->streamDescriptors_.push_back(streamDescriptorOne);
     std::shared_ptr<AudioStreamDescriptor> streamDescriptorTwo = std::make_shared<AudioStreamDescriptor>();
-    streamDescriptorTwo->sessionId_ = 2;
+    streamDescriptorTwo->streamId_ = 2;
     pipeInfoThree->streamDescriptors_.push_back(streamDescriptorTwo);
     std::shared_ptr<AudioStreamDescriptor> streamDescriptorThree = std::make_shared<AudioStreamDescriptor>();
-    streamDescriptorThree->sessionId_ = 3;
+    streamDescriptorThree->streamId_ = 3;
     pipeInfoThree->streamDescriptors_.push_back(streamDescriptorThree);
     pipeInfoThree->softLinkFlag_ = true;
     pipeManager->AddAudioPipeInfo(pipeInfoThree);
@@ -666,10 +666,10 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_033, TestSize.Level1)
     pipe->routeFlag_ = AUDIO_INPUT_FLAG_AI;
     pipeList.push_back(pipe);
  
-    uint32_t sessionId = 1;
+    uint32_t streamId = 1;
     AudioStreamDescriptor runningSessionInfo = {};
     bool hasSession = false;
-    bool result = audioCapturerSession->HandleIndependentInputpipe(pipeList, sessionId, runningSessionInfo, hasSession);
+    bool result = audioCapturerSession->HandleIndependentInputpipe(pipeList, streamId, runningSessionInfo, hasSession);
     EXPECT_EQ(result, false);
 }
  
@@ -690,10 +690,10 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_034, TestSize.Level1)
     pipe->routeFlag_ = AUDIO_INPUT_FLAG_AI;
     pipeList.push_back(pipe);
  
-    uint32_t sessionId = 1;
+    uint32_t streamId = 1;
     AudioStreamDescriptor runningSessionInfo = {};
     bool hasSession = false;
-    bool result = audioCapturerSession->HandleIndependentInputpipe(pipeList, sessionId, runningSessionInfo, hasSession);
+    bool result = audioCapturerSession->HandleIndependentInputpipe(pipeList, streamId, runningSessionInfo, hasSession);
     EXPECT_EQ(result, false);
 }
  
@@ -711,10 +711,10 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_035, TestSize.Level1)
     std::vector<std::shared_ptr<AudioPipeInfo>> pipeList;
     auto pipe = std::make_shared<AudioPipeInfo>();
  
-    uint32_t sessionId = 1;
+    uint32_t streamId = 1;
     AudioStreamDescriptor runningSessionInfo = {};
     bool hasSession = false;
-    bool result = audioCapturerSession->HandleIndependentInputpipe(pipeList, sessionId, runningSessionInfo, hasSession);
+    bool result = audioCapturerSession->HandleIndependentInputpipe(pipeList, streamId, runningSessionInfo, hasSession);
     EXPECT_EQ(result, false);
 }
  
@@ -729,10 +729,10 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_036, TestSize.Level1)
     EXPECT_NE(audioCapturerSession, nullptr);
  
     std::vector<std::shared_ptr<AudioPipeInfo>> pipeList;
-    uint32_t sessionId = 1;
+    uint32_t streamId = 1;
     AudioStreamDescriptor runningSessionInfo = {};
     bool hasSession = false;
-    bool result = audioCapturerSession->HandleNormalInputPipes(pipeList, sessionId, runningSessionInfo, hasSession);
+    bool result = audioCapturerSession->HandleNormalInputPipes(pipeList, streamId, runningSessionInfo, hasSession);
     EXPECT_EQ(result, false);
     EXPECT_EQ(hasSession, false);
 }
@@ -752,10 +752,10 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_037, TestSize.Level1)
     pipe->pipeRole_ = PIPE_ROLE_OUTPUT;
     pipeList.push_back(pipe);
     
-    uint32_t sessionId = 1;
+    uint32_t streamId = 1;
     AudioStreamDescriptor runningSessionInfo = {};
     bool hasSession = false;
-    bool result = audioCapturerSession->HandleNormalInputPipes(pipeList, sessionId, runningSessionInfo, hasSession);
+    bool result = audioCapturerSession->HandleNormalInputPipes(pipeList, streamId, runningSessionInfo, hasSession);
     EXPECT_EQ(result, false);
     EXPECT_EQ(hasSession, false);
  
@@ -763,7 +763,7 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_037, TestSize.Level1)
     auto pipenew = std::make_shared<AudioPipeInfo>();
     pipenew->pipeRole_ = PIPE_ROLE_NONE;
     pipeList.push_back(pipenew);
-    result = audioCapturerSession->HandleNormalInputPipes(pipeList, sessionId, runningSessionInfo, hasSession);
+    result = audioCapturerSession->HandleNormalInputPipes(pipeList, streamId, runningSessionInfo, hasSession);
     EXPECT_EQ(result, false);
     EXPECT_EQ(hasSession, false);
 }
@@ -784,10 +784,10 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_038, TestSize.Level1)
     pipe->routeFlag_ = AUDIO_INPUT_FLAG_AI;
     pipeList.push_back(pipe);
     
-    uint32_t sessionId = 1;
+    uint32_t streamId = 1;
     AudioStreamDescriptor runningSessionInfo = {};
     bool hasSession = false;
-    bool result = audioCapturerSession->HandleNormalInputPipes(pipeList, sessionId, runningSessionInfo, hasSession);
+    bool result = audioCapturerSession->HandleNormalInputPipes(pipeList, streamId, runningSessionInfo, hasSession);
     EXPECT_EQ(result, false);
     EXPECT_EQ(hasSession, false);
  
@@ -796,7 +796,7 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_038, TestSize.Level1)
     pipe->pipeRole_ = PIPE_ROLE_INPUT;
     pipe->routeFlag_ = AUDIO_OUTPUT_FLAG_FAST;
     pipeList.push_back(pipenew);
-    result = audioCapturerSession->HandleNormalInputPipes(pipeList, sessionId, runningSessionInfo, hasSession);
+    result = audioCapturerSession->HandleNormalInputPipes(pipeList, streamId, runningSessionInfo, hasSession);
     EXPECT_EQ(result, false);
     EXPECT_EQ(hasSession, false);
 }
@@ -804,7 +804,7 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_038, TestSize.Level1)
 /**
  * @tc.name  : Test AudioCapturerSession.
  * @tc.number: AudioCapturerSession_039
- * @tc.desc  : Test sessionid is same
+ * @tc.desc  : Test streamId is same
  */
 HWTEST(AudioCapturerSessionTest, AudioCapturerSession_039, TestSize.Level1)
 {
@@ -816,16 +816,16 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_039, TestSize.Level1)
     pipe->pipeRole_ = PIPE_ROLE_INPUT;
     pipe->routeFlag_ = AUDIO_INPUT_FLAG_NORMAL;
  
-    uint32_t sessionId = 1;
+    uint32_t streamId = 1;
     auto stream = std::make_shared<AudioStreamDescriptor>();
-    stream->sessionId_ = sessionId;
+    stream->streamId_ = streamId;
     pipe->streamDescriptors_.push_back(stream);
     pipeList.push_back(pipe);
     
-    // sessionId相同
+    // streamId相同
     AudioStreamDescriptor runningSessionInfo = {};
     bool hasSession = false;
-    bool result = audioCapturerSession->HandleNormalInputPipes(pipeList, sessionId, runningSessionInfo, hasSession);
+    bool result = audioCapturerSession->HandleNormalInputPipes(pipeList, streamId, runningSessionInfo, hasSession);
     EXPECT_EQ(result, false);
     EXPECT_EQ(hasSession, false);
 }
@@ -845,16 +845,16 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_040, TestSize.Level1)
     pipe->pipeRole_ = PIPE_ROLE_INPUT;
     pipe->routeFlag_ = AUDIO_INPUT_FLAG_NORMAL;
  
-    uint32_t sessionId = 1;
+    uint32_t streamId = 1;
     auto stream = std::make_shared<AudioStreamDescriptor>();
-    stream->sessionId_ = 2;
+    stream->streamId_ = 2;
     pipe->streamDescriptors_.push_back(stream);
     pipeList.push_back(pipe);
     
     // stream为空
     AudioStreamDescriptor runningSessionInfo = {};
     bool hasSession = false;
-    bool result = audioCapturerSession->HandleNormalInputPipes(pipeList, sessionId, runningSessionInfo, hasSession);
+    bool result = audioCapturerSession->HandleNormalInputPipes(pipeList, streamId, runningSessionInfo, hasSession);
     EXPECT_EQ(result, false);
     EXPECT_EQ(hasSession, false);
 }
@@ -869,7 +869,7 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_041, TestSize.Level1)
     auto audioCapturerSession = std::make_shared<AudioCapturerSession>();
     EXPECT_NE(audioCapturerSession, nullptr);
     auto stream = std::make_shared<AudioStreamDescriptor>();
-    stream->sessionId_ = 1;
+    stream->streamId_ = 1;
     stream->streamStatus_ = STREAM_STATUS_STARTED;
     bool result = audioCapturerSession->IsStreamValid(stream);
  
@@ -887,9 +887,9 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_042, TestSize.Level1)
     EXPECT_NE(audioCapturerSession, nullptr);
  
     auto stream = std::make_shared<AudioStreamDescriptor>();
-    stream->sessionId_ = 1;
+    stream->streamId_ = 1;
     stream->streamStatus_ = STREAM_STATUS_STOPPED; // 无效的 streamStatus_
-    audioCapturerSession->sessionWithNormalSourceType_[stream->sessionId_].sourceType = SOURCE_TYPE_MIC;
+    audioCapturerSession->sessionWithNormalSourceType_[stream->streamId_].sourceType = SOURCE_TYPE_MIC;
     bool result = audioCapturerSession->IsStreamValid(stream);
  
     EXPECT_FALSE(result);
@@ -906,9 +906,9 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_043, TestSize.Level1)
     EXPECT_NE(audioCapturerSession, nullptr);
  
     auto stream = std::make_shared<AudioStreamDescriptor>();
-    stream->sessionId_ = 1;
+    stream->streamId_ = 1;
     stream->streamStatus_ = STREAM_STATUS_STARTED;
-    audioCapturerSession->sessionWithNormalSourceType_[stream->sessionId_].sourceType = SOURCE_TYPE_PLAYBACK_CAPTURE;
+    audioCapturerSession->sessionWithNormalSourceType_[stream->streamId_].sourceType = SOURCE_TYPE_PLAYBACK_CAPTURE;
     bool result = audioCapturerSession->IsStreamValid(stream);
  
     EXPECT_FALSE(result);
@@ -925,9 +925,9 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_043, TestSize.Level1)
     EXPECT_NE(audioCapturerSession, nullptr);
  
     auto stream = std::make_shared<AudioStreamDescriptor>();
-    stream->sessionId_ = 1;
+    stream->streamId_ = 1;
     stream->streamStatus_ = STREAM_STATUS_STARTED;
-    audioCapturerSession->sessionWithNormalSourceType_[stream->sessionId_].sourceType = SOURCE_TYPE_MIC;
+    audioCapturerSession->sessionWithNormalSourceType_[stream->streamId_].sourceType = SOURCE_TYPE_MIC;
     bool result = audioCapturerSession->IsStreamValid(stream);
  
     EXPECT_TRUE(result);
@@ -958,7 +958,7 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_046, TestSize.Level1) {
     EXPECT_NE(audioCapturerSession, nullptr);
 
     auto streamDesc = std::make_shared<AudioStreamDescriptor>();
-    streamDesc->sessionId_ = 1;
+    streamDesc->streamId_ = 1;
     streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_VOICE_MESSAGE;
     streamDesc->streamStatus_ = STREAM_STATUS_STARTED;
 
@@ -990,13 +990,13 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_047, TestSize.Level1) {
     EXPECT_NE(audioCapturerSession, nullptr);
  
     auto streamDesc = std::make_shared<AudioStreamDescriptor>();
-    streamDesc->sessionId_ = 1;
+    streamDesc->streamId_ = 1;
     streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_VOICE_MESSAGE;
     streamDesc->streamStatus_ = STREAM_STATUS_STARTED;
     streamDesc->capturerInfo_.sourceType = SOURCE_TYPE_VOICE_TRANSCRIPTION;
 
     auto streamDescSecond = std::make_shared<AudioStreamDescriptor>();
-    streamDescSecond->sessionId_ = 2;
+    streamDescSecond->streamId_ = 2;
     streamDescSecond->rendererInfo_.streamUsage = STREAM_USAGE_VOICE_MESSAGE;
     streamDescSecond->streamStatus_ = STREAM_STATUS_STARTED;
     streamDescSecond->capturerInfo_.sourceType = SOURCE_TYPE_UNPROCESSED;
@@ -1050,12 +1050,12 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_048, TestSize.Level1) {
     EXPECT_NE(audioCapturerSession, nullptr);
 
     auto streamDesc = std::make_shared<AudioStreamDescriptor>();
-    streamDesc->sessionId_ = 1;
+    streamDesc->streamId_ = 1;
     streamDesc->streamStatus_ = STREAM_STATUS_STARTED;
     streamDesc->capturerInfo_.sourceType = SOURCE_TYPE_MIC;
 
     auto streamDescSecond = std::make_shared<AudioStreamDescriptor>();
-    streamDescSecond->sessionId_ = 2;
+    streamDescSecond->streamId_ = 2;
     streamDescSecond->streamStatus_ = STREAM_STATUS_STARTED;
     streamDescSecond->capturerInfo_.sourceType = SOURCE_TYPE_VOICE_RECOGNITION;
 
@@ -1094,9 +1094,9 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_048, TestSize.Level1) {
 
     SessionInfo sessionInfo;
     sessionInfo.sourceType = SOURCE_TYPE_MIC;
-    audioCapturerSession->sessionWithNormalSourceType_[streamDesc->sessionId_] = sessionInfo;
+    audioCapturerSession->sessionWithNormalSourceType_[streamDesc->streamId_] = sessionInfo;
     sessionInfo.sourceType = SOURCE_TYPE_VOICE_RECOGNITION;
-    audioCapturerSession->sessionWithNormalSourceType_[streamDescSecond->sessionId_] = sessionInfo;
+    audioCapturerSession->sessionWithNormalSourceType_[streamDescSecond->streamId_] = sessionInfo;
     audioCapturerSession->audioEcManager_.isEcFeatureEnable_ = true;
     bool result = audioCapturerSession->FindRunningNormalSession(1, runningSessionInfo);
  
@@ -1146,7 +1146,7 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_052, TestSize.Level1) {
 /**
  * @tc.name  : Test AudioCapturerSession.
  * @tc.number: AudioCapturerSession_053
- * @tc.desc  : Test CompareIndependentxmlPriority sessionid is same
+ * @tc.desc  : Test CompareIndependentxmlPriority streamId is same
  */
 HWTEST(AudioCapturerSessionTest, AudioCapturerSession_053, TestSize.Level1) {
     auto audioCapturerSession = std::make_shared<AudioCapturerSession>();
@@ -1154,7 +1154,7 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_053, TestSize.Level1) {
  
     auto pipe = std::make_shared<AudioPipeInfo>();
     auto stream = std::make_shared<AudioStreamDescriptor>();
-    stream->sessionId_ = 1;
+    stream->streamId_ = 1;
     pipe->streamDescriptors_.push_back(stream);
     bool hasSession = false;
     AudioStreamDescriptor runningSessionInfo;
@@ -1176,11 +1176,11 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_054, TestSize.Level1) {
     auto pipe = std::make_shared<AudioPipeInfo>();
     auto firstStream = std::make_shared<AudioStreamDescriptor>();
     firstStream->streamStatus_ = STREAM_STATUS_STOPPED;
-    firstStream->sessionId_ = 1;
+    firstStream->streamId_ = 1;
 
     auto secondStream = std::make_shared<AudioStreamDescriptor>();
     secondStream->streamStatus_ = STREAM_STATUS_STOPPED;
-    secondStream->sessionId_ = 2;
+    secondStream->streamId_ = 2;
 
     pipe->streamDescriptors_.push_back(firstStream);
     pipe->streamDescriptors_.push_back(secondStream);
@@ -1202,11 +1202,11 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_055, TestSize.Level1) {
     auto pipe = std::make_shared<AudioPipeInfo>();
     auto firstStream = std::make_shared<AudioStreamDescriptor>();
     firstStream->streamStatus_ = STREAM_STATUS_STARTED;
-    firstStream->sessionId_ = 1;
+    firstStream->streamId_ = 1;
 
     auto secondStream = std::make_shared<AudioStreamDescriptor>();
     secondStream->streamStatus_ = STREAM_STATUS_STARTED;
-    secondStream->sessionId_ = 2;
+    secondStream->streamId_ = 2;
 
     pipe->streamDescriptors_.push_back(firstStream);
     pipe->streamDescriptors_.push_back(secondStream);
@@ -1232,13 +1232,13 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_056, TestSize.Level1) {
     auto stream1 = std::make_shared<AudioStreamDescriptor>();
     stream1->capturerInfo_.sourceType = SOURCE_TYPE_MIC;
     stream1->streamStatus_ = STREAM_STATUS_STARTED;
-    stream1->sessionId_ = 1;
+    stream1->streamId_ = 1;
     pipe->streamDescriptors_.push_back(stream1);
  
     auto stream2 = std::make_shared<AudioStreamDescriptor>();
     stream2->capturerInfo_.sourceType = SOURCE_TYPE_VOICE_CALL;
     stream2->streamStatus_ = STREAM_STATUS_STARTED;
-    stream2->sessionId_ = 2;
+    stream2->streamId_ = 2;
     pipe->streamDescriptors_.push_back(stream2);
  
     bool hasSession = false;
@@ -1266,12 +1266,12 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_056, TestSize.Level1) {
     AudioSourceStrategyData::GetInstance().SetSourceStrategyMap(sourceStrategyMap);
     auto audioCapturerSession = std::make_shared<AudioCapturerSession>();
     EXPECT_NE(audioCapturerSession, nullptr);
-    bool result = audioCapturerSession->CompareIndependentxmlPriority(pipe, stream2->sessionId_, runningSessionInfo,
+    bool result = audioCapturerSession->CompareIndependentxmlPriority(pipe, stream2->streamId_, runningSessionInfo,
         hasSession);
  
     EXPECT_TRUE(result);
     EXPECT_TRUE(hasSession);
-    EXPECT_EQ(runningSessionInfo.sessionId_, stream1->sessionId_);
+    EXPECT_EQ(runningSessionInfo.streamId_, stream1->streamId_);
     AudioSourceStrategyData::GetInstance().GetSourceStrategyMap()->clear();
 }
 
@@ -1311,11 +1311,11 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_058, TestSize.Level1)
 
     SessionInfo sessionInfo;
     sessionInfo.sourceType = SourceType::SOURCE_TYPE_VOICE_COMMUNICATION;
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
     SessionOperation operation = SESSION_OPERATION_RELEASE;
-    audioCapturerSession->sessionWithNormalSourceType_[sessionId] = sessionInfo;
-    audioCapturerSession->ReloadCaptureSession(sessionId, operation);
-    EXPECT_EQ(audioCapturerSession->ReloadCaptureSession(sessionId, operation), ERROR);
+    audioCapturerSession->sessionWithNormalSourceType_[streamId] = sessionInfo;
+    audioCapturerSession->ReloadCaptureSession(streamId, operation);
+    EXPECT_EQ(audioCapturerSession->ReloadCaptureSession(streamId, operation), ERROR);
 }
 
 /**
@@ -1338,10 +1338,10 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_062, TestSize.Level1)
     pipe->routeFlag_ = AUDIO_INPUT_FLAG_AI;
     pipeList.push_back(pipe);
 
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
     AudioStreamDescriptor runningSessionInfo;
     bool hasSession = false;
-    bool result = audioCapturerSession->HandleNormalInputPipes(pipeList, sessionId, runningSessionInfo, hasSession);
+    bool result = audioCapturerSession->HandleNormalInputPipes(pipeList, streamId, runningSessionInfo, hasSession);
 
     EXPECT_FALSE(result);
     EXPECT_FALSE(hasSession);
@@ -1366,10 +1366,10 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_063, TestSize.Level1)
     pipe->routeFlag_ = AUDIO_INPUT_FLAG_AI;
     pipeList.push_back(pipe);
 
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
     AudioStreamDescriptor runningSessionInfo;
     bool hasSession = false;
-    bool result = audioCapturerSession->HandleNormalInputPipes(pipeList, sessionId, runningSessionInfo, hasSession);
+    bool result = audioCapturerSession->HandleNormalInputPipes(pipeList, streamId, runningSessionInfo, hasSession);
 
     EXPECT_FALSE(result);
     EXPECT_FALSE(hasSession);
@@ -1392,10 +1392,10 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_064, TestSize.Level1)
     pipe->adapterName_ = ADAPTER_TYPE_VA;
     pipeList.push_back(pipe);
 
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
     AudioStreamDescriptor runningSessionInfo;
     bool hasSession = false;
-    bool result = audioCapturerSession->HandleNormalInputPipes(pipeList, sessionId, runningSessionInfo, hasSession);
+    bool result = audioCapturerSession->HandleNormalInputPipes(pipeList, streamId, runningSessionInfo, hasSession);
 
     EXPECT_FALSE(result);
     EXPECT_FALSE(hasSession);
@@ -1418,10 +1418,10 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_065, TestSize.Level1)
     pipe->adapterName_ = ADAPTER_TYPE_VA;
     pipeList.push_back(pipe);
 
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
     AudioStreamDescriptor runningSessionInfo;
     bool hasSession = false;
-    bool result = audioCapturerSession->HandleNormalInputPipes(pipeList, sessionId, runningSessionInfo, hasSession);
+    bool result = audioCapturerSession->HandleNormalInputPipes(pipeList, streamId, runningSessionInfo, hasSession);
 
     EXPECT_FALSE(result);
     EXPECT_FALSE(hasSession);
@@ -1444,10 +1444,10 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_066, TestSize.Level1)
     pipe->adapterName_ = "test_one";
     pipeList.push_back(pipe);
 
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
     AudioStreamDescriptor runningSessionInfo;
     bool hasSession = false;
-    bool result = audioCapturerSession->HandleNormalInputPipes(pipeList, sessionId, runningSessionInfo, hasSession);
+    bool result = audioCapturerSession->HandleNormalInputPipes(pipeList, streamId, runningSessionInfo, hasSession);
 
     EXPECT_FALSE(result);
     EXPECT_FALSE(hasSession);
@@ -1470,10 +1470,10 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_067, TestSize.Level1)
     pipe->adapterName_ = "test_one";
     pipeList.push_back(pipe);
 
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
     AudioStreamDescriptor runningSessionInfo;
     bool hasSession = false;
-    bool result = audioCapturerSession->HandleNormalInputPipes(pipeList, sessionId, runningSessionInfo, hasSession);
+    bool result = audioCapturerSession->HandleNormalInputPipes(pipeList, streamId, runningSessionInfo, hasSession);
 
     EXPECT_FALSE(result);
     EXPECT_FALSE(hasSession);
@@ -1497,11 +1497,11 @@ HWTEST(AudioCapturerSessionTest, AudioCapturerSession_068, TestSize.Level1)
     pipeInfo->pipeRole_ = AudioPipeRole::PIPE_ROLE_INPUT;
     pipeInfo->routeFlag_ = AUDIO_INPUT_FLAG_NORMAL;
     std::shared_ptr<AudioStreamDescriptor> streamDescriptorOne = std::make_shared<AudioStreamDescriptor>();
-    streamDescriptorOne->sessionId_ = 1;
+    streamDescriptorOne->streamId_ = 1;
     streamDescriptorOne->streamStatus_ = STREAM_STATUS_STARTED;
     pipeInfo->streamDescriptors_.push_back(streamDescriptorOne);
     std::shared_ptr<AudioStreamDescriptor> streamDescriptorTwo = std::make_shared<AudioStreamDescriptor>();
-    streamDescriptorTwo->sessionId_ = 2;
+    streamDescriptorTwo->streamId_ = 2;
     streamDescriptorTwo->streamStatus_ = STREAM_STATUS_STARTED;
     pipeInfo->streamDescriptors_.push_back(streamDescriptorTwo);
     pipeInfo->softLinkFlag_ = true;

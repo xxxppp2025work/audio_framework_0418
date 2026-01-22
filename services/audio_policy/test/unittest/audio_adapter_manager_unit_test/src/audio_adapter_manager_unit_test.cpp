@@ -131,16 +131,16 @@ HWTEST_F(AudioAdapterManagerUnitTest, IsHandleStreamMute_002, TestSize.Level1)
  */
 HWTEST_F(AudioAdapterManagerUnitTest, SetOffloadSessionId_001, TestSize.Level1)
 {
-    uint32_t sessionId = MIN_STREAMID - 1;
+    uint32_t streamId = MIN_STREAMID - 1;
     OffloadAdapter adapter = OFFLOAD_IN_PRIMARY;
-    AudioAdapterManager::GetInstance().SetOffloadSessionId(sessionId, adapter);
+    AudioAdapterManager::GetInstance().SetOffloadSessionId(streamId, adapter);
 
-    sessionId = MAX_STREAMID + 1;
+    streamId = MAX_STREAMID + 1;
     adapter = OFFLOAD_IN_REMOTE;
-    AudioAdapterManager::GetInstance().SetOffloadSessionId(sessionId, adapter);
+    AudioAdapterManager::GetInstance().SetOffloadSessionId(streamId, adapter);
 
-    sessionId = MIN_STREAMID + 1;
-    AudioAdapterManager::GetInstance().SetOffloadSessionId(sessionId, adapter);
+    streamId = MIN_STREAMID + 1;
+    AudioAdapterManager::GetInstance().SetOffloadSessionId(streamId, adapter);
 }
 
 /**
@@ -571,9 +571,9 @@ HWTEST_F(AudioAdapterManagerUnitTest, SetAppVolumeDb_001, TestSize.Level1)
         std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
     defaultOutputDevice_->deviceType_ = DEVICE_TYPE_SPEAKER;
     defaultOutputDevice_->networkId_ = "RemoteDevice";
-    uint32_t sessionId = 100001;
+    uint32_t streamId = 100001;
     OffloadAdapter adapter = OFFLOAD_IN_REMOTE;
-    audioAdapterManager->SetOffloadSessionId(sessionId, adapter);
+    audioAdapterManager->SetOffloadSessionId(streamId, adapter);
     audioAdapterManager->audioActiveDevice_.defaultOutputDevice_ = defaultOutputDevice_;
     int32_t res = audioAdapterManager->SetAppVolumeDb(appUid);
     EXPECT_EQ(res, SUCCESS);
@@ -595,9 +595,9 @@ HWTEST_F(AudioAdapterManagerUnitTest, SetAppVolumeDb_002, TestSize.Level1)
         std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
     defaultOutputDevice_->deviceType_ = DEVICE_TYPE_INVALID;
     defaultOutputDevice_->networkId_ = "RemoteDevice";
-    uint32_t sessionId = 100001;
+    uint32_t streamId = 100001;
     OffloadAdapter adapter = OFFLOAD_IN_PRIMARY;
-    audioAdapterManager->SetOffloadSessionId(sessionId, adapter);
+    audioAdapterManager->SetOffloadSessionId(streamId, adapter);
     audioAdapterManager->audioActiveDevice_.defaultOutputDevice_ = defaultOutputDevice_;
     int32_t res = audioAdapterManager->SetAppVolumeDb(appUid);
     EXPECT_EQ(res, SUCCESS);
@@ -620,9 +620,9 @@ HWTEST_F(AudioAdapterManagerUnitTest, SetAppVolumeMutedDB_001, TestSize.Level1)
         std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
     defaultOutputDevice_->deviceType_ = DEVICE_TYPE_SPEAKER;
     defaultOutputDevice_->networkId_ = "RemoteDevice";
-    uint32_t sessionId = 100001;
+    uint32_t streamId = 100001;
     OffloadAdapter adapter = OFFLOAD_IN_REMOTE;
-    audioAdapterManager->SetOffloadSessionId(sessionId, adapter);
+    audioAdapterManager->SetOffloadSessionId(streamId, adapter);
     audioAdapterManager->audioActiveDevice_.defaultOutputDevice_ = defaultOutputDevice_;
     int32_t res = audioAdapterManager->SetAppVolumeMutedDB(appUid, muted);
     EXPECT_EQ(res, SUCCESS);
@@ -645,9 +645,9 @@ HWTEST_F(AudioAdapterManagerUnitTest, SetAppVolumeMutedDB_002, TestSize.Level1)
         std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
     defaultOutputDevice_->deviceType_ = DEVICE_TYPE_INVALID;
     defaultOutputDevice_->networkId_ = "RemoteDevice";
-    uint32_t sessionId = 100001;
+    uint32_t streamId = 100001;
     OffloadAdapter adapter = OFFLOAD_IN_PRIMARY;
-    audioAdapterManager->SetOffloadSessionId(sessionId, adapter);
+    audioAdapterManager->SetOffloadSessionId(streamId, adapter);
     audioAdapterManager->audioActiveDevice_.defaultOutputDevice_ = defaultOutputDevice_;
     int32_t res = audioAdapterManager->SetAppVolumeMutedDB(appUid, muted);
     EXPECT_EQ(res, SUCCESS);
@@ -783,10 +783,10 @@ HWTEST_F(AudioAdapterManagerUnitTest, SetOffloadVolumeForStreamVolumeChange_001,
 {
     auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
     ASSERT_NE(audioAdapterManager, nullptr);
-    int32_t sessionId = 1;
+    int32_t streamId = 1;
     int32_t isMute = 1;
     audioAdapterManager->SetStreamMute(STREAM_MUSIC, false);
-    audioAdapterManager->SetOffloadVolumeForStreamVolumeChange(sessionId);
+    audioAdapterManager->SetOffloadVolumeForStreamVolumeChange(streamId);
     isMute = audioAdapterManager->GetStreamMute(STREAM_MUSIC);
     EXPECT_EQ(isMute, 0);
 }

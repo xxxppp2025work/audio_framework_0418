@@ -25,7 +25,7 @@ class AudioRendererChangeInfo : public Parcelable {
 public:
     int32_t createrUID;
     int32_t clientUID;
-    int32_t sessionId;
+    uint32_t streamId;
     int32_t callerPid;
     int32_t clientPid;
     int32_t tokenId;
@@ -63,7 +63,7 @@ public:
         }
         return parcel.WriteInt32(createrUID)
             && parcel.WriteInt32(clientUIDTemp)
-            && parcel.WriteInt32(sessionId)
+            && parcel.WriteUint32(streamId)
             && parcel.WriteInt32(callerPid)
             && parcel.WriteInt32(clientPid)
             && parcel.WriteInt32(tokenId)
@@ -86,7 +86,7 @@ public:
     {
         createrUID = parcel.ReadInt32();
         clientUID = parcel.ReadInt32();
-        sessionId = parcel.ReadInt32();
+        streamId = parcel.ReadUint32();
         callerPid = parcel.ReadInt32();
         clientPid = parcel.ReadInt32();
         tokenId = parcel.ReadInt32();
@@ -121,7 +121,7 @@ class AudioCapturerChangeInfo : public Parcelable {
 public:
     int32_t createrUID;
     int32_t clientUID;
-    int32_t sessionId;
+    uint32_t streamId;
     int32_t callerPid;
     int32_t clientPid;
     AudioCapturerInfo capturerInfo;
@@ -156,7 +156,7 @@ public:
         }
         return parcel.WriteInt32(createrUID)
             && parcel.WriteInt32(clientUIDTemp)
-            && parcel.WriteInt32(sessionId)
+            && parcel.WriteUint32(streamId)
             && parcel.WriteInt32(callerPid)
             && parcel.WriteInt32(clientPid)
             && capturerInfo.Marshalling(parcel)
@@ -170,7 +170,7 @@ public:
     {
         createrUID = parcel.ReadInt32();
         clientUID = parcel.ReadInt32();
-        sessionId = parcel.ReadInt32();
+        streamId = parcel.ReadUint32();
         callerPid = parcel.ReadInt32();
         clientPid = parcel.ReadInt32();
         capturerInfo.UnmarshallingSelf(parcel);

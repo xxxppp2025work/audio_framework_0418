@@ -34,7 +34,7 @@ public:
     int32_t InitSharedVolume(std::shared_ptr<AudioSharedMemory> &buffer) override;
 
     int32_t NotifyCapturerAdded(AudioCapturerInfo capturerInfo, AudioStreamInfo streamInfo,
-        uint32_t sessionId) override;
+        uint32_t streamId) override;
 
     int32_t NotifyWakeUpCapturerRemoved() override;
 
@@ -48,7 +48,7 @@ public:
 
     int32_t GetMaxRendererInstances() override;
 
-    int32_t NotifyCapturerRemoved(uint64_t sessionId) override;
+    int32_t NotifyCapturerRemoved(uint64_t streamId) override;
 
     int32_t LoadModernInnerCapSink(int32_t innerCapId) override;
 
@@ -71,7 +71,7 @@ int32_t MockPolicyProvider::InitSharedVolume(std::shared_ptr<AudioSharedMemory> 
 }
 
 int32_t MockPolicyProvider::NotifyCapturerAdded(AudioCapturerInfo capturerInfo, AudioStreamInfo streamInfo,
-    uint32_t sessionId)
+    uint32_t streamId)
 {
     return SUCCESS;
 }
@@ -106,7 +106,7 @@ int32_t MockPolicyProvider::GetMaxRendererInstances()
     return SUCCESS;
 }
 
-int32_t MockPolicyProvider::NotifyCapturerRemoved(uint64_t sessionId)
+int32_t MockPolicyProvider::NotifyCapturerRemoved(uint64_t streamId)
 {
     return SUCCESS;
 }

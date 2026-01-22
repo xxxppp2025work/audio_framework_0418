@@ -111,9 +111,9 @@ int32_t AudioService::OnProcessRelease(IAudioProcessStream *process, bool isSwit
     int32_t delayTime = NORMAL_ENDPOINT_RELEASE_DELAY_TIME_MS;
     while (paired != linkedPairedList_.end()) {
         if ((*paired).first == process) {
-            AUDIO_INFO_LOG("SessionId %{public}u", (*paired).first->GetSessionId());
-            uint32_t sessionId = process->GetAudioSessionId();
-            AudioPerformanceMonitor::GetInstance().DeleteSilenceMonitor(sessionId);
+            AUDIO_INFO_LOG("SessionId %{public}u", (*paired).first->GetStreamId()());
+            uint32_t streamId = process->GetAudioSessionId();
+            AudioPerformanceMonitor::GetInstance().DeleteSilenceMonitor(streamId);
             auto processConfig = process->GetAudioProcessConfig();
             if (processConfig.audioMode == AUDIO_MODE_PLAYBACK) {
                 SetDecMaxRendererStreamCnt();
@@ -125,7 +125,7 @@ int32_t AudioService::OnProcessRelease(IAudioProcessStream *process, bool isSwit
             }
             if (!isSwitchStream) {
                 AUDIO_INFO_LOG("is not switch stream, remove from mutedSessions_");
-                RemoveIdFromMuteControlSet((*paired).first->GetSessionId());
+                RemoveIdFromMuteControlSet((*paired).first->GetStreamId()());
             }
             ret = UnlinkProcessToEndpoint((*paired).first, (*paired).second);
             HandleProcessInserverDualStreamDisableInner(*(paired->second));
@@ -135,7 +135,7 @@ int32_t AudioService::OnProcessRelease(IAudioProcessStream *process, bool isSwit
                 delayTime = GetReleaseDelayTime((*paired).second, isSwitchStream,
                     processConfig.audioMode == AUDIO_MODE_RECORD);
             }
-            allProcessInServer_.erase(sessionId);
+            allProcessInServer_.erase(streamId);
             linkedPairedList_.erase(paired);
             isFind = true;
             break;
@@ -235,104 +235,104 @@ sptr<IpcStreamInServer> AudioService::GetIpcStream(const AudioProcessConfig &con
 
     // in plan: Put playback into list, check if EnableInnerCap is need.
     if (ipcStreamInServer != nullptr && config.audioMode == AUDIO_MODE_PLAYBACK) {
-        uint32_t sessionId = 0;
+        uint32_t streamId = 0;
         std::shared_ptr<RendererInServer> renderer = ipcStreamInServer->GetRenderer();
-        if (renderer != nullptr && renderer->GetSessionId(sessionId) == SUCCESS) {
-            InsertRenderer(sessionId, renderer); // for all renderers
+        if (renderer != nullptr && renderer->GetStreamId()(streamId) == SUCCESS) {
+            InsertRenderer(streamId, renderer); // for all renderers
 #ifdef HAS_FEATURE_INNERCAPTURER
-            CheckInnerCapForRenderer(sessionId, renderer);
+            CheckInnerCapForRenderer(streamId, renderer);
 #endif
-            CheckRenderSessionMuteState(sessionId, renderer);
+            CheckRenderSessionMuteState(streamId, renderer);
         }
     }
     if (ipcStreamInServer != nullptr && config.audioMode == AUDIO_MODE_RECORD) {
-        uint32_t sessionId = 0;
+        uint32_t streamId = 0;
         std::shared_ptr<CapturerInServer> capturer = ipcStreamInServer->GetCapturer();
-        if (capturer != nullptr && capturer->GetSessionId(sessionId) == SUCCESS) {
-            InsertCapturer(sessionId, capturer); // for all capturers
-            CheckCaptureSessionMuteState(sessionId, capturer);
+        if (capturer != nullptr && capturer->GetStreamId()(streamId) == SUCCESS) {
+            InsertCapturer(streamId, capturer); // for all capturers
+            CheckCaptureSessionMuteState(streamId, capturer);
         }
     }
 
     return ipcStreamInServer;
 }
 
-void AudioService::UpdateMuteControlSet(uint32_t sessionId, bool muteFlag)
+void AudioService::UpdateMuteControlSet(uint32_t streamId, bool muteFlag)
 {
-    if (sessionId < MIN_STREAMID || sessionId > MAX_STREAMID) {
-        AUDIO_WARNING_LOG("Invalid sessionid %{public}u", sessionId);
+    if (streamId < MIN_STREAMID || streamId > MAX_STREAMID) {
+        AUDIO_WARNING_LOG("Invalid streamId %{public}u", streamId);
         return;
     }
     std::lock_guard<std::mutex> lock(mutedSessionsMutex_);
     if (muteFlag) {
-        mutedSessions_.insert(sessionId);
+        mutedSessions_.insert(streamId);
         return;
     }
-    if (mutedSessions_.find(sessionId) != mutedSessions_.end()) {
-        mutedSessions_.erase(sessionId);
+    if (mutedSessions_.find(streamId) != mutedSessions_.end()) {
+        mutedSessions_.erase(streamId);
     } else {
-        AUDIO_WARNING_LOG("Session id %{public}u not in the set", sessionId);
+        AUDIO_WARNING_LOG("Session id %{public}u not in the set", streamId);
     }
 }
 
-void AudioService::RemoveIdFromMuteControlSet(uint32_t sessionId)
+void AudioService::RemoveIdFromMuteControlSet(uint32_t streamId)
 {
     std::lock_guard<std::mutex> mutedSessionsLock(mutedSessionsMutex_);
-    if (mutedSessions_.find(sessionId) != mutedSessions_.end()) {
-        mutedSessions_.erase(sessionId);
+    if (mutedSessions_.find(streamId) != mutedSessions_.end()) {
+        mutedSessions_.erase(streamId);
     } else {
-        AUDIO_WARNING_LOG("Session id %{public}u not in the set", sessionId);
+        AUDIO_WARNING_LOG("Session id %{public}u not in the set", streamId);
     }
 }
 
-void AudioService::CheckRenderSessionMuteState(uint32_t sessionId, std::shared_ptr<RendererInServer> renderer)
+void AudioService::CheckRenderSessionMuteState(uint32_t streamId, std::shared_ptr<RendererInServer> renderer)
 {
     std::unique_lock<std::mutex> mutedSessionsLock(mutedSessionsMutex_);
-    if (mutedSessions_.find(sessionId) != mutedSessions_.end() || IsMuteSwitchStream(sessionId)) {
+    if (mutedSessions_.find(streamId) != mutedSessions_.end() || IsMuteSwitchStream(streamId)) {
         mutedSessionsLock.unlock();
-        AUDIO_INFO_LOG("Session %{public}u is in control", sessionId);
+        AUDIO_INFO_LOG("Session %{public}u is in control", streamId);
         renderer->SetNonInterruptMute(true);
     }
 }
 
-void AudioService::CheckCaptureSessionMuteState(uint32_t sessionId, std::shared_ptr<CapturerInServer> capturer)
+void AudioService::CheckCaptureSessionMuteState(uint32_t streamId, std::shared_ptr<CapturerInServer> capturer)
 {
     std::unique_lock<std::mutex> mutedSessionsLock(mutedSessionsMutex_);
-    if (mutedSessions_.find(sessionId) != mutedSessions_.end() || IsMuteSwitchStream(sessionId)) {
+    if (mutedSessions_.find(streamId) != mutedSessions_.end() || IsMuteSwitchStream(streamId)) {
         mutedSessionsLock.unlock();
-        AUDIO_INFO_LOG("Session %{public}u is in control", sessionId);
+        AUDIO_INFO_LOG("Session %{public}u is in control", streamId);
         capturer->SetNonInterruptMute(true);
     }
 }
 
 #ifdef SUPPORT_LOW_LATENCY
-void AudioService::CheckFastSessionMuteState(uint32_t sessionId, sptr<AudioProcessInServer> process)
+void AudioService::CheckFastSessionMuteState(uint32_t streamId, sptr<AudioProcessInServer> process)
 {
     std::unique_lock<std::mutex> mutedSessionsLock(mutedSessionsMutex_);
-    if (mutedSessions_.find(sessionId) != mutedSessions_.end() || IsMuteSwitchStream(sessionId)) {
+    if (mutedSessions_.find(streamId) != mutedSessions_.end() || IsMuteSwitchStream(streamId)) {
         mutedSessionsLock.unlock();
-        AUDIO_INFO_LOG("Session %{public}u is in control", sessionId);
+        AUDIO_INFO_LOG("Session %{public}u is in control", streamId);
         process->SetNonInterruptMute(true);
     }
 }
 #endif
 
-bool AudioService::IsMuteSwitchStream(uint32_t sessionId)
+bool AudioService::IsMuteSwitchStream(uint32_t streamId)
 {
     std::lock_guard<std::mutex> muteSwitchStreamLock(muteSwitchStreamSetMutex_);
-    if (muteSwitchStreams_.count(sessionId)) {
-        AUDIO_INFO_LOG("find session %{public}u in muteSwitchStreams_", sessionId);
-        muteSwitchStreams_.erase(sessionId);
+    if (muteSwitchStreams_.count(streamId)) {
+        AUDIO_INFO_LOG("find session %{public}u in muteSwitchStreams_", streamId);
+        muteSwitchStreams_.erase(streamId);
         return true;
     }
     return false;
 }
 
-void AudioService::InsertRenderer(uint32_t sessionId, std::shared_ptr<RendererInServer> renderer)
+void AudioService::InsertRenderer(uint32_t streamId, std::shared_ptr<RendererInServer> renderer)
 {
     std::unique_lock<std::mutex> lock(rendererMapMutex_);
-    AUDIO_INFO_LOG("Insert renderer:%{public}u into map", sessionId);
-    allRendererMap_[sessionId] = renderer;
+    AUDIO_INFO_LOG("Insert renderer:%{public}u into map", streamId);
+    allRendererMap_[streamId] = renderer;
 }
 
 void AudioService::SaveForegroundList(std::vector<std::string> list)
@@ -419,12 +419,12 @@ void AudioService::DumpForegroundList(std::string &dumpString)
     dumpString = temp.str();
 }
 
-int32_t AudioService::GetStandbyStatus(uint32_t sessionId, bool &isStandby, int64_t &enterStandbyTime)
+int32_t AudioService::GetStandbyStatus(uint32_t streamId, bool &isStandby, int64_t &enterStandbyTime)
 {
     // for normal renderer.
     std::unique_lock<std::mutex> lockRender(rendererMapMutex_);
-    if (allRendererMap_.count(sessionId)) {
-        std::shared_ptr<RendererInServer> render = allRendererMap_[sessionId].lock();
+    if (allRendererMap_.count(streamId)) {
+        std::shared_ptr<RendererInServer> render = allRendererMap_[streamId].lock();
         if (render == nullptr) {
             return ERR_INVALID_PARAM;
         }
@@ -437,53 +437,53 @@ int32_t AudioService::GetStandbyStatus(uint32_t sessionId, bool &isStandby, int6
     std::unique_lock<std::mutex> lockProcess(processListMutex_);
     for (auto paired : linkedPairedList_) {
         sptr<AudioProcessInServer> process = paired.first;
-        if (process->GetSessionId() == sessionId) {
+        if (process->GetStreamId()() == streamId) {
             return process->GetStandbyStatus(isStandby, enterStandbyTime);
         }
     }
 #endif
-    // not found target sessionId
+    // not found target streamId
     return ERR_INVALID_PARAM;
 }
 
-void AudioService::RemoveRenderer(uint32_t sessionId, bool isSwitchStream)
+void AudioService::RemoveRenderer(uint32_t streamId, bool isSwitchStream)
 {
     std::unique_lock<std::mutex> lock(rendererMapMutex_);
-    AUDIO_INFO_LOG("Renderer:%{public}u will be removed.", sessionId);
-    if (!allRendererMap_.count(sessionId)) {
+    AUDIO_INFO_LOG("Renderer:%{public}u will be removed.", streamId);
+    if (!allRendererMap_.count(streamId)) {
         AUDIO_WARNING_LOG("Renderer in not in map!");
         return;
     }
-    allRendererMap_.erase(sessionId);
+    allRendererMap_.erase(streamId);
     if (!isSwitchStream) {
-        RemoveIdFromMuteControlSet(sessionId);
+        RemoveIdFromMuteControlSet(streamId);
     }
-    AudioPerformanceMonitor::GetInstance().DeleteSilenceMonitor(sessionId);
+    AudioPerformanceMonitor::GetInstance().DeleteSilenceMonitor(streamId);
 }
 
-void AudioService::InsertCapturer(uint32_t sessionId, std::shared_ptr<CapturerInServer> capturer)
+void AudioService::InsertCapturer(uint32_t streamId, std::shared_ptr<CapturerInServer> capturer)
 {
     std::unique_lock<std::mutex> lock(capturerMapMutex_);
-    AUDIO_INFO_LOG("Insert capturer:%{public}u into map", sessionId);
-    allCapturerMap_[sessionId] = capturer;
+    AUDIO_INFO_LOG("Insert capturer:%{public}u into map", streamId);
+    allCapturerMap_[streamId] = capturer;
 }
 
-void AudioService::RemoveCapturer(uint32_t sessionId, bool isSwitchStream)
+void AudioService::RemoveCapturer(uint32_t streamId, bool isSwitchStream)
 {
     std::unique_lock<std::mutex> lock(capturerMapMutex_);
-    AUDIO_INFO_LOG("Capturer: %{public}u will be removed.", sessionId);
-    if (!allCapturerMap_.count(sessionId)) {
+    AUDIO_INFO_LOG("Capturer: %{public}u will be removed.", streamId);
+    if (!allCapturerMap_.count(streamId)) {
         AUDIO_WARNING_LOG("Capturer in not in map!");
         return;
     }
-    allCapturerMap_.erase(sessionId);
+    allCapturerMap_.erase(streamId);
     {
         std::unique_lock<std::mutex> muteStatelock(muteStateMapMutex_);
-        muteStateCallbacks_.erase(sessionId);
+        muteStateCallbacks_.erase(streamId);
     }
 
     if (!isSwitchStream) {
-        RemoveIdFromMuteControlSet(sessionId);
+        RemoveIdFromMuteControlSet(streamId);
     }
 }
 
@@ -497,7 +497,7 @@ void AudioService::AddFilteredRender(int32_t innerCapId, std::shared_ptr<Rendere
 }
 
 #ifdef HAS_FEATURE_INNERCAPTURER
-void AudioService::CheckInnerCapForRenderer(uint32_t sessionId, std::shared_ptr<RendererInServer> renderer)
+void AudioService::CheckInnerCapForRenderer(uint32_t streamId, std::shared_ptr<RendererInServer> renderer)
 {
     CHECK_AND_RETURN_LOG(renderer != nullptr, "renderer is null.");
 
@@ -739,13 +739,13 @@ int32_t AudioService::OnUpdateInnerCapList(int32_t innerCapId)
 }
 #endif
 
-int32_t AudioService::EnableDualStreamForNormalStream(const uint32_t sessionId, const std::string &dupSinkName)
+int32_t AudioService::EnableDualStreamForNormalStream(const uint32_t streamId, const std::string &dupSinkName)
 {
-    AUDIO_INFO_LOG("sessionId is %{public}d", sessionId);
+    AUDIO_INFO_LOG("streamId is %{public}d", streamId);
     std::lock_guard<std::mutex> lock(rendererMapMutex_);
 
-    CHECK_AND_RETURN_RET(allRendererMap_.count(sessionId) > 0, ERR_OPERATION_FAILED);
-    auto weakRenderer = allRendererMap_[sessionId];
+    CHECK_AND_RETURN_RET(allRendererMap_.count(streamId) > 0, ERR_OPERATION_FAILED);
+    auto weakRenderer = allRendererMap_[streamId];
     auto renderer = weakRenderer.lock();
 
     CHECK_AND_RETURN_RET_LOG(renderer != nullptr, ERR_OPERATION_FAILED, "renderer is null");
@@ -755,13 +755,13 @@ int32_t AudioService::EnableDualStreamForNormalStream(const uint32_t sessionId, 
     return SUCCESS;
 }
 
-int32_t AudioService::DisableDualStreamForNormalStream(const uint32_t sessionId)
+int32_t AudioService::DisableDualStreamForNormalStream(const uint32_t streamId)
 {
-    AUDIO_INFO_LOG("disable dual tone, sessionId is %{public}d", sessionId);
+    AUDIO_INFO_LOG("disable dual tone, streamId is %{public}d", streamId);
     std::lock_guard<std::mutex> lock(rendererMapMutex_);
 
-    CHECK_AND_RETURN_RET(allRendererMap_.count(sessionId) > 0, ERR_OPERATION_FAILED);
-    auto weakRenderer = allRendererMap_[sessionId];
+    CHECK_AND_RETURN_RET(allRendererMap_.count(streamId) > 0, ERR_OPERATION_FAILED);
+    auto weakRenderer = allRendererMap_[streamId];
     auto renderer = weakRenderer.lock();
 
     CHECK_AND_RETURN_RET_LOG(renderer != nullptr, ERR_OPERATION_FAILED, "renderer is null");
@@ -770,14 +770,14 @@ int32_t AudioService::DisableDualStreamForNormalStream(const uint32_t sessionId)
 }
 
 // Only one session is working at the same time.
-int32_t AudioService::OnCapturerFilterChange(uint32_t sessionId, const AudioPlaybackCaptureConfig &newConfig,
+int32_t AudioService::OnCapturerFilterChange(uint32_t streamId, const AudioPlaybackCaptureConfig &newConfig,
     int32_t innerCapId)
 {
 #ifdef HAS_FEATURE_INNERCAPTURER
     Trace trace("AudioService::OnCapturerFilterChange");
     // in plan:
-    // step 1: if sessionId is not added before, add the sessionId and enbale the filter in allRendererMap_
-    // step 2: if sessionId is already in using, this means the config is changed. Check the filtered renderer before,
+    // step 1: if streamId is not added before, add the streamId and enbale the filter in allRendererMap_
+    // step 2: if streamId is already in using, this means the config is changed. Check the filtered renderer before,
     // call disable inner-cap for those not meet with the new config, than filter all allRendererMap_.
     bool isOldCap = false;
     {
@@ -794,19 +794,19 @@ int32_t AudioService::OnCapturerFilterChange(uint32_t sessionId, const AudioPlay
     } else {
         return OnInitInnerCapList(innerCapId);
     }
-    AUDIO_WARNING_LOG("%{public}u is working, comming %{public}u will not work!", innerCapId, sessionId);
+    AUDIO_WARNING_LOG("%{public}u is working, comming %{public}u will not work!", innerCapId, streamId);
     return ERR_OPERATION_FAILED;
 #endif
     return SUCCESS;
 }
 
-int32_t AudioService::OnCapturerFilterRemove(uint32_t sessionId, int32_t innerCapId)
+int32_t AudioService::OnCapturerFilterRemove(uint32_t streamId, int32_t innerCapId)
 {
 #ifdef HAS_FEATURE_INNERCAPTURER
     {
         std::lock_guard<std::mutex> lock(workingConfigsMutex_);
         if (!workingConfigs_.count(innerCapId)) {
-            AUDIO_WARNING_LOG("%{public}u is working, remove %{public}u will not work!", innerCapId, sessionId);
+            AUDIO_WARNING_LOG("%{public}u is working, remove %{public}u will not work!", innerCapId, streamId);
             return SUCCESS;
         }
         workingConfigs_.erase(innerCapId);
@@ -895,8 +895,8 @@ sptr<AudioProcessInServer> AudioService::GetAudioProcess(const AudioProcessConfi
     CHECK_AND_CALL_FUNC_RETURN_RET(process != nullptr, nullptr,
         HILOG_COMM_ERROR("[GetAudioProcess]AudioProcessInServer create failed."));
     process->SetKeepRunning(config.rendererInfo.keepRunning);
-    uint32_t sessionId = process->GetSessionId();
-    CheckFastSessionMuteState(sessionId, process);
+    uint32_t streamId = process->GetStreamId()();
+    CheckFastSessionMuteState(streamId, process);
 
     int32_t ret = process->ConfigProcessBuffer(totalSizeInframe, spanSizeInframe, audioStreamInfo);
     CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, nullptr,
@@ -906,7 +906,7 @@ sptr<AudioProcessInServer> AudioService::GetAudioProcess(const AudioProcessConfi
     CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, nullptr,
         HILOG_COMM_ERROR("[GetAudioProcess]LinkProcessToEndpoint failed"));
     linkedPairedList_.push_back(std::make_pair(process, audioEndpoint));
-    allProcessInServer_[sessionId] = process;
+    allProcessInServer_[streamId] = process;
 #ifdef HAS_FEATURE_INNERCAPTURER
     CheckInnerCapForProcess(process, audioEndpoint);
 #endif
@@ -1206,60 +1206,60 @@ float AudioService::GetMaxAmplitude(bool isOutputDevice)
 #endif
 }
 
-std::shared_ptr<RendererInServer> AudioService::GetRendererBySessionID(const uint32_t &sessionID)
+std::shared_ptr<RendererInServer> AudioService::GetRendererBySessionID(const uint32_t &streamId)
 {
     std::lock_guard<std::mutex> lock(rendererMapMutex_);
-    if (allRendererMap_.count(sessionID)) {
-        return allRendererMap_[sessionID].lock();
+    if (allRendererMap_.count(streamId)) {
+        return allRendererMap_[streamId].lock();
     } else {
         return nullptr;
     }
 }
 
-std::shared_ptr<CapturerInServer> AudioService::GetCapturerBySessionID(const uint32_t &sessionID)
+std::shared_ptr<CapturerInServer> AudioService::GetCapturerBySessionID(const uint32_t &streamId)
 {
-    if (allCapturerMap_.count(sessionID)) {
-        return allCapturerMap_[sessionID].lock();
+    if (allCapturerMap_.count(streamId)) {
+        return allCapturerMap_[streamId].lock();
     } else {
         return std::shared_ptr<CapturerInServer>();
     }
 }
 
-void AudioService::SetNonInterruptMute(const uint32_t sessionId, const bool muteFlag)
+void AudioService::SetNonInterruptMute(const uint32_t streamId, const bool muteFlag)
 {
-    AUDIO_INFO_LOG("SessionId: %{public}u, muteFlag: %{public}d", sessionId, muteFlag);
+    AUDIO_INFO_LOG("SessionId: %{public}u, muteFlag: %{public}d", streamId, muteFlag);
     std::unique_lock<std::mutex> rendererLock(rendererMapMutex_);
-    if (allRendererMap_.count(sessionId)) {
-        std::shared_ptr<RendererInServer> renderer = allRendererMap_[sessionId].lock();
+    if (allRendererMap_.count(streamId)) {
+        std::shared_ptr<RendererInServer> renderer = allRendererMap_[streamId].lock();
         if (renderer == nullptr) {
             AUDIO_ERR_LOG("rendererinserver is null");
             rendererLock.unlock();
             return;
         }
         renderer->SetNonInterruptMute(muteFlag);
-        AUDIO_INFO_LOG("allRendererMap_ has sessionId");
-        UpdateSessionMuteStatus(sessionId, muteFlag);
+        AUDIO_INFO_LOG("allRendererMap_ has streamId");
+        UpdateSessionMuteStatus(streamId, muteFlag);
         rendererLock.unlock();
         return;
     }
     rendererLock.unlock();
     std::unique_lock<std::mutex> capturerLock(capturerMapMutex_);
-    if (allCapturerMap_.count(sessionId)) {
-        std::shared_ptr<CapturerInServer> capturer = allCapturerMap_[sessionId].lock();
+    if (allCapturerMap_.count(streamId)) {
+        std::shared_ptr<CapturerInServer> capturer = allCapturerMap_[streamId].lock();
         if (capturer == nullptr) {
             AUDIO_ERR_LOG("capturerinserver is null");
             return;
         }
         capturer->SetNonInterruptMute(muteFlag);
-        AUDIO_INFO_LOG("allCapturerMap_ has sessionId");
-        UpdateSessionMuteStatus(sessionId, muteFlag);
+        AUDIO_INFO_LOG("allCapturerMap_ has streamId");
+        UpdateSessionMuteStatus(streamId, muteFlag);
         return;
     }
     capturerLock.unlock();
-    SetNonInterruptMuteForProcess(sessionId, muteFlag);
+    SetNonInterruptMuteForProcess(streamId, muteFlag);
 }
 
-void AudioService::SetNonInterruptMuteForProcess(const uint32_t sessionId, const bool muteFlag)
+void AudioService::SetNonInterruptMuteForProcess(const uint32_t streamId, const bool muteFlag)
 {
 #ifdef SUPPORT_LOW_LATENCY
     std::unique_lock<std::mutex> processListLock(processListMutex_);
@@ -1268,49 +1268,49 @@ void AudioService::SetNonInterruptMuteForProcess(const uint32_t sessionId, const
             AUDIO_ERR_LOG("processInServer is nullptr");
             continue;
         }
-        if (paired.first->GetSessionId() == sessionId) {
-            AUDIO_INFO_LOG("linkedPairedList_ has sessionId");
+        if (paired.first->GetStreamId()() == streamId) {
+            AUDIO_INFO_LOG("linkedPairedList_ has streamId");
             paired.first->SetNonInterruptMute(muteFlag);
             break;
         }
     }
     processListLock.unlock();
 #endif
-    AUDIO_INFO_LOG("Cannot find sessionId");
+    AUDIO_INFO_LOG("Cannot find streamId");
     // when old stream already released and new stream not create yet
-    // set muteflag 0 but cannot find sessionId in allRendererMap_, allCapturerMap_ and linkedPairedList_
+    // set muteflag 0 but cannot find streamId in allRendererMap_, allCapturerMap_ and linkedPairedList_
     // need erase it from mutedSessions_ to avoid new stream cannot be set unmute
-    if (mutedSessions_.count(sessionId) && !muteFlag) {
-        mutedSessions_.erase(sessionId);
+    if (mutedSessions_.count(streamId) && !muteFlag) {
+        mutedSessions_.erase(streamId);
     }
     // when old stream already released and new stream not create yet
-    // set muteflag 1 but cannot find sessionId in allRendererMap_, allCapturerMap_ and linkedPairedList_
-    // this sessionid will not add into mutedSessions_
+    // set muteflag 1 but cannot find streamId in allRendererMap_, allCapturerMap_ and linkedPairedList_
+    // this streamId will not add into mutedSessions_
     // so need save it temporarily, when new stream create, check if new stream need mute
     // if set muteflag 0 again before new stream create, do not mute it
-    UpdateSessionMuteStatus(sessionId, muteFlag);
+    UpdateSessionMuteStatus(streamId, muteFlag);
 }
 
-void AudioService::UpdateSessionMuteStatus(const uint32_t sessionId, const bool muteFlag)
+void AudioService::UpdateSessionMuteStatus(const uint32_t streamId, const bool muteFlag)
 {
     std::lock_guard<std::mutex> muteSwitchStreamLock(muteSwitchStreamSetMutex_);
     if (muteFlag) {
-        muteSwitchStreams_.insert(sessionId);
+        muteSwitchStreams_.insert(streamId);
         AUDIO_INFO_LOG("Insert into muteSwitchStreams_");
-    } else if (muteSwitchStreams_.count(sessionId)) {
-        muteSwitchStreams_.erase(sessionId);
+    } else if (muteSwitchStreams_.count(streamId)) {
+        muteSwitchStreams_.erase(streamId);
     }
 }
 
-int32_t AudioService::SetOffloadMode(uint32_t sessionId, int32_t state, bool isAppBack)
+int32_t AudioService::SetOffloadMode(uint32_t streamId, int32_t state, bool isAppBack)
 {
     std::unique_lock<std::mutex> lock(rendererMapMutex_);
-    if (!allRendererMap_.count(sessionId)) {
-        AUDIO_WARNING_LOG("Renderer %{public}u is not in map", sessionId);
+    if (!allRendererMap_.count(streamId)) {
+        AUDIO_WARNING_LOG("Renderer %{public}u is not in map", streamId);
         return ERR_INVALID_INDEX;
     }
-    AUDIO_INFO_LOG("Set offload mode for renderer %{public}u", sessionId);
-    std::shared_ptr<RendererInServer> renderer = allRendererMap_[sessionId].lock();
+    AUDIO_INFO_LOG("Set offload mode for renderer %{public}u", streamId);
+    std::shared_ptr<RendererInServer> renderer = allRendererMap_[streamId].lock();
     if (renderer == nullptr) {
         AUDIO_WARNING_LOG("RendererInServer is nullptr");
         lock.unlock();
@@ -1321,15 +1321,15 @@ int32_t AudioService::SetOffloadMode(uint32_t sessionId, int32_t state, bool isA
     return ret;
 }
 
-int32_t AudioService::UnsetOffloadMode(uint32_t sessionId)
+int32_t AudioService::UnsetOffloadMode(uint32_t streamId)
 {
     std::unique_lock<std::mutex> lock(rendererMapMutex_);
-    if (!allRendererMap_.count(sessionId)) {
-        AUDIO_WARNING_LOG("Renderer %{public}u is not in map", sessionId);
+    if (!allRendererMap_.count(streamId)) {
+        AUDIO_WARNING_LOG("Renderer %{public}u is not in map", streamId);
         return ERR_INVALID_INDEX;
     }
-    AUDIO_INFO_LOG("Set offload mode for renderer %{public}u", sessionId);
-    std::shared_ptr<RendererInServer> renderer = allRendererMap_[sessionId].lock();
+    AUDIO_INFO_LOG("Set offload mode for renderer %{public}u", streamId);
+    std::shared_ptr<RendererInServer> renderer = allRendererMap_[streamId].lock();
     if (renderer == nullptr) {
         AUDIO_WARNING_LOG("RendererInServer is nullptr");
         lock.unlock();
@@ -1551,12 +1551,12 @@ int32_t AudioService::UnloadModernOffloadCapSource()
 }
 #endif
 
-RestoreStatus AudioService::RestoreSession(uint32_t sessionId, RestoreInfo restoreInfo)
+RestoreStatus AudioService::RestoreSession(uint32_t streamId, RestoreInfo restoreInfo)
 {
     {
         std::lock_guard<std::mutex> lock(rendererMapMutex_);
-        if (allRendererMap_.find(sessionId) != allRendererMap_.end()) {
-            std::shared_ptr<RendererInServer> rendererInServer = allRendererMap_[sessionId].lock();
+        if (allRendererMap_.find(streamId) != allRendererMap_.end()) {
+            std::shared_ptr<RendererInServer> rendererInServer = allRendererMap_[streamId].lock();
             CHECK_AND_RETURN_RET_LOG(rendererInServer != nullptr, RESTORE_ERROR,
                 "Session could be released, restore failed");
             return rendererInServer->RestoreSession(restoreInfo);
@@ -1564,8 +1564,8 @@ RestoreStatus AudioService::RestoreSession(uint32_t sessionId, RestoreInfo resto
     }
     {
         std::lock_guard<std::mutex> lock(capturerMapMutex_);
-        if (allCapturerMap_.find(sessionId) != allCapturerMap_.end()) {
-            std::shared_ptr<CapturerInServer> capturerInServer = allCapturerMap_[sessionId].lock();
+        if (allCapturerMap_.find(streamId) != allCapturerMap_.end()) {
+            std::shared_ptr<CapturerInServer> capturerInServer = allCapturerMap_[streamId].lock();
             CHECK_AND_RETURN_RET_LOG(capturerInServer != nullptr, RESTORE_ERROR,
                 "Session could be released, restore failed");
             return capturerInServer->RestoreSession(restoreInfo);
@@ -1575,7 +1575,7 @@ RestoreStatus AudioService::RestoreSession(uint32_t sessionId, RestoreInfo resto
     {
         std::lock_guard<std::mutex> lock(processListMutex_);
         for (auto processEndpointPair : linkedPairedList_) {
-            if (processEndpointPair.first->GetSessionId() != sessionId) {
+            if (processEndpointPair.first->GetStreamId()() != streamId) {
                 continue;
             }
             auto audioProcessInServer = processEndpointPair.first;
@@ -1589,46 +1589,46 @@ RestoreStatus AudioService::RestoreSession(uint32_t sessionId, RestoreInfo resto
     return RESTORE_ERROR;
 }
 
-void AudioService::SaveAdjustStreamVolumeInfo(float volume, uint32_t sessionId, std::string adjustTime,
+void AudioService::SaveAdjustStreamVolumeInfo(float volume, uint32_t streamId, std::string adjustTime,
     uint32_t code)
 {
-    AudioVolume::GetInstance()->SaveAdjustStreamVolumeInfo(volume, sessionId, adjustTime, code);
+    AudioVolume::GetInstance()->SaveAdjustStreamVolumeInfo(volume, streamId, adjustTime, code);
 }
 
-void AudioService::RegisterMuteStateChangeCallback(uint32_t sessionId, const MuteStateChangeCallbck &callback)
+void AudioService::RegisterMuteStateChangeCallback(uint32_t streamId, const MuteStateChangeCallbck &callback)
 {
     std::unique_lock<std::mutex> lock(muteStateMapMutex_);
-    if (muteStateCallbacks_.count(sessionId) != 0) {
-        if (muteStateMap_.count(sessionId) != 0) {
-            AUDIO_INFO_LOG("session:%{public}u may start again, invoke callback now", sessionId);
-            bool flag = muteStateMap_[sessionId];
+    if (muteStateCallbacks_.count(streamId) != 0) {
+        if (muteStateMap_.count(streamId) != 0) {
+            AUDIO_INFO_LOG("session:%{public}u may start again, invoke callback now", streamId);
+            bool flag = muteStateMap_[streamId];
             callback(flag);
         } else {
-            AUDIO_WARNING_LOG("session:%{public}u mute state update failed...", sessionId);
+            AUDIO_WARNING_LOG("session:%{public}u mute state update failed...", streamId);
         }
     }
-    muteStateCallbacks_[sessionId] = callback;
+    muteStateCallbacks_[streamId] = callback;
 }
 
-void AudioService::SetSessionMuteState(const uint32_t sessionId, const bool insert, const bool muteFlag)
+void AudioService::SetStreamMuteState(const uint32_t streamId, const bool insert, const bool muteFlag)
 {
     std::unique_lock<std::mutex> lock(muteStateMapMutex_);
     if (!insert) {
-        muteStateMap_.erase(sessionId);
+        muteStateMap_.erase(streamId);
     } else {
-        muteStateMap_[sessionId] = muteFlag;
+        muteStateMap_[streamId] = muteFlag;
     }
 }
 
-void AudioService::SetLatestMuteState(const uint32_t sessionId, const bool muteFlag)
+void AudioService::SetLatestMuteState(const uint32_t streamId, const bool muteFlag)
 {
     std::unique_lock<std::mutex> lock(muteStateMapMutex_);
-    if (muteStateCallbacks_.count(sessionId) == 0) {
-        AUDIO_ERR_LOG("send mute flag to session:%{public}u failed", sessionId);
+    if (muteStateCallbacks_.count(streamId) == 0) {
+        AUDIO_ERR_LOG("send mute flag to session:%{public}u failed", streamId);
         return;
     }
-    AUDIO_INFO_LOG("session:%{public}u muteflag=%{public}d", sessionId, muteFlag ? 1 : 0);
-    muteStateCallbacks_[sessionId](muteFlag);
+    AUDIO_INFO_LOG("session:%{public}u muteflag=%{public}d", streamId, muteFlag ? 1 : 0);
+    muteStateCallbacks_[streamId](muteFlag);
 }
 
 int32_t AudioService::ForceStopAudioStream(StopAudioType audioType)
@@ -1763,60 +1763,60 @@ void AudioService::InitAllDupBuffer(int32_t innerCapId)
 }
 
 #ifdef SUPPORT_LOW_LATENCY
-sptr<AudioProcessInServer> AudioService::GetProcessInServerBySessionId(const uint32_t sessionId)
+sptr<AudioProcessInServer> AudioService::GetProcessInServerBySessionId(const uint32_t streamId)
 {
     std::lock_guard<std::mutex> processListLock(processListMutex_);
-    CHECK_AND_RETURN_RET(allProcessInServer_.count(sessionId) > 0, nullptr);
-    return allProcessInServer_[sessionId].promote();
+    CHECK_AND_RETURN_RET(allProcessInServer_.count(streamId) > 0, nullptr);
+    return allProcessInServer_[streamId].promote();
 }
 
-int32_t AudioService::GetPrivacyTypeForFastStream(const uint32_t sessionId, AudioPrivacyType &privacyType)
+int32_t AudioService::GetPrivacyTypeForFastStream(const uint32_t streamId, AudioPrivacyType &privacyType)
 {
-    auto processInServer = GetProcessInServerBySessionId(sessionId);
+    auto processInServer = GetProcessInServerBySessionId(streamId);
     CHECK_AND_RETURN_RET(processInServer != nullptr, ERROR);
     privacyType = processInServer->processConfig_.privacyType;
     return SUCCESS;
 }
 #endif
 
-std::shared_ptr<RendererInServer> AudioService::GetRendererInServerBySessionId(const uint32_t sessionId)
+std::shared_ptr<RendererInServer> AudioService::GetRendererInServerBySessionId(const uint32_t streamId)
 {
     std::lock_guard<std::mutex> lock(rendererMapMutex_);
-    CHECK_AND_RETURN_RET(allRendererMap_.count(sessionId) > 0, nullptr);
-    return allRendererMap_[sessionId].lock();
+    CHECK_AND_RETURN_RET(allRendererMap_.count(streamId) > 0, nullptr);
+    return allRendererMap_[streamId].lock();
 }
 
-int32_t AudioService::GetPrivacyTypeForNormalStream(const uint32_t sessionId, AudioPrivacyType &privacyType)
+int32_t AudioService::GetPrivacyTypeForNormalStream(const uint32_t streamId, AudioPrivacyType &privacyType)
 {
-    auto rendererInServer = GetRendererInServerBySessionId(sessionId);
+    auto rendererInServer = GetRendererInServerBySessionId(streamId);
     CHECK_AND_RETURN_RET(rendererInServer != nullptr, ERROR);
     privacyType = rendererInServer->processConfig_.privacyType;
     return SUCCESS;
 }
 
-int32_t AudioService::GetPrivacyType(const uint32_t sessionId, AudioPrivacyType &privacyType)
+int32_t AudioService::GetPrivacyType(const uint32_t streamId, AudioPrivacyType &privacyType)
 {
-    int32_t ret = GetPrivacyTypeForNormalStream(sessionId, privacyType);
+    int32_t ret = GetPrivacyTypeForNormalStream(streamId, privacyType);
     CHECK_AND_RETURN_RET(ret != SUCCESS, ret);
 
 #ifdef SUPPORT_LOW_LATENCY
-    ret = GetPrivacyTypeForFastStream(sessionId, privacyType);
+    ret = GetPrivacyTypeForFastStream(streamId, privacyType);
     CHECK_AND_RETURN_RET(ret != SUCCESS, ret);
 #endif
 
-    AUDIO_ERR_LOG("%{public}u not found", sessionId);
+    AUDIO_ERR_LOG("%{public}u not found", streamId);
     return ERROR;
 }
 
 #ifdef SUPPORT_LOW_LATENCY
 std::vector<std::pair<sptr<AudioProcessInServer>, std::shared_ptr<AudioEndpoint>>> AudioService::GetLinkedPairInner(
-    const uint32_t sessionId)
+    const uint32_t streamId)
 {
     std::vector<std::pair<sptr<AudioProcessInServer>, std::shared_ptr<AudioEndpoint>>> retVector;
     for (const auto &[processInServer, endpoint] : linkedPairedList_) {
         CHECK_AND_CONTINUE(processInServer != nullptr);
         CHECK_AND_CONTINUE(endpoint != nullptr);
-        CHECK_AND_CONTINUE(processInServer->GetSessionId() == sessionId);
+        CHECK_AND_CONTINUE(processInServer->GetStreamId()() == streamId);
         retVector.push_back({processInServer, endpoint});
     }
     return retVector;
@@ -1836,11 +1836,11 @@ void AudioService::HandleProcessInserverDualStreamEnableInner(AudioEndpoint &end
     endpoint.EnableFastInnerCap(FAST_DUAL_CAP_ID, dupSinkName);
 }
 
-int32_t AudioService::EnableDualStreamForFastStream(const uint32_t sessionId, const std::string &dupSinkName)
+int32_t AudioService::EnableDualStreamForFastStream(const uint32_t streamId, const std::string &dupSinkName)
 {
     std::lock_guard<std::mutex> lock(processListMutex_);
-    auto linkedPairs = GetLinkedPairInner(sessionId);
-    CHECK_AND_RETURN_RET_LOG(!linkedPairs.empty(), ERR_OPERATION_FAILED, "%{public}u not found", sessionId);
+    auto linkedPairs = GetLinkedPairInner(streamId);
+    CHECK_AND_RETURN_RET_LOG(!linkedPairs.empty(), ERR_OPERATION_FAILED, "%{public}u not found", streamId);
 
     for (const auto &[processInServer, endpoint] : linkedPairs) {
         processInServer->SetInnerCapState(true, FAST_DUAL_CAP_ID);
@@ -1850,11 +1850,11 @@ int32_t AudioService::EnableDualStreamForFastStream(const uint32_t sessionId, co
     return SUCCESS;
 }
 
-int32_t AudioService::DisableDualStreamForFastStream(const uint32_t sessionId)
+int32_t AudioService::DisableDualStreamForFastStream(const uint32_t streamId)
 {
     std::lock_guard<std::mutex> lock(processListMutex_);
-    auto linkedPairs = GetLinkedPairInner(sessionId);
-    CHECK_AND_RETURN_RET_LOG(!linkedPairs.empty(), ERR_OPERATION_FAILED, "%{public}u not found", sessionId);
+    auto linkedPairs = GetLinkedPairInner(streamId);
+    CHECK_AND_RETURN_RET_LOG(!linkedPairs.empty(), ERR_OPERATION_FAILED, "%{public}u not found", streamId);
 
     for (const auto &[processInServer, endpoint] : linkedPairs) {
         processInServer->SetInnerCapState(false, FAST_DUAL_CAP_ID);
@@ -1877,33 +1877,33 @@ std::shared_ptr<AudioEndpoint> AudioService::GetEndPointByType(AudioEndpoint::En
 }
 #endif
 
-int32_t AudioService::EnableDualStream(const uint32_t sessionId, const std::string &dupSinkName)
+int32_t AudioService::EnableDualStream(const uint32_t streamId, const std::string &dupSinkName)
 {
     std::lock_guard lock(dualStreamMutex_);
-    int32_t ret = EnableDualStreamForNormalStream(sessionId, dupSinkName);
+    int32_t ret = EnableDualStreamForNormalStream(streamId, dupSinkName);
     CHECK_AND_RETURN_RET(ret != SUCCESS, ret);
 
 #ifdef SUPPORT_LOW_LATENCY
-    ret = EnableDualStreamForFastStream(sessionId, dupSinkName);
+    ret = EnableDualStreamForFastStream(streamId, dupSinkName);
     CHECK_AND_RETURN_RET(ret != SUCCESS, ret);
 #endif
 
-    AUDIO_ERR_LOG("%{public}u failed", sessionId);
+    AUDIO_ERR_LOG("%{public}u failed", streamId);
     return ERR_OPERATION_FAILED;
 }
 
-int32_t AudioService::DisableDualStream(const uint32_t sessionId)
+int32_t AudioService::DisableDualStream(const uint32_t streamId)
 {
     std::lock_guard lock(dualStreamMutex_);
-    int32_t ret = DisableDualStreamForNormalStream(sessionId);
+    int32_t ret = DisableDualStreamForNormalStream(streamId);
     CHECK_AND_RETURN_RET(ret != SUCCESS, ret);
 
 #ifdef SUPPORT_LOW_LATENCY
-    ret = DisableDualStreamForFastStream(sessionId);
+    ret = DisableDualStreamForFastStream(streamId);
     CHECK_AND_RETURN_RET(ret != SUCCESS, ret);
 #endif
 
-    AUDIO_ERR_LOG("%{public}u failed", sessionId);
+    AUDIO_ERR_LOG("%{public}u failed", streamId);
     return ERR_OPERATION_FAILED;
 }
 
@@ -1922,17 +1922,17 @@ void AudioService::NotifyVoIPStart(SourceType sourceType, int32_t uid)
 #endif
 }
 
-int32_t AudioService::RequestUserPrivacyAuthority(uint32_t sessionId)
+int32_t AudioService::RequestUserStreamAuthority(uint32_t streamId)
 {
     std::shared_ptr<CapturerInServer> capturerInServer = nullptr;
     std::unique_lock<std::mutex> lock(capturerMapMutex_);
-    if (allCapturerMap_.count(sessionId)) {
-        capturerInServer = allCapturerMap_[sessionId].lock();
+    if (allCapturerMap_.count(streamId)) {
+        capturerInServer = allCapturerMap_[streamId].lock();
     }
     lock.unlock();
-    CHECK_AND_RETURN_RET_LOG(capturerInServer != nullptr, ERROR, "sessionid not in allCapturerMap");
+    CHECK_AND_RETURN_RET_LOG(capturerInServer != nullptr, ERROR, "streamId not in allCapturerMap");
  
-    return capturerInServer->RequestUserPrivacyAuthority();
+    return capturerInServer->RequestUserStreamAuthority();
 }
 } // namespace AudioStandard
 } // namespace OHOS

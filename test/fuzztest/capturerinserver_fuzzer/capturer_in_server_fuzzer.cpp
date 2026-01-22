@@ -514,7 +514,7 @@ void RequestUserPrivacyAuthorityTest()
     if (capturerInServer_->ringCache_ == nullptr) {
         return;
     }
-    capturerInServer_->RequestUserPrivacyAuthority();
+    capturerInServer_->RequestUserStreamAuthority();
 }
  
 void SetRebuildFlagTest()

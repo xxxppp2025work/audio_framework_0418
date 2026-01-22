@@ -135,9 +135,9 @@ void CreateOutputSessionFuzzTest()
         return;
     }
     HpaeStreamInfo streamInfo;
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
     hpaeCapturerManager->CreateOutputSession(streamInfo);
-    hpaeCapturerManager->DeleteOutputSession(sessionId);
+    hpaeCapturerManager->DeleteOutputSession(streamId);
 }
 
 void CaptureEffectCreateFuzzTest()
@@ -168,13 +168,13 @@ void SetSessionStateFuzzTest()
         return;
     }
     HpaeNodeInfo nodeInfo;
-    uint32_t sessionId = g_fuzzUtils.GetData<uint32_t>();
+    uint32_t streamId = g_fuzzUtils.GetData<uint32_t>();
     HpaeCapturerSessionInfo sessionInfo;
-    hpaeCapturerManager->sessionNodeMap_[sessionId] = sessionInfo;
-    hpaeCapturerManager->sourceOutputNodeMap_[sessionId] = std::make_shared<HpaeSourceOutputNode>(nodeInfo);
+    hpaeCapturerManager->sessionNodeMap_[streamId] = sessionInfo;
+    hpaeCapturerManager->sourceOutputNodeMap_[streamId] = std::make_shared<HpaeSourceOutputNode>(nodeInfo);
     uint32_t index = g_fuzzUtils.GetData<uint32_t>() % HpaeSessionStateVec.size();
     HpaeSessionState capturerState = HpaeSessionStateVec[index];
-    hpaeCapturerManager->SetSessionState(sessionId, capturerState);
+    hpaeCapturerManager->SetSessionState(streamId, capturerState);
 }
 
 void SetMuteFuzzTest()
@@ -212,10 +212,10 @@ void CheckIfAnyStreamRunningFuzzTest()
     if (hpaeCapturerManager == nullptr) {
         return;
     }
-    uint32_t sessionId = g_fuzzUtils.GetData<uint32_t>();
+    uint32_t streamId = g_fuzzUtils.GetData<uint32_t>();
     HpaeCapturerSessionInfo sessionInfo;
     sessionInfo.state = HPAE_SESSION_RUNNING;
-    hpaeCapturerManager->sessionNodeMap_[sessionId] = sessionInfo;
+    hpaeCapturerManager->sessionNodeMap_[streamId] = sessionInfo;
     hpaeCapturerManager->CheckIfAnyStreamRunning();
 }
 
@@ -237,9 +237,9 @@ void OnRequestLatencyFuzzTest()
     if (hpaeCapturerManager == nullptr) {
         return;
     }
-    uint32_t sessionId = g_fuzzUtils.GetData<uint32_t>();
+    uint32_t streamId = g_fuzzUtils.GetData<uint32_t>();
     uint64_t latency = g_fuzzUtils.GetData<uint64_t>();
-    hpaeCapturerManager->OnRequestLatency(sessionId, latency);
+    hpaeCapturerManager->OnRequestLatency(streamId, latency);
 }
 
 void OnNotifyQueueFuzzTest()
@@ -264,15 +264,15 @@ void MoveStreamFuzzTest()
         return;
     }
     HpaeNodeInfo nodeInfo;
-    uint32_t sessionId = g_fuzzUtils.GetData<uint32_t>();
+    uint32_t streamId = g_fuzzUtils.GetData<uint32_t>();
     HpaeCapturerSessionInfo sessionInfo;
-    hpaeCapturerManager->sessionNodeMap_[sessionId] = sessionInfo;
-    hpaeCapturerManager->sourceOutputNodeMap_[sessionId] = std::make_shared<HpaeSourceOutputNode>(nodeInfo);
+    hpaeCapturerManager->sessionNodeMap_[streamId] = sessionInfo;
+    hpaeCapturerManager->sourceOutputNodeMap_[streamId] = std::make_shared<HpaeSourceOutputNode>(nodeInfo);
     if (hpaeCapturerManager->sourceOutputNodeMap_.empty()) {
         return;
     }
     std::string sourceName = "source_name";
-    hpaeCapturerManager->MoveStream(sessionId, sourceName);
+    hpaeCapturerManager->MoveStream(streamId, sourceName);
 }
 
 void DeactivateThreadFuzzTest()
@@ -296,9 +296,9 @@ void GetSourceOutputInfoFuzzTest()
     if (hpaeCapturerManager == nullptr) {
         return;
     }
-    uint32_t sessionId = g_fuzzUtils.GetData<uint32_t>();
+    uint32_t streamId = g_fuzzUtils.GetData<uint32_t>();
     HpaeSourceOutputInfo sourceOutputInfo;
-    hpaeCapturerManager->GetSourceOutputInfo(sessionId, sourceOutputInfo);
+    hpaeCapturerManager->GetSourceOutputInfo(streamId, sourceOutputInfo);
 }
 
 void RegisterReadCallbackFuzzTest()
@@ -309,13 +309,13 @@ void RegisterReadCallbackFuzzTest()
         return;
     }
     HpaeNodeInfo nodeInfo;
-    uint32_t sessionId = g_fuzzUtils.GetData<uint32_t>();
-    hpaeCapturerManager->sourceOutputNodeMap_[sessionId] = std::make_shared<HpaeSourceOutputNode>(nodeInfo);
+    uint32_t streamId = g_fuzzUtils.GetData<uint32_t>();
+    hpaeCapturerManager->sourceOutputNodeMap_[streamId] = std::make_shared<HpaeSourceOutputNode>(nodeInfo);
     if (hpaeCapturerManager->sourceOutputNodeMap_.empty()) {
         return;
     }
     const std::weak_ptr<ICapturerStreamCallback> callback = std::weak_ptr<ICapturerStreamCallback>();
-    hpaeCapturerManager->RegisterReadCallback(sessionId, callback);
+    hpaeCapturerManager->RegisterReadCallback(streamId, callback);
 }
 
 void OnNodeStatusUpdateFuzzTest()
@@ -325,10 +325,10 @@ void OnNodeStatusUpdateFuzzTest()
     if (hpaeCapturerManager == nullptr) {
         return;
     }
-    uint32_t sessionId = g_fuzzUtils.GetData<uint32_t>();
+    uint32_t streamId = g_fuzzUtils.GetData<uint32_t>();
     uint32_t index = g_fuzzUtils.GetData<uint32_t>() % IOperationVec.size();
     IOperation operation = IOperationVec[index];
-    hpaeCapturerManager->OnNodeStatusUpdate(sessionId, operation);
+    hpaeCapturerManager->OnNodeStatusUpdate(streamId, operation);
 }
 
 void AddAllNodesToSourceFuzzTest()
@@ -340,7 +340,7 @@ void AddAllNodesToSourceFuzzTest()
     }
     HpaeCaptureMoveInfo moveInfo;
     HpaeNodeInfo nodeInfo;
-    moveInfo.sessionId = g_fuzzUtils.GetData<uint32_t>();
+    moveInfo.streamId = g_fuzzUtils.GetData<uint32_t>();
     moveInfo.sessionInfo.sceneType = HPAE_SCENE_DEFAULT;
     moveInfo.sourceOutputNode = std::make_shared<HpaeSourceOutputNode>(nodeInfo);
     std::vector<HpaeCaptureMoveInfo> moveInfos;
@@ -380,12 +380,12 @@ void MoveAllStreamFuzzTest()
         return;
     }
     std::string sourceName = "source_name";
-    uint32_t sessionId = g_fuzzUtils.GetData<uint32_t>();
-    std::vector<uint32_t> sessionIds;
-    sessionIds.push_back(sessionId);
+    uint32_t streamId = g_fuzzUtils.GetData<uint32_t>();
+    std::vector<uint32_t> streamIds;
+    streamIds.push_back(streamId);
     uint32_t index = g_fuzzUtils.GetData<uint32_t>() % MoveSessionTypeVec.size();
     MoveSessionType moveType = MoveSessionTypeVec[index];
-    hpaeCapturerManager->MoveAllStream(sourceName, sessionIds, moveType);
+    hpaeCapturerManager->MoveAllStream(sourceName, streamIds, moveType);
 }
 
 void UpdateAppsUidAndSessionIdFuzzTest()
@@ -396,11 +396,11 @@ void UpdateAppsUidAndSessionIdFuzzTest()
         return;
     }
     int32_t appsUid = g_fuzzUtils.GetData<int32_t>();
-    int32_t sessionId = g_fuzzUtils.GetData<int32_t>();
+    int32_t streamId = g_fuzzUtils.GetData<int32_t>();
     hpaeCapturerManager->appsUid_.push_back(appsUid);
-    hpaeCapturerManager->sessionsId_.push_back(sessionId);
+    hpaeCapturerManager->sessionsId_.push_back(streamId);
     HpaeNodeInfo nodeInfo;
-    hpaeCapturerManager->sourceOutputNodeMap_[sessionId] = std::make_shared<HpaeSourceOutputNode>(nodeInfo);
+    hpaeCapturerManager->sourceOutputNodeMap_[streamId] = std::make_shared<HpaeSourceOutputNode>(nodeInfo);
     if (hpaeCapturerManager->sourceOutputNodeMap_.empty()) {
         return;
     }
@@ -414,8 +414,8 @@ void ReleaseFuzzTest()
     if (hpaeCapturerManager == nullptr) {
         return;
     }
-    int32_t sessionId = g_fuzzUtils.GetData<int32_t>();
-    hpaeCapturerManager->Release(sessionId);
+    int32_t streamId = g_fuzzUtils.GetData<int32_t>();
+    hpaeCapturerManager->Release(streamId);
 }
 
 void DrainFuzzTest()
@@ -426,13 +426,13 @@ void DrainFuzzTest()
         return;
     }
     hpaeCapturerManager->isInit_ = true;
-    int32_t sessionId = g_fuzzUtils.GetData<int32_t>();
+    int32_t streamId = g_fuzzUtils.GetData<int32_t>();
     HpaeNodeInfo nodeInfo;
-    hpaeCapturerManager->sourceOutputNodeMap_[sessionId] = std::make_shared<HpaeSourceOutputNode>(nodeInfo);
+    hpaeCapturerManager->sourceOutputNodeMap_[streamId] = std::make_shared<HpaeSourceOutputNode>(nodeInfo);
     if (hpaeCapturerManager->sourceOutputNodeMap_.empty()) {
         return;
     }
-    hpaeCapturerManager->Drain(sessionId);
+    hpaeCapturerManager->Drain(streamId);
 }
 
 void FlushFuzzTest()
@@ -443,13 +443,13 @@ void FlushFuzzTest()
         return;
     }
     hpaeCapturerManager->isInit_ = true;
-    int32_t sessionId = g_fuzzUtils.GetData<int32_t>();
+    int32_t streamId = g_fuzzUtils.GetData<int32_t>();
     HpaeNodeInfo nodeInfo;
-    hpaeCapturerManager->sourceOutputNodeMap_[sessionId] = std::make_shared<HpaeSourceOutputNode>(nodeInfo);
+    hpaeCapturerManager->sourceOutputNodeMap_[streamId] = std::make_shared<HpaeSourceOutputNode>(nodeInfo);
     if (hpaeCapturerManager->sourceOutputNodeMap_.empty()) {
         return;
     }
-    hpaeCapturerManager->Flush(sessionId);
+    hpaeCapturerManager->Flush(streamId);
 }
 
 vector<TestFuncs> g_testFuncs = {

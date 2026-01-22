@@ -37,17 +37,17 @@ public:
     HpaeCapturerManager(HpaeSourceInfo &sourceInfo);
     virtual ~HpaeCapturerManager();
     int32_t CreateStream(const HpaeStreamInfo& streamInfo) override;
-    int32_t DestroyStream(uint32_t sessionId) override;
+    int32_t DestroyStream(uint32_t streamId) override;
 
-    int32_t Start(uint32_t sessionId) override;
-    int32_t Pause(uint32_t sessionId) override;
-    int32_t Flush(uint32_t sessionId) override;
-    int32_t Drain(uint32_t sessionId) override;
-    int32_t Stop(uint32_t sessionId) override;
-    int32_t Release(uint32_t sessionId) override;
-    int32_t SetStreamMute(uint32_t sessionId, bool isMute) override;
-    int32_t MoveStream(uint32_t sessionId, const std::string& sourceName) override;
-    int32_t MoveAllStream(const std::string& sourceName, const std::vector<uint32_t>& sessionIds,
+    int32_t Start(uint32_t streamId) override;
+    int32_t Pause(uint32_t streamId) override;
+    int32_t Flush(uint32_t streamId) override;
+    int32_t Drain(uint32_t streamId) override;
+    int32_t Stop(uint32_t streamId) override;
+    int32_t Release(uint32_t streamId) override;
+    int32_t SetStreamMute(uint32_t streamId, bool isMute) override;
+    int32_t MoveStream(uint32_t streamId, const std::string& sourceName) override;
+    int32_t MoveAllStream(const std::string& sourceName, const std::vector<uint32_t>& streamIds,
         MoveSessionType moveType = MOVE_ALL) override;
     int32_t SetMute(bool isMute) override;
     void Process() override;
@@ -60,14 +60,14 @@ public:
     bool DeactivateThread() override;
     int32_t StopManager() override;
 
-    int32_t RegisterReadCallback(uint32_t sessionId, const std::weak_ptr<ICapturerStreamCallback> &callback) override;
-    int32_t GetSourceOutputInfo(uint32_t sessionId, HpaeSourceOutputInfo &sourceOutputInfo) override;
+    int32_t RegisterReadCallback(uint32_t streamId, const std::weak_ptr<ICapturerStreamCallback> &callback) override;
+    int32_t GetSourceOutputInfo(uint32_t streamId, HpaeSourceOutputInfo &sourceOutputInfo) override;
     HpaeSourceInfo GetSourceInfo() override;
     std::vector<SourceOutput> GetAllSourceOutputsInfo() override;
 
-    void OnNodeStatusUpdate(uint32_t sessionId, IOperation operation) override;
+    void OnNodeStatusUpdate(uint32_t streamId, IOperation operation) override;
     void OnNotifyQueue() override;
-    void OnRequestLatency(uint32_t sessionId, uint64_t &latency) override;
+    void OnRequestLatency(uint32_t streamId, uint64_t &latency) override;
 
     int32_t AddNodeToSource(const HpaeCaptureMoveInfo &moveInfo) override;
     int32_t AddAllNodesToSource(const std::vector<HpaeCaptureMoveInfo> &moveInfos, bool isConnect) override;
@@ -85,13 +85,13 @@ private:
     void SendRequest(Request &&request, const std::string &funcName, bool isInit = false);
     int32_t CreateOutputSession(const HpaeStreamInfo &streamInfo);
     void CreateSceneCluster(HpaeProcessorType sceneType, AudioEnhanceScene enhanceScene);
-    int32_t DeleteOutputSession(uint32_t sessionId);
+    int32_t DeleteOutputSession(uint32_t streamId);
     void ConnectProcessClusterWithEc(HpaeProcessorType &sceneType);
     void ConnectProcessClusterWithMicRef(HpaeProcessorType &sceneType);
-    int32_t ConnectOutputSession(uint32_t sessionId);
-    int32_t DisConnectOutputSession(uint32_t sessionId);
+    int32_t ConnectOutputSession(uint32_t streamId);
+    int32_t DisConnectOutputSession(uint32_t streamId);
     void DisConnectSceneClusterFromSourceInputCluster(HpaeProcessorType &sceneType);
-    void SetSessionState(uint32_t sessionId, HpaeSessionState capturerState);
+    void SetSessionState(uint32_t streamId, HpaeSessionState capturerState);
     int32_t PrepareCapturerEc(HpaeNodeInfo &ecNodeInfo);
     int32_t PrepareCapturerMicRef(HpaeNodeInfo &micRefNodeInfo);
     int32_t InitCapturer();
@@ -111,7 +111,7 @@ private:
         HpaeSourceInputNodeType &ecNodeType);
     bool CheckMicRefCondition(const HpaeProcessorType &sceneType, HpaeNodeInfo &micRefNodeInfo);
     void StopOuputNode();
-    void NotifyStreamChangeToSource(StreamChangeType change, uint32_t sessionId, CapturerState state,
+    void NotifyStreamChangeToSource(StreamChangeType change, uint32_t streamId, CapturerState state,
         uint32_t appUid = INVALID_UID);
 
 private:

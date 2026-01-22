@@ -160,24 +160,24 @@ void AudioServerProxy::SetDmDeviceTypeProxy(uint16_t dmDeviceType, DeviceType de
     IPCSkeleton::SetCallingIdentity(identity);
 }
 
-int32_t AudioServerProxy::UpdateDualToneStateProxy(const bool &enable, const int32_t &sessionId,
+int32_t AudioServerProxy::UpdateDualToneStateProxy(const bool &enable, const int32_t &streamId,
     const std::string &dupSinkName)
 {
     const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERR_OPERATION_FAILED, "Service proxy unavailable");
     std::string identity = IPCSkeleton::ResetCallingIdentity();
-    int32_t ret = gsp->UpdateDualToneState(enable, sessionId, dupSinkName);
+    int32_t ret = gsp->UpdateDualToneState(enable, streamId, dupSinkName);
     IPCSkeleton::SetCallingIdentity(identity);
     return ret;
 }
 
-void AudioServerProxy::UpdateSessionConnectionStateProxy(const int32_t &sessionID, const int32_t &state)
+void AudioServerProxy::UpdateSessionConnectionStateProxy(const int32_t &streamId, const int32_t &state)
 {
     const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
     CHECK_AND_RETURN_LOG(gsp != nullptr, "Service proxy unavailable");
 
     std::string identity = IPCSkeleton::ResetCallingIdentity();
-    gsp->UpdateSessionConnectionState(sessionID, state);
+    gsp->UpdateSessionConnectionState(streamId, state);
     IPCSkeleton::SetCallingIdentity(identity);
 }
 
@@ -246,21 +246,21 @@ void AudioServerProxy::SetVoiceVolumeProxy(float volume)
     IPCSkeleton::SetCallingIdentity(identity);
 }
 
-void AudioServerProxy::UnsetOffloadModeProxy(uint32_t sessionId)
+void AudioServerProxy::UnsetOffloadModeProxy(uint32_t streamId)
 {
     const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
     CHECK_AND_RETURN_LOG(gsp != nullptr, "Service proxy unavailable");
     std::string identity = IPCSkeleton::ResetCallingIdentity();
-    gsp->UnsetOffloadMode(sessionId);
+    gsp->UnsetOffloadMode(streamId);
     IPCSkeleton::SetCallingIdentity(identity);
 }
 
-void AudioServerProxy::SetOffloadModeProxy(uint32_t sessionId, int32_t state, bool isAppBack)
+void AudioServerProxy::SetOffloadModeProxy(uint32_t streamId, int32_t state, bool isAppBack)
 {
     const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
     CHECK_AND_RETURN_LOG(gsp != nullptr, "Service proxy unavailable");
     std::string identity = IPCSkeleton::ResetCallingIdentity();
-    gsp->SetOffloadMode(sessionId, state, isAppBack);
+    gsp->SetOffloadMode(streamId, state, isAppBack);
     IPCSkeleton::SetCallingIdentity(identity);
 }
 
@@ -273,14 +273,14 @@ void AudioServerProxy::CheckHibernateStateProxy(bool hibernate)
     IPCSkeleton::SetCallingIdentity(identity);
 }
 
-void AudioServerProxy::RestoreSessionProxy(const uint32_t &sessionID, RestoreInfo restoreInfo)
+void AudioServerProxy::RestoreSessionProxy(const uint32_t &streamId, RestoreInfo restoreInfo)
 {
     const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
     CHECK_AND_RETURN_LOG(gsp != nullptr, "Service proxy unavailable");
     std::string identity = IPCSkeleton::ResetCallingIdentity();
     RestoreInfoIpc restoreInfoIpc;
     restoreInfoIpc.restoreInfo = restoreInfo;
-    gsp->RestoreSession(sessionID, restoreInfoIpc);
+    gsp->RestoreSession(streamId, restoreInfoIpc);
     IPCSkeleton::SetCallingIdentity(identity);
 }
 
@@ -674,21 +674,21 @@ bool AudioServerProxy::IsAudioLoopbackSupported(AudioLoopbackMode mode, DeviceTy
     return res;
 }
 
-void AudioServerProxy::SetLatestMuteState(const uint32_t sessionId, const bool muteFlag)
+void AudioServerProxy::SetLatestMuteState(const uint32_t streamId, const bool muteFlag)
 {
     const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
     CHECK_AND_RETURN_LOG(gsp != nullptr, "Service proxy unavailable");
     std::string identity = IPCSkeleton::ResetCallingIdentity();
-    gsp->SetLatestMuteState(sessionId, muteFlag);
+    gsp->SetLatestMuteState(streamId, muteFlag);
     IPCSkeleton::SetCallingIdentity(identity);
 }
 
-void AudioServerProxy::SetSessionMuteState(const uint32_t sessionId, const bool insert, const bool muteFlag)
+void AudioServerProxy::SetStreamMuteState(const uint32_t streamId, const bool insert, const bool muteFlag)
 {
     const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
     CHECK_AND_RETURN_LOG(gsp != nullptr, "Service proxy unavailable");
     std::string identity = IPCSkeleton::ResetCallingIdentity();
-    gsp->SetSessionMuteState(sessionId, insert, muteFlag);
+    gsp->SetStreamMuteState(streamId, insert, muteFlag);
     IPCSkeleton::SetCallingIdentity(identity);
 }
 
@@ -711,26 +711,26 @@ int32_t AudioServerProxy::ForceStopAudioStreamProxy(StopAudioType audioType)
     return res;
 }
 
-int32_t AudioServerProxy::GetPrivacyType(const uint32_t sessionId, AudioPrivacyType &privacyType)
+int32_t AudioServerProxy::GetPrivacyType(const uint32_t streamId, AudioPrivacyType &privacyType)
 {
     const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERR_OPERATION_FAILED, "error for audio server proxy null");
     int32_t ret = ERROR;
     int32_t type;
     std::string identity = IPCSkeleton::ResetCallingIdentity();
-    gsp->GetPrivacyTypeAudioServer(sessionId, type, ret);
+    gsp->GetPrivacyTypeAudioServer(streamId, type, ret);
     IPCSkeleton::SetCallingIdentity(identity);
     CHECK_AND_RETURN_RET(ret == SUCCESS, ret);
     privacyType = static_cast<AudioPrivacyType>(type);
     return ret;
 }
 
-int32_t AudioServerProxy::SetNonInterruptMuteProxy(uint32_t sessionId, bool muteFlag)
+int32_t AudioServerProxy::SetNonInterruptMuteProxy(uint32_t streamId, bool muteFlag)
 {
     const sptr<IStandardAudioService> gsp = GetAudioServerProxy();
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERR_OPERATION_FAILED, "error for audio server proxy null");
     std::string identity = IPCSkeleton::ResetCallingIdentity();
-    int32_t ret = gsp->SetNonInterruptMute(sessionId, muteFlag);
+    int32_t ret = gsp->SetNonInterruptMute(streamId, muteFlag);
     IPCSkeleton::SetCallingIdentity(identity);
     return ret;
 }

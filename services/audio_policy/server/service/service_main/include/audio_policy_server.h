@@ -271,10 +271,10 @@ public:
 
     int32_t SetDefaultOutputDevice(int32_t deviceType) override;
 
-    int32_t SetAudioInterruptCallback(uint32_t sessionID,
+    int32_t SetAudioInterruptCallback(uint32_t streamId,
         const sptr<IRemoteObject> &object, uint32_t clientUid, int32_t zoneId) override;
 
-    int32_t UnsetAudioInterruptCallback(uint32_t sessionID, int32_t zoneId) override;
+    int32_t UnsetAudioInterruptCallback(uint32_t streamId, int32_t zoneId) override;
 
     int32_t ActivateAudioInterrupt(const AudioInterrupt &audioInterrupt, int32_t zoneId,
         bool isUpdatedAudioStrategy) override;
@@ -285,9 +285,9 @@ public:
 
     int32_t DeactivateAudioInterrupt(const AudioInterrupt &audioInterrupt, int32_t zoneId) override;
 
-    int32_t SetAudioRouteCallback(uint32_t sessionId, const sptr<IRemoteObject> &object, uint32_t clientUid) override;
+    int32_t SetAudioRouteCallback(uint32_t streamId, const sptr<IRemoteObject> &object, uint32_t clientUid) override;
 
-    int32_t UnsetAudioRouteCallback(uint32_t sessionId) override;
+    int32_t UnsetAudioRouteCallback(uint32_t streamId) override;
 
     int32_t ActivatePreemptMode(void) override;
 
@@ -319,15 +319,15 @@ public:
 
     int32_t GetSessionInfoInFocus(AudioInterrupt &audioInterrupt, int32_t zoneId) override;
 
-    void OnAudioStreamRemoved(const uint64_t sessionID) override;
+    void OnAudioStreamRemoved(const uint64_t streamId) override;
 
     int32_t Dump(int32_t fd, const std::vector<std::u16string> &args) override;
 
     int32_t CreateRendererClient(std::shared_ptr<AudioStreamDescriptor> &streamDesc,
-        uint32_t &flag, uint32_t &sessionId, std::string &networkId) override;
+        uint32_t &flag, uint32_t &streamId, std::string &networkId) override;
 
     int32_t CreateCapturerClient(
-        const std::shared_ptr<AudioStreamDescriptor> &streamDesc, uint32_t &flag, uint32_t &sessionId) override;
+        const std::shared_ptr<AudioStreamDescriptor> &streamDesc, uint32_t &flag, uint32_t &streamId) override;
 
     int32_t RegisterTracker(int32_t mode, const AudioStreamChangeInfo &streamChangeInfo,
         const sptr<IRemoteObject> &object) override;
@@ -413,7 +413,7 @@ public:
     int32_t GetHardwareOutputSamplingRate(const std::shared_ptr<AudioDeviceDescriptor> &desc,
         int32_t &ret) override;
 
-    int32_t GetAudioCapturerMicrophoneDescriptors(int32_t sessionId,
+    int32_t GetAudioCapturerMicrophoneDescriptors(int32_t streamId,
         std::vector<sptr<MicrophoneDescriptor>> &micDescs) override;
 
     int32_t GetAvailableMicrophones(std::vector<sptr<MicrophoneDescriptor>> &retMicList) override;
@@ -476,7 +476,7 @@ public:
 
     int32_t UpdateSpatialDeviceState(const AudioSpatialDeviceState &audioSpatialDeviceState) override;
 
-    int32_t RegisterSpatializationStateEventListener(uint32_t sessionID, int32_t streamUsage,
+    int32_t RegisterSpatializationStateEventListener(uint32_t streamId, int32_t streamUsage,
         const sptr<IRemoteObject> &object) override;
 
     int32_t ConfigDistributedRoutingRole(
@@ -486,7 +486,7 @@ public:
 
     int32_t UnsetDistributedRoutingRoleCallback() override;
 
-    int32_t UnregisterSpatializationStateEventListener(uint32_t sessionID) override;
+    int32_t UnregisterSpatializationStateEventListener(uint32_t streamId) override;
 
     int32_t RegisterPolicyCallbackClient(const sptr<IRemoteObject> &object, int32_t zoneId) override;
 
@@ -585,11 +585,11 @@ public:
 
     int32_t InjectInterruption(const std::string &networkId, const InterruptEvent &event) override;
 
-    int32_t SetInputDevice(int32_t deviceType, uint32_t sessionID, int32_t sourceType, bool isRunning) override;
+    int32_t SetInputDevice(int32_t deviceType, uint32_t streamId, int32_t sourceType, bool isRunning) override;
 
     int32_t LoadSplitModule(const std::string &splitArgs, const std::string &networkId) override;
 
-    int32_t IsAllowedPlayback(int32_t uid, int32_t pid, uint32_t sessionId, int32_t streamUsageIn, bool &isAllowed,
+    int32_t IsAllowedPlayback(int32_t uid, int32_t pid, uint32_t streamId, int32_t streamUsageIn, bool &isAllowed,
         bool &silentControl) override;
 
     int32_t SetVoiceRingtoneMute(bool isMute) override;
@@ -643,7 +643,7 @@ public:
 
     int32_t GetVADeviceController(const std::string &macAddress, sptr<IRemoteObject> &controller) override;
 
-    void ProcessRemoteInterrupt(std::set<int32_t> sessionIds, InterruptEventInternal interruptEvent);
+    void ProcessRemoteInterrupt(std::set<int32_t> streamIds, InterruptEventInternal interruptEvent);
     std::set<int32_t> GetStreamIdsForAudioSessionByStreamUsage(
         const int32_t zoneId, const std::set<StreamUsage> &streamUsageSet);
 
@@ -820,7 +820,7 @@ private:
     bool VerifyBluetoothPermission(const uid_t callingUid);
     int32_t SetAudioSceneInternal(AudioScene audioScene, const int32_t uid = INVALID_UID,
         const int32_t pid = INVALID_PID);
-    bool VerifySessionId(uint32_t sessionId, uint32_t clientUid);
+    bool VerifySessionId(uint32_t streamId, uint32_t clientUid);
 
     // externel function call
 #ifdef FEATURE_MULTIMODALINPUT_INPUT
@@ -873,8 +873,8 @@ private:
     void OnAddSystemAbilityExtract(int32_t systemAbilityId, const std::string &deviceId);
 
     // for updating default device selection state when game audio stream is muted
-    void UpdateDefaultOutputDeviceWhenStarting(const uint32_t sessionID);
-    void UpdateDefaultOutputDeviceWhenStopping(const uint32_t sessionID);
+    void UpdateDefaultOutputDeviceWhenStarting(const uint32_t streamId);
+    void UpdateDefaultOutputDeviceWhenStopping(const uint32_t streamId);
     void ChangeVolumeOnVoiceAssistant(AudioStreamType &streamInFocus);
     AudioStreamType GetCurrentStreamInFocus(int32_t zoneId = 0);
     int32_t GetSystemVolumeDegreeInternal(AudioStreamType streamType, int32_t zoneId = 0);
@@ -955,7 +955,7 @@ private:
     pid_t lastMicMuteSettingPid_ = 0;
     std::shared_ptr<AudioOsAccountInfo> accountObserver_ = nullptr;
 
-    int32_t sessionIdByRemote_ = -1;
+    int32_t streamIdByRemote_ = -1;
     bool isUT_ = false;
     bool isPublishCalled_ = false;
     sptr<IStandardAudioPolicyManagerListener> queryBundleNameListCallback_ = nullptr;

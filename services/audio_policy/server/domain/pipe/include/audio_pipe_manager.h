@@ -48,34 +48,34 @@ public:
     std::vector<std::shared_ptr<AudioPipeInfo>> GetUnusedPipe();
     std::vector<std::shared_ptr<AudioPipeInfo>> GetUnusedRecordPipe();
     std::shared_ptr<AudioPipeInfo> GetPipeinfoByNameAndFlag(const std::string adapterName, const uint32_t routeFlag);
-    std::string GetAdapterNameBySessionId(uint32_t sessionId);
-    std::string GetModuleNameBySessionId(uint32_t sessionId);
-    std::shared_ptr<AudioDeviceDescriptor> GetProcessDeviceInfoBySessionId(uint32_t sessionId,
+    std::string GetAdapterNameBySessionId(uint32_t streamId);
+    std::string GetModuleNameBySessionId(uint32_t streamId);
+    std::shared_ptr<AudioDeviceDescriptor> GetProcessDeviceInfoBySessionId(uint32_t streamId,
         AudioStreamInfo &streamInfo);
 
-    void StartClient(uint32_t sessionId);
-    void PauseClient(uint32_t sessionId);
-    void StopClient(uint32_t sessionId);
-    void RemoveClient(uint32_t sessionId);
+    void StartClient(uint32_t streamId);
+    void PauseClient(uint32_t streamId);
+    void StopClient(uint32_t streamId);
+    void RemoveClient(uint32_t streamId);
 
     std::vector<std::shared_ptr<AudioStreamDescriptor>> GetAllOutputStreamDescs();
     std::vector<std::shared_ptr<AudioStreamDescriptor>> GetAllInputStreamDescs();
     std::vector<std::shared_ptr<AudioStreamDescriptor>> GetStreamDescsByIoHandle(AudioIOHandle id);
-    std::shared_ptr<AudioStreamDescriptor> GetStreamDescById(uint32_t sessionId);
-    std::shared_ptr<AudioStreamDescriptor> GetStreamDescByIdInner(uint32_t sessionId);
+    std::shared_ptr<AudioStreamDescriptor> GetStreamDescById(uint32_t streamId);
+    std::shared_ptr<AudioStreamDescriptor> GetStreamDescByIdInner(uint32_t streamId);
     int32_t GetStreamCount(const std::string adapterName, const uint32_t routeFlag);
     uint32_t GetPaIndexByIoHandle(AudioIOHandle id);
     void UpdateRendererPipeInfos(std::vector<std::shared_ptr<AudioPipeInfo>> &pipeInfos);
     void UpdateCapturerPipeInfos(std::vector<std::shared_ptr<AudioPipeInfo>> &pipeInfos);
     uint32_t PcmOffloadSessionCount();
-    int32_t GetClientUidBySessionId(uint32_t sessionId);
+    int32_t GetClientUidBySessionId(uint32_t streamId);
 
     void Dump(std::string &dumpString);
     bool IsModemCommunicationIdExist();
-    bool IsModemCommunicationIdExist(uint32_t sessionId);
-    void AddModemCommunicationId(uint32_t sessionId, std::shared_ptr<AudioStreamDescriptor> &streamDesc);
-    void RemoveModemCommunicationId(uint32_t sessionId);
-    std::shared_ptr<AudioStreamDescriptor> GetModemCommunicationStreamDescById(uint32_t sessionId);
+    bool IsModemCommunicationIdExist(uint32_t streamId);
+    void AddModemCommunicationId(uint32_t streamId, std::shared_ptr<AudioStreamDescriptor> &streamDesc);
+    void RemoveModemCommunicationId(uint32_t streamId);
+    std::shared_ptr<AudioStreamDescriptor> GetModemCommunicationStreamDescById(uint32_t streamId);
     std::shared_ptr<AudioStreamDescriptor> GetModemCommunicationStreamDesc();
     std::unordered_map<uint32_t, std::shared_ptr<AudioStreamDescriptor>> GetModemCommunicationMap();
     void UpdateModemStreamStatus(AudioStreamStatus streamStatus);
@@ -94,14 +94,14 @@ public:
         std::vector<std::shared_ptr<AudioStreamDescriptor>> &descs);
     std::vector<std::shared_ptr<AudioStreamDescriptor>> GetAllCapturerStreamDescs();
     std::shared_ptr<AudioPipeInfo> FindPipeBySessionId(const std::vector<std::shared_ptr<AudioPipeInfo>> &pipeList,
-        uint32_t sessionId);
+        uint32_t streamId);
     bool IsStreamUsageActive(const StreamUsage &usage);
     int32_t IsCaptureVoipCall();
     uint32_t GetPaIndexByName(std::string portName);
     bool HasPrimarySink();
     bool HasRunningStream();
     bool HasFastOutputPipe();
-    bool IsStreamUltraFast(uint32_t sessionId);
+    bool IsStreamUltraFast(uint32_t streamId);
 
 private:
     bool IsSpecialPipe(uint32_t routeFlag);

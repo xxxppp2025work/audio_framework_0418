@@ -572,9 +572,9 @@ int32_t AudioEnhanceChainManagerImpl::SetMicrophoneMuteInfo(bool isMute)
     return SUCCESS;
 }
 
-int32_t AudioEnhanceChainManagerImpl::SetStreamVolumeInfo(uint32_t sessionId, float streamVol)
+int32_t AudioEnhanceChainManagerImpl::SetStreamVolumeInfo(uint32_t streamId, float streamVol)
 {
-    AUDIO_DEBUG_LOG("success, sessionId: %{public}u, streamVol: %{public}f", sessionId, streamVol);
+    AUDIO_DEBUG_LOG("success, streamId: %{public}u, streamVol: %{public}f", streamId, streamVol);
 
     return SUCCESS;
 }

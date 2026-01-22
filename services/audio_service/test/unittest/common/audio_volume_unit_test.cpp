@@ -48,14 +48,14 @@ void AudioVolumeUnitTest::TearDownTestCase(void)
 
 void AudioVolumeUnitTest::SetUp(void)
 {
-    uint32_t sessionId = 1;
+    uint32_t streamId = 1;
     int32_t streamType = STREAM_MUSIC_TEST;
     int32_t streamUsage = STREAM_USAGE_MEDIA_TEST;
     int32_t uid = 1000;
     int32_t pid = 1000;
     int32_t mode = 1;
     bool isVKB = false;
-    StreamVolumeParams streamVolumeParams = { sessionId, streamType, streamUsage, uid, pid, false, mode, isVKB };
+    StreamVolumeParams streamVolumeParams = {streamId, streamType, streamUsage, uid, pid, false, mode, isVKB };
     AudioVolume::GetInstance()->AddStreamVolume(streamVolumeParams);
 
     audioVolumeTest = AudioVolume::GetInstance();
@@ -64,8 +64,8 @@ void AudioVolumeUnitTest::SetUp(void)
 
 void AudioVolumeUnitTest::TearDown(void)
 {
-    uint32_t sessionId = 1;
-    AudioVolume::GetInstance()->RemoveStreamVolume(sessionId);
+    uint32_t streamId = 1;
+    AudioVolume::GetInstance()->RemoveStreamVolume(streamId);
 
     audioVolumeTest = nullptr;
 }
@@ -78,11 +78,11 @@ void AudioVolumeUnitTest::TearDown(void)
  */
 HWTEST_F(AudioVolumeUnitTest, GetVolume_001, TestSize.Level1)
 {
-    uint32_t sessionId = 1;
+    uint32_t streamId = 1;
     int32_t volumeType = STREAM_MUSIC_TEST;
     std::string deviceClass = "speaker";
     struct VolumeValues volumes = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
-    float volume = AudioVolume::GetInstance()->GetVolume(sessionId, volumeType, deviceClass, &volumes);
+    float volume = AudioVolume::GetInstance()->GetVolume(streamId, volumeType, deviceClass, &volumes);
     EXPECT_EQ(volume, 1.0f);
 }
 
@@ -94,12 +94,12 @@ HWTEST_F(AudioVolumeUnitTest, GetVolume_001, TestSize.Level1)
  */
 HWTEST_F(AudioVolumeUnitTest, GetVolume_002, TestSize.Level1)
 {
-    uint32_t sessionId = 1;
+    uint32_t streamId = 1;
     int32_t volumeType = STREAM_VOICE_TEST;
     std::string deviceClass = "speaker";
     AudioVolume::GetInstance()->SetVgsVolumeSupported(true);
     struct VolumeValues volumes = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
-    float volume = AudioVolume::GetInstance()->GetVolume(sessionId, volumeType, deviceClass, &volumes);
+    float volume = AudioVolume::GetInstance()->GetVolume(streamId, volumeType, deviceClass, &volumes);
     EXPECT_EQ(volume, 1.0f);
 }
 
@@ -111,7 +111,7 @@ HWTEST_F(AudioVolumeUnitTest, GetVolume_002, TestSize.Level1)
  */
 HWTEST_F(AudioVolumeUnitTest, GetVolume_003, TestSize.Level1)
 {
-    uint32_t sessionId = 2;
+    uint32_t streamId = 2;
     int32_t volumeType = STREAM_MUSIC;
     std::string deviceClass = "speaker";
     int32_t streamType = STREAM_MUSIC;
@@ -121,14 +121,14 @@ HWTEST_F(AudioVolumeUnitTest, GetVolume_003, TestSize.Level1)
     int32_t mode = 1;
     bool isVKB = true;
     ASSERT_TRUE(AudioVolume::GetInstance() != nullptr);
-    StreamVolumeParams streamVolumeParams = { sessionId, streamType, streamUsage, uid, pid, false, mode, isVKB };
+    StreamVolumeParams streamVolumeParams = {streamId, streamType, streamUsage, uid, pid, false, mode, isVKB };
     AudioVolume::GetInstance()->AddStreamVolume(streamVolumeParams);
 
     SystemVolume systemVolume(STREAM_MUSIC, "speaker", 0.5f, 5, true);
     AudioVolume::GetInstance()->SetSystemVolume(systemVolume);
 
     struct VolumeValues volumes = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
-    float volume = AudioVolume::GetInstance()->GetVolume(sessionId, volumeType, deviceClass, &volumes);
+    float volume = AudioVolume::GetInstance()->GetVolume(streamId, volumeType, deviceClass, &volumes);
     EXPECT_EQ(volume, 0.0f);
 }
 
@@ -140,7 +140,7 @@ HWTEST_F(AudioVolumeUnitTest, GetVolume_003, TestSize.Level1)
  */
 HWTEST_F(AudioVolumeUnitTest, GetVolume_004, TestSize.Level1)
 {
-    uint32_t sessionId = 2;
+    uint32_t streamId = 2;
     int32_t volumeType = STREAM_MUSIC;
     std::string deviceClass = "speaker";
     int32_t streamType = STREAM_MUSIC;
@@ -150,14 +150,14 @@ HWTEST_F(AudioVolumeUnitTest, GetVolume_004, TestSize.Level1)
     int32_t mode = 1;
     bool isVKB = true;
     ASSERT_TRUE(AudioVolume::GetInstance() != nullptr);
-    StreamVolumeParams streamVolumeParams = { sessionId, streamType, streamUsage, uid, pid, false, mode, isVKB };
+    StreamVolumeParams streamVolumeParams = {streamId, streamType, streamUsage, uid, pid, false, mode, isVKB };
     AudioVolume::GetInstance()->AddStreamVolume(streamVolumeParams);
 
     SystemVolume systemVolume(STREAM_MUSIC, "speaker", 0.5f, 5, false);
     AudioVolume::GetInstance()->SetSystemVolume(systemVolume);
 
     struct VolumeValues volumes = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
-    float volume = AudioVolume::GetInstance()->GetVolume(sessionId, volumeType, deviceClass, &volumes);
+    float volume = AudioVolume::GetInstance()->GetVolume(streamId, volumeType, deviceClass, &volumes);
     EXPECT_EQ(volume, 1.0f);
 }
 
@@ -169,8 +169,8 @@ HWTEST_F(AudioVolumeUnitTest, GetVolume_004, TestSize.Level1)
  */
 HWTEST_F(AudioVolumeUnitTest, GetHistoryVolume_001, TestSize.Level1)
 {
-    uint32_t sessionId = 1;
-    float volume = AudioVolume::GetInstance()->GetHistoryVolume(sessionId);
+    uint32_t streamId = 1;
+    float volume = AudioVolume::GetInstance()->GetHistoryVolume(streamId);
     EXPECT_EQ(volume, 0.0f);
 }
 
@@ -182,10 +182,10 @@ HWTEST_F(AudioVolumeUnitTest, GetHistoryVolume_001, TestSize.Level1)
  */
 HWTEST_F(AudioVolumeUnitTest, SetHistoryVolume_001, TestSize.Level1)
 {
-    uint32_t sessionId = 1;
+    uint32_t streamId = 1;
     float volume = 0.5f;
-    AudioVolume::GetInstance()->SetHistoryVolume(sessionId, volume);
-    float getVolume = AudioVolume::GetInstance()->GetHistoryVolume(sessionId);
+    AudioVolume::GetInstance()->SetHistoryVolume(streamId, volume);
+    float getVolume = AudioVolume::GetInstance()->GetHistoryVolume(streamId);
     EXPECT_EQ(getVolume, volume);
 }
 
@@ -197,10 +197,10 @@ HWTEST_F(AudioVolumeUnitTest, SetHistoryVolume_001, TestSize.Level1)
  */
 HWTEST_F(AudioVolumeUnitTest, SetStreamVolume_001, TestSize.Level1)
 {
-    uint32_t sessionId = 1;
+    uint32_t streamId = 1;
     float volume = 0.5f;
-    AudioVolume::GetInstance()->SetStreamVolume(sessionId, volume);
-    float  retVolume = AudioVolume::GetInstance()->GetStreamVolume(sessionId);
+    AudioVolume::GetInstance()->SetStreamVolume(streamId, volume);
+    float  retVolume = AudioVolume::GetInstance()->GetStreamVolume(streamId);
     EXPECT_EQ(retVolume, volume);
 }
 
@@ -212,10 +212,10 @@ HWTEST_F(AudioVolumeUnitTest, SetStreamVolume_001, TestSize.Level1)
  */
 HWTEST_F(AudioVolumeUnitTest, SetStreamVolume_002, TestSize.Level1)
 {
-    uint32_t sessionId = 1;
+    uint32_t streamId = 1;
     AudioVolume::GetInstance()->streamVolume_.clear();
-    AudioVolume::GetInstance()->SetStreamVolume(sessionId, 1.0f);
-    auto it = AudioVolume::GetInstance()->streamVolume_.find(sessionId);
+    AudioVolume::GetInstance()->SetStreamVolume(streamId, 1.0f);
+    auto it = AudioVolume::GetInstance()->streamVolume_.find(streamId);
     EXPECT_EQ(it == AudioVolume::GetInstance()->streamVolume_.end(), true);
 }
 
@@ -227,10 +227,10 @@ HWTEST_F(AudioVolumeUnitTest, SetStreamVolume_002, TestSize.Level1)
  */
 HWTEST_F(AudioVolumeUnitTest, SetStreamVolumeDuckFactor_001, TestSize.Level1)
 {
-    uint32_t sessionId = 1;
+    uint32_t streamId = 1;
     float duckFactor = 0.5f;
-    AudioVolume::GetInstance()->SetStreamVolumeDuckFactor(sessionId, duckFactor);
-    float retVolume = AudioVolume::GetInstance()->GetStreamVolume(sessionId);
+    AudioVolume::GetInstance()->SetStreamVolumeDuckFactor(streamId, duckFactor);
+    float retVolume = AudioVolume::GetInstance()->GetStreamVolume(streamId);
     EXPECT_EQ(retVolume, duckFactor);
 }
 
@@ -242,10 +242,10 @@ HWTEST_F(AudioVolumeUnitTest, SetStreamVolumeDuckFactor_001, TestSize.Level1)
  */
 HWTEST_F(AudioVolumeUnitTest, SetStreamVolumeLowPowerFactor_001, TestSize.Level1)
 {
-    uint32_t sessionId = 1;
+    uint32_t streamId = 1;
     float lowPowerFactor = 0.5f;
-    AudioVolume::GetInstance()->SetStreamVolumeLowPowerFactor(sessionId, lowPowerFactor);
-    float retVolume = AudioVolume::GetInstance()->GetStreamVolume(sessionId);
+    AudioVolume::GetInstance()->SetStreamVolumeLowPowerFactor(streamId, lowPowerFactor);
+    float retVolume = AudioVolume::GetInstance()->GetStreamVolume(streamId);
     EXPECT_EQ(retVolume, lowPowerFactor);
 }
 
@@ -257,10 +257,10 @@ HWTEST_F(AudioVolumeUnitTest, SetStreamVolumeLowPowerFactor_001, TestSize.Level1
  */
 HWTEST_F(AudioVolumeUnitTest, SetStreamVolumeMute_001, TestSize.Level1)
 {
-    uint32_t sessionId = 1;
+    uint32_t streamId = 1;
     bool isMuted = true;
-    AudioVolume::GetInstance()->SetStreamVolumeMute(sessionId, isMuted);
-    float retVolume = AudioVolume::GetInstance()->GetStreamVolume(sessionId);
+    AudioVolume::GetInstance()->SetStreamVolumeMute(streamId, isMuted);
+    float retVolume = AudioVolume::GetInstance()->GetStreamVolume(streamId);
     EXPECT_EQ(retVolume, 0);
 }
 
@@ -272,10 +272,10 @@ HWTEST_F(AudioVolumeUnitTest, SetStreamVolumeMute_001, TestSize.Level1)
  */
 HWTEST_F(AudioVolumeUnitTest, SetDualStreamVolumeMute_001, TestSize.Level1)
 {
-    uint32_t sessionId = 1;
+    uint32_t streamId = 1;
     bool isDualMuted = true;
-    AudioVolume::GetInstance()->SetDualStreamVolumeMute(sessionId, isDualMuted);
-    float retVolume = AudioVolume::GetInstance()->GetStreamVolume(sessionId);
+    AudioVolume::GetInstance()->SetDualStreamVolumeMute(streamId, isDualMuted);
+    float retVolume = AudioVolume::GetInstance()->GetStreamVolume(streamId);
     EXPECT_EQ(retVolume, 0);
 }
 
@@ -449,7 +449,7 @@ HWTEST_F(AudioVolumeUnitTest, GetStreamVolume_001, TestSize.Level1)
  */
 HWTEST_F(AudioVolumeUnitTest, AddStreamVolume_001, TestSize.Level1)
 {
-    uint32_t sessionId = 1;
+    uint32_t streamId = 1;
     int32_t streamType = STREAM_MUSIC_TEST;
     int32_t streamUsage = STREAM_USAGE_MEDIA_TEST;
     int32_t uid = 1000;
@@ -457,7 +457,7 @@ HWTEST_F(AudioVolumeUnitTest, AddStreamVolume_001, TestSize.Level1)
     int32_t mode = 1;
     bool isVKB = true;
     ASSERT_TRUE(AudioVolume::GetInstance() != nullptr);
-    StreamVolumeParams streamVolumeParams = { sessionId, streamType, streamUsage, uid, pid, false, mode, isVKB };
+    StreamVolumeParams streamVolumeParams = {streamId, streamType, streamUsage, uid, pid, false, mode, isVKB };
     AudioVolume::GetInstance()->AddStreamVolume(streamVolumeParams);
 }
 
@@ -499,20 +499,20 @@ HWTEST_F(AudioVolumeUnitTest, SaveAdjustStreamVolumeInfo_001, TestSize.Level1)
     ASSERT_TRUE(audioVolume != nullptr);
 
     float volume = 0.5f;
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
     std::string invocationTime  = GetTime();
     uint32_t code = static_cast<uint32_t>(AdjustStreamVolume::STREAM_VOLUME_INFO);
-    audioVolume->SaveAdjustStreamVolumeInfo(volume, sessionId, invocationTime, code);
+    audioVolume->SaveAdjustStreamVolumeInfo(volume, streamId, invocationTime, code);
     auto ret = audioVolume->GetStreamVolumeInfo(AdjustStreamVolume::STREAM_VOLUME_INFO);
     EXPECT_TRUE(ret.size() != 0);
 
     code = static_cast<uint32_t>(AdjustStreamVolume::LOW_POWER_VOLUME_INFO);
-    audioVolume->SaveAdjustStreamVolumeInfo(volume, sessionId, invocationTime, code);
+    audioVolume->SaveAdjustStreamVolumeInfo(volume, streamId, invocationTime, code);
     ret = audioVolume->GetStreamVolumeInfo(AdjustStreamVolume::LOW_POWER_VOLUME_INFO);
     EXPECT_TRUE(ret.size() != 0);
 
     code = static_cast<uint32_t>(AdjustStreamVolume::DUCK_VOLUME_INFO);
-    audioVolume->SaveAdjustStreamVolumeInfo(volume, sessionId, invocationTime, code);
+    audioVolume->SaveAdjustStreamVolumeInfo(volume, streamId, invocationTime, code);
     ret = audioVolume->GetStreamVolumeInfo(AdjustStreamVolume::DUCK_VOLUME_INFO);
     EXPECT_TRUE(ret.size() != 0);
 }
@@ -528,8 +528,8 @@ HWTEST_F(AudioVolumeUnitTest, RemoveStreamVolume_001, TestSize.Level1)
     auto audioVolume = std::make_shared<AudioVolume>();
     ASSERT_TRUE(audioVolume != nullptr);
 
-    uint32_t sessionId = 1;
-    audioVolume->RemoveStreamVolume(sessionId);
+    uint32_t streamId = 1;
+    audioVolume->RemoveStreamVolume(streamId);
 }
 
 /**
@@ -544,10 +544,10 @@ HWTEST_F(AudioVolumeUnitTest, SaveAdjustStreamVolumeInfo_002, TestSize.Level1)
     ASSERT_TRUE(audioVolume != nullptr);
 
     float volume = 0.5f;
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
     std::string invocationTime  = GetTime();
     uint32_t code = 10;
-    audioVolume->SaveAdjustStreamVolumeInfo(volume, sessionId, invocationTime, code);
+    audioVolume->SaveAdjustStreamVolumeInfo(volume, streamId, invocationTime, code);
     AdjustStreamVolume adjustStreamVolume = static_cast<AdjustStreamVolume>(10);
     auto ret = audioVolume->GetStreamVolumeInfo(adjustStreamVolume);
     EXPECT_TRUE(ret.size() == 0);
@@ -631,7 +631,7 @@ HWTEST_F(AudioVolumeUnitTest, Monitor_001, TestSize.Level1)
     auto audioVolume = std::make_shared<AudioVolume>();
     ASSERT_TRUE(audioVolume != nullptr);
 
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
     int32_t streamType = 0;
     int32_t streamUsage = 0;
     int32_t uid = 0;
@@ -639,9 +639,9 @@ HWTEST_F(AudioVolumeUnitTest, Monitor_001, TestSize.Level1)
     bool isSystemApp = false;
     int32_t mode = 0;
     bool isVKB = true;
-    StreamVolume streamVolume(sessionId, streamType, streamUsage, uid, pid, isSystemApp, mode, isVKB);
-    audioVolume->streamVolume_.insert({sessionId, streamVolume});
-    audioVolume->Monitor(sessionId, true);
+    StreamVolume streamVolume(streamId, streamType, streamUsage, uid, pid, isSystemApp, mode, isVKB);
+    audioVolume->streamVolume_.insert({streamId, streamVolume});
+    audioVolume->Monitor(streamId, true);
 }
 
 /**
@@ -758,9 +758,9 @@ HWTEST_F(AudioVolumeUnitTest, GetFadeStrategy_002, TestSize.Level1)
     int32_t doNotDisturbStatusVolume = 1;
     int32_t volumeType = 5;
     int32_t appUid = 123;
-    int32_t sessionId = 123;
+    int32_t streamId = 123;
     AudioVolume::GetInstance()->SetDoNotDisturbStatusWhiteListVolume(doNotDisturbStatusWhiteList);
-    int32_t ret = AudioVolume::GetInstance()->GetDoNotDisturbStatusVolume(volumeType, appUid, sessionId);
+    int32_t ret = AudioVolume::GetInstance()->GetDoNotDisturbStatusVolume(volumeType, appUid, streamId);
     EXPECT_EQ(ret, doNotDisturbStatusVolume);
 }
 
@@ -776,9 +776,9 @@ HWTEST_F(AudioVolumeUnitTest, GetFadeStrategy_002, TestSize.Level1)
     int32_t doNotDisturbStatusVolume = 0;
     int32_t volumeType = 5;
     int32_t appUid = 123;
-    int32_t sessionId = 123;
+    int32_t streamId = 123;
     AudioVolume::GetInstance()->SetDoNotDisturbStatus(isDoNotDisturbStatus);
-    int32_t ret = AudioVolume::GetInstance()->GetDoNotDisturbStatusVolume(volumeType, appUid, sessionId);
+    int32_t ret = AudioVolume::GetInstance()->GetDoNotDisturbStatusVolume(volumeType, appUid, streamId);
     EXPECT_EQ(ret, doNotDisturbStatusVolume);
 }
 
@@ -790,7 +790,7 @@ HWTEST_F(AudioVolumeUnitTest, GetFadeStrategy_002, TestSize.Level1)
  */
 HWTEST_F(AudioVolumeUnitTest, GetVolume_005, TestSize.Level1)
 {
-    uint32_t sessionId = 123;
+    uint32_t streamId = 123;
     int32_t streamType = 5;
     const std::string deviceClass = "test";
     VolumeValues volumes;
@@ -803,10 +803,10 @@ HWTEST_F(AudioVolumeUnitTest, GetVolume_005, TestSize.Level1)
     bool isSystemApp = true;
     int32_t mode = 0;
     bool isVKB = false;
-    StreamVolume streamVolume(sessionId, streamType, streamUsage, uid, pid, isSystemApp, mode, isVKB);
-    audioVolumeTest->streamVolume_.insert({sessionId, streamVolume});
+    StreamVolume streamVolume(streamId, streamType, streamUsage, uid, pid, isSystemApp, mode, isVKB);
+    audioVolumeTest->streamVolume_.insert({streamId, streamVolume});
 
-    audioVolumeTest->GetVolume(sessionId, streamType, deviceClass, &volumes);
+    audioVolumeTest->GetVolume(streamId, streamType, deviceClass, &volumes);
     EXPECT_EQ(audioVolumeTest->streamVolume_.empty(), false);
 }
 
@@ -820,7 +820,7 @@ HWTEST_F(AudioVolumeUnitTest, GetDoNotDisturbStatusVolume_001, TestSize.Level1)
 {
     int32_t volumeType = STREAM_MEDIA;
     int32_t appUid = 123;
-    uint32_t sessionId = 123;
+    uint32_t streamId = 123;
 
     audioVolumeTest->isDoNotDisturbStatus_ = true;
 
@@ -831,10 +831,10 @@ HWTEST_F(AudioVolumeUnitTest, GetDoNotDisturbStatusVolume_001, TestSize.Level1)
     bool isSystemApp = true;
     int32_t mode = 0;
     bool isVKB = false;
-    StreamVolume streamVolume(sessionId, streamType, streamUsage, uid, pid, isSystemApp, mode, isVKB);
-    audioVolumeTest->streamVolume_.insert({sessionId, streamVolume});
+    StreamVolume streamVolume(streamId, streamType, streamUsage, uid, pid, isSystemApp, mode, isVKB);
+    audioVolumeTest->streamVolume_.insert({streamId, streamVolume});
 
-    uint32_t ret = audioVolumeTest->GetDoNotDisturbStatusVolume(volumeType, appUid, sessionId);
+    uint32_t ret = audioVolumeTest->GetDoNotDisturbStatusVolume(volumeType, appUid, streamId);
     EXPECT_EQ(ret, 1);
 }
 
@@ -848,7 +848,7 @@ HWTEST_F(AudioVolumeUnitTest, GetDoNotDisturbStatusVolume_002, TestSize.Level1)
 {
     int32_t volumeType = STREAM_MEDIA;
     int32_t appUid = 1001;
-    uint32_t sessionId = 123;
+    uint32_t streamId = 123;
 
     audioVolumeTest->isDoNotDisturbStatus_ = true;
 
@@ -858,10 +858,10 @@ HWTEST_F(AudioVolumeUnitTest, GetDoNotDisturbStatusVolume_002, TestSize.Level1)
     int32_t pid = 0;
     bool isSystemApp = false;
     int32_t mode = 0;
-    StreamVolume streamVolume(sessionId, streamType, streamUsage, uid, pid, isSystemApp, mode, false);
-    audioVolumeTest->streamVolume_.insert({sessionId, streamVolume});
+    StreamVolume streamVolume(streamId, streamType, streamUsage, uid, pid, isSystemApp, mode, false);
+    audioVolumeTest->streamVolume_.insert({streamId, streamVolume});
 
-    uint32_t ret = audioVolumeTest->GetDoNotDisturbStatusVolume(volumeType, appUid, sessionId);
+    uint32_t ret = audioVolumeTest->GetDoNotDisturbStatusVolume(volumeType, appUid, streamId);
     EXPECT_EQ(ret, 1);
 }
 
@@ -875,7 +875,7 @@ HWTEST_F(AudioVolumeUnitTest, GetDoNotDisturbStatusVolume_003, TestSize.Level1)
 {
     int32_t volumeType = STREAM_MEDIA;
     int32_t appUid = 123;
-    uint32_t sessionId = 123;
+    uint32_t streamId = 123;
 
     audioVolumeTest->isDoNotDisturbStatus_ = true;
 
@@ -885,11 +885,11 @@ HWTEST_F(AudioVolumeUnitTest, GetDoNotDisturbStatusVolume_003, TestSize.Level1)
     int32_t pid = 0;
     bool isSystemApp = false;
     int32_t mode = 0;
-    StreamVolume streamVolume(sessionId, streamType, streamUsage, uid, pid, isSystemApp, mode, false);
-    audioVolumeTest->streamVolume_.insert({sessionId, streamVolume});
+    StreamVolume streamVolume(streamId, streamType, streamUsage, uid, pid, isSystemApp, mode, false);
+    audioVolumeTest->streamVolume_.insert({streamId, streamVolume});
     audioVolumeTest->doNotDisturbStatusWhiteListVolume_.insert({appUid, 1});
 
-    uint32_t ret = audioVolumeTest->GetDoNotDisturbStatusVolume(volumeType, appUid, sessionId);
+    uint32_t ret = audioVolumeTest->GetDoNotDisturbStatusVolume(volumeType, appUid, streamId);
     EXPECT_EQ(ret, 1);
 }
 
@@ -903,7 +903,7 @@ HWTEST_F(AudioVolumeUnitTest, GetDoNotDisturbStatusVolume_004, TestSize.Level1)
 {
     int32_t volumeType = STREAM_MEDIA;
     int32_t appUid = 123;
-    uint32_t sessionId = 123;
+    uint32_t streamId = 123;
 
     audioVolumeTest->isDoNotDisturbStatus_ = true;
 
@@ -913,11 +913,11 @@ HWTEST_F(AudioVolumeUnitTest, GetDoNotDisturbStatusVolume_004, TestSize.Level1)
     int32_t pid = 0;
     bool isSystemApp = false;
     int32_t mode = 0;
-    StreamVolume streamVolume(sessionId, streamType, streamUsage, uid, pid, isSystemApp, mode, false);
-    audioVolumeTest->streamVolume_.insert({sessionId, streamVolume});
+    StreamVolume streamVolume(streamId, streamType, streamUsage, uid, pid, isSystemApp, mode, false);
+    audioVolumeTest->streamVolume_.insert({streamId, streamVolume});
     audioVolumeTest->doNotDisturbStatusWhiteListVolume_.insert({1, 1});
 
-    uint32_t ret = audioVolumeTest->GetDoNotDisturbStatusVolume(volumeType, appUid, sessionId);
+    uint32_t ret = audioVolumeTest->GetDoNotDisturbStatusVolume(volumeType, appUid, streamId);
     EXPECT_EQ(ret, 1);
 }
 
@@ -931,7 +931,7 @@ HWTEST_F(AudioVolumeUnitTest, GetDoNotDisturbStatusVolume_005, TestSize.Level1)
 {
     int32_t volumeType = STREAM_MEDIA;
     int32_t appUid = 123;
-    uint32_t sessionId = 123;
+    uint32_t streamId = 123;
 
     audioVolumeTest->isDoNotDisturbStatus_ = true;
 
@@ -941,11 +941,11 @@ HWTEST_F(AudioVolumeUnitTest, GetDoNotDisturbStatusVolume_005, TestSize.Level1)
     int32_t pid = 0;
     bool isSystemApp = false;
     int32_t mode = 0;
-    StreamVolume streamVolume(sessionId, streamType, streamUsage, uid, pid, isSystemApp, mode, false);
-    audioVolumeTest->streamVolume_.insert({sessionId, streamVolume});
+    StreamVolume streamVolume(streamId, streamType, streamUsage, uid, pid, isSystemApp, mode, false);
+    audioVolumeTest->streamVolume_.insert({streamId, streamVolume});
     audioVolumeTest->doNotDisturbStatusWhiteListVolume_.insert({1, 1});
 
-    uint32_t ret = audioVolumeTest->GetDoNotDisturbStatusVolume(volumeType, appUid, sessionId);
+    uint32_t ret = audioVolumeTest->GetDoNotDisturbStatusVolume(volumeType, appUid, streamId);
     EXPECT_EQ(ret, 1);
 }
 
@@ -959,11 +959,11 @@ HWTEST_F(AudioVolumeUnitTest, GetDoNotDisturbStatusVolume_006, TestSize.Level1)
 {
     int32_t volumeType = STREAM_DTMF;
     int32_t appUid = 123;
-    uint32_t sessionId = 123;
+    uint32_t streamId = 123;
 
     audioVolumeTest->isDoNotDisturbStatus_ = true;
 
-    uint32_t ret = audioVolumeTest->GetDoNotDisturbStatusVolume(volumeType, appUid, sessionId);
+    uint32_t ret = audioVolumeTest->GetDoNotDisturbStatusVolume(volumeType, appUid, streamId);
     EXPECT_EQ(ret, 0);
 }
 
@@ -977,11 +977,11 @@ HWTEST_F(AudioVolumeUnitTest, GetDoNotDisturbStatusVolume_007, TestSize.Level1)
 {
     int32_t volumeType = STREAM_MEDIA;
     int32_t appUid = 123;
-    uint32_t sessionId = 123;
+    uint32_t streamId = 123;
 
     audioVolumeTest->isDoNotDisturbStatus_ = true;
     audioVolumeTest->streamVolume_.clear();
-    uint32_t ret = audioVolumeTest->GetDoNotDisturbStatusVolume(volumeType, appUid, sessionId);
+    uint32_t ret = audioVolumeTest->GetDoNotDisturbStatusVolume(volumeType, appUid, streamId);
     EXPECT_EQ(ret, 1);
 }
 
@@ -993,11 +993,11 @@ HWTEST_F(AudioVolumeUnitTest, GetDoNotDisturbStatusVolume_007, TestSize.Level1)
  */
 HWTEST_F(AudioVolumeUnitTest, SetStreamVolume_003, TestSize.Level1)
 {
-    uint32_t sessionId = 1;
+    uint32_t streamId = 1;
 
     audioVolumeTest->streamVolume_.clear();
 
-    float ret = audioVolumeTest->GetStreamVolume(sessionId);
+    float ret = audioVolumeTest->GetStreamVolume(streamId);
     EXPECT_EQ(ret, 1.0f);
 }
 
@@ -1009,12 +1009,12 @@ HWTEST_F(AudioVolumeUnitTest, SetStreamVolume_003, TestSize.Level1)
  */
 HWTEST_F(AudioVolumeUnitTest, SaveAdjustStreamVolumeInfo_003, TestSize.Level1)
 {
-    uint32_t sessionId = 1;
+    uint32_t streamId = 1;
     float volume = 0.1f;
     std::string invocationTime = "test";
     uint32_t code = 3;
 
-    audioVolumeTest->SaveAdjustStreamVolumeInfo(volume, sessionId, invocationTime, code);
+    audioVolumeTest->SaveAdjustStreamVolumeInfo(volume, streamId, invocationTime, code);
     EXPECT_NE(nullptr, audioVolumeTest);
 }
 
@@ -1148,15 +1148,15 @@ HWTEST_F(AudioVolumeUnitTest, SetAppVolumeMute_003, TestSize.Level1)
     audioVolumeTest->appVolume_.clear();
     audioVolumeTest->streamVolume_.clear();
 
-    uint32_t sessionId = 123;
+    uint32_t streamId = 123;
     int32_t streamType = 0;
     int32_t streamUsage = 0;
     int32_t uid = 123;
     int32_t pid = 0;
     bool isSystemApp = false;
     int32_t mode = 0;
-    StreamVolume streamVolume(sessionId, streamType, streamUsage, uid, pid, isSystemApp, mode, false);
-    audioVolumeTest->streamVolume_.insert({sessionId, streamVolume});
+    StreamVolume streamVolume(streamId, streamType, streamUsage, uid, pid, isSystemApp, mode, false);
+    audioVolumeTest->streamVolume_.insert({streamId, streamVolume});
 
     audioVolumeTest->SetAppVolumeMute(appUid, isMuted);
     EXPECT_EQ(audioVolumeTest->appVolume_.empty(), false);
@@ -1177,21 +1177,21 @@ HWTEST_F(AudioVolumeUnitTest, SetAppVolumeMute_004, TestSize.Level1)
     audioVolumeTest->appVolume_.clear();
     audioVolumeTest->streamVolume_.clear();
 
-    uint32_t sessionId = 123;
+    uint32_t streamId = 123;
     int32_t streamType = 0;
     int32_t streamUsage = 0;
     int32_t uid = 1;
     int32_t pid = 0;
     bool isSystemApp = false;
     int32_t mode = 0;
-    StreamVolume streamVolume(sessionId, streamType, streamUsage, uid, pid, isSystemApp, mode, false);
-    audioVolumeTest->streamVolume_.insert({sessionId, streamVolume});
+    StreamVolume streamVolume(streamId, streamType, streamUsage, uid, pid, isSystemApp, mode, false);
+    audioVolumeTest->streamVolume_.insert({streamId, streamVolume});
 
     audioVolumeTest->SetAppVolumeMute(appUid, isMuted);
     EXPECT_EQ(audioVolumeTest->appVolume_.empty(), false);
     EXPECT_EQ(audioVolumeTest->streamVolume_.empty(), false);
 
-    auto it = audioVolumeTest->streamVolume_.find(sessionId);
+    auto it = audioVolumeTest->streamVolume_.find(streamId);
     EXPECT_NE(it, audioVolumeTest->streamVolume_.end());
     EXPECT_EQ(it->second.appVolume_, 0.0f);
     EXPECT_EQ(it->second.totalVolume_, 0.0f);
@@ -1211,21 +1211,21 @@ HWTEST_F(AudioVolumeUnitTest, SetAppVolumeMute_005, TestSize.Level1)
     audioVolumeTest->appVolume_.clear();
     audioVolumeTest->streamVolume_.clear();
 
-    uint32_t sessionId = 123;
+    uint32_t streamId = 123;
     int32_t streamType = 0;
     int32_t streamUsage = 0;
     int32_t uid = 1;
     int32_t pid = 0;
     bool isSystemApp = false;
     int32_t mode = 0;
-    StreamVolume streamVolume(sessionId, streamType, streamUsage, uid, pid, isSystemApp, mode, false);
-    audioVolumeTest->streamVolume_.insert({sessionId, streamVolume});
+    StreamVolume streamVolume(streamId, streamType, streamUsage, uid, pid, isSystemApp, mode, false);
+    audioVolumeTest->streamVolume_.insert({streamId, streamVolume});
 
     audioVolumeTest->SetAppVolumeMute(appUid, isMuted);
     EXPECT_EQ(audioVolumeTest->appVolume_.empty(), false);
     EXPECT_EQ(audioVolumeTest->streamVolume_.empty(), false);
 
-    auto it = audioVolumeTest->streamVolume_.find(sessionId);
+    auto it = audioVolumeTest->streamVolume_.find(streamId);
     EXPECT_EQ(it->second.appVolume_, 1.0f);
     EXPECT_EQ(it->second.totalVolume_, 1.0f);
 }
@@ -1244,21 +1244,21 @@ HWTEST_F(AudioVolumeUnitTest, SetAppVolumeMute_006, TestSize.Level1)
     audioVolumeTest->appVolume_.clear();
     audioVolumeTest->streamVolume_.clear();
 
-    uint32_t sessionId = 123;
+    uint32_t streamId = 123;
     int32_t streamType = 0;
     int32_t streamUsage = 0;
     int32_t uid = 1;
     int32_t pid = 0;
     bool isSystemApp = false;
     int32_t mode = 1;
-    StreamVolume streamVolume(sessionId, streamType, streamUsage, uid, pid, isSystemApp, mode, false);
-    audioVolumeTest->streamVolume_.insert({sessionId, streamVolume});
+    StreamVolume streamVolume(streamId, streamType, streamUsage, uid, pid, isSystemApp, mode, false);
+    audioVolumeTest->streamVolume_.insert({streamId, streamVolume});
 
     audioVolumeTest->SetAppVolumeMute(appUid, isMuted);
     EXPECT_EQ(audioVolumeTest->appVolume_.empty(), false);
     EXPECT_EQ(audioVolumeTest->streamVolume_.empty(), false);
 
-    auto it = audioVolumeTest->streamVolume_.find(sessionId);
+    auto it = audioVolumeTest->streamVolume_.find(streamId);
     EXPECT_EQ(it->second.appVolume_, 1.0f);
     EXPECT_EQ(it->second.totalVolume_, 1.0f);
 }
@@ -1306,15 +1306,15 @@ HWTEST_F(AudioVolumeUnitTest, SetAppVolume_003, TestSize.Level1)
     audioVolumeTest->appVolume_.clear();
     audioVolumeTest->streamVolume_.clear();
 
-    uint32_t sessionId = 123;
+    uint32_t streamId = 123;
     int32_t streamType = 0;
     int32_t streamUsage = 0;
     int32_t uid = 1;
     int32_t pid = 0;
     bool isSystemApp = false;
     int32_t mode = 1;
-    StreamVolume streamVolume(sessionId, streamType, streamUsage, uid, pid, isSystemApp, mode, false);
-    audioVolumeTest->streamVolume_.insert({sessionId, streamVolume});
+    StreamVolume streamVolume(streamId, streamType, streamUsage, uid, pid, isSystemApp, mode, false);
+    audioVolumeTest->streamVolume_.insert({streamId, streamVolume});
 
     audioVolumeTest->SetAppVolume(appVolume);
     EXPECT_EQ(audioVolumeTest->appVolume_.empty(), false);
@@ -1340,14 +1340,14 @@ HWTEST_F(AudioVolumeUnitTest, SetAppVolume_004, TestSize.Level1)
     audioVolumeTest->appVolume_.clear();
     audioVolumeTest->streamVolume_.clear();
 
-    uint32_t sessionId = 123;
+    uint32_t streamId = 123;
     int32_t streamType = 0;
     int32_t streamUsage = 0;
     int32_t pid = 0;
     bool isSystemApp = false;
     int32_t mode = 1;
-    StreamVolume streamVolume(sessionId, streamType, streamUsage, appUid, pid, isSystemApp, mode, false);
-    audioVolumeTest->streamVolume_.insert({sessionId, streamVolume});
+    StreamVolume streamVolume(streamId, streamType, streamUsage, appUid, pid, isSystemApp, mode, false);
+    audioVolumeTest->streamVolume_.insert({streamId, streamVolume});
 
     audioVolumeTest->SetAppVolume(appVolume);
     EXPECT_EQ(audioVolumeTest->appVolume_.empty(), false);
@@ -1377,15 +1377,15 @@ HWTEST_F(AudioVolumeUnitTest, SetAppVolume_005, TestSize.Level1)
     audioVolumeTest->appVolume_.clear();
     audioVolumeTest->streamVolume_.clear();
 
-    uint32_t sessionId = 123;
+    uint32_t streamId = 123;
     int32_t streamType = 0;
     int32_t streamUsage = 0;
     int32_t uid = 1;
     int32_t pid = 0;
     bool isSystemApp = false;
     int32_t mode = 0;
-    StreamVolume streamVolume(sessionId, streamType, streamUsage, uid, pid, isSystemApp, mode, false);
-    audioVolumeTest->streamVolume_.insert({sessionId, streamVolume});
+    StreamVolume streamVolume(streamId, streamType, streamUsage, uid, pid, isSystemApp, mode, false);
+    audioVolumeTest->streamVolume_.insert({streamId, streamVolume});
 
     audioVolumeTest->SetAppVolume(appVolume);
     EXPECT_EQ(audioVolumeTest->appVolume_.empty(), false);
@@ -1415,14 +1415,14 @@ HWTEST_F(AudioVolumeUnitTest, SetAppVolume_006, TestSize.Level1)
     audioVolumeTest->appVolume_.clear();
     audioVolumeTest->streamVolume_.clear();
 
-    uint32_t sessionId = 123;
+    uint32_t streamId = 123;
     int32_t streamType = 0;
     int32_t streamUsage = 0;
     int32_t pid = 0;
     bool isSystemApp = false;
     int32_t mode = AUDIOSTREAM_VOLUMEMODE_APP_INDIVIDUAL;
-    StreamVolume streamVolume(sessionId, streamType, streamUsage, appUid, pid, isSystemApp, mode, false);
-    audioVolumeTest->streamVolume_.insert({sessionId, streamVolume});
+    StreamVolume streamVolume(streamId, streamType, streamUsage, appUid, pid, isSystemApp, mode, false);
+    audioVolumeTest->streamVolume_.insert({streamId, streamVolume});
 
     audioVolumeTest->SetAppVolume(appVolume);
     EXPECT_EQ(audioVolumeTest->appVolume_.empty(), false);
@@ -1525,14 +1525,14 @@ HWTEST_F(AudioVolumeUnitTest, GetSimpleBufferAvg_002, TestSize.Level1)
  */
 HWTEST_F(AudioVolumeUnitTest, GetCurVolume_001, TestSize.Level1)
 {
-    uint32_t sessionId = 1;
+    uint32_t streamId = 1;
     const char *deviceClass = "device";
     struct VolumeValues volumes;
-    float result = GetCurVolume(sessionId, nullptr, deviceClass, &volumes);
+    float result = GetCurVolume(streamId, nullptr, deviceClass, &volumes);
     EXPECT_FLOAT_EQ(result, 1.0f);
 
     const char *streamType = "stream";
-    result = GetCurVolume(sessionId, streamType, nullptr, &volumes);
+    result = GetCurVolume(streamId, streamType, nullptr, &volumes);
     EXPECT_FLOAT_EQ(result, 1.0f);
 }
 
@@ -1611,7 +1611,7 @@ HWTEST_F(AudioVolumeUnitTest, SetAppRingMuted_001, TestSize.Level1)
 {
     bool isMuted = true;
     int32_t appUid = 123;
-    int32_t sessionId = 10001;
+    int32_t streamId = 10001;
     int32_t pid = 1;
     AudioStreamType streamType = STREAM_RING;
     StreamUsage streamUsage = STREAM_USAGE_RINGTONE;
@@ -1619,8 +1619,8 @@ HWTEST_F(AudioVolumeUnitTest, SetAppRingMuted_001, TestSize.Level1)
     AppVolume appVolume(appUid, 1.0f, 0, true);
     audioVolumeTest->appVolume_.emplace(appUid, appVolume);
 
-    StreamVolume streamVolume(sessionId, streamType, streamUsage, appUid, pid, false, 1, false);
-    audioVolumeTest->streamVolume_.emplace(sessionId, streamVolume);
+    StreamVolume streamVolume(streamId, streamType, streamUsage, appUid, pid, false, 1, false);
+    audioVolumeTest->streamVolume_.emplace(streamId, streamVolume);
 
     bool result = audioVolumeTest->SetAppRingMuted(appUid, isMuted);
 
@@ -1639,13 +1639,13 @@ HWTEST_F(AudioVolumeUnitTest, SetAppRingMuted_002, TestSize.Level1)
 {
     bool isMuted = false;
     int32_t appUid = 123;
-    int32_t sessionId = 10001;
+    int32_t streamId = 10001;
     int32_t pid = 1;
     AudioStreamType streamType = STREAM_RING;
     StreamUsage streamUsage = STREAM_USAGE_RINGTONE;
 
-    StreamVolume streamVolume(sessionId, streamType, streamUsage, appUid, pid, false, 1, false);
-    audioVolumeTest->streamVolume_.emplace(sessionId, streamVolume);
+    StreamVolume streamVolume(streamId, streamType, streamUsage, appUid, pid, false, 1, false);
+    audioVolumeTest->streamVolume_.emplace(streamId, streamVolume);
 
     bool result = audioVolumeTest->SetAppRingMuted(appUid, isMuted);
 
@@ -1664,7 +1664,7 @@ HWTEST_F(AudioVolumeUnitTest, SetAppRingMuted_003, TestSize.Level1)
 {
     bool isMuted = false;
     int32_t appUid = 123;
-    int32_t sessionId = 10001;
+    int32_t streamId = 10001;
     int32_t pid = 1;
     AudioStreamType streamType = STREAM_VOICE_COMMUNICATION;
     StreamUsage streamUsage = STREAM_USAGE_VOICE_COMMUNICATION;
@@ -1672,8 +1672,8 @@ HWTEST_F(AudioVolumeUnitTest, SetAppRingMuted_003, TestSize.Level1)
     AppVolume appVolume(appUid, 1.0f, 0, true);
     audioVolumeTest->appVolume_.emplace(appUid, appVolume);
 
-    StreamVolume streamVolume(sessionId, streamType, streamUsage, appUid, pid, false, 1, false);
-    audioVolumeTest->streamVolume_.emplace(sessionId, streamVolume);
+    StreamVolume streamVolume(streamId, streamType, streamUsage, appUid, pid, false, 1, false);
+    audioVolumeTest->streamVolume_.emplace(streamId, streamVolume);
 
     bool result = audioVolumeTest->SetAppRingMuted(appUid, isMuted);
 
@@ -1693,7 +1693,7 @@ HWTEST_F(AudioVolumeUnitTest, SetAppRingMuted_004, TestSize.Level1)
     bool isMuted = false;
     int32_t appUid = 123;
     int32_t anotherAppUid = 456;
-    int32_t sessionId = 10001;
+    int32_t streamId = 10001;
     int32_t pid = 1;
     AudioStreamType streamType = STREAM_RING;
     StreamUsage streamUsage = STREAM_USAGE_RINGTONE;
@@ -1701,8 +1701,8 @@ HWTEST_F(AudioVolumeUnitTest, SetAppRingMuted_004, TestSize.Level1)
     AppVolume appVolume(appUid, 1.0f, 0, true);
     audioVolumeTest->appVolume_.emplace(appUid, appVolume);
 
-    StreamVolume streamVolume(sessionId, streamType, streamUsage, appUid, pid, false, 1, false);
-    audioVolumeTest->streamVolume_.emplace(sessionId, streamVolume);
+    StreamVolume streamVolume(streamId, streamType, streamUsage, appUid, pid, false, 1, false);
+    audioVolumeTest->streamVolume_.emplace(streamId, streamVolume);
 
     bool result = audioVolumeTest->SetAppRingMuted(anotherAppUid, isMuted);
 
@@ -1720,7 +1720,7 @@ HWTEST_F(AudioVolumeUnitTest, SetAppRingMuted_004, TestSize.Level1)
  */
 HWTEST_F(AudioVolumeUnitTest, GetVolume_006, TestSize.Level1)
 {
-    uint32_t sessionId = 2;
+    uint32_t streamId = 2;
     int32_t volumeType = STREAM_VOICE_ASSISTANT;
     std::string deviceClass = "speaker";
     int32_t streamType = STREAM_MUSIC;
@@ -1731,35 +1731,35 @@ HWTEST_F(AudioVolumeUnitTest, GetVolume_006, TestSize.Level1)
     bool isVKB = true;
     ASSERT_TRUE(AudioVolume::GetInstance() != nullptr);
 
-    StreamVolumeParams streamVolumeParams = { sessionId, streamType, streamUsage, uid, pid, false, mode, isVKB };
+    StreamVolumeParams streamVolumeParams = {streamId, streamType, streamUsage, uid, pid, false, mode, isVKB };
     AudioVolume::GetInstance()->AddStreamVolume(streamVolumeParams);
 
     SystemVolume systemVolume(STREAM_MUSIC, "speaker", 0.5f, 5, true);
     AudioVolume::GetInstance()->SetSystemVolume(systemVolume);
 
     struct VolumeValues volumes = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
-    float volume = AudioVolume::GetInstance()->GetVolume(sessionId, volumeType, deviceClass, &volumes);
+    float volume = AudioVolume::GetInstance()->GetVolume(streamId, volumeType, deviceClass, &volumes);
     EXPECT_EQ(volume, 0.0f);
 
-    streamVolumeParams = { sessionId, streamType, streamUsage, uid, pid, true, mode, isVKB };
+    streamVolumeParams = { streamId, streamType, streamUsage, uid, pid, true, mode, isVKB };
     AudioVolume::GetInstance()->AddStreamVolume(streamVolumeParams);
-    volume = AudioVolume::GetInstance()->GetVolume(sessionId, volumeType, deviceClass, &volumes);
+    volume = AudioVolume::GetInstance()->GetVolume(streamId, volumeType, deviceClass, &volumes);
     EXPECT_EQ(volumes.volumeStream, 1.0f);
 
     volumeType = STREAM_SYSTEM;
-    volume = AudioVolume::GetInstance()->GetVolume(sessionId, volumeType, deviceClass, &volumes);
+    volume = AudioVolume::GetInstance()->GetVolume(streamId, volumeType, deviceClass, &volumes);
     EXPECT_EQ(volumes.volumeStream, 1.0f);
 
     volumeType = STREAM_VOICE_CALL;
-    volume = AudioVolume::GetInstance()->GetVolume(sessionId, volumeType, deviceClass, &volumes);
+    volume = AudioVolume::GetInstance()->GetVolume(streamId, volumeType, deviceClass, &volumes);
     EXPECT_EQ(volumes.volumeStream, 1.0f);
 
     volumeType = STREAM_VOICE_COMMUNICATION;
-    volume = AudioVolume::GetInstance()->GetVolume(sessionId, volumeType, deviceClass, &volumes);
+    volume = AudioVolume::GetInstance()->GetVolume(streamId, volumeType, deviceClass, &volumes);
     EXPECT_EQ(volumes.volumeStream, 1.0f);
 
     volumes = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f};
-    volume = AudioVolume::GetInstance()->GetVolume(sessionId, volumeType, deviceClass, &volumes);
+    volume = AudioVolume::GetInstance()->GetVolume(streamId, volumeType, deviceClass, &volumes);
     EXPECT_EQ(volumes.volumeStream, 1.0f);
 }
 
@@ -1771,11 +1771,11 @@ HWTEST_F(AudioVolumeUnitTest, GetVolume_006, TestSize.Level1)
  */
 HWTEST_F(AudioVolumeUnitTest, GetVolume_007, TestSize.Level1)
 {
-    uint32_t sessionId = 123;
+    uint32_t streamId = 123;
     std::string deviceClass = "test";
     struct VolumeValues volumes = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
     VolumeUtils::enforcedToneVolume_ = 0.0f;
-    float volume = AudioVolume::GetInstance()->GetVolume(sessionId, STREAM_SYSTEM_ENFORCED, deviceClass, &volumes);
+    float volume = AudioVolume::GetInstance()->GetVolume(streamId, STREAM_SYSTEM_ENFORCED, deviceClass, &volumes);
     EXPECT_EQ(volume, 0.0f);
 }
 
@@ -1787,11 +1787,11 @@ HWTEST_F(AudioVolumeUnitTest, GetVolume_007, TestSize.Level1)
  */
 HWTEST_F(AudioVolumeUnitTest, GetVolume_008, TestSize.Level1)
 {
-    uint32_t sessionId = 123;
+    uint32_t streamId = 123;
     std::string deviceClass = "test";
     struct VolumeValues volumes = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
     VolumeUtils::enforcedToneVolume_ = 0.5f;
-    float volume = AudioVolume::GetInstance()->GetVolume(sessionId, STREAM_SYSTEM_ENFORCED, deviceClass, &volumes);
+    float volume = AudioVolume::GetInstance()->GetVolume(streamId, STREAM_SYSTEM_ENFORCED, deviceClass, &volumes);
     EXPECT_EQ(volume, 0.5f);
 }
 
@@ -1803,11 +1803,11 @@ HWTEST_F(AudioVolumeUnitTest, GetVolume_008, TestSize.Level1)
  */
 HWTEST_F(AudioVolumeUnitTest, GetVolume_009, TestSize.Level1)
 {
-    uint32_t sessionId = 123;
+    uint32_t streamId = 123;
     std::string deviceClass = "test";
     struct VolumeValues volumes = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
     VolumeUtils::enforcedToneVolume_ = 1.0f;
-    float volume = AudioVolume::GetInstance()->GetVolume(sessionId, STREAM_SYSTEM_ENFORCED, deviceClass, &volumes);
+    float volume = AudioVolume::GetInstance()->GetVolume(streamId, STREAM_SYSTEM_ENFORCED, deviceClass, &volumes);
     EXPECT_EQ(volume, 1.0f);
 }
 
@@ -1819,11 +1819,11 @@ HWTEST_F(AudioVolumeUnitTest, GetVolume_009, TestSize.Level1)
  */
 HWTEST_F(AudioVolumeUnitTest, GetVolume_010, TestSize.Level1)
 {
-    uint32_t sessionId = 123;
+    uint32_t streamId = 123;
     std::string deviceClass = "test";
     struct VolumeValues volumes = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
     VolumeUtils::enforcedToneVolume_ = -1.0f;
-    float volume = AudioVolume::GetInstance()->GetVolume(sessionId, STREAM_SYSTEM_ENFORCED, deviceClass, &volumes);
+    float volume = AudioVolume::GetInstance()->GetVolume(streamId, STREAM_SYSTEM_ENFORCED, deviceClass, &volumes);
     EXPECT_NE(volume, -1.0f);
 }
 
@@ -1835,7 +1835,7 @@ HWTEST_F(AudioVolumeUnitTest, GetVolume_010, TestSize.Level1)
  */
 HWTEST_F(AudioVolumeUnitTest, GetStreamVolume_002, TestSize.Level1)
 {
-    uint32_t sessionId = 531;
+    uint32_t streamId = 531;
     int32_t streamType = STREAM_MUSIC;
     int32_t streamUsage = STREAM_USAGE_MUSIC;
     int32_t uid = 1000;
@@ -1844,15 +1844,15 @@ HWTEST_F(AudioVolumeUnitTest, GetStreamVolume_002, TestSize.Level1)
     bool isVKB = true;
     ASSERT_TRUE(AudioVolume::GetInstance() != nullptr);
 
-    StreamVolumeParams streamVolumeParams = { sessionId, streamType, streamUsage, uid, pid, false, mode, isVKB };
+    StreamVolumeParams streamVolumeParams = {streamId, streamType, streamUsage, uid, pid, false, mode, isVKB };
     AudioVolume::GetInstance()->AddStreamVolume(streamVolumeParams);
     bool isMuted = true;
-    AudioVolume::GetInstance()->SetStreamVolumeMute(sessionId, isMuted);
+    AudioVolume::GetInstance()->SetStreamVolumeMute(streamId, isMuted);
 
-    float volumeStream = AudioVolume::GetInstance()->GetStreamVolume(sessionId);
+    float volumeStream = AudioVolume::GetInstance()->GetStreamVolume(streamId);
     EXPECT_EQ(volumeStream, 0.0f);
 
-    volumeStream = AudioVolume::GetInstance()->GetStreamVolume(sessionId + 1);
+    volumeStream = AudioVolume::GetInstance()->GetStreamVolume(streamId + 1);
     EXPECT_EQ(volumeStream, 1.0f);
 }
 
@@ -1936,7 +1936,7 @@ HWTEST_F(AudioVolumeUnitTest, SetNonInterruptMute_001, TestSize.Level1)
 {
     bool isMuted = false;
     int32_t appUid = 123;
-    int32_t sessionId = 10001;
+    int32_t streamId = 10001;
     int32_t pid = 1;
     AudioStreamType streamType = STREAM_GAME;
     StreamUsage streamUsage = STREAM_USAGE_GAME;
@@ -1944,11 +1944,11 @@ HWTEST_F(AudioVolumeUnitTest, SetNonInterruptMute_001, TestSize.Level1)
     AppVolume appVolume(appUid, 1.0f, 0, true);
     audioVolumeTest->appVolume_.emplace(appUid, appVolume);
 
-    StreamVolume streamVolume(sessionId, streamType, streamUsage, appUid, pid, false, 1, false);
-    audioVolumeTest->streamVolume_.emplace(sessionId, streamVolume);
+    StreamVolume streamVolume(streamId, streamType, streamUsage, appUid, pid, false, 1, false);
+    audioVolumeTest->streamVolume_.emplace(streamId, streamVolume);
 
-    AudioVolume::GetInstance()->SetNonInterruptMute(sessionId, isMuted);
-    float retVolume = AudioVolume::GetInstance()->GetStreamVolume(sessionId);
+    AudioVolume::GetInstance()->SetNonInterruptMute(streamId, isMuted);
+    float retVolume = AudioVolume::GetInstance()->GetStreamVolume(streamId);
     EXPECT_EQ(retVolume, 0);
 
     audioVolumeTest->appVolume_.clear();

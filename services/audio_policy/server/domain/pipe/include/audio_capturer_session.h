@@ -55,8 +55,8 @@ public:
     void Init(std::shared_ptr<AudioA2dpOffloadManager> audioA2dpOffloadManager);
     void DeInit();
     void SetConfigParserFlag();
-    int32_t OnCapturerSessionAdded(uint64_t sessionID, SessionInfo sessionInfo, AudioStreamInfo streamInfo);
-    void OnCapturerSessionRemoved(uint64_t sessionID);
+    int32_t OnCapturerSessionAdded(uint64_t streamId, SessionInfo sessionInfo, AudioStreamInfo streamInfo);
+    void OnCapturerSessionRemoved(uint64_t streamId);
 
     int32_t SetWakeUpAudioCapturerFromAudioServer(const AudioProcessConfig &config);
     int32_t CloseWakeUpAudioCapturer();
@@ -68,7 +68,7 @@ public:
     void ReloadSourceForEffect(const AudioEnhancePropertyArray &oldPropertyArray,
         const AudioEnhancePropertyArray &newPropertyArray);
     CapturerState GetCapturerState();
-    int32_t ReloadCaptureSession(uint32_t sessionId, SessionOperation operation);
+    int32_t ReloadCaptureSession(uint32_t streamId, SessionOperation operation);
     int32_t ReloadCaptureSessionSoftLink();
     int32_t SetHearingAidReloadFlag(const bool hearingAidReloadFlag);
     int32_t ReloadCaptureSoftLink(std::shared_ptr<AudioPipeInfo> &pipeInfo, const AudioModuleInfo &moduleInfo);
@@ -101,34 +101,34 @@ private:
     void SetInputDeviceTypeForReload(const AudioDeviceDescriptor &inputDevice);
     const AudioDeviceDescriptor& GetInputDeviceTypeForReload();
     bool IsVoipDeviceChanged(const AudioDeviceDescriptor &inputDevcie, const AudioDeviceDescriptor &outputDevice);
-    bool FindRunningNormalSession(uint32_t sessionId, AudioStreamDescriptor &runningSessionInfo);
-    bool FindRemainingNormalSession(uint32_t sessionId, bool findRunningSessionRet,
+    bool FindRunningNormalSession(uint32_t streamId, AudioStreamDescriptor &runningSessionInfo);
+    bool FindRemainingNormalSession(uint32_t streamId, bool findRunningSessionRet,
         uint32_t runningSessionId, uint32_t &targetSessionId);
 
     std::string GetEnhancePropByName(const AudioEnhancePropertyArray &propertyArray, const std::string &propName);
     std::string GetEnhancePropByNameV3(const AudioEffectPropertyArrayV3 &oldPropertyArray, const std::string &propName);
     bool IsInvalidPipeRole(const std::shared_ptr<AudioPipeInfo> &pipe);
     bool HandleIndependentInputpipe(const std::vector<std::shared_ptr<AudioPipeInfo>> &pipeList,
-        uint32_t sessionId, AudioStreamDescriptor &runningSessionInfo, bool &hasSession);
+        uint32_t streamId, AudioStreamDescriptor &runningSessionInfo, bool &hasSession);
     bool HandleNormalInputPipes(const std::vector<std::shared_ptr<AudioPipeInfo>> &pipeList,
-        uint32_t sessionId, AudioStreamDescriptor &runningSessionInfo, bool &hasSession);
-    bool IsValidSessionIdForReload(uint32_t sessionId);
+        uint32_t streamId, AudioStreamDescriptor &runningSessionInfo, bool &hasSession);
+    bool IsValidSessionIdForReload(uint32_t streamId);
     bool IsIndependentPipe(const std::shared_ptr<AudioPipeInfo> &pipe);
-    bool IsVirtualAudioRecognitionSession(uint32_t sessionId);
+    bool IsVirtualAudioRecognitionSession(uint32_t streamId);
     bool IsStreamValid(const std::shared_ptr<AudioStreamDescriptor> &stream);
     bool CompareIndependentxmlPriority(const std::shared_ptr<AudioPipeInfo> &pipe,
-        uint32_t sessionId, AudioStreamDescriptor &runningSessionInfo, bool &hasSession);
+        uint32_t streamId, AudioStreamDescriptor &runningSessionInfo, bool &hasSession);
     bool IsRemainingSourceIndependent();
     bool hearingAidReloadFlag_ = false;
-    int32_t ReloadCapturerSessionForInputPipe(uint32_t sessionId, SessionOperation operation);
+    int32_t ReloadCapturerSessionForInputPipe(uint32_t streamId, SessionOperation operation);
     bool GetTargetSessionIdForInputPipe(const std::shared_ptr<AudioPipeInfo> &pipeInfo,
         uint32_t originSessionId, uint32_t &targetSessionId, SessionOperation operation);
-    uint32_t GetMaxPriorityForInputPipe(const std::shared_ptr<AudioPipeInfo> &pipeInfo, uint32_t sessionId,
+    uint32_t GetMaxPriorityForInputPipe(const std::shared_ptr<AudioPipeInfo> &pipeInfo, uint32_t streamId,
         AudioStreamDescriptor &maxRunningDesc, AudioStreamDescriptor &maxRemainingDesc);
-    bool IsPipeInSourceStrategyMap(std::shared_ptr<AudioPipeInfo> pipeInfo, uint64_t sessionId);
+    bool IsPipeInSourceStrategyMap(std::shared_ptr<AudioPipeInfo> pipeInfo, uint64_t streamId);
     std::pair<SourceType, uint32_t> GetTargetSessionForEc();
     bool IsSourceTypeValidForEc(SourceType sourceType);
-    bool IsSessionIdValidForEc(uint32_t sessionId);
+    bool IsSessionIdValidForEc(uint32_t streamId);
 private:
     IAudioPolicyInterface& audioPolicyManager_;
     AudioRouterCenter& audioRouterCenter_;
@@ -143,9 +143,9 @@ private:
     std::atomic<bool> isPolicyConfigParsered_ = false;
     std::mutex onCapturerSessionChangedMutex_;
     std::unordered_map<uint32_t, SessionInfo> sessionWithNormalSourceType_;
-    // key:sessionId value:routeFlag
+    // key:streamId value:routeFlag
     std::unordered_map<uint32_t, uint32_t> sessionWithInputPipeRouteFlag_;
-    std::unordered_set<uint32_t> sessionIdisRemovedSet_;
+    std::unordered_set<uint32_t> streamIdisRemovedSet_;
     // sourceType is SOURCE_TYPE_PLAYBACK_CAPTURE, SOURCE_TYPE_WAKEUP or SOURCE_TYPE_VIRTUAL_CAPTURE
     std::unordered_map<uint32_t, SessionInfo> sessionWithSpecialSourceType_;
 

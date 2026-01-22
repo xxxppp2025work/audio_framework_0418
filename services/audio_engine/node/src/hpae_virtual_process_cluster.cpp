@@ -76,13 +76,13 @@ OutputPort<HpaePcmBuffer *> *HpaeVirtualProcessCluster::GetOutputPort()
 void HpaeVirtualProcessCluster::Connect(const std::shared_ptr<OutputNode<HpaePcmBuffer *>> &preNode)
 {
     HpaeNodeInfo sinkInputNodeInfo = preNode->GetNodeInfo();
-    uint32_t sessionId = sinkInputNodeInfo.sessionId;
-    CreateGainNode(sessionId, sinkInputNodeInfo);
-    CreateConverterNode(sessionId, sinkInputNodeInfo);
+    uint32_t streamId = sinkInputNodeInfo.streamId;
+    CreateGainNode(streamId, sinkInputNodeInfo);
+    CreateConverterNode(streamId, sinkInputNodeInfo);
 
-    mixerNode_->Connect(idGainMap_[sessionId]);
-    idGainMap_[sessionId]->Connect(idConverterMap_[sessionId]);
-    idConverterMap_[sessionId]->Connect(preNode);
+    mixerNode_->Connect(idGainMap_[streamId]);
+    idGainMap_[streamId]->Connect(idConverterMap_[streamId]);
+    idConverterMap_[streamId]->Connect(preNode);
 
     mixerNode_->EnableProcess(true);
 }
@@ -90,14 +90,14 @@ void HpaeVirtualProcessCluster::Connect(const std::shared_ptr<OutputNode<HpaePcm
 void HpaeVirtualProcessCluster::DisConnect(const std::shared_ptr<OutputNode<HpaePcmBuffer *>> &preNode)
 {
     HpaeNodeInfo sinkInputNodeInfo = preNode->GetNodeInfo();
-    uint32_t sessionId = sinkInputNodeInfo.sessionId;
-    if (SafeGetMap(idConverterMap_, sessionId)) {
-        idConverterMap_[sessionId]->DisConnect(preNode);
-        idGainMap_[sessionId]->DisConnect(idConverterMap_[sessionId]);
-        mixerNode_->DisConnect(idGainMap_[sessionId]);
+    uint32_t streamId = sinkInputNodeInfo.streamId;
+    if (SafeGetMap(idConverterMap_, streamId)) {
+        idConverterMap_[streamId]->DisConnect(preNode);
+        idGainMap_[streamId]->DisConnect(idConverterMap_[streamId]);
+        mixerNode_->DisConnect(idGainMap_[streamId]);
 
-        idConverterMap_.erase(sessionId);
-        idGainMap_.erase(sessionId);
+        idConverterMap_.erase(streamId);
+        idGainMap_.erase(streamId);
         AUDIO_INFO_LOG("Process DisConnect Exist converterNode preOutNum is %{public}zu", mixerNode_->GetPreOutNum());
     }
     if (mixerNode_->GetPreOutNum() == 0) { // maybe not nessary
@@ -111,18 +111,18 @@ int32_t HpaeVirtualProcessCluster::SetupAudioLimiter()
     return SUCCESS;
 }
 
-void HpaeVirtualProcessCluster::CreateGainNode(uint32_t sessionId, const HpaeNodeInfo &preNodeInfo)
+void HpaeVirtualProcessCluster::CreateGainNode(uint32_t streamId, const HpaeNodeInfo &preNodeInfo)
 {
-    CHECK_AND_RETURN(!SafeGetMap(idGainMap_, sessionId));
+    CHECK_AND_RETURN(!SafeGetMap(idGainMap_, streamId));
     HpaeNodeInfo gainNodeInfo = preNodeInfo;
-    idGainMap_[sessionId] = std::make_shared<HpaeGainNode>(gainNodeInfo);
+    idGainMap_[streamId] = std::make_shared<HpaeGainNode>(gainNodeInfo);
 }
 
-void HpaeVirtualProcessCluster::CreateConverterNode(uint32_t sessionId, const HpaeNodeInfo &preNodeInfo)
+void HpaeVirtualProcessCluster::CreateConverterNode(uint32_t streamId, const HpaeNodeInfo &preNodeInfo)
 {
-    CHECK_AND_RETURN(!SafeGetMap(idConverterMap_, sessionId));
+    CHECK_AND_RETURN(!SafeGetMap(idConverterMap_, streamId));
     HpaeNodeInfo gainNodeInfo = preNodeInfo;
-    idConverterMap_[sessionId] = std::make_shared<HpaeAudioFormatConverterNode>(gainNodeInfo, GetNodeInfo());
+    idConverterMap_[streamId] = std::make_shared<HpaeAudioFormatConverterNode>(gainNodeInfo, GetNodeInfo());
 }
 
 size_t HpaeVirtualProcessCluster::GetConnectSinkInputNum()
@@ -130,9 +130,9 @@ size_t HpaeVirtualProcessCluster::GetConnectSinkInputNum()
     return idConverterMap_.size(); // todo: not be converter num, should be mixernode input stream num
 }
 
-std::shared_ptr<HpaeGainNode> HpaeVirtualProcessCluster::GetGainNodeById(const uint32_t &sessionId)
+std::shared_ptr<HpaeGainNode> HpaeVirtualProcessCluster::GetGainNodeById(const uint32_t &streamId)
 {
-    return SafeGetMap(idGainMap_, sessionId);
+    return SafeGetMap(idGainMap_, streamId);
 }
 }  // namespace HPAE
 }  // namespace AudioStandard

@@ -40,7 +40,7 @@ public:
     int32_t ResolveBuffer(std::shared_ptr<OHAudioBuffer> &buffer);
     int32_t ResolveBufferBaseAndGetServerSpanSize(std::shared_ptr<OHAudioBufferBase> &buffer,
         uint32_t &spanSizeInFrame, uint64_t &engineTotalSizeInFrame);
-    int32_t GetSessionId(uint32_t &sessionId);
+    int32_t GetStreamId()(uint32_t &streamId);
     int32_t Start();
     int32_t Pause();
     int32_t Flush();
@@ -49,7 +49,7 @@ public:
 
     int32_t GetAudioTime(uint64_t &framePos, uint64_t &timestamp);
     int32_t GetLatency(uint64_t &latency);
-    int32_t RequestUserPrivacyAuthority();
+    int32_t RequestUserStreamAuthority();
 
     int32_t Init();
 

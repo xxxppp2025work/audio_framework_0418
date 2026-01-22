@@ -31,12 +31,12 @@ struct StreamRecord {
 class StreamDfxManager {
 public:
     static StreamDfxManager& GetInstance();
-    void CheckStreamOccupancy(uint32_t sessionId, const AudioProcessConfig &processConfig, bool isStart);
+    void CheckStreamOccupancy(uint32_t streamId, const AudioProcessConfig &processConfig, bool isStart);
 
 private:
     StreamDfxManager() = default;
     ~StreamDfxManager() = default;
-    void ReportStreamOccupancyTimeout(uint32_t sessionId, int64_t startTime, int64_t currentTime);
+    void ReportStreamOccupancyTimeout(uint32_t streamId, int64_t startTime, int64_t currentTime);
 
     std::mutex streamMutex_;
     std::unordered_map<uint32_t, StreamRecord> streamRecordMap_{};

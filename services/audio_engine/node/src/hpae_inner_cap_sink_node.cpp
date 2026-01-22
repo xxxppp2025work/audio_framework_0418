@@ -67,7 +67,7 @@ HpaeInnerCapSinkNode::~HpaeInnerCapSinkNode()
 
 void HpaeInnerCapSinkNode::DoProcess()
 {
-    Trace trace("[" + std::to_string(GetSessionId()) + "]HpaeInnerCapSinkNode::DoProcess " + GetTraceInfo());
+    Trace trace("[" + std::to_string(GetStreamId()()) + "]HpaeInnerCapSinkNode::DoProcess " + GetTraceInfo());
     std::vector<HpaePcmBuffer *> &outputVec = inputStream_.ReadPreOutputData();
     if (outputVec.empty() || isMute_ == true) {
         outputStream_.WriteDataToOutput(&silenceData_);

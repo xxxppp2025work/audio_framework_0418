@@ -168,9 +168,9 @@ HWTEST_F(AudioPolicyServerUnitTest, AudioPolicyServer_005, TestSize.Level4)
 
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     uint32_t flag = 1;
-    uint32_t sessionId = 1;
+    uint32_t streamId = 1;
     std::string networkId = "";
-    audioPolicyServer_->CreateRendererClient(streamDesc, flag, sessionId, networkId);
+    audioPolicyServer_->CreateRendererClient(streamDesc, flag, streamId, networkId);
     EXPECT_EQ(streamDesc->bundleName_, "");
 }
 
@@ -373,15 +373,15 @@ HWTEST_F(AudioPolicyServerUnitTest, AudioPolicyServer_016, TestSize.Level4)
 {
     int32_t uid = 1;
     int32_t pid = 1;
-    uint32_t sessionId = 1;
+    uint32_t streamId = 1;
     bool isAllowed = false;
     int32_t streamUsage = 1;
     bool silentControl = false;
-    EXPECT_EQ(audioPolicyServer_->IsAllowedPlayback(uid, pid, sessionId, streamUsage,
+    EXPECT_EQ(audioPolicyServer_->IsAllowedPlayback(uid, pid, streamId, streamUsage,
         isAllowed, silentControl), SUCCESS);
 
     streamUsage = static_cast<int32_t>(StreamUsage::STREAM_USAGE_MAX) + 1;
-    EXPECT_EQ(audioPolicyServer_->IsAllowedPlayback(uid, pid, sessionId, streamUsage,
+    EXPECT_EQ(audioPolicyServer_->IsAllowedPlayback(uid, pid, streamId, streamUsage,
         isAllowed, silentControl), ERR_NOT_SUPPORTED);
 }
 

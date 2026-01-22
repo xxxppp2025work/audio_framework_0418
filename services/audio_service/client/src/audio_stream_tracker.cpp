@@ -41,7 +41,7 @@ void AudioStreamTracker::RegisterTracker(const AudioRegisterTrackerInfo &registe
 
     if (eMode_ == AUDIO_MODE_PLAYBACK) {
         streamChangeInfo.audioRendererChangeInfo.clientUID = clientUid_;
-        streamChangeInfo.audioRendererChangeInfo.sessionId = registerTrackerInfo.sessionId;
+        streamChangeInfo.audioRendererChangeInfo.streamId = registerTrackerInfo.streamId;
         streamChangeInfo.audioRendererChangeInfo.clientPid = registerTrackerInfo.clientPid;
         streamChangeInfo.audioRendererChangeInfo.rendererState = static_cast<RendererState>(registerTrackerInfo.state);
         streamChangeInfo.audioRendererChangeInfo.rendererInfo = registerTrackerInfo.rendererInfo;
@@ -51,7 +51,7 @@ void AudioStreamTracker::RegisterTracker(const AudioRegisterTrackerInfo &registe
         streamChangeInfo.audioRendererChangeInfo.backMute = registerTrackerInfo.backMute;
     } else {
         streamChangeInfo.audioCapturerChangeInfo.clientUID = clientUid_;
-        streamChangeInfo.audioCapturerChangeInfo.sessionId = registerTrackerInfo.sessionId;
+        streamChangeInfo.audioCapturerChangeInfo.streamId = registerTrackerInfo.streamId;
         streamChangeInfo.audioCapturerChangeInfo.clientPid = registerTrackerInfo.clientPid;
         streamChangeInfo.audioCapturerChangeInfo.capturerState = static_cast<CapturerState>(registerTrackerInfo.state);
         streamChangeInfo.audioCapturerChangeInfo.capturerInfo = registerTrackerInfo.capturerInfo;
@@ -61,7 +61,7 @@ void AudioStreamTracker::RegisterTracker(const AudioRegisterTrackerInfo &registe
     AudioPolicyManager::GetInstance().RegisterTracker(eMode_, streamChangeInfo, clientTrackerObj);
 }
 
-void AudioStreamTracker::UpdateTracker(const int32_t sessionId, const State state, const int32_t clientPid,
+void AudioStreamTracker::UpdateTracker(const int32_t streamId, const State state, const int32_t clientPid,
     const AudioRendererInfo &rendererInfo, const AudioCapturerInfo &capturerInfo)
 {
     AUDIO_DEBUG_LOG("Update tracker entered");
@@ -78,13 +78,13 @@ void AudioStreamTracker::UpdateTracker(const int32_t sessionId, const State stat
     pipeType = rendererInfo.pipeType;
     if (eMode_ == AUDIO_MODE_PLAYBACK) {
         streamChangeInfo.audioRendererChangeInfo.clientUID = clientUid_;
-        streamChangeInfo.audioRendererChangeInfo.sessionId = sessionId;
+        streamChangeInfo.audioRendererChangeInfo.streamId = streamId;
         streamChangeInfo.audioRendererChangeInfo.clientPid = clientPid;
         streamChangeInfo.audioRendererChangeInfo.rendererState = static_cast<RendererState>(state);
         streamChangeInfo.audioRendererChangeInfo.rendererInfo = rendererInfo;
     } else {
         streamChangeInfo.audioCapturerChangeInfo.clientUID = clientUid_;
-        streamChangeInfo.audioCapturerChangeInfo.sessionId = sessionId;
+        streamChangeInfo.audioCapturerChangeInfo.streamId = streamId;
         streamChangeInfo.audioCapturerChangeInfo.clientPid = clientPid;
         streamChangeInfo.audioCapturerChangeInfo.capturerState = static_cast<CapturerState>(state);
         streamChangeInfo.audioCapturerChangeInfo.capturerInfo = capturerInfo;

@@ -320,34 +320,34 @@ bool AudioRouterCenter::IsConfigRouterStrategy(SourceType sourceType)
 }
 
 shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchCapturerInputDevice(SourceType sourceType,
-    int32_t clientUID, RouterType &routerType, const uint32_t sessionID)
+    int32_t clientUID, RouterType &routerType, const uint32_t streamId)
 {
     bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
     AudioScene audioScene = AudioSceneManager::GetInstance().GetAudioScene(hasSystemPermission);
     if (capturerConfigMap_[sourceType] == "RecordCaptureRouters") {
         if (audioScene != AUDIO_SCENE_DEFAULT) {
-            return FetchCallCaptureDevice(sourceType, clientUID, routerType, sessionID);
+            return FetchCallCaptureDevice(sourceType, clientUID, routerType, streamId);
         } else {
-            return FetchRecordCaptureDevice(sourceType, clientUID, routerType, sessionID);
+            return FetchRecordCaptureDevice(sourceType, clientUID, routerType, streamId);
         }
     } else if (capturerConfigMap_[sourceType] == "CallCaptureRouters") {
         if (audioScene != AUDIO_SCENE_DEFAULT) {
-            return FetchCallCaptureDevice(sourceType, clientUID, routerType, sessionID);
+            return FetchCallCaptureDevice(sourceType, clientUID, routerType, streamId);
         } else {
-            return FetchRecordCaptureDevice(sourceType, clientUID, routerType, sessionID);
+            return FetchRecordCaptureDevice(sourceType, clientUID, routerType, streamId);
         }
     } else if (capturerConfigMap_[sourceType] == "VoiceMessages") {
         if (audioScene != AUDIO_SCENE_DEFAULT) {
-            return FetchCallCaptureDevice(sourceType, clientUID, routerType, sessionID);
+            return FetchCallCaptureDevice(sourceType, clientUID, routerType, streamId);
         } else {
-            return FetchVoiceMessageCaptureDevice(sourceType, clientUID, routerType, sessionID);
+            return FetchVoiceMessageCaptureDevice(sourceType, clientUID, routerType, streamId);
         }
     }
     return make_shared<AudioDeviceDescriptor>();
 }
 
 shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchInputDevice(SourceType sourceType, int32_t clientUID,
-    const uint32_t sessionID)
+    const uint32_t streamId)
 {
     shared_ptr<AudioDeviceDescriptor> desc = make_shared<AudioDeviceDescriptor>();
     RouterType routerType = ROUTER_TYPE_NONE;
@@ -362,7 +362,7 @@ shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchInputDevice(SourceType
         return AudioDeviceManager::GetAudioDeviceManager().GetCaptureDefaultDevice();
     }
     if (IsConfigRouterStrategy(sourceType)) {
-        desc = FetchCapturerInputDevice(sourceType, clientUID, routerType, sessionID);
+        desc = FetchCapturerInputDevice(sourceType, clientUID, routerType, streamId);
     } else {
         AUDIO_INFO_LOG("sourceType %{public}d didn't config router strategy, skipped", sourceType);
         return desc;
@@ -382,10 +382,10 @@ shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchInputDevice(SourceType
 }
 
 shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchCallCaptureDevice(SourceType sourceType,
-    int32_t clientUID, RouterType &routerType, const uint32_t sessionID)
+    int32_t clientUID, RouterType &routerType, const uint32_t streamId)
 {
     for (auto &router : callCaptureRouters_) {
-        shared_ptr<AudioDeviceDescriptor> desc = router->GetCallCaptureDevice(sourceType, clientUID, sessionID);
+        shared_ptr<AudioDeviceDescriptor> desc = router->GetCallCaptureDevice(sourceType, clientUID, streamId);
         if ((desc != nullptr) && (desc->deviceType_ != DEVICE_TYPE_NONE)) {
             routerType = router->GetRouterType();
             return desc;
@@ -395,10 +395,10 @@ shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchCallCaptureDevice(Sour
 }
 
 shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchRecordCaptureDevice(SourceType sourceType,
-    int32_t clientUID, RouterType &routerType, const uint32_t sessionID)
+    int32_t clientUID, RouterType &routerType, const uint32_t streamId)
 {
     for (auto &router : recordCaptureRouters_) {
-        shared_ptr<AudioDeviceDescriptor> desc = router->GetRecordCaptureDevice(sourceType, clientUID, sessionID);
+        shared_ptr<AudioDeviceDescriptor> desc = router->GetRecordCaptureDevice(sourceType, clientUID, streamId);
         if (desc == nullptr) {
             continue;
         }
@@ -411,10 +411,10 @@ shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchRecordCaptureDevice(So
 }
 
 shared_ptr<AudioDeviceDescriptor> AudioRouterCenter::FetchVoiceMessageCaptureDevice(SourceType sourceType,
-    int32_t clientUID, RouterType &routerType, const uint32_t sessionID)
+    int32_t clientUID, RouterType &routerType, const uint32_t streamId)
 {
     for (auto &router : voiceMessageRouters_) {
-        shared_ptr<AudioDeviceDescriptor> desc = router->GetRecordCaptureDevice(sourceType, clientUID, sessionID);
+        shared_ptr<AudioDeviceDescriptor> desc = router->GetRecordCaptureDevice(sourceType, clientUID, streamId);
         if ((desc != nullptr) && (desc->deviceType_ != DEVICE_TYPE_NONE)) {
             routerType = router->GetRouterType();
             return desc;

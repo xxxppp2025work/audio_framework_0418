@@ -85,26 +85,26 @@ uint32_t GetArrLength(T& arr)
 
 void SetStreamVolumeFuzzTest()
 {
-    std::string sessionID = "123";
+    std::string streamId = "123";
     float streamVolume = GetData<float>();
     std::shared_ptr<AudioEffectVolume> audioEffectVolume = AudioEffectVolume::GetInstance();
     if (audioEffectVolume == nullptr) {
         return;
     }
-    audioEffectVolume->SetStreamVolume(sessionID, streamVolume);
+    audioEffectVolume->SetStreamVolume(streamId, streamVolume);
 }
 
 void StreamVolumeDeleteFuzzTest()
 {
-    std::string sessionID = "123";
+    std::string streamId = "123";
     float streamVolume = GetData<float>();
     std::shared_ptr<AudioEffectVolume> audioEffectVolume = AudioEffectVolume::GetInstance();
     if (audioEffectVolume == nullptr) {
         return;
     }
-    audioEffectVolume->SetStreamVolume(sessionID, streamVolume);
-    audioEffectVolume->StreamVolumeDelete(sessionID);
-    audioEffectVolume->StreamVolumeDelete(sessionID);
+    audioEffectVolume->SetStreamVolume(streamId, streamVolume);
+    audioEffectVolume->StreamVolumeDelete(streamId);
+    audioEffectVolume->StreamVolumeDelete(streamId);
 }
 
 TestFuncs g_testFuncs[] = {

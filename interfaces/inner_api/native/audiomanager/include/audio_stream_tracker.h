@@ -27,7 +27,7 @@ public:
     virtual ~AudioStreamTracker();
     void RegisterTracker(const AudioRegisterTrackerInfo &registerTrackerInfo,
         const std::shared_ptr<AudioClientTracker> &clientTrackerObj);
-    void UpdateTracker(const int32_t sessionId, const State state, const int32_t clientPid,
+    void UpdateTracker(const uint32_t streamId, const State state, const int32_t clientPid,
         const AudioRendererInfo &rendererInfo, const AudioCapturerInfo &capturerInfo);
 
 private:

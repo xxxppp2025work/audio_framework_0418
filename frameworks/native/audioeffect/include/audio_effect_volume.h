@@ -31,9 +31,9 @@ public:
     float GetDspVolume();
     void SetSystemVolume(const int32_t systemVolumeType, const float systemVolume);
     float GetSystemVolume(const int32_t systemVolumeType);
-    void SetStreamVolume(const std::string sessionID, float systemVolume);
-    float GetStreamVolume(const std::string sessionID);
-    int32_t StreamVolumeDelete(const std::string sessionID);
+    void SetStreamVolume(const std::string streamId, float systemVolume);
+    float GetStreamVolume(const std::string streamId);
+    int32_t StreamVolumeDelete(const std::string streamId);
 private:
     float dspVolume_ = -1.0f;
     std::mutex volumeMutex_;

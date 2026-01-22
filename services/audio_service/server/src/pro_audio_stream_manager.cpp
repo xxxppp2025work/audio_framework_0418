@@ -58,11 +58,11 @@ int32_t ProAudioStreamManager::CreateRender(AudioProcessConfig processConfig, st
 {
     Trace trace("ProAudioStreamManager::CreateRender");
     AUDIO_DEBUG_LOG("Create renderer start,manager type:%{public}d", managerType_);
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
     if (processConfig.originalSessionId < MIN_STREAMID || processConfig.originalSessionId > MAX_STREAMID) {
-        sessionId = CoreServiceHandler::GetInstance().GenerateSessionId();
+        streamId = CoreServiceHandler::GetInstance().GenerateStreamId();
     } else {
-        sessionId = processConfig.originalSessionId;
+        streamId = processConfig.originalSessionId;
     }
     std::shared_ptr<IRendererStream> rendererStream = CreateRendererStream(processConfig);
     CHECK_AND_RETURN_RET_LOG(rendererStream != nullptr, ERR_DEVICE_INIT, "Failed to init rendererStream");
@@ -72,9 +72,9 @@ int32_t ProAudioStreamManager::CreateRender(AudioProcessConfig processConfig, st
         rendererStream = nullptr;
         return ret;
     }
-    rendererStream->SetStreamIndex(sessionId);
+    rendererStream->SetStreamIndex(streamId);
     std::lock_guard<std::mutex> lock(streamMapMutex_);
-    rendererStreamMap_[sessionId] = rendererStream;
+    rendererStreamMap_[streamId] = rendererStream;
     stream = rendererStream;
     return SUCCESS;
 }

@@ -134,10 +134,10 @@ void AudioInterruptFuzzTest(FuzzedDataProvider& fdp)
     data.RewindRead(0);
 
     sptr<IRemoteObject> object = data.ReadRemoteObject();
-    uint32_t sessionID = *reinterpret_cast<const uint32_t *>(rawData);
+    uint32_t streamId = *reinterpret_cast<const uint32_t *>(rawData);
     uint32_t clientUid = *reinterpret_cast<const uint32_t *>(rawData);
-    GetServerPtr()->SetAudioInterruptCallback(sessionID, object, clientUid);
-    GetServerPtr()->UnsetAudioInterruptCallback(sessionID);
+    GetServerPtr()->SetAudioInterruptCallback(streamId, object, clientUid);
+    GetServerPtr()->UnsetAudioInterruptCallback(streamId);
 
     int32_t clientId = *reinterpret_cast<const uint32_t *>(rawData);
     GetServerPtr()->SetAudioManagerInterruptCallback(clientId, object);
@@ -156,7 +156,7 @@ void AudioInterruptFuzzTest(FuzzedDataProvider& fdp)
     focusInfo.first.audioFocusType.streamType = *reinterpret_cast<const AudioStreamType *>(rawData);
     focusInfo.first.audioFocusType.sourceType = *reinterpret_cast<const SourceType *>(rawData);
     focusInfo.first.audioFocusType.isPlay = *reinterpret_cast<const bool *>(rawData);
-    focusInfo.first.sessionId = *reinterpret_cast<const int32_t *>(rawData);
+    focusInfo.first.streamId = *reinterpret_cast<const int32_t *>(rawData);
     focusInfo.first.pauseWhenDucked = *reinterpret_cast<const bool *>(rawData);
     focusInfo.first.pid = *reinterpret_cast<const int32_t *>(rawData);
     focusInfo.first.mode = *reinterpret_cast<const InterruptMode *>(rawData);
@@ -179,8 +179,8 @@ void AudioPolicyFuzzTest(FuzzedDataProvider& fdp)
     sptr<IRemoteObject> object = data.ReadRemoteObject();
     GetServerPtr()->RegisterPolicyCallbackClient(object);
 
-    uint32_t sessionID = *reinterpret_cast<const uint32_t *>(rawData);
-    GetServerPtr()->OnAudioStreamRemoved(sessionID);
+    uint32_t streamId = *reinterpret_cast<const uint32_t *>(rawData);
+    GetServerPtr()->OnAudioStreamRemoved(streamId);
 
     AudioPolicyServer::DeathRecipientId id =
         *reinterpret_cast<const AudioPolicyServer::DeathRecipientId *>(rawData);
@@ -201,8 +201,8 @@ void AudioPolicyOtherFuzzTest(FuzzedDataProvider& fdp)
     StreamUsage streamUsage = *reinterpret_cast<const StreamUsage *>(rawData);
     GetServerPtr()->UpdateStreamState(clientUid, streamSetState, streamUsage);
 
-    int32_t sessionId = *reinterpret_cast<const int32_t *>(rawData);
-    GetServerPtr()->GetAudioCapturerMicrophoneDescriptors(sessionId);
+    int32_t streamId = *reinterpret_cast<const int32_t *>(rawData);
+    GetServerPtr()->GetAudioCapturerMicrophoneDescriptors(streamId);
 
     std::shared_ptr<AudioStandard::AudioDeviceDescriptor> deviceDescriptor =
         std::make_shared<AudioStandard::AudioDeviceDescriptor>();

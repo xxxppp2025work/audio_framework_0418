@@ -52,7 +52,7 @@ public:
 
     virtual int32_t SetMicrophoneMuteInfo(bool isMute) = 0;
 
-    virtual int32_t SetStreamVolumeInfo(uint32_t sessionId, float streamVol) = 0;
+    virtual int32_t SetStreamVolumeInfo(uint32_t streamId, float streamVol) = 0;
 
     virtual int32_t SetAudioEnhanceProperty(const AudioEffectPropertyArrayV3 &propertyArray,
         DeviceType deviceType = DEVICE_TYPE_NONE) = 0;

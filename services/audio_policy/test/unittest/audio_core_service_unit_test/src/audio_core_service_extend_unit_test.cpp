@@ -209,11 +209,11 @@ HWTEST_F(AudioCoreServiceExtUnitTest, CreateCapturerClient_002, TestSize.Level1)
     streamDesc->createTimeStamp_ = ClockTime::GetCurNano();
     streamDesc->callerUid_ = getuid();
     uint32_t flag = AUDIO_INPUT_FLAG_NORMAL;
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
 
-    auto result = GetServerPtr()->eventEntry_->CreateCapturerClient(streamDesc, flag, sessionId);
+    auto result = GetServerPtr()->eventEntry_->CreateCapturerClient(streamDesc, flag, streamId);
 
-    EXPECT_NE(sessionId, 0);
+    EXPECT_NE(streamId, 0);
     EXPECT_EQ(result, SUCCESS);
 
     EXPECT_FALSE(streamDesc->newDeviceDescs_.empty());
@@ -253,7 +253,7 @@ HWTEST_F(AudioCoreServiceExtUnitTest, SetPreferredInputDeviceIfValid_001, TestSi
 {
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->preferredInputDevice.deviceType_ = DEVICE_TYPE_INVALID;
-    streamDesc->sessionId_ = 1;
+    streamDesc->streamId_ = 1;
     streamDesc->capturerInfo_.sourceType = SOURCE_TYPE_VOICE_RECOGNITION;
 
     AudioCoreService audioCoreService;
@@ -270,7 +270,7 @@ HWTEST_F(AudioCoreServiceExtUnitTest, SetPreferredInputDeviceIfValid_002, TestSi
 {
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->preferredInputDevice.deviceType_ = DEVICE_TYPE_BT_SPP;
-    streamDesc->sessionId_ = 1;
+    streamDesc->streamId_ = 1;
     streamDesc->capturerInfo_.sourceType = SOURCE_TYPE_INVALID;
 
     AudioCoreService audioCoreService;
@@ -287,7 +287,7 @@ HWTEST_F(AudioCoreServiceExtUnitTest, SetPreferredInputDeviceIfValid_003, TestSi
 {
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->preferredInputDevice.deviceType_ = DEVICE_TYPE_INVALID;
-    streamDesc->sessionId_ = 1;
+    streamDesc->streamId_ = 1;
     streamDesc->capturerInfo_.sourceType = SOURCE_TYPE_INVALID;
 
     AudioCoreService audioCoreService;
@@ -304,7 +304,7 @@ HWTEST_F(AudioCoreServiceExtUnitTest, SetPreferredInputDeviceIfValid_004, TestSi
 {
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->preferredInputDevice.deviceType_ = DEVICE_TYPE_SPEAKER;
-    streamDesc->sessionId_ = 1;
+    streamDesc->streamId_ = 1;
     streamDesc->capturerInfo_.sourceType = SOURCE_TYPE_PLAYBACK_CAPTURE;
 
     AudioCoreService audioCoreService;
@@ -321,7 +321,7 @@ HWTEST_F(AudioCoreServiceExtUnitTest, SetPreferredInputDeviceIfValid_005, TestSi
 {
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->preferredInputDevice.deviceType_ = DEVICE_TYPE_BT_SPP;
-    streamDesc->sessionId_ = 1;
+    streamDesc->streamId_ = 1;
     streamDesc->capturerInfo_.sourceType = SOURCE_TYPE_VOICE_RECOGNITION;
 
     AudioCoreService audioCoreService;
@@ -337,11 +337,11 @@ HWTEST_F(AudioCoreServiceExtUnitTest, SetPreferredInputDeviceIfValid_005, TestSi
 HWTEST_F(AudioCoreServiceExtUnitTest, SetDefaultOutputDevice_001, TestSize.Level1)
 {
     AUDIO_INFO_LOG("AudioCoreServiceExtUnitTest SetDefaultOutputDevice_001 start");
-    uint32_t sessionID = 99999; // nonexistent sessionId
+    uint32_t streamId = 99999; // nonexistent streamId
     auto result = GetServerPtr()->eventEntry_->SetDefaultOutputDevice(DEVICE_TYPE_SPEAKER,
-        sessionID, STREAM_USAGE_MEDIA, false);
+        streamId, STREAM_USAGE_MEDIA, false);
 
-    auto desc = GetServerPtr()->eventEntry_->coreService_->pipeManager_->GetStreamDescById(sessionID);
+    auto desc = GetServerPtr()->eventEntry_->coreService_->pipeManager_->GetStreamDescById(streamId);
     if (desc == nullptr) {
         EXPECT_EQ(result, ERR_NOT_SUPPORTED);
     } else {
@@ -357,7 +357,7 @@ HWTEST_F(AudioCoreServiceExtUnitTest, SetDefaultOutputDevice_001, TestSize.Level
 HWTEST_F(AudioCoreServiceExtUnitTest, SetDefaultOutputDevice_002, TestSize.Level1)
 {
     AUDIO_INFO_LOG("AudioCoreServiceExtUnitTest SetDefaultOutputDevice_002 start");
-    uint32_t sessionID = 0; // sessionId
+    uint32_t streamId = 0; // streamId
 
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->streamInfo_.format = AudioSampleFormat::SAMPLE_S32LE;
@@ -372,12 +372,12 @@ HWTEST_F(AudioCoreServiceExtUnitTest, SetDefaultOutputDevice_002, TestSize.Level
     streamDesc->startTimeStamp_ = ClockTime::GetCurNano();
     uint32_t flag = AUDIO_OUTPUT_FLAG_NORMAL;
     std::string networkId = LOCAL_NETWORK_ID;
-    auto createResult = GetServerPtr()->eventEntry_->CreateRendererClient(streamDesc, flag, sessionID, networkId);
+    auto createResult = GetServerPtr()->eventEntry_->CreateRendererClient(streamDesc, flag, streamId, networkId);
     EXPECT_EQ(createResult, SUCCESS);
 
     auto result = GetServerPtr()->eventEntry_->SetDefaultOutputDevice(DEVICE_TYPE_SPEAKER,
-        sessionID, STREAM_USAGE_MEDIA, false);
-    auto desc = GetServerPtr()->eventEntry_->coreService_->pipeManager_->GetStreamDescById(sessionID);
+        streamId, STREAM_USAGE_MEDIA, false);
+    auto desc = GetServerPtr()->eventEntry_->coreService_->pipeManager_->GetStreamDescById(streamId);
     if (desc == nullptr) {
         EXPECT_EQ(result, ERR_NOT_SUPPORTED);
     } else {
@@ -393,37 +393,37 @@ HWTEST_F(AudioCoreServiceExtUnitTest, SetDefaultOutputDevice_002, TestSize.Level
 HWTEST_F(AudioCoreServiceExtUnitTest, GetModuleNameBySessionId_001, TestSize.Level1)
 {
     AUDIO_INFO_LOG("AudioCoreServiceExtUnitTest GetModuleNameBySessionId_001 start");
-    uint32_t sessionID = 100001; // sessionId
-    auto result = GetServerPtr()->eventEntry_->GetModuleNameBySessionId(sessionID);
+    uint32_t streamId = 100001; // streamId
+    auto result = GetServerPtr()->eventEntry_->GetModuleNameBySessionId(streamId);
     EXPECT_EQ(result, "");
 }
 
 /**
 * @tc.name  : Test AudioCoreService.
 * @tc.number: GetProcessDeviceInfoBySessionId_001
-* @tc.desc  : Test GetProcessDeviceInfoBySessionId - Get process device info by sessionId.
+* @tc.desc  : Test GetProcessDeviceInfoBySessionId - Get process device info by streamId.
 */
 HWTEST_F(AudioCoreServiceExtUnitTest, GetProcessDeviceInfoBySessionId_001, TestSize.Level1)
 {
     AUDIO_INFO_LOG("AudioCoreServiceExtUnitTest GetProcessDeviceInfoBySessionId_001 start");
-    uint32_t sessionID = 100001; // sessionId
+    uint32_t streamId = 100001; // streamId
     AudioDeviceDescriptor deviceDesc;
     AudioStreamInfo info;
     bool isUltraFast = false;
     auto result =
-        GetServerPtr()->eventEntry_->GetProcessDeviceInfoBySessionId(sessionID, deviceDesc, info, isUltraFast);
+        GetServerPtr()->eventEntry_->GetProcessDeviceInfoBySessionId(streamId, deviceDesc, info, isUltraFast);
     EXPECT_EQ(result, SUCCESS);
 }
 
 /**
 * @tc.name  : Test AudioCoreService.
-* @tc.number: GenerateSessionId_001
-* @tc.desc  : Test GenerateSessionId in general scenarios.
+* @tc.number: GenerateStreamId_001
+* @tc.desc  : Test GenerateStreamId in general scenarios.
 */
-HWTEST_F(AudioCoreServiceExtUnitTest, GenerateSessionId_001, TestSize.Level1)
+HWTEST_F(AudioCoreServiceExtUnitTest, GenerateStreamId_001, TestSize.Level1)
 {
-    AUDIO_INFO_LOG("AudioCoreServiceExtUnitTest GenerateSessionId_001 start");
-    auto result = GetServerPtr()->eventEntry_->GenerateSessionId();
+    AUDIO_INFO_LOG("AudioCoreServiceExtUnitTest GenerateStreamId_001 start");
+    auto result = GetServerPtr()->eventEntry_->GenerateStreamId();
     EXPECT_NE(result, 0);
 }
 
@@ -785,11 +785,11 @@ HWTEST_F(AudioCoreServiceExtUnitTest, NotifyRemoteRenderState_001, TestSize.Leve
 HWTEST_F(AudioCoreServiceExtUnitTest, OnCapturerSessionAdded_001, TestSize.Level1)
 {
     AUDIO_INFO_LOG("AudioCoreServiceExtUnitTest OnCapturerSessionAdded_001 start");
-    uint64_t sessionID = 100001; // sessionId for test
+    uint64_t streamId = 100001; // streamId for test
     SessionInfo sessionInfo = {SOURCE_TYPE_MIC, 48000, 2};
     AudioStreamInfo streamInfo;
 
-    auto result = GetServerPtr()->eventEntry_->OnCapturerSessionAdded(sessionID, sessionInfo, streamInfo);
+    auto result = GetServerPtr()->eventEntry_->OnCapturerSessionAdded(streamId, sessionInfo, streamInfo);
     EXPECT_EQ(result, SUCCESS);
 }
 
@@ -801,8 +801,8 @@ HWTEST_F(AudioCoreServiceExtUnitTest, OnCapturerSessionAdded_001, TestSize.Level
 HWTEST_F(AudioCoreServiceExtUnitTest, OnCapturerSessionRemoved_001, TestSize.Level1)
 {
     AUDIO_INFO_LOG("AudioCoreServiceExtUnitTest OnCapturerSessionRemoved_001 start");
-    uint64_t sessionID = 100001; // sessionId for test
-    GetServerPtr()->eventEntry_->OnCapturerSessionRemoved(sessionID);
+    uint64_t streamId = 100001; // streamId for test
+    GetServerPtr()->eventEntry_->OnCapturerSessionRemoved(streamId);
 }
 
 /**
@@ -1618,15 +1618,15 @@ HWTEST_F(AudioCoreServiceExtUnitTest, CaptureConcurrentCheck_001, TestSize.Level
 HWTEST_F(AudioCoreServiceExtUnitTest, SetAudioScene_003, TestSize.Level1)
 {
     int32_t appUid = 123;
-    int32_t sessionId = 10001;
+    int32_t streamId = 10001;
     int32_t pid = 123;
     AudioStreamType streamType = STREAM_RING;
     StreamUsage streamUsage = STREAM_USAGE_RINGTONE;
 
     auto audioVolume = AudioVolume::GetInstance();
     ASSERT_NE(nullptr, audioVolume);
-    StreamVolume streamVolume(sessionId, streamType, streamUsage, appUid, pid, false, 1, false);
-    audioVolume->streamVolume_.emplace(sessionId, streamVolume);
+    StreamVolume streamVolume(streamId, streamType, streamUsage, appUid, pid, false, 1, false);
+    audioVolume->streamVolume_.emplace(streamId, streamVolume);
 
     std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
     ASSERT_NE(nullptr, audioCoreService);
@@ -1651,7 +1651,7 @@ HWTEST_F(AudioCoreServiceExtUnitTest, SetAudioScene_004, TestSize.Level1)
 {
     int32_t appUid = 123;
     int32_t anotherAppUid = 456;
-    int32_t sessionId = 10001;
+    int32_t streamId = 10001;
     int32_t anotherSessionId = 10002;
     int32_t pid = 123;
     AudioStreamType streamType = STREAM_RING;
@@ -1659,9 +1659,9 @@ HWTEST_F(AudioCoreServiceExtUnitTest, SetAudioScene_004, TestSize.Level1)
 
     auto audioVolume = AudioVolume::GetInstance();
     ASSERT_NE(nullptr, audioVolume);
-    StreamVolume streamVolume1(sessionId, streamType, streamUsage, appUid, pid, false, 1, false);
+    StreamVolume streamVolume1(streamId, streamType, streamUsage, appUid, pid, false, 1, false);
     StreamVolume streamVolume2(anotherSessionId, streamType, streamUsage, anotherAppUid, pid, false, 1, false);
-    audioVolume->streamVolume_.emplace(sessionId, streamVolume1);
+    audioVolume->streamVolume_.emplace(streamId, streamVolume1);
     audioVolume->streamVolume_.emplace(anotherSessionId, streamVolume2);
 
     std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
@@ -1685,15 +1685,15 @@ HWTEST_F(AudioCoreServiceExtUnitTest, SetAudioScene_004, TestSize.Level1)
 HWTEST_F(AudioCoreServiceExtUnitTest, SetAudioScene_005, TestSize.Level1)
 {
     int32_t appUid = 123;
-    int32_t sessionId = 10001;
+    int32_t streamId = 10001;
     int32_t pid = 123;
     AudioStreamType streamType = STREAM_RING;
     StreamUsage streamUsage = STREAM_USAGE_RINGTONE;
 
     auto audioVolume = AudioVolume::GetInstance();
     ASSERT_NE(nullptr, audioVolume);
-    StreamVolume streamVolume(sessionId, streamType, streamUsage, appUid, pid, false, 1, false);
-    audioVolume->streamVolume_.emplace(sessionId, streamVolume);
+    StreamVolume streamVolume(streamId, streamType, streamUsage, appUid, pid, false, 1, false);
+    audioVolume->streamVolume_.emplace(streamId, streamVolume);
 
     std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
     ASSERT_NE(nullptr, audioCoreService);
@@ -1716,15 +1716,15 @@ HWTEST_F(AudioCoreServiceExtUnitTest, SetAudioScene_005, TestSize.Level1)
 HWTEST_F(AudioCoreServiceExtUnitTest, SetAudioScene_006, TestSize.Level1)
 {
     int32_t appUid = 123;
-    int32_t sessionId = 10001;
+    int32_t streamId = 10001;
     int32_t pid = 123;
     AudioStreamType streamType = STREAM_RING;
     StreamUsage streamUsage = STREAM_USAGE_RINGTONE;
 
     auto audioVolume = AudioVolume::GetInstance();
     ASSERT_NE(nullptr, audioVolume);
-    StreamVolume streamVolume(sessionId, streamType, streamUsage, appUid, pid, false, 1, false);
-    audioVolume->streamVolume_.emplace(sessionId, streamVolume);
+    StreamVolume streamVolume(streamId, streamType, streamUsage, appUid, pid, false, 1, false);
+    audioVolume->streamVolume_.emplace(streamId, streamVolume);
 
     std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
     ASSERT_NE(nullptr, audioCoreService);

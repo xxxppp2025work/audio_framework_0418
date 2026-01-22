@@ -157,8 +157,8 @@ float AudioActiveDevice::GetMaxAmplitude(const int32_t deviceId, AudioInterrupt 
 {
     AudioDeviceDescriptor descriptor = GetCurrentOutputDevice();
     if (deviceId == descriptor.deviceId_) {
-        uint32_t sessionId = audioInterrupt.streamId;
-        std::string sinkName = AudioPolicyUtils::GetInstance().GetSinkName(descriptor, static_cast<int32_t>(sessionId));
+        uint32_t streamId = audioInterrupt.streamId;
+        std::string sinkName = AudioPolicyUtils::GetInstance().GetSinkName(descriptor, static_cast<int32_t>(streamId));
         std::string deviceClass = AudioPolicyUtils::GetInstance().GetOutputDeviceClassBySinkPortName(sinkName);
         return AudioServerProxy::GetInstance().GetMaxAmplitudeProxy(true, deviceClass);
     }
@@ -492,7 +492,7 @@ void AudioActiveDevice::UpdateStreamDeviceMap(std::string source)
         CHECK_AND_CONTINUE(desc != nullptr);
         AUDIO_INFO_LOG("session: %{public}d, calleruid: %{public}d, appuid: %{public}d " \
             "usage:%{public}d devices:%{public}s",
-            desc->sessionId_, desc->callerUid_, desc->appInfo_.appUid,
+            desc->streamId_, desc->callerUid_, desc->appInfo_.appUid,
             desc->rendererInfo_.streamUsage, desc->GetNewDevicesInfo().c_str());
         UpdateVolumeTypeDeviceMap(desc);
         UpdateStreamUsageDeviceMap(desc);

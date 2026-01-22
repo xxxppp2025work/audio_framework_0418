@@ -94,7 +94,7 @@ bool EffectChainManagerExist(const char *sceneType, const char *effectMode)
     return audioEffectChainManager->ExistAudioEffectChain(sceneTypeString, effectModeString);
 }
 
-int32_t EffectChainManagerCreateCb(const char *sceneType, const char *sessionID)
+int32_t EffectChainManagerCreateCb(const char *sceneType, const char *streamId)
 {
     AudioEffectChainManager *audioEffectChainManager = AudioEffectChainManager::GetInstance();
     CHECK_AND_RETURN_RET_LOG(audioEffectChainManager != nullptr, ERR_INVALID_HANDLE, "null audioEffectChainManager");
@@ -103,8 +103,8 @@ int32_t EffectChainManagerCreateCb(const char *sceneType, const char *sessionID)
     if (sceneType) {
         sceneTypeString = sceneType;
     }
-    if (sessionID) {
-        sessionIDString = sessionID;
+    if (streamId) {
+        sessionIDString = streamId;
     }
     if (!audioEffectChainManager->CheckAndAddSessionID(sessionIDString)) {
         return SUCCESS;
@@ -119,12 +119,12 @@ int32_t EffectChainManagerCreateCb(const char *sceneType, const char *sessionID)
         AUDIO_ERR_LOG("create effect chain fail");
         return ERROR;
     }
-    AUDIO_INFO_LOG("Create Audio Effect Chain Success, sessionID is %{public}s, sceneType is %{public}s",
+    AUDIO_INFO_LOG("Create Audio Effect Chain Success, streamId is %{public}s, sceneType is %{public}s",
         sessionIDString.c_str(), sceneTypeString.c_str());
     return SUCCESS;
 }
 
-int32_t EffectChainManagerReleaseCb(const char *sceneType, const char *sessionID)
+int32_t EffectChainManagerReleaseCb(const char *sceneType, const char *streamId)
 {
     AudioEffectChainManager *audioEffectChainManager = AudioEffectChainManager::GetInstance();
     CHECK_AND_RETURN_RET_LOG(audioEffectChainManager != nullptr, ERR_INVALID_HANDLE, "null audioEffectChainManager");
@@ -133,8 +133,8 @@ int32_t EffectChainManagerReleaseCb(const char *sceneType, const char *sessionID
     if (sceneType) {
         sceneTypeString = sceneType;
     }
-    if (sessionID) {
-        sessionIDString = sessionID;
+    if (streamId) {
+        sessionIDString = streamId;
     }
     if (!audioEffectChainManager->CheckAndRemoveSessionID(sessionIDString)) {
         return SUCCESS;
@@ -149,7 +149,7 @@ int32_t EffectChainManagerReleaseCb(const char *sceneType, const char *sessionID
         AUDIO_ERR_LOG("release effect chain fail");
         return ERROR;
     }
-    AUDIO_INFO_LOG("Release Audio Effect Chain Success, sessionID is %{public}s, sceneType is %{public}s",
+    AUDIO_INFO_LOG("Release Audio Effect Chain Success, streamId is %{public}s, sceneType is %{public}s",
         sessionIDString.c_str(), sceneTypeString.c_str());
     return SUCCESS;
 }
@@ -171,7 +171,7 @@ int32_t EffectChainManagerMultichannelUpdate(const char *sceneType)
     return SUCCESS;
 }
 
-int32_t EffectChainManagerVolumeUpdate(const char *sessionID)
+int32_t EffectChainManagerVolumeUpdate(const char *streamId)
 {
     AudioEffectChainManager *audioEffectChainManager = AudioEffectChainManager::GetInstance();
     CHECK_AND_RETURN_RET_LOG(audioEffectChainManager != nullptr, ERR_INVALID_HANDLE, "null audioEffectChainManager");
@@ -235,7 +235,7 @@ bool EffectChainManagerCheckEffectOffload()
     return audioEffectChainManager->GetOffloadEnabled();
 }
 
-int32_t EffectChainManagerAddSessionInfo(const char *sceneType, const char *sessionID, SessionInfoPack pack)
+int32_t EffectChainManagerAddSessionInfo(const char *sceneType, const char *streamId, SessionInfoPack pack)
 {
     AudioEffectChainManager *audioEffectChainManager = AudioEffectChainManager::GetInstance();
     CHECK_AND_RETURN_RET_LOG(audioEffectChainManager != nullptr, ERR_INVALID_HANDLE, "null audioEffectChainManager");
@@ -247,10 +247,10 @@ int32_t EffectChainManagerAddSessionInfo(const char *sceneType, const char *sess
     std::string sessionIDString = "";
     std::string sceneModeString = "";
 
-    if (sceneType && pack.channelLayout && sessionID && pack.sceneMode && pack.streamUsage && pack.systemVolumeType) {
+    if (sceneType && pack.channelLayout && streamId && pack.sceneMode && pack.streamUsage && pack.systemVolumeType) {
         sceneTypeString = sceneType;
         channelLayoutNum = std::strtoull(pack.channelLayout, nullptr, BASE_TEN);
-        sessionIDString = sessionID;
+        sessionIDString = streamId;
         sceneModeString = pack.sceneMode;
         streamUsage = static_cast<int32_t>(std::strtol(pack.streamUsage, nullptr, BASE_TEN));
         systemVolumeType = static_cast<int32_t>(std::strtol(pack.systemVolumeType, nullptr, BASE_TEN));
@@ -269,16 +269,16 @@ int32_t EffectChainManagerAddSessionInfo(const char *sceneType, const char *sess
     return audioEffectChainManager->SessionInfoMapAdd(sessionIDString, info);
 }
 
-int32_t EffectChainManagerDeleteSessionInfo(const char *sceneType, const char *sessionID)
+int32_t EffectChainManagerDeleteSessionInfo(const char *sceneType, const char *streamId)
 {
     AudioEffectChainManager *audioEffectChainManager = AudioEffectChainManager::GetInstance();
     CHECK_AND_RETURN_RET_LOG(audioEffectChainManager != nullptr, ERR_INVALID_HANDLE, "null audioEffectChainManager");
 
     std::string sceneTypeString = "";
     std::string sessionIDString = "";
-    if (sceneType && sessionID) {
+    if (sceneType && streamId) {
         sceneTypeString = sceneType;
-        sessionIDString = sessionID;
+        sessionIDString = streamId;
     } else {
         AUDIO_ERR_LOG("map unlink parameters missing.");
         return ERROR;

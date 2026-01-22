@@ -84,11 +84,11 @@ HWTEST(AudioEffectVolumeUnitTest, GetSystemVolume_001, TestSize.Level1)
 HWTEST(AudioEffectVolumeUnitTest, GetStreamVolume_001, TestSize.Level1)
 {
     AUDIO_INFO_LOG("AudioEffectVolumeUnitTest: GetSystemVolume_001 start ");
-    const std::string sessionID = "123";
+    const std::string streamId = "123";
     const float streamVolume = 0.5f;
     std::shared_ptr<AudioEffectVolume> audioEffectVolume = AudioEffectVolume::GetInstance();
-    audioEffectVolume->SetStreamVolume(sessionID, streamVolume);
-    float result = audioEffectVolume->GetStreamVolume(sessionID);
+    audioEffectVolume->SetStreamVolume(streamId, streamVolume);
+    float result = audioEffectVolume->GetStreamVolume(streamId);
     EXPECT_EQ(streamVolume, result);
 
     result = audioEffectVolume->GetStreamVolume("");
@@ -103,17 +103,17 @@ HWTEST(AudioEffectVolumeUnitTest, GetStreamVolume_001, TestSize.Level1)
 HWTEST(AudioEffectVolumeUnitTest, StreamVolumeDelete_001, TestSize.Level1)
 {
     AUDIO_INFO_LOG("AudioEffectVolumeUnitTest: StreamVolumeDelete_001 start ");
-    const std::string sessionID = "123";
+    const std::string streamId = "123";
     const float streamVolume = 0.5f;
     std::shared_ptr<AudioEffectVolume> audioEffectVolume = AudioEffectVolume::GetInstance();
-    audioEffectVolume->SetStreamVolume(sessionID, streamVolume);
-    float result = audioEffectVolume->GetStreamVolume(sessionID);
+    audioEffectVolume->SetStreamVolume(streamId, streamVolume);
+    float result = audioEffectVolume->GetStreamVolume(streamId);
     EXPECT_EQ(streamVolume, result);
 
-    int32_t result2 = audioEffectVolume->StreamVolumeDelete(sessionID);
+    int32_t result2 = audioEffectVolume->StreamVolumeDelete(streamId);
     EXPECT_EQ(0, result2);
 
-    result2 = audioEffectVolume->StreamVolumeDelete(sessionID);
+    result2 = audioEffectVolume->StreamVolumeDelete(streamId);
     EXPECT_EQ(0, result2);
 }
 

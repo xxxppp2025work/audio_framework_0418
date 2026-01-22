@@ -773,7 +773,7 @@ void PaRendererStreamImpl::PAStreamWriteCb(pa_stream *stream, size_t length, voi
     auto streamImpl = paRendererStreamWeakPtr.lock();
     CHECK_AND_RETURN_LOG(streamImpl, "PAStreamWriteCb: userdata is null");
     CHECK_AND_RETURN_LOG(streamImpl->sendDataEnabled_.load(),
-        "Send data disabled, sessionId %{public}u", streamImpl->streamIndex_);
+        "Send data disabled, streamId %{public}u", streamImpl->streamIndex_);
 
     Trace trace("PaRendererStreamImpl::PAStreamWriteCb sink-input:" + std::to_string(streamImpl->sinkInputIndex_) +
         " length:" + std::to_string(length));
@@ -1000,7 +1000,7 @@ void PaRendererStreamImpl::GetSpanSizePerFrame(size_t &spanSizeInFrame) const
 
 void PaRendererStreamImpl::SetStreamIndex(uint32_t index)
 {
-    AUDIO_INFO_LOG("Using index/sessionId %{public}d", index);
+    AUDIO_INFO_LOG("Using index/streamId %{public}d", index);
     streamIndex_ = index;
 }
 
@@ -1026,7 +1026,7 @@ int32_t PaRendererStreamImpl::OffloadSetVolume()
     }
     struct VolumeValues volumes = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
     float volume = AudioVolume::GetInstance()->GetVolume(streamIndex_, processConfig_.streamType, "offload", &volumes);
-    AUDIO_INFO_LOG("sessionID %{public}u volume: %{public}f", streamIndex_, volume);
+    AUDIO_INFO_LOG("streamId %{public}u volume: %{public}f", streamIndex_, volume);
     if (!IsVolumeSame(volumes.volumeHistory, volume, AUDIO_VOLUME_EPSILON)) {
         AudioVolume::GetInstance()->SetHistoryVolume(streamIndex_, volume);
         AudioVolume::GetInstance()->Monitor(streamIndex_, true);

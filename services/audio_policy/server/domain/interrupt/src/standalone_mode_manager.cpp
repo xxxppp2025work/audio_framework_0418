@@ -91,10 +91,10 @@ void StandaloneModeManager::ExitStandaloneAndResumeFocus(const int32_t appUid)
     }
 
     auto standaloneAppSessionsList = activeZoneSessionsMap_[appUid];
-    for (auto &sessionId : standaloneAppSessionsList) {
+    for (auto &streamId : standaloneAppSessionsList) {
         InterruptEventInternal interruptEventResume {INTERRUPT_TYPE_BEGIN,
             INTERRUPT_SHARE, INTERRUPT_HINT_EXIT_STANDALONE, 1.0f};
-        interruptService_->ResumeFocusByStreamId(sessionId, interruptEventResume);
+        interruptService_->ResumeFocusByStreamId(streamId, interruptEventResume);
     }
     activeZoneSessionsMap_.erase(appUid);
 }
@@ -134,8 +134,8 @@ void StandaloneModeManager::RemoveExistingFocus(const int32_t appUid)
     std::unordered_set<int32_t> uidActivedSessions = {};
     interruptService_->RemoveExistingFocus(appUid, uidActivedSessions);
     if (!uidActivedSessions.empty()) {
-        for (auto sessionId : uidActivedSessions) {
-            activeZoneSessionsMap_[appUid].insert(sessionId);
+        for (auto streamId : uidActivedSessions) {
+            activeZoneSessionsMap_[appUid].insert(streamId);
         }
     }
 }
@@ -189,18 +189,18 @@ bool StandaloneModeManager::CheckAppOnVirtualScreenByUid(const int32_t appUid)
 }
 
 bool StandaloneModeManager::CheckAndRecordStandaloneApp(const int32_t appUid,
-    const bool isOnlyRecordUid, const int32_t sessionId)
+    const bool isOnlyRecordUid, const int32_t streamId)
 {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     if (ownerPid_ == INVALID_ID && !isSetSilentDisplay_) {
         return false;
     }
     if (activeZoneSessionsMap_.find(appUid) != activeZoneSessionsMap_.end()) {
-        RecordStandaloneAppSessionIdInfo(appUid, isOnlyRecordUid, sessionId);
+        RecordStandaloneAppSessionIdInfo(appUid, isOnlyRecordUid, streamId);
         return true;
     }
     if (isSetSilentDisplay_ && CheckAppOnVirtualScreenByUid(appUid)) {
-        RecordStandaloneAppSessionIdInfo(appUid, isOnlyRecordUid, sessionId);
+        RecordStandaloneAppSessionIdInfo(appUid, isOnlyRecordUid, streamId);
         AudioVolume::GetInstance()->SetAppVolumeMute(appUid, true);
         return true;
     }
@@ -208,19 +208,19 @@ bool StandaloneModeManager::CheckAndRecordStandaloneApp(const int32_t appUid,
 }
 
 void StandaloneModeManager::RecordStandaloneAppSessionIdInfo(const int32_t appUid,
-    const bool isOnlyRecordUid, const int32_t sessionId)
+    const bool isOnlyRecordUid, const int32_t streamId)
 {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     if (isOnlyRecordUid) {
-        std::unordered_set<int32_t> sessionIdInfoMap = {};
-        activeZoneSessionsMap_[appUid] = std::move(sessionIdInfoMap);
+        std::unordered_set<int32_t> streamIdInfoMap = {};
+        activeZoneSessionsMap_[appUid] = std::move(streamIdInfoMap);
         return;
     }
-    activeZoneSessionsMap_[appUid].insert(sessionId);
+    activeZoneSessionsMap_[appUid].insert(streamId);
 }
 
 void StandaloneModeManager::EraseDeactivateAudioStream(const int32_t appUid,
-    const int32_t sessionId)
+    const int32_t streamId)
 {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     if (activeZoneSessionsMap_.find(appUid) == activeZoneSessionsMap_.end()) {
@@ -229,7 +229,7 @@ void StandaloneModeManager::EraseDeactivateAudioStream(const int32_t appUid,
     if (activeZoneSessionsMap_[appUid].empty()) {
         return;
     }
-    activeZoneSessionsMap_[appUid].erase(sessionId);
+    activeZoneSessionsMap_[appUid].erase(streamId);
 }
 
 } // namespace AudioStandard

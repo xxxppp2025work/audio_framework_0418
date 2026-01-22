@@ -75,7 +75,7 @@ static HpaeStreamInfo GetInCapPlayStreamInfo()
     streamInfo.samplingRate = SAMPLE_RATE_44100;
     streamInfo.frameLen = SAMPLE_RATE_44100 * FRAME_LENGTH_IN_SECOND;
     streamInfo.format = SAMPLE_S16LE;
-    streamInfo.sessionId = DEFAULT_SESSION_ID + 1;
+    streamInfo.streamId = DEFAULT_SESSION_ID + 1;
     streamInfo.streamType = STREAM_MUSIC;
     streamInfo.streamClassType = HPAE_STREAM_CLASS_TYPE_PLAY;
     streamInfo.sourceType = SOURCE_TYPE_PLAYBACK_CAPTURE;
@@ -89,7 +89,7 @@ static HpaeStreamInfo GetInCapRecordStreamInfo()
     streamInfo.samplingRate = SAMPLE_RATE_44100;
     streamInfo.frameLen = SAMPLE_RATE_44100 * FRAME_LENGTH_IN_SECOND;
     streamInfo.format = SAMPLE_S16LE;
-    streamInfo.sessionId = DEFAULT_SESSION_ID;
+    streamInfo.streamId = DEFAULT_SESSION_ID;
     streamInfo.streamType = STREAM_MUSIC;
     streamInfo.streamClassType = HPAE_STREAM_CLASS_TYPE_RECORD;
     streamInfo.sourceType = SOURCE_TYPE_PLAYBACK_CAPTURE;
@@ -182,7 +182,7 @@ HWTEST_F(HpaeInnerCapturerManagerUnitTest, CreateStream_001, TestSize.Level1)
     EXPECT_EQ(hpaeInnerCapturerManager_->CreateStream(streamInfo), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
     HpaeSinkInputInfo sinkInputInfo;
-    EXPECT_EQ(hpaeInnerCapturerManager_->GetSinkInputInfo(streamInfo.sessionId, sinkInputInfo), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->GetSinkInputInfo(streamInfo.streamId, sinkInputInfo), SUCCESS);
 }
 
 /**
@@ -200,7 +200,7 @@ HWTEST_F(HpaeInnerCapturerManagerUnitTest, CreateStream_002, TestSize.Level1)
     EXPECT_EQ(hpaeInnerCapturerManager_->CreateStream(streamInfo), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
     HpaeSourceOutputInfo sourceOutoputInfo;
-    EXPECT_EQ(hpaeInnerCapturerManager_->GetSourceOutputInfo(streamInfo.sessionId, sourceOutoputInfo), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->GetSourceOutputInfo(streamInfo.streamId, sourceOutoputInfo), SUCCESS);
 }
 
 /**
@@ -217,12 +217,12 @@ HWTEST_F(HpaeInnerCapturerManagerUnitTest, DestroyStream_001, TestSize.Level1)
     HpaeStreamInfo streamInfo = GetInCapPlayStreamInfo();
     EXPECT_EQ(hpaeInnerCapturerManager_->CreateStream(streamInfo), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    EXPECT_EQ(hpaeInnerCapturerManager_->Start(streamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Start(streamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    EXPECT_EQ(hpaeInnerCapturerManager_->DestroyStream(streamInfo.sessionId) == SUCCESS, true);
+    EXPECT_EQ(hpaeInnerCapturerManager_->DestroyStream(streamInfo.streamId) == SUCCESS, true);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
     HpaeSinkInputInfo sinkInputInfo;
-    EXPECT_EQ(hpaeInnerCapturerManager_->GetSinkInputInfo(streamInfo.sessionId,
+    EXPECT_EQ(hpaeInnerCapturerManager_->GetSinkInputInfo(streamInfo.streamId,
         sinkInputInfo) == ERR_INVALID_OPERATION, true);
 }
 
@@ -239,10 +239,10 @@ HWTEST_F(HpaeInnerCapturerManagerUnitTest, DestroyStream_002, TestSize.Level1)
     HpaeStreamInfo streamInfo = GetInCapRecordStreamInfo();
     EXPECT_EQ(hpaeInnerCapturerManager_->CreateStream(streamInfo), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    EXPECT_EQ(hpaeInnerCapturerManager_->DestroyStream(streamInfo.sessionId) == SUCCESS, true);
+    EXPECT_EQ(hpaeInnerCapturerManager_->DestroyStream(streamInfo.streamId) == SUCCESS, true);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
     HpaeSourceOutputInfo sourceOutoputInfo;
-    EXPECT_EQ(hpaeInnerCapturerManager_->GetSourceOutputInfo(streamInfo.sessionId, sourceOutoputInfo)
+    EXPECT_EQ(hpaeInnerCapturerManager_->GetSourceOutputInfo(streamInfo.streamId, sourceOutoputInfo)
         == ERR_INVALID_OPERATION, SUCCESS);
 }
 
@@ -259,7 +259,7 @@ HWTEST_F(HpaeInnerCapturerManagerUnitTest, StreamStartPauseFlushChange_001, Test
     HpaeStreamInfo recordStreamInfo = GetInCapRecordStreamInfo();
     EXPECT_EQ(hpaeInnerCapturerManager_->CreateStream(recordStreamInfo), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    EXPECT_EQ(hpaeInnerCapturerManager_->Start(recordStreamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Start(recordStreamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
     HpaeSourceOutputInfo sourceOutoputInfo;
 
@@ -267,37 +267,37 @@ HWTEST_F(HpaeInnerCapturerManagerUnitTest, StreamStartPauseFlushChange_001, Test
     EXPECT_EQ(hpaeInnerCapturerManager_->CreateStream(playStreamInfo), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
     std::shared_ptr<WriteFixedDataCb> writeInPlayDataCb = std::make_shared<WriteFixedDataCb>(SAMPLE_S16LE);
-    EXPECT_EQ(hpaeInnerCapturerManager_->RegisterWriteCallback(playStreamInfo.sessionId, writeInPlayDataCb), SUCCESS);
-    EXPECT_EQ(hpaeInnerCapturerManager_->Start(playStreamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->RegisterWriteCallback(playStreamInfo.streamId, writeInPlayDataCb), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Start(playStreamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    EXPECT_EQ(hpaeInnerCapturerManager_->SetOffloadPolicy(playStreamInfo.sessionId, 0), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->SetOffloadPolicy(playStreamInfo.streamId, 0), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    hpaeInnerCapturerManager_->SetSpeed(playStreamInfo.sessionId, 2.0f); // 2.0f test
+    hpaeInnerCapturerManager_->SetSpeed(playStreamInfo.streamId, 2.0f); // 2.0f test
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
     HpaeSinkInputInfo sinkInputInfo;
 
     EXPECT_EQ(hpaeInnerCapturerManager_->IsRunning(), true);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    EXPECT_EQ(hpaeInnerCapturerManager_->Pause(recordStreamInfo.sessionId) == SUCCESS, true);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Pause(recordStreamInfo.streamId) == SUCCESS, true);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
     EXPECT_EQ(hpaeInnerCapturerManager_->IsRunning(), false);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    EXPECT_EQ(hpaeInnerCapturerManager_->Pause(playStreamInfo.sessionId) == SUCCESS, true);
-    EXPECT_EQ(hpaeInnerCapturerManager_->Pause(playStreamInfo.sessionId) == SUCCESS, true);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Pause(playStreamInfo.streamId) == SUCCESS, true);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Pause(playStreamInfo.streamId) == SUCCESS, true);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
     EXPECT_EQ(hpaeInnerCapturerManager_->IsRunning(), false);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    EXPECT_EQ(hpaeInnerCapturerManager_->Flush(recordStreamInfo.sessionId) == SUCCESS, true);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Flush(recordStreamInfo.streamId) == SUCCESS, true);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    EXPECT_EQ(hpaeInnerCapturerManager_->Flush(playStreamInfo.sessionId) == SUCCESS, true);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Flush(playStreamInfo.streamId) == SUCCESS, true);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    EXPECT_EQ(hpaeInnerCapturerManager_->GetSinkInputInfo(playStreamInfo.sessionId, sinkInputInfo) == SUCCESS, true);
-    EXPECT_EQ(hpaeInnerCapturerManager_->GetSourceOutputInfo(recordStreamInfo.sessionId, sourceOutoputInfo), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->GetSinkInputInfo(playStreamInfo.streamId, sinkInputInfo) == SUCCESS, true);
+    EXPECT_EQ(hpaeInnerCapturerManager_->GetSourceOutputInfo(recordStreamInfo.streamId, sourceOutoputInfo), SUCCESS);
     EXPECT_EQ(sourceOutoputInfo.capturerSessionInfo.state, HPAE_SESSION_PAUSED);
     EXPECT_EQ(sinkInputInfo.rendererSessionInfo.state, HPAE_SESSION_PAUSED);
-    EXPECT_EQ(hpaeInnerCapturerManager_->DestroyStream(recordStreamInfo.sessionId) == SUCCESS, true);
+    EXPECT_EQ(hpaeInnerCapturerManager_->DestroyStream(recordStreamInfo.streamId) == SUCCESS, true);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    EXPECT_EQ(hpaeInnerCapturerManager_->DestroyStream(playStreamInfo.sessionId) == SUCCESS, true);
+    EXPECT_EQ(hpaeInnerCapturerManager_->DestroyStream(playStreamInfo.streamId) == SUCCESS, true);
 }
 
 /**
@@ -315,13 +315,13 @@ HWTEST_F(HpaeInnerCapturerManagerUnitTest, StreamStartStopDrainChange_001, TestS
     recordStreamInfo.samplingRate = SAMPLE_RATE_44100;
     recordStreamInfo.frameLen = SAMPLE_RATE_44100 * FRAME_LENGTH_IN_SECOND;
     recordStreamInfo.format = SAMPLE_S16LE;
-    recordStreamInfo.sessionId = DEFAULT_SESSION_ID;
+    recordStreamInfo.streamId = DEFAULT_SESSION_ID;
     recordStreamInfo.streamType = STREAM_MUSIC;
     recordStreamInfo.streamClassType = HPAE_STREAM_CLASS_TYPE_RECORD;
     recordStreamInfo.sourceType = SOURCE_TYPE_PLAYBACK_CAPTURE;
     EXPECT_EQ(hpaeInnerCapturerManager_->CreateStream(recordStreamInfo), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    EXPECT_EQ(hpaeInnerCapturerManager_->Start(recordStreamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Start(recordStreamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
     HpaeSourceOutputInfo sourceOutoputInfo;
 
@@ -329,31 +329,31 @@ HWTEST_F(HpaeInnerCapturerManagerUnitTest, StreamStartStopDrainChange_001, TestS
     EXPECT_EQ(hpaeInnerCapturerManager_->CreateStream(playStreamInfo), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
     std::shared_ptr<WriteFixedDataCb> writeInPlayDataCb = std::make_shared<WriteFixedDataCb>(SAMPLE_S16LE);
-    EXPECT_EQ(hpaeInnerCapturerManager_->RegisterWriteCallback(playStreamInfo.sessionId, writeInPlayDataCb), SUCCESS);
-    EXPECT_EQ(hpaeInnerCapturerManager_->Start(playStreamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->RegisterWriteCallback(playStreamInfo.streamId, writeInPlayDataCb), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Start(playStreamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
     HpaeSinkInputInfo sinkInputInfo;
 
-    EXPECT_EQ(hpaeInnerCapturerManager_->Drain(recordStreamInfo.sessionId) == SUCCESS, true);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Drain(recordStreamInfo.streamId) == SUCCESS, true);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    EXPECT_EQ(hpaeInnerCapturerManager_->Drain(playStreamInfo.sessionId) == SUCCESS, true);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Drain(playStreamInfo.streamId) == SUCCESS, true);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
     EXPECT_EQ(hpaeInnerCapturerManager_->IsRunning(), true);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    EXPECT_EQ(hpaeInnerCapturerManager_->Stop(recordStreamInfo.sessionId) == SUCCESS, true);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Stop(recordStreamInfo.streamId) == SUCCESS, true);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    EXPECT_EQ(hpaeInnerCapturerManager_->Stop(playStreamInfo.sessionId) == SUCCESS, true);
-    EXPECT_EQ(hpaeInnerCapturerManager_->Stop(playStreamInfo.sessionId) == SUCCESS, true);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Stop(playStreamInfo.streamId) == SUCCESS, true);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Stop(playStreamInfo.streamId) == SUCCESS, true);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
     EXPECT_EQ(hpaeInnerCapturerManager_->IsRunning(), false);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    EXPECT_EQ(hpaeInnerCapturerManager_->GetSinkInputInfo(playStreamInfo.sessionId, sinkInputInfo) == SUCCESS, true);
-    EXPECT_EQ(hpaeInnerCapturerManager_->GetSourceOutputInfo(recordStreamInfo.sessionId, sourceOutoputInfo), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->GetSinkInputInfo(playStreamInfo.streamId, sinkInputInfo) == SUCCESS, true);
+    EXPECT_EQ(hpaeInnerCapturerManager_->GetSourceOutputInfo(recordStreamInfo.streamId, sourceOutoputInfo), SUCCESS);
     EXPECT_EQ(sourceOutoputInfo.capturerSessionInfo.state, HPAE_SESSION_STOPPED);
     EXPECT_EQ(sinkInputInfo.rendererSessionInfo.state, HPAE_SESSION_STOPPED);
-    EXPECT_EQ(hpaeInnerCapturerManager_->DestroyStream(recordStreamInfo.sessionId) == SUCCESS, true);
+    EXPECT_EQ(hpaeInnerCapturerManager_->DestroyStream(recordStreamInfo.streamId) == SUCCESS, true);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    EXPECT_EQ(hpaeInnerCapturerManager_->DestroyStream(playStreamInfo.sessionId) == SUCCESS, true);
+    EXPECT_EQ(hpaeInnerCapturerManager_->DestroyStream(playStreamInfo.streamId) == SUCCESS, true);
 }
 
 /**
@@ -371,13 +371,13 @@ HWTEST_F(HpaeInnerCapturerManagerUnitTest, StreamStartStopDump_001, TestSize.Lev
     recordStreamInfo.samplingRate = SAMPLE_RATE_44100;
     recordStreamInfo.frameLen = SAMPLE_RATE_44100 * FRAME_LENGTH_IN_SECOND;
     recordStreamInfo.format = SAMPLE_S16LE;
-    recordStreamInfo.sessionId = DEFAULT_SESSION_ID;
+    recordStreamInfo.streamId = DEFAULT_SESSION_ID;
     recordStreamInfo.streamType = STREAM_MUSIC;
     recordStreamInfo.streamClassType = HPAE_STREAM_CLASS_TYPE_RECORD;
     recordStreamInfo.sourceType = SOURCE_TYPE_PLAYBACK_CAPTURE;
     EXPECT_EQ(hpaeInnerCapturerManager_->CreateStream(recordStreamInfo), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    EXPECT_EQ(hpaeInnerCapturerManager_->Start(recordStreamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Start(recordStreamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
     HpaeSourceOutputInfo sourceOutoputInfo;
 
@@ -385,16 +385,16 @@ HWTEST_F(HpaeInnerCapturerManagerUnitTest, StreamStartStopDump_001, TestSize.Lev
     EXPECT_EQ(hpaeInnerCapturerManager_->CreateStream(playStreamInfo), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
     std::shared_ptr<WriteFixedDataCb> writeInPlayDataCb = std::make_shared<WriteFixedDataCb>(SAMPLE_S16LE);
-    EXPECT_EQ(hpaeInnerCapturerManager_->RegisterWriteCallback(playStreamInfo.sessionId, writeInPlayDataCb), SUCCESS);
-    EXPECT_EQ(hpaeInnerCapturerManager_->Start(playStreamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->RegisterWriteCallback(playStreamInfo.streamId, writeInPlayDataCb), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Start(playStreamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
     HpaeSinkInputInfo sinkInputInfo;
     EXPECT_EQ(hpaeInnerCapturerManager_->IsRunning(), true);
-    EXPECT_EQ(hpaeInnerCapturerManager_->Stop(playStreamInfo.sessionId) == SUCCESS, true);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Stop(playStreamInfo.streamId) == SUCCESS, true);
     EXPECT_EQ(hpaeInnerCapturerManager_->DumpSinkInfo() == SUCCESS, true);
-    EXPECT_EQ(hpaeInnerCapturerManager_->Stop(recordStreamInfo.sessionId) == SUCCESS, true);
-    EXPECT_EQ(hpaeInnerCapturerManager_->DestroyStream(recordStreamInfo.sessionId) == SUCCESS, true);
-    EXPECT_EQ(hpaeInnerCapturerManager_->DestroyStream(playStreamInfo.sessionId) == SUCCESS, true);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Stop(recordStreamInfo.streamId) == SUCCESS, true);
+    EXPECT_EQ(hpaeInnerCapturerManager_->DestroyStream(recordStreamInfo.streamId) == SUCCESS, true);
+    EXPECT_EQ(hpaeInnerCapturerManager_->DestroyStream(playStreamInfo.streamId) == SUCCESS, true);
 }
 
 /**
@@ -410,22 +410,22 @@ HWTEST_F(HpaeInnerCapturerManagerUnitTest, AddNodeToSink_001, TestSize.Level1)
     HpaeStreamInfo recordStreamInfo = GetInCapRecordStreamInfo();
     EXPECT_EQ(hpaeInnerCapturerManager_->CreateStream(recordStreamInfo), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    EXPECT_EQ(hpaeInnerCapturerManager_->Start(recordStreamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Start(recordStreamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
 
     HpaeStreamInfo playStreamInfo = GetInCapPlayStreamInfo();
     EXPECT_EQ(hpaeInnerCapturerManager_->CreateStream(playStreamInfo), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    EXPECT_EQ(hpaeInnerCapturerManager_->Start(playStreamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Start(playStreamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
     HpaeStreamInfo playSencondStreamInfo = GetInCapPlayStreamInfo();
-    ++playSencondStreamInfo.sessionId;
+    ++playSencondStreamInfo.streamId;
     EXPECT_EQ(hpaeInnerCapturerManager_->CreateStream(playSencondStreamInfo), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    EXPECT_EQ(hpaeInnerCapturerManager_->Start(playSencondStreamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Start(playSencondStreamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
     HpaeNodeInfo playSencondNodeInfo;
-    playSencondNodeInfo.sessionId = playSencondStreamInfo.sessionId + 1;
+    playSencondNodeInfo.streamId = playSencondStreamInfo.streamId + 1;
     playSencondNodeInfo.channels = STEREO;
     playSencondNodeInfo.format = SAMPLE_S16LE;
     playSencondNodeInfo.frameLen = SAMPLE_RATE_44100 * FRAME_LENGTH_IN_SECOND;
@@ -436,7 +436,7 @@ HWTEST_F(HpaeInnerCapturerManagerUnitTest, AddNodeToSink_001, TestSize.Level1)
     std::shared_ptr<HpaeSinkInputNode> HpaeSinkInputSencondNode =
         std::make_shared<HpaeSinkInputNode>(playSencondNodeInfo);
     EXPECT_EQ(HpaeSinkInputSencondNode != nullptr, true);
-    EXPECT_EQ(hpaeInnerCapturerManager_->DestroyStream(playStreamInfo.sessionId) == SUCCESS, true);
+    EXPECT_EQ(hpaeInnerCapturerManager_->DestroyStream(playStreamInfo.streamId) == SUCCESS, true);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
     hpaeInnerCapturerManager_->AddSingleNodeToSinkInner(HpaeSinkInputSencondNode, false);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
@@ -446,11 +446,11 @@ HWTEST_F(HpaeInnerCapturerManagerUnitTest, AddNodeToSink_001, TestSize.Level1)
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
     EXPECT_EQ(hpaeInnerCapturerManager_->SuspendStreamManager(false), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    EXPECT_EQ(hpaeInnerCapturerManager_->DestroyStream(playSencondNodeInfo.sessionId) == SUCCESS, true);
+    EXPECT_EQ(hpaeInnerCapturerManager_->DestroyStream(playSencondNodeInfo.streamId) == SUCCESS, true);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    EXPECT_EQ(hpaeInnerCapturerManager_->DestroyStream(playSencondStreamInfo.sessionId) == SUCCESS, true);
+    EXPECT_EQ(hpaeInnerCapturerManager_->DestroyStream(playSencondStreamInfo.streamId) == SUCCESS, true);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    EXPECT_EQ(hpaeInnerCapturerManager_->DestroyStream(recordStreamInfo.sessionId) == SUCCESS, true);
+    EXPECT_EQ(hpaeInnerCapturerManager_->DestroyStream(recordStreamInfo.streamId) == SUCCESS, true);
 }
 
 /**
@@ -468,7 +468,7 @@ HWTEST_F(HpaeInnerCapturerManagerUnitTest, SetMute_001, TestSize.Level1)
     HpaeStreamInfo recordStreamInfo = GetInCapRecordStreamInfo();
     EXPECT_EQ(hpaeInnerCapturerManager_->CreateStream(recordStreamInfo), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    EXPECT_EQ(hpaeInnerCapturerManager_->Start(recordStreamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Start(recordStreamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
 
     EXPECT_EQ(hpaeInnerCapturerManager_->SetMute(true), SUCCESS);
@@ -490,17 +490,17 @@ HWTEST_F(HpaeInnerCapturerManagerUnitTest, OnFadeDone_001, TestSize.Level1)
     HpaeStreamInfo recordStreamInfo = GetInCapRecordStreamInfo();
     EXPECT_EQ(hpaeInnerCapturerManager_->CreateStream(recordStreamInfo), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    EXPECT_EQ(hpaeInnerCapturerManager_->Start(recordStreamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Start(recordStreamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
 
     HpaeStreamInfo playStreamInfo = GetInCapPlayStreamInfo();
     EXPECT_EQ(hpaeInnerCapturerManager_->CreateStream(playStreamInfo), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
     std::shared_ptr<WriteFixedDataCb> writeInPlayDataCb = std::make_shared<WriteFixedDataCb>(SAMPLE_S16LE);
-    EXPECT_EQ(hpaeInnerCapturerManager_->RegisterWriteCallback(playStreamInfo.sessionId, writeInPlayDataCb), SUCCESS);
-    EXPECT_EQ(hpaeInnerCapturerManager_->Start(playStreamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->RegisterWriteCallback(playStreamInfo.streamId, writeInPlayDataCb), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Start(playStreamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    hpaeInnerCapturerManager_->OnFadeDone(playStreamInfo.sessionId);
+    hpaeInnerCapturerManager_->OnFadeDone(playStreamInfo.streamId);
 }
 
 /**
@@ -568,15 +568,15 @@ HWTEST_F(HpaeInnerCapturerManagerUnitTest, Other_001, TestSize.Level1)
     HpaeStreamInfo recordStreamInfo = GetInCapRecordStreamInfo();
     EXPECT_EQ(hpaeInnerCapturerManager_->CreateStream(recordStreamInfo), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    EXPECT_EQ(hpaeInnerCapturerManager_->Start(recordStreamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Start(recordStreamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
 
     HpaeStreamInfo playStreamInfo = GetInCapPlayStreamInfo();
     EXPECT_EQ(hpaeInnerCapturerManager_->CreateStream(playStreamInfo), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
     std::shared_ptr<WriteFixedDataCb> writeInPlayDataCb = std::make_shared<WriteFixedDataCb>(SAMPLE_S16LE);
-    EXPECT_EQ(hpaeInnerCapturerManager_->RegisterWriteCallback(playStreamInfo.sessionId, writeInPlayDataCb), SUCCESS);
-    EXPECT_EQ(hpaeInnerCapturerManager_->Start(playStreamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->RegisterWriteCallback(playStreamInfo.streamId, writeInPlayDataCb), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Start(playStreamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
     
     std::vector<SinkInput> sinkInputs;
@@ -586,15 +586,15 @@ HWTEST_F(HpaeInnerCapturerManagerUnitTest, Other_001, TestSize.Level1)
     std::string config = hpaeInnerCapturerManager_->GetDeviceHDFDumpInfo();
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
     int32_t testVariable = 1;
-    EXPECT_EQ(hpaeInnerCapturerManager_->SetClientVolume(playStreamInfo.sessionId, 1.0f), SUCCESS);
-    EXPECT_EQ(hpaeInnerCapturerManager_->SetRate(playStreamInfo.sessionId, testVariable), SUCCESS);
-    EXPECT_EQ(hpaeInnerCapturerManager_->SetAudioEffectMode(playStreamInfo.sessionId, testVariable), SUCCESS);
-    EXPECT_EQ(hpaeInnerCapturerManager_->GetAudioEffectMode(playStreamInfo.sessionId, testVariable), SUCCESS);
-    EXPECT_EQ(hpaeInnerCapturerManager_->SetPrivacyType(playStreamInfo.sessionId, testVariable), SUCCESS);
-    EXPECT_EQ(hpaeInnerCapturerManager_->GetPrivacyType(playStreamInfo.sessionId, testVariable), SUCCESS);
-    EXPECT_EQ(hpaeInnerCapturerManager_->GetWritableSize(playStreamInfo.sessionId), SUCCESS);
-    EXPECT_EQ(hpaeInnerCapturerManager_->UpdateSpatializationState(playStreamInfo.sessionId, true, true), SUCCESS);
-    EXPECT_EQ(hpaeInnerCapturerManager_->UpdateMaxLength(playStreamInfo.sessionId, testVariable), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->SetClientVolume(playStreamInfo.streamId, 1.0f), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->SetRate(playStreamInfo.streamId, testVariable), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->SetAudioEffectMode(playStreamInfo.streamId, testVariable), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->GetAudioEffectMode(playStreamInfo.streamId, testVariable), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->SetPrivacyType(playStreamInfo.streamId, testVariable), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->GetPrivacyType(playStreamInfo.streamId, testVariable), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->GetWritableSize(playStreamInfo.streamId), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->UpdateSpatializationState(playStreamInfo.streamId, true, true), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->UpdateMaxLength(playStreamInfo.streamId, testVariable), SUCCESS);
 }
 
 /**
@@ -608,7 +608,7 @@ HWTEST_F(HpaeInnerCapturerManagerUnitTest, ReloadRenderManager_001, TestSize.Lev
     EXPECT_EQ(hpaeInnerCapturerManager_->Init(), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
     HpaeStreamInfo playStreamInfo = GetInCapPlayStreamInfo();
-    ++playStreamInfo.sessionId;
+    ++playStreamInfo.streamId;
     EXPECT_EQ(hpaeInnerCapturerManager_->CreateStream(playStreamInfo), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
     HpaeSinkInfo sinkInfo = GetInCapSinkInfo();
@@ -633,7 +633,7 @@ HWTEST_F(HpaeInnerCapturerManagerUnitTest, MoveAllStreamToNewSinkInner_001, Test
     EXPECT_EQ(hpaeInnerCapturerManager_->Init(), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
     HpaeStreamInfo playStreamInfo = GetInCapPlayStreamInfo();
-    ++playStreamInfo.sessionId;
+    ++playStreamInfo.streamId;
     auto mockCallback = std::make_shared<MockSendMsgCallback>();
     EXPECT_CALL(*mockCallback, InvokeSync(MOVE_ALL_SINK_INPUT, testing::_))
         .Times(1);
@@ -726,26 +726,26 @@ HWTEST_F(HpaeInnerCapturerManagerUnitTest, SetSessionFade_001, TestSize.Level0)
     HpaeStreamInfo recordStreamInfo = GetInCapRecordStreamInfo();
     EXPECT_EQ(hpaeInnerCapturerManager_->CreateStream(recordStreamInfo), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    EXPECT_EQ(hpaeInnerCapturerManager_->Start(recordStreamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Start(recordStreamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
 
     HpaeStreamInfo streamInfo = GetInCapPlayStreamInfo();
     EXPECT_EQ(hpaeInnerCapturerManager_->CreateStream(streamInfo), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    EXPECT_EQ(hpaeInnerCapturerManager_->Start(streamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Start(streamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
 
-    EXPECT_EQ(hpaeInnerCapturerManager_->SetSessionFade(streamInfo.sessionId, OPERATION_STARTED), true);
-    EXPECT_EQ(hpaeInnerCapturerManager_->SetSessionFade(streamInfo.sessionId, OPERATION_PAUSED), true);
-    EXPECT_EQ(hpaeInnerCapturerManager_->Stop(recordStreamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->SetSessionFade(streamInfo.streamId, OPERATION_STARTED), true);
+    EXPECT_EQ(hpaeInnerCapturerManager_->SetSessionFade(streamInfo.streamId, OPERATION_PAUSED), true);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Stop(recordStreamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    EXPECT_EQ(hpaeInnerCapturerManager_->SetSessionFade(streamInfo.sessionId, OPERATION_STARTED), false);
-    EXPECT_EQ(hpaeInnerCapturerManager_->SetSessionFade(streamInfo.sessionId, OPERATION_PAUSED), false);
-    EXPECT_EQ(hpaeInnerCapturerManager_->Start(recordStreamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->SetSessionFade(streamInfo.streamId, OPERATION_STARTED), false);
+    EXPECT_EQ(hpaeInnerCapturerManager_->SetSessionFade(streamInfo.streamId, OPERATION_PAUSED), false);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Start(recordStreamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
     hpaeInnerCapturerManager_->rendererSceneClusterMap_[HPAE_SCENE_EFFECT_NONE]->idGainMap_.clear();
-    EXPECT_EQ(hpaeInnerCapturerManager_->SetSessionFade(streamInfo.sessionId, OPERATION_STARTED), false);
-    EXPECT_EQ(hpaeInnerCapturerManager_->SetSessionFade(streamInfo.sessionId, OPERATION_PAUSED), false);
+    EXPECT_EQ(hpaeInnerCapturerManager_->SetSessionFade(streamInfo.streamId, OPERATION_STARTED), false);
+    EXPECT_EQ(hpaeInnerCapturerManager_->SetSessionFade(streamInfo.streamId, OPERATION_PAUSED), false);
 }
 
 /**
@@ -764,19 +764,19 @@ HWTEST_F(HpaeInnerCapturerManagerUnitTest, SetSessionFade_002, TestSize.Level0)
     HpaeStreamInfo recordStreamInfo = GetInCapRecordStreamInfo();
     EXPECT_EQ(hpaeInnerCapturerManager_->CreateStream(recordStreamInfo), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    EXPECT_EQ(hpaeInnerCapturerManager_->Start(recordStreamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Start(recordStreamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
 
     HpaeStreamInfo streamInfo = GetInCapPlayStreamInfo();
     EXPECT_EQ(hpaeInnerCapturerManager_->CreateStream(streamInfo), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    EXPECT_EQ(hpaeInnerCapturerManager_->Start(streamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Start(streamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    EXPECT_EQ(hpaeInnerCapturerManager_->SetSessionFade(streamInfo.sessionId, OPERATION_STOPPED), true);
-    EXPECT_EQ(hpaeInnerCapturerManager_->SetSessionFade(streamInfo.sessionId, OPERATION_PAUSED), true);
-    EXPECT_EQ(hpaeInnerCapturerManager_->Pause(streamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->SetSessionFade(streamInfo.streamId, OPERATION_STOPPED), true);
+    EXPECT_EQ(hpaeInnerCapturerManager_->SetSessionFade(streamInfo.streamId, OPERATION_PAUSED), true);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Pause(streamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    EXPECT_EQ(hpaeInnerCapturerManager_->Stop(streamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Stop(streamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
 }
 
@@ -796,31 +796,31 @@ HWTEST_F(HpaeInnerCapturerManagerUnitTest, TriggerStreamState_001, TestSize.Leve
     HpaeStreamInfo recordStreamInfo = GetInCapRecordStreamInfo();
     EXPECT_EQ(hpaeInnerCapturerManager_->CreateStream(recordStreamInfo), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    EXPECT_EQ(hpaeInnerCapturerManager_->Start(recordStreamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Start(recordStreamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
 
     HpaeStreamInfo streamInfo = GetInCapPlayStreamInfo();
     EXPECT_EQ(hpaeInnerCapturerManager_->CreateStream(streamInfo), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
-    EXPECT_EQ(hpaeInnerCapturerManager_->Start(streamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeInnerCapturerManager_->Start(streamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeInnerCapturerManager_);
 
-    EXPECT_EQ(hpaeInnerCapturerManager_->SetSessionFade(streamInfo.sessionId, OPERATION_STARTED), true);
-    EXPECT_EQ(hpaeInnerCapturerManager_->sinkInputNodeMap_[streamInfo.sessionId]->GetState(), HPAE_SESSION_RUNNING);
-    hpaeInnerCapturerManager_->TriggerStreamState(streamInfo.sessionId,
-        hpaeInnerCapturerManager_->sinkInputNodeMap_[streamInfo.sessionId]);
+    EXPECT_EQ(hpaeInnerCapturerManager_->SetSessionFade(streamInfo.streamId, OPERATION_STARTED), true);
+    EXPECT_EQ(hpaeInnerCapturerManager_->sinkInputNodeMap_[streamInfo.streamId]->GetState(), HPAE_SESSION_RUNNING);
+    hpaeInnerCapturerManager_->TriggerStreamState(streamInfo.streamId,
+        hpaeInnerCapturerManager_->sinkInputNodeMap_[streamInfo.streamId]);
 
-    EXPECT_EQ(hpaeInnerCapturerManager_->SetSessionFade(streamInfo.sessionId, OPERATION_STOPPED), true);
-    EXPECT_EQ(hpaeInnerCapturerManager_->sinkInputNodeMap_[streamInfo.sessionId]->GetState(), HPAE_SESSION_STOPPING);
-    hpaeInnerCapturerManager_->TriggerStreamState(streamInfo.sessionId,
-        hpaeInnerCapturerManager_->sinkInputNodeMap_[streamInfo.sessionId]);
-    EXPECT_EQ(hpaeInnerCapturerManager_->sinkInputNodeMap_[streamInfo.sessionId]->GetState(), HPAE_SESSION_STOPPED);
+    EXPECT_EQ(hpaeInnerCapturerManager_->SetSessionFade(streamInfo.streamId, OPERATION_STOPPED), true);
+    EXPECT_EQ(hpaeInnerCapturerManager_->sinkInputNodeMap_[streamInfo.streamId]->GetState(), HPAE_SESSION_STOPPING);
+    hpaeInnerCapturerManager_->TriggerStreamState(streamInfo.streamId,
+        hpaeInnerCapturerManager_->sinkInputNodeMap_[streamInfo.streamId]);
+    EXPECT_EQ(hpaeInnerCapturerManager_->sinkInputNodeMap_[streamInfo.streamId]->GetState(), HPAE_SESSION_STOPPED);
 
-    EXPECT_EQ(hpaeInnerCapturerManager_->SetSessionFade(streamInfo.sessionId, OPERATION_PAUSED), true);
-    EXPECT_EQ(hpaeInnerCapturerManager_->sinkInputNodeMap_[streamInfo.sessionId]->GetState(), HPAE_SESSION_PAUSING);
-    hpaeInnerCapturerManager_->TriggerStreamState(streamInfo.sessionId,
-        hpaeInnerCapturerManager_->sinkInputNodeMap_[streamInfo.sessionId]);
-    EXPECT_EQ(hpaeInnerCapturerManager_->sinkInputNodeMap_[streamInfo.sessionId]->GetState(), HPAE_SESSION_PAUSED);
+    EXPECT_EQ(hpaeInnerCapturerManager_->SetSessionFade(streamInfo.streamId, OPERATION_PAUSED), true);
+    EXPECT_EQ(hpaeInnerCapturerManager_->sinkInputNodeMap_[streamInfo.streamId]->GetState(), HPAE_SESSION_PAUSING);
+    hpaeInnerCapturerManager_->TriggerStreamState(streamInfo.streamId,
+        hpaeInnerCapturerManager_->sinkInputNodeMap_[streamInfo.streamId]);
+    EXPECT_EQ(hpaeInnerCapturerManager_->sinkInputNodeMap_[streamInfo.streamId]->GetState(), HPAE_SESSION_PAUSED);
 }
 }  // namespace HPAE
 }  // namespace OHOS::AudioStandard

@@ -126,9 +126,9 @@ void AudioSendCallbackFuzzTest(FuzzedDataProvider& fdp)
     audioPolicyServerHandler->SendMicStateWithClientIdCallback(micStateChangeEvent, clientId);
 
     InterruptEventInternal interruptEvent;
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     audioPolicyServerHandler->SendInterruptEventInternalCallback(interruptEvent);
-    audioPolicyServerHandler->SendInterruptEventWithSessionIdCallback(interruptEvent, sessionId);
+    audioPolicyServerHandler->SendInterruptEventWithSessionIdCallback(interruptEvent, streamId);
     audioPolicyServerHandler->SendInterruptEventWithClientIdCallback(interruptEvent, clientId);
 }
 
@@ -151,13 +151,13 @@ void AudioPolicyServSendFuzzTest(FuzzedDataProvider& fdp)
     audioPolicyServerHandler->SendCapturerInfoEvent(audioCapturerChangeInfos);
 
     int32_t clientPid = GetData<int32_t>();
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     int32_t streamFlag = GetData<int32_t>();
     AudioDeviceDescriptor outputDeviceInfo(AudioDeviceDescriptor::DEVICE_INFO);
     AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReasonExt::ExtEnum::UNKNOWN;
-    audioPolicyServerHandler->SendRendererDeviceChangeEvent(clientPid, sessionId, outputDeviceInfo, reason);
-    audioPolicyServerHandler->SendRecreateRendererStreamEvent(clientPid, sessionId, streamFlag, reason);
-    audioPolicyServerHandler->SendRecreateCapturerStreamEvent(clientPid, sessionId, streamFlag, reason);
+    audioPolicyServerHandler->SendRendererDeviceChangeEvent(clientPid, streamId, outputDeviceInfo, reason);
+    audioPolicyServerHandler->SendRecreateRendererStreamEvent(clientPid, streamId, streamFlag, reason);
+    audioPolicyServerHandler->SendRecreateCapturerStreamEvent(clientPid, streamId, streamFlag, reason);
  
     AudioCapturerInfo capturerInfo;
     AudioStreamInfo streamInfo;

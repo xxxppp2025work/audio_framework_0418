@@ -138,10 +138,10 @@ void AudioMicrophoneDescriptorAddAudioCapturerMicrophoneDescriptorFuzzTest()
         return;
     }
     DeviceType devType = g_testDeviceTypes[GetData<uint32_t>() % g_testDeviceTypes.size()];
-    int32_t sessionId = GetData<int32_t>();
+    int32_t streamId = GetData<int32_t>();
     sptr<MicrophoneDescriptor> microphoneDescriptor = new MicrophoneDescriptor();
     audioMicrophoneDescriptor.connectedMicrophones_.push_back(microphoneDescriptor);
-    audioMicrophoneDescriptor.AddAudioCapturerMicrophoneDescriptor(sessionId, devType);
+    audioMicrophoneDescriptor.AddAudioCapturerMicrophoneDescriptor(streamId, devType);
     delete microphoneDescriptor;
     microphoneDescriptor = nullptr;
 }
@@ -149,11 +149,11 @@ void AudioMicrophoneDescriptorAddAudioCapturerMicrophoneDescriptorFuzzTest()
 void AudioMicrophoneDescriptorGetAudioCapturerMicrophoneDescriptorsFuzzTest()
 {
     AudioMicrophoneDescriptor &audioMicrophoneDescriptor = AudioMicrophoneDescriptor::GetInstance();
-    int32_t sessionId = GetData<int32_t>();
+    int32_t streamId = GetData<int32_t>();
     sptr<MicrophoneDescriptor> microphoneDescriptor = new MicrophoneDescriptor();
     audioMicrophoneDescriptor.audioCaptureMicrophoneDescriptor_.clear();
-    audioMicrophoneDescriptor.audioCaptureMicrophoneDescriptor_.insert({sessionId, microphoneDescriptor});
-    audioMicrophoneDescriptor.GetAudioCapturerMicrophoneDescriptors(sessionId);
+    audioMicrophoneDescriptor.audioCaptureMicrophoneDescriptor_.insert({streamId, microphoneDescriptor});
+    audioMicrophoneDescriptor.GetAudioCapturerMicrophoneDescriptors(streamId);
     delete microphoneDescriptor;
     microphoneDescriptor = nullptr;
 }
@@ -168,9 +168,9 @@ void AudioMicrophoneDescriptorUpdateAudioCapturerMicrophoneDescriptorFuzzTest()
     sptr<MicrophoneDescriptor> microphoneDescriptor = new MicrophoneDescriptor();
     audioMicrophoneDescriptor.connectedMicrophones_.push_back(microphoneDescriptor);
     microphoneDescriptor->deviceType_ = devType;
-    int32_t sessionId = GetData<int32_t>();
+    int32_t streamId = GetData<int32_t>();
     audioMicrophoneDescriptor.audioCaptureMicrophoneDescriptor_.clear();
-    audioMicrophoneDescriptor.audioCaptureMicrophoneDescriptor_.insert({sessionId, microphoneDescriptor});
+    audioMicrophoneDescriptor.audioCaptureMicrophoneDescriptor_.insert({streamId, microphoneDescriptor});
     audioMicrophoneDescriptor.UpdateAudioCapturerMicrophoneDescriptor(devType);
     audioMicrophoneDescriptor.GetAvailableMicrophones();
     delete microphoneDescriptor;

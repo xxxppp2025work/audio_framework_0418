@@ -87,22 +87,22 @@ public:
 
         // Stream operations
         int32_t CreateRendererClient(
-            std::shared_ptr<AudioStreamDescriptor> &streamDesc, uint32_t &flag, uint32_t &sessionId,
+            std::shared_ptr<AudioStreamDescriptor> &streamDesc, uint32_t &flag, uint32_t &streamId,
             std::string &networkId);
         int32_t CreateCapturerClient(
-            std::shared_ptr<AudioStreamDescriptor> streamDesc, uint32_t &flag, uint32_t &sessionId);
+            std::shared_ptr<AudioStreamDescriptor> streamDesc, uint32_t &flag, uint32_t &streamId);
 
         // ICoreServiceProvider
-        int32_t UpdateSessionOperation(uint32_t sessionId, SessionOperation operation,
+        int32_t UpdateSessionOperation(uint32_t streamId, SessionOperation operation,
             SessionOperationMsg opMsg = SESSION_OP_MSG_DEFAULT) override;
-        int32_t ReloadCaptureSession(uint32_t sessionId, SessionOperation operation) override;
-        int32_t SetDefaultOutputDevice(const DeviceType deviceType, const uint32_t sessionId,
+        int32_t ReloadCaptureSession(uint32_t streamId, SessionOperation operation) override;
+        int32_t SetDefaultOutputDevice(const DeviceType deviceType, const uint32_t streamId,
             const StreamUsage streamUsage, bool isRunning, bool skipForce = false) override;
-        std::string GetAdapterNameBySessionId(uint32_t sessionId) override;
-        std::string GetModuleNameBySessionId(uint32_t sessionId) override;
-        int32_t GetProcessDeviceInfoBySessionId(uint32_t sessionId, AudioDeviceDescriptor &deviceInfo,
+        std::string GetAdapterNameBySessionId(uint32_t streamId) override;
+        std::string GetModuleNameBySessionId(uint32_t streamId) override;
+        int32_t GetProcessDeviceInfoBySessionId(uint32_t streamId, AudioDeviceDescriptor &deviceInfo,
             AudioStreamInfo &streamInfo, bool &isUltraFast, bool isReloadProcess = false) override;
-        uint32_t GenerateSessionId() override;
+        uint32_t GenerateStreamId() override;
         int32_t LoadSplitModule(const std::string &splitArgs, const std::string &networkId);
         void OnCheckActiveMusicTime(const std::string &reason) override;
 
@@ -128,7 +128,7 @@ public:
         int32_t SetAudioScene(AudioScene audioScene, const int32_t uid = INVALID_UID, const int32_t pid = INVALID_PID);
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> GetDevices(DeviceFlag deviceFlag);
         int32_t SetDeviceActive(InternalDeviceType deviceType, bool active, const int32_t uid = INVALID_UID);
-        int32_t SetInputDevice(const DeviceType deviceType, const uint32_t sessionID,
+        int32_t SetInputDevice(const DeviceType deviceType, const uint32_t streamId,
             const SourceType sourceType, bool isRunning);
         int32_t SetCallDeviceActive(InternalDeviceType deviceType, bool active, std::string address,
             const int32_t uid = INVALID_UID);
@@ -150,9 +150,9 @@ public:
             BluetoothAndNearlinkPreferredRecordCategory category);
         BluetoothAndNearlinkPreferredRecordCategory GetPreferBluetoothAndNearlinkRecordByUid(int32_t uid);
         void NotifyRemoteRenderState(std::string networkId, std::string condition, std::string value);
-        int32_t OnCapturerSessionAdded(uint64_t sessionID, SessionInfo sessionInfo, AudioStreamInfo streamInfo);
+        int32_t OnCapturerSessionAdded(uint64_t streamId, SessionInfo sessionInfo, AudioStreamInfo streamInfo);
         void CloseWakeUpAudioCapturer();
-        void OnCapturerSessionRemoved(uint64_t sessionID);
+        void OnCapturerSessionRemoved(uint64_t streamId);
         int32_t TriggerFetchDevice(AudioStreamDeviceChangeReasonExt reason);
         int32_t ExcludeOutputDevices(AudioDeviceUsage audioDevUsage,
             std::vector<std::shared_ptr<AudioDeviceDescriptor>> &audioDeviceDescriptors);
@@ -168,7 +168,7 @@ public:
             AudioCapturerInfo &captureInfo, int32_t uid, std::string networkId = LOCAL_NETWORK_ID);
         std::shared_ptr<AudioDeviceDescriptor> GetActiveBluetoothDevice();
         std::vector<sptr<MicrophoneDescriptor>> GetAvailableMicrophones();
-        std::vector<sptr<MicrophoneDescriptor>> GetAudioCapturerMicrophoneDescriptors(int32_t sessionId);
+        std::vector<sptr<MicrophoneDescriptor>> GetAudioCapturerMicrophoneDescriptors(int32_t streamId);
         int32_t GetCurrentRendererChangeInfos(vector<shared_ptr<AudioRendererChangeInfo>>
             &audioRendererChangeInfos, bool hasBTPermission, bool hasSystemPermission);
         int32_t GetCurrentCapturerChangeInfos(vector<shared_ptr<AudioCapturerChangeInfo>> &audioCapturerChangeInfos,
@@ -182,14 +182,14 @@ public:
         std::vector<sptr<VolumeGroupInfo>> GetVolumeGroupInfos();
         int32_t SetWakeUpAudioCapturerFromAudioServer(const AudioProcessConfig &config) override;
         int32_t ReleaseOffloadPipe(AudioIOHandle id, uint32_t paIndex, OffloadType type);
-        int32_t SetRendererTarget(RenderTarget target, RenderTarget lastTarget, uint32_t sessionId) override;
-        int32_t StartInjection(uint32_t sessionId) override;
+        int32_t SetRendererTarget(RenderTarget target, RenderTarget lastTarget, uint32_t streamId) override;
+        int32_t StartInjection(uint32_t streamId) override;
         void RemoveIdForInjector(uint32_t streamId) override;
         void ReleaseCaptureInjector() override;
         void RebuildCaptureInjector(uint32_t streamId) override;
         int32_t A2dpOffloadGetRenderPosition(uint32_t &delayValue, uint64_t &sendDataSize,
             uint32_t &timeStamp) override;
-        int32_t CaptureConcurrentCheck(uint32_t sessionId) override;
+        int32_t CaptureConcurrentCheck(uint32_t streamId) override;
         void HandleDeviceConfigChanged(const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice);
         void NotifyRemoteRouteStateChange(const std::string &networkId, DeviceType deviceType, bool enable);
 private:
@@ -216,35 +216,35 @@ private:
     std::shared_ptr<EventEntry> GetEventEntry();
     void SetAsyncActionHandler(std::shared_ptr<AsyncActionHandler> &handler);
 
-    bool IsStreamBelongToUid(const uid_t uid, const uint32_t sessionId);
+    bool IsStreamBelongToUid(const uid_t uid, const uint32_t streamId);
     void DumpPipeManager(std::string &dumpString);
     void DumpSelectHistory(std::string &dumpString);
-    void SetAudioRouteCallback(uint32_t sessionId, const sptr<IRemoteObject> &object);
-    void UnsetAudioRouteCallback(uint32_t sessionId);
+    void SetAudioRouteCallback(uint32_t streamId, const sptr<IRemoteObject> &object);
+    void UnsetAudioRouteCallback(uint32_t streamId);
 
     // Called by EventEntry - with lock
     // Stream operations
     int32_t CreateRendererClient(
-        std::shared_ptr<AudioStreamDescriptor> &streamDesc, uint32_t &audioFlag, uint32_t &sessionId,
+        std::shared_ptr<AudioStreamDescriptor> &streamDesc, uint32_t &audioFlag, uint32_t &streamId,
         std::string &networkId);
     void SetPreferredInputDeviceIfValid(std::shared_ptr<AudioStreamDescriptor> streamDesc);
     void WriteDesignateAudioCaptureDeviceEvent(SourceType sourceType, int32_t deviceType, bool isNormalSelection);
     int32_t CreateCapturerClient(
-        std::shared_ptr<AudioStreamDescriptor> streamDesc, uint32_t &audioFlag, uint32_t &sessionId);
-    int32_t StartClient(uint32_t sessionId);
-    int32_t PauseClient(uint32_t sessionId);
-    int32_t StopClient(uint32_t sessionId);
-    int32_t ReleaseClient(uint32_t sessionId, SessionOperationMsg opMsg = SESSION_OP_MSG_DEFAULT);
+        std::shared_ptr<AudioStreamDescriptor> streamDesc, uint32_t &audioFlag, uint32_t &streamId);
+    int32_t StartClient(uint32_t streamId);
+    int32_t PauseClient(uint32_t streamId);
+    int32_t StopClient(uint32_t streamId);
+    int32_t ReleaseClient(uint32_t streamId, SessionOperationMsg opMsg = SESSION_OP_MSG_DEFAULT);
 
     // ICoreServiceProvider from EventEntry
     int32_t SetDefaultOutputDevice(
-        const DeviceType deviceType, const uint32_t sessionID, const StreamUsage streamUsage, bool isRunning,
+        const DeviceType deviceType, const uint32_t streamId, const StreamUsage streamUsage, bool isRunning,
         bool skipForce = false);
-    std::string GetAdapterNameBySessionId(uint32_t sessionId);
-    std::string GetModuleNameBySessionId(uint32_t sessionId);
-    int32_t GetProcessDeviceInfoBySessionId(uint32_t sessionId, AudioDeviceDescriptor &deviceInfo,
+    std::string GetAdapterNameBySessionId(uint32_t streamId);
+    std::string GetModuleNameBySessionId(uint32_t streamId);
+    int32_t GetProcessDeviceInfoBySessionId(uint32_t streamId, AudioDeviceDescriptor &deviceInfo,
         AudioStreamInfo &streamInfo, bool &isUltraFast);
-    uint32_t GenerateSessionId();
+    uint32_t GenerateStreamId();
     int32_t LoadSplitModule(const std::string &splitArgs, const std::string &networkId);
     void OnCheckActiveMusicTime(const std::string &reason);
 
@@ -269,7 +269,7 @@ private:
     int32_t SetAudioScene(AudioScene audioScene, const int32_t uid = INVALID_UID, const int32_t pid = INVALID_PID);
     bool IsArmUsbDevice(const AudioDeviceDescriptor &deviceDesc);
     int32_t SetDeviceActive(InternalDeviceType deviceType, bool active, const int32_t uid = INVALID_UID);
-    int32_t SetInputDevice(const DeviceType deviceType, const uint32_t sessionID,
+    int32_t SetInputDevice(const DeviceType deviceType, const uint32_t streamId,
             const SourceType sourceType, bool isRunning);
     int32_t SetCallDeviceActive(InternalDeviceType deviceType, bool active, std::string address,
         const int32_t uid = INVALID_UID);
@@ -291,10 +291,10 @@ private:
     int32_t PreferBluetoothAndNearlinkRecordByUid(int32_t uid, BluetoothAndNearlinkPreferredRecordCategory category);
     BluetoothAndNearlinkPreferredRecordCategory GetPreferBluetoothAndNearlinkRecordByUid(int32_t uid);
     void NotifyRemoteRenderState(std::string networkId, std::string condition, std::string value);
-    int32_t OnCapturerSessionAdded(uint64_t sessionID, SessionInfo sessionInfo, AudioStreamInfo streamInfo);
+    int32_t OnCapturerSessionAdded(uint64_t streamId, SessionInfo sessionInfo, AudioStreamInfo streamInfo);
     void CloseWakeUpAudioCapturer();
     int32_t SetWakeUpAudioCapturerFromAudioServer(const AudioProcessConfig &config);
-    void OnCapturerSessionRemoved(uint64_t sessionID);
+    void OnCapturerSessionRemoved(uint64_t streamId);
     int32_t TriggerFetchDevice(AudioStreamDeviceChangeReasonExt reason);
     int32_t ExcludeOutputDevices(AudioDeviceUsage audioDevUsage,
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> &audioDeviceDescriptors);
@@ -316,7 +316,7 @@ private:
     std::shared_ptr<AudioDeviceDescriptor> GetActiveBluetoothDevice();
     std::vector<shared_ptr<AudioDeviceDescriptor>> GetAvailableDevices(AudioDeviceUsage usage);
     std::vector<sptr<MicrophoneDescriptor>> GetAvailableMicrophones();
-    std::vector<sptr<MicrophoneDescriptor>> GetAudioCapturerMicrophoneDescriptors(int32_t sessionId);
+    std::vector<sptr<MicrophoneDescriptor>> GetAudioCapturerMicrophoneDescriptors(int32_t streamId);
     int32_t GetCurrentRendererChangeInfos(vector<shared_ptr<AudioRendererChangeInfo>>
         &audioRendererChangeInfos, bool hasBTPermission, bool hasSystemPermission);
     int32_t GetCurrentCapturerChangeInfos(vector<shared_ptr<AudioCapturerChangeInfo>> &audioCapturerChangeInfos,
@@ -349,18 +349,18 @@ private:
         const std::list<DeviceStreamInfo> &deviceStreamInfo, const std::list<std::string> &supportDevices);
     void ClearStreamPropInfo(const std::string &adapterName, const std::string &pipeName);
     uint32_t GetStreamPropInfoSize(const std::string &adapterName, const std::string &pipeName);
-    int32_t CaptureConcurrentCheck(uint32_t sessionId);
+    int32_t CaptureConcurrentCheck(uint32_t streamId);
     void SetFirstScreenOn();
     bool IsDupDeviceChange(std::shared_ptr<AudioStreamDescriptor> streamDesc);
-    void FetchOutputDupDevice(std::string caller, uint32_t sessionId,
+    void FetchOutputDupDevice(std::string caller, uint32_t streamId,
         std::shared_ptr<AudioStreamDescriptor> &streamDesc);
-    bool IsA2dpOffloadStream(uint sessionId);
+    bool IsA2dpOffloadStream(uint streamId);
     int32_t SwitchActiveA2dpDevice(std::shared_ptr<AudioDeviceDescriptor> deviceDescriptor);
-    int32_t SetRendererTarget(RenderTarget target, RenderTarget lastTarget, uint32_t sessionId);
-    int32_t StartInjection(uint32_t sessionId);
-    void RemoveIdForInjector(uint32_t sessionId);
+    int32_t SetRendererTarget(RenderTarget target, RenderTarget lastTarget, uint32_t streamId);
+    int32_t StartInjection(uint32_t streamId);
+    void RemoveIdForInjector(uint32_t streamId);
     void ReleaseCaptureInjector();
-    void RebuildCaptureInjector(uint32_t sessionId);
+    void RebuildCaptureInjector(uint32_t streamId);
     int32_t A2dpOffloadGetRenderPosition(uint32_t &delayValue, uint64_t &sendDataSize, uint32_t &timeStamp);
     bool InVideoCommFastBlockList(const std::string &bundleName);
     int32_t SetQueryBundleNameListCallback(const sptr<IRemoteObject> &object);
@@ -424,14 +424,14 @@ private:
     int32_t FetchDeviceAndRoute(std::string caller,
         const AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReason::UNKNOWN);
     int32_t FetchRendererPipeAndExecute(std::shared_ptr<AudioStreamDescriptor> streamDesc,
-        uint32_t &sessionId, uint32_t &audioFlag,
+        uint32_t &streamId, uint32_t &audioFlag,
         const AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReasonExt::ExtEnum::UNKNOWN);
     void ProcessOutputPipeNew(std::shared_ptr<AudioPipeInfo> pipeInfo, uint32_t &flag,
         const AudioStreamDeviceChangeReasonExt reason);
     void ProcessOutputPipeUpdate(std::shared_ptr<AudioPipeInfo> pipeInfo, uint32_t &flag,
         const AudioStreamDeviceChangeReasonExt reason);
     int32_t FetchCapturerPipeAndExecute(
-        std::shared_ptr<AudioStreamDescriptor> streamDesc, uint32_t &audioFlag, uint32_t &sessionId);
+        std::shared_ptr<AudioStreamDescriptor> streamDesc, uint32_t &audioFlag, uint32_t &streamId);
     void ProcessInputPipeNew(std::shared_ptr<AudioPipeInfo> pipeInfo, uint32_t &flag);
     void ProcessInputPipeUpdate(std::shared_ptr<AudioPipeInfo> pipeInfo, uint32_t &flag);
     void RemoveUnusedPipe();
@@ -457,7 +457,7 @@ private:
     bool GetRingerOrAlarmerDualDevices(std::shared_ptr<AudioStreamDescriptor> streamDesc,
         std::vector<std::pair<InternalDeviceType, DeviceFlag>> &activeDevices);
     bool SelectRingerOrAlarmDevices(std::shared_ptr<AudioStreamDescriptor> streamDesc);
-    void UpdateDualToneState(const bool &enable, const int32_t &sessionId, const std::string &dupSinkName = "Speaker");
+    void UpdateDualToneState(const bool &enable, const int32_t &streamId, const std::string &dupSinkName = "Speaker");
     int32_t MoveToLocalOutputDevice(std::vector<SinkInput> sinkInputIds,
         std::shared_ptr<AudioPipeInfo> pipeInfo, std::shared_ptr<AudioDeviceDescriptor> localDeviceDescriptor);
     bool HasLowLatencyCapability(DeviceType deviceType, bool isRemote);
@@ -474,8 +474,8 @@ private:
         bool hasSystemPermission);
     static void UpdateCapturerInfoWhenNoPermission(const shared_ptr<AudioCapturerChangeInfo> &audioCapturerChangeInfos,
         bool hasSystemPermission);
-    void SendA2dpConnectedWhileRunning(const RendererState &rendererState, const uint32_t &sessionId);
-    void UpdateSessionConnectionState(const int32_t &sessionID, const int32_t &state);
+    void SendA2dpConnectedWhileRunning(const RendererState &rendererState, const uint32_t &streamId);
+    void UpdateSessionConnectionState(const int32_t &streamId, const int32_t &state);
     void UpdateTrackerDeviceChange(const vector<std::shared_ptr<AudioDeviceDescriptor>> &desc);
     bool RecordIsForcedNormal(std::shared_ptr<AudioStreamDescriptor> &streamDesc);
     bool IsForcedNormal(std::shared_ptr<AudioStreamDescriptor> &streamDesc);
@@ -485,7 +485,7 @@ private:
     AudioFlag SetFlagForSpecialStream(std::shared_ptr<AudioStreamDescriptor> &streamDesc, bool isCreateProcess);
     bool CheckStaticModeAndSelectFlag(std::shared_ptr<AudioStreamDescriptor> &streamDesc);
     void UpdateRecordStreamInfo(std::shared_ptr<AudioStreamDescriptor> &streamDesc);
-    std::vector<SourceOutput> FilterSourceOutputs(int32_t sessionId,
+    std::vector<SourceOutput> FilterSourceOutputs(int32_t streamId,
         const std::vector<SourceOutput>& sourceOutputs);
     std::vector<SourceOutput> GetSourceOutputs();
     void UpdateOutputRoute(std::shared_ptr<AudioStreamDescriptor> streamDesc);
@@ -506,8 +506,8 @@ private:
     bool IsNewDevicePlaybackSupported(std::shared_ptr<AudioStreamDescriptor> streamDesc);
     bool IsDeviceSwitching(const AudioStreamDeviceChangeReasonExt reason);
 
-    void AddSessionId(const uint32_t sessionId);
-    void DeleteSessionId(const uint32_t sessionId);
+    void AddSessionId(const uint32_t streamId);
+    void DeleteSessionId(const uint32_t streamId);
 
     bool RecoverFetchedDescs(const std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamDescs);
     int32_t HandleScoOutputDeviceFetched(
@@ -571,7 +571,7 @@ private:
     void HandleA2dpSuspend();
     void UpdateActiveDeviceAndVolumeBeforeMoveSession(std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamDesc,
         const AudioStreamDeviceChangeReasonExt reason);
-    void CheckAndSetCurrentOutputDevice(std::shared_ptr<AudioDeviceDescriptor> &desc, int32_t sessionId);
+    void CheckAndSetCurrentOutputDevice(std::shared_ptr<AudioDeviceDescriptor> &desc, int32_t streamId);
     void CheckAndSetCurrentInputDevice(std::shared_ptr<AudioDeviceDescriptor> &desc);
     void ClearRingMuteWhenCallStart(bool pre, bool after, std::shared_ptr<AudioStreamDescriptor> streamDesc);
     void CheckForRemoteDeviceState(std::shared_ptr<AudioDeviceDescriptor> desc);
@@ -600,9 +600,9 @@ private:
     void CheckCloseHearingAidCall(const bool isModemCallRunning, const DeviceType type);
     void CheckOpenHearingAidCall(const bool isModemCallRunning, const DeviceType type);
     std::shared_ptr<AudioDeviceDescriptor> GetCaptureClientDevice(
-        std::shared_ptr<AudioStreamDescriptor> streamDesc, uint32_t sessionId);
-    int32_t PlayBackToInjection(uint32_t sessionId);
-    int32_t InjectionToPlayBack(uint32_t sessionId);
+        std::shared_ptr<AudioStreamDescriptor> streamDesc, uint32_t streamId);
+    int32_t PlayBackToInjection(uint32_t streamId);
+    int32_t InjectionToPlayBack(uint32_t streamId);
 
     // for remote
     void ResetOriginalFlagForRemote(std::shared_ptr<AudioStreamDescriptor> &streamDesc);
@@ -662,8 +662,8 @@ private:
     bool isRingDualToneOnPrimarySpeaker_ = false;
 
     // Save the relationship of uid and session id.
-    std::map<uint32_t, uid_t> sessionIdMap_;
-    std::mutex sessionIdMutex_;
+    std::map<uint32_t, uid_t> streamIdMap_;
+    std::mutex streamIdMutex_;
 
     std::unordered_map<std::string, DeviceType> spatialDeviceMap_;
     static bool isBtListenerRegistered;

@@ -35,7 +35,7 @@ HpaeVirtualCapturerManager::~HpaeVirtualCapturerManager() {}
 int32_t HpaeVirtualCapturerManager::CreateStream(const HpaeStreamInfo &streamInfo)
 {
     std::lock_guard<std::mutex> lock(captureMutex_);
-    AUDIO_INFO_LOG("Create output node:%{public}d", streamInfo.sessionId);
+    AUDIO_INFO_LOG("Create output node:%{public}d", streamInfo.streamId);
     HpaeNodeInfo nodeInfo;
     ConfigNodeInfo(nodeInfo, streamInfo);
     HpaeProcessorType sceneType = TransSourceTypeToSceneType(streamInfo.sourceType);
@@ -49,88 +49,88 @@ int32_t HpaeVirtualCapturerManager::CreateStream(const HpaeStreamInfo &streamInf
     sourceOutputNode->SetAppUid(streamInfo.uid);
     HpaeCapturerSessionInfo sessionInfo;
     sessionInfo.sceneType = sceneType;
-    HpaeCaptureMoveInfo moveInfo = {streamInfo.sessionId, sourceOutputNode, sessionInfo};
-    captureStream_.emplace(streamInfo.sessionId, moveInfo);
+    HpaeCaptureMoveInfo moveInfo = {streamInfo.streamId, sourceOutputNode, sessionInfo};
+    captureStream_.emplace(streamInfo.streamId, moveInfo);
     return SUCCESS;
 }
 
-int32_t HpaeVirtualCapturerManager::DestroyStream(uint32_t sessionId)
+int32_t HpaeVirtualCapturerManager::DestroyStream(uint32_t streamId)
 {
     std::lock_guard<std::mutex> lock(captureMutex_);
-    captureStream_.erase(sessionId);
+    captureStream_.erase(streamId);
     return SUCCESS;
 }
 
-int32_t HpaeVirtualCapturerManager::Start(uint32_t sessionId)
+int32_t HpaeVirtualCapturerManager::Start(uint32_t streamId)
 {
-    Trace trace("[" + std::to_string(sessionId) + "]HpaeVirtualCapturerManager::Start");
+    Trace trace("[" + std::to_string(streamId) + "]HpaeVirtualCapturerManager::Start");
     std::lock_guard<std::mutex> lock(captureMutex_);
-    CHECK_AND_RETURN_RET_LOG(captureStream_.find(sessionId) != captureStream_.end(), SUCCESS,
-        "sessionId %{public}u is not exist", sessionId);
-    SetSessionState(captureStream_[sessionId], HPAE_SESSION_RUNNING);
+    CHECK_AND_RETURN_RET_LOG(captureStream_.find(streamId) != captureStream_.end(), SUCCESS,
+        "streamId %{public}u is not exist", streamId);
+    SetSessionState(captureStream_[streamId], HPAE_SESSION_RUNNING);
     return SUCCESS;
 }
 
-int32_t HpaeVirtualCapturerManager::Pause(uint32_t sessionId)
+int32_t HpaeVirtualCapturerManager::Pause(uint32_t streamId)
 {
-    Trace trace("[" + std::to_string(sessionId) + "]HpaeVirtualCapturerManager::Pause");
+    Trace trace("[" + std::to_string(streamId) + "]HpaeVirtualCapturerManager::Pause");
     std::lock_guard<std::mutex> lock(captureMutex_);
-    CHECK_AND_RETURN_RET_LOG(captureStream_.find(sessionId) != captureStream_.end(), SUCCESS,
-        "sessionId %{public}u is not exist", sessionId);
-    SetSessionState(captureStream_[sessionId], HPAE_SESSION_PAUSED);
-    TriggerSyncCallback(UPDATE_STATUS, HPAE_STREAM_CLASS_TYPE_RECORD, sessionId,
+    CHECK_AND_RETURN_RET_LOG(captureStream_.find(streamId) != captureStream_.end(), SUCCESS,
+        "streamId %{public}u is not exist", streamId);
+    SetSessionState(captureStream_[streamId], HPAE_SESSION_PAUSED);
+    TriggerSyncCallback(UPDATE_STATUS, HPAE_STREAM_CLASS_TYPE_RECORD, streamId,
         HPAE_SESSION_PAUSED, OPERATION_PAUSED);
     return SUCCESS;
 }
 
-int32_t HpaeVirtualCapturerManager::Flush(uint32_t sessionId)
+int32_t HpaeVirtualCapturerManager::Flush(uint32_t streamId)
 {
-    Trace trace("[" + std::to_string(sessionId) + "]HpaeVirtualCapturerManager::Flush");
+    Trace trace("[" + std::to_string(streamId) + "]HpaeVirtualCapturerManager::Flush");
     AUDIO_ERR_LOG("Unsupported operation");
     return SUCCESS;
 }
 
-int32_t HpaeVirtualCapturerManager::Drain(uint32_t sessionId)
+int32_t HpaeVirtualCapturerManager::Drain(uint32_t streamId)
 {
-    Trace trace("[" + std::to_string(sessionId) + "]HpaeVirtualCapturerManager::Drain");
+    Trace trace("[" + std::to_string(streamId) + "]HpaeVirtualCapturerManager::Drain");
     std::lock_guard<std::mutex> lock(captureMutex_);
-    CHECK_AND_RETURN_RET_LOG(captureStream_.find(sessionId) != captureStream_.end(), SUCCESS,
-        "sessionId %{public}u is not exist", sessionId);
-    auto captureInfo = captureStream_[sessionId];
-    TriggerSyncCallback(UPDATE_STATUS, HPAE_STREAM_CLASS_TYPE_RECORD, sessionId,
+    CHECK_AND_RETURN_RET_LOG(captureStream_.find(streamId) != captureStream_.end(), SUCCESS,
+        "streamId %{public}u is not exist", streamId);
+    auto captureInfo = captureStream_[streamId];
+    TriggerSyncCallback(UPDATE_STATUS, HPAE_STREAM_CLASS_TYPE_RECORD, streamId,
         captureInfo.sessionInfo.state, OPERATION_DRAINED);
     return SUCCESS;
 }
 
-int32_t HpaeVirtualCapturerManager::Stop(uint32_t sessionId)
+int32_t HpaeVirtualCapturerManager::Stop(uint32_t streamId)
 {
-    Trace trace("[" + std::to_string(sessionId) + "]HpaeVirtualCapturerManager::Stop");
+    Trace trace("[" + std::to_string(streamId) + "]HpaeVirtualCapturerManager::Stop");
     std::lock_guard<std::mutex> lock(captureMutex_);
-    CHECK_AND_RETURN_RET_LOG(captureStream_.find(sessionId) != captureStream_.end(), SUCCESS,
-        "sessionId %{public}u is not exist", sessionId);
-    SetSessionState(captureStream_[sessionId], HPAE_SESSION_STOPPED);
-    TriggerSyncCallback(UPDATE_STATUS, HPAE_STREAM_CLASS_TYPE_RECORD, sessionId,
+    CHECK_AND_RETURN_RET_LOG(captureStream_.find(streamId) != captureStream_.end(), SUCCESS,
+        "streamId %{public}u is not exist", streamId);
+    SetSessionState(captureStream_[streamId], HPAE_SESSION_STOPPED);
+    TriggerSyncCallback(UPDATE_STATUS, HPAE_STREAM_CLASS_TYPE_RECORD, streamId,
         HPAE_SESSION_STOPPED, OPERATION_STOPPED);
     return SUCCESS;
 }
 
-int32_t HpaeVirtualCapturerManager::Release(uint32_t sessionId)
+int32_t HpaeVirtualCapturerManager::Release(uint32_t streamId)
 {
-    Trace trace("[" + std::to_string(sessionId) + "]HpaeVirtualCapturerManager::Release");
-    return DestroyStream(sessionId);
+    Trace trace("[" + std::to_string(streamId) + "]HpaeVirtualCapturerManager::Release");
+    return DestroyStream(streamId);
 }
 
-int32_t HpaeVirtualCapturerManager::MoveStream(uint32_t sessionId, const std::string &sourceName)
+int32_t HpaeVirtualCapturerManager::MoveStream(uint32_t streamId, const std::string &sourceName)
 {
     std::lock_guard<std::mutex> lock(captureMutex_);
-    CHECK_AND_RETURN_RET_LOG(captureStream_.find(sessionId) != captureStream_.end(), SUCCESS,
-        "sessionId %{public}u is not exist", sessionId);
-    auto captureInfo = captureStream_[sessionId];
+    CHECK_AND_RETURN_RET_LOG(captureStream_.find(streamId) != captureStream_.end(), SUCCESS,
+        "streamId %{public}u is not exist", streamId);
+    auto captureInfo = captureStream_[streamId];
     std::string name = sourceName;
     AUDIO_INFO_LOG("[StartMove] session: %{public}u, source [virtual] ---> [%{public}s]",
-        sessionId, sourceName.c_str());
+        streamId, sourceName.c_str());
     TriggerSyncCallback(MOVE_SOURCE_OUTPUT, captureInfo, name);
-    captureStream_.erase(sessionId);
+    captureStream_.erase(streamId);
     return SUCCESS;
 }
 
@@ -156,14 +156,14 @@ int32_t HpaeVirtualCapturerManager::MoveAllStream(const std::string &sourceName,
     return SUCCESS;
 }
 
-int32_t HpaeVirtualCapturerManager::SetStreamMute(uint32_t sessionId, bool isMute)
+int32_t HpaeVirtualCapturerManager::SetStreamMute(uint32_t streamId, bool isMute)
 {
     std::lock_guard<std::mutex> lock(captureMutex_);
-    CHECK_AND_RETURN_RET_LOG(captureStream_.find(sessionId) != captureStream_.end(), SUCCESS,
-        "sessionId %{public}u is not exist", sessionId);
-    auto captureInfo = captureStream_[sessionId];
+    CHECK_AND_RETURN_RET_LOG(captureStream_.find(streamId) != captureStream_.end(), SUCCESS,
+        "streamId %{public}u is not exist", streamId);
+    auto captureInfo = captureStream_[streamId];
     CHECK_AND_RETURN_RET_LOG(captureInfo.sourceOutputNode, SUCCESS, "captureInfo.sourceOutputNode is nullptr");
-    captureStream_[sessionId].sourceOutputNode->SetMute(isMute);
+    captureStream_[streamId].sourceOutputNode->SetMute(isMute);
     return SUCCESS;
 }
 
@@ -215,19 +215,19 @@ bool HpaeVirtualCapturerManager::DeactivateThread()
     return true;
 }
 
-int32_t HpaeVirtualCapturerManager::RegisterReadCallback(uint32_t sessionId,
+int32_t HpaeVirtualCapturerManager::RegisterReadCallback(uint32_t streamId,
     const std::weak_ptr<ICapturerStreamCallback> &callback)
 {
     AUDIO_ERR_LOG("Unsupported operation");
     return SUCCESS;
 }
 
-int32_t HpaeVirtualCapturerManager::GetSourceOutputInfo(uint32_t sessionId, HpaeSourceOutputInfo &sourceOutputInfo)
+int32_t HpaeVirtualCapturerManager::GetSourceOutputInfo(uint32_t streamId, HpaeSourceOutputInfo &sourceOutputInfo)
 {
     std::lock_guard<std::mutex> lock(captureMutex_);
-    CHECK_AND_RETURN_RET_LOG(captureStream_.find(sessionId) != captureStream_.end(), SUCCESS,
-        "sessionId %{public}u is not exist", sessionId);
-    auto captureInfo = captureStream_[sessionId];
+    CHECK_AND_RETURN_RET_LOG(captureStream_.find(streamId) != captureStream_.end(), SUCCESS,
+        "streamId %{public}u is not exist", streamId);
+    auto captureInfo = captureStream_[streamId];
     CHECK_AND_RETURN_RET_LOG(captureInfo.sourceOutputNode, SUCCESS, "captureInfo.sourceOutputNode is nullptr");
     sourceOutputInfo.nodeInfo = captureInfo.sourceOutputNode->GetNodeInfo();
     sourceOutputInfo.capturerSessionInfo = captureInfo.sessionInfo;
@@ -245,13 +245,13 @@ std::vector<SourceOutput> HpaeVirtualCapturerManager::GetAllSourceOutputsInfo()
     return {};
 }
 
-void HpaeVirtualCapturerManager::OnNodeStatusUpdate(uint32_t sessionId, IOperation operation)
+void HpaeVirtualCapturerManager::OnNodeStatusUpdate(uint32_t streamId, IOperation operation)
 {
     std::lock_guard<std::mutex> lock(captureMutex_);
-    CHECK_AND_RETURN_LOG(captureStream_.find(sessionId) != captureStream_.end(),
-        "sessionId %{public}u is not exist", sessionId);
-    auto captureInfo = captureStream_[sessionId];
-    TriggerSyncCallback(UPDATE_STATUS, HPAE_STREAM_CLASS_TYPE_RECORD, sessionId,
+    CHECK_AND_RETURN_LOG(captureStream_.find(streamId) != captureStream_.end(),
+        "streamId %{public}u is not exist", streamId);
+    auto captureInfo = captureStream_[streamId];
+    TriggerSyncCallback(UPDATE_STATUS, HPAE_STREAM_CLASS_TYPE_RECORD, streamId,
         captureInfo.sessionInfo.state, operation);
 }
 
@@ -260,7 +260,7 @@ void HpaeVirtualCapturerManager::OnNotifyQueue()
     AUDIO_ERR_LOG("Unsupported operation");
 }
 
-void HpaeVirtualCapturerManager::OnRequestLatency(uint32_t sessionId, uint64_t &latency)
+void HpaeVirtualCapturerManager::OnRequestLatency(uint32_t streamId, uint64_t &latency)
 {
     latency = 0;
 }
@@ -268,8 +268,8 @@ void HpaeVirtualCapturerManager::OnRequestLatency(uint32_t sessionId, uint64_t &
 int32_t HpaeVirtualCapturerManager::AddNodeToSource(const HpaeCaptureMoveInfo &moveInfo)
 {
     std::lock_guard<std::mutex> lock(captureMutex_);
-    AUDIO_INFO_LOG("[FinishMove] session: %{public}u to source:[virtual]", moveInfo.sessionId);
-    captureStream_.emplace(moveInfo.sessionId, moveInfo);
+    AUDIO_INFO_LOG("[FinishMove] session: %{public}u to source:[virtual]", moveInfo.streamId);
+    captureStream_.emplace(moveInfo.streamId, moveInfo);
     return SUCCESS;
 }
 
@@ -278,8 +278,8 @@ int32_t HpaeVirtualCapturerManager::AddAllNodesToSource(const std::vector<HpaeCa
 {
     std::lock_guard<std::mutex> lock(captureMutex_);
     for (auto moveInfo : moveInfos) {
-        AUDIO_INFO_LOG("[FinishMove] session: %{public}u to source:[virtual]", moveInfo.sessionId);
-        captureStream_.emplace(moveInfo.sessionId, moveInfo);
+        AUDIO_INFO_LOG("[FinishMove] session: %{public}u to source:[virtual]", moveInfo.streamId);
+        captureStream_.emplace(moveInfo.streamId, moveInfo);
     }
     return SUCCESS;
 }

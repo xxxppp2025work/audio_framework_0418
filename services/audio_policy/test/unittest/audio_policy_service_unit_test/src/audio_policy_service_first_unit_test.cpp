@@ -1613,7 +1613,7 @@ HWTEST_F(AudioPolicyServiceUnitTest, OnCapturerSessionAdded_001, TestSize.Level1
         sessionInfo, streamInfo);
     EXPECT_EQ(SUCCESS, ret);
 
-    GetServerPtr()->audioPolicyService_.audioCapturerSession_.sessionIdisRemovedSet_.insert(TEST_SESSIONID);
+    GetServerPtr()->audioPolicyService_.audioCapturerSession_.streamIdisRemovedSet_.insert(TEST_SESSIONID);
     GetServerPtr()->audioPolicyService_.audioCapturerSession_.OnCapturerSessionAdded(TEST_SESSIONID,
         sessionInfo, streamInfo);
     EXPECT_EQ(SUCCESS, ret);
@@ -1887,7 +1887,7 @@ HWTEST_F(AudioPolicyServiceUnitTest, SelectOutputDeviceByFilterInner_002, TestSi
     shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
     ASSERT_NE(nullptr, rendererChangeInfo) << "audioDeviceDescriptor is nullptr.";
     rendererChangeInfo->clientUID = getuid();
-    rendererChangeInfo->sessionId = TEST_SESSIONID;
+    rendererChangeInfo->streamId = TEST_SESSIONID;
     GetServerPtr()->audioPolicyService_.streamCollector_.audioRendererChangeInfos_.push_back(
         move(rendererChangeInfo));
     int32_t result = GetServerPtr()->audioPolicyService_.audioRecoveryDevice_.SelectOutputDeviceByFilterInner(
@@ -1898,7 +1898,7 @@ HWTEST_F(AudioPolicyServiceUnitTest, SelectOutputDeviceByFilterInner_002, TestSi
     shared_ptr<AudioRendererChangeInfo> rendererChangeInfo2 = make_shared<AudioRendererChangeInfo>();
     ASSERT_NE(nullptr, rendererChangeInfo2) << "audioDeviceDescriptor is nullptr.";
     rendererChangeInfo2->clientUID = getuid();
-    rendererChangeInfo2->sessionId = 0;
+    rendererChangeInfo2->streamId = 0;
     GetServerPtr()->audioPolicyService_.streamCollector_.audioRendererChangeInfos_.push_back(
         move(rendererChangeInfo2));
     result = GetServerPtr()->audioPolicyService_.audioRecoveryDevice_.SelectOutputDeviceByFilterInner(
@@ -1909,7 +1909,7 @@ HWTEST_F(AudioPolicyServiceUnitTest, SelectOutputDeviceByFilterInner_002, TestSi
     shared_ptr<AudioRendererChangeInfo> rendererChangeInfo3 = make_shared<AudioRendererChangeInfo>();
     ASSERT_NE(nullptr, rendererChangeInfo3) << "audioDeviceDescriptor is nullptr.";
     rendererChangeInfo3->clientUID = getuid() + 1;
-    rendererChangeInfo3->sessionId = 0;
+    rendererChangeInfo3->streamId = 0;
     GetServerPtr()->audioPolicyService_.streamCollector_.audioRendererChangeInfos_.push_back(
         move(rendererChangeInfo3));
     result = GetServerPtr()->audioPolicyService_.audioRecoveryDevice_.SelectOutputDeviceByFilterInner(

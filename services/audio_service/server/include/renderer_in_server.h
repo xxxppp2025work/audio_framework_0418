@@ -79,7 +79,7 @@ public:
     int32_t GetAvailableSize(size_t &length) override;
 
     int32_t ResolveBuffer(std::shared_ptr<OHAudioBuffer> &buffer);
-    int32_t GetSessionId(uint32_t &sessionId);
+    int32_t GetStreamId()(uint32_t &streamId);
     int32_t Start();
     int32_t Pause();
     int32_t Flush();

@@ -44,7 +44,7 @@ typedef struct {
 typedef struct {
     uint32_t userId;
     uint32_t corked;                   // status
-    std::string sessionId;
+    std::string streamId;
     std::string sessionStartTime;
     std::string applicationName;
     std::string processId;

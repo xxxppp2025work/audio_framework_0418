@@ -451,8 +451,8 @@ void AudioZoneServiceClearAudioFocusBySessionIDFuzzTest(FuzzedDataProvider& fdp)
     audioZoneService.DeInit();
     audioZoneService.Init(DelayedSingleton<AudioPolicyServerHandler>::GetInstance(),
         std::make_shared<AudioInterruptService>());
-    int32_t sessionID = GetData<int32_t>();
-    audioZoneService.ClearAudioFocusBySessionID(sessionID);
+    int32_t streamId = GetData<int32_t>();
+    audioZoneService.ClearAudioFocusBySessionID(streamId);
 }
 
 void AudioZoneInterruptReporterEnableInterruptReportFuzzTest(FuzzedDataProvider& fdp)

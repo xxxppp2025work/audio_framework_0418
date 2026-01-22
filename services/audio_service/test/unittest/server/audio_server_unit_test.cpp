@@ -329,8 +329,8 @@ HWTEST(AudioServerUnitTest, GenerateSessionId_001, TestSize.Level1)
     int32_t systemAbilityId = 100;
     sptr<AudioServer> audioServer = sptr<AudioServer>::MakeSptr(systemAbilityId, true);
     ASSERT_TRUE(audioServer != nullptr);
-    uint32_t sessionId = 1;
-    int32_t ret = audioServer->GenerateSessionId(sessionId);
+    uint32_t streamId = 1;
+    int32_t ret = audioServer->GenerateStreamId(streamId);
     EXPECT_EQ(ret, ERROR);
 }
 #endif

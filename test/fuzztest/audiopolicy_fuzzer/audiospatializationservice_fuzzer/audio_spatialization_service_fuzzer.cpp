@@ -427,8 +427,8 @@ void AudioSpatializationServiceUnregisterSpatializationStateEventListenerFuzzTes
         return;
     }
 
-    uint32_t sessionID = GetData<uint32_t>();
-    ptrAudioSpatializationService->UnregisterSpatializationStateEventListener(sessionID);
+    uint32_t streamId = GetData<uint32_t>();
+    ptrAudioSpatializationService->UnregisterSpatializationStateEventListener(streamId);
 }
 
 void AudioSpatializationServiceSetSpatializationSceneTypeFuzzTest(FuzzedDataProvider& fdp)

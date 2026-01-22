@@ -104,7 +104,7 @@ HpaePcmBuffer *HpaeLoudnessGainNode::SignalProcess(const std::vector<HpaePcmBuff
     Trace trace("HpaeLoudnessGainNode::SignalProcess");
 
     CHECK_AND_RETURN_RET_LOG((!inputs.empty()) && inputs[0], &silenceData_,
-        "NodeId %{public}d, sessionId %{public}d input is empty", GetNodeId(), GetSessionId());
+        "NodeId %{public}d, streamId %{public}d input is empty", GetNodeId(), GetStreamId()());
 
     CHECK_AND_RETURN_RET((!IsFloatValueEqual(loudnessGain_, 0.0f)), inputs[0]);
     CheckUpdateInfo(inputs[0]);
@@ -239,7 +239,7 @@ bool HpaeLoudnessGainNode::IsLoudnessAlgoOn()
     return handle_ != nullptr;
 }
 
-uint64_t HpaeLoudnessGainNode::GetLatency(uint32_t sessionId)
+uint64_t HpaeLoudnessGainNode::GetLatency(uint32_t streamId)
 {
     CHECK_AND_RETURN_RET(handle_ != nullptr, 0);
     return DEFAULT_LATENCY_IN_US;

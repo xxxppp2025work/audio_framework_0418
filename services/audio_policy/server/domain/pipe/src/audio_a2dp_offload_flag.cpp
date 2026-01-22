@@ -28,9 +28,9 @@
 namespace OHOS {
 namespace AudioStandard {
 
-int32_t AudioA2dpOffloadFlag::OffloadStopPlaying(const std::vector<int32_t> &sessionIds)
+int32_t AudioA2dpOffloadFlag::OffloadStopPlaying(const std::vector<int32_t> &streamIds)
 {
-    return Bluetooth::AudioA2dpManager::OffloadStopPlaying(sessionIds);
+    return Bluetooth::AudioA2dpManager::OffloadStopPlaying(streamIds);
 }
 
 void AudioA2dpOffloadFlag::SetA2dpOffloadFlag(BluetoothOffloadState state)
@@ -43,9 +43,9 @@ BluetoothOffloadState AudioA2dpOffloadFlag::GetA2dpOffloadFlag()
     return a2dpOffloadFlag_;
 }
 
-int32_t AudioA2dpOffloadFlag::OffloadStartPlaying(const std::vector<int32_t> &sessionIds)
+int32_t AudioA2dpOffloadFlag::OffloadStartPlaying(const std::vector<int32_t> &streamIds)
 {
-    return Bluetooth::AudioA2dpManager::OffloadStartPlaying(sessionIds);
+    return Bluetooth::AudioA2dpManager::OffloadStartPlaying(streamIds);
 }
 
 A2dpOffloadConnectionState AudioA2dpOffloadFlag::GetCurrentOffloadConnectedState()

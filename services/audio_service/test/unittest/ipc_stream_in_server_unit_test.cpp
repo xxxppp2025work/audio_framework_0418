@@ -147,18 +147,18 @@ HWTEST(IpcStreamInServerUnitTest, IpcStreamInServer_005, TestSize.Level1)
     AudioProcessConfig configRet;
     AudioMode modeRet = AUDIO_MODE_PLAYBACK;
     IpcStreamInServer ipcStreamInServerRet(configRet, modeRet);
-    uint32_t sessionIdRet;
-    auto ret = ipcStreamInServerRet.GetAudioSessionID(sessionIdRet);
+    uint32_t streamIdRet;
+    auto ret = ipcStreamInServerRet.GetAudioStreamID(streamIdRet);
     EXPECT_EQ(ret, ERR_OPERATION_FAILED);
 
     ipcStreamInServerRet.mode_ = AUDIO_MODE_RECORD;
-    ret = ipcStreamInServerRet.GetAudioSessionID(sessionIdRet);
+    ret = ipcStreamInServerRet.GetAudioStreamID(streamIdRet);
     EXPECT_EQ(ret, ERR_OPERATION_FAILED);
 
     ipcStreamInServerRet.mode_ = AUDIO_MODE_PLAYBACK;
     ipcStreamInServerRet.ConfigCapturer();
     EXPECT_NE(ipcStreamInServerRet.capturerInServer_, nullptr);
-    ret = ipcStreamInServerRet.GetAudioSessionID(sessionIdRet);
+    ret = ipcStreamInServerRet.GetAudioStreamID(streamIdRet);
     EXPECT_EQ(ret, ERR_OPERATION_FAILED);
 }
 
@@ -1085,18 +1085,18 @@ HWTEST(IpcStreamInServerUnitTest, IpcStreamInServer_044, TestSize.Level1)
  * @tc.name  : Test IpcStreamInServer API
  * @tc.type  : FUNC
  * @tc.number: IpcStreamInServer_045
- * @tc.desc  : Test GetAudioSessionID interface.
+ * @tc.desc  : Test GetAudioStreamID interface.
  */
 HWTEST(IpcStreamInServerUnitTest, IpcStreamInServer_045, TestSize.Level1)
 {
     AudioProcessConfig configRet;
     AudioMode modeRet = AUDIO_MODE_RECORD;
     IpcStreamInServer ipcStreamInServerRet(configRet, modeRet);
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
 
     ipcStreamInServerRet.rendererInServer_ = nullptr;
     ipcStreamInServerRet.capturerInServer_ = nullptr;
-    auto ret = ipcStreamInServerRet.GetAudioSessionID(sessionId);
+    auto ret = ipcStreamInServerRet.GetAudioStreamID(streamId);
     EXPECT_EQ(ret, ERR_OPERATION_FAILED);
 }
 
@@ -1104,18 +1104,18 @@ HWTEST(IpcStreamInServerUnitTest, IpcStreamInServer_045, TestSize.Level1)
  * @tc.name  : Test IpcStreamInServer API
  * @tc.type  : FUNC
  * @tc.number: IpcStreamInServer_046
- * @tc.desc  : Test GetAudioSessionID interface.
+ * @tc.desc  : Test GetAudioStreamID interface.
  */
 HWTEST(IpcStreamInServerUnitTest, IpcStreamInServer_046, TestSize.Level1)
 {
     AudioProcessConfig configRet;
     AudioMode modeRet = AUDIO_MODE_PLAYBACK;
     IpcStreamInServer ipcStreamInServerRet(configRet, modeRet);
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
 
     ipcStreamInServerRet.rendererInServer_ = nullptr;
     ipcStreamInServerRet.capturerInServer_ = nullptr;
-    auto ret = ipcStreamInServerRet.GetAudioSessionID(sessionId);
+    auto ret = ipcStreamInServerRet.GetAudioStreamID(streamId);
     EXPECT_EQ(ret, ERR_OPERATION_FAILED);
 }
 
@@ -1702,43 +1702,43 @@ HWTEST(IpcStreamInServerUnitTest, ProcessManagerType_003, TestSize.Level1)
 }
 
 /**
- * @tc.name  : Test GetAudioSessionID API
+ * @tc.name  : Test GetAudioStreamID API
  * @tc.type  : FUNC
- * @tc.number: GetAudioSessionID_001
- * @tc.desc  : Test GetAudioSessionID interface.
+ * @tc.number: GetAudioStreamID_001
+ * @tc.desc  : Test GetAudioStreamID interface.
  */
-HWTEST(IpcStreamInServerUnitTest, GetAudioSessionID_001, TestSize.Level3)
+HWTEST(IpcStreamInServerUnitTest, GetAudioStreamID_001, TestSize.Level3)
 {
     AudioProcessConfig configRet;
     AudioMode modeRet = AUDIO_MODE_PLAYBACK;
     IpcStreamInServer ipcStreamInServerRet(configRet, modeRet);
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
  
     ipcStreamInServerRet.rendererInServer_ = std::make_shared<RendererInServer>(ipcStreamInServerRet.config_,
         ipcStreamInServerRet.streamListenerHolder_);
     ipcStreamInServerRet.capturerInServer_ = nullptr;
-    auto ret = ipcStreamInServerRet.GetAudioSessionID(sessionId);
+    auto ret = ipcStreamInServerRet.GetAudioStreamID(streamId);
     EXPECT_EQ(ret, ERR_OPERATION_FAILED);
 }
  
 /**
- * @tc.name  : Test GetAudioSessionID API
+ * @tc.name  : Test GetAudioStreamID API
  * @tc.type  : FUNC
- * @tc.number: GetAudioSessionID_002
- * @tc.desc  : Test GetAudioSessionID interface.
+ * @tc.number: GetAudioStreamID_002
+ * @tc.desc  : Test GetAudioStreamID interface.
  */
-HWTEST(IpcStreamInServerUnitTest, GetAudioSessionID_002, TestSize.Level3)
+HWTEST(IpcStreamInServerUnitTest, GetAudioStreamID_002, TestSize.Level3)
 {
     AudioProcessConfig configRet;
     AudioMode modeRet = AUDIO_MODE_RECORD;
     IpcStreamInServer ipcStreamInServerRet(configRet, modeRet);
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
  
     ipcStreamInServerRet.rendererInServer_ = std::make_shared<RendererInServer>(ipcStreamInServerRet.config_,
         ipcStreamInServerRet.streamListenerHolder_);
     ipcStreamInServerRet.capturerInServer_ = std::make_shared<CapturerInServer>(ipcStreamInServerRet.config_,
         ipcStreamInServerRet.streamListenerHolder_);
-    auto ret = ipcStreamInServerRet.GetAudioSessionID(sessionId);
+    auto ret = ipcStreamInServerRet.GetAudioStreamID(streamId);
     EXPECT_EQ(ret, ERR_OPERATION_FAILED);
 }
  

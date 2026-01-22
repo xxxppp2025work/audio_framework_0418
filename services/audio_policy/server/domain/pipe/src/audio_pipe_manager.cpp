@@ -109,38 +109,38 @@ void AudioPipeManager::Assign(std::shared_ptr<AudioPipeInfo> dst, std::shared_pt
     dst = src;
 }
 
-void AudioPipeManager::StartClient(uint32_t sessionId)
+void AudioPipeManager::StartClient(uint32_t streamId)
 {
     std::unique_lock<std::shared_mutex> pLock(pipeListLock_);
-    std::shared_ptr<AudioStreamDescriptor> streamDesc = GetStreamDescByIdInner(sessionId);
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = GetStreamDescByIdInner(streamId);
     CHECK_AND_RETURN_LOG(streamDesc != nullptr, "StreamDesc is nullptr");
     streamDesc->streamStatus_ = STREAM_STATUS_STARTED;
 }
 
-void AudioPipeManager::PauseClient(uint32_t sessionId)
+void AudioPipeManager::PauseClient(uint32_t streamId)
 {
     std::unique_lock<std::shared_mutex> pLock(pipeListLock_);
-    std::shared_ptr<AudioStreamDescriptor> streamDesc = GetStreamDescByIdInner(sessionId);
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = GetStreamDescByIdInner(streamId);
     CHECK_AND_RETURN_LOG(streamDesc != nullptr, "StreamDesc is nullptr");
     streamDesc->streamStatus_ = STREAM_STATUS_PAUSED;
 }
 
-void AudioPipeManager::StopClient(uint32_t sessionId)
+void AudioPipeManager::StopClient(uint32_t streamId)
 {
     std::unique_lock<std::shared_mutex> pLock(pipeListLock_);
-    std::shared_ptr<AudioStreamDescriptor> streamDesc = GetStreamDescByIdInner(sessionId);
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = GetStreamDescByIdInner(streamId);
     CHECK_AND_RETURN_LOG(streamDesc != nullptr, "StreamDesc is nullptr");
     streamDesc->streamStatus_ = STREAM_STATUS_STOPPED;
 }
 
-void AudioPipeManager::RemoveClient(uint32_t sessionId)
+void AudioPipeManager::RemoveClient(uint32_t streamId)
 {
     std::unique_lock<std::shared_mutex> pLock(pipeListLock_);
-    AUDIO_INFO_LOG("Cur pipe list size %{public}zu, sessionId %{public}u", curPipeList_.size(), sessionId);
+    AUDIO_INFO_LOG("Cur pipe list size %{public}zu, streamId %{public}u", curPipeList_.size(), streamId);
     for (auto pipeInfo : curPipeList_) {
         pipeInfo->streamDescriptors_.erase(std::remove_if(pipeInfo->streamDescriptors_.begin(),
-            pipeInfo->streamDescriptors_.end(), [sessionId](std::shared_ptr<AudioStreamDescriptor> streamDesc) {
-                return streamDesc->sessionId_ == sessionId;
+            pipeInfo->streamDescriptors_.end(), [streamId](std::shared_ptr<AudioStreamDescriptor> streamDesc) {
+                return streamDesc->streamId_ == streamId;
             }), pipeInfo->streamDescriptors_.end());
     }
 }
@@ -222,7 +222,7 @@ std::shared_ptr<AudioPipeInfo> AudioPipeManager::GetPipeinfoByNameAndFlag(
     return nullptr;
 }
 
-std::string AudioPipeManager::GetAdapterNameBySessionId(uint32_t sessionId)
+std::string AudioPipeManager::GetAdapterNameBySessionId(uint32_t streamId)
 {
     std::shared_lock<std::shared_mutex> pLock(pipeListLock_);
     for (auto &pipeInfo : curPipeList_) {
@@ -230,18 +230,18 @@ std::string AudioPipeManager::GetAdapterNameBySessionId(uint32_t sessionId)
         for (auto &desc : pipeInfo->streamDescriptors_) {
             CHECK_AND_CONTINUE_LOG(desc != nullptr && desc->newDeviceDescs_.size() > 0 &&
                 desc->newDeviceDescs_.front() != nullptr, "desc is nullptr");
-            if (desc->sessionId_ != sessionId) {
+            if (desc->streamId_ != streamId) {
                 continue;
             }
             AUDIO_INFO_LOG("adapter name: %{public}s", pipeInfo->GetAdapterName().c_str());
             return pipeInfo->GetAdapterName();
         }
     }
-    AUDIO_WARNING_LOG("cannot find sessionId: %{public}u", sessionId);
+    AUDIO_WARNING_LOG("cannot find streamId: %{public}u", streamId);
     return "";
 }
 
-std::string AudioPipeManager::GetModuleNameBySessionId(uint32_t sessionId)
+std::string AudioPipeManager::GetModuleNameBySessionId(uint32_t streamId)
 {
     std::shared_lock<std::shared_mutex> pLock(pipeListLock_);
     for (auto &pipeInfo : curPipeList_) {
@@ -249,7 +249,7 @@ std::string AudioPipeManager::GetModuleNameBySessionId(uint32_t sessionId)
         for (auto &desc : pipeInfo->streamDescriptors_) {
             CHECK_AND_CONTINUE_LOG(desc != nullptr && desc->newDeviceDescs_.size() > 0 &&
                 desc->newDeviceDescs_.front() != nullptr, "desc is nullptr");
-            if (desc->sessionId_ != sessionId) {
+            if (desc->streamId_ != streamId) {
                 continue;
             }
             AUDIO_INFO_LOG("adapter name: %{public}s", pipeInfo->moduleInfo_.name.c_str());
@@ -257,7 +257,7 @@ std::string AudioPipeManager::GetModuleNameBySessionId(uint32_t sessionId)
                 "RemoteCastInnerCapturer" : pipeInfo->moduleInfo_.name;
         }
     }
-    AUDIO_WARNING_LOG("cannot find sessionId: %{public}u", sessionId);
+    AUDIO_WARNING_LOG("cannot find streamId: %{public}u", streamId);
     return "";
 }
 
@@ -277,7 +277,7 @@ AudioStreamInfo AudioPipeManager::DecideStreamInfo(const std::shared_ptr<AudioPi
 }
 
 std::shared_ptr<AudioDeviceDescriptor> AudioPipeManager::GetProcessDeviceInfoBySessionId(
-    uint32_t sessionId, AudioStreamInfo &streamInfo)
+    uint32_t streamId, AudioStreamInfo &streamInfo)
 {
     std::shared_lock<std::shared_mutex> pLock(pipeListLock_);
     for (auto &pipeInfo : curPipeList_) {
@@ -285,7 +285,7 @@ std::shared_ptr<AudioDeviceDescriptor> AudioPipeManager::GetProcessDeviceInfoByS
         for (auto &desc : pipeInfo->streamDescriptors_) {
             CHECK_AND_CONTINUE_LOG(desc != nullptr && desc->newDeviceDescs_.size() > 0 &&
                 desc->newDeviceDescs_.front() != nullptr, "desc is nullptr");
-            if (desc->sessionId_ == sessionId) {
+            if (desc->streamId_ == streamId) {
                 const auto deviceDesc = desc->newDeviceDescs_.front();
                 AUDIO_INFO_LOG("Device type: %{public}d", deviceDesc->deviceType_);
                 streamInfo = DecideStreamInfo(pipeInfo, deviceDesc);
@@ -293,7 +293,7 @@ std::shared_ptr<AudioDeviceDescriptor> AudioPipeManager::GetProcessDeviceInfoByS
             }
         }
     }
-    AUDIO_ERR_LOG("Cannot find session: %{public}u", sessionId);
+    AUDIO_ERR_LOG("Cannot find session: %{public}u", streamId);
     return nullptr;
 }
 
@@ -335,19 +335,19 @@ std::vector<std::shared_ptr<AudioStreamDescriptor>> AudioPipeManager::GetStreamD
     return streamDescs;
 }
 
-std::shared_ptr<AudioStreamDescriptor> AudioPipeManager::GetStreamDescById(uint32_t sessionId)
+std::shared_ptr<AudioStreamDescriptor> AudioPipeManager::GetStreamDescById(uint32_t streamId)
 {
     std::shared_lock<std::shared_mutex> pLock(pipeListLock_);
-    return GetStreamDescByIdInner(sessionId);
+    return GetStreamDescByIdInner(streamId);
 }
 
-std::shared_ptr<AudioStreamDescriptor> AudioPipeManager::GetStreamDescByIdInner(uint32_t sessionId)
+std::shared_ptr<AudioStreamDescriptor> AudioPipeManager::GetStreamDescByIdInner(uint32_t streamId)
 {
     for (auto &pipeInfo : curPipeList_) {
         CHECK_AND_CONTINUE_LOG(pipeInfo != nullptr, "pipeInfo is nullptr");
         for (auto &desc : pipeInfo->streamDescriptors_) {
             CHECK_AND_CONTINUE_LOG(desc != nullptr, "desc is nullptr");
-            if (desc->sessionId_ == sessionId) {
+            if (desc->streamId_ == streamId) {
                 return desc;
             }
         }
@@ -355,14 +355,14 @@ std::shared_ptr<AudioStreamDescriptor> AudioPipeManager::GetStreamDescByIdInner(
     return nullptr;
 }
 
-int32_t AudioPipeManager::GetClientUidBySessionId(uint32_t sessionId)
+int32_t AudioPipeManager::GetClientUidBySessionId(uint32_t streamId)
 {
     std::shared_lock<std::shared_mutex> pLock(pipeListLock_);
     for (auto &pipeInfo : curPipeList_) {
         CHECK_AND_CONTINUE_LOG(pipeInfo != nullptr, "pipeInfo is nullptr");
         for (auto &desc : pipeInfo->streamDescriptors_) {
             CHECK_AND_CONTINUE_LOG(desc != nullptr, "desc is nullptr");
-            if (desc->sessionId_ == sessionId) {
+            if (desc->streamId_ == streamId) {
                 return desc->callerUid_ == MEDIA_SERVICE_UID ? desc->appInfo_.appUid : desc->callerUid_;
             }
         }
@@ -469,40 +469,40 @@ bool AudioPipeManager::IsModemCommunicationIdExist()
     return !modemCommunicationIdMap_.empty();
 }
 
-bool AudioPipeManager::IsModemCommunicationIdExist(uint32_t sessionId)
+bool AudioPipeManager::IsModemCommunicationIdExist(uint32_t streamId)
 {
     std::shared_lock<std::shared_mutex> pLock(pipeListLock_);
-    return modemCommunicationIdMap_.find(sessionId) != modemCommunicationIdMap_.end();
+    return modemCommunicationIdMap_.find(streamId) != modemCommunicationIdMap_.end();
 }
 
-void AudioPipeManager::AddModemCommunicationId(uint32_t sessionId, std::shared_ptr<AudioStreamDescriptor> &streamDesc)
+void AudioPipeManager::AddModemCommunicationId(uint32_t streamId, std::shared_ptr<AudioStreamDescriptor> &streamDesc)
 {
     std::shared_lock<std::shared_mutex> pLock(pipeListLock_);
-    if (sessionId < FIRST_SESSIONID || sessionId > MAX_VALID_SESSIONID) {
-        AUDIO_ERR_LOG("Invalid id %{public}u", sessionId);
+    if (streamId < FIRST_SESSIONID || streamId > MAX_VALID_SESSIONID) {
+        AUDIO_ERR_LOG("Invalid id %{public}u", streamId);
     }
-    modemCommunicationIdMap_[sessionId] = streamDesc;
+    modemCommunicationIdMap_[streamId] = streamDesc;
 }
 
-void AudioPipeManager::RemoveModemCommunicationId(uint32_t sessionId)
+void AudioPipeManager::RemoveModemCommunicationId(uint32_t streamId)
 {
     std::shared_lock<std::shared_mutex> pLock(pipeListLock_);
-    if (modemCommunicationIdMap_.find(sessionId) != modemCommunicationIdMap_.end()) {
-        modemCommunicationIdMap_.erase(sessionId);
-        AUDIO_INFO_LOG("RemoveModemCommunicationId %{public}u success", sessionId);
+    if (modemCommunicationIdMap_.find(streamId) != modemCommunicationIdMap_.end()) {
+        modemCommunicationIdMap_.erase(streamId);
+        AUDIO_INFO_LOG("RemoveModemCommunicationId %{public}u success", streamId);
     } else {
-        AUDIO_WARNING_LOG("RemoveModemCommunicationId fail, cannot find id %{public}u", sessionId);
+        AUDIO_WARNING_LOG("RemoveModemCommunicationId fail, cannot find id %{public}u", streamId);
     }
 }
 
-std::shared_ptr<AudioStreamDescriptor> AudioPipeManager::GetModemCommunicationStreamDescById(uint32_t sessionId)
+std::shared_ptr<AudioStreamDescriptor> AudioPipeManager::GetModemCommunicationStreamDescById(uint32_t streamId)
 {
     std::shared_lock<std::shared_mutex> pLock(pipeListLock_);
-    if (modemCommunicationIdMap_.find(sessionId) != modemCommunicationIdMap_.end()) {
-        AUDIO_INFO_LOG("Get %{public}u success", sessionId);
-        return modemCommunicationIdMap_[sessionId];
+    if (modemCommunicationIdMap_.find(streamId) != modemCommunicationIdMap_.end()) {
+        AUDIO_INFO_LOG("Get %{public}u success", streamId);
+        return modemCommunicationIdMap_[streamId];
     } else {
-        AUDIO_WARNING_LOG("Cannot find id %{public}u", sessionId);
+        AUDIO_WARNING_LOG("Cannot find id %{public}u", streamId);
         return nullptr;
     }
 }
@@ -549,12 +549,12 @@ void AudioPipeManager::UpdateRingAndVoipStreamStatus(const AudioScene audioScene
         std::shared_ptr<AudioStreamDescriptor> ringStreamDesc = std::make_shared<AudioStreamDescriptor>();
         CHECK_AND_RETURN_LOG(ringStreamDesc != nullptr, "ring is nullptr!");
         ringStreamDesc->rendererInfo_.streamUsage = STREAM_USAGE_NOTIFICATION_RINGTONE;
-        ringStreamDesc->sessionId_ = RING_SESSIONID;
+        ringStreamDesc->streamId_ = RING_SESSIONID;
         ringAndVoipDescMap_[RING_SESSIONID] = ringStreamDesc;
         std::shared_ptr<AudioStreamDescriptor> voipStreamDesc = std::make_shared<AudioStreamDescriptor>();
         CHECK_AND_RETURN_LOG(voipStreamDesc != nullptr, "voip is nullptr!");
         voipStreamDesc->rendererInfo_.streamUsage = STREAM_USAGE_VOICE_COMMUNICATION;
-        voipStreamDesc->sessionId_ = VOIP_SESSIONID;
+        voipStreamDesc->streamId_ = VOIP_SESSIONID;
         ringAndVoipDescMap_[VOIP_SESSIONID] = voipStreamDesc;
     }
 
@@ -663,36 +663,36 @@ std::shared_ptr<AudioPipeInfo> AudioPipeManager::GetPipeByModuleAndFlag(const st
 
 std::vector<uint32_t> AudioPipeManager::GetStreamIdsByUidAndPid(int32_t uid, int32_t pid)
 {
-    std::vector<uint32_t> sessionIds = {};
+    std::vector<uint32_t> streamIds = {};
     std::shared_lock<std::shared_mutex> pLock(pipeListLock_);
     for (auto &pipe : curPipeList_) {
         CHECK_AND_CONTINUE_LOG(pipe != nullptr, "pipe is nullptr");
         for (auto &streamDesc : pipe->streamDescriptors_) {
             CHECK_AND_CONTINUE_LOG(streamDesc != nullptr, "streamDesc is nullptr");
             if (streamDesc->IsSamePidUid(uid, pid)) {
-                sessionIds.push_back(streamDesc->sessionId_);
+                streamIds.push_back(streamDesc->streamId_);
             }
         }
     }
-    AUDIO_INFO_LOG("Session number of uid %{public}u: %{public}zu", uid, sessionIds.size());
-    return sessionIds;
+    AUDIO_INFO_LOG("Session number of uid %{public}u: %{public}zu", uid, streamIds.size());
+    return streamIds;
 }
 
 std::vector<uint32_t> AudioPipeManager::GetStreamIdsByPid(int32_t pid)
 {
-    std::vector<uint32_t> sessionIds = {};
+    std::vector<uint32_t> streamIds = {};
     std::shared_lock<std::shared_mutex> pLock(pipeListLock_);
     for (auto &pipe : curPipeList_) {
         CHECK_AND_CONTINUE_LOG(pipe != nullptr, "pipe is nullptr");
         for (auto &streamDesc : pipe->streamDescriptors_) {
             CHECK_AND_CONTINUE_LOG(streamDesc != nullptr, "streamDesc is nullptr");
             if (streamDesc->IsSamePid(pid)) {
-                sessionIds.push_back(streamDesc->sessionId_);
+                streamIds.push_back(streamDesc->streamId_);
             }
         }
     }
-    AUDIO_INFO_LOG("Session number of pid %{public}u: %{public}zu", pid, sessionIds.size());
-    return sessionIds;
+    AUDIO_INFO_LOG("Session number of pid %{public}u: %{public}zu", pid, streamIds.size());
+    return streamIds;
 }
 
 void AudioPipeManager::UpdateOutputStreamDescsByIoHandle(AudioIOHandle id,
@@ -729,7 +729,7 @@ std::vector<std::shared_ptr<AudioStreamDescriptor>> AudioPipeManager::GetAllCapt
 }
 
 std::shared_ptr<AudioPipeInfo> AudioPipeManager::FindPipeBySessionId(
-    const std::vector<std::shared_ptr<AudioPipeInfo>> &pipeList, uint32_t sessionId)
+    const std::vector<std::shared_ptr<AudioPipeInfo>> &pipeList, uint32_t streamId)
 {
     for (const auto &pipe : pipeList) {
         if (pipe == nullptr) {
@@ -740,8 +740,8 @@ std::shared_ptr<AudioPipeInfo> AudioPipeManager::FindPipeBySessionId(
             if (stream == nullptr) {
                 continue;
             }
-            if (stream->sessionId_ == sessionId) {
-                AUDIO_INFO_LOG("find pipe: %{public}s by sessionId: %{public}u", pipe->name_.c_str(), sessionId);
+            if (stream->streamId_ == streamId) {
+                AUDIO_INFO_LOG("find pipe: %{public}s by streamId: %{public}u", pipe->name_.c_str(), streamId);
                 return pipe;
             }
         }
@@ -837,14 +837,14 @@ bool AudioPipeManager::HasFastOutputPipe()
     return false;
 }
 
-bool AudioPipeManager::IsStreamUltraFast(uint32_t sessionId)
+bool AudioPipeManager::IsStreamUltraFast(uint32_t streamId)
 {
     std::shared_lock<std::shared_mutex> pLock(pipeListLock_);
     for (auto &pipeInfo : curPipeList_) {
         CHECK_AND_CONTINUE_LOG(pipeInfo != nullptr, "pipeInfo is nullptr");
         for (auto &desc : pipeInfo->streamDescriptors_) {
             CHECK_AND_CONTINUE_LOG(desc != nullptr, "desc is nullptr");
-            CHECK_AND_CONTINUE(desc->GetSessionId() == sessionId);
+            CHECK_AND_CONTINUE(desc->GetStreamId()() == streamId);
             return desc->GetUltraFastFlag();
         }
     }

@@ -98,16 +98,16 @@ void InitAudioEffectChainManagerFuzzTest()
 
 void CheckAndAddSessionIDFuzzTest()
 {
-    std::string sessionID = "123456";
-    AudioEffectChainManager::GetInstance()->CheckAndAddSessionID(sessionID);
-    AudioEffectChainManager::GetInstance()->CheckAndRemoveSessionID(sessionID);
+    std::string streamId = "123456";
+    AudioEffectChainManager::GetInstance()->CheckAndAddSessionID(streamId);
+    AudioEffectChainManager::GetInstance()->CheckAndRemoveSessionID(streamId);
     AudioEffectChainManager::GetInstance()->ResetInfo();
 }
 
 void CheckAndRemoveSessionIDFuzzTest()
 {
-    const std::string sessionID = "123456";
-    AudioEffectChainManager::GetInstance()->CheckAndRemoveSessionID(sessionID);
+    const std::string streamId = "123456";
+    AudioEffectChainManager::GetInstance()->CheckAndRemoveSessionID(streamId);
     AudioEffectChainManager::GetInstance()->ResetInfo();
 }
 
@@ -195,16 +195,16 @@ void SetHdiParamFuzzTest()
 
 void SessionInfoMapAddFuzzTest()
 {
-    const std::string sessionID = "123456";
-    AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(sessionID, DEFAULT_INFO);
-    AudioEffectChainManager::GetInstance()->SessionInfoMapDelete(SCENETYPEDEFAULT, sessionID);
+    const std::string streamId = "123456";
+    AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(streamId, DEFAULT_INFO);
+    AudioEffectChainManager::GetInstance()->SessionInfoMapDelete(SCENETYPEDEFAULT, streamId);
     AudioEffectChainManager::GetInstance()->ResetInfo();
 }
 
 void SessionInfoMapDeleteFuzzTest()
 {
-    const std::string sessionID = "123456";
-    AudioEffectChainManager::GetInstance()->SessionInfoMapDelete(SCENETYPEDEFAULT, sessionID);
+    const std::string streamId = "123456";
+    AudioEffectChainManager::GetInstance()->SessionInfoMapDelete(SCENETYPEDEFAULT, streamId);
     AudioEffectChainManager::GetInstance()->ResetInfo();
 }
 
@@ -212,12 +212,12 @@ void ReturnEffectChannelInfoFuzzTest()
 {
     uint32_t channels = GetData<uint32_t>();
     uint64_t channelLayout = GetData<uint64_t>();
-    const std::string sessionID = "123456";
+    const std::string streamId = "123456";
 
     AudioEffectChainManager::GetInstance()->InitAudioEffectChainManager(DEFAULT_EFFECT_CHAINS, DEFAULT_MAP,
         DEFAULT_EFFECT_LIBRARY_LIST);
     AudioEffectChainManager::GetInstance()->CreateAudioEffectChainDynamic(SCENETYPEDEFAULT);
-    AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(sessionID, DEFAULT_INFO);
+    AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(streamId, DEFAULT_INFO);
 
     AudioEffectChainManager::GetInstance()->ReturnEffectChannelInfo(SCENETYPEDEFAULT, channels,
         channelLayout);
@@ -234,9 +234,9 @@ void EffectRotationUpdateFuzzTest()
 
 void GetLatencyFuzzTest()
 {
-    const std::string sessionID = "123456";
-    AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(sessionID, DEFAULT_INFO);
-    AudioEffectChainManager::GetInstance()->GetLatency(sessionID);
+    const std::string streamId = "123456";
+    AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(streamId, DEFAULT_INFO);
+    AudioEffectChainManager::GetInstance()->GetLatency(streamId);
     AudioEffectChainManager::GetInstance()->ResetInfo();
 }
 

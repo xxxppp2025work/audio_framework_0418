@@ -143,11 +143,11 @@ public:
 
     std::string ToString();
 
-    bool ContainStream(uint32_t sessionId) const;
+    bool ContainStream(uint32_t streamId) const;
 
     void AddStream(std::shared_ptr<AudioStreamDescriptor> stream);
 
-    void RemoveStream(uint32_t sessionId);
+    void RemoveStream(uint32_t streamId);
 
     void InitAudioStreamInfo();
 

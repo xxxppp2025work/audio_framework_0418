@@ -1156,11 +1156,11 @@ public:
     /**
      * @brief get the effect algorithmic latency value for a specified audio stream.
      *
-     * @param sessionId the session ID value for the stream
+     * @param streamId the stream ID value for the stream
      * @return Returns the effect algorithmic latency in ms.
      * @since 12
      */
-    uint32_t GetEffectLatency(const std::string &sessionId);
+    uint32_t GetEffectLatency(const std::string &streamId);
 
     /**
      * @brief set useraction command
@@ -1245,21 +1245,21 @@ public:
      * @param list The foreground list.
      * @return Returns {@link SUCCESS} if the operation is successfully.
      * @return Returns {@link ERR_ILLEGAL_STATE} if the server is not available.
-     * @return Returns {@link ERR_INVALID_PARAM} if the sessionId is not exist.
+     * @return Returns {@link ERR_INVALID_PARAM} if the streamId is not exist.
      */
     int32_t SetForegroundList(const std::vector<std::string> &list);
 
     /**
      * @brief Get standby state.
      *
-     * @param sessionId Specifies which stream to be check.
+     * @param streamId Specifies which stream to be check.
      * @param isStandby true means the stream is in standby status.
      * @param enterStandbyTime Specifies when the stream enter standby status, in MONOTONIC time.
      * @return Returns {@link SUCCESS} if the operation is successfully.
      * @return Returns {@link ERR_ILLEGAL_STATE} if the server is not available.
-     * @return Returns {@link ERR_INVALID_PARAM} if the sessionId is not exist.
+     * @return Returns {@link ERR_INVALID_PARAM} if the streamId is not exist.
      */
-    int32_t GetStandbyStatus(uint32_t sessionId, bool &isStandby, int64_t &enterStandbyTime);
+    int32_t GetStandbyStatus(uint32_t streamId, bool &isStandby, int64_t &enterStandbyTime);
 
     /**
      * @brief Set App AVSession state change.
@@ -1306,7 +1306,7 @@ public:
      * @param list render whitelist.
      * @return Returns {@link SUCCESS} if the operation is successfully.
      * @return Returns {@link ERR_ILLEGAL_STATE} if the server is not available.
-     * @return Returns {@link ERR_INVALID_PARAM} if the sessionId is not exist.
+     * @return Returns {@link ERR_INVALID_PARAM} if the streamId is not exist.
      */
     int32_t SetRenderWhitelist(std::vector<std::string> list);
 
@@ -1331,10 +1331,10 @@ public:
     int32_t ReleaseCaptureLimit(int32_t innerCapId);
 #endif
 
-    int32_t GenerateSessionId(uint32_t &sessionId);
-    int32_t SetAudioInterruptCallback(const uint32_t sessionID, const std::shared_ptr<AudioInterruptCallback> &callback,
+    int32_t GenerateStreamId(uint32_t &streamId);
+    int32_t SetAudioInterruptCallback(const uint32_t streamId, const std::shared_ptr<AudioInterruptCallback> &callback,
         uint32_t clientUid, const int32_t zoneID);
-    int32_t UnsetAudioInterruptCallback(const int32_t zoneId, const uint32_t sessionId);
+    int32_t UnsetAudioInterruptCallback(const int32_t zoneId, const uint32_t streamId);
 
     int32_t SetVirtualCall(const bool isVirtual);
 
@@ -1506,14 +1506,14 @@ public:
     int32_t ForceVolumeKeyControlType(AudioVolumeType volumeType, int32_t duration);
 
     /**
-     * @brief set stream volume by sessionId.
+     * @brief set stream volume by streamId.
      *
-     * @param sessionId stream sessionId.
+     * @param streamId stream streamId.
      * @param volume return stream volume.
      * @return Returns {@link SUCCESS} if the operation is successfully.
      * @test
      */
-    int32_t GetVolumeBySessionId(const uint32_t &sessionId, float &volume);
+    int32_t GetVolumeByStreamId(const uint32_t &streamId, float &volume);
 
     /**
      * @brief clean resouce.

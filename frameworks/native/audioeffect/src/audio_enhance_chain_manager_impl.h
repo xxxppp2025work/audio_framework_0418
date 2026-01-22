@@ -67,7 +67,7 @@ public:
 
     int32_t SetMicrophoneMuteInfo(bool isMute) override;
 
-    int32_t SetStreamVolumeInfo(uint32_t sessionId, float streamVol) override;
+    int32_t SetStreamVolumeInfo(uint32_t streamId, float streamVol) override;
 
     int32_t SetAudioEnhanceProperty(const AudioEffectPropertyArrayV3 &propertyArray,
         DeviceType deviceType = DEVICE_TYPE_NONE) override;

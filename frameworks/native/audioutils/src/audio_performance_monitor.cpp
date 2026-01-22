@@ -41,52 +41,52 @@ AudioPerformanceMonitor &AudioPerformanceMonitor::GetInstance()
     return mgr;
 }
 
-void AudioPerformanceMonitor::RecordSilenceState(uint32_t sessionId, bool isSilence, AudioPipeType pipeType,
+void AudioPerformanceMonitor::RecordSilenceState(uint32_t streamId, bool isSilence, AudioPipeType pipeType,
     uint32_t uid)
 {
     std::lock_guard<std::mutex> lock(monitorMutex_);
-    if (silenceDetectMap_.find(sessionId) == silenceDetectMap_.end()) {
+    if (silenceDetectMap_.find(streamId) == silenceDetectMap_.end()) {
         CHECK_AND_RETURN_LOG(silenceDetectMap_.size() < MAX_MAP_SIZE, "silenceDetectMap_ overSize!");
-        AUDIO_INFO_LOG("start record silence state of sessionId : %{public}d", sessionId);
-        silenceDetectMap_[sessionId].silenceStateCount = MAX_SILENCE_FRAME_COUNT + 1;
-        silenceDetectMap_[sessionId].historyStateDeque.clear();
+        AUDIO_INFO_LOG("start record silence state of streamId : %{public}d", streamId);
+        silenceDetectMap_[streamId].silenceStateCount = MAX_SILENCE_FRAME_COUNT + 1;
+        silenceDetectMap_[streamId].historyStateDeque.clear();
     }
-    silenceDetectMap_[sessionId].pipeType = pipeType; // update pipeType info
-    silenceDetectMap_[sessionId].historyStateDeque.push_back(isSilence);
-    if (silenceDetectMap_[sessionId].historyStateDeque.size() > MAX_RECORD_QUEUE_SIZE) {
-        silenceDetectMap_[sessionId].historyStateDeque.pop_front();
+    silenceDetectMap_[streamId].pipeType = pipeType; // update pipeType info
+    silenceDetectMap_[streamId].historyStateDeque.push_back(isSilence);
+    if (silenceDetectMap_[streamId].historyStateDeque.size() > MAX_RECORD_QUEUE_SIZE) {
+        silenceDetectMap_[streamId].historyStateDeque.pop_front();
     }
-    JudgeNoise(sessionId, isSilence, uid);
+    JudgeNoise(streamId, isSilence, uid);
 }
 
-void AudioPerformanceMonitor::StartSilenceMonitor(uint32_t sessionId, uint32_t tokenId)
+void AudioPerformanceMonitor::StartSilenceMonitor(uint32_t streamId, uint32_t tokenId)
 {
     std::lock_guard<std::mutex> lock(monitorMutex_);
-    if (silenceDetectMap_.find(sessionId) == silenceDetectMap_.end()) {
+    if (silenceDetectMap_.find(streamId) == silenceDetectMap_.end()) {
         CHECK_AND_RETURN_LOG(silenceDetectMap_.size() < MAX_MAP_SIZE, "silenceDetectMap_ overSize!");
-        AUDIO_INFO_LOG("start record silence state of sessionId : %{public}d", sessionId);
+        AUDIO_INFO_LOG("start record silence state of streamId : %{public}d", streamId);
     }
-    silenceDetectMap_[sessionId].silenceStateCount = MAX_SILENCE_FRAME_COUNT + 1;
-    silenceDetectMap_[sessionId].historyStateDeque.clear();
-    silenceDetectMap_[sessionId].tokenId = tokenId; // record tokenId to get bundle name
-    silenceDetectMap_[sessionId].isRunning = true;
+    silenceDetectMap_[streamId].silenceStateCount = MAX_SILENCE_FRAME_COUNT + 1;
+    silenceDetectMap_[streamId].historyStateDeque.clear();
+    silenceDetectMap_[streamId].tokenId = tokenId; // record tokenId to get bundle name
+    silenceDetectMap_[streamId].isRunning = true;
 }
 
-void AudioPerformanceMonitor::PauseSilenceMonitor(uint32_t sessionId)
+void AudioPerformanceMonitor::PauseSilenceMonitor(uint32_t streamId)
 {
     std::lock_guard<std::mutex> lock(monitorMutex_);
-    if (silenceDetectMap_.find(sessionId) == silenceDetectMap_.end()) {
+    if (silenceDetectMap_.find(streamId) == silenceDetectMap_.end()) {
         return;
     }
-    silenceDetectMap_[sessionId].isRunning = false;
+    silenceDetectMap_[streamId].isRunning = false;
 }
 
-void AudioPerformanceMonitor::DeleteSilenceMonitor(uint32_t sessionId)
+void AudioPerformanceMonitor::DeleteSilenceMonitor(uint32_t streamId)
 {
     std::lock_guard<std::mutex> lock(monitorMutex_);
-    CHECK_AND_RETURN(silenceDetectMap_.find(sessionId) != silenceDetectMap_.end());
-    AUDIO_INFO_LOG("delete sessionId %{public}d silence Monitor!", sessionId);
-    silenceDetectMap_.erase(sessionId);
+    CHECK_AND_RETURN(silenceDetectMap_.find(streamId) != silenceDetectMap_.end());
+    AUDIO_INFO_LOG("delete streamId %{public}d silence Monitor!", streamId);
+    silenceDetectMap_.erase(streamId);
 }
 
 void AudioPerformanceMonitor::ReportWriteSlow(AdapterType adapterType, int32_t overtimeMs)
@@ -165,35 +165,35 @@ void AudioPerformanceMonitor::DumpMonitorInfo(std::string &dumpString)
 }
 
 // we use silenceStateCount to record the silence frames bewteen two not silence frame
-// need to check if sessionId exists before use
-void AudioPerformanceMonitor::JudgeNoise(uint32_t sessionId, bool isSilence, uint32_t uid)
+// need to check if streamId exists before use
+void AudioPerformanceMonitor::JudgeNoise(uint32_t streamId, bool isSilence, uint32_t uid)
 {
     if (isSilence) {
-        silenceDetectMap_[sessionId].silenceStateCount++;
+        silenceDetectMap_[streamId].silenceStateCount++;
     } else {
         // we init the count value as the maxValue+1 to make it as normal state
-        if (MIN_SILENCE_FRAME_COUNT <= silenceDetectMap_[sessionId].silenceStateCount &&
-            silenceDetectMap_[sessionId].silenceStateCount <= MAX_SILENCE_FRAME_COUNT) {
+        if (MIN_SILENCE_FRAME_COUNT <= silenceDetectMap_[streamId].silenceStateCount &&
+            silenceDetectMap_[streamId].silenceStateCount <= MAX_SILENCE_FRAME_COUNT) {
             std::string printStr{};
             // for example: not Silent-> not Silent -> silent -> not Silent -> silent, will print "--_-_"
-            while (silenceDetectMap_[sessionId].historyStateDeque.size() != 0) {
-                printStr += silenceDetectMap_[sessionId].historyStateDeque.front() ? "_" : "-";
-                silenceDetectMap_[sessionId].historyStateDeque.pop_front();
+            while (silenceDetectMap_[streamId].historyStateDeque.size() != 0) {
+                printStr += silenceDetectMap_[streamId].historyStateDeque.front() ? "_" : "-";
+                silenceDetectMap_[streamId].historyStateDeque.pop_front();
             }
             HILOG_COMM_WARN("[JudgeNoise]record %{public}d state, pipeType %{public}d for"
-                "last %{public}zu times: %{public}s", sessionId, silenceDetectMap_[sessionId].pipeType,
+                "last %{public}zu times: %{public}s", streamId, silenceDetectMap_[streamId].pipeType,
                 MAX_RECORD_QUEUE_SIZE, printStr.c_str());
             AUTO_CTRACE("Audio FWK detect SILENCE_EVENT, pipeType %d, PreState: %s",
-                silenceDetectMap_[sessionId].pipeType, printStr.c_str());
-            AudioPipeType pipeType = silenceDetectMap_[sessionId].pipeType;
-            int32_t periodMs = static_cast<int32_t>(silenceDetectMap_[sessionId].silenceStateCount *
+                silenceDetectMap_[streamId].pipeType, printStr.c_str());
+            AudioPipeType pipeType = silenceDetectMap_[streamId].pipeType;
+            int32_t periodMs = static_cast<int32_t>(silenceDetectMap_[streamId].silenceStateCount *
                 (pipeType == PIPE_TYPE_OUT_LOWLATENCY ? FAST_DURATION_MS : NORMAL_DURAION_MS));
             ReportEvent(SILENCE_EVENT, periodMs, pipeType, ADAPTER_TYPE_UNKNOWN, uid);
-            silenceDetectMap_[sessionId].silenceStateCount = MAX_SILENCE_FRAME_COUNT + 1;
-            silenceDetectMap_[sessionId].historyStateDeque.clear();
+            silenceDetectMap_[streamId].silenceStateCount = MAX_SILENCE_FRAME_COUNT + 1;
+            silenceDetectMap_[streamId].historyStateDeque.clear();
             return;
         }
-        silenceDetectMap_[sessionId].silenceStateCount = 0;
+        silenceDetectMap_[streamId].silenceStateCount = 0;
     }
 }
 
@@ -212,17 +212,17 @@ std::string AudioPerformanceMonitor::GetRunningHapNames(AdapterType adapterType)
     return hapNames.str();
 }
 
-void AudioPerformanceMonitor::NotifyXperf(int32_t faultcode, uint32_t uid, uint32_t sessionId)
+void AudioPerformanceMonitor::NotifyXperf(int32_t faultcode, uint32_t uid, uint32_t streamId)
 {
-    XperfAdapter::GetInstance().ReportFaultEvent(faultcode, uid, sessionId);
+    XperfAdapter::GetInstance().ReportFaultEvent(faultcode, uid, streamId);
 }
 
 void AudioPerformanceMonitor::ReportEvent(DetectEvent reasonCode, int32_t periodMs, AudioPipeType pipeType,
-    AdapterType adapterType, uint32_t uid, uint32_t sessionId)
+    AdapterType adapterType, uint32_t uid, uint32_t streamId)
 {
     int64_t curRealTime = ClockTime::GetRealNano();
     std::string hapNames = "";
-    NotifyXperf(reasonCode, uid, sessionId);
+    NotifyXperf(reasonCode, uid, streamId);
     switch (reasonCode) {
         case SILENCE_EVENT:
             CHECK_AND_RETURN_LOG(curRealTime - silenceLastReportTime_ >= MIN_REPORT_INTERVAL_MS * AUDIO_NS_PER_MS,
@@ -268,14 +268,14 @@ extern "C" {
 
 using namespace OHOS::AudioStandard;
 
-void RecordPaSilenceState(uint32_t sessionId, bool isSilence, enum PA_PIPE_TYPE paPipeType, uint32_t uid)
+void RecordPaSilenceState(uint32_t streamId, bool isSilence, enum PA_PIPE_TYPE paPipeType, uint32_t uid)
 {
     switch (paPipeType) {
         case PA_PIPE_TYPE_NORMAL:
-            AudioPerformanceMonitor::GetInstance().RecordSilenceState(sessionId, isSilence, PIPE_TYPE_OUT_NORMAL, uid);
+            AudioPerformanceMonitor::GetInstance().RecordSilenceState(streamId, isSilence, PIPE_TYPE_OUT_NORMAL, uid);
             break;
         case PA_PIPE_TYPE_MULTICHANNEL:
-            AudioPerformanceMonitor::GetInstance().RecordSilenceState(sessionId, isSilence, PIPE_TYPE_OUT_MULTICHANNEL,
+            AudioPerformanceMonitor::GetInstance().RecordSilenceState(streamId, isSilence, PIPE_TYPE_OUT_MULTICHANNEL,
                 uid);
             break;
         default:

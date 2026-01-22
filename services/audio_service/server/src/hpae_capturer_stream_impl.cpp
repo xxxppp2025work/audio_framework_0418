@@ -57,7 +57,7 @@ int32_t HpaeCapturerStreamImpl::InitParams(const std::string &deviceName)
     streamInfo.samplingRate = processConfig_.streamInfo.samplingRate;
     streamInfo.format = processConfig_.streamInfo.format;
     streamInfo.frameLen = spanSizeInFrame_;
-    streamInfo.sessionId = processConfig_.originalSessionId;
+    streamInfo.streamId = processConfig_.originalSessionId;
     streamInfo.streamType = processConfig_.streamType;
     streamInfo.streamClassType = HPAE_STREAM_CLASS_TYPE_RECORD;
     streamInfo.sourceType = processConfig_.capturerInfo.sourceType;
@@ -72,9 +72,9 @@ int32_t HpaeCapturerStreamImpl::InitParams(const std::string &deviceName)
     CHECK_AND_RETURN_RET_LOG(ret == 0, ERROR_INVALID_PARAM, "CreateStream is error");
 
     // Register Callback
-    ret = hpaeManager.RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_RECORD, streamInfo.sessionId, shared_from_this());
+    ret = hpaeManager.RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_RECORD, streamInfo.streamId, shared_from_this());
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR_INVALID_PARAM, "RegisterStatusCallback is error!");
-    ret = hpaeManager.RegisterReadCallback(streamInfo.sessionId, shared_from_this());
+    ret = hpaeManager.RegisterReadCallback(streamInfo.streamId, shared_from_this());
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR_INVALID_PARAM, "RegisterReadCallback is error!");
     return SUCCESS;
 }
@@ -222,7 +222,7 @@ void HpaeCapturerStreamImpl::GetSpanSizePerFrame(size_t &spanSizeInFrame) const
 
 void HpaeCapturerStreamImpl::SetStreamIndex(uint32_t index)
 {
-    AUDIO_INFO_LOG("Using index/sessionId %{public}u", index);
+    AUDIO_INFO_LOG("Using index/streamId %{public}u", index);
     streamIndex_ = index;
 }
 

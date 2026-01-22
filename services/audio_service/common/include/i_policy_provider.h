@@ -91,7 +91,7 @@ public:
     virtual int32_t InitSharedVolume(std::shared_ptr<AudioSharedMemory> &buffer) = 0;
 
     virtual int32_t NotifyCapturerAdded(AudioCapturerInfo capturerInfo, AudioStreamInfo streamInfo,
-        uint32_t sessionId) = 0;
+        uint32_t streamId) = 0;
 
     virtual int32_t NotifyWakeUpCapturerRemoved() = 0;
 
@@ -107,7 +107,7 @@ public:
 
     virtual bool IsSupportInnerCaptureOffload() = 0;
 
-    virtual int32_t NotifyCapturerRemoved(uint64_t sessionId) = 0;
+    virtual int32_t NotifyCapturerRemoved(uint64_t streamId) = 0;
 
 #ifdef HAS_FEATURE_INNERCAPTURER
     virtual int32_t LoadModernInnerCapSink(int32_t innerCapId) = 0;

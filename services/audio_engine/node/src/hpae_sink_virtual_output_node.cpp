@@ -49,7 +49,7 @@ HpaeSinkVirtualOutputNode::HpaeSinkVirtualOutputNode(HpaeNodeInfo &nodeInfo)
     }
 #ifdef ENABLE_HOOK_PCM
     outputPcmDumper_ = std::make_unique<HpaePcmDumper>(
-        "HpaeSinkVirtualOutputNode_id_" + std::to_string(GetSessionId()) + "_nodeId_" + std::to_string(GetNodeId()) +
+        "HpaeSinkVirtualOutputNode_id_" + std::to_string(GetStreamId()()) + "_nodeId_" + std::to_string(GetNodeId()) +
         "_ch_" + std::to_string(GetChannelCount()) +
         "_rate_" + std::to_string(GetSampleRate()) + "_" + GetTime() + ".pcm");
 

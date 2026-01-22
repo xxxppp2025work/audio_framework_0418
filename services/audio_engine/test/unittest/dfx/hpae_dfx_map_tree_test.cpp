@@ -42,7 +42,7 @@ public:
     void SetUp();
     void TearDown();
 
-    HpaeDfxNodeInfo CreateNodeInfo(uint32_t nodeId, const string &name, uint32_t sessionId = ID_1001);
+    HpaeDfxNodeInfo CreateNodeInfo(uint32_t nodeId, const string &name, uint32_t streamId = ID_1001);
     
     std::unique_ptr<HpaeDfxMapTree> dfxTree_;
     HpaeDfxNodeInfo node1_;
@@ -70,12 +70,12 @@ void HpaeDfxMapTreeTest::TearDown()
     dfxTree_.reset();
 }
 
-HpaeDfxNodeInfo HpaeDfxMapTreeTest::CreateNodeInfo(uint32_t nodeId, const string &name, uint32_t sessionId)
+HpaeDfxNodeInfo HpaeDfxMapTreeTest::CreateNodeInfo(uint32_t nodeId, const string &name, uint32_t streamId)
 {
     HpaeDfxNodeInfo info;
     info.nodeId = nodeId;
     info.nodeName = name;
-    info.sessionId = sessionId;
+    info.streamId = streamId;
     info.frameLen = FRAME_LENGTH_960;
     info.samplingRate = SAMPLE_RATE_48000;
     info.format = SAMPLE_S16LE;
@@ -333,7 +333,7 @@ HWTEST_F(HpaeDfxMapTreeTest, HpaeDfxMapTree_014, TestSize.Level1)
     dfxTree_->AddNode(node1_);
     dfxTree_->AddNode(node2_);
     dfxTree_->ConnectNodes(node1_.nodeId, node2_.nodeId);
-    uint32_t testSession = 2002; // 2002 for test sessionId
+    uint32_t testSession = 2002; // 2002 for test streamId
     HpaeDfxNodeInfo nodeInfo = CreateNodeInfo(ID_1002, "TestUpdate", testSession);
     nodeInfo.frameLen = FRAME_LENGTH_882;
     nodeInfo.samplingRate = SAMPLE_RATE_44100;
@@ -348,7 +348,7 @@ HWTEST_F(HpaeDfxMapTreeTest, HpaeDfxMapTree_014, TestSize.Level1)
     auto node = dfxTree_->FindDfxNode(node2_.nodeId);
     EXPECT_NE(node, nullptr);
     EXPECT_EQ(node->GetNodeInfo().nodeName, "TestUpdate");
-    EXPECT_EQ(node->GetNodeInfo().sessionId, testSession);
+    EXPECT_EQ(node->GetNodeInfo().streamId, testSession);
     EXPECT_EQ(node->GetNodeInfo().frameLen, FRAME_LENGTH_882);
     EXPECT_EQ(node->GetNodeInfo().samplingRate, SAMPLE_RATE_44100);
     EXPECT_EQ(node->GetNodeInfo().format, SAMPLE_S24LE);

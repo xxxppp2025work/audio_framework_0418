@@ -183,11 +183,11 @@ HWTEST(AudioManagerInterruptUnitTest, DeactivatePreemptMode_002, TestSize.Level1
  */
 HWTEST(AudioManagerInterruptUnitTest, SetAudioInterruptCallback_001, TestSize.Level1)
 {
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
     std::shared_ptr<AudioInterruptCallback> callback = nullptr;
     uint32_t clientUid = 1;
     int32_t zoneID = 1;
-    auto ret = AudioSystemManager::GetInstance()->SetAudioInterruptCallback(sessionId, callback,
+    auto ret = AudioSystemManager::GetInstance()->SetAudioInterruptCallback(streamId, callback,
         clientUid, zoneID);
     EXPECT_EQ(ERR_INVALID_PARAM, ret);
 }
@@ -200,8 +200,8 @@ HWTEST(AudioManagerInterruptUnitTest, SetAudioInterruptCallback_001, TestSize.Le
 HWTEST(AudioManagerInterruptUnitTest, UnsetAudioInterruptCallback_001, TestSize.Level1)
 {
     int32_t zoneId = 1;
-    uint32_t sessionId = 1;
-    auto ret = AudioSystemManager::GetInstance()->UnsetAudioInterruptCallback(zoneId, sessionId);
+    uint32_t streamId = 1;
+    auto ret = AudioSystemManager::GetInstance()->UnsetAudioInterruptCallback(zoneId, streamId);
     EXPECT_EQ(ERR_INVALID_PARAM, ret);
 }
 

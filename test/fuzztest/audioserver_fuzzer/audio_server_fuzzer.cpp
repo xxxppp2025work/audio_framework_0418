@@ -339,7 +339,7 @@ AudioRendererDataTransferStateChangeInfo ConsumeAudioRendererDataTransferStateCh
     AudioRendererDataTransferStateChangeInfo ret;
     ret.clientPid = provider.ConsumeIntegral<int32_t>();
     ret.clientUID = provider.ConsumeIntegral<int32_t>();
-    ret.sessionId = provider.ConsumeIntegral<int32_t>();
+    ret.streamId = provider.ConsumeIntegral<int32_t>();
     ret.streamUsage = g_streamUsages[provider.ConsumeIntegral<uint32_t>() % g_streamUsages.size()];
     ret.stateChangeType = g_dataTransferStateChangeTypes[provider.ConsumeIntegral<uint32_t>() % g_streamUsages.size()];
     ret.isBackground = provider.ConsumeIntegral<int32_t>() % NUM_2;
@@ -354,7 +354,7 @@ public:
     void OnDataTransferStateChange(const int32_t &callbackId,
             const AudioRendererDataTransferStateChangeInfo &info) override {}
     void OnMuteStateChange(const int32_t &callbackId, const int32_t &uid,
-        const uint32_t &sessionId, const bool &isMuted) override {}
+        const uint32_t &streamId, const bool &isMuted) override {}
 };
 template<class T>
 uint32_t GetArrLength(T& arr)
@@ -456,8 +456,8 @@ void AudioServerGetEffectLatencyTest()
     MessageParcel data;
     data.WriteInterfaceToken(FORMMGR_INTERFACE_TOKEN);
     FuzzedDataProvider provider(RAW_DATA, g_dataSize);
-    std::string sessionId = provider.ConsumeRandomLengthString(MAX_BUNDLE_NAME_LENGTH);
-    data.WriteString(sessionId);
+    std::string streamId = provider.ConsumeRandomLengthString(MAX_BUNDLE_NAME_LENGTH);
+    data.WriteString(streamId);
     sptr<AudioServer> AudioServerPtr = sptr<AudioServer>::MakeSptr(SYSTEM_ABILITY_ID, RUN_ON_CREATE);
     MessageParcel reply;
     MessageOption option;
@@ -675,10 +675,10 @@ void AudioServerSetOffloadModeTest()
     MessageParcel data;
     data.WriteInterfaceToken(FORMMGR_INTERFACE_TOKEN);
     FuzzedDataProvider provider(RAW_DATA, g_dataSize);
-    uint32_t sessionId = provider.ConsumeIntegral<uint32_t>();
+    uint32_t streamId = provider.ConsumeIntegral<uint32_t>();
     int32_t state = provider.ConsumeIntegral<int32_t>();
     bool isAppBack = provider.ConsumeBool();
-    data.WriteUint32(sessionId);
+    data.WriteUint32(streamId);
     data.WriteInt32(state);
     data.WriteBool(isAppBack);
     sptr<AudioServer> AudioServerPtr = sptr<AudioServer>::MakeSptr(SYSTEM_ABILITY_ID, RUN_ON_CREATE);
@@ -693,8 +693,8 @@ void AudioServerUnsetOffloadTest()
     MessageParcel data;
     data.WriteInterfaceToken(FORMMGR_INTERFACE_TOKEN);
     FuzzedDataProvider provider(RAW_DATA, g_dataSize);
-    uint32_t sessionId = provider.ConsumeIntegral<uint32_t>();
-    data.WriteUint32(sessionId);
+    uint32_t streamId = provider.ConsumeIntegral<uint32_t>();
+    data.WriteUint32(streamId);
     sptr<AudioServer> AudioServerPtr = sptr<AudioServer>::MakeSptr(SYSTEM_ABILITY_ID, RUN_ON_CREATE);
     MessageParcel reply;
     MessageOption option;
@@ -721,8 +721,8 @@ void AudioServerSetSessionMuteStateTest()
     MessageParcel data;
     data.WriteInterfaceToken(FORMMGR_INTERFACE_TOKEN);
     FuzzedDataProvider provider(RAW_DATA, g_dataSize);
-    uint32_t sessionId = provider.ConsumeIntegral<uint32_t>();
-    data.WriteInt32(sessionId);
+    uint32_t streamId = provider.ConsumeIntegral<uint32_t>();
+    data.WriteInt32(streamId);
     data.WriteBool(true);
     sptr<AudioServer> AudioServerPtr = sptr<AudioServer>::MakeSptr(SYSTEM_ABILITY_ID, RUN_ON_CREATE);
     MessageParcel reply;
@@ -736,8 +736,8 @@ void AudioServerNotifyMuteStateChangeTest()
     MessageParcel data;
     data.WriteInterfaceToken(FORMMGR_INTERFACE_TOKEN);
     FuzzedDataProvider provider(RAW_DATA, g_dataSize);
-    uint32_t sessionId = provider.ConsumeIntegral<uint32_t>();
-    data.WriteInt32(sessionId);
+    uint32_t streamId = provider.ConsumeIntegral<uint32_t>();
+    data.WriteInt32(streamId);
     data.WriteBool(true);
 
     sptr<AudioServer> AudioServerPtr = sptr<AudioServer>::MakeSptr(SYSTEM_ABILITY_ID, RUN_ON_CREATE);
@@ -1580,19 +1580,19 @@ void AudioServerGetOfflineAudioEffectChainsFuzzTest()
 void AudioServerGetStandbyStatusFuzzTest()
 {
     FuzzedDataProvider provider(RAW_DATA, g_dataSize);
-    uint32_t sessionId = provider.ConsumeIntegral<uint32_t>();
+    uint32_t streamId = provider.ConsumeIntegral<uint32_t>();
     bool isStandby = provider.ConsumeBool();
     int64_t enterStandbyTime = provider.ConsumeIntegral<int64_t>();
     sptr<AudioServer> audioServerPtr = sptr<AudioServer>::MakeSptr(SYSTEM_ABILITY_ID, RUN_ON_CREATE);
-    audioServerPtr->GetStandbyStatus(sessionId, isStandby, enterStandbyTime);
+    audioServerPtr->GetStandbyStatus(streamId, isStandby, enterStandbyTime);
 }
 
 void AudioServerGenerateSessionIdFuzzTest()
 {
     FuzzedDataProvider provider(RAW_DATA, g_dataSize);
-    uint32_t sessionId = provider.ConsumeIntegral<uint32_t>();
+    uint32_t streamId = provider.ConsumeIntegral<uint32_t>();
     sptr<AudioServer> audioServerPtr = sptr<AudioServer>::MakeSptr(SYSTEM_ABILITY_ID, RUN_ON_CREATE);
-    audioServerPtr->GenerateSessionId(sessionId);
+    audioServerPtr->GenerateSessionId(streamId);
 }
 
 void AudioServerNotifyAudioPolicyReadyFuzzTest()
@@ -2017,13 +2017,13 @@ void RegisterSinkLatencyFetcher()
     audioServerPtr->RegisterSinkLatencyFetcher(renderId);
 }
 
-void RequestUserPrivacyAuthority()
+void RequestUserStreamAuthority()
 {
     sptr<AudioServer> audioServerPtr = sptr<AudioServer>::MakeSptr(SYSTEM_ABILITY_ID, RUN_ON_CREATE);
     CHECK_AND_RETURN(audioServerPtr != nullptr);
     FuzzedDataProvider provider(RAW_DATA, g_dataSize);
-    uint32_t sessionId = provider.ConsumeIntegral<uint32_t>();
-    audioServerPtr->RequestUserPrivacyAuthority(sessionId);
+    uint32_t streamId = provider.ConsumeIntegral<uint32_t>();
+    audioServerPtr->RequestUserStreamAuthority(streamId);
 }
 
 void UnRegistAdapterManagerCallback()

@@ -62,30 +62,30 @@ float AudioEffectVolume::GetSystemVolume(const int32_t systemVolumeType)
     }
 }
 
-void AudioEffectVolume::SetStreamVolume(const std::string sessionID, const float streamVolume)
+void AudioEffectVolume::SetStreamVolume(const std::string streamId, const float streamVolume)
 {
     std::lock_guard<std::mutex> lock(volumeMutex_);
     AUDIO_DEBUG_LOG("SetStreamVolume: %{public}f", streamVolume);
-    SessionIDToVolumeMap_[sessionID] = streamVolume;
+    SessionIDToVolumeMap_[streamId] = streamVolume;
 }
 
-float AudioEffectVolume::GetStreamVolume(const std::string sessionID)
+float AudioEffectVolume::GetStreamVolume(const std::string streamId)
 {
     std::lock_guard<std::mutex> lock(volumeMutex_);
-    if (!SessionIDToVolumeMap_.count(sessionID)) {
+    if (!SessionIDToVolumeMap_.count(streamId)) {
         return 1.0;
     } else {
-        return SessionIDToVolumeMap_[sessionID];
+        return SessionIDToVolumeMap_[streamId];
     }
 }
 
-int32_t AudioEffectVolume::StreamVolumeDelete(const std::string sessionID)
+int32_t AudioEffectVolume::StreamVolumeDelete(const std::string streamId)
 {
     std::lock_guard<std::mutex> lock(volumeMutex_);
-    if (!SessionIDToVolumeMap_.count(sessionID)) {
+    if (!SessionIDToVolumeMap_.count(streamId)) {
         return 0;
     } else {
-        SessionIDToVolumeMap_.erase(sessionID);
+        SessionIDToVolumeMap_.erase(streamId);
         return 0;
     }
 }

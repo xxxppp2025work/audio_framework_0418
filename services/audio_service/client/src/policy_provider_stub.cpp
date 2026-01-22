@@ -46,10 +46,10 @@ int32_t PolicyProviderWrapper::InitSharedVolume(std::shared_ptr<AudioSharedMemor
 }
 
 int32_t PolicyProviderWrapper::NotifyCapturerAdded(const AudioCapturerInfo &capturerInfo,
-    const AudioStreamInfo &streamInfo, uint32_t sessionId)
+    const AudioStreamInfo &streamInfo, uint32_t streamId)
 {
     CHECK_AND_RETURN_RET_LOG(policyWorker_ != nullptr, AUDIO_INIT_FAIL, "policyWorker_ is null");
-    return policyWorker_->NotifyCapturerAdded(capturerInfo, streamInfo, sessionId);
+    return policyWorker_->NotifyCapturerAdded(capturerInfo, streamInfo, streamId);
 }
 
 int32_t PolicyProviderWrapper::NotifyWakeUpCapturerRemoved()
@@ -98,10 +98,10 @@ int32_t PolicyProviderWrapper::IsSupportInnerCaptureOffload(bool &isSupported)
     return SUCCESS;
 }
 
-int32_t PolicyProviderWrapper::NotifyCapturerRemoved(uint64_t sessionId)
+int32_t PolicyProviderWrapper::NotifyCapturerRemoved(uint64_t streamId)
 {
     CHECK_AND_RETURN_RET_LOG(policyWorker_ != nullptr, AUDIO_INIT_FAIL, "policyWorker_ is null");
-    return policyWorker_->NotifyCapturerRemoved(sessionId);
+    return policyWorker_->NotifyCapturerRemoved(streamId);
 }
 
 int32_t PolicyProviderWrapper::LoadModernInnerCapSink(int32_t innerCapId)
@@ -146,10 +146,10 @@ int32_t PolicyProviderWrapper::UnloadModernOffloadCapSource()
 #endif
 }
 
-int32_t PolicyProviderWrapper::ClearAudioFocusBySessionID(int32_t sessionID)
+int32_t PolicyProviderWrapper::ClearAudioFocusBySessionID(int32_t streamId)
 {
     CHECK_AND_RETURN_RET_LOG(policyWorker_ != nullptr, AUDIO_INIT_FAIL, "policyWorker_ is null");
-    return policyWorker_->ClearAudioFocusBySessionID(sessionID);
+    return policyWorker_->ClearAudioFocusBySessionID(streamId);
 }
 } // namespace AudioStandard
 } // namespace OHOS

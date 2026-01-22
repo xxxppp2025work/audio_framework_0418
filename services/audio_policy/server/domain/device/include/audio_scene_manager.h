@@ -49,7 +49,7 @@ public:
     bool IsSameAudioScene();
     bool IsStreamActive(AudioStreamType streamType) const;
     bool IsStreamActiveByStreamUsage(StreamUsage streamUsage) const;
-    bool CheckVoiceCallActive(int32_t sessionId) const;
+    bool CheckVoiceCallActive(int32_t streamId) const;
 
     bool IsVoiceCallRelatedScene();
     bool IsInPhoneCallScene();

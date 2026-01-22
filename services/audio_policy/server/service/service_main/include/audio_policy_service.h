@@ -107,7 +107,7 @@ public:
 
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> GetInputDevice(sptr<AudioCapturerFilter> audioCapturerFilter);
 
-    int32_t NotifyCapturerAdded(AudioCapturerInfo capturerInfo, AudioStreamInfo streamInfo, uint32_t sessionId);
+    int32_t NotifyCapturerAdded(AudioCapturerInfo capturerInfo, AudioStreamInfo streamInfo, uint32_t streamId);
 
     int32_t NotifyWakeUpCapturerRemoved();
 
@@ -238,7 +238,7 @@ public:
 
     void OnReceiveEvent(const EventFwk::CommonEventData &eventData);
     void SubscribeSafeVolumeEvent();
-    int32_t NotifyCapturerRemoved(uint64_t sessionId);
+    int32_t NotifyCapturerRemoved(uint64_t streamId);
     void UpdateSpatializationSupported(const std::string macAddress, const bool support);
 #ifdef HAS_FEATURE_INNERCAPTURER
     int32_t LoadModernInnerCapSink(int32_t innerCapId);
@@ -246,10 +246,10 @@ public:
     int32_t LoadModernOffloadCapSource();
     int32_t UnloadModernOffloadCapSource();
 #endif
-    void RestoreSession(const uint32_t &sessionID, RestoreInfo restoreInfo);
+    void RestoreSession(const uint32_t &streamId, RestoreInfo restoreInfo);
 
     int32_t SetSleAudioOperationCallback(const sptr<IRemoteObject> &object);
-    int32_t ClearAudioFocusBySessionID(const int32_t &sessionID);
+    int32_t ClearAudioFocusBySessionID(const int32_t &streamId);
     AudioScene GetAudioSceneFromAllZones();
 private:
     AudioPolicyService()

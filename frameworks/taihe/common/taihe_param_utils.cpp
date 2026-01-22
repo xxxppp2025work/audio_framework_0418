@@ -476,7 +476,7 @@ AudioRendererChangeInfo TaiheParamUtils::ToTaiheAudioRendererChangeInfo(
     const std::shared_ptr<OHOS::AudioStandard::AudioRendererChangeInfo> &src)
 {
     AudioRendererChangeInfo changeInfo = {
-        .streamId = src->sessionId,
+        .streamId = src->streamId,
         .clientUid = src->clientUID,
         .rendererInfo = ToTaiheRendererInfo(src->rendererInfo),
         .rendererState = TaiheAudioEnum::ToTaiheAudioState(src->rendererState),
@@ -498,7 +498,7 @@ AudioCapturerChangeInfo TaiheParamUtils::ToTaiheAudioCapturerChangeInfo(
     const std::shared_ptr<OHOS::AudioStandard::AudioCapturerChangeInfo> &src)
 {
     AudioCapturerChangeInfo changeInfo = {
-        .streamId = src->sessionId,
+        .streamId = src->streamId,
         .clientUid = src->clientUID,
         .capturerInfo = ToTaiheCapturerInfo(src->capturerInfo),
         .capturerState = TaiheAudioEnum::ToTaiheAudioState(src->capturerState),
@@ -628,7 +628,7 @@ AudioCapturerChangeInfo TaiheParamUtils::SetAudioCapturerChangeInfoDescriptors(
     const OHOS::AudioStandard::AudioCapturerChangeInfo &changeInfo)
 {
     AudioCapturerChangeInfo audioCapturerChangeInfo {
-        .streamId = changeInfo.sessionId,
+        .streamId = changeInfo.streamId,
         .clientUid = changeInfo.clientUID,
         .capturerInfo = ToTaiheCapturerInfo(changeInfo.capturerInfo),
         .capturerState = TaiheAudioEnum::ToTaiheAudioState(changeInfo.capturerState),

@@ -598,13 +598,13 @@ void AudioCoreServicePrivateIsStreamBelongToUidFuzzTest()
         return;
     }
     uid_t uid = GetData<uid_t>();
-    uint32_t sessionId = GetData<uint32_t>();
-    audioCoreService->sessionIdMap_.insert(std::make_pair(sessionId, uid));
+    uint32_t streamId = GetData<uint32_t>();
+    audioCoreService->streamIdMap_.insert(std::make_pair(streamId, uid));
     bool isClear = GetData<bool>();
     if (isClear) {
-        audioCoreService->sessionIdMap_.clear();
+        audioCoreService->streamIdMap_.clear();
     }
-    audioCoreService->IsStreamBelongToUid(uid, sessionId);
+    audioCoreService->IsStreamBelongToUid(uid, streamId);
 }
 
 void AudioCoreServicePrivateMoveToRemoteOutputDeviceFuzzTest()
@@ -709,8 +709,8 @@ void AudioCoreServicePrivateUpdateDualToneStateFuzzTest()
     }
 
     bool enable = GetData<bool>();
-    int32_t sessionId = GetData<int32_t>();
-    audioCoreService->UpdateDualToneState(enable, sessionId);
+    int32_t streamId = GetData<int32_t>();
+    audioCoreService->UpdateDualToneState(enable, streamId);
 }
 
 void AudioCoreServicePrivateHandleStreamStatusToCapturerStateFuzzTest()
@@ -764,9 +764,9 @@ void AudioCoreServicePrivateSendA2dpConnectedWhileRunningFuzzTest()
         return;
     }
 
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     RendererState rendererState = testRendererStates[GetData<uint32_t>() % testRendererStates.size()];
-    audioCoreService->SendA2dpConnectedWhileRunning(rendererState, sessionId);
+    audioCoreService->SendA2dpConnectedWhileRunning(rendererState, streamId);
 }
 
 void AudioCoreServicePrivateUpdateOutputDeviceFuzzTest()

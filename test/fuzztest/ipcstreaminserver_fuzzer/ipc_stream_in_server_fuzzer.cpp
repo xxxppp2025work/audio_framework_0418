@@ -89,12 +89,12 @@ void IpcStreamInServerResolveBufferFuzzTest()
     ipcStreamInServerRet->ResolveBuffer(buffer);
 }
 
-void IpcStreamInServerGetAudioSessionIDFuzzTest()
+void IpcStreamInServerGetAudioStreamIDFuzzTest()
 {
     shared_ptr<IpcStreamInServer> ipcStreamInServerRet = CreateIpcStreamInServer();
     CHECK_AND_RETURN(ipcStreamInServerRet != nullptr);
-    uint32_t sessionId = g_fuzzUtils.GetData<uint32_t>();
-    ipcStreamInServerRet->GetAudioSessionID(sessionId);
+    uint32_t streamId = g_fuzzUtils.GetData<uint32_t>();
+    ipcStreamInServerRet->GetAudioStreamID(streamId);
 }
 
 void IpcStreamInServerStartFuzzTest()
@@ -399,7 +399,7 @@ vector<TestFuncs> g_testFuncs = {
     IpcStreamInServerGetRendererFuzzTest,
     IpcStreamInServerGetCapturerFuzzTest,
     IpcStreamInServerResolveBufferFuzzTest,
-    IpcStreamInServerGetAudioSessionIDFuzzTest,
+    IpcStreamInServerGetAudioStreamIDFuzzTest,
     IpcStreamInServerStartFuzzTest,
     IpcStreamInServerPauseFuzzTest,
     IpcStreamInServerStopFuzzTest,

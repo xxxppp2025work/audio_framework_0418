@@ -175,7 +175,7 @@ void SendA2dpConnectedWhileRunningFuzzTest(FuzzedDataProvider& fdp)
     int32_t rendererStateCount =
         static_cast<int32_t>(RendererState::RENDERER_PAUSED - RendererState::RENDERER_INVALID) + 1;
     RendererState rendererState = static_cast<RendererState>(GetData<uint8_t>() % rendererStateCount - 1);
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     audioDeviceLock->audioA2dpOffloadManager_ = std::make_shared<AudioA2dpOffloadManager>();
     OnStop();
 }

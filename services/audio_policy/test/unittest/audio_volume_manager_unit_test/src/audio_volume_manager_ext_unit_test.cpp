@@ -570,7 +570,7 @@ HWTEST_F(AudioVolumeManagerExtUnitTest, CheckActiveMusicTime_003, TestSize.Level
 
     rendererChangeInfo->createrUID = 1001;
     rendererChangeInfo->clientUID = 1001;
-    rendererChangeInfo->sessionId = 2001;
+    rendererChangeInfo->streamId = 2001;
     rendererChangeInfo->rendererState = RENDERER_RUNNING;
     AudioStreamCollector &collector = audioVolumeManager.audioSceneManager_.streamCollector_;
     collector.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
@@ -597,7 +597,7 @@ HWTEST_F(AudioVolumeManagerExtUnitTest, CheckActiveMusicTime_004, TestSize.Level
 
     rendererChangeInfo->createrUID = 1001;
     rendererChangeInfo->clientUID = 1001;
-    rendererChangeInfo->sessionId = 2001;
+    rendererChangeInfo->streamId = 2001;
     rendererChangeInfo->rendererState = RENDERER_RUNNING;
     AudioStreamCollector &collector = audioVolumeManager.audioSceneManager_.streamCollector_;
     collector.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));

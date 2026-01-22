@@ -92,8 +92,8 @@ std::shared_ptr<PaCapturerStreamImpl> PaCapturerStreamUnitTest::CreatePaCapturer
     adapterManager = std::make_shared<PaAdapterManager>(DUP_PLAYBACK);
     adapterManager->InitPaContext();
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    uint32_t sessionId = 123456;
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    uint32_t streamId = 123456;
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
     std::shared_ptr<ICapturerStream> capturerStream = adapterManager->CreateCapturerStream(processConfig, stream);
     std::shared_ptr<PaCapturerStreamImpl> capturerStreamImpl =
         std::static_pointer_cast<PaCapturerStreamImpl>(capturerStream);
@@ -151,9 +151,9 @@ HWTEST_F(PaCapturerStreamUnitTest, PaCapturerStream_003, TestSize.Level1)
 
     adapterManager = std::make_shared<PaAdapterManager>(DUP_PLAYBACK);
     adapterManager->InitPaContext();
-    uint32_t sessionId = 123456;
+    uint32_t streamId = 123456;
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
     capturerStreamImplRet->paStream_ = stream;
     EXPECT_EQ(pa_stream_get_state(capturerStreamImplRet->paStream_), PA_STREAM_READY);
     pa_stream_terminate(capturerStreamImplRet->paStream_);
@@ -202,9 +202,9 @@ HWTEST_F(PaCapturerStreamUnitTest, PaCapturerStream_005, TestSize.Level1)
     bool isStandbyRet = false;
     adapterManager = std::make_shared<PaAdapterManager>(DUP_PLAYBACK);
     adapterManager->InitPaContext();
-    uint32_t sessionId = 123456;
+    uint32_t streamId = 123456;
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
     capturerStreamImplRet->paStream_ = stream;
     EXPECT_EQ(pa_stream_get_state(capturerStreamImplRet->paStream_), PA_STREAM_READY);
 
@@ -267,9 +267,9 @@ HWTEST_F(PaCapturerStreamUnitTest, PaCapturerStream_008, TestSize.Level1)
     size_t lengthRet = 10;
     adapterManager = std::make_shared<PaAdapterManager>(DUP_PLAYBACK);
     adapterManager->InitPaContext();
-    uint32_t sessionId = 123456;
+    uint32_t streamId = 123456;
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    pa_stream *streamRet = adapterManager->InitPaStream(processConfig, sessionId, false);
+    pa_stream *streamRet = adapterManager->InitPaStream(processConfig, streamId, false);
     ASSERT_NE(nullptr, streamRet);
 
     void *userdataRet = nullptr;
@@ -290,9 +290,9 @@ HWTEST_F(PaCapturerStreamUnitTest, PaCapturerStream_009, TestSize.Level1)
 
     adapterManager = std::make_shared<PaAdapterManager>(DUP_PLAYBACK);
     adapterManager->InitPaContext();
-    uint32_t sessionId = 123456;
+    uint32_t streamId = 123456;
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    pa_stream *streamRet = adapterManager->InitPaStream(processConfig, sessionId, false);
+    pa_stream *streamRet = adapterManager->InitPaStream(processConfig, streamId, false);
     ASSERT_NE(nullptr, streamRet);
 
     void *userdataRet = nullptr;
@@ -314,9 +314,9 @@ HWTEST_F(PaCapturerStreamUnitTest, PaCapturerStream_010, TestSize.Level1)
     
     adapterManager = std::make_shared<PaAdapterManager>(DUP_PLAYBACK);
     adapterManager->InitPaContext();
-    uint32_t sessionId = 123456;
+    uint32_t streamId = 123456;
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
     ASSERT_NE(nullptr, stream);
 
     capturerStreamImplRet->paStream_ = stream;
@@ -337,9 +337,9 @@ HWTEST_F(PaCapturerStreamUnitTest, PaCapturerStream_011, TestSize.Level1)
 
     adapterManager = std::make_shared<PaAdapterManager>(DUP_PLAYBACK);
     adapterManager->InitPaContext();
-    uint32_t sessionId = 123456;
+    uint32_t streamId = 123456;
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    pa_stream *streamRet = adapterManager->InitPaStream(processConfig, sessionId, false);
+    pa_stream *streamRet = adapterManager->InitPaStream(processConfig, streamId, false);
     ASSERT_NE(nullptr, streamRet);
 
     void *userdataRet = nullptr;
@@ -360,9 +360,9 @@ HWTEST_F(PaCapturerStreamUnitTest, PaCapturerStream_012, TestSize.Level1)
 
     adapterManager = std::make_shared<PaAdapterManager>(DUP_PLAYBACK);
     adapterManager->InitPaContext();
-    uint32_t sessionId = 123456;
+    uint32_t streamId = 123456;
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    pa_stream *streamRet = adapterManager->InitPaStream(processConfig, sessionId, false);
+    pa_stream *streamRet = adapterManager->InitPaStream(processConfig, streamId, false);
     ASSERT_NE(nullptr, streamRet);
 
     void *userdataRet = nullptr;
@@ -384,9 +384,9 @@ HWTEST_F(PaCapturerStreamUnitTest, PaCapturerStream_013, TestSize.Level1)
 
     adapterManager = std::make_shared<PaAdapterManager>(DUP_PLAYBACK);
     adapterManager->InitPaContext();
-    uint32_t sessionId = 123456;
+    uint32_t streamId = 123456;
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    pa_stream *streamRet = adapterManager->InitPaStream(processConfig, sessionId, false);
+    pa_stream *streamRet = adapterManager->InitPaStream(processConfig, streamId, false);
     ASSERT_NE(nullptr, streamRet);
     void *userdataRet = nullptr;
     int32_t successRet = 0;
@@ -408,9 +408,9 @@ HWTEST_F(PaCapturerStreamUnitTest, PaCapturerStream_014, TestSize.Level1)
     auto capturerStreamImplRet = CreatePaCapturerStreamImpl();
     adapterManager = std::make_shared<PaAdapterManager>(DUP_PLAYBACK);
     adapterManager->InitPaContext();
-    uint32_t sessionId = 123456;
+    uint32_t streamId = 123456;
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
     capturerStreamImplRet->paStream_ = stream;
     EXPECT_EQ(pa_stream_get_state(capturerStreamImplRet->paStream_), PA_STREAM_READY);
     pa_stream_terminate(capturerStreamImplRet->paStream_);
@@ -430,9 +430,9 @@ HWTEST_F(PaCapturerStreamUnitTest, PaCapturerStream_015, TestSize.Level1)
     bool isStandbyRet = false;
     adapterManager = std::make_shared<PaAdapterManager>(DUP_PLAYBACK);
     adapterManager->InitPaContext();
-    uint32_t sessionId = 123456;
+    uint32_t streamId = 123456;
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
     capturerStreamImplRet->paStream_ = stream;
     EXPECT_EQ(pa_stream_get_state(capturerStreamImplRet->paStream_), PA_STREAM_READY);
 
@@ -455,9 +455,9 @@ HWTEST_F(PaCapturerStreamUnitTest, PaCapturerStream_016, TestSize.Level1)
     bool isStandbyRet = false;
     adapterManager = std::make_shared<PaAdapterManager>(DUP_PLAYBACK);
     adapterManager->InitPaContext();
-    uint32_t sessionId = 123456;
+    uint32_t streamId = 123456;
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
     capturerStreamImplRet->paStream_ = stream;
     EXPECT_EQ(pa_stream_get_state(capturerStreamImplRet->paStream_), PA_STREAM_READY);
 
@@ -484,9 +484,9 @@ HWTEST_F(PaCapturerStreamUnitTest, PaCapturerStream_017, TestSize.Level1)
     bool isStandbyRet = false;
     adapterManager = std::make_shared<PaAdapterManager>(DUP_PLAYBACK);
     adapterManager->InitPaContext();
-    uint32_t sessionId = 123456;
+    uint32_t streamId = 123456;
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
     capturerStreamImplRet->paStream_ = stream;
     EXPECT_EQ(pa_stream_get_state(capturerStreamImplRet->paStream_), PA_STREAM_READY);
 
@@ -515,9 +515,9 @@ HWTEST_F(PaCapturerStreamUnitTest, PaCapturerStream_018, TestSize.Level1)
     auto capturerStreamImplRet = CreatePaCapturerStreamImpl();
     adapterManager = std::make_shared<PaAdapterManager>(DUP_PLAYBACK);
     adapterManager->InitPaContext();
-    uint32_t sessionId = 123456;
+    uint32_t streamId = 123456;
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
     capturerStreamImplRet->paStream_ = stream;
     capturerStreamImplRet->state_ = RUNNING;
     auto ret = capturerStreamImplRet->Release();
@@ -535,9 +535,9 @@ HWTEST_F(PaCapturerStreamUnitTest, PaCapturerStream_019, TestSize.Level1)
     auto capturerStreamImplRet = CreatePaCapturerStreamImpl();
     adapterManager = std::make_shared<PaAdapterManager>(DUP_PLAYBACK);
     adapterManager->InitPaContext();
-    uint32_t sessionId = 123456;
+    uint32_t streamId = 123456;
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
     capturerStreamImplRet->paStream_ = stream;
     size_t length = 1;
     capturerStreamImplRet->DequeueBuffer(length);

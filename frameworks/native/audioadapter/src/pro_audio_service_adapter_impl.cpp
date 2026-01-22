@@ -539,11 +539,11 @@ void ProAudioServiceAdapterImpl::OnGetAudioEnhancePropertyCb(int32_t result)
     callbackCV_.notify_all();
 }
 
-void ProAudioServiceAdapterImpl::HandleSourceAudioStreamRemoved(uint32_t sessionId)
+void ProAudioServiceAdapterImpl::HandleSourceAudioStreamRemoved(uint32_t streamId)
 {
     // todo: code check
     CHECK_AND_RETURN_LOG(g_audioServiceAdapterCallback != nullptr, "g_audioServiceAdapterCallback is nullptr");
-    g_audioServiceAdapterCallback->OnAudioStreamRemoved(sessionId);
+    g_audioServiceAdapterCallback->OnAudioStreamRemoved(streamId);
 }
 
 int32_t ProAudioServiceAdapterImpl::UpdateCollaborativeState(bool isCollaborationEnabled)

@@ -373,7 +373,7 @@ bool AudioPolicyServerHandler::SendInterruptEventWithStreamIdCallback(const Inte
     std::shared_ptr<EventContextObj> eventContextObj = std::make_shared<EventContextObj>();
     CHECK_AND_RETURN_RET_LOG(eventContextObj != nullptr, false, "EventContextObj get nullptr");
     eventContextObj->interruptEvent = interruptEvent;
-    eventContextObj->sessionId = streamId;
+    eventContextObj->streamId = streamId;
     lock_guard<mutex> runnerlock(runnerMutex_);
     AUDIO_INFO_LOG("Send interrupt event with streamId callback, streamId = %{public}u", streamId);
     bool ret = SendEvent(AppExecFwk::InnerEvent::Get(EventAudioServerCmd::INTERRUPT_EVENT_WITH_STREAMID,
@@ -509,11 +509,11 @@ bool AudioPolicyServerHandler::SendCapturerInfoEvent(
     return ret;
 }
 
-bool AudioPolicyServerHandler::SendRendererDeviceChangeEvent(const int32_t clientPid, const uint32_t sessionId,
+bool AudioPolicyServerHandler::SendRendererDeviceChangeEvent(const int32_t clientPid, const uint32_t streamId,
     const AudioDeviceDescriptor &outputDeviceInfo, const AudioStreamDeviceChangeReasonExt reason)
 {
     std::shared_ptr<RendererDeviceChangeEvent> eventContextObj = std::make_shared<RendererDeviceChangeEvent>(
-        clientPid, sessionId, outputDeviceInfo, reason);
+        clientPid, streamId, outputDeviceInfo, reason);
     CHECK_AND_RETURN_RET_LOG(eventContextObj != nullptr, false, "EventContextObj get nullptr");
 
     lock_guard<mutex> runnerlock(runnerMutex_);
@@ -524,9 +524,9 @@ bool AudioPolicyServerHandler::SendRendererDeviceChangeEvent(const int32_t clien
 }
 
 bool AudioPolicyServerHandler::SendCapturerCreateEvent(AudioCapturerInfo capturerInfo,
-    AudioStreamInfo streamInfo, uint64_t sessionId, bool isSync, int32_t &error)
+    AudioStreamInfo streamInfo, uint64_t streamId, bool isSync, int32_t &error)
 {
-    auto eventContextObj = std::make_shared<CapturerCreateEvent>(capturerInfo, streamInfo, sessionId, SUCCESS);
+    auto eventContextObj = std::make_shared<CapturerCreateEvent>(capturerInfo, streamInfo, streamId, SUCCESS);
     CHECK_AND_RETURN_RET_LOG(eventContextObj != nullptr, false, "EventContextObj get nullptr");
 
     bool ret;
@@ -543,9 +543,9 @@ bool AudioPolicyServerHandler::SendCapturerCreateEvent(AudioCapturerInfo capture
     return ret;
 }
 
-bool AudioPolicyServerHandler::SendCapturerRemovedEvent(uint64_t sessionId, bool isSync)
+bool AudioPolicyServerHandler::SendCapturerRemovedEvent(uint64_t streamId, bool isSync)
 {
-    auto eventContextObj = std::make_shared<uint64_t>(sessionId);
+    auto eventContextObj = std::make_shared<uint64_t>(streamId);
     CHECK_AND_RETURN_RET_LOG(eventContextObj != nullptr, false, "EventContextObj get nullptr");
 
     bool ret;
@@ -573,12 +573,12 @@ bool AudioPolicyServerHandler::SendWakeupCloseEvent(bool isSync)
 }
 
 bool AudioPolicyServerHandler::SendRecreateRendererStreamEvent(
-    int32_t clientId, uint32_t sessionID, uint32_t routeFlag, const AudioStreamDeviceChangeReasonExt reason)
+    int32_t clientId, uint32_t streamId, uint32_t routeFlag, const AudioStreamDeviceChangeReasonExt reason)
 {
     std::shared_ptr<EventContextObj> eventContextObj = std::make_shared<EventContextObj>();
     CHECK_AND_RETURN_RET_LOG(eventContextObj != nullptr, false, "EventContextObj get nullptr");
     eventContextObj->clientId = clientId;
-    eventContextObj->sessionId = sessionID;
+    eventContextObj->streamId = streamId;
     eventContextObj->reason_ = reason;
     eventContextObj->routeFlag = routeFlag;
     return SendEvent(AppExecFwk::InnerEvent::Get(EventAudioServerCmd::RECREATE_RENDERER_STREAM_EVENT,
@@ -586,12 +586,12 @@ bool AudioPolicyServerHandler::SendRecreateRendererStreamEvent(
 }
 
 bool AudioPolicyServerHandler::SendRecreateCapturerStreamEvent(
-    int32_t clientId, uint32_t sessionID, uint32_t routeFlag, const AudioStreamDeviceChangeReasonExt reason)
+    int32_t clientId, uint32_t streamId, uint32_t routeFlag, const AudioStreamDeviceChangeReasonExt reason)
 {
     std::shared_ptr<EventContextObj> eventContextObj = std::make_shared<EventContextObj>();
     CHECK_AND_RETURN_RET_LOG(eventContextObj != nullptr, false, "EventContextObj get nullptr");
     eventContextObj->clientId = clientId;
-    eventContextObj->sessionId = sessionID;
+    eventContextObj->streamId = streamId;
     eventContextObj->reason_ = reason;
     eventContextObj->routeFlag = routeFlag;
     return SendEvent(AppExecFwk::InnerEvent::Get(EventAudioServerCmd::RECREATE_CAPTURER_STREAM_EVENT,
@@ -1208,7 +1208,7 @@ void AudioPolicyServerHandler::HandleInterruptEventWithStreamId(const AppExecFwk
     std::shared_ptr<IAudioInterruptEventDispatcher> dispatcher = interruptEventDispatcher_.lock();
     lock.unlock();
     if (dispatcher != nullptr) {
-        dispatcher->DispatchInterruptEventWithStreamId(eventContextObj->sessionId,
+        dispatcher->DispatchInterruptEventWithStreamId(eventContextObj->streamId,
             eventContextObj->interruptEvent);
     }
 }
@@ -1512,7 +1512,7 @@ void AudioPolicyServerHandler::HandleRendererDeviceChangeEvent(const AppExecFwk:
     CHECK_AND_RETURN_LOG(event != nullptr, "event get nullptr");
     std::shared_ptr<RendererDeviceChangeEvent> eventContextObj = event->GetSharedObject<RendererDeviceChangeEvent>();
     CHECK_AND_RETURN_LOG(eventContextObj != nullptr, "EventContextObj get nullptr");
-    const auto &[pid, sessionId, outputDeviceInfo, reason] = *eventContextObj;
+    const auto &[pid, streamId, outputDeviceInfo, reason] = *eventContextObj;
     bool cbFlag = false;
     Trace trace("AudioPolicyServerHandler::HandleRendererDeviceChangeEvent pid:" + std::to_string(pid));
     std::lock_guard<std::mutex> lock(handleMapMutex_);
@@ -1524,12 +1524,12 @@ void AudioPolicyServerHandler::HandleRendererDeviceChangeEvent(const AppExecFwk:
         AUDIO_ERR_LOG("capturerStateChangeCb : nullptr for client : %{public}" PRId32 "", pid);
         return;
     }
-    Trace traceCallback("capturerStateChangeCb->OnRendererDeviceChange sessionId:" + std::to_string(sessionId));
+    Trace traceCallback("capturerStateChangeCb->OnRendererDeviceChange streamId:" + std::to_string(streamId));
     if (clientCallbacksMap_.count(pid) > 0 &&
         clientCallbacksMap_[pid].count(CALLBACK_DEVICE_CHANGE_WITH_INFO) > 0 &&
         clientCallbacksMap_[pid][CALLBACK_DEVICE_CHANGE_WITH_INFO]) {
         cbFlag = true;
-        capturerStateChangeCb->OnRendererDeviceChange(sessionId, outputDeviceInfo, reason);
+        capturerStateChangeCb->OnRendererDeviceChange(streamId, outputDeviceInfo, reason);
     }
     AUDIO_INFO_LOG("deviceType:%{public}d pid:%{public}d cbFlag:%{public}d", outputDeviceInfo.deviceType_, pid, cbFlag);
 }
@@ -1539,11 +1539,11 @@ void AudioPolicyServerHandler::HandleCapturerCreateEvent(const AppExecFwk::Inner
     std::shared_ptr<CapturerCreateEvent> eventContextObj = event->GetSharedObject<CapturerCreateEvent>();
     CHECK_AND_RETURN_LOG(eventContextObj != nullptr, "EventContextObj get nullptr");
 
-    uint64_t sessionId = eventContextObj->sessionId_;
+    uint64_t streamId = eventContextObj->streamId_;
     SessionInfo sessionInfo{eventContextObj->capturerInfo_.sourceType, eventContextObj->streamInfo_.samplingRate,
         eventContextObj->streamInfo_.channels};
 
-    eventContextObj->error_ = AudioCoreService::GetCoreService()->GetEventEntry()->OnCapturerSessionAdded(sessionId,
+    eventContextObj->error_ = AudioCoreService::GetCoreService()->GetEventEntry()->OnCapturerSessionAdded(streamId,
         sessionInfo, eventContextObj->streamInfo_);
 }
 
@@ -1552,9 +1552,9 @@ void AudioPolicyServerHandler::HandleCapturerRemovedEvent(const AppExecFwk::Inne
     std::shared_ptr<uint64_t> eventContextObj = event->GetSharedObject<uint64_t>();
     CHECK_AND_RETURN_LOG(eventContextObj != nullptr, "EventContextObj get nullptr");
 
-    uint64_t sessionId = *eventContextObj;
+    uint64_t streamId = *eventContextObj;
 
-    AudioCoreService::GetCoreService()->GetEventEntry()->OnCapturerSessionRemoved(sessionId);
+    AudioCoreService::GetCoreService()->GetEventEntry()->OnCapturerSessionRemoved(streamId);
 }
 
 void AudioPolicyServerHandler::HandleWakeupCloseEvent(const AppExecFwk::InnerEvent::Pointer &event)
@@ -1571,7 +1571,7 @@ void AudioPolicyServerHandler::HandleSendRecreateRendererStreamEvent(const AppEx
     restoreInfo.restoreReason = DEVICE_CHANGED;
     restoreInfo.deviceChangeReason = static_cast<int32_t>(eventContextObj->reason_);
     restoreInfo.routeFlag = static_cast<uint32_t>(eventContextObj->routeFlag);
-    AudioPolicyService::GetAudioPolicyService().RestoreSession(eventContextObj->sessionId, restoreInfo);
+    AudioPolicyService::GetAudioPolicyService().RestoreSession(eventContextObj->streamId, restoreInfo);
 }
 
 void AudioPolicyServerHandler::HandleSendRecreateCapturerStreamEvent(const AppExecFwk::InnerEvent::Pointer &event)
@@ -1583,7 +1583,7 @@ void AudioPolicyServerHandler::HandleSendRecreateCapturerStreamEvent(const AppEx
     restoreInfo.restoreReason = DEVICE_CHANGED;
     restoreInfo.deviceChangeReason = static_cast<int32_t>(eventContextObj->reason_);
     restoreInfo.routeFlag = static_cast<uint32_t>(eventContextObj->routeFlag);
-    AudioPolicyService::GetAudioPolicyService().RestoreSession(eventContextObj->sessionId, restoreInfo);
+    AudioPolicyService::GetAudioPolicyService().RestoreSession(eventContextObj->streamId, restoreInfo);
 }
 
 void AudioPolicyServerHandler::HandleNnStateChangeEvent(const AppExecFwk::InnerEvent::Pointer &event)

@@ -238,7 +238,7 @@ public:
 
     virtual void SetAudioServerProxy(sptr<IStandardAudioService> gsp) = 0;
 
-    virtual void SetOffloadSessionId(uint32_t sessionId, OffloadAdapter offloadAdapter) = 0;
+    virtual void SetOffloadSessionId(uint32_t streamId, OffloadAdapter offloadAdapter) = 0;
 
     virtual void ResetOffloadSessionId(OffloadAdapter offloadAdapter) = 0;
 
@@ -311,10 +311,10 @@ public:
     virtual int32_t StopAudioPort(std::string oldSinkName) = 0;
     virtual float CalculateVolumeDbByDegree(DeviceType deviceType,
         AudioStreamType streamType, int32_t volumeDegree) = 0;
-    virtual void SetOffloadVolumeForStreamVolumeChange(int32_t sessionId) = 0;
+    virtual void SetOffloadVolumeForStreamVolumeChange(int32_t streamId) = 0;
     virtual void updateCollaborativeProductId(const std::string &productId) = 0;
     virtual void LoadCollaborationConfig() = 0;
-    virtual void SetDualStreamVolumeMute(int32_t sessionId, bool isDualMute) = 0;
+    virtual void SetDualStreamVolumeMute(int32_t streamId, bool isDualMute) = 0;
     virtual void SetVolumeFromRemote(std::string networkId, int32_t volumeDegress) = 0;
     virtual void SetMuteFromRemote(std::string networkId, bool mute) = 0;
 };

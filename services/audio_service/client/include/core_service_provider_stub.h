@@ -26,19 +26,19 @@ public:
     ~CoreServiceProviderWrapper();
     CoreServiceProviderWrapper(ICoreServiceProvider *coreServiceWorker);
 
-    int32_t UpdateSessionOperation(uint32_t sessionId, uint32_t operation, uint32_t opMsg) override;
-    int32_t ReloadCaptureSession(uint32_t sessionId, uint32_t operation) override;
-    int32_t SetDefaultOutputDevice(int32_t defaultOutputDevice, uint32_t sessionID, int32_t streamUsage,
+    int32_t UpdateSessionOperation(uint32_t streamId, uint32_t operation, uint32_t opMsg) override;
+    int32_t ReloadCaptureSession(uint32_t streamId, uint32_t operation) override;
+    int32_t SetDefaultOutputDevice(int32_t defaultOutputDevice, uint32_t streamId, int32_t streamUsage,
         bool isRunning, bool skipForce = false) override;
-    int32_t GetAdapterNameBySessionId(uint32_t sessionId, std::string& name) override;
-    int32_t GetModuleNameBySessionId(uint32_t sessionId, std::string& name) override;
-    int32_t GetProcessDeviceInfoBySessionId(uint32_t sessionId, AudioDeviceDescriptor& deviceInfo,
+    int32_t GetAdapterNameBySessionId(uint32_t streamId, std::string& name) override;
+    int32_t GetModuleNameBySessionId(uint32_t streamId, std::string& name) override;
+    int32_t GetProcessDeviceInfoBySessionId(uint32_t streamId, AudioDeviceDescriptor& deviceInfo,
         AudioStreamInfo &streamInfo, bool &isUltraFast, bool isReloadProcess) override;
-    int32_t GenerateSessionId(uint32_t &sessionId) override;
+    int32_t GenerateSessionId(uint32_t &streamId) override;
     int32_t GetPaIndexByPortName(const std::string &portName, uint32_t &ret) override;
 
     int32_t SetWakeUpAudioCapturerFromAudioServer(const AudioProcessConfig &config, int32_t &ret) override;
-    int32_t SetRendererTarget(uint32_t target, uint32_t lastTarget, uint32_t sessionId, int32_t &ret) override;
+    int32_t SetRendererTarget(uint32_t target, uint32_t lastTarget, uint32_t streamId, int32_t &ret) override;
     int32_t StartInjection(uint32_t streamId, int32_t &ret) override;
     int32_t RemoveIdForInjector(uint32_t streamId) override;
     int32_t ReleaseCaptureInjector() override;
@@ -46,7 +46,7 @@ public:
     int32_t A2dpOffloadGetRenderPosition(uint32_t &delayValue,
         uint64_t &sendDataSize, uint32_t &timeStamp, int32_t &ret) override;
     int32_t OnCheckActiveMusicTime(const std::string &reason) override;
-    int32_t CaptureConcurrentCheck(const uint32_t sessionId) override;
+    int32_t CaptureConcurrentCheck(const uint32_t streamId) override;
 private:
     ICoreServiceProvider *coreServiceWorker_;
 };

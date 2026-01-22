@@ -173,7 +173,7 @@ HPAE::HpaeStreamInfo GetRenderStreamInfo()
     streamInfo.samplingRate = SAMPLE_RATE_44100;
     streamInfo.format = SAMPLE_S16LE;
     streamInfo.frameLen = FRAME_LENGTH;
-    streamInfo.sessionId = TEST_RENDER_SESSION_ID;
+    streamInfo.streamId = TEST_RENDER_SESSION_ID;
     streamInfo.streamType = STREAM_MUSIC;
     streamInfo.streamClassType = HPAE::HPAE_STREAM_CLASS_TYPE_PLAY;
     return streamInfo;
@@ -208,7 +208,7 @@ HPAE::HpaeStreamInfo GetCaptureStreamInfo()
     streamInfo.samplingRate = SAMPLE_RATE_48000;
     streamInfo.format = SAMPLE_S16LE;
     streamInfo.frameLen = FRAME_LENGTH;
-    streamInfo.sessionId = TEST_STREAM_SESSION_ID;
+    streamInfo.streamId = TEST_STREAM_SESSION_ID;
     streamInfo.streamType = STREAM_MUSIC;
     streamInfo.streamClassType = HPAE::HPAE_STREAM_CLASS_TYPE_RECORD;
     return streamInfo;
@@ -237,8 +237,8 @@ void HpaeManagerFuzzTest::StreamSetUp()
     hpaeManager_->CreateStream(streamInfo);
     sourceNameList_ = {"mic", "test"};
     sinkNameList_ = {"Speaker_File", "test"};
-    sourceOutputIdList_ = {streamInfo.sessionId, GetData<uint32_t>()};
-    sinkInputIdList_ = {rendererStreamInfo.sessionId, GetData<uint32_t>()};
+    sourceOutputIdList_ = {streamInfo.streamId, GetData<uint32_t>()};
+    sinkInputIdList_ = {rendererStreamInfo.streamId, GetData<uint32_t>()};
     WaitForMsgProcessing(hpaeManager_);
 }
 
@@ -270,20 +270,20 @@ void HpaeManagerFuzzTest::TearDown()
 void HpaeManagerFuzzTest::HpaeCaptureStreamManagerMoveFuzzTest()
 {
     StreamSetUp();
-    uint32_t sessionId = sourceOutputIdList_[GetData<uint32_t>() % sourceOutputIdList_.size()];
+    uint32_t streamId = sourceOutputIdList_[GetData<uint32_t>() % sourceOutputIdList_.size()];
     uint32_t sourceIndex = GetData<uint32_t>();
     std::string sourceName = sourceNameList_[GetData<uint32_t>() % sourceNameList_.size()];
-    hpaeManager_->MoveSourceOutputByIndexOrName(sessionId, sourceIndex, sourceName);
+    hpaeManager_->MoveSourceOutputByIndexOrName(streamId, sourceIndex, sourceName);
     TearDown();
 }
 
 void HpaeManagerFuzzTest::HpaeRenderStreamManagerMoveFuzzTest()
 {
     StreamSetUp();
-    uint32_t sessionId = sinkInputIdList_[GetData<uint32_t>() % sinkInputIdList_.size()];
+    uint32_t streamId = sinkInputIdList_[GetData<uint32_t>() % sinkInputIdList_.size()];
     uint32_t sinkIndex = GetData<uint32_t>();
     std::string sinkName = sinkNameList_[GetData<uint32_t>() % sinkNameList_.size()];
-    hpaeManager_->MoveSinkInputByIndexOrName(sessionId, sinkIndex, sinkName);
+    hpaeManager_->MoveSinkInputByIndexOrName(streamId, sinkIndex, sinkName);
     TearDown();
 }
 

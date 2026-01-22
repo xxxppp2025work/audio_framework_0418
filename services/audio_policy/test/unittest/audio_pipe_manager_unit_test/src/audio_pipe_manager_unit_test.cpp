@@ -529,7 +529,7 @@ HWTEST_F(AudioPipeManagerUnitTest, GetPipeinfoByNameAndFlag_003, TestSize.Level1
 
 /**
  * @tc.name: GetModuleNameBySessionId_001
- * @tc.desc: Test GetModuleNameBySessionId when finding a matching sessionId.
+ * @tc.desc: Test GetModuleNameBySessionId when finding a matching streamId.
  * @tc.type: FUNC
  * @tc.require: #I5Y4MZ
  */
@@ -541,7 +541,7 @@ HWTEST_F(AudioPipeManagerUnitTest, GetModuleNameBySessionId_001, TestSize.Level1
     std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
     pipeInfo->moduleInfo_.name = "TestAdapter";
     std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
-    desc->sessionId_ = 123;
+    desc->streamId_ = 123;
     desc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     desc->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_SPEAKER;
     pipeInfo->streamDescriptors_.push_back(desc);
@@ -554,7 +554,7 @@ HWTEST_F(AudioPipeManagerUnitTest, GetModuleNameBySessionId_001, TestSize.Level1
 
 /**
  * @tc.name: GetModuleNameBySessionId_002
- * @tc.desc: Test GetModuleNameBySessionId when not finding a matching sessionId.
+ * @tc.desc: Test GetModuleNameBySessionId when not finding a matching streamId.
  * @tc.type: FUNC
  * @tc.require: #I5Y4MZ
  */
@@ -566,7 +566,7 @@ HWTEST_F(AudioPipeManagerUnitTest, GetModuleNameBySessionId_002, TestSize.Level1
     std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
     pipeInfo->moduleInfo_.name = "TestAdapter";
     std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
-    desc->sessionId_ = 123;
+    desc->streamId_ = 123;
     desc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     desc->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_SPEAKER;
     pipeInfo->streamDescriptors_.push_back(desc);
@@ -579,7 +579,7 @@ HWTEST_F(AudioPipeManagerUnitTest, GetModuleNameBySessionId_002, TestSize.Level1
 
 /**
  * @tc.name: GetProcessDeviceInfoBySessionId_001
- * @tc.desc: Test GetProcessDeviceInfoBySessionId when finding a matching sessionId.
+ * @tc.desc: Test GetProcessDeviceInfoBySessionId when finding a matching streamId.
  * @tc.type: FUNC
  * @tc.require: #I5Y4MZ
  */
@@ -590,7 +590,7 @@ HWTEST_F(AudioPipeManagerUnitTest, GetProcessDeviceInfoBySessionId_001, TestSize
 
     std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
     std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
-    desc->sessionId_ = 123;
+    desc->streamId_ = 123;
     desc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     desc->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_SPEAKER;
     pipeInfo->streamDescriptors_.push_back(desc);
@@ -605,7 +605,7 @@ HWTEST_F(AudioPipeManagerUnitTest, GetProcessDeviceInfoBySessionId_001, TestSize
 
 /**
  * @tc.name: GetProcessDeviceInfoBySessionId_002
- * @tc.desc: Test GetProcessDeviceInfoBySessionId when not finding a matching sessionId.
+ * @tc.desc: Test GetProcessDeviceInfoBySessionId when not finding a matching streamId.
  * @tc.type: FUNC
  * @tc.require: #I5Y4MZ
  */
@@ -616,7 +616,7 @@ HWTEST_F(AudioPipeManagerUnitTest, GetProcessDeviceInfoBySessionId_002, TestSize
 
     std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
     std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
-    desc->sessionId_ = 123;
+    desc->streamId_ = 123;
     desc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     desc->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_SPEAKER;
     pipeInfo->streamDescriptors_.push_back(desc);
@@ -726,7 +726,7 @@ HWTEST_F(AudioPipeManagerUnitTest, GetAllInputStreamDescs_002, TestSize.Level1)
 
 /**
  * @tc.name: GetStreamDescByIdInner_001
- * @tc.desc: Test GetStreamDescByIdInner when finding a matching sessionId.
+ * @tc.desc: Test GetStreamDescByIdInner when finding a matching streamId.
  * @tc.type: FUNC
  * @tc.require: #I5Y4MZ
  */
@@ -737,19 +737,19 @@ HWTEST_F(AudioPipeManagerUnitTest, GetStreamDescByIdInner_001, TestSize.Level1)
 
     std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
     std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
-    desc->sessionId_ = 123;
+    desc->streamId_ = 123;
     pipeInfo->streamDescriptors_.push_back(desc);
     audioPipeManager->AddAudioPipeInfo(pipeInfo);
 
     uint32_t targetSessionId = 123;
     auto result = audioPipeManager->GetStreamDescByIdInner(targetSessionId);
     EXPECT_NE(result, nullptr);
-    EXPECT_EQ(result->sessionId_, 123);
+    EXPECT_EQ(result->streamId_, 123);
 }
 
 /**
  * @tc.name: GetStreamDescByIdInner_002
- * @tc.desc: Test GetStreamDescByIdInner when not finding a matching sessionId.
+ * @tc.desc: Test GetStreamDescByIdInner when not finding a matching streamId.
  * @tc.type: FUNC
  * @tc.require: #I5Y4MZ
  */
@@ -760,7 +760,7 @@ HWTEST_F(AudioPipeManagerUnitTest, GetStreamDescByIdInner_002, TestSize.Level1)
 
     std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
     std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
-    desc->sessionId_ = 123;
+    desc->streamId_ = 123;
     pipeInfo->streamDescriptors_.push_back(desc);
     audioPipeManager->AddAudioPipeInfo(pipeInfo);
 
@@ -1022,126 +1022,126 @@ HWTEST_F(AudioPipeManagerUnitTest, PcmOffloadSessionCount_002, TestSize.Level1)
 
 /**
  * @tc.name: AddModemCommunicationId_001
- * @tc.desc: Test AddModemCommunicationId when sessionId is less than FIRST_SESSIONID.
+ * @tc.desc: Test AddModemCommunicationId when streamId is less than FIRST_SESSIONID.
  * @tc.type: FUNC
  * @tc.require: #I5Y4MZ
  */
 HWTEST_F(AudioPipeManagerUnitTest, AddModemCommunicationId_001, TestSize.Level1)
 {
     auto audioPipeManager = AudioPipeManager::GetPipeManager();
-    uint32_t sessionId = 99999;
+    uint32_t streamId = 99999;
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     audioPipeManager->modemCommunicationIdMap_.clear();
-    audioPipeManager->AddModemCommunicationId(sessionId, streamDesc);
+    audioPipeManager->AddModemCommunicationId(streamId, streamDesc);
 
     auto modemMap = audioPipeManager->GetModemCommunicationMap();
     EXPECT_EQ(modemMap.size(), 1);
-    EXPECT_EQ(modemMap.find(sessionId)->second, streamDesc);
+    EXPECT_EQ(modemMap.find(streamId)->second, streamDesc);
 }
 
 /**
  * @tc.name: AddModemCommunicationId_002
- * @tc.desc: Test AddModemCommunicationId when sessionId is greater than MAX_VALID_SESSIONID.
+ * @tc.desc: Test AddModemCommunicationId when streamId is greater than MAX_VALID_SESSIONID.
  * @tc.type: FUNC
  * @tc.require: #I5Y4MZ
  */
 HWTEST_F(AudioPipeManagerUnitTest, AddModemCommunicationId_002, TestSize.Level1)
 {
     auto audioPipeManager = AudioPipeManager::GetPipeManager();
-    uint32_t sessionId = 4294867296;
+    uint32_t streamId = 4294867296;
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     audioPipeManager->modemCommunicationIdMap_.clear();
 
-    audioPipeManager->AddModemCommunicationId(sessionId, streamDesc);
+    audioPipeManager->AddModemCommunicationId(streamId, streamDesc);
     auto modemMap = audioPipeManager->GetModemCommunicationMap();
     EXPECT_EQ(modemMap.size(), 1);
-    EXPECT_EQ(modemMap.find(sessionId)->second, streamDesc);
+    EXPECT_EQ(modemMap.find(streamId)->second, streamDesc);
 }
 
 /**
  * @tc.name: AddModemCommunicationId_003
- * @tc.desc: Test AddModemCommunicationId when sessionId is within the valid range.
+ * @tc.desc: Test AddModemCommunicationId when streamId is within the valid range.
  * @tc.type: FUNC
  * @tc.require: #I5Y4MZ
  */
 HWTEST_F(AudioPipeManagerUnitTest, AddModemCommunicationId_003, TestSize.Level1)
 {
     auto audioPipeManager = AudioPipeManager::GetPipeManager();
-    uint32_t sessionId = 100000;
+    uint32_t streamId = 100000;
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     audioPipeManager->modemCommunicationIdMap_.clear();
 
-    audioPipeManager->AddModemCommunicationId(sessionId, streamDesc);
+    audioPipeManager->AddModemCommunicationId(streamId, streamDesc);
     auto modemMap = audioPipeManager->GetModemCommunicationMap();
     EXPECT_EQ(modemMap.size(), 1);
-    EXPECT_EQ(modemMap.find(sessionId)->second, streamDesc);
+    EXPECT_EQ(modemMap.find(streamId)->second, streamDesc);
 }
 
 /**
  * @tc.name: RemoveModemCommunicationId_001
- * @tc.desc: Test RemoveModemCommunicationId when sessionId exists.
+ * @tc.desc: Test RemoveModemCommunicationId when streamId exists.
  * @tc.type: FUNC
  * @tc.require: #I5Y4MZ
  */
 HWTEST_F(AudioPipeManagerUnitTest, RemoveModemCommunicationId_001, TestSize.Level1)
 {
     auto audioPipeManager = AudioPipeManager::GetPipeManager();
-    uint32_t sessionId = 12345;
+    uint32_t streamId = 12345;
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
 
-    audioPipeManager->modemCommunicationIdMap_[sessionId] = streamDesc;
-    audioPipeManager->RemoveModemCommunicationId(sessionId);
+    audioPipeManager->modemCommunicationIdMap_[streamId] = streamDesc;
+    audioPipeManager->RemoveModemCommunicationId(streamId);
     auto modemMap = audioPipeManager->GetModemCommunicationMap();
-    EXPECT_EQ(modemMap.find(sessionId), modemMap.end());
+    EXPECT_EQ(modemMap.find(streamId), modemMap.end());
 }
 
 /**
  * @tc.name: RemoveModemCommunicationId_002
- * @tc.desc: Test RemoveModemCommunicationId when sessionId does not exist.
+ * @tc.desc: Test RemoveModemCommunicationId when streamId does not exist.
  * @tc.type: FUNC
  * @tc.require: #I5Y4MZ
  */
 HWTEST_F(AudioPipeManagerUnitTest, RemoveModemCommunicationId_002, TestSize.Level1)
 {
     auto audioPipeManager = AudioPipeManager::GetPipeManager();
-    uint32_t sessionId = 12345;
+    uint32_t streamId = 12345;
     audioPipeManager->modemCommunicationIdMap_.clear();
 
-    audioPipeManager->RemoveModemCommunicationId(sessionId);
+    audioPipeManager->RemoveModemCommunicationId(streamId);
     auto modemMap = audioPipeManager->GetModemCommunicationMap();
-    EXPECT_EQ(modemMap.find(sessionId), modemMap.end());
+    EXPECT_EQ(modemMap.find(streamId), modemMap.end());
 }
 
 /**
  * @tc.name: GetModemCommunicationStreamDescById_001
- * @tc.desc: Test GetModemCommunicationStreamDescById when sessionId is within the valid range.
+ * @tc.desc: Test GetModemCommunicationStreamDescById when streamId is within the valid range.
  * @tc.type: FUNC
  * @tc.require: #I5Y4MZ
  */
 HWTEST_F(AudioPipeManagerUnitTest, GetModemCommunicationStreamDescById_001, TestSize.Level1)
 {
     auto audioPipeManager = AudioPipeManager::GetPipeManager();
-    uint32_t sessionId = 100000;
+    uint32_t streamId = 100000;
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     audioPipeManager->modemCommunicationIdMap_.clear();
 
-    audioPipeManager->AddModemCommunicationId(sessionId, streamDesc);
-    auto streamDescRet = audioPipeManager->GetModemCommunicationStreamDescById(sessionId);
+    audioPipeManager->AddModemCommunicationId(streamId, streamDesc);
+    auto streamDescRet = audioPipeManager->GetModemCommunicationStreamDescById(streamId);
     EXPECT_EQ(streamDescRet != nullptr, true);
 }
 
 /**
  * @tc.name: GetModemCommunicationStreamDescById_002
- * @tc.desc: Test GetModemCommunicationStreamDescById when sessionId is without the valid range.
+ * @tc.desc: Test GetModemCommunicationStreamDescById when streamId is without the valid range.
  * @tc.type: FUNC
  * @tc.require: #I5Y4MZ
  */
 HWTEST_F(AudioPipeManagerUnitTest, GetModemCommunicationStreamDescById_002, TestSize.Level1)
 {
     auto audioPipeManager = AudioPipeManager::GetPipeManager();
-    uint32_t sessionId = 100000;
+    uint32_t streamId = 100000;
     audioPipeManager->modemCommunicationIdMap_.clear();
-    auto streamDescRet = audioPipeManager->GetModemCommunicationStreamDescById(sessionId);
+    auto streamDescRet = audioPipeManager->GetModemCommunicationStreamDescById(streamId);
     EXPECT_EQ(streamDescRet == nullptr, true);
 }
 
@@ -1289,7 +1289,7 @@ HWTEST_F(AudioPipeManagerUnitTest, AudioPipeInfo_Dump_001, TestSize.Level2)
 HWTEST_F(AudioPipeManagerUnitTest, AudioStreamDescriptor_GetNewDevicesTypeString_001, TestSize.Level2)
 {
     std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
-    desc->sessionId_ = 1;
+    desc->streamId_ = 1;
     desc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     desc->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_SPEAKER;
 
@@ -1305,7 +1305,7 @@ HWTEST_F(AudioPipeManagerUnitTest, AudioStreamDescriptor_GetNewDevicesTypeString
 HWTEST_F(AudioPipeManagerUnitTest, AudioStreamDescriptor_GetNewDupDevicesTypeString_001, TestSize.Level2)
 {
     std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
-    desc->sessionId_ = 1;
+    desc->streamId_ = 1;
     desc->newDupDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     desc->newDupDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_SPEAKER;
 

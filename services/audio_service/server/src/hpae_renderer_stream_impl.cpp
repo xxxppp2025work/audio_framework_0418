@@ -115,7 +115,7 @@ int32_t HpaeRendererStreamImpl::InitParams(const std::string &deviceName)
         streamInfo.channelLayout = layout;
     }
     streamInfo.frameLen = spanSizeInFrame_;
-    streamInfo.sessionId = processConfig_.originalSessionId;
+    streamInfo.streamId = processConfig_.originalSessionId;
     streamInfo.streamType = processConfig_.streamType;
     streamInfo.fadeType = GetFadeType(expectedPlaybackDurationMs_);
     streamInfo.streamClassType = HPAE_STREAM_CLASS_TYPE_PLAY;
@@ -136,19 +136,19 @@ int32_t HpaeRendererStreamImpl::InitParams(const std::string &deviceName)
     streamInfo.privacyType = processConfig_.privacyType;
     streamInfo.encoding = processConfig_.streamInfo.encoding;
     AUDIO_INFO_LOG("channels %{public}u channelLayout %{public}" PRIu64 " samplingRate %{public}u format %{public}u "
-        "frameLen %{public}zu streamType %{public}u sessionId %{public}u streamClassType %{public}u "
+        "frameLen %{public}zu streamType %{public}u streamId %{public}u streamClassType %{public}u "
         "sourceType %{public}d fadeType %{public}d encoding %{public}d", streamInfo.channels, streamInfo.channelLayout,
         streamInfo.customSampleRate == 0 ? streamInfo.samplingRate : streamInfo.customSampleRate, streamInfo.format,
-        streamInfo.frameLen, streamInfo.streamType, streamInfo.sessionId, streamInfo.streamClassType,
+        streamInfo.frameLen, streamInfo.streamType, streamInfo.streamId, streamInfo.streamClassType,
         streamInfo.sourceType, streamInfo.fadeType, streamInfo.encoding);
     auto &hpaeManager = IHpaeManager::GetHpaeManager();
     int32_t ret = hpaeManager.CreateStream(streamInfo);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_INVALID_PARAM, "CreateStream is error");
 
     // Register Callback
-    ret = hpaeManager.RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_PLAY, streamInfo.sessionId, shared_from_this());
+    ret = hpaeManager.RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_PLAY, streamInfo.streamId, shared_from_this());
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_INVALID_PARAM, "RegisterStatusCallback is error");
-    ret = hpaeManager.RegisterWriteCallback(streamInfo.sessionId, shared_from_this());
+    ret = hpaeManager.RegisterWriteCallback(streamInfo.streamId, shared_from_this());
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_INVALID_PARAM, "RegisterWriteCallback is error");
     return SUCCESS;
 }
@@ -663,7 +663,7 @@ int32_t HpaeRendererStreamImpl::OnStreamData(AudioCallBackStreamInfo &callBackSt
     NotifyFirstStreamData();
     CHECK_AND_RETURN_RET(callBackStreamInfo.needData, SUCCESS);
     CHECK_AND_RETURN_RET_LOG(sendDataEnabled_.load(), ERR_OPERATION_FAILED,
-        "Send data disabled, sessionId %{public}u", streamIndex_);
+        "Send data disabled, streamId %{public}u", streamIndex_);
     if (isCallbackMode_) { // callback buffer
         auto requestDataLen = callBackStreamInfo.requestDataLen;
         auto writeCallback = writeCallback_.lock();
@@ -686,7 +686,7 @@ int32_t HpaeRendererStreamImpl::OnStreamData(AudioCallBackStreamInfo &callBackSt
         CHECK_AND_RETURN_RET(mutePaddingFrames != 0, SUCCESS);
         mutePaddingFrames_.fetch_add(mutePaddingFrames);
         Trace trace("HpaeRendererStreamImpl::underrun mute frames " + std::to_string(mutePaddingFrames));
-        AUDIO_INFO_LOG("Padding mute frames %{public}zu, sessionId %{public}u", mutePaddingFrames, streamIndex_);
+        AUDIO_INFO_LOG("Padding mute frames %{public}zu, streamId %{public}u", mutePaddingFrames, streamIndex_);
     } else { // write buffer
         return WriteDataFromRingBuffer(callBackStreamInfo.forceData,
             callBackStreamInfo.inputData, callBackStreamInfo.requestDataLen);
@@ -745,7 +745,7 @@ void HpaeRendererStreamImpl::GetSpanSizePerFrame(size_t &spanSizeInFrame) const
 
 void HpaeRendererStreamImpl::SetStreamIndex(uint32_t index)
 {
-    AUDIO_INFO_LOG("Using index/sessionId %{public}u", index);
+    AUDIO_INFO_LOG("Using index/streamId %{public}u", index);
     streamIndex_ = index;
 }
 
@@ -766,11 +766,11 @@ size_t HpaeRendererStreamImpl::GetWritableSize()
     return 0;
 }
 
-void HpaeRendererStreamImpl::OffloadVolumeRmap(uint32_t sessionId, AudioStreamType streamType,
+void HpaeRendererStreamImpl::OffloadVolumeRmap(uint32_t streamId, AudioStreamType streamType,
     std::string volumeDeviceClass, std::string deviceClass, std::string deviceNetId)
 {
     struct VolumeValues volumes = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
-    float lastVolume = AudioVolume::GetInstance()->GetVolume(sessionId, streamType, volumeDeviceClass, &volumes);
+    float lastVolume = AudioVolume::GetInstance()->GetVolume(streamId, streamType, volumeDeviceClass, &volumes);
     float volumeHistory = volumes.volumeHistory;
     float lastEventVolume = 0.0f;
     float volume = 0.0f;
@@ -784,10 +784,10 @@ void HpaeRendererStreamImpl::OffloadVolumeRmap(uint32_t sessionId, AudioStreamTy
     }
     for (int i = 0; i < step; i++) {
         usleep(DUCK_UNDUCK_STEP_TIME_US);
-        if (lastVolume != AudioVolume::GetInstance()->GetVolume(sessionId, streamType, volumeDeviceClass, &volumes)) {
+        if (lastVolume != AudioVolume::GetInstance()->GetVolume(streamId, streamType, volumeDeviceClass, &volumes)) {
             return;
         }
-        lastEventVolume = AudioVolume::GetInstance()->GetHistoryVolume(sessionId);
+        lastEventVolume = AudioVolume::GetInstance()->GetHistoryVolume(streamId);
         volume = lastEventVolume - volumeStep;
         if (volumeStep > 0) {
             volume = std::max(std::min(volume, volumeHistory), lastVolume);
@@ -795,11 +795,11 @@ void HpaeRendererStreamImpl::OffloadVolumeRmap(uint32_t sessionId, AudioStreamTy
             volume = std::max(std::min(volume, lastVolume), volumeHistory);
         }
         if (IsVolumeSame(lastEventVolume, volume, AUDIO_VOLUME_EPSILON)) {
-            AUDIO_INFO_LOG("sessionId: %{public}d, stop set same volume: %{public}f", sessionId, volume);
+            AUDIO_INFO_LOG("streamId: %{public}d, stop set same volume: %{public}f", streamId, volume);
             return;
         }
-        AUDIO_DEBUG_LOG("sessionId: %{public}d, volume: %{public}f", sessionId, volume);
-        AudioVolume::GetInstance()->SetHistoryVolume(sessionId, volume);
+        AUDIO_DEBUG_LOG("streamId: %{public}d, volume: %{public}f", streamId, volume);
+        AudioVolume::GetInstance()->SetHistoryVolume(streamId, volume);
         audioRendererSinkInstance->SetVolume(volume, volume);
     }
     return;
@@ -822,15 +822,15 @@ int32_t HpaeRendererStreamImpl::OffloadSetVolume()
     AudioStreamType streamType = processConfig_.streamType;
     std::string volumeDeviceClass = deviceClass == DEVICE_CLASS_REMOTE_OFFLOAD ? "remote" : "offload";
     float volume = AudioVolume::GetInstance()->GetVolume(streamIndex_, streamType, volumeDeviceClass, &volumes);
-    AUDIO_INFO_LOG("sessionID %{public}u, deviceClass %{public}s, volume: %{public}f", streamIndex_,
+    AUDIO_INFO_LOG("streamId %{public}u, deviceClass %{public}s, volume: %{public}f", streamIndex_,
         volumeDeviceClass.c_str(), volume);
-    uint32_t sessionId = streamIndex_;
+    uint32_t streamId = streamIndex_;
     if (!IsVolumeSame(volumes.volumeHistory, volume, AUDIO_VOLUME_EPSILON)) {
         if (volumes.durationMs != 0) {
             notEnableRmap = false;
             offloadVolumeRmap_ = std::async(std::launch::async,
-                [this, sessionId, streamType, volumeDeviceClass, deviceClass, deviceNetId] {
-                OffloadVolumeRmap(sessionId, streamType, volumeDeviceClass, deviceClass, deviceNetId);
+                [this, streamId, streamType, volumeDeviceClass, deviceClass, deviceNetId] {
+                OffloadVolumeRmap(streamId, streamType, volumeDeviceClass, deviceClass, deviceNetId);
             });
         } else {
             AudioVolume::GetInstance()->SetHistoryVolume(streamIndex_, volume);
@@ -1009,7 +1009,7 @@ int32_t HpaeRendererStreamImpl::WriteDataFromRingBuffer(bool forceData, int8_t *
         "RingBuffer get readable size failed, size is:%{public}zu", result.size);
     if (preBufSizeInBytes_ > 0 && !preBufDone_.load()) {
         if (result.size < preBufSizeInBytes_) {
-            AUDIO_INFO_LOG("preBuf not ready, readable:%{public}zu preBuf:%{public}zu, sessionId %{public}u",
+            AUDIO_INFO_LOG("preBuf not ready, readable:%{public}zu preBuf:%{public}zu, streamId %{public}u",
                 result.size, preBufSizeInBytes_, streamIndex_);
             return ERROR;
         }
@@ -1032,7 +1032,7 @@ int32_t HpaeRendererStreamImpl::WriteDataFromRingBuffer(bool forceData, int8_t *
     size_t mutePaddingFrames = (byteSizePerFrame_ == 0) ? 0 : (mutePaddingSize / byteSizePerFrame_);
     CHECK_AND_RETURN_RET(mutePaddingFrames != 0, SUCCESS);
     mutePaddingFrames_.fetch_add(mutePaddingFrames);
-    AUDIO_INFO_LOG("Padding mute frames %{public}zu, sessionId %{public}u", mutePaddingFrames, streamIndex_);
+    AUDIO_INFO_LOG("Padding mute frames %{public}zu, streamId %{public}u", mutePaddingFrames, streamIndex_);
     return SUCCESS;
 }
 

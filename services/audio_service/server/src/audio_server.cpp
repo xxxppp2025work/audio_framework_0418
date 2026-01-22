@@ -372,15 +372,15 @@ void ProxyDeathRecipient::OnRemoteDied(const wptr<IRemoteObject> &remote)
     AudioStreamMonitor::GetInstance().OnCallbackAppDied(pid_);
 }
 
-PipeInfoGuard::PipeInfoGuard(uint32_t sessionId)
+PipeInfoGuard::PipeInfoGuard(uint32_t streamId)
 {
-    sessionId_ = sessionId;
+    streamId_ = streamId;
 }
 
 PipeInfoGuard::~PipeInfoGuard()
 {
     if (releaseFlag_) {
-        CoreServiceHandler::GetInstance().UpdateSessionOperation(sessionId_, SESSION_OPERATION_RELEASE,
+        CoreServiceHandler::GetInstance().UpdateSessionOperation(streamId_, SESSION_OPERATION_RELEASE,
             SESSION_OP_MSG_REMOVE_PIPE);
     }
 }
@@ -587,7 +587,7 @@ void AudioServer::OnDataTransferStateChange(const int32_t &pid, const int32_t &c
 }
 
 void AudioServer::OnMuteStateChange(const int32_t &pid, const int32_t &callbackId,
-    const int32_t &uid, const uint32_t &sessionId, const bool &isMuted)
+    const int32_t &uid, const uint32_t &streamId, const bool &isMuted)
 {
     std::shared_ptr<DataTransferStateChangeCallbackInner> callback = nullptr;
     {
@@ -597,7 +597,7 @@ void AudioServer::OnMuteStateChange(const int32_t &pid, const int32_t &callbackI
         callback = audioDataTransferCbMap_[pid];
     }
     CHECK_AND_RETURN_LOG(callback != nullptr, "callback is null");
-    callback->OnMuteStateChange(callbackId, uid, sessionId, isMuted);
+    callback->OnMuteStateChange(callbackId, uid, streamId, isMuted);
 }
 
 void AudioServer::RegisterDataTransferStateChangeCallback()
@@ -647,7 +647,7 @@ void DataTransferStateChangeCallbackInnerImpl::OnDataTransferStateChange(
             (info.streamUsage == STREAM_USAGE_NOTIFICATION_RINGTONE) ||
             (info.streamUsage == STREAM_USAGE_RINGTONE) ||
             (info.streamUsage == STREAM_USAGE_NOTIFICATION)) && info.isBackground) {
-            int32_t ret = PolicyHandler::GetInstance().ClearAudioFocusBySessionID(info.sessionId);
+            int32_t ret = PolicyHandler::GetInstance().ClearAudioFocusBySessionID(info.streamId);
             CHECK_AND_RETURN_LOG(ret == SUCCESS, "focus clear fail");
         }
     }
@@ -663,7 +663,7 @@ void DataTransferStateChangeCallbackInnerImpl::ReportEvent(
     CHECK_AND_RETURN_LOG(bean != nullptr, "bean is nullptr");
 
     bean->Add("IS_PLAYBACK", info.audioMode == AUDIO_MODE_PLAYBACK ? 1 : 0);
-    bean->Add("SESSIONID", static_cast<int32_t>(info.sessionId));
+    bean->Add("SESSIONID", static_cast<int32_t>(info.streamId));
     bean->Add("UID", info.clientUID);
     bean->Add("STREAM_OR_SOURCE_TYPE", info.streamUsage);
     bean->Add("START_TIME", static_cast<uint64_t>(0));
@@ -2625,11 +2625,11 @@ int32_t AudioServer::SetRenderWhitelist(const std::vector<std::string> &list)
     return SUCCESS;
 }
 
-int32_t AudioServer::GetVolumeBySessionId(uint32_t sessionId, float &volume)
+int32_t AudioServer::GetVolumeByStreamId(uint32_t streamId, float &volume)
 {
     bool result = PermissionUtil::VerifySystemPermission();
     CHECK_AND_RETURN_RET_LOG(result, ERR_SYSTEM_PERMISSION_DENIED, "No system permission");
-    return AudioStreamMonitor::GetInstance().GetVolumeBySessionId(sessionId, volume);
+    return AudioStreamMonitor::GetInstance().GetVolumeByStreamId(streamId, volume);
 }
 
 bool AudioServer::CheckVoiceCallRecorderPermission(Security::AccessToken::AccessTokenID tokenId)
@@ -2842,15 +2842,15 @@ int32_t AudioServer::UpdateLatencyTimestamp(const std::string &timestamp, bool i
 }
 
 // LCOV_EXCL_START
-int32_t AudioServer::UpdateDualToneState(bool enable, int32_t sessionId, const std::string &dupSinkName)
+int32_t AudioServer::UpdateDualToneState(bool enable, int32_t streamId, const std::string &dupSinkName)
 {
     int32_t callingUid = IPCSkeleton::GetCallingUid();
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_NOT_SUPPORTED, "refused for %{public}d", callingUid);
 
     if (enable) {
-        return AudioService::GetInstance()->EnableDualStream(static_cast<uint32_t>(sessionId), dupSinkName);
+        return AudioService::GetInstance()->EnableDualStream(static_cast<uint32_t>(streamId), dupSinkName);
     } else {
-        return AudioService::GetInstance()->DisableDualStream(static_cast<uint32_t>(sessionId));
+        return AudioService::GetInstance()->DisableDualStream(static_cast<uint32_t>(streamId));
     }
 }
 // LCOV_EXCL_STOP
@@ -2886,17 +2886,17 @@ int32_t AudioServer::SetSinkMuteForSwitchDevice(const std::string &devceClass, i
     return sink->SetSinkMuteForSwitchDevice(mute);
 }
 
-int32_t AudioServer::UpdateSessionConnectionState(int32_t sessionId, int32_t state)
+int32_t AudioServer::UpdateSessionConnectionState(int32_t streamId, int32_t state)
 {
-    AUDIO_INFO_LOG("Server get sessionID: %{public}d, state: %{public}d", sessionId, state);
+    AUDIO_INFO_LOG("Server get streamId: %{public}d, state: %{public}d", streamId, state);
     int32_t callingUid = IPCSkeleton::GetCallingUid();
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED,
         "Update session connection state refused for %{public}d", callingUid);
     std::shared_ptr<RendererInServer> renderer =
-        AudioService::GetInstance()->GetRendererBySessionID(static_cast<uint32_t>(sessionId));
+        AudioService::GetInstance()->GetRendererBySessionID(static_cast<uint32_t>(streamId));
 
     if (renderer == nullptr) {
-        AUDIO_ERR_LOG("No render in server has sessionID");
+        AUDIO_ERR_LOG("No render in server has streamId");
         return ERROR;
     }
     renderer->OnDataLinkConnectionUpdate(static_cast<IOperation>(state));
@@ -2907,41 +2907,41 @@ int32_t AudioServer::UpdateSessionConnectionState(int32_t sessionId, int32_t sta
     return SUCCESS;
 }
 
-int32_t AudioServer::SetLatestMuteState(uint32_t sessionId, bool muteFlag)
+int32_t AudioServer::SetLatestMuteState(uint32_t streamId, bool muteFlag)
 {
-    AUDIO_INFO_LOG("sessionId_: %{public}u, muteFlag: %{public}d", sessionId, muteFlag);
+    AUDIO_INFO_LOG("streamId_: %{public}u, muteFlag: %{public}d", streamId, muteFlag);
     int32_t callingUid = IPCSkeleton::GetCallingUid();
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED,
         "Refused for %{public}d", callingUid);
-    AudioService::GetInstance()->SetLatestMuteState(sessionId, muteFlag);
+    AudioService::GetInstance()->SetLatestMuteState(streamId, muteFlag);
     return SUCCESS;
 }
 
-int32_t AudioServer::SetSessionMuteState(uint32_t sessionId, bool insert, bool muteFlag)
+int32_t AudioServer::SetStreamMuteState(uint32_t streamId, bool insert, bool muteFlag)
 {
-    AUDIO_INFO_LOG("sessionId_: %{public}u, muteFlag: %{public}d", sessionId, muteFlag);
+    AUDIO_INFO_LOG("streamId_: %{public}u, muteFlag: %{public}d", streamId, muteFlag);
     int32_t callingUid = IPCSkeleton::GetCallingUid();
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED,
         "Refused for %{public}d", callingUid);
-    AudioService::GetInstance()->SetSessionMuteState(sessionId, insert, muteFlag);
+    AudioService::GetInstance()->SetStreamMuteState(streamId, insert, muteFlag);
     return SUCCESS;
 }
 
-int32_t AudioServer::SetNonInterruptMute(uint32_t sessionId, bool muteFlag)
+int32_t AudioServer::SetNonInterruptMute(uint32_t streamId, bool muteFlag)
 {
-    AUDIO_INFO_LOG("sessionId_: %{public}u, muteFlag: %{public}d", sessionId, muteFlag);
+    AUDIO_INFO_LOG("streamId_: %{public}u, muteFlag: %{public}d", streamId, muteFlag);
     int32_t callingUid = IPCSkeleton::GetCallingUid();
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED,
         "Refused for %{public}d", callingUid);
-    AudioService::GetInstance()->SetNonInterruptMute(sessionId, muteFlag);
+    AudioService::GetInstance()->SetNonInterruptMute(streamId, muteFlag);
     return SUCCESS;
 }
 
-int32_t AudioServer::RestoreSession(uint32_t sessionID, const RestoreInfoIpc &restoreInfoIpc)
+int32_t AudioServer::RestoreSession(uint32_t streamId, const RestoreInfoIpc &restoreInfoIpc)
 {
     const RestoreInfo &restoreInfo = restoreInfoIpc.restoreInfo;
     AUDIO_INFO_LOG("restore session: %{public}u, reason: %{public}d, device change reason %{public}d, "
-        "target flag %{public}d", sessionID, restoreInfo.restoreReason, restoreInfo.deviceChangeReason,
+        "target flag %{public}d", streamId, restoreInfo.restoreReason, restoreInfo.deviceChangeReason,
         restoreInfo.targetStreamFlag);
     int32_t callingUid = IPCSkeleton::GetCallingUid();
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_PERMISSION_DENIED,
@@ -2949,12 +2949,12 @@ int32_t AudioServer::RestoreSession(uint32_t sessionID, const RestoreInfoIpc &re
     int32_t tryCount = RESTORE_SESSION_TRY_COUNT;
     RestoreStatus restoreStatus;
     while (tryCount > 0) {
-        restoreStatus = AudioService::GetInstance()->RestoreSession(sessionID, restoreInfo);
+        restoreStatus = AudioService::GetInstance()->RestoreSession(streamId, restoreInfo);
         if (restoreStatus == NEED_RESTORE) {
             return SUCCESS;
         }
         if (restoreStatus == RESTORING) {
-            AUDIO_WARNING_LOG("Session %{public}u is restoring, wait 50ms, tryCount %{public}d", sessionID, tryCount);
+            AUDIO_WARNING_LOG("Session %{public}u is restoring, wait 50ms, tryCount %{public}d", streamId, tryCount);
             usleep(RESTORE_SESSION_RETRY_WAIT_TIME_IN_MS); // Sleep for 50ms and try restore again.
         }
         tryCount--;
@@ -2966,20 +2966,20 @@ int32_t AudioServer::RestoreSession(uint32_t sessionID, const RestoreInfoIpc &re
     return SUCCESS;
 }
 
-int32_t AudioServer::SetOffloadMode(uint32_t sessionId, int32_t state, bool isAppBack)
+int32_t AudioServer::SetOffloadMode(uint32_t streamId, int32_t state, bool isAppBack)
 {
     int32_t callingUid = IPCSkeleton::GetCallingUid();
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_NOT_SUPPORTED, "refused for %{public}d",
         callingUid);
-    return AudioService::GetInstance()->SetOffloadMode(sessionId, state, isAppBack);
+    return AudioService::GetInstance()->SetOffloadMode(streamId, state, isAppBack);
 }
 
-int32_t AudioServer::UnsetOffloadMode(uint32_t sessionId)
+int32_t AudioServer::UnsetOffloadMode(uint32_t streamId)
 {
     int32_t callingUid = IPCSkeleton::GetCallingUid();
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_NOT_SUPPORTED, "refused for %{public}d",
         callingUid);
-    return AudioService::GetInstance()->UnsetOffloadMode(sessionId);
+    return AudioService::GetInstance()->UnsetOffloadMode(streamId);
 }
 // LCOV_EXCL_STOP
 
@@ -3021,9 +3021,9 @@ int32_t AudioServer::GetOfflineAudioEffectChains(std::vector<std::string> &effec
     return ERR_NOT_SUPPORTED;
 }
 
-int32_t AudioServer::GetStandbyStatus(uint32_t sessionId, bool &isStandby, int64_t &enterStandbyTime)
+int32_t AudioServer::GetStandbyStatus(uint32_t streamId, bool &isStandby, int64_t &enterStandbyTime)
 {
-    Trace trace("AudioServer::GetStandbyStatus:" + std::to_string(sessionId));
+    Trace trace("AudioServer::GetStandbyStatus:" + std::to_string(streamId));
 
     // only for native sa calling
     auto type = Security::AccessToken::AccessTokenKit::GetTokenTypeFlag(IPCSkeleton::GetCallingTokenID());
@@ -3033,14 +3033,14 @@ int32_t AudioServer::GetStandbyStatus(uint32_t sessionId, bool &isStandby, int64
 #endif
     CHECK_AND_RETURN_RET_LOG(isAllowed, ERR_INVALID_OPERATION, "not allowed");
 
-    return AudioService::GetInstance()->GetStandbyStatus(sessionId, isStandby, enterStandbyTime);
+    return AudioService::GetInstance()->GetStandbyStatus(streamId, isStandby, enterStandbyTime);
 }
 
-int32_t AudioServer::GenerateSessionId(uint32_t &sessionId)
+int32_t AudioServer::GenerateSessionId(uint32_t &streamId)
 {
     int32_t uid = IPCSkeleton::GetCallingUid();
     CHECK_AND_RETURN_RET_LOG(GENERATE_SESSIONID_UID_SET.count(uid) == 1, ERROR, "uid is %{public}d, not mcu uid", uid);
-    sessionId = CoreServiceHandler::GetInstance().GenerateSessionId();
+    streamId = CoreServiceHandler::GetInstance().GenerateStreamId();
     return SUCCESS;
 }
 
@@ -3432,12 +3432,12 @@ int32_t AudioServer::RestoreAudioWorkgroupPrio(const std::unordered_map<int32_t,
     return AudioResourceService::GetInstance()->RestoreAudioWorkgroupPrio(pid, threads);
 }
 
-int32_t AudioServer::GetPrivacyTypeAudioServer(uint32_t sessionId, int32_t &privacyType, int32_t &ret)
+int32_t AudioServer::GetPrivacyTypeAudioServer(uint32_t streamId, int32_t &privacyType, int32_t &ret)
 {
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifyIsAudio(), ERR_SYSTEM_PERMISSION_DENIED, "not audio calling!");
     AudioPrivacyType type = PRIVACY_TYPE_PUBLIC;
-    ret = AudioService::GetInstance()->GetPrivacyType(sessionId, type);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, SUCCESS, "%{public}u err", sessionId);
+    ret = AudioService::GetInstance()->GetPrivacyType(streamId, type);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, SUCCESS, "%{public}u err", streamId);
     privacyType = static_cast<int32_t>(type);
     return SUCCESS;
 }
@@ -3544,10 +3544,10 @@ int32_t AudioServer::GetRemoteAudioParameter(const std::string& networkId, int32
     return SUCCESS;
 }
 
-int32_t AudioServer::RequestUserPrivacyAuthority(uint32_t sessionId)
+int32_t AudioServer::RequestUserStreamAuthority(uint32_t streamId)
 {
     CHECK_AND_RETURN_RET_LOG(AudioService::GetInstance() != nullptr, ERR_INVALID_OPERATION, "AudioService is nullptr");
-    return AudioService::GetInstance()->RequestUserPrivacyAuthority(sessionId);
+    return AudioService::GetInstance()->RequestUserStreamAuthority(streamId);
 }
 // LCOV_EXCL_STOP
 } // namespace AudioStandard

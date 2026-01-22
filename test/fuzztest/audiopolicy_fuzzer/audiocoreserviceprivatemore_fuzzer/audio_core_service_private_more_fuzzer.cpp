@@ -176,7 +176,7 @@ void TriggerRecreateRendererStreamCallbackFuzzTest(FuzzedDataProvider& fdp)
 {
     shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->callerPid_ = 0;
-    streamDesc->sessionId_ = 0;
+    streamDesc->streamId_ = 0;
     streamDesc->routeFlag_ = GetData<int32_t>() % NUM_2;
     AudioStreamDeviceChangeReasonExt::ExtEnum extEnum = GetData<AudioStreamDeviceChangeReasonExt::ExtEnum>();
     AudioStreamDeviceChangeReasonExt reason(extEnum);
@@ -221,7 +221,7 @@ void ProcessOutputPipeUpdateFuzzTest(FuzzedDataProvider& fdp)
 void TriggerRecreateCapturerStreamCallbackFuzzTest(FuzzedDataProvider& fdp)
 {
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    streamDesc->sessionId_ = GetData<uint32_t>(),
+    streamDesc->streamId_ = GetData<uint32_t>(),
     streamDesc->callerUid_ = 0;
     streamDesc->appInfo_.appUid = 0;
     streamDesc->appInfo_.appPid = 0;
@@ -233,7 +233,7 @@ void TriggerRecreateCapturerStreamCallbackFuzzTest(FuzzedDataProvider& fdp)
     std::shared_ptr<AudioPolicyServerHandler> handler = std::make_shared<AudioPolicyServerHandler>();
     audioCoreService->SetCallbackHandler(handler);
     audioCoreService->TriggerRecreateCapturerStreamCallback(streamDesc);
-    SwitchStreamUtil::RemoveAllRecordBySessionId(streamDesc->sessionId_);
+    SwitchStreamUtil::RemoveAllRecordByStreamId(streamDesc->streamId_);
 }
 
 void ProcessInputPipeUpdateFuzzTest(FuzzedDataProvider& fdp)
@@ -732,7 +732,7 @@ void AudioCoreServicePrivateSetDefaultOutputDeviceFuzzTest(FuzzedDataProvider& f
     }
     uint32_t deviceTypeCount = GetData<uint32_t>() % DeviceTypeVec.size();
     DeviceType deviceType = DeviceTypeVec[deviceTypeCount];
-    uint32_t sessionID = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     StreamUsage streamUsage = GetData<StreamUsage>();
     bool isRunning = GetData<bool>();
     bool skipForce = GetData<bool>();
@@ -749,10 +749,10 @@ void AudioCoreServicePrivateSetDefaultOutputDeviceFuzzTest(FuzzedDataProvider& f
     if (streamDesc == nullptr) {
         return;
     }
-    streamDesc->sessionId_ = sessionID;
+    streamDesc->streamId_ = streamId;
     pipeInfo->streamDescriptors_.push_back(streamDesc);
     audioCoreService->pipeManager_->curPipeList_.push_back(pipeInfo);
-    audioCoreService->SetDefaultOutputDevice(deviceType, sessionID, streamUsage, isRunning, skipForce);
+    audioCoreService->SetDefaultOutputDevice(deviceType, streamId, streamUsage, isRunning, skipForce);
 }
 
 void AudioCoreServicePrivateSleepForSwitchDeviceFuzzTest(FuzzedDataProvider& fdp)

@@ -89,10 +89,10 @@ interface IAudioPolicy {
     void SetMicrophoneMuteAudioConfig([in] boolean isMute);
     void IsMicrophoneMuteLegacy([out] boolean retIsMute);
     void IsMicrophoneMute([out] boolean retIsMute);
-    void SetAudioInterruptCallback([in] unsigned int sessionID, [in] IRemoteObject object, [in] unsigned int clientUid, [in] int zoneId); /* zoneID default value: 0 -- local device */
-    void UnsetAudioInterruptCallback([in] unsigned int sessionID, [in] int zoneID);
-    void SetAudioRouteCallback([in] unsigned int sessionID, [in] IRemoteObject object, [in] unsigned int clientUid);
-    void UnsetAudioRouteCallback([in] unsigned int sessionID);
+    void SetAudioInterruptCallback([in] unsigned int streamId, [in] IRemoteObject object, [in] unsigned int clientUid, [in] int zoneId); /* zoneID default value: 0 -- local device */
+    void UnsetAudioInterruptCallback([in] unsigned int streamId, [in] int zoneID);
+    void SetAudioRouteCallback([in] unsigned int streamId, [in] IRemoteObject object, [in] unsigned int clientUid);
+    void UnsetAudioRouteCallback([in] unsigned int streamId);
     void SetQueryClientTypeCallback([in] IRemoteObject object);
     void SetAudioClientInfoMgrCallback([in] IRemoteObject object);
     void SetAudioVKBInfoMgrCallback([in] IRemoteObject object);
@@ -114,8 +114,8 @@ interface IAudioPolicy {
     void SelectOutputDevice([in] sptr<AudioRendererFilter> audioRendererFilter, [in] List<sharedptr<AudioDeviceDescriptor>> audioDeviceDescriptors, [in] int audioDeviceSelectMode);
     void GetSelectedDeviceInfo([in] int uid, [in] int pid, [in] int streamType, [out] String retStr);
     void SelectInputDevice([in] sptr<AudioCapturerFilter> audioCapturerFilter, [in] List<sharedptr<AudioDeviceDescriptor>> audioDeviceDescriptors);
-    void CreateRendererClient([inout] sharedptr<AudioStreamDescriptor> streamDesc, [out] unsigned int flag, [inout] unsigned int sessionId, [out] String networkId);
-    void CreateCapturerClient([in] sharedptr<AudioStreamDescriptor> streamDesc, [out] unsigned int flag, [inout] unsigned int sessionId);
+    void CreateRendererClient([inout] sharedptr<AudioStreamDescriptor> streamDesc, [out] unsigned int flag, [inout] unsigned int streamId, [out] String networkId);
+    void CreateCapturerClient([in] sharedptr<AudioStreamDescriptor> streamDesc, [out] unsigned int flag, [inout] unsigned int streamId);
     void RegisterTracker([in] int mode, [in] AudioStreamChangeInfo streamChangeInfo, [in] IRemoteObject object);
     void UpdateTracker([in] int mode, [in] AudioStreamChangeInfo streamChangeInfo);
     void GetCurrentRendererChangeInfos([out] List<sharedptr<AudioRendererChangeInfo>> audioRendererChangeInfos);
@@ -144,7 +144,7 @@ interface IAudioPolicy {
     void GetSystemVolumeInDb([in] int volumeType, [in] int volumeLevel, [in] int deviceType, [out] float retVolume);
     void QueryEffectSceneMode([out] SupportedEffectConfig supportedEffectConfig);
     void GetHardwareOutputSamplingRate([in] sharedptr<AudioDeviceDescriptor> desc, [out] int ret);
-    void GetAudioCapturerMicrophoneDescriptors([in] int sessionId, [out] List<sptr<MicrophoneDescriptor>> retMicList);
+    void GetAudioCapturerMicrophoneDescriptors([in] int streamId, [out] List<sptr<MicrophoneDescriptor>> retMicList);
     void GetAvailableMicrophones([out] List<sptr<MicrophoneDescriptor>> retMicList);
     void SetDeviceAbsVolumeSupported([in] String macAddress, [in] boolean support, [in] int volume);
     void IsAbsVolumeScene([out] boolean retVolume);
@@ -167,11 +167,11 @@ interface IAudioPolicy {
     void IsHeadTrackingSupported([out] boolean ret);
     void IsHeadTrackingSupportedForDevice([in] String address, [out] boolean ret);
     void UpdateSpatialDeviceState([in] AudioSpatialDeviceState audioSpatialDeviceState);
-    void RegisterSpatializationStateEventListener([in] unsigned int sessionID, [in] int streamUsage, [in] IRemoteObject object);
+    void RegisterSpatializationStateEventListener([in] unsigned int streamId, [in] int streamUsage, [in] IRemoteObject object);
     void ConfigDistributedRoutingRole([in] sharedptr<AudioDeviceDescriptor> descriptor, [in] int type);
     void SetDistributedRoutingRoleCallback([in] IRemoteObject object);
     void UnsetDistributedRoutingRoleCallback();
-    void UnregisterSpatializationStateEventListener([in] unsigned int sessionID);
+    void UnregisterSpatializationStateEventListener([in] unsigned int streamId);
     void RegisterPolicyCallbackClient(
         [in] IRemoteObject object,
         [in] int zoneID /* default value: 0 -- local device */);
@@ -231,7 +231,7 @@ interface IAudioPolicy {
     void GetInputDevice([in] sptr<AudioCapturerFilter> audioCapturerFilter, [out] List<sharedptr<AudioDeviceDescriptor>> retDevicesList);
     void SetAudioDeviceAnahsCallback([in] IRemoteObject object);
     void UnsetAudioDeviceAnahsCallback();
-    void IsAllowedPlayback([in] int uid, [in] int pid, [in] unsigned int sessionId, [in] int streamUsage, [out] boolean isAllowed, [out] boolean silentControl);
+    void IsAllowedPlayback([in] int uid, [in] int pid, [in] unsigned int streamId, [in] int streamUsage, [out] boolean isAllowed, [out] boolean silentControl);
     void SetVoiceRingtoneMute([in] boolean isMute);
     void SetCallbackRendererInfo([in] AudioRendererInfo rendererInfo, [in] int uid);
     void SetCallbackCapturerInfo([in] AudioCapturerInfo capturerInfo);

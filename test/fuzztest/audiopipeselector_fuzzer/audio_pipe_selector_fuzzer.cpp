@@ -99,7 +99,7 @@ void ConvertStreamDescToPipeInfoFuzzTest(FuzzedDataProvider& fdp)
 {
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->routeFlag_ = 1;
-    streamDesc->sessionId_ = GetData<uint32_t>();
+    streamDesc->streamId_ = GetData<uint32_t>();
     streamDesc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     streamDesc->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_SPEAKER;
     streamDesc->newDeviceDescs_.front()->networkId_ = "0";

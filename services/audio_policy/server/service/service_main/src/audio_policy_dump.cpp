@@ -475,7 +475,7 @@ void AudioPolicyDump::AdjustVolumeAppend(std::vector<AdjustStreamVolumeInfo> adj
     if (adjustInfo.size() > 0) {
         for (const auto &item : adjustInfo) {
             AppendFormat(dumpString, " - VolumeValue: %f  ", item.volume);
-            AppendFormat(dumpString, "SessionId: %u  ", item.sessionId);
+            AppendFormat(dumpString, "SessionId: %u  ", item.streamId);
             AppendFormat(dumpString, "InvocationTime: %s\n", item.invocationTime.c_str());
         }
     } else {
@@ -540,7 +540,7 @@ void AudioPolicyDump::AudioStreamDump(std::string &dumpString)
         }
         AppendFormat(dumpString, " - rendererStatus : %d\n", (*it)->rendererState);
         AppendFormat(dumpString, " - clientUID : %d\n", (*it)->clientUID);
-        AppendFormat(dumpString, " - streamId : %d\n", (*it)->sessionId);
+        AppendFormat(dumpString, " - streamId : %d\n", (*it)->streamId);
         AppendFormat(dumpString, " - deviceType : %d\n", (*it)->outputDeviceInfo.deviceType_);
         AppendFormat(dumpString, " - contentType : %d\n", (*it)->rendererInfo.contentType);
         AppendFormat(dumpString, " - streamUsage : %d\n", (*it)->rendererInfo.streamUsage);
@@ -565,7 +565,7 @@ void AudioPolicyDump::GetCapturerStreamDump(std::string &dumpString)
             AppendFormat(dumpString, " - fast AudioCapturer stream:\n");
         }
         AppendFormat(dumpString, " - clientUID : %d\n", (*it)->clientUID);
-        AppendFormat(dumpString, " - streamId : %d\n", (*it)->sessionId);
+        AppendFormat(dumpString, " - streamId : %d\n", (*it)->streamId);
         AppendFormat(dumpString, " - is muted : %s\n", (*it)->muted ? "true" : "false");
         AppendFormat(dumpString, " - deviceType : %d\n", (*it)->inputDeviceInfo.deviceType_);
         AppendFormat(dumpString, " - samplingRate : %d\n", (*it)->capturerInfo.samplingRate);

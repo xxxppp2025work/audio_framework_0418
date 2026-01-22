@@ -384,10 +384,10 @@ void AudioPolicyServiceNotifyCapturerAddedFuzztest(const uint8_t *rawData, size_
         return;
     }
 
-    uint32_t sessionId = GetData<uint32_t>() % NUM_2;
+    uint32_t streamId = GetData<uint32_t>() % NUM_2;
     AudioStreamInfo streamInfo;
     AudioCapturerInfo capturerInfo;
-    GetServerPtr()->audioPolicyService_.NotifyCapturerAdded(capturerInfo, streamInfo, sessionId);
+    GetServerPtr()->audioPolicyService_.NotifyCapturerAdded(capturerInfo, streamInfo, streamId);
 }
 
 void AudioPolicyServiceNotifyWakeUpCapturerRemovedFuzztest(const uint8_t *rawData, size_t size)
@@ -888,8 +888,8 @@ void AudioPolicyServiceNotifyCapturerRemovedFuzztest(const uint8_t *rawData, siz
 {
     if (rawData == nullptr || size < LIMITSIZE) {
     }
-    uint64_t sessionId = GetData<uint64_t>() % NUM_2;
-    GetServerPtr()->audioPolicyService_.NotifyCapturerRemoved(sessionId);
+    uint64_t streamId = GetData<uint64_t>() % NUM_2;
+    GetServerPtr()->audioPolicyService_.NotifyCapturerRemoved(streamId);
 }
 
 void AudioPolicyServiceUpdateSpatializationSupportedFuzztest(const uint8_t *rawData, size_t size)

@@ -37,7 +37,7 @@ public:
     float GetClientVolume();
     void SetFadeState(IOperation operation);
     void ResetVolume();
-    uint64_t GetLatency(uint32_t sessionId = 0) override;
+    uint64_t GetLatency(uint32_t streamId = 0) override;
 protected:
     HpaePcmBuffer *SignalProcess(const std::vector<HpaePcmBuffer *> &inputs) override;
 private:

@@ -45,20 +45,20 @@ int32_t HpaeAdapterManager::CreateRender(AudioProcessConfig processConfig, std::
     std::optional<std::string_view> originDeviceName)
 {
     AUDIO_DEBUG_LOG("Create renderer start");
-    uint32_t sessionId = 0;
-    sessionId = processConfig.originalSessionId;
+    uint32_t streamId = 0;
+    streamId = processConfig.originalSessionId;
     if (managerType_ == DUP_PLAYBACK || managerType_ == DUAL_PLAYBACK ||
         processConfig.originalSessionId < MIN_STREAMID || processConfig.originalSessionId > MAX_STREAMID) {
-        sessionId = CoreServiceHandler::GetInstance().GenerateSessionId();
+        streamId = CoreServiceHandler::GetInstance().GenerateStreamId();
     }
-    processConfig.originalSessionId = sessionId;
-    AUDIO_INFO_LOG("Create [%{public}d] type renderer:[%{public}u]", managerType_, sessionId);
+    processConfig.originalSessionId = streamId;
+    AUDIO_INFO_LOG("Create [%{public}d] type renderer:[%{public}u]", managerType_, streamId);
     std::string deviceName = "";
     int32_t ret = GetDeviceNameForConnect(processConfig, processConfig.originalSessionId, deviceName);
     CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, ERROR_INVALID_PARAM,
         HILOG_COMM_ERROR("[CreateRender]get devicename err: %{public}d", ret));
     if (managerType_ != DUP_PLAYBACK && managerType_ != DUAL_PLAYBACK) {
-        deviceName = CoreServiceHandler::GetInstance().GetModuleNameBySessionId(sessionId);
+        deviceName = CoreServiceHandler::GetInstance().GetModuleNameBySessionId(streamId);
     }
     if (deviceName == "") {
         AUDIO_INFO_LOG("sink name is null");
@@ -69,24 +69,24 @@ int32_t HpaeAdapterManager::CreateRender(AudioProcessConfig processConfig, std::
     std::shared_ptr<IRendererStream> rendererStream = CreateRendererStream(processConfig, deviceName);
     CHECK_AND_CALL_FUNC_RETURN_RET(rendererStream != nullptr, ERR_DEVICE_INIT,
         HILOG_COMM_ERROR("[CreateRender]Failed to init pa stream!"));
-    SetHighResolution(processConfig, sessionId);
-    rendererStream->SetStreamIndex(sessionId);
+    SetHighResolution(processConfig, streamId);
+    rendererStream->SetStreamIndex(streamId);
     std::lock_guard<std::mutex> lock(streamMapMutex_);
-    rendererStreamMap_[sessionId] = rendererStream;
+    rendererStreamMap_[streamId] = rendererStream;
     stream = rendererStream;
 
     if (managerType_ == DUP_PLAYBACK || managerType_ == DUAL_PLAYBACK) {
-        AUDIO_INFO_LOG("renderer:%{public}u is DUP or DUAL, not need add to sink vecotr", sessionId);
+        AUDIO_INFO_LOG("renderer:%{public}u is DUP or DUAL, not need add to sink vecotr", streamId);
         return SUCCESS;
     }
 
     std::lock_guard<std::mutex> mutex(sinkInputsMutex_);
     SinkInput sinkInput;
-    sinkInput.streamId = static_cast<int32_t>(sessionId);
+    sinkInput.streamId = static_cast<int32_t>(streamId);
     sinkInput.streamType = processConfig.streamType;
     sinkInput.uid = processConfig.appInfo.appUid;
     sinkInput.pid = processConfig.appInfo.appPid;
-    sinkInput.paStreamId = sessionId;
+    sinkInput.paStreamId = streamId;
     sinkInputs_.push_back(sinkInput);
     return SUCCESS;
 }
@@ -180,7 +180,7 @@ int32_t HpaeAdapterManager::GetStreamCount() const noexcept
     }
 }
 
-int32_t HpaeAdapterManager::GetDeviceNameForConnect(AudioProcessConfig processConfig, uint32_t sessionId,
+int32_t HpaeAdapterManager::GetDeviceNameForConnect(AudioProcessConfig processConfig, uint32_t streamId,
     std::string &deviceName)
 {
     deviceName = "";
@@ -199,7 +199,7 @@ int32_t HpaeAdapterManager::GetDeviceNameForConnect(AudioProcessConfig processCo
             deviceName = std::string(REMOTE_CAST_INNER_CAPTURER_SINK_NAME);
         }
         return PolicyHandler::GetInstance().NotifyCapturerAdded(processConfig.capturerInfo,
-            processConfig.streamInfo, sessionId);
+            processConfig.streamInfo, streamId);
     } else if (managerType_ == DUP_PLAYBACK) {
         deviceName = std::string(INNER_CAPTURER_SINK) + std::to_string(processConfig.innerCapId);
     } else if (managerType_ == DUAL_PLAYBACK) {
@@ -212,13 +212,13 @@ int32_t HpaeAdapterManager::CreateCapturer(AudioProcessConfig processConfig, std
 {
     AUDIO_DEBUG_LOG("Create capturer start");
     CHECK_AND_RETURN_RET_LOG(managerType_ == RECORDER, ERROR, "Invalid managerType:%{public}d", managerType_);
-    uint32_t sessionId = processConfig.originalSessionId;
+    uint32_t streamId = processConfig.originalSessionId;
     if (processConfig.originalSessionId < MIN_STREAMID || processConfig.originalSessionId > MAX_STREAMID) {
-        sessionId = CoreServiceHandler::GetInstance().GenerateSessionId();
-        AUDIO_ERR_LOG("Create capturer originalSessionId is error %{public}d, get new sessionId:%{public}u",
-            processConfig.originalSessionId, sessionId);
+        streamId = CoreServiceHandler::GetInstance().GenerateStreamId();
+        AUDIO_ERR_LOG("Create capturer originalSessionId is error %{public}d, get new streamId:%{public}u",
+            processConfig.originalSessionId, streamId);
     }
-    processConfig.originalSessionId = sessionId;
+    processConfig.originalSessionId = streamId;
 
     std::string deviceName = "";
     int32_t ret = GetDeviceNameForConnect(processConfig, processConfig.originalSessionId, deviceName);
@@ -228,7 +228,7 @@ int32_t HpaeAdapterManager::CreateCapturer(AudioProcessConfig processConfig, std
     if (sourceType != SOURCE_TYPE_PLAYBACK_CAPTURE &&
         sourceType != SOURCE_TYPE_REMOTE_CAST &&
         sourceType != SOURCE_TYPE_WAKEUP) {
-        deviceName = CoreServiceHandler::GetInstance().GetModuleNameBySessionId(sessionId);
+        deviceName = CoreServiceHandler::GetInstance().GetModuleNameBySessionId(streamId);
     }
     if (deviceName == "") {
         AUDIO_INFO_LOG("source name is null");
@@ -238,9 +238,9 @@ int32_t HpaeAdapterManager::CreateCapturer(AudioProcessConfig processConfig, std
     std::shared_ptr<ICapturerStream> capturerStream = CreateCapturerStream(processConfig, deviceName);
     CHECK_AND_CALL_FUNC_RETURN_RET(capturerStream != nullptr, ERR_DEVICE_INIT,
         HILOG_COMM_ERROR("[CreateCapturer]Failed to init pa stream"));
-    capturerStream->SetStreamIndex(sessionId);
+    capturerStream->SetStreamIndex(streamId);
     std::lock_guard<std::mutex> lock(streamMapMutex_);
-    capturerStreamMap_[sessionId] = capturerStream;
+    capturerStreamMap_[streamId] = capturerStream;
     stream = capturerStream;
     return SUCCESS;
 }
@@ -330,7 +330,7 @@ void HpaeAdapterManager::GetAllSinkInputs(std::vector<SinkInput> &sinkInputs)
     return;
 }
 
-void HpaeAdapterManager::SetHighResolution(AudioProcessConfig &processConfig, uint32_t sessionId)
+void HpaeAdapterManager::SetHighResolution(AudioProcessConfig &processConfig, uint32_t streamId)
 {
     if (processConfig.audioMode != AUDIO_MODE_PLAYBACK) {
         return;
@@ -342,7 +342,7 @@ void HpaeAdapterManager::SetHighResolution(AudioProcessConfig &processConfig, ui
     if (spatializationEnabled == false && isHighResolutionExist_ == false && CheckHighResolution(processConfig)) {
         AUDIO_INFO_LOG("current stream marked as high resolution");
         isHighResolutionExist_ = true;
-        highResolutionIndex_ = sessionId;
+        highResolutionIndex_ = streamId;
     } else {
         AUDIO_INFO_LOG("current stream marked as non-high resolution");
     }

@@ -228,7 +228,7 @@ HWTEST_F(AudioSessionNewUnitTest, EnableSingleVoipStreamDefaultOutputDevice_004,
     interrupt.streamId = 2;
 
     auto streamDesc = std::make_shared<AudioStreamDescriptor>();
-    streamDesc->sessionId_ = 2;
+    streamDesc->streamId_ = 2;
     streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_VOICE_MESSAGE;
     streamDesc->streamStatus_ = STREAM_STATUS_STARTED;
 

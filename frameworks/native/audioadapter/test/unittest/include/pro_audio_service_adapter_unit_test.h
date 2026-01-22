@@ -26,7 +26,7 @@ public:
     {
         AUDIO_WARNING_LOG("Destructor ProAudioServiceCallbackTest");
     }
-    void OnAudioStreamRemoved(const uint64_t sessionId)
+    void OnAudioStreamRemoved(const uint64_t streamId)
     {}
     void OnSetVolumeDbCb()
     {}

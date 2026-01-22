@@ -229,7 +229,7 @@ HWTEST(SleAudioDeviceManagerUnitTest, MixAudioDeviceTest_004, TestSize.Level1)
     EXPECT_EQ(ret, SUCCESS);
 
     uint32_t element = 100;
-    sleAudioDeviceManager_->startedSleStreamType_[device][streamType].sessionIds.insert(element);
+    sleAudioDeviceManager_->startedSleStreamType_[device][streamType].streamIds.insert(element);
     ret = sleAudioDeviceManager_->StartPlaying(device, streamType);
     EXPECT_EQ(ret, SUCCESS);
 
@@ -959,15 +959,15 @@ HWTEST(SleAudioDeviceManagerUnitTest, UpdateStreamTypeMap_001, TestSize.Level1)
 
     std::string deviceAddr = "1234567890";
     uint32_t streamType = 1;
-    uint32_t sessionId = 1000;
+    uint32_t streamId = 1000;
     bool isAdd = true;
 
-    sleAudioDeviceManager_->UpdateStreamTypeMap(deviceAddr, streamType, sessionId, isAdd);
+    sleAudioDeviceManager_->UpdateStreamTypeMap(deviceAddr, streamType, streamId, isAdd);
     int32_t ret = sleAudioDeviceManager_->StartPlaying(deviceAddr, streamType);
     EXPECT_EQ(ret, SUCCESS);
 
     isAdd = false;
-    sleAudioDeviceManager_->UpdateStreamTypeMap(deviceAddr, streamType, sessionId, isAdd);
+    sleAudioDeviceManager_->UpdateStreamTypeMap(deviceAddr, streamType, streamId, isAdd);
     ret = sleAudioDeviceManager_->StopPlaying(deviceAddr, streamType);
     EXPECT_EQ(ret, SUCCESS);
 }
@@ -988,7 +988,7 @@ HWTEST(SleAudioDeviceManagerUnitTest, UpdateSleStreamTypeCount_001, TestSize.Lev
     std::shared_ptr<AudioStreamDescriptor> streamDesc =
         std::make_shared<AudioStreamDescriptor>();
     bool isRemoved = false;
-    streamDesc->sessionId_ = 1000;
+    streamDesc->streamId_ = 1000;
     streamDesc->audioMode_ = AUDIO_MODE_PLAYBACK;
     streamDesc->rendererInfo_ = AudioRendererInfo();
     streamDesc->rendererInfo_.streamUsage = STREAM_USAGE_MEDIA;
@@ -1037,7 +1037,7 @@ HWTEST(SleAudioDeviceManagerUnitTest, UpdateSleStreamTypeCount_002, TestSize.Lev
     std::shared_ptr<AudioStreamDescriptor> streamDesc =
         std::make_shared<AudioStreamDescriptor>();
     bool isRemoved = false;
-    streamDesc->sessionId_ = 1000;
+    streamDesc->streamId_ = 1000;
     streamDesc->audioMode_ = AUDIO_MODE_RECORD;
     streamDesc->capturerInfo_ = AudioCapturerInfo();
     streamDesc->capturerInfo_.sourceType = SOURCE_TYPE_VIRTUAL_CAPTURE;

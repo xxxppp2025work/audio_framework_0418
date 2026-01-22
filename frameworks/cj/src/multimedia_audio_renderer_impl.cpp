@@ -488,13 +488,13 @@ uint32_t MMAAudioRendererImpl::GetStreamId(int32_t* errorCode)
         *errorCode = CJ_ERR_SYSTEM;
         return CJ_ERR_INVALID_RETURN_VALUE;
     }
-    uint32_t sessionId = 0;
-    auto ret = audioRenderer_->GetAudioStreamId(sessionId);
+    uint32_t streamId = 0;
+    auto ret = audioRenderer_->GetAudioStreamId(streamId);
     if (ret != SUCCESS_CODE) {
         AUDIO_ERR_LOG("Get StreamId failed.");
         *errorCode = CJ_ERR_INVALID_VALUE;
     }
-    return sessionId;
+    return streamId;
 }
 
 void MMAAudioRendererImpl::Stop(int32_t* errorCode)

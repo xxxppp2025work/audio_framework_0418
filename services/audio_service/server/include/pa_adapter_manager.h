@@ -95,9 +95,9 @@ private:
     int32_t ResetPaContext();
     int32_t InitPaContext();
     int32_t HandleMainLoopStart();
-    pa_stream *InitPaStream(AudioProcessConfig processConfig, uint32_t sessionId, bool isRecording);
+    pa_stream *InitPaStream(AudioProcessConfig processConfig, uint32_t streamId, bool isRecording);
     int32_t SetPaProplist(pa_proplist *propList, pa_channel_map &map, AudioProcessConfig &processConfig,
-        const std::string &streamName, uint32_t sessionId);
+        const std::string &streamName, uint32_t streamId);
     std::shared_ptr<IRendererStream> CreateRendererStream(AudioProcessConfig processConfig, pa_stream *paStream);
     std::shared_ptr<ICapturerStream> CreateCapturerStream(AudioProcessConfig processConfig, pa_stream *paStream);
     int32_t ConnectStreamToPA(pa_stream *paStream, pa_sample_spec sampleSpec,
@@ -120,9 +120,9 @@ private:
     pa_sample_spec ConvertToPAAudioParams(AudioProcessConfig processConfig);
 
     int32_t GetDeviceNameForConnect(AudioProcessConfig processConfig,
-        uint32_t sessionId, std::string &deviceName);
+        uint32_t streamId, std::string &deviceName);
 
-    void SetHighResolution(pa_proplist *propList, AudioProcessConfig &processConfig, uint32_t sessionId);
+    void SetHighResolution(pa_proplist *propList, AudioProcessConfig &processConfig, uint32_t streamId);
     bool CheckHighResolution(const AudioProcessConfig &processConfig);
     void SetRecordProplist(pa_proplist *propList, AudioProcessConfig &processConfig);
     void SetPlaybackProplist(pa_proplist *propList, AudioProcessConfig &processConfig);

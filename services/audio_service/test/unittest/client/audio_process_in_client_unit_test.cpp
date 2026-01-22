@@ -33,7 +33,7 @@ public:
     MOCK_METHOD(int32_t, ResolveBufferBaseAndGetServerSpanSize,
         (std::shared_ptr<OHAudioBufferBase> buffer, uint32_t &spanSizeInFrame), (override));
 
-    MOCK_METHOD(int32_t, GetSessionId, (uint32_t &sessionId), (override));
+    MOCK_METHOD(int32_t, GetStreamId(), (uint32_t &streamId), (override));
     MOCK_METHOD(int32_t, Start, (), (override));
     MOCK_METHOD(int32_t, Pause, (bool isFlush), (override));
     MOCK_METHOD(int32_t, Resume, (), (override));
@@ -57,7 +57,7 @@ public:
     MOCK_METHOD(int32_t, SetUnderrunCount, (uint32_t underrunCnt), (override));
 
     MOCK_METHOD(int32_t, SaveAdjustStreamVolumeInfo,
-        (float volume, uint32_t sessionId, const std::string &adjustTime, uint32_t code), (override));
+        (float volume, uint32_t streamId, const std::string &adjustTime, uint32_t code), (override));
 
     MOCK_METHOD(int32_t, SetAudioHapticsSyncId, (int32_t audioHapticsSyncId), (override));
 
@@ -2249,8 +2249,8 @@ HWTEST(AudioProcessInClientUnitTest, AudioProcessInClientInner_105, TestSize.Lev
 
     ASSERT_TRUE(ptrAudioProcessInClientInner != nullptr);
 
-    uint32_t sessionId = 0;
-    auto ret = ptrAudioProcessInClientInner->GetSessionID(sessionId);
+    uint32_t streamId = 0;
+    auto ret = ptrAudioProcessInClientInner->GetStreamID(streamId);
     EXPECT_EQ(ret, SUCCESS);
 }
 

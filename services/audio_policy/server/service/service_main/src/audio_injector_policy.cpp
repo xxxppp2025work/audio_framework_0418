@@ -212,7 +212,7 @@ void AudioInjectorPolicy::RebuildCaptureInjector(uint32_t streamId)
         CHECK_AND_CONTINUE_LOG(pipe != nullptr, "Injector::pipeInfo is nullptr");
         for (const auto &stream : pipe->streamDescriptors_) {
             CHECK_AND_CONTINUE_LOG(stream != nullptr, "Injector::stream is nullptr");
-            if (stream->sessionId_ == streamId) {
+            if (stream->streamId_ == streamId) {
                 paIndex = pipe->paIndex_;
                 streamDesc = stream;
             }
@@ -326,7 +326,7 @@ std::shared_ptr<AudioPipeInfo> AudioInjectorPolicy::FindCaptureVoipPipe(
             if ((stream->routeFlag_ & AUDIO_INPUT_FLAG_NORMAL) &&
                     stream->capturerInfo_.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION) {
                 voipPipe = pipe;
-                streamId = stream->sessionId_;
+                streamId = stream->streamId_;
                 break;
             } else if (stream->routeFlag_ & (AUDIO_INPUT_FLAG_FAST | AUDIO_INPUT_FLAG_VOIP)) {
                 voipPipe = pipe;
@@ -347,7 +347,7 @@ std::shared_ptr<AudioPipeInfo> AudioInjectorPolicy::FindPipeByStreamId(
             CHECK_AND_CONTINUE_LOG(stream != nullptr, "Injector::stream is nullptr");
             bool isRunning = stream->IsRunning();
             CHECK_AND_CONTINUE_LOG(isRunning == true, "Injector::isRunning is false");
-            if (streamId == stream->sessionId_) {
+            if (streamId == stream->streamId_) {
                 voipPipe = pipe;
                 type = NORMAL_VOIP;
                 break;

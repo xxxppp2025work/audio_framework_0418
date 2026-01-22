@@ -118,7 +118,7 @@ private:
     SleAudioDeviceManager() = default;
     virtual ~SleAudioDeviceManager() = default;
 
-    void UpdateStreamTypeMap(const std::string &deviceAddr, uint32_t streamType, uint32_t sessionId, bool isAdd);
+    void UpdateStreamTypeMap(const std::string &deviceAddr, uint32_t streamType, uint32_t streamId, bool isAdd);
     bool IsNearlinkDevice(DeviceType deviceType);
     bool IsMoveToNearlinkDevice(const std::shared_ptr<AudioStreamDescriptor> &streamDesc);
     bool IsNearlinkMoveToOtherDevice(const std::shared_ptr<AudioStreamDescriptor> &streamDesc);
@@ -131,7 +131,7 @@ private:
     std::mutex startedSleStreamTypeMutex_;
     // Maps device MAC -> (stream type -> StreamTypeInfo (set of session IDs, flag of isStarted))
     struct StreamTypeInfo {
-        std::unordered_set<uint32_t> sessionIds;
+        std::unordered_set<uint32_t> streamIds;
         bool isStarted = false;
     };
     std::unordered_map<std::string, std::unordered_map<uint32_t, StreamTypeInfo>> startedSleStreamType_;

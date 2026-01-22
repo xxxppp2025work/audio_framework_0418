@@ -84,7 +84,7 @@ public:
     virtual void OnGetAudioEffectPropertyCb(int32_t result) override;
     virtual void OnGetAudioEnhancePropertyCbV3(int32_t result) override;
     virtual void OnGetAudioEnhancePropertyCb(int32_t result) override;
-    virtual void HandleSourceAudioStreamRemoved(uint32_t sessionId) override;
+    virtual void HandleSourceAudioStreamRemoved(uint32_t streamId) override;
     virtual bool IsChannelLayoutSupportedForDspEffect(AudioChannelLayout channelLayout) override;
     void updateCollaborativeProductId(const std::string &productId) override;
     void LoadCollaborationConfig() override;

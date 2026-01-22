@@ -98,7 +98,7 @@ public:
         getAudioEnhancePropertyResult_ = result;
     }
 
-    void HandleSourceAudioStreamRemoved(uint32_t sessionId) override {}
+    void HandleSourceAudioStreamRemoved(uint32_t streamId) override {}
 
     int32_t GetPortId() const noexcept
     {
@@ -209,7 +209,7 @@ public:
     std::vector<uint32_t> sinkInputIdList_;
     std::vector<uint32_t> renderSessionIdList;
     std::vector<uint32_t> captureSessionIdList;
-    std::vector<uint32_t> sessionIdList_;
+    std::vector<uint32_t> streamIdList_;
     std::vector<std::function<void()>> renderStreamFunc_;
     std::vector<std::function<void()>> capturerStreamFunc_;
     std::vector<std::function<void()>> moveStreamFunc_;

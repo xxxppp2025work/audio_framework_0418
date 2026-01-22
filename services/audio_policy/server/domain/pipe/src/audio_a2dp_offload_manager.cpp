@@ -54,8 +54,8 @@ void AudioA2dpOffloadManager::OnA2dpPlayingStateChanged(const std::string &devic
     if (playingState == A2DP_PLAYING) {
         if (state == CONNECTION_STATUS_CONNECTING) {
             AUDIO_INFO_LOG("state change from %{public}d to %{public}d", state, CONNECTION_STATUS_CONNECTED);
-            for (int32_t sessionId : connectionTriggerSessionIds_) {
-                AudioServerProxy::GetInstance().UpdateSessionConnectionStateProxy(sessionId, DATA_LINK_CONNECTED);
+            for (int32_t streamId : connectionTriggerSessionIds_) {
+                AudioServerProxy::GetInstance().UpdateSessionConnectionStateProxy(streamId, DATA_LINK_CONNECTED);
             }
             std::vector<int32_t>().swap(connectionTriggerSessionIds_);
             connectionCV_.notify_all();
@@ -73,16 +73,16 @@ void AudioA2dpOffloadManager::OnA2dpPlayingStateChanged(const std::string &devic
 }
 
 void AudioA2dpOffloadManager::ConnectA2dpOffload(const std::string &deviceAddress,
-    const std::vector<int32_t> &sessionIds)
+    const std::vector<int32_t> &streamIds)
 {
     AUDIO_INFO_LOG("start connecting a2dpOffload for MacAddr:%{public}s.",
         AudioPolicyUtils::GetInstance().GetEncryptAddr(deviceAddress).c_str());
     A2dpOffloadConnectionState state = audioA2dpOffloadFlag_.GetCurrentOffloadConnectedState();
     a2dpOffloadDeviceAddress_ = deviceAddress;
-    connectionTriggerSessionIds_.assign(sessionIds.begin(), sessionIds.end());
+    connectionTriggerSessionIds_.assign(streamIds.begin(), streamIds.end());
 
-    for (int32_t sessionId : connectionTriggerSessionIds_) {
-        AudioServerProxy::GetInstance().UpdateSessionConnectionStateProxy(sessionId, DATA_LINK_CONNECTING);
+    for (int32_t streamId : connectionTriggerSessionIds_) {
+        AudioServerProxy::GetInstance().UpdateSessionConnectionStateProxy(streamId, DATA_LINK_CONNECTING);
     }
 
     if (state == CONNECTION_STATUS_CONNECTED || state == CONNECTION_STATUS_CONNECTING) {
@@ -112,8 +112,8 @@ void AudioA2dpOffloadManager::WaitForConnectionCompleted()
         AUDIO_INFO_LOG("state change from %{public}d to %{public}d",
             audioA2dpOffloadFlag_.GetCurrentOffloadConnectedState(), CONNECTION_STATUS_TIMEOUT);
         audioA2dpOffloadFlag_.SetCurrentOffloadConnectedState(CONNECTION_STATUS_CONNECTED);
-        for (int32_t sessionId : connectionTriggerSessionIds_) {
-            AudioServerProxy::GetInstance().UpdateSessionConnectionStateProxy(sessionId, DATA_LINK_CONNECTED);
+        for (int32_t streamId : connectionTriggerSessionIds_) {
+            AudioServerProxy::GetInstance().UpdateSessionConnectionStateProxy(streamId, DATA_LINK_CONNECTED);
         }
         std::vector<int32_t>().swap(connectionTriggerSessionIds_);
     }
@@ -121,10 +121,10 @@ void AudioA2dpOffloadManager::WaitForConnectionCompleted()
     return;
 }
 
-bool AudioA2dpOffloadManager::IsA2dpOffloadConnecting(int32_t sessionId)
+bool AudioA2dpOffloadManager::IsA2dpOffloadConnecting(int32_t streamId)
 {
     if (audioA2dpOffloadFlag_.GetCurrentOffloadConnectedState() == CONNECTION_STATUS_CONNECTING) {
-        if (std::find(connectionTriggerSessionIds_.begin(), connectionTriggerSessionIds_.end(), sessionId) !=
+        if (std::find(connectionTriggerSessionIds_.begin(), connectionTriggerSessionIds_.end(), streamId) !=
             connectionTriggerSessionIds_.end()) {
             return true;
         }
@@ -137,18 +137,18 @@ bool AudioA2dpOffloadManager::IsA2dpOffloadConnected()
     return audioA2dpOffloadFlag_.GetCurrentOffloadConnectedState() == CONNECTION_STATUS_CONNECTED;
 }
 
-int32_t AudioA2dpOffloadManager::OffloadStartPlaying(const std::vector<int32_t> &sessionIds)
+int32_t AudioA2dpOffloadManager::OffloadStartPlaying(const std::vector<int32_t> &streamIds)
 {
 #ifdef BLUETOOTH_ENABLE
-    if (GetA2dpOffloadFlag() != A2DP_OFFLOAD || sessionIds.size() == 0) {
+    if (GetA2dpOffloadFlag() != A2DP_OFFLOAD || streamIds.size() == 0) {
         return SUCCESS;
     }
     AUDIO_INFO_LOG("a2dpOffloadFlag: %{public}d, sessionCnt: %{public}zu",
-        GetA2dpOffloadFlag(), sessionIds.size());
-    int32_t ret = audioA2dpOffloadFlag_.OffloadStartPlaying(sessionIds);
+        GetA2dpOffloadFlag(), streamIds.size());
+    int32_t ret = audioA2dpOffloadFlag_.OffloadStartPlaying(streamIds);
     A2dpOffloadConnectionState state = audioA2dpOffloadFlag_.GetCurrentOffloadConnectedState();
     if (ret == SUCCESS && (state != CONNECTION_STATUS_CONNECTED)) {
-        ConnectA2dpOffload(Bluetooth::AudioA2dpManager::GetActiveA2dpDevice(), sessionIds);
+        ConnectA2dpOffload(Bluetooth::AudioA2dpManager::GetActiveA2dpDevice(), streamIds);
     }
     return ret;
 #else
@@ -156,15 +156,15 @@ int32_t AudioA2dpOffloadManager::OffloadStartPlaying(const std::vector<int32_t> 
 #endif
 }
 
-int32_t AudioA2dpOffloadManager::OffloadStopPlaying(const std::vector<int32_t> &sessionIds)
+int32_t AudioA2dpOffloadManager::OffloadStopPlaying(const std::vector<int32_t> &streamIds)
 {
 #ifdef BLUETOOTH_ENABLE
-    if (GetA2dpOffloadFlag() != A2DP_OFFLOAD || sessionIds.size() == 0) {
+    if (GetA2dpOffloadFlag() != A2DP_OFFLOAD || streamIds.size() == 0) {
         return SUCCESS;
     }
     AUDIO_PRERELEASE_LOGI("a2dpOffloadFlag: %{public}d, sessionCnt: %{public}zu",
-        GetA2dpOffloadFlag(), sessionIds.size());
-    return audioA2dpOffloadFlag_.OffloadStopPlaying(sessionIds);
+        GetA2dpOffloadFlag(), streamIds.size());
+    return audioA2dpOffloadFlag_.OffloadStopPlaying(streamIds);
 #else
     return SUCCESS;
 #endif
@@ -213,17 +213,17 @@ uint32_t AudioA2dpOffloadManager::UpdateA2dpOffloadFlagCommon(
     std::vector<Bluetooth::A2dpStreamInfo> allRunningA2dpInfos;
     Bluetooth::A2dpStreamInfo tmpA2dpStreamInfo;
     for (auto &changeInfo : rendererChangeInfos) {
-        if (changeInfo->sessionId != startSessionId && changeInfo->rendererState != RENDERER_RUNNING) {
-            allStopSessions.push_back(changeInfo->sessionId);
+        if (changeInfo->streamId != startSessionId && changeInfo->rendererState != RENDERER_RUNNING) {
+            allStopSessions.push_back(changeInfo->streamId);
             continue;
         }
-        allRunningSessions.push_back(changeInfo->sessionId);
+        allRunningSessions.push_back(changeInfo->streamId);
 
         // Generate a2dp info
-        tmpA2dpStreamInfo.sessionId = changeInfo->sessionId;
-        tmpA2dpStreamInfo.streamType = streamCollector_.GetStreamType(changeInfo->sessionId);
+        tmpA2dpStreamInfo.streamId = changeInfo->streamId;
+        tmpA2dpStreamInfo.streamType = streamCollector_.GetStreamType(changeInfo->streamId);
         tmpA2dpStreamInfo.isSpatialAudio = GetSpatialAudio(getSpatialFromService,
-            changeInfo->sessionId, changeInfo->rendererInfo.streamUsage,
+            changeInfo->streamId, changeInfo->rendererInfo.streamUsage,
             sessionIDToSpatializationEnabledMap);
 
         allRunningA2dpInfos.push_back(tmpA2dpStreamInfo);
@@ -240,7 +240,7 @@ uint32_t AudioA2dpOffloadManager::UpdateA2dpOffloadFlagCommon(
 }
 
 bool AudioA2dpOffloadManager::GetSpatialAudio(bool getSpatialFromService,
-    int32_t sessionId, StreamUsage usage,
+    int32_t streamId, StreamUsage usage,
     std::unordered_map<uint32_t, bool> &sessionIDToSpatializationEnabledMap)
 {
     bool isSpatial = false;
@@ -250,8 +250,8 @@ bool AudioA2dpOffloadManager::GetSpatialAudio(bool getSpatialFromService,
                 AudioSpatializationService::GetAudioSpatializationService().GetSpatializationState(usage);
         isSpatial = spatialState.spatializationEnabled;
     } else {
-        if (sessionIDToSpatializationEnabledMap.count(static_cast<uint32_t>(sessionId))) {
-            isSpatial = sessionIDToSpatializationEnabledMap[static_cast<uint32_t>(sessionId)];
+        if (sessionIDToSpatializationEnabledMap.count(static_cast<uint32_t>(streamId))) {
+            isSpatial = sessionIDToSpatializationEnabledMap[static_cast<uint32_t>(streamId)];
         } else {
             isSpatial = false;
         }
@@ -272,7 +272,7 @@ void AudioA2dpOffloadManager::UpdateA2dpOffloadFlagForA2dpDeviceOut()
         if (changeInfo->rendererState != RENDERER_RUNNING) {
             continue;
         }
-        allRunningSessions.push_back(changeInfo->sessionId);
+        allRunningSessions.push_back(changeInfo->streamId);
     }
     OffloadStopPlaying(allRunningSessions);
     SetA2dpOffloadFlag(NO_A2DP_DEVICE);

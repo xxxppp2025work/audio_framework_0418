@@ -38,7 +38,7 @@ public:
     void OnDataTransferStateChange(const int32_t &callbackId,
         const AudioRendererDataTransferStateChangeInfo &info) override;
     void OnMuteStateChange(const int32_t &callbackId, const int32_t &uid,
-        const uint32_t &sessionId, const bool &isMuted) override;
+        const uint32_t &streamId, const bool &isMuted) override;
 private:
     sptr<IStandardAudioServerManagerListener> listener_ = nullptr;
     std::atomic<bool> isFirstOnCapturerStateCallbackSent_ = false;

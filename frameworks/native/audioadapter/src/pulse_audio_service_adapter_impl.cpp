@@ -799,15 +799,15 @@ void PulseAudioServiceAdapterImpl::PaGetSourceOutputNoSignalCb(pa_context *c, co
 
     CHECK_AND_RETURN_LOG(i->proplist != nullptr, "Invalid proplist for source output (%{public}d).", i->index);
 
-    const char *streamSession = pa_proplist_gets(i->proplist, "stream.sessionID");
-    CHECK_AND_RETURN_LOG(streamSession != nullptr, "Invalid stream parameter:sessionID.");
+    const char *streamSession = pa_proplist_gets(i->proplist, "stream.streamId");
+    CHECK_AND_RETURN_LOG(streamSession != nullptr, "Invalid stream parameter:streamId.");
 
     std::stringstream sessionStr;
-    uint32_t sessionID;
+    uint32_t streamId;
     sessionStr << streamSession;
-    sessionStr >> sessionID;
-    AUDIO_INFO_LOG("sessionID %{public}u", sessionID);
-    sourceIndexSessionIDMap.Insert(i->index, sessionID);
+    sessionStr >> streamId;
+    AUDIO_INFO_LOG("streamId %{public}u", streamId);
+    sourceIndexSessionIDMap.Insert(i->index, streamId);
 }
 
 void PulseAudioServiceAdapterImpl::PaGetAllSinkInputsCb(pa_context *c, const pa_sink_input_info *i, int eol,
@@ -854,7 +854,7 @@ void PulseAudioServiceAdapterImpl::PaGetAllSinkInputsCb(pa_context *c, const pa_
         }
     }
     sinkInput.paStreamId = i->index;
-    CastValue<int32_t>(sinkInput.streamId, pa_proplist_gets(i->proplist, "stream.sessionID"));
+    CastValue<int32_t>(sinkInput.streamId, pa_proplist_gets(i->proplist, "stream.streamId"));
     CastValue<int32_t>(sinkInput.uid, pa_proplist_gets(i->proplist, "stream.client.uid"));
     CastValue<int32_t>(sinkInput.pid, pa_proplist_gets(i->proplist, "stream.client.pid"));
     CastValue<uint64_t>(sinkInput.startTime, pa_proplist_gets(i->proplist, "stream.startTime"));
@@ -883,12 +883,12 @@ void PulseAudioServiceAdapterImpl::PaGetAllSourceOutputsCb(pa_context *c, const 
     CHECK_AND_RETURN_LOG(i->proplist != nullptr,
         "Invalid Proplist for source output (%{public}d).", i->index);
 
-    int32_t sessionID = 0;
-    const char *sessionCStr = pa_proplist_gets(i->proplist, "stream.sessionID");
+    int32_t streamId = 0;
+    const char *sessionCStr = pa_proplist_gets(i->proplist, "stream.streamId");
     if (sessionCStr != nullptr) {
         std::stringstream sessionStr;
         sessionStr << sessionCStr;
-        sessionStr >> sessionID;
+        sessionStr >> streamId;
     }
 
     AudioStreamType audioStreamType = STREAM_DEFAULT;
@@ -898,7 +898,7 @@ void PulseAudioServiceAdapterImpl::PaGetAllSourceOutputsCb(pa_context *c, const 
     }
 
     SourceOutput sourceOutput = {};
-    sourceOutput.streamId = sessionID;
+    sourceOutput.streamId = streamId;
     sourceOutput.streamType = audioStreamType;
 
     sourceOutput.paStreamId = i->index;
@@ -925,13 +925,13 @@ void PulseAudioServiceAdapterImpl::ProcessSourceOutputEvent(pa_context *c, pa_su
         userData.release();
         pa_operation_unref(operation);
     } else if ((t & PA_SUBSCRIPTION_EVENT_TYPE_MASK) == PA_SUBSCRIPTION_EVENT_REMOVE) {
-        uint32_t sessionID = 0;
-        if (sourceIndexSessionIDMap.Find(idx, sessionID) == true) {
-            AUDIO_ERR_LOG("sessionID: %{public}d removed", sessionID);
-            g_audioServiceAdapterCallback->OnAudioStreamRemoved(sessionID);
+        uint32_t streamId = 0;
+        if (sourceIndexSessionIDMap.Find(idx, streamId) == true) {
+            AUDIO_ERR_LOG("streamId: %{public}d removed", streamId);
+            g_audioServiceAdapterCallback->OnAudioStreamRemoved(streamId);
             sourceIndexSessionIDMap.Erase(idx);
         } else {
-            AUDIO_ERR_LOG("cannot find sessionID in sourceIndexSessionIDMap");
+            AUDIO_ERR_LOG("cannot find streamId in sourceIndexSessionIDMap");
         }
     }
 }

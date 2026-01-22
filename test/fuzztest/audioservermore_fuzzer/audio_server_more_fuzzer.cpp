@@ -260,10 +260,10 @@ void AudioServerUpdateDualToneStateTest(const uint8_t* rawData, size_t size)
     MessageParcel data;
     data.WriteInterfaceToken(FORMMGR_INTERFACE_TOKEN);
     bool enable = *reinterpret_cast<const bool*>(rawData);
-    int32_t sessionId = *reinterpret_cast<const int32_t*>(rawData);
+    int32_t streamId = *reinterpret_cast<const int32_t*>(rawData);
 
     data.WriteBool(enable);
-    data.WriteInt32(sessionId);
+    data.WriteInt32(streamId);
 
     sptr<AudioServer> AudioServerPtr = sptr<AudioServer>::MakeSptr(SYSTEM_ABILITY_ID, RUN_ON_CREATE);
     MessageParcel reply;
@@ -407,8 +407,8 @@ void AudioCapturerInServerTestFirst(std::shared_ptr<CapturerInServer> capturerIn
         capturerInServer->InitBufferStatus();
         capturerInServer->UpdateReadIndex();
     }
-    uint32_t sessionId;
-    capturerInServer->GetSessionId(sessionId);
+    uint32_t streamId;
+    capturerInServer->GetStreamId()(streamId);
     capturerInServer->DrainAudioBuffer();
     capturerInServer->Pause();
     capturerInServer->Flush();
@@ -440,8 +440,8 @@ void AudioCapturerInServerFuzzTest()
     capturerInServer->OnStatusUpdate(operation);
     std::shared_ptr<OHAudioBuffer> buffer = nullptr;
     capturerInServer->ResolveBuffer(buffer);
-    uint32_t sessionId = GetData<uint32_t>();
-    capturerInServer->GetSessionId(sessionId);
+    uint32_t streamId = GetData<uint32_t>();
+    capturerInServer->GetStreamId()(streamId);
     AudioCapturerInServerTestFirst(capturerInServer);
 }
 
@@ -454,8 +454,8 @@ void AudioRendererInServerTestFirst(std::shared_ptr<RendererInServer> renderer)
     renderer->HandleOperationFlushed();
     std::shared_ptr<OHAudioBuffer> buffer = nullptr;
     renderer->ResolveBuffer(buffer);
-    uint32_t sessionId = GetData<uint32_t>();
-    renderer->GetSessionId(sessionId);
+    uint32_t streamId = GetData<uint32_t>();
+    renderer->GetStreamId()(streamId);
     uint64_t framePos = COMMON_UINT64_NUM;
     uint64_t timeStamp = COMMON_UINT64_NUM;
     uint64_t latency = COMMON_UINT64_NUM;
@@ -922,12 +922,12 @@ void AudioServerGetVolumeBySessionIdFuzzTest(const uint8_t *rawData, size_t size
     if (rawData == nullptr || size < LIMITSIZE) {
         return;
     }
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     float volume = GetData<float>();
     AudioRendererDataTransferStateChangeInfo info;
     sptr<AudioServer> audioServerPtr = sptr<AudioServer>::MakeSptr(SYSTEM_ABILITY_ID, RUN_ON_CREATE);
     CHECK_AND_RETURN(audioServerPtr != nullptr);
-    audioServerPtr->GetVolumeBySessionId(sessionId, volume);
+    audioServerPtr->GetVolumeByStreamId(streamId, volume);
 }
 
 void AudioServerImproveAudioWorkgroupPrioFuzzTest(const uint8_t *rawData, size_t size)
@@ -958,12 +958,12 @@ void AudioServerGetPrivacyTypeAudioServerFuzzTest(const uint8_t *rawData, size_t
     if (rawData == nullptr || size < LIMITSIZE) {
         return;
     }
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     sptr<AudioServer> audioServerPtr = sptr<AudioServer>::MakeSptr(SYSTEM_ABILITY_ID, RUN_ON_CREATE);
     CHECK_AND_RETURN(audioServerPtr != nullptr);
     int32_t privacyType;
     int32_t ret;
-    audioServerPtr->GetPrivacyTypeAudioServer(sessionId, privacyType, ret);
+    audioServerPtr->GetPrivacyTypeAudioServer(streamId, privacyType, ret);
 }
 } // namespace AudioStandard
 } // namesapce OHOS

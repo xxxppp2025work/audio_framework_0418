@@ -84,7 +84,7 @@ public:
     int32_t InitSharedVolume(std::shared_ptr<AudioSharedMemory> &buffer) override;
 
     int32_t NotifyCapturerAdded(AudioCapturerInfo capturerInfo, AudioStreamInfo streamInfo,
-        uint32_t sessionId) override;
+        uint32_t streamId) override;
 
     int32_t NotifyWakeUpCapturerRemoved() override;
 
@@ -100,9 +100,9 @@ public:
 
     bool IsSupportInnerCaptureOffload() override;
 
-    int32_t NotifyCapturerRemoved(uint64_t sessionId) override;
+    int32_t NotifyCapturerRemoved(uint64_t streamId) override;
 
-    int32_t ClearAudioFocusBySessionID(const int32_t &sessionID) override;
+    int32_t ClearAudioFocusBySessionID(const int32_t &streamId) override;
 
 #ifdef HAS_FEATURE_INNERCAPTURER
     int32_t LoadModernInnerCapSink(int32_t innerCapId) override;
@@ -144,7 +144,7 @@ int32_t MockPolicyProvider::InitSharedVolume(std::shared_ptr<AudioSharedMemory> 
 }
 
 int32_t MockPolicyProvider::NotifyCapturerAdded(AudioCapturerInfo capturerInfo, AudioStreamInfo streamInfo,
-    uint32_t sessionId)
+    uint32_t streamId)
 {
     return SUCCESS;
 }
@@ -184,12 +184,12 @@ bool MockPolicyProvider::IsSupportInnerCaptureOffload()
     return true;
 }
 
-int32_t MockPolicyProvider::NotifyCapturerRemoved(uint64_t sessionId)
+int32_t MockPolicyProvider::NotifyCapturerRemoved(uint64_t streamId)
 {
     return SUCCESS;
 }
 
-int32_t MockPolicyProvider::ClearAudioFocusBySessionID(const int32_t &sessionID)
+int32_t MockPolicyProvider::ClearAudioFocusBySessionID(const int32_t &streamId)
 {
     return SUCCESS;
 }
@@ -364,8 +364,8 @@ void CallStreamFuncs(sptr<IpcStreamInServer> ipcStream)
     std::string name = "fuzz_test";
     ipcStream->RegisterThreadPriority(0, name, METHOD_START, THREAD_PRIORITY_QOS_7);
     bool ret = false;
-    uint32_t sessionId = 0;
-    ipcStream->GetAudioSessionID(sessionId);
+    uint32_t streamId = 0;
+    ipcStream->GetAudioStreamID(streamId);
     ipcStream->Start();
     ipcStream->Pause();
     ipcStream->Drain(ret);

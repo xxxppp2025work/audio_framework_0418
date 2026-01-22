@@ -55,7 +55,7 @@ static void TestCheckSourceOutputInfo(HpaeSourceOutputInfo& sourceOutputInfo, co
     EXPECT_EQ(sourceOutputInfo.nodeInfo.channels == streamInfo.channels, true);
     EXPECT_EQ(sourceOutputInfo.nodeInfo.format == streamInfo.format, true);
     EXPECT_EQ(sourceOutputInfo.nodeInfo.frameLen == streamInfo.frameLen, true);
-    EXPECT_EQ(sourceOutputInfo.nodeInfo.sessionId == streamInfo.sessionId, true);
+    EXPECT_EQ(sourceOutputInfo.nodeInfo.streamId == streamInfo.streamId, true);
     EXPECT_EQ(sourceOutputInfo.nodeInfo.samplingRate == streamInfo.samplingRate, true);
     EXPECT_EQ(sourceOutputInfo.nodeInfo.streamType == streamInfo.streamType, true);
 }
@@ -81,7 +81,7 @@ static void InitReloadStreamInfo(HpaeStreamInfo &streamInfo)
     streamInfo.samplingRate = SAMPLE_RATE_48000;
     streamInfo.format = SAMPLE_S16LE;
     streamInfo.frameLen = DEFAULT_FRAME_LENGTH;
-    streamInfo.sessionId = DEFAULT_SESSION_ID;
+    streamInfo.streamId = DEFAULT_SESSION_ID;
     streamInfo.streamType = STREAM_MUSIC;
     streamInfo.streamClassType = HPAE_STREAM_CLASS_TYPE_RECORD;
     streamInfo.deviceName = "Built_in_mic";
@@ -175,14 +175,14 @@ HWTEST_F(HpaeCapturerManagerTest, HpaeCapturerManagerCreateDestoryStreamTest, Te
     EXPECT_EQ(capturerManager->CreateStream(streamInfo) == SUCCESS, true);
     WaitForMsgProcessing(capturerManager);
     HpaeSourceOutputInfo sourceOutputInfo;
-    EXPECT_EQ(capturerManager->GetSourceOutputInfo(streamInfo.sessionId, sourceOutputInfo) == SUCCESS, true);
+    EXPECT_EQ(capturerManager->GetSourceOutputInfo(streamInfo.streamId, sourceOutputInfo) == SUCCESS, true);
     TestCheckSourceOutputInfo(sourceOutputInfo, streamInfo);
     EXPECT_EQ(sourceOutputInfo.capturerSessionInfo.state, HPAE_SESSION_PREPARED);
-    EXPECT_EQ(capturerManager->DestroyStream(streamInfo.sessionId) == SUCCESS, true);
+    EXPECT_EQ(capturerManager->DestroyStream(streamInfo.streamId) == SUCCESS, true);
     WaitForMsgProcessing(capturerManager);
     EXPECT_EQ(
-        capturerManager->GetSourceOutputInfo(streamInfo.sessionId, sourceOutputInfo) == ERR_INVALID_OPERATION, true);
-    EXPECT_EQ(capturerManager->DestroyStream(streamInfo.sessionId) == SUCCESS, true);
+        capturerManager->GetSourceOutputInfo(streamInfo.streamId, sourceOutputInfo) == ERR_INVALID_OPERATION, true);
+    EXPECT_EQ(capturerManager->DestroyStream(streamInfo.streamId) == SUCCESS, true);
     WaitForMsgProcessing(capturerManager);
     EXPECT_EQ(capturerManager->DeInit() == SUCCESS, true);
     WaitForMsgProcessing(capturerManager);
@@ -191,34 +191,34 @@ HWTEST_F(HpaeCapturerManagerTest, HpaeCapturerManagerCreateDestoryStreamTest, Te
 static void StateControlTest(std::shared_ptr<HpaeCapturerManager> &capturerManager, HpaeStreamInfo &streamInfo,
     HpaeSourceOutputInfo &sourceOutputInfo)
 {
-    EXPECT_EQ(capturerManager->Start(streamInfo.sessionId) == SUCCESS, true);
+    EXPECT_EQ(capturerManager->Start(streamInfo.streamId) == SUCCESS, true);
     WaitForMsgProcessing(capturerManager);
-    EXPECT_EQ(capturerManager->GetSourceOutputInfo(streamInfo.sessionId, sourceOutputInfo) == SUCCESS, true);
+    EXPECT_EQ(capturerManager->GetSourceOutputInfo(streamInfo.streamId, sourceOutputInfo) == SUCCESS, true);
     EXPECT_EQ(sourceOutputInfo.capturerSessionInfo.state, HPAE_SESSION_RUNNING);
     EXPECT_EQ(capturerManager->IsRunning(), true);
     
-    EXPECT_EQ(capturerManager->Pause(streamInfo.sessionId) == SUCCESS, true);
+    EXPECT_EQ(capturerManager->Pause(streamInfo.streamId) == SUCCESS, true);
     WaitForMsgProcessing(capturerManager);
-    EXPECT_EQ(capturerManager->GetSourceOutputInfo(streamInfo.sessionId, sourceOutputInfo) == SUCCESS, true);
+    EXPECT_EQ(capturerManager->GetSourceOutputInfo(streamInfo.streamId, sourceOutputInfo) == SUCCESS, true);
     EXPECT_EQ(sourceOutputInfo.capturerSessionInfo.state, HPAE_SESSION_PAUSED);
     EXPECT_EQ(capturerManager->IsRunning(), false);
 
-    EXPECT_EQ(capturerManager->Start(streamInfo.sessionId) == SUCCESS, true);
+    EXPECT_EQ(capturerManager->Start(streamInfo.streamId) == SUCCESS, true);
     WaitForMsgProcessing(capturerManager);
-    EXPECT_EQ(capturerManager->GetSourceOutputInfo(streamInfo.sessionId, sourceOutputInfo) == SUCCESS, true);
+    EXPECT_EQ(capturerManager->GetSourceOutputInfo(streamInfo.streamId, sourceOutputInfo) == SUCCESS, true);
     EXPECT_EQ(sourceOutputInfo.capturerSessionInfo.state, HPAE_SESSION_RUNNING);
     EXPECT_EQ(capturerManager->IsRunning(), true);
 
-    EXPECT_EQ(capturerManager->Stop(streamInfo.sessionId) == SUCCESS, true);
+    EXPECT_EQ(capturerManager->Stop(streamInfo.streamId) == SUCCESS, true);
     WaitForMsgProcessing(capturerManager);
-    EXPECT_EQ(capturerManager->GetSourceOutputInfo(streamInfo.sessionId, sourceOutputInfo) == SUCCESS, true);
+    EXPECT_EQ(capturerManager->GetSourceOutputInfo(streamInfo.streamId, sourceOutputInfo) == SUCCESS, true);
     EXPECT_EQ(sourceOutputInfo.capturerSessionInfo.state, HPAE_SESSION_STOPPED);
     EXPECT_EQ(capturerManager->IsRunning(), false);
 
-    EXPECT_EQ(capturerManager->DestroyStream(streamInfo.sessionId) == SUCCESS, true);
+    EXPECT_EQ(capturerManager->DestroyStream(streamInfo.streamId) == SUCCESS, true);
     WaitForMsgProcessing(capturerManager);
     EXPECT_EQ(
-        capturerManager->GetSourceOutputInfo(streamInfo.sessionId, sourceOutputInfo) == ERR_INVALID_OPERATION, true);
+        capturerManager->GetSourceOutputInfo(streamInfo.streamId, sourceOutputInfo) == ERR_INVALID_OPERATION, true);
     EXPECT_EQ(capturerManager->IsRunning(), false);
 }
 
@@ -244,14 +244,14 @@ HWTEST_F(HpaeCapturerManagerTest, HpaeCapturerManagerStartStopTest, TestSize.Lev
     WaitForMsgProcessing(capturerManager);
 
     HpaeSourceOutputInfo sourceOutputInfo;
-    EXPECT_EQ(capturerManager->GetSourceOutputInfo(streamInfo.sessionId, sourceOutputInfo) == SUCCESS, true);
+    EXPECT_EQ(capturerManager->GetSourceOutputInfo(streamInfo.streamId, sourceOutputInfo) == SUCCESS, true);
     TestCheckSourceOutputInfo(sourceOutputInfo, streamInfo);
     EXPECT_EQ(sourceOutputInfo.capturerSessionInfo.state, HPAE_SESSION_PREPARED);
     EXPECT_EQ(capturerManager->IsRunning(), false);
 
     std::shared_ptr<ReadDataCb> readDataCb =
         std::make_shared<ReadDataCb>(g_rootCapturerPath);
-    EXPECT_EQ(capturerManager->RegisterReadCallback(streamInfo.sessionId, readDataCb), SUCCESS);
+    EXPECT_EQ(capturerManager->RegisterReadCallback(streamInfo.streamId, readDataCb), SUCCESS);
     EXPECT_EQ(readDataCb.use_count() == 1, true);
 
     StateControlTest(capturerManager, streamInfo, sourceOutputInfo);
@@ -307,14 +307,14 @@ HWTEST_F(HpaeCapturerManagerTest, HpaeCapturerManagerReloadTest, TestSize.Level1
     EXPECT_EQ(capturerManager->CreateStream(streamInfo) == SUCCESS, true);
     WaitForMsgProcessing(capturerManager);
     HpaeSourceOutputInfo sourceOutputInfo;
-    EXPECT_EQ(capturerManager->GetSourceOutputInfo(streamInfo.sessionId, sourceOutputInfo) == SUCCESS, true);
+    EXPECT_EQ(capturerManager->GetSourceOutputInfo(streamInfo.streamId, sourceOutputInfo) == SUCCESS, true);
     TestCheckSourceOutputInfo(sourceOutputInfo, streamInfo);
     EXPECT_EQ(sourceOutputInfo.capturerSessionInfo.state, HPAE_SESSION_PREPARED);
     EXPECT_EQ(capturerManager->ReloadCaptureManager(newSourceInfo) == SUCCESS, true);
     WaitForMsgProcessing(capturerManager);
     EXPECT_EQ(capturerManager->ReloadCaptureManager(newSourceInfo, true) == SUCCESS, true);
     WaitForMsgProcessing(capturerManager);
-    EXPECT_EQ(capturerManager->GetSourceOutputInfo(streamInfo.sessionId, sourceOutputInfo) == SUCCESS, true);
+    EXPECT_EQ(capturerManager->GetSourceOutputInfo(streamInfo.streamId, sourceOutputInfo) == SUCCESS, true);
     EXPECT_EQ(capturerManager->DeInit() == SUCCESS, true);
     WaitForMsgProcessing(capturerManager);
 }
@@ -380,7 +380,7 @@ HWTEST_F(HpaeCapturerManagerTest, CreateOutputSession_003, TestSize.Level0)
     streamInfo.sourceType = SOURCE_TYPE_OFFLOAD_CAPTURE;
 
     EXPECT_EQ(capturerManager->CreateOutputSession(streamInfo), SUCCESS);
-    auto sourceOutputNode = capturerManager->sourceOutputNodeMap_[streamInfo.sessionId];
+    auto sourceOutputNode = capturerManager->sourceOutputNodeMap_[streamInfo.streamId];
     EXPECT_NE(sourceOutputNode, nullptr);
     EXPECT_EQ(sourceOutputNode->GetNodeInfo().sourceBufferType, HPAE_SOURCE_BUFFER_TYPE_EC);
 }
@@ -806,8 +806,8 @@ HWTEST_F(HpaeCapturerManagerTest, MoveAllStream_001, TestSize.Level0)
     std::shared_ptr<HpaeCapturerManager> capturerManager = std::make_shared<HpaeCapturerManager>(sourceInfo);
     EXPECT_NE(capturerManager, nullptr);
 
-    std::vector<uint32_t> sessionIds;
-    EXPECT_EQ(capturerManager->MoveAllStream(DEFAULT_SOURCE_NAME, sessionIds, MOVE_ALL), SUCCESS);
+    std::vector<uint32_t> streamIds;
+    EXPECT_EQ(capturerManager->MoveAllStream(DEFAULT_SOURCE_NAME, streamIds, MOVE_ALL), SUCCESS);
 }
 
 /*
@@ -825,8 +825,8 @@ HWTEST_F(HpaeCapturerManagerTest, MoveAllStream_002, TestSize.Level0)
     EXPECT_NE(capturerManager, nullptr);
 
     capturerManager->isInit_ = true;
-    std::vector<uint32_t> sessionIds;
-    EXPECT_EQ(capturerManager->MoveAllStream(DEFAULT_SOURCE_NAME, sessionIds, MOVE_ALL), SUCCESS);
+    std::vector<uint32_t> streamIds;
+    EXPECT_EQ(capturerManager->MoveAllStream(DEFAULT_SOURCE_NAME, streamIds, MOVE_ALL), SUCCESS);
 }
 
 /*
@@ -1189,10 +1189,10 @@ HWTEST_F(HpaeCapturerManagerTest, SetStreamMuteValidParamsTest, TestSize.Level1)
     EXPECT_EQ(capturerManager->CreateStream(streamInfo) == SUCCESS, true);
     WaitForMsgProcessing(capturerManager);
     
-    int32_t result = capturerManager->SetStreamMute(streamInfo.sessionId, true);
+    int32_t result = capturerManager->SetStreamMute(streamInfo.streamId, true);
     EXPECT_EQ(result == SUCCESS, true);
 
-    result = capturerManager->SetStreamMute(streamInfo.sessionId, false);
+    result = capturerManager->SetStreamMute(streamInfo.streamId, false);
     EXPECT_EQ(result == SUCCESS, true);
     
     WaitForMsgProcessing(capturerManager);
@@ -1450,7 +1450,7 @@ HWTEST_F(HpaeCapturerManagerTest, HpaeCapturerDeleteOutputSession_001, TestSize.
     WaitForMsgProcessing(capturerManager);
     EXPECT_EQ(capturerManager->sourceOutputNodeMap_.size(), 1);
 
-    capturerManager->DeleteOutputSession(streamInfo.sessionId);
+    capturerManager->DeleteOutputSession(streamInfo.streamId);
     EXPECT_EQ(capturerManager->sourceOutputNodeMap_.size(), 0);
 }
 
@@ -1474,7 +1474,7 @@ HWTEST_F(HpaeCapturerManagerTest, HpaeCapturerDeleteOutputSession_002, TestSize.
     WaitForMsgProcessing(capturerManager);
     EXPECT_EQ(capturerManager->sourceOutputNodeMap_.size(), 1);
 
-    capturerManager->DeleteOutputSession(streamInfo.sessionId + 1);
+    capturerManager->DeleteOutputSession(streamInfo.streamId + 1);
     EXPECT_EQ(capturerManager->sourceOutputNodeMap_.size(), 1);
 }
 
@@ -1495,7 +1495,7 @@ HWTEST_F(HpaeCapturerManagerTest, HpaeCapturerDeleteOutputSession_003, TestSize.
     size_t size = 10; // 10 for test size
     HpaeStreamInfo streamInfo;
     for (size_t i = 0; i < size; i++) {
-        streamInfo.sessionId = i;
+        streamInfo.streamId = i;
         EXPECT_EQ(capturerManager->CreateOutputSession(streamInfo), SUCCESS);
     }
     EXPECT_EQ(capturerManager->sourceOutputNodeMap_.size(), size);
@@ -1560,11 +1560,11 @@ HWTEST_F(HpaeCapturerManagerTest, HpaeCaptureCheckIfAnyStreamRunningTest_002, Te
     HpaeStreamInfo streamInfo;
     InitReloadStreamInfo(streamInfo);
     capturerManager->CreateOutputSession(streamInfo);
-    auto sourceOutput = capturerManager->sourceOutputNodeMap_.find(streamInfo.sessionId);
+    auto sourceOutput = capturerManager->sourceOutputNodeMap_.find(streamInfo.streamId);
     ASSERT_EQ(sourceOutput != capturerManager->sourceOutputNodeMap_.end(), true);
     auto sourceOutputNode = sourceOutput->second;
-    ASSERT_EQ(sourceOutputNode != nullptr, true); // make sure sessionId exit in sourceOutputMap
-    capturerManager->SetSessionState(streamInfo.sessionId, HPAE_SESSION_RUNNING);
+    ASSERT_EQ(sourceOutputNode != nullptr, true); // make sure streamId exit in sourceOutputMap
+    capturerManager->SetSessionState(streamInfo.streamId, HPAE_SESSION_RUNNING);
 
     EXPECT_EQ(capturerManager->IsRunning(), false);
     capturerManager->CheckIfAnyStreamRunning();
@@ -1728,7 +1728,7 @@ HWTEST_F(HpaeCapturerManagerTest, NotifyStreamChangeToSource_001, TestSize.Level
     WaitForMsgProcessing(capturerManager);
     EXPECT_EQ(capturerManager->sourceOutputNodeMap_.size(), 1);
 
-    capturerManager->NotifyStreamChangeToSource(STREAM_CHANGE_TYPE_ADD, streamInfo.sessionId, CAPTURER_PREPARED);
+    capturerManager->NotifyStreamChangeToSource(STREAM_CHANGE_TYPE_ADD, streamInfo.streamId, CAPTURER_PREPARED);
     EXPECT_EQ(capturerManager->sourceOutputNodeMap_.size(), 1);
 }
 } // namespace HPAE

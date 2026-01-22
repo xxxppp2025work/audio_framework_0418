@@ -59,15 +59,15 @@ public:
     MOCK_METHOD(ErrCode, OnCapturerStateChange,
                 (const std::vector<std::shared_ptr<AudioCapturerChangeInfo>>& audioCapturerChangeInfos), (override));
     MOCK_METHOD(ErrCode, OnRendererDeviceChange,
-                (uint32_t sessionId,
+                (uint32_t streamId,
                  const AudioDeviceDescriptor& deviceInfo,
                  const AudioStreamDeviceChangeReasonExt& reason), (override));
     MOCK_METHOD(ErrCode, OnRecreateRendererStreamEvent,
-                (uint32_t sessionId,
+                (uint32_t streamId,
                  int32_t streamFlag,
                  const AudioStreamDeviceChangeReasonExt& reason), (override));
     MOCK_METHOD(ErrCode, OnRecreateCapturerStreamEvent,
-                (uint32_t sessionId,
+                (uint32_t streamId,
                  int32_t streamFlag,
                  const AudioStreamDeviceChangeReasonExt& reason), (override));
     MOCK_METHOD(ErrCode, OnHeadTrackingDeviceChange,

@@ -87,7 +87,7 @@ public:
      * @param list render whitelist.
      * @return Returns {@link SUCCESS} if the operation is successfully.
      * @return Returns {@link ERR_ILLEGAL_STATE} if the server is not available.
-     * @return Returns {@link ERR_INVALID_PARAM} if the sessionId is not exist.
+     * @return Returns {@link ERR_INVALID_PARAM} if the streamId is not exist.
      */
     int32_t SetRenderWhitelist(std::vector<std::string> list);
 
@@ -112,16 +112,16 @@ public:
     int32_t ReleaseCaptureLimit(int32_t innerCapId);
 #endif
 
-    int32_t GenerateSessionId(uint32_t &sessionId);
+    int32_t GenerateStreamId(uint32_t &streamId);
 
     /**
      * @brief get the effect algorithmic latency value for a specified audio stream.
      *
-     * @param sessionId the session ID value for the stream
+     * @param streamId the stream ID value for the stream
      * @return Returns the effect algorithmic latency in ms.
      * @since 12
      */
-    uint32_t GetEffectLatency(const std::string &sessionId);
+    uint32_t GetEffectLatency(const std::string &streamId);
 
     /**
      * @brief Set foreground list.
@@ -129,21 +129,21 @@ public:
      * @param list The foreground list.
      * @return Returns {@link SUCCESS} if the operation is successfully.
      * @return Returns {@link ERR_ILLEGAL_STATE} if the server is not available.
-     * @return Returns {@link ERR_INVALID_PARAM} if the sessionId is not exist.
+     * @return Returns {@link ERR_INVALID_PARAM} if the streamId is not exist.
      */
     int32_t SetForegroundList(const std::vector<std::string> &list);
 
     /**
      * @brief Get standby state.
      *
-     * @param sessionId Specifies which stream to be check.
+     * @param streamId Specifies which stream to be check.
      * @param isStandby true means the stream is in standby status.
      * @param enterStandbyTime Specifies when the stream enter standby status, in MONOTONIC time.
      * @return Returns {@link SUCCESS} if the operation is successfully.
      * @return Returns {@link ERR_ILLEGAL_STATE} if the server is not available.
-     * @return Returns {@link ERR_INVALID_PARAM} if the sessionId is not exist.
+     * @return Returns {@link ERR_INVALID_PARAM} if the streamId is not exist.
      */
-    int32_t GetStandbyStatus(uint32_t sessionId, bool &isStandby, int64_t &enterStandbyTime);
+    int32_t GetStandbyStatus(uint32_t streamId, bool &isStandby, int64_t &enterStandbyTime);
     
     /**
      * @brief Get audio parameter.

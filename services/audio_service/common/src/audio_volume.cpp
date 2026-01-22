@@ -96,7 +96,7 @@ void AudioVolume::ConstructEnforcedToneVolumeValues(VolumeValues *volumes)
 }
 
 // Note: Time-consuming logic operations cannot be performed on GetVolume.
-float AudioVolume::GetVolume(uint32_t sessionId, int32_t streamType, const std::string &deviceClass,
+float AudioVolume::GetVolume(uint32_t streamId, int32_t streamType, const std::string &deviceClass,
     VolumeValues *volumes)
 {
     // read or write volume must be called AudioVolume::volumeMutex_
@@ -106,18 +106,18 @@ float AudioVolume::GetVolume(uint32_t sessionId, int32_t streamType, const std::
         ConstructEnforcedToneVolumeValues(volumes);
         return volumes->volume;
     }
-    GetVolumeValues(sessionId, srcStreamType, deviceClass, volumes);
+    GetVolumeValues(streamId, srcStreamType, deviceClass, volumes);
     return volumes->volume;
 }
 
-void AudioVolume::GetVolumeValues(uint32_t sessionId, AudioStreamType streamType, const std::string &deviceClass,
+void AudioVolume::GetVolumeValues(uint32_t streamId, AudioStreamType streamType, const std::string &deviceClass,
     VolumeValues *volumes)
 {
     AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
     int32_t volumeLevel = 0;
     int32_t appUid = -1;
     volumes->volumeStream = 1.0f;
-    auto it = streamVolume_.find(sessionId);
+    auto it = streamVolume_.find(streamId);
     if (it != streamVolume_.end()) {
         volumes->volumeStream = it->second.totalVolume_;
         volumes->volumeHistory = it->second.historyVolume_;
@@ -128,7 +128,7 @@ void AudioVolume::GetVolumeValues(uint32_t sessionId, AudioStreamType streamType
             volumeType = STREAM_MUSIC;
         }
     } else {
-        AUDIO_DEBUG_LOG("stream volume not exist, sessionId:%{public}u", sessionId);
+        AUDIO_DEBUG_LOG("stream volume not exist, streamId:%{public}u", streamId);
     }
     volumes->volumeSystem = 1.0f;
     std::string key = std::to_string(volumeType) + deviceClass;
@@ -144,30 +144,30 @@ void AudioVolume::GetVolumeValues(uint32_t sessionId, AudioStreamType streamType
         sysVolume = itSV->second.isMuted_ ? 0.0f : 1.0f;
     }
     int32_t doNotDisturbStatusVolume = static_cast<int32_t>(GetDoNotDisturbStatusVolumeInternal(streamType,
-        appUid, sessionId));
+        appUid, streamId));
     float mdmMuteFactor = AudioMuteFactorManager::GetInstance().GetMdmMuteFactor();
     volumes->volume = sysVolume * volumes->volumeStream * doNotDisturbStatusVolume * mdmMuteFactor;
     if (it != streamVolume_.end() && !IsSameVolume(it->second.monitorVolume_, volumes->volume)) {
         it->second.monitorVolume_ = volumes->volume;
         it->second.monitorVolumeLevel_ = volumeLevel;
-        HILOG_COMM_INFO("volume,sessionId:%{public}u,volume:%{public}f,volumeType:%{public}d,devClass:%{public}s,"
+        HILOG_COMM_INFO("volume,streamId:%{public}u,volume:%{public}f,volumeType:%{public}d,devClass:%{public}s,"
             "volumeSystem:%{public}f,volumeStream:%{public}f,volumeApp:%{public}f,isVKB:%{public}d,isMuted:%{public}s,"
-            "doNotDisturbStatusVolume:%{public}d,mdmStatus:%{public}f", sessionId, volumes->volume, volumeType,
+            "doNotDisturbStatusVolume:%{public}d,mdmStatus:%{public}f", streamId, volumes->volume, volumeType,
             deviceClass.c_str(), volumes->volumeSystem, volumes->volumeStream, volumes->volumeApp,
             it->second.IsVirtualKeyboard(), itSV != systemVolume_.end() ? (itSV->second.isMuted_ ? "T" : "F") : "null",
             doNotDisturbStatusVolume, mdmMuteFactor);
     }
     Trace trace("AudioVolume::GetVolume " + std::to_string(volumes->volume));
-    AudioStreamMonitor::GetInstance().UpdateMonitorVolume(sessionId, volumes->volume);
+    AudioStreamMonitor::GetInstance().UpdateMonitorVolume(streamId, volumes->volume);
 }
 
-uint32_t AudioVolume::GetDoNotDisturbStatusVolume(int32_t volumeType, int32_t appUid, uint32_t sessionId)
+uint32_t AudioVolume::GetDoNotDisturbStatusVolume(int32_t volumeType, int32_t appUid, uint32_t streamId)
 {
     std::shared_lock<std::shared_mutex> lock(volumeMutex_);
-    return GetDoNotDisturbStatusVolumeInternal(volumeType, appUid, sessionId);
+    return GetDoNotDisturbStatusVolumeInternal(volumeType, appUid, streamId);
 }
 
-uint32_t AudioVolume::GetDoNotDisturbStatusVolumeInternal(int32_t volumeType, int32_t appUid, uint32_t sessionId)
+uint32_t AudioVolume::GetDoNotDisturbStatusVolumeInternal(int32_t volumeType, int32_t appUid, uint32_t streamId)
 {
     if (!isDoNotDisturbStatus_) {
         return DISTURB_STATE_VOLUME_UNMUTE;
@@ -175,8 +175,8 @@ uint32_t AudioVolume::GetDoNotDisturbStatusVolumeInternal(int32_t volumeType, in
     if (volumeType == STREAM_SYSTEM || volumeType == STREAM_DTMF) {
         return DISTURB_STATE_VOLUME_MUTE;
     }
-    auto it = streamVolume_.find(sessionId);
-    CHECK_AND_RETURN_RET_LOG(it != streamVolume_.end(), DISTURB_STATE_VOLUME_UNMUTE, "sessionId is null");
+    auto it = streamVolume_.find(streamId);
+    CHECK_AND_RETURN_RET_LOG(it != streamVolume_.end(), DISTURB_STATE_VOLUME_UNMUTE, "streamId is null");
     if (it->second.IsSystemApp() || static_cast<uint32_t>(appUid) == VOIP_CALL_VOICE_SERVICE) {
         return DISTURB_STATE_VOLUME_UNMUTE;
     }
@@ -211,52 +211,52 @@ void AudioVolume::SetDoNotDisturbStatus(bool isDoNotDisturb)
     isDoNotDisturbStatus_ = isDoNotDisturb;
 }
 
-float AudioVolume::GetStreamVolume(uint32_t sessionId)
+float AudioVolume::GetStreamVolume(uint32_t streamId)
 {
     Trace trace("AudioVolume::GetStreamVolume");
     std::shared_lock<std::shared_mutex> lock(volumeMutex_);
     float volumeStream = 1.0f;
-    auto it = streamVolume_.find(sessionId);
+    auto it = streamVolume_.find(streamId);
     if (it != streamVolume_.end()) {
         // only stream volume factor
         volumeStream =
             it->second.isMuted_ || it->second.nonInterruptMute_ || it->second.isDualMuted_ ?
             0.0f : it->second.volume_ * it->second.duckFactor_ * it->second.lowPowerFactor_;
     } else {
-        HILOG_COMM_ERROR("[GetStreamVolume]stream volume not exist, sessionId:%{public}u", sessionId);
+        HILOG_COMM_ERROR("[GetStreamVolume]stream volume not exist, streamId:%{public}u", streamId);
     }
     if (it != streamVolume_.end() && !IsSameVolume(it->second.monitorVolume_, volumeStream)) {
         it->second.monitorVolume_ = volumeStream;
-        AUDIO_INFO_LOG("volume, sessionId:%{public}u, stream volume:%{public}f", sessionId, volumeStream);
+        AUDIO_INFO_LOG("volume, streamId:%{public}u, stream volume:%{public}f", streamId, volumeStream);
     }
     return volumeStream;
 }
 
-float AudioVolume::GetHistoryVolume(uint32_t sessionId)
+float AudioVolume::GetHistoryVolume(uint32_t streamId)
 {
     std::shared_lock<std::shared_mutex> lock(volumeMutex_);
-    auto it = streamVolume_.find(sessionId);
+    auto it = streamVolume_.find(streamId);
     if (it != streamVolume_.end()) {
         return it->second.historyVolume_;
     }
     return 0.0f;
 }
 
-uint32_t AudioVolume::GetDurationMs(uint32_t sessionId)
+uint32_t AudioVolume::GetDurationMs(uint32_t streamId)
 {
     std::shared_lock<std::shared_mutex> lock(volumeMutex_);
-    auto it = streamVolume_.find(sessionId);
+    auto it = streamVolume_.find(streamId);
     if (it != streamVolume_.end()) {
         return it->second.durationMs_;
     }
     return 0;
 }
 
-void AudioVolume::SetHistoryVolume(uint32_t sessionId, float volume, uint32_t durationMs)
+void AudioVolume::SetHistoryVolume(uint32_t streamId, float volume, uint32_t durationMs)
 {
-    AUDIO_DEBUG_LOG("history volume, sessionId:%{public}u, volume:%{public}f", sessionId, volume);
+    AUDIO_DEBUG_LOG("history volume, streamId:%{public}u, volume:%{public}f", streamId, volume);
     std::unique_lock<std::shared_mutex> lock(volumeMutex_);
-    auto it = streamVolume_.find(sessionId);
+    auto it = streamVolume_.find(streamId);
     if (it != streamVolume_.end()) {
         it->second.historyVolume_ = volume;
         it->second.durationMs_ = durationMs;
@@ -265,37 +265,37 @@ void AudioVolume::SetHistoryVolume(uint32_t sessionId, float volume, uint32_t du
 
 void AudioVolume::AddStreamVolume(StreamVolumeParams &streamVolumeParams)
 {
-    AUDIO_INFO_LOG("stream volume, sessionId:%{public}u", streamVolumeParams.sessionId);
+    AUDIO_INFO_LOG("stream volume, streamId:%{public}u", streamVolumeParams.streamId);
     std::unique_lock<std::shared_mutex> lock(volumeMutex_);
-    auto it = streamVolume_.find(streamVolumeParams.sessionId);
+    auto it = streamVolume_.find(streamVolumeParams.streamId);
     if (it == streamVolume_.end()) {
-        streamVolume_.emplace(streamVolumeParams.sessionId,
-            StreamVolume(streamVolumeParams.sessionId, streamVolumeParams.streamType, streamVolumeParams.streamUsage,
+        streamVolume_.emplace(streamVolumeParams.streamId,
+            StreamVolume(streamVolumeParams.streamId, streamVolumeParams.streamType, streamVolumeParams.streamUsage,
                 streamVolumeParams.uid, streamVolumeParams.pid, streamVolumeParams.isSystemApp, streamVolumeParams.mode,
                 streamVolumeParams.isVKB));
     } else {
-        HILOG_COMM_ERROR("[AddStreamVolume] stream volume already exist, sessionId:%{public}u",
-            streamVolumeParams.sessionId);
+        HILOG_COMM_ERROR("[AddStreamVolume] stream volume already exist, streamId:%{public}u",
+            streamVolumeParams.streamId);
     }
 }
 
-void AudioVolume::RemoveStreamVolume(uint32_t sessionId)
+void AudioVolume::RemoveStreamVolume(uint32_t streamId)
 {
-    AUDIO_INFO_LOG("stream volume, sessionId:%{public}u", sessionId);
+    AUDIO_INFO_LOG("stream volume, streamId:%{public}u", streamId);
     std::unique_lock<std::shared_mutex> lock(volumeMutex_);
-    auto it = streamVolume_.find(sessionId);
+    auto it = streamVolume_.find(streamId);
     if (it != streamVolume_.end()) {
-        streamVolume_.erase(sessionId);
+        streamVolume_.erase(streamId);
     } else {
-        HILOG_COMM_ERROR("[RemoveStreamVolume] stream volume already delete, sessionId:%{public}u", sessionId);
+        HILOG_COMM_ERROR("[RemoveStreamVolume] stream volume already delete, streamId:%{public}u", streamId);
     }
 }
 
-void AudioVolume::SetStreamVolume(uint32_t sessionId, float volume)
+void AudioVolume::SetStreamVolume(uint32_t streamId, float volume)
 {
-    HILOG_COMM_INFO("[SetStreamVolume] stream volume, sessionId:%{public}u, volume:%{public}f", sessionId, volume);
+    HILOG_COMM_INFO("[SetStreamVolume] stream volume, streamId:%{public}u, volume:%{public}f", streamId, volume);
     std::unique_lock<std::shared_mutex> lock(volumeMutex_);
-    auto it = streamVolume_.find(sessionId);
+    auto it = streamVolume_.find(streamId);
     if (it != streamVolume_.end()) {
         it->second.volume_ = volume;
         it->second.appVolume_ = GetAppVolumeInternal(it->second.GetAppUid(), it->second.GetVolumeMode());
@@ -303,16 +303,16 @@ void AudioVolume::SetStreamVolume(uint32_t sessionId, float volume)
             it->second.isDualMuted_) ? 0.0f :
             it->second.volume_ * it->second.duckFactor_ * it->second.lowPowerFactor_ * it->second.appVolume_;
     } else {
-        HILOG_COMM_ERROR("[SetStreamVolume] stream volume not exist, sessionId:%{public}u", sessionId);
+        HILOG_COMM_ERROR("[SetStreamVolume] stream volume not exist, streamId:%{public}u", streamId);
     }
 }
 
-void AudioVolume::SetStreamVolumeDuckFactor(uint32_t sessionId, float duckFactor, uint32_t durationMs)
+void AudioVolume::SetStreamVolumeDuckFactor(uint32_t streamId, float duckFactor, uint32_t durationMs)
 {
-    AUDIO_INFO_LOG("stream volume, sessionId:%{public}u, duckFactor:%{public}f, durationMs:%{public}d",
-        sessionId, duckFactor, durationMs);
+    AUDIO_INFO_LOG("stream volume, streamId:%{public}u, duckFactor:%{public}f, durationMs:%{public}d",
+        streamId, duckFactor, durationMs);
     std::unique_lock<std::shared_mutex> lock(volumeMutex_);
-    auto it = streamVolume_.find(sessionId);
+    auto it = streamVolume_.find(streamId);
     if (it != streamVolume_.end()) {
         if (!IsVolumeSame(it->second.duckFactor_, duckFactor, AUDIO_VOLUME_EPSILON)) {
             it->second.duckFactor_ = duckFactor;
@@ -323,15 +323,15 @@ void AudioVolume::SetStreamVolumeDuckFactor(uint32_t sessionId, float duckFactor
             it->second.isDualMuted_) ? 0.0f :
             it->second.volume_ * it->second.duckFactor_ * it->second.lowPowerFactor_ * it->second.appVolume_;
     } else {
-        AUDIO_ERR_LOG("stream volume not exist, sessionId:%{public}u", sessionId);
+        AUDIO_ERR_LOG("stream volume not exist, streamId:%{public}u", streamId);
     }
 }
 
-void AudioVolume::SetStreamVolumeLowPowerFactor(uint32_t sessionId, float lowPowerFactor)
+void AudioVolume::SetStreamVolumeLowPowerFactor(uint32_t streamId, float lowPowerFactor)
 {
-    AUDIO_INFO_LOG("stream volume, sessionId:%{public}u, lowPowerFactor:%{public}f", sessionId, lowPowerFactor);
+    AUDIO_INFO_LOG("stream volume, streamId:%{public}u, lowPowerFactor:%{public}f", streamId, lowPowerFactor);
     std::unique_lock<std::shared_mutex> lock(volumeMutex_);
-    auto it = streamVolume_.find(sessionId);
+    auto it = streamVolume_.find(streamId);
     if (it != streamVolume_.end()) {
         it->second.lowPowerFactor_ = lowPowerFactor;
         it->second.appVolume_ = GetAppVolumeInternal(it->second.GetAppUid(), it->second.GetVolumeMode());
@@ -339,16 +339,16 @@ void AudioVolume::SetStreamVolumeLowPowerFactor(uint32_t sessionId, float lowPow
             it->second.isDualMuted_) ? 0.0f :
             it->second.volume_ * it->second.duckFactor_ * it->second.lowPowerFactor_ * it->second.appVolume_;
     } else {
-        AUDIO_ERR_LOG("stream volume not exist, sessionId:%{public}u", sessionId);
+        AUDIO_ERR_LOG("stream volume not exist, streamId:%{public}u", streamId);
     }
 }
 
-void AudioVolume::SaveAdjustStreamVolumeInfo(float volume, uint32_t sessionId, std::string invocationTime,
+void AudioVolume::SaveAdjustStreamVolumeInfo(float volume, uint32_t streamId, std::string invocationTime,
     uint32_t code)
 {
     AdjustStreamVolumeInfo adjustStreamVolumeInfo;
     adjustStreamVolumeInfo.volume = volume;
-    adjustStreamVolumeInfo.sessionId = sessionId;
+    adjustStreamVolumeInfo.streamId = streamId;
     adjustStreamVolumeInfo.invocationTime = invocationTime;
     switch (code) {
         case static_cast<uint32_t>(AdjustStreamVolume::STREAM_VOLUME_INFO):
@@ -379,11 +379,11 @@ std::vector<AdjustStreamVolumeInfo> AudioVolume::GetStreamVolumeInfo(AdjustStrea
     }
 }
 
-void AudioVolume::SetNonInterruptMute(uint32_t sessionId, bool muteFlag)
+void AudioVolume::SetNonInterruptMute(uint32_t streamId, bool muteFlag)
 {
-    AUDIO_INFO_LOG("stream volume, sessionId:%{public}u, muteFlag:%{public}d", sessionId, muteFlag);
+    AUDIO_INFO_LOG("stream volume, streamId:%{public}u, muteFlag:%{public}d", streamId, muteFlag);
     std::unique_lock<std::shared_mutex> lock(volumeMutex_);
-    auto it = streamVolume_.find(sessionId);
+    auto it = streamVolume_.find(streamId);
     if (it != streamVolume_.end()) {
         it->second.nonInterruptMute_ = muteFlag;
         it->second.appVolume_ = GetAppVolumeInternal(it->second.GetAppUid(), it->second.GetVolumeMode());
@@ -393,11 +393,11 @@ void AudioVolume::SetNonInterruptMute(uint32_t sessionId, bool muteFlag)
     }
 }
 
-void AudioVolume::SetStreamVolumeMute(uint32_t sessionId, bool isMuted)
+void AudioVolume::SetStreamVolumeMute(uint32_t streamId, bool isMuted)
 {
-    AUDIO_INFO_LOG("stream volume, sessionId:%{public}u, isMuted:%{public}d", sessionId, isMuted);
+    AUDIO_INFO_LOG("stream volume, streamId:%{public}u, isMuted:%{public}d", streamId, isMuted);
     std::unique_lock<std::shared_mutex> lock(volumeMutex_);
-    auto it = streamVolume_.find(sessionId);
+    auto it = streamVolume_.find(streamId);
     if (it != streamVolume_.end()) {
         it->second.isMuted_ = isMuted;
         it->second.appVolume_ = GetAppVolumeInternal(it->second.GetAppUid(), it->second.GetVolumeMode());
@@ -407,11 +407,11 @@ void AudioVolume::SetStreamVolumeMute(uint32_t sessionId, bool isMuted)
     }
 }
 
-void AudioVolume::SetDualStreamVolumeMute(uint32_t sessionId, bool isDualMuted)
+void AudioVolume::SetDualStreamVolumeMute(uint32_t streamId, bool isDualMuted)
 {
-    AUDIO_INFO_LOG("stream volume, sessionId:%{public}u, isDualMuted:%{public}d", sessionId, isDualMuted);
+    AUDIO_INFO_LOG("stream volume, streamId:%{public}u, isDualMuted:%{public}d", streamId, isDualMuted);
     std::unique_lock<std::shared_mutex> lock(volumeMutex_);
-    auto it = streamVolume_.find(sessionId);
+    auto it = streamVolume_.find(streamId);
     if (it != streamVolume_.end()) {
         it->second.isDualMuted_ = isDualMuted;
         it->second.appVolume_ = GetAppVolumeInternal(it->second.GetAppUid(), it->second.GetVolumeMode());
@@ -660,11 +660,11 @@ void AudioVolume::Dump(std::string &dumpString)
         streamVolumeList.push_back(streamVolume.second);
     }
     std::sort(streamVolumeList.begin(), streamVolumeList.end(), [](StreamVolume &a, StreamVolume &b) {
-        return a.GetSessionId() < b.GetSessionId();
+        return a.GetStreamId()() < b.GetStreamId()();
     });
     AppendFormat(dumpString, "\n  - audio stream volume size: %zu\n", streamVolumeList.size());
     for (auto &streamVolume : streamVolumeList) {
-        AppendFormat(dumpString, "  sessionId: %u ", streamVolume.GetSessionId());
+        AppendFormat(dumpString, "  streamId: %u ", streamVolume.GetStreamId()());
         AppendFormat(dumpString, "  streamType: %d ", streamVolume.GetStreamType());
         AppendFormat(dumpString, "  streamUsage: %d ", streamVolume.GetStreamUsage());
         AppendFormat(dumpString, "  appUid: %d ", streamVolume.GetAppUid());
@@ -678,16 +678,16 @@ void AudioVolume::Dump(std::string &dumpString)
     }
 }
 
-void AudioVolume::Monitor(uint32_t sessionId, bool isOutput)
+void AudioVolume::Monitor(uint32_t streamId, bool isOutput)
 {
     std::shared_lock<std::shared_mutex> lock(volumeMutex_);
-    auto streamVolume = streamVolume_.find(sessionId);
+    auto streamVolume = streamVolume_.find(streamId);
     if (streamVolume != streamVolume_.end()) {
         std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
             Media::MediaMonitor::AUDIO, Media::MediaMonitor::VOLUME_CHANGE,
             Media::MediaMonitor::BEHAVIOR_EVENT);
         bean->Add("ISOUTPUT", isOutput ? 1 : 0);
-        bean->Add("STREAMID", static_cast<int32_t>(sessionId));
+        bean->Add("STREAMID", static_cast<int32_t>(streamId));
         bean->Add("APP_UID", streamVolume->second.GetAppUid());
         bean->Add("APP_PID", streamVolume->second.GetAppPid());
         bean->Add("STREAMTYPE", streamVolume->second.GetStreamType());
@@ -698,7 +698,7 @@ void AudioVolume::Monitor(uint32_t sessionId, bool isOutput)
         bean->Add("POWERVOLUMEFACTOR", streamVolume->second.lowPowerFactor_);
         Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
     } else {
-        AUDIO_DEBUG_LOG("stream volume not exist, sessionId:%{public}u", sessionId);
+        AUDIO_DEBUG_LOG("stream volume not exist, streamId:%{public}u", streamId);
     }
 }
 
@@ -805,28 +805,28 @@ extern "C" {
 #endif
 using namespace OHOS::AudioStandard;
 
-float GetCurVolume(uint32_t sessionId, const char *streamType, const char *deviceClass,
+float GetCurVolume(uint32_t streamId, const char *streamType, const char *deviceClass,
     struct VolumeValues *volumes)
 {
     CHECK_AND_RETURN_RET_LOG(streamType != nullptr, 1.0f, "streamType is nullptr");
     CHECK_AND_RETURN_RET_LOG(deviceClass != nullptr, 1.0f, "deviceClass is nullptr");
     int32_t stream = AudioVolume::GetInstance()->ConvertStreamTypeStrToInt(streamType);
-    return AudioVolume::GetInstance()->GetVolume(sessionId, stream, deviceClass, volumes);
+    return AudioVolume::GetInstance()->GetVolume(streamId, stream, deviceClass, volumes);
 }
 
-float GetStreamVolume(uint32_t sessionId)
+float GetStreamVolume(uint32_t streamId)
 {
-    return AudioVolume::GetInstance()->GetStreamVolume(sessionId);
+    return AudioVolume::GetInstance()->GetStreamVolume(streamId);
 }
 
-float GetPreVolume(uint32_t sessionId)
+float GetPreVolume(uint32_t streamId)
 {
-    return AudioVolume::GetInstance()->GetHistoryVolume(sessionId);
+    return AudioVolume::GetInstance()->GetHistoryVolume(streamId);
 }
 
-void SetPreVolume(uint32_t sessionId, float volume)
+void SetPreVolume(uint32_t streamId, float volume)
 {
-    AudioVolume::GetInstance()->SetHistoryVolume(sessionId, volume);
+    AudioVolume::GetInstance()->SetHistoryVolume(streamId, volume);
 }
 
 bool IsSameVolume(float x, float y)
@@ -834,9 +834,9 @@ bool IsSameVolume(float x, float y)
     return AudioVolume::GetInstance()->IsSameVolume(x, y);
 }
 
-void MonitorVolume(uint32_t sessionId, bool isOutput)
+void MonitorVolume(uint32_t streamId, bool isOutput)
 {
-    AudioVolume::GetInstance()->Monitor(sessionId, isOutput);
+    AudioVolume::GetInstance()->Monitor(streamId, isOutput);
 }
 
 void SetFadeoutState(uint32_t streamIndex, uint32_t fadeoutState)

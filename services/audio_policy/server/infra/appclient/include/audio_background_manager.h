@@ -51,7 +51,7 @@ public:
 
     int32_t SetQueryAllowedPlaybackCallback(const sptr<IRemoteObject> &object);
     int32_t SetBackgroundMuteCallback(const sptr<IRemoteObject> &object);
-    bool IsAllowedPlayback(const int32_t &uid, const int32_t &pid, const uint32_t sessionId,
+    bool IsAllowedPlayback(const int32_t &uid, const int32_t &pid, const uint32_t streamId,
         StreamUsage streamUsage, bool &silentControl);
     void SubscribeBackgroundTask();
     void NotifyAppStateChange(const int32_t uid, const int32_t pid, AppIsBackState state);

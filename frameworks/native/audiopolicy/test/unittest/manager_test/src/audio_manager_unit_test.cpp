@@ -636,10 +636,10 @@ HWTEST(AudioManagerUnitTest, SetForegroudList_001, TestSize.Level1)
 */
 HWTEST(AudioManagerUnitTest, GetStandbyStatus_001, TestSize.Level1)
 {
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
     bool isStandby = false;
     int64_t enterStandbyTime = 0;
-    auto ret = AudioSystemManager::GetInstance()->GetStandbyStatus(sessionId, isStandby, enterStandbyTime);
+    auto ret = AudioSystemManager::GetInstance()->GetStandbyStatus(streamId, isStandby, enterStandbyTime);
     EXPECT_EQ(ERR_INVALID_PARAM, ret);
 }
 
@@ -665,11 +665,11 @@ HWTEST(AudioManagerUnitTest, GetStandbyStatus_002, TestSize.Level1)
     std::unique_ptr<uint8_t[]> tempBuffer = std::make_unique<uint8_t[]>(WRTTE_BUFFER_SIZE);
     renderer->Write(tempBuffer.get(), WRTTE_BUFFER_SIZE);
 
-    uint32_t sessionId = 0;
-    renderer->GetAudioStreamId(sessionId);
+    uint32_t streamId = 0;
+    renderer->GetAudioStreamId(streamId);
     bool isStandby = false;
     int64_t enterStandbyTime = 0;
-    auto ret = AudioSystemManager::GetInstance()->GetStandbyStatus(sessionId, isStandby, enterStandbyTime);
+    auto ret = AudioSystemManager::GetInstance()->GetStandbyStatus(streamId, isStandby, enterStandbyTime);
     ASSERT_EQ(ret, SUCCESS) << "GetStandbyStatus call failed";
     ASSERT_EQ(isStandby, false) << "renderer should not be standby";
 }
@@ -698,11 +698,11 @@ HWTEST(AudioManagerUnitTest, GetStandbyStatus_003, TestSize.Level1)
 
     usleep(2000000); // 2000000 for sleep 2s, wait for steam enter standby
 
-    uint32_t sessionId = 0;
-    renderer->GetAudioStreamId(sessionId);
+    uint32_t streamId = 0;
+    renderer->GetAudioStreamId(streamId);
     bool isStandby = false;
     int64_t enterStandbyTime = 0;
-    auto ret = AudioSystemManager::GetInstance()->GetStandbyStatus(sessionId, isStandby, enterStandbyTime);
+    auto ret = AudioSystemManager::GetInstance()->GetStandbyStatus(streamId, isStandby, enterStandbyTime);
     ASSERT_EQ(ret, SUCCESS) << "GetStandbyStatus call failed";
     ASSERT_EQ(isStandby, true) << "renderer should be in standby";
 }
@@ -715,8 +715,8 @@ HWTEST(AudioManagerUnitTest, GetStandbyStatus_003, TestSize.Level1)
 */
 HWTEST(AudioManagerUnitTest, GenerateSessionId_001, TestSize.Level1)
 {
-    uint32_t sessionId = 0;
-    auto ret = AudioSystemManager::GetInstance()->GenerateSessionId(sessionId);
+    uint32_t streamId = 0;
+    auto ret = AudioSystemManager::GetInstance()->GenerateSessionId(streamId);
     EXPECT_EQ(AUDIO_ERR, ret);
 }
 
@@ -1564,7 +1564,7 @@ HWTEST(AudioManagerUnitTest, SetLowPowerVolume_001, TestSize.Level1)
     for (auto it = audioRendererChangeInfos.begin(); it != audioRendererChangeInfos.end(); it++) {
         AudioRendererChangeInfo audioRendererChangeInfos_ = **it;
         if (audioRendererChangeInfos_.clientUID == appInfo.appUid) {
-            streamId = audioRendererChangeInfos_.sessionId;
+            streamId = audioRendererChangeInfos_.streamId;
         }
     }
     ASSERT_NE(0, streamId);
@@ -1604,7 +1604,7 @@ HWTEST(AudioManagerUnitTest, SetLowPowerVolume_002, TestSize.Level1)
     for (auto it = audioRendererChangeInfos.begin(); it != audioRendererChangeInfos.end(); it++) {
         AudioRendererChangeInfo audioRendererChangeInfos_ = **it;
         if (audioRendererChangeInfos_.clientUID == appInfo.appUid) {
-            streamId = audioRendererChangeInfos_.sessionId;
+            streamId = audioRendererChangeInfos_.streamId;
         }
     }
     ASSERT_NE(0, streamId);
@@ -1643,7 +1643,7 @@ HWTEST(AudioManagerUnitTest, SetLowPowerVolume_003, TestSize.Level1)
     for (auto it = audioCapturerChangeInfos.begin(); it != audioCapturerChangeInfos.end(); it++) {
         AudioCapturerChangeInfo audioCapturerChangeInfos_ = **it;
         if (audioCapturerChangeInfos_.clientUID == appInfo.appUid) {
-            streamId = audioCapturerChangeInfos_.sessionId;
+            streamId = audioCapturerChangeInfos_.streamId;
         }
     }
     ASSERT_NE(0, streamId);
@@ -1684,7 +1684,7 @@ HWTEST(AudioManagerUnitTest, GetLowPowerVolume_001, TestSize.Level1)
     for (auto it = audioRendererChangeInfos.begin(); it != audioRendererChangeInfos.end(); it++) {
         AudioRendererChangeInfo audioRendererChangeInfos_ = **it;
         if (audioRendererChangeInfos_.clientUID == appInfo.appUid) {
-            streamId = audioRendererChangeInfos_.sessionId;
+            streamId = audioRendererChangeInfos_.streamId;
         }
     }
     ASSERT_NE(0, streamId);
@@ -1722,7 +1722,7 @@ HWTEST(AudioManagerUnitTest, GetLowPowerVolume_002, TestSize.Level1)
     for (auto it = audioCapturerChangeInfos.begin(); it != audioCapturerChangeInfos.end(); it++) {
         AudioCapturerChangeInfo audioCapturerChangeInfos_ = **it;
         if (audioCapturerChangeInfos_.clientUID == appInfo.appUid) {
-            streamId = audioCapturerChangeInfos_.sessionId;
+            streamId = audioCapturerChangeInfos_.streamId;
         }
     }
     ASSERT_NE(0, streamId);
@@ -1762,7 +1762,7 @@ HWTEST(AudioManagerUnitTest, GetSingleStreamVolume_001, TestSize.Level1)
     for (auto it = audioRendererChangeInfos.begin(); it != audioRendererChangeInfos.end(); it++) {
         AudioRendererChangeInfo audioRendererChangeInfos_ = **it;
         if (audioRendererChangeInfos_.clientUID == appInfo.appUid) {
-            streamId = audioRendererChangeInfos_.sessionId;
+            streamId = audioRendererChangeInfos_.streamId;
         }
     }
     ASSERT_NE(0, streamId);
@@ -1800,7 +1800,7 @@ HWTEST(AudioManagerUnitTest, GetSingleStreamVolume_002, TestSize.Level1)
     for (auto it = audioCapturerChangeInfo.begin(); it != audioCapturerChangeInfo.end(); it++) {
         AudioCapturerChangeInfo audioCapturerChangeInfo_ = **it;
         if (audioCapturerChangeInfo_.clientUID == appInfo.appUid) {
-            streamId = audioCapturerChangeInfo_.sessionId;
+            streamId = audioCapturerChangeInfo_.streamId;
         }
     }
     ASSERT_NE(0, streamId);

@@ -954,12 +954,12 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerResolveBuffer_001, TestSize.L
 }
 
 /**
- * @tc.name  : Test GetSessionId API
+ * @tc.name  : Test GetStreamId() API
  * @tc.type  : FUNC
- * @tc.number: RendererInServerGetSessionId_001
- * @tc.desc  : Test normal GetSessionId.
+ * @tc.number: RendererInServerGetStreamId()_001
+ * @tc.desc  : Test normal GetStreamId().
  */
-HWTEST_F(RendererInServerUnitTest, RendererInServerGetSessionId_001, TestSize.Level1)
+HWTEST_F(RendererInServerUnitTest, RendererInServerGetStreamId()_001, TestSize.Level1)
 {
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
@@ -967,19 +967,19 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerGetSessionId_001, TestSize.Le
     rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
     EXPECT_NE(nullptr, rendererInServer);
 
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
     int32_t ret = rendererInServer->Init();
-    ret = rendererInServer->GetSessionId(sessionId);
+    ret = rendererInServer->GetStreamId()(streamId);
     EXPECT_EQ(SUCCESS, ret);
 }
 
 /**
- * @tc.name  : Test GetSessionId API
+ * @tc.name  : Test GetStreamId() API
  * @tc.type  : FUNC
- * @tc.number: RendererInServerGetSessionId_002
- * @tc.desc  : Test GetSessionId when stream_ is nullptr.
+ * @tc.number: RendererInServerGetStreamId()_002
+ * @tc.desc  : Test GetStreamId() when stream_ is nullptr.
  */
-HWTEST_F(RendererInServerUnitTest, RendererInServerGetSessionId_002, TestSize.Level1)
+HWTEST_F(RendererInServerUnitTest, RendererInServerGetStreamId()_002, TestSize.Level1)
 {
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
@@ -987,8 +987,8 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerGetSessionId_002, TestSize.Le
     rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
     EXPECT_NE(nullptr, rendererInServer);
 
-    uint32_t sessionId = 0;
-    int32_t ret = rendererInServer->GetSessionId(sessionId);
+    uint32_t streamId = 0;
+    int32_t ret = rendererInServer->GetStreamId()(streamId);
     EXPECT_EQ(ERR_OPERATION_FAILED, ret);
 }
 

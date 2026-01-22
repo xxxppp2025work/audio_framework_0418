@@ -38,7 +38,7 @@ AudioStreamChecker::AudioStreamChecker(AudioProcessConfig cfg) : streamConfig_(c
 
 AudioStreamChecker::~AudioStreamChecker()
 {
-    AUDIO_INFO_LOG("~AudioStreamChecker(), sessionId = %{public}u, uid = %{public}d",
+    AUDIO_INFO_LOG("~AudioStreamChecker(), streamId = %{public}u, uid = %{public}d",
         streamConfig_.originalSessionId, streamConfig_.appInfo.appUid);
     monitorSwitch_ = false;
 }
@@ -150,7 +150,7 @@ void AudioStreamChecker::CheckVolume()
 {
     std::lock_guard<std::mutex> lock(volumeLock_);
     if (VolumeTools::IsZeroVolume(curVolume_) && !VolumeTools::IsZeroVolume(preVolume_)) {
-        AUDIO_INFO_LOG("sessionId %{public}u change to mute", streamConfig_.originalSessionId);
+        AUDIO_INFO_LOG("streamId %{public}u change to mute", streamConfig_.originalSessionId);
         std::unique_lock<std::recursive_mutex> lock(checkLock_);
         for (size_t index = 0; index < checkParaVector_.size(); index++) {
             AudioStreamMonitor::GetInstance().OnMuteCallback(checkParaVector_[index].pid,
@@ -160,7 +160,7 @@ void AudioStreamChecker::CheckVolume()
         lock.unlock();
     }
     if (!VolumeTools::IsZeroVolume(curVolume_) && VolumeTools::IsZeroVolume(preVolume_)) {
-        AUDIO_INFO_LOG("sessionId %{public}u change to unmute", streamConfig_.originalSessionId);
+        AUDIO_INFO_LOG("streamId %{public}u change to unmute", streamConfig_.originalSessionId);
         std::unique_lock<std::recursive_mutex> lock(checkLock_);
         for (size_t index = 0; index < checkParaVector_.size(); index++) {
             AudioStreamMonitor::GetInstance().OnMuteCallback(checkParaVector_[index].pid,
@@ -189,20 +189,20 @@ void AudioStreamChecker::MonitorCheckFrameAction(CheckerParam &para, int64_t abn
 {
     if (abnormalFrameNum >= static_cast<int64_t>(para.sumFrameCount * badFrameRatio)) {
         if (para.lastStatus == DATA_TRANS_STOP) {
-            AUDIO_DEBUG_LOG("sessionId = %{public}u, status still in DATA_TRANS_STOP",
+            AUDIO_DEBUG_LOG("statusId = %{public}u, status still in DATA_TRANS_STOP",
                 streamConfig_.originalSessionId);
             MonitorOnCallback(DATA_TRANS_STOP, false, para);
         } else if (para.lastStatus == AUDIO_STREAM_PAUSE || para.lastStatus == AUDIO_STREAM_STOP) {
             AUDIO_DEBUG_LOG("Last status is %{public}d, no need callback", para.lastStatus);
             CleanRecordData(para);
         } else {
-            AUDIO_DEBUG_LOG("sessionId = %{public}u, status change in DATA_TRANS_STOP",
+            AUDIO_DEBUG_LOG("statusId = %{public}u, status change in DATA_TRANS_STOP",
                 streamConfig_.originalSessionId);
             MonitorOnCallback(DATA_TRANS_STOP, true, para);
         }
     } else {
         if (para.lastStatus == DATA_TRANS_RESUME) {
-            AUDIO_DEBUG_LOG("sessionId = %{public}u, status still in DATA_TRANS_RESUME",
+            AUDIO_DEBUG_LOG("statusId = %{public}u, status still in DATA_TRANS_RESUME",
                 streamConfig_.originalSessionId);
             MonitorOnCallback(DATA_TRANS_RESUME, false, para);
         } else if (para.lastStatus == AUDIO_STREAM_START || para.lastStatus == AUDIO_STREAM_PAUSE) {
@@ -210,7 +210,7 @@ void AudioStreamChecker::MonitorCheckFrameAction(CheckerParam &para, int64_t abn
             para.lastStatus = para.lastStatus == AUDIO_STREAM_START ? DATA_TRANS_RESUME : AUDIO_STREAM_PAUSE;
             CleanRecordData(para);
         } else {
-            AUDIO_DEBUG_LOG("sessionId = %{public}u, status change in DATA_TRANS_RESUME",
+            AUDIO_DEBUG_LOG("statusId = %{public}u, status change in DATA_TRANS_RESUME",
                 streamConfig_.originalSessionId);
             MonitorOnCallback(DATA_TRANS_RESUME, true, para);
         }
@@ -319,7 +319,7 @@ void AudioStreamChecker::InitCallbackInfo(DataTransferStateChangeType type,
     callbackInfo.clientPid = streamConfig_.appInfo.appPid;
     callbackInfo.clientUID = streamConfig_.appInfo.appUid;
     callbackInfo.streamUsage = streamConfig_.rendererInfo.streamUsage;
-    callbackInfo.sessionId = streamConfig_.originalSessionId;
+    callbackInfo.streamId = streamConfig_.originalSessionId;
     {
         std::lock_guard<std::recursive_mutex> lock(backgroundStateLock_);
         callbackInfo.isBackground = isBackground_;
@@ -417,7 +417,7 @@ void AudioStreamChecker::SetVolume(float volume)
 {
     std::lock_guard<std::mutex> lock(volumeLock_);
     CHECK_AND_RETURN(curVolume_ != volume);
-    AUDIO_INFO_LOG("sessionId:%{public}u volume change from %{public}f to %{public}f",
+    AUDIO_INFO_LOG("streamId:%{public}u volume change from %{public}f to %{public}f",
         streamConfig_.originalSessionId, curVolume_, volume);
     curVolume_ = volume;
 }

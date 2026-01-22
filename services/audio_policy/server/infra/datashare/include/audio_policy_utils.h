@@ -61,8 +61,8 @@ public:
     std::string GetNewSinkPortName(DeviceType deviceType);
     std::string GetSinkPortName(DeviceType deviceType, AudioPipeType pipeType = PIPE_TYPE_UNKNOWN);
     string ConvertToHDIAudioFormat(AudioSampleFormat sampleFormat);
-    std::string GetSinkName(const AudioDeviceDescriptor &desc, int32_t sessionId);
-    std::string GetSinkName(std::shared_ptr<AudioDeviceDescriptor> desc, int32_t sessionId);
+    std::string GetSinkName(const AudioDeviceDescriptor &desc, int32_t streamId);
+    std::string GetSinkName(std::shared_ptr<AudioDeviceDescriptor> desc, int32_t streamId);
     uint32_t PcmFormatToBytes(AudioSampleFormat format);
     bool IsVoiceStreamType(StreamUsage streamUsage);
     bool IsVoiceSourceType(SourceType sourceType);
@@ -98,7 +98,7 @@ public:
     bool IsSupportedNearlink(const std::string &bundleName, int32_t apiVersion, bool hasSystemPermission);
 
     bool IsWirelessDevice(DeviceType deviceType);
-    bool IsOnPrimarySink(const AudioDeviceDescriptor &desc, int32_t sessionId);
+    bool IsOnPrimarySink(const AudioDeviceDescriptor &desc, int32_t streamId);
 
 private:
     AudioPolicyUtils() : streamCollector_(AudioStreamCollector::GetAudioStreamCollector()),

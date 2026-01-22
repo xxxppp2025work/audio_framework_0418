@@ -146,16 +146,16 @@ void HpaeSoftLinkTest::CloseAudioPort(bool closeSink)
 void HpaeSoftLinkForTest::OnStatusUpdate(IOperation operation, uint32_t streamIndex)
 {
     CHECK_AND_RETURN_LOG(operation != OPERATION_RELEASED, "stream already released");
-    CHECK_AND_RETURN_LOG(streamIndex == rendererStreamInfo_.sessionId || streamIndex == capturerStreamInfo_.sessionId,
+    CHECK_AND_RETURN_LOG(streamIndex == rendererStreamInfo_.streamId || streamIndex == capturerStreamInfo_.streamId,
         "invalid streamIndex");
     if (operation == OPERATION_STARTED) {
-        if ((streamIndex == rendererStreamInfo_.sessionId && !rendererFail_) ||
-            (streamIndex == capturerStreamInfo_.sessionId && !capturerFail_)) {
+        if ((streamIndex == rendererStreamInfo_.streamId && !rendererFail_) ||
+            (streamIndex == capturerStreamInfo_.streamId && !capturerFail_)) {
             streamStateMap_[streamIndex] = HpaeSoftLinkState::RUNNING;
         }
     } else if (operation == OPERATION_STOPPED) {
         streamStateMap_[streamIndex] = HpaeSoftLinkState::STOPPED;
-        if (streamIndex == capturerStreamInfo_.sessionId) {
+        if (streamIndex == capturerStreamInfo_.streamId) {
             FlushRingCache();
         }
     } else if (operation == OPERATION_RELEASED) {
@@ -166,7 +166,7 @@ void HpaeSoftLinkForTest::OnStatusUpdate(IOperation operation, uint32_t streamIn
 
     std::lock_guard<std::mutex> lock(callbackMutex_);
     isStreamOperationFinish_ |=
-        (streamIndex == rendererStreamInfo_.sessionId ? SOFTLINK_RENDERER_OPERATION : SOFTLINK_CAPTURER_OPERATION);
+        (streamIndex == rendererStreamInfo_.streamId ? SOFTLINK_RENDERER_OPERATION : SOFTLINK_CAPTURER_OPERATION);
     callbackCV_.notify_all();
 }
 
@@ -257,9 +257,9 @@ TEST_F(HpaeSoftLinkTest, testStaticFunc)
         IHpaeSoftLink::CreateSoftLink(sinkId_, -1, SoftLinkMode::HEARING_AID);
     EXPECT_EQ(softLink3, nullptr);
 
-    HpaeSoftLink::g_sessionId = 99999; // 99999 for max sessionId
-    EXPECT_EQ(HpaeSoftLink::GenerateSessionId(), 99999); // 99999 for max sessionId
-    EXPECT_EQ(HpaeSoftLink::g_sessionId, 90000); // 90000 for min sessionId
+    HpaeSoftLink::g_streamId = 99999; // 99999 for max streamId
+    EXPECT_EQ(HpaeSoftLink::GenerateStreamId(), 99999); // 99999 for max streamId
+    EXPECT_EQ(HpaeSoftLink::g_streamId, 90000); // 90000 for min streamId
 }
 
 TEST_F(HpaeSoftLinkTest, testSoftLinkStart)

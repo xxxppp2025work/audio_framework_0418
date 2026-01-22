@@ -298,7 +298,7 @@ void HpaeDfxMapTree::PrintSubTree(uint32_t nodeId, const std::string &prefix, bo
 void HpaeDfxMapTree::PrintNodeInfo(std::string &outStr, const HpaeDfxNodeInfo &nodeInfo,
     size_t parentCount)
 {
-    outStr = outStr + nodeInfo.nodeName + ": " + "sessionId[" + std::to_string(nodeInfo.sessionId) + "],";
+    outStr = outStr + nodeInfo.nodeName + ": " + "streamId[" + std::to_string(nodeInfo.streamId) + "],";
     outStr = outStr + "nodeId[" + std::to_string(nodeInfo.nodeId) + "],";
     outStr = outStr + "rate[" + std::to_string(nodeInfo.samplingRate) + "],";
     outStr = outStr + "ch[" + std::to_string(nodeInfo.channels) + "],";

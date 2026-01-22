@@ -367,7 +367,7 @@ void AudioPolicyClientProxyOnCapturerStateChangeFuzzTest(FuzzedDataProvider& fdp
 
 void AudioPolicyClientProxyOnRendererDeviceChangeFuzzTest(FuzzedDataProvider& fdp)
 {
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     AudioStreamDeviceChangeReasonExt reason = g_testReasons[GetData<uint32_t>() % g_testReasons.size()];
     AudioDeviceDescriptor deviceInfo;
     sptr<IRemoteObject> impl = new RemoteObjectFuzzTestStub();
@@ -375,12 +375,12 @@ void AudioPolicyClientProxyOnRendererDeviceChangeFuzzTest(FuzzedDataProvider& fd
     if (audioPolicyClientProxy == nullptr) {
         return;
     }
-    audioPolicyClientProxy->OnRendererDeviceChange(sessionId, deviceInfo, reason);
+    audioPolicyClientProxy->OnRendererDeviceChange(streamId, deviceInfo, reason);
 }
 
 void AudioPolicyClientProxyOnRecreateRendererStreamEventFuzzTest(FuzzedDataProvider& fdp)
 {
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     int32_t streamFlag = GetData<int32_t>();
     sptr<IRemoteObject> impl = new RemoteObjectFuzzTestStub();
     AudioStreamDeviceChangeReasonExt reason = g_testReasons[GetData<uint32_t>() % g_testReasons.size()];
@@ -388,12 +388,12 @@ void AudioPolicyClientProxyOnRecreateRendererStreamEventFuzzTest(FuzzedDataProvi
     if (audioPolicyClientProxy == nullptr) {
         return;
     }
-    audioPolicyClientProxy->OnRecreateRendererStreamEvent(sessionId, streamFlag, reason);
+    audioPolicyClientProxy->OnRecreateRendererStreamEvent(streamId, streamFlag, reason);
 }
 
 void AudioPolicyClientProxyOnRecreateCapturerStreamEventFuzzTest(FuzzedDataProvider& fdp)
 {
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     int32_t streamFlag = GetData<int32_t>();
     sptr<IRemoteObject> impl = new RemoteObjectFuzzTestStub();
     AudioStreamDeviceChangeReasonExt reason = g_testReasons[GetData<uint32_t>() % g_testReasons.size()];
@@ -401,7 +401,7 @@ void AudioPolicyClientProxyOnRecreateCapturerStreamEventFuzzTest(FuzzedDataProvi
     if (audioPolicyClientProxy == nullptr) {
         return;
     }
-    audioPolicyClientProxy->OnRecreateCapturerStreamEvent(sessionId, streamFlag, reason);
+    audioPolicyClientProxy->OnRecreateCapturerStreamEvent(streamId, streamFlag, reason);
 }
 
 void AudioPolicyClientProxyOnHeadTrackingDeviceChangeFuzzTest(FuzzedDataProvider& fdp)

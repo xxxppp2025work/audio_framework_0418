@@ -34,7 +34,7 @@ namespace HPAE {
 class HpaeManager;
 
 struct PendingStateTransition {
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
     HpaeSessionState state = HPAE_SESSION_INVALID;
     IOperation operation = OPERATION_INVALID;
     TimePoint time;
@@ -117,37 +117,37 @@ public:
     void InvokeSync(HpaeMsgCode cmdID, const std::any &args) override;
     // play and record stream interface
     int32_t CreateStream(const HpaeStreamInfo &streamInfo) override;
-    int32_t DestroyStream(HpaeStreamClassType streamClassType, uint32_t sessionId) override;
-    int32_t Start(HpaeStreamClassType streamClassType, uint32_t sessionId) override;
-    int32_t StartWithSyncId(HpaeStreamClassType streamClassType, uint32_t sessionId, int32_t syncId) override;
-    int32_t Pause(HpaeStreamClassType streamClassType, uint32_t sessionId) override;
-    int32_t Flush(HpaeStreamClassType streamClassType, uint32_t sessionId) override;
-    int32_t Drain(HpaeStreamClassType streamClassType, uint32_t sessionId) override;
-    int32_t Stop(HpaeStreamClassType streamClassType, uint32_t sessionId) override;
-    int32_t Release(HpaeStreamClassType streamClassType, uint32_t sessionId) override;
-    int32_t RegisterStatusCallback(HpaeStreamClassType streamClassType, uint32_t sessionId,
+    int32_t DestroyStream(HpaeStreamClassType streamClassType, uint32_t streamId) override;
+    int32_t Start(HpaeStreamClassType streamClassType, uint32_t streamId) override;
+    int32_t StartWithSyncId(HpaeStreamClassType streamClassType, uint32_t streamId, int32_t syncId) override;
+    int32_t Pause(HpaeStreamClassType streamClassType, uint32_t streamId) override;
+    int32_t Flush(HpaeStreamClassType streamClassType, uint32_t streamId) override;
+    int32_t Drain(HpaeStreamClassType streamClassType, uint32_t streamId) override;
+    int32_t Stop(HpaeStreamClassType streamClassType, uint32_t streamId) override;
+    int32_t Release(HpaeStreamClassType streamClassType, uint32_t streamId) override;
+    int32_t RegisterStatusCallback(HpaeStreamClassType streamClassType, uint32_t streamId,
         const std::weak_ptr<IStreamStatusCallback> &callback) override;
     // record stream interface
-    int32_t RegisterReadCallback(uint32_t sessionId, const std::weak_ptr<ICapturerStreamCallback> &callback) override;
-    int32_t GetSourceOutputInfo(uint32_t sessionId, HpaeStreamInfo &streamInfo) override;
+    int32_t RegisterReadCallback(uint32_t streamId, const std::weak_ptr<ICapturerStreamCallback> &callback) override;
+    int32_t GetSourceOutputInfo(uint32_t streamId, HpaeStreamInfo &streamInfo) override;
     // play stream interface
-    int32_t SetClientVolume(uint32_t sessionId, float volume) override;
-    int32_t SetLoudnessGain(uint32_t sessionId, float loudnessGain) override;
-    int32_t SetRate(uint32_t sessionId, int32_t rate) override;
-    int32_t SetAudioEffectMode(uint32_t sessionId, int32_t effectMode) override;
-    int32_t GetAudioEffectMode(uint32_t sessionId, int32_t &effectMode) override;
-    int32_t SetPrivacyType(uint32_t sessionId, int32_t privacyType) override;
-    int32_t GetPrivacyType(uint32_t sessionId, int32_t &privacyType) override;
-    int32_t RegisterWriteCallback(uint32_t sessionId, const std::weak_ptr<IStreamCallback> &callback) override;
-    int32_t SetOffloadPolicy(uint32_t sessionId, int32_t state) override;
-    size_t GetWritableSize(uint32_t sessionId) override;
+    int32_t SetClientVolume(uint32_t streamId, float volume) override;
+    int32_t SetLoudnessGain(uint32_t streamId, float loudnessGain) override;
+    int32_t SetRate(uint32_t streamId, int32_t rate) override;
+    int32_t SetAudioEffectMode(uint32_t streamId, int32_t effectMode) override;
+    int32_t GetAudioEffectMode(uint32_t streamId, int32_t &effectMode) override;
+    int32_t SetPrivacyType(uint32_t streamId, int32_t privacyType) override;
+    int32_t GetPrivacyType(uint32_t streamId, int32_t &privacyType) override;
+    int32_t RegisterWriteCallback(uint32_t streamId, const std::weak_ptr<IStreamCallback> &callback) override;
+    int32_t SetOffloadPolicy(uint32_t streamId, int32_t state) override;
+    size_t GetWritableSize(uint32_t streamId) override;
     int32_t UpdateSpatializationState(
-        uint32_t sessionId, bool spatializationEnabled, bool headTrackingEnabled) override;
-    int32_t UpdateMaxLength(uint32_t sessionId, uint32_t maxLength) override;
-    int32_t SetOffloadRenderCallbackType(uint32_t sessionId, int32_t type) override;
-    void SetSpeed(uint32_t sessionId, float speed) override;
+        uint32_t streamId, bool spatializationEnabled, bool headTrackingEnabled) override;
+    int32_t UpdateMaxLength(uint32_t streamId, uint32_t maxLength) override;
+    int32_t SetOffloadRenderCallbackType(uint32_t streamId, int32_t type) override;
+    void SetSpeed(uint32_t streamId, float speed) override;
     // only interface for unit test
-    int32_t GetSessionInfo(HpaeStreamClassType streamClassType, uint32_t sessionId, HpaeSessionInfo &sessionInfo);
+    int32_t GetSessionInfo(HpaeStreamClassType streamClassType, uint32_t streamId, HpaeSessionInfo &sessionInfo);
 
     // interfaces for render effect
     void InitAudioEffectChainManager(const std::vector<EffectChain> &effectChains,
@@ -174,7 +174,7 @@ public:
     int32_t SetOutputDevice(const uint32_t &renderId, const DeviceType &outputDevice) override;
     int32_t SetVolumeInfo(const AudioVolumeType &volumeType, const float &systemVol) override;
     int32_t SetMicrophoneMuteInfo(const bool &isMute) override;
-    int32_t SetStreamVolumeInfo(const uint32_t &sessionId, const float &streamVol) override;
+    int32_t SetStreamVolumeInfo(const uint32_t &streamId, const float &streamVol) override;
     int32_t SetAudioEnhanceProperty(
         const AudioEffectPropertyArrayV3 &propertyArray, DeviceType deviceType = DEVICE_TYPE_NONE) override;
     int32_t GetAudioEnhanceProperty(
@@ -215,7 +215,7 @@ private:
     template <typename... Args>
     void RegisterHandler(HpaeMsgCode cmdID, void (HpaeManager::*func)(Args...));
     void HandleUpdateStatus(
-        HpaeStreamClassType streamClassType, uint32_t sessionId, HpaeSessionState status, IOperation operation);
+        HpaeStreamClassType streamClassType, uint32_t streamId, HpaeSessionState status, IOperation operation);
     void HandleReloadDeviceResult(std::string deviceName, int32_t result);
     void HandleInitDeviceResult(std::string deviceName, int32_t result);
     void HandleMoveSinkInput(const std::shared_ptr<HpaeSinkInputNode> sinkInputNode, std::string sinkName);
@@ -224,7 +224,7 @@ private:
     void HandleMoveSourceOutput(HpaeCaptureMoveInfo moveInfo, std::string sourceName);
     void HandleMoveAllSourceOutputs(std::vector<HpaeCaptureMoveInfo> moveInfos, std::string sourceName,
         MoveSessionType moveType);
-    void HandleMoveSessionFailed(HpaeStreamClassType streamClassType, uint32_t sessionId, MoveSessionType moveType,
+    void HandleMoveSessionFailed(HpaeStreamClassType streamClassType, uint32_t streamId, MoveSessionType moveType,
         std::string name);
     void HandleDumpSinkInfo(std::string deviceName, std::string dumpStr);
     void HandleDumpSourceInfo(std::string deviceName, std::string dumpStr);
@@ -242,10 +242,10 @@ private:
     int32_t CreateRendererManager(const AudioModuleInfo &audioModuleInfo, uint32_t sinkSourceIndex,
         bool isReload = false);
     int32_t CreateCaptureManager(HpaeSourceInfo &sourceInfo, uint32_t sinkSourceIndex, bool isReload = false);
-    void UpdateStatus(const std::weak_ptr<IStreamStatusCallback> &callback, IOperation operation, uint32_t sessionId);
+    void UpdateStatus(const std::weak_ptr<IStreamStatusCallback> &callback, IOperation operation, uint32_t streamId);
 
-    std::shared_ptr<IHpaeRendererManager> GetRendererManagerById(uint32_t sessionId);
-    std::shared_ptr<IHpaeCapturerManager> GetCapturerManagerById(uint32_t sessionId);
+    std::shared_ptr<IHpaeRendererManager> GetRendererManagerById(uint32_t streamId);
+    std::shared_ptr<IHpaeCapturerManager> GetCapturerManagerById(uint32_t streamId);
     std::shared_ptr<IHpaeRendererManager> GetRendererManagerByName(const std::string &sinkName);
     std::shared_ptr<IHpaeCapturerManager> GetCapturerManagerByName(const std::string &sourceName);
     void AddStreamToCollection(const HpaeStreamInfo &streamInfo, const std::string &name);
@@ -253,20 +253,20 @@ private:
     void MoveToPreferSink(const std::string& name, std::shared_ptr<AudioServiceHpaeCallback> &serviceCallback);
     int32_t ReloadRenderManager(const AudioModuleInfo &audioModuleInfo, bool isReload = false);
     int32_t ReloadCaptureManager(HpaeSourceInfo &sourceInfo, bool isReload = false);
-    void DestroyCapture(uint32_t sessionId);
+    void DestroyCapture(uint32_t streamId);
     void LoadEffectLive();
 
-    bool MovingSinkStateChange(uint32_t sessionId, const std::shared_ptr<HpaeSinkInputNode>& sinkInput);
-    bool SetMovingStreamState(HpaeStreamClassType streamType, uint32_t sessionId,
+    bool MovingSinkStateChange(uint32_t streamId, const std::shared_ptr<HpaeSinkInputNode>& sinkInput);
+    bool SetMovingStreamState(HpaeStreamClassType streamType, uint32_t streamId,
         HpaeSessionState status, HpaeSessionState state, IOperation operation);
     void AddPreferSinkForDefaultChange(bool isAdd, const std::string &sinkName);
     void OnCallbackOpenOrReloadFailed(bool isReload);
-    bool ShouldNotSkipProcess(const HpaeStreamClassType &streamType, const uint32_t &sessionId);
+    bool ShouldNotSkipProcess(const HpaeStreamClassType &streamType, const uint32_t &streamId);
     bool CheckMoveSinkInput(uint32_t sinkInputId, const std::string &sinkName);
     bool CheckMoveSourceOutput(uint32_t sourceOutputId, const std::string &sourceName);
     void CreateCoreSourceManager();
-    void DequeuePendingTransition(uint32_t sessionId);
-    void EnqueuePendingTransition(uint32_t sessionId, HpaeSessionState state, IOperation operation);
+    void DequeuePendingTransition(uint32_t streamId);
+    void EnqueuePendingTransition(uint32_t streamId, HpaeSessionState state, IOperation operation);
     bool IsValidUpdateStatus(IOperation operation, HpaeSessionState currentState);
     void DeleteRendererManager(const std::string &name);
     void DeleteCaptureManager(const std::string &name);

@@ -291,10 +291,10 @@ void SendRendererDeviceChangeEventFuzzTest()
         return;
     }
     int32_t clientPid = 1;
-    uint64_t sessionId = 0;
+    uint64_t streamId = 0;
     AudioDeviceDescriptor outputDeviceInfo;
     AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReasonExt::ExtEnum::UNKNOWN;
-    audioPolicyServerHandler_->SendRendererDeviceChangeEvent(clientPid, sessionId, outputDeviceInfo, reason);
+    audioPolicyServerHandler_->SendRendererDeviceChangeEvent(clientPid, streamId, outputDeviceInfo, reason);
 }
 
 void SendCapturerCreateEventFuzzTest()
@@ -310,10 +310,10 @@ void SendCapturerCreateEventFuzzTest()
     }
     AudioCapturerInfo capturerInfo;
     AudioStreamInfo streamInfo;
-    uint64_t sessionId = 0;
+    uint64_t streamId = 0;
     bool isSync = GetData<uint32_t>() % NUM_2;
     int32_t error = 0;
-    audioPolicyServerHandler_->SendCapturerCreateEvent(capturerInfo, streamInfo, sessionId, isSync, error);
+    audioPolicyServerHandler_->SendCapturerCreateEvent(capturerInfo, streamInfo, streamId, isSync, error);
 }
 
 void SendCapturerRemovedEventFuzzTest()
@@ -327,9 +327,9 @@ void SendCapturerRemovedEventFuzzTest()
     if (audioPolicyServerHandler_ == nullptr || AudioCoreService::GetCoreService()->eventEntry_ == nullptr) {
         return;
     }
-    uint64_t sessionId = 0;
+    uint64_t streamId = 0;
     bool isSync = GetData<uint32_t>() % NUM_2;
-    audioPolicyServerHandler_->SendCapturerRemovedEvent(sessionId, isSync);
+    audioPolicyServerHandler_->SendCapturerRemovedEvent(streamId, isSync);
 }
 
 void SendRingerModeUpdatedCallbackFuzzTest()

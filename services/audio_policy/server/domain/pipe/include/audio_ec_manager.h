@@ -58,7 +58,7 @@ public:
     int32_t FetchTargetInfoForSessionAdd(const SessionInfo sessionInfo, PipeStreamPropInfo &targetInfo,
         SourceType &targetSourceType);
 
-    int32_t ReloadSourceForSession(SessionInfo sessionInfo, uint32_t sessionId = DEFAULT_SESSION_ID);
+    int32_t ReloadSourceForSession(SessionInfo sessionInfo, uint32_t streamId = DEFAULT_SESSION_ID);
     int32_t ReloadSourceSoftLink(std::shared_ptr<AudioPipeInfo> &pipeInfo, const AudioModuleInfo &moduleInfo);
     int32_t ReloadSourceForInputPipe(std::shared_ptr<AudioPipeInfo> &pipeInfo, uint32_t targetSessionId);
 
@@ -71,10 +71,10 @@ public:
     void SetOpenedNormalSource(SourceType sourceType);
     void PrepareNormalSource(std::shared_ptr<AudioPipeInfo> &pipeInfo,
         std::shared_ptr<AudioStreamDescriptor> &streamDesc);
-    void SetOpenedNormalSourceSessionId(uint64_t sessionId);
+    void SetOpenedNormalSourceSessionId(uint64_t streamId);
     uint64_t GetOpenedNormalSourceSessionId();
     int32_t ReloadNormalSource(SessionInfo &sessionInfo, PipeStreamPropInfo &targetInfo, SourceType targetSource,
-        uint32_t sessionId = DEFAULT_SESSION_ID);
+        uint32_t streamId = DEFAULT_SESSION_ID);
     void UpdateStreamEcInfo(AudioModuleInfo &moduleInfo, SourceType sourceType);
     void UpdateStreamMicRefInfo(AudioModuleInfo &moduleInfo, SourceType sourceType);
     bool IsValidSourcePipe(std::shared_ptr<AudioPipeInfo> &pipeInfo, bool isFromEcMicRef);
@@ -119,7 +119,7 @@ private:
     AudioModuleInfo primaryMicModuleInfo_ = {};
     AudioModuleInfo dpSinkModuleInfo_ = {};
     SourceType normalSourceOpened_ = SOURCE_TYPE_INVALID;
-    uint64_t sessionIdUsedToOpenSource_ = 0;
+    uint64_t streamIdUsedToOpenSource_ = 0;
 
     std::mutex audioEcInfoMutex_;
     AudioEcInfo audioEcInfo_;

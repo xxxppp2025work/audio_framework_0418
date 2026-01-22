@@ -1126,8 +1126,8 @@ HWTEST(AudioCapturerUnitTest, Audio_Capturer_GetAudioStreamId_001, TestSize.Leve
     unique_ptr<AudioCapturer> audioCapturer = AudioCapturer::Create(capturerOptions);
     ASSERT_NE(nullptr, audioCapturer);
 
-    uint32_t sessionID;
-    ret = audioCapturer->GetAudioStreamId(sessionID);
+    uint32_t streamId;
+    ret = audioCapturer->GetAudioStreamId(streamId);
     EXPECT_EQ(SUCCESS, ret);
 
     audioCapturer->Release();
@@ -2223,7 +2223,7 @@ HWTEST(AudioCapturerUnitTest, Audio_Capturer_SwitchToTargetStream_001, TestSize.
     EXPECT_NE(nullptr, audioCapturer);
 
     EXPECT_NE(CAPTURER_INVALID, audioCapturer->GetStatus());
-    uint32_t originalSessionId = INVALID_SESSION_ID;
+    uint32_t originalSessionId = STREAM_ID_INVALID;
     audioCapturer->GetAudioStreamId(originalSessionId);
 
     RestoreInfo restoreInfo;
@@ -2255,7 +2255,7 @@ HWTEST(AudioCapturerUnitTest, Audio_Capturer_SwitchToTargetStream_002, TestSize.
     EXPECT_EQ(true, startResult);
     EXPECT_EQ(CAPTURER_RUNNING, pCapturer->GetStatus());
 
-    uint32_t originalSessionId = INVALID_SESSION_ID;
+    uint32_t originalSessionId = STREAM_ID_INVALID;
     pCapturer->GetAudioStreamId(originalSessionId);
 
     RestoreInfo restoreInfo;
@@ -2280,7 +2280,7 @@ HWTEST(AudioCapturerUnitTest, Audio_Capturer_SwitchToTargetStream_003, TestSize.
         std::make_shared<AudioCapturerPrivate>(STREAM_MUSIC, appInfo, true);
     EXPECT_NE(nullptr, audioCapturer);
 
-    uint32_t originalSessionId = INVALID_SESSION_ID;
+    uint32_t originalSessionId = STREAM_ID_INVALID;
     audioCapturer->GetAudioStreamId(originalSessionId);
 
     RestoreInfo restoreInfo;

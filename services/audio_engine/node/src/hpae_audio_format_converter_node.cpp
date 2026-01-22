@@ -51,10 +51,10 @@ HpaeAudioFormatConverterNode::HpaeAudioFormatConverterNode(HpaeNodeInfo preNodeI
 
     // for now, work at float32le by default
     channelConverter_.SetParam(inChannelInfo, outChannelInfo, SAMPLE_F32LE, true);
-    AUDIO_INFO_LOG("node id %{public}d, sessionid %{public}d, "
+    AUDIO_INFO_LOG("node id %{public}d, streamId %{public}d, "
         "input: bitformat %{public}d, frameLen %{public}d, sample rate %{public}d, channels %{public}d,"
         "channelLayout %{public}" PRIu64 ", output: bitformat %{public}d, frameLen %{public}d, sample rate %{public}d,"
-        "channels %{public}d, channelLayout %{public}" PRIu64 "", GetNodeId(), GetSessionId(),
+        "channels %{public}d, channelLayout %{public}" PRIu64 "", GetNodeId(), GetStreamId()(),
         preNodeInfo.format, preNodeInfo.frameLen, preNodeInfo.customSampleRate == 0 ? preNodeInfo.samplingRate :
         preNodeInfo.customSampleRate, inChannelInfo.numChannels,
         inChannelInfo.channelLayout, nodeInfo.format, nodeInfo.frameLen, nodeInfo.samplingRate,
@@ -89,14 +89,14 @@ HpaePcmBuffer *HpaeAudioFormatConverterNode::SignalProcess(const std::vector<Hpa
     auto rate = "rate[" + std::to_string(GetSampleRate()) + "]_";
     auto ch = "ch[" + std::to_string(GetChannelCount()) + "]_";
     auto len = "len[" + std::to_string(GetFrameLen()) + "]";
-    Trace trace("[" + std::to_string(GetSessionId()) + "]HpaeAudioFormatConverterNode::SignalProcess "
+    Trace trace("[" + std::to_string(GetStreamId()()) + "]HpaeAudioFormatConverterNode::SignalProcess "
      + rate + ch + len);
     if (inputs.empty() || inputs[0] == nullptr) {
-        AUDIO_WARNING_LOG("HpaeConverterNode inputs size is empty, SessionId:%{public}d", GetSessionId());
+        AUDIO_WARNING_LOG("HpaeConverterNode inputs size is empty, SessionId:%{public}d", GetStreamId()());
         return &silenceData_;
     }
     if (inputs.size() != 1) {
-        AUDIO_WARNING_LOG("error inputs size is not eqaul to 1, SessionId:%{public}d", GetSessionId());
+        AUDIO_WARNING_LOG("error inputs size is not eqaul to 1, SessionId:%{public}d", GetStreamId()());
     }
     CHECK_AND_RETURN_RET_LOG(resampler_, &silenceData_, "NodeId %{public}d resampler_ is nullptr", GetNodeId());
 
@@ -106,7 +106,7 @@ HpaePcmBuffer *HpaeAudioFormatConverterNode::SignalProcess(const std::vector<Hpa
 #ifdef ENABLE_HOOK_PCM
     if (!outputPcmDumper_) {
         outputPcmDumper_ = std::make_unique<HpaePcmDumper>(
-            "HpaeConverterNodeOutput_id_" + std::to_string(GetSessionId()) + "_nodeId_" + std::to_string(GetNodeId()) +
+            "HpaeConverterNodeOutput_id_" + std::to_string(GetStreamId()()) + "_nodeId_" + std::to_string(GetNodeId()) +
             "_ch_" + std::to_string(GetChannelCount()) +
             "_rate_" + std::to_string(GetSampleRate()) + "_" + GetTime() + ".pcm");
     }
@@ -128,8 +128,8 @@ HpaePcmBuffer *HpaeAudioFormatConverterNode::SignalProcess(const std::vector<Hpa
     }
     int32_t ret = ConverterProcess(srcData, dstData, tmpData, inputs[0]);
     if (ret != EOK) {
-        AUDIO_ERR_LOG("NodeId %{public}d, sessionId %{public}d, Format Converter fail to process!",
-            GetNodeId(), GetSessionId());
+        AUDIO_ERR_LOG("NodeId %{public}d, streamId %{public}d, Format Converter fail to process!",
+            GetNodeId(), GetStreamId()());
         return &silenceData_;
     }
 
@@ -187,7 +187,7 @@ bool HpaeAudioFormatConverterNode::CheckUpdateOutInfo()
     
     // if there exists an effect node, converter node output is common input of loudness node and effectnode
     // Must check loudness node input before effectnode
-    nodeFormatInfoCallback_->GetNodeInputFormatInfo(preNodeInfo_.sessionId, basicFormat);
+    nodeFormatInfoCallback_->GetNodeInputFormatInfo(preNodeInfo_.streamId, basicFormat);
 
     uint32_t numChannels = basicFormat.audioChannelInfo.numChannels;
     AudioChannelLayout channelLayout = basicFormat.audioChannelInfo.channelLayout;
@@ -330,7 +330,7 @@ void HpaeAudioFormatConverterNode::CheckAndUpdateInfo(HpaePcmBuffer *input)
 // update PCM dumper
 #ifdef ENABLE_HOOK_PCM
     outputPcmDumper_ = std::make_unique<HpaePcmDumper>(
-        "HpaeConverterNodeOutput_id_" + std::to_string(GetSessionId()) +
+        "HpaeConverterNodeOutput_id_" + std::to_string(GetStreamId()()) +
         + "_nodeId_" + std::to_string(GetNodeId()) +
         "_ch_" + std::to_string(GetChannelCount()) + "_rate_" +
         std::to_string(GetSampleRate()) + "_" + GetTime() + ".pcm");
@@ -360,7 +360,7 @@ void HpaeAudioFormatConverterNode::DisConnectWithInfo(const std::shared_ptr<Outp
 #endif
 }
 
-uint64_t HpaeAudioFormatConverterNode::GetLatency(uint32_t sessionId)
+uint64_t HpaeAudioFormatConverterNode::GetLatency(uint32_t streamId)
 {
     return 0;
 }

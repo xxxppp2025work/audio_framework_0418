@@ -43,8 +43,8 @@ HWTEST(PrivacyPriorityRouterUnitTest, GetRecordCaptureDevice_002, TestSize.Level
     PrivacyPriorityRouter privacyPriorityRouter;
     SourceType sourceType = SOURCE_TYPE_VOICE_RECOGNITION;
     int32_t clientUID = TEST_CLIENT_UID;
-    uint32_t sessionID = TEST_SESSION_ID;
-    auto result = privacyPriorityRouter.GetRecordCaptureDevice(sourceType, clientUID, sessionID);
+    uint32_t streamId = TEST_STREAM_ID;
+    auto result = privacyPriorityRouter.GetRecordCaptureDevice(sourceType, clientUID, streamId);
     EXPECT_NE(result, nullptr);
 }
 
@@ -58,8 +58,8 @@ HWTEST(PrivacyPriorityRouterUnitTest, GetRecordCaptureDevice_003, TestSize.Level
     PrivacyPriorityRouter privacyPriorityRouter;
     SourceType sourceType = SOURCE_TYPE_INVALID;
     int32_t clientUID = TEST_CLIENT_UID;
-    uint32_t sessionID = TEST_SESSION_ID;
-    auto result = privacyPriorityRouter.GetRecordCaptureDevice(sourceType, clientUID, sessionID);
+    uint32_t streamId = TEST_STREAM_ID;
+    auto result = privacyPriorityRouter.GetRecordCaptureDevice(sourceType, clientUID, streamId);
     EXPECT_NE(result, nullptr);
 }
 
@@ -73,10 +73,10 @@ HWTEST(PrivacyPriorityRouterUnitTest, GetRecordCaptureDevice_004, TestSize.Level
     PrivacyPriorityRouter privacyPriorityRouter;
     SourceType sourceType = SOURCE_TYPE_INVALID;
     int32_t clientUID = TEST_CLIENT_UID;
-    uint32_t sessionID = TEST_SESSION_ID;
+    uint32_t streamId = TEST_STREAM_ID;
     shared_ptr<AudioDeviceDescriptor> desc = make_shared<AudioDeviceDescriptor>();
     desc->deviceType_ = DEVICE_TYPE_BLUETOOTH_SCO;
-    auto result = privacyPriorityRouter.GetRecordCaptureDevice(sourceType, clientUID, sessionID);
+    auto result = privacyPriorityRouter.GetRecordCaptureDevice(sourceType, clientUID, streamId);
     EXPECT_NE(result->deviceType_, desc->deviceType_);
 }
 
@@ -131,7 +131,7 @@ HWTEST(PrivacyPriorityRouterUnitTest, GetRecordCaptureDevice_005, TestSize.Level
 {
     PrivacyPriorityRouter privacyPriorityRouter;
     int32_t clientUID = TEST_CLIENT_UID;
-    uint32_t sessionID = TEST_SESSION_ID;
+    uint32_t streamId = TEST_STREAM_ID;
 
     auto &manager = AudioDeviceManager::GetAudioDeviceManager();
     auto sco = CreateScoDevice(100);
@@ -140,7 +140,7 @@ HWTEST(PrivacyPriorityRouterUnitTest, GetRecordCaptureDevice_005, TestSize.Level
     manager.mediaCapturePrivacyDevices_.clear();
     manager.reconCapturePrivacyDevices_.push_back(sco);
     manager.mediaCapturePrivacyDevices_.push_back(a2dpin);
-    auto result = privacyPriorityRouter.GetRecordCaptureDevice(SOURCE_TYPE_VOICE_RECOGNITION, clientUID, sessionID);
+    auto result = privacyPriorityRouter.GetRecordCaptureDevice(SOURCE_TYPE_VOICE_RECOGNITION, clientUID, streamId);
     EXPECT_NE(result, nullptr);
     EXPECT_EQ(result->deviceType_, DEVICE_TYPE_BLUETOOTH_SCO);
     manager.reconCapturePrivacyDevices_.clear();
@@ -156,14 +156,14 @@ HWTEST(PrivacyPriorityRouterUnitTest, GetRecordCaptureDevice_006, TestSize.Level
 {
     PrivacyPriorityRouter privacyPriorityRouter;
     int32_t clientUID = TEST_CLIENT_UID;
-    uint32_t sessionID = TEST_SESSION_ID;
+    uint32_t streamId = TEST_STREAM_ID;
 
     auto &manager = AudioDeviceManager::GetAudioDeviceManager();
     auto a2dpin = CreateA2dpInDevice(200);
     manager.reconCapturePrivacyDevices_.clear();
     manager.mediaCapturePrivacyDevices_.clear();
     manager.mediaCapturePrivacyDevices_.push_back(a2dpin);
-    auto result = privacyPriorityRouter.GetRecordCaptureDevice(SOURCE_TYPE_VOICE_RECOGNITION, clientUID, sessionID);
+    auto result = privacyPriorityRouter.GetRecordCaptureDevice(SOURCE_TYPE_VOICE_RECOGNITION, clientUID, streamId);
     EXPECT_NE(result, nullptr);
     EXPECT_EQ(result->deviceType_, DEVICE_TYPE_NONE);
     manager.reconCapturePrivacyDevices_.clear();
@@ -179,14 +179,14 @@ HWTEST(PrivacyPriorityRouterUnitTest, GetRecordCaptureDevice_007, TestSize.Level
 {
     PrivacyPriorityRouter privacyPriorityRouter;
     int32_t clientUID = TEST_CLIENT_UID;
-    uint32_t sessionID = TEST_SESSION_ID;
+    uint32_t streamId = TEST_STREAM_ID;
 
     auto &manager = AudioDeviceManager::GetAudioDeviceManager();
     auto a2dpin = CreateA2dpInDevice(1000);
     manager.reconCapturePrivacyDevices_.clear();
     manager.mediaCapturePrivacyDevices_.clear();
     manager.mediaCapturePrivacyDevices_.push_back(a2dpin);
-    auto result = privacyPriorityRouter.GetRecordCaptureDevice(SOURCE_TYPE_MIC, clientUID, sessionID);
+    auto result = privacyPriorityRouter.GetRecordCaptureDevice(SOURCE_TYPE_MIC, clientUID, streamId);
     EXPECT_NE(result, nullptr);
     EXPECT_EQ(result->deviceType_, DEVICE_TYPE_BLUETOOTH_A2DP_IN);
     manager.reconCapturePrivacyDevices_.clear();
@@ -202,12 +202,12 @@ HWTEST(PrivacyPriorityRouterUnitTest, GetRecordCaptureDevice_008, TestSize.Level
 {
     PrivacyPriorityRouter privacyPriorityRouter;
     int32_t clientUID = TEST_CLIENT_UID;
-    uint32_t sessionID = TEST_SESSION_ID;
+    uint32_t streamId = TEST_STREAM_ID;
 
     auto &manager = AudioDeviceManager::GetAudioDeviceManager();
     manager.reconCapturePrivacyDevices_.clear();
     manager.mediaCapturePrivacyDevices_.clear();
-    auto result = privacyPriorityRouter.GetRecordCaptureDevice(SOURCE_TYPE_MIC, clientUID, sessionID);
+    auto result = privacyPriorityRouter.GetRecordCaptureDevice(SOURCE_TYPE_MIC, clientUID, streamId);
     EXPECT_NE(result, nullptr);
     EXPECT_EQ(result->deviceType_, DEVICE_TYPE_NONE);
     manager.reconCapturePrivacyDevices_.clear();
@@ -223,7 +223,7 @@ HWTEST(PrivacyPriorityRouterUnitTest, GetRecordCaptureDevice_009, TestSize.Level
 {
     PrivacyPriorityRouter privacyPriorityRouter;
     int32_t clientUID = TEST_CLIENT_UID;
-    uint32_t sessionID = TEST_SESSION_ID;
+    uint32_t streamId = TEST_STREAM_ID;
 
     auto &manager = AudioDeviceManager::GetAudioDeviceManager();
     auto sco = CreateScoDevice(1000);
@@ -233,7 +233,7 @@ HWTEST(PrivacyPriorityRouterUnitTest, GetRecordCaptureDevice_009, TestSize.Level
     manager.reconCapturePrivacyDevices_.push_back(sco);
     manager.reconCapturePrivacyDevices_.push_back(wired);
     AudioPolicyUtils::GetInstance().SetScoExcluded(false);
-    auto result = privacyPriorityRouter.GetRecordCaptureDevice(SOURCE_TYPE_VOICE_RECOGNITION, clientUID, sessionID);
+    auto result = privacyPriorityRouter.GetRecordCaptureDevice(SOURCE_TYPE_VOICE_RECOGNITION, clientUID, streamId);
     EXPECT_NE(result, nullptr);
     EXPECT_EQ(result->deviceType_, DEVICE_TYPE_WIRED_HEADSET);
     manager.reconCapturePrivacyDevices_.clear();
@@ -249,7 +249,7 @@ HWTEST(PrivacyPriorityRouterUnitTest, GetRecordCaptureDevice_010, TestSize.Level
 {
     PrivacyPriorityRouter privacyPriorityRouter;
     int32_t clientUID = TEST_CLIENT_UID;
-    uint32_t sessionID = TEST_SESSION_ID;
+    uint32_t streamId = TEST_STREAM_ID;
 
     auto &manager = AudioDeviceManager::GetAudioDeviceManager();
     auto wired = CreateWiredHeadsetDevice(1000);
@@ -258,7 +258,7 @@ HWTEST(PrivacyPriorityRouterUnitTest, GetRecordCaptureDevice_010, TestSize.Level
     manager.reconCapturePrivacyDevices_.push_back(wired);
     manager.reconCapturePrivacyDevices_.push_back(sco);
     AudioPolicyUtils::GetInstance().SetScoExcluded(false);
-    auto result = privacyPriorityRouter.GetRecordCaptureDevice(SOURCE_TYPE_VOICE_RECOGNITION, clientUID, sessionID);
+    auto result = privacyPriorityRouter.GetRecordCaptureDevice(SOURCE_TYPE_VOICE_RECOGNITION, clientUID, streamId);
     EXPECT_NE(result, nullptr);
     EXPECT_EQ(result->deviceType_, DEVICE_TYPE_BLUETOOTH_SCO);
     manager.reconCapturePrivacyDevices_.clear();
@@ -273,7 +273,7 @@ HWTEST(PrivacyPriorityRouterUnitTest, GetRecordCaptureDevice_011, TestSize.Level
 {
     PrivacyPriorityRouter privacyPriorityRouter;
     int32_t clientUID = TEST_CLIENT_UID;
-    uint32_t sessionID = TEST_SESSION_ID;
+    uint32_t streamId = TEST_STREAM_ID;
 
     auto &manager = AudioDeviceManager::GetAudioDeviceManager();
     auto sco = CreateScoDevice(1000, true);
@@ -284,7 +284,7 @@ HWTEST(PrivacyPriorityRouterUnitTest, GetRecordCaptureDevice_011, TestSize.Level
     manager.mediaCapturePrivacyDevices_.push_back(a2dpin);
     manager.reconCapturePrivacyDevices_.push_back(wired);
     AudioPolicyUtils::GetInstance().SetScoExcluded(true);
-    auto result = privacyPriorityRouter.GetRecordCaptureDevice(SOURCE_TYPE_VOICE_RECOGNITION, clientUID, sessionID);
+    auto result = privacyPriorityRouter.GetRecordCaptureDevice(SOURCE_TYPE_VOICE_RECOGNITION, clientUID, streamId);
     EXPECT_NE(result, nullptr);
     EXPECT_EQ(result->deviceType_, DEVICE_TYPE_WIRED_HEADSET);
     manager.reconCapturePrivacyDevices_.clear();
@@ -300,7 +300,7 @@ HWTEST(PrivacyPriorityRouterUnitTest, GetRecordCaptureDevice_012, TestSize.Level
 {
     PrivacyPriorityRouter privacyPriorityRouter;
     int32_t clientUID = TEST_CLIENT_UID;
-    uint32_t sessionID = TEST_SESSION_ID;
+    uint32_t streamId = TEST_STREAM_ID;
 
     auto &manager = AudioDeviceManager::GetAudioDeviceManager();
     auto wired = CreateWiredHeadsetDevice(1000);
@@ -311,7 +311,7 @@ HWTEST(PrivacyPriorityRouterUnitTest, GetRecordCaptureDevice_012, TestSize.Level
     manager.reconCapturePrivacyDevices_.push_back(wired);
     manager.mediaCapturePrivacyDevices_.push_back(a2dpin);
     AudioPolicyUtils::GetInstance().SetScoExcluded(true);
-    auto result = privacyPriorityRouter.GetRecordCaptureDevice(SOURCE_TYPE_VOICE_RECOGNITION, clientUID, sessionID);
+    auto result = privacyPriorityRouter.GetRecordCaptureDevice(SOURCE_TYPE_VOICE_RECOGNITION, clientUID, streamId);
     EXPECT_NE(result, nullptr);
     EXPECT_EQ(result->deviceType_, DEVICE_TYPE_WIRED_HEADSET);
     manager.reconCapturePrivacyDevices_.clear();
@@ -327,7 +327,7 @@ HWTEST(PrivacyPriorityRouterUnitTest, GetRecordCaptureDevice_013, TestSize.Level
 {
     PrivacyPriorityRouter privacyPriorityRouter;
     int32_t clientUID = TEST_CLIENT_UID;
-    uint32_t sessionID = TEST_SESSION_ID;
+    uint32_t streamId = TEST_STREAM_ID;
 
     auto &manager = AudioDeviceManager::GetAudioDeviceManager();
     auto sco = CreateScoDevice(100);
@@ -337,7 +337,7 @@ HWTEST(PrivacyPriorityRouterUnitTest, GetRecordCaptureDevice_013, TestSize.Level
     manager.reconCapturePrivacyDevices_.push_back(sco);
     manager.mediaCapturePrivacyDevices_.push_back(a2dpin);
     AudioPolicyUtils::GetInstance().SetScoExcluded(false);
-    auto result = privacyPriorityRouter.GetRecordCaptureDevice(SOURCE_TYPE_VOICE_TRANSCRIPTION, clientUID, sessionID);
+    auto result = privacyPriorityRouter.GetRecordCaptureDevice(SOURCE_TYPE_VOICE_TRANSCRIPTION, clientUID, streamId);
     EXPECT_NE(result, nullptr);
     EXPECT_EQ(result->deviceType_, DEVICE_TYPE_BLUETOOTH_SCO);
     manager.reconCapturePrivacyDevices_.clear();
@@ -353,14 +353,14 @@ HWTEST(PrivacyPriorityRouterUnitTest, GetRecordCaptureDevice_014, TestSize.Level
 {
     PrivacyPriorityRouter privacyPriorityRouter;
     int32_t clientUID = TEST_CLIENT_UID;
-    uint32_t sessionID = TEST_SESSION_ID;
+    uint32_t streamId = TEST_STREAM_ID;
 
     auto &manager = AudioDeviceManager::GetAudioDeviceManager();
     auto a2dpin = CreateA2dpInDevice(200);
     manager.reconCapturePrivacyDevices_.clear();
     manager.mediaCapturePrivacyDevices_.clear();
     manager.mediaCapturePrivacyDevices_.push_back(a2dpin);
-    auto result = privacyPriorityRouter.GetRecordCaptureDevice(SOURCE_TYPE_VOICE_TRANSCRIPTION, clientUID, sessionID);
+    auto result = privacyPriorityRouter.GetRecordCaptureDevice(SOURCE_TYPE_VOICE_TRANSCRIPTION, clientUID, streamId);
     EXPECT_NE(result, nullptr);
     EXPECT_EQ(result->deviceType_, DEVICE_TYPE_NONE);
     manager.reconCapturePrivacyDevices_.clear();
@@ -376,7 +376,7 @@ HWTEST(PrivacyPriorityRouterUnitTest, GetRecordCaptureDevice_015, TestSize.Level
 {
     PrivacyPriorityRouter privacyPriorityRouter;
     int32_t clientUID = TEST_CLIENT_UID;
-    uint32_t sessionID = TEST_SESSION_ID;
+    uint32_t streamId = TEST_STREAM_ID;
 
     auto &manager = AudioDeviceManager::GetAudioDeviceManager();
     auto sco = CreateScoDevice(1000);
@@ -386,7 +386,7 @@ HWTEST(PrivacyPriorityRouterUnitTest, GetRecordCaptureDevice_015, TestSize.Level
     manager.reconCapturePrivacyDevices_.push_back(sco);
     manager.reconCapturePrivacyDevices_.push_back(wired);
     AudioPolicyUtils::GetInstance().SetScoExcluded(false);
-    auto result = privacyPriorityRouter.GetRecordCaptureDevice(SOURCE_TYPE_VOICE_TRANSCRIPTION, clientUID, sessionID);
+    auto result = privacyPriorityRouter.GetRecordCaptureDevice(SOURCE_TYPE_VOICE_TRANSCRIPTION, clientUID, streamId);
     EXPECT_NE(result, nullptr);
     EXPECT_EQ(result->deviceType_, DEVICE_TYPE_WIRED_HEADSET);
     manager.reconCapturePrivacyDevices_.clear();
@@ -402,7 +402,7 @@ HWTEST(PrivacyPriorityRouterUnitTest, GetRecordCaptureDevice_016, TestSize.Level
 {
     PrivacyPriorityRouter privacyPriorityRouter;
     int32_t clientUID = TEST_CLIENT_UID;
-    uint32_t sessionID = TEST_SESSION_ID;
+    uint32_t streamId = TEST_STREAM_ID;
 
     auto &manager = AudioDeviceManager::GetAudioDeviceManager();
     auto wired = CreateWiredHeadsetDevice(1000);
@@ -412,7 +412,7 @@ HWTEST(PrivacyPriorityRouterUnitTest, GetRecordCaptureDevice_016, TestSize.Level
     manager.reconCapturePrivacyDevices_.push_back(wired);
     manager.reconCapturePrivacyDevices_.push_back(sco);
     AudioPolicyUtils::GetInstance().SetScoExcluded(false);
-    auto result = privacyPriorityRouter.GetRecordCaptureDevice(SOURCE_TYPE_VOICE_TRANSCRIPTION, clientUID, sessionID);
+    auto result = privacyPriorityRouter.GetRecordCaptureDevice(SOURCE_TYPE_VOICE_TRANSCRIPTION, clientUID, streamId);
     EXPECT_NE(result, nullptr);
     EXPECT_EQ(result->deviceType_, DEVICE_TYPE_BLUETOOTH_SCO);
     manager.reconCapturePrivacyDevices_.clear();
@@ -428,7 +428,7 @@ HWTEST(PrivacyPriorityRouterUnitTest, GetRecordCaptureDevice_017, TestSize.Level
 {
     PrivacyPriorityRouter privacyPriorityRouter;
     int32_t clientUID = TEST_CLIENT_UID;
-    uint32_t sessionID = TEST_SESSION_ID;
+    uint32_t streamId = TEST_STREAM_ID;
 
     auto &manager = AudioDeviceManager::GetAudioDeviceManager();
     auto sco = CreateScoDevice(1000, true);
@@ -439,7 +439,7 @@ HWTEST(PrivacyPriorityRouterUnitTest, GetRecordCaptureDevice_017, TestSize.Level
     manager.mediaCapturePrivacyDevices_.push_back(a2dpin);
     manager.reconCapturePrivacyDevices_.push_back(wired);
     AudioPolicyUtils::GetInstance().SetScoExcluded(true);
-    auto result = privacyPriorityRouter.GetRecordCaptureDevice(SOURCE_TYPE_VOICE_TRANSCRIPTION, clientUID, sessionID);
+    auto result = privacyPriorityRouter.GetRecordCaptureDevice(SOURCE_TYPE_VOICE_TRANSCRIPTION, clientUID, streamId);
     EXPECT_NE(result, nullptr);
     EXPECT_EQ(result->deviceType_, DEVICE_TYPE_WIRED_HEADSET);
     manager.reconCapturePrivacyDevices_.clear();
@@ -455,7 +455,7 @@ HWTEST(PrivacyPriorityRouterUnitTest, GetRecordCaptureDevice_018, TestSize.Level
 {
     PrivacyPriorityRouter privacyPriorityRouter;
     int32_t clientUID = TEST_CLIENT_UID;
-    uint32_t sessionID = TEST_SESSION_ID;
+    uint32_t streamId = TEST_STREAM_ID;
 
     auto &manager = AudioDeviceManager::GetAudioDeviceManager();
     auto wired = CreateWiredHeadsetDevice(1000);
@@ -466,7 +466,7 @@ HWTEST(PrivacyPriorityRouterUnitTest, GetRecordCaptureDevice_018, TestSize.Level
     manager.reconCapturePrivacyDevices_.push_back(wired);
     manager.mediaCapturePrivacyDevices_.push_back(a2dpin);
     AudioPolicyUtils::GetInstance().SetScoExcluded(true);
-    auto result = privacyPriorityRouter.GetRecordCaptureDevice(SOURCE_TYPE_VOICE_TRANSCRIPTION, clientUID, sessionID);
+    auto result = privacyPriorityRouter.GetRecordCaptureDevice(SOURCE_TYPE_VOICE_TRANSCRIPTION, clientUID, streamId);
     EXPECT_NE(result, nullptr);
     EXPECT_EQ(result->deviceType_, DEVICE_TYPE_WIRED_HEADSET);
     manager.reconCapturePrivacyDevices_.clear();
@@ -557,8 +557,8 @@ HWTEST(PrivacyPriorityRouterUnitTest, GetCallCaptureDevice_001, TestSize.Level4)
     PrivacyPriorityRouter router;
     SourceType sourceType = SOURCE_TYPE_VOICE_RECOGNITION;
     int32_t clientUID = TEST_CLIENT_UID;
-    uint32_t sessionID = TEST_SESSION_ID;
-    auto ret = router.GetCallCaptureDevice(sourceType, clientUID, sessionID);
+    uint32_t streamId = TEST_STREAM_ID;
+    auto ret = router.GetCallCaptureDevice(sourceType, clientUID, streamId);
     EXPECT_NE(ret, nullptr);
 }
 
@@ -626,7 +626,7 @@ HWTEST(PrivacyPriorityRouterUnitTest, GetRecordCaptureDevice_019, TestSize.Level
     audioDeviceManager.reconCapturePrivacyDevices_.clear();
     SourceType sourceType = SOURCE_TYPE_VOICE_RECOGNITION;
     int32_t clientUID = TEST_CLIENT_UID;
-    uint32_t sessionID = TEST_SESSION_ID;
+    uint32_t streamId = TEST_STREAM_ID;
     shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>();
     desc->deviceType_ = DEVICE_TYPE_BLUETOOTH_SCO;
     desc->deviceRole_ = OUTPUT_DEVICE;
@@ -636,7 +636,7 @@ HWTEST(PrivacyPriorityRouterUnitTest, GetRecordCaptureDevice_019, TestSize.Level
     desc->isEnable_ = false;
     desc->deviceType_ = DEVICE_TYPE_BLUETOOTH_SCO;
     audioDeviceManager.reconCapturePrivacyDevices_.push_back(desc);
-    auto result = privacyPriorityRouter.GetRecordCaptureDevice(sourceType, clientUID, sessionID);
+    auto result = privacyPriorityRouter.GetRecordCaptureDevice(sourceType, clientUID, streamId);
     EXPECT_NE(result->deviceType_, desc->deviceType_);
 }
 

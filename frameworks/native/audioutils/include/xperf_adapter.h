@@ -24,9 +24,9 @@ class XperfAdapter {
 public:
     static XperfAdapter& GetInstance();
 
-    void ReportStateChangeEventIfNeed(int32_t eventId, StreamUsage usage, uint32_t sessionId, int32_t pid, int32_t uid);
+    void ReportStateChangeEventIfNeed(int32_t eventId, StreamUsage usage, uint32_t streamId, int32_t pid, int32_t uid);
 
-    void ReportFaultEvent(int32_t faultcode, uint32_t uid, uint32_t sessionId);
+    void ReportFaultEvent(int32_t faultcode, uint32_t uid, uint32_t streamId);
 private:
     XperfAdapter() = default;
     ~XperfAdapter() = default;

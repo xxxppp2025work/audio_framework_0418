@@ -50,89 +50,89 @@ int32_t HpaeInjectorRendererManager::CreateStream(const HpaeStreamInfo &streamIn
         return ERR_INVALID_OPERATION;
     }
     auto request = [this, streamInfo]() {
-        Trace trace("HpaeInjectorRendererManager::CreateStream id[" + std::to_string(streamInfo.sessionId) + "]");
-        AUDIO_INFO_LOG("CreateStream sessionId %{public}u deviceName %{public}s", streamInfo.sessionId,
+        Trace trace("HpaeInjectorRendererManager::CreateStream id[" + std::to_string(streamInfo.streamId) + "]");
+        AUDIO_INFO_LOG("CreateStream streamId %{public}u deviceName %{public}s", streamInfo.streamId,
             sinkInfo_.deviceName.c_str());
         CreateInputSession(streamInfo);
-        SetSessionState(streamInfo.sessionId, HPAE_SESSION_PREPARED);
+        SetSessionState(streamInfo.streamId, HPAE_SESSION_PREPARED);
     };
     SendRequest(request, __func__);
     return SUCCESS;
 }
 
-int32_t HpaeInjectorRendererManager::DestroyStream(uint32_t sessionId)
+int32_t HpaeInjectorRendererManager::DestroyStream(uint32_t streamId)
 {
     if (!IsInit()) {
         return ERR_INVALID_OPERATION;
     }
-    auto request = [this, sessionId]() {
-        Trace trace("HpaeInjectorRendererManager::DestroyStream id[" + std::to_string(sessionId) + "]");
-        AUDIO_INFO_LOG("DestroyStream sessionId %{public}u", sessionId);
-        CHECK_AND_RETURN_LOG(SafeGetMap(sinkInputNodeMap_, sessionId),
-            "DestroyStream not find sessionId %{public}u", sessionId);
-        SetSessionState(sessionId, HPAE_SESSION_RELEASED);
-        DeleteInputSession(sessionId);
+    auto request = [this, streamId]() {
+        Trace trace("HpaeInjectorRendererManager::DestroyStream id[" + std::to_string(streamId) + "]");
+        AUDIO_INFO_LOG("DestroyStream streamId %{public}u", streamId);
+        CHECK_AND_RETURN_LOG(SafeGetMap(sinkInputNodeMap_, streamId),
+            "DestroyStream not find streamId %{public}u", streamId);
+        SetSessionState(streamId, HPAE_SESSION_RELEASED);
+        DeleteInputSession(streamId);
     };
     SendRequest(request, __func__);
     return SUCCESS;
 }
 
-int32_t HpaeInjectorRendererManager::Start(uint32_t sessionId)
+int32_t HpaeInjectorRendererManager::Start(uint32_t streamId)
 {
-    auto request = [this, sessionId]() {
-        Trace trace("[" + std::to_string(sessionId) + "]HpaeInjectorRendererManager::Start");
-        AUDIO_INFO_LOG("Start sessionId %{public}u, deviceName %{public}s", sessionId, sinkInfo_.deviceName.c_str());
-        CHECK_AND_RETURN_LOG(SafeGetMap(sinkInputNodeMap_, sessionId), "sessionId %{public}u not found", sessionId);
-        sinkInputNodeMap_[sessionId]->SetState(HPAE_SESSION_RUNNING);
-        ConnectInputSession(sessionId);
-        SetSessionState(sessionId, HPAE_SESSION_RUNNING);
-        SetSessionFade(sessionId, OPERATION_STARTED);
+    auto request = [this, streamId]() {
+        Trace trace("[" + std::to_string(streamId) + "]HpaeInjectorRendererManager::Start");
+        AUDIO_INFO_LOG("Start streamId %{public}u, deviceName %{public}s", streamId, sinkInfo_.deviceName.c_str());
+        CHECK_AND_RETURN_LOG(SafeGetMap(sinkInputNodeMap_, streamId), "streamId %{public}u not found", streamId);
+        sinkInputNodeMap_[streamId]->SetState(HPAE_SESSION_RUNNING);
+        ConnectInputSession(streamId);
+        SetSessionState(streamId, HPAE_SESSION_RUNNING);
+        SetSessionFade(streamId, OPERATION_STARTED);
     };
     SendRequest(request, __func__);
     return SUCCESS;
 }
 
-int32_t HpaeInjectorRendererManager::Pause(uint32_t sessionId)
+int32_t HpaeInjectorRendererManager::Pause(uint32_t streamId)
 {
-    auto request = [this, sessionId]() {
-        Trace trace("[" + std::to_string(sessionId) + "]HpaeInjectorRendererManager::Pause");
-        AUDIO_INFO_LOG("Pause sessionId %{public}u, deviceName %{public}s", sessionId, sinkInfo_.deviceName.c_str());
-        CHECK_AND_RETURN_LOG(SafeGetMap(sinkInputNodeMap_, sessionId), "sessionId %{public}u not found", sessionId);
-        TriggerCallback(UPDATE_STATUS, HPAE_STREAM_CLASS_TYPE_PLAY, sessionId, HPAE_SESSION_PAUSED, OPERATION_PAUSED);
-        SetSessionState(sessionId, HPAE_SESSION_PAUSED);
-        DisConnectInputSession(sessionId);
+    auto request = [this, streamId]() {
+        Trace trace("[" + std::to_string(streamId) + "]HpaeInjectorRendererManager::Pause");
+        AUDIO_INFO_LOG("Pause streamId %{public}u, deviceName %{public}s", streamId, sinkInfo_.deviceName.c_str());
+        CHECK_AND_RETURN_LOG(SafeGetMap(sinkInputNodeMap_, streamId), "streamId %{public}u not found", streamId);
+        TriggerCallback(UPDATE_STATUS, HPAE_STREAM_CLASS_TYPE_PLAY, streamId, HPAE_SESSION_PAUSED, OPERATION_PAUSED);
+        SetSessionState(streamId, HPAE_SESSION_PAUSED);
+        DisConnectInputSession(streamId);
     };
     SendRequest(request, __func__);
     return SUCCESS;
 }
 
-int32_t HpaeInjectorRendererManager::Flush(uint32_t sessionId)
+int32_t HpaeInjectorRendererManager::Flush(uint32_t streamId)
 {
-    auto request = [this, sessionId]() {
-        Trace trace("[" + std::to_string(sessionId) + "]HpaeInjectorRendererManager::Flush");
-        AUDIO_INFO_LOG("Flush sessionId %{public}u deviceName %{public}s", sessionId, sinkInfo_.deviceName.c_str());
-        CHECK_AND_RETURN_LOG(SafeGetMap(sinkInputNodeMap_, sessionId),
-            "Flush not find sessionId %{public}u", sessionId);
-        sinkInputNodeMap_[sessionId]->Flush();
+    auto request = [this, streamId]() {
+        Trace trace("[" + std::to_string(streamId) + "]HpaeInjectorRendererManager::Flush");
+        AUDIO_INFO_LOG("Flush streamId %{public}u deviceName %{public}s", streamId, sinkInfo_.deviceName.c_str());
+        CHECK_AND_RETURN_LOG(SafeGetMap(sinkInputNodeMap_, streamId),
+            "Flush not find streamId %{public}u", streamId);
+        sinkInputNodeMap_[streamId]->Flush();
     };
     SendRequest(request, __func__);
     return SUCCESS;
 }
 
-int32_t HpaeInjectorRendererManager::Drain(uint32_t sessionId)
+int32_t HpaeInjectorRendererManager::Drain(uint32_t streamId)
 {
-    auto request = [this, sessionId]() {
-        Trace trace("[" + std::to_string(sessionId) + "]HpaeInjectorRendererManager::Drain");
-        AUDIO_INFO_LOG("Drain sessionId %{public}u deviceName %{public}s ", sessionId, sinkInfo_.deviceName.c_str());
-        CHECK_AND_RETURN_LOG(SafeGetMap(sinkInputNodeMap_, sessionId),
-            "Drain not find sessionId %{public}u", sessionId);
-        sinkInputNodeMap_[sessionId]->Drain();
-        if (sessionNodeMap_[sessionId].state != HPAE_SESSION_RUNNING) {
-            AUDIO_INFO_LOG("TriggerCallback Drain sessionId %{public}u", sessionId);
+    auto request = [this, streamId]() {
+        Trace trace("[" + std::to_string(streamId) + "]HpaeInjectorRendererManager::Drain");
+        AUDIO_INFO_LOG("Drain streamId %{public}u deviceName %{public}s ", streamId, sinkInfo_.deviceName.c_str());
+        CHECK_AND_RETURN_LOG(SafeGetMap(sinkInputNodeMap_, streamId),
+            "Drain not find streamId %{public}u", streamId);
+        sinkInputNodeMap_[streamId]->Drain();
+        if (sessionNodeMap_[streamId].state != HPAE_SESSION_RUNNING) {
+            AUDIO_INFO_LOG("TriggerCallback Drain streamId %{public}u", streamId);
             TriggerCallback(UPDATE_STATUS,
                 HPAE_STREAM_CLASS_TYPE_PLAY,
-                sessionId,
-                sessionNodeMap_[sessionId].state,
+                streamId,
+                sessionNodeMap_[streamId].state,
                 OPERATION_DRAINED);
         }
     };
@@ -140,50 +140,50 @@ int32_t HpaeInjectorRendererManager::Drain(uint32_t sessionId)
     return SUCCESS;
 }
 
-int32_t HpaeInjectorRendererManager::Stop(uint32_t sessionId)
+int32_t HpaeInjectorRendererManager::Stop(uint32_t streamId)
 {
-    auto request = [this, sessionId]() {
-        Trace trace("[" + std::to_string(sessionId) + "]HpaeInjectorRendererManager::Stop");
-        AUDIO_INFO_LOG("Stop sessionId %{public}u, deviceName %{public}s", sessionId, sinkInfo_.deviceName.c_str());
-        CHECK_AND_RETURN_LOG(SafeGetMap(sinkInputNodeMap_, sessionId), "Stop not find sessionId %{public}u", sessionId);
-        TriggerCallback(UPDATE_STATUS, HPAE_STREAM_CLASS_TYPE_PLAY, sessionId, HPAE_SESSION_STOPPED, OPERATION_STOPPED);
-        SetSessionState(sessionId, HPAE_SESSION_STOPPED);
-        DisConnectInputSession(sessionId);
+    auto request = [this, streamId]() {
+        Trace trace("[" + std::to_string(streamId) + "]HpaeInjectorRendererManager::Stop");
+        AUDIO_INFO_LOG("Stop streamId %{public}u, deviceName %{public}s", streamId, sinkInfo_.deviceName.c_str());
+        CHECK_AND_RETURN_LOG(SafeGetMap(sinkInputNodeMap_, streamId), "Stop not find streamId %{public}u", streamId);
+        TriggerCallback(UPDATE_STATUS, HPAE_STREAM_CLASS_TYPE_PLAY, streamId, HPAE_SESSION_STOPPED, OPERATION_STOPPED);
+        SetSessionState(streamId, HPAE_SESSION_STOPPED);
+        DisConnectInputSession(streamId);
     };
     SendRequest(request, __func__);
     return SUCCESS;
 }
 
-int32_t HpaeInjectorRendererManager::Release(uint32_t sessionId)
+int32_t HpaeInjectorRendererManager::Release(uint32_t streamId)
 {
-    Trace trace("[" + std::to_string(sessionId) + "]HpaeInjectorRendererManager::Release");
-    AUDIO_INFO_LOG("Release sessionId %{public}u, deviceName %{public}s", sessionId, sinkInfo_.deviceName.c_str());
-    CHECK_AND_RETURN_RET_LOG(SafeGetMap(sinkInputNodeMap_, sessionId), ERROR,
-        "Release not find sessionId %{public}u", sessionId);
-    return DestroyStream(sessionId);
+    Trace trace("[" + std::to_string(streamId) + "]HpaeInjectorRendererManager::Release");
+    AUDIO_INFO_LOG("Release streamId %{public}u, deviceName %{public}s", streamId, sinkInfo_.deviceName.c_str());
+    CHECK_AND_RETURN_RET_LOG(SafeGetMap(sinkInputNodeMap_, streamId), ERROR,
+        "Release not find streamId %{public}u", streamId);
+    return DestroyStream(streamId);
 }
 
-int32_t HpaeInjectorRendererManager::MoveStream(uint32_t sessionId, const std::string& sinkName)
+int32_t HpaeInjectorRendererManager::MoveStream(uint32_t streamId, const std::string& sinkName)
 {
     if (!IsInit()) {
-        MoveStreamSync(sessionId, sinkName);
+        MoveStreamSync(streamId, sinkName);
     } else {
-        auto request = [this, sessionId, sinkName]() { MoveStreamSync(sessionId, sinkName); };
+        auto request = [this, streamId, sinkName]() { MoveStreamSync(streamId, sinkName); };
         SendRequest(request, __func__);
     }
     return SUCCESS;
 }
 
-int32_t HpaeInjectorRendererManager::MoveAllStream(const std::string& sinkName, const std::vector<uint32_t>& sessionIds,
+int32_t HpaeInjectorRendererManager::MoveAllStream(const std::string& sinkName, const std::vector<uint32_t>& streamIds,
     MoveSessionType moveType)
 {
     if (!IsInit()) {
         AUDIO_INFO_LOG("sink is not init ,use sync mode move to:%{public}s.", sinkName.c_str());
-        MoveAllStreamToNewSink(sinkName, sessionIds, moveType);
+        MoveAllStreamToNewSink(sinkName, streamIds, moveType);
     } else {
         AUDIO_INFO_LOG("sink is init ,use async mode move to:%{public}s.", sinkName.c_str());
-        auto request = [this, sinkName, sessionIds, moveType]() {
-            MoveAllStreamToNewSink(sinkName, sessionIds, moveType);
+        auto request = [this, sinkName, streamIds, moveType]() {
+            MoveAllStreamToNewSink(sinkName, streamIds, moveType);
         };
         SendRequest(request, __func__);
     }
@@ -303,76 +303,76 @@ bool HpaeInjectorRendererManager::DeactivateThread()
     return true;
 }
 
-int32_t HpaeInjectorRendererManager::SetClientVolume(uint32_t sessionId, float volume)
+int32_t HpaeInjectorRendererManager::SetClientVolume(uint32_t streamId, float volume)
 {
     AUDIO_ERR_LOG("Unsupported operation");
     return SUCCESS;
 }
 
-int32_t HpaeInjectorRendererManager::SetRate(uint32_t sessionId, int32_t rate)
+int32_t HpaeInjectorRendererManager::SetRate(uint32_t streamId, int32_t rate)
 {
     AUDIO_ERR_LOG("Unsupported operation");
     return SUCCESS;
 }
 
-int32_t HpaeInjectorRendererManager::SetAudioEffectMode(uint32_t sessionId, int32_t effectMode)
+int32_t HpaeInjectorRendererManager::SetAudioEffectMode(uint32_t streamId, int32_t effectMode)
 {
     AUDIO_ERR_LOG("Unsupported operation");
     return SUCCESS;
 }
 
-int32_t HpaeInjectorRendererManager::GetAudioEffectMode(uint32_t sessionId, int32_t &effectMode)
+int32_t HpaeInjectorRendererManager::GetAudioEffectMode(uint32_t streamId, int32_t &effectMode)
 {
     AUDIO_ERR_LOG("Unsupported operation");
     return SUCCESS;
 }
 
-int32_t HpaeInjectorRendererManager::SetPrivacyType(uint32_t sessionId, int32_t privacyType)
+int32_t HpaeInjectorRendererManager::SetPrivacyType(uint32_t streamId, int32_t privacyType)
 {
     AUDIO_ERR_LOG("Unsupported operation");
     return SUCCESS;
 }
 
-int32_t HpaeInjectorRendererManager::GetPrivacyType(uint32_t sessionId, int32_t &privacyType)
+int32_t HpaeInjectorRendererManager::GetPrivacyType(uint32_t streamId, int32_t &privacyType)
 {
     AUDIO_ERR_LOG("Unsupported operation");
     return SUCCESS;
 }
 
 int32_t HpaeInjectorRendererManager::RegisterWriteCallback(
-    uint32_t sessionId, const std::weak_ptr<IStreamCallback> &callback)
+    uint32_t streamId, const std::weak_ptr<IStreamCallback> &callback)
 {
-    auto request = [this, sessionId, callback]() {
-        AUDIO_INFO_LOG("RegisterWriteCallback sessionId %{public}u", sessionId);
-        CHECK_AND_RETURN_LOG(SafeGetMap(sinkInputNodeMap_, sessionId),
-            "RegisterWriteCallback not find sessionId %{public}u", sessionId);
-        sinkInputNodeMap_[sessionId]->RegisterWriteCallback(callback);
+    auto request = [this, streamId, callback]() {
+        AUDIO_INFO_LOG("RegisterWriteCallback streamId %{public}u", streamId);
+        CHECK_AND_RETURN_LOG(SafeGetMap(sinkInputNodeMap_, streamId),
+            "RegisterWriteCallback not find streamId %{public}u", streamId);
+        sinkInputNodeMap_[streamId]->RegisterWriteCallback(callback);
     };
     SendRequest(request, __func__);
     return SUCCESS;
 }
 
 int32_t HpaeInjectorRendererManager::RegisterReadCallback(
-    uint32_t sessionId, const std::weak_ptr<ICapturerStreamCallback> &callback)
+    uint32_t streamId, const std::weak_ptr<ICapturerStreamCallback> &callback)
 {
     AUDIO_ERR_LOG("Unsupported operation");
     return SUCCESS;
 }
 
-size_t HpaeInjectorRendererManager::GetWritableSize(uint32_t sessionId)
+size_t HpaeInjectorRendererManager::GetWritableSize(uint32_t streamId)
 {
     AUDIO_ERR_LOG("Unsupported operation");
     return 0;
 }
 
-int32_t HpaeInjectorRendererManager::UpdateSpatializationState(uint32_t sessionId, bool spatializationEnabled,
+int32_t HpaeInjectorRendererManager::UpdateSpatializationState(uint32_t streamId, bool spatializationEnabled,
     bool headTrackingEnabled)
 {
     AUDIO_ERR_LOG("Unsupported operation");
     return SUCCESS;
 }
 
-int32_t HpaeInjectorRendererManager::UpdateMaxLength(uint32_t sessionId, uint32_t maxLength)
+int32_t HpaeInjectorRendererManager::UpdateMaxLength(uint32_t streamId, uint32_t maxLength)
 {
     AUDIO_ERR_LOG("Unsupported operation");
     return SUCCESS;
@@ -383,13 +383,13 @@ std::vector<SinkInput> HpaeInjectorRendererManager::GetAllSinkInputsInfo()
     return {};
 }
 
-int32_t HpaeInjectorRendererManager::GetSinkInputInfo(uint32_t sessionId, HpaeSinkInputInfo &sinkInputInfo)
+int32_t HpaeInjectorRendererManager::GetSinkInputInfo(uint32_t streamId, HpaeSinkInputInfo &sinkInputInfo)
 {
-    if (!SafeGetMap(sinkInputNodeMap_, sessionId)) {
+    if (!SafeGetMap(sinkInputNodeMap_, streamId)) {
         return ERR_INVALID_OPERATION;
     }
-    sinkInputInfo.nodeInfo = sinkInputNodeMap_[sessionId]->GetNodeInfo();
-    sinkInputInfo.rendererSessionInfo = sessionNodeMap_[sessionId];
+    sinkInputInfo.nodeInfo = sinkInputNodeMap_[streamId]->GetNodeInfo();
+    sinkInputInfo.rendererSessionInfo = sessionNodeMap_[streamId];
     return SUCCESS;
 }
 
@@ -422,17 +422,17 @@ void HpaeInjectorRendererManager::AddSingleNodeToSink(const std::shared_ptr<Hpae
     nodeInfo.historyFrameCount = 0;
     nodeInfo.statusCallback = weak_from_this();
     node->SetNodeInfo(nodeInfo);
-    uint32_t sessionId = nodeInfo.sessionId;
+    uint32_t streamId = nodeInfo.streamId;
     
-    sinkInputNodeMap_[sessionId] = node;
-    SetSessionState(sessionId, node->GetState());
+    sinkInputNodeMap_[streamId] = node;
+    SetSessionState(streamId, node->GetState());
 #ifdef ENABLE_HIDUMP_DFX
     OnNotifyDfxNodeAdmin(true, nodeInfo);
 #endif
     if (node->GetState() == HPAE_SESSION_RUNNING) {
-        ConnectInputSession(sessionId);
+        ConnectInputSession(streamId);
     }
-    AUDIO_INFO_LOG("[FinishMove] session:%{public}u to sink:injector", sessionId);
+    AUDIO_INFO_LOG("[FinishMove] session:%{public}u to sink:injector", streamId);
 }
 
 int32_t HpaeInjectorRendererManager::AddAllNodesToSink(
@@ -447,25 +447,25 @@ int32_t HpaeInjectorRendererManager::AddAllNodesToSink(
     return SUCCESS;
 }
 
-void HpaeInjectorRendererManager::OnNodeStatusUpdate(uint32_t sessionId, IOperation operation)
+void HpaeInjectorRendererManager::OnNodeStatusUpdate(uint32_t streamId, IOperation operation)
 {
     // from sinkinputnode, maybe underflow, but underflow maybe not arise in this situation
-    TriggerCallback(UPDATE_STATUS, HPAE_STREAM_CLASS_TYPE_PLAY, sessionId,
-        sessionNodeMap_[sessionId].state, operation);
+    TriggerCallback(UPDATE_STATUS, HPAE_STREAM_CLASS_TYPE_PLAY, streamId,
+        sessionNodeMap_[streamId].state, operation);
 }
 
-void HpaeInjectorRendererManager::OnFadeDone(uint32_t sessionId)
+void HpaeInjectorRendererManager::OnFadeDone(uint32_t streamId)
 {
-    auto request = [this, sessionId]() {
-        CHECK_AND_RETURN_LOG(SafeGetMap(sinkInputNodeMap_, sessionId),
-            "Fade done, not find sessionId %{public}u", sessionId);
+    auto request = [this, streamId]() {
+        CHECK_AND_RETURN_LOG(SafeGetMap(sinkInputNodeMap_, streamId),
+            "Fade done, not find streamId %{public}u", streamId);
         AUDIO_INFO_LOG("Fade done, callback at injectorRendererManager");
-        DisConnectInputSession(sessionId);
-        IOperation operation = sinkInputNodeMap_[sessionId]->GetState() == HPAE_SESSION_STOPPING ?
+        DisConnectInputSession(streamId);
+        IOperation operation = sinkInputNodeMap_[streamId]->GetState() == HPAE_SESSION_STOPPING ?
             OPERATION_STOPPED : OPERATION_PAUSED;
         HpaeSessionState state = operation == OPERATION_STOPPED ? HPAE_SESSION_STOPPED : HPAE_SESSION_PAUSED;
-        SetSessionState(sessionId, state);
-        TriggerCallback(UPDATE_STATUS, HPAE_STREAM_CLASS_TYPE_PLAY, sessionId, state, operation);
+        SetSessionState(streamId, state);
+        TriggerCallback(UPDATE_STATUS, HPAE_STREAM_CLASS_TYPE_PLAY, streamId, state, operation);
     };
     SendRequest(request, __func__);
 }
@@ -540,7 +540,7 @@ std::string HpaeInjectorRendererManager::GetDeviceHDFDumpInfo()
     return config;
 }
 
-int32_t HpaeInjectorRendererManager::SetLoudnessGain(uint32_t sessionId, float loudnessGain)
+int32_t HpaeInjectorRendererManager::SetLoudnessGain(uint32_t streamId, float loudnessGain)
 {
     AUDIO_ERR_LOG("Unsupported operation");
     return SUCCESS;
@@ -577,13 +577,13 @@ void HpaeInjectorRendererManager::InitManager(bool isReload)
 
 int32_t HpaeInjectorRendererManager::CreateInputSession(const HpaeStreamInfo &streamInfo)
 {
-    Trace trace("[" + std::to_string(streamInfo.sessionId) + "]HpaeInjectorRendererManager::CreateInputSession");
+    Trace trace("[" + std::to_string(streamInfo.streamId) + "]HpaeInjectorRendererManager::CreateInputSession");
     HpaeNodeInfo nodeInfo;
     nodeInfo.channels = streamInfo.channels;
     nodeInfo.format = streamInfo.format;
     nodeInfo.frameLen = streamInfo.frameLen;
     nodeInfo.streamType = streamInfo.streamType;
-    nodeInfo.sessionId = streamInfo.sessionId;
+    nodeInfo.streamId = streamInfo.streamId;
     nodeInfo.samplingRate = static_cast<AudioSamplingRate>(streamInfo.samplingRate);
     nodeInfo.customSampleRate = streamInfo.customSampleRate;
     nodeInfo.sceneType = TransStreamTypeToSceneType(streamInfo.streamType);
@@ -593,51 +593,51 @@ int32_t HpaeInjectorRendererManager::CreateInputSession(const HpaeStreamInfo &st
     nodeInfo.deviceClass = sinkInfo_.deviceClass;
     nodeInfo.deviceNetId = sinkInfo_.deviceNetId;
     nodeInfo.deviceName = sinkInfo_.deviceName;
-    sinkInputNodeMap_[streamInfo.sessionId] = std::make_shared<HpaeSinkInputNode>(nodeInfo);
-    AUDIO_INFO_LOG("streamType %{public}u, sessionId = %{public}u, current sceneType is %{public}d",
+    sinkInputNodeMap_[streamInfo.streamId] = std::make_shared<HpaeSinkInputNode>(nodeInfo);
+    AUDIO_INFO_LOG("streamType %{public}u, streamId = %{public}u, current sceneType is %{public}d",
         nodeInfo.streamType,
-        nodeInfo.sessionId,
+        nodeInfo.streamId,
         nodeInfo.sceneType);
     return SUCCESS;
 }
 
-void HpaeInjectorRendererManager::DeleteInputSession(const uint32_t &sessionId)
+void HpaeInjectorRendererManager::DeleteInputSession(const uint32_t &streamId)
 {
-    Trace trace("[" + std::to_string(sessionId) + "]HpaeInjectorRendererManager::DeleteInputSession");
-    DisConnectInputSession(sessionId);
+    Trace trace("[" + std::to_string(streamId) + "]HpaeInjectorRendererManager::DeleteInputSession");
+    DisConnectInputSession(streamId);
 #ifdef ENABLE_HIDUMP_DFX
-    if (auto sinkInputNode = SafeGetMap(sinkInputNodeMap_, sessionId)) {
+    if (auto sinkInputNode = SafeGetMap(sinkInputNodeMap_, streamId)) {
         OnNotifyDfxNodeAdmin(false, sinkInputNode->GetNodeInfo());
     }
 #endif
-    sinkInputNodeMap_.erase(sessionId);
-    sessionNodeMap_.erase(sessionId);
+    sinkInputNodeMap_.erase(streamId);
+    sessionNodeMap_.erase(streamId);
 }
 
-int32_t HpaeInjectorRendererManager::ConnectInputSession(const uint32_t &sessionId)
+int32_t HpaeInjectorRendererManager::ConnectInputSession(const uint32_t &streamId)
 {
-    Trace trace("[" + std::to_string(sessionId) + "]HpaeInjectorRendererManager::ConnectInputSession");
-    AUDIO_INFO_LOG("connect input session:%{public}d", sessionId);
-    CHECK_AND_RETURN_RET_LOG(SafeGetMap(sinkInputNodeMap_, sessionId), ERR_INVALID_PARAM,
-        "connect fail, session %{public}u not found", sessionId);
-    CHECK_AND_RETURN_RET(sinkInputNodeMap_[sessionId]->GetState() == HPAE_SESSION_RUNNING, SUCCESS);
+    Trace trace("[" + std::to_string(streamId) + "]HpaeInjectorRendererManager::ConnectInputSession");
+    AUDIO_INFO_LOG("connect input session:%{public}d", streamId);
+    CHECK_AND_RETURN_RET_LOG(SafeGetMap(sinkInputNodeMap_, streamId), ERR_INVALID_PARAM,
+        "connect fail, session %{public}u not found", streamId);
+    CHECK_AND_RETURN_RET(sinkInputNodeMap_[streamId]->GetState() == HPAE_SESSION_RUNNING, SUCCESS);
     CHECK_AND_RETURN_RET_LOG(sinkOutputNode_ != nullptr && sceneCluster_ != nullptr, ERROR, "manager maybe not init");
     sinkOutputNode_->Connect(sceneCluster_);
-    sceneCluster_->Connect(sinkInputNodeMap_[sessionId]);
+    sceneCluster_->Connect(sinkInputNodeMap_[streamId]);
     if (sinkOutputNode_->GetState() != STREAM_MANAGER_RUNNING && !isSuspend_) {
         sinkOutputNode_->RenderSinkStart();
     }
     return SUCCESS;
 }
 
-int32_t HpaeInjectorRendererManager::DisConnectInputSession(const uint32_t &sessionId)
+int32_t HpaeInjectorRendererManager::DisConnectInputSession(const uint32_t &streamId)
 {
-    Trace trace("[" + std::to_string(sessionId) + "]HpaeInjectorRendererManager::DisConnectInputSession");
-    AUDIO_INFO_LOG("disconnect input session:%{public}d", sessionId);
-    CHECK_AND_RETURN_RET_LOG(SafeGetMap(sinkInputNodeMap_, sessionId), ERR_INVALID_PARAM,
-        "disconnect fail, session %{public}u not found", sessionId);
+    Trace trace("[" + std::to_string(streamId) + "]HpaeInjectorRendererManager::DisConnectInputSession");
+    AUDIO_INFO_LOG("disconnect input session:%{public}d", streamId);
+    CHECK_AND_RETURN_RET_LOG(SafeGetMap(sinkInputNodeMap_, streamId), ERR_INVALID_PARAM,
+        "disconnect fail, session %{public}u not found", streamId);
     CHECK_AND_RETURN_RET(sinkOutputNode_ != nullptr && sceneCluster_ != nullptr, SUCCESS);
-    sceneCluster_->DisConnect(sinkInputNodeMap_[sessionId]);
+    sceneCluster_->DisConnect(sinkInputNodeMap_[streamId]);
 
     if (sceneCluster_->GetConnectSinkInputNum() == 0) {
         sinkOutputNode_->DisConnect(sceneCluster_);
@@ -646,29 +646,29 @@ int32_t HpaeInjectorRendererManager::DisConnectInputSession(const uint32_t &sess
     return SUCCESS;
 }
 
-void HpaeInjectorRendererManager::MoveStreamSync(uint32_t sessionId, const std::string &sinkName)
+void HpaeInjectorRendererManager::MoveStreamSync(uint32_t streamId, const std::string &sinkName)
 {
-    if (!SafeGetMap(sinkInputNodeMap_, sessionId)) {
+    if (!SafeGetMap(sinkInputNodeMap_, streamId)) {
         AUDIO_ERR_LOG("[StartMove] session:%{public}u failed,can not find session,move %{public}s --> %{public}s",
-            sessionId, sinkInfo_.deviceName.c_str(), sinkName.c_str());
-        TriggerCallback(MOVE_SESSION_FAILED, HPAE_STREAM_CLASS_TYPE_PLAY, sessionId, MOVE_SINGLE, sinkName);
-        HpaeStreamMoveMonitor::ReportStreamMoveException(0, sessionId, HPAE_STREAM_CLASS_TYPE_PLAY,
+            streamId, sinkInfo_.deviceName.c_str(), sinkName.c_str());
+        TriggerCallback(MOVE_SESSION_FAILED, HPAE_STREAM_CLASS_TYPE_PLAY, streamId, MOVE_SINGLE, sinkName);
+        HpaeStreamMoveMonitor::ReportStreamMoveException(0, streamId, HPAE_STREAM_CLASS_TYPE_PLAY,
             sinkInfo_.deviceName, sinkName, "not find session node");
         return;
     }
 
     if (sinkName.empty()) {
-        AUDIO_ERR_LOG("[StartMove] session:%{public}u failed,sinkName is empty", sessionId);
-        TriggerCallback(MOVE_SESSION_FAILED, HPAE_STREAM_CLASS_TYPE_PLAY, sessionId, MOVE_SINGLE, sinkName);
-        HpaeStreamMoveMonitor::ReportStreamMoveException(sinkInputNodeMap_[sessionId]->GetAppUid(), sessionId,
+        AUDIO_ERR_LOG("[StartMove] session:%{public}u failed,sinkName is empty", streamId);
+        TriggerCallback(MOVE_SESSION_FAILED, HPAE_STREAM_CLASS_TYPE_PLAY, streamId, MOVE_SINGLE, sinkName);
+        HpaeStreamMoveMonitor::ReportStreamMoveException(sinkInputNodeMap_[streamId]->GetAppUid(), streamId,
             HPAE_STREAM_CLASS_TYPE_PLAY, sinkInfo_.deviceName, sinkName, "sinkName is empty");
         return;
     }
 
     AUDIO_INFO_LOG("[StartMove] session: %{public}u,sink [%{public}s] --> [%{public}s]",
-        sessionId, sinkInfo_.deviceName.c_str(), sinkName.c_str());
-    std::shared_ptr<HpaeSinkInputNode> inputNode = sinkInputNodeMap_[sessionId];
-    DeleteInputSession(sessionId);
+        streamId, sinkInfo_.deviceName.c_str(), sinkName.c_str());
+    std::shared_ptr<HpaeSinkInputNode> inputNode = sinkInputNodeMap_[streamId];
+    DeleteInputSession(streamId);
     std::string name = sinkName;
     TriggerCallback(MOVE_SINK_INPUT, inputNode, name);
 }
@@ -680,16 +680,16 @@ void HpaeInjectorRendererManager::MoveAllStreamToNewSink(const std::string &sink
     AUDIO_INFO_LOG("MoveAllStreamToNewSink[%{public}s]", sinkName.c_str());
     std::string name = sinkName;
     std::vector<std::shared_ptr<HpaeSinkInputNode>> sinkInputs;
-    std::vector<uint32_t> sessionIds;
+    std::vector<uint32_t> streamIds;
     std::string idStr;
     for (const auto &it : sinkInputNodeMap_) {
         if (moveType == MOVE_ALL || std::find(moveIds.begin(), moveIds.end(), it.first) != moveIds.end()) {
             sinkInputs.emplace_back(it.second);
-            sessionIds.emplace_back(it.first);
+            streamIds.emplace_back(it.first);
             idStr.append("[").append(std::to_string(it.first)).append("],");
         }
     }
-    for (const auto &it : sessionIds) {
+    for (const auto &it : streamIds) {
         DeleteInputSession(it);
     }
     HILOG_COMM_INFO("[StartMove] session:%{public}s to sink name:%{public}s, move type:%{public}d",
@@ -702,49 +702,49 @@ void HpaeInjectorRendererManager::MoveAllStreamToNewSink(const std::string &sink
     }
 }
 
-bool HpaeInjectorRendererManager::SetSessionFade(uint32_t sessionId, IOperation operation)
+bool HpaeInjectorRendererManager::SetSessionFade(uint32_t streamId, IOperation operation)
 {
-    CHECK_AND_RETURN_RET_LOG(SafeGetMap(sinkInputNodeMap_, sessionId), false,
-        "SetSessionFade not find session %{public}u", sessionId);
-    std::shared_ptr<HpaeGainNode> sessionGainNode = sceneCluster_->GetGainNodeById(sessionId);
+    CHECK_AND_RETURN_RET_LOG(SafeGetMap(sinkInputNodeMap_, streamId), false,
+        "SetSessionFade not find session %{public}u", streamId);
+    std::shared_ptr<HpaeGainNode> sessionGainNode = sceneCluster_->GetGainNodeById(streamId);
     if (sessionGainNode == nullptr) {
-        AUDIO_ERR_LOG("SetSessionFade not find gain node for session %{public}u", sessionId);
+        AUDIO_ERR_LOG("SetSessionFade not find gain node for session %{public}u", streamId);
         if (operation != OPERATION_STARTED) {
             HpaeSessionState state = operation == OPERATION_STOPPED ? HPAE_SESSION_STOPPED : HPAE_SESSION_PAUSED;
-            SetSessionState(sessionId, state);
-            TriggerCallback(UPDATE_STATUS, HPAE_STREAM_CLASS_TYPE_PLAY, sessionId, state, operation);
+            SetSessionState(streamId, state);
+            TriggerCallback(UPDATE_STATUS, HPAE_STREAM_CLASS_TYPE_PLAY, streamId, state, operation);
         }
         return false;
     }
-    AUDIO_INFO_LOG("get gain node of session %{public}d operation %{public}d.", sessionId, operation);
-    if (sinkInputNodeMap_[sessionId]->GetState() != HPAE_SESSION_STOPPING &&
-        sinkInputNodeMap_[sessionId]->GetState() != HPAE_SESSION_PAUSING) {
+    AUDIO_INFO_LOG("get gain node of session %{public}d operation %{public}d.", streamId, operation);
+    if (sinkInputNodeMap_[streamId]->GetState() != HPAE_SESSION_STOPPING &&
+        sinkInputNodeMap_[streamId]->GetState() != HPAE_SESSION_PAUSING) {
         sessionGainNode->SetFadeState(operation);
     }
 
     if (operation != OPERATION_STARTED) {
         HpaeSessionState state = operation == OPERATION_STOPPED ? HPAE_SESSION_STOPPING : HPAE_SESSION_PAUSING;
-        SetSessionState(sessionId, state);
+        SetSessionState(streamId, state);
     }
     return true;
 }
 
-void HpaeInjectorRendererManager::SetSessionState(uint32_t sessionId, HpaeSessionState state)
+void HpaeInjectorRendererManager::SetSessionState(uint32_t streamId, HpaeSessionState state)
 {
-    sessionNodeMap_[sessionId].state = state;
-    sinkInputNodeMap_[sessionId]->SetState(state);
+    sessionNodeMap_[streamId].state = state;
+    sinkInputNodeMap_[streamId]->SetState(state);
 }
 
-void HpaeInjectorRendererManager::TriggerStreamState(uint32_t sessionId,
+void HpaeInjectorRendererManager::TriggerStreamState(uint32_t streamId,
     const std::shared_ptr<HpaeSinkInputNode> &inputNode)
 {
     HpaeSessionState inputState = inputNode->GetState();
     if (inputState == HPAE_SESSION_STOPPING || inputState == HPAE_SESSION_PAUSING) {
         HpaeSessionState state = inputState == HPAE_SESSION_PAUSING ? HPAE_SESSION_PAUSED : HPAE_SESSION_STOPPED;
         IOperation operation = inputState == HPAE_SESSION_PAUSING ? OPERATION_PAUSED : OPERATION_STOPPED;
-        SetSessionState(sessionId, state);
+        SetSessionState(streamId, state);
         inputNode->SetState(state);
-        TriggerCallback(UPDATE_STATUS, HPAE_STREAM_CLASS_TYPE_PLAY, sessionId, state, operation);
+        TriggerCallback(UPDATE_STATUS, HPAE_STREAM_CLASS_TYPE_PLAY, streamId, state, operation);
     }
 }
 

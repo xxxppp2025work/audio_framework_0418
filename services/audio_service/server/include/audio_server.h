@@ -61,12 +61,12 @@ private:
 
 class PipeInfoGuard {
 public:
-    PipeInfoGuard(uint32_t sessionId);
+    PipeInfoGuard(uint32_t streamId);
     ~PipeInfoGuard(); // Checks the flag and calls ReleaseClient if needed
     void SetReleaseFlag(bool flag);
 private:
     bool releaseFlag_ = true; // Determines whether to release pipe info in policy
-    uint32_t sessionId_ = 0;
+    uint32_t streamId_ = 0;
 };
 
 class AudioServer : public SystemAbility, public StandardAudioServiceStub,
@@ -112,7 +112,7 @@ public:
         const std::string &networkId = LOCAL_NETWORK_ID) override;
     int32_t ReleaseActiveDeviceRoute(int32_t deviceType, int32_t deviceFlag, const std::string &networkId) override;
     int32_t SetDmDeviceType(uint16_t dmDeviceType, int32_t deviceType) override;
-    int32_t UpdateDualToneState(bool enable, int32_t sessionId, const std::string &dupSinkName) override;
+    int32_t UpdateDualToneState(bool enable, int32_t streamId, const std::string &dupSinkName) override;
     int32_t SetAudioMonoState(bool audioMono) override;
     int32_t SetAudioBalanceValue(float audioBalance) override;
     int32_t SuspendRenderSink(const std::string &sinkName) override;
@@ -184,7 +184,7 @@ public:
 
     int32_t ResetRouteForDisconnect(int32_t type) override;
 
-    int32_t GetEffectLatency(const std::string &sessionId, uint32_t& latency) override;
+    int32_t GetEffectLatency(const std::string &streamId, uint32_t& latency) override;
 
     int32_t GetMaxAmplitude(bool isOutputDevice, const std::string& deviceClass, int32_t sourceType,
         float& maxAmplitude) override;
@@ -206,17 +206,17 @@ public:
 
     int32_t UpdateEffectBtOffloadSupported(bool isSupported) override;
 
-    int32_t RestoreSession(uint32_t sessionID, const RestoreInfoIpc& restoreInfoIpc) override;
+    int32_t RestoreSession(uint32_t streamId, const RestoreInfoIpc& restoreInfoIpc) override;
 
     int32_t SetRotationToEffect(uint32_t rotate) override;
 
-    int32_t UpdateSessionConnectionState(int32_t sessionID, int32_t state) override;
+    int32_t UpdateSessionConnectionState(int32_t streamId, int32_t state) override;
 
-    int32_t SetNonInterruptMute(uint32_t sessionId, bool muteFlag) override;
+    int32_t SetNonInterruptMute(uint32_t streamId, bool muteFlag) override;
 
-    int32_t SetOffloadMode(uint32_t sessionId, int32_t state, bool isAppBack) override;
+    int32_t SetOffloadMode(uint32_t streamId, int32_t state, bool isAppBack) override;
 
-    int32_t UnsetOffloadMode(uint32_t sessionId) override;
+    int32_t UnsetOffloadMode(uint32_t streamId) override;
 
     int32_t CheckHibernateState(bool hibernate) override;
 
@@ -228,9 +228,9 @@ public:
 
     int32_t SetRenderWhitelist(const std::vector<std::string>& list) override;
 
-    int32_t GetStandbyStatus(uint32_t sessionId, bool &isStandby, int64_t &enterStandbyTime) override;
+    int32_t GetStandbyStatus(uint32_t streamId, bool &isStandby, int64_t &enterStandbyTime) override;
 
-    int32_t GenerateSessionId(uint32_t &sessionId) override;
+    int32_t GenerateSessionId(uint32_t &streamId) override;
 
     int32_t NotifyAccountsChanged() override;
 
@@ -261,8 +261,8 @@ public:
     int32_t IsAcousticEchoCancelerSupported(int32_t sourceType, bool& isSupported) override;
     int32_t SetKaraokeParameters(int32_t deviceType, const std::string &parameters, bool &ret) override;
     int32_t IsAudioLoopbackSupported(int32_t mode, int32_t deviceType, bool &isSupported) override;
-    int32_t SetSessionMuteState(uint32_t sessionId, bool insert, bool muteFlag) override;
-    int32_t SetLatestMuteState(uint32_t sessionId, bool muteFlag) override;
+    int32_t SetStreamMuteState(uint32_t streamId, bool insert, bool muteFlag) override;
+    int32_t SetLatestMuteState(uint32_t streamId, bool muteFlag) override;
     int32_t ForceStopAudioStream(int32_t audioType) override;
 
     void RemoveRendererDataTransferCallback(const int32_t &pid);
@@ -273,9 +273,9 @@ public:
     void OnDataTransferStateChange(const int32_t &pid, const int32_t &callbackId,
         const AudioRendererDataTransferStateChangeInfo &info) override;
     void OnMuteStateChange(const int32_t &pid, const int32_t &callbackId,
-        const int32_t &uid, const uint32_t &sessionId, const bool &isMuted) override;
+        const int32_t &uid, const uint32_t &streamId, const bool &isMuted) override;
     int32_t SetBtHdiInvalidState() override;
-    int32_t GetVolumeBySessionId(uint32_t sessionId, float &volume) override;
+    int32_t GetVolumeByStreamId(uint32_t streamId, float &volume) override;
 
     int32_t AddCaptureInjector(uint32_t sinkPortidx, std::string &rate, std::string &format,
         std::string &channels, std::string &bufferSize) override;
@@ -290,7 +290,7 @@ public:
         std::vector<std::shared_ptr<AudioOutputPipeInfo>> &pipeChangeInfos) override;
     int32_t GetCurrentInputPipeChangeInfos(
         std::vector<std::shared_ptr<AudioInputPipeInfo>> &pipeChangeInfos) override;
-    int32_t RequestUserPrivacyAuthority(uint32_t sessionId) override;
+    int32_t RequestUserStreamAuthority(uint32_t streamId) override;
 
     int32_t RegistAdapterManagerCallback(const sptr<IRemoteObject>& object, const std::string& networkId) override;
     int32_t UnRegistAdapterManagerCallback(const std::string& networkId) override;
@@ -467,7 +467,7 @@ private:
         const std::vector<std::string> &subKeys, std::vector<std::pair<std::string, std::string>> &result);
     int32_t ImproveAudioWorkgroupPrio(const std::unordered_map<int32_t, bool> &threads) override;
     int32_t RestoreAudioWorkgroupPrio(const std::unordered_map<int32_t, int32_t> &threads) override;
-    int32_t GetPrivacyTypeAudioServer(uint32_t sessionId, int32_t &privacyType, int32_t &ret) override;
+    int32_t GetPrivacyTypeAudioServer(uint32_t streamId, int32_t &privacyType, int32_t &ret) override;
     int32_t SetAudioBalanceStatus();
     int32_t SetAudioBalanceValueInner(bool isAudioBalanceEnable, float audioBalance);
     void OnStartExpansion();
@@ -543,7 +543,7 @@ public:
     void OnDataTransferStateChange(const int32_t &callbackId,
         const AudioRendererDataTransferStateChangeInfo &info) override;
     void OnMuteStateChange(const int32_t &callbackId, const int32_t &uid,
-        const uint32_t &sessionId, const bool &isMuted) override {}
+        const uint32_t &streamId, const bool &isMuted) override {}
     void SetDataTransferMonitorParam(const DataTransferMonitorParam &param);
 private:
     void ReportEvent(const AudioRendererDataTransferStateChangeInfo &info);

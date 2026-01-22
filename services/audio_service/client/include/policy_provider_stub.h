@@ -31,7 +31,7 @@ public:
         AudioDeviceDescriptor &deviceInfo) override;
     int32_t InitSharedVolume(std::shared_ptr<AudioSharedMemory> &buffer) override;
     int32_t NotifyCapturerAdded(const AudioCapturerInfo &capturerInfo, const AudioStreamInfo &streamInfo,
-        uint32_t sessionId) override;
+        uint32_t streamId) override;
     int32_t NotifyWakeUpCapturerRemoved() override;
     int32_t IsAbsVolumeSupported(bool &isSupported) override;
     int32_t OffloadGetRenderPosition(uint32_t &delayValue, uint64_t &sendDataSize, uint32_t &timeStamp) override;
@@ -39,14 +39,14 @@ public:
     int32_t GetAndSaveClientType(uint32_t uid, const std::string &bundleName) override;
     int32_t GetMaxRendererInstances(int32_t &maxInstances) override;
     int32_t IsSupportInnerCaptureOffload(bool &isSupported) override;
-    int32_t NotifyCapturerRemoved(uint64_t sessionId) override;
+    int32_t NotifyCapturerRemoved(uint64_t streamId) override;
 // #ifdef HAS_FEATURE_INNERCAPTURER
     int32_t LoadModernInnerCapSink(int32_t innerCapId) override;
     int32_t UnloadModernInnerCapSink(int32_t innerCapId) override;
     int32_t LoadModernOffloadCapSource() override;
     int32_t UnloadModernOffloadCapSource() override;
 // #endif
-    int32_t ClearAudioFocusBySessionID(int32_t sessionID) override;
+    int32_t ClearAudioFocusBySessionID(int32_t streamId) override;
     
 private:
     IPolicyProvider *policyWorker_;

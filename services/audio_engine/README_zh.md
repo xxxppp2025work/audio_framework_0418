@@ -77,17 +77,17 @@ ProAudio通路暂时收编Primary（primary、a2dp、remote、dp、multi channel
 2. **HpaeManager**实例的注册状态回调以及写数据回调接口
     ```
     int32_t ret;
-    ret = hpaeManager.RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_PLAY, streamInfo.sessionId, shared_from_this());  // 注册状态回调
-    ret = hpaeManager.RegisterWriteCallback(streamInfo.sessionId, shared_from_this());                                // 注册写数据回调
+    ret = hpaeManager.RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_PLAY, streamInfo.streamId, shared_from_this());  // 注册状态回调
+    ret = hpaeManager.RegisterWriteCallback(streamInfo.streamId, shared_from_this());                                // 注册写数据回调
     ```
 3. 使用**HpaeManager**实例的**Start**接口，根据音频流id启动对应音频流的播放
     ```
-    uint32_t sessionId = 123456;                                                                // 音频流Id示例
-    int32_t ret = IHpaeManager::GetHpaeManager().Start(HPAE_STREAM_CLASS_TYPE_PLAY, sessionId);
+    uint32_t streamId = 123456;                                                                // 音频流Id示例
+    int32_t ret = IHpaeManager::GetHpaeManager().Start(HPAE_STREAM_CLASS_TYPE_PLAY, streamId);
     ```
 4. 使用**HpaeManager**实例的**Stop**接口，停止音频流的播放
     ```
-    int32_t ret = IHpaeManager::GetHpaeManager().Stop(HPAE_STREAM_CLASS_TYPE_PLAY, sessionId);
+    int32_t ret = IHpaeManager::GetHpaeManager().Stop(HPAE_STREAM_CLASS_TYPE_PLAY, streamId);
     ```
 
 5. (可选) **Drain**接口，将缓存数据播放完毕，一般调用**Stop**前调用
@@ -96,7 +96,7 @@ ProAudio通路暂时收编Primary（primary、a2dp、remote、dp、multi channel
 
 7.  播放结束后，使用**HpaeManager**实例的**DestroyStream**接口，释放对应音频流以及资源
     ```
-    int32_t ret = IHpaeManager::GetHpaeManager().DestroyStream(HPAE_STREAM_CLASS_TYPE_PLAY, sessionId);
+    int32_t ret = IHpaeManager::GetHpaeManager().DestroyStream(HPAE_STREAM_CLASS_TYPE_PLAY, streamId);
     ```
 
 ### 普通录制
@@ -113,29 +113,29 @@ ProAudio通路暂时收编Primary（primary、a2dp、remote、dp、multi channel
     ```
     int32_t ret;
     std::weak_ptr<ICapturerStreamCallback> callback = std::make_shared<HpaeCapturerStreamImpl>();                     // 录制流适配层
-    ret = hpaeManager.RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_PLAY, streamInfo.sessionId, shared_from_this());  // 注册状态回调
-    ret = hpaeManager.RegisterReadCallback(streamInfo.sessionId, callback);                                           // 注册读数据回调, callback为流适配层，对接capturer_in_server
+    ret = hpaeManager.RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_PLAY, streamInfo.streamId, shared_from_this());  // 注册状态回调
+    ret = hpaeManager.RegisterReadCallback(streamInfo.streamId, callback);                                           // 注册读数据回调, callback为流适配层，对接capturer_in_server
     ```
 
 3. 使用**HpaeManager**实例的**Start**接口，根据音频流id启动对应音频流的播放
     ```
-    uint32_t sessionId = 123456;                                                                   // 音频流Id示例
-    int32_t ret = IHpaeManager::GetHpaeManager().Start(HPAE_STREAM_CLASS_TYPE_RECORD, sessionId);
+    uint32_t streamId = 123456;                                                                   // 音频流Id示例
+    int32_t ret = IHpaeManager::GetHpaeManager().Start(HPAE_STREAM_CLASS_TYPE_RECORD, streamId);
     ```
 
 4. 使用**HpaeManager**实例的**Pause**接口，暂停音频流的播放
     ```
-    int32_t ret = IHpaeManager::GetHpaeManager().Pause(HPAE_STREAM_CLASS_TYPE_RECORD, sessionId);
+    int32_t ret = IHpaeManager::GetHpaeManager().Pause(HPAE_STREAM_CLASS_TYPE_RECORD, streamId);
     ```
 
 5. 使用**HpaeManager**实例的**Stop**接口，停止音频流的播放
     ```
-    int32_t ret = IHpaeManager::GetHpaeManager().Stop(HPAE_STREAM_CLASS_TYPE_RECORD, sessionId);
+    int32_t ret = IHpaeManager::GetHpaeManager().Stop(HPAE_STREAM_CLASS_TYPE_RECORD, streamId);
     ```
 
 6.  播放结束后，使用**HpaeManager**实例的**DestroyStream**接口，释放对应音频流以及资源
     ```
-    int32_t ret = IHpaeManager::GetHpaeManager().DestroyStream(HPAE_STREAM_CLASS_TYPE_RECORD, sessionId);
+    int32_t ret = IHpaeManager::GetHpaeManager().DestroyStream(HPAE_STREAM_CLASS_TYPE_RECORD, streamId);
     ```
 
 

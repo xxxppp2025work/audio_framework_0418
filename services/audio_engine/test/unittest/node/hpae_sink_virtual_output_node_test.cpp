@@ -45,7 +45,7 @@ void HpaeSinkVirtualOutputNodeTest::SetUp()
     nodeInfo_.frameLen = 960; // 960 for framelen
     nodeInfo_.channels = STEREO;
     nodeInfo_.format = SAMPLE_F32LE;
-    nodeInfo_.sessionId = 1001; // 1001 for sessionid
+    nodeInfo_.streamId = 1001; // 1001 for sessionid
     nodeInfo_.statusCallback.reset();
     nodeInfo_.historyFrameCount = 0;
 }
@@ -58,7 +58,7 @@ HWTEST_F(HpaeSinkVirtualOutputNodeTest, ConstructHpaeSinkVirtualOutputNode, Test
     EXPECT_EQ(node->GetFrameLen(), nodeInfo_.frameLen);
     EXPECT_EQ(node->GetChannelCount(), nodeInfo_.channels);
     EXPECT_EQ(node->GetBitWidth(), nodeInfo_.format);
-    EXPECT_EQ(node->GetSessionId(), nodeInfo_.sessionId);
+    EXPECT_EQ(node->GetStreamId()(), nodeInfo_.streamId);
     EXPECT_EQ(node->ringCache_ != nullptr, true);
 }
 

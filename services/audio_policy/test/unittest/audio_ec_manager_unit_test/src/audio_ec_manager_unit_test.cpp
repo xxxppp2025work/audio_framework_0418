@@ -1018,12 +1018,12 @@ HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_032, TestSize.Level4)
 HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_033, TestSize.Level4)
 {
     AudioEcManager& ecManager(AudioEcManager::GetInstance());
-    uint64_t originSessionId = ecManager.sessionIdUsedToOpenSource_;
-    uint64_t sessionId = TEST_SESSION_ID;
-    ecManager.SetOpenedNormalSourceSessionId(sessionId);
-    EXPECT_EQ(ecManager.sessionIdUsedToOpenSource_, sessionId);
+    uint64_t originSessionId = ecManager.streamIdUsedToOpenSource_;
+    uint64_t streamId = TEST_STREAM_ID;
+    ecManager.SetOpenedNormalSourceSessionId(streamId);
+    EXPECT_EQ(ecManager.streamIdUsedToOpenSource_, streamId);
 
-    ecManager.sessionIdUsedToOpenSource_ = originSessionId;
+    ecManager.streamIdUsedToOpenSource_ = originSessionId;
 }
 
 /**
@@ -1147,7 +1147,7 @@ HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_040, TestSize.Level4)
 /**
 * @tc.name  : Test AudioEcManager.
 * @tc.number: AudioEcManager_041
-* @tc.desc  : Test ReloadNormalSource interface with invalid sessionId.
+* @tc.desc  : Test ReloadNormalSource interface with invalid streamId.
 */
 HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_041, TestSize.Level4)
 {
@@ -1163,7 +1163,7 @@ HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_041, TestSize.Level4)
 /**
 * @tc.name  : Test AudioEcManager.
 * @tc.number: AudioEcManager_042
-* @tc.desc  : Test ReloadNormalSource interface with invalid sessionId.
+* @tc.desc  : Test ReloadNormalSource interface with invalid streamId.
 */
 HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_042, TestSize.Level4)
 {
@@ -1178,7 +1178,7 @@ HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_042, TestSize.Level4)
     pipe1->paIndex_ = 4321;
     pipe1->pipeRole_ = PIPE_ROLE_INPUT;
     std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
-    desc->sessionId_ = 1234;
+    desc->streamId_ = 1234;
     pipe1->streamDescriptors_.push_back(desc);
     AudioPipeManager::GetPipeManager()->AddAudioPipeInfo(pipe1);
     int32_t ret = ecManager.ReloadNormalSource(sessionInfo, targetInfo, targetSource, testSessionId);
@@ -1188,7 +1188,7 @@ HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_042, TestSize.Level4)
 /**
 * @tc.name  : Test AudioEcManager.
 * @tc.number: AudioEcManager_043
-* @tc.desc  : Test ReloadNormalSource interface with invalid sessionId.
+* @tc.desc  : Test ReloadNormalSource interface with invalid streamId.
 */
 HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_043, TestSize.Level4)
 {
@@ -1203,7 +1203,7 @@ HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_043, TestSize.Level4)
     pipe1->paIndex_ = 4321;
     pipe1->pipeRole_ = PIPE_ROLE_INPUT;
     std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
-    desc->sessionId_ = 1234;
+    desc->streamId_ = 1234;
     pipe1->streamDescriptors_.push_back(desc);
     AudioPipeManager::GetPipeManager()->AddAudioPipeInfo(pipe1);
     int32_t ret = ecManager.ReloadNormalSource(sessionInfo, targetInfo, targetSource, testSessionId);
@@ -1213,7 +1213,7 @@ HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_043, TestSize.Level4)
 /**
 * @tc.name  : Test AudioEcManager.
 * @tc.number: AudioEcManager_044
-* @tc.desc  : Test ReloadNormalSource interface with invalid sessionId.
+* @tc.desc  : Test ReloadNormalSource interface with invalid streamId.
 */
 HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_044, TestSize.Level4)
 {
@@ -1228,7 +1228,7 @@ HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_044, TestSize.Level4)
     pipe1->paIndex_ = UINT32_INVALID_VALUE;
     pipe1->pipeRole_ = PIPE_ROLE_INPUT;
     std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
-    desc->sessionId_ = 1234;
+    desc->streamId_ = 1234;
     pipe1->streamDescriptors_.push_back(desc);
     AudioPipeManager::GetPipeManager()->AddAudioPipeInfo(pipe1);
     int32_t ret = ecManager.ReloadNormalSource(sessionInfo, targetInfo, targetSource, testSessionId);
@@ -1238,7 +1238,7 @@ HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_044, TestSize.Level4)
 /**
 * @tc.name  : Test AudioEcManager.
 * @tc.number: AudioEcManager_045
-* @tc.desc  : Test ReloadNormalSource interface with invalid sessionId.
+* @tc.desc  : Test ReloadNormalSource interface with invalid streamId.
 */
 HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_045, TestSize.Level4)
 {
@@ -1253,7 +1253,7 @@ HWTEST_F(AudioEcManagerUnitTest, AudioEcManager_045, TestSize.Level4)
     pipe1->paIndex_ = 4321;
     pipe1->pipeRole_ = PIPE_ROLE_OUTPUT;
     std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
-    desc->sessionId_ = 1234;
+    desc->streamId_ = 1234;
     pipe1->streamDescriptors_.push_back(desc);
     AudioPipeManager::GetPipeManager()->AddAudioPipeInfo(pipe1);
     int32_t ret = ecManager.ReloadNormalSource(sessionInfo, targetInfo, targetSource, testSessionId);

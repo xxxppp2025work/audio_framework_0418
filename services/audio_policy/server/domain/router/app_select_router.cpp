@@ -43,12 +43,12 @@ shared_ptr<AudioDeviceDescriptor> AppSelectRouter::GetCallRenderDevice(StreamUsa
 }
 
 shared_ptr<AudioDeviceDescriptor> AppSelectRouter::GetCallCaptureDevice(SourceType sourceType, int32_t clientUID,
-    const uint32_t sessionID)
+    const uint32_t streamId)
 {
     vector<shared_ptr<AudioDeviceDescriptor>> allDevices =
         AudioDeviceManager::GetAudioDeviceManager().GetConnectedDevices();
     shared_ptr<AudioDeviceDescriptor> device =
-        AudioDeviceManager::GetAudioDeviceManager().GetSelectedCaptureDevice(sessionID);
+        AudioDeviceManager::GetAudioDeviceManager().GetSelectedCaptureDevice(streamId);
     CHECK_AND_RETURN_RET(device == nullptr || device->deviceType_ == DEVICE_TYPE_NONE,
         RouterBase::GetPairDevice(device, allDevices, CALL_INPUT_DEVICES));
     device = AudioAffinityManager::GetAudioAffinityManager().GetCapturerDevice(clientUID);
@@ -63,15 +63,15 @@ vector<std::shared_ptr<AudioDeviceDescriptor>> AppSelectRouter::GetRingRenderDev
 }
 
 shared_ptr<AudioDeviceDescriptor> AppSelectRouter::GetRecordCaptureDevice(SourceType sourceType, int32_t clientUID,
-    const uint32_t sessionID)
+    const uint32_t streamId)
 {
     vector<shared_ptr<AudioDeviceDescriptor>> allDevices =
         AudioDeviceManager::GetAudioDeviceManager().GetConnectedDevices();
     shared_ptr<AudioDeviceDescriptor> device =
-        AudioDeviceManager::GetAudioDeviceManager().GetSelectedCaptureDevice(sessionID);
+        AudioDeviceManager::GetAudioDeviceManager().GetSelectedCaptureDevice(streamId);
     CHECK_AND_RETURN_RET(device == nullptr || device->deviceType_ == DEVICE_TYPE_NONE,
         RouterBase::GetPairDevice(device, allDevices, MEDIA_INPUT_DEVICES));
-    device = AudioDeviceManager::GetAudioDeviceManager().GetOnlinePreferredInputDevice(sessionID);
+    device = AudioDeviceManager::GetAudioDeviceManager().GetOnlinePreferredInputDevice(streamId);
     if (IsInSpecialScenario(sourceType)) {
         ConfigureDeviceForSpecialScenario(sourceType, device);
     }

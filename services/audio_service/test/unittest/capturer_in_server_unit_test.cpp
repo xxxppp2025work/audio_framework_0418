@@ -314,8 +314,8 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_008, TestSize.Level1
     adapterManager->InitPaContext();
     pa_threaded_mainloop *mainloop = pa_threaded_mainloop_new();
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    uint32_t sessionId = 123456;
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    uint32_t streamId = 123456;
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
 
     std::shared_ptr<IStreamListener> stateListener = std::make_shared<ConcreteIStreamListener>();
     std::weak_ptr<IStreamListener> streamListener;
@@ -347,8 +347,8 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_009, TestSize.Level1
     adapterManager->InitPaContext();
     pa_threaded_mainloop *mainloop = pa_threaded_mainloop_new();
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    uint32_t sessionId = 123456;
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    uint32_t streamId = 123456;
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
     std::weak_ptr<IStreamListener> streamListener = std::make_shared<ConcreteIStreamListener>();
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
     capturerInServer_->stream_ = std::make_shared<PaCapturerStreamImpl>(stream, processConfig, mainloop);
@@ -373,8 +373,8 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_010, TestSize.Level1
     adapterManager->InitPaContext();
     pa_threaded_mainloop *mainloop = pa_threaded_mainloop_new();
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    uint32_t sessionId = 123456;
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    uint32_t streamId = 123456;
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
 
     std::weak_ptr<IStreamListener> streamListener;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
@@ -416,8 +416,8 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_011, TestSize.Level1
     PaAdapterManager *adapterManager = new PaAdapterManager(DUP_PLAYBACK);
     adapterManager->InitPaContext();
     pa_threaded_mainloop *mainloop = pa_threaded_mainloop_new();
-    uint32_t sessionId = 123456;
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    uint32_t streamId = 123456;
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
 
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
     capturerInServer_->stream_ = std::make_shared<PaCapturerStreamImpl>(stream,
@@ -445,8 +445,8 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_012, TestSize.Level1
     PaAdapterManager *adapterManager = new PaAdapterManager(DUP_PLAYBACK);
     adapterManager->InitPaContext();
     pa_threaded_mainloop *mainloop = pa_threaded_mainloop_new();
-    uint32_t sessionId = 123456;
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    uint32_t streamId = 123456;
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
 
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
     capturerInServer_->stream_ = std::make_shared<PaCapturerStreamImpl>(stream,
@@ -473,8 +473,8 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_013, TestSize.Level1
     PaAdapterManager *adapterManager = new PaAdapterManager(DUP_PLAYBACK);
     adapterManager->InitPaContext();
     pa_threaded_mainloop *mainloop = pa_threaded_mainloop_new();
-    uint32_t sessionId = 123456;
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    uint32_t streamId = 123456;
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
 
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
     capturerInServer_->stream_ = std::make_shared<PaCapturerStreamImpl>(stream,
@@ -503,8 +503,8 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_014, TestSize.Level1
     PaAdapterManager *adapterManager = new PaAdapterManager(DUP_PLAYBACK);
     adapterManager->InitPaContext();
     pa_threaded_mainloop *mainloop = pa_threaded_mainloop_new();
-    uint32_t sessionId = 123456;
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    uint32_t streamId = 123456;
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
 
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
     capturerInServer_->stream_ = std::make_shared<PaCapturerStreamImpl>(stream,
@@ -531,8 +531,8 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_015, TestSize.Level1
     PaAdapterManager *adapterManager = new PaAdapterManager(DUP_PLAYBACK);
     adapterManager->InitPaContext();
     pa_threaded_mainloop *mainloop = pa_threaded_mainloop_new();
-    uint32_t sessionId = 123456;
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    uint32_t streamId = 123456;
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
 
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
     capturerInServer_->stream_ = std::make_shared<PaCapturerStreamImpl>(stream,
@@ -568,8 +568,8 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_016, TestSize.Level1
     PaAdapterManager *adapterManager = new PaAdapterManager(DUP_PLAYBACK);
     adapterManager->InitPaContext();
     pa_threaded_mainloop *mainloop = pa_threaded_mainloop_new();
-    uint32_t sessionId = 123456;
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    uint32_t streamId = 123456;
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
 
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
     capturerInServer_->stream_ = std::make_shared<PaCapturerStreamImpl>(stream,
@@ -601,8 +601,8 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_017, TestSize.Level1
     PaAdapterManager *adapterManager = new PaAdapterManager(DUP_PLAYBACK);
     adapterManager->InitPaContext();
     pa_threaded_mainloop *mainloop = pa_threaded_mainloop_new();
-    uint32_t sessionId = 123456;
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    uint32_t streamId = 123456;
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
 
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
     capturerInServer_->stream_ = std::make_shared<PaCapturerStreamImpl>(stream,
@@ -632,8 +632,8 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_018, TestSize.Level1
     PaAdapterManager *adapterManager = new PaAdapterManager(DUP_PLAYBACK);
     adapterManager->InitPaContext();
     pa_threaded_mainloop *mainloop = pa_threaded_mainloop_new();
-    uint32_t sessionId = 123456;
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    uint32_t streamId = 123456;
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
 
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
     capturerInServer_->stream_ = std::make_shared<PaCapturerStreamImpl>(stream,
@@ -1010,8 +1010,8 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_031, TestSize.Level1
     PaAdapterManager *adapterManager = new PaAdapterManager(DUP_PLAYBACK);
     adapterManager->InitPaContext();
     pa_threaded_mainloop *mainloop = pa_threaded_mainloop_new();
-    uint32_t sessionId = 123456;
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    uint32_t streamId = 123456;
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
 
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
     capturerInServer_->stream_ = std::make_shared<PaCapturerStreamImpl>(stream,
@@ -1163,8 +1163,8 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_036, TestSize.Level1
     pa_threaded_mainloop *mainloop = pa_threaded_mainloop_new();
     PaAdapterManager *adapterManager = new PaAdapterManager(DUP_PLAYBACK);
     adapterManager->InitPaContext();
-    uint32_t sessionId = 123456;
-    pa_stream *paStream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    uint32_t streamId = 123456;
+    pa_stream *paStream = adapterManager->InitPaStream(processConfig, streamId, false);
     processConfig.capturerInfo.sourceType = SOURCE_TYPE_WAKEUP;
     std::shared_ptr<IStreamListener> iStreamListener_ = std::make_shared<ConcreteIStreamListener>();
     std::weak_ptr<IStreamListener> streamListener = iStreamListener_;
@@ -1236,8 +1236,8 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_039, TestSize.Level1
     adapterManager->InitPaContext();
     pa_threaded_mainloop *mainloop = pa_threaded_mainloop_new();
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    uint32_t sessionId = 123456;
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    uint32_t streamId = 123456;
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
     auto streamListener = std::make_shared<ConcreteIStreamListener>();
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
     capturerInServer_->stream_ = std::make_shared<PaCapturerStreamImpl>(stream, processConfig, mainloop);

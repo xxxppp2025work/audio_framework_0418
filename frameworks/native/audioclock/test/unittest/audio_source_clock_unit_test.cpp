@@ -77,9 +77,9 @@ HWTEST_F(AudioSourceClockUnitTest, AudioSourceClockUnitTest_001, TestSize.Level1
     srcClock_->Renew(MOCK_POSITION_INC);
     EXPECT_TRUE(capturerClock_->timestamp_ == 0);
 
-    std::vector<int32_t> sessionIdList = { 1 };
-    srcClock_->UpdateSessionId(sessionIdList);
-    EXPECT_EQ(srcClock_->sessionIdList_.size(), 1);
+    std::vector<int32_t> streamIdList = { 1 };
+    srcClock_->UpdateStreamId(streamIdList);
+    EXPECT_EQ(srcClock_->streamIdList_.size(), 1);
 
     srcClock_->Renew(MOCK_POSITION_INC);
     EXPECT_TRUE(capturerClock_->timestamp_ > 0);

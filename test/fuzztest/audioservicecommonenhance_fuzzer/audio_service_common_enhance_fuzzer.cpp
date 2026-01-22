@@ -156,13 +156,13 @@ void AudioLogUtilsFuzzTest()
 void AudioVolumeFuzzTest()
 {
     std::shared_ptr<AudioVolume> audioVolume = std::make_shared<AudioVolume>();
-    uint32_t sessionId = GetData<uint32_t>();
-    audioVolume->GetHistoryVolume(sessionId);
+    uint32_t streamId = GetData<uint32_t>();
+    audioVolume->GetHistoryVolume(streamId);
 
     float volume = GetData<float>();
-    audioVolume->SetHistoryVolume(sessionId, volume);
-    audioVolume->SetStreamVolumeDuckFactor(sessionId, volume);
-    audioVolume->SetStreamVolumeLowPowerFactor(sessionId, volume);
+    audioVolume->SetHistoryVolume(streamId, volume);
+    audioVolume->SetStreamVolumeDuckFactor(streamId, volume);
+    audioVolume->SetStreamVolumeLowPowerFactor(streamId, volume);
 
     int32_t volumeType = GetData<int32_t>();
     int32_t volumeLevel = GetData<int32_t>();

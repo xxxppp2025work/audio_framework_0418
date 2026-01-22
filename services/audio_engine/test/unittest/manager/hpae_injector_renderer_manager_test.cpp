@@ -40,7 +40,7 @@ constexpr int32_t FRAME_LENGTH_960 = 960;
 constexpr int32_t TEST_STREAM_SESSION_ID = 123456;
 constexpr int32_t TEST_SLEEP_TIME_20 = 20;
 constexpr int32_t TEST_SLEEP_TIME_40 = 40;
-constexpr uint32_t INVALID_SESSION_ID = 9999;
+constexpr uint32_t STREAM_ID_INVALID = 9999;
 
 class HpaeInjectorRendererManagerTest : public testing::Test {
 public:
@@ -100,7 +100,7 @@ static void TestCheckSinkInputInfo(HpaeSinkInputInfo &sinkInputInfo, const HpaeS
     EXPECT_EQ(sinkInputInfo.nodeInfo.channels == streamInfo.channels, true);
     EXPECT_EQ(sinkInputInfo.nodeInfo.format == streamInfo.format, true);
     EXPECT_EQ(sinkInputInfo.nodeInfo.frameLen == streamInfo.frameLen, true);
-    EXPECT_EQ(sinkInputInfo.nodeInfo.sessionId == streamInfo.sessionId, true);
+    EXPECT_EQ(sinkInputInfo.nodeInfo.streamId == streamInfo.streamId, true);
     EXPECT_EQ(sinkInputInfo.nodeInfo.samplingRate == streamInfo.samplingRate, true);
     EXPECT_EQ(sinkInputInfo.nodeInfo.streamType == streamInfo.streamType, true);
 }
@@ -112,13 +112,13 @@ void TestRendererManagerCreateStream(
     streamInfo.samplingRate = SAMPLE_RATE_44100;
     streamInfo.format = SAMPLE_S16LE;
     streamInfo.frameLen = FRAME_LENGTH_882;
-    streamInfo.sessionId = TEST_STREAM_SESSION_ID;
+    streamInfo.streamId = TEST_STREAM_SESSION_ID;
     streamInfo.streamType = STREAM_MUSIC;
     streamInfo.streamClassType = HPAE_STREAM_CLASS_TYPE_PLAY;
     EXPECT_EQ(hpaeRendererManager->CreateStream(streamInfo) == SUCCESS, true);
     WaitForMsgProcessing(hpaeRendererManager);
     HpaeSinkInputInfo sinkInputInfo;
-    int32_t ret = hpaeRendererManager->GetSinkInputInfo(streamInfo.sessionId, sinkInputInfo);
+    int32_t ret = hpaeRendererManager->GetSinkInputInfo(streamInfo.streamId, sinkInputInfo);
     EXPECT_EQ(ret == SUCCESS, true);
     TestCheckSinkInputInfo(sinkInputInfo, streamInfo);
 }
@@ -141,45 +141,45 @@ HWTEST_F(HpaeInjectorRendererManagerTest, HpaeInjectorRendererManagerStartPauseT
     TestRendererManagerCreateStream(hpaeRendererManager, streamInfo);
     HpaeSinkInputInfo sinkInputInfo;
     std::shared_ptr<WriteFixedDataCb> writeIncDataCb = std::make_shared<WriteFixedDataCb>(SAMPLE_S16LE);
-    EXPECT_EQ(hpaeRendererManager->RegisterWriteCallback(streamInfo.sessionId, writeIncDataCb), SUCCESS);
+    EXPECT_EQ(hpaeRendererManager->RegisterWriteCallback(streamInfo.streamId, writeIncDataCb), SUCCESS);
     EXPECT_EQ(writeIncDataCb.use_count() == 1, true);
-    EXPECT_EQ(hpaeRendererManager->Start(streamInfo.sessionId) == SUCCESS, true);
+    EXPECT_EQ(hpaeRendererManager->Start(streamInfo.streamId) == SUCCESS, true);
 
     WaitForMsgProcessing(hpaeRendererManager);
-    EXPECT_EQ(hpaeRendererManager->GetSinkInputInfo(streamInfo.sessionId, sinkInputInfo) == SUCCESS, true);
+    EXPECT_EQ(hpaeRendererManager->GetSinkInputInfo(streamInfo.streamId, sinkInputInfo) == SUCCESS, true);
     EXPECT_EQ(sinkInputInfo.rendererSessionInfo.state, HPAE_SESSION_RUNNING);
     EXPECT_EQ(hpaeRendererManager->CheckIsStreamRunning(), true);
     EXPECT_EQ(hpaeRendererManager->IsRunning(), false);
     EXPECT_EQ(sinkOutputNode->GetIsReadFinished(), false);
-    EXPECT_EQ(hpaeRendererManager->Pause(streamInfo.sessionId) == SUCCESS, true);
+    EXPECT_EQ(hpaeRendererManager->Pause(streamInfo.streamId) == SUCCESS, true);
     WaitForMsgProcessing(hpaeRendererManager);
-    EXPECT_EQ(hpaeRendererManager->GetSinkInputInfo(streamInfo.sessionId, sinkInputInfo) == SUCCESS, true);
+    EXPECT_EQ(hpaeRendererManager->GetSinkInputInfo(streamInfo.streamId, sinkInputInfo) == SUCCESS, true);
     EXPECT_EQ(sinkInputInfo.rendererSessionInfo.state, HPAE_SESSION_PAUSED);
-    EXPECT_EQ(hpaeRendererManager->Start(streamInfo.sessionId) == SUCCESS, true);
+    EXPECT_EQ(hpaeRendererManager->Start(streamInfo.streamId) == SUCCESS, true);
 
     WaitForMsgProcessing(hpaeRendererManager);
-    EXPECT_EQ(hpaeRendererManager->GetSinkInputInfo(streamInfo.sessionId, sinkInputInfo) == SUCCESS, true);
+    EXPECT_EQ(hpaeRendererManager->GetSinkInputInfo(streamInfo.streamId, sinkInputInfo) == SUCCESS, true);
     EXPECT_EQ(sinkInputInfo.rendererSessionInfo.state, HPAE_SESSION_RUNNING);
     EXPECT_EQ(hpaeRendererManager->IsRunning(), false);
     EXPECT_EQ(sinkOutputNode->GetIsReadFinished(), false);
-    EXPECT_EQ(hpaeRendererManager->Stop(streamInfo.sessionId) == SUCCESS, true);
+    EXPECT_EQ(hpaeRendererManager->Stop(streamInfo.streamId) == SUCCESS, true);
     WaitForMsgProcessing(hpaeRendererManager);
-    auto it = hpaeRendererManager->sinkInputNodeMap_.find(streamInfo.sessionId);
+    auto it = hpaeRendererManager->sinkInputNodeMap_.find(streamInfo.streamId);
     ASSERT_EQ(it != hpaeRendererManager->sinkInputNodeMap_.end(), true);
     auto sinkInputNode = it->second;
     ASSERT_EQ(sinkInputNode != nullptr, true);
-    hpaeRendererManager->TriggerStreamState(streamInfo.sessionId, sinkInputNode);
+    hpaeRendererManager->TriggerStreamState(streamInfo.streamId, sinkInputNode);
 
-    EXPECT_EQ(hpaeRendererManager->Drain(streamInfo.sessionId) == SUCCESS, true);
+    EXPECT_EQ(hpaeRendererManager->Drain(streamInfo.streamId) == SUCCESS, true);
     WaitForMsgProcessing(hpaeRendererManager);
-    EXPECT_EQ(hpaeRendererManager->Flush(streamInfo.sessionId) == SUCCESS, true);
+    EXPECT_EQ(hpaeRendererManager->Flush(streamInfo.streamId) == SUCCESS, true);
     WaitForMsgProcessing(hpaeRendererManager);
-    EXPECT_EQ(hpaeRendererManager->GetSinkInputInfo(streamInfo.sessionId, sinkInputInfo) == SUCCESS, true);
+    EXPECT_EQ(hpaeRendererManager->GetSinkInputInfo(streamInfo.streamId, sinkInputInfo) == SUCCESS, true);
     EXPECT_EQ(sinkInputInfo.rendererSessionInfo.state, HPAE_SESSION_STOPPED);
-    EXPECT_EQ(hpaeRendererManager->Release(streamInfo.sessionId) == SUCCESS, true);
+    EXPECT_EQ(hpaeRendererManager->Release(streamInfo.streamId) == SUCCESS, true);
     WaitForMsgProcessing(hpaeRendererManager);
     EXPECT_EQ(
-        hpaeRendererManager->GetSinkInputInfo(streamInfo.sessionId, sinkInputInfo) == ERR_INVALID_OPERATION, true);
+        hpaeRendererManager->GetSinkInputInfo(streamInfo.streamId, sinkInputInfo) == ERR_INVALID_OPERATION, true);
     EXPECT_EQ(hpaeRendererManager->DeInit() == SUCCESS, true);
     WaitForMsgProcessing(hpaeRendererManager);
 }
@@ -201,27 +201,27 @@ HWTEST_F(HpaeInjectorRendererManagerTest, HpaeInjectorRendererManagerTest, TestS
     streamInfo.samplingRate = SAMPLE_RATE_44100;
     streamInfo.format = SAMPLE_S16LE;
     streamInfo.frameLen = FRAME_LENGTH_882;
-    streamInfo.sessionId = TEST_STREAM_SESSION_ID;
+    streamInfo.streamId = TEST_STREAM_SESSION_ID;
     streamInfo.streamType = STREAM_MUSIC;
     streamInfo.streamClassType = HPAE_STREAM_CLASS_TYPE_PLAY;
     EXPECT_EQ(hpaeRendererManager->CreateStream(streamInfo) == SUCCESS, false);
     WaitForMsgProcessing(hpaeRendererManager);
-    hpaeRendererManager->OnNodeStatusUpdate(streamInfo.sessionId, OPERATION_STOPPED);
-    EXPECT_NE(hpaeRendererManager->DestroyStream(streamInfo.sessionId) == SUCCESS, true);
+    hpaeRendererManager->OnNodeStatusUpdate(streamInfo.streamId, OPERATION_STOPPED);
+    EXPECT_NE(hpaeRendererManager->DestroyStream(streamInfo.streamId) == SUCCESS, true);
     EXPECT_EQ(hpaeRendererManager->DeactivateThread(), true);
-    EXPECT_EQ(hpaeRendererManager->SetClientVolume(streamInfo.sessionId, 0.f), SUCCESS);
-    EXPECT_EQ(hpaeRendererManager->SetRate(streamInfo.sessionId, 0), SUCCESS);
-    EXPECT_EQ(hpaeRendererManager->SetAudioEffectMode(streamInfo.sessionId, 0), SUCCESS);
+    EXPECT_EQ(hpaeRendererManager->SetClientVolume(streamInfo.streamId, 0.f), SUCCESS);
+    EXPECT_EQ(hpaeRendererManager->SetRate(streamInfo.streamId, 0), SUCCESS);
+    EXPECT_EQ(hpaeRendererManager->SetAudioEffectMode(streamInfo.streamId, 0), SUCCESS);
     int32_t mode = 0;
-    EXPECT_EQ(hpaeRendererManager->GetAudioEffectMode(streamInfo.sessionId, mode), SUCCESS);
-    EXPECT_EQ(hpaeRendererManager->SetPrivacyType(streamInfo.sessionId, 0), SUCCESS);
+    EXPECT_EQ(hpaeRendererManager->GetAudioEffectMode(streamInfo.streamId, mode), SUCCESS);
+    EXPECT_EQ(hpaeRendererManager->SetPrivacyType(streamInfo.streamId, 0), SUCCESS);
     int32_t type = 0;
-    EXPECT_EQ(hpaeRendererManager->GetPrivacyType(streamInfo.sessionId, type), SUCCESS);
+    EXPECT_EQ(hpaeRendererManager->GetPrivacyType(streamInfo.streamId, type), SUCCESS);
     std::shared_ptr<ICapturerStreamCallback> callback = nullptr;
-    EXPECT_EQ(hpaeRendererManager->RegisterReadCallback(streamInfo.sessionId, callback), SUCCESS);
-    EXPECT_EQ(hpaeRendererManager->GetWritableSize(streamInfo.sessionId), 0);
-    EXPECT_EQ(hpaeRendererManager->UpdateSpatializationState(streamInfo.sessionId, false, false), SUCCESS);
-    EXPECT_EQ(hpaeRendererManager->UpdateMaxLength(streamInfo.sessionId, 0), SUCCESS);
+    EXPECT_EQ(hpaeRendererManager->RegisterReadCallback(streamInfo.streamId, callback), SUCCESS);
+    EXPECT_EQ(hpaeRendererManager->GetWritableSize(streamInfo.streamId), 0);
+    EXPECT_EQ(hpaeRendererManager->UpdateSpatializationState(streamInfo.streamId, false, false), SUCCESS);
+    EXPECT_EQ(hpaeRendererManager->UpdateMaxLength(streamInfo.streamId, 0), SUCCESS);
     std::vector<SinkInput> vct = hpaeRendererManager->GetAllSinkInputsInfo();
     EXPECT_EQ(vct.size(), 0);
     EXPECT_EQ(hpaeRendererManager->RefreshProcessClusterByDevice(), SUCCESS);
@@ -230,7 +230,7 @@ HWTEST_F(HpaeInjectorRendererManagerTest, HpaeInjectorRendererManagerTest, TestS
         std::to_string(sinkInfo.channels) + "ch " +
         std::to_string(sinkInfo.samplingRate) + "Hz";
     EXPECT_EQ(hpaeRendererManager->GetDeviceHDFDumpInfo() == config, true);
-    EXPECT_EQ(hpaeRendererManager->SetLoudnessGain(streamInfo.sessionId, 0.f), SUCCESS);
+    EXPECT_EQ(hpaeRendererManager->SetLoudnessGain(streamInfo.streamId, 0.f), SUCCESS);
 
     EXPECT_EQ(hpaeRendererManager->Init() == SUCCESS, true);
     WaitForMsgProcessing(hpaeRendererManager);
@@ -267,22 +267,22 @@ HWTEST_F(HpaeInjectorRendererManagerTest, HpaeInjectorRendererManagerReloadTest,
     streamInfo.samplingRate = SAMPLE_RATE_44100;
     streamInfo.format = SAMPLE_S16LE;
     streamInfo.frameLen = FRAME_LENGTH_882;
-    streamInfo.sessionId = TEST_STREAM_SESSION_ID;
+    streamInfo.streamId = TEST_STREAM_SESSION_ID;
     streamInfo.streamType = STREAM_MUSIC;
     streamInfo.streamClassType = HPAE_STREAM_CLASS_TYPE_PLAY;
 
     EXPECT_EQ(hpaeRendererManager->CreateStream(streamInfo) == SUCCESS, true);
     WaitForMsgProcessing(hpaeRendererManager);
-    hpaeRendererManager->Start(streamInfo.sessionId);
+    hpaeRendererManager->Start(streamInfo.streamId);
     WaitForMsgProcessing(hpaeRendererManager);
 
-    streamInfo.sessionId += 1;
+    streamInfo.streamId += 1;
     EXPECT_EQ(hpaeRendererManager->CreateStream(streamInfo) == SUCCESS, true);
     WaitForMsgProcessing(hpaeRendererManager);
-    hpaeRendererManager->Start(streamInfo.sessionId);
+    hpaeRendererManager->Start(streamInfo.streamId);
     WaitForMsgProcessing(hpaeRendererManager);
 
-    hpaeRendererManager->Stop(streamInfo.sessionId);
+    hpaeRendererManager->Stop(streamInfo.streamId);
     WaitForMsgProcessing(hpaeRendererManager);
 
     EXPECT_EQ(hpaeRendererManager->ReloadRenderManager(sinkInfo), SUCCESS);
@@ -301,12 +301,12 @@ HWTEST_F(HpaeInjectorRendererManagerTest, HpaeInjectorAddNodeToSinkTest, TestSiz
     nodeInfo.frameLen = FRAME_LENGTH_960;
     nodeInfo.channels = STEREO;
     nodeInfo.format = SAMPLE_F32LE;
-    nodeInfo.sessionId = TEST_STREAM_SESSION_ID;
+    nodeInfo.streamId = TEST_STREAM_SESSION_ID;
     nodeInfo.historyFrameCount = 0;
     std::vector<std::shared_ptr<HpaeSinkInputNode>> vec;
     auto sinkInputNode1 = std::make_shared<HpaeSinkInputNode>(nodeInfo);
     vec.emplace_back(sinkInputNode1);
-    nodeInfo.sessionId += 1;
+    nodeInfo.streamId += 1;
     auto sinkInputNode2 = std::make_shared<HpaeSinkInputNode>(nodeInfo);
     sinkInputNode2->SetState(HPAE_SESSION_RUNNING);
     vec.emplace_back(sinkInputNode2);
@@ -318,7 +318,7 @@ HWTEST_F(HpaeInjectorRendererManagerTest, HpaeInjectorAddNodeToSinkTest, TestSiz
     EXPECT_EQ(hpaeRendererManager->IsInit(), true);
     EXPECT_EQ(hpaeRendererManager->AddAllNodesToSink(vec, false), SUCCESS);
     WaitForMsgProcessing(hpaeRendererManager);
-    nodeInfo.sessionId += 1;
+    nodeInfo.streamId += 1;
     auto sinkInputNode3 = std::make_shared<HpaeSinkInputNode>(nodeInfo);
     EXPECT_EQ(hpaeRendererManager->AddNodeToSink(sinkInputNode3), SUCCESS);
     WaitForMsgProcessing(hpaeRendererManager);
@@ -392,7 +392,7 @@ HWTEST_F(HpaeInjectorRendererManagerTest, HpaeInjectorRenderManagerCreateStreamN
     streamInfo.samplingRate = SAMPLE_RATE_44100;
     streamInfo.format = SAMPLE_S16LE;
     streamInfo.frameLen = FRAME_LENGTH_882;
-    streamInfo.sessionId = TEST_STREAM_SESSION_ID;
+    streamInfo.streamId = TEST_STREAM_SESSION_ID;
     streamInfo.streamType = STREAM_MUSIC;
     streamInfo.streamClassType = HPAE_STREAM_CLASS_TYPE_PLAY;
     
@@ -426,8 +426,8 @@ HWTEST_F(HpaeInjectorRendererManagerTest, HpaeInjectorRenderManagerMoveAllStream
     auto hpaeRendererManager = std::make_shared<HpaeInjectorRendererManager>(sinkInfo);
     EXPECT_EQ(hpaeRendererManager->IsInit(), false);
     
-    std::vector<uint32_t> sessionIds;
-    EXPECT_EQ(hpaeRendererManager->MoveAllStream("", sessionIds, MOVE_ALL), SUCCESS);
+    std::vector<uint32_t> streamIds;
+    EXPECT_EQ(hpaeRendererManager->MoveAllStream("", streamIds, MOVE_ALL), SUCCESS);
 }
 
 /**
@@ -456,7 +456,7 @@ HWTEST_F(HpaeInjectorRendererManagerTest, HpaeInjectorMoveStreamNotInitTest_001,
 {
     HpaeSinkInfo sinkInfo = GetSinkInfo();
     auto hpaeRendererManager = std::make_shared<HpaeInjectorRendererManager>(sinkInfo);
-    EXPECT_EQ(hpaeRendererManager->MoveStream(INVALID_SESSION_ID, ""), SUCCESS);
+    EXPECT_EQ(hpaeRendererManager->MoveStream(STREAM_ID_INVALID, ""), SUCCESS);
     EXPECT_EQ(hpaeRendererManager->sinkInputNodeMap_.size(), 0);
 }
 
@@ -478,7 +478,7 @@ HWTEST_F(HpaeInjectorRendererManagerTest, HpaeInjectorMoveStreamNotInitTest_002,
     TestRendererManagerCreateStream(hpaeRendererManager, streamInfo);
     EXPECT_EQ(hpaeRendererManager->sinkInputNodeMap_.size(), 1);
     EXPECT_EQ(hpaeRendererManager->DeInit(), SUCCESS);
-    EXPECT_EQ(hpaeRendererManager->MoveStream(streamInfo.sessionId, "Speaker"), SUCCESS);
+    EXPECT_EQ(hpaeRendererManager->MoveStream(streamInfo.streamId, "Speaker"), SUCCESS);
     EXPECT_EQ(hpaeRendererManager->sinkInputNodeMap_.size(), 0);
 }
 
@@ -522,10 +522,10 @@ HWTEST_F(HpaeInjectorRendererManagerTest, CheckIsStreamRunning_WithRunningSessio
     WaitForMsgProcessing(hpaeRendererManager);
 
     HpaeSinkInputInfo sinkInputInfo;
-    int32_t ret = hpaeRendererManager->GetSinkInputInfo(streamInfo.sessionId, sinkInputInfo);
+    int32_t ret = hpaeRendererManager->GetSinkInputInfo(streamInfo.streamId, sinkInputInfo);
     EXPECT_EQ(ret == SUCCESS, true);
-    hpaeRendererManager->SetSessionState(streamInfo.sessionId, HPAE_SESSION_RUNNING);
-    auto sinkInputNode = hpaeRendererManager->sinkInputNodeMap_.find(streamInfo.sessionId);
+    hpaeRendererManager->SetSessionState(streamInfo.streamId, HPAE_SESSION_RUNNING);
+    auto sinkInputNode = hpaeRendererManager->sinkInputNodeMap_.find(streamInfo.streamId);
     EXPECT_NE(sinkInputNode, hpaeRendererManager->sinkInputNodeMap_.end());
     EXPECT_EQ(sinkInputNode->second->GetState(), HPAE_SESSION_RUNNING);
 
@@ -576,15 +576,15 @@ HWTEST_F(HpaeInjectorRendererManagerTest, HpaeInjectorTriggerStreamStateTest_001
     WaitForMsgProcessing(hpaeRendererManager);
 
     HpaeSinkInputInfo sinkInputInfo;
-    int32_t ret = hpaeRendererManager->GetSinkInputInfo(streamInfo.sessionId, sinkInputInfo);
+    int32_t ret = hpaeRendererManager->GetSinkInputInfo(streamInfo.streamId, sinkInputInfo);
     EXPECT_EQ(ret == SUCCESS, true);
-    auto sinkInputNodePair = hpaeRendererManager->sinkInputNodeMap_.find(streamInfo.sessionId);
+    auto sinkInputNodePair = hpaeRendererManager->sinkInputNodeMap_.find(streamInfo.streamId);
     EXPECT_NE(sinkInputNodePair, hpaeRendererManager->sinkInputNodeMap_.end());
     auto &sinkInputNode = sinkInputNodePair->second;
     EXPECT_NE(sinkInputNode, nullptr);
 
     sinkInputNode->SetState(HPAE_SESSION_STOPPING);
-    hpaeRendererManager->TriggerStreamState(streamInfo.sessionId, sinkInputNode);
+    hpaeRendererManager->TriggerStreamState(streamInfo.streamId, sinkInputNode);
     EXPECT_EQ(sinkInputNode->GetState(), HPAE_SESSION_STOPPED);
 }
 
@@ -608,15 +608,15 @@ HWTEST_F(HpaeInjectorRendererManagerTest, HpaeInjectorTriggerStreamStateTest_002
     WaitForMsgProcessing(hpaeRendererManager);
 
     HpaeSinkInputInfo sinkInputInfo;
-    int32_t ret = hpaeRendererManager->GetSinkInputInfo(streamInfo.sessionId, sinkInputInfo);
+    int32_t ret = hpaeRendererManager->GetSinkInputInfo(streamInfo.streamId, sinkInputInfo);
     EXPECT_EQ(ret == SUCCESS, true);
-    auto sinkInputNodePair = hpaeRendererManager->sinkInputNodeMap_.find(streamInfo.sessionId);
+    auto sinkInputNodePair = hpaeRendererManager->sinkInputNodeMap_.find(streamInfo.streamId);
     EXPECT_NE(sinkInputNodePair, hpaeRendererManager->sinkInputNodeMap_.end());
     auto &sinkInputNode = sinkInputNodePair->second;
     EXPECT_NE(sinkInputNode, nullptr);
 
     sinkInputNode->SetState(HPAE_SESSION_PAUSING);
-    hpaeRendererManager->TriggerStreamState(streamInfo.sessionId, sinkInputNode);
+    hpaeRendererManager->TriggerStreamState(streamInfo.streamId, sinkInputNode);
     EXPECT_EQ(sinkInputNode->GetState(), HPAE_SESSION_PAUSED);
 }
 
@@ -640,15 +640,15 @@ HWTEST_F(HpaeInjectorRendererManagerTest, HpaeInjectorTriggerStreamStateTest_003
     WaitForMsgProcessing(hpaeRendererManager);
 
     HpaeSinkInputInfo sinkInputInfo;
-    int32_t ret = hpaeRendererManager->GetSinkInputInfo(streamInfo.sessionId, sinkInputInfo);
+    int32_t ret = hpaeRendererManager->GetSinkInputInfo(streamInfo.streamId, sinkInputInfo);
     EXPECT_EQ(ret == SUCCESS, true);
-    auto sinkInputNodePair = hpaeRendererManager->sinkInputNodeMap_.find(streamInfo.sessionId);
+    auto sinkInputNodePair = hpaeRendererManager->sinkInputNodeMap_.find(streamInfo.streamId);
     EXPECT_NE(sinkInputNodePair, hpaeRendererManager->sinkInputNodeMap_.end());
     auto &sinkInputNode = sinkInputNodePair->second;
     EXPECT_NE(sinkInputNode, nullptr);
 
     sinkInputNode->SetState(HPAE_SESSION_RUNNING);
-    hpaeRendererManager->TriggerStreamState(streamInfo.sessionId, sinkInputNode);
+    hpaeRendererManager->TriggerStreamState(streamInfo.streamId, sinkInputNode);
     EXPECT_EQ(sinkInputNode->GetState(), HPAE_SESSION_RUNNING);
 }
 
@@ -669,7 +669,7 @@ HWTEST_F(HpaeInjectorRendererManagerTest, HpaeInjectorSetSessionFadeTest_001, Te
     HpaeStreamInfo streamInfo;
     TestRendererManagerCreateStream(hpaeRendererManager, streamInfo);
 
-    EXPECT_EQ(hpaeRendererManager->SetSessionFade(streamInfo.sessionId, OPERATION_STARTED), false);
+    EXPECT_EQ(hpaeRendererManager->SetSessionFade(streamInfo.streamId, OPERATION_STARTED), false);
 }
 
 /**
@@ -688,10 +688,10 @@ HWTEST_F(HpaeInjectorRendererManagerTest, HpaeInjectorSetSessionFadeTest_002, Te
     EXPECT_EQ(hpaeRendererManager->IsInit(), true);
     HpaeStreamInfo streamInfo;
     TestRendererManagerCreateStream(hpaeRendererManager, streamInfo);
-    hpaeRendererManager->SetSessionState(streamInfo.sessionId, HPAE_SESSION_RUNNING);
-    EXPECT_EQ(hpaeRendererManager->ConnectInputSession(streamInfo.sessionId), SUCCESS);
+    hpaeRendererManager->SetSessionState(streamInfo.streamId, HPAE_SESSION_RUNNING);
+    EXPECT_EQ(hpaeRendererManager->ConnectInputSession(streamInfo.streamId), SUCCESS);
 
-    EXPECT_EQ(hpaeRendererManager->SetSessionFade(streamInfo.sessionId, OPERATION_STARTED), true);
+    EXPECT_EQ(hpaeRendererManager->SetSessionFade(streamInfo.streamId, OPERATION_STARTED), true);
 }
 
 /**
@@ -712,7 +712,7 @@ HWTEST_F(HpaeInjectorRendererManagerTest, HpaeInjectorDeleteInputSession_001, Te
     TestRendererManagerCreateStream(hpaeRendererManager, streamInfo);
     EXPECT_EQ(hpaeRendererManager->sinkInputNodeMap_.size(), 1);
 
-    hpaeRendererManager->DeleteInputSession(streamInfo.sessionId);
+    hpaeRendererManager->DeleteInputSession(streamInfo.streamId);
     EXPECT_EQ(hpaeRendererManager->sinkInputNodeMap_.size(), 0);
 }
 
@@ -734,7 +734,7 @@ HWTEST_F(HpaeInjectorRendererManagerTest, HpaeInjectorDeleteInputSession_002, Te
     TestRendererManagerCreateStream(hpaeRendererManager, streamInfo);
     EXPECT_EQ(hpaeRendererManager->sinkInputNodeMap_.size(), 1);
 
-    hpaeRendererManager->DeleteInputSession(streamInfo.sessionId + 1);
+    hpaeRendererManager->DeleteInputSession(streamInfo.streamId + 1);
     EXPECT_EQ(hpaeRendererManager->sinkInputNodeMap_.size(), 1);
 }
 
@@ -751,7 +751,7 @@ HWTEST_F(HpaeInjectorRendererManagerTest, HpaeInjectorDeleteInputSession_003, Te
     size_t size = 10; // 10 for test size
     HpaeStreamInfo streamInfo;
     for (size_t i = 0; i < size; i++) {
-        streamInfo.sessionId = i;
+        streamInfo.streamId = i;
         EXPECT_EQ(hpaeRendererManager->CreateInputSession(streamInfo), SUCCESS);
     }
     EXPECT_EQ(hpaeRendererManager->sinkInputNodeMap_.size(), size);

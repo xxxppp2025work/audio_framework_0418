@@ -169,12 +169,12 @@ void CapturerInClientInner::SetCapturerInfo(const AudioCapturerInfo &capturerInf
 void CapturerInClientInner::RegisterTracker(const std::shared_ptr<AudioClientTracker> &proxyObj)
 {
     if (audioStreamTracker_ && audioStreamTracker_.get() && !streamTrackerRegistered_) {
-        // make sure sessionId_ is set before.
-        AUDIO_INFO_LOG("Calling register tracker, sessionid = %{public}d", sessionId_);
+        // make sure streamId_ is set before.
+        AUDIO_INFO_LOG("Calling register tracker, streamId = %{public}d", streamId_);
         AudioRegisterTrackerInfo registerTrackerInfo;
 
         capturerInfo_.samplingRate = static_cast<AudioSamplingRate>(streamParams_.samplingRate);
-        registerTrackerInfo.sessionId = sessionId_;
+        registerTrackerInfo.streamId = streamId_;
         registerTrackerInfo.clientPid = clientPid_;
         registerTrackerInfo.state = state_;
         registerTrackerInfo.rendererInfo = rendererInfo_;
@@ -190,7 +190,7 @@ void CapturerInClientInner::UpdateTracker(const std::string &updateCase)
 {
     if (audioStreamTracker_ && audioStreamTracker_.get()) {
         AUDIO_DEBUG_LOG("Capturer:Calling Update tracker for %{public}s", updateCase.c_str());
-        audioStreamTracker_->UpdateTracker(sessionId_, state_, clientPid_, rendererInfo_, capturerInfo_);
+        audioStreamTracker_->UpdateTracker(streamId_, state_, clientPid_, rendererInfo_, capturerInfo_);
     }
 }
 
@@ -227,7 +227,7 @@ int32_t CapturerInClientInner::SetAudioStreamInfo(const AudioStreamParams info,
     CHECK_AND_CALL_FUNC_RETURN_RET(initRet == SUCCESS, initRet,
         HILOG_COMM_ERROR("[SetAudioStreamInfo]Init stream failed: %{public}d", initRet));
     state_ = PREPARED;
-    logUtilsTag_ = "[" + std::to_string(sessionId_) + "]NormalCapturer";
+    logUtilsTag_ = "[" + std::to_string(streamId_) + "]NormalCapturer";
 
     proxyObj_ = proxyObj;
     RegisterTracker(proxyObj);
@@ -541,8 +541,8 @@ int32_t CapturerInClientInner::InitIpcStream(const AudioPlaybackCaptureConfig &f
     ret = InitCacheBuffer(clientSpanSizeInByte_);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "InitCacheBuffer failed:%{public}d", ret);
 
-    ret = ipcStream_->GetAudioSessionID(sessionId_);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "GetAudioSessionID failed:%{public}d", ret);
+    ret = ipcStream_->GetAudioStreamID(streamId_);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "GetAudioStreamID failed:%{public}d", ret);
 
     InitCallbackHandler();
     return SUCCESS;
@@ -555,11 +555,11 @@ int32_t CapturerInClientInner::GetAudioStreamInfo(AudioStreamParams &info)
     return SUCCESS;
 }
 
-int32_t CapturerInClientInner::GetAudioSessionID(uint32_t &sessionID)
+int32_t CapturerInClientInner::GetAudioStreamID(uint32_t &streamId)
 {
     CHECK_AND_RETURN_RET_LOG((state_ != RELEASED) && (state_ != NEW), ERR_ILLEGAL_STATE,
         "State error %{public}d", state_.load());
-    sessionID = sessionId_;
+    streamId = streamId_;
     return SUCCESS;
 }
 
@@ -833,7 +833,7 @@ void CapturerInClientInner::InitCallbackLoop()
         strongRef->SetCallbackLoopTid(gettid());
         if (strongRef != nullptr) {
             strongRef->cbThreadCv_.notify_one();
-            AUDIO_INFO_LOG("Thread start, sessionID :%{public}d", strongRef->sessionId_);
+            AUDIO_INFO_LOG("Thread start, streamId :%{public}d", strongRef->streamId_);
         } else {
             AUDIO_WARNING_LOG("Strong ref is nullptr, could cause error");
         }
@@ -848,7 +848,7 @@ void CapturerInClientInner::InitCallbackLoop()
             keepRunning = strongRef->ReadCallbackFunc(); // Main operation in callback loop
         }
         if (strongRef != nullptr) {
-            AUDIO_INFO_LOG("CBThread end sessionID :%{public}d", strongRef->sessionId_);
+            AUDIO_INFO_LOG("CBThread end streamId :%{public}d", strongRef->streamId_);
         }
     });
     pthread_setname_np(callbackLoop_.native_handle(), "OS_AudioReadCb");
@@ -919,7 +919,7 @@ bool CapturerInClientInner::WaitForRunning()
             return state_ == RUNNING || cbThreadReleased_;
         });
         if (cbThreadReleased_) {
-            AUDIO_INFO_LOG("CBThread end in non-running status, sessionID :%{public}d", sessionId_);
+            AUDIO_INFO_LOG("CBThread end in non-running status, streamId :%{public}d", streamId_);
             return false;
         }
         if (!stopWaiting) {
@@ -1121,7 +1121,7 @@ void CapturerInClientInner::SetPrivacyType(AudioPrivacyType privacyType)
 
 bool CapturerInClientInner::StartAudioStream(StateChangeCmdType cmdType, AudioStreamDeviceChangeReasonExt reason)
 {
-    Trace trace("CapturerInClientInner::StartAudioStream " + std::to_string(sessionId_));
+    Trace trace("CapturerInClientInner::StartAudioStream " + std::to_string(streamId_));
     std::unique_lock<std::mutex> statusLock(statusMutex_);
     if (state_ != PREPARED && state_ != STOPPED && state_ != PAUSED) {
         AUDIO_ERR_LOG("Start failed Illegal state: %{public}d", state_.load());
@@ -1161,7 +1161,7 @@ bool CapturerInClientInner::StartAudioStream(StateChangeCmdType cmdType, AudioSt
     StateCmdTypeToParams(param, state_, cmdType);
     SafeSendCallbackEvent(STATE_CHANGE_EVENT, param);
 
-    AUDIO_INFO_LOG("Start SUCCESS, sessionId: %{public}d, uid: %{public}d", sessionId_, clientUid_);
+    AUDIO_INFO_LOG("Start SUCCESS, streamId: %{public}d, uid: %{public}d", streamId_, clientUid_);
     UpdateTracker("RUNNING");
     return true;
 }
@@ -1173,14 +1173,14 @@ void CapturerInClientInner::SetPlaybackCaptureStartStateCallback(
     playbackCaptureStartCallback_ = callback;
 }
  
-int32_t CapturerInClientInner::RequestUserPrivacyAuthority(uint32_t sessionId)
+int32_t CapturerInClientInner::RequestUserStreamAuthority(uint32_t streamId)
 {
     sptr<IStandardAudioService> gasp = CapturerInClientInner::GetAudioServerProxy();
     if (gasp == nullptr) {
         AUDIO_ERR_LOG("LatencyMeas failed to get AudioServerProxy");
         return ERROR;
     }
-    gasp->RequestUserPrivacyAuthority(sessionId);
+    gasp->RequestUserStreamAuthority(streamId);
  
     std::unique_lock<std::mutex> waitLock(callServerMutex_);
     bool stopWaiting = callServerCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
@@ -1207,7 +1207,7 @@ int32_t CapturerInClientInner::RequestUserPrivacyAuthority(uint32_t sessionId)
 
 bool CapturerInClientInner::PauseAudioStream(StateChangeCmdType cmdType)
 {
-    Trace trace("CapturerInClientInner::PauseAudioStream " + std::to_string(sessionId_));
+    Trace trace("CapturerInClientInner::PauseAudioStream " + std::to_string(streamId_));
     std::unique_lock<std::mutex> statusLock(statusMutex_);
     if (state_ != RUNNING) {
         AUDIO_ERR_LOG("Pause State is not RUNNING. Illegal state:%{public}u", state_.load());
@@ -1240,7 +1240,7 @@ bool CapturerInClientInner::PauseAudioStream(StateChangeCmdType cmdType)
     StateCmdTypeToParams(param, state_, cmdType);
     SafeSendCallbackEvent(STATE_CHANGE_EVENT, param);
 
-    AUDIO_INFO_LOG("Pause SUCCESS, sessionId: %{public}d, uid: %{public}d, mode %{public}s", sessionId_, clientUid_,
+    AUDIO_INFO_LOG("Pause SUCCESS, streamId: %{public}d, uid: %{public}d, mode %{public}s", streamId_, clientUid_,
         capturerMode_ == CAPTURE_MODE_NORMAL ? "CAPTURE_MODE_NORMAL" : "CAPTURE_MODE_CALLBACK");
     UpdateTracker("PAUSED");
     return true;
@@ -1248,8 +1248,8 @@ bool CapturerInClientInner::PauseAudioStream(StateChangeCmdType cmdType)
 
 bool CapturerInClientInner::StopAudioStream()
 {
-    Trace trace("CapturerInClientInner::StopAudioStream " + std::to_string(sessionId_));
-    AUDIO_INFO_LOG("Stop begin for sessionId %{public}d uid: %{public}d", sessionId_, clientUid_);
+    Trace trace("CapturerInClientInner::StopAudioStream " + std::to_string(streamId_));
+    AUDIO_INFO_LOG("Stop begin for streamId %{public}d uid: %{public}d", streamId_, clientUid_);
     std::unique_lock<std::mutex> statusLock(statusMutex_);
     if (state_ == STOPPED) {
         AUDIO_INFO_LOG("Capturer in client is already stopped");
@@ -1270,7 +1270,7 @@ bool CapturerInClientInner::StopAudioStream()
     if (capturerMode_ == CAPTURE_MODE_CALLBACK) {
         state_ = STOPPING;
         clientBuffer_->WakeFutex();
-        AUDIO_INFO_LOG("Stop begin in callback mode sessionId %{public}d uid: %{public}d", sessionId_, clientUid_);
+        AUDIO_INFO_LOG("Stop begin in callback mode streamId %{public}d uid: %{public}d", streamId_, clientUid_);
     }
 
     std::unique_lock<std::mutex> waitLock(callServerMutex_);
@@ -1292,7 +1292,7 @@ bool CapturerInClientInner::StopAudioStream()
 
     SafeSendCallbackEvent(STATE_CHANGE_EVENT, state_);
 
-    AUDIO_INFO_LOG("Stop SUCCESS, sessionId: %{public}d, uid: %{public}d", sessionId_, clientUid_);
+    AUDIO_INFO_LOG("Stop SUCCESS, streamId: %{public}d, uid: %{public}d", streamId_, clientUid_);
     UpdateTracker("STOPPED");
     return true;
 }
@@ -1307,7 +1307,7 @@ bool CapturerInClientInner::ReleaseAudioStream(bool releaseRunner, bool isSwitch
     state_ = RELEASED;
     statusLock.unlock();
 
-    Trace trace("CapturerInClientInner::ReleaseAudioStream " + std::to_string(sessionId_));
+    Trace trace("CapturerInClientInner::ReleaseAudioStream " + std::to_string(streamId_));
     if (ipcStream_ != nullptr) {
         ipcStream_->Release(isSwitchStream);
     } else {
@@ -1348,13 +1348,13 @@ bool CapturerInClientInner::ReleaseAudioStream(bool releaseRunner, bool isSwitch
     lock.unlock();
 
     UpdateTracker("RELEASED");
-    AUDIO_INFO_LOG("Release end, sessionId: %{public}d, uid: %{public}d", sessionId_, clientUid_);
+    AUDIO_INFO_LOG("Release end, streamId: %{public}d, uid: %{public}d", streamId_, clientUid_);
     return true;
 }
 
 bool CapturerInClientInner::FlushAudioStream()
 {
-    Trace trace("CapturerInClientInner::FlushAudioStream " + std::to_string(sessionId_));
+    Trace trace("CapturerInClientInner::FlushAudioStream " + std::to_string(streamId_));
     std::unique_lock<std::mutex> statusLock(statusMutex_);
     if ((state_ != RUNNING) && (state_ != PAUSED) && (state_ != STOPPED)) {
         AUDIO_ERR_LOG("Flush failed. Illegal state:%{public}u", state_.load());
@@ -1382,7 +1382,7 @@ bool CapturerInClientInner::FlushAudioStream()
     }
     notifiedOperation_ = MAX_OPERATION_CODE;
     waitLock.unlock();
-    AUDIO_INFO_LOG("Flush stream SUCCESS, sessionId: %{public}d", sessionId_);
+    AUDIO_INFO_LOG("Flush stream SUCCESS, streamId: %{public}d", streamId_);
     return true;
 }
 
@@ -1399,8 +1399,8 @@ int32_t CapturerInClientInner::FlushCbBuffer()
         std::lock_guard<std::mutex> lock(cbBufferMutex_);
         int32_t ret = memset_s(cbBuffer_.get(), cbBufferSize_, 0, cbBufferSize_);
         CHECK_AND_RETURN_RET_LOG(ret == EOK, ERR_OPERATION_FAILED, "Clear buffer fail, ret %{public}d.", ret);
-        AUDIO_INFO_LOG("Flush cbBuffer_ for sessionId:%{public}d uid:%{public}d, ret:%{public}d",
-            sessionId_, clientUid_, ret);
+        AUDIO_INFO_LOG("Flush cbBuffer_ for streamId:%{public}d uid:%{public}d, ret:%{public}d",
+            streamId_, clientUid_, ret);
     }
     return SUCCESS;
 }
@@ -1717,7 +1717,7 @@ void CapturerInClientInner::GetSwitchInfo(IAudioStream::SwitchInfo& info)
     info.capturerInfo = capturerInfo_;
     info.eStreamType = eStreamType_;
     info.state = state_;
-    info.sessionId = sessionId_;
+    info.streamId = streamId_;
     info.streamTrackerRegistered = streamTrackerRegistered_;
     GetStreamSwitchInfo(info);
 }
@@ -1883,7 +1883,7 @@ RestoreStatus CapturerInClientInner::SetRestoreStatus(RestoreStatus restoreStatu
 
 void CapturerInClientInner::FetchDeviceForSplitStream()
 {
-    AUDIO_INFO_LOG("Fetch input device for split stream %{public}u", sessionId_);
+    AUDIO_INFO_LOG("Fetch input device for split stream %{public}u", streamId_);
     SetRestoreStatus(NO_NEED_FOR_RESTORE);
 }
 

@@ -101,7 +101,7 @@ void HpaeSinkOutputNode::DoProcess()
 {
     Trace trace("HpaeSinkOutputNode::DoProcess " + GetTraceInfo());
     if (audioRendererSink_ == nullptr) {
-        AUDIO_WARNING_LOG("audioRendererSink_ is nullptr sessionId: %{public}u", GetSessionId());
+        AUDIO_WARNING_LOG("audioRendererSink_ is nullptr streamId: %{public}u", GetStreamId()());
         return;
     }
 
@@ -450,54 +450,54 @@ int32_t HpaeSinkOutputNode::UpdateAppsUid(const std::vector<int32_t> &appsUid)
 }
 
 void HpaeSinkOutputNode::NotifyStreamChangeToSink(StreamChangeType change,
-    uint32_t sessionId, StreamUsage usage, RendererState state, uint32_t appUid)
+    uint32_t streamId, StreamUsage usage, RendererState state, uint32_t appUid)
 {
     CHECK_AND_RETURN_LOG(audioRendererSink_ != nullptr, "audioRendererSink_ is nullptr");
     CHECK_AND_RETURN_LOG(audioRendererSink_->IsInited(), "audioRendererSink_ not init");
-    audioRendererSink_->NotifyStreamChangeToSink(change, sessionId, usage, state, appUid);
-    UpdateAuxiliarySinkState(change, sessionId, usage, state);
+    audioRendererSink_->NotifyStreamChangeToSink(change, streamId, usage, state, appUid);
+    UpdateAuxiliarySinkState(change, streamId, usage, state);
 }
 
 void HpaeSinkOutputNode::UpdateAuxiliarySinkState(StreamChangeType change,
-    uint32_t sessionId, StreamUsage usage, RendererState state)
+    uint32_t streamId, StreamUsage usage, RendererState state)
 {
     CHECK_AND_RETURN(AUXILIARY_SPEAKER_LIST.count(sinkOutAttr_.sinkName) > 0);
     CHECK_AND_RETURN_LOG(VALID_STREAMUSAGE_AUXILIARY_FILTER.count(usage) > 0 ||
         INVALID_STREAMUSAGE_AUXILIARY_FILTER.count(usage) > 0,
-        "sessionId:%{public}u usage:%{public}d", sessionId, usage);
+        "streamId:%{public}u usage:%{public}d", streamId, usage);
 
     if (VALID_STREAMUSAGE_AUXILIARY_FILTER.count(usage) > 0) {
         if ((change == STREAM_CHANGE_TYPE_ADD || change == STREAM_CHANGE_TYPE_STATE_CHANGE) &&
             state == RENDERER_RUNNING) {
-            AUDIO_INFO_LOG("add valid sessionId:%{public}d", sessionId);
-            sessionsWithAuxSinkValidFilter_[sessionId] = usage;
+            AUDIO_INFO_LOG("add valid streamId:%{public}d", streamId);
+            sessionsWithAuxSinkValidFilter_[streamId] = usage;
         } else {
-            CHECK_AND_RETURN_LOG(sessionsWithAuxSinkValidFilter_.find(sessionId) !=
-                sessionsWithAuxSinkValidFilter_.end(), "sessionId:%{public}u is not in filter_, "
-                "change:%{public}d state:%{public}d usage:%{public}d", sessionId, change, state, usage);
-            AUDIO_INFO_LOG("remove valid sessionId:%{public}d", sessionId);
-            sessionsWithAuxSinkValidFilter_.erase(sessionId);
+            CHECK_AND_RETURN_LOG(sessionsWithAuxSinkValidFilter_.find(streamId) !=
+                sessionsWithAuxSinkValidFilter_.end(), "streamId:%{public}u is not in filter_, "
+                "change:%{public}d state:%{public}d usage:%{public}d", streamId, change, state, usage);
+            AUDIO_INFO_LOG("remove valid streamId:%{public}d", streamId);
+            sessionsWithAuxSinkValidFilter_.erase(streamId);
         }
     }
 
     if (INVALID_STREAMUSAGE_AUXILIARY_FILTER.count(usage) > 0) {
         if ((change == STREAM_CHANGE_TYPE_ADD || change == STREAM_CHANGE_TYPE_STATE_CHANGE) &&
             state == RENDERER_RUNNING) {
-            AUDIO_INFO_LOG("add invalid sessionId:%{public}d", sessionId);
-            sessionsWithAuxSinkInvalidFilter_[sessionId] = usage;
+            AUDIO_INFO_LOG("add invalid streamId:%{public}d", streamId);
+            sessionsWithAuxSinkInvalidFilter_[streamId] = usage;
         } else {
-            CHECK_AND_RETURN_LOG(sessionsWithAuxSinkInvalidFilter_.find(sessionId) !=
-                sessionsWithAuxSinkInvalidFilter_.end(), "sessionId:%{public}u is not in filter_, "
-                "change:%{public}d state:%{public}d usage:%{public}d", sessionId, change, state, usage);
-            AUDIO_INFO_LOG("remove invalid sessionId:%{public}d", sessionId);
-            sessionsWithAuxSinkInvalidFilter_.erase(sessionId);
+            CHECK_AND_RETURN_LOG(sessionsWithAuxSinkInvalidFilter_.find(streamId) !=
+                sessionsWithAuxSinkInvalidFilter_.end(), "streamId:%{public}u is not in filter_, "
+                "change:%{public}d state:%{public}d usage:%{public}d", streamId, change, state, usage);
+            AUDIO_INFO_LOG("remove invalid streamId:%{public}d", streamId);
+            sessionsWithAuxSinkInvalidFilter_.erase(streamId);
         }
     }
     bool isRunning = sessionsWithAuxSinkInvalidFilter_.empty() && !sessionsWithAuxSinkValidFilter_.empty();
     auto auxState = isRunning ? STREAM_MANAGER_RUNNING : STREAM_MANAGER_IDLE;
-    AUDIO_INFO_LOG("auxSinkState_ change:[%{public}s]-->[%{public}s] with sessionId:%{public}u change:%{public}d"
+    AUDIO_INFO_LOG("auxSinkState_ change:[%{public}s]-->[%{public}s] with streamId:%{public}u change:%{public}d"
         " state:%{public}d usage:%{public}d", ConvertStreamManagerState2Str(auxSinkState_).c_str(),
-        ConvertStreamManagerState2Str(auxState).c_str(), sessionId, change, state, usage);
+        ConvertStreamManagerState2Str(auxState).c_str(), streamId, change, state, usage);
     auxSinkState_ = auxState;
 }
 

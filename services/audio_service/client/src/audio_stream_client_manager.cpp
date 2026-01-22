@@ -44,12 +44,12 @@ AudioStreamClientManager &AudioStreamClientManager::GetInstance()
     return instance;
 }
 
-int32_t AudioStreamClientManager::GetVolumeBySessionId(const uint32_t &sessionId, float &volume)
+int32_t AudioStreamClientManager::GetVolumeByStreamId(const uint32_t &streamId, float &volume)
 {
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
     CHECK_AND_RETURN_RET_LOG(gasp != nullptr, ERR_INVALID_PARAM, "Audio service unavailable.");
     std::string identity = IPCSkeleton::ResetCallingIdentity();
-    int32_t ret = gasp->GetVolumeBySessionId(sessionId, volume);
+    int32_t ret = gasp->GetVolumeByStreamId(streamId, volume);
     IPCSkeleton::SetCallingIdentity(identity);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "failed: %{public}d", ret);
     return ret;

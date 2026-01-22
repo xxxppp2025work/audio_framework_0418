@@ -32,7 +32,7 @@ public:
     void ConnectWithInfo(const std::shared_ptr<OutputNode<HpaePcmBuffer*>> &preNode, HpaeNodeInfo &nodeInfo) override;
     void DisConnectWithInfo(const std::shared_ptr<OutputNode<HpaePcmBuffer*>> &preNode,
         HpaeNodeInfo &nodeInfo) override;
-    uint64_t GetLatency(uint32_t sessionId = 0) override;
+    uint64_t GetLatency(uint32_t streamId = 0) override;
     void SetDownmixNormalization(bool normalizing);
 protected:
     HpaePcmBuffer* SignalProcess(const std::vector<HpaePcmBuffer*>& inputs) override;

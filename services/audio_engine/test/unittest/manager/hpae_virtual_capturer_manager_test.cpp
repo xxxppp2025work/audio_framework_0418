@@ -70,7 +70,7 @@ static void InitStreamInfo(HpaeStreamInfo &streamInfo)
     streamInfo.samplingRate = SAMPLE_RATE_48000;
     streamInfo.format = SAMPLE_S16LE;
     streamInfo.frameLen = DEFAULT_FRAME_LENGTH;
-    streamInfo.sessionId = DEFAULT_SESSION_ID;
+    streamInfo.streamId = DEFAULT_SESSION_ID;
     streamInfo.streamType = STREAM_MUSIC;
     streamInfo.streamClassType = HPAE_STREAM_CLASS_TYPE_RECORD;
     streamInfo.deviceName = "Built_in_mic";
@@ -104,8 +104,8 @@ HWTEST_F(HpaeVirtualCapturerManagerTest, HpaeVirtualCapturerManagerDestroyStream
     auto capturerManager = std::make_shared<HpaeVirtualCapturerManager>();
     EXPECT_NE(capturerManager, nullptr);
 
-    uint32_t sessionId = DEFAULT_SESSION_ID;
-    int32_t ret = capturerManager->DestroyStream(sessionId);
+    uint32_t streamId = DEFAULT_SESSION_ID;
+    int32_t ret = capturerManager->DestroyStream(streamId);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -125,9 +125,9 @@ HWTEST_F(HpaeVirtualCapturerManagerTest, HpaeVirtualCapturerManagerStart_001, Te
     int32_t ret = capturerManager->CreateStream(streamInfo);
     EXPECT_EQ(ret, SUCCESS);
 
-    uint32_t sessionId = streamInfo.sessionId;
-    ret = capturerManager->Start(sessionId);
-    HpaeCaptureMoveInfo stream = capturerManager->captureStream_[sessionId];
+    uint32_t streamId = streamInfo.streamId;
+    ret = capturerManager->Start(streamId);
+    HpaeCaptureMoveInfo stream = capturerManager->captureStream_[streamId];
     EXPECT_EQ(stream.sessionInfo.state, HPAE_SESSION_RUNNING);
     EXPECT_EQ(stream.sourceOutputNode->GetState(), HPAE_SESSION_RUNNING);
 }
@@ -148,10 +148,10 @@ HWTEST_F(HpaeVirtualCapturerManagerTest, HpaeVirtualCapturerManagerPause_001, Te
     int32_t ret = capturerManager->CreateStream(streamInfo);
     EXPECT_EQ(ret, SUCCESS);
 
-    uint32_t sessionId = streamInfo.sessionId;
-    ret = capturerManager->Pause(sessionId);
+    uint32_t streamId = streamInfo.streamId;
+    ret = capturerManager->Pause(streamId);
     EXPECT_EQ(ret, SUCCESS);
-    HpaeCaptureMoveInfo stream = capturerManager->captureStream_[sessionId];
+    HpaeCaptureMoveInfo stream = capturerManager->captureStream_[streamId];
     EXPECT_EQ(stream.sessionInfo.state, HPAE_SESSION_PAUSED);
     EXPECT_EQ(stream.sourceOutputNode->GetState(), HPAE_SESSION_PAUSED);
 }
@@ -173,8 +173,8 @@ HWTEST_F(HpaeVirtualCapturerManagerTest, HpaeVirtualCapturerManagerFlush_001, Te
     int32_t ret = capturerManager->CreateStream(streamInfo);
     EXPECT_EQ(ret, SUCCESS);
 
-    uint32_t sessionId = streamInfo.sessionId;
-    ret = capturerManager->Flush(sessionId);
+    uint32_t streamId = streamInfo.streamId;
+    ret = capturerManager->Flush(streamId);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -194,8 +194,8 @@ HWTEST_F(HpaeVirtualCapturerManagerTest, HpaeVirtualCapturerManagerDrain_001, Te
     int32_t ret = capturerManager->CreateStream(streamInfo);
     EXPECT_EQ(ret, SUCCESS);
 
-    uint32_t sessionId = streamInfo.sessionId;
-    ret = capturerManager->Drain(sessionId);
+    uint32_t streamId = streamInfo.streamId;
+    ret = capturerManager->Drain(streamId);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -215,10 +215,10 @@ HWTEST_F(HpaeVirtualCapturerManagerTest, HpaeVirtualCapturerManagerStop_001, Tes
     int32_t ret = capturerManager->CreateStream(streamInfo);
     EXPECT_EQ(ret, SUCCESS);
 
-    uint32_t sessionId = streamInfo.sessionId;
-    ret = capturerManager->Stop(sessionId);
+    uint32_t streamId = streamInfo.streamId;
+    ret = capturerManager->Stop(streamId);
     EXPECT_EQ(ret, SUCCESS);
-    HpaeCaptureMoveInfo stream = capturerManager->captureStream_[sessionId];
+    HpaeCaptureMoveInfo stream = capturerManager->captureStream_[streamId];
     EXPECT_EQ(stream.sessionInfo.state, HPAE_SESSION_STOPPED);
     EXPECT_EQ(stream.sourceOutputNode->GetState(), HPAE_SESSION_STOPPED);
 }
@@ -239,8 +239,8 @@ HWTEST_F(HpaeVirtualCapturerManagerTest, HpaeVirtualCapturerManagerRelease_001, 
     int32_t ret = capturerManager->CreateStream(streamInfo);
     EXPECT_EQ(ret, SUCCESS);
 
-    uint32_t sessionId = streamInfo.sessionId;
-    ret = capturerManager->Release(sessionId);
+    uint32_t streamId = streamInfo.streamId;
+    ret = capturerManager->Release(streamId);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -260,8 +260,8 @@ HWTEST_F(HpaeVirtualCapturerManagerTest, HpaeVirtualCapturerManagerSetStreamMute
     int32_t ret = capturerManager->CreateStream(streamInfo);
     EXPECT_EQ(ret, SUCCESS);
 
-    uint32_t sessionId = streamInfo.sessionId;
-    ret = capturerManager->SetStreamMute(sessionId, true);
+    uint32_t streamId = streamInfo.streamId;
+    ret = capturerManager->SetStreamMute(streamId, true);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -291,9 +291,9 @@ HWTEST_F(HpaeVirtualCapturerManagerTest, HpaeVirtualCapturerManagerMoveStream_00
     auto capturerManager = std::make_shared<HpaeVirtualCapturerManager>();
     EXPECT_NE(capturerManager, nullptr);
 
-    uint32_t sessionId = DEFAULT_SESSION_ID;
+    uint32_t streamId = DEFAULT_SESSION_ID;
     std::string sourceName = DEFAULT_SOURCE_NAME;
-    int32_t ret = capturerManager->MoveStream(sessionId, sourceName);
+    int32_t ret = capturerManager->MoveStream(streamId, sourceName);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -344,13 +344,13 @@ HWTEST_F(HpaeVirtualCapturerManagerTest, HpaeVirtualCapturerManagerMoveAllStream
     auto capturerManager = std::make_shared<HpaeVirtualCapturerManager>();
     EXPECT_NE(capturerManager, nullptr);
 
-    uint32_t sessionId = DEFAULT_SESSION_ID;
+    uint32_t streamId = DEFAULT_SESSION_ID;
     HpaeCaptureMoveInfo moveInfo {};
-    capturerManager->captureStream_.insert_or_assign(sessionId, moveInfo);
+    capturerManager->captureStream_.insert_or_assign(streamId, moveInfo);
 
     std::string sourceName = DEFAULT_SOURCE_NAME;
     std::vector<uint32_t> moveIds {};
-    moveIds.push_back(sessionId);
+    moveIds.push_back(streamId);
     MoveSessionType moveType = MOVE_SINGLE;
     int32_t ret = capturerManager->MoveAllStream(sourceName, moveIds, moveType);
     EXPECT_EQ(ret, SUCCESS);
@@ -367,13 +367,13 @@ HWTEST_F(HpaeVirtualCapturerManagerTest, HpaeVirtualCapturerManagerMoveAllStream
     auto capturerManager = std::make_shared<HpaeVirtualCapturerManager>();
     EXPECT_NE(capturerManager, nullptr);
 
-    uint32_t sessionId = DEFAULT_SESSION_ID;
+    uint32_t streamId = DEFAULT_SESSION_ID;
     HpaeCaptureMoveInfo moveInfo {};
-    capturerManager->captureStream_.insert_or_assign(sessionId, moveInfo);
+    capturerManager->captureStream_.insert_or_assign(streamId, moveInfo);
 
     std::string sourceName = DEFAULT_SOURCE_NAME;
     std::vector<uint32_t> moveIds {};
-    moveIds.push_back(sessionId);
+    moveIds.push_back(streamId);
     MoveSessionType moveType = MOVE_ALL;
     int32_t ret = capturerManager->MoveAllStream(sourceName, moveIds, moveType);
     EXPECT_EQ(ret, SUCCESS);
@@ -508,10 +508,10 @@ HWTEST_F(HpaeVirtualCapturerManagerTest, HpaeVirtualCapturerManagerRegisterReadC
     auto capturerManager = std::make_shared<HpaeVirtualCapturerManager>();
     EXPECT_NE(capturerManager, nullptr);
 
-    uint32_t sessionId = DEFAULT_SESSION_ID;
+    uint32_t streamId = DEFAULT_SESSION_ID;
     std::shared_ptr<ReadDataCb> readDataCb =
         std::make_shared<ReadDataCb>(g_rootCapturerPath);
-    int32_t ret = capturerManager->RegisterReadCallback(sessionId, readDataCb);
+    int32_t ret = capturerManager->RegisterReadCallback(streamId, readDataCb);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -526,9 +526,9 @@ HWTEST_F(HpaeVirtualCapturerManagerTest, HpaeVirtualCapturerManagerGetSourceOutp
     auto capturerManager = std::make_shared<HpaeVirtualCapturerManager>();
     EXPECT_NE(capturerManager, nullptr);
 
-    uint32_t sessionId = DEFAULT_SESSION_ID;
+    uint32_t streamId = DEFAULT_SESSION_ID;
     HpaeSourceOutputInfo info {};
-    int32_t ret = capturerManager->GetSourceOutputInfo(sessionId, info);
+    int32_t ret = capturerManager->GetSourceOutputInfo(streamId, info);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -571,9 +571,9 @@ HWTEST_F(HpaeVirtualCapturerManagerTest, HpaeVirtualCapturerManagerOnNodeStatusU
     auto capturerManager = std::make_shared<HpaeVirtualCapturerManager>();
     EXPECT_NE(capturerManager, nullptr);
 
-    uint32_t sessionId = DEFAULT_SESSION_ID;
+    uint32_t streamId = DEFAULT_SESSION_ID;
     IOperation operation = OPERATION_STARTED;
-    capturerManager->OnNodeStatusUpdate(sessionId, operation);
+    capturerManager->OnNodeStatusUpdate(streamId, operation);
 }
 
 /*
@@ -601,9 +601,9 @@ HWTEST_F(HpaeVirtualCapturerManagerTest, HpaeVirtualCapturerManagerOnRequestLate
     auto capturerManager = std::make_shared<HpaeVirtualCapturerManager>();
     EXPECT_NE(capturerManager, nullptr);
 
-    uint32_t sessionId = DEFAULT_SESSION_ID;
+    uint32_t streamId = DEFAULT_SESSION_ID;
     uint64_t latency = 0;
-    capturerManager->OnRequestLatency(sessionId, latency);
+    capturerManager->OnRequestLatency(streamId, latency);
 }
 
 /*

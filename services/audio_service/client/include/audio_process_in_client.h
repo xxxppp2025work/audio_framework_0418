@@ -88,7 +88,7 @@ public:
     virtual int32_t Release(bool isSwitchStream = false) = 0;
 
     // methods for support IAudioStream
-    virtual int32_t GetSessionID(uint32_t &sessionID) = 0;
+    virtual int32_t GetSessionID(uint32_t &streamId) = 0;
 
     virtual bool GetAudioTime(uint32_t &framePos, int64_t &sec, int64_t &nanoSec) = 0;
 
@@ -138,7 +138,7 @@ public:
 
     virtual RestoreStatus SetRestoreStatus(RestoreStatus restoreStatus) = 0;
 
-    virtual void SaveAdjustStreamVolumeInfo(float volume, uint32_t sessionId, std::string adjustTime,
+    virtual void SaveAdjustStreamVolumeInfo(float volume, uint32_t streamId, std::string adjustTime,
         uint32_t code) = 0;
 
     virtual int32_t RegisterThreadPriority(pid_t tid, const std::string &bundleName, BoostTriggerMethod method,

@@ -581,20 +581,20 @@ bool AudioInterruptService::CheckPlaying(const AudioInterrupt &audioInterrupt)
     if (audioInterrupt.isAudioSessionInterrupt) {
         std::vector<AudioInterrupt> sessionStreams = sessionService_.GetStreams(audioInterrupt.pid);
         if (sessionStreams.size() == 0) {
-            AUDIO_INFO_LOG("existence sessionId:%{public}d, pid:%{public}d",
+            AUDIO_INFO_LOG("existence streamId:%{public}d, pid:%{public}d",
                 audioInterrupt.streamId, audioInterrupt.pid);
             return true;
         }
         for (auto &stream : sessionStreams) {
             bool streamBackMute = streamCollector_.GetBackMuteBySessionId(stream.streamId);
             CHECK_AND_CONTINUE(streamBackMute == false);
-            AUDIO_INFO_LOG("existence sessionId:%{public}d, pid:%{public}d", stream.streamId, stream.pid);
+            AUDIO_INFO_LOG("existence streamId:%{public}d, pid:%{public}d", stream.streamId, stream.pid);
             return true;
         }
     } else {
         bool backMute = streamCollector_.GetBackMuteBySessionId(audioInterrupt.streamId);
         CHECK_AND_RETURN_RET(backMute == false, false);
-        AUDIO_INFO_LOG("existence sessionId:%{public}d, pid:%{public}d", audioInterrupt.streamId, audioInterrupt.pid);
+        AUDIO_INFO_LOG("existence streamId:%{public}d, pid:%{public}d", audioInterrupt.streamId, audioInterrupt.pid);
         return true;
     }
     return false;
@@ -1213,19 +1213,19 @@ int32_t AudioInterruptService::ClearAudioFocusInfoList()
 }
 
 void AudioInterruptService::CacheFocusAndCallback(
-    const uint32_t &sessionId,
+    const uint32_t &streamId,
     const InterruptEventInternal &interruptEvent,
     const AudioInterrupt &audioInterrupt)
 {
     std::lock_guard<std::mutex> lock(cachedFocusMutex_);
     CachedFocusInfo info;
     info.userId = oldUserId_;
-    info.sessionId = sessionId;
+    info.streamId = streamId;
     info.interruptEvent = interruptEvent;
     info.interrupt = audioInterrupt;
-    AUDIO_INFO_LOG("CacheFocusAndCallback : userID = %{public}d, sessionId = %{public}d,"\
+    AUDIO_INFO_LOG("CacheFocusAndCallback : userID = %{public}d, streamId = %{public}d,"\
         "interruptEvent = %{public}d streamUsage_ = %{public}d",
-        oldUserId_, sessionId, interruptEvent.hintType, audioInterrupt.streamUsage);
+        oldUserId_, streamId, interruptEvent.hintType, audioInterrupt.streamUsage);
     cachedFocusMap_[oldUserId_].push_back(info);
 }
 
@@ -1239,8 +1239,8 @@ void AudioInterruptService::OnUserUnlocked()
             InterruptEventInternal resumeEvent = {
                 INTERRUPT_TYPE_BEGIN, INTERRUPT_FORCE, INTERRUPT_HINT_RESUME, 1.0f
             };
-            AUDIO_INFO_LOG("OnUserUnlocked sessionId = %{public}d", cachedInfo.sessionId);
-            SendInterruptEventCallback(resumeEvent, cachedInfo.sessionId, cachedInfo.interrupt);
+            AUDIO_INFO_LOG("OnUserUnlocked streamId = %{public}d", cachedInfo.streamId);
+            SendInterruptEventCallback(resumeEvent, cachedInfo.streamId, cachedInfo.interrupt);
         }
         cachedFocusMap_.erase(newUserId_);
     }
@@ -2601,7 +2601,7 @@ bool AudioInterruptService::EvaluateWhetherContinue(const AudioInterrupt &incomi
     &inprocessing, AudioFocusEntry &focusEntry, bool bConcurrency)
 {
     if (focusEntry.hintType == INTERRUPT_HINT_MUTE) {
-        AUDIO_INFO_LOG("sessionId: %{public}u can not skip", inprocessing.streamId);
+        AUDIO_INFO_LOG("streamId: %{public}u can not skip", inprocessing.streamId);
         return false;
     }
 
@@ -2911,9 +2911,9 @@ void AudioInterruptService::SendFocusChangeEvent(const int32_t zoneId, int32_t c
 
     if (IsRecordingInterruption(audioInterrupt)) {
         if (callbackCategory == static_cast<int32_t>(AudioPolicyServerHandler::REQUEST_CALLBACK_CATEGORY)) {
-            SetSessionMuteState(audioInterrupt.streamId, true, audioInterrupt.strategy != InterruptStrategy::DEFAULT);
+            SetStreamMuteState(audioInterrupt.streamId, true, audioInterrupt.strategy != InterruptStrategy::DEFAULT);
         } else if (callbackCategory == static_cast<int32_t>(AudioPolicyServerHandler::ABANDON_CALLBACK_CATEGORY)) {
-            SetSessionMuteState(audioInterrupt.streamId, false, audioInterrupt.strategy != InterruptStrategy::DEFAULT);
+            SetStreamMuteState(audioInterrupt.streamId, false, audioInterrupt.strategy != InterruptStrategy::DEFAULT);
         }
     }
 

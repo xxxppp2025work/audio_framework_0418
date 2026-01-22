@@ -139,8 +139,8 @@ void ContainStreamFuzzTest()
 {
     std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
     CHECK_AND_RETURN(pipeInfo != nullptr);
-    uint32_t sessionId = GetData<uint32_t>();
-    pipeInfo->ContainStream(sessionId);
+    uint32_t streamId = GetData<uint32_t>();
+    pipeInfo->ContainStream(streamId);
 }
 
 void AddStreamFuzzTest()
@@ -149,8 +149,8 @@ void AddStreamFuzzTest()
     CHECK_AND_RETURN(pipeInfo != nullptr);
     std::shared_ptr<AudioStreamDescriptor> stream = std::make_shared<AudioStreamDescriptor>();
     pipeInfo->AddStream(stream);
-    uint32_t sessionId = GetData<uint32_t>();
-    pipeInfo->RemoveStream(sessionId);
+    uint32_t streamId = GetData<uint32_t>();
+    pipeInfo->RemoveStream(streamId);
 }
 
 TestFuncs g_testFuncs[] = {

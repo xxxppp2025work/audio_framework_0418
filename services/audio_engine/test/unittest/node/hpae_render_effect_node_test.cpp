@@ -376,9 +376,9 @@ HWTEST_F(HpaeRenderEffectNodeTest, testInitEffectBuffer_001, TestSize.Level0)
     nodeInfo.channels = STEREO;
     nodeInfo.format = SAMPLE_F32LE;
     std::shared_ptr<HpaeRenderEffectNode> hpaeRenderEffectNode = std::make_shared<HpaeRenderEffectNode>(nodeInfo);
-    string sessionId = std::to_string(TEST_ID);
+    string streamId = std::to_string(TEST_ID);
     hpaeRenderEffectNode->InitEffectBuffer(TEST_ID);
-    EXPECT_EQ(AudioEffectChainManager::GetInstance()->InitEffectBuffer(sessionId), SUCCESS);
+    EXPECT_EQ(AudioEffectChainManager::GetInstance()->InitEffectBuffer(streamId), SUCCESS);
 }
 
 }  // namespace HPAE

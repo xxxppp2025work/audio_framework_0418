@@ -617,7 +617,7 @@ bool AudioPolicyServer::IsContinueAddVol()
 void AudioPolicyServer::TriggerMuteCheck()
 {
     Trace trace("AudioPolicyServer::TriggerMuteCheck");
-    // get current running sessionId
+    // get current running streamId
     std::vector<std::shared_ptr<AudioRendererChangeInfo>> infos = {};
     streamCollector_.GetRunningRendererInfos(infos);
     if (infos.size() == 0) {
@@ -635,7 +635,7 @@ void AudioPolicyServer::TriggerMuteCheck()
         std::string deviceClass = audioPolicyUtils_.GetOutputDeviceClassBySinkPortName(sinkPortName);
         deviceClassSet.insert(deviceClass);
         AUDIO_INFO_LOG("uid-%{public}d pid-%{public}d:[%{public}d] running with pipe %{public}d on sink:%{public}s",
-            info->clientUID, info->clientPid, info->sessionId, info->rendererInfo.pipeType, deviceClass.c_str());
+            info->clientUID, info->clientPid, info->streamId, info->rendererInfo.pipeType, deviceClass.c_str());
     }
 
     bool mutePlay = false;
@@ -2304,13 +2304,13 @@ int32_t AudioPolicyServer::SetDeviceActive(int32_t deviceType, bool active, int3
 }
 
 // LCOV_EXCL_START
-int32_t AudioPolicyServer::SetInputDevice(int32_t deviceType, uint32_t sessionID, int32_t sourceType, bool isRunning)
+int32_t AudioPolicyServer::SetInputDevice(int32_t deviceType, uint32_t streamId, int32_t sourceType, bool isRunning)
 {
     if (!PermissionUtil::VerifySystemPermission()) {
         AUDIO_ERR_LOG("SetInputDevice: No system permission");
         return ERR_PERMISSION_DENIED;
     }
-    return eventEntry_->SetInputDevice(static_cast<DeviceType>(deviceType), sessionID,
+    return eventEntry_->SetInputDevice(static_cast<DeviceType>(deviceType), streamId,
         static_cast<SourceType>(sourceType), isRunning);
 }
 // LCOV_EXCL_STOP
@@ -2628,7 +2628,7 @@ int32_t AudioPolicyServer::GetAudioScene(int32_t &scene)
     return SUCCESS;
 }
 
-int32_t AudioPolicyServer::SetAudioInterruptCallback(uint32_t sessionID, const sptr<IRemoteObject> &object,
+int32_t AudioPolicyServer::SetAudioInterruptCallback(uint32_t streamId, const sptr<IRemoteObject> &object,
     uint32_t clientUid, int32_t zoneID)
 {
     if (interruptService_ == nullptr) {
@@ -2641,61 +2641,61 @@ int32_t AudioPolicyServer::SetAudioInterruptCallback(uint32_t sessionID, const s
     }
 
     uid_t callingUid = static_cast<uid_t>(IPCSkeleton::GetCallingUid());
-    AUDIO_INFO_LOG("The sessionId %{public}u, callingUid %{public}u, clientUid %{public}u",
-        sessionID, callingUid, clientUid);
+    AUDIO_INFO_LOG("The streamId %{public}u, callingUid %{public}u, clientUid %{public}u",
+        streamId, callingUid, clientUid);
     if (CALLBACK_TRUST_LIST.count(callingUid) == 0) {
         // Verify whether the clientUid is valid.
         if (callingUid != clientUid) {
             AUDIO_ERR_LOG("The callingUid is not equal to clientUid and is not MEDIA_SERVICE_UID!");
             return ERR_UNKNOWN;
         }
-        if (!coreService_->IsStreamBelongToUid(callingUid, sessionID)) {
-            AUDIO_ERR_LOG("The sessionId %{public}u does not belong to uid %{public}u!", sessionID, callingUid);
+        if (!coreService_->IsStreamBelongToUid(callingUid, streamId)) {
+            AUDIO_ERR_LOG("The streamId %{public}u does not belong to uid %{public}u!", streamId, callingUid);
             return ERR_UNKNOWN;
         }
     }
 
-    return interruptService_->SetAudioInterruptCallback(zoneID, sessionID, object, clientUid);
+    return interruptService_->SetAudioInterruptCallback(zoneID, streamId, object, clientUid);
 }
 
-int32_t AudioPolicyServer::UnsetAudioInterruptCallback(uint32_t sessionID, int32_t zoneID)
+int32_t AudioPolicyServer::UnsetAudioInterruptCallback(uint32_t streamId, int32_t zoneID)
 {
     if (interruptService_ != nullptr) {
-        return interruptService_->UnsetAudioInterruptCallback(zoneID, sessionID);
+        return interruptService_->UnsetAudioInterruptCallback(zoneID, streamId);
     }
     return ERR_UNKNOWN;
 }
 
-bool AudioPolicyServer::VerifySessionId(uint32_t sessionId, uint32_t clientUid)
+bool AudioPolicyServer::VerifySessionId(uint32_t streamId, uint32_t clientUid)
 {
     uid_t callingUid = static_cast<uid_t>(IPCSkeleton::GetCallingUid());
-    AUDIO_INFO_LOG("The sessionId %{public}u, callingUid %{public}u, clientUid %{public}u",
-        sessionId, callingUid, clientUid);
+    AUDIO_INFO_LOG("The streamId %{public}u, callingUid %{public}u, clientUid %{public}u",
+        streamId, callingUid, clientUid);
     CHECK_AND_RETURN_RET(CALLBACK_TRUST_LIST.count(callingUid) == 0, true);
 
     CHECK_AND_RETURN_RET_LOG(callingUid == clientUid, false,
         "The callingUid is not equal to clientUid and is not MEDIA_SERVICE_UID!");
     CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr, false, "coreService_ is nullptr");
-    CHECK_AND_RETURN_RET_LOG(coreService_->IsStreamBelongToUid(callingUid, sessionId), false,
-        "The sessionId %{public}u does not belong to uid %{public}u!", false, callingUid);
+    CHECK_AND_RETURN_RET_LOG(coreService_->IsStreamBelongToUid(callingUid, streamId), false,
+        "The streamId %{public}u does not belong to uid %{public}u!", false, callingUid);
     return true;
 }
 
-int32_t AudioPolicyServer::SetAudioRouteCallback(uint32_t sessionId, const sptr<IRemoteObject> &object,
+int32_t AudioPolicyServer::SetAudioRouteCallback(uint32_t streamId, const sptr<IRemoteObject> &object,
     uint32_t clientUid)
 {
     CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr, ERR_UNKNOWN, "coreService_ is nullptr");
     CHECK_AND_RETURN_RET_LOG(object != nullptr, ERR_UNKNOWN, "object is nullptr");
-    CHECK_AND_RETURN_RET_LOG(VerifySessionId(sessionId, clientUid), ERR_UNKNOWN, "invalid sessionId %{public}u",
-        sessionId);
-    coreService_->SetAudioRouteCallback(sessionId, object);
+    CHECK_AND_RETURN_RET_LOG(VerifySessionId(streamId, clientUid), ERR_UNKNOWN, "invalid streamId %{public}u",
+        streamId);
+    coreService_->SetAudioRouteCallback(streamId, object);
     return SUCCESS;
 }
 
-int32_t AudioPolicyServer::UnsetAudioRouteCallback(uint32_t sessionId)
+int32_t AudioPolicyServer::UnsetAudioRouteCallback(uint32_t streamId)
 {
     CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr, ERR_UNKNOWN, "coreService_ is nullptr");
-    coreService_->UnsetAudioRouteCallback(sessionId);
+    coreService_->UnsetAudioRouteCallback(streamId);
     return SUCCESS;
 }
 
@@ -2821,10 +2821,10 @@ int32_t AudioPolicyServer::AbandonAudioFocus(int32_t clientId, const AudioInterr
     return ERR_UNKNOWN;
 }
 
-void AudioPolicyServer::ProcessRemoteInterrupt(std::set<int32_t> sessionIds, InterruptEventInternal interruptEvent)
+void AudioPolicyServer::ProcessRemoteInterrupt(std::set<int32_t> streamIds, InterruptEventInternal interruptEvent)
 {
     if (interruptService_ != nullptr) {
-        interruptService_->ProcessRemoteInterrupt(sessionIds, interruptEvent);
+        interruptService_->ProcessRemoteInterrupt(streamIds, interruptEvent);
     }
 }
 
@@ -2932,10 +2932,10 @@ int32_t AudioPolicyServer::DeactivatePreemptMode()
     return ERR_UNKNOWN;
 }
 
-void AudioPolicyServer::OnAudioStreamRemoved(const uint64_t sessionID)
+void AudioPolicyServer::OnAudioStreamRemoved(const uint64_t streamId)
 {
     CHECK_AND_RETURN_LOG(audioPolicyServerHandler_ != nullptr, "audioPolicyServerHandler_ is nullptr");
-    audioPolicyServerHandler_->SendCapturerRemovedEvent(sessionID, false);
+    audioPolicyServerHandler_->SendCapturerRemovedEvent(streamId, false);
 }
 
 AudioStreamType AudioPolicyServer::GetCurrentStreamInFocus(int32_t zoneId)
@@ -3205,7 +3205,7 @@ void AudioPolicyServer::InfoDumpHelp(std::string &dumpString)
 }
 
 int32_t AudioPolicyServer::CreateRendererClient(std::shared_ptr<AudioStreamDescriptor> &streamDesc,
-    uint32_t &flag, uint32_t &sessionId, std::string &networkId)
+    uint32_t &flag, uint32_t &streamId, std::string &networkId)
 {
     CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr && eventEntry_ != nullptr, ERR_NULL_POINTER,
         "Core service not inited");
@@ -3216,17 +3216,17 @@ int32_t AudioPolicyServer::CreateRendererClient(std::shared_ptr<AudioStreamDescr
     }
     uint32_t flagIn = AUDIO_OUTPUT_FLAG_NORMAL;
     std::string networkIdIn = LOCAL_NETWORK_ID;
-    int32_t ret = eventEntry_->CreateRendererClient(streamDesc, flagIn, sessionId, networkIdIn);
+    int32_t ret = eventEntry_->CreateRendererClient(streamDesc, flagIn, streamId, networkIdIn);
     flag = flagIn;
     networkId = networkIdIn;
     return ret;
 }
 
 int32_t AudioPolicyServer::CreateCapturerClient(const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
-    uint32_t &flag, uint32_t &sessionId)
+    uint32_t &flag, uint32_t &streamId)
 {
     uint32_t flagIn = AUDIO_INPUT_FLAG_NORMAL;
-    int32_t ret =  eventEntry_->CreateCapturerClient(streamDesc, flagIn, sessionId);
+    int32_t ret =  eventEntry_->CreateCapturerClient(streamDesc, flagIn, streamId);
     flag = flagIn;
     return ret;
 }
@@ -3566,19 +3566,19 @@ void AudioPolicyServer::RemoteParameterCallback::InterruptOnChange(const std::st
         eventDes, EVENT_DES_SIZE, &type, &forceType, &hint, &audioCategory);
     CHECK_AND_RETURN_LOG(ret >= PARAMS_INTERRUPT_NUM, "[InterruptOnChange]: Failed parse condition");
 
-    std::set<int32_t> sessionIdMedia = AudioStreamCollector::GetAudioStreamCollector().
-        GetSessionIdsOnRemoteDeviceByStreamUsage(StreamUsage::STREAM_USAGE_MUSIC);
-    std::set<int32_t> sessionIdMovie = AudioStreamCollector::GetAudioStreamCollector().
-        GetSessionIdsOnRemoteDeviceByStreamUsage(StreamUsage::STREAM_USAGE_MOVIE);
-    std::set<int32_t> sessionIdGame = AudioStreamCollector::GetAudioStreamCollector().
-        GetSessionIdsOnRemoteDeviceByStreamUsage(StreamUsage::STREAM_USAGE_GAME);
-    std::set<int32_t> sessionIdAudioBook = AudioStreamCollector::GetAudioStreamCollector().
-        GetSessionIdsOnRemoteDeviceByStreamUsage(StreamUsage::STREAM_USAGE_AUDIOBOOK);
-    std::set<int32_t> sessionIds = {};
-    sessionIds.insert(sessionIdMedia.begin(), sessionIdMedia.end());
-    sessionIds.insert(sessionIdMovie.begin(), sessionIdMovie.end());
-    sessionIds.insert(sessionIdGame.begin(), sessionIdGame.end());
-    sessionIds.insert(sessionIdAudioBook.begin(), sessionIdAudioBook.end());
+    std::set<int32_t> streamIdMedia = AudioStreamCollector::GetAudioStreamCollector().
+        GetStreamId()sOnRemoteDeviceByStreamUsage(StreamUsage::STREAM_USAGE_MUSIC);
+    std::set<int32_t> streamIdMovie = AudioStreamCollector::GetAudioStreamCollector().
+        GetStreamId()sOnRemoteDeviceByStreamUsage(StreamUsage::STREAM_USAGE_MOVIE);
+    std::set<int32_t> streamIdGame = AudioStreamCollector::GetAudioStreamCollector().
+        GetStreamId()sOnRemoteDeviceByStreamUsage(StreamUsage::STREAM_USAGE_GAME);
+    std::set<int32_t> streamIdAudioBook = AudioStreamCollector::GetAudioStreamCollector().
+        GetStreamId()sOnRemoteDeviceByStreamUsage(StreamUsage::STREAM_USAGE_AUDIOBOOK);
+    std::set<int32_t> streamIds = {};
+    streamIds.insert(streamIdMedia.begin(), streamIdMedia.end());
+    streamIds.insert(streamIdMovie.begin(), streamIdMovie.end());
+    streamIds.insert(streamIdGame.begin(), streamIdGame.end());
+    streamIds.insert(streamIdAudioBook.begin(), streamIdAudioBook.end());
 
     const std::set<StreamUsage> streamUsageSet = {
         StreamUsage::STREAM_USAGE_MUSIC,
@@ -3589,8 +3589,8 @@ void AudioPolicyServer::RemoteParameterCallback::InterruptOnChange(const std::st
     InterruptEventInternal interruptEvent {type, forceType, hint, 0.2f};
     if (server_ != nullptr) {
         std::set<int32_t> fakeSessionIds = server_->GetStreamIdsForAudioSessionByStreamUsage(0, streamUsageSet);
-        sessionIds.insert(fakeSessionIds.begin(), fakeSessionIds.end());
-        server_->ProcessRemoteInterrupt(sessionIds, interruptEvent);
+        streamIds.insert(fakeSessionIds.begin(), fakeSessionIds.end());
+        server_->ProcessRemoteInterrupt(streamIds, interruptEvent);
     }
 }
 
@@ -3801,10 +3801,10 @@ int32_t AudioPolicyServer::GetHardwareOutputSamplingRate(const std::shared_ptr<A
     return SUCCESS;
 }
 
-int32_t AudioPolicyServer::GetAudioCapturerMicrophoneDescriptors(int32_t sessionId,
+int32_t AudioPolicyServer::GetAudioCapturerMicrophoneDescriptors(int32_t streamId,
     vector<sptr<MicrophoneDescriptor>> &micDescs)
 {
-    micDescs = coreService_->GetAudioCapturerMicrophoneDescriptors(sessionId);
+    micDescs = coreService_->GetAudioCapturerMicrophoneDescriptors(streamId);
     return SUCCESS;
 }
 
@@ -4369,17 +4369,17 @@ int32_t AudioPolicyServer::UpdateSpatialDeviceState(const AudioSpatialDeviceStat
 }
 // LCOV_EXCL_STOP
 
-int32_t AudioPolicyServer::RegisterSpatializationStateEventListener(uint32_t sessionID,
+int32_t AudioPolicyServer::RegisterSpatializationStateEventListener(uint32_t streamId,
     int32_t streamUsageIn, const sptr<IRemoteObject> &object)
 {
     StreamUsage streamUsage = static_cast<StreamUsage>(streamUsageIn);
     CHECK_AND_RETURN_RET_LOG(object != nullptr, ERR_INVALID_PARAM, "obj is null");
-    return audioSpatializationService_.RegisterSpatializationStateEventListener(sessionID, streamUsage, object);
+    return audioSpatializationService_.RegisterSpatializationStateEventListener(streamId, streamUsage, object);
 }
 
-int32_t AudioPolicyServer::UnregisterSpatializationStateEventListener(uint32_t sessionID)
+int32_t AudioPolicyServer::UnregisterSpatializationStateEventListener(uint32_t streamId)
 {
-    return audioSpatializationService_.UnregisterSpatializationStateEventListener(sessionID);
+    return audioSpatializationService_.UnregisterSpatializationStateEventListener(streamId);
 }
 
 int32_t AudioPolicyServer::RegisterPolicyCallbackClient(const sptr<IRemoteObject> &object, const int32_t zoneID)
@@ -5044,18 +5044,18 @@ int32_t AudioPolicyServer::InjectInterruption(const std::string &networkId, cons
         return ERROR;
     }
     CHECK_AND_RETURN_RET_LOG(audioPolicyServerHandler_ != nullptr, ERROR, "audioPolicyServerHandler_ is nullptr");
-    std::set<int32_t> sessionIds =
-        AudioStreamCollector::GetAudioStreamCollector().GetSessionIdsOnRemoteDeviceByDeviceType(
+    std::set<int32_t> streamIds =
+        AudioStreamCollector::GetAudioStreamCollector().GetStreamId()sOnRemoteDeviceByDeviceType(
             DEVICE_TYPE_REMOTE_CAST);
 
     if (interruptService_ != nullptr) {
         std::set<int32_t> fakeSessionIds =
             interruptService_->GetStreamIdsForAudioSessionByDeviceType(0, DEVICE_TYPE_REMOTE_CAST);
-        sessionIds.insert(fakeSessionIds.begin(), fakeSessionIds.end());
+        streamIds.insert(fakeSessionIds.begin(), fakeSessionIds.end());
     }
 
     InterruptEventInternal interruptEvent { event.eventType, event.forceType, event.hintType, 0.2f};
-    ProcessRemoteInterrupt(sessionIds, interruptEvent);
+    ProcessRemoteInterrupt(streamIds, interruptEvent);
     return SUCCESS;
 }
 
@@ -5225,7 +5225,7 @@ int32_t AudioPolicyServer::LoadSplitModule(const std::string &splitArgs, const s
     return eventEntry_->LoadSplitModule(splitArgs, networkId);
 }
 
-int32_t AudioPolicyServer::IsAllowedPlayback(int32_t uid, int32_t pid, uint32_t sessionId, int32_t streamUsageIn,
+int32_t AudioPolicyServer::IsAllowedPlayback(int32_t uid, int32_t pid, uint32_t streamId, int32_t streamUsageIn,
     bool &isAllowed, bool &silentControl)
 {
     StreamUsage streamUsage = static_cast<StreamUsage>(streamUsageIn);
@@ -5235,16 +5235,16 @@ int32_t AudioPolicyServer::IsAllowedPlayback(int32_t uid, int32_t pid, uint32_t 
     auto callerUid = IPCSkeleton::GetCallingUid();
     if (callerUid != MEDIA_SERVICE_UID) {
         auto callerPid = IPCSkeleton::GetCallingPid();
-        if (!PermissionUtil::VerifySystemPermission() && !coreService_->IsStreamBelongToUid(callerUid, sessionId)) {
-            AUDIO_ERR_LOG("The sessionId %{public}u does not belong to callerUid %{public}d",
-                sessionId, callerUid);
+        if (!PermissionUtil::VerifySystemPermission() && !coreService_->IsStreamBelongToUid(callerUid, streamId)) {
+            AUDIO_ERR_LOG("The streamId %{public}u does not belong to callerUid %{public}d",
+                streamId, callerUid);
             return ERR_UNKNOWN;
         }
-        isAllowed = audioBackgroundManager_.IsAllowedPlayback(callerUid, callerPid, sessionId, streamUsage,
+        isAllowed = audioBackgroundManager_.IsAllowedPlayback(callerUid, callerPid, streamId, streamUsage,
             silentControl);
         return SUCCESS;
     }
-    isAllowed = audioBackgroundManager_.IsAllowedPlayback(uid, pid, sessionId, streamUsage, silentControl);
+    isAllowed = audioBackgroundManager_.IsAllowedPlayback(uid, pid, streamId, streamUsage, silentControl);
     return SUCCESS;
 }
 
@@ -5497,15 +5497,15 @@ int32_t AudioPolicyServer::ForceVolumeKeyControlType(int32_t volumeType, int32_t
     return SUCCESS;
 }
 
-void AudioPolicyServer::UpdateDefaultOutputDeviceWhenStarting(const uint32_t sessionID)
+void AudioPolicyServer::UpdateDefaultOutputDeviceWhenStarting(const uint32_t streamId)
 {
-    audioDeviceManager_.UpdateDefaultOutputDeviceWhenStarting(sessionID);
+    audioDeviceManager_.UpdateDefaultOutputDeviceWhenStarting(streamId);
     TriggerFetchDevice(AudioStreamDeviceChangeReasonExt());
 }
 
-void AudioPolicyServer::UpdateDefaultOutputDeviceWhenStopping(const uint32_t sessionID)
+void AudioPolicyServer::UpdateDefaultOutputDeviceWhenStopping(const uint32_t streamId)
 {
-    audioDeviceManager_.UpdateDefaultOutputDeviceWhenStopping(sessionID);
+    audioDeviceManager_.UpdateDefaultOutputDeviceWhenStopping(streamId);
     TriggerFetchDevice(AudioStreamDeviceChangeReasonExt());
 }
 

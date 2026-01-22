@@ -97,7 +97,7 @@ public:
         getAudioEnhancePropertyResult_ = result;
     }
 
-    void HandleSourceAudioStreamRemoved(uint32_t sessionId) override {}
+    void HandleSourceAudioStreamRemoved(uint32_t streamId) override {}
 
     int32_t GetPortId() const noexcept
     {

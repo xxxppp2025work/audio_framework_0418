@@ -59,7 +59,7 @@ public:
     int32_t UpdateAppsUid(const std::vector<int32_t> &appsUid);
     uint32_t GetLatency();
     void NotifyStreamChangeToSink(StreamChangeType change,
-        uint32_t sessionId, StreamUsage usage, RendererState state, uint32_t appUid = INVALID_UID);
+        uint32_t streamId, StreamUsage usage, RendererState state, uint32_t appUid = INVALID_UID);
     int32_t SetAuxiliarySinkEnable(bool isEnabled);
     void CheckAndSetCollDelayForRenderFrameFailed();
 
@@ -77,7 +77,7 @@ private:
     int32_t AuxiliarySinkDeInit();
     void RenderFrameForAuxiliarySink();
     void UpdateAuxiliarySinkState(StreamChangeType change,
-        uint32_t sessionId, StreamUsage usage, RendererState state);
+        uint32_t streamId, StreamUsage usage, RendererState state);
     std::shared_ptr<IAudioRenderSink> auxiliarySink_ = nullptr;
     std::atomic<bool> auxSinkEnable_ = false;
     StreamManagerState auxSinkState_ = STREAM_MANAGER_NEW;

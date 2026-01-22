@@ -80,7 +80,7 @@ enum MoveSessionType {
 };
 
 struct HpaeStreamInfo {
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
     size_t frameLen = 0;
     HpaeNodeType nodeType = HPAE_NODE_TYPE_INVALID;
     AudioStreamType streamType = STREAM_DEFAULT;

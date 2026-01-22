@@ -56,11 +56,11 @@ HpaeSourceOutputNode::~HpaeSourceOutputNode()
 
 void HpaeSourceOutputNode::DoProcess()
 {
-    Trace trace("[" + std::to_string(GetSessionId()) + "]HpaeSourceOutputNode::DoProcess " + GetTraceInfo() +
+    Trace trace("[" + std::to_string(GetStreamId()()) + "]HpaeSourceOutputNode::DoProcess " + GetTraceInfo() +
         (isMute_ ? "_[Mute]" : "_[unMute]"));
     std::vector<HpaePcmBuffer *> &outputVec = inputStream_.ReadPreOutputData();
     if (outputVec.empty()) {
-        AUDIO_WARNING_LOG("sessionId %{public}u DoProcess(), data read is empty", GetSessionId());
+        AUDIO_WARNING_LOG("streamId %{public}u DoProcess(), data read is empty", GetStreamId()());
         return;
     }
     HpaePcmBuffer *outputData = outputVec.front();
@@ -77,7 +77,7 @@ void HpaeSourceOutputNode::DoProcess()
     }
     auto nodeCallback = GetNodeStatusCallback().lock();
     if (nodeCallback) {
-        nodeCallback->OnRequestLatency(GetSessionId(), streamInfo_.latency);
+        nodeCallback->OnRequestLatency(GetStreamId()(), streamInfo_.latency);
     }
     streamInfo_ = {
         .framesRead = framesRead_.load(),
@@ -88,14 +88,14 @@ void HpaeSourceOutputNode::DoProcess()
     if (auto readCallback = readCallback_.lock()) {
         ret = readCallback->OnStreamData(streamInfo_);
     } else {
-        AUDIO_ERR_LOG("sessionId %{public}u, readCallback_ is nullptr", GetSessionId());
+        AUDIO_ERR_LOG("streamId %{public}u, readCallback_ is nullptr", GetStreamId()());
         return;
     }
     if (ret == ERR_WRITE_FAILED) {
-        AUDIO_DEBUG_LOG("sessionId %{public}u, readCallback_ write read data overflow", GetSessionId());
+        AUDIO_DEBUG_LOG("streamId %{public}u, readCallback_ write read data overflow", GetStreamId()());
         return;
     }
-    CHECK_AND_RETURN_LOG(ret == 0, "sessionId %{public}u, readCallback_ write read data error", GetSessionId());
+    CHECK_AND_RETURN_LOG(ret == 0, "streamId %{public}u, readCallback_ write read data error", GetStreamId()());
     totalFrames_ += GetFrameLen();
     framesRead_.store(totalFrames_);
     return;
@@ -177,7 +177,7 @@ void HpaeSourceOutputNode::DisConnectWithInfo(const std::shared_ptr<OutputNode<H
     HpaeNodeInfo &nodeInfo)
 {
     CHECK_AND_RETURN_LOG(!inputStream_.CheckIfDisConnected(preNode->GetOutputPort(nodeInfo)),
-        "%{public}u has disconnected with preNode", GetSessionId());
+        "%{public}u has disconnected with preNode", GetStreamId()());
     const auto port = preNode->GetOutputPort(nodeInfo, true);
     inputStream_.DisConnect(port);
 #ifdef ENABLE_HIDUMP_DFX
@@ -190,7 +190,7 @@ void HpaeSourceOutputNode::DisConnectWithInfo(const std::shared_ptr<OutputNode<H
 int32_t HpaeSourceOutputNode::SetState(HpaeSessionState captureState)
 {
     HILOG_COMM_INFO("[SetState]Capturer[%{public}s]->Session[%{public}u - %{public}d] "
-        "state change:[%{public}s]-->[%{public}s]", GetDeviceClass().c_str(), GetSessionId(), GetStreamType(),
+        "state change:[%{public}s]-->[%{public}s]", GetDeviceClass().c_str(), GetStreamId()(), GetStreamType(),
         ConvertSessionState2Str(state_).c_str(), ConvertSessionState2Str(captureState).c_str());
     state_ = captureState;
     return SUCCESS;

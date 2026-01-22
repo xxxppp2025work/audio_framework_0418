@@ -828,7 +828,7 @@ napi_status NapiParamUtils::SetAudioCapturerChangeInfoDescriptors(const napi_env
 {
     napi_status status = napi_create_object(env, &result);
     CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "audioDeviceDescriptor malloc failed");
-    SetValueInt32(env, "streamId", changeInfo.sessionId, result);
+    SetValueInt32(env, "streamId", changeInfo.streamId, result);
     SetValueInt32(env, "clientUid", changeInfo.clientUID, result);
     SetValueInt32(env, "capturerState", static_cast<int32_t>(changeInfo.capturerState), result);
     SetValueBoolean(env, "muted", changeInfo.muted, result);
@@ -1182,7 +1182,7 @@ napi_status NapiParamUtils::SetRendererChangeInfos(const napi_env &env,
     for (const auto &changeInfo : changeInfos) {
         if (changeInfo) {
             napi_create_object(env, &jsChangeInfoObj);
-            SetValueInt32(env, "streamId", changeInfo->sessionId, jsChangeInfoObj);
+            SetValueInt32(env, "streamId", changeInfo->streamId, jsChangeInfoObj);
             SetValueInt32(env, "rendererState", static_cast<int32_t>(changeInfo->rendererState), jsChangeInfoObj);
             SetValueInt32(env, "clientUid", changeInfo->clientUID, jsChangeInfoObj);
             SetRendererInfo(env, changeInfo->rendererInfo, jsRenInfoObj);
@@ -1588,7 +1588,7 @@ napi_status NapiParamUtils::GetAudioCapturerChangeInfo(const napi_env &env, Audi
 {
     napi_value result = nullptr;
     napi_status status = napi_ok;
-    status = NapiParamUtils::GetValueInt32(env, "streamId", capturerInfo.sessionId, in);
+    status = NapiParamUtils::GetValueInt32(env, "streamId", capturerInfo.streamId, in);
     CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "Parse streamId failed");
 
     status = NapiParamUtils::GetValueInt32(env, "clientUid", capturerInfo.clientUID, in);

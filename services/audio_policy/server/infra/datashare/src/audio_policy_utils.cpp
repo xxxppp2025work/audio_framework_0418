@@ -387,27 +387,27 @@ string AudioPolicyUtils::ConvertToHDIAudioFormat(AudioSampleFormat sampleFormat)
     }
 }
 
-bool AudioPolicyUtils::IsOnPrimarySink(const AudioDeviceDescriptor &desc, int32_t sessionId)
+bool AudioPolicyUtils::IsOnPrimarySink(const AudioDeviceDescriptor &desc, int32_t streamId)
 {
-    return GetSinkName(desc, sessionId) == PRIMARY_SPEAKER;
+    return GetSinkName(desc, streamId) == PRIMARY_SPEAKER;
 }
 
-std::string AudioPolicyUtils::GetSinkName(const AudioDeviceDescriptor &desc, int32_t sessionId)
+std::string AudioPolicyUtils::GetSinkName(const AudioDeviceDescriptor &desc, int32_t streamId)
 {
     if (desc.networkId_ == LOCAL_NETWORK_ID) {
         AudioPipeType pipeType = PIPE_TYPE_UNKNOWN;
-        streamCollector_.GetPipeType(sessionId, pipeType);
+        streamCollector_.GetPipeType(streamId, pipeType);
         return GetSinkPortName(desc.deviceType_, pipeType);
     } else {
         return GetRemoteModuleName(desc.networkId_, desc.deviceRole_);
     }
 }
 
-std::string AudioPolicyUtils::GetSinkName(std::shared_ptr<AudioDeviceDescriptor> desc, int32_t sessionId)
+std::string AudioPolicyUtils::GetSinkName(std::shared_ptr<AudioDeviceDescriptor> desc, int32_t streamId)
 {
     if (desc->networkId_ == LOCAL_NETWORK_ID) {
         AudioPipeType pipeType = PIPE_TYPE_UNKNOWN;
-        streamCollector_.GetPipeType(sessionId, pipeType);
+        streamCollector_.GetPipeType(streamId, pipeType);
         return GetSinkPortName(desc->deviceType_, pipeType);
     } else {
         return GetRemoteModuleName(desc->networkId_, desc->deviceRole_);

@@ -527,7 +527,7 @@ void PaCapturerStreamImpl::GetSpanSizePerFrame(size_t &spanSizeInFrame) const
 
 void PaCapturerStreamImpl::SetStreamIndex(uint32_t index)
 {
-    AUDIO_INFO_LOG("Using index/sessionId %{public}d", index);
+    AUDIO_INFO_LOG("Using index/streamId %{public}d", index);
     streamIndex_ = index;
 }
 

@@ -409,10 +409,10 @@ int32_t AudioRecoveryDevice::SelectOutputDeviceByFilterInner(sptr<AudioRendererF
     std::vector<std::shared_ptr<AudioRendererChangeInfo>> rendererChangeInfos;
     streamCollector_.GetCurrentRendererChangeInfos(rendererChangeInfos);
     for (auto &changeInfo : rendererChangeInfos) {
-        if (changeInfo->clientUID == audioRendererFilter->uid && changeInfo->sessionId != 0) {
+        if (changeInfo->clientUID == audioRendererFilter->uid && changeInfo->streamId != 0) {
             RestoreInfo restoreInfo;
             restoreInfo.restoreReason = STREAM_SPLIT;
-            AudioServerProxy::GetInstance().RestoreSessionProxy(changeInfo->sessionId, restoreInfo);
+            AudioServerProxy::GetInstance().RestoreSessionProxy(changeInfo->streamId, restoreInfo);
         }
     }
     return SUCCESS;
@@ -434,10 +434,10 @@ int32_t AudioRecoveryDevice::SelectInputDevice(sptr<AudioCapturerFilter> audioCa
         vector<shared_ptr<AudioCapturerChangeInfo>> capturerChangeInfos;
         streamCollector_.GetCurrentCapturerChangeInfos(capturerChangeInfos);
         for (auto &changeInfo : capturerChangeInfos) {
-            if (changeInfo->clientUID == audioCapturerFilter->uid && changeInfo->sessionId != 0) {
+            if (changeInfo->clientUID == audioCapturerFilter->uid && changeInfo->streamId != 0) {
                 RestoreInfo restoreInfo;
                 restoreInfo.restoreReason = STREAM_SPLIT;
-                AudioServerProxy::GetInstance().RestoreSessionProxy(changeInfo->sessionId, restoreInfo);
+                AudioServerProxy::GetInstance().RestoreSessionProxy(changeInfo->streamId, restoreInfo);
             }
         }
         return SUCCESS;

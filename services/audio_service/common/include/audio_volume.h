@@ -42,24 +42,24 @@ public:
     static AudioVolume *GetInstance();
     ~AudioVolume();
 
-    float GetVolume(uint32_t sessionId, int32_t streamType, const std::string &deviceClass,
+    float GetVolume(uint32_t streamId, int32_t streamType, const std::string &deviceClass,
         VolumeValues *volumes); // all volume
-    float GetStreamVolume(uint32_t sessionId); // only stream volume factor
+    float GetStreamVolume(uint32_t streamId); // only stream volume factor
     float GetAppVolume(int32_t appUid, AudioVolumeMode mode);
-    uint32_t GetDurationMs(uint32_t sessionId);
+    uint32_t GetDurationMs(uint32_t streamId);
     // history volume
-    float GetHistoryVolume(uint32_t sessionId);
-    void SetHistoryVolume(uint32_t sessionId, float volume, uint32_t durationMs = 0);
+    float GetHistoryVolume(uint32_t streamId);
+    void SetHistoryVolume(uint32_t streamId, float volume, uint32_t durationMs = 0);
 
     // stream volume
     void AddStreamVolume(StreamVolumeParams &streamVolumeParams);
-    void RemoveStreamVolume(uint32_t sessionId);
-    void SetStreamVolume(uint32_t sessionId, float volume);
-    void SetStreamVolumeDuckFactor(uint32_t sessionId, float duckFactor, uint32_t durationMs = 0);
-    void SetStreamVolumeLowPowerFactor(uint32_t sessionId, float lowPowerFactor);
-    void SetStreamVolumeMute(uint32_t sessionId, bool isMuted);
-    void SetNonInterruptMute(uint32_t sessionId, bool muteFlag);
-    void SetDualStreamVolumeMute(uint32_t sessionId, bool isDualMuted);
+    void RemoveStreamVolume(uint32_t streamId);
+    void SetStreamVolume(uint32_t streamId, float volume);
+    void SetStreamVolumeDuckFactor(uint32_t streamId, float duckFactor, uint32_t durationMs = 0);
+    void SetStreamVolumeLowPowerFactor(uint32_t streamId, float lowPowerFactor);
+    void SetStreamVolumeMute(uint32_t streamId, bool isMuted);
+    void SetNonInterruptMute(uint32_t streamId, bool muteFlag);
+    void SetDualStreamVolumeMute(uint32_t streamId, bool isDualMuted);
 
     // system volume
     void SetSystemVolume(SystemVolume &systemVolume);
@@ -73,7 +73,7 @@ public:
     int32_t ConvertStreamTypeStrToInt(const std::string &streamType);
     bool IsSameVolume(float x, float y);
     void Dump(std::string &dumpString);
-    void Monitor(uint32_t sessionId, bool isOutput);
+    void Monitor(uint32_t streamId, bool isOutput);
 
     void SetFadeoutState(uint32_t streamIndex, uint32_t fadeoutState);
     uint32_t GetFadeoutState(uint32_t streamIndex);
@@ -86,11 +86,11 @@ public:
     void SetDefaultAppVolume(int32_t level);
     void SetVgsVolumeSupported(bool isVgsSupported);
     std::vector<AdjustStreamVolumeInfo> GetStreamVolumeInfo(AdjustStreamVolume volumeType);
-    void SaveAdjustStreamVolumeInfo(float volume, uint32_t sessionId, std::string invocationTime, uint32_t code);
+    void SaveAdjustStreamVolumeInfo(float volume, uint32_t streamId, std::string invocationTime, uint32_t code);
     void SetScoActive(bool isActive);
     DeviceType GetCurrentActiveDevice();
-    void SetDoNotDisturbStatusVolume(uint32_t sessionId, float volume);
-    uint32_t GetDoNotDisturbStatusVolume(int32_t volumeType, int32_t appUid, uint32_t sessionId);
+    void SetDoNotDisturbStatusVolume(uint32_t streamId, float volume);
+    uint32_t GetDoNotDisturbStatusVolume(int32_t volumeType, int32_t appUid, uint32_t streamId);
     void SetDoNotDisturbStatusWhiteListVolume(std::vector<std::map<std::string, std::string>>
         doNotDisturbStatusWhiteList);
     void SetDoNotDisturbStatus(bool isDoNotDisturb);
@@ -102,9 +102,9 @@ private:
     AudioVolume();
     float GetAppVolumeInternal(int32_t appUid, AudioVolumeMode mode);
     bool IsVgsVolumeSupported() const;
-    uint32_t GetDoNotDisturbStatusVolumeInternal(int32_t volumeType, int32_t appUid, uint32_t sessionId);
+    uint32_t GetDoNotDisturbStatusVolumeInternal(int32_t volumeType, int32_t appUid, uint32_t streamId);
     void ConstructEnforcedToneVolumeValues(VolumeValues *volumes);
-    void GetVolumeValues(uint32_t sessionId, AudioStreamType streamType, const std::string &deviceClass,
+    void GetVolumeValues(uint32_t streamId, AudioStreamType streamType, const std::string &deviceClass,
         VolumeValues *volumes);
 private:
     std::unordered_map<uint32_t, StreamVolume> streamVolume_ {};
@@ -134,12 +134,12 @@ private:
 
 class StreamVolume {
 public:
-    StreamVolume(uint32_t sessionId, int32_t streamType, int32_t streamUsage, int32_t uid, int32_t pid,
-        bool isSystemApp, int32_t mode, bool isVKB) : sessionId_(sessionId), streamType_(streamType),
+    StreamVolume(uint32_t streamId, int32_t streamType, int32_t streamUsage, int32_t uid, int32_t pid,
+        bool isSystemApp, int32_t mode, bool isVKB) : streamId_(streamId), streamType_(streamType),
         streamUsage_(streamUsage), appUid_(uid), appPid_(pid), isSystemApp_(isSystemApp),
         isVirtualKeyboard_(isVKB) {volumeMode_ = static_cast<AudioVolumeMode>(mode);};
     ~StreamVolume() = default;
-    uint32_t GetSessionId() {return sessionId_;};
+    uint32_t GetStreamId()() {return streamId_;};
     int32_t GetStreamType() {return streamType_;};
     int32_t GetStreamUsage() {return streamUsage_;};
     int32_t GetAppUid() {return appUid_;};
@@ -169,7 +169,7 @@ public:
     int32_t monitorVolumeLevel_ = 0; // monitor system volume level change
 
 private:
-    uint32_t sessionId_ = 0;
+    uint32_t streamId_ = 0;
     int32_t streamType_ = 0;
     int32_t streamUsage_ = 0;
     int32_t appUid_ = 0;

@@ -507,7 +507,7 @@ HWTEST_F(AudioStreamManagerUnitTest, Audio_Stream_Change_Listner_GetCurrentRende
             AudioRendererChangeInfo audioRendererChangeInfo = **it;
             AUDIO_DEBUG_LOG("audioRendererChangeInfos[%{public}d]", index++);
             AUDIO_DEBUG_LOG("clientUID = %{public}d", audioRendererChangeInfo.clientUID);
-            AUDIO_DEBUG_LOG("sessionId = %{public}d", audioRendererChangeInfo.sessionId);
+            AUDIO_DEBUG_LOG("streamId = %{public}d", audioRendererChangeInfo.streamId);
             AUDIO_DEBUG_LOG("rendererState = %{public}d", audioRendererChangeInfo.rendererState);
         }
     } else {
@@ -1216,7 +1216,7 @@ HWTEST_F(AudioStreamManagerUnitTest, Audio_Stream_Change_Listner_GetCurrentCaptu
             AudioCapturerChangeInfo audioCapturerChangeInfo = **it;
             AUDIO_DEBUG_LOG("audioCapturerChangeInfos[%{public}d]", index++);
             AUDIO_DEBUG_LOG("clientUID = %{public}d", audioCapturerChangeInfo.clientUID);
-            AUDIO_DEBUG_LOG("sessionId = %{public}d", audioCapturerChangeInfo.sessionId);
+            AUDIO_DEBUG_LOG("streamId = %{public}d", audioCapturerChangeInfo.streamId);
             AUDIO_DEBUG_LOG("capturerState = %{public}d", audioCapturerChangeInfo.capturerState);
         }
     } else {

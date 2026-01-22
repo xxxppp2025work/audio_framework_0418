@@ -34,17 +34,17 @@ public:
     virtual ~IHpaeRendererManager()
     {}
     virtual int32_t CreateStream(const HpaeStreamInfo &streamInfo) = 0;
-    virtual int32_t DestroyStream(uint32_t sessionId) = 0;
-    virtual int32_t Start(uint32_t sessionId) = 0;
-    virtual int32_t StartWithSyncId(uint32_t sessionId, int32_t syncId)
+    virtual int32_t DestroyStream(uint32_t streamId) = 0;
+    virtual int32_t Start(uint32_t streamId) = 0;
+    virtual int32_t StartWithSyncId(uint32_t streamId, int32_t syncId)
     {
-        return Start(sessionId);
+        return Start(streamId);
     }
-    virtual int32_t Pause(uint32_t sessionId) = 0;
-    virtual int32_t Flush(uint32_t sessionId) = 0;
-    virtual int32_t Drain(uint32_t sessionId) = 0;
-    virtual int32_t Stop(uint32_t sessionId) = 0;
-    virtual int32_t Release(uint32_t sessionId) = 0;
+    virtual int32_t Pause(uint32_t streamId) = 0;
+    virtual int32_t Flush(uint32_t streamId) = 0;
+    virtual int32_t Drain(uint32_t streamId) = 0;
+    virtual int32_t Stop(uint32_t streamId) = 0;
+    virtual int32_t Release(uint32_t streamId) = 0;
     virtual int32_t SuspendStreamManager(bool isSuspend) = 0;
     virtual void Process() = 0;
     virtual void HandleMsg() = 0;
@@ -54,36 +54,36 @@ public:
     virtual bool IsRunning(void) = 0;
     virtual bool IsMsgProcessing() = 0;
     virtual bool DeactivateThread() = 0;
-    virtual int32_t SetClientVolume(uint32_t sessionId, float volume) = 0;
-    virtual int32_t SetLoudnessGain(uint32_t sessionId, float loudnessGain) = 0;
-    virtual int32_t SetRate(uint32_t sessionId, int32_t rate) = 0;
-    virtual int32_t SetAudioEffectMode(uint32_t sessionId, int32_t effectMode) = 0;
-    virtual int32_t GetAudioEffectMode(uint32_t sessionId, int32_t &effectMode) = 0;
-    virtual int32_t SetPrivacyType(uint32_t sessionId, int32_t privacyType) = 0;
-    virtual int32_t GetPrivacyType(uint32_t sessionId, int32_t &privacyType) = 0;
-    virtual int32_t RegisterWriteCallback(uint32_t sessionId, const std::weak_ptr<IStreamCallback> &callback) = 0;
+    virtual int32_t SetClientVolume(uint32_t streamId, float volume) = 0;
+    virtual int32_t SetLoudnessGain(uint32_t streamId, float loudnessGain) = 0;
+    virtual int32_t SetRate(uint32_t streamId, int32_t rate) = 0;
+    virtual int32_t SetAudioEffectMode(uint32_t streamId, int32_t effectMode) = 0;
+    virtual int32_t GetAudioEffectMode(uint32_t streamId, int32_t &effectMode) = 0;
+    virtual int32_t SetPrivacyType(uint32_t streamId, int32_t privacyType) = 0;
+    virtual int32_t GetPrivacyType(uint32_t streamId, int32_t &privacyType) = 0;
+    virtual int32_t RegisterWriteCallback(uint32_t streamId, const std::weak_ptr<IStreamCallback> &callback) = 0;
     virtual int32_t ReloadRenderManager(const HpaeSinkInfo &sinkInfo, bool isReload = false) = 0;
 
-    virtual int32_t SetOffloadPolicy(uint32_t sessionId, int32_t state)
+    virtual int32_t SetOffloadPolicy(uint32_t streamId, int32_t state)
     {
         return ERR_NOT_SUPPORTED;
     };
-    virtual size_t GetWritableSize(uint32_t sessionId) = 0;
+    virtual size_t GetWritableSize(uint32_t streamId) = 0;
     virtual int32_t UpdateSpatializationState(
-        uint32_t sessionId, bool spatializationEnabled, bool headTrackingEnabled) = 0;
-    virtual int32_t UpdateMaxLength(uint32_t sessionId, uint32_t maxLength) = 0;
-    virtual int32_t SetOffloadRenderCallbackType(uint32_t sessionId, int32_t type) { return ERR_NOT_SUPPORTED; };
-    virtual void SetSpeed(uint32_t sessionId, float speed) {}
+        uint32_t streamId, bool spatializationEnabled, bool headTrackingEnabled) = 0;
+    virtual int32_t UpdateMaxLength(uint32_t streamId, uint32_t maxLength) = 0;
+    virtual int32_t SetOffloadRenderCallbackType(uint32_t streamId, int32_t type) { return ERR_NOT_SUPPORTED; };
+    virtual void SetSpeed(uint32_t streamId, float speed) {}
     virtual std::vector<SinkInput> GetAllSinkInputsInfo() = 0;
-    virtual int32_t GetSinkInputInfo(uint32_t sessionId, HpaeSinkInputInfo &sinkInputInfo) = 0;
+    virtual int32_t GetSinkInputInfo(uint32_t streamId, HpaeSinkInputInfo &sinkInputInfo) = 0;
     virtual int32_t RefreshProcessClusterByDevice() = 0;
     virtual HpaeSinkInfo GetSinkInfo() = 0;
     virtual int32_t AddNodeToSink(const std::shared_ptr<HpaeSinkInputNode> &node) = 0;
     virtual int32_t AddAllNodesToSink(
         const std::vector<std::shared_ptr<HpaeSinkInputNode>> &sinkInputs, bool isConnect) = 0;
-    virtual int32_t RegisterReadCallback(uint32_t sessionId,
+    virtual int32_t RegisterReadCallback(uint32_t streamId,
         const std::weak_ptr<ICapturerStreamCallback> &callback) = 0;
-    virtual int32_t GetSourceOutputInfo(uint32_t sessionId, HpaeSourceOutputInfo &sourceOutputInfo)
+    virtual int32_t GetSourceOutputInfo(uint32_t streamId, HpaeSourceOutputInfo &sourceOutputInfo)
     {
         return 0;
     };

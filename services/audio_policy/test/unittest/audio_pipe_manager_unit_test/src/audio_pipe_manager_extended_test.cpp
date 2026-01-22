@@ -157,13 +157,13 @@ HWTEST_F(AudioPipeManagerExtendedUnitTest, AudioPipeManager_005, TestSize.Level4
  */
 HWTEST_F(AudioPipeManagerExtendedUnitTest, AudioPipeManager_006, TestSize.Level4)
 {
-    uint32_t sessionId = 1;
+    uint32_t streamId = 1;
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
-    sPipeManager_->AddModemCommunicationId(sessionId, streamDesc);
-    EXPECT_TRUE(sPipeManager_->GetModemCommunicationStreamDescById(sessionId) != nullptr);
+    sPipeManager_->AddModemCommunicationId(streamId, streamDesc);
+    EXPECT_TRUE(sPipeManager_->GetModemCommunicationStreamDescById(streamId) != nullptr);
 
-    sessionId = 2;
-    EXPECT_TRUE(sPipeManager_->GetModemCommunicationStreamDescById(sessionId) == nullptr);
+    streamId = 2;
+    EXPECT_TRUE(sPipeManager_->GetModemCommunicationStreamDescById(streamId) == nullptr);
 }
 
 /**
@@ -466,9 +466,9 @@ HWTEST_F(AudioPipeManagerUnitTest, HasFastOutputPipe_005, TestSize.Level1)
 HWTEST_F(AudioPipeManagerUnitTest, IsStreamUltraFast_001, TestSize.Level1)
 {
     AudioPipeManager pipeManager;
-    uint32_t sessionId = 1001;
+    uint32_t streamId = 1001;
 
-    bool result = pipeManager.IsStreamUltraFast(sessionId);
+    bool result = pipeManager.IsStreamUltraFast(streamId);
     EXPECT_EQ(false, result);
 }
 
@@ -480,11 +480,11 @@ HWTEST_F(AudioPipeManagerUnitTest, IsStreamUltraFast_001, TestSize.Level1)
 HWTEST_F(AudioPipeManagerUnitTest, IsStreamUltraFast_002, TestSize.Level1)
 {
     AudioPipeManager pipeManager;
-    uint32_t sessionId = 1001;
+    uint32_t streamId = 1001;
 
     pipeManager.curPipeList_.push_back(nullptr);
 
-    bool result = pipeManager.IsStreamUltraFast(sessionId);
+    bool result = pipeManager.IsStreamUltraFast(streamId);
     EXPECT_EQ(false, result);
 }
 
@@ -496,13 +496,13 @@ HWTEST_F(AudioPipeManagerUnitTest, IsStreamUltraFast_002, TestSize.Level1)
 HWTEST_F(AudioPipeManagerUnitTest, IsStreamUltraFast_003, TestSize.Level1)
 {
     AudioPipeManager pipeManager;
-    uint32_t sessionId = 1001;
+    uint32_t streamId = 1001;
 
     auto pipeInfo = std::make_shared<AudioPipeInfo>();
     pipeInfo->streamDescriptors_.clear();
     pipeManager.curPipeList_.push_back(pipeInfo);
 
-    bool result = pipeManager.IsStreamUltraFast(sessionId);
+    bool result = pipeManager.IsStreamUltraFast(streamId);
     EXPECT_EQ(false, result);
 }
 
@@ -514,19 +514,19 @@ HWTEST_F(AudioPipeManagerUnitTest, IsStreamUltraFast_003, TestSize.Level1)
 HWTEST_F(AudioPipeManagerUnitTest, IsStreamUltraFast_004, TestSize.Level1)
 {
     AudioPipeManager pipeManager;
-    uint32_t sessionId = 1001;
+    uint32_t streamId = 1001;
 
     auto pipeInfo = std::make_shared<AudioPipeInfo>();
     pipeInfo->streamDescriptors_.push_back(nullptr);
     pipeManager.curPipeList_.push_back(pipeInfo);
 
-    bool result = pipeManager.IsStreamUltraFast(sessionId);
+    bool result = pipeManager.IsStreamUltraFast(streamId);
     EXPECT_EQ(false, result);
 }
 
 /**
  * @tc.name: AudioPipeManager_IsStreamUltraFast_005
- * @tc.desc: Test IsStreamUltraFast when sessionId does not match
+ * @tc.desc: Test IsStreamUltraFast when streamId does not match
  * @tc.type: FUNC
  */
 HWTEST_F(AudioPipeManagerUnitTest, IsStreamUltraFast_005, TestSize.Level1)
@@ -537,7 +537,7 @@ HWTEST_F(AudioPipeManagerUnitTest, IsStreamUltraFast_005, TestSize.Level1)
 
     auto pipeInfo = std::make_shared<AudioPipeInfo>();
     auto streamDesc = std::make_shared<AudioStreamDescriptor>();
-    streamDesc->sessionId_ = differentSessionId;
+    streamDesc->streamId_ = differentSessionId;
 
     pipeInfo->streamDescriptors_.push_back(streamDesc);
     pipeManager.curPipeList_.push_back(pipeInfo);
@@ -548,45 +548,45 @@ HWTEST_F(AudioPipeManagerUnitTest, IsStreamUltraFast_005, TestSize.Level1)
 
 /**
  * @tc.name: AudioPipeManager_IsStreamUltraFast_006
- * @tc.desc: Test IsStreamUltraFast when sessionId matches and ultraFast flag is true
+ * @tc.desc: Test IsStreamUltraFast when streamId matches and ultraFast flag is true
  * @tc.type: FUNC
  */
 HWTEST_F(AudioPipeManagerUnitTest, IsStreamUltraFast_006, TestSize.Level1)
 {
     AudioPipeManager pipeManager;
-    uint32_t sessionId = 1001;
+    uint32_t streamId = 1001;
 
     auto pipeInfo = std::make_shared<AudioPipeInfo>();
     auto streamDesc = std::make_shared<AudioStreamDescriptor>();
-    streamDesc->sessionId_ = sessionId;
+    streamDesc->streamId_ = streamId;
     streamDesc->SetUltraFastFlag(true);
 
     pipeInfo->streamDescriptors_.push_back(streamDesc);
     pipeManager.curPipeList_.push_back(pipeInfo);
 
-    bool result = pipeManager.IsStreamUltraFast(sessionId);
+    bool result = pipeManager.IsStreamUltraFast(streamId);
     EXPECT_EQ(true, result);
 }
 
 /**
  * @tc.name: AudioPipeManager_IsStreamUltraFast_007
- * @tc.desc: Test IsStreamUltraFast when sessionId matches and ultraFast flag is false
+ * @tc.desc: Test IsStreamUltraFast when streamId matches and ultraFast flag is false
  * @tc.type: FUNC
  */
 HWTEST_F(AudioPipeManagerUnitTest, IsStreamUltraFast_007, TestSize.Level1)
 {
     AudioPipeManager pipeManager;
-    uint32_t sessionId = 1001;
+    uint32_t streamId = 1001;
 
     auto pipeInfo = std::make_shared<AudioPipeInfo>();
     auto streamDesc = std::make_shared<AudioStreamDescriptor>();
-    streamDesc->sessionId_ = sessionId;
+    streamDesc->streamId_ = streamId;
     streamDesc->SetUltraFastFlag(false);
 
     pipeInfo->streamDescriptors_.push_back(streamDesc);
     pipeManager.curPipeList_.push_back(pipeInfo);
 
-    bool result = pipeManager.IsStreamUltraFast(sessionId);
+    bool result = pipeManager.IsStreamUltraFast(streamId);
     EXPECT_EQ(false, result);
 }
 } // namespace AudioStandard

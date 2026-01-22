@@ -71,7 +71,7 @@ HpaePcmBuffer *HpaeCaptureEffectNode::SignalProcess(const std::vector<HpaePcmBuf
     Trace trace("[" + sceneType_ + "]HpaeCaptureEffectNode::SignalProcess inputs num[" +
         std::to_string(inputs.size()) + "]");
     if (inputs.empty()) {
-        AUDIO_WARNING_LOG("inputs size is empty, SessionId:%{public}d", GetSessionId());
+        AUDIO_WARNING_LOG("inputs size is empty, SessionId:%{public}d", GetStreamId()());
         return nullptr;
     }
 
@@ -240,7 +240,7 @@ int32_t HpaeCaptureEffectNode::CaptureEffectRelease(uint64_t sceneKeyCode)
     return audioEnhanceChainManager->ReleaseAudioEnhanceChainDynamic(sceneKeyCode);
 }
 
-uint64_t HpaeCaptureEffectNode::GetLatency(uint32_t sessionId)
+uint64_t HpaeCaptureEffectNode::GetLatency(uint32_t streamId)
 {
     return 0;
 }

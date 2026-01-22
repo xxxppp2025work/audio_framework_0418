@@ -126,13 +126,13 @@ void RendererInClientInner::AudioServerDied(pid_t pid, pid_t uid)
 void RendererInClientInner::RegisterTracker(const std::shared_ptr<AudioClientTracker> &proxyObj)
 {
     if (audioStreamTracker_ && audioStreamTracker_.get() && !streamTrackerRegistered_) {
-        // make sure sessionId_ is valid.
-        AUDIO_INFO_LOG("Calling register tracker, sessionid is %{public}d", sessionId_);
+        // make sure streamId_ is valid.
+        AUDIO_INFO_LOG("Calling register tracker, streamId is %{public}d", streamId_);
         AudioRegisterTrackerInfo registerTrackerInfo;
 
         rendererInfo_.samplingRate = static_cast<AudioSamplingRate>(curStreamParams_.samplingRate);
         rendererInfo_.format = static_cast<AudioSampleFormat>(curStreamParams_.format);
-        registerTrackerInfo.sessionId = sessionId_;
+        registerTrackerInfo.streamId = streamId_;
         registerTrackerInfo.clientPid = clientPid_;
         registerTrackerInfo.state = state_;
         registerTrackerInfo.rendererInfo = rendererInfo_;
@@ -149,7 +149,7 @@ void RendererInClientInner::UpdateTracker(const std::string &updateCase)
 {
     if (audioStreamTracker_ && audioStreamTracker_.get()) {
         AUDIO_DEBUG_LOG("Renderer:Calling Update tracker for %{public}s", updateCase.c_str());
-        audioStreamTracker_->UpdateTracker(sessionId_, state_, clientPid_, rendererInfo_, capturerInfo_);
+        audioStreamTracker_->UpdateTracker(streamId_, state_, clientPid_, rendererInfo_, capturerInfo_);
     }
 }
 
@@ -162,13 +162,13 @@ bool RendererInClientInner::IsHighResolution() const noexcept
 void RendererInClientInner::InitDFXOperaiton()
 {
     // eg: 100005_44100_2_1_client_out.pcm
-    dumpOutFile_ = std::to_string(sessionId_) + "_" + std::to_string(curStreamParams_.customSampleRate == 0 ?
+    dumpOutFile_ = std::to_string(streamId_) + "_" + std::to_string(curStreamParams_.customSampleRate == 0 ?
         curStreamParams_.samplingRate : curStreamParams_.customSampleRate) + "_" +
         std::to_string(curStreamParams_.channels) + "_" + std::to_string(curStreamParams_.format) + "_client_out." +
         (isHWDecodingType_ ? EncodingTypeStr(static_cast<AudioEncodingType>(curStreamParams_.encoding)) : "pcm");
 
     DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_CLIENT_PARA, dumpOutFile_, &dumpOutFd_);
-    logUtilsTag_ = "[" + std::to_string(sessionId_) + "]NormalRenderer";
+    logUtilsTag_ = "[" + std::to_string(streamId_) + "]NormalRenderer";
 }
 
 void RendererInClientInner::InitDirectPipeType()
@@ -297,9 +297,9 @@ int32_t RendererInClientInner::InitIpcStream()
     ret = InitSharedBuffer();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "InitSharedBuffer failed:%{public}d", ret);
 
-    ret = ipcStream_->GetAudioSessionID(sessionId_);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "GetAudioSessionID failed:%{public}d", ret);
-    traceTag_ = "[" + std::to_string(sessionId_) + "]RendererInClient"; // [100001]RendererInClient
+    ret = ipcStream_->GetAudioStreamID(streamId_);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "GetAudioStreamID failed:%{public}d", ret);
+    traceTag_ = "[" + std::to_string(streamId_) + "]RendererInClient"; // [100001]RendererInClient
     InitCallbackHandler();
     return SUCCESS;
 }
@@ -370,7 +370,7 @@ bool RendererInClientInner::WaitForRunning()
             return state_ == RUNNING || cbThreadReleased_;
         });
         if (cbThreadReleased_) {
-            AUDIO_INFO_LOG("CBThread end in non-running status, sessionID :%{public}d", sessionId_);
+            AUDIO_INFO_LOG("CBThread end in non-running status, streamId :%{public}d", streamId_);
             return false;
         }
         if (!stopWaiting) {
@@ -760,7 +760,7 @@ int32_t RendererInClientInner::WriteCacheData(uint8_t *buffer, size_t bufferSize
 
 int32_t RendererInClientInner::WriteInner(uint8_t *buffer, size_t bufferSize)
 {
-    // eg: RendererInClient::sessionId:100001 WriteSize:3840
+    // eg: RendererInClient::streamId:100001 WriteSize:3840
     DfxWriteInterval();
     Trace trace(traceTag_+ " WriteSize:" + std::to_string(bufferSize));
     CHECK_AND_RETURN_RET_LOG(buffer != nullptr && bufferSize < MAX_WRITE_SIZE && bufferSize > 0, ERR_INVALID_PARAM,
@@ -805,7 +805,7 @@ int32_t RendererInClientInner::WriteInner(uint8_t *buffer, size_t bufferSize)
     WriteMuteDataSysEvent(buffer, bufferSize);
 
     CHECK_AND_RETURN_RET_PRELOG(state_ == RUNNING, ERR_ILLEGAL_STATE,
-        "Write: Illegal state:%{public}u sessionid: %{public}u", state_.load(), sessionId_);
+        "Write: Illegal state:%{public}u streamId: %{public}u", state_.load(), streamId_);
 
     // hold lock
     if (isBlendSet_) {
@@ -891,13 +891,13 @@ void RendererInClientInner::ReportWriteMuteEvent(int64_t mutePlayDuration)
     bool isClientMute = muteCmd_ == CMD_FROM_CLIENT;
     uint8_t muteState = (isClientMute ? 0x0 : 0x4) | (isMute ? 0x1 : 0x0);
 
-    AUDIO_WARNING_LOG("[%{public}d]MutePlaying for %{public}" PRId64" ms, muteState:%{public}d", sessionId_,
+    AUDIO_WARNING_LOG("[%{public}d]MutePlaying for %{public}" PRId64" ms, muteState:%{public}d", streamId_,
         mutePlayDuration, muteState);
     std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
         Media::MediaMonitor::AUDIO, Media::MediaMonitor::APP_WRITE_MUTE, Media::MediaMonitor::EventType::FAULT_EVENT);
     bean->Add("UID", appUid_); // for APP_BUNDLE_NAME
     bean->Add("STREAM_TYPE", clientConfig_.rendererInfo.streamUsage);
-    bean->Add("SESSION_ID", static_cast<int32_t>(sessionId_));
+    bean->Add("SESSION_ID", static_cast<int32_t>(streamId_));
     bean->Add("STREAM_VOLUME", clientVolume_);
     bean->Add("MUTE_STATE", static_cast<int32_t>(muteState));
     bean->Add("APP_BACKGROUND_STATE", 0);
@@ -981,23 +981,23 @@ int32_t RendererInClientInner::RegisterSpatializationStateEventListener()
     spatializationStateChangeCallback_->SetRendererInClientPtr(shared_from_this());
 
     int32_t ret = AudioPolicyManager::GetInstance().RegisterSpatializationStateEventListener(
-        sessionId_, rendererInfo_.streamUsage, spatializationStateChangeCallback_);
+        streamId_, rendererInfo_.streamUsage, spatializationStateChangeCallback_);
     CHECK_AND_RETURN_RET_LOG(ret == 0, ERROR, "RegisterSpatializationStateEventListener failed");
-    spatializationRegisteredSessionID_ = sessionId_;
+    spatializationRegisteredSessionID_ = streamId_;
 
     return SUCCESS;
 }
 
-int32_t RendererInClientInner::UnregisterSpatializationStateEventListener(uint32_t sessionID)
+int32_t RendererInClientInner::UnregisterSpatializationStateEventListener(uint32_t streamId)
 {
-    int32_t ret = AudioPolicyManager::GetInstance().UnregisterSpatializationStateEventListener(sessionID);
+    int32_t ret = AudioPolicyManager::GetInstance().UnregisterSpatializationStateEventListener(streamId);
     CHECK_AND_RETURN_RET_LOG(ret == 0, ERROR, "UnregisterSpatializationStateEventListener failed");
     return SUCCESS;
 }
 
 bool RendererInClientInner::DrainAudioStreamInner(bool stopFlag)
 {
-    Trace trace("RendererInClientInner::DrainAudioStreamInner " + std::to_string(sessionId_));
+    Trace trace("RendererInClientInner::DrainAudioStreamInner " + std::to_string(streamId_));
     if (state_ != RUNNING) {
         AUDIO_ERR_LOG("Drain failed. Illegal state:%{public}u", state_.load());
         return false;
@@ -1032,7 +1032,7 @@ bool RendererInClientInner::DrainAudioStreamInner(bool stopFlag)
     }
     notifiedOperation_ = MAX_OPERATION_CODE;
     waitLock.unlock();
-    AUDIO_INFO_LOG("Drain stream SUCCESS, sessionId: %{public}d", sessionId_);
+    AUDIO_INFO_LOG("Drain stream SUCCESS, streamId: %{public}d", streamId_);
     return true;
 }
 
@@ -1218,7 +1218,7 @@ void RendererInClientInner::CheckFrozenStateInStaticMode()
             CHECK_AND_CALL_FUNC_RETURN(ipcStream_ != nullptr,
                 HILOG_COMM_ERROR("[CheckFrozenStateInStaticMode]ipcStream is not inited!"));
             int32_t ret = ipcStream_->Start();
-            AUDIO_INFO_LOG("%{public}u call start to exit stand-by ret %{public}u", sessionId_, ret);
+            AUDIO_INFO_LOG("%{public}u call start to exit stand-by ret %{public}u", streamId_, ret);
         }
     }
 }
@@ -1233,7 +1233,7 @@ int32_t RendererInClientInner::CallStartWhenInStandby()
     CHECK_AND_CALL_FUNC_RETURN_RET(ipcStream_ != nullptr, ERROR,
         HILOG_COMM_ERROR("[CallStartWhenInStandby]ipcStream is not inited!"));
     int32_t ret = ipcStream_->Start();
-    AUDIO_INFO_LOG("%{public}u call start to exit stand-by ret %{public}u", sessionId_, ret);
+    AUDIO_INFO_LOG("%{public}u call start to exit stand-by ret %{public}u", streamId_, ret);
     return SUCCESS;
 }
 } // namespace AudioStandard

@@ -547,7 +547,7 @@ uint32_t AudioPolicyConfigManager::GetRouteFlag(std::shared_ptr<AudioStreamDescr
         flag = desc->audioMode_ == AUDIO_MODE_PLAYBACK ?
             AUDIO_OUTPUT_FLAG_NORMAL : AUDIO_INPUT_FLAG_NORMAL;
     }
-    AUDIO_INFO_LOG("SessionID: %{public}d, flag:0x%{public}x, target flag:0x%{public}x", desc->sessionId_,
+    AUDIO_INFO_LOG("SessionID: %{public}d, flag:0x%{public}x, target flag:0x%{public}x", desc->streamId_,
         desc->audioFlag_, flag);
     return flag;
 }
@@ -711,7 +711,7 @@ void AudioPolicyConfigManager::GetStreamPropInfo(std::shared_ptr<AudioStreamDesc
 
     auto pipeIt = deviceInfo->supportPipeMap_.find(desc->routeFlag_);
     CHECK_AND_RETURN_LOG(pipeIt != deviceInfo->supportPipeMap_.end(), "Find no support pipe for stream %{public}u, "
-        "route %{public}u", desc->GetSessionId(), desc->GetRoute());
+        "route %{public}u", desc->GetStreamId()(), desc->GetRoute());
 
     if (desc->routeFlag_ & AUDIO_OUTPUT_FLAG_HWDECODING) {
         info = pipeIt->second->streamPropInfos_.front();

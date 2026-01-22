@@ -22,7 +22,7 @@ namespace OHOS {
 namespace AudioStandard {
 namespace HPAE {
 struct HpaeCaptureMoveInfo {
-    uint32_t sessionId;
+    uint32_t streamId;
     std::shared_ptr<HpaeSourceOutputNode> sourceOutputNode;
     HpaeCapturerSessionInfo sessionInfo;
 };

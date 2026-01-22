@@ -120,7 +120,7 @@ HWTEST(AudioEffectChainAdapterUnitTest, EffectChainManagerInitCb_003, TestSize.L
 HWTEST(AudioEffectChainAdapterUnitTest, EffectChainManagerCreateCb_001, TestSize.Level1)
 {
     const char *sceneType = "SCENE_MUSIC";
-    const char *sessionid = "111";
+    const char *streamId = "111";
     AudioEffectChainManager::GetInstance()->InitAudioEffectChainManager(DEFAULT_EFFECT_CHAINS,
         DEFAULT_EFFECT_CHAIN_MANAGER_PARAM, DEFAULT_EFFECT_LIBRARY_LIST);
     int32_t result = EffectChainManagerInitCb(sceneType);
@@ -137,12 +137,12 @@ HWTEST(AudioEffectChainAdapterUnitTest, EffectChainManagerCreateCb_001, TestSize
 /**
 * @tc.name   : Test EffectChainManagerCreateCb API
 * @tc.number : EffectChainManagerCreateCb_002
-* @tc.desc   : Test EffectChainManagerCreateCb interface(Using existing sessionId use case).
+* @tc.desc   : Test EffectChainManagerCreateCb interface(Using existing streamId use case).
 */
 HWTEST(AudioEffectChainAdapterUnitTest, EffectChainManagerCreateCb_002, TestSize.Level1)
 {
     const char *sceneType = "SCENE_MOVIE";
-    const char *sessionid = "222";
+    const char *streamId = "222";
     AudioEffectChainManager::GetInstance()->InitAudioEffectChainManager(DEFAULT_EFFECT_CHAINS,
         DEFAULT_EFFECT_CHAIN_MANAGER_PARAM, DEFAULT_EFFECT_LIBRARY_LIST);
     int32_t result = EffectChainManagerInitCb(sceneType);
@@ -167,7 +167,7 @@ HWTEST(AudioEffectChainAdapterUnitTest, EffectChainManagerCreateCb_003, TestSize
     AudioEffectChainManager::GetInstance()->InitAudioEffectChainManager(DEFAULT_EFFECT_CHAINS,
         DEFAULT_EFFECT_CHAIN_MANAGER_PARAM, DEFAULT_EFFECT_LIBRARY_LIST);
     const char *sceneType = "";
-    const char *sessionid = "";
+    const char *streamId = "";
     int32_t result = EffectChainManagerInitCb(sceneType);
     EXPECT_EQ(ERROR, result);
 
@@ -195,7 +195,7 @@ HWTEST(AudioEffectChainAdapterUnitTest, EffectChainManagerCreateCb_003, TestSize
 HWTEST(AudioEffectChainAdapterUnitTest, EffectChainManagerCreateCb_004, TestSize.Level1)
 {
     const char *sceneType = nullptr;
-    const char *sessionid = nullptr;
+    const char *streamId = nullptr;
     AudioEffectChainManager::GetInstance()->InitAudioEffectChainManager(DEFAULT_EFFECT_CHAINS,
         DEFAULT_EFFECT_CHAIN_MANAGER_PARAM, DEFAULT_EFFECT_LIBRARY_LIST);
     int32_t result = EffectChainManagerInitCb(sceneType);
@@ -233,7 +233,7 @@ HWTEST(AudioEffectChainAdapterUnitTest, EffectChainManagerCreateCb_005, TestSize
     AudioEffectChainManager::GetInstance()->btOffloadEnabled_ = false;
     AudioEffectChainManager::GetInstance()->deviceType_ = DEVICE_TYPE_SPEAKER;
     AudioEffectChainManager::GetInstance()->spatializationEnabled_ = false;
-    const char *sessionid = "111";
+    const char *streamId = "111";
     result = EffectChainManagerCreateCb(sceneType, sessionid);
     EXPECT_EQ(SUCCESS, result);
 
@@ -271,7 +271,7 @@ HWTEST(AudioEffectChainAdapterUnitTest, EffectChainManagerCreateCb_006, TestSize
     AudioEffectChainManager::GetInstance()->btOffloadEnabled_ = false;
     AudioEffectChainManager::GetInstance()->deviceType_ = DEVICE_TYPE_MAX;
     AudioEffectChainManager::GetInstance()->spatializationEnabled_ = false;
-    const char *sessionid = "111";
+    const char *streamId = "111";
     result = EffectChainManagerCreateCb(sceneType, sessionid);
     EXPECT_EQ(ERROR, result);
 
@@ -327,7 +327,7 @@ HWTEST(AudioEffectChainAdapterUnitTest, EffectChainManagerAddSessionInfo_001, Te
     int32_t result = EffectChainManagerInitCb(sceneType);
     EXPECT_EQ(SUCCESS, result);
 
-    const char *sessionid = "123456";
+    const char *streamId = "123456";
     SessionInfoPack pack = {2, "3", "EFFECT_DEFAULT", "true", "1", "1"};
     result = EffectChainManagerAddSessionInfo(sceneType, sessionid, pack);
     EXPECT_EQ(SUCCESS, result);
@@ -347,7 +347,7 @@ HWTEST(AudioEffectChainAdapterUnitTest, EffectChainManagerAddSessionInfo_002, Te
     int32_t result = EffectChainManagerInitCb(sceneType);
     EXPECT_EQ(SUCCESS, result);
 
-    const char *sessionid = "";
+    const char *streamId = "";
     SessionInfoPack pack = {2, "3", "EFFECT_DEFAULT", "true", "1", "1"};
     result = EffectChainManagerAddSessionInfo(sceneType, sessionid, pack);
     EXPECT_EQ(ERROR, result);
@@ -368,7 +368,7 @@ HWTEST(AudioEffectChainAdapterUnitTest, EffectChainManagerAddSessionInfo_003, Te
     EXPECT_EQ(SUCCESS, result);
 
     sceneType = "";
-    const char *sessionid = "123456";
+    const char *streamId = "123456";
     SessionInfoPack pack = {2, "3", "EFFECT_DEFAULT", "true", "1", "1"};
     result = EffectChainManagerAddSessionInfo(sceneType, sessionid, pack);
     EXPECT_EQ(SUCCESS, result);
@@ -389,7 +389,7 @@ HWTEST(AudioEffectChainAdapterUnitTest, EffectChainManagerAddSessionInfo_004, Te
     EXPECT_EQ(SUCCESS, result);
 
     sceneType = "";
-    const char *sessionid = "";
+    const char *streamId = "";
     SessionInfoPack pack = {2, "3", "EFFECT_DEFAULT", "true", "1", "1"};
     result = EffectChainManagerAddSessionInfo(sceneType, sessionid, pack);
     EXPECT_EQ(ERROR, result);
@@ -410,7 +410,7 @@ HWTEST(AudioEffectChainAdapterUnitTest, EffectChainManagerAddSessionInfo_005, Te
     EXPECT_EQ(SUCCESS, result);
 
     sceneType = nullptr;
-    const char *sessionid = nullptr;
+    const char *streamId = nullptr;
     SessionInfoPack pack = {2, "3", "EFFECT_DEFAULT", "true", "1", "1"};
     result = EffectChainManagerAddSessionInfo(sceneType, sessionid, pack);
     EXPECT_EQ(ERROR, result);
@@ -430,7 +430,7 @@ HWTEST(AudioEffectChainAdapterUnitTest, EffectChainManagerDeleteSessionInfo_001,
     int32_t result = EffectChainManagerInitCb(sceneType);
     EXPECT_EQ(SUCCESS, result);
 
-    const char *sessionid = "123456";
+    const char *streamId = "123456";
     SessionInfoPack pack = {2, "3", "EFFECT_DEFAULT", "true", "1", "1"};
     result = EffectChainManagerAddSessionInfo(sceneType, sessionid, pack);
     EXPECT_EQ(SUCCESS, result);
@@ -453,7 +453,7 @@ HWTEST(AudioEffectChainAdapterUnitTest, EffectChainManagerDeleteSessionInfo_002,
     int32_t result = EffectChainManagerInitCb(sceneType);
     EXPECT_EQ(SUCCESS, result);
 
-    const char *sessionid = "123456";
+    const char *streamId = "123456";
     SessionInfoPack pack = {2, "3", "EFFECT_DEFAULT", "true", "1", "1"};
     result = EffectChainManagerAddSessionInfo(sceneType, sessionid, pack);
     EXPECT_EQ(SUCCESS, result);
@@ -477,12 +477,12 @@ HWTEST(AudioEffectChainAdapterUnitTest, EffectChainManagerDeleteSessionInfo_003,
     int32_t result = EffectChainManagerInitCb(sceneType);
     EXPECT_EQ(SUCCESS, result);
 
-    const char *sessionid = "123456";
+    const char *streamId = "123456";
     SessionInfoPack pack = {2, "3", "EFFECT_DEFAULT", "true", "1", "1"};
     result = EffectChainManagerAddSessionInfo(sceneType, sessionid, pack);
     EXPECT_EQ(SUCCESS, result);
 
-    sessionid = nullptr;
+    streamId = nullptr;
     result = EffectChainManagerDeleteSessionInfo(sceneType, sessionid);
     EXPECT_EQ(ERROR, result);
     AudioEffectChainManager::GetInstance()->ResetInfo();
@@ -507,7 +507,7 @@ HWTEST(AudioEffectChainAdapterUnitTest, EffectChainManagerReturnEffectChannelInf
     AudioEffectChainManager::GetInstance()->deviceType_ = DeviceType::DEVICE_TYPE_SPEAKER;
     audioEffectChain->ioBufferConfig_.inputCfg.channels = DEFAULT_NUM_CHANNEL;
     audioEffectChain->ioBufferConfig_.inputCfg.channelLayout = DEFAULT_CHANNELLAYOUT;
-    const char *sessionid = "123456";
+    const char *streamId = "123456";
     SessionInfoPack pack = {2, "3", "EFFECT_DEFAULT", "true", "1", "1"};
     result = EffectChainManagerAddSessionInfo(sceneType, sessionid, pack);
     EXPECT_EQ(SUCCESS, result);
@@ -893,7 +893,7 @@ HWTEST(AudioEffectChainAdapterUnitTest, EffectChainManagerVolumeUpdate_001, Test
         DEFAULT_EFFECT_CHAIN_MANAGER_PARAM, DEFAULT_EFFECT_LIBRARY_LIST);
     int32_t result = EffectChainManagerInitCb(sceneType);
     EXPECT_EQ(SUCCESS, result);
-    const char *sessionid = "111";
+    const char *streamId = "111";
     if (AudioEffectChainManager::GetInstance()->spkOffloadEnabled_ == true) {
         result = EffectChainManagerVolumeUpdate(sessionid);
         EXPECT_EQ(ERROR, result);
@@ -916,7 +916,7 @@ HWTEST(AudioEffectChainAdapterUnitTest, EffectChainManagerVolumeUpdate_002, Test
         DEFAULT_EFFECT_CHAIN_MANAGER_PARAM, DEFAULT_EFFECT_LIBRARY_LIST);
     int32_t result = EffectChainManagerInitCb(sceneType);
     EXPECT_EQ(SUCCESS, result);
-    const char *sessionid = "111";
+    const char *streamId = "111";
     AudioEffectChainManager::GetInstance()->deviceType_ = DEVICE_TYPE_SPEAKER;
     if (AudioEffectChainManager::GetInstance()->spkOffloadEnabled_ == true) {
         result = EffectChainManagerVolumeUpdate(sessionid);

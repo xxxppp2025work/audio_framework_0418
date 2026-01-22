@@ -99,13 +99,13 @@ const vector<AudioStreamType> AudioStreamTypeVec = {
 
 void GetVolumeFuzzTest(FuzzedDataProvider& fdp)
 {
-    uint32_t sessionId = 1;
+    uint32_t streamId = 1;
     uint32_t index = GetData<uint32_t>() % AudioStreamTypeVec.size();
     int32_t volumeType = AudioStreamTypeVec[index];
     std::string deviceClass = "speaker";
     AudioVolume::GetInstance()->SetVgsVolumeSupported(GetData<uint8_t>() % NUM_2);
     struct VolumeValues volumes = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
-    float volume = AudioVolume::GetInstance()->GetVolume(sessionId, volumeType, deviceClass, &volumes);
+    float volume = AudioVolume::GetInstance()->GetVolume(streamId, volumeType, deviceClass, &volumes);
 }
 
 void GetDoNotDisturbStatusVolumeFuzzTest(FuzzedDataProvider& fdp)
@@ -113,14 +113,14 @@ void GetDoNotDisturbStatusVolumeFuzzTest(FuzzedDataProvider& fdp)
     uint32_t index = GetData<uint32_t>() % AudioStreamTypeVec.size();
     int32_t volumeType = AudioStreamTypeVec[index];
     int32_t appUid = GetData<int32_t>();
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     AudioVolume* audioVolumeTest = AudioVolume::GetInstance();
     audioVolumeTest->isDoNotDisturbStatus_ = GetData<uint8_t>() % NUM_2;
     bool isSystemApp = GetData<uint8_t>() % NUM_2;
     bool isVKB = GetData<uint8_t>() % NUM_2;
     StreamVolume streamVolume(0, 0, 0, 0, 0, isSystemApp, 0, isVKB);
-    audioVolumeTest->streamVolume_.insert({sessionId, streamVolume});
-    audioVolumeTest->GetDoNotDisturbStatusVolume(volumeType, appUid, sessionId);
+    audioVolumeTest->streamVolume_.insert({streamId, streamVolume});
+    audioVolumeTest->GetDoNotDisturbStatusVolume(volumeType, appUid, streamId);
 }
 
 void SetDoNotDisturbStatusWhiteListVolumeFuzzTest(FuzzedDataProvider& fdp)
@@ -132,9 +132,9 @@ void SetDoNotDisturbStatusWhiteListVolumeFuzzTest(FuzzedDataProvider& fdp)
     int32_t doNotDisturbStatusVolume = GetData<int32_t>();
     int32_t volumeType = GetData<int32_t>();
     int32_t appUid = GetData<int32_t>();
-    int32_t sessionId = GetData<int32_t>();
+    int32_t streamId = GetData<int32_t>();
     AudioVolume::GetInstance()->SetDoNotDisturbStatusWhiteListVolume(doNotDisturbStatusWhiteList);
-    AudioVolume::GetInstance()->GetDoNotDisturbStatusVolume(volumeType, appUid, sessionId);
+    AudioVolume::GetInstance()->GetDoNotDisturbStatusVolume(volumeType, appUid, streamId);
 }
 
 void SetDoNotDisturbStatusFuzzTest(FuzzedDataProvider& fdp)
@@ -145,24 +145,24 @@ void SetDoNotDisturbStatusFuzzTest(FuzzedDataProvider& fdp)
 
 void GetStreamVolumeFuzzTest(FuzzedDataProvider& fdp)
 {
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     float lowPowerFactor = GetData<float>();
-    AudioVolume::GetInstance()->SetStreamVolumeLowPowerFactor(sessionId, lowPowerFactor);
-    AudioVolume::GetInstance()->GetStreamVolume(sessionId);
+    AudioVolume::GetInstance()->SetStreamVolumeLowPowerFactor(streamId, lowPowerFactor);
+    AudioVolume::GetInstance()->GetStreamVolume(streamId);
 }
 
 void GetHistoryVolumeFuzzTest(FuzzedDataProvider& fdp)
 {
-    uint32_t sessionId = GetData<uint32_t>();
-    AudioVolume::GetInstance()->GetHistoryVolume(sessionId);
+    uint32_t streamId = GetData<uint32_t>();
+    AudioVolume::GetInstance()->GetHistoryVolume(streamId);
 }
 
 void SetHistoryVolumeFuzzTest(FuzzedDataProvider& fdp)
 {
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     float volume = GetData<float>();
-    AudioVolume::GetInstance()->SetHistoryVolume(sessionId, volume);
-    AudioVolume::GetInstance()->GetHistoryVolume(sessionId);
+    AudioVolume::GetInstance()->SetHistoryVolume(streamId, volume);
+    AudioVolume::GetInstance()->GetHistoryVolume(streamId);
 }
 
 void SaveAdjustStreamVolumeInfoFuzzTest(FuzzedDataProvider& fdp)
@@ -172,13 +172,13 @@ void SaveAdjustStreamVolumeInfoFuzzTest(FuzzedDataProvider& fdp)
         return;
     }
     float volume = GetData<float>();
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     std::string invocationTime  = GetTime();
     int32_t adjustStreamVolumeCount = static_cast<int32_t>(AdjustStreamVolume::DUCK_VOLUME_INFO) + 1;
     AdjustStreamVolume adjustStreamVolume =
         static_cast<AdjustStreamVolume>(GetData<uint8_t>() % adjustStreamVolumeCount);
     uint32_t code = static_cast<uint32_t>(adjustStreamVolume);
-    audioVolume->SaveAdjustStreamVolumeInfo(volume, sessionId, invocationTime, code);
+    audioVolume->SaveAdjustStreamVolumeInfo(volume, streamId, invocationTime, code);
 }
 
 void GetStreamVolumeInfoFuzzTest(FuzzedDataProvider& fdp)
@@ -188,10 +188,10 @@ void GetStreamVolumeInfoFuzzTest(FuzzedDataProvider& fdp)
         return;
     }
     float volume = GetData<float>();
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     std::string invocationTime  = GetTime();
     uint32_t code = GetData<uint32_t>();
-    audioVolume->SaveAdjustStreamVolumeInfo(volume, sessionId, invocationTime, code);
+    audioVolume->SaveAdjustStreamVolumeInfo(volume, streamId, invocationTime, code);
     int32_t adjustStreamVolumeCount = static_cast<int32_t>(AdjustStreamVolume::DUCK_VOLUME_INFO) + 1;
     AdjustStreamVolume adjustStreamVolume =
         static_cast<AdjustStreamVolume>(GetData<uint8_t>() % adjustStreamVolumeCount);
@@ -297,7 +297,7 @@ void MonitorFuzzTest(FuzzedDataProvider& fdp)
     if (audioVolume == nullptr) {
         return;
     }
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     int32_t streamType = GetData<int32_t>();
     int32_t streamUsage = GetData<int32_t>();
     int32_t uid = GetData<int32_t>();
@@ -305,9 +305,9 @@ void MonitorFuzzTest(FuzzedDataProvider& fdp)
     bool isSystemApp = GetData<int32_t>() % NUM_2;
     int32_t mode = GetData<int32_t>();
     bool isVKB = GetData<int32_t>() % NUM_2;
-    StreamVolume streamVolume(sessionId, streamType, streamUsage, uid, pid, isSystemApp, mode, isVKB);
-    audioVolume->streamVolume_.insert({sessionId, streamVolume});
-    audioVolume->Monitor(sessionId, GetData<int32_t>() % NUM_2);
+    StreamVolume streamVolume(streamId, streamType, streamUsage, uid, pid, isSystemApp, mode, isVKB);
+    audioVolume->streamVolume_.insert({streamId, streamVolume});
+    audioVolume->Monitor(streamId, GetData<int32_t>() % NUM_2);
 }
 
 void SetFadeoutStateFuzzTest(FuzzedDataProvider& fdp)
@@ -368,7 +368,7 @@ void RemoveStopFadeoutStateFuzzTest(FuzzedDataProvider& fdp)
 
 void SetVgsVolumeSupportedFuzzTest(FuzzedDataProvider& fdp)
 {
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     int32_t volumeType = GetData<int32_t>();
     std::string deviceClass = "speaker";
     AudioVolume::GetInstance()->SetVgsVolumeSupported(GetData<uint8_t>() % NUM_2);
@@ -403,7 +403,7 @@ void GetOffloadTypeFuzzTest(FuzzedDataProvider& fdp)
 void SetDualStreamVolumeMuteFuzzTest(FuzzedDataProvider& fdp)
 {
     AudioVolume* audioVolumeTest = AudioVolume::GetInstance();
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     int32_t streamType = GetData<int32_t>();
     int32_t streamUsage = GetData<int32_t>();
     int32_t uid = GetData<int32_t>();
@@ -411,24 +411,24 @@ void SetDualStreamVolumeMuteFuzzTest(FuzzedDataProvider& fdp)
     bool isSystemApp = GetData<uint8_t>() % NUM_2;
     int32_t mode = GetData<int32_t>();
     bool isVKB = GetData<uint8_t>() % NUM_2;
-    StreamVolume streamVolume(sessionId, streamType, streamUsage, uid, pid, isSystemApp, mode, isVKB);
-    audioVolumeTest->streamVolume_.insert({sessionId, streamVolume});
+    StreamVolume streamVolume(streamId, streamType, streamUsage, uid, pid, isSystemApp, mode, isVKB);
+    audioVolumeTest->streamVolume_.insert({streamId, streamVolume});
     bool isDualMuted = GetData<uint8_t>() % NUM_2;
-    audioVolumeTest->SetDualStreamVolumeMute(sessionId, isDualMuted);
+    audioVolumeTest->SetDualStreamVolumeMute(streamId, isDualMuted);
 }
 
 void SetAppRingMutedFuzzTest(FuzzedDataProvider& fdp)
 {
     AudioVolume* audioVolumeTest = AudioVolume::GetInstance();
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     int32_t appUid = GetData<int32_t>();
     int32_t streamUsage = GetData<int32_t>();
     int32_t pid = GetData<int32_t>();
     bool isSystemApp = GetData<uint8_t>() % NUM_2;
     int32_t mode = GetData<int32_t>();
     bool isVKB = GetData<uint8_t>() % NUM_2;
-    StreamVolume streamVolume(sessionId, STREAM_RING, streamUsage, appUid, pid, isSystemApp, mode, isVKB);
-    audioVolumeTest->streamVolume_.insert({sessionId, streamVolume});
+    StreamVolume streamVolume(streamId, STREAM_RING, streamUsage, appUid, pid, isSystemApp, mode, isVKB);
+    audioVolumeTest->streamVolume_.insert({streamId, streamVolume});
     bool isMuted = GetData<uint8_t>() % NUM_2;
     audioVolumeTest->SetAppRingMuted(appUid, isMuted);
 }
@@ -436,7 +436,7 @@ void SetAppRingMutedFuzzTest(FuzzedDataProvider& fdp)
 void GetDurationMsFuzzTest(FuzzedDataProvider& fdp)
 {
     AudioVolume* audioVolumeTest = AudioVolume::GetInstance();
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     int32_t streamType = GetData<int32_t>();
     int32_t streamUsage = GetData<int32_t>();
     int32_t uid = GetData<int32_t>();
@@ -444,12 +444,12 @@ void GetDurationMsFuzzTest(FuzzedDataProvider& fdp)
     bool isSystemApp = GetData<uint8_t>() % NUM_2;
     int32_t mode = GetData<int32_t>();
     bool isVKB = GetData<uint8_t>() % NUM_2;
-    StreamVolume streamVolume(sessionId, streamType, streamUsage, uid, pid, isSystemApp, mode, isVKB);
-    audioVolumeTest->streamVolume_.insert({sessionId, streamVolume});
+    StreamVolume streamVolume(streamId, streamType, streamUsage, uid, pid, isSystemApp, mode, isVKB);
+    audioVolumeTest->streamVolume_.insert({streamId, streamVolume});
     float volume = GetData<float>();
     uint32_t durationMs = GetData<uint32_t>();
-    audioVolumeTest->SetHistoryVolume(sessionId, volume, durationMs);
-    audioVolumeTest->GetDurationMs(sessionId);
+    audioVolumeTest->SetHistoryVolume(streamId, volume, durationMs);
+    audioVolumeTest->GetDurationMs(streamId);
 }
 
 void Test(FuzzedDataProvider& fdp)

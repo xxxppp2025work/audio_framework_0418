@@ -70,7 +70,7 @@ HWTEST(AudioUtilsProUnitTest, SwitchStreamUtil_001, TestSize.Level1)
     auto ret = SwitchStreamUtil::InsertSwitchStreamRecord(info, targetState);
     EXPECT_EQ(ret, true);
 
-    ret = SwitchStreamUtil::RemoveAllRecordBySessionId(0);
+    ret = SwitchStreamUtil::RemoveAllRecordByStreamId(0);
     EXPECT_EQ(ret, true);
 }
 
@@ -109,7 +109,7 @@ HWTEST(AudioUtilsProUnitTest, SwitchStreamUtil_003, TestSize.Level1)
     auto ret = SwitchStreamUtil::IsSwitchStreamSwitching(info2, targetState2);
     EXPECT_EQ(ret, true);
 
-    ret = SwitchStreamUtil::RemoveAllRecordBySessionId(0);
+    ret = SwitchStreamUtil::RemoveAllRecordByStreamId(0);
     EXPECT_EQ(ret, true);
 }
 
@@ -132,7 +132,7 @@ HWTEST(AudioUtilsProUnitTest, SwitchStreamUtil_004, TestSize.Level1)
     auto ret = SwitchStreamUtil::IsSwitchStreamSwitching(info2, targetState2);
     EXPECT_EQ(ret, true);
 
-    ret = SwitchStreamUtil::RemoveAllRecordBySessionId(0);
+    ret = SwitchStreamUtil::RemoveAllRecordByStreamId(0);
     EXPECT_EQ(ret, true);
 }
 
@@ -155,7 +155,7 @@ HWTEST(AudioUtilsProUnitTest, SwitchStreamUtil_005, TestSize.Level1)
     auto ret = SwitchStreamUtil::IsSwitchStreamSwitching(info2, targetState2);
     EXPECT_EQ(ret, false);
 
-    ret = SwitchStreamUtil::RemoveAllRecordBySessionId(0);
+    ret = SwitchStreamUtil::RemoveAllRecordByStreamId(0);
     EXPECT_EQ(ret, true);
 }
 
@@ -178,7 +178,7 @@ HWTEST(AudioUtilsProUnitTest, SwitchStreamUtil_006, TestSize.Level1)
     auto ret = SwitchStreamUtil::IsSwitchStreamSwitching(info2, targetState2);
     EXPECT_EQ(ret, false);
 
-    ret = SwitchStreamUtil::RemoveAllRecordBySessionId(0);
+    ret = SwitchStreamUtil::RemoveAllRecordByStreamId(0);
     EXPECT_EQ(ret, true);
 }
 
@@ -201,7 +201,7 @@ HWTEST(AudioUtilsProUnitTest, SwitchStreamUtil_007, TestSize.Level1)
     auto ret = SwitchStreamUtil::IsSwitchStreamSwitching(info2, targetState2);
     EXPECT_EQ(ret, false);
 
-    ret = SwitchStreamUtil::RemoveAllRecordBySessionId(0);
+    ret = SwitchStreamUtil::RemoveAllRecordByStreamId(0);
     EXPECT_EQ(ret, true);
 }
 
@@ -224,7 +224,7 @@ HWTEST(AudioUtilsProUnitTest, SwitchStreamUtil_008, TestSize.Level1)
     auto ret = SwitchStreamUtil::IsSwitchStreamSwitching(info2, targetState2);
     EXPECT_EQ(ret, false);
 
-    ret = SwitchStreamUtil::RemoveAllRecordBySessionId(0);
+    ret = SwitchStreamUtil::RemoveAllRecordByStreamId(0);
     EXPECT_EQ(ret, true);
 }
 
@@ -247,7 +247,7 @@ HWTEST(AudioUtilsProUnitTest, SwitchStreamUtil_009, TestSize.Level1)
     auto ret = SwitchStreamUtil::IsSwitchStreamSwitching(info2, targetState2);
     EXPECT_EQ(ret, false);
 
-    ret = SwitchStreamUtil::RemoveAllRecordBySessionId(0);
+    ret = SwitchStreamUtil::RemoveAllRecordByStreamId(0);
     EXPECT_EQ(ret, true);
 }
 
@@ -270,7 +270,7 @@ HWTEST(AudioUtilsProUnitTest, SwitchStreamUtil_012, TestSize.Level1)
     auto ret = SwitchStreamUtil::RemoveSwitchStreamRecord(info2, targetState2);
     EXPECT_EQ(ret, true);
 
-    ret = SwitchStreamUtil::RemoveAllRecordBySessionId(0);
+    ret = SwitchStreamUtil::RemoveAllRecordByStreamId(0);
     EXPECT_EQ(ret, true);
 }
 
@@ -295,7 +295,7 @@ HWTEST(AudioUtilsProUnitTest, SwitchStreamUtil_013, TestSize.Level1)
 * @tc.name  : Test SwitchStreamUtil API
 * @tc.type  : FUNC
 * @tc.number: SwitchStreamUtil_014
-* @tc.desc  : Test SwitchStreamUtil::RemoveAllRecordBySessionId().
+* @tc.desc  : Test SwitchStreamUtil::RemoveAllRecordByStreamId().
 */
 HWTEST(AudioUtilsProUnitTest, SwitchStreamUtil_014, TestSize.Level1)
 {
@@ -309,10 +309,10 @@ HWTEST(AudioUtilsProUnitTest, SwitchStreamUtil_014, TestSize.Level1)
 
     SwitchStreamUtil::InsertSwitchStreamRecord(info2, targetState2);
 
-    auto ret = SwitchStreamUtil::RemoveAllRecordBySessionId(0);
+    auto ret = SwitchStreamUtil::RemoveAllRecordByStreamId(0);
     EXPECT_EQ(ret, true);
 
-    ret = SwitchStreamUtil::RemoveAllRecordBySessionId(1);
+    ret = SwitchStreamUtil::RemoveAllRecordByStreamId(1);
     EXPECT_EQ(ret, true);
 }
 
@@ -335,7 +335,7 @@ HWTEST(AudioUtilsProUnitTest, SwitchStreamUtil_015, TestSize.Level1)
     auto ret = SwitchStreamUtil::HandleStartedSwitchInfoInRecord(info2, targetState2);
     EXPECT_EQ(ret, true);
 
-    ret = SwitchStreamUtil::RemoveAllRecordBySessionId(0);
+    ret = SwitchStreamUtil::RemoveAllRecordByStreamId(0);
     EXPECT_EQ(ret, true);
 }
 
@@ -358,7 +358,7 @@ HWTEST(AudioUtilsProUnitTest, SwitchStreamUtil_016, TestSize.Level1)
     auto ret = SwitchStreamUtil::HandleStartedSwitchInfoInRecord(info2, targetState2);
     EXPECT_EQ(ret, true);
 
-    ret = SwitchStreamUtil::RemoveAllRecordBySessionId(0);
+    ret = SwitchStreamUtil::RemoveAllRecordByStreamId(0);
     EXPECT_EQ(ret, true);
 }
 
@@ -381,7 +381,7 @@ HWTEST(AudioUtilsProUnitTest, SwitchStreamUtil_017, TestSize.Level1)
     auto ret = SwitchStreamUtil::HandleStartedSwitchInfoInRecord(info2, targetState2);
     EXPECT_EQ(ret, true);
 
-    ret = SwitchStreamUtil::RemoveAllRecordBySessionId(0);
+    ret = SwitchStreamUtil::RemoveAllRecordByStreamId(0);
     EXPECT_EQ(ret, true);
 }
 
@@ -404,7 +404,7 @@ HWTEST(AudioUtilsProUnitTest, SwitchStreamUtil_018, TestSize.Level1)
     auto ret = SwitchStreamUtil::HandleSwitchInfoInRecord(info2, targetState2);
     EXPECT_EQ(ret, true);
 
-    ret = SwitchStreamUtil::RemoveAllRecordBySessionId(0);
+    ret = SwitchStreamUtil::RemoveAllRecordByStreamId(0);
     EXPECT_EQ(ret, true);
 }
 
@@ -427,7 +427,7 @@ HWTEST(AudioUtilsProUnitTest, SwitchStreamUtil_019, TestSize.Level1)
     auto ret = SwitchStreamUtil::HandleSwitchInfoInRecord(info2, targetState2);
     EXPECT_EQ(ret, true);
 
-    ret = SwitchStreamUtil::RemoveAllRecordBySessionId(0);
+    ret = SwitchStreamUtil::RemoveAllRecordByStreamId(0);
     EXPECT_EQ(ret, true);
 }
 
@@ -450,7 +450,7 @@ HWTEST(AudioUtilsProUnitTest, SwitchStreamUtil_020, TestSize.Level1)
     auto ret = SwitchStreamUtil::HandleSwitchInfoInRecord(info2, targetState2);
     EXPECT_EQ(ret, true);
 
-    ret = SwitchStreamUtil::RemoveAllRecordBySessionId(0);
+    ret = SwitchStreamUtil::RemoveAllRecordByStreamId(0);
     EXPECT_EQ(ret, true);
 }
 
@@ -473,7 +473,7 @@ HWTEST(AudioUtilsProUnitTest, SwitchStreamUtil_021, TestSize.Level1)
     auto ret = SwitchStreamUtil::HandleCreatedSwitchInfoInRecord(info2, targetState2);
     EXPECT_EQ(ret, true);
 
-    ret = SwitchStreamUtil::RemoveAllRecordBySessionId(0);
+    ret = SwitchStreamUtil::RemoveAllRecordByStreamId(0);
     EXPECT_EQ(ret, true);
 }
 
@@ -496,7 +496,7 @@ HWTEST(AudioUtilsProUnitTest, SwitchStreamUtil_022, TestSize.Level1)
     auto ret = SwitchStreamUtil::HandleCreatedSwitchInfoInRecord(info2, targetState2);
     EXPECT_EQ(ret, true);
 
-    ret = SwitchStreamUtil::RemoveAllRecordBySessionId(0);
+    ret = SwitchStreamUtil::RemoveAllRecordByStreamId(0);
     EXPECT_EQ(ret, true);
 }
 
@@ -519,7 +519,7 @@ HWTEST(AudioUtilsProUnitTest, SwitchStreamUtil_023, TestSize.Level1)
     auto ret = SwitchStreamUtil::HandleCreatedSwitchInfoInRecord(info2, targetState2);
     EXPECT_EQ(ret, true);
 
-    ret = SwitchStreamUtil::RemoveAllRecordBySessionId(0);
+    ret = SwitchStreamUtil::RemoveAllRecordByStreamId(0);
     EXPECT_EQ(ret, true);
 }
 
@@ -542,7 +542,7 @@ HWTEST(AudioUtilsProUnitTest, SwitchStreamUtil_024, TestSize.Level1)
     auto ret = SwitchStreamUtil::UpdateSwitchStreamRecord(info2, targetState2);
     EXPECT_EQ(ret, true);
 
-    ret = SwitchStreamUtil::RemoveAllRecordBySessionId(0);
+    ret = SwitchStreamUtil::RemoveAllRecordByStreamId(0);
     EXPECT_EQ(ret, true);
 }
 
@@ -565,7 +565,7 @@ HWTEST(AudioUtilsProUnitTest, SwitchStreamUtil_025, TestSize.Level1)
     auto ret = SwitchStreamUtil::UpdateSwitchStreamRecord(info2, targetState2);
     EXPECT_EQ(ret, true);
 
-    ret = SwitchStreamUtil::RemoveAllRecordBySessionId(0);
+    ret = SwitchStreamUtil::RemoveAllRecordByStreamId(0);
     EXPECT_EQ(ret, true);
 }
 
@@ -588,7 +588,7 @@ HWTEST(AudioUtilsProUnitTest, SwitchStreamUtil_026, TestSize.Level1)
     auto ret = SwitchStreamUtil::UpdateSwitchStreamRecord(info2, targetState2);
     EXPECT_EQ(ret, true);
 
-    ret = SwitchStreamUtil::RemoveAllRecordBySessionId(0);
+    ret = SwitchStreamUtil::RemoveAllRecordByStreamId(0);
     EXPECT_EQ(ret, true);
 }
 
@@ -611,7 +611,7 @@ HWTEST(AudioUtilsProUnitTest, SwitchStreamUtil_027, TestSize.Level1)
     auto ret = SwitchStreamUtil::UpdateSwitchStreamRecord(info2, targetState2);
     EXPECT_EQ(ret, false);
 
-    ret = SwitchStreamUtil::RemoveAllRecordBySessionId(0);
+    ret = SwitchStreamUtil::RemoveAllRecordByStreamId(0);
     EXPECT_EQ(ret, true);
 }
 
@@ -635,7 +635,7 @@ HWTEST(AudioUtilsProUnitTest, SwitchStreamUtil_028, TestSize.Level1)
     auto ret = SwitchStreamUtil::UpdateSwitchStreamRecord(info2, targetState2);
     EXPECT_EQ(ret, true);
 
-    ret = SwitchStreamUtil::RemoveAllRecordBySessionId(0);
+    ret = SwitchStreamUtil::RemoveAllRecordByStreamId(0);
     EXPECT_EQ(ret, true);
 }
 
@@ -658,7 +658,7 @@ HWTEST(AudioUtilsProUnitTest, SwitchStreamUtil_029, TestSize.Level1)
     auto ret = SwitchStreamUtil::UpdateSwitchStreamRecord(info2, targetState2);
     EXPECT_EQ(ret, false);
 
-    ret = SwitchStreamUtil::RemoveAllRecordBySessionId(0);
+    ret = SwitchStreamUtil::RemoveAllRecordByStreamId(0);
     EXPECT_EQ(ret, true);
 }
 #endif
@@ -695,7 +695,7 @@ HWTEST(AudioUtilsProUnitTest, SwitchStreamUtil_030, TestSize.Level1)
     ret = SwitchStreamUtil::HandleSwitchInfoInRecord(info5, targetState2);
     EXPECT_EQ(ret, true);
 
-    ret = SwitchStreamUtil::RemoveAllRecordBySessionId(0);
+    ret = SwitchStreamUtil::RemoveAllRecordByStreamId(0);
     EXPECT_EQ(ret, true);
 }
 

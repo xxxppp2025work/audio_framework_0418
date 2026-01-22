@@ -88,14 +88,14 @@ static AudioProcessConfig GetInnerCapConfig()
     config.streamType = AudioStreamType::STREAM_MUSIC;
     config.deviceType = DEVICE_TYPE_USB_HEADSET;
     config.innerCapId = 1;
-    config.originalSessionId = TEST_SESSION_ID;
+    config.originalSessionId = TEST_STREAM_ID;
     return config;
 }
 
 static void AddStreamVolume()
 {
     StreamVolumeParams param;
-    param.sessionId = TEST_SESSION_ID;
+    param.streamId = TEST_STREAM_ID;
     param.streamType = AudioStreamType::STREAM_MUSIC;
     param.streamUsage = 0;
     param.uid = CAPTURER_FLAG;

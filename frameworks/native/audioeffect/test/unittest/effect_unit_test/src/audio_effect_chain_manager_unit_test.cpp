@@ -194,11 +194,11 @@ HWTEST(AudioEffectChainManagerUnitTest, CreateAudioEffectChainDynamic_005, TestS
 */
 HWTEST(AudioEffectChainManagerUnitTest, CheckAndAddSessionID_001, TestSize.Level1)
 {
-    string sessionID = "123456";
+    string streamId = "123456";
 
     AudioEffectChainManager::GetInstance()->InitAudioEffectChainManager(DEFAULT_EFFECT_CHAINS,
         DEFAULT_EFFECT_CHAIN_MANAGER_PARAM, DEFAULT_EFFECT_LIBRARY_LIST);
-    bool result = AudioEffectChainManager::GetInstance()->CheckAndAddSessionID(sessionID);
+    bool result = AudioEffectChainManager::GetInstance()->CheckAndAddSessionID(streamId);
     EXPECT_EQ(true, result);
     AudioEffectChainManager::GetInstance()->ResetInfo();
 }
@@ -210,13 +210,13 @@ HWTEST(AudioEffectChainManagerUnitTest, CheckAndAddSessionID_001, TestSize.Level
 */
 HWTEST(AudioEffectChainManagerUnitTest, CheckAndAddSessionID_002, TestSize.Level1)
 {
-    string sessionID = "123456";
+    string streamId = "123456";
 
     AudioEffectChainManager::GetInstance()->InitAudioEffectChainManager(DEFAULT_EFFECT_CHAINS,
         DEFAULT_EFFECT_CHAIN_MANAGER_PARAM, DEFAULT_EFFECT_LIBRARY_LIST);
     AudioEffectChainManager::GetInstance()->sessionIDSet_.insert("123456");
     AudioEffectChainManager::GetInstance()->sessionIDSet_.insert("abcdef");
-    bool result = AudioEffectChainManager::GetInstance()->CheckAndAddSessionID(sessionID);
+    bool result = AudioEffectChainManager::GetInstance()->CheckAndAddSessionID(streamId);
     EXPECT_EQ(false, result);
     AudioEffectChainManager::GetInstance()->ResetInfo();
 }
@@ -228,8 +228,8 @@ HWTEST(AudioEffectChainManagerUnitTest, CheckAndAddSessionID_002, TestSize.Level
 */
 HWTEST(AudioEffectChainManagerUnitTest, CheckAndRemoveSessionID_001, TestSize.Level1)
 {
-    string sessionID = "123456";
-    AudioEffectChainManager::GetInstance()->CheckAndAddSessionID(sessionID);
+    string streamId = "123456";
+    AudioEffectChainManager::GetInstance()->CheckAndAddSessionID(streamId);
 
     bool result = AudioEffectChainManager::GetInstance()->CheckAndRemoveSessionID("123");
     EXPECT_EQ(false, result);
@@ -243,13 +243,13 @@ HWTEST(AudioEffectChainManagerUnitTest, CheckAndRemoveSessionID_001, TestSize.Le
 */
 HWTEST(AudioEffectChainManagerUnitTest, CheckAndRemoveSessionID_002, TestSize.Level1)
 {
-    string sessionID = "123456";
+    string streamId = "123456";
 
     AudioEffectChainManager::GetInstance()->InitAudioEffectChainManager(DEFAULT_EFFECT_CHAINS,
         DEFAULT_EFFECT_CHAIN_MANAGER_PARAM, DEFAULT_EFFECT_LIBRARY_LIST);
-    AudioEffectChainManager::GetInstance()->CheckAndAddSessionID(sessionID);
+    AudioEffectChainManager::GetInstance()->CheckAndAddSessionID(streamId);
 
-    bool result = AudioEffectChainManager::GetInstance()->CheckAndRemoveSessionID(sessionID);
+    bool result = AudioEffectChainManager::GetInstance()->CheckAndRemoveSessionID(streamId);
     EXPECT_EQ(true, result);
     AudioEffectChainManager::GetInstance()->ResetInfo();
 }
@@ -261,9 +261,9 @@ HWTEST(AudioEffectChainManagerUnitTest, CheckAndRemoveSessionID_002, TestSize.Le
 */
 HWTEST(AudioEffectChainManagerUnitTest, CheckAndRemoveSessionID_003, TestSize.Level1)
 {
-    string sessionID = "123456";
+    string streamId = "123456";
 
-    bool result = AudioEffectChainManager::GetInstance()->CheckAndRemoveSessionID(sessionID);
+    bool result = AudioEffectChainManager::GetInstance()->CheckAndRemoveSessionID(streamId);
     EXPECT_EQ(false, result);
     AudioEffectChainManager::GetInstance()->ResetInfo();
 }
@@ -1095,9 +1095,9 @@ HWTEST(AudioEffectChainManagerUnitTest, SetHdiParam_003, TestSize.Level1)
 */
 HWTEST(AudioEffectChainManagerUnitTest, SessionInfoMapAdd_001, TestSize.Level1)
 {
-    string sessionID = "123456";
+    string streamId = "123456";
 
-    int32_t result = AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(sessionID, DEFAULT_INFO);
+    int32_t result = AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(streamId, DEFAULT_INFO);
     EXPECT_EQ(SUCCESS, result);
     AudioEffectChainManager::GetInstance()->ResetInfo();
 }
@@ -1109,9 +1109,9 @@ HWTEST(AudioEffectChainManagerUnitTest, SessionInfoMapAdd_001, TestSize.Level1)
 */
 HWTEST(AudioEffectChainManagerUnitTest, SessionInfoMapAdd_002, TestSize.Level1)
 {
-    string sessionID = "";
+    string streamId = "";
 
-    int32_t result = AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(sessionID, DEFAULT_INFO);
+    int32_t result = AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(streamId, DEFAULT_INFO);
     EXPECT_EQ(ERROR, result);
     AudioEffectChainManager::GetInstance()->ResetInfo();
 }
@@ -1124,9 +1124,9 @@ HWTEST(AudioEffectChainManagerUnitTest, SessionInfoMapAdd_002, TestSize.Level1)
 HWTEST(AudioEffectChainManagerUnitTest, SessionInfoMapDelete_001, TestSize.Level1)
 {
     string sceneType = "SCENE_MOVIE";
-    string sessionID = "123456";
+    string streamId = "123456";
 
-    int32_t result = AudioEffectChainManager::GetInstance()->SessionInfoMapDelete(sceneType, sessionID);
+    int32_t result = AudioEffectChainManager::GetInstance()->SessionInfoMapDelete(sceneType, streamId);
     EXPECT_EQ(ERROR, result);
     AudioEffectChainManager::GetInstance()->ResetInfo();
 }
@@ -1139,12 +1139,12 @@ HWTEST(AudioEffectChainManagerUnitTest, SessionInfoMapDelete_001, TestSize.Level
 HWTEST(AudioEffectChainManagerUnitTest, SessionInfoMapDelete_002, TestSize.Level1)
 {
     string sceneType = "SCENE_MOVIE";
-    string sessionID = "123456";
+    string streamId = "123456";
 
-    int32_t addRes = AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(sessionID, DEFAULT_INFO);
+    int32_t addRes = AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(streamId, DEFAULT_INFO);
     EXPECT_EQ(SUCCESS, addRes);
 
-    int32_t result = AudioEffectChainManager::GetInstance()->SessionInfoMapDelete(sceneType, sessionID);
+    int32_t result = AudioEffectChainManager::GetInstance()->SessionInfoMapDelete(sceneType, streamId);
     EXPECT_EQ(SUCCESS, result);
     AudioEffectChainManager::GetInstance()->ResetInfo();
 }
@@ -1157,10 +1157,10 @@ HWTEST(AudioEffectChainManagerUnitTest, SessionInfoMapDelete_002, TestSize.Level
 HWTEST(AudioEffectChainManagerUnitTest, SessionInfoMapDelete_003, TestSize.Level1)
 {
     string sceneType = "123";
-    string sessionID = "123456";
+    string streamId = "123456";
 
-    AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(sessionID, DEFAULT_INFO);
-    int32_t result = AudioEffectChainManager::GetInstance()->SessionInfoMapDelete(sceneType, sessionID);
+    AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(streamId, DEFAULT_INFO);
+    int32_t result = AudioEffectChainManager::GetInstance()->SessionInfoMapDelete(sceneType, streamId);
     EXPECT_EQ(ERROR, result);
     AudioEffectChainManager::GetInstance()->ResetInfo();
 }
@@ -1173,10 +1173,10 @@ HWTEST(AudioEffectChainManagerUnitTest, SessionInfoMapDelete_003, TestSize.Level
 HWTEST(AudioEffectChainManagerUnitTest, SessionInfoMapDelete_004, TestSize.Level1)
 {
     string sceneType = "";
-    string sessionID = "";
+    string streamId = "";
 
-    AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(sessionID, DEFAULT_INFO);
-    int32_t result = AudioEffectChainManager::GetInstance()->SessionInfoMapDelete(sceneType, sessionID);
+    AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(streamId, DEFAULT_INFO);
+    int32_t result = AudioEffectChainManager::GetInstance()->SessionInfoMapDelete(sceneType, streamId);
     EXPECT_EQ(ERROR, result);
     AudioEffectChainManager::GetInstance()->ResetInfo();
 }
@@ -1208,13 +1208,13 @@ HWTEST(AudioEffectChainManagerUnitTest, ReturnEffectChannelInfo_002, TestSize.Le
     string sceneType = "SCENE_MOVIE";
     uint32_t channels = 2;
     uint64_t channelLayout = 0x3;
-    string sessionID = "123456";
+    string streamId = "123456";
 
     AudioEffectChainManager::GetInstance()->InitAudioEffectChainManager(DEFAULT_EFFECT_CHAINS,
         DEFAULT_EFFECT_CHAIN_MANAGER_PARAM, DEFAULT_EFFECT_LIBRARY_LIST);
     AudioEffectChainManager::GetInstance()->CreateAudioEffectChainDynamic(sceneType);
 
-    int32_t addRes = AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(sessionID, DEFAULT_INFO);
+    int32_t addRes = AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(streamId, DEFAULT_INFO);
     EXPECT_EQ(SUCCESS, addRes);
 
     int32_t result = AudioEffectChainManager::GetInstance()->ReturnEffectChannelInfo(sceneType, channels,
@@ -1233,9 +1233,9 @@ HWTEST(AudioEffectChainManagerUnitTest, ReturnEffectChannelInfo_003, TestSize.Le
     string sceneType = "123";
     uint32_t channels = 2;
     uint64_t channelLayout = 0x3;
-    string sessionID = "123456";
+    string streamId = "123456";
 
-    AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(sessionID, DEFAULT_INFO);
+    AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(streamId, DEFAULT_INFO);
     int32_t result = AudioEffectChainManager::GetInstance()->ReturnEffectChannelInfo(sceneType, channels,
         channelLayout);
     EXPECT_EQ(ERROR, result);
@@ -1252,9 +1252,9 @@ HWTEST(AudioEffectChainManagerUnitTest, ReturnEffectChannelInfo_004, TestSize.Le
     string sceneType = "";
     uint32_t channels = 2;
     uint64_t channelLayout = 0x3;
-    string sessionID = "123456";
+    string streamId = "123456";
 
-    AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(sessionID, DEFAULT_INFO);
+    AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(streamId, DEFAULT_INFO);
     int32_t result = AudioEffectChainManager::GetInstance()->ReturnEffectChannelInfo(sceneType, channels,
         channelLayout);
     EXPECT_EQ(ERROR, result);
@@ -1346,10 +1346,10 @@ HWTEST(AudioEffectChainManagerUnitTest, EffectVolumeUpdate_001, TestSize.Level1)
 */
 HWTEST(AudioEffectChainManagerUnitTest, GetLatency_001, TestSize.Level1)
 {
-    string sessionID = "123456" ;
+    string streamId = "123456" ;
 
-    AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(sessionID, DEFAULT_INFO);
-    uint32_t result = AudioEffectChainManager::GetInstance()->GetLatency(sessionID);
+    AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(streamId, DEFAULT_INFO);
+    uint32_t result = AudioEffectChainManager::GetInstance()->GetLatency(streamId);
     EXPECT_EQ(SUCCESS, result);
     AudioEffectChainManager::GetInstance()->ResetInfo();
 }
@@ -1361,10 +1361,10 @@ HWTEST(AudioEffectChainManagerUnitTest, GetLatency_001, TestSize.Level1)
 */
 HWTEST(AudioEffectChainManagerUnitTest, GetLatency_002, TestSize.Level1)
 {
-    string sessionID = "" ;
+    string streamId = "" ;
 
-    AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(sessionID, DEFAULT_INFO);
-    uint32_t result = AudioEffectChainManager::GetInstance()->GetLatency(sessionID);
+    AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(streamId, DEFAULT_INFO);
+    uint32_t result = AudioEffectChainManager::GetInstance()->GetLatency(streamId);
     EXPECT_EQ(SUCCESS, result);
     AudioEffectChainManager::GetInstance()->ResetInfo();
 }
@@ -1376,12 +1376,12 @@ HWTEST(AudioEffectChainManagerUnitTest, GetLatency_002, TestSize.Level1)
 */
 HWTEST(AudioEffectChainManagerUnitTest, GetLatency_003, TestSize.Level1)
 {
-    string sessionID = "123456" ;
+    string streamId = "123456" ;
 
-    AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(sessionID, DEFAULT_INFO);
+    AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(streamId, DEFAULT_INFO);
     AudioEffectChainManager::GetInstance()->deviceType_ = DEVICE_TYPE_SPEAKER;
     AudioEffectChainManager::GetInstance()->spkOffloadEnabled_ = true;
-    uint32_t result = AudioEffectChainManager::GetInstance()->GetLatency(sessionID);
+    uint32_t result = AudioEffectChainManager::GetInstance()->GetLatency(streamId);
     EXPECT_EQ(SUCCESS, result);
     AudioEffectChainManager::GetInstance()->ResetInfo();
 }
@@ -1393,12 +1393,12 @@ HWTEST(AudioEffectChainManagerUnitTest, GetLatency_003, TestSize.Level1)
 */
 HWTEST(AudioEffectChainManagerUnitTest, GetLatency_004, TestSize.Level1)
 {
-    string sessionID = "123456" ;
+    string streamId = "123456" ;
 
-    AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(sessionID, DEFAULT_INFO);
+    AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(streamId, DEFAULT_INFO);
     AudioEffectChainManager::GetInstance()->deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
     AudioEffectChainManager::GetInstance()->btOffloadEnabled_ = true;
-    uint32_t result = AudioEffectChainManager::GetInstance()->GetLatency(sessionID);
+    uint32_t result = AudioEffectChainManager::GetInstance()->GetLatency(streamId);
     EXPECT_EQ(SUCCESS, result);
     AudioEffectChainManager::GetInstance()->ResetInfo();
 }
@@ -1410,12 +1410,12 @@ HWTEST(AudioEffectChainManagerUnitTest, GetLatency_004, TestSize.Level1)
 */
 HWTEST(AudioEffectChainManagerUnitTest, GetLatency_005, TestSize.Level1)
 {
-    string sessionID = "123456" ;
+    string streamId = "123456" ;
 
-    AudioEffectChainManager::GetInstance()->sessionIDToEffectInfoMap_[sessionID].sceneMode = "";
+    AudioEffectChainManager::GetInstance()->sessionIDToEffectInfoMap_[streamId].sceneMode = "";
     AudioEffectChainManager::GetInstance()->spkOffloadEnabled_ = false;
     AudioEffectChainManager::GetInstance()->btOffloadEnabled_ = false;
-    uint32_t result = AudioEffectChainManager::GetInstance()->GetLatency(sessionID);
+    uint32_t result = AudioEffectChainManager::GetInstance()->GetLatency(streamId);
     EXPECT_EQ(0, result);
     AudioEffectChainManager::GetInstance()->ResetInfo();
 }
@@ -1427,12 +1427,12 @@ HWTEST(AudioEffectChainManagerUnitTest, GetLatency_005, TestSize.Level1)
 */
 HWTEST(AudioEffectChainManagerUnitTest, GetLatency_006, TestSize.Level1)
 {
-    string sessionID = "123456" ;
+    string streamId = "123456" ;
 
-    AudioEffectChainManager::GetInstance()->sessionIDToEffectInfoMap_[sessionID].sceneMode = "None";
+    AudioEffectChainManager::GetInstance()->sessionIDToEffectInfoMap_[streamId].sceneMode = "None";
     AudioEffectChainManager::GetInstance()->spkOffloadEnabled_ = false;
     AudioEffectChainManager::GetInstance()->btOffloadEnabled_ = false;
-    uint32_t result = AudioEffectChainManager::GetInstance()->GetLatency(sessionID);
+    uint32_t result = AudioEffectChainManager::GetInstance()->GetLatency(streamId);
     EXPECT_EQ(0, result);
     AudioEffectChainManager::GetInstance()->ResetInfo();
 }
@@ -1444,13 +1444,13 @@ HWTEST(AudioEffectChainManagerUnitTest, GetLatency_006, TestSize.Level1)
 */
 HWTEST(AudioEffectChainManagerUnitTest, GetLatency_007, TestSize.Level1)
 {
-    string sessionID = "123456" ;
+    string streamId = "123456" ;
 
-    AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(sessionID, DEFAULT_INFO);
+    AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(streamId, DEFAULT_INFO);
     AudioEffectChainManager::GetInstance()->deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
     AudioEffectChainManager::GetInstance()->spkOffloadEnabled_ = false;
     AudioEffectChainManager::GetInstance()->btOffloadEnabled_ = false;
-    uint32_t result = AudioEffectChainManager::GetInstance()->GetLatency(sessionID);
+    uint32_t result = AudioEffectChainManager::GetInstance()->GetLatency(streamId);
     EXPECT_EQ(0, result);
     AudioEffectChainManager::GetInstance()->ResetInfo();
 }
@@ -1462,13 +1462,13 @@ HWTEST(AudioEffectChainManagerUnitTest, GetLatency_007, TestSize.Level1)
 */
 HWTEST(AudioEffectChainManagerUnitTest, GetLatency_008, TestSize.Level1)
 {
-    string sessionID = "123456" ;
+    string streamId = "123456" ;
 
-    AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(sessionID, DEFAULT_INFO);
+    AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(streamId, DEFAULT_INFO);
     AudioEffectChainManager::GetInstance()->deviceType_ = DEVICE_TYPE_SPEAKER;
     AudioEffectChainManager::GetInstance()->spkOffloadEnabled_ = false;
     AudioEffectChainManager::GetInstance()->btOffloadEnabled_ = false;
-    uint32_t result = AudioEffectChainManager::GetInstance()->GetLatency(sessionID);
+    uint32_t result = AudioEffectChainManager::GetInstance()->GetLatency(streamId);
     EXPECT_EQ(0, result);
     AudioEffectChainManager::GetInstance()->ResetInfo();
 }
@@ -2036,8 +2036,8 @@ HWTEST(AudioEffectChainManagerUnitTest, UpdateDefaultAudioEffect_001, TestSize.L
     AudioEffectChainManager::GetInstance()->InitAudioEffectChainManager(DEFAULT_EFFECT_CHAINS,
         DEFAULT_EFFECT_CHAIN_MANAGER_PARAM, DEFAULT_EFFECT_LIBRARY_LIST);
     AudioEffectChainManager::GetInstance()->UpdateDefaultAudioEffect();
-    const std::string sessionID = "12345";
-    int32_t ret = AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(sessionID, DEFAULT_INFO);
+    const std::string streamId = "12345";
+    int32_t ret = AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(streamId, DEFAULT_INFO);
     EXPECT_EQ(ret, SUCCESS);
     const std::string sessionID2 = "10000";
     ret = AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(sessionID2, DEFAULT_INFO);
@@ -2144,8 +2144,8 @@ HWTEST(AudioEffectChainManagerUnitTest, UpdateStreamUsage_001, TestSize.Level1)
 {
     AudioEffectChainManager::GetInstance()->InitAudioEffectChainManager(DEFAULT_EFFECT_CHAINS,
         DEFAULT_EFFECT_CHAIN_MANAGER_PARAM, DEFAULT_EFFECT_LIBRARY_LIST);
-    const std::string sessionID = "12345";
-    int32_t ret = AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(sessionID, DEFAULT_INFO);
+    const std::string streamId = "12345";
+    int32_t ret = AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(streamId, DEFAULT_INFO);
     EXPECT_EQ(ret, ERROR);
     const char *sceneType = "SCENE_MUSIC";
     std::string sceneTypeAndDeviceKey = "SCENE_MUSIC_&_DEVICE_TYPE_SPEAKER";
@@ -2168,9 +2168,9 @@ HWTEST(AudioEffectChainManagerUnitTest, UpdateStreamUsage_001, TestSize.Level1)
 */
 HWTEST(AudioEffectChainManagerUnitTest, SessionInfoMapAdd_003, TestSize.Level1)
 {
-    const std::string sessionID = "12345";
-    AudioEffectChainManager::GetInstance()->sessionIDToEffectInfoMap_[sessionID] = DEFAULT_INFO;
-    int32_t ret = AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(sessionID, DEFAULT_INFO);
+    const std::string streamId = "12345";
+    AudioEffectChainManager::GetInstance()->sessionIDToEffectInfoMap_[streamId] = DEFAULT_INFO;
+    int32_t ret = AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(streamId, DEFAULT_INFO);
     EXPECT_EQ(ret, ERROR);
     SessionEffectInfo info = {
         "EFFECT_DEFAULT1",
@@ -2178,7 +2178,7 @@ HWTEST(AudioEffectChainManagerUnitTest, SessionInfoMapAdd_003, TestSize.Level1)
         INFOCHANNELS,
         INFOCHANNELLAYOUT,
     };
-    ret = AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(sessionID, info);
+    ret = AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(streamId, info);
     EXPECT_EQ(ret, SUCCESS);
     SessionEffectInfo info2 = {
         "EFFECT_DEFAULT",
@@ -2186,7 +2186,7 @@ HWTEST(AudioEffectChainManagerUnitTest, SessionInfoMapAdd_003, TestSize.Level1)
         INFOCHANNELS,
         INFOCHANNELLAYOUT,
     };
-    ret = AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(sessionID, info2);
+    ret = AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(streamId, info2);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -2206,8 +2206,8 @@ HWTEST(AudioEffectChainManagerUnitTest, EffectApVolumeUpdate_001, TestSize.Level
     AudioEffectChainManager::GetInstance()->sceneTypeToEffectChainMap_[sceneTypeAndDeviceKey] = audioEffectChain;
     int32_t result = AudioEffectChainManager::GetInstance()->InitAudioEffectChainDynamic(sceneType);
     EXPECT_EQ(SUCCESS, result);
-    const std::string sessionID = "12345";
-    int32_t ret = AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(sessionID, DEFAULT_INFO);
+    const std::string streamId = "12345";
+    int32_t ret = AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(streamId, DEFAULT_INFO);
     EXPECT_EQ(ret, ERROR);
     const std::string sessionID2 = "10000";
     ret = AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(sessionID2, DEFAULT_INFO);
@@ -2233,8 +2233,8 @@ HWTEST(AudioEffectChainManagerUnitTest, StreamVolumeUpdate_001, TestSize.Level1)
     AudioEffectChainManager::GetInstance()->sceneTypeToEffectChainMap_[sceneTypeAndDeviceKey] = audioEffectChain;
     int32_t result = AudioEffectChainManager::GetInstance()->InitAudioEffectChainDynamic(sceneType);
     EXPECT_EQ(SUCCESS, result);
-    const std::string sessionID = "12345";
-    int32_t ret = AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(sessionID, DEFAULT_INFO);
+    const std::string streamId = "12345";
+    int32_t ret = AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(streamId, DEFAULT_INFO);
     EXPECT_EQ(ret, ERROR);
     const std::string sessionIDString = "12345";
     const float streamVolume = 0.5;
@@ -2251,7 +2251,7 @@ HWTEST(AudioEffectChainManagerUnitTest, FindMaxSessionID_001, TestSize.Level1)
 {
     std::set<std::string> sessions = {"12345", "67890", "34567"};
     uint32_t maxSessionID = 1;
-    const std::string sessionID = "12345";
+    const std::string streamId = "12345";
     std::string sceneType = "SCENE_MUSIC";
     SessionEffectInfo sessionEffectInfo = {
         "EFFECT_DEFAULT",
@@ -2260,7 +2260,7 @@ HWTEST(AudioEffectChainManagerUnitTest, FindMaxSessionID_001, TestSize.Level1)
         INFOCHANNELLAYOUT,
     };
     EXPECT_NE(AudioEffectChainManager::GetInstance(), nullptr);
-    AudioEffectChainManager::GetInstance()->sessionIDToEffectInfoMap_[sessionID] = sessionEffectInfo;
+    AudioEffectChainManager::GetInstance()->sessionIDToEffectInfoMap_[streamId] = sessionEffectInfo;
     const std::string scenePairType = "SCENE_MUSIC_&_DEVICE_TYPE_SPEAKER";
     AudioEffectChainManager::GetInstance()->FindMaxSessionID(maxSessionID, sceneType, scenePairType, sessions);
     AudioEffectVolume::GetInstance()->SetStreamVolume("12345", 0.0);
@@ -2277,7 +2277,7 @@ HWTEST(AudioEffectChainManagerUnitTest, FindMaxSessionID_002, TestSize.Level1)
 {
     std::set<std::string> sessions = {"12345", "67890", "34567"};
     uint32_t maxSessionID = 1;
-    const std::string sessionID = "12345";
+    const std::string streamId = "12345";
     std::string sceneType = "EFFECT_NONE";
     SessionEffectInfo sessionEffectInfo = {
         "EFFECT_NONE",
@@ -2287,7 +2287,7 @@ HWTEST(AudioEffectChainManagerUnitTest, FindMaxSessionID_002, TestSize.Level1)
     };
 
     EXPECT_NE(AudioEffectChainManager::GetInstance(), nullptr);
-    AudioEffectChainManager::GetInstance()->sessionIDToEffectInfoMap_[sessionID] = sessionEffectInfo;
+    AudioEffectChainManager::GetInstance()->sessionIDToEffectInfoMap_[streamId] = sessionEffectInfo;
     const std::string scenePairType = "SCENE_MUSIC_&_DEVICE_TYPE_SPEAKER";
     AudioEffectChainManager::GetInstance()->FindMaxSessionID(maxSessionID, sceneType, scenePairType, sessions);
     maxSessionID = 99999;
@@ -4035,12 +4035,12 @@ HWTEST(AudioEffectChainManagerUnitTest, EffectDspVolumeUpdate_001, TestSize.Leve
     EXPECT_EQ(AudioEffectChainManager::GetInstance()->EffectDspVolumeUpdate(audioEffectVolume), SUCCESS);
     EXPECT_EQ(audioEffectVolume->GetDspVolume(), INITIAL_DSP_VOLUME);
 
-    const std::string sessionID = "123456";
-    AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(sessionID, DEFAULT_INFO);
+    const std::string streamId = "123456";
+    AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(streamId, DEFAULT_INFO);
     audioEffectVolume->SetSystemVolume(DEFAULT_STREAM_OR_VOLUME_TYPE, DEFAULT_SYSTEM_VOLUME);
-    audioEffectVolume->SetStreamVolume(sessionID, DEFAULT_STREAM_VOLUME);
+    audioEffectVolume->SetStreamVolume(streamId, DEFAULT_STREAM_VOLUME);
     EXPECT_EQ(audioEffectVolume->GetSystemVolume(DEFAULT_STREAM_OR_VOLUME_TYPE), DEFAULT_SYSTEM_VOLUME);
-    EXPECT_EQ(audioEffectVolume->GetStreamVolume(sessionID), DEFAULT_STREAM_VOLUME);
+    EXPECT_EQ(audioEffectVolume->GetStreamVolume(streamId), DEFAULT_STREAM_VOLUME);
 
     int32_t ret = AudioEffectChainManager::GetInstance()->EffectDspVolumeUpdate(audioEffectVolume);
     if (ret == SUCCESS) {
@@ -4065,16 +4065,16 @@ HWTEST(AudioEffectChainManagerUnitTest, EffectDspVolumeUpdate_002, TestSize.Leve
     EXPECT_EQ(AudioEffectChainManager::GetInstance()->EffectDspVolumeUpdate(audioEffectVolume), SUCCESS);
     EXPECT_EQ(audioEffectVolume->GetDspVolume(), INITIAL_DSP_VOLUME);
 
-    const std::string sessionID = "123456";
-    AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(sessionID, DEFAULT_INFO);
+    const std::string streamId = "123456";
+    AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(streamId, DEFAULT_INFO);
     audioEffectVolume->SetSystemVolume(DEFAULT_STREAM_OR_VOLUME_TYPE, DEFAULT_SYSTEM_VOLUME);
-    audioEffectVolume->SetStreamVolume(sessionID, DEFAULT_STREAM_VOLUME);
+    audioEffectVolume->SetStreamVolume(streamId, DEFAULT_STREAM_VOLUME);
     EXPECT_EQ(audioEffectVolume->GetSystemVolume(DEFAULT_STREAM_OR_VOLUME_TYPE), DEFAULT_SYSTEM_VOLUME);
-    EXPECT_EQ(audioEffectVolume->GetStreamVolume(sessionID), DEFAULT_STREAM_VOLUME);
+    EXPECT_EQ(audioEffectVolume->GetStreamVolume(streamId), DEFAULT_STREAM_VOLUME);
 
     AudioEffectChainManager::GetInstance()->sessionIDToEffectInfoMap_.clear();
     AudioEffectChainManager::GetInstance()->EffectDspVolumeUpdate(audioEffectVolume);
-    AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(sessionID, DEFAULT_INFO);
+    AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(streamId, DEFAULT_INFO);
     int32_t ret = AudioEffectChainManager::GetInstance()->EffectDspVolumeUpdate(audioEffectVolume);
     if (ret == SUCCESS) {
         EXPECT_EQ(audioEffectVolume->GetDspVolume(), DEFAULT_SYSTEM_VOLUME * DEFAULT_STREAM_VOLUME);
