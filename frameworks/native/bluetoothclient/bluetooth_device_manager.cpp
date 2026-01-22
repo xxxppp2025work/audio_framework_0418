@@ -444,6 +444,7 @@ void MediaBluetoothDeviceManager::NotifyToUpdateAudioDevice(const BluetoothRemot
     desc.deviceRole_ = DeviceRole::OUTPUT_DEVICE;
     desc.macAddress_ = device.GetDeviceAddr();
     desc.deviceName_ = device.GetDeviceName();
+    desc.dmDeviceInfo_ = device.GetDeviceName();
     desc.connectState_ = ConnectState::CONNECTED;
     AUDIO_WARNING_LOG("a2dpBluetoothDeviceMap_ operation: %{public}d new bluetooth device, device address\
         is %{public}s, category is %{public}d", deviceStatus,
@@ -488,6 +489,7 @@ void MediaBluetoothDeviceManager::NotifyToUpdateVirtualDevice(const BluetoothRem
     desc.deviceRole_ = DeviceRole::OUTPUT_DEVICE;
     desc.macAddress_ = device.GetDeviceAddr();
     desc.deviceName_ = device.GetDeviceName();
+    desc.dmDeviceInfo_ = device.GetDeviceName();
     desc.connectState_ = ConnectState::VIRTUAL_CONNECTED;
     std::lock_guard<std::mutex> observerLock(g_observerLock);
     CHECK_AND_RETURN_LOG(g_deviceObserver != nullptr, "NotifyToUpdateVirtualDevice, device observer is null");
