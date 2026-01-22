@@ -635,8 +635,7 @@ bool AudioProcessInClientInner::InitAudioBuffer()
     serverSpanSizeInMs_ = static_cast<float>(spanSizeInFrame_) * static_cast<float>(MILLISECOND_PER_SECOND) /
         static_cast<float>(processConfig_.streamInfo.samplingRate);
     
-    if (abs(DEFAULT_FAST_SPAN_SIZE_FLOAT_IN_MS - serverSpanSizeInMs_) > std::numeric_limits<float>::epsilon() &&
-        processConfig_.audioMode == AUDIO_MODE_PLAYBACK && processConfig_.isUltraFast == false) {
+    if (processConfig_.audioMode == AUDIO_MODE_PLAYBACK && processConfig_.isUltraFast == false) {
         clientSpanSizeInFrame_ =
             DEFAULT_FAST_SPAN_SIZE_INT_IN_MS * processConfig_.streamInfo.samplingRate / AUDIO_MS_PER_SECOND;
         clientSpanSizeInByte_ = clientSpanSizeInFrame_ * clientByteSizePerFrame_;
