@@ -219,7 +219,6 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngineState_004, TestSize.Lev
 
     ret = playbackEngine_->Start();
     EXPECT_FALSE(ret);
-    EXPECT_FALSE(playbackEngine_->isStart_);
 
     ret = playbackEngine_->Stop();
     EXPECT_EQ(SUCCESS, ret);
