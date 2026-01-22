@@ -469,6 +469,8 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_005, TestSize.Level1)
     EXPECT_NE(unit, nullptr);
     int32_t rate = RENDER_RATE_NORMAL;
     EXPECT_EQ(unit->SetRate(rate), SUCCESS);
+    uint32_t latency = 0;
+    EXPECT_NE(unit->GetSinkLatencyInner(latency), 0);
 }
 
 /**
@@ -1159,6 +1161,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_039, TestSize.Level1)
     uint64_t latency2 = 2;
     EXPECT_EQ(rendererStreamImpl->GetCurrentPosition(framePosition2, timestamp2, latency2, 0), SUCCESS);
     EXPECT_EQ(framePosition, framePosition2);
+    EXPECT_NE(timestamp, timestamp2);
     EXPECT_EQ(latency, latency2);
 }
 
@@ -1188,6 +1191,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_040, TestSize.Level1)
     uint64_t latency2 = 2;
     EXPECT_EQ(rendererStreamImpl->GetSpeedPosition(framePosition2, timestamp2, latency2, 0), SUCCESS);
     EXPECT_EQ(framePosition, framePosition2);
+    EXPECT_NE(timestamp, timestamp2);
     EXPECT_EQ(latency, latency2);
 }
 
