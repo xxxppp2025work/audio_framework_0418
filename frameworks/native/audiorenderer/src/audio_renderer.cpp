@@ -2259,6 +2259,7 @@ bool AudioRendererPrivate::SetSwitchInfo(IAudioStream::SwitchInfo info, std::sha
 
     if (info.rendererInfo.isStatic && info.staticBufferEventCallback != nullptr) {
         audioStream->SetStaticBufferEventCallback(info.staticBufferEventCallback);
+        audioStream->SetStaticTriggerRecreateCallback([this]() {AsyncCheckAudioRenderer("StaticRecreate", false);});
     }
 
     audioStream->SetStreamCallback(info.audioStreamCallback);

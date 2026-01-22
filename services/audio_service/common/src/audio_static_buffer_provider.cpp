@@ -79,7 +79,7 @@ int32_t AudioStaticBufferProvider::GetDataFromStaticBuffer(int8_t *inputData, si
             sharedBuffer_->WakeFutex();
         }
     }
-
+    sharedBuffer_->SetStaticPlayPosition(currentLoopTimes_, curStaticDataPos_);
     if (sharedBuffer_->IsFirstFrame()) {
         sharedBuffer_->WakeFutex();
     }
@@ -126,16 +126,6 @@ void AudioStaticBufferProvider::SetStaticBufferInfo(const StaticBufferInfo &stat
     totalLoopTimes_ = staticBufferInfo.totalLoopTimes_;
     currentLoopTimes_ = staticBufferInfo.currentLoopTimes_;
     curStaticDataPos_ = staticBufferInfo.curStaticDataPos_;
-}
-
-int32_t AudioStaticBufferProvider::GetStaticBufferInfo(StaticBufferInfo &staticBufferInfo)
-{
-    CHECK_AND_RETURN_RET_LOG(sharedBuffer_ != nullptr, ERR_NULL_POINTER, "Not in static mode");
-    staticBufferInfo.totalLoopTimes_ = totalLoopTimes_;
-    staticBufferInfo.currentLoopTimes_ = currentLoopTimes_;
-    staticBufferInfo.curStaticDataPos_ = curStaticDataPos_;
-    staticBufferInfo.sharedMemory_ = sharedBuffer_->GetSharedMem();
-    return SUCCESS;
 }
 
 void AudioStaticBufferProvider::SetProcessedBuffer(uint8_t **bufferBase, size_t bufferSize)
