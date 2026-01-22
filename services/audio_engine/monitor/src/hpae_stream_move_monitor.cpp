@@ -17,14 +17,14 @@
 namespace OHOS {
 namespace AudioStandard {
 namespace HPAE {
-void HpaeStreamMoveMonitor::ReportStreamMoveException(int32_t clientId, uint32_t sessionId, uint32_t streamType,
+void HpaeStreamMoveMonitor::ReportStreamMoveException(int32_t clientId, uint32_t streamId, uint32_t streamType,
     const std::string &srcName, const std::string &desName, const std::string &error)
 {
     std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
         Media::MediaMonitor::AUDIO, Media::MediaMonitor::EventId::STREAM_MOVE_EXCEPTION,
         Media::MediaMonitor::EventType::FAULT_EVENT);
     bean->Add("CLIENT_UID", clientId);
-    bean->Add("SESSION_ID", static_cast<int32_t>(sessionId));
+    bean->Add("STREAM_ID", static_cast<int32_t>(streamId));
     bean->Add("CURRENT_NAME", srcName);
     bean->Add("DES_NAME", desName);
     bean->Add("STREAM_TYPE", static_cast<int32_t>(streamType));

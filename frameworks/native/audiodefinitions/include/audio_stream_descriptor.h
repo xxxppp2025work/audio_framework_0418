@@ -44,7 +44,7 @@ public:
     AudioRendererInfo rendererInfo_ = {};
     AudioCapturerInfo capturerInfo_ = {};
     AppInfo appInfo_ = {};
-    uint32_t sessionId_ = 0;
+    uint32_t streamId_ = STREAM_ID_INVALID;
     int32_t callerUid_ = -1;
     int32_t callerPid_ = -1;
     uint32_t rendererTarget_ = 0;
@@ -90,9 +90,9 @@ public:
         return (audioMode_ == AUDIO_MODE_RECORD);
     }
 
-    uint32_t GetSessionId() const
+    uint32_t GetStreamId() const
     {
-        return sessionId_;
+        return streamId_;
     }
 
     bool IsRunning() const

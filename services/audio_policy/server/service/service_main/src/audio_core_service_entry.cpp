@@ -175,9 +175,9 @@ int32_t AudioCoreService::EventEntry::GetProcessDeviceInfoBySessionId(uint32_t s
     return coreService_->GetProcessDeviceInfoBySessionId(sessionId, deviceInfo, streamInfo, isUltraFast);
 }
 
-uint32_t AudioCoreService::EventEntry::GenerateSessionId()
+uint32_t AudioCoreService::EventEntry::GenerateStreamId()
 {
-    return coreService_->GenerateSessionId();
+    return coreService_->GenerateStreamId();
 }
 
 int32_t AudioCoreService::EventEntry::SetDefaultOutputDevice(const DeviceType deviceType, const uint32_t sessionID,

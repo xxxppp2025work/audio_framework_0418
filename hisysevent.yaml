@@ -209,7 +209,7 @@ APP_WRITE_MUTE:
   __BASE: {type: STATISTIC, level: CRITICAL, desc: APP write mute data}
   APP_BUNDLE_NAME: {type: STRING, desc: the app bundle name}
   STREAM_TYPE: {type: UINT8, desc: stream type}
-  SESSION_ID: {type: UINT32, desc: the audio stream id like 100001}
+  STREAM_ID: {type: UINT32, desc: the audio stream id like 100001}
   STREAM_VOLUME: {type: FLOAT, desc: the volume of the steam}
   MUTE_STATE: {type: UINT8, desc: mute state of the stream}
   APP_BACKGROUND_STATE: {type: UINT8, desc: background state}
@@ -327,7 +327,7 @@ HPAE_MESSAGE_QUEUE_EXCEPTION:
 MOVE_STREAM_EXCEPTION:
   __BASE: {type: FAULT, level: CRITICAL, desc: stream move exception}
   CLIENT_UID: {type: INT32, desc: client uid}
-  SESSION_ID: {type: UINT32, desc: the unique id of one stream}
+  STREAM_ID: {type: UINT32, desc: the unique id of one stream}
   CURRENT_NAME: {type: STRING, desc: route name of stream current belong to}
   DES_NAME: {type: STRING, desc: route name of stream move to}
   STREAM_TYPE: {type: UINT32, desc: stream type}

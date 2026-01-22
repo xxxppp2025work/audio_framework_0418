@@ -82,15 +82,15 @@ void AudioSourceClock::Renew(uint32_t posIncSize)
 
     AUDIO_DEBUG_LOG("dataSize:%{public}u positionInc:%{public}u", posIncSize, positionInc);
 
-    for (size_t i = 0; i < sessionIdList_.size(); i++) {
-        if (sessionIdList_[i] == 0) {
+    for (size_t i = 0; i < streamIdList_.size(); i++) {
+        if (streamIdList_[i] == 0) {
             break;
         }
-        AUDIO_DEBUG_LOG("SessionId %{public}u", sessionIdList_[i]);
+        AUDIO_DEBUG_LOG("StreamId %{public}u", streamIdList_[i]);
         std::shared_ptr<CapturerClock> clock =
-            CapturerClockManager::GetInstance().GetCapturerClock(sessionIdList_[i]);
+            CapturerClockManager::GetInstance().GetCapturerClock(streamIdList_[i]);
         if (clock == nullptr) {
-            AUDIO_INFO_LOG("SessionId[%{public}u] capturer clock == nullptr!", sessionIdList_[i]);
+            AUDIO_INFO_LOG("StreamId[%{public}u] capturer clock == nullptr!", streamIdList_[i]);
             continue;
         }
         clock->SetTimeStampByPosition(timestamp, sampleRate_, positionInc);
@@ -103,10 +103,10 @@ void AudioSourceClock::Renew(uint32_t posIncSize)
     }
 }
 
-void AudioSourceClock::UpdateSessionId(const std::vector<int32_t> &sessionIdList)
+void AudioSourceClock::UpdateStreamId(const std::vector<int32_t> &streamIdList)
 {
     std::lock_guard<std::mutex> lock(clockMtx_);
-    sessionIdList_ = sessionIdList;
+    streamIdList_ = streamIdList;
 }
 
 AudioCapturerSourceTsRecorder::~AudioCapturerSourceTsRecorder()

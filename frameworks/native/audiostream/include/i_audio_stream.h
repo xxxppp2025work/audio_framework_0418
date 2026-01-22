@@ -64,7 +64,7 @@ public:
         AudioRendererInfo rendererInfo;
         AudioCapturerInfo capturerInfo;
         State state;
-        uint32_t sessionId;
+        uint32_t streamId;
         uint32_t rendererSampleRate;
         uint32_t underFlowCount = 0;
         uint32_t overFlowCount = 0;
@@ -192,7 +192,7 @@ public:
     virtual int32_t SetPitch(float pitch) = 0;
     virtual float GetSpeed() = 0;
     virtual int32_t SetRebuildFlag() { return 0; }
-    virtual int32_t RequestUserPrivacyAuthority(uint32_t sessionId) = 0;
+    virtual int32_t RequestUserPrivacyAuthority(uint32_t streamId) = 0;
     virtual void SetPlaybackCaptureStartStateCallback(
         const std::shared_ptr<AudioCapturerOnPlaybackCaptureStartCallback> &callback) = 0;
     virtual int32_t SetRenderTarget(RenderTarget target) { return ERR_NOT_SUPPORTED; }

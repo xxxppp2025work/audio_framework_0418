@@ -613,17 +613,17 @@ bool SwitchStreamUtil::IsSwitchStreamSwitching(SwitchStreamInfo &info, SwitchSta
     std::lock_guard<std::mutex> lock(g_switchMapMutex);
     auto iter = g_switchStreamRecordMap.find(info);
     CHECK_AND_RETURN_RET_LOG(iter != g_switchStreamRecordMap.end(), false,
-        "can not find info for sessionId:%{public}u in switchStreamRecord", info.sessionId);
+        "can not find info for streamId:%{public}u in switchStreamRecord", info.streamId);
     if (iter != g_switchStreamRecordMap.end() && targetState == SWITCH_STATE_CREATED &&
         iter->second == SWITCH_STATE_WAITING && (info.nextState == CAPTURER_PREPARED)) {
         AUDIO_INFO_LOG("stream:%{public}u is recreating , need not check using mic in background !",
-            info.sessionId);
+            info.streamId);
         return true;
     }
     if (iter != g_switchStreamRecordMap.end() && targetState == SWITCH_STATE_STARTED &&
         iter->second == SWITCH_STATE_CREATED && (info.nextState == CAPTURER_RUNNING)) {
         AUDIO_INFO_LOG("stream:%{public}u is restarting , need not check using mic in background !",
-            info.sessionId);
+            info.streamId);
         return true;
     }
     return false;
@@ -638,9 +638,9 @@ bool SwitchStreamUtil::InsertSwitchStreamRecord(SwitchStreamInfo &info, SwitchSt
     }
     auto ret = g_switchStreamRecordMap.insert(std::make_pair(info, targetState));
     CHECK_AND_RETURN_RET_LOG(ret.second, false, "Insert stream:%{public}u switchState:%{public}d "
-        "into switchStreamRecord failed", info.sessionId, targetState);
+        "into switchStreamRecord failed", info.streamId, targetState);
     AUDIO_INFO_LOG("Insert stream:%{public}u switchState:%{public}d uid:%{public}d CapturerState:%{public}d"
-        "into switchStreamRecord success", info.sessionId, targetState, info.appUid, info.nextState);
+        "into switchStreamRecord success", info.streamId, targetState, info.appUid, info.nextState);
     return true;
 }
 
@@ -651,18 +651,18 @@ bool SwitchStreamUtil::RemoveSwitchStreamRecord(SwitchStreamInfo &info, SwitchSt
         g_switchStreamRecordMap.erase(info);
 
         CHECK_AND_RETURN_RET((g_switchStreamRecordMap.count(info) == 0), false,
-            "Remove exist record failed for stream:%{public}u", info.sessionId);
-        AUDIO_WARNING_LOG("Exist Record has been Removed for stream:%{public}u", info.sessionId);
+            "Remove exist record failed for stream:%{public}u", info.streamId);
+        AUDIO_WARNING_LOG("Exist Record has been Removed for stream:%{public}u", info.streamId);
     }
     return true;
 }
 
-bool SwitchStreamUtil::RemoveAllRecordBySessionId(uint32_t sessionId)
+bool SwitchStreamUtil::RemoveAllRecordByStreamId(uint32_t streamId)
 {
     std::lock_guard<std::mutex> lock(g_switchMapMutex);
 
     for (auto it = g_switchStreamRecordMap.begin(); it != g_switchStreamRecordMap.end();) {
-        if (it->first.sessionId == sessionId) {
+        if (it->first.streamId == streamId) {
             it = g_switchStreamRecordMap.erase(it);
         } else {
             ++it;
@@ -687,7 +687,7 @@ bool SwitchStreamUtil::UpdateSwitchStreamRecord(SwitchStreamInfo &info, SwitchSt
     switch (targetState) {
         case SWITCH_STATE_WAITING:
             CHECK_AND_RETURN_RET_LOG(SwitchStreamUtil::RemoveSwitchStreamRecord(info, targetState),
-                false, "Remove error record for switchStream:%{public}u failed!", iter->first.sessionId);
+                false, "Remove error record for switchStream:%{public}u failed!", iter->first.streamId);
             CHECK_AND_RETURN_RET_LOG(SwitchStreamUtil::InsertSwitchStreamRecord(info, targetState),
                 false, "Retry insert switchStream into record failed!");
             return true;
@@ -710,7 +710,7 @@ bool SwitchStreamUtil::UpdateSwitchStreamRecord(SwitchStreamInfo &info, SwitchSt
         g_switchStreamRecordMap[info] = SWITCH_STATE_FINISHED;
         g_switchStreamRecordMap.erase(info);
         AUDIO_INFO_LOG("SwitchStream will finish!Remove Record for stream:%{public}u uid:%{public}d ",
-            info.sessionId, info.appUid);
+            info.streamId, info.appUid);
     }
 
     return true;
@@ -723,10 +723,10 @@ bool SwitchStreamUtil::HandleCreatedSwitchInfoInRecord(SwitchStreamInfo &info, S
         g_switchStreamRecordMap[info] = targetState;
         AUDIO_INFO_LOG("SwitchStream will reCreated!Update Record switchState:%{public}d for"
             "stream:%{public}u uid:%{public}d streamState:%{public}d success",
-            targetState, info.sessionId, info.appUid, info.nextState);
+            targetState, info.streamId, info.appUid, info.nextState);
     } else {
         CHECK_AND_RETURN_RET_LOG(SwitchStreamUtil::RemoveSwitchStreamRecord(info, targetState),
-            false, "Remove Error Record for Stream:%{public}u Failed!", iter->first.sessionId);
+            false, "Remove Error Record for Stream:%{public}u Failed!", iter->first.streamId);
     }
     return true;
 }
@@ -738,7 +738,7 @@ bool SwitchStreamUtil::HandleSwitchInfoInRecord(SwitchStreamInfo &info, SwitchSt
         (info.nextState == CAPTURER_STOPPED || info.nextState == CAPTURER_PAUSED ||
         info.nextState == CAPTURER_RELEASED || info.nextState == CAPTURER_INVALID)) {
         CHECK_AND_RETURN_RET_LOG(SwitchStreamUtil::RemoveSwitchStreamRecord(info, targetState),
-            false, "Remove Finished Record for Stream:%{public}u Failed!", iter->first.sessionId);
+            false, "Remove Finished Record for Stream:%{public}u Failed!", iter->first.streamId);
     } else if ((iter->second == SWITCH_STATE_WAITING) && (info.nextState == CAPTURER_STOPPED ||
         info.nextState == CAPTURER_PAUSED || info.nextState == CAPTURER_RELEASED ||
         info.nextState == CAPTURER_INVALID)) {
@@ -746,8 +746,8 @@ bool SwitchStreamUtil::HandleSwitchInfoInRecord(SwitchStreamInfo &info, SwitchSt
             info.nextState);
     } else {
         CHECK_AND_RETURN_RET_LOG(SwitchStreamUtil::RemoveSwitchStreamRecord(info, targetState),
-            false, "Remove Error Record for Stream:%{public}u Failed!", iter->first.sessionId);
-        AUDIO_INFO_LOG("Error Record has been Removed for stream:%{public}u", iter->first.sessionId);
+            false, "Remove Error Record for Stream:%{public}u Failed!", iter->first.streamId);
+        AUDIO_INFO_LOG("Error Record has been Removed for stream:%{public}u", iter->first.streamId);
     }
     return true;
 }
@@ -759,10 +759,10 @@ bool SwitchStreamUtil::HandleStartedSwitchInfoInRecord(SwitchStreamInfo &info, S
         g_switchStreamRecordMap[info] = targetState;
         AUDIO_INFO_LOG("SwitchStream will reStarted!Update Record switchState:%{public}d for"
             "stream:%{public}u uid:%{public}d streamState:%{public}d success",
-            targetState, info.sessionId, info.appUid, info.nextState);
+            targetState, info.streamId, info.appUid, info.nextState);
     } else {
         CHECK_AND_RETURN_RET_LOG(SwitchStreamUtil::RemoveSwitchStreamRecord(info, targetState),
-            false, "Remove Error Record for Stream:%{public}u Failed!", iter->first.sessionId);
+            false, "Remove Error Record for Stream:%{public}u Failed!", iter->first.streamId);
     }
     return true;
 }
@@ -792,20 +792,20 @@ int32_t PermissionUtil::StopUsingPermission(uint32_t targetTokenId, const char* 
     return res;
 }
 
-bool PermissionUtil::NotifyPrivacyStart(uint32_t targetTokenId, uint32_t sessionId)
+bool PermissionUtil::NotifyPrivacyStart(uint32_t targetTokenId, uint32_t streamId)
 {
     AudioXCollie audioXCollie("PermissionUtil::NotifyPrivacyStart", TIME_OUT_SECONDS,
          nullptr, nullptr, AUDIO_XCOLLIE_FLAG_LOG);
     std::lock_guard<std::mutex> lock(g_recordMapMutex);
     if (g_tokenIdRecordMap.count(targetTokenId)) {
-        if (!g_tokenIdRecordMap[targetTokenId].count(sessionId)) {
-            g_tokenIdRecordMap[targetTokenId].emplace(sessionId);
+        if (!g_tokenIdRecordMap[targetTokenId].count(streamId)) {
+            g_tokenIdRecordMap[targetTokenId].emplace(streamId);
         } else {
-            AUDIO_WARNING_LOG("this stream %{public}u is already running, no need call start", sessionId);
+            AUDIO_WARNING_LOG("this stream %{public}u is already running, no need call start", streamId);
         }
     } else {
         AUDIO_INFO_LOG("Notify PrivacyKit to display the microphone privacy indicator "
-            "for tokenId: %{public}u sessionId:%{public}u", targetTokenId, sessionId);
+            "for tokenId: %{public}u streamId:%{public}u", targetTokenId, streamId);
         int32_t res = PermissionUtil::StartUsingPermission(targetTokenId, MICROPHONE_PERMISSION);
         CHECK_AND_RETURN_RET_LOG(res == 0 || res == Security::AccessToken::ERR_PERMISSION_ALREADY_START_USING, false,
             "StartUsingPermission for tokenId:%{public}u, PrivacyKit error code:%{public}d", targetTokenId, res);
@@ -817,12 +817,12 @@ bool PermissionUtil::NotifyPrivacyStart(uint32_t targetTokenId, uint32_t session
         reguard.CheckCurrTimeout();
         CHECK_AND_RETURN_RET_LOG(res == 0, false, "AddPermissionUsedRecord for tokenId %{public}u!"
             "The PrivacyKit error code:%{public}d", targetTokenId, res);
-        g_tokenIdRecordMap[targetTokenId] = {sessionId};
+        g_tokenIdRecordMap[targetTokenId] = {streamId};
     }
     return true;
 }
 
-bool PermissionUtil::NotifyPrivacyStop(uint32_t targetTokenId, uint32_t sessionId)
+bool PermissionUtil::NotifyPrivacyStop(uint32_t targetTokenId, uint32_t streamId)
 {
     AudioXCollie audioXCollie("PermissionUtil::NotifyPrivacyStop", TIME_OUT_SECONDS,
          nullptr, nullptr, AUDIO_XCOLLIE_FLAG_LOG);
@@ -832,15 +832,15 @@ bool PermissionUtil::NotifyPrivacyStop(uint32_t targetTokenId, uint32_t sessionI
         return true;
     }
 
-    if (g_tokenIdRecordMap[targetTokenId].count(sessionId)) {
-        g_tokenIdRecordMap[targetTokenId].erase(sessionId);
+    if (g_tokenIdRecordMap[targetTokenId].count(streamId)) {
+        g_tokenIdRecordMap[targetTokenId].erase(streamId);
     }
     AUDIO_DEBUG_LOG("this TokenId %{public}u set size is %{public}zu!", targetTokenId,
         g_tokenIdRecordMap[targetTokenId].size());
     if (g_tokenIdRecordMap[targetTokenId].empty()) {
         g_tokenIdRecordMap.erase(targetTokenId);
         AUDIO_INFO_LOG("Notify PrivacyKit to remove the microphone privacy indicator "
-            "for tokenId: %{public}u sessionId:%{public}u", targetTokenId, sessionId);
+            "for tokenId: %{public}u streamId:%{public}u", targetTokenId, streamId);
         int32_t res = PermissionUtil::StopUsingPermission(targetTokenId, MICROPHONE_PERMISSION);
         CHECK_AND_RETURN_RET_LOG(res == 0, false, "StopUsingPermission for tokenId %{public}u!"
             "The PrivacyKit error code:%{public}d", targetTokenId, res);
@@ -1541,20 +1541,20 @@ bool AudioLatencyMeasurement::MockPcmData(uint8_t *buffer, size_t bufferLen)
 
 AudioLatencyMeasurement::AudioLatencyMeasurement(const int32_t &sampleRate,
                                                  const int32_t &channelCount, const int32_t &sampleFormat,
-                                                 const std::string &appName, const uint32_t &sessionId)
+                                                 const std::string &appName, const uint32_t &streamId)
     :format_(sampleFormat),
      sampleRate_(sampleRate),
      channelCount_(channelCount),
-     sessionId_(sessionId),
+     streamId_(streamId),
      appName_(appName)
 {
     std::string appToMock = "com.example.null";
     GetSysPara("persist.multimedia.apptomock", appToMock);
-    AUDIO_INFO_LOG("LatencyMeas appName:%{public}s, appToMock:%{public}s, g_sessionId:%{public}u",
+    AUDIO_INFO_LOG("LatencyMeas appName:%{public}s, appToMock:%{public}s, g_streamId:%{public}u",
         appName.c_str(), appToMock.c_str(), g_sessionToMock);
     if (appToMock == appName && g_sessionToMock == 0) {
         mockThisStream_ = true;
-        g_sessionToMock = sessionId;
+        g_sessionToMock = streamId;
     }
     formatByteSize_ = GetFormatByteSize(sampleFormat);
     InitSignalData();
@@ -1562,7 +1562,7 @@ AudioLatencyMeasurement::AudioLatencyMeasurement(const int32_t &sampleRate,
 
 AudioLatencyMeasurement::~AudioLatencyMeasurement()
 {
-    if (mockThisStream_ && g_sessionToMock == sessionId_) {
+    if (mockThisStream_ && g_sessionToMock == streamId_) {
         g_sessionToMock = 0;
     }
 }

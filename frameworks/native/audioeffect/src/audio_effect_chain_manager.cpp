@@ -305,13 +305,13 @@ void AudioEffectChainManager::ConstructEffectChainMgrMaps(const std::vector<Effe
     defaultPropertyMap_ = effectChainManagerParam.effectDefaultProperty;
 }
 
-bool AudioEffectChainManager::CheckAndAddSessionID(const std::string &sessionID)
+bool AudioEffectChainManager::CheckAndAddSessionID(const std::string &streamId)
 {
     std::lock_guard<std::mutex> lock(dynamicMutex_);
-    if (sessionIDSet_.count(sessionID)) {
+    if (sessionIDSet_.count(streamId)) {
         return false;
     }
-    sessionIDSet_.insert(sessionID);
+    sessionIDSet_.insert(streamId);
     return true;
 }
 
@@ -408,13 +408,13 @@ void AudioEffectChainManager::ConfigureAudioEffectChain(std::shared_ptr<AudioEff
     audioEffectChain->SetSuperLoudnessMode(superLoudnessMode_);
 }
 
-bool AudioEffectChainManager::CheckAndRemoveSessionID(const std::string &sessionID)
+bool AudioEffectChainManager::CheckAndRemoveSessionID(const std::string &streamId)
 {
     std::lock_guard<std::mutex> lock(dynamicMutex_);
-    if (!sessionIDSet_.count(sessionID)) {
+    if (!sessionIDSet_.count(streamId)) {
         return false;
     }
-    sessionIDSet_.erase(sessionID);
+    sessionIDSet_.erase(streamId);
     return true;
 }
 
@@ -513,21 +513,21 @@ int32_t AudioEffectChainManager::EffectDspVolumeUpdate(std::shared_ptr<AudioEffe
 int32_t AudioEffectChainManager::EffectApVolumeUpdate(std::shared_ptr<AudioEffectVolume> audioEffectVolume)
 {
     CHECK_AND_RETURN_RET_LOG(audioEffectVolume != nullptr, ERROR, "null audioEffectVolume");
-    for (auto sessionId = sessionIDSet_.begin(); sessionId != sessionIDSet_.end(); ++sessionId) {
-        if (sessionIDToEffectInfoMap_.find(*sessionId) == sessionIDToEffectInfoMap_.end()) {
+    for (auto streamId = sessionIDSet_.begin(); streamId != sessionIDSet_.end(); ++streamId) {
+        if (sessionIDToEffectInfoMap_.find(*streamId) == sessionIDToEffectInfoMap_.end()) {
             continue;
         }
-        CHECK_AND_CONTINUE_LOG(sessionIDToEffectInfoMap_[*sessionId].sceneMode != "EFFECT_NONE",
-            "sessionID:%{public}s, sceneMode is EFFECT_NONE, no send volume", (*sessionId).c_str());
-        std::string sceneTypeTemp = sessionIDToEffectInfoMap_[*sessionId].sceneType;
+        CHECK_AND_CONTINUE_LOG(sessionIDToEffectInfoMap_[*streamId].sceneMode != "EFFECT_NONE",
+            "sessionID:%{public}s, sceneMode is EFFECT_NONE, no send volume", (*streamId).c_str());
+        std::string sceneTypeTemp = sessionIDToEffectInfoMap_[*streamId].sceneType;
         std::string sceneTypeAndDeviceKey = sceneTypeTemp + "_&_" + GetDeviceTypeName();
         CHECK_AND_CONTINUE_LOG(sceneTypeToEffectChainMap_.count(sceneTypeAndDeviceKey) != 0 &&
             sceneTypeToEffectChainMap_[sceneTypeAndDeviceKey] != nullptr,
             "null audioEffectChain, sceneType: %{public}s", sceneTypeTemp.c_str());
         auto audioEffectChain = sceneTypeToEffectChainMap_[sceneTypeAndDeviceKey];
-        float streamVolumeTemp = audioEffectVolume->GetStreamVolume(*sessionId);
+        float streamVolumeTemp = audioEffectVolume->GetStreamVolume(*streamId);
         float systemVolumeTemp = audioEffectVolume->GetSystemVolume(
-            sessionIDToEffectInfoMap_[*sessionId].systemVolumeType);
+            sessionIDToEffectInfoMap_[*streamId].systemVolumeType);
         float currVolumeTemp = audioEffectChain->GetCurrVolume();
         float volumeMax = fmax((streamVolumeTemp * systemVolumeTemp), currVolumeTemp);
         if (volumeMax > currVolumeTemp) {
@@ -582,16 +582,16 @@ int32_t AudioEffectChainManager::EffectVolumeUpdate()
     return EffectVolumeUpdateInner(audioEffectVolume);
 }
 
-int32_t AudioEffectChainManager::StreamVolumeUpdate(const std::string sessionIDString, const float streamVolume)
+int32_t AudioEffectChainManager::StreamVolumeUpdate(const std::string streamIdString, const float streamVolume)
 {
     std::lock_guard<std::mutex> lock(dynamicMutex_);
     // update streamVolume
     std::shared_ptr<AudioEffectVolume> audioEffectVolume = AudioEffectVolume::GetInstance();
     CHECK_AND_RETURN_RET_LOG(audioEffectVolume != nullptr, ERROR, "null audioEffectVolume");
-    audioEffectVolume->SetStreamVolume(sessionIDString, streamVolume);
+    audioEffectVolume->SetStreamVolume(streamIdString, streamVolume);
     int32_t ret;
-    AUDIO_INFO_LOG("sessionId: %{public}s, set streamVolume: %{public}f",
-        sessionIDString.c_str(), audioEffectVolume->GetStreamVolume(sessionIDString));
+    AUDIO_INFO_LOG("streamId: %{public}s, set streamVolume: %{public}f",
+        streamIdString.c_str(), audioEffectVolume->GetStreamVolume(streamIdString));
     ret = EffectVolumeUpdateInner(audioEffectVolume);
     return ret;
 }
@@ -765,35 +765,35 @@ int32_t AudioEffectChainManager::ReturnEffectChannelInfo(const std::string &scen
     return ReturnEffectChannelInfoInner(sceneType, channels, channelLayout);
 }
 
-int32_t AudioEffectChainManager::SessionInfoMapAdd(const std::string &sessionID, const SessionEffectInfo &info)
+int32_t AudioEffectChainManager::SessionInfoMapAdd(const std::string &streamId, const SessionEffectInfo &info)
 {
     std::lock_guard<std::mutex> lock(dynamicMutex_);
-    CHECK_AND_RETURN_RET_LOG(sessionID != "", ERROR, "null sessionID");
-    if (!sessionIDToEffectInfoMap_.count(sessionID)) {
-        sceneTypeToSessionIDMap_[info.sceneType].insert(sessionID);
-        sessionIDToEffectInfoMap_[sessionID] = info;
-    } else if (sessionIDToEffectInfoMap_[sessionID].sceneMode != info.sceneMode) {
-        sessionIDToEffectInfoMap_[sessionID] = info;
+    CHECK_AND_RETURN_RET_LOG(streamId != "", ERROR, "null streamId");
+    if (!sessionIDToEffectInfoMap_.count(streamId)) {
+        sceneTypeToSessionIDMap_[info.sceneType].insert(streamId);
+        sessionIDToEffectInfoMap_[streamId] = info;
+    } else if (sessionIDToEffectInfoMap_[streamId].sceneMode != info.sceneMode) {
+        sessionIDToEffectInfoMap_[streamId] = info;
     } else {
         return ERROR;
     }
     return SUCCESS;
 }
 
-int32_t AudioEffectChainManager::SessionInfoMapDelete(const std::string &sceneType, const std::string &sessionID)
+int32_t AudioEffectChainManager::SessionInfoMapDelete(const std::string &sceneType, const std::string &streamId)
 {
     std::lock_guard<std::mutex> lock(dynamicMutex_);
     if (!sceneTypeToSessionIDMap_.count(sceneType)) {
         return ERROR;
     }
-    if (sceneTypeToSessionIDMap_[sceneType].erase(sessionID)) {
+    if (sceneTypeToSessionIDMap_[sceneType].erase(streamId)) {
         if (sceneTypeToSessionIDMap_[sceneType].empty()) {
             sceneTypeToSessionIDMap_.erase(sceneType);
         }
     } else {
         return ERROR;
     }
-    if (!sessionIDToEffectInfoMap_.erase(sessionID)) {
+    if (!sessionIDToEffectInfoMap_.erase(streamId)) {
         return ERROR;
     }
     return SUCCESS;
@@ -917,9 +917,9 @@ void AudioEffectChainManager::RecoverAllChains()
 }
 
 // LCOV_EXCL_START
-uint32_t AudioEffectChainManager::GetLatency(const std::string &sessionId)
+uint32_t AudioEffectChainManager::GetLatency(const std::string &streamId)
 {
-    Trace trace("AudioEffectChainManager::GetLatency: " + sessionId);
+    Trace trace("AudioEffectChainManager::GetLatency: " + streamId);
     std::lock_guard<std::mutex> lock(dynamicMutex_);
     if (((deviceType_ == DEVICE_TYPE_SPEAKER) && (spkOffloadEnabled_)) ||
         ((deviceType_ == DEVICE_TYPE_BLUETOOTH_A2DP) && (btOffloadEnabled_)) ||
@@ -928,14 +928,14 @@ uint32_t AudioEffectChainManager::GetLatency(const std::string &sessionId)
         return 0;
     }
 
-    CHECK_AND_RETURN_RET(sessionIDToEffectInfoMap_.count(sessionId), 0);
-    if (sessionIDToEffectInfoMap_[sessionId].sceneMode == "" ||
-        sessionIDToEffectInfoMap_[sessionId].sceneMode == "None") {
+    CHECK_AND_RETURN_RET(sessionIDToEffectInfoMap_.count(streamId), 0);
+    if (sessionIDToEffectInfoMap_[streamId].sceneMode == "" ||
+        sessionIDToEffectInfoMap_[streamId].sceneMode == "None") {
         AUDIO_DEBUG_LOG("seceneMode is None, return 0");
         return 0;
     }
 
-    std::string sceneTypeAndDeviceKey = sessionIDToEffectInfoMap_[sessionId].sceneType + "_&_" + GetDeviceTypeName();
+    std::string sceneTypeAndDeviceKey = sessionIDToEffectInfoMap_[streamId].sceneType + "_&_" + GetDeviceTypeName();
     CHECK_AND_RETURN_RET(sceneTypeToEffectChainMap_.count(sceneTypeAndDeviceKey) &&
         sceneTypeToEffectChainMap_[sceneTypeAndDeviceKey] != nullptr, 0);
     return sceneTypeToEffectChainMap_[sceneTypeAndDeviceKey]->GetLatency();
@@ -1076,7 +1076,7 @@ void AudioEffectChainManager::SetSpatializationSceneTypeToChains()
 // LCOV_EXCL_START
 bool AudioEffectChainManager::HasRunningSessionForEffectChain(std::shared_ptr<AudioEffectChain> audioEffectChain)
 {
-    for (const auto& [sessionId, effectInfo] : sessionIDToEffectInfoMap_) {
+    for (const auto& [streamId, effectInfo] : sessionIDToEffectInfoMap_) {
         CHECK_AND_CONTINUE(effectInfo.sceneMode != "EFFECT_NONE");
         std::string sceneTypeTemp = effectInfo.sceneType;
         std::string sceneTypeAndDeviceKeyTemp = sceneTypeTemp + "_&_" + GetDeviceTypeName();
@@ -1911,39 +1911,39 @@ int32_t AudioEffectChainManager::EffectVolumeUpdateInner(std::shared_ptr<AudioEf
     return ret;
 }
 
-int32_t AudioEffectChainManager::InitEffectBuffer(const std::string &sessionID)
+int32_t AudioEffectChainManager::InitEffectBuffer(const std::string &streamId)
 {
-    Trace trace("AudioEffectChainManager::InitEffectBuffer: " + sessionID);
+    Trace trace("AudioEffectChainManager::InitEffectBuffer: " + streamId);
     std::lock_guard<std::mutex> lock(dynamicMutex_);
-    return InitEffectBufferInner(sessionID);
+    return InitEffectBufferInner(streamId);
 }
 
-int32_t AudioEffectChainManager::InitEffectBufferInner(const std::string &sessionID)
+int32_t AudioEffectChainManager::InitEffectBufferInner(const std::string &streamId)
 {
-    if (sessionIDToEffectInfoMap_.find(sessionID) == sessionIDToEffectInfoMap_.end() ||
-        sessionIDToEffectInfoMap_[sessionID].sceneMode == "EFFECT_NONE") {
-        AUDIO_INFO_LOG("sessionIDToEffectInfoMap not find sessionID or sceneMode is EFFECT_NONE: %{public}s",
-            sessionID.c_str());
+    if (sessionIDToEffectInfoMap_.find(streamId) == sessionIDToEffectInfoMap_.end() ||
+        sessionIDToEffectInfoMap_[streamId].sceneMode == "EFFECT_NONE") {
+        AUDIO_INFO_LOG("sessionIDToEffectInfoMap not find streamId or sceneMode is EFFECT_NONE: %{public}s",
+            streamId.c_str());
         return SUCCESS;
     }
-    std::string sceneTypeTemp = sessionIDToEffectInfoMap_[sessionID].sceneType;
-    if (IsEffectChainStop(sceneTypeTemp, sessionID)) {
-        AUDIO_INFO_LOG("sessionID: %{public}s sceneType: %{public}s: make init effect buffer",
-            sessionID.c_str(), sceneTypeTemp.c_str());
+    std::string sceneTypeTemp = sessionIDToEffectInfoMap_[streamId].sceneType;
+    if (IsEffectChainStop(sceneTypeTemp, streamId)) {
+        AUDIO_INFO_LOG("streamId: %{public}s sceneType: %{public}s: make init effect buffer",
+            streamId.c_str(), sceneTypeTemp.c_str());
         return InitAudioEffectChainDynamicInner(sceneTypeTemp);
     }
-    AUDIO_INFO_LOG("sessionID: %{public}s, don't need init effect buffer", sessionID.c_str());
+    AUDIO_INFO_LOG("streamId: %{public}s, don't need init effect buffer", streamId.c_str());
     return SUCCESS;
 }
 
-bool AudioEffectChainManager::IsEffectChainStop(const std::string &sceneType, const std::string &sessionID)
+bool AudioEffectChainManager::IsEffectChainStop(const std::string &sceneType, const std::string &streamId)
 {
     std::string sceneTypeAndDeviceKey = sceneType + "_&_" + GetDeviceTypeName();
     CHECK_AND_RETURN_RET_LOG(sceneTypeToEffectChainMap_.count(sceneTypeAndDeviceKey) > 0 &&
         sceneTypeToEffectChainMap_[sceneTypeAndDeviceKey] != nullptr, false, "null audioEffectChain");
     auto audioEffectChain = sceneTypeToEffectChainMap_[sceneTypeAndDeviceKey];
     for (auto it = sessionIDToEffectInfoMap_.begin(); it != sessionIDToEffectInfoMap_.end(); ++it) {
-        if (it->first == sessionID || it->second.sceneMode == "EFFECT_NONE") {
+        if (it->first == streamId || it->second.sceneMode == "EFFECT_NONE") {
             continue;
         }
         std::string sceneTypeTemp = it->second.sceneType;

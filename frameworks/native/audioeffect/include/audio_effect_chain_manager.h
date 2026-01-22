@@ -116,9 +116,9 @@ public:
     void ConstructEffectChainMgrMaps(const std::vector<EffectChain> &effectChains,
         const EffectChainManagerParam &effectChainManagerParam,
         const std::vector<std::shared_ptr<AudioEffectLibEntry>> &effectLibraryList);
-    bool CheckAndAddSessionID(const std::string &sessionID);
+    bool CheckAndAddSessionID(const std::string &streamId);
     int32_t CreateAudioEffectChainDynamic(const std::string &sceneType);
-    bool CheckAndRemoveSessionID(const std::string &sessionID);
+    bool CheckAndRemoveSessionID(const std::string &streamId);
     int32_t ReleaseAudioEffectChainDynamic(const std::string &sceneType);
     bool ExistAudioEffectChain(const std::string &sceneType, const std::string &effectMode);
     int32_t ApplyAudioEffectChain(const std::string &sceneType, std::unique_ptr<EffectBufferAttr> &bufferAttr);
@@ -128,13 +128,13 @@ public:
     int32_t InitAudioEffectChainDynamic(const std::string &sceneType);
     int32_t UpdateSpatializationState(AudioSpatializationState spatializationState);
     int32_t UpdateSpatialDeviceType(AudioSpatialDeviceType spatialDeviceType);
-    int32_t SessionInfoMapAdd(const std::string &sessionID, const SessionEffectInfo &info);
-    int32_t SessionInfoMapDelete(const std::string &sceneType, const std::string &sessionID);
+    int32_t SessionInfoMapAdd(const std::string &streamId, const SessionEffectInfo &info);
+    int32_t SessionInfoMapDelete(const std::string &sceneType, const std::string &streamId);
     int32_t ReturnEffectChannelInfo(const std::string &sceneType, uint32_t &channels, uint64_t &channelLayout);
     int32_t EffectRotationUpdate(const uint32_t rotationState);
     int32_t EffectVolumeUpdate();
-    int32_t StreamVolumeUpdate(const std::string sessionIDString, const float streamVolume);
-    uint32_t GetLatency(const std::string &sessionId);
+    int32_t StreamVolumeUpdate(const std::string streamIdString, const float streamVolume);
+    uint32_t GetLatency(const std::string &streamId);
     int32_t SetSpatializationSceneType(AudioSpatializationSceneType spatializationSceneType);
     int32_t SetEffectSystemVolume(const int32_t systemVolumeType, const float systemVolume);
     int32_t SetAbsVolumeStateToEffect(const bool absVolumeState);
@@ -151,7 +151,7 @@ public:
     int32_t SetAudioEffectProperty(const AudioEffectPropertyArray &propertyArray);
     int32_t GetAudioEffectProperty(AudioEffectPropertyArray &propertyArray);
     void UpdateStreamUsage();
-    int32_t InitEffectBuffer(const std::string &sessionID);
+    int32_t InitEffectBuffer(const std::string &streamId);
     int32_t QueryEffectChannelInfo(const std::string &sceneType, uint32_t &channels, uint64_t &channelLayout);
     void LoadEffectProperties();
     ProcessClusterOperation CheckProcessClusterInstances(const std::string &sceneType);
@@ -188,8 +188,8 @@ private:
     void SendAudioParamToHDI(HdiSetParamCommandCode code, const std::string &value, DeviceType device);
     void SendAudioParamToARM(HdiSetParamCommandCode code, const std::string &value);
     std::string GetDeviceTypeName();
-    bool IsEffectChainStop(const std::string &sceneType, const std::string &sessionID);
-    int32_t InitEffectBufferInner(const std::string &sessionID);
+    bool IsEffectChainStop(const std::string &sceneType, const std::string &streamId);
+    int32_t InitEffectBufferInner(const std::string &streamId);
     int32_t InitAudioEffectChainDynamicInner(const std::string &sceneType);
     int32_t QueryEffectChannelInfoInner(const std::string &sceneType, uint32_t &channels, uint64_t &channelLayout);
     int32_t SetAbsVolumeStateToEffectInner(const bool absVolumeState);

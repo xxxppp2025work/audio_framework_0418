@@ -40,7 +40,7 @@ enum BadDataTransferType {
 struct AudioRendererDataTransferStateChangeInfo : public Parcelable {
     int32_t clientPid;                              // client pid
     int32_t clientUID;                              // client uid
-    int32_t sessionId;                              // session id
+    uint32_t streamId;                              // stream id
     StreamUsage streamUsage;                        // stream type
     DataTransferStateChangeType stateChangeType;
     bool isBackground;
@@ -52,7 +52,7 @@ struct AudioRendererDataTransferStateChangeInfo : public Parcelable {
     bool Marshalling(Parcel &parcel) const override
     {
         bool ret =  parcel.WriteInt32(clientPid) && parcel.WriteInt32(clientUID) &&
-            parcel.WriteInt32(sessionId) && parcel.WriteInt32(static_cast<int32_t>(streamUsage)) &&
+            parcel.WriteUint32(streamId) && parcel.WriteInt32(static_cast<int32_t>(streamUsage)) &&
             parcel.WriteUint32(static_cast<int32_t>(stateChangeType)) &&
             parcel.WriteBool(isBackground) && parcel.WriteInt32(static_cast<int32_t>(audioMode));
 
@@ -71,7 +71,7 @@ struct AudioRendererDataTransferStateChangeInfo : public Parcelable {
 
         info->clientPid = parcel.ReadInt32();
         info->clientUID = parcel.ReadInt32();
-        info->sessionId = parcel.ReadInt32();
+        info->streamId = parcel.ReadUint32();
         info->streamUsage = static_cast<StreamUsage>(parcel.ReadInt32());
         info->stateChangeType = static_cast<DataTransferStateChangeType>(parcel.ReadInt32());
         info->isBackground = parcel.ReadBool();
@@ -126,7 +126,7 @@ public:
 
     virtual void OnDataTransferStateChange(const AudioRendererDataTransferStateChangeInfo &info) = 0;
 
-    virtual void OnMuteStateChange(const int32_t &uid, const uint32_t &sessionId, const bool &isMuted) = 0;
+    virtual void OnMuteStateChange(const int32_t &uid, const uint32_t &streamId, const bool &isMuted) = 0;
 };
 
 class DataTransferStateChangeCallbackInner {
@@ -137,7 +137,7 @@ public:
         const AudioRendererDataTransferStateChangeInfo &info) = 0;
 
     virtual void OnMuteStateChange(const int32_t &callbackId, const int32_t &uid,
-        const uint32_t &sessionId, const bool &isMuted) = 0;
+        const uint32_t &streamId, const bool &isMuted) = 0;
 };
 } // namespace AudioStandard
 } // namespace OHOS

@@ -138,7 +138,7 @@ public:
 
     virtual RestoreStatus SetRestoreStatus(RestoreStatus restoreStatus) = 0;
 
-    virtual void SaveAdjustStreamVolumeInfo(float volume, uint32_t sessionId, std::string adjustTime,
+    virtual void SaveAdjustStreamVolumeInfo(float volume, uint32_t streamId, std::string adjustTime,
         uint32_t code) = 0;
 
     virtual int32_t RegisterThreadPriority(pid_t tid, const std::string &bundleName, BoostTriggerMethod method,

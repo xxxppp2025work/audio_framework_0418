@@ -26,9 +26,9 @@ class CapturerClockManager {
 public:
     static CapturerClockManager &GetInstance(void);
 
-    std::shared_ptr<CapturerClock> CreateCapturerClock(uint32_t sessionId, uint32_t sampleRate);
-    void DeleteCapturerClock(uint32_t sessionId);
-    std::shared_ptr<CapturerClock> GetCapturerClock(uint32_t sessionId);
+    std::shared_ptr<CapturerClock> CreateCapturerClock(uint32_t streamId, uint32_t sampleRate);
+    void DeleteCapturerClock(uint32_t streamId);
+    std::shared_ptr<CapturerClock> GetCapturerClock(uint32_t streamId);
 
     bool RegisterAudioSourceClock(uint32_t captureId, std::shared_ptr<AudioSourceClock> clock);
     void DeleteAudioSourceClock(uint32_t captureId);

@@ -1244,7 +1244,7 @@ int32_t AudioCoreService::GetProcessDeviceInfoBySessionId(uint32_t sessionId,
     return SUCCESS;
 }
 
-uint32_t AudioCoreService::GenerateSessionId()
+uint32_t AudioCoreService::GenerateStreamId()
 {
     return AudioStreamIdAllocator::GetAudioStreamIdAllocator().GenerateStreamId();
 }

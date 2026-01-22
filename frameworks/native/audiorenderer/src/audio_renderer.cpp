@@ -591,12 +591,12 @@ int32_t AudioRendererPrivate::InitOutputDeviceChangeCallback()
 
     outputDeviceChangeCallback_->SetAudioRendererObj(weak_from_this());
 
-    uint32_t sessionId;
-    int32_t ret = GetAudioStreamIdInner(sessionId);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Get sessionId failed");
+    uint32_t streamId;
+    int32_t ret = GetAudioStreamIdInner(streamId);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Get streamId failed");
 
-    usedSessionId_.push_back(sessionId);
-    ret = AudioPolicyManager::GetInstance().RegisterDeviceChangeWithInfoCallback(sessionId,
+    usedSessionId_.push_back(streamId);
+    ret = AudioPolicyManager::GetInstance().RegisterDeviceChangeWithInfoCallback(streamId,
         outputDeviceChangeCallback_);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Register failed");
 
@@ -607,7 +607,7 @@ void AudioRendererPrivate::InitAudioRouteCallback()
 {
     audioRouteCallback_ = audioRouteCallback_ == nullptr ? std::make_shared<AudioRouteCallbackImpl>(weak_from_this()) :
         audioRouteCallback_;
-    AUDIO_INFO_LOG("set audio route callback, sessionId: %{public}u", sessionID_);
+    AUDIO_INFO_LOG("set audio route callback, streamId: %{public}u", sessionID_);
     AudioPolicyManager::GetInstance().SetAudioRouteCallback(sessionID_, audioRouteCallback_, appInfo_.appUid);
 }
 
@@ -1000,10 +1000,10 @@ void AudioRendererPrivate::UnsetRendererPeriodPositionCallback()
     currentStream->UnsetRendererPeriodPositionCallback();
 }
 
-bool AudioRendererPrivate::IsAllowedStartBackground(uint32_t sessionId, StreamUsage streamUsage, bool &silentControl)
+bool AudioRendererPrivate::IsAllowedStartBackground(uint32_t streamId, StreamUsage streamUsage, bool &silentControl)
 {
     bool ret = AudioPolicyManager::GetInstance().IsAllowedPlayback(
-        appInfo_.appUid, appInfo_.appPid, sessionId, streamUsage, silentControl);
+        appInfo_.appUid, appInfo_.appPid, streamId, streamUsage, silentControl);
     if (ret) {
         AUDIO_INFO_LOG("AVSession IsAudioPlaybackAllowed is: %{public}d", ret);
         return ret;
@@ -1217,7 +1217,7 @@ bool AudioRendererPrivate::Start(StateChangeCmdType cmdType)
     CHECK_AND_CALL_FUNC_RETURN_RET(!isSwitching_, false,
         HILOG_COMM_ERROR("[Start]Start failed. Switching state: %{public}d", isSwitching_));
 
-    if (audioInterrupt_.audioFocusType.streamType == STREAM_DEFAULT || audioInterrupt_.streamId == INVALID_SESSION_ID) {
+    if (audioInterrupt_.audioFocusType.streamType == STREAM_DEFAULT || audioInterrupt_.streamId == STREAM_ID_INVALID) {
         return false;
     }
 
@@ -1773,14 +1773,14 @@ InterruptCallbackEvent AudioRendererInterruptCallbackImpl::HandleAndNotifyForced
                 (void)audioStream_->SetDuckVolume(1.0f);
                 isForcePaused_ = true;
             } else {
-                AUDIO_WARNING_LOG("sessionId: %{public}u, state: %{public}d. No need to pause",
+                AUDIO_WARNING_LOG("streamId: %{public}u, state: %{public}d. No need to pause",
                     sessionID_, static_cast<int32_t>(currentState));
                 return NO_EVENT;
             }
             break;
         case INTERRUPT_HINT_RESUME:
             if ((currentState != PAUSED && currentState != PREPARED) || !isForcePaused_) {
-                AUDIO_WARNING_LOG("sessionId: %{public}u, State: %{public}d or not force pause before",
+                AUDIO_WARNING_LOG("streamId: %{public}u, State: %{public}d or not force pause before",
                     sessionID_, static_cast<int32_t>(currentState));
                 return NO_EVENT;
             }
@@ -1848,7 +1848,7 @@ void AudioRendererInterruptCallbackImpl::OnInterrupt(const InterruptEventInterna
     if (audioStream_ != nullptr) {
         audioStream_->GetAudioSessionID(sessionID_);
     }
-    HILOG_COMM_INFO("[OnInterrupt]sessionId: %{public}u, forceType: %{public}d, hintType: %{public}d",
+    HILOG_COMM_INFO("[OnInterrupt]streamId: %{public}u, forceType: %{public}d, hintType: %{public}d",
         sessionID_, forceType, interruptEvent.hintType);
 
     if (forceType != INTERRUPT_FORCE) { // INTERRUPT_SHARE
@@ -2113,15 +2113,15 @@ float AudioRendererPrivate::GetMaxStreamVolume() const
 int32_t AudioRendererPrivate::GetCurrentOutputDevices(AudioDeviceDescriptor &deviceInfo) const
 {
     std::vector<std::shared_ptr<AudioRendererChangeInfo>> audioRendererChangeInfos;
-    uint32_t sessionId = static_cast<uint32_t>(-1);
-    int32_t ret = GetAudioStreamId(sessionId);
-    CHECK_AND_RETURN_RET_LOG(!ret, ret, " Get sessionId failed");
+    uint32_t streamId = static_cast<uint32_t>(-1);
+    int32_t ret = GetAudioStreamId(streamId);
+    CHECK_AND_RETURN_RET_LOG(!ret, ret, " Get streamId failed");
 
     ret = AudioPolicyManager::GetInstance().GetCurrentRendererChangeInfos(audioRendererChangeInfos);
     CHECK_AND_RETURN_RET_LOG(!ret, ret, "Get Current Renderer devices failed");
 
     for (auto it = audioRendererChangeInfos.begin(); it != audioRendererChangeInfos.end(); it++) {
-        if ((*it)->sessionId == static_cast<int32_t>(sessionId)) {
+        if ((*it)->sessionId == static_cast<int32_t>(streamId)) {
             deviceInfo = (*it)->outputDeviceInfo;
         }
     }
@@ -2401,7 +2401,7 @@ bool AudioRendererPrivate::FinishOldStream(IAudioStream::StreamClass targetClass
         HILOG_COMM_INFO("[FinishOldStream]Server died, reset session id: %{public}d",
             switchInfo.params.originalSessionId);
         switchInfo.params.originalSessionId = 0;
-        switchInfo.sessionId = 0;
+        switchInfo.streamId = 0;
         switchInfo.lastFramePosAndTimePairWithSpeed[Timestamp::Timestampbase::MONOTONIC].first =
             switchInfo.unprocessSamples;
         switchInfo.lastFramePosAndTimePairWithSpeed[Timestamp::Timestampbase::BOOTTIME].first =
@@ -2452,7 +2452,7 @@ bool AudioRendererPrivate::GenerateNewStream(IAudioStream::StreamClass targetCla
     if (!switchResult && switchInfo.rendererInfo.originalFlag != AUDIO_FLAG_NORMAL) {
         AUDIO_ERR_LOG("Re-create stream failed, create normal ipc stream");
         if (restoreInfo.restoreReason == SERVER_DIED) {
-            switchInfo.sessionId = switchInfo.params.originalSessionId;
+            switchInfo.streamId = switchInfo.params.originalSessionId;
             streamDesc->sessionId_ = switchInfo.params.originalSessionId;
         }
         streamDesc->rendererInfo_.forceToNormal = true;
@@ -2575,7 +2575,7 @@ std::shared_ptr<AudioStreamDescriptor> AudioRendererPrivate::GenerateStreamDesc(
     streamInfo.encoding = static_cast<AudioEncodingType>(switchInfo.params.encoding);
     streamInfo.channelLayout = static_cast<AudioChannelLayout>(switchInfo.params.channelLayout);
     streamDesc->rendererInfo_ = switchInfo.rendererInfo;
-    streamDesc->sessionId_ = switchInfo.sessionId;
+    streamDesc->sessionId_ = switchInfo.streamId;
     streamDesc->oldOriginalFlag_ = switchInfo.rendererInfo.originalFlag;
 
     // update with restoreInfo
@@ -2613,7 +2613,7 @@ void AudioRendererPrivate::WriteSwitchStreamLogMsg()
 }
 
 void OutputDeviceChangeWithInfoCallbackImpl::OnDeviceChangeWithInfo(
-    const uint32_t sessionId, const AudioDeviceDescriptor &deviceInfo, const AudioStreamDeviceChangeReasonExt reason)
+    const uint32_t streamId, const AudioDeviceDescriptor &deviceInfo, const AudioStreamDeviceChangeReasonExt reason)
 {
     AUDIO_INFO_LOG("OnRendererStateChange");
     std::vector<std::shared_ptr<AudioRendererOutputDeviceChangeCallback>> callbacks;
@@ -2629,16 +2629,16 @@ void OutputDeviceChangeWithInfoCallbackImpl::OnDeviceChangeWithInfo(
         }
     }
 
-    AUDIO_INFO_LOG("sessionId: %{public}u, deviceType: %{public}d reason: %{public}d size: %{public}zu",
-        sessionId, static_cast<int>(deviceInfo.deviceType_), static_cast<int>(reason), callbacks.size());
+    AUDIO_INFO_LOG("streamId: %{public}u, deviceType: %{public}d reason: %{public}d size: %{public}zu",
+        streamId, static_cast<int>(deviceInfo.deviceType_), static_cast<int>(reason), callbacks.size());
 }
 
 // NOTIFY: Possible audioRendererPrivate destruction here.
-void OutputDeviceChangeWithInfoCallbackImpl::OnRecreateStreamEvent(const uint32_t sessionId, const int32_t streamFlag,
+void OutputDeviceChangeWithInfoCallbackImpl::OnRecreateStreamEvent(const uint32_t streamId, const int32_t streamFlag,
     const AudioStreamDeviceChangeReasonExt reason)
 {
     std::unique_lock<std::mutex> lock(audioRendererObjMutex_);
-    AUDIO_INFO_LOG("Enter, session id: %{public}d, stream flag: %{public}d", sessionId, streamFlag);
+    AUDIO_INFO_LOG("Enter, session id: %{public}d, stream flag: %{public}d", streamId, streamFlag);
     auto sharedptrRenderer = renderer_.lock();
     CHECK_AND_RETURN_LOG(sharedptrRenderer != nullptr, "renderer_ is nullptr");
     lock.unlock();
@@ -2907,10 +2907,10 @@ void AudioRendererPrivate::InitLatencyMeasurement(const AudioStreamParams &audio
         return;
     }
     std::string bundleName = audioStream_->GetBundleName();
-    uint32_t sessionId = 0;
-    audioStream_->GetAudioSessionID(sessionId);
+    uint32_t streamId = 0;
+    audioStream_->GetAudioSessionID(streamId);
     latencyMeasurement_ = std::make_shared<AudioLatencyMeasurement>(audioStreamParams.samplingRate,
-        audioStreamParams.channels, audioStreamParams.format, bundleName, sessionId);
+        audioStreamParams.channels, audioStreamParams.format, bundleName, streamId);
 }
 
 // Inner function. Must be called with AudioRendererPrivate::rendererMutex_
@@ -3235,15 +3235,15 @@ int32_t AudioRendererPrivate::GetCurrentBackMuteStatus(bool &backMute)
 {
     // gain background mute status for stream
     std::vector<std::shared_ptr<AudioRendererChangeInfo>> audioRendererChangeInfos;
-    uint32_t sessionId = static_cast<uint32_t>(-1);
-    int32_t ret = GetAudioStreamIdInner(sessionId);
-    CHECK_AND_RETURN_RET_LOG(!ret, ret, " Get sessionId failed");
+    uint32_t streamId = static_cast<uint32_t>(-1);
+    int32_t ret = GetAudioStreamIdInner(streamId);
+    CHECK_AND_RETURN_RET_LOG(!ret, ret, " Get streamId failed");
 
     ret = AudioPolicyManager::GetInstance().GetCurrentRendererChangeInfos(audioRendererChangeInfos);
     CHECK_AND_RETURN_RET_LOG(!ret, ret, "Get Current Renderer backMute failed");
 
     for (auto it = audioRendererChangeInfos.begin(); it != audioRendererChangeInfos.end(); it++) {
-        if ((*it)->sessionId == static_cast<int32_t>(sessionId)) {
+        if ((*it)->sessionId == static_cast<int32_t>(streamId)) {
             backMute = (*it)->backMute;
         }
     }

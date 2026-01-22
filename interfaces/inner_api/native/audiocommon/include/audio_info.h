@@ -378,12 +378,12 @@ enum AdjustStreamVolume {
 
 struct AdjustStreamVolumeInfo {
     float volume;
-    uint32_t sessionId;
+    uint32_t streamId;
     std::string invocationTime;
 };
 
 struct StreamVolumeParams {
-    uint32_t sessionId;
+    uint32_t streamId;
     int32_t streamType;
     int32_t streamUsage;
     int32_t uid;
@@ -1288,7 +1288,7 @@ struct StreamSwitchingInfo {
 };
 
 struct AudioRegisterTrackerInfo {
-    uint32_t sessionId;
+    uint32_t streamId;
     int32_t clientPid;
     State state;
     AudioRendererInfo rendererInfo;
@@ -1594,7 +1594,7 @@ enum SwitchState {
 };
 
 struct SwitchStreamInfo {
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
     int32_t callerUid = INVALID_UID;
     int32_t appUid = INVALID_UID;
     int32_t appPid = 0;
@@ -1602,7 +1602,7 @@ struct SwitchStreamInfo {
     CapturerState nextState = CAPTURER_INVALID;
     bool operator==(const SwitchStreamInfo& info) const
     {
-        return sessionId == info.sessionId && callerUid == info.callerUid &&
+        return streamId == info.streamId && callerUid == info.callerUid &&
             appUid == info.appUid && appPid == info.appPid && appTokenId == info.appTokenId;
     }
     bool operator!=(const SwitchStreamInfo& info) const
@@ -1612,8 +1612,8 @@ struct SwitchStreamInfo {
 
     bool operator<(const SwitchStreamInfo& info) const
     {
-        if (sessionId != info.sessionId) {
-            return sessionId < info.sessionId;
+        if (streamId != info.streamId) {
+            return streamId < info.streamId;
         }
         if (callerUid != info.callerUid) {
             return callerUid < info.callerUid;

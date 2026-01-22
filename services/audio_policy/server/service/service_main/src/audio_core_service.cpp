@@ -197,9 +197,9 @@ int32_t AudioCoreService::CreateRendererClient(std::shared_ptr<AudioStreamDescri
 {
     CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, ERR_NULL_POINTER, "stream desc is nullptr");
     if (sessionId == 0) {
-        streamDesc->sessionId_ = GenerateSessionId();
+        streamDesc->sessionId_ = GenerateStreamId();
         sessionId = streamDesc->sessionId_;
-        AUDIO_INFO_LOG("Generate session id %{public}u for stream", sessionId);
+        AUDIO_INFO_LOG("Generate stream id %{public}u for stream", sessionId);
     }
 
     ClientTypeManager::GetInstance()->GetAndSaveClientType(GetRealUid(streamDesc),
@@ -243,9 +243,9 @@ int32_t AudioCoreService::CreateCapturerClient(
 {
     CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, ERR_INVALID_PARAM, "streamDesc is nullptr");
     if (sessionId == 0) {
-        streamDesc->sessionId_ = GenerateSessionId();
+        streamDesc->sessionId_ = GenerateStreamId();
         sessionId = streamDesc->sessionId_;
-        AUDIO_INFO_LOG("Generate sessionId: %{public}u for stream", sessionId);
+        AUDIO_INFO_LOG("Generate streamId: %{public}u for stream", sessionId);
     }
     AUDIO_INFO_LOG("[DeviceFetchStart] for stream %{public}d", sessionId);
 

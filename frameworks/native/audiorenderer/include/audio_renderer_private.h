@@ -32,7 +32,6 @@
 
 namespace OHOS {
 namespace AudioStandard {
-constexpr uint32_t INVALID_SESSION_ID = static_cast<uint32_t>(-1);
 class RendererPolicyServiceDiedCallback;
 class OutputDeviceChangeWithInfoCallbackImpl;
 class FormatUnsupportedErrorCallbackImpl;
@@ -65,7 +64,7 @@ public:
     bool Flush() const override;
     bool Release() override;
     int32_t GetBufferSize(size_t &bufferSize) const override;
-    int32_t GetAudioStreamId(uint32_t &sessionID) const override;
+    int32_t GetAudioStreamId(uint32_t &streamId) const override;
     int32_t SetAudioRendererDesc(AudioRendererDesc audioRendererDesc) override;
     int32_t SetStreamType(AudioStreamType audioStreamType) override;
     int32_t SetVolume(float volume) const override;
@@ -236,12 +235,12 @@ private:
     void WriteUnderrunEvent() const;
     bool IsDirectVoipParams(const AudioStreamParams &audioStreamParams);
     void UpdateAudioInterruptStrategy(float volume, bool setVolume) const;
-    bool IsAllowedStartBackground(uint32_t sessionId, StreamUsage streamUsage, bool &silentControl);
+    bool IsAllowedStartBackground(uint32_t streamId, StreamUsage streamUsage, bool &silentControl);
     bool GetStartStreamResult(StateChangeCmdType cmdType);
     void UpdateFramesWritten();
     RendererState GetStatusInner() const;
     void SetAudioPrivacyTypeInner(AudioPrivacyType privacyType);
-    int32_t GetAudioStreamIdInner(uint32_t &sessionID) const;
+    int32_t GetAudioStreamIdInner(uint32_t &streamId) const;
     float GetVolumeInner() const;
     uint32_t GetUnderflowCountInner() const;
     int32_t UnsetOffloadModeInner() const;
@@ -269,7 +268,7 @@ private:
     AppInfo appInfo_ = {};
     AudioInterrupt audioInterrupt_ = {STREAM_USAGE_UNKNOWN, CONTENT_TYPE_UNKNOWN,
         {AudioStreamType::STREAM_DEFAULT, SourceType::SOURCE_TYPE_INVALID, true}, 0};
-    uint32_t sessionID_ = INVALID_SESSION_ID;
+    uint32_t streamId_ = STREAM_ID_INVALID;
     std::shared_ptr<AudioRendererProxyObj> rendererProxyObj_;
     FILE *dumpFile_ = nullptr;
     std::shared_ptr<AudioRendererErrorCallback> audioRendererErrorCallback_ = nullptr;
@@ -338,7 +337,7 @@ private:
     AudioInterrupt audioInterrupt_ {};
     bool isForcePaused_ = false;
     bool isForceDucked_ = false;
-    uint32_t sessionID_ = INVALID_SESSION_ID;
+    uint32_t streamId_ = STREAM_ID_INVALID;
     std::mutex mutex_;
     bool switching_ = false;
     std::condition_variable switchStreamCv_;
@@ -361,10 +360,10 @@ public:
     OutputDeviceChangeWithInfoCallbackImpl() = default;
     virtual ~OutputDeviceChangeWithInfoCallbackImpl() = default;
 
-    void OnDeviceChangeWithInfo(const uint32_t sessionId, const AudioDeviceDescriptor &deviceInfo,
+    void OnDeviceChangeWithInfo(const uint32_t streamId, const AudioDeviceDescriptor &deviceInfo,
         const AudioStreamDeviceChangeReasonExt reason) override;
 
-    void OnRecreateStreamEvent(const uint32_t sessionId, const int32_t streamFlag,
+    void OnRecreateStreamEvent(const uint32_t streamId, const int32_t streamFlag,
         const AudioStreamDeviceChangeReasonExt reason) override;
 
     void SaveCallback(const std::shared_ptr<AudioRendererOutputDeviceChangeCallback> &callback)

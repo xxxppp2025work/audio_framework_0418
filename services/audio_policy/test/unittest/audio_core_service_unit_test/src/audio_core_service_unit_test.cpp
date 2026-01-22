@@ -490,13 +490,13 @@ HWTEST_F(AudioCoreServiceUnitTest, GetProcessDeviceInfoBySessionId_001, TestSize
 
 /**
 * @tc.name  : Test AudioCoreService.
-* @tc.number: GenerateSessionId_001
-* @tc.desc  : Test GenerateSessionId in general scenarios.
+* @tc.number: GenerateStreamId_001
+* @tc.desc  : Test GenerateStreamId in general scenarios.
 */
-HWTEST_F(AudioCoreServiceUnitTest, GenerateSessionId_001, TestSize.Level1)
+HWTEST_F(AudioCoreServiceUnitTest, GenerateStreamId_001, TestSize.Level1)
 {
-    AUDIO_INFO_LOG("AudioCoreServiceUnitTest GenerateSessionId_001 start");
-    auto result = GetServerPtr()->eventEntry_->GenerateSessionId();
+    AUDIO_INFO_LOG("AudioCoreServiceUnitTest GenerateStreamId_001 start");
+    auto result = GetServerPtr()->eventEntry_->GenerateStreamId();
     EXPECT_NE(result, 0);
 }
 

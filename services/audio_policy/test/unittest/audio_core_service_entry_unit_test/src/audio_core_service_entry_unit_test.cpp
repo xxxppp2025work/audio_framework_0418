@@ -290,7 +290,7 @@ HWTEST(AudioCoreServiceEntryTest, AudioCoreService_012, TestSize.Level1)
 /**
  * @tc.name  : Test AudioCoreService.
  * @tc.number: AudioCoreService_013
- * @tc.desc  : Test AudioCoreService::EventEntry::GenerateSessionId()
+ * @tc.desc  : Test AudioCoreService::EventEntry::GenerateStreamId()
  */
 HWTEST(AudioCoreServiceEntryTest, AudioCoreService_013, TestSize.Level1)
 {
@@ -299,7 +299,7 @@ HWTEST(AudioCoreServiceEntryTest, AudioCoreService_013, TestSize.Level1)
     auto eventEntry = std::make_shared<AudioCoreService::EventEntry>(audioCoreService);
     EXPECT_NE(eventEntry, nullptr);
 
-    auto ret = eventEntry->GenerateSessionId();
+    auto ret = eventEntry->GenerateStreamId();
     EXPECT_NE(ret, 0);
 }
 

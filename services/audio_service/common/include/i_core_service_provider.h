@@ -36,7 +36,7 @@ public:
     virtual std::string GetModuleNameBySessionId(uint32_t sessionID) = 0;
     virtual int32_t GetProcessDeviceInfoBySessionId(uint32_t sessionID, AudioDeviceDescriptor &deviceInfo,
         AudioStreamInfo &streamInfo, bool &isUltraFast, bool isReloadProcess) = 0;
-    virtual uint32_t GenerateSessionId() = 0;
+    virtual uint32_t GenerateStreamId() = 0;
     virtual int32_t SetWakeUpAudioCapturerFromAudioServer(const AudioProcessConfig &config) = 0;
 
     virtual ~ICoreServiceProvider() = default;
