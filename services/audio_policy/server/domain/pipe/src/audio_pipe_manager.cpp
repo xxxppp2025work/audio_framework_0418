@@ -850,5 +850,17 @@ bool AudioPipeManager::IsStreamUltraFast(uint32_t sessionId)
     }
     return false;
 }
+
+bool AudioPipeManager::IsOnPrimaryAdapter(uint32_t sessionId)
+{
+    std::shared_lock<std::shared_mutex> pLock(pipeListLock_);
+    for (auto &pipeInfo : curPipeList_) {
+        CHECK_AND_CONTINUE_LOG(pipeInfo != nullptr, "pipeInfo is nullptr");
+        if (pipeInfo->adapterName_ == ADAPTER_TYPE_PRIMARY && pipeInfo->streamDescMap_.count(sessionId) > 0) {
+            return true;
+        }
+    }
+    return false;
+}
 } // namespace AudioStandard
 } // namespace OHOS
