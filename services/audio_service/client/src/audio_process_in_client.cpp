@@ -90,7 +90,7 @@ public:
     int32_t Release(bool isSwitchStream = false) override;
 
     // methods for support IAudioStream
-    int32_t GetSessionID(uint32_t &sessionID) override;
+    int32_t GetSessionID(uint32_t &streamId) override;
 
     bool GetAudioTime(uint32_t &framePos, int64_t &sec, int64_t &nanoSec) override;
 
@@ -144,7 +144,7 @@ public:
 
     RestoreStatus SetRestoreStatus(RestoreStatus restoreStatus) override;
 
-    void SaveAdjustStreamVolumeInfo(float volume, uint32_t sessionId, std::string adjustTime, uint32_t code) override;
+    void SaveAdjustStreamVolumeInfo(float volume, uint32_t streamId, std::string adjustTime, uint32_t code) override;
 
     int32_t RegisterThreadPriority(pid_t tid, const std::string &bundleName, BoostTriggerMethod method,
         ThreadPriorityConfig threadPriority) override;
@@ -250,7 +250,7 @@ private:
     size_t clientSpanSizeInFrame_ = 240;
     sptr<IAudioProcess> processProxy_ = nullptr;
     std::shared_ptr<OHAudioBufferBase> audioBuffer_ = nullptr;
-    uint32_t sessionId_ = 0;
+    uint32_t streamId_ = 0;
     bool isVoipMmap_ = false;
 
     uint32_t totalSizeInFrame_ = 0;
@@ -344,8 +344,8 @@ sptr<IStandardAudioService> gAudioServerProxy = nullptr;
 AudioProcessInClientInner::AudioProcessInClientInner(const sptr<IAudioProcess> &ipcProxy, bool isVoipMmap)
     : processProxy_(ipcProxy), isVoipMmap_(isVoipMmap)
 {
-    processProxy_->GetSessionId(sessionId_);
-    AUDIO_INFO_LOG("Construct with sessionId: %{public}d", sessionId_);
+    processProxy_->GetStreamId()(streamId_);
+    AUDIO_INFO_LOG("Construct with streamId: %{public}d", streamId_);
 }
 
 const sptr<IStandardAudioService> AudioProcessInClientInner::GetAudioServerProxy()
@@ -434,9 +434,9 @@ AudioProcessInClientInner::~AudioProcessInClientInner()
     AUDIO_INFO_LOG("[%{public}s] volume data counts: %{public}" PRId64, logUtilsTag_.c_str(), volumeDataCount_);
 }
 
-int32_t AudioProcessInClientInner::GetSessionID(uint32_t &sessionID)
+int32_t AudioProcessInClientInner::GetSessionID(uint32_t &streamId)
 {
-    sessionID = sessionId_;
+    streamId = streamId_;
     return SUCCESS;
 }
 
@@ -496,7 +496,7 @@ int32_t AudioProcessInClientInner::SetVolume(float vol)
     int32_t volumeInt = static_cast<int32_t>(vol * PROCESS_VOLUME_MAX);
     int32_t ret = SetVolume(volumeInt);
     if (ret == SUCCESS) {
-        SaveAdjustStreamVolumeInfo(vol, sessionId_, GetTime(),
+        SaveAdjustStreamVolumeInfo(vol, streamId_, GetTime(),
             static_cast<uint32_t>(AdjustStreamVolume::STREAM_VOLUME_INFO));
         volumeInFloat_ = vol;
 
@@ -536,7 +536,7 @@ int32_t AudioProcessInClientInner::SetDuckVolume(float vol)
     float maxVol = 1.0f;
     CHECK_AND_RETURN_RET_LOG(vol >= minVol && vol <= maxVol, ERR_INVALID_PARAM,
         "SetDuckVolume failed to with invalid volume:%{public}f", vol);
-    SaveAdjustStreamVolumeInfo(vol, sessionId_, GetTime(),
+    SaveAdjustStreamVolumeInfo(vol, streamId_, GetTime(),
         static_cast<uint32_t>(AdjustStreamVolume::DUCK_VOLUME_INFO));
     duckVolumeInFloat_ = vol;
 
@@ -715,7 +715,7 @@ static size_t GetFormatSize(const AudioStreamInfo &info)
 
 void AudioProcessInClientInner::InitPlaybackThread(std::weak_ptr<FastAudioStream> weakStream)
 {
-    logUtilsTag_ = "ProcessClientPlay::" + std::to_string(sessionId_);
+    logUtilsTag_ = "ProcessClientPlay::" + std::to_string(streamId_);
 #ifdef SUPPORT_LOW_LATENCY
     std::shared_ptr<FastAudioStream> fastStream = weakStream.lock();
     CHECK_AND_RETURN_LOG(fastStream != nullptr, "fast stream is null");
@@ -732,7 +732,7 @@ void AudioProcessInClientInner::InitPlaybackThread(std::weak_ptr<FastAudioStream
         uint64_t curWritePos = 0;
         std::shared_ptr<FastAudioStream> strongStream = weakStream.lock();
         strongStream->SetCallbackLoopTid(gettid());
-        AUDIO_INFO_LOG("Callback loop of session %{public}u start", sessionId_);
+        AUDIO_INFO_LOG("Callback loop of session %{public}u start", streamId_);
         processProxy_->RegisterThreadPriority(
             gettid(),
             AppBundleManager::GetSelfBundleName(processConfig_.appInfo.appUid),
@@ -752,7 +752,7 @@ void AudioProcessInClientInner::InitPlaybackThread(std::weak_ptr<FastAudioStream
 
 void AudioProcessInClientInner::InitRecordThread(std::weak_ptr<FastAudioStream> weakStream)
 {
-    logUtilsTag_ = "ProcessClientRec::" + std::to_string(sessionId_);
+    logUtilsTag_ = "ProcessClientRec::" + std::to_string(streamId_);
 #ifdef SUPPORT_LOW_LATENCY
     std::shared_ptr<FastAudioStream> fastStream = weakStream.lock();
     CHECK_AND_RETURN_LOG(fastStream != nullptr, "fast stream is null");
@@ -764,7 +764,7 @@ void AudioProcessInClientInner::InitRecordThread(std::weak_ptr<FastAudioStream> 
         int64_t clientReadCost = 0;
         std::shared_ptr<FastAudioStream> strongStream = weakStream.lock();
         strongStream->SetCallbackLoopTid(gettid());
-        AUDIO_INFO_LOG("Callback loop of session %{public}u start", sessionId_);
+        AUDIO_INFO_LOG("Callback loop of session %{public}u start", streamId_);
         processProxy_->RegisterThreadPriority(
             gettid(),
             AppBundleManager::GetSelfBundleName(processConfig_.appInfo.appUid),
@@ -1127,7 +1127,7 @@ int32_t AudioProcessInClientInner::Start()
     AudioSampleFormat format = processConfig_.streamInfo.format;
     AudioChannel channels = processConfig_.streamInfo.channels;
     // eg: 100005_dump_process_client_play/rec_audio_48000_2_1.pcm
-    std::string dumpFileName = std::to_string(sessionId_);
+    std::string dumpFileName = std::to_string(streamId_);
     dumpFileName += processConfig_.audioMode == AUDIO_MODE_PLAYBACK ?
         "_dump_process_client_play_audio_" : "_dump_process_client_rec_audio_";
     dumpFileName += (std::to_string(samplingRate) + '_' + std::to_string(channels) + '_' + std::to_string(format) +
@@ -1409,7 +1409,7 @@ int64_t AudioProcessInClientInner::GetPredictNextHandleTime(uint64_t posInFrame,
 
 void AudioProcessInClientInner::CallExitStandBy()
 {
-    Trace trace("AudioProcessInClient::CallExitStandBy::" + std::to_string(sessionId_));
+    Trace trace("AudioProcessInClient::CallExitStandBy::" + std::to_string(streamId_));
     int32_t result = processProxy_->Start();
     StreamStatus targetStatus = StreamStatus::STREAM_STARTING;
     bool ret = streamStatus_->compare_exchange_strong(targetStatus, StreamStatus::STREAM_RUNNING);
@@ -1762,11 +1762,11 @@ RestoreStatus AudioProcessInClientInner::SetRestoreStatus(RestoreStatus restoreS
     return audioBuffer_->SetRestoreStatus(restoreStatus);
 }
 
-void AudioProcessInClientInner::SaveAdjustStreamVolumeInfo(float volume, uint32_t sessionId, std::string adjustTime,
+void AudioProcessInClientInner::SaveAdjustStreamVolumeInfo(float volume, uint32_t streamId, std::string adjustTime,
     uint32_t code)
 {
     CHECK_AND_RETURN_LOG(processProxy_ != nullptr, "processProxy_ is null.");
-    processProxy_->SaveAdjustStreamVolumeInfo(volume, sessionId, adjustTime, code);
+    processProxy_->SaveAdjustStreamVolumeInfo(volume, streamId, adjustTime, code);
 }
 
 int32_t AudioProcessInClientInner::RegisterThreadPriority(pid_t tid, const std::string &bundleName,

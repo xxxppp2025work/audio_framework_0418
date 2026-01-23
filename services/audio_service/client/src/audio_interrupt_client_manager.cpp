@@ -153,15 +153,15 @@ int32_t AudioInterruptClientManager::DeactivateAudioInterrupt(const AudioInterru
     return AudioPolicyManager::GetInstance().DeactivateAudioInterrupt(audioInterrupt);
 }
 
-int32_t AudioInterruptClientManager::SetAudioInterruptCallback(const uint32_t sessionID,
+int32_t AudioInterruptClientManager::SetAudioInterruptCallback(const uint32_t streamId,
     const std::shared_ptr<AudioInterruptCallback> &callback, uint32_t clientUid, const int32_t zoneID)
 {
-    return AudioPolicyManager::GetInstance().SetAudioInterruptCallback(sessionID, callback, clientUid, zoneID);
+    return AudioPolicyManager::GetInstance().SetAudioInterruptCallback(streamId, callback, clientUid, zoneID);
 }
 
-int32_t AudioInterruptClientManager::UnsetAudioInterruptCallback(const int32_t zoneId, const uint32_t sessionId)
+int32_t AudioInterruptClientManager::UnsetAudioInterruptCallback(const int32_t zoneId, const uint32_t streamId)
 {
-    return AudioPolicyManager::GetInstance().UnsetAudioInterruptCallback(zoneId, sessionId);
+    return AudioPolicyManager::GetInstance().UnsetAudioInterruptCallback(zoneId, streamId);
 }
 
 int32_t AudioInterruptClientManager::SetAudioManagerInterruptCallback(

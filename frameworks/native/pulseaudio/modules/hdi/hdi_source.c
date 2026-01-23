@@ -833,10 +833,10 @@ static void PaRtpollProcessFunc(struct Userdata *u)
     }
 
     int32_t appsUid[PA_MAX_OUTPUTS_PER_SOURCE];
-    int32_t sessionId[PA_MAX_OUTPUTS_PER_SOURCE];
+    int32_t streamId[PA_MAX_OUTPUTS_PER_SOURCE];
     size_t count = 0;
-    size_t sessionIdCount = 0;
-    memset_s(sessionId, PA_MAX_OUTPUTS_PER_SOURCE * sizeof(uint32_t), 0, PA_MAX_OUTPUTS_PER_SOURCE * sizeof(uint32_t));
+    size_t streamIdCount = 0;
+    memset_s(streamId, PA_MAX_OUTPUTS_PER_SOURCE * sizeof(uint32_t), 0, PA_MAX_OUTPUTS_PER_SOURCE * sizeof(uint32_t));
 
     void *state = NULL;
     pa_source_output *sourceOutput;
@@ -847,13 +847,13 @@ static void PaRtpollProcessFunc(struct Userdata *u)
         }
         const char *sessionIdInChar = pa_proplist_gets(sourceOutput->proplist, "stream.sessionID");
         if (sessionIdInChar && (sourceOutput->thread_info.state == PA_SOURCE_OUTPUT_RUNNING) && u->sourceAdapter) {
-            sessionId[sessionIdCount++] = atoi(sessionIdInChar);
+            streamId[streamIdCount++] = atoi(sessionIdInChar);
         }
     }
 
     if (u->sourceAdapter) {
         u->sourceAdapter->SourceAdapterUpdateAppsUid(u->sourceAdapter, appsUid, count);
-        u->sourceAdapter->SourceAdapterUpdateSessionUid(u->sourceAdapter, sessionId, sessionIdCount);
+        u->sourceAdapter->SourceAdapterUpdateSessionUid(u->sourceAdapter, streamId, streamIdCount);
     }
 
     pa_usec_t costTime = pa_rtclock_now() - now;

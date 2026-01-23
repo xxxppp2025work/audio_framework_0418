@@ -328,7 +328,7 @@ void AudioServerDump::PASinkInputInfoCallback(pa_context *c, const pa_sink_input
         const char *applicationname = pa_proplist_gets(i->proplist, "application.name");
         const char *processid = pa_proplist_gets(i->proplist, "application.process.id");
         const char *user = pa_proplist_gets(i->proplist, "application.process.user");
-        const char *sessionid = pa_proplist_gets(i->proplist, "stream.sessionID");
+        const char *streamId = pa_proplist_gets(i->proplist, "stream.streamId");
         const char *sessionstarttime = pa_proplist_gets(i->proplist, "stream.startTime");
         const char *privacytype = pa_proplist_gets(i->proplist, "stream.privacyType");
         if (applicationname != nullptr) {
@@ -345,9 +345,9 @@ void AudioServerDump::PASinkInputInfoCallback(pa_context *c, const pa_sink_input
                 sinkInputInfo.userId = uint32_t(p->pw_uid);
             }
         }
-        if (sessionid != nullptr) {
-            string sessionId(sessionid);
-            (sinkInputInfo.sessionId).assign(sessionId);
+        if (streamId != nullptr) {
+            string streamId(sessionid);
+            (sinkInputInfo.streamId).assign(streamId);
         }
         if (sessionstarttime != nullptr) {
             string sessionStartTime(sessionstarttime);
@@ -406,7 +406,7 @@ void AudioServerDump::PASourceOutputInfoCallback(pa_context *c, const pa_source_
         const char *applicationname = pa_proplist_gets(i->proplist, "application.name");
         const char *processid = pa_proplist_gets(i->proplist, "application.process.id");
         const char *user = pa_proplist_gets(i->proplist, "application.process.user");
-        const char *sessionid = pa_proplist_gets(i->proplist, "stream.sessionID");
+        const char *streamId = pa_proplist_gets(i->proplist, "stream.streamId");
         const char *sessionstarttime = pa_proplist_gets(i->proplist, "stream.startTime");
         const char *privacytype = pa_proplist_gets(i->proplist, "stream.privacyType");
         if (applicationname != nullptr) {
@@ -423,9 +423,9 @@ void AudioServerDump::PASourceOutputInfoCallback(pa_context *c, const pa_source_
                 sourceOutputInfo.userId = uint32_t(p->pw_uid);
             }
         }
-        if (sessionid != nullptr) {
-            string sessionId(sessionid);
-            (sourceOutputInfo.sessionId).assign(sessionId);
+        if (streamId != nullptr) {
+            string streamId(sessionid);
+            (sourceOutputInfo.streamId).assign(streamId);
         }
         if (sessionstarttime != nullptr) {
             string sessionStartTime(sessionstarttime);
@@ -452,7 +452,7 @@ void AudioServerDump::PlaybackSinkDump(std::string &dumpString)
         InputOutputInfo sinkInputInfo = *it;
 
         AppendFormat(dumpString, "  Stream %d\n", it - streamData_.sinkInputs.begin() + 1);
-        AppendFormat(dumpString, "  - Stream Id: %s\n", (sinkInputInfo.sessionId).c_str());
+        AppendFormat(dumpString, "  - Stream Id: %s\n", (sinkInputInfo.streamId).c_str());
         AppendFormat(dumpString, "  - Application Name: %s\n", ((sinkInputInfo.applicationName).c_str()));
         AppendFormat(dumpString, "  - Process Id: %s\n", (sinkInputInfo.processId).c_str());
         AppendFormat(dumpString, "  - User Id: %u\n", sinkInputInfo.userId);
@@ -477,7 +477,7 @@ void AudioServerDump::RecordSourceDump(std::string &dumpString)
     for (auto it = streamData_.sourceOutputs.begin(); it != streamData_.sourceOutputs.end(); it++) {
         InputOutputInfo sourceOutputInfo = *it;
         AppendFormat(dumpString, "  Stream %d\n", it - streamData_.sourceOutputs.begin() + 1);
-        AppendFormat(dumpString, "  - Stream Id: %s\n", (sourceOutputInfo.sessionId).c_str());
+        AppendFormat(dumpString, "  - Stream Id: %s\n", (sourceOutputInfo.streamId).c_str());
         AppendFormat(dumpString, "  - Application Name: %s\n", (sourceOutputInfo.applicationName).c_str());
         AppendFormat(dumpString, "  - Process Id: %s\n", sourceOutputInfo.processId.c_str());
         AppendFormat(dumpString, "  - User Id: %u\n", sourceOutputInfo.userId);

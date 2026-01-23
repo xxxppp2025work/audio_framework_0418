@@ -21,7 +21,7 @@ sequenceable audio_info..OHOS.AudioStandard.StaticBufferInfo;
 
 interface IAudioProcess {
     [ipccode 0] void ResolveBufferBaseAndGetServerSpanSize([out] sharedptr<OHAudioBufferBase> buffer, [out] unsigned int spanSizeInFrame);
-    void GetSessionId([out] unsigned int sessionId);
+    void GetStreamId()([out] unsigned int streamId);
     void Start();
     void Pause([in] boolean isFlush);
     void Resume();
@@ -36,7 +36,7 @@ interface IAudioProcess {
     void SetSilentModeAndMixWithOthers([in] boolean on);
     void SetSourceDuration([in] long duration);
     void SetUnderrunCount([in] unsigned int underrunCnt);
-    void SaveAdjustStreamVolumeInfo([in] float volume, [in] unsigned int sessionId, [in] String adjustTime,
+    void SaveAdjustStreamVolumeInfo([in] float volume, [in] unsigned int streamId, [in] String adjustTime,
         [in] unsigned int code);
     void SetRebuildFlag();
     void GetServerKeepRunning([out] boolean keepRunning);

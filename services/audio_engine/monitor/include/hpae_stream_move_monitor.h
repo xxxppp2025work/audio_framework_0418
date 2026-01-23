@@ -21,7 +21,7 @@ namespace AudioStandard {
 namespace HPAE {
 class HpaeStreamMoveMonitor {
 public:
-    static void ReportStreamMoveException(int32_t clientId, uint32_t sessionId, uint32_t streamType,
+    static void ReportStreamMoveException(int32_t clientId, uint32_t streamId, uint32_t streamType,
         const std::string &srcName, const std::string &desName, const std::string &error);
 };
 }

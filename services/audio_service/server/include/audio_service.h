@@ -66,9 +66,9 @@ public:
     ~AudioService();
 
     // override for ICapturerFilterListener
-    int32_t OnCapturerFilterChange(uint32_t sessionId, const AudioPlaybackCaptureConfig &newConfig,
+    int32_t OnCapturerFilterChange(uint32_t streamId, const AudioPlaybackCaptureConfig &newConfig,
         int32_t innerCapId) override;
-    int32_t OnCapturerFilterRemove(uint32_t sessionId, int32_t innerCapId) override;
+    int32_t OnCapturerFilterRemove(uint32_t streamId, int32_t innerCapId) override;
     void InitAllDupBuffer(int32_t innerCapId) override;
 
     void SaveForegroundList(std::vector<std::string> list);
@@ -81,7 +81,7 @@ public:
     void SaveRenderWhitelist(std::vector<std::string> list);
     bool InRenderWhitelist(const std::string bundleName);
 
-    int32_t GetStandbyStatus(uint32_t sessionId, bool &isStandby, int64_t &enterStandbyTime);
+    int32_t GetStandbyStatus(uint32_t streamId, bool &isStandby, int64_t &enterStandbyTime);
     sptr<IpcStreamInServer> GetIpcStream(const AudioProcessConfig &config, int32_t &ret);
     int32_t NotifyStreamVolumeChanged(AudioStreamType streamType, float volume);
 
@@ -106,12 +106,12 @@ public:
     void Dump(std::string &dumpString);
     float GetMaxAmplitude(bool isOutputDevice);
 
-    void RemoveRenderer(uint32_t sessionId, bool isSwitchStream = false);
-    void RemoveCapturer(uint32_t sessionId, bool isSwitchStream = false);
-    int32_t EnableDualStream(const uint32_t sessionId, const std::string &dupSinkName);
-    int32_t DisableDualStream(const uint32_t sessionId);
-    int32_t SetOffloadMode(uint32_t sessionId, int32_t state, bool isAppBack);
-    int32_t UnsetOffloadMode(uint32_t sessionId);
+    void RemoveRenderer(uint32_t streamId, bool isSwitchStream = false);
+    void RemoveCapturer(uint32_t streamId, bool isSwitchStream = false);
+    int32_t EnableDualStream(const uint32_t streamId, const std::string &dupSinkName);
+    int32_t DisableDualStream(const uint32_t streamId);
+    int32_t SetOffloadMode(uint32_t streamId, int32_t state, bool isAppBack);
+    int32_t UnsetOffloadMode(uint32_t streamId);
     void UpdateAudioSinkState(uint32_t sinkId, bool started);
     void CheckHibernateState(bool onHibernate);
     bool GetHibernateState();
@@ -119,7 +119,7 @@ public:
     std::shared_ptr<CapturerInServer> GetCapturerBySessionID(const uint32_t &session);
     void SetNonInterruptMute(const uint32_t SessionId, const bool muteFlag);
     void SetNonInterruptMuteForProcess(const uint32_t SessionId, const bool muteFlag);
-    void UpdateMuteControlSet(uint32_t sessionId, bool muteFlag);
+    void UpdateMuteControlSet(uint32_t streamId, bool muteFlag);
     int32_t UpdateSourceType(SourceType sourceType);
     void SetIncMaxRendererStreamCnt(AudioMode audioMode);
     int32_t GetCurrentRendererStreamCnt();
@@ -135,30 +135,30 @@ public:
     void GetAllSinkInputs(std::vector<SinkInput> &sinkInputs);
     void SetDefaultAdapterEnable(bool isEnable);
     bool GetDefaultAdapterEnable();
-    RestoreStatus RestoreSession(uint32_t sessionId, RestoreInfo restoreInfo);
+    RestoreStatus RestoreSession(uint32_t streamId, RestoreInfo restoreInfo);
     int32_t ForceStopAudioStream(StopAudioType audioType);
-    void SaveAdjustStreamVolumeInfo(float volume, uint32_t sessionId, std::string adjustTime, uint32_t code);
-    void RegisterMuteStateChangeCallback(uint32_t sessionId, const MuteStateChangeCallbck &callback);
-    void SetSessionMuteState(const uint32_t sessionId, const bool insert, const bool muteFlag);
-    void SetLatestMuteState(const uint32_t sessionId, const bool muteFlag);
+    void SaveAdjustStreamVolumeInfo(float volume, uint32_t streamId, std::string adjustTime, uint32_t code);
+    void RegisterMuteStateChangeCallback(uint32_t streamId, const MuteStateChangeCallbck &callback);
+    void SetStreamMuteState(const uint32_t streamId, const bool insert, const bool muteFlag);
+    void SetLatestMuteState(const uint32_t streamId, const bool muteFlag);
 #ifdef HAS_FEATURE_INNERCAPTURER
     int32_t UnloadModernInnerCapSink(int32_t innerCapId);
     int32_t UnloadModernOffloadCapSource();
 #endif
     void RenderersCheckForAudioWorkgroup(int32_t pid);
-    int32_t GetPrivacyType(const uint32_t sessionId, AudioPrivacyType &privacyType);
+    int32_t GetPrivacyType(const uint32_t streamId, AudioPrivacyType &privacyType);
     void NotifyVoIPStart(SourceType sourceType, int32_t uid);
-    int32_t RequestUserPrivacyAuthority(uint32_t sessionId);
+    int32_t RequestUserStreamAuthority(uint32_t streamId);
 private:
     AudioService();
     void DelayCallReleaseEndpoint(std::string endpointName);
     bool IsSameAudioStreamInfoNotIncludeSample(AudioStreamInfo &newStreamInfo, AudioStreamInfo &oldStreamInfo);
     ReuseEndpointType GetReuseEndpointType(const std::string &deviceKey, const AudioStreamInfo &streamInfo);
-    void InsertRenderer(uint32_t sessionId, std::shared_ptr<RendererInServer> renderer);
-    void InsertCapturer(uint32_t sessionId, std::shared_ptr<CapturerInServer> capturer);
+    void InsertRenderer(uint32_t streamId, std::shared_ptr<RendererInServer> renderer);
+    void InsertCapturer(uint32_t streamId, std::shared_ptr<CapturerInServer> capturer);
 #ifdef HAS_FEATURE_INNERCAPTURER
     // for inner-capturer
-    void CheckInnerCapForRenderer(uint32_t sessionId, std::shared_ptr<RendererInServer> renderer);
+    void CheckInnerCapForRenderer(uint32_t streamId, std::shared_ptr<RendererInServer> renderer);
 #ifdef SUPPORT_LOW_LATENCY
     void CheckInnerCapForProcess(sptr<AudioProcessInServer> process, std::shared_ptr<AudioEndpoint> endpoint);
     void FilterAllFastProcess();
@@ -166,7 +166,7 @@ private:
     int32_t HandleFastCapture(std::set<int32_t> captureIds, sptr<AudioProcessInServer> audioProcessInServer,
         std::shared_ptr<AudioEndpoint> audioEndpoint);
 
-    void CheckFastSessionMuteState(uint32_t sessionId, sptr<AudioProcessInServer> process);
+    void CheckFastSessionMuteState(uint32_t streamId, sptr<AudioProcessInServer> process);
     int32_t GetReleaseDelayTime(std::shared_ptr<AudioEndpoint> endpoint, bool isSwitchStream, bool isRecord);
 #endif
     InnerCapFilterPolicy GetInnerCapFilterPolicy(int32_t innerCapId);
@@ -180,30 +180,30 @@ private:
     int32_t OnUpdateInnerCapList(int32_t innerCapId); // for some InnerCap filter has already take effect.
 #endif
     bool IsEndpointTypeVoip(const AudioProcessConfig &config, AudioDeviceDescriptor &deviceInfo);
-    void RemoveIdFromMuteControlSet(uint32_t sessionId);
-    void CheckRenderSessionMuteState(uint32_t sessionId, std::shared_ptr<RendererInServer> renderer);
-    void CheckCaptureSessionMuteState(uint32_t sessionId, std::shared_ptr<CapturerInServer> capturer);
+    void RemoveIdFromMuteControlSet(uint32_t streamId);
+    void CheckRenderSessionMuteState(uint32_t streamId, std::shared_ptr<RendererInServer> renderer);
+    void CheckCaptureSessionMuteState(uint32_t streamId, std::shared_ptr<CapturerInServer> capturer);
     void AddFilteredRender(int32_t innerCapId, std::shared_ptr<RendererInServer> renderer);
-    bool IsMuteSwitchStream(uint32_t sessionId);
+    bool IsMuteSwitchStream(uint32_t streamId);
     float GetSystemVolumeForWorkgroup();
     bool IsStreamTypeFitWorkgroup(AudioStreamType streamType);
     void UpdateSystemVolumeForWorkgroup(AudioStreamType streamType, float volume);
-    void UpdateSessionMuteStatus(const uint32_t sessionId, const bool muteFlag);
-    std::shared_ptr<RendererInServer> GetRendererInServerBySessionId(const uint32_t sessionId);
-    int32_t GetPrivacyTypeForNormalStream(const uint32_t sessionId, AudioPrivacyType &privacyType);
+    void UpdateSessionMuteStatus(const uint32_t streamId, const bool muteFlag);
+    std::shared_ptr<RendererInServer> GetRendererInServerBySessionId(const uint32_t streamId);
+    int32_t GetPrivacyTypeForNormalStream(const uint32_t streamId, AudioPrivacyType &privacyType);
 
 #ifdef SUPPORT_LOW_LATENCY
-    sptr<AudioProcessInServer> GetProcessInServerBySessionId(const uint32_t sessionId);
-    int32_t GetPrivacyTypeForFastStream(const uint32_t sessionId, AudioPrivacyType &privacyType);
-    int32_t EnableDualStreamForFastStream(const uint32_t sessionId, const std::string &dupSinkName);
-    int32_t DisableDualStreamForFastStream(const uint32_t sessionId);
+    sptr<AudioProcessInServer> GetProcessInServerBySessionId(const uint32_t streamId);
+    int32_t GetPrivacyTypeForFastStream(const uint32_t streamId, AudioPrivacyType &privacyType);
+    int32_t EnableDualStreamForFastStream(const uint32_t streamId, const std::string &dupSinkName);
+    int32_t DisableDualStreamForFastStream(const uint32_t streamId);
     std::vector<std::pair<sptr<AudioProcessInServer>, std::shared_ptr<AudioEndpoint>>> GetLinkedPairInner(
-        const uint32_t sessionId);
+        const uint32_t streamId);
     void HandleProcessInserverDualStreamDisableInner(AudioEndpoint &endpoint);
     void HandleProcessInserverDualStreamEnableInner(AudioEndpoint &endpoint, const std::string &dupSinkName);
 #endif
-    int32_t EnableDualStreamForNormalStream(const uint32_t sessionId, const std::string &dupSinkName);
-    int32_t DisableDualStreamForNormalStream(const uint32_t sessionId);
+    int32_t EnableDualStreamForNormalStream(const uint32_t streamId, const std::string &dupSinkName);
+    int32_t DisableDualStreamForNormalStream(const uint32_t streamId);
 private:
     std::mutex foregroundSetMutex_;
     std::set<std::string> foregroundSet_;

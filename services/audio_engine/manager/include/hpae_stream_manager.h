@@ -28,15 +28,15 @@ public:
     virtual ~HpaeStreamManager()
     {}
     virtual int32_t CreateStream(const HpaeStreamInfo &streamInfo) = 0;
-    virtual int32_t DestroyStream(uint32_t sessionId) = 0;
-    virtual int32_t Start(uint32_t sessionId) = 0;
-    virtual int32_t Pause(uint32_t sessionId) = 0;
-    virtual int32_t Flush(uint32_t sessionId) = 0;
-    virtual int32_t Drain(uint32_t sessionId) = 0;
-    virtual int32_t Stop(uint32_t sessionId) = 0;
-    virtual int32_t Release(uint32_t sessionId) = 0;
-    virtual int32_t MoveStream(uint32_t sessionId, const std::string &sinkName) = 0;
-    virtual int32_t MoveAllStream(const std::string &name, const std::vector<uint32_t>& sessionIds,
+    virtual int32_t DestroyStream(uint32_t streamId) = 0;
+    virtual int32_t Start(uint32_t streamId) = 0;
+    virtual int32_t Pause(uint32_t streamId) = 0;
+    virtual int32_t Flush(uint32_t streamId) = 0;
+    virtual int32_t Drain(uint32_t streamId) = 0;
+    virtual int32_t Stop(uint32_t streamId) = 0;
+    virtual int32_t Release(uint32_t streamId) = 0;
+    virtual int32_t MoveStream(uint32_t streamId, const std::string &sinkName) = 0;
+    virtual int32_t MoveAllStream(const std::string &name, const std::vector<uint32_t>& streamIds,
         MoveSessionType moveType = MOVE_ALL) = 0;
     virtual int32_t SetMute(bool isMute) = 0;
     virtual void Process() = 0;

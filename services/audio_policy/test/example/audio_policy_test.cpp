@@ -576,7 +576,7 @@ static void PrintAudioRendererChangeInfos(
     for (const auto& uPtraudioRendererChangeInfo : audioRendererChangeInfos) {
         cout <<"| createrUID: \t\t\t"          << uPtraudioRendererChangeInfo->createrUID << "\t |" << endl;
         cout <<"| clientUID: \t\t\t"          << uPtraudioRendererChangeInfo->clientUID << "\t |" << endl;
-        cout <<"| sessionId: \t"<< uPtraudioRendererChangeInfo->sessionId<< "\t |" << endl;
+        cout <<"| streamId: \t"<< uPtraudioRendererChangeInfo->streamId<< "\t |" << endl;
         cout <<"| streamUsage: \t"<< uPtraudioRendererChangeInfo->rendererInfo.streamUsage<< "\t |" << endl;
         cout <<"| contentType \t"    << uPtraudioRendererChangeInfo->rendererInfo.contentType    << "\t |" << endl;
         cout <<"| rendererState: \t\t\t"            << uPtraudioRendererChangeInfo->rendererState << "\t |" << endl;

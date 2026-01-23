@@ -757,9 +757,9 @@ HWTEST_F(AudioPolicyServiceThirdUnitTest, NotifyCapturerAdded_001, TestSize.Leve
 
     AudioCapturerInfo capturerInfo;
     AudioStreamInfo streamInfo;
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
 
-    int32_t ret = server->audioPolicyService_.NotifyCapturerAdded(capturerInfo, streamInfo, sessionId);
+    int32_t ret = server->audioPolicyService_.NotifyCapturerAdded(capturerInfo, streamInfo, streamId);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -1377,9 +1377,9 @@ HWTEST_F(AudioPolicyServiceThirdUnitTest, AudioPolicyUtils_001, TestSize.Level1)
 
     AudioDeviceDescriptor desc;
     desc.networkId_ == REMOTE_NETWORK_ID;
-    int32_t sessionId = 0;
+    int32_t streamId = 0;
 
-    auto ret = audioPolicyUtils->GetSinkName(desc, sessionId);
+    auto ret = audioPolicyUtils->GetSinkName(desc, streamId);
     EXPECT_EQ(ret, "none");
 }
 
@@ -1732,11 +1732,11 @@ HWTEST_F(AudioPolicyServiceThirdUnitTest, SetInputDevice_001, TestSize.Level1)
     ASSERT_NE(nullptr, server);
 
     DeviceType deviceType = DEVICE_TYPE_MAX;
-    uint32_t sessionID = 0;
+    uint32_t streamId = 0;
     SourceType sourceType = SOURCE_TYPE_INVALID;
     bool isRunning = false;
 
-    int32_t ret = server->SetInputDevice(deviceType, sessionID, sourceType, isRunning);
+    int32_t ret = server->SetInputDevice(deviceType, streamId, sourceType, isRunning);
     EXPECT_EQ(ret, SUCCESS);
 }
 #endif

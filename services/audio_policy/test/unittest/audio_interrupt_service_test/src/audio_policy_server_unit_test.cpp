@@ -170,24 +170,24 @@ HWTEST(AudioPolicyUnitTest, SetAudioInterruptCallback_002, TestSize.Level1)
     auto ptrAudioPolicyServer = std::make_shared<AudioPolicyServer>(systemAbilityId, runOnCreate);
     EXPECT_NE(ptrAudioPolicyServer, nullptr);
 
-    uint32_t sessionID = 0;
+    uint32_t streamId = 0;
     sptr<IRemoteObject> object = nullptr;
     uint32_t clientUid = 0;
     int32_t zoneID = 0;
 
     ptrAudioPolicyServer->interruptService_ = nullptr;
     ptrAudioPolicyServer->coreService_ = nullptr;
-    int32_t result = ptrAudioPolicyServer->SetAudioInterruptCallback(sessionID, object, clientUid, zoneID);
+    int32_t result = ptrAudioPolicyServer->SetAudioInterruptCallback(streamId, object, clientUid, zoneID);
     EXPECT_EQ(result, ERR_UNKNOWN);
 
     ptrAudioPolicyServer->interruptService_ = std::make_shared<AudioInterruptService>();
     ptrAudioPolicyServer->coreService_ = nullptr;
-    result = ptrAudioPolicyServer->SetAudioInterruptCallback(sessionID, object, clientUid, zoneID);
+    result = ptrAudioPolicyServer->SetAudioInterruptCallback(streamId, object, clientUid, zoneID);
     EXPECT_EQ(result, ERR_UNKNOWN);
 
     ptrAudioPolicyServer->interruptService_ = std::make_shared<AudioInterruptService>();
     ptrAudioPolicyServer->coreService_ = std::make_shared<AudioCoreService>();
-    result = ptrAudioPolicyServer->SetAudioInterruptCallback(sessionID, object, clientUid, zoneID);
+    result = ptrAudioPolicyServer->SetAudioInterruptCallback(streamId, object, clientUid, zoneID);
     EXPECT_EQ(result, ERR_UNKNOWN);
 }
 
@@ -1414,11 +1414,11 @@ HWTEST(AudioPolicyUnitTest, SetAudioInterruptCallback_001, TestSize.Level1)
     bool runOnCreate = false;
     auto ptrAudioPolicyServer = std::make_shared<AudioPolicyServer>(systemAbilityId, runOnCreate);
     EXPECT_NE(ptrAudioPolicyServer, nullptr);
-    uint32_t sessionID = 0;
+    uint32_t streamId = 0;
     sptr<IRemoteObject> object = nullptr;
     uint32_t clientUid = 0;
     int32_t zoneID = 0;
-    int32_t result = ptrAudioPolicyServer->SetAudioInterruptCallback(sessionID, object, clientUid, zoneID);
+    int32_t result = ptrAudioPolicyServer->SetAudioInterruptCallback(streamId, object, clientUid, zoneID);
     EXPECT_EQ(result, ERR_UNKNOWN);
 }
 
@@ -2374,8 +2374,8 @@ HWTEST(AudioPolicyUnitTest, AudioPolicyServer_100, TestSize.Level1)
     sptr<AudioPolicyServer> server = GetPolicyServerUnitTest();
     ASSERT_TRUE(server != nullptr);
 
-    uint32_t sessionID = 0;
-    auto ret = server->SetInputDevice(DeviceType::DEVICE_TYPE_EARPIECE, sessionID,
+    uint32_t streamId = 0;
+    auto ret = server->SetInputDevice(DeviceType::DEVICE_TYPE_EARPIECE, streamId,
         SourceType::SOURCE_TYPE_INVALID, true);
     EXPECT_EQ(ret, SUCCESS);
 }
@@ -2452,14 +2452,14 @@ HWTEST(AudioPolicyUnitTest, AudioPolicyServer_105, TestSize.Level1)
     sptr<AudioPolicyServer> server = GetPolicyServerUnitTest();
     ASSERT_TRUE(server != nullptr);
 
-    uint32_t sessionID = 0;
+    uint32_t streamId = 0;
     int32_t zoneID = 0;
     server->interruptService_ = nullptr;
-    auto ret = server->UnsetAudioInterruptCallback(sessionID, zoneID);
+    auto ret = server->UnsetAudioInterruptCallback(streamId, zoneID);
     EXPECT_EQ(ret, ERR_UNKNOWN);
 
     server->interruptService_ = std::make_shared<AudioInterruptService>();
-    server->UnsetAudioInterruptCallback(sessionID, zoneID);
+    server->UnsetAudioInterruptCallback(streamId, zoneID);
 }
 
 #ifdef TEMP_DISABLE
@@ -2561,13 +2561,13 @@ HWTEST(AudioPolicyUnitTest, AudioPolicyServer_121, TestSize.Level1)
     sptr<AudioPolicyServer> server = GetPolicyServerUnitTest();
     ASSERT_TRUE(server != nullptr);
 
-    std::set<int32_t> sessionIds;
+    std::set<int32_t> streamIds;
     InterruptEventInternal interruptEvent;
     server->interruptService_ = nullptr;
-    server->ProcessRemoteInterrupt(sessionIds, interruptEvent);
+    server->ProcessRemoteInterrupt(streamIds, interruptEvent);
 
     server->interruptService_ = std::make_shared<AudioInterruptService>();
-    server->ProcessRemoteInterrupt(sessionIds, interruptEvent);
+    server->ProcessRemoteInterrupt(streamIds, interruptEvent);
 }
 
 /**

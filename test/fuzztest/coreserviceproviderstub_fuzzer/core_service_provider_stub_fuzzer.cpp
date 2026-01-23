@@ -77,10 +77,10 @@ void UpdateSessionOperationFuzzTest()
     std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
     auto coreServiceWorker = std::make_unique<AudioCoreService::EventEntry>(audioCoreService);
     CoreServiceProviderWrapper coreServiceProviderWrapper(static_cast<ICoreServiceProvider*>(coreServiceWorker.get()));
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     uint32_t operation = GetData<uint32_t>();
     uint32_t opMsg = GetData<uint32_t>();
-    coreServiceProviderWrapper.UpdateSessionOperation(sessionId, operation, opMsg);
+    coreServiceProviderWrapper.UpdateSessionOperation(streamId, operation, opMsg);
 }
 
 void ReloadCaptureSessionFuzzTest()
@@ -88,9 +88,9 @@ void ReloadCaptureSessionFuzzTest()
     std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
     auto coreServiceWorker = std::make_unique<AudioCoreService::EventEntry>(audioCoreService);
     CoreServiceProviderWrapper coreServiceProviderWrapper(static_cast<ICoreServiceProvider*>(coreServiceWorker.get()));
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     uint32_t operation = GetData<uint32_t>();
-    coreServiceProviderWrapper.ReloadCaptureSession(sessionId, operation);
+    coreServiceProviderWrapper.ReloadCaptureSession(streamId, operation);
 }
 
 void SetDefaultOutputDeviceFuzzTest()
@@ -99,10 +99,10 @@ void SetDefaultOutputDeviceFuzzTest()
     auto coreServiceWorker = std::make_unique<AudioCoreService::EventEntry>(audioCoreService);
     CoreServiceProviderWrapper coreServiceProviderWrapper(static_cast<ICoreServiceProvider*>(coreServiceWorker.get()));
     int32_t defaultOutputDevice = GetData<int32_t>();
-    uint32_t sessionID = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     int32_t streamUsage = GetData<int32_t>();
     bool isRunning = GetData<bool>();
-    coreServiceProviderWrapper.SetDefaultOutputDevice(defaultOutputDevice, sessionID, streamUsage, isRunning);
+    coreServiceProviderWrapper.SetDefaultOutputDevice(defaultOutputDevice, streamId, streamUsage, isRunning);
 }
 
 void GetModuleNameBySessionIdFuzzTest()
@@ -110,9 +110,9 @@ void GetModuleNameBySessionIdFuzzTest()
     std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
     auto coreServiceWorker = std::make_unique<AudioCoreService::EventEntry>(audioCoreService);
     CoreServiceProviderWrapper coreServiceProviderWrapper(static_cast<ICoreServiceProvider*>(coreServiceWorker.get()));
-    uint32_t sessionID = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     std::string name = "abc";
-    coreServiceProviderWrapper.GetModuleNameBySessionId(sessionID, name);
+    coreServiceProviderWrapper.GetModuleNameBySessionId(streamId, name);
 }
 
 void GetProcessDeviceInfoBySessionIdFuzzTest()
@@ -120,12 +120,12 @@ void GetProcessDeviceInfoBySessionIdFuzzTest()
     std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
     auto coreServiceWorker = std::make_unique<AudioCoreService::EventEntry>(audioCoreService);
     CoreServiceProviderWrapper coreServiceProviderWrapper(static_cast<ICoreServiceProvider*>(coreServiceWorker.get()));
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     AudioDeviceDescriptor deviceInfo;
     bool reload = GetData<bool>();
     AudioStreamInfo info;
     bool isUltraFast = false;
-    coreServiceProviderWrapper.GetProcessDeviceInfoBySessionId(sessionId, deviceInfo, info, isUltraFast, reload);
+    coreServiceProviderWrapper.GetProcessDeviceInfoBySessionId(streamId, deviceInfo, info, isUltraFast, reload);
 }
 
 void GenerateSessionIdFuzzTest()
@@ -133,8 +133,8 @@ void GenerateSessionIdFuzzTest()
     std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
     auto coreServiceWorker = std::make_unique<AudioCoreService::EventEntry>(audioCoreService);
     CoreServiceProviderWrapper coreServiceProviderWrapper(static_cast<ICoreServiceProvider*>(coreServiceWorker.get()));
-    uint32_t sessionId = GetData<uint32_t>();
-    coreServiceProviderWrapper.GenerateSessionId(sessionId);
+    uint32_t streamId = GetData<uint32_t>();
+    coreServiceProviderWrapper.GenerateSessionId(streamId);
 }
 
 TestFuncs g_testFuncs[] = {

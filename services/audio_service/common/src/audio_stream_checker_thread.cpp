@@ -30,7 +30,7 @@ std::shared_ptr<AudioStreamCheckerThread> AudioStreamCheckerThread::GetInstance(
 void AudioStreamCheckerThread::AddThreadTask(std::shared_ptr<AudioStreamChecker> checker)
 {
     CHECK_AND_RETURN_LOG(checker != nullptr, "checker is nullptr");
-    CHECK_AND_RETURN_LOG(checker->isNeedCreateThread_.load(), "this sessionid already in check");
+    CHECK_AND_RETURN_LOG(checker->isNeedCreateThread_.load(), "this streamId already in check");
     checker->isNeedCreateThread_.store(false);
 
     uint32_t prevCount = currentTaskCount_.fetch_add(1);

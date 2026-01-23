@@ -159,7 +159,7 @@ HpaeStreamInfo GetRenderStreamInfo()
     streamInfo.samplingRate = SAMPLE_RATE_44100;
     streamInfo.format = SAMPLE_S16LE;
     streamInfo.frameLen = FRAME_LENGTH;
-    streamInfo.sessionId = TEST_STREAM_SESSION_ID;
+    streamInfo.streamId = TEST_STREAM_SESSION_ID;
     streamInfo.streamType = STREAM_MUSIC;
     streamInfo.streamClassType = HPAE_STREAM_CLASS_TYPE_PLAY;
     streamInfo.uid = TEST_STREAM_UID;
@@ -173,7 +173,7 @@ HpaeStreamInfo GetCaptureStreamInfo()
     streamInfo.samplingRate = SAMPLE_RATE_48000;
     streamInfo.format = SAMPLE_S16LE;
     streamInfo.frameLen = FRAME_LENGTH;
-    streamInfo.sessionId = TEST_STREAM_SESSION_ID;
+    streamInfo.streamId = TEST_STREAM_SESSION_ID;
     streamInfo.streamType = STREAM_MUSIC;
     streamInfo.streamClassType = HPAE_STREAM_CLASS_TYPE_RECORD;
     streamInfo.uid = TEST_STREAM_UID;
@@ -183,7 +183,7 @@ HpaeStreamInfo GetCaptureStreamInfo()
 static std::shared_ptr<HpaeSinkInputNode> CreateTestNode(OHOS::AudioStandard::HPAE::HpaeSessionState state)
 {
     HpaeNodeInfo nodeinfo;
-    nodeinfo.sessionId = TEST_STREAM_SESSION_ID;
+    nodeinfo.streamId = TEST_STREAM_SESSION_ID;
     nodeinfo.streamType = STREAM_MUSIC;
     std::shared_ptr<HpaeSinkInputNode> node = std::make_shared<HpaeSinkInputNode>(nodeinfo);
     node->SetState(state);
@@ -289,10 +289,10 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeRenderStreamManagerTest, TestSize.Level1)
     EXPECT_EQ(sinkInputs.size(), 1);
     for (const auto &it : sinkInputs) {
         std::cout << "sinkInputs.sinkName:" << it.sinkName << std::endl;
-        EXPECT_EQ(it.paStreamId, streamInfo.sessionId);
+        EXPECT_EQ(it.paStreamId, streamInfo.streamId);
         EXPECT_EQ(it.sinkName, audioModuleInfo.name);
     }
-    hpaeManager_->Release(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->Release(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
 
     EXPECT_EQ(hpaeManager_->GetAllSinkInputs(), SUCCESS);
@@ -337,11 +337,11 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeCaptureStreamManagerTest, TestSize.Level1)
     EXPECT_EQ(sourceOutputs.size(), 1);
     for (const auto &it : sourceOutputs) {
         std::cout << "deviceSourceId:" << it.deviceSourceId << std::endl;
-        EXPECT_EQ(it.paStreamId, streamInfo.sessionId);
+        EXPECT_EQ(it.paStreamId, streamInfo.streamId);
         EXPECT_EQ(it.deviceSourceId, portId);
     }
 
-    hpaeManager_->Release(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->Release(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
 }
 
@@ -360,13 +360,13 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeRenderStreamManagerTest002, TestSize.Level1)
     WaitForMsgProcessing(hpaeManager_);
     int32_t fixedNum = 100;
     std::shared_ptr<WriteFixedValueCb> writeFixedValueCb = std::make_shared<WriteFixedValueCb>(SAMPLE_S16LE, fixedNum);
-    hpaeManager_->RegisterWriteCallback(streamInfo.sessionId, writeFixedValueCb);
+    hpaeManager_->RegisterWriteCallback(streamInfo.streamId, writeFixedValueCb);
     std::shared_ptr<StatusChangeCb> statusChangeCb = std::make_shared<StatusChangeCb>();
-    hpaeManager_->RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_PLAY, streamInfo.sessionId, statusChangeCb);
+    hpaeManager_->RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_PLAY, streamInfo.streamId, statusChangeCb);
     WaitForMsgProcessing(hpaeManager_);
     HpaeSessionInfo sessionInfo;
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), SUCCESS);
-    EXPECT_EQ(sessionInfo.streamInfo.sessionId, streamInfo.sessionId);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), SUCCESS);
+    EXPECT_EQ(sessionInfo.streamInfo.streamId, streamInfo.streamId);
     EXPECT_EQ(sessionInfo.streamInfo.streamType, streamInfo.streamType);
     EXPECT_EQ(sessionInfo.streamInfo.frameLen, streamInfo.frameLen);
     EXPECT_EQ(sessionInfo.streamInfo.format, streamInfo.format);
@@ -375,34 +375,34 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeRenderStreamManagerTest002, TestSize.Level1)
     EXPECT_EQ(sessionInfo.streamInfo.streamClassType, streamInfo.streamClassType);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_NEW);
 
-    hpaeManager_->Start(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->Start(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo);
+    hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_RUNNING);
     EXPECT_EQ(statusChangeCb->GetStatus(), I_STATUS_STARTED);
 
     int32_t syncId = 123;
-    hpaeManager_->StartWithSyncId(streamInfo.streamClassType, streamInfo.sessionId, syncId);
+    hpaeManager_->StartWithSyncId(streamInfo.streamClassType, streamInfo.streamId, syncId);
     WaitForMsgProcessing(hpaeManager_);
-    hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo);
+    hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_RUNNING);
     EXPECT_EQ(statusChangeCb->GetStatus(), I_STATUS_STARTED);
 
-    hpaeManager_->Pause(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->Pause(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), SUCCESS);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), SUCCESS);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_PAUSED);
     EXPECT_EQ(statusChangeCb->GetStatus(), I_STATUS_PAUSED);
 
-    hpaeManager_->Stop(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->Stop(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), SUCCESS);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), SUCCESS);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_STOPPED);
     EXPECT_EQ(statusChangeCb->GetStatus(), I_STATUS_STOPPED);
 
-    hpaeManager_->Release(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->Release(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), ERROR);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), ERROR);
 }
 
 HWTEST_F(HpaeManagerUnitTest, IHpaeRenderStreamManagerTest003, TestSize.Level1)
@@ -420,13 +420,13 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeRenderStreamManagerTest003, TestSize.Level1)
     WaitForMsgProcessing(hpaeManager_);
     int32_t fixedNum = 100;
     std::shared_ptr<WriteFixedValueCb> writeFixedValueCb = std::make_shared<WriteFixedValueCb>(SAMPLE_S16LE, fixedNum);
-    hpaeManager_->RegisterWriteCallback(streamInfo.sessionId, writeFixedValueCb);
+    hpaeManager_->RegisterWriteCallback(streamInfo.streamId, writeFixedValueCb);
     std::shared_ptr<StatusChangeCb> statusChangeCb = std::make_shared<StatusChangeCb>();
-    hpaeManager_->RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_PLAY, streamInfo.sessionId, statusChangeCb);
+    hpaeManager_->RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_PLAY, streamInfo.streamId, statusChangeCb);
     WaitForMsgProcessing(hpaeManager_);
     HpaeSessionInfo sessionInfo;
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), SUCCESS);
-    EXPECT_EQ(sessionInfo.streamInfo.sessionId, streamInfo.sessionId);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), SUCCESS);
+    EXPECT_EQ(sessionInfo.streamInfo.streamId, streamInfo.streamId);
     EXPECT_EQ(sessionInfo.streamInfo.streamType, streamInfo.streamType);
     EXPECT_EQ(sessionInfo.streamInfo.frameLen, streamInfo.frameLen);
     EXPECT_EQ(sessionInfo.streamInfo.format, streamInfo.format);
@@ -436,27 +436,27 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeRenderStreamManagerTest003, TestSize.Level1)
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_NEW);
 
     int32_t syncId = 123;
-    hpaeManager_->StartWithSyncId(streamInfo.streamClassType, streamInfo.sessionId, syncId);
+    hpaeManager_->StartWithSyncId(streamInfo.streamClassType, streamInfo.streamId, syncId);
     WaitForMsgProcessing(hpaeManager_);
-    hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo);
+    hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_RUNNING);
     EXPECT_EQ(statusChangeCb->GetStatus(), I_STATUS_STARTED);
 
-    hpaeManager_->Pause(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->Pause(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), SUCCESS);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), SUCCESS);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_PAUSED);
     EXPECT_EQ(statusChangeCb->GetStatus(), I_STATUS_PAUSED);
 
-    hpaeManager_->Stop(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->Stop(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), SUCCESS);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), SUCCESS);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_STOPPED);
     EXPECT_EQ(statusChangeCb->GetStatus(), I_STATUS_STOPPED);
 
-    hpaeManager_->Release(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->Release(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), ERROR);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), ERROR);
 }
 
 HWTEST_F(HpaeManagerUnitTest, IHpaeRenderStreamManagerTest004, TestSize.Level1)
@@ -473,11 +473,11 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeRenderStreamManagerTest004, TestSize.Level1)
     WaitForMsgProcessing(hpaeManager_);
     int32_t fixedNum = 100;
     std::shared_ptr<WriteFixedValueCb> writeFixedValueCb = std::make_shared<WriteFixedValueCb>(SAMPLE_S16LE, fixedNum);
-    hpaeManager_->RegisterWriteCallback(streamInfo.sessionId, writeFixedValueCb);
+    hpaeManager_->RegisterWriteCallback(streamInfo.streamId, writeFixedValueCb);
     WaitForMsgProcessing(hpaeManager_);
     HpaeSessionInfo sessionInfo;
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), SUCCESS);
-    EXPECT_EQ(sessionInfo.streamInfo.sessionId, streamInfo.sessionId);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), SUCCESS);
+    EXPECT_EQ(sessionInfo.streamInfo.streamId, streamInfo.streamId);
     EXPECT_EQ(sessionInfo.streamInfo.streamType, streamInfo.streamType);
     EXPECT_EQ(sessionInfo.streamInfo.frameLen, streamInfo.frameLen);
     EXPECT_EQ(sessionInfo.streamInfo.format, streamInfo.format);
@@ -486,30 +486,30 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeRenderStreamManagerTest004, TestSize.Level1)
     EXPECT_EQ(sessionInfo.streamInfo.streamClassType, streamInfo.streamClassType);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_NEW);
 
-    hpaeManager_->Start(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->Start(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo);
+    hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_RUNNING);
 
     int32_t syncId = 123;
-    hpaeManager_->StartWithSyncId(streamInfo.streamClassType, streamInfo.sessionId, syncId);
+    hpaeManager_->StartWithSyncId(streamInfo.streamClassType, streamInfo.streamId, syncId);
     WaitForMsgProcessing(hpaeManager_);
-    hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo);
+    hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_RUNNING);
 
-    hpaeManager_->Pause(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->Pause(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), SUCCESS);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), SUCCESS);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_PAUSED);
 
-    hpaeManager_->Stop(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->Stop(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), SUCCESS);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), SUCCESS);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_STOPPED);
 
-    hpaeManager_->Release(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->Release(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), ERROR);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), ERROR);
 }
 
 HWTEST_F(HpaeManagerUnitTest, IHpaeRenderStreamManagerTest005, TestSize.Level1)
@@ -525,22 +525,22 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeRenderStreamManagerTest005, TestSize.Level1)
     HpaeStreamInfo streamInfo = GetRenderStreamInfo();
     hpaeManager_->CreateStream(streamInfo);
     HpaeStreamInfo streamInfo2 = GetRenderStreamInfo();
-    streamInfo2.sessionId = TEST_STREAM_SESSION_ID + 1;
+    streamInfo2.streamId = TEST_STREAM_SESSION_ID + 1;
     hpaeManager_->CreateStream(streamInfo2);
     WaitForMsgProcessing(hpaeManager_);
     int32_t fixedNum = 100;
     std::shared_ptr<WriteFixedValueCb> writeFixedValueCb = std::make_shared<WriteFixedValueCb>(SAMPLE_S16LE, fixedNum);
-    hpaeManager_->RegisterWriteCallback(streamInfo.sessionId, writeFixedValueCb);
+    hpaeManager_->RegisterWriteCallback(streamInfo.streamId, writeFixedValueCb);
     std::shared_ptr<WriteFixedValueCb> writeFixedValueCb2 = std::make_shared<WriteFixedValueCb>(SAMPLE_S16LE, fixedNum);
-    hpaeManager_->RegisterWriteCallback(streamInfo2.sessionId, writeFixedValueCb2);
+    hpaeManager_->RegisterWriteCallback(streamInfo2.streamId, writeFixedValueCb2);
     std::shared_ptr<StatusChangeCb> statusChangeCb = std::make_shared<StatusChangeCb>();
-    hpaeManager_->RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_PLAY, streamInfo.sessionId, statusChangeCb);
+    hpaeManager_->RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_PLAY, streamInfo.streamId, statusChangeCb);
     std::shared_ptr<StatusChangeCb> statusChangeCb2 = std::make_shared<StatusChangeCb>();
-    hpaeManager_->RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_PLAY, streamInfo2.sessionId, statusChangeCb2);
+    hpaeManager_->RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_PLAY, streamInfo2.streamId, statusChangeCb2);
     WaitForMsgProcessing(hpaeManager_);
     HpaeSessionInfo sessionInfo;
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), SUCCESS);
-    EXPECT_EQ(sessionInfo.streamInfo.sessionId, streamInfo.sessionId);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), SUCCESS);
+    EXPECT_EQ(sessionInfo.streamInfo.streamId, streamInfo.streamId);
     EXPECT_EQ(sessionInfo.streamInfo.streamType, streamInfo.streamType);
     EXPECT_EQ(sessionInfo.streamInfo.frameLen, streamInfo.frameLen);
     EXPECT_EQ(sessionInfo.streamInfo.format, streamInfo.format);
@@ -549,34 +549,34 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeRenderStreamManagerTest005, TestSize.Level1)
     EXPECT_EQ(sessionInfo.streamInfo.streamClassType, streamInfo.streamClassType);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_NEW);
 
-    hpaeManager_->Start(streamInfo.streamClassType, streamInfo.sessionId);
-    hpaeManager_->Start(streamInfo2.streamClassType, streamInfo2.sessionId);
+    hpaeManager_->Start(streamInfo.streamClassType, streamInfo.streamId);
+    hpaeManager_->Start(streamInfo2.streamClassType, streamInfo2.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo);
+    hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_RUNNING);
     EXPECT_EQ(statusChangeCb->GetStatus(), I_STATUS_STARTED);
-    hpaeManager_->GetSessionInfo(streamInfo2.streamClassType, streamInfo2.sessionId, sessionInfo);
+    hpaeManager_->GetSessionInfo(streamInfo2.streamClassType, streamInfo2.streamId, sessionInfo);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_RUNNING);
     EXPECT_EQ(statusChangeCb2->GetStatus(), I_STATUS_STARTED);
 
-    hpaeManager_->Pause(streamInfo.streamClassType, streamInfo.sessionId);
-    hpaeManager_->Pause(streamInfo2.streamClassType, streamInfo2.sessionId);
-    hpaeManager_->Stop(streamInfo.streamClassType, streamInfo.sessionId);
-    hpaeManager_->Stop(streamInfo2.streamClassType, streamInfo2.sessionId);
-    hpaeManager_->Pause(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->Pause(streamInfo.streamClassType, streamInfo.streamId);
+    hpaeManager_->Pause(streamInfo2.streamClassType, streamInfo2.streamId);
+    hpaeManager_->Stop(streamInfo.streamClassType, streamInfo.streamId);
+    hpaeManager_->Stop(streamInfo2.streamClassType, streamInfo2.streamId);
+    hpaeManager_->Pause(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), SUCCESS);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), SUCCESS);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_PAUSED);
     EXPECT_EQ(statusChangeCb->GetStatus(), I_STATUS_PAUSED);
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo2.streamClassType, streamInfo2.sessionId, sessionInfo), SUCCESS);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo2.streamClassType, streamInfo2.streamId, sessionInfo), SUCCESS);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_STOPPED);
     EXPECT_EQ(statusChangeCb2->GetStatus(), I_STATUS_STOPPED);
 
-    hpaeManager_->Release(streamInfo.streamClassType, streamInfo.sessionId);
-    hpaeManager_->Release(streamInfo2.streamClassType, streamInfo2.sessionId);
+    hpaeManager_->Release(streamInfo.streamClassType, streamInfo.streamId);
+    hpaeManager_->Release(streamInfo2.streamClassType, streamInfo2.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), ERROR);
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo2.streamClassType, streamInfo2.sessionId, sessionInfo), ERROR);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), ERROR);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo2.streamClassType, streamInfo2.streamId, sessionInfo), ERROR);
 }
 
 HWTEST_F(HpaeManagerUnitTest, IHpaeRenderStreamManagerMoveTest001, TestSize.Level1)
@@ -596,13 +596,13 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeRenderStreamManagerMoveTest001, TestSize.Leve
     WaitForMsgProcessing(hpaeManager_);
     int32_t fixedNum = 100;
     std::shared_ptr<WriteFixedValueCb> writeFixedValueCb = std::make_shared<WriteFixedValueCb>(SAMPLE_S16LE, fixedNum);
-    hpaeManager_->RegisterWriteCallback(streamInfo.sessionId, writeFixedValueCb);
+    hpaeManager_->RegisterWriteCallback(streamInfo.streamId, writeFixedValueCb);
     std::shared_ptr<StatusChangeCb> statusChangeCb = std::make_shared<StatusChangeCb>();
-    hpaeManager_->RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_PLAY, streamInfo.sessionId, statusChangeCb);
+    hpaeManager_->RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_PLAY, streamInfo.streamId, statusChangeCb);
     WaitForMsgProcessing(hpaeManager_);
     HpaeSessionInfo sessionInfo;
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), SUCCESS);
-    EXPECT_EQ(sessionInfo.streamInfo.sessionId, streamInfo.sessionId);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), SUCCESS);
+    EXPECT_EQ(sessionInfo.streamInfo.streamId, streamInfo.streamId);
     EXPECT_EQ(sessionInfo.streamInfo.streamType, streamInfo.streamType);
     EXPECT_EQ(sessionInfo.streamInfo.frameLen, streamInfo.frameLen);
     EXPECT_EQ(sessionInfo.streamInfo.format, streamInfo.format);
@@ -611,31 +611,31 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeRenderStreamManagerMoveTest001, TestSize.Leve
     EXPECT_EQ(sessionInfo.streamInfo.streamClassType, streamInfo.streamClassType);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_NEW);
 
-    hpaeManager_->MoveSinkInputByIndexOrName(streamInfo.sessionId, 1, "Speaker_File1");
-    hpaeManager_->Start(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->MoveSinkInputByIndexOrName(streamInfo.streamId, 1, "Speaker_File1");
+    hpaeManager_->Start(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo);
+    hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_RUNNING);
     EXPECT_EQ(statusChangeCb->GetStatus(), I_STATUS_STARTED);
 
-    hpaeManager_->MoveSinkInputByIndexOrName(streamInfo.sessionId, 0, "Speaker_File");
-    hpaeManager_->Pause(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->MoveSinkInputByIndexOrName(streamInfo.streamId, 0, "Speaker_File");
+    hpaeManager_->Pause(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), SUCCESS);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), SUCCESS);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_PAUSING);
     EXPECT_EQ(statusChangeCb->GetStatus(), I_STATUS_PAUSED);
 
-    hpaeManager_->MoveSinkInputByIndexOrName(streamInfo.sessionId, 1, "Speaker_File1");
-    hpaeManager_->Stop(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->MoveSinkInputByIndexOrName(streamInfo.streamId, 1, "Speaker_File1");
+    hpaeManager_->Stop(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), SUCCESS);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), SUCCESS);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_STOPPING);
     EXPECT_EQ(statusChangeCb->GetStatus(), I_STATUS_STOPPED);
 
-    hpaeManager_->MoveSinkInputByIndexOrName(streamInfo.sessionId, 0, "Speaker_File");
-    hpaeManager_->Release(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->MoveSinkInputByIndexOrName(streamInfo.streamId, 0, "Speaker_File");
+    hpaeManager_->Release(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), ERROR);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), ERROR);
 }
 
 HWTEST_F(HpaeManagerUnitTest, IHpaeRenderStreamManagerMoveTest002, TestSize.Level1)
@@ -655,13 +655,13 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeRenderStreamManagerMoveTest002, TestSize.Leve
     WaitForMsgProcessing(hpaeManager_);
     int32_t fixedNum = 100;
     std::shared_ptr<WriteFixedValueCb> writeFixedValueCb = std::make_shared<WriteFixedValueCb>(SAMPLE_S16LE, fixedNum);
-    hpaeManager_->RegisterWriteCallback(streamInfo.sessionId, writeFixedValueCb);
+    hpaeManager_->RegisterWriteCallback(streamInfo.streamId, writeFixedValueCb);
     std::shared_ptr<StatusChangeCb> statusChangeCb = std::make_shared<StatusChangeCb>();
-    hpaeManager_->RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_PLAY, streamInfo.sessionId, statusChangeCb);
+    hpaeManager_->RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_PLAY, streamInfo.streamId, statusChangeCb);
     WaitForMsgProcessing(hpaeManager_);
     HpaeSessionInfo sessionInfo;
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), SUCCESS);
-    EXPECT_EQ(sessionInfo.streamInfo.sessionId, streamInfo.sessionId);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), SUCCESS);
+    EXPECT_EQ(sessionInfo.streamInfo.streamId, streamInfo.streamId);
     EXPECT_EQ(sessionInfo.streamInfo.streamType, streamInfo.streamType);
     EXPECT_EQ(sessionInfo.streamInfo.frameLen, streamInfo.frameLen);
     EXPECT_EQ(sessionInfo.streamInfo.format, streamInfo.format);
@@ -670,34 +670,34 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeRenderStreamManagerMoveTest002, TestSize.Leve
     EXPECT_EQ(sessionInfo.streamInfo.streamClassType, streamInfo.streamClassType);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_NEW);
 
-    hpaeManager_->MoveSinkInputByIndexOrName(streamInfo.sessionId, 1, "Speaker_File1");
-    hpaeManager_->Start(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->MoveSinkInputByIndexOrName(streamInfo.streamId, 1, "Speaker_File1");
+    hpaeManager_->Start(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo);
+    hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_RUNNING);
     EXPECT_EQ(statusChangeCb->GetStatus(), I_STATUS_STARTED);
 
-    hpaeManager_->MoveSinkInputByIndexOrName(streamInfo.sessionId, 0, "Speaker_File");
-    hpaeManager_->Pause(streamInfo.streamClassType, streamInfo.sessionId);
-    hpaeManager_->Start(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->MoveSinkInputByIndexOrName(streamInfo.streamId, 0, "Speaker_File");
+    hpaeManager_->Pause(streamInfo.streamClassType, streamInfo.streamId);
+    hpaeManager_->Start(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), SUCCESS);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), SUCCESS);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_RUNNING);
     EXPECT_EQ(statusChangeCb->GetStatus(), I_STATUS_STARTED);
 
-    hpaeManager_->MoveSinkInputByIndexOrName(streamInfo.sessionId, 1, "Speaker_File1");
-    hpaeManager_->Stop(streamInfo.streamClassType, streamInfo.sessionId);
-    hpaeManager_->Start(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->MoveSinkInputByIndexOrName(streamInfo.streamId, 1, "Speaker_File1");
+    hpaeManager_->Stop(streamInfo.streamClassType, streamInfo.streamId);
+    hpaeManager_->Start(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), SUCCESS);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), SUCCESS);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_RUNNING);
     EXPECT_EQ(statusChangeCb->GetStatus(), I_STATUS_STARTED);
 
-    hpaeManager_->MoveSinkInputByIndexOrName(streamInfo.sessionId, 0, "Speaker_File");
-    hpaeManager_->Stop(streamInfo.streamClassType, streamInfo.sessionId);
-    hpaeManager_->Release(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->MoveSinkInputByIndexOrName(streamInfo.streamId, 0, "Speaker_File");
+    hpaeManager_->Stop(streamInfo.streamClassType, streamInfo.streamId);
+    hpaeManager_->Release(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), ERROR);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), ERROR);
 }
 
 HWTEST_F(HpaeManagerUnitTest, IHpaeRenderStreamManagerMoveTest003, TestSize.Level1)
@@ -718,13 +718,13 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeRenderStreamManagerMoveTest003, TestSize.Leve
     int32_t fixedNum = 100;
     int32_t syncId = 123;
     std::shared_ptr<WriteFixedValueCb> writeFixedValueCb = std::make_shared<WriteFixedValueCb>(SAMPLE_S16LE, fixedNum);
-    hpaeManager_->RegisterWriteCallback(streamInfo.sessionId, writeFixedValueCb);
+    hpaeManager_->RegisterWriteCallback(streamInfo.streamId, writeFixedValueCb);
     std::shared_ptr<StatusChangeCb> statusChangeCb = std::make_shared<StatusChangeCb>();
-    hpaeManager_->RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_PLAY, streamInfo.sessionId, statusChangeCb);
+    hpaeManager_->RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_PLAY, streamInfo.streamId, statusChangeCb);
     WaitForMsgProcessing(hpaeManager_);
     HpaeSessionInfo sessionInfo;
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), SUCCESS);
-    EXPECT_EQ(sessionInfo.streamInfo.sessionId, streamInfo.sessionId);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), SUCCESS);
+    EXPECT_EQ(sessionInfo.streamInfo.streamId, streamInfo.streamId);
     EXPECT_EQ(sessionInfo.streamInfo.streamType, streamInfo.streamType);
     EXPECT_EQ(sessionInfo.streamInfo.frameLen, streamInfo.frameLen);
     EXPECT_EQ(sessionInfo.streamInfo.format, streamInfo.format);
@@ -733,34 +733,34 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeRenderStreamManagerMoveTest003, TestSize.Leve
     EXPECT_EQ(sessionInfo.streamInfo.streamClassType, streamInfo.streamClassType);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_NEW);
 
-    hpaeManager_->MoveSinkInputByIndexOrName(streamInfo.sessionId, 1, "Speaker_File1");
-    hpaeManager_->StartWithSyncId(streamInfo.streamClassType, streamInfo.sessionId, syncId);
+    hpaeManager_->MoveSinkInputByIndexOrName(streamInfo.streamId, 1, "Speaker_File1");
+    hpaeManager_->StartWithSyncId(streamInfo.streamClassType, streamInfo.streamId, syncId);
     WaitForMsgProcessing(hpaeManager_);
-    hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo);
+    hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_RUNNING);
     EXPECT_EQ(statusChangeCb->GetStatus(), I_STATUS_STARTED);
 
-    hpaeManager_->MoveSinkInputByIndexOrName(streamInfo.sessionId, 0, "Speaker_File");
-    hpaeManager_->Pause(streamInfo.streamClassType, streamInfo.sessionId);
-    hpaeManager_->StartWithSyncId(streamInfo.streamClassType, streamInfo.sessionId, syncId);
+    hpaeManager_->MoveSinkInputByIndexOrName(streamInfo.streamId, 0, "Speaker_File");
+    hpaeManager_->Pause(streamInfo.streamClassType, streamInfo.streamId);
+    hpaeManager_->StartWithSyncId(streamInfo.streamClassType, streamInfo.streamId, syncId);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), SUCCESS);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), SUCCESS);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_RUNNING);
     EXPECT_EQ(statusChangeCb->GetStatus(), I_STATUS_STARTED);
 
-    hpaeManager_->MoveSinkInputByIndexOrName(streamInfo.sessionId, 1, "Speaker_File1");
-    hpaeManager_->Stop(streamInfo.streamClassType, streamInfo.sessionId);
-    hpaeManager_->StartWithSyncId(streamInfo.streamClassType, streamInfo.sessionId, syncId);
+    hpaeManager_->MoveSinkInputByIndexOrName(streamInfo.streamId, 1, "Speaker_File1");
+    hpaeManager_->Stop(streamInfo.streamClassType, streamInfo.streamId);
+    hpaeManager_->StartWithSyncId(streamInfo.streamClassType, streamInfo.streamId, syncId);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), SUCCESS);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), SUCCESS);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_RUNNING);
     EXPECT_EQ(statusChangeCb->GetStatus(), I_STATUS_STARTED);
 
-    hpaeManager_->MoveSinkInputByIndexOrName(streamInfo.sessionId, 0, "Speaker_File");
-    hpaeManager_->Stop(streamInfo.streamClassType, streamInfo.sessionId);
-    hpaeManager_->Release(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->MoveSinkInputByIndexOrName(streamInfo.streamId, 0, "Speaker_File");
+    hpaeManager_->Stop(streamInfo.streamClassType, streamInfo.streamId);
+    hpaeManager_->Release(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), ERROR);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), ERROR);
 }
 
 HWTEST_F(HpaeManagerUnitTest, IHpaeCaptureStreamManagerTest002, TestSize.Level1)
@@ -781,20 +781,20 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeCaptureStreamManagerTest002, TestSize.Level1)
     int32_t result = hpaeManager_->RegisterSerivceCallback(callback);
     EXPECT_EQ(result, SUCCESS);
     std::shared_ptr<WriteFixedValueCb> writeFixedValueCb = std::make_shared<WriteFixedValueCb>(SAMPLE_S16LE, fixedNum);
-    hpaeManager_->RegisterWriteCallback(streamInfo.sessionId, writeFixedValueCb);
+    hpaeManager_->RegisterWriteCallback(streamInfo.streamId, writeFixedValueCb);
     std::shared_ptr<StatusChangeCb> statusChangeCb = std::make_shared<StatusChangeCb>();
-    hpaeManager_->RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_RECORD, streamInfo.sessionId, statusChangeCb);
+    hpaeManager_->RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_RECORD, streamInfo.streamId, statusChangeCb);
     WaitForMsgProcessing(hpaeManager_);
     HpaeSessionInfo sessionInfo;
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), SUCCESS);
-    EXPECT_EQ(sessionInfo.streamInfo.sessionId, streamInfo.sessionId);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), SUCCESS);
+    EXPECT_EQ(sessionInfo.streamInfo.streamId, streamInfo.streamId);
     EXPECT_EQ(sessionInfo.streamInfo.streamType, streamInfo.streamType);
     EXPECT_EQ(sessionInfo.streamInfo.frameLen, streamInfo.frameLen);
     EXPECT_EQ(sessionInfo.streamInfo.streamClassType, streamInfo.streamClassType);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_NEW);
-    hpaeManager_->Start(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->Start(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo);
+    hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_RUNNING);
     EXPECT_EQ(statusChangeCb->GetStatus(), I_STATUS_STARTED);
 
@@ -807,19 +807,19 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeCaptureStreamManagerTest002, TestSize.Level1)
     WaitForMsgProcessing(hpaeManager_);
     EXPECT_EQ(callback->GetSetSourceOutputMuteResult(), SUCCESS);
 
-    hpaeManager_->Pause(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->Pause(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), SUCCESS);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), SUCCESS);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_PAUSING);
     EXPECT_EQ(statusChangeCb->GetStatus(), I_STATUS_PAUSED);
-    hpaeManager_->Stop(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->Stop(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), SUCCESS);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), SUCCESS);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_STOPPING);
     EXPECT_EQ(statusChangeCb->GetStatus(), I_STATUS_STOPPED);
-    hpaeManager_->Release(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->Release(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), ERROR);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), ERROR);
 }
 
 HWTEST_F(HpaeManagerUnitTest, IHpaeCaptureStreamManagerTest003, TestSize.Level1)
@@ -890,43 +890,43 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeCaptureStreamManagerMoveTest001, TestSize.Lev
     WaitForMsgProcessing(hpaeManager_);
     int32_t fixedNum = 100;
     std::shared_ptr<WriteFixedValueCb> writeFixedValueCb = std::make_shared<WriteFixedValueCb>(SAMPLE_S16LE, fixedNum);
-    hpaeManager_->RegisterWriteCallback(streamInfo.sessionId, writeFixedValueCb);
+    hpaeManager_->RegisterWriteCallback(streamInfo.streamId, writeFixedValueCb);
     std::shared_ptr<StatusChangeCb> statusChangeCb = std::make_shared<StatusChangeCb>();
-    hpaeManager_->RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_RECORD, streamInfo.sessionId, statusChangeCb);
+    hpaeManager_->RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_RECORD, streamInfo.streamId, statusChangeCb);
     WaitForMsgProcessing(hpaeManager_);
     HpaeSessionInfo sessionInfo;
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), SUCCESS);
-    EXPECT_EQ(sessionInfo.streamInfo.sessionId, streamInfo.sessionId);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), SUCCESS);
+    EXPECT_EQ(sessionInfo.streamInfo.streamId, streamInfo.streamId);
     EXPECT_EQ(sessionInfo.streamInfo.streamType, streamInfo.streamType);
     EXPECT_EQ(sessionInfo.streamInfo.frameLen, streamInfo.frameLen);
     EXPECT_EQ(sessionInfo.streamInfo.streamClassType, streamInfo.streamClassType);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_NEW);
     
-    hpaeManager_->MoveSourceOutputByIndexOrName(streamInfo.sessionId, 1, "mic1");
-    hpaeManager_->Start(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->MoveSourceOutputByIndexOrName(streamInfo.streamId, 1, "mic1");
+    hpaeManager_->Start(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo);
+    hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_RUNNING);
     EXPECT_EQ(statusChangeCb->GetStatus(), I_STATUS_STARTED);
     
-    hpaeManager_->MoveSourceOutputByIndexOrName(streamInfo.sessionId, 0, "mic");
-    hpaeManager_->Pause(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->MoveSourceOutputByIndexOrName(streamInfo.streamId, 0, "mic");
+    hpaeManager_->Pause(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), SUCCESS);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), SUCCESS);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_PAUSING);
     EXPECT_EQ(statusChangeCb->GetStatus(), I_STATUS_PAUSED);
     
-    hpaeManager_->MoveSourceOutputByIndexOrName(streamInfo.sessionId, 1, "mic1");
-    hpaeManager_->Stop(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->MoveSourceOutputByIndexOrName(streamInfo.streamId, 1, "mic1");
+    hpaeManager_->Stop(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), SUCCESS);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), SUCCESS);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_STOPPING);
     EXPECT_EQ(statusChangeCb->GetStatus(), I_STATUS_STOPPED);
     
-    hpaeManager_->MoveSourceOutputByIndexOrName(streamInfo.sessionId, 0, "mic");
-    hpaeManager_->Release(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->MoveSourceOutputByIndexOrName(streamInfo.streamId, 0, "mic");
+    hpaeManager_->Release(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), ERROR);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), ERROR);
 }
 
 HWTEST_F(HpaeManagerUnitTest, IHpaeCaptureStreamManagerMoveTest002, TestSize.Level1)
@@ -946,45 +946,45 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeCaptureStreamManagerMoveTest002, TestSize.Lev
     WaitForMsgProcessing(hpaeManager_);
     int32_t fixedNum = 100;
     std::shared_ptr<WriteFixedValueCb> writeFixedValueCb = std::make_shared<WriteFixedValueCb>(SAMPLE_S16LE, fixedNum);
-    hpaeManager_->RegisterWriteCallback(streamInfo.sessionId, writeFixedValueCb);
+    hpaeManager_->RegisterWriteCallback(streamInfo.streamId, writeFixedValueCb);
     std::shared_ptr<StatusChangeCb> statusChangeCb = std::make_shared<StatusChangeCb>();
-    hpaeManager_->RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_RECORD, streamInfo.sessionId, statusChangeCb);
+    hpaeManager_->RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_RECORD, streamInfo.streamId, statusChangeCb);
     WaitForMsgProcessing(hpaeManager_);
     HpaeSessionInfo sessionInfo;
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), SUCCESS);
-    EXPECT_EQ(sessionInfo.streamInfo.sessionId, streamInfo.sessionId);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), SUCCESS);
+    EXPECT_EQ(sessionInfo.streamInfo.streamId, streamInfo.streamId);
     EXPECT_EQ(sessionInfo.streamInfo.streamType, streamInfo.streamType);
     EXPECT_EQ(sessionInfo.streamInfo.frameLen, streamInfo.frameLen);
     EXPECT_EQ(sessionInfo.streamInfo.streamClassType, streamInfo.streamClassType);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_NEW);
     
-    hpaeManager_->MoveSourceOutputByIndexOrName(streamInfo.sessionId, 1, "mic1");
-    hpaeManager_->Start(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->MoveSourceOutputByIndexOrName(streamInfo.streamId, 1, "mic1");
+    hpaeManager_->Start(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo);
+    hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_RUNNING);
     EXPECT_EQ(statusChangeCb->GetStatus(), I_STATUS_STARTED);
     
-    hpaeManager_->MoveSourceOutputByIndexOrName(streamInfo.sessionId, 0, "mic");
-    hpaeManager_->Pause(streamInfo.streamClassType, streamInfo.sessionId);
-    hpaeManager_->Start(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->MoveSourceOutputByIndexOrName(streamInfo.streamId, 0, "mic");
+    hpaeManager_->Pause(streamInfo.streamClassType, streamInfo.streamId);
+    hpaeManager_->Start(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), SUCCESS);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), SUCCESS);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_RUNNING);
     EXPECT_EQ(statusChangeCb->GetStatus(), I_STATUS_STARTED);
     
-    hpaeManager_->MoveSourceOutputByIndexOrName(streamInfo.sessionId, 1, "mic1");
-    hpaeManager_->Stop(streamInfo.streamClassType, streamInfo.sessionId);
-    hpaeManager_->Start(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->MoveSourceOutputByIndexOrName(streamInfo.streamId, 1, "mic1");
+    hpaeManager_->Stop(streamInfo.streamClassType, streamInfo.streamId);
+    hpaeManager_->Start(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), SUCCESS);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), SUCCESS);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_RUNNING);
     EXPECT_EQ(statusChangeCb->GetStatus(), I_STATUS_STARTED);
     
-    hpaeManager_->MoveSourceOutputByIndexOrName(streamInfo.sessionId, 0, "mic");
-    hpaeManager_->Release(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->MoveSourceOutputByIndexOrName(streamInfo.streamId, 0, "mic");
+    hpaeManager_->Release(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), ERROR);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), ERROR);
 }
 
 HWTEST_F(HpaeManagerUnitTest, IsAcousticEchoCancelerSupported001, TestSize.Level0)
@@ -1100,13 +1100,13 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeRenderStreamManagerMoveTest004, TestSize.Leve
     WaitForMsgProcessing(hpaeManager_);
     int32_t fixedNum = 100;
     std::shared_ptr<WriteFixedValueCb> writeFixedValueCb = std::make_shared<WriteFixedValueCb>(SAMPLE_S16LE, fixedNum);
-    hpaeManager_->RegisterWriteCallback(streamInfo.sessionId, writeFixedValueCb);
+    hpaeManager_->RegisterWriteCallback(streamInfo.streamId, writeFixedValueCb);
     std::shared_ptr<StatusChangeCb> statusChangeCb = std::make_shared<StatusChangeCb>();
-    hpaeManager_->RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_PLAY, streamInfo.sessionId, statusChangeCb);
+    hpaeManager_->RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_PLAY, streamInfo.streamId, statusChangeCb);
     WaitForMsgProcessing(hpaeManager_);
     HpaeSessionInfo sessionInfo;
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), SUCCESS);
-    EXPECT_EQ(sessionInfo.streamInfo.sessionId, streamInfo.sessionId);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), SUCCESS);
+    EXPECT_EQ(sessionInfo.streamInfo.streamId, streamInfo.streamId);
     EXPECT_EQ(sessionInfo.streamInfo.streamType, streamInfo.streamType);
     EXPECT_EQ(sessionInfo.streamInfo.frameLen, streamInfo.frameLen);
     EXPECT_EQ(sessionInfo.streamInfo.format, streamInfo.format);
@@ -1115,38 +1115,38 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeRenderStreamManagerMoveTest004, TestSize.Leve
     EXPECT_EQ(sessionInfo.streamInfo.streamClassType, streamInfo.streamClassType);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_NEW);
 
-    EXPECT_EQ(hpaeManager_->MoveSinkInputByIndexOrName(streamInfo.sessionId, 1, ""), SUCCESS);
+    EXPECT_EQ(hpaeManager_->MoveSinkInputByIndexOrName(streamInfo.streamId, 1, ""), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->MoveSinkInputByIndexOrName(streamInfo.sessionId, 1, "virtual1"), SUCCESS);
+    EXPECT_EQ(hpaeManager_->MoveSinkInputByIndexOrName(streamInfo.streamId, 1, "virtual1"), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
     EXPECT_EQ(hpaeManager_->MoveSinkInputByIndexOrName(SESSION_ID_NOEXIST, 1, "Speaker_File1"), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->MoveSinkInputByIndexOrName(streamInfo.sessionId, 1, "Speaker_File"), SUCCESS);
+    EXPECT_EQ(hpaeManager_->MoveSinkInputByIndexOrName(streamInfo.streamId, 1, "Speaker_File"), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
-    hpaeManager_->rendererIdStreamInfoMap_[streamInfo.sessionId].streamInfo.isMoveAble = false;
-    EXPECT_EQ(hpaeManager_->MoveSinkInputByIndexOrName(streamInfo.sessionId, 1, "Speaker_File1"), SUCCESS);
+    hpaeManager_->rendererIdStreamInfoMap_[streamInfo.streamId].streamInfo.isMoveAble = false;
+    EXPECT_EQ(hpaeManager_->MoveSinkInputByIndexOrName(streamInfo.streamId, 1, "Speaker_File1"), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
 
-    hpaeManager_->rendererIdStreamInfoMap_[streamInfo.sessionId].streamInfo.isMoveAble = true;
-    EXPECT_EQ(hpaeManager_->MoveSinkInputByIndexOrName(streamInfo.sessionId, 1, "Speaker_File1"), SUCCESS);
+    hpaeManager_->rendererIdStreamInfoMap_[streamInfo.streamId].streamInfo.isMoveAble = true;
+    EXPECT_EQ(hpaeManager_->MoveSinkInputByIndexOrName(streamInfo.streamId, 1, "Speaker_File1"), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
 
     int32_t syncId = 123;
-    hpaeManager_->rendererIdStreamInfoMap_[streamInfo.sessionId].state = HPAE_SESSION_RELEASED;
-    EXPECT_EQ(hpaeManager_->Start(streamInfo.streamClassType, streamInfo.sessionId), SUCCESS);
+    hpaeManager_->rendererIdStreamInfoMap_[streamInfo.streamId].state = HPAE_SESSION_RELEASED;
+    EXPECT_EQ(hpaeManager_->Start(streamInfo.streamClassType, streamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
-    hpaeManager_->rendererIdStreamInfoMap_[streamInfo.sessionId].state = HPAE_SESSION_RELEASED;
-    EXPECT_EQ(hpaeManager_->StartWithSyncId(streamInfo.streamClassType, streamInfo.sessionId, syncId), SUCCESS);
+    hpaeManager_->rendererIdStreamInfoMap_[streamInfo.streamId].state = HPAE_SESSION_RELEASED;
+    EXPECT_EQ(hpaeManager_->StartWithSyncId(streamInfo.streamClassType, streamInfo.streamId, syncId), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->Pause(streamInfo.streamClassType, streamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeManager_->Pause(streamInfo.streamClassType, streamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->Stop(streamInfo.streamClassType, streamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeManager_->Stop(streamInfo.streamClassType, streamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->Drain(streamInfo.streamClassType, streamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeManager_->Drain(streamInfo.streamClassType, streamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->Flush(streamInfo.streamClassType, streamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeManager_->Flush(streamInfo.streamClassType, streamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->Release(streamInfo.streamClassType, streamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeManager_->Release(streamInfo.streamClassType, streamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
 
     EXPECT_EQ(hpaeManager_->Start(streamInfo.streamClassType, SESSION_ID_NOEXIST), SUCCESS);
@@ -1162,37 +1162,37 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeRenderStreamManagerMoveTest004, TestSize.Leve
     EXPECT_EQ(hpaeManager_->Release(streamInfo.streamClassType, SESSION_ID_NOEXIST), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
 
-    hpaeManager_->rendererIdStreamInfoMap_[streamInfo.sessionId].state = HPAE_SESSION_PREPARED;
-    EXPECT_EQ(hpaeManager_->Start(streamInfo.streamClassType, streamInfo.sessionId), SUCCESS);
+    hpaeManager_->rendererIdStreamInfoMap_[streamInfo.streamId].state = HPAE_SESSION_PREPARED;
+    EXPECT_EQ(hpaeManager_->Start(streamInfo.streamClassType, streamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), SUCCESS);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), SUCCESS);
 
     EXPECT_EQ(hpaeManager_->SetClientVolume(SESSION_ID_NOEXIST, 1.0f), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->SetClientVolume(streamInfo.sessionId, 1.0f), SUCCESS);
+    EXPECT_EQ(hpaeManager_->SetClientVolume(streamInfo.streamId, 1.0f), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
 
     EXPECT_EQ(hpaeManager_->SetOffloadPolicy(SESSION_ID_NOEXIST, 1), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
-    hpaeManager_->movingIds_.emplace(streamInfo.sessionId, HPAE_SESSION_RUNNING);
-    EXPECT_EQ(hpaeManager_->SetOffloadPolicy(streamInfo.sessionId, 1), SUCCESS);
+    hpaeManager_->movingIds_.emplace(streamInfo.streamId, HPAE_SESSION_RUNNING);
+    EXPECT_EQ(hpaeManager_->SetOffloadPolicy(streamInfo.streamId, 1), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
-    hpaeManager_->movingIds_.erase(streamInfo.sessionId);
-    EXPECT_EQ(hpaeManager_->SetOffloadPolicy(streamInfo.sessionId, 1), SUCCESS);
+    hpaeManager_->movingIds_.erase(streamInfo.streamId);
+    EXPECT_EQ(hpaeManager_->SetOffloadPolicy(streamInfo.streamId, 1), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
 
     hpaeManager_->SetSpeed(SESSION_ID_NOEXIST, 1.0f);
     WaitForMsgProcessing(hpaeManager_);
-    hpaeManager_->movingIds_.emplace(streamInfo.sessionId, HPAE_SESSION_RUNNING);
-    hpaeManager_->SetSpeed(streamInfo.sessionId, 1.0f);
+    hpaeManager_->movingIds_.emplace(streamInfo.streamId, HPAE_SESSION_RUNNING);
+    hpaeManager_->SetSpeed(streamInfo.streamId, 1.0f);
     WaitForMsgProcessing(hpaeManager_);
-    hpaeManager_->movingIds_.erase(streamInfo.sessionId);
-    hpaeManager_->SetSpeed(streamInfo.sessionId, 1.0f);
+    hpaeManager_->movingIds_.erase(streamInfo.streamId);
+    hpaeManager_->SetSpeed(streamInfo.streamId, 1.0f);
     WaitForMsgProcessing(hpaeManager_);
 
-    EXPECT_EQ(hpaeManager_->Drain(streamInfo.streamClassType, streamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeManager_->Drain(streamInfo.streamClassType, streamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->Flush(streamInfo.streamClassType, streamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeManager_->Flush(streamInfo.streamClassType, streamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
 
     EXPECT_EQ(hpaeManager_->CloseOutAudioPort("Speaker_File1"), SUCCESS);
@@ -1201,9 +1201,9 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeRenderStreamManagerMoveTest004, TestSize.Leve
     EXPECT_EQ(hpaeManager_->OpenAudioPort(audioModuleInfo1), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
 
-    hpaeManager_->Release(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->Release(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), ERROR);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), ERROR);
 }
 
 HWTEST_F(HpaeManagerUnitTest, IHpaeCaptureStreamManagerMoveTest003, TestSize.Level1)
@@ -1223,13 +1223,13 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeCaptureStreamManagerMoveTest003, TestSize.Lev
     WaitForMsgProcessing(hpaeManager_);
     int32_t fixedNum = 100;
     std::shared_ptr<WriteFixedValueCb> writeFixedValueCb = std::make_shared<WriteFixedValueCb>(SAMPLE_S16LE, fixedNum);
-    hpaeManager_->RegisterWriteCallback(streamInfo.sessionId, writeFixedValueCb);
+    hpaeManager_->RegisterWriteCallback(streamInfo.streamId, writeFixedValueCb);
     std::shared_ptr<StatusChangeCb> statusChangeCb = std::make_shared<StatusChangeCb>();
-    hpaeManager_->RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_RECORD, streamInfo.sessionId, statusChangeCb);
+    hpaeManager_->RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_RECORD, streamInfo.streamId, statusChangeCb);
     WaitForMsgProcessing(hpaeManager_);
     HpaeSessionInfo sessionInfo;
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), SUCCESS);
-    EXPECT_EQ(sessionInfo.streamInfo.sessionId, streamInfo.sessionId);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), SUCCESS);
+    EXPECT_EQ(sessionInfo.streamInfo.streamId, streamInfo.streamId);
     EXPECT_EQ(sessionInfo.streamInfo.streamType, streamInfo.streamType);
     EXPECT_EQ(sessionInfo.streamInfo.frameLen, streamInfo.frameLen);
     EXPECT_EQ(sessionInfo.streamInfo.streamClassType, streamInfo.streamClassType);
@@ -1238,37 +1238,37 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeCaptureStreamManagerMoveTest003, TestSize.Lev
     std::shared_ptr<ReadDataCb> readDataCb = std::make_shared<ReadDataCb>(ROOT_PATH);
     EXPECT_EQ(hpaeManager_->RegisterReadCallback(SESSION_ID_NOEXIST, readDataCb), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->RegisterReadCallback(streamInfo.sessionId, readDataCb), SUCCESS);
+    EXPECT_EQ(hpaeManager_->RegisterReadCallback(streamInfo.streamId, readDataCb), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
 
-    EXPECT_EQ(hpaeManager_->MoveSourceOutputByIndexOrName(streamInfo.sessionId, 1, ""), SUCCESS);
+    EXPECT_EQ(hpaeManager_->MoveSourceOutputByIndexOrName(streamInfo.streamId, 1, ""), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->MoveSourceOutputByIndexOrName(streamInfo.sessionId, 1, "virtual1"), SUCCESS);
+    EXPECT_EQ(hpaeManager_->MoveSourceOutputByIndexOrName(streamInfo.streamId, 1, "virtual1"), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
     EXPECT_EQ(hpaeManager_->MoveSourceOutputByIndexOrName(SESSION_ID_NOEXIST, 1, "mic1"), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->MoveSourceOutputByIndexOrName(streamInfo.sessionId, 1, "mic"), SUCCESS);
+    EXPECT_EQ(hpaeManager_->MoveSourceOutputByIndexOrName(streamInfo.streamId, 1, "mic"), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
-    hpaeManager_->capturerIdStreamInfoMap_[streamInfo.sessionId].streamInfo.isMoveAble = false;
-    EXPECT_EQ(hpaeManager_->MoveSourceOutputByIndexOrName(streamInfo.sessionId, 1, "mic1"), SUCCESS);
-    WaitForMsgProcessing(hpaeManager_);
-
-    hpaeManager_->capturerIdStreamInfoMap_[streamInfo.sessionId].streamInfo.isMoveAble = true;
-    EXPECT_EQ(hpaeManager_->MoveSourceOutputByIndexOrName(streamInfo.sessionId, 1, "mic1"), SUCCESS);
+    hpaeManager_->capturerIdStreamInfoMap_[streamInfo.streamId].streamInfo.isMoveAble = false;
+    EXPECT_EQ(hpaeManager_->MoveSourceOutputByIndexOrName(streamInfo.streamId, 1, "mic1"), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
 
-    hpaeManager_->capturerIdStreamInfoMap_[streamInfo.sessionId].state = HPAE_SESSION_RELEASED;
-    EXPECT_EQ(hpaeManager_->Start(streamInfo.streamClassType, streamInfo.sessionId), SUCCESS);
+    hpaeManager_->capturerIdStreamInfoMap_[streamInfo.streamId].streamInfo.isMoveAble = true;
+    EXPECT_EQ(hpaeManager_->MoveSourceOutputByIndexOrName(streamInfo.streamId, 1, "mic1"), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->Pause(streamInfo.streamClassType, streamInfo.sessionId), SUCCESS);
+
+    hpaeManager_->capturerIdStreamInfoMap_[streamInfo.streamId].state = HPAE_SESSION_RELEASED;
+    EXPECT_EQ(hpaeManager_->Start(streamInfo.streamClassType, streamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->Stop(streamInfo.streamClassType, streamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeManager_->Pause(streamInfo.streamClassType, streamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->Drain(streamInfo.streamClassType, streamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeManager_->Stop(streamInfo.streamClassType, streamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->Flush(streamInfo.streamClassType, streamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeManager_->Drain(streamInfo.streamClassType, streamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->Release(streamInfo.streamClassType, streamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeManager_->Flush(streamInfo.streamClassType, streamInfo.streamId), SUCCESS);
+    WaitForMsgProcessing(hpaeManager_);
+    EXPECT_EQ(hpaeManager_->Release(streamInfo.streamClassType, streamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
 
     EXPECT_EQ(hpaeManager_->Start(streamInfo.streamClassType, SESSION_ID_NOEXIST), SUCCESS);
@@ -1284,14 +1284,14 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeCaptureStreamManagerMoveTest003, TestSize.Lev
     EXPECT_EQ(hpaeManager_->Release(streamInfo.streamClassType, SESSION_ID_NOEXIST), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
 
-    hpaeManager_->capturerIdStreamInfoMap_[streamInfo.sessionId].state = HPAE_SESSION_PREPARED;
-    EXPECT_EQ(hpaeManager_->Start(streamInfo.streamClassType, streamInfo.sessionId), SUCCESS);
+    hpaeManager_->capturerIdStreamInfoMap_[streamInfo.streamId].state = HPAE_SESSION_PREPARED;
+    EXPECT_EQ(hpaeManager_->Start(streamInfo.streamClassType, streamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), SUCCESS);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), SUCCESS);
 
-    EXPECT_EQ(hpaeManager_->Drain(streamInfo.streamClassType, streamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeManager_->Drain(streamInfo.streamClassType, streamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->Flush(streamInfo.streamClassType, streamInfo.sessionId), SUCCESS);
+    EXPECT_EQ(hpaeManager_->Flush(streamInfo.streamClassType, streamInfo.streamId), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
 
     EXPECT_EQ(hpaeManager_->CloseInAudioPort("mic1"), SUCCESS);
@@ -1300,9 +1300,9 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeCaptureStreamManagerMoveTest003, TestSize.Lev
     EXPECT_EQ(hpaeManager_->OpenAudioPort(audioModuleInfo1), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
 
-    hpaeManager_->Release(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->Release(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), ERROR);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), ERROR);
 }
 
 HWTEST_F(HpaeManagerUnitTest, GetAllSinks003, TestSize.Level1)
@@ -1443,13 +1443,13 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeManagerEffectTest001, TestSize.Level1)
     WaitForMsgProcessing(hpaeManager_);
     int32_t fixedNum = 100;
     std::shared_ptr<WriteFixedValueCb> writeFixedValueCb = std::make_shared<WriteFixedValueCb>(SAMPLE_S16LE, fixedNum);
-    hpaeManager_->RegisterWriteCallback(streamInfo.sessionId, writeFixedValueCb);
+    hpaeManager_->RegisterWriteCallback(streamInfo.streamId, writeFixedValueCb);
     std::shared_ptr<StatusChangeCb> statusChangeCb = std::make_shared<StatusChangeCb>();
-    hpaeManager_->RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_PLAY, streamInfo.sessionId, statusChangeCb);
+    hpaeManager_->RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_PLAY, streamInfo.streamId, statusChangeCb);
     WaitForMsgProcessing(hpaeManager_);
     HpaeSessionInfo sessionInfo;
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), SUCCESS);
-    EXPECT_EQ(sessionInfo.streamInfo.sessionId, streamInfo.sessionId);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), SUCCESS);
+    EXPECT_EQ(sessionInfo.streamInfo.streamId, streamInfo.streamId);
     EXPECT_EQ(sessionInfo.streamInfo.streamType, streamInfo.streamType);
     EXPECT_EQ(sessionInfo.streamInfo.frameLen, streamInfo.frameLen);
     EXPECT_EQ(sessionInfo.streamInfo.format, streamInfo.format);
@@ -1457,27 +1457,27 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeManagerEffectTest001, TestSize.Level1)
     EXPECT_EQ(sessionInfo.streamInfo.channels, streamInfo.channels);
     EXPECT_EQ(sessionInfo.streamInfo.streamClassType, streamInfo.streamClassType);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_NEW);
-    EXPECT_EQ(hpaeManager_->SetRate(streamInfo.sessionId, RENDER_RATE_DOUBLE), SUCCESS);
+    EXPECT_EQ(hpaeManager_->SetRate(streamInfo.streamId, RENDER_RATE_DOUBLE), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
     int32_t effectMode = 0;
-    EXPECT_EQ(hpaeManager_->GetAudioEffectMode(streamInfo.sessionId, effectMode), SUCCESS);
+    EXPECT_EQ(hpaeManager_->GetAudioEffectMode(streamInfo.streamId, effectMode), SUCCESS);
     int32_t privacyType = 0;
-    EXPECT_EQ(hpaeManager_->SetPrivacyType(streamInfo.sessionId, privacyType), SUCCESS);
+    EXPECT_EQ(hpaeManager_->SetPrivacyType(streamInfo.streamId, privacyType), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->GetPrivacyType(streamInfo.sessionId, privacyType), SUCCESS);
-    EXPECT_EQ(hpaeManager_->GetWritableSize(streamInfo.sessionId), SUCCESS);
-    EXPECT_EQ(hpaeManager_->UpdateSpatializationState(streamInfo.sessionId + 1, true, false), SUCCESS);
+    EXPECT_EQ(hpaeManager_->GetPrivacyType(streamInfo.streamId, privacyType), SUCCESS);
+    EXPECT_EQ(hpaeManager_->GetWritableSize(streamInfo.streamId), SUCCESS);
+    EXPECT_EQ(hpaeManager_->UpdateSpatializationState(streamInfo.streamId + 1, true, false), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->UpdateSpatializationState(streamInfo.sessionId, true, false), SUCCESS);
+    EXPECT_EQ(hpaeManager_->UpdateSpatializationState(streamInfo.streamId, true, false), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->UpdateMaxLength(streamInfo.sessionId, TEST_SLEEP_TIME_20), SUCCESS);
+    EXPECT_EQ(hpaeManager_->UpdateMaxLength(streamInfo.streamId, TEST_SLEEP_TIME_20), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->SetOffloadRenderCallbackType(streamInfo.sessionId, CB_FLUSH_COMPLETED), SUCCESS);
+    EXPECT_EQ(hpaeManager_->SetOffloadRenderCallbackType(streamInfo.streamId, CB_FLUSH_COMPLETED), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
 
-    hpaeManager_->Release(streamInfo.streamClassType, streamInfo.sessionId);
+    hpaeManager_->Release(streamInfo.streamClassType, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo), ERROR);
+    EXPECT_EQ(hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.streamId, sessionInfo), ERROR);
     EXPECT_EQ(hpaeManager_->CloseOutAudioPort("Speaker_File1"), SUCCESS);
     EXPECT_EQ(hpaeManager_->CloseOutAudioPort("Speaker_File"), SUCCESS);
 }
@@ -1712,7 +1712,7 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeManagerDumpStreamInfoTest, TestSize.Level1)
     WaitForMsgProcessing(hpaeManager_);
     EXPECT_EQ(dumpCallback->GetSinkInputsSize(), 1);
     EXPECT_EQ(
-        hpaeManager_->ShouldNotSkipProcess(rendererStreamInfo.streamClassType, rendererStreamInfo.sessionId), true);
+        hpaeManager_->ShouldNotSkipProcess(rendererStreamInfo.streamClassType, rendererStreamInfo.streamId), true);
     
 
     HpaeStreamInfo capturerStreamInfo = GetCaptureStreamInfo();
@@ -1723,7 +1723,7 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeManagerDumpStreamInfoTest, TestSize.Level1)
     WaitForMsgProcessing(hpaeManager_);
     EXPECT_EQ(dumpCallback->GetSourceOutputsSize(), 1);
     EXPECT_EQ(
-        hpaeManager_->ShouldNotSkipProcess(capturerStreamInfo.streamClassType, capturerStreamInfo.sessionId), true);
+        hpaeManager_->ShouldNotSkipProcess(capturerStreamInfo.streamClassType, capturerStreamInfo.streamId), true);
     
     EXPECT_EQ(hpaeManager_->ShouldNotSkipProcess(HPAE_STREAM_CLASS_TYPE_INVALID, TEST_STREAM_SESSION_ID), false);
     hpaeManager_->CloseAudioPort(sinkPortId);
@@ -1941,12 +1941,12 @@ HWTEST_F(HpaeManagerUnitTest, InjectorToPrimaryCapturer, TestSize.Level1)
     WaitForMsgProcessing(hpaeManager_);
 
     hpaeManager_->AddCaptureInjector(injectorPortId, capturerPortId, streamInfo2.sourceType);
-    hpaeManager_->Start(HPAE_STREAM_CLASS_TYPE_RECORD, streamInfo2.sessionId);
-    hpaeManager_->Start(HPAE_STREAM_CLASS_TYPE_PLAY, streamInfo.sessionId);
+    hpaeManager_->Start(HPAE_STREAM_CLASS_TYPE_RECORD, streamInfo2.streamId);
+    hpaeManager_->Start(HPAE_STREAM_CLASS_TYPE_PLAY, streamInfo.streamId);
     sleep(3); // 3s for sleep
-    hpaeManager_->Stop(HPAE_STREAM_CLASS_TYPE_PLAY, streamInfo.sessionId);
+    hpaeManager_->Stop(HPAE_STREAM_CLASS_TYPE_PLAY, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
-    hpaeManager_->Stop(HPAE_STREAM_CLASS_TYPE_RECORD, streamInfo2.sessionId);
+    hpaeManager_->Stop(HPAE_STREAM_CLASS_TYPE_RECORD, streamInfo2.streamId);
     WaitForMsgProcessing(hpaeManager_);
     hpaeManager_->RemoveCaptureInjector(injectorPortId, capturerPortId, streamInfo2.sourceType);
     WaitForMsgProcessing(hpaeManager_);
@@ -1988,7 +1988,7 @@ HWTEST_F(HpaeManagerUnitTest, InjectorToEndPointCapturer, TestSize.Level1)
     hpaeManager_->CreateStream(streamInfo);
     WaitForMsgProcessing(hpaeManager_);
 
-    hpaeManager_->Start(HPAE_STREAM_CLASS_TYPE_PLAY, streamInfo.sessionId);
+    hpaeManager_->Start(HPAE_STREAM_CLASS_TYPE_PLAY, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
 
     size_t bufferSize = nodeInfo.samplingRate * nodeInfo.channels * DEFAULT_FRAME_LEN_MS *
@@ -2002,7 +2002,7 @@ HWTEST_F(HpaeManagerUnitTest, InjectorToEndPointCapturer, TestSize.Level1)
         EXPECT_EQ(retStreamInfo.channels, nodeInfo.channels);
         std::this_thread::sleep_for(std::chrono::milliseconds(50)); // 50ms for sleep
     }
-    hpaeManager_->Stop(HPAE_STREAM_CLASS_TYPE_PLAY, streamInfo.sessionId);
+    hpaeManager_->Stop(HPAE_STREAM_CLASS_TYPE_PLAY, streamInfo.streamId);
     WaitForMsgProcessing(hpaeManager_);
     hpaeManager_->CloseAudioPort(injectorPortId);
     WaitForMsgProcessing(hpaeManager_);
@@ -2113,13 +2113,13 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeManagerSetDefaultSink005, TestSize.Level1)
     hpaeManager_->rendererIdSinkNameMap_[TEST_STREAM_SESSION_ID] = "Speaker_File";
     hpaeManager_->rendererIdStreamInfoMap_[TEST_STREAM_SESSION_ID] = sessionInfo;
     hpaeManager_->rendererIdStreamInfoMap_[TEST_STREAM_SESSION_ID].streamInfo.isMoveAble = false;
-    std::vector<uint32_t> sessionIds = hpaeManager_->GetAllRenderSession("Speaker_File");
-    EXPECT_EQ(sessionIds.size(), 0);
+    std::vector<uint32_t> streamIds = hpaeManager_->GetAllRenderSession("Speaker_File");
+    EXPECT_EQ(streamIds.size(), 0);
     EXPECT_EQ(hpaeManager_->movingIds_.size(), 0);
     
     hpaeManager_->rendererIdStreamInfoMap_[TEST_STREAM_SESSION_ID].streamInfo.isMoveAble = true;
-    sessionIds = hpaeManager_->GetAllRenderSession("Speaker_File");
-    EXPECT_EQ(sessionIds.size(), 1);
+    streamIds = hpaeManager_->GetAllRenderSession("Speaker_File");
+    EXPECT_EQ(streamIds.size(), 1);
     EXPECT_EQ(hpaeManager_->movingIds_.size(), 1);
 
     AudioModuleInfo audioModuleInfo1 = GetSinkAudioModeInfo("Speaker_File1");
@@ -2131,8 +2131,8 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeManagerSetDefaultSink005, TestSize.Level1)
 
     hpaeManager_->capturerIdSourceNameMap_[TEST_CAPTURE_SESSION_ID] = "mic";
     hpaeManager_->capturerIdStreamInfoMap_[TEST_CAPTURE_SESSION_ID] = sessionInfo;
-    sessionIds = hpaeManager_->GetAllCaptureSession("mic");
-    EXPECT_EQ(sessionIds.size(), 1);
+    streamIds = hpaeManager_->GetAllCaptureSession("mic");
+    EXPECT_EQ(streamIds.size(), 1);
     EXPECT_EQ(hpaeManager_->movingIds_.size(), 2);
 
     audioModuleInfo = GetSourceAudioModeInfo();
@@ -2155,12 +2155,12 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeManagerGetUsedMoveInfos001, TestSize.Level1)
     EXPECT_EQ(hpaeManager_->IsInit(), true);
     sleep(1);
     HpaeCaptureMoveInfo moveInfo;
-    moveInfo.sessionId = TEST_STREAM_SESSION_ID;
+    moveInfo.streamId = TEST_STREAM_SESSION_ID;
     moveInfo.sessionInfo.state = HPAE_SESSION_RUNNING;
     std::vector<HpaeCaptureMoveInfo> moveInfos;
     moveInfos.emplace_back(moveInfo);
     HpaeCaptureMoveInfo moveInfo1;
-    moveInfo1.sessionId = TEST_STREAM_UID;
+    moveInfo1.streamId = TEST_STREAM_UID;
     moveInfo1.sessionInfo.state = HPAE_SESSION_RUNNING;
     moveInfos.emplace_back(moveInfo1);
     hpaeManager_->movingIds_.emplace(TEST_STREAM_SESSION_ID, HPAE_SESSION_RUNNING);

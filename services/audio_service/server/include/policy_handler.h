@@ -47,7 +47,7 @@ public:
 
     DeviceType GetActiveOutPutDevice();
 
-    int32_t NotifyCapturerAdded(AudioCapturerInfo capturerInfo, AudioStreamInfo streamInfo, uint32_t sessionId);
+    int32_t NotifyCapturerAdded(AudioCapturerInfo capturerInfo, AudioStreamInfo streamInfo, uint32_t streamId);
 
     int32_t NotifyWakeUpCapturerRemoved();
 
@@ -67,7 +67,7 @@ public:
 
     bool IsSupportInnerCaptureOffload();
 
-    int32_t NotifyCapturerRemoved(uint64_t sessionId);
+    int32_t NotifyCapturerRemoved(uint64_t streamId);
 
 #ifdef HAS_FEATURE_INNERCAPTURER
     int32_t LoadModernInnerCapSink(int32_t innerCapId);
@@ -78,7 +78,7 @@ public:
 
     int32_t UnloadModernOffloadCapSource();
 #endif
-    int32_t ClearAudioFocusBySessionID(const int32_t &sessionID);
+    int32_t ClearAudioFocusBySessionID(const int32_t &streamId);
 private:
     PolicyHandler();
     sptr<IPolicyProviderIpc> iPolicyProvider_ = nullptr;

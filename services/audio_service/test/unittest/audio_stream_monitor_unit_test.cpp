@@ -27,22 +27,22 @@ public:
     void OnDataTransferStateChange(const int32_t &pid, const int32_t & callbackId,
         const AudioRendererDataTransferStateChangeInfo& info) override {}
     void OnMuteStateChange(const int32_t &pid, const int32_t &callbackId,
-        const int32_t &uid, const uint32_t &sessionId, const bool &isMuted) override;
+        const int32_t &uid, const uint32_t &streamId, const bool &isMuted) override;
 
     int32_t pid_ = 0;
     int32_t callbackId_ = 0;
     int32_t uid_ = 0;
-    uint32_t sessionId_ = 0;
+    uint32_t streamId_ = 0;
     bool isMuted_ = false;
 };
 
 void DataTransferStateChangeCallbackForMonitorTest::OnMuteStateChange(const int32_t &pid,
-    const int32_t &callbackId, const int32_t &uid, const uint32_t &sessionId, const bool &isMuted)
+    const int32_t &callbackId, const int32_t &uid, const uint32_t &streamId, const bool &isMuted)
 {
     pid_ = pid;
     callbackId_ = callbackId;
     uid_ = uid;
-    sessionId_ = sessionId;
+    streamId_ = streamId;
     isMuted_ = isMuted;
 }
 
@@ -241,21 +241,21 @@ HWTEST(AudioStreamMonitorTest, OnMuteStateChange_001, TestSize.Level1)
     int32_t pid = 1;
     int32_t callbackId = 1;
     int32_t uid = 1;
-    uint32_t sessionId = 1;
+    uint32_t streamId = 1;
     bool isMuted = true;
-    monitor->OnMuteCallback(pid, callbackId, uid, sessionId, isMuted);
+    monitor->OnMuteCallback(pid, callbackId, uid, streamId, isMuted);
     EXPECT_EQ(test->pid_, 0);
     EXPECT_EQ(test->callbackId_, 0);
     EXPECT_EQ(test->uid_, 0);
-    EXPECT_EQ(test->sessionId_, 0);
+    EXPECT_EQ(test->streamId_, 0);
     EXPECT_EQ(test->isMuted_, false);
 
     monitor->SetAudioServerPtr(test);
-    monitor->OnMuteCallback(pid, callbackId, uid, sessionId, isMuted);
+    monitor->OnMuteCallback(pid, callbackId, uid, streamId, isMuted);
     EXPECT_EQ(test->pid_, pid);
     EXPECT_EQ(test->callbackId_, callbackId);
     EXPECT_EQ(test->uid_, uid);
-    EXPECT_EQ(test->sessionId_, sessionId);
+    EXPECT_EQ(test->streamId_, streamId);
     EXPECT_EQ(test->isMuted_, isMuted);
     delete test;
 }
@@ -278,9 +278,9 @@ HWTEST(AudioStreamMonitorTest, GetVolumeBySessionId_001, TestSize.Level1)
 
     float volume;
     int32_t ret;
-    ret = AudioStreamMonitor::GetInstance().GetVolumeBySessionId(0, volume);
+    ret = AudioStreamMonitor::GetInstance().GetVolumeByStreamId(0, volume);
     EXPECT_EQ(ret, SUCCESS);
-    ret = AudioStreamMonitor::GetInstance().GetVolumeBySessionId(1, volume);
+    ret = AudioStreamMonitor::GetInstance().GetVolumeByStreamId(1, volume);
     EXPECT_EQ(ret, ERR_UNKNOWN);
     AudioStreamMonitor::GetInstance().DeleteCheckForMonitor(0);
     int32_t size = AudioStreamMonitor::GetInstance().audioStreamCheckers_.size();

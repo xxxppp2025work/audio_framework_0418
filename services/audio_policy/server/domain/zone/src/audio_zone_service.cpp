@@ -739,10 +739,10 @@ int32_t AudioZoneService::UpdateDeviceFromGlobalForAllZone(std::shared_ptr<Audio
     return ERROR;
 }
 
-int32_t AudioZoneService::ClearAudioFocusBySessionID(const int32_t &sessionID)
+int32_t AudioZoneService::ClearAudioFocusBySessionID(const int32_t &streamId)
 {
     CHECK_AND_RETURN_RET_LOG(interruptService_ != nullptr, ERROR, "interruptService_ is nullptr");
-    return interruptService_->ClearAudioFocusBySessionID(sessionID);
+    return interruptService_->ClearAudioFocusBySessionID(streamId);
 }
 
 void AudioZoneService::ReleaseAudioZoneByClientPid(pid_t clientPid)

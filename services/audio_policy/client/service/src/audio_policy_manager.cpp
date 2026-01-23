@@ -1077,7 +1077,7 @@ int32_t AudioPolicyManager::UnsetMicStateChangeCallback(
     return SUCCESS;
 }
 
-int32_t AudioPolicyManager::SetAudioInterruptCallback(const uint32_t sessionID,
+int32_t AudioPolicyManager::SetAudioInterruptCallback(const uint32_t streamId,
     const std::shared_ptr<AudioInterruptCallback> &callback, uint32_t clientUid, const int32_t zoneID)
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
@@ -1090,17 +1090,17 @@ int32_t AudioPolicyManager::SetAudioInterruptCallback(const uint32_t sessionID,
 
     sptr<IRemoteObject> object = listener->AsObject();
     CHECK_AND_RETURN_RET_LOG(object != nullptr, ERROR, "listenerStub->AsObject is nullptr..");
-    return gsp->SetAudioInterruptCallback(sessionID, object, clientUid, zoneID);
+    return gsp->SetAudioInterruptCallback(streamId, object, clientUid, zoneID);
 }
 
-int32_t AudioPolicyManager::UnsetAudioInterruptCallback(const uint32_t sessionID, const int32_t zoneID)
+int32_t AudioPolicyManager::UnsetAudioInterruptCallback(const uint32_t streamId, const int32_t zoneID)
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, -1, "audio policy manager proxy is NULL.");
-    return gsp->UnsetAudioInterruptCallback(sessionID, zoneID);
+    return gsp->UnsetAudioInterruptCallback(streamId, zoneID);
 }
 
-int32_t AudioPolicyManager::SetAudioRouteCallback(uint32_t sessionId, std::shared_ptr<AudioRouteCallback> callback,
+int32_t AudioPolicyManager::SetAudioRouteCallback(uint32_t streamId, std::shared_ptr<AudioRouteCallback> callback,
     uint32_t clientUid)
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
@@ -1113,14 +1113,14 @@ int32_t AudioPolicyManager::SetAudioRouteCallback(uint32_t sessionId, std::share
 
     sptr<IRemoteObject> object = listener->AsObject();
     CHECK_AND_RETURN_RET_LOG(object != nullptr, ERROR, "listenerStub->AsObject is nullptr..");
-    return gsp->SetAudioRouteCallback(sessionId, object, clientUid);
+    return gsp->SetAudioRouteCallback(streamId, object, clientUid);
 }
 
-int32_t AudioPolicyManager::UnsetAudioRouteCallback(uint32_t sessionId)
+int32_t AudioPolicyManager::UnsetAudioRouteCallback(uint32_t streamId)
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, -1, "audio policy manager proxy is NULL.");
-    return gsp->UnsetAudioRouteCallback(sessionId);
+    return gsp->UnsetAudioRouteCallback(streamId);
 }
 
 int32_t AudioPolicyManager::SetQueryClientTypeCallback(const std::shared_ptr<AudioQueryClientTypeCallback> &callback)
@@ -1492,9 +1492,9 @@ int32_t AudioPolicyManager::RegisterTracker(AudioMode &mode, AudioStreamChangeIn
 
     int32_t ret = gsp->RegisterTracker(mode, streamChangeInfo, object);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "RegisterTracker failed");
-    int32_t sessionId = mode == AUDIO_MODE_PLAYBACK ? streamChangeInfo.audioRendererChangeInfo.sessionId :
-        streamChangeInfo.audioCapturerChangeInfo.sessionId;
-    clientTrackerStubMap_[sessionId] = callback;
+    int32_t streamId = mode == AUDIO_MODE_PLAYBACK ? streamChangeInfo.audioRendererChangeInfo.streamId :
+        streamChangeInfo.audioCapturerChangeInfo.streamId;
+    clientTrackerStubMap_[streamId] = callback;
     return ret;
 }
 
@@ -1509,31 +1509,31 @@ int32_t AudioPolicyManager::UpdateTracker(AudioMode &mode, AudioStreamChangeInfo
 }
 
 int32_t AudioPolicyManager::CreateRendererClient(std::shared_ptr<AudioStreamDescriptor> &streamDesc,
-    uint32_t &flag, uint32_t &sessionId, std::string &networkId)
+    uint32_t &flag, uint32_t &streamId, std::string &networkId)
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, AUDIO_FLAG_INVALID, "audio policy manager proxy is NULL.");
-    int32_t ret = gsp->CreateRendererClient(streamDesc, flag, sessionId, networkId);
+    int32_t ret = gsp->CreateRendererClient(streamDesc, flag, streamId, networkId);
     for (int32_t retrycount = 0; (ret == ERR_RETRY_IN_CLIENT) && (retrycount < CREATE_MAX_RETRY_COUNT);
         retrycount++) {
         AUDIO_WARNING_LOG("retry in client");
         std::this_thread::sleep_for(std::chrono::milliseconds(CREATE_RETRY_WAIT_TIME_MS));
-        ret = gsp->CreateRendererClient(streamDesc, flag, sessionId, networkId);
+        ret = gsp->CreateRendererClient(streamDesc, flag, streamId, networkId);
     }
     return ret;
 }
 
 int32_t AudioPolicyManager::CreateCapturerClient(
-    std::shared_ptr<AudioStreamDescriptor> streamDesc, uint32_t &flag, uint32_t &sessionId)
+    std::shared_ptr<AudioStreamDescriptor> streamDesc, uint32_t &flag, uint32_t &streamId)
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, AUDIO_FLAG_INVALID, "audio policy manager proxy is NULL.");
-    int32_t ret = gsp->CreateCapturerClient(streamDesc, flag, sessionId);
+    int32_t ret = gsp->CreateCapturerClient(streamDesc, flag, streamId);
     for (int32_t retrycount = 0; (ret == ERR_RETRY_IN_CLIENT) && (retrycount < CREATE_MAX_RETRY_COUNT);
         retrycount++) {
         AUDIO_WARNING_LOG("retry in client");
         std::this_thread::sleep_for(std::chrono::milliseconds(CREATE_RETRY_WAIT_TIME_MS));
-        ret = gsp->CreateCapturerClient(streamDesc, flag, sessionId);
+        ret = gsp->CreateCapturerClient(streamDesc, flag, streamId);
     }
     return ret;
 }
@@ -1745,7 +1745,7 @@ int32_t AudioPolicyManager::GetHardwareOutputSamplingRate(const std::shared_ptr<
     return ret;
 }
 
-vector<sptr<MicrophoneDescriptor>> AudioPolicyManager::GetAudioCapturerMicrophoneDescriptors(int32_t sessionID)
+vector<sptr<MicrophoneDescriptor>> AudioPolicyManager::GetAudioCapturerMicrophoneDescriptors(int32_t streamId)
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
     std::vector<sptr<MicrophoneDescriptor>> descs;
@@ -1753,7 +1753,7 @@ vector<sptr<MicrophoneDescriptor>> AudioPolicyManager::GetAudioCapturerMicrophon
         AUDIO_ERR_LOG("audio policy manager proxy is NULL.");
         return descs;
     }
-    gsp->GetAudioCapturerMicrophoneDescriptors(sessionID, descs);
+    gsp->GetAudioCapturerMicrophoneDescriptors(streamId, descs);
     return descs;
 }
 
@@ -2202,7 +2202,7 @@ int32_t AudioPolicyManager::UpdateSpatialDeviceState(const AudioSpatialDeviceSta
     return gsp->UpdateSpatialDeviceState(audioSpatialDeviceState);
 }
 
-int32_t AudioPolicyManager::RegisterSpatializationStateEventListener(const uint32_t sessionID,
+int32_t AudioPolicyManager::RegisterSpatializationStateEventListener(const uint32_t streamId,
     const StreamUsage streamUsage, const std::shared_ptr<AudioSpatializationStateChangeCallback> &callback)
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
@@ -2219,15 +2219,15 @@ int32_t AudioPolicyManager::RegisterSpatializationStateEventListener(const uint3
     sptr<IRemoteObject> object = spatializationStateChangeListenerStub->AsObject();
     CHECK_AND_RETURN_RET_LOG(object != nullptr, ERROR, "IPC object creation failed");
 
-    return gsp->RegisterSpatializationStateEventListener(sessionID, streamUsage, object);
+    return gsp->RegisterSpatializationStateEventListener(streamId, streamUsage, object);
 }
 
-int32_t AudioPolicyManager::UnregisterSpatializationStateEventListener(const uint32_t sessionID)
+int32_t AudioPolicyManager::UnregisterSpatializationStateEventListener(const uint32_t streamId)
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
 
-    return gsp->UnregisterSpatializationStateEventListener(sessionID);
+    return gsp->UnregisterSpatializationStateEventListener(streamId);
 }
 
 ConverterConfig AudioPolicyManager::GetConverterConfig()
@@ -2321,12 +2321,12 @@ bool AudioPolicyManager::IsOtherMediaPlaying()
     return existence;
 }
 
-int32_t AudioPolicyManager::SetInputDevice(const DeviceType deviceType, const uint32_t sessionID,
+int32_t AudioPolicyManager::SetInputDevice(const DeviceType deviceType, const uint32_t streamId,
     const SourceType sourceType, bool isRunning)
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, -1, "audio policy manager proxy is NULL.");
-    return gsp->SetInputDevice(deviceType, sessionID, sourceType, isRunning);
+    return gsp->SetInputDevice(deviceType, streamId, sourceType, isRunning);
 }
 
 int32_t AudioPolicyManager::SetAudioSessionCallback(const std::shared_ptr<AudioSessionCallback> &audioSessionCallback)
@@ -2836,21 +2836,21 @@ void AudioPolicyManager::CheckAndRemoveClientTrackerStub(const AudioMode &mode,
         streamChangeInfo.audioCapturerChangeInfo.capturerState != CAPTURER_RELEASED) {
         return;
     }
-    int32_t sessionId = mode == AUDIO_MODE_PLAYBACK ? streamChangeInfo.audioRendererChangeInfo.sessionId :
-        streamChangeInfo.audioCapturerChangeInfo.sessionId;
-    RemoveClientTrackerStub(sessionId);
+    int32_t streamId = mode == AUDIO_MODE_PLAYBACK ? streamChangeInfo.audioRendererChangeInfo.streamId :
+        streamChangeInfo.audioCapturerChangeInfo.streamId;
+    RemoveClientTrackerStub(streamId);
 }
 
-void AudioPolicyManager::RemoveClientTrackerStub(int32_t sessionId)
+void AudioPolicyManager::RemoveClientTrackerStub(int32_t streamId)
 {
     std::unique_lock<std::mutex> lock(clientTrackerStubMutex_);
-    if (clientTrackerStubMap_.find(sessionId) != clientTrackerStubMap_.end() &&
-        clientTrackerStubMap_[sessionId] != nullptr) {
-        clientTrackerStubMap_[sessionId]->UnsetClientTrackerCallback();
-        clientTrackerStubMap_.erase(sessionId);
-        AUDIO_INFO_LOG("Client tracker for session %{public}d removed", sessionId);
+    if (clientTrackerStubMap_.find(streamId) != clientTrackerStubMap_.end() &&
+        clientTrackerStubMap_[streamId] != nullptr) {
+        clientTrackerStubMap_[streamId]->UnsetClientTrackerCallback();
+        clientTrackerStubMap_.erase(streamId);
+        AUDIO_INFO_LOG("Client tracker for session %{public}d removed", streamId);
     } else {
-        AUDIO_WARNING_LOG("Client tracker for session %{public}d not exist", sessionId);
+        AUDIO_WARNING_LOG("Client tracker for session %{public}d not exist", streamId);
     }
 }
 
@@ -2967,13 +2967,13 @@ int32_t AudioPolicyManager::LoadSplitModule(const std::string &splitArgs, const 
     return gsp->LoadSplitModule(splitArgs, networkId);
 }
 
-bool AudioPolicyManager::IsAllowedPlayback(const int32_t &uid, const int32_t &pid, const uint32_t sessionId,
+bool AudioPolicyManager::IsAllowedPlayback(const int32_t &uid, const int32_t &pid, const uint32_t streamId,
     StreamUsage streamUsage, bool &silentControl)
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
     CHECK_AND_RETURN_RET_LOG(gsp != nullptr, -1, "audio policy manager proxy is NULL.");
     bool isAllowed = false;
-    gsp->IsAllowedPlayback(uid, pid, sessionId, streamUsage, isAllowed, silentControl);
+    gsp->IsAllowedPlayback(uid, pid, streamId, streamUsage, isAllowed, silentControl);
     return isAllowed;
 }
 

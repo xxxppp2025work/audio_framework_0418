@@ -73,18 +73,18 @@ uint32_t GetArrLength(T& arr)
 
 void RecordSilenceStateFuzzTest()
 {
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     bool isSilence = GetData<uint8_t>() % NUM_2;
     int32_t audioPipeTypeCount = static_cast<int32_t>(AudioPipeType::PIPE_TYPE_OUT_VOIP) + 1;
     AudioPipeType pipeType = static_cast<AudioPipeType>(GetData<uint8_t>() % audioPipeTypeCount);
     uint32_t uid = GetData<uint32_t>();
-    AudioPerformanceMonitor::GetInstance().RecordSilenceState(sessionId, isSilence, pipeType, uid);
+    AudioPerformanceMonitor::GetInstance().RecordSilenceState(streamId, isSilence, pipeType, uid);
 }
 
 void DeleteSilenceMonitorFuzzTest()
 {
-    uint32_t sessionId = GetData<uint32_t>();
-    AudioPerformanceMonitor::GetInstance().DeleteSilenceMonitor(sessionId);
+    uint32_t streamId = GetData<uint32_t>();
+    AudioPerformanceMonitor::GetInstance().DeleteSilenceMonitor(streamId);
 }
 
 void ReportWriteSlowFuzzTest()
@@ -122,10 +122,10 @@ void DumpMonitorInfoFuzzTest()
 
 void JudgeNoiseFuzzTest()
 {
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     bool isSilence = GetData<uint32_t>() % NUM_2;
     uint32_t uid = GetData<uint32_t>();
-    AudioPerformanceMonitor::GetInstance().JudgeNoise(sessionId, isSilence, uid);
+    AudioPerformanceMonitor::GetInstance().JudgeNoise(streamId, isSilence, uid);
 }
 
 void ReportEventFuzzTest()
@@ -144,18 +144,18 @@ void ReportEventFuzzTest()
 
 void RecordPaSilenceStateFuzzTest()
 {
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     bool isSilence = GetData<bool>();
     PA_PIPE_TYPE paPipeType = GetData<PA_PIPE_TYPE>();
     uint32_t uid = GetData<uint32_t>();
-    RecordPaSilenceState(sessionId, isSilence, paPipeType, uid);
+    RecordPaSilenceState(streamId, isSilence, paPipeType, uid);
 }
 
 void StartSilenceMonitorFuzzTest()
 {
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     uint32_t tokenId = GetData<uint32_t>();
-    AudioPerformanceMonitor::GetInstance().StartSilenceMonitor(sessionId, tokenId);
+    AudioPerformanceMonitor::GetInstance().StartSilenceMonitor(streamId, tokenId);
 }
 
 TestFuncs g_testFuncs[] = {

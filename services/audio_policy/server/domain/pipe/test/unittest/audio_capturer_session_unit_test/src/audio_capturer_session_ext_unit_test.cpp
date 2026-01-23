@@ -40,7 +40,7 @@ void AudioCapturerSessionExtTest::TearDown(void)
 /**
  * @tc.name  : Test AudioCapturerSession.
  * @tc.number: FindRunningNormalSession_001
- * @tc.desc  : Test !info || sessionWithNormalSourceType_.find(info->sessionId) == sessionWithNormalSourceType_.end()
+ * @tc.desc  : Test !info || sessionWithNormalSourceType_.find(info->streamId) == sessionWithNormalSourceType_.end()
  */
 HWTEST_F(AudioCapturerSessionExtTest, FindRunningNormalSession_001, TestSize.Level4)
 {
@@ -51,29 +51,29 @@ HWTEST_F(AudioCapturerSessionExtTest, FindRunningNormalSession_001, TestSize.Lev
     info2->clientUID = THP_EXTRA_SA_UID + 2;
     streamCollector.audioCapturerChangeInfos_ = { info1, info2 };
 
-    audioCapturerSession_->sessionWithNormalSourceType_.insert({ info2->sessionId, SessionInfo() });
+    audioCapturerSession_->sessionWithNormalSourceType_.insert({ info2->streamId, SessionInfo() });
     AudioStreamDescriptor runningSessionInfo;
-    EXPECT_FALSE(audioCapturerSession_->FindRunningNormalSession(info1->sessionId, runningSessionInfo));
-    EXPECT_FALSE(audioCapturerSession_->FindRunningNormalSession(info2->sessionId, runningSessionInfo));
+    EXPECT_FALSE(audioCapturerSession_->FindRunningNormalSession(info1->streamId, runningSessionInfo));
+    EXPECT_FALSE(audioCapturerSession_->FindRunningNormalSession(info2->streamId, runningSessionInfo));
 }
 
 /**
  * @tc.name  : Test AudioCapturerSession.
  * @tc.number: ReloadCaptureSession_001
- * @tc.desc  : Test sessionWithNormalSourceType_.count(sessionId) == 0 ||
- *             (specialSourceTypeSet_.count(sessionWithNormalSourceType_[sessionId].sourceType) != 0)
+ * @tc.desc  : Test sessionWithNormalSourceType_.count(streamId) == 0 ||
+ *             (specialSourceTypeSet_.count(sessionWithNormalSourceType_[streamId].sourceType) != 0)
  */
 HWTEST_F(AudioCapturerSessionExtTest, ReloadCaptureSession_001, TestSize.Level4)
 {
-    uint32_t sessionId = 1001;
+    uint32_t streamId = 1001;
     SessionOperation operation = SessionOperation::SESSION_OPERATION_START;
     audioCapturerSession_->sessionWithNormalSourceType_.clear();
-    EXPECT_EQ(audioCapturerSession_->ReloadCaptureSession(sessionId, operation), ERROR);
+    EXPECT_EQ(audioCapturerSession_->ReloadCaptureSession(streamId, operation), ERROR);
 
     SessionInfo sessionInfo;
     sessionInfo.sourceType = SOURCE_TYPE_PLAYBACK_CAPTURE;
-    audioCapturerSession_->sessionWithNormalSourceType_[sessionId] = sessionInfo;
-    EXPECT_EQ(audioCapturerSession_->ReloadCaptureSession(sessionId, operation), ERROR);
+    audioCapturerSession_->sessionWithNormalSourceType_[streamId] = sessionInfo;
+    EXPECT_EQ(audioCapturerSession_->ReloadCaptureSession(streamId, operation), ERROR);
 }
 
 /**
@@ -83,15 +83,15 @@ HWTEST_F(AudioCapturerSessionExtTest, ReloadCaptureSession_001, TestSize.Level4)
  */
 HWTEST_F(AudioCapturerSessionExtTest, ReloadCaptureSession_002, TestSize.Level4)
 {
-    uint32_t sessionId = 1001;
+    uint32_t streamId = 1001;
     SessionOperation operation = SessionOperation::SESSION_OPERATION_START;
     SessionInfo sessionInfo;
     sessionInfo.sourceType = SOURCE_TYPE_INVALID;
-    audioCapturerSession_->sessionWithNormalSourceType_[sessionId] = sessionInfo;
-    EXPECT_EQ(audioCapturerSession_->ReloadCaptureSession(sessionId, operation), ERROR);
+    audioCapturerSession_->sessionWithNormalSourceType_[streamId] = sessionInfo;
+    EXPECT_EQ(audioCapturerSession_->ReloadCaptureSession(streamId, operation), ERROR);
 
     sessionInfo.sourceType = SOURCE_TYPE_VOICE_CALL;
-    EXPECT_EQ(audioCapturerSession_->ReloadCaptureSession(sessionId, operation), ERROR);
+    EXPECT_EQ(audioCapturerSession_->ReloadCaptureSession(streamId, operation), ERROR);
 }
 
 /**
@@ -101,15 +101,15 @@ HWTEST_F(AudioCapturerSessionExtTest, ReloadCaptureSession_002, TestSize.Level4)
  */
 HWTEST_F(AudioCapturerSessionExtTest, ReloadCaptureSession_003, TestSize.Level4)
 {
-    uint32_t sessionId = 1001;
+    uint32_t streamId = 1001;
     SessionOperation operation = SessionOperation::SESSION_OPERATION_PAUSE;
     SessionInfo sessionInfo;
     sessionInfo.sourceType = SOURCE_TYPE_INVALID;
-    audioCapturerSession_->sessionWithNormalSourceType_[sessionId] = sessionInfo;
-    EXPECT_EQ(audioCapturerSession_->ReloadCaptureSession(sessionId, operation), ERROR);
+    audioCapturerSession_->sessionWithNormalSourceType_[streamId] = sessionInfo;
+    EXPECT_EQ(audioCapturerSession_->ReloadCaptureSession(streamId, operation), ERROR);
 
     sessionInfo.sourceType = SOURCE_TYPE_VOICE_CALL;
-    EXPECT_EQ(audioCapturerSession_->ReloadCaptureSession(sessionId, operation), ERROR);
+    EXPECT_EQ(audioCapturerSession_->ReloadCaptureSession(streamId, operation), ERROR);
 }
 
 /**
@@ -119,12 +119,12 @@ HWTEST_F(AudioCapturerSessionExtTest, ReloadCaptureSession_003, TestSize.Level4)
  */
 HWTEST_F(AudioCapturerSessionExtTest, ReloadCaptureSession_004, TestSize.Level4)
 {
-    uint32_t sessionId = 1001;
+    uint32_t streamId = 1001;
     SessionOperation operation = SessionOperation::SESSION_OPERATION_RELEASE;
     SessionInfo sessionInfo;
     sessionInfo.sourceType = SOURCE_TYPE_INVALID;
-    audioCapturerSession_->sessionWithNormalSourceType_[sessionId] = sessionInfo;
-    EXPECT_EQ(audioCapturerSession_->ReloadCaptureSession(sessionId, operation), ERROR);
+    audioCapturerSession_->sessionWithNormalSourceType_[streamId] = sessionInfo;
+    EXPECT_EQ(audioCapturerSession_->ReloadCaptureSession(streamId, operation), ERROR);
 }
 
 /**
@@ -181,7 +181,7 @@ HWTEST_F(AudioCapturerSessionExtTest, ConstructWakeupAudioModuleInfo_003, TestSi
 /**
  * @tc.name  : Test AudioCapturerSession.
  * @tc.number: ReloadSourceForDeviceChange_001
- * @tc.desc  : Test sessionWithNormalSourceType_.find(sessionId) != sessionWithNormalSourceType_.end()
+ * @tc.desc  : Test sessionWithNormalSourceType_.find(streamId) != sessionWithNormalSourceType_.end()
  */
 HWTEST_F(AudioCapturerSessionExtTest, ReloadSourceForDeviceChange_001, TestSize.Level4)
 {
@@ -191,9 +191,9 @@ HWTEST_F(AudioCapturerSessionExtTest, ReloadSourceForDeviceChange_001, TestSize.
     std::string caller = "test";
     audioCapturerSession_->audioEcManager_.isEcFeatureEnable_ = true;
     audioCapturerSession_->audioEcManager_.normalSourceOpened_ = SOURCE_TYPE_MIC;
-    uint32_t sessionId = 1001;
-    audioCapturerSession_->audioEcManager_.sessionIdUsedToOpenSource_ = sessionId;
-    audioCapturerSession_->sessionWithNormalSourceType_[sessionId] = SessionInfo();
+    uint32_t streamId = 1001;
+    audioCapturerSession_->audioEcManager_.streamIdUsedToOpenSource_ = streamId;
+    audioCapturerSession_->sessionWithNormalSourceType_[streamId] = SessionInfo();
     EXPECT_NO_THROW(audioCapturerSession_->ReloadSourceForDeviceChange(inputDevice, outputDevice, caller));
 }
 

@@ -2742,10 +2742,10 @@ HWTEST(AudioUtilsUnitTest, MockPcmData_001, TestSize.Level1)
     int32_t channelCount = 2;
     int32_t sampleFormat = 16;
     std::string appName = "com.example.null";
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
 
     std::shared_ptr<AudioLatencyMeasurement> audioLatencyMeasurement =
-        std::make_shared<AudioLatencyMeasurement>(sampleRate, channelCount, sampleFormat, appName, sessionId);
+        std::make_shared<AudioLatencyMeasurement>(sampleRate, channelCount, sampleFormat, appName, streamId);
 
     bool ret = audioLatencyMeasurement->MockPcmData(buffer, bufferLen);
     EXPECT_EQ(ret, false);

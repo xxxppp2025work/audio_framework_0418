@@ -78,7 +78,7 @@ public:
     virtual ~FastAudioStream();
 
     void SetClientID(int32_t clientPid, int32_t clientUid, uint32_t appTokenId, uint64_t fullTokenId) override;
-    int32_t RequestUserPrivacyAuthority(uint32_t sessionId) override;
+    int32_t RequestUserStreamAuthority(uint32_t streamId) override;
     void SetPlaybackCaptureStartStateCallback(
         const std::shared_ptr<AudioCapturerOnPlaybackCaptureStartCallback> &callback) override;
 
@@ -90,7 +90,7 @@ public:
         const std::shared_ptr<AudioClientTracker> &proxyObj,
         const AudioPlaybackCaptureConfig &config = AudioPlaybackCaptureConfig()) override;
     int32_t GetAudioStreamInfo(AudioStreamParams &info) override;
-    int32_t GetAudioSessionID(uint32_t &sessionID) override;
+    int32_t GetAudioStreamID(uint32_t &streamId) override;
     void GetAudioPipeType(AudioPipeType &pipeType) override;
     State GetState() override;
     bool GetAudioTime(Timestamp &timestamp, Timestamp::Timestampbase base) override;
@@ -262,7 +262,7 @@ private:
     AudioStreamParams streamInfo_;
     AudioProcessConfig processconfig_;
     State state_;
-    uint32_t sessionId_ = 0;
+    uint32_t streamId_ = STREAM_ID_INVALID;
     uint32_t underflowCount_ = 0;
     uint32_t overflowCount_ = 0;
     AudioRenderMode renderMode_;

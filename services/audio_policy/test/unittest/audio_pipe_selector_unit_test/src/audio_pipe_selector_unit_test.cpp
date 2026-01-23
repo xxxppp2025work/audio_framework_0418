@@ -680,7 +680,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, ProcessConcurrency_001, TestSize.Level4)
     std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
     pipeInfo->adapterName_ = "test_adapterName";
     auto descriptor = std::make_shared<AudioStreamDescriptor>();
-    descriptor->sessionId_ = 1;
+    descriptor->streamId_ = 1;
     pipeInfo->streamDescriptors_.push_back(descriptor);
     AudioPipeManager::GetPipeManager()->AddAudioPipeInfo(pipeInfo);
 
@@ -689,10 +689,10 @@ HWTEST_F(AudioPipeSelectorUnitTest, ProcessConcurrency_001, TestSize.Level4)
     stream->routeFlag_ = AUDIO_OUTPUT_FLAG_FAST;
     stream->audioMode_ = AUDIO_MODE_PLAYBACK;
     stream->streamAction_ = AUDIO_STREAM_ACTION_NEW;
-    stream->sessionId_ = 1;
+    stream->streamId_ = 1;
     cmpStream->routeFlag_ = AUDIO_OUTPUT_FLAG_FAST;
     cmpStream->audioMode_ = AUDIO_MODE_PLAYBACK;
-    cmpStream->sessionId_ = 1;
+    cmpStream->streamId_ = 1;
 
     auto audioPipeSelector = AudioPipeSelector::GetPipeSelector();
     std::vector<std::shared_ptr<AudioStreamDescriptor>> streamsToMove;
@@ -749,7 +749,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, MoveStreamsToNormalPipes_001, TestSize.Level
     testPipeInfoList.push_back(primaryNormalOutputPipe);
 
     auto stream = std::make_shared<AudioStreamDescriptor>();
-    stream->sessionId_ = TEST_STREAM_1_SESSION_ID;
+    stream->streamId_ = TEST_STREAM_1_SESSION_ID;
     primaryOffloadOutputPipe->AddStream(stream);
     testStreamsToMove.push_back(stream);
     testPipeInfoList.push_back(primaryOffloadOutputPipe);
@@ -770,7 +770,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, ConvertStreamDescToPipeInfo_002, TestSize.Le
     auto audioPipeSelector = AudioPipeSelector::GetPipeSelector();
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->routeFlag_ = 1;
-    streamDesc->sessionId_ = 100;
+    streamDesc->streamId_ = 100;
     streamDesc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     streamDesc->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_SPEAKER;
     streamDesc->newDeviceDescs_.front()->networkId_ = "0";
@@ -805,7 +805,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, ConvertStreamDescToPipeInfo_004, TestSize.Le
 {
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->routeFlag_ = 1;
-    streamDesc->sessionId_ = 100;
+    streamDesc->streamId_ = 100;
     streamDesc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     streamDesc->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_SPEAKER;
     streamDesc->newDeviceDescs_.front()->networkId_ = "0";
@@ -846,7 +846,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, ConvertStreamDescToPipeInfo_005, TestSize.Le
 {
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->routeFlag_ = 1;
-    streamDesc->sessionId_ = 100;
+    streamDesc->streamId_ = 100;
     streamDesc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     streamDesc->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_SPEAKER;
     streamDesc->newDeviceDescs_.front()->networkId_ = "0";
@@ -888,7 +888,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, ConvertStreamDescToPipeInfo_006, TestSize.Le
 {
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->routeFlag_ = 1;
-    streamDesc->sessionId_ = 100;
+    streamDesc->streamId_ = 100;
     streamDesc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     streamDesc->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_SPEAKER;
     streamDesc->newDeviceDescs_.front()->networkId_ = "0";
@@ -993,7 +993,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, DecideFinalRouteFlag_001, TestSize.Level1)
     streamDesc1->routeFlag_ = AUDIO_FLAG_MAX;
     streamDesc1->audioMode_ = AUDIO_MODE_PLAYBACK;
     streamDesc1->streamAction_ = AUDIO_STREAM_ACTION_NEW;
-    streamDesc1->sessionId_ = 100001;
+    streamDesc1->streamId_ = 100001;
     streamDesc1->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     streamDescs.push_back(streamDesc1);
     audioPipeSelector->DecideFinalRouteFlag(streamDescs);
@@ -1013,7 +1013,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, DecideFinalRouteFlag_002, TestSize.Level1)
     streamDesc1->routeFlag_ = AUDIO_OUTPUT_FLAG_FAST;
     streamDesc1->audioMode_ = AUDIO_MODE_PLAYBACK;
     streamDesc1->streamAction_ = AUDIO_STREAM_ACTION_NEW;
-    streamDesc1->sessionId_ = 100001;
+    streamDesc1->streamId_ = 100001;
     streamDesc1->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     streamDesc1->createTimeStamp_ = 1;
     streamDescs.push_back(streamDesc1);
@@ -1022,7 +1022,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, DecideFinalRouteFlag_002, TestSize.Level1)
     streamDesc2->routeFlag_ = AUDIO_OUTPUT_FLAG_FAST;
     streamDesc2->audioMode_ = AUDIO_MODE_PLAYBACK;
     streamDesc2->streamAction_ = AUDIO_STREAM_ACTION_NEW;
-    streamDesc2->sessionId_ = 100002;
+    streamDesc2->streamId_ = 100002;
     streamDesc2->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     streamDesc2->createTimeStamp_ = 2;
     streamDescs.push_back(streamDesc2);
@@ -1043,7 +1043,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, ProcessNewPipeList_001, TestSize.Level1)
     streamDesc1->routeFlag_ = AUDIO_OUTPUT_FLAG_FAST;
     streamDesc1->audioMode_ = AUDIO_MODE_PLAYBACK;
     streamDesc1->streamAction_ = AUDIO_STREAM_ACTION_NEW;
-    streamDesc1->sessionId_ = 100001;
+    streamDesc1->streamId_ = 100001;
     streamDesc1->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     streamDesc1->createTimeStamp_ = 1;
     streamDescs.push_back(streamDesc1);
@@ -1074,7 +1074,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, ProcessNewPipeList_002, TestSize.Level1)
     streamDesc1->routeFlag_ = AUDIO_OUTPUT_FLAG_DIRECT;
     streamDesc1->audioMode_ = AUDIO_MODE_PLAYBACK;
     streamDesc1->streamAction_ = AUDIO_STREAM_ACTION_NEW;
-    streamDesc1->sessionId_ = 100001;
+    streamDesc1->streamId_ = 100001;
     streamDesc1->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     streamDesc1->createTimeStamp_ = 1;
     streamDescs.push_back(streamDesc1);
@@ -1113,7 +1113,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, DecidePipesAndStreamAction_001, TestSize.Lev
     streamDesc1->routeFlag_ = AUDIO_OUTPUT_FLAG_NORMAL;
     streamDesc1->audioMode_ = AUDIO_MODE_PLAYBACK;
     streamDesc1->streamAction_ = AUDIO_STREAM_ACTION_NEW;
-    streamDesc1->sessionId_ = 100001;
+    streamDesc1->streamId_ = 100001;
     streamDesc1->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     streamDesc1->createTimeStamp_ = 1;
 
@@ -1121,7 +1121,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, DecidePipesAndStreamAction_001, TestSize.Lev
     streamDesc2->routeFlag_ = AUDIO_OUTPUT_FLAG_NORMAL;
     streamDesc2->audioMode_ = AUDIO_MODE_PLAYBACK;
     streamDesc2->streamAction_ = AUDIO_STREAM_ACTION_NEW;
-    streamDesc2->sessionId_ = 100002;
+    streamDesc2->streamId_ = 100002;
     streamDesc2->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     streamDesc2->createTimeStamp_ = 2;
 
@@ -1165,7 +1165,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, DecidePipesAndStreamAction_002, TestSize.Lev
     streamDesc1->routeFlag_ = 1;
     streamDesc1->audioMode_ = AUDIO_MODE_PLAYBACK;
     streamDesc1->streamAction_ = AUDIO_STREAM_ACTION_NEW;
-    streamDesc1->sessionId_ = 100001;
+    streamDesc1->streamId_ = 100001;
     streamDesc1->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     streamDesc1->createTimeStamp_ = 1;
  
@@ -1173,7 +1173,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, DecidePipesAndStreamAction_002, TestSize.Lev
     streamDesc2->routeFlag_ = 1;
     streamDesc2->audioMode_ = AUDIO_MODE_PLAYBACK;
     streamDesc2->streamAction_ = AUDIO_STREAM_ACTION_NEW;
-    streamDesc2->sessionId_ = 100002;
+    streamDesc2->streamId_ = 100002;
     streamDesc2->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     streamDesc2->createTimeStamp_ = 2;
  
@@ -1298,7 +1298,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, ProcessNewPipeList_003, TestSize.Level1)
     streamDesc1->routeFlag_ = AUDIO_OUTPUT_FLAG_FAST;
     streamDesc1->audioMode_ = AUDIO_MODE_PLAYBACK;
     streamDesc1->streamAction_ = AUDIO_STREAM_ACTION_NEW;
-    streamDesc1->sessionId_ = 100001;
+    streamDesc1->streamId_ = 100001;
     streamDesc1->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     streamDesc1->createTimeStamp_ = 1;
     streamDesc1->rendererTarget_ = 1;
@@ -1308,7 +1308,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, ProcessNewPipeList_003, TestSize.Level1)
     streamDesc2->routeFlag_ = AUDIO_OUTPUT_FLAG_FAST;
     streamDesc2->audioMode_ = AUDIO_MODE_PLAYBACK;
     streamDesc2->streamAction_ = AUDIO_STREAM_ACTION_NEW;
-    streamDesc2->sessionId_ = 100001;
+    streamDesc2->streamId_ = 100001;
     streamDesc2->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     streamDesc2->createTimeStamp_ = 1;
     streamDesc2->rendererTarget_ = 0;
@@ -1346,7 +1346,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, IsNeedTempMoveToNormal_001, TestSize.Level1)
     std::vector<std::shared_ptr<AudioStreamDescriptor>> streamDescs;
     std::shared_ptr<AudioStreamDescriptor> streamDesc1 = std::make_shared<AudioStreamDescriptor>();
     streamDesc1->routeFlag_ = AUDIO_OUTPUT_FLAG_DIRECT;
-    streamDesc1->sessionId_ = 100001;
+    streamDesc1->streamId_ = 100001;
 
     std::map<uint32_t, std::shared_ptr<AudioPipeInfo>> streamDescToOldPipeInfo{};
     std::shared_ptr<AudioPipeInfo> pipe1 = std::make_shared<AudioPipeInfo>();
@@ -1367,7 +1367,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, IsNeedTempMoveToNormal_002, TestSize.Level1)
     std::vector<std::shared_ptr<AudioStreamDescriptor>> streamDescs;
     std::shared_ptr<AudioStreamDescriptor> streamDesc1 = std::make_shared<AudioStreamDescriptor>();
     streamDesc1->routeFlag_ = AUDIO_OUTPUT_FLAG_DIRECT;
-    streamDesc1->sessionId_ = 100001;
+    streamDesc1->streamId_ = 100001;
 
     std::map<uint32_t, std::shared_ptr<AudioPipeInfo>> streamDescToOldPipeInfo{};
     std::shared_ptr<AudioPipeInfo> pipe1 = std::make_shared<AudioPipeInfo>();
@@ -1388,7 +1388,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, IsNeedTempMoveToNormal_003, TestSize.Level1)
     std::vector<std::shared_ptr<AudioStreamDescriptor>> streamDescs;
     std::shared_ptr<AudioStreamDescriptor> streamDesc1 = std::make_shared<AudioStreamDescriptor>();
     streamDesc1->routeFlag_ = AUDIO_OUTPUT_FLAG_FAST;
-    streamDesc1->sessionId_ = 100001;
+    streamDesc1->streamId_ = 100001;
 
     std::map<uint32_t, std::shared_ptr<AudioPipeInfo>> streamDescToOldPipeInfo{};
     std::shared_ptr<AudioPipeInfo> pipe1 = std::make_shared<AudioPipeInfo>();
@@ -1409,7 +1409,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, IsNeedTempMoveToNormal_004, TestSize.Level1)
     std::vector<std::shared_ptr<AudioStreamDescriptor>> streamDescs;
     std::shared_ptr<AudioStreamDescriptor> streamDesc1 = std::make_shared<AudioStreamDescriptor>();
     streamDesc1->routeFlag_ = AUDIO_OUTPUT_FLAG_FAST;
-    streamDesc1->sessionId_ = 100001;
+    streamDesc1->streamId_ = 100001;
 
     std::map<uint32_t, std::shared_ptr<AudioPipeInfo>> streamDescToOldPipeInfo{};
     std::shared_ptr<AudioPipeInfo> pipe1 = std::make_shared<AudioPipeInfo>();
@@ -1430,7 +1430,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, IsNeedTempMoveToNormal_005, TestSize.Level1)
     std::vector<std::shared_ptr<AudioStreamDescriptor>> streamDescs;
     std::shared_ptr<AudioStreamDescriptor> streamDesc1 = std::make_shared<AudioStreamDescriptor>();
     streamDesc1->routeFlag_ = AUDIO_OUTPUT_FLAG_NORMAL;
-    streamDesc1->sessionId_ = 100001;
+    streamDesc1->streamId_ = 100001;
 
     std::map<uint32_t, std::shared_ptr<AudioPipeInfo>> streamDescToOldPipeInfo{};
     std::shared_ptr<AudioPipeInfo> pipe1 = std::make_shared<AudioPipeInfo>();
@@ -1454,7 +1454,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, CheckFastStreamOverLimitToNormal_001, TestSi
         std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
         audioPipeSelector->CheckFastStreamOverLimitToNormal(streamDescs);
         streamDesc->routeFlag_ = AUDIO_OUTPUT_FLAG_FAST;
-        streamDesc->sessionId_ = i;
+        streamDesc->streamId_ = i;
         streamDescs.push_back(streamDesc);
     }
 
@@ -1483,7 +1483,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, CheckFastStreamOverLimitToNormal_002, TestSi
         std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
         audioPipeSelector->CheckFastStreamOverLimitToNormal(streamDescs);
         streamDesc->routeFlag_ = AUDIO_INPUT_FLAG_FAST;
-        streamDesc->sessionId_ = i;
+        streamDesc->streamId_ = i;
         streamDescs.push_back(streamDesc);
     }
 
@@ -1512,7 +1512,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, CheckFastStreamOverLimitToNormal_003, TestSi
         std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
         audioPipeSelector->CheckFastStreamOverLimitToNormal(streamDescs);
         streamDesc->routeFlag_ = (i % 2 == 0) ? AUDIO_OUTPUT_FLAG_FAST : AUDIO_INPUT_FLAG_FAST;
-        streamDesc->sessionId_ = i;
+        streamDesc->streamId_ = i;
         streamDescs.push_back(streamDesc);
     }
 
@@ -1541,7 +1541,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, CheckFastStreamOverLimitToNormal_004, TestSi
         std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
         audioPipeSelector->CheckFastStreamOverLimitToNormal(streamDescs);
         streamDesc->routeFlag_ = (i % 2 == 0) ? AUDIO_OUTPUT_FLAG_FAST : AUDIO_INPUT_FLAG_FAST;
-        streamDesc->sessionId_ = i;
+        streamDesc->streamId_ = i;
         streamDescs.push_back(streamDesc);
     }
 
@@ -1839,7 +1839,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, FindExistingPipe_001, TestSize.Level1)
     pipeInfoPtr->adapterInfo_ = adapterInfo;
     
     auto streamDesc = std::make_shared<AudioStreamDescriptor>();
-    streamDesc->sessionId_ = 1001;
+    streamDesc->streamId_ = 1001;
     streamDesc->SetRoute(AUDIO_OUTPUT_FLAG_FAST);
     streamDesc->audioMode_ = AUDIO_MODE_PLAYBACK;
     
@@ -1887,7 +1887,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, FindExistingPipe_002, TestSize.Level1)
     pipeInfoPtr->adapterInfo_ = adapterInfo;
     
     auto streamDesc = std::make_shared<AudioStreamDescriptor>();
-    streamDesc->sessionId_ = 1002;
+    streamDesc->streamId_ = 1002;
     streamDesc->SetRoute(AUDIO_OUTPUT_FLAG_FAST);
     streamDesc->audioMode_ = AUDIO_MODE_PLAYBACK;
     
@@ -1937,7 +1937,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, FindExistingPipe_003, TestSize.Level1)
     pipeInfoPtr->adapterInfo_ = adapterInfo;
     
     auto streamDesc = std::make_shared<AudioStreamDescriptor>();
-    streamDesc->sessionId_ = 1003;
+    streamDesc->streamId_ = 1003;
     streamDesc->SetRoute(AUDIO_OUTPUT_FLAG_NORMAL);
     streamDesc->audioMode_ = AUDIO_MODE_PLAYBACK;
     
@@ -1987,7 +1987,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, FindExistingPipe_004, TestSize.Level1)
     pipeInfoPtr->adapterInfo_ = adapterInfo;
     
     auto streamDesc = std::make_shared<AudioStreamDescriptor>();
-    streamDesc->sessionId_ = 1004;
+    streamDesc->streamId_ = 1004;
     streamDesc->SetRoute(AUDIO_INPUT_FLAG_FAST);
     streamDesc->audioMode_ = AUDIO_MODE_PLAYBACK;
     
@@ -2038,7 +2038,7 @@ HWTEST_F(AudioPipeSelectorUnitTest, FindExistingPipe_005, TestSize.Level1)
     pipeInfoPtr->adapterInfo_ = adapterInfo;
     
     auto streamDesc = std::make_shared<AudioStreamDescriptor>();
-    streamDesc->sessionId_ = 1005;
+    streamDesc->streamId_ = 1005;
     streamDesc->SetRoute(AUDIO_INPUT_FLAG_FAST);
     streamDesc->audioMode_ = AUDIO_MODE_RECORD;
     

@@ -98,7 +98,7 @@ bool HpaeOffloadSinkOutputNode::CheckIfSuspend()
 
 void HpaeOffloadSinkOutputNode::DoProcess()
 {
-    CHECK_AND_RETURN_LOG(audioRendererSink_, "audioRendererSink_ is nullptr sessionId: %{public}u", GetSessionId());
+    CHECK_AND_RETURN_LOG(audioRendererSink_, "audioRendererSink_ is nullptr streamId: %{public}u", GetStreamId()());
     if (CheckIfSuspend()) {
         return;
     }
@@ -194,7 +194,7 @@ void HpaeOffloadSinkOutputNode::OffloadReset()
 int32_t HpaeOffloadSinkOutputNode::RenderSinkInit(IAudioSinkAttr &attr)
 {
     CHECK_AND_RETURN_RET_LOG(audioRendererSink_, ERR_ILLEGAL_STATE,
-        "audioRendererSink_ is nullptr sessionId: %{public}u", GetSessionId());
+        "audioRendererSink_ is nullptr streamId: %{public}u", GetStreamId()());
 
     sinkOutAttr_ = attr;
     if (audioRendererSink_->IsInited()) {
@@ -222,7 +222,7 @@ int32_t HpaeOffloadSinkOutputNode::RenderSinkInit(IAudioSinkAttr &attr)
 int32_t HpaeOffloadSinkOutputNode::RenderSinkDeInit(void)
 {
     CHECK_AND_RETURN_RET_LOG(audioRendererSink_, ERR_ILLEGAL_STATE,
-        "audioRendererSink_ is nullptr sessionId: %{public}u", GetSessionId());
+        "audioRendererSink_ is nullptr streamId: %{public}u", GetStreamId()());
     SetSinkState(STREAM_MANAGER_RELEASED);
 #ifdef ENABLE_HOOK_PCM
     HighResolutionTimer timer;
@@ -243,7 +243,7 @@ int32_t HpaeOffloadSinkOutputNode::RenderSinkDeInit(void)
 int32_t HpaeOffloadSinkOutputNode::RenderSinkFlush(void)
 {
     CHECK_AND_RETURN_RET_LOG(audioRendererSink_, ERR_ILLEGAL_STATE,
-        "audioRendererSink_ is nullptr sessionId: %{public}u", GetSessionId());
+        "audioRendererSink_ is nullptr streamId: %{public}u", GetStreamId()());
     int32_t ret;
 #ifdef ENABLE_HOOK_PCM
     HighResolutionTimer timer;
@@ -265,7 +265,7 @@ int32_t HpaeOffloadSinkOutputNode::RenderSinkFlush(void)
 int32_t HpaeOffloadSinkOutputNode::RenderSinkStart(void)
 {
     CHECK_AND_RETURN_RET_LOG(audioRendererSink_, ERR_ILLEGAL_STATE,
-        "audioRendererSink_ is nullptr sessionId: %{public}u", GetSessionId());
+        "audioRendererSink_ is nullptr streamId: %{public}u", GetStreamId()());
 
     int32_t ret;
 #ifdef ENABLE_HOOK_PCM
@@ -292,7 +292,7 @@ int32_t HpaeOffloadSinkOutputNode::RenderSinkStart(void)
 int32_t HpaeOffloadSinkOutputNode::RenderSinkStop(void)
 {
     CHECK_AND_RETURN_RET_LOG(audioRendererSink_, ERR_ILLEGAL_STATE,
-        "audioRendererSink_ is nullptr sessionId: %{public}u", GetSessionId());
+        "audioRendererSink_ is nullptr streamId: %{public}u", GetStreamId()());
     SetSinkState(STREAM_MANAGER_SUSPENDED);
     int32_t ret;
 #ifdef ENABLE_HOOK_PCM
@@ -344,7 +344,7 @@ const char *HpaeOffloadSinkOutputNode::GetRenderFrameData(void)
 
 void HpaeOffloadSinkOutputNode::StopStream()
 {
-    CHECK_AND_RETURN_LOG(audioRendererSink_, "audioRendererSink_ is nullptr sessionId: %{public}u", GetSessionId());
+    CHECK_AND_RETURN_LOG(audioRendererSink_, "audioRendererSink_ is nullptr streamId: %{public}u", GetStreamId()());
     // flush hdi when disconnect
     RunningLock(true);
     UpdatePresentationPosition();
@@ -406,7 +406,7 @@ int32_t HpaeOffloadSinkOutputNode::SetOffloadRenderCallbackType(int32_t type)
 
 void HpaeOffloadSinkOutputNode::SetSpeed(float speed)
 {
-    CHECK_AND_RETURN_LOG(audioRendererSink_, "audioRendererSink_ is nullptr sessionId: %{public}u", GetSessionId());
+    CHECK_AND_RETURN_LOG(audioRendererSink_, "audioRendererSink_ is nullptr streamId: %{public}u", GetStreamId()());
     CHECK_AND_RETURN(GetStreamType() == STREAM_MOVIE || GetDeviceClass() == DEVICE_CLASS_REMOTE_OFFLOAD);
     speed_ = speed;
     audioRendererSink_->SetSpeed(speed);
@@ -533,7 +533,7 @@ int32_t HpaeOffloadSinkOutputNode::WriteFrameToHdi()
 int32_t HpaeOffloadSinkOutputNode::UpdatePresentationPosition()
 {
     CHECK_AND_RETURN_RET_LOG(audioRendererSink_, ERR_ILLEGAL_STATE,
-        "audioRendererSink_ is nullptr sessionId: %{public}u", GetSessionId());
+        "audioRendererSink_ is nullptr streamId: %{public}u", GetStreamId()());
     uint64_t frames;
     int64_t timeSec;
     int64_t timeNanoSec;
@@ -563,21 +563,21 @@ void HpaeOffloadSinkOutputNode::OffloadSetHdiVolume()
     AudioStreamType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(GetStreamType());
     std::string deviceClass = GetDeviceClass();
     std::string volumeDeviceClass = deviceClass == "remote_offload" ? "remote" : deviceClass;
-    float volumeEnd = AudioVolume::GetInstance()->GetVolume(GetSessionId(), volumeType, volumeDeviceClass, &volumes);
-    float volumeBeg = AudioVolume::GetInstance()->GetHistoryVolume(GetSessionId());
+    float volumeEnd = AudioVolume::GetInstance()->GetVolume(GetStreamId()(), volumeType, volumeDeviceClass, &volumes);
+    float volumeBeg = AudioVolume::GetInstance()->GetHistoryVolume(GetStreamId()());
     if (fabs(volumeBeg - volumeEnd) > EPSILON) {
-        AUDIO_INFO_LOG("sessionID:%{public}u, volumeBeg:%{public}f, volumeEnd:%{public}f",
-            GetSessionId(), volumeBeg, volumeEnd);
-        AudioVolume::GetInstance()->SetHistoryVolume(GetSessionId(), volumeEnd);
-        AudioVolume::GetInstance()->Monitor(GetSessionId(), true);
+        AUDIO_INFO_LOG("streamId:%{public}u, volumeBeg:%{public}f, volumeEnd:%{public}f",
+            GetStreamId()(), volumeBeg, volumeEnd);
+        AudioVolume::GetInstance()->SetHistoryVolume(GetStreamId()(), volumeEnd);
+        AudioVolume::GetInstance()->Monitor(GetStreamId()(), true);
     }
-    CHECK_AND_RETURN_LOG(audioRendererSink_, "audioRendererSink_ is nullptr sessionId: %{public}u", GetSessionId());
+    CHECK_AND_RETURN_LOG(audioRendererSink_, "audioRendererSink_ is nullptr streamId: %{public}u", GetStreamId()());
     audioRendererSink_->SetVolume(volumeEnd, volumeEnd);
 }
 
 void HpaeOffloadSinkOutputNode::OffloadCallback(const RenderCallbackType type)
 {
-    CHECK_AND_RETURN_LOG(audioRendererSink_, "audioRendererSink_ is nullptr sessionId: %{public}u", GetSessionId());
+    CHECK_AND_RETURN_LOG(audioRendererSink_, "audioRendererSink_ is nullptr streamId: %{public}u", GetStreamId()());
     Trace trace("HpaeOffloadSinkOutputNode::OffloadCallback");
     switch (type) {
         case CB_NONBLOCK_WRITE_COMPLETED: {
@@ -607,7 +607,7 @@ void HpaeOffloadSinkOutputNode::OffloadCallback(const RenderCallbackType type)
 
 void HpaeOffloadSinkOutputNode::RegOffloadCallback()
 {
-    CHECK_AND_RETURN_LOG(audioRendererSink_, "audioRendererSink_ is nullptr sessionId: %{public}u", GetSessionId());
+    CHECK_AND_RETURN_LOG(audioRendererSink_, "audioRendererSink_ is nullptr streamId: %{public}u", GetStreamId()());
     audioRendererSink_->RegistOffloadHdiCallback([this](const RenderCallbackType type) { OffloadCallback(type); });
 }
 
@@ -619,11 +619,11 @@ int32_t HpaeOffloadSinkOutputNode::UpdateAppsUid(const std::vector<int32_t> &app
 }
 
 void HpaeOffloadSinkOutputNode::NotifyStreamChangeToSink(StreamChangeType change,
-    uint32_t sessionId, StreamUsage usage, RendererState state, uint32_t appUid)
+    uint32_t streamId, StreamUsage usage, RendererState state, uint32_t appUid)
 {
     CHECK_AND_RETURN_LOG(audioRendererSink_ != nullptr, "audioRendererSink_ is nullptr");
     CHECK_AND_RETURN_LOG(audioRendererSink_->IsInited(), "audioRendererSink_ not init");
-    audioRendererSink_->NotifyStreamChangeToSink(change, sessionId, usage, state, appUid);
+    audioRendererSink_->NotifyStreamChangeToSink(change, streamId, usage, state, appUid);
 }
 
 void HpaeOffloadSinkOutputNode::OffloadNeedSleep(int32_t retType)

@@ -99,8 +99,8 @@ public:
     int32_t RemoveCapturerStateChangeCallback();
     size_t GetCapturerStateChangeCallbackSize() const;
     int32_t AddDeviceChangeWithInfoCallback(
-        const uint32_t sessionId, const std::weak_ptr<DeviceChangeWithInfoCallback> &cb);
-    int32_t RemoveDeviceChangeWithInfoCallback(const uint32_t sessionId);
+        const uint32_t streamId, const std::weak_ptr<DeviceChangeWithInfoCallback> &cb);
+    int32_t RemoveDeviceChangeWithInfoCallback(const uint32_t streamId);
     size_t GetDeviceChangeWithInfoCallbackkSize() const;
     int32_t AddMicrophoneBlockedCallback(const int32_t clientId,
         const std::shared_ptr<AudioManagerMicrophoneBlockedCallback> &cb);
@@ -162,9 +162,9 @@ public:
     int32_t RemoveAdaptiveSpatialRenderingEnabledChangeCallback();
     size_t GetAdaptiveSpatialRenderingEnabledChangeCallbackSize() const;
 
-    int32_t OnRecreateRendererStreamEvent(uint32_t sessionId, int32_t streamFlag,
+    int32_t OnRecreateRendererStreamEvent(uint32_t streamId, int32_t streamFlag,
         const AudioStreamDeviceChangeReasonExt &reason) override;
-    int32_t OnRecreateCapturerStreamEvent(uint32_t sessionId, int32_t streamFlag,
+    int32_t OnRecreateCapturerStreamEvent(uint32_t streamId, int32_t streamFlag,
         const AudioStreamDeviceChangeReasonExt &reason) override;
     int32_t OnVolumeKeyEvent(const VolumeEvent &volumeEvent) override;
     int32_t OnVolumeDegreeEvent(const VolumeEvent &volumeEvent) override;
@@ -186,7 +186,7 @@ public:
         const std::vector<std::shared_ptr<AudioRendererChangeInfo>> &audioRendererChangeInfos) override;
     int32_t OnCapturerStateChange(
         const std::vector<std::shared_ptr<AudioCapturerChangeInfo>> &audioCapturerChangeInfos) override;
-    int32_t OnRendererDeviceChange(uint32_t sessionId,
+    int32_t OnRendererDeviceChange(uint32_t streamId,
         const AudioDeviceDescriptor &deviceInfo, const AudioStreamDeviceChangeReasonExt &reason) override;
     int32_t OnHeadTrackingDeviceChange(const std::unordered_map<std::string, bool> &changeInfo) override;
     int32_t OnSpatializationEnabledChange(bool enabled) override;

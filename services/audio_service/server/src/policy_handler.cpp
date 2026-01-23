@@ -155,10 +155,10 @@ DeviceType PolicyHandler::GetActiveOutPutDevice()
 }
 
 int32_t PolicyHandler::NotifyCapturerAdded(AudioCapturerInfo capturerInfo, AudioStreamInfo streamInfo,
-    uint32_t sessionId)
+    uint32_t streamId)
 {
     CHECK_AND_RETURN_RET_LOG(iPolicyProvider_ != nullptr, ERROR, "iPolicyProvider_ is nullptr!");
-    return iPolicyProvider_->NotifyCapturerAdded(capturerInfo, streamInfo, sessionId);
+    return iPolicyProvider_->NotifyCapturerAdded(capturerInfo, streamInfo, streamId);
 }
 
 int32_t PolicyHandler::NotifyWakeUpCapturerRemoved()
@@ -221,10 +221,10 @@ bool PolicyHandler::IsSupportInnerCaptureOffload()
     return ret;
 }
 
-int32_t PolicyHandler::NotifyCapturerRemoved(uint64_t sessionId)
+int32_t PolicyHandler::NotifyCapturerRemoved(uint64_t streamId)
 {
     CHECK_AND_RETURN_RET_LOG(iPolicyProvider_ != nullptr, ERROR, "iPolicyProvider_ is nullptr!");
-    return iPolicyProvider_->NotifyCapturerRemoved(sessionId);
+    return iPolicyProvider_->NotifyCapturerRemoved(streamId);
 }
 
 #ifdef HAS_FEATURE_INNERCAPTURER
@@ -253,10 +253,10 @@ int32_t PolicyHandler::UnloadModernOffloadCapSource()
 }
 #endif
 
-int32_t PolicyHandler::ClearAudioFocusBySessionID(const int32_t &sessionID)
+int32_t PolicyHandler::ClearAudioFocusBySessionID(const int32_t &streamId)
 {
     CHECK_AND_RETURN_RET_LOG(iPolicyProvider_ != nullptr, ERROR, "iPolicyProvider_ is nullptr!");
-    return iPolicyProvider_->ClearAudioFocusBySessionID(sessionID);
+    return iPolicyProvider_->ClearAudioFocusBySessionID(streamId);
 }
 } // namespace AudioStandard
 } // namespace OHOS

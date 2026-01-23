@@ -122,7 +122,7 @@ enum HpaeSourceInputNodeType {
 
 struct HpaeDfxNodeInfo {
     uint32_t nodeId;
-    uint32_t sessionId;
+    uint32_t streamId;
     uint32_t frameLen;
     size_t historyFrameCount;
     AudioSamplingRate samplingRate;
@@ -148,9 +148,9 @@ struct OffloadCallbackData {
 
 class INodeCallback {
 public:
-    virtual void OnNodeStatusUpdate(uint32_t sessionId, IOperation operation){};
-    virtual void OnFadeDone(uint32_t sessionId){};
-    virtual void OnRequestLatency(uint32_t sessionId, uint64_t &latency){};
+    virtual void OnNodeStatusUpdate(uint32_t streamId, IOperation operation){};
+    virtual void OnFadeDone(uint32_t streamId){};
+    virtual void OnRequestLatency(uint32_t streamId, uint64_t &latency){};
     virtual void OnRewindAndFlush(uint64_t rewindTime, uint64_t hdiFramePosition = 0){};
     virtual void OnNotifyQueue(){};
     virtual void OnDisConnectProcessCluster(HpaeProcessorType sceneType){};
@@ -193,7 +193,7 @@ struct HpaeNodeInfo : HpaeDfxNodeInfo {
 
 class INodeFormatInfoCallback {
 public:
-    virtual int32_t GetNodeInputFormatInfo(uint32_t sessionId, AudioBasicFormat &basicFormat) = 0;
+    virtual int32_t GetNodeInputFormatInfo(uint32_t streamId, AudioBasicFormat &basicFormat) = 0;
 };
 
 } // namespace HPAE

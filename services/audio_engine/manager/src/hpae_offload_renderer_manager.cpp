@@ -75,7 +75,7 @@ int32_t HpaeOffloadRendererManager::AddNodeToSink(const std::shared_ptr<HpaeSink
 
 void HpaeOffloadRendererManager::AddNodeToMap(std::shared_ptr<HpaeSinkInputNode> node)
 {
-    sinkInputNodeMap_[node->GetSessionId()] = node;
+    sinkInputNodeMap_[node->GetStreamId()()] = node;
     renderNoneEffectNode_->AudioOffloadRendererCreate(node->GetNodeInfo(), sinkInfo_);
     if (curNode_ == nullptr) {
         curNode_ = node;
@@ -83,9 +83,9 @@ void HpaeOffloadRendererManager::AddNodeToMap(std::shared_ptr<HpaeSinkInputNode>
     }
 }
 
-void HpaeOffloadRendererManager::RemoveNodeFromMap(uint32_t sessionId)
+void HpaeOffloadRendererManager::RemoveNodeFromMap(uint32_t streamId)
 {
-    auto node = SafeGetMap(sinkInputNodeMap_, sessionId);
+    auto node = SafeGetMap(sinkInputNodeMap_, streamId);
     HpaeSessionState inputState = HPAE_SESSION_RELEASED;
     if (node != nullptr) {
         renderNoneEffectNode_->AudioOffloadRendererRelease(node->GetNodeInfo(), sinkInfo_);
@@ -95,9 +95,9 @@ void HpaeOffloadRendererManager::RemoveNodeFromMap(uint32_t sessionId)
 #endif
     }
     RendererState state = inputState == HPAE_SESSION_RELEASED ? RENDERER_INVALID : RENDERER_RELEASED;
-    NotifyStreamChangeToSink(STREAM_CHANGE_TYPE_REMOVE, sessionId, state);
-    sinkInputNodeMap_.erase(sessionId);
-    if (curNode_ && curNode_->GetSessionId() == sessionId) {
+    NotifyStreamChangeToSink(STREAM_CHANGE_TYPE_REMOVE, streamId, state);
+    sinkInputNodeMap_.erase(streamId);
+    if (curNode_ && curNode_->GetStreamId()() == streamId) {
         DestroyOffloadNodes();
         curNode_ = nullptr;
     }
@@ -118,7 +118,7 @@ void HpaeOffloadRendererManager::SetCurrentNode()
         }
         break;
     }
-    AUDIO_INFO_LOG("now curNode_ is [%{public}u]", curNode_ ? curNode_->GetSessionId() : 0);
+    AUDIO_INFO_LOG("now curNode_ is [%{public}u]", curNode_ ? curNode_->GetStreamId()() : 0);
 }
 
 void HpaeOffloadRendererManager::AddSingleNodeToSink(const std::shared_ptr<HpaeSinkInputNode> &node, bool isConnect)
@@ -131,25 +131,25 @@ void HpaeOffloadRendererManager::AddSingleNodeToSink(const std::shared_ptr<HpaeS
         nodeInfo.customSampleRate : nodeInfo.samplingRate) / nodeInfo.frameLen;
     nodeInfo.statusCallback = weak_from_this();
     node->SetNodeInfo(nodeInfo);
-    uint32_t sessionId = nodeInfo.sessionId;
-    HILOG_COMM_INFO("[FinishMove] session:%{public}u to sink:offload", sessionId);
+    uint32_t streamId = nodeInfo.streamId;
+    HILOG_COMM_INFO("[FinishMove] session:%{public}u to sink:offload", streamId);
     AddNodeToMap(node);
 #ifdef ENABLE_HIDUMP_DFX
     OnNotifyDfxNodeAdmin(true, nodeInfo);
 #endif
     if (!isConnect || node->GetState() != HPAE_SESSION_RUNNING) {
-        AUDIO_INFO_LOG("[FinishMove] session:%{public}u not need connect session", sessionId);
-        NotifyStreamChangeToSink(STREAM_CHANGE_TYPE_ADD, sessionId, ConvertHpaeToRendererState(node->GetState()),
+        AUDIO_INFO_LOG("[FinishMove] session:%{public}u not need connect session", streamId);
+        NotifyStreamChangeToSink(STREAM_CHANGE_TYPE_ADD, streamId, ConvertHpaeToRendererState(node->GetState()),
             node->GetAppUid());
         return;
     }
 
-    if (node->GetState() == HPAE_SESSION_RUNNING && node->GetSessionId() == curNode_->GetSessionId()) {
-        AUDIO_INFO_LOG("[FinishMove] session:%{public}u connect to sink:offload", sessionId);
+    if (node->GetState() == HPAE_SESSION_RUNNING && node->GetStreamId()() == curNode_->GetStreamId()()) {
+        AUDIO_INFO_LOG("[FinishMove] session:%{public}u connect to sink:offload", streamId);
         ConnectInputSession();
     }
     node->OnStreamInfoChange(false);
-    NotifyStreamChangeToSink(STREAM_CHANGE_TYPE_ADD, sessionId, ConvertHpaeToRendererState(node->GetState()),
+    NotifyStreamChangeToSink(STREAM_CHANGE_TYPE_ADD, streamId, ConvertHpaeToRendererState(node->GetState()),
         node->GetAppUid());
 }
 
@@ -177,7 +177,7 @@ int32_t HpaeOffloadRendererManager::CreateStream(const HpaeStreamInfo &streamInf
     auto request = [this, streamInfo]() {
         auto node = CreateInputSession(streamInfo);
         node->SetState(HPAE_SESSION_PREPARED);
-        NotifyStreamChangeToSink(STREAM_CHANGE_TYPE_ADD, streamInfo.sessionId, RENDERER_PREPARED,
+        NotifyStreamChangeToSink(STREAM_CHANGE_TYPE_ADD, streamInfo.streamId, RENDERER_PREPARED,
             node->GetAppUid());
     };
     SendRequest(request, __func__);
@@ -190,24 +190,24 @@ void HpaeOffloadRendererManager::DeleteInputSession()
     if (curNode_->GetState() == HPAE_SESSION_RUNNING) {
         sinkOutputNode_->StopStream();
     }
-    RemoveNodeFromMap(curNode_->GetSessionId());
+    RemoveNodeFromMap(curNode_->GetStreamId()());
 }
 
-int32_t HpaeOffloadRendererManager::DestroyStream(uint32_t sessionId)
+int32_t HpaeOffloadRendererManager::DestroyStream(uint32_t streamId)
 {
     if (!IsInit()) {
         return ERR_INVALID_OPERATION;
     }
-    auto request = [this, sessionId]() {
-        Trace trace("[" + std::to_string(sessionId) + "]HpaeOffloadRendererManager::DestroyStream");
-        auto node = SafeGetMap(sinkInputNodeMap_, sessionId);
-        CHECK_AND_RETURN_LOG(node, "DestroyStream not find sessionId %{public}u", sessionId);
-        AUDIO_INFO_LOG("DestroyStream sessionId %{public}u", sessionId);
-        if (sessionId == curNode_->GetSessionId()) {
+    auto request = [this, streamId]() {
+        Trace trace("[" + std::to_string(streamId) + "]HpaeOffloadRendererManager::DestroyStream");
+        auto node = SafeGetMap(sinkInputNodeMap_, streamId);
+        CHECK_AND_RETURN_LOG(node, "DestroyStream not find streamId %{public}u", streamId);
+        AUDIO_INFO_LOG("DestroyStream streamId %{public}u", streamId);
+        if (streamId == curNode_->GetStreamId()()) {
             DeleteInputSession();
             SetCurrentNode();
         } else {
-            RemoveNodeFromMap(sessionId);
+            RemoveNodeFromMap(streamId);
         }
     };
     SendRequest(request, __func__);
@@ -218,7 +218,7 @@ int32_t HpaeOffloadRendererManager::CreateOffloadNodes()
 {
     CHECK_AND_RETURN_RET_LOG(curNode_ != nullptr, ERROR, "curNode_ not exist, fail to create offload nodes");
     HpaeNodeInfo outputNodeInfo = sinkOutputNode_->GetNodeInfo();
-    outputNodeInfo.sessionId = curNode_->GetSessionId();
+    outputNodeInfo.streamId = curNode_->GetStreamId()();
     outputNodeInfo.streamType = curNode_->GetStreamType();
     sinkOutputNode_->SetNodeInfo(outputNodeInfo);
  
@@ -230,7 +230,7 @@ int32_t HpaeOffloadRendererManager::CreateOffloadNodes()
     converterForLoudness_->SetDownmixNormalization(false);
     AUDIO_INFO_LOG("SessionId %{public}u, Success create offload nodes: "
         "converterForLoudnessId %{public}u, loudnessGainNodeId %{public}u, converterForOutputNodeId %{public}u",
-        outputNodeInfo.sessionId,
+        outputNodeInfo.streamId,
         converterForLoudness_->GetNodeId(), loudnessGainNode_->GetNodeId(), converterForOutput_->GetNodeId());
     return SUCCESS;
 }
@@ -241,7 +241,7 @@ int32_t HpaeOffloadRendererManager::DestroyOffloadNodes()
         converterForOutput_ != nullptr, ERROR, "offload nodes not exist, fail to destroy offload nodes");
     AUDIO_INFO_LOG("SessionId %{public}u, Success destroy offload nodes: "
         "converterForLoudnessId %{public}u, loudnessGainNodeId %{public}u, converterForOutputNodeId %{public}u",
-        curNode_->GetSessionId(), converterForLoudness_->GetNodeId(), loudnessGainNode_->GetNodeId(),
+        curNode_->GetStreamId()(), converterForLoudness_->GetNodeId(), loudnessGainNode_->GetNodeId(),
         converterForOutput_->GetNodeId());
     converterForLoudness_ = nullptr;
     loudnessGainNode_ = nullptr;
@@ -271,19 +271,19 @@ int32_t HpaeOffloadRendererManager::ConnectInputSession()
     return SUCCESS;
 }
 
-int32_t HpaeOffloadRendererManager::Start(uint32_t sessionId)
+int32_t HpaeOffloadRendererManager::Start(uint32_t streamId)
 {
-    auto request = [this, sessionId]() {
-        Trace trace("[" + std::to_string(sessionId) + "]HpaeOffloadRendererManager::Start");
-        auto node = SafeGetMap(sinkInputNodeMap_, sessionId);
-        CHECK_AND_RETURN_LOG(node, "Start not find sessionId %{public}u", sessionId);
-        AUDIO_INFO_LOG("Start sessionId %{public}u", sessionId);
+    auto request = [this, streamId]() {
+        Trace trace("[" + std::to_string(streamId) + "]HpaeOffloadRendererManager::Start");
+        auto node = SafeGetMap(sinkInputNodeMap_, streamId);
+        CHECK_AND_RETURN_LOG(node, "Start not find streamId %{public}u", streamId);
+        AUDIO_INFO_LOG("Start streamId %{public}u", streamId);
         node->SetState(HPAE_SESSION_RUNNING);
-        if (sessionId == curNode_->GetSessionId()) {
+        if (streamId == curNode_->GetStreamId()()) {
             ConnectInputSession();
         }
         TriggerCallback(UPDATE_BYPASS_SPATIALIZATION_FOR_STEREO);
-        NotifyStreamChangeToSink(STREAM_CHANGE_TYPE_STATE_CHANGE, sessionId, RENDERER_RUNNING);
+        NotifyStreamChangeToSink(STREAM_CHANGE_TYPE_STATE_CHANGE, streamId, RENDERER_RUNNING);
     };
     SendRequest(request, __func__);
     return SUCCESS;
@@ -302,39 +302,39 @@ int32_t HpaeOffloadRendererManager::DisConnectInputSession()
     return SUCCESS;
 }
 
-int32_t HpaeOffloadRendererManager::Pause(uint32_t sessionId)
+int32_t HpaeOffloadRendererManager::Pause(uint32_t streamId)
 {
-    auto request = [this, sessionId]() {
-        Trace trace("[" + std::to_string(sessionId) + "]HpaeOffloadRendererManager::Pause");
-        auto node = SafeGetMap(sinkInputNodeMap_, sessionId);
-        CHECK_AND_RETURN_LOG(node, "Pause not find sessionId %{public}u", sessionId);
-        AUDIO_INFO_LOG("Pause sessionId %{public}u", sessionId);
+    auto request = [this, streamId]() {
+        Trace trace("[" + std::to_string(streamId) + "]HpaeOffloadRendererManager::Pause");
+        auto node = SafeGetMap(sinkInputNodeMap_, streamId);
+        CHECK_AND_RETURN_LOG(node, "Pause not find streamId %{public}u", streamId);
+        AUDIO_INFO_LOG("Pause streamId %{public}u", streamId);
         auto state = curNode_->GetState();
         node->SetState(HPAE_SESSION_PAUSED);
-        TriggerCallback(UPDATE_STATUS, HPAE_STREAM_CLASS_TYPE_PLAY, sessionId, node->GetState(), OPERATION_PAUSED);
-        if (sessionId == curNode_->GetSessionId()) {
+        TriggerCallback(UPDATE_STATUS, HPAE_STREAM_CLASS_TYPE_PLAY, streamId, node->GetState(), OPERATION_PAUSED);
+        if (streamId == curNode_->GetStreamId()()) {
             DisConnectInputSession();
             if (state == HPAE_SESSION_RUNNING) {
                 sinkOutputNode_->StopStream();
             }
         }
         TriggerCallback(UPDATE_BYPASS_SPATIALIZATION_FOR_STEREO);
-        NotifyStreamChangeToSink(STREAM_CHANGE_TYPE_STATE_CHANGE, sessionId, RENDERER_PAUSED);
+        NotifyStreamChangeToSink(STREAM_CHANGE_TYPE_STATE_CHANGE, streamId, RENDERER_PAUSED);
     };
     SendRequest(request, __func__);
     return SUCCESS;
 }
 
-int32_t HpaeOffloadRendererManager::Flush(uint32_t sessionId)
+int32_t HpaeOffloadRendererManager::Flush(uint32_t streamId)
 {
-    auto request = [this, sessionId]() {
-        Trace trace("[" + std::to_string(sessionId) + "]HpaeOffloadRendererManager::Flush");
-        auto node = SafeGetMap(sinkInputNodeMap_, sessionId);
-        CHECK_AND_RETURN_LOG(node, "Flush not find sessionId %{public}u", sessionId);
-        AUDIO_INFO_LOG("Flush sessionId %{public}u", sessionId);
+    auto request = [this, streamId]() {
+        Trace trace("[" + std::to_string(streamId) + "]HpaeOffloadRendererManager::Flush");
+        auto node = SafeGetMap(sinkInputNodeMap_, streamId);
+        CHECK_AND_RETURN_LOG(node, "Flush not find streamId %{public}u", streamId);
+        AUDIO_INFO_LOG("Flush streamId %{public}u", streamId);
         // flush history buffer
         node->Flush();
-        if (sessionId == curNode_->GetSessionId()) {
+        if (streamId == curNode_->GetStreamId()()) {
             // flush sinkoutput cache
             sinkOutputNode_->FlushStream();
         }
@@ -343,49 +343,49 @@ int32_t HpaeOffloadRendererManager::Flush(uint32_t sessionId)
     return SUCCESS;
 }
 
-int32_t HpaeOffloadRendererManager::Drain(uint32_t sessionId)
+int32_t HpaeOffloadRendererManager::Drain(uint32_t streamId)
 {
-    auto request = [this, sessionId]() {
-        Trace trace("[" + std::to_string(sessionId) + "]HpaeOffloadRendererManager::Drain");
-        auto node = SafeGetMap(sinkInputNodeMap_, sessionId);
-        CHECK_AND_RETURN_LOG(node, "Drain not find sessionId %{public}u", sessionId);
-        AUDIO_INFO_LOG("Drain sessionId %{public}u", sessionId);
+    auto request = [this, streamId]() {
+        Trace trace("[" + std::to_string(streamId) + "]HpaeOffloadRendererManager::Drain");
+        auto node = SafeGetMap(sinkInputNodeMap_, streamId);
+        CHECK_AND_RETURN_LOG(node, "Drain not find streamId %{public}u", streamId);
+        AUDIO_INFO_LOG("Drain streamId %{public}u", streamId);
         node->Drain();
         if (node->GetState() != HPAE_SESSION_RUNNING) {
             TriggerCallback(
-                UPDATE_STATUS, HPAE_STREAM_CLASS_TYPE_PLAY, sessionId, node->GetState(), OPERATION_DRAINED);
+                UPDATE_STATUS, HPAE_STREAM_CLASS_TYPE_PLAY, streamId, node->GetState(), OPERATION_DRAINED);
         }
     };
     SendRequest(request, __func__);
     return SUCCESS;
 }
 
-int32_t HpaeOffloadRendererManager::Stop(uint32_t sessionId)
+int32_t HpaeOffloadRendererManager::Stop(uint32_t streamId)
 {
-    auto request = [this, sessionId]() {
-        Trace trace("[" + std::to_string(sessionId) + "]HpaeOffloadRendererManager::Stop");
-        auto node = SafeGetMap(sinkInputNodeMap_, sessionId);
-        CHECK_AND_RETURN_LOG(node, "Stop not find sessionId %{public}u", sessionId);
-        AUDIO_INFO_LOG("Stop sessionId %{public}u", sessionId);
+    auto request = [this, streamId]() {
+        Trace trace("[" + std::to_string(streamId) + "]HpaeOffloadRendererManager::Stop");
+        auto node = SafeGetMap(sinkInputNodeMap_, streamId);
+        CHECK_AND_RETURN_LOG(node, "Stop not find streamId %{public}u", streamId);
+        AUDIO_INFO_LOG("Stop streamId %{public}u", streamId);
         auto state = curNode_->GetState();
         node->SetState(HPAE_SESSION_STOPPED);
-        TriggerCallback(UPDATE_STATUS, HPAE_STREAM_CLASS_TYPE_PLAY, sessionId, node->GetState(), OPERATION_STOPPED);
-        if (sessionId == curNode_->GetSessionId()) {
+        TriggerCallback(UPDATE_STATUS, HPAE_STREAM_CLASS_TYPE_PLAY, streamId, node->GetState(), OPERATION_STOPPED);
+        if (streamId == curNode_->GetStreamId()()) {
             DisConnectInputSession();
             if (state == HPAE_SESSION_RUNNING) {
                 sinkOutputNode_->StopStream();
             }
         }
         TriggerCallback(UPDATE_BYPASS_SPATIALIZATION_FOR_STEREO);
-        NotifyStreamChangeToSink(STREAM_CHANGE_TYPE_STATE_CHANGE, sessionId, RENDERER_STOPPED);
+        NotifyStreamChangeToSink(STREAM_CHANGE_TYPE_STATE_CHANGE, streamId, RENDERER_STOPPED);
     };
     SendRequest(request, __func__);
     return SUCCESS;
 }
 
-int32_t HpaeOffloadRendererManager::Release(uint32_t sessionId)
+int32_t HpaeOffloadRendererManager::Release(uint32_t streamId)
 {
-    return DestroyStream(sessionId);
+    return DestroyStream(streamId);
 }
 
 void HpaeOffloadRendererManager::MoveAllStreamToNewSink(const std::string &sinkName,
@@ -396,18 +396,18 @@ void HpaeOffloadRendererManager::MoveAllStreamToNewSink(const std::string &sinkN
     std::string name = sinkName;
     std::vector<std::shared_ptr<HpaeSinkInputNode>> sinkInputs;
 
-    for (auto [sessionId, node]: sinkInputNodeMap_) {
-        if (moveType == MOVE_ALL || std::find(moveIds.begin(), moveIds.end(), sessionId) != moveIds.end()) {
+    for (auto [streamId, node]: sinkInputNodeMap_) {
+        if (moveType == MOVE_ALL || std::find(moveIds.begin(), moveIds.end(), streamId) != moveIds.end()) {
             sinkInputs.emplace_back(node);
             HILOG_COMM_INFO("[StartMove] session: %{public}u,sink [offload] --> [%{public}s]",
-                sessionId, sinkName.c_str());
+                streamId, sinkName.c_str());
         }
     }
     for (auto node: sinkInputs) {
-        if (node->GetSessionId() == curNode_->GetSessionId()) {
+        if (node->GetStreamId()() == curNode_->GetStreamId()()) {
             DeleteInputSession();
         } else {
-            RemoveNodeFromMap(node->GetSessionId());
+            RemoveNodeFromMap(node->GetStreamId()());
         }
     }
 
@@ -421,50 +421,50 @@ void HpaeOffloadRendererManager::MoveAllStreamToNewSink(const std::string &sinkN
     }
 }
 
-int32_t HpaeOffloadRendererManager::MoveAllStream(const std::string &sinkName, const std::vector<uint32_t>& sessionIds,
+int32_t HpaeOffloadRendererManager::MoveAllStream(const std::string &sinkName, const std::vector<uint32_t>& streamIds,
     MoveSessionType moveType)
 {
     if (!IsInit()) {
         AUDIO_INFO_LOG("sink is not init ,use sync mode move to:%{public}s.", sinkName.c_str());
-        MoveAllStreamToNewSink(sinkName, sessionIds, moveType);
+        MoveAllStreamToNewSink(sinkName, streamIds, moveType);
     } else {
         AUDIO_INFO_LOG("sink is init ,use async mode move to:%{public}s.", sinkName.c_str());
-        auto request = [this, sinkName, sessionIds, moveType]() {
-            MoveAllStreamToNewSink(sinkName, sessionIds, moveType);
+        auto request = [this, sinkName, streamIds, moveType]() {
+            MoveAllStreamToNewSink(sinkName, streamIds, moveType);
         };
         SendRequest(request, __func__);
     }
     return SUCCESS;
 }
 
-int32_t HpaeOffloadRendererManager::MoveStream(uint32_t sessionId, const std::string &sinkName)
+int32_t HpaeOffloadRendererManager::MoveStream(uint32_t streamId, const std::string &sinkName)
 {
-    auto request = [this, sessionId, sinkName]() {
-        Trace trace("[" + std::to_string(sessionId) + "]HpaeOffloadRendererManager::MoveStream to [" +
+    auto request = [this, streamId, sinkName]() {
+        Trace trace("[" + std::to_string(streamId) + "]HpaeOffloadRendererManager::MoveStream to [" +
             sinkName + "]");
-        auto node = SafeGetMap(sinkInputNodeMap_, sessionId);
+        auto node = SafeGetMap(sinkInputNodeMap_, streamId);
         if (node == nullptr) {
             AUDIO_ERR_LOG("[StartMove] session:%{public}d failed,sink [offload] --> [%{public}s]",
-                sessionId, sinkName.c_str());
-            TriggerCallback(MOVE_SESSION_FAILED, HPAE_STREAM_CLASS_TYPE_PLAY, sessionId, MOVE_SINGLE, sinkName);
-            HpaeStreamMoveMonitor::ReportStreamMoveException(0, sessionId, HPAE_STREAM_CLASS_TYPE_PLAY,
+                streamId, sinkName.c_str());
+            TriggerCallback(MOVE_SESSION_FAILED, HPAE_STREAM_CLASS_TYPE_PLAY, streamId, MOVE_SINGLE, sinkName);
+            HpaeStreamMoveMonitor::ReportStreamMoveException(0, streamId, HPAE_STREAM_CLASS_TYPE_PLAY,
                 "offload", sinkName, "not find session node");
             return;
         }
 
         if (sinkName.empty()) {
-            AUDIO_ERR_LOG("[StartMove] session:%{public}u failed,sinkName is empty", sessionId);
-            TriggerCallback(MOVE_SESSION_FAILED, HPAE_STREAM_CLASS_TYPE_PLAY, sessionId, MOVE_SINGLE, sinkName);
-            HpaeStreamMoveMonitor::ReportStreamMoveException(node->GetAppUid(), sessionId,
+            AUDIO_ERR_LOG("[StartMove] session:%{public}u failed,sinkName is empty", streamId);
+            TriggerCallback(MOVE_SESSION_FAILED, HPAE_STREAM_CLASS_TYPE_PLAY, streamId, MOVE_SINGLE, sinkName);
+            HpaeStreamMoveMonitor::ReportStreamMoveException(node->GetAppUid(), streamId,
                 HPAE_STREAM_CLASS_TYPE_PLAY, "offload", sinkName, "sinkName is empty");
             return;
         }
-        AUDIO_INFO_LOG("move session:%{public}d,sink [offload] --> [%{public}s]", sessionId, sinkName.c_str());
-        if (sessionId == curNode_->GetSessionId()) {
+        AUDIO_INFO_LOG("move session:%{public}d,sink [offload] --> [%{public}s]", streamId, sinkName.c_str());
+        if (streamId == curNode_->GetStreamId()()) {
             DeleteInputSession();
             SetCurrentNode();
         } else {
-            RemoveNodeFromMap(sessionId);
+            RemoveNodeFromMap(streamId);
         }
         std::string name = sinkName;
         TriggerCallback(MOVE_SINK_INPUT, node, name);
@@ -548,7 +548,7 @@ int32_t HpaeOffloadRendererManager::ReloadRenderManager(const HpaeSinkInfo &sink
             CreateOffloadNodes();
             ConnectInputSession();
         }
-        NotifyStreamChangeToSink(STREAM_CHANGE_TYPE_ADD, curNode_->GetSessionId(),
+        NotifyStreamChangeToSink(STREAM_CHANGE_TYPE_ADD, curNode_->GetStreamId()(),
             ConvertHpaeToRendererState(curNode_->GetState()), curNode_->GetAppUid());
     };
     SendRequest(request, __func__, true);
@@ -661,43 +661,43 @@ bool HpaeOffloadRendererManager::IsMsgProcessing()
     return !hpaeNoLockQueue_.IsFinishProcess();
 }
 
-int32_t HpaeOffloadRendererManager::SetClientVolume(uint32_t sessionId, float volume)
+int32_t HpaeOffloadRendererManager::SetClientVolume(uint32_t streamId, float volume)
 {
     return SUCCESS;
 }
 
-int32_t HpaeOffloadRendererManager::SetRate(uint32_t sessionId, int32_t rate)
+int32_t HpaeOffloadRendererManager::SetRate(uint32_t streamId, int32_t rate)
 {
     return SUCCESS;
 }
 
-int32_t HpaeOffloadRendererManager::SetAudioEffectMode(uint32_t sessionId, int32_t effectMode)
+int32_t HpaeOffloadRendererManager::SetAudioEffectMode(uint32_t streamId, int32_t effectMode)
 {
     return SUCCESS;
 }
 
-int32_t HpaeOffloadRendererManager::GetAudioEffectMode(uint32_t sessionId, int32_t &effectMode)
+int32_t HpaeOffloadRendererManager::GetAudioEffectMode(uint32_t streamId, int32_t &effectMode)
 {
     return SUCCESS;
 }
 
-int32_t HpaeOffloadRendererManager::SetPrivacyType(uint32_t sessionId, int32_t privacyType)
+int32_t HpaeOffloadRendererManager::SetPrivacyType(uint32_t streamId, int32_t privacyType)
 {
     return SUCCESS;
 }
 
-int32_t HpaeOffloadRendererManager::GetPrivacyType(uint32_t sessionId, int32_t &privacyType)
+int32_t HpaeOffloadRendererManager::GetPrivacyType(uint32_t streamId, int32_t &privacyType)
 {
     return SUCCESS;
 }
 
 int32_t HpaeOffloadRendererManager::RegisterWriteCallback(
-    uint32_t sessionId, const std::weak_ptr<IStreamCallback> &callback)
+    uint32_t streamId, const std::weak_ptr<IStreamCallback> &callback)
 {
-    auto request = [this, sessionId, callback]() {
-        auto node = SafeGetMap(sinkInputNodeMap_, sessionId);
-        CHECK_AND_RETURN_LOG(node != nullptr, "RegisterWriteCallback not find sessionId %{public}u",
-            sessionId);
+    auto request = [this, streamId, callback]() {
+        auto node = SafeGetMap(sinkInputNodeMap_, streamId);
+        CHECK_AND_RETURN_LOG(node != nullptr, "RegisterWriteCallback not find streamId %{public}u",
+            streamId);
         node->RegisterWriteCallback(callback);
     };
     SendRequest(request, __func__);
@@ -705,7 +705,7 @@ int32_t HpaeOffloadRendererManager::RegisterWriteCallback(
 }
 
 int32_t HpaeOffloadRendererManager::RegisterReadCallback(
-    uint32_t sessionId, const std::weak_ptr<ICapturerStreamCallback> &callback)
+    uint32_t streamId, const std::weak_ptr<ICapturerStreamCallback> &callback)
 {
     return ERR_NOT_SUPPORTED;
 }
@@ -728,23 +728,23 @@ void HpaeOffloadRendererManager::UpdateAppsUid()
 }
 
 void HpaeOffloadRendererManager::NotifyStreamChangeToSink(
-    StreamChangeType change, uint32_t sessionId, RendererState state, uint32_t appUid)
+    StreamChangeType change, uint32_t streamId, RendererState state, uint32_t appUid)
 {
     CHECK_AND_RETURN(sinkOutputNode_ != nullptr);
     StreamUsage usage = STREAM_USAGE_UNKNOWN;
-    if (sinkInputNodeMap_.find(sessionId) != sinkInputNodeMap_.end()) {
-        usage = AudioTypeUtils::GetStreamUsageByStreamType(sinkInputNodeMap_[sessionId]->GetStreamType());
+    if (sinkInputNodeMap_.find(streamId) != sinkInputNodeMap_.end()) {
+        usage = AudioTypeUtils::GetStreamUsageByStreamType(sinkInputNodeMap_[streamId]->GetStreamType());
     }
-    sinkOutputNode_->NotifyStreamChangeToSink(change, sessionId, usage, state, appUid);
+    sinkOutputNode_->NotifyStreamChangeToSink(change, streamId, usage, state, appUid);
 }
 
-int32_t HpaeOffloadRendererManager::SetOffloadPolicy(uint32_t sessionId, int32_t state)
+int32_t HpaeOffloadRendererManager::SetOffloadPolicy(uint32_t streamId, int32_t state)
 {
-    auto request = [this, sessionId, state]() {
-        Trace trace("[" + std::to_string(sessionId) + "]HpaeOffloadRendererManager::SetOffloadPolicy[" +
+    auto request = [this, streamId, state]() {
+        Trace trace("[" + std::to_string(streamId) + "]HpaeOffloadRendererManager::SetOffloadPolicy[" +
             std::to_string(state) + "]");
-        auto node = SafeGetMap(sinkInputNodeMap_, sessionId);
-        CHECK_AND_RETURN_LOG(node, "SetOffloadPolicy not find sessionId %{public}u", sessionId);
+        auto node = SafeGetMap(sinkInputNodeMap_, streamId);
+        CHECK_AND_RETURN_LOG(node, "SetOffloadPolicy not find streamId %{public}u", streamId);
         node->SetOffloadEnabled(state != OFFLOAD_DEFAULT);
         // OFFLOAD_DEFAULT do not need set buffersize
         if (state != OFFLOAD_DEFAULT && sinkOutputNode_) {
@@ -755,56 +755,56 @@ int32_t HpaeOffloadRendererManager::SetOffloadPolicy(uint32_t sessionId, int32_t
     return SUCCESS;
 }
 
-size_t HpaeOffloadRendererManager::GetWritableSize(uint32_t sessionId)
+size_t HpaeOffloadRendererManager::GetWritableSize(uint32_t streamId)
 {
     return SUCCESS;
 }
 
 int32_t HpaeOffloadRendererManager::UpdateSpatializationState(
-    uint32_t sessionId, bool spatializationEnabled, bool headTrackingEnabled)
+    uint32_t streamId, bool spatializationEnabled, bool headTrackingEnabled)
 {
     return SUCCESS;
 }
 
-int32_t HpaeOffloadRendererManager::UpdateMaxLength(uint32_t sessionId, uint32_t maxLength)
+int32_t HpaeOffloadRendererManager::UpdateMaxLength(uint32_t streamId, uint32_t maxLength)
 {
     return SUCCESS;
 }
 
-int32_t HpaeOffloadRendererManager::SetOffloadRenderCallbackType(uint32_t sessionId, int32_t type)
+int32_t HpaeOffloadRendererManager::SetOffloadRenderCallbackType(uint32_t streamId, int32_t type)
 {
-    auto request = [this, sessionId, type]() {
-        Trace trace("[" + std::to_string(sessionId) +
+    auto request = [this, streamId, type]() {
+        Trace trace("[" + std::to_string(streamId) +
             "]HpaeOffloadRendererManager::SetOffloadRenderCallbackType[" + std::to_string(type) + "]");
-        auto node = SafeGetMap(sinkInputNodeMap_, sessionId);
-        CHECK_AND_RETURN_LOG(node, "SetOffloadRenderCallbackType not find sessionId %{public}u",
-            sessionId);
+        auto node = SafeGetMap(sinkInputNodeMap_, streamId);
+        CHECK_AND_RETURN_LOG(node, "SetOffloadRenderCallbackType not find streamId %{public}u",
+            streamId);
         CHECK_AND_RETURN_LOG(sinkOutputNode_, "sinkOutputNode_ is nullptr");
-        if (sessionId == curNode_->GetSessionId()) {
+        if (streamId == curNode_->GetStreamId()()) {
             sinkOutputNode_->SetOffloadRenderCallbackType(type);
         } else {
-            AUDIO_ERR_LOG("curNode_ sessionId is %{public}u but set %{public}u",
-                curNode_->GetSessionId(), sessionId);
+            AUDIO_ERR_LOG("curNode_ streamId is %{public}u but set %{public}u",
+                curNode_->GetStreamId()(), streamId);
         }
     };
     SendRequest(request, __func__);
     return SUCCESS;
 }
 
-void HpaeOffloadRendererManager::SetSpeed(uint32_t sessionId, float speed)
+void HpaeOffloadRendererManager::SetSpeed(uint32_t streamId, float speed)
 {
-    auto request = [this, sessionId, speed]() {
-        Trace trace("[" + std::to_string(sessionId) + "]HpaeOffloadRendererManager::SetSpeed[" +
+    auto request = [this, streamId, speed]() {
+        Trace trace("[" + std::to_string(streamId) + "]HpaeOffloadRendererManager::SetSpeed[" +
             std::to_string(speed) + "]");
-        auto node = SafeGetMap(sinkInputNodeMap_, sessionId);
-        CHECK_AND_RETURN_LOG(node, "SetSpeed not find sessionId %{public}u", sessionId);
+        auto node = SafeGetMap(sinkInputNodeMap_, streamId);
+        CHECK_AND_RETURN_LOG(node, "SetSpeed not find streamId %{public}u", streamId);
         node->SetSpeed(speed);
         CHECK_AND_RETURN_LOG(sinkOutputNode_, "sinkOutputNode is nullptr");
-        if (sessionId == curNode_->GetSessionId()) {
+        if (streamId == curNode_->GetStreamId()()) {
             sinkOutputNode_->SetSpeed(speed);
         } else {
-            AUDIO_ERR_LOG("curNode_ sessionId is %{public}u but set %{public}u",
-                curNode_->GetSessionId(), sessionId);
+            AUDIO_ERR_LOG("curNode_ streamId is %{public}u but set %{public}u",
+                curNode_->GetStreamId()(), streamId);
         }
     };
     SendRequest(request, __func__);
@@ -816,11 +816,11 @@ std::vector<SinkInput> HpaeOffloadRendererManager::GetAllSinkInputsInfo()
     return sinkInputs;
 }
 
-int32_t HpaeOffloadRendererManager::GetSinkInputInfo(uint32_t sessionId, HpaeSinkInputInfo &sinkInputInfo)
+int32_t HpaeOffloadRendererManager::GetSinkInputInfo(uint32_t streamId, HpaeSinkInputInfo &sinkInputInfo)
 {
-    auto node = SafeGetMap(sinkInputNodeMap_, sessionId);
+    auto node = SafeGetMap(sinkInputNodeMap_, streamId);
     CHECK_AND_RETURN_RET_LOG(node, ERR_INVALID_OPERATION,
-        "GetSinkInputInfo not find sessionId %{public}u", sessionId);
+        "GetSinkInputInfo not find streamId %{public}u", streamId);
     sinkInputInfo.nodeInfo = node->GetNodeInfo();
     sinkInputInfo.rendererSessionInfo.state = node->GetState();
     return SUCCESS;
@@ -853,12 +853,12 @@ void HpaeOffloadRendererManager::SendRequest(Request &&request, const std::strin
     hpaeSignalProcessThread_->Notify();
 }
 
-void HpaeOffloadRendererManager::OnNodeStatusUpdate(uint32_t sessionId, IOperation operation)
+void HpaeOffloadRendererManager::OnNodeStatusUpdate(uint32_t streamId, IOperation operation)
 {
-    TriggerCallback(UPDATE_STATUS, HPAE_STREAM_CLASS_TYPE_PLAY, sessionId, curNode_->GetState(), operation);
+    TriggerCallback(UPDATE_STATUS, HPAE_STREAM_CLASS_TYPE_PLAY, streamId, curNode_->GetState(), operation);
 }
 
-void HpaeOffloadRendererManager::OnRequestLatency(uint32_t sessionId, uint64_t &latency)
+void HpaeOffloadRendererManager::OnRequestLatency(uint32_t streamId, uint64_t &latency)
 {
     uint64_t processLatency = 0;
 
@@ -934,16 +934,16 @@ std::string HpaeOffloadRendererManager::GetDeviceHDFDumpInfo()
     return config;
 }
 
-int32_t HpaeOffloadRendererManager::SetLoudnessGain(uint32_t sessionId, float loudnessGain)
+int32_t HpaeOffloadRendererManager::SetLoudnessGain(uint32_t streamId, float loudnessGain)
 {
-    auto request = [this, sessionId, loudnessGain]() {
-        Trace trace("[" + std::to_string(sessionId) + "]HpaeOffloadRendererManager::SetLoudnessGain[" +
+    auto request = [this, streamId, loudnessGain]() {
+        Trace trace("[" + std::to_string(streamId) + "]HpaeOffloadRendererManager::SetLoudnessGain[" +
             std::to_string(loudnessGain) + "]");
-        auto node = SafeGetMap(sinkInputNodeMap_, sessionId);
-        CHECK_AND_RETURN_LOG(node, "sessionId %{public}d, sinkInputNode is nullptr", sessionId);
+        auto node = SafeGetMap(sinkInputNodeMap_, streamId);
+        CHECK_AND_RETURN_LOG(node, "streamId %{public}d, sinkInputNode is nullptr", streamId);
         node->SetLoudnessGain(loudnessGain);
-        if (sessionId == curNode_->GetSessionId()) {
-            CHECK_AND_RETURN_LOG(loudnessGainNode_, "session id %{public}d is not connected", sessionId);
+        if (streamId == curNode_->GetStreamId()()) {
+            CHECK_AND_RETURN_LOG(loudnessGainNode_, "session id %{public}d is not connected", streamId);
             loudnessGainNode_->SetLoudnessGain(loudnessGain);
         }
     };
@@ -951,11 +951,11 @@ int32_t HpaeOffloadRendererManager::SetLoudnessGain(uint32_t sessionId, float lo
     return SUCCESS;
 }
 
-int32_t HpaeOffloadRendererManager::GetNodeInputFormatInfo(uint32_t sessionId, AudioBasicFormat &basicFormat)
+int32_t HpaeOffloadRendererManager::GetNodeInputFormatInfo(uint32_t streamId, AudioBasicFormat &basicFormat)
 {
-    CHECK_AND_RETURN_RET_LOG(loudnessGainNode_, ERROR, "sessionId %{public}d, gainNode does not exist", sessionId);
-    CHECK_AND_RETURN_RET_LOG(loudnessGainNode_->GetSessionId() == sessionId, ERROR, "loudness node id %{public}d,"
-        "set sessionId %{public}d does not match!", loudnessGainNode_->GetSessionId(), sessionId);
+    CHECK_AND_RETURN_RET_LOG(loudnessGainNode_, ERROR, "streamId %{public}d, gainNode does not exist", streamId);
+    CHECK_AND_RETURN_RET_LOG(loudnessGainNode_->GetStreamId()() == streamId, ERROR, "loudness node id %{public}d,"
+        "set streamId %{public}d does not match!", loudnessGainNode_->GetStreamId()(), streamId);
     basicFormat.audioChannelInfo.channelLayout = (AudioChannelLayout)sinkInfo_.channelLayout;
     basicFormat.audioChannelInfo.numChannels = (uint32_t)sinkInfo_.channels;
     basicFormat.rate = sinkInfo_.samplingRate;

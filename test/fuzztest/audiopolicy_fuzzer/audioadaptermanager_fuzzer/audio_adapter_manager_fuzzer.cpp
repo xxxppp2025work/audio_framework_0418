@@ -457,8 +457,8 @@ void AudioVolumeManagerSetOffloadVolumeForStreamVolumeChangeFuzzTest(FuzzedDataP
 {
     auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
     CHECK_AND_RETURN(audioAdapterManager != nullptr);
-    int32_t sessionId = g_fuzzUtils.GetData<int32_t>();
-    audioAdapterManager->SetOffloadVolumeForStreamVolumeChange(sessionId);
+    int32_t streamId = g_fuzzUtils.GetData<int32_t>();
+    audioAdapterManager->SetOffloadVolumeForStreamVolumeChange(streamId);
 }
 
 void Test(FuzzedDataProvider& fdp)

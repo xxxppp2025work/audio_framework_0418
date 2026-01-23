@@ -38,7 +38,7 @@ private:
     AudioStreamIdAllocator() {};
     ~AudioStreamIdAllocator() {};
 
-    std::mutex sessionIdAllocatorMutex_;
+    std::mutex streamIdAllocatorMutex_;
 };
 } // namespace AudioStandard
 } // namespace OHOS

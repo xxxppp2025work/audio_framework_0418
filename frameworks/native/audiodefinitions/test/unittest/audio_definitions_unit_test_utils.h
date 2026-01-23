@@ -21,8 +21,8 @@
 namespace OHOS {
 namespace AudioStandard {
 
-const uint32_t TEST_RENDERER_SESSION_ID = 100000;
-const uint32_t TEST_CAPTURER_SESSION_ID = 100001;
+const uint32_t TEST_RENDERER_STREAM_ID = 100000;
+const uint32_t TEST_CAPTURER_STREAM_ID = 100001;
 const AudioSamplingRate TEST_AUDIO_SAMPLE_RATE = SAMPLE_RATE_48000;
 const AudioEncodingType TEST_AUDIO_ENCODING_TYPE = ENCODING_PCM;
 const AudioSampleFormat TEST_AUDIO_SAMPLE_FORMAT = SAMPLE_S16LE;

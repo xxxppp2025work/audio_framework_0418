@@ -40,9 +40,9 @@ HWTEST(AudioRouterCenterUnitTest, GetRecordCaptureDevice_002, TestSize.Level1)
     AppSelectRouter router;
     SourceType sourceType = SOURCE_TYPE_INVALID;
     int32_t clientUID = 0;
-    uint32_t sessionID = 0;
+    uint32_t streamId = 0;
 
-    auto actualDevice = router.GetRecordCaptureDevice(sourceType, clientUID, sessionID);
+    auto actualDevice = router.GetRecordCaptureDevice(sourceType, clientUID, streamId);
     EXPECT_NE(actualDevice, nullptr);
 }
 
@@ -55,14 +55,14 @@ HWTEST(AudioRouterCenterUnitTest, GetRecordCaptureDevice_003, TestSize.Level4)
 {
     SourceType sourceType = SOURCE_TYPE_VOICE_RECOGNITION;
     int32_t clientUID = 1000;
-    uint32_t sessionID = 123;
+    uint32_t streamId = 123;
     AppSelectRouter appSelectRouter;
     shared_ptr<AudioDeviceDescriptor> actualDevice =
-        appSelectRouter.GetRecordCaptureDevice(sourceType, clientUID, sessionID);
+        appSelectRouter.GetRecordCaptureDevice(sourceType, clientUID, streamId);
     EXPECT_NE(actualDevice, nullptr);
 
-    sessionID = 0;
-    actualDevice = appSelectRouter.GetRecordCaptureDevice(sourceType, clientUID, sessionID);
+    streamId = 0;
+    actualDevice = appSelectRouter.GetRecordCaptureDevice(sourceType, clientUID, streamId);
     EXPECT_NE(actualDevice, nullptr);
 }
 
@@ -104,9 +104,9 @@ HWTEST(AudioRouterCenterUnitTest, GetCallCaptureDevice_001, TestSize.Level4)
 {
     SourceType sourceType = SOURCE_TYPE_MIC;
     int32_t clientUID = 1000;
-    uint32_t sessionID = 123;
+    uint32_t streamId = 123;
     AppSelectRouter appSelectRouter;
-    auto result = appSelectRouter.GetCallCaptureDevice(sourceType, clientUID, sessionID);
+    auto result = appSelectRouter.GetCallCaptureDevice(sourceType, clientUID, streamId);
     EXPECT_NE(result, nullptr);
 }
 
@@ -119,9 +119,9 @@ HWTEST(AudioRouterCenterUnitTest, GetCallCaptureDevice_002, TestSize.Level4)
 {
     SourceType sourceType = SOURCE_TYPE_MIC;
     int32_t clientUID = 1000;
-    uint32_t sessionID = 0;
+    uint32_t streamId = 0;
     AppSelectRouter appSelectRouter;
-    auto result = appSelectRouter.GetCallCaptureDevice(sourceType, clientUID, sessionID);
+    auto result = appSelectRouter.GetCallCaptureDevice(sourceType, clientUID, streamId);
     EXPECT_NE(result, nullptr);
 }
 
@@ -134,14 +134,14 @@ HWTEST(AudioRouterCenterUnitTest, GetRecordCaptureDevice_001, TestSize.Level4)
 {
     SourceType sourceType = SOURCE_TYPE_VOICE_RECOGNITION;
     int32_t clientUID = 1000;
-    uint32_t sessionID = 123;
+    uint32_t streamId = 123;
     AppSelectRouter appSelectRouter;
     shared_ptr<AudioDeviceDescriptor> actualDevice =
-        appSelectRouter.GetRecordCaptureDevice(sourceType, clientUID, sessionID);
+        appSelectRouter.GetRecordCaptureDevice(sourceType, clientUID, streamId);
     EXPECT_NE(actualDevice, nullptr);
 
-    sessionID = 0;
-    actualDevice = appSelectRouter.GetRecordCaptureDevice(sourceType, clientUID, sessionID);
+    streamId = 0;
+    actualDevice = appSelectRouter.GetRecordCaptureDevice(sourceType, clientUID, streamId);
     EXPECT_NE(actualDevice, nullptr);
 }
 
@@ -154,7 +154,7 @@ HWTEST(AudioRouterCenterUnitTest, PairDeviceRouter_GetCallCaptureDevice_001, Tes
 {
     SourceType sourceType = SOURCE_TYPE_MIC;
     int32_t clientUID = 1000;
-    uint32_t sessionID = 123;
+    uint32_t streamId = 123;
     PairDeviceRouter pairDeviceRouter;
     std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>();
     desc->pairDeviceDescriptor_ = std::make_shared<AudioDeviceDescriptor>();
@@ -162,7 +162,7 @@ HWTEST(AudioRouterCenterUnitTest, PairDeviceRouter_GetCallCaptureDevice_001, Tes
     desc->pairDeviceDescriptor_->exceptionFlag_ = false;
     desc->pairDeviceDescriptor_->isEnable_ = true;
     std::shared_ptr<AudioDeviceDescriptor> result =
-        pairDeviceRouter.GetCallCaptureDevice(sourceType, clientUID, sessionID);
+        pairDeviceRouter.GetCallCaptureDevice(sourceType, clientUID, streamId);
     EXPECT_NE(result, nullptr);
     EXPECT_EQ(result->deviceType_, desc->pairDeviceDescriptor_->deviceType_);
 }
@@ -176,12 +176,12 @@ HWTEST(AudioRouterCenterUnitTest, PairDeviceRouter_GetCallCaptureDevice_002, Tes
 {
     SourceType sourceType = SOURCE_TYPE_MIC;
     int32_t clientUID = 1000;
-    uint32_t sessionID = 123;
+    uint32_t streamId = 123;
     PairDeviceRouter pairDeviceRouter;
     std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>();
     desc->pairDeviceDescriptor_ = nullptr;
     std::shared_ptr<AudioDeviceDescriptor> result =
-        pairDeviceRouter.GetCallCaptureDevice(sourceType, clientUID, sessionID);
+        pairDeviceRouter.GetCallCaptureDevice(sourceType, clientUID, streamId);
     EXPECT_NE(result, nullptr);
 }
 
@@ -194,13 +194,13 @@ HWTEST(AudioRouterCenterUnitTest, PairDeviceRouter_GetCallCaptureDevice_003, Tes
 {
     SourceType sourceType = SOURCE_TYPE_MIC;
     int32_t clientUID = 1000;
-    uint32_t sessionID = 123;
+    uint32_t streamId = 123;
     PairDeviceRouter pairDeviceRouter;
     std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>();
     desc->pairDeviceDescriptor_ = std::make_shared<AudioDeviceDescriptor>();
     desc->pairDeviceDescriptor_->connectState_ = SUSPEND_CONNECTED;
     std::shared_ptr<AudioDeviceDescriptor> result =
-        pairDeviceRouter.GetCallCaptureDevice(sourceType, clientUID, sessionID);
+        pairDeviceRouter.GetCallCaptureDevice(sourceType, clientUID, streamId);
     EXPECT_NE(result, nullptr);
 }
 
@@ -213,13 +213,13 @@ HWTEST(AudioRouterCenterUnitTest, PairDeviceRouter_GetCallCaptureDevice_004, Tes
 {
     SourceType sourceType = SOURCE_TYPE_MIC;
     int32_t clientUID = 1000;
-    uint32_t sessionID = 123;
+    uint32_t streamId = 123;
     PairDeviceRouter pairDeviceRouter;
     std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>();
     desc->pairDeviceDescriptor_ = std::make_shared<AudioDeviceDescriptor>();
     desc->pairDeviceDescriptor_->exceptionFlag_ = true;
     std::shared_ptr<AudioDeviceDescriptor> result =
-        pairDeviceRouter.GetCallCaptureDevice(sourceType, clientUID, sessionID);
+        pairDeviceRouter.GetCallCaptureDevice(sourceType, clientUID, streamId);
     EXPECT_NE(result, nullptr);
 }
 
@@ -232,13 +232,13 @@ HWTEST(AudioRouterCenterUnitTest, PairDeviceRouter_GetCallCaptureDevice_005, Tes
 {
     SourceType sourceType = SOURCE_TYPE_MIC;
     int32_t clientUID = 1000;
-    uint32_t sessionID = 123;
+    uint32_t streamId = 123;
     PairDeviceRouter pairDeviceRouter;
     std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>();
     desc->pairDeviceDescriptor_ = std::make_shared<AudioDeviceDescriptor>();
     desc->pairDeviceDescriptor_->isEnable_ = false;
     std::shared_ptr<AudioDeviceDescriptor> result =
-        pairDeviceRouter.GetCallCaptureDevice(sourceType, clientUID, sessionID);
+        pairDeviceRouter.GetCallCaptureDevice(sourceType, clientUID, streamId);
     EXPECT_NE(result, nullptr);
 }
 

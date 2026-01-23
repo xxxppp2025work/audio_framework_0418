@@ -70,7 +70,7 @@ HWTEST_F(AudioStreamDescriptorUnitTest, AllSimpleGet_001, TestSize.Level2)
 
     EXPECT_EQ(false, testRendererStream_->IsRecording());
 
-    EXPECT_EQ(TEST_RENDERER_SESSION_ID, testRendererStream_->GetSessionId());
+    EXPECT_EQ(TEST_RENDERER_STREAM_ID, testRendererStream_->GetStreamId()());
 
     EXPECT_EQ(false, testRendererStream_->IsRunning());
 
@@ -268,7 +268,7 @@ HWTEST_F(AudioStreamDescriptorUnitTest, Marshalling_001, TestSize.Level3)
     testRendererStream_->Marshalling(testParcel);
     AudioStreamDescriptor *outStream = AudioStreamDescriptor::Unmarshalling(testParcel);
     EXPECT_EQ(testRendererStream_->IsPlayback(), outStream->IsPlayback());
-    EXPECT_EQ(testRendererStream_->GetSessionId(), outStream->GetSessionId());
+    EXPECT_EQ(testRendererStream_->GetStreamId()(), outStream->GetStreamId()());
     EXPECT_EQ(testRendererStream_->GetAction(), outStream->GetAction());
     EXPECT_EQ(testRendererStream_->GetRoute(), outStream->GetRoute());
     delete outStream;

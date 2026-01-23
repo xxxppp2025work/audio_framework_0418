@@ -300,8 +300,8 @@ HWTEST(AudioRouterCenterUnitTest, FetchVoiceMessageCaptureDevice_001, TestSize.L
     SourceType sourceType = SOURCE_TYPE_MIC;
     int32_t clientUID = 1000;
     RouterType routerType;
-    uint32_t sessionID = 123;
-    auto result = audioRouterCenter.FetchVoiceMessageCaptureDevice(sourceType, clientUID, routerType, sessionID);
+    uint32_t streamId = 123;
+    auto result = audioRouterCenter.FetchVoiceMessageCaptureDevice(sourceType, clientUID, routerType, streamId);
     EXPECT_NE(result, nullptr);
 }
 

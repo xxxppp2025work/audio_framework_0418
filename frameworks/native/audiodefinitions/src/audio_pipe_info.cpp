@@ -131,28 +131,28 @@ std::string AudioPipeInfo::ToString()
     return out;
 }
 
-bool AudioPipeInfo::ContainStream(uint32_t sessionId) const
+bool AudioPipeInfo::ContainStream(uint32_t streamId) const
 {
-    return (streamDescMap_.find(sessionId) != streamDescMap_.end());
+    return (streamDescMap_.find(streamId) != streamDescMap_.end());
 }
  
 void AudioPipeInfo::AddStream(std::shared_ptr<AudioStreamDescriptor> stream)
 {
     streamDescriptors_.push_back(stream);
-    streamDescMap_[stream->GetSessionId()] = stream;
+    streamDescMap_[stream->GetStreamId()] = stream;
 }
  
-void AudioPipeInfo::RemoveStream(uint32_t sessionId)
+void AudioPipeInfo::RemoveStream(uint32_t streamId)
 {
-    if (!ContainStream(sessionId)) {
+    if (!ContainStream(streamId)) {
         return;
     }
- 
+
     // Both streamdesc data need remove
-    streamDescMap_.erase(sessionId);
+    streamDescMap_.erase(streamId);
     streamDescriptors_.erase(std::remove_if(streamDescriptors_.begin(), streamDescriptors_.end(),
-        [&sessionId] (const std::shared_ptr<AudioStreamDescriptor> &stream) {
-            return stream->GetSessionId() == sessionId;
+        [&streamId] (const std::shared_ptr<AudioStreamDescriptor> &stream) {
+            return stream->GetStreamId() == streamId;
         }),
         streamDescriptors_.end());
 }

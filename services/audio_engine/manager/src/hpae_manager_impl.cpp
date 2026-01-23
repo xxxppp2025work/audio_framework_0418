@@ -232,159 +232,159 @@ int32_t HpaeManagerImpl::CreateStream(const HpaeStreamInfo &streamInfo)
     return manager_->CreateStream(streamInfo);
 }
 
-int32_t HpaeManagerImpl::DestroyStream(HpaeStreamClassType streamClassType, uint32_t sessionId)
+int32_t HpaeManagerImpl::DestroyStream(HpaeStreamClassType streamClassType, uint32_t streamId)
 {
     CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->DestroyStream(streamClassType, sessionId);
+    return manager_->DestroyStream(streamClassType, streamId);
 }
 
-int32_t HpaeManagerImpl::Start(HpaeStreamClassType streamClassType, uint32_t sessionId)
+int32_t HpaeManagerImpl::Start(HpaeStreamClassType streamClassType, uint32_t streamId)
 {
     CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->Start(streamClassType, sessionId);
+    return manager_->Start(streamClassType, streamId);
 }
 
-int32_t HpaeManagerImpl::StartWithSyncId(HpaeStreamClassType streamClassType, uint32_t sessionId, int32_t syncId)
+int32_t HpaeManagerImpl::StartWithSyncId(HpaeStreamClassType streamClassType, uint32_t streamId, int32_t syncId)
 {
     CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->StartWithSyncId(streamClassType, sessionId, syncId);
+    return manager_->StartWithSyncId(streamClassType, streamId, syncId);
 }
 
-int32_t HpaeManagerImpl::Pause(HpaeStreamClassType streamClassType, uint32_t sessionId)
+int32_t HpaeManagerImpl::Pause(HpaeStreamClassType streamClassType, uint32_t streamId)
 {
     CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->Pause(streamClassType, sessionId);
+    return manager_->Pause(streamClassType, streamId);
 }
 
-int32_t HpaeManagerImpl::Flush(HpaeStreamClassType streamClassType, uint32_t sessionId)
+int32_t HpaeManagerImpl::Flush(HpaeStreamClassType streamClassType, uint32_t streamId)
 {
     CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->Flush(streamClassType, sessionId);
+    return manager_->Flush(streamClassType, streamId);
 }
 
-int32_t HpaeManagerImpl::Drain(HpaeStreamClassType streamClassType, uint32_t sessionId)
+int32_t HpaeManagerImpl::Drain(HpaeStreamClassType streamClassType, uint32_t streamId)
 {
     CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->Drain(streamClassType, sessionId);
+    return manager_->Drain(streamClassType, streamId);
 }
 
-int32_t HpaeManagerImpl::Stop(HpaeStreamClassType streamClassType, uint32_t sessionId)
+int32_t HpaeManagerImpl::Stop(HpaeStreamClassType streamClassType, uint32_t streamId)
 {
     CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->Stop(streamClassType, sessionId);
+    return manager_->Stop(streamClassType, streamId);
 }
 
-int32_t HpaeManagerImpl::Release(HpaeStreamClassType streamClassType, uint32_t sessionId)
+int32_t HpaeManagerImpl::Release(HpaeStreamClassType streamClassType, uint32_t streamId)
 {
     CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->Release(streamClassType, sessionId);
+    return manager_->Release(streamClassType, streamId);
 }
 
-int32_t HpaeManagerImpl::RegisterStatusCallback(HpaeStreamClassType streamClassType, uint32_t sessionId,
+int32_t HpaeManagerImpl::RegisterStatusCallback(HpaeStreamClassType streamClassType, uint32_t streamId,
     const std::weak_ptr<IStreamStatusCallback> &callback)
 {
     CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->RegisterStatusCallback(streamClassType, sessionId, callback);
+    return manager_->RegisterStatusCallback(streamClassType, streamId, callback);
 }
 
 // record stream interface
-int32_t HpaeManagerImpl::RegisterReadCallback(uint32_t sessionId,
+int32_t HpaeManagerImpl::RegisterReadCallback(uint32_t streamId,
     const std::weak_ptr<ICapturerStreamCallback> &callback)
 {
     CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->RegisterReadCallback(sessionId, callback);
+    return manager_->RegisterReadCallback(streamId, callback);
 }
 
-int32_t HpaeManagerImpl::GetSourceOutputInfo(uint32_t sessionId, HpaeStreamInfo &streamInfo)
+int32_t HpaeManagerImpl::GetSourceOutputInfo(uint32_t streamId, HpaeStreamInfo &streamInfo)
 {
     CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->GetSourceOutputInfo(sessionId, streamInfo);
+    return manager_->GetSourceOutputInfo(streamId, streamInfo);
 }
 
 // play stream interface
-int32_t HpaeManagerImpl::SetClientVolume(uint32_t sessionId, float volume)
+int32_t HpaeManagerImpl::SetClientVolume(uint32_t streamId, float volume)
 {
     CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->SetClientVolume(sessionId, volume);
+    return manager_->SetClientVolume(streamId, volume);
 }
 
-int32_t HpaeManagerImpl::SetLoudnessGain(uint32_t sessionId, float loudnessGain)
+int32_t HpaeManagerImpl::SetLoudnessGain(uint32_t streamId, float loudnessGain)
 {
     CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->SetLoudnessGain(sessionId, loudnessGain);
+    return manager_->SetLoudnessGain(streamId, loudnessGain);
 }
 
-int32_t HpaeManagerImpl::SetRate(uint32_t sessionId, int32_t rate)
+int32_t HpaeManagerImpl::SetRate(uint32_t streamId, int32_t rate)
 {
     CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->SetRate(sessionId, rate);
+    return manager_->SetRate(streamId, rate);
 }
 
-int32_t HpaeManagerImpl::SetAudioEffectMode(uint32_t sessionId, int32_t effectMode)
+int32_t HpaeManagerImpl::SetAudioEffectMode(uint32_t streamId, int32_t effectMode)
 {
     CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->SetAudioEffectMode(sessionId, effectMode);
+    return manager_->SetAudioEffectMode(streamId, effectMode);
 }
 
-int32_t HpaeManagerImpl::GetAudioEffectMode(uint32_t sessionId, int32_t &effectMode)
+int32_t HpaeManagerImpl::GetAudioEffectMode(uint32_t streamId, int32_t &effectMode)
 {
     CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->GetAudioEffectMode(sessionId, effectMode);
+    return manager_->GetAudioEffectMode(streamId, effectMode);
 }
 
-int32_t HpaeManagerImpl::SetPrivacyType(uint32_t sessionId, int32_t privacyType)
+int32_t HpaeManagerImpl::SetPrivacyType(uint32_t streamId, int32_t privacyType)
 {
     CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->SetPrivacyType(sessionId, privacyType);
+    return manager_->SetPrivacyType(streamId, privacyType);
 }
 
-int32_t HpaeManagerImpl::GetPrivacyType(uint32_t sessionId, int32_t &privacyType)
+int32_t HpaeManagerImpl::GetPrivacyType(uint32_t streamId, int32_t &privacyType)
 {
     CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->GetPrivacyType(sessionId, privacyType);
+    return manager_->GetPrivacyType(streamId, privacyType);
 }
 
-int32_t HpaeManagerImpl::RegisterWriteCallback(uint32_t sessionId, const std::weak_ptr<IStreamCallback> &callback)
+int32_t HpaeManagerImpl::RegisterWriteCallback(uint32_t streamId, const std::weak_ptr<IStreamCallback> &callback)
 {
     CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->RegisterWriteCallback(sessionId, callback);
+    return manager_->RegisterWriteCallback(streamId, callback);
 }
 
-int32_t HpaeManagerImpl::SetOffloadPolicy(uint32_t sessionId, int32_t state)
+int32_t HpaeManagerImpl::SetOffloadPolicy(uint32_t streamId, int32_t state)
 {
     CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->SetOffloadPolicy(sessionId, state);
+    return manager_->SetOffloadPolicy(streamId, state);
 }
 
-size_t HpaeManagerImpl::GetWritableSize(uint32_t sessionId)
+size_t HpaeManagerImpl::GetWritableSize(uint32_t streamId)
 {
     CHECK_AND_RETURN_RET_LOG(manager_, 0, "manager is nullptr");
-    return manager_->GetWritableSize(sessionId);
+    return manager_->GetWritableSize(streamId);
 }
 
 int32_t HpaeManagerImpl::UpdateSpatializationState(
-    uint32_t sessionId, bool spatializationEnabled, bool headTrackingEnabled)
+    uint32_t streamId, bool spatializationEnabled, bool headTrackingEnabled)
 {
     CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->UpdateSpatializationState(sessionId, spatializationEnabled, headTrackingEnabled);
+    return manager_->UpdateSpatializationState(streamId, spatializationEnabled, headTrackingEnabled);
 }
 
-int32_t HpaeManagerImpl::UpdateMaxLength(uint32_t sessionId, uint32_t maxLength)
+int32_t HpaeManagerImpl::UpdateMaxLength(uint32_t streamId, uint32_t maxLength)
 {
     CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->UpdateMaxLength(sessionId, maxLength);
+    return manager_->UpdateMaxLength(streamId, maxLength);
 }
 
-int32_t HpaeManagerImpl::SetOffloadRenderCallbackType(uint32_t sessionId, int32_t type)
+int32_t HpaeManagerImpl::SetOffloadRenderCallbackType(uint32_t streamId, int32_t type)
 {
     CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->SetOffloadRenderCallbackType(sessionId, type);
+    return manager_->SetOffloadRenderCallbackType(streamId, type);
 }
 
-void HpaeManagerImpl::SetSpeed(uint32_t sessionId, float speed)
+void HpaeManagerImpl::SetSpeed(uint32_t streamId, float speed)
 {
     CHECK_AND_RETURN_LOG(manager_, "manager is nullptr");
-    manager_->SetSpeed(sessionId, speed);
+    manager_->SetSpeed(streamId, speed);
 }
 
 // interfaces for render effect
@@ -506,10 +506,10 @@ int32_t HpaeManagerImpl::SetMicrophoneMuteInfo(const bool &isMute)
     return manager_->SetMicrophoneMuteInfo(isMute);
 }
 
-int32_t HpaeManagerImpl::SetStreamVolumeInfo(const uint32_t &sessionId, const float &streamVol)
+int32_t HpaeManagerImpl::SetStreamVolumeInfo(const uint32_t &streamId, const float &streamVol)
 {
     CHECK_AND_RETURN_RET_LOG(manager_, ERR_ILLEGAL_STATE, "manager is nullptr");
-    return manager_->SetStreamVolumeInfo(sessionId, streamVol);
+    return manager_->SetStreamVolumeInfo(streamId, streamVol);
 }
 
 int32_t HpaeManagerImpl::SetAudioEnhanceProperty(

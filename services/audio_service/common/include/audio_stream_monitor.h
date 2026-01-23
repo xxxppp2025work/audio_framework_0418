@@ -30,7 +30,7 @@ public:
     virtual void OnDataTransferStateChange(const int32_t &pid, const int32_t & callbackId,
         const AudioRendererDataTransferStateChangeInfo& info) = 0;
     virtual void OnMuteStateChange(const int32_t &pid, const int32_t &callbackId,
-        const int32_t &uid, const uint32_t &sessionId, const bool &isMuted) = 0;
+        const int32_t &uid, const uint32_t &streamId, const bool &isMuted) = 0;
 };
 
 class AudioStreamMonitor {
@@ -41,15 +41,15 @@ public:
     int32_t UnregisterAudioRendererDataTransferStateListener(const int32_t pid, const int32_t callbackId);
     void OnCallback(int32_t pid, int32_t callbackId, const AudioRendererDataTransferStateChangeInfo &info);
     void OnMuteCallback(const int32_t &pid, const int32_t &callbackId,
-        const int32_t &uid, const uint32_t &sessionId, const bool &isMuted);
+        const int32_t &uid, const uint32_t &streamId, const bool &isMuted);
     void ReportStreamFreezen(int64_t intervalTime);
-    void AddCheckForMonitor(uint32_t sessionId, std::shared_ptr<AudioStreamChecker> &checker);
-    void DeleteCheckForMonitor(uint32_t sessionId);
+    void AddCheckForMonitor(uint32_t streamId, std::shared_ptr<AudioStreamChecker> &checker);
+    void DeleteCheckForMonitor(uint32_t streamId);
     void SetAudioServerPtr(DataTransferStateChangeCallbackForMonitor *ptr);
     void OnCallbackAppDied(const int32_t pid);
     void NotifyAppStateChange(const int32_t uid, bool isBackground);
-    void UpdateMonitorVolume(const uint32_t &sessionId, const float &volume);
-    int32_t GetVolumeBySessionId(const uint32_t &sessionId, float &volume);
+    void UpdateMonitorVolume(const uint32_t &streamId, const float &volume);
+    int32_t GetVolumeByStreamId(const uint32_t &streamId, float &volume);
 private:
     AudioStreamMonitor() {}
     ~AudioStreamMonitor() {}

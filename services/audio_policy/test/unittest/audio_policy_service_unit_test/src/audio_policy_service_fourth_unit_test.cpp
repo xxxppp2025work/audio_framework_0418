@@ -496,7 +496,7 @@ HWTEST_F(AudioPolicyServiceFourthUnitTest, UpdateSessionConnectionState_001, Tes
     AUDIO_INFO_LOG("AudioPolicyServiceFourthUnitTest UpdateSessionConnectionState_001 start");
     auto server = GetServerUtil::GetServerPtr();
     EXPECT_NE(nullptr, server);
-    int32_t sessionID = SESSION_ID;
+    int32_t streamId = SESSION_ID;
     int32_t state = STATE;
     EXPECT_EQ(nullptr, AudioServerProxy::GetInstance().GetAudioServerProxy());
 }
@@ -721,8 +721,8 @@ HWTEST_F(AudioPolicyServiceFourthUnitTest, NotifyCapturerRemoved_001, TestSize.L
     AUDIO_INFO_LOG("AudioPolicyServiceFourthUnitTest NotifyCapturerRemoved_001 start");
     auto server = GetServerUtil::GetServerPtr();
     ASSERT_NE(nullptr, server);
-    uint64_t sessionId = 0;
-    EXPECT_EQ(SUCCESS, server->audioPolicyService_.NotifyCapturerRemoved(sessionId));
+    uint64_t streamId = 0;
+    EXPECT_EQ(SUCCESS, server->audioPolicyService_.NotifyCapturerRemoved(streamId));
 }
 
 /**
@@ -735,9 +735,9 @@ HWTEST_F(AudioPolicyServiceFourthUnitTest, NotifyCapturerRemoved_002, TestSize.L
     AUDIO_INFO_LOG("AudioPolicyServiceFourthUnitTest NotifyCapturerRemoved_002 start");
     auto server = GetServerUtil::GetServerPtr();
     ASSERT_NE(nullptr, server);
-    uint64_t sessionId = 0;
+    uint64_t streamId = 0;
     server->audioPolicyService_.audioPolicyServerHandler_ = std::make_shared<AudioPolicyServerHandler>();
-    EXPECT_EQ(SUCCESS, server->audioPolicyService_.NotifyCapturerRemoved(sessionId));
+    EXPECT_EQ(SUCCESS, server->audioPolicyService_.NotifyCapturerRemoved(streamId));
 }
 
 #ifdef HAS_FEATURE_INNERCAPTURER

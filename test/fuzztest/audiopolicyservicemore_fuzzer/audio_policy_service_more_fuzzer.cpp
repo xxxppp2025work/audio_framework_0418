@@ -186,10 +186,10 @@ void AudioPolicyServiceSecondTest(AudioStreamInfo audioStreamInfo,
     GetServerPtr()->audioPolicyService_.ReduceAudioPolicyClientProxyMap(clientPid);
     AudioStreamChangeInfo streamChangeInfo;
     int32_t clientUID = GetData<int32_t>();
-    int32_t sessionId = GetData<int32_t>();
+    int32_t streamId = GetData<int32_t>();
     int32_t clientPid1 = GetData<int32_t>();
     streamChangeInfo.audioRendererChangeInfo.clientUID = clientUID;
-    streamChangeInfo.audioRendererChangeInfo.sessionId = sessionId;
+    streamChangeInfo.audioRendererChangeInfo.streamId = streamId;
     streamChangeInfo.audioRendererChangeInfo.clientPid = clientPid1;
     streamChangeInfo.audioRendererChangeInfo.rendererState = RENDERER_NEW;
     streamChangeInfo.audioRendererChangeInfo.rendererInfo = {};
@@ -199,7 +199,7 @@ void AudioPolicyServiceSecondTest(AudioStreamInfo audioStreamInfo,
     std::vector<AudioMode> audioMode = { AUDIO_MODE_RECORD, AUDIO_MODE_PLAYBACK };
     uint32_t modeInt = GetData<uint32_t>() % audioMode.size();
     AudioMode mode = audioMode[modeInt];
-    GetServerPtr()->audioPolicyService_.RegisterTracker(mode, streamChangeInfo, object, sessionId);
+    GetServerPtr()->audioPolicyService_.RegisterTracker(mode, streamChangeInfo, object, streamId);
     std::vector<DeviceType> DeviceTypeVec = {
         DEVICE_TYPE_BLUETOOTH_SCO,
         DEVICE_TYPE_USB_ARM_HEADSET,
@@ -325,8 +325,8 @@ void AudioPolicyServiceTestII(FuzzedDataProvider& fdp)
     GetServerPtr()->audioPolicyService_.OnReceiveUpdateDeviceNameEvent(
         GetServerPtr()->audioPolicyService_.audioActiveDevice_.activeBTDevice_, "deviceName");
     GetServerPtr()->audioPolicyService_.GetAudioEffectOffloadFlag();
-    int32_t sessionId = GetData<int32_t>();
-    GetServerPtr()->audioPolicyService_.audioA2dpOffloadManager_->IsA2dpOffloadConnecting(sessionId);
+    int32_t streamId = GetData<int32_t>();
+    GetServerPtr()->audioPolicyService_.audioA2dpOffloadManager_->IsA2dpOffloadConnecting(streamId);
     std::vector<int32_t> playingStateVec = {
         A2DP_STOPPED,
         A2DP_PLAYING,
@@ -350,10 +350,10 @@ void AudioPolicyServiceTestIII(FuzzedDataProvider& fdp)
     GetServerPtr()->audioPolicyService_.SetRotationToEffect(rotate);
     AudioRendererChangeInfo audioRendererChangeInfo;
     int32_t clientUID = GetData<int32_t>();
-    int32_t sessionId = GetData<int32_t>();
+    int32_t streamId = GetData<int32_t>();
     int32_t clientPid1 = GetData<int32_t>();
     audioRendererChangeInfo.clientUID = clientUID;
-    audioRendererChangeInfo.sessionId = sessionId;
+    audioRendererChangeInfo.streamId = streamId;
     audioRendererChangeInfo.clientPid = clientPid1;
     audioRendererChangeInfo.rendererState = RENDERER_NEW;
     AudioRendererInfo rendererInfo;
@@ -378,11 +378,11 @@ void AudioPolicyServiceTestIII(FuzzedDataProvider& fdp)
     GetServerPtr()->audioPolicyService_.audioDeviceStatus_.ReloadA2dpOffloadOnDeviceChanged(deviceType,
         GetServerPtr()->audioPolicyService_.audioActiveDevice_.activeBTDevice_, "DeviceName", audioStreamInfo);
 
-    int32_t sessionId = GetData<int32_t>();
+    int32_t streamId = GetData<int32_t>();
     RestoreInfo restoreInfo;
     restoreInfo.restoreReason = static_cast<RestoreReason>(GetData<int32_t>());
     restoreInfo.targetStreamFlag = GetData<int32_t>();
-    GetServerPtr()->audioPolicyService_.RestoreSession(sessionId, restoreInfo);
+    GetServerPtr()->audioPolicyService_.RestoreSession(streamId, restoreInfo);
 }
 
 void AudioPolicyServiceTestIV(FuzzedDataProvider& fdp)
@@ -403,12 +403,12 @@ void AudioPolicyServiceTestIV(FuzzedDataProvider& fdp)
     AudioDeviceDescriptor newDeviceInfo(AudioDeviceDescriptor::DEVICE_INFO);
     newDeviceInfo.networkId_ = LOCAL_NETWORK_ID;
     newDeviceInfo.macAddress_ = GetServerPtr()->audioPolicyService_.audioActiveDevice_.activeBTDevice_;
-    int32_t sessionId = GetData<int32_t>();
-    AudioPolicyUtils::GetInstance().GetSinkName(newDeviceInfo, sessionId);
+    int32_t streamId = GetData<int32_t>();
+    AudioPolicyUtils::GetInstance().GetSinkName(newDeviceInfo, streamId);
     AudioDeviceDescriptor ads;
     ads.networkId_ = LOCAL_NETWORK_ID;
     ads.deviceType_ = DEVICE_TYPE_BLUETOOTH_SCO;
-    AudioPolicyUtils::GetInstance().GetSinkName(ads, sessionId);
+    AudioPolicyUtils::GetInstance().GetSinkName(ads, streamId);
 }
 
 void Test(FuzzedDataProvider& fdp)

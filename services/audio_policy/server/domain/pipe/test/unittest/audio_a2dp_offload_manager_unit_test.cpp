@@ -52,14 +52,14 @@ void AudioA2dpOffloadManagerUnitTest::MakeStreamCollectorData(uint32_t runningSt
 
     for (uint32_t i = 0; i < runningStreamCnt; ++i) {
         AudioStreamChangeInfo streamInfo;
-        streamInfo.audioRendererChangeInfo.sessionId = i + TEST_SESSION_ID_BASE;
+        streamInfo.audioRendererChangeInfo.streamId = i + TEST_SESSION_ID_BASE;
         streamInfo.audioRendererChangeInfo.rendererState = RENDERER_RUNNING;
         testManager_->streamCollector_.AddRendererStream(streamInfo);
     }
 
     for (uint32_t i = 0; i < stopStreamCnt; ++i) {
         AudioStreamChangeInfo streamInfo;
-        streamInfo.audioRendererChangeInfo.sessionId = i + runningStreamCnt + TEST_SESSION_ID_BASE;
+        streamInfo.audioRendererChangeInfo.streamId = i + runningStreamCnt + TEST_SESSION_ID_BASE;
         streamInfo.audioRendererChangeInfo.rendererState = RENDERER_STOPPED;
         testManager_->streamCollector_.AddRendererStream(streamInfo);
     }
@@ -172,9 +172,9 @@ HWTEST_F(AudioA2dpOffloadManagerUnitTest, OffloadStartPlaying_004, TestSize.Leve
 HWTEST_F(AudioA2dpOffloadManagerUnitTest, OffloadStartPlaying_005, TestSize.Level1)
 {
     testManager_->SetA2dpOffloadFlag(A2DP_OFFLOAD);
-    std::vector<int32_t> sessionIds = {};
+    std::vector<int32_t> streamIds = {};
     testManager_->audioA2dpOffloadFlag_.SetCurrentOffloadConnectedState(CONNECTION_STATUS_CONNECTED);
-    int32_t ret = testManager_->OffloadStartPlaying(sessionIds);
+    int32_t ret = testManager_->OffloadStartPlaying(streamIds);
     EXPECT_EQ(ret, SUCCESS);
 }
 

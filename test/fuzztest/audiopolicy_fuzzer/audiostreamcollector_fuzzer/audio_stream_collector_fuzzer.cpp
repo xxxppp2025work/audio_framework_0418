@@ -200,7 +200,7 @@ void AudioStreamCollectorAddRendererStreamFuzzTest(const uint8_t *rawData, size_
     AudioStreamChangeInfo streamChangeInfo;
     uint32_t randIntValue = static_cast<uint32_t>(size) % NUM_2;
     streamChangeInfo.audioRendererChangeInfo.clientUID = randIntValue;
-    streamChangeInfo.audioRendererChangeInfo.sessionId = randIntValue++;
+    streamChangeInfo.audioRendererChangeInfo.streamId = randIntValue++;
     streamChangeInfo.audioRendererChangeInfo.channelCount = randIntValue++;
     streamChangeInfo.audioRendererChangeInfo.createrUID = randIntValue--;
     uint32_t index = static_cast<uint32_t>(size) % g_testRendererState.size();
@@ -215,13 +215,13 @@ void AudioStreamCollectorGetRendererStreamInfoFuzzTest(const uint8_t *rawData, s
     AudioStreamChangeInfo streamChangeInfo;
     int32_t randIntValue = static_cast<int32_t>(size);
     streamChangeInfo.audioCapturerChangeInfo.clientUID = randIntValue;
-    streamChangeInfo.audioCapturerChangeInfo.sessionId = randIntValue + 1;
+    streamChangeInfo.audioCapturerChangeInfo.streamId = randIntValue + 1;
     AudioRendererChangeInfo rendererInfo;
     shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
 
     rendererChangeInfo->clientUID = randIntValue;
     rendererChangeInfo->createrUID = randIntValue;
-    rendererChangeInfo->sessionId = randIntValue + 1;
+    rendererChangeInfo->streamId = randIntValue + 1;
     audioStreamCollector_.audioRendererChangeInfos_.clear();
     audioStreamCollector_.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
     audioStreamCollector_.GetRendererStreamInfo(streamChangeInfo, rendererInfo);
@@ -232,13 +232,13 @@ void AudioStreamCollectorGetCapturerStreamInfoFuzzTest(const uint8_t *rawData, s
     AudioStreamChangeInfo streamChangeInfo;
     int32_t randIntValue = static_cast<int32_t>(size);
     streamChangeInfo.audioCapturerChangeInfo.clientUID = randIntValue;
-    streamChangeInfo.audioCapturerChangeInfo.sessionId = randIntValue + 1;
+    streamChangeInfo.audioCapturerChangeInfo.streamId = randIntValue + 1;
     AudioCapturerChangeInfo capturerChangeInfo;
     shared_ptr<AudioCapturerChangeInfo> rendererChangeInfo = make_shared<AudioCapturerChangeInfo>();
 
     rendererChangeInfo->clientUID = randIntValue;
     rendererChangeInfo->createrUID = randIntValue;
-    rendererChangeInfo->sessionId = randIntValue + 1;
+    rendererChangeInfo->streamId = randIntValue + 1;
     audioStreamCollector_.audioCapturerChangeInfos_.clear();
     audioStreamCollector_.audioCapturerChangeInfos_.push_back(move(rendererChangeInfo));
     audioStreamCollector_.GetCapturerStreamInfo(streamChangeInfo, capturerChangeInfo);
@@ -247,16 +247,16 @@ void AudioStreamCollectorGetCapturerStreamInfoFuzzTest(const uint8_t *rawData, s
 void AudioStreamCollectorGetPipeTypeFuzzTest(const uint8_t *rawData, size_t size)
 {
     int32_t randIntValue = static_cast<int32_t>(size);
-    int32_t sessionId = randIntValue;
+    int32_t streamId = randIntValue;
     uint32_t index = static_cast<uint32_t>(size) % g_testPipeTypes.size();
     AudioPipeType pipeType = g_testPipeTypes[index];
     shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
     rendererChangeInfo->clientUID = randIntValue / NUM_2;
     rendererChangeInfo->createrUID = randIntValue / NUM_2;
-    rendererChangeInfo->sessionId = randIntValue;
+    rendererChangeInfo->streamId = randIntValue;
     audioStreamCollector_.audioRendererChangeInfos_.clear();
     audioStreamCollector_.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
-    audioStreamCollector_.GetPipeType(sessionId, pipeType);
+    audioStreamCollector_.GetPipeType(streamId, pipeType);
 }
 
 void AudioStreamCollectorExistStreamForPipeFuzzTest(const uint8_t *rawData, size_t size)
@@ -267,7 +267,7 @@ void AudioStreamCollectorExistStreamForPipeFuzzTest(const uint8_t *rawData, size
     AudioStreamChangeInfo streamChangeInfo;
     int32_t randIntValue = static_cast<int32_t>(size);
     streamChangeInfo.audioRendererChangeInfo.clientUID = randIntValue;
-    streamChangeInfo.audioRendererChangeInfo.sessionId = randIntValue + 1;
+    streamChangeInfo.audioRendererChangeInfo.streamId = randIntValue + 1;
     index = static_cast<uint32_t>(size) % g_testRendererState.size();
     streamChangeInfo.audioRendererChangeInfo.rendererState = g_testRendererState[index];
 
@@ -285,7 +285,7 @@ void AudioStreamCollectorExistStreamForPipeFuzzTest(const uint8_t *rawData, size
 void AudioStreamCollectorGetRendererDeviceInfoFuzzTest(const uint8_t *rawData, size_t size)
 {
     int32_t randIntValue = static_cast<int32_t>(size);
-    int32_t sessionId = randIntValue;
+    int32_t streamId = randIntValue;
     AudioDeviceDescriptor deviceInfo(AudioDeviceDescriptor::DEVICE_INFO);
     shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
 
@@ -293,13 +293,13 @@ void AudioStreamCollectorGetRendererDeviceInfoFuzzTest(const uint8_t *rawData, s
     if (result) {
         rendererChangeInfo->clientUID = randIntValue;
         rendererChangeInfo->createrUID = randIntValue;
-        rendererChangeInfo->sessionId = randIntValue + 1;
+        rendererChangeInfo->streamId = randIntValue + 1;
         uint32_t index = static_cast<uint32_t>(size) % g_testPipeTypes.size();
         rendererChangeInfo->rendererInfo.pipeType = g_testPipeTypes[index];
         audioStreamCollector_.audioRendererChangeInfos_.clear();
         audioStreamCollector_.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
     }
-    audioStreamCollector_.GetRendererDeviceInfo(sessionId, deviceInfo);
+    audioStreamCollector_.GetRendererDeviceInfo(streamId, deviceInfo);
 }
 
 void AudioStreamCollectorAddCapturerStreamFuzzTest(const uint8_t *rawData, size_t size)
@@ -307,7 +307,7 @@ void AudioStreamCollectorAddCapturerStreamFuzzTest(const uint8_t *rawData, size_
     AudioStreamChangeInfo streamChangeInfo;
     int32_t randIntValue = static_cast<int32_t>(size) % NUM_2;
     streamChangeInfo.audioRendererChangeInfo.clientUID = randIntValue;
-    streamChangeInfo.audioRendererChangeInfo.sessionId = randIntValue++;
+    streamChangeInfo.audioRendererChangeInfo.streamId = randIntValue++;
     streamChangeInfo.audioRendererChangeInfo.channelCount = randIntValue++;
     streamChangeInfo.audioRendererChangeInfo.createrUID = randIntValue--;
     uint32_t index = static_cast<uint32_t>(size) % g_testRendererState.size();
@@ -324,7 +324,7 @@ void AudioStreamCollectorSendCapturerInfoEventFuzzTest(const uint8_t *rawData, s
     int32_t randIntValue = static_cast<int32_t>(size);
     captureChangeInfo->clientUID = randIntValue;
     captureChangeInfo->createrUID = randIntValue / NUM_2;
-    captureChangeInfo->sessionId = randIntValue / NUM_2 + 1;
+    captureChangeInfo->streamId = randIntValue / NUM_2 + 1;
     captureChangeInfo->inputDeviceInfo = inputDeviceInfo;
     audioStreamCollector_.audioCapturerChangeInfos_.clear();
     audioStreamCollector_.audioCapturerChangeInfos_.push_back(captureChangeInfo);
@@ -340,7 +340,7 @@ void AudioStreamCollectorRegisterTrackerFuzzTest(const uint8_t *rawData, size_t 
     AudioStreamChangeInfo streamChangeInfo;
     int32_t randIntValue = static_cast<int32_t>(size);
     streamChangeInfo.audioRendererChangeInfo.clientUID = randIntValue / NUM_2;
-    streamChangeInfo.audioRendererChangeInfo.sessionId = randIntValue;
+    streamChangeInfo.audioRendererChangeInfo.streamId = randIntValue;
     uint32_t index = static_cast<uint32_t>(size) % g_testRendererState.size();
     streamChangeInfo.audioRendererChangeInfo.rendererState = g_testRendererState[index];
     sptr<IRemoteObject> clientTrackerObj = nullptr;
@@ -354,7 +354,7 @@ void AudioStreamCollectorSetRendererStreamParamFuzzTest(const uint8_t *rawData, 
     AudioStreamChangeInfo streamChangeInfo;
     int32_t randIntValue = static_cast<int32_t>(size);
     streamChangeInfo.audioRendererChangeInfo.clientUID = randIntValue / NUM_2;
-    streamChangeInfo.audioRendererChangeInfo.sessionId = randIntValue;
+    streamChangeInfo.audioRendererChangeInfo.streamId = randIntValue;
     uint32_t index = static_cast<uint32_t>(size) % g_testRendererState.size();
     streamChangeInfo.audioRendererChangeInfo.rendererState = g_testRendererState[index];
     shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
@@ -367,7 +367,7 @@ void AudioStreamCollectorSetCapturerStreamParamFuzzTest(const uint8_t *rawData, 
     AudioStreamChangeInfo streamChangeInfo;
     int32_t randIntValue = static_cast<int32_t>(size);
     streamChangeInfo.audioRendererChangeInfo.clientUID = randIntValue / NUM_2;
-    streamChangeInfo.audioRendererChangeInfo.sessionId = randIntValue;
+    streamChangeInfo.audioRendererChangeInfo.streamId = randIntValue;
     uint32_t index = static_cast<uint32_t>(size) % g_testRendererState.size();
     streamChangeInfo.audioRendererChangeInfo.rendererState = g_testRendererState[index];
     shared_ptr<AudioCapturerChangeInfo> rendererChangeInfo = make_shared<AudioCapturerChangeInfo>();
@@ -383,7 +383,7 @@ void AudioStreamCollectorResetRendererStreamDeviceInfoFuzzTest(const uint8_t *ra
     int32_t randIntValue = static_cast<int32_t>(size);
     rendererChangeInfo->clientUID = randIntValue / NUM_2;
     rendererChangeInfo->createrUID = randIntValue / NUM_2;
-    rendererChangeInfo->sessionId = randIntValue;
+    rendererChangeInfo->streamId = randIntValue;
     uint32_t index = static_cast<uint32_t>(size) % g_testPipeTypes.size();
     rendererChangeInfo->rendererInfo.pipeType = g_testPipeTypes[index];
     audioStreamCollector_.audioRendererChangeInfos_.clear();
@@ -400,7 +400,7 @@ void AudioStreamCollectorResetCapturerStreamDeviceInfoFuzzTest(const uint8_t *ra
     int32_t randIntValue = static_cast<int32_t>(size);
     rendererChangeInfo->clientUID = randIntValue / NUM_2;
     rendererChangeInfo->createrUID = randIntValue / NUM_2;
-    rendererChangeInfo->sessionId = randIntValue;
+    rendererChangeInfo->streamId = randIntValue;
     audioStreamCollector_.audioCapturerChangeInfos_.clear();
     audioStreamCollector_.audioCapturerChangeInfos_.push_back(move(rendererChangeInfo));
     audioStreamCollector_.ResetCapturerStreamDeviceInfo(outputDeviceInfo);
@@ -411,7 +411,7 @@ void AudioStreamCollectorCheckRendererStateInfoChangedFuzzTest(const uint8_t *ra
     AudioStreamChangeInfo streamChangeInfo;
     int32_t randIntValue = static_cast<int32_t>(size);
     streamChangeInfo.audioRendererChangeInfo.clientUID = randIntValue / NUM_2;
-    streamChangeInfo.audioRendererChangeInfo.sessionId = randIntValue;
+    streamChangeInfo.audioRendererChangeInfo.streamId = randIntValue;
     uint32_t index = static_cast<uint32_t>(size) % g_testRendererState.size();
     streamChangeInfo.audioRendererChangeInfo.rendererState = g_testRendererState[index];
     audioStreamCollector_.CheckRendererStateInfoChanged(streamChangeInfo);
@@ -422,7 +422,7 @@ void AudioStreamCollectorCheckRendererInfoChangedFuzzTest(const uint8_t *rawData
     AudioStreamChangeInfo streamChangeInfo;
     int32_t randIntValue = static_cast<int32_t>(size);
     streamChangeInfo.audioRendererChangeInfo.clientUID = randIntValue / NUM_2;
-    streamChangeInfo.audioRendererChangeInfo.sessionId = randIntValue;
+    streamChangeInfo.audioRendererChangeInfo.streamId = randIntValue;
     uint32_t index = static_cast<uint32_t>(size) % g_testRendererState.size();
     streamChangeInfo.audioRendererChangeInfo.rendererState = g_testRendererState[index];
     shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
@@ -453,7 +453,7 @@ void AudioStreamCollectorUpdateRendererStreamInternalFuzzTest(const uint8_t *raw
     AudioStreamChangeInfo streamChangeInfo;
     int32_t randIntValue = static_cast<int32_t>(size);
     streamChangeInfo.audioRendererChangeInfo.clientUID = randIntValue / NUM_2;
-    streamChangeInfo.audioRendererChangeInfo.sessionId = randIntValue;
+    streamChangeInfo.audioRendererChangeInfo.streamId = randIntValue;
     uint32_t index = static_cast<uint32_t>(size) % g_testRendererState.size();
     streamChangeInfo.audioRendererChangeInfo.rendererState = g_testRendererState[index];
     shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
@@ -474,14 +474,14 @@ void AudioStreamCollectorUpdateCapturerStreamInternalFuzzTest(const uint8_t *raw
     AudioStreamChangeInfo streamChangeInfo;
     int32_t randIntValue = static_cast<int32_t>(size);
     streamChangeInfo.audioCapturerChangeInfo.clientUID = randIntValue % NUM_2;
-    streamChangeInfo.audioCapturerChangeInfo.sessionId = randIntValue;
+    streamChangeInfo.audioCapturerChangeInfo.streamId = randIntValue;
     streamChangeInfo.audioCapturerChangeInfo.prerunningState = static_cast<bool>(static_cast<uint32_t>(size) % NUM_2);
     shared_ptr<AudioCapturerChangeInfo> capturerChangeInfo = make_shared<AudioCapturerChangeInfo>();
 
     bool result = static_cast<bool>(static_cast<uint32_t>(size) % NUM_2);
     if (result) {
         capturerChangeInfo->clientUID = randIntValue % NUM_2;
-        capturerChangeInfo->sessionId = randIntValue;
+        capturerChangeInfo->streamId = randIntValue;
         capturerChangeInfo->prerunningState = static_cast<bool>(static_cast<uint32_t>(size) % NUM_2);
         audioStreamCollector_.audioCapturerChangeInfos_.clear();
         audioStreamCollector_.audioCapturerChangeInfos_.push_back(move(capturerChangeInfo));
@@ -504,7 +504,7 @@ void AudioStreamCollectorUpdateTrackerFuzzTest(const uint8_t *rawData, size_t si
     int32_t randIntValue = static_cast<int32_t>(size);
     AudioStreamChangeInfo streamChangeInfo;
     streamChangeInfo.audioRendererChangeInfo.clientUID = randIntValue / NUM_2;
-    streamChangeInfo.audioRendererChangeInfo.sessionId = randIntValue;
+    streamChangeInfo.audioRendererChangeInfo.streamId = randIntValue;
     index = static_cast<uint32_t>(size) % g_testRendererState.size();
     streamChangeInfo.audioRendererChangeInfo.rendererState = g_testRendererState[index];
     sptr<IRemoteObject> clientTrackerObj = nullptr;
@@ -532,14 +532,14 @@ void AudioStreamCollectorUpdateRendererDeviceInfoFuzzTest(const uint8_t *rawData
     shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
     int32_t randIntValue = static_cast<int32_t>(size);
     int32_t clientUID = randIntValue / NUM_2;
-    int32_t sessionId = randIntValue;
+    int32_t streamId = randIntValue;
     rendererChangeInfo->clientUID = randIntValue / NUM_2;
     rendererChangeInfo->createrUID = randIntValue / NUM_2;
-    rendererChangeInfo->sessionId = randIntValue;
+    rendererChangeInfo->streamId = randIntValue;
     rendererChangeInfo->outputDeviceInfo = outputDeviceInfo;
     audioStreamCollector_.audioRendererChangeInfos_.clear();
     audioStreamCollector_.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
-    audioStreamCollector_.UpdateRendererDeviceInfo(clientUID, sessionId, outputDeviceInfo);
+    audioStreamCollector_.UpdateRendererDeviceInfo(clientUID, streamId, outputDeviceInfo);
 }
 
 void AudioStreamCollectorUpdateCapturerDeviceInfoFuzzTest(const uint8_t *rawData, size_t size)
@@ -562,35 +562,35 @@ void AudioStreamCollectorUpdateCapturerDeviceInfoFuzzTest(const uint8_t *rawData
     int32_t randIntValue = static_cast<int32_t>(size);
     captureChangeInfo->clientUID = randIntValue / NUM_2;
     captureChangeInfo->createrUID = randIntValue / NUM_2;
-    captureChangeInfo->sessionId = randIntValue;
+    captureChangeInfo->streamId = randIntValue;
     captureChangeInfo->inputDeviceInfo = inputDeviceInfo;
     audioStreamCollector_.audioCapturerChangeInfos_.clear();
     audioStreamCollector_.audioCapturerChangeInfos_.push_back(move(captureChangeInfo));
     int32_t clientUID = randIntValue / NUM_2;
-    int32_t sessionId = randIntValue;
+    int32_t streamId = randIntValue;
     AudioDeviceDescriptor outputDeviceInfo(AudioDeviceDescriptor::DEVICE_INFO);
     index = static_cast<uint32_t>(size) % g_testDeviceRoles.size();
     outputDeviceInfo.deviceRole_ = g_testDeviceRoles[index];
 
-    audioStreamCollector_.UpdateCapturerDeviceInfo(clientUID, sessionId, outputDeviceInfo);
+    audioStreamCollector_.UpdateCapturerDeviceInfo(clientUID, streamId, outputDeviceInfo);
 }
 
 void AudioStreamCollectorUpdateRendererPipeInfoFuzzTest(const uint8_t *rawData, size_t size)
 {
     int32_t randIntValue = static_cast<int32_t>(size);
-    int32_t sessionId = randIntValue;
+    int32_t streamId = randIntValue;
     uint32_t index = static_cast<uint32_t>(size) % g_testPipeTypes.size();
     AudioPipeType normalPipe = g_testPipeTypes[index];
     shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
 
     rendererChangeInfo->clientUID = randIntValue / NUM_2;
     rendererChangeInfo->createrUID = randIntValue / NUM_2;
-    rendererChangeInfo->sessionId = randIntValue;
+    rendererChangeInfo->streamId = randIntValue;
     rendererChangeInfo->rendererInfo.pipeType = g_testPipeTypes[index / NUM_2];
     audioStreamCollector_.audioRendererChangeInfos_.clear();
     audioStreamCollector_.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
 
-    audioStreamCollector_.UpdateRendererPipeInfo(sessionId, normalPipe);
+    audioStreamCollector_.UpdateRendererPipeInfo(streamId, normalPipe);
 }
 
 void AudioStreamCollectorUpdateAppVolumeFuzzTest(const uint8_t *rawData, size_t size)
@@ -599,7 +599,7 @@ void AudioStreamCollectorUpdateAppVolumeFuzzTest(const uint8_t *rawData, size_t 
     int32_t randIntValue = static_cast<int32_t>(size);
     rendererChangeInfo->clientUID = randIntValue / NUM_2;
     rendererChangeInfo->createrUID = randIntValue / NUM_2;
-    rendererChangeInfo->sessionId = randIntValue;
+    rendererChangeInfo->streamId = randIntValue;
     rendererChangeInfo->outputDeviceInfo = AudioDeviceDescriptor(AudioDeviceDescriptor::DEVICE_INFO);
     audioStreamCollector_.audioRendererChangeInfos_.clear();
     audioStreamCollector_.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
@@ -621,14 +621,14 @@ void AudioStreamCollectorGetStreamTypeFuzzTest(const uint8_t *rawData, size_t si
     int32_t randIntValue = static_cast<int32_t>(size);
     rendererChangeInfo->clientUID = randIntValue;
     rendererChangeInfo->createrUID = randIntValue;
-    rendererChangeInfo->sessionId = randIntValue + 1;
+    rendererChangeInfo->streamId = randIntValue + 1;
     audioStreamCollector_.audioRendererChangeInfos_.clear();
     audioStreamCollector_.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
-    int32_t sessionId = randIntValue;
-    audioStreamCollector_.GetStreamType(sessionId);
+    int32_t streamId = randIntValue;
+    audioStreamCollector_.GetStreamType(streamId);
 }
 
-void AudioStreamCollectorGetSessionIdsOnRemoteDeviceByStreamUsageFuzzTest(const uint8_t *rawData, size_t size)
+void AudioStreamCollectorGetStreamId()sOnRemoteDeviceByStreamUsageFuzzTest(const uint8_t *rawData, size_t size)
 {
     vector<InterruptHint> testInterruptHints = {
         INTERRUPT_HINT_NONE,
@@ -649,42 +649,42 @@ void AudioStreamCollectorGetSessionIdsOnRemoteDeviceByStreamUsageFuzzTest(const 
     int32_t randIntValue = static_cast<int32_t>(size);
     rendererChangeInfo->clientUID = randIntValue / NUM_2;
     rendererChangeInfo->createrUID = randIntValue / NUM_2;
-    rendererChangeInfo->sessionId = randIntValue;
+    rendererChangeInfo->streamId = randIntValue;
     rendererChangeInfo->outputDeviceInfo = outputDeviceInfo;
     rendererChangeInfo->rendererInfo.streamUsage = streamUsage;
     audioStreamCollector_.audioRendererChangeInfos_.clear();
     audioStreamCollector_.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
 
-    audioStreamCollector_.GetSessionIdsOnRemoteDeviceByStreamUsage(streamUsage);
-    audioStreamCollector_.GetSessionIdsOnRemoteDeviceByDeviceType(deviceType);
+    audioStreamCollector_.GetStreamId()sOnRemoteDeviceByStreamUsage(streamUsage);
+    audioStreamCollector_.GetStreamId()sOnRemoteDeviceByDeviceType(deviceType);
 }
 
 void AudioStreamCollectorIsOffloadAllowedFuzzTest(const uint8_t *rawData, size_t size)
 {
     shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
     int32_t randIntValue = static_cast<int32_t>(size);
-    int32_t sessionId = randIntValue / NUM_2;
+    int32_t streamId = randIntValue / NUM_2;
     rendererChangeInfo->createrUID = randIntValue / NUM_2;
     rendererChangeInfo->clientUID = randIntValue / NUM_2;
-    rendererChangeInfo->sessionId = randIntValue;
+    rendererChangeInfo->streamId = randIntValue;
     audioStreamCollector_.audioRendererChangeInfos_.clear();
     audioStreamCollector_.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
 
-    audioStreamCollector_.IsOffloadAllowed(sessionId);
+    audioStreamCollector_.IsOffloadAllowed(streamId);
 }
 
 void AudioStreamCollectorGetChannelCountFuzzTest(const uint8_t *rawData, size_t size)
 {
     shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
     int32_t randIntValue = static_cast<int32_t>(size);
-    int32_t sessionId = randIntValue / NUM_2;
+    int32_t streamId = randIntValue / NUM_2;
     rendererChangeInfo->createrUID = randIntValue / NUM_2;
     rendererChangeInfo->clientUID = randIntValue / NUM_2;
-    rendererChangeInfo->sessionId = randIntValue;
+    rendererChangeInfo->streamId = randIntValue;
     audioStreamCollector_.audioRendererChangeInfos_.clear();
     audioStreamCollector_.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
 
-    audioStreamCollector_.GetChannelCount(sessionId);
+    audioStreamCollector_.GetChannelCount(streamId);
 }
 
 void AudioStreamCollectorGetCurrentRendererChangeInfosFuzzTest(const uint8_t *rawData, size_t size)
@@ -694,7 +694,7 @@ void AudioStreamCollectorGetCurrentRendererChangeInfosFuzzTest(const uint8_t *ra
     int32_t randIntValue = static_cast<int32_t>(size);
     rendererChangeInfo->createrUID = randIntValue / NUM_2;
     rendererChangeInfo->clientUID = randIntValue / NUM_2;
-    rendererChangeInfo->sessionId = randIntValue;
+    rendererChangeInfo->streamId = randIntValue;
     audioStreamCollector_.audioRendererChangeInfos_.clear();
     audioStreamCollector_.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
 
@@ -708,7 +708,7 @@ void AudioStreamCollectorGetCurrentCapturerChangeInfosFuzzTest(const uint8_t *ra
     int32_t randIntValue = static_cast<int32_t>(size);
     rendererChangeInfo->createrUID = randIntValue / NUM_2;
     rendererChangeInfo->clientUID = randIntValue / NUM_2;
-    rendererChangeInfo->sessionId = randIntValue;
+    rendererChangeInfo->streamId = randIntValue;
     audioStreamCollector_.audioCapturerChangeInfos_.clear();
     audioStreamCollector_.audioCapturerChangeInfos_.push_back(move(rendererChangeInfo));
     audioStreamCollector_.GetCurrentCapturerChangeInfos(rendererChangeInfos);
@@ -725,7 +725,7 @@ void AudioStreamCollectorRegisteredTrackerClientDiedFuzzTest(const uint8_t *rawD
     rendererChangeInfo->clientUID = randIntValue / NUM_2;
     rendererChangeInfo->createrUID = randIntValue / NUM_2;
     rendererChangeInfo->clientPid = randIntValue / NUM_2;
-    rendererChangeInfo->sessionId = randIntValue;
+    rendererChangeInfo->streamId = randIntValue;
     audioStreamCollector_.audioRendererChangeInfos_.clear();
     audioStreamCollector_.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
     audioStreamCollector_.RegisteredTrackerClientDied(uid, pid);
@@ -745,14 +745,14 @@ void AudioStreamCollectorGetUidFuzzTest(const uint8_t *rawData, size_t size)
 {
     shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
     int32_t randIntValue = static_cast<int32_t>(size);
-    int32_t sessionId = randIntValue;
+    int32_t streamId = randIntValue;
 
     rendererChangeInfo->createrUID = randIntValue / NUM_2;
     rendererChangeInfo->clientUID = randIntValue / NUM_2;
-    rendererChangeInfo->sessionId = randIntValue;
+    rendererChangeInfo->streamId = randIntValue;
     audioStreamCollector_.audioRendererChangeInfos_.clear();
     audioStreamCollector_.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
-    audioStreamCollector_.GetUid(sessionId);
+    audioStreamCollector_.GetUid(streamId);
 }
 
 void AudioStreamCollectorResumeStreamStateFuzzTest(const uint8_t *rawData, size_t size)
@@ -761,7 +761,7 @@ void AudioStreamCollectorResumeStreamStateFuzzTest(const uint8_t *rawData, size_
     int32_t randIntValue = static_cast<int32_t>(size);
     rendererChangeInfo->clientUID = randIntValue / NUM_2;
     rendererChangeInfo->createrUID = randIntValue / NUM_2;
-    rendererChangeInfo->sessionId = randIntValue;
+    rendererChangeInfo->streamId = randIntValue;
     audioStreamCollector_.audioRendererChangeInfos_.clear();
     audioStreamCollector_.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
     audioStreamCollector_.ResumeStreamState();
@@ -784,7 +784,7 @@ void AudioStreamCollectorUpdateStreamStateFuzzTest(const uint8_t *rawData, size_
     auto changeInfo = std::make_unique<AudioRendererChangeInfo>();
     changeInfo->clientUID = clientUid;
     changeInfo->rendererInfo.streamUsage = g_testStreamUsages[index % g_testStreamUsages.size()];
-    changeInfo->sessionId = randIntValue % NUM_2;
+    changeInfo->streamId = randIntValue % NUM_2;
     audioStreamCollector_.audioRendererChangeInfos_.clear();
     audioStreamCollector_.audioRendererChangeInfos_.push_back(std::move(changeInfo));
     audioStreamCollector_.UpdateStreamState(clientUid, event);
@@ -801,7 +801,7 @@ void AudioStreamCollectorHandleAppStateChangeFuzzTest(const uint8_t *rawData, si
     changeInfo->clientUID = clientUid;
     changeInfo->clientPid = clientPid;
     changeInfo->rendererInfo.streamUsage = g_testStreamUsages[index % g_testStreamUsages.size()];
-    changeInfo->sessionId = randIntValue;
+    changeInfo->streamId = randIntValue;
     changeInfo->backMute = static_cast<bool>(index % NUM_2);
     audioStreamCollector_.audioRendererChangeInfos_.clear();
     audioStreamCollector_.audioRendererChangeInfos_.push_back(std::move(changeInfo));
@@ -819,7 +819,7 @@ void AudioStreamCollectorHandleFreezeStateChangeFuzzTest(const uint8_t *rawData,
     auto changeInfo = std::make_unique<AudioRendererChangeInfo>();
     changeInfo->clientPid = clientPid;
     changeInfo->rendererInfo.streamUsage = g_testStreamUsages[index % g_testStreamUsages.size()];
-    changeInfo->sessionId = randIntValue / NUM_2;
+    changeInfo->streamId = randIntValue / NUM_2;
     audioStreamCollector_.audioRendererChangeInfos_.clear();
     audioStreamCollector_.audioRendererChangeInfos_.push_back(std::move(changeInfo));
     audioStreamCollector_.HandleFreezeStateChange(clientPid, static_cast<bool>(index % NUM_2), hasSession);
@@ -835,7 +835,7 @@ void AudioStreamCollectorHandleBackTaskStateChangeFuzzTest(const uint8_t *rawDat
     auto changeInfo = std::make_unique<AudioRendererChangeInfo>();
     changeInfo->clientUID = clientUid;
     changeInfo->rendererInfo.streamUsage = g_testStreamUsages[index % g_testStreamUsages.size()];
-    changeInfo->sessionId = randIntValue / NUM_2;
+    changeInfo->streamId = randIntValue / NUM_2;
 
     changeInfo->backMute = static_cast<bool>((index + stepSize++) % NUM_2);
     audioStreamCollector_.audioRendererChangeInfos_.clear();
@@ -852,17 +852,17 @@ void AudioStreamCollectorHandleStartStreamMuteStateFuzzTest(const uint8_t *rawDa
     uint32_t index = static_cast<uint32_t>(size);
     bool mute = static_cast<bool>(index % NUM_2);
     bool silentControl = false;
-    uint32_t sessionId = randIntValue / NUM_2;
+    uint32_t streamId = randIntValue / NUM_2;
     StartStreamInfo startStreamInfo;
     startStreamInfo.uid = clientUid;
     startStreamInfo.pid = clientPid;
-    startStreamInfo.sessionId = sessionId;
+    startStreamInfo.streamId = streamId;
     auto changeInfo = std::make_unique<AudioRendererChangeInfo>();
     changeInfo->clientUID = clientUid;
     changeInfo->createrUID = createrUID;
     changeInfo->clientPid = clientPid;
     changeInfo->rendererInfo.streamUsage = g_testStreamUsages[index % g_testStreamUsages.size()];
-    changeInfo->sessionId = randIntValue / NUM_2;
+    changeInfo->streamId = randIntValue / NUM_2;
     audioStreamCollector_.audioRendererChangeInfos_.clear();
     audioStreamCollector_.audioRendererChangeInfos_.push_back(std::move(changeInfo));
     audioStreamCollector_.HandleStartStreamMuteState(startStreamInfo, mute, mute, silentControl);
@@ -876,7 +876,7 @@ void AudioStreamCollectorIsStreamActiveFuzzTest(const uint8_t *rawData, size_t s
     int32_t randIntValue = static_cast<int32_t>(size);
     rendererChangeInfo->createrUID = randIntValue / NUM_2;
     rendererChangeInfo->clientUID = randIntValue / NUM_2;
-    rendererChangeInfo->sessionId = randIntValue;
+    rendererChangeInfo->streamId = randIntValue;
     rendererChangeInfo->rendererState = g_testRendererState[index % g_testRendererState.size()];
     audioStreamCollector_.audioRendererChangeInfos_.clear();
     audioStreamCollector_.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
@@ -891,7 +891,7 @@ void AudioStreamCollectorGetRunningStreamFuzzTest(const uint8_t *rawData, size_t
     rendererInfo.streamUsage = g_testStreamUsages[index % g_testStreamUsages.size()];
     std::unique_ptr<AudioRendererChangeInfo> info = std::make_unique<AudioRendererChangeInfo>();
     int32_t randIntValue = static_cast<int32_t>(size);
-    info->sessionId = randIntValue;
+    info->streamId = randIntValue;
     info->rendererState = g_testRendererState[index % g_testRendererState.size()];
     info->rendererInfo = rendererInfo;
     info->channelCount = randIntValue % NUM_2;
@@ -932,13 +932,13 @@ void AudioStreamCollectorUnsetOffloadModeFuzzTest(const uint8_t *rawData, size_t
     int32_t streamId = randIntValue % NUM_2;
     AudioStreamChangeInfo streamChangeInfo;
     streamChangeInfo.audioRendererChangeInfo.clientUID = randIntValue / NUM_2;
-    streamChangeInfo.audioRendererChangeInfo.sessionId = randIntValue;
+    streamChangeInfo.audioRendererChangeInfo.streamId = randIntValue;
     uint32_t index = static_cast<uint32_t>(size);
     streamChangeInfo.audioRendererChangeInfo.rendererState = g_testRendererState[index % g_testRendererState.size()];
     sptr<IRemoteObject> object;
     sptr<IStandardClientTracker> listener = iface_cast<IStandardClientTracker>(object);
     std::shared_ptr<AudioClientTracker> callback = std::make_shared<ClientTrackerCallbackListener>(listener);
-    int32_t clientId = streamChangeInfo.audioRendererChangeInfo.sessionId;
+    int32_t clientId = streamChangeInfo.audioRendererChangeInfo.streamId;
     audioStreamCollector_.clientTracker_[clientId] = callback;
     audioStreamCollector_.UnsetOffloadMode(streamId);
 }
@@ -956,7 +956,7 @@ void AudioStreamCollectorUpdateCapturerInfoMuteStatusFuzzTest(const uint8_t *raw
     uint32_t index = static_cast<uint32_t>(size);
     changeInfo->clientUID = randIntValue;
     changeInfo->muted = static_cast<bool>(index % NUM_2);
-    changeInfo->sessionId = randIntValue / NUM_2;
+    changeInfo->streamId = randIntValue / NUM_2;
     changeInfo->capturerInfo.sourceType = g_testSourceTypes[index % g_testSourceTypes.size()];
     changeInfo->inputDeviceInfo.deviceType_ = g_testDeviceTypes[index % g_testDeviceTypes.size()];
     audioStreamCollector_.audioCapturerChangeInfos_.clear();
@@ -981,7 +981,7 @@ void AudioStreamCollectorGetRunningStreamUsageNoUltrasonicFuzzTest(const uint8_t
     int32_t randIntValue = static_cast<int32_t>(size);
     rendererChangeInfo->createrUID = randIntValue / NUM_2;
     rendererChangeInfo->clientUID = randIntValue / NUM_2;
-    rendererChangeInfo->sessionId = randIntValue;
+    rendererChangeInfo->streamId = randIntValue;
     rendererChangeInfo->rendererState = g_testRendererState[index % g_testRendererState.size()];
     rendererChangeInfo->rendererInfo.streamUsage = g_testStreamUsages[index % g_testStreamUsages.size()];
     audioStreamCollector_.audioRendererChangeInfos_.clear();
@@ -1006,7 +1006,7 @@ void AudioStreamCollectorGetRunningSourceTypeNoUltrasonicFuzzTest(const uint8_t 
 
     auto changeInfo = std::make_unique<AudioCapturerChangeInfo>();
     changeInfo->clientUID = randIntValue;
-    changeInfo->sessionId = randIntValue / NUM_2;
+    changeInfo->streamId = randIntValue / NUM_2;
     changeInfo->capturerState = testCapturerStates[index % testCapturerStates.size()];
     changeInfo->capturerInfo.sourceType = g_testSourceTypes[index % g_testSourceTypes.size()];
     audioStreamCollector_.audioCapturerChangeInfos_.clear();
@@ -1023,7 +1023,7 @@ void AudioStreamCollectorGetLastestRunningCallStreamUsageFuzzTest(const uint8_t 
     int32_t randIntValue = static_cast<int32_t>(size);
     rendererChangeInfo->createrUID = randIntValue / NUM_2;
     rendererChangeInfo->clientUID = randIntValue / NUM_2;
-    rendererChangeInfo->sessionId = randIntValue;
+    rendererChangeInfo->streamId = randIntValue;
     rendererChangeInfo->rendererState = g_testRendererState[index % g_testRendererState.size()];
     rendererChangeInfo->rendererInfo.streamUsage = g_testStreamUsages[index % g_testStreamUsages.size()];
     audioStreamCollector_.audioRendererChangeInfos_.clear();
@@ -1040,7 +1040,7 @@ void AudioStreamCollectorGetAllRendererSessionIDForUIDFuzzTest(const uint8_t *ra
 
     rendererChangeInfo->clientUID = randIntValue /NUM_2;
     rendererChangeInfo->createrUID = randIntValue /NUM_2;
-    rendererChangeInfo->sessionId = randIntValue;
+    rendererChangeInfo->streamId = randIntValue;
     audioStreamCollector_.audioRendererChangeInfos_.clear();
     audioStreamCollector_.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
 
@@ -1055,7 +1055,7 @@ void AudioStreamCollectorGetAllCapturerSessionIDForUIDFuzzTest(const uint8_t *ra
 
     capturerChangeInfo->clientUID = randIntValue /NUM_2;
     capturerChangeInfo->createrUID = randIntValue /NUM_2;
-    capturerChangeInfo->sessionId = randIntValue;
+    capturerChangeInfo->streamId = randIntValue;
     audioStreamCollector_.audioCapturerChangeInfos_.clear();
     audioStreamCollector_.audioCapturerChangeInfos_.push_back(move(capturerChangeInfo));
 
@@ -1069,7 +1069,7 @@ void AudioStreamCollectorChangeVoipCapturerStreamToNormalFuzzTest(const uint8_t 
     uint32_t index = static_cast<uint32_t>(size);
     rendererChangeInfo->clientUID = randIntValue / NUM_2;
     rendererChangeInfo->createrUID = randIntValue / NUM_2;
-    rendererChangeInfo->sessionId = randIntValue;
+    rendererChangeInfo->streamId = randIntValue;
     rendererChangeInfo->capturerInfo.sourceType = g_testSourceTypes[index % g_testSourceTypes.size()];
     audioStreamCollector_.audioCapturerChangeInfos_.clear();
     audioStreamCollector_.audioCapturerChangeInfos_.push_back(move(rendererChangeInfo));
@@ -1085,7 +1085,7 @@ void AudioStreamCollectorHasVoipRendererStreamFuzzTest(const uint8_t *rawData, s
 
     rendererChangeInfo->clientUID = randIntValue / NUM_2;
     rendererChangeInfo->createrUID = randIntValue / NUM_2;
-    rendererChangeInfo->sessionId = randIntValue;
+    rendererChangeInfo->streamId = randIntValue;
     rendererChangeInfo->rendererInfo.originalFlag = randIntValue % NUM_2;
     audioStreamCollector_.audioRendererChangeInfos_.clear();
     audioStreamCollector_.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
@@ -1101,7 +1101,7 @@ void AudioStreamCollectorIsMediaPlayingFuzzTest(const uint8_t *rawData, size_t s
     rendererInfo.streamUsage = g_testStreamUsages[index % g_testStreamUsages.size()];
     std::unique_ptr<AudioRendererChangeInfo> info = std::make_unique<AudioRendererChangeInfo>();
     int32_t randIntValue = static_cast<int32_t>(size);
-    info->sessionId = randIntValue % NUM_2;
+    info->streamId = randIntValue % NUM_2;
     info->rendererState = g_testRendererState[index % g_testRendererState.size()];
     info->rendererInfo = rendererInfo;
     info->channelCount = randIntValue % NUM_2;
@@ -1117,7 +1117,7 @@ void AudioStreamCollectorIsVoipStreamActiveFuzzTest(const uint8_t *rawData, size
     rendererInfo.streamUsage = g_testStreamUsages[index % g_testStreamUsages.size()];
     std::unique_ptr<AudioRendererChangeInfo> info = std::make_unique<AudioRendererChangeInfo>();
     int32_t randIntValue = static_cast<int32_t>(size);
-    info->sessionId = randIntValue % NUM_2;
+    info->streamId = randIntValue % NUM_2;
     info->rendererState = g_testRendererState[index % g_testRendererState.size()];
     info->rendererInfo = rendererInfo;
     info->channelCount = randIntValue % NUM_2;
@@ -1134,7 +1134,7 @@ void AudioStreamCollectorCheckVoiceCallActiveFuzzTest(const uint8_t *rawData, si
     auto changeInfo = std::make_unique<AudioRendererChangeInfo>();
     changeInfo->clientPid = clientPid;
     changeInfo->rendererInfo.streamUsage = g_testStreamUsages[index % g_testStreamUsages.size()];
-    changeInfo->sessionId = randIntValue / NUM_2;
+    changeInfo->streamId = randIntValue / NUM_2;
     audioStreamCollector_.audioRendererChangeInfos_.clear();
     audioStreamCollector_.audioRendererChangeInfos_.push_back(std::move(changeInfo));
     audioStreamCollector_.CheckVoiceCallActive(clientPid);
@@ -1148,7 +1148,7 @@ void AudioStreamCollectorPostReclaimMemoryTaskFuzzTest(const uint8_t *rawData, s
     int32_t randIntValue = static_cast<int32_t>(size);
     rendererChangeInfo->createrUID = randIntValue / NUM_2;
     rendererChangeInfo->clientUID = randIntValue / NUM_2;
-    rendererChangeInfo->sessionId = randIntValue;
+    rendererChangeInfo->streamId = randIntValue;
     rendererChangeInfo->rendererState = g_testRendererState[index % g_testRendererState.size()];
     audioStreamCollector_.audioRendererChangeInfos_.clear();
     audioStreamCollector_.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
@@ -1164,7 +1164,7 @@ void AudioStreamCollectorCheckAudioStateIdleFuzzTest(const uint8_t *rawData, siz
     int32_t randIntValue = static_cast<int32_t>(size);
     rendererChangeInfo->createrUID = randIntValue / NUM_2;
     rendererChangeInfo->clientUID = randIntValue / NUM_2;
-    rendererChangeInfo->sessionId = randIntValue;
+    rendererChangeInfo->streamId = randIntValue;
     rendererChangeInfo->rendererState = g_testRendererState[index % g_testRendererState.size()];
     audioStreamCollector_.audioRendererChangeInfos_.clear();
     audioStreamCollector_.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
@@ -1198,7 +1198,7 @@ OHOS::AudioStandard::TestPtr g_testPtrs[] = {
     OHOS::AudioStandard::AudioStreamCollectorUpdateRendererPipeInfoFuzzTest,
     OHOS::AudioStandard::AudioStreamCollectorUpdateAppVolumeFuzzTest,
     OHOS::AudioStandard::AudioStreamCollectorGetStreamTypeFuzzTest,
-    OHOS::AudioStandard::AudioStreamCollectorGetSessionIdsOnRemoteDeviceByStreamUsageFuzzTest,
+    OHOS::AudioStandard::AudioStreamCollectorGetStreamId()sOnRemoteDeviceByStreamUsageFuzzTest,
     OHOS::AudioStandard::AudioStreamCollectorIsOffloadAllowedFuzzTest,
     OHOS::AudioStandard::AudioStreamCollectorGetChannelCountFuzzTest,
     OHOS::AudioStandard::AudioStreamCollectorGetCurrentRendererChangeInfosFuzzTest,

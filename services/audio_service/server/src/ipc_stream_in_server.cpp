@@ -162,7 +162,7 @@ int32_t IpcStreamInServer::ResolveBuffer(std::shared_ptr<OHAudioBuffer> &buffer)
     if (mode_ == AUDIO_MODE_RECORD && capturerInServer_!= nullptr) {
         return capturerInServer_->ResolveBuffer(buffer);
     }
-    AUDIO_ERR_LOG("GetAudioSessionID failed, invalid mode: %{public}d", static_cast<int32_t>(mode_));
+    AUDIO_ERR_LOG("GetAudioStreamID failed, invalid mode: %{public}d", static_cast<int32_t>(mode_));
     return ERR_OPERATION_FAILED;
 }
 
@@ -178,15 +178,15 @@ int32_t IpcStreamInServer::UpdatePosition()
     return ERR_OPERATION_FAILED;
 }
 
-int32_t IpcStreamInServer::GetAudioSessionID(uint32_t &sessionId)
+int32_t IpcStreamInServer::GetAudioStreamID(uint32_t &streamId)
 {
     if (mode_ == AUDIO_MODE_PLAYBACK && rendererInServer_ != nullptr) {
-        return rendererInServer_->GetSessionId(sessionId);
+        return rendererInServer_->GetStreamId()(streamId);
     }
     if (mode_ == AUDIO_MODE_RECORD && capturerInServer_!= nullptr) {
-        return capturerInServer_->GetSessionId(sessionId);
+        return capturerInServer_->GetStreamId()(streamId);
     }
-    AUDIO_ERR_LOG("GetAudioSessionID failed, invalid mode: %{public}d", static_cast<int32_t>(mode_));
+    AUDIO_ERR_LOG("GetAudioStreamID failed, invalid mode: %{public}d", static_cast<int32_t>(mode_));
     return ERR_OPERATION_FAILED;
 }
 
@@ -333,7 +333,7 @@ int32_t IpcStreamInServer::GetLatency(uint64_t &latency)
     if (mode_ == AUDIO_MODE_RECORD && capturerInServer_!= nullptr) {
         return capturerInServer_->GetLatency(latency);
     }
-    AUDIO_ERR_LOG("GetAudioSessionID failed, invalid mode: %{public}d", static_cast<int32_t>(mode_));
+    AUDIO_ERR_LOG("GetAudioStreamID failed, invalid mode: %{public}d", static_cast<int32_t>(mode_));
     return ERR_OPERATION_FAILED;
 }
 
@@ -578,7 +578,7 @@ int32_t IpcStreamInServer::ResolveBufferBaseAndGetServerSpanSize(std::shared_ptr
         return capturerInServer_->ResolveBufferBaseAndGetServerSpanSize(buffer, spanSizeInFrame,
             engineTotalSizeInFrame);
     }
-    AUDIO_ERR_LOG("GetAudioSessionID failed, invalid mode: %{public}d", static_cast<int32_t>(mode_));
+    AUDIO_ERR_LOG("GetAudioStreamID failed, invalid mode: %{public}d", static_cast<int32_t>(mode_));
     return ERR_OPERATION_FAILED;
 }
 

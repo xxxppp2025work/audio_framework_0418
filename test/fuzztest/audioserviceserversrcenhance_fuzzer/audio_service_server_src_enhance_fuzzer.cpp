@@ -103,13 +103,13 @@ void AudioServiceMoreFuzzTest()
     audioProcessInServer->Release(true);
     audioProcessInServer->Release(false);
 
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     AudioPlaybackCaptureConfig newConfig;
-    audioServicePtr->UpdateMuteControlSet(sessionId, true);
-    audioServicePtr->UpdateMuteControlSet(sessionId, false);
-    audioServicePtr->EnableDualStream(sessionId, "Speaker");
-    audioServicePtr->OnCapturerFilterChange(sessionId, newConfig, 1);
-    audioServicePtr->OnCapturerFilterRemove(sessionId, 1);
+    audioServicePtr->UpdateMuteControlSet(streamId, true);
+    audioServicePtr->UpdateMuteControlSet(streamId, false);
+    audioServicePtr->EnableDualStream(streamId, "Speaker");
+    audioServicePtr->OnCapturerFilterChange(streamId, newConfig, 1);
+    audioServicePtr->OnCapturerFilterRemove(streamId, 1);
 
     int32_t ret = GetData<int32_t>();
     audioServicePtr->workingConfigs_[1];

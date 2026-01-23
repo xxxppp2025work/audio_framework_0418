@@ -170,7 +170,7 @@ HpaeStreamInfo GetInCapPlayStreamInfo()
 {
     HpaeStreamInfo streamInfo;
     RoundStreamInfo(streamInfo);
-    streamInfo.sessionId = DEFAULT_SESSION_ID;
+    streamInfo.streamId = DEFAULT_SESSION_ID;
     streamInfo.streamType = STREAM_MUSIC;
     streamInfo.streamClassType = HPAE_STREAM_CLASS_TYPE_PLAY;
     streamInfo.sourceType = SOURCE_TYPE_PLAYBACK_CAPTURE;
@@ -183,7 +183,7 @@ HpaeStreamInfo GetInCapPlayFuzzStreamInfo()
 {
     HpaeStreamInfo streamInfo;
     RoundStreamInfo(streamInfo);
-    streamInfo.sessionId = GetData<uint32_t>();
+    streamInfo.streamId = GetData<uint32_t>();
     streamInfo.streamType = STREAM_MUSIC;
     streamInfo.streamClassType = HPAE_STREAM_CLASS_TYPE_PLAY;
     streamInfo.sourceType = SOURCE_TYPE_PLAYBACK_CAPTURE;
@@ -196,7 +196,7 @@ static HpaeStreamInfo GetInCapRecordStreamInfo()
 {
     HpaeStreamInfo streamInfo;
     RoundStreamInfo(streamInfo);
-    streamInfo.sessionId = DEFAULT_SESSION_ID + 1;
+    streamInfo.streamId = DEFAULT_SESSION_ID + 1;
     streamInfo.streamType = STREAM_MUSIC;
     streamInfo.streamClassType = HPAE_STREAM_CLASS_TYPE_RECORD;
     streamInfo.sourceType = SOURCE_TYPE_PLAYBACK_CAPTURE;
@@ -209,7 +209,7 @@ static HpaeStreamInfo GetInCapRecordFuzzStreamInfo()
 {
     HpaeStreamInfo streamInfo;
     RoundStreamInfo(streamInfo);
-    streamInfo.sessionId = GetData<uint32_t>();
+    streamInfo.streamId = GetData<uint32_t>();
     streamInfo.streamType = STREAM_MUSIC;
     streamInfo.streamClassType = HPAE_STREAM_CLASS_TYPE_RECORD;
     streamInfo.sourceType = SOURCE_TYPE_PLAYBACK_CAPTURE;
@@ -233,7 +233,7 @@ void HpaeInnerCapturerManagerFuzzTest1()
     hpaeInnerCapturerManager->Init();
     HpaeStreamInfo recordStreamInfo = GetInCapRecordStreamInfo();
     hpaeInnerCapturerManager->CreateStream(recordStreamInfo);
-    hpaeInnerCapturerManager->Start(recordStreamInfo.sessionId);
+    hpaeInnerCapturerManager->Start(recordStreamInfo.streamId);
     WaitForMsgProcessing(hpaeInnerCapturerManager);
     hpaeInnerCapturerManager->GetThreadName();
     HpaeSourceOutputInfo sourceOutoputInfo;
@@ -242,19 +242,19 @@ void HpaeInnerCapturerManagerFuzzTest1()
     hpaeInnerCapturerManager->CreateStream(playStreamInfo);
     WaitForMsgProcessing(hpaeInnerCapturerManager);
     std::shared_ptr<WriteFixedDataCb> writeInPlayDataCb = std::make_shared<WriteFixedDataCb>(SAMPLE_S16LE);
-    hpaeInnerCapturerManager->RegisterWriteCallback(playStreamInfo.sessionId, writeInPlayDataCb);
-    hpaeInnerCapturerManager->Start(playStreamInfo.sessionId);
-    hpaeInnerCapturerManager->Pause(recordStreamInfo.sessionId);
-    hpaeInnerCapturerManager->Pause(playStreamInfo.sessionId);
-    hpaeInnerCapturerManager->Flush(recordStreamInfo.sessionId);
-    hpaeInnerCapturerManager->Drain(playStreamInfo.sessionId);
+    hpaeInnerCapturerManager->RegisterWriteCallback(playStreamInfo.streamId, writeInPlayDataCb);
+    hpaeInnerCapturerManager->Start(playStreamInfo.streamId);
+    hpaeInnerCapturerManager->Pause(recordStreamInfo.streamId);
+    hpaeInnerCapturerManager->Pause(playStreamInfo.streamId);
+    hpaeInnerCapturerManager->Flush(recordStreamInfo.streamId);
+    hpaeInnerCapturerManager->Drain(playStreamInfo.streamId);
     WaitForMsgProcessing(hpaeInnerCapturerManager);
     HpaeSinkInputInfo sinkInputInfo;
-    hpaeInnerCapturerManager->GetSinkInputInfo(playStreamInfo.sessionId, sinkInputInfo);
-    hpaeInnerCapturerManager->GetSourceOutputInfo(recordStreamInfo.sessionId, sourceOutoputInfo);
-    hpaeInnerCapturerManager->Stop(recordStreamInfo.sessionId);
-    hpaeInnerCapturerManager->Release(recordStreamInfo.sessionId);
-    hpaeInnerCapturerManager->Release(playStreamInfo.sessionId);
+    hpaeInnerCapturerManager->GetSinkInputInfo(playStreamInfo.streamId, sinkInputInfo);
+    hpaeInnerCapturerManager->GetSourceOutputInfo(recordStreamInfo.streamId, sourceOutoputInfo);
+    hpaeInnerCapturerManager->Stop(recordStreamInfo.streamId);
+    hpaeInnerCapturerManager->Release(recordStreamInfo.streamId);
+    hpaeInnerCapturerManager->Release(playStreamInfo.streamId);
     WaitForMsgProcessing(hpaeInnerCapturerManager);
     hpaeInnerCapturerManager->DeInit();
 }
@@ -338,19 +338,19 @@ void HpaeInnerCapturerManagerAddNodeToSinkFuzzTest1()
     WaitForMsgProcessing(hpaeInnerCapturerManager);
     HpaeStreamInfo recordStreamInfo = GetInCapRecordStreamInfo();
     hpaeInnerCapturerManager->CreateStream(recordStreamInfo);
-    hpaeInnerCapturerManager->Start(recordStreamInfo.sessionId);
+    hpaeInnerCapturerManager->Start(recordStreamInfo.streamId);
     WaitForMsgProcessing(hpaeInnerCapturerManager);
 
     HpaeStreamInfo playStreamInfo = GetInCapPlayStreamInfo();
     hpaeInnerCapturerManager->CreateStream(playStreamInfo);
-    hpaeInnerCapturerManager->Start(playStreamInfo.sessionId);
+    hpaeInnerCapturerManager->Start(playStreamInfo.streamId);
     HpaeStreamInfo playSencondStreamInfo = GetInCapPlayStreamInfo();
-    ++playSencondStreamInfo.sessionId;
+    ++playSencondStreamInfo.streamId;
     hpaeInnerCapturerManager->CreateStream(playSencondStreamInfo);
-    hpaeInnerCapturerManager->Start(playSencondStreamInfo.sessionId);
+    hpaeInnerCapturerManager->Start(playSencondStreamInfo.streamId);
     WaitForMsgProcessing(hpaeInnerCapturerManager);
     HpaeNodeInfo playSencondNodeInfo;
-    playSencondNodeInfo.sessionId = GetData<uint32_t>();
+    playSencondNodeInfo.streamId = GetData<uint32_t>();
     playSencondNodeInfo.channels = STEREO;
     playSencondNodeInfo.format = SAMPLE_S16LE;
     playSencondNodeInfo.frameLen = DEFAULT_FRAME_LENGTH;
@@ -360,7 +360,7 @@ void HpaeInnerCapturerManagerAddNodeToSinkFuzzTest1()
     playSencondNodeInfo.deviceNetId = DEFAULT_TEST_DEVICE_NETWORKID;
     std::shared_ptr<HpaeSinkInputNode> HpaeSinkInputSencondNode =
         std::make_shared<HpaeSinkInputNode>(playSencondNodeInfo);
-    hpaeInnerCapturerManager->Release(playStreamInfo.sessionId);
+    hpaeInnerCapturerManager->Release(playStreamInfo.streamId);
     WaitForMsgProcessing(hpaeInnerCapturerManager);
     hpaeInnerCapturerManager->AddSingleNodeToSinkInner(HpaeSinkInputSencondNode, false);
     hpaeInnerCapturerManager->SuspendStreamManager(true);
@@ -368,9 +368,9 @@ void HpaeInnerCapturerManagerAddNodeToSinkFuzzTest1()
     hpaeInnerCapturerManager->AddNodeToSink(HpaeSinkInputSencondNode);
     hpaeInnerCapturerManager->SuspendStreamManager(false);
     WaitForMsgProcessing(hpaeInnerCapturerManager);
-    hpaeInnerCapturerManager->Release(playSencondNodeInfo.sessionId);
-    hpaeInnerCapturerManager->Release(playSencondStreamInfo.sessionId);
-    hpaeInnerCapturerManager->Release(recordStreamInfo.sessionId);
+    hpaeInnerCapturerManager->Release(playSencondNodeInfo.streamId);
+    hpaeInnerCapturerManager->Release(playSencondStreamInfo.streamId);
+    hpaeInnerCapturerManager->Release(recordStreamInfo.streamId);
     WaitForMsgProcessing(hpaeInnerCapturerManager);
     hpaeInnerCapturerManager->DeInit();
 }
@@ -389,12 +389,12 @@ void HpaeInnerCapturerManagerAddNodeToSinkFuzzTest2()
     hpaeInnerCapturerManager->CreateStream(playStreamInfo);
     hpaeInnerCapturerManager->Start(playSessionId);
     HpaeStreamInfo playSencondStreamInfo = GetInCapPlayFuzzStreamInfo();
-    ++playSencondStreamInfo.sessionId;
+    ++playSencondStreamInfo.streamId;
     hpaeInnerCapturerManager->CreateStream(playSencondStreamInfo);
-    hpaeInnerCapturerManager->Start(playSencondStreamInfo.sessionId);
+    hpaeInnerCapturerManager->Start(playSencondStreamInfo.streamId);
     WaitForMsgProcessing(hpaeInnerCapturerManager);
     HpaeNodeInfo playSencondNodeInfo;
-    playSencondNodeInfo.sessionId = GetData<uint32_t>();
+    playSencondNodeInfo.streamId = GetData<uint32_t>();
     playSencondNodeInfo.channels = STEREO;
     playSencondNodeInfo.format = SAMPLE_S16LE;
     playSencondNodeInfo.frameLen = DEFAULT_FRAME_LENGTH;
@@ -415,8 +415,8 @@ void HpaeInnerCapturerManagerAddNodeToSinkFuzzTest2()
     bool isSuspend2 = GetData<bool>();
     hpaeInnerCapturerManager->SuspendStreamManager(isSuspend2);
     WaitForMsgProcessing(hpaeInnerCapturerManager);
-    hpaeInnerCapturerManager->Release(playSencondNodeInfo.sessionId);
-    hpaeInnerCapturerManager->Release(playSencondStreamInfo.sessionId);
+    hpaeInnerCapturerManager->Release(playSencondNodeInfo.streamId);
+    hpaeInnerCapturerManager->Release(playSencondStreamInfo.streamId);
     hpaeInnerCapturerManager->Release(recordSessionId);
     WaitForMsgProcessing(hpaeInnerCapturerManager);
     hpaeInnerCapturerManager->DeInit();
@@ -438,12 +438,12 @@ void HpaeInnerCapturerManagerAddNodeToSinkFuzzTest3()
     hpaeInnerCapturerManager->CreateStream(playStreamInfo);
     hpaeInnerCapturerManager->Start(playSessionId);
     HpaeStreamInfo playSencondStreamInfo = GetInCapPlayFuzzStreamInfo();
-    ++playSencondStreamInfo.sessionId;
+    ++playSencondStreamInfo.streamId;
     hpaeInnerCapturerManager->CreateStream(playSencondStreamInfo);
-    hpaeInnerCapturerManager->Start(playSencondStreamInfo.sessionId);
+    hpaeInnerCapturerManager->Start(playSencondStreamInfo.streamId);
     WaitForMsgProcessing(hpaeInnerCapturerManager);
     HpaeNodeInfo playSencondNodeInfo;
-    playSencondNodeInfo.sessionId = GetData<uint32_t>();
+    playSencondNodeInfo.streamId = GetData<uint32_t>();
     playSencondNodeInfo.channels = STEREO;
     playSencondNodeInfo.format = SAMPLE_S16LE;
     playSencondNodeInfo.frameLen = DEFAULT_FRAME_LENGTH;
@@ -464,8 +464,8 @@ void HpaeInnerCapturerManagerAddNodeToSinkFuzzTest3()
     bool isSuspend2 = GetData<bool>();
     hpaeInnerCapturerManager->SuspendStreamManager(isSuspend2);
     WaitForMsgProcessing(hpaeInnerCapturerManager);
-    hpaeInnerCapturerManager->Release(playSencondNodeInfo.sessionId);
-    hpaeInnerCapturerManager->Release(playSencondStreamInfo.sessionId);
+    hpaeInnerCapturerManager->Release(playSencondNodeInfo.streamId);
+    hpaeInnerCapturerManager->Release(playSencondStreamInfo.streamId);
     hpaeInnerCapturerManager->Release(recordSessionId);
     WaitForMsgProcessing(hpaeInnerCapturerManager);
     hpaeInnerCapturerManager->DeInit();
@@ -480,15 +480,15 @@ void HpaeInnerCapturerManagerOtherFuzzTest1()
     HpaeStreamInfo recordStreamInfo = GetInCapRecordStreamInfo();
     hpaeInnerCapturerManager->CreateStream(recordStreamInfo);
     WaitForMsgProcessing(hpaeInnerCapturerManager);
-    hpaeInnerCapturerManager->Start(recordStreamInfo.sessionId);
+    hpaeInnerCapturerManager->Start(recordStreamInfo.streamId);
     WaitForMsgProcessing(hpaeInnerCapturerManager);
 
     HpaeStreamInfo playStreamInfo = GetInCapPlayStreamInfo();
     hpaeInnerCapturerManager->CreateStream(playStreamInfo);
     WaitForMsgProcessing(hpaeInnerCapturerManager);
     std::shared_ptr<WriteFixedDataCb> writeInPlayDataCb = std::make_shared<WriteFixedDataCb>(SAMPLE_S16LE);
-    hpaeInnerCapturerManager->RegisterWriteCallback(playStreamInfo.sessionId, writeInPlayDataCb);
-    hpaeInnerCapturerManager->Start(playStreamInfo.sessionId);
+    hpaeInnerCapturerManager->RegisterWriteCallback(playStreamInfo.streamId, writeInPlayDataCb);
+    hpaeInnerCapturerManager->Start(playStreamInfo.streamId);
     WaitForMsgProcessing(hpaeInnerCapturerManager);
 
     hpaeInnerCapturerManager->GetAllSinkInputsInfo();
@@ -497,16 +497,16 @@ void HpaeInnerCapturerManagerOtherFuzzTest1()
     hpaeInnerCapturerManager->GetDeviceHDFDumpInfo();
     WaitForMsgProcessing(hpaeInnerCapturerManager);
     int32_t testVariable = 1;
-    hpaeInnerCapturerManager->SetClientVolume(playStreamInfo.sessionId, 1.0f);
-    hpaeInnerCapturerManager->SetRate(playStreamInfo.sessionId, testVariable);
-    hpaeInnerCapturerManager->SetAudioEffectMode(playStreamInfo.sessionId, testVariable);
-    hpaeInnerCapturerManager->GetAudioEffectMode(playStreamInfo.sessionId, testVariable);
-    hpaeInnerCapturerManager->SetPrivacyType(playStreamInfo.sessionId, testVariable);
-    hpaeInnerCapturerManager->GetPrivacyType(playStreamInfo.sessionId, testVariable);
-    hpaeInnerCapturerManager->GetWritableSize(playStreamInfo.sessionId);
-    hpaeInnerCapturerManager->UpdateSpatializationState(playStreamInfo.sessionId, true, true);
-    hpaeInnerCapturerManager->UpdateMaxLength(playStreamInfo.sessionId, testVariable);
-    hpaeInnerCapturerManager->SetClientVolume(playStreamInfo.sessionId, 1.0f);
+    hpaeInnerCapturerManager->SetClientVolume(playStreamInfo.streamId, 1.0f);
+    hpaeInnerCapturerManager->SetRate(playStreamInfo.streamId, testVariable);
+    hpaeInnerCapturerManager->SetAudioEffectMode(playStreamInfo.streamId, testVariable);
+    hpaeInnerCapturerManager->GetAudioEffectMode(playStreamInfo.streamId, testVariable);
+    hpaeInnerCapturerManager->SetPrivacyType(playStreamInfo.streamId, testVariable);
+    hpaeInnerCapturerManager->GetPrivacyType(playStreamInfo.streamId, testVariable);
+    hpaeInnerCapturerManager->GetWritableSize(playStreamInfo.streamId);
+    hpaeInnerCapturerManager->UpdateSpatializationState(playStreamInfo.streamId, true, true);
+    hpaeInnerCapturerManager->UpdateMaxLength(playStreamInfo.streamId, testVariable);
+    hpaeInnerCapturerManager->SetClientVolume(playStreamInfo.streamId, 1.0f);
     bool isMute = GetData<bool>();
     hpaeInnerCapturerManager->SetMute(isMute);
     WaitForMsgProcessing(hpaeInnerCapturerManager);
@@ -610,7 +610,7 @@ void HpaeInnerCapturerManagerReloadFuzzTest1()
     hpaeInnerCapturerManager->Init();
     WaitForMsgProcessing(hpaeInnerCapturerManager);
     HpaeStreamInfo playStreamInfo = GetInCapPlayFuzzStreamInfo();
-    ++playStreamInfo.sessionId;
+    ++playStreamInfo.streamId;
     hpaeInnerCapturerManager->CreateStream(playStreamInfo);
     WaitForMsgProcessing(hpaeInnerCapturerManager);
     bool isReload = GetData<bool>();
@@ -631,9 +631,9 @@ void MoveStreamFuzzTest()
     HpaeSinkInfo sinkInfo;
     auto hpaeInnerCapturerManager = std::make_shared<HpaeInnerCapturerManager>(sinkInfo);
     hpaeInnerCapturerManager->Init();
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     std::string sinkName = "13222";
-    hpaeInnerCapturerManager->MoveStream(sessionId, sinkName);
+    hpaeInnerCapturerManager->MoveStream(streamId, sinkName);
     WaitForMsgProcessing(hpaeInnerCapturerManager);
     hpaeInnerCapturerManager->DeInit();
 }
@@ -643,9 +643,9 @@ void MoveAllStreamFuzzTest()
     HpaeSinkInfo sinkInfo;
     auto hpaeInnerCapturerManager = std::make_shared<HpaeInnerCapturerManager>(sinkInfo);
     hpaeInnerCapturerManager->Init();
-    std::vector<uint32_t> sessionId = {GetData<uint32_t>(), GetData<uint32_t>(), GetData<uint32_t>()};
+    std::vector<uint32_t> streamId = {GetData<uint32_t>(), GetData<uint32_t>(), GetData<uint32_t>()};
     std::string sinkName = "13222";
-    hpaeInnerCapturerManager->MoveAllStream(sinkName, sessionId);
+    hpaeInnerCapturerManager->MoveAllStream(sinkName, streamId);
     WaitForMsgProcessing(hpaeInnerCapturerManager);
     hpaeInnerCapturerManager->DeInit();
 }
@@ -655,9 +655,9 @@ void OnNodeStatusUpdateFuzzTest()
     HpaeSinkInfo sinkInfo;
     auto hpaeInnerCapturerManager = std::make_shared<HpaeInnerCapturerManager>(sinkInfo);
     hpaeInnerCapturerManager->Init();
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     IOperation operation = IOperation::OPERATION_INVALID;
-    hpaeInnerCapturerManager->OnNodeStatusUpdate(sessionId, operation);
+    hpaeInnerCapturerManager->OnNodeStatusUpdate(streamId, operation);
     WaitForMsgProcessing(hpaeInnerCapturerManager);
     hpaeInnerCapturerManager->DeInit();
 }
@@ -667,8 +667,8 @@ void OnFadeDoneFuzzTest()
     HpaeSinkInfo sinkInfo;
     auto hpaeInnerCapturerManager = std::make_shared<HpaeInnerCapturerManager>(sinkInfo);
     hpaeInnerCapturerManager->Init();
-    uint32_t sessionId = GetData<uint32_t>();
-    hpaeInnerCapturerManager->OnFadeDone(sessionId);
+    uint32_t streamId = GetData<uint32_t>();
+    hpaeInnerCapturerManager->OnFadeDone(streamId);
     WaitForMsgProcessing(hpaeInnerCapturerManager);
     hpaeInnerCapturerManager->DeInit();
 }

@@ -169,11 +169,11 @@ HWTEST(AudioPolicyServerHandlerUnitTest, SendCapturerCreateEvent_001, TestSize.L
     auto audioPolicyServerHandler_ = std::make_shared<AudioPolicyServerHandler>();
     AudioCapturerInfo capturerInfo;
     AudioStreamInfo streamInfo;
-    uint64_t sessionId = 0;
+    uint64_t streamId = 0;
     bool isSync = false;
     int32_t error = 0;
     int32_t ret =
-        audioPolicyServerHandler_->SendCapturerCreateEvent(capturerInfo, streamInfo, sessionId, isSync, error);
+        audioPolicyServerHandler_->SendCapturerCreateEvent(capturerInfo, streamInfo, streamId, isSync, error);
     EXPECT_NE(ret, ERR_INVALID_OPERATION);
 }
 
@@ -186,9 +186,9 @@ HWTEST(AudioPolicyServerHandlerUnitTest, SendCapturerCreateEvent_001, TestSize.L
 HWTEST(AudioPolicyServerHandlerUnitTest, SendCapturerRemovedEvent_001, TestSize.Level1)
 {
     auto audioPolicyServerHandler_ = std::make_shared<AudioPolicyServerHandler>();
-    uint64_t sessionId = 0;
+    uint64_t streamId = 0;
     bool isSync = true;
-    bool ret = audioPolicyServerHandler_->SendCapturerRemovedEvent(sessionId, isSync);
+    bool ret = audioPolicyServerHandler_->SendCapturerRemovedEvent(streamId, isSync);
     EXPECT_NE(ret, ERR_INVALID_OPERATION);
 }
 
@@ -201,9 +201,9 @@ HWTEST(AudioPolicyServerHandlerUnitTest, SendCapturerRemovedEvent_001, TestSize.
 HWTEST(AudioPolicyServerHandlerUnitTest, SendCapturerRemovedEvent_002, TestSize.Level1)
 {
     auto audioPolicyServerHandler_ = std::make_shared<AudioPolicyServerHandler>();
-    uint64_t sessionId = 0;
+    uint64_t streamId = 0;
     bool isSync = false;
-    bool ret = audioPolicyServerHandler_->SendCapturerRemovedEvent(sessionId, isSync);
+    bool ret = audioPolicyServerHandler_->SendCapturerRemovedEvent(streamId, isSync);
     EXPECT_NE(ret, ERR_INVALID_OPERATION);
 }
 
@@ -1278,11 +1278,11 @@ HWTEST(AudioPolicyServerHandlerUnitTest, AudioPolicyServerHandlerUnitTest_003, T
     auto audioPolicyServerHandler_ = std::make_shared<AudioPolicyServerHandler>();
     EXPECT_NE(audioPolicyServerHandler_, nullptr);
     int32_t clientPid = 1;
-    uint64_t sessionId = 0;
+    uint64_t streamId = 0;
     AudioDeviceDescriptor outputDeviceInfo;
     AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReasonExt::ExtEnum::UNKNOWN;
     bool ret = audioPolicyServerHandler_->SendRendererDeviceChangeEvent(clientPid,
-        sessionId, outputDeviceInfo, reason);
+        streamId, outputDeviceInfo, reason);
     EXPECT_NE(ret, false);
 }
 /**
@@ -1295,11 +1295,11 @@ HWTEST(AudioPolicyServerHandlerUnitTest, AudioPolicyServerHandlerUnitTest_004, T
     auto audioPolicyServerHandler_ = std::make_shared<AudioPolicyServerHandler>();
     EXPECT_NE(audioPolicyServerHandler_, nullptr);
     int32_t clientPid = 1;
-    uint64_t sessionId = 0;
+    uint64_t streamId = 0;
     int32_t streamFlag = 0;
     AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReasonExt::ExtEnum::UNKNOWN;
     bool ret = audioPolicyServerHandler_->SendRecreateRendererStreamEvent(clientPid,
-        sessionId, streamFlag, reason);
+        streamId, streamFlag, reason);
     EXPECT_NE(ret, false);
 }
 /**
@@ -1312,11 +1312,11 @@ HWTEST(AudioPolicyServerHandlerUnitTest, AudioPolicyServerHandlerUnitTest_005, T
     auto audioPolicyServerHandler_ = std::make_shared<AudioPolicyServerHandler>();
     EXPECT_NE(audioPolicyServerHandler_, nullptr);
     int32_t clientPid = 1;
-    uint64_t sessionId = 0;
+    uint64_t streamId = 0;
     int32_t streamFlag = 0;
     AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReasonExt::ExtEnum::UNKNOWN;
     bool ret = audioPolicyServerHandler_->SendRecreateCapturerStreamEvent(clientPid,
-        sessionId, streamFlag, reason);
+        streamId, streamFlag, reason);
     EXPECT_NE(ret, false);
 }
 /**

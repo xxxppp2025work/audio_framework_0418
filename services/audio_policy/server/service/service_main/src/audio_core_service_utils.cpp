@@ -65,15 +65,15 @@ bool AudioCoreServiceUtils::IsRingScene(AudioScene scene)
 }
 
 bool AudioCoreServiceUtils::IsRingDualToneOnPrimarySpeaker(const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs,
-    const int32_t sessionId)
+    const int32_t streamId)
 {
     if (descs.size() !=  AUDIO_CONCURRENT_ACTIVE_DEVICES_LIMIT) {
         return false;
     }
-    if (AudioPolicyUtils::GetInstance().GetSinkName(*descs.front(), sessionId) != PRIMARY_SPEAKER) {
+    if (AudioPolicyUtils::GetInstance().GetSinkName(*descs.front(), streamId) != PRIMARY_SPEAKER) {
         return false;
     }
-    if (AudioPolicyUtils::GetInstance().GetSinkName(*descs.back(), sessionId) != PRIMARY_SPEAKER) {
+    if (AudioPolicyUtils::GetInstance().GetSinkName(*descs.back(), streamId) != PRIMARY_SPEAKER) {
         return false;
     }
     CHECK_AND_RETURN_RET_LOG(descs.back() != nullptr, false, "back is nullptr");
@@ -114,18 +114,18 @@ void AudioCoreServiceUtils::SortOutputStreamDescsForUsage(
         if (streamDesc->rendererInfo_.streamUsage == STREAM_USAGE_VOICE_COMMUNICATION ||
             streamDesc->rendererInfo_.streamUsage == STREAM_USAGE_VIDEO_COMMUNICATION ||
             streamDesc->rendererInfo_.streamUsage == STREAM_USAGE_VOICE_CALL_ASSISTANT) {
-            streamDescsPriority[streamDesc->sessionId_] = FIRST_STREAM_PRIORITY;
+            streamDescsPriority[streamDesc->streamId_] = FIRST_STREAM_PRIORITY;
         } else if (streamDesc->rendererInfo_.streamUsage == STREAM_USAGE_NOTIFICATION_RINGTONE ||
                 streamDesc->rendererInfo_.streamUsage == STREAM_USAGE_VOICE_RINGTONE) {
-            streamDescsPriority[streamDesc->sessionId_] = SECOND_STREAM_PRIORITY;
+            streamDescsPriority[streamDesc->streamId_] = SECOND_STREAM_PRIORITY;
         } else {
-            streamDescsPriority[streamDesc->sessionId_] = THIRD_STREAM_PRIORITY;
+            streamDescsPriority[streamDesc->streamId_] = THIRD_STREAM_PRIORITY;
         }
     }
     std::sort(streamDescs.begin(), streamDescs.end(),
         [&streamDescsPriority](const std::shared_ptr<AudioStreamDescriptor> &streamDescOne,
         const std::shared_ptr<AudioStreamDescriptor> &streamDescTwo) {
-            return streamDescsPriority[streamDescOne->sessionId_] < streamDescsPriority[streamDescTwo->sessionId_];
+            return streamDescsPriority[streamDescOne->streamId_] < streamDescsPriority[streamDescTwo->streamId_];
         });
 }
 } // namespace AudioStandard

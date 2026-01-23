@@ -151,11 +151,11 @@ int32_t AudioServer::SetSpatializationSceneType(int32_t spatializationSceneType)
 }
 // LCOV_EXCL_STOP
 
-int32_t AudioServer::GetEffectLatency(const std::string &sessionId, uint32_t& latency)
+int32_t AudioServer::GetEffectLatency(const std::string &streamId, uint32_t& latency)
 {
     AudioEffectChainManager *audioEffectChainManager = AudioEffectChainManager::GetInstance();
     CHECK_AND_RETURN_RET_LOG(audioEffectChainManager != nullptr, ERROR, "audioEffectChainManager is nullptr");
-    latency = audioEffectChainManager->GetLatency(sessionId);
+    latency = audioEffectChainManager->GetLatency(streamId);
     return SUCCESS;
 }
 

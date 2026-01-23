@@ -281,7 +281,7 @@ public:
 
     void SetAudioServerProxy(sptr<IStandardAudioService> gsp);
 
-    void SetOffloadSessionId(uint32_t sessionId, OffloadAdapter offloadAdapter);
+    void SetOffloadSessionId(uint32_t streamId, OffloadAdapter offloadAdapter);
 
     void ResetOffloadSessionId(OffloadAdapter offloadAdapter);
 
@@ -348,10 +348,10 @@ public:
     int32_t SetZoneVolumeDegreeToMap(int32_t zoneId, AudioStreamType streamType, int32_t volumeDegree);
     int32_t GetZoneVolumeDegree(int32_t zoneId, AudioStreamType streamType);
     float CalculateVolumeDbByDegree(DeviceType deviceType, AudioStreamType streamType, int32_t volumeDegree);
-    void SetOffloadVolumeForStreamVolumeChange(int32_t sessionId);
+    void SetOffloadVolumeForStreamVolumeChange(int32_t streamId);
     void updateCollaborativeProductId(const std::string &productId);
     void LoadCollaborationConfig();
-    void SetDualStreamVolumeMute(int32_t sessionId, bool isDualMute);
+    void SetDualStreamVolumeMute(int32_t streamId, bool isDualMute);
     void SetVolumeFromRemote(std::string networkId, int32_t volumeDegress);
     void SetMuteFromRemote(std::string networkId, bool mute);
     void SetOutputDeviceSink(int32_t device, const std::string &sinkName);
@@ -596,14 +596,14 @@ public:
         AUDIO_WARNING_LOG("Destructor PolicyCallbackImpl");
     }
 
-    void OnAudioStreamRemoved(const uint64_t sessionID)
+    void OnAudioStreamRemoved(const uint64_t streamId)
     {
-        AUDIO_DEBUG_LOG("PolicyCallbackImpl OnAudioStreamRemoved: Session ID %{public}" PRIu64"", sessionID);
+        AUDIO_DEBUG_LOG("PolicyCallbackImpl OnAudioStreamRemoved: Session ID %{public}" PRIu64"", streamId);
         if (audioAdapterManager_->sessionCallback_ == nullptr) {
             AUDIO_DEBUG_LOG("PolicyCallbackImpl audioAdapterManager_->sessionCallback_ == nullptr"
                 "not firing OnAudioStreamRemoved");
         } else {
-            audioAdapterManager_->sessionCallback_->OnAudioStreamRemoved(sessionID);
+            audioAdapterManager_->sessionCallback_->OnAudioStreamRemoved(streamId);
         }
     }
 

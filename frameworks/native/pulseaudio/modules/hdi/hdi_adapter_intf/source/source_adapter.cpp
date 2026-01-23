@@ -222,7 +222,7 @@ int32_t SourceAdapterUpdateAppsUid(struct SourceAdapter *adapter, const int32_t 
     return source->UpdateAppsUid(appsUid, size);
 }
 
-int32_t SourceAdapterUpdateSessionUid(struct SourceAdapter *adapter, const int32_t sessionId[PA_MAX_OUTPUTS_PER_SOURCE],
+int32_t SourceAdapterUpdateSessionUid(struct SourceAdapter *adapter, const int32_t streamId[PA_MAX_OUTPUTS_PER_SOURCE],
     const size_t size)
 {
     CHECK_AND_RETURN_RET_LOG(adapter != nullptr && adapter->captureId != HDI_INVALID_ID, ERR_INVALID_HANDLE,
@@ -232,11 +232,11 @@ int32_t SourceAdapterUpdateSessionUid(struct SourceAdapter *adapter, const int32
         CapturerClockManager::GetInstance().GetAudioSourceClock(adapter->captureId);
     CHECK_AND_RETURN_RET_LOG(clock != nullptr, ERR_INVALID_HANDLE, "AudioSourceClock unfound!");
 
-    std::vector<int32_t> sessionIdList;
+    std::vector<int32_t> streamIdList;
     for (size_t i = 0; i < size; i++) {
-        sessionIdList.push_back(sessionId[i]);
+        streamIdList.push_back(streamId[i]);
     }
-    clock->UpdateSessionId(sessionIdList);
+    clock->UpdateStreamId(streamIdList);
 
     return SUCCESS;
 }

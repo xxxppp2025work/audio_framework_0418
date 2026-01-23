@@ -48,7 +48,7 @@ public:
 
     void OnA2dpPlayingStateChanged(const std::string &deviceAddress, int32_t playingState) override;
     
-    bool IsA2dpOffloadConnecting(int32_t sessionId);
+    bool IsA2dpOffloadConnecting(int32_t streamId);
     bool IsA2dpOffloadConnected();
 
     void SetA2dpOffloadFlag(BluetoothOffloadState state);
@@ -74,17 +74,17 @@ private:
         std::vector<int32_t> &allRunningSessions);
     int32_t HandleA2dpDeviceOutOffload(BluetoothOffloadState a2dpOffloadFlag,
         std::vector<int32_t> &allRunningSessions);
-    int32_t OffloadStartPlaying(const std::vector<int32_t> &sessionIds);
-    int32_t OffloadStopPlaying(const std::vector<int32_t> &sessionIds);
+    int32_t OffloadStartPlaying(const std::vector<int32_t> &streamIds);
+    int32_t OffloadStopPlaying(const std::vector<int32_t> &streamIds);
     void GetA2dpOffloadCodecAndSendToDsp();
 
     // For spatialization and audio data sync
-    void ConnectA2dpOffload(const std::string &deviceAddress, const std::vector<int32_t> &sessionIds);
+    void ConnectA2dpOffload(const std::string &deviceAddress, const std::vector<int32_t> &streamIds);
     void WaitForConnectionCompleted();
 
     // Tool funcs
     bool GetSpatialAudio(bool getSpatialFromService,
-        int32_t sessionId, StreamUsage usage,
+        int32_t streamId, StreamUsage usage,
         std::unordered_map<uint32_t, bool> &sessionIDToSpatializationEnabledMap);
 private:
     std::vector<int32_t> connectionTriggerSessionIds_;

@@ -362,16 +362,16 @@ bool SleAudioDeviceManager::IsNearlinkMoveToOtherDevice(const std::shared_ptr<Au
 }
 
 void SleAudioDeviceManager::UpdateStreamTypeMap(const std::string &deviceAddr, uint32_t streamType,
-    uint32_t sessionId, bool isAdd)
+    uint32_t streamId, bool isAdd)
 {
     std::lock_guard<std::mutex> lock(startedSleStreamTypeMutex_);
-    auto &sessionSet = startedSleStreamType_[deviceAddr][streamType].sessionIds;
-    AUDIO_INFO_LOG("sle device %{public}s, add [%{public}d] sle streamType %{public}u sessionId %{public}d",
-        AudioPolicyUtils::GetInstance().GetEncryptAddr(deviceAddr).c_str(), isAdd, streamType, sessionId);
+    auto &sessionSet = startedSleStreamType_[deviceAddr][streamType].streamIds;
+    AUDIO_INFO_LOG("sle device %{public}s, add [%{public}d] sle streamType %{public}u streamId %{public}d",
+        AudioPolicyUtils::GetInstance().GetEncryptAddr(deviceAddr).c_str(), isAdd, streamType, streamId);
     if (isAdd) {
-        sessionSet.insert(sessionId);
+        sessionSet.insert(streamId);
     } else {
-        bool isErased = sessionSet.erase(sessionId) > 0;
+        bool isErased = sessionSet.erase(streamId) > 0;
         if (isErased && sessionSet.empty()) {
             StopPlaying(deviceAddr, streamType);
             startedSleStreamType_[deviceAddr][streamType].isStarted = false;
@@ -384,7 +384,7 @@ void SleAudioDeviceManager::UpdateSleStreamTypeCount(const std::shared_ptr<Audio
 {
     CHECK_AND_RETURN_LOG(streamDesc != nullptr, "streamDesc is nullptr");
 
-    uint32_t sessionId = streamDesc->sessionId_;
+    uint32_t streamId = streamDesc->streamId_;
     uint32_t streamType = 0;
     std::string newDeviceAddr = "";
     std::string oldDeviceAddr = "";
@@ -394,19 +394,19 @@ void SleAudioDeviceManager::UpdateSleStreamTypeCount(const std::shared_ptr<Audio
         if (IsNearlinkMoveToOtherDevice(streamDesc)) {
             streamType = GetSleStreamTypeByStreamUsage(streamUsage, streamDesc->GetRealUid());
             oldDeviceAddr = streamDesc->oldDeviceDescs_[0]->macAddress_;
-            UpdateStreamTypeMap(oldDeviceAddr, streamType, sessionId, false);
+            UpdateStreamTypeMap(oldDeviceAddr, streamType, streamId, false);
         }
         if (IsMoveToNearlinkDevice(streamDesc)) {
             streamType = GetSleStreamTypeByStreamUsage(streamUsage, streamDesc->GetRealUid());
             newDeviceAddr = streamDesc->newDeviceDescs_[0]->macAddress_;
             if (streamDesc->streamStatus_ == STREAM_STATUS_STARTED) {
-                UpdateStreamTypeMap(newDeviceAddr, streamType, sessionId, true);
+                UpdateStreamTypeMap(newDeviceAddr, streamType, streamId, true);
             } else {
-                AUDIO_INFO_LOG("session %{public}d is not running", sessionId);
-                UpdateStreamTypeMap(newDeviceAddr, streamType, sessionId, false);
+                AUDIO_INFO_LOG("session %{public}d is not running", streamId);
+                UpdateStreamTypeMap(newDeviceAddr, streamType, streamId, false);
             }
             if (isRemoved) {
-                UpdateStreamTypeMap(oldDeviceAddr, streamType, sessionId, false);
+                UpdateStreamTypeMap(oldDeviceAddr, streamType, streamId, false);
             }
         }
     } else {
@@ -415,18 +415,18 @@ void SleAudioDeviceManager::UpdateSleStreamTypeCount(const std::shared_ptr<Audio
 
         if (IsNearlinkMoveToOtherDevice(streamDesc)) {
             oldDeviceAddr = streamDesc->oldDeviceDescs_[0]->macAddress_;
-            UpdateStreamTypeMap(oldDeviceAddr, streamType, sessionId, false);
+            UpdateStreamTypeMap(oldDeviceAddr, streamType, streamId, false);
         }
         if (IsMoveToNearlinkDevice(streamDesc)) {
             newDeviceAddr = streamDesc->newDeviceDescs_[0]->macAddress_;
             if (streamDesc->streamStatus_ == STREAM_STATUS_STARTED) {
-                UpdateStreamTypeMap(newDeviceAddr, streamType, sessionId, true);
+                UpdateStreamTypeMap(newDeviceAddr, streamType, streamId, true);
             } else {
-                AUDIO_INFO_LOG("session %{public}d is not running", sessionId);
-                UpdateStreamTypeMap(newDeviceAddr, streamType, sessionId, false);
+                AUDIO_INFO_LOG("session %{public}d is not running", streamId);
+                UpdateStreamTypeMap(newDeviceAddr, streamType, streamId, false);
             }
             if (isRemoved) {
-                UpdateStreamTypeMap(oldDeviceAddr, streamType, sessionId, false);
+                UpdateStreamTypeMap(oldDeviceAddr, streamType, streamId, false);
             }
         }
     }
@@ -443,7 +443,7 @@ void SleAudioDeviceManager::ResetSleStreamTypeCount(const std::shared_ptr<AudioD
 
     for (const auto &pair : it->second) {
         uint32_t streamType = pair.first;
-        CHECK_AND_CONTINUE_LOG(!pair.second.sessionIds.empty(), "sle streamType %{public}u has no session", streamType);
+        CHECK_AND_CONTINUE_LOG(!pair.second.streamIds.empty(), "sle streamType %{public}u has no session", streamType);
         StopPlaying(deviceDesc->macAddress_, streamType);
     }
 
@@ -461,7 +461,7 @@ std::unordered_map<uint32_t, std::unordered_set<uint32_t>> SleAudioDeviceManager
     if (it != startedSleStreamType_.end()) {
         for (const auto &pair : it->second) {
             uint32_t streamType = pair.first;
-            std::unordered_set<uint32_t> sessionSet = pair.second.sessionIds;
+            std::unordered_set<uint32_t> sessionSet = pair.second.streamIds;
             if (!sessionSet.empty()) {
                 ret[streamType] = sessionSet;
             }

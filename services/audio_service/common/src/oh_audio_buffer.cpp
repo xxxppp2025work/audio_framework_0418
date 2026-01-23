@@ -314,14 +314,14 @@ int32_t OHAudioBuffer::SetCurReadFrame(uint64_t readFrame, bool wakeFutex)
     return ohAudioBufferBase_.SetCurReadFrame(readFrame, wakeFutex);
 }
 
-uint32_t OHAudioBuffer::GetSessionId()
+uint32_t OHAudioBuffer::GetStreamId()()
 {
-    return ohAudioBufferBase_.GetSessionId();
+    return ohAudioBufferBase_.GetStreamId()();
 }
 
-int32_t OHAudioBuffer::SetSessionId(uint32_t sessionId)
+int32_t OHAudioBuffer::SetStreamId(uint32_t streamId)
 {
-    return ohAudioBufferBase_.SetSessionId(sessionId);
+    return ohAudioBufferBase_.SetStreamId(streamId);
 }
 
 int32_t OHAudioBuffer::GetWriteBuffer(uint64_t writePosInFrame, BufferDesc &bufferDesc)

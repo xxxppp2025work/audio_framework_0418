@@ -130,10 +130,10 @@ uint32_t AudioInterruptService::AudioInterruptClient::GetCallingUid()
     return callingUid_;
 }
 
-void AudioInterruptService::SetSessionMuteState(uint32_t sessionId, bool insert, bool muteFlag)
+void AudioInterruptService::SetStreamMuteState(uint32_t streamId, bool insert, bool muteFlag)
 {
-    AudioServerProxy::GetInstance().SetSessionMuteState(sessionId, insert, muteFlag);
-    streamCollector_.CapturerMutedFlagChange(sessionId, muteFlag);
+    AudioServerProxy::GetInstance().SetStreamMuteState(streamId, insert, muteFlag);
+    streamCollector_.CapturerMutedFlagChange(streamId, muteFlag);
 }
 
 void AudioInterruptService::SetLatestMuteState(const InterruptEventInternal &interruptEvent,
@@ -276,13 +276,13 @@ bool AudioInterruptService::IsCapturerFocusAvailable(const int32_t zoneId, const
     return res == SUCCESS && incomingState < PAUSE;
 }
 
-int32_t AudioInterruptService::ClearAudioFocusBySessionID(const int32_t &sessionID)
+int32_t AudioInterruptService::ClearAudioFocusBySessionID(const int32_t &streamId)
 {
-    AUDIO_INFO_LOG("start clear audio focus, target sessionID:%{public}d", sessionID);
+    AUDIO_INFO_LOG("start clear audio focus, target streamId:%{public}d", streamId);
 
     int32_t targetZoneId = -1;
     AudioInterrupt targetInterrupt;
-    const uint32_t targetSessionID = static_cast<uint32_t>(sessionID);
+    const uint32_t targetSessionID = static_cast<uint32_t>(streamId);
     bool clearFlag = false;
     InterruptEventInternal interruptEvent {INTERRUPT_TYPE_BEGIN, INTERRUPT_FORCE, INTERRUPT_HINT_STOP, 1.0f};
 
@@ -292,7 +292,7 @@ int32_t AudioInterruptService::ClearAudioFocusBySessionID(const int32_t &session
             CHECK_AND_CONTINUE_LOG(audioInterruptZone != nullptr, "audioInterruptZone is nullptr");
 
             auto match = [&](const auto& item) {
-                return sessionID >= 0 && item.first.streamId == targetSessionID;
+                return streamId >= 0 && item.first.streamId == targetSessionID;
             };
 
             auto it = std::find_if(audioInterruptZone->audioFocusInfoList.begin(),
@@ -437,12 +437,12 @@ void AudioInterruptService::AddMuteSuggestionRecord(const AudioFocusEntry &focus
     if (sessionService_.IsAudioSessionFocusMode(recordInterrupt.pid) &&
         suggestionPidRecords_[mutePid].count(recordInterrupt.pid) <= 0) {
         suggestionPidRecords_[mutePid].insert(recordInterrupt.pid);
-        AUDIO_INFO_LOG("add mute session record %{public}d for sessionId %{public}d",
+        AUDIO_INFO_LOG("add mute session record %{public}d for streamId %{public}d",
             recordInterrupt.pid, mutePid);
     } else if (!sessionService_.IsAudioSessionFocusMode(recordInterrupt.pid) &&
         suggestionStreamIdRecords_[mutePid].count(recordInterrupt.streamId) <= 0) {
         suggestionStreamIdRecords_[mutePid].insert(recordInterrupt.streamId);
-        AUDIO_INFO_LOG("add mute stream record %{public}d for sessionId %{public}d",
+        AUDIO_INFO_LOG("add mute stream record %{public}d for streamId %{public}d",
             recordInterrupt.streamId, mutePid);
     }
 }

@@ -72,7 +72,7 @@ AudioStreamDescriptor::AudioStreamDescriptor(const std::shared_ptr<AudioStreamDe
         oldDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>(deviceDesc));
     }
     streamStatus_ = streamDescriptor->streamStatus_;
-    sessionId_ = streamDescriptor->sessionId_;
+    streamId_ = streamDescriptor->streamId_;
     rendererInfo_.streamUsage = streamDescriptor->rendererInfo_.streamUsage;
 }
 
@@ -88,7 +88,7 @@ void AudioStreamDescriptor::CopyToStruct(AudioStreamDescriptor &streamDesc)
     streamDesc.rendererInfo_ = rendererInfo_;
     streamDesc.capturerInfo_ = capturerInfo_;
     streamDesc.appInfo_ = appInfo_;
-    streamDesc.sessionId_ = sessionId_;
+    streamDesc.streamId_ = streamId_;
     streamDesc.callerUid_ = callerUid_;
     streamDesc.callerPid_ = callerPid_;
     streamDesc.streamStatus_ = streamStatus_;
@@ -114,7 +114,7 @@ bool AudioStreamDescriptor::Marshalling(Parcel &parcel) const
         parcel.WriteUint32(appInfo_.appTokenId) &&
         parcel.WriteInt32(appInfo_.appPid) &&
         parcel.WriteUint64(appInfo_.appFullTokenId) &&
-        parcel.WriteUint32(sessionId_) &&
+        parcel.WriteUint32(streamId_) &&
         parcel.WriteInt32(callerUid_) &&
         parcel.WriteInt32(callerPid_) &&
         parcel.WriteUint32(streamAction_) &&
@@ -146,7 +146,7 @@ AudioStreamDescriptor *AudioStreamDescriptor::Unmarshalling(Parcel &parcel)
     info->appInfo_.appTokenId = parcel.ReadUint32();
     info->appInfo_.appPid = parcel.ReadInt32();
     info->appInfo_.appFullTokenId = parcel.ReadUint64();
-    info->sessionId_ = parcel.ReadUint32();
+    info->streamId_ = parcel.ReadUint32();
     info->callerUid_ = parcel.ReadInt32();
     info->callerPid_ = parcel.ReadInt32();
     info->streamAction_ = static_cast<AudioStreamAction>(parcel.ReadUint32());
@@ -198,7 +198,7 @@ void AudioStreamDescriptor::SetBundleName(std::string &bundleName)
 
 void AudioStreamDescriptor::Dump(std::string &dumpString)
 {
-    AppendFormat(dumpString, "  Stream %u:\n", sessionId_);
+    AppendFormat(dumpString, "  Stream %u:\n", streamId_);
 
     DumpCommonAttrs(dumpString);
 

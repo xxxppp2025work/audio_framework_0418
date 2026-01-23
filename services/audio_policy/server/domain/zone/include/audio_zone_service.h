@@ -98,7 +98,7 @@ public:
        SourceType sourceType, int32_t clientUid);
     
     const std::string GetZoneStringDescriptor(int32_t zoneId);
-    int32_t ClearAudioFocusBySessionID(const int32_t &sessionID);
+    int32_t ClearAudioFocusBySessionID(const int32_t &streamId);
     bool CheckZoneExist(int32_t zoneId);
 
     void ReleaseAudioZoneByClientPid(pid_t clientPid);

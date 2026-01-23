@@ -91,8 +91,8 @@ HWTEST(PaAdapterManagerExtUnitTest, PaAdapterManager_001, TestSize.Level1)
     adapterManager->InitPaContext();
 
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    uint32_t sessionId = SESSIONID;
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    uint32_t streamId = SESSIONID;
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
     std::shared_ptr<IRendererStream> rendererStream = adapterManager->CreateRendererStream(processConfig, stream);
     ASSERT_TRUE(rendererStream != nullptr);
 
@@ -113,8 +113,8 @@ HWTEST(PaAdapterManagerExtUnitTest, PaAdapterManager_002, TestSize.Level1)
 
     AudioProcessConfig config = GetInnerCapConfig();
     config.originalSessionId = MORE_SESSIONID;
-    uint32_t sessionId = SESSIONID;
-    pa_stream *stream = adapterManager->InitPaStream(config, sessionId, false);
+    uint32_t streamId = SESSIONID;
+    pa_stream *stream = adapterManager->InitPaStream(config, streamId, false);
     std::shared_ptr<IRendererStream> rendererStream = adapterManager->CreateRendererStream(config, stream);
     ASSERT_TRUE(rendererStream != nullptr);
 
@@ -135,8 +135,8 @@ HWTEST(PaAdapterManagerExtUnitTest, PaAdapterManager_003, TestSize.Level1)
 
     AudioProcessConfig config = GetInnerCapConfig();
     config.originalSessionId = MIDDLE_SESSIONID;
-    uint32_t sessionId = SESSIONID;
-    pa_stream *stream = adapterManager->InitPaStream(config, sessionId, false);
+    uint32_t streamId = SESSIONID;
+    pa_stream *stream = adapterManager->InitPaStream(config, streamId, false);
     std::shared_ptr<IRendererStream> rendererStream = adapterManager->CreateRendererStream(config, stream);
     ASSERT_TRUE(rendererStream != nullptr);
 
@@ -156,8 +156,8 @@ HWTEST(PaAdapterManagerExtUnitTest, PaAdapterManager_004, TestSize.Level1)
     adapterManager->InitPaContext();
 
     AudioProcessConfig config = GetInnerCapConfig();
-    uint32_t sessionId = SESSIONID;
-    pa_stream *stream = adapterManager->InitPaStream(config, sessionId, false);
+    uint32_t streamId = SESSIONID;
+    pa_stream *stream = adapterManager->InitPaStream(config, streamId, false);
     std::shared_ptr<IRendererStream> rendererStream = adapterManager->CreateRendererStream(config, stream);
     ASSERT_TRUE(rendererStream != nullptr);
 
@@ -181,8 +181,8 @@ HWTEST(PaAdapterManagerExtUnitTest, PaAdapterManager_005, TestSize.Level1)
     adapterManager->InitPaContext();
 
     AudioProcessConfig config = GetInnerCapConfig();
-    uint32_t sessionId = SESSIONID;
-    pa_stream *stream = adapterManager->InitPaStream(config, sessionId, false);
+    uint32_t streamId = SESSIONID;
+    pa_stream *stream = adapterManager->InitPaStream(config, streamId, false);
     std::shared_ptr<IRendererStream> rendererStream = adapterManager->CreateRendererStream(config, stream);
     ASSERT_TRUE(rendererStream != nullptr);
 
@@ -206,8 +206,8 @@ HWTEST(PaAdapterManagerExtUnitTest, PaAdapterManager_006, TestSize.Level1)
     adapterManager->InitPaContext();
 
     AudioProcessConfig config = GetInnerCapConfig();
-    uint32_t sessionId = SESSIONID;
-    pa_stream *stream = adapterManager->InitPaStream(config, sessionId, false);
+    uint32_t streamId = SESSIONID;
+    pa_stream *stream = adapterManager->InitPaStream(config, streamId, false);
     std::shared_ptr<IRendererStream> rendererStream = adapterManager->CreateRendererStream(config, stream);
     ASSERT_TRUE(rendererStream != nullptr);
 
@@ -232,8 +232,8 @@ HWTEST(PaAdapterManagerExtUnitTest, PaAdapterManager_007, TestSize.Level1)
     adapterManager->InitPaContext();
 
     AudioProcessConfig config = GetInnerCapConfig();
-    uint32_t sessionId = SESSIONID;
-    pa_stream *stream = adapterManager->InitPaStream(config, sessionId, false);
+    uint32_t streamId = SESSIONID;
+    pa_stream *stream = adapterManager->InitPaStream(config, streamId, false);
     std::shared_ptr<IRendererStream> rendererStream = adapterManager->CreateRendererStream(config, stream);
     ASSERT_TRUE(rendererStream != nullptr);
 
@@ -273,8 +273,8 @@ HWTEST(PaAdapterManagerExtUnitTest, PaAdapterManager_009, TestSize.Level1)
     adapterManager->InitPaContext();
 
     AudioProcessConfig config = GetInnerCapConfig();
-    uint32_t sessionId = SESSIONID;
-    pa_stream *stream = adapterManager->InitPaStream(config, sessionId, false);
+    uint32_t streamId = SESSIONID;
+    pa_stream *stream = adapterManager->InitPaStream(config, streamId, false);
     std::shared_ptr<IRendererStream> rendererStream = adapterManager->CreateRendererStream(config, stream);
     ASSERT_TRUE(rendererStream != nullptr);
 
@@ -313,8 +313,8 @@ HWTEST(PaAdapterManagerExtUnitTest, PaAdapterManager_011, TestSize.Level1)
     adapterManager->InitPaContext();
 
     AudioProcessConfig config = GetInnerCapConfig();
-    uint32_t sessionId = SESSIONID;
-    pa_stream *stream = adapterManager->InitPaStream(config, sessionId, false);
+    uint32_t streamId = SESSIONID;
+    pa_stream *stream = adapterManager->InitPaStream(config, streamId, false);
     std::shared_ptr<IRendererStream> rendererStream = adapterManager->CreateRendererStream(config, stream);
     ASSERT_TRUE(rendererStream != nullptr);
 
@@ -354,8 +354,8 @@ HWTEST(PaAdapterManagerExtUnitTest, PaAdapterManager_013, TestSize.Level1)
     adapterManager->InitPaContext();
 
     AudioProcessConfig config = GetInnerCapConfig();
-    uint32_t sessionId = SESSIONID;
-    pa_stream *stream = adapterManager->InitPaStream(config, sessionId, false);
+    uint32_t streamId = SESSIONID;
+    pa_stream *stream = adapterManager->InitPaStream(config, streamId, false);
     std::shared_ptr<IRendererStream> rendererStream = adapterManager->CreateRendererStream(config, stream);
     ASSERT_TRUE(rendererStream != nullptr);
 
@@ -409,8 +409,8 @@ HWTEST(PaAdapterManagerExtUnitTest, PaAdapterManager_016, TestSize.Level1)
     adapterManager->InitPaContext();
 
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    uint32_t sessionId = SESSIONID;
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    uint32_t streamId = SESSIONID;
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
     ASSERT_TRUE(stream != nullptr);
     std::shared_ptr<ICapturerStream> capturerStream = adapterManager->CreateCapturerStream(processConfig, stream);
     ASSERT_TRUE(capturerStream != nullptr);
@@ -433,8 +433,8 @@ HWTEST(PaAdapterManagerExtUnitTest, PaAdapterManager_017, TestSize.Level1)
 
     AudioProcessConfig config = GetInnerCapConfig();
     config.originalSessionId = MORE_SESSIONID;
-    uint32_t sessionId = SESSIONID;
-    pa_stream *stream = adapterManager->InitPaStream(config, sessionId, false);
+    uint32_t streamId = SESSIONID;
+    pa_stream *stream = adapterManager->InitPaStream(config, streamId, false);
     ASSERT_TRUE(stream != nullptr);
     std::shared_ptr<ICapturerStream> capturerStream = adapterManager->CreateCapturerStream(config, stream);
     ASSERT_TRUE(capturerStream != nullptr);
@@ -457,8 +457,8 @@ HWTEST(PaAdapterManagerExtUnitTest, PaAdapterManager_018, TestSize.Level1)
 
     AudioProcessConfig config = GetInnerCapConfig();
     config.originalSessionId = MIDDLE_SESSIONID;
-    uint32_t sessionId = SESSIONID;
-    pa_stream *stream = adapterManager->InitPaStream(config, sessionId, false);
+    uint32_t streamId = SESSIONID;
+    pa_stream *stream = adapterManager->InitPaStream(config, streamId, false);
     ASSERT_TRUE(stream != nullptr);
     std::shared_ptr<ICapturerStream> capturerStream = adapterManager->CreateCapturerStream(config, stream);
     ASSERT_TRUE(capturerStream != nullptr);
@@ -553,9 +553,9 @@ HWTEST(PaAdapterManagerExtUnitTest, PaAdapterManager_023, TestSize.Level1)
     config.isWakeupCapturer = true;
     config.isInnerCapturer = true;
     config.innerCapMode = InnerCapMode::LEGACY_MUTE_CAP;
-    uint32_t sessionId = SESSIONID;
+    uint32_t streamId = SESSIONID;
     std::string deviceName = "deviceName";
-    int result = adapterManager->GetDeviceNameForConnect(config, sessionId, deviceName);
+    int result = adapterManager->GetDeviceNameForConnect(config, streamId, deviceName);
     EXPECT_NE(SUCCESS, result);
 }
 
@@ -573,9 +573,9 @@ HWTEST(PaAdapterManagerExtUnitTest, PaAdapterManager_024, TestSize.Level1)
     config.audioMode = AudioMode::AUDIO_MODE_RECORD;
     config.isInnerCapturer = true;
     config.innerCapMode = InnerCapMode::LEGACY_MUTE_CAP;
-    uint32_t sessionId = SESSIONID;
+    uint32_t streamId = SESSIONID;
     std::string deviceName = "deviceName";
-    int result = adapterManager->GetDeviceNameForConnect(config, sessionId, deviceName);
+    int result = adapterManager->GetDeviceNameForConnect(config, streamId, deviceName);
     EXPECT_NE(SUCCESS, result);
 }
 
@@ -591,8 +591,8 @@ HWTEST(PaAdapterManagerExtUnitTest, PaAdapterManager_025, TestSize.Level1)
     adapterManager->InitPaContext();
 
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    uint32_t sessionId = SESSIONID;
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    uint32_t streamId = SESSIONID;
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
     adapterManager->mainLoop_ = pa_threaded_mainloop_new();
     adapterManager->ReleasePaStream(stream);
     EXPECT_NE(nullptr, adapterManager->mainLoop_);
@@ -610,8 +610,8 @@ HWTEST(PaAdapterManagerExtUnitTest, PaAdapterManager_026, TestSize.Level1)
     adapterManager->InitPaContext();
 
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    uint32_t sessionId = SESSIONID;
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    uint32_t streamId = SESSIONID;
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
     adapterManager->mainLoop_ = nullptr;
     adapterManager->ReleasePaStream(stream);
     EXPECT_NE(nullptr, stream);
@@ -799,9 +799,9 @@ HWTEST(PaAdapterManagerExtUnitTest, PaAdapterManager_041, TestSize.Level1)
     config.deviceType = DEVICE_TYPE_BLUETOOTH_SCO;
     config.rendererInfo.spatializationEnabled = true;
     pa_proplist *propList = pa_proplist_new();
-    uint32_t sessionId = SESSIONID;
+    uint32_t streamId = SESSIONID;
     adapterManager->isHighResolutionExist_ = true;
-    adapterManager->SetHighResolution(propList, config, sessionId);
+    adapterManager->SetHighResolution(propList, config, streamId);
     EXPECT_NE(nullptr, adapterManager);
 }
 
@@ -827,9 +827,9 @@ HWTEST(PaAdapterManagerExtUnitTest, PaAdapterManager_042, TestSize.Level1)
     config.deviceType = DEVICE_TYPE_BLUETOOTH_SCO;
     config.rendererInfo.spatializationEnabled = false;
     pa_proplist *propList = pa_proplist_new();
-    uint32_t sessionId = SESSIONID;
+    uint32_t streamId = SESSIONID;
     adapterManager->isHighResolutionExist_ = true;
-    adapterManager->SetHighResolution(propList, config, sessionId);
+    adapterManager->SetHighResolution(propList, config, streamId);
     EXPECT_NE(nullptr, adapterManager);
 }
 
@@ -855,9 +855,9 @@ HWTEST(PaAdapterManagerExtUnitTest, PaAdapterManager_043, TestSize.Level1)
     config.deviceType = DEVICE_TYPE_BLUETOOTH_SCO;
     config.rendererInfo.spatializationEnabled = false;
     pa_proplist *propList = pa_proplist_new();
-    uint32_t sessionId = SESSIONID;
+    uint32_t streamId = SESSIONID;
     adapterManager->isHighResolutionExist_ = false;
-    adapterManager->SetHighResolution(propList, config, sessionId);
+    adapterManager->SetHighResolution(propList, config, streamId);
     EXPECT_NE(nullptr, adapterManager);
 }
 
@@ -883,9 +883,9 @@ HWTEST(PaAdapterManagerExtUnitTest, PaAdapterManager_044, TestSize.Level1)
     config.deviceType = DEVICE_TYPE_BLUETOOTH_A2DP;
     config.rendererInfo.spatializationEnabled = false;
     pa_proplist *propList = pa_proplist_new();
-    uint32_t sessionId = SESSIONID;
+    uint32_t streamId = SESSIONID;
     adapterManager->isHighResolutionExist_ = false;
-    adapterManager->SetHighResolution(propList, config, sessionId);
+    adapterManager->SetHighResolution(propList, config, streamId);
     EXPECT_EQ(true, adapterManager->isHighResolutionExist_);
 }
 
@@ -927,8 +927,8 @@ HWTEST(PaAdapterManagerExtUnitTest, PaAdapterManager_046, TestSize.Level1)
     adapterManager->InitPaContext();
 
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    uint32_t sessionId = SESSIONID;
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    uint32_t streamId = SESSIONID;
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
     adapterManager->CreateRendererStream(processConfig, stream);
     EXPECT_NE(nullptr, adapterManager);
 }
@@ -943,8 +943,8 @@ HWTEST(PaAdapterManagerExtUnitTest, PaAdapterManager_047, TestSize.Level1)
     PaAdapterManager *adapterManager = new PaAdapterManager(DUP_PLAYBACK);
     adapterManager->InitPaContext();
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    uint32_t sessionId = SESSIONID;
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    uint32_t streamId = SESSIONID;
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
     ASSERT_TRUE(stream != nullptr);
     adapterManager->CreateCapturerStream(processConfig, stream);
     EXPECT_NE(nullptr, adapterManager);
@@ -960,8 +960,8 @@ HWTEST(PaAdapterManagerExtUnitTest, PaAdapterManager_048, TestSize.Level1)
     PaAdapterManager *adapterManager = new PaAdapterManager(DUP_PLAYBACK);
     adapterManager->InitPaContext();
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    uint32_t sessionId = SESSIONID;
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    uint32_t streamId = SESSIONID;
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
     void *userdata = nullptr;
     adapterManager->PAStreamStateCb(stream, userdata);
     EXPECT_NE(nullptr, adapterManager);
@@ -1058,8 +1058,8 @@ HWTEST(PaAdapterManagerExtUnitTest, PaAdapterManager_055, TestSize.Level1)
 
     adapterManager->InitPaContext();
     AudioProcessConfig processConfig = GetInnerCapConfig();
-    uint32_t sessionId = SESSIONID;
-    pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
+    uint32_t streamId = SESSIONID;
+    pa_stream *stream = adapterManager->InitPaStream(processConfig, streamId, false);
     ASSERT_TRUE(stream != nullptr);
     std::shared_ptr<ICapturerStream> capturerStream = adapterManager->CreateCapturerStream(processConfig, stream);
     ASSERT_TRUE(capturerStream != nullptr);

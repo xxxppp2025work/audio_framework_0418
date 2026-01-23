@@ -61,7 +61,7 @@ public:
     int32_t SetOutputDevice(const uint32_t &renderId, const DeviceType &outputDevice);
     int32_t SetVolumeInfo(const AudioVolumeType &volumeType, const float &systemVol);
     int32_t SetMicrophoneMuteInfo(const bool &isMute);
-    int32_t SetStreamVolumeInfo(const uint32_t &sessionId, const float &streamVol);
+    int32_t SetStreamVolumeInfo(const uint32_t &streamId, const float &streamVol);
     int32_t SetAudioEnhanceProperty(const AudioEffectPropertyArrayV3 &propertyArray,
         DeviceType deviceType = DEVICE_TYPE_NONE);
     int32_t GetAudioEnhanceProperty(AudioEffectPropertyArrayV3 &propertyArray,

@@ -311,11 +311,11 @@ void NoneMixEngine::MixStreams()
     int32_t appUid = stream_->GetAudioProcessConfig().appInfo.appUid;
     int32_t index = -1;
     int32_t result = stream_->Peek(&audioBuffer, index);
-    uint32_t sessionId = stream_->GetStreamIndex();
+    uint32_t streamId = stream_->GetStreamIndex();
     writeCount_++;
     if (index < 0) {
         AUDIO_WARNING_LOG("peek buffer failed.result:%{public}d,buffer size:%{public}d", result, index);
-        AudioPerformanceMonitor::GetInstance().RecordSilenceState(sessionId, true, PIPE_TYPE_OUT_DIRECT_NORMAL, appUid);
+        AudioPerformanceMonitor::GetInstance().RecordSilenceState(streamId, true, PIPE_TYPE_OUT_DIRECT_NORMAL, appUid);
         stream_->ReturnIndex(index);
         if (startFadeout_) {
             startFadeout_.store(false);
@@ -325,7 +325,7 @@ void NoneMixEngine::MixStreams()
         ClockTime::RelativeSleep(PERIOD_NS);
         return;
     }
-    AudioPerformanceMonitor::GetInstance().RecordSilenceState(sessionId, false, PIPE_TYPE_OUT_DIRECT_NORMAL, appUid);
+    AudioPerformanceMonitor::GetInstance().RecordSilenceState(streamId, false, PIPE_TYPE_OUT_DIRECT_NORMAL, appUid);
     AdjustVoipVolume();
     // fade in or fade out
     if (startFadeout_ || startFadein_) {

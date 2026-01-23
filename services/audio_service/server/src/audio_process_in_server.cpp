@@ -60,7 +60,7 @@ void AudioProcessInServer::UpdateStreamInfo()
     CHECK_AND_RETURN_LOG(checkCount_ <= audioCheckFreq_, "the stream had been already checked");
 
     if ((audioCheckFreq_ == checkCount_) || (checkCount_ == 0)) {
-        AudioStreamConcurrencyDetector::GetInstance().UpdateWriteTime(processConfig_, sessionId_);
+        AudioStreamConcurrencyDetector::GetInstance().UpdateWriteTime(processConfig_, streamId_);
     }
 
     checkCount_++;
@@ -68,7 +68,7 @@ void AudioProcessInServer::UpdateStreamInfo()
 
 void AudioProcessInServer::RemoveStreamInfo()
 {
-    AudioStreamConcurrencyDetector::GetInstance().RemoveStream(processConfig_, sessionId_);
+    AudioStreamConcurrencyDetector::GetInstance().RemoveStream(processConfig_, streamId_);
     checkCount_ = 0;
 }
 
@@ -76,9 +76,9 @@ AudioProcessInServer::AudioProcessInServer(const AudioProcessConfig &processConf
     ProcessReleaseCallback *releaseCallback) : processConfig_(processConfig), releaseCallback_(releaseCallback)
 {
     if (processConfig.originalSessionId < MIN_STREAMID || processConfig.originalSessionId > MAX_STREAMID) {
-        sessionId_ = CoreServiceHandler::GetInstance().GenerateSessionId();
+        streamId_ = CoreServiceHandler::GetInstance().GenerateStreamId();
     } else {
-        sessionId_ = processConfig.originalSessionId;
+        streamId_ = processConfig.originalSessionId;
     }
 
     AudioSamplingRate samplingRate = processConfig_.streamInfo.samplingRate;
@@ -86,18 +86,18 @@ AudioProcessInServer::AudioProcessInServer(const AudioProcessConfig &processConf
     AudioChannel channels = processConfig_.streamInfo.channels;
     const auto audioMode = processConfig_.audioMode;
     logUtilsTag_ = audioMode == AUDIO_MODE_PLAYBACK ? "ProcessServerPlay::" : "ProcessServerRec::";
-    logUtilsTag_ += std::to_string(sessionId_);
+    logUtilsTag_ += std::to_string(streamId_);
     // eg: 100005_dump_process_server_play/rec_audio_48000_2_1.pcm
-    dumpFileName_ = std::to_string(sessionId_);
+    dumpFileName_ = std::to_string(streamId_);
     dumpFileName_ += audioMode == AUDIO_MODE_PLAYBACK ?
         "_dump_process_server_play_audio_" : "_dump_process_server_rec_audio_";
     dumpFileName_ += (std::to_string(samplingRate) + '_' + std::to_string(channels) + '_' + std::to_string(format) +
          ".pcm");
     DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_SERVER_PARA, dumpFileName_, &dumpFile_);
-    playerDfx_ = std::make_unique<PlayerDfxWriter>(processConfig_.appInfo, sessionId_);
-    recorderDfx_ = std::make_unique<RecorderDfxWriter>(processConfig_.appInfo, sessionId_);
+    playerDfx_ = std::make_unique<PlayerDfxWriter>(processConfig_.appInfo, streamId_);
+    recorderDfx_ = std::make_unique<RecorderDfxWriter>(processConfig_.appInfo, streamId_);
     if (processConfig_.audioMode == AUDIO_MODE_RECORD) {
-        AudioService::GetInstance()->RegisterMuteStateChangeCallback(sessionId_, [this](bool flag) {
+        AudioService::GetInstance()->RegisterMuteStateChangeCallback(streamId_, [this](bool flag) {
             AUDIO_INFO_LOG("recv mute state change flag %{public}d", flag ? 1 : 0);
             muteFlag_ = flag;
         });
@@ -211,9 +211,9 @@ void AudioProcessInServer::PrepareStreamDataBuffer(size_t spanSizeInByte,
     RendererConvertServer(streamData.bufferDesc);
 }
 
-int32_t AudioProcessInServer::GetSessionId(uint32_t &sessionId)
+int32_t AudioProcessInServer::GetStreamId()(uint32_t &streamId)
 {
-    sessionId = sessionId_;
+    streamId = streamId_;
     return SUCCESS;
 }
 
@@ -232,7 +232,7 @@ void AudioProcessInServer::SetNonInterruptMute(const bool muteFlag)
 {
     muteFlag_ = muteFlag;
     HILOG_COMM_INFO("[SetNonInterruptMute]muteFlag_: %{public}d", muteFlag);
-    AudioService::GetInstance()->UpdateMuteControlSet(sessionId_, muteFlag);
+    AudioService::GetInstance()->UpdateMuteControlSet(streamId_, muteFlag);
 }
 
 bool AudioProcessInServer::GetMuteState()
@@ -240,9 +240,9 @@ bool AudioProcessInServer::GetMuteState()
     return muteFlag_ || silentModeAndMixWithOthers_;
 }
 
-uint32_t AudioProcessInServer::GetSessionId()
+uint32_t AudioProcessInServer::GetStreamId()()
 {
-    return sessionId_;
+    return streamId_;
 }
 
 int32_t AudioProcessInServer::GetStandbyStatus(bool &isStandby, int64_t &enterStandbyTime)
@@ -267,7 +267,7 @@ void AudioProcessInServer::EnableStandby()
     processBuffer_->GetStreamStatus()->store(StreamStatus::STREAM_STAND_BY);
     enterStandbyTime_ = ClockTime::GetCurNano();
     audioStreamChecker_->RecordStandbyTime(true);
-    WriterRenderStreamStandbySysEvent(sessionId_, 1);
+    WriterRenderStreamStandbySysEvent(streamId_, 1);
 }
 
 int32_t AudioProcessInServer::ResolveBufferBaseAndGetServerSpanSize(std::shared_ptr<OHAudioBufferBase> &buffer,
@@ -326,7 +326,7 @@ bool AudioProcessInServer::TurnOnMicIndicator(CapturerState capturerState)
 {
     uint32_t tokenId = processConfig_.appInfo.appTokenId;
     SwitchStreamInfo info = {
-        sessionId_,
+        streamId_,
         processConfig_.callerUid,
         processConfig_.appInfo.appUid,
         processConfig_.appInfo.appPid,
@@ -339,11 +339,11 @@ bool AudioProcessInServer::TurnOnMicIndicator(CapturerState capturerState)
     SwitchStreamUtil::UpdateSwitchStreamRecord(info, SWITCH_STATE_STARTED);
 
     if (isMicIndicatorOn_) {
-        AUDIO_WARNING_LOG("MicIndicator:already on, Stream:%{public}u.", sessionId_);
+        AUDIO_WARNING_LOG("MicIndicator:already on, Stream:%{public}u.", streamId_);
     } else {
-        CHECK_AND_RETURN_RET_LOG(PermissionUtil::NotifyPrivacyStart(tokenId, sessionId_),
+        CHECK_AND_RETURN_RET_LOG(PermissionUtil::NotifyPrivacyStart(tokenId, streamId_),
             false, "NotifyPrivacyStart failed!");
-        AUDIO_INFO_LOG("MicIndicator:turn on,Stream:%{public}u", sessionId_);
+        AUDIO_INFO_LOG("MicIndicator:turn on,Stream:%{public}u", streamId_);
         isMicIndicatorOn_ = true;
     }
     return true;
@@ -353,7 +353,7 @@ bool AudioProcessInServer::TurnOffMicIndicator(CapturerState capturerState)
 {
     uint32_t tokenId = processConfig_.appInfo.appTokenId;
     SwitchStreamInfo info = {
-        sessionId_,
+        streamId_,
         processConfig_.callerUid,
         processConfig_.appInfo.appUid,
         processConfig_.appInfo.appPid,
@@ -362,11 +362,11 @@ bool AudioProcessInServer::TurnOffMicIndicator(CapturerState capturerState)
     };
     SwitchStreamUtil::UpdateSwitchStreamRecord(info, SWITCH_STATE_FINISHED);
     if (isMicIndicatorOn_) {
-        PermissionUtil::NotifyPrivacyStop(tokenId, sessionId_);
-        AUDIO_INFO_LOG("MicIndicator:turn off, Stream:%{public}u", sessionId_);
+        PermissionUtil::NotifyPrivacyStop(tokenId, streamId_);
+        AUDIO_INFO_LOG("MicIndicator:turn off, Stream:%{public}u", streamId_);
         isMicIndicatorOn_ = false;
     } else {
-        AUDIO_WARNING_LOG("MicIndicator:already off, Stream:%{public}u", sessionId_);
+        AUDIO_WARNING_LOG("MicIndicator:already off, Stream:%{public}u", streamId_);
     }
     return true;
 }
@@ -376,10 +376,10 @@ int32_t AudioProcessInServer::Start()
     int32_t ret = StartInner();
     if (playerDfx_ && processConfig_.audioMode == AUDIO_MODE_PLAYBACK) {
         RendererStage stage = ret == SUCCESS ? RENDERER_STAGE_START_OK : RENDERER_STAGE_START_FAIL;
-        playerDfx_->WriteDfxStartMsg(sessionId_, stage, sourceDuration_, processConfig_);
+        playerDfx_->WriteDfxStartMsg(streamId_, stage, sourceDuration_, processConfig_);
     } else if (recorderDfx_ && processConfig_.audioMode == AUDIO_MODE_RECORD) {
         CapturerStage stage = ret == SUCCESS ? CAPTURER_STAGE_START_OK : CAPTURER_STAGE_START_FAIL;
-        recorderDfx_->WriteDfxStartMsg(sessionId_, stage, processConfig_);
+        recorderDfx_->WriteDfxStartMsg(streamId_, stage, processConfig_);
     }
 
     lastStartTime_ = std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -410,7 +410,7 @@ int32_t AudioProcessInServer::StartInner()
     if (processConfig_.audioMode == AUDIO_MODE_RECORD && needCheckBackground_) {
         CHECK_AND_CALL_FUNC_RETURN_RET(TurnOnMicIndicator(CAPTURER_RUNNING), ERR_PERMISSION_DENIED,
             HILOG_COMM_ERROR("[StartInner]Turn on micIndicator failed or check backgroud capture failed for "
-                "stream:%{public}d!", sessionId_));
+                "stream:%{public}d!", streamId_));
     }
 
     MarkStaticFadeIn();
@@ -420,16 +420,16 @@ int32_t AudioProcessInServer::StartInner()
             processConfig_.capturerInfo.sourceType, processConfig_.appInfo.appUid);
     }
 
-    int32_t ret = CoreServiceHandler::GetInstance().UpdateSessionOperation(sessionId_, SESSION_OPERATION_START);
+    int32_t ret = CoreServiceHandler::GetInstance().UpdateSessionOperation(streamId_, SESSION_OPERATION_START);
     CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, ret,
         HILOG_COMM_ERROR("[StartInner]Policy start client failed, reason: %{public}d", ret));
-    StreamDfxManager::GetInstance().CheckStreamOccupancy(sessionId_, processConfig_, true);
+    StreamDfxManager::GetInstance().CheckStreamOccupancy(streamId_, processConfig_, true);
     for (size_t i = 0; i < listenerList_.size(); i++) {
         listenerList_[i]->OnStart(this);
     }
     if (streamStatus_->load() == STREAM_STAND_BY) {
-        AUDIO_INFO_LOG("Call start while in stand-by, session %{public}u", sessionId_);
-        WriterRenderStreamStandbySysEvent(sessionId_, 0);
+        AUDIO_INFO_LOG("Call start while in stand-by, session %{public}u", streamId_);
+        WriterRenderStreamStandbySysEvent(streamId_, 0);
         streamStatus_->store(STREAM_STARTING);
         enterStandbyTime_ = 0;
         audioStreamChecker_->RecordStandbyTime(false);
@@ -439,7 +439,7 @@ int32_t AudioProcessInServer::StartInner()
 
     RebuildCaptureInjector();
     processBuffer_->SetLastWrittenTime(ClockTime::GetCurNano());
-    AudioPerformanceMonitor::GetInstance().StartSilenceMonitor(sessionId_, processConfig_.appInfo.appTokenId);
+    AudioPerformanceMonitor::GetInstance().StartSilenceMonitor(streamId_, processConfig_.appInfo.appTokenId);
     NotifyXperfOnPlayback(processConfig_.audioMode, XPERF_EVENT_START);
     HILOG_COMM_INFO("[StartInner]Start in server success!");
     return SUCCESS;
@@ -451,7 +451,7 @@ void AudioProcessInServer::RebuildCaptureInjector()
     AUDIO_INFO_LOG("Injector::CaptureInjector need rebuild capture injector.");
     if (processConfig_.audioMode == AUDIO_MODE_RECORD &&
         processConfig_.capturerInfo.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION) {
-        CoreServiceHandler::GetInstance().RebuildCaptureInjector(sessionId_);
+        CoreServiceHandler::GetInstance().RebuildCaptureInjector(streamId_);
     }
     rebuildFlag_ = false;
 }
@@ -482,16 +482,16 @@ int32_t AudioProcessInServer::Pause(bool isFlush)
     }
     audioStreamChecker_->MonitorOnAllCallback(AUDIO_STREAM_PAUSE, false);
     if (playerDfx_ && processConfig_.audioMode == AUDIO_MODE_PLAYBACK) {
-        playerDfx_->WriteDfxActionMsg(sessionId_, RENDERER_STAGE_PAUSE_OK);
+        playerDfx_->WriteDfxActionMsg(streamId_, RENDERER_STAGE_PAUSE_OK);
     } else if (recorderDfx_ && processConfig_.audioMode == AUDIO_MODE_RECORD) {
         lastStopTime_ = std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::system_clock::now().time_since_epoch()).count();
-        recorderDfx_->WriteDfxStopMsg(sessionId_, CAPTURER_STAGE_PAUSE_OK,
+        recorderDfx_->WriteDfxStopMsg(streamId_, CAPTURER_STAGE_PAUSE_OK,
             GetLastAudioDuration(), processConfig_);
     }
-    CoreServiceHandler::GetInstance().UpdateSessionOperation(sessionId_, SESSION_OPERATION_PAUSE);
-    StreamDfxManager::GetInstance().CheckStreamOccupancy(sessionId_, processConfig_, false);
-    AudioPerformanceMonitor::GetInstance().PauseSilenceMonitor(sessionId_);
+    CoreServiceHandler::GetInstance().UpdateSessionOperation(streamId_, SESSION_OPERATION_PAUSE);
+    StreamDfxManager::GetInstance().CheckStreamOccupancy(streamId_, processConfig_, false);
+    AudioPerformanceMonitor::GetInstance().PauseSilenceMonitor(streamId_);
     NotifyXperfOnPlayback(processConfig_.audioMode, XPERF_EVENT_STOP);
     HILOG_COMM_INFO("[Pause]Pause in server success!");
     streamStatusInServer_ = STREAM_PAUSED;
@@ -514,16 +514,16 @@ int32_t AudioProcessInServer::Resume()
     if (processConfig_.audioMode == AUDIO_MODE_RECORD && needCheckBackground_) {
         CHECK_AND_CALL_FUNC_RETURN_RET(TurnOnMicIndicator(CAPTURER_RUNNING), ERR_PERMISSION_DENIED,
             HILOG_COMM_ERROR("[Resume]Turn on micIndicator failed or check backgroud capture failed for "
-                "stream:%{public}d!", sessionId_));
+                "stream:%{public}d!", streamId_));
     }
 
     MarkStaticFadeIn();
-    CoreServiceHandler::GetInstance().UpdateSessionOperation(sessionId_, SESSION_OPERATION_START);
-    StreamDfxManager::GetInstance().CheckStreamOccupancy(sessionId_, processConfig_, true);
+    CoreServiceHandler::GetInstance().UpdateSessionOperation(streamId_, SESSION_OPERATION_START);
+    StreamDfxManager::GetInstance().CheckStreamOccupancy(streamId_, processConfig_, true);
     for (size_t i = 0; i < listenerList_.size(); i++) {
         listenerList_[i]->OnStart(this);
     }
-    AudioPerformanceMonitor::GetInstance().StartSilenceMonitor(sessionId_, processConfig_.appInfo.appTokenId);
+    AudioPerformanceMonitor::GetInstance().StartSilenceMonitor(streamId_, processConfig_.appInfo.appTokenId);
     processBuffer_->SetLastWrittenTime(ClockTime::GetCurNano());
     audioStreamChecker_->MonitorOnAllCallback(AUDIO_STREAM_START, false);
     NotifyXperfOnPlayback(processConfig_.audioMode, XPERF_EVENT_START);
@@ -563,17 +563,17 @@ int32_t AudioProcessInServer::Stop(int32_t stage)
     if (playerDfx_ && processConfig_.audioMode == AUDIO_MODE_PLAYBACK) {
         RendererStage rendererStage = stage == AUDIO_PROC_STAGE_STOP_BY_RELEASE ?
             RENDERER_STAGE_STOP_BY_RELEASE : RENDERER_STAGE_STOP_OK;
-        playerDfx_->WriteDfxStopMsg(sessionId_, rendererStage,
+        playerDfx_->WriteDfxStopMsg(streamId_, rendererStage,
             {lastWriteFrame_, lastWriteMuteFrame_, GetLastAudioDuration(), underrunCount_}, processConfig_);
     } else if (recorderDfx_ && processConfig_.audioMode == AUDIO_MODE_RECORD) {
         CapturerStage capturerStage = stage == AUDIO_PROC_STAGE_STOP_BY_RELEASE ?
             CAPTURER_STAGE_STOP_BY_RELEASE : CAPTURER_STAGE_STOP_OK;
-        recorderDfx_->WriteDfxStopMsg(sessionId_, capturerStage,
+        recorderDfx_->WriteDfxStopMsg(streamId_, capturerStage,
             GetLastAudioDuration(), processConfig_);
     }
-    CoreServiceHandler::GetInstance().UpdateSessionOperation(sessionId_, SESSION_OPERATION_STOP);
-    StreamDfxManager::GetInstance().CheckStreamOccupancy(sessionId_, processConfig_, false);
-    AudioPerformanceMonitor::GetInstance().PauseSilenceMonitor(sessionId_);
+    CoreServiceHandler::GetInstance().UpdateSessionOperation(streamId_, SESSION_OPERATION_STOP);
+    StreamDfxManager::GetInstance().CheckStreamOccupancy(streamId_, processConfig_, false);
+    AudioPerformanceMonitor::GetInstance().PauseSilenceMonitor(streamId_);
     NotifyXperfOnPlayback(processConfig_.audioMode, XPERF_EVENT_STOP);
     HILOG_COMM_INFO("[Stop]Stop in server success!");
     streamStatusInServer_ = STREAM_STOPPED;
@@ -597,10 +597,10 @@ int32_t AudioProcessInServer::Release(bool isSwitchStream)
     if (processConfig_.audioMode == AUDIO_MODE_RECORD && needCheckBackground_) {
         TurnOffMicIndicator(CAPTURER_RELEASED);
     }
-    int32_t ret = CoreServiceHandler::GetInstance().UpdateSessionOperation(sessionId_, SESSION_OPERATION_RELEASE);
+    int32_t ret = CoreServiceHandler::GetInstance().UpdateSessionOperation(streamId_, SESSION_OPERATION_RELEASE);
     CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, ret,
         HILOG_COMM_ERROR("[Release]Policy remove client failed, reason: %{public}d", ret));
-    StreamDfxManager::GetInstance().CheckStreamOccupancy(sessionId_, processConfig_, false);
+    StreamDfxManager::GetInstance().CheckStreamOccupancy(streamId_, processConfig_, false);
     ret = releaseCallback_->OnProcessRelease(this, isSwitchStream);
     NotifyXperfOnPlayback(processConfig_.audioMode, XPERF_EVENT_RELEASE);
     HILOG_COMM_INFO("[Release]notify service release result: %{public}d", ret);
@@ -651,7 +651,7 @@ int32_t AudioProcessInServer::RegisterProcessCb(const sptr<IRemoteObject>& objec
 void AudioProcessInServer::SetInnerCapState(bool isInnerCapped, int32_t innerCapId)
 {
     AUDIO_INFO_LOG("process[%{public}u] innercapped: %{public}s, innerCapId:%{public}d",
-        sessionId_, isInnerCapped ? "true" : "false", innerCapId);
+        streamId_, isInnerCapped ? "true" : "false", innerCapId);
     std::lock_guard<std::mutex> lock(innerCapStateMutex_);
     innerCapStates_[innerCapId] = isInnerCapped;
 }
@@ -716,7 +716,7 @@ AudioStreamInfo AudioProcessInServer::GetStreamInfo()
 
 uint32_t AudioProcessInServer::GetAudioSessionId()
 {
-    return sessionId_;
+    return streamId_;
 }
 
 AudioStreamType AudioProcessInServer::GetAudioStreamType()
@@ -986,23 +986,23 @@ int32_t AudioProcessInServer::SetAudioHapticsSyncId(int32_t audioHapticsSyncId)
     return SUCCESS;
 }
 
-void AudioProcessInServer::WriterRenderStreamStandbySysEvent(uint32_t sessionId, int32_t standby)
+void AudioProcessInServer::WriterRenderStreamStandbySysEvent(uint32_t streamId, int32_t standby)
 {
     std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
         Media::MediaMonitor::AUDIO, Media::MediaMonitor::STREAM_STANDBY,
         Media::MediaMonitor::BEHAVIOR_EVENT);
-    bean->Add("STREAMID", static_cast<int32_t>(sessionId));
+    bean->Add("STREAMID", static_cast<int32_t>(streamId));
     bean->Add("STANDBY", standby);
     Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
 
     std::unordered_map<std::string, std::string> payload;
     payload["uid"] = std::to_string(processConfig_.appInfo.appUid);
-    payload["sessionId"] = std::to_string(sessionId);
+    payload["streamId"] = std::to_string(streamId);
     payload["isStandby"] = std::to_string(standby);
     ReportDataToResSched(payload, ResourceSchedule::ResType::RES_TYPE_AUDIO_RENDERER_STANDBY);
 
     if (playerDfx_ && processConfig_.audioMode == AUDIO_MODE_PLAYBACK) {
-        playerDfx_->WriteDfxActionMsg(sessionId_, standby == 0 ?
+        playerDfx_->WriteDfxActionMsg(streamId_, standby == 0 ?
             RENDERER_STAGE_STANDBY_END : RENDERER_STAGE_STANDBY_BEGIN);
     }
 }
@@ -1027,7 +1027,7 @@ int32_t AudioProcessInServer::SetDefaultOutputDevice(int32_t defaultOutputDevice
 {
     CHECK_AND_RETURN_RET_LOG(streamStatus_ != nullptr, ERROR, "streamStatus_ is nullptr");
     return CoreServiceHandler::GetInstance().SetDefaultOutputDevice(static_cast<DeviceType>(defaultOutputDevice),
-        sessionId_, processConfig_.rendererInfo.streamUsage, streamStatus_->load() == STREAM_RUNNING, skipForce);
+        streamId_, processConfig_.rendererInfo.streamUsage, streamStatus_->load() == STREAM_RUNNING, skipForce);
 }
 
 int32_t AudioProcessInServer::SetSilentModeAndMixWithOthers(bool on)
@@ -1111,7 +1111,7 @@ RestoreStatus AudioProcessInServer::RestoreSession(RestoreInfo restoreInfo)
     if (restoreStatus == NEED_RESTORE) {
         if (processConfig_.audioMode == AUDIO_MODE_RECORD) {
             SwitchStreamInfo info = {
-                sessionId_,
+                streamId_,
                 processConfig_.callerUid,
                 processConfig_.appInfo.appUid,
                 processConfig_.appInfo.appPid,
@@ -1119,7 +1119,7 @@ RestoreStatus AudioProcessInServer::RestoreSession(RestoreInfo restoreInfo)
                 streamStatusInServer_ == STREAM_RUNNING ? CAPTURER_RUNNING : CAPTURER_PREPARED
             };
             AUDIO_INFO_LOG("Insert switchStream:%{public}u uid:%{public}d tokenId:%{public}u "
-                "Reason:NEED_RESTORE", sessionId_, info.callerUid, info.appTokenId);
+                "Reason:NEED_RESTORE", streamId_, info.callerUid, info.appTokenId);
             SwitchStreamUtil::UpdateSwitchStreamRecord(info, SWITCH_STATE_WAITING);
         }
 
@@ -1136,10 +1136,10 @@ RestoreStatus AudioProcessInServer::RestoreSession(RestoreInfo restoreInfo)
     return restoreStatus;
 }
 
-int32_t AudioProcessInServer::SaveAdjustStreamVolumeInfo(float volume, uint32_t sessionId,
+int32_t AudioProcessInServer::SaveAdjustStreamVolumeInfo(float volume, uint32_t streamId,
     const std::string& adjustTime, uint32_t code)
 {
-    AudioService::GetInstance()->SaveAdjustStreamVolumeInfo(volume, sessionId, adjustTime, code);
+    AudioService::GetInstance()->SaveAdjustStreamVolumeInfo(volume, streamId, adjustTime, code);
     return SUCCESS;
 }
 
@@ -1164,7 +1164,7 @@ void AudioProcessInServer::NotifyXperfOnPlayback(AudioMode audioMode, XperfEvent
 {
     CHECK_AND_RETURN(audioMode == AUDIO_MODE_PLAYBACK);
     XperfAdapter::GetInstance().ReportStateChangeEventIfNeed(eventId,
-        processConfig_.rendererInfo.streamUsage, sessionId_, processConfig_.appInfo.appPid,
+        processConfig_.rendererInfo.streamUsage, streamId_, processConfig_.appInfo.appPid,
         processConfig_.appInfo.appUid);
 }
 

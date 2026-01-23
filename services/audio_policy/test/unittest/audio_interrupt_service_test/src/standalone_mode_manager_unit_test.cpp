@@ -40,20 +40,20 @@ HWTEST_F(StandaloneModeManagerUnitTest, StandaloneModeManagerUnitTest_001, TestS
 {
     int32_t appUid = 1;
     bool isOnlyRecordUid = false;
-    int32_t sessionId = 1;
+    int32_t streamId = 1;
     int32_t ownerPid = 1;
     int32_t displayId = 1;
     std::shared_ptr<AudioInterruptService> interruptService =
         std::make_shared<AudioInterruptService>();
     StandaloneModeManager::GetInstance().Init(interruptService);
     StandaloneModeManager::GetInstance().EraseDeactivateAudioStream(
-        appUid, sessionId);
+        appUid, streamId);
     bool ret = StandaloneModeManager::GetInstance().CheckAndRecordStandaloneApp(
-        appUid, isOnlyRecordUid, sessionId);
+        appUid, isOnlyRecordUid, streamId);
     EXPECT_EQ(ret, false);
     StandaloneModeManager::GetInstance().SetAppSilentOnDisplay(ownerPid, displayId);
     ret = StandaloneModeManager::GetInstance().CheckAndRecordStandaloneApp(
-        appUid, isOnlyRecordUid, sessionId);
+        appUid, isOnlyRecordUid, streamId);
     EXPECT_EQ(ret, false);
     ownerPid = 1;
     StandaloneModeManager::GetInstance().ResumeAllStandaloneApp(ownerPid);
@@ -94,18 +94,18 @@ HWTEST_F(StandaloneModeManagerUnitTest, StandaloneModeManagerUnitTest_003, TestS
     int32_t ownerPid = 1;
     int32_t appUid = 1;
     int32_t mode = STANDALONE_MODE;
-    int32_t sessionId = 1;
+    int32_t streamId = 1;
     std::shared_ptr<AudioInterruptService> interruptService =
         std::make_shared<AudioInterruptService>();
     auto ret = StandaloneModeManager::GetInstance().SetAppConcurrencyMode(ownerPid, appUid, mode);
     EXPECT_EQ(ret, 0);
-    StandaloneModeManager::GetInstance().EraseDeactivateAudioStream(appUid, sessionId);
-    StandaloneModeManager::GetInstance().CheckAndRecordStandaloneApp(appUid, false, sessionId);
+    StandaloneModeManager::GetInstance().EraseDeactivateAudioStream(appUid, streamId);
+    StandaloneModeManager::GetInstance().CheckAndRecordStandaloneApp(appUid, false, streamId);
     mode = 0;
     ret = StandaloneModeManager::GetInstance().SetAppConcurrencyMode(ownerPid, appUid, mode);
     EXPECT_EQ(ret, 0);
-    StandaloneModeManager::GetInstance().CheckAndRecordStandaloneApp(appUid, false, sessionId);
-    StandaloneModeManager::GetInstance().EraseDeactivateAudioStream(appUid, sessionId);
+    StandaloneModeManager::GetInstance().CheckAndRecordStandaloneApp(appUid, false, streamId);
+    StandaloneModeManager::GetInstance().EraseDeactivateAudioStream(appUid, streamId);
     mode = 1;
     ret = StandaloneModeManager::GetInstance().SetAppConcurrencyMode(ownerPid, appUid, mode);
     EXPECT_EQ(ret, 0);
@@ -126,14 +126,14 @@ HWTEST_F(StandaloneModeManagerUnitTest, StandaloneModeManagerUnitTest_004, TestS
     int32_t ownerPid = 1;
     int32_t appUid = 1;
     int32_t displayId = 1;
-    int32_t sessionId = 1;
+    int32_t streamId = 1;
     bool isOnlyRecordUid = false;
     std::shared_ptr<AudioInterruptService> interruptService =
         std::make_shared<AudioInterruptService>();
     auto ret = StandaloneModeManager::GetInstance().SetAppSilentOnDisplay(ownerPid, displayId);
     EXPECT_EQ(ret, 0);
     StandaloneModeManager::GetInstance().CheckAndRecordStandaloneApp(
-        appUid, isOnlyRecordUid, sessionId);
+        appUid, isOnlyRecordUid, streamId);
     ownerPid = 0;
     StandaloneModeManager::GetInstance().ResumeAllStandaloneApp(ownerPid);
     ownerPid = 1;

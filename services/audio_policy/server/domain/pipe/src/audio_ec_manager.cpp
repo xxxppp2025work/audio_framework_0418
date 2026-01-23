@@ -667,7 +667,7 @@ int32_t AudioEcManager::ReloadSourceForInputPipe(std::shared_ptr<AudioPipeInfo> 
     moduleInfo.format = AudioDefinitionPolicyUtils::enumToFormatStr[targetInfo.format_];
     moduleInfo.channelLayout = std::to_string(targetInfo.channelLayout_);
     moduleInfo.sourceType = std::to_string(streamDesc->capturerInfo_.sourceType);
-    AUDIO_INFO_LOG("sessionId:%{public}u rate:%{public}s channels:%{public}s bufferSize:%{public}s"
+    AUDIO_INFO_LOG("streamId:%{public}u rate:%{public}s channels:%{public}s bufferSize:%{public}s"
         "format:%{public}s channelLayout:%{public}s sourceType: %{public}s", targetSessionId,
         moduleInfo.rate.c_str(), moduleInfo.channels.c_str(), moduleInfo.bufferSize.c_str(),
         moduleInfo.format.c_str(), moduleInfo.channelLayout.c_str(), moduleInfo.sourceType.c_str());
@@ -683,7 +683,7 @@ int32_t AudioEcManager::ReloadSourceForInputPipe(std::shared_ptr<AudioPipeInfo> 
     return result;
 }
 
-int32_t AudioEcManager::ReloadSourceForSession(SessionInfo sessionInfo, uint32_t sessionId)
+int32_t AudioEcManager::ReloadSourceForSession(SessionInfo sessionInfo, uint32_t streamId)
 {
     AUDIO_INFO_LOG("reload session for source: %{public}d", sessionInfo.sourceType);
 
@@ -692,7 +692,7 @@ int32_t AudioEcManager::ReloadSourceForSession(SessionInfo sessionInfo, uint32_t
     int32_t res = FetchTargetInfoForSessionAdd(sessionInfo, targetInfo, targetSource);
     CHECK_AND_RETURN_RET_LOG(res == SUCCESS, ERROR, "fetch target source info error");
 
-    int32_t result = ReloadNormalSource(sessionInfo, targetInfo, targetSource, sessionId);
+    int32_t result = ReloadNormalSource(sessionInfo, targetInfo, targetSource, streamId);
     if (result == SUCCESS) {
         audioActiveDevice_.UpdateActiveDeviceRoute(audioActiveDevice_.GetCurrentInputDeviceType(),
             DeviceFlag::INPUT_DEVICES_FLAG, audioActiveDevice_.GetCurrentInputDevice().deviceName_,
@@ -822,18 +822,18 @@ void AudioEcManager::PrepareNormalSource(std::shared_ptr<AudioPipeInfo> &pipeInf
     UpdatePrimaryMicModuleInfo(pipeInfo, sourceType);
     UpdateStreamEcAndMicRefInfo(pipeInfo->moduleInfo_, sourceType);
     SetOpenedNormalSource(sourceType);
-    SetOpenedNormalSourceSessionId(streamDesc->sessionId_);
+    SetOpenedNormalSourceSessionId(streamDesc->streamId_);
 }
 
-void AudioEcManager::SetOpenedNormalSourceSessionId(uint64_t sessionId)
+void AudioEcManager::SetOpenedNormalSourceSessionId(uint64_t streamId)
 {
-    AUDIO_INFO_LOG("set normal source sessionId: %{public}" PRIu64, sessionId);
-    sessionIdUsedToOpenSource_ = sessionId;
+    AUDIO_INFO_LOG("set normal source streamId: %{public}" PRIu64, streamId);
+    streamIdUsedToOpenSource_ = streamId;
 }
 
 uint64_t AudioEcManager::GetOpenedNormalSourceSessionId()
 {
-    return sessionIdUsedToOpenSource_;
+    return streamIdUsedToOpenSource_;
 }
 
 bool AudioEcManager::IsValidSourcePipe(std::shared_ptr<AudioPipeInfo> &pipeInfo, bool isFromEcMicRef)
@@ -856,9 +856,9 @@ bool AudioEcManager::IsValidSourcePipe(std::shared_ptr<AudioPipeInfo> &pipeInfo,
 }
 
 int32_t AudioEcManager::ReloadNormalSource(SessionInfo &sessionInfo,
-    PipeStreamPropInfo &targetInfo, SourceType targetSource, uint32_t sessionId)
+    PipeStreamPropInfo &targetInfo, SourceType targetSource, uint32_t streamId)
 {
-    uint32_t targetSessionId = sessionId;
+    uint32_t targetSessionId = streamId;
     if (targetSessionId == DEFAULT_SESSION_ID) {
         targetSessionId = GetOpenedNormalSourceSessionId();
     }
@@ -867,14 +867,14 @@ int32_t AudioEcManager::ReloadNormalSource(SessionInfo &sessionInfo,
         AudioPipeManager::GetPipeManager()->FindPipeBySessionId(pipeList, targetSessionId);
 
     // The session id is default value when this method is called from EC or MicRef function.
-    CHECK_AND_RETURN_RET(IsValidSourcePipe(pipeInfo, sessionId == DEFAULT_SESSION_ID), ERROR);
+    CHECK_AND_RETURN_RET(IsValidSourcePipe(pipeInfo, streamId == DEFAULT_SESSION_ID), ERROR);
 
     UpdateEnhanceEffectState(targetSource);
     UpdateStreamCommonInfo(pipeInfo->moduleInfo_, targetInfo, targetSource);
     UpdateStreamEcInfo(pipeInfo->moduleInfo_, targetSource);
     UpdateStreamMicRefInfo(pipeInfo->moduleInfo_, targetSource);
 
-    AUDIO_INFO_LOG("sessionId: %{public}u, rate: %{public}s, channels: %{public}s, bufferSize: %{public}s"
+    AUDIO_INFO_LOG("streamId: %{public}u, rate: %{public}s, channels: %{public}s, bufferSize: %{public}s"
         "format: %{public}s, sourceType: %{public}s", targetSessionId, pipeInfo->moduleInfo_.rate.c_str(),
         pipeInfo->moduleInfo_.channels.c_str(), pipeInfo->moduleInfo_.bufferSize.c_str(),
         pipeInfo->moduleInfo_.format.c_str(), pipeInfo->moduleInfo_.sourceType.c_str());
@@ -900,7 +900,7 @@ int32_t AudioEcManager::ReloadNormalSource(SessionInfo &sessionInfo,
     }
 
     normalSourceOpened_ = targetSource;
-    SetOpenedNormalSourceSessionId(sessionId);
+    SetOpenedNormalSourceSessionId(streamId);
     return SUCCESS;
 }
 }

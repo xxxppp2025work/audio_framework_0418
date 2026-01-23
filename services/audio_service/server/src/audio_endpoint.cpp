@@ -1119,7 +1119,7 @@ int32_t AudioEndpointInner::LinkProcessStream(IAudioProcessStream *processStream
     CHECK_AND_RETURN_RET_LOG(processBuffer->GetStreamStatus() != nullptr, ERR_INVALID_PARAM, "stream status is null");
 
     AUDIO_INFO_LOG("LinkProcessStream start status is:%{public}s.", GetStatusStr(endpointStatus_).c_str());
-    processBuffer->SetSessionId(processStream->GetAudioSessionId());
+    processBuffer->SetStreamId(processStream->GetAudioSessionId());
     bool needEndpointRunning = processBuffer->GetStreamStatus()->load() == STREAM_RUNNING;
 
     AddEndpointStreamVolume(processStream);
@@ -1265,11 +1265,11 @@ bool AudioEndpointInner::CheckAllBufferReady(int64_t checkTime, uint64_t curWrit
             // Status is RUNNING
             int64_t current = ClockTime::GetCurNano();
             int64_t lastWrittenTime = tempBuffer->GetLastWrittenTime();
-            uint32_t sessionId = processList_[i]->GetAudioSessionId();
+            uint32_t streamId = processList_[i]->GetAudioSessionId();
             bool keepRunning = processList_[i]->GetKeepRunning();
             if (current - lastWrittenTime > WAIT_CLIENT_STANDBY_TIME_NS && !keepRunning) {
-                Trace trace("AudioEndpoint::MarkClientStandby:" + std::to_string(sessionId));
-                HILOG_COMM_INFO("[CheckAllBufferReady]change the status to stand-by, session %{public}u", sessionId);
+                Trace trace("AudioEndpoint::MarkClientStandby:" + std::to_string(streamId));
+                HILOG_COMM_INFO("[CheckAllBufferReady]change the status to stand-by, session %{public}u", streamId);
                 processList_[i]->EnableStandby();
                 needCheckStandby = true;
                 continue;
@@ -1281,11 +1281,11 @@ bool AudioEndpointInner::CheckAllBufferReady(int64_t checkTime, uint64_t curWrit
             uint32_t spanSizeInFrame = processList_[i]->GetSpanSizeInFrame();
             if (IsBufferDataInsufficient(readableDataFrame, spanSizeInFrame)) {
                 isAllReady = false;
-                AudioPerformanceMonitor::GetInstance().RecordSilenceState(sessionId, true, PIPE_TYPE_OUT_LOWLATENCY,
+                AudioPerformanceMonitor::GetInstance().RecordSilenceState(streamId, true, PIPE_TYPE_OUT_LOWLATENCY,
                     processList_[i]->GetAppInfo().appUid);
                 continue;
             } else {
-                AudioPerformanceMonitor::GetInstance().RecordSilenceState(sessionId, false, PIPE_TYPE_OUT_LOWLATENCY,
+                AudioPerformanceMonitor::GetInstance().RecordSilenceState(streamId, false, PIPE_TYPE_OUT_LOWLATENCY,
                     processList_[i]->GetAppInfo().appUid);
             }
             // process Status is RUNNING && buffer status is WRITE_DONE
@@ -1462,7 +1462,7 @@ AudioEndpointInner::VolumeResult AudioEndpointInner::CalculateVolume(size_t i)
     } else {
         result.volumeStart = vol.isMute ? 0 : static_cast<int32_t>(baseVolume * vol.volumeFloat);
     }
-    AUDIO_DEBUG_LOG("sessionId: %{public}d, volumeStart: %{public}d, volumeFromOhaudioBuffer: %{public}d",
+    AUDIO_DEBUG_LOG("streamId: %{public}d, volumeStart: %{public}d, volumeFromOhaudioBuffer: %{public}d",
         processList_[i]->GetAudioSessionId(), result.volumeStart, volumeFromOhaudioBuffer);
     result.muteFlag = processList_[i]->GetMuteState();
     result.volumeEnd = volumeFromOhaudioBuffer;
@@ -1513,7 +1513,7 @@ void AudioEndpointInner::GetAllReadyProcessDataSub(size_t i,
     
     VolumeResult volResult = CalculateVolume(i);
     bool mute = volResult.muteFlag  || switchDevicesMute_;
-    Trace traceVol("VolumeProcess " + std::to_string(volResult.volumeStart) + " sessionid:" +
+    Trace traceVol("VolumeProcess " + std::to_string(volResult.volumeStart) + " streamId:" +
         std::to_string(processServer->GetAudioSessionId()) + (mute ? " muted" : " unmuted"));
     
     if (mute) {
@@ -2314,7 +2314,7 @@ void AudioEndpointInner::WriteMuteDataSysEvent(uint8_t *buffer, size_t bufferSiz
  
             std::unordered_map<std::string, std::string> payload;
             payload["uid"] = std::to_string(tempProcess->GetAppInfo().appUid);
-            payload["sessionId"] = std::to_string(tempProcess->GetAudioSessionId());
+            payload["streamId"] = std::to_string(tempProcess->GetAudioSessionId());
             payload["isSilent"] = std::to_string(true);
 #ifdef RESSCHE_ENABLE
             ReportDataToResSched(payload, ResourceSchedule::ResType::RES_TYPE_AUDIO_RENDERER_SILENT_PLAYBACK);
@@ -2330,7 +2330,7 @@ void AudioEndpointInner::WriteMuteDataSysEvent(uint8_t *buffer, size_t bufferSiz
 
             std::unordered_map<std::string, std::string> payload;
             payload["uid"] = std::to_string(tempProcess->GetAppInfo().appUid);
-            payload["sessionId"] = std::to_string(tempProcess->GetAudioSessionId());
+            payload["streamId"] = std::to_string(tempProcess->GetAudioSessionId());
             payload["isSilent"] = std::to_string(false);
 #ifdef RESSCHE_ENABLE
             ReportDataToResSched(payload, ResourceSchedule::ResType::RES_TYPE_AUDIO_RENDERER_SILENT_PLAYBACK);

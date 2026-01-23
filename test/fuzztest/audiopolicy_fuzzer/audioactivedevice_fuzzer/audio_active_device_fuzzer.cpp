@@ -169,7 +169,7 @@ void UpdateDeviceFuzzTest(FuzzedDataProvider& fdp)
     std::shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
     rendererChangeInfo->clientUID = GetData<int32_t>();
     rendererChangeInfo->createrUID = GetData<int32_t>();
-    rendererChangeInfo->sessionId = GetData<int32_t>();
+    rendererChangeInfo->streamId = GetData<int32_t>();
     audioActiveDevice->UpdateDevice(desc, reason, rendererChangeInfo);
     OnStop();
 }

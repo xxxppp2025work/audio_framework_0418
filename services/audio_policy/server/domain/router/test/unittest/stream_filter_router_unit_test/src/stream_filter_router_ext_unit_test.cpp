@@ -274,8 +274,8 @@ HWTEST_F(StreamFilterRouterExtUnitTest, GetRecordCaptureDevice_001, TestSize.Lev
     AudioPolicyService::GetAudioPolicyService().distributedRoutingInfo_ = distributedRoutingInfo;
     SourceType sourceType = SOURCE_TYPE_INVALID;
     int32_t clientUID = 1;
-    uint32_t sessionID = 1;
-    EXPECT_NE(streamFilterRouter_->GetRecordCaptureDevice(sourceType, clientUID, sessionID), nullptr);
+    uint32_t streamId = 1;
+    EXPECT_NE(streamFilterRouter_->GetRecordCaptureDevice(sourceType, clientUID, streamId), nullptr);
 }
 
 /**
@@ -293,8 +293,8 @@ HWTEST_F(StreamFilterRouterExtUnitTest, GetRecordCaptureDevice_002, TestSize.Lev
     AudioPolicyService::GetAudioPolicyService().distributedRoutingInfo_ = distributedRoutingInfo;
     SourceType sourceType = SOURCE_TYPE_INVALID;
     int32_t clientUID = 1;
-    uint32_t sessionID = 1;
-    EXPECT_NE(streamFilterRouter_->GetRecordCaptureDevice(sourceType, clientUID, sessionID), nullptr);
+    uint32_t streamId = 1;
+    EXPECT_NE(streamFilterRouter_->GetRecordCaptureDevice(sourceType, clientUID, streamId), nullptr);
 }
 
 /**
@@ -314,13 +314,13 @@ HWTEST_F(StreamFilterRouterExtUnitTest, GetRecordCaptureDevice_003, TestSize.Lev
     AudioPolicyService::GetAudioPolicyService().distributedRoutingInfo_ = distributedRoutingInfo;
     SourceType sourceType = SOURCE_TYPE_INVALID;
     int32_t clientUID = 1;
-    uint32_t sessionID = 1;
+    uint32_t streamId = 1;
     AudioDeviceManager::GetAudioDeviceManager().remoteRenderDevices_.clear();
-    EXPECT_NE(streamFilterRouter_->GetRecordCaptureDevice(sourceType, clientUID, sessionID), nullptr);
+    EXPECT_NE(streamFilterRouter_->GetRecordCaptureDevice(sourceType, clientUID, streamId), nullptr);
 
     AudioDeviceManager::GetAudioDeviceManager().remoteRenderDevices_.push_back(descriptor);
     sourceType = SOURCE_TYPE_MIC;
-    EXPECT_NE(streamFilterRouter_->GetRecordCaptureDevice(sourceType, clientUID, sessionID), nullptr);
+    EXPECT_NE(streamFilterRouter_->GetRecordCaptureDevice(sourceType, clientUID, streamId), nullptr);
 }
 
 /**
@@ -338,8 +338,8 @@ HWTEST_F(StreamFilterRouterExtUnitTest, GetRecordCaptureDevice_004, TestSize.Lev
     AudioPolicyService::GetAudioPolicyService().distributedRoutingInfo_ = distributedRoutingInfo;
     SourceType sourceType = SOURCE_TYPE_INVALID;
     int32_t clientUID = 1;
-    uint32_t sessionID = 1;
-    EXPECT_NE(streamFilterRouter_->GetRecordCaptureDevice(sourceType, clientUID, sessionID), nullptr);
+    uint32_t streamId = 1;
+    EXPECT_NE(streamFilterRouter_->GetRecordCaptureDevice(sourceType, clientUID, streamId), nullptr);
 }
 
 /**

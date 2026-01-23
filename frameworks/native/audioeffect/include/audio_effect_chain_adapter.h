@@ -48,16 +48,16 @@ typedef struct SessionInfoPack {
 
 int32_t EffectChainManagerProcess(char *sceneType, BufferAttr *bufferAttr);
 bool EffectChainManagerExist(const char *sceneType, const char *effectMode);
-int32_t EffectChainManagerCreateCb(const char *sceneType, const char *sessionID);
-int32_t EffectChainManagerReleaseCb(const char *sceneType, const char *sessionID);
+int32_t EffectChainManagerCreateCb(const char *sceneType, const char *streamId);
+int32_t EffectChainManagerReleaseCb(const char *sceneType, const char *streamId);
 int32_t EffectChainManagerMultichannelUpdate(const char *sceneType);
 uint32_t ConvertChLayoutToPaChMap(const uint64_t channelLayout, pa_channel_map *paMap);
-int32_t EffectChainManagerAddSessionInfo(const char *sceneType, const char *sessionID, SessionInfoPack pack);
+int32_t EffectChainManagerAddSessionInfo(const char *sceneType, const char *streamId, SessionInfoPack pack);
 int32_t EffectChainManagerInitCb(const char *sceneType);
 bool EffectChainManagerCheckEffectOffload();
-int32_t EffectChainManagerDeleteSessionInfo(const char *sceneType, const char *sessionID);
+int32_t EffectChainManagerDeleteSessionInfo(const char *sceneType, const char *streamId);
 int32_t EffectChainManagerReturnEffectChannelInfo(const char *sceneType, uint32_t *channels, uint64_t *channelLayout);
-int32_t EffectChainManagerVolumeUpdate(const char *sessionID);
+int32_t EffectChainManagerVolumeUpdate(const char *streamId);
 void EffectChainManagerEffectUpdate(void);
 bool EffectChainManagerSceneCheck(const char *sinkSceneType, const char *sceneType);
 uint32_t EffectChainManagerGetSceneCount(const char *sceneType);

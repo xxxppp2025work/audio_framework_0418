@@ -58,7 +58,7 @@ public:
 
     int32_t UpdatePosition() override;
 
-    int32_t GetAudioSessionID(uint32_t &sessionId) override;
+    int32_t GetAudioStreamID(uint32_t &streamId) override;
 
     int32_t Start() override;
 

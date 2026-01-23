@@ -26,14 +26,14 @@ public:
     static AudioStreamClientManager &GetInstance();
 
     /**
-    * @brief set stream volume by sessionId.
+    * @brief set stream volume by streamId.
     *
-    * @param sessionId stream sessionId.
+    * @param streamId stream streamId.
     * @param volume return stream volume.
     * @return Returns {@link SUCCESS} if the operation is successfully.
     * @test
     */
-    int32_t GetVolumeBySessionId(const uint32_t &sessionId, float &volume);
+    int32_t GetVolumeByStreamId(const uint32_t &streamId, float &volume);
 
     /**
      * @brief registers the renderer data transfer callback listener

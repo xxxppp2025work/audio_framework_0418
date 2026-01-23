@@ -35,27 +35,27 @@ public:
     // would be called only once
     int32_t ConfigCoreServiceProvider(const sptr<ICoreServiceProviderIpc> policyProvider);
 
-    int32_t ReloadCaptureSession(uint32_t sessionId, SessionOperation operation);
+    int32_t ReloadCaptureSession(uint32_t streamId, SessionOperation operation);
     uint32_t GetPaIndexByPortName(const std::string &portName);
-    int32_t UpdateSessionOperation(uint32_t sessionId, SessionOperation operation,
+    int32_t UpdateSessionOperation(uint32_t streamId, SessionOperation operation,
         SessionOperationMsg opMsg = SESSION_OP_MSG_DEFAULT);
     int32_t SetDefaultOutputDevice(
-        const DeviceType defaultOutputDevice, const uint32_t sessionID, const StreamUsage streamUsage, bool isRunning,
+        const DeviceType defaultOutputDevice, const uint32_t streamId, const StreamUsage streamUsage, bool isRunning,
         bool skipForce = false);
-    std::string GetAdapterNameBySessionId(uint32_t sessionId);
-    std::string GetModuleNameBySessionId(uint32_t sessionId);
-    int32_t GetProcessDeviceInfoBySessionId(uint32_t sessionId, AudioDeviceDescriptor &deviceInfo,
+    std::string GetAdapterNameBySessionId(uint32_t streamId);
+    std::string GetModuleNameBySessionId(uint32_t streamId);
+    int32_t GetProcessDeviceInfoBySessionId(uint32_t streamId, AudioDeviceDescriptor &deviceInfo,
         AudioStreamInfo &streamInfo, bool &isUltraFast, bool isReloadProcess);
-    uint32_t GenerateSessionId();
+    uint32_t GenerateStreamId();
     int32_t SetWakeUpAudioCapturerFromAudioServer(const AudioProcessConfig &config);
-    int32_t SetRendererTarget(uint32_t target, uint32_t lastTarget, uint32_t sessionId);
-    int32_t StartInjection(uint32_t sessionId);
-    void RemoveIdForInjector(uint32_t sessionId);
+    int32_t SetRendererTarget(uint32_t target, uint32_t lastTarget, uint32_t streamId);
+    int32_t StartInjection(uint32_t streamId);
+    void RemoveIdForInjector(uint32_t streamId);
     void ReleaseCaptureInjector();
-    void RebuildCaptureInjector(uint32_t sessionId);
+    void RebuildCaptureInjector(uint32_t streamId);
     int32_t A2dpOffloadGetRenderPosition(uint32_t &delayValue, uint64_t &sendDataSize, uint32_t &timeStamp);
     void OnCheckActiveMusicTime(const std::string &reason);
-    int32_t CaptureConcurrentCheck(uint32_t sessionID);
+    int32_t CaptureConcurrentCheck(uint32_t streamId);
 private:
     CoreServiceHandler();
     sptr<ICoreServiceProviderIpc> iCoreServiceProvider_ = nullptr;

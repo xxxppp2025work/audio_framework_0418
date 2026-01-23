@@ -45,14 +45,14 @@ public:
     }
 
     uint32_t GetOffloadSessionId(OffloadAdapter offloadAdapter);
-    void SetOffloadStatus(OffloadAdapter offloadAdapter, uint32_t sessionId);
-    void UnsetOffloadStatus(uint32_t sessionId);
+    void SetOffloadStatus(OffloadAdapter offloadAdapter, uint32_t streamId);
+    void UnsetOffloadStatus(uint32_t streamId);
     void HandlePowerStateChanged(PowerMgr::PowerState state);
-    void UpdateOffloadStatusFromUpdateTracker(uint32_t sessionId, RendererState state);
+    void UpdateOffloadStatusFromUpdateTracker(uint32_t streamId, RendererState state);
     void Dump(std::string &dumpString);
 
     // not offload related
-    std::vector<SinkInput> FilterSinkInputs(int32_t sessionId, std::vector<SinkInput> sinkInputs);
+    std::vector<SinkInput> FilterSinkInputs(int32_t streamId, std::vector<SinkInput> sinkInputs);
 
 private:
     AudioOffloadStream()
@@ -65,8 +65,8 @@ private:
     }
     ~AudioOffloadStream() {}
 
-    void SetOffloadStatusInternal(uint32_t sessionId, OffloadAdapter offloadAdapter);
-    void UnsetOffloadStatusInternal(uint32_t sessionId, OffloadAdapter offloadAdapter);
+    void SetOffloadStatusInternal(uint32_t streamId, OffloadAdapter offloadAdapter);
+    void UnsetOffloadStatusInternal(uint32_t streamId, OffloadAdapter offloadAdapter);
 
 private:
     IAudioPolicyInterface &audioPolicyManager_;

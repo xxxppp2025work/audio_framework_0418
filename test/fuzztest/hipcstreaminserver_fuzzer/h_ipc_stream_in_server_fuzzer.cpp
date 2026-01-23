@@ -59,8 +59,8 @@ void FuzzExecute(FuzzedDataProvider &provider)
 void ExecutePartOne(sptr<IpcStreamInServer> ptrIpcStreamStub, FuzzedDataProvider &provider)
 {
     ptrIpcStreamStub->Start();
-    uint32_t sessionId = provider.ConsumeIntegral<uint32_t>();
-    ptrIpcStreamStub->GetAudioSessionID(sessionId);
+    uint32_t streamId = provider.ConsumeIntegral<uint32_t>();
+    ptrIpcStreamStub->GetAudioStreamID(streamId);
     ptrIpcStreamStub->UpdatePosition();
     bool stopFlag = provider.ConsumeBool();
     ptrIpcStreamStub->Drain(stopFlag);

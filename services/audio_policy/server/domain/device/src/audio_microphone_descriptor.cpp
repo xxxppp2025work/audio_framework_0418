@@ -144,10 +144,10 @@ void AudioMicrophoneDescriptor::RemoveMicrophoneDescriptor(std::shared_ptr<Audio
     }
 }
 
-void AudioMicrophoneDescriptor::AddAudioCapturerMicrophoneDescriptor(int32_t sessionId, DeviceType devType)
+void AudioMicrophoneDescriptor::AddAudioCapturerMicrophoneDescriptor(int32_t streamId, DeviceType devType)
 {
     if (devType == DEVICE_TYPE_NONE) {
-        audioCaptureMicrophoneDescriptor_[sessionId] = new MicrophoneDescriptor(0, DEVICE_TYPE_INVALID);
+        audioCaptureMicrophoneDescriptor_[streamId] = new MicrophoneDescriptor(0, DEVICE_TYPE_INVALID);
         return;
     }
     auto isPresent = [&devType] (const sptr<MicrophoneDescriptor> &desc) {
@@ -157,14 +157,14 @@ void AudioMicrophoneDescriptor::AddAudioCapturerMicrophoneDescriptor(int32_t ses
 
     auto itr = std::find_if(connectedMicrophones_.begin(), connectedMicrophones_.end(), isPresent);
     if (itr != connectedMicrophones_.end()) {
-        audioCaptureMicrophoneDescriptor_[sessionId] = *itr;
+        audioCaptureMicrophoneDescriptor_[streamId] = *itr;
     }
 }
 
-vector<sptr<MicrophoneDescriptor>> AudioMicrophoneDescriptor::GetAudioCapturerMicrophoneDescriptors(int32_t sessionId)
+vector<sptr<MicrophoneDescriptor>> AudioMicrophoneDescriptor::GetAudioCapturerMicrophoneDescriptors(int32_t streamId)
 {
     vector<sptr<MicrophoneDescriptor>> descList = {};
-    const auto desc = audioCaptureMicrophoneDescriptor_.find(sessionId);
+    const auto desc = audioCaptureMicrophoneDescriptor_.find(streamId);
     if (desc != audioCaptureMicrophoneDescriptor_.end()) {
         sptr<MicrophoneDescriptor> micDesc = new (std::nothrow) MicrophoneDescriptor(desc->second);
         if (micDesc == nullptr) {
@@ -207,13 +207,13 @@ void AudioMicrophoneDescriptor::RemoveAudioCapturerMicrophoneDescriptor(int32_t 
         if (info->clientUID != uid && info->createrUID != uid) {
             continue;
         }
-        audioCaptureMicrophoneDescriptor_.erase(info->sessionId);
+        audioCaptureMicrophoneDescriptor_.erase(info->streamId);
     }
 }
 
-void AudioMicrophoneDescriptor::RemoveAudioCapturerMicrophoneDescriptorBySessionID(int32_t sessionID)
+void AudioMicrophoneDescriptor::RemoveAudioCapturerMicrophoneDescriptorBySessionID(int32_t streamId)
 {
-    audioCaptureMicrophoneDescriptor_.erase(sessionID);
+    audioCaptureMicrophoneDescriptor_.erase(streamId);
 }
 
 }

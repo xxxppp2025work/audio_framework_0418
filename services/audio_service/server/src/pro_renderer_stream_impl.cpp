@@ -494,7 +494,7 @@ void ProRendererStreamImpl::GetSpanSizePerFrame(size_t &spanSizeInFrame) const
 
 void ProRendererStreamImpl::SetStreamIndex(uint32_t index)
 {
-    AUDIO_INFO_LOG("Using index/sessionId %{public}d", index);
+    AUDIO_INFO_LOG("Using index/streamId %{public}d", index);
     streamIndex_ = index;
 }
 
@@ -565,7 +565,7 @@ int32_t ProRendererStreamImpl::Peek(std::vector<char> *audioBuffer, int32_t &ind
     int32_t result = SUCCESS;
     bool sendDataEnabled = sendDataEnabled_.load();
     CHECK_AND_RETURN_RET_LOG(sendDataEnabled, ERR_OPERATION_FAILED,
-        "Send data disabled, sessionId %{public}u", streamIndex_);
+        "Send data disabled, streamId %{public}u", streamIndex_);
     if (isBlock_) {
         return ERR_WRITE_BUFFER;
     }

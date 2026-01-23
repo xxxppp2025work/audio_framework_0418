@@ -117,7 +117,7 @@ HWTEST_F(AudioServerDumpUnitTest, AudioServerPlaybackSinkDump_002, TestSize.Leve
     int32_t res = audioServerDump.Initialize();
     ASSERT_EQ(res, AUDIO_DUMP_SUCCESS) << "Initialize failed, server may not start!";
     InputOutputInfo testPlaybackSinkDump = {
-        .sessionId = "test_sessionId",
+        .streamId = "test_streamId",
         .applicationName = "test_app",
         .processId = "test_processId_1",
         .userId = 1,
@@ -165,7 +165,7 @@ HWTEST_F(AudioServerDumpUnitTest, AudioServerRecordSourceDump_002, TestSize.Leve
     int32_t res = audioServerDump.Initialize();
     ASSERT_EQ(res, AUDIO_DUMP_SUCCESS) << "Initialize failed, server may not start!";
     InputOutputInfo testRecordSourceDump = {
-        .sessionId = "AudioServerRecordSourceDump_002",
+        .streamId = "AudioServerRecordSourceDump_002",
         .applicationName = "RecordSourceDump",
         .processId = "test_processId_2",
         .userId = 1,
@@ -755,7 +755,7 @@ HWTEST_F(AudioServerDumpUnitTest, AudioServerPASinkInputInfoCallback_001, TestSi
     pa_proplist_sets(proplist, "application.name", "test_name");
     pa_proplist_sets(proplist, "application.process.id", "process_id");
     pa_proplist_sets(proplist, "application.process.user", "123");
-    pa_proplist_sets(proplist, "stream.sessionID", "session_id");
+    pa_proplist_sets(proplist, "stream.sessionID", "stream_id");
     pa_proplist_sets(proplist, "stream.startTime", "session_start_time");
     pa_proplist_sets(proplist, "stream.privacyType", "test_type");
 
@@ -772,7 +772,7 @@ HWTEST_F(AudioServerDumpUnitTest, AudioServerPASinkInputInfoCallback_001, TestSi
     EXPECT_EQ("test_name", newInfo.applicationName);
     EXPECT_EQ("process_id", newInfo.processId);
     EXPECT_EQ(0, newInfo.userId);
-    EXPECT_EQ("session_id", newInfo.sessionId);
+    EXPECT_EQ("stream_id", newInfo.streamId);
     EXPECT_EQ("session_start_time", newInfo.sessionStartTime);
     EXPECT_EQ("test_type", newInfo.privacyType);
 }
@@ -933,7 +933,7 @@ HWTEST_F(AudioServerDumpUnitTest, AudioServerPASourceOutputInfoCallback_001, Tes
     pa_proplist_sets(proplist, "application.name", "test_name");
     pa_proplist_sets(proplist, "application.process.id", "process_id");
     pa_proplist_sets(proplist, "application.process.user", "123");
-    pa_proplist_sets(proplist, "stream.sessionID", "session_id");
+    pa_proplist_sets(proplist, "stream.sessionID", "stream_id");
     pa_proplist_sets(proplist, "stream.startTime", "session_start_time");
     pa_proplist_sets(proplist, "stream.privacyType", "test_type");
 
@@ -948,7 +948,7 @@ HWTEST_F(AudioServerDumpUnitTest, AudioServerPASourceOutputInfoCallback_001, Tes
     EXPECT_EQ("test_name", newInfo.applicationName);
     EXPECT_EQ("process_id", newInfo.processId);
     EXPECT_EQ(0, newInfo.userId);
-    EXPECT_EQ("session_id", newInfo.sessionId);
+    EXPECT_EQ("stream_id", newInfo.streamId);
     EXPECT_EQ("session_start_time", newInfo.sessionStartTime);
     EXPECT_EQ("test_type", newInfo.privacyType);
 }

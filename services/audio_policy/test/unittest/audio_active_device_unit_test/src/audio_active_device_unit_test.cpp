@@ -67,7 +67,7 @@ HWTEST_F(AudioActiveDeviceUnitTest, AudioActiveDeviceUnitTest_003, TestSize.Leve
     std::shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
     rendererChangeInfo->clientUID = 1001;
     rendererChangeInfo->createrUID = 1001;
-    rendererChangeInfo->sessionId = 2001;
+    rendererChangeInfo->streamId = 2001;
 
     audioActiveDevice->UpdateDevice(desc, reason, rendererChangeInfo);
     EXPECT_NE(rendererChangeInfo, nullptr);
@@ -86,7 +86,7 @@ HWTEST_F(AudioActiveDeviceUnitTest, AudioActiveDeviceUnitTest_004, TestSize.Leve
     std::shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
     rendererChangeInfo->clientUID = 1001;
     rendererChangeInfo->createrUID = 1001;
-    rendererChangeInfo->sessionId = 2001;
+    rendererChangeInfo->streamId = 2001;
 
     audioActiveDevice->UpdateDevice(desc, reason, rendererChangeInfo);
     EXPECT_NE(rendererChangeInfo, nullptr);

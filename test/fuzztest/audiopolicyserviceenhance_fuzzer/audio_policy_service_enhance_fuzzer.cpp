@@ -135,8 +135,8 @@ void AudioPolicyServiceEnhanceOneFuzzTest(FuzzedDataProvider& fdp)
 
     AudioCapturerInfo capturerInfo;
     AudioStreamInfo streamInfo;
-    uint32_t sessionId = GetData<uint32_t>();
-    GetServerPtr()->audioPolicyService_.NotifyCapturerAdded(capturerInfo, streamInfo, sessionId);
+    uint32_t streamId = GetData<uint32_t>();
+    GetServerPtr()->audioPolicyService_.NotifyCapturerAdded(capturerInfo, streamInfo, streamId);
 
     AudioDeviceDescriptor deviceDescriptor;
     deviceDescriptor.deviceType_ = GetData<DeviceType>();
@@ -206,7 +206,7 @@ void AudioPolicyServiceEnhanceThreeFuzzTest(FuzzedDataProvider& fdp)
 void AudioPolicyServiceEnhanceFourFuzzTest(FuzzedDataProvider& fdp)
 {
     int32_t clientUid = GetData<int32_t>();
-    int32_t sessionId = GetData<int32_t>();
+    int32_t streamId = GetData<int32_t>();
 
     std::vector<AudioPin> audioPin = {
         AUDIO_PIN_NONE,
@@ -262,8 +262,8 @@ void AudioPolicyServiceEnhanceFiveFuzzTest(FuzzedDataProvider& fdp)
     AudioVolumeType streamType = GetData<AudioVolumeType>();
     DeviceType deviceType = GetData<DeviceType>();
 
-    uint64_t sessionID = GetData<uint32_t>();
-    GetServerPtr()->audioPolicyService_.audioCapturerSession_.OnCapturerSessionRemoved(sessionID);
+    uint64_t streamId = GetData<uint32_t>();
+    GetServerPtr()->audioPolicyService_.audioCapturerSession_.OnCapturerSessionRemoved(streamId);
     GetServerPtr()->audioPolicyService_.audioCapturerSession_.HandleRemainingSource();
     AudioDeviceDescriptor inputDevice;
     AudioDeviceDescriptor outputDevice;
@@ -312,15 +312,15 @@ void AudioPolicyServiceEnhanceSevenFuzzTest(FuzzedDataProvider& fdp)
     GetServerPtr()->audioPolicyService_.audioVolumeManager_.ringerModeMute_ = false;
 
     std::string deviceAddress = "";
-    vector<int32_t> sessionIds = {0};
-    GetServerPtr()->audioPolicyService_.audioA2dpOffloadManager_->ConnectA2dpOffload(deviceAddress, sessionIds);
+    vector<int32_t> streamIds = {0};
+    GetServerPtr()->audioPolicyService_.audioA2dpOffloadManager_->ConnectA2dpOffload(deviceAddress, streamIds);
 
     A2dpOffloadConnectionState currentOffloadConnectionState = GetData<A2dpOffloadConnectionState>();
     GetServerPtr()->audioPolicyService_.audioA2dpOffloadManager_->
         audioA2dpOffloadFlag_.SetCurrentOffloadConnectedState(currentOffloadConnectionState);
 
-    int32_t sessionId = GetData<uint32_t>();
-    GetServerPtr()->audioPolicyService_.audioA2dpOffloadManager_->IsA2dpOffloadConnecting(sessionId);
+    int32_t streamId = GetData<uint32_t>();
+    GetServerPtr()->audioPolicyService_.audioA2dpOffloadManager_->IsA2dpOffloadConnecting(streamId);
 
     EventFwk::CommonEventData eventData;
     GetServerPtr()->audioPolicyService_.OnReceiveEvent(eventData);

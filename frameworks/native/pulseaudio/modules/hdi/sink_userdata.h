@@ -85,7 +85,7 @@ struct Userdata {
     bool isLimiterCreated;
     uint32_t performMonitorIndex;
     struct {
-        int32_t sessionID;
+        int32_t streamId;
         bool firstWriteHdi; // for set volume onstart, avoid mute
         pa_usec_t pos;
         pa_usec_t hdiPos;

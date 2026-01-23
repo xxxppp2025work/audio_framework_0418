@@ -274,8 +274,8 @@ bool HpaeRenderEffectNode::OffloadRendererCheckNotifyEffect(const HpaeSinkInfo &
 
 int32_t HpaeRenderEffectNode::CreateAudioEffectChain(HpaeNodeInfo &nodeInfo)
 {
-    AUDIO_INFO_LOG("sessionID is %{public}u, sceneType is %{public}d",
-        nodeInfo.sessionId, nodeInfo.effectInfo.effectScene);
+    AUDIO_INFO_LOG("streamId is %{public}u, sceneType is %{public}d",
+        nodeInfo.streamId, nodeInfo.effectInfo.effectScene);
     // todo: if boot music, do not create audio effect
     AudioEffectChainManager *audioEffectChainManager = AudioEffectChainManager::GetInstance();
     CHECK_AND_RETURN_RET_LOG(audioEffectChainManager != nullptr, ERR_INVALID_HANDLE, "null audioEffectChainManager");
@@ -285,7 +285,7 @@ int32_t HpaeRenderEffectNode::CreateAudioEffectChain(HpaeNodeInfo &nodeInfo)
         audioSupportedSceneTypes.end()) {
         sceneType = audioSupportedSceneTypes.at(nodeInfo.effectInfo.effectScene);
     }
-    if (!audioEffectChainManager->CheckAndAddSessionID(std::to_string(nodeInfo.sessionId))) {
+    if (!audioEffectChainManager->CheckAndAddSessionID(std::to_string(nodeInfo.streamId))) {
         return SUCCESS;
     }
     audioEffectChainManager->UpdateSceneTypeList(sceneType, ADD_SCENE_TYPE);
@@ -294,15 +294,15 @@ int32_t HpaeRenderEffectNode::CreateAudioEffectChain(HpaeNodeInfo &nodeInfo)
     }
     int32_t ret = audioEffectChainManager->CreateAudioEffectChainDynamic(sceneType);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "create effect chain fail");
-    AUDIO_INFO_LOG("Success, sessionID is %{public}u, sceneType is %{public}d",
-        nodeInfo.sessionId, nodeInfo.effectInfo.effectScene);
+    AUDIO_INFO_LOG("Success, streamId is %{public}u, sceneType is %{public}d",
+        nodeInfo.streamId, nodeInfo.effectInfo.effectScene);
     return SUCCESS;
 }
 
 int32_t HpaeRenderEffectNode::ReleaseAudioEffectChain(HpaeNodeInfo &nodeInfo)
 {
-    AUDIO_INFO_LOG("sessionID is %{public}u, sceneType is %{public}d",
-        nodeInfo.sessionId, nodeInfo.effectInfo.effectScene);
+    AUDIO_INFO_LOG("streamId is %{public}u, sceneType is %{public}d",
+        nodeInfo.streamId, nodeInfo.effectInfo.effectScene);
     // todo: if boot music, do not release audio effect
     AudioEffectChainManager *audioEffectChainManager = AudioEffectChainManager::GetInstance();
     CHECK_AND_RETURN_RET_LOG(audioEffectChainManager != nullptr, ERR_INVALID_HANDLE, "null audioEffectChainManager");
@@ -312,7 +312,7 @@ int32_t HpaeRenderEffectNode::ReleaseAudioEffectChain(HpaeNodeInfo &nodeInfo)
         audioSupportedSceneTypes.end()) {
         sceneType = audioSupportedSceneTypes.at(nodeInfo.effectInfo.effectScene);
     }
-    if (!audioEffectChainManager->CheckAndRemoveSessionID(std::to_string(nodeInfo.sessionId))) {
+    if (!audioEffectChainManager->CheckAndRemoveSessionID(std::to_string(nodeInfo.streamId))) {
         return SUCCESS;
     }
     audioEffectChainManager->UpdateSceneTypeList(sceneType, REMOVE_SCENE_TYPE);
@@ -321,15 +321,15 @@ int32_t HpaeRenderEffectNode::ReleaseAudioEffectChain(HpaeNodeInfo &nodeInfo)
     }
     int32_t ret = audioEffectChainManager->ReleaseAudioEffectChainDynamic(sceneType);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "release effect chain fail");
-    AUDIO_INFO_LOG("Success, sessionID is %{public}u, sceneType is %{public}d",
-        nodeInfo.sessionId, nodeInfo.effectInfo.effectScene);
+    AUDIO_INFO_LOG("Success, streamId is %{public}u, sceneType is %{public}d",
+        nodeInfo.streamId, nodeInfo.effectInfo.effectScene);
     return SUCCESS;
 }
 
 void HpaeRenderEffectNode::ModifyAudioEffectChainInfo(HpaeNodeInfo &nodeInfo,
     ModifyAudioEffectChainInfoReason reason)
 {
-    std::string sessionID = std::to_string(nodeInfo.sessionId);
+    std::string streamId = std::to_string(nodeInfo.streamId);
     std::string sceneType = "EFFECT_NONE";
     const std::unordered_map<AudioEffectScene, std::string> &audioSupportedSceneTypes = GetSupportedSceneType();
     if (audioSupportedSceneTypes.find(nodeInfo.effectInfo.effectScene) !=
@@ -354,11 +354,11 @@ void HpaeRenderEffectNode::ModifyAudioEffectChainInfo(HpaeNodeInfo &nodeInfo,
             info.channelLayout = nodeInfo.channelLayout;
             info.streamUsage = nodeInfo.effectInfo.streamUsage;
             info.systemVolumeType = static_cast<int32_t>(nodeInfo.effectInfo.systemVolumeType);
-            ret = AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(sessionID, info);
+            ret = AudioEffectChainManager::GetInstance()->SessionInfoMapAdd(streamId, info);
             break;
         }
         case REMOVE_AUDIO_EFFECT_CHAIN_INFO:
-            ret = AudioEffectChainManager::GetInstance()->SessionInfoMapDelete(sceneType, sessionID);
+            ret = AudioEffectChainManager::GetInstance()->SessionInfoMapDelete(sceneType, streamId);
             break;
         default:
             break;
@@ -458,11 +458,11 @@ bool HpaeRenderEffectNode::IsByPassEffectZeroVolume(HpaePcmBuffer *pcmBuffer)
     return isByPassEffect_;
 }
 
-void HpaeRenderEffectNode::InitEffectBuffer(const uint32_t sessionId)
+void HpaeRenderEffectNode::InitEffectBuffer(const uint32_t streamId)
 {
     AudioEffectChainManager *audioEffectChainManager = AudioEffectChainManager::GetInstance();
     CHECK_AND_RETURN_LOG(audioEffectChainManager != nullptr, "null audioEffectChainManager");
-    audioEffectChainManager->InitEffectBuffer(std::to_string(sessionId));
+    audioEffectChainManager->InitEffectBuffer(std::to_string(streamId));
 }
 
 void HpaeRenderEffectNode::InitEffectBufferFromDisConnect(const bool isNeedInitEffectBuffer)
@@ -474,11 +474,11 @@ void HpaeRenderEffectNode::InitEffectBufferFromDisConnect(const bool isNeedInitE
     AUDIO_INFO_LOG("sceneType:%{public}s", sceneType_.c_str());
 }
 
-uint64_t HpaeRenderEffectNode::GetLatency(uint32_t sessionId)
+uint64_t HpaeRenderEffectNode::GetLatency(uint32_t streamId)
 {
     AudioEffectChainManager *audioEffectChainManager = AudioEffectChainManager::GetInstance();
     CHECK_AND_RETURN_RET_LOG(audioEffectChainManager != nullptr, 0, "null audioEffectChainManager");
-    return audioEffectChainManager->GetLatency(std::to_string(sessionId)) * AUDIO_US_PER_MS;
+    return audioEffectChainManager->GetLatency(std::to_string(streamId)) * AUDIO_US_PER_MS;
 }
 } // namespace HPAE
 } // namespace AudioStandard

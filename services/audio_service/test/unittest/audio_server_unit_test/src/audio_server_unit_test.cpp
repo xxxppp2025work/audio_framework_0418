@@ -80,7 +80,7 @@ public:
         const AudioRendererDataTransferStateChangeInfo &info) override {}
 
     void OnMuteStateChange(const int32_t &callbackId, const int32_t &uid,
-        const uint32_t &sessionId, const bool &isMuted) override {}
+        const uint32_t &streamId, const bool &isMuted) override {}
 };
 
 class WakeUpSourceCallbackTest : public WakeUpSourceCallback {
@@ -2032,7 +2032,7 @@ HWTEST_F(AudioServerUnitTest, OnDataTransferStateChange_002, TestSize.Level1)
     int32_t callbackId = 1;
     AudioRendererDataTransferStateChangeInfo info;
     info.clientUID = 1000;
-    info.sessionId = 1;
+    info.streamId = 1;
     info.streamUsage = StreamUsage::STREAM_USAGE_MEDIA;
     info.stateChangeType = DataTransferStateChangeType::AUDIO_STREAM_START;
     info.isBackground = false;
@@ -2500,8 +2500,8 @@ HWTEST_F(AudioServerUnitTest, AudioServerSetRenderWhitelist_001, TestSize.Level2
 HWTEST_F(AudioServerUnitTest, GenerateSessionId_001, TestSize.Level1)
 {
     EXPECT_NE(nullptr, audioServer);
-    uint32_t sessionId = 0;
-    int32_t ret = audioServer->GenerateSessionId(sessionId);
+    uint32_t streamId = 0;
+    int32_t ret = audioServer->GenerateStreamId(streamId);
     EXPECT_EQ(ERROR, ret);
 }
 
@@ -2529,11 +2529,11 @@ HWTEST_F(AudioServerUnitTest, OnMuteStateChange_001, TestSize.Level1)
 {
     EXPECT_NE(nullptr, audioServer);
     int32_t uid = 0;
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
     bool isMuted = true;
 
     audioServer->audioDataTransferCbMap_.clear();
-    audioServer->OnMuteStateChange(0, 0, uid, sessionId, isMuted);
+    audioServer->OnMuteStateChange(0, 0, uid, streamId, isMuted);
     EXPECT_EQ(audioServer->audioDataTransferCbMap_.size(), 0);
 }
 
@@ -2548,7 +2548,7 @@ HWTEST_F(AudioServerUnitTest, OnMuteStateChange_002, TestSize.Level1)
     EXPECT_NE(nullptr, audioServer);
     int32_t callbackId = 1;
     int32_t uid = 0;
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
     bool isMuted = true;
 
     audioServer->audioDataTransferCbMap_.clear();
@@ -2556,7 +2556,7 @@ HWTEST_F(AudioServerUnitTest, OnMuteStateChange_002, TestSize.Level1)
         std::make_shared<DataTransferStateChangeCallbackInnerTest>();
     int32_t pid = IPCSkeleton::GetCallingPid();
     audioServer->audioDataTransferCbMap_[pid] = callback;
-    audioServer->OnMuteStateChange(pid, callbackId, uid, sessionId, isMuted);
+    audioServer->OnMuteStateChange(pid, callbackId, uid, streamId, isMuted);
     audioServer->audioDataTransferCbMap_.clear();
     EXPECT_EQ(audioServer->audioDataTransferCbMap_.size(), 0);
 }

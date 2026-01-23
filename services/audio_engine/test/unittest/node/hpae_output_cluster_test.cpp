@@ -90,7 +90,7 @@ HWTEST_F(HpaeOutputClusterTest, constructHpaeOutputClusterNode, TestSize.Level0)
     HpaeNodeInfo nodeInfo;
     nodeInfo.nodeId = NODE_ID;
     nodeInfo.frameLen = FRAME_LEN;
-    nodeInfo.sessionId = SESSION_ID_1;
+    nodeInfo.streamId = SESSION_ID_1;
     nodeInfo.samplingRate = SAMPLE_RATE_48000;
     nodeInfo.channels = STEREO;
     nodeInfo.format = SAMPLE_F32LE;
@@ -107,7 +107,7 @@ HWTEST_F(HpaeOutputClusterTest, constructHpaeOutputClusterNode, TestSize.Level0)
     EXPECT_EQ(hpaeSinkInputNode.use_count(), NUM_TWO);
     EXPECT_EQ(hpaeoutputCluster->GetConverterNodeCount(), 1);
     nodeInfo.frameLen = FRAME_LEN_2;
-    nodeInfo.sessionId = SESSION_ID_2;
+    nodeInfo.streamId = SESSION_ID_2;
     nodeInfo.samplingRate = SAMPLE_RATE_44100;
     std::shared_ptr<HpaeSinkInputNode> hpaeSinkInputNode1 = std::make_shared<HpaeSinkInputNode>(nodeInfo);
     hpaeoutputCluster->Connect(hpaeSinkInputNode1);
@@ -122,13 +122,13 @@ HWTEST_F(HpaeOutputClusterTest, testHpaeWriteDataOutSessionTest, TestSize.Level0
     HpaeSinkInfo dummySinkInfo;
     InitHpaeWriteDataOutSessionTest(nodeInfo, dummySinkInfo);
     std::shared_ptr<HpaeOutputCluster> hpaeOutputCluster = std::make_shared<HpaeOutputCluster>(nodeInfo);
-    nodeInfo.sessionId = SESSION_ID_1;
+    nodeInfo.streamId = SESSION_ID_1;
     nodeInfo.streamType = STREAM_MUSIC;
     if (hpaeOutputCluster->mixerNode_) {
         hpaeOutputCluster->mixerNode_->limiter_ = nullptr;
     }
     std::shared_ptr<HpaeSinkInputNode> musicSinkInputNode = std::make_shared<HpaeSinkInputNode>(nodeInfo);
-    nodeInfo.sessionId = SESSION_ID_2;
+    nodeInfo.streamId = SESSION_ID_2;
     nodeInfo.streamType = STREAM_RING;
     std::shared_ptr<HpaeSinkInputNode> ringSinkInputNode = std::make_shared<HpaeSinkInputNode>(nodeInfo);
     nodeInfo.sceneType = HPAE_SCENE_MUSIC;

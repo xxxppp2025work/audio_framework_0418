@@ -110,7 +110,7 @@ void HpaeRemoteSinkOutputNode::DoProcess()
     auto format = "bit[" + std::to_string(GetBitWidth()) + "]";
     Trace trace("HpaeRemoteSinkOutputNode::DoProcess " + rate + ch + len + format);
     if (audioRendererSink_ == nullptr) {
-        AUDIO_WARNING_LOG("audioRendererSink_ is nullptr sessionId: %{public}u", GetSessionId());
+        AUDIO_WARNING_LOG("audioRendererSink_ is nullptr streamId: %{public}u", GetStreamId()());
         return;
     }
     std::vector<HpaePcmBuffer *> &outputVec = inputStream_.ReadPreOutputData();

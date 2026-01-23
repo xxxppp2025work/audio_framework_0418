@@ -57,7 +57,7 @@ public:
     void SetClientID(int32_t clientPid, int32_t clientUid, uint32_t appTokenId, uint64_t fullTokenId) override;
 
     int32_t UpdatePlaybackCaptureConfig(const AudioPlaybackCaptureConfig &config) override;
-    int32_t RequestUserPrivacyAuthority(uint32_t sessionId) override;
+    int32_t RequestUserStreamAuthority(uint32_t streamId) override;
     void SetPlaybackCaptureStartStateCallback(
         const std::shared_ptr<AudioCapturerOnPlaybackCaptureStartCallback> &callback) override;
     void SetRendererInfo(const AudioRendererInfo &rendererInfo) override;
@@ -67,7 +67,7 @@ public:
         const std::shared_ptr<AudioClientTracker> &proxyObj,
         const AudioPlaybackCaptureConfig &config = AudioPlaybackCaptureConfig()) override;
     int32_t GetAudioStreamInfo(AudioStreamParams &info) override;
-    int32_t GetAudioSessionID(uint32_t &sessionID) override;
+    int32_t GetAudioStreamID(uint32_t &streamId) override;
     void GetAudioPipeType(AudioPipeType &pipeType) override;
     State GetState() override;
     bool GetAudioTime(Timestamp &timestamp, Timestamp::Timestampbase base) override;
@@ -278,7 +278,7 @@ private:
 
     int32_t RegisterSpatializationStateEventListener();
 
-    int32_t UnregisterSpatializationStateEventListener(uint32_t sessionID);
+    int32_t UnregisterSpatializationStateEventListener(uint32_t streamId);
 
     void FirstFrameProcess();
 
@@ -336,7 +336,7 @@ private:
 private:
     AudioStreamType eStreamType_ = AudioStreamType::STREAM_DEFAULT;
     int32_t appUid_ = 0;
-    uint32_t sessionId_ = 0;
+    uint32_t streamId_ = 0;
     int32_t clientPid_ = -1;
     int32_t clientUid_ = -1;
     uint32_t appTokenId_ = 0;

@@ -167,10 +167,10 @@ void EffectChainManagerCreateCbFuzzTest()
     const char *sceneType = SCENETYPEMUSIC;
     EffectChainManagerInitCb(sceneType);
 
-    const char *sessionid = SESSIONIDDEFAULT;
+    const char *streamId = SESSIONIDDEFAULT;
     EffectChainManagerCreateCb(sceneType, sessionid);
     EffectChainManagerReleaseCb(sceneType, sessionid);
-    sessionid = "";
+    streamId = "";
     EffectChainManagerCreateCb(sceneType, sessionid);
     EffectChainManagerReleaseCb(sceneType, sessionid);
 #endif
@@ -320,8 +320,8 @@ void AudioEnhanceChainManagerFuzzTest(AudioEnhanceChainManager *audioEnhanceChai
     audioEnhanceChainMananger->GetAudioEnhanceProperty(propertyArray);
     audioEnhanceChainMananger->ResetInfo();
     audioEnhanceChainMananger->SetInputDevice(DEFAULT_CHANNEL, newDeviceType);
-    uint32_t sessionId = GetData<uint32_t>();
-    audioEnhanceChainMananger->SetStreamVolumeInfo(sessionId, 0);
+    uint32_t streamId = GetData<uint32_t>();
+    audioEnhanceChainMananger->SetStreamVolumeInfo(streamId, 0);
     std::string mainKey = "mainKey";
     std::string subKey = "subKey";
     std::string extraSceneType = "extraSceneType";
@@ -634,8 +634,8 @@ void AudioEffectChainEffectDspVolumeUpdateFuzzTest()
         audioEffectChainManager->CreateAudioEffectChain(sceneType, GetData<bool>());
     audioEffectChainManager->sceneTypeToEffectChainMap_.insert({sceneTypeAndDeviceKey, audioEffectChain});
     audioEffectChainManager->InitAudioEffectChainDynamic(sceneType);
-    const std::string sessionID = "12345";
-    audioEffectChainManager->SessionInfoMapAdd(sessionID, DEFAULT_INFO);
+    const std::string streamId = "12345";
+    audioEffectChainManager->SessionInfoMapAdd(streamId, DEFAULT_INFO);
     std::shared_ptr<AudioEffectVolume> audioEffectVolume = std::make_shared<AudioEffectVolume>();
     audioEffectChainManager->EffectDspVolumeUpdate(audioEffectVolume);
 }
@@ -839,8 +839,8 @@ void AudioEffectChainUpdateStreamUsageFuzzTest()
 
     audioEffectChainManager->InitAudioEffectChainManager(DEFAULT_EFFECT_CHAINS,
         DEFAULT_EFFECT_CHAIN_MANAGER_PARAM, DEFAULT_EFFECT_LIBRARY_LIST);
-    const std::string sessionID = "12345";
-    audioEffectChainManager->SessionInfoMapAdd(sessionID, DEFAULT_INFO);
+    const std::string streamId = "12345";
+    audioEffectChainManager->SessionInfoMapAdd(streamId, DEFAULT_INFO);
     const char *sceneType = "SCENE_MUSIC";
     std::string sceneTypeAndDeviceKey = "SCENE_MUSIC_&_DEVICE_TYPE_SPEAKER";
     audioEffectChainManager->sceneTypeToSpecialEffectSet_.insert(sceneType);

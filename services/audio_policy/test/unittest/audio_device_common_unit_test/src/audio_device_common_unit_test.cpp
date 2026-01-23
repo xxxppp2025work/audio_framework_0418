@@ -637,11 +637,11 @@ HWTEST_F(AudioDeviceCommonUnitTest, AudioDeviceCommon_056, TestSize.Level1)
 {
     AudioDeviceCommon& audioDeviceCommon = AudioDeviceCommon::GetInstance();
     int32_t callerPid = 0;
-    int32_t sessionId = 0;
+    int32_t streamId = 0;
     int32_t streamFlag = 0;
     AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReason::UNKNOWN;
     audioDeviceCommon.audioPolicyServerHandler_ = std::make_shared<AudioPolicyServerHandler>();
-    audioDeviceCommon.TriggerRecreateRendererStreamCallback(callerPid, sessionId, streamFlag, reason);
+    audioDeviceCommon.TriggerRecreateRendererStreamCallback(callerPid, streamId, streamFlag, reason);
     EXPECT_EQ(true, audioDeviceCommon.audioPolicyServerHandler_ != nullptr);
 }
 

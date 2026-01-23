@@ -71,10 +71,10 @@ public:
     static AudioPerformanceMonitor &GetInstance();
 
     // silence Monitor records if server gets valid data from client
-    void RecordSilenceState(uint32_t sessionId, bool isSilence, AudioPipeType pipeType, uint32_t uid);
-    void StartSilenceMonitor(uint32_t sessionId, uint32_t tokenId);
-    void PauseSilenceMonitor(uint32_t sessionId);
-    void DeleteSilenceMonitor(uint32_t sessionId);
+    void RecordSilenceState(uint32_t streamId, bool isSilence, AudioPipeType pipeType, uint32_t uid);
+    void StartSilenceMonitor(uint32_t streamId, uint32_t tokenId);
+    void PauseSilenceMonitor(uint32_t streamId);
+    void DeleteSilenceMonitor(uint32_t streamId);
 
     void ReportWriteSlow(AdapterType adapterType, int32_t overtimeMs);
     // overTime Monitor records the interval between two writes to HAL
@@ -86,14 +86,14 @@ public:
 private:
     // all public funcs should hold this mutex
     std::mutex monitorMutex_;
-    std::map<uint32_t /*sessionId*/, FrameRecordInfo> silenceDetectMap_{};
+    std::map<uint32_t /*streamId*/, FrameRecordInfo> silenceDetectMap_{};
     std::map<AdapterType, int64_t /*lastWrittenTimeStamp*/> overTimeDetectMap_{};
 
     void JudgeNoise(uint32_t index, bool curState, uint32_t uid);
     void ReportEvent(DetectEvent reasonCode, int32_t periodMs, AudioPipeType pipeType, AdapterType adapterType,
-        uint32_t uid = 0, uint32_t sessionId = 0);
+        uint32_t uid = 0, uint32_t streamId = 0);
     std::string GetRunningHapNames(AdapterType adapterType);
-    void NotifyXperf(int32_t faultcode, uint32_t uid, uint32_t sessionId);
+    void NotifyXperf(int32_t faultcode, uint32_t uid, uint32_t streamId);
     int64_t silenceLastReportTime_ = -1;
     int64_t overTimeLastReportTime_ = -1;
 

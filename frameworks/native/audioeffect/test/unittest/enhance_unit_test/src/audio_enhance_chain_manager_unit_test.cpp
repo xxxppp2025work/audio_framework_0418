@@ -245,9 +245,9 @@ HWTEST_F(AudioEnhanceChainManagerUnitTest, SetVolumeInfoSucc, TestSize.Level1)
     const float systemVol = 0.2;
     EXPECT_EQ(manager_->SetVolumeInfo(STREAM_SYSTEM, systemVol), SUCCESS);
 
-    const uint32_t sessionId = 0x6789;
+    const uint32_t streamId = 0x6789;
     const float streamVol = 0.5;
-    EXPECT_EQ(manager_->SetStreamVolumeInfo(sessionId, streamVol), SUCCESS);
+    EXPECT_EQ(manager_->SetStreamVolumeInfo(streamId, streamVol), SUCCESS);
 }
 
 HWTEST_F(AudioEnhanceChainManagerUnitTest, SetMicrophoneMuteInfoSucc, TestSize.Level1)

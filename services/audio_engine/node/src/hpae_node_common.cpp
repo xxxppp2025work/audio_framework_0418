@@ -486,7 +486,7 @@ void TransStreamInfoToStreamDumpInfo(const std::unordered_map<uint32_t, HpaeSess
             std::string config;
             TransDeviceInfoToString(sessionInfo.streamInfo, config);
             return HpaeInputOutputInfo {
-                .sessionId = sessionInfo.streamInfo.sessionId,
+                .streamId = sessionInfo.streamInfo.streamId,
                 .deviceName = sessionInfo.streamInfo.deviceName,
                 .uid = sessionInfo.streamInfo.uid,
                 .pid = sessionInfo.streamInfo.pid,
@@ -574,7 +574,7 @@ void ConfigNodeInfo(HpaeNodeInfo &nodeInfo, const HpaeStreamInfo &streamInfo)
     nodeInfo.format = streamInfo.format;
     nodeInfo.frameLen = streamInfo.frameLen;
     nodeInfo.streamType = streamInfo.streamType;
-    nodeInfo.sessionId = streamInfo.sessionId;
+    nodeInfo.streamId = streamInfo.streamId;
     nodeInfo.customSampleRate = streamInfo.customSampleRate;
     nodeInfo.channelLayout = static_cast<AudioChannelLayout>(streamInfo.channelLayout);
     nodeInfo.samplingRate = static_cast<AudioSamplingRate>(streamInfo.samplingRate);

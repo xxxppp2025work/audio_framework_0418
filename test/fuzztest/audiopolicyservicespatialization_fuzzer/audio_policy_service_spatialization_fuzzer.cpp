@@ -46,7 +46,7 @@ void AudioSpatializationServiceFuzzTest(const uint8_t *rawData, size_t size)
     g_audioSpatializationService->SetHeadTrackingEnabled(selectedAudioDevice, true);
     g_audioSpatializationService->HandleHeadTrackingEnabledChange(selectedAudioDevice, true);
 
-    uint32_t sessionID = *reinterpret_cast<const uint32_t*>(rawData);
+    uint32_t streamId = *reinterpret_cast<const uint32_t*>(rawData);
     uint32_t streamUsageInt = *reinterpret_cast<const uint32_t*>(rawData);
     streamUsageInt = (streamUsageInt % STREAMUSAGE_ENUM_NUM) - NUM;
     StreamUsage streamUsage = static_cast<StreamUsage>(streamUsageInt);

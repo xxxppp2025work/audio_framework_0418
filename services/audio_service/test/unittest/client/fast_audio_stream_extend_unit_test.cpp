@@ -79,7 +79,7 @@ public:
     MOCK_METHOD(RestoreStatus, SetRestoreStatus, (RestoreStatus restoreStatus), (override));
 
     MOCK_METHOD(void, SaveAdjustStreamVolumeInfo,
-        (float volume, uint32_t sessionId, std::string adjustTime, uint32_t code), (override));
+        (float volume, uint32_t streamId, std::string adjustTime, uint32_t code), (override));
 
     MOCK_METHOD(int32_t, RegisterThreadPriority,
         (pid_t tid, const std::string &bundleName, BoostTriggerMethod method), (override));
@@ -1474,20 +1474,20 @@ HWTEST_F(FastSystemStreamExtUnitTest, GetAudioStreamInfo_001, TestSize.Level1)
 }
 
 /**
- * @tc.name  : Test GetAudioSessionID API
+ * @tc.name  : Test GetAudioStreamID API
  * @tc.type  : FUNC
- * @tc.number: GetAudioSessionID_001
- * @tc.desc  : Test GetAudioSessionID interface.
+ * @tc.number: GetAudioStreamID_001
+ * @tc.desc  : Test GetAudioStreamID interface.
  */
-HWTEST_F(FastSystemStreamExtUnitTest, GetAudioSessionID_001, TestSize.Level1)
+HWTEST_F(FastSystemStreamExtUnitTest, GetAudioStreamID_001, TestSize.Level1)
 {
     int32_t appUid = static_cast<int32_t>(getuid());
     auto fastAudioStream =
         std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
     EXPECT_NE(fastAudioStream, nullptr);
 
-    uint32_t sessionId = 0;
-    auto ret = fastAudioStream->GetAudioSessionID(sessionId);
+    uint32_t streamId = 0;
+    auto ret = fastAudioStream->GetAudioStreamID(streamId);
     EXPECT_EQ(ret, ERR_OPERATION_FAILED);
 }
 

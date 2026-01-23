@@ -140,7 +140,7 @@ static void InitHpaeSinkInfo(HpaeSinkInfo &sinkInfo)
 static void InitRenderStreamInfo(HpaeStreamInfo &streamInfo)
 {
     RoundStreamInfo(streamInfo);
-    streamInfo.sessionId = TEST_STREAM_SESSION_ID;
+    streamInfo.streamId = TEST_STREAM_SESSION_ID;
     streamInfo.streamType = STREAM_MUSIC;
     streamInfo.streamClassType = HPAE_STREAM_CLASS_TYPE_PLAY;
     streamInfo.frameLen = FRAME_LENGTH_960;
@@ -236,8 +236,8 @@ void HpaeRendererManagerFlushFuzzTest()
     InitHpaeSinkInfo(sinkInfo);
     auto rendererManager = IHpaeRendererManager::CreateRendererManager(sinkInfo);
     rendererManager->Init();
-    uint32_t sessionId = GetData<uint32_t>();
-    rendererManager->Flush(sessionId);
+    uint32_t streamId = GetData<uint32_t>();
+    rendererManager->Flush(streamId);
     rendererManager->DeInit();
 }
 
@@ -247,8 +247,8 @@ void HpaeRendererManagerDrainFuzzTest()
     InitHpaeSinkInfo(sinkInfo);
     auto rendererManager = IHpaeRendererManager::CreateRendererManager(sinkInfo);
     rendererManager->Init();
-    uint32_t sessionId = GetData<uint32_t>();
-    rendererManager->Drain(sessionId);
+    uint32_t streamId = GetData<uint32_t>();
+    rendererManager->Drain(streamId);
     rendererManager->DeInit();
 }
 
@@ -258,8 +258,8 @@ void HpaeRendererManagerReleaseFuzzTest()
     InitHpaeSinkInfo(sinkInfo);
     auto rendererManager = IHpaeRendererManager::CreateRendererManager(sinkInfo);
     rendererManager->Init();
-    uint32_t sessionId = GetData<uint32_t>();
-    rendererManager->Release(sessionId);
+    uint32_t streamId = GetData<uint32_t>();
+    rendererManager->Release(streamId);
     rendererManager->DeInit();
 }
 
@@ -269,9 +269,9 @@ void HpaeRendererManagerMoveStreamFuzzTest()
     InitHpaeSinkInfo(sinkInfo);
     auto rendererManager = IHpaeRendererManager::CreateRendererManager(sinkInfo);
     rendererManager->Init();
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     string sinkName = "";
-    rendererManager->MoveStream(sessionId, sinkName);
+    rendererManager->MoveStream(streamId, sinkName);
     WaitForMsgProcessing(rendererManager);
     rendererManager->DeInit();
 }
@@ -283,9 +283,9 @@ void HpaeRendererManagerMoveAllStreamFuzzTest()
     auto rendererManager = IHpaeRendererManager::CreateRendererManager(sinkInfo);
     rendererManager->Init();
     string sinkName = "";
-    vector<uint32_t> sessionIds;
+    vector<uint32_t> streamIds;
     MoveSessionType moveSessionType = MOVE_ALL;
-    rendererManager->MoveAllStream(sinkName, sessionIds, moveSessionType);
+    rendererManager->MoveAllStream(sinkName, streamIds, moveSessionType);
     WaitForMsgProcessing(rendererManager);
     rendererManager->DeInit();
 }
@@ -320,9 +320,9 @@ void HpaeRendererManagerSetClientVolumeFuzzTest()
     InitHpaeSinkInfo(sinkInfo);
     auto rendererManager = IHpaeRendererManager::CreateRendererManager(sinkInfo);
     rendererManager->Init();
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     float volume = GetData<float>();
-    rendererManager->SetClientVolume(sessionId, volume);
+    rendererManager->SetClientVolume(streamId, volume);
     WaitForMsgProcessing(rendererManager);
     rendererManager->DeInit();
 }
@@ -333,9 +333,9 @@ void HpaeRendererManagerSetRateFuzzTest()
     InitHpaeSinkInfo(sinkInfo);
     auto rendererManager = IHpaeRendererManager::CreateRendererManager(sinkInfo);
     rendererManager->Init();
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     int32_t rate = GetData<int32_t>();
-    rendererManager->SetRate(sessionId, rate);
+    rendererManager->SetRate(streamId, rate);
     WaitForMsgProcessing(rendererManager);
     rendererManager->DeInit();
 }
@@ -346,9 +346,9 @@ void HpaeRendererManagerSetAudioEffectModeFuzzTest()
     InitHpaeSinkInfo(sinkInfo);
     auto rendererManager = IHpaeRendererManager::CreateRendererManager(sinkInfo);
     rendererManager->Init();
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     int32_t effectMode = GetData<int32_t>();
-    rendererManager->SetAudioEffectMode(sessionId, effectMode);
+    rendererManager->SetAudioEffectMode(streamId, effectMode);
     WaitForMsgProcessing(rendererManager);
     rendererManager->DeInit();
 }
@@ -359,9 +359,9 @@ void HpaeRendererManagerGetAudioEffectModeFuzzTest()
     InitHpaeSinkInfo(sinkInfo);
     auto rendererManager = IHpaeRendererManager::CreateRendererManager(sinkInfo);
     rendererManager->Init();
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     int32_t effectMode = GetData<int32_t>();
-    rendererManager->GetAudioEffectMode(sessionId, effectMode);
+    rendererManager->GetAudioEffectMode(streamId, effectMode);
     rendererManager->DeInit();
 }
 
@@ -379,18 +379,18 @@ void IRendererManagerReloadFuzzTest()
     rendererManager->CreateStream(streamInfo);
     WaitForMsgProcessing(rendererManager);
     HpaeSinkInputInfo sinkInputInfo;
-    uint32_t sessionId = GetData<bool>() ? streamInfo.sessionId: GetData<uint32_t>();
-    rendererManager->GetSinkInputInfo(sessionId, sinkInputInfo);
+    uint32_t streamId = GetData<bool>() ? streamInfo.streamId: GetData<uint32_t>();
+    rendererManager->GetSinkInputInfo(streamId, sinkInputInfo);
 
     rendererManager->ReloadRenderManager(sinkInfo, true);
     WaitForMsgProcessing(rendererManager);
     rendererManager->IsInit();
 
-    rendererManager->Start(sessionId);
-    rendererManager->SetOffloadPolicy(sessionId, 0);
+    rendererManager->Start(streamId);
+    rendererManager->SetOffloadPolicy(streamId, 0);
     WaitForMsgProcessing(rendererManager);
 
-    rendererManager->SetSpeed(sessionId, 1.0f);
+    rendererManager->SetSpeed(streamId, 1.0f);
     WaitForMsgProcessing(rendererManager);
 
     rendererManager->DeInit();
@@ -412,20 +412,20 @@ void IRendererManagerCreateDestoryStreamFuzzTest()
     HpaeStreamInfo streamInfo;
     InitRenderStreamInfo(streamInfo);
 
-    uint32_t sessionId = GetData<bool>() ? streamInfo.sessionId: GetData<uint32_t>();
-    hpaeRendererManager->DestroyStream(sessionId);
+    uint32_t streamId = GetData<bool>() ? streamInfo.streamId: GetData<uint32_t>();
+    hpaeRendererManager->DestroyStream(streamId);
     WaitForMsgProcessing(hpaeRendererManager);
     HpaeSinkInputInfo sinkInputInfo;
-    hpaeRendererManager->GetSinkInputInfo(sessionId, sinkInputInfo);
+    hpaeRendererManager->GetSinkInputInfo(streamId, sinkInputInfo);
 
     InitRenderStreamInfo(streamInfo);
     hpaeRendererManager->CreateStream(streamInfo);
     WaitForMsgProcessing(hpaeRendererManager);
 
-    hpaeRendererManager->GetSinkInputInfo(sessionId, sinkInputInfo);
-    hpaeRendererManager->DestroyStream(sessionId);
+    hpaeRendererManager->GetSinkInputInfo(streamId, sinkInputInfo);
+    hpaeRendererManager->DestroyStream(streamId);
     WaitForMsgProcessing(hpaeRendererManager);
-    hpaeRendererManager->GetSinkInputInfo(sessionId, sinkInputInfo);
+    hpaeRendererManager->GetSinkInputInfo(streamId, sinkInputInfo);
     hpaeRendererManager->DeInit();
 }
 
@@ -442,24 +442,24 @@ void IRendererManagerStartPuaseStreamFuzzTest()
     InitRenderStreamInfo(streamInfo);
     hpaeRendererManager->CreateStream(streamInfo);
     std::shared_ptr<WriteFixedDataCb> writeIncDataCb = std::make_shared<WriteFixedDataCb>(SAMPLE_S16LE);
-    uint32_t sessionId = GetData<bool>() ? streamInfo.sessionId: GetData<uint32_t>();
-    hpaeRendererManager->RegisterWriteCallback(sessionId, writeIncDataCb);
-    hpaeRendererManager->Start(sessionId);
+    uint32_t streamId = GetData<bool>() ? streamInfo.streamId: GetData<uint32_t>();
+    hpaeRendererManager->RegisterWriteCallback(streamId, writeIncDataCb);
+    hpaeRendererManager->Start(streamId);
 
-    hpaeRendererManager->SetOffloadPolicy(sessionId, 0);
-    hpaeRendererManager->SetSpeed(sessionId, 1.0f);
+    hpaeRendererManager->SetOffloadPolicy(streamId, 0);
+    hpaeRendererManager->SetSpeed(streamId, 1.0f);
     WaitForMsgProcessing(hpaeRendererManager);
-    hpaeRendererManager->GetSinkInputInfo(sessionId, sinkInputInfo);
+    hpaeRendererManager->GetSinkInputInfo(streamId, sinkInputInfo);
 
     hpaeRendererManager->IsRunning();
-    hpaeRendererManager->Pause(sessionId);
+    hpaeRendererManager->Pause(streamId);
     WaitForMsgProcessing(hpaeRendererManager);
-    hpaeRendererManager->GetSinkInputInfo(sessionId, sinkInputInfo);
+    hpaeRendererManager->GetSinkInputInfo(streamId, sinkInputInfo);
 
-    hpaeRendererManager->Stop(sessionId);
+    hpaeRendererManager->Stop(streamId);
     WaitForMsgProcessing(hpaeRendererManager);
 
-    hpaeRendererManager->DestroyStream(sessionId);
+    hpaeRendererManager->DestroyStream(streamId);
     WaitForMsgProcessing(hpaeRendererManager);
     hpaeRendererManager->DeInit();
 }
@@ -478,23 +478,23 @@ void UpdateCollaborativeStateFuzzTest()
     InitRenderStreamInfo(streamInfo);
     hpaeRendererManager->CreateStream(streamInfo);
     std::shared_ptr<WriteFixedDataCb> writeIncDataCb = std::make_shared<WriteFixedDataCb>(SAMPLE_S16LE);
-    uint32_t sessionId = GetData<bool>() ? streamInfo.sessionId: GetData<uint32_t>();
-    hpaeRendererManager->RegisterWriteCallback(sessionId, writeIncDataCb);
+    uint32_t streamId = GetData<bool>() ? streamInfo.streamId: GetData<uint32_t>();
+    hpaeRendererManager->RegisterWriteCallback(streamId, writeIncDataCb);
 
-    hpaeRendererManager->Start(sessionId);
+    hpaeRendererManager->Start(streamId);
     WaitForMsgProcessing(hpaeRendererManager);
     HpaeSinkInputInfo sinkInputInfo;
-    hpaeRendererManager->GetSinkInputInfo(sessionId, sinkInputInfo);
+    hpaeRendererManager->GetSinkInputInfo(streamId, sinkInputInfo);
 
     hpaeRendererManager->IsRunning();
-    hpaeRendererManager->Pause(sessionId);
+    hpaeRendererManager->Pause(streamId);
     WaitForMsgProcessing(hpaeRendererManager);
-    hpaeRendererManager->Stop(sessionId);
+    hpaeRendererManager->Stop(streamId);
     WaitForMsgProcessing(hpaeRendererManager);
 
-    hpaeRendererManager->DestroyStream(sessionId);
+    hpaeRendererManager->DestroyStream(streamId);
     WaitForMsgProcessing(hpaeRendererManager);
-    hpaeRendererManager->GetSinkInputInfo(sessionId, sinkInputInfo);
+    hpaeRendererManager->GetSinkInputInfo(streamId, sinkInputInfo);
     hpaeRendererManager->UpdateCollaborativeState(false);
     WaitForMsgProcessing(hpaeRendererManager);
     hpaeRendererManager->DeInit();
@@ -548,8 +548,8 @@ void DeleteInputSessionFuzzTest()
     HpaeSinkInfo sinkInfo;
     InitHpaeSinkInfo(sinkInfo);
     auto rendererManager = HpaeRendererManager(sinkInfo);
-    uint32_t sessionId = GetData<uint32_t>();
-    rendererManager.DeleteInputSession(sessionId);
+    uint32_t streamId = GetData<uint32_t>();
+    rendererManager.DeleteInputSession(streamId);
 }
 
 void DeleteProcessClusterFuzzTest()
@@ -566,13 +566,13 @@ void ConnectInputSessionFuzzTest()
     HpaeSinkInfo sinkInfo;
     InitHpaeSinkInfo(sinkInfo);
     auto rendererManager = HpaeRendererManager(sinkInfo);
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     HpaeNodeInfo nodeInfo;
-    nodeInfo.nodeId = sessionId;
+    nodeInfo.nodeId = streamId;
     auto node = std::make_shared<HpaeSinkInputNode>(nodeInfo);
     CHECK_AND_RETURN(node != nullptr);
-    rendererManager.sinkInputNodeMap_[sessionId] = node;
-    rendererManager.ConnectInputSession(sessionId);
+    rendererManager.sinkInputNodeMap_[streamId] = node;
+    rendererManager.ConnectInputSession(streamId);
 }
 
 void DisConnectInputSessionFuzzTest()
@@ -580,8 +580,8 @@ void DisConnectInputSessionFuzzTest()
     HpaeSinkInfo sinkInfo;
     InitHpaeSinkInfo(sinkInfo);
     auto rendererManager = HpaeRendererManager(sinkInfo);
-    uint32_t sessionId = GetData<uint32_t>();
-    rendererManager.DisConnectInputSession(sessionId);
+    uint32_t streamId = GetData<uint32_t>();
+    rendererManager.DisConnectInputSession(streamId);
 }
 
 void CheckIsStreamRunningFuzzTest()
@@ -616,9 +616,9 @@ void SetSpeedFuzzTest()
     InitHpaeSinkInfo(sinkInfo);
     auto rendererManager = IHpaeRendererManager::CreateRendererManager(sinkInfo);
     CHECK_AND_RETURN(rendererManager != nullptr);
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     float speed = GetData<float>();
-    rendererManager->SetSpeed(sessionId, speed);
+    rendererManager->SetSpeed(streamId, speed);
 }
 
 void ReConnectNodeForCollaborationFuzzTest()
@@ -626,8 +626,8 @@ void ReConnectNodeForCollaborationFuzzTest()
     HpaeSinkInfo sinkInfo;
     InitHpaeSinkInfo(sinkInfo);
     auto rendererManager = HpaeRendererManager(sinkInfo);
-    uint32_t sessionId = GetData<uint32_t>();
-    rendererManager.ReConnectNodeForCollaboration(sessionId);
+    uint32_t streamId = GetData<uint32_t>();
+    rendererManager.ReConnectNodeForCollaboration(streamId);
 }
 
 void EnableAndDisableCollaborationFuzzTest()

@@ -937,16 +937,16 @@ HWTEST(AudioPolicyClientStubImplTest, AudioPolicyClientStubImpl_041, TestSize.Le
 */
 HWTEST(AudioPolicyClientStubImplTest, AudioPolicyClientStubImpl_042, TestSize.Level1)
 {
-    uint32_t sessionId = 1;
+    uint32_t streamId = 1;
     auto audioPolicyClient = std::make_shared<AudioPolicyClientStubImpl>();
     ASSERT_TRUE(audioPolicyClient != nullptr);
 
     auto cb = std::make_shared<ConcreteDeviceChangeWithInfoCallback>();
-    audioPolicyClient->AddDeviceChangeWithInfoCallback(sessionId, cb);
+    audioPolicyClient->AddDeviceChangeWithInfoCallback(streamId, cb);
 
     AudioDeviceDescriptor deviceInfo(AudioDeviceDescriptor::DEVICE_INFO);
     AudioStreamDeviceChangeReasonExt reason(AudioStreamDeviceChangeReason::NEW_DEVICE_AVAILABLE);
-    audioPolicyClient->OnRendererDeviceChange(sessionId, deviceInfo, reason);
+    audioPolicyClient->OnRendererDeviceChange(streamId, deviceInfo, reason);
 }
 
 /**
@@ -956,23 +956,23 @@ HWTEST(AudioPolicyClientStubImplTest, AudioPolicyClientStubImpl_042, TestSize.Le
 */
 HWTEST(AudioPolicyClientStubImplTest, AudioPolicyClientStubImpl_043, TestSize.Level1)
 {
-    uint32_t sessionId0 = 0;
-    uint32_t sessionId1 = 1;
+    uint32_t streamId0 = 0;
+    uint32_t streamId1 = 1;
     int32_t streamFlag = 1;
     auto audioPolicyClient = std::make_shared<AudioPolicyClientStubImpl>();
     ASSERT_TRUE(audioPolicyClient != nullptr);
 
     auto cb = std::make_shared<ConcreteDeviceChangeWithInfoCallback>();
-    audioPolicyClient->AddDeviceChangeWithInfoCallback(sessionId0, cb);
+    audioPolicyClient->AddDeviceChangeWithInfoCallback(streamId0, cb);
 
     AudioDeviceDescriptor deviceInfo(AudioDeviceDescriptor::DEVICE_INFO);
     AudioStreamDeviceChangeReasonExt reason(AudioStreamDeviceChangeReason::NEW_DEVICE_AVAILABLE);
-    audioPolicyClient->OnRecreateRendererStreamEvent(sessionId0, streamFlag, reason);
+    audioPolicyClient->OnRecreateRendererStreamEvent(streamId0, streamFlag, reason);
 
     cb = nullptr;
-    audioPolicyClient->RemoveDeviceChangeWithInfoCallback(sessionId0);
-    audioPolicyClient->AddDeviceChangeWithInfoCallback(sessionId1, cb);
-    audioPolicyClient->OnRecreateRendererStreamEvent(sessionId1, streamFlag, reason);
+    audioPolicyClient->RemoveDeviceChangeWithInfoCallback(streamId0);
+    audioPolicyClient->AddDeviceChangeWithInfoCallback(streamId1, cb);
+    audioPolicyClient->OnRecreateRendererStreamEvent(streamId1, streamFlag, reason);
 }
 
 /**
@@ -982,22 +982,22 @@ HWTEST(AudioPolicyClientStubImplTest, AudioPolicyClientStubImpl_043, TestSize.Le
 */
 HWTEST(AudioPolicyClientStubImplTest, AudioPolicyClientStubImpl_044, TestSize.Level1)
 {
-    uint32_t sessionId0 = 0;
-    uint32_t sessionId1 = 1;
+    uint32_t streamId0 = 0;
+    uint32_t streamId1 = 1;
     int32_t streamFlag = 1;
     auto audioPolicyClient = std::make_shared<AudioPolicyClientStubImpl>();
     ASSERT_TRUE(audioPolicyClient != nullptr);
 
     auto cb = std::make_shared<ConcreteDeviceChangeWithInfoCallback>();
-    audioPolicyClient->AddDeviceChangeWithInfoCallback(sessionId0, cb);
+    audioPolicyClient->AddDeviceChangeWithInfoCallback(streamId0, cb);
 
     AudioStreamDeviceChangeReasonExt reason(AudioStreamDeviceChangeReason::NEW_DEVICE_AVAILABLE);
-    audioPolicyClient->OnRecreateCapturerStreamEvent(sessionId0, streamFlag, reason);
+    audioPolicyClient->OnRecreateCapturerStreamEvent(streamId0, streamFlag, reason);
 
     cb = nullptr;
-    audioPolicyClient->RemoveDeviceChangeWithInfoCallback(sessionId0);
-    audioPolicyClient->AddDeviceChangeWithInfoCallback(sessionId1, cb);
-    audioPolicyClient->OnRecreateRendererStreamEvent(sessionId1, streamFlag, reason);
+    audioPolicyClient->RemoveDeviceChangeWithInfoCallback(streamId0);
+    audioPolicyClient->AddDeviceChangeWithInfoCallback(streamId1, cb);
+    audioPolicyClient->OnRecreateRendererStreamEvent(streamId1, streamFlag, reason);
 }
 
 /**
@@ -1688,14 +1688,14 @@ HWTEST(AudioPolicyClientStubImplTest, AudioPolicyClientStubImplDegreeTest_001, T
 HWTEST(AudioPolicyClientStubImplTest, AudioPolicyClientStubImpl_080, TestSize.Level1)
 {
     auto audioPolicyClient = std::make_shared<AudioPolicyClientStubImpl>();
-    uint32_t sessionId = 1;
+    uint32_t streamId = 1;
     auto mockCallback = std::make_shared<ConcreteDeviceChangeWithInfoCallback>();
-    audioPolicyClient->AddDeviceChangeWithInfoCallback(sessionId, mockCallback);
+    audioPolicyClient->AddDeviceChangeWithInfoCallback(streamId, mockCallback);
 
     mockCallback.reset();
     AudioDeviceDescriptor deviceInfo(AudioDeviceDescriptor::DEVICE_INFO);
     AudioStreamDeviceChangeReasonExt reason(AudioStreamDeviceChangeReason::NEW_DEVICE_AVAILABLE);
-    EXPECT_EQ(audioPolicyClient->OnRendererDeviceChange(sessionId, deviceInfo, reason), ERR_CALLBACK_NOT_REGISTERED);
+    EXPECT_EQ(audioPolicyClient->OnRendererDeviceChange(streamId, deviceInfo, reason), ERR_CALLBACK_NOT_REGISTERED);
 }
 
 /**
@@ -1706,14 +1706,14 @@ HWTEST(AudioPolicyClientStubImplTest, AudioPolicyClientStubImpl_080, TestSize.Le
 HWTEST(AudioPolicyClientStubImplTest, AudioPolicyClientStubImpl_081, TestSize.Level1)
 {
     auto audioPolicyClient = std::make_shared<AudioPolicyClientStubImpl>();
-    uint32_t sessionId = 1;
+    uint32_t streamId = 1;
     auto mockCallback = std::make_shared<ConcreteDeviceChangeWithInfoCallback>();
-    audioPolicyClient->AddDeviceChangeWithInfoCallback(sessionId, mockCallback);
+    audioPolicyClient->AddDeviceChangeWithInfoCallback(streamId, mockCallback);
 
     int32_t streamFlag = 1;
     AudioStreamDeviceChangeReasonExt reason(AudioStreamDeviceChangeReason::NEW_DEVICE_AVAILABLE);
     mockCallback.reset();
-    EXPECT_EQ(audioPolicyClient->OnRecreateRendererStreamEvent(sessionId, streamFlag, reason), SUCCESS);
+    EXPECT_EQ(audioPolicyClient->OnRecreateRendererStreamEvent(streamId, streamFlag, reason), SUCCESS);
 }
 
 /**

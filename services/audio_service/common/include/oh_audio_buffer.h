@@ -173,8 +173,8 @@ public:
     bool Marshalling(Parcel &parcel) const override;
     static OHAudioBufferBase *Unmarshalling(Parcel &parcel);
 
-    uint32_t GetSessionId();
-    int32_t SetSessionId(uint32_t sessionId);
+    uint32_t GetStreamId()();
+    int32_t SetStreamId(uint32_t streamId);
 
     AudioBufferHolder GetBufferHolder();
 
@@ -290,7 +290,7 @@ private:
 
     float GetFactorFromRamp();
 
-    uint32_t sessionId_ = 0;
+    uint32_t streamId_ = 0;
 
     AudioBufferHolder bufferHolder_;
 
@@ -366,8 +366,8 @@ public:
     int32_t SetCurWriteFrame(uint64_t writeFrame, bool wakeFutex = true);
     int32_t SetCurReadFrame(uint64_t readFrame, bool wakeFutex = true);
 
-    uint32_t GetSessionId();
-    int32_t SetSessionId(uint32_t sessionId);
+    uint32_t GetStreamId()();
+    int32_t SetStreamId(uint32_t streamId);
 
     int32_t GetWriteBuffer(uint64_t writePosInFrame, BufferDesc &bufferDesc);
 

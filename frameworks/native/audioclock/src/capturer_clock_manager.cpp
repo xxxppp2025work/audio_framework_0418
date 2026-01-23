@@ -32,30 +32,30 @@ CapturerClockManager &CapturerClockManager::GetInstance(void)
 }
 
 std::shared_ptr<CapturerClock> CapturerClockManager::CreateCapturerClock(
-    uint32_t sessionId, uint32_t sampleRate)
+    uint32_t streamId, uint32_t sampleRate)
 {
     std::lock_guard<std::mutex> lock(clockPoolMtx_);
-    CHECK_AND_RETURN_RET_LOG(capturerClockPool_.find(sessionId) == capturerClockPool_.end(), nullptr,
-        "fail, [%{public}u] is existed!", sessionId);
+    CHECK_AND_RETURN_RET_LOG(capturerClockPool_.find(streamId) == capturerClockPool_.end(), nullptr,
+        "fail, [%{public}u] is existed!", streamId);
 
     std::shared_ptr<CapturerClock> clock = std::make_shared<CapturerClock>(sampleRate);
-    capturerClockPool_[sessionId] = clock;
+    capturerClockPool_[streamId] = clock;
     return clock;
 }
 
-void CapturerClockManager::DeleteCapturerClock(uint32_t sessionId)
+void CapturerClockManager::DeleteCapturerClock(uint32_t streamId)
 {
     std::lock_guard<std::mutex> lock(clockPoolMtx_);
-    capturerClockPool_.erase(sessionId);
+    capturerClockPool_.erase(streamId);
 }
 
-std::shared_ptr<CapturerClock> CapturerClockManager::GetCapturerClock(uint32_t sessionId)
+std::shared_ptr<CapturerClock> CapturerClockManager::GetCapturerClock(uint32_t streamId)
 {
     std::lock_guard<std::mutex> lock(clockPoolMtx_);
-    CHECK_AND_RETURN_RET_LOG(capturerClockPool_.find(sessionId) != capturerClockPool_.end(), nullptr,
-        "fail, [%{public}u] is not existed!", sessionId);
+    CHECK_AND_RETURN_RET_LOG(capturerClockPool_.find(streamId) != capturerClockPool_.end(), nullptr,
+        "fail, [%{public}u] is not existed!", streamId);
 
-    return capturerClockPool_[sessionId];
+    return capturerClockPool_[streamId];
 }
 
 bool CapturerClockManager::RegisterAudioSourceClock(uint32_t captureId, std::shared_ptr<AudioSourceClock> clock)

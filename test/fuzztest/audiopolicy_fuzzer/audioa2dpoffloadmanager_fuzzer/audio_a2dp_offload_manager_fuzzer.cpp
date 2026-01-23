@@ -113,8 +113,8 @@ void OffloadStopPlayingFuzzTest(FuzzedDataProvider& fdp)
     constexpr int32_t stateCount = static_cast<int32_t>(BluetoothOffloadState::A2DP_OFFLOAD) + 1;
     BluetoothOffloadState state = static_cast<BluetoothOffloadState>(GetData<int32_t>() % stateCount);
     manager->SetA2dpOffloadFlag(state);
-    std::vector<int32_t> sessionIds = {1, 2, 3};
-    manager->OffloadStopPlaying(sessionIds);
+    std::vector<int32_t> streamIds = {1, 2, 3};
+    manager->OffloadStopPlaying(streamIds);
     OnStop();
 }
 
@@ -124,13 +124,13 @@ void OffloadStartPlayingFuzzTest(FuzzedDataProvider& fdp)
     constexpr int32_t stateCount = static_cast<int32_t>(BluetoothOffloadState::A2DP_OFFLOAD) + 1;
     BluetoothOffloadState state = static_cast<BluetoothOffloadState>(GetData<int32_t>() % stateCount);
     manager->SetA2dpOffloadFlag(state);
-    std::vector<int32_t> sessionIds = {1, 2, 3};
+    std::vector<int32_t> streamIds = {1, 2, 3};
     constexpr int32_t a2dpOffloadConnectionStateCount =
         static_cast<int32_t>(A2dpOffloadConnectionState::CONNECTION_STATUS_TIMEOUT) + 1;
     A2dpOffloadConnectionState currentOffloadConnectionState =
         static_cast<A2dpOffloadConnectionState>(GetData<uint8_t>() % a2dpOffloadConnectionStateCount);
     manager->audioA2dpOffloadFlag_.SetCurrentOffloadConnectedState(currentOffloadConnectionState);
-    manager->OffloadStartPlaying(sessionIds);
+    manager->OffloadStartPlaying(streamIds);
     OnStop();
 }
 

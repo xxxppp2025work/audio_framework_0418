@@ -35,7 +35,7 @@ const std::vector<StreamUsage> BACKGROUND_MUTE_STREAM_USAGE {
 struct StartStreamInfo {
     int32_t uid;
     int32_t pid;
-    uint32_t sessionId;
+    uint32_t streamId;
 };
 
 class AudioStreamCollector {
@@ -56,15 +56,15 @@ public:
     int32_t UpdateTracker(const AudioMode &mode, AudioDeviceDescriptor &deviceInfo);
     int32_t UpdateTrackerInternal(AudioMode &mode, AudioStreamChangeInfo &streamChangeInfo);
     AudioStreamType GetStreamType(ContentType contentType, StreamUsage streamUsage);
-    int32_t UpdateRendererDeviceInfo(int32_t clientUID, int32_t sessionId, AudioDeviceDescriptor &outputDeviceInfo);
+    int32_t UpdateRendererDeviceInfo(int32_t clientUID, int32_t streamId, AudioDeviceDescriptor &outputDeviceInfo);
     int32_t UpdateRendererDeviceInfo(std::shared_ptr<AudioDeviceDescriptor> outputDeviceInfo);
-    int32_t UpdateRendererPipeInfo(const int32_t sessionId, const AudioPipeType pipeType);
-    int32_t UpdateCapturerDeviceInfo(int32_t clientUID, int32_t sessionId, AudioDeviceDescriptor &inputDeviceInfo);
+    int32_t UpdateRendererPipeInfo(const int32_t streamId, const AudioPipeType pipeType);
+    int32_t UpdateCapturerDeviceInfo(int32_t clientUID, int32_t streamId, AudioDeviceDescriptor &inputDeviceInfo);
     int32_t UpdateCapturerDeviceInfo(std::shared_ptr<AudioDeviceDescriptor> inputDeviceInfo);
     int32_t GetCurrentRendererChangeInfos(std::vector<std::shared_ptr<AudioRendererChangeInfo>> &rendererChangeInfos);
     int32_t GetCurrentCapturerChangeInfos(std::vector<std::shared_ptr<AudioCapturerChangeInfo>> &capturerChangeInfos);
     void GetPlayingMediaRendererChangeInfos(std::vector<std::shared_ptr<AudioRendererChangeInfo>> &rendererChangeInfos);
-    int32_t CapturerMutedFlagChange(const uint32_t sessionId, bool muteFlag);
+    int32_t CapturerMutedFlagChange(const uint32_t streamId, bool muteFlag);
     int32_t GetRunningRendererInfos(std::vector<std::shared_ptr<AudioRendererChangeInfo>> &infos);
     void RegisteredTrackerClientDied(int32_t uid, int32_t pid);
     int32_t UpdateStreamState(int32_t clientUid, StreamSetStateEventInternal &streamSetStateEventInternal);
@@ -76,26 +76,26 @@ public:
     void HandleStartStreamMuteState(StartStreamInfo startStreamInfo, bool mute, bool skipMedia, bool &silentControl);
     bool IsStreamActive(AudioStreamType volumeType);
     bool IsStreamActiveByStreamUsage(StreamUsage streamUsage);
-    bool CheckVoiceCallActive(int32_t sessionId);
+    bool CheckVoiceCallActive(int32_t streamId);
     bool IsVoiceCallActive();
     int32_t GetRunningStream(AudioStreamType certainType = STREAM_DEFAULT, int32_t certainChannelCount = 0);
     int32_t SetLowPowerVolume(int32_t streamId, float volume);
     float GetLowPowerVolume(int32_t streamId);
     int32_t SetOffloadMode(int32_t streamId, int32_t state, bool isAppBack);
     int32_t UnsetOffloadMode(int32_t streamId);
-    bool IsOffloadAllowed(const int32_t sessionId);
+    bool IsOffloadAllowed(const int32_t streamId);
     float GetSingleStreamVolume(int32_t streamId);
     bool GetAndCompareStreamType(StreamUsage targetUsage, AudioRendererInfo rendererInfo);
     int32_t UpdateCapturerInfoMuteStatus(int32_t uid, bool muteStatus);
-    AudioStreamType GetStreamType(int32_t sessionId);
-    int32_t GetChannelCount(int32_t sessionId);
-    int32_t GetUid(int32_t sessionId);
-    bool GetBackMuteBySessionId(int32_t sessionId);
+    AudioStreamType GetStreamType(int32_t streamId);
+    int32_t GetChannelCount(int32_t streamId);
+    int32_t GetUid(int32_t streamId);
+    bool GetBackMuteBySessionId(int32_t streamId);
     void GetRendererStreamInfo(AudioStreamChangeInfo &streamChangeInfo, AudioRendererChangeInfo &rendererInfo);
     void GetCapturerStreamInfo(AudioStreamChangeInfo &streamChangeInfo, AudioCapturerChangeInfo &capturerInfo);
-    int32_t GetPipeType(const int32_t sessionId, AudioPipeType &pipeType);
+    int32_t GetPipeType(const int32_t streamId, AudioPipeType &pipeType);
     bool ExistStreamForPipe(AudioPipeType pipeType);
-    int32_t GetRendererDeviceInfo(const int32_t sessionId, AudioDeviceDescriptor &outputDeviceInfo);
+    int32_t GetRendererDeviceInfo(const int32_t streamId, AudioDeviceDescriptor &outputDeviceInfo);
 
     void ResetRendererStreamDeviceInfo(const AudioDeviceDescriptor& updatedDesc);
     void ResetCapturerStreamDeviceInfo(const AudioDeviceDescriptor& updatedDesc);
@@ -108,10 +108,10 @@ public:
     bool HasVoipRendererStream(bool isFirstCreate = true);
     bool ChangeVoipCapturerStreamToNormal();
     bool IsCallStreamUsage(StreamUsage usage);
-    std::set<int32_t> GetSessionIdsOnRemoteDeviceByStreamUsage(StreamUsage streamUsage);
-    std::set<int32_t> GetSessionIdsOnRemoteDeviceBySourceType(SourceType sourceType);
-    std::set<int32_t> GetSessionIdsOnRemoteDeviceByDeviceType(DeviceType deviceType);
-    int32_t GetSessionIdsPauseOnRemoteDeviceByRemote(InterruptHint hintType);
+    std::set<int32_t> GetStreamId()sOnRemoteDeviceByStreamUsage(StreamUsage streamUsage);
+    std::set<int32_t> GetStreamId()sOnRemoteDeviceBySourceType(SourceType sourceType);
+    std::set<int32_t> GetStreamId()sOnRemoteDeviceByDeviceType(DeviceType deviceType);
+    int32_t GetStreamId()sPauseOnRemoteDeviceByRemote(InterruptHint hintType);
     bool HasRunningRendererStream();
     bool HasRunningRecognitionCapturerStream();
     bool HasRunningNormalCapturerStream(DeviceType type);

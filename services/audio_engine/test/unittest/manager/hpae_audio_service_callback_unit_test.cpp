@@ -96,7 +96,7 @@ void HpaeAudioServiceCallbackUnitTest::OnSetOutputDeviceSinkCb(int32_t result)
     setOutputDeviceSinkResult_ = result;
 }
  
-void HpaeAudioServiceCallbackUnitTest::HandleSourceAudioStreamRemoved(uint32_t sessionId)
+void HpaeAudioServiceCallbackUnitTest::HandleSourceAudioStreamRemoved(uint32_t streamId)
 {}
 
 int32_t HpaeAudioServiceCallbackUnitTest::GetPortId() const noexcept

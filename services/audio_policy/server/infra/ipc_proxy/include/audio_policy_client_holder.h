@@ -45,11 +45,11 @@ public:
         std::vector<std::shared_ptr<AudioRendererChangeInfo>> &audioRendererChangeInfos);
     void OnCapturerStateChange(
         std::vector<std::shared_ptr<AudioCapturerChangeInfo>> &audioCapturerChangeInfos);
-    void OnRendererDeviceChange(const uint32_t sessionId,
+    void OnRendererDeviceChange(const uint32_t streamId,
         const AudioDeviceDescriptor &deviceInfo, const AudioStreamDeviceChangeReasonExt reason);
-    void OnRecreateRendererStreamEvent(const uint32_t sessionId, const int32_t streamFlag,
+    void OnRecreateRendererStreamEvent(const uint32_t streamId, const int32_t streamFlag,
         const AudioStreamDeviceChangeReasonExt reason);
-    void OnRecreateCapturerStreamEvent(const uint32_t sessionId, const int32_t streamFlag,
+    void OnRecreateCapturerStreamEvent(const uint32_t streamId, const int32_t streamFlag,
         const AudioStreamDeviceChangeReasonExt reason);
     void OnHeadTrackingDeviceChange(const std::unordered_map<std::string, bool> &changeInfo);
     void OnSpatializationEnabledChange(const bool &enabled);

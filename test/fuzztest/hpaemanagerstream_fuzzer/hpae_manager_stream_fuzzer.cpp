@@ -170,7 +170,7 @@ HPAE::HpaeStreamInfo GetRenderStreamInfo()
     streamInfo.samplingRate = SAMPLE_RATE_44100;
     streamInfo.format = SAMPLE_S16LE;
     streamInfo.frameLen = FRAME_LENGTH;
-    streamInfo.sessionId = TEST_RENDER_SESSION_ID;
+    streamInfo.streamId = TEST_RENDER_SESSION_ID;
     streamInfo.streamType = STREAM_MUSIC;
     streamInfo.streamClassType = HPAE::HPAE_STREAM_CLASS_TYPE_PLAY;
     return streamInfo;
@@ -183,7 +183,7 @@ HPAE::HpaeStreamInfo GetCapStreamInfo()
     streamInfo.samplingRate = SAMPLE_RATE_44100;
     streamInfo.format = SAMPLE_S16LE;
     streamInfo.frameLen = FRAME_LENGTH;
-    streamInfo.sessionId = TEST_CAP_SESSION_ID;
+    streamInfo.streamId = TEST_CAP_SESSION_ID;
     streamInfo.sourceType = SOURCE_TYPE_PLAYBACK_CAPTURE;
     streamInfo.streamClassType = HPAE::HPAE_STREAM_CLASS_TYPE_PLAY;
     streamInfo.deviceName = "Speaker_File";
@@ -219,7 +219,7 @@ HPAE::HpaeStreamInfo GetCaptureStreamInfo()
     streamInfo.samplingRate = SAMPLE_RATE_48000;
     streamInfo.format = SAMPLE_S16LE;
     streamInfo.frameLen = FRAME_LENGTH;
-    streamInfo.sessionId = TEST_STREAM_SESSION_ID;
+    streamInfo.streamId = TEST_STREAM_SESSION_ID;
     streamInfo.streamType = STREAM_MUSIC;
     streamInfo.streamClassType = HPAE::HPAE_STREAM_CLASS_TYPE_RECORD;
     return streamInfo;
@@ -231,7 +231,7 @@ void HpaeManagerFuzzTest::Fisrt()
     hpaeManager_->GetAllSinkInputs();
     hpaeManager_->GetAllSinks();
     HpaeSessionInfo sessionInfo;
-    hpaeManager_->GetSessionInfo(streamInfo_.streamClassType, streamInfo_.sessionId, sessionInfo);
+    hpaeManager_->GetSessionInfo(streamInfo_.streamClassType, streamInfo_.streamId, sessionInfo);
     hpaeManager_->NotifySettingsDataReady();
     hpaeManager_->NotifyAccountsChanged();
     hpaeManager_->IsAcousticEchoCancelerSupported(SOURCE_TYPE_LIVE);
@@ -263,7 +263,7 @@ void HpaeManagerFuzzTest::Fisrt()
     hpaeManager_->InitHdiState();
     hpaeManager_->AddStreamVolumeToEffect("123", 1.0);
     hpaeManager_->DeleteStreamVolumeToEffect("123");
-    hpaeManager_->SetStreamVolumeInfo(streamInfo_.sessionId, 1.0);
+    hpaeManager_->SetStreamVolumeInfo(streamInfo_.streamId, 1.0);
     WaitForMsgProcessing(hpaeManager_);
 }
 
@@ -316,77 +316,77 @@ void HpaeManagerFuzzTest::InitStreamFunc()
 {
     renderStreamFunc_.clear();
     renderStreamFunc_.push_back([=, this]() {
-        hpaeManager_->Start(rendererStreamInfo_.streamClassType, rendererStreamInfo_.sessionId);
+        hpaeManager_->Start(rendererStreamInfo_.streamClassType, rendererStreamInfo_.streamId);
     });
     renderStreamFunc_.push_back([=, this]() {
-        hpaeManager_->StartWithSyncId(rendererStreamInfo_.streamClassType, rendererStreamInfo_.sessionId, 1);
+        hpaeManager_->StartWithSyncId(rendererStreamInfo_.streamClassType, rendererStreamInfo_.streamId, 1);
     });
     renderStreamFunc_.push_back([=, this]() {
-        hpaeManager_->Pause(rendererStreamInfo_.streamClassType, rendererStreamInfo_.sessionId);
+        hpaeManager_->Pause(rendererStreamInfo_.streamClassType, rendererStreamInfo_.streamId);
     });
     renderStreamFunc_.push_back([=, this]() {
-        hpaeManager_->Flush(rendererStreamInfo_.streamClassType, rendererStreamInfo_.sessionId);
+        hpaeManager_->Flush(rendererStreamInfo_.streamClassType, rendererStreamInfo_.streamId);
     });
     renderStreamFunc_.push_back([=, this]() {
-        hpaeManager_->Drain(rendererStreamInfo_.streamClassType, rendererStreamInfo_.sessionId);
+        hpaeManager_->Drain(rendererStreamInfo_.streamClassType, rendererStreamInfo_.streamId);
     });
     renderStreamFunc_.push_back([=, this]() {
-        hpaeManager_->Stop(rendererStreamInfo_.streamClassType, rendererStreamInfo_.sessionId);
+        hpaeManager_->Stop(rendererStreamInfo_.streamClassType, rendererStreamInfo_.streamId);
     });
 
     capturerStreamFunc_.clear();
     capturerStreamFunc_.push_back([=, this]() {
-        hpaeManager_->Start(streamInfo_.streamClassType, streamInfo_.sessionId);
+        hpaeManager_->Start(streamInfo_.streamClassType, streamInfo_.streamId);
     });
     capturerStreamFunc_.push_back([=, this]() {
-        hpaeManager_->StartWithSyncId(streamInfo_.streamClassType, streamInfo_.sessionId, 1);
+        hpaeManager_->StartWithSyncId(streamInfo_.streamClassType, streamInfo_.streamId, 1);
     });
     capturerStreamFunc_.push_back([=, this]() {
-        hpaeManager_->Pause(streamInfo_.streamClassType, streamInfo_.sessionId);
+        hpaeManager_->Pause(streamInfo_.streamClassType, streamInfo_.streamId);
     });
     capturerStreamFunc_.push_back([=, this]() {
-        hpaeManager_->Flush(streamInfo_.streamClassType, streamInfo_.sessionId);
+        hpaeManager_->Flush(streamInfo_.streamClassType, streamInfo_.streamId);
     });
     capturerStreamFunc_.push_back([=, this]() {
-        hpaeManager_->Drain(streamInfo_.streamClassType, streamInfo_.sessionId);
+        hpaeManager_->Drain(streamInfo_.streamClassType, streamInfo_.streamId);
     });
     capturerStreamFunc_.push_back([=, this]() {
-        hpaeManager_->Stop(streamInfo_.streamClassType, streamInfo_.sessionId);
+        hpaeManager_->Stop(streamInfo_.streamClassType, streamInfo_.streamId);
     });
 }
 
 void HpaeManagerFuzzTest::InitFunc()
 {
-    sourceOutputIdList_ = {streamInfo_.sessionId, GetData<uint32_t>()};
-    sinkInputIdList_ = {rendererStreamInfo_.sessionId, GetData<uint32_t>()};
+    sourceOutputIdList_ = {streamInfo_.streamId, GetData<uint32_t>()};
+    sinkInputIdList_ = {rendererStreamInfo_.streamId, GetData<uint32_t>()};
     sourceNameList_ = {"mic", "mic1", "test"};
     sinkNameList_ = {"Speaker_File", "Speaker_File1", "test", ""};
-    sessionIdList_ = {streamInfo_.sessionId, rendererStreamInfo_.sessionId, GetData<uint32_t>()};
+    streamIdList_ = {streamInfo_.streamId, rendererStreamInfo_.streamId, GetData<uint32_t>()};
     HpaeSessionInfo sessionInfo;
-    hpaeManager_->GetSessionInfo(rendererStreamInfo_.streamClassType, rendererStreamInfo_.sessionId, sessionInfo);
-    hpaeManager_->GetSessionInfo(streamInfo_.streamClassType, streamInfo_.sessionId, sessionInfo);
+    hpaeManager_->GetSessionInfo(rendererStreamInfo_.streamClassType, rendererStreamInfo_.streamId, sessionInfo);
+    hpaeManager_->GetSessionInfo(streamInfo_.streamClassType, streamInfo_.streamId, sessionInfo);
 
     InitStreamFunc();
 
     moveStreamFunc_.clear();
-    uint32_t sessionId = sinkInputIdList_[GetData<uint32_t>() % sinkInputIdList_.size()];
+    uint32_t streamId = sinkInputIdList_[GetData<uint32_t>() % sinkInputIdList_.size()];
     std::string sinkName = sinkNameList_[GetData<uint32_t>() % sinkNameList_.size()];
-    moveStreamFunc_.push_back([=, this]() { hpaeManager_->MoveSinkInputByIndexOrName(sessionId, 0, sinkName); });
-    sessionId = sourceOutputIdList_[GetData<uint32_t>() % sourceOutputIdList_.size()];
+    moveStreamFunc_.push_back([=, this]() { hpaeManager_->MoveSinkInputByIndexOrName(streamId, 0, sinkName); });
+    streamId = sourceOutputIdList_[GetData<uint32_t>() % sourceOutputIdList_.size()];
     std::string sourceName = sourceNameList_[GetData<uint32_t>() % sourceNameList_.size()];
-    moveStreamFunc_.push_back([=, this]() { hpaeManager_->MoveSourceOutputByIndexOrName(sessionId, 0, sourceName); });
+    moveStreamFunc_.push_back([=, this]() { hpaeManager_->MoveSourceOutputByIndexOrName(streamId, 0, sourceName); });
 
     errorStreamFunc_.clear();
     
     uint32_t index = GetData<uint32_t>() % HpaeStreamClassTypeVec.size();
     HpaeStreamClassType streamClassType = HpaeStreamClassTypeVec[index];
-    sessionId = GetData<uint32_t>();
-    errorStreamFunc_.push_back([=, this]() { hpaeManager_->Start(streamClassType, sessionId); });
-    errorStreamFunc_.push_back([=, this]() { hpaeManager_->StartWithSyncId(streamClassType, sessionId, 1); });
-    errorStreamFunc_.push_back([=, this]() { hpaeManager_->Pause(streamClassType, sessionId); });
-    errorStreamFunc_.push_back([=, this]() { hpaeManager_->Flush(streamClassType, sessionId); });
-    errorStreamFunc_.push_back([=, this]() { hpaeManager_->Drain(streamClassType, sessionId); });
-    errorStreamFunc_.push_back([=, this]() { hpaeManager_->Stop(streamClassType, sessionId); });
+    streamId = GetData<uint32_t>();
+    errorStreamFunc_.push_back([=, this]() { hpaeManager_->Start(streamClassType, streamId); });
+    errorStreamFunc_.push_back([=, this]() { hpaeManager_->StartWithSyncId(streamClassType, streamId, 1); });
+    errorStreamFunc_.push_back([=, this]() { hpaeManager_->Pause(streamClassType, streamId); });
+    errorStreamFunc_.push_back([=, this]() { hpaeManager_->Flush(streamClassType, streamId); });
+    errorStreamFunc_.push_back([=, this]() { hpaeManager_->Drain(streamClassType, streamId); });
+    errorStreamFunc_.push_back([=, this]() { hpaeManager_->Stop(streamClassType, streamId); });
 }
 
 void HpaeManagerFuzzTest::TearDown()
@@ -414,8 +414,8 @@ void HpaeManagerFuzzTest::DumpFuzzTest()
     hpaeManager_->SuspendAudioDevice(sinkName, isSuspend);
     uint32_t index = GetData<uint32_t>() % HpaeStreamClassTypeVec.size();
     HpaeStreamClassType streamClassType = HpaeStreamClassTypeVec[index];
-    uint32_t sessionId = sessionIdList_[GetData<uint32_t>() % sessionIdList_.size()];
-    hpaeManager_->ShouldNotSkipProcess(streamClassType, sessionId);
+    uint32_t streamId = streamIdList_[GetData<uint32_t>() % streamIdList_.size()];
+    hpaeManager_->ShouldNotSkipProcess(streamClassType, streamId);
     TearDown();
 }
 
@@ -460,17 +460,17 @@ void HpaeManagerFuzzTest::HpaeManagerEffectTest()
         DEFAULT_EFFECT_LIBRARY_LIST);
 
     effectFunc_.clear();
-    uint32_t sessionId = sessionIdList_[GetData<uint32_t>() % sessionIdList_.size()];
+    uint32_t streamId = streamIdList_[GetData<uint32_t>() % streamIdList_.size()];
     int32_t value = GetData<int32_t>();
-    effectFunc_.push_back([=, this]() { hpaeManager_->SetRate(sessionId, value); });
-    effectFunc_.push_back([&, this]() { hpaeManager_->GetAudioEffectMode(sessionId, value); });
-    effectFunc_.push_back([=, this]() { hpaeManager_->SetPrivacyType(sessionId, value); });
-    effectFunc_.push_back([=, this]() { hpaeManager_->GetWritableSize(sessionId); });
+    effectFunc_.push_back([=, this]() { hpaeManager_->SetRate(streamId, value); });
+    effectFunc_.push_back([&, this]() { hpaeManager_->GetAudioEffectMode(streamId, value); });
+    effectFunc_.push_back([=, this]() { hpaeManager_->SetPrivacyType(streamId, value); });
+    effectFunc_.push_back([=, this]() { hpaeManager_->GetWritableSize(streamId); });
 
-    effectFunc_.push_back([=, this]() { hpaeManager_->UpdateMaxLength(sessionId, TEST_SLEEP_TIME_20); });
-    effectFunc_.push_back([=, this]() { hpaeManager_->SetOffloadRenderCallbackType(sessionId, value); });
-    effectFunc_.push_back([=, this]() { hpaeManager_->SetOffloadPolicy(sessionId, value); });
-    effectFunc_.push_back([=, this]() { hpaeManager_->SetSpeed(sessionId, value); });
+    effectFunc_.push_back([=, this]() { hpaeManager_->UpdateMaxLength(streamId, TEST_SLEEP_TIME_20); });
+    effectFunc_.push_back([=, this]() { hpaeManager_->SetOffloadRenderCallbackType(streamId, value); });
+    effectFunc_.push_back([=, this]() { hpaeManager_->SetOffloadPolicy(streamId, value); });
+    effectFunc_.push_back([=, this]() { hpaeManager_->SetSpeed(streamId, value); });
     for (size_t i = 0; i < NUM_2; i++) {
         uint32_t index = GetData<uint32_t>() % effectFunc_.size();
         effectFunc_[index]();
@@ -482,10 +482,10 @@ void HpaeManagerFuzzTest::HpaeManagerEffectTest2()
 {
     StreamSetUp();
     effectFunc_.clear();
-    uint32_t sessionId = sessionIdList_[GetData<uint32_t>() % sessionIdList_.size()];
+    uint32_t streamId = streamIdList_[GetData<uint32_t>() % streamIdList_.size()];
     bool value1 = GetData<bool>();
     bool value2 = GetData<bool>();
-    effectFunc_.push_back([=, this]() { hpaeManager_->UpdateSpatializationState(sessionId, value1, value2); });
+    effectFunc_.push_back([=, this]() { hpaeManager_->UpdateSpatializationState(streamId, value1, value2); });
     effectFunc_.push_back([=, this]() { hpaeManager_->UpdateEffectBtOffloadSupported(value1); });
     effectFunc_.push_back([=, this]() { hpaeManager_->SetMicrophoneMuteInfo(value1); });
     effectFunc_.push_back([=, this]() { hpaeManager_->SetMicrophoneMuteInfo(value1); });

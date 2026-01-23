@@ -1145,12 +1145,12 @@ HWTEST_F(RendererInServerThirdUnitTest, RendererInServerOnWriteData_006, TestSiz
 }
 
 /**
- * @tc.name  : Test GetSessionId API
+ * @tc.name  : Test GetStreamId() API
  * @tc.type  : FUNC
- * @tc.number: RendererInServerGetSessionId_001
- * @tc.desc  : Test GetSessionId when sessionId > INT32_MAX.
+ * @tc.number: RendererInServerGetStreamId()_001
+ * @tc.desc  : Test GetStreamId() when streamId > INT32_MAX.
  */
-HWTEST_F(RendererInServerThirdUnitTest, RendererInServerGetSessionId_001, TestSize.Level1)
+HWTEST_F(RendererInServerThirdUnitTest, RendererInServerGetStreamId()_001, TestSize.Level1)
 {
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
@@ -1158,8 +1158,8 @@ HWTEST_F(RendererInServerThirdUnitTest, RendererInServerGetSessionId_001, TestSi
     rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
     EXPECT_NE(nullptr, rendererInServer);
 
-    uint32_t sessionId = 2147483648;
-    int32_t ret = rendererInServer->GetSessionId(sessionId);
+    uint32_t streamId = 2147483648;
+    int32_t ret = rendererInServer->GetStreamId()(streamId);
     EXPECT_EQ(ERR_OPERATION_FAILED, ret);
 }
 

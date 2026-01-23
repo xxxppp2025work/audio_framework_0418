@@ -121,7 +121,7 @@ void Convert2CAudioCapturerChangeInfo(
     CAudioCapturerChangeInfo& cInfo, const AudioCapturerChangeInfo& changeInfo, int32_t* errorCode)
 {
     cInfo.muted = changeInfo.muted;
-    cInfo.streamId = changeInfo.sessionId;
+    cInfo.streamId = changeInfo.streamId;
     Convert2CAudioCapturerInfo(cInfo.audioCapturerInfo, changeInfo.capturerInfo);
     Convert2CArrDeviceDescriptorByDeviceInfo(cInfo.deviceDescriptors, changeInfo.inputDeviceInfo, errorCode);
 }
@@ -412,7 +412,7 @@ void Convert2AudioRendererInfo(CAudioRendererInfo& cInfo, const AudioRendererInf
 void Convert2CAudioRendererChangeInfo(
     CAudioRendererChangeInfo& cInfo, const AudioRendererChangeInfo& changeInfo, int32_t* errorCode)
 {
-    cInfo.streamId = changeInfo.sessionId;
+    cInfo.streamId = changeInfo.streamId;
     Convert2CArrDeviceDescriptorByDeviceInfo(cInfo.deviceDescriptors, changeInfo.outputDeviceInfo, errorCode);
     Convert2AudioRendererInfo(cInfo.rendererInfo, changeInfo.rendererInfo);
 }

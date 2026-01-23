@@ -95,16 +95,16 @@ void AudioServerProxyUpdateDualToneStateProxyFuzzTest()
 {
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
     bool enable = GetData<bool>();
-    int32_t sessionId = GetData<int32_t>();
-    audioServerProxy.UpdateDualToneStateProxy(enable, sessionId);
+    int32_t streamId = GetData<int32_t>();
+    audioServerProxy.UpdateDualToneStateProxy(enable, streamId);
 }
 
 void AudioServerProxyUpdateSessionConnectionStateProxyFuzzTest()
 {
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
-    int32_t sessionID = GetData<int32_t>();
+    int32_t streamId = GetData<int32_t>();
     int32_t state = GetData<int32_t>();
-    audioServerProxy.UpdateSessionConnectionStateProxy(sessionID, state);
+    audioServerProxy.UpdateSessionConnectionStateProxy(streamId, state);
 }
 
 void AudioServerProxyCheckRemoteDeviceStateProxyFuzzTest()
@@ -137,17 +137,17 @@ void AudioServerProxyOffloadSetVolumeProxyFuzzTest()
 void AudioServerProxyUnsetOffloadModeProxyFuzzTest()
 {
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
-    uint32_t sessionId = GetData<uint32_t>();
-    audioServerProxy.UnsetOffloadModeProxy(sessionId);
+    uint32_t streamId = GetData<uint32_t>();
+    audioServerProxy.UnsetOffloadModeProxy(streamId);
 }
 
 void AudioServerProxySetOffloadModeProxyFuzzTest()
 {
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     int32_t state = GetData<int32_t>();
     bool isAppBack = GetData<bool>();
-    audioServerProxy.SetOffloadModeProxy(sessionId, state, isAppBack);
+    audioServerProxy.SetOffloadModeProxy(streamId, state, isAppBack);
 }
 
 void AudioServerProxyCheckHibernateStateProxyFuzzTest()
@@ -274,9 +274,9 @@ void AudioServerProxySetDeviceConnectedFlagFuzzTest()
 void AudioServerProxySetLatestMuteStateFuzzTest()
 {
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     bool muteFlag = GetData<bool>();
-    audioServerProxy.SetLatestMuteState(sessionId, muteFlag);
+    audioServerProxy.SetLatestMuteState(streamId, muteFlag);
 }
 
 void AudioServerProxyGetAudioEnhancePropertyProxyFuzzTest()
@@ -323,10 +323,10 @@ void AudioServerProxyIsAudioLoopbackSupportedFuzzTest()
 void AudioServerProxySetSessionMuteStateFuzzTest()
 {
     AudioServerProxy &audioServerProxy = AudioServerProxy::GetInstance();
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     bool insert = GetData<bool>();
     bool muteFlag = GetData<bool>();
-    audioServerProxy.SetSessionMuteState(sessionId, insert, muteFlag);
+    audioServerProxy.SetStreamMuteState(streamId, insert, muteFlag);
 }
  
 void AudioServerProxySetActiveOutputDeviceProxyFuzzTest()

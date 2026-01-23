@@ -37,7 +37,7 @@ public:
 
     void Init(uint32_t sampleRate, AudioSampleFormat format, uint32_t channel);
     void Renew(uint32_t posIncSize);
-    void UpdateSessionId(const std::vector<int32_t> &sessionIdList);
+    void UpdateStreamId(const std::vector<int32_t> &streamIdList);
 
     // can be override for differ method
     virtual uint64_t GetTimestamp(uint32_t __attribute__((unused)) positionInc);
@@ -48,7 +48,7 @@ protected:
     uint32_t channel_ = 0;
     uint64_t logTimestamp_ = 0;
 
-    std::vector<int32_t> sessionIdList_;
+    std::vector<int32_t> streamIdList_;
     std::mutex clockMtx_;
 };
 

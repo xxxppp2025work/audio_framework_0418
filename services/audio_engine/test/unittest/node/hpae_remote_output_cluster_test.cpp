@@ -50,7 +50,7 @@ HWTEST_F(HpaeRemoteOutputClusterTest, constructNode_01, TestSize.Level0)
     HpaeNodeInfo nodeInfo1;
     nodeInfo1.nodeId = 1001; // 1001: node id
     nodeInfo1.frameLen = 960; // 960: frameLen
-    nodeInfo1.sessionId = 123456; // 123456: session id
+    nodeInfo1.streamId = 123456; // 123456: session id
     nodeInfo1.samplingRate = SAMPLE_RATE_48000;
     nodeInfo1.channels = STEREO;
     nodeInfo1.format = SAMPLE_F32LE;
@@ -87,7 +87,7 @@ HWTEST_F(HpaeRemoteOutputClusterTest, SetTimeoutStopThd_01, TestSize.Level0)
     HpaeNodeInfo nodeInfo1;
     nodeInfo1.nodeId = 1001; // 1001: node id
     nodeInfo1.frameLen = 0;
-    nodeInfo1.sessionId = 123456; // 123456: session id
+    nodeInfo1.streamId = 123456; // 123456: session id
     nodeInfo1.samplingRate = SAMPLE_RATE_48000;
     nodeInfo1.channels = STEREO;
     nodeInfo1.format = SAMPLE_F32LE;

@@ -67,7 +67,7 @@ uint32_t GetArrLength(T &arr)
 
 class AudioServiceAdapterCallbackTest : public AudioServiceAdapterCallback {
 public:
-    void OnAudioStreamRemoved(const uint64_t sessionID) override
+    void OnAudioStreamRemoved(const uint64_t streamId) override
     {
         return;
     }
@@ -369,8 +369,8 @@ void OnSetOutputDeviceSinkCbFuzzTest()
 void HandleSourceAudioStreamRemovedFuzzTest()
 {
     SetUp();
-    uint32_t sessionId = GetData<uint32_t>();
-    impl_->HandleSourceAudioStreamRemoved(sessionId);
+    uint32_t streamId = GetData<uint32_t>();
+    impl_->HandleSourceAudioStreamRemoved(streamId);
 }
 
 typedef void (*TestFuncs[33])();

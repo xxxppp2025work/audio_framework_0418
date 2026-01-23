@@ -44,7 +44,7 @@ public:
     MOCK_METHOD(bool, Stop, (), (override));
     MOCK_METHOD(bool, Release, (), (override));
     MOCK_METHOD(int32_t, GetBufferSize, (size_t &bufferSize), (const, override));
-    MOCK_METHOD(int32_t, GetAudioStreamId, (uint32_t &sessionID), (const, override));
+    MOCK_METHOD(int32_t, GetAudioStreamId, (uint32_t &streamId), (const, override));
     MOCK_METHOD(int32_t, GetFrameCount, (uint32_t &frameCount), (const, override));
     MOCK_METHOD(int32_t, SetAudioRendererDesc, (AudioRendererDesc audioRendererDesc), (override));
     MOCK_METHOD(int32_t, SetStreamType, (AudioStreamType audioStreamType), (override));

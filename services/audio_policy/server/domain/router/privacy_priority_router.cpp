@@ -76,7 +76,7 @@ shared_ptr<AudioDeviceDescriptor> PrivacyPriorityRouter::GetCallRenderDevice(Str
 }
 
 shared_ptr<AudioDeviceDescriptor> PrivacyPriorityRouter::GetCallCaptureDevice(SourceType sourceType,
-    int32_t clientUID, const uint32_t sessionID)
+    int32_t clientUID, const uint32_t streamId)
 {
     vector<shared_ptr<AudioDeviceDescriptor>> descs =
         AudioDeviceManager::GetAudioDeviceManager().GetCommCapturePrivacyDevices();
@@ -134,7 +134,7 @@ vector<std::shared_ptr<AudioDeviceDescriptor>> PrivacyPriorityRouter::GetRingRen
 }
 
 shared_ptr<AudioDeviceDescriptor> PrivacyPriorityRouter::GetRecordCaptureDevice(SourceType sourceType,
-    int32_t clientUID, const uint32_t sessionID)
+    int32_t clientUID, const uint32_t streamId)
 {
     const bool isScoSupportSource = Util::IsScoSupportSource(sourceType);
     if (isScoSupportSource) {

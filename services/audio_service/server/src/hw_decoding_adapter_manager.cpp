@@ -39,9 +39,9 @@ HWDecodingStreamManager::HWDecodingStreamManager()
 int32_t HWDecodingStreamManager::CreateRender(AudioProcessConfig processConfig,
     std::shared_ptr<IRendererStream> &stream, std::optional<std::string_view> originDeviceName)
 {
-    uint32_t sessionId = processConfig.originalSessionId;
+    uint32_t streamId = processConfig.originalSessionId;
 
-    AUDIO_INFO_LOG("Create renderer:[%{public}u]", sessionId);
+    AUDIO_INFO_LOG("Create renderer:[%{public}u]", streamId);
 
     auto rendererStream = std::make_shared<HWDecodingRendererStream>(processConfig);
     CHECK_AND_RETURN_RET_LOG(rendererStream != nullptr, ERR_OPERATION_FAILED, "Failed to init stream!");
@@ -49,9 +49,9 @@ int32_t HWDecodingStreamManager::CreateRender(AudioProcessConfig processConfig,
     int32_t ret = rendererStream->Init();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Create rendererStream Failed!");
 
-    rendererStream->SetStreamIndex(sessionId);
+    rendererStream->SetStreamIndex(streamId);
     std::lock_guard<std::mutex> lock(streamMapMutex_);
-    rendererStreamMap_[sessionId] = rendererStream;
+    rendererStreamMap_[streamId] = rendererStream;
     stream = rendererStream;
 
     return SUCCESS;

@@ -450,9 +450,9 @@ HWTEST(HpaeAdapterManagerUnitTest, HpaeAdapterManager_019, TestSize.Level1)
     config.isWakeupCapturer = true;
     config.isInnerCapturer = true;
     config.innerCapMode = InnerCapMode::LEGACY_MUTE_CAP;
-    uint32_t sessionId = SESSIONID;
+    uint32_t streamId = SESSIONID;
     std::string deviceName = "deviceName";
-    int result = adapterManager->GetDeviceNameForConnect(config, sessionId, deviceName);
+    int result = adapterManager->GetDeviceNameForConnect(config, streamId, deviceName);
     EXPECT_NE(SUCCESS, result);
 }
 
@@ -470,9 +470,9 @@ HWTEST(HpaeAdapterManagerUnitTest, HpaeAdapterManager_020, TestSize.Level1)
     config.audioMode = AudioMode::AUDIO_MODE_RECORD;
     config.isInnerCapturer = true;
     config.innerCapMode = InnerCapMode::LEGACY_MUTE_CAP;
-    uint32_t sessionId = SESSIONID;
+    uint32_t streamId = SESSIONID;
     std::string deviceName = "deviceName";
-    int result = adapterManager->GetDeviceNameForConnect(config, sessionId, deviceName);
+    int result = adapterManager->GetDeviceNameForConnect(config, streamId, deviceName);
     EXPECT_NE(SUCCESS, result);
 }
 
@@ -641,9 +641,9 @@ HWTEST(HpaeAdapterManagerUnitTest, HpaeAdapterManager_027, TestSize.Level1)
     config.streamType = AudioStreamType::STREAM_VOICE_CALL;
     config.deviceType = DEVICE_TYPE_BLUETOOTH_SCO;
     config.rendererInfo.spatializationEnabled = true;
-    uint32_t sessionId = SESSIONID;
+    uint32_t streamId = SESSIONID;
     adapterManager->isHighResolutionExist_ = true;
-    adapterManager->SetHighResolution(config, sessionId);
+    adapterManager->SetHighResolution(config, streamId);
     EXPECT_NE(nullptr, adapterManager);
 }
 
@@ -668,9 +668,9 @@ HWTEST(HpaeAdapterManagerUnitTest, HpaeAdapterManager_028, TestSize.Level1)
     config.streamType = AudioStreamType::STREAM_VOICE_CALL;
     config.deviceType = DEVICE_TYPE_BLUETOOTH_SCO;
     config.rendererInfo.spatializationEnabled = false;
-    uint32_t sessionId = SESSIONID;
+    uint32_t streamId = SESSIONID;
     adapterManager->isHighResolutionExist_ = true;
-    adapterManager->SetHighResolution(config, sessionId);
+    adapterManager->SetHighResolution(config, streamId);
     EXPECT_NE(nullptr, adapterManager);
 }
 
@@ -695,9 +695,9 @@ HWTEST(HpaeAdapterManagerUnitTest, HpaeAdapterManager_029, TestSize.Level1)
     config.streamType = AudioStreamType::STREAM_VOICE_CALL;
     config.deviceType = DEVICE_TYPE_BLUETOOTH_SCO;
     config.rendererInfo.spatializationEnabled = false;
-    uint32_t sessionId = SESSIONID;
+    uint32_t streamId = SESSIONID;
     adapterManager->isHighResolutionExist_ = false;
-    adapterManager->SetHighResolution(config, sessionId);
+    adapterManager->SetHighResolution(config, streamId);
     EXPECT_NE(nullptr, adapterManager);
 }
 
@@ -722,9 +722,9 @@ HWTEST(HpaeAdapterManagerUnitTest, HpaeAdapterManager_030, TestSize.Level1)
     config.streamType = AudioStreamType::STREAM_MUSIC;
     config.deviceType = DEVICE_TYPE_BLUETOOTH_A2DP;
     config.rendererInfo.spatializationEnabled = false;
-    uint32_t sessionId = SESSIONID;
+    uint32_t streamId = SESSIONID;
     adapterManager->isHighResolutionExist_ = false;
-    adapterManager->SetHighResolution(config, sessionId);
+    adapterManager->SetHighResolution(config, streamId);
     EXPECT_EQ(true, adapterManager->isHighResolutionExist_);
 }
 
@@ -792,13 +792,13 @@ HWTEST(HpaeAdapterManagerUnitTest, HpaeAdapterManager_034, TestSize.Level1)
 
     AudioProcessConfig config = GetInnerCapConfig();
     config.originalSessionId = MORE_SESSIONID;
-    uint32_t sessionId = SESSIONID;
+    uint32_t streamId = SESSIONID;
     std::shared_ptr<IRendererStream> stream = nullptr;
     std::shared_ptr<IRendererStream> rendererStream = adapterManager->CreateRendererStream(config, "");
     ASSERT_TRUE(rendererStream != nullptr);
 
     int result = adapterManager->CreateRender(config, rendererStream);
-    EXPECT_NE(sessionId, result);
+    EXPECT_NE(streamId, result);
 }
 
 /**

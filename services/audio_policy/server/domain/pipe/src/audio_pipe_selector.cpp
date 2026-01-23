@@ -127,7 +127,7 @@ std::vector<std::shared_ptr<AudioPipeInfo>> AudioPipeSelector::FetchPipeAndExecu
     info.pipeAction_ = PIPE_ACTION_NEW;
     selectedPipeInfoList.push_back(std::make_shared<AudioPipeInfo>(info));
     HILOG_COMM_INFO("[PipeFetchInfo] use new Pipe %{public}s for stream %{public}u",
-        info.ToString().c_str(), streamDesc->sessionId_);
+        info.ToString().c_str(), streamDesc->streamId_);
 
     return selectedPipeInfoList;
 }
@@ -165,7 +165,7 @@ void AudioPipeSelector::ProcessRendererAndCapturerConcurrency(std::shared_ptr<Au
     }
     CHECK_AND_RETURN((streamDesc->routeFlag_ == AUDIO_OUTPUT_FLAG_FAST) && hasFastVoipCapturer);
     streamDesc->routeFlag_ = AUDIO_OUTPUT_FLAG_NORMAL;
-    AUDIO_INFO_LOG("Set %{public}u to normal flag", streamDesc->GetSessionId());
+    AUDIO_INFO_LOG("Set %{public}u to normal flag", streamDesc->GetStreamId()());
 }
 
 void AudioPipeSelector::CheckFastStreamOverLimitToNormal(
@@ -175,12 +175,12 @@ void AudioPipeSelector::CheckFastStreamOverLimitToNormal(
     int32_t fastInputNum = 0;
     for (auto &streamDesc : streamDescs) {
         if (streamDesc->GetRoute() == AUDIO_OUTPUT_FLAG_FAST && ++fastOutputNum > MAX_FAST_STREAM_COUNT) {
-            AUDIO_INFO_LOG("reach fast limit, set %{public}u to normal", streamDesc->sessionId_);
+            AUDIO_INFO_LOG("reach fast limit, set %{public}u to normal", streamDesc->streamId_);
             streamDesc->ResetToNormalRoute(false);
             continue;
         }
         if (streamDesc->GetRoute() == AUDIO_INPUT_FLAG_FAST && ++fastInputNum > MAX_FAST_STREAM_COUNT) {
-            AUDIO_INFO_LOG("reach fast limit, set %{public}u to normal", streamDesc->sessionId_);
+            AUDIO_INFO_LOG("reach fast limit, set %{public}u to normal", streamDesc->streamId_);
             streamDesc->ResetToNormalRoute(false);
             continue;
         }
@@ -305,7 +305,7 @@ void AudioPipeSelector::ProcessNewPipeList(std::vector<std::shared_ptr<AudioPipe
             MatchRemoteOffloadPipe(streamPropInfo, *newPipeIter, streamDesc);
 
             (*newPipeIter)->streamDescriptors_.push_back(streamDesc);
-            (*newPipeIter)->streamDescMap_[streamDesc->sessionId_] = streamDesc;
+            (*newPipeIter)->streamDescMap_[streamDesc->streamId_] = streamDesc;
             continue;
         }
         // if not find, need open
@@ -324,26 +324,26 @@ void AudioPipeSelector::DecidePipesAndStreamAction(std::vector<std::shared_ptr<A
         AUDIO_INFO_LOG("[PipeFetchInfo] Name %{public}s, PipeAction: %{public}d",
             newPipeInfo->name_.c_str(), newPipeInfo->pipeAction_);
 
-        std::vector<uint64_t> sessionIdForLog{};
+        std::vector<uint64_t> streamIdForLog{};
         for (auto &streamDesc : newPipeInfo->streamDescriptors_) {
-            if (streamDescToOldPipeInfo.find(streamDesc->sessionId_) == streamDescToOldPipeInfo.end()) {
-                HILOG_COMM_WARN("[PipeFetchInfo] cannot find %{public}d in OldPipeList!", streamDesc->sessionId_);
+            if (streamDescToOldPipeInfo.find(streamDesc->streamId_) == streamDescToOldPipeInfo.end()) {
+                HILOG_COMM_WARN("[PipeFetchInfo] cannot find %{public}d in OldPipeList!", streamDesc->streamId_);
                 continue;
             }
-            streamDesc->SetAction(JudgeStreamAction(newPipeInfo, streamDescToOldPipeInfo[streamDesc->GetSessionId()]));
-            streamDesc->SetOldRoute(streamDescToOldPipeInfo[streamDesc->GetSessionId()]->GetRoute());
-            if (streamDescToOldPipeInfo[streamDesc->GetSessionId()]->GetRoute() == newPipeInfo->GetRoute()) {
-                sessionIdForLog.push_back(streamDesc->GetSessionId());
+            streamDesc->SetAction(JudgeStreamAction(newPipeInfo, streamDescToOldPipeInfo[streamDesc->GetStreamId()()]));
+            streamDesc->SetOldRoute(streamDescToOldPipeInfo[streamDesc->GetStreamId()()]->GetRoute());
+            if (streamDescToOldPipeInfo[streamDesc->GetStreamId()()]->GetRoute() == newPipeInfo->GetRoute()) {
+                streamIdForLog.push_back(streamDesc->GetStreamId()());
                 continue;
             }
             AUDIO_INFO_LOG("    |-[PipeFetchInfo] Id %{public}d, RouteFlag %{public}d -> %{public}d, "
-                "sAction %{public}d", streamDesc->GetSessionId(),
-                streamDescToOldPipeInfo[streamDesc->GetSessionId()]->GetRoute(),
+                "sAction %{public}d", streamDesc->GetStreamId()(),
+                streamDescToOldPipeInfo[streamDesc->GetStreamId()()]->GetRoute(),
                 newPipeInfo->GetRoute(), streamDesc->GetAction());
         }
-        if (!sessionIdForLog.empty()) {
+        if (!streamIdForLog.empty()) {
             std::stringstream logstream;
-            for (auto sessionid : sessionIdForLog) {
+            for (auto streamId : streamIdForLog) {
                 logstream << sessionid;
                 logstream << ", ";
             }
@@ -377,7 +377,7 @@ std::vector<std::shared_ptr<AudioPipeInfo>> AudioPipeSelector::FetchPipesAndExec
     for (auto &pipeInfo : oldPipeInfoList) {
         pipeInfo->pipeAction_ = PIPE_ACTION_DEFAULT;
         for (auto &streamDesc : pipeInfo->streamDescriptors_) {
-            streamDescToPipeInfo[streamDesc->sessionId_] = pipeInfo;
+            streamDescToPipeInfo[streamDesc->streamId_] = pipeInfo;
         }
     }
 
@@ -414,7 +414,7 @@ void AudioPipeSelector::HandlePipeNotExist(std::vector<std::shared_ptr<AudioPipe
     std::shared_ptr<AudioPipeInfo> tempPipeInfo = std::make_shared<AudioPipeInfo>(pipeInfo);
     newPipeInfoList.push_back(tempPipeInfo);
     HILOG_COMM_INFO("[PipeFetchInfo] use new Pipe %{public}s for stream %{public}u with action %{public}d, "
-        "routeFlag %{public}d", tempPipeInfo->ToString().c_str(), streamDesc->sessionId_, streamDesc->streamAction_,
+        "routeFlag %{public}d", tempPipeInfo->ToString().c_str(), streamDesc->streamId_, streamDesc->streamAction_,
         streamDesc->routeFlag_);
 }
 
@@ -444,8 +444,8 @@ void AudioPipeSelector::ScanPipeListForStreamDesc(std::vector<std::shared_ptr<Au
     // Move concede existing streams to its corresponding normal pipe
     MoveStreamsToNormalPipes(streamsMoveToNormal, pipeInfoList);
 
-    HILOG_COMM_INFO("[ScanPipeListForStreamDesc]Route flag after concurrency: %{public}u  sessionId: %{public}u",
-        streamDesc->routeFlag_, streamDesc->sessionId_);
+    HILOG_COMM_INFO("[ScanPipeListForStreamDesc]Route flag after concurrency: %{public}u  streamId: %{public}u",
+        streamDesc->routeFlag_, streamDesc->streamId_);
 }
 
 AudioPipeType AudioPipeSelector::GetInputNormalPipeType(uint32_t flag)
@@ -581,8 +581,8 @@ bool AudioPipeSelector::ProcessConcurrency(std::shared_ptr<AudioStreamDescriptor
         "existingStream id: %{public}u, routeFlag: %{public}u; "
         "incomingStream id: %{public}u, routeFlag: %{public}u",
         action,
-        existingStream->GetSessionId(), existingStream->GetRoute(),
-        incomingStream->GetSessionId(), incomingStream->GetRoute());
+        existingStream->GetStreamId()(), existingStream->GetRoute(),
+        incomingStream->GetStreamId()(), incomingStream->GetRoute());
 
     bool isUpdate = false;
     switch (action) {
@@ -740,7 +740,7 @@ void AudioPipeSelector::ConvertStreamDescToPipeInfo(std::shared_ptr<AudioStreamD
     }
 
     info.streamDescriptors_.push_back(streamDesc);
-    info.streamDescMap_[streamDesc->sessionId_] = streamDesc;
+    info.streamDescMap_[streamDesc->streamId_] = streamDesc;
     info.routeFlag_ = streamDesc->routeFlag_;
     info.adapterName_ = adapterInfoPtr->adapterName;
     info.pipeRole_ = pipeInfoPtr->role_;
@@ -796,7 +796,7 @@ void AudioPipeSelector::AddStreamToPipeAndUpdateAction(
     std::shared_ptr<AudioStreamDescriptor> &streamToAdd, std::shared_ptr<AudioPipeInfo> &pipe)
 {
     AUDIO_INFO_LOG("Put stream %{public}u to pipe %{public}s",
-        streamToAdd->GetSessionId(), pipe->GetName().c_str());
+        streamToAdd->GetStreamId()(), pipe->GetName().c_str());
     pipe->AddStream(streamToAdd);
     // When fetching, pipe action may already be PIPE_ACTION_NEW before,
     // do not change it to PIPE_ACTION_UPDATE.
@@ -814,9 +814,9 @@ void AudioPipeSelector::RemoveTargetStreams(
     // normal pipe in the same adapter.
     for (auto &stream : streamsToMove) {
         for (auto &pipe : pipeInfoList) {
-            if (pipe->ContainStream(stream->GetSessionId())) {
+            if (pipe->ContainStream(stream->GetStreamId()())) {
                 streamToAdapter[stream] = pipe->GetAdapterName();
-                pipe->RemoveStream(stream->GetSessionId());
+                pipe->RemoveStream(stream->GetStreamId()());
                 // Should be only one matching pipe
                 break;
             }
@@ -842,7 +842,7 @@ void AudioPipeSelector::SetOriginalFlagForcedNormalIfNeed(std::shared_ptr<AudioS
 {
     CHECK_AND_RETURN_LOG(streamDesc != nullptr, "StreamDesc is nullptr");
     if ((streamDesc->IsSelectFlagOffload() || streamDesc->IsSelectFlagHd()) && streamDesc->IsRouteNormal()) {
-        AUDIO_INFO_LOG("Session %{public}u has been conceded to FORCED_NORMAL", streamDesc->sessionId_);
+        AUDIO_INFO_LOG("Session %{public}u has been conceded to FORCED_NORMAL", streamDesc->streamId_);
         streamDesc->SetOriginalFlagForcedNormal();
     }
 }
@@ -852,9 +852,9 @@ bool AudioPipeSelector::IsNeedTempMoveToNormal(std::shared_ptr<AudioStreamDescri
 {
     CHECK_AND_RETURN_RET(!streamDesc->IsRunning(), false);
     CHECK_AND_RETURN_RET_LOG(streamDescToOldPipeInfo.size() != 0, false, "streamDescToOldPipeInfo is empty!");
-    const auto sessionID = streamDesc->GetSessionId();
-    CHECK_AND_RETURN_RET(streamDescToOldPipeInfo[sessionID], false);
-    return (streamDescToOldPipeInfo[sessionID]->IsRenderPipeNeedMoveToNormal() &&
+    const auto streamId = streamDesc->GetStreamId()();
+    CHECK_AND_RETURN_RET(streamDescToOldPipeInfo[streamId], false);
+    return (streamDescToOldPipeInfo[streamId]->IsRenderPipeNeedMoveToNormal() &&
         streamDesc->IsRenderStreamNeedRecreate());
 }
 
@@ -887,16 +887,16 @@ bool AudioPipeSelector::FindExistingPipe(std::vector<std::shared_ptr<AudioPipeIn
 
         if (((pipeInfo->GetRoute() & AUDIO_OUTPUT_FLAG_FAST) || (pipeInfo->GetRoute() & AUDIO_INPUT_FLAG_FAST)) &&
             pipeInfo->streamDescriptors_.size() == MAX_FAST_STREAM_COUNT) {
-            AUDIO_INFO_LOG("reach fast limit, set %{public}u to normal", streamDesc->sessionId_);
+            AUDIO_INFO_LOG("reach fast limit, set %{public}u to normal", streamDesc->streamId_);
             streamDesc->ResetToNormalRoute(false);
             return FindExistingPipe(selectedPipeInfoList, pipeInfoPtr, streamDesc, streamPropInfo);
         }
 
         pipeInfo->streamDescriptors_.push_back(streamDesc);
-        pipeInfo->streamDescMap_[streamDesc->sessionId_] = streamDesc;
+        pipeInfo->streamDescMap_[streamDesc->streamId_] = streamDesc;
         pipeInfo->pipeAction_ = pipeInfo->pipeAction_ == PIPE_ACTION_RELOAD ? PIPE_ACTION_RELOAD : PIPE_ACTION_UPDATE;
         HILOG_COMM_INFO("[PipeFetchInfo] use existing Pipe %{public}s for stream %{public}u, pipeAction: %{public}d",
-            pipeInfo->ToString().c_str(), streamDesc->sessionId_, pipeInfo->pipeAction_);
+            pipeInfo->ToString().c_str(), streamDesc->streamId_, pipeInfo->pipeAction_);
         return true;
     }
     return false;
@@ -952,7 +952,7 @@ void AudioPipeSelector::UpdateRendererPipeInfo(std::shared_ptr<AudioStreamDescri
     CHECK_AND_RETURN_LOG(streamDesc != nullptr, "streamDesc is null");
  
     AudioPipeType type = GetPipeType(streamDesc->routeFlag_, streamDesc->audioMode_);
-    AudioStreamCollector::GetAudioStreamCollector().UpdateRendererPipeInfo(streamDesc->sessionId_, type);
+    AudioStreamCollector::GetAudioStreamCollector().UpdateRendererPipeInfo(streamDesc->streamId_, type);
 }
 
 bool AudioPipeSelector::IsPipeMatch(const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
@@ -985,14 +985,14 @@ void AudioPipeSelector::ProcessUltraFastWhenCreate(const std::shared_ptr<AudioSt
     bool hasRunningStream = AudioPipeManager::GetPipeManager()->HasRunningStream();
     if (hasRunningStream) {
         AUDIO_INFO_LOG("Other stream is running, session %{public}u cannot use ultra fast mode",
-            streamDesc->sessionId_);
+            streamDesc->streamId_);
         streamDesc->SetUltraFastFlag(false);
         return;
     }
     bool hasFastOutputPipe = AudioPipeManager::GetPipeManager()->HasFastOutputPipe();
     if (hasFastOutputPipe) {
         AUDIO_INFO_LOG("Fast output pipe exists, session %{public}u cannot use ultra fast mode",
-            streamDesc->sessionId_);
+            streamDesc->streamId_);
         streamDesc->SetUltraFastFlag(false);
     }
 }

@@ -30,13 +30,13 @@
 namespace OHOS {
 namespace AudioStandard {
 namespace HPAE {
-static constexpr uint32_t FIRST_SESSIONID = 90000;
-static constexpr uint32_t MAX_VALID_SESSIONID = 99999;
+static constexpr uint32_t FIRST_STREAMID = 90000;
+static constexpr uint32_t MAX_VALID_STREAMID = 99999;
 static constexpr uint32_t OPERATION_TIMEOUT_IN_MS = 1000; // 1000ms
 static constexpr uint32_t MS_PER_SECOND = 1000;
 static constexpr uint32_t DEFAULT_RING_BUFFER_NUM = 4;
 static constexpr int32_t MAX_OVERFLOW_UNDERRUN_COUNT = 50; // 1s
-uint32_t HpaeSoftLink::g_sessionId = FIRST_SESSIONID; // begin at 90000
+uint32_t HpaeSoftLink::g_streamId = FIRST_STREAMID; // begin at 90000
 std::shared_ptr<IHpaeSoftLink> IHpaeSoftLink::CreateSoftLink(uint32_t sinkIdx, uint32_t sourceIdx, SoftLinkMode mode)
 {
     std::shared_ptr<HpaeSoftLink> softLink = std::make_shared<HpaeSoftLink>(sinkIdx, sourceIdx, mode);
@@ -45,16 +45,16 @@ std::shared_ptr<IHpaeSoftLink> IHpaeSoftLink::CreateSoftLink(uint32_t sinkIdx, u
     return softLink;
 }
 
-uint32_t HpaeSoftLink::GenerateSessionId()
+uint32_t HpaeSoftLink::GenerateStreamId()
 {
-    std::lock_guard<std::mutex> lock(sessionIdMutex_);
-    uint32_t sessionId = g_sessionId++;
-    AUDIO_INFO_LOG("hpae softlink sessionId: %{public}u", sessionId);
-    if (g_sessionId > MAX_VALID_SESSIONID) {
-        AUDIO_WARNING_LOG("sessionId is too large, reset it!");
-        g_sessionId = FIRST_SESSIONID;
+    std::lock_guard<std::mutex> lock(streamIdMutex_);
+    uint32_t streamId = g_streamId++;
+    AUDIO_INFO_LOG("hpae softlink streamId: %{public}u", streamId);
+    if (g_streamId > MAX_VALID_STREAMID) {
+        AUDIO_WARNING_LOG("streamId is too large, reset it!");
+        g_streamId = FIRST_STREAMID;
     }
-    return sessionId;
+    return streamId;
 }
 
 HpaeSoftLink::HpaeSoftLink(uint32_t sinkIdx, uint32_t sourceIdx, SoftLinkMode mode)
@@ -142,7 +142,7 @@ void HpaeSoftLink::TransSinkInfoToStreamInfo(HpaeStreamInfo &info, const HpaeStr
     info.frameLen = FRAME_LEN_20MS * static_cast<uint32_t>(sinkInfo_.samplingRate) / MS_PER_SECOND;
     info.streamClassType = streamClassType;
     info.isMoveAble = false;
-    info.sessionId = GenerateSessionId();
+    info.streamId = GenerateStreamId();
     if (streamClassType == HPAE_STREAM_CLASS_TYPE_PLAY) {
         info.streamType = STREAM_VOICE_CALL;
         info.deviceName = sinkInfo_.deviceName;
@@ -168,25 +168,25 @@ int32_t HpaeSoftLink::CreateStream()
     TransSinkInfoToStreamInfo(rendererStreamInfo_, HPAE_STREAM_CLASS_TYPE_PLAY);
     TransSinkInfoToStreamInfo(capturerStreamInfo_, HPAE_STREAM_CLASS_TYPE_RECORD);
 
-    uint32_t &rendererSessionId = rendererStreamInfo_.sessionId;
+    uint32_t &rendererStreamId = rendererStreamInfo_.streamId;
     IHpaeManager::GetHpaeManager().CreateStream(rendererStreamInfo_);
-    IHpaeManager::GetHpaeManager().RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_PLAY, rendererSessionId,
+    IHpaeManager::GetHpaeManager().RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_PLAY, rendererStreamId,
         shared_from_this());
-    IHpaeManager::GetHpaeManager().RegisterWriteCallback(rendererSessionId, shared_from_this());
+    IHpaeManager::GetHpaeManager().RegisterWriteCallback(rendererStreamId, shared_from_this());
     StreamVolumeParams streamVolumeParams = {
-        rendererSessionId, rendererStreamInfo_.streamType,
+        rendererStreamId, rendererStreamInfo_.streamType,
         rendererStreamInfo_.effectInfo.streamUsage, -1, -1,
         false, AUDIOSTREAM_VOLUMEMODE_SYSTEM_GLOBAL, false
     };
     AudioVolume::GetInstance()->AddStreamVolume(streamVolumeParams);
-    streamStateMap_[rendererStreamInfo_.sessionId] = HpaeSoftLinkState::PREPARED;
+    streamStateMap_[rendererStreamInfo_.streamId] = HpaeSoftLinkState::PREPARED;
 
-    uint32_t &capturerSessionId = capturerStreamInfo_.sessionId;
+    uint32_t &capturerStreamId = capturerStreamInfo_.streamId;
     IHpaeManager::GetHpaeManager().CreateStream(capturerStreamInfo_);
-    IHpaeManager::GetHpaeManager().RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_RECORD, capturerSessionId,
+    IHpaeManager::GetHpaeManager().RegisterStatusCallback(HPAE_STREAM_CLASS_TYPE_RECORD, capturerStreamId,
         shared_from_this());
-    IHpaeManager::GetHpaeManager().RegisterReadCallback(capturerSessionId, shared_from_this());
-    streamStateMap_[capturerStreamInfo_.sessionId] = HpaeSoftLinkState::PREPARED;
+    IHpaeManager::GetHpaeManager().RegisterReadCallback(capturerStreamId, shared_from_this());
+    streamStateMap_[capturerStreamInfo_.streamId] = HpaeSoftLinkState::PREPARED;
     return SUCCESS;
 }
 
@@ -196,7 +196,7 @@ int32_t HpaeSoftLink::SetVolume(float volume)
     CHECK_AND_RETURN_RET_LOG(state_.load() != HpaeSoftLinkState::NEW, ERR_ILLEGAL_STATE, "softlink not prepared");
     CHECK_AND_RETURN_RET_LOG(state_.load() != HpaeSoftLinkState::RELEASED, ERR_ILLEGAL_STATE,
         "softlink already release");
-    AudioVolume::GetInstance()->SetStreamVolume(rendererStreamInfo_.sessionId, volume);
+    AudioVolume::GetInstance()->SetStreamVolume(rendererStreamInfo_.streamId, volume);
     return SUCCESS;
 }
 
@@ -206,7 +206,7 @@ int32_t HpaeSoftLink::SetVolumeDuckFactor(float duckFactor)
     CHECK_AND_RETURN_RET_LOG(state_ != HpaeSoftLinkState::NEW, ERR_ILLEGAL_STATE, "softlink not prepared");
     CHECK_AND_RETURN_RET_LOG(state_ != HpaeSoftLinkState::RELEASED, ERR_ILLEGAL_STATE,
         "softlink already release");
-    AudioVolume::GetInstance()->SetStreamVolumeDuckFactor(rendererStreamInfo_.sessionId, duckFactor, 0);
+    AudioVolume::GetInstance()->SetStreamVolumeDuckFactor(rendererStreamInfo_.streamId, duckFactor, 0);
     return SUCCESS;
 }
 
@@ -216,7 +216,7 @@ int32_t HpaeSoftLink::SetVolumeMute(bool isMute)
     CHECK_AND_RETURN_RET_LOG(state_ != HpaeSoftLinkState::NEW, ERR_ILLEGAL_STATE, "softlink not prepared");
     CHECK_AND_RETURN_RET_LOG(state_ != HpaeSoftLinkState::RELEASED, ERR_ILLEGAL_STATE,
         "softlink already release");
-    AudioVolume::GetInstance()->SetStreamVolumeMute(rendererStreamInfo_.sessionId, isMute);
+    AudioVolume::GetInstance()->SetStreamVolumeMute(rendererStreamInfo_.streamId, isMute);
     return SUCCESS;
 }
 
@@ -226,7 +226,7 @@ int32_t HpaeSoftLink::SetVolumeLowPowerFactor(float lowPowerFactor)
     CHECK_AND_RETURN_RET_LOG(state_ != HpaeSoftLinkState::NEW, ERR_ILLEGAL_STATE, "softlink not prepared");
     CHECK_AND_RETURN_RET_LOG(state_ != HpaeSoftLinkState::RELEASED, ERR_ILLEGAL_STATE,
         "softlink already release");
-    AudioVolume::GetInstance()->SetStreamVolumeLowPowerFactor(rendererStreamInfo_.sessionId, lowPowerFactor);
+    AudioVolume::GetInstance()->SetStreamVolumeLowPowerFactor(rendererStreamInfo_.streamId, lowPowerFactor);
     return SUCCESS;
 }
 
@@ -241,8 +241,8 @@ int32_t HpaeSoftLink::Start()
         ERR_ILLEGAL_STATE, "softlink not init");
     std::unique_lock<std::mutex> lock(callbackMutex_);
     isStreamOperationFinish_ = 0;
-    IHpaeManager::GetHpaeManager().Start(HPAE_STREAM_CLASS_TYPE_PLAY, rendererStreamInfo_.sessionId);
-    IHpaeManager::GetHpaeManager().Start(HPAE_STREAM_CLASS_TYPE_RECORD, capturerStreamInfo_.sessionId);
+    IHpaeManager::GetHpaeManager().Start(HPAE_STREAM_CLASS_TYPE_PLAY, rendererStreamInfo_.streamId);
+    IHpaeManager::GetHpaeManager().Start(HPAE_STREAM_CLASS_TYPE_RECORD, capturerStreamInfo_.streamId);
     bool stopWaiting = callbackCV_.wait_for(lock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
         return (isStreamOperationFinish_ & SOFTLINK_RENDERER_OPERATION) &&
             (isStreamOperationFinish_ & SOFTLINK_CAPTURER_OPERATION);
@@ -250,17 +250,17 @@ int32_t HpaeSoftLink::Start()
 
     CHECK_AND_RETURN_RET_LOG(stopWaiting, ERROR, "start timeout");
 
-    if (streamStateMap_[rendererStreamInfo_.sessionId] != HpaeSoftLinkState::RUNNING) {
-        AUDIO_ERR_LOG("start renderer[%{public}d] failed", rendererStreamInfo_.sessionId);
-        CHECK_AND_RETURN_RET(streamStateMap_[capturerStreamInfo_.sessionId] == HpaeSoftLinkState::RUNNING, ERROR,
-            "start capturer[%{public}d] failed", capturerStreamInfo_.sessionId);
-        IHpaeManager::GetHpaeManager().Stop(HPAE_STREAM_CLASS_TYPE_RECORD, capturerStreamInfo_.sessionId);
+    if (streamStateMap_[rendererStreamInfo_.streamId] != HpaeSoftLinkState::RUNNING) {
+        AUDIO_ERR_LOG("start renderer[%{public}d] failed", rendererStreamInfo_.streamId);
+        CHECK_AND_RETURN_RET(streamStateMap_[capturerStreamInfo_.streamId] == HpaeSoftLinkState::RUNNING, ERROR,
+            "start capturer[%{public}d] failed", capturerStreamInfo_.streamId);
+        IHpaeManager::GetHpaeManager().Stop(HPAE_STREAM_CLASS_TYPE_RECORD, capturerStreamInfo_.streamId);
         return ERROR;
     }
 
-    if (streamStateMap_[capturerStreamInfo_.sessionId] != HpaeSoftLinkState::RUNNING) {
-        AUDIO_ERR_LOG("start capturer[%{public}d] failed", capturerStreamInfo_.sessionId);
-        IHpaeManager::GetHpaeManager().Stop(HPAE_STREAM_CLASS_TYPE_PLAY, rendererStreamInfo_.sessionId);
+    if (streamStateMap_[capturerStreamInfo_.streamId] != HpaeSoftLinkState::RUNNING) {
+        AUDIO_ERR_LOG("start capturer[%{public}d] failed", capturerStreamInfo_.streamId);
+        IHpaeManager::GetHpaeManager().Stop(HPAE_STREAM_CLASS_TYPE_PLAY, rendererStreamInfo_.streamId);
         return ERROR;
     }
     state_ = HpaeSoftLinkState::RUNNING;
@@ -280,8 +280,8 @@ int32_t HpaeSoftLink::Stop()
 
 void HpaeSoftLink::StopInner()
 {
-    IHpaeManager::GetHpaeManager().Stop(HPAE_STREAM_CLASS_TYPE_PLAY, rendererStreamInfo_.sessionId);
-    IHpaeManager::GetHpaeManager().Stop(HPAE_STREAM_CLASS_TYPE_RECORD, capturerStreamInfo_.sessionId);
+    IHpaeManager::GetHpaeManager().Stop(HPAE_STREAM_CLASS_TYPE_PLAY, rendererStreamInfo_.streamId);
+    IHpaeManager::GetHpaeManager().Stop(HPAE_STREAM_CLASS_TYPE_RECORD, capturerStreamInfo_.streamId);
     state_ = HpaeSoftLinkState::STOPPED;
 }
 
@@ -295,9 +295,9 @@ int32_t HpaeSoftLink::Release()
         AUDIO_INFO_LOG("softlink not stop, stop before release");
         StopInner();
     }
-    IHpaeManager::GetHpaeManager().Release(HPAE_STREAM_CLASS_TYPE_PLAY, rendererStreamInfo_.sessionId);
-    AudioVolume::GetInstance()->RemoveStreamVolume(rendererStreamInfo_.sessionId);
-    IHpaeManager::GetHpaeManager().Release(HPAE_STREAM_CLASS_TYPE_RECORD, capturerStreamInfo_.sessionId);
+    IHpaeManager::GetHpaeManager().Release(HPAE_STREAM_CLASS_TYPE_PLAY, rendererStreamInfo_.streamId);
+    AudioVolume::GetInstance()->RemoveStreamVolume(rendererStreamInfo_.streamId);
+    IHpaeManager::GetHpaeManager().Release(HPAE_STREAM_CLASS_TYPE_RECORD, capturerStreamInfo_.streamId);
     state_ = HpaeSoftLinkState::RELEASED;
     return SUCCESS;
 }
@@ -312,13 +312,13 @@ void HpaeSoftLink::OnStatusUpdate(IOperation operation, uint32_t streamIndex)
 {
     AUDIO_INFO_LOG("stream %{public}u recv operation:%{public}d", streamIndex, operation);
     CHECK_AND_RETURN_LOG(operation != OPERATION_RELEASED, "stream already released");
-    CHECK_AND_RETURN_LOG(streamIndex == rendererStreamInfo_.sessionId || streamIndex == capturerStreamInfo_.sessionId,
+    CHECK_AND_RETURN_LOG(streamIndex == rendererStreamInfo_.streamId || streamIndex == capturerStreamInfo_.streamId,
         "invalid streamIndex");
     if (operation == OPERATION_STARTED) {
         streamStateMap_[streamIndex] = HpaeSoftLinkState::RUNNING;
     } else if (operation == OPERATION_STOPPED) {
         streamStateMap_[streamIndex] = HpaeSoftLinkState::STOPPED;
-        if (streamIndex == capturerStreamInfo_.sessionId) {
+        if (streamIndex == capturerStreamInfo_.streamId) {
             FlushRingCache();
         }
     } else if (operation == OPERATION_RELEASED) {
@@ -328,13 +328,13 @@ void HpaeSoftLink::OnStatusUpdate(IOperation operation, uint32_t streamIndex)
     }
     std::lock_guard<std::mutex> lock(callbackMutex_);
     isStreamOperationFinish_ |=
-        (streamIndex == rendererStreamInfo_.sessionId ? SOFTLINK_RENDERER_OPERATION : SOFTLINK_CAPTURER_OPERATION);
+        (streamIndex == rendererStreamInfo_.streamId ? SOFTLINK_RENDERER_OPERATION : SOFTLINK_CAPTURER_OPERATION);
     callbackCV_.notify_all();
 }
 
 int32_t HpaeSoftLink::OnStreamData(AudioCallBackStreamInfo& callbackStreamInfo)
 {
-    Trace trace("HpaeSoftLink::OnStreamData, [" +std::to_string(rendererStreamInfo_.sessionId) + "]OnWriteData");
+    Trace trace("HpaeSoftLink::OnStreamData, [" +std::to_string(rendererStreamInfo_.streamId) + "]OnWriteData");
 #ifdef ENABLE_HOOK_PCM
     if (sinkInfo_.adapterName == "file_io") {
         std::this_thread::sleep_for(std::chrono::milliseconds(20)); // 20s for file_io sleep
@@ -353,7 +353,7 @@ int32_t HpaeSoftLink::OnStreamData(AudioCallBackStreamInfo& callbackStreamInfo)
         underRunCount_ = 0;
     }
     if (underRunCount_ >= MAX_OVERFLOW_UNDERRUN_COUNT) {
-        AUDIO_WARNING_LOG("renderer[%{public}u] has underrun 1s", rendererStreamInfo_.sessionId);
+        AUDIO_WARNING_LOG("renderer[%{public}u] has underrun 1s", rendererStreamInfo_.streamId);
         underRunCount_ = 0;
         return ERROR;
     }
@@ -380,7 +380,7 @@ static void CopyRightToLeft(uint8_t *data, size_t size, const AudioSampleFormat 
 
 int32_t HpaeSoftLink::OnStreamData(AudioCallBackCapturerStreamInfo& callbackStreamInfo)
 {
-    Trace trace("HpaeSoftLink::OnStreamData, [" + std::to_string(capturerStreamInfo_.sessionId) + "]OnReadData");
+    Trace trace("HpaeSoftLink::OnStreamData, [" + std::to_string(capturerStreamInfo_.streamId) + "]OnReadData");
 #ifdef ENABLE_HOOK_PCM
     if (sourceInfo_.adapterName == "file_io") {
         std::this_thread::sleep_for(std::chrono::milliseconds(20)); // 20s for file_io sleep
@@ -404,7 +404,7 @@ int32_t HpaeSoftLink::OnStreamData(AudioCallBackCapturerStreamInfo& callbackStre
         overFlowCount_ = 0;
     }
     if (overFlowCount_ >= MAX_OVERFLOW_UNDERRUN_COUNT) {
-        AUDIO_WARNING_LOG("capturer[%{public}u] has overflow 1s", capturerStreamInfo_.sessionId);
+        AUDIO_WARNING_LOG("capturer[%{public}u] has overflow 1s", capturerStreamInfo_.streamId);
         overFlowCount_ = 0;
         return ERROR;
     }
@@ -415,18 +415,18 @@ int32_t HpaeSoftLink::OnStreamData(AudioCallBackCapturerStreamInfo& callbackStre
 }
 
 // for test
-HpaeSoftLinkState HpaeSoftLink::GetStreamStateById(uint32_t sessionId)
+HpaeSoftLinkState HpaeSoftLink::GetStreamStateById(uint32_t streamId)
 {
     std::lock_guard<std::mutex> lock(stateMutex_);
-    CHECK_AND_RETURN_RET_LOG(streamStateMap_.find(sessionId) != streamStateMap_.end(), HpaeSoftLinkState::INVALID,
+    CHECK_AND_RETURN_RET_LOG(streamStateMap_.find(streamId) != streamStateMap_.end(), HpaeSoftLinkState::INVALID,
         "invalid param");
-    return streamStateMap_[sessionId];
+    return streamStateMap_[streamId];
 }
 
 int32_t HpaeSoftLink::SetLoudnessGain(float loudnessGain)
 {
     std::lock_guard<std::mutex> stateLock(stateMutex_);
-    int32_t ret = IHpaeManager::GetHpaeManager().SetLoudnessGain(rendererStreamInfo_.sessionId, loudnessGain);
+    int32_t ret = IHpaeManager::GetHpaeManager().SetLoudnessGain(rendererStreamInfo_.streamId, loudnessGain);
     CHECK_AND_RETURN_RET_LOG(ret == OPERATION_SUCCESS, ERROR, "SetLoudnessGain is error");
     return SUCCESS;
 }

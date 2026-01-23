@@ -216,14 +216,14 @@ void AudioServiceCheckInnerCapForRendererFuzzTest()
         return;
     }
     AudioProcessConfig processConfig;
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     std::shared_ptr<StreamListenerHolder> streamListenerHolder =
         std::make_shared<StreamListenerHolder>();
     std::weak_ptr<IStreamListener> streamListener = streamListenerHolder;
     std::shared_ptr<RendererInServer> rendererInServer =
         std::make_shared<RendererInServer>(processConfig, streamListener);
     std::shared_ptr<RendererInServer> renderer = rendererInServer;
-    audioService->CheckInnerCapForRenderer(sessionId, renderer);
+    audioService->CheckInnerCapForRenderer(streamId, renderer);
 }
 
 void AudioServiceCheckInnerCapForProcessFuzzTest()
@@ -367,11 +367,11 @@ void AudioServiceGetCapturerBySessionIDFuzzTest()
     if (audioService == nullptr) {
         return;
     }
-    uint32_t sessionID = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     audioService->allRendererMap_.clear();
     audioService->allCapturerMap_.insert(make_pair(
-        sessionID, std::make_shared<CapturerInServer>(AudioProcessConfig(), std::weak_ptr<IStreamListener>())));
-    audioService->GetCapturerBySessionID(sessionID);
+        streamId, std::make_shared<CapturerInServer>(AudioProcessConfig(), std::weak_ptr<IStreamListener>())));
+    audioService->GetCapturerBySessionID(streamId);
 }
 
 void AudioServiceSetOffloadModeFuzzTest()
@@ -380,12 +380,12 @@ void AudioServiceSetOffloadModeFuzzTest()
     if (audioService == nullptr) {
         return;
     }
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     int32_t state = GetData<int32_t>();
     bool isAppBack = GetData<bool>();
     std::shared_ptr<CapturerInServer> capturer = nullptr;
     audioService->InsertCapturer(state, capturer);
-    audioService->SetOffloadMode(sessionId, state, isAppBack);
+    audioService->SetOffloadMode(streamId, state, isAppBack);
 }
 
 #endif // HAS_FEATURE_INNERCAPTURER
@@ -412,19 +412,19 @@ void AudioServiceRemoveIdFromMuteControlSetFuzzTest()
     if (audioService == nullptr) {
         return;
     }
-    uint32_t sessionId = GetData<uint32_t>();
-    audioService->RemoveIdFromMuteControlSet(sessionId);
+    uint32_t streamId = GetData<uint32_t>();
+    audioService->RemoveIdFromMuteControlSet(streamId);
 }
 
 void AudioServiceCheckRenderSessionMuteStateFuzzTest()
 {
     AudioProcessConfig processConfig;
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     shared_ptr<AudioService> audioService = make_shared<AudioService>();
     if (audioService == nullptr) {
         return;
     }
-    audioService->UpdateMuteControlSet(sessionId, true);
+    audioService->UpdateMuteControlSet(streamId, true);
 
     std::shared_ptr<StreamListenerHolder> streamListenerHolder =
         std::make_shared<StreamListenerHolder>();
@@ -432,18 +432,18 @@ void AudioServiceCheckRenderSessionMuteStateFuzzTest()
     std::shared_ptr<RendererInServer> rendererInServer =
         std::make_shared<RendererInServer>(processConfig, streamListener);
     std::shared_ptr<RendererInServer> renderer = rendererInServer;
-    audioService->CheckRenderSessionMuteState(sessionId, renderer);
+    audioService->CheckRenderSessionMuteState(streamId, renderer);
 }
 
 void AudioServiceCheckCaptureSessionMuteStateFuzzTest()
 {
     AudioProcessConfig processConfig;
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     shared_ptr<AudioService> audioService = make_shared<AudioService>();
     if (audioService == nullptr) {
         return;
     }
-    audioService->UpdateMuteControlSet(sessionId, true);
+    audioService->UpdateMuteControlSet(streamId, true);
 
     std::shared_ptr<StreamListenerHolder> streamListenerHolder =
         std::make_shared<StreamListenerHolder>();
@@ -451,33 +451,33 @@ void AudioServiceCheckCaptureSessionMuteStateFuzzTest()
     std::shared_ptr<CapturerInServer> capturerInServer =
         std::make_shared<CapturerInServer>(processConfig, streamListener);
     std::shared_ptr<CapturerInServer> capturer = capturerInServer;
-    audioService->CheckCaptureSessionMuteState(sessionId, capturer);
+    audioService->CheckCaptureSessionMuteState(streamId, capturer);
 }
 
 void AudioServiceCheckFastSessionMuteStateFuzzTest()
 {
     AudioProcessConfig processConfig;
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     shared_ptr<AudioService> audioService = make_shared<AudioService>();
     if (audioService == nullptr) {
         return;
     }
-    audioService->UpdateMuteControlSet(sessionId, true);
+    audioService->UpdateMuteControlSet(streamId, true);
 
     sptr<AudioProcessInServer> audioprocess = AudioProcessInServer::Create(processConfig, audioService.get());
-    audioService->CheckFastSessionMuteState(sessionId, audioprocess);
+    audioService->CheckFastSessionMuteState(streamId, audioprocess);
 }
 
 void AudioServiceIsMuteSwitchStreamFuzzTest()
 {
     AudioProcessConfig processConfig;
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     shared_ptr<AudioService> audioService = make_shared<AudioService>();
     if (audioService == nullptr) {
         return;
     }
-    audioService->muteSwitchStreams_.insert(sessionId);
-    audioService->IsMuteSwitchStream(sessionId);
+    audioService->muteSwitchStreams_.insert(streamId);
+    audioService->IsMuteSwitchStream(streamId);
 }
 
 void AudioServiceInsertRendererFuzzTest()
@@ -486,7 +486,7 @@ void AudioServiceInsertRendererFuzzTest()
     if (audioService == nullptr) {
         return;
     }
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     AudioProcessConfig processConfig;
     std::shared_ptr<StreamListenerHolder> streamListenerHolder =
         std::make_shared<StreamListenerHolder>();
@@ -495,7 +495,7 @@ void AudioServiceInsertRendererFuzzTest()
         std::make_shared<RendererInServer>(processConfig, streamListener);
     std::shared_ptr<RendererInServer> renderer = rendererInServer;
 
-    audioService->InsertRenderer(sessionId, renderer);
+    audioService->InsertRenderer(streamId, renderer);
 }
 
 void AudioServiceSaveForegroundListFuzzTest()
@@ -550,16 +550,16 @@ void AudioServiceRemoveRendererFuzzTest()
     if (audioService == nullptr) {
         return;
     }
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     audioService->allRendererMap_.clear();
     audioService->allCapturerMap_.insert(make_pair(
-        sessionId, std::make_shared<CapturerInServer>(AudioProcessConfig(), std::weak_ptr<IStreamListener>())));
-    audioService->RemoveRenderer(sessionId);
+        streamId, std::make_shared<CapturerInServer>(AudioProcessConfig(), std::weak_ptr<IStreamListener>())));
+    audioService->RemoveRenderer(streamId);
 }
 
 void AudioServiceInsertCapturerFuzzTest()
 {
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     AudioProcessConfig processConfig;
 
     std::shared_ptr<StreamListenerHolder> streamListenerHolder =
@@ -572,7 +572,7 @@ void AudioServiceInsertCapturerFuzzTest()
     if (audioService == nullptr) {
         return;
     }
-    audioService->InsertCapturer(sessionId, capturer);
+    audioService->InsertCapturer(streamId, capturer);
 }
 
 void AudioServiceAddFilteredRenderFuzzTest()
@@ -705,10 +705,10 @@ void AudioServiceEnableDualToneListFuzzTest()
         renderer = std::make_shared<RendererInServer>(processConfig, streamListener);
     }
 
-    int32_t sessionId = GetData<int32_t>();
+    int32_t streamId = GetData<int32_t>();
     audioService->allRendererMap_.clear();
-    audioService->allRendererMap_.insert(std::make_pair(sessionId, renderer));
-    audioService->EnableDualStream(sessionId, "Speaker");
+    audioService->allRendererMap_.insert(std::make_pair(streamId, renderer));
+    audioService->EnableDualStream(streamId, "Speaker");
 }
 
 void AudioServiceDisableDualToneListFuzzTest()
@@ -729,8 +729,8 @@ void AudioServiceDisableDualToneListFuzzTest()
         renderer = std::make_shared<RendererInServer>(processConfig, streamListener);
     }
 
-    int32_t sessionId = GetData<int32_t>();
-    audioService->DisableDualStream(sessionId);
+    int32_t streamId = GetData<int32_t>();
+    audioService->DisableDualStream(streamId);
 }
 
 void AudioServiceNotifyStreamVolumeChangedFuzzTest()
@@ -886,10 +886,10 @@ void AudioServiceSetLatestMuteStateFuzzTest()
     shared_ptr<AudioService> audioService = make_shared<AudioService>();
     CHECK_AND_RETURN(audioService != nullptr);
 
-    auto sessionId = GetData<uint32_t>();
+    auto streamId = GetData<uint32_t>();
     bool muteFlag = GetData<int32_t>() % NUM_2;
 
-    audioService->SetLatestMuteState(sessionId, muteFlag);
+    audioService->SetLatestMuteState(streamId, muteFlag);
 }
 
 void AudioThreadTaskFuzzTest()

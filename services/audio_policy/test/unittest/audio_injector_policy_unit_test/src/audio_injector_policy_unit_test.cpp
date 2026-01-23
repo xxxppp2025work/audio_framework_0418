@@ -280,7 +280,7 @@ HWTEST_F(AudioInjectorPolicyUnitTest, RebuildCaptureInjector_002, TestSize.Level
     std::shared_ptr<AudioPipeInfo> pipe1 = std::make_shared<AudioPipeInfo>();
     pipe1->paIndex_ = 1234;
     std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
-    desc->sessionId_ = 4321;
+    desc->streamId_ = 4321;
     desc->streamStatus_ = STREAM_STATUS_STARTED;
     pipe1->streamDescriptors_.push_back(desc);
     EXPECT_NE(nullptr, audioInjectorPolicy.pipeManager_);
@@ -307,7 +307,7 @@ HWTEST_F(AudioInjectorPolicyUnitTest, RebuildCaptureInjector_003, TestSize.Level
     std::shared_ptr<AudioPipeInfo> pipe1 = std::make_shared<AudioPipeInfo>();
     pipe1->paIndex_ = 1234;
     std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
-    desc->sessionId_ = 4321;
+    desc->streamId_ = 4321;
     desc->streamStatus_ = STREAM_STATUS_STOPPED;
     pipe1->streamDescriptors_.push_back(desc);
     EXPECT_NE(nullptr, audioInjectorPolicy.pipeManager_);
@@ -335,7 +335,7 @@ HWTEST_F(AudioInjectorPolicyUnitTest, RebuildCaptureInjector_004, TestSize.Level
     std::shared_ptr<AudioPipeInfo> pipe1 = std::make_shared<AudioPipeInfo>();
     pipe1->paIndex_ = 1234;
     std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
-    desc->sessionId_ = 4321;
+    desc->streamId_ = 4321;
     desc->streamStatus_ = STREAM_STATUS_STOPPED;
     desc->routeFlag_ = AUDIO_INPUT_FLAG_NORMAL;
     desc->capturerInfo_.sourceType = SOURCE_TYPE_VOICE_COMMUNICATION;
@@ -366,7 +366,7 @@ HWTEST_F(AudioInjectorPolicyUnitTest, RebuildCaptureInjector_006, TestSize.Level
     std::shared_ptr<AudioPipeInfo> pipe1 = std::make_shared<AudioPipeInfo>();
     pipe1->paIndex_ = 1234;
     std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
-    desc->sessionId_ = 4321;
+    desc->streamId_ = 4321;
     desc->streamStatus_ = STREAM_STATUS_STOPPED;
     desc->routeFlag_ = AUDIO_INPUT_FLAG_VOIP;
     desc->capturerInfo_.sourceType = SOURCE_TYPE_VOICE_COMMUNICATION;
@@ -397,7 +397,7 @@ HWTEST_F(AudioInjectorPolicyUnitTest, RebuildCaptureInjector_005, TestSize.Level
     std::shared_ptr<AudioPipeInfo> pipe1 = std::make_shared<AudioPipeInfo>();
     pipe1->paIndex_ = 1234;
     std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
-    desc->sessionId_ = 4321;
+    desc->streamId_ = 4321;
     desc->streamStatus_ = STREAM_STATUS_STOPPED;
     desc->routeFlag_ = AUDIO_INPUT_FLAG_NORMAL;
     desc->capturerInfo_.sourceType = SOURCE_TYPE_VOICE_CALL;
@@ -425,7 +425,7 @@ HWTEST_F(AudioInjectorPolicyUnitTest, FindCaptureVoipPipe_001, TestSize.Level1)
     std::shared_ptr<AudioPipeInfo> pipe1 = std::make_shared<AudioPipeInfo>();
     pipe1->paIndex_ = 1234;
     std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
-    desc->sessionId_ = 4321;
+    desc->streamId_ = 4321;
     desc->streamStatus_ = STREAM_STATUS_STARTED;
     desc->streamAction_ = AUDIO_STREAM_ACTION_DEFAULT;
     desc->routeFlag_ = AUDIO_INPUT_FLAG_NORMAL;
@@ -452,7 +452,7 @@ HWTEST_F(AudioInjectorPolicyUnitTest, FindCaptureVoipPipe_002, TestSize.Level1)
     std::shared_ptr<AudioPipeInfo> pipe1 = std::make_shared<AudioPipeInfo>();
     pipe1->paIndex_ = 1234;
     std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
-    desc->sessionId_ = 4321;
+    desc->streamId_ = 4321;
     desc->streamStatus_ = STREAM_STATUS_STARTED;
     desc->streamAction_ = AUDIO_STREAM_ACTION_DEFAULT;
     desc->routeFlag_ = AUDIO_INPUT_FLAG_NORMAL;
@@ -479,7 +479,7 @@ HWTEST_F(AudioInjectorPolicyUnitTest, FindCaptureVoipPipe_003, TestSize.Level1)
     std::shared_ptr<AudioPipeInfo> pipe1 = std::make_shared<AudioPipeInfo>();
     pipe1->paIndex_ = 1234;
     std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
-    desc->sessionId_ = 4321;
+    desc->streamId_ = 4321;
     desc->streamStatus_ = STREAM_STATUS_STARTED;
     desc->streamAction_ = AUDIO_STREAM_ACTION_DEFAULT;
     desc->routeFlag_ = AUDIO_INPUT_FLAG_VOIP;
@@ -506,7 +506,7 @@ HWTEST_F(AudioInjectorPolicyUnitTest, FindCaptureVoipPipe_004, TestSize.Level1)
     std::shared_ptr<AudioPipeInfo> pipe1 = std::make_shared<AudioPipeInfo>();
     pipe1->paIndex_ = 1234;
     std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
-    desc->sessionId_ = 4321;
+    desc->streamId_ = 4321;
     desc->streamStatus_ = STREAM_STATUS_STARTED;
     desc->streamAction_ = AUDIO_STREAM_ACTION_DEFAULT;
     desc->routeFlag_ = AUDIO_OUTPUT_FLAG_NORMAL;

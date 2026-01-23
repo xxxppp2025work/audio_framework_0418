@@ -51,8 +51,8 @@ void FindRunningNormalSessionFuzzTest(FuzzedDataProvider& fdp)
 {
     AudioCapturerSession& session = AudioCapturerSession::GetInstance();
     AudioStreamDescriptor runningSessionInfo;
-    uint32_t sessionId = g_fuzzUtils.GetData<uint32_t>();
-    session.FindRunningNormalSession(sessionId, runningSessionInfo);
+    uint32_t streamId = g_fuzzUtils.GetData<uint32_t>();
+    session.FindRunningNormalSession(streamId, runningSessionInfo);
 }
 
 void ConstructWakeupAudioModuleInfoFuzzTest(FuzzedDataProvider& fdp)

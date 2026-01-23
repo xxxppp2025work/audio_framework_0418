@@ -151,7 +151,7 @@ void AudioEffectChainManagerEnhanceFuzzTest()
 
     std::set<std::string> sessions = {"12345", "67890", "34567"};
     uint32_t maxSessionID = GetData<uint32_t>();
-    const std::string sessionID = "12345";
+    const std::string streamId = "12345";
     std::string sceneTypeMax = "EFFECT_NONE";
     SessionEffectInfo sessionEffectInfo = {
         "EFFECT_NONE",
@@ -160,7 +160,7 @@ void AudioEffectChainManagerEnhanceFuzzTest()
         INFOCHANNELLAYOUT,
     };
 
-    AudioEffectChainManager::GetInstance()->sessionIDToEffectInfoMap_[sessionID] = sessionEffectInfo;
+    AudioEffectChainManager::GetInstance()->sessionIDToEffectInfoMap_[streamId] = sessionEffectInfo;
     const std::string scenePairType = "SCENE_MUSIC_&_DEVICE_TYPE_SPEAKER";
     AudioEffectChainManager::GetInstance()->FindMaxSessionID(maxSessionID, sceneTypeMax, scenePairType, sessions);
 }
@@ -218,7 +218,7 @@ void EffectChainManagerDeleteSessionInfoFuzzTest()
         DEFAULT_EFFECT_CHAIN_MANAGER_PARAM, DEFAULT_EFFECT_LIBRARY_LIST);
     EffectChainManagerInitCb(sceneType);
 
-    const char *sessionid = "123456";
+    const char *streamId = "123456";
     SessionInfoPack pack = {2, "3", "EFFECT_DEFAULT", "true", "1", "1"};
     EffectChainManagerAddSessionInfo(sceneType, sessionid, pack);
 

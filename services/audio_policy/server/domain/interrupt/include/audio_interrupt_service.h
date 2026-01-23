@@ -46,7 +46,7 @@ namespace AudioStandard {
 
 struct CachedFocusInfo {
     int32_t userId;
-    uint32_t sessionId;
+    uint32_t streamId;
     InterruptEventInternal interruptEvent;
     AudioInterrupt interrupt;
 };
@@ -101,7 +101,7 @@ public:
         const int32_t zoneId, const AudioInterrupt &audioInterrupt, const bool isUpdatedAudioStrategy = false);
     int32_t DeactivateAudioInterrupt(const int32_t zoneId, const AudioInterrupt &audioInterrupt);
     bool IsCapturerFocusAvailable(int32_t zoneId, const AudioCapturerInfo &capturerInfo);
-    int32_t ClearAudioFocusBySessionID(const int32_t &sessionID);
+    int32_t ClearAudioFocusBySessionID(const int32_t &streamId);
 
     // preempt audio focus interfaces
     int32_t ActivatePreemptMode();
@@ -171,7 +171,7 @@ private:
     int32_t newUserId_ = 0;
     bool isGetFocusForLog_ = false;
 
-    void CacheFocusAndCallback(const uint32_t &sessionId, const InterruptEventInternal &interruptEvent,
+    void CacheFocusAndCallback(const uint32_t &streamId, const InterruptEventInternal &interruptEvent,
         const AudioInterrupt &audioInterrupt);
     void GameRecogSetParam(ClientType clientType, SourceType sourceType, bool switchOn);
 
@@ -314,7 +314,7 @@ private:
     void RemoveAllPlaceholderInterrupt(std::list<int32_t> &removeFocusInfoPidList);
     bool IsLowestPriorityRecording(const AudioInterrupt &audioInterrupt);
     bool IsRecordingInterruption(const AudioInterrupt &audioInterrupt);
-    void SetSessionMuteState(uint32_t sessionId, bool insert, bool muteFlag);
+    void SetStreamMuteState(uint32_t streamId, bool insert, bool muteFlag);
     void SetLatestMuteState(const InterruptEventInternal &interruptEvent, const uint32_t &streamId);
     void CheckIncommingFoucsValidity(AudioFocusEntry &focusEntry, const AudioInterrupt &incomingInterrupt,
         std::vector<SourceType> incomingConcurrentSources);

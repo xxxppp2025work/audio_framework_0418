@@ -25,7 +25,7 @@ interface IIpcStream {
     [ipccode 0] void RegisterStreamListener([in] IRemoteObject object);
     void ResolveBuffer([out] sharedptr<OHAudioBuffer> buffer);
     void UpdatePosition();
-    void GetAudioSessionID([out] unsigned int sessionId);
+    void GetAudioStreamID([out] unsigned int streamId);
     void Start();
     void Pause();
     void Stop();

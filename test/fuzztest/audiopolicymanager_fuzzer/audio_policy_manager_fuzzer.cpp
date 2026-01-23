@@ -84,10 +84,10 @@ public:
 class DeviceChangeWithInfoCallbackFuzzTest : public DeviceChangeWithInfoCallback {
 public:
     DeviceChangeWithInfoCallbackFuzzTest() {}
-    void OnDeviceChangeWithInfo(const uint32_t sessionId, const AudioDeviceDescriptor &deviceInfo,
+    void OnDeviceChangeWithInfo(const uint32_t streamId, const AudioDeviceDescriptor &deviceInfo,
         const AudioStreamDeviceChangeReasonExt reason) override {}
 
-    void OnRecreateStreamEvent(const uint32_t sessionId, const int32_t streamFlag,
+    void OnRecreateStreamEvent(const uint32_t streamId, const int32_t streamFlag,
         const AudioStreamDeviceChangeReasonExt reason) override {}
 };
 
@@ -185,7 +185,7 @@ void AudioPolicyManagerTwoFuzzTest(FuzzedDataProvider& fdp)
     AudioCapturerInfo capturerInfo;
     int32_t clientId = GetData<int32_t>();
     std::shared_ptr<AudioFocusInfoChangeCallback> callback;
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
 
     AudioPolicyManager::GetInstance().GetSelfAppVolumeLevel(volumeLevel);
     AudioPolicyManager::GetInstance().GetAppVolumeLevel(appUid, volumeLevel);
@@ -218,7 +218,7 @@ void AudioPolicyManagerThreeFuzzTest(FuzzedDataProvider& fdp)
     std::shared_ptr<AudioManagerMicrophoneBlockedCallback> microphoneBlockedCallback;
     std::shared_ptr<AudioManagerAudioSceneChangedCallback> audioSceneChangedCallback;
     std::shared_ptr<AudioManagerMicStateChangeCallback> micStateChangeCallback;
-    uint32_t sessionID = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     std::shared_ptr<AudioInterruptCallback> interruptCallback;
     uint32_t clientUid = GetData<int32_t>();
     int32_t zoneId = GetData<int32_t>();
@@ -244,8 +244,8 @@ void AudioPolicyManagerThreeFuzzTest(FuzzedDataProvider& fdp)
     AudioPolicyManager::GetInstance().UnsetAudioSceneChangeCallback(audioSceneChangedCallback);
     AudioPolicyManager::GetInstance().SetMicStateChangeCallback(clientId, micStateChangeCallback);
     AudioPolicyManager::GetInstance().UnsetMicStateChangeCallback(micStateChangeCallback);
-    AudioPolicyManager::GetInstance().SetAudioInterruptCallback(sessionID, interruptCallback, clientUid, zoneId);
-    AudioPolicyManager::GetInstance().UnsetAudioInterruptCallback(sessionID, zoneId);
+    AudioPolicyManager::GetInstance().SetAudioInterruptCallback(streamId, interruptCallback, clientUid, zoneId);
+    AudioPolicyManager::GetInstance().UnsetAudioInterruptCallback(streamId, zoneId);
     AudioPolicyManager::GetInstance().SetQueryClientTypeCallback(audioQueryClientTypeCallback);
     AudioPolicyManager::GetInstance().SetQueryBundleNameListCallback(audioQueryBundleNameListCallback);
     AudioPolicyManager::GetInstance().ActivateAudioInterrupt(audioInterrupt, zoneId, isUpdatedAudioStrategy);
@@ -279,7 +279,7 @@ void AudioPolicyManagerFourFuzzTest(FuzzedDataProvider& fdp)
     AudioCapturerInfo capturerInfo;
     std::shared_ptr<AudioStreamDescriptor> streamDesc;
     uint32_t flag = GetData<uint32_t>();
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     std::string networkId = "netWorkId";
 
     AudioPolicyManager::GetInstance().RequestAudioFocus(clientId, audioInterrupt);
@@ -298,8 +298,8 @@ void AudioPolicyManagerFourFuzzTest(FuzzedDataProvider& fdp)
     AudioPolicyManager::GetInstance().UnregisterAudioCapturerEventListener(clientPid);
     AudioPolicyManager::GetInstance().RegisterTracker(mode, streamChangeInfo, clientTrackerObj);
     AudioPolicyManager::GetInstance().UpdateTracker(mode, streamChangeInfo);
-    AudioPolicyManager::GetInstance().CreateRendererClient(streamDesc, flag, sessionId, networkId);
-    AudioPolicyManager::GetInstance().CreateCapturerClient(streamDesc, flag, sessionId);
+    AudioPolicyManager::GetInstance().CreateRendererClient(streamDesc, flag, streamId, networkId);
+    AudioPolicyManager::GetInstance().CreateCapturerClient(streamDesc, flag, streamId);
     AudioPolicyManager::GetInstance().SetVolumeDegreeCallback(clientPid, volumeDegreeEventCallback, api_v);
     AudioPolicyManager::GetInstance().UnsetVolumeDegreeCallback(volumeDegreeEventCallback);
 }
@@ -324,7 +324,7 @@ void AudioPolicyManagerFiveFuzzTest(FuzzedDataProvider& fdp)
     DeviceType deviceType = GetData<DeviceType>();
     SupportedEffectConfig supportedEffectConfig;
     std::shared_ptr<AudioDeviceDescriptor> desc;
-    int32_t sessionId = GetData<int32_t>();
+    int32_t streamId = GetData<int32_t>();
 
     AudioPolicyManager::GetInstance().UpdateStreamState(clientUid, streamSetState, streamUsage);
     AudioPolicyManager::GetInstance().GetVolumeGroupInfos(networkId, infos);
@@ -347,7 +347,7 @@ void AudioPolicyManagerFiveFuzzTest(FuzzedDataProvider& fdp)
     AudioPolicyManager::GetInstance().GetSystemVolumeInDb(volumeType, volumeLevel, deviceType);
     AudioPolicyManager::GetInstance().QueryEffectSceneMode(supportedEffectConfig);
     AudioPolicyManager::GetInstance().GetHardwareOutputSamplingRate(desc);
-    AudioPolicyManager::GetInstance().GetAudioCapturerMicrophoneDescriptors(sessionId);
+    AudioPolicyManager::GetInstance().GetAudioCapturerMicrophoneDescriptors(streamId);
     AudioPolicyManager::GetInstance().GetAvailableMicrophones();
 }
 
@@ -400,7 +400,7 @@ void AudioPolicyManagerSevenFuzzTest(FuzzedDataProvider& fdp)
 {
     std::string address = "address";
     AudioSpatialDeviceState audioSpatialDeviceState;
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     StreamUsage streamUsage = GetData<StreamUsage>();
     std::shared_ptr<AudioSpatializationStateChangeCallback> audioSpatializationStateChangeCallback;
     std::set<int32_t> pids;
@@ -419,16 +419,16 @@ void AudioPolicyManagerSevenFuzzTest(FuzzedDataProvider& fdp)
     AudioPolicyManager::GetInstance().IsHeadTrackingSupported();
     AudioPolicyManager::GetInstance().IsHeadTrackingSupportedForDevice(address);
     AudioPolicyManager::GetInstance().UpdateSpatialDeviceState(audioSpatialDeviceState);
-    AudioPolicyManager::GetInstance().RegisterSpatializationStateEventListener(sessionId,
+    AudioPolicyManager::GetInstance().RegisterSpatializationStateEventListener(streamId,
         streamUsage, audioSpatializationStateChangeCallback);
-    AudioPolicyManager::GetInstance().UnregisterSpatializationStateEventListener(sessionId);
+    AudioPolicyManager::GetInstance().UnregisterSpatializationStateEventListener(streamId);
     AudioPolicyManager::GetInstance().GetConverterConfig();
     AudioPolicyManager::GetInstance().IsHighResolutionExist();
     AudioPolicyManager::GetInstance().SetHighResolutionExist(highResExist);
     AudioPolicyManager::GetInstance().ActivateAudioSession(strategy);
     AudioPolicyManager::GetInstance().DeactivateAudioSession();
     AudioPolicyManager::GetInstance().IsAudioSessionActivated();
-    AudioPolicyManager::GetInstance().SetInputDevice(deviceType, sessionId, sourceType, isRunning);
+    AudioPolicyManager::GetInstance().SetInputDevice(deviceType, streamId, sourceType, isRunning);
     AudioPolicyManager::GetInstance().SetAudioSessionCallback(audioSessionCallback);
     AudioPolicyManager::GetInstance().UnsetAudioSessionCallback();
     AudioPolicyManager::GetInstance().UnsetAudioSessionCallback(audioSessionCallback);
@@ -449,7 +449,7 @@ void AudioPolicyManagerEightFuzzTest(FuzzedDataProvider& fdp)
     std::shared_ptr<AudioDeviceRefiner> audioDeviceRefiner;
     std::shared_ptr<AudioClientInfoMgrCallback> audioClientInfoMgrCallback;
     AudioStreamChangeInfo streamChangeInfo;
-    int32_t sessionId = GetData<int32_t>();
+    int32_t streamId = GetData<int32_t>();
     bool isMuted = GetData<bool>();
     int32_t appUid = GetData<int32_t>();
 
@@ -470,7 +470,7 @@ void AudioPolicyManagerEightFuzzTest(FuzzedDataProvider& fdp)
     AudioPolicyManager::GetInstance().SetAudioClientInfoMgrCallback(audioClientInfoMgrCallback);
     AudioPolicyManager::GetInstance().ResetClientTrackerStubMap();
     AudioPolicyManager::GetInstance().CheckAndRemoveClientTrackerStub(AUDIO_MODE_PLAYBACK, streamChangeInfo);
-    AudioPolicyManager::GetInstance().RemoveClientTrackerStub(sessionId);
+    AudioPolicyManager::GetInstance().RemoveClientTrackerStub(streamId);
     AudioPolicyManager::GetInstance().SetAppRingMuted(appUid, isMuted);
 }
 
@@ -552,7 +552,7 @@ void AudioPolicyManagerDeviceOneFuzzTest(FuzzedDataProvider& fdp)
 
 void AudioPolicyManagerDeviceTwoFuzzTest(FuzzedDataProvider& fdp)
 {
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     std::weak_ptr<DeviceChangeWithInfoCallback> deviceChangeWithInfoCallback;
     AudioDeviceUsage audioDevUsage = GetData<AudioDeviceUsage>();
     int32_t clientId = GetData<int32_t>();
@@ -571,8 +571,8 @@ void AudioPolicyManagerDeviceTwoFuzzTest(FuzzedDataProvider& fdp)
     std::shared_ptr<SleAudioOperationCallback> sleAudioOperationCallback;
     std::shared_ptr<PreferredDeviceSetCallback> preferredDeviceSetCallback;
 
-    AudioPolicyManager::GetInstance().RegisterDeviceChangeWithInfoCallback(sessionId, deviceChangeWithInfoCallback);
-    AudioPolicyManager::GetInstance().UnregisterDeviceChangeWithInfoCallback(sessionId);
+    AudioPolicyManager::GetInstance().RegisterDeviceChangeWithInfoCallback(streamId, deviceChangeWithInfoCallback);
+    AudioPolicyManager::GetInstance().UnregisterDeviceChangeWithInfoCallback(streamId);
     AudioPolicyManager::GetInstance().GetAvailableDevices(audioDevUsage);
     AudioPolicyManager::GetInstance().SetAvailableDeviceChangeCallback(clientId, audioDevUsage, AMADCCallback);
     AudioPolicyManager::GetInstance().UnsetAvailableDeviceChangeCallback(clientId, audioDevUsage);
@@ -644,17 +644,17 @@ void AudioPolicyManagerRegisterDeviceChangeWithInfoCallbackFuzzTest(FuzzedDataPr
     std::shared_ptr<DeviceChangeWithInfoCallback> callbackByshared =
         std::make_shared<DeviceChangeWithInfoCallbackFuzzTest>();
     std::weak_ptr<DeviceChangeWithInfoCallback> callback = callbackByshared;
-    uint32_t sessionID = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     audioPolicyManager.isAudioPolicyClientRegisted_ = GetData<bool>();
-    audioPolicyManager.RegisterDeviceChangeWithInfoCallback(sessionID, callback);
+    audioPolicyManager.RegisterDeviceChangeWithInfoCallback(streamId, callback);
 }
 
 void AudioPolicyManagerUnregisterDeviceChangeWithInfoCallbackFuzzTest(FuzzedDataProvider& fdp)
 {
     AudioPolicyManager audioPolicyManager;
     audioPolicyManager.audioPolicyClientStubCB_ = new(std::nothrow) AudioPolicyClientStubImpl();
-    uint32_t sessionID = GetData<uint32_t>();
-    audioPolicyManager.UnregisterDeviceChangeWithInfoCallback(sessionID);
+    uint32_t streamId = GetData<uint32_t>();
+    audioPolicyManager.UnregisterDeviceChangeWithInfoCallback(streamId);
 }
 
 void AudioPolicyManagerSetAvailableDeviceChangeCallbackFuzzTest(FuzzedDataProvider& fdp)

@@ -46,13 +46,13 @@ public:
     uint64_t GetLatency() noexcept override;
     void GetAllSinkInputs(std::vector<SinkInput> &sinkInputs) override;
 private:
-    int32_t GetDeviceNameForConnect(AudioProcessConfig processConfig, uint32_t sessionId, std::string &deviceName);
+    int32_t GetDeviceNameForConnect(AudioProcessConfig processConfig, uint32_t streamId, std::string &deviceName);
     // audio channel index
     std::shared_ptr<IRendererStream> CreateRendererStream(AudioProcessConfig processConfig,
         const std::string &deviceName = "");
     std::shared_ptr<ICapturerStream> CreateCapturerStream(AudioProcessConfig processConfig,
         const std::string &deviceName = "");
-    void SetHighResolution(AudioProcessConfig &processConfig, uint32_t sessionId);
+    void SetHighResolution(AudioProcessConfig &processConfig, uint32_t streamId);
     bool CheckHighResolution(const AudioProcessConfig &processConfig) const;
 
     ManagerType managerType_ = PLAYBACK;

@@ -262,14 +262,14 @@ void DispatchInterruptEventWithStreamIdFuzzTest(const uint8_t *rawData, size_t s
     
     std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
 
-    uint32_t sessionId = *reinterpret_cast<const uint32_t *>(rawData);
+    uint32_t streamId = *reinterpret_cast<const uint32_t *>(rawData);
     InterruptEventInternal interruptEvent = {};
     interruptEvent.eventType = *reinterpret_cast<const InterruptType *>(rawData);
     interruptEvent.forceType = *reinterpret_cast<const InterruptForceType *>(rawData);
     interruptEvent.hintType = *reinterpret_cast<const InterruptHint *>(rawData);
     interruptEvent.duckVolume = 0;
 
-    interruptService->DispatchInterruptEventWithStreamId(sessionId, interruptEvent);
+    interruptService->DispatchInterruptEventWithStreamId(streamId, interruptEvent);
 }
 
 void AbandonAudioFocusFuzzTest(const uint8_t *rawData, size_t size)
@@ -304,10 +304,10 @@ void SetAudioInterruptCallbackFuzzTest(const uint8_t *rawData, size_t size)
     sptr<IRemoteObject> object = data.ReadRemoteObject();
 
     int32_t zoneId = *reinterpret_cast<const int32_t *>(rawData);
-    uint32_t sessionId = *reinterpret_cast<const uint32_t *>(rawData);
+    uint32_t streamId = *reinterpret_cast<const uint32_t *>(rawData);
     uint32_t uid = *reinterpret_cast<const uint32_t *>(rawData);
 
-    interruptService->SetAudioInterruptCallback(zoneId, sessionId, object, uid);
+    interruptService->SetAudioInterruptCallback(zoneId, streamId, object, uid);
 }
 
 void UnsetAudioInterruptCallbackFuzzTest(const uint8_t *rawData, size_t size)
@@ -319,9 +319,9 @@ void UnsetAudioInterruptCallbackFuzzTest(const uint8_t *rawData, size_t size)
     std::shared_ptr<AudioInterruptService> interruptService = std::make_shared<AudioInterruptService>();
     CHECK_AND_RETURN(interruptService != nullptr);
     int32_t zoneId = *reinterpret_cast<const int32_t *>(rawData);
-    uint32_t sessionId = *reinterpret_cast<const uint32_t *>(rawData);
+    uint32_t streamId = *reinterpret_cast<const uint32_t *>(rawData);
 
-    interruptService->UnsetAudioInterruptCallback(zoneId, sessionId);
+    interruptService->UnsetAudioInterruptCallback(zoneId, streamId);
 }
 
 void AddAudioInterruptZonePidsFuzzTest(const uint8_t *rawData, size_t size)
@@ -977,8 +977,8 @@ void AudioInterruptServiceProcessRemoteInterruptFuzzTest(const uint8_t *rawData,
     interruptService->zonesMap_.insert({pid, audioInterruptZone});
     InterruptEventInternal interruptEvent;
     interruptEvent.hintType = *reinterpret_cast<const InterruptHint *>(rawData);
-    std::set<int32_t> sessionIds;
-    interruptService->ProcessRemoteInterrupt(sessionIds, interruptEvent);
+    std::set<int32_t> streamIds;
+    interruptService->ProcessRemoteInterrupt(streamIds, interruptEvent);
 }
 
 void AudioInterruptServiceHandleLowPriorityEventFuzzTest(const uint8_t *rawData, size_t size)
@@ -1211,8 +1211,8 @@ void ClearAudioFocusBySessionIDFuzzTest(const uint8_t *rawData, size_t size)
     if (interruptService == nullptr) {
         return;
     }
-    uint32_t sessionID = *reinterpret_cast<const uint32_t *>(rawData);
-    interruptService->ClearAudioFocusBySessionID(sessionID);
+    uint32_t streamId = *reinterpret_cast<const uint32_t *>(rawData);
+    interruptService->ClearAudioFocusBySessionID(streamId);
 }
  
 void DeactivateAudioSessionInFakeFocusModeFuzzTest(const uint8_t *rawData, size_t size)
@@ -1287,13 +1287,13 @@ void SetSessionMuteStateFuzzTest(const uint8_t *rawData, size_t size)
     if (interruptService == nullptr) {
         return;
     }
-    uint32_t sessionId = *reinterpret_cast<const uint32_t *>(rawData);
+    uint32_t streamId = *reinterpret_cast<const uint32_t *>(rawData);
     bool insert = (*reinterpret_cast<const uint32_t *>(rawData)) % BOOL_MODULO;
     bool muteFlag = (*reinterpret_cast<const uint32_t *>(rawData)) % BOOL_MODULO;
     if (interruptService == nullptr) {
         return;
     }
-    interruptService->SetSessionMuteState(sessionId, insert, muteFlag);
+    interruptService->SetStreamMuteState(streamId, insert, muteFlag);
 }
  
 void ReportRecordGetFocusFailFuzzTest(const uint8_t *rawData, size_t size)

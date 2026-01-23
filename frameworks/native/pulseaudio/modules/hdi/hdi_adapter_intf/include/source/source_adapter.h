@@ -45,7 +45,7 @@ bool SourceAdapterGetMute(struct SourceAdapter *adapter);
 
 int32_t SourceAdapterUpdateAppsUid(struct SourceAdapter *adapter, const int32_t appsUid[PA_MAX_OUTPUTS_PER_SOURCE],
     const size_t size);
-int32_t SourceAdapterUpdateSessionUid(struct SourceAdapter *adapter, const int32_t sessionId[PA_MAX_OUTPUTS_PER_SOURCE],
+int32_t SourceAdapterUpdateSessionUid(struct SourceAdapter *adapter, const int32_t streamId[PA_MAX_OUTPUTS_PER_SOURCE],
     const size_t size);
 
 #ifdef __cplusplus

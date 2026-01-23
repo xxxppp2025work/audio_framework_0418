@@ -748,11 +748,11 @@ HWTEST(AudioServiceUnitTest, AudioServiceSetNonInterruptMute_001, TestSize.Level
 {
     int32_t floatRet = 0;
     bool muteFlag = true;
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
 
     AudioService::GetInstance()->FilterAllFastProcess();
     AudioService::GetInstance()->OnInitInnerCapList(1);
-    AudioService::GetInstance()->SetNonInterruptMute(sessionId, muteFlag);
+    AudioService::GetInstance()->SetNonInterruptMute(streamId, muteFlag);
     floatRet = AudioService::GetInstance()->GetMaxAmplitude(true);
     EXPECT_EQ(0, floatRet);
 
@@ -781,11 +781,11 @@ HWTEST(AudioServiceUnitTest, AudioServiceOnProcessRelease_001, TestSize.Level1)
     bool isSwitchStream = false;
     int32_t floatRet = 0;
     bool muteFlag = true;
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
 
     AudioService::GetInstance()->FilterAllFastProcess();
     AudioService::GetInstance()->OnInitInnerCapList(1);
-    AudioService::GetInstance()->SetNonInterruptMute(sessionId, muteFlag);
+    AudioService::GetInstance()->SetNonInterruptMute(streamId, muteFlag);
     floatRet = AudioService::GetInstance()->GetMaxAmplitude(true);
     EXPECT_EQ(0, floatRet);
 
@@ -820,11 +820,11 @@ HWTEST(AudioServiceUnitTest, AudioServiceOnProcessRelease_002, TestSize.Level1)
     bool isSwitchStream = false;
     int32_t floatRet = 0;
     bool muteFlag = true;
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
 
     AudioService::GetInstance()->FilterAllFastProcess();
     AudioService::GetInstance()->OnInitInnerCapList(1);
-    AudioService::GetInstance()->SetNonInterruptMute(sessionId, muteFlag);
+    AudioService::GetInstance()->SetNonInterruptMute(streamId, muteFlag);
     floatRet = AudioService::GetInstance()->GetMaxAmplitude(true);
     EXPECT_EQ(0, floatRet);
 
@@ -861,11 +861,11 @@ HWTEST(AudioServiceUnitTest, AudioServiceOnProcessRelease_003, TestSize.Level1)
     bool isSwitchStream = false;
     int32_t floatRet = 0;
     bool muteFlag = true;
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
 
     AudioService::GetInstance()->FilterAllFastProcess();
     AudioService::GetInstance()->OnInitInnerCapList(1);
-    AudioService::GetInstance()->SetNonInterruptMute(sessionId, muteFlag);
+    AudioService::GetInstance()->SetNonInterruptMute(streamId, muteFlag);
     floatRet = AudioService::GetInstance()->GetMaxAmplitude(true);
     EXPECT_EQ(0, floatRet);
 
@@ -1104,13 +1104,13 @@ HWTEST(AudioServiceUnitTest, SetNonInterruptMute_005, TestSize.Level1)
  */
 HWTEST(AudioServiceUnitTest, SetOffloadMode_001, TestSize.Level1)
 {
-    uint32_t sessionId = 2;
+    uint32_t streamId = 2;
     int32_t state = 1;
     bool isAppBack = true;
     AudioService *audioService = AudioService::GetInstance();
     std::shared_ptr<CapturerInServer> capturer = nullptr;
     audioService->InsertCapturer(1, capturer);
-    int32_t ret = audioService->SetOffloadMode(sessionId, state, isAppBack);
+    int32_t ret = audioService->SetOffloadMode(streamId, state, isAppBack);
     EXPECT_EQ(ERR_INVALID_INDEX, ret);
     audioService->RemoveCapturer(1);
 }
@@ -1123,20 +1123,20 @@ HWTEST(AudioServiceUnitTest, SetOffloadMode_001, TestSize.Level1)
  */
 HWTEST(AudioServiceUnitTest, CheckRenderSessionMuteState_001, TestSize.Level1)
 {
-    uint32_t sessionId = 2;
+    uint32_t streamId = 2;
     AudioService *audioService = AudioService::GetInstance();
-    audioService->UpdateMuteControlSet(sessionId, true);
+    audioService->UpdateMuteControlSet(streamId, true);
 
     std::shared_ptr<RendererInServer> renderer = nullptr;
-    audioService->CheckRenderSessionMuteState(sessionId, renderer);
+    audioService->CheckRenderSessionMuteState(streamId, renderer);
 
     std::shared_ptr<CapturerInServer> capturer = nullptr;
-    audioService->CheckCaptureSessionMuteState(sessionId, capturer);
+    audioService->CheckCaptureSessionMuteState(streamId, capturer);
 
     sptr<AudioProcessInServer> audioprocess = nullptr;
-    audioService->CheckFastSessionMuteState(sessionId, audioprocess);
+    audioService->CheckFastSessionMuteState(streamId, audioprocess);
 
-    audioService->RemoveIdFromMuteControlSet(sessionId);
+    audioService->RemoveIdFromMuteControlSet(streamId);
     audioService->RemoveIdFromMuteControlSet(1);
 
     bool ret = audioService->IsExceedingMaxStreamCntPerUid(MEDIA_SERVICE_UID, 1, 0);
@@ -1228,9 +1228,9 @@ HWTEST(AudioServiceUnitTest, ShouldBeInnerCap_001, TestSize.Level1)
 HWTEST(AudioServiceUnitTest, CheckRenderSessionMuteState_002, TestSize.Level1)
 {
     AudioProcessConfig processConfig;
-    uint32_t sessionId = 100001;
+    uint32_t streamId = 100001;
     AudioService *audioService = AudioService::GetInstance();
-    audioService->UpdateMuteControlSet(sessionId, true);
+    audioService->UpdateMuteControlSet(streamId, true);
 
     std::shared_ptr<StreamListenerHolder> streamListenerHolder =
         std::make_shared<StreamListenerHolder>();
@@ -1239,9 +1239,9 @@ HWTEST(AudioServiceUnitTest, CheckRenderSessionMuteState_002, TestSize.Level1)
     std::shared_ptr<RendererInServer> rendererInServer =
         std::make_shared<RendererInServer>(processConfig, streamListener);
     std::shared_ptr<RendererInServer> renderer = rendererInServer;
-    audioService->CheckRenderSessionMuteState(sessionId, renderer);
+    audioService->CheckRenderSessionMuteState(streamId, renderer);
 
-    audioService->RemoveIdFromMuteControlSet(sessionId);
+    audioService->RemoveIdFromMuteControlSet(streamId);
 
     bool ret = audioService->IsExceedingMaxStreamCntPerUid(MEDIA_SERVICE_UID, 1, 0);
     EXPECT_EQ(ret, true);
@@ -1260,9 +1260,9 @@ HWTEST(AudioServiceUnitTest, CheckRenderSessionMuteState_002, TestSize.Level1)
 HWTEST(AudioServiceUnitTest, CheckRenderSessionMuteState_003, TestSize.Level1)
 {
     AudioProcessConfig processConfig;
-    uint32_t sessionId = 100001;
+    uint32_t streamId = 100001;
     AudioService *audioService = AudioService::GetInstance();
-    audioService->UpdateMuteControlSet(sessionId, true);
+    audioService->UpdateMuteControlSet(streamId, true);
 
     std::shared_ptr<StreamListenerHolder> streamListenerHolder =
         std::make_shared<StreamListenerHolder>();
@@ -1272,9 +1272,9 @@ HWTEST(AudioServiceUnitTest, CheckRenderSessionMuteState_003, TestSize.Level1)
     std::shared_ptr<CapturerInServer> capturerInServer =
         std::make_shared<CapturerInServer>(processConfig, streamListener);
     std::shared_ptr<CapturerInServer> capturer = capturerInServer;
-    audioService->CheckCaptureSessionMuteState(sessionId, capturer);
+    audioService->CheckCaptureSessionMuteState(streamId, capturer);
 
-    audioService->RemoveIdFromMuteControlSet(sessionId);
+    audioService->RemoveIdFromMuteControlSet(streamId);
 
     bool ret = audioService->IsExceedingMaxStreamCntPerUid(MEDIA_SERVICE_UID, 1, 0);
     EXPECT_EQ(ret, true);
@@ -1293,14 +1293,14 @@ HWTEST(AudioServiceUnitTest, CheckRenderSessionMuteState_003, TestSize.Level1)
 HWTEST(AudioServiceUnitTest, CheckRenderSessionMuteState_004, TestSize.Level1)
 {
     AudioProcessConfig processConfig;
-    uint32_t sessionId = 100001;
+    uint32_t streamId = 100001;
     AudioService *audioService = AudioService::GetInstance();
-    audioService->UpdateMuteControlSet(sessionId, true);
+    audioService->UpdateMuteControlSet(streamId, true);
 
     sptr<AudioProcessInServer> audioprocess = AudioProcessInServer::Create(processConfig, AudioService::GetInstance());;
-    audioService->CheckFastSessionMuteState(sessionId, audioprocess);
+    audioService->CheckFastSessionMuteState(streamId, audioprocess);
 
-    audioService->RemoveIdFromMuteControlSet(sessionId);
+    audioService->RemoveIdFromMuteControlSet(streamId);
 
     bool ret = audioService->IsExceedingMaxStreamCntPerUid(MEDIA_SERVICE_UID, 1, 0);
     EXPECT_EQ(ret, true);
@@ -1320,7 +1320,7 @@ HWTEST(AudioServiceUnitTest, CheckRenderSessionMuteState_004, TestSize.Level1)
 HWTEST(AudioServiceUnitTest, CheckRenderSessionMuteState_005, TestSize.Level1)
 {
     AudioProcessConfig processConfig;
-    uint32_t sessionId = 100001;
+    uint32_t streamId = 100001;
     AudioService *audioService = AudioService::GetInstance();
 
     std::shared_ptr<StreamListenerHolder> streamListenerHolder =
@@ -1330,10 +1330,10 @@ HWTEST(AudioServiceUnitTest, CheckRenderSessionMuteState_005, TestSize.Level1)
     std::shared_ptr<RendererInServer> rendererInServer =
         std::make_shared<RendererInServer>(processConfig, streamListener);
     std::shared_ptr<RendererInServer> renderer = rendererInServer;
-    audioService->muteSwitchStreams_.insert(sessionId);
-    audioService->CheckRenderSessionMuteState(sessionId, renderer);
-    EXPECT_EQ(audioService->mutedSessions_.count(sessionId), 0);
-    audioService->RemoveIdFromMuteControlSet(sessionId);
+    audioService->muteSwitchStreams_.insert(streamId);
+    audioService->CheckRenderSessionMuteState(streamId, renderer);
+    EXPECT_EQ(audioService->mutedSessions_.count(streamId), 0);
+    audioService->RemoveIdFromMuteControlSet(streamId);
 }
 
 /**
@@ -1345,7 +1345,7 @@ HWTEST(AudioServiceUnitTest, CheckRenderSessionMuteState_005, TestSize.Level1)
 HWTEST(AudioServiceUnitTest, CheckCapturerSessionMuteState_001, TestSize.Level1)
 {
     AudioProcessConfig processConfig;
-    uint32_t sessionId = 100001;
+    uint32_t streamId = 100001;
     AudioService *audioService = AudioService::GetInstance();
 
     std::shared_ptr<StreamListenerHolder> streamListenerHolder =
@@ -1355,10 +1355,10 @@ HWTEST(AudioServiceUnitTest, CheckCapturerSessionMuteState_001, TestSize.Level1)
     std::shared_ptr<CapturerInServer> capturerInServer =
         std::make_shared<CapturerInServer>(processConfig, streamListener);
     std::shared_ptr<CapturerInServer> capturer = capturerInServer;
-    audioService->muteSwitchStreams_.insert(sessionId);
-    audioService->CheckCaptureSessionMuteState(sessionId, capturer);
-    EXPECT_EQ(audioService->mutedSessions_.count(sessionId), 0);
-    audioService->RemoveIdFromMuteControlSet(sessionId);
+    audioService->muteSwitchStreams_.insert(streamId);
+    audioService->CheckCaptureSessionMuteState(streamId, capturer);
+    EXPECT_EQ(audioService->mutedSessions_.count(streamId), 0);
+    audioService->RemoveIdFromMuteControlSet(streamId);
 }
 
 /**
@@ -1370,16 +1370,16 @@ HWTEST(AudioServiceUnitTest, CheckCapturerSessionMuteState_001, TestSize.Level1)
 HWTEST(AudioServiceUnitTest, CheckFastSessionMuteState_001, TestSize.Level1)
 {
     AudioProcessConfig processConfig;
-    uint32_t sessionId = 100001;
+    uint32_t streamId = 100001;
     AudioService *audioService = AudioService::GetInstance();
 
     sptr<AudioProcessInServer> audioprocess = AudioProcessInServer::Create(processConfig, AudioService::GetInstance());;
-    audioService->CheckFastSessionMuteState(sessionId, audioprocess);
+    audioService->CheckFastSessionMuteState(streamId, audioprocess);
 
-    audioService->muteSwitchStreams_.insert(sessionId);
-    audioService->CheckFastSessionMuteState(sessionId, audioprocess);
-    EXPECT_EQ(audioService->mutedSessions_.count(sessionId), 0);
-    audioService->RemoveIdFromMuteControlSet(sessionId);
+    audioService->muteSwitchStreams_.insert(streamId);
+    audioService->CheckFastSessionMuteState(streamId, audioprocess);
+    EXPECT_EQ(audioService->mutedSessions_.count(streamId), 0);
+    audioService->RemoveIdFromMuteControlSet(streamId);
 }
 
 /**
@@ -1390,12 +1390,12 @@ HWTEST(AudioServiceUnitTest, CheckFastSessionMuteState_001, TestSize.Level1)
  */
 HWTEST(AudioServiceUnitTest, GetStandbyStatus_001, TestSize.Level1)
 {
-    uint32_t sessionId = 100001;
+    uint32_t streamId = 100001;
     AudioService *audioService = AudioService::GetInstance();
-    audioService->UpdateMuteControlSet(sessionId, true);
+    audioService->UpdateMuteControlSet(streamId, true);
     bool isStandby = false;
     int64_t enterStandbyTime = 100000;
-    int ret = audioService->GetStandbyStatus(sessionId, isStandby, enterStandbyTime);
+    int ret = audioService->GetStandbyStatus(streamId, isStandby, enterStandbyTime);
     EXPECT_EQ(ret, ERR_INVALID_PARAM);
 }
 /**
@@ -1426,9 +1426,9 @@ HWTEST(AudioServiceUnitTest, EnableDualStream_001, TestSize.Level1)
 {
     AudioService *audioService = AudioService::GetInstance();
     std::shared_ptr<RendererInServer> renderer = nullptr;
-    int32_t sessionId = 1;
-    audioService->allRendererMap_.insert(std::make_pair(sessionId, renderer));
-    int32_t ret = audioService->EnableDualStream(sessionId, "Speaker");
+    int32_t streamId = 1;
+    audioService->allRendererMap_.insert(std::make_pair(streamId, renderer));
+    int32_t ret = audioService->EnableDualStream(streamId, "Speaker");
     EXPECT_NE(ret, SUCCESS);
 }
 /**
@@ -1441,8 +1441,8 @@ HWTEST(AudioServiceUnitTest, DisableDualToneList_001, TestSize.Level1)
 {
     AudioService *audioService = AudioService::GetInstance();
     std::shared_ptr<RendererInServer> renderer = nullptr;
-    int32_t sessionId = 1;
-    int32_t ret = audioService->DisableDualStream(sessionId);
+    int32_t streamId = 1;
+    int32_t ret = audioService->DisableDualStream(streamId);
     EXPECT_NE(ret, SUCCESS);
 }
 /**
@@ -1790,13 +1790,13 @@ HWTEST(AudioServiceUnitTest, GetStandbyStatus_002, TestSize.Level1)
     audioService->allRendererMap_.insert(std::make_pair(0, rendererInServer1));
     audioService->allRendererMap_.insert(std::make_pair(1, rendererInServer2));
 
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
     bool isStandby = true;
     int64_t enterStandbyTime = 0;
-    int ret = audioService->GetStandbyStatus(sessionId, isStandby, enterStandbyTime);
+    int ret = audioService->GetStandbyStatus(streamId, isStandby, enterStandbyTime);
     EXPECT_EQ(ret, ERR_INVALID_PARAM);
-    sessionId = 1;
-    ret = audioService->GetStandbyStatus(sessionId, isStandby, enterStandbyTime);
+    streamId = 1;
+    ret = audioService->GetStandbyStatus(streamId, isStandby, enterStandbyTime);
     EXPECT_EQ(ret, SUCCESS);
 
     audioService->allRendererMap_.clear();
@@ -1815,22 +1815,22 @@ HWTEST(AudioServiceUnitTest, RemoveRenderer_001, TestSize.Level1)
 
     audioService->allRendererMap_.clear();
 
-    uint32_t sessionId = 100001;
-    audioService->UpdateMuteControlSet(sessionId, true);
+    uint32_t streamId = 100001;
+    audioService->UpdateMuteControlSet(streamId, true);
 
     std::set<uint32_t>::iterator end = audioService->mutedSessions_.end();
     std::set<uint32_t>::iterator it = end;
-    audioService->RemoveRenderer(sessionId, true);
+    audioService->RemoveRenderer(streamId, true);
     {
         std::lock_guard<std::mutex> lock(audioService->mutedSessionsMutex_);
-        it = audioService->mutedSessions_.find(sessionId);
+        it = audioService->mutedSessions_.find(streamId);
         EXPECT_NE(it, end);
     }
 
-    audioService->RemoveRenderer(sessionId, false);
+    audioService->RemoveRenderer(streamId, false);
     {
         std::lock_guard<std::mutex> lock(audioService->mutedSessionsMutex_);
-        it = audioService->mutedSessions_.find(sessionId);
+        it = audioService->mutedSessions_.find(streamId);
         EXPECT_EQ(it, end);
     }
 }
@@ -1866,9 +1866,9 @@ HWTEST(AudioServiceUnitTest, CheckInnerCapForRenderer_002, TestSize.Level1)
 
     audioService->workingConfigs_.clear();
 
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
     std::shared_ptr<RendererInServer> renderer = nullptr;
-    audioService->CheckInnerCapForRenderer(sessionId, renderer);
+    audioService->CheckInnerCapForRenderer(streamId, renderer);
 }
 
 /**
@@ -2086,32 +2086,32 @@ HWTEST(AudioServiceUnitTest, SetDefaultAdapterEnable_001, TestSize.Level1)
 HWTEST(AudioServiceUnitTest, AudioServiceSetSessionMuteState_001, TestSize.Level1)
 {
     bool muteFlag = true;
-    uint32_t sessionId = 0;
-    uint32_t sessionId2 = 1;
-    uint32_t sessionId3 = 3;
+    uint32_t streamId = 0;
+    uint32_t streamId2 = 1;
+    uint32_t streamId3 = 3;
     bool testFlag = false;
 
     auto service = AudioService::GetInstance();
     ASSERT_NE(service, nullptr);
-    service->SetSessionMuteState(sessionId, true, muteFlag);
-    service->RegisterMuteStateChangeCallback(sessionId2, [&](bool flag) {
+    service->SetStreamMuteState(streamId, true, muteFlag);
+    service->RegisterMuteStateChangeCallback(streamId2, [&](bool flag) {
         testFlag = flag;
     });
     EXPECT_EQ(testFlag, false);
-    service->RegisterMuteStateChangeCallback(sessionId, [&](bool flag) {
+    service->RegisterMuteStateChangeCallback(streamId, [&](bool flag) {
         testFlag = flag;
     });
     EXPECT_EQ(testFlag, false);
 
     testFlag = false;
-    service->SetLatestMuteState(sessionId3, muteFlag);
+    service->SetLatestMuteState(streamId3, muteFlag);
     EXPECT_FALSE(testFlag);
 
-    service->RegisterMuteStateChangeCallback(sessionId3, [&](bool flag) {
+    service->RegisterMuteStateChangeCallback(streamId3, [&](bool flag) {
         testFlag = flag;
     });
-    service->SetSessionMuteState(sessionId3, true, muteFlag);
-    service->SetLatestMuteState(sessionId3, muteFlag);
+    service->SetStreamMuteState(streamId3, true, muteFlag);
+    service->SetLatestMuteState(streamId3, muteFlag);
     EXPECT_EQ(testFlag, muteFlag);
 }
 
@@ -2124,13 +2124,13 @@ HWTEST(AudioServiceUnitTest, AudioServiceSetSessionMuteState_001, TestSize.Level
 HWTEST(AudioServiceUnitTest, AudioServiceSetSessionMuteState_002, TestSize.Level1)
 {
     bool muteFlag = true;
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
     auto service = AudioService::GetInstance();
     ASSERT_NE(service, nullptr);
-    service->SetSessionMuteState(sessionId, true, muteFlag);
-    EXPECT_TRUE(service->muteStateMap_.count(sessionId) != 0);
-    service->SetSessionMuteState(sessionId, false, muteFlag);
-    EXPECT_TRUE(service->muteStateMap_.count(sessionId) == 0);
+    service->SetStreamMuteState(streamId, true, muteFlag);
+    EXPECT_TRUE(service->muteStateMap_.count(streamId) != 0);
+    service->SetStreamMuteState(streamId, false, muteFlag);
+    EXPECT_TRUE(service->muteStateMap_.count(streamId) == 0);
 }
 
 /**
@@ -2343,23 +2343,23 @@ HWTEST(AudioServiceUnitTest, GetRendererBySessionId_001, TestSize.Level1)
  */
 HWTEST(AudioServiceUnitTest, SetNonInterruptMuteForProcess_001, TestSize.Level1)
 {
-    uint32_t sessionId = 10;
+    uint32_t streamId = 10;
     bool muteFlag = true;
 
     AudioProcessConfig config = {};
     config.audioMode = AUDIO_MODE_PLAYBACK;
     sptr<AudioProcessInServer> audioprocess =  AudioProcessInServer::Create(config, AudioService::GetInstance());
     EXPECT_NE(audioprocess, nullptr);
-    audioprocess->sessionId_ = 10;
+    audioprocess->streamId_ = 10;
 
     std::shared_ptr<AudioEndpointInner> endpoint = nullptr;
     AudioService::GetInstance()->linkedPairedList_.clear();
     AudioService::GetInstance()->linkedPairedList_.push_back(std::make_pair(audioprocess, endpoint));
-    AudioService::GetInstance()->SetNonInterruptMuteForProcess(sessionId, muteFlag);
-    EXPECT_EQ(AudioService::GetInstance()->linkedPairedList_.begin()->first->GetSessionId(), sessionId);
+    AudioService::GetInstance()->SetNonInterruptMuteForProcess(streamId, muteFlag);
+    EXPECT_EQ(AudioService::GetInstance()->linkedPairedList_.begin()->first->GetStreamId()(), streamId);
 
-    sessionId = 0;
-    AudioService::GetInstance()->SetNonInterruptMuteForProcess(sessionId, muteFlag);
+    streamId = 0;
+    AudioService::GetInstance()->SetNonInterruptMuteForProcess(streamId, muteFlag);
 }
 
 /**
@@ -2370,7 +2370,7 @@ HWTEST(AudioServiceUnitTest, SetNonInterruptMuteForProcess_001, TestSize.Level1)
  */
 HWTEST(AudioServiceUnitTest, SetNonInterruptMuteForProcess_002, TestSize.Level1)
 {
-    uint32_t sessionId = 10;
+    uint32_t streamId = 10;
     bool muteFlag = true;
 
     sptr<AudioProcessInServer> audioprocess = nullptr;
@@ -2378,7 +2378,7 @@ HWTEST(AudioServiceUnitTest, SetNonInterruptMuteForProcess_002, TestSize.Level1)
     std::shared_ptr<AudioEndpointInner> endpoint = nullptr;
     AudioService::GetInstance()->linkedPairedList_.clear();
     AudioService::GetInstance()->linkedPairedList_.push_back(std::make_pair(audioprocess, endpoint));
-    AudioService::GetInstance()->SetNonInterruptMuteForProcess(sessionId, muteFlag);
+    AudioService::GetInstance()->SetNonInterruptMuteForProcess(streamId, muteFlag);
     EXPECT_EQ(AudioService::GetInstance()->linkedPairedList_.begin()->first, nullptr);
 }
 #endif
@@ -2391,13 +2391,13 @@ HWTEST(AudioServiceUnitTest, SetNonInterruptMuteForProcess_002, TestSize.Level1)
  */
 HWTEST(AudioServiceUnitTest, SetOffloadMode_002, TestSize.Level1)
 {
-    uint32_t sessionId = 2;
+    uint32_t streamId = 2;
     int32_t state = 1;
     bool isAppBack = true;
     AudioService::GetInstance()->allRendererMap_.clear();
     std::weak_ptr<RendererInServer> server;
-    AudioService::GetInstance()->allRendererMap_[sessionId] = server;
-    int32_t ret = AudioService::GetInstance()->SetOffloadMode(sessionId, state, isAppBack);
+    AudioService::GetInstance()->allRendererMap_[streamId] = server;
+    int32_t ret = AudioService::GetInstance()->SetOffloadMode(streamId, state, isAppBack);
     EXPECT_EQ(ERROR, ret);
 }
 
@@ -2409,7 +2409,7 @@ HWTEST(AudioServiceUnitTest, SetOffloadMode_002, TestSize.Level1)
  */
 HWTEST(AudioServiceUnitTest, SetOffloadMode_003, TestSize.Level1)
 {
-    uint32_t sessionId = 2;
+    uint32_t streamId = 2;
     int32_t state = 1;
     bool isAppBack = true;
     AudioService::GetInstance()->allRendererMap_.clear();
@@ -2425,8 +2425,8 @@ HWTEST(AudioServiceUnitTest, SetOffloadMode_003, TestSize.Level1)
 
     bool isDirect = true;
     server->stream_ = std::make_shared<ProRendererStreamImpl>(processConfig, isDirect);
-    AudioService::GetInstance()->allRendererMap_[sessionId] = server;
-    int32_t ret = AudioService::GetInstance()->SetOffloadMode(sessionId, state, isAppBack);
+    AudioService::GetInstance()->allRendererMap_[streamId] = server;
+    int32_t ret = AudioService::GetInstance()->SetOffloadMode(streamId, state, isAppBack);
     EXPECT_EQ(SUCCESS, ret);
 }
 
@@ -2438,14 +2438,14 @@ HWTEST(AudioServiceUnitTest, SetOffloadMode_003, TestSize.Level1)
  */
 HWTEST(AudioServiceUnitTest, UnsetOffloadMode_002, TestSize.Level1)
 {
-    uint32_t sessionId = 10;
+    uint32_t streamId = 10;
     AudioService::GetInstance()->allRendererMap_.clear();
-    int ret = AudioService::GetInstance()->UnsetOffloadMode(sessionId);
+    int ret = AudioService::GetInstance()->UnsetOffloadMode(streamId);
     EXPECT_EQ(ret, ERR_INVALID_INDEX);
 
     std::weak_ptr<RendererInServer> server;
-    AudioService::GetInstance()->allRendererMap_[sessionId] = server;
-    ret = AudioService::GetInstance()->UnsetOffloadMode(sessionId);
+    AudioService::GetInstance()->allRendererMap_[streamId] = server;
+    ret = AudioService::GetInstance()->UnsetOffloadMode(streamId);
     EXPECT_EQ(ret, ERROR);
 }
 
@@ -2457,7 +2457,7 @@ HWTEST(AudioServiceUnitTest, UnsetOffloadMode_002, TestSize.Level1)
  */
 HWTEST(AudioServiceUnitTest, UnsetOffloadMode_003, TestSize.Level1)
 {
-    uint32_t sessionId = 10;
+    uint32_t streamId = 10;
     AudioService::GetInstance()->allRendererMap_.clear();
     AudioProcessConfig processConfig;
     std::shared_ptr<StreamListenerHolder> streamListenerHolder =
@@ -2470,8 +2470,8 @@ HWTEST(AudioServiceUnitTest, UnsetOffloadMode_003, TestSize.Level1)
 
     bool isDirect = true;
     server->stream_ = std::make_shared<ProRendererStreamImpl>(processConfig, isDirect);
-    AudioService::GetInstance()->allRendererMap_[sessionId] = server;
-    auto ret = AudioService::GetInstance()->UnsetOffloadMode(sessionId);
+    AudioService::GetInstance()->allRendererMap_[streamId] = server;
+    auto ret = AudioService::GetInstance()->UnsetOffloadMode(streamId);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -2523,19 +2523,19 @@ HWTEST(AudioServiceUnitTest, UpdateSourceType_001, TestSize.Level1)
  */
 HWTEST(AudioServiceUnitTest, RestoreSession_001, TestSize.Level1)
 {
-    uint32_t sessionId = 10;
+    uint32_t streamId = 10;
     RestoreInfo restoreInfo;
     std::weak_ptr<RendererInServer> rendererInServer;
     AudioService::GetInstance()->allRendererMap_.clear();
-    AudioService::GetInstance()->allRendererMap_[sessionId] = rendererInServer;
-    auto ret = AudioService::GetInstance()->RestoreSession(sessionId, restoreInfo);
+    AudioService::GetInstance()->allRendererMap_[streamId] = rendererInServer;
+    auto ret = AudioService::GetInstance()->RestoreStream(streamId, restoreInfo);
     EXPECT_EQ(ret, RESTORE_ERROR);
 
     std::weak_ptr<CapturerInServer> capturerInServer;
     AudioService::GetInstance()->allRendererMap_.clear();
     AudioService::GetInstance()->allCapturerMap_.clear();
-    AudioService::GetInstance()->allCapturerMap_[sessionId] = capturerInServer;
-    ret = AudioService::GetInstance()->RestoreSession(sessionId, restoreInfo);
+    AudioService::GetInstance()->allCapturerMap_[streamId] = capturerInServer;
+    ret = AudioService::GetInstance()->RestoreStream(streamId, restoreInfo);
     EXPECT_EQ(ret, RESTORE_ERROR);
 }
 
@@ -2547,7 +2547,7 @@ HWTEST(AudioServiceUnitTest, RestoreSession_001, TestSize.Level1)
  */
 HWTEST(AudioServiceUnitTest, RestoreSession_002, TestSize.Level1)
 {
-    uint32_t sessionId = 10;
+    uint32_t streamId = 10;
     RestoreInfo restoreInfo;
     AudioService::GetInstance()->allRendererMap_.clear();
     AudioService::GetInstance()->allCapturerMap_.clear();
@@ -2556,13 +2556,13 @@ HWTEST(AudioServiceUnitTest, RestoreSession_002, TestSize.Level1)
     config.audioMode = AUDIO_MODE_PLAYBACK;
     sptr<AudioProcessInServer> audioprocess =  AudioProcessInServer::Create(config, AudioService::GetInstance());
     EXPECT_NE(audioprocess, nullptr);
-    audioprocess->sessionId_ = 1;
+    audioprocess->streamId_ = 1;
 
     std::shared_ptr<AudioEndpointInner> endpoint = nullptr;
     AudioService::GetInstance()->linkedPairedList_.clear();
     AudioService::GetInstance()->linkedPairedList_.push_back(std::make_pair(audioprocess, endpoint));
 
-    auto ret = AudioService::GetInstance()->RestoreSession(sessionId, restoreInfo);
+    auto ret = AudioService::GetInstance()->RestoreStream(streamId, restoreInfo);
     EXPECT_EQ(ret, RESTORE_ERROR);
 }
 
@@ -2574,16 +2574,16 @@ HWTEST(AudioServiceUnitTest, RestoreSession_002, TestSize.Level1)
  */
 HWTEST(AudioServiceUnitTest, RegisterMuteStateChangeCallback_001, TestSize.Level1)
 {
-    uint32_t sessionId = 10;
+    uint32_t streamId = 10;
     bool muteFlag = false;
     MuteStateChangeCallbck muteStateChangeCallback = [&muteFlag](bool flag) { muteFlag = flag; };
     AudioService::GetInstance()->muteStateMap_.clear();
     AudioService::GetInstance()->muteStateCallbacks_.clear();
-    AudioService::GetInstance()->muteStateCallbacks_[sessionId] = muteStateChangeCallback;
-    AudioService::GetInstance()->RegisterMuteStateChangeCallback(sessionId, muteStateChangeCallback);
+    AudioService::GetInstance()->muteStateCallbacks_[streamId] = muteStateChangeCallback;
+    AudioService::GetInstance()->RegisterMuteStateChangeCallback(streamId, muteStateChangeCallback);
 
-    AudioService::GetInstance()->muteStateMap_[sessionId] = true;
-    AudioService::GetInstance()->RegisterMuteStateChangeCallback(sessionId, muteStateChangeCallback);
+    AudioService::GetInstance()->muteStateMap_[streamId] = true;
+    AudioService::GetInstance()->RegisterMuteStateChangeCallback(streamId, muteStateChangeCallback);
     EXPECT_EQ(muteFlag, true);
 }
 
@@ -2624,7 +2624,7 @@ HWTEST(AudioServiceUnitTest, ForceStopAudioStream_002, TestSize.Level1)
     config.audioMode = AUDIO_MODE_PLAYBACK;
     sptr<AudioProcessInServer> audioprocess =  AudioProcessInServer::Create(config, AudioService::GetInstance());
     EXPECT_NE(audioprocess, nullptr);
-    audioprocess->sessionId_ = 1;
+    audioprocess->streamId_ = 1;
 
     std::shared_ptr<AudioEndpointInner> endpoint = std::make_shared<AudioEndpointInner>(AudioEndpoint::TYPE_VOIP_MMAP,
         123, config.audioMode);
@@ -2900,14 +2900,14 @@ HWTEST(AudioServiceUnitTest, IsStreamTypeFitWorkgroup_001, TestSize.Level1)
  */
 HWTEST(AudioServiceUnitTest, SetSessionMuteState_001, TestSize.Level1)
 {
-    uint32_t sessionId = 1;
+    uint32_t streamId = 1;
     bool insert = true;
     bool muteFlag = true;
 
-    AudioService::GetInstance()->SetSessionMuteState(sessionId, insert, muteFlag);
+    AudioService::GetInstance()->SetStreamMuteState(streamId, insert, muteFlag);
 
     std::unique_lock<std::mutex> lock(AudioService::GetInstance()->muteStateMapMutex_);
-    EXPECT_EQ(AudioService::GetInstance()->muteStateMap_[sessionId], muteFlag);
+    EXPECT_EQ(AudioService::GetInstance()->muteStateMap_[streamId], muteFlag);
 }
 
 /**

@@ -154,9 +154,9 @@ int32_t HpaePolicyManager::SetMicrophoneMuteInfo(const bool &isMute)
     return AudioEnhanceChainManager::GetInstance()->SetMicrophoneMuteInfo(isMute);
 }
 
-int32_t HpaePolicyManager::SetStreamVolumeInfo(const uint32_t &sessionId, const float &streamVol)
+int32_t HpaePolicyManager::SetStreamVolumeInfo(const uint32_t &streamId, const float &streamVol)
 {
-    return AudioEnhanceChainManager::GetInstance()->SetStreamVolumeInfo(sessionId, streamVol);
+    return AudioEnhanceChainManager::GetInstance()->SetStreamVolumeInfo(streamId, streamVol);
 }
 
 int32_t HpaePolicyManager::SetAudioEnhanceProperty(const AudioEffectPropertyArrayV3 &propertyArray,

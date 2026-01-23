@@ -566,7 +566,7 @@ bool AudioDeviceCommon::IsFastFromA2dpToA2dp(const std::shared_ptr<AudioDeviceDe
     if (rendererChangeInfo->outputDeviceInfo.deviceType_ == DEVICE_TYPE_BLUETOOTH_A2DP &&
         rendererChangeInfo->rendererInfo.originalFlag == AUDIO_FLAG_MMAP &&
         rendererChangeInfo->outputDeviceInfo.deviceId_ != desc->deviceId_) {
-        TriggerRecreateRendererStreamCallback(rendererChangeInfo->callerPid, rendererChangeInfo->sessionId,
+        TriggerRecreateRendererStreamCallback(rendererChangeInfo->callerPid, rendererChangeInfo->streamId,
             AUDIO_OUTPUT_FLAG_FAST, reason);
         AUDIO_INFO_LOG("Switch fast stream from a2dp to a2dp");
         return true;
@@ -600,29 +600,29 @@ bool AudioDeviceCommon::IsRendererStreamRunning(std::shared_ptr<AudioRendererCha
     return true;
 }
 
-void AudioDeviceCommon::TriggerRecreateRendererStreamCallback(int32_t callerPid, int32_t sessionId,
+void AudioDeviceCommon::TriggerRecreateRendererStreamCallback(int32_t callerPid, int32_t streamId,
     int32_t streamFlag, const AudioStreamDeviceChangeReasonExt reason)
 {
     Trace trace("AudioDeviceCommon::TriggerRecreateRendererStreamCallback");
-    AUDIO_INFO_LOG("Trigger recreate renderer stream, pid: %{public}d, sessionId: %{public}d, flag: %{public}d",
-        callerPid, sessionId, streamFlag);
+    AUDIO_INFO_LOG("Trigger recreate renderer stream, pid: %{public}d, streamId: %{public}d, flag: %{public}d",
+        callerPid, streamId, streamFlag);
     if (audioPolicyServerHandler_ != nullptr) {
-        audioPolicyServerHandler_->SendRecreateRendererStreamEvent(callerPid, sessionId, streamFlag, reason);
+        audioPolicyServerHandler_->SendRecreateRendererStreamEvent(callerPid, streamId, streamFlag, reason);
     } else {
         AUDIO_WARNING_LOG("No audio policy server handler");
     }
 }
 
 bool AudioDeviceCommon::IsRingDualToneOnPrimarySpeaker(const vector<std::shared_ptr<AudioDeviceDescriptor>> &descs,
-    const int32_t sessionId)
+    const int32_t streamId)
 {
     if (descs.size() !=  AUDIO_CONCURRENT_ACTIVE_DEVICES_LIMIT) {
         return false;
     }
-    if (AudioPolicyUtils::GetInstance().GetSinkName(*descs.front(), sessionId) != PRIMARY_SPEAKER) {
+    if (AudioPolicyUtils::GetInstance().GetSinkName(*descs.front(), streamId) != PRIMARY_SPEAKER) {
         return false;
     }
-    if (AudioPolicyUtils::GetInstance().GetSinkName(*descs.back(), sessionId) != PRIMARY_SPEAKER) {
+    if (AudioPolicyUtils::GetInstance().GetSinkName(*descs.back(), streamId) != PRIMARY_SPEAKER) {
         return false;
     }
     if (descs.back()->deviceType_ != DEVICE_TYPE_SPEAKER) {
@@ -657,14 +657,14 @@ void AudioDeviceCommon::WriteInputRouteChangeEvent(std::shared_ptr<AudioDeviceDe
     Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
 }
 
-std::vector<SourceOutput> AudioDeviceCommon::FilterSourceOutputs(int32_t sessionId)
+std::vector<SourceOutput> AudioDeviceCommon::FilterSourceOutputs(int32_t streamId)
 {
     std::vector<SourceOutput> targetSourceOutputs = {};
     std::vector<SourceOutput> sourceOutputs = GetSourceOutputs();
 
     for (size_t i = 0; i < sourceOutputs.size(); i++) {
         AUDIO_DEBUG_LOG("sourceOutput[%{public}zu]:%{public}s", i, PrintSourceOutput(sourceOutputs[i]).c_str());
-        if (sessionId == sourceOutputs[i].streamId) {
+        if (streamId == sourceOutputs[i].streamId) {
             targetSourceOutputs.push_back(sourceOutputs[i]);
         }
     }

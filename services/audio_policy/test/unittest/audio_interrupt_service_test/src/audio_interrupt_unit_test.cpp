@@ -495,7 +495,7 @@ HWTEST_F(AudioInterruptUnitTest, AudioInterruptService_021, TestSize.Level1)
 */
 HWTEST_F(AudioInterruptUnitTest, AudioInterruptService_022, TestSize.Level1)
 {
-    uint32_t sessionId = CLIENT_TYPE_OTHERS;
+    uint32_t streamId = CLIENT_TYPE_OTHERS;
     auto interruptServiceTest = GetTnterruptServiceTest();
 
     interruptServiceTest->Init(GetPolicyServerTest());
@@ -3895,16 +3895,16 @@ HWTEST_F(AudioInterruptUnitTest, AudioInterruptService_129, TestSize.Level1)
     audioInterruptService->SetCallbackHandler(GetServerHandlerTest());
 
     int32_t activePid = 101;
-    uint32_t sessionId = 1001;
+    uint32_t streamId = 1001;
     AudioInterrupt activeInterrupt;
     activeInterrupt.pid = activePid;
     activeInterrupt.audioFocusType.streamType = STREAM_MUSIC;
-    activeInterrupt.streamId = sessionId;
+    activeInterrupt.streamId = streamId;
  
     auto &audioInjectorPolicy = AudioInjectorPolicy::GetInstance();
-    audioInjectorPolicy.AddInjectorStreamId(sessionId);
-    audioInjectorPolicy.DeleteInjectorStreamId(sessionId);
-    audioInjectorPolicy.AddInjectorStreamId(sessionId);
+    audioInjectorPolicy.AddInjectorStreamId(streamId);
+    audioInjectorPolicy.DeleteInjectorStreamId(streamId);
+    audioInjectorPolicy.AddInjectorStreamId(streamId);
     int32_t ret = audioInterruptService->ActivateAudioInterrupt(0, activeInterrupt, false);
     EXPECT_EQ(SUCCESS, ret);
 
@@ -3925,11 +3925,11 @@ HWTEST_F(AudioInterruptUnitTest, AudioInterruptService_130, TestSize.Level1)
     audioInterruptService->SetCallbackHandler(GetServerHandlerTest());
 
     int32_t activePid = 101;
-    uint32_t sessionId = 1001;
+    uint32_t streamId = 1001;
     AudioInterrupt activeInterrupt;
     activeInterrupt.pid = activePid;
     activeInterrupt.audioFocusType.sourceType = SOURCE_TYPE_VOICE_COMMUNICATION;
-    activeInterrupt.streamId = sessionId;
+    activeInterrupt.streamId = streamId;
 
     uint32_t streamSessionId = 1002;
     AudioInterrupt streamActiveInterrupt;
@@ -3967,11 +3967,11 @@ HWTEST_F(AudioInterruptUnitTest, AudioInterruptService_131, TestSize.Level1)
     audioInterruptService->SetCallbackHandler(GetServerHandlerTest());
 
     int32_t activePid = 101;
-    uint32_t sessionId = 1001;
+    uint32_t streamId = 1001;
     AudioInterrupt activeInterrupt;
     activeInterrupt.pid = activePid;
     activeInterrupt.audioFocusType.sourceType = SOURCE_TYPE_VOICE_COMMUNICATION;
-    activeInterrupt.streamId = sessionId;
+    activeInterrupt.streamId = streamId;
 
     uint32_t streamSessionId = 1002;
     AudioInterrupt streamActiveInterrupt;
@@ -4005,11 +4005,11 @@ HWTEST_F(AudioInterruptUnitTest, AudioInterruptService_132, TestSize.Level1)
     audioInterruptService->SetCallbackHandler(GetServerHandlerTest());
 
     int32_t activePid = 101;
-    uint32_t sessionId = 1001;
+    uint32_t streamId = 1001;
     AudioInterrupt activeInterrupt;
     activeInterrupt.pid = activePid;
     activeInterrupt.audioFocusType.streamType == STREAM_MUSIC;
-    activeInterrupt.streamId = sessionId;
+    activeInterrupt.streamId = streamId;
  
     int32_t ret = audioInterruptService->ActivateAudioInterrupt(0, activeInterrupt, false);
     EXPECT_EQ(SUCCESS, ret);
@@ -4032,11 +4032,11 @@ HWTEST_F(AudioInterruptUnitTest, AudioInterruptService_133, TestSize.Level1)
     audioInterruptService->SetCallbackHandler(GetServerHandlerTest());
 
     int32_t activePid = 101;
-    uint32_t sessionId = 1001;
+    uint32_t streamId = 1001;
     AudioInterrupt activeInterrupt;
     activeInterrupt.pid = activePid;
     activeInterrupt.audioFocusType.sourceType = SOURCE_TYPE_MIC;
-    activeInterrupt.streamId = sessionId;
+    activeInterrupt.streamId = streamId;
 
     uint32_t streamSessionId = 1002;
     AudioInterrupt streamActiveInterrupt;
@@ -4070,11 +4070,11 @@ HWTEST_F(AudioInterruptUnitTest, AudioInterruptService_134, TestSize.Level1)
     audioInterruptService->SetCallbackHandler(GetServerHandlerTest());
 
     int32_t activePid = 101;
-    uint32_t sessionId = 1001;
+    uint32_t streamId = 1001;
     AudioInterrupt activeInterrupt;
     activeInterrupt.pid = activePid;
     activeInterrupt.audioFocusType.sourceType == SOURCE_TYPE_MIC;
-    activeInterrupt.streamId = sessionId;
+    activeInterrupt.streamId = streamId;
 
     int32_t ret = audioInterruptService->ActivateAudioInterrupt(0, activeInterrupt, false);
     EXPECT_EQ(SUCCESS, ret);
@@ -4672,7 +4672,7 @@ HWTEST_F(AudioInterruptUnitTest, AudioSessionFocusMode_011, TestSize.Level1)
     shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
     rendererChangeInfo->clientUID = CALLER_UID;
     rendererChangeInfo->createrUID = CALLER_UID + 1;
-    rendererChangeInfo->sessionId = audioInterrupt.streamId;
+    rendererChangeInfo->streamId = audioInterrupt.streamId;
     rendererChangeInfo->outputDeviceInfo = outputDeviceInfo;
     rendererChangeInfo->rendererInfo.streamUsage = STREAM_USAGE_MUSIC;
     audioStreamCollector.audioRendererChangeInfos_.push_back(rendererChangeInfo);
@@ -4788,7 +4788,7 @@ HWTEST_F(AudioInterruptUnitTest, AudioSessionFocusMode_013, TestSize.Level1)
     shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
     rendererChangeInfo->clientUID = CALLER_UID;
     rendererChangeInfo->createrUID = CALLER_UID + 1;
-    rendererChangeInfo->sessionId = SESSION_ID_TEST + 1;
+    rendererChangeInfo->streamId = SESSION_ID_TEST + 1;
     rendererChangeInfo->outputDeviceInfo = outputDeviceInfo;
     rendererChangeInfo->rendererInfo.streamUsage = STREAM_USAGE_MUSIC;
     AudioStreamCollector::GetAudioStreamCollector().audioRendererChangeInfos_.push_back(rendererChangeInfo);

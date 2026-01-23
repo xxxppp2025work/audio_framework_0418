@@ -104,9 +104,9 @@ public:
         return nodeInfo_.nodeId;
     }
 
-    virtual uint32_t GetSessionId()
+    virtual uint32_t GetStreamId()()
     {
-        return nodeInfo_.sessionId;
+        return nodeInfo_.streamId;
     }
 
     virtual AudioStreamType GetStreamType() const

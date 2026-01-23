@@ -48,17 +48,17 @@ enum FadeStrategy {
     FADE_STRATEGY_SHORTER
 };
 
-float GetCurVolume(uint32_t sessionId, const char *streamType, const char *deviceClass, struct VolumeValues *volumes);
+float GetCurVolume(uint32_t streamId, const char *streamType, const char *deviceClass, struct VolumeValues *volumes);
 
-float GetStreamVolume(uint32_t sessionId);
+float GetStreamVolume(uint32_t streamId);
 
-float GetPreVolume(uint32_t sessionId);
+float GetPreVolume(uint32_t streamId);
 
-void SetPreVolume(uint32_t sessionId, float volume);
+void SetPreVolume(uint32_t streamId, float volume);
 
 bool IsSameVolume(float volumeA, float volumeB);
 
-void MonitorVolume(uint32_t sessionId, bool isOutput);
+void MonitorVolume(uint32_t streamId, bool isOutput);
 
 void SetFadeoutState(uint32_t streamIndex, uint32_t fadeoutState);
 

@@ -48,10 +48,10 @@ public:
 };
 
 class ConcreteDeviceChangeWithInfoCallback : public DeviceChangeWithInfoCallback {
-    void OnDeviceChangeWithInfo(const uint32_t sessionId, const AudioDeviceDescriptor &deviceInfo,
+    void OnDeviceChangeWithInfo(const uint32_t streamId, const AudioDeviceDescriptor &deviceInfo,
         const AudioStreamDeviceChangeReasonExt reason) override {}
     void OnRecreateStreamEvent(
-        const uint32_t sessionId, const int32_t streamFlag, const AudioStreamDeviceChangeReasonExt reason) override {}
+        const uint32_t streamId, const int32_t streamFlag, const AudioStreamDeviceChangeReasonExt reason) override {}
 };
 
 class ConcreteAudioManagerDeviceInfoUpdateCallback : public AudioManagerDeviceInfoUpdateCallback {

@@ -140,16 +140,16 @@ void CabinPlayBackEngine::PollAndWrite()
     int32_t index = -1;
     int32_t result = stream_->Peek(&audioBuffer, index);
     int32_t appUid = stream_->GetAudioProcessConfig().appInfo.appUid;
-    uint32_t sessionId = stream_->GetStreamIndex();
+    uint32_t streamId = stream_->GetStreamIndex();
     if (result < 0) {
         AUDIO_WARNING_LOG("peek buffer failed.result:%{public}d,buffer size:%{public}d", result, index);
-        AudioPerformanceMonitor::GetInstance().RecordSilenceState(sessionId, true, PIPE_TYPE_OUT_3DA_DIRECT, appUid);
+        AudioPerformanceMonitor::GetInstance().RecordSilenceState(streamId, true, PIPE_TYPE_OUT_3DA_DIRECT, appUid);
         stream_->ReturnIndex(index);
         ClockTime::RelativeSleep(PERIOD_NS_48K_1024);
         return;
     }
     
-    AudioPerformanceMonitor::GetInstance().RecordSilenceState(sessionId, false, PIPE_TYPE_OUT_3DA_DIRECT, appUid);
+    AudioPerformanceMonitor::GetInstance().RecordSilenceState(streamId, false, PIPE_TYPE_OUT_3DA_DIRECT, appUid);
     AdjustVolume();
     writeCount_++;
     DoRenderFrame(audioBuffer, index, appUid);

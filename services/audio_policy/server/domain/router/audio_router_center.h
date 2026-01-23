@@ -44,7 +44,7 @@ public:
         AudioPrivacyType privacyType = PRIVACY_TYPE_PUBLIC);
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> FetchDupDevices(const FetchDeviceInfo &fetchDeviceInfo);
     std::shared_ptr<AudioDeviceDescriptor> FetchInputDevice(SourceType sourceType, int32_t clientUID,
-        const uint32_t sessionID = 0);
+        const uint32_t streamId = 0);
     int32_t SetAudioDeviceRefinerCallback(const sptr<IRemoteObject> &object);
     int32_t UnsetAudioDeviceRefinerCallback();
     bool isCallRenderRouter(StreamUsage streamUsage);
@@ -120,18 +120,18 @@ private:
     void DealRingRenderRouters(std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs,
         FetchDeviceInfo &info, RouterType &routerType);
     shared_ptr<AudioDeviceDescriptor> FetchCallCaptureDevice(SourceType sourceType, int32_t clientUID,
-        RouterType &routerType, const uint32_t sessionID = 0);
+        RouterType &routerType, const uint32_t streamId = 0);
     shared_ptr<AudioDeviceDescriptor> FetchRecordCaptureDevice(SourceType sourceType, int32_t clientUID,
-        RouterType &routerType, const uint32_t sessionID = 0);
+        RouterType &routerType, const uint32_t streamId = 0);
     shared_ptr<AudioDeviceDescriptor> FetchVoiceMessageCaptureDevice(SourceType sourceType, int32_t clientUID,
-        RouterType &routerType, const uint32_t sessionID = 0);
+        RouterType &routerType, const uint32_t streamId = 0);
     bool NeedSkipSelectAudioOutputDeviceRefined(StreamUsage streamUsage,
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs);
     RouterType GetBypassWithSco(AudioScene audioScene);
     bool IsMediaFollowCallStrategy(AudioScene audioScene);
     bool IsAlarmFollowRingStrategy(AudioScene audioScene, StreamUsage streamUsage);
     shared_ptr<AudioDeviceDescriptor> FetchCapturerInputDevice(SourceType sourceType,
-        int32_t clientUID, RouterType &routerType, const uint32_t sessionID);
+        int32_t clientUID, RouterType &routerType, const uint32_t streamId);
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> FetchOutputDevicesInner(FetchDeviceInfo info,
         RouterType &routerType, const RouterType &bypassType,
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs);

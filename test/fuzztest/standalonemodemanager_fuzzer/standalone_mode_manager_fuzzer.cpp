@@ -71,10 +71,10 @@ void StandaloneModeManagerCheckAndRecordStandaloneAppFuzzTest()
         std::make_shared<AudioInterruptService>();
     StandaloneModeManager::GetInstance().Init(interruptService);
     int32_t appUid = GetData<int32_t>();
-    int32_t sessionId = GetData<int32_t>();
+    int32_t streamId = GetData<int32_t>();
     bool isOnlyRecordUid = GetData<bool>();
     StandaloneModeManager::GetInstance().CheckAndRecordStandaloneApp(appUid,
-        isOnlyRecordUid, sessionId);
+        isOnlyRecordUid, streamId);
 }
 
 void StandaloneModeManagerSetAppSilentOnDisplayFuzzTest()
@@ -104,8 +104,8 @@ void StandaloneModeManagerEraseDeactivateAudioStreamFuzzTest()
         std::make_shared<AudioInterruptService>();
     StandaloneModeManager::GetInstance().Init(interruptService);
     int32_t appUid = GetData<int32_t>();
-    int32_t sessionId = GetData<int32_t>();
-    StandaloneModeManager::GetInstance().EraseDeactivateAudioStream(appUid, sessionId);
+    int32_t streamId = GetData<int32_t>();
+    StandaloneModeManager::GetInstance().EraseDeactivateAudioStream(appUid, streamId);
 }
 
 void StandaloneModeManagerResumeAllStandaloneAppFuzzTest()

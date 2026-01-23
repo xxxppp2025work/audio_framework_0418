@@ -75,10 +75,10 @@ void AudioManagerListenerCallback::OnDataTransferStateChange(const int32_t &call
 }
 
 void AudioManagerListenerCallback::OnMuteStateChange(const int32_t &callbackId,
-    const int32_t &uid, const uint32_t &sessionId, const bool &isMuted)
+    const int32_t &uid, const uint32_t &streamId, const bool &isMuted)
 {
     CHECK_AND_RETURN(listener_ != nullptr);
-    listener_->OnMuteStateChange(callbackId, uid, sessionId, isMuted);
+    listener_->OnMuteStateChange(callbackId, uid, streamId, isMuted);
 }
 } // namespace AudioStandard
 } // namespace OHOS

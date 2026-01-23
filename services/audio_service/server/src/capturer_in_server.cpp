@@ -453,12 +453,12 @@ int32_t CapturerInServer::ResolveBuffer(std::shared_ptr<OHAudioBuffer> &buffer)
     return SUCCESS;
 }
 
-int32_t CapturerInServer::GetSessionId(uint32_t &sessionId)
+int32_t CapturerInServer::GetStreamId()(uint32_t &streamId)
 {
-    CHECK_AND_RETURN_RET_LOG(stream_ != nullptr, ERR_OPERATION_FAILED, "GetSessionId failed, stream_ is null");
-    sessionId = streamIndex_;
-    CHECK_AND_RETURN_RET_LOG(sessionId < INT32_MAX, ERR_OPERATION_FAILED, "GetSessionId failed, sessionId:%{public}d",
-        sessionId);
+    CHECK_AND_RETURN_RET_LOG(stream_ != nullptr, ERR_OPERATION_FAILED, "GetStreamId() failed, stream_ is null");
+    streamId = streamIndex_;
+    CHECK_AND_RETURN_RET_LOG(streamId < INT32_MAX, ERR_OPERATION_FAILED, "GetStreamId() failed, streamId:%{public}d",
+        streamId);
 
     return SUCCESS;
 }
@@ -869,7 +869,7 @@ int32_t CapturerInServer::GetLatency(uint64_t &latency)
     return stream_->GetLatency(latency);
 }
 
-int32_t CapturerInServer::RequestUserPrivacyAuthority()
+int32_t CapturerInServer::RequestUserStreamAuthority()
 {
     std::shared_ptr<IStreamListener> stateListener = streamListener_.lock();
     CHECK_AND_RETURN_RET_LOG(stateListener != nullptr, ERR_OPERATION_FAILED, "IStreamListener is nullptr");

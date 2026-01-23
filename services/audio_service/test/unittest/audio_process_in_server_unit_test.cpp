@@ -96,11 +96,11 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_001, TestSize.Level1)
     AudioProcessConfig configRet = InitProcessConfig();
     AudioService *releaseCallbackRet = AudioService::GetInstance();
     sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
-    uint32_t sessionIdRet = 0;
+    uint32_t streamIdRet = 0;
     bool muteFlagRet = true;
-    auto ret = audioProcessInServer->GetSessionId(sessionIdRet);
+    auto ret = audioProcessInServer->GetStreamId()(streamIdRet);
     EXPECT_EQ(ret, SUCCESS);
-    EXPECT_EQ(audioProcessInServer->GetSessionId(), sessionIdRet);
+    EXPECT_EQ(audioProcessInServer->GetStreamId()(), streamIdRet);
     ret = audioProcessInServer->GetMuteState();
     EXPECT_EQ(ret, false);
     audioProcessInServer->SetNonInterruptMute(muteFlagRet);

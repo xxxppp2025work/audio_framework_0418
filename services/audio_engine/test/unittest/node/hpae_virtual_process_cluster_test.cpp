@@ -44,7 +44,7 @@ static HpaeNodeInfo GetNodeInfo()
     nodeInfo.frameLen = 960; // 960 for framelen
     nodeInfo.channels = STEREO;
     nodeInfo.format = SAMPLE_F32LE;
-    nodeInfo.sessionId = DEFAULT_SESSION_ID01;
+    nodeInfo.streamId = DEFAULT_SESSION_ID01;
     return nodeInfo;
 }
 
@@ -96,9 +96,9 @@ HWTEST_F(HpaeVirtualProcessClusterTest, ResetAllClearsAllConnections, TestSize.L
     std::shared_ptr<HpaeVirtualProcessCluster> cluster = std::make_shared<HpaeVirtualProcessCluster>(nodeInfo);
     
     HpaeNodeInfo info1 = GetNodeInfo();;
-    info1.sessionId = DEFAULT_SESSION_ID01;
+    info1.streamId = DEFAULT_SESSION_ID01;
     HpaeNodeInfo info2 = GetNodeInfo();;
-    info2.sessionId = DEFAULT_SESSION_ID02;
+    info2.streamId = DEFAULT_SESSION_ID02;
     
     std::shared_ptr<HpaeSinkInputNode> preNode1 = std::make_shared<HpaeSinkInputNode>(info1);
     std::shared_ptr<HpaeSinkInputNode> preNode2 = std::make_shared<HpaeSinkInputNode>(info2);
@@ -130,10 +130,10 @@ HWTEST_F(HpaeVirtualProcessClusterTest, ConnectCreatesGainAndConverterNodes, Tes
     HpaeNodeInfo nodeInfo = GetNodeInfo();
     std::shared_ptr<HpaeVirtualProcessCluster> cluster = std::make_shared<HpaeVirtualProcessCluster>(nodeInfo);
     HpaeNodeInfo preNodeInfo = GetNodeInfo();
-    preNodeInfo.sessionId = DEFAULT_SESSION_ID01;
+    preNodeInfo.streamId = DEFAULT_SESSION_ID01;
     std::shared_ptr<HpaeSinkInputNode> preNode = std::make_shared<HpaeSinkInputNode>(preNodeInfo);
     cluster->Connect(preNode);
-    std::shared_ptr<HpaeGainNode> gainNode = cluster->GetGainNodeById(preNodeInfo.sessionId);
+    std::shared_ptr<HpaeGainNode> gainNode = cluster->GetGainNodeById(preNodeInfo.streamId);
     EXPECT_NE(gainNode, nullptr);
     EXPECT_EQ(cluster->GetConnectSinkInputNum(), 1);
 }
@@ -143,7 +143,7 @@ HWTEST_F(HpaeVirtualProcessClusterTest, ConnectSameSessionIdNoDuplicates, TestSi
     HpaeNodeInfo nodeInfo = GetNodeInfo();
     std::shared_ptr<HpaeVirtualProcessCluster> cluster = std::make_shared<HpaeVirtualProcessCluster>(nodeInfo);
     HpaeNodeInfo preNodeInfo = GetNodeInfo();
-    preNodeInfo.sessionId = DEFAULT_SESSION_ID01;
+    preNodeInfo.streamId = DEFAULT_SESSION_ID01;
     std::shared_ptr<HpaeSinkInputNode> preNode = std::make_shared<HpaeSinkInputNode>(preNodeInfo);
     cluster->Connect(preNode);
     size_t initialCount = cluster->GetConnectSinkInputNum();
@@ -157,14 +157,14 @@ HWTEST_F(HpaeVirtualProcessClusterTest, DisConnectRemovesNodesFromMaps, TestSize
     std::shared_ptr<HpaeVirtualProcessCluster> cluster = std::make_shared<HpaeVirtualProcessCluster>(nodeInfo);
     
     HpaeNodeInfo preNodeInfo = GetNodeInfo();
-    preNodeInfo.sessionId = DEFAULT_SESSION_ID01;
+    preNodeInfo.streamId = DEFAULT_SESSION_ID01;
     std::shared_ptr<HpaeSinkInputNode> preNode = std::make_shared<HpaeSinkInputNode>(preNodeInfo);
     cluster->Connect(preNode);
     EXPECT_EQ(cluster->GetConnectSinkInputNum(), 1);
-    std::shared_ptr<HpaeGainNode> gainNodeBefore = cluster->GetGainNodeById(preNodeInfo.sessionId);
+    std::shared_ptr<HpaeGainNode> gainNodeBefore = cluster->GetGainNodeById(preNodeInfo.streamId);
     EXPECT_NE(gainNodeBefore, nullptr);
     cluster->DisConnect(preNode);
-    std::shared_ptr<HpaeGainNode> gainNodeAfter = cluster->GetGainNodeById(preNodeInfo.sessionId);
+    std::shared_ptr<HpaeGainNode> gainNodeAfter = cluster->GetGainNodeById(preNodeInfo.streamId);
     EXPECT_EQ(gainNodeAfter, nullptr);
     EXPECT_EQ(cluster->GetConnectSinkInputNum(), 0);
 }
@@ -174,7 +174,7 @@ HWTEST_F(HpaeVirtualProcessClusterTest, DisConnectNonExistentSession, TestSize.L
     HpaeNodeInfo nodeInfo = GetNodeInfo();
     std::shared_ptr<HpaeVirtualProcessCluster> cluster = std::make_shared<HpaeVirtualProcessCluster>(nodeInfo);
     HpaeNodeInfo preNodeInfo = GetNodeInfo();
-    preNodeInfo.sessionId = DEFAULT_SESSION_ID01;
+    preNodeInfo.streamId = DEFAULT_SESSION_ID01;
     std::shared_ptr<HpaeSinkInputNode> preNode = std::make_shared<HpaeSinkInputNode>(preNodeInfo);
     EXPECT_NO_FATAL_FAILURE(cluster->DisConnect(preNode));
 }
@@ -196,9 +196,9 @@ HWTEST_F(HpaeVirtualProcessClusterTest, GetConnectSinkInputNumReturnsCorrectCoun
     EXPECT_EQ(cluster->GetConnectSinkInputNum(), 0);
     
     HpaeNodeInfo info1 = GetNodeInfo();
-    info1.sessionId = DEFAULT_SESSION_ID01;
+    info1.streamId = DEFAULT_SESSION_ID01;
     HpaeNodeInfo info2 = GetNodeInfo();
-    info2.sessionId = DEFAULT_SESSION_ID02;
+    info2.streamId = DEFAULT_SESSION_ID02;
     
     std::shared_ptr<HpaeSinkInputNode> preNode1 = std::make_shared<HpaeSinkInputNode>(info1);
     std::shared_ptr<HpaeSinkInputNode> preNode2 = std::make_shared<HpaeSinkInputNode>(info2);
@@ -222,14 +222,14 @@ HWTEST_F(HpaeVirtualProcessClusterTest, GetGainNodeByIdReturnsCorrectNode, TestS
     std::shared_ptr<HpaeVirtualProcessCluster> cluster = std::make_shared<HpaeVirtualProcessCluster>(nodeInfo);
     
     HpaeNodeInfo preNodeInfo = GetNodeInfo();
-    preNodeInfo.sessionId = DEFAULT_SESSION_ID01;
+    preNodeInfo.streamId = DEFAULT_SESSION_ID01;
     std::shared_ptr<HpaeSinkInputNode> preNode = std::make_shared<HpaeSinkInputNode>(preNodeInfo);
     
     cluster->Connect(preNode);
     
-    std::shared_ptr<HpaeGainNode> gainNode = cluster->GetGainNodeById(preNodeInfo.sessionId);
+    std::shared_ptr<HpaeGainNode> gainNode = cluster->GetGainNodeById(preNodeInfo.streamId);
     EXPECT_NE(gainNode, nullptr);
-    EXPECT_EQ(gainNode->GetSessionId(), preNodeInfo.sessionId);
+    EXPECT_EQ(gainNode->GetStreamId()(), preNodeInfo.streamId);
 }
 
 HWTEST_F(HpaeVirtualProcessClusterTest, GetGainNodeByIdNonExistentReturnsNull, TestSize.Level0)
@@ -249,21 +249,21 @@ HWTEST_F(HpaeVirtualProcessClusterTest, MultipleConnectDisconnectOperations, Tes
     HpaeNodeInfo preNodeInfo = GetNodeInfo();
     
     for (int32_t i = 0; i < numOperations; i++) {
-        preNodeInfo.sessionId = DEFAULT_SESSION_ID01 + i;
+        preNodeInfo.streamId = DEFAULT_SESSION_ID01 + i;
         std::shared_ptr<HpaeSinkInputNode> preNode = std::make_shared<HpaeSinkInputNode>(preNodeInfo);
         cluster->Connect(preNode);
         EXPECT_EQ(cluster->GetConnectSinkInputNum(), i + 1);
-        std::shared_ptr<HpaeGainNode> gainNode = cluster->GetGainNodeById(preNodeInfo.sessionId);
+        std::shared_ptr<HpaeGainNode> gainNode = cluster->GetGainNodeById(preNodeInfo.streamId);
         EXPECT_NE(gainNode, nullptr);
     }
     
     for (int32_t i = 0; i < numOperations; i++) {
-        preNodeInfo.sessionId = DEFAULT_SESSION_ID01 + i;
+        preNodeInfo.streamId = DEFAULT_SESSION_ID01 + i;
         std::shared_ptr<HpaeSinkInputNode> preNode = std::make_shared<HpaeSinkInputNode>(preNodeInfo);
         
         cluster->DisConnect(preNode);
         EXPECT_EQ(cluster->GetConnectSinkInputNum(), numOperations - i - 1);
-        std::shared_ptr<HpaeGainNode> gainNode = cluster->GetGainNodeById(preNodeInfo.sessionId);
+        std::shared_ptr<HpaeGainNode> gainNode = cluster->GetGainNodeById(preNodeInfo.streamId);
         EXPECT_EQ(gainNode, nullptr);
     }
 }

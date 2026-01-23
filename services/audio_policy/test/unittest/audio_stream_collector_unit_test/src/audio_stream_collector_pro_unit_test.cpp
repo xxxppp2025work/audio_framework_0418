@@ -58,7 +58,7 @@ HWTEST_F(AudioStreamCollectorUnitTest, UpdateStreamState_001, TestSize.Level1)
     shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
     rendererChangeInfo->clientUID = 1001;
     rendererChangeInfo->createrUID = 1001;
-    rendererChangeInfo->sessionId = 2001;
+    rendererChangeInfo->streamId = 2001;
     rendererChangeInfo->rendererInfo.streamUsage = STREAM_USAGE_MUSIC;
     rendererChangeInfo->backMute = false;
     collector.audioRendererChangeInfos_.push_back(rendererChangeInfo);
@@ -94,13 +94,13 @@ HWTEST_F(AudioStreamCollectorUnitTest, CheckVoiceCallActive_001, TestSize.Level1
     shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
     rendererChangeInfo->clientUID = 1001;
     rendererChangeInfo->createrUID = 1001;
-    rendererChangeInfo->sessionId = 2001;
+    rendererChangeInfo->streamId = 2001;
     rendererChangeInfo->rendererInfo.streamUsage = STREAM_USAGE_VOICE_MODEM_COMMUNICATION;
     rendererChangeInfo->rendererState = RENDERER_PREPARED;
     collector.audioRendererChangeInfos_.push_back(rendererChangeInfo);
 
-    int32_t sessionId = 0;
-    bool ret = collector.CheckVoiceCallActive(sessionId);
+    int32_t streamId = 0;
+    bool ret = collector.CheckVoiceCallActive(streamId);
     EXPECT_EQ(ret, false);
 }
 
@@ -115,22 +115,22 @@ HWTEST_F(AudioStreamCollectorUnitTest, CheckVoiceCallActive_002, TestSize.Level1
     shared_ptr<AudioRendererChangeInfo> rendererChangeInfo1 = make_shared<AudioRendererChangeInfo>();
     rendererChangeInfo1->clientUID = 1001;
     rendererChangeInfo1->createrUID = 1001;
-    rendererChangeInfo1->sessionId = 2001;
+    rendererChangeInfo1->streamId = 2001;
     rendererChangeInfo1->rendererInfo.streamUsage = STREAM_USAGE_VOICE_MODEM_COMMUNICATION;
     rendererChangeInfo1->rendererState = RENDERER_NEW;
 
     shared_ptr<AudioRendererChangeInfo> rendererChangeInfo2 = make_shared<AudioRendererChangeInfo>();
     rendererChangeInfo2->clientUID = 1001;
     rendererChangeInfo2->createrUID = 1001;
-    rendererChangeInfo2->sessionId = 2001;
+    rendererChangeInfo2->streamId = 2001;
     rendererChangeInfo2->rendererInfo.streamUsage = STREAM_USAGE_VOICE_MODEM_COMMUNICATION;
     rendererChangeInfo2->rendererState = RENDERER_PREPARED;
 
     collector.audioRendererChangeInfos_.push_back(rendererChangeInfo1);
     collector.audioRendererChangeInfos_.push_back(rendererChangeInfo2);
 
-    int32_t sessionId = 2001;
-    bool ret = collector.CheckVoiceCallActive(sessionId);
+    int32_t streamId = 2001;
+    bool ret = collector.CheckVoiceCallActive(streamId);
     EXPECT_EQ(ret, true);
 }
 
@@ -216,7 +216,7 @@ HWTEST_F(AudioStreamCollectorUnitTest, WriteRenderStreamReleaseSysEvent_001, Tes
     shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
     rendererChangeInfo->clientUID = 1001;
     rendererChangeInfo->createrUID = 1001;
-    rendererChangeInfo->sessionId = 2001;
+    rendererChangeInfo->streamId = 2001;
 
     EXPECT_NO_THROW(
         collector.WriteRenderStreamReleaseSysEvent(rendererChangeInfo);
@@ -304,14 +304,14 @@ HWTEST_F(AudioStreamCollectorUnitTest, UpdateCapturerStream_001, TestSize.Level1
     shared_ptr<AudioCapturerChangeInfo> captureChangeInfo = make_shared<AudioCapturerChangeInfo>();
     captureChangeInfo->clientUID = 1001;
     captureChangeInfo->createrUID = 1001;
-    captureChangeInfo->sessionId = 2001;
+    captureChangeInfo->streamId = 2001;
     captureChangeInfo->inputDeviceInfo = DEVICE_TYPE_MIC;
     captureChangeInfo->appTokenId = 3001;
     collector.audioCapturerChangeInfos_.push_back(move(captureChangeInfo));
 
     AudioStreamChangeInfo streamChangeInfo;
     streamChangeInfo.audioCapturerChangeInfo.clientUID = 1001;
-    streamChangeInfo.audioCapturerChangeInfo.sessionId = 2001;
+    streamChangeInfo.audioCapturerChangeInfo.streamId = 2001;
     streamChangeInfo.audioCapturerChangeInfo.capturerState = CAPTURER_RELEASED;
     streamChangeInfo.audioCapturerChangeInfo.inputDeviceInfo = DEVICE_TYPE_INVALID;
     int32_t ret = collector.UpdateCapturerStream(streamChangeInfo);
@@ -331,14 +331,14 @@ HWTEST_F(AudioStreamCollectorUnitTest, UpdateCapturerStream_002, TestSize.Level1
     shared_ptr<AudioCapturerChangeInfo> captureChangeInfo = make_shared<AudioCapturerChangeInfo>();
     captureChangeInfo->clientUID = 1001;
     captureChangeInfo->createrUID = 1001;
-    captureChangeInfo->sessionId = 2001;
+    captureChangeInfo->streamId = 2001;
     captureChangeInfo->inputDeviceInfo = DEVICE_TYPE_MIC;
     captureChangeInfo->appTokenId = 3001;
     collector.audioCapturerChangeInfos_.push_back(move(captureChangeInfo));
 
     AudioStreamChangeInfo streamChangeInfo;
     streamChangeInfo.audioCapturerChangeInfo.clientUID = 1;
-    streamChangeInfo.audioCapturerChangeInfo.sessionId = 1;
+    streamChangeInfo.audioCapturerChangeInfo.streamId = 1;
     streamChangeInfo.audioCapturerChangeInfo.capturerState = CAPTURER_RELEASED;
     streamChangeInfo.audioCapturerChangeInfo.inputDeviceInfo = DEVICE_TYPE_INVALID;
     int32_t ret = collector.UpdateCapturerStream(streamChangeInfo);
@@ -366,10 +366,10 @@ HWTEST_F(AudioStreamCollectorUnitTest, CheckRendererInfoChanged_001, TestSize.Le
 {
     AudioStreamCollector collector;
     auto rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
-    rendererChangeInfo->sessionId = 1001;
+    rendererChangeInfo->streamId = 1001;
     rendererChangeInfo->rendererInfo.isOffloadAllowed = true;
     AudioStreamChangeInfo streamChangeInfo;
-    streamChangeInfo.audioRendererChangeInfo.sessionId = 1001;
+    streamChangeInfo.audioRendererChangeInfo.streamId = 1001;
     streamChangeInfo.audioRendererChangeInfo.rendererInfo.isOffloadAllowed = false;
     collector.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
     EXPECT_TRUE(collector.CheckRendererInfoChanged(streamChangeInfo));
@@ -454,18 +454,18 @@ HWTEST_F(AudioStreamCollectorUnitTest, UpdateAppVolume_002, TestSize.Level4)
 
 /**
 * @tc.name  : Test AudioStreamCollector.
-* @tc.number: GetSessionIdsOnRemoteDeviceByDeviceType_002
-* @tc.desc  : Test GetSessionIdsOnRemoteDeviceByDeviceType.
+* @tc.number: GetStreamId()sOnRemoteDeviceByDeviceType_002
+* @tc.desc  : Test GetStreamId()sOnRemoteDeviceByDeviceType.
 */
-HWTEST_F(AudioStreamCollectorUnitTest, GetSessionIdsOnRemoteDeviceByDeviceType_002, TestSize.Level4)
+HWTEST_F(AudioStreamCollectorUnitTest, GetStreamId()sOnRemoteDeviceByDeviceType_002, TestSize.Level4)
 {
     AudioStreamCollector collector;
     DeviceType deviceType = DEVICE_TYPE_SPEAKER;
     auto rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
     collector.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
 
-    std::set<int32_t> sessionIdSet = collector.GetSessionIdsOnRemoteDeviceByDeviceType(deviceType);
-    EXPECT_TRUE(sessionIdSet.empty());
+    std::set<int32_t> streamIdSet = collector.GetStreamId()sOnRemoteDeviceByDeviceType(deviceType);
+    EXPECT_TRUE(streamIdSet.empty());
 }
 
 /**
@@ -494,7 +494,7 @@ HWTEST_F(AudioStreamCollectorUnitTest, RegisteredRendererTrackerClientDied_001, 
 {
     AudioStreamCollector collector;
     auto rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
-    rendererChangeInfo->sessionId = 1001;
+    rendererChangeInfo->streamId = 1001;
     collector.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
     collector.clientTracker_.insert(std::make_pair(1001, nullptr));
     collector.audioPolicyServerHandler_.reset();
@@ -513,7 +513,7 @@ HWTEST_F(AudioStreamCollectorUnitTest, RegisteredCapturerTrackerClientDied_001, 
 {
     AudioStreamCollector collector;
     auto capturerChangeInfo = make_shared<AudioCapturerChangeInfo>();
-    capturerChangeInfo->sessionId = 1001;
+    capturerChangeInfo->streamId = 1001;
     collector.audioCapturerChangeInfos_.push_back(move(capturerChangeInfo));
     collector.clientTracker_.insert(std::make_pair(1001, nullptr));
     collector.audioPolicyServerHandler_.reset();
@@ -545,13 +545,13 @@ HWTEST_F(AudioStreamCollectorUnitTest, GetAndCompareStreamType_001, TestSize.Lev
 HWTEST_F(AudioStreamCollectorUnitTest, ResumeStreamState_002, TestSize.Level4)
 {
     AudioStreamCollector collector;
-    int32_t sessionId = 1;
+    int32_t streamId = 1;
     auto rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
-    rendererChangeInfo->sessionId = sessionId;
+    rendererChangeInfo->streamId = streamId;
     collector.audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
     auto mockAudioClientTracker = std::make_shared<MockAudioClientTracker>();
     EXPECT_CALL(*mockAudioClientTracker, UnmuteStreamImpl(_)).Times(1);
-    collector.clientTracker_.insert(std::make_pair(sessionId, mockAudioClientTracker));
+    collector.clientTracker_.insert(std::make_pair(streamId, mockAudioClientTracker));
     EXPECT_EQ(collector.ResumeStreamState(), SUCCESS);
 }
 
@@ -747,17 +747,17 @@ HWTEST_F(AudioStreamCollectorUnitTest, HandleAppStateChange_003, TestSize.Level4
 HWTEST_F(AudioStreamCollectorUnitTest, HandleAppStateChange_004, TestSize.Level4)
 {
     AudioStreamCollector collector;
-    int32_t sessionId = 3001;
+    int32_t streamId = 3001;
     auto rendererChangeInfo1 = std::make_shared<AudioRendererChangeInfo>();
     rendererChangeInfo1->clientUID = 1001;
     rendererChangeInfo1->clientPid = 2001;
-    rendererChangeInfo1->sessionId = sessionId;
+    rendererChangeInfo1->streamId = streamId;
     rendererChangeInfo1->backMute = false;
     rendererChangeInfo1->rendererInfo.streamUsage = STREAM_USAGE_MUSIC;
     auto rendererChangeInfo2 = std::make_shared<AudioRendererChangeInfo>();
     rendererChangeInfo2->clientUID = 1001;
     rendererChangeInfo2->clientPid = 2001;
-    rendererChangeInfo2->sessionId = sessionId;
+    rendererChangeInfo2->streamId = streamId;
     rendererChangeInfo2->backMute = true;
     rendererChangeInfo2->rendererInfo.streamUsage = STREAM_USAGE_MUSIC;
     collector.audioRendererChangeInfos_.push_back(rendererChangeInfo1);
@@ -766,7 +766,7 @@ HWTEST_F(AudioStreamCollectorUnitTest, HandleAppStateChange_004, TestSize.Level4
     auto mockAudioClientTracker = std::make_shared<MockAudioClientTracker>();
     EXPECT_CALL(*mockAudioClientTracker, MuteStreamImpl(_)).Times(1);
     EXPECT_CALL(*mockAudioClientTracker, UnmuteStreamImpl(_)).Times(1);
-    collector.clientTracker_.insert(std::make_pair(sessionId, mockAudioClientTracker));
+    collector.clientTracker_.insert(std::make_pair(streamId, mockAudioClientTracker));
 
     int32_t uid = 1001;
     int32_t pid = 2001;
@@ -818,16 +818,16 @@ HWTEST_F(AudioStreamCollectorUnitTest, HandleForegroundUnmute_001, TestSize.Leve
 HWTEST_F(AudioStreamCollectorUnitTest, HandleForegroundUnmute_002, TestSize.Level4)
 {
     AudioStreamCollector collector;
-    int32_t sessionId = 3001;
+    int32_t streamId = 3001;
     auto rendererChangeInfo1 = std::make_shared<AudioRendererChangeInfo>();
     rendererChangeInfo1->clientUID = 1001;
     rendererChangeInfo1->clientPid = 2001;
-    rendererChangeInfo1->sessionId = sessionId;
+    rendererChangeInfo1->streamId = streamId;
     rendererChangeInfo1->backMute = false;
     auto rendererChangeInfo2 = std::make_shared<AudioRendererChangeInfo>();
     rendererChangeInfo2->clientUID = 1001;
     rendererChangeInfo2->clientPid = 2001;
-    rendererChangeInfo2->sessionId = sessionId;
+    rendererChangeInfo2->streamId = streamId;
     rendererChangeInfo2->backMute = true;
     collector.audioRendererChangeInfos_.push_back(rendererChangeInfo1);
     collector.audioRendererChangeInfos_.push_back(rendererChangeInfo2);
@@ -836,7 +836,7 @@ HWTEST_F(AudioStreamCollectorUnitTest, HandleForegroundUnmute_002, TestSize.Leve
     int32_t pid = 2001;
     auto mockAudioClientTracker = std::make_shared<MockAudioClientTracker>();
     EXPECT_CALL(*mockAudioClientTracker, UnmuteStreamImpl(_)).Times(1);
-    collector.clientTracker_.insert(std::make_pair(sessionId, mockAudioClientTracker));
+    collector.clientTracker_.insert(std::make_pair(streamId, mockAudioClientTracker));
     EXPECT_NO_THROW(collector.HandleForegroundUnmute(uid, pid));
 }
 
@@ -881,7 +881,7 @@ HWTEST_F(AudioStreamCollectorUnitTest, HandleFreezeStateChange_003, TestSize.Lev
 HWTEST_F(AudioStreamCollectorUnitTest, HandleFreezeStateChange_004, TestSize.Level4)
 {
     AudioStreamCollector collector;
-    int32_t sessionId = 3001;
+    int32_t streamId = 3001;
     auto rendererChangeInfo1 = std::make_shared<AudioRendererChangeInfo>();
     rendererChangeInfo1->createrUID = 1001;
     rendererChangeInfo1->clientPid = 2001;
@@ -889,13 +889,13 @@ HWTEST_F(AudioStreamCollectorUnitTest, HandleFreezeStateChange_004, TestSize.Lev
     auto rendererChangeInfo2 = std::make_shared<AudioRendererChangeInfo>();
     rendererChangeInfo2->createrUID = 1001;
     rendererChangeInfo2->clientPid = 2001;
-    rendererChangeInfo2->sessionId = sessionId;
+    rendererChangeInfo2->streamId = streamId;
     rendererChangeInfo2->backMute = false;
     rendererChangeInfo2->rendererInfo.streamUsage = STREAM_USAGE_ALARM;
     auto rendererChangeInfo3 = std::make_shared<AudioRendererChangeInfo>();
     rendererChangeInfo3->createrUID = 1001;
     rendererChangeInfo3->clientPid = 2001;
-    rendererChangeInfo3->sessionId = sessionId;
+    rendererChangeInfo3->streamId = streamId;
     rendererChangeInfo3->backMute = true;
     rendererChangeInfo3->rendererInfo.streamUsage = STREAM_USAGE_ALARM;
     collector.audioRendererChangeInfos_.push_back(rendererChangeInfo1);
@@ -906,7 +906,7 @@ HWTEST_F(AudioStreamCollectorUnitTest, HandleFreezeStateChange_004, TestSize.Lev
     auto mockAudioClientTracker = std::make_shared<MockAudioClientTracker>();
     EXPECT_CALL(*mockAudioClientTracker, MuteStreamImpl(_)).Times(2);
     EXPECT_CALL(*mockAudioClientTracker, UnmuteStreamImpl(_)).Times(2);
-    collector.clientTracker_.insert(std::make_pair(sessionId, mockAudioClientTracker));
+    collector.clientTracker_.insert(std::make_pair(streamId, mockAudioClientTracker));
     EXPECT_NO_THROW(collector.HandleFreezeStateChange(pid, true, true));
     EXPECT_TRUE(rendererChangeInfo2->backMute);
     rendererChangeInfo2->backMute = false;
@@ -958,15 +958,15 @@ HWTEST_F(AudioStreamCollectorUnitTest, HandleBackTaskStateChange_003, TestSize.L
 HWTEST_F(AudioStreamCollectorUnitTest, HandleBackTaskStateChange_004, TestSize.Level4)
 {
     AudioStreamCollector collector;
-    int32_t sessionId = 3001;
+    int32_t streamId = 3001;
     auto rendererChangeInfo1 = std::make_shared<AudioRendererChangeInfo>();
     rendererChangeInfo1->clientUID = 1001;
-    rendererChangeInfo1->sessionId = sessionId;
+    rendererChangeInfo1->streamId = streamId;
     rendererChangeInfo1->backMute = false;
     rendererChangeInfo1->rendererInfo.streamUsage = STREAM_USAGE_ALARM;
     auto rendererChangeInfo2 = std::make_shared<AudioRendererChangeInfo>();
     rendererChangeInfo2->clientUID = 1001;
-    rendererChangeInfo2->sessionId = sessionId;
+    rendererChangeInfo2->streamId = streamId;
     rendererChangeInfo2->backMute = true;
     rendererChangeInfo2->rendererInfo.streamUsage = STREAM_USAGE_ALARM;
     collector.audioRendererChangeInfos_.push_back(rendererChangeInfo1);
@@ -975,7 +975,7 @@ HWTEST_F(AudioStreamCollectorUnitTest, HandleBackTaskStateChange_004, TestSize.L
     int32_t uid = 1001;
     auto mockAudioClientTracker = std::make_shared<MockAudioClientTracker>();
     EXPECT_CALL(*mockAudioClientTracker, UnmuteStreamImpl(_)).Times(1);
-    collector.clientTracker_.insert(std::make_pair(sessionId, mockAudioClientTracker));
+    collector.clientTracker_.insert(std::make_pair(streamId, mockAudioClientTracker));
     collector.HandleBackTaskStateChange(uid, true);
     EXPECT_FALSE(rendererChangeInfo2->backMute);
 }
@@ -1002,7 +1002,7 @@ HWTEST_F(AudioStreamCollectorUnitTest, HandleStartStreamMuteState_003, TestSize.
     rendererChangeInfo5->clientUID = 1001;
     rendererChangeInfo5->clientPid = 2001;
     rendererChangeInfo5->rendererInfo.streamUsage = STREAM_USAGE_MUSIC;
-    rendererChangeInfo2->sessionId = 11111;
+    rendererChangeInfo2->streamId = 11111;
     auto rendererChangeInfo6 = std::make_shared<AudioRendererChangeInfo>();
     rendererChangeInfo6->clientUID = 1001;
     rendererChangeInfo6->clientPid = 2001;
@@ -1016,9 +1016,9 @@ HWTEST_F(AudioStreamCollectorUnitTest, HandleStartStreamMuteState_003, TestSize.
 
     int32_t uid = 1001;
     int32_t pid = 2001;
-    uint32_t sessionId = 11111;
+    uint32_t streamId = 11111;
     bool silentControl = false;
-    StartStreamInfo startStreamInfo = {uid, pid, sessionId};
+    StartStreamInfo startStreamInfo = {uid, pid, streamId};
     EXPECT_NO_THROW(collector.HandleStartStreamMuteState(startStreamInfo, true, true, silentControl));
     EXPECT_NO_THROW(collector.HandleStartStreamMuteState(startStreamInfo, true, false, silentControl));
 }
@@ -1031,30 +1031,30 @@ HWTEST_F(AudioStreamCollectorUnitTest, HandleStartStreamMuteState_003, TestSize.
 HWTEST_F(AudioStreamCollectorUnitTest, HandleStartStreamMuteState_004, TestSize.Level4)
 {
     AudioStreamCollector collector;
-    int32_t sessionId = 3001;
+    int32_t streamId = 3001;
     auto rendererChangeInfo1 = std::make_shared<AudioRendererChangeInfo>();
     rendererChangeInfo1->clientUID = 1001;
     rendererChangeInfo1->clientPid = 2001;
     rendererChangeInfo1->createrUID = 1001;
-    rendererChangeInfo1->sessionId = sessionId;
+    rendererChangeInfo1->streamId = streamId;
     rendererChangeInfo1->backMute = false;
     auto rendererChangeInfo2 = std::make_shared<AudioRendererChangeInfo>();
     rendererChangeInfo2->clientUID = 1001;
     rendererChangeInfo2->clientPid = 2001;
     rendererChangeInfo2->createrUID = 1001;
-    rendererChangeInfo2->sessionId = sessionId;
+    rendererChangeInfo2->streamId = streamId;
     rendererChangeInfo2->backMute = true;
     auto rendererChangeInfo3 = std::make_shared<AudioRendererChangeInfo>();
     rendererChangeInfo3->clientUID = 1001;
     rendererChangeInfo3->clientPid = 2001;
     rendererChangeInfo3->createrUID = 1013;
-    rendererChangeInfo3->sessionId = sessionId;
+    rendererChangeInfo3->streamId = streamId;
     rendererChangeInfo3->backMute = false;
     auto rendererChangeInfo4 = std::make_shared<AudioRendererChangeInfo>();
     rendererChangeInfo4->clientUID = 1001;
     rendererChangeInfo4->clientPid = 2001;
     rendererChangeInfo4->createrUID = 1013;
-    rendererChangeInfo4->sessionId = sessionId;
+    rendererChangeInfo4->streamId = streamId;
     rendererChangeInfo4->backMute = true;
     collector.audioRendererChangeInfos_.push_back(rendererChangeInfo1);
     collector.audioRendererChangeInfos_.push_back(rendererChangeInfo2);
@@ -1064,11 +1064,11 @@ HWTEST_F(AudioStreamCollectorUnitTest, HandleStartStreamMuteState_004, TestSize.
     int32_t uid = 1001;
     int32_t pid = 2001;
     bool silentControl = false;
-    StartStreamInfo startStreamInfo = {uid, pid, sessionId};
+    StartStreamInfo startStreamInfo = {uid, pid, streamId};
     auto mockAudioClientTracker = std::make_shared<MockAudioClientTracker>();
     EXPECT_CALL(*mockAudioClientTracker, MuteStreamImpl(_)).Times(1);
     EXPECT_CALL(*mockAudioClientTracker, UnmuteStreamImpl(_)).Times(2);
-    collector.clientTracker_.insert(std::make_pair(sessionId, mockAudioClientTracker));
+    collector.clientTracker_.insert(std::make_pair(streamId, mockAudioClientTracker));
     collector.HandleStartStreamMuteState(startStreamInfo, true, false, silentControl);
     EXPECT_TRUE(rendererChangeInfo1->backMute);
     rendererChangeInfo1->backMute = false;

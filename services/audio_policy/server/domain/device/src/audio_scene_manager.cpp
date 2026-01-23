@@ -80,9 +80,9 @@ bool AudioSceneManager::IsStreamActiveByStreamUsage(StreamUsage streamUsage) con
     return streamCollector_.IsStreamActiveByStreamUsage(streamUsage);
 }
 
-bool AudioSceneManager::CheckVoiceCallActive(int32_t sessionId) const
+bool AudioSceneManager::CheckVoiceCallActive(int32_t streamId) const
 {
-    return streamCollector_.CheckVoiceCallActive(sessionId);
+    return streamCollector_.CheckVoiceCallActive(streamId);
 }
 
 int32_t AudioSceneManager::SetAudioSceneAfter(AudioScene audioScene, BluetoothOffloadState state)

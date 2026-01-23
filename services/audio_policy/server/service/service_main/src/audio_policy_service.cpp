@@ -246,9 +246,9 @@ std::string AudioPolicyService::GetSelectedDeviceInfo(int32_t uid, int32_t pid, 
     }
 }
 
-void AudioPolicyService::RestoreSession(const uint32_t &sessionID, RestoreInfo restoreInfo)
+void AudioPolicyService::RestoreSession(const uint32_t &streamId, RestoreInfo restoreInfo)
 {
-    AudioServerProxy::GetInstance().RestoreSessionProxy(sessionID, restoreInfo);
+    AudioServerProxy::GetInstance().RestoreSessionProxy(streamId, restoreInfo);
 }
 
 DistributedRoutingInfo AudioPolicyService::GetDistributedRoutingRoleInfo()
@@ -257,10 +257,10 @@ DistributedRoutingInfo AudioPolicyService::GetDistributedRoutingRoleInfo()
 }
 
 int32_t AudioPolicyService::NotifyCapturerAdded(AudioCapturerInfo capturerInfo, AudioStreamInfo streamInfo,
-    uint32_t sessionId)
+    uint32_t streamId)
 {
     int32_t error = SUCCESS;
-    audioPolicyServerHandler_->SendCapturerCreateEvent(capturerInfo, streamInfo, sessionId, true, error);
+    audioPolicyServerHandler_->SendCapturerCreateEvent(capturerInfo, streamInfo, streamId, true, error);
     return error;
 }
 
@@ -1111,10 +1111,10 @@ int32_t AudioPolicyService::SetSleAudioOperationCallback(const sptr<IRemoteObjec
     return SUCCESS;
 }
 
-int32_t AudioPolicyService::NotifyCapturerRemoved(uint64_t sessionId)
+int32_t AudioPolicyService::NotifyCapturerRemoved(uint64_t streamId)
 {
     CHECK_AND_RETURN_RET_LOG(audioPolicyServerHandler_ != nullptr, ERROR, "audioPolicyServerHandler_ is nullptr");
-    audioPolicyServerHandler_->SendCapturerRemovedEvent(sessionId, false);
+    audioPolicyServerHandler_->SendCapturerRemovedEvent(streamId, false);
     return SUCCESS;
 }
 
@@ -1197,9 +1197,9 @@ bool AudioPolicyService::IsDevicePlaybackSupported(const AudioProcessConfig &con
     return true;
 }
 
-int32_t AudioPolicyService::ClearAudioFocusBySessionID(const int32_t &sessionID)
+int32_t AudioPolicyService::ClearAudioFocusBySessionID(const int32_t &streamId)
 {
-    return AudioZoneService::GetInstance().ClearAudioFocusBySessionID(sessionID);
+    return AudioZoneService::GetInstance().ClearAudioFocusBySessionID(streamId);
 }
 
 bool AudioPolicyService::CheckVoipAnrOn(std::vector<AudioEffectPropertyV3> &property)

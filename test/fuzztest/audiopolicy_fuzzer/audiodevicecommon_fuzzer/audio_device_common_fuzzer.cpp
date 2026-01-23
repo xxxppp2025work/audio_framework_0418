@@ -128,8 +128,8 @@ const vector<AudioStreamType> AudioStreamTypeVec = {
 void FilterSourceOutputsFuzzTest()
 {
     AudioDeviceCommon& audioDeviceCommon = AudioDeviceCommon::GetInstance();
-    int32_t sessionId = GetData<int32_t>();
-    audioDeviceCommon.FilterSourceOutputs(sessionId);
+    int32_t streamId = GetData<int32_t>();
+    audioDeviceCommon.FilterSourceOutputs(streamId);
     OnStop();
 }
 
@@ -280,12 +280,12 @@ void TriggerRecreateRendererStreamCallbackFuzzTest()
 {
     AudioDeviceCommon& audioDeviceCommon = AudioDeviceCommon::GetInstance();
     int32_t callerPid = 0;
-    int32_t sessionId = 0;
+    int32_t streamId = 0;
     int32_t streamFlag = 0;
     AudioStreamDeviceChangeReasonExt reason = GetData<AudioStreamDeviceChangeReason>();
     audioDeviceCommon.audioPolicyServerHandler_ = std::make_shared<AudioPolicyServerHandler>();
     CHECK_AND_RETURN(audioDeviceCommon.audioPolicyServerHandler_ != nullptr);
-    audioDeviceCommon.TriggerRecreateRendererStreamCallback(callerPid, sessionId, streamFlag, reason);
+    audioDeviceCommon.TriggerRecreateRendererStreamCallback(callerPid, streamId, streamFlag, reason);
     OnStop();
 }
 

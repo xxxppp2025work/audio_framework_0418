@@ -53,7 +53,7 @@ class HpaeSoftLink : public std::enable_shared_from_this<HpaeSoftLink>,
 public:
     HpaeSoftLink(uint32_t sinkIdx, uint32_t sourceIdx, SoftLinkMode mode);
     ~HpaeSoftLink();
-    static uint32_t GenerateSessionId();
+    static uint32_t GenerateStreamId();
     int32_t Init();
     int32_t Start() override;
     int32_t Stop() override;
@@ -69,7 +69,7 @@ public:
     int32_t SetLoudnessGain(float loudnessGain) override;
 
     // for unit test
-    HpaeSoftLinkState GetStreamStateById(uint32_t sessionId);
+    HpaeSoftLinkState GetStreamStateById(uint32_t streamId);
 private:
     int32_t GetDeviceInfo();
     int32_t CreateStream();
@@ -77,8 +77,8 @@ private:
     void TransSinkInfoToStreamInfo(HpaeStreamInfo &info, const HpaeStreamClassType &streamClassType);
     void StopInner();
 private:
-    static uint32_t g_sessionId;
-    inline static std::mutex sessionIdMutex_;
+    static uint32_t g_streamId;
+    inline static std::mutex streamIdMutex_;
     uint32_t sinkIdx_ = HDI_INVALID_ID;
     uint32_t sourceIdx_ = HDI_INVALID_ID;
     SoftLinkMode linkMode_ = SoftLinkMode::HEARING_AID;

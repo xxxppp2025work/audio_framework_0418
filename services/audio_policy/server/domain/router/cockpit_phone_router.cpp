@@ -52,7 +52,7 @@ shared_ptr<AudioDeviceDescriptor> CockpitPhoneRouter::GetCallRenderDevice(Stream
 }
 
 shared_ptr<AudioDeviceDescriptor> CockpitPhoneRouter::GetCallCaptureDevice(SourceType sourceType, int32_t clientUID,
-    const uint32_t sessionID)
+    const uint32_t streamId)
 {
     vector<shared_ptr<AudioDeviceDescriptor>> descs =
         AudioDeviceManager::GetAudioDeviceManager().GetCommCapturePublicDevices();
@@ -109,7 +109,7 @@ vector<std::shared_ptr<AudioDeviceDescriptor>> CockpitPhoneRouter::GetRingRender
 }
 
 shared_ptr<AudioDeviceDescriptor> CockpitPhoneRouter::GetRecordCaptureDevice(SourceType sourceType, int32_t clientUID,
-    const uint32_t sessionID)
+    const uint32_t streamId)
 {
     return make_shared<AudioDeviceDescriptor>();
 }

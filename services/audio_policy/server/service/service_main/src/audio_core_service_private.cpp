@@ -176,7 +176,7 @@ void AudioCoreService::UpdateActiveDeviceAndVolumeBeforeMoveSession(
     HandleMuteBeforeDeviceSwitch(streamDescs, reason);
     bool needUpdateActiveDevice = true;
     bool isUpdateActiveDevice = false;
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
     isActivateA2dpDeviceForLog_ = false;
     for (std::shared_ptr<AudioStreamDescriptor> &streamDesc : streamDescs) {
         // if streamDesc select bluetooth or headset, active it.
@@ -193,7 +193,7 @@ void AudioCoreService::UpdateActiveDeviceAndVolumeBeforeMoveSession(
             isUpdateActiveDevice = UpdateOutputDevice(streamDesc->newDeviceDescs_.front(), GetRealUid(streamDesc),
                 reason);
             needUpdateActiveDevice = !isUpdateActiveDevice;
-            sessionId = streamDesc->sessionId_;
+            streamId = streamDesc->streamId_;
         }
     }
     OnRemoteDeviceStatusUpdated();
@@ -202,7 +202,7 @@ void AudioCoreService::UpdateActiveDeviceAndVolumeBeforeMoveSession(
     std::shared_ptr<AudioDeviceDescriptor> descPtr =
         std::make_shared<AudioDeviceDescriptor>(audioDeviceDescriptor);
     if (isUpdateActiveDevice && audioDeviceManager_.IsDeviceConnected(descPtr)) {
-        AUDIO_INFO_LOG("active device updated, update volume for %{public}d", sessionId);
+        AUDIO_INFO_LOG("active device updated, update volume for %{public}d", streamId);
         audioVolumeManager_.SetVolumeForSwitchDevice(audioDeviceDescriptor, false);
         OnPreferredOutputDeviceUpdated(audioDeviceDescriptor, reason);
     }
@@ -225,12 +225,12 @@ void AudioCoreService::CheckAndUpdateOffloadEnableForStream(
         // Check stream is offload and then set
         if (streamDesc->IsRouteOffload()) {
             OffloadAdapter adapter = (streamDesc->IsDeviceRemote() ? OFFLOAD_IN_REMOTE : OFFLOAD_IN_PRIMARY);
-            audioOffloadStream_.SetOffloadStatus(adapter, streamDesc->GetSessionId());
+            audioOffloadStream_.SetOffloadStatus(adapter, streamDesc->GetStreamId()());
         }
     } else {
         // Check stream is moved from offload and then unset
         if (streamDesc->IsRouteNormal() && (streamDesc->IsOldRouteOffload())) {
-            audioOffloadStream_.UnsetOffloadStatus(streamDesc->GetSessionId());
+            audioOffloadStream_.UnsetOffloadStatus(streamDesc->GetStreamId()());
         }
     }
 }
@@ -240,10 +240,10 @@ void AudioCoreService::NotifyRouteUpdate(const std::vector<std::shared_ptr<Audio
     for (auto &streamDesc : streamDescs) {
         CHECK_AND_CONTINUE_LOG(streamDesc != nullptr && !streamDesc->newDeviceDescs_.empty(), "invalid streamDesc");
         std::lock_guard<std::mutex> lock(routeUpdateCallbackMutex_);
-        uint32_t sessionId = streamDesc->sessionId_;
-        CHECK_AND_CONTINUE_LOG(routeUpdateCallback_.count(sessionId) != 0, "sessionId %{public}u not registed",
-            sessionId);
-        auto callback = routeUpdateCallback_[sessionId];
+        uint32_t streamId = streamDesc->streamId_;
+        CHECK_AND_CONTINUE_LOG(routeUpdateCallback_.count(streamId) != 0, "streamId %{public}u not registed",
+            streamId);
+        auto callback = routeUpdateCallback_[streamId];
         CHECK_AND_CONTINUE_LOG(callback != nullptr, "callback is nullptr");
         std::shared_ptr<AudioDeviceDescriptor> desc = streamDesc->newDeviceDescs_.front();
         CHECK_AND_CONTINUE_LOG(desc != nullptr, "device desc is nullptr");
@@ -615,34 +615,34 @@ void AudioCoreService::HandleAudioCaptureState(AudioMode &mode, AudioStreamChang
         (streamChangeInfo.audioCapturerChangeInfo.capturerState == CAPTURER_RELEASED ||
          streamChangeInfo.audioCapturerChangeInfo.capturerState == CAPTURER_STOPPED)) {
         auto sourceType = streamChangeInfo.audioCapturerChangeInfo.capturerInfo.sourceType;
-        auto sessionId = streamChangeInfo.audioCapturerChangeInfo.sessionId;
+        auto streamId = streamChangeInfo.audioCapturerChangeInfo.streamId;
         if (Util::IsScoSupportSource(sourceType)) {
             audioStateManager_.SetPreferredRecognitionCaptureDevice(make_shared<AudioDeviceDescriptor>());
             Bluetooth::AudioHfpManager::HandleScoWithRecongnition(false);
         }
         bool isRecord = streamCollector_.HasRunningNormalCapturerStream(DEVICE_TYPE_BLUETOOTH_SCO);
         Bluetooth::AudioHfpManager::UpdateAudioScene(audioSceneManager_.GetAudioScene(true), isRecord);
-        audioMicrophoneDescriptor_.RemoveAudioCapturerMicrophoneDescriptorBySessionID(sessionId);
+        audioMicrophoneDescriptor_.RemoveAudioCapturerMicrophoneDescriptorBySessionID(streamId);
     }
 }
 
 void AudioCoreService::UpdateDefaultOutputDeviceWhenStopping(int32_t uid)
 {
     std::vector<uint32_t> sessionIDSet = streamCollector_.GetAllRendererSessionIDForUID(uid);
-    for (const auto &sessionID : sessionIDSet) {
-        audioDeviceManager_.UpdateDefaultOutputDeviceWhenStopping(sessionID);
-        audioDeviceManager_.RemoveSelectedDefaultOutputDevice(sessionID);
-	if (isRingDualToneOnPrimarySpeaker_ && (streamCollector_.GetStreamType(sessionID) == STREAM_RING ||
-            streamCollector_.GetStreamType(sessionID) == STREAM_ALARM)) {
+    for (const auto &streamId : sessionIDSet) {
+        audioDeviceManager_.UpdateDefaultOutputDeviceWhenStopping(streamId);
+        audioDeviceManager_.RemoveSelectedDefaultOutputDevice(streamId);
+	if (isRingDualToneOnPrimarySpeaker_ && (streamCollector_.GetStreamType(streamId) == STREAM_RING ||
+            streamCollector_.GetStreamType(streamId) == STREAM_ALARM)) {
             AUDIO_INFO_LOG("disable primary speaker dual tone when ringer renderer died");
             isRingDualToneOnPrimarySpeaker_ = false;
             for (std::pair<uint32_t, AudioStreamType> stream : streamsWhenRingDualOnPrimarySpeaker_) {
                 audioPolicyManager_.SetDualStreamVolumeMute(stream.first, false);
             }
             streamsWhenRingDualOnPrimarySpeaker_.clear();
-            AudioStreamType streamType = streamCollector_.GetStreamType(sessionID);
+            AudioStreamType streamType = streamCollector_.GetStreamType(streamId);
             if (streamType == STREAM_MUSIC) {
-                audioPolicyManager_.SetDualStreamVolumeMute(sessionID, false);
+                audioPolicyManager_.SetDualStreamVolumeMute(streamId, false);
             }
         }
     }
@@ -651,9 +651,9 @@ void AudioCoreService::UpdateDefaultOutputDeviceWhenStopping(int32_t uid)
 void AudioCoreService::UpdateInputDeviceWhenStopping(int32_t uid)
 {
     std::vector<uint32_t> sessionIDSet = streamCollector_.GetAllCapturerSessionIDForUID(uid);
-    for (const auto &sessionID : sessionIDSet) {
-        audioDeviceManager_.RemoveSelectedInputDevice(sessionID);
-        audioDeviceManager_.RemovePreferredInputDevice(sessionID);
+    for (const auto &streamId : sessionIDSet) {
+        audioDeviceManager_.RemoveSelectedInputDevice(streamId);
+        audioDeviceManager_.RemovePreferredInputDevice(streamId);
     }
     FetchInputDeviceAndRoute("UpdateInputDeviceWhenStopping");
 }
@@ -993,11 +993,11 @@ int32_t AudioCoreService::FetchDeviceAndRoute(std::string caller, const AudioStr
 }
 
 int32_t AudioCoreService::FetchRendererPipeAndExecute(std::shared_ptr<AudioStreamDescriptor> streamDesc,
-    uint32_t &sessionId, uint32_t &audioFlag, const AudioStreamDeviceChangeReasonExt reason)
+    uint32_t &streamId, uint32_t &audioFlag, const AudioStreamDeviceChangeReasonExt reason)
 {
     CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, ERR_NULL_POINTER, "stream desc is nullptr");
     UpdatePlaybackStreamFlag(streamDesc, true);
-    HILOG_COMM_INFO("[PipeFetchStart] AudioFlag 0x%{public}x for stream %{public}d", streamDesc->audioFlag_, sessionId);
+    HILOG_COMM_INFO("[PipeFetchStart] AudioFlag 0x%{public}x for stream %{public}d", streamDesc->audioFlag_, streamId);
     std::vector<std::shared_ptr<AudioPipeInfo>> pipeInfos = audioPipeSelector_->FetchPipeAndExecute(streamDesc);
 
     uint32_t sinkId = HDI_INVALID_ID;
@@ -1033,7 +1033,7 @@ void AudioCoreService::ProcessOutputPipeNew(std::shared_ptr<AudioPipeInfo> pipeI
     for (auto &desc : pipeInfo->streamDescriptors_) {
         CHECK_AND_CONTINUE_LOG(desc != nullptr, "desc is nullptr");
         HILOG_COMM_INFO("[StreamExecInfo] Stream: %{public}u, action: %{public}d, belong to %{public}s",
-            desc->sessionId_, desc->streamAction_, pipeInfo->name_.c_str());
+            desc->streamId_, desc->streamAction_, pipeInfo->name_.c_str());
         switch (desc->streamAction_) {
             case AUDIO_STREAM_ACTION_NEW:
                 CheckAndUpdateOffloadEnableForStream(OFFLOAD_NEW, desc);
@@ -1065,7 +1065,7 @@ void AudioCoreService::ProcessOutputPipeUpdate(std::shared_ptr<AudioPipeInfo> pi
     for (auto &desc : pipeInfo->streamDescriptors_) {
         CHECK_AND_CONTINUE_LOG(desc != nullptr, "desc is nullptr");
         HILOG_COMM_INFO("[StreamExecInfo] Stream: %{public}u, action: %{public}d, belong to %{public}s",
-            desc->sessionId_, desc->streamAction_, pipeInfo->name_.c_str());
+            desc->streamId_, desc->streamAction_, pipeInfo->name_.c_str());
         switch (desc->streamAction_) {
             case AUDIO_STREAM_ACTION_NEW:
                 CheckAndUpdateOffloadEnableForStream(OFFLOAD_NEW, desc);
@@ -1093,7 +1093,7 @@ void AudioCoreService::ProcessOutputPipeUpdate(std::shared_ptr<AudioPipeInfo> pi
 }
 
 int32_t AudioCoreService::FetchCapturerPipeAndExecute(std::shared_ptr<AudioStreamDescriptor> streamDesc,
-    uint32_t &audioFlag, uint32_t &sessionId)
+    uint32_t &audioFlag, uint32_t &streamId)
 {
     if (streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_PLAYBACK_CAPTURE) {
         AUDIO_INFO_LOG("[PipeFetchInfo] playbackcapture, no need fetch pipe");
@@ -1101,7 +1101,7 @@ int32_t AudioCoreService::FetchCapturerPipeAndExecute(std::shared_ptr<AudioStrea
         return SUCCESS;
     }
 
-    AUDIO_INFO_LOG("[PipeFetchStart] for stream %{public}d", sessionId);
+    AUDIO_INFO_LOG("[PipeFetchStart] for stream %{public}d", streamId);
     std::vector<std::shared_ptr<AudioPipeInfo>> pipeInfos = audioPipeSelector_->FetchPipeAndExecute(streamDesc);
 
     for (auto &pipeInfo : pipeInfos) {
@@ -1129,7 +1129,7 @@ void AudioCoreService::ProcessInputPipeNew(std::shared_ptr<AudioPipeInfo> pipeIn
 
     for (auto &desc : pipeInfo->streamDescriptors_) {
         HILOG_COMM_INFO("[StreamExecInfo] Stream: %{public}u, action: %{public}d, belong to %{public}s",
-            desc->sessionId_, desc->streamAction_, pipeInfo->name_.c_str());
+            desc->streamId_, desc->streamAction_, pipeInfo->name_.c_str());
         switch (desc->streamAction_) {
             case AUDIO_STREAM_ACTION_NEW:
                 flag = desc->routeFlag_;
@@ -1167,7 +1167,7 @@ void AudioCoreService::ProcessInputPipeUpdate(std::shared_ptr<AudioPipeInfo> pip
     std::vector<SourceOutput> sourceOutputs = GetSourceOutputs();
     for (auto desc : pipeInfo->streamDescriptors_) {
         HILOG_COMM_INFO("[StreamExecInfo] Stream: %{public}u, action: %{public}d, belong to %{public}s",
-            desc->sessionId_, desc->streamAction_, pipeInfo->name_.c_str());
+            desc->streamId_, desc->streamAction_, pipeInfo->name_.c_str());
         switch (desc->streamAction_) {
             case AUDIO_STREAM_ACTION_NEW:
                 flag = desc->routeFlag_;
@@ -1224,69 +1224,69 @@ void AudioCoreService::RemoveUnusedRecordPipe()
     }
 }
 
-std::string AudioCoreService::GetAdapterNameBySessionId(uint32_t sessionId)
+std::string AudioCoreService::GetAdapterNameBySessionId(uint32_t streamId)
 {
-    AUDIO_INFO_LOG("SessionId %{public}u", sessionId);
-    return pipeManager_->GetAdapterNameBySessionId(sessionId);
+    AUDIO_INFO_LOG("SessionId %{public}u", streamId);
+    return pipeManager_->GetAdapterNameBySessionId(streamId);
 }
 
-std::string AudioCoreService::GetModuleNameBySessionId(uint32_t sessionId)
+std::string AudioCoreService::GetModuleNameBySessionId(uint32_t streamId)
 {
-    AUDIO_INFO_LOG("SessionId %{public}u", sessionId);
-    return pipeManager_->GetModuleNameBySessionId(sessionId);
+    AUDIO_INFO_LOG("SessionId %{public}u", streamId);
+    return pipeManager_->GetModuleNameBySessionId(streamId);
 }
 
-int32_t AudioCoreService::GetProcessDeviceInfoBySessionId(uint32_t sessionId,
+int32_t AudioCoreService::GetProcessDeviceInfoBySessionId(uint32_t streamId,
     AudioDeviceDescriptor &deviceInfo, AudioStreamInfo &streamInfo, bool &isUltraFast)
 {
-    AUDIO_INFO_LOG("SessionId %{public}u", sessionId);
-    deviceInfo = AudioDeviceDescriptor(pipeManager_->GetProcessDeviceInfoBySessionId(sessionId, streamInfo));
-    isUltraFast = pipeManager_->IsStreamUltraFast(sessionId);
+    AUDIO_INFO_LOG("SessionId %{public}u", streamId);
+    deviceInfo = AudioDeviceDescriptor(pipeManager_->GetProcessDeviceInfoBySessionId(streamId, streamInfo));
+    isUltraFast = pipeManager_->IsStreamUltraFast(streamId);
     return SUCCESS;
 }
 
-uint32_t AudioCoreService::GenerateSessionId()
+uint32_t AudioCoreService::GenerateStreamId()
 {
     return AudioStreamIdAllocator::GetAudioStreamIdAllocator().GenerateStreamId();
 }
 
-void AudioCoreService::AddSessionId(const uint32_t sessionId)
+void AudioCoreService::AddSessionId(const uint32_t streamId)
 {
     uid_t callingUid = static_cast<uid_t>(IPCSkeleton::GetCallingUid());
-    AUDIO_INFO_LOG("AddSessionId: %{public}u, callingUid: %{public}u", sessionId, callingUid);
+    AUDIO_INFO_LOG("AddSessionId: %{public}u, callingUid: %{public}u", streamId, callingUid);
     if (skipAddSessionIdUidSet_.count(callingUid)) {
         // There is no audio stream for the session id of MCU. So no need to save it.
         return;
     }
-    std::lock_guard<std::mutex> lock(sessionIdMutex_);
-    sessionIdMap_[sessionId] = callingUid;
+    std::lock_guard<std::mutex> lock(streamIdMutex_);
+    streamIdMap_[streamId] = callingUid;
 }
 
-void AudioCoreService::DeleteSessionId(const uint32_t sessionId)
+void AudioCoreService::DeleteSessionId(const uint32_t streamId)
 {
-    AUDIO_INFO_LOG("DeleteSessionId: %{public}u", sessionId);
-    std::lock_guard<std::mutex> lock(sessionIdMutex_);
-    if (sessionIdMap_.count(sessionId) == 0) {
-        AUDIO_INFO_LOG("The sessionId has been deleted from sessionIdMap_!");
+    AUDIO_INFO_LOG("DeleteSessionId: %{public}u", streamId);
+    std::lock_guard<std::mutex> lock(streamIdMutex_);
+    if (streamIdMap_.count(streamId) == 0) {
+        AUDIO_INFO_LOG("The streamId has been deleted from streamIdMap_!");
     } else {
-        sessionIdMap_.erase(sessionId);
+        streamIdMap_.erase(streamId);
     }
 }
 
-bool AudioCoreService::IsStreamBelongToUid(const uid_t uid, const uint32_t sessionId)
+bool AudioCoreService::IsStreamBelongToUid(const uid_t uid, const uint32_t streamId)
 {
-    std::lock_guard<std::mutex> lock(sessionIdMutex_);
-    if (sessionIdMap_.count(sessionId) == 0) {
-        AUDIO_INFO_LOG("The sessionId %{public}u is invalid!", sessionId);
+    std::lock_guard<std::mutex> lock(streamIdMutex_);
+    if (streamIdMap_.count(streamId) == 0) {
+        AUDIO_INFO_LOG("The streamId %{public}u is invalid!", streamId);
         return false;
     }
 
-    if (sessionIdMap_[sessionId] != uid) {
-        AUDIO_INFO_LOG("The sessionId %{public}u does not belong to uid %{public}u!", sessionId, uid);
+    if (streamIdMap_[streamId] != uid) {
+        AUDIO_INFO_LOG("The streamId %{public}u does not belong to uid %{public}u!", streamId, uid);
         return false;
     }
 
-    AUDIO_DEBUG_LOG("The sessionId %{public}u belongs to uid %{public}u!", sessionId, uid);
+    AUDIO_DEBUG_LOG("The streamId %{public}u belongs to uid %{public}u!", streamId, uid);
     return true;
 }
 
@@ -1347,18 +1347,18 @@ void AudioCoreService::MoveStreamSink(std::shared_ptr<AudioStreamDescriptor> str
     DeviceType oldDeviceType = DEVICE_TYPE_NONE;
     std::shared_ptr<AudioDeviceDescriptor> newDeviceDesc = streamDesc->newDeviceDescs_.front();
     HILOG_COMM_INFO("[StreamExecInfo] Move stream %{public}u to [%{public}d][%{public}s], reason %{public}d",
-        streamDesc->sessionId_, newDeviceDesc->deviceType_, GetEncryptAddr(newDeviceDesc->macAddress_).c_str(),
+        streamDesc->streamId_, newDeviceDesc->deviceType_, GetEncryptAddr(newDeviceDesc->macAddress_).c_str(),
         static_cast<int32_t>(reason));
 
     std::vector<SinkInput> sinkInputs;
     audioPolicyManager_.GetAllSinkInputs(sinkInputs);
-    std::vector<SinkInput> targetSinkInputs = audioOffloadStream_.FilterSinkInputs(streamDesc->sessionId_, sinkInputs);
+    std::vector<SinkInput> targetSinkInputs = audioOffloadStream_.FilterSinkInputs(streamDesc->streamId_, sinkInputs);
 
     auto ret = (newDeviceDesc->networkId_ == LOCAL_NETWORK_ID)
         ? MoveToLocalOutputDevice(targetSinkInputs, pipeInfo, newDeviceDesc)
         : MoveToRemoteOutputDevice(targetSinkInputs, pipeInfo, newDeviceDesc);
     CHECK_AND_RETURN_LOG(ret == SUCCESS, "Move sink input %{public}d to device %{public}d failed!",
-        streamDesc->sessionId_, newDeviceDesc->deviceType_);
+        streamDesc->streamId_, newDeviceDesc->deviceType_);
     sleAudioDeviceManager_.UpdateSleStreamTypeCount(streamDesc, false);
     streamCollector_.UpdateRendererDeviceInfo(newDeviceDesc);
 }
@@ -1388,7 +1388,7 @@ void AudioCoreService::MoveToNewOutputDevice(std::shared_ptr<AudioStreamDescript
     std::string oldSinkName = "";
     if (streamDesc->oldDeviceDescs_.size() == 0) {
         HILOG_COMM_INFO("[StreamExecInfo] Move stream %{public}u to [%{public}d][%{public}s], reason %{public}d",
-            streamDesc->sessionId_, newDeviceDesc->deviceType_,
+            streamDesc->streamId_, newDeviceDesc->deviceType_,
             GetEncryptAddr(newDeviceDesc->macAddress_).c_str(), static_cast<int32_t>(reason));
     } else {
         PrepareMoveAttrs(streamDesc, oldDeviceType, isNeedTriggerCallback, oldSinkName, reason);
@@ -1396,14 +1396,14 @@ void AudioCoreService::MoveToNewOutputDevice(std::shared_ptr<AudioStreamDescript
 
     std::vector<SinkInput> sinkInputs;
     audioPolicyManager_.GetAllSinkInputs(sinkInputs);
-    std::vector<SinkInput> targetSinkInputs = audioOffloadStream_.FilterSinkInputs(streamDesc->sessionId_, sinkInputs);
+    std::vector<SinkInput> targetSinkInputs = audioOffloadStream_.FilterSinkInputs(streamDesc->streamId_, sinkInputs);
 
     if (isNeedTriggerCallback && audioPolicyServerHandler_) {
         std::shared_ptr<AudioDeviceDescriptor> callbackDesc = std::make_shared<AudioDeviceDescriptor>(*newDeviceDesc);
         callbackDesc->descriptorType_ = AudioDeviceDescriptor::DEVICE_INFO;
         AudioStreamDeviceChangeReasonExt newReason = UpdateRemoteDeviceChangeReason(streamDesc, reason);
         audioPolicyServerHandler_->SendRendererDeviceChangeEvent(streamDesc->callerPid_,
-            streamDesc->sessionId_, callbackDesc, newReason);
+            streamDesc->streamId_, callbackDesc, newReason);
     }
 
     SleepForSwitchDevice(streamDesc, reason);
@@ -1416,7 +1416,7 @@ void AudioCoreService::MoveToNewOutputDevice(std::shared_ptr<AudioStreamDescript
         : MoveToRemoteOutputDevice(targetSinkInputs, pipeInfo, newDeviceDesc);
     if (ret != SUCCESS) {
         HILOG_COMM_ERROR("[MoveToNewOutputDevice]Move sink input %{public}d to device %{public}d failed!",
-            streamDesc->sessionId_, newDeviceDesc->deviceType_);
+            streamDesc->streamId_, newDeviceDesc->deviceType_);
         audioIOHandleMap_.NotifyUnmutePort();
         return;
     }
@@ -1522,10 +1522,10 @@ void AudioCoreService::MoveStreamSource(std::shared_ptr<AudioStreamDescriptor> s
     const std::vector<SourceOutput>& sourceOutputs)
 {
     Trace trace("AudioCoreService::MoveStreamSource");
-    std::vector<SourceOutput> targetSourceOutputs = FilterSourceOutputs(streamDesc->sessionId_, sourceOutputs);
+    std::vector<SourceOutput> targetSourceOutputs = FilterSourceOutputs(streamDesc->streamId_, sourceOutputs);
 
     HILOG_COMM_INFO("[StreamExecInfo] Move stream %{public}u to [%{public}d][%{public}s]",
-        streamDesc->sessionId_, streamDesc->newDeviceDescs_.front()->deviceType_,
+        streamDesc->streamId_, streamDesc->newDeviceDescs_.front()->deviceType_,
         GetEncryptAddr(streamDesc->newDeviceDescs_.front()->macAddress_).c_str());
 
     // MoveSourceOuputByIndexName
@@ -1533,7 +1533,7 @@ void AudioCoreService::MoveStreamSource(std::shared_ptr<AudioStreamDescriptor> s
         ? MoveToLocalInputDevice(targetSourceOutputs, streamDesc->newDeviceDescs_.front(), streamDesc->routeFlag_)
         : MoveToRemoteInputDevice(targetSourceOutputs, streamDesc->newDeviceDescs_.front());
     CHECK_AND_RETURN_LOG((ret == SUCCESS), "Move source output %{public}d to device %{public}d failed!",
-        streamDesc->sessionId_, streamDesc->newDeviceDescs_.front()->deviceType_);
+        streamDesc->streamId_, streamDesc->newDeviceDescs_.front()->deviceType_);
     sleAudioDeviceManager_.UpdateSleStreamTypeCount(streamDesc, false);
     streamCollector_.UpdateCapturerDeviceInfo(streamDesc->newDeviceDescs_.front());
 }
@@ -1542,15 +1542,15 @@ void AudioCoreService::MoveToNewInputDevice(std::shared_ptr<AudioStreamDescripto
     const std::vector<SourceOutput>& sourceOutputs)
 {
     Trace trace("AudioCoreService::MoveToNewInputDevice");
-    std::vector<SourceOutput> targetSourceOutputs = FilterSourceOutputs(streamDesc->sessionId_, sourceOutputs);
+    std::vector<SourceOutput> targetSourceOutputs = FilterSourceOutputs(streamDesc->streamId_, sourceOutputs);
 
     if (streamDesc->oldDeviceDescs_.size() == 0) {
         HILOG_COMM_INFO("[StreamExecInfo] Move stream %{public}u to [%{public}d][%{public}s]",
-            streamDesc->sessionId_, streamDesc->newDeviceDescs_.front()->deviceType_,
+            streamDesc->streamId_, streamDesc->newDeviceDescs_.front()->deviceType_,
             GetEncryptAddr(streamDesc->newDeviceDescs_.front()->macAddress_).c_str());
     } else {
         HILOG_COMM_INFO("[StreamExecInfo] Move stream %{public}u [%{public}d][%{public}s] to [%{public}d][%{public}s]",
-            streamDesc->sessionId_, streamDesc->oldDeviceDescs_.front()->deviceType_,
+            streamDesc->streamId_, streamDesc->oldDeviceDescs_.front()->deviceType_,
             GetEncryptAddr(streamDesc->oldDeviceDescs_.front()->macAddress_).c_str(),
             streamDesc->newDeviceDescs_.front()->deviceType_,
             GetEncryptAddr(streamDesc->newDeviceDescs_.front()->macAddress_).c_str());
@@ -1561,7 +1561,7 @@ void AudioCoreService::MoveToNewInputDevice(std::shared_ptr<AudioStreamDescripto
         ? MoveToLocalInputDevice(targetSourceOutputs, streamDesc->newDeviceDescs_.front(), streamDesc->routeFlag_)
         : MoveToRemoteInputDevice(targetSourceOutputs, streamDesc->newDeviceDescs_.front());
     CHECK_AND_RETURN_LOG((ret == SUCCESS), "Move source output %{public}d to device %{public}d failed!",
-        streamDesc->sessionId_, streamDesc->newDeviceDescs_.front()->deviceType_);
+        streamDesc->streamId_, streamDesc->newDeviceDescs_.front()->deviceType_);
 
     if (policyConfigMananger_.GetUpdateRouteSupport() &&
         streamDesc->newDeviceDescs_.front()->networkId_ == LOCAL_NETWORK_ID) {
@@ -1672,14 +1672,14 @@ inline std::string PrintSourceOutput(SourceOutput sourceOutput)
     return value.str();
 }
 
-std::vector<SourceOutput> AudioCoreService::FilterSourceOutputs(int32_t sessionId,
+std::vector<SourceOutput> AudioCoreService::FilterSourceOutputs(int32_t streamId,
     const std::vector<SourceOutput>& sourceOutputs)
 {
     std::vector<SourceOutput> targetSourceOutputs = {};
 
     for (size_t i = 0; i < sourceOutputs.size(); i++) {
         AUDIO_DEBUG_LOG("sourceOutput[%{public}zu]:%{public}s", i, PrintSourceOutput(sourceOutputs[i]).c_str());
-        if (sessionId == sourceOutputs[i].streamId) {
+        if (streamId == sourceOutputs[i].streamId) {
             targetSourceOutputs.push_back(sourceOutputs[i]);
         }
     }
@@ -1758,11 +1758,11 @@ void AudioCoreService::UpdateDupDeviceOutputRoute(std::shared_ptr<AudioStreamDes
     CHECK_AND_RETURN_LOG(streamDesc != nullptr, "streamDesc is nullptr");
     if (streamDesc->newDupDeviceDescs_.size() != 0) {
         std::string sinkName = AudioPolicyUtils::GetInstance().GetSinkName(
-            streamDesc->newDupDeviceDescs_.front(), streamDesc->sessionId_);
-        UpdateDualToneState(true, streamDesc->sessionId_, sinkName);
+            streamDesc->newDupDeviceDescs_.front(), streamDesc->streamId_);
+        UpdateDualToneState(true, streamDesc->streamId_, sinkName);
         shouldUpdateDeviceDueToDualTone_ = true;
     } else if (streamDesc->oldDupDeviceDescs_.size() != 0) {
-        UpdateDualToneState(false, streamDesc->sessionId_);
+        UpdateDualToneState(false, streamDesc->streamId_);
     }
 }
 
@@ -1787,13 +1787,13 @@ void AudioCoreService::UpdateOutputRoute(std::shared_ptr<AudioStreamDescriptor> 
             activeDevices.push_back(make_pair(DEVICE_TYPE_SPEAKER, DeviceFlag::OUTPUT_DEVICES_FLAG));
             audioActiveDevice_.UpdateActiveDevicesRoute(activeDevices);
             AUDIO_INFO_LOG("Update desc [%{public}d] with speaker on session [%{public}d]",
-                deviceType, streamDesc->sessionId_);
-            AudioStreamType streamType = streamCollector_.GetStreamType(streamDesc->sessionId_);
+                deviceType, streamDesc->streamId_);
+            AudioStreamType streamType = streamCollector_.GetStreamType(streamDesc->streamId_);
             if (!AudioCoreServiceUtils::IsDualStreamWhenRingDual(streamType) &&
                 AudioPolicyUtils::GetInstance().IsOnPrimarySink(streamDesc->newDeviceDescs_.front(),
-                    streamDesc->sessionId_)) {
-                streamsWhenRingDualOnPrimarySpeaker_.push_back(make_pair(streamDesc->sessionId_, streamType));
-                audioPolicyManager_.SetDualStreamVolumeMute(streamDesc->sessionId_, true);
+                    streamDesc->streamId_)) {
+                streamsWhenRingDualOnPrimarySpeaker_.push_back(make_pair(streamDesc->streamId_, streamType));
+                audioPolicyManager_.SetDualStreamVolumeMute(streamDesc->streamId_, true);
             }
             shouldUpdateDeviceDueToDualTone_ = true;
         } else {
@@ -1867,9 +1867,9 @@ void AudioCoreService::ClearRingMuteWhenCallStart(bool pre, bool after,
         audioPolicyManager_.SetDualStreamVolumeMute(stream.first, false);
     }
     streamsWhenRingDualOnPrimarySpeaker_.clear();
-    AudioStreamType streamType = streamCollector_.GetStreamType(streamDesc->GetSessionId());
+    AudioStreamType streamType = streamCollector_.GetStreamType(streamDesc->GetStreamId()());
     if (streamType == STREAM_MUSIC) {
-        audioPolicyManager_.SetDualStreamVolumeMute(streamDesc->GetSessionId(), false);
+        audioPolicyManager_.SetDualStreamVolumeMute(streamDesc->GetStreamId()(), false);
     }
 }
 
@@ -1898,19 +1898,19 @@ bool AudioCoreService::SelectRingerOrAlarmDevices(std::shared_ptr<AudioStreamDes
     CHECK_AND_RETURN_RET_LOG(streamDesc->newDeviceDescs_.size() > 0 &&
         streamDesc->newDeviceDescs_.size() <= AUDIO_CONCURRENT_ACTIVE_DEVICES_LIMIT, false,
         "audio devices not in range for ringer or alarmer.");
-    const int32_t sessionId = static_cast<int32_t>(streamDesc->sessionId_);
+    const int32_t streamId = static_cast<int32_t>(streamDesc->streamId_);
     const StreamUsage streamUsage = streamDesc->rendererInfo_.streamUsage;
     std::vector<std::pair<InternalDeviceType, DeviceFlag>> activeDevices;
     bool allDevicesInDualDevicesRange = GetRingerOrAlarmerDualDevices(streamDesc, activeDevices);
 
-    AUDIO_INFO_LOG("select ringer/alarm sessionId:%{public}d, streamUsage:%{public}d", sessionId, streamUsage);
+    AUDIO_INFO_LOG("select ringer/alarm streamId:%{public}d, streamUsage:%{public}d", streamId, streamUsage);
     if (!streamDesc->newDeviceDescs_.empty() && allDevicesInDualDevicesRange) {
         if (streamDesc->newDeviceDescs_.size() == AUDIO_CONCURRENT_ACTIVE_DEVICES_LIMIT &&
-            AudioPolicyUtils::GetInstance().GetSinkName(*streamDesc->newDeviceDescs_.front(), sessionId) !=
-            AudioPolicyUtils::GetInstance().GetSinkName(*streamDesc->newDeviceDescs_.back(), sessionId)) {
+            AudioPolicyUtils::GetInstance().GetSinkName(*streamDesc->newDeviceDescs_.front(), streamId) !=
+            AudioPolicyUtils::GetInstance().GetSinkName(*streamDesc->newDeviceDescs_.back(), streamId)) {
             AUDIO_INFO_LOG("set dual hal tone, reset primary sink to default before.");
             audioActiveDevice_.UpdateActiveDeviceRoute(DEVICE_TYPE_SPEAKER, DeviceFlag::OUTPUT_DEVICES_FLAG);
-            if (enableDualHalToneState_ && enableDualHalToneSessionId_ != sessionId) {
+            if (enableDualHalToneState_ && enableDualHalToneSessionId_ != streamId) {
                 AUDIO_INFO_LOG("sesion changed, disable old dual hal tone.");
                 UpdateDualToneState(false, enableDualHalToneSessionId_);
             }
@@ -1918,14 +1918,14 @@ bool AudioCoreService::SelectRingerOrAlarmDevices(std::shared_ptr<AudioStreamDes
                 audioPolicyManager_.GetRingerMode(), streamUsage,
                 VolumeUtils::IsPCVolumeEnable(), audioVolumeManager_.GetStreamMute(STREAM_MUSIC)),
                 false, "no normal ringer mode and no alarm, dont dual hal tone.");
-            UpdateDualToneState(true, sessionId);
+            UpdateDualToneState(true, streamId);
         } else {
             bool pre = isRingDualToneOnPrimarySpeaker_;
             isRingDualToneOnPrimarySpeaker_ = AudioCoreServiceUtils::IsRingDualToneOnPrimarySpeaker(
-                streamDesc->newDeviceDescs_, sessionId);
+                streamDesc->newDeviceDescs_, streamId);
             if (((isRingDualToneOnPrimarySpeaker_ == false && streamDesc->newDupDeviceDescs_.size() == 0) ||
                 isRingDualToneOnPrimarySpeaker_ == true) &&
-                enableDualHalToneState_ && enableDualHalToneSessionId_ == sessionId) {
+                enableDualHalToneState_ && enableDualHalToneSessionId_ == streamId) {
                 AUDIO_INFO_LOG("device unavailable, disable dual hal tone.");
                 UpdateDualToneState(false, enableDualHalToneSessionId_);
             }
@@ -1937,16 +1937,16 @@ bool AudioCoreService::SelectRingerOrAlarmDevices(std::shared_ptr<AudioStreamDes
     return false;
 }
 
-void AudioCoreService::UpdateDualToneState(const bool &enable, const int32_t &sessionId, const std::string &dupSinkName)
+void AudioCoreService::UpdateDualToneState(const bool &enable, const int32_t &streamId, const std::string &dupSinkName)
 {
-    AUDIO_INFO_LOG("Update dual tone state, enable:%{public}d, sessionId:%{public}d", enable, sessionId);
+    AUDIO_INFO_LOG("Update dual tone state, enable:%{public}d, streamId:%{public}d", enable, streamId);
     enableDualHalToneState_ = enable;
     if (enableDualHalToneState_) {
-        enableDualHalToneSessionId_ = sessionId;
+        enableDualHalToneSessionId_ = streamId;
     }
-    Trace trace("AudioDeviceCommon::UpdateDualToneState sessionId:" + std::to_string(sessionId));
-    auto ret = AudioServerProxy::GetInstance().UpdateDualToneStateProxy(enable, sessionId, dupSinkName);
-    CHECK_AND_RETURN_LOG(ret == SUCCESS, "Failed to update the dual tone state for sessionId:%{public}d", sessionId);
+    Trace trace("AudioDeviceCommon::UpdateDualToneState streamId:" + std::to_string(streamId));
+    auto ret = AudioServerProxy::GetInstance().UpdateDualToneStateProxy(enable, streamId, dupSinkName);
+    CHECK_AND_RETURN_LOG(ret == SUCCESS, "Failed to update the dual tone state for streamId:%{public}d", streamId);
 }
 
 int32_t AudioCoreService::MoveToLocalOutputDevice(std::vector<SinkInput> sinkInputIds,
@@ -1958,7 +1958,7 @@ int32_t AudioCoreService::MoveToLocalOutputDevice(std::vector<SinkInput> sinkInp
 
     // start move.
     uint32_t sinkId = -1; // invalid sink id, use sink name instead.
-    std::vector<uint64_t> sessionIdForLog{};
+    std::vector<uint64_t> streamIdForLog{};
     std::string sinkName = localDeviceDescriptor->deviceType_ == DEVICE_TYPE_REMOTE_CAST ?
             "RemoteCastInnerCapturer" : pipeInfo->moduleInfo_.name;
     for (size_t i = 0; i < sinkInputIds.size(); i++) {
@@ -1969,13 +1969,13 @@ int32_t AudioCoreService::MoveToLocalOutputDevice(std::vector<SinkInput> sinkInp
         int32_t ret = audioPolicyManager_.MoveSinkInputByIndexOrName(sinkInputIds[i].paStreamId, sinkId, sinkName);
         CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR,
             "move [%{public}d] to local failed", sinkInputIds[i].streamId);
-        sessionIdForLog.push_back(sinkInputIds[i].streamId);
+        streamIdForLog.push_back(sinkInputIds[i].streamId);
         audioRouteMap_.AddRouteMapInfo(sinkInputIds[i].uid, LOCAL_NETWORK_ID, sinkInputIds[i].pid);
     }
     isCurrentRemoteRenderer_ = false;
-    CHECK_AND_RETURN_RET(!sessionIdForLog.empty(), SUCCESS);
+    CHECK_AND_RETURN_RET(!streamIdForLog.empty(), SUCCESS);
     std::stringstream logstream;
-    for (auto sessionid : sessionIdForLog) {
+    for (auto streamId : streamIdForLog) {
         logstream << sessionid;
         logstream << ", ";
     }
@@ -2016,7 +2016,7 @@ void AudioCoreService::TriggerRecreateRendererStreamCallback(shared_ptr<AudioStr
     CHECK_AND_RETURN_LOG(streamDesc != nullptr, "streamDesc is null");
     CHECK_AND_RETURN_LOG(audioPolicyServerHandler_ != nullptr, "audioPolicyServerHandler_ is null");
     int32_t callerPid = streamDesc->callerPid_;
-    int32_t sessionId = streamDesc->sessionId_;
+    int32_t streamId = streamDesc->streamId_;
     uint32_t routeFlag = streamDesc->routeFlag_;
 
     CHECK_AND_RETURN_LOG(streamDesc->oldDeviceDescs_.size() > 0 && streamDesc->oldDeviceDescs_.front() != nullptr,
@@ -2028,14 +2028,14 @@ void AudioCoreService::TriggerRecreateRendererStreamCallback(shared_ptr<AudioStr
     if (!oldDeviceDesc->IsSameDeviceDesc(newDeviceDesc)) {
         std::shared_ptr<AudioDeviceDescriptor> callbackDesc = std::make_shared<AudioDeviceDescriptor>(newDeviceDesc);
         callbackDesc->descriptorType_ = AudioDeviceDescriptor::DEVICE_INFO;
-        audioPolicyServerHandler_->SendRendererDeviceChangeEvent(callerPid, sessionId, callbackDesc, reason);
+        audioPolicyServerHandler_->SendRendererDeviceChangeEvent(callerPid, streamId, callbackDesc, reason);
     }
 
     SleepForSwitchDevice(streamDesc, reason);
 
     HILOG_COMM_INFO("[TriggerRecreateRendererStreamCallback]Trigger recreate renderer stream %{public}u, pid: "
-        "%{public}d, routeflag: 0x%{public}x", sessionId, callerPid, routeFlag);
-    audioPolicyServerHandler_->SendRecreateRendererStreamEvent(callerPid, sessionId, routeFlag, reason);
+        "%{public}d, routeflag: 0x%{public}x", streamId, callerPid, routeFlag);
+    audioPolicyServerHandler_->SendRecreateRendererStreamEvent(callerPid, streamId, routeFlag, reason);
 }
 
 void AudioCoreService::TriggerRecreateRendererStreamCallbackEntry(shared_ptr<AudioStreamDescriptor> &streamDesc,
@@ -2066,11 +2066,11 @@ void AudioCoreService::TriggerRecreateCapturerStreamCallback(shared_ptr<AudioStr
 {
     Trace trace("AudioCoreService::TriggerRecreateCapturerStreamCallback");
     AUDIO_INFO_LOG("Trigger recreate capturer stream %{public}d, pid: %{public}d, routeflag: 0x%{public}x",
-        streamDesc->sessionId_, streamDesc->callerPid_, streamDesc->routeFlag_);
+        streamDesc->streamId_, streamDesc->callerPid_, streamDesc->routeFlag_);
 
     if (audioPolicyServerHandler_ != nullptr) {
         audioPolicyServerHandler_->SendRecreateCapturerStreamEvent(streamDesc->appInfo_.appPid,
-            streamDesc->sessionId_, streamDesc->routeFlag_, AudioStreamDeviceChangeReasonExt::ExtEnum::UNKNOWN);
+            streamDesc->streamId_, streamDesc->routeFlag_, AudioStreamDeviceChangeReasonExt::ExtEnum::UNKNOWN);
     } else {
         AUDIO_WARNING_LOG("No audio policy server handler");
     }
@@ -2086,10 +2086,10 @@ uint32_t AudioCoreService::OpenNewAudioPortAndRoute(std::shared_ptr<AudioPipeInf
         streamDesc->newDeviceDescs_[0] != nullptr, OPEN_PORT_FAILURE, "invalid streamDesc");
     if (streamDesc->routeFlag_ & AUDIO_OUTPUT_FLAG_HWDECODING) {
         AUDIO_INFO_LOG("[PipeExecInfo] hwdecoding type do not need open pipe");
-        id = streamDesc->sessionId_;
+        id = streamDesc->streamId_;
     } else if (streamDesc->newDeviceDescs_.front()->deviceType_ == DEVICE_TYPE_REMOTE_CAST) {
         AUDIO_INFO_LOG("[PipeExecInfo] remote cast device do not need open pipe");
-        id = streamDesc->sessionId_;
+        id = streamDesc->streamId_;
     } else {
         if (pipeInfo->moduleInfo_.name == BLUETOOTH_MIC &&
             streamDesc->newDeviceDescs_[0]->deviceType_ == DEVICE_TYPE_BLUETOOTH_A2DP_IN) {
@@ -2213,20 +2213,20 @@ void AudioCoreService::UpdateCapturerInfoWhenNoPermission(
     }
 }
 
-void AudioCoreService::SendA2dpConnectedWhileRunning(const RendererState &rendererState, const uint32_t &sessionId)
+void AudioCoreService::SendA2dpConnectedWhileRunning(const RendererState &rendererState, const uint32_t &streamId)
 {
     if ((rendererState == RENDERER_RUNNING) && (audioA2dpOffloadManager_ != nullptr) &&
-        !audioA2dpOffloadManager_->IsA2dpOffloadConnecting(sessionId)) {
+        !audioA2dpOffloadManager_->IsA2dpOffloadConnecting(streamId)) {
         AUDIO_DEBUG_LOG("Notify client not to block.");
-        std::thread sendConnectedToClient(&AudioCoreService::UpdateSessionConnectionState, this, sessionId,
+        std::thread sendConnectedToClient(&AudioCoreService::UpdateSessionConnectionState, this, streamId,
             DATA_LINK_CONNECTED);
         sendConnectedToClient.detach();
     }
 }
 
-void AudioCoreService::UpdateSessionConnectionState(const int32_t &sessionID, const int32_t &state)
+void AudioCoreService::UpdateSessionConnectionState(const int32_t &streamId, const int32_t &state)
 {
-    AudioServerProxy::GetInstance().UpdateSessionConnectionStateProxy(sessionID, state);
+    AudioServerProxy::GetInstance().UpdateSessionConnectionStateProxy(streamId, state);
 }
 
 void AudioCoreService::UpdateTrackerDeviceChange(const vector<std::shared_ptr<AudioDeviceDescriptor>> &desc)
@@ -2340,25 +2340,25 @@ bool AudioCoreService::IsStreamSupportLowpower(std::shared_ptr<AudioStreamDescri
     return true;
 }
 
-int32_t AudioCoreService::SetDefaultOutputDevice(const DeviceType deviceType, const uint32_t sessionID,
+int32_t AudioCoreService::SetDefaultOutputDevice(const DeviceType deviceType, const uint32_t streamId,
     const StreamUsage streamUsage, bool isRunning, bool skipForce)
 {
     CHECK_AND_RETURN_RET_LOG(policyConfigMananger_.GetHasEarpiece(), ERR_NOT_SUPPORTED, "the device has no earpiece");
-    CHECK_AND_RETURN_RET_LOG(pipeManager_->GetStreamDescById(sessionID) != nullptr, ERR_NOT_SUPPORTED,
-        "sessionId is not exist");
+    CHECK_AND_RETURN_RET_LOG(pipeManager_->GetStreamDescById(streamId) != nullptr, ERR_NOT_SUPPORTED,
+        "streamId is not exist");
 
-    if (!audioSessionService_.IsStreamAllowedToSetDevice(sessionID)) {
+    if (!audioSessionService_.IsStreamAllowedToSetDevice(streamId)) {
         AUDIO_ERR_LOG("current stream is contained in a session which had set default output device");
         return ERR_NOT_SUPPORTED;
     }
 
     AUDIO_INFO_LOG("[ADeviceEvent] device %{public}d for %{public}s stream %{public}u", deviceType,
-        isRunning ? "running" : "not running", sessionID);
+        isRunning ? "running" : "not running", streamId);
     vector<shared_ptr<AudioRendererChangeInfo>> audioRendererChangeInfos;
     streamCollector_.GetCurrentRendererChangeInfos(audioRendererChangeInfos);
     bool forceFetch = false;
     for (auto &changeInfo : audioRendererChangeInfos) {
-        if (changeInfo->sessionId == static_cast<int32_t>(sessionID) &&
+        if (changeInfo->streamId == static_cast<int32_t>(streamId) &&
             (changeInfo->rendererInfo.streamUsage == STREAM_USAGE_VOICE_COMMUNICATION ||
                 changeInfo->rendererInfo.streamUsage == STREAM_USAGE_VIDEO_COMMUNICATION ||
                 changeInfo->rendererInfo.streamUsage == STREAM_USAGE_VOICE_MODEM_COMMUNICATION)) {
@@ -2368,7 +2368,7 @@ int32_t AudioCoreService::SetDefaultOutputDevice(const DeviceType deviceType, co
             forceFetch = true;
         }
     }
-    int32_t ret = audioDeviceManager_.SetDefaultOutputDevice(deviceType, sessionID, streamUsage, isRunning);
+    int32_t ret = audioDeviceManager_.SetDefaultOutputDevice(deviceType, streamId, streamUsage, isRunning);
     if (ret == NEED_TO_FETCH || forceFetch) {
         FetchOutputDeviceAndRoute("SetDefaultOutputDevice",
             AudioStreamDeviceChangeReasonExt::ExtEnum::SET_DEFAULT_OUTPUT_DEVICE);
@@ -2513,7 +2513,7 @@ int32_t AudioCoreService::HandleDeviceChangeForFetchOutputDevice(std::shared_ptr
     if (desc->deviceType_ == DEVICE_TYPE_NONE || (IsSameDevice(desc, streamDesc->oldDeviceDescs_.front()) &&
         !NeedRehandleA2DPDevice(desc) && desc->connectState_ != DEACTIVE_CONNECTED &&
         audioSceneManager_.IsSameAudioScene() && !shouldUpdateDeviceDueToDualTone_)) {
-        AUDIO_WARNING_LOG("stream %{public}d device not change, no need move device", streamDesc->sessionId_);
+        AUDIO_WARNING_LOG("stream %{public}d device not change, no need move device", streamDesc->streamId_);
         AudioDeviceDescriptor tmpOutputDeviceDesc = audioActiveDevice_.GetCurrentOutputDevice();
         std::shared_ptr<AudioDeviceDescriptor> preferredDesc =
             audioAffinityManager_.GetRendererDevice(GetRealUid(streamDesc));
@@ -2543,7 +2543,7 @@ int32_t AudioCoreService::HandleDeviceChangeForFetchInputDevice(std::shared_ptr<
 
     if (desc->deviceType_ == DEVICE_TYPE_NONE ||
         (IsSameDevice(desc, oldDeviceDesc) && desc->connectState_ != DEACTIVE_CONNECTED)) {
-        AUDIO_WARNING_LOG("stream %{public}d device not change, no need move device", streamDesc->sessionId_);
+        AUDIO_WARNING_LOG("stream %{public}d device not change, no need move device", streamDesc->streamId_);
         AudioDeviceDescriptor tempDesc = audioActiveDevice_.GetCurrentInputDevice();
         std::shared_ptr<AudioDeviceDescriptor> preferredDesc =
             audioAffinityManager_.GetCapturerDevice(GetRealUid(streamDesc));
@@ -2584,9 +2584,9 @@ void AudioCoreService::UpdateTracker(AudioMode &mode, AudioStreamChangeInfo &str
 
     if (mode == AUDIO_MODE_PLAYBACK && (rendererState == RENDERER_STOPPED || rendererState == RENDERER_PAUSED ||
         rendererState == RENDERER_RELEASED)) {
-        audioDeviceManager_.UpdateDefaultOutputDeviceWhenStopping(streamChangeInfo.audioRendererChangeInfo.sessionId);
+        audioDeviceManager_.UpdateDefaultOutputDeviceWhenStopping(streamChangeInfo.audioRendererChangeInfo.streamId);
         if (rendererState == RENDERER_RELEASED) {
-            audioDeviceManager_.RemoveSelectedDefaultOutputDevice(streamChangeInfo.audioRendererChangeInfo.sessionId);
+            audioDeviceManager_.RemoveSelectedDefaultOutputDevice(streamChangeInfo.audioRendererChangeInfo.streamId);
         }
         FetchOutputDeviceAndRoute("UpdateTracker_1");
     }
@@ -2594,13 +2594,13 @@ void AudioCoreService::UpdateTracker(AudioMode &mode, AudioStreamChangeInfo &str
     const auto &capturerState = streamChangeInfo.audioCapturerChangeInfo.capturerState;
     if (mode == AUDIO_MODE_RECORD && capturerState == CAPTURER_RELEASED) {
         AUDIO_INFO_LOG("[ADeviceEvent] fetch device for capturer stream %{public}d released",
-            streamChangeInfo.audioCapturerChangeInfo.sessionId);
-        audioDeviceManager_.RemoveSelectedInputDevice(streamChangeInfo.audioCapturerChangeInfo.sessionId);
+            streamChangeInfo.audioCapturerChangeInfo.streamId);
+        audioDeviceManager_.RemoveSelectedInputDevice(streamChangeInfo.audioCapturerChangeInfo.streamId);
         FetchInputDeviceAndRoute("UpdateTracker");
     }
 
-    const int32_t sessionId = streamChangeInfo.audioRendererChangeInfo.sessionId;
-    if (enableDualHalToneState_ && mode == AUDIO_MODE_PLAYBACK && sessionId == enableDualHalToneSessionId_) {
+    const int32_t streamId = streamChangeInfo.audioRendererChangeInfo.streamId;
+    if (enableDualHalToneState_ && mode == AUDIO_MODE_PLAYBACK && streamId == enableDualHalToneSessionId_) {
         FetchOutputDeviceAndRoute("UpdateTracker_ForDualHalTone");
         if ((rendererState == RENDERER_STOPPED || rendererState == RENDERER_RELEASED) &&
             Util::IsRingerOrAlarmerStreamUsage(streamUsage)) {
@@ -2624,9 +2624,9 @@ void AudioCoreService::UpdateTracker(AudioMode &mode, AudioStreamChangeInfo &str
             audioPolicyManager_.SetDualStreamVolumeMute(stream.first, false);
         }
         streamsWhenRingDualOnPrimarySpeaker_.clear();
-        AudioStreamType streamType = streamCollector_.GetStreamType(streamChangeInfo.audioRendererChangeInfo.sessionId);
+        AudioStreamType streamType = streamCollector_.GetStreamType(streamChangeInfo.audioRendererChangeInfo.streamId);
         if (streamType == STREAM_MUSIC) {
-            audioPolicyManager_.SetDualStreamVolumeMute(streamChangeInfo.audioRendererChangeInfo.sessionId, false);
+            audioPolicyManager_.SetDualStreamVolumeMute(streamChangeInfo.audioRendererChangeInfo.streamId, false);
         }
     }
 }
@@ -2679,11 +2679,11 @@ void AudioCoreService::PrepareMoveAttrs(std::shared_ptr<AudioStreamDescriptor> &
         isNeedTriggerCallback = false;
     }
     oldSinkName = AudioPolicyUtils::GetInstance().GetSinkName(streamDesc->oldDeviceDescs_.front(),
-        streamDesc->sessionId_);
+        streamDesc->streamId_);
 
     AUDIO_INFO_LOG("[StreamExecInfo] Move stream %{public}u [%{public}d][%{public}s] to [%{public}d][%{public}s]" \
         " reason %{public}d",
-        streamDesc->sessionId_, streamDesc->oldDeviceDescs_.front()->deviceType_,
+        streamDesc->streamId_, streamDesc->oldDeviceDescs_.front()->deviceType_,
         GetEncryptAddr(streamDesc->oldDeviceDescs_.front()->macAddress_).c_str(), newDeviceDesc->deviceType_,
         GetEncryptAddr(newDeviceDesc->macAddress_).c_str(), static_cast<int32_t>(reason));
 }
@@ -2721,8 +2721,8 @@ void AudioCoreService::MuteSinkPortForSwitchDevice(std::shared_ptr<AudioStreamDe
 
     audioIOHandleMap_.SetMoveFinish(false);
 
-    std::string oldSinkPortName = AudioPolicyUtils::GetInstance().GetSinkName(oldDesc, streamDesc->sessionId_);
-    std::string newSinkPortName = AudioPolicyUtils::GetInstance().GetSinkName(newDesc, streamDesc->sessionId_);
+    std::string oldSinkPortName = AudioPolicyUtils::GetInstance().GetSinkName(oldDesc, streamDesc->streamId_);
+    std::string newSinkPortName = AudioPolicyUtils::GetInstance().GetSinkName(newDesc, streamDesc->streamId_);
 
     auto GetFinalSinkPortName = [](uint32_t routeFlag, const std::string &defaultSinkPortName) -> std::string {
         if (routeFlag == (AUDIO_OUTPUT_FLAG_FAST | AUDIO_OUTPUT_FLAG_VOIP)) {
@@ -2767,17 +2767,17 @@ void AudioCoreService::CheckAndSleepBeforeVoiceCallDeviceSet(const AudioStreamDe
 void AudioCoreService::HandlePrimaryMediaMuteForDualRing(std::shared_ptr<AudioStreamDescriptor> &streamDesc)
 {
     CHECK_AND_RETURN_LOG(streamDesc != nullptr && !streamDesc->newDeviceDescs_.empty(), "Invalid streamDesc");
-    if (!AudioCoreServiceUtils::IsRingDualToneOnPrimarySpeaker(streamDesc->newDeviceDescs_, streamDesc->sessionId_)) {
+    if (!AudioCoreServiceUtils::IsRingDualToneOnPrimarySpeaker(streamDesc->newDeviceDescs_, streamDesc->streamId_)) {
         return;
     }
     std::vector<std::shared_ptr<AudioRendererChangeInfo>> rendererChangeInfos;
     streamCollector_.GetPlayingMediaRendererChangeInfos(rendererChangeInfos);
     for (const auto &changeInfo : rendererChangeInfos) {
         if (changeInfo != nullptr && AudioPolicyUtils::GetInstance().IsOnPrimarySink(
-            changeInfo->outputDeviceInfo, changeInfo->sessionId)) {
-            AudioStreamType streamType = streamCollector_.GetStreamType(changeInfo->sessionId);
-            streamsWhenRingDualOnPrimarySpeaker_.push_back(make_pair(changeInfo->sessionId, streamType));
-            audioPolicyManager_.SetDualStreamVolumeMute(changeInfo->sessionId, true);
+            changeInfo->outputDeviceInfo, changeInfo->streamId)) {
+            AudioStreamType streamType = streamCollector_.GetStreamType(changeInfo->streamId);
+            streamsWhenRingDualOnPrimarySpeaker_.push_back(make_pair(changeInfo->streamId, streamType));
+            audioPolicyManager_.SetDualStreamVolumeMute(changeInfo->streamId, true);
         }
     }
 }
@@ -2815,7 +2815,7 @@ void AudioCoreService::SleepForSwitchDevice(std::shared_ptr<AudioStreamDescripto
     CHECK_AND_RETURN(oldDesc != nullptr && newDesc != nullptr && streamDesc->streamStatus_ == STREAM_STATUS_STARTED);
     if (oldDesc->IsSameDeviceDesc(*newDesc)) { return; }
 
-    std::string oldSinkName = AudioPolicyUtils::GetInstance().GetSinkName(oldDesc, streamDesc->sessionId_);
+    std::string oldSinkName = AudioPolicyUtils::GetInstance().GetSinkName(oldDesc, streamDesc->streamId_);
     bool isOldDeviceUnavailable = reason.IsOldDeviceUnavaliable() || reason.IsOldDeviceUnavaliableExt();
     bool isHeadsetToSpkOrEp = IsHeadsetToSpkOrEp(oldDesc, newDesc);
     bool isSleepScene = IsSceneRequireMuteAndSleep();
@@ -3040,9 +3040,9 @@ void AudioCoreService::HandleDualStartClient(std::vector<std::pair<DeviceType, D
 {
     CHECK_AND_RETURN_LOG(streamDesc != nullptr && streamDesc->newDeviceDescs_.size() > 1, "Invalid params");
     std::string firstSinkName =
-        AudioPolicyUtils::GetInstance().GetSinkName(streamDesc->newDeviceDescs_[0], streamDesc->sessionId_);
+        AudioPolicyUtils::GetInstance().GetSinkName(streamDesc->newDeviceDescs_[0], streamDesc->streamId_);
     std::string secondSinkName =
-        AudioPolicyUtils::GetInstance().GetSinkName(streamDesc->newDeviceDescs_[1], streamDesc->sessionId_);
+        AudioPolicyUtils::GetInstance().GetSinkName(streamDesc->newDeviceDescs_[1], streamDesc->streamId_);
     AUDIO_INFO_LOG("firstSinkName %{public}s, secondSinkName %{public}s",
         firstSinkName.c_str(), secondSinkName.c_str());
     if (firstSinkName == secondSinkName) {
@@ -3093,7 +3093,7 @@ void AudioCoreService::UpdateStreamDevicesForStart(
         streamDesc->oldDeviceDescs_.front()->deviceType_ != devices[0]->deviceType_) {
         WriteScoStateFaultEvent(devices[0]);
     }
-    FetchOutputDupDevice(caller, streamDesc->GetSessionId(), streamDesc);
+    FetchOutputDupDevice(caller, streamDesc->GetStreamId()(), streamDesc);
 
     ResetOriginalFlagForRemote(streamDesc);
 }
@@ -3102,18 +3102,18 @@ void AudioCoreService::UpdateStreamDevicesForCreate(
     std::shared_ptr<AudioStreamDescriptor> &streamDesc, std::string caller)
 {
     CHECK_AND_RETURN_LOG(streamDesc != nullptr, "Invalid stream desc");
-    AUDIO_INFO_LOG("[DeviceFetchStart] for stream %{public}d", streamDesc->GetSessionId());
+    AUDIO_INFO_LOG("[DeviceFetchStart] for stream %{public}d", streamDesc->GetStreamId()());
     streamDesc->UpdateOldDevice(streamDesc->newDeviceDescs_);
     auto devices = audioRouterCenter_.FetchOutputDevices(streamDesc->GetRenderUsage(),
         GetRealUid(streamDesc), caller, RouterType::ROUTER_TYPE_NONE, streamDesc->GetRenderPrivacyType());
 
     streamDesc->UpdateNewDeviceWithoutCheck(devices);
     HILOG_COMM_INFO("[DeviceFetchInfo] device %{public}s for stream %{public}d",
-        streamDesc->GetNewDevicesTypeString().c_str(), streamDesc->GetSessionId());
+        streamDesc->GetNewDevicesTypeString().c_str(), streamDesc->GetStreamId()());
     if (streamDesc->IsMediaScene() && devices[0]->deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO) {
         WriteScoStateFaultEvent(devices[0]);
     }
-    FetchOutputDupDevice(caller, streamDesc->GetSessionId(), streamDesc);
+    FetchOutputDupDevice(caller, streamDesc->GetStreamId()(), streamDesc);
 }
 
 void AudioCoreService::SelectA2dpType(std::shared_ptr<AudioStreamDescriptor> &streamDesc,
@@ -3508,25 +3508,25 @@ int32_t AudioCoreService::SetSleVoiceStatusFlag(AudioScene audioScene)
     return SUCCESS;
 }
 
-int32_t AudioCoreService::PlayBackToInjection(uint32_t sessionId)
+int32_t AudioCoreService::PlayBackToInjection(uint32_t streamId)
 {
     int32_t ret = audioInjectorPolicy_.Init();
-    audioInjectorPolicy_.SetInjectStreamsMuteForInjection(sessionId);
+    audioInjectorPolicy_.SetInjectStreamsMuteForInjection(streamId);
     return ret;
 }
 
-int32_t AudioCoreService::InjectionToPlayBack(uint32_t sessionId)
+int32_t AudioCoreService::InjectionToPlayBack(uint32_t streamId)
 {
     int32_t ret = ERROR;
     CHECK_AND_RETURN_RET_LOG(pipeManager_ != nullptr, ERROR, "pipeManager_ is null");
-    std::shared_ptr<AudioStreamDescriptor> streamDesc = pipeManager_->GetStreamDescById(sessionId);
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = pipeManager_->GetStreamDescById(streamId);
     CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, ERROR, "get streamDesc failed");
     streamDesc->rendererTarget_ = NORMAL_PLAYBACK;
     ret = AudioCoreService::GetCoreService()->FetchOutputDeviceAndRoute("OnForcedDeviceSelected",
         AudioStreamDeviceChangeReasonExt::ExtEnum::OVERRODE);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "move stream out failed");
-    audioInjectorPolicy_.SetInjectStreamsMuteForPlayback(sessionId);
-    audioInjectorPolicy_.RemoveStreamDescriptor(sessionId);
+    audioInjectorPolicy_.SetInjectStreamsMuteForPlayback(streamId);
+    audioInjectorPolicy_.RemoveStreamDescriptor(streamId);
     return SUCCESS;
 }
 
@@ -3544,7 +3544,7 @@ void AudioCoreService::WriteScoStateFaultEvent(const std::shared_ptr<AudioDevice
     for (auto &desc : outputStreamDescs) {
         CHECK_AND_RETURN_LOG(desc != nullptr, "stream desc is null");
         if (desc->streamStatus_ == STREAM_STATUS_STARTED || desc->audioFlag_ == AUDIO_OUTPUT_FLAG_VOIP)
-        eventString += " stream session id: " + std::to_string(desc->sessionId_)
+        eventString += " stream session id: " + std::to_string(desc->streamId_)
             + " stream status: " + std::to_string(desc->streamStatus_)
             + " stream usage: " + std::to_string(desc->rendererInfo_.streamUsage)
             + " bundle name: " + AudioBundleManager::GetBundleNameFromUid(desc->appInfo_.appUid);
@@ -3669,7 +3669,7 @@ bool AudioCoreService::IsSupportUltraFast(std::shared_ptr<AudioStreamDescriptor>
     }
     streamDesc->SetUltraFastFlag(true);
     streamDesc->SetAudioFlag(GetFlagForMmapStream(streamDesc));
-    AUDIO_INFO_LOG("Enable ultra fast mode for stream %{public}d", streamDesc->GetSessionId());
+    AUDIO_INFO_LOG("Enable ultra fast mode for stream %{public}d", streamDesc->GetStreamId()());
     return true;
 }
 } // namespace AudioStandard

@@ -104,7 +104,7 @@ void HpaeSourceInputNode::UpdateSourceInputMapCancatMicEc()
         ecInfo.channels, static_cast<uint32_t>(concatDataBuffer_.size()));
 #ifdef ENABLE_HOOK_PCM
     outputPcmDumper_ = std::make_unique<HpaePcmDumper>("HpaeSourceInputNodeOut_id" +
-        std::to_string(GetSessionId()) +
+        std::to_string(GetStreamId()()) +
         "_ch_" + std::to_string(micInfo.channels) +
         "_rate_" + std::to_string(micInfo.samplingRate) +
         "_bit_4.pcm");
@@ -117,7 +117,7 @@ void HpaeSourceInputNode::SetConcatMicEcFlag(HpaeNodeInfo &nodeInfo)
     concatMicEcFlag_ = true;
 #ifdef ENABLE_HOOK_PCM
     inputPcmDumperMap_.emplace(nodeInfo.sourceBufferType, std::make_unique<HpaePcmDumper>(
-        "HpaeSourceInputNodeIn_id" + std::to_string(GetSessionId()) +
+        "HpaeSourceInputNodeIn_id" + std::to_string(GetStreamId()()) +
         "_ch_" + std::to_string(nodeInfo.channels) +
         "_rate_" + std::to_string(nodeInfo.samplingRate) +
         "_bit_1_" + TransSourceBufferTypeToString(nodeInfo.sourceBufferType) + ".pcm"));
@@ -599,7 +599,7 @@ void HpaeSourceInputNode::UpdateAppsUidAndSessionId(std::vector<int32_t> &appsUi
     std::shared_ptr<AudioSourceClock> clock =
         CapturerClockManager::GetInstance().GetAudioSourceClock(captureId_);
     if (clock != nullptr) {
-        clock->UpdateSessionId(sessionsId);
+        clock->UpdateStreamId(sessionsId);
     }
 }
 
@@ -637,12 +637,12 @@ void HpaeSourceInputNode::SetInjectState(bool isInjecting)
 }
 
 void HpaeSourceInputNode::NotifyStreamChangeToSource(StreamChangeType change,
-    uint32_t sessionId, SourceType source, CapturerState state, uint32_t appUid)
+    uint32_t streamId, SourceType source, CapturerState state, uint32_t appUid)
 {
     CHECK_AND_RETURN_LOG(audioCapturerSource_ != nullptr && captureId_ != HDI_INVALID_ID,
         "audioCapturerSource_ is nullptr");
     CHECK_AND_RETURN_LOG(audioCapturerSource_->IsInited(), "invalid source state");
-    audioCapturerSource_->NotifyStreamChangeToSource(change, sessionId, source, state, appUid);
+    audioCapturerSource_->NotifyStreamChangeToSource(change, streamId, source, state, appUid);
 }
 }  // namespace HPAE
 }  // namespace AudioStandard

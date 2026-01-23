@@ -1304,7 +1304,7 @@ static void ProcessAudioVolume(pa_sink_input *sinkIn, size_t length, pa_memchunk
     float volumeEnd = volumes != NULL ? volumes->volume : 1.0f;
     float volumeBeg = volumes != NULL ? volumes->volumeHistory : 1.0f;
 
-    AUTO_CTRACE("Volume, sessionId: %u, volume: %.3f - %.3f", sessionID, volumeBeg, volumeEnd);
+    AUTO_CTRACE("Volume, streamId: %u, volume: %.3f - %.3f", sessionID, volumeBeg, volumeEnd);
 
     if (pa_memblock_is_silence(pchunk->memblock)) {
         AUTO_CTRACE("hdi_sink::ProcessAudioVolume: is_silence");
@@ -2275,7 +2275,7 @@ static void UpdateStreamVolumeMap(struct Userdata *u)
         struct VolumeValues volumes = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
         float volume = GetCurVolume(sessionID, streamType, deviceClass, &volumes);
         struct VolumeValues *vol = (struct VolumeValues *)pa_hashmap_get(u->streamVolumeMap, &sessionID);
-        AUTO_CTRACE("Volume, sessionId: %u, devClass: %s, volume: %.3f,"
+        AUTO_CTRACE("Volume, streamId: %u, devClass: %s, volume: %.3f,"
             "volumeSystem: %.3f, volumeStream: %.3f, volumeApp: %.3f",
             sessionID, deviceClass, volumes.volume, volumes.volumeSystem, volumes.volumeStream, volumes.volumeApp);
         if (vol) {
@@ -2324,7 +2324,7 @@ static void RemoveVolumeFromStreamVolumeMap(struct Userdata *u, pa_sink_input *i
     const char *sessionIDStr = safeProplistGets(i->proplist, "stream.sessionID", "NULL");
     uint32_t sessionID = sessionIDStr != NULL ? (uint32_t)atoi(sessionIDStr) : 0;
     int32_t ret = pa_hashmap_remove_and_free(u->streamVolumeMap, &sessionID);
-    AUDIO_DEBUG_LOG("RemoveVolumeFromStreamVolumeMap stream volume, sessionId:%{public}u, ret:%{public}d",
+    AUDIO_DEBUG_LOG("RemoveVolumeFromStreamVolumeMap stream volume, streamId:%{public}u, ret:%{public}d",
         sessionID, ret);
 }
 

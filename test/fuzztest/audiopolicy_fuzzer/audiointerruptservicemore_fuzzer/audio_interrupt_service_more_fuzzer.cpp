@@ -161,9 +161,9 @@ void AddSetAudioManagerInterruptCallbackFuzzTest(FuzzedDataProvider& fdp)
     interruptService->SetAudioManagerInterruptCallback(object);
 
     int32_t zoneId = GetData<int32_t>();
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     uint32_t uid = GetData<uint32_t>();
-    interruptService->SetAudioInterruptCallback(zoneId, sessionId, object, uid);
+    interruptService->SetAudioInterruptCallback(zoneId, streamId, object, uid);
 }
 
 void Test(FuzzedDataProvider& fdp)

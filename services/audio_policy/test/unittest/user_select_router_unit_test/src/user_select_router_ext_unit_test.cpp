@@ -76,12 +76,12 @@ HWTEST(UserSelectRouterExtUnitTest, GetCallCaptureDevice_003, TestSize.Level3)
     SourceType sourceType = SourceType::SOURCE_TYPE_VOICE_RECOGNITION;
     StreamUsage streamUsage = StreamUsage::STREAM_USAGE_VOICE_MESSAGE;
     int32_t clientUID = 1;
-    uint32_t sessionID = 678;
+    uint32_t streamId = 678;
     auto preferredDevice = std::make_shared<AudioDeviceDescriptor>();
     preferredDevice->deviceId_ = 1;
     preferredDevice->deviceUsage_ = VOICE;
     AudioStateManager::GetAudioStateManager().SetPreferredCallRenderDevice(preferredDevice);
-    auto result = userSelectRouter.GetCallCaptureDevice(sourceType, clientUID, sessionID);
+    auto result = userSelectRouter.GetCallCaptureDevice(sourceType, clientUID, streamId);
     EXPECT_NE(result, nullptr);
 }
 
@@ -96,13 +96,13 @@ HWTEST(UserSelectRouterExtUnitTest, GetCallCaptureDevice_004, TestSize.Level4)
     SourceType sourceType = SourceType::SOURCE_TYPE_VOICE_RECOGNITION;
     StreamUsage streamUsage = StreamUsage::STREAM_USAGE_VOICE_MESSAGE;
     int32_t clientUID = 1;
-    uint32_t sessionID = 678;
+    uint32_t streamId = 678;
     auto preferredDevice = std::make_shared<AudioDeviceDescriptor>();
     preferredDevice->deviceId_ = 0;
     preferredDevice->deviceUsage_ = VOICE;
     AudioStateManager::GetAudioStateManager().SetPreferredCallRenderDevice(preferredDevice);
 
-    auto result = userSelectRouter.GetCallCaptureDevice(sourceType, clientUID, sessionID);
+    auto result = userSelectRouter.GetCallCaptureDevice(sourceType, clientUID, streamId);
     EXPECT_NE(result, nullptr);
 }
 
@@ -117,7 +117,7 @@ HWTEST(UserSelectRouterExtUnitTest, GetRingRenderDevices_004, TestSize.Level3)
     SourceType sourceType = SourceType::SOURCE_TYPE_VOICE_RECOGNITION;
     StreamUsage streamUsage = StreamUsage::STREAM_USAGE_VOICE_MESSAGE;
     int32_t clientUID = 1;
-    uint32_t sessionID = 678;
+    uint32_t streamId = 678;
     auto preferredDevice = std::make_shared<AudioDeviceDescriptor>();
     preferredDevice->deviceId_ = 0;
     preferredDevice->deviceUsage_ = VOICE;
@@ -138,7 +138,7 @@ HWTEST(UserSelectRouterExtUnitTest, GetRingRenderDevices_005, TestSize.Level3)
     SourceType sourceType = SourceType::SOURCE_TYPE_VOICE_RECOGNITION;
     StreamUsage streamUsage = StreamUsage::STREAM_USAGE_VOICE_MESSAGE;
     int32_t clientUID = 1;
-    uint32_t sessionID = 678;
+    uint32_t streamId = 678;
     auto preferredDevice = std::make_shared<AudioDeviceDescriptor>();
     preferredDevice->deviceId_ = 0;
     preferredDevice->deviceUsage_ = VOICE;
@@ -159,7 +159,7 @@ HWTEST(UserSelectRouterExtUnitTest, GetRingRenderDevices_006, TestSize.Level3)
     SourceType sourceType = SourceType::SOURCE_TYPE_VOICE_RECOGNITION;
     StreamUsage streamUsage = StreamUsage::STREAM_USAGE_VOICE_MESSAGE;
     int32_t clientUID = 1;
-    uint32_t sessionID = 678;
+    uint32_t streamId = 678;
     auto preferredDevice = std::make_shared<AudioDeviceDescriptor>();
     preferredDevice->deviceId_ = 0;
     preferredDevice->deviceUsage_ = VOICE;
@@ -179,7 +179,7 @@ HWTEST(UserSelectRouterExtUnitTest, GetRingRenderDevices_007, TestSize.Level3)
     SourceType sourceType = SourceType::SOURCE_TYPE_VOICE_RECOGNITION;
     StreamUsage streamUsage = StreamUsage::STREAM_USAGE_VOICE_MESSAGE;
     int32_t clientUID = 1;
-    uint32_t sessionID = 678;
+    uint32_t streamId = 678;
     auto preferredDevice = std::make_shared<AudioDeviceDescriptor>();
     preferredDevice->deviceId_ = 0;
     preferredDevice->deviceUsage_ = VOICE;
@@ -199,11 +199,11 @@ HWTEST(UserSelectRouterExtUnitTest, GetRecordCaptureDevice_003, TestSize.Level4)
     UserSelectRouter userSelectRouter;
     SourceType sourceType = SourceType::SOURCE_TYPE_VOICE_RECOGNITION;
     int32_t clientUID = 1;
-    uint32_t sessionID = 678;
+    uint32_t streamId = 678;
     auto& audioStateManager = AudioStateManager::GetAudioStateManager();
     audioStateManager.preferredMediaRenderDevice_->deviceId_ = 1;
     audioStateManager.preferredMediaRenderDevice_->deviceUsage_ = MEDIA;
-    auto result = userSelectRouter.GetRecordCaptureDevice(sourceType, clientUID, sessionID);
+    auto result = userSelectRouter.GetRecordCaptureDevice(sourceType, clientUID, streamId);
     EXPECT_NE(result, nullptr);
 }
 
@@ -217,11 +217,11 @@ HWTEST(UserSelectRouterExtUnitTest, GetRecordCaptureDevice_004, TestSize.Level3)
     UserSelectRouter userSelectRouter;
     SourceType sourceType = SourceType::SOURCE_TYPE_VOICE_TRANSCRIPTION;
     int32_t clientUID = 1;
-    uint32_t sessionID = 678;
+    uint32_t streamId = 678;
     auto& audioStateManager = AudioStateManager::GetAudioStateManager();
     audioStateManager.preferredMediaRenderDevice_->deviceId_ = 1;
     audioStateManager.preferredMediaRenderDevice_->deviceUsage_ = MEDIA;
-    auto result = userSelectRouter.GetRecordCaptureDevice(sourceType, clientUID, sessionID);
+    auto result = userSelectRouter.GetRecordCaptureDevice(sourceType, clientUID, streamId);
     EXPECT_NE(result, nullptr);
 }
 
@@ -373,14 +373,14 @@ HWTEST(UserSelectRouterExtUnitTest, GetRecordCaptureDevice_005, TestSize.Level3)
     UserSelectRouter userSelectRouter;
     SourceType sourceType = SourceType::SOURCE_TYPE_MIC;
     int32_t clientUID = 1;
-    uint32_t sessionID = 678;
+    uint32_t streamId = 678;
     auto& audioStateManager = AudioStateManager::GetAudioStateManager();
     audioStateManager.preferredRecordCaptureDevice_->deviceId_ = 0;
     audioStateManager.preferredRecordCaptureDevice_->deviceUsage_ = static_cast<DeviceUsage>(0);
     auto perDev = AudioStateManager::GetAudioStateManager().GetPreferredRecordCaptureDevice();
     EXPECT_EQ(perDev->deviceId_, 0);
 
-    auto result = userSelectRouter.GetRecordCaptureDevice(sourceType, clientUID, sessionID);
+    auto result = userSelectRouter.GetRecordCaptureDevice(sourceType, clientUID, streamId);
     EXPECT_NE(result, nullptr);
 }
 
@@ -394,14 +394,14 @@ HWTEST(UserSelectRouterExtUnitTest, GetRecordCaptureDevice_006, TestSize.Level3)
     UserSelectRouter userSelectRouter;
     SourceType sourceType = SourceType::SOURCE_TYPE_MIC;
     int32_t clientUID = 1;
-    uint32_t sessionID = 678;
+    uint32_t streamId = 678;
     auto& audioStateManager = AudioStateManager::GetAudioStateManager();
     audioStateManager.preferredRecordCaptureDevice_->deviceId_ = 1;
     audioStateManager.preferredRecordCaptureDevice_->deviceUsage_ = static_cast<DeviceUsage>(0);
     auto perDev = AudioStateManager::GetAudioStateManager().GetPreferredRecordCaptureDevice();
     EXPECT_NE(perDev->deviceId_, 0);
 
-    auto result = userSelectRouter.GetRecordCaptureDevice(sourceType, clientUID, sessionID);
+    auto result = userSelectRouter.GetRecordCaptureDevice(sourceType, clientUID, streamId);
     EXPECT_NE(result, nullptr);
 }
 
@@ -415,14 +415,14 @@ HWTEST(UserSelectRouterExtUnitTest, GetRecordCaptureDevice_007, TestSize.Level3)
     UserSelectRouter userSelectRouter;
     SourceType sourceType = SourceType::SOURCE_TYPE_MIC;
     int32_t clientUID = 1;
-    uint32_t sessionID = 678;
+    uint32_t streamId = 678;
     auto& audioStateManager = AudioStateManager::GetAudioStateManager();
     audioStateManager.preferredRecordCaptureDevice_->deviceId_ = 1;
     audioStateManager.preferredRecordCaptureDevice_->deviceUsage_ = MEDIA;
     auto perDev = AudioStateManager::GetAudioStateManager().GetPreferredRecordCaptureDevice();
     EXPECT_NE(perDev->deviceId_, 0);
 
-    auto result = userSelectRouter.GetRecordCaptureDevice(sourceType, clientUID, sessionID);
+    auto result = userSelectRouter.GetRecordCaptureDevice(sourceType, clientUID, streamId);
     EXPECT_NE(result, nullptr);
 }
 } // namespace AudioStandard

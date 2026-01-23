@@ -40,12 +40,12 @@ std::shared_ptr<AudioStreamDescriptor> AudioDefinitionsUnitTestUtil::GenerateCom
         AudioRendererInfo rendererInfo(CONTENT_TYPE_UNKNOWN, STREAM_USAGE_MOVIE);
         streamDesc = std::make_shared<AudioStreamDescriptor>(
             streamInfo, rendererInfo, appInfo);
-        streamDesc->sessionId_ = TEST_RENDERER_SESSION_ID;
+        streamDesc->streamId_ = TEST_RENDERER_STREAM_ID;
     } else {
         AudioCapturerInfo capturerInfo(SOURCE_TYPE_MIC, 0);
         streamDesc = std::make_shared<AudioStreamDescriptor>(
             streamInfo, capturerInfo, appInfo);
-        streamDesc->sessionId_ = TEST_CAPTURER_SESSION_ID;
+        streamDesc->streamId_ = TEST_CAPTURER_STREAM_ID;
     }
 
     return streamDesc;

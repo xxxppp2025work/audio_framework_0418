@@ -443,14 +443,14 @@ OHAudioBufferBase::InitializationInfo OHAudioBufferBase::GetInitializationInfo()
     return info;
 }
 
-uint32_t OHAudioBufferBase::GetSessionId()
+uint32_t OHAudioBufferBase::GetStreamId()()
 {
-    return sessionId_;
+    return streamId_;
 }
 
-int32_t OHAudioBufferBase::SetSessionId(uint32_t sessionId)
+int32_t OHAudioBufferBase::SetStreamId(uint32_t streamId)
 {
-    sessionId_ = sessionId;
+    streamId_ = streamId;
     return SUCCESS;
 }
 

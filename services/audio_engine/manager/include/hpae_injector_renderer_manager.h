@@ -35,16 +35,16 @@ public:
     HpaeInjectorRendererManager(HpaeSinkInfo &sinkInfo);
     virtual ~HpaeInjectorRendererManager();
     int32_t CreateStream(const HpaeStreamInfo &streamInfo) override;
-    int32_t DestroyStream(uint32_t sessionId) override;
+    int32_t DestroyStream(uint32_t streamId) override;
 
-    int32_t Start(uint32_t sessionId) override;
-    int32_t Pause(uint32_t sessionId) override;
-    int32_t Flush(uint32_t sessionId) override;
-    int32_t Drain(uint32_t sessionId) override;
-    int32_t Stop(uint32_t sessionId) override;
-    int32_t Release(uint32_t sessionId) override;
-    int32_t MoveStream(uint32_t sessionId, const std::string &sinkName) override;
-    int32_t MoveAllStream(const std::string &sinkName, const std::vector<uint32_t> &sessionIds,
+    int32_t Start(uint32_t streamId) override;
+    int32_t Pause(uint32_t streamId) override;
+    int32_t Flush(uint32_t streamId) override;
+    int32_t Drain(uint32_t streamId) override;
+    int32_t Stop(uint32_t streamId) override;
+    int32_t Release(uint32_t streamId) override;
+    int32_t MoveStream(uint32_t streamId, const std::string &sinkName) override;
+    int32_t MoveAllStream(const std::string &sinkName, const std::vector<uint32_t> &streamIds,
         MoveSessionType moveType = MOVE_ALL) override;
     int32_t SuspendStreamManager(bool isSuspend) override;
     int32_t StopManager() override;
@@ -57,21 +57,21 @@ public:
     bool IsRunning(void) override;
     bool IsMsgProcessing() override;
     bool DeactivateThread() override;
-    int32_t SetClientVolume(uint32_t sessionId, float volume) override;
-    int32_t SetRate(uint32_t sessionId, int32_t rate) override;
-    int32_t SetAudioEffectMode(uint32_t sessionId, int32_t effectMode) override;
-    int32_t GetAudioEffectMode(uint32_t sessionId, int32_t &effectMode) override;
-    int32_t SetPrivacyType(uint32_t sessionId, int32_t privacyType) override;
-    int32_t GetPrivacyType(uint32_t sessionId, int32_t &privacyType) override;
-    int32_t RegisterWriteCallback(uint32_t sessionId, const std::weak_ptr<IStreamCallback> &callback) override;
-    int32_t RegisterReadCallback(uint32_t sessionId, const std::weak_ptr<ICapturerStreamCallback> &callback) override;
+    int32_t SetClientVolume(uint32_t streamId, float volume) override;
+    int32_t SetRate(uint32_t streamId, int32_t rate) override;
+    int32_t SetAudioEffectMode(uint32_t streamId, int32_t effectMode) override;
+    int32_t GetAudioEffectMode(uint32_t streamId, int32_t &effectMode) override;
+    int32_t SetPrivacyType(uint32_t streamId, int32_t privacyType) override;
+    int32_t GetPrivacyType(uint32_t streamId, int32_t &privacyType) override;
+    int32_t RegisterWriteCallback(uint32_t streamId, const std::weak_ptr<IStreamCallback> &callback) override;
+    int32_t RegisterReadCallback(uint32_t streamId, const std::weak_ptr<ICapturerStreamCallback> &callback) override;
 
-    size_t GetWritableSize(uint32_t sessionId) override;
-    int32_t UpdateSpatializationState(uint32_t sessionId, bool spatializationEnabled,
+    size_t GetWritableSize(uint32_t streamId) override;
+    int32_t UpdateSpatializationState(uint32_t streamId, bool spatializationEnabled,
         bool headTrackingEnabled) override;
-    int32_t UpdateMaxLength(uint32_t sessionId, uint32_t maxLength) override;
+    int32_t UpdateMaxLength(uint32_t streamId, uint32_t maxLength) override;
     std::vector<SinkInput> GetAllSinkInputsInfo() override;
-    int32_t GetSinkInputInfo(uint32_t sessionId, HpaeSinkInputInfo &sinkInputInfo) override;
+    int32_t GetSinkInputInfo(uint32_t streamId, HpaeSinkInputInfo &sinkInputInfo) override;
     int32_t RefreshProcessClusterByDevice() override;
     HpaeSinkInfo GetSinkInfo() override;
 
@@ -79,29 +79,29 @@ public:
     int32_t AddAllNodesToSink(
         const std::vector<std::shared_ptr<HpaeSinkInputNode>> &sinkInputs, bool isConnect) override;
 
-    void OnNodeStatusUpdate(uint32_t sessionId, IOperation operation) override;
-    void OnFadeDone(uint32_t sessionId) override;
+    void OnNodeStatusUpdate(uint32_t streamId, IOperation operation) override;
+    void OnFadeDone(uint32_t streamId) override;
     void OnNotifyQueue() override;
     std::string GetThreadName() override;
     int32_t DumpSinkInfo() override;
     int32_t ReloadRenderManager(const HpaeSinkInfo &sinkInfo, bool isReload = false) override;
     std::string GetDeviceHDFDumpInfo() override;
-    int32_t SetLoudnessGain(uint32_t sessionId, float loudnessGain) override;
+    int32_t SetLoudnessGain(uint32_t streamId, float loudnessGain) override;
     int32_t SetSinkVirtualOutputNode(const std::shared_ptr<HpaeSinkVirtualOutputNode> &sinkVirtualOutputNode) override;
 private:
     void SendRequest(Request &&request, const std::string &funcName, bool isInit = false);
     void InitManager(bool isReload = false);
     int32_t CreateInputSession(const HpaeStreamInfo &streamInfo);
-    int32_t ConnectInputSession(const uint32_t &sessionId);
-    int32_t DisConnectInputSession(const uint32_t &sessionId);
-    void DeleteInputSession(const uint32_t &sessionId);
-    void MoveStreamSync(uint32_t sessionId, const std::string &sinkName);
+    int32_t ConnectInputSession(const uint32_t &streamId);
+    int32_t DisConnectInputSession(const uint32_t &streamId);
+    void DeleteInputSession(const uint32_t &streamId);
+    void MoveStreamSync(uint32_t streamId, const std::string &sinkName);
     void MoveAllStreamToNewSink(const std::string &sinkName, const std::vector<uint32_t>& moveIds,
         MoveSessionType moveType);
     void AddSingleNodeToSink(const std::shared_ptr<HpaeSinkInputNode> &node, bool isConnect = true);
-    bool SetSessionFade(uint32_t sessionId, IOperation operation);
-    void SetSessionState(uint32_t sessionId, HpaeSessionState state);
-    void TriggerStreamState(uint32_t sessionId, const std::shared_ptr<HpaeSinkInputNode> &inputNode);
+    bool SetSessionFade(uint32_t streamId, IOperation operation);
+    void SetSessionState(uint32_t streamId, HpaeSessionState state);
+    void TriggerStreamState(uint32_t streamId, const std::shared_ptr<HpaeSinkInputNode> &inputNode);
     bool CheckIsStreamRunning();
     void StopOuputNode();
 private:

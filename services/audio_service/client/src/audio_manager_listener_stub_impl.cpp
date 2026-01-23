@@ -96,7 +96,7 @@ int32_t AudioManagerListenerStubImpl::OnDataTransferStateChange(int32_t callback
 }
 
 int32_t AudioManagerListenerStubImpl::OnMuteStateChange(int32_t callbackId, int32_t uid,
-    uint32_t sessionId, bool isMuted)
+    uint32_t streamId, bool isMuted)
 {
     std::shared_ptr<AudioRendererDataTransferStateChangeCallback> callback = nullptr;
     std::unique_lock<std::mutex> lock(stateChangeMutex_);
@@ -105,7 +105,7 @@ int32_t AudioManagerListenerStubImpl::OnMuteStateChange(int32_t callbackId, int3
     callback = stateChangeCallbackMap_[callbackId].second;
     lock.unlock();
     CHECK_AND_RETURN_RET(callback != nullptr, SUCCESS);
-    callback->OnMuteStateChange(uid, sessionId, isMuted);
+    callback->OnMuteStateChange(uid, streamId, isMuted);
 
     return SUCCESS;
 }

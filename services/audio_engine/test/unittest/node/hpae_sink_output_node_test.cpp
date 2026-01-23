@@ -59,23 +59,23 @@ static void PreparePcmBufferInfo(PcmBufferInfo &bufferInfo)
 
 HWTEST_F(HpaeSinkOutputNodeTest, constructHpaeSinkOutputNode, TestSize.Level0)
 {
-    uint32_t sessionId = 10001;
+    uint32_t streamId = 10001;
     HpaeNodeInfo nodeInfo;
     PrepareNodeInfo(nodeInfo);
-    nodeInfo.sessionId = sessionId;
+    nodeInfo.streamId = streamId;
     std::shared_ptr<HpaeSinkOutputNode> hpaeSinkOutputNode = std::make_shared<HpaeSinkOutputNode>(nodeInfo);
     EXPECT_EQ(hpaeSinkOutputNode->GetSampleRate(), nodeInfo.samplingRate);
     EXPECT_EQ(hpaeSinkOutputNode->GetFrameLen(), nodeInfo.frameLen);
     EXPECT_EQ(hpaeSinkOutputNode->GetChannelCount(), nodeInfo.channels);
     EXPECT_EQ(hpaeSinkOutputNode->GetBitWidth(), nodeInfo.format);
-    EXPECT_EQ(hpaeSinkOutputNode->GetSessionId(), nodeInfo.sessionId);
+    EXPECT_EQ(hpaeSinkOutputNode->GetStreamId()(), nodeInfo.streamId);
 
     HpaeNodeInfo &retNi = hpaeSinkOutputNode->GetNodeInfo();
     EXPECT_EQ(retNi.samplingRate, nodeInfo.samplingRate);
     EXPECT_EQ(retNi.frameLen, nodeInfo.frameLen);
     EXPECT_EQ(retNi.channels, nodeInfo.channels);
     EXPECT_EQ(retNi.format, nodeInfo.format);
-    EXPECT_EQ(retNi.sessionId, nodeInfo.sessionId);
+    EXPECT_EQ(retNi.streamId, nodeInfo.streamId);
 }
 
 static int32_t TestRendererRenderFrame(const char *data, uint64_t len)

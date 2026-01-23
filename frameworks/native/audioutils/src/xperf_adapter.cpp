@@ -36,7 +36,7 @@ bool XperfAdapter::NeedNotifyXperf(StreamUsage usage)
         (usage == STREAM_USAGE_MOVIE));
 }
 
-void XperfAdapter::ReportStateChangeEventIfNeed(int32_t eventId, StreamUsage usage, uint32_t sessionId,
+void XperfAdapter::ReportStateChangeEventIfNeed(int32_t eventId, StreamUsage usage, uint32_t streamId,
     int32_t pid, int32_t uid)
 {
     if (!NeedNotifyXperf(usage)) {
@@ -45,7 +45,7 @@ void XperfAdapter::ReportStateChangeEventIfNeed(int32_t eventId, StreamUsage usa
     auto timeNow = std::chrono::system_clock::now();
     auto durationSinceEpochMs = std::chrono::duration_cast<std::chrono::milliseconds>(timeNow.time_since_epoch());
 
-    const std::string msg = "#UNIQUEID:" + std::to_string(sessionId) +
+    const std::string msg = "#UNIQUEID:" + std::to_string(streamId) +
     "#PID:" + std::to_string(pid) +
     "#BUNDLE_NAME:" + std::to_string(uid) +
     "#HAPPEN_TIME:" + std::to_string(durationSinceEpochMs.count()) +
@@ -54,12 +54,12 @@ void XperfAdapter::ReportStateChangeEventIfNeed(int32_t eventId, StreamUsage usa
     OHOS::HiviewDFX::XperfServiceClient::GetInstance().NotifyToXperf(HiviewDFX::DomainId::AUDIO, eventId, msg);
 }
 
-void XperfAdapter::ReportFaultEvent(int32_t faultcode, uint32_t uid, uint32_t sessionId)
+void XperfAdapter::ReportFaultEvent(int32_t faultcode, uint32_t uid, uint32_t streamId)
 {
     auto timeNow = std::chrono::system_clock::now();
     auto durationSinceEpochMs = std::chrono::duration_cast<std::chrono::milliseconds>(timeNow.time_since_epoch());
 
-    const std::string msg = "#UNIQUEID:" + std::to_string(sessionId) +
+    const std::string msg = "#UNIQUEID:" + std::to_string(streamId) +
     "#FAULT_ID:" + std::to_string(0) +
     "#FAULT_CODE:" + std::to_string(faultcode) +
     "#HAPPEN_TIME:" + std::to_string(durationSinceEpochMs.count());

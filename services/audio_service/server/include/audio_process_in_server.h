@@ -71,7 +71,7 @@ public:
     int32_t ResolveBufferBaseAndGetServerSpanSize(std::shared_ptr<OHAudioBufferBase> &buffer,
         uint32_t &spanSizeInFrame) override;
 
-    int32_t GetSessionId(uint32_t &sessionId) override;
+    int32_t GetStreamId()(uint32_t &streamId) override;
 
     int32_t Start() override;
 
@@ -95,7 +95,7 @@ public:
 
     int32_t SetUnderrunCount(uint32_t underrunCnt) override;
 
-    int32_t SaveAdjustStreamVolumeInfo(float volume, uint32_t sessionId, const std::string& adjustTime,
+    int32_t SaveAdjustStreamVolumeInfo(float volume, uint32_t streamId, const std::string& adjustTime,
         uint32_t code) override;
 
     int32_t RegisterProcessCb(const sptr<IRemoteObject>& object) override;
@@ -131,7 +131,7 @@ public:
 
     void SetNonInterruptMute(const bool muteFlag);
     bool GetMuteState() override;
-    uint32_t GetSessionId();
+    uint32_t GetStreamId()();
     int32_t GetStandbyStatus(bool &isStandby, int64_t &enterStandbyTime);
 
     // for inner-cap
@@ -197,7 +197,7 @@ private:
     void RendererConvertServer(BufferDesc &buffer);
 
     bool CheckBGCapturer();
-    void WriterRenderStreamStandbySysEvent(uint32_t sessionId, int32_t standby);
+    void WriterRenderStreamStandbySysEvent(uint32_t streamId, int32_t standby);
     void ReportDataToResSched(std::unordered_map<std::string, std::string> payload, uint32_t type);
     void NotifyXperfOnPlayback(AudioMode audioMode, XperfEventId eventId);
 
@@ -230,7 +230,7 @@ private:
     bool needCheckBackground_ = false;
     bool isMicIndicatorOn_ = false;
 
-    uint32_t sessionId_ = 0;
+    uint32_t streamId_ = 0;
     std::atomic<bool> isInited_ = false;
     std::atomic<StreamStatus> *streamStatus_ = nullptr;
     std::mutex statusLock_;

@@ -26,7 +26,7 @@ typedef struct {
 } HpaeSinkSourceInfo;
 
 typedef struct {
-    uint32_t sessionId;
+    uint32_t streamId;
     std::string deviceName;
     int32_t uid;
     int32_t pid;

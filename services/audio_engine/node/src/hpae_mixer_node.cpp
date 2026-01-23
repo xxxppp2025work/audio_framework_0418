@@ -247,7 +247,7 @@ void HpaeMixerNode::DrainProcess()
     }
 }
 
-uint64_t HpaeMixerNode::GetLatency(uint32_t sessionId)
+uint64_t HpaeMixerNode::GetLatency(uint32_t streamId)
 {
     CHECK_AND_RETURN_RET(limiter_ != nullptr, 0);
     return limiter_->GetLatency() * AUDIO_US_PER_MS;

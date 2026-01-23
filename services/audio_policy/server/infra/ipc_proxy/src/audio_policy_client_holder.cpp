@@ -151,28 +151,28 @@ void AudioPolicyClientHolder::OnCapturerStateChange(
     audioPolicyClient_->OnCapturerStateChange(audioCapturerChangeInfos);
 }
 
-void AudioPolicyClientHolder::OnRendererDeviceChange(const uint32_t sessionId,
+void AudioPolicyClientHolder::OnRendererDeviceChange(const uint32_t streamId,
     const AudioDeviceDescriptor &deviceInfo, const AudioStreamDeviceChangeReasonExt reason)
 {
     CHECK_AND_RETURN_LOG(audioPolicyClient_ != nullptr, "audioPolicyClient_ is nullptr.");
     AudioDeviceDescriptor::ClientInfo clientInfo { apiVersion_ };
     clientInfo.isSupportedNearlink_ = isSupportedNearlink_;
     deviceInfo.SetClientInfo(clientInfo);
-    audioPolicyClient_->OnRendererDeviceChange(sessionId, deviceInfo, reason);
+    audioPolicyClient_->OnRendererDeviceChange(streamId, deviceInfo, reason);
 }
 
-void AudioPolicyClientHolder::OnRecreateRendererStreamEvent(const uint32_t sessionId, const int32_t streamFlag,
+void AudioPolicyClientHolder::OnRecreateRendererStreamEvent(const uint32_t streamId, const int32_t streamFlag,
     const AudioStreamDeviceChangeReasonExt reason)
 {
     CHECK_AND_RETURN_LOG(audioPolicyClient_ != nullptr, "audioPolicyClient_ is nullptr.");
-    audioPolicyClient_->OnRecreateRendererStreamEvent(sessionId, streamFlag, reason);
+    audioPolicyClient_->OnRecreateRendererStreamEvent(streamId, streamFlag, reason);
 }
 
-void AudioPolicyClientHolder::OnRecreateCapturerStreamEvent(const uint32_t sessionId, const int32_t streamFlag,
+void AudioPolicyClientHolder::OnRecreateCapturerStreamEvent(const uint32_t streamId, const int32_t streamFlag,
     const AudioStreamDeviceChangeReasonExt reason)
 {
     CHECK_AND_RETURN_LOG(audioPolicyClient_ != nullptr, "audioPolicyClient_ is nullptr.");
-    audioPolicyClient_->OnRecreateCapturerStreamEvent(sessionId, streamFlag, reason);
+    audioPolicyClient_->OnRecreateCapturerStreamEvent(streamId, streamFlag, reason);
 }
 
 void AudioPolicyClientHolder::OnHeadTrackingDeviceChange(const std::unordered_map<std::string, bool> &changeInfo)

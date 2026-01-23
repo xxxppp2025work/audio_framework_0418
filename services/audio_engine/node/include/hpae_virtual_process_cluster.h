@@ -36,10 +36,10 @@ public:
     int32_t SetupAudioLimiter();
 
     size_t GetConnectSinkInputNum();
-    std::shared_ptr<HpaeGainNode> GetGainNodeById(const uint32_t &sessionId);
+    std::shared_ptr<HpaeGainNode> GetGainNodeById(const uint32_t &streamId);
 private:
-    void CreateGainNode(uint32_t sessionId, const HpaeNodeInfo &preNodeInfo);
-    void CreateConverterNode(uint32_t sessionId, const HpaeNodeInfo &preNodeInfo);
+    void CreateGainNode(uint32_t streamId, const HpaeNodeInfo &preNodeInfo);
+    void CreateConverterNode(uint32_t streamId, const HpaeNodeInfo &preNodeInfo);
 
     std::shared_ptr<HpaeMixerNode> mixerNode_ = nullptr;
     std::unordered_map<uint32_t, std::shared_ptr<HpaeAudioFormatConverterNode>> idConverterMap_;

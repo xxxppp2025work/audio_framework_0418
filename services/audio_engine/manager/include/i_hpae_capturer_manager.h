@@ -29,15 +29,15 @@ class IHpaeCapturerManager : public HpaeStreamManager {
 public:
     virtual ~IHpaeCapturerManager() {}
     virtual int32_t CreateStream(const HpaeStreamInfo& streamInfo) = 0;
-    virtual int32_t DestroyStream(uint32_t sessionId) = 0;
+    virtual int32_t DestroyStream(uint32_t streamId) = 0;
 
-    virtual int32_t Start(uint32_t sessionId) = 0;
-    virtual int32_t Pause(uint32_t sessionId) = 0;
-    virtual int32_t Flush(uint32_t sessionId) = 0;
-    virtual int32_t Drain(uint32_t sessionId) = 0;
-    virtual int32_t Stop(uint32_t sessionId) = 0;
-    virtual int32_t Release(uint32_t sessionId) = 0;
-    virtual int32_t SetStreamMute(uint32_t sessionId, bool isMute) = 0;
+    virtual int32_t Start(uint32_t streamId) = 0;
+    virtual int32_t Pause(uint32_t streamId) = 0;
+    virtual int32_t Flush(uint32_t streamId) = 0;
+    virtual int32_t Drain(uint32_t streamId) = 0;
+    virtual int32_t Stop(uint32_t streamId) = 0;
+    virtual int32_t Release(uint32_t streamId) = 0;
+    virtual int32_t SetStreamMute(uint32_t streamId, bool isMute) = 0;
     virtual void Process() = 0;
     virtual void HandleMsg() = 0;
     virtual int32_t Init(bool isReload = false) = 0;
@@ -47,9 +47,9 @@ public:
     virtual bool IsMsgProcessing() = 0;
     virtual bool DeactivateThread() = 0;
     
-    virtual int32_t RegisterReadCallback(uint32_t sessionId,
+    virtual int32_t RegisterReadCallback(uint32_t streamId,
         const std::weak_ptr<ICapturerStreamCallback> &callback) = 0;
-    virtual int32_t GetSourceOutputInfo(uint32_t sessionId, HpaeSourceOutputInfo &sourceOutputInfo) = 0;
+    virtual int32_t GetSourceOutputInfo(uint32_t streamId, HpaeSourceOutputInfo &sourceOutputInfo) = 0;
     virtual HpaeSourceInfo GetSourceInfo() = 0;
     virtual std::vector<SourceOutput> GetAllSourceOutputsInfo() = 0;
     virtual int32_t AddNodeToSource(const HpaeCaptureMoveInfo &moveInfo) = 0;

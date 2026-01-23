@@ -632,9 +632,9 @@ int32_t AudioSystemManager::SetForegroundList(const std::vector<std::string> &li
     return AudioSystemClientEngineManager::GetInstance().SetForegroundList(list);
 }
 
-int32_t AudioSystemManager::GetStandbyStatus(uint32_t sessionId, bool &isStandby, int64_t &enterStandbyTime)
+int32_t AudioSystemManager::GetStandbyStatus(uint32_t streamId, bool &isStandby, int64_t &enterStandbyTime)
 {
-    return AudioSystemClientEngineManager::GetInstance().GetStandbyStatus(sessionId, isStandby, enterStandbyTime);
+    return AudioSystemClientEngineManager::GetInstance().GetStandbyStatus(streamId, isStandby, enterStandbyTime);
 }
 
 #ifdef HAS_FEATURE_INNERCAPTURER
@@ -649,20 +649,20 @@ int32_t AudioSystemManager::ReleaseCaptureLimit(int32_t innerCapId)
 }
 #endif
 
-int32_t AudioSystemManager::GenerateSessionId(uint32_t &sessionId)
+int32_t AudioSystemManager::GenerateSessionId(uint32_t &streamId)
 {
-    return AudioSystemClientEngineManager::GetInstance().GenerateSessionId(sessionId);
+    return AudioSystemClientEngineManager::GetInstance().GenerateSessionId(streamId);
 }
 
-int32_t AudioSystemManager::SetAudioInterruptCallback(const uint32_t sessionID,
+int32_t AudioSystemManager::SetAudioInterruptCallback(const uint32_t streamId,
     const std::shared_ptr<AudioInterruptCallback> &callback, uint32_t clientUid, const int32_t zoneID)
 {
-    return AudioInterruptClientManager::GetInstance().SetAudioInterruptCallback(sessionID, callback, clientUid, zoneID);
+    return AudioInterruptClientManager::GetInstance().SetAudioInterruptCallback(streamId, callback, clientUid, zoneID);
 }
 
-int32_t AudioSystemManager::UnsetAudioInterruptCallback(const int32_t zoneId, const uint32_t sessionId)
+int32_t AudioSystemManager::UnsetAudioInterruptCallback(const int32_t zoneId, const uint32_t streamId)
 {
-    return AudioInterruptClientManager::GetInstance().UnsetAudioInterruptCallback(zoneId, sessionId);
+    return AudioInterruptClientManager::GetInstance().UnsetAudioInterruptCallback(zoneId, streamId);
 }
 
 int32_t AudioSystemManager::SetAudioManagerInterruptCallback(const std::shared_ptr<AudioManagerCallback> &callback)
@@ -799,9 +799,9 @@ int32_t AudioSystemManager::SetCallDeviceActive(DeviceType deviceType, bool flag
     return AudioSystemClientPolicyManager::GetInstance().SetCallDeviceActive(deviceType, flag, address, clientUid);
 }
 
-uint32_t AudioSystemManager::GetEffectLatency(const std::string &sessionId)
+uint32_t AudioSystemManager::GetEffectLatency(const std::string &streamId)
 {
-    return AudioSystemClientEngineManager::GetInstance().GetEffectLatency(sessionId);
+    return AudioSystemClientEngineManager::GetInstance().GetEffectLatency(streamId);
 }
 
 int32_t AudioSystemManager::DisableSafeMediaVolume()
@@ -974,9 +974,9 @@ std::shared_ptr<WorkgroupPrioRecorder> AudioSystemManager::GetRecorderByGrpId(in
     return WorkgroupPrioRecorderManager::GetInstance().GetRecorderByGrpId(grpId);
 }
 
-int32_t AudioSystemManager::GetVolumeBySessionId(const uint32_t &sessionId, float &volume)
+int32_t AudioSystemManager::GetVolumeByStreamId(const uint32_t &streamId, float &volume)
 {
-    return AudioStreamClientManager::GetInstance().GetVolumeBySessionId(sessionId, volume);
+    return AudioStreamClientManager::GetInstance().GetVolumeByStreamId(streamId, volume);
 }
 
 void AudioSystemManager::CleanUpResource()

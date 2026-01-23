@@ -124,11 +124,11 @@ HWTEST_F(AudioMicrophoneDescriptorUnitTest, AddAudioCapturerMicrophoneDescriptor
     std::shared_ptr<AudioMicrophoneDescriptor> descriptor = std::make_shared<AudioMicrophoneDescriptor>();
 
     DeviceType devType = DeviceType::DEVICE_TYPE_NONE;
-    int32_t sessionId = 0;
+    int32_t streamId = 0;
 
-    descriptor->AddAudioCapturerMicrophoneDescriptor(sessionId, devType);
+    descriptor->AddAudioCapturerMicrophoneDescriptor(streamId, devType);
     auto& descriptorMap = descriptor->audioCaptureMicrophoneDescriptor_;
-    auto it = descriptorMap.find(sessionId);
+    auto it = descriptorMap.find(streamId);
     ASSERT_NE(it, descriptorMap.end());
 
     auto desc = it->second;
@@ -201,36 +201,36 @@ HWTEST_F(AudioMicrophoneDescriptorUnitTest, RemoveAudioCapturerMicrophoneDescrip
 }
 
 /**
- * @tc.name  : Test GetAudioCapturerMicrophoneDescriptors with existing sessionId.
+ * @tc.name  : Test GetAudioCapturerMicrophoneDescriptors with existing streamId.
  * @tc.number: GetAudioCapturerMicrophoneDescriptors_001
- * @tc.desc  : Verify that the microphone descriptor is returned when sessionId exists.
+ * @tc.desc  : Verify that the microphone descriptor is returned when streamId exists.
  */
 HWTEST_F(AudioMicrophoneDescriptorUnitTest, GetAudioCapturerMicrophoneDescriptors_001, TestSize.Level4)
 {
     std::shared_ptr<AudioMicrophoneDescriptor> descriptor = std::make_shared<AudioMicrophoneDescriptor>();
 
-    int32_t sessionId = 12345;
+    int32_t streamId = 12345;
     sptr<MicrophoneDescriptor> expectedDesc = new MicrophoneDescriptor(1, DEVICE_TYPE_EARPIECE);
-    descriptor->audioCaptureMicrophoneDescriptor_[sessionId] = expectedDesc;
+    descriptor->audioCaptureMicrophoneDescriptor_[streamId] = expectedDesc;
 
-    std::vector<sptr<MicrophoneDescriptor>> result = descriptor->GetAudioCapturerMicrophoneDescriptors(sessionId);
+    std::vector<sptr<MicrophoneDescriptor>> result = descriptor->GetAudioCapturerMicrophoneDescriptors(streamId);
 
     EXPECT_EQ(result.size(), 1);
     EXPECT_EQ(result[0]->deviceType_, expectedDesc->deviceType_);
 }
 
 /**
- * @tc.name  : Test GetAudioCapturerMicrophoneDescriptors with non-existing sessionId.
+ * @tc.name  : Test GetAudioCapturerMicrophoneDescriptors with non-existing streamId.
  * @tc.number: GetAudioCapturerMicrophoneDescriptors_002
- * @tc.desc  : Verify that an empty list is returned when sessionId does not exist.
+ * @tc.desc  : Verify that an empty list is returned when streamId does not exist.
  */
 HWTEST_F(AudioMicrophoneDescriptorUnitTest, GetAudioCapturerMicrophoneDescriptors_002, TestSize.Level4)
 {
     std::shared_ptr<AudioMicrophoneDescriptor> descriptor = std::make_shared<AudioMicrophoneDescriptor>();
 
-    int32_t sessionId = 99999;
+    int32_t streamId = 99999;
 
-    std::vector<sptr<MicrophoneDescriptor>> result = descriptor->GetAudioCapturerMicrophoneDescriptors(sessionId);
+    std::vector<sptr<MicrophoneDescriptor>> result = descriptor->GetAudioCapturerMicrophoneDescriptors(streamId);
 
     EXPECT_TRUE(result.empty());
 }
@@ -246,7 +246,7 @@ HWTEST_F(AudioMicrophoneDescriptorUnitTest, RemoveAudioCapturerMicrophoneDescrip
     std::shared_ptr<AudioCapturerChangeInfo> info = std::make_shared<AudioCapturerChangeInfo>();
     info->clientUID = 1;
     info->createrUID = 1;
-    info->sessionId = 1;
+    info->streamId = 1;
     descriptor->audioCaptureMicrophoneDescriptor_[1] = new OHOS::AudioStandard::MicrophoneDescriptor();
     AudioStreamCollector::GetAudioStreamCollector().audioCapturerChangeInfos_.push_back(info);
     int32_t uid = 1;

@@ -157,22 +157,22 @@ HWTEST(AudioCoreServiceUtilsTest, SortOutputStreamDescsForUsage_001, TestSize.Le
     
     std::shared_ptr<AudioStreamDescriptor> streamDescOne = std::make_shared<AudioStreamDescriptor>();
     streamDescOne->rendererInfo_.streamUsage = STREAM_USAGE_MEDIA;
-    streamDescOne->sessionId_ = TEST_STREAM_1_SESSION_ID;
+    streamDescOne->streamId_ = TEST_STREAM_1_SESSION_ID;
     outputStreamDescs.push_back(streamDescOne);
     
     std::shared_ptr<AudioStreamDescriptor> streamDescTwo = std::make_shared<AudioStreamDescriptor>();
     streamDescTwo->rendererInfo_.streamUsage = STREAM_USAGE_VOICE_RINGTONE;
-    streamDescTwo->sessionId_ = TEST_STREAM_2_SESSION_ID;
+    streamDescTwo->streamId_ = TEST_STREAM_2_SESSION_ID;
     outputStreamDescs.push_back(streamDescTwo);
 
     std::shared_ptr<AudioStreamDescriptor> streamDescThree = std::make_shared<AudioStreamDescriptor>();
     streamDescThree->rendererInfo_.streamUsage = STREAM_USAGE_VOICE_COMMUNICATION;
-    streamDescThree->sessionId_ = TEST_STREAM_3_SESSION_ID;
+    streamDescThree->streamId_ = TEST_STREAM_3_SESSION_ID;
     outputStreamDescs.push_back(streamDescThree);
 
-    EXPECT_EQ(outputStreamDescs.front()->sessionId_, TEST_STREAM_1_SESSION_ID);
+    EXPECT_EQ(outputStreamDescs.front()->streamId_, TEST_STREAM_1_SESSION_ID);
     AudioCoreServiceUtils::SortOutputStreamDescsForUsage(outputStreamDescs);
-    EXPECT_EQ(outputStreamDescs.front()->sessionId_, TEST_STREAM_3_SESSION_ID);
+    EXPECT_EQ(outputStreamDescs.front()->streamId_, TEST_STREAM_3_SESSION_ID);
 }
 
 /**
@@ -186,17 +186,17 @@ HWTEST(AudioCoreServiceUtilsTest, SortOutputStreamDescsForUsage_002, TestSize.Le
     
     std::shared_ptr<AudioStreamDescriptor> streamDescOne = std::make_shared<AudioStreamDescriptor>();
     streamDescOne->rendererInfo_.streamUsage = STREAM_USAGE_MEDIA;
-    streamDescOne->sessionId_ = TEST_STREAM_1_SESSION_ID;
+    streamDescOne->streamId_ = TEST_STREAM_1_SESSION_ID;
     outputStreamDescs.push_back(streamDescOne);
     
     std::shared_ptr<AudioStreamDescriptor> streamDescTwo = std::make_shared<AudioStreamDescriptor>();
     streamDescTwo->rendererInfo_.streamUsage = STREAM_USAGE_VOICE_RINGTONE;
-    streamDescTwo->sessionId_ =TEST_STREAM_2_SESSION_ID;
+    streamDescTwo->streamId_ =TEST_STREAM_2_SESSION_ID;
     outputStreamDescs.push_back(streamDescTwo);
 
-    EXPECT_EQ(outputStreamDescs.front()->sessionId_, TEST_STREAM_1_SESSION_ID);
+    EXPECT_EQ(outputStreamDescs.front()->streamId_, TEST_STREAM_1_SESSION_ID);
     AudioCoreServiceUtils::SortOutputStreamDescsForUsage(outputStreamDescs);
-    EXPECT_EQ(outputStreamDescs.front()->sessionId_, TEST_STREAM_2_SESSION_ID);
+    EXPECT_EQ(outputStreamDescs.front()->streamId_, TEST_STREAM_2_SESSION_ID);
 }
 } // namespace AudioStandard
 } // namespace OHOS

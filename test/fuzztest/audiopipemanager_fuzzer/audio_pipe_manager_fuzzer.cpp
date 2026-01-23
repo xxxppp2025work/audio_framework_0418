@@ -201,7 +201,7 @@ void GetStreamDescByIdFuzzTest(FuzzedDataProvider& fdp)
 
     std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
     std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
-    desc->sessionId_ = GetData<uint32_t>();
+    desc->streamId_ = GetData<uint32_t>();
     pipeInfo->streamDescriptors_.push_back(desc);
     audioPipeManager->AddAudioPipeInfo(pipeInfo);
 
@@ -225,8 +225,8 @@ void IsModemCommunicationIdExistFuzzTest(FuzzedDataProvider& fdp)
     if (audioPipeManager == nullptr) {
         return;
     }
-    uint32_t sessionId = GetData<uint32_t>();
-    audioPipeManager->IsModemCommunicationIdExist(sessionId);
+    uint32_t streamId = GetData<uint32_t>();
+    audioPipeManager->IsModemCommunicationIdExist(streamId);
 }
 
 void GetModemCommunicationStreamDescByIdFuzzTest(FuzzedDataProvider& fdp)
@@ -235,13 +235,13 @@ void GetModemCommunicationStreamDescByIdFuzzTest(FuzzedDataProvider& fdp)
     if (audioPipeManager == nullptr) {
         return;
     }
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     audioPipeManager->modemCommunicationIdMap_.clear();
-    audioPipeManager->GetModemCommunicationStreamDescById(sessionId);
+    audioPipeManager->GetModemCommunicationStreamDescById(streamId);
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     audioPipeManager->modemCommunicationIdMap_.clear();
-    audioPipeManager->AddModemCommunicationId(sessionId, streamDesc);
-    audioPipeManager->GetModemCommunicationStreamDescById(sessionId);
+    audioPipeManager->AddModemCommunicationId(streamId, streamDesc);
+    audioPipeManager->GetModemCommunicationStreamDescById(streamId);
 }
 
 void GetPipeinfoByNameAndFlagFuzzTest(FuzzedDataProvider& fdp)
@@ -266,7 +266,7 @@ void GetModuleNameBySessionIdFuzzTest(FuzzedDataProvider& fdp)
     std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
     pipeInfo->moduleInfo_.name = "TestAdapter";
     std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
-    desc->sessionId_ = GetData<uint32_t>();
+    desc->streamId_ = GetData<uint32_t>();
     desc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     desc->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_SPEAKER;
     pipeInfo->streamDescriptors_.push_back(desc);
@@ -283,7 +283,7 @@ void GetProcessDeviceInfoBySessionIdFuzzTest(FuzzedDataProvider& fdp)
 
     std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
     std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
-    desc->sessionId_ = GetData<uint32_t>();
+    desc->streamId_ = GetData<uint32_t>();
     desc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     desc->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_SPEAKER;
     pipeInfo->streamDescriptors_.push_back(desc);
@@ -333,7 +333,7 @@ void GetStreamDescByIdInnerFuzzTest(FuzzedDataProvider& fdp)
 
     std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
     std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
-    desc->sessionId_ = GetData<uint32_t>();
+    desc->streamId_ = GetData<uint32_t>();
     pipeInfo->streamDescriptors_.push_back(desc);
     audioPipeManager->AddAudioPipeInfo(pipeInfo);
 
@@ -420,10 +420,10 @@ void PcmOffloadSessionCountFuzzTest(FuzzedDataProvider& fdp)
 void AddModemCommunicationIdFuzzTest(FuzzedDataProvider& fdp)
 {
     auto audioPipeManager = AudioPipeManager::GetPipeManager();
-    uint32_t sessionId = 99999;
+    uint32_t streamId = 99999;
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     audioPipeManager->modemCommunicationIdMap_.clear();
-    audioPipeManager->AddModemCommunicationId(sessionId, streamDesc);
+    audioPipeManager->AddModemCommunicationId(streamId, streamDesc);
 
     audioPipeManager->GetModemCommunicationMap();
 }
@@ -431,11 +431,11 @@ void AddModemCommunicationIdFuzzTest(FuzzedDataProvider& fdp)
 void RemoveModemCommunicationIdFuzzTest(FuzzedDataProvider& fdp)
 {
     auto audioPipeManager = AudioPipeManager::GetPipeManager();
-    uint32_t sessionId = 12345;
+    uint32_t streamId = 12345;
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
 
-    audioPipeManager->modemCommunicationIdMap_[sessionId] = streamDesc;
-    audioPipeManager->RemoveModemCommunicationId(sessionId);
+    audioPipeManager->modemCommunicationIdMap_[streamId] = streamDesc;
+    audioPipeManager->RemoveModemCommunicationId(streamId);
     audioPipeManager->GetModemCommunicationMap();
 }
 

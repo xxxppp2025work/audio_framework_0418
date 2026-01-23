@@ -61,8 +61,8 @@ void AudioProcessInServerExecute(FuzzedDataProvider &provider)
     audioStreamInfo.channelLayout = CH_LAYOUT_STEREO;
     audioProcessInServer->ConfigProcessBuffer(totalSizeInFrame, spanSizeInFrame, audioStreamInfo);
     audioProcessInServer->Start();
-    uint32_t sessionId =  provider.ConsumeIntegral<uint32_t>();
-    audioProcessInServer->GetSessionId(sessionId);
+    uint32_t streamId =  provider.ConsumeIntegral<uint32_t>();
+    audioProcessInServer->GetStreamId()(streamId);
     bool skipForce = provider.ConsumeBool();
     audioProcessInServer->SetDefaultOutputDevice(g_fuzzUtils.GetData<DeviceType>(), skipForce);
     int32_t tid = provider.ConsumeIntegral<int32_t>();
@@ -76,10 +76,10 @@ void AudioProcessInServerExecute(FuzzedDataProvider &provider)
     uint32_t underrunCnt = provider.ConsumeIntegral<uint32_t>();
     audioProcessInServer->SetUnderrunCount(underrunCnt);
     float volume = provider.ConsumeFloatingPoint<float>();
-    uint32_t sessionId1 = provider.ConsumeIntegral<uint32_t>();
+    uint32_t streamId1 = provider.ConsumeIntegral<uint32_t>();
     std::string adjustTime = provider.ConsumeRandomLengthString();
     uint32_t code = provider.ConsumeIntegral<uint32_t>();
-    audioProcessInServer->SaveAdjustStreamVolumeInfo(volume, sessionId1, adjustTime, code);
+    audioProcessInServer->SaveAdjustStreamVolumeInfo(volume, streamId1, adjustTime, code);
     audioProcessInServer->SetRebuildFlag();
     bool keepRunning = provider.ConsumeBool();
     audioProcessInServer->GetServerKeepRunning(keepRunning);

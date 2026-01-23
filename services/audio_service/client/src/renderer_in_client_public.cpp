@@ -102,8 +102,8 @@ RendererInClientInner::~RendererInClientInner()
 int32_t RendererInClientInner::OnOperationHandled(Operation operation, int64_t result)
 {
     Trace trace(traceTag_ + " OnOperationHandled:" + std::to_string(static_cast<int>(operation)));
-    HILOG_COMM_INFO("[OnOperationHandled]sessionId %{public}d recv operation:%{public}d result:%{public}" PRId64".",
-        sessionId_, static_cast<int>(operation), result);
+    HILOG_COMM_INFO("[OnOperationHandled]streamId %{public}d recv operation:%{public}d result:%{public}" PRId64".",
+        streamId_, static_cast<int>(operation), result);
     if (operation == SET_OFFLOAD_ENABLE) {
         AUDIO_INFO_LOG("SET_OFFLOAD_ENABLE result:%{public}" PRId64".", result);
         if (!offloadEnable_ && static_cast<bool>(result)) {
@@ -171,7 +171,7 @@ void RendererInClientInner::SetPlaybackCaptureStartStateCallback(
     return;
 }
  
-int32_t RendererInClientInner::RequestUserPrivacyAuthority(uint32_t sessionId)
+int32_t RendererInClientInner::RequestUserStreamAuthority(uint32_t streamId)
 {
     AUDIO_ERR_LOG("Unsupported operation!");
     return ERR_NOT_SUPPORTED;
@@ -285,11 +285,11 @@ int32_t RendererInClientInner::GetAudioStreamInfo(AudioStreamParams &info)
     return SUCCESS;
 }
 
-int32_t RendererInClientInner::GetAudioSessionID(uint32_t &sessionID)
+int32_t RendererInClientInner::GetAudioStreamID(uint32_t &streamId)
 {
     CHECK_AND_RETURN_RET_LOG((state_ != RELEASED) && (state_ != NEW), ERR_ILLEGAL_STATE,
         "State error %{public}d", state_.load());
-    sessionID = sessionId_;
+    streamId = streamId_;
     return SUCCESS;
 }
 
@@ -488,8 +488,8 @@ int32_t RendererInClientInner::SetAudioStreamType(AudioStreamType audioStreamTyp
 int32_t RendererInClientInner::SetVolume(float volume)
 {
     Trace trace("RendererInClientInner::SetVolume:" + std::to_string(volume));
-    AUDIO_INFO_LOG("[%{public}s]sessionId:%{public}d volume:%{public}f", (offloadEnable_ ? "offload" : "normal"),
-        sessionId_, volume);
+    AUDIO_INFO_LOG("[%{public}s]streamId:%{public}d volume:%{public}f", (offloadEnable_ ? "offload" : "normal"),
+        streamId_, volume);
 #ifdef MULTI_ALARM_LEVEL
     if (eStreamType_ == STREAM_ANNOUNCEMENT || eStreamType_ == STREAM_EMERGENCY) {
         AUDIO_INFO_LOG("streamType:%{public}d not support to set volume", eStreamType_);
@@ -522,8 +522,8 @@ float RendererInClientInner::GetVolume()
 
 int32_t RendererInClientInner::SetLoudnessGain(float loudnessGain)
 {
-    AUDIO_INFO_LOG("[%{public}s]sessionId:%{public}d loudnessGain:%{public}f", (offloadEnable_ ? "offload" : "normal"),
-        sessionId_, loudnessGain);
+    AUDIO_INFO_LOG("[%{public}s]streamId:%{public}d loudnessGain:%{public}f", (offloadEnable_ ? "offload" : "normal"),
+        streamId_, loudnessGain);
     CHECK_AND_RETURN_RET_LOG(loudnessGain <= MAX_LOUDNESS_GAIN && loudnessGain >= MIN_LOUDNESS_GAIN, ERR_INVALID_PARAM,
         "SetLoudnessGain with invalid volume %{public}f", loudnessGain);
     loudnessGain_ = loudnessGain;
@@ -544,7 +544,7 @@ float RendererInClientInner::GetLoudnessGain()
 int32_t RendererInClientInner::SetDuckVolume(float volume)
 {
     Trace trace("RendererInClientInner::SetDuckVolume:" + std::to_string(volume));
-    AUDIO_INFO_LOG("sessionId:%{public}d SetDuck:%{public}f", sessionId_, volume);
+    AUDIO_INFO_LOG("streamId:%{public}d SetDuck:%{public}f", streamId_, volume);
     if (volume < 0.0 || volume > 1.0) {
         AUDIO_ERR_LOG("SetDuckVolume with invalid volume %{public}f", volume);
         return ERR_INVALID_PARAM;
@@ -569,7 +569,7 @@ float RendererInClientInner::GetDuckVolume()
 int32_t RendererInClientInner::SetMute(bool mute, StateChangeCmdType cmdType)
 {
     Trace trace("RendererInClientInner::SetMute:" + std::to_string(mute));
-    AUDIO_INFO_LOG("sessionId:%{public}d SetMute:%{public}d", sessionId_, mute);
+    AUDIO_INFO_LOG("streamId:%{public}d SetMute:%{public}d", streamId_, mute);
     if (mute) {
         mutePlaying_ = true;
     } else {
@@ -681,7 +681,7 @@ void RendererInClientInner::OnFirstFrameWriting()
 
 bool RendererInClientInner::DoHdiSetSpeed(float speed, bool force)
 {
-    AUDIO_INFO_LOG("set speed to hdi, sessionId: %{public}d, speed: %{public}f", sessionId_, speed);
+    AUDIO_INFO_LOG("set speed to hdi, streamId: %{public}d, speed: %{public}f", streamId_, speed);
     CHECK_AND_RETURN_RET_LOG(ipcStream_ != nullptr, true, "ipcStream is not inited!");
     CHECK_AND_RETURN_RET_LOG(force || !isEqual(speed, hdiSpeed_), true, "forbid duplicate set speed");
     ipcStream_->SetSpeed(speed);
@@ -765,7 +765,7 @@ void RendererInClientInner::InitCallbackLoop()
         strongRef->SetCallbackLoopTid(gettid());
         if (strongRef != nullptr) {
             strongRef->cbThreadCv_.notify_one();
-            AUDIO_INFO_LOG("WriteCallbackFunc start, sessionID :%{public}d", strongRef->sessionId_);
+            AUDIO_INFO_LOG("WriteCallbackFunc start, streamId :%{public}d", strongRef->streamId_);
         } else {
             HILOG_COMM_WARN("[InitCallbackLoop]Strong ref is nullptr, could cause error");
         }
@@ -780,7 +780,7 @@ void RendererInClientInner::InitCallbackLoop()
             keepRunning = strongRef->WriteCallbackFunc(); // Main operation in callback loop
         }
         if (strongRef != nullptr) {
-            AUDIO_INFO_LOG("CBThread end sessionID :%{public}d", strongRef->sessionId_);
+            AUDIO_INFO_LOG("CBThread end streamId :%{public}d", strongRef->streamId_);
         }
     });
     pthread_setname_np(callbackLoop_.native_handle(), "OS_AudioWriteCB");
@@ -1055,7 +1055,7 @@ bool RendererInClientInner::StartAudioStream(StateChangeCmdType cmdType,
     AudioStreamDeviceChangeReasonExt reason)
 {
     mutePlayStartTime_ = 0;
-    Trace trace("RendererInClientInner::StartAudioStream " + std::to_string(sessionId_));
+    Trace trace("RendererInClientInner::StartAudioStream " + std::to_string(streamId_));
     std::unique_lock<std::mutex> statusLock(statusMutex_);
     CHECK_AND_RETURN_RET_LOG(state_ == PREPARED || state_ == STOPPED || state_ == PAUSED, false, "Start failed");
 
@@ -1080,8 +1080,8 @@ bool RendererInClientInner::StartAudioStream(StateChangeCmdType cmdType,
         AudioPolicyManager::GetInstance().ReloadLoudVolumeMode(eStreamType_, LOUD_VOLUME_SWITCH_AUTO);
     }
 
-    HILOG_COMM_INFO("[StartAudioStream]Start SUCCESS, sessionId: %{public}d, uid: %{public}d",
-        sessionId_, clientUid_);
+    HILOG_COMM_INFO("[StartAudioStream]Start SUCCESS, streamId: %{public}d, uid: %{public}d",
+        streamId_, clientUid_);
 
     UpdateTracker("RUNNING");
 
@@ -1113,7 +1113,7 @@ void RendererInClientInner::FlushBeforeStart()
 
 bool RendererInClientInner::PauseAudioStream(StateChangeCmdType cmdType)
 {
-    Trace trace("RendererInClientInner::PauseAudioStream " + std::to_string(sessionId_));
+    Trace trace("RendererInClientInner::PauseAudioStream " + std::to_string(streamId_));
     MonitorMutePlay(true);
     std::unique_lock<std::mutex> statusLock(statusMutex_);
     if (state_ != RUNNING) {
@@ -1146,17 +1146,17 @@ bool RendererInClientInner::PauseAudioStream(StateChangeCmdType cmdType)
     StateCmdTypeToParams(param, state_, cmdType);
     SafeSendCallbackEvent(STATE_CHANGE_EVENT, param);
 
-    HILOG_COMM_INFO("[PauseAudioStream]Pause SUCCESS, sessionId %{public}d, uid %{public}d, mode %{public}s",
-        sessionId_, clientUid_, renderMode_ == RENDER_MODE_NORMAL ? "RENDER_MODE_NORMAL" : "RENDER_MODE_CALLBACK");
+    HILOG_COMM_INFO("[PauseAudioStream]Pause SUCCESS, streamId %{public}d, uid %{public}d, mode %{public}s",
+        streamId_, clientUid_, renderMode_ == RENDER_MODE_NORMAL ? "RENDER_MODE_NORMAL" : "RENDER_MODE_CALLBACK");
     UpdateTracker("PAUSED");
     return true;
 }
 
 bool RendererInClientInner::StopAudioStream()
 {
-    Trace trace("RendererInClientInner::StopAudioStream " + std::to_string(sessionId_));
+    Trace trace("RendererInClientInner::StopAudioStream " + std::to_string(streamId_));
     MonitorMutePlay(true);
-    AUDIO_INFO_LOG("Stop begin for sessionId %{public}d uid: %{public}d", sessionId_, clientUid_);
+    AUDIO_INFO_LOG("Stop begin for streamId %{public}d uid: %{public}d", streamId_, clientUid_);
     std::unique_lock<std::mutex> statusLock(statusMutex_);
     std::unique_lock<std::mutex> lock(writeMutex_, std::defer_lock);
     if (!offloadEnable_ && !rendererInfo_.isStatic) {
@@ -1200,8 +1200,8 @@ bool RendererInClientInner::StopAudioStream()
     // in plan: call HiSysEventWrite
     SafeSendCallbackEvent(STATE_CHANGE_EVENT, state_);
 
-    HILOG_COMM_INFO("[StopAudioStream]Stop SUCCESS, sessionId: %{public}d, uid: %{public}d, "
-        "volume data counts: %{public}" PRId64, sessionId_, clientUid_, volumeDataCount_);
+    HILOG_COMM_INFO("[StopAudioStream]Stop SUCCESS, streamId: %{public}d, uid: %{public}d, "
+        "volume data counts: %{public}" PRId64, streamId_, clientUid_, volumeDataCount_);
     UpdateTracker("STOPPED");
     return true;
 }
@@ -1232,7 +1232,7 @@ bool RendererInClientInner::ReleaseAudioStream(bool releaseRunner, bool isSwitch
     state_ = RELEASED;
     statusLock.unlock();
 
-    Trace trace("RendererInClientInner::ReleaseAudioStream " + std::to_string(sessionId_));
+    Trace trace("RendererInClientInner::ReleaseAudioStream " + std::to_string(streamId_));
     if (ipcStream_ != nullptr) {
         ipcStream_->Release(isSwitchStream);
     } else {
@@ -1261,8 +1261,8 @@ bool RendererInClientInner::ReleaseAudioStream(bool releaseRunner, bool isSwitch
     lock.unlock();
 
     UpdateTracker("RELEASED");
-    HILOG_COMM_INFO("[ReleaseAudioStream]Release end, sessionId: %{public}d, uid: %{public}d, "
-        "volume data counts: %{public}" PRId64, sessionId_, clientUid_, volumeDataCount_);
+    HILOG_COMM_INFO("[ReleaseAudioStream]Release end, streamId: %{public}d, uid: %{public}d, "
+        "volume data counts: %{public}" PRId64, streamId_, clientUid_, volumeDataCount_);
 
     std::lock_guard lockSpeed(speedMutex_);
     audioSpeed_.reset();
@@ -1272,7 +1272,7 @@ bool RendererInClientInner::ReleaseAudioStream(bool releaseRunner, bool isSwitch
 
 bool RendererInClientInner::FlushAudioStream()
 {
-    Trace trace("RendererInClientInner::FlushAudioStream " + std::to_string(sessionId_));
+    Trace trace("RendererInClientInner::FlushAudioStream " + std::to_string(streamId_));
     std::unique_lock<std::mutex> statusLock(statusMutex_);
     std::lock_guard<std::mutex>lock(writeMutex_);
     if ((state_ != RUNNING) && (state_ != PAUSED) && (state_ != STOPPED)) {
@@ -1324,7 +1324,7 @@ bool RendererInClientInner::FlushAudioStream()
         flushAfterStop_ = true;
     }
     
-    AUDIO_INFO_LOG("Flush stream SUCCESS, sessionId: %{public}d", sessionId_);
+    AUDIO_INFO_LOG("Flush stream SUCCESS, streamId: %{public}d", streamId_);
     return true;
 }
 
@@ -1547,7 +1547,7 @@ void RendererInClientInner::GetSwitchInfo(IAudioStream::SwitchInfo& info)
     info.eStreamType = eStreamType_;
     info.renderMode = renderMode_;
     info.state = state_;
-    info.sessionId = sessionId_;
+    info.streamId = streamId_;
     info.streamTrackerRegistered = streamTrackerRegistered_;
     info.defaultOutputDevice = defaultOutputDevice_;
     info.lastFramePosAndTimePair = lastFramePosAndTimePair_;
@@ -2006,7 +2006,7 @@ RestoreStatus RendererInClientInner::SetRestoreStatus(RestoreStatus restoreStatu
 
 void RendererInClientInner::FetchDeviceForSplitStream()
 {
-    AUDIO_INFO_LOG("Fetch output device for split stream %{public}u", sessionId_);
+    AUDIO_INFO_LOG("Fetch output device for split stream %{public}u", streamId_);
     SetRestoreStatus(NO_NEED_FOR_RESTORE);
 }
 
@@ -2084,7 +2084,7 @@ void RendererInClientInner::UpdateStopState()
 {
     CHECK_AND_RETURN(renderMode_ == RENDER_MODE_CALLBACK || renderMode_ == RENDER_MODE_STATIC);
     state_ = STOPPING;
-    AUDIO_INFO_LOG("Stop begin in callback mode sessionId %{public}d uid: %{public}d", sessionId_, clientUid_);
+    AUDIO_INFO_LOG("Stop begin in callback mode streamId %{public}d uid: %{public}d", streamId_, clientUid_);
 }
 
 } // namespace AudioStandard

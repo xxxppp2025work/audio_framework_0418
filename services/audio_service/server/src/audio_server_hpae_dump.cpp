@@ -342,7 +342,7 @@ static void TransHpaeInputOutputInfoToStr(const HpaeInputOutputInfo &info, const
 {
     std::ostringstream oss;
     oss << "  Stream " << idx << "\n"
-        << "  - Stream Id: " << info.sessionId << "\n"
+        << "  - Stream Id: " << info.streamId << "\n"
         << "  - Device Name: " << info.deviceName << "\n"
         << "  - Application Name: " << AudioBundleManager::GetBundleNameByToken(info.tokenId) << "\n"
         << "  - Process Id: " << info.pid << "\n"

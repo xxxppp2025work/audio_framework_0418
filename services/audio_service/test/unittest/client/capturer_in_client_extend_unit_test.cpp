@@ -114,7 +114,7 @@ public:
 
     virtual int32_t UpdatePosition() override { return 0; }
 
-    virtual int32_t GetAudioSessionID(uint32_t &sessionId) override { return 0; }
+    virtual int32_t GetAudioStreamID(uint32_t &streamId) override { return 0; }
 
     virtual int32_t Start() override { return 0; }
 

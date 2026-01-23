@@ -773,32 +773,32 @@ void AudioPolicyServerSetAndUnsetAudioInterruptCallbackFuzztest()
 {
     auto audioPolicyServer = GetServerPtr();
     CHECK_AND_RETURN(audioPolicyServer != nullptr);
-    uint32_t sessionID = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     uint32_t zoneID = GetData<uint32_t>();
     uint32_t clientUid = GetData<uint32_t>();
     sptr<IRemoteObject> object = new RemoteObjectFuzzTestStub();
-    audioPolicyServer->SetAudioInterruptCallback(sessionID, object, clientUid, zoneID);
-    audioPolicyServer->UnsetAudioInterruptCallback(sessionID, zoneID);
+    audioPolicyServer->SetAudioInterruptCallback(streamId, object, clientUid, zoneID);
+    audioPolicyServer->UnsetAudioInterruptCallback(streamId, zoneID);
 }
 
 void AudioPolicyServerVerifySessionIdFuzztest()
 {
     auto audioPolicyServer = GetServerPtr();
     CHECK_AND_RETURN(audioPolicyServer != nullptr);
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     uint32_t clientUid = GetData<uint32_t>();
-    audioPolicyServer->VerifySessionId(sessionId, clientUid);
+    audioPolicyServer->VerifySessionId(streamId, clientUid);
 }
 
 void AudioPolicyServerSetAndUnsetAudioRouteCallbackFuzztest()
 {
     auto audioPolicyServer = GetServerPtr();
     CHECK_AND_RETURN(audioPolicyServer != nullptr);
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     sptr<IRemoteObject> object = new RemoteObjectFuzzTestStub();
     uint32_t clientUid = GetData<uint32_t>();
-    audioPolicyServer->SetAudioRouteCallback(sessionId, object, clientUid);
-    audioPolicyServer->UnsetAudioRouteCallback(sessionId);
+    audioPolicyServer->SetAudioRouteCallback(streamId, object, clientUid);
+    audioPolicyServer->UnsetAudioRouteCallback(streamId);
 }
 
 void AudioPolicyServerSubscribeAccessibilityConfigObserverFuzzTest()
@@ -868,9 +868,9 @@ void AudioPolicyServerGetAudioCapturerMicrophoneDescriptorsFuzzTest()
     auto audioPolicyServer = GetServerPtr();
     CHECK_AND_RETURN(audioPolicyServer != nullptr);
 
-    int32_t sessionId = GetData<int32_t>();
+    int32_t streamId = GetData<int32_t>();
     vector<sptr<MicrophoneDescriptor>> micDescs;
-    audioPolicyServer->GetAudioCapturerMicrophoneDescriptors(sessionId, micDescs);
+    audioPolicyServer->GetAudioCapturerMicrophoneDescriptors(streamId, micDescs);
 }
 
 void AudioPolicyServerGetAvailableMicrophonesFuzzTest()
@@ -1017,12 +1017,12 @@ void AudioPolicyServerIsAllowedPlaybackFuzzTest()
 
     int32_t uid = GetData<int32_t>();
     int32_t pid = GetData<int32_t>();
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     bool isAllowed = GetData<bool>();
     int32_t streamUsage = GetData<StreamUsage>();
     bool silentControl = GetData<bool>();
 
-    audioPolicyServer->IsAllowedPlayback(uid, pid, sessionId, streamUsage, isAllowed, silentControl);
+    audioPolicyServer->IsAllowedPlayback(uid, pid, streamId, streamUsage, isAllowed, silentControl);
 }
 
 void AudioPolicyServerSetVoiceRingtoneMuteFuzzTest()
@@ -1255,9 +1255,9 @@ void AudioPolicyServerUpdateDefaultOutputDeviceWhenStartingFuzzTest()
     auto audioPolicyServer = GetServerPtr();
     CHECK_AND_RETURN(audioPolicyServer != nullptr);
 
-    uint32_t sessionID = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
 
-    audioPolicyServer->UpdateDefaultOutputDeviceWhenStarting(sessionID);
+    audioPolicyServer->UpdateDefaultOutputDeviceWhenStarting(streamId);
 }
 
 void AudioPolicyServerUpdateDefaultOutputDeviceWhenStoppingFuzzTest()
@@ -1265,9 +1265,9 @@ void AudioPolicyServerUpdateDefaultOutputDeviceWhenStoppingFuzzTest()
     auto audioPolicyServer = GetServerPtr();
     CHECK_AND_RETURN(audioPolicyServer != nullptr);
 
-    uint32_t sessionID = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
 
-    audioPolicyServer->UpdateDefaultOutputDeviceWhenStopping(sessionID);
+    audioPolicyServer->UpdateDefaultOutputDeviceWhenStopping(streamId);
 }
 
 void AudioPolicyServerIsAcousticEchoCancelerSupportedFuzzTest()
@@ -1398,15 +1398,15 @@ void RegisterAndUnRegisterSyncHibernateListenerFuzzTest()
 
 void AudioPolicyServerRegisterSpatializationStateEventListenerFuzzTest()
 {
-    uint32_t sessionID = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     int32_t streamUsageIn = GetData<int32_t>();
     
     sptr<RemoteObjectFuzzTestStub> object = sptr<RemoteObjectFuzzTestStub>();
     CHECK_AND_RETURN(object != nullptr);
     auto server = GetServerPtr();
     CHECK_AND_RETURN(server != nullptr);
-    server->RegisterSpatializationStateEventListener(sessionID, streamUsageIn, object);
-    server->UnregisterSpatializationStateEventListener(sessionID);
+    server->RegisterSpatializationStateEventListener(streamId, streamUsageIn, object);
+    server->UnregisterSpatializationStateEventListener(streamId);
 }
 
 void AudioPolicyServerRegisterAudioZoneClientFuzzTest()
@@ -1694,12 +1694,12 @@ void AudioPolicyServerProcessRemoteInterruptFuzzTest()
 {
     auto server = GetServerPtr();
     CHECK_AND_RETURN(server != nullptr);
-    std::set<int32_t> sessionIds;
-    sessionIds.insert(GetData<int32_t>());
+    std::set<int32_t> streamIds;
+    streamIds.insert(GetData<int32_t>());
     InterruptEventInternal interruptEvent;
     uint32_t index = GetData<uint32_t>() % g_testInterruptHints.size();
     interruptEvent.hintType = g_testInterruptHints[index];
-    server->ProcessRemoteInterrupt(sessionIds, interruptEvent);
+    server->ProcessRemoteInterrupt(streamIds, interruptEvent);
 }
 
 void AudioPolicyServerGetStreamIdsForAudioSessionByStreamUsageFuzzTest()
@@ -1851,9 +1851,9 @@ void AudioPolicyServerCreateRendererClientFuzzTest()
         return;
     }
     uint32_t flag = GetData<uint32_t>();
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     std::string networkId = "abc";
-    server->CreateRendererClient(streamDesc, flag, sessionId, networkId);
+    server->CreateRendererClient(streamDesc, flag, streamId, networkId);
 }
 
 void AudioPolicyServerCreateCapturerClientFuzzTest()
@@ -1865,8 +1865,8 @@ void AudioPolicyServerCreateCapturerClientFuzzTest()
         return;
     }
     uint32_t flag = GetData<uint32_t>();
-    uint32_t sessionId = GetData<uint32_t>();
-    server->CreateCapturerClient(streamDesc, flag, sessionId);
+    uint32_t streamId = GetData<uint32_t>();
+    server->CreateCapturerClient(streamDesc, flag, streamId);
 }
 
 void AudioPolicyServerRegisterTrackerFuzzTest()

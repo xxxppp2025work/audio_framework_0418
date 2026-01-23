@@ -228,7 +228,7 @@ void SendInterruptEventFuzzTest(FuzzedDataProvider& fdp)
     focusInfo.first.audioFocusType.streamType = GetData<AudioStreamType>();
     focusInfo.first.audioFocusType.sourceType = GetData<SourceType>();
     focusInfo.first.audioFocusType.isPlay = GetData<bool>();
-    focusInfo.first.sessionId = GetData<int32_t>();
+    focusInfo.first.streamId = GetData<int32_t>();
     focusInfo.first.pauseWhenDucked = GetData<bool>();
     focusInfo.first.pid = GetData<int32_t>();
     focusInfo.first.mode = GetData<InterruptMode>();
@@ -283,7 +283,7 @@ void GetAudioFocusInfoListFuzzTest(FuzzedDataProvider& fdp)
     focusInfo.first.audioFocusType.streamType = GetData<AudioStreamType>();
     focusInfo.first.audioFocusType.sourceType = GetData<SourceType>();
     focusInfo.first.audioFocusType.isPlay = GetData<bool>();
-    focusInfo.first.sessionId = GetData<int32_t>();
+    focusInfo.first.streamId = GetData<int32_t>();
     focusInfo.first.pauseWhenDucked = GetData<bool>();
     focusInfo.first.pid = GetData<int32_t>();
     focusInfo.first.mode = GetData<InterruptMode>();
@@ -342,7 +342,7 @@ void AudioDeviceMoreFuzzTest(FuzzedDataProvider& fdp)
     audioStreamInfo.format = GetData<AudioSampleFormat>();
     audioStreamInfo.encoding = GetData<AudioEncodingType>();
     InternalDeviceType deviceType = GetData<InternalDeviceType>();
-    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t streamId = GetData<uint32_t>();
     bool active = GetData<bool>();
     GetServerPtr()->SetDeviceActive(deviceType, active);
     GetServerPtr()->IsDeviceActive(deviceType);

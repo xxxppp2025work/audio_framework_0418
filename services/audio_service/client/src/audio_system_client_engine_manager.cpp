@@ -114,12 +114,12 @@ int32_t AudioSystemClientEngineManager::SetRenderWhitelist(std::vector<std::stri
     return ret;
 }
 
-uint32_t AudioSystemClientEngineManager::GetEffectLatency(const std::string &sessionId)
+uint32_t AudioSystemClientEngineManager::GetEffectLatency(const std::string &streamId)
 {
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
     CHECK_AND_RETURN_RET_LOG(gasp != nullptr, ERR_INVALID_PARAM, "Audio service unavailable.");
     uint32_t latency = 0;
-    int32_t res = gasp->GetEffectLatency(sessionId, latency);
+    int32_t res = gasp->GetEffectLatency(streamId, latency);
     CHECK_AND_RETURN_RET_LOG(res == SUCCESS, ERR_OPERATION_FAILED, "GetEffectLatency failed");
     return latency;
 }
@@ -135,11 +135,11 @@ int32_t AudioSystemClientEngineManager::SetForegroundList(const std::vector<std:
     return ret;
 }
 
-int32_t AudioSystemClientEngineManager::GetStandbyStatus(uint32_t sessionId, bool &isStandby, int64_t &enterStandbyTime)
+int32_t AudioSystemClientEngineManager::GetStandbyStatus(uint32_t streamId, bool &isStandby, int64_t &enterStandbyTime)
 {
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
     CHECK_AND_RETURN_RET_LOG(gasp != nullptr, ERR_ILLEGAL_STATE, "Audio service unavailable.");
-    int32_t ret = gasp->GetStandbyStatus(sessionId, isStandby, enterStandbyTime);
+    int32_t ret = gasp->GetStandbyStatus(streamId, isStandby, enterStandbyTime);
     CHECK_AND_RETURN_RET_LOG(ret == 0, ret, "failed: %{public}d", ret);
     return ret;
 }
@@ -164,12 +164,12 @@ int32_t AudioSystemClientEngineManager::ReleaseCaptureLimit(int32_t innerCapId)
 }
 #endif
 
-int32_t AudioSystemClientEngineManager::GenerateSessionId(uint32_t &sessionId)
+int32_t AudioSystemClientEngineManager::GenerateSessionId(uint32_t &streamId)
 {
     const sptr<IStandardAudioService> gasp = AudioServiceProxy::GetAudioSystemManagerProxy();
     CHECK_AND_RETURN_RET_LOG(gasp != nullptr, 0, "Audio service unavailable.");
-    int32_t ret = gasp->GenerateSessionId(sessionId);
-    CHECK_AND_RETURN_RET_LOG(ret == 0, AUDIO_ERR, "Get sessionId failed");
+    int32_t ret = gasp->GenerateSessionId(streamId);
+    CHECK_AND_RETURN_RET_LOG(ret == 0, AUDIO_ERR, "Get streamId failed");
     return 0;
 }
 } // namespace AudioStandard

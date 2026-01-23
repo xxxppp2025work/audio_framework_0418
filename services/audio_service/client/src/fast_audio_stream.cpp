@@ -48,7 +48,7 @@ FastAudioStream::~FastAudioStream()
     if (state_ != RELEASED && state_ != NEW) {
         ReleaseAudioStream(false);
     }
-    AUDIO_INFO_LOG("%{public}s: dtor, sessionId:%{public}u", logTag_.c_str(), sessionId_);
+    AUDIO_INFO_LOG("%{public}s: dtor, streamId:%{public}u", logTag_.c_str(), streamId_);
 }
 
 void FastAudioStream::SetClientID(int32_t clientPid, int32_t clientUid, uint32_t appTokenId, uint64_t fullTokenId)
@@ -73,7 +73,7 @@ void FastAudioStream::SetPlaybackCaptureStartStateCallback(
     return;
 }
  
-int32_t FastAudioStream::RequestUserPrivacyAuthority(uint32_t sessionId)
+int32_t FastAudioStream::RequestUserStreamAuthority(uint32_t streamId)
 {
     AUDIO_ERR_LOG("Unsupported operation: RequestUserPrivacyAuthority");
     return ERR_NOT_SUPPORTED;
@@ -173,7 +173,7 @@ int32_t FastAudioStream::SetAudioStreamInfo(const AudioStreamParams info,
     proxyObj_ = proxyObj;
 
     if (audioStreamTracker_ != nullptr && audioStreamTracker_.get()) {
-        processClient_->GetSessionID(sessionId_);
+        processClient_->GetSessionID(streamId_);
 
         AudioRegisterTrackerInfo registerTrackerInfo;
         UpdateRegisterTrackerInfo(registerTrackerInfo);
@@ -272,11 +272,11 @@ int32_t FastAudioStream::GetAudioStreamInfo(AudioStreamParams &audioStreamInfo)
     return SUCCESS;
 }
 
-int32_t FastAudioStream::GetAudioSessionID(uint32_t &sessionID)
+int32_t FastAudioStream::GetAudioStreamID(uint32_t &streamId)
 {
     CHECK_AND_RETURN_RET_LOG(processClient_ != nullptr, ERR_OPERATION_FAILED,
         "%{public}s: failed: null process", logTag_.c_str());
-    int32_t ret = processClient_->GetSessionID(sessionID);
+    int32_t ret = processClient_->GetSessionID(streamId);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "%{public}s: error", logTag_.c_str());
     return ret;
 }
@@ -406,8 +406,8 @@ float FastAudioStream::GetLoudnessGain()
 
 int32_t FastAudioStream::SetMute(bool mute, StateChangeCmdType cmdType)
 {
-    AUDIO_INFO_LOG("%{public}s: set sessionId:%{}u to %{public}s with cmdType:%{public}d",
-        logTag_.c_str(), sessionId_, mute ? "mute" : "unmute", cmdType);
+    AUDIO_INFO_LOG("%{public}s: set streamId:%{}u to %{public}s with cmdType:%{public}d",
+        logTag_.c_str(), streamId_, mute ? "mute" : "unmute", cmdType);
     muteCmd_ = cmdType;
     CHECK_AND_RETURN_RET_LOG(processClient_ != nullptr, ERR_OPERATION_FAILED,
         "%{public}s: failed,null process", logTag_.c_str());
@@ -758,11 +758,11 @@ bool FastAudioStream::StartAudioStream(StateChangeCmdType cmdType,
         "%{public}s: Client test stop fail, ret %{public}d.", logTag_.c_str(), ret);
     state_ = RUNNING;
 
-    AUDIO_DEBUG_LOG("%{public}s: SUCCESS, sessionId: %{public}d", logTag_.c_str(), sessionId_);
+    AUDIO_DEBUG_LOG("%{public}s: SUCCESS, streamId: %{public}d", logTag_.c_str(), streamId_);
 
     if (audioStreamTracker_ != nullptr && audioStreamTracker_.get()) {
         AUDIO_DEBUG_LOG("%{public}s: Calling Update tracker for Running", logTag_.c_str());
-        audioStreamTracker_->UpdateTracker(sessionId_, state_, clientPid_, rendererInfo_, capturerInfo_);
+        audioStreamTracker_->UpdateTracker(streamId_, state_, clientPid_, rendererInfo_, capturerInfo_);
     }
 
     RegisterThreadPriorityOnStart(cmdType);
@@ -789,10 +789,10 @@ bool FastAudioStream::PauseAudioStream(StateChangeCmdType cmdType)
         return false;
     }
 
-    AUDIO_DEBUG_LOG("%{public}s: SUCCESS, sessionId: %{public}d", logTag_.c_str(), sessionId_);
+    AUDIO_DEBUG_LOG("%{public}s: SUCCESS, streamId: %{public}d", logTag_.c_str(), streamId_);
     if (audioStreamTracker_ != nullptr && audioStreamTracker_.get()) {
         AUDIO_DEBUG_LOG("%{public}s: Calling Update tracker for Pause", logTag_.c_str());
-        audioStreamTracker_->UpdateTracker(sessionId_, state_, clientPid_, rendererInfo_, capturerInfo_);
+        audioStreamTracker_->UpdateTracker(streamId_, state_, clientPid_, rendererInfo_, capturerInfo_);
     }
 
     SafeSendCallbackEvent(STATE_CHANGE_EVENT, state_);
@@ -816,10 +816,10 @@ bool FastAudioStream::StopAudioStream()
         return false;
     }
 
-    AUDIO_INFO_LOG("%{public}s::StopAudioStream SUCCESS, sessionId: %{public}d", logTag_.c_str(), sessionId_);
+    AUDIO_INFO_LOG("%{public}s::StopAudioStream SUCCESS, streamId: %{public}d", logTag_.c_str(), streamId_);
     if (audioStreamTracker_ != nullptr && audioStreamTracker_.get()) {
         AUDIO_DEBUG_LOG("%{public}s: Calling Update tracker for stop", logTag_.c_str());
-        audioStreamTracker_->UpdateTracker(sessionId_, state_, clientPid_, rendererInfo_, capturerInfo_);
+        audioStreamTracker_->UpdateTracker(streamId_, state_, clientPid_, rendererInfo_, capturerInfo_);
     }
 
     SafeSendCallbackEvent(STATE_CHANGE_EVENT, state_);
@@ -852,10 +852,10 @@ bool FastAudioStream::ReleaseAudioStream(bool releaseRunner, bool isSwitchStream
         "%{public}s: Release failed, process is null.", logTag_.c_str());
     processClient_->Release(isSwitchStream);
     state_ = RELEASED;
-    AUDIO_INFO_LOG("%{public}s::ReleaseAudiostream SUCCESS, sessionId:%{public}d", logTag_.c_str(), sessionId_);
+    AUDIO_INFO_LOG("%{public}s::ReleaseAudiostream SUCCESS, streamId:%{public}d", logTag_.c_str(), streamId_);
     if (audioStreamTracker_ != nullptr && audioStreamTracker_.get()) {
         AUDIO_DEBUG_LOG("%{public}s: Calling Update tracker for release", logTag_.c_str());
-        audioStreamTracker_->UpdateTracker(sessionId_, state_, clientPid_, rendererInfo_, capturerInfo_);
+        audioStreamTracker_->UpdateTracker(streamId_, state_, clientPid_, rendererInfo_, capturerInfo_);
     }
 
     std::unique_lock<std::mutex> lock(streamCbMutex_);
@@ -1020,7 +1020,7 @@ void FastAudioStream::GetSwitchInfo(IAudioStream::SwitchInfo& info)
     info.capturerInfo = capturerInfo_;
     info.eStreamType = eStreamType_;
     info.state = state_;
-    info.sessionId = sessionId_;
+    info.streamId = streamId_;
 
     info.clientPid = clientPid_;
     info.clientUid = clientUid_;
@@ -1144,7 +1144,7 @@ void FastAudioStream::UpdateRegisterTrackerInfo(AudioRegisterTrackerInfo &regist
     rendererInfo_.samplingRate = static_cast<AudioSamplingRate>(streamInfo_.samplingRate);
     capturerInfo_.samplingRate = static_cast<AudioSamplingRate>(streamInfo_.samplingRate);
 
-    registerTrackerInfo.sessionId = sessionId_;
+    registerTrackerInfo.streamId = streamId_;
     registerTrackerInfo.clientPid = clientPid_;
     registerTrackerInfo.state = state_;
     registerTrackerInfo.rendererInfo = rendererInfo_;

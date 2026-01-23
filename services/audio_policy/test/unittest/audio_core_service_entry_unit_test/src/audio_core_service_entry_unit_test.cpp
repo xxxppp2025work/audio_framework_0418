@@ -32,10 +32,10 @@ HWTEST(AudioCoreServiceEntryTest, AudioCoreService_001, TestSize.Level1)
     auto eventEntry = std::make_shared<AudioCoreService::EventEntry>(audioCoreService);
     EXPECT_NE(eventEntry, nullptr);
 
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
     SessionOperation operation = SessionOperation::SESSION_OPERATION_START;
 
-    auto ret = eventEntry->UpdateSessionOperation(sessionId, operation);
+    auto ret = eventEntry->UpdateSessionOperation(streamId, operation);
     EXPECT_NE(ret, SUCCESS);
 }
 
@@ -52,7 +52,7 @@ HWTEST(AudioCoreServiceEntryTest, AudioCoreService_002, TestSize.Level1)
     EXPECT_NE(audioCoreService->pipeManager_, nullptr);
     std::shared_ptr<AudioPipeInfo> audioPipeInfo = std::make_shared<AudioPipeInfo>();
     std::shared_ptr<AudioStreamDescriptor> audioStreamDescriptor = std::make_shared<AudioStreamDescriptor>();
-    audioStreamDescriptor->sessionId_ = static_cast<uint32_t>(SessionOperation::SESSION_OPERATION_PAUSE);
+    audioStreamDescriptor->streamId_ = static_cast<uint32_t>(SessionOperation::SESSION_OPERATION_PAUSE);
     std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
     audioStreamDescriptor->newDeviceDescs_.push_back(audioDeviceDescriptor);
     audioPipeInfo->streamDescriptors_.push_back(audioStreamDescriptor);
@@ -62,10 +62,10 @@ HWTEST(AudioCoreServiceEntryTest, AudioCoreService_002, TestSize.Level1)
     auto eventEntry = std::make_shared<AudioCoreService::EventEntry>(audioCoreService);
     EXPECT_NE(eventEntry, nullptr);
 
-    uint32_t sessionId = static_cast<uint32_t>(SessionOperation::SESSION_OPERATION_PAUSE);
+    uint32_t streamId = static_cast<uint32_t>(SessionOperation::SESSION_OPERATION_PAUSE);
     SessionOperation operation = SessionOperation::SESSION_OPERATION_PAUSE;
 
-    auto ret = eventEntry->UpdateSessionOperation(sessionId, operation);
+    auto ret = eventEntry->UpdateSessionOperation(streamId, operation);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -82,7 +82,7 @@ HWTEST(AudioCoreServiceEntryTest, AudioCoreService_003, TestSize.Level1)
     EXPECT_NE(audioCoreService->pipeManager_, nullptr);
     std::shared_ptr<AudioPipeInfo> audioPipeInfo = std::make_shared<AudioPipeInfo>();
     std::shared_ptr<AudioStreamDescriptor> audioStreamDescriptor = std::make_shared<AudioStreamDescriptor>();
-    audioStreamDescriptor->sessionId_ = static_cast<uint32_t>(SessionOperation::SESSION_OPERATION_STOP);
+    audioStreamDescriptor->streamId_ = static_cast<uint32_t>(SessionOperation::SESSION_OPERATION_STOP);
     std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
     audioStreamDescriptor->newDeviceDescs_.push_back(audioDeviceDescriptor);
     audioPipeInfo->streamDescriptors_.push_back(audioStreamDescriptor);
@@ -92,10 +92,10 @@ HWTEST(AudioCoreServiceEntryTest, AudioCoreService_003, TestSize.Level1)
     auto eventEntry = std::make_shared<AudioCoreService::EventEntry>(audioCoreService);
     EXPECT_NE(eventEntry, nullptr);
 
-    uint32_t sessionId = static_cast<uint32_t>(SessionOperation::SESSION_OPERATION_STOP);
+    uint32_t streamId = static_cast<uint32_t>(SessionOperation::SESSION_OPERATION_STOP);
     SessionOperation operation = SessionOperation::SESSION_OPERATION_STOP;
 
-    auto ret = eventEntry->UpdateSessionOperation(sessionId, operation);
+    auto ret = eventEntry->UpdateSessionOperation(streamId, operation);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -112,7 +112,7 @@ HWTEST(AudioCoreServiceEntryTest, AudioCoreService_004, TestSize.Level1)
     EXPECT_NE(audioCoreService->pipeManager_, nullptr);
     std::shared_ptr<AudioPipeInfo> audioPipeInfo = std::make_shared<AudioPipeInfo>();
     std::shared_ptr<AudioStreamDescriptor> audioStreamDescriptor = std::make_shared<AudioStreamDescriptor>();
-    audioStreamDescriptor->sessionId_ = static_cast<uint32_t>(SessionOperation::SESSION_OPERATION_RELEASE);
+    audioStreamDescriptor->streamId_ = static_cast<uint32_t>(SessionOperation::SESSION_OPERATION_RELEASE);
     std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
     audioStreamDescriptor->newDeviceDescs_.push_back(audioDeviceDescriptor);
     audioPipeInfo->streamDescriptors_.push_back(audioStreamDescriptor);
@@ -122,10 +122,10 @@ HWTEST(AudioCoreServiceEntryTest, AudioCoreService_004, TestSize.Level1)
     auto eventEntry = std::make_shared<AudioCoreService::EventEntry>(audioCoreService);
     EXPECT_NE(eventEntry, nullptr);
 
-    uint32_t sessionId = static_cast<uint32_t>(SessionOperation::SESSION_OPERATION_RELEASE);
+    uint32_t streamId = static_cast<uint32_t>(SessionOperation::SESSION_OPERATION_RELEASE);
     SessionOperation operation = SessionOperation::SESSION_OPERATION_RELEASE;
 
-    auto ret = eventEntry->UpdateSessionOperation(sessionId, operation);
+    auto ret = eventEntry->UpdateSessionOperation(streamId, operation);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -141,10 +141,10 @@ HWTEST(AudioCoreServiceEntryTest, AudioCoreService_005, TestSize.Level1)
     auto eventEntry = std::make_shared<AudioCoreService::EventEntry>(audioCoreService);
     EXPECT_NE(eventEntry, nullptr);
 
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
     SessionOperation operation = static_cast<SessionOperation>(NUM5);
 
-    auto ret = eventEntry->UpdateSessionOperation(sessionId, operation);
+    auto ret = eventEntry->UpdateSessionOperation(streamId, operation);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -196,11 +196,11 @@ HWTEST(AudioCoreServiceEntryTest, AudioCoreService_008, TestSize.Level1)
 
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     uint32_t audioFlag = 0;
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
     std::string networkId = "";
 
     eventEntry->NotifyServiceReady();
-    auto ret = eventEntry->CreateRendererClient(streamDesc, audioFlag, sessionId, networkId);
+    auto ret = eventEntry->CreateRendererClient(streamDesc, audioFlag, streamId, networkId);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -218,10 +218,10 @@ HWTEST(AudioCoreServiceEntryTest, AudioCoreService_009, TestSize.Level1)
 
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     uint32_t audioFlag = 0;
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
 
     eventEntry->NotifyServiceReady();
-    auto ret = eventEntry->CreateCapturerClient(streamDesc, audioFlag, sessionId);
+    auto ret = eventEntry->CreateCapturerClient(streamDesc, audioFlag, streamId);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -238,11 +238,11 @@ HWTEST(AudioCoreServiceEntryTest, AudioCoreService_010, TestSize.Level1)
     EXPECT_NE(eventEntry, nullptr);
 
     DeviceType deviceType = DEVICE_TYPE_SPEAKER;
-    uint32_t sessionID = 0;
+    uint32_t streamId = 0;
     StreamUsage streamUsage = STREAM_USAGE_MEDIA;
     bool isRunning = true;
 
-    auto ret = eventEntry->SetDefaultOutputDevice(deviceType, sessionID, streamUsage, isRunning);
+    auto ret = eventEntry->SetDefaultOutputDevice(deviceType, streamId, streamUsage, isRunning);
     EXPECT_NE(ret, SUCCESS);
 }
 
@@ -258,9 +258,9 @@ HWTEST(AudioCoreServiceEntryTest, AudioCoreService_011, TestSize.Level1)
     auto eventEntry = std::make_shared<AudioCoreService::EventEntry>(audioCoreService);
     EXPECT_NE(eventEntry, nullptr);
 
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
 
-    auto ret = eventEntry->GetModuleNameBySessionId(sessionId);
+    auto ret = eventEntry->GetModuleNameBySessionId(streamId);
     EXPECT_EQ(ret, "");
 }
 
@@ -276,21 +276,21 @@ HWTEST(AudioCoreServiceEntryTest, AudioCoreService_012, TestSize.Level1)
     auto eventEntry = std::make_shared<AudioCoreService::EventEntry>(audioCoreService);
     EXPECT_NE(eventEntry, nullptr);
 
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
     AudioDeviceDescriptor deviceInfo;
     AudioStreamInfo info;
     bool isUltraFast = false;
-    auto ret = eventEntry->GetProcessDeviceInfoBySessionId(sessionId, deviceInfo, info, isUltraFast);
+    auto ret = eventEntry->GetProcessDeviceInfoBySessionId(streamId, deviceInfo, info, isUltraFast);
     EXPECT_EQ(ret, SUCCESS);
 
-    ret = eventEntry->GetProcessDeviceInfoBySessionId(sessionId, deviceInfo, info, isUltraFast, true);
+    ret = eventEntry->GetProcessDeviceInfoBySessionId(streamId, deviceInfo, info, isUltraFast, true);
     EXPECT_EQ(ret, SUCCESS);
 }
 
 /**
  * @tc.name  : Test AudioCoreService.
  * @tc.number: AudioCoreService_013
- * @tc.desc  : Test AudioCoreService::EventEntry::GenerateSessionId()
+ * @tc.desc  : Test AudioCoreService::EventEntry::GenerateStreamId()
  */
 HWTEST(AudioCoreServiceEntryTest, AudioCoreService_013, TestSize.Level1)
 {
@@ -299,7 +299,7 @@ HWTEST(AudioCoreServiceEntryTest, AudioCoreService_013, TestSize.Level1)
     auto eventEntry = std::make_shared<AudioCoreService::EventEntry>(audioCoreService);
     EXPECT_NE(eventEntry, nullptr);
 
-    auto ret = eventEntry->GenerateSessionId();
+    auto ret = eventEntry->GenerateStreamId();
     EXPECT_NE(ret, 0);
 }
 
@@ -597,7 +597,7 @@ HWTEST(AudioCoreServiceEntryTest, AudioCoreService_022, TestSize.Level1)
     EXPECT_NE(audioCoreService->pipeManager_, nullptr);
     std::shared_ptr<AudioPipeInfo> audioPipeInfo = std::make_shared<AudioPipeInfo>();
     std::shared_ptr<AudioStreamDescriptor> audioStreamDescriptor = std::make_shared<AudioStreamDescriptor>();
-    audioStreamDescriptor->sessionId_ = static_cast<uint32_t>(SessionOperation::SESSION_OPERATION_PAUSE);
+    audioStreamDescriptor->streamId_ = static_cast<uint32_t>(SessionOperation::SESSION_OPERATION_PAUSE);
     std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
     audioStreamDescriptor->newDeviceDescs_.push_back(audioDeviceDescriptor);
     audioPipeInfo->streamDescriptors_.push_back(audioStreamDescriptor);
@@ -608,11 +608,11 @@ HWTEST(AudioCoreServiceEntryTest, AudioCoreService_022, TestSize.Level1)
     EXPECT_NE(eventEntry, nullptr);
 
     DeviceType deviceType = DEVICE_TYPE_SPEAKER;
-    uint32_t sessionID = static_cast<uint32_t>(SessionOperation::SESSION_OPERATION_PAUSE);
+    uint32_t streamId = static_cast<uint32_t>(SessionOperation::SESSION_OPERATION_PAUSE);
     StreamUsage streamUsage = STREAM_USAGE_MEDIA;
     bool isRunning = true;
 
-    auto ret = eventEntry->SetDefaultOutputDevice(deviceType, sessionID, streamUsage, isRunning);
+    auto ret = eventEntry->SetDefaultOutputDevice(deviceType, streamId, streamUsage, isRunning);
     EXPECT_NE(ret, SUCCESS);
 }
 
@@ -629,7 +629,7 @@ HWTEST(AudioCoreServiceEntryTest, AudioCoreService_023, TestSize.Level1)
     EXPECT_NE(audioCoreService->pipeManager_, nullptr);
     std::shared_ptr<AudioPipeInfo> audioPipeInfo = std::make_shared<AudioPipeInfo>();
     std::shared_ptr<AudioStreamDescriptor> audioStreamDescriptor = std::make_shared<AudioStreamDescriptor>();
-    audioStreamDescriptor->sessionId_ = static_cast<uint32_t>(SessionOperation::SESSION_OPERATION_PAUSE);
+    audioStreamDescriptor->streamId_ = static_cast<uint32_t>(SessionOperation::SESSION_OPERATION_PAUSE);
     std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
     audioStreamDescriptor->newDeviceDescs_.push_back(audioDeviceDescriptor);
     audioPipeInfo->streamDescriptors_.push_back(audioStreamDescriptor);
@@ -660,7 +660,7 @@ HWTEST(AudioCoreServiceEntryTest, AudioCoreService_024, TestSize.Level1)
     EXPECT_NE(audioCoreService->pipeManager_, nullptr);
     std::shared_ptr<AudioPipeInfo> audioPipeInfo = std::make_shared<AudioPipeInfo>();
     std::shared_ptr<AudioStreamDescriptor> audioStreamDescriptor = std::make_shared<AudioStreamDescriptor>();
-    audioStreamDescriptor->sessionId_ = static_cast<uint32_t>(SessionOperation::SESSION_OPERATION_PAUSE);
+    audioStreamDescriptor->streamId_ = static_cast<uint32_t>(SessionOperation::SESSION_OPERATION_PAUSE);
     std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
     audioStreamDescriptor->newDeviceDescs_.push_back(audioDeviceDescriptor);
     audioPipeInfo->streamDescriptors_.push_back(audioStreamDescriptor);
@@ -691,7 +691,7 @@ HWTEST(AudioCoreServiceEntryTest, AudioCoreService_025, TestSize.Level1)
     EXPECT_NE(audioCoreService->pipeManager_, nullptr);
     std::shared_ptr<AudioPipeInfo> audioPipeInfo = std::make_shared<AudioPipeInfo>();
     std::shared_ptr<AudioStreamDescriptor> audioStreamDescriptor = std::make_shared<AudioStreamDescriptor>();
-    audioStreamDescriptor->sessionId_ = static_cast<uint32_t>(SessionOperation::SESSION_OPERATION_PAUSE);
+    audioStreamDescriptor->streamId_ = static_cast<uint32_t>(SessionOperation::SESSION_OPERATION_PAUSE);
     std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
     audioStreamDescriptor->newDeviceDescs_.push_back(audioDeviceDescriptor);
     audioPipeInfo->streamDescriptors_.push_back(audioStreamDescriptor);
@@ -723,7 +723,7 @@ HWTEST(AudioCoreServiceEntryTest, AudioCoreService_026, TestSize.Level1)
     EXPECT_NE(audioCoreService->pipeManager_, nullptr);
     std::shared_ptr<AudioPipeInfo> audioPipeInfo = std::make_shared<AudioPipeInfo>();
     std::shared_ptr<AudioStreamDescriptor> audioStreamDescriptor = std::make_shared<AudioStreamDescriptor>();
-    audioStreamDescriptor->sessionId_ = static_cast<uint32_t>(SessionOperation::SESSION_OPERATION_PAUSE);
+    audioStreamDescriptor->streamId_ = static_cast<uint32_t>(SessionOperation::SESSION_OPERATION_PAUSE);
     std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
     audioStreamDescriptor->newDeviceDescs_.push_back(audioDeviceDescriptor);
     audioPipeInfo->streamDescriptors_.push_back(audioStreamDescriptor);
@@ -832,10 +832,10 @@ HWTEST(AudioCoreServiceEntryTest, AudioCoreService_031, TestSize.Level1)
     auto eventEntry = std::make_shared<AudioCoreService::EventEntry>(audioCoreService);
     EXPECT_NE(eventEntry, nullptr);
 
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
     SessionInfo sessionInfo;
     AudioStreamInfo streamInfo;
-    auto ret = eventEntry->OnCapturerSessionAdded(sessionId, sessionInfo, streamInfo);
+    auto ret = eventEntry->OnCapturerSessionAdded(streamId, sessionInfo, streamInfo);
     EXPECT_NE(ret, SUCCESS);
 }
 
@@ -1002,11 +1002,11 @@ HWTEST(AudioCoreServiceEntryTest, UpdateSessionOperation_042, TestSize.Level1)
     auto eventEntry = std::make_shared<AudioCoreService::EventEntry>(audioCoreService);
     EXPECT_NE(eventEntry, nullptr);
 
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
     SessionOperation operation = SessionOperation::SESSION_OPERATION_START;
     SessionOperationMsg opMsg = SESSION_OP_MSG_REMOVE_PIPE;
 
-    auto ret = eventEntry->UpdateSessionOperation(sessionId, operation, opMsg);
+    auto ret = eventEntry->UpdateSessionOperation(streamId, operation, opMsg);
     EXPECT_NE(ret, SUCCESS);
 }
 
@@ -1022,11 +1022,11 @@ HWTEST(AudioCoreServiceEntryTest, UpdateSessionOperation_043, TestSize.Level1)
     auto eventEntry = std::make_shared<AudioCoreService::EventEntry>(audioCoreService);
     EXPECT_NE(eventEntry, nullptr);
 
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
     SessionOperation operation = SessionOperation::SESSION_OPERATION_START;
     SessionOperationMsg opMsg = (SessionOperationMsg)3;
 
-    auto ret = eventEntry->UpdateSessionOperation(sessionId, operation, opMsg);
+    auto ret = eventEntry->UpdateSessionOperation(streamId, operation, opMsg);
     EXPECT_NE(ret, SUCCESS);
 }
 

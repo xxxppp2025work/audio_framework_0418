@@ -212,10 +212,10 @@ HWTEST_F(AudioPipeInfoUnitTest, StreamOperation_001, TestSize.Level2)
 {
     auto stream = AudioDefinitionsUnitTestUtil::GenerateCommonStream(AUDIO_MODE_PLAYBACK);
     testOutputPipe_->AddStream(stream);
-    EXPECT_EQ(true, testOutputPipe_->ContainStream(stream->GetSessionId()));
+    EXPECT_EQ(true, testOutputPipe_->ContainStream(stream->GetStreamId()()));
 
-    testOutputPipe_->RemoveStream(stream->GetSessionId());
-    EXPECT_EQ(false, testOutputPipe_->ContainStream(stream->GetSessionId()));
+    testOutputPipe_->RemoveStream(stream->GetStreamId()());
+    EXPECT_EQ(false, testOutputPipe_->ContainStream(stream->GetStreamId()()));
 }
 
 /**
@@ -226,8 +226,8 @@ HWTEST_F(AudioPipeInfoUnitTest, StreamOperation_001, TestSize.Level2)
 HWTEST_F(AudioPipeInfoUnitTest, StreamOperation_002, TestSize.Level4)
 {
     auto stream = AudioDefinitionsUnitTestUtil::GenerateCommonStream(AUDIO_MODE_PLAYBACK);
-    testOutputPipe_->RemoveStream(stream->GetSessionId());
-    EXPECT_EQ(false, testOutputPipe_->ContainStream(stream->GetSessionId()));
+    testOutputPipe_->RemoveStream(stream->GetStreamId()());
+    EXPECT_EQ(false, testOutputPipe_->ContainStream(stream->GetStreamId()()));
 }
 
 /**

@@ -1012,12 +1012,12 @@ HWTEST_F(AudioEndpointPlusUnitTest, AudioEndpointInner_037, TestSize.Level1)
     config.deviceType = DEVICE_TYPE_USB_HEADSET;
     config.originalSessionId = MORE_SESSIONID;
     config.innerCapId = 1;
-    uint32_t sessionId = SESSIONID;
+    uint32_t streamId = SESSIONID;
     setuid(AUDIO_ID);
     AudioPlaybackCaptureConfig checkConfig;
     int32_t checkInnerCapId = 0;
     AudioSystemManager::GetInstance()->CheckCaptureLimit(checkConfig, checkInnerCapId);
-    pa_stream *stream = adapterManager->InitPaStream(config, sessionId, false);
+    pa_stream *stream = adapterManager->InitPaStream(config, streamId, false);
     auto &info = audioEndpointInner->fastCaptureInfos_[1];
     info.dupStream = adapterManager->CreateRendererStream(config, stream);
     audioEndpointInner->ProcessToDupStream(audioDataList, dstStreamData, 1);

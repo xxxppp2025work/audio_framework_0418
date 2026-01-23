@@ -316,10 +316,10 @@ HWTEST_F(AudioPolicyServiceExtendedUnitTest, SetDefaultDeviceLoadFlag, TestSize.
 */
 HWTEST_F(AudioPolicyServiceExtendedUnitTest, RestoreSession, TestSize.Level1)
 {
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
     RestoreInfo restoreInfo = {};
     EXPECT_NO_THROW(
-        AudioPolicyService::GetAudioPolicyService().RestoreSession(sessionId, restoreInfo);
+        AudioPolicyService::GetAudioPolicyService().RestoreSession(streamId, restoreInfo);
     );
 }
 
@@ -656,13 +656,13 @@ HWTEST_F(AudioPolicyServiceExtendedUnitTest, UpdateCapturerInfoWhenNoPermission_
     shared_ptr<AudioCapturerChangeInfo> captureChangeInfo1 = make_shared<AudioCapturerChangeInfo>();
     captureChangeInfo1->clientUID = 5000;
     captureChangeInfo1->createrUID = 1001;
-    captureChangeInfo1->sessionId = 2001;
+    captureChangeInfo1->streamId = 2001;
     captureChangeInfo1->inputDeviceInfo = inputDeviceInfo;
 
     shared_ptr<AudioCapturerChangeInfo> captureChangeInfo2 = make_shared<AudioCapturerChangeInfo>();
     captureChangeInfo2->clientUID = 1001;
     captureChangeInfo2->createrUID = 1001;
-    captureChangeInfo2->sessionId = 2001;
+    captureChangeInfo2->streamId = 2001;
     captureChangeInfo2->inputDeviceInfo = inputDeviceInfo;
 
     std::vector<std::shared_ptr<AudioCapturerChangeInfo>> audioCapturerChangeInfos;
@@ -691,7 +691,7 @@ HWTEST_F(AudioPolicyServiceExtendedUnitTest, UpdateCapturerInfoWhenNoPermission_
     shared_ptr<AudioCapturerChangeInfo> captureChangeInfo = make_shared<AudioCapturerChangeInfo>();
     captureChangeInfo->clientUID = 5000;
     captureChangeInfo->createrUID = 1001;
-    captureChangeInfo->sessionId = 2001;
+    captureChangeInfo->streamId = 2001;
     captureChangeInfo->inputDeviceInfo = inputDeviceInfo;
 
     std::vector<std::shared_ptr<AudioCapturerChangeInfo>> audioCapturerChangeInfos;

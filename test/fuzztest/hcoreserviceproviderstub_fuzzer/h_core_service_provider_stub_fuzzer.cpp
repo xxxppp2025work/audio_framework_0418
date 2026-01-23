@@ -33,10 +33,10 @@ void UpdateSessionOperation(FuzzedDataProvider &provider)
     std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
     auto coreServiceWorker = std::make_unique<AudioCoreService::EventEntry>(audioCoreService);
     CoreServiceProviderWrapper coreServiceProviderWrapper(static_cast<ICoreServiceProvider*>(coreServiceWorker.get()));
-    uint32_t sessionId = provider.ConsumeIntegral<uint32_t>();
+    uint32_t streamId = provider.ConsumeIntegral<uint32_t>();
     uint32_t operation = provider.ConsumeIntegral<uint32_t>();
     uint32_t opMsg = provider.ConsumeIntegralInRange<uint32_t>(0, 1);
-    coreServiceProviderWrapper.UpdateSessionOperation(sessionId, operation, opMsg);
+    coreServiceProviderWrapper.UpdateSessionOperation(streamId, operation, opMsg);
 }
 
 void ReloadCaptureSession(FuzzedDataProvider &provider)
@@ -44,9 +44,9 @@ void ReloadCaptureSession(FuzzedDataProvider &provider)
     std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
     auto coreServiceWorker = std::make_unique<AudioCoreService::EventEntry>(audioCoreService);
     CoreServiceProviderWrapper coreServiceProviderWrapper(static_cast<ICoreServiceProvider*>(coreServiceWorker.get()));
-    uint32_t sessionId = provider.ConsumeIntegral<uint32_t>();
+    uint32_t streamId = provider.ConsumeIntegral<uint32_t>();
     uint32_t operation = provider.ConsumeIntegralInRange<uint32_t>(0, 3);
-    coreServiceProviderWrapper.ReloadCaptureSession(sessionId, operation);
+    coreServiceProviderWrapper.ReloadCaptureSession(streamId, operation);
 }
 
 void GetAdapterNameBySessionId(FuzzedDataProvider &provider)
@@ -54,9 +54,9 @@ void GetAdapterNameBySessionId(FuzzedDataProvider &provider)
     std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
     auto coreServiceWorker = std::make_unique<AudioCoreService::EventEntry>(audioCoreService);
     CoreServiceProviderWrapper coreServiceProviderWrapper(static_cast<ICoreServiceProvider*>(coreServiceWorker.get()));
-    uint32_t sessionId = provider.ConsumeIntegral<uint32_t>();
+    uint32_t streamId = provider.ConsumeIntegral<uint32_t>();
     std::string name = provider.ConsumeRandomLengthString();
-    coreServiceProviderWrapper.GetAdapterNameBySessionId(sessionId, name);
+    coreServiceProviderWrapper.GetAdapterNameBySessionId(streamId, name);
 }
 
 void GetProcessDeviceInfoBySessionId(FuzzedDataProvider &provider)
@@ -65,11 +65,11 @@ void GetProcessDeviceInfoBySessionId(FuzzedDataProvider &provider)
     auto coreServiceWorker = std::make_unique<AudioCoreService::EventEntry>(audioCoreService);
     CoreServiceProviderWrapper coreServiceProviderWrapper(static_cast<ICoreServiceProvider*>(coreServiceWorker.get()));
     AudioDeviceDescriptor deviceInfo;
-    uint32_t sessionId = provider.ConsumeIntegral<uint32_t>();
+    uint32_t streamId = provider.ConsumeIntegral<uint32_t>();
     bool isUltraFast = provider.ConsumeBool();
     bool isReloadProcess = provider.ConsumeBool();
     AudioStreamInfo info;
-    coreServiceProviderWrapper.GetProcessDeviceInfoBySessionId(sessionId,
+    coreServiceProviderWrapper.GetProcessDeviceInfoBySessionId(streamId,
         deviceInfo, info, isUltraFast, isReloadProcess);
 }
 
@@ -78,8 +78,8 @@ void GenerateSessionId(FuzzedDataProvider &provider)
     std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
     auto coreServiceWorker = std::make_unique<AudioCoreService::EventEntry>(audioCoreService);
     CoreServiceProviderWrapper coreServiceProviderWrapper(static_cast<ICoreServiceProvider*>(coreServiceWorker.get()));
-    uint32_t sessionId = provider.ConsumeIntegral<uint32_t>();
-    coreServiceProviderWrapper.GenerateSessionId(sessionId);
+    uint32_t streamId = provider.ConsumeIntegral<uint32_t>();
+    coreServiceProviderWrapper.GenerateSessionId(streamId);
 }
 
 void SetWakeUpAudioCapturerFromAudioServer(FuzzedDataProvider &provider)
@@ -121,9 +121,9 @@ void SetRendererTarget(FuzzedDataProvider &provider)
     CoreServiceProviderWrapper coreServiceProviderWrapper(static_cast<ICoreServiceProvider*>(coreServiceWorker.get()));
     uint32_t target = provider.ConsumeIntegralInRange<uint32_t>(0, 1);
     uint32_t lastTarget = provider.ConsumeIntegralInRange<uint32_t>(0, 1);
-    uint32_t sessionId = provider.ConsumeIntegral<uint32_t>();
+    uint32_t streamId = provider.ConsumeIntegral<uint32_t>();
     int32_t ret = provider.ConsumeIntegral<int32_t>();
-    coreServiceProviderWrapper.SetRendererTarget(target, lastTarget, sessionId, ret);
+    coreServiceProviderWrapper.SetRendererTarget(target, lastTarget, streamId, ret);
 }
 
 void StartInjection(FuzzedDataProvider &provider)
@@ -176,8 +176,8 @@ void CaptureConcurrentCheck(FuzzedDataProvider &provider)
     std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
     auto coreServiceWorker = std::make_unique<AudioCoreService::EventEntry>(audioCoreService);
     CoreServiceProviderWrapper coreServiceProviderWrapper(static_cast<ICoreServiceProvider*>(coreServiceWorker.get()));
-    uint32_t sessionId = provider.ConsumeIntegral<uint32_t>();
-    coreServiceProviderWrapper.CaptureConcurrentCheck(sessionId);
+    uint32_t streamId = provider.ConsumeIntegral<uint32_t>();
+    coreServiceProviderWrapper.CaptureConcurrentCheck(streamId);
 }
 
 void FuzzTest(FuzzedDataProvider &provider)

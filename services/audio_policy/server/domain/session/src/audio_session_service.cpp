@@ -353,7 +353,7 @@ bool AudioSessionService::HasStreamForDeviceType(int32_t callerPid, DeviceType d
     }
 
     std::set<int32_t> streamIds =
-        AudioStreamCollector::GetAudioStreamCollector().GetSessionIdsOnRemoteDeviceByDeviceType(deviceType);
+        AudioStreamCollector::GetAudioStreamCollector().GetStreamId()sOnRemoteDeviceByDeviceType(deviceType);
 
     std::vector<AudioInterrupt> streamsInSession = session->second->GetStreams();
     for (const auto &stream : streamsInSession) {

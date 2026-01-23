@@ -31,46 +31,46 @@ uint32_t AudioOffloadStream::GetOffloadSessionId(OffloadAdapter offloadAdapter)
     return offloadSessionIdMap_[offloadAdapter];
 }
 
-void AudioOffloadStream::SetOffloadStatus(OffloadAdapter offloadAdapter, uint32_t sessionId)
+void AudioOffloadStream::SetOffloadStatus(OffloadAdapter offloadAdapter, uint32_t streamId)
 {
     std::lock_guard<std::mutex> lock(offloadMutex_);
 
     for (auto &iter : offloadSessionIdMap_) {
-        if (iter.second == sessionId) {
-            // Find target sessionId, means offload status is already been set or the stream is moved from
+        if (iter.second == streamId) {
+            // Find target streamId, means offload status is already been set or the stream is moved from
             // one offload pipe to another offload pipe, map record should be reset.
             iter.second = NO_OFFLOAD_STREAM_SESSIONID;
         }
     }
 
     CHECK_AND_RETURN_LOG(offloadAdapter < OFFLOAD_IN_ADAPTER_SIZE, "Invalid offload adapter");
-    HILOG_COMM_INFO("[SetOffloadStatus]Set offload session: %{public}u", sessionId);
-    offloadSessionIdMap_[offloadAdapter] = sessionId;
-    SetOffloadStatusInternal(sessionId, offloadAdapter);
+    HILOG_COMM_INFO("[SetOffloadStatus]Set offload session: %{public}u", streamId);
+    offloadSessionIdMap_[offloadAdapter] = streamId;
+    SetOffloadStatusInternal(streamId, offloadAdapter);
 }
 
-void AudioOffloadStream::UnsetOffloadStatus(uint32_t sessionId)
+void AudioOffloadStream::UnsetOffloadStatus(uint32_t streamId)
 {
     std::lock_guard<std::mutex> lock(offloadMutex_);
 
     for (auto &iter : offloadSessionIdMap_) {
-        if (iter.second == sessionId) {
+        if (iter.second == streamId) {
             iter.second = NO_OFFLOAD_STREAM_SESSIONID;
             CHECK_AND_CONTINUE_LOG(iter.first < OFFLOAD_IN_ADAPTER_SIZE, "Invalid offload adapter");
-            UnsetOffloadStatusInternal(sessionId, iter.first);
+            UnsetOffloadStatusInternal(streamId, iter.first);
         }
     }
 }
 
-void AudioOffloadStream::UpdateOffloadStatusFromUpdateTracker(uint32_t sessionId, RendererState state)
+void AudioOffloadStream::UpdateOffloadStatusFromUpdateTracker(uint32_t streamId, RendererState state)
 {
     std::lock_guard<std::mutex> lock(offloadMutex_);
 
     for (auto &iter : offloadSessionIdMap_) {
-        if (iter.second == sessionId) {
+        if (iter.second == streamId) {
             if (state == RENDERER_RUNNING) {
                 AudioServerProxy::GetInstance().SetOffloadModeProxy(
-                    sessionId, static_cast<int32_t>(currentPowerState_), false);
+                    streamId, static_cast<int32_t>(currentPowerState_), false);
             }
         }
     }
@@ -94,28 +94,28 @@ void AudioOffloadStream::HandlePowerStateChanged(PowerMgr::PowerState state)
 }
 
 // must be called with offloadMutex_ lock
-void AudioOffloadStream::SetOffloadStatusInternal(uint32_t sessionId, OffloadAdapter offloadAdapter)
+void AudioOffloadStream::SetOffloadStatusInternal(uint32_t streamId, OffloadAdapter offloadAdapter)
 {
-    HILOG_COMM_INFO("[SetOffloadStatusInternal]Set offload enable for stream: %{public}u", sessionId);
+    HILOG_COMM_INFO("[SetOffloadStatusInternal]Set offload enable for stream: %{public}u", streamId);
 
     // Offload stream need:
     // 1) Set offload enabled and current power state to renderer stream in audioservice
-    // 2) Set offload stream sessionId to volume module
+    // 2) Set offload stream streamId to volume module
     // 3) Update pipe type in stream collector
-    audioPolicyManager_.SetOffloadSessionId(sessionId, offloadAdapter);
+    audioPolicyManager_.SetOffloadSessionId(streamId, offloadAdapter);
     AudioServerProxy::GetInstance().SetOffloadModeProxy(
-        sessionId, static_cast<int32_t>(currentPowerState_), false);
-    streamCollector_.UpdateRendererPipeInfo(sessionId, PIPE_TYPE_OUT_OFFLOAD);
+        streamId, static_cast<int32_t>(currentPowerState_), false);
+    streamCollector_.UpdateRendererPipeInfo(streamId, PIPE_TYPE_OUT_OFFLOAD);
 }
 
 // must be called with offloadMutex_ lock
-void AudioOffloadStream::UnsetOffloadStatusInternal(uint32_t sessionId, OffloadAdapter offloadAdapter)
+void AudioOffloadStream::UnsetOffloadStatusInternal(uint32_t streamId, OffloadAdapter offloadAdapter)
 {
-    HILOG_COMM_INFO("[UnsetOffloadStatusInternal]Unset offload enable for stream: %{public}u", sessionId);
+    HILOG_COMM_INFO("[UnsetOffloadStatusInternal]Unset offload enable for stream: %{public}u", streamId);
 
-    AudioServerProxy::GetInstance().UnsetOffloadModeProxy(sessionId);
+    AudioServerProxy::GetInstance().UnsetOffloadModeProxy(streamId);
     audioPolicyManager_.ResetOffloadSessionId(offloadAdapter);
-    streamCollector_.UpdateRendererPipeInfo(sessionId, PIPE_TYPE_OUT_NORMAL);
+    streamCollector_.UpdateRendererPipeInfo(streamId, PIPE_TYPE_OUT_NORMAL);
 }
 
 void AudioOffloadStream::Dump(std::string &dumpString)
@@ -126,7 +126,7 @@ void AudioOffloadStream::Dump(std::string &dumpString)
     dumpString += ("OffloadSessionIdRemote: " + std::to_string(offloadSessionIdMap_[OFFLOAD_IN_REMOTE]) + "\n");
 }
 
-std::vector<SinkInput> AudioOffloadStream::FilterSinkInputs(int32_t sessionId, std::vector<SinkInput> sinkInputs)
+std::vector<SinkInput> AudioOffloadStream::FilterSinkInputs(int32_t streamId, std::vector<SinkInput> sinkInputs)
 {
     // find sink-input id with audioRendererFilter
     std::vector<SinkInput> targetSinkInputs = {};
@@ -136,7 +136,7 @@ std::vector<SinkInput> AudioOffloadStream::FilterSinkInputs(int32_t sessionId, s
             "Find sink-input with daudio[%{public}d]", sinkInputs[i].pid);
         CHECK_AND_CONTINUE_LOG(sinkInputs[i].streamType != STREAM_DEFAULT,
             "Sink-input[%{public}zu] of effect sink, don't move", i);
-        if (sessionId == sinkInputs[i].streamId) {
+        if (streamId == sinkInputs[i].streamId) {
             targetSinkInputs.push_back(sinkInputs[i]);
         }
     }

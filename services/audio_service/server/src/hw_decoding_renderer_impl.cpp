@@ -358,7 +358,7 @@ void HWDecodingRendererStream::GetSpanSizePerFrame(size_t &spanSizeInFrame) cons
 
 void HWDecodingRendererStream::SetStreamIndex(uint32_t index)
 {
-    AUDIO_INFO_LOG("Using sessionId %{public}d", index);
+    AUDIO_INFO_LOG("Using streamId %{public}d", index);
     streamIndex_ = index;
 }
 

@@ -141,7 +141,7 @@ void SetStopFlagFuzzTest()
     ohAudioBufferBase->GetStopFlag();
 }
 
-void GetSessionIdFuzzTest()
+void GetStreamId()FuzzTest()
 {
     int32_t count = static_cast<uint32_t>(AudioBufferHolder::AUDIO_SERVER_INDEPENDENT)+ NUM_1;
     AudioBufferHolder selectedAudioBufferHolder =
@@ -153,8 +153,8 @@ void GetSessionIdFuzzTest()
     if (ohAudioBufferBase == nullptr) {
         return;
     }
-    ohAudioBufferBase->SetSessionId(g_fuzzUtils.GetData<uint32_t>());
-    ohAudioBufferBase->GetSessionId();
+    ohAudioBufferBase->SetStreamId(g_fuzzUtils.GetData<uint32_t>());
+    ohAudioBufferBase->GetStreamId()();
 }
 
 void GetSizeParameterFuzzTest()
@@ -518,7 +518,7 @@ vector<TestFuncs> g_testFuncs = {
     GetReadableDataFramesFuzzTest,
     GetInitializationInfoFuzzTest,
     SetStopFlagFuzzTest,
-    GetSessionIdFuzzTest,
+    GetStreamId()FuzzTest,
     GetSizeParameterFuzzTest,
     GetUnderrunCountFuzzTest,
     GetHandleInfoFuzzTest,

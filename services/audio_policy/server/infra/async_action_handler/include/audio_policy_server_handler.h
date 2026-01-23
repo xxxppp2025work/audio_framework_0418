@@ -104,7 +104,7 @@ public:
         AudioRingerMode ringMode;
         MicStateChangeEvent micStateChangeEvent;
         InterruptEventInternal interruptEvent;
-        uint32_t sessionId;
+        uint32_t streamId;
         int32_t clientId;
         std::shared_ptr<AudioDeviceDescriptor> descriptor;
         CastType type;
@@ -132,13 +132,13 @@ public:
 
     struct RendererDeviceChangeEvent {
         RendererDeviceChangeEvent() = delete;
-        RendererDeviceChangeEvent(const int32_t clientPid, const uint32_t sessionId,
+        RendererDeviceChangeEvent(const int32_t clientPid, const uint32_t streamId,
             const AudioDeviceDescriptor outputDeviceInfo, const AudioStreamDeviceChangeReason &reason)
-            : clientPid_(clientPid), sessionId_(sessionId), outputDeviceInfo_(outputDeviceInfo), reason_(reason)
+            : clientPid_(clientPid), streamId_(streamId), outputDeviceInfo_(outputDeviceInfo), reason_(reason)
         {}
 
         const int32_t clientPid_;
-        const uint32_t sessionId_;
+        const uint32_t streamId_;
         const AudioDeviceDescriptor outputDeviceInfo_ = AudioDeviceDescriptor(AudioDeviceDescriptor::DEVICE_INFO);
         AudioStreamDeviceChangeReasonExt reason_ = AudioStreamDeviceChangeReasonExt::ExtEnum::UNKNOWN;
     };
@@ -146,12 +146,12 @@ public:
     struct CapturerCreateEvent {
         CapturerCreateEvent() = delete;
         CapturerCreateEvent(const AudioCapturerInfo &capturerInfo, const AudioStreamInfo &streamInfo,
-            uint64_t sessionId, int32_t error)
-            : capturerInfo_(capturerInfo), streamInfo_(streamInfo), sessionId_(sessionId), error_(error)
+            uint64_t streamId, int32_t error)
+            : capturerInfo_(capturerInfo), streamInfo_(streamInfo), streamId_(streamId), error_(error)
         {}
         AudioCapturerInfo capturerInfo_;
         AudioStreamInfo streamInfo_;
-        uint64_t sessionId_;
+        uint64_t streamId_;
         int32_t error_;
     };
 
@@ -195,15 +195,15 @@ public:
         const CastType &type);
     bool SendRendererInfoEvent(const std::vector<std::shared_ptr<AudioRendererChangeInfo>> &audioRendererChangeInfos);
     bool SendCapturerInfoEvent(const std::vector<std::shared_ptr<AudioCapturerChangeInfo>> &audioCapturerChangeInfos);
-    bool SendRendererDeviceChangeEvent(const int32_t clientPid, const uint32_t sessionId,
+    bool SendRendererDeviceChangeEvent(const int32_t clientPid, const uint32_t streamId,
         const AudioDeviceDescriptor &outputDeviceInfo, const AudioStreamDeviceChangeReasonExt reason);
     bool SendCapturerCreateEvent(AudioCapturerInfo capturerInfo, AudioStreamInfo streamInfo,
-        uint64_t sessionId, bool isSync, int32_t &error);
-    bool SendCapturerRemovedEvent(uint64_t sessionId, bool isSync);
+        uint64_t streamId, bool isSync, int32_t &error);
+    bool SendCapturerRemovedEvent(uint64_t streamId, bool isSync);
     bool SendWakeupCloseEvent(bool isSync);
-    bool SendRecreateRendererStreamEvent(int32_t clientId, uint32_t sessionID, uint32_t routeFlag,
+    bool SendRecreateRendererStreamEvent(int32_t clientId, uint32_t streamId, uint32_t routeFlag,
         const AudioStreamDeviceChangeReasonExt reason);
-    bool SendRecreateCapturerStreamEvent(int32_t clientId, uint32_t sessionID, uint32_t routeFlag,
+    bool SendRecreateCapturerStreamEvent(int32_t clientId, uint32_t streamId, uint32_t routeFlag,
         const AudioStreamDeviceChangeReasonExt reason);
     bool SendHeadTrackingDeviceChangeEvent(const std::unordered_map<std::string, bool> &changeInfo);
     void AddAudioDeviceRefinerCb(const sptr<IStandardAudioRoutingManagerListener> &callback);

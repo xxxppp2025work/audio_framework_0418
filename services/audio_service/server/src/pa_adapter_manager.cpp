@@ -99,30 +99,30 @@ int32_t PaAdapterManager::CreateRender(AudioProcessConfig processConfig, std::sh
     AUDIO_DEBUG_LOG("Create renderer start");
     int32_t ret = InitPaContext();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Failed to init pa context");
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
     if (managerType_ == DUP_PLAYBACK || managerType_ == DUAL_PLAYBACK ||
         processConfig.originalSessionId < MIN_STREAMID || processConfig.originalSessionId > MAX_STREAMID) {
-        sessionId = CoreServiceHandler::GetInstance().GenerateSessionId();
+        streamId = CoreServiceHandler::GetInstance().GenerateStreamId();
     } else {
-        sessionId = processConfig.originalSessionId;
+        streamId = processConfig.originalSessionId;
     }
-    AUDIO_DEBUG_LOG("Create [%{public}d] type renderer:[%{public}u]", managerType_, sessionId);
+    AUDIO_DEBUG_LOG("Create [%{public}d] type renderer:[%{public}u]", managerType_, streamId);
 
     // PaAdapterManager is solely responsible for creating paStream objects
     // while the PaRendererStreamImpl has full authority over the subsequent management of the paStream
-    pa_stream *paStream = InitPaStream(processConfig, sessionId, false);
+    pa_stream *paStream = InitPaStream(processConfig, streamId, false);
     CHECK_AND_RETURN_RET_LOG(paStream != nullptr, ERR_OPERATION_FAILED, "Failed to init render!");
     std::shared_ptr<IRendererStream> rendererStream = CreateRendererStream(processConfig, paStream);
     CHECK_AND_CALL_FUNC_RETURN_RET(rendererStream != nullptr, ERR_DEVICE_INIT,
         HILOG_COMM_ERROR("[CreateRender]Failed to init pa stream!"));
-    rendererStream->SetStreamIndex(sessionId);
+    rendererStream->SetStreamIndex(streamId);
     std::lock_guard<std::mutex> lock(streamMapMutex_);
-    rendererStreamMap_[sessionId] = rendererStream;
+    rendererStreamMap_[streamId] = rendererStream;
     stream = rendererStream;
 
     std::lock_guard<std::mutex> mutex(sinkInputsMutex_);
     SinkInput sinkInput;
-    sinkInput.streamId = static_cast<int32_t>(sessionId);
+    sinkInput.streamId = static_cast<int32_t>(streamId);
     sinkInput.streamType = processConfig.streamType;
     sinkInput.uid = processConfig.appInfo.appUid;
     sinkInput.pid = processConfig.appInfo.appPid;
@@ -228,23 +228,23 @@ int32_t PaAdapterManager::CreateCapturer(AudioProcessConfig processConfig, std::
     CHECK_AND_RETURN_RET_LOG(managerType_ == RECORDER, ERROR, "Invalid managerType:%{public}d", managerType_);
     int32_t ret = InitPaContext();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Failed to init pa context");
-    uint32_t sessionId = 0;
+    uint32_t streamId = 0;
     if (processConfig.originalSessionId < MIN_STREAMID || processConfig.originalSessionId > MAX_STREAMID) {
-        sessionId = CoreServiceHandler::GetInstance().GenerateSessionId();
+        streamId = CoreServiceHandler::GetInstance().GenerateStreamId();
     } else {
-        sessionId = processConfig.originalSessionId;
+        streamId = processConfig.originalSessionId;
     }
 
     // PaAdapterManager is solely responsible for creating paStream objects
     // while the PaCapturerStreamImpl has full authority over the subsequent management of the paStream
-    pa_stream *paStream = InitPaStream(processConfig, sessionId, true);
+    pa_stream *paStream = InitPaStream(processConfig, streamId, true);
     CHECK_AND_RETURN_RET_LOG(paStream != nullptr, ERR_OPERATION_FAILED, "Failed to init capture");
     std::shared_ptr<ICapturerStream> capturerStream = CreateCapturerStream(processConfig, paStream);
     CHECK_AND_CALL_FUNC_RETURN_RET(capturerStream != nullptr, ERR_DEVICE_INIT,
         HILOG_COMM_ERROR("[CreateCapturer]Failed to init pa stream"));
-    capturerStream->SetStreamIndex(sessionId);
+    capturerStream->SetStreamIndex(streamId);
     std::lock_guard<std::mutex> lock(streamMapMutex_);
-    capturerStreamMap_[sessionId] = capturerStream;
+    capturerStreamMap_[streamId] = capturerStream;
     stream = capturerStream;
     return SUCCESS;
 }
@@ -384,7 +384,7 @@ int32_t PaAdapterManager::HandleMainLoopStart()
     return SUCCESS;
 }
 
-int32_t PaAdapterManager::GetDeviceNameForConnect(AudioProcessConfig processConfig, uint32_t sessionId,
+int32_t PaAdapterManager::GetDeviceNameForConnect(AudioProcessConfig processConfig, uint32_t streamId,
     std::string &deviceName)
 {
     deviceName = "";
@@ -410,17 +410,17 @@ int32_t PaAdapterManager::GetDeviceNameForConnect(AudioProcessConfig processConf
             deviceName = std::string(REMOTE_CAST_INNER_CAPTURER_SINK_NAME) + std::string(monitorSourceSuffix);
         }
         return PolicyHandler::GetInstance().NotifyCapturerAdded(processConfig.capturerInfo,
-            processConfig.streamInfo, sessionId);
+            processConfig.streamInfo, streamId);
     }
     return SUCCESS;
 }
 
-pa_stream *PaAdapterManager::InitPaStream(AudioProcessConfig processConfig, uint32_t sessionId, bool isRecording)
+pa_stream *PaAdapterManager::InitPaStream(AudioProcessConfig processConfig, uint32_t streamId, bool isRecording)
 {
     AUDIO_INFO_LOG("In, isInnerCapturer: %{public}d", processConfig.isInnerCapturer);
     std::string adapterName = "";
     if (managerType_ != DUP_PLAYBACK && managerType_ != DUAL_PLAYBACK) {
-        adapterName = CoreServiceHandler::GetInstance().GetModuleNameBySessionId(sessionId);
+        adapterName = CoreServiceHandler::GetInstance().GetModuleNameBySessionId(streamId);
     }
     std::lock_guard<std::mutex> lock(paElementsMutex_);
     PaLockGuard palock(mainLoop_);
@@ -435,7 +435,7 @@ pa_stream *PaAdapterManager::InitPaStream(AudioProcessConfig processConfig, uint
     CHECK_AND_RETURN_RET_LOG(propList != nullptr, nullptr, "pa_proplist_new failed");
     const std::string streamName = GetStreamName(processConfig.streamType);
     pa_channel_map map;
-    if (SetPaProplist(propList, map, processConfig, streamName, sessionId) != 0) {
+    if (SetPaProplist(propList, map, processConfig, streamName, streamId) != 0) {
         AUDIO_ERR_LOG("set pa proplist failed");
         pa_proplist_free(propList);
         return nullptr;
@@ -455,7 +455,7 @@ pa_stream *PaAdapterManager::InitPaStream(AudioProcessConfig processConfig, uint
     palock.Unlock();
 
     std::string deviceName;
-    int32_t errorCode = GetDeviceNameForConnect(processConfig, sessionId, deviceName);
+    int32_t errorCode = GetDeviceNameForConnect(processConfig, streamId, deviceName);
     if (errorCode != SUCCESS) {
         AUDIO_ERR_LOG("getdevicename err: %{public}d", errorCode);
         ReleasePaStream(paStream);
@@ -467,7 +467,7 @@ pa_stream *PaAdapterManager::InitPaStream(AudioProcessConfig processConfig, uint
     if (ret < 0) {
         AUDIO_ERR_LOG("ConnectStreamToPA failed!");
         ReleasePaStream(paStream);
-        PolicyHandler::GetInstance().NotifyCapturerRemoved(sessionId);
+        PolicyHandler::GetInstance().NotifyCapturerRemoved(streamId);
         return nullptr;
     }
     return paStream;
@@ -513,7 +513,7 @@ bool PaAdapterManager::CheckHighResolution(const AudioProcessConfig &processConf
     return false;
 }
 
-void PaAdapterManager::SetHighResolution(pa_proplist *propList, AudioProcessConfig &processConfig, uint32_t sessionId)
+void PaAdapterManager::SetHighResolution(pa_proplist *propList, AudioProcessConfig &processConfig, uint32_t streamId)
 {
     bool spatializationEnabled = processConfig.rendererInfo.spatializationEnabled;
     AUDIO_DEBUG_LOG("spatializationEnabled : %{public}d, isHighResolutionExist_ : %{public}d",
@@ -523,7 +523,7 @@ void PaAdapterManager::SetHighResolution(pa_proplist *propList, AudioProcessConf
         AUDIO_INFO_LOG("current stream marked as high resolution");
         pa_proplist_sets(propList, "stream.highResolution", "1");
         isHighResolutionExist_ = true;
-        highResolutionIndex_ = sessionId;
+        highResolutionIndex_ = streamId;
     } else {
         AUDIO_INFO_LOG("current stream marked as non-high resolution");
         pa_proplist_sets(propList, "stream.highResolution", "0");
@@ -569,10 +569,10 @@ void PaAdapterManager::SetRecordProplist(pa_proplist *propList, AudioProcessConf
 }
 
 int32_t PaAdapterManager::SetPaProplist(pa_proplist *propList, pa_channel_map &map, AudioProcessConfig &processConfig,
-    const std::string &streamName, uint32_t sessionId)
+    const std::string &streamName, uint32_t streamId)
 {
     // for remote audio device router filter
-    pa_proplist_sets(propList, "stream.sessionID", std::to_string(sessionId).c_str());
+    pa_proplist_sets(propList, "stream.streamId", std::to_string(streamId).c_str());
     pa_proplist_sets(propList, "stream.client.uid", std::to_string(processConfig.appInfo.appUid).c_str());
     pa_proplist_sets(propList, "stream.client.pid", std::to_string(processConfig.appInfo.appPid).c_str());
     pa_proplist_sets(propList, "stream.type", streamName.c_str());
@@ -590,7 +590,7 @@ int32_t PaAdapterManager::SetPaProplist(pa_proplist *propList, pa_channel_map &m
 
     if (processConfig.audioMode == AUDIO_MODE_PLAYBACK) {
         SetPlaybackProplist(propList, processConfig);
-        SetHighResolution(propList, processConfig, sessionId);
+        SetHighResolution(propList, processConfig, streamId);
     } else if (processConfig.audioMode == AUDIO_MODE_RECORD) {
         SetRecordProplist(propList, processConfig);
     }

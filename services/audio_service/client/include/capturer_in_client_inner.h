@@ -68,7 +68,7 @@ public:
         const std::shared_ptr<AudioClientTracker> &proxyObj,
         const AudioPlaybackCaptureConfig &config = AudioPlaybackCaptureConfig()) override;
     State GetState() override;
-    int32_t GetAudioSessionID(uint32_t &sessionID) override;
+    int32_t GetAudioStreamID(uint32_t &streamId) override;
     void GetAudioPipeType(AudioPipeType &pipeType) override;
     bool GetAudioTime(Timestamp &timestamp, Timestamp::Timestampbase base) override;
     bool GetTimeStampInfo(Timestamp &timestamp, Timestamp::Timestampbase base) override;
@@ -218,7 +218,7 @@ public:
     bool GetStopFlag() const override;
     bool IsRestoreNeeded() override;
     int32_t SetRebuildFlag() override;
-    int32_t RequestUserPrivacyAuthority(uint32_t sessionId) override;
+    int32_t RequestUserStreamAuthority(uint32_t streamId) override;
     void SetPlaybackCaptureStartStateCallback(
         const std::shared_ptr<AudioCapturerOnPlaybackCaptureStartCallback> &callback) override;
 
@@ -264,7 +264,7 @@ private:
 private:
     AudioStreamType eStreamType_;
     int32_t appUid_;
-    uint32_t sessionId_ = 0;
+    uint32_t streamId_ = 0;
     int32_t clientUid_ = -1;
     int32_t clientPid_ = -1;
     uint32_t appTokenId_ = 0;

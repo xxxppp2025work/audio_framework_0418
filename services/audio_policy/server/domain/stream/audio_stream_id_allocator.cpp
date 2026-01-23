@@ -24,21 +24,21 @@ namespace OHOS {
 namespace AudioStandard {
 
 namespace {
-const uint32_t FIRST_SESSIONID = 100000;
-constexpr uint32_t MAX_VALID_SESSIONID = UINT32_MAX - FIRST_SESSIONID;
-static uint32_t g_sessionId = FIRST_SESSIONID; // begin from 100000
+const uint32_t FIRST_STREAMID = 100000;
+constexpr uint32_t MAX_VALID_STREAMID = UINT32_MAX - FIRST_STREAMID;
+static uint32_t g_streamId = FIRST_STREAMID; // begin from 100000
 }
 
 uint32_t AudioStreamIdAllocator::GenerateStreamId()
 {
-    std::lock_guard<std::mutex> lock(sessionIdAllocatorMutex_);
-    uint32_t sessionId = g_sessionId++;
-    if (g_sessionId > MAX_VALID_SESSIONID) {
-        AUDIO_WARNING_LOG("sessionId is too large, reset it!");
-        g_sessionId = FIRST_SESSIONID;
+    std::lock_guard<std::mutex> lock(streamIdAllocatorMutex_);
+    uint32_t streamId = g_streamId++;
+    if (g_streamId > MAX_VALID_STREAMID) {
+        AUDIO_WARNING_LOG("streamId is too large, reset it!");
+        g_streamId = FIRST_STREAMID;
     }
 
-    return sessionId;
+    return streamId;
 }
 } // namespace AudioStandard
 } // namespace OHOS

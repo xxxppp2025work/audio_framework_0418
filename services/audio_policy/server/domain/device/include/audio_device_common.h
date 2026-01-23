@@ -88,7 +88,7 @@ public:
 
     int32_t MoveToLocalOutputDevice(std::vector<SinkInput> sinkInputIds,
         std::shared_ptr<AudioDeviceDescriptor> localDeviceDescriptor);
-    void TriggerRecreateRendererStreamCallback(int32_t callerPid, int32_t sessionId, int32_t streamFlag,
+    void TriggerRecreateRendererStreamCallback(int32_t callerPid, int32_t streamId, int32_t streamFlag,
         const AudioStreamDeviceChangeReasonExt reason);
     int32_t ScoInputDeviceFetchedForRecongnition(bool handleFlag, const std::string &address,
         ConnectState connectState, bool isVrSupported = true);
@@ -134,7 +134,7 @@ private:
         const AudioStreamDeviceChangeReasonExt reason);
     void WriteInputRouteChangeEvent(std::shared_ptr<AudioDeviceDescriptor> &desc,
         const AudioStreamDeviceChangeReason reason);
-    std::vector<SourceOutput> FilterSourceOutputs(int32_t sessionId);
+    std::vector<SourceOutput> FilterSourceOutputs(int32_t streamId);
     bool IsRingerOrAlarmerDualDevicesRange(const InternalDeviceType &deviceType);
 
     void CheckAndNotifyUserSelectedDevice(const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor);
@@ -159,7 +159,7 @@ private:
     vector<std::shared_ptr<AudioDeviceDescriptor>> GetDeviceDescriptorInner(
         std::shared_ptr<AudioRendererChangeInfo> &rendererChangeInfo);
     bool IsRingDualToneOnPrimarySpeaker(const vector<std::shared_ptr<AudioDeviceDescriptor>> &descs,
-        const int32_t sessionId);
+        const int32_t streamId);
     bool IsRingOverPlayback(AudioMode &mode, RendererState rendererState);
 
 private:
