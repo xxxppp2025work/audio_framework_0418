@@ -1013,7 +1013,12 @@ void AudioDeviceCommon::SetFirstScreenOn()
 
 int32_t AudioDeviceCommon::SetVirtualCall(pid_t uid, const bool isVirtual)
 {
-    return Bluetooth::AudioHfpManager::SetVirtualCall(uid, isVirtual);
+    auto devDescs = audioDeviceManager_.GetAvailableBluetoothDevice(DEVICE_TYPE_BLUETOOTH_SCO,
+        Bluetooth::AudioHfpManager::GetActiveHfpDeviceLocal());
+    if (devDescs.empty() || (!devDescs.front() && devDescs.front()->deviceCategory_ == BT_HEADPHONE)) {
+        return Bluetooth::AudioHfpManager::SetVirtualCall(uid, isVirtual);
+    }
+    return ERROR;
 }
 
 bool AudioDeviceCommon::GetVirtualCall(pid_t uid)
