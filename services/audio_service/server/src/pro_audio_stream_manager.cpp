@@ -59,7 +59,7 @@ int32_t ProAudioStreamManager::CreateRender(AudioProcessConfig processConfig, st
     Trace trace("ProAudioStreamManager::CreateRender");
     AUDIO_DEBUG_LOG("Create renderer start,manager type:%{public}d", managerType_);
     uint32_t sessionId = 0;
-    if (processConfig.originalSessionId < MIN_STREAMID || processConfig.originalSessionId > MAX_STREAMID) {
+    if (processConfig.originalSessionId < MIN_SESSIONID || processConfig.originalSessionId > MAX_SESSIONID) {
         sessionId = CoreServiceHandler::GetInstance().GenerateSessionId();
     } else {
         sessionId = processConfig.originalSessionId;
@@ -223,6 +223,12 @@ int32_t ProAudioStreamManager::ReleaseCapturer(uint32_t streamIndex)
 int32_t ProAudioStreamManager::AddUnprocessStream(int32_t appUid)
 {
     AUDIO_ERR_LOG("Unsupported operation");
+    return SUCCESS;
+}
+
+int32_t ProAudioStreamManager::GetSessionIdAndRemove(uint32_t paIndex, uint32_t &sessionId)
+{
+    AUDIO_ERR_LOG("Unsupported operation for proAudio");
     return SUCCESS;
 }
 
