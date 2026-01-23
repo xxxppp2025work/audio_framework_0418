@@ -66,6 +66,16 @@ void GetPermission()
     }
 }
 
+AudioCapturerInfo GenerateCapturerInfo()
+{
+    AudioCapturerInfo capturerInfo = {};
+    capturerInfo.sourceType = SourceType::SOURCE_TYPE_MIC;
+    capturerInfo.capturerFlags = STREAM_FLAG_FAST;
+    capturerInfo.isLoopback = true;
+    capturerInfo.loopbackMode = mode_;
+    return capturerInfo;
+}
+
 void AudioLoopbackUnitTest::SetUpTestCase(void) {}
 void AudioLoopbackUnitTest::TearDownTestCase(void) {}
 
@@ -184,31 +194,13 @@ HWTEST_F(AudioLoopbackUnitTest, Audio_Loopback_CreateAudioLoopback_009, TestSize
 HWTEST_F(AudioLoopbackUnitTest, Audio_Loopback_CreateAudioLoopback_010, TestSize.Level1)
 {
     auto audioLoopback = std::make_shared<AudioLoopbackPrivate>(LOOPBACK_HARDWARE, AppInfo());
-    audioLoopback->rendererOptions_.rendererInfo.rendererFlags = 0;
-    audioLoopback->CreateAudioLoopback();
-    EXPECT_EQ(audioLoopback->rendererFastStatus_, FASTSTATUS_NORMAL);
-    audioLoopback->DestroyAudioLoopback();
-}
-
-HWTEST_F(AudioLoopbackUnitTest, Audio_Loopback_CreateAudioLoopback_011, TestSize.Level1)
-{
-    auto audioLoopback = std::make_shared<AudioLoopbackPrivate>(LOOPBACK_HARDWARE, AppInfo());
     audioLoopback->capturerOptions_.capturerInfo.sourceType = SOURCE_TYPE_INVALID;
     audioLoopback->CreateAudioLoopback();
     EXPECT_EQ(audioLoopback->audioCapturer_, nullptr);
     audioLoopback->DestroyAudioLoopback();
 }
 
-HWTEST_F(AudioLoopbackUnitTest, Audio_Loopback_CreateAudioLoopback_012, TestSize.Level1)
-{
-    auto audioLoopback = std::make_shared<AudioLoopbackPrivate>(LOOPBACK_HARDWARE, AppInfo());
-    audioLoopback->capturerOptions_.capturerInfo.capturerFlags = 0;
-    audioLoopback->CreateAudioLoopback();
-    EXPECT_EQ(audioLoopback->capturerFastStatus_, FASTSTATUS_NORMAL);
-    audioLoopback->DestroyAudioLoopback();
-}
-
-HWTEST_F(AudioLoopbackUnitTest, Audio_Loopback_CreateAudioLoopback_013, TestSize.Level1)
+HWTEST_F(AudioLoopbackUnitTest, Audio_Loopback_CreateAudioLoopback_011, TestSize.Level1)
 {
     AppInfo appInfo = AppInfo();
     appInfo.appPid = -1;
@@ -328,8 +320,11 @@ HWTEST_F(AudioLoopbackUnitTest, Audio_Loopback_StartAudioLoopback_001, TestSize.
     audioLoopback->audioRenderer_ = mockRenderer;
     audioLoopback->audioCapturer_ = mockCapturer;
     EXPECT_CALL(*mockRenderer, Start(_)).WillOnce(Return(true));
-    EXPECT_CALL(*mockCapturer, Start()).WillOnce(Return(true));
 
+    EXPECT_CALL(*mockRenderer, IsFastRenderer(_)).WillOnce(Return(true));
+    EXPECT_CALL(*mockCapturer, Start()).WillOnce(Return(true));
+    AudioCapturerInfo capturerInfo = GenerateCapturerInfo();
+    EXPECT_CALL(*mockCapturer, GetCapturerInfo(_)).WillOnce(Return(capturerInfo));
     audioLoopback->StartAudioLoopback();
 
     EXPECT_EQ(audioLoopback->rendererState_, RENDERER_RUNNING);
@@ -362,8 +357,47 @@ HWTEST_F(AudioLoopbackUnitTest, Audio_Loopback_StartAudioLoopback_003, TestSize.
     audioLoopback->audioRenderer_ = mockRenderer;
     audioLoopback->audioCapturer_ = mockCapturer;
     EXPECT_CALL(*mockRenderer, Start(_)).WillOnce(Return(true));
-    EXPECT_CALL(*mockCapturer, Start()).WillOnce(Return(false));
+    EXPECT_CALL(*mockRenderer, IsFastRenderer(_)).WillOnce(Return(false));
 
+    audioLoopback->StartAudioLoopback();
+
+    EXPECT_NE(audioLoopback->rendererState_, RENDERER_RUNNING);
+    EXPECT_NE(audioLoopback->capturerState_, CAPTURER_RUNNING);
+}
+
+HWTEST_F(AudioLoopbackUnitTest, Audio_Loopback_StartAudioLoopback_004, TestSize.Level1)
+{
+    std::shared_ptr<MockAudioRenderer> mockRenderer = std::make_shared<NiceMock<MockAudioRenderer>>();
+    std::shared_ptr<MockAudioCapturer> mockCapturer = std::make_shared<NiceMock<MockAudioCapturer>>();
+    auto audioLoopback = std::make_shared<AudioLoopbackPrivate>(LOOPBACK_HARDWARE, AppInfo());
+
+    audioLoopback->audioRenderer_ = mockRenderer;
+    audioLoopback->audioCapturer_ = mockCapturer;
+    EXPECT_CALL(*mockRenderer, Start(_)).WillOnce(Return(true));
+
+    EXPECT_CALL(*mockRenderer, IsFastRenderer(_)).WillOnce(Return(true));
+    EXPECT_CALL(*mockCapturer, Start()).WillOnce(Return(false));
+    audioLoopback->StartAudioLoopback();
+
+    EXPECT_EQ(audioLoopback->rendererState_, RENDERER_RUNNING);
+    EXPECT_NE(audioLoopback->capturerState_, CAPTURER_RUNNING);
+}
+
+HWTEST_F(AudioLoopbackUnitTest, Audio_Loopback_StartAudioLoopback_005, TestSize.Level1)
+{
+    std::shared_ptr<MockAudioRenderer> mockRenderer = std::make_shared<NiceMock<MockAudioRenderer>>();
+    std::shared_ptr<MockAudioCapturer> mockCapturer = std::make_shared<NiceMock<MockAudioCapturer>>();
+    auto audioLoopback = std::make_shared<AudioLoopbackPrivate>(LOOPBACK_HARDWARE, AppInfo());
+
+    audioLoopback->audioRenderer_ = mockRenderer;
+    audioLoopback->audioCapturer_ = mockCapturer;
+    EXPECT_CALL(*mockRenderer, Start(_)).WillOnce(Return(true));
+
+    EXPECT_CALL(*mockRenderer, IsFastRenderer(_)).WillOnce(Return(true));
+    EXPECT_CALL(*mockCapturer, Start()).WillOnce(Return(true));
+    AudioCapturerInfo capturerInfo = GenerateCapturerInfo();
+    capturerInfo.capturerFlags = STREAM_FLAG_NORMAL;
+    EXPECT_CALL(*mockCapturer, GetCapturerInfo(_)).WillOnce(Return(capturerInfo));
     audioLoopback->StartAudioLoopback();
 
     EXPECT_EQ(audioLoopback->rendererState_, RENDERER_RUNNING);

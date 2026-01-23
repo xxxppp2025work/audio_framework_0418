@@ -302,15 +302,7 @@ void AudioLoopbackPrivate::CreateAudioLoopback()
         ReportAudioLoopbackException(GetReportInfo(AudioLoopbackErrorScope::STREAM, ERROR_RENDER_CREATE_FAIL));
         return;
     }
-    if (!audioRenderer_->IsFastRenderer()) {
-        HILOG_COMM_INFO("[CreateAudioLoopback]CreateFastRenderer failed");
-        ReportAudioLoopbackException(GetReportInfo(AudioLoopbackErrorScope::STREAM,
-            ERROR_RENDER_CREATE_FAST_STREAM_FAIL));
-        return;
-    }
-
     audioRenderer_->SetRendererWriteCallback(shared_from_this());
-    rendererFastStatus_ = FASTSTATUS_FAST;
     audioCapturer_ = AudioCapturer::CreateCapturer(capturerOptions_, appInfo_);
     if (audioCapturer_ == nullptr) {
         HILOG_COMM_INFO("[CreateAudioLoopback]CreateCapturer failed");
@@ -318,19 +310,8 @@ void AudioLoopbackPrivate::CreateAudioLoopback()
         return;
     }
 
-    AudioCapturerInfo capturerInfo;
-    audioCapturer_->GetCapturerInfo(capturerInfo);
-    if (capturerInfo.capturerFlags != STREAM_FLAG_FAST) {
-        HILOG_COMM_INFO("[CreateAudioLoopback]CreateFastCapturer failed");
-        ReportAudioLoopbackException(GetReportInfo(AudioLoopbackErrorScope::STREAM,
-            ERROR_CAPTURE_CREATE_FAST_STREAM_FAIL));
-        return;
-    }
-
     audioCapturer_->SetCapturerReadCallback(shared_from_this());
     InitializeCallbacks();
-    capturerFastStatus_ = FASTSTATUS_FAST;
-
     StartAudioLoopback();
 }
 
@@ -341,12 +322,28 @@ void AudioLoopbackPrivate::StartAudioLoopback()
         ReportAudioLoopbackException(GetReportInfo(AudioLoopbackErrorScope::STREAM, ERROR_RENDER_START_FAIL));
         return;
     }
+    if (!audioRenderer_->IsFastRenderer()) {
+        HILOG_COMM_INFO("[CreateAudioLoopback]CreateFastRenderer failed");
+        ReportAudioLoopbackException(GetReportInfo(AudioLoopbackErrorScope::STREAM,
+            ERROR_RENDER_CREATE_FAST_STREAM_FAIL));
+        return;
+    }
+    rendererFastStatus_ = FASTSTATUS_FAST;
     rendererState_ = RENDERER_RUNNING;
     if (!audioCapturer_->Start()) {
         HILOG_COMM_INFO("[StartAudioLoopback]audioCapturer Start failed");
         ReportAudioLoopbackException(GetReportInfo(AudioLoopbackErrorScope::STREAM, ERROR_CAPTURE_START_FAIL));
         return;
     }
+    AudioCapturerInfo capturerInfo;
+    audioCapturer_->GetCapturerInfo(capturerInfo);
+    if (capturerInfo.capturerFlags != STREAM_FLAG_FAST) {
+        HILOG_COMM_INFO("[CreateAudioLoopback]CreateFastCapturer failed");
+        ReportAudioLoopbackException(GetReportInfo(AudioLoopbackErrorScope::STREAM,
+            ERROR_CAPTURE_CREATE_FAST_STREAM_FAIL));
+        return;
+    } 
+    capturerFastStatus_ = FASTSTATUS_FAST;
     capturerState_ = CAPTURER_RUNNING;
 }
 
