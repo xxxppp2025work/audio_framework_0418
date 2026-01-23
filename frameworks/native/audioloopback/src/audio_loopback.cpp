@@ -322,6 +322,7 @@ void AudioLoopbackPrivate::StartAudioLoopback()
         ReportAudioLoopbackException(GetReportInfo(AudioLoopbackErrorScope::STREAM, ERROR_RENDER_START_FAIL));
         return;
     }
+    rendererState_ = RENDERER_RUNNING;
     if (!audioRenderer_->IsFastRenderer()) {
         HILOG_COMM_INFO("[CreateAudioLoopback]CreateFastRenderer failed");
         ReportAudioLoopbackException(GetReportInfo(AudioLoopbackErrorScope::STREAM,
@@ -329,12 +330,12 @@ void AudioLoopbackPrivate::StartAudioLoopback()
         return;
     }
     rendererFastStatus_ = FASTSTATUS_FAST;
-    rendererState_ = RENDERER_RUNNING;
     if (!audioCapturer_->Start()) {
         HILOG_COMM_INFO("[StartAudioLoopback]audioCapturer Start failed");
         ReportAudioLoopbackException(GetReportInfo(AudioLoopbackErrorScope::STREAM, ERROR_CAPTURE_START_FAIL));
         return;
     }
+    capturerState_ = CAPTURER_RUNNING;
     AudioCapturerInfo capturerInfo;
     audioCapturer_->GetCapturerInfo(capturerInfo);
     if (capturerInfo.capturerFlags != STREAM_FLAG_FAST) {
@@ -344,7 +345,6 @@ void AudioLoopbackPrivate::StartAudioLoopback()
         return;
     } 
     capturerFastStatus_ = FASTSTATUS_FAST;
-    capturerState_ = CAPTURER_RUNNING;
 }
 
 void AudioLoopbackPrivate::DisableLoopback()

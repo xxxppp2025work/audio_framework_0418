@@ -72,7 +72,6 @@ AudioCapturerInfo GenerateCapturerInfo()
     capturerInfo.sourceType = SourceType::SOURCE_TYPE_MIC;
     capturerInfo.capturerFlags = STREAM_FLAG_FAST;
     capturerInfo.isLoopback = true;
-    capturerInfo.loopbackMode = mode_;
     return capturerInfo;
 }
 
@@ -321,10 +320,11 @@ HWTEST_F(AudioLoopbackUnitTest, Audio_Loopback_StartAudioLoopback_001, TestSize.
     audioLoopback->audioCapturer_ = mockCapturer;
     EXPECT_CALL(*mockRenderer, Start(_)).WillOnce(Return(true));
 
-    EXPECT_CALL(*mockRenderer, IsFastRenderer(_)).WillOnce(Return(true));
+    EXPECT_CALL(*mockRenderer, IsFastRenderer()).WillOnce(Return(true));
     EXPECT_CALL(*mockCapturer, Start()).WillOnce(Return(true));
     AudioCapturerInfo capturerInfo = GenerateCapturerInfo();
-    EXPECT_CALL(*mockCapturer, GetCapturerInfo(_)).WillOnce(Return(capturerInfo));
+    EXPECT_CALL(*mockCapturer, GetCapturerInfo(_))
+        .WillOnce(DoAll(SetArgReferee<0>(capturerInfo), Return(0)));
     audioLoopback->StartAudioLoopback();
 
     EXPECT_EQ(audioLoopback->rendererState_, RENDERER_RUNNING);
@@ -357,11 +357,11 @@ HWTEST_F(AudioLoopbackUnitTest, Audio_Loopback_StartAudioLoopback_003, TestSize.
     audioLoopback->audioRenderer_ = mockRenderer;
     audioLoopback->audioCapturer_ = mockCapturer;
     EXPECT_CALL(*mockRenderer, Start(_)).WillOnce(Return(true));
-    EXPECT_CALL(*mockRenderer, IsFastRenderer(_)).WillOnce(Return(false));
+    EXPECT_CALL(*mockRenderer, IsFastRenderer()).WillOnce(Return(false));
 
     audioLoopback->StartAudioLoopback();
 
-    EXPECT_NE(audioLoopback->rendererState_, RENDERER_RUNNING);
+    EXPECT_EQ(audioLoopback->rendererState_, RENDERER_RUNNING);
     EXPECT_NE(audioLoopback->capturerState_, CAPTURER_RUNNING);
 }
 
@@ -375,7 +375,7 @@ HWTEST_F(AudioLoopbackUnitTest, Audio_Loopback_StartAudioLoopback_004, TestSize.
     audioLoopback->audioCapturer_ = mockCapturer;
     EXPECT_CALL(*mockRenderer, Start(_)).WillOnce(Return(true));
 
-    EXPECT_CALL(*mockRenderer, IsFastRenderer(_)).WillOnce(Return(true));
+    EXPECT_CALL(*mockRenderer, IsFastRenderer()).WillOnce(Return(true));
     EXPECT_CALL(*mockCapturer, Start()).WillOnce(Return(false));
     audioLoopback->StartAudioLoopback();
 
@@ -393,15 +393,16 @@ HWTEST_F(AudioLoopbackUnitTest, Audio_Loopback_StartAudioLoopback_005, TestSize.
     audioLoopback->audioCapturer_ = mockCapturer;
     EXPECT_CALL(*mockRenderer, Start(_)).WillOnce(Return(true));
 
-    EXPECT_CALL(*mockRenderer, IsFastRenderer(_)).WillOnce(Return(true));
+    EXPECT_CALL(*mockRenderer, IsFastRenderer()).WillOnce(Return(true));
     EXPECT_CALL(*mockCapturer, Start()).WillOnce(Return(true));
     AudioCapturerInfo capturerInfo = GenerateCapturerInfo();
     capturerInfo.capturerFlags = STREAM_FLAG_NORMAL;
-    EXPECT_CALL(*mockCapturer, GetCapturerInfo(_)).WillOnce(Return(capturerInfo));
+    EXPECT_CALL(*mockCapturer, GetCapturerInfo(_))
+        .WillOnce(DoAll(SetArgReferee<0>(capturerInfo), Return(0)));
     audioLoopback->StartAudioLoopback();
 
     EXPECT_EQ(audioLoopback->rendererState_, RENDERER_RUNNING);
-    EXPECT_NE(audioLoopback->capturerState_, CAPTURER_RUNNING);
+    EXPECT_EQ(audioLoopback->capturerState_, CAPTURER_RUNNING);
 }
 
 HWTEST_F(AudioLoopbackUnitTest, Audio_Loopback_DestroyAudioLoopback_002, TestSize.Level1)
