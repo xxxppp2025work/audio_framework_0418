@@ -111,7 +111,6 @@ private:
     AudioSessionService &audioSessionService_ {OHOS::Singleton<AudioSessionService>::GetInstance()};
 };
 
-
 void AudioSessionServiceIsSameTypeForAudioSessionFuzzTest()
 {
     auto &audioSessionService = AudioSessionServiceBuilder().GetAudioSessionService();
@@ -171,7 +170,6 @@ void AudioSessionServiceOnAudioSessionTimeOutFuzzTest()
 {
     auto &audioSessionService = AudioSessionServiceBuilder().GetAudioSessionService();
     int32_t callerPid = GetData<int32_t>();
-
     audioSessionService.OnAudioSessionTimeOut(callerPid);
 }
 
