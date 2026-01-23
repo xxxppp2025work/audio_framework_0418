@@ -635,13 +635,6 @@ int32_t AudioSessionService::EnableMuteSuggestionWhenMixWithOthers(int32_t calle
         "The audio session of pid %{public}d has not been created", callerPid);
 
     std::shared_ptr<AudioSession> audioSession = session->second;
-    CHECK_AND_RETURN_RET_LOG(audioSession->IsSceneParameterSet(), ERROR_ILLEGAL_STATE,
-        "The audio session of pid %{public}d not set audio session scene", callerPid);
-
-    CHECK_AND_RETURN_RET_LOG(!audioSession->IsActivated(), ERROR_ILLEGAL_STATE,
-        "The audio session of pid %{public}d mute suggestion must be set before activating the audio session",
-        callerPid);
-
     audioSession->EnableMuteSuggestionWhenMixWithOthers(enable);
     return SUCCESS;
 }
