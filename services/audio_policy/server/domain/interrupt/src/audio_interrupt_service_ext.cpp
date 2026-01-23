@@ -454,14 +454,12 @@ void AudioInterruptService::SuggestionProcessWhenMixWithOthers(const AudioFocusE
         return;
     }
     if (currentInterrupt.audioFocusType.streamType > 0 &&
-        sessionService_.IsAudioSessionFocusMode(currentInterrupt.pid) &&
         sessionService_.GetSessionStrategy(currentInterrupt.pid) == AudioConcurrencyMode::MIX_WITH_OTHERS &&
         sessionService_.IsMuteSuggestionWhenMixEnabled(currentInterrupt.pid)) {
         AddMuteSuggestionRecord(focusEntry, currentInterrupt, incomingInterrupt);
     }
  
     if (incomingInterrupt.audioFocusType.streamType > 0 &&
-        sessionService_.IsAudioSessionFocusMode(incomingInterrupt.pid) &&
         sessionService_.GetSessionStrategy(incomingInterrupt.pid) == AudioConcurrencyMode::MIX_WITH_OTHERS &&
         sessionService_.IsMuteSuggestionWhenMixEnabled(incomingInterrupt.pid) &&
         !sessionService_.IsMuteSuggestionWhenMixEnabled(currentInterrupt.pid)) {
