@@ -80,6 +80,9 @@ ohos_unittest("audio_balance_unit_test") {
     "../../../../services/audio_service:audio_process_service_static",
     "../../../../services/audio_service:audio_service",
     "../../../audio_service:audio_client",
+    "../../../audio_service:audio_engine_manager",
+    "../../../audio_service:audio_policy_manager",
+    "../../../audio_service:audio_stream_client",
     "../../../audio_service:audio_common",
   ]
 
@@ -149,6 +152,44 @@ ohos_unittest("none_mix_engine_unit_test") {
   ]
 }
 
+ohos_unittest("cabin_playback_engine_unit_test") {
+  module_out_path = module_output_path
+
+  install_enable = false
+
+  include_dirs = [
+    "../../../../frameworks/native/audioutils/include",
+    "../../../../frameworks/native/hdiadapter_new/include",
+    "../../../../interfaces/inner_api/native/audiocommon/include",
+    "../../../../services/audio_service/common/include",
+    "../../../../services/audio_service/server/include",
+    "../../../../services/audio_engine/manager/include",
+  ]
+
+  cflags = [
+    "-DDEBUG_DIRECT_USE_HDI",
+    "-fno-access-control",
+  ]
+
+  sources = [ "cabin_playback_engine_unit_test.cpp" ]
+
+  configs = [ ":module_private_config" ]
+
+  deps = [
+    "../../../../frameworks/native/audioutils:audio_utils",
+    "../../../../frameworks/native/hdiadapter_new:hdiadapter_new",
+    "../../../../services/audio_service:audio_client",
+    "../../../../services/audio_service:audio_common",
+    "../../../../services/audio_service:audio_process_service_static",
+  ]
+
+  external_deps = [
+    "init:libbegetutil",
+    "c_utils:utils",
+    "hilog:libhilog",
+  ]
+}
+
 ohos_unittest("direct_playback_engine_unit_test") {
   module_out_path = module_output_path
 
@@ -210,6 +251,9 @@ ohos_unittest("audio_thread_task_unit_test") {
   deps = [
     "../../../../frameworks/native/audioutils:audio_utils",
     "../../../../services/audio_service:audio_client",
+    "../../../../services/audio_service:audio_engine_manager",
+    "../../../../services/audio_service:audio_policy_manager",
+    "../../../../services/audio_service:audio_stream_client",
     "../../../../services/audio_service:audio_common",
   ]
 
@@ -243,6 +287,9 @@ ohos_unittest("audio_ring_cache_unit_test") {
   deps = [
     "../../../../frameworks/native/audioutils:audio_utils",
     "../../../../services/audio_service:audio_client",
+    "../../../../services/audio_service:audio_engine_manager",
+    "../../../../services/audio_service:audio_policy_manager",
+    "../../../../services/audio_service:audio_stream_client",
     "../../../../services/audio_service:audio_common",
   ]
 
@@ -274,6 +321,9 @@ ohos_unittest("audio_stream_checker_unit_test") {
   deps = [
     "../../../../frameworks/native/audioutils:audio_utils",
     "../../../../services/audio_service:audio_client",
+    "../../../../services/audio_service:audio_engine_manager",
+    "../../../../services/audio_service:audio_policy_manager",
+    "../../../../services/audio_service:audio_stream_client",
     "../../../../services/audio_service:audio_common",
   ]
 
@@ -305,6 +355,9 @@ ohos_unittest("audio_stream_monitor_unit_test") {
   deps = [
     "../../../../frameworks/native/audioutils:audio_utils",
     "../../../../services/audio_service:audio_client",
+    "../../../../services/audio_service:audio_engine_manager",
+    "../../../../services/audio_service:audio_policy_manager",
+    "../../../../services/audio_service:audio_stream_client",
     "../../../../services/audio_service:audio_common",
   ]
 
@@ -367,6 +420,9 @@ ohos_unittest("audio_service_unit_test") {
     "../../../../frameworks/native/audioutils:audio_utils",
     "../../../../services/audio_policy:audio_foundation",
     "../../../../services/audio_service:audio_client",
+    "../../../../services/audio_service:audio_engine_manager",
+    "../../../../services/audio_service:audio_policy_manager",
+    "../../../../services/audio_service:audio_stream_client",
     "../../../../services/audio_service:audio_common",
     "../../../../services/audio_service:audio_process_service",
     "../../../../services/audio_service:audio_service_static",
@@ -439,6 +495,9 @@ ohos_unittest("pa_renderer_stream_impl_unit_test") {
     "../../../../frameworks/native/audiocapturer:audio_capturer",
     "../../../../frameworks/native/audioutils:audio_utils",
     "../../../audio_service:audio_client",
+    "../../../audio_service:audio_engine_manager",
+    "../../../audio_service:audio_policy_manager",
+    "../../../audio_service:audio_stream_client",
     "../../../audio_service:audio_common",
     "../../../audio_service:audio_process_service_static",
   ]
@@ -485,6 +544,9 @@ ohos_unittest("hpae_renderer_stream_impl_unit_test") {
     "../../../../frameworks/native/audiocapturer:audio_capturer",
     "../../../../frameworks/native/audioutils:audio_utils",
     "../../../audio_service:audio_client",
+    "../../../audio_service:audio_engine_manager",
+    "../../../audio_service:audio_policy_manager",
+    "../../../audio_service:audio_stream_client",
     "../../../audio_service:audio_common",
     "../../../audio_service:audio_process_service_static",
     "../../../../frameworks/native/audioschedule:audio_schedule",
@@ -535,6 +597,9 @@ ohos_unittest("pa_renderer_stream_impl_unit_test_p2") {
     "../../../../frameworks/native/audiocapturer:audio_capturer",
     "../../../../frameworks/native/audioutils:audio_utils",
     "../../../audio_service:audio_client",
+    "../../../audio_service:audio_engine_manager",
+    "../../../audio_service:audio_policy_manager",
+    "../../../audio_service:audio_stream_client",
     "../../../audio_service:audio_common",
     "../../../audio_service:audio_process_service_static",
   ]
@@ -616,6 +681,9 @@ ohos_unittest("volume_tools_unit_test") {
     "../../../../frameworks/native/audiocapturer:audio_capturer",
     "../../../../frameworks/native/audioutils:audio_utils",
     "../../../audio_service:audio_client",
+    "../../../audio_service:audio_engine_manager",
+    "../../../audio_service:audio_policy_manager",
+    "../../../audio_service:audio_stream_client",
     "../../../audio_service:audio_common",
     "../../../audio_service:audio_process_service",
     "../../../../frameworks/native/audioschedule:audio_schedule",
@@ -661,6 +729,9 @@ ohos_unittest("audio_process_in_server_unit_test") {
     "../../../../frameworks/native/audioutils:audio_utils",
     "../../../../services/audio_policy:audio_policy_client",
     "../../../../services/audio_service:audio_client",
+    "../../../../services/audio_service:audio_engine_manager",
+    "../../../../services/audio_service:audio_policy_manager",
+    "../../../../services/audio_service:audio_stream_client",
     "../../../../services/audio_service:audio_common",
     "../../../../services/audio_service:audio_process_service_static",
     "../../../../services/audio_service:audio_service",
@@ -720,6 +791,9 @@ ohos_unittest("capturer_in_client_unit_test") {
     "../../../../services/audio_policy:audio_policy_client",
     "../../../../services/audio_policy:audio_policy_service",
     "../../../../services/audio_service:audio_client",
+    "../../../../services/audio_service:audio_engine_manager",
+    "../../../../services/audio_service:audio_policy_manager",
+    "../../../../services/audio_service:audio_stream_client",
     "../../../../services/audio_service:audio_common",
     "../../../../services/audio_service:audio_process_service",
     "../../../../services/audio_service:audio_service",
@@ -772,6 +846,9 @@ ohos_unittest("hpae_capturer_stream_impl_unit_test") {
     "../../../../frameworks/native/audiocapturer:audio_capturer",
     "../../../../frameworks/native/audioutils:audio_utils",
     "../../../audio_service:audio_client",
+    "../../../audio_service:audio_engine_manager",
+    "../../../audio_service:audio_policy_manager",
+    "../../../audio_service:audio_stream_client",
     "../../../audio_service:audio_common",
     "../../../audio_service:audio_process_service_static",
   ]
@@ -820,6 +897,9 @@ ohos_unittest("pa_capturer_stream_impl_unit_test") {
     "../../../../frameworks/native/audiocapturer:audio_capturer",
     "../../../../frameworks/native/audioutils:audio_utils",
     "../../../audio_service:audio_client",
+    "../../../audio_service:audio_engine_manager",
+    "../../../audio_service:audio_policy_manager",
+    "../../../audio_service:audio_stream_client",
     "../../../audio_service:audio_common",
     "../../../audio_service:audio_process_service_static",
   ]
@@ -881,6 +961,7 @@ ohos_unittest("audio_process_in_client_unit_test") {
     "../../../../services/audio_service/server/src/hw_decoding_adapter_manager.cpp",
     "../../../../services/audio_service/server/src/hw_decoding_renderer_impl.cpp",
     "../../../../services/audio_service/server/src/none_mix_engine.cpp",
+     "../../../../services/audio_service/server/src/cabin_playback_engine.cpp",
     "../../../../services/audio_service/server/src/offline_stream_in_server.cpp",
     "../../../../services/audio_service/server/src/policy_handler.cpp",
     "../../../../services/audio_service/server/src/pro_audio_stream_manager.cpp",
@@ -911,6 +992,9 @@ ohos_unittest("audio_process_in_client_unit_test") {
     "../../../../services/audio_policy:audio_policy_client",
     "../../../../services/audio_policy:audio_policy_service",
     "../../../../services/audio_service:audio_client",
+    "../../../../services/audio_service:audio_engine_manager",
+    "../../../../services/audio_service:audio_policy_manager",
+    "../../../../services/audio_service:audio_stream_client",
     "../../../../services/audio_service:audio_common",
     "../../../../services/audio_service:audio_process_service",
     "../../../../services/audio_service:audio_service",
@@ -1020,6 +1104,7 @@ ohos_unittest("audio_process_in_client_second_unit_test") {
     "../../../../services/audio_service/server/src/i_stream_manager.cpp",
     "../../../../services/audio_service/server/src/ipc_stream_in_server.cpp",
     "../../../../services/audio_service/server/src/none_mix_engine.cpp",
+    "../../../../services/audio_service/server/src/cabin_playback_engine.cpp",
     "../../../../services/audio_service/server/src/offline_stream_in_server.cpp",
     "../../../../services/audio_service/server/src/pa_adapter_manager.cpp",
     "../../../../services/audio_service/server/src/pa_capturer_stream_impl.cpp",
@@ -1052,12 +1137,15 @@ ohos_unittest("audio_process_in_client_second_unit_test") {
     "../../../../frameworks/native/audioutils:audio_utils",
     "../../../../frameworks/native/audioutils:audio_utils",
     "../../../../frameworks/native/hdiadapter_new:hdiadapter_new",
-    "../../../../services/audio_engine:audio_engine_manager",
+    "../../../../services/audio_engine:hpae_engine_manager",
     "../../../../services/audio_engine:audio_engine_plugins",
     "../../../../frameworks/native/audioclock:audio_clock",
     "../../../../services/audio_policy:audio_policy_client",
     "../../../../services/audio_policy:audio_policy_service",
     "../../../../services/audio_service:audio_client",
+    "../../../../services/audio_service:audio_engine_manager",
+    "../../../../services/audio_service:audio_policy_manager",
+    "../../../../services/audio_service:audio_stream_client",
     "../../../../services/audio_service:audio_common",
     "../../../../services/audio_service:audio_process_service",
     "../../../../services/audio_service:audio_service",
@@ -1164,6 +1252,7 @@ ohos_unittest("capturer_in_server_unit_test") {
     "../../../../services/audio_service/server/src/i_stream_manager.cpp",
     "../../../../services/audio_service/server/src/ipc_stream_in_server.cpp",
     "../../../../services/audio_service/server/src/none_mix_engine.cpp",
+    "../../../../services/audio_service/server/src/cabin_playback_engine.cpp",
     "../../../../services/audio_service/server/src/offline_stream_in_server.cpp",
     "../../../../services/audio_service/server/src/policy_handler.cpp",
     "../../../../services/audio_service/server/src/pro_audio_stream_manager.cpp",
@@ -1192,12 +1281,15 @@ ohos_unittest("capturer_in_server_unit_test") {
     "../../../../frameworks/native/audioschedule:audio_schedule",
     "../../../../frameworks/native/audioutils:audio_utils",
     "../../../../frameworks/native/hdiadapter_new:hdiadapter_new",
-    "../../../../services/audio_engine:audio_engine_manager",
+    "../../../../services/audio_engine:hpae_engine_manager",
     "../../../../services/audio_engine:audio_engine_plugins",
     "../../../../services/audio_engine:audio_engine_utils",
     "../../../../services/audio_policy:audio_policy_client",
     "../../../../services/audio_policy:audio_policy_service",
     "../../../../services/audio_service:audio_client",
+    "../../../../services/audio_service:audio_engine_manager",
+    "../../../../services/audio_service:audio_policy_manager",
+    "../../../../services/audio_service:audio_stream_client",
     "../../../../services/audio_service:audio_common",
     "../../../../services/audio_service:audio_process_service",
     "../../../../services/audio_service:audio_service",
@@ -1224,6 +1316,8 @@ ohos_unittest("capturer_in_server_unit_test") {
     "samgr:samgr_proxy",
     "frame_aware_sched:rtg_interface",
     "qos_manager:concurrent_task_client",
+    "power_manager:power_setting",
+    "power_manager:powermgr_client",
   ]
 
   defines = []
@@ -1418,7 +1512,12 @@ ohos_unittest("audio_spatial_channel_converter_unit_test") {
   configs = [ ":module_private_config" ]
   cflags = [ "-fno-access-control" ]
 
-  deps = [ "../../../audio_service:audio_client" ]
+  deps = [
+    "../../../audio_service:audio_client",
+    "../../../audio_service:audio_engine_manager",
+    "../../../audio_service:audio_policy_manager",
+    "../../../audio_service:audio_stream_client",
+  ]
 
   external_deps = [
     "c_utils:utils",
@@ -1561,6 +1660,9 @@ ohos_unittest("audio_resource_service_unit_test") {
     "../../../../services/audio_service/idl:audio_framework_interface",
     "../../../../frameworks/native/audioutils:audio_utils",
     "../../../audio_service:audio_client",
+    "../../../audio_service:audio_engine_manager",
+    "../../../audio_service:audio_policy_manager",
+    "../../../audio_service:audio_stream_client",
     "../../../../frameworks/native/audioschedule:audio_schedule",
     ]
   external_deps = [
@@ -1597,6 +1699,9 @@ ohos_unittest("audio_tool_calculate_unit_test") {
   deps = [
     "../../../../frameworks/native/audioutils:audio_utils",
     "../../../../services/audio_service:audio_client",
+    "../../../../services/audio_service:audio_engine_manager",
+    "../../../../services/audio_service:audio_policy_manager",
+    "../../../../services/audio_service:audio_stream_client",
     "../../../../services/audio_service:audio_common",
     ]
 

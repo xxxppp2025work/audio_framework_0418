@@ -23,7 +23,6 @@
 #include "audio_manager_util.h"
 #include "audio_policy_manager.h"
 #include "audio_utils.h"
-#include "i_audio_stream.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -329,7 +328,8 @@ bool AudioStreamManager::IsCapturerFocusAvailable(const AudioCapturerInfo &captu
 
 bool AudioStreamManager::IsAudioLoopbackSupported(AudioLoopbackMode mode)
 {
-    return AudioPolicyManager::GetInstance().IsAudioLoopbackSupported(mode);
+    return AudioPolicyManager::GetInstance().IsAudioLoopbackSupported(mode, DEVICE_TYPE_USB_HEADSET) ||
+        AudioPolicyManager::GetInstance().IsAudioLoopbackSupported(mode, DEVICE_TYPE_USB_ARM_HEADSET);
 }
 
 bool AudioStreamManager::IsIntelligentNoiseReductionEnabledForCurrentDevice(SourceType sourceType)
