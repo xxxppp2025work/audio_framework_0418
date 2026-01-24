@@ -2245,6 +2245,12 @@ enum LatencyFlag : uint32_t {
     LATENCY_FLAG_HARDWARE = 1U << 31,
     LATENCY_FLAG_ALL = 0XFFFFFFFF
 };
+
+enum FastRouteType : uint32_t {
+    FAST_ROUTE_TYPE_LOW_LATENCY = 0,
+    FAST_ROUTE_TYPE_VOIP = 1,
+    FAST_ROUTE_TYPE_ULTRA_LOW_LATENCY = 2,
+};
 } // namespace AudioStandard
 } // namespace OHOS
 #endif // AUDIO_INFO_H

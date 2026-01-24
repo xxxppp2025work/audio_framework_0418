@@ -219,6 +219,12 @@ private:
     void WaitForReadableSpace() const;
 
     bool CheckStaticAndOperate();
+
+    void CalcClientSpanInfo();
+
+    void CalcClientSpanBasedOnServerSize();
+
+    void CalcClientSpanInUltraFastRoute();
 private:
     static constexpr int64_t MILLISECOND_PER_SECOND = 1000; // 1000ms
     static constexpr int64_t ONE_MILLISECOND_DURATION = 1000000; // 1ms
@@ -255,6 +261,7 @@ private:
     size_t spanSizeInByte_ = 0;
     std::weak_ptr<AudioDataCallback> audioDataCallback_;
     std::weak_ptr<ClientUnderrunCallBack> underrunCallback_;
+    FastRouteType fastRouteType_ = FAST_ROUTE_TYPE_LOW_LATENCY;
 
     std::unique_ptr<uint8_t[]> callbackBuffer_ = nullptr;
 
@@ -632,27 +639,17 @@ bool AudioProcessInClientInner::InitAudioBuffer()
 
     audioBuffer_->GetSizeParameter(totalSizeInFrame_, byteSizePerFrame_);
     spanSizeInByte_ = spanSizeInFrame_ * byteSizePerFrame_;
-    serverSpanSizeInMs_ = static_cast<float>(spanSizeInFrame_) * static_cast<float>(MILLISECOND_PER_SECOND) /
-        static_cast<float>(processConfig_.streamInfo.samplingRate);
     
-    if (abs(DEFAULT_FAST_SPAN_SIZE_FLOAT_IN_MS - serverSpanSizeInMs_) < std::numeric_limits<float>::epsilon() &&
-        processConfig_.audioMode == AUDIO_MODE_PLAYBACK && processConfig_.isUltraFast == false) {
-        clientSpanSizeInFrame_ =
-            DEFAULT_FAST_SPAN_SIZE_INT_IN_MS * processConfig_.streamInfo.samplingRate / AUDIO_MS_PER_SECOND;
-        clientSpanSizeInByte_ = clientSpanSizeInFrame_ * clientByteSizePerFrame_;
-    } else {
-        clientSpanSizeInByte_ = spanSizeInFrame_ * clientByteSizePerFrame_;
-        clientSpanSizeInFrame_ = spanSizeInFrame_;
-    }
-    
+    CalcClientSpanInfo();
+
     if ((processConfig_.audioMode != AUDIO_MODE_PLAYBACK) && (!isVoipMmap_)) {
         clientSpanSizeInByte_ = spanSizeInByte_;
     }
 
     AUDIO_INFO_LOG("Using totalSizeInFrame_ %{public}d spanSizeInFrame_ %{public}d byteSizePerFrame_ %{public}d "
-        "spanSizeInByte_ %{public}zu, serverSpanSizeInMs_ %{public}f, clientSpanSizeInFrame_ %{public}zu, "
+        "spanSizeInByte_ %{public}zu, fastRouteType_ %{public}d, clientSpanSizeInFrame_ %{public}zu, "
         "isUltraFast %{public}d",
-        totalSizeInFrame_, spanSizeInFrame_, byteSizePerFrame_, spanSizeInByte_, serverSpanSizeInMs_,
+        totalSizeInFrame_, spanSizeInFrame_, byteSizePerFrame_, spanSizeInByte_, fastRouteType_,
         clientSpanSizeInFrame_, processConfig_.isUltraFast);
 
     callbackBuffer_ = std::make_unique<uint8_t[]>(clientSpanSizeInByte_);
@@ -1874,5 +1871,52 @@ int32_t AudioProcessInClientInner::SetStaticRenderRate(AudioRendererRate renderR
     return processProxy_->SetStaticRenderRate(renderRate);
 }
 
+void AudioProcessInClientInner::CalcClientSpanInfo()
+{
+    if (processConfig_.audioMode != AUDIO_MODE_PLAYBACK) {
+        CalcClientSpanBasedOnServerSize();
+        return;
+    }
+
+    size_t ultraFastSpanSizeInFrame = static_cast<size_t>(ULTRA_FAST_PERIOD_TIME_IN_MS *
+        static_cast<float>(processConfig_.streamInfo.samplingRate) / static_cast<float>(AUDIO_MS_PER_SECOND));
+
+    size_t defaultSpanSizeInFrame = static_cast<size_t>(DEFAULT_FAST_SPAN_SIZE_INT_IN_MS *
+        processConfig_.streamInfo.samplingRate / AUDIO_MS_PER_SECOND);
+
+    size_t voipSpanSizeInFrame = static_cast<size_t>(DEFAULT_VOIP_SPAN_SIZE_INT_IN_MS *
+        processConfig_.streamInfo.samplingRate / AUDIO_MS_PER_SECOND);
+
+    switch (spanSizeInFrame_) {
+        case defaultSpanSizeInFrame:
+        case voipSpanSizeInFrame:
+            CalcClientSpanBasedOnServerSize();
+            return;
+        case ultraFastSpanSizeInFrame:
+            CalcClientSpanInUltraFastRoute();
+            return;
+        default:
+            AUDIO_ERR_LOG("CalcClientSpanInfo failed with unsupported fastRouteType_ %{public}d", fastRouteType_);
+            CalcClientSpanBasedOnServerSize();
+            break;
+    }
+}
+
+void AudioProcessInClientInner::CalcClientSpanBasedOnServerSize()
+{
+    clientSpanSizeInByte_ = spanSizeInFrame_ * clientByteSizePerFrame_;
+    clientSpanSizeInFrame_ = spanSizeInFrame_;
+}
+
+void AudioProcessInClientInner::CalcClientSpanInUltraFastRoute()
+{
+    if (processConfig_.isUltraFast) {
+        CalcClientSpanBasedOnServerSize();
+    } else {
+        clientSpanSizeInFrame_ =
+            DEFAULT_FAST_SPAN_SIZE_INT_IN_MS * processConfig_.streamInfo.samplingRate / AUDIO_MS_PER_SECOND;
+        clientSpanSizeInByte_ = clientSpanSizeInFrame_ * clientByteSizePerFrame_;
+    }
+}
 } // namespace AudioStandard
 } // namespace OHOS
