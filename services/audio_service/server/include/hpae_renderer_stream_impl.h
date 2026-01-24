@@ -184,8 +184,8 @@ private:
     std::atomic<size_t> mutePaddingFrames_ = 0;
     bool noWaitDataFlag_ = true;
 
-    std::vector<PositionData> currentPositionData = {Timestamp::Timestampbase::BASESIZE, PositionData{}};
-    std::vector<PositionData> speedPositionData = {Timestamp::Timestampbase::BASESIZE, PositionData{}};
+    std::vector<PositionData> currentPositionData_ = {Timestamp::Timestampbase::BASESIZE, PositionData{}};
+    std::vector<PositionData> speedPositionData_ = {Timestamp::Timestampbase::BASESIZE, PositionData{}};
 
     uint32_t usedSampleRate_ = 0;
 

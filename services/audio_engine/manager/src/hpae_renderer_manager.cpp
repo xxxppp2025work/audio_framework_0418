@@ -412,8 +412,8 @@ int32_t HpaeRendererManager::DeleteProcessCluster(uint32_t sessionId)
     DereferenceInputCluster(sessionId);
     if (sceneType == HPAE_SCENE_COLLABORATIVE && hpaeCoBufferNode_ != nullptr
         && SafeGetMap(sceneClusterMap_, sceneType)) {
-        hpaeCoBufferNode->DisConnect(sceneClusterMap_[sceneType]);
-        TriggerCallback(DISCONNECT_CO_BUFFER_NODE, hpaeCoBufferNode);
+        hpaeCoBufferNode_->DisConnect(sceneClusterMap_[sceneType]);
+        TriggerCallback(DISCONNECT_CO_BUFFER_NODE, hpaeCoBufferNode_);
     }
     DisConnectOutputCluster(sceneType, true);
     
@@ -1556,7 +1556,7 @@ int32_t HpaeRendererManager::ConnectCoBufferNode(const std::shared_ptr<HpaeCoBuf
         if (!coBufferNode->IsOutputClusterConnected()) {
             outputCluster_->Connect(coBufferNode);
             coBufferNode->SetOutputClusterConnected(true);
-            coBufferNodeIsConnected = true;
+            coBufferNodeIsConnected_ = true;
             AUDIO_INFO_LOG("finish connectCoBufferNode");
         }
         if (outputCluster_->GetState() != STREAM_MANAGER_RUNNING && !isSuspend_) {
@@ -1575,7 +1575,7 @@ int32_t HpaeRendererManager::DisConnectCoBufferNode(const std::shared_ptr<HpaeCo
         if (coBufferNode->IsOutputClusterConnected()) {
             outputCluster_->DisConnect(coBufferNode);
             coBufferNode->SetOutputClusterConnected(false);
-            coBufferNodeIsConnected = false;
+            coBufferNodeIsConnected_ = false;
             AUDIO_INFO_LOG("finish disconnectCoBufferNode");
         }
     };

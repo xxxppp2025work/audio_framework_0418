@@ -234,7 +234,7 @@ void HpaeOutputCluster::NotifyStreamChangeToSink(StreamChangeType change,
     uint32_t sessionId, StreamUsage usage, RendererState state)
 {
     CHECK_AND_RETURN(hpaeSinkOutputNode_ != nullptr);
-    hpaeSinkOutputNode_->NotifyStreamChangeToSink(change, sessionId, usage);
+    hpaeSinkOutputNode_->NotifyStreamChangeToSink(change, sessionId, usage, state);
 }
 
 int32_t HpaeOutputCluster::SetPriPaPower(void)

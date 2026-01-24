@@ -219,7 +219,7 @@ int32_t HpaeInjectorRendererManager::StopManager()
         Trace trace("StopManager");
         CHECK_AND_RETURN_LOG(sinkOutputNode_ != nullptr, "sink output node is nullptr");
         sinkOutputNode_->RenderSinkStop();
-    }
+    };
     SendRequest(request, __func__);
     return SUCCESS;
 }
