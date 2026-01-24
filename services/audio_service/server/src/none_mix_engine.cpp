@@ -508,7 +508,6 @@ int32_t NoneMixEngine::InitSink(uint32_t channel, AudioSampleFormat format, uint
         return ERR_INVALID_HANDLE;
     }
     IAudioSinkAttr attr = {};
-    bool isDefaultAdapterEnable = AudioService::GetInstance()->GetDefaultAdapterEnable();
     attr.adapterName = SINK_ADAPTER_NAME;
     attr.sampleRate = rate;
     attr.channel = channel;

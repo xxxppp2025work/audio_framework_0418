@@ -362,7 +362,7 @@ void HWDecodingRendererStream::SetStreamIndex(uint32_t index)
     streamIndex_ = index;
 }
 
-uint32_t HWDecodingRendererStream::AbortCallback(int32_t abortTimes)
+void HWDecodingRendererStream::AbortCallback(int32_t abortTimes)
 {
 }
 
