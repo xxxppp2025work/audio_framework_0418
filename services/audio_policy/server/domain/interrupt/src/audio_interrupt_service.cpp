@@ -277,10 +277,7 @@ AudioInterruptResult AudioInterruptService::ActivateAudioSession(const int32_t z
     if (sessionService_.IsAudioSessionFocusMode(callerPid)) {
         AUDIO_INFO_LOG("Enter audio session v2 focus mode, pid = %{public}d, strategy = %{public}d",
             callerPid, static_cast<int32_t>(strategy.concurrencyMode));
-        if (isStandalone) {
-            AUDIO_INFO_LOG("Current audio session focus mode is Standalone and return");
-            return result;
-        }
+        CHECK_AND_RETURN_RET_LOG(!isStandalone, result, "Current audio session focus mode is Standalone and return");
 
         result.retCode = ProcessFocusEntryForAudioSession(zoneId, callerPid, updateScene);
         if (result.retCode != SUCCESS) {
