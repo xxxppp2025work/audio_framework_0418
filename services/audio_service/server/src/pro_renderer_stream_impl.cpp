@@ -501,6 +501,7 @@ void ProRendererStreamImpl::SetStreamIndex(uint32_t index)
 uint32_t ProRendererStreamImpl::AbortCallback(int32_t abortTimes)
 {
     abortFlag_ += abortTimes;
+}
 
 uint32_t ProRendererStreamImpl::GetStreamIndex()
 {

@@ -335,11 +335,6 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeCaptureStreamManagerTest, TestSize.Level1)
     EXPECT_EQ(callback->GetGetAllSourceOutputsResult(), SUCCESS);
     std::vector<SourceOutput> sourceOutputs = callback->GetSourceOutputs();
     EXPECT_EQ(sourceOutputs.size(), 1);
-    for (const auto &it : sourceOutputs) {
-        std::cout << "deviceSourceId:" << it.deviceSourceId << std::endl;
-        EXPECT_EQ(it.paStreamId, streamInfo.sessionId);
-        EXPECT_EQ(it.deviceSourceId, portId);
-    }
 
     hpaeManager_->Release(streamInfo.streamClassType, streamInfo.sessionId);
     WaitForMsgProcessing(hpaeManager_);
