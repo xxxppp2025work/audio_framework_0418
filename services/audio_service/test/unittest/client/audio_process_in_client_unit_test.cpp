@@ -2620,5 +2620,235 @@ HWTEST(AudioProcessInClientUnitTest, IsRestoreNeeded_001, TestSize.Level1)
     EXPECT_EQ(ptrAudioProcessInClientInner->CheckAndWaitBufferReadyForPlayback(), true);
     EXPECT_EQ(ptrAudioProcessInClientInner->IsRestoreNeeded(), true);
 }
+
+/**
+ * @tc.name  : Test AudioProcessInClientInner API
+ * @tc.type  : FUNC
+ * @tc.number: AudioProcessInClientInner_CalcClientSpanInfo_001
+ * @tc.desc  : Test AudioProcessInClientInner::CalcClientSpanInfo for capture mode
+ */
+HWTEST(AudioProcessInClientUnitTest, AudioProcessInClientInner_CalcClientSpanInfo_001, TestSize.Level1)
+{
+    AudioProcessConfig config = InitProcessConfig();
+    AudioService *g_audioServicePtr = AudioService::GetInstance();
+    sptr<AudioProcessInServer> processStream = AudioProcessInServer::Create(config, g_audioServicePtr);
+    bool isVoipMmap = true;
+    AudioStreamInfo info = {SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, STEREO};
+    auto ptrAudioProcessInClientInner = std::make_shared<AudioProcessInClientInner>(processStream, isVoipMmap);
+
+    EXPECT_NE(ptrAudioProcessInClientInner, nullptr);
+
+    // Set audio mode to capture
+    ptrAudioProcessInClientInner->processConfig_.audioMode = AUDIO_MODE_RECORD;
+
+    // Set spanSizeInFrame_ to some value
+    ptrAudioProcessInClientInner->spanSizeInFrame_ = 240; // 5ms at 48kHz
+
+    // Call CalcClientSpanInfo
+    ptrAudioProcessInClientInner->CalcClientSpanInfo();
+
+    EXPECT_EQ(ptrAudioProcessInClientInner->clientSpanSizeInFrame_, ptrAudioProcessInClientInner->spanSizeInFrame_);
+}
+
+/**
+ * @tc.name  : Test AudioProcessInClientInner API
+ * @tc.type  : FUNC
+ * @tc.number: AudioProcessInClientInner_CalcClientSpanInfo_002
+ * @tc.desc  : Test AudioProcessInClientInner::CalcClientSpanInfo for playback with default span size
+ */
+HWTEST(AudioProcessInClientUnitTest, AudioProcessInClientInner_CalcClientSpanInfo_002, TestSize.Level1)
+{
+    AudioProcessConfig config = InitProcessConfig();
+    AudioService *g_audioServicePtr = AudioService::GetInstance();
+    sptr<AudioProcessInServer> processStream = AudioProcessInServer::Create(config, g_audioServicePtr);
+    bool isVoipMmap = true;
+    AudioStreamInfo info = {SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, STEREO};
+    auto ptrAudioProcessInClientInner = std::make_shared<AudioProcessInClientInner>(processStream, isVoipMmap);
+
+    EXPECT_NE(ptrAudioProcessInClientInner, nullptr);
+
+    // Set audio mode to playback
+    ptrAudioProcessInClientInner->processConfig_.audioMode = AUDIO_MODE_PLAYBACK;
+    ptrAudioProcessInClientInner->processConfig_.streamInfo.samplingRate = SAMPLE_RATE_48000;
+
+    // Calculate default span size (5ms at 48kHz)
+    size_t defaultSpanSizeInFrame = static_cast<size_t>(DEFAULT_FAST_SPAN_SIZE_INT_IN_MS *
+        SAMPLE_RATE_48000 / AUDIO_MS_PER_SECOND);
+
+    // Set spanSizeInFrame_ to default span size
+    ptrAudioProcessInClientInner->spanSizeInFrame_ = 240;
+
+    // Call CalcClientSpanInfo
+    ptrAudioProcessInClientInner->CalcClientSpanInfo();
+
+    EXPECT_EQ(ptrAudioProcessInClientInner->clientSpanSizeInFrame_, ptrAudioProcessInClientInner->spanSizeInFrame_);
+}
+
+/**
+ * @tc.name  : Test AudioProcessInClientInner API
+ * @tc.type  : FUNC
+ * @tc.number: AudioProcessInClientInner_CalcClientSpanInfo_003
+ * @tc.desc  : Test AudioProcessInClientInner::CalcClientSpanInfo for playback with voip span size
+ */
+HWTEST(AudioProcessInClientUnitTest, AudioProcessInClientInner_CalcClientSpanInfo_003, TestSize.Level1)
+{
+    AudioProcessConfig config = InitProcessConfig();
+    AudioService *g_audioServicePtr = AudioService::GetInstance();
+    sptr<AudioProcessInServer> processStream = AudioProcessInServer::Create(config, g_audioServicePtr);
+    bool isVoipMmap = true;
+    AudioStreamInfo info = {SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, STEREO};
+    auto ptrAudioProcessInClientInner = std::make_shared<AudioProcessInClientInner>(processStream, isVoipMmap);
+
+    EXPECT_NE(ptrAudioProcessInClientInner, nullptr);
+
+    ptrAudioProcessInClientInner->processConfig_.audioMode = AUDIO_MODE_PLAYBACK;
+    ptrAudioProcessInClientInner->processConfig_.streamInfo.samplingRate = SAMPLE_RATE_48000;
+
+    // Calculate voip span size (20ms at 48kHz)
+    size_t voipSpanSizeInFrame = static_cast<size_t>(DEFAULT_VOIP_SPAN_SIZE_INT_IN_MS *
+        SAMPLE_RATE_48000 / AUDIO_MS_PER_SECOND);
+
+    ptrAudioProcessInClientInner->spanSizeInFrame_ = voipSpanSizeInFrame;
+
+    ptrAudioProcessInClientInner->CalcClientSpanInfo();
+
+    EXPECT_EQ(ptrAudioProcessInClientInner->clientSpanSizeInFrame_, ptrAudioProcessInClientInner->spanSizeInFrame_);
+}
+
+/**
+ * @tc.name  : Test AudioProcessInClientInner API
+ * @tc.type  : FUNC
+ * @tc.number: AudioProcessInClientInner_CalcClientSpanInfo_004
+ * @tc.desc  : Test AudioProcessInClientInner::CalcClientSpanInfo for playback with ultra fast span size
+ */
+HWTEST(AudioProcessInClientUnitTest, AudioProcessInClientInner_CalcClientSpanInfo_004, TestSize.Level1)
+{
+    AudioProcessConfig config = InitProcessConfig();
+    AudioService *g_audioServicePtr = AudioService::GetInstance();
+    sptr<AudioProcessInServer> processStream = AudioProcessInServer::Create(config, g_audioServicePtr);
+    bool isVoipMmap = true;
+    AudioStreamInfo info = {SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, STEREO};
+    auto ptrAudioProcessInClientInner = std::make_shared<AudioProcessInClientInner>(processStream, isVoipMmap);
+
+    EXPECT_NE(ptrAudioProcessInClientInner, nullptr);
+
+    ptrAudioProcessInClientInner->processConfig_.audioMode = AUDIO_MODE_PLAYBACK;
+    ptrAudioProcessInClientInner->processConfig_.streamInfo.samplingRate = SAMPLE_RATE_48000;
+    ptrAudioProcessInClientInner->processConfig_.isUltraFast = true;
+
+    // Calculate ultra fast span size (2.5ms at 48kHz)
+    size_t ultraFastSpanSizeInFrame = static_cast<size_t>(ULTRA_FAST_PERIOD_TIME_IN_MS *
+        SAMPLE_RATE_48000 / AUDIO_MS_PER_SECOND);
+
+    ptrAudioProcessInClientInner->spanSizeInFrame_ = ultraFastSpanSizeInFrame;
+
+    ptrAudioProcessInClientInner->CalcClientSpanInfo();
+
+    EXPECT_NE(ptrAudioProcessInClientInner->clientSpanSizeInFrame_, ptrAudioProcessInClientInner->spanSizeInFrame_);
+}
+
+/**
+ * @tc.name  : Test AudioProcessInClientInner API
+ * @tc.type  : FUNC
+ * @tc.number: AudioProcessInClientInner_CalcClientSpanInfo_005
+ * @tc.desc  : Test AudioProcessInClientInner::CalcClientSpanInfo for playback with unsupported span size
+ */
+HWTEST(AudioProcessInClientUnitTest, AudioProcessInClientInner_CalcClientSpanInfo_005, TestSize.Level1)
+{
+    AudioProcessConfig config = InitProcessConfig();
+    AudioService *g_audioServicePtr = AudioService::GetInstance();
+    sptr<AudioProcessInServer> processStream = AudioProcessInServer::Create(config, g_audioServicePtr);
+    bool isVoipMmap = true;
+    AudioStreamInfo info = {SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, STEREO};
+    auto ptrAudioProcessInClientInner = std::make_shared<AudioProcessInClientInner>(processStream, isVoipMmap);
+
+    EXPECT_NE(ptrAudioProcessInClientInner, nullptr);
+
+    ptrAudioProcessInClientInner->processConfig_.audioMode = AUDIO_MODE_PLAYBACK;
+    ptrAudioProcessInClientInner->processConfig_.streamInfo.samplingRate = SAMPLE_RATE_48000;
+
+    // Set an unsupported span size
+    ptrAudioProcessInClientInner->spanSizeInFrame_ = 1000; // Arbitrary unsupported size
+
+    // Set fastRouteType_ for error logging
+    ptrAudioProcessInClientInner->fastRouteType_ = 99;
+
+    ptrAudioProcessInClientInner->CalcClientSpanInfo();
+
+    size_t defaultSpanSizeInFrame = static_cast<size_t>(DEFAULT_FAST_SPAN_SIZE_INT_IN_MS *
+        SAMPLE_RATE_48000 / AUDIO_MS_PER_SECOND);
+
+    EXPECT_EQ(ptrAudioProcessInClientInner->clientSpanSizeInFrame_, defaultSpanSizeInFrame);
+}
+
+/**
+ * @tc.name  : Test AudioProcessInClientInner API
+ * @tc.type  : FUNC
+ * @tc.number: AudioProcessInClientInner_CalcClientSpanInUltraFastRoute_001
+ * @tc.desc  : Test AudioProcessInClientInner::CalcClientSpanInUltraFastRoute with ultra fast enabled
+ */
+HWTEST(AudioProcessInClientUnitTest, AudioProcessInClientInner_CalcClientSpanInUltraFastRoute_001, TestSize.Level1)
+{
+    AudioProcessConfig config = InitProcessConfig();
+    AudioService *g_audioServicePtr = AudioService::GetInstance();
+    sptr<AudioProcessInServer> processStream = AudioProcessInServer::Create(config, g_audioServicePtr);
+    bool isVoipMmap = true;
+    AudioStreamInfo info = {SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, STEREO};
+    auto ptrAudioProcessInClientInner = std::make_shared<AudioProcessInClientInner>(processStream, isVoipMmap);
+
+    EXPECT_NE(ptrAudioProcessInClientInner, nullptr);
+
+    // Set ultra fast flag to true
+    ptrAudioProcessInClientInner->processConfig_.isUltraFast = true;
+    ptrAudioProcessInClientInner->processConfig_.streamInfo.samplingRate = SAMPLE_RATE_48000;
+
+    // Set spanSizeInFrame_ for calculation
+    ptrAudioProcessInClientInner->spanSizeInFrame_ = 120;
+
+    // Call CalcClientSpanInUltraFastRoute
+    ptrAudioProcessInClientInner->CalcClientSpanInUltraFastRoute();
+
+    EXPECT_EQ(ptrAudioProcessInClientInner->clientSpanSizeInFrame_, ptrAudioProcessInClientInner->spanSizeInFrame_);
+}
+
+/**
+ * @tc.name  : Test AudioProcessInClientInner API
+ * @tc.type  : FUNC
+ * @tc.number: AudioProcessInClientInner_CalcClientSpanInUltraFastRoute_002
+ * @tc.desc  : Test AudioProcessInClientInner::CalcClientSpanInUltraFastRoute with ultra fast disabled
+ */
+HWTEST(AudioProcessInClientUnitTest, AudioProcessInClientInner_CalcClientSpanInUltraFastRoute_002, TestSize.Level1)
+{
+    AudioProcessConfig config = InitProcessConfig();
+    AudioService *g_audioServicePtr = AudioService::GetInstance();
+    sptr<AudioProcessInServer> processStream = AudioProcessInServer::Create(config, g_audioServicePtr);
+    bool isVoipMmap = true;
+    AudioStreamInfo info = {SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, STEREO};
+    auto ptrAudioProcessInClientInner = std::make_shared<AudioProcessInClientInner>(processStream, isVoipMmap);
+
+    EXPECT_NE(ptrAudioProcessInClientInner, nullptr);
+
+    // Set ultra fast flag to false
+    ptrAudioProcessInClientInner->processConfig_.isUltraFast = false;
+    ptrAudioProcessInClientInner->processConfig_.streamInfo.samplingRate = SAMPLE_RATE_48000;
+
+    // Set clientByteSizePerFrame_ for calculation
+    ptrAudioProcessInClientInner->clientByteSizePerFrame_ = 4; // stereo 16-bit
+
+    // Initialize member variables to track changes
+    ptrAudioProcessInClientInner->clientSpanSizeInFrame_ = 0;
+    ptrAudioProcessInClientInner->clientSpanSizeInByte_ = 0;
+
+    // Call CalcClientSpanInUltraFastRoute
+    ptrAudioProcessInClientInner->CalcClientSpanInUltraFastRoute();
+
+    // Calculate expected values
+    size_t expectedClientSpanSizeInFrame = DEFAULT_FAST_SPAN_SIZE_INT_IN_MS * SAMPLE_RATE_48000 / AUDIO_MS_PER_SECOND;
+    size_t expectedClientSpanSizeInByte = expectedClientSpanSizeInFrame * 4;
+
+    // Verify calculations
+    EXPECT_EQ(ptrAudioProcessInClientInner->clientSpanSizeInFrame_, expectedClientSpanSizeInFrame);
+    EXPECT_EQ(ptrAudioProcessInClientInner->clientSpanSizeInByte_, expectedClientSpanSizeInByte);
+}
 } // namespace AudioStandard
 } // namespace OHOS
