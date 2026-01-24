@@ -265,10 +265,8 @@ int32_t AudioRecoveryDevice::SelectOutputDevice(sptr<AudioRendererFilter> audioR
         audioActiveDevice_.NotifyUserSelectionEventToBt(selectedDesc[0], strUsage);
     }
     HandleFetchDeviceChange(AudioStreamDeviceChangeReason::OVERRODE, "SelectOutputDevice");
-    if (selectedDesc[0]->deviceType_ != DEVICE_TYPE_BLUETOOTH_A2DP) {
-        audioDeviceCommon_.OnPreferredOutputDeviceUpdated(audioActiveDevice_.GetCurrentOutputDevice(),
-            AudioStreamDeviceChangeReason::OVERRODE);
-    }
+    audioDeviceCommon_.OnPreferredOutputDeviceUpdated(audioActiveDevice_.GetCurrentOutputDevice(),
+        AudioStreamDeviceChangeReason::OVERRODE);
     WriteSelectOutputSysEvents(selectedDesc, strUsage);
     return SUCCESS;
 }
@@ -534,6 +532,8 @@ int32_t AudioRecoveryDevice::ExcludeOutputDevices(AudioDeviceUsage audioDevUsage
         CHECK_AND_RETURN_RET_LOG(desc != nullptr, ERR_INVALID_PARAM, "Invalid device descriptor");
         AudioCoreService::GetCoreService()->NotifyRemoteDeviceStatusUpdate(desc);
     }
+    audioDeviceCommon_.OnPreferredOutputDeviceUpdated(audioActiveDevice_.GetCurrentOutputDevice(),
+        AudioStreamDeviceChangeReason::OVERRODE);
     return SUCCESS;
 }
 
@@ -550,17 +550,19 @@ int32_t AudioRecoveryDevice::ExcludeOutputDevicesInner(AudioDeviceUsage audioDev
         preferredType = AUDIO_CALL_RENDER;
     }
     const std::string macAddress = audioDeviceDescriptors.front()->macAddress_;
+    vector<shared_ptr<AudioDeviceDescriptor>> deviceDescriptors;
     if (audioDevUsage == ALL_MEDIA_DEVICES && !macAddress.empty()) {
-        audioDeviceDescriptors.clear();
         vector<shared_ptr<AudioDeviceDescriptor>> allDevices = audioDeviceManager_.GetConnectedDevices();
         for (const auto &desc : allDevices) {
             if (!desc->macAddress_.empty() && desc->macAddress_ == macAddress &&
                 desc->deviceRole_ == OUTPUT_DEVICE) {
-                audioDeviceDescriptors.push_back(desc);
+                deviceDescriptors.push_back(desc);
             }
         }
+    } else {
+        deviceDescriptors = audioDeviceDescriptors;
     }
-    for (const auto &desc : audioDeviceDescriptors) {
+    for (const auto &desc : deviceDescriptors) {
         CHECK_AND_RETURN_RET_LOG(desc != nullptr, ERR_INVALID_PARAM, "Invalid device descriptor");
         ClearActiveHfpDevice(desc);
         if (userSelectedDevice != nullptr && desc->IsSameDeviceDesc(*userSelectedDevice)) {

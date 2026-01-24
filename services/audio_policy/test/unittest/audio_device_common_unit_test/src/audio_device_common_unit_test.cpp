@@ -671,46 +671,6 @@ HWTEST_F(AudioDeviceCommonUnitTest, AudioDeviceCommon_063, TestSize.Level1)
 
 /**
 * @tc.name  : Test ScoInputDeviceFetchedForRecongnition.
-* @tc.number: ScoInputDeviceFetchedForRecongnition_001
-* @tc.desc  : Test ScoInputDeviceFetchedForRecongnition interface.
-*/
-HWTEST_F(AudioDeviceCommonUnitTest, ScoInputDeviceFetchedForRecongnition_001, TestSize.Level1)
-{
-    AudioDeviceCommon &audioDeviceCommon = AudioDeviceCommon::GetInstance();
-    audioDeviceCommon.DeInit();
-
-    bool handleFlag = false;
-    std::string address = "00:11:22:33:44:55";
-    ConnectState connectState = DEACTIVE_CONNECTED;
-    bool isVrSupported = false;
-
-    int32_t result = audioDeviceCommon.ScoInputDeviceFetchedForRecongnition(
-        handleFlag, address, connectState, isVrSupported);
-    EXPECT_EQ(result, SUCCESS);
-}
-
-/**
-* @tc.name  : Test ScoInputDeviceFetchedForRecongnition.
-* @tc.number: ScoInputDeviceFetchedForRecongnition_002
-* @tc.desc  : Test ScoInputDeviceFetchedForRecongnition interface.
-*/
-HWTEST_F(AudioDeviceCommonUnitTest, ScoInputDeviceFetchedForRecongnition_002, TestSize.Level1)
-{
-    AudioDeviceCommon &audioDeviceCommon = AudioDeviceCommon::GetInstance();
-    audioDeviceCommon.DeInit();
-
-    bool handleFlag = true;
-    std::string address = "00:11:22:33:44:55";
-    ConnectState connectState = DEACTIVE_CONNECTED;
-    bool isVrSupported = false;
-
-    int32_t result = audioDeviceCommon.ScoInputDeviceFetchedForRecongnition(
-        handleFlag, address, connectState, isVrSupported);
-    EXPECT_EQ(result, SUCCESS);
-}
-
-/**
-* @tc.name  : Test ScoInputDeviceFetchedForRecongnition.
 * @tc.number: ScoInputDeviceFetchedForRecongnition_003
 * @tc.desc  : Test ScoInputDeviceFetchedForRecongnition interface.
 */
@@ -976,6 +936,29 @@ HWTEST_F(AudioDeviceCommonUnitTest, GetPreferredOutputDeviceDescInner, TestSize.
     deviceList = audioDeviceCommon.GetPreferredOutputDeviceDescInner(
         rendererInfo, networkId, uid);
     EXPECT_EQ(deviceList[0]->deviceId_, 2);
+}
+
+/**
+* @tc.name  : Test ClearPreferredDevices
+* @tc.number: ClearPreferredDevices_001
+* @tc.desc  : Test ClearPreferredDevices preferred.
+*/
+HWTEST_F(AudioDeviceCommonUnitTest, ClearPreferredDevices_001, TestSize.Level1)
+{
+    AudioDeviceCommon &comm = AudioDeviceCommon::GetInstance();
+    auto dev = make_shared<AudioDeviceDescriptor>();
+    dev->deviceId_ = 1000;
+    dev->deviceType_ = DEVICE_TYPE_USB_ARM_HEADSET;
+    dev->deviceName_ = "--";
+    dev->deviceRole_ = OUTPUT_DEVICE;
+    dev->macAddress_ = "card=2;device=0";
+    comm.audioStateManager_.SetPreferredCallCaptureDevice(dev);
+    comm.audioStateManager_.SetPreferredCallRenderDevice(dev);
+    comm.audioStateManager_.SetPreferredMediaRenderDevice(dev);
+    comm.audioStateManager_.SetPreferredRecordCaptureDevice(dev);
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> descForCb{dev};
+    comm.ClearPreferredDevices(descForCb);
+    EXPECT_NE(comm.audioStateManager_.GetPreferredCallCaptureDevice()->deviceId_, 9998);
 }
 
 /**

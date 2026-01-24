@@ -149,6 +149,8 @@ public:
 
     virtual void UpdateVolumeForStreams() = 0;
 
+    virtual void UpdateVolumeForStream(std::shared_ptr<AudioStreamDescriptor> targetStream) = 0;
+
     virtual bool SetSinkMute(const std::string &sinkName, bool isMute, bool isSync = false) = 0;
 
     virtual float CalculateVolumeDb(int32_t volumeLevel) = 0;
@@ -315,6 +317,7 @@ public:
     virtual void SetDualStreamVolumeMute(int32_t sessionId, bool isDualMute) = 0;
     virtual void SetVolumeFromRemote(std::string networkId, int32_t volumeDegress) = 0;
     virtual void SetMuteFromRemote(std::string networkId, bool mute) = 0;
+    virtual void SetOutputDeviceSink(int32_t device, const std::string &sinkName) = 0;
 };
 } // namespace AudioStandard
 } // namespace OHOS

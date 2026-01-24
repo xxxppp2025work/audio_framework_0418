@@ -149,9 +149,10 @@ int32_t HpaeOutputCluster::GetConverterNodeCount()
     return sceneConverterMap_.size();
 }
 
-int32_t HpaeOutputCluster::GetInstance(const std::string &deviceClass, const std::string &deviceNetId)
+int32_t HpaeOutputCluster::GetInstance(const std::string &deviceClass, const std::string &deviceNetId,
+    const std::string &busAddress)
 {
-    return hpaeSinkOutputNode_->GetRenderSinkInstance(deviceClass, deviceNetId);
+    return hpaeSinkOutputNode_->GetRenderSinkInstance(deviceClass, deviceNetId, busAddress);
 }
 
 int32_t HpaeOutputCluster::Init(IAudioSinkAttr &attr)
@@ -231,10 +232,10 @@ int32_t HpaeOutputCluster::UpdateAppsUid(const std::vector<int32_t> &appsUid)
 }
 
 void HpaeOutputCluster::NotifyStreamChangeToSink(StreamChangeType change,
-    uint32_t sessionId, StreamUsage usage, RendererState state)
+    uint32_t sessionId, StreamUsage usage, RendererState state, uint32_t appUid)
 {
     CHECK_AND_RETURN(hpaeSinkOutputNode_ != nullptr);
-    hpaeSinkOutputNode_->NotifyStreamChangeToSink(change, sessionId, usage, state);
+    hpaeSinkOutputNode_->NotifyStreamChangeToSink(change, sessionId, usage, state, appUid);
 }
 
 int32_t HpaeOutputCluster::SetPriPaPower(void)
