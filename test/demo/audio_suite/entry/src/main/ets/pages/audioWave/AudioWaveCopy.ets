@@ -1,3 +1,7 @@
+/*
+ * Copyright (c) 2025 Huawei Device Co., Ltd. 2025-2026. ALL rights reserved.
+ */
+
 import { AudioAsset, AudioTrack, Node } from "../../utils/InterfaceInfo";
 import { Logger } from "../../utils/Logger";
 import audioNapi from 'libentry.so';
@@ -47,7 +51,7 @@ export function copyOneAudioAsset(
   //Define an acceptable error range (e.g., 1e-10)
   const EPSILON = 1e-10;
   //Obtains the current audio index and the last audio start time.
-  let astIdx = audioAssetArray.findIndex(item => Math.abs(Number(audioWave[0]) -  (item.startTime ?? 0)) < EPSILON);
+  let astIdx = audioAssetArray.findIndex(item => Math.abs(Number(audioWave[0]) - (item.startTime ?? 0)) < EPSILON);
   if (astIdx === -1) {
     return false;
   }
@@ -77,7 +81,7 @@ export function copyOneAudioAsset(
       duration: duration
     }
   audioTrack.audioAssetArray?.push(newAudioAsset);
-  let lastIndex = audioWaves.findIndex(item => Math.abs(Number(item[0]) -  (lastStartTime ?? 0)) < EPSILON );
+  let lastIndex = audioWaves.findIndex(item => Math.abs(Number(item[0]) - (lastStartTime ?? 0)) < EPSILON);
   if (lastIndex === -1) {
     return false;
   }
@@ -103,8 +107,8 @@ export function copyOneAudioAsset(
   //Add audio to the corresponding audio track
   let newStartIndex = 0;
   let newEndIndex = (newAudioAsset.duration ?? 0) * audioAsset.sampleRate * audioAsset.channels *
-    audioAsset.bitsPerSample / 8 / 1000;
-  let indexs: number[] = [newStartIndex,newEndIndex];
+  audioAsset.bitsPerSample / 8 / 1000;
+  let indexs: number[] = [newStartIndex, newEndIndex];
   let res =
     audioNapi.addAudioAsset(audioTrack.audioTrackId, audioAsset.startTime, newAudioAsset.startTime, indexs, false);
   if (!res) {
@@ -112,7 +116,9 @@ export function copyOneAudioAsset(
       `add AudioAsset failed, trackId is :${audioTrack.audioTrackId} ,AudioAsset startTime is :${newAudioAsset.startTime}`);
     return false;
   }
-  Logger.info(TAG, `add AudioAsset success,AudioAsset startTime is :${newAudioAsset.startTime},AudioAsset endTime is :${(newAudioAsset.startTime ?? 0) + (newAudioAsset.duration ?? 0)}`);
+  Logger.info(TAG,
+    `add AudioAsset success,AudioAsset startTime is :${newAudioAsset.startTime},AudioAsset endTime is :${(newAudioAsset.startTime ??
+      0) + (newAudioAsset.duration ?? 0)}`);
   return true;
 }
 
@@ -246,8 +252,8 @@ export function copyMultipleAudioAsset(
   //Add audio to the current audio track
   let newStartIndex = 0;
   let newEndIndex = neededDuration * audioAsset.sampleRate * audioAsset.channels *
-    audioAsset.bitsPerSample / 8 / 1000;
-  let indexs: number[] = [newStartIndex,newEndIndex];
+  audioAsset.bitsPerSample / 8 / 1000;
+  let indexs: number[] = [newStartIndex, newEndIndex];
   let res =
     audioNapi.addAudioAsset(audioTrack.audioTrackId, audioAsset.startTime, newAudioAsset.startTime, indexs, true);
   if (!res) {
@@ -256,7 +262,9 @@ export function copyMultipleAudioAsset(
     return false;
   }
 
-  Logger.info(TAG, `An audio copy of ${neededDuration} has been added to make the audio track reach the maximum length. The new audio's start time is ${copyStartTime}, and the end time is ${copyStartTime + neededDuration}.`);
+  Logger.info(TAG,
+    `An audio copy of ${neededDuration} has been added to make the audio track reach the maximum length. The new audio's start time is ${copyStartTime}, and the end time is ${copyStartTime +
+      neededDuration}.`);
   return true;
 }
 
@@ -289,7 +297,7 @@ export function deleteAudioAsset(ctx: AudioAssetContext): boolean {
     return false;
   }
   const audioAsset = audioAssetArray[astIdx];
-  if(audioAssetArray.length == 1){
+  if (audioAssetArray.length == 1) {
     audioAsset.nodes?.forEach((node: Node) => {
       audioNapi.deleteNode(node.id);
     });
@@ -351,8 +359,8 @@ export function panGestureAudioAsset(ctx: AudioAssetPanContext): boolean {
   const audioAsset = audioAssetArray[astIdx];
   //Obtain the start time
   const oldStartTime = audioAsset.assetId;
-  const newStartTime = Math.max(0,audioAsset.assetId + offsetTime);
-  Logger.info(TAG,`Old time: ${oldStartTime}, New time: ${newStartTime}`);
+  const newStartTime = Math.max(0, audioAsset.assetId + offsetTime);
+  Logger.info(TAG, `Old time: ${oldStartTime}, New time: ${newStartTime}`);
   audioAsset.assetId = newStartTime;
   audioAsset.startTime = newStartTime;
 
@@ -360,7 +368,7 @@ export function panGestureAudioAsset(ctx: AudioAssetPanContext): boolean {
   let waveIndex = audioWaves.findIndex(item => Math.abs(Number(item[0]) - oldStartTime) < EPSILON);
 
   if (waveIndex === -1) {
-    Logger.error(TAG,"No corresponding sound wave found.");
+    Logger.error(TAG, "No corresponding sound wave found.");
     return false;
   }
 

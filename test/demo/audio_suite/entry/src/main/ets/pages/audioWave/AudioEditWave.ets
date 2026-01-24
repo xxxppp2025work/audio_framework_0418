@@ -1,12 +1,20 @@
+/*
+ * Copyright (c) 2025 Huawei Device Co., Ltd. 2025-2026. ALL rights reserved.
+ */
+
 import { Logger } from "../../utils/Logger";
 import { ScaleMode, TimeMsUnit } from "./TimeLineUtils";
-import { AudioAsset, AudioTrack, AudioWaveColorMap } from  "../../utils/InterfaceInfo";
+import { AudioAsset, AudioTrack, AudioWaveColorMap } from "../../utils/InterfaceInfo";
 import { LengthMetrics, SymbolGlyphModifier } from "@kit.ArkUI";
 import audioNapi from 'libentry.so';
 import {
   AudioAssetContext,
   AudioAssetPanContext,
-  copyMultipleAudioAsset, copyOneAudioAsset, deleteAudioAsset, panGestureAudioAsset } from "./AudioWaveCopy";
+  copyMultipleAudioAsset,
+  copyOneAudioAsset,
+  deleteAudioAsset,
+  panGestureAudioAsset
+} from "./AudioWaveCopy";
 
 const TAG: string = 'AudioEditTestApp_AudioEditWave';
 
@@ -53,9 +61,8 @@ export struct AudioEditWave {
   //Add parameters
   @Link audioTrackList: AudioTrack[];
   @Prop currentToucAudioWave: [string, string[]];
-  private touchPositionX: number  = 0;
-  private dragPositionX: number  = 0;
-
+  private touchPositionX: number = 0;
+  private dragPositionX: number = 0;
   @Link _currentTime: number;
   //Drag gesture information
   @Prop panGestureOffsetX: number = 0;
@@ -65,12 +72,14 @@ export struct AudioEditWave {
 
   private changeViewWidth() {
     Logger.info(TAG, `changeViewWidth: ${this.viewWidth}`);
-    this.currentFirstTick = - Math.ceil(this.viewWidth / 2 / this.intervalWidth);
+    this.currentFirstTick = -Math.ceil(this.viewWidth / 2 / this.intervalWidth);
   }
+
   private changeCurrentFirstTick() {
-    Logger.info(TAG, `changeCurrentFirstTick: ${this.currentFirstTick}, lastCurrentFirstTick: ${this.lastCurrentFirstTick}`);
+    Logger.info(TAG,
+      `changeCurrentFirstTick: ${this.currentFirstTick}, lastCurrentFirstTick: ${this.lastCurrentFirstTick}`);
     //Left distance corresponding to the initial state at 0 scale.
-    let initialValue = Math.ceil(this.viewWidth/2);
+    let initialValue = Math.ceil(this.viewWidth / 2);
     //Offset Value
     let offsetValue = -(this.currentFirstTick - this.lastCurrentFirstTick) * this.intervalWidth;
     this.canvasStartXMap.forEach((value: number, key: string) => {
@@ -88,14 +97,16 @@ export struct AudioEditWave {
   }
 
   private resetDrawCanvas() {
-    Logger.info(TAG, `resetDrawCanvas: isShowAudioWave: ${this.isShowAudioWave}, length: ${this.importAudioWaves.length}, index: ${this.index}`);
+    Logger.info(TAG,
+      `resetDrawCanvas: isShowAudioWave: ${this.isShowAudioWave}, length: ${this.importAudioWaves.length}, index: ${this.index}`);
     if (this.audioWaves && this.audioWaves.length > 0) {
       return;
     }
 
     let startTime: number = this.audioTrackList?.[this.index]?.audioAssetArray?.[0]?.startTime ?? 0;
     this.contextMap.set(startTime.toString(), new CanvasRenderingContext2D(this.settings));
-    this.canvasStartXMap.set(startTime.toString(),  - this.currentFirstTick * this.intervalWidth + (startTime * (this.intervalWidth / TimeMsUnit.TWENTY_MILLISECONDS)));
+    this.canvasStartXMap.set(startTime.toString(), -this.currentFirstTick * this.intervalWidth +
+      (startTime * (this.intervalWidth / TimeMsUnit.TWENTY_MILLISECONDS)));
     this.canvasWidthMap.set(startTime.toString(), this.importAudioWaves.length * this.audioWaveLineWide +
       (this.importAudioWaves.length - this.audioWaveLineWide) * (this.intervalWidth - this.audioWaveLineWide));
     this.audioWaves = [[startTime.toString(), this.importAudioWaves]];
@@ -132,11 +143,12 @@ export struct AudioEditWave {
       const deltaX = finalX - this.dragPositionX;
       const totalDeltaX = Math.abs(finalX - this.dragPositionX);
       if (side === 'left') {
-        if (deltaX < 0){
+        if (deltaX < 0) {
           return;
         }
         const newPosition = (this.canvasStartXMap.get(item[0]) ?? 0) + totalDeltaX;
-        const newStarTime = Math.ceil(Number(item[0]) + totalDeltaX * TimeMsUnit.TWENTY_MILLISECONDS / this.intervalWidth);
+        const newStarTime =
+          Math.ceil(Number(item[0]) + totalDeltaX * TimeMsUnit.TWENTY_MILLISECONDS / this.intervalWidth);
         //When you drag an item on the left, the key value of the contextMap needs to be updated.
         this.contextMap.delete(item[0]);
         this.contextMap.set(newStarTime.toString(), new CanvasRenderingContext2D(this.settings));
@@ -172,7 +184,7 @@ export struct AudioEditWave {
         }
         //Calculate the new duration and insert it back into the audioTrackList.
         if (audioAsset) {
-          Logger.warn(TAG,`newStarTime is ${newStarTime}`)
+          Logger.warn(TAG, `newStarTime is ${newStarTime}`)
           //Assemble the audioasset updates in ets
           const updatedAudioAsset: AudioAsset = {
             assetId: newStarTime,
@@ -191,19 +203,22 @@ export struct AudioEditWave {
           };
           audioAssetArray[cutIndex] = updatedAudioAsset;
           let newStartIndex =
-            (totalDeltaX * TimeMsUnit.TWENTY_MILLISECONDS / this.intervalWidth) * updatedAudioAsset.sampleRate * updatedAudioAsset.channels * updatedAudioAsset.bitsPerSample / 8 / 1000;
+            (totalDeltaX * TimeMsUnit.TWENTY_MILLISECONDS / this.intervalWidth) * updatedAudioAsset.sampleRate *
+            updatedAudioAsset.channels * updatedAudioAsset.bitsPerSample / 8 / 1000;
           //If only the left side changes, the relative displacement of the right side remains unchanged, and endIndex is calculated based on the duration of the previous audio.
-          let newEndIndex = (audioAsset.duration ?? 0) * updatedAudioAsset.sampleRate * updatedAudioAsset.channels * updatedAudioAsset.bitsPerSample / 8 / 1000;
-          let indexs: number[] = [newStartIndex,newEndIndex];
-          audioNapi.addAudioAsset(this.audioTrackList[this.index].audioTrackId, Number(oldStartTime), newStarTime, indexs, false);
+          let newEndIndex = (audioAsset.duration ?? 0) * updatedAudioAsset.sampleRate * updatedAudioAsset.channels *
+          updatedAudioAsset.bitsPerSample / 8 / 1000;
+          let indexs: number[] = [newStartIndex, newEndIndex];
+          audioNapi.addAudioAsset(this.audioTrackList[this.index].audioTrackId, Number(oldStartTime), newStarTime,
+            indexs, false);
           audioNapi.deleteAudioAsset(this.audioTrackList[this.index].audioTrackId, Number(oldStartTime));
         }
       } else if (side === 'right') {
-        if (deltaX > 0){
+        if (deltaX > 0) {
           return;
         }
         const width = this.canvasWidthMap.get(item[0]) ?? 0;
-        this.canvasWidthMap.set(item[0], width-totalDeltaX);
+        this.canvasWidthMap.set(item[0], width - totalDeltaX);
         //Update audioWaves
         const tempWave = this.currentToucAudioWave[1];
         const percentCut = totalDeltaX / width;
@@ -241,17 +256,20 @@ export struct AudioEditWave {
             sampleRate: audioAsset.sampleRate,
             bitsPerSample: audioAsset.bitsPerSample,
             startTime: audioAsset.startTime,
-            duration: Math.ceil((audioAsset.duration ?? 0) - (totalDeltaX * TimeMsUnit.TWENTY_MILLISECONDS / this.intervalWidth))
+            duration: Math.ceil((audioAsset.duration ?? 0) -
+              (totalDeltaX * TimeMsUnit.TWENTY_MILLISECONDS / this.intervalWidth))
           };
           audioAssetArray[cutIndex] = updatedAudioAsset;
           let startIndex = 0;
-          let newEndIndex = (updatedAudioAsset.duration ?? 0) * updatedAudioAsset.sampleRate * updatedAudioAsset.channels * updatedAudioAsset.bitsPerSample / 8 / 1000;
-          audioNapi.updateAudioAsset(this.audioTrackList[this.index].audioTrackId, Number(oldStartTime), startIndex, newEndIndex);
+          let newEndIndex =
+            (updatedAudioAsset.duration ?? 0) * updatedAudioAsset.sampleRate * updatedAudioAsset.channels *
+            updatedAudioAsset.bitsPerSample / 8 / 1000;
+          audioNapi.updateAudioAsset(this.audioTrackList[this.index].audioTrackId, Number(oldStartTime), startIndex,
+            newEndIndex);
         }
       }
     }
   }
-
 
   build() {
     Row() {
@@ -298,12 +316,15 @@ export struct AudioEditWave {
                   if (event) {
                     // let offsetTime =  event.offsetX * ( TimeMsUnit.TWENTY_MILLISECONDS / this.intervalWidth);
                     // this._currentTime = Math.max(0,this.panGesture_currentTime + offsetTime);
-                    this.panGesturePositionX = Math.max(- this.currentFirstTick * this.intervalWidth,this.panGestureOffsetX + event.offsetX);
-                    this.canvasStartXMap.set(item[0],this.panGesturePositionX);
+                    this.panGesturePositionX =
+                      Math.max(-this.currentFirstTick * this.intervalWidth, this.panGestureOffsetX + event.offsetX);
+                    this.canvasStartXMap.set(item[0], this.panGesturePositionX);
                     // 当音波头部接近可视区域边缘时滚动时间轴
-                    if ((event.fingerList[0].localX +  this.panGesturePositionX) < this.viewWidth * 0.1 && event.velocityX < 0) {
+                    if ((event.fingerList[0].localX + this.panGesturePositionX) < this.viewWidth * 0.1 &&
+                      event.velocityX < 0) {
                       this.scrollTimeline(-50); // 向左滚动
-                    } else if ((event.fingerList[0].localX +  this.panGesturePositionX) > this.viewWidth * 0.9 && event.velocityX > 0) {
+                    } else if ((event.fingerList[0].localX + this.panGesturePositionX) > this.viewWidth * 0.9 &&
+                      event.velocityX > 0) {
                       this.scrollTimeline(50); // 向右滚动
                     }
 
@@ -317,26 +338,29 @@ export struct AudioEditWave {
                     this.selectedAudioAssetStartTime === Number(item[0])) {
                     return; //Cannot be dragged when selected
                   }
-                  this.panGesturePositionX = Math.max(- this.currentFirstTick * this.intervalWidth,this.panGestureOffsetX + event.offsetX);
-                  this.canvasStartXMap.set(item[0],this.panGesturePositionX);
-                  let isOverlap = this.checkOverlap(this.panGesturePositionX,item[0]);
-                  if(isOverlap){
-                    this.canvasStartXMap.set(item[0],this.panGestureOffsetX);
+                  this.panGesturePositionX =
+                    Math.max(-this.currentFirstTick * this.intervalWidth, this.panGestureOffsetX + event.offsetX);
+                  this.canvasStartXMap.set(item[0], this.panGesturePositionX);
+                  let isOverlap = this.checkOverlap(this.panGesturePositionX, item[0]);
+                  if (isOverlap) {
+                    this.canvasStartXMap.set(item[0], this.panGestureOffsetX);
                     this._currentTime = this.panGesture_currentTime;
-                  }else{
+                  } else {
                     //Data processing logic
                     this.currentToucAudioWave = item;
-                     let offsetTime = Math.ceil((this.panGesturePositionX - this.panGestureOffsetX) * ( TimeMsUnit.TWENTY_MILLISECONDS / this.intervalWidth) + this._currentTime - this.panGesture_currentTime);
-                    Logger.info(TAG,`offsetTime ${offsetTime}`);
+                    let offsetTime = Math.ceil((this.panGesturePositionX - this.panGestureOffsetX) *
+                      (TimeMsUnit.TWENTY_MILLISECONDS / this.intervalWidth) + this._currentTime -
+                    this.panGesture_currentTime);
+                    Logger.info(TAG, `offsetTime ${offsetTime}`);
                     const ctx: AudioAssetPanContext = {
-                      trkIdx : this.index,
-                      audioTrackList : this.audioTrackList,
-                      audioWave :  this.currentToucAudioWave,
-                      audioWaves : this.audioWaves,
-                      contextMap : this.contextMap,
-                      canvasStartXMap : this.canvasStartXMap,
-                      canvasWidthMap : this.canvasWidthMap,
-                      settings : this.settings,
+                      trkIdx: this.index,
+                      audioTrackList: this.audioTrackList,
+                      audioWave: this.currentToucAudioWave,
+                      audioWaves: this.audioWaves,
+                      contextMap: this.contextMap,
+                      canvasStartXMap: this.canvasStartXMap,
+                      canvasWidthMap: this.canvasWidthMap,
+                      settings: this.settings,
                       offsetTime: offsetTime,
                     };
                     panGestureAudioAsset(ctx);
@@ -358,7 +382,7 @@ export struct AudioEditWave {
             } : {})
 
           // Left crop handle (only visible when selected)
-          if(this.selectedAudioTrackId === this.audioTrackId &&
+          if (this.selectedAudioTrackId === this.audioTrackId &&
             this.selectedAudioAssetStartTime === Number(item[0])) {
             Text() {
             }
@@ -373,14 +397,14 @@ export struct AudioEditWave {
           }
 
           // Right crop handle (only visible when selected)
-          if(this.selectedAudioTrackId === this.audioTrackId &&
+          if (this.selectedAudioTrackId === this.audioTrackId &&
             this.selectedAudioAssetStartTime === Number(item[0])) {
             Text() {
             }
             .width(8)
             .height(this.canvasHeight)
             .zIndex(100)
-            .position({ x: this.canvasWidthMap.get(item[0])?? 300})
+            .position({ x: this.canvasWidthMap.get(item[0]) ?? 300 })
             .backgroundColor(Color.White)
             .onTouch((event: TouchEvent) => {
               this.handleCropDrag(event, 'right', item);
@@ -389,15 +413,16 @@ export struct AudioEditWave {
         }
         .width(this.isShowAudioWave ? this.canvasWidthMap.get(item[0]) : 0)
         .height(this.canvasHeight)
-        .position({ top: (this.viewHeight - this.canvasHeight) / 2,
-          left: this.canvasStartXMap.get(item[0]) })
+        .position({
+          top: (this.viewHeight - this.canvasHeight) / 2,
+          left: this.canvasStartXMap.get(item[0])
+        })
         .zIndex(50)
       })
     }
     .width(this.viewWidth)
     .height(this.viewHeight)
   }
-
 
   drawCanvas() {
     this.contextMap.forEach((value: CanvasRenderingContext2D, key: string) => {
@@ -427,7 +452,7 @@ export struct AudioEditWave {
           value.moveTo(currentX, this.canvasHeight / 2);
           value.lineTo(currentX, (this.canvasHeight / 2) * (1 - Number(waves[i])));
         }
-      value.stroke();
+        value.stroke();
       }, 10)
     })
   }
@@ -444,7 +469,8 @@ export struct AudioEditWave {
     //Obtains the first audio start time (ms).
     const firstStartTime = Number(this.currentToucAudioWave[0]);
     //Obtains the second audio start time (ms).
-    const secondStartTime = Math.ceil(firstStartTime + (this.touchPositionX / currentAudioWavesWidth) * currentAudioWavesTime);
+    const secondStartTime =
+      Math.ceil(firstStartTime + (this.touchPositionX / currentAudioWavesWidth) * currentAudioWavesTime);
     //Obtains the total number of audio waves currently clicked.
     const currentAudioWavesCount = this.currentToucAudioWave[1].length;
     //Obtains the lower bound of the first audio waveform after split.
@@ -478,8 +504,8 @@ export struct AudioEditWave {
     this.canvasStartXMap.set(firstStartTime.toString(), firstCanvasStartX);
     this.canvasStartXMap.set(secondStartTime.toString(), secondCanvasStartX);
     //Re-assign the canvasStartXMap value.
-    this.canvasWidthMap.set(firstStartTime.toString(), this.touchPositionX );
-    this.canvasWidthMap.set(secondStartTime.toString(), currentAudioWavesWidth - this.touchPositionX );
+    this.canvasWidthMap.set(firstStartTime.toString(), this.touchPositionX);
+    this.canvasWidthMap.set(secondStartTime.toString(), currentAudioWavesWidth - this.touchPositionX);
 
     //Updating the audioTrackList
     const currentAudioAssetIndex: number =
@@ -522,41 +548,48 @@ export struct AudioEditWave {
     };
     this.audioTrackList[this.index].audioAssetArray!.push(secondAudioAsset as AudioAsset);
     //When an audio file is added, add the second audio file first and then update the first audio file, to prevent the C++ layer from deleting the original audio file.
-    let startIndex = (Number(secondStartTime) - Number(firstStartTime)) * audioAsset.sampleRate * audioAsset.channels * audioAsset.bitsPerSample / 8 / 1000;
-    let endIndex = startIndex + 20 * (secondAudioWaves.length - 2) * audioAsset.sampleRate * audioAsset.channels * audioAsset.bitsPerSample / 8 / 1000;
+    let startIndex = (Number(secondStartTime) - Number(firstStartTime)) * audioAsset.sampleRate * audioAsset.channels *
+    audioAsset.bitsPerSample / 8 / 1000;
+    let endIndex = startIndex +
+      20 * (secondAudioWaves.length - 2) * audioAsset.sampleRate * audioAsset.channels * audioAsset.bitsPerSample / 8 /
+        1000;
     Logger.info(TAG,
       `onAudioWaveClick startIndex : ${Math.floor(startIndex)}, endIndex: ${Math.floor(endIndex)}, sampleRate: ${audioAsset.sampleRate}, channels: ${audioAsset.channels}, bitsPerSample: ${audioAsset.bitsPerSample}, secondStartTime: ${Number(secondStartTime)}`);
-    let indexs: number[] = [Math.floor(startIndex),Math.floor(endIndex)];
+    let indexs: number[] = [Math.floor(startIndex), Math.floor(endIndex)];
     audioNapi.addAudioAsset(this.audioTrackId, Number(firstStartTime), Number(secondStartTime), indexs, false);
     //Update audio
     startIndex = 0;
-    endIndex = startIndex + 20 * firstAudioWaves.length * audioAsset.sampleRate * audioAsset.channels * audioAsset.bitsPerSample / 8 / 1000;
+    endIndex = startIndex +
+      20 * firstAudioWaves.length * audioAsset.sampleRate * audioAsset.channels * audioAsset.bitsPerSample / 8 / 1000;
     Logger.info(TAG, `onAudioWaveClick startIndex : ${Math.floor(startIndex)}, endIndex: ${Math.floor(endIndex)}`);
     audioNapi.updateAudioAsset(this.audioTrackId, Number(firstStartTime), Math.floor(startIndex), Math.floor(endIndex));
     Logger.info(TAG,
-      `onAudioWaveClick firstCanvasStartX: ${firstCanvasStartX}, firstCanvasWidth: ${this.touchPositionX },
-                secondcanvasStartX: ${secondCanvasStartX}, secondcanvasWidth: ${currentAudioWavesWidth - this.touchPositionX},
+      `onAudioWaveClick firstCanvasStartX: ${firstCanvasStartX}, firstCanvasWidth: ${this.touchPositionX},
+                secondcanvasStartX: ${secondCanvasStartX}, secondcanvasWidth: ${currentAudioWavesWidth -
+      this.touchPositionX},
                 firstStartTime: ${firstStartTime}, secondStartTime: ${secondStartTime},
                 currentAudioWavesTime: ${currentAudioWavesTime}`);
   }
 
-
-  @State copyIconModifier: SymbolGlyphModifier = new SymbolGlyphModifier($r('sys.symbol.checkmark_square_on_square')).fontSize('24vp');
-  @State splitIconModifier: SymbolGlyphModifier = new SymbolGlyphModifier($r('sys.symbol.rectangle_split_3x1')).fontSize('24vp');
+  @State copyIconModifier: SymbolGlyphModifier =
+    new SymbolGlyphModifier($r('sys.symbol.checkmark_square_on_square')).fontSize('24vp');
+  @State splitIconModifier: SymbolGlyphModifier =
+    new SymbolGlyphModifier($r('sys.symbol.rectangle_split_3x1')).fontSize('24vp');
   @State deleteIconModifier: SymbolGlyphModifier = new SymbolGlyphModifier($r('sys.symbol.trash')).fontSize('24vp');
+
   @Builder
   SubMenu() {
     Menu() {
       MenuItem({ symbolStartIcon: this.copyIconModifier, content: "单次" })
         .onClick(() => {
-        //Processing single copy logic
-        copyOneAudioAsset(this.createAudioAssetContext());
-      });
+          //Processing single copy logic
+          copyOneAudioAsset(this.createAudioAssetContext());
+        });
       MenuItem({ symbolStartIcon: this.copyIconModifier, content: "平铺" })
         .onClick(() => {
-        //Processing Multiple copy logic
-         copyMultipleAudioAsset(this.createAudioAssetContext());
-      });
+          //Processing Multiple copy logic
+          copyMultipleAudioAsset(this.createAudioAssetContext());
+        });
 
     }.menuItemDivider({
       strokeWidth: LengthMetrics.vp(1),
@@ -564,7 +597,6 @@ export struct AudioEditWave {
       mode: DividerMode.EMBEDDED_IN_MENU
     })
   }
-
 
   @Builder
   AudioWaveMenu() {
@@ -603,9 +635,13 @@ export struct AudioEditWave {
     for (const key of this.canvasStartXMap.keys()) {
       const otherStartX = this.canvasStartXMap.get(key);
       //Skip over self and invalid items
-      if (startTime === key || otherStartX === undefined) continue;
+      if (startTime === key || otherStartX === undefined) {
+        continue;
+      }
       const otherWidth = this.canvasWidthMap.get(key);
-      if (!otherWidth) continue;
+      if (!otherWidth) {
+        continue;
+      }
       const otherEnd = otherStartX + otherWidth;
       if (x < otherEnd && currentEnd > otherStartX) {
         return true; //Return immediately if overlap is detected
@@ -626,14 +662,14 @@ export struct AudioEditWave {
 
   createAudioAssetContext(): AudioAssetContext {
     return {
-      trkIdx : this.index,
-      audioTrackList : this.audioTrackList,
-      audioWave :  this.currentToucAudioWave,
-      audioWaves : this.audioWaves,
-      contextMap : this.contextMap,
-      canvasStartXMap : this.canvasStartXMap,
-      canvasWidthMap : this.canvasWidthMap,
-      settings : this.settings,
+      trkIdx: this.index,
+      audioTrackList: this.audioTrackList,
+      audioWave: this.currentToucAudioWave,
+      audioWaves: this.audioWaves,
+      contextMap: this.contextMap,
+      canvasStartXMap: this.canvasStartXMap,
+      canvasWidthMap: this.canvasWidthMap,
+      settings: this.settings,
     };
   }
 }

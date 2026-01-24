@@ -1,3 +1,7 @@
+/*
+ * Copyright (c) 2025 Huawei Device Co., Ltd. 2025-2026. ALL rights reserved.
+ */
+
 import { Logger } from "../../utils/Logger";
 import {
   TimeMsUnit,
