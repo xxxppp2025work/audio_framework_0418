@@ -2290,7 +2290,7 @@ int32_t CheckSupportedParams(const AudioStreamInfo &info)
     return SUCCESS;
 }
 
-std::string AudioBundleManager::GetBundleNameByToken(const uint32_t tokenIdNum)
+std::string GetBundleNameByToken(const uint32_t tokenIdNum)
 {
     using namespace Security::AccessToken;
     AUDIO_INFO_LOG("GetBundlNameByToken id %{public}u", tokenIdNum);
