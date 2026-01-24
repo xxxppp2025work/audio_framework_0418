@@ -29,7 +29,9 @@ std::map<std::string, std::vector<uint8_t>> g_writeDataBufferMap = {};
 
 std::map<std::string, UserData *> g_userDataMap = {};
 
-OH_AudioFormat g_audioFormatInput = {.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW};
+OH_AudioFormat g_audioFormatInput = {
+    .encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW
+};
 
 // Create output builder constructor
 OH_AudioNodeBuilder *builderOut = nullptr;
@@ -39,7 +41,8 @@ const uint32_t OUTPUT_ID_INDEX = 1;
 const uint32_t MIXER_ID_INDEX = 2;
 const uint32_t NODE_IDS_LENGTH = 3;
 
-napi_status ParseArguments(napi_env env, napi_callback_info info, AudioParams &params) {
+napi_status ParseArguments(napi_env env, napi_callback_info info, AudioParams &params)
+{
     size_t argc = 4;
     napi_value *argv = new napi_value[argc];
     napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
@@ -47,21 +50,21 @@ napi_status ParseArguments(napi_env env, napi_callback_info info, AudioParams &p
     napi_typeof(env, argv[ARG_0], &type);
     if (type != napi_object) {
         napi_throw_type_error(env, "EINVAL", "nodeIds must be an array");
-        delete[] argv;
+        delete [] argv;
         return napi_object_expected;
     }
     bool is_array;
     napi_is_array(env, argv[ARG_0], &is_array);
     if (!is_array) {
         napi_throw_type_error(env, "EINVAL", "nodeIds must be an array");
-        delete[] argv;
+        delete [] argv;
         return napi_array_expected;
     }
     uint32_t nodeIds_length;
     napi_get_array_length(env, argv[ARG_0], &nodeIds_length);
     if (nodeIds_length != NODE_IDS_LENGTH) {
         napi_throw_type_error(env, "EINVAL", "nodeIds length not equal 3");
-        delete[] argv;
+        delete [] argv;
         return napi_invalid_arg;
     }
     std::vector<std::string> nodeIds;
@@ -71,7 +74,7 @@ napi_status ParseArguments(napi_env env, napi_callback_info info, AudioParams &p
         napi_typeof(env, element, &type);
         if (type != napi_string) {
             napi_throw_type_error(env, "EINVAL", "nodeIds must contain only strings");
-            delete[] argv;
+            delete [] argv;
             return napi_string_expected;
         }
         std::string tempString;
@@ -82,25 +85,27 @@ napi_status ParseArguments(napi_env env, napi_callback_info info, AudioParams &p
     params.outputId = nodeIds[OUTPUT_ID_INDEX];
     params.mixerId = nodeIds[MIXER_ID_INDEX];
     OH_LOG_Print(LOG_APP, LOG_WARN, GLOBAL_RESMGR, INPUT_TAG,
-                 "inputId: %{public}s, outputId: %{public}s, mixerId: %{public}s", params.inputId.c_str(),
-                 params.outputId.c_str(), params.mixerId.c_str());
+        "inputId: %{public}s, outputId: %{public}s, mixerId: %{public}s",
+        params.inputId.c_str(), params.outputId.c_str(), params.mixerId.c_str());
     napi_status status = napi_get_value_uint32(env, argv[ARG_1], &params.fd);
     status = napi_get_value_uint32(env, argv[ARG_2], &params.fileLength);
     status = napi_get_value_int64(env, argv[ARG_3], &params.startTime);
     OH_LOG_Print(LOG_APP, LOG_WARN, GLOBAL_RESMGR, INPUT_TAG,
-                 "fd: %{public}d, fileLength: %{public}d, startTime: %{public}ld, status: %{public}d", params.fd,
-                 params.fileLength, params.startTime, status);
+        "fd: %{public}d, fileLength: %{public}d, startTime: %{public}ld, status: %{public}d",
+        params.fd, params.fileLength, params.startTime, status);
     delete[] argv;
     return status;
 }
 
-void ResetAllIsResetTotalWriteAudioDataSize() {
+void ResetAllIsResetTotalWriteAudioDataSize()
+{
     for (auto &pair : g_userDataMap) {
         pair.second->isResetTotalWriteAudioDataSize = true;
     }
 }
 
-bool GetAudioProperties(OH_AVFormat *trackFormat, int32_t *sampleRate, int32_t *channels, int32_t *bitsPerSample) {
+bool GetAudioProperties(OH_AVFormat *trackFormat, int32_t* sampleRate, int32_t* channels, int32_t* bitsPerSample)
+{
     if (!OH_AVFormat_GetIntValue(trackFormat, OH_MD_KEY_AUD_SAMPLE_RATE, sampleRate)) {
         OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, INPUT_TAG, "get sample rate failed");
         return false;
@@ -114,8 +119,8 @@ bool GetAudioProperties(OH_AVFormat *trackFormat, int32_t *sampleRate, int32_t *
         return false;
     }
     OH_LOG_Print(LOG_APP, LOG_WARN, GLOBAL_RESMGR, INPUT_TAG,
-                 "sampleRate: %{public}d, channels: %{public}d, bitsPerSample: %{public}d", *sampleRate, *channels,
-                 *bitsPerSample);
+        "sampleRate: %{public}d, channels: %{public}d, bitsPerSample: %{public}d", *sampleRate,
+        *channels, *bitsPerSample);
     // Set Sampling Rate
     g_audioFormatInput.samplingRate = SetSamplingRate(*sampleRate);
     // Set audio channels
@@ -125,7 +130,7 @@ bool GetAudioProperties(OH_AVFormat *trackFormat, int32_t *sampleRate, int32_t *
     g_audioFormatInput.sampleFormat = SetSampleFormat(*bitsPerSample);
     // Set the encoding format
     g_audioFormatInput.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
-
+    
     g_audioFormatOutput.samplingRate = g_audioFormatInput.samplingRate;
     g_audioFormatOutput.channelCount = g_audioFormatInput.channelCount;
     g_audioFormatOutput.channelLayout = g_audioFormatInput.channelLayout;
@@ -136,7 +141,8 @@ bool GetAudioProperties(OH_AVFormat *trackFormat, int32_t *sampleRate, int32_t *
 }
 
 void ReadTrackSamples(OH_AVDemuxer *demuxer, uint32_t trackIndex, int bufferSize, std::string inputId,
-                      AudioFormat format) {
+                      AudioFormat format)
+{
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
                  "ReadTrackSamples start, bufferSize: %{public}d, inputId: %{public}s", bufferSize, inputId.c_str());
     g_totalSize = 0;
@@ -154,7 +160,7 @@ void ReadTrackSamples(OH_AVDemuxer *demuxer, uint32_t trackIndex, int bufferSize
         OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, INPUT_TAG, "create pcmBuffer failed");
         return;
     }
-    std::shared_ptr<char> totalBuffer(new char[bufferSize], [](char *p) { free(p); });
+    std::shared_ptr<char> totalBuffer(new char[bufferSize], [](char* p) { free(p); });
     OH_AVCodecBufferAttr info;
     int32_t ret;
 
@@ -164,15 +170,14 @@ void ReadTrackSamples(OH_AVDemuxer *demuxer, uint32_t trackIndex, int bufferSize
             OH_AVBuffer_GetBufferAttr(pcmBuffer, &info);
             // Copy the data of the current sample into totalBuff
             std::copy(reinterpret_cast<char *>(OH_AVBuffer_GetAddr(pcmBuffer)),
-                      reinterpret_cast<char *>(OH_AVBuffer_GetAddr(pcmBuffer)) + info.size,
-                      totalBuffer.get() + g_totalSize);
+                reinterpret_cast<char *>(OH_AVBuffer_GetAddr(pcmBuffer)) + info.size, totalBuffer.get() + g_totalSize);
             g_totalSize += info.size;
             if (info.flags == OH_AVCodecBufferFlags::AVCODEC_BUFFER_FLAGS_EOS) {
                 break;
             }
         } else {
             OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
-                         "get pcmBuffer failed, ret: %{public}d, trackIndex: %{public}d", ret, trackIndex);
+                "get pcmBuffer failed, ret: %{public}d, trackIndex: %{public}d", ret, trackIndex);
         }
     }
     runAudioWaveThread(format, totalBuffer);
@@ -183,25 +188,18 @@ void ReadTrackSamples(OH_AVDemuxer *demuxer, uint32_t trackIndex, int bufferSize
         OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
                      "ReadTrackSamples key: %{public}s, inputId: %{public}s, startTime: %{public}ld, "
                      "std::to_string(format.startTime): %{public}s",
-                     key.c_str(), inputId.c_str(), format.startTime, std::to_string(format.startTime).c_str());
+            key.c_str(), inputId.c_str(), format.startTime, std::to_string(format.startTime).c_str());
     }
     StoreTotalBuffToMap(totalBuffer.get(), g_totalSize, key);
     AudioAsset asset{
-        startTime : format.startTime,
-        endTime : format.startTime +
-            getAudioDuration(g_totalSize, format.sampleRate, format.channels, format.bitsPerSample),
-        pcmBufferLength : g_totalSize,
-        sampleRate : format.sampleRate,
-        channels : format.channels,
-        bitsPerSample : format.bitsPerSample,
+        startTime: format.startTime,
+        endTime: format.startTime + getAudioDuration(g_totalSize, format.sampleRate, format.channels, format.bitsPerSample),
+        pcmBufferLength: g_totalSize,
+        sampleRate: format.sampleRate,
+        channels: format.channels,
+        bitsPerSample: format.bitsPerSample,
     };
-    AudioTrack track{
-        trackId : inputId,
-        isSilent : false,
-        assets : {{format.startTime, asset}},
-        maxEndTime : asset.endTime,
-        currentTime : 0
-    };
+    AudioTrack track{trackId: inputId, isSilent: false, assets: {{format.startTime, asset}}, maxEndTime: asset.endTime, currentTime: 0};
     Timeline::getInstance().addAudioTrack(track);
     for (const auto &pair : track.assets) {
         OH_LOG_Print(
@@ -216,12 +214,14 @@ void ReadTrackSamples(OH_AVDemuxer *demuxer, uint32_t trackIndex, int bufferSize
                  g_totalSize, asset.endTime, track.maxEndTime);
 }
 
-void RunAudioThread(OH_AVDemuxer *demuxer, int32_t fileLength, std::string inputId, AudioFormat &format) {
+void RunAudioThread(OH_AVDemuxer *demuxer, int32_t fileLength, std::string inputId, AudioFormat& format)
+{
     std::thread audioThread(ReadTrackSamples, demuxer, 0, fileLength, inputId, format);
     audioThread.detach();
 }
 
-void StoreTotalBuffToMap(const char *totalBuff, int32_t size, const std::string &key) {
+void StoreTotalBuffToMap(const char *totalBuff, int32_t size, const std::string &key)
+{
     if (size > 0 && totalBuff != nullptr) {
         std::vector<uint8_t> buffer(totalBuff, totalBuff + size);
         g_writeDataBufferMap[key] = buffer;
@@ -236,7 +236,8 @@ void StoreTotalBuffToMap(const char *totalBuff, int32_t size, const std::string 
     OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, INPUT_TAG, "audioEditTest StoreTotalBuffToMap failed");
 }
 
-void CreateInputNode(napi_env env, const std::string &inputId, napi_value &napiValue, OH_AudioSuite_Result &result) {
+void CreateInputNode(napi_env env, const std::string &inputId, napi_value &napiValue, OH_AudioSuite_Result &result)
+{
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG, "audioEditTest CreateInputNode start");
     auto it = g_writeDataBufferMap.find(inputId);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
@@ -245,7 +246,7 @@ void CreateInputNode(napi_env env, const std::string &inputId, napi_value &napiV
     OH_AudioNodeBuilder *builderIn;
     result = OH_AudioSuiteNodeBuilder_Create(&builderIn);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
-                 "audioEditTest OH_AudioSuiteNodeBuilder_Create result: %{public}d", static_cast<int>(result));
+        "audioEditTest OH_AudioSuiteNodeBuilder_Create result: %{public}d", static_cast<int>(result));
     if (result != OH_AudioSuite_Result::AUDIOSUITE_SUCCESS) {
         napi_create_int64(env, static_cast<int>(result), &napiValue);
         return;
@@ -253,8 +254,8 @@ void CreateInputNode(napi_env env, const std::string &inputId, napi_value &napiV
     // Transparent transmission node type
     result = OH_AudioSuiteNodeBuilder_SetNodeType(builderIn, OH_AudioNode_Type::INPUT_NODE_TYPE_DEFAULT);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
-                 "NodeManagerTest createNode OH_AudioSuiteNodeBuilder_SetNodeType result: %{public}d",
-                 static_cast<int>(result));
+        "NodeManagerTest createNode OH_AudioSuiteNodeBuilder_SetNodeType result: %{public}d",
+        static_cast<int>(result));
     if (result != OH_AudioSuite_Result::AUDIOSUITE_SUCCESS) {
         napi_create_int64(env, static_cast<int>(result), &napiValue);
         return;
@@ -262,8 +263,8 @@ void CreateInputNode(napi_env env, const std::string &inputId, napi_value &napiV
 
     // Packaging method, setting parameters for audio files, and writing audio files to a buffer
     result = SetParamsAndWriteData(builderIn, inputId, OH_AudioNode_Type::INPUT_NODE_TYPE_DEFAULT);
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG, "audioEditTest SetParamsAndWriteData result: %{public}d",
-                 static_cast<int>(result));
+    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
+        "audioEditTest SetParamsAndWriteData result: %{public}d", static_cast<int>(result));
     if (result != OH_AudioSuite_Result::AUDIOSUITE_SUCCESS) {
         napi_create_int64(env, static_cast<int>(result), &napiValue);
         return;
@@ -273,10 +274,11 @@ void CreateInputNode(napi_env env, const std::string &inputId, napi_value &napiV
     g_nodeManager->createNode(inputId, OH_AudioNode_Type::INPUT_NODE_TYPE_DEFAULT, builderIn);
 }
 
-OH_AudioSuite_Result SetParamsAndWriteData(OH_AudioNodeBuilder *builder, std::string inputId, OH_AudioNode_Type type) {
+OH_AudioSuite_Result SetParamsAndWriteData(OH_AudioNodeBuilder *builder, std::string inputId, OH_AudioNode_Type type)
+{
     OH_AudioSuite_Result result = OH_AudioSuiteNodeBuilder_SetFormat(builder, g_audioFormatInput);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
-                 "audioEditTest OH_AudioSuiteNodeBuilder_SetFormat result is %{public}d", static_cast<int>(result));
+        "audioEditTest OH_AudioSuiteNodeBuilder_SetFormat result is %{public}d", static_cast<int>(result));
     if (result != OH_AudioSuite_Result::AUDIOSUITE_SUCCESS) {
         return result;
     }
@@ -287,15 +289,15 @@ OH_AudioSuite_Result SetParamsAndWriteData(OH_AudioNodeBuilder *builder, std::st
     data->id = inputId;
     void *userData = data;
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
-                 "audioEditTest OH_AudioSuiteNodeBuilder_SetRequestDataCallback g_totalSize %{public}d", g_totalSize);
+        "audioEditTest OH_AudioSuiteNodeBuilder_SetRequestDataCallback g_totalSize %{public}d", g_totalSize);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
-                 "audioEditTest OH_AudioNodeBuilder_SetFormat userData inputId is %{public}s",
-                 static_cast<UserData *>(userData)->id.c_str());
+        "audioEditTest OH_AudioNodeBuilder_SetFormat userData inputId is %{public}s",
+        static_cast<UserData *>(userData)->id.c_str());
     // Set the OH_AudioSuiteNodeBuilder_SetRequestDataCallback callback before creating the node
     result = OH_AudioSuiteNodeBuilder_SetRequestDataCallback(builder, WriteDataCallBack, userData);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
-                 "audioEditTest OH_AudioSuiteNodeBuilder_SetRequestDataCallback result is %{public}d",
-                 static_cast<int>(result));
+        "audioEditTest OH_AudioSuiteNodeBuilder_SetRequestDataCallback result is %{public}d",
+        static_cast<int>(result));
     if (result != OH_AudioSuite_Result::AUDIOSUITE_SUCCESS) {
         return result;
     }
@@ -304,30 +306,32 @@ OH_AudioSuite_Result SetParamsAndWriteData(OH_AudioNodeBuilder *builder, std::st
     return result;
 }
 
-bool CheckParameters(OH_AudioNode *audioNode, void *audioData, bool *finished) {
+bool CheckParameters(OH_AudioNode *audioNode, void *audioData, bool *finished)
+{
     if (audioNode == nullptr) {
         OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, INPUT_TAG,
-                     "audioEditTest WriteDataCallBack audioNode is nullptr");
+            "audioEditTest WriteDataCallBack audioNode is nullptr");
         *finished = true;
         return false;
     }
     if (audioData == nullptr) {
         OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, INPUT_TAG,
-                     "audioEditTest WriteDataCallBack audioData is nullptr");
+            "audioEditTest WriteDataCallBack audioData is nullptr");
         *finished = true;
         return false;
     }
     if (finished == nullptr) {
         OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, INPUT_TAG,
-                     "audioEditTest WriteDataCallBack finished is nullptr");
+            "audioEditTest WriteDataCallBack finished is nullptr");
         *finished = true;
         return false;
     }
     return true;
 }
 
-int32_t WriteDataCallBack(OH_AudioNode *audioNode, void *userData, void *audioData, int32_t audioDataSize,
-                          bool *finished) {
+int32_t WriteDataCallBack(OH_AudioNode *audioNode, void *userData, void *audioData,
+    int32_t audioDataSize, bool *finished)
+{
     if (!CheckParameters(audioNode, audioData, finished)) {
         return 0;
     }
@@ -335,7 +339,7 @@ int32_t WriteDataCallBack(OH_AudioNode *audioNode, void *userData, void *audioDa
     // not a problem with the underlying interface
     std::string inputId = static_cast<UserData *>(userData)->id;
     // Find the track in audioTrackMap based on inputId.
-    AudioTrack *track = Timeline::getInstance().getAudioTrack(inputId);
+    AudioTrack* track = Timeline::getInstance().getAudioTrack(inputId);
     // There is no this audio track.
     if (track == nullptr) {
         *finished = true;
@@ -350,7 +354,7 @@ int32_t WriteDataCallBack(OH_AudioNode *audioNode, void *userData, void *audioDa
                  track->assets.size());
     long oneAudioTime = 0;
     // Traverse the assets in the track
-    for (auto &pair : track->assets) {
+    for(auto& pair : track->assets) {
         long key = pair.first;
         AudioAsset value = pair.second;
         // Determine whether to write the data based on endTime in the assets.
@@ -367,7 +371,7 @@ int32_t WriteDataCallBack(OH_AudioNode *audioNode, void *userData, void *audioDa
                      "audioEditTest WriteDataCallBack startTime: %{public}d, endTime: : %{public}d, currentTime: "
                      "%{public}d, oneAudioTime: %{public}d, audioDataSize: %{public}d",
                      value.startTime, value.endTime, track->currentTime, oneAudioTime, audioDataSize);
-        // Obtain the key of g_writeDataBufferMap.
+        //Obtain the key of g_writeDataBufferMap.
         std::string bufferMapKey = inputId;
         if (value.startTime > 0) {
             bufferMapKey = bufferMapKey.c_str() + std::to_string(value.startTime);
@@ -376,14 +380,14 @@ int32_t WriteDataCallBack(OH_AudioNode *audioNode, void *userData, void *audioDa
         }
         auto it = g_writeDataBufferMap.find(bufferMapKey);
         if (it == g_writeDataBufferMap.end()) {
-            // The map does not find the corresponding audio buffer.
+            //The map does not find the corresponding audio buffer.
             OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, INPUT_TAG,
                          "audioEditTest WriteDataCallBack g_writeDataBufferMap is end");
             continue;
         }
-        // Calculating the remaining data volume
+        //Calculating the remaining data volume
         int remainingDataSize = 0;
-        // Determine the actual amount of data written this time.
+        //Determine the actual amount of data written this time.
         int actualDataSize = 0;
         // 音频本次回调每次写的长度
         int oneStartIndex = oneAudioTime * getAudioSize(value.sampleRate, value.channels, value.bitsPerSample) / 1000;
@@ -397,13 +401,12 @@ int32_t WriteDataCallBack(OH_AudioNode *audioNode, void *userData, void *audioDa
                      "audioEditTest WriteDataCallBack bufferMapKey: %{public}s, oneStartIndex: %{public}d, "
                      "value.pcmBufferLength: %{public}d, it->second->size: %{public}d",
                      bufferMapKey.c_str(), oneStartIndex, value.pcmBufferLength, it->second.size());
-        // 如果 track->currentTime < value.startTime < track->currentTime + oneAudioTime; 则 value.startTime -
-        // track->currentTime 部分补0
+        // 如果 track->currentTime < value.startTime < track->currentTime + oneAudioTime; 则 value.startTime - track->currentTime 部分补0
         remainingDataSize = value.pcmBufferLength - value.currentPcmBufferIndex;
         actualDataSize = std::min(audioDataSize, remainingDataSize);
         // 正常写入音频数据
         std::copy(it->second.data() + value.currentPcmBufferIndex,
-                  it->second.data() + value.currentPcmBufferIndex + actualDataSize, static_cast<char *>(audioData));
+            it->second.data() + value.currentPcmBufferIndex + actualDataSize, static_cast<char *>(audioData));
         // 如果不够，则补0
         int32_t padSize = audioDataSize - actualDataSize;
         if (padSize > 0) {
@@ -424,7 +427,8 @@ int32_t WriteDataCallBack(OH_AudioNode *audioNode, void *userData, void *audioDa
     return audioDataSize;
 }
 
-void UpdateInputNode(OH_AudioSuite_Result &result, const UpdateInputNodeParams &params) {
+void UpdateInputNode(OH_AudioSuite_Result &result, const UpdateInputNodeParams &params)
+{
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG, "audioEditTest UpdateInputNode start");
     // Set Sampling Rate
     g_audioFormatInput.samplingRate = SetSamplingRate(params.sampleRate);
@@ -441,7 +445,7 @@ void UpdateInputNode(OH_AudioSuite_Result &result, const UpdateInputNodeParams &
     g_audioFormatOutput.channelLayout = g_audioFormatInput.channelLayout;
     g_audioFormatOutput.sampleFormat = g_audioFormatInput.sampleFormat;
     g_audioFormatOutput.encodingType = g_audioFormatInput.encodingType;
-
+    
     const std::vector<Node> inPutNodes = g_nodeManager->getNodesByType(OH_AudioNode_Type::INPUT_NODE_TYPE_DEFAULT);
     result = OH_AudioSuiteEngine_SetAudioFormat(inPutNodes[0].physicalNode, &g_audioFormatInput);
     const std::vector<Node> outPutNodes = g_nodeManager->getNodesByType(OH_AudioNode_Type::OUTPUT_NODE_TYPE_DEFAULT);
@@ -453,14 +457,15 @@ void UpdateInputNode(OH_AudioSuite_Result &result, const UpdateInputNodeParams &
     }
     auto it = g_writeDataBufferMap.find(params.inputId);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
-                 "audioEditTest AudioInAndOutInit g_writeDataBufferMap[inputId] length: %zu", it->second.size());
+        "audioEditTest AudioInAndOutInit g_writeDataBufferMap[inputId] length: %zu", it->second.size());
     UserData *data = new UserData();
     data->id = params.inputId;
     g_userDataMap[params.inputId] = data;
 }
 
-void ManageOutputNodes(napi_env env, const std::string &inputId, const std::string &outputId,
-                       const std::string &mixerId, OH_AudioSuite_Result &result) {
+void ManageOutputNodes(napi_env env, const std::string &inputId,
+    const std::string &outputId, const std::string &mixerId, OH_AudioSuite_Result &result)
+{
     const std::vector<Node> outPutNodes = g_nodeManager->getNodesByType(OH_AudioNode_Type::OUTPUT_NODE_TYPE_DEFAULT);
     if (outPutNodes.size() > 0) {
         ManageExistingOutputNodes(inputId, mixerId, result, outPutNodes);
@@ -470,7 +475,8 @@ void ManageOutputNodes(napi_env env, const std::string &inputId, const std::stri
 }
 
 napi_value ManageInputNodes(napi_env env, AudioParamsByCascad params, OH_AudioSuite_Result &result,
-                            napi_value napiValue) {
+                            napi_value napiValue)
+{
     Node inputNode = g_nodeManager->GetNodeById(params.inputId);
     if (inputNode.id.empty()) {
         CreateInputNode(env, params.inputId, napiValue, result);
@@ -485,63 +491,65 @@ napi_value ManageInputNodes(napi_env env, AudioParamsByCascad params, OH_AudioSu
     return ReturnResult(env, static_cast<AudioSuiteResult>(result));
 }
 
-void ManageExistingOutputNodes(const std::string &inputId, const std::string &mixerId, OH_AudioSuite_Result &result,
-                               std::vector<Node> outPutNodes) {
+void ManageExistingOutputNodes(const std::string &inputId, const std::string &mixerId,
+    OH_AudioSuite_Result &result, std::vector<Node> outPutNodes)
+{
     const std::vector<Node> mixerNodes = g_nodeManager->getNodesByType(OH_AudioNode_Type::EFFECT_NODE_TYPE_AUDIO_MIXER);
     if (mixerNodes.size() > 0) {
         result = g_nodeManager->connect(inputId, mixerNodes[0].id);
         OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
-                     "audioEditTest connect input and mixer result: %{public}d", static_cast<int>(result));
+            "audioEditTest connect input and mixer result: %{public}d", static_cast<int>(result));
     } else {
         result = g_nodeManager->createNode(mixerId, OH_AudioNode_Type::EFFECT_NODE_TYPE_AUDIO_MIXER);
         OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
-                     "audioEditTest nodeManagerCreateMixerNode result: %{public}d", static_cast<int>(result));
+            "audioEditTest nodeManagerCreateMixerNode result: %{public}d", static_cast<int>(result));
 
         result = g_nodeManager->insertNode(mixerId, outPutNodes[0].id, Direction::BEFORE);
-        OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG, "audioEditTest insertMixerNode result: %{public}d",
-                     static_cast<int>(result));
+        OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
+            "audioEditTest insertMixerNode result: %{public}d", static_cast<int>(result));
 
         result = g_nodeManager->connect(inputId, mixerId);
         OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
-                     "audioEditTest connect inputId and mixerId result: %{public}d", static_cast<int>(result));
+            "audioEditTest connect inputId and mixerId result: %{public}d", static_cast<int>(result));
     }
 }
 
-void CreateAndConnectOutputNodes(const std::string &inputId, const std::string &outputId,
-                                 OH_AudioSuite_Result &result) {
+void CreateAndConnectOutputNodes(const std::string &inputId, const std::string &outputId, OH_AudioSuite_Result &result)
+{
     result = OH_AudioSuiteNodeBuilder_Create(&builderOut);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
-                 "audioEditTest OH_AudioSuiteNodeBuilder_Create output builder result: %{public}d",
-                 static_cast<int>(result));
+        "audioEditTest OH_AudioSuiteNodeBuilder_Create output builder result: %{public}d",
+        static_cast<int>(result));
     if (result != OH_AudioSuite_Result::AUDIOSUITE_SUCCESS) {
         return;
     }
 
     result = OH_AudioSuiteNodeBuilder_SetNodeType(builderOut, OH_AudioNode_Type::OUTPUT_NODE_TYPE_DEFAULT);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
-                 "NodeManagerTest createNode OH_AudioSuiteNodeBuilder_SetNodeType result: %{public}d",
-                 static_cast<int>(result));
+        "NodeManagerTest createNode OH_AudioSuiteNodeBuilder_SetNodeType result: %{public}d",
+        static_cast<int>(result));
     if (result != OH_AudioSuite_Result::AUDIOSUITE_SUCCESS) {
         return;
     }
     // Packaging method, setting parameters for audio files, and writing audio files to a buffer
     result = SetParamsAndWriteData(builderOut, inputId, OH_AudioNode_Type::OUTPUT_NODE_TYPE_DEFAULT);
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG, "audioEditTest SetParamsAndWriteData result: %{public}d",
-                 static_cast<int>(result));
+    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
+        "audioEditTest SetParamsAndWriteData result: %{public}d", static_cast<int>(result));
     if (result != OH_AudioSuite_Result::AUDIOSUITE_SUCCESS) {
         return;
     }
 
     result = g_nodeManager->createNode(outputId, OH_AudioNode_Type::OUTPUT_NODE_TYPE_DEFAULT, builderOut);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
-                 "audioEditTest nodeManagerCreateOutputNode result: %{public}d", static_cast<int>(result));
+        "audioEditTest nodeManagerCreateOutputNode result: %{public}d", static_cast<int>(result));
 
     result = g_nodeManager->connect(inputId, outputId);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
-                 "audioEditTest nodeManagerConnectInputAndOutput result: %{public}d", static_cast<int>(result));
+        "audioEditTest nodeManagerConnectInputAndOutput result: %{public}d", static_cast<int>(result));
 }
 
-napi_status ParseArgumentsByCascad(napi_env env, napi_value *argv, AudioParamsByCascad &params) {
+napi_status ParseArgumentsByCascad(napi_env env, napi_value *argv, AudioParamsByCascad &params)
+{
     napi_status status = ParseNapiString(env, argv[ARG_0], params.inputId);
     status = ParseNapiString(env, argv[ARG_1], params.outputId);
     status = ParseNapiString(env, argv[ARG_2], params.mixerId);
@@ -549,7 +557,7 @@ napi_status ParseArgumentsByCascad(napi_env env, napi_value *argv, AudioParamsBy
     status = ParseNapiString(env, argv[ARG_3], audioFormat);
     std::istringstream iss(audioFormat);
     iss >> params.sampleRate >> params.channels >> params.bitsPerSample >> params.pcmBufferSize;
-
+ 
     // Set Sampling Rate
     g_audioFormatInput.samplingRate = SetSamplingRate(params.sampleRate);
     // Set audio channels
@@ -559,41 +567,42 @@ napi_status ParseArgumentsByCascad(napi_env env, napi_value *argv, AudioParamsBy
     g_audioFormatInput.sampleFormat = SetSampleFormat(params.bitsPerSample);
     // Set the encoding format
     g_audioFormatInput.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
-
+    
     g_audioFormatOutput.samplingRate = g_audioFormatInput.samplingRate;
     g_audioFormatOutput.channelCount = g_audioFormatInput.channelCount;
     g_audioFormatOutput.channelLayout = g_audioFormatInput.channelLayout;
     g_audioFormatOutput.sampleFormat = g_audioFormatInput.sampleFormat;
     g_audioFormatOutput.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
-
+ 
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
-                 "audioEditTest ParseArgumentsByCascad inputId: %{public}s, outputId: %{public}s, mixerId: %{public}s, "
-                 "sampleRate: %{public}d, channels: %{public}d, bitsPerSample: %{public}d, pcmBufferSize: %{public}d",
-                 params.inputId.c_str(), params.outputId.c_str(), params.mixerId.c_str(), params.sampleRate,
-                 params.channels, params.bitsPerSample, params.pcmBufferSize);
-
+        "audioEditTest ParseArgumentsByCascad inputId: %{public}s, outputId: %{public}s, mixerId: %{public}s, "
+        "sampleRate: %{public}d, channels: %{public}d, bitsPerSample: %{public}d, pcmBufferSize: %{public}d",
+        params.inputId.c_str(), params.outputId.c_str(), params.mixerId.c_str(), params.sampleRate,
+        params.channels, params.bitsPerSample, params.pcmBufferSize);
+    
     return status;
 }
 
-void waveThread(const AudioFormat &format, const std::shared_ptr<char> &totalBuffer) {
+void waveThread(const AudioFormat& format, const std::shared_ptr<char>& totalBuffer)
+{
     int bytesPerSample = UINT_0;
     switch (format.bitsPerSample) {
-    case UINT_0:
-        bytesPerSample = UINT_1;
-        break;
-    case UINT_1:
-        bytesPerSample = UINT_2;
-        break;
-    case UINT_2:
-        bytesPerSample = UINT_3;
-        break;
-    case UINT_3:
-    case UINT_4:
-        bytesPerSample = UINT_4;
-        break;
-    default:
-        bytesPerSample = UINT_1;
-        break;
+        case UINT_0:
+            bytesPerSample = UINT_1; 
+            break;
+        case UINT_1:
+            bytesPerSample = UINT_2;
+            break;
+        case UINT_2:
+            bytesPerSample = UINT_3;
+            break;
+        case UINT_3:
+        case UINT_4:
+            bytesPerSample = UINT_4;
+            break;
+        default:
+            bytesPerSample = UINT_1;
+            break;
     }
     int totalSamples = g_totalSize / bytesPerSample;
     float *outResult = new float[totalSamples];
@@ -621,7 +630,8 @@ void waveThread(const AudioFormat &format, const std::shared_ptr<char> &totalBuf
     callStringCallback(floatString);
 }
 
-void runAudioWaveThread(const AudioFormat &format, const std::shared_ptr<char> &totalBuffer) {
+void runAudioWaveThread(const AudioFormat& format, const std::shared_ptr<char>& totalBuffer)
+{
     std::thread audioThread(waveThread, format, totalBuffer);
     audioThread.detach();
 }

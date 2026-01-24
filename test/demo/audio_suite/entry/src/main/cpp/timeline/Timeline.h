@@ -30,43 +30,43 @@ struct AudioTrack {
 class Timeline {
 public:
     ~Timeline() = default;
-    static Timeline &getInstance();
+    static Timeline& getInstance();
     void clear();
     // AudioTrack
-    bool addAudioTrack(AudioTrack &track);
-    bool deleteAudioTrack(const std::string &trackId);
+    bool addAudioTrack(AudioTrack& track);
+    bool deleteAudioTrack(const std::string& trackId);
     bool deleteAllAudioTrack();
-    bool updateAudioTrack(AudioTrack &track);
-    AudioTrack *getAudioTrack(const std::string &trackId);
-    bool setAudioTrack(const std::string &trackId, AudioTrack &track);
-    bool setAudioTrackSilent(const std::vector<std::string> &trackIds, const std::vector<bool> &isSilents);
+    bool updateAudioTrack(AudioTrack& track);
+    AudioTrack* getAudioTrack(const std::string& trackId);
+    bool setAudioTrack(const std::string& trackId, AudioTrack& track);
+    bool setAudioTrackSilent(const std::vector<std::string>& trackIds, const std::vector<bool>& isSilents);
     // AudioAsset
     bool addAudioAsset(const std::string &trackId, AudioAsset &asset, long oldStartTime, std::vector<long> &indexs,
                        bool isCopyMultiple);
-    bool updateAudioAsset(const std::string &trackId, AudioAsset &asset, long startIndex, long endIndex);
-    bool deleteAudioAsset(const std::string &trackId, const long startTime);
-    AudioAsset *getAudioAsset(const std::string &trackId, const long startTime);
-    bool setAudioAsset(const std::string &trackId, const long startTime, AudioAsset &asset);
-    bool setAudioAssetStartTime(const std::string &trackId, const long originStartTime, const long newStartTime);
-    bool setAudioAssetPcmBufferLength(const std::string &trackId, const long startTime, const long pcmBufferLength);
-    std::vector<std::string> getAudioAssetEffectNodeIdList(const std::string &trackId, const long startTime);
-    bool addAudioAssetEffectNode(const std::string &trackId, const long startTime, const std::string &effectNodeId);
-    bool deleteAudioAssetEffectNode(const std::string &trackId, const long startTime, const std::string &effectNodeId);
+    bool updateAudioAsset(const std::string& trackId, AudioAsset& asset, long startIndex, long endIndex);
+    bool deleteAudioAsset(const std::string& trackId, const long startTime);
+    AudioAsset* getAudioAsset(const std::string& trackId, const long startTime);
+    bool setAudioAsset(const std::string& trackId, const long startTime, AudioAsset& asset);
+    bool setAudioAssetStartTime(const std::string& trackId, const long originStartTime, const long newStartTime);
+    bool setAudioAssetPcmBufferLength(const std::string& trackId, const long startTime, const long pcmBufferLength);
+    std::vector<std::string> getAudioAssetEffectNodeIdList(const std::string& trackId, const long startTime);
+    bool addAudioAssetEffectNode(const std::string& trackId, const long startTime,
+                                 const std::string& effectNodeId);
+    bool deleteAudioAssetEffectNode(const std::string& trackId, const long startTime,
+                                    const std::string& effectNodeId);
     // AudioAsset Operation
-    bool copyAudioAsset(const std::string &trackId, const std::string &srcAssetId, const std::string &copyAssetId);
-    bool splitAudioAsset(const std::string &trackId, const std::string &srcAssetId, long splitTime,
-                         const std::string &splitLeftAssetId, const std::string &splitRightAssetId);
-    // PcmBuffer Operation
-    bool getPcmBuffer(void *pcmBuffer, const std::string &trackId, const long startTime);
-
+    bool copyAudioAsset(const std::string& trackId, const std::string& srcAssetId, const std::string& copyAssetId);
+    bool splitAudioAsset(const std::string& trackId, const std::string& srcAssetId, long splitTime,
+                         const std::string& splitLeftAssetId, const std::string& splitRightAssetId);
+    // PcmBuffer Operation 
+    bool getPcmBuffer(void* pcmBuffer, const std::string& trackId, const long startTime);
+    
     void resetCurrent(const long currentTime);
-
 private:
     Timeline() = default;
-
 private:
     long currentTime = 0;
     std::map<std::string, AudioTrack> audioTrackMap;
 };
 
-#endif // AUDIOEDITTESTAPP_TIMELINE_H
+#endif //AUDIOEDITTESTAPP_TIMELINE_H

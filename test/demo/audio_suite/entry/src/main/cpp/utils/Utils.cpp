@@ -10,13 +10,13 @@
 #include <hilog/log.h>
 #include "Constant.h"
 
-const char *STR_0 = "0";
-const char *STR_1 = "1";
-const char *STR_2 = "2";
-const char *STR_3 = "3";
-const char *STR_4 = "4";
-const char *STR_5 = "5";
-const char *STR_6 = "6";
+const char* STR_0 = "0";
+const char* STR_1 = "1";
+const char* STR_2 = "2";
+const char* STR_3 = "3";
+const char* STR_4 = "4";
+const char* STR_5 = "5";
+const char* STR_6 = "6";
 
 const int CONSTANT_0 = 0;
 
@@ -33,7 +33,8 @@ const int OFFSET_BIT_24 = 3;
 const int BIT_DEPTH_TWO = 2;
 
 // 解析 napi 字符串参数
-napi_status ParseNapiString(napi_env env, napi_value value, std::string &result) {
+napi_status ParseNapiString(napi_env env, napi_value value, std::string &result)
+{
     size_t size;
     napi_status status = napi_get_value_string_utf8(env, value, nullptr, CONSTANT_0, &size);
     if (status != napi_ok) {
@@ -46,8 +47,9 @@ napi_status ParseNapiString(napi_env env, napi_value value, std::string &result)
     return status;
 }
 
-void GetBitsPerSampleAndStreamFormat(const OH_AudioFormat &g_audioFormatOutput, int32_t *bitsPerSample,
-                                     OH_AudioStream_SampleFormat *streamSampleFormat) {
+void GetBitsPerSampleAndStreamFormat(const OH_AudioFormat& g_audioFormatOutput,
+    int32_t* bitsPerSample, OH_AudioStream_SampleFormat* streamSampleFormat)
+{
     if (g_audioFormatOutput.sampleFormat == OH_Audio_SampleFormat::AUDIO_SAMPLE_U8) {
         *bitsPerSample = DemoBitsPerSample::DEMO_BITSPERSAMPLE_8;
         *streamSampleFormat = OH_AudioStream_SampleFormat::AUDIOSTREAM_SAMPLE_U8;
@@ -57,7 +59,7 @@ void GetBitsPerSampleAndStreamFormat(const OH_AudioFormat &g_audioFormatOutput, 
     } else if (g_audioFormatOutput.sampleFormat == OH_Audio_SampleFormat::AUDIO_SAMPLE_S24LE) {
         *bitsPerSample = DemoBitsPerSample::DEMO_BITSPERSAMPLE_24;
         *streamSampleFormat = OH_AudioStream_SampleFormat::AUDIOSTREAM_SAMPLE_S24LE;
-    } else if (g_audioFormatOutput.sampleFormat == OH_Audio_SampleFormat::AUDIO_SAMPLE_S32LE) {
+    }  else if (g_audioFormatOutput.sampleFormat == OH_Audio_SampleFormat::AUDIO_SAMPLE_S32LE) {
         *bitsPerSample = DEMO_BITSPERSAMPLE_32;
         *streamSampleFormat = OH_AudioStream_SampleFormat::AUDIOSTREAM_SAMPLE_S32LE;
     } else if (g_audioFormatOutput.sampleFormat == OH_Audio_SampleFormat::AUDIO_SAMPLE_F32LE) {
@@ -67,231 +69,245 @@ void GetBitsPerSampleAndStreamFormat(const OH_AudioFormat &g_audioFormatOutput, 
 }
 
 // Set Sampling Rate
-OH_Audio_SampleRate SetSamplingRate(int32_t sampleRate) {
+OH_Audio_SampleRate SetSamplingRate(int32_t sampleRate)
+{
     switch (sampleRate) {
-    case static_cast<int32_t>(OH_Audio_SampleRate::SAMPLE_RATE_8000):
-        return OH_Audio_SampleRate::SAMPLE_RATE_8000;
-    case static_cast<int32_t>(OH_Audio_SampleRate::SAMPLE_RATE_11025):
-        return OH_Audio_SampleRate::SAMPLE_RATE_11025;
-    case static_cast<int32_t>(OH_Audio_SampleRate::SAMPLE_RATE_12000):
-        return OH_Audio_SampleRate::SAMPLE_RATE_12000;
-    case static_cast<int32_t>(OH_Audio_SampleRate::SAMPLE_RATE_16000):
-        return OH_Audio_SampleRate::SAMPLE_RATE_16000;
-    case static_cast<int32_t>(OH_Audio_SampleRate::SAMPLE_RATE_22050):
-        return OH_Audio_SampleRate::SAMPLE_RATE_22050;
-    case static_cast<int32_t>(OH_Audio_SampleRate::SAMPLE_RATE_24000):
-        return OH_Audio_SampleRate::SAMPLE_RATE_24000;
-    case static_cast<int32_t>(OH_Audio_SampleRate::SAMPLE_RATE_32000):
-        return OH_Audio_SampleRate::SAMPLE_RATE_32000;
-    case static_cast<int32_t>(OH_Audio_SampleRate::SAMPLE_RATE_44100):
-        return OH_Audio_SampleRate::SAMPLE_RATE_44100;
-    case static_cast<int32_t>(OH_Audio_SampleRate::SAMPLE_RATE_48000):
-        return OH_Audio_SampleRate::SAMPLE_RATE_48000;
-    case static_cast<int32_t>(OH_Audio_SampleRate::SAMPLE_RATE_64000):
-        return OH_Audio_SampleRate::SAMPLE_RATE_64000;
-    case static_cast<int32_t>(OH_Audio_SampleRate::SAMPLE_RATE_88200):
-        return OH_Audio_SampleRate::SAMPLE_RATE_88200;
-    case static_cast<int32_t>(OH_Audio_SampleRate::SAMPLE_RATE_96000):
-        return OH_Audio_SampleRate::SAMPLE_RATE_96000;
-    case static_cast<int32_t>(OH_Audio_SampleRate::SAMPLE_RATE_176400):
-        return OH_Audio_SampleRate::SAMPLE_RATE_176400;
-    case static_cast<int32_t>(OH_Audio_SampleRate::SAMPLE_RATE_192000):
-        return OH_Audio_SampleRate::SAMPLE_RATE_192000;
-    default:
-        return OH_Audio_SampleRate::SAMPLE_RATE_48000;
+        case static_cast<int32_t>(OH_Audio_SampleRate::SAMPLE_RATE_8000):
+            return OH_Audio_SampleRate::SAMPLE_RATE_8000;
+        case static_cast<int32_t>(OH_Audio_SampleRate::SAMPLE_RATE_11025):
+            return OH_Audio_SampleRate::SAMPLE_RATE_11025;
+        case static_cast<int32_t>(OH_Audio_SampleRate::SAMPLE_RATE_12000):
+            return OH_Audio_SampleRate::SAMPLE_RATE_12000;
+        case static_cast<int32_t>(OH_Audio_SampleRate::SAMPLE_RATE_16000):
+            return OH_Audio_SampleRate::SAMPLE_RATE_16000;
+        case static_cast<int32_t>(OH_Audio_SampleRate::SAMPLE_RATE_22050):
+            return OH_Audio_SampleRate::SAMPLE_RATE_22050;
+        case static_cast<int32_t>(OH_Audio_SampleRate::SAMPLE_RATE_24000):
+            return OH_Audio_SampleRate::SAMPLE_RATE_24000;
+        case static_cast<int32_t>(OH_Audio_SampleRate::SAMPLE_RATE_32000):
+            return OH_Audio_SampleRate::SAMPLE_RATE_32000;
+        case static_cast<int32_t>(OH_Audio_SampleRate::SAMPLE_RATE_44100):
+            return OH_Audio_SampleRate::SAMPLE_RATE_44100;
+        case static_cast<int32_t>(OH_Audio_SampleRate::SAMPLE_RATE_48000):
+            return OH_Audio_SampleRate::SAMPLE_RATE_48000;
+        case static_cast<int32_t>(OH_Audio_SampleRate::SAMPLE_RATE_64000):
+            return OH_Audio_SampleRate::SAMPLE_RATE_64000;
+        case static_cast<int32_t>(OH_Audio_SampleRate::SAMPLE_RATE_88200):
+            return OH_Audio_SampleRate::SAMPLE_RATE_88200;
+        case static_cast<int32_t>(OH_Audio_SampleRate::SAMPLE_RATE_96000):
+            return OH_Audio_SampleRate::SAMPLE_RATE_96000;
+        case static_cast<int32_t>(OH_Audio_SampleRate::SAMPLE_RATE_176400):
+            return OH_Audio_SampleRate::SAMPLE_RATE_176400;
+        case static_cast<int32_t>(OH_Audio_SampleRate::SAMPLE_RATE_192000):
+            return OH_Audio_SampleRate::SAMPLE_RATE_192000;
+        default:
+            return OH_Audio_SampleRate::SAMPLE_RATE_48000;
     }
 }
 
 // Set audio channels
-OH_AudioChannelLayout SetChannelLayout(int32_t channels) {
+OH_AudioChannelLayout SetChannelLayout(int32_t channels)
+{
     OH_AudioChannelLayout audioChannelLayout;
     switch (channels) {
-    case DemoChannels::DEMO_CHANNELS_1:
-        audioChannelLayout = CH_LAYOUT_MONO;
-        break;
-    case DemoChannels::DEMO_CHANNELS_2:
-        audioChannelLayout = CH_LAYOUT_STEREO;
-        break;
-    default:
-        audioChannelLayout = CH_LAYOUT_STEREO_DOWNMIX;
-        break;
+        case DemoChannels::DEMO_CHANNELS_1:
+            audioChannelLayout = CH_LAYOUT_MONO;
+            break;
+        case DemoChannels::DEMO_CHANNELS_2:
+            audioChannelLayout = CH_LAYOUT_STEREO;
+            break;
+        default:
+            audioChannelLayout = CH_LAYOUT_STEREO_DOWNMIX;
+            break;
     }
     return audioChannelLayout;
 }
 
 // Set bit depth
-OH_Audio_SampleFormat SetSampleFormat(int32_t bitsPerSample) {
+OH_Audio_SampleFormat SetSampleFormat(int32_t bitsPerSample)
+{
     OH_Audio_SampleFormat audioSampleFormat;
     switch (bitsPerSample) {
-    case DemoBitsPerSample::DEMO_SAMPLE_U8:
-        audioSampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_U8;
-        break;
-    case DemoBitsPerSample::DEMO_SAMPLE_S16LE:
-        audioSampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE;
-        break;
-    case DemoBitsPerSample::DEMO_SAMPLE_S246E:
-        audioSampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_S24LE;
-        break;
-    case DemoBitsPerSample::DEMO_SAMPLE_S32LE:
-        audioSampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_S32LE;
-        break;
-    case DemoBitsPerSample::DEMO_SAMPLE_F32LE:
-        audioSampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_F32LE;
-        break;
-    default:
-        break;
+        case DemoBitsPerSample::DEMO_SAMPLE_U8:
+            audioSampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_U8;
+            break;
+        case DemoBitsPerSample::DEMO_SAMPLE_S16LE:
+            audioSampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE;
+            break;
+        case DemoBitsPerSample::DEMO_SAMPLE_S246E:
+            audioSampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_S24LE;
+            break;
+        case DemoBitsPerSample::DEMO_SAMPLE_S32LE:
+            audioSampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_S32LE;
+            break;
+        case DemoBitsPerSample::DEMO_SAMPLE_F32LE:
+            audioSampleFormat = OH_Audio_SampleFormat::AUDIO_SAMPLE_F32LE;
+            break;
+        default:
+            break;
     }
     return audioSampleFormat;
 }
 
-OH_AudioStream_SampleFormat ConvertInt2AudioStream(const int32_t sampleFormat) {
+OH_AudioStream_SampleFormat ConvertInt2AudioStream( const int32_t sampleFormat)
+{
     OH_AudioStream_SampleFormat audioSampleFormat;
     switch (sampleFormat) {
-    case DemoBitsPerSample::DEMO_SAMPLE_U8:
-        audioSampleFormat = OH_AudioStream_SampleFormat::AUDIOSTREAM_SAMPLE_U8;
-        break;
-    case DemoBitsPerSample::DEMO_SAMPLE_S16LE:
-        audioSampleFormat = OH_AudioStream_SampleFormat::AUDIOSTREAM_SAMPLE_S16LE;
-        break;
-    case DemoBitsPerSample::DEMO_SAMPLE_S246E:
-        audioSampleFormat = OH_AudioStream_SampleFormat::AUDIOSTREAM_SAMPLE_S24LE;
-        break;
-    case DemoBitsPerSample::DEMO_SAMPLE_S32LE:
-        audioSampleFormat = OH_AudioStream_SampleFormat::AUDIOSTREAM_SAMPLE_S32LE;
-        break;
-    case DemoBitsPerSample::DEMO_SAMPLE_F32LE:
-        audioSampleFormat = OH_AudioStream_SampleFormat::AUDIOSTREAM_SAMPLE_F32LE;
-        break;
-    default:
-        break;
+        case DemoBitsPerSample::DEMO_SAMPLE_U8:
+            audioSampleFormat = OH_AudioStream_SampleFormat::AUDIOSTREAM_SAMPLE_U8;
+            break;
+        case DemoBitsPerSample::DEMO_SAMPLE_S16LE:
+            audioSampleFormat = OH_AudioStream_SampleFormat::AUDIOSTREAM_SAMPLE_S16LE;
+            break;
+        case DemoBitsPerSample::DEMO_SAMPLE_S246E:
+            audioSampleFormat = OH_AudioStream_SampleFormat::AUDIOSTREAM_SAMPLE_S24LE;
+            break;
+        case DemoBitsPerSample::DEMO_SAMPLE_S32LE:
+            audioSampleFormat = OH_AudioStream_SampleFormat::AUDIOSTREAM_SAMPLE_S32LE;
+            break;
+        case DemoBitsPerSample::DEMO_SAMPLE_F32LE:
+            audioSampleFormat = OH_AudioStream_SampleFormat::AUDIOSTREAM_SAMPLE_F32LE;
+            break;
+        default:
+            break;
     }
     return audioSampleFormat;
 }
 
 // Bit depth conversion
-void ConvertBitsPerSample(unsigned int &bitsPerSample, const unsigned int &bitsPerSampleMode) {
+void ConvertBitsPerSample(unsigned int& bitsPerSample, const unsigned int& bitsPerSampleMode)
+{
     switch (bitsPerSample) {
-    case DemoBitsPerSample::DEMO_BITSPERSAMPLE_8:
-        bitsPerSample = DemoBitsPerSample::DEMO_SAMPLE_U8;
-        break;
-    case DemoBitsPerSample::DEMO_BITSPERSAMPLE_16:
-        bitsPerSample = DemoBitsPerSample::DEMO_SAMPLE_S16LE;
-        break;
-    case DemoBitsPerSample::DEMO_BITSPERSAMPLE_24:
-        bitsPerSample = DemoBitsPerSample::DEMO_SAMPLE_S246E;
-        break;
-    case DemoBitsPerSample::DEMO_BITSPERSAMPLE_32:
-        if (bitsPerSampleMode == BITSPERSAMPLEMODE_INT) {
-            bitsPerSample = DemoBitsPerSample::DEMO_SAMPLE_S32LE;
-        } else {
-            bitsPerSample = DemoBitsPerSample::DEMO_SAMPLE_F32LE;
-        }
-        break;
-    default:
-        break;
+        case DemoBitsPerSample::DEMO_BITSPERSAMPLE_8:
+            bitsPerSample = DemoBitsPerSample::DEMO_SAMPLE_U8;
+            break;
+        case DemoBitsPerSample::DEMO_BITSPERSAMPLE_16:
+            bitsPerSample = DemoBitsPerSample::DEMO_SAMPLE_S16LE;
+            break;
+        case DemoBitsPerSample::DEMO_BITSPERSAMPLE_24:
+            bitsPerSample = DemoBitsPerSample::DEMO_SAMPLE_S246E;
+            break;
+        case DemoBitsPerSample::DEMO_BITSPERSAMPLE_32:
+            if (bitsPerSampleMode == BITSPERSAMPLEMODE_INT) {
+                bitsPerSample = DemoBitsPerSample::DEMO_SAMPLE_S32LE;
+            } else {
+                bitsPerSample = DemoBitsPerSample::DEMO_SAMPLE_F32LE;
+            }
+            break;
+        default:
+            break;
     }
 }
 
-int32_t GetBitsPerSample(OH_Audio_SampleFormat sampleFormat) {
+int32_t GetBitsPerSample(OH_Audio_SampleFormat sampleFormat)
+{
     switch (sampleFormat) {
-    case OH_Audio_SampleFormat::AUDIO_SAMPLE_U8:
-        return DemoBitsPerSample::DEMO_BITSPERSAMPLE_8;
-    case OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE:
-        return DemoBitsPerSample::DEMO_BITSPERSAMPLE_16;
-    case OH_Audio_SampleFormat::AUDIO_SAMPLE_S24LE:
-        return DemoBitsPerSample::DEMO_BITSPERSAMPLE_24;
-    default:
-        return DemoBitsPerSample::DEMO_BITSPERSAMPLE_32;
+        case OH_Audio_SampleFormat::AUDIO_SAMPLE_U8:
+            return DemoBitsPerSample::DEMO_BITSPERSAMPLE_8;
+        case OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE:
+            return DemoBitsPerSample::DEMO_BITSPERSAMPLE_16;
+        case OH_Audio_SampleFormat::AUDIO_SAMPLE_S24LE:
+            return DemoBitsPerSample::DEMO_BITSPERSAMPLE_24;
+        default:
+            return DemoBitsPerSample::DEMO_BITSPERSAMPLE_32;
     }
 }
 
-OH_EnvironmentType GetEnvEnumByNumber(int num) {
+OH_EnvironmentType GetEnvEnumByNumber(int num)
+{
     OH_EnvironmentType type;
     switch (num) {
-    case ARG_1:
-        type = ENVIRONMENT_TYPE_BROADCAST;
-        break;
-    case ARG_2:
-        type = ENVIRONMENT_TYPE_EARPIECE;
-        break;
-    case ARG_3:
-        type = ENVIRONMENT_TYPE_UNDERWATER;
-        break;
-    case ARG_4:
-        type = ENVIRONMENT_TYPE_GRAMOPHONE;
-        break;
-    default:
-        break;
+        case ARG_1:
+            type = ENVIRONMENT_TYPE_BROADCAST;
+            break;
+        case ARG_2:
+            type = ENVIRONMENT_TYPE_EARPIECE;
+            break;
+        case ARG_3:
+            type = ENVIRONMENT_TYPE_UNDERWATER;
+            break;
+        case ARG_4:
+            type = ENVIRONMENT_TYPE_GRAMOPHONE;
+            break;
+        default:
+            break;
     }
     return type;
 }
 
-napi_value ReturnResult(napi_env env, AudioSuiteResult result) {
+napi_value ReturnResult(napi_env env, AudioSuiteResult result)
+{
     std::string resultMessage = GetErrorMessage(result);
     napi_value sum;
     if (result != AudioSuiteResult::AUDIOSUITE_SUCCESS) {
-        OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, UTILS_TAG, "result: %{public}d, resultMessage: %{public}s",
-                     result, resultMessage.c_str());
+        OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, UTILS_TAG,
+            "result: %{public}d, resultMessage: %{public}s", result, resultMessage.c_str());
     } else {
-        OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, UTILS_TAG, "result: %{public}d, resultMessage: %{public}s",
-                     result, resultMessage.c_str());
+        OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, UTILS_TAG,
+            "result: %{public}d, resultMessage: %{public}s", result, resultMessage.c_str());
     }
     napi_create_int64(env, static_cast<int>(result), &sum);
     return sum;
 }
 
-void FreeBufferOfVoid(void **buffer) {
+void FreeBufferOfVoid(void **buffer)
+{
     if (buffer != nullptr && *buffer != nullptr) {
         free(*buffer);
         *buffer = nullptr;
     }
 }
 
-void FreeBuffer(char **buffer) {
+void FreeBuffer(char **buffer)
+{
     if (buffer != nullptr && *buffer != nullptr) {
         free(*buffer);
         *buffer = nullptr;
     }
 }
 
-void ConvertToFloat(int format, unsigned inputSampleCount, void *src, float *dst) {
+void ConvertToFloat(int format, unsigned inputSampleCount, void *src, float *dst)
+{
     if (!src || !dst) {
         return;
     }
 
     int32_t ret;
     switch (format) {
-    case 0:
-        ConvertFromU8ToFloat(inputSampleCount, (const uint8_t *)src, dst);
-        break;
-    case 1:
-        ConvertFrom16BitToFloat(inputSampleCount, (const int16_t *)src, dst);
-        break;
-    case 2:
-        ConvertFrom24BitToFloat(inputSampleCount, (const uint8_t *)src, dst);
-        break;
-    case 3:
-        ConvertFrom32BitToFloat(inputSampleCount, (const int32_t *)src, dst);
-        break;
-    default:
-        memcpy(dst, src, inputSampleCount * sizeof(float));
-        break;
+        case 0:
+            ConvertFromU8ToFloat(inputSampleCount, (const uint8_t *)src, dst);
+            break;
+        case 1:
+            ConvertFrom16BitToFloat(inputSampleCount, (const int16_t *)src, dst);
+            break;
+        case 2:
+            ConvertFrom24BitToFloat(inputSampleCount, (const uint8_t *)src, dst);
+            break;
+        case 3:
+            ConvertFrom32BitToFloat(inputSampleCount, (const int32_t *)src, dst);
+            break;
+        default:
+            memcpy(dst, src, inputSampleCount * sizeof(float));
+            break;
     }
 }
 
-void ConvertFromU8ToFloat(unsigned n, const uint8_t *a, float *b) {
+void ConvertFromU8ToFloat(unsigned n, const uint8_t *a, float *b)
+{
     for (; n > 0; n--, a++, b++) {
         *b = (float)(*a - (uint8_t)0x80U) * (1.0 / 0x80U);
     }
 }
 
-void ConvertFrom16BitToFloat(unsigned n, const int16_t *a, float *b) {
+void ConvertFrom16BitToFloat(unsigned n, const int16_t *a, float *b)
+{
     for (; n > 0; n--) {
         *(b++) = *(a++) * (1.0f / (1 << (BIT_16 - 1)));
     }
 }
 
-void ConvertFrom24BitToFloat(unsigned n, const uint8_t *a, float *b) {
+void ConvertFrom24BitToFloat(unsigned n, const uint8_t *a, float *b)
+{
     for (; n > 0; n--) {
         int32_t s = Read24Bit(a) << BIT_8;
         *b = s * (1.0f / (1U << (BIT_32 - 1)));
@@ -300,17 +316,20 @@ void ConvertFrom24BitToFloat(unsigned n, const uint8_t *a, float *b) {
     }
 }
 
-void ConvertFrom32BitToFloat(unsigned n, const int32_t *a, float *b) {
+void ConvertFrom32BitToFloat(unsigned n, const int32_t *a, float *b)
+{
     for (; n > 0; n--) {
         *(b++) = *(a++) * (1.0f / (1U << (BIT_32 - 1)));
     }
 }
 
-uint32_t Read24Bit(const uint8_t *p) {
+uint32_t Read24Bit(const uint8_t *p)
+{
     return ((uint32_t)p[BIT_DEPTH_TWO] << BIT_16) | ((uint32_t)p[1] << BIT_8) | ((uint32_t)p[0]);
 }
 
-void setAudioFormat(const int sampleRate, const int channels, const int bitsPerSample) {
+void setAudioFormat(const int sampleRate, const int channels, const int bitsPerSample)
+{
     // 设置采样率
     g_audioFormatInput.samplingRate = SetSamplingRate(sampleRate);
     // 设置声道
@@ -320,7 +339,7 @@ void setAudioFormat(const int sampleRate, const int channels, const int bitsPerS
     g_audioFormatInput.sampleFormat = SetSampleFormat(bitsPerSample);
     // 设置编码格式
     g_audioFormatInput.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
-
+    
     g_audioFormatOutput.samplingRate = g_audioFormatInput.samplingRate;
     g_audioFormatOutput.channelCount = g_audioFormatInput.channelCount;
     g_audioFormatOutput.channelLayout = g_audioFormatInput.channelLayout;
@@ -329,84 +348,87 @@ void setAudioFormat(const int sampleRate, const int channels, const int bitsPerS
 }
 
 // 获取音频的时长(ms)
-long getAudioDuration(long pcmDataLength, int sampleRate, int channels, int bitsPerSample) {
+long getAudioDuration(long pcmDataLength, int sampleRate, int channels, int bitsPerSample)
+{
     int bits = UINT_1;
     switch (bitsPerSample) {
-    case UINT_0:
-        bits = UINT_1;
-        break;
-    case UINT_1:
-        bits = UINT_2;
-        break;
-    case UINT_2:
-        bits = UINT_3;
-        break;
-    case UINT_3:
-        bits = UINT_4;
-        break;
-    case UINT_4:
-        bits = UINT_4;
-        break;
-    default:
-        bits = UINT_1;
+        case UINT_0:
+            bits = UINT_1;
+            break;
+        case UINT_1:
+            bits = UINT_2;
+            break;
+        case UINT_2:
+            bits = UINT_3;
+            break;
+        case UINT_3:
+            bits = UINT_4;
+            break;
+        case UINT_4:
+            bits = UINT_4;
+            break;
+        default:
+            bits = UINT_1;
     }
-    if (channels != UINT_0 && bits != UINT_0 && sampleRate != UINT_0) {
+    if(channels != UINT_0 && bits != UINT_0 && sampleRate != UINT_0){
         return pcmDataLength * 1000 / channels / bits / sampleRate;
     }
     return UINT_0;
 }
 
 // 获取一秒音频的大小
-long getAudioSize(int sampleRate, int channels, int bitsPerSample) {
+long getAudioSize(int sampleRate, int channels, int bitsPerSample)
+{
     int bits = UINT_1;
     switch (bitsPerSample) {
-    case UINT_0:
-        bits = UINT_1;
-        break;
-    case UINT_1:
-        bits = UINT_2;
-        break;
-    case UINT_2:
-        bits = UINT_3;
-        break;
-    case UINT_3:
-        bits = UINT_4;
-        break;
-    case UINT_4:
-        bits = UINT_4;
-        break;
-    default:
-        bits = UINT_1;
+        case UINT_0:
+            bits = UINT_1;
+            break;
+        case UINT_1:
+            bits = UINT_2;
+            break;
+        case UINT_2:
+            bits = UINT_3;
+            break;
+        case UINT_3:
+            bits = UINT_4;
+            break;
+        case UINT_4:
+            bits = UINT_4;
+            break;
+        default:
+            bits = UINT_1;
     }
     return sampleRate * channels * bits;
 }
 
-int getBit(int bitsPerSample) {
+int getBit(int bitsPerSample)
+{
     int bits = UINT_1;
     switch (bitsPerSample) {
-    case UINT_0:
-        bits = UINT_1;
-        break;
-    case UINT_1:
-        bits = UINT_2;
-        break;
-    case UINT_2:
-        bits = UINT_3;
-        break;
-    case UINT_3:
-        bits = UINT_4;
-        break;
-    case UINT_4:
-        bits = UINT_4;
-        break;
-    default:
-        bits = UINT_1;
+        case UINT_0:
+            bits = UINT_1;
+            break;
+        case UINT_1:
+            bits = UINT_2;
+            break;
+        case UINT_2:
+            bits = UINT_3;
+            break;
+        case UINT_3:
+            bits = UINT_4;
+            break;
+        case UINT_4:
+            bits = UINT_4;
+            break;
+        default:
+            bits = UINT_1;
     }
     return bits;
 }
 
-bool addWriteDataBuffer(const std::string inputId, const long oldStartTime, const long newStartTime,
-                        std::vector<long> indexs, bool isCopyMultiple) {
+bool addWriteDataBuffer(const std::string inputId, const long oldStartTime, const long newStartTime, std::vector<long> indexs, bool isCopyMultiple)
+{
     long startIndex = indexs[ARG_0];
     long endIndex = indexs[ARG_1];
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, UTILS_TAG,
@@ -469,7 +491,8 @@ bool addWriteDataBuffer(const std::string inputId, const long oldStartTime, cons
     return true;
 }
 
-bool updateWriteDataBuffer(const std::string inputId, const long startTime, long startIndex, long endIndex) {
+bool updateWriteDataBuffer(const std::string inputId, const long startTime, long startIndex, long endIndex)
+{
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, UTILS_TAG,
                  "updateWriteDataBuffer start addWriteDataBuffer.size: %{public}d", g_writeDataBufferMap.size());
     std::string key = inputId;
@@ -507,7 +530,8 @@ bool updateWriteDataBuffer(const std::string inputId, const long startTime, long
     return true;
 }
 
-bool deleteWriteDataBuffer(const std::string inputId, const long startTime) {
+bool deleteWriteDataBuffer(const std::string inputId, const long startTime)
+{
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, UTILS_TAG,
                  "deleteWriteDataBuffer start g_writeDataBufferMap.size: %{public}d", g_writeDataBufferMap.size());
     std::string key = inputId;
@@ -528,7 +552,8 @@ bool deleteWriteDataBuffer(const std::string inputId, const long startTime) {
 }
 
 
-bool setWriteDataBuffer(const std::string inputId, const long originStartTime, const long newStartTime) {
+bool setWriteDataBuffer(const std::string inputId, const long originStartTime, const long newStartTime)
+{
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, UTILS_TAG,
                  "setWriteDataBuffer start g_writeDataBufferMap.size: %{public}d", g_writeDataBufferMap.size());
     std::string oldKey = inputId;
@@ -555,8 +580,8 @@ bool setWriteDataBuffer(const std::string inputId, const long originStartTime, c
     // 提取值并删除旧键
     auto value = std::move(it->second); // 移动语义避免拷贝
     g_writeDataBufferMap.erase(it);     // 删除旧键值对
-                                        // 插入新键值对（若newKey存在则覆盖）
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, UTILS_TAG, "setWriteDataBuffer newKey: %{public}s", newKey.c_str());
+    // 插入新键值对（若newKey存在则覆盖）
+     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, UTILS_TAG, "setWriteDataBuffer newKey: %{public}s", newKey.c_str());
     auto [newIt, inserted] = g_writeDataBufferMap.insert({newKey, std::move(value)});
     if (!inserted) {
         // 如果newKey已存在，覆盖原有值
