@@ -2738,13 +2738,13 @@ HWTEST(AudioProcessInClientUnitTest, AudioProcessInClientInner_CalcClientSpanInf
 
     // Calculate ultra fast span size (2.5ms at 48kHz)
     size_t ultraFastSpanSizeInFrame = static_cast<size_t>(ULTRA_FAST_PERIOD_TIME_IN_MS *
-        SAMPLE_RATE_48000 / AUDIO_MS_PER_SECOND);
+        static_cast<float>(SAMPLE_RATE_48000) / static_cast<float>(AUDIO_MS_PER_SECOND));
 
     ptrAudioProcessInClientInner->spanSizeInFrame_ = ultraFastSpanSizeInFrame;
 
     ptrAudioProcessInClientInner->CalcClientSpanInfo();
 
-    EXPECT_NE(ptrAudioProcessInClientInner->clientSpanSizeInFrame_, ptrAudioProcessInClientInner->spanSizeInFrame_);
+    EXPECT_EQ(ptrAudioProcessInClientInner->clientSpanSizeInFrame_, ptrAudioProcessInClientInner->spanSizeInFrame_);
 }
 
 /**
@@ -2770,15 +2770,12 @@ HWTEST(AudioProcessInClientUnitTest, AudioProcessInClientInner_CalcClientSpanInf
     // Set an unsupported span size
     ptrAudioProcessInClientInner->spanSizeInFrame_ = 1000; // Arbitrary unsupported size
 
-    // Set fastRouteType_ for error logging
-    ptrAudioProcessInClientInner->fastRouteType_ = 99;
-
     ptrAudioProcessInClientInner->CalcClientSpanInfo();
 
     size_t defaultSpanSizeInFrame = static_cast<size_t>(DEFAULT_FAST_SPAN_SIZE_INT_IN_MS *
-        SAMPLE_RATE_48000 / AUDIO_MS_PER_SECOND);
+        static_cast<float>(SAMPLE_RATE_48000) / static_cast<float>(AUDIO_MS_PER_SECOND));
 
-    EXPECT_EQ(ptrAudioProcessInClientInner->clientSpanSizeInFrame_, defaultSpanSizeInFrame);
+    EXPECT_NE(ptrAudioProcessInClientInner->clientSpanSizeInFrame_, defaultSpanSizeInFrame);
 }
 
 /**

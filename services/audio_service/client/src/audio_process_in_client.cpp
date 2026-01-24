@@ -265,7 +265,6 @@ private:
     size_t spanSizeInByte_ = 0;
     std::weak_ptr<AudioDataCallback> audioDataCallback_;
     std::weak_ptr<ClientUnderrunCallBack> underrunCallback_;
-    FastRouteType fastRouteType_ = FAST_ROUTE_TYPE_LOW_LATENCY;
 
     std::unique_ptr<uint8_t[]> callbackBuffer_ = nullptr;
 
@@ -652,10 +651,10 @@ bool AudioProcessInClientInner::InitAudioBuffer()
     }
 
     AUDIO_INFO_LOG("Using totalSizeInFrame_ %{public}d spanSizeInFrame_ %{public}d byteSizePerFrame_ %{public}d "
-        "spanSizeInByte_ %{public}zu, fastRouteType_ %{public}d, clientSpanSizeInFrame_ %{public}zu, "
+        "spanSizeInByte_ %{public}zu, clientSpanSizeInFrame_ %{public}zu, "
         "isUltraFast %{public}d",
-        totalSizeInFrame_, spanSizeInFrame_, byteSizePerFrame_, spanSizeInByte_, fastRouteType_,
-        clientSpanSizeInFrame_, processConfig_.isUltraFast);
+        totalSizeInFrame_, spanSizeInFrame_, byteSizePerFrame_, spanSizeInByte_, clientSpanSizeInFrame_,
+        processConfig_.isUltraFast);
 
     callbackBuffer_ = std::make_unique<uint8_t[]>(clientSpanSizeInByte_);
     CHECK_AND_RETURN_RET_LOG(callbackBuffer_ != nullptr, false, "Init callbackBuffer_ failed.");
@@ -1922,7 +1921,7 @@ void AudioProcessInClientInner::CalcClientSpanInfo()
         CalcClientSpanInUltraFastRoute();
         return;
     } else {
-        AUDIO_ERR_LOG("CalcClientSpanInfo failed with unsupported fastRouteType_ %{public}d", fastRouteType_);
+        AUDIO_ERR_LOG("CalcClientSpanInfo failed with unsupported spanSizeInFrame_ %{public}u", spanSizeInFrame_);
         CalcClientSpanBasedOnServerSize();
     }
 }
@@ -1935,6 +1934,7 @@ void AudioProcessInClientInner::CalcClientSpanBasedOnServerSize()
 
 void AudioProcessInClientInner::CalcClientSpanInUltraFastRoute()
 {
+    AUDIO_INFO_LOG("In, isUltraFast: %{public}d.", processConfig_.isUltraFast);
     if (processConfig_.isUltraFast) {
         CalcClientSpanBasedOnServerSize();
     } else {
