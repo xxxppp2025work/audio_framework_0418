@@ -257,7 +257,6 @@ private:
     uint32_t totalSizeInFrame_ = 0;
     uint32_t spanSizeInFrame_ = 0;
     uint32_t byteSizePerFrame_ = 0;
-    float serverSpanSizeInMs_ = 0;
     size_t spanSizeInByte_ = 0;
     std::weak_ptr<AudioDataCallback> audioDataCallback_;
     std::weak_ptr<ClientUnderrunCallBack> underrunCallback_;
@@ -1887,18 +1886,15 @@ void AudioProcessInClientInner::CalcClientSpanInfo()
     size_t voipSpanSizeInFrame = static_cast<size_t>(DEFAULT_VOIP_SPAN_SIZE_INT_IN_MS *
         processConfig_.streamInfo.samplingRate / AUDIO_MS_PER_SECOND);
 
-    switch (spanSizeInFrame_) {
-        case defaultSpanSizeInFrame:
-        case voipSpanSizeInFrame:
-            CalcClientSpanBasedOnServerSize();
-            return;
-        case ultraFastSpanSizeInFrame:
-            CalcClientSpanInUltraFastRoute();
-            return;
-        default:
-            AUDIO_ERR_LOG("CalcClientSpanInfo failed with unsupported fastRouteType_ %{public}d", fastRouteType_);
-            CalcClientSpanBasedOnServerSize();
-            break;
+    if (spanSizeInFrame_ == defaultSpanSizeInFrame || spanSizeInFrame_ == voipSpanSizeInFrame) {
+        CalcClientSpanBasedOnServerSize();
+        return;
+    } else if (spanSizeInFrame_ == ultraFastSpanSizeInFrame) {
+        CalcClientSpanInUltraFastRoute();
+        return;
+    } else {
+        AUDIO_ERR_LOG("CalcClientSpanInfo failed with unsupported fastRouteType_ %{public}d", fastRouteType_);
+        CalcClientSpanBasedOnServerSize();
     }
 }
 
