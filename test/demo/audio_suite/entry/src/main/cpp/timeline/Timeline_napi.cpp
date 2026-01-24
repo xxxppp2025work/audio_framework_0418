@@ -39,7 +39,7 @@ napi_value AddAudioTrack(napi_env env, napi_callback_info info)
     delete [] argv;
 
     AudioTrack track{trackId, isSilent, {}};
-    bool ret = Timeline::getInstance().addAudioTrack(track);
+    bool ret = Timeline::GetInstance().AddAudioTrack(track);
     napi_value result;
     status = napi_get_boolean(env, ret, &result);
     return result;
@@ -54,7 +54,7 @@ napi_value DeleteAudioTrack(napi_env env, napi_callback_info info)
     napi_status status = ParseNapiString(env, argv[NAPI_ARGV_INDEX_0], trackId);
     delete [] argv;
 
-    bool ret = Timeline::getInstance().deleteAudioTrack(trackId);
+    bool ret = Timeline::GetInstance().DeleteAudioTrack(trackId);
     napi_value result;
     status = napi_get_boolean(env, ret, &result);
     return result;
@@ -130,7 +130,7 @@ napi_value SetAudioTrackSilent(napi_env env, napi_callback_info info)
         isSilents.push_back(value);
     }
     delete [] argv;
-    bool ret = Timeline::getInstance().setAudioTrackSilent(trackIds, isSilents);
+    bool ret = Timeline::GetInstance().SetAudioTrackSilent(trackIds, isSilents);
     napi_value result;
     napi_get_boolean(env, ret, &result);
     return result;
@@ -180,8 +180,8 @@ napi_value AddAudioAsset(napi_env env, napi_callback_info info)
         startTime: newStartTime,
         pcmBufferLength: endIndex - startIndex,
     };
-    bool ret = Timeline::getInstance().addAudioAsset(trackId, asset, oldStartTime, indexs, isCopyMultiple);
-    ret = addWriteDataBuffer(trackId, oldStartTime, asset.startTime, indexs, isCopyMultiple);
+    bool ret = Timeline::GetInstance().AddAudioAsset(trackId, asset, oldStartTime, indexs, isCopyMultiple);
+    ret = AddWriteDataBuffer(trackId, oldStartTime, asset.startTime, indexs, isCopyMultiple);
     napi_value result;
     status = napi_get_boolean(env, ret, &result);
     return result;
@@ -206,8 +206,8 @@ napi_value UpdateAudioAsset(napi_env env, napi_callback_info info)
         startTime: startTime,
         pcmBufferLength: endIndex - startIndex,
     };
-    bool ret = Timeline::getInstance().updateAudioAsset(trackId, asset, startIndex, endIndex);
-    ret = updateWriteDataBuffer(trackId, asset.startTime, startIndex, endIndex);
+    bool ret = Timeline::GetInstance().UpdateAudioAsset(trackId, asset, startIndex, endIndex);
+    ret = UpdateWriteDataBuffer(trackId, asset.startTime, startIndex, endIndex);
     napi_value result;
     status = napi_get_boolean(env, ret, &result);
     return result;
@@ -224,8 +224,8 @@ napi_value DeleteAudioAsset(napi_env env, napi_callback_info info)
     status = napi_get_value_int64(env, argv[NAPI_ARGV_INDEX_1], &startTime);
     delete [] argv;
 
-    bool ret = Timeline::getInstance().deleteAudioAsset(trackId, startTime);
-    ret = deleteWriteDataBuffer(trackId, startTime);
+    bool ret = Timeline::GetInstance().DeleteAudioAsset(trackId, startTime);
+    ret = DeleteWriteDataBuffer(trackId, startTime);
     napi_value result;
     status = napi_get_boolean(env, ret, &result);
     return result;
@@ -244,8 +244,8 @@ napi_value SetAudioAssetStartTime(napi_env env, napi_callback_info info)
     status = napi_get_value_int64(env, argv[NAPI_ARGV_INDEX_2], &newStartTime);
     delete [] argv;
 
-    bool ret = Timeline::getInstance().setAudioAssetStartTime(trackId, originStartTime, newStartTime);
-    ret = setWriteDataBuffer(trackId, originStartTime, newStartTime);
+    bool ret = Timeline::GetInstance().SetAudioAssetStartTime(trackId, originStartTime, newStartTime);
+    ret = SetWriteDataBuffer(trackId, originStartTime, newStartTime);
     napi_value result;
     status = napi_get_boolean(env, ret, &result);
     return result;
@@ -264,7 +264,7 @@ napi_value SetAudioAssetPcmBufferLength(napi_env env, napi_callback_info info)
     status = napi_get_value_int64(env, argv[NAPI_ARGV_INDEX_2], &pcmBufferLength);
     delete [] argv;
 
-    bool ret = Timeline::getInstance().setAudioAssetPcmBufferLength(trackId, startTime, pcmBufferLength);
+    bool ret = Timeline::GetInstance().SetAudioAssetPcmBufferLength(trackId, startTime, pcmBufferLength);
     napi_value result;
     status = napi_get_boolean(env, ret, &result);
     return result;
@@ -283,7 +283,7 @@ napi_value AddAudioAssetEffectNode(napi_env env, napi_callback_info info)
     status = ParseNapiString(env, argv[NAPI_ARGV_INDEX_2], effectNodeId);
     delete [] argv;
 
-    bool ret = Timeline::getInstance().addAudioAssetEffectNode(trackId, startTime, effectNodeId);
+    bool ret = Timeline::GetInstance().AddAudioAssetEffectNode(trackId, startTime, effectNodeId);
     napi_value result;
     status = napi_get_boolean(env, ret, &result);
     return result;
@@ -302,7 +302,7 @@ napi_value DeleteAudioAssetEffectNode(napi_env env, napi_callback_info info)
     status = ParseNapiString(env, argv[NAPI_ARGV_INDEX_2], effectNodeId);
     delete [] argv;
 
-    bool ret = Timeline::getInstance().deleteAudioAssetEffectNode(trackId, startTime, effectNodeId);
+    bool ret = Timeline::GetInstance().DeleteAudioAssetEffectNode(trackId, startTime, effectNodeId);
     napi_value result;
     status = napi_get_boolean(env, ret, &result);
     return result;
@@ -311,7 +311,7 @@ napi_value DeleteAudioAssetEffectNode(napi_env env, napi_callback_info info)
 napi_value ClearTimeline(napi_env env, napi_callback_info info)
 {
     (void)info;
-    Timeline::getInstance().clear();
+    Timeline::GetInstance().Clear();
     napi_value result;
     napi_status status = napi_get_undefined(env, &result);
     return result;

@@ -31,9 +31,9 @@ void CallStringArrayCallback(const std::vector<std::string> &strings);
 void CallBoolThread(napi_env env, napi_value js_callback, void *context, void *data);
 void CallBooleanCallback(int result);
 
-void callStringThread(napi_env env, napi_value js_callback, void *context, void *data);
+void CallStringThread(napi_env env, napi_value js_callback, void *context, void *data);
 
-void callStringCallback(const std::string &result);
+void CallStringCallback(const std::string &result);
 
 void CallAudioCacheThread(napi_env env, napi_value js_callback, void *context, void *data);
 

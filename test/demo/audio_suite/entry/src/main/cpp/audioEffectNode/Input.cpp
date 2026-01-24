@@ -192,15 +192,22 @@ void ReadTrackSamples(OH_AVDemuxer *demuxer, uint32_t trackIndex, int bufferSize
     }
     StoreTotalBuffToMap(totalBuffer.get(), g_totalSize, key);
     AudioAsset asset{
-        startTime: format.startTime,
-        endTime: format.startTime + getAudioDuration(g_totalSize, format.sampleRate, format.channels, format.bitsPerSample),
+        startTime : format.startTime,
+        endTime : format.startTime +
+            GetAudioDuration(g_totalSize, format.sampleRate, format.channels, format.bitsPerSample),
         pcmBufferLength: g_totalSize,
         sampleRate: format.sampleRate,
         channels: format.channels,
         bitsPerSample: format.bitsPerSample,
     };
-    AudioTrack track{trackId: inputId, isSilent: false, assets: {{format.startTime, asset}}, maxEndTime: asset.endTime, currentTime: 0};
-    Timeline::getInstance().addAudioTrack(track);
+    AudioTrack track{
+        trackId : inputId,
+        isSilent : false,
+        assets : {{format.startTime, asset}},
+        maxEndTime : asset.endTime,
+        currentTime : 0
+    };
+    Timeline::GetInstance().AddAudioTrack(track);
     for (const auto &pair : track.assets) {
         OH_LOG_Print(
             LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
@@ -339,7 +346,7 @@ int32_t WriteDataCallBack(OH_AudioNode *audioNode, void *userData, void *audioDa
     // not a problem with the underlying interface
     std::string inputId = static_cast<UserData *>(userData)->id;
     // Find the track in audioTrackMap based on inputId.
-    AudioTrack* track = Timeline::getInstance().getAudioTrack(inputId);
+    AudioTrack* track = Timeline::GetInstance().GetAudioTrack(inputId);
     // There is no this audio track.
     if (track == nullptr) {
         *finished = true;
@@ -354,7 +361,7 @@ int32_t WriteDataCallBack(OH_AudioNode *audioNode, void *userData, void *audioDa
                  track->assets.size());
     long oneAudioTime = 0;
     // Traverse the assets in the track
-    for(auto& pair : track->assets) {
+    for (auto& pair : track->assets) {
         long key = pair.first;
         AudioAsset value = pair.second;
         // Determine whether to write the data based on endTime in the assets.
@@ -362,7 +369,7 @@ int32_t WriteDataCallBack(OH_AudioNode *audioNode, void *userData, void *audioDa
             value.currentPcmBufferIndex = 0;
             continue;
         }
-        oneAudioTime = getAudioDuration(audioDataSize, value.sampleRate, value.channels, value.bitsPerSample);
+        oneAudioTime = GetAudioDuration(audioDataSize, value.sampleRate, value.channels, value.bitsPerSample);
         // Determine whether to write the data based on startTime and oneAudioTime in the assets.
         if (value.startTime > (track->currentTime + oneAudioTime)) {
             continue;
@@ -390,7 +397,7 @@ int32_t WriteDataCallBack(OH_AudioNode *audioNode, void *userData, void *audioDa
         //Determine the actual amount of data written this time.
         int actualDataSize = 0;
         // 音频本次回调每次写的长度
-        int oneStartIndex = oneAudioTime * getAudioSize(value.sampleRate, value.channels, value.bitsPerSample) / 1000;
+        int oneStartIndex = oneAudioTime * GetAudioSize(value.sampleRate, value.channels, value.bitsPerSample) / 1000;
         if (track->currentTime <= value.startTime) {
             value.currentPcmBufferIndex = 0;
         }
@@ -401,7 +408,8 @@ int32_t WriteDataCallBack(OH_AudioNode *audioNode, void *userData, void *audioDa
                      "audioEditTest WriteDataCallBack bufferMapKey: %{public}s, oneStartIndex: %{public}d, "
                      "value.pcmBufferLength: %{public}d, it->second->size: %{public}d",
                      bufferMapKey.c_str(), oneStartIndex, value.pcmBufferLength, it->second.size());
-        // 如果 track->currentTime < value.startTime < track->currentTime + oneAudioTime; 则 value.startTime - track->currentTime 部分补0
+        // 如果 track->currentTime < value.startTime < track->currentTime + oneAudioTime;
+        // 则 value.startTime -track->currentTime 部分补0
         remainingDataSize = value.pcmBufferLength - value.currentPcmBufferIndex;
         actualDataSize = std::min(audioDataSize, remainingDataSize);
         // 正常写入音频数据
@@ -627,7 +635,7 @@ void waveThread(const AudioFormat& format, const std::shared_ptr<char>& totalBuf
         }
     }
     delete[] outResult;
-    callStringCallback(floatString);
+    CallStringCallback(floatString);
 }
 
 void runAudioWaveThread(const AudioFormat& format, const std::shared_ptr<char>& totalBuffer)

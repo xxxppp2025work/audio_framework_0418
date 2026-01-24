@@ -149,7 +149,7 @@ OH_Audio_SampleFormat SetSampleFormat(int32_t bitsPerSample)
     return audioSampleFormat;
 }
 
-OH_AudioStream_SampleFormat ConvertInt2AudioStream( const int32_t sampleFormat)
+OH_AudioStream_SampleFormat ConvertInt2AudioStream(const int32_t sampleFormat)
 {
     OH_AudioStream_SampleFormat audioSampleFormat;
     switch (sampleFormat) {
@@ -274,16 +274,16 @@ void ConvertToFloat(int format, unsigned inputSampleCount, void *src, float *dst
 
     int32_t ret;
     switch (format) {
-        case 0:
+        case UINT_0:
             ConvertFromU8ToFloat(inputSampleCount, (const uint8_t *)src, dst);
             break;
-        case 1:
+        case UINT_1:
             ConvertFrom16BitToFloat(inputSampleCount, (const int16_t *)src, dst);
             break;
-        case 2:
+        case UINT_2:
             ConvertFrom24BitToFloat(inputSampleCount, (const uint8_t *)src, dst);
             break;
-        case 3:
+        case UINT_3:
             ConvertFrom32BitToFloat(inputSampleCount, (const int32_t *)src, dst);
             break;
         default:
@@ -328,7 +328,7 @@ uint32_t Read24Bit(const uint8_t *p)
     return ((uint32_t)p[BIT_DEPTH_TWO] << BIT_16) | ((uint32_t)p[1] << BIT_8) | ((uint32_t)p[0]);
 }
 
-void setAudioFormat(const int sampleRate, const int channels, const int bitsPerSample)
+void SetAudioFormat(const int sampleRate, const int channels, const int bitsPerSample)
 {
     // 设置采样率
     g_audioFormatInput.samplingRate = SetSamplingRate(sampleRate);
@@ -348,7 +348,7 @@ void setAudioFormat(const int sampleRate, const int channels, const int bitsPerS
 }
 
 // 获取音频的时长(ms)
-long getAudioDuration(long pcmDataLength, int sampleRate, int channels, int bitsPerSample)
+long GetAudioDuration(long pcmDataLength, int sampleRate, int channels, int bitsPerSample)
 {
     int bits = UINT_1;
     switch (bitsPerSample) {
@@ -370,14 +370,14 @@ long getAudioDuration(long pcmDataLength, int sampleRate, int channels, int bits
         default:
             bits = UINT_1;
     }
-    if(channels != UINT_0 && bits != UINT_0 && sampleRate != UINT_0){
+    if (channels != UINT_0 && bits != UINT_0 && sampleRate != UINT_0) {
         return pcmDataLength * 1000 / channels / bits / sampleRate;
     }
     return UINT_0;
 }
 
 // 获取一秒音频的大小
-long getAudioSize(int sampleRate, int channels, int bitsPerSample)
+long GetAudioSize(int sampleRate, int channels, int bitsPerSample)
 {
     int bits = UINT_1;
     switch (bitsPerSample) {
@@ -402,7 +402,7 @@ long getAudioSize(int sampleRate, int channels, int bitsPerSample)
     return sampleRate * channels * bits;
 }
 
-int getBit(int bitsPerSample)
+int GetBit(int bitsPerSample)
 {
     int bits = UINT_1;
     switch (bitsPerSample) {
@@ -427,7 +427,8 @@ int getBit(int bitsPerSample)
     return bits;
 }
 
-bool addWriteDataBuffer(const std::string inputId, const long oldStartTime, const long newStartTime, std::vector<long> indexs, bool isCopyMultiple)
+bool AddWriteDataBuffer(const std::string inputId, const long oldStartTime, const long newStartTime,
+                        std::vector<long> indexs, bool isCopyMultiple)
 {
     long startIndex = indexs[ARG_0];
     long endIndex = indexs[ARG_1];
@@ -465,13 +466,6 @@ bool addWriteDataBuffer(const std::string inputId, const long oldStartTime, cons
             if (available > 0) {
                 newPcmData.insert(newPcmData.end(), it->second.begin() + startIndex, it->second.end());
             }
-            // 循环填充剩余部分
-            size_t remaining = totalLength - available;
-            while (remaining > 0) {
-                size_t copySize = std::min(remaining, it->second.size());
-                newPcmData.insert(newPcmData.end(), it->second.begin(), it->second.begin() + copySize);
-                remaining -= copySize;
-            }
         } else {
             OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, UTILS_TAG, "addWriteDataBuffer invalid");
             newPcmData = std::vector<uint8_t>(it->second.begin() + startIndex, it->second.end());
@@ -491,7 +485,7 @@ bool addWriteDataBuffer(const std::string inputId, const long oldStartTime, cons
     return true;
 }
 
-bool updateWriteDataBuffer(const std::string inputId, const long startTime, long startIndex, long endIndex)
+bool UpdateWriteDataBuffer(const std::string inputId, const long startTime, long startIndex, long endIndex)
 {
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, UTILS_TAG,
                  "updateWriteDataBuffer start addWriteDataBuffer.size: %{public}d", g_writeDataBufferMap.size());
@@ -530,7 +524,7 @@ bool updateWriteDataBuffer(const std::string inputId, const long startTime, long
     return true;
 }
 
-bool deleteWriteDataBuffer(const std::string inputId, const long startTime)
+bool DeleteWriteDataBuffer(const std::string inputId, const long startTime)
 {
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, UTILS_TAG,
                  "deleteWriteDataBuffer start g_writeDataBufferMap.size: %{public}d", g_writeDataBufferMap.size());
@@ -552,7 +546,7 @@ bool deleteWriteDataBuffer(const std::string inputId, const long startTime)
 }
 
 
-bool setWriteDataBuffer(const std::string inputId, const long originStartTime, const long newStartTime)
+bool SetWriteDataBuffer(const std::string inputId, const long originStartTime, const long newStartTime)
 {
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, UTILS_TAG,
                  "setWriteDataBuffer start g_writeDataBufferMap.size: %{public}d", g_writeDataBufferMap.size());
@@ -581,7 +575,7 @@ bool setWriteDataBuffer(const std::string inputId, const long originStartTime, c
     auto value = std::move(it->second); // 移动语义避免拷贝
     g_writeDataBufferMap.erase(it);     // 删除旧键值对
     // 插入新键值对（若newKey存在则覆盖）
-     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, UTILS_TAG, "setWriteDataBuffer newKey: %{public}s", newKey.c_str());
+    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, UTILS_TAG, "setWriteDataBuffer newKey: %{public}s", newKey.c_str());
     auto [newIt, inserted] = g_writeDataBufferMap.insert({newKey, std::move(value)});
     if (!inserted) {
         // 如果newKey已存在，覆盖原有值

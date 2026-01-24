@@ -13,7 +13,8 @@ napi_threadsafe_function tsfnBoolean = nullptr;
 napi_threadsafe_function tsfnString = nullptr;
 napi_threadsafe_function tsfnAudioCache = nullptr;
 
-void CallStringArrayThread(napi_env env, napi_value js_callback, void *context, void *data) {
+void CallStringArrayThread(napi_env env, napi_value js_callback, void *context, void *data)
+{
     (void)context;
     std::vector<std::string> *strings = static_cast<std::vector<std::string> *>(data);
     size_t count = strings->size();
@@ -30,7 +31,8 @@ void CallStringArrayThread(napi_env env, napi_value js_callback, void *context, 
     napi_call_function(env, NULL, js_callback, 1, &resultArray, NULL);
 }
 
-void CallStringArrayCallback(const std::vector<std::string> &strings) {
+void CallStringArrayCallback(const std::vector<std::string> &strings)
+{
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, REGISTERCALLBACK_TAG,
                  "audioEditTest CallStringArrayCallback called");
     if (tsfnStringArray == nullptr) {
@@ -44,7 +46,8 @@ void CallStringArrayCallback(const std::vector<std::string> &strings) {
     }
 }
 
-void CallBoolThread(napi_env env, napi_value js_callback, void *context, void *data) {
+void CallBoolThread(napi_env env, napi_value js_callback, void *context, void *data)
+{
     (void)context;
     int result = *(int *)data;
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, REGISTERCALLBACK_TAG,
@@ -55,7 +58,8 @@ void CallBoolThread(napi_env env, napi_value js_callback, void *context, void *d
     free(data);
 }
 
-void CallBooleanCallback(int result) {
+void CallBooleanCallback(int result)
+{
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, REGISTERCALLBACK_TAG,
                  "audioEditTest CallBooleanCallback result: %{public}d", result);
     if (tsfnBoolean == nullptr) {
@@ -74,7 +78,8 @@ void CallBooleanCallback(int result) {
     }
 }
 
-void callStringThread(napi_env env, napi_value js_callback, void *context, void *data) {
+void CallStringThread(napi_env env, napi_value js_callback, void *context, void *data)
+{
     std::string result = *(std::string *)data;
     napi_value resultValue;
     napi_create_string_utf8(env, result.c_str(), NAPI_AUTO_LENGTH, &resultValue);
@@ -82,7 +87,8 @@ void callStringThread(napi_env env, napi_value js_callback, void *context, void 
     delete data; // 使用delete来释放动态分配的字符串
 }
 
-void callStringCallback(const std::string &result) {
+void CallStringCallback(const std::string &result)
+{
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, REGISTERCALLBACK_TAG,
                  "audioEditTest callStringCallback result: %{public}s", result.c_str());
     if (tsfnString == nullptr) {
@@ -94,7 +100,8 @@ void callStringCallback(const std::string &result) {
     napi_call_threadsafe_function(tsfnString, data, napi_tsfn_blocking);
 }
 
-void CallAudioCacheThread(napi_env env, napi_value js_callback, void *context, void *data) {
+void CallAudioCacheThread(napi_env env, napi_value js_callback, void *context, void *data)
+{
     int result = *(int *)data;
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, REGISTERCALLBACK_TAG,
                  "audioEditTest CallBoolThread result: %{public}d", result);
@@ -104,7 +111,8 @@ void CallAudioCacheThread(napi_env env, napi_value js_callback, void *context, v
     free(data);
 }
 
-void CallAudioCacheCallback(int result) {
+void CallAudioCacheCallback(int result)
+{
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, REGISTERCALLBACK_TAG,
                  "audioEditTest CallBooleanCallback result: %{public}d", result);
     if (tsfnAudioCache == nullptr) {

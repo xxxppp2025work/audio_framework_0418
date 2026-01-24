@@ -42,7 +42,7 @@ napi_value RegisterStringCallback(napi_env env, napi_callback_info info) {
     napi_get_reference_value(env, callbackStringRef, &callback);
     napi_value name;
     napi_status status = napi_create_string_utf8(env, "callStringCallback", NAPI_AUTO_LENGTH, &name);
-    napi_create_threadsafe_function(env, callback, NULL, name, 1, 1, NULL, NULL, NULL, callStringThread, &tsfnString);
+    napi_create_threadsafe_function(env, callback, NULL, name, 1, 1, NULL, NULL, NULL, CallStringThread, &tsfnString);
 
     napi_value result;
     napi_get_undefined(env, &result);
@@ -92,7 +92,8 @@ napi_value RegisterAudioFormatCallback(napi_env env, napi_callback_info info) {
     return result;
 }
 
-napi_value UnregisterFinishedCallback(napi_env env, napi_callback_info info) {
+napi_value UnregisterFinishedCallback(napi_env env, napi_callback_info info)
+{
     if (tsfnBoolean != nullptr) {
         // 释放线程安全函数
         napi_release_threadsafe_function(tsfnBoolean, napi_tsfn_release);
@@ -105,7 +106,8 @@ napi_value UnregisterFinishedCallback(napi_env env, napi_callback_info info) {
     return nullptr;
 }
 
-napi_value UnregisterAudioFormatCallback(napi_env env, napi_callback_info info) {
+napi_value UnregisterAudioFormatCallback(napi_env env, napi_callback_info info)
+{
     if (tsfnStringArray != nullptr) {
         // 释放线程安全函数
         napi_release_threadsafe_function(tsfnStringArray, napi_tsfn_release);
@@ -118,7 +120,8 @@ napi_value UnregisterAudioFormatCallback(napi_env env, napi_callback_info info) 
     return nullptr;
 }
 
-napi_value UnregisterStringCallback(napi_env env, napi_callback_info info) {
+napi_value UnregisterStringCallback(napi_env env, napi_callback_info info)
+{
     if (tsfnString != nullptr) {
         // 释放线程安全函数
         napi_release_threadsafe_function(tsfnString, napi_tsfn_release);
@@ -131,7 +134,8 @@ napi_value UnregisterStringCallback(napi_env env, napi_callback_info info) {
     return nullptr;
 }
 
-napi_value UnregisterAudioCacheCallback(napi_env env, napi_callback_info info) {
+napi_value UnregisterAudioCacheCallback(napi_env env, napi_callback_info info)
+{
     if (tsfnAudioCache != nullptr) {
         // 释放线程安全函数
         napi_release_threadsafe_function(tsfnAudioCache, napi_tsfn_release);

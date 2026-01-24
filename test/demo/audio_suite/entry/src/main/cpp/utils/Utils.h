@@ -8,7 +8,7 @@
 #include <string>
 #include "audioSuiteError/AudioSuiteError.h"
 #include "napi/native_api.h"
-#include "ohaudio/native_audio_suite_base.h"
+#include "ohaudiosuite/native_audio_suite_base.h"
 #include "ohaudio/native_audiostream_base.h"
 
 extern const char* STR_0;
@@ -102,22 +102,23 @@ void ConvertFrom32BitToFloat(unsigned n, const int32_t *a, float *b);
 
 uint32_t Read24Bit(const uint8_t *p);
 
-void setAudioFormat(const int sampleRate, const int channels, const int bitsPerSample);
+void SetAudioFormat(const int sampleRate, const int channels, const int bitsPerSample);
 
-long getAudioDuration(long pcmDataLength, int sampleRate, int channels, int bitsPerSample);
+long GetAudioDuration(long pcmDataLength, int sampleRate, int channels, int bitsPerSample);
 
-long getAudioSize(int sampleRate, int channels, int bitsPerSample);
+long GetAudioSize(int sampleRate, int channels, int bitsPerSample);
 
-int getBit(int bitsPerSample);
+int GetBit(int bitsPerSample);
 
-bool addWriteDataBuffer(const std::string inputId, const long oldStartTime, const long newStartTime, std::vector<long> indexs, bool isCopyMultiple);
+bool AddWriteDataBuffer(const std::string inputId, const long oldStartTime, const long newStartTime,
+                        std::vector<long> indexs, bool isCopyMultiple);
 
-bool updateWriteDataBuffer(const std::string inputId, const long startTime, long startIndex, long endIndex);
+bool UpdateWriteDataBuffer(const std::string inputId, const long startTime, long startIndex, long endIndex);
 
-bool deleteWriteDataBuffer(const std::string inputId, const long originStartTime);
+bool DeleteWriteDataBuffer(const std::string inputId, const long originStartTime);
 
-bool setWriteDataBuffer(const std::string inputId, const long originStartTime, const long newStartTime);
+bool SetWriteDataBuffer(const std::string inputId, const long originStartTime, const long newStartTime);
 
-OH_AudioStream_SampleFormat ConvertInt2AudioStream( const int32_t sampleFormat);
+OH_AudioStream_SampleFormat ConvertInt2AudioStream(const int32_t sampleFormat);
 
 #endif //#define AUDIOEDITTESTAPP_UTILS_H

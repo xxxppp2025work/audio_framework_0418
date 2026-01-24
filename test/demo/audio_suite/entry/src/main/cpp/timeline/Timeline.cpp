@@ -10,12 +10,13 @@
 static const int GLOBAL_RESMGR = 0xFF00;
 static const char *TAG = "[AudioEditTestApp_Timeline_cpp]";
 
-Timeline& Timeline::getInstance() {
+Timeline& Timeline::GetInstance()
+{
     static Timeline instance;
     return instance;
 }
 
-void Timeline::clear()
+void Timeline::Clear()
 {
     for (auto it = audioTrackMap.begin(); it != audioTrackMap.end(); ++it) {
         it->second.assets.clear();
@@ -25,7 +26,7 @@ void Timeline::clear()
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "clear success");
 }
 
-bool Timeline::addAudioTrack(AudioTrack& track)
+bool Timeline::AddAudioTrack(AudioTrack& track)
 {
     auto it = audioTrackMap.find(track.trackId);
     if (it != audioTrackMap.end()) {
@@ -41,7 +42,8 @@ bool Timeline::addAudioTrack(AudioTrack& track)
     return true;
 }
 
-bool Timeline::deleteAudioTrack(const std::string &trackId) {
+bool Timeline::DeleteAudioTrack(const std::string &trackId)
+{
     auto it = audioTrackMap.find(trackId);
     if (it != audioTrackMap.end()) {
         audioTrackMap.erase(it);
@@ -54,7 +56,8 @@ bool Timeline::deleteAudioTrack(const std::string &trackId) {
     return true;
 }
 
-bool Timeline::deleteAllAudioTrack() {
+bool Timeline::DeleteAllAudioTrack()
+{
     for (auto& [trackId, audioTrack] : audioTrackMap) {
         audioTrack.assets.clear();  // 清空每个 AudioTrack 中的 assets
     }
@@ -63,7 +66,7 @@ bool Timeline::deleteAllAudioTrack() {
     return true;
 }
 
-bool Timeline::updateAudioTrack(AudioTrack& track)
+bool Timeline::UpdateAudioTrack(AudioTrack& track)
 {
     auto it = audioTrackMap.find(track.trackId);
     if (it == audioTrackMap.end()) {
@@ -77,7 +80,7 @@ bool Timeline::updateAudioTrack(AudioTrack& track)
     return true;
 }
 
-AudioTrack* Timeline::getAudioTrack(const std::string& trackId)
+AudioTrack* Timeline::GetAudioTrack(const std::string& trackId)
 {
     auto it = audioTrackMap.find(trackId);
     if (it != audioTrackMap.end()) {
@@ -90,7 +93,7 @@ AudioTrack* Timeline::getAudioTrack(const std::string& trackId)
     return nullptr;
 }
 
-bool Timeline::setAudioTrack(const std::string& trackId, AudioTrack& track)
+bool Timeline::SetAudioTrack(const std::string& trackId, AudioTrack& track)
 {
     auto it = audioTrackMap.find(trackId);
     if (it != audioTrackMap.end()) {
@@ -104,7 +107,7 @@ bool Timeline::setAudioTrack(const std::string& trackId, AudioTrack& track)
     return false;
 }
 
-bool Timeline::setAudioTrackSilent(const std::vector<std::string>& trackIds, const std::vector<bool>& isSilents)
+bool Timeline::SetAudioTrackSilent(const std::vector<std::string>& trackIds, const std::vector<bool>& isSilents)
 {
     if (trackIds.size() != isSilents.size()) {
         OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG,
@@ -155,8 +158,9 @@ long getIndexMultiple(int channels, int bitsPerSample)
     return  bits * channels;
 }
 
-bool Timeline::addAudioAsset(const std::string &trackId, AudioAsset &asset, long oldStartTime,
-                             std::vector<long> &indexs, bool isCopyMultiple) {
+bool Timeline::AddAudioAsset(const std::string &trackId, AudioAsset &asset, long oldStartTime,
+                             std::vector<long> &indexs, bool isCopyMultiple)
+{
     long startIndex = indexs[ARG_0];
     long endIndex = indexs[ARG_1];
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG,
@@ -197,7 +201,7 @@ bool Timeline::addAudioAsset(const std::string &trackId, AudioAsset &asset, long
         return false;
     }
 
-    int indexMultiple = getIndexMultiple( assetIt->second.channels,assetIt->second.bitsPerSample);
+    int indexMultiple = getIndexMultiple(assetIt->second.channels, assetIt->second.bitsPerSample);
     if (indexMultiple != 0 && startIndex % indexMultiple != 0) {
         startIndex = (startIndex / indexMultiple + 1) * indexMultiple;
     }
@@ -212,8 +216,9 @@ bool Timeline::addAudioAsset(const std::string &trackId, AudioAsset &asset, long
                  "Timeline::addAudioAsset trackId: %{public}s, oldStartTime: %{public}ld, newStartTime: %{public}ld, "
                  "startIndex: %{public}ld, endIndex: %{public}ld",
                  trackId.c_str(), oldStartTime, asset.startTime, startIndex, endIndex);
-    
-    long endTime = asset.startTime + 1000 * (endIndex - startIndex) / assetIt->second.sampleRate / assetIt->second.channels / getBit(assetIt->second.bitsPerSample);
+
+    long endTime = asset.startTime + 1000 * (endIndex - startIndex) / assetIt->second.sampleRate /
+                                         assetIt->second.channels / GetBit(assetIt->second.bitsPerSample);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG,
                  "addAudioAsset endIndex - startIndex: %{public}ld, sampleRate: %{public}ld, channels: %{public}ld, "
                  "bitsPerSample: %{public}ld",
@@ -248,7 +253,7 @@ bool Timeline::addAudioAsset(const std::string &trackId, AudioAsset &asset, long
     return true;
 }
 
-bool Timeline::updateAudioAsset(const std::string& trackId, AudioAsset& asset, long startIndex, long endIndex)
+bool Timeline::UpdateAudioAsset(const std::string& trackId, AudioAsset& asset, long startIndex, long endIndex)
 {
     auto it = audioTrackMap.find(trackId);
     if (it == audioTrackMap.end()) {
@@ -263,7 +268,8 @@ bool Timeline::updateAudioAsset(const std::string& trackId, AudioAsset& asset, l
                      "updateAudioAsset startTime: %{public}ld not exist", asset.startTime);
         return false;
     }
-    long endTime = asset.startTime + 1000 * (endIndex - startIndex) / assetIt->second.sampleRate / assetIt->second.channels / getBit(assetIt->second.bitsPerSample);
+    long endTime = asset.startTime + 1000 * (endIndex - startIndex) / assetIt->second.sampleRate /
+                                         assetIt->second.channels / GetBit(assetIt->second.bitsPerSample);
     
     AudioAsset newAsset {
         startTime: asset.startTime,
@@ -296,7 +302,7 @@ bool Timeline::updateAudioAsset(const std::string& trackId, AudioAsset& asset, l
     return true;
 }
 
-bool Timeline::deleteAudioAsset(const std::string& trackId, const long startTime)
+bool Timeline::DeleteAudioAsset(const std::string& trackId, const long startTime)
 {
     auto it = audioTrackMap.find(trackId);
     if (it == audioTrackMap.end()) {
@@ -325,7 +331,7 @@ bool Timeline::deleteAudioAsset(const std::string& trackId, const long startTime
     return true;
 }
 
-AudioAsset* Timeline::getAudioAsset(const std::string& trackId, const long startTime)
+AudioAsset* Timeline::GetAudioAsset(const std::string& trackId, const long startTime)
 {
     auto it = audioTrackMap.find(trackId);
     if (it == audioTrackMap.end()) {
@@ -347,7 +353,7 @@ AudioAsset* Timeline::getAudioAsset(const std::string& trackId, const long start
     return nullptr;
 }
 
-bool Timeline::setAudioAsset(const std::string& trackId, const long startTime, AudioAsset& asset)
+bool Timeline::SetAudioAsset(const std::string& trackId, const long startTime, AudioAsset& asset)
 {
     auto it = audioTrackMap.find(trackId);
     if (it == audioTrackMap.end()) {
@@ -370,7 +376,7 @@ bool Timeline::setAudioAsset(const std::string& trackId, const long startTime, A
     return false;
 }
 
-bool Timeline::setAudioAssetStartTime(const std::string& trackId, const long originStartTime, const long newStartTime)
+bool Timeline::SetAudioAssetStartTime(const std::string& trackId, const long originStartTime, const long newStartTime)
 {
     auto it = audioTrackMap.find(trackId);
     if (it == audioTrackMap.end()) {
@@ -402,7 +408,7 @@ bool Timeline::setAudioAssetStartTime(const std::string& trackId, const long ori
                  originStartTime, trackId.c_str());
     return false;
 }
-bool Timeline::setAudioAssetPcmBufferLength(const std::string& trackId,
+bool Timeline::SetAudioAssetPcmBufferLength(const std::string& trackId,
                                             const long startTime, const long pcmBufferLength)
 {
     auto it = audioTrackMap.find(trackId);
@@ -426,7 +432,7 @@ bool Timeline::setAudioAssetPcmBufferLength(const std::string& trackId,
     return false;
 }
 
-std::vector<std::string> Timeline::getAudioAssetEffectNodeIdList(const std::string& trackId,
+std::vector<std::string> Timeline::GetAudioAssetEffectNodeIdList(const std::string& trackId,
                                                                  const long startTime)
 {
     std::vector<std::string> result;
@@ -450,7 +456,7 @@ std::vector<std::string> Timeline::getAudioAssetEffectNodeIdList(const std::stri
                  startTime, trackId.c_str());
     return result;
 }
-bool Timeline::addAudioAssetEffectNode(const std::string& trackId, const long startTime,
+bool Timeline::AddAudioAssetEffectNode(const std::string& trackId, const long startTime,
                                        const std::string& effectNodeId)
 {
     auto it = audioTrackMap.find(trackId);
@@ -473,7 +479,7 @@ bool Timeline::addAudioAssetEffectNode(const std::string& trackId, const long st
                  startTime, trackId.c_str());
     return false;
 }
-bool Timeline::deleteAudioAssetEffectNode(const std::string& trackId, const long startTime,
+bool Timeline::DeleteAudioAssetEffectNode(const std::string& trackId, const long startTime,
                                           const std::string& effectNodeId)
 {
     auto it = audioTrackMap.find(trackId);
@@ -501,7 +507,7 @@ bool Timeline::deleteAudioAssetEffectNode(const std::string& trackId, const long
     return false;
 }
 
-void Timeline::resetCurrent(const long currentTime)
+void Timeline::ResetCurrent(const long currentTime)
 {
     for (auto& pair : audioTrackMap) {
         auto& track = pair.second;
