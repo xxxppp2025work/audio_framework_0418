@@ -691,7 +691,7 @@ HWTEST_F(AudioInterruptUnitTest, AudioInterruptService_031, TestSize.Level1)
     int32_t CALLER_PID = IPCSkeleton::GetCallingPid();
     AudioSessionStrategy strategy;
     int32_t result = interruptServiceTest->ActivateAudioSession(0, CALLER_PID, strategy);
-    EXPECT_EQ(SUCCESS, result);
+    EXPECT_EQ(SUCCESS, result.retCode);
 }
 
 /**

@@ -2245,6 +2245,7 @@ enum LatencyFlag : uint32_t {
     LATENCY_FLAG_HARDWARE = 1U << 31,
     LATENCY_FLAG_ALL = 0XFFFFFFFF
 };
+
 } // namespace AudioStandard
 } // namespace OHOS
 #endif // AUDIO_INFO_H
