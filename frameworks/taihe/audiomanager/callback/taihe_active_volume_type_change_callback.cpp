@@ -60,7 +60,7 @@ void TaiheAudioManagerActiveVolumeTypeChangeCallback::SafeJsCallbackActiveVolume
 void TaiheAudioManagerActiveVolumeTypeChangeCallback::OnActiveVolumeTypeChanged(
     const OHOS::AudioStandard::AudioVolumeType &event)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::shared_lock<std::shared_mutex> lock(mutex_);
     AUDIO_DEBUG_LOG("callback change enter");
     for (auto iter : activeVolumeTypeChangeList_) {
         std::unique_ptr<AudioManagerActiveVolumeTypeChangeJsCallback> cb =
@@ -95,7 +95,7 @@ void TaiheAudioManagerActiveVolumeTypeChangeCallback::OnJsCallbackActiveVolumeTy
 void TaiheAudioManagerActiveVolumeTypeChangeCallback::SaveActiveVolumeTypeChangeCallbackReference(
     const std::string &callbackName, std::shared_ptr<uintptr_t> &callback)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::shared_lock<std::shared_mutex> lock(mutex_);
     for (auto iter : activeVolumeTypeChangeList_) {
         if (iter == nullptr) {
             AUDIO_ERR_LOG("SaveActiveVolumeTypeChangeCallbackReference: iter is null");
@@ -127,7 +127,7 @@ void TaiheAudioManagerActiveVolumeTypeChangeCallback::SaveActiveVolumeTypeChange
 void TaiheAudioManagerActiveVolumeTypeChangeCallback::RemoveSelfActiveVolumeTypeChangeCbRef(
     std::shared_ptr<uintptr_t> callback)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::shared_mutex> lock(mutex_);
     for (auto iter = activeVolumeTypeChangeList_.begin(); iter != activeVolumeTypeChangeList_.end();) {
         if (*iter == nullptr) {
             AUDIO_ERR_LOG("RemoveSelfAudioVolumeChangeCbRef: *iter is null");
@@ -151,14 +151,14 @@ bool TaiheAudioManagerActiveVolumeTypeChangeCallback::IsSameCallback(const std::
 
 void TaiheAudioManagerActiveVolumeTypeChangeCallback::RemoveAllActiveVolumeTypeChangeCbRef()
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::shared_mutex> lock(mutex_);
     activeVolumeTypeChangeList_.clear();
     AUDIO_INFO_LOG("remove callback finish");
 }
 
 void TaiheAudioManagerActiveVolumeTypeChangeCallback::RemoveCallbackReference(std::shared_ptr<uintptr_t> callback)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::shared_mutex> lock(mutex_);
     CHECK_AND_RETURN_LOG(activeVolumeTypeChangeCallback_ != nullptr, "activeVolumeTypeChangeCallback_ is null");
 
     activeVolumeTypeChangeCallback_->cb_ = nullptr;
@@ -168,7 +168,7 @@ void TaiheAudioManagerActiveVolumeTypeChangeCallback::RemoveCallbackReference(st
 
 int32_t TaiheAudioManagerActiveVolumeTypeChangeCallback::GetActiveVolumeTypeChangeListSize()
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::shared_lock<std::shared_mutex> lock(mutex_);
     return activeVolumeTypeChangeList_.size();
 }
 } // namespace ANI::Audio

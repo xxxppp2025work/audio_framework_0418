@@ -40,7 +40,7 @@ TaiheAudioManagerAppVolumeChangeCallback::~TaiheAudioManagerAppVolumeChangeCallb
 void TaiheAudioManagerAppVolumeChangeCallback::SaveVolumeChangeCallbackForUidReference(
     const std::string &callbackName, std::shared_ptr<uintptr_t> &callback, int32_t appUid)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::shared_mutex> lock(mutex_);
     for (auto iter : appVolumeChangeForUidList_) {
         if (iter.second == appUid && IsSameCallback(callback, iter.first->cb_)) {
             AUDIO_ERR_LOG("appVolumeChangeForUidList_ has same callback and appUid, nothing to do");
@@ -69,7 +69,7 @@ void TaiheAudioManagerAppVolumeChangeCallback::SaveVolumeChangeCallbackForUidRef
 void TaiheAudioManagerAppVolumeChangeCallback::SaveSelfVolumdChangeCallbackReference(
     const std::string &callbackName, std::shared_ptr<uintptr_t> &callback)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::shared_mutex> lock(mutex_);
     for (auto iter : selfAppVolumeChangeList_) {
         if (IsSameCallback(callback, iter->cb_)) {
             AUDIO_ERR_LOG("selfAppVolumeChangeList_ has same callback, nothing to do");
@@ -104,7 +104,7 @@ bool TaiheAudioManagerAppVolumeChangeCallback::IsSameCallback(std::shared_ptr<ui
 void TaiheAudioManagerAppVolumeChangeCallback::OnAppVolumeChangedForUid(int32_t appUid,
     const OHOS::AudioStandard::VolumeEvent &event)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::shared_mutex<std::shared_mutex> lock(mutex_);
     if (!OHOS::AudioStandard::PermissionUtil::VerifySystemPermission()) {
         AUDIO_ERR_LOG("OnAppVolumeChangedForUid: No system permission");
         return;
@@ -127,7 +127,7 @@ void TaiheAudioManagerAppVolumeChangeCallback::OnAppVolumeChangedForUid(int32_t 
 
 void TaiheAudioManagerAppVolumeChangeCallback::OnSelfAppVolumeChanged(const OHOS::AudioStandard::VolumeEvent &event)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::shared_mutex<std::shared_mutex> lock(mutex_);
     AUDIO_DEBUG_LOG("enter");
     for (auto iter : selfAppVolumeChangeList_) {
         std::unique_ptr<AudioManagerAppVolumeChangeJsCallback> cb =
@@ -184,14 +184,14 @@ void TaiheAudioManagerAppVolumeChangeCallback::OnJsCallbackAppVolumeChange(
 
 void TaiheAudioManagerAppVolumeChangeCallback::RemoveAllAudioVolumeChangeForUidCbRef()
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::shared_mutex> lock(mutex_);
     appVolumeChangeForUidList_.clear();
     AUDIO_INFO_LOG("RemoveAllAudioVolumeChangeForUidCbRef: remove callback finish");
 }
 
 void TaiheAudioManagerAppVolumeChangeCallback::RemoveAudioVolumeChangeForUidCbRef(std::shared_ptr<uintptr_t> callback)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::shared_mutex> lock(mutex_);
     for (auto iter = appVolumeChangeForUidList_.begin(); iter != appVolumeChangeForUidList_.end();) {
         if (iter->first == nullptr) {
             AUDIO_ERR_LOG("RemoveAudioVolumeChangeForUidCbRef: iter->first is null");
@@ -209,7 +209,7 @@ void TaiheAudioManagerAppVolumeChangeCallback::RemoveAudioVolumeChangeForUidCbRe
 
 void TaiheAudioManagerAppVolumeChangeCallback::RemoveSelfAudioVolumeChangeCbRef(std::shared_ptr<uintptr_t> callback)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::shared_mutex> lock(mutex_);
     for (auto iter = selfAppVolumeChangeList_.begin(); iter != selfAppVolumeChangeList_.end();) {
         if (*iter == nullptr) {
             AUDIO_ERR_LOG("RemoveSelfAudioVolumeChangeCbRef: *iter is null");
@@ -227,20 +227,20 @@ void TaiheAudioManagerAppVolumeChangeCallback::RemoveSelfAudioVolumeChangeCbRef(
 
 void TaiheAudioManagerAppVolumeChangeCallback::RemoveAllSelfAudioVolumeChangeCbRef()
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::shared_mutex> lock(mutex_);
     selfAppVolumeChangeList_.clear();
     AUDIO_INFO_LOG("RemoveAllSelfAudioVolumeChangeCbRef: remove callback finish");
 }
 
 int32_t TaiheAudioManagerAppVolumeChangeCallback::GetAppVolumeChangeForUidListSize()
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::shared_mutex> lock(mutex_);
     return appVolumeChangeForUidList_.size();
 }
 
 int32_t TaiheAudioManagerAppVolumeChangeCallback::GetSelfAppVolumeChangeListSize()
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::shared_lock<std::shared_mutex> lock(mutex_);
     return selfAppVolumeChangeList_.size();
 }
 } // namespace ANI::Audio

@@ -53,7 +53,7 @@ private:
     void OnJsCallbackActiveVolumeTypeChange(std::unique_ptr<AudioManagerActiveVolumeTypeChangeJsCallback> &jsCb);
     static void SafeJsCallbackActiveVolumeTypeChangeWork(AudioManagerActiveVolumeTypeChangeJsCallback *event);
 
-    std::mutex mutex_;
+    std::shared_mutex mutex_;
     std::shared_ptr<AutoRef> activeVolumeTypeChangeCallback_ = nullptr;
     std::list<std::shared_ptr<AutoRef>> activeVolumeTypeChangeList_;
     std::shared_ptr<OHOS::AppExecFwk::EventHandler> mainHandler_ = nullptr;

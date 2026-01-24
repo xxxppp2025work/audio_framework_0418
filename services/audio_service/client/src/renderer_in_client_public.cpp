@@ -1702,17 +1702,15 @@ void RendererInClientInner::SendRenderPeriodReachedEvent(int64_t rendererPeriodS
 
 void RendererInClientInner::HandleRendererPositionChanges(size_t bytesWritten)
 {
-    int64_t writtenFrameNumber = 0;
-    {
-        std::lock_guard<std::mutex> lock(periodReachMutex_);
-        totalBytesWritten_ += static_cast<int64_t>(bytesWritten);
-        if (sizePerFrameInByte_ == 0) {
-            AUDIO_ERR_LOG("HandleRendererPositionChanges: sizePerFrameInByte_ is 0");
-            return;
-        }
-        writtenFrameNumber = totalBytesWritten_ / static_cast<int64_t>(sizePerFrameInByte_);
-        AUDIO_DEBUG_LOG("frame size: %{public}zu", sizePerFrameInByte_);
+    std::unique_lock<std::mutex> lock(periodReachMutex_);
+    totalBytesWritten_ += static_cast<int64_t>(bytesWritten);
+    if (sizePerFrameInByte_ == 0) {
+        AUDIO_ERR_LOG("HandleRendererPositionChanges: sizePerFrameInByte_ is 0");
+        return;
     }
+    int64_t writtenFrameNumber = totalBytesWritten_ / static_cast<int64_t>(sizePerFrameInByte_);
+    AUDIO_DEBUG_LOG("frame size: %{public}zu", sizePerFrameInByte_);
+    lock.unlock();
 
     {
         std::lock_guard<std::mutex> lock(markReachMutex_);

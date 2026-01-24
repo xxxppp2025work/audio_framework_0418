@@ -34,7 +34,7 @@ TaiheAudioRendererDeviceChangeCallback::~TaiheAudioRendererDeviceChangeCallback(
 
 void TaiheAudioRendererDeviceChangeCallback::AddCallbackReference(std::shared_ptr<uintptr_t> callback)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::shared_mutex> lock(mutex_);
     for (auto autoRef = callbacks_.begin(); autoRef != callbacks_.end(); ++autoRef) {
         if (*autoRef == nullptr) {
             AUDIO_ERR_LOG("*autoRef is null");
@@ -58,7 +58,7 @@ void TaiheAudioRendererDeviceChangeCallback::AddCallbackReference(std::shared_pt
 
 void TaiheAudioRendererDeviceChangeCallback::RemoveCallbackReference(std::shared_ptr<uintptr_t> callback)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::shared_mutex> lock(mutex_);
     bool isEquals = false;
 
     if (callback == nullptr) {
@@ -94,7 +94,7 @@ void TaiheAudioRendererDeviceChangeCallback::RemoveCallbackReference(std::shared
 
 void TaiheAudioRendererDeviceChangeCallback::RemoveAllCallbacks()
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::shared_mutex> lock(mutex_);
     callbacks_.clear();
     AUDIO_INFO_LOG("RemoveAllCallbacks successful");
 }
@@ -103,7 +103,7 @@ void TaiheAudioRendererDeviceChangeCallback::OnOutputDeviceChange(
     const OHOS::AudioStandard::AudioDeviceDescriptor &deviceInfo,
     const OHOS::AudioStandard::AudioStreamDeviceChangeReason reason)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::shared_lock<std::shared_mutex> lock(mutex_);
     std::shared_ptr<OHOS::AudioStandard::AudioDeviceDescriptor> sptr =
         std::make_shared<OHOS::AudioStandard::AudioDeviceDescriptor>(deviceInfo);
     AudioDeviceDescriptor outputAudioDevice = TaiheParamUtils::SetDeviceDescriptor(sptr);
@@ -122,7 +122,7 @@ void TaiheAudioRendererDeviceChangeCallback::OnOutputDeviceChange(
 
 int32_t TaiheAudioRendererDeviceChangeCallback::GetCallbackListSize() const
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::shared_lock<std::shared_mutex> lock(mutex_);
     return callbacks_.size();
 }
 
@@ -179,7 +179,7 @@ TaiheAudioRendererOutputDeviceChangeWithInfoCallback::~TaiheAudioRendererOutputD
 
 void TaiheAudioRendererOutputDeviceChangeWithInfoCallback::AddCallbackReference(std::shared_ptr<uintptr_t> callback)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::shared_mutex> lock(mutex_);
     for (auto autoRef = callbacks_.begin(); autoRef != callbacks_.end(); ++autoRef) {
         CHECK_AND_RETURN_LOG((*autoRef) != nullptr, "callback reference is null");
         CHECK_AND_RETURN_LOG(TaiheParamUtils::IsSameRef(callback, (*autoRef)->cb_), "callback already exits");
@@ -200,7 +200,7 @@ void TaiheAudioRendererOutputDeviceChangeWithInfoCallback::AddCallbackReference(
 
 void TaiheAudioRendererOutputDeviceChangeWithInfoCallback::RemoveCallbackReference(std::shared_ptr<uintptr_t> callback)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::shared_mutex> lock(mutex_);
     bool isEquals = false;
 
     if (callback == nullptr) {
@@ -227,7 +227,7 @@ void TaiheAudioRendererOutputDeviceChangeWithInfoCallback::RemoveCallbackReferen
 
 int32_t TaiheAudioRendererOutputDeviceChangeWithInfoCallback::GetCallbackListSize() const
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::shared_lock<std::shared_mutex> lock(mutex_);
     return callbacks_.size();
 }
 
@@ -235,7 +235,7 @@ void TaiheAudioRendererOutputDeviceChangeWithInfoCallback::OnOutputDeviceChange(
     const OHOS::AudioStandard::AudioDeviceDescriptor &deviceInfo,
     const OHOS::AudioStandard::AudioStreamDeviceChangeReason reason)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::shared_lock<std::shared_mutex> lock(mutex_);
     std::shared_ptr<OHOS::AudioStandard::AudioDeviceDescriptor> sptr =
         std::make_shared<OHOS::AudioStandard::AudioDeviceDescriptor>(deviceInfo);
     AudioDeviceDescriptor outputAudioDevice = TaiheParamUtils::SetDeviceDescriptor(sptr);
