@@ -2885,6 +2885,7 @@ int32_t AudioPolicyServer::ActivateAudioInterrupt(
     return ret;
 }
 
+
 int32_t AudioPolicyServer::SetAppConcurrencyMode(const int32_t appUid, const int32_t mode)
 {
     if (interruptService_ != nullptr) {

@@ -880,6 +880,7 @@ private:
     void ChangeVolumeOnVoiceAssistant(AudioStreamType &streamInFocus);
     AudioStreamType GetCurrentStreamInFocus(int32_t zoneId = 0);
     int32_t GetSystemVolumeDegreeInternal(AudioStreamType streamType, int32_t zoneId = 0);
+    
 
     AudioEffectService &audioEffectService_;
     AudioAffinityManager &audioAffinityManager_;

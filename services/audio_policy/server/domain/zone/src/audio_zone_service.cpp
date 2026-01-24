@@ -597,6 +597,7 @@ int32_t AudioZoneService::EnableAudioZoneInterruptReport(pid_t clientPid, int32_
 
 int32_t AudioZoneService::ActivateAudioInterrupt(int32_t zoneId,
     const AudioInterrupt &audioInterrupt, bool isUpdatedAudioStrategy)
+    
 {
     std::shared_ptr<AudioInterruptService> tmp = nullptr;
     {

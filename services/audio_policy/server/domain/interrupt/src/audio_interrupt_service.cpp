@@ -39,32 +39,6 @@
 
 namespace OHOS {
 namespace AudioStandard {
-class UpdateAudioSceneFromInterruptAction : public AsyncActionHandler::AsyncAction {
-public:
-    UpdateAudioSceneFromInterruptAction(std::shared_ptr<AudioInterruptService> interruptService,
-        const AudioScene audioScene, AudioInterruptChangeType changeType, int32_t zoneId)
-        : interruptService_(interruptService), audioScene_(audioScene), changeType_(changeType),
-          zoneId_(zoneId)
-    {}
-
-    UpdateAudioSceneFromInterruptAction(std::shared_ptr<AudioInterruptService> interruptService,
-        const AudioScene audioScene, AudioInterruptChangeType changeType)
-        : UpdateAudioSceneFromInterruptAction(interruptService, audioScene, changeType, 0)
-    {}
-
-    void Exec() override
-    {
-        CHECK_AND_RETURN_LOG(interruptService_ != nullptr, "interruptService is nullptr");
-        interruptService_->UpdateAudioSceneFromInterrupt(audioScene_, changeType_, zoneId_);
-    }
-
-private:
-    std::shared_ptr<AudioInterruptService> interruptService_;
-    const AudioScene audioScene_;
-    AudioInterruptChangeType changeType_;
-    int32_t zoneId_;
-};
-
 constexpr uint32_t BOOTUP_MUSIC_UID = 1003;
 constexpr uint32_t MEDIA_SA_UID = 1013;
 constexpr uint32_t THP_EXTRA_SA_UID = 5000;
