@@ -767,6 +767,7 @@ int32_t HpaeManager::SetDefaultSource(std::string name)
             AUDIO_INFO_LOG("source is same as default source");
             return;
         }
+        
         if (!SafeGetMap(rendererManagerMap_, name)) {
             AUDIO_WARNING_LOG("source: %s not exist, do not change default source", name.c_str());
             return;

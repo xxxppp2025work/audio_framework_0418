@@ -605,8 +605,7 @@ void HpaeRendererStreamImpl::OnDeviceClassChange(const AudioCallBackStreamInfo &
     // only handle DEVICE_CLASS_REMOTE_OFFLOAD -> other class or other class -> DEVICE_CLASS_REMOTE_OFFLOAD
     if ((deviceClass_ == DEVICE_CLASS_REMOTE_OFFLOAD ||
         callBackStreamInfo.deviceClass == DEVICE_CLASS_REMOTE_OFFLOAD) &&
-        deviceClass_ != callBackStreamInfo.deviceClass)
-    if (deviceClass_ != callBackStreamInfo.deviceClass) {
+        deviceClass_ != callBackStreamInfo.deviceClass) {
         uint64_t newFramePosition = callBackStreamInfo.framePosition;
 
         // from normal to remote offload
