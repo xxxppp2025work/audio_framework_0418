@@ -1182,6 +1182,33 @@ HWTEST_F(AudioInterruptUnitTest, AudioInterruptServiceRemovePlaceholderInterrupt
 
 /**
 * @tc.name  : Test AudioInterruptService.
+* @tc.number: AudioInterruptServiceRemovePlaceholderInterruptForSession_004
+* @tc.desc  : Test RemovePlaceholderInterruptForSession. About itZone.
+*/
+HWTEST_F(AudioInterruptUnitTest, AudioInterruptServiceRemovePlaceholderInterruptForSession_004, TestSize.Level1)
+{
+    auto interruptService = GetTnterruptServiceTest();
+    auto server = GetPolicyServerTest();
+    interruptService->Init(server);
+
+    bool timeOut = IS_SESSION_TIMEOUT;
+    AudioInterrupt audioInterrupt0 = {};
+    audioInterrupt0.streamId = 2;
+    audioInterrupt0.pid = 2;
+    AudioInterrupt audioInterrupt1 = {};
+    audioInterrupt1.streamId = 3;
+    audioInterrupt1.pid = 2;
+    int32_t pid = audioInterrupt0.pid;
+    interruptService->zonesMap_[0] = std::make_shared<AudioInterruptZone>();
+    interruptService->zonesMap_[0]->audioFocusInfoList.push_back(std::make_pair(audioInterrupt0, PLACEHOLDER));
+    interruptService->zonesMap_[1] = std::make_shared<AudioInterruptZone>();
+    interruptService->zonesMap_[1]->audioFocusInfoList.push_back(std::make_pair(audioInterrupt1, PLACEHOLDER));
+    interruptService->RemovePlaceholderInterruptForSession(pid, timeOut);
+    EXPECT_FALSE(interruptService->zonesMap_.empty());
+}
+
+/**
+* @tc.name  : Test AudioInterruptService.
 * @tc.number: AudioInterruptServiceDeactivateAudioSession_001
 * @tc.desc  : Test DeactivateAudioSession.
 */
@@ -1344,6 +1371,32 @@ HWTEST_F(AudioInterruptUnitTest, AudioInterruptServiceAddActiveInterruptToSessio
     EXPECT_FALSE(interruptService->zonesMap_.empty());
     interruptService->zonesMap_.clear();
     audioInterruptZone.reset();
+}
+
+/**
+* @tc.name  : Test AudioInterruptService.
+* @tc.number: AudioInterruptServiceAddActiveInterruptToSession_007
+* @tc.desc  : Test AddActiveInterruptToSession. About itZone.
+*/
+HWTEST_F(AudioInterruptUnitTest, AudioInterruptServiceAddActiveInterruptToSession_007, TestSize.Level1)
+{
+    auto interruptService = GetTnterruptServiceTest();
+    auto server = GetPolicyServerTest();
+    interruptService->Init(server);
+
+    AudioInterrupt audioInterrupt0 = {};
+    audioInterrupt0.streamId = 2;
+    audioInterrupt0.pid = 2;
+    AudioInterrupt audioInterrupt1 = {};
+    audioInterrupt1.streamId = 3;
+    audioInterrupt1.pid = 2;
+    int32_t pid = audioInterrupt0.pid;
+    interruptService->zonesMap_[0] = std::make_shared<AudioInterruptZone>();
+    interruptService->zonesMap_[0]->audioFocusInfoList.push_back(std::make_pair(audioInterrupt0, ACTIVE));
+    interruptService->zonesMap_[1] = std::make_shared<AudioInterruptZone>();
+    interruptService->zonesMap_[1]->audioFocusInfoList.push_back(std::make_pair(audioInterrupt1, ACTIVE));
+    interruptService->AddActiveInterruptToSession(pid);
+    EXPECT_FALSE(interruptService->zonesMap_.empty());
 }
 
 /**

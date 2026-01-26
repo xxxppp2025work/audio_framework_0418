@@ -366,6 +366,7 @@ void AudioInterruptZoneManager::TryResumeAudioFocusForZone(int32_t zoneId)
     service_->ResumeAudioFocusList(zoneId, false);
 }
 
+// Deprecated: Use FindAudioZonesByPid instead
 int32_t AudioInterruptZoneManager::FindZoneByPid(int32_t pid)
 {
     CHECK_AND_RETURN_RET_LOG(service_ != nullptr, AudioInterruptService::ZONEID_DEFAULT, "service is nullptr");
@@ -379,6 +380,20 @@ int32_t AudioInterruptZoneManager::FindZoneByPid(int32_t pid)
     }
     AUDIO_WARNING_LOG("pid %{public}d not in audio zone, use default", pid);
     return AudioInterruptService::ZONEID_DEFAULT;
+}
+
+std::vector<int32_t> AudioInterruptZoneManager::FindAudioZonesByPid(int32_t pid)
+{
+    CHECK_AND_RETURN_RET_LOG(service_ != nullptr, {0}, "service is nullptr");
+    std::vector<int32_t> zoneIds = {};
+    for (const auto &zone : service_->zonesMap_) {
+        CHECK_AND_CONTINUE(zone.second != nullptr);
+        for (const auto &it : zone.second->audioFocusInfoList) {
+            CHECK_AND_CONTINUE(it.first.pid == pid);
+            zoneIds.push_back(zone.first);
+        }
+    }
+    return zoneIds;
 }
 
 bool AudioInterruptZoneManager::CheckAudioInterruptZonePermission()
