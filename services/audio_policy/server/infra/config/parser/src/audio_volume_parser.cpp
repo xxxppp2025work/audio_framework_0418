@@ -38,6 +38,13 @@ AudioVolumeParser::AudioVolumeParser()
         {"ULTRASONIC", STREAM_ULTRASONIC},
         {"SYSTEM", STREAM_SYSTEM},
         {"APP", STREAM_APP},
+        {"SPEECH", STREAM_SPEECH},
+        {"VOICE_MESSAGE", STREAM_VOICE_MESSAGE},
+        {"VOICE_RING", STREAM_VOICE_RING},
+        {"NOTIFICATION", STREAM_NOTIFICATION},
+        {"GAME", STREAM_GAME},
+        {"MOVIE", STREAM_MOVIE},
+        {"NAVIGATION", STREAM_NAVIGATION},
 #ifdef MULTI_ALARM_LEVEL
         {"ANNOUNCEMENT", STREAM_ANNOUNCEMENT},
         {"EMERGENCY", STREAM_EMERGENCY}
@@ -251,7 +258,29 @@ int32_t AudioVolumeParser::ParseVolumeFixInfo(std::shared_ptr<AudioXmlNode> curN
     if (typeValue == "VOLUME_APP_NOTSET_ENABLE" && enableValue == "1") {
         VolumeUtils::SetVolumeLegacyIgnored(true);
     }
+    if (pValueStr == "LOWER_VOLUME_IN_CALL" && volumeFix == "1") {
+        auto child = curNode->GetChildrenNode();
+        while (child && child->IsNodeValid()) {
+            auto volumeInfo = std::make_shared<LowerVolumeInfo>();
+            if (child->CompareName("volume_type") && volumeInfo) {
+                std::string value;
+                child->GetProp("type", value);
+                volumeInfo->streamType = audioStreamMap_[value];
+                child->GetProp("decibel", value);
+                StringConverter<int32_t>(value, volumeInfo->duckedDb);
+                AUDIO_DEBUG_LOG("[%{public}s] streamType: %{public}d, duckedDb: %{public}d",
+                    pValueStr.c_str(), volumeInfo->streamType, volumeInfo->duckedDb);
+                lowerVolumeInfos_[volumeInfo->streamType] = volumeInfo;
+            }
+            child->MoveToNext();
+        }
+    }
     return AUDIO_OK;
+}
+
+LowerVolumeInfoMap AudioVolumeParser::GetLowerVolumeInfoCfg()
+{
+    return lowerVolumeInfos_;
 }
 
 void AudioVolumeParser::ParseDeviceVolumeInfos(std::shared_ptr<AudioXmlNode> curNode,
