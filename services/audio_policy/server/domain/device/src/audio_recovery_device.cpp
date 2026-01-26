@@ -511,10 +511,6 @@ int32_t AudioRecoveryDevice::ExcludeOutputDevices(AudioDeviceUsage audioDevUsage
             AUDIO_INFO_LOG("taskId clean success!, is not connected");
         }
     }
-    if (audioDeviceDescriptors.empty()) {
-        AUDIO_WARNING_LOG("audioDeviceDescriptors is empty, skip ScoExclude setting");
-        return SUCCESS;
-    }
     if (audioDeviceDescriptors.front()->deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO &&
         audioDeviceDescriptors.front()->macAddress_.empty()) {
         AudioPolicyUtils::GetInstance().SetScoExcluded(true);
