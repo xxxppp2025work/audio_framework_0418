@@ -174,4 +174,17 @@
             <point idx="100" decibel="-0"/>
         </volumecurve>
     </volume_type>
+    <volume_fix type="LOWER_VOLUME_IN_CALL" enable="1">
+        <volume_type type="MUSIC", decibel="-6"/>
+        <volume_type type="SPEECH", decibel="-6"/>
+        <volume_type type="ALARM", decibel="-0"/>
+        <volume_type type="VOICE_MESSAGE", decibel="-0"/>
+        <volume_type type="VOICE_RING", decibel="-0"/>
+        <volume_type type="RING", decibel="-0"/>
+        <volume_type type="NOTIFICATION", decibel="-14"/>
+        <volume_type type="SYSTEM", decibel="-0"/>
+        <volume_type type="GAME", decibel="-0"/>
+        <volume_type type="MOVIE", decibel="-0"/>
+        <volume_type type="NAVIGATION", decibel="-0"/>
+    </volume_fix>
 </audio_volume_config>
