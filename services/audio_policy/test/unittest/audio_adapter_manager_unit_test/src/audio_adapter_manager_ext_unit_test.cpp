@@ -625,7 +625,7 @@ HWTEST_F(AudioAdapterManagerExtUnitTest, GetStreamMuteInternal, TestSize.Level4)
     callback.OnAudioParameterChange("", AudioParamKey::VOLUME, "TEST", "0");
     callback.OnAudioParameterChange("", AudioParamKey::NONE, "VOLUME_CHANGE", "0");
     bool ret = adapterManager.SetStreamMuteInternal(desc, STREAM_MUSIC, false);
-    ASSERT_EQ(ret,SUCCESS);
+    ASSERT_EQ(ret, SUCCESS);
 }
 
  /**
