@@ -34,7 +34,7 @@
             <point idx="100" decibel="-0"/>
         </volumecurve>
     </volume_type>
-    <volume_type type="MUSIC" minidx="0" maxidx="15" defaultidx="7">
+    <volume_type type="MUSIC" minidx="0" maxidx="15" defaultidx="7" duckedDb="-6">
         <volumecurve deviceClass="earpiece">
             <point idx="0"   decibel="-3000"/>
             <point idx="33"  decibel="-2600"/>
@@ -54,7 +54,23 @@
             <point idx="100" decibel="-0"/>
         </volumecurve>
     </volume_type>
-    <volume_type type="RING" minidx="0" maxidx="15" defaultidx="7">
+    <volume_type type="MOVIE" duckedDb="-6">
+    </volume_type>
+    <volume_type type="SPEECH" duckedDb="-6">
+    </volume_type>
+    <volume_type type="VOICE_MESSAGE" duckedDb="-6">
+    </volume_type>
+    <volume_type type="VOICE_RING" duckedDb="-6">
+    </volume_type>
+    <volume_type type="NOTIFICATION" duckedDb="-6">
+    </volume_type>
+    <volume_type type="SYSTEM" duckedDb="-6">
+    </volume_type>
+    <volume_type type="NAVIGATION" duckedDb="-6">
+    </volume_type>
+    <volume_type type="GAME" duckedDb="-6">
+    </volume_type>
+    <volume_type type="RING" minidx="0" maxidx="15" defaultidx="7" duckedDb="-6">
         <volumecurve deviceClass="earpiece">
             <point idx="0"   decibel="-2700"/>
             <point idx="33"  decibel="-1800"/>
@@ -94,7 +110,7 @@
             <point idx="100" decibel="-0"/>
         </volumecurve>
     </volume_type>
-    <volume_type type="ALARM" minidx="1" maxidx="15" defaultidx="7">
+    <volume_type type="ALARM" minidx="1" maxidx="15" defaultidx="7" duckedDb="-6">
         <volumecurve deviceClass="earpiece">
             <point idx="0"   decibel="-2700"/>
             <point idx="33"  decibel="-1800"/>

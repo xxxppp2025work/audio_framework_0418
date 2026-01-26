@@ -472,6 +472,27 @@ HWTEST_F(AudioAdapterManagerUnitTest, SetVolumeLimit_001, TestSize.Level1)
 }
 
 /**
+ * @tc.name: Test DepressVolume
+ * @tc.number: GetVolumeReductionRatio_001
+ * @tc.type: FUNC
+ * @tc.desc: Get Volume Reduction
+ */
+HWTEST_F(AudioAdapterManagerUnitTest, GetVolumeReductionRatio_001, TestSize.Level1)
+{
+    auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
+    ASSERT_NE(audioAdapterManager, nullptr);
+
+    EXPECT_EQ(audioAdapterManager->GetVolumeReductionRatio(STREAM_USAGE_VIDEO_COMMUNICATION), 0);
+    EXPECT_NE(audioAdapterManager->GetVolumeReductionRatio(STREAM_USAGE_MUSIC), 0);
+    EXPECT_NE(audioAdapterManager->GetVolumeReductionRatio(STREAM_USAGE_ALARM), 0);
+    EXPECT_NE(audioAdapterManager->GetVolumeReductionRatio(STREAM_USAGE_VOICE_MESSAGE), 0);
+    EXPECT_NE(audioAdapterManager->GetVolumeReductionRatio(STREAM_USAGE_RINGTONE), 0);
+    EXPECT_NE(audioAdapterManager->GetVolumeReductionRatio(STREAM_USAGE_NOTIFICATION), 0);
+    EXPECT_NE(audioAdapterManager->GetVolumeReductionRatio(STREAM_USAGE_NAVIGATION), 0);
+    EXPECT_NE(audioAdapterManager->GetVolumeReductionRatio(STREAM_USAGE_GAME), 0);
+}
+
+/**
  * @tc.name: Test GetMaxVolumeLevel_New
  * @tc.number: GetMaxVolumeLevel_New
  * @tc.type: FUNC

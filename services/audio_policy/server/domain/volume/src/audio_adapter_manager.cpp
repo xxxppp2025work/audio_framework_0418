@@ -1300,7 +1300,61 @@ void AudioAdapterManager::DepressVolume(float &volume, int32_t volumeLevel,
         SetVolumeLimit(MAX_STREAM_VOLUME);
     }
 
-    volume = std::min(volume, volumeLimit_.load());
+    float volumeReduction = streamInCall ?
+        GetVolumeReductionRatio(AudioTypeUtils::GetStreamUsageByStreamType(streamType)) : 0;
+    float expect = volumeLimit_.load();
+    if (volumeType != voiceCallType &&
+        volumeReduction > std::numeric_limits<float>::epsilon() &&
+        volumeReduction < MAX_STREAM_VOLUME + std::numeric_limits<float>::epsilon()) {
+        expect *= volumeReduction;
+        AUDIO_INFO_LOG("expect:%{public}f volume:%{public}f, volumeReduction:%{public}f",
+            expect, volume, volumeReduction);
+        expect = expect > std::numeric_limits<float>::epsilon() ? expect : volumeLimit_.load();
+    }
+
+    volume = std::min(volume, expect);
+}
+
+float AudioAdapterManager::GetVolumeReductionRatio(StreamUsage streamUsage)
+{
+    float volumeReduction = 0;
+    std::string param = "const.audio.safe_media_volume";
+    switch (streamUsage) {
+        case STREAM_USAGE_MUSIC:
+        case STREAM_USAGE_MOVIE:
+        case STREAM_USAGE_AUDIOBOOK:
+            // param = 媒体
+            break;
+        case STREAM_USAGE_ALARM:
+            break;
+        case STREAM_USAGE_VOICE_MESSAGE:
+            break;
+        case STREAM_USAGE_RINGTONE:
+        case STREAM_USAGE_VOICE_RINGTONE:
+            break;
+        case STREAM_USAGE_NOTIFICATION:
+        case STREAM_USAGE_SYSTEM:
+            break;
+        case STREAM_USAGE_NAVIGATION:
+            break;
+        case STREAM_USAGE_GAME:
+            break;
+        default:
+            return volumeReduction;
+    }
+
+    std::string paramVolumeReduction = system::GetParameter(param.c_str(), "10");
+    bool success = StringConverterFloat(paramVolumeReduction, volumeReduction);
+    CHECK_AND_RETURN_RET_LOG(volumeReduction <= 0, volumeReduction,
+        "volumeReduction:%{public}f should be negative", volumeReduction);
+
+    const int base = 10;
+    const int divider = 20;
+    volumeReduction = pow(base, volumeReduction / divider);
+    AUDIO_INFO_LOG("paramVolumeReduction:%{public}s, success:%{public}d, volumeReduction:%{public}f",
+        paramVolumeReduction.c_str(), success, volumeReduction);
+
+    return volumeReduction;
 }
 
 void AudioAdapterManager::UpdateOtherStreamVolume(AudioStreamType streamType)
