@@ -1754,7 +1754,7 @@ void AudioDeviceStatus::UpdateDeviceDescriptorByCapability(AudioDeviceDescriptor
         device.volumeBehavior_.controlMode = HILINK_MODE;
     }
     
-    device.volumeBehavior_.controlMode = capability.isSupportHiLinkControl_ ? 
+    device.volumeBehavior_.controlMode = capability.isSupportHiLinkControl_ ?
         HILINK_MODE : device.volumeBehavior_.controlMode;
 
     if (capability.isSupportRemoteVolume_) {
