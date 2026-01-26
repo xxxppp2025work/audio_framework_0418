@@ -70,6 +70,7 @@ protected:
 private:
     bool CheckAudioInterruptZonePermission();
     int32_t FindZoneByPid(int32_t pid);
+    std::vector<int32_t> FindAudioZonesByPid(int32_t pid);
     void RemoveAudioZoneInterrupts(int32_t zoneId, const AudioFocusIterator &focus);
     void TryActiveAudioFocusForZone(int32_t zoneId, AudioFocusList &activeFocusList);
     void TryResumeAudioFocusForZone(int32_t zoneId);
