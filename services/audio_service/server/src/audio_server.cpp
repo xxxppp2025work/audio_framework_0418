@@ -856,7 +856,7 @@ int32_t AudioServer::SetExtraParameters(const std::string &key,
         return SUCCESS;
     }
 
-    if (key == PCM_DUMP_KEY) {
+    if (key = PCM_DUMP_KEY) {
         ret = SetPcmDumpParameter(newPair);
         CHECK_AND_RETURN_RET_LOG(ret, ERROR, "set audiodump parameters failed");
         return SUCCESS;

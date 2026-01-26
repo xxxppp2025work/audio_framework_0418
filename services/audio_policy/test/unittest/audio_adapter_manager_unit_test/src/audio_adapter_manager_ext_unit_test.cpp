@@ -629,5 +629,110 @@ HWTEST_F(AudioAdapterManagerExtUnitTest, GetStreamMuteInternal, TestSize.Level4)
     EXPECT_EQ(audioAdapterManager->GetStreamMuteInternal(desc, STREAM_RING), false);
     EXPECT_EQ(audioAdapterManager->GetStreamMuteInternal(desc, STREAM_MUSIC), false);
 }
+
+/**
+ * @tc.name: PassthroughModeDevice
+ * @tc.desc: Test PassthroughModeDevice01
+ * @tc.type: FUNC
+ * @tc.require: #ICDC94
+ */
+ HWTEST_F(AudioAdapterManagerExtUnitTest, PassthroughModeDevice01, TestSize.Level4)
+ {
+    audioAdapterManager adapterManager;
+    adapterManager.isDataShareReady_ = true;
+    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_pair<AudioDeviceDescriptor>();
+    adapterManager.UpdateVolumeWhenDeviceConnect(desc);
+    adapterManager.UpdateVolumeWhenDeviceDisConnect(desc);
+    desc->volumeBehavior_.controlMode = HILINK_MODE;
+    adapterManager.UpdateVolumeWhenDeviceConnect(desc);
+    adapterManager.UpdateVolumeWhenDeviceDisConnect(desc);
+    AudioAdapterManager::RemoteVolumeCallback callback;
+    callback.OnAudioParameterChange("", AudioParamKey::VOLUME, "VOLUME_CHANGE", "0");
+    callback.OnAudioParameterChange("", AudioParamKey::VOLUME, "MUTE_CHANGE", "0");
+    callback.OnAudioParameterChange("", AudioParamKey::VOLUME, "TEST", "0");
+    callback.OnAudioParameterChange("", AudioParamKey::NONE, "VOLUME_CHANGE", "0");
+    bool ret = adapterManager.SetStreamMuteInternal(desc, STREAM_MUSIC, false);
+    ASSERT_EQ(ret,SUCCESS);
+ }
+
+ /**
+ * @tc.name: PassthroughModeDevice
+ * @tc.desc: Test PassthroughModeDevice02
+ * @tc.type: FUNC
+ * @tc.require: #ICDC94
+ */
+ HWTEST_F(AudioAdapterManagerExtUnitTest, PassthroughModeDevice02, TestSize.Level4)
+ {
+    audioAdapterManager adapterManager;
+    adapterManager.isDataShareReady_ = false;
+    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_pair<AudioDeviceDescriptor>();
+    adapterManager.UpdateVolumeWhenDeviceConnect(desc);
+    adapterManager.UpdateVolumeWhenDeviceDisConnect(desc);
+    desc->volumeBehavior_.controlMode = HILINK_MODE;
+    adapterManager.UpdateVolumeWhenDeviceConnect(desc);
+    adapterManager.UpdateVolumeWhenDeviceDisConnect(desc);
+    AudioAdapterManager::RemoteVolumeCallback callback;
+    callback.OnAudioParameterChange("", AudioParamKey::VOLUME, "VOLUME_CHANGE", "0");
+    callback.OnAudioParameterChange("", AudioParamKey::VOLUME, "MUTE_CHANGE", "0");
+    callback.OnAudioParameterChange("", AudioParamKey::VOLUME, "TEST", "0");
+    callback.OnAudioParameterChange("", AudioParamKey::NONE, "VOLUME_CHANGE", "0");
+    bool ret = adapterManager.SetStreamMuteInternal(desc, STREAM_MUSIC, false);
+    ASSERT_EQ(ret,SUCCESS);
+ }
+
+ /**
+ * @tc.name: PassthroughModeDevice
+ * @tc.desc: Test PassthroughModeDevice03
+ * @tc.type: FUNC
+ * @tc.require: #ICDC94
+ */
+ HWTEST_F(AudioAdapterManagerExtUnitTest, PassthroughModeDevice03, TestSize.Level4)
+ {
+    audioAdapterManager adapterManager;
+    adapterManager.isDataShareReady_ = false;
+    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_pair<AudioDeviceDescriptor>();
+    adapterManager.UpdateVolumeWhenDeviceConnect(desc);
+    adapterManager.UpdateVolumeWhenDeviceDisConnect(desc);
+    desc->volumeBehavior_.controlMode = PASS_THROUGH_MODE;
+    adapterManager.UpdateVolumeWhenDeviceConnect(desc);
+    adapterManager.UpdateVolumeWhenDeviceDisConnect(desc);
+    AudioAdapterManager::RemoteVolumeCallback callback;
+    callback.OnAudioParameterChange("", AudioParamKey::VOLUME, "VOLUME_CHANGE", "0");
+    callback.OnAudioParameterChange("", AudioParamKey::VOLUME, "MUTE_CHANGE", "0");
+    callback.OnAudioParameterChange("", AudioParamKey::VOLUME, "TEST", "0");
+    callback.OnAudioParameterChange("", AudioParamKey::NONE, "VOLUME_CHANGE", "0");
+    bool ret = adapterManager.SetStreamMuteInternal(desc, STREAM_MUSIC, false);
+    ASSERT_EQ(ret,SUCCESS);
+ }
+
+ /**
+ * @tc.name: PassthroughModeDevice
+ * @tc.desc: Test PassthroughModeDevice04
+ * @tc.type: FUNC
+ * @tc.require: #ICDC94
+ */
+ HWTEST_F(AudioAdapterManagerExtUnitTest, PassthroughModeDevice04, TestSize.Level4)
+ {
+    audioAdapterManager adapterManager;
+    adapterManager.isDataShareReady_ = true;
+    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_pair<AudioDeviceDescriptor>();
+    adapterManager.UpdateVolumeWhenDeviceConnect(desc);
+    adapterManager.UpdateVolumeWhenDeviceDisConnect(desc);
+    desc->volumeBehavior_.controlMode = PASS_THROUGH_MODE;
+    adapterManager.UpdateVolumeWhenDeviceConnect(desc);
+    adapterManager.UpdateVolumeWhenDeviceDisConnect(desc);
+    AudioAdapterManager::RemoteVolumeCallback callback;
+    callback.OnAudioParameterChange("", AudioParamKey::VOLUME, "VOLUME_CHANGE", "0");
+    callback.OnAudioParameterChange("", AudioParamKey::VOLUME, "MUTE_CHANGE", "0");
+    callback.OnAudioParameterChange("", AudioParamKey::VOLUME, "TEST", "0");
+    callback.OnAudioParameterChange("", AudioParamKey::NONE, "VOLUME_CHANGE", "0");
+    bool ret = adapterManager.SetStreamMuteInternal(desc, STREAM_MUSIC, false);
+    ASSERT_EQ(ret,SUCCESS);
+ }
+
+
+
+
+
 } // namespace AudioStandard
 } // namespace OHOS

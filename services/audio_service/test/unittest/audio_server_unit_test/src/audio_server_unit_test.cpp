@@ -2616,6 +2616,37 @@ HWTEST_F(AudioServerUnitTest, GetEffectLiveParameter_001, TestSize.Level4)
 HWTEST_F(AudioServerUnitTest, GetExtraParametersInner_001, TestSize.Level1)
 {
     EXPECT_NE(nullptr, audioServer);
+    std::string mainKey = "HomeMusic";
+    std::vector<std::string> subKeys = {"key1", "key2"};
+    std::vector<std::pair<std::string, std::string>> result;
+    bool ret = audioServer->GetExtraParametersInner(mainKey, subKeys, result);
+    EXPECT_EQ(false, ret);
+}
+
+/**
+ * @tc.name  : Test GetTaskIdParameter01 API
+ * @tc.type  : FUNC
+ * @tc.number: GetTaskIdParameter01
+ * @tc.desc  : Test GetTaskIdParameter01 interface.
+ */
+ HWTEST_F(AudioServerUnitTest, GetTaskIdParameter01, TestSize.Level1)
+ {
+     EXPECT_NE(nullptr, audioServer);
+     std::vector<std::string> subKeys = {"key1", "key2"};
+     std::vector<std::pair<std::string, std::string>> result;
+     bool ret = audioServer->GetTaskIdParameter(subKeys, result);
+     EXPECT_EQ(ret, SUCCESS);
+ }
+
+ /**
+ * @tc.name  : Test GetExtraParametersInner API
+ * @tc.type  : FUNC
+ * @tc.number: GetExtraParametersInner_002
+ * @tc.desc  : Test GetExtraParametersInner interface.
+ */
+HWTEST_F(AudioServerUnitTest, GetExtraParametersInner_002, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
     std::string mainKey = "hpae_effect";
     std::vector<std::string> subKeys = {"key1", "key2"};
     std::vector<std::pair<std::string, std::string>> result;
