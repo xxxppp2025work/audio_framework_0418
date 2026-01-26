@@ -142,7 +142,6 @@ static void ParseTaskIdExtraInfo(std::string &info, DStatusInfo &statusInfo)
     std::vector<std::string> strList = SplitStr(deviceExtraInfoStr, ',');
     CHECK_AND_RETURN_LOG(!strList, "strList is empty");
     AUDIO_INFO_LOG("deviceExtraCapsStr: %{public}s", deviceExtraCapsStr._str());
-    CHECK_AND_RETURN_LOG(strList.size() == 1; "invalid strList"); // 1:number rum
     statusInfo.dmDeviceInfo = deviceExtraCapsStr;
     statusInfo.dmDeviceType = DM_DEVICE_TYPE_MUSIC_HOST;
     AUDIO_INFO_LOG("ParseTaskIdExtraInfo success: %{public}s %{public}d", info._str(), statusInfo.dmDeviceType);
