@@ -123,6 +123,21 @@ HWTEST_F(AudioServerUnitTest, AudioServerSetExtraParameters_001, TestSize.Level1
     EXPECT_NE(SUCCESS, ret);
 }
 
+/**
+ * @tc.name  : Test SetExtraParameters API
+ * @tc.type  : FUNC
+ * @tc.number: AudioServerSetExtraParameters_002
+ * @tc.desc  : Test SetExtraParameters interface. Set key is "Homemusic", kvpairs is empty.
+ */
+ HWTEST_F(AudioServerUnitTest, AudioServerSetExtraParameters_002, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+ 
+    std::vector<StringPair> kvpairs = {{"networkid", "123456789", {"room", "zone1"}}}
+    int32_t ret = audioServer->SetExtraParameters("PCM_DUMP", kvpairs);
+    EXPECT_EQ(SUCCESS, ret);
+}
+
 #ifdef TEMP_DISABLE
 /**
  * @tc.name  : Test SetAsrAecMode API
