@@ -611,9 +611,9 @@ HWTEST_F(AudioAdapterManagerExtUnitTest, GetStreamMuteInternal, TestSize.Level4)
  */
  HWTEST_F(AudioAdapterManagerExtUnitTest, PassthroughModeDevice01, TestSize.Level4)
 {
-    audioAdapterManager adapterManager;
+    AudioAdapterManager adapterManager;
     adapterManager.isDataShareReady_ = true;
-    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_pair<AudioDeviceDescriptor>();
+    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>();
     adapterManager.UpdateVolumeWhenDeviceConnect(desc);
     adapterManager.UpdateVolumeWhenDeviceDisConnect(desc);
     desc->volumeBehavior_.controlMode = HILINK_MODE;
@@ -636,9 +636,9 @@ HWTEST_F(AudioAdapterManagerExtUnitTest, GetStreamMuteInternal, TestSize.Level4)
  */
  HWTEST_F(AudioAdapterManagerExtUnitTest, PassthroughModeDevice02, TestSize.Level4)
 {
-    audioAdapterManager adapterManager;
+    AudioAdapterManager adapterManager;
     adapterManager.isDataShareReady_ = false;
-    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_pair<AudioDeviceDescriptor>();
+    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>();
     adapterManager.UpdateVolumeWhenDeviceConnect(desc);
     adapterManager.UpdateVolumeWhenDeviceDisConnect(desc);
     desc->volumeBehavior_.controlMode = HILINK_MODE;
@@ -661,9 +661,9 @@ HWTEST_F(AudioAdapterManagerExtUnitTest, GetStreamMuteInternal, TestSize.Level4)
  */
  HWTEST_F(AudioAdapterManagerExtUnitTest, PassthroughModeDevice03, TestSize.Level4)
 {
-    audioAdapterManager adapterManager;
+    AudioAdapterManager adapterManager;
     adapterManager.isDataShareReady_ = false;
-    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_pair<AudioDeviceDescriptor>();
+    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>();
     adapterManager.UpdateVolumeWhenDeviceConnect(desc);
     adapterManager.UpdateVolumeWhenDeviceDisConnect(desc);
     desc->volumeBehavior_.controlMode = PASS_THROUGH_MODE;
@@ -686,9 +686,9 @@ HWTEST_F(AudioAdapterManagerExtUnitTest, GetStreamMuteInternal, TestSize.Level4)
  */
  HWTEST_F(AudioAdapterManagerExtUnitTest, PassthroughModeDevice04, TestSize.Level4)
 {
-    audioAdapterManager adapterManager;
+    AudioAdapterManager adapterManager;
     adapterManager.isDataShareReady_ = true;
-    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_pair<AudioDeviceDescriptor>();
+    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>();
     adapterManager.UpdateVolumeWhenDeviceConnect(desc);
     adapterManager.UpdateVolumeWhenDeviceDisConnect(desc);
     desc->volumeBehavior_.controlMode = PASS_THROUGH_MODE;
