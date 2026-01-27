@@ -175,7 +175,7 @@ public:
 class AudioCapturerOnPlaybackCaptureStartCallback {
 public:
     virtual ~AudioCapturerOnPlaybackCaptureStartCallback() = default;
- 
+
     /**
      * Called to notify internal recording started result.
      *
