@@ -18,6 +18,7 @@
 
 #include "audio_suite_process_node.h"
 #include "audio_limiter.h"
+#include "thread_pool.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -25,7 +26,7 @@ namespace AudioSuite {
 
 class AudioSuiteMixerNode : public AudioSuiteProcessNode {
 public:
-    AudioSuiteMixerNode();
+    AudioSuiteMixerNode(uint32_t threadCount);
     virtual ~AudioSuiteMixerNode();
 
     void SetAudioNodeFormat(AudioFormat audioFormat) override;

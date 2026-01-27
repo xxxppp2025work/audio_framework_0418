@@ -31,7 +31,7 @@ static constexpr AudioChannel DEFAULT_CHANNEL_COUNT = STEREO;
 static constexpr AudioChannelLayout DEFAULT_CHANNEL_LAYOUT = CH_LAYOUT_STEREO;
 }
 
-AudioSuiteMixerNode::AudioSuiteMixerNode()
+AudioSuiteMixerNode::AudioSuiteMixerNode(uint32_t threadCount)
     : AudioSuiteProcessNode(AudioNodeType::NODE_TYPE_AUDIO_MIXER,
           AudioFormat{{DEFAULT_CHANNEL_LAYOUT, DEFAULT_CHANNEL_COUNT}, DEFAULT_SAMPLE_FORMAT, DEFAULT_SAMPLE_RATE}),
       tmpOutput_(
