@@ -1907,7 +1907,8 @@ void AudioProcessInClientInner::CalcClientSpanInfo()
         return;
     }
 
-    if (!(processConfig_.ultraFastFlag & ULTRA_REQUESTED) && (processConfig_.ultraFastFlag & ULTRA_IMPLEMENTED)) {
+    if ((processConfig_.ultraFastFlag & ULTRA_REQUESTED) && (processConfig_.ultraFastFlag & ULTRA_IMPLEMENTED) &&
+        !(processConfig_.ultraFastFlag & ULTRA_CONCEDED)) {
         CalcClientSpanInUltraFastRoute();
     } else {
         CalcClientSpanBasedOnServerSize();
