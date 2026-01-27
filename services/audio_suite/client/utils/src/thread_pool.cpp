@@ -13,3 +13,72 @@
  * limitations under the License.
  */
 
+#include "thread_pool.h"
+#include <unistd.h>
+
+namespace OHOS {
+namespace AudioStandard {
+
+ThreadPool::ThreadPool(const std::string &name) : name_(name) {}
+
+ThreadPool::~ThreadPool()
+{
+    Stop();
+}
+
+void ThreadPool::SetMaxTaskNum(size_t n)
+{
+    maxTaskNum_ = (n == 0) ? 1 : n;
+}
+
+void ThreadPool::Start(size_t threadNum)
+{
+    Stop();
+    stop_ = false;
+    threadNum = (threadNum == 0) ? 1 : threadNum;
+    for (size_t i = 0; i < threadNum; ++i) {
+        workers_.emplace_back([this]() { Worker(); });
+    }
+}
+
+void ThreadPool::Stop()
+{
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        stop_ = true;
+    }
+    cond_.notify_all();
+    condFull_.notify_all();
+    for (auto &t : workers_) {
+        if (t.joinable()) {
+            t.join();
+        }
+    }
+    workers_.clear();
+    std::queue<std::function<void()>> empty;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        std::swap(taskQueue_, empty);
+    }
+}
+
+void ThreadPool::Worker()
+{
+    while (true) {
+        std::function<void()> task;
+        {
+            std::unique_lock<std::mutex> lock(mutex_);
+            cond_.wait(lock, [this]() { return stop_ || !taskQueue_.empty(); });
+            if (stop_ && taskQueue_.empty()) {
+                return;
+            }
+            task = std::move(taskQueue_.front());
+            taskQueue_.pop();
+            condFull_.notify_one();
+        }
+        task();
+    }
+}
+
+} // namespace AudioStandard
+} // namespace OHOS
