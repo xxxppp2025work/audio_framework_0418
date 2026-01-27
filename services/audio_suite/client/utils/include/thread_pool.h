@@ -13,3 +13,61 @@
  * limitations under the License.
  */
 
+#pragma once
+#include <condition_variable>
+#include <cstddef>
+#include <functional>
+#include <future>
+#include <mutex>
+#include <queue>
+#include <thread>
+#include <vector>
+
+namespace OHOS {
+namespace AudioStandard {
+
+class ThreadPool {
+public:
+    explicit ThreadPool(const std::string &name = "AudioSuitePullPool");
+    ~ThreadPool();
+
+    void Start(size_t threadNum);
+    void Stop();
+    void SetMaxTaskNum(size_t n);
+    template <class F, class... Args>
+    auto Submit(F &&f, Args &&... args) -> std::future<std::invoke_result_t<F, Args...>>
+    {
+        using Ret = std::invoke_result_t<F, Args...>;
+        auto task = std::make_shared<std::packaged_task<Ret()>>(std::bind(std::forward<F>(f), std::forward<Args>(args)...));
+
+        std::future<Ret> res = task->get_future();
+        {
+            std::unique_lock<std::mutex> lock(mutex_);
+            if (stop_) {
+                auto dummy = std::make_shared<std::packaged_task<Ret()>>(
+                    []() -> Ret { return Ret{}; }
+                );
+                return dummy->get_future();
+            }
+            condFull_.wait(lock, [this]() { return taskQueue_.size() < maxTaskNum_; });
+                taskQueue_.emplace([task]() { (*task)(); });
+        }
+        cond_.notify_one();
+        return res;
+    }
+
+private:
+    void Worker();
+
+    std::string name_;
+    std::vector<std::thread> workers_;
+    std::queue<std::function<void()>> taskQueue_;
+    std::mutex mutex_;
+    std::condition_variable cond_;
+    std::condition_variable condFull_;
+    bool stop_ {false};
+    size_t maxTaskNum_ {32};
+};
+
+} // namespace AudioStandard
+} // namespace OHOS
