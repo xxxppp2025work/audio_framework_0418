@@ -98,7 +98,7 @@ struct BasicBufferInfo {
     std::atomic<uint64_t> timeStamp;
 
     std::atomic<float> streamVolume;
-     
+
     std::atomic<uint32_t> beginDurationMs;
     std::atomic<uint32_t> durationMs;
     std::atomic<float> duckFactor;
@@ -169,7 +169,6 @@ public:
     static std::shared_ptr<OHAudioBufferBase> CreateFromRemote(uint32_t totalSizeInFrame,
         uint32_t byteSizePerFrame, AudioBufferHolder holder, int dataFd, int infoFd = INVALID_BUFFER_FD);
 
-    // idl
     bool Marshalling(Parcel &parcel) const override;
     static OHAudioBufferBase *Unmarshalling(Parcel &parcel);
 
@@ -430,6 +429,7 @@ private:
 
     SpanInfo *spanInfoList_ = nullptr;
 };
+
 } // namespace AudioStandard
 } // namespace OHOS
 #endif // OH_AUDIO_BUFFER_H
