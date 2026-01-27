@@ -18,6 +18,7 @@
 
 #include <memory>
 #include <mutex>
+#include <shared_mutex>
 #include "parcel.h"
 #include "audio_device_descriptor.h"
 #include "audio_stream_enum.h"
@@ -314,14 +315,42 @@ public:
         return false;
     }
 
-    void SetUltraFastFlag(const bool ultraFastFlag)
+    uint8_t GetUltraFastFlag()
     {
-        ultraFastStream_ = ultraFastFlag;
+        std::shared_lock<std::shared_mutex> lock(ultraFastFlagLock_);
+        return ultraFastFlag_;
     }
 
-    bool GetUltraFastFlag() const
+    void SetUltraFastRequested(bool fastRequested)
     {
-        return ultraFastStream_;
+        std::lock_guard<std::shared_mutex> lock(ultraFastFlagLock_);
+        if (fastRequested) {
+            ultraFastFlag_ |= ULTRA_REQUESTED;
+        } else {
+            ultraFastFlag_ &= ~ULTRA_REQUESTED;
+        }
+    }
+
+    bool IsUltraFastRequested()
+    {
+        std::shared_lock<std::shared_mutex> lock(ultraFastFlagLock_);
+        return (ultraFastFlag_ & ULTRA_REQUESTED) != 0;
+    }
+
+    void SetUltraFastImplemented(bool fastImplemented)
+    {
+        std::lock_guard<std::shared_mutex> lock(ultraFastFlagLock_);
+        if (fastImplemented) {
+            ultraFastFlag_ |= ULTRA_IMPLEMENTED;
+        } else {
+            ultraFastFlag_ &= ~ULTRA_IMPLEMENTED;
+        }
+    }
+
+    bool IsUltraFastImplemented()
+    {
+        std::shared_lock<std::shared_mutex> lock(ultraFastFlagLock_);
+        return (ultraFastFlag_ & ULTRA_IMPLEMENTED) != 0;
     }
 
     int32_t GetRealUid() const;
@@ -337,7 +366,8 @@ private:
     void DumpDeviceAttrs(std::string &dumpString);
 
     std::mutex lock_;
-    bool ultraFastStream_ = false;
+    std::shared_mutex ultraFastFlagLock_;
+    uint8_t ultraFastFlag_ = ULTRA_NONE;
 };
 } // namespace AudioStandard
 } // namespace OHOS

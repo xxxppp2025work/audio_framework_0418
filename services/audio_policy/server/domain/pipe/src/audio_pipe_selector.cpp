@@ -423,7 +423,7 @@ void AudioPipeSelector::ScanPipeListForStreamDesc(std::vector<std::shared_ptr<Au
 {
     CHECK_AND_RETURN_LOG(streamDesc != nullptr, "streamDesc is nullptr");
     streamDesc->routeFlag_ = GetRouteFlagByStreamDesc(streamDesc);
-    ProcessUltraFastWhenCreate(streamDesc);
+    // ProcessUltraFastWhenCreate(streamDesc);
 
     std::vector<std::shared_ptr<AudioStreamDescriptor>> streamsMoveToNormal;
     for (auto &pipeInfo : pipeInfoList) {
@@ -747,7 +747,7 @@ void AudioPipeSelector::ConvertStreamDescToPipeInfo(std::shared_ptr<AudioStreamD
     info.name_ = pipeInfoPtr->name_;
     info.InitAudioStreamInfo();
 
-    if (streamDesc->GetUltraFastFlag()) {
+    if (streamDesc->IsUltraFastRequested() && !AudioPipeManager::GetPipeManager()->HasRunningStream()) {
         info.SetUltraFastFlag(true);
     }
 }
@@ -891,6 +891,7 @@ bool AudioPipeSelector::FindExistingPipe(std::vector<std::shared_ptr<AudioPipeIn
             streamDesc->ResetToNormalRoute(false);
             return FindExistingPipe(selectedPipeInfoList, pipeInfoPtr, streamDesc, streamPropInfo);
         }
+        CheckAndChooseFastPipe(streamDesc, pipeInfo);
 
         pipeInfo->streamDescriptors_.push_back(streamDesc);
         pipeInfo->streamDescMap_[streamDesc->sessionId_] = streamDesc;
@@ -978,22 +979,16 @@ int32_t AudioPipeSelector::SetCustomAudioMix(const std::string &zoneName, const 
 #endif
 }
 
-void AudioPipeSelector::ProcessUltraFastWhenCreate(const std::shared_ptr<AudioStreamDescriptor> &streamDesc)
+void AudioPipeSelector::CheckAndChooseFastPipe(const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
+    const std::shared_ptr<AudioPipeInfo> &pipeInfo)
 {
-    CHECK_AND_RETURN_LOG(streamDesc != nullptr, "streamDesc is nullptr");
-    CHECK_AND_RETURN(streamDesc->GetUltraFastFlag());
-    bool hasRunningStream = AudioPipeManager::GetPipeManager()->HasRunningStream();
-    if (hasRunningStream) {
-        AUDIO_INFO_LOG("Other stream is running, session %{public}u cannot use ultra fast mode",
-            streamDesc->sessionId_);
-        streamDesc->SetUltraFastFlag(false);
-        return;
-    }
-    bool hasFastOutputPipe = AudioPipeManager::GetPipeManager()->HasFastOutputPipe();
-    if (hasFastOutputPipe) {
-        AUDIO_INFO_LOG("Fast output pipe exists, session %{public}u cannot use ultra fast mode",
-            streamDesc->sessionId_);
-        streamDesc->SetUltraFastFlag(false);
+    CHECK_AND_RETURN_LOG(streamDesc != nullptr && pipeInfo != nullptr, "streamDesc or pipeInfo is nullptr");
+    CHECK_AND_RETURN(pipeInfo->GetRoute() & AUDIO_OUTPUT_FLAG_FAST);
+    // Only the pipe is ultra fast and no stream is using it, the new stream can use ultra fast mode
+    if (pipeInfo->GetUltraFastFlag() && !pipeInfo->HasStream()) {
+        streamDesc->SetUltraFastImplemented(true);
+    } else {
+        streamDesc->SetUltraFastImplemented(false);
     }
 }
 } // namespace AudioStandard
