@@ -109,7 +109,7 @@ napi_value SetAudioTrackSilent(napi_env env, napi_callback_info info)
     napi_valuetype type;
     napi_typeof(env, argv[NAPI_ARGV_INDEX_0], &type);
     bool isArray;
-    if (ProcessIsArray(env, argv, type, isArray)) return nullptr;
+    if (ProcessIsArray(env, argv, type, isArray)) { return nullptr; }
     uint32_t trackIdsLength;
     napi_get_array_length(env, argv[NAPI_ARGV_INDEX_0], &trackIdsLength);
     std::vector<std::string> trackIds;
@@ -127,10 +127,10 @@ napi_value SetAudioTrackSilent(napi_env env, napi_callback_info info)
         napi_get_value_string_utf8(env, element, str, sizeof(str), &strLength);
         trackIds.push_back(std::string(str, strLength));
     }
-    if (IsTypeOrArray(env, argv, type, isArray)) return nullptr;
+    if (IsTypeOrArray(env, argv, type, isArray)) { return nullptr; }
     uint32_t isSilentLength;
     napi_get_array_length(env, argv[NAPI_ARGV_INDEX_1], &isSilentLength);
-    if (IsNotEquels(env, argv, trackIdsLength, isSilentLength)) return nullptr;
+    if (IsNotEquels(env, argv, trackIdsLength, isSilentLength)) { return nullptr; }
     std::vector<bool> isSilents;
     for (uint32_t i = 0; i < isSilentLength; i++) {
         napi_value element;

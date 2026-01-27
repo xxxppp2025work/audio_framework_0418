@@ -137,7 +137,7 @@ bool GetAudioProperties(OH_AVFormat *trackFormat, int32_t* sampleRate, int32_t* 
 void GetPcmBuffer(OH_AVDemuxer *&demuxer, uint32_t &trackIndex, OH_AVBuffer *&pcmBuffer,
                   std::shared_ptr<char> &totalBuffer, OH_AVCodecBufferAttr &info)
 {
-     int32_t ret;
+    int32_t ret;
     while (true) {
         ret = OH_AVDemuxer_ReadSampleBuffer(demuxer, trackIndex, pcmBuffer);
         if (ret == AV_ERR_OK) {
@@ -168,7 +168,7 @@ void ReadTrackSamples(OH_AVDemuxer *demuxer, uint32_t trackIndex, int bufferSize
     if (OH_AVDemuxer_SelectTrackByID(demuxer, trackIndex) != AV_ERR_OK) {
         OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, INPUT_TAG, "select audio track failed: %{public}d", trackIndex);
     }
-    if (bufferSize <= 0) return;
+    if (bufferSize <= 0) { return; }
     OH_AVBuffer *pcmBuffer = OH_AVBuffer_Create(bufferSize);
     if (pcmBuffer == nullptr) {
         OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, INPUT_TAG, "create pcmBuffer failed");
@@ -355,10 +355,6 @@ void ProcessCallBack(void *&audioData, int32_t &audioDataSize, std::string &inpu
         if (value.startTime > (track->currentTime + oneAudioTime)) {
             continue;
         }
-        OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
-                     "audioEditTest WriteDataCallBack startTime: %{public}d, endTime: : %{public}d, currentTime: "
-                     "%{public}d, oneAudioTime: %{public}d, audioDataSize: %{public}d",
-                     value.startTime, value.endTime, track->currentTime, oneAudioTime, audioDataSize);
         // Obtain the key of g_writeDataBufferMap.
         std::string bufferMapKey = inputId;
         if (value.startTime > 0) {
