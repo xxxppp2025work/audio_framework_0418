@@ -72,17 +72,17 @@ napi_value SetAudioTrackSilent(napi_env env, napi_callback_info info)
         delete [] argv;
         return nullptr;
     }
-    bool is_array;
-    napi_is_array(env, argv[NAPI_ARGV_INDEX_0], &is_array);
-    if (!is_array) {
+    bool isArray;
+    napi_is_array(env, argv[NAPI_ARGV_INDEX_0], &isArray);
+    if (!isArray) {
         napi_throw_type_error(env, "EINVAL", "trackIds must be an array");
         delete [] argv;
         return nullptr;
     }
-    uint32_t trackIds_length;
-    napi_get_array_length(env, argv[NAPI_ARGV_INDEX_0], &trackIds_length);
+    uint32_t trackIdsLength;
+    napi_get_array_length(env, argv[NAPI_ARGV_INDEX_0], &trackIdsLength);
     std::vector<std::string> trackIds;
-    for (uint32_t i = 0; i < trackIds_length; i++) {
+    for (uint32_t i = 0; i < trackIdsLength; i++) {
         napi_value element;
         napi_get_element(env, argv[NAPI_ARGV_INDEX_0], i, &element);
         napi_typeof(env, element, &type);
@@ -92,9 +92,9 @@ napi_value SetAudioTrackSilent(napi_env env, napi_callback_info info)
             return nullptr;
         }
         char str[1024];
-        size_t str_length;
-        napi_get_value_string_utf8(env, element, str, sizeof(str), &str_length);
-        trackIds.push_back(std::string(str, str_length));
+        size_t strLength;
+        napi_get_value_string_utf8(env, element, str, sizeof(str), &strLength);
+        trackIds.push_back(std::string(str, strLength));
     }
     napi_typeof(env, argv[NAPI_ARGV_INDEX_1], &type);
     if (type != napi_object) {
@@ -102,21 +102,21 @@ napi_value SetAudioTrackSilent(napi_env env, napi_callback_info info)
         delete [] argv;
         return nullptr;
     }
-    napi_is_array(env, argv[NAPI_ARGV_INDEX_1], &is_array);
-    if (!is_array) {
+    napi_is_array(env, argv[NAPI_ARGV_INDEX_1], &isArray);
+    if (!isArray) {
         napi_throw_type_error(env, "EINVAL", "isSilents must be an array");
         delete [] argv;
         return nullptr;
     }
-    uint32_t isSilent_length;
-    napi_get_array_length(env, argv[NAPI_ARGV_INDEX_1], &isSilent_length);
-    if (trackIds_length != isSilent_length) {
+    uint32_t isSilentLength;
+    napi_get_array_length(env, argv[NAPI_ARGV_INDEX_1], &isSilentLength);
+    if (trackIdsLength != isSilentLength) {
         napi_throw_error(env, "EINVAL", "Arrays must be the same length");
         delete [] argv;
         return nullptr;
     }
     std::vector<bool> isSilents;
-    for (uint32_t i = 0; i < isSilent_length; i++) {
+    for (uint32_t i = 0; i < isSilentLength; i++) {
         napi_value element;
         napi_get_element(env, argv[NAPI_ARGV_INDEX_1], i, &element);
         napi_typeof(env, element, &type);
@@ -154,16 +154,16 @@ napi_value AddAudioAsset(napi_env env, napi_callback_info info)
         delete [] argv;
         return {};
     }
-    bool is_array;
-    napi_is_array(env, argv[NAPI_ARGV_INDEX_3], &is_array);
-    if (!is_array) {
+    bool isArray;
+    napi_is_array(env, argv[NAPI_ARGV_INDEX_3], &isArray);
+    if (!isArray) {
         napi_throw_type_error(env, "EINVAL", "indexs must be an array");
         delete [] argv;
         return {};
     }
-    uint32_t trackIds_length;
-    napi_get_array_length(env, argv[NAPI_ARGV_INDEX_3], &trackIds_length);
-    std::vector<long> indexs = ParseLongArray(env, argv[NAPI_ARGV_INDEX_3], trackIds_length);
+    uint32_t trackIdsLength;
+    napi_get_array_length(env, argv[NAPI_ARGV_INDEX_3], &trackIdsLength);
+    std::vector<long> indexs = ParseLongArray(env, argv[NAPI_ARGV_INDEX_3], trackIdsLength);
     if (indexs.empty() || indexs.size() < UINT_2) {
         napi_throw_type_error(env, "EINVAL", "Failed to parse indexs");
         delete [] argv;

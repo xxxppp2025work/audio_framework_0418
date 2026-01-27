@@ -7,7 +7,8 @@
 #include <js_native_api_types.h>
 
 // 注册回调，获取音频播放的finished的值
-napi_value RegisterFinishedCallback(napi_env env, napi_callback_info info) {
+napi_value RegisterFinishedCallback(napi_env env, napi_callback_info info)
+{
     size_t argc = 1;
     napi_value args[1];
     napi_value callback;
@@ -28,7 +29,8 @@ napi_value RegisterFinishedCallback(napi_env env, napi_callback_info info) {
     return result;
 }
 
-napi_value RegisterStringCallback(napi_env env, napi_callback_info info) {
+napi_value RegisterStringCallback(napi_env env, napi_callback_info info)
+{
     size_t argc = 1;
     napi_value args[1];
     napi_value callback;
@@ -49,7 +51,8 @@ napi_value RegisterStringCallback(napi_env env, napi_callback_info info) {
     return result;
 }
 
-napi_value RegisterAudioCacheCallback(napi_env env, napi_callback_info info) {
+napi_value RegisterAudioCacheCallback(napi_env env, napi_callback_info info)
+{
     size_t argc = 1;
     napi_value args[1];
     napi_value callback;
@@ -70,7 +73,8 @@ napi_value RegisterAudioCacheCallback(napi_env env, napi_callback_info info) {
     return result;
 }
 
-napi_value RegisterAudioFormatCallback(napi_env env, napi_callback_info info) {
+napi_value RegisterAudioFormatCallback(napi_env env, napi_callback_info info)
+{
     size_t argc = 1;
     napi_value args[1];
     napi_value callback;

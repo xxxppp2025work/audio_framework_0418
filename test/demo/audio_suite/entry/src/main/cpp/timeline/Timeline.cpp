@@ -133,7 +133,7 @@ bool Timeline::SetAudioTrackSilent(const std::vector<std::string>& trackIds, con
 }
 
 // 获取音频的时长(ms)
-long getIndexMultiple(int channels, int bitsPerSample)
+long GetIndexMultiple(int channels, int bitsPerSample)
 {
     int bits = UINT_1;
     switch (bitsPerSample) {
@@ -201,7 +201,7 @@ bool Timeline::AddAudioAsset(const std::string &trackId, AudioAsset &asset, long
         return false;
     }
 
-    int indexMultiple = getIndexMultiple(assetIt->second.channels, assetIt->second.bitsPerSample);
+    int indexMultiple = GetIndexMultiple(assetIt->second.channels, assetIt->second.bitsPerSample);
     if (indexMultiple != 0 && startIndex % indexMultiple != 0) {
         startIndex = (startIndex / indexMultiple + 1) * indexMultiple;
     }
@@ -507,11 +507,11 @@ bool Timeline::DeleteAudioAssetEffectNode(const std::string& trackId, const long
     return false;
 }
 
-void Timeline::ResetCurrent(const long currentTime)
+void Timeline::ResetCurrent(const long currentTimeTemp)
 {
     for (auto& pair : audioTrackMap) {
         auto& track = pair.second;
         // 给 currentTime 重新赋值，这里假设我们将其设置为 maxEndTime
-        track.currentTime = currentTime;
+        track.currentTime = currentTimeTemp;
     }
 }

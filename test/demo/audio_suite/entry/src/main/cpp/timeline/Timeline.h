@@ -58,7 +58,7 @@ public:
     bool CopyAudioAsset(const std::string& trackId, const std::string& srcAssetId, const std::string& copyAssetId);
     bool SplitAudioAsset(const std::string& trackId, const std::string& srcAssetId, long splitTime,
                          const std::string& splitLeftAssetId, const std::string& splitRightAssetId);
-    // PcmBuffer Operation 
+    // PcmBuffer Operation
     bool GetPcmBuffer(void* pcmBuffer, const std::string& trackId, const long startTime);
     
     void ResetCurrent(const long currentTime);

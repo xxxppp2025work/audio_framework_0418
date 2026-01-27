@@ -53,22 +53,22 @@ napi_status ParseArguments(napi_env env, napi_callback_info info, AudioParams &p
         delete [] argv;
         return napi_object_expected;
     }
-    bool is_array;
-    napi_is_array(env, argv[ARG_0], &is_array);
-    if (!is_array) {
+    bool sArray;
+    napi_is_array(env, argv[ARG_0], &sArray);
+    if (!sArray) {
         napi_throw_type_error(env, "EINVAL", "nodeIds must be an array");
         delete [] argv;
         return napi_array_expected;
     }
-    uint32_t nodeIds_length;
-    napi_get_array_length(env, argv[ARG_0], &nodeIds_length);
-    if (nodeIds_length != NODE_IDS_LENGTH) {
+    uint32_t nodeIdsLength;
+    napi_get_array_length(env, argv[ARG_0], &nodeIdsLength);
+    if (nodeIdsLength != NODE_IDS_LENGTH) {
         napi_throw_type_error(env, "EINVAL", "nodeIds length not equal 3");
         delete [] argv;
         return napi_invalid_arg;
     }
     std::vector<std::string> nodeIds;
-    for (uint32_t i = 0; i < nodeIds_length; i++) {
+    for (uint32_t i = 0; i < nodeIdsLength; i++) {
         napi_value element;
         napi_get_element(env, argv[ARG_0], i, &element);
         napi_typeof(env, element, &type);
@@ -84,9 +84,6 @@ napi_status ParseArguments(napi_env env, napi_callback_info info, AudioParams &p
     params.inputId = nodeIds[INPUT_ID_INDEX];
     params.outputId = nodeIds[OUTPUT_ID_INDEX];
     params.mixerId = nodeIds[MIXER_ID_INDEX];
-    OH_LOG_Print(LOG_APP, LOG_WARN, GLOBAL_RESMGR, INPUT_TAG,
-        "inputId: %{public}s, outputId: %{public}s, mixerId: %{public}s",
-        params.inputId.c_str(), params.outputId.c_str(), params.mixerId.c_str());
     napi_status status = napi_get_value_uint32(env, argv[ARG_1], &params.fd);
     status = napi_get_value_uint32(env, argv[ARG_2], &params.fileLength);
     status = napi_get_value_int64(env, argv[ARG_3], &params.startTime);
@@ -178,6 +175,7 @@ void ReadTrackSamples(OH_AVDemuxer *demuxer, uint32_t trackIndex, int bufferSize
         } else {
             OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
                 "get pcmBuffer failed, ret: %{public}d, trackIndex: %{public}d", ret, trackIndex);
+            break;
         }
     }
     runAudioWaveThread(format, totalBuffer);
@@ -336,9 +334,20 @@ bool CheckParameters(OH_AudioNode *audioNode, void *audioData, bool *finished)
     return true;
 }
 
-int32_t WriteDataCallBack(OH_AudioNode *audioNode, void *userData, void *audioData,
-    int32_t audioDataSize, bool *finished)
+void UpdateCurrentTimeAndFinished(bool *&finished, AudioTrack *&track, long &oneAudioTime)
 {
+    track->currentTime = track->currentTime + oneAudioTime;
+    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
+                 "audioEditTest WriteDataCallBack track->currentTime: %{public}d, maxEndTime: %{public}d, "
+                 "oneAudioTime: %{public}d",
+                 track->currentTime, track->maxEndTime, oneAudioTime);
+    if (track->currentTime >= track->maxEndTime) {
+        *finished = true;
+    }
+}
+
+int32_t WriteDataCallBack(OH_AudioNode *audioNode, void *userData, void *audioData, int32_t audioDataSize,
+                          bool *finished) {
     if (!CheckParameters(audioNode, audioData, finished)) {
         return 0;
     }
@@ -424,14 +433,7 @@ int32_t WriteDataCallBack(OH_AudioNode *audioNode, void *userData, void *audioDa
             std::min(value.currentPcmBufferIndex + actualDataSize, value.pcmBufferLength);
     }
     // 更新 track->currentTime
-    track->currentTime = track->currentTime + oneAudioTime;
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
-                 "audioEditTest WriteDataCallBack track->currentTime: %{public}d, maxEndTime: %{public}d, "
-                 "oneAudioTime: %{public}d",
-                 track->currentTime, track->maxEndTime, oneAudioTime);
-    if (track->currentTime >= track->maxEndTime) {
-        *finished = true;
-    }
+    UpdateCurrentTimeAndFinished(finished, track, oneAudioTime);
     return audioDataSize;
 }
 
@@ -596,7 +598,7 @@ void waveThread(const AudioFormat& format, const std::shared_ptr<char>& totalBuf
     int bytesPerSample = UINT_0;
     switch (format.bitsPerSample) {
         case UINT_0:
-            bytesPerSample = UINT_1; 
+            bytesPerSample = UINT_1;
             break;
         case UINT_1:
             bytesPerSample = UINT_2;

@@ -295,7 +295,8 @@ void ConvertToFloat(int format, unsigned inputSampleCount, void *src, float *dst
 void ConvertFromU8ToFloat(unsigned n, const uint8_t *a, float *b)
 {
     for (; n > 0; n--, a++, b++) {
-        *b = (float)(*a - (uint8_t)0x80U) * (1.0 / 0x80U);
+//        *b = (float)(*a - (uint8_t)0x80U) * (1.0 / 0x80U);
+         *b = static_cast<float>(*a - 0x80U) * (1.0f / 128.0f);
     }
 }
 
@@ -325,7 +326,9 @@ void ConvertFrom32BitToFloat(unsigned n, const int32_t *a, float *b)
 
 uint32_t Read24Bit(const uint8_t *p)
 {
-    return ((uint32_t)p[BIT_DEPTH_TWO] << BIT_16) | ((uint32_t)p[1] << BIT_8) | ((uint32_t)p[0]);
+//    return ((uint32_t)p[BIT_DEPTH_TWO] << BIT_16) | ((uint32_t)p[1] << BIT_8) | ((uint32_t)p[0]);
+    return (static_cast<uint32_t>(p[BIT_DEPTH_TWO]) << BIT_16) | (static_cast<uint32_t>(p[1]) << BIT_8) |
+           (static_cast<uint32_t>(p[0]));
 }
 
 void SetAudioFormat(const int sampleRate, const int channels, const int bitsPerSample)
@@ -370,7 +373,7 @@ long GetAudioDuration(long pcmDataLength, int sampleRate, int channels, int bits
         default:
             bits = UINT_1;
     }
-    if (channels != UINT_0 && bits != UINT_0 && sampleRate != UINT_0) {
+    if (channels != 0 && bits != 0 && sampleRate != 0) {
         return pcmDataLength * 1000 / channels / bits / sampleRate;
     }
     return UINT_0;
