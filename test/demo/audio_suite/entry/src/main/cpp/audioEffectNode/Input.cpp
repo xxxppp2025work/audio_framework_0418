@@ -138,7 +138,8 @@ void GetPcmBuffer(OH_AVDemuxer *&demuxer, uint32_t &trackIndex, OH_AVBuffer *&pc
                   std::shared_ptr<char> &totalBuffer, OH_AVCodecBufferAttr &info)
 {
     int32_t ret;
-    while (true) {
+    bool flag = true;
+    while (flag) {
         ret = OH_AVDemuxer_ReadSampleBuffer(demuxer, trackIndex, pcmBuffer);
         if (ret == AV_ERR_OK) {
             OH_AVBuffer_GetBufferAttr(pcmBuffer, &info);
@@ -148,11 +149,12 @@ void GetPcmBuffer(OH_AVDemuxer *&demuxer, uint32_t &trackIndex, OH_AVBuffer *&pc
                       totalBuffer.get() + g_totalSize);
             g_totalSize += info.size;
             if (info.flags == OH_AVCodecBufferFlags::AVCODEC_BUFFER_FLAGS_EOS) {
-                break;
+                flag = false;
             }
         } else {
             OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
                          "get pcmBuffer failed, ret: %{public}d, trackIndex: %{public}d", ret, trackIndex);
+            break;
         }
     }
 }
