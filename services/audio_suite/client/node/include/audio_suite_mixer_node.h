@@ -38,11 +38,11 @@ protected:
     std::vector<AudioSuitePcmBuffer*>& ReadProcessNodePreOutputData() override;
 
 private:
+    std::unique_ptr<ThreadPool> pullThreadPool_;
     int32_t InitAudioLimiter();
     std::unique_ptr<AudioLimiter> limiter_ = nullptr;
     AudioSuitePcmBuffer tmpOutput_;
     AudioSuitePcmBuffer mixerOutput_;
-    std::unique_ptr<ThreadPool> pullThreadPool_;
     void StopPullPool();
 };
 
