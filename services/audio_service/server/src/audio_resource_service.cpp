@@ -22,7 +22,7 @@
 #include "rtg_interface.h"
 #include "audio_errors.h"
 #include "audio_utils.h"
-#include "iaudio_workgroup_callback.h"
+#include "audio_workgroup_callback_proxy.h"
 #include "audio_workgroup_callback.h"
 #include "audio_schedule.h"
 
