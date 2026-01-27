@@ -321,6 +321,12 @@ public:
         return ultraFastFlag_;
     }
 
+    void ResetUltraFastFlag()
+    {
+        std::lock_guard<std::shared_mutex> lock(ultraFastFlagLock_);
+        ultraFastFlag_ = ULTRA_NONE;
+    }
+
     void SetUltraFastRequested(bool fastRequested)
     {
         std::lock_guard<std::shared_mutex> lock(ultraFastFlagLock_);
@@ -351,22 +357,6 @@ public:
     {
         std::shared_lock<std::shared_mutex> lock(ultraFastFlagLock_);
         return (ultraFastFlag_ & ULTRA_IMPLEMENTED) != 0;
-    }
-
-    void SetUltraFastConceded(bool fastImplemented)
-    {
-        std::lock_guard<std::shared_mutex> lock(ultraFastFlagLock_);
-        if (fastImplemented) {
-            ultraFastFlag_ |= ULTRA_CONCEDED;
-        } else {
-            ultraFastFlag_ &= ~ULTRA_CONCEDED;
-        }
-    }
-
-    bool IsUltraFastConceded()
-    {
-        std::shared_lock<std::shared_mutex> lock(ultraFastFlagLock_);
-        return (ultraFastFlag_ & ULTRA_CONCEDED) != 0;
     }
 
     int32_t GetRealUid() const;

@@ -229,7 +229,7 @@ private:
 
     void CalcClientSpanBasedOnServerSize();
 
-    void CalcClientSpanInUltraFastRoute();
+    void CalcDefaultClientSpanSize();
 private:
     static constexpr int64_t MILLISECOND_PER_SECOND = 1000; // 1000ms
     static constexpr int64_t ONE_MILLISECOND_DURATION = 1000000; // 1ms
@@ -1907,9 +1907,8 @@ void AudioProcessInClientInner::CalcClientSpanInfo()
         return;
     }
 
-    if ((processConfig_.ultraFastFlag & ULTRA_REQUESTED) && (processConfig_.ultraFastFlag & ULTRA_IMPLEMENTED) &&
-        !(processConfig_.ultraFastFlag & ULTRA_CONCEDED)) {
-        CalcClientSpanInUltraFastRoute();
+    if (!(processConfig_.ultraFastFlag & ULTRA_REQUESTED) && (processConfig_.ultraFastFlag & ULTRA_IMPLEMENTED)) {
+        CalcDefaultClientSpanSize();
     } else {
         CalcClientSpanBasedOnServerSize();
     }
@@ -1917,11 +1916,11 @@ void AudioProcessInClientInner::CalcClientSpanInfo()
 
 void AudioProcessInClientInner::CalcClientSpanBasedOnServerSize()
 {
-    clientSpanSizeInByte_ = spanSizeInFrame_ * clientByteSizePerFrame_;
     clientSpanSizeInFrame_ = spanSizeInFrame_;
+    clientSpanSizeInByte_ = spanSizeInFrame_ * clientByteSizePerFrame_;
 }
 
-void AudioProcessInClientInner::CalcClientSpanInUltraFastRoute()
+void AudioProcessInClientInner::CalcDefaultClientSpanSize()
 {
     clientSpanSizeInFrame_ =
         DEFAULT_FAST_SPAN_SIZE_INT_IN_MS * processConfig_.streamInfo.samplingRate / AUDIO_MS_PER_SECOND;

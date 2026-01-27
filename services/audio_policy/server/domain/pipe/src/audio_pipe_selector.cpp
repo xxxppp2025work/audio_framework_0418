@@ -423,7 +423,6 @@ void AudioPipeSelector::ScanPipeListForStreamDesc(std::vector<std::shared_ptr<Au
 {
     CHECK_AND_RETURN_LOG(streamDesc != nullptr, "streamDesc is nullptr");
     streamDesc->routeFlag_ = GetRouteFlagByStreamDesc(streamDesc);
-    // ProcessUltraFastWhenCreate(streamDesc);
 
     std::vector<std::shared_ptr<AudioStreamDescriptor>> streamsMoveToNormal;
     for (auto &pipeInfo : pipeInfoList) {
@@ -859,7 +858,7 @@ bool AudioPipeSelector::IsNeedTempMoveToNormal(std::shared_ptr<AudioStreamDescri
 }
 
 bool AudioPipeSelector::FindExistingPipe(std::vector<std::shared_ptr<AudioPipeInfo>> &selectedPipeInfoList,
-    const std::shared_ptr<AdapterPipeInfo> &pipeInfoPtr, const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
+    const std::shared_ptr<AdapterPipeInfo> &pipeInfoPtr, std::shared_ptr<AudioStreamDescriptor> &streamDesc,
     const std::shared_ptr<PipeStreamPropInfo> &streamPropInfo)
 {
     for (auto &pipeInfo : selectedPipeInfoList) {
@@ -891,7 +890,7 @@ bool AudioPipeSelector::FindExistingPipe(std::vector<std::shared_ptr<AudioPipeIn
             streamDesc->ResetToNormalRoute(false);
             return FindExistingPipe(selectedPipeInfoList, pipeInfoPtr, streamDesc, streamPropInfo);
         }
-        CheckAndChooseFastPipe(streamDesc, pipeInfo);
+        MatchUltraFastPipe(pipeInfo, streamDesc);
 
         pipeInfo->streamDescriptors_.push_back(streamDesc);
         pipeInfo->streamDescMap_[streamDesc->sessionId_] = streamDesc;
@@ -919,14 +918,8 @@ void AudioPipeSelector::MatchUltraFastPipe(const std::shared_ptr<AudioPipeInfo> 
     std::shared_ptr<AudioStreamDescriptor> &streamDesc)
 {
     CHECK_AND_RETURN(streamDesc != nullptr && pipeInfo != nullptr, "streamDesc or pipeInfo is nullptr");
-    CHECK_AND_RETURN(!(pipeInfo->GetRoute() & AUDIO_OUTPUT_FLAG_FAST));
-    if (pipeInfo->GetUltraFastFlag()) {
-        streamDesc->SetUltraFastImplemented(true);
-        streamDesc->SetUltraFastConceded(!pipeInfo->streamDescriptors_.empty());
-    } else {
-        streamDesc->SetUltraFastImplemented(false);
-        streamDesc->SetUltraFastConceded(false);
-    }
+    CHECK_AND_RETURN(pipeInfo->GetRoute() & AUDIO_OUTPUT_FLAG_FAST);
+    streamDesc->SetUltraFastImplemented(pipeInfo->GetUltraFastFlag());
 }
 
 bool AudioPipeSelector::IsPipeFormatMatch(const std::shared_ptr<PipeStreamPropInfo> &streamPropInfo,
@@ -991,19 +984,6 @@ int32_t AudioPipeSelector::SetCustomAudioMix(const std::string &zoneName, const 
 #else
     return SUCCESS;
 #endif
-}
-
-void AudioPipeSelector::CheckAndChooseFastPipe(const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
-    const std::shared_ptr<AudioPipeInfo> &pipeInfo)
-{
-    CHECK_AND_RETURN_LOG(streamDesc != nullptr && pipeInfo != nullptr, "streamDesc or pipeInfo is nullptr");
-    CHECK_AND_RETURN(pipeInfo->GetRoute() & AUDIO_OUTPUT_FLAG_FAST);
-    // Only the pipe is ultra fast and no stream is using it, the new stream can use ultra fast mode
-    if (pipeInfo->GetUltraFastFlag() && !pipeInfo->HasStream()) {
-        streamDesc->SetUltraFastImplemented(true);
-    } else {
-        streamDesc->SetUltraFastImplemented(false);
-    }
 }
 } // namespace AudioStandard
 } // namespace OHOS
