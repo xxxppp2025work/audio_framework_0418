@@ -162,8 +162,6 @@ void GetPcmBuffer(OH_AVDemuxer *&demuxer, uint32_t &trackIndex, OH_AVBuffer *&pc
 void ReadTrackSamples(OH_AVDemuxer *demuxer, uint32_t trackIndex, int bufferSize, std::string inputId,
                       AudioFormat format)
 {
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
-                 "ReadTrackSamples start, bufferSize: %{public}d, inputId: %{public}s", bufferSize, inputId.c_str());
     g_totalSize = 0;
     g_totalBuff = nullptr;
     // Add Decapsulation Track
