@@ -26,7 +26,6 @@ using namespace testing::ext;
 
 namespace OHOS {
 namespace AudioStandard {
-static sptr<AudioServer> audioServer;
 
 class AudioServerUnitTest : public testing::Test {
 public:
