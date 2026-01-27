@@ -633,6 +633,12 @@ enum AudioLoopbackEqualizerPreset {
     EQUALIZER_PRESET_BRIGHT = 3,
 };
 
+enum UltraFastFlags : uint8_t {
+    ULTRA_NONE = 0,
+    ULTRA_REQUESTED = 1 << 0,
+    ULTRA_IMPLEMENTED = 1 << 1,
+};
+
 struct AudioRendererInfo : public Parcelable {
     ContentType contentType = CONTENT_TYPE_UNKNOWN;
     StreamUsage streamUsage = STREAM_USAGE_UNKNOWN;
@@ -665,7 +671,7 @@ struct AudioRendererInfo : public Parcelable {
     bool toneFlag = false;
     bool keepRunning = false;
     bool isStatic = false;
-    bool isUltraFast = false;
+    uint8_t ultraFastFlag = ULTRA_NONE;
 
     AudioRendererInfo() {}
     AudioRendererInfo(ContentType contentTypeIn, StreamUsage streamUsageIn, int32_t rendererFlagsIn)
@@ -1376,7 +1382,7 @@ struct AudioProcessConfig : public Parcelable {
 
     DeviceType deviceType = DEVICE_TYPE_INVALID;
 
-    bool isUltraFast = false;
+    uint8_t ultraFastFlag = false;
 
     bool isInnerCapturer = false;
 
@@ -1434,7 +1440,7 @@ struct AudioProcessConfig : public Parcelable {
         parcel.WriteInt32(deviceType);
 
         // Renderer only
-        parcel.WriteBool(isUltraFast);
+        parcel.WriteUint8(ultraFastFlag);
 
         // Recorder only
         parcel.WriteBool(isInnerCapturer);
@@ -1497,7 +1503,7 @@ struct AudioProcessConfig : public Parcelable {
         config->deviceType = static_cast<DeviceType>(parcel.ReadInt32());
 
         // Renderer only
-        config->isUltraFast = parcel.ReadBool();
+        config->ultraFastFlag = parcel.ReadUint8();
 
         // Recorder only
         config->isInnerCapturer = parcel.ReadBool();

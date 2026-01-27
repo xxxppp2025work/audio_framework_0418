@@ -105,10 +105,10 @@ private:
         const std::shared_ptr<AudioPipeInfo> &pipeInfo, const std::string &adapterName);
     void CheckIfConcedeExisting(ConcurrencyAction &action, const std::shared_ptr<AudioStreamDescriptor> &existingStream,
         const std::shared_ptr<AudioStreamDescriptor> &incomingStream);
-    void ProcessUltraFastWhenCreate(const std::shared_ptr<AudioStreamDescriptor> &streamDesc);
     void GetStreamPropInfoWithBusSelector(std::shared_ptr<AudioStreamDescriptor> &desc,
                                           std::shared_ptr<PipeStreamPropInfo> &info);
-
+    void CheckAndChooseFastPipe(const std::shared_ptr<AudioStreamDescriptor> &streamDesc,
+        const std::shared_ptr<AudioPipeInfo> &pipeInfo);
     AudioPolicyConfigManager& configManager_;
 };
 } // namespace AudioStandard
