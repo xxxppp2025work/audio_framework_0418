@@ -38,7 +38,8 @@ public:
     auto Submit(F &&f, Args &&... args) -> std::future<std::invoke_result_t<F, Args...>>
     {
         using Ret = std::invoke_result_t<F, Args...>;
-        auto task = std::make_shared<std::packaged_task<Ret()>>(std::bind(std::forward<F>(f), std::forward<Args>(args)...));
+        auto task =
+            std::make_shared<std::packaged_task<Ret()>>(std::bind(std::forward<F>(f), std::forward<Args>(args)...));
 
         std::future<Ret> res = task->get_future();
         {
@@ -49,8 +50,8 @@ public:
                 );
                 return dummy->get_future();
             }
-            condFull_.wait(lock, [this]() { return taskQueue_.size() < maxTaskNum_; });
-                taskQueue_.emplace([task]() { (*task)(); });
+            condFull_.wait(lock, [this]() { return taskQueue_.size() < maxTaskNum_; || stop_ });
+            taskQueue_.emplace([task]() { (*task)(); });
         }
         cond_.notify_one();
         return res;
