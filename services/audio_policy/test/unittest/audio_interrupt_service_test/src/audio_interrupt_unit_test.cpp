@@ -3979,17 +3979,17 @@ HWTEST_F(AudioInterruptUnitTest, AudioInterruptService_131, TestSize.Level1)
     streamActiveInterrupt.audioFocusType.streamType = STREAM_VOICE_COMMUNICATION;
     streamActiveInterrupt.streamId = streamSessionId;
  
-    int32_t ret = audioInterruptService->ActivateAudioInterrupt(0, activeInterrupt, false);
-    EXPECT_EQ(SUCCESS, ret);
+    auto ret = audioInterruptService->ActivateAudioInterrupt(0, activeInterrupt, false);
+    EXPECT_EQ(SUCCESS, ret.retCode);
 
     ret = audioInterruptService->ActivateAudioInterrupt(0, streamActiveInterrupt, false);
-    EXPECT_EQ(SUCCESS, ret);
+    EXPECT_EQ(SUCCESS, ret.retCode);
 
     ret = audioInterruptService->DeactivateAudioInterrupt(0, activeInterrupt);
-    EXPECT_EQ(SUCCESS, ret);
+    EXPECT_EQ(SUCCESS, ret.retCode);
 
     ret = audioInterruptService->DeactivateAudioInterrupt(0, streamActiveInterrupt);
-    EXPECT_EQ(SUCCESS, ret);
+    EXPECT_EQ(SUCCESS, ret.retCode);
 }
 
 /**
