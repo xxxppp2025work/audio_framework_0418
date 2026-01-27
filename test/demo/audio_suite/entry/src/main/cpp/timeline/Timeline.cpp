@@ -158,6 +158,24 @@ long GetIndexMultiple(int channels, int bitsPerSample)
     return  bits * channels;
 }
 
+bool Timeline::CheckIndex(long &startIndex, long &endIndex, std::string &oldKey)
+{
+    auto item = g_writeDataBufferMap.find(oldKey);
+    if (item == g_writeDataBufferMap.end()) {
+        OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, TAG,
+                     "addAudioAsset g_writeDataBufferMap failed, oldKey is not exist");
+        return true;
+    }
+    if (startIndex < 0 || startIndex > endIndex) {
+        OH_LOG_Print(
+            LOG_APP, LOG_ERROR, GLOBAL_RESMGR, TAG,
+            "addAudioAsset invalid index range: start=%{public}ld, end=%{public}ld, oldPcmdataSize: %{public}d",
+            startIndex, endIndex, item->second.size());
+        return true;
+    }
+    return false;
+}
+
 bool Timeline::AddAudioAsset(const std::string &trackId, AudioAsset &asset, long oldStartTime,
                              std::vector<long> &indexs, bool isCopyMultiple)
 {
@@ -179,46 +197,35 @@ bool Timeline::AddAudioAsset(const std::string &trackId, AudioAsset &asset, long
         oldKey = trackId.c_str() + std::to_string(oldStartTime);
     }
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "addAudioAsset key: %{public}s", oldKey.c_str());
+    if(CheckIndex(startIndex, endIndex, oldKey)) { return false; }
     auto item = g_writeDataBufferMap.find(oldKey);
-    if (item == g_writeDataBufferMap.end()) {
-        OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, TAG,
-                     "addAudioAsset g_writeDataBufferMap failed, oldKey is not exist");
-        return false;
-    }
-    if (startIndex < 0 || startIndex > endIndex) {
-        OH_LOG_Print(
-            LOG_APP, LOG_ERROR, GLOBAL_RESMGR, TAG,
-            "addAudioAsset invalid index range: start=%{public}ld, end=%{public}ld, oldPcmdataSize: %{public}d",
-            startIndex, endIndex, item->second.size());
-        return false;
-    }
     int indexMultiple = GetIndexMultiple(assetIt->second.channels, assetIt->second.bitsPerSample);
     if (indexMultiple != 0 && startIndex % indexMultiple != 0) {
-        startIndex = (startIndex / indexMultiple + 1) * indexMultiple;
+     startIndex = (startIndex / indexMultiple + 1) * indexMultiple;
     }
     // Extract data within a specified range
     if (endIndex >= item->second.size() && !isCopyMultiple) {
-        endIndex = item->second.size();
+     endIndex = item->second.size();
     }
     indexs[ARG_0] = startIndex;
     indexs[ARG_1] = endIndex;
     long endTime = asset.startTime + 1000 * (endIndex - startIndex) / assetIt->second.sampleRate /
-                                         assetIt->second.channels / GetBit(assetIt->second.bitsPerSample);
+                                      assetIt->second.channels / GetBit(assetIt->second.bitsPerSample);
     AudioAsset newAsset {
-        startTime: asset.startTime,
-        endTime: endTime,
-        pcmBufferLength: endIndex - startIndex,
-        sampleRate: assetIt->second.sampleRate,
-        channels: assetIt->second.channels,
-        bitsPerSample: assetIt->second.bitsPerSample,
+     startTime: asset.startTime,
+     endTime: endTime,
+     pcmBufferLength: endIndex - startIndex,
+     sampleRate: assetIt->second.sampleRate,
+     channels: assetIt->second.channels,
+     bitsPerSample: assetIt->second.bitsPerSample,
     };
     assetMap.emplace(asset.startTime, newAsset);
-   // Recalculate the maximum end time (to ensure absolute accuracy)
+    // Recalculate the maximum end time (to ensure absolute accuracy)
     long maxEnd = 0;
     for (const auto &[_, assetVal] : assetMap) {
-        if (assetVal.endTime > maxEnd) {
-            maxEnd = assetVal.endTime;
-        }
+     if (assetVal.endTime > maxEnd) {
+         maxEnd = assetVal.endTime;
+     }
     }
     it->second.maxEndTime = maxEnd;
     return true;
