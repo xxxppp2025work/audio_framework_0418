@@ -62,7 +62,6 @@ protected:
     InputPort<AudioSuitePcmBuffer *> inputStream_;
     virtual AudioSuitePcmBuffer* SignalProcess(const std::vector<AudioSuitePcmBuffer*>& inputs) = 0;
     virtual std::vector<AudioSuitePcmBuffer*>& ReadProcessNodePreOutputData();
-    std::vector<AudioSuitePcmBuffer*>& ReadProcessNodePreOutputData();
     std::unordered_set<std::shared_ptr<AudioNode>> finishedPrenodeSet;
     NodeParameter nodeParameter;
     // for dfx
