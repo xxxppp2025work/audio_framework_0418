@@ -637,6 +637,7 @@ enum UltraFastFlags : uint8_t {
     ULTRA_NONE = 0,
     ULTRA_REQUESTED = 1 << 0,
     ULTRA_IMPLEMENTED = 1 << 1,
+    ULTRA_CONCEDED = 1 << 2,
 };
 
 struct AudioRendererInfo : public Parcelable {

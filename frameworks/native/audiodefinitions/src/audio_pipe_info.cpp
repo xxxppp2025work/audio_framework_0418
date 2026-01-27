@@ -169,7 +169,7 @@ bool AudioPipeInfo::GetUltraFastFlag() const
 
 bool AudioPipeInfo::HasStream()
 {
-    return streamDescriptors_.size() > 0;
+    return !streamDescriptors_.empty();
 }
 } // AudioStandard
 } // namespace OHOS

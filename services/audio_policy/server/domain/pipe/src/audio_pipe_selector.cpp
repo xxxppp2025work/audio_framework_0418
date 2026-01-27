@@ -303,7 +303,7 @@ void AudioPipeSelector::ProcessNewPipeList(std::vector<std::shared_ptr<AudioPipe
         GetStreamPropInfoWithBusSelector(streamDesc, streamPropInfo);
         if (newPipeIter != newPipeInfoList.end()) {
             MatchRemoteOffloadPipe(streamPropInfo, *newPipeIter, streamDesc);
-
+            MatchUltraFastPipe(*newPipeIter, streamDesc);
             (*newPipeIter)->streamDescriptors_.push_back(streamDesc);
             (*newPipeIter)->streamDescMap_[streamDesc->sessionId_] = streamDesc;
             continue;
@@ -913,6 +913,20 @@ void AudioPipeSelector::MatchRemoteOffloadPipe(const std::shared_ptr<PipeStreamP
     AUDIO_INFO_LOG("existing mismatching remote offload pipe need to recreate to match music format");
     UpdatePipeInfoFromStreamProp(streamDesc, streamPropInfo, *pipeInfo);
     pipeInfo->pipeAction_ = PIPE_ACTION_RELOAD;
+}
+
+void AudioPipeSelector::MatchUltraFastPipe(const std::shared_ptr<AudioPipeInfo> &pipeInfo,
+    std::shared_ptr<AudioStreamDescriptor> &streamDesc)
+{
+    CHECK_AND_RETURN(streamDesc != nullptr && pipeInfo != nullptr, "streamDesc or pipeInfo is nullptr");
+    CHECK_AND_RETURN(!(pipeInfo->GetRoute() & AUDIO_OUTPUT_FLAG_FAST));
+    if (pipeInfo->GetUltraFastFlag()) {
+        streamDesc->SetUltraFastImplemented(true);
+        streamDesc->SetUltraFastConceded(!pipeInfo->streamDescriptors_.empty());
+    } else {
+        streamDesc->SetUltraFastImplemented(false);
+        streamDesc->SetUltraFastConceded(false);
+    }
 }
 
 bool AudioPipeSelector::IsPipeFormatMatch(const std::shared_ptr<PipeStreamPropInfo> &streamPropInfo,
