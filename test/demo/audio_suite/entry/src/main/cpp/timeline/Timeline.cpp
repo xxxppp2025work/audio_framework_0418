@@ -163,10 +163,6 @@ bool Timeline::AddAudioAsset(const std::string &trackId, AudioAsset &asset, long
 {
     long startIndex = indexs[ARG_0];
     long endIndex = indexs[ARG_1];
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG,
-                 "Timeline::addAudioAsset trackId: %{public}s, oldStartTime: %{public}ld, newStartTime: %{public}ld, "
-                 "startIndex: %{public}ld, endIndex: %{public}ld",
-                 trackId.c_str(), oldStartTime, asset.startTime, startIndex, endIndex);
     auto it = audioTrackMap.find(trackId);
     if (it == audioTrackMap.end()) {
         OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, TAG,
@@ -178,7 +174,6 @@ bool Timeline::AddAudioAsset(const std::string &trackId, AudioAsset &asset, long
     if (assetIt == assetMap.end()) {
         return false;
     }
-
     std::string oldKey = trackId;
     if (oldStartTime != 0) {
         oldKey = trackId.c_str() + std::to_string(oldStartTime);
@@ -190,9 +185,6 @@ bool Timeline::AddAudioAsset(const std::string &trackId, AudioAsset &asset, long
                      "addAudioAsset g_writeDataBufferMap failed, oldKey is not exist");
         return false;
     }
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG,
-                 "addAudioAsset old it size: %{public}ld, startIndex: %{public}ld, endIndex: %{public}ld",
-                 item->second.size(), startIndex, endIndex);
     if (startIndex < 0 || startIndex > endIndex) {
         OH_LOG_Print(
             LOG_APP, LOG_ERROR, GLOBAL_RESMGR, TAG,
@@ -200,30 +192,18 @@ bool Timeline::AddAudioAsset(const std::string &trackId, AudioAsset &asset, long
             startIndex, endIndex, item->second.size());
         return false;
     }
-
     int indexMultiple = GetIndexMultiple(assetIt->second.channels, assetIt->second.bitsPerSample);
     if (indexMultiple != 0 && startIndex % indexMultiple != 0) {
         startIndex = (startIndex / indexMultiple + 1) * indexMultiple;
     }
-    // 提取指定范围的数据
+    // Extract data within a specified range
     if (endIndex >= item->second.size() && !isCopyMultiple) {
         endIndex = item->second.size();
     }
-    
     indexs[ARG_0] = startIndex;
     indexs[ARG_1] = endIndex;
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG,
-                 "Timeline::addAudioAsset trackId: %{public}s, oldStartTime: %{public}ld, newStartTime: %{public}ld, "
-                 "startIndex: %{public}ld, endIndex: %{public}ld",
-                 trackId.c_str(), oldStartTime, asset.startTime, startIndex, endIndex);
-
     long endTime = asset.startTime + 1000 * (endIndex - startIndex) / assetIt->second.sampleRate /
                                          assetIt->second.channels / GetBit(assetIt->second.bitsPerSample);
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG,
-                 "addAudioAsset endIndex - startIndex: %{public}ld, sampleRate: %{public}ld, channels: %{public}ld, "
-                 "bitsPerSample: %{public}ld",
-                 endIndex - startIndex, assetIt->second.sampleRate, assetIt->second.channels,
-                 assetIt->second.bitsPerSample);
     AudioAsset newAsset {
         startTime: asset.startTime,
         endTime: endTime,
@@ -233,7 +213,7 @@ bool Timeline::AddAudioAsset(const std::string &trackId, AudioAsset &asset, long
         bitsPerSample: assetIt->second.bitsPerSample,
     };
     assetMap.emplace(asset.startTime, newAsset);
-   // 重新计算最大结束时间（确保绝对正确）
+   // Recalculate the maximum end time (to ensure absolute accuracy)
     long maxEnd = 0;
     for (const auto &[_, assetVal] : assetMap) {
         if (assetVal.endTime > maxEnd) {
@@ -241,15 +221,6 @@ bool Timeline::AddAudioAsset(const std::string &trackId, AudioAsset &asset, long
         }
     }
     it->second.maxEndTime = maxEnd;
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG,
-                 "addAudioAsset trackId: %{public}s, startTime: %{public}ld, endTime: %{public}ld, maxEndTime: "
-                 "%{public}ld success",
-                 trackId.c_str(), asset.startTime, endTime, it->second.maxEndTime);
-    for (const auto &pair : it->second.assets) {
-        OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG,
-                     "Timeline::addAudioAsset startTime: %{public}d, endTime: %{public}d, maxEndTime: %{public}ld",
-                     pair.second.startTime, pair.second.endTime, it->second.maxEndTime);
-    }
     return true;
 }
 

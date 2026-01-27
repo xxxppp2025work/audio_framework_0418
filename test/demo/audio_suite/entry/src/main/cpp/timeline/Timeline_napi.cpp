@@ -60,6 +60,47 @@ napi_value DeleteAudioTrack(napi_env env, napi_callback_info info)
     return result;
 }
 
+bool IsTypeOrArray(napi_env &env, napi_value *&argv, napi_valuetype &type, bool &isArray)
+{
+    napi_typeof(env, argv[NAPI_ARGV_INDEX_1], &type);
+    if (type != napi_object) {
+        napi_throw_type_error(env, "EINVAL", "isSilents must be an array");
+        delete[] argv;
+        return true;
+    }
+    napi_is_array(env, argv[NAPI_ARGV_INDEX_1], &isArray);
+    if (!isArray) {
+        napi_throw_type_error(env, "EINVAL", "isSilents must be an array");
+        delete[] argv;
+        return true;
+    }
+    return false;
+}
+
+bool ProcessIsArray(napi_env &env, napi_value *&argv, napi_valuetype &type, bool &isArray)
+{
+    if (type != napi_object) {
+        napi_throw_type_error(env, "EINVAL", "trackIds must be an array");
+        delete[] argv;
+        return true;
+    }
+    napi_is_array(env, argv[NAPI_ARGV_INDEX_0], &isArray);
+    if (!isArray) {
+        napi_throw_type_error(env, "EINVAL", "trackIds must be an array");
+        delete[] argv;
+        return true;
+    }
+    return false;
+}
+bool IsNotEquels(napi_env &env, napi_value *&argv, uint32_t &trackIdsLength, uint32_t &isSilentLength)
+{
+    if (trackIdsLength != isSilentLength) {
+        napi_throw_error(env, "EINVAL", "Arrays must be the same length");
+        delete[] argv;
+        return true;
+    }
+    return false;
+}
 napi_value SetAudioTrackSilent(napi_env env, napi_callback_info info)
 {
     size_t argc = 2;
@@ -67,18 +108,8 @@ napi_value SetAudioTrackSilent(napi_env env, napi_callback_info info)
     napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
     napi_valuetype type;
     napi_typeof(env, argv[NAPI_ARGV_INDEX_0], &type);
-    if (type != napi_object) {
-        napi_throw_type_error(env, "EINVAL", "trackIds must be an array");
-        delete [] argv;
-        return nullptr;
-    }
     bool isArray;
-    napi_is_array(env, argv[NAPI_ARGV_INDEX_0], &isArray);
-    if (!isArray) {
-        napi_throw_type_error(env, "EINVAL", "trackIds must be an array");
-        delete [] argv;
-        return nullptr;
-    }
+    if (ProcessIsArray(env, argv, type, isArray)) return nullptr;
     uint32_t trackIdsLength;
     napi_get_array_length(env, argv[NAPI_ARGV_INDEX_0], &trackIdsLength);
     std::vector<std::string> trackIds;
@@ -96,25 +127,10 @@ napi_value SetAudioTrackSilent(napi_env env, napi_callback_info info)
         napi_get_value_string_utf8(env, element, str, sizeof(str), &strLength);
         trackIds.push_back(std::string(str, strLength));
     }
-    napi_typeof(env, argv[NAPI_ARGV_INDEX_1], &type);
-    if (type != napi_object) {
-        napi_throw_type_error(env, "EINVAL", "isSilents must be an array");
-        delete [] argv;
-        return nullptr;
-    }
-    napi_is_array(env, argv[NAPI_ARGV_INDEX_1], &isArray);
-    if (!isArray) {
-        napi_throw_type_error(env, "EINVAL", "isSilents must be an array");
-        delete [] argv;
-        return nullptr;
-    }
+    if (IsTypeOrArray(env, argv, type, isArray)) return nullptr;
     uint32_t isSilentLength;
     napi_get_array_length(env, argv[NAPI_ARGV_INDEX_1], &isSilentLength);
-    if (trackIdsLength != isSilentLength) {
-        napi_throw_error(env, "EINVAL", "Arrays must be the same length");
-        delete [] argv;
-        return nullptr;
-    }
+    if (IsNotEquels(env, argv, trackIdsLength, isSilentLength)) return nullptr;
     std::vector<bool> isSilents;
     for (uint32_t i = 0; i < isSilentLength; i++) {
         napi_value element;

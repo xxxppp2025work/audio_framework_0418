@@ -87,9 +87,6 @@ napi_status ParseArguments(napi_env env, napi_callback_info info, AudioParams &p
     napi_status status = napi_get_value_uint32(env, argv[ARG_1], &params.fd);
     status = napi_get_value_uint32(env, argv[ARG_2], &params.fileLength);
     status = napi_get_value_int64(env, argv[ARG_3], &params.startTime);
-    OH_LOG_Print(LOG_APP, LOG_WARN, GLOBAL_RESMGR, INPUT_TAG,
-        "fd: %{public}d, fileLength: %{public}d, startTime: %{public}ld, status: %{public}d",
-        params.fd, params.fileLength, params.startTime, status);
     delete[] argv;
     return status;
 }
@@ -137,6 +134,29 @@ bool GetAudioProperties(OH_AVFormat *trackFormat, int32_t* sampleRate, int32_t* 
     return true;
 }
 
+void GetPcmBuffer(OH_AVDemuxer *&demuxer, uint32_t &trackIndex, OH_AVBuffer *&pcmBuffer,
+                  std::shared_ptr<char> &totalBuffer, OH_AVCodecBufferAttr &info)
+{
+     int32_t ret;
+    while (true) {
+        ret = OH_AVDemuxer_ReadSampleBuffer(demuxer, trackIndex, pcmBuffer);
+        if (ret == AV_ERR_OK) {
+            OH_AVBuffer_GetBufferAttr(pcmBuffer, &info);
+            // Copy the data of the current sample into totalBuff
+            std::copy(reinterpret_cast<char *>(OH_AVBuffer_GetAddr(pcmBuffer)),
+                      reinterpret_cast<char *>(OH_AVBuffer_GetAddr(pcmBuffer)) + info.size,
+                      totalBuffer.get() + g_totalSize);
+            g_totalSize += info.size;
+            if (info.flags == OH_AVCodecBufferFlags::AVCODEC_BUFFER_FLAGS_EOS) {
+                break;
+            }
+        } else {
+            OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
+                         "get pcmBuffer failed, ret: %{public}d, trackIndex: %{public}d", ret, trackIndex);
+        }
+    }
+}
+
 void ReadTrackSamples(OH_AVDemuxer *demuxer, uint32_t trackIndex, int bufferSize, std::string inputId,
                       AudioFormat format)
 {
@@ -148,36 +168,15 @@ void ReadTrackSamples(OH_AVDemuxer *demuxer, uint32_t trackIndex, int bufferSize
     if (OH_AVDemuxer_SelectTrackByID(demuxer, trackIndex) != AV_ERR_OK) {
         OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, INPUT_TAG, "select audio track failed: %{public}d", trackIndex);
     }
-    // Create Buffer
-    if (bufferSize <= 0) {
-        return;
-    }
+    if (bufferSize <= 0) return;
     OH_AVBuffer *pcmBuffer = OH_AVBuffer_Create(bufferSize);
     if (pcmBuffer == nullptr) {
         OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, INPUT_TAG, "create pcmBuffer failed");
         return;
     }
-    std::shared_ptr<char> totalBuffer(new char[bufferSize], [](char* p) { free(p); });
+    std::shared_ptr<char> totalBuffer(new char[bufferSize], [](char* p) { delete[] p; });
     OH_AVCodecBufferAttr info;
-    int32_t ret;
-
-    while (true) {
-        ret = OH_AVDemuxer_ReadSampleBuffer(demuxer, trackIndex, pcmBuffer);
-        if (ret == AV_ERR_OK) {
-            OH_AVBuffer_GetBufferAttr(pcmBuffer, &info);
-            // Copy the data of the current sample into totalBuff
-            std::copy(reinterpret_cast<char *>(OH_AVBuffer_GetAddr(pcmBuffer)),
-                reinterpret_cast<char *>(OH_AVBuffer_GetAddr(pcmBuffer)) + info.size, totalBuffer.get() + g_totalSize);
-            g_totalSize += info.size;
-            if (info.flags == OH_AVCodecBufferFlags::AVCODEC_BUFFER_FLAGS_EOS) {
-                break;
-            }
-        } else {
-            OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
-                "get pcmBuffer failed, ret: %{public}d, trackIndex: %{public}d", ret, trackIndex);
-            break;
-        }
-    }
+    GetPcmBuffer(demuxer, trackIndex, pcmBuffer, totalBuffer, info);
     runAudioWaveThread(format, totalBuffer);
     // Adds audio and stores the audio buffer to the map.
     std::string key = inputId;
@@ -206,12 +205,6 @@ void ReadTrackSamples(OH_AVDemuxer *demuxer, uint32_t trackIndex, int bufferSize
         currentTime : 0
     };
     Timeline::GetInstance().AddAudioTrack(track);
-    for (const auto &pair : track.assets) {
-        OH_LOG_Print(
-            LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
-            "ReadTrackSamples startTime: %{public}d, endTime: %{public}d, maxEndTime: %{public}ld, size: %{public}d",
-            pair.second.startTime, pair.second.endTime, track.maxEndTime, track.assets.size());
-    }
     CallAudioCacheCallback(false);
     OH_AVBuffer_Destroy(pcmBuffer);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
@@ -346,8 +339,76 @@ void UpdateCurrentTimeAndFinished(bool *&finished, AudioTrack *&track, long &one
     }
 }
 
+void ProcessCallBack(void *&audioData, int32_t &audioDataSize, std::string &inputId, AudioTrack *&track,
+                     long &oneAudioTime)
+{
+    for (auto &pair : track->assets) {
+        long key = pair.first;
+        AudioAsset value = pair.second;
+        // Determine whether to write the data based on endTime in the assets.
+        if (value.endTime < track->currentTime) {
+            value.currentPcmBufferIndex = 0;
+            continue;
+        }
+        oneAudioTime = GetAudioDuration(audioDataSize, value.sampleRate, value.channels, value.bitsPerSample);
+        // Determine whether to write the data based on startTime and oneAudioTime in the assets.
+        if (value.startTime > (track->currentTime + oneAudioTime)) {
+            continue;
+        }
+        OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
+                     "audioEditTest WriteDataCallBack startTime: %{public}d, endTime: : %{public}d, currentTime: "
+                     "%{public}d, oneAudioTime: %{public}d, audioDataSize: %{public}d",
+                     value.startTime, value.endTime, track->currentTime, oneAudioTime, audioDataSize);
+        // Obtain the key of g_writeDataBufferMap.
+        std::string bufferMapKey = inputId;
+        if (value.startTime > 0) {
+            bufferMapKey = bufferMapKey.c_str() + std::to_string(value.startTime);
+            OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, INPUT_TAG, "bufferMapKey: %{public}s",
+                         bufferMapKey.c_str());
+        }
+        auto it = g_writeDataBufferMap.find(bufferMapKey);
+        if (it == g_writeDataBufferMap.end()) {
+            // The map does not find the corresponding audio buffer.
+            OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, INPUT_TAG,
+                         "audioEditTest WriteDataCallBack g_writeDataBufferMap is end");
+            continue;
+        }
+        // Calculating the remaining data volume
+        int remainingDataSize = 0;
+        // Determine the actual amount of data written this time.
+        int actualDataSize = 0;
+        // Length of each audio callback written this time
+        int oneStartIndex = oneAudioTime * GetAudioSize(value.sampleRate, value.channels, value.bitsPerSample) / 1000;
+        if (track->currentTime <= value.startTime) {
+            value.currentPcmBufferIndex = 0;
+        }
+        if (value.currentPcmBufferIndex >= value.pcmBufferLength) {
+            continue;
+        }
+        OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
+                     "audioEditTest WriteDataCallBack bufferMapKey: %{public}s, oneStartIndex: %{public}d, "
+                     "value.pcmBufferLength: %{public}d, it->second->size: %{public}d",
+                     bufferMapKey.c_str(), oneStartIndex, value.pcmBufferLength, it->second.size());
+        // if track->currentTime < value.startTime < track->currentTime + oneAudioTime;
+        // In this case, the value.startTime - track->currentTime part is filled with 0s.
+        remainingDataSize = value.pcmBufferLength - value.currentPcmBufferIndex;
+        actualDataSize = std::min(audioDataSize, remainingDataSize);
+        // Write audio data normally
+        std::copy(it->second.data() + value.currentPcmBufferIndex,
+                  it->second.data() + value.currentPcmBufferIndex + actualDataSize, static_cast<char *>(audioData));
+        // If there are not enough, add zeros.
+        int32_t padSize = audioDataSize - actualDataSize;
+        if (padSize > 0) {
+            std::fill_n(static_cast<char *>(audioData) + actualDataSize, padSize, 0);
+        }
+        pair.second.currentPcmBufferIndex =
+            std::min(value.currentPcmBufferIndex + actualDataSize, value.pcmBufferLength);
+    }
+}
+
 int32_t WriteDataCallBack(OH_AudioNode *audioNode, void *userData, void *audioData, int32_t audioDataSize,
-                          bool *finished) {
+                          bool *finished)
+{
     if (!CheckParameters(audioNode, audioData, finished)) {
         return 0;
     }
@@ -370,69 +431,8 @@ int32_t WriteDataCallBack(OH_AudioNode *audioNode, void *userData, void *audioDa
                  track->assets.size());
     long oneAudioTime = 0;
     // Traverse the assets in the track
-    for (auto& pair : track->assets) {
-        long key = pair.first;
-        AudioAsset value = pair.second;
-        // Determine whether to write the data based on endTime in the assets.
-        if (value.endTime < track->currentTime) {
-            value.currentPcmBufferIndex = 0;
-            continue;
-        }
-        oneAudioTime = GetAudioDuration(audioDataSize, value.sampleRate, value.channels, value.bitsPerSample);
-        // Determine whether to write the data based on startTime and oneAudioTime in the assets.
-        if (value.startTime > (track->currentTime + oneAudioTime)) {
-            continue;
-        }
-        OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
-                     "audioEditTest WriteDataCallBack startTime: %{public}d, endTime: : %{public}d, currentTime: "
-                     "%{public}d, oneAudioTime: %{public}d, audioDataSize: %{public}d",
-                     value.startTime, value.endTime, track->currentTime, oneAudioTime, audioDataSize);
-        //Obtain the key of g_writeDataBufferMap.
-        std::string bufferMapKey = inputId;
-        if (value.startTime > 0) {
-            bufferMapKey = bufferMapKey.c_str() + std::to_string(value.startTime);
-            OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, INPUT_TAG, "bufferMapKey: %{public}s",
-                         bufferMapKey.c_str());
-        }
-        auto it = g_writeDataBufferMap.find(bufferMapKey);
-        if (it == g_writeDataBufferMap.end()) {
-            //The map does not find the corresponding audio buffer.
-            OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, INPUT_TAG,
-                         "audioEditTest WriteDataCallBack g_writeDataBufferMap is end");
-            continue;
-        }
-        //Calculating the remaining data volume
-        int remainingDataSize = 0;
-        //Determine the actual amount of data written this time.
-        int actualDataSize = 0;
-        // 音频本次回调每次写的长度
-        int oneStartIndex = oneAudioTime * GetAudioSize(value.sampleRate, value.channels, value.bitsPerSample) / 1000;
-        if (track->currentTime <= value.startTime) {
-            value.currentPcmBufferIndex = 0;
-        }
-        if (value.currentPcmBufferIndex >= value.pcmBufferLength) {
-            continue;
-        }
-        OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, INPUT_TAG,
-                     "audioEditTest WriteDataCallBack bufferMapKey: %{public}s, oneStartIndex: %{public}d, "
-                     "value.pcmBufferLength: %{public}d, it->second->size: %{public}d",
-                     bufferMapKey.c_str(), oneStartIndex, value.pcmBufferLength, it->second.size());
-        // 如果 track->currentTime < value.startTime < track->currentTime + oneAudioTime;
-        // 则 value.startTime -track->currentTime 部分补0
-        remainingDataSize = value.pcmBufferLength - value.currentPcmBufferIndex;
-        actualDataSize = std::min(audioDataSize, remainingDataSize);
-        // 正常写入音频数据
-        std::copy(it->second.data() + value.currentPcmBufferIndex,
-            it->second.data() + value.currentPcmBufferIndex + actualDataSize, static_cast<char *>(audioData));
-        // 如果不够，则补0
-        int32_t padSize = audioDataSize - actualDataSize;
-        if (padSize > 0) {
-            std::fill_n(static_cast<char *>(audioData) + actualDataSize, padSize, 0);
-        }
-        pair.second.currentPcmBufferIndex =
-            std::min(value.currentPcmBufferIndex + actualDataSize, value.pcmBufferLength);
-    }
-    // 更新 track->currentTime
+    ProcessCallBack(audioData, audioDataSize, inputId, track, oneAudioTime);
+    // update track->currentTime
     UpdateCurrentTimeAndFinished(finished, track, oneAudioTime);
     return audioDataSize;
 }

@@ -271,8 +271,6 @@ void ConvertToFloat(int format, unsigned inputSampleCount, void *src, float *dst
     if (!src || !dst) {
         return;
     }
-
-    int32_t ret;
     switch (format) {
         case UINT_0:
             ConvertFromU8ToFloat(inputSampleCount, (const uint8_t *)src, dst);
@@ -287,7 +285,7 @@ void ConvertToFloat(int format, unsigned inputSampleCount, void *src, float *dst
             ConvertFrom32BitToFloat(inputSampleCount, (const int32_t *)src, dst);
             break;
         default:
-            memcpy(dst, src, inputSampleCount * sizeof(float));
+            std::copy(static_cast<const float *>(src), static_cast<const float *>(src) + inputSampleCount, dst);
             break;
     }
 }
@@ -326,7 +324,6 @@ void ConvertFrom32BitToFloat(unsigned n, const int32_t *a, float *b)
 
 uint32_t Read24Bit(const uint8_t *p)
 {
-//    return ((uint32_t)p[BIT_DEPTH_TWO] << BIT_16) | ((uint32_t)p[1] << BIT_8) | ((uint32_t)p[0]);
     return (static_cast<uint32_t>(p[BIT_DEPTH_TWO]) << BIT_16) | (static_cast<uint32_t>(p[1]) << BIT_8) |
            (static_cast<uint32_t>(p[0]));
 }
@@ -374,7 +371,7 @@ long GetAudioDuration(long pcmDataLength, int sampleRate, int channels, int bits
             bits = UINT_1;
     }
     if (channels != 0 && bits != 0 && sampleRate != 0) {
-        return pcmDataLength * 1000 / channels / bits / sampleRate;
+        return pcmDataLength * UINT_1000 / channels / bits / sampleRate;
     }
     return UINT_0;
 }
@@ -448,9 +445,6 @@ bool AddWriteDataBuffer(const std::string inputId, const long oldStartTime, cons
                      "addWriteDataBuffer g_writeDataBufferMap failed, oldKey is not exist");
         return false;
     }
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, UTILS_TAG,
-                 "addWriteDataBuffer old it size: %{public}ld, startIndex: %{public}ld, endIndex: %{public}ld",
-                 it->second.size(), startIndex, endIndex);
     if (startIndex < 0 || startIndex > endIndex) {
         OH_LOG_Print(
             LOG_APP, LOG_ERROR, GLOBAL_RESMGR, UTILS_TAG,

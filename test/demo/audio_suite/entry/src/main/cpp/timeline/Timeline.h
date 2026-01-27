@@ -41,6 +41,7 @@ public:
     bool SetAudioTrack(const std::string& trackId, AudioTrack& track);
     bool SetAudioTrackSilent(const std::vector<std::string>& trackIds, const std::vector<bool>& isSilents);
     // AudioAsset
+    void ProcessIndexs(std::vector<long> &indexs, bool &isCopyMultiple, size_t &item, int &indexMultiple);
     bool AddAudioAsset(const std::string &trackId, AudioAsset &asset, long oldStartTime, std::vector<long> &indexs,
                        bool isCopyMultiple);
     bool UpdateAudioAsset(const std::string& trackId, AudioAsset& asset, long startIndex, long endIndex);
