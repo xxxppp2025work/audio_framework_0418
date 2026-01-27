@@ -38,7 +38,11 @@ AudioSuiteMixerNode::AudioSuiteMixerNode(uint32_t threadCount)
           PcmBufferFormat{DEFAULT_SAMPLE_RATE, DEFAULT_CHANNEL_COUNT, DEFAULT_CHANNEL_LAYOUT, DEFAULT_SAMPLE_FORMAT}),
       mixerOutput_(
           PcmBufferFormat{DEFAULT_SAMPLE_RATE, DEFAULT_CHANNEL_COUNT, DEFAULT_CHANNEL_LAYOUT, DEFAULT_SAMPLE_FORMAT})
-{}
+{
+    pullThreadPool_ = std::make_unique<ThreadPool>("AudioSuitePullPool");
+    pullThreadPool_->SetMaxTaskNum(threadCount);
+    pullThreadPool_->Start(threadCount);
+}
 
 AudioSuiteMixerNode::~AudioSuiteMixerNode()
 {
@@ -97,6 +101,7 @@ int32_t AudioSuiteMixerNode::DeInit()
     AUDIO_INFO_LOG("AudioSuiteMixerNode::DeInit begin");
 
     limiter_.reset();
+    StopPullPool();
 
     AUDIO_INFO_LOG("AudioSuiteMixerNode::DeInit end");
     return SUCCESS;
@@ -127,6 +132,68 @@ AudioSuitePcmBuffer *AudioSuiteMixerNode::SignalProcess(const std::vector<AudioS
         reinterpret_cast<float *>(mixerOutput_.GetPcmData()));
 
     return &mixerOutput_;
+}
+
+void AudioSuiteMixerNode::StopPullPool()
+{
+    if (pullThreadPool_ != nullptr) {
+        pullThreadPool_->Stop();
+        pullThreadPool_.reset();
+    }
+}
+
+std::vector<AudioSuitePcmBuffer*>& AudioSuiteMixerNode::ReadProcessNodePreOutputData()
+{
+    bool isFinished = true;
+    auto& preOutputs = inputStream_.getInputDataRef();
+    preOutputs.clear();
+    auto& preOutputMap = inputStream_.GetPreOutputMap();
+
+    struct PullResult {
+        std::vector<AudioSuitePcmBuffer *> data;
+        std::shared_ptr<AudioNode> preNode;
+        bool isFinished {true};
+        bool ok {false};
+    };
+    std::vector<std::future<PullResult>> futures;
+    futures.reserve(preOutputMap.size());
+
+    for (auto& o : preOutputMap) {
+        futures.emplace_back(pullThreadPool_->Submit([this, &o]() -> PullResult {
+            PullResult r;
+            r.preNode = o.second;
+            CHECK_AND_RETURN_RET_LOG(o.first != nullptr && o.second, r,
+                "node %{public}d has a invalid connection with prenode, node connection error.", GetNodeType());
+            auto data = o.first->PullOutputData(GetAudioNodeInPcmFormat(), !GetNodeBypassStatus());
+            if (!data.empty() && data[0] != nullptr) {
+                r.ok = true;
+                r.data = std::move(data);
+                r.isFinished = r.data[0]->GetIsFinished();
+            }
+            return r;
+        }));
+    }
+    for (auto& f : futures) {
+        PullResult r = f.get();
+        if (!r.ok || r.preNode == nullptr) {
+            continue;
+        }
+        if (finishedPrenodeSet.find(r.preNode) != finishedPrenodeSet.end()) {
+            AUDIO_DEBUG_LOG(
+                "current node type is %{public}d, it's prenode type = %{public}d is finished, skip this outputport.",
+                GetNodeType(), r.preNode->GetNodeType());
+            continue;
+        }
+        if (!r.data.empty() && r.data[0]->GetIsFinished()) {
+            finishedPrenodeSet.insert(r.preNode);
+        }
+        isFinished = isFinished && r.isFinished;
+        preOutputs.insert(preOutputs.end(), r.data.begin(), r.data.end());
+    }
+
+    AUDIO_DEBUG_LOG("set node type = %{public}d isFinished status: %{public}d.", GetNodeType(), isFinished);
+    SetAudioNodeDataFinishedFlag(isFinished);
+    return preOutputs;
 }
 
 }  // namespace AudioSuite
