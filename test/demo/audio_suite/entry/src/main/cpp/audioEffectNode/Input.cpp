@@ -176,7 +176,8 @@ void ReadTrackSamples(OH_AVDemuxer *demuxer, uint32_t trackIndex, int bufferSize
         OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, INPUT_TAG, "create pcmBuffer failed");
         return;
     }
-    std::shared_ptr<char> totalBuffer(new char[bufferSize], [](char* p) { delete[] p; });
+    auto chars = new char[bufferSize];
+    std::shared_ptr<char> totalBuffer(chars, [](char* p) { delete[] p; });
     OH_AVCodecBufferAttr info;
     GetPcmBuffer(demuxer, trackIndex, pcmBuffer, totalBuffer, info);
     runAudioWaveThread(format, totalBuffer);
