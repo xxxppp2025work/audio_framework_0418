@@ -340,7 +340,7 @@ public:
     bool IsUltraFastRequested()
     {
         std::shared_lock<std::shared_mutex> lock(ultraFastFlagLock_);
-        return (ultraFastFlag_ & ULTRA_REQUESTED) != 0;
+        return (ultraFastFlag_ & ULTRA_REQUESTED);
     }
 
     void SetUltraFastImplemented(bool fastImplemented)
@@ -356,7 +356,7 @@ public:
     bool IsUltraFastImplemented()
     {
         std::shared_lock<std::shared_mutex> lock(ultraFastFlagLock_);
-        return (ultraFastFlag_ & ULTRA_IMPLEMENTED) != 0;
+        return (ultraFastFlag_ & ULTRA_IMPLEMENTED);
     }
 
     int32_t GetRealUid() const;
