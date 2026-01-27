@@ -130,5 +130,82 @@ HWTEST_F(AudioVolumeParserUnitTest, AudioVolumeParserUnitTest_003, TestSize.Leve
     EXPECT_EQ(
         streamVolumeInfoMap[STREAM_VOICE_ASSISTANT]->deviceVolumeInfos[EARPIECE_VOLUME_TYPE]->volumePoints[0].index, 1);
 }
+
+/**
+ * @tc.name  : Test ParseVolumeFixInfo.
+ * @tc.number: AudioVolumeParserUnitTest_004
+ * @tc.desc  : Test ParseVolumeFixInfo.
+ */
+HWTEST_F(AudioVolumeParserUnitTest, AudioVolumeParserUnitTest_004, TestSize.Level2)
+{
+    auto curNode = std::make_shared<TestAudioXmlNode>();
+    ASSERT_NE(curNode, nullptr);
+
+    std::string prop1 = "VOLUME_FIX_ENABLE";
+    std::string prop2 = "1";
+    curNode->SetProp("type", prop1);
+    curNode->SetProp("enable", prop2);
+
+    auto ret = audioVolumeParser_->ParseVolumeFixInfo(curNode);
+    EXPECT_EQ(ret, ERR_NOT_SUPPORTED);
+}
+
+/**
+ * @tc.name  : Test ParseVolumeFixInfo.
+ * @tc.number: AudioVolumeParserUnitTest_005
+ * @tc.desc  : Test ParseVolumeFixInfo.
+ */
+HWTEST_F(AudioVolumeParserUnitTest, AudioVolumeParserUnitTest_005, TestSize.Level2)
+{
+    auto curNode = std::make_shared<TestAudioXmlNode>();
+    ASSERT_NE(curNode, nullptr);
+
+    std::string prop1 = "VOLUME_FIX_ENABLE";
+    std::string prop2 = "2";
+    curNode->SetProp("type", prop1);
+    curNode->SetProp("enable", prop2);
+
+    auto ret = audioVolumeParser_->ParseVolumeFixInfo(curNode);
+    EXPECT_EQ(ret, AUDIO_OK);
+
+}
+
+/**
+ * @tc.name  : Test ParseVolumeFixInfo.
+ * @tc.number: AudioVolumeParserUnitTest_006
+ * @tc.desc  : Test ParseVolumeFixInfo.
+ */
+HWTEST_F(AudioVolumeParserUnitTest, AudioVolumeParserUnitTest_006, TestSize.Level2)
+{
+    auto curNode = std::make_shared<TestAudioXmlNode>();
+    ASSERT_NE(curNode, nullptr);
+
+    std::string prop1 = "test";
+    std::string prop2 = "1";
+    curNode->SetProp("type", prop1);
+    curNode->SetProp("enable", prop2);
+
+    auto ret = audioVolumeParser_->ParseVolumeFixInfo(curNode);
+    EXPECT_EQ(ret, AUDIO_OK);
+}
+
+/**
+ * @tc.name  : Test ParseVolumeFixInfo.
+ * @tc.number: AudioVolumeParserUnitTest_007
+ * @tc.desc  : Test ParseVolumeFixInfo.
+ */
+HWTEST_F(AudioVolumeParserUnitTest, AudioVolumeParserUnitTest_007, TestSize.Level2)
+{
+    auto curNode = std::make_shared<TestAudioXmlNode>();
+    ASSERT_NE(curNode, nullptr);
+
+    std::string prop1 = "test";
+    std::string prop2 = "2";
+    curNode->SetProp("type", prop1);
+    curNode->SetProp("enable", prop2);
+
+    auto ret = audioVolumeParser_->ParseVolumeFixInfo(curNode);
+    EXPECT_EQ(ret, AUDIO_OK);
+}
 } // namespace AudioStandard
 } // namespace OHOS

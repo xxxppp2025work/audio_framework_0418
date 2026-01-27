@@ -23,6 +23,47 @@
 namespace OHOS {
 namespace AudioStandard {
 
+class TestAudioXmlNode : public AudioXmlNode{
+public:
+    std::shared_ptr<AudioXmlNode> GetChildrenNode() override {return nullptr;};
+    std::shared_ptr<AudioXmlNode> GetCopyNode() override {return nullptr;};
+    int32_t Config(const char *fileName, const char *encoding, int32_t options) override {return 0;};
+    void MoveToNext() override {};
+    void MoveToChildren() override {};
+
+    bool IsNodeValid() override {return true;};
+    bool HasProp(const char *propName) override {return true;};
+    int32_t GetProp(const char *propName, std::string &result) override 
+    {
+        if (std::strcmp(propName, "type") == 0) {
+            result = pValueStr_;
+        } else if (std::strcmp(propName, "enable") == 0) {
+            result = volumeFix_;
+        }
+        return SUCCESS;
+    };
+    int32_t GetContent(std::string &result) override {return 0;};
+    std::string GetName() override {return "";};
+    bool CompareName(const char *propName) override {return true;};
+    bool IsElementNode() override {return true;};
+
+    void FreeDoc() override {};
+    void FreeProp(char *propName) override {};
+
+    int32_t SetProp(const char *propName, std::string prop)
+    {
+        if (std::strcmp(propName, "type") == 0) {
+            pValueStr_ = prop;
+        } else if (std::strcmp(propName, "enable") == 0) {
+            volumeFix_ = prop;
+        }
+        return SUCCESS;
+    };
+private:
+    std::string pValueStr_;
+    std::string volumeFix_;
+};
+
 class AudioVolumeParserUnitTest : public testing::Test {
 public:
     // SetUpTestCase: Called before all test cases
