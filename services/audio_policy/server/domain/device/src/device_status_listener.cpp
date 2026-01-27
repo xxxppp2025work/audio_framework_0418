@@ -139,9 +139,9 @@ static void ParseTaskIdExtraInfo(std::string &info, DStatusInfo &statusInfo)
     pos += DEVICE_STREAM_INFO_PREFIX.length();
     auto endPos = info.find(";", pos);
     deviceExtraCapsStr = endPos == std::string::npos ? info.substr(pos) : info.substr(pos, endPos - pos);
-    std::vector<std::string> strList = SplitStr(deviceExtraInfoStr, ',');
-    CHECK_AND_RETURN_LOG(!strList, "strList is empty");
-    AUDIO_INFO_LOG("deviceExtraCapsStr: %{public}s", deviceExtraCapsStr._str());
+    std::vector<std::string> strList = SplitStr(deviceExtraCapsStr, ',');
+    CHECK_AND_RETURN_LOG(strList.empty(), "strList is empty");
+    AUDIO_INFO_LOG("deviceExtraCapsStr: %{public}s", deviceExtraCapsStr.c_str());
     statusInfo.dmDeviceInfo = deviceExtraCapsStr;
     statusInfo.dmDeviceType = DM_DEVICE_TYPE_MUSIC_HOST;
     AUDIO_INFO_LOG("ParseTaskIdExtraInfo success: %{public}s %{public}d", info._str(), statusInfo.dmDeviceType);
