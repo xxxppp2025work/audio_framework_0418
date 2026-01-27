@@ -34,12 +34,12 @@ static constexpr AudioChannelLayout DEFAULT_CHANNEL_LAYOUT = CH_LAYOUT_STEREO;
 AudioSuiteMixerNode::AudioSuiteMixerNode(uint32_t threadCount)
     : AudioSuiteProcessNode(AudioNodeType::NODE_TYPE_AUDIO_MIXER,
           AudioFormat{{DEFAULT_CHANNEL_LAYOUT, DEFAULT_CHANNEL_COUNT}, DEFAULT_SAMPLE_FORMAT, DEFAULT_SAMPLE_RATE}),
+      pullThreadPool_(std::make_unique<ThreadPool>("AudioSuitePullPool")),
       tmpOutput_(
           PcmBufferFormat{DEFAULT_SAMPLE_RATE, DEFAULT_CHANNEL_COUNT, DEFAULT_CHANNEL_LAYOUT, DEFAULT_SAMPLE_FORMAT}),
       mixerOutput_(
           PcmBufferFormat{DEFAULT_SAMPLE_RATE, DEFAULT_CHANNEL_COUNT, DEFAULT_CHANNEL_LAYOUT, DEFAULT_SAMPLE_FORMAT})
 {
-    pullThreadPool_ = std::make_unique<ThreadPool>("AudioSuitePullPool");
     pullThreadPool_->SetMaxTaskNum(threadCount);
     pullThreadPool_->Start(threadCount);
 }

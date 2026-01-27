@@ -50,7 +50,7 @@ public:
                 );
                 return dummy->get_future();
             }
-            condFull_.wait(lock, [this]() { return taskQueue_.size() < maxTaskNum_; || stop_ });
+            condFull_.wait(lock, [this]() { return taskQueue_.size() < maxTaskNum_ || stop_;  });
             taskQueue_.emplace([task]() { (*task)(); });
         }
         cond_.notify_one();
