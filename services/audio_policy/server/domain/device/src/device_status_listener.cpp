@@ -144,7 +144,7 @@ static void ParseTaskIdExtraInfo(std::string &info, DStatusInfo &statusInfo)
     AUDIO_INFO_LOG("deviceExtraCapsStr: %{public}s", deviceExtraCapsStr.c_str());
     statusInfo.dmDeviceInfo = deviceExtraCapsStr;
     statusInfo.dmDeviceType = DM_DEVICE_TYPE_MUSIC_HOST;
-    AUDIO_INFO_LOG("ParseTaskIdExtraInfo success: %{public}s %{public}d", info._str(), statusInfo.dmDeviceType);
+    AUDIO_INFO_LOG("ParseTaskIdExtraInfo success: %{public}s %{public}d", info.c_str(), statusInfo.dmDeviceType);
 }
 
 static void ReceviceDistributedInfo(struct ServiceStatus* serviceStatus, std::string & info,
