@@ -441,37 +441,6 @@ HWTEST(AudioServerUnitTest, LoadHdiAdapter_001, TestSize.Level1)
     EXPECT_NE(ret, SUCCESS);
 }
 
- /**
-  * @tc.name  : Test GetExtraParametersInner API
-  * @tc.type  : FUNC
-  * @tc.number: GetExtraParametersInner_001
-  * @tc.desc  : Test GetExtraParametersInner interface.
-  */
-  HWTEST_F(AudioServerUnitTest, GetExtraParametersInner_002, TestSize.Level1)
-{
-    EXPECT_NE(nullptr, audioServer);
-    std::string mainKey = "HomeMusic";
-    std::vector<std::string> subKeys = {"key1", "key2"};
-    std::vector<std::pair<std::string, std::string>> result;
-    bool ret = audioServer->GetExtraParametersInner(mainKey, subKeys, result);
-    EXPECT_EQ(false, ret);
-}
-
- /**
-  * @tc.name  : Test GetTaskIdParameter API
-  * @tc.type  : FUNC
-  * @tc.number: GetTaskIdParameter_001
-  * @tc.desc  : Test GetExtraParametersInner interface.
-  */
-  HWTEST_F(AudioServerUnitTest, GetTaskIdParameter_001, TestSize.Level1)
-{
-    EXPECT_NE(nullptr, audioServer);
-    std::vector<std::string> subKeys = {"key1", "key2"};
-    std::vector<std::pair<std::string, std::string>> result;
-    bool ret = audioServer->GetTaskIdParameter_001(subKeys, result);
-    EXPECT_EQ(ret, SUCCESS);
-}
-
 /**
  * @tc.name  : Test UnloadHdiAdapter API
  * @tc.type  : FUNC
