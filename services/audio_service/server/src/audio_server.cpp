@@ -1761,8 +1761,8 @@ int32_t AudioServer::NotifyTaskIdProxy(const std::string &taskId, bool connected
         size_t brace_pos = taskId.find("}");
         playTaskId_ = taskId.substr(colon_pos + 1, brace_pos - colon_pos - 1);
         AUDIO_INFO_LOG("NotifyTaskIdProxy taskId %{public}s", playTaskId_.c_str());
-        return SUCCESS;
     }
+    return SUCCESS;
 }
 
 inline bool IsParamEnabled(std::string key, bool &isEnabled)
