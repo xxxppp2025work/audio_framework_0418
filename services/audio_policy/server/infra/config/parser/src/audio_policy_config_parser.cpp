@@ -307,6 +307,13 @@ void AudioPolicyConfigParser::ParseAttributeByName(AttributeInfo &attributeInfo,
     } else if (attributeInfo.name_ == "support_ultra_fast") {
         AUDIO_INFO_LOG("Support ultra fast");
         supportUltraFast_ = (attributeInfo.value_ == "true");
+    } else if (attributeInfo.name_ == "notuse_vendorid_productid") {
+        std::list<std::string> productIdList = {};
+        std::string tmpValue = attributeInfo.value_;
+        SplitStringToList(tmpValue, supportFlags, "; ");
+        for (auto productId : productIdList) {
+            pipeInfo->notuseProductIdSet_.insert(productId);
+        }
     }
 }
 
@@ -721,6 +728,7 @@ void AudioPolicyConfigParser::GetCommontAudioModuleInfo(std::shared_ptr<AdapterP
     audioModuleInfo.fixedLatency = pipeInfo->paProp_.fixedLatency_;
     audioModuleInfo.renderInIdleState = pipeInfo->paProp_.renderInIdleState_;
     audioModuleInfo.suspendIdleTimeout = pipeInfo->suspendIdleTimeout_;
+    audioModuleInfo.notuseProductIdSet_ = pipeInfo->notuseProductIdSet_;
 }
 
 std::string AudioPolicyConfigParser::GetAudioModuleInfoName(std::string &pipeInfoName,
