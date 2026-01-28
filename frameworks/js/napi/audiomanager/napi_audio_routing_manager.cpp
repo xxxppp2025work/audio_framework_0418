@@ -291,6 +291,8 @@ napi_value NapiAudioRoutingManager::SelectOutputDevice(napi_env env, napi_callba
         CHECK_AND_RETURN_LOG(CheckAudioRoutingManagerStatus(napiAudioRoutingManager, context),
             "context object state is error.");
         context->intValue = napiAudioRoutingManager->audioMngr_->SelectOutputDevice(context->deviceDescriptors);
+        NAPI_CHECK_ARGS_RETURN_VOID(context, context->intValue != ERR_DEVICE_NOT_SUPPORTED,
+            "SelectOutputDevice failed: unavailable on device", NAPI_ERR_UNAVAILABLE_ON_DEVICE);
         NAPI_CHECK_ARGS_RETURN_VOID(context, context->intValue == SUCCESS, "SelectOutputDevice failed",
             NAPI_ERR_SYSTEM);
     };
@@ -338,6 +340,8 @@ napi_value NapiAudioRoutingManager::SelectOutputDeviceByFilter(napi_env env, nap
         }
         context->intValue = napiAudioRoutingManager->audioMngr_->SelectOutputDevice(context->audioRendererFilter,
             context->deviceDescriptors, context->audioDeviceSelectMode);
+        NAPI_CHECK_ARGS_RETURN_VOID(context, context->intValue != ERR_DEVICE_NOT_SUPPORTED,
+            "SelectOutputDevice failed: unavailable on device", NAPI_ERR_UNAVAILABLE_ON_DEVICE);
         NAPI_CHECK_ARGS_RETURN_VOID(context, context->intValue == SUCCESS, "SelectOutputDeviceByFilter failed",
             NAPI_ERR_SYSTEM);
     };
@@ -376,6 +380,8 @@ napi_value NapiAudioRoutingManager::SelectInputDevice(napi_env env, napi_callbac
             context->SignError(NAPI_ERR_INVALID_PARAM);
         }
         context->intValue = napiAudioRoutingManager->audioMngr_->SelectInputDevice(context->deviceDescriptors);
+        NAPI_CHECK_ARGS_RETURN_VOID(context, context->intValue != ERR_DEVICE_NOT_SUPPORTED,
+            "SelectInputDevice failed: unavailable on device", NAPI_ERR_UNAVAILABLE_ON_DEVICE);
         NAPI_CHECK_ARGS_RETURN_VOID(context, context->intValue == SUCCESS, "SelectInputDevice failed",
             NAPI_ERR_SYSTEM);
     };
@@ -418,6 +424,8 @@ napi_value NapiAudioRoutingManager::SelectInputDeviceByFilter(napi_env env, napi
         }
         context->intValue = napiAudioRoutingManager->audioMngr_->SelectInputDevice(context->audioCapturerFilter,
             context->deviceDescriptors);
+        NAPI_CHECK_ARGS_RETURN_VOID(context, context->intValue != ERR_DEVICE_NOT_SUPPORTED,
+            "SelectInputDevice failed: unavailable on device", NAPI_ERR_UNAVAILABLE_ON_DEVICE);
         NAPI_CHECK_ARGS_RETURN_VOID(context, context->intValue == SUCCESS, "SelectInputDevice failed",
             NAPI_ERR_SYSTEM);
     };
@@ -544,6 +552,8 @@ napi_value NapiAudioRoutingManager::SetCommunicationDevice(napi_env env, napi_ca
             "context object state is error.");
         context->intValue = napiAudioRoutingManager->audioMngr_->SetDeviceActive(
             static_cast<DeviceType>(context->deviceType), context->isActive);
+        NAPI_CHECK_ARGS_RETURN_VOID(context, context->intValue != ERR_DEVICE_NOT_SUPPORTED,
+            "SetCommunicationDevice failed: unavailable on device", NAPI_ERR_UNAVAILABLE_ON_DEVICE);
         NAPI_CHECK_ARGS_RETURN_VOID(context, context->intValue == SUCCESS, "SelectInputDevice failed",
             NAPI_ERR_SYSTEM);
     };
