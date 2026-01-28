@@ -26,6 +26,7 @@
 #include "audio_adapter_manager.h"
 #include "audio_device_status.h"
 #include "audio_pipe_manager.h"
+#include "audio_zone_service.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B87
@@ -1054,6 +1055,15 @@ std::vector<shared_ptr<AudioDeviceDescriptor>> AudioDeviceManager::GetAvailableD
 {
     std::lock_guard<std::mutex> currentActiveDevicesLock(currentActiveDevicesMutex_);
     std::vector<shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptors;
+#ifdef MULTI_BUS_ENABLE
+    int32_t zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(IPCSkeleton::GetCallingUid());
+    if (zoneId != 0) {
+        auto zoneDevices = AudioZoneService::GetInstance().FetchOutputDevices(zoneId, STREAM_USAGE_UNKNOWN, 0,
+            ROUTER_TYPE_DEFAULT);
+        audioDeviceDescriptors.insert(audioDeviceDescriptors.end(), zoneDevices.begin(), zoneDevices.end());
+        return audioDeviceDescriptors;
+    }
+#endif
     GetDefaultAvailableDevicesByUsage(usage, audioDeviceDescriptors);
     GetRemoteAvailableDevicesByUsage(usage, audioDeviceDescriptors);
     for (const auto &dev : connectedDevices_) {
