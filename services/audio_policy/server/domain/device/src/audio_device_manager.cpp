@@ -26,6 +26,7 @@
 #include "audio_adapter_manager.h"
 #include "audio_device_status.h"
 #include "audio_pipe_manager.h"
+#include "audio_zone_service.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B87
@@ -1054,6 +1055,12 @@ std::vector<shared_ptr<AudioDeviceDescriptor>> AudioDeviceManager::GetAvailableD
 {
     std::lock_guard<std::mutex> currentActiveDevicesLock(currentActiveDevicesMutex_);
     std::vector<shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptors;
+#ifdef MULTI_BUS_ENABLE
+    auto uid = IPCSkeleton::GetCallingUid();
+    int32_t zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(uid);
+    audioDeviceDescriptors = GetOutputDevicesFromZone(zoneId, STREAM_USAGE_UNKNOWN, uid, ROUTER_TYPE_DEFAULT);
+    CHECK_AND_RETURN_RET(zoneId == 0, audioDeviceDescriptors);
+#endif
     GetDefaultAvailableDevicesByUsage(usage, audioDeviceDescriptors);
     GetRemoteAvailableDevicesByUsage(usage, audioDeviceDescriptors);
     for (const auto &dev : connectedDevices_) {
@@ -1842,6 +1849,26 @@ int32_t AudioDeviceManager::GetDevicePriority(const std::shared_ptr<AudioDeviceD
         return PRIORITY_DISTRIBUTED;
     }
     return PRIORITY_BASE;
+}
+
+vector<shared_ptr<AudioDeviceDescriptor>> AudioDeviceManager::GetOutputDevicesFromZone(int32_t zoneId,
+    StreamUsage streamUsage, int32_t clientUid, const RouterType &bypassType)
+{
+    vector<shared_ptr<AudioDeviceDescriptor>> deviceList = {};
+    CHECK_AND_RETURN_RET(zoneId != 0, deviceList);
+    auto zoneDevices = AudioZoneService::GetInstance().FetchOutputDevices(zoneId, streamUsage, clientUid, bypassType);
+    deviceList.insert(deviceList.end(), zoneDevices.begin(), zoneDevices.end());
+    return deviceList;
+}
+
+vector<shared_ptr<AudioDeviceDescriptor>> AudioDeviceManager::GetInputDevicesFromZone(int32_t zoneId,
+    SourceType sourceType, int32_t clientUid)
+{
+    vector<shared_ptr<AudioDeviceDescriptor>> deviceList = {};
+    CHECK_AND_RETURN_RET(zoneId != 0, deviceList);
+    auto zoneDevice = AudioZoneService::GetInstance().FetchInputDevice(zoneId, sourceType, clientUid);
+    deviceList.push_back(zoneDevice);
+    return deviceList;
 }
 }
 }

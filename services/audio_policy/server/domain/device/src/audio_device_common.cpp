@@ -31,6 +31,7 @@
 #include "audio_recovery_device.h"
 #include "audio_bundle_manager.h"
 #include "audio_volume.h"
+#include "audio_zone_service.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -186,9 +187,14 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioDeviceCommon::GetPrefer
     AudioRendererInfo &rendererInfo, std::string networkId, const int32_t uid)
 {
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> deviceList = {};
+#ifdef MULTI_BUS_ENABLE
+    int32_t zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(uid);
+    deviceList = audioDeviceManager_.GetOutputDevicesFromZone(zoneId, rendererInfo.streamUsage, uid,
+        ROUTER_TYPE_DEFAULT);
+    CHECK_AND_RETURN_RET(zoneId == 0, deviceList);
+#endif
     RouterType bypassType = RouterType::ROUTER_TYPE_NONE;
-    if (rendererInfo.streamUsage <= STREAM_USAGE_UNKNOWN ||
-        rendererInfo.streamUsage > STREAM_USAGE_MAX) {
+    if (rendererInfo.streamUsage <= STREAM_USAGE_UNKNOWN || rendererInfo.streamUsage > STREAM_USAGE_MAX) {
         AUDIO_WARNING_LOG("Invalid usage[%{public}d], return current device.", rendererInfo.streamUsage);
         std::shared_ptr<AudioDeviceDescriptor> devDesc =
             std::make_shared<AudioDeviceDescriptor>(audioActiveDevice_.GetCurrentOutputDevice());
@@ -207,9 +213,8 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioDeviceCommon::GetPrefer
                 return deviceList;
             }
         }
-        std::vector<std::shared_ptr<AudioDeviceDescriptor>> descs =
-            audioRouterCenter_.FetchOutputDevices(rendererInfo.streamUsage,
-                -1, "GetPreferredOutputDeviceDescInner", bypassType);
+        std::vector<std::shared_ptr<AudioDeviceDescriptor>> descs = audioRouterCenter_.FetchOutputDevices(
+            rendererInfo.streamUsage, -1, "GetPreferredOutputDeviceDescInner", bypassType);
         for (size_t i = 0; i < descs.size(); i++) {
             std::shared_ptr<AudioDeviceDescriptor> devDesc = std::make_shared<AudioDeviceDescriptor>(*descs[i]);
             deviceList.push_back(devDesc);

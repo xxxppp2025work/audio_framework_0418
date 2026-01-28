@@ -844,6 +844,11 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioCoreService::GetPreferr
     AudioCapturerInfo &captureInfo, int32_t uid, std::string networkId)
 {
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> deviceList = {};
+#ifdef MULTI_BUS_ENABLE
+    int32_t zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(uid);
+    deviceList = audioDeviceManager_.GetInputDevicesFromZone(zoneId, captureInfo.sourceType, uid);
+    CHECK_AND_RETURN_RET(zoneId == 0, deviceList);
+#endif
     if (captureInfo.sourceType <= SOURCE_TYPE_INVALID ||
         captureInfo.sourceType > SOURCE_TYPE_MAX ||
         (streamCollector_.HasRunningCapturerStreamByUid(uid) &&

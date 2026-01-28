@@ -118,6 +118,10 @@ public:
     std::shared_ptr<AudioDeviceDescriptor> GetExistedDevice(const std::shared_ptr<AudioDeviceDescriptor> &device);
     AudioDevicePrivacyType GetDevicePrivacyType(const shared_ptr<AudioDeviceDescriptor> &devDesc);
     int32_t GetDevicePriority(const std::shared_ptr<AudioDeviceDescriptor> &desc);
+    vector<shared_ptr<AudioDeviceDescriptor>> GetOutputDevicesFromZone(int32_t zoneId, StreamUsage streamUsage,
+        int32_t clientUid, const RouterType &bypassType);
+    vector<shared_ptr<AudioDeviceDescriptor>> GetInputDevicesFromZone(int32_t zoneId, SourceType sourceType,
+        int32_t clientUid);
 
 private:
     AudioDeviceManager();
