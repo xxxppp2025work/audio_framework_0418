@@ -307,6 +307,23 @@ void AudioPolicyConfigParser::ParseAttributeByName(AttributeInfo &attributeInfo,
     } else if (attributeInfo.name_ == "support_ultra_fast") {
         AUDIO_INFO_LOG("Support ultra fast");
         supportUltraFast_ = (attributeInfo.value_ == "true");
+    } else if (attributeInfo.name_ == "notuse_vendorid_productid") {
+        if (attributeInfo.name_ =="All") {
+            pipeInfo->allUsbDeviceDisable_ = true;
+            return;
+        }
+        std::list<std::string> productList = {};
+        std::string tmpValue = attributeInfo.value_;
+        SplitStringToList(tmpValue, productList, ";");
+        for (auto product : productList) {
+            std::list<std::string> productIdAndVendorId = {};
+            SplitStringToList(product, productIdAndVendorId, "-");
+            if (productIdAndVendorId.size() == 2) {
+                int32_t productId = std::stoi(*productIdAndVendorId.begin());
+                int32_t vendorId = std::stoi(*productIdAndVendorId.end());
+                pipeInfo->DisableUsbDeviceSet_.insert({productId, vendorId});
+            }
+        }
     }
 }
 
@@ -721,6 +738,8 @@ void AudioPolicyConfigParser::GetCommontAudioModuleInfo(std::shared_ptr<AdapterP
     audioModuleInfo.fixedLatency = pipeInfo->paProp_.fixedLatency_;
     audioModuleInfo.renderInIdleState = pipeInfo->paProp_.renderInIdleState_;
     audioModuleInfo.suspendIdleTimeout = pipeInfo->suspendIdleTimeout_;
+    audioModuleInfo.allUsbDeviceDisable_ = pipeInfo->allUsbDeviceDisable_;
+    audioModuleInfo.DisableUsbDeviceSet_ = pipeInfo->DisableUsbDeviceSet_;
 }
 
 std::string AudioPolicyConfigParser::GetAudioModuleInfoName(std::string &pipeInfoName,
