@@ -43,6 +43,7 @@
 #include "xcollie/xcollie_define.h"
 #include "securec.h"
 #include "privacy_error.h"
+#include "audio_hilog_event.h"
 
 using OHOS::Security::AccessToken::AccessTokenKit;
 using namespace std::chrono_literals;
@@ -2433,8 +2434,8 @@ void BindBigAndMidCore()
         CPU_SET(i, &cpuSet); // bind to mid cores
     }
     int32_t result = sched_setaffinity(gettid(), sizeof(cpu_set_t), &cpuSet);
-    CHECK_AND_CALL_FUNC_RETURN(result == 0,
-        HILOG_COMM_ERROR("[BindBigAndMidCore] Set target cpu failed, ret: %{public}d", result));
+    HILOG_EVENT_AND_RETURN(result == 0, AUDIO_SILENT_SERVER_START_FAIL_19,
+        "[BindBigAndMidCore] Set target cpu failed, ret: %{public}d", result);
     AUDIO_INFO_LOG("Bind pid: %{public}d, tid: %{public}d to big and mid cores success", getpid(), gettid());
 }
 } // namespace AudioStandard
