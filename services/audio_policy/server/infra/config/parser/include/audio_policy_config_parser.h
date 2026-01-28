@@ -16,8 +16,10 @@
 #define AUDIO_POLICY_CONFIG_PARSER_H
 
 #include <list>
+#include <set>
 #include <unordered_map>
 #include <string>
+#include <cstdint>
 #include <regex>
 
 #include "audio_device_info.h"
