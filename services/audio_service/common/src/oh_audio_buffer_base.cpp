@@ -32,6 +32,7 @@
 #include "audio_utils.h"
 #include "audio_parcel_helper.h"
 #include "volume_tools.h"
+#include "audio_hilog_event.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -642,8 +643,8 @@ int32_t OHAudioBufferBase::GetWritableDataFrames()
     uint64_t read = basicBufferInfo_->curReadFrame.load();
     CHECK_AND_RETURN_RET_LOG(write >= read, result, "invalid write and read position.");
     uint64_t temp = write - read;
-    CHECK_AND_CALL_FUNC_RETURN_RET(temp <= INT32_MAX && temp <= totalSizeInFrame_, result,
-        HILOG_COMM_ERROR("[GetWritableDataFrames]failed to GetWritableDataFrames."));
+    HILOG_EVENT_AND_RETURN_RET(temp <= INT32_MAX && temp <= totalSizeInFrame_, result,
+        AUDIO_SILENT_SERVER_START_FAIL_40, "[GetWritableDataFrames]failed to GetWritableDataFrames.");
     result = static_cast<int32_t>(totalSizeInFrame_ - temp);
     return result;
 }
@@ -655,8 +656,8 @@ int32_t OHAudioBufferBase::GetReadableDataFrames()
     uint64_t read = basicBufferInfo_->curReadFrame.load();
     CHECK_AND_RETURN_RET_LOG(write >= read, result, "invalid write and read position.");
     uint64_t temp = write - read;
-    CHECK_AND_CALL_FUNC_RETURN_RET(temp <= INT32_MAX && temp <= totalSizeInFrame_, result,
-        HILOG_COMM_ERROR("[GetReadableDataFrames]failed to GetReadableDataFrames."));
+    HILOG_EVENT_AND_RETURN_RET(temp <= INT32_MAX && temp <= totalSizeInFrame_, result,
+        AUDIO_SILENT_SERVER_START_FAIL_41, "[GetReadableDataFrames]failed to GetReadableDataFrames.");
     result = static_cast<int32_t>(temp);
     return result;
 }
@@ -682,22 +683,22 @@ int32_t OHAudioBufferBase::ResetCurReadWritePos(uint64_t readFrame, uint64_t wri
 
 uint64_t OHAudioBufferBase::GetCurWriteFrame()
 {
-    CHECK_AND_CALL_FUNC_RETURN_RET(basicBufferInfo_ != nullptr, 0,
-        HILOG_COMM_ERROR("[GetCurWriteFrame]basicBufferInfo_ is null"));
+    HILOG_EVENT_AND_RETURN_RET(basicBufferInfo_ != nullptr, 0,
+        AUDIO_SILENT_SERVER_START_FAIL_42, "[GetCurWriteFrame]basicBufferInfo_ is null");
     return basicBufferInfo_->curWriteFrame.load();
 }
 
 uint64_t OHAudioBufferBase::GetCurReadFrame()
 {
-    CHECK_AND_CALL_FUNC_RETURN_RET(basicBufferInfo_ != nullptr, 0,
-        HILOG_COMM_ERROR("[GetCurReadFrame]basicBufferInfo_ is null"));
+    HILOG_EVENT_AND_RETURN_RET(basicBufferInfo_ != nullptr, 0,
+        AUDIO_SILENT_SERVER_START_FAIL_43, "[GetCurReadFrame]basicBufferInfo_ is null");
     return basicBufferInfo_->curReadFrame.load();
 }
 
 uint64_t OHAudioBufferBase::GetBasePosInFrame()
 {
-    CHECK_AND_CALL_FUNC_RETURN_RET(basicBufferInfo_ != nullptr, 0,
-        HILOG_COMM_ERROR("[GetBasePosInFrame]basicBufferInfo_ is null"));
+    HILOG_EVENT_AND_RETURN_RET(basicBufferInfo_ != nullptr, 0,
+        AUDIO_SILENT_SERVER_START_FAIL_44, "[GetBasePosInFrame]basicBufferInfo_ is null");
     return basicBufferInfo_->basePosInFrame.load();
 }
 
@@ -709,24 +710,23 @@ int32_t OHAudioBufferBase::SetCurWriteFrame(uint64_t writeFrame, bool wakeFutex)
         return SUCCESS;
     }
 
-    CHECK_AND_CALL_FUNC_RETURN_RET(oldWritePos >= basePos, ERR_INVALID_PARAM,
-        HILOG_COMM_ERROR("[SetCurWriteFrame]oldWritePos:%{public}" PRIu64 " basePos:%{public}" PRIu64 "",
-            oldWritePos, basePos));
-    CHECK_AND_CALL_FUNC_RETURN_RET(writeFrame > oldWritePos, ERR_INVALID_PARAM,
-        HILOG_COMM_ERROR("[SetCurWriteFrame]Too small writeFrame:%{public}" PRIu64".", writeFrame));
+    HILOG_EVENT_AND_RETURN_RET(oldWritePos >= basePos, ERR_INVALID_PARAM, AUDIO_SILENT_SERVER_START_FAIL_45,
+        "[SetCurWriteFrame]oldWritePos:%{public}" PRIu64 " basePos:%{public}" PRIu64 "", oldWritePos, basePos);
+    HILOG_EVENT_AND_RETURN_RET(writeFrame > oldWritePos, ERR_INVALID_PARAM, AUDIO_SILENT_SERVER_START_FAIL_46,
+        "[SetCurWriteFrame]Too small writeFrame:%{public}" PRIu64".", writeFrame);
 
     uint64_t deltaToBase = writeFrame - basePos; // writeFrame % spanSizeInFrame_ --> 0
 
     // check new pos in range: base ~ base + 2*total
-    CHECK_AND_CALL_FUNC_RETURN_RET(deltaToBase < (totalSizeInFrame_ + totalSizeInFrame_), ERR_INVALID_PARAM,
-        HILOG_COMM_ERROR("[SetCurWriteFrame]Invalid writeFrame %{public}" PRIu64" out of base range.", writeFrame));
+    HILOG_EVENT_AND_RETURN_RET(deltaToBase < (totalSizeInFrame_ + totalSizeInFrame_), ERR_INVALID_PARAM,
+        AUDIO_SILENT_SERVER_START_FAIL_47,
+        "[SetCurWriteFrame]Invalid writeFrame %{public}" PRIu64" out of base range.", writeFrame);
 
     // check new pos in (read + cache) range: read ~ read + totalSize - 1*spanSize
     uint64_t curRead = basicBufferInfo_->curReadFrame.load();
-    CHECK_AND_CALL_FUNC_RETURN_RET(writeFrame >= curRead && writeFrame - curRead <= totalSizeInFrame_,
-        ERR_INVALID_PARAM,
-        HILOG_COMM_ERROR("[SetCurWriteFrame]Invalid writeFrame %{public}" PRIu64" out of cache range, "
-            "curRead %{public}" PRIu64".", writeFrame, curRead));
+    HILOG_EVENT_AND_RETURN_RET(writeFrame >= curRead && writeFrame - curRead <= totalSizeInFrame_,
+        ERR_INVALID_PARAM, AUDIO_SILENT_SERVER_START_FAIL_48, "[SetCurWriteFrame]Invalid "
+        "writeFrame %{public}" PRIu64" out of cache range, curRead %{public}" PRIu64".", writeFrame, curRead);
 
     basicBufferInfo_->curWriteFrame.store(writeFrame);
 
@@ -739,21 +739,21 @@ int32_t OHAudioBufferBase::SetCurWriteFrame(uint64_t writeFrame, bool wakeFutex)
 
 int32_t OHAudioBufferBase::SetCurReadFrame(uint64_t readFrame, bool wakeFutex)
 {
-    CHECK_AND_CALL_FUNC_RETURN_RET(basicBufferInfo_ != nullptr, ERR_INVALID_PARAM,
-        HILOG_COMM_ERROR("[SetCurReadFrame]basicBufferInfo_ is nullptr"));
+    HILOG_EVENT_AND_RETURN_RET(basicBufferInfo_ != nullptr, ERR_INVALID_PARAM,
+        AUDIO_SILENT_SERVER_START_FAIL_49, "[SetCurReadFrame]basicBufferInfo_ is nullptr");
     uint64_t oldBasePos = basicBufferInfo_->basePosInFrame.load();
     uint64_t oldReadPos = basicBufferInfo_->curReadFrame.load();
     if (readFrame == oldReadPos) {
         return SUCCESS;
     }
 
-    CHECK_AND_CALL_FUNC_RETURN_RET(oldReadPos >= oldBasePos, ERR_INVALID_PARAM,
-        HILOG_COMM_ERROR("[SetCurReadFrame]oldReadPos:%{public}" PRIu64 " basePos:%{public}" PRIu64 "",
-            oldReadPos, oldBasePos));
+    HILOG_EVENT_AND_RETURN_RET(oldReadPos >= oldBasePos, ERR_INVALID_PARAM, AUDIO_SILENT_SERVER_START_FAIL_4A,
+        "[SetCurReadFrame]oldReadPos:%{public}" PRIu64 " basePos:%{public}" PRIu64 "", oldReadPos, oldBasePos);
 
     // new read position should not be bigger than write position or less than old read position
-    CHECK_AND_CALL_FUNC_RETURN_RET(readFrame >= oldReadPos && readFrame <= basicBufferInfo_->curWriteFrame.load(),
-        ERR_INVALID_PARAM, HILOG_COMM_ERROR("[SetCurReadFrame]Invalid readFrame %{public}" PRIu64".", readFrame));
+    HILOG_EVENT_AND_RETURN_RET(readFrame >= oldReadPos && readFrame <= basicBufferInfo_->curWriteFrame.load(),
+        ERR_INVALID_PARAM, AUDIO_SILENT_SERVER_START_FAIL_4B,
+        "[SetCurReadFrame]Invalid readFrame %{public}" PRIu64".", readFrame);
 
     uint64_t deltaToBase = readFrame - oldBasePos;
 
@@ -801,9 +801,9 @@ int32_t OHAudioBufferBase::GetOffsetByFrameForWrite(uint64_t writePosInFrame, si
 int32_t OHAudioBufferBase::GetOffsetByFrameForRead(uint64_t readPosInFrame, size_t &offset)
 {
     uint64_t basePos = basicBufferInfo_->basePosInFrame.load();
-    CHECK_AND_CALL_FUNC_RETURN_RET(readPosInFrame >= basePos && readPosInFrame - basePos < totalSizeInFrame_,
-        ERR_INVALID_PARAM,
-        HILOG_COMM_ERROR("[GetOffsetByFrameForRead]Invalid read position:%{public}" PRIu64".", readPosInFrame));
+    HILOG_EVENT_AND_RETURN_RET(readPosInFrame >= basePos && readPosInFrame - basePos < totalSizeInFrame_,
+        ERR_INVALID_PARAM, AUDIO_SILENT_SERVER_START_FAIL_4C,
+        "[GetOffsetByFrameForRead]Invalid read position:%{public}" PRIu64".", readPosInFrame);
     return GetOffsetByFrame(readPosInFrame, offset);
 }
 
@@ -896,11 +896,9 @@ int32_t OHAudioBufferBase::GetAllReadableBufferFromPosFrame(uint64_t readPosInFr
     uint64_t basePos = basicBufferInfo_->basePosInFrame.load();
     uint64_t writePos = basicBufferInfo_->curWriteFrame.load();
 
-    CHECK_AND_CALL_FUNC_RETURN_RET((readPosInFrame >= basePos) && (readPosInFrame - basePos < totalSizeInFrame_) &&
-        (readPosInFrame <= writePos),
-        ERR_INVALID_PARAM,
-        HILOG_COMM_ERROR("[GetAllReadableBufferFromPosFrame]Invalid read position:%{public}" PRIu64".",
-            readPosInFrame));
+    HILOG_EVENT_AND_RETURN_RET((readPosInFrame >= basePos) && (readPosInFrame - basePos < totalSizeInFrame_) &&
+        (readPosInFrame <= writePos), ERR_INVALID_PARAM, AUDIO_SILENT_SERVER_START_FAIL_4D,
+        "[GetAllReadableBufferFromPosFrame]Invalid read position:%{public}" PRIu64".", readPosInFrame);
 
     uint64_t sizeInFrame = writePos - readPosInFrame;
     if (sizeInFrame == 0) {
@@ -999,38 +997,38 @@ size_t OHAudioBufferBase::GetDataSize()
 
 void OHAudioBufferBase::GetRestoreInfo(RestoreInfo &restoreInfo)
 {
-    CHECK_AND_CALL_FUNC_RETURN(basicBufferInfo_ != nullptr,
-        HILOG_COMM_ERROR("[GetRestoreInfo]basicBufferInfo_ is nullptr"));
+    HILOG_EVENT_AND_RETURN(basicBufferInfo_ != nullptr,
+        AUDIO_SILENT_SERVER_START_FAIL_4E, "[GetRestoreInfo]basicBufferInfo_ is nullptr");
     restoreInfo = basicBufferInfo_->restoreInfo;
 }
 
 void OHAudioBufferBase::SetRestoreInfo(RestoreInfo restoreInfo)
 {
-    CHECK_AND_CALL_FUNC_RETURN(basicBufferInfo_ != nullptr,
-        HILOG_COMM_ERROR("[SetRestoreInfo]basicBufferInfo_ is nullptr"));
+    HILOG_EVENT_AND_RETURN(basicBufferInfo_ != nullptr,
+        AUDIO_SILENT_SERVER_START_FAIL_50, "[SetRestoreInfo]basicBufferInfo_ is nullptr");
     basicBufferInfo_->restoreInfo = restoreInfo;
 }
 
 void OHAudioBufferBase::GetTimeStampInfo(uint64_t &position, uint64_t &timeStamp)
 {
-    CHECK_AND_CALL_FUNC_RETURN(basicBufferInfo_ != nullptr,
-        HILOG_COMM_ERROR("[GetTimeStampInfo]basicBufferInfo_ is nullptr"));
+    HILOG_EVENT_AND_RETURN(basicBufferInfo_ != nullptr,
+        AUDIO_SILENT_SERVER_START_FAIL_51, "[GetTimeStampInfo]basicBufferInfo_ is nullptr");
     position = basicBufferInfo_->position.load();
     timeStamp = basicBufferInfo_->timeStamp.load();
 }
 
 void OHAudioBufferBase::SetTimeStampInfo(uint64_t position, uint64_t timeStamp)
 {
-    CHECK_AND_CALL_FUNC_RETURN(basicBufferInfo_ != nullptr,
-        HILOG_COMM_ERROR("[SetTimeStampInfo]basicBufferInfo_ is nullptr"));
+    HILOG_EVENT_AND_RETURN(basicBufferInfo_ != nullptr,
+        AUDIO_SILENT_SERVER_START_FAIL_52, "[SetTimeStampInfo]basicBufferInfo_ is nullptr");
     basicBufferInfo_->position.store(position);
     basicBufferInfo_->timeStamp.store(timeStamp);
 }
 
 RestoreStatus OHAudioBufferBase::GetRestoreStatus()
 {
-    CHECK_AND_CALL_FUNC_RETURN_RET(basicBufferInfo_ != nullptr, RESTORE_ERROR,
-        HILOG_COMM_ERROR("[GetRestoreStatus]basicBufferInfo_ is nullptr"));
+    HILOG_EVENT_AND_RETURN_RET(basicBufferInfo_ != nullptr, RESTORE_ERROR,
+        AUDIO_SILENT_SERVER_START_FAIL_53, "[GetRestoreStatus]basicBufferInfo_ is nullptr");
     return basicBufferInfo_->restoreStatus.load();
 }
 
@@ -1038,8 +1036,8 @@ RestoreStatus OHAudioBufferBase::GetRestoreStatus()
 // to avoid multiple restore.
 RestoreStatus OHAudioBufferBase::CheckRestoreStatus()
 {
-    CHECK_AND_CALL_FUNC_RETURN_RET(basicBufferInfo_ != nullptr, RESTORE_ERROR,
-        HILOG_COMM_ERROR("[CheckRestoreStatus]basicBufferInfo_ is nullptr"));
+    HILOG_EVENT_AND_RETURN_RET(basicBufferInfo_ != nullptr, RESTORE_ERROR,
+        AUDIO_SILENT_SERVER_START_FAIL_54, "[CheckRestoreStatus]basicBufferInfo_ is nullptr");
     RestoreStatus expectedStatus = NEED_RESTORE;
     basicBufferInfo_->restoreStatus.compare_exchange_strong(expectedStatus, RESTORING);
     return expectedStatus;
@@ -1049,8 +1047,8 @@ RestoreStatus OHAudioBufferBase::CheckRestoreStatus()
 // can be set to NEED_RESTORE only when it is currently NO_NEED_FOR_RESTORE(and vice versa).
 RestoreStatus OHAudioBufferBase::SetRestoreStatus(RestoreStatus restoreStatus)
 {
-    CHECK_AND_CALL_FUNC_RETURN_RET(basicBufferInfo_ != nullptr, RESTORE_ERROR,
-        HILOG_COMM_ERROR("[SetRestoreStatus]basicBufferInfo_ is nullptr"));
+    HILOG_EVENT_AND_RETURN_RET(basicBufferInfo_ != nullptr, RESTORE_ERROR,
+        AUDIO_SILENT_SERVER_START_FAIL_55, "[SetRestoreStatus]basicBufferInfo_ is nullptr");
     RestoreStatus expectedStatus = RESTORE_ERROR;
     if (restoreStatus == NEED_RESTORE) {
         expectedStatus = NO_NEED_FOR_RESTORE;
@@ -1064,15 +1062,15 @@ RestoreStatus OHAudioBufferBase::SetRestoreStatus(RestoreStatus restoreStatus)
 
 void OHAudioBufferBase::SetStopFlag(bool isNeedStop)
 {
-    CHECK_AND_CALL_FUNC_RETURN(basicBufferInfo_ != nullptr,
-        HILOG_COMM_ERROR("[SetStopFlag]basicBufferInfo_ is nullptr"));
+    HILOG_EVENT_AND_RETURN(basicBufferInfo_ != nullptr,
+        AUDIO_SILENT_SERVER_START_FAIL_56, "[SetStopFlag]basicBufferInfo_ is nullptr");
     basicBufferInfo_->isNeedStop.store(isNeedStop);
 }
 
 bool OHAudioBufferBase::GetStopFlag() const
 {
-    CHECK_AND_CALL_FUNC_RETURN_RET(basicBufferInfo_ != nullptr, false,
-        HILOG_COMM_ERROR("[GetStopFlag]basicBufferInfo_ is nullptr"));
+    HILOG_EVENT_AND_RETURN_RET(basicBufferInfo_ != nullptr, false,
+        AUDIO_SILENT_SERVER_START_FAIL_57, "[GetStopFlag]basicBufferInfo_ is nullptr");
     bool isNeedStop = basicBufferInfo_->isNeedStop.exchange(false);
     return isNeedStop;
 }
@@ -1129,15 +1127,15 @@ void OHAudioBufferBase::WakeFutex(uint32_t wakeVal)
 
 void OHAudioBufferBase::SetStaticMode(bool state)
 {
-    CHECK_AND_CALL_FUNC_RETURN(basicBufferInfo_ != nullptr,
-        HILOG_COMM_ERROR("[SetStaticMode]basicBufferInfo_ is null"));
+    HILOG_EVENT_AND_RETURN(basicBufferInfo_ != nullptr,
+        AUDIO_SILENT_SERVER_START_FAIL_58, "[SetStaticMode]basicBufferInfo_ is null");
     basicBufferInfo_->isStatic.store(state);
 }
 
 bool OHAudioBufferBase::GetStaticMode()
 {
-    CHECK_AND_CALL_FUNC_RETURN_RET(basicBufferInfo_ != nullptr, false,
-        HILOG_COMM_ERROR("[GetStaticMode]basicBufferInfo_ is null"));
+    HILOG_EVENT_AND_RETURN_RET(basicBufferInfo_ != nullptr, false,
+        AUDIO_SILENT_SERVER_START_FAIL_59, "[GetStaticMode]basicBufferInfo_ is null");
     return basicBufferInfo_->isStatic.load();
 }
 

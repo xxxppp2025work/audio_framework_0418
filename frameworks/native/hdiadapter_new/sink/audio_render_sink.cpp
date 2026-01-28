@@ -32,6 +32,7 @@
 #include "manager/hdi_monitor.h"
 #include "adapter/i_device_manager.h"
 #include "audio_stream_enum.h"
+#include "audio_hilog_event.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -146,7 +147,8 @@ int32_t AudioRenderSink::Start(void)
         HdiMonitor::ReportHdiException(HdiType::LOCAL, ErrorCase::CALL_HDI_FAILED, ret,
             "local start failed, halName_:" + halName_);
     }
-    CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, ERR_NOT_STARTED, HILOG_COMM_ERROR("[Start]start fail"));
+    HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ERR_NOT_STARTED,
+        AUDIO_SILENT_SERVER_START_FAIL_1A, "[Start]start fail");
     UpdateSinkState(true);
     ChangePipeStatus(PIPE_STATUS_RUNNING);
     AudioPerformanceMonitor::GetInstance().RecordTimeStamp(sinkType_, INIT_LASTWRITTEN_TIME);

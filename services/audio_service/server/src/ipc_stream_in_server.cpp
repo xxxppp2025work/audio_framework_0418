@@ -23,6 +23,7 @@
 #include "audio_service_log.h"
 #include "audio_errors.h"
 #include "audio_schedule_guard.h"
+#include "audio_hilog_event.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -124,11 +125,11 @@ std::shared_ptr<CapturerInServer> IpcStreamInServer::GetCapturer()
 int32_t IpcStreamInServer::ConfigRenderer()
 {
     rendererInServer_ = std::make_shared<RendererInServer>(config_, streamListenerHolder_);
-    CHECK_AND_CALL_FUNC_RETURN_RET(rendererInServer_ != nullptr, ERR_OPERATION_FAILED,
-        HILOG_COMM_ERROR("[ConfigRenderer]Create RendererInServer failed"));
+    HILOG_EVENT_AND_RETURN_RET(rendererInServer_ != nullptr, ERR_OPERATION_FAILED,
+        AUDIO_SILENT_SERVER_CREATE_FAIL_32, "[ConfigRenderer]Create RendererInServer failed");
     int32_t ret = rendererInServer_->Init();
-    CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, ERR_OPERATION_FAILED,
-        HILOG_COMM_ERROR("[ConfigRenderer]Init RendererInServer failed!"));
+    HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ERR_OPERATION_FAILED,
+        AUDIO_SILENT_SERVER_CREATE_FAIL_33, "[ConfigRenderer]Init RendererInServer failed!");
     return SUCCESS;
 }
 

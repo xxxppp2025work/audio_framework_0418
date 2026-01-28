@@ -38,6 +38,7 @@
 #include "playback_capturer_manager.h"
 #endif
 #include "audio_resource_service.h"
+#include "audio_hilog_event.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -879,8 +880,8 @@ sptr<AudioProcessInServer> AudioService::GetAudioProcess(const AudioProcessConfi
     };
     std::shared_ptr<AudioEndpoint> audioEndpoint =
         GetAudioEndpointForDevice(endpointConfig, IsEndpointTypeVoip(config, deviceInfo));
-    CHECK_AND_CALL_FUNC_RETURN_RET(audioEndpoint != nullptr, nullptr,
-        HILOG_COMM_ERROR("[GetAudioProcess]no endpoint found for the process"));
+    HILOG_EVENT_AND_RETURN_RET(audioEndpoint != nullptr, nullptr,
+        AUDIO_SILENT_SERVER_CREATE_FAIL_2B, "[GetAudioProcess]no endpoint found for the process");
     // if reuse endpoint should keep samplerate same
     audioStreamInfo.samplingRate = audioEndpoint->GetAudioStreamInfo().samplingRate;
 
@@ -888,23 +889,23 @@ sptr<AudioProcessInServer> AudioService::GetAudioProcess(const AudioProcessConfi
     uint32_t spanSizeInframe = 0;
     audioEndpoint->GetPreferBufferInfo(totalSizeInframe, spanSizeInframe);
 
-    CHECK_AND_CALL_FUNC_RETURN_RET(audioStreamInfo.samplingRate > 0, nullptr,
-        HILOG_COMM_ERROR("[GetAudioProcess]Sample rate in server is invalid."));
+    HILOG_EVENT_AND_RETURN_RET(audioStreamInfo.samplingRate > 0, nullptr,
+        AUDIO_SILENT_SERVER_CREATE_FAIL_2C, "[GetAudioProcess]Sample rate in server is invalid.");
 
     sptr<AudioProcessInServer> process = AudioProcessInServer::Create(config, this);
-    CHECK_AND_CALL_FUNC_RETURN_RET(process != nullptr, nullptr,
-        HILOG_COMM_ERROR("[GetAudioProcess]AudioProcessInServer create failed."));
+    HILOG_EVENT_AND_RETURN_RET(process != nullptr, nullptr,
+        AUDIO_SILENT_SERVER_CREATE_FAIL_2D, "[GetAudioProcess]AudioProcessInServer create failed.");
     process->SetKeepRunning(config.rendererInfo.keepRunning);
     uint32_t sessionId = process->GetSessionId();
     CheckFastSessionMuteState(sessionId, process);
 
     int32_t ret = process->ConfigProcessBuffer(totalSizeInframe, spanSizeInframe, audioStreamInfo);
-    CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, nullptr,
-        HILOG_COMM_ERROR("[GetAudioProcess]ConfigProcessBuffer failed"));
+    HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, nullptr,
+        AUDIO_SILENT_SERVER_CREATE_FAIL_2E, "[GetAudioProcess]ConfigProcessBuffer failed");
 
     ret = LinkProcessToEndpoint(process, audioEndpoint);
-    CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, nullptr,
-        HILOG_COMM_ERROR("[GetAudioProcess]LinkProcessToEndpoint failed"));
+    HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, nullptr,
+        AUDIO_SILENT_SERVER_CREATE_FAIL_2F, "[GetAudioProcess]LinkProcessToEndpoint failed");
     linkedPairedList_.push_back(std::make_pair(process, audioEndpoint));
     allProcessInServer_[sessionId] = process;
 #ifdef HAS_FEATURE_INNERCAPTURER
@@ -936,13 +937,13 @@ int32_t AudioService::LinkProcessToEndpoint(sptr<AudioProcessInServer> process,
         AUDIO_ERR_LOG("LinkProcessStream failed, erase endpoint %{public}s", endpointToErase.c_str());
         return ERR_OPERATION_FAILED;
     }
-    CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, ERR_OPERATION_FAILED,
-        HILOG_COMM_ERROR("[LinkProcessToEndpoint]LinkProcessStream to endpoint %{public}s failed",
-        endpoint->GetEndpointName().c_str()));
+    HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ERR_OPERATION_FAILED,
+        AUDIO_SILENT_SERVER_CREATE_FAIL_30, "[LinkProcessToEndpoint]LinkProcessStream to endpoint %{public}s failed",
+        endpoint->GetEndpointName().c_str());
 
     ret = process->AddProcessStatusListener(endpoint);
-    CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, ERR_OPERATION_FAILED,
-        HILOG_COMM_ERROR("[LinkProcessToEndpoint]AddProcessStatusListener failed"));
+    HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ERR_OPERATION_FAILED,
+        AUDIO_SILENT_SERVER_CREATE_FAIL_31, "[LinkProcessToEndpoint]AddProcessStatusListener failed");
 
     std::unique_lock<std::mutex> lock(releaseEndpointMutex_);
     if (releasingEndpointSet_.count(endpoint->GetEndpointName())) {
