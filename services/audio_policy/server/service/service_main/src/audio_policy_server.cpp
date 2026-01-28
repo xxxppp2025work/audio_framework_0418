@@ -1941,6 +1941,10 @@ int32_t AudioPolicyServer::SelectOutputDevice(const sptr<AudioRendererFilter> &a
     const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &audioDeviceDescriptors,
     const int32_t audioDeviceSelectMode)
 {
+#ifdef MULTI_BUS_ENABLE
+    AUDIO_ERR_LOG("not supported");
+    return ERR_DEVICE_NOT_SUPPORTED;
+#endif
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED,
         "SelectOutputDevice: No system permission");
     CHECK_AND_RETURN_RET_LOG(audioRendererFilter != nullptr && !audioDeviceDescriptors.empty() &&
@@ -1978,6 +1982,10 @@ int32_t AudioPolicyServer::GetSelectedDeviceInfo(int32_t uid, int32_t pid, int32
 int32_t AudioPolicyServer::SelectInputDevice(const sptr<AudioCapturerFilter> &audioCapturerFilter,
     const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &audioDeviceDescriptors)
 {
+#ifdef MULTI_BUS_ENABLE
+    AUDIO_ERR_LOG("not supported");
+    return ERR_DEVICE_NOT_SUPPORTED;
+#endif
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED,
         "SelectInputDevice: No system permission");
     CHECK_AND_RETURN_RET_LOG(audioCapturerFilter != nullptr && !audioDeviceDescriptors.empty() &&
@@ -2306,6 +2314,10 @@ int32_t AudioPolicyServer::IsFastRecordingSupported(const AudioStreamInfo &strea
 
 int32_t AudioPolicyServer::SetDeviceActive(int32_t deviceType, bool active, int32_t uid)
 {
+#ifdef MULTI_BUS_ENABLE
+    AUDIO_ERR_LOG("not supported");
+    return ERR_DEVICE_NOT_SUPPORTED;
+#endif
     return eventEntry_->SetDeviceActive(static_cast<InternalDeviceType>(deviceType), active, uid);
 }
 
@@ -2323,7 +2335,11 @@ int32_t AudioPolicyServer::SetInputDevice(int32_t deviceType, uint32_t sessionID
 
 int32_t AudioPolicyServer::IsDeviceActive(int32_t deviceType, bool &active)
 {
+#ifdef MULTI_BUS_ENABLE
+    active = false;
+#else
     active = audioActiveDevice_.IsDeviceActive(static_cast<InternalDeviceType>(deviceType));
+#endif
     return SUCCESS;
 }
 

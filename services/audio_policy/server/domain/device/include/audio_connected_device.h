@@ -53,6 +53,7 @@ public:
     void UpdateDmDeviceMap(DmDevice &&dmDevice, bool isConnect);
     void UpdateDeviceDesc4DmDevice(AudioDeviceDescriptor &deviceDesc);
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> GetDevicesInner(DeviceFlag deviceFlag);
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> GetDevicesFromZone(int32_t zoneId, DeviceFlag deviceFlag);
     std::shared_ptr<AudioDeviceDescriptor> GetConnectedDeviceByType(int32_t deviceType);
     std::shared_ptr<AudioDeviceDescriptor> GetConnectedDeviceByType(std::string networkId, DeviceType deviceType);
     std::shared_ptr<AudioDeviceDescriptor> GetConnectedDeviceByType(std::string networkId, DeviceType deviceType,

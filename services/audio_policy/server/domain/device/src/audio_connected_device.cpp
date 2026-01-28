@@ -342,7 +342,11 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioConnectedDevice::GetDev
 {
     std::shared_lock<std::shared_mutex> lock(mutex_);
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> deviceList = {};
-
+#ifdef MULTI_BUS_ENABLE
+    int32_t zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(IPCSkeleton::GetCallingUid());
+    deviceList = GetDevicesFromZone(zoneId, deviceFlag);
+    CHECK_AND_RETURN_RET(zoneId == 0, deviceList);
+#endif
     CHECK_AND_RETURN_RET_LOG(deviceFlag >= DeviceFlag::OUTPUT_DEVICES_FLAG &&
         deviceFlag <= DeviceFlag::ALL_L_D_DEVICES_FLAG,
         deviceList, "Invalid flag provided %{public}d", deviceFlag);
@@ -378,6 +382,30 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioConnectedDevice::GetDev
     }
 
     AUDIO_DEBUG_LOG("GetDevices list size = [%{public}zu]", deviceList.size());
+    return deviceList;
+}
+
+std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioConnectedDevice::GetDevicesFromZone(int32_t zoneId,
+    DeviceFlag deviceFlag)
+{
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> deviceList = {};
+    CHECK_AND_RETURN_RET(zoneId != 0, deviceList);
+    auto uid = IPCSkeleton::GetCallingUid();
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> zoneOutputDevices =
+        AudioZoneService::GetInstance().FetchOutputDevices(zoneId, STREAM_USAGE_UNKNOWN, uid, ROUTER_TYPE_DEFAULT);
+    auto zoneInputDevice = AudioZoneService::GetInstance().FetchInputDevice(zoneId, SOURCE_TYPE_INVALID, uid);
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> zoneInputDevices = { zoneInputDevice };
+    auto zoneDevices = zoneOutputDevices;
+    zoneDevices.insert(zoneDevices.end(), zoneInputDevices.begin(), zoneInputDevices.end());
+
+    bool filterOutput = deviceFlag == DeviceFlag::OUTPUT_DEVICES_FLAG ||
+        deviceFlag == DeviceFlag::DISTRIBUTED_OUTPUT_DEVICES_FLAG;
+    bool filterInput = deviceFlag == DeviceFlag::INPUT_DEVICES_FLAG ||
+        deviceFlag == DeviceFlag::DISTRIBUTED_INPUT_DEVICES_FLAG;
+    bool filterAll = deviceFlag == DeviceFlag::ALL_DEVICES_FLAG ||
+        deviceFlag == DeviceFlag::ALL_DISTRIBUTED_DEVICES_FLAG || deviceFlag == DeviceFlag::ALL_L_D_DEVICES_FLAG;
+    deviceList = filterOutput ? zoneOutputDevices : filterInput ? zoneInputDevices :
+        filterAll ? zoneDevices : deviceList;
     return deviceList;
 }
 
