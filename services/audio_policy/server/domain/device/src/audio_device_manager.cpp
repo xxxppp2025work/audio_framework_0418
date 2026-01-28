@@ -1054,6 +1054,15 @@ std::vector<shared_ptr<AudioDeviceDescriptor>> AudioDeviceManager::GetAvailableD
 {
     std::lock_guard<std::mutex> currentActiveDevicesLock(currentActiveDevicesMutex_);
     std::vector<shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptors;
+
+    int32_t zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(IPCSkeleton::GetCallingUid());
+    if (zoneId != 0) {
+        auto zoneDevices = AudioZoneService::GetInstance().FetchOutputDevices(zoneId, STREAM_USAGE_UNKNOWN, 0,
+            ROUTER_TYPE_DEFAULT);
+        audioDeviceDescriptors.insert(audioDeviceDescriptors.end(), zoneDevices.begin(), zoneDevices.end());
+        return audioDeviceDescriptors;
+    }
+
     GetDefaultAvailableDevicesByUsage(usage, audioDeviceDescriptors);
     GetRemoteAvailableDevicesByUsage(usage, audioDeviceDescriptors);
     for (const auto &dev : connectedDevices_) {

@@ -186,9 +186,17 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioDeviceCommon::GetPrefer
     AudioRendererInfo &rendererInfo, std::string networkId, const int32_t uid)
 {
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> deviceList = {};
+
+    int32_t zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(uid);
+    if (zoneId != 0) {
+        auto zoneDevices = AudioZoneService::GetInstance().FetchOutputDevices(zoneId, rendererInfo.streamUsage, uid,
+            ROUTER_TYPE_DEFAULT);
+        deviceList.insert(deviceList.end(), zoneDevices.begin(), zoneDevices.end());
+        return deviceList;
+    }
+
     RouterType bypassType = RouterType::ROUTER_TYPE_NONE;
-    if (rendererInfo.streamUsage <= STREAM_USAGE_UNKNOWN ||
-        rendererInfo.streamUsage > STREAM_USAGE_MAX) {
+    if (rendererInfo.streamUsage <= STREAM_USAGE_UNKNOWN || rendererInfo.streamUsage > STREAM_USAGE_MAX) {
         AUDIO_WARNING_LOG("Invalid usage[%{public}d], return current device.", rendererInfo.streamUsage);
         std::shared_ptr<AudioDeviceDescriptor> devDesc =
             std::make_shared<AudioDeviceDescriptor>(audioActiveDevice_.GetCurrentOutputDevice());
@@ -207,9 +215,8 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioDeviceCommon::GetPrefer
                 return deviceList;
             }
         }
-        std::vector<std::shared_ptr<AudioDeviceDescriptor>> descs =
-            audioRouterCenter_.FetchOutputDevices(rendererInfo.streamUsage,
-                -1, "GetPreferredOutputDeviceDescInner", bypassType);
+        std::vector<std::shared_ptr<AudioDeviceDescriptor>> descs = audioRouterCenter_.FetchOutputDevices(
+            rendererInfo.streamUsage, -1, "GetPreferredOutputDeviceDescInner", bypassType);
         for (size_t i = 0; i < descs.size(); i++) {
             std::shared_ptr<AudioDeviceDescriptor> devDesc = std::make_shared<AudioDeviceDescriptor>(*descs[i]);
             deviceList.push_back(devDesc);
