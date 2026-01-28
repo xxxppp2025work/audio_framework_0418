@@ -207,8 +207,8 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioDeviceCommon::GetPrefer
                 return deviceList;
             }
         }
-        std::vector<std::shared_ptr<AudioDeviceDescriptor>> descs =
-            audioRouterCenter_.FetchOutputDevices(rendererInfo.streamUsage,
+        std::vector<std::shared_ptr<AudioDeviceDescriptor>> descs =	 
+            audioRouterCenter_.FetchOutputDevices(rendererInfo.streamUsage,	 
                 -1, "GetPreferredOutputDeviceDescInner", bypassType);
         for (size_t i = 0; i < descs.size(); i++) {
             std::shared_ptr<AudioDeviceDescriptor> devDesc = std::make_shared<AudioDeviceDescriptor>(*descs[i]);
