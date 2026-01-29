@@ -34,7 +34,7 @@ struct AudioFocusErrorEvent {
     std::string rendererInfo;
     std::string audiosessionInfo;
     int32_t isAppInForeground;
-    int32_t rendererPlay
+    int32_t rendererPlay;
     std::string interruptedAppName;
     std::string interruptedRendererInfo;
     std::string interruptedAudiosessionInfo;
@@ -47,13 +47,13 @@ public:
         const std::list<std::pair<AudioInterrupt, AudioFocuState>> &audioFocusInfoList, const int32_t callerPid);
     void DeactivateAudioSessionErrorEvent(
         const std::vector<AudioInterrupt> &streamsInSession, const int32_t callerPid);
-    void AddinterruptErrorEvent(const AudioInterrupt &audioInterrupt, const uint32_t callerPid);
+    void AddinterruptErrorEvent(const AudioInterrupt &audioInterrupt, const int32_t callerPid);
 
 private:
     void WriteAudioInterruptErrorEvent(const AudioFocusErrorEvent &interruptError);
-    bool IsInterruptErrorEvent(AudioStreamType scensStreamType, AudioStreamType incomingStreamType);
+    bool IsInterruptErrorEvent(AudioStreamType sceneStreamType, AudioStreamType incomingStreamType);
     AudioSessionService &sessionService_;
-}
+};
 
 
 } // namespace AudioStandard
