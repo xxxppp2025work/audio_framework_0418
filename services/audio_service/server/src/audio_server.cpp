@@ -2522,7 +2522,7 @@ bool AudioServer::CheckRecorderPermission(const AudioProcessConfig &config)
     if (sourceType == SOURCE_TYPE_VOICE_TRANSCRIPTION) {
         bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
         HILOG_EVENT_AND_RETURN_RET(hasSystemPermission, false, AUDIO_SILENT_SERVER_CREATE_FAIL_2A,
-        "[CheckRecorderPermission]VOICE_TRANSCRIPTION failed: no system permission.");
+            "[CheckRecorderPermission]VOICE_TRANSCRIPTION failed: no system permission.");
     }
 
     if (sourceType == SOURCE_TYPE_VOICE_CALL) {

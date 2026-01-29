@@ -997,7 +997,7 @@ int32_t AudioInterruptService::ActivateAudioInterruptCoreProcedure(
     if (audioInterrupt.audioFocusType.sourceType == SOURCE_TYPE_VOICE_TRANSCRIPTION) {
         bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
         HILOG_EVENT_AND_RETURN_RET(hasSystemPermission, ERR_FOCUS_DENIED, AUDIO_SILENT_POLICY_START_FAIL_05,
-        "[ActivateAudioInterruptCoreProcedure]VOICE_TRANSCRIPTION failed: no system permission");
+            "[ActivateAudioInterruptCoreProcedure]VOICE_TRANSCRIPTION failed: no system permission");
     }
 
     return ActivateAudioInterruptInternal(zoneId, audioInterrupt, isUpdatedAudioStrategy, updateScene);

@@ -691,7 +691,7 @@ int32_t BluetoothAudioRenderSink::InitRender(void)
 {
     int32_t ret = CreateRender();
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ERR_NOT_STARTED, AUDIO_SILENT_SERVER_CREATE_FAIL_09,
-    "[InitRender]create render fail");
+        "[InitRender]create render fail");
     if (isBluetoothLowLatency_) {
         ret = PrepareMmapBuffer();
         HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ERR_NOT_STARTED,
