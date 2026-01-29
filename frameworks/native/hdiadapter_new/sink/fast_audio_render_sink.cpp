@@ -418,7 +418,7 @@ int32_t FastAudioRenderSink::GetMmapHandlePosition(uint64_t &frames, int64_t &ti
     HILOG_EVENT_AND_RETURN_RET(stamp.tvSec >= 0 && stamp.tvSec <= maxSec && stamp.tvNSec >= 0 &&
         stamp.tvNSec <= SECOND_TO_NANOSECOND, ERR_OPERATION_FAILED, AUDIO_SILENT_SERVER_START_FAIL_2D,
         "[GetMmapHandlePosition]get invalid time, second: %{public}" PRId64 ", "
-            "nanosecond: %{public}" PRId64, stamp.tvSec, stamp.tvNSec);
+        "nanosecond: %{public}" PRId64, stamp.tvSec, stamp.tvNSec);
     timeSec = stamp.tvSec;
     timeNanoSec = stamp.tvNSec;
     return ret;
@@ -588,7 +588,7 @@ int32_t FastAudioRenderSink::PrepareMmapBuffer(void)
     HILOG_EVENT_AND_RETURN_RET(desc.totalBufferFrames >= 0 && desc.transferFrameSize >= 0 &&
         desc.transferFrameSize <= periodFrameMaxSize, ERR_OPERATION_FAILED,
         AUDIO_SILENT_SERVER_CREATE_FAIL_0F, "[PrepareMmapBuffer]invalid value, totalBufferFrames: [%{public}d], "
-            "transferFrameSize: [%{public}d]", desc.totalBufferFrames, desc.transferFrameSize);
+        "transferFrameSize: [%{public}d]", desc.totalBufferFrames, desc.transferFrameSize);
 
     frameSizeInByte_ = PcmFormatToBit(attr_.format) * attr_.channel / PCM_8_BIT;
     bufferTotalFrameSize_ = static_cast<uint32_t>(desc.totalBufferFrames); // 1440 ~ 3840

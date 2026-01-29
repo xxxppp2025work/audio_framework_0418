@@ -191,7 +191,7 @@ int32_t AudioRenderer::CheckMaxRendererInstances()
     HILOG_EVENT_AND_RETURN_RET(audioRendererChangeInfos.size() < static_cast<size_t>(maxRendererInstances),
         ERR_OVERFLOW, AUDIO_SILENT_SERVER_START_FAIL_05,
         "[CheckMaxRendererInstances]The current number of audio renderer streams is "
-            "greater than the maximum number of configured instances");
+        "greater than the maximum number of configured instances");
 
     return SUCCESS;
 }
@@ -2224,7 +2224,6 @@ bool AudioRendererPrivate::SetSwitchInfo(IAudioStream::SwitchInfo info, std::sha
     audioStream->SetAudioEffectMode(info.effectMode);
     audioStream->SetVolume(info.volume);
     CHECK_AND_RETURN_RET_LOG(audioStream->SetDuckVolume(info.duckVolume) == SUCCESS, false, "SetDuckVolume failed");
-    CHECK_AND_RETURN_RET_LOG(res == SUCCESS, false, "SetDuckVolume failed");
     audioStream->SetUnderflowCount(info.underFlowCount);
     if (info.backMute) {
         audioStream->SetMute(true, CMD_FROM_SYSTEM);
