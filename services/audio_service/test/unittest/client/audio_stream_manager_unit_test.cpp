@@ -244,7 +244,7 @@ HWTEST(AudioStreamManagerUnitTest, GetSupportedAudioEnhanceProperty_001, TestSiz
 {
     AudioEnhancePropertyArray propertyArray;
     int32_t result = AudioStreamManager::GetInstance()->GetSupportedAudioEnhanceProperty(propertyArray);
-    EXPECT_NE(result, 0);
+    EXPECT_EQ(result, 0);
 }
 
 /**

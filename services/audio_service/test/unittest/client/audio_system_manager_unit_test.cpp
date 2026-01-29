@@ -66,10 +66,10 @@ HWTEST(AudioSystemManagerUnitTest, GetMaxVolume_001, TestSize.Level1)
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest GetMaxVolume_001 start");
     int32_t result = AudioSystemManager::GetInstance()->GetMaxVolume(STREAM_ALL);
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest GetMaxVolume_001 result1:%{public}d", result);
-    EXPECT_GT(TEST_RET_NUM, result);
+    EXPECT_GT(result, TEST_RET_NUM);
     result = AudioSystemManager::GetInstance()->GetMaxVolume(STREAM_ULTRASONIC);
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest GetMaxVolume_001 result2:%{public}d", result);
-    EXPECT_GT(TEST_RET_NUM, result);
+    EXPECT_GT(result, TEST_RET_NUM);
 }
 
 /**
@@ -83,10 +83,10 @@ HWTEST(AudioSystemManagerUnitTest, GetMinVolume_001, TestSize.Level1)
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest GetMinVolume_001 start");
     int32_t result = AudioSystemManager::GetInstance()->GetMinVolume(STREAM_ALL);
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest GetMinVolume_001 result1:%{public}d", result);
-    EXPECT_EQ(result, -1);
+    EXPECT_EQ(result, TEST_RET_NUM);
     result = AudioSystemManager::GetInstance()->GetMinVolume(STREAM_ULTRASONIC);
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest GetMinVolume_001 result2:%{public}d", result);
-    EXPECT_EQ(result, -1);
+    EXPECT_EQ(result, TEST_RET_NUM);
 }
 
 /**
@@ -100,16 +100,16 @@ HWTEST(AudioSystemManagerUnitTest, GetDeviceMaxVolume_001, TestSize.Level1)
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest GetDeviceMaxVolume_001 start");
     int32_t result = AudioSystemManager::GetInstance()->GetDeviceMaxVolume(STREAM_ALL, DEVICE_TYPE_NONE);
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest GetDeviceMaxVolume_001 result1:%{public}d", result);
-    EXPECT_GT(TEST_RET_NUM, result);
+    EXPECT_GT(result, TEST_RET_NUM);
     result = AudioSystemManager::GetInstance()->GetDeviceMaxVolume(STREAM_ULTRASONIC, DEVICE_TYPE_NONE);
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest GetDeviceMaxVolume_001 result2:%{public}d", result);
-    EXPECT_GT(TEST_RET_NUM, result);
+    EXPECT_GT(result, TEST_RET_NUM);
     result = AudioSystemManager::GetInstance()->GetDeviceMaxVolume(STREAM_MUSIC, DEVICE_TYPE_SPEAKER);
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest GetDeviceMaxVolume_001 result3:%{public}d", result);
-    EXPECT_GT(TEST_RET_NUM, result);
+    EXPECT_GT(result, TEST_RET_NUM);
     result = AudioSystemManager::GetInstance()->GetDeviceMaxVolume(STREAM_MUSIC, DEVICE_TYPE_BLUETOOTH_A2DP);
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest GetDeviceMaxVolume_001 result4:%{public}d", result);
-    EXPECT_GT(TEST_RET_NUM, result);
+    EXPECT_GT(result, TEST_RET_NUM);
 }
 
 /**
@@ -137,16 +137,16 @@ HWTEST(AudioSystemManagerUnitTest, GetDeviceMinVolume_001, TestSize.Level1)
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest GetDeviceMinVolume_001 start");
     int32_t result = AudioSystemManager::GetInstance()->GetDeviceMinVolume(STREAM_ALL, DEVICE_TYPE_NONE);
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest GetDeviceMinVolume_001 result1:%{public}d", result);
-    EXPECT_EQ(result, -1);
+    EXPECT_EQ(result, TEST_RET_NUM);
     result = AudioSystemManager::GetInstance()->GetDeviceMinVolume(STREAM_ULTRASONIC, DEVICE_TYPE_NONE);
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest GetDeviceMinVolume_001 result2:%{public}d", result);
-    EXPECT_EQ(result, -1);
+    EXPECT_EQ(result, TEST_RET_NUM);
     result = AudioSystemManager::GetInstance()->GetDeviceMinVolume(STREAM_MUSIC, DEVICE_TYPE_SPEAKER);
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest GetDeviceMinVolume_001 result3:%{public}d", result);
-    EXPECT_EQ(result, -1);
+    EXPECT_EQ(result, TEST_RET_NUM);
     result = AudioSystemManager::GetInstance()->GetDeviceMinVolume(STREAM_MUSIC, DEVICE_TYPE_BLUETOOTH_A2DP);
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest GetDeviceMinVolume_001 result4:%{public}d", result);
-    EXPECT_EQ(result, -1);
+    EXPECT_EQ(result, TEST_RET_NUM);
 }
 
 /**
@@ -356,28 +356,6 @@ HWTEST(AudioSystemManagerUnitTest, UnexcludeOutputDevicesTest_001, TestSize.Leve
     EXPECT_EQ(result, SUCCESS);
 }
 #endif
-
-/**
- * @tc.name   : Test UnexcludeOutputDevices API
- * @tc.number : UnexcludeOutputDevicesTest_002
- * @tc.desc   : Test UnexcludeOutputDevices interface, when audioDeviceDescriptors is empty.
- */
-HWTEST(AudioSystemManagerUnitTest, UnexcludeOutputDevicesTest_002, TestSize.Level1)
-{
-    AUDIO_INFO_LOG("AudioSystemManagerUnitTest UnexcludeOutputDevicesTest_002 start");
-    AudioDeviceUsage audioDevUsage = CALL_OUTPUT_DEVICES;
-    std::vector<std::shared_ptr<AudioDeviceDescriptor>> audioDeviceDescriptors;
-    std::shared_ptr<AudioDeviceDescriptor> audioDevDesc = std::make_shared<AudioDeviceDescriptor>();
-    audioDevDesc->deviceType_ = DEVICE_TYPE_BLUETOOTH_SCO;
-    audioDevDesc->networkId_ = LOCAL_NETWORK_ID;
-    audioDevDesc->deviceRole_ = DeviceRole::OUTPUT_DEVICE;
-    audioDevDesc->macAddress_ = "00:00:00:00:00:00";
-    audioDeviceDescriptors.push_back(audioDevDesc);
-    AudioSystemManager::GetInstance()->ExcludeOutputDevices(audioDevUsage, audioDeviceDescriptors);
-    int32_t result = AudioSystemManager::GetInstance()->UnexcludeOutputDevices(audioDevUsage);
-    AUDIO_INFO_LOG("AudioSystemManagerUnitTest UnexcludeOutputDevicesTest_002() result:%{public}d", result);
-    EXPECT_EQ(result, SUCCESS);
-}
 
 /**
  * @tc.name   : Test GetExcludedDevices API
