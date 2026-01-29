@@ -364,7 +364,7 @@ HWTEST_F(AudioStreamDescriptorUnitTest, IsMediaScene_001, TestSize.Level2)
  * @tc.number: GetUltraFastFlag_001
  * @tc.desc  : Test AudioStreamDescriptor::GetUltraFastFlag with default value
  */
-HWTEST(AudioStreamDescriptorUnitTest, GetUltraFastFlag_001, TestSize.Level1)
+HWTEST_F(AudioStreamDescriptorUnitTest, GetUltraFastFlag_001, TestSize.Level1)
 {
     AudioStreamDescriptor streamDesc;
 
@@ -379,7 +379,7 @@ HWTEST(AudioStreamDescriptorUnitTest, GetUltraFastFlag_001, TestSize.Level1)
  * @tc.number: ResetUltraFastFlag_001
  * @tc.desc  : Test AudioStreamDescriptor::ResetUltraFastFlag
  */
-HWTEST(AudioStreamDescriptorUnitTest, ResetUltraFastFlag_001, TestSize.Level1)
+HWTEST_F(AudioStreamDescriptorUnitTest, ResetUltraFastFlag_001, TestSize.Level1)
 {
     AudioStreamDescriptor streamDesc;
 
@@ -406,7 +406,7 @@ HWTEST(AudioStreamDescriptorUnitTest, ResetUltraFastFlag_001, TestSize.Level1)
  * @tc.number: SetUltraFastRequested_001
  * @tc.desc  : Test AudioStreamDescriptor::SetUltraFastRequested true
  */
-HWTEST(AudioStreamDescriptorUnitTest, SetUltraFastRequested_001, TestSize.Level1)
+HWTEST_F(AudioStreamDescriptorUnitTest, SetUltraFastRequested_001, TestSize.Level1)
 {
     AudioStreamDescriptor streamDesc;
 
@@ -428,7 +428,7 @@ HWTEST(AudioStreamDescriptorUnitTest, SetUltraFastRequested_001, TestSize.Level1
  * @tc.number: SetUltraFastRequested_002
  * @tc.desc  : Test AudioStreamDescriptor::SetUltraFastRequested false
  */
-HWTEST(AudioStreamDescriptorUnitTest, SetUltraFastRequested_002, TestSize.Level1)
+HWTEST_F(AudioStreamDescriptorUnitTest, SetUltraFastRequested_002, TestSize.Level1)
 {
     AudioStreamDescriptor streamDesc;
 
@@ -454,7 +454,7 @@ HWTEST(AudioStreamDescriptorUnitTest, SetUltraFastRequested_002, TestSize.Level1
  * @tc.number: SetUltraFastRequested_003
  * @tc.desc  : Test AudioStreamDescriptor::SetUltraFastRequested with existing implemented flag
  */
-HWTEST(AudioStreamDescriptorUnitTest, SetUltraFastRequested_003, TestSize.Level1)
+HWTEST_F(AudioStreamDescriptorUnitTest, SetUltraFastRequested_003, TestSize.Level1)
 {
     AudioStreamDescriptor streamDesc;
 
@@ -481,7 +481,7 @@ HWTEST(AudioStreamDescriptorUnitTest, SetUltraFastRequested_003, TestSize.Level1
  * @tc.number: SetUltraFastImplemented_001
  * @tc.desc  : Test AudioStreamDescriptor::SetUltraFastImplemented true
  */
-HWTEST(AudioStreamDescriptorUnitTest, SetUltraFastImplemented_001, TestSize.Level1)
+HWTEST_F(AudioStreamDescriptorUnitTest, SetUltraFastImplemented_001, TestSize.Level1)
 {
     AudioStreamDescriptor streamDesc;
 
@@ -503,7 +503,7 @@ HWTEST(AudioStreamDescriptorUnitTest, SetUltraFastImplemented_001, TestSize.Leve
  * @tc.number: SetUltraFastImplemented_002
  * @tc.desc  : Test AudioStreamDescriptor::SetUltraFastImplemented with existing requested flag
  */
-HWTEST(AudioStreamDescriptorUnitTest, SetUltraFastImplemented_002, TestSize.Level1)
+HWTEST_F(AudioStreamDescriptorUnitTest, SetUltraFastImplemented_002, TestSize.Level1)
 {
     AudioStreamDescriptor streamDesc;
 
@@ -530,7 +530,7 @@ HWTEST(AudioStreamDescriptorUnitTest, SetUltraFastImplemented_002, TestSize.Leve
  * @tc.number: IsUltraFastRequested_001
  * @tc.desc  : Test AudioStreamDescriptor::IsUltraFastRequested various states
  */
-HWTEST(AudioStreamDescriptorUnitTest, IsUltraFastRequested_001, TestSize.Level1)
+HWTEST_F(AudioStreamDescriptorUnitTest, IsUltraFastRequested_001, TestSize.Level1)
 {
     AudioStreamDescriptor streamDesc;
 

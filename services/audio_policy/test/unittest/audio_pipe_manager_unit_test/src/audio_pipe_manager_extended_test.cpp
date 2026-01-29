@@ -557,6 +557,7 @@ HWTEST_F(AudioPipeManagerUnitTest, IsStreamUseUltraFastRoute_006, TestSize.Level
     uint32_t sessionId = 1001;
 
     auto pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->SetUltraFastFlag(true);
     auto streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->sessionId_ = sessionId;
     streamDesc->SetUltraFastImplemented(true);
