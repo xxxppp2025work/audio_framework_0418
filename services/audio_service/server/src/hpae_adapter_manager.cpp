@@ -238,6 +238,7 @@ int32_t HpaeAdapterManager::CreateCapturer(AudioProcessConfig processConfig, std
     std::shared_ptr<ICapturerStream> capturerStream = CreateCapturerStream(processConfig, deviceName);
     HILOG_EVENT_AND_RETURN_RET(capturerStream != nullptr, ERR_DEVICE_INIT,
         AUDIO_SILENT_ENGINE_CREATE_FAIL_03, "[CreateCapturer]Failed to init pa stream");
+    capturerStream->SetStreamIndex(sessionId);
     std::lock_guard<std::mutex> lock(streamMapMutex_);
     capturerStreamMap_[sessionId] = capturerStream;
     stream = capturerStream;
