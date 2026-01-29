@@ -19,7 +19,7 @@
 #ifndef LOG_TAG
 #define LOG_TAG "AudioFramework"
 #endif
-
+#define __STDC_WANT_LIB_EXT1__ 1
 #include <stdio.h>
 #include "hisysevent.h"
 #include "audio_log.h"
@@ -268,7 +268,7 @@
 
 
 enum AUDIO_ISSUE_TYPE : uint8_t {
-    SILENT_ISSUE             = 0x01, 
+    SILENT_ISSUE             = 0x01,
     SMALL_VOLUME_ISSUE       = 0x02,
     UNDERFLOW_OR_NOISE_ISSUE = 0x04,
     AUDIO_STOP_ISSUE         = 0x08,
@@ -309,7 +309,7 @@ static inline std::map<AUDIO_ISSUE_TYPE, std::string> audioIssueMap = {
 #define AUDIO_ISSUE_EVENT(code, fmt, ...)                                           \
 {                                                                                   \
     char buffer[AUDIO_HILOG_EVENTINFO_MAX_LEN] = {0};                               \
-    snprintf(buffer, sizeof(buffer), fmt, ##__VA_ARGS__);                           \
+    snprintf_s(buffer, sizeof(buffer), sizeof(buffer) - 1, fmt, ##__VA_ARGS__);     \
     AUDIO_ISSUE_TYPE type = static_cast<AUDIO_ISSUE_TYPE>(code & 0xFF000000 >> 24); \
     (void)HiSysEventWrite(HiviewDFX::HiSysEvent::Domain::AUDIO,                     \
     audioIssueMap[type], HiviewDFX::HiSysEvent::EventType::STATISTIC,               \

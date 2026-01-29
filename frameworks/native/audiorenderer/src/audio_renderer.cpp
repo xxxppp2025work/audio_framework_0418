@@ -1025,6 +1025,21 @@ bool AudioRendererPrivate::IsAllowedStartBackground(uint32_t sessionId, StreamUs
 // Must be called with rendererMutex_ or streamMutex_ held.
 bool AudioRendererPrivate::GetStartStreamResult(StateChangeCmdType cmdType)
 {
+    {
+        std::lock_guard<std::mutex> lockSilentMode(silentModeAndMixWithOthersMutex_);
+        if (audioStream_->GetSilentModeAndMixWithOthers()) {
+            audioInterrupt_.sessionStrategy.concurrencyMode = AudioConcurrencyMode::SILENT;
+        }
+        int32_t ret = AudioPolicyManager::GetInstance().ActivateAudioInterrupt(audioInterrupt_);
+        HILOG_EVENT_AND_RETURN_RET(ret == 0, false, AUDIO_SILENT_SERVER_START_FAIL_0B,
+            "[Start]ActivateAudioInterrupt Failed");
+    }
+
+    if (IsNoStreamRenderer()) {
+        // no stream renderer only need to activate audio interrupt
+        state_ = RENDERER_RUNNING;
+        return true;
+    }
     bool result = audioStream_->StartAudioStream(cmdType);
     if (!result) {
         HILOG_COMM_ERROR("[GetStartStreamResult]Start audio stream failed");
@@ -1240,21 +1255,6 @@ bool AudioRendererPrivate::Start(StateChangeCmdType cmdType)
         audioInterrupt_.sessionStrategy.concurrencyMode = AudioConcurrencyMode::SILENT;
     } else {
         isStillZeroStreamVolume_ = false;
-    }
-    {
-        std::lock_guard<std::mutex> lockSilentMode(silentModeAndMixWithOthersMutex_);
-        if (audioStream_->GetSilentModeAndMixWithOthers()) {
-            audioInterrupt_.sessionStrategy.concurrencyMode = AudioConcurrencyMode::SILENT;
-        }
-        int32_t ret = AudioPolicyManager::GetInstance().ActivateAudioInterrupt(audioInterrupt_);
-        HILOG_EVENT_AND_RETURN_RET(ret == 0, false, AUDIO_SILENT_SERVER_START_FAIL_0B,
-            "[Start]ActivateAudioInterrupt Failed");
-    }
-
-    if (IsNoStreamRenderer()) {
-        // no stream renderer only need to activate audio interrupt
-        state_ = RENDERER_RUNNING;
-        return true;
     }
 
     return GetStartStreamResult(cmdType);
@@ -2223,7 +2223,7 @@ bool AudioRendererPrivate::SetSwitchInfo(IAudioStream::SwitchInfo info, std::sha
     callbackLoopTid_ = audioStream->GetCallbackLoopTid();
     audioStream->SetAudioEffectMode(info.effectMode);
     audioStream->SetVolume(info.volume);
-    res = audioStream->SetDuckVolume(info.duckVolume);
+    CHECK_AND_RETURN_RET_LOG(audioStream->SetDuckVolume(info.duckVolume) == SUCCESS, false, "SetDuckVolume failed");
     CHECK_AND_RETURN_RET_LOG(res == SUCCESS, false, "SetDuckVolume failed");
     audioStream->SetUnderflowCount(info.underFlowCount);
     if (info.backMute) {
