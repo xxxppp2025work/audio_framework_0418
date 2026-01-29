@@ -200,9 +200,9 @@ int32_t AudioInterruptService::ProcessActiveStreamFocus(
             std::make_pair((iterActive->first).audioFocusType, incomingInterrupt.audioFocusType);
         HILOG_EVENT_AND_RETURN_RET(focusCfgMap_.find(focusPair) != focusCfgMap_.end(), ERR_INVALID_PARAM,
             AUDIO_SILENT_POLICY_START_FAIL_01, "[ProcessActiveStreamFocus]no focus cfg, active stream type "
-                "= %{public}d, incoming stream type = %{public}d",
-                static_cast<int32_t>(focusPair.first.streamType),
-                static_cast<int32_t>(focusPair.second.streamType));
+            "= %{public}d, incoming stream type = %{public}d",
+            static_cast<int32_t>(focusPair.first.streamType),
+            static_cast<int32_t>(focusPair.second.streamType));
         AudioFocusEntry focusEntry = focusCfgMap_[focusPair];
         UpdateAudioFocusStrategy(iterActive->first, incomingInterrupt, focusEntry);
         CheckIncommingFoucsValidity(focusEntry, incomingInterrupt, incomingInterrupt.currencySources.sourcesTypes);
