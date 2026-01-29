@@ -507,6 +507,16 @@ public:
         return sharedAudioRenderer_->SetLoopTimes(bufferLoopTimes);
     }
 
+    int32_t SetRestoreCallback(const std::shared_ptr<AudioRendererRestoreCallback> &callback) override
+    {
+        return sharedAudioRenderer_->SetRestoreCallback(callback);
+    }
+
+    bool IsRestoreNeeded() override
+    {
+        return sharedAudioRenderer_->IsRestoreNeeded();
+    }
+
     explicit SharedAudioRendererWrapper(std::shared_ptr<AudioRenderer> renderer) : sharedAudioRenderer_(renderer)
     {
     }

@@ -129,6 +129,8 @@ public:
     MOCK_METHOD(RenderTarget, GetTarget, (), (const, override));
     MOCK_METHOD(int32_t, GetKeepRunning, (bool &keepRunning), (const, override));
     MOCK_METHOD(int32_t, SetLoopTimes, (int64_t bufferLoopTimes), (override));
+    MOCK_METHOD(int32_t, SetRestoreCallback, (const std::shared_ptr<AudioRendererRestoreCallback> &callback), (override));
+    MOCK_METHOD(bool, IsRestoreNeeded, (), (override));
 };
 
 } // namespace AudioStandard

@@ -167,6 +167,8 @@ public:
     void HandleSetRendererInfoByOptions(const AudioRendererOptions &rendererOptions, const AppInfo &appInfo);
     int32_t SetStaticBufferCallback(std::shared_ptr<StaticBufferEventCallback> callback);
     bool IsRendererFlagsSupportStatic(const int32_t rendererFlags);
+    int32_t SetRestoreCallback(const std::shared_ptr<AudioRendererRestoreCallback> &callback) override;
+    bool IsRestoreNeeded() override;
 
     static inline AudioStreamParams ConvertToAudioStreamParams(const AudioRendererParams params)
     {
@@ -279,6 +281,8 @@ private:
     std::mutex fastStatusChangeCallbackMutex_;
     mutable std::shared_ptr<RendererPolicyServiceDiedCallback> audioPolicyServiceDiedCallback_ = nullptr;
     std::shared_ptr<FormatUnsupportedErrorCallbackImpl> formatUnsupportedErrorCallback_ = nullptr;
+    std::shared_ptr<AudioRendererRestoreCallback> restoreCallback_ = nullptr;
+    std::mutex restoreCallbackMutex_;
     std::atomic<bool> isFastRenderer_ = false;
     bool latencyMeasEnabled_ = false;
     std::shared_ptr<AudioLatencyMeasurement> latencyMeasurement_ = nullptr;

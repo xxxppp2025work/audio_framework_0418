@@ -1082,10 +1082,16 @@ int32_t AudioRendererPrivate::StartSwitchProcess(RestoreInfo &restoreInfo, IAudi
     } else {
         FastStatusChangeCallback(fastStatus);
     }
-
     // Unblock interrupt callback.
     if (interruptCbImpl) {
         interruptCbImpl->FinishSwitch();
+    }
+    {
+        std::lock_guard<std::mutex> cbLock(restoreCallbackMutex_);
+        if (restoreCallback_ != nullptr) {
+            AUDIO_INFO_LOG("StartSwitchProcess: Triggering OnRestoreComplete callback");
+            restoreCallback_->OnRestoreComplete();
+        }
     }
     return SUCCESS;
 }
@@ -3248,6 +3254,24 @@ int32_t AudioRendererPrivate::GetCurrentBackMuteStatus(bool &backMute)
         }
     }
     return SUCCESS;
+}
+
+int32_t AudioRendererPrivate::SetRestoreCallback(const std::shared_ptr<AudioRendererRestoreCallback> &callback)
+{
+    std::lock_guard<std::mutex> lock(restoreCallbackMutex_);
+    restoreCallback_ = callback;
+    return SUCCESS;
+}
+
+bool AudioRendererPrivate::IsRestoreNeeded()
+{
+    std::unique_lock<std::shared_mutex> lock;
+    if (callbackLoopTid_ != gettid()) {
+        lock = std::unique_lock<std::shared_mutex>(rendererMutex_);
+    }
+    CHECK_AND_CALL_FUNC_RETURN_RET(audioStream_ != nullptr, false,
+        HILOG_COMM_ERROR("[IsRestore]audio stream is null"));
+    return audioStream_->IsRestoreNeeded();
 }
 }  // namespace AudioStandard
 }  // namespace OHOS

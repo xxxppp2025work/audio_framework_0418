@@ -374,6 +374,22 @@ HWTEST_F(AudioLoopbackUnitTest, Audio_Loopback_StartAudioLoopback_004, TestSize.
     audioLoopback->audioRenderer_ = mockRenderer;
     audioLoopback->audioCapturer_ = mockCapturer;
     EXPECT_CALL(*mockRenderer, Start(_)).WillOnce(Return(true));
+    EXPECT_CALL(*rendererMock, IsRestoreNeeded())
+        .WillOnce(Return(true));
+    EXPECT_CALL(*rendererMock, SetRestoreCallback(_))
+        .WillOnce(Invoke([&](const std::shared_ptr<AudioRendererRestoreCallback> &callback) {
+            capturedRestoreCb = callback;
+            return SUCCESS;
+        }));
+    EXPECT_CALL(*rendererMock, Start())
+        .WillOnce(Invoke([&]() {
+            if (capturedRestoreCb != nullptr) {
+                capturedRestoreCb->OnRestoreComplete();
+            }
+            return true;
+        }));
+    EXPECT_CALL(*rendererMock, SetRestoreCallback(IsNull()))
+        .WillOnce(Return(SUCCESS));
 
     EXPECT_CALL(*mockRenderer, IsFastRenderer()).WillOnce(Return(true));
     EXPECT_CALL(*mockCapturer, Start()).WillOnce(Return(false));
@@ -392,6 +408,8 @@ HWTEST_F(AudioLoopbackUnitTest, Audio_Loopback_StartAudioLoopback_005, TestSize.
     audioLoopback->audioRenderer_ = mockRenderer;
     audioLoopback->audioCapturer_ = mockCapturer;
     EXPECT_CALL(*mockRenderer, Start(_)).WillOnce(Return(true));
+    EXPECT_CALL(*rendererMock, IsRestoreNeeded())
+        .WillOnce(Return(false));
 
     EXPECT_CALL(*mockRenderer, IsFastRenderer()).WillOnce(Return(true));
     EXPECT_CALL(*mockCapturer, Start()).WillOnce(Return(true));

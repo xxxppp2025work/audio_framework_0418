@@ -322,6 +322,18 @@ void AudioLoopbackPrivate::StartAudioLoopback()
         ReportAudioLoopbackException(GetReportInfo(AudioLoopbackErrorScope::STREAM, ERROR_RENDER_START_FAIL));
         return;
     }
+    bool needRestore = audioRenderer_->IsRestoreNeeded();
+    if (needRestore) {
+        AUDIO_INFO_LOG("Restore needed, registering callback");
+        std::unique_lock<std::mutex> lock(restoreWaitMutex_);
+        isRestoreFinished_ = false;
+        audioRenderer_->SetRestoreCallback(shared_from_this());
+        bool result = restoreCv_.wait_for(lock, std::chrono::milliseconds(500), [this] { return isRestoreFinished_; });
+        CHECK_AND_RETURN_LOG(result, "Wait for restore callback timed out");
+        AUDIO_INFO_LOG("Wait for restore callback finished");
+        audioRenderer_->SetRestoreCallback(nullptr);
+    }
+
     rendererState_ = RENDERER_RUNNING;
     if (!audioRenderer_->IsFastRenderer()) {
         HILOG_COMM_INFO("[CreateAudioLoopback]CreateFastRenderer failed");
@@ -569,6 +581,14 @@ void AudioLoopbackPrivate::UpdateStatus()
             statusCallback_->OnStatusChange(StateToStatus(currentState_));
         }
     }
+}
+
+void AudioLoopbackPrivate::OnRestoreComplete()
+{
+    std::lock_guard<std::mutex> lock(restoreWaitMutex_);
+    isRestoreFinished_ = true;
+    restoreCv_.notify_all();
+    HILOG_COMM_INFO("Restore complete signal received");
 }
 }  // namespace AudioStandard
 }  // namespace OHOS

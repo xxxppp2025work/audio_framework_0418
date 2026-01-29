@@ -173,6 +173,15 @@ public:
     virtual void OnError(AudioErrors errorCode) = 0;
 };
 
+class AudioRendererRestoreCallback {
+public:
+    virtual ~AudioRendererRestoreCallback() = default;
+    /**
+     * Called when the renderer restore (switch) process is complete.
+     */
+    virtual void OnRestoreComplete() = 0;
+};
+
 /**
  * @brief Provides functions for applications to implement audio rendering.
  * @since 8
@@ -1182,6 +1191,10 @@ public:
      * @since 23
      */
     virtual int32_t GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag) const { return -1; }
+
+    virtual int32_t SetRestoreCallback(const std::shared_ptr<AudioRendererRestoreCallback> &callback) = 0;
+
+    virtual bool IsRestoreNeeded() = 0;
 
 private:
     static void SendRendererCreateError(const StreamUsage &sreamUsage,

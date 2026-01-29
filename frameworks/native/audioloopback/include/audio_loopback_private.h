@@ -18,6 +18,7 @@
 #include "audio_loopback.h"
 #include "audio_renderer.h"
 #include "audio_capturer.h"
+#include <thread>
 namespace OHOS {
 namespace AudioStandard {
 enum class AudioLoopbackErrorScope {
@@ -55,7 +56,8 @@ struct AudioLoopbackReportInfo {
 class AudioLoopbackPrivate : public AudioLoopback,
                              public std::enable_shared_from_this<AudioLoopbackPrivate>,
                              public AudioCapturerReadCallback,
-                             public AudioRendererWriteCallback {
+                             public AudioRendererWriteCallback,
+                             public AudioRendererRestoreCallback {
 public:
     explicit AudioLoopbackPrivate(AudioLoopbackMode mode, const AppInfo &appInfo);
     virtual ~AudioLoopbackPrivate();
@@ -72,6 +74,7 @@ public:
     AudioLoopbackReverbPreset GetReverbPreset() override;
     bool SetEqualizerPreset(AudioLoopbackEqualizerPreset preset) override;
     AudioLoopbackEqualizerPreset GetEqualizerPreset() override;
+    void OnRestoreComplete() override;
 
     static void ReportAudioLoopbackException(const AudioLoopbackReportInfo &info);
 private:
@@ -149,6 +152,9 @@ private:
     DeviceType activeOutputDevice_ = DEVICE_TYPE_NONE;
     DeviceType activeInputDevice_ = DEVICE_TYPE_NONE;
     std::unordered_set<DeviceType> validDevice;
+    std::mutex restoreWaitMutex_;
+    std::condition_variable restoreCv_;
+    bool isRestoreFinished_ = false;
 };
 }  // namespace AudioStandard
 }  // namespace OHOS
