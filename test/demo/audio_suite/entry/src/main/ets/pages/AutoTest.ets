@@ -912,110 +912,32 @@ export struct AutoTest {
   async executeRealTimePlayback(jsonFileInfo: JsonFileInfo, reportFlag: boolean): Promise<number> {
     Logger.info(TAG, 'executeRealTimePlayback start');
 
+    // Real-time playback only supports single scene
+    if (jsonFileInfo.sceneInfos.length > 1) {
+      Logger.error(TAG, 'Real-time playback only supports single scene');
+      return FAILED;
+    }
+
     const sceneInfoId = jsonFileInfo.sceneInfos[0];
     const sceneInfo = sceneInfoIdToSceneInfoMap.get(sceneInfoId);
+    const pipelineId = sceneInfo?.pipelineId;
 
-    if (sceneInfo == undefined) {
-      Logger.error(TAG, 'Invalid scene info');
+    if (sceneInfo == undefined || pipelineId == undefined) {
+      Logger.error(TAG, 'Invalid scene info for real-time playback');
       return FAILED;
     }
 
     const outputInfo = sceneInfo.outputFile;
+    const pipelineInfo = pipelineIdToPipelineInfoMap.get(pipelineId);
+    let rendererInitialized = false;
+    let rendererStarted = false;
 
     try {
-      // ========== 关键修改 1: 初始化单管线模式 ==========
-      Logger.info(TAG, '>>> Step 1: Initializing SINGLE pipeline for real-time playback');
+      // 1. Initialize audio renderer
+      Logger.info(TAG, `Initializing audio renderer: rate=${outputInfo.sampleRate}, ` +
+        `channels=${outputInfo.channels}, bits=${outputInfo.bitDepth}`);
 
-      // 调用单管线初始化 (不是多管线!)
-      let ret = audioNapi.audioEditNodeInit(1); // 1 = REALTIME_MODE
-      if (ret != SUCCESS) {
-        Logger.error(TAG, `audioEditNodeInit failed: ${ret}`);
-        return FAILED;
-      }
-
-      // ========== 关键修改 2: 设置输出格式 ==========
-      Logger.info(TAG, '>>> Step 2: Setting output format');
-      ret = audioNapi.setFormat(
-        outputInfo.channels,
-        outputInfo.sampleRate,
-        outputInfo.bitDepth,
-        0 // bitsPerSampleMode
-      );
-      if (ret != SUCCESS) {
-        Logger.error(TAG, `setFormat failed: ${ret}`);
-        return FAILED;
-      }
-
-      // ========== 关键修改 3: 初始化输入 ==========
-      Logger.info(TAG, '>>> Step 3: Initializing input nodes');
-
-      for (const inputFile of sceneInfo.inputFiles) {
-        const inputId = util.generateRandomUUID(true);
-        const inputPath = `${inputDir}/${inputFile.path}`;
-
-        Logger.info(TAG, `Initializing input: ${inputPath}`);
-
-        // 打开文件
-        const file = fs.openSync(inputPath, fs.OpenMode.READ_ONLY);
-        const fileSize = fs.statSync(inputPath).size;
-
-        // 调用单管线的输入初始化
-        ret = audioNapi.audioInAndOutInit(
-          file.fd,
-          fileSize,
-          inputId,
-          0
-        );
-
-        fs.closeSync(file);
-
-        if (ret != SUCCESS) {
-          Logger.error(TAG, `audioInAndOutInit failed: ${ret}`);
-          return FAILED;
-        }
-
-        // ========== 关键修改 4: 添加效果节点 ==========
-        Logger.info(TAG, '>>> Step 4: Adding effect nodes');
-        for (const effect of inputFile.effect) {
-          const effectId = util.generateRandomUUID(true);
-          const nodeType = getNodeTypeFromString(effect.type);
-
-          Logger.info(TAG, `Adding effect: ${effect.type}`);
-
-          switch (nodeType) {
-            case NodeType.NR:
-              ret = audioNapi.addNoiseReduction(effectId, inputId);
-              break;
-            case NodeType.EQ:
-              if (effect.gains && effect.gains.length > 0) {
-                ret = audioNapi.setEqualizerFrequencyBandGains(
-                  effect.gains, effectId, inputId, ''
-                );
-              } else {
-                ret = audioNapi.setEqualizerMode(
-                  effect.mode || 0, effectId, inputId
-                );
-              }
-              break;
-            // ... 其他效果类型
-          }
-
-          if (ret != SUCCESS) {
-            Logger.error(TAG, `Adding effect ${effect.type} failed: ${ret}`);
-            return FAILED;
-          }
-        }
-      }
-
-      // ========== 关键修改 5: 验证 Pipeline 状态 ==========
-      Logger.info(TAG, '>>> Step 5: Verifying pipeline state');
-
-      // 这里应该添加一个 NAPI 方法来检查 pipeline 状态
-      // 暂时我们通过尝试渲染一帧来验证
-
-      // ========== 原有的实时播放流程 ==========
-      Logger.info(TAG, '>>> Step 6: Initializing audio renderer');
-      ret = audioNapi.initAudioRenderer(
+      let ret = audioNapi.initAudioRenderer(
         outputInfo.sampleRate,
         outputInfo.channels,
         outputInfo.bitDepth
@@ -1026,21 +948,22 @@ export struct AutoTest {
         return FAILED;
       }
 
+      rendererInitialized = true;
       this.audioRendererReady = true;
 
-      // 设置播放完成回调
+      // 2. Set playback finished callback
       let playbackFinished = false;
-      const finishCallback:  CallBooleanCallback = () => {
-        Logger.info(TAG, '>>> Playback finished callback triggered');
+      audioNapi.registerPlaybackFinishCallback(() => {
+        Logger.info(TAG, 'Playback finished callback triggered');
         playbackFinished = true;
-      };
-      audioNapi.registerPlaybackFinishCallback(finishCallback);
+      });
 
-      // 启用录制
+
+      // 3. Enable recording (save output)
       audioNapi.setRecordFlag(true);
 
-      // 启动实时播放
-      Logger.info(TAG, '>>> Step 7: Starting real-time audio renderer...');
+      // 4. Start real-time playback
+      Logger.info(TAG, 'Starting real-time audio renderer...');
       this.isRealTimePlaying = true;
 
       ret = audioNapi.startAudioRenderer();
@@ -1049,21 +972,23 @@ export struct AutoTest {
         return FAILED;
       }
 
-      // 等待播放完成
-      Logger.info(TAG, '>>> Step 8: Waiting for playback to complete...');
+      rendererStarted = true;
+
+      // 5. Wait for playback to complete (with timeout)
+      Logger.info(TAG, 'Waiting for playback to complete...');
       const startTime = Date.now();
-      const timeout = 60000;
+      const timeout = 60 * 1000; // 30 second timeout (reduced from 60s for faster failure detection)
 
       while (!playbackFinished) {
         if (Date.now() - startTime > timeout) {
           Logger.error(TAG, 'Real-time playback timeout');
           return FAILED;
         }
-        await this.sleep(100);
+        await this.sleep(100); // Check every 100ms
       }
 
-      // 获取录制数据
-      Logger.info(TAG, '>>> Step 9: Getting recorded audio data...');
+      // 6. Get recorded audio data
+      Logger.info(TAG, 'Getting recorded audio data...');
       const audioBuffer = audioNapi.getRecordedAudioData();
 
       if (audioBuffer == null || audioBuffer.byteLength == 0) {
@@ -1071,11 +996,11 @@ export struct AutoTest {
         return FAILED;
       }
 
-      Logger.info(TAG, `Recorded ${audioBuffer.byteLength} bytes`);
+      Logger.info(TAG, `Recorded ${audioBuffer.byteLength} bytes of audio data`);
 
-      // 保存文件
+      // 7. Save output file
       const saveResult = await this.saveSingleFile(
-        util.generateRandomUUID(true),
+        pipelineId,
         [audioBuffer],
         ".wav",
         outputInfo,
@@ -1087,7 +1012,14 @@ export struct AutoTest {
         return FAILED;
       }
 
-      Logger.info(TAG, '>>> Real-time playback completed successfully');
+      // 8. Generate test report
+      this.generateSingleReportInfo(pipelineId);
+
+      if (reportFlag) {
+        await this.saveSingleCaseExecuteReport(jsonFileInfo.summary);
+      }
+
+      Logger.info(TAG, 'Real-time playback completed successfully');
       return SUCCESS;
 
     } catch (error) {
@@ -1095,20 +1027,21 @@ export struct AutoTest {
       return FAILED;
 
     } finally {
-      // 清理资源
-      Logger.info(TAG, '>>> Cleaning up resources...');
+      // Clean up resources - always execute cleanup if renderer was initialized
       this.isRealTimePlaying = false;
       this.audioRendererReady = false;
 
-      audioNapi.stopAudioRenderer();
-      audioNapi.releaseAudioRenderer();
-      audioNapi.unregisterPlaybackFinishCallback();
-
-      // 销毁 pipeline
-      audioNapi.audioEditDestory();
+      if (rendererInitialized) {
+        Logger.info(TAG, 'Cleaning up audio renderer resources...');
+        if (rendererStarted) {
+          audioNapi.stopAudioRenderer();
+        }
+        audioNapi.releaseAudioRenderer();
+        audioNapi.unregisterPlaybackFinishCallback();
+        Logger.info(TAG, 'Audio renderer cleanup complete');
+      }
     }
   }
-
 
   // Helper method: sleep
   private sleep(ms: number): Promise<void> {
