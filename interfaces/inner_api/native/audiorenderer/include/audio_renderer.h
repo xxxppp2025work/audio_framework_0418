@@ -1192,9 +1192,15 @@ public:
      */
     virtual int32_t GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag) const { return -1; }
 
-    virtual int32_t SetRestoreCallback(const std::shared_ptr<AudioRendererRestoreCallback> &callback) = 0;
+    /**
+     * @brief Registers the renderer restore callback listener.
+     */
+    virtual int32_t SetRestoreCallback(const std::shared_ptr<AudioRendererRestoreCallback> &callback) { return -1; }
 
-    virtual bool IsRestoreNeeded() = 0;
+    /**
+     * @brief Checks if the renderer needs to be restored.
+     */
+    virtual bool IsRestoreNeeded() { return -1; }
 
 private:
     static void SendRendererCreateError(const StreamUsage &sreamUsage,
