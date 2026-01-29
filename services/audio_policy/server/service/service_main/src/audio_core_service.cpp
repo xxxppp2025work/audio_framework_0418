@@ -385,7 +385,7 @@ bool AudioCoreService::IsStreamSupportDirect(std::shared_ptr<AudioStreamDescript
         streamDesc->streamInfo_.channels <= STEREO &&
         streamDesc->streamInfo_.encoding != ENCODING_AUDIOVIVID);
     HILOG_EVENT_AND_RETURN_RET(ret == false, false,
-            AUDIO_SILENT_POLICY_START_FAIL_27, "[IsStreamSupportDirect]Spatialization enabled");
+        AUDIO_SILENT_POLICY_START_FAIL_27, "[IsStreamSupportDirect]Spatialization enabled");
     return true;
 }
 

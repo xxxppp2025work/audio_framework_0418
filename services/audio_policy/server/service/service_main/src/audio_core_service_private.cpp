@@ -901,11 +901,11 @@ void AudioCoreService::ProcessOutputPipeReload(std::shared_ptr<AudioPipeInfo> pi
     int32_t engineFlag = GetEngineFlag();
     uint32_t paIndex = HDI_INVALID_ID;
     HILOG_EVENT_AND_RETURN(engineFlag == 1, AUDIO_SILENT_POLICY_START_FAIL_22,
-            "[ProcessOutputPipeReload]not find proaudio port");
+        "[ProcessOutputPipeReload]not find proaudio port");
 
     audioPolicyManager_.ReloadAudioPort(pipeInfo->moduleInfo_, paIndex);
     HILOG_EVENT_AND_RETURN(paIndex != HDI_INVALID_ID, AUDIO_SILENT_POLICY_START_FAIL_23,
-            "[ProcessOutputPipeReload]ReloadAudioPort failed paId[%{public}u]", paIndex);
+        "[ProcessOutputPipeReload]ReloadAudioPort failed paId[%{public}u]", paIndex);
 
     pipeInfo->paIndex_ = paIndex;
     ProcessOutputPipeUpdate(pipeInfo, flag, reason);

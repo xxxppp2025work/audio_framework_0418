@@ -189,8 +189,8 @@ int32_t AudioRenderer::CheckMaxRendererInstances()
     }
 
     HILOG_EVENT_AND_RETURN_RET(audioRendererChangeInfos.size() < static_cast<size_t>(maxRendererInstances),
-            ERR_OVERFLOW, AUDIO_SILENT_SERVER_START_FAIL_05,
-            "[CheckMaxRendererInstances]The current number of audio renderer streams is "
+        ERR_OVERFLOW, AUDIO_SILENT_SERVER_START_FAIL_05,
+        "[CheckMaxRendererInstances]The current number of audio renderer streams is "
             "greater than the maximum number of configured instances");
 
     return SUCCESS;
@@ -631,11 +631,11 @@ int32_t AudioRendererPrivate::InitAudioStream(AudioStreamParams audioStreamParam
     }
     int32_t ret = audioStream_->SetAudioStreamInfo(audioStreamParams, rendererProxyObj_);
     HILOG_EVENT_AND_RETURN_RET(!ret, ret, AUDIO_SILENT_SERVER_CREATE_FAIL_03,
-            "[InitAudioStream]SetParams SetAudioStreamInfo Failed");
+        "[InitAudioStream]SetParams SetAudioStreamInfo Failed");
 
     ret = GetAudioStreamIdInner(sessionID_);
     HILOG_EVENT_AND_RETURN_RET(!ret, ret, AUDIO_SILENT_SERVER_CREATE_FAIL_04,
-            "[InitAudioStream]GetAudioStreamId err");
+        "[InitAudioStream]GetAudioStreamId err");
     InitLatencyMeasurement(audioStreamParams);
 
     return SUCCESS;
@@ -755,7 +755,7 @@ int32_t AudioRendererPrivate::SetParams(const AudioRendererParams params)
     }
 
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ret,
-            AUDIO_SILENT_SERVER_CREATE_FAIL_05, "[SetParams]SetAudioStreamInfo Failed");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_05, "[SetParams]SetAudioStreamInfo Failed");
     AUDIO_INFO_LOG("SetAudioStreamInfo Succeeded");
 
     RegisterRendererPolicyServiceDiedCallback();
@@ -768,11 +768,11 @@ int32_t AudioRendererPrivate::SetParams(const AudioRendererParams params)
 
     ret = InitOutputDeviceChangeCallback();
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ret,
-            AUDIO_SILENT_SERVER_CREATE_FAIL_06, "[SetParams]InitOutputDeviceChangeCallback Failed");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_06, "[SetParams]InitOutputDeviceChangeCallback Failed");
 
     ret = InitFormatUnsupportedErrorCallback();
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ret,
-            AUDIO_SILENT_SERVER_CREATE_FAIL_07, "[SetParams]InitFormatUnsupportedErrorCallback Failed");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_07, "[SetParams]InitFormatUnsupportedErrorCallback Failed");
 
     InitAudioRouteCallback();
 
@@ -1141,7 +1141,7 @@ bool AudioRendererPrivate::IsRestoreOrStopNeeded()
         lock = std::unique_lock<std::shared_mutex>(rendererMutex_);
     }
     HILOG_EVENT_AND_RETURN_RET(audioStream_ != nullptr, false,
-            AUDIO_SILENT_SERVER_START_FAIL_06, "[IsRestoreOrStopNeeded]audio stream is null");
+        AUDIO_SILENT_SERVER_START_FAIL_06, "[IsRestoreOrStopNeeded]audio stream is null");
     return audioStream_->IsRestoreNeeded() || audioStream_->GetStopFlag();
 }
 
@@ -1214,21 +1214,21 @@ bool AudioRendererPrivate::Start(StateChangeCmdType cmdType)
     AUDIO_INFO_LOG("isVKB: %{public}s", rendererInfo_.isVirtualKeyboard ? "T" : "F");
     bool silentControl = false;
     HILOG_EVENT_AND_RETURN_RET(IsAllowedStartBackground(sessionID_, audioInterrupt_.streamUsage, silentControl),
-            false, AUDIO_SILENT_SERVER_START_FAIL_07, "[Start]Start failed. IsAllowedStartBackground is false");
+        false, AUDIO_SILENT_SERVER_START_FAIL_07, "[Start]Start failed. IsAllowedStartBackground is false");
     RendererState state = GetStatusInner();
     HILOG_EVENT_AND_RETURN_RET((state == RENDERER_PREPARED) || (state == RENDERER_STOPPED) ||
-            (state == RENDERER_PAUSED), false, AUDIO_SILENT_SERVER_START_FAIL_08,
-            "[Start]Start failed. Illegal state:%{public}u", state);
+        (state == RENDERER_PAUSED), false, AUDIO_SILENT_SERVER_START_FAIL_08,
+        "[Start]Start failed. Illegal state:%{public}u", state);
 
     HILOG_EVENT_AND_RETURN_RET(!isSwitching_, false,
-            AUDIO_SILENT_SERVER_START_FAIL_09, "[Start]Start failed. Switching state: %{public}d", isSwitching_);
+        AUDIO_SILENT_SERVER_START_FAIL_09, "[Start]Start failed. Switching state: %{public}d", isSwitching_);
 
     if (audioInterrupt_.audioFocusType.streamType == STREAM_DEFAULT || audioInterrupt_.streamId == INVALID_SESSION_ID) {
         return false;
     }
 
     HILOG_EVENT_AND_RETURN_RET(audioStream_ != nullptr, false,
-            AUDIO_SILENT_SERVER_START_FAIL_0A, "[Start]audio stream is null");
+        AUDIO_SILENT_SERVER_START_FAIL_0A, "[Start]audio stream is null");
 
     float duckVolume = audioStream_->GetDuckVolume();
     bool isMute = audioStream_->GetMute() || silentControl;
@@ -1248,7 +1248,7 @@ bool AudioRendererPrivate::Start(StateChangeCmdType cmdType)
         }
         int32_t ret = AudioPolicyManager::GetInstance().ActivateAudioInterrupt(audioInterrupt_);
         HILOG_EVENT_AND_RETURN_RET(ret == 0, false, AUDIO_SILENT_SERVER_START_FAIL_0B,
-                "[Start]ActivateAudioInterrupt Failed");
+            "[Start]ActivateAudioInterrupt Failed");
     }
 
     if (IsNoStreamRenderer()) {
@@ -1422,7 +1422,7 @@ bool AudioRendererPrivate::Pause(StateChangeCmdType cmdType)
 
     RendererState state = GetStatusInner();
     HILOG_EVENT_AND_RETURN_RET(state == RENDERER_RUNNING, false, AUDIO_SILENT_SERVER_START_FAIL_0C,
-            "[Pause]State of stream is not running. Illegal state:%{public}u", state);
+        "[Pause]State of stream is not running. Illegal state:%{public}u", state);
     bool result = audioStream_->PauseAudioStream(cmdType);
     if (result) {
         state_ = RENDERER_PAUSED;
@@ -2023,7 +2023,7 @@ void AudioRendererPrivate::SetSilentModeAndMixWithOthers(bool on)
         if (static_cast<RendererState>(audioStream_->GetState()) == RENDERER_RUNNING) {
             int32_t ret = AudioPolicyManager::GetInstance().ActivateAudioInterrupt(audioInterrupt_, 0, true);
             HILOG_EVENT_AND_RETURN(ret == SUCCESS,
-                    AUDIO_SILENT_SERVER_START_FAIL_0D, "[SetSilentModeAndMixWithOthers]ActivateAudioInterrupt Failed");
+                AUDIO_SILENT_SERVER_START_FAIL_0D, "[SetSilentModeAndMixWithOthers]ActivateAudioInterrupt Failed");
         }
         audioStream_->SetSilentModeAndMixWithOthers(on);
         return;
@@ -2033,7 +2033,7 @@ void AudioRendererPrivate::SetSilentModeAndMixWithOthers(bool on)
         if (static_cast<RendererState>(audioStream_->GetState()) == RENDERER_RUNNING) {
             int32_t ret = AudioPolicyManager::GetInstance().ActivateAudioInterrupt(audioInterrupt_, 0, true);
             HILOG_EVENT_AND_RETURN(ret == SUCCESS,
-                    AUDIO_SILENT_SERVER_START_FAIL_0E, "[SetSilentModeAndMixWithOthers]ActivateAudioInterrupt Failed");
+                AUDIO_SILENT_SERVER_START_FAIL_0E, "[SetSilentModeAndMixWithOthers]ActivateAudioInterrupt Failed");
         }
         return;
     }
@@ -2217,7 +2217,7 @@ bool AudioRendererPrivate::SetSwitchInfo(IAudioStream::SwitchInfo info, std::sha
 
     int32_t res = audioStream->SetAudioStreamInfo(info.params, rendererProxyObj_);
     HILOG_EVENT_AND_RETURN_RET(res == SUCCESS, false, AUDIO_SILENT_SERVER_START_FAIL_0F,
-            "[SetSwitchInfo]SetAudioStreamInfo failed");
+        "[SetSwitchInfo]SetAudioStreamInfo failed");
     audioStream->SetDefaultOutputDevice(info.defaultOutputDevice, true);
     audioStream->SetRenderMode(info.renderMode);
     callbackLoopTid_ = audioStream->GetCallbackLoopTid();
@@ -2438,7 +2438,7 @@ bool AudioRendererPrivate::GenerateNewStream(IAudioStream::StreamClass targetCla
     ret = AudioPolicyManager::GetInstance().CreateRendererClient(
         streamDesc, flag, switchInfo.params.originalSessionId, networkId);
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, false,
-            AUDIO_SILENT_SERVER_START_FAIL_10, "[GenerateNewStream]CreateRendererClient failed");
+        AUDIO_SILENT_SERVER_START_FAIL_10, "[GenerateNewStream]CreateRendererClient failed");
     UpdateAudioStreamParamsByStreamDescriptor(switchInfo.params, streamDesc);
 
     // create new IAudioStream
@@ -2468,7 +2468,7 @@ bool AudioRendererPrivate::GenerateNewStream(IAudioStream::StreamClass targetCla
         int32_t ret = AudioPolicyManager::GetInstance().CreateRendererClient(streamDesc, flag,
             switchInfo.params.originalSessionId, networkId);
         HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, false,
-                AUDIO_SILENT_SERVER_START_FAIL_11, "[GenerateNewStream]CreateRendererClient failed");
+            AUDIO_SILENT_SERVER_START_FAIL_11, "[GenerateNewStream]CreateRendererClient failed");
         UpdateAudioStreamParamsByStreamDescriptor(switchInfo.params, streamDesc);
 
         newAudioStream = IAudioStream::GetPlaybackStream(IAudioStream::PA_STREAM, switchInfo.params,
@@ -3031,7 +3031,7 @@ int32_t AudioRendererPrivate::StartDataCallback()
     std::lock_guard<std::shared_mutex> lock(rendererMutex_);
     RendererState state = GetStatusInner();
     HILOG_EVENT_AND_RETURN_RET(state == RENDERER_RUNNING, ERROR_ILLEGAL_STATE, AUDIO_SILENT_SERVER_START_FAIL_12,
-            "[StartDataCallback]StartDataCallback failed. Illegal state:%{public}u", state);
+        "[StartDataCallback]StartDataCallback failed. Illegal state:%{public}u", state);
     return audioStream_->SetOffloadDataCallbackState(0); // 0 hdi state need data
 }
 
@@ -3053,7 +3053,7 @@ void AudioRendererPrivate::SetAudioHapticsSyncId(int32_t audioHapticsSyncId)
     }
 
     HILOG_EVENT_AND_RETURN(audioStream_ != nullptr,
-            AUDIO_SILENT_SERVER_START_FAIL_13, "[SetAudioHapticsSyncId]audio stream is null");
+        AUDIO_SILENT_SERVER_START_FAIL_13, "[SetAudioHapticsSyncId]audio stream is null");
 
     if (audioHapticsSyncId > 0) {
         audioHapticsSyncId_ = audioHapticsSyncId;
@@ -3070,7 +3070,7 @@ void AudioRendererPrivate::ResetFirstFrameState()
     }
 
     HILOG_EVENT_AND_RETURN(audioStream_ != nullptr,
-            AUDIO_SILENT_SERVER_START_FAIL_14, "[ResetFirstFrameState]audio stream is null");
+        AUDIO_SILENT_SERVER_START_FAIL_14, "[ResetFirstFrameState]audio stream is null");
 
     audioStream_->ResetFirstFrameState();
 }
@@ -3080,7 +3080,7 @@ int32_t AudioRendererPrivate::StopDataCallback()
     std::lock_guard<std::shared_mutex> lock(rendererMutex_);
     RendererState state = GetStatusInner();
     HILOG_EVENT_AND_RETURN_RET(state == RENDERER_RUNNING, ERROR_ILLEGAL_STATE, AUDIO_SILENT_SERVER_START_FAIL_15,
-            "[StopDataCallback]StopDataCallback failed. Illegal state:%{public}u", state);
+        "[StopDataCallback]StopDataCallback failed. Illegal state:%{public}u", state);
     return audioStream_->SetOffloadDataCallbackState(3); // 3 hdi state full
 }
 
@@ -3143,16 +3143,16 @@ int32_t AudioRendererPrivate::HandleCreateFastStreamError(AudioStreamParams &aud
     int32_t ret = AudioPolicyManager::GetInstance().CreateRendererClient(streamDesc, flag,
         audioStreamParams.originalSessionId, networkId);
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ERR_OPERATION_FAILED,
-            AUDIO_SILENT_SERVER_START_FAIL_16, "[HandleCreateFastStreamError]CreateRendererClient failed");
+        AUDIO_SILENT_SERVER_START_FAIL_16, "[HandleCreateFastStreamError]CreateRendererClient failed");
     AUDIO_INFO_LOG("Create normal renderer, id: %{public}u", audioStreamParams.originalSessionId);
     UpdateAudioStreamParamsByStreamDescriptor(audioStreamParams, streamDesc);
 
     audioStream_ = IAudioStream::GetPlaybackStream(streamClass, audioStreamParams, audioStreamType, appInfo_.appUid);
     HILOG_EVENT_AND_RETURN_RET(audioStream_ != nullptr, ERR_INVALID_PARAM,
-            AUDIO_SILENT_SERVER_START_FAIL_17, "[HandleCreateFastStreamError]Re-create normal stream failed.");
+        AUDIO_SILENT_SERVER_START_FAIL_17, "[HandleCreateFastStreamError]Re-create normal stream failed.");
     ret = InitAudioStream(audioStreamParams);
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ret,
-            AUDIO_SILENT_SERVER_START_FAIL_18, "[HandleCreateFastStreamError]InitAudioStream failed");
+        AUDIO_SILENT_SERVER_START_FAIL_18, "[HandleCreateFastStreamError]InitAudioStream failed");
     audioStream_->SetRenderMode(rendererInfo_.isStatic ? RENDER_MODE_STATIC : RENDER_MODE_CALLBACK);
     callbackLoopTid_ = audioStream_->GetCallbackLoopTid();
     audioStream_->NotifyRouteUpdate(flag, networkId);

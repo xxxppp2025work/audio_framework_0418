@@ -361,7 +361,7 @@ int32_t AudioCapturerPrivate::SetParams(const AudioCapturerParams params)
         ret = HandleCreateFastStreamError(audioStreamParams);
     }
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ret,
-            AUDIO_SILENT_SERVER_CREATE_FAIL_01, "[SetParams]InitAudioStream failed");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_01, "[SetParams]InitAudioStream failed");
 
     RegisterCapturerPolicyServiceDiedCallback();
 
@@ -510,7 +510,7 @@ int32_t AudioCapturerPrivate::InitAudioStream(const AudioStreamParams &audioStre
     audioStream_->SetCapturerSource(capturerInfo_.sourceType);
     int32_t ret = audioStream_->SetAudioStreamInfo(audioStreamParams, capturerProxyObj_, filterConfig_);
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ret,
-            AUDIO_SILENT_SERVER_CREATE_FAIL_02, "[InitAudioStream]SetAudioStreamInfo failed");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_02, "[InitAudioStream]SetAudioStreamInfo failed");
     // for inner-capturer
     if (capturerInfo_.sourceType == SOURCE_TYPE_PLAYBACK_CAPTURE) {
         ret = UpdatePlaybackCaptureConfig(filterConfig_);
@@ -801,7 +801,7 @@ bool AudioCapturerPrivate::IsRestoreOrStopNeeded()
         lock = std::unique_lock<std::shared_mutex>(capturerMutex_);
     }
     HILOG_EVENT_AND_RETURN_RET(audioStream_ != nullptr, false,
-            AUDIO_SILENT_SERVER_START_FAIL_01, "[IsRestoreOrStopNeeded]audio stream is null");
+        AUDIO_SILENT_SERVER_START_FAIL_01, "[IsRestoreOrStopNeeded]audio stream is null");
     return audioStream_->IsRestoreNeeded() || audioStream_->GetStopFlag();
 }
 
@@ -858,7 +858,7 @@ bool AudioCapturerPrivate::Start()
     audioInterruptLock.unlock();
     int32_t ret = AudioPolicyManager::GetInstance().ActivateAudioInterrupt(audioInterrupt);
     HILOG_EVENT_AND_RETURN_RET(ret == 0, false, AUDIO_SILENT_SERVER_START_FAIL_02,
-            "[Start]ActivateAudioInterrupt Failed");
+        "[Start]ActivateAudioInterrupt Failed");
 
     // When the cellular call stream is starting, only need to activate audio interrupt.
     CHECK_AND_RETURN_RET(!isVoiceCallCapturer_, true);
@@ -1543,7 +1543,7 @@ int32_t AudioCapturerPrivate::SetSwitchInfo(IAudioStream::SwitchInfo info, std::
     audioStream->SetCapturerInfo(info.capturerInfo);
     int32_t res = audioStream->SetAudioStreamInfo(info.params, capturerProxyObj_);
     HILOG_EVENT_AND_RETURN_RET(res == SUCCESS, ERROR,
-            AUDIO_SILENT_SERVER_START_FAIL_03, "[SetSwitchInfo]SetAudioStreamInfo failed");
+        AUDIO_SILENT_SERVER_START_FAIL_03, "[SetSwitchInfo]SetAudioStreamInfo failed");
     audioStream->SetCaptureMode(info.captureMode);
     callbackLoopTid_ = audioStream->GetCallbackLoopTid();
 
@@ -1642,7 +1642,7 @@ bool AudioCapturerPrivate::GenerateNewStream(IAudioStream::StreamClass targetCla
         int32_t ret = AudioPolicyManager::GetInstance().CreateCapturerClient(
             streamDesc, flag, switchInfo.params.originalSessionId);
         HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, false,
-                AUDIO_SILENT_SERVER_START_FAIL_04, "[GenerateNewStream]CreateRendererClient failed");
+            AUDIO_SILENT_SERVER_START_FAIL_04, "[GenerateNewStream]CreateRendererClient failed");
 
         newAudioStream = IAudioStream::GetRecordStream(IAudioStream::PA_STREAM, switchInfo.params,
             switchInfo.eStreamType, appInfo_.appUid);
