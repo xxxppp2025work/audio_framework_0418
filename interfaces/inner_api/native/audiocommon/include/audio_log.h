@@ -49,7 +49,7 @@
 #define AUDIO_ERR (-3)
 #define AUDIO_PERMISSION_DENIED (-4)
 
-#define CHECK_AND_CALL_FUNC_RETURN(cond, func)         \
+#define HILOG_EVENT_AND_RETURN(cond, func)             \
     do {                                               \
         if (!(cond)) {                                 \
             func;                                      \
@@ -57,7 +57,7 @@
         }                                              \
     } while (0)
 
-#define CHECK_AND_CALL_FUNC_RETURN_RET(cond, ret, func) \
+#define HILOG_EVENT_AND_RETURN_RET(cond, ret, func)    \
     do {                                               \
         if (!(cond)) {                                 \
             func;                                      \
@@ -65,7 +65,7 @@
         }                                              \
     } while (0)
 
-#define CHECK_AND_CALL_FUNC_RETURN_LOG(cond, func, fmt, ...) \
+#define HILOG_EVENT_AND_RETURN_LOG(cond, func, fmt, ...) \
     do {                                               \
         if (!(cond)) {                                 \
             AUDIO_ERR_LOG(fmt, ##__VA_ARGS__);         \

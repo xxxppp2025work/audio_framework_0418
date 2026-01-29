@@ -53,6 +53,7 @@
 #include "sink/i_audio_render_sink.h"
 #include "source/i_audio_capture_source.h"
 #include "util/id_handler.h"
+#include "audio_hilog_event.h"
 
 #ifdef HAS_FEATURE_INNERCAPTURER
 #include "playback_capturer_manager.h"
@@ -2145,11 +2146,11 @@ sptr<IRemoteObject> AudioServer::CreateAudioProcessInner(const AudioProcessConfi
     CHECK_AND_RETURN_RET(errorCode == SUCCESS, nullptr);
 
     AudioProcessConfig resetConfig = ResetProcessConfig(config, filterConfig);
-    CHECK_AND_CALL_FUNC_RETURN_RET(CheckConfigFormat(resetConfig), nullptr,
-        HILOG_COMM_ERROR("[CreateAudioProcessInner]AudioProcessConfig format is wrong, please check"
-        ":%{public}s", ProcessConfig::DumpProcessConfig(resetConfig).c_str()));
-    CHECK_AND_CALL_FUNC_RETURN_RET(PermissionChecker(resetConfig), nullptr,
-        HILOG_COMM_ERROR("[CreateAudioProcessInner]Create audio process failed, no permission"));
+    HILOG_EVENT_AND_RETURN_RET(CheckConfigFormat(resetConfig), nullptr,
+        AUDIO_SILENT_SERVER_CREATE_FAIL_26, "[CreateAudioProcessInner]AudioProcessConfig format is wrong, please check"
+        ":%{public}s", ProcessConfig::DumpProcessConfig(resetConfig).c_str());
+    HILOG_EVENT_AND_RETURN_RET(PermissionChecker(resetConfig), nullptr,
+        AUDIO_SILENT_SERVER_CREATE_FAIL_27, "[CreateAudioProcessInner]Create audio process failed, no permission");
 
     std::lock_guard<std::mutex> lock(streamLifeCycleMutex_);
     int32_t callingUid = IPCSkeleton::GetCallingUid();
@@ -2171,8 +2172,8 @@ sptr<IRemoteObject> AudioServer::CreateAudioProcessInner(const AudioProcessConfi
     }
     if (IsSatellite(resetConfig, callingUid)) {
         bool isSupportSate = OHOS::system::GetBoolParameter(TEL_SATELLITE_SUPPORT, false);
-        CHECK_AND_CALL_FUNC_RETURN_RET(isSupportSate, nullptr,
-            HILOG_COMM_ERROR("[CreateAudioProcessInner]Do not support satellite"));
+        HILOG_EVENT_AND_RETURN_RET(isSupportSate, nullptr,
+            AUDIO_SILENT_SERVER_CREATE_FAIL_29, "[CreateAudioProcessInner]Do not support satellite");
         HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
         std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
         if (deviceManager != nullptr) {
@@ -2520,8 +2521,8 @@ bool AudioServer::CheckRecorderPermission(const AudioProcessConfig &config)
     AUDIO_INFO_LOG("check for uid:%{public}d source type:%{public}d", config.callerUid, sourceType);
     if (sourceType == SOURCE_TYPE_VOICE_TRANSCRIPTION) {
         bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
-        CHECK_AND_CALL_FUNC_RETURN_RET(hasSystemPermission, false,
-            HILOG_COMM_ERROR("[CheckRecorderPermission]VOICE_TRANSCRIPTION failed: no system permission."));
+        HILOG_EVENT_AND_RETURN_RET(hasSystemPermission, false, AUDIO_SILENT_SERVER_CREATE_FAIL_2A,
+            "[CheckRecorderPermission]VOICE_TRANSCRIPTION failed: no system permission.");
     }
 
     if (sourceType == SOURCE_TYPE_VOICE_CALL) {

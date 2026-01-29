@@ -49,6 +49,7 @@
 
 #include "media_monitor_manager.h"
 #include "parameters.h"
+#include "audio_hilog_event.h"
 
 using namespace OHOS::HiviewDFX;
 using namespace OHOS::AppExecFwk;
@@ -252,21 +253,21 @@ int32_t RendererInClientInner::SetAudioStreamInfo(const AudioStreamParams info,
         }
     }
 
-    CHECK_AND_CALL_FUNC_RETURN_RET(IAudioStream::GetByteSizePerFrame(curStreamParams_, sizePerFrameInByte_) == SUCCESS,
+    HILOG_EVENT_AND_RETURN_RET(IAudioStream::GetByteSizePerFrame(curStreamParams_, sizePerFrameInByte_) == SUCCESS,
         ERROR_INVALID_PARAM,
-        HILOG_COMM_ERROR("[SetAudioStreamInfo]GetByteSizePerFrame failed with invalid params"));
+        AUDIO_SILENT_SERVER_CREATE_FAIL_20, "[SetAudioStreamInfo]GetByteSizePerFrame failed with invalid params");
 
     if (state_ != NEW) {
         HILOG_COMM_ERROR("[SetAudioStreamInfo]State is not new, release existing stream and recreate, state %{public}d",
             state_.load());
         int32_t ret = DeinitIpcStream();
-        CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, ret,
-            HILOG_COMM_ERROR("[SetAudioStreamInfo]release existing stream failed."));
+        HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ret,
+            AUDIO_SILENT_SERVER_CREATE_FAIL_21, "[SetAudioStreamInfo]release existing stream failed.");
     }
     paramsIsSet_ = true;
     int32_t initRet = InitIpcStream();
-    CHECK_AND_CALL_FUNC_RETURN_RET(initRet == SUCCESS, initRet,
-        HILOG_COMM_ERROR("[SetAudioStreamInfo]Init stream failed: %{public}d", initRet));
+    HILOG_EVENT_AND_RETURN_RET(initRet == SUCCESS, initRet,
+        AUDIO_SILENT_SERVER_CREATE_FAIL_22, "[SetAudioStreamInfo]Init stream failed: %{public}d", initRet);
     state_ = PREPARED;
 
     InitDFXOperaiton();
@@ -1061,11 +1062,11 @@ bool RendererInClientInner::StartAudioStream(StateChangeCmdType cmdType,
     CHECK_AND_RETURN_RET_LOG(state_ == PREPARED || state_ == STOPPED || state_ == PAUSED, false, "Start failed");
 
     hasFirstFrameWrited_ = false;
-    CHECK_AND_CALL_FUNC_RETURN_RET(ipcStream_ != nullptr, false,
-        HILOG_COMM_ERROR("[StartAudioStream]ipcStream is not inited!"));
+    HILOG_EVENT_AND_RETURN_RET(ipcStream_ != nullptr, false,
+        AUDIO_SILENT_SERVER_START_FAIL_32, "[StartAudioStream]ipcStream is not inited!");
     int32_t ret = ipcStream_->Start();
-    CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, false,
-        HILOG_COMM_ERROR("[StartAudioStream]Start call server failed:%{public}u", ret));
+    HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, false,
+        AUDIO_SILENT_SERVER_START_FAIL_33, "[StartAudioStream]Start call server failed:%{public}u", ret);
     std::unique_lock<std::mutex> waitLock(callServerMutex_);
     bool stopWaiting = callServerCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
         return state_ == RUNNING; // will be false when got notified.
