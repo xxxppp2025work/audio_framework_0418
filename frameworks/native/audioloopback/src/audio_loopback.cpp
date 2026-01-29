@@ -355,7 +355,7 @@ void AudioLoopbackPrivate::StartAudioLoopback()
         ReportAudioLoopbackException(GetReportInfo(AudioLoopbackErrorScope::STREAM,
             ERROR_CAPTURE_CREATE_FAST_STREAM_FAIL));
         return;
-    } 
+    }
     capturerFastStatus_ = FASTSTATUS_FAST;
 }
 
