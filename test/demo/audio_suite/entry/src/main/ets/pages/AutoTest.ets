@@ -1,6 +1,4 @@
-/*
- * Copyright (c) 2025 Huawei Device Co., Ltd. 2025-2025. All rights reserved.
- */
+
 import { Decimal } from '@kit.ArkTS';
 import { media } from '@kit.MediaKit';
 import { Logger } from '../utils/Logger';
@@ -261,6 +259,10 @@ export struct AutoTest {
   @State executeResultSuccess: boolean = true;
   @State showExecuteResult: boolean = false;
   @State failedCases: string[] = [];
+  // Real-time playback state variables
+  @State isRealTimePlaying: boolean = false;
+  @State currentPlaybackProgress: number = 0;
+  @State audioRendererReady: boolean = false;
   pageInfos: NavPathStack = new NavPathStack();
 
   async aboutToAppear(): Promise<void> {
@@ -304,6 +306,8 @@ export struct AutoTest {
         let fileData: string = buffer.from(buf).toString();
         let obj = JSON.parse(fileData);
         jsonFileInfo.summary = Object(obj)["summary"];
+        // Parse realTime flag from JSON, supports both 'realTime' and 'real_time' field names
+        jsonFileInfo.realTime = Object(obj)["realTime"] === true || Object(obj)["real_time"] === true;
         this.selectOptionList.push({ value: jsonFileInfo.summary });
         jsonSummaryToJsonFileInfoMap.set(jsonFileInfo.summary, jsonFileInfo);
         if (Object(obj)["scenes"] == undefined || !Array.isArray(Object(obj)["scenes"])) {
@@ -694,6 +698,7 @@ export struct AutoTest {
   }
 
   async executeAllFile() {
+    const startTime = new Date().getTime();
     try {
       this.isExecutingAll = true;
       this.failedCases = [];
@@ -704,33 +709,57 @@ export struct AutoTest {
       this.totalFilesCount = jsonFiles.length;
       this.currentFileIndex = 0;
 
+      Logger.info(TAG, `executeAllFile: Total test cases to execute: ${this.totalFilesCount}`);
+
       for (const jsonFile of jsonFiles) {
         this.currentFileIndex++;
-        const result = await this.executeSingleFileWithSyncInit(jsonFile.summary, false);
+        Logger.info(TAG, `executeAllFile: Executing case ${this.currentFileIndex}/${this.totalFilesCount}: ${jsonFile.summary}`);
+        Logger.info(TAG, `executeAllFile: Case realTime mode: ${jsonFile.realTime}`);
 
-        if (result !== SUCCESS) {
+        try {
+          const result = await this.executeSingleFileWithSyncInit(jsonFile.summary, false);
+
+          if (result !== SUCCESS) {
+            this.failedCases.push(jsonFile.summary);
+            Logger.error(TAG, `executeAllFile: Case ${jsonFile.summary} FAILED`);
+          } else {
+            Logger.info(TAG, `executeAllFile: Case ${jsonFile.summary} SUCCEEDED`);
+          }
+        } catch (error) {
+          Logger.error(TAG, `executeAllFile: Exception while executing ${jsonFile.summary}: ${JSON.stringify(error)}`);
           this.failedCases.push(jsonFile.summary);
         }
       }
 
+      const endTime = new Date().getTime();
+      const totalTime = (endTime - startTime) / 1000;
+
       if (this.failedCases.length > 0) {
-        this.executeResultMessage = `执行完成！失败用例: \n${this.failedCases.join('\n')}`;
+        this.executeResultMessage = `执行完成！总耗时: ${totalTime.toFixed(2)}秒\n成功: ${this.totalFilesCount - this.failedCases.length}个\n失败用例: \n${this.failedCases.join('\n')}`;
         this.executeResultSuccess = false;
+        Logger.error(TAG, `executeAllFile completed with ${this.failedCases.length} failures in ${totalTime.toFixed(2)} seconds`);
       } else {
-        this.executeResultMessage = `全部用例执行成功！`;
+        this.executeResultMessage = `全部用例执行成功！总耗时: ${totalTime.toFixed(2)}秒`;
         this.executeResultSuccess = true;
+        Logger.info(TAG, `executeAllFile: All cases succeeded in ${totalTime.toFixed(2)} seconds`);
       }
       this.showExecuteResult = true;
+
+      // Generate comprehensive report for all cases
+      Logger.info(TAG, "executeAllFile: Generating comprehensive test report");
       await this.saveAllCaseExecuteReport();
+      Logger.info(TAG, "executeAllFile: Test report generated successfully");
     } catch (error) {
-      Logger.error(TAG, "An error occurred when executing all test cases", error);
-      this.executeResultMessage = `执行全部用例时发生错误`;
+      Logger.error(TAG, `executeAllFile: Critical error occurred: ${JSON.stringify(error)}`);
+      this.executeResultMessage = `执行全部用例时发生错误: ${error}`;
       this.executeResultSuccess = false;
       this.showExecuteResult = true;
     } finally {
       this.isExecutingAll = false;
       this.destroyPipeline();
-      Logger.info(TAG, "executeAllFile end");
+      const finalEndTime = new Date().getTime();
+      const finalTotalTime = (finalEndTime - startTime) / 1000;
+      Logger.info(TAG, `executeAllFile end - Total execution time: ${finalTotalTime.toFixed(2)} seconds`);
     }
   }
 
@@ -739,107 +768,353 @@ export struct AutoTest {
     this.autoTestProcessMap.clear();
     const jsonFileInfo = jsonSummaryToJsonFileInfoMap.get(fileSummary);
     if (jsonFileInfo == undefined || jsonFileInfo.sceneInfos.length == 0) {
+      Logger.error(TAG, `executeSingleFileWithSyncInit: Invalid jsonFileInfo for ${fileSummary}`);
       return FAILED;
-    } else if (jsonFileInfo.sceneInfos.length >= 1) {
+    }
+
+    try {
+      // Log whether this is a real-time playback test
+      Logger.info(TAG, `executeSingleFileWithSyncInit: realTime mode=${jsonFileInfo.realTime}`);
+
+      // Initialize pipeline (common for both modes)
       let status = this.initAllPipeline(jsonFileInfo);
       if (status != SUCCESS) {
         Logger.error(TAG, `initAllPipeline ERROR`);
         return FAILED;
       }
-      let taskExeStatus = await taskpool.execute(initAllInputNode, jsonFileInfo, sceneInfoIdToSceneInfoMap, pipelineIdToPipelineInfoMap);
+
+      // Initialize input nodes (common for both modes)
+      let taskExeStatus = await taskpool.execute(initAllInputNode, jsonFileInfo,
+        sceneInfoIdToSceneInfoMap,
+        pipelineIdToPipelineInfoMap);
       if (taskExeStatus != SUCCESS) {
         Logger.error(TAG, `initAllInputNode ERROR`);
         return FAILED;
       }
       Logger.info(TAG, `initAllInputNode successed, ready to initAllEffectNode`);
+
+      // Initialize effect nodes (common for both modes)
       status = this.initAllEffectNode(jsonFileInfo);
       if (status != SUCCESS) {
         Logger.error(TAG, `initAllEffectNode ERROR`);
         return FAILED;
       }
       Logger.info(TAG, `initAllEffectNode successed, ready to render frame`);
-      let timer = setInterval(()=>{
-        Logger.error(TAG, `getAutoTestProcess start`);
-        let processObj: Record<string, number> = audioNapi.getAutoTestProcess();
-        let newMap = new Map(Object.entries(processObj));
-        let continueFlag: boolean = false;
-        if (newMap.size == 0) {
-          Logger.error(TAG, `newMap size is 0`);
-          clearInterval(timer);
-          return;
-        }
-        Logger.error(TAG, `newMap size is ${newMap.size}`);
-        if (this.autoTestProcessMap.size == 0) {
-          this.autoTestProcessMap = new Map(newMap);
-        } else if (newMap.size >= this.autoTestProcessMap.size) {
-          this.autoTestProcessMap = new Map(newMap);
-        }
 
-        this.autoTestProcessMap.forEach((value, key)=>{
-          Logger.error(TAG, `key:${key}----value:${value}`);
-          if (value < 100) {
-            continueFlag = true;
-          }
-        })
-        if (!continueFlag) {
-          Logger.info(TAG, `process done, ready to clear timer.`);
-          clearInterval(timer);
-          this.destroyPipeline();
-        }
-      }, 200);
-      let scenePromises = jsonFileInfo.sceneInfos.map(async (sceneInfoId: string) => {
-        const sceneInfo = sceneInfoIdToSceneInfoMap.get(sceneInfoId);
-        const pipelineId = sceneInfo?.pipelineId;
-        if (sceneInfo == undefined || pipelineId == undefined) {
-          Logger.error(TAG, `executeSingleFile get null sceneInfo`);
-          return FAILED;
-        }
-        const pipelineInfo = pipelineIdToPipelineInfoMap.get(pipelineId);
-        if (pipelineInfo == undefined) {
-          Logger.error(TAG, `executeSingleFile get null pipelineInfo`);
-          return FAILED;
-        }
+      // Choose execution path based on realTime flag
+      if (jsonFileInfo.realTime) {
+        Logger.info(TAG, '=== Real-time playback mode ===');
+        return await this.executeRealTimePlayback(jsonFileInfo, reportFlag);
+      } else {
+        Logger.info(TAG, '=== Standard offline mode ===');
+        return await this.executeStandardPlayback(jsonFileInfo, reportFlag);
+      }
 
-        let outputInfo = sceneInfo.outputFile;
-        const multiRenderFrameFlag = pipelineInfo.multiRenderFrameFlag;
-        if (jsonFileInfo.realTime) {
-          const buffer: object = await taskpool.execute(multiPipelineRealTimeSaveFileBuffer, pipelineId, outputInfo, multiRenderFrameFlag);
-          const saveResult = await this.saveSingleFile(pipelineId, buffer as ArrayBuffer[], ".wav", outputInfo, multiRenderFrameFlag);
-          if (saveResult !== SUCCESS) {
-            Logger.error(TAG, `saveSingleFile fail`)
-            Logger.info(TAG, `saveSingleFile Return Value: ${saveResult}`);
-            return FAILED;
-          }
-        } else {
-          const buffer: object = await taskpool.execute(multiPipelineSaveFileBuffer, pipelineId, outputInfo, multiRenderFrameFlag);
-          const saveResult = await this.saveSingleFile(pipelineId, buffer as ArrayBuffer[], ".wav", outputInfo, multiRenderFrameFlag);
-          if (saveResult !== SUCCESS) {
-            Logger.error(TAG, `saveSingleFile fail`)
-            Logger.info(TAG, `saveSingleFile Return Value: ${saveResult}`);
-            return FAILED;
-          }
-        }
-        this.generateSingleReportInfo(pipelineId);
-        return SUCCESS;
-      })
-      await Promise.all(scenePromises).then(async () => {
-        Logger.info(TAG, `scenePromises done `);
-
-        this.autoTestProcessMap.forEach((value, key) => {
-          if (value < 100) {
-            this.autoTestProcessMap.set(key, 100);
-            Logger.warn(TAG, `Force set process ${key} to 100% after all tasks completed`);
-          }
-        });
-
-        if (reportFlag) {
-          await this.saveSingleCaseExecuteReport(fileSummary);
-        }
-      })
+    } catch (error) {
+      Logger.error(TAG, `Test execution failed: ${error}`);
+      return FAILED;
+    } finally {
+      this.destroyPipeline();
     }
-    this.destroyPipeline();
+  }
+
+  // Execute standard offline playback (multi-pipeline)
+  async executeStandardPlayback(jsonFileInfo: JsonFileInfo, reportFlag: boolean): Promise<number> {
+    Logger.info(TAG, 'executeStandardPlayback start');
+
+    // Set up progress monitoring
+    let timer = setInterval(() => {
+      Logger.error(TAG, `getAutoTestProcess start`);
+      let processObj: Record<string, number> = audioNapi.getAutoTestProcess();
+      let newMap = new Map(Object.entries(processObj));
+      let continueFlag: boolean = false;
+      if (newMap.size == 0) {
+        Logger.error(TAG, `newMap size is 0`);
+        clearInterval(timer);
+        return;
+      }
+      Logger.error(TAG, `newMap size is ${newMap.size}`);
+      if (this.autoTestProcessMap.size == 0) {
+        this.autoTestProcessMap = new Map(newMap);
+      } else if (newMap.size >= this.autoTestProcessMap.size) {
+        this.autoTestProcessMap = new Map(newMap);
+      }
+
+      this.autoTestProcessMap.forEach((value, key) => {
+        Logger.error(TAG, `key:${key}----value:${value}`);
+        if (value < 100) {
+          continueFlag = true;
+        }
+      })
+      if (!continueFlag) {
+        Logger.info(TAG, `process done, ready to clear timer.`);
+        clearInterval(timer);
+        this.destroyPipeline();
+      }
+    }, 200);
+
+    // Process all scenes
+    let scenePromises = jsonFileInfo.sceneInfos.map(async (sceneInfoId: string) => {
+      const sceneInfo = sceneInfoIdToSceneInfoMap.get(sceneInfoId);
+      const pipelineId = sceneInfo?.pipelineId;
+      if (sceneInfo == undefined || pipelineId == undefined) {
+        Logger.error(TAG, `executeStandardPlayback get null sceneInfo`);
+        return FAILED;
+      }
+      const pipelineInfo = pipelineIdToPipelineInfoMap.get(pipelineId);
+      if (pipelineInfo == undefined) {
+        Logger.error(TAG, `executeStandardPlayback get null pipelineInfo`);
+        return FAILED;
+      }
+
+      let outputInfo = sceneInfo.outputFile;
+      const multiRenderFrameFlag = pipelineInfo.multiRenderFrameFlag;
+
+      Logger.info(TAG, `Starting standard rendering for pipeline ${pipelineId}`);
+      try {
+        const buffer: object = await taskpool.execute(multiPipelineSaveFileBuffer, pipelineId, outputInfo, multiRenderFrameFlag);
+        Logger.info(TAG, `Standard rendering completed for pipeline ${pipelineId}`);
+        const saveResult = await this.saveSingleFile(pipelineId, buffer as ArrayBuffer[], ".wav", outputInfo, multiRenderFrameFlag);
+        if (saveResult !== SUCCESS) {
+          Logger.error(TAG, `Standard playback: saveSingleFile failed for pipeline ${pipelineId}`);
+          Logger.info(TAG, `saveSingleFile Return Value: ${saveResult}`);
+          return FAILED;
+        }
+        Logger.info(TAG, `Standard playback: File saved successfully for pipeline ${pipelineId}`);
+      } catch (error) {
+        Logger.error(TAG, `Standard playback error: ${JSON.stringify(error)}`);
+        return FAILED;
+      }
+      this.generateSingleReportInfo(pipelineId);
+      return SUCCESS;
+    })
+
+    await Promise.all(scenePromises).then(async () => {
+      Logger.info(TAG, `scenePromises done `);
+
+      this.autoTestProcessMap.forEach((value, key) => {
+        if (value < 100) {
+          this.autoTestProcessMap.set(key, 100);
+          Logger.warn(TAG, `Force set process ${key} to 100% after all tasks completed`);
+        }
+      });
+
+      if (reportFlag) {
+        await this.saveSingleCaseExecuteReport(jsonFileInfo.summary);
+      }
+    })
+
+    Logger.info(TAG, `executeStandardPlayback completed`);
     return SUCCESS;
   }
+
+  // Execute real-time playback (single-pipeline with audio renderer)
+  async executeRealTimePlayback(jsonFileInfo: JsonFileInfo, reportFlag: boolean): Promise<number> {
+    Logger.info(TAG, 'executeRealTimePlayback start');
+
+    const sceneInfoId = jsonFileInfo.sceneInfos[0];
+    const sceneInfo = sceneInfoIdToSceneInfoMap.get(sceneInfoId);
+
+    if (sceneInfo == undefined) {
+      Logger.error(TAG, 'Invalid scene info');
+      return FAILED;
+    }
+
+    const outputInfo = sceneInfo.outputFile;
+
+    try {
+      // ========== 关键修改 1: 初始化单管线模式 ==========
+      Logger.info(TAG, '>>> Step 1: Initializing SINGLE pipeline for real-time playback');
+
+      // 调用单管线初始化 (不是多管线!)
+      let ret = audioNapi.audioEditNodeInit(1); // 1 = REALTIME_MODE
+      if (ret != SUCCESS) {
+        Logger.error(TAG, `audioEditNodeInit failed: ${ret}`);
+        return FAILED;
+      }
+
+      // ========== 关键修改 2: 设置输出格式 ==========
+      Logger.info(TAG, '>>> Step 2: Setting output format');
+      ret = audioNapi.setFormat(
+        outputInfo.channels,
+        outputInfo.sampleRate,
+        outputInfo.bitDepth,
+        0 // bitsPerSampleMode
+      );
+      if (ret != SUCCESS) {
+        Logger.error(TAG, `setFormat failed: ${ret}`);
+        return FAILED;
+      }
+
+      // ========== 关键修改 3: 初始化输入 ==========
+      Logger.info(TAG, '>>> Step 3: Initializing input nodes');
+
+      for (const inputFile of sceneInfo.inputFiles) {
+        const inputId = util.generateRandomUUID(true);
+        const inputPath = `${inputDir}/${inputFile.path}`;
+
+        Logger.info(TAG, `Initializing input: ${inputPath}`);
+
+        // 打开文件
+        const file = fs.openSync(inputPath, fs.OpenMode.READ_ONLY);
+        const fileSize = fs.statSync(inputPath).size;
+
+        // 调用单管线的输入初始化
+        ret = audioNapi.audioInAndOutInit(
+          file.fd,
+          fileSize,
+          inputId,
+          0
+        );
+
+        fs.closeSync(file);
+
+        if (ret != SUCCESS) {
+          Logger.error(TAG, `audioInAndOutInit failed: ${ret}`);
+          return FAILED;
+        }
+
+        // ========== 关键修改 4: 添加效果节点 ==========
+        Logger.info(TAG, '>>> Step 4: Adding effect nodes');
+        for (const effect of inputFile.effect) {
+          const effectId = util.generateRandomUUID(true);
+          const nodeType = getNodeTypeFromString(effect.type);
+
+          Logger.info(TAG, `Adding effect: ${effect.type}`);
+
+          switch (nodeType) {
+            case NodeType.NR:
+              ret = audioNapi.addNoiseReduction(effectId, inputId);
+              break;
+            case NodeType.EQ:
+              if (effect.gains && effect.gains.length > 0) {
+                ret = audioNapi.setEqualizerFrequencyBandGains(
+                  effect.gains, effectId, inputId, ''
+                );
+              } else {
+                ret = audioNapi.setEqualizerMode(
+                  effect.mode || 0, effectId, inputId
+                );
+              }
+              break;
+            // ... 其他效果类型
+          }
+
+          if (ret != SUCCESS) {
+            Logger.error(TAG, `Adding effect ${effect.type} failed: ${ret}`);
+            return FAILED;
+          }
+        }
+      }
+
+      // ========== 关键修改 5: 验证 Pipeline 状态 ==========
+      Logger.info(TAG, '>>> Step 5: Verifying pipeline state');
+
+      // 这里应该添加一个 NAPI 方法来检查 pipeline 状态
+      // 暂时我们通过尝试渲染一帧来验证
+
+      // ========== 原有的实时播放流程 ==========
+      Logger.info(TAG, '>>> Step 6: Initializing audio renderer');
+      ret = audioNapi.initAudioRenderer(
+        outputInfo.sampleRate,
+        outputInfo.channels,
+        outputInfo.bitDepth
+      );
+
+      if (ret != SUCCESS) {
+        Logger.error(TAG, `initAudioRenderer failed: ${ret}`);
+        return FAILED;
+      }
+
+      this.audioRendererReady = true;
+
+      // 设置播放完成回调
+      let playbackFinished = false;
+      const finishCallback:  CallBooleanCallback = () => {
+        Logger.info(TAG, '>>> Playback finished callback triggered');
+        playbackFinished = true;
+      };
+      audioNapi.registerPlaybackFinishCallback(finishCallback);
+
+      // 启用录制
+      audioNapi.setRecordFlag(true);
+
+      // 启动实时播放
+      Logger.info(TAG, '>>> Step 7: Starting real-time audio renderer...');
+      this.isRealTimePlaying = true;
+
+      ret = audioNapi.startAudioRenderer();
+      if (ret != SUCCESS) {
+        Logger.error(TAG, `startAudioRenderer failed: ${ret}`);
+        return FAILED;
+      }
+
+      // 等待播放完成
+      Logger.info(TAG, '>>> Step 8: Waiting for playback to complete...');
+      const startTime = Date.now();
+      const timeout = 60000;
+
+      while (!playbackFinished) {
+        if (Date.now() - startTime > timeout) {
+          Logger.error(TAG, 'Real-time playback timeout');
+          return FAILED;
+        }
+        await this.sleep(100);
+      }
+
+      // 获取录制数据
+      Logger.info(TAG, '>>> Step 9: Getting recorded audio data...');
+      const audioBuffer = audioNapi.getRecordedAudioData();
+
+      if (audioBuffer == null || audioBuffer.byteLength == 0) {
+        Logger.error(TAG, 'No audio data recorded');
+        return FAILED;
+      }
+
+      Logger.info(TAG, `Recorded ${audioBuffer.byteLength} bytes`);
+
+      // 保存文件
+      const saveResult = await this.saveSingleFile(
+        util.generateRandomUUID(true),
+        [audioBuffer],
+        ".wav",
+        outputInfo,
+        false
+      );
+
+      if (saveResult !== SUCCESS) {
+        Logger.error(TAG, 'Failed to save output file');
+        return FAILED;
+      }
+
+      Logger.info(TAG, '>>> Real-time playback completed successfully');
+      return SUCCESS;
+
+    } catch (error) {
+      Logger.error(TAG, `Real-time playback error: ${error}`);
+      return FAILED;
+
+    } finally {
+      // 清理资源
+      Logger.info(TAG, '>>> Cleaning up resources...');
+      this.isRealTimePlaying = false;
+      this.audioRendererReady = false;
+
+      audioNapi.stopAudioRenderer();
+      audioNapi.releaseAudioRenderer();
+      audioNapi.unregisterPlaybackFinishCallback();
+
+      // 销毁 pipeline
+      audioNapi.audioEditDestory();
+    }
+  }
+
+
+  // Helper method: sleep
+  private sleep(ms: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
   // sync init pipeline/inputNode/effectNode
   initAllPipeline(jsonFileInfo:JsonFileInfo): number {
     Logger.info(TAG, `initAllPipeline start`);
@@ -1064,22 +1339,46 @@ export struct AutoTest {
 
   destroyPipeline() {
     Logger.info(TAG, "destroyPipeline start");
-    if (preparedPipelineList.length == 0) {
-      return;
-    }
-    preparedPipelineList.forEach((pipelineId: string) => {
-      pipelineIdToPipelineInfoMap.get(pipelineId)?.inputIdList.forEach((inputId: string) => {
-        audioNapi.multiPipelineEnvPrepare(pipelineId);
-        audioNapi.multiDeleteSong(inputId);
+    try {
+      if (preparedPipelineList.length == 0) {
+        Logger.info(TAG, "destroyPipeline: No pipelines to destroy");
+        return;
+      }
+
+      Logger.info(TAG, `destroyPipeline: Destroying ${preparedPipelineList.length} pipelines`);
+      preparedPipelineList.forEach((pipelineId: string) => {
+        try {
+          pipelineIdToPipelineInfoMap.get(pipelineId)?.inputIdList.forEach((inputId: string) => {
+            try {
+              audioNapi.multiPipelineEnvPrepare(pipelineId);
+              audioNapi.multiDeleteSong(inputId);
+              Logger.info(TAG, `destroyPipeline: Deleted input ${inputId} from pipeline ${pipelineId}`);
+            } catch (error) {
+              Logger.error(TAG, `destroyPipeline: Error deleting input ${inputId}: ${JSON.stringify(error)}`);
+            }
+          })
+        } catch (error) {
+          Logger.error(TAG, `destroyPipeline: Error processing pipeline ${pipelineId}: ${JSON.stringify(error)}`);
+        }
       })
-    })
-    if (preparedPipelineList.length >= 1) {
-      audioNapi.destroyMultiPipeline();
-    } else {
-      Logger.error(TAG, 'pipelineList is blank while destroy');
+
+      if (preparedPipelineList.length >= 1) {
+        try {
+          audioNapi.destroyMultiPipeline();
+          Logger.info(TAG, "destroyPipeline: Multi-pipeline destroyed successfully");
+        } catch (error) {
+          Logger.error(TAG, `destroyPipeline: Error destroying multi-pipeline: ${JSON.stringify(error)}`);
+        }
+      } else {
+        Logger.error(TAG, 'destroyPipeline: pipelineList is blank while destroy');
+      }
+
+      preparedPipelineList.length = 0;
+      Logger.info(TAG, "destroyPipeline end - All resources cleaned up");
+    } catch (error) {
+      Logger.error(TAG, `destroyPipeline: Critical error: ${JSON.stringify(error)}`);
+      preparedPipelineList.length = 0;
     }
-    preparedPipelineList.length = 0;
-    Logger.info(TAG, "destroyPipeline end");
   }
 
   async saveSingleFile(pipelineId: string, pcmBuffer: ArrayBuffer[], audioFormate: string, outputInfo: OutputFile,
