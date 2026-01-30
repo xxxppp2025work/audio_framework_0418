@@ -185,7 +185,7 @@ int32_t HdiAdapterManager::LoadAdapter(HdiDeviceManagerType type, const std::str
 
 void HdiAdapterManager::UnloadAdapter(HdiDeviceManagerType type, const std::string &adapterName, bool force)
 {
-    SetRemoteHdiInvalidState(type, force);
+    SetRemoteHdiInvalidState(type, adapterName, force);
     std::shared_ptr<IDeviceManager> deviceManager = GetDeviceManager(type);
     CHECK_AND_RETURN(deviceManager != nullptr);
     deviceManager->UnloadAdapter(adapterName, force);
@@ -450,19 +450,19 @@ void HdiAdapterManager::ProcessIdUseCount(uint32_t id, bool isResident, bool try
     IncRefCount(id);
 }
 
-void HdiAdapterManager::SetRemoteHdiInvalidState(HdiDeviceManagerType type, bool force)
+void HdiAdapterManager::SetRemoteHdiInvalidState(HdiDeviceManagerType type, const std::string &adapterName, bool force)
 {
     CHECK_AND_RETURN(type == HDI_DEVICE_MANAGER_TYPE_REMOTE && force);
-    auto limitFunc = [](uint32_t id) -> bool {
+    auto limitFunc = [adapterName](uint32_t id) -> bool {
         std::string info = IdHandler::GetInstance().ParseInfo(id);
-        if (IdHandler::GetInstance().ParseType(id) == HDI_ID_TYPE_REMOTE ||
-            IdHandler::GetInstance().ParseType(id) == HDI_ID_TYPE_REMOTE_FAST ||
-            IdHandler::GetInstance().ParseType(id) == HDI_ID_TYPE_REMOTE_OFFLOAD) {
-            return true;
-        }
+        CHECK_AND_RETURN_RET((IdHandler::GetInstance().ParseType(id) != HDI_ID_TYPE_REMOTE &&
+            IdHandler::GetInstance().ParseType(id) != HDI_ID_TYPE_REMOTE_FAST &&
+            IdHandler::GetInstance().ParseType(id) != HDI_ID_TYPE_REMOTE_OFFLOAD) ||
+            info != adapterName, true);
         return false;
     };
-    auto sinkProcessFunc = [limitFunc](uint32_t renderId, std::shared_ptr<IAudioRenderSink> sink) -> int32_t {
+    auto sinkProcessFunc = [limitFunc, adapterName](uint32_t renderId,
+        std::shared_ptr<IAudioRenderSink> sink) -> int32_t {
         CHECK_AND_RETURN_RET(limitFunc(renderId), SUCCESS);
         CHECK_AND_RETURN_RET(sink != nullptr, SUCCESS);
 
@@ -470,7 +470,8 @@ void HdiAdapterManager::SetRemoteHdiInvalidState(HdiDeviceManagerType type, bool
         return SUCCESS;
     };
     ProcessSink(sinkProcessFunc);
-    auto sourceProcessFunc = [limitFunc](uint32_t captureId, std::shared_ptr<IAudioCaptureSource> source) -> int32_t {
+    auto sourceProcessFunc = [limitFunc, adapterName](uint32_t captureId,
+        std::shared_ptr<IAudioCaptureSource> source) -> int32_t {
         CHECK_AND_RETURN_RET(limitFunc(captureId), SUCCESS);
         CHECK_AND_RETURN_RET(source != nullptr, SUCCESS);
 
