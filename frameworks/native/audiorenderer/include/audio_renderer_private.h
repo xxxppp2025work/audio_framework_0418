@@ -260,7 +260,7 @@ private:
     void SetInSwitchingFlag(bool inSwitchingFlag);
     void UpdateAudioStreamParamsByStreamDescriptor(AudioStreamParams &audioStreamParams,
         const std::shared_ptr<AudioStreamDescriptor> &streamDesc);
-    void SetSwitchInfoInner(IAudioStream::SwitchInfo &info, std::shared_ptr<IAudioStream> audioStream);
+    int32_t SetSwitchInfoInner(IAudioStream::SwitchInfo &info, std::shared_ptr<IAudioStream> audioStream);
     int32_t GetCurrentBackMuteStatus(bool &backMute);
 
     std::shared_ptr<AudioInterruptCallback> audioInterruptCallback_ = nullptr;
