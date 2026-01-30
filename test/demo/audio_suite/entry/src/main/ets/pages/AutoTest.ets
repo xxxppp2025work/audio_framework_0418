@@ -428,7 +428,7 @@ export struct AutoTest {
             .fontColor(this.executeResultSuccess ? 0x00FF00 : 0xFF0000)
             .margin({ bottom: 25 })
             .visibility(this.showExecuteResult ? Visibility.Visible : Visibility.None)
-            .padding(20)
+            .padding(15)
         }
         .layoutWeight(1)
 
@@ -701,6 +701,7 @@ export struct AutoTest {
   }
 
   async executeAllFile() {
+    const startTime = new Date().getTime();
     try {
       this.isExecutingAll = true;
       this.failedCases = [];
@@ -720,11 +721,14 @@ export struct AutoTest {
         }
       }
 
+      const endTime = new Date().getTime();
+      const totalTime = (endTime - startTime) / 1000;
+
       if (this.failedCases.length > 0) {
-        this.executeResultMessage = `执行完成！失败用例: \n${this.failedCases.join('\n')}`;
+        this.executeResultMessage = `执行完成！总耗时: ${totalTime.toFixed(2)}秒\n共${this.totalFilesCount}个用例，成功${this.totalFilesCount - this.failedCases.length}个，失败${this.failedCases.length}个\n失败用例：\n${this.failedCases.join('\n')}`;
         this.executeResultSuccess = false;
       } else {
-        this.executeResultMessage = `全部用例执行成功！`;
+        this.executeResultMessage = `全部用例执行成功！总耗时: ${totalTime.toFixed(2)}秒`;
         this.executeResultSuccess = true;
       }
       this.showExecuteResult = true;
