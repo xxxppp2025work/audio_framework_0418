@@ -163,7 +163,7 @@ int32_t CabinAudioRenderSink::RenderFrame(char &data, uint64_t len, uint64_t &wr
     return SUCCESS;
 }
 
-int64_t CabinAudioRenderSink::GetVolumeDataCount()
+int32_t CabinAudioRenderSink::GetVolumeDataCount(int64_t &volumeData)
 {
     AUDIO_WARNING_LOG("not supported");
     return ERR_NOT_SUPPORTED;
@@ -178,6 +178,12 @@ void CabinAudioRenderSink::SetSpeed(float speed)
 int32_t CabinAudioRenderSink::SetVolume(float left, float right)
 {
     return 0;
+}
+
+int32_t CabinAudioRenderSink::SetVolumeWithRamp(float left, float right, uint32_t durationMs)
+{
+    AUDIO_INFO_LOG("CabinAudioRenderSink::SetVolumeWithRamp in");
+    return SUCCESS;
 }
 
 int32_t CabinAudioRenderSink::GetVolume(float &left, float &right)

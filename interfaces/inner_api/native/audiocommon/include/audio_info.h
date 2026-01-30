@@ -2200,7 +2200,7 @@ struct RendererStreamInfo {
 
     RendererState state_ = RENDERER_INVALID;
 
-    uint32_t appUid_ = INVALID_UID;
+    std::string bundleName_ = "";
 };
 
 struct CapturerStreamInfo {
@@ -2210,7 +2210,7 @@ struct CapturerStreamInfo {
 
     CapturerState state_ = CAPTURER_INVALID;
 
-    uint32_t appUid_ = INVALID_UID;
+    std::string bundleName_ = "";
 };
 
 /**
@@ -2244,6 +2244,22 @@ enum LatencyFlag : uint32_t {
     LATENCY_FLAG_SOFTWARE = 0X0FFFFFFF,
     LATENCY_FLAG_HARDWARE = 1U << 31,
     LATENCY_FLAG_ALL = 0XFFFFFFFF
+};
+
+struct AudioInterruptResult {
+    bool needSetAudioScene;
+    AudioScene targetAudioScene;
+    int32_t ownerUid;
+    int32_t ownerPid;
+    int32_t retCode;
+    AudioInterruptResult()
+        : needSetAudioScene(false),
+          targetAudioScene(AUDIO_SCENE_INVALID),
+          ownerUid(-1),
+          ownerPid(-1),
+          retCode(0)
+    {
+    }
 };
 } // namespace AudioStandard
 } // namespace OHOS

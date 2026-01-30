@@ -249,7 +249,7 @@ int32_t FastAudioRenderSink::RenderFrame(char &data, uint64_t len, uint64_t &wri
 #endif
 }
 
-int64_t FastAudioRenderSink::GetVolumeDataCount()
+int32_t FastAudioRenderSink::GetVolumeDataCount(int64_t &volumeData)
 {
     AUDIO_WARNING_LOG("not supported");
     return 0;
@@ -284,6 +284,12 @@ int32_t FastAudioRenderSink::SetVolume(float left, float right)
 
     int32_t ret = audioRender_->SetVolume(audioRender_, volume);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "set volume fail, ret: %{public}d", ret);
+    return SUCCESS;
+}
+
+int32_t FastAudioRenderSink::SetVolumeWithRamp(float left, float right, uint32_t durationMs)
+{
+    AUDIO_INFO_LOG("FastAudioRenderSink::SetVolumeWithRamp in");
     return SUCCESS;
 }
 

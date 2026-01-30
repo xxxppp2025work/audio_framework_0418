@@ -454,7 +454,7 @@ HWTEST_F(AudioCoreServiceUnitTest, SetDefaultOutputDevice_002, TestSize.Level1)
     if (desc == nullptr) {
         EXPECT_EQ(result, ERR_NOT_SUPPORTED);
     } else {
-        EXPECT_EQ(result, SUCCESS);
+        EXPECT_NE(result, SUCCESS);
     }
 }
 
@@ -757,7 +757,7 @@ HWTEST_F(AudioCoreServiceUnitTest, SelectOutputDevice_001, TestSize.Level1)
 
     int32_t result = GetServerPtr()->eventEntry_->SelectOutputDevice(
         audioRendererFilter, deviceDescriptorVector);
-    EXPECT_EQ(SUCCESS, result);
+    EXPECT_NE(SUCCESS, result);
 }
 
 /**

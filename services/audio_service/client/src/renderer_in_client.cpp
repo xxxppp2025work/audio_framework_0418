@@ -53,6 +53,7 @@
 
 #include "media_monitor_manager.h"
 #include "istandard_audio_service.h"
+#include "app_bundle_manager.h"
 
 using namespace OHOS::HiviewDFX;
 using namespace OHOS::AppExecFwk;
@@ -75,6 +76,7 @@ static const int32_t MAX_WRITE_INTERVAL_MS = 40;
 constexpr int32_t RETRY_WAIT_TIME_MS = 500; // 500ms
 constexpr int32_t MAX_RETRY_COUNT = 8;
 static const int64_t STATIC_HEARTBEAT_INTERVAL_IN_MS = 1000; // 1s
+static const int32_t WECHAT_BUFFER_DURATION_IN_US = 120000;
 } // namespace
 
 static AppExecFwk::BundleInfo gBundleInfo_;
@@ -350,6 +352,12 @@ void RendererInClientInner::InitCallbackBuffer(uint64_t bufferDurationInUs)
     } else {
         cbBufferSize_ = static_cast<size_t>(bufferDurationInUs * sampleRate / AUDIO_US_PER_S) *
             sizePerFrameInByte_;
+    }
+    if (rendererInfo_.rendererFlags == AUDIO_FLAG_VOIP_DIRECT &&
+        AppBundleManager::GetSelfBundleName() == "com.tencent.wechat") {
+        AUDIO_INFO_LOG("Change duration for voip direct, %{public}" PRIu64 " to %{public}d",
+            bufferDurationInUs, WECHAT_BUFFER_DURATION_IN_US);
+        bufferDurationInUs = WECHAT_BUFFER_DURATION_IN_US;
     }
     uint64_t durationInFrame = bufferDurationInUs * sampleRate / AUDIO_US_PER_S;
     SetCacheSize(durationInFrame);
@@ -1162,7 +1170,8 @@ int32_t RendererInClientInner::SetLoopTimes(int64_t bufferLoopTimes)
 bool RendererInClientInner::CheckStaticAndOperate()
 {
     if (rendererInfo_.isStatic) {
-        return clientBuffer_->IsNeedSendLoopEndCallback() || clientBuffer_->IsNeedSendBufferEndCallback();
+        return clientBuffer_->IsNeedSendLoopEndCallback() || clientBuffer_->IsNeedSendBufferEndCallback() ||
+            clientBuffer_->IsFirstFrame();
     } else {
         return CheckBufferNeedWrite();
     }
@@ -1170,23 +1179,29 @@ bool RendererInClientInner::CheckStaticAndOperate()
 
 void RendererInClientInner::CheckOperations()
 {
-    if (rendererInfo_.isStatic) {
-        Trace trace("RendererInClientInner::ProcessStaticOperations");
-        if (IsRestoreNeeded() && sendStaticRecreateFunc_ != nullptr) {
-            sendStaticRecreateFunc_();
-        }
-        std::unique_lock<std::mutex> staticBufferLock(staticBufferMutex_);
-        CHECK_AND_RETURN_LOG(audioStaticBufferEventCallback_ != nullptr, "audioStaticBufferEventCallback_ is nullptr");
-        CHECK_AND_RETURN_LOG(clientBuffer_ != nullptr, "clientBuffer is nullptr");
-        while (clientBuffer_->IsNeedSendBufferEndCallback()) {
-            Trace traceLoop("RendererInClientInner send BUFFER_END_EVENT");
-            audioStaticBufferEventCallback_->OnStaticBufferEvent(BUFFER_END_EVENT);
-            clientBuffer_->DecreaseBufferEndCallbackSendTimes();
-        }
-        if (clientBuffer_->IsNeedSendLoopEndCallback()) {
-            audioStaticBufferEventCallback_->OnStaticBufferEvent(LOOP_END_EVENT);
-            clientBuffer_->SetIsNeedSendLoopEndCallback(false);
-        }
+    if (!rendererInfo_.isStatic) {
+        return;
+    }
+
+    Trace trace("RendererInClientInner::ProcessStaticOperations");
+    if (IsRestoreNeeded() && sendStaticRecreateFunc_ != nullptr) {
+        sendStaticRecreateFunc_();
+    }
+    std::unique_lock<std::mutex> staticBufferLock(staticBufferMutex_);
+    CHECK_AND_RETURN_LOG(audioStaticBufferEventCallback_ != nullptr, "audioStaticBufferEventCallback_ is nullptr");
+    CHECK_AND_RETURN_LOG(clientBuffer_ != nullptr, "clientBuffer is nullptr");
+    while (clientBuffer_->IsNeedSendBufferEndCallback()) {
+        Trace traceLoop("RendererInClientInner send BUFFER_END_EVENT");
+        audioStaticBufferEventCallback_->OnStaticBufferEvent(BUFFER_END_EVENT);
+        clientBuffer_->DecreaseBufferEndCallbackSendTimes();
+    }
+    if (clientBuffer_->IsNeedSendLoopEndCallback()) {
+        audioStaticBufferEventCallback_->OnStaticBufferEvent(LOOP_END_EVENT);
+        clientBuffer_->SetIsNeedSendLoopEndCallback(false);
+    }
+    if (clientBuffer_->IsFirstFrame()) {
+        clientBuffer_->SetIsFirstFrame(false);
+        OnFirstFrameWriting();
     }
 }
 

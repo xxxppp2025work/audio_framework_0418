@@ -3491,6 +3491,12 @@ int32_t AudioPolicyManager::UnregisterCollaborationEnabledForCurrentDeviceEventL
     return SUCCESS;
 }
 
+int32_t AudioPolicyManager::SetCustomAudioMix(const std::string &zoneName, const std::vector<AudioZoneMix> &audioMixes)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+    return gsp->SetCustomAudioMix(zoneName, audioMixes);
+}
 AudioPolicyManager& AudioPolicyManager::GetInstance()
 {
     static AudioPolicyManager policyManager;
@@ -3504,6 +3510,15 @@ AudioScene AudioPolicyManager::GetAudioSceneFromAllZones()
     int32_t audioScene = AUDIO_SCENE_DEFAULT;
     gsp->GetAudioSceneFromAllZones(audioScene);
     return static_cast<AudioScene>(audioScene);
+}
+
+int32_t AudioPolicyManager::NotifyStreamSilentChange(uint32_t streamId)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+ 
+    gsp->NotifyStreamSilentChange(streamId);
+    return SUCCESS;
 }
 // LCOV_EXCL_STOP
 } // namespace AudioStandard
