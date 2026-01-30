@@ -413,7 +413,7 @@ AudioSamplingRate NoneMixEngine::GetDirectVoipSampleRate(AudioSamplingRate sampl
     return result;
 }
 
-AudioSampleFormat NoneMixEngine::GetDirectDeviceFormat(AudioSampleFormat format)
+AudioSampleFormat NoneMixEngine::GetDirectDeviceFormate(AudioSampleFormat format)
 {
     switch (format) {
         case AudioSampleFormat::SAMPLE_U8:
@@ -468,7 +468,7 @@ void NoneMixEngine::GetTargetSinkStreamInfo(const AudioStreamInfo &clientStreamI
         targetFormat = GetDirectVoipDeviceFormat(clientStreamInfo.format);
     } else {
         targetSampleRate = GetDirectSampleRate(clientStreamInfo.samplingRate);
-        targetFormat = GetDirectDeviceFormat(clientStreamInfo.format);
+        targetFormat = GetDirectDeviceFormate(clientStreamInfo.format);
     }
 }
 
