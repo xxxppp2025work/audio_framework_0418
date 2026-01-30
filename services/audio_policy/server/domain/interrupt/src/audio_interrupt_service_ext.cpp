@@ -29,6 +29,7 @@
 
 namespace OHOS {
 namespace AudioStandard {
+
 void AudioInterruptService::AudioInterruptZoneDump(std::string &dumpString)
 {
     std::unordered_map<int32_t, std::shared_ptr<AudioInterruptZone>> audioInterruptZonesMapDump;
@@ -332,7 +333,7 @@ void AudioInterruptService::RemoveStreamIdSuggestionRecord(int32_t streamId)
         RemoveMuteSuggestionRecord();
     }
 }
- 
+
 void AudioInterruptService::RemovePidSuggestionRecord(int32_t pid)
 {
     if (suggestionPidRecords_.count(pid) > 0) {
@@ -342,7 +343,6 @@ void AudioInterruptService::RemovePidSuggestionRecord(int32_t pid)
     }
     bool hasRecord = false;
     for (auto it = suggestionPidRecords_.begin(); it != suggestionPidRecords_.end(); ++it) {
-        it->second.erase(pid);
         if (it->second.count(pid) > 0) {
             it->second.erase(pid);
             hasRecord = true;
@@ -353,7 +353,7 @@ void AudioInterruptService::RemovePidSuggestionRecord(int32_t pid)
         RemoveMuteSuggestionRecord();
     }
 }
- 
+
 bool AudioInterruptService::HasMuteSuggestionRecord(uint32_t currentpid)
 {
     auto pidRecord = suggestionPidRecords_.find(currentpid);
@@ -366,7 +366,7 @@ bool AudioInterruptService::HasMuteSuggestionRecord(uint32_t currentpid)
     }
     return false;
 }
- 
+
 void AudioInterruptService::SendUnMuteSuggestionInterruptEvent(uint32_t currentpid)
 {
     if (!HasMuteSuggestionRecord(currentpid)) {
@@ -376,15 +376,15 @@ void AudioInterruptService::SendUnMuteSuggestionInterruptEvent(uint32_t currentp
         }
         auto currentInterrupt = it->second;
         AUDIO_INFO_LOG("Send unmute suggestion for currentpid %{public}d", currentpid);
-        InterruptEventInternal interruptEvent = {
-            INTERRUPT_TYPE_BEGIN, INTERRUPT_FORCE, INTERRUPT_HINT_UNMUTE_SUGGESTION, 1.0f};
+        InterruptEventInternal interruptEvent = {INTERRUPT_TYPE_BEGIN, INTERRUPT_FORCE,
+            INTERRUPT_HINT_UNMUTE_SUGGESTION, 1.0f};
         SendInterruptEventCallback(interruptEvent, currentInterrupt->streamId, *currentInterrupt);
         suggestionInterrupts_.erase(currentpid);
         suggestionStreamIdRecords_.erase(currentpid);
         suggestionPidRecords_.erase(currentpid);
     }
 }
- 
+
 void AudioInterruptService::DelayRemoveMuteSuggestionRecord(uint32_t currentpid)
 {
     auto audioInterruptService = shared_from_this();
@@ -395,7 +395,7 @@ void AudioInterruptService::DelayRemoveMuteSuggestionRecord(uint32_t currentpid)
         std::this_thread::sleep_for(std::chrono::seconds(1));
         audioInterruptService->SendUnMuteSuggestionInterruptEvent(currentpid);
     };
- 
+
     std::thread(removeTask).detach();
     AUDIO_INFO_LOG("Started unmute suggestion for currentpid %{public}d with 1s delay", currentpid);
 }
@@ -446,7 +446,7 @@ void AudioInterruptService::AddMuteSuggestionRecord(const AudioFocusEntry &focus
             recordInterrupt.streamId, mutePid);
     }
 }
- 
+
 void AudioInterruptService::SuggestionProcessWhenMixWithOthers(const AudioFocusEntry &focusEntry,
     const AudioInterrupt &currentInterrupt, const AudioInterrupt &incomingInterrupt)
 {
@@ -459,7 +459,7 @@ void AudioInterruptService::SuggestionProcessWhenMixWithOthers(const AudioFocusE
         sessionService_.IsMuteSuggestionWhenMixEnabled(currentInterrupt.pid)) {
         AddMuteSuggestionRecord(focusEntry, currentInterrupt, incomingInterrupt);
     }
- 
+
     if (incomingInterrupt.audioFocusType.streamType > 0 &&
         sessionService_.IsAudioSessionFocusMode(incomingInterrupt.pid) &&
         sessionService_.GetSessionStrategy(incomingInterrupt.pid) == AudioConcurrencyMode::MIX_WITH_OTHERS &&
