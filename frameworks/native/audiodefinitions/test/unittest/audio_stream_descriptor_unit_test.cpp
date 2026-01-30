@@ -369,7 +369,7 @@ HWTEST_F(AudioStreamDescriptorUnitTest, GetUltraFastFlag_001, TestSize.Level1)
     AudioStreamDescriptor streamDesc;
 
     // Default value should be ULTRA_NONE
-    uint8_t flag = streamDesc.GetUltraFastFlag();
+    uint32_t flag = streamDesc.GetUltraFastFlag();
     EXPECT_EQ(flag, ULTRA_NONE);
 }
 
@@ -418,7 +418,7 @@ HWTEST_F(AudioStreamDescriptorUnitTest, SetUltraFastRequested_001, TestSize.Leve
     EXPECT_FALSE(streamDesc.IsUltraFastImplemented());
 
     // Verify combined flag
-    uint8_t flag = streamDesc.GetUltraFastFlag();
+    uint32_t flag = streamDesc.GetUltraFastFlag();
     EXPECT_EQ(flag, ULTRA_REQUESTED);
 }
 
@@ -444,7 +444,7 @@ HWTEST_F(AudioStreamDescriptorUnitTest, SetUltraFastRequested_002, TestSize.Leve
     EXPECT_FALSE(streamDesc.IsUltraFastImplemented());
 
     // Verify combined flag
-    uint8_t flag = streamDesc.GetUltraFastFlag();
+    uint32_t flag = streamDesc.GetUltraFastFlag();
     EXPECT_EQ(flag, ULTRA_NONE);
 }
 
@@ -471,7 +471,7 @@ HWTEST_F(AudioStreamDescriptorUnitTest, SetUltraFastRequested_003, TestSize.Leve
     EXPECT_TRUE(streamDesc.IsUltraFastImplemented());
 
     // Verify combined flag
-    uint8_t flag = streamDesc.GetUltraFastFlag();
+    uint32_t flag = streamDesc.GetUltraFastFlag();
     EXPECT_EQ(flag, ULTRA_REQUESTED | ULTRA_IMPLEMENTED);
 }
 
@@ -493,7 +493,7 @@ HWTEST_F(AudioStreamDescriptorUnitTest, SetUltraFastImplemented_001, TestSize.Le
     EXPECT_FALSE(streamDesc.IsUltraFastRequested());
 
     // Verify combined flag
-    uint8_t flag = streamDesc.GetUltraFastFlag();
+    uint32_t flag = streamDesc.GetUltraFastFlag();
     EXPECT_EQ(flag, ULTRA_IMPLEMENTED);
 }
 
@@ -520,7 +520,7 @@ HWTEST_F(AudioStreamDescriptorUnitTest, SetUltraFastImplemented_002, TestSize.Le
     EXPECT_TRUE(streamDesc.IsUltraFastImplemented());
 
     // Verify combined flag
-    uint8_t flag = streamDesc.GetUltraFastFlag();
+    uint32_t flag = streamDesc.GetUltraFastFlag();
     EXPECT_EQ(flag, ULTRA_REQUESTED | ULTRA_IMPLEMENTED);
 }
 

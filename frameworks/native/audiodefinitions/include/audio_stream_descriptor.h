@@ -315,7 +315,7 @@ public:
         return false;
     }
 
-    uint8_t GetUltraFastFlag()
+    uint32_t GetUltraFastFlag()
     {
         std::shared_lock<std::shared_mutex> lock(ultraFastFlagLock_);
         return ultraFastFlag_;
@@ -373,7 +373,7 @@ private:
 
     std::mutex lock_;
     std::shared_mutex ultraFastFlagLock_;
-    uint8_t ultraFastFlag_ = ULTRA_NONE;
+    uint32_t ultraFastFlag_ = ULTRA_NONE;
 };
 } // namespace AudioStandard
 } // namespace OHOS
