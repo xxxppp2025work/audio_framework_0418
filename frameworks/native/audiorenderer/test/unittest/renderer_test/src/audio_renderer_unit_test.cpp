@@ -4661,6 +4661,28 @@ HWTEST(AudioRendererUnitTest, IsRestoreOrStopNeeded_001, TestSize.Level4)
 }
 
 /**
+ * @tc.name  : AudioRenderer_IsRestoreNeeded_001
+ * @tc.number: IsRestoreNeeded_001
+ * @tc.desc  : Test IsRestoreNeeded() for different cases
+ */
+HWTEST(AudioRendererUnitTest, IsRestoreNeeded_001, TestSize.Level4)
+{
+    AppInfo appInfo = {};
+    auto testRendererInner = std::make_shared<AudioRendererPrivate>(STREAM_MUSIC, appInfo);
+
+    int32_t curTid = gettid();
+    // To test matching case
+    testRendererInner->callbackLoopTid_ = curTid;
+    bool needRestore = testRendererInner->IsRestoreNeeded();
+    EXPECT_EQ(false, needRestore);
+
+    // To test not matching case
+    testRendererInner->callbackLoopTid_ = curTid + 1;
+    needRestore = testRendererInner->IsRestoreNeeded();
+    EXPECT_EQ(false, needRestore);
+}
+
+/**
  * @tc.name  : AudioRenderer_AsyncCheckAudioRenderer_001
  * @tc.number: AsyncCheckAudioRenderer_001
  * @tc.desc  : Test AsyncCheckAudioRenderer() for different cases

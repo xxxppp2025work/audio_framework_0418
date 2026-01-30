@@ -166,6 +166,10 @@ private:
     std::atomic<uint32_t> exeCount_ = 0;
 };
 
+class AudioRendererRestoreCallbackTest : public AudioRendererRestoreCallback {
+    void OnRestoreComplete()  override  { return; }
+}
+
 class AudioRendererUnitTest : public testing::Test {
 public:
     // SetUpTestCase: Called before all test cases
@@ -198,7 +202,6 @@ public:
     }
     void OnStateChange(const RendererState state, const StateChangeCmdType cmdType) override {}
 };
-
 } // namespace AudioStandard
 } // namespace OHOS
 

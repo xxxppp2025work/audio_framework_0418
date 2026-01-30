@@ -2185,6 +2185,7 @@ HWTEST(AudioRendererUnitTest, StartSwitchProcess_002, TestSize.Level1)
     AudioInterrupt audioInterrupt;
     audioRenderer->audioInterruptCallback_ = std::make_shared<AudioRendererInterruptCallbackImpl>(
         testAudioStreamStub, audioInterrupt);
+    audioRenderer->restoreCallback_= std::make_shared<AudioRendererRestoreCallbackTest>();
 
     RestoreInfo restoreInfo;
     std::string callingFunc = "test";
