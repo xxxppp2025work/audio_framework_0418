@@ -52,6 +52,7 @@ public:
 private:
     void WriteAudioInterruptErrorEvent(const AudioFocusErrorEvent &interruptError);
     bool IsInterruptErrorEvent(AudioStreamType sceneStreamType, AudioStreamType incomingStreamType);
+
     AudioSessionService &sessionService_;
 };
 
