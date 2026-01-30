@@ -21,12 +21,10 @@
 #include "audio_interrupt_dfx.h"
 #include "audio_interrupt_utils.h"
 #include "audio_log.h"
-#include "audio_session_service.h"
 #include "audio_utils.h"
 #include "dfx_msg_manager.h"
 #include "media_monitor_manager.h"
 #include "window_utils.h"
-#include "media_monitor_manager.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -106,7 +104,7 @@ bool AudioInterruptDfx::IsInterruptErrorEvent(AudioStreamType sceneStreamType, A
         AUDIO_INFO_LOG("IsInterruptErrorEvent STREAM_MUSIC");
         return true;
     }
-    if (sceneStreamType == STREAM_VOICE_COMMUNICATION &&  incomingStreamType == STREAM_GAME) {
+    if (sceneStreamType == STREAM_VOICE_COMMUNICATION && incomingStreamType == STREAM_GAME) {
         AUDIO_INFO_LOG("IsInterruptErrorEvent STREAM_VOICE_COMMUNICATION");
         return true;
     }
