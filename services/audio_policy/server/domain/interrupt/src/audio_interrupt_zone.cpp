@@ -133,7 +133,6 @@ void AudioInterruptZoneManager::ForceStopAudioFocusInZone(int32_t zoneId, const 
     AUDIO_DEBUG_LOG("force stop interrupt %{public}d,%{public}d,%{public}d of zone %{public}d",
         interrupt.uid, interrupt.pid, interrupt.streamId, zoneId);
     CHECK_AND_RETURN_LOG(service_ != nullptr, "interrupt service is nullptr");
-
     InterruptEventInternal interruptEvent {INTERRUPT_TYPE_BEGIN, INTERRUPT_FORCE, INTERRUPT_HINT_STOP, 1.0f};
     if (service_->handler_ != nullptr) {
         service_->handler_->SendInterruptEventWithStreamIdCallback(interruptEvent, interrupt.streamId);
@@ -182,7 +181,8 @@ int32_t AudioInterruptZoneManager::MigrateAudioInterruptZone(const int32_t zoneI
             continue;
         }
         if (itFocus->second == ACTIVE || itFocus->second == DUCK) {
-            if (tempMap[zoneId]->context.backStrategy_ == MediaBackStrategy::STOP) {
+            if (zoneId != 0 &&
+                tempMap[zoneId]->context.backStrategy_ == MediaBackStrategy::STOP) {
                 ForceStopAudioFocusInZone(zoneId, itFocus->first);
             } else {
                 service_->ActivateAudioInterruptInternal(toZoneId, itFocus->first, false, updateScene);
@@ -396,7 +396,7 @@ int32_t AudioInterruptZoneManager::FindZoneByPid(int32_t pid)
 
 std::vector<int32_t> AudioInterruptZoneManager::FindAudioZonesByPid(int32_t pid)
 {
-    CHECK_AND_RETURN_RET_LOG(service_ != nullptr, {}, "service is nullptr");
+    CHECK_AND_RETURN_RET_LOG(service_ != nullptr, {0}, "service is nullptr");
     std::vector<int32_t> zoneIds = {};
     for (const auto &zone : service_->zonesMap_) {
         CHECK_AND_CONTINUE(zone.second != nullptr);
