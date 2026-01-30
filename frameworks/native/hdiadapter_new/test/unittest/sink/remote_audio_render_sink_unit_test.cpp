@@ -60,6 +60,10 @@ void RemoteAudioRenderSinkUnitTest::SetUp()
     }
     attr_.channel = 2; // 2: channel
     sink_->Init(attr_);
+    sink_->signalDetectAgent_ = std::make_shared<SignalDetectAgent>();
+    sink_->signalDetectAgent_->sampleFormat_ = attr_.format;
+    sink_->signalDetectAgent_->formatByteSize_ = GetFormatByteSize(attr_.format);
+    sink_->signalDetected_ = false;
 }
 
 void RemoteAudioRenderSinkUnitTest::TearDown()
