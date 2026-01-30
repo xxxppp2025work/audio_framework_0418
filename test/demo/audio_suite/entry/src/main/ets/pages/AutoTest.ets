@@ -411,20 +411,27 @@ export struct AutoTest {
           })
       }.height('5%')
 
-
       Column() {
-        if (this.displayPipelineInfoList.length > 0) {
-          List() {
-            ForEach(this.displayPipelineInfoList, (displayPipelineInfo: DisplayPipelineInfo, index: number) => {
-              ListItem() {
-                this.PipelineGraphArea(displayPipelineInfo, index+1)
-              }
-            })
+        Column() {
+          if (this.displayPipelineInfoList.length > 0) {
+            List() {
+              ForEach(this.displayPipelineInfoList, (displayPipelineInfo: DisplayPipelineInfo, index: number) => {
+                ListItem() {
+                  this.PipelineGraphArea(displayPipelineInfo, index+1)
+                }
+              })
+            }
           }
-        }
-      }.height('75%').width('100%').padding(2)
 
-      Flex({ direction: FlexDirection.Column, justifyContent: FlexAlign.Start, alignItems: ItemAlign.Center }) {
+          Text(this.executeResultMessage)
+            .fontSize(16)
+            .fontColor(this.executeResultSuccess ? 0x00FF00 : 0xFF0000)
+            .margin({ bottom: 25 })
+            .visibility(this.showExecuteResult ? Visibility.Visible : Visibility.None)
+            .padding(20)
+        }
+        .layoutWeight(1)
+
         Column() {
           Text(`执行进度: ${this.currentFileIndex}/${this.totalFilesCount}`)
             .fontSize(16)
@@ -435,13 +442,13 @@ export struct AutoTest {
             .margin({ bottom: 20 })
         }
         .visibility(this.isExecutingAll ? Visibility.Visible : Visibility.None)
+      }
+      .height('75%')
+      .width('100%')
+      .padding(2)
+      .justifyContent(FlexAlign.SpaceBetween)
 
-        Text(this.executeResultMessage)
-          .fontSize(16)
-          .fontColor(this.executeResultSuccess ? 0x00FF00 : 0xFF0000)
-          .margin({ bottom: 20 })
-          .visibility(this.showExecuteResult ? Visibility.Visible : Visibility.None)
-
+      Flex({ direction: FlexDirection.Column, justifyContent: FlexAlign.Start, alignItems: ItemAlign.Center }) {
         Flex({ direction: FlexDirection.Row, justifyContent: FlexAlign.SpaceAround, alignItems: ItemAlign.Center }) {
           Button() {
             Text(this.exeOneStateEffect ? `执行选中用例` : `执行中...`)
