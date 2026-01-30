@@ -76,7 +76,7 @@ void NapiAudioVolumeKeyEvent::OnVolumeKeyEvent(VolumeEvent volumeEvent)
     cb->volumeEvent.updateUi = volumeEvent.updateUi;
     cb->volumeEvent.volumeGroupId = volumeEvent.volumeGroupId;
     cb->volumeEvent.networkId = volumeEvent.networkId;
-
+    cb->volumeEvent.deviceType = volumeEvent.deviceType;
     return OnJsCallbackVolumeEvent(cb);
 }
 
