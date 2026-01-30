@@ -176,7 +176,7 @@ private:
     static std::string GetMuteKeyForDatabaseVolumeName(std::string databaseVolumeName, AudioStreamType streamType);
     static std::string GetDeviceTypeName(DeviceType deviceType);
 
-    void LoadDeviceVolumeMapFromDb(std::shared_ptr<AudioDeviceDescriptor> device);
+    void LoadDeviceVolumeMapFromDb(std::shared_ptr<AudioDeviceDescriptor> device, std::string zoneName = "");
     void LoadDeviceMuteMapFromDb(std::shared_ptr<AudioDeviceDescriptor> device);
 
     void WriteVolumeDbAccessExceptionEvent(int32_t errorCase, int32_t errorMsg);

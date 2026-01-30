@@ -767,6 +767,14 @@ std::string VolumeDataMaintainer::GetVolumeKey(std::shared_ptr<AudioDeviceDescri
     return GetVolumeKeyForDataShare(device->deviceType_, streamType, device->networkId_);
 }
 
+std::string VolumeDataMaintainer::GetAudioZoneVolumeKey(std::string zoneName)
+{
+    if (zoneName.empty()) {
+        return "";
+    }
+    return zoneName + "_zone";
+}
+
 std::string VolumeDataMaintainer::GetMuteKey(std::shared_ptr<AudioDeviceDescriptor> device, AudioStreamType streamType)
 {
     CHECK_AND_RETURN_RET_LOG(device != nullptr, "", "GetMuteKey device is null");
@@ -800,7 +808,7 @@ void VolumeDataMaintainer::DeInitDeviceVolumeMap(std::shared_ptr<AudioDeviceDesc
     AUDIO_INFO_LOG("DeInitDeviceVolumeMap device %{public}s", device->GetName().c_str());
 }
 
-void VolumeDataMaintainer::LoadDeviceVolumeMapFromDb(std::shared_ptr<AudioDeviceDescriptor> device)
+void VolumeDataMaintainer::LoadDeviceVolumeMapFromDb(std::shared_ptr<AudioDeviceDescriptor> device, std::string zoneName)
 {
     CHECK_AND_RETURN_LOG(device != nullptr, "LoadDeviceVolumeMapFromDb device is null");
     AUDIO_INFO_LOG("LoadDeviceVolumeMapFromDb device %{public}s", device->GetName().c_str());
@@ -813,7 +821,7 @@ void VolumeDataMaintainer::LoadDeviceVolumeMapFromDb(std::shared_ptr<AudioDevice
         int32_t dftVolume = AudioVolumeUtils::GetInstance().GetDefaultVolumeLevel(device, stream);
         int32_t maxVolume = AudioVolumeUtils::GetInstance().GetMaxVolumeLevel(device, stream);
         IntValueInfo info {
-            .key = GetVolumeKey(device, stream),
+            .key = GetVolumeKey(device, stream) + GetAudioZoneVolumeKey(zoneName),
             .defaultValue = dftVolume,
             .value = dftVolume,
             .maxValue = maxVolume,

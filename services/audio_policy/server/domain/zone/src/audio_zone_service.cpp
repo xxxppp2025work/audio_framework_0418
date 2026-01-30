@@ -478,16 +478,24 @@ int32_t AudioZoneService::RemoveKeysFromAudioZone(int32_t zoneId, const std::vec
     return SUCCESS;
 }
 
-int32_t AudioZoneService::EnableSystemVolumeProxy(pid_t clientPid, int32_t zoneId, bool enable)
+int32_t AudioZoneService::EnableSystemVolumeProxy(pid_t clientPid, int32_t zoneId, DeviceType deviceType, bool enable)
 {
     std::lock_guard<std::mutex> lock(zoneMutex_);
     CHECK_AND_RETURN_RET_LOG(zoneClientManager_ != nullptr, ERROR, "zoneClientManager is nullptr");
     CHECK_AND_RETURN_RET_LOG(zoneClientManager_->IsRegisterAudioZoneClient(clientPid), ERROR,
         "client %{public}d for zone id %{public}d is not found", clientPid, zoneId);
 
-    auto zone = FindZone(zoneId);
-    CHECK_AND_RETURN_RET_LOG(zone != nullptr, ERROR, "zone id %{public}d is not found", zoneId);
-    return zone->EnableSystemVolumeProxy(clientPid, enable);
+    if (zoneId == DEFAULT_ZONEID) {
+        SetMainZoneVolumeProxyClientPid(clientPid);
+        SetMainZoneVolumeProxyEnabled(enable);
+        AUDIO_INFO_LOG("main zone volume proxy is %{public}s by %{public}d",
+        enable ? "enable" : "disable", clientPid);
+        return SUCCESS;
+    } else {
+        auto zone = FindZone(zoneId);
+        CHECK_AND_RETURN_RET_LOG(zone != nullptr, ERROR, "zone id %{public}d is not found", zoneId);
+        return zone->EnableSystemVolumeProxy(clientPid, deviceType, enable);
+    }
 }
 
 bool AudioZoneService::IsSystemVolumeProxyEnable(int32_t zoneId)
@@ -823,6 +831,26 @@ void AudioZoneService::UpdateContextForAudioZone(int32_t zoneId, const AudioZone
     }
     CHECK_AND_RETURN_LOG(tmp != nullptr, "interruptService_ tmp is nullptr");
     tmp->UpdateContextForAudioZone(zoneId, context);
+}
+
+pid_t AudioZoneService::GetMainZoneVolumeProxyClientPid() const
+{
+    return mainZoneVolumeProxyClientPid_;
+}
+
+bool AudioZoneService::IsMainZoneVolumeProxyEnabled() const
+{
+    return mainZoneVolumeProxyEnabled_;
+}
+
+void AudioZoneService::SetMainZoneVolumeProxyClientPid(pid_t clientPid)
+{
+    mainZoneVolumeProxyClientPid_ = clientPid;
+}
+
+void AudioZoneService::SetMainZoneVolumeProxyEnabled(bool enabled)
+{
+    mainZoneVolumeProxyEnabled_ = enabled;
 }
 } // namespace AudioStandard
 } // namespace OHOS

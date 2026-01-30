@@ -157,12 +157,12 @@ int32_t AudioVolumeManager::GetMaxVolumeLevel(AudioVolumeType volumeType, Device
     return audioPolicyManager_.GetMaxVolumeLevel(volumeType, deviceType);
 }
 
-int32_t AudioVolumeManager::GetMinVolumeLevel(AudioVolumeType volumeType, DeviceType deviceType) const
+int32_t AudioVolumeManager::GetMinVolumeLevel(AudioVolumeType volumeType, DeviceType deviceType, int32_t zoneId) const
 {
     if (volumeType == STREAM_ALL) {
         volumeType = STREAM_MUSIC;
     }
-    return audioPolicyManager_.GetMinVolumeLevel(volumeType, deviceType);
+    return audioPolicyManager_.GetMinVolumeLevel(volumeType, deviceType, zoneId);
 }
 
 bool AudioVolumeManager::SetSharedVolume(AudioVolumeType streamType, DeviceType deviceType, Volume vol)

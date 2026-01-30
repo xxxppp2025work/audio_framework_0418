@@ -107,7 +107,7 @@ static const uint32_t DEVICE_CONNECTED_FLAG_DURATION_MS = 3000000; // 3s
 constexpr int32_t MAX_STREAM_USAGE_COUNT = StreamUsage::STREAM_USAGE_MAX + 1;
 constexpr int32_t MAX_SIZE = 1024;
 constexpr int32_t DEFAULT_UID = 0;
-constexpr int32_t DEFAULT_ZONEID = 0;
+constexpr int32_t PRIMARY_ZONEID = 0;
 constexpr int32_t RESTORE_INFO_LOCK_TIMEOUT_MS = 1000; // 1000ms
 
 // system sound path
@@ -1120,8 +1120,9 @@ int32_t AudioPolicyServer::GetMaxVolumeLevel(int32_t volumeType, int32_t &volume
 
 int32_t AudioPolicyServer::GetMinVolumeLevel(int32_t volumeType, int32_t &volumeLevel, int32_t deviceType)
 {
+    int32_t zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(IPCSkeleton::GetCallingUid());
     volumeLevel = audioVolumeManager_.GetMinVolumeLevel(static_cast<AudioVolumeType>(volumeType),
-                                                        static_cast<DeviceType>(deviceType));
+                                                        static_cast<DeviceType>(deviceType), zoneId);
     return SUCCESS;
 }
 
@@ -4590,12 +4591,16 @@ int32_t AudioPolicyServer::SetZoneDeviceVisible(bool visible)
     return SUCCESS;
 }
 
-int32_t AudioPolicyServer::EnableSystemVolumeProxy(int32_t zoneId, bool enable)
+int32_t AudioPolicyServer::EnableSystemVolumeProxy(int32_t zoneId, DeviceType deviceType, bool enable)
 {
+#ifdef FEATURE_MULTI_ZONE_VOLUME
+    CHECK_AND_RETURN_RET_LOG(zoneId >= 0, ERR_INVALID_PARAM, "audio zone id is invalid");
+#else
     CHECK_AND_RETURN_RET_LOG(zoneId > 0, ERR_INVALID_PARAM, "audio zone id is invalid");
+#endif
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED, "no system permission");
     int32_t clientPid = IPCSkeleton::GetCallingPid();
-    return AudioZoneService::GetInstance().EnableSystemVolumeProxy(clientPid, zoneId, enable);
+    return AudioZoneService::GetInstance().EnableSystemVolumeProxy(clientPid, zoneId, deviceType, enable);
 }
 
 int32_t AudioPolicyServer::GetAudioInterruptForZone(int32_t zoneId,

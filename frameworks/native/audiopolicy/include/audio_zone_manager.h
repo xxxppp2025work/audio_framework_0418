@@ -112,10 +112,10 @@ public:
 
     virtual void SetZoneDeviceVisible(bool visible) = 0;
 
-    virtual int32_t RegisterSystemVolumeProxy(int32_t zoneId,
+    virtual int32_t RegisterSystemVolumeProxy(int32_t zoneId, DeviceType deviceType,
         const std::shared_ptr<AudioZoneVolumeProxy> &proxy) = 0;
 
-    virtual int32_t UnRegisterSystemVolumeProxy(int32_t zoneId) = 0;
+    virtual int32_t UnRegisterSystemVolumeProxy(int32_t zoneId, DeviceType deviceType) = 0;
 
     virtual std::list<std::pair<AudioInterrupt, AudioFocuState>> GetAudioInterruptForZone(
         int32_t zoneId) = 0;

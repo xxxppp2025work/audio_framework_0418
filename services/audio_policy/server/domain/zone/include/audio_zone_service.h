@@ -117,6 +117,8 @@ private:
     std::set<pid_t> zoneReportClientList_;
     std::mutex zoneMutex_;
     bool zoneDeviceVisible_ = true;
+    pid_t mainZoneVolumeProxyClientPid_ = 0;
+    bool mainZoneVolumeProxyEnabled_ = false;
 
     std::shared_ptr<AudioZone> FindZone(int32_t zoneId);
     int32_t AddKeyToAudioZone(int32_t zoneId, int32_t uid, const std::string &deviceTag,
@@ -126,6 +128,11 @@ private:
         const StreamUsage &usage);
     bool CheckIsZoneValid(int32_t zoneId);
     void RemoveDeviceFromGlobal(std::shared_ptr<AudioDeviceDescriptor> device);
+
+    pid_t GetMainZoneVolumeProxyClientPid() const;
+    bool IsMainZoneVolumeProxyEnabled() const;
+    void SetMainZoneVolumeProxyClientPid(pid_t clientPid);
+    void SetMainZoneVolumeProxyEnabled(bool enabled);
 };
 } // namespace AudioStandard
 } // namespace OHOS

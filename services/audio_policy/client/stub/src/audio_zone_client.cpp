@@ -72,16 +72,17 @@ void AudioZoneClient::RemoveAudioZoneChangeCallback(int32_t zoneId)
     audioZoneChangeCallbackMap_.erase(zoneId);
 }
 
-int32_t AudioZoneClient::AddAudioZoneVolumeProxy(int32_t zoneId,
+int32_t AudioZoneClient::AddAudioZoneVolumeProxy(int32_t zoneId, DeviceType deviceType,
     const std::shared_ptr<AudioZoneVolumeProxy> &proxy)
 {
     std::lock_guard<std::mutex> lk(audioZoneVolumeProxyMutex_);
     if (audioZoneVolumeProxyMap_.find(zoneId) == audioZoneVolumeProxyMap_.end()) {
-        int32_t result = AudioPolicyManager::GetInstance().EnableSystemVolumeProxy(zoneId, true);
+        int32_t result = AudioPolicyManager::GetInstance().EnableSystemVolumeProxy(zoneId, deviceType, true);
         CHECK_AND_RETURN_RET_LOG(result == SUCCESS, ERR_OPERATION_FAILED,
             "EnableSystemVolumeProxy result:%{public}d", result);
     }
     audioZoneVolumeProxyMap_[zoneId] = proxy;
+    audioZoneVolumeProxyDeviceTypeMap_[zoneId].insert(deviceType);
     return SUCCESS;
 }
 
