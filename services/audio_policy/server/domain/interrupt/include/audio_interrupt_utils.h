@@ -24,7 +24,7 @@ namespace AudioStandard {
 
 class AudioInterruptUtils {
 public:
-    static std::string GetAudioInterruptBundleName(AudioInterrupt &audioInterrupt);
+    static std::string GetAudioInterruptBundleName(const AudioInterrupt &audioInterrupt);
     static uint8_t GetAppState(int32_t appPid);
     static bool IsMediaStream(AudioStreamType audioStreamType);
 };
