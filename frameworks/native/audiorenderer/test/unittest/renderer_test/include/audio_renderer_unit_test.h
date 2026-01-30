@@ -168,7 +168,7 @@ private:
 
 class AudioRendererRestoreCallbackTest : public AudioRendererRestoreCallback {
     void OnRestoreComplete()  override  { return; }
-}
+};
 
 class AudioRendererUnitTest : public testing::Test {
 public:

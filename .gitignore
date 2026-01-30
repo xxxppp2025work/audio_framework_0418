@@ -6,3 +6,6 @@ tags*
 
 out/
 build/
+.gitignore
+.codemate/mcp/mcp_settings.json
+.*
