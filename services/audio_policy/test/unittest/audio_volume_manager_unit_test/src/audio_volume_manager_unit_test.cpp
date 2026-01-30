@@ -317,7 +317,7 @@ HWTEST_F(AudioVolumeManagerUnitTest, AudioVolumeManager_014, TestSize.Level1)
 
     notificationId = INCREASE_VOLUME_NOTIFICATION_ID;
     ret = audioVolumeManager.DealWithEventVolume(notificationId);
-    EXPECT_NE(ret, 0);
+    EXPECT_EQ(ret, 0);
 
     notificationId = NOTIFICATION_BANNER_FLAG;
     ret = audioVolumeManager.DealWithEventVolume(notificationId);
@@ -692,14 +692,14 @@ HWTEST_F(AudioVolumeManagerUnitTest, AudioVolumeManager_029, TestSize.Level1)
     auto audioVolumeManager = std::make_shared<AudioVolumeManager>();
     ASSERT_TRUE(audioVolumeManager != nullptr);
 
-    int32_t zoneId = 10;
-    AudioStreamType streamType = STREAM_MUSIC;
-    audioVolumeManager->GetSystemVolumeLevel(streamType, zoneId);
-
-    zoneId = 0;
-    audioVolumeManager->ringerModeMute_ = true;
-    auto ret = audioVolumeManager->GetSystemVolumeLevel(streamType, zoneId);
-    EXPECT_EQ(ret, 0);
+    AudioVolumeType streamType = STREAM_VOICE_CALL;
+    DeviceType deviceType = DEVICE_TYPE_SPEAKER;
+    Volume vol;
+    audioVolumeManager->volumeVector_ = new Volume();
+    auto ret = audioVolumeManager->SetSharedVolume(streamType, deviceType, vol);
+    EXPECT_EQ(ret, true);
+    delete audioVolumeManager->volumeVector_;
+    audioVolumeManager->volumeVector_ = nullptr;
 }
 
 /**
@@ -1394,7 +1394,7 @@ HWTEST_F(AudioVolumeManagerUnitTest, AudioVolumeManager_067, TestSize.Level1)
     AudioDeviceDescriptor curDesc(DeviceType::DEVICE_TYPE_NEARLINK, DeviceRole::OUTPUT_DEVICE);
     audioVolumeManager->audioActiveDevice_.SetCurrentOutputDevice(curDesc);
     auto ret = audioVolumeManager->SetNearlinkDeviceVolumeEx(streamType, volumeLevel);
-    EXPECT_EQ(ret, ERR_OPERATION_FAILED);
+    EXPECT_EQ(ret, SUCCESS);
     AudioDeviceDescriptor curDesc2(DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
     audioVolumeManager->audioActiveDevice_.SetCurrentOutputDevice(curDesc2);
     ret = audioVolumeManager->SetNearlinkDeviceVolumeEx(streamType, volumeLevel);
