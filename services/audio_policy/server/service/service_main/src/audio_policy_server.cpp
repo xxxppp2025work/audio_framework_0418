@@ -2705,6 +2705,9 @@ int32_t AudioPolicyServer::SetAudioRouteCallback(uint32_t sessionId, const sptr<
 int32_t AudioPolicyServer::UnsetAudioRouteCallback(uint32_t sessionId)
 {
     CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr, ERR_UNKNOWN, "coreService_ is nullptr");
+    uid_t callingUid = static_cast<uid_t>(IPCSkeleton::GetCallingUid());
+    CHECK_AND_RETURN_RET_LOG(VerifySessionId(sessionId, callingUid), ERR_UNKNOWN, "invalid sessionId %{public}u",
+        sessionId);
     coreService_->UnsetAudioRouteCallback(sessionId);
     return SUCCESS;
 }
