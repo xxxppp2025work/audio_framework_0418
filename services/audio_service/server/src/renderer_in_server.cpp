@@ -46,7 +46,7 @@
 #include "stream_dfx_manager.h"
 #include "audio_stream_enum.h"
 #include "audio_stream_concurrency_detector.h"
-#include "audio_hilog_event.h"
+#include "audio_silent.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B83
@@ -154,7 +154,7 @@ int32_t RendererInServer::ConfigServerBuffer()
 
     spanSizeInByte_ = spanSizeInFrame_ * byteSizePerFrame_;
     HILOG_EVENT_AND_RETURN_RET(spanSizeInByte_ != 0, ERR_OPERATION_FAILED,
-        AUDIO_SILENT_SERVER_CREATE_FAIL_34, "[ConfigServerBuffer]Config oh audio buffer failed!");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_CONFIGSERVERBUFFER, "[ConfigServerBuffer]Config oh audio buffer failed!");
 
     if ((processConfig_.rendererInfo.rendererFlags == AUDIO_FLAG_3DA_DIRECT) &&
         (processConfig_.streamInfo.encoding == ENCODING_AUDIOVIVID)) {
@@ -238,7 +238,7 @@ int32_t RendererInServer::Init()
         AUDIO_INFO_LOG("high resolution create failed use normal replace");
     }
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS && stream_ != nullptr, ERR_OPERATION_FAILED,
-        AUDIO_SILENT_SERVER_CREATE_FAIL_35, "[Init]Construct rendererInServer failed: %{public}d", ret);
+        AUDIO_SILENT_SERVER_CREATE_FAIL_INIT, "[Init]Construct rendererInServer failed: %{public}d", ret);
     bool isSystemApp = CheckoutSystemAppUtil::CheckoutSystemApp(processConfig_.appInfo.appUid);
     StreamVolumeParams streamVolumeParams = { streamIndex_, processConfig_.streamType,
         processConfig_.rendererInfo.streamUsage, processConfig_.appInfo.appUid, processConfig_.appInfo.appPid,
@@ -247,7 +247,7 @@ int32_t RendererInServer::Init()
     traceTag_ = "[" + std::to_string(streamIndex_) + "]RendererInServer"; // [100001]RendererInServer:
     ret = ConfigServerBuffer();
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ERR_OPERATION_FAILED,
-        AUDIO_SILENT_SERVER_CREATE_FAIL_36, "[Init]Construct rendererInServer failed: %{public}d", ret);
+        AUDIO_SILENT_SERVER_CREATE_FAIL_INIT, "[Init]Construct rendererInServer failed: %{public}d", ret);
     stream_->RegisterStatusCallback(shared_from_this());
     stream_->RegisterWriteCallback(shared_from_this());
 
@@ -754,7 +754,7 @@ int32_t RendererInServer::WriteData()
         Trace trace2(traceTag_ + " near underrun"); // RendererInServer::sessionid:100001 near underrun
         if (!offloadEnable_) {
             HILOG_EVENT_AND_RETURN_RET(currentWriteFrame >= currentReadFrame, ERR_OPERATION_FAILED,
-                AUDIO_SILENT_SERVER_START_FAIL_77, "[WriteData]invalid write and read position.");
+                AUDIO_SILENT_SERVER_CREATE_FAIL_WRITEDATA, "[WriteData]invalid write and read position.");
             uint64_t dataSize = currentWriteFrame - currentReadFrame;
             HILOG_COMM_INFO("[WriteData]sessionId: %{public}u OHAudioBuffer %{public}" PRIu64 "size is not enough",
                 streamIndex_, dataSize);
@@ -880,14 +880,14 @@ int32_t RendererInServer::WriteData(int8_t *inputData, size_t requestDataLen)
     uint64_t currentReadFrame = audioServerBuffer_->GetCurReadFrame();
     uint64_t currentWriteFrame = audioServerBuffer_->GetCurWriteFrame();
     HILOG_EVENT_AND_RETURN_RET(spanSizeInFrame_ != 0, ERR_OPERATION_FAILED,
-        AUDIO_SILENT_SERVER_START_FAIL_78, "[WriteData]invalid span size");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_WRITEDATA, "[WriteData]invalid span size");
     int64_t cacheCount = audioServerBuffer_->GetReadableDataFrames() / static_cast<int64_t>(spanSizeInFrame_);
     Trace trace1(traceTag_ + " OnWriteData cacheCount:" + std::to_string(cacheCount));
     if (requestDataLen == 0 || currentReadFrame + requestDataInFrame > currentWriteFrame) {
         Trace trace2(traceTag_ + " near underrun"); // RendererInServer::sessionid:100001 near underrun
         if (!offloadEnable_) {
             HILOG_EVENT_AND_RETURN_RET(currentWriteFrame >= currentReadFrame, ERR_OPERATION_FAILED,
-                AUDIO_SILENT_SERVER_START_FAIL_79, "[WriteData]invalid write and read position.");
+                AUDIO_SILENT_SERVER_CREATE_FAIL_WRITEDATA, "[WriteData]invalid write and read position.");
             uint64_t dataSize = currentWriteFrame - currentReadFrame;
             AUDIO_INFO_LOG("sessionId: %{public}u OHAudioBuffer %{public}" PRIu64 "size is not enough",
                 streamIndex_, dataSize);
@@ -898,9 +898,9 @@ int32_t RendererInServer::WriteData(int8_t *inputData, size_t requestDataLen)
     RingBufferWrapper ringBufferDesc; // will be changed in GetReadbuffer
     int32_t ret = audioServerBuffer_->GetAllReadableBufferFromPosFrame(currentReadFrame, ringBufferDesc);
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ERR_OPERATION_FAILED,
-        AUDIO_SILENT_SERVER_START_FAIL_7A, "[WriteData]WriteData GetReadbuffer failed");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_WRITEDATA, "[WriteData]WriteData GetReadbuffer failed");
     HILOG_EVENT_AND_RETURN_RET(ringBufferDesc.dataLength >= requestDataLen, ERR_INVALID_PARAM,
-        AUDIO_SILENT_SERVER_START_FAIL_7B, "[WriteData]data not enouth");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_WRITEDATA, "[WriteData]data not enouth");
 
     ringBufferDesc.dataLength = requestDataLen;
     ProcessFadeOutIfNeeded(ringBufferDesc, currentReadFrame, currentWriteFrame, requestDataInFrame);
@@ -1149,7 +1149,7 @@ int32_t RendererInServer::StartInnerDuringStandby()
     startedTime_ = ClockTime::GetCurNano();
     audioServerBuffer_->GetStreamStatus()->store(STREAM_STARTING);
     ret = CoreServiceHandler::GetInstance().UpdateSessionOperation(streamIndex_, SESSION_OPERATION_START);
-    HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ret, AUDIO_SILENT_SERVER_START_FAIL_7C,
+    HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ret, AUDIO_SILENT_SERVER_START_FAIL_STARTINNERDURINGSTANDBY,
         "[StartInnerDuringStandby]Policy start client failed, reason: %{public}d", ret);
     ret = (managerType_ == DIRECT_PLAYBACK || managerType_ == VOIP_PLAYBACK) ?
         IStreamManager::GetPlaybackManager(managerType_).StartRender(streamIndex_) : stream_->Start();
@@ -1190,7 +1190,7 @@ int32_t RendererInServer::StartInner()
 
     ret = CoreServiceHandler::GetInstance().UpdateSessionOperation(streamIndex_, SESSION_OPERATION_START);
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ret,
-        AUDIO_SILENT_SERVER_START_FAIL_7D, "[StartInner]Policy start client failed, reason: %{public}d", ret);
+        AUDIO_SILENT_SERVER_CREATE_FAIL_STARTINNER, "[StartInner]Policy start client failed, reason: %{public}d", ret);
 
     // Bluetooth connection may take a long time, which may cause the data before and after the connection
     // are not continuous, resulting in pop sounds. To avoid the problem,
@@ -1202,7 +1202,7 @@ int32_t RendererInServer::StartInner()
         managerType_ == AUDIO_VIVID_3DA_DIRECT_PLAYBACK) ?
         IStreamManager::GetPlaybackManager(managerType_).StartRender(streamIndex_) : stream_->Start();
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ret,
-        AUDIO_SILENT_SERVER_START_FAIL_7E, "[StartInner]Start stream failed, reason: %{public}d", ret);
+        AUDIO_SILENT_SERVER_CREATE_FAIL_STARTINNER, "[StartInner]Start stream failed, reason: %{public}d", ret);
 
     startedTime_ = ClockTime::GetCurNano();
     uint64_t currentReadFrame = audioServerBuffer_->GetCurReadFrame();
@@ -1546,7 +1546,7 @@ int32_t RendererInServer::Release(bool isSwitchStream)
 
     int32_t ret = CoreServiceHandler::GetInstance().UpdateSessionOperation(streamIndex_, SESSION_OPERATION_RELEASE);
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ret,
-        AUDIO_SILENT_SERVER_START_FAIL_7F, "[Release]Policy remove client failed, reason: %{public}d", ret);
+        AUDIO_SILENT_SERVER_CREATE_FAIL_RELEASE, "[Release]Policy remove client failed, reason: %{public}d", ret);
     StreamDfxManager::GetInstance().CheckStreamOccupancy(streamIndex_, processConfig_, false);
     ret = IStreamManager::GetPlaybackManager(managerType_).ReleaseRender(streamIndex_);
 

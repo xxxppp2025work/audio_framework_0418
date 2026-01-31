@@ -25,7 +25,7 @@
 
 #include "fast_audio_stream.h"
 #include "app_bundle_manager.h"
-#include "audio_hilog_event.h"
+#include "audio_silent.h"
 
 using namespace std;
 
@@ -159,7 +159,7 @@ int32_t FastAudioStream::SetAudioStreamInfo(const AudioStreamParams info,
     int32_t ret = InitializeAudioProcessConfig(config, info);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Initialize failed.");
     HILOG_EVENT_AND_RETURN_RET(AudioProcessInClient::CheckIfSupport(config), ERR_INVALID_PARAM,
-        AUDIO_SILENT_SERVER_CREATE_FAIL_1B, "[SetAudioStreamInfo]Stream is not supported.");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_SETAUDIOSTREAMINFO, "[SetAudioStreamInfo]Stream is not supported.");
     processconfig_ = config;
     // OS_AudioPlayCb/RecordCb should lock weak_ptr of FastAudioStream before calling OnWriteData to
     // avoid using FastAudioStream after free in callback.
@@ -740,7 +740,7 @@ bool FastAudioStream::StartAudioStream(StateChangeCmdType cmdType,
 {
     AUDIO_PRERELEASE_LOGI("%{public}s: in", logTag_.c_str());
     HILOG_EVENT_AND_RETURN_RET((state_ == PREPARED) || (state_ == STOPPED) || (state_ == PAUSED), false,
-        AUDIO_SILENT_SERVER_CREATE_FAIL_1C,
+        AUDIO_SILENT_SERVER_CREATE_FAIL_STARTAUDIOSTREAM,
         "[StartAudioStream]%{public}s: Illegal state:%{public}u", logTag_.c_str(), state_);
 
     CHECK_AND_RETURN_RET_LOG(processClient_ != nullptr, false,
@@ -776,7 +776,7 @@ bool FastAudioStream::StartAudioStream(StateChangeCmdType cmdType,
 bool FastAudioStream::PauseAudioStream(StateChangeCmdType cmdType)
 {
     AUDIO_PRERELEASE_LOGI("%{public}s: in", logTag_.c_str());
-    HILOG_EVENT_AND_RETURN_RET(state_ == RUNNING, false, AUDIO_SILENT_SERVER_CREATE_FAIL_1D,
+    HILOG_EVENT_AND_RETURN_RET(state_ == RUNNING, false, AUDIO_SILENT_SERVER_CREATE_FAIL_PAUSEAUDIOSTREAM,
         "[PauseAudioStream]%{public}s: state is not RUNNING. Illegal state:%{public}u", logTag_.c_str(), state_);
     State oldState = state_;
 
@@ -802,7 +802,8 @@ bool FastAudioStream::PauseAudioStream(StateChangeCmdType cmdType)
 
 bool FastAudioStream::StopAudioStream()
 {
-    HILOG_EVENT_AND_RETURN_RET((state_ == RUNNING) || (state_ == PAUSED), false, AUDIO_SILENT_SERVER_CREATE_FAIL_1E,
+    HILOG_EVENT_AND_RETURN_RET((state_ == RUNNING) || (state_ == PAUSED), false,
+        AUDIO_SILENT_SERVER_CREATE_FAIL_STOPAUDIOSTREAM,
         "[StopAudioStream]%{public}s: State is not RUNNING. Illegal state:%{public}u", logTag_.c_str(), state_);
     State oldState = state_;
     state_ = STOPPED; // Set it before stopping as Read/Write and Stop can be called from different threads
@@ -840,7 +841,8 @@ bool FastAudioStream::DrainAudioStream(bool stopFlag)
 
 bool FastAudioStream::ReleaseAudioStream(bool releaseRunner, bool isSwitchStream)
 {
-    HILOG_EVENT_AND_RETURN_RET(state_ != RELEASED && state_ != NEW, false, AUDIO_SILENT_SERVER_START_FAIL_30,
+    HILOG_EVENT_AND_RETURN_RET(state_ != RELEASED && state_ != NEW, false,
+        AUDIO_SILENT_SERVER_START_FAIL_RELEASEAUDIOSTREAM,
         "[ReleaseAudioStream]%{public}s: Illegal state: state = %{public}u", logTag_.c_str(), state_);
     // If state_ is RUNNING try to Stop it first and Release
     if (state_ == RUNNING) {

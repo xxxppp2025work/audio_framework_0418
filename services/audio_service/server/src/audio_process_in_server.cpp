@@ -36,7 +36,7 @@
 #include "audio_stream_concurrency_detector.h"
 #include "format_converter.h"
 #include "volume_tools.h"
-#include "audio_hilog_event.h"
+#include "audio_silent.h"
 #ifdef RESSCHE_ENABLE
 #include "res_type.h"
 #include "res_sched_client.h"
@@ -399,7 +399,7 @@ int32_t AudioProcessInServer::StartInner()
 
     std::lock_guard<std::mutex> lock(statusLock_);
     HILOG_EVENT_AND_RETURN_RET(streamStatus_->load() == STREAM_STARTING || streamStatus_->load() == STREAM_STAND_BY,
-        ERR_ILLEGAL_STATE, AUDIO_SILENT_SERVER_START_FAIL_6A, "[StartInner]Start failed, invalid status.");
+        ERR_ILLEGAL_STATE, AUDIO_SILENT_SERVER_CREATE_FAIL_STARTINNER, "[StartInner]Start failed, invalid status.");
 
     if (processConfig_.audioMode == AUDIO_MODE_RECORD && !needCheckBackground_ &&
         PermissionUtil::NeedVerifyBackgroundCapture(processConfig_.callerUid, processConfig_.capturerInfo.sourceType)) {
@@ -409,7 +409,7 @@ int32_t AudioProcessInServer::StartInner()
 
     if (processConfig_.audioMode == AUDIO_MODE_RECORD && needCheckBackground_) {
         HILOG_EVENT_AND_RETURN_RET(TurnOnMicIndicator(CAPTURER_RUNNING), ERR_PERMISSION_DENIED,
-            AUDIO_SILENT_SERVER_START_FAIL_6B, "[StartInner]Turn on micIndicator failed or check backgroud "
+            AUDIO_SILENT_SERVER_CREATE_FAIL_STARTINNER, "[StartInner]Turn on micIndicator failed or check backgroud "
             "capture failed for stream:%{public}d!", sessionId_);
     }
 
@@ -422,7 +422,7 @@ int32_t AudioProcessInServer::StartInner()
 
     int32_t ret = CoreServiceHandler::GetInstance().UpdateSessionOperation(sessionId_, SESSION_OPERATION_START);
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ret,
-        AUDIO_SILENT_SERVER_START_FAIL_6C, "[StartInner]Policy start client failed, reason: %{public}d", ret);
+        AUDIO_SILENT_SERVER_CREATE_FAIL_STARTINNER, "[StartInner]Policy start client failed, reason: %{public}d", ret);
     StreamDfxManager::GetInstance().CheckStreamOccupancy(sessionId_, processConfig_, true);
     for (size_t i = 0; i < listenerList_.size(); i++) {
         listenerList_[i]->OnStart(this);
@@ -469,7 +469,7 @@ int32_t AudioProcessInServer::Pause(bool isFlush)
 
     std::lock_guard<std::mutex> lock(statusLock_);
     HILOG_EVENT_AND_RETURN_RET(streamStatus_->load() == STREAM_PAUSING, ERR_ILLEGAL_STATE,
-        AUDIO_SILENT_SERVER_START_FAIL_6D, "[Pause]Pause failed, invalid status.");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_PAUSE, "[Pause]Pause failed, invalid status.");
         
     if (processConfig_.audioMode == AUDIO_MODE_RECORD && needCheckBackground_) {
         TurnOffMicIndicator(CAPTURER_PAUSED);
@@ -504,7 +504,7 @@ int32_t AudioProcessInServer::Resume()
     CHECK_AND_RETURN_RET_LOG(isInited_, ERR_ILLEGAL_STATE, "not inited!");
     std::lock_guard<std::mutex> lock(statusLock_);
     HILOG_EVENT_AND_RETURN_RET(streamStatus_->load() == STREAM_STARTING,
-        ERR_ILLEGAL_STATE, AUDIO_SILENT_SERVER_START_FAIL_6E, "[Resume]Resume failed, invalid status.");
+        ERR_ILLEGAL_STATE, AUDIO_SILENT_SERVER_CREATE_FAIL_RESUME, "[Resume]Resume failed, invalid status.");
     if (processConfig_.audioMode == AUDIO_MODE_RECORD && !needCheckBackground_ &&
         PermissionUtil::NeedVerifyBackgroundCapture(processConfig_.callerUid, processConfig_.capturerInfo.sourceType)) {
         AUDIO_INFO_LOG("set needCheckBackground_: true");
@@ -512,7 +512,7 @@ int32_t AudioProcessInServer::Resume()
     }
     if (processConfig_.audioMode == AUDIO_MODE_RECORD && needCheckBackground_) {
         HILOG_EVENT_AND_RETURN_RET(TurnOnMicIndicator(CAPTURER_RUNNING), ERR_PERMISSION_DENIED,
-            AUDIO_SILENT_SERVER_START_FAIL_6F, "[Resume]Turn on micIndicator failed or check backgroud "
+            AUDIO_SILENT_SERVER_CREATE_FAIL_RESUME, "[Resume]Turn on micIndicator failed or check backgroud "
             "capture failed for stream:%{public}d!", sessionId_);
     }
 
@@ -542,7 +542,7 @@ int32_t AudioProcessInServer::Stop(int32_t stage)
 
     std::lock_guard<std::mutex> lock(statusLock_);
     HILOG_EVENT_AND_RETURN_RET(streamStatus_->load() == STREAM_STOPPING, ERR_ILLEGAL_STATE,
-        AUDIO_SILENT_SERVER_START_FAIL_70, "[Stop]Stop failed, invalid status.");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_STOP, "[Stop]Stop failed, invalid status.");
     if (processConfig_.audioMode == AUDIO_MODE_RECORD && needCheckBackground_) {
         TurnOffMicIndicator(CAPTURER_STOPPED);
     }
@@ -598,7 +598,7 @@ int32_t AudioProcessInServer::Release(bool isSwitchStream)
     }
     int32_t ret = CoreServiceHandler::GetInstance().UpdateSessionOperation(sessionId_, SESSION_OPERATION_RELEASE);
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ret,
-        AUDIO_SILENT_SERVER_START_FAIL_71, "[Release]Policy remove client failed, reason: %{public}d", ret);
+        AUDIO_SILENT_SERVER_CREATE_FAIL_RELEASE, "[Release]Policy remove client failed, reason: %{public}d", ret);
     StreamDfxManager::GetInstance().CheckStreamOccupancy(sessionId_, processConfig_, false);
     ret = releaseCallback_->OnProcessRelease(this, isSwitchStream);
     NotifyXperfOnPlayback(processConfig_.audioMode, XPERF_EVENT_RELEASE);
@@ -899,7 +899,8 @@ int32_t AudioProcessInServer::ConfigProcessBuffer(uint32_t &totalSizeInframe,
     // check
     HILOG_EVENT_AND_RETURN_RET(totalSizeInframe != 0 && spanSizeInframe != 0 &&
         totalSizeInframe % spanSizeInframe == 0, ERR_INVALID_PARAM,
-        AUDIO_SILENT_SERVER_START_FAIL_72, "[ConfigProcessBuffer]ConfigProcessBuffer failed: ERR_INVALID_PARAM");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_CONFIGPROCESSBUFFER,
+        "[ConfigProcessBuffer]ConfigProcessBuffer failed: ERR_INVALID_PARAM");
     
     serverStreamInfo_ = serverStreamInfo;
 
@@ -933,7 +934,7 @@ int32_t AudioProcessInServer::ConfigProcessBuffer(uint32_t &totalSizeInframe,
 
     streamStatus_ = processBuffer_->GetStreamStatus();
     HILOG_EVENT_AND_RETURN_RET(streamStatus_ != nullptr, ERR_OPERATION_FAILED,
-        AUDIO_SILENT_SERVER_START_FAIL_73, "[ConfigProcessBuffer]Create process buffer failed.");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_CONFIGPROCESSBUFFER, "[ConfigProcessBuffer]Create process buffer failed.");
     isBufferConfiged_ = true;
     isInited_ = true;
     audioCheckFreq_ = threshold * AUDIO_MS_PER_SECOND / spanTime;
@@ -1234,8 +1235,9 @@ int32_t AudioProcessInServer::CaptureDataResampleProcess(const size_t bufLen,
         reinterpret_cast<float*>(ReallocVectorBufferAndClear(procParams.rendererConvBuffer_, outBuffLen));
     ret = resampler_->Process(resampleInBuff, resampleInBuffSize, resampleOutBuff, resampleOutBuffSize);
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ret,
-        AUDIO_SILENT_SERVER_START_FAIL_74, "[CaptureDataResampleProcess]Capture data resample failed, "
-            "srcRate:%{public}u, dstRate:%{public}u", srcRate, dstRate);
+        AUDIO_SILENT_SERVER_CREATE_FAIL_CAPTUREDATARESAMPLEPROCESS,
+        "[CaptureDataResampleProcess]Capture data resample failed, "
+        "srcRate:%{public}u, dstRate:%{public}u", srcRate, dstRate);
 
     outBuf.buffer = reinterpret_cast<uint8_t*>(resampleOutBuff);
     outBuf.bufLength = outBuffLen;
@@ -1426,7 +1428,7 @@ int32_t AudioProcessInServer::CreateServerBuffer()
         // create OHAudioBuffer in server.
         processBuffer_ = OHAudioBufferBase::CreateFromLocal(totalSizeInframe_, byteSizePerFrame_);
         HILOG_EVENT_AND_RETURN_RET(processBuffer_ != nullptr, ERR_OPERATION_FAILED,
-            AUDIO_SILENT_SERVER_START_FAIL_75, "[CreateServerBuffer]Create process buffer failed.");
+            AUDIO_SILENT_SERVER_CREATE_FAIL_CREATESERVERBUFFER, "[CreateServerBuffer]Create process buffer failed.");
 
         CHECK_AND_RETURN_RET_LOG(processBuffer_->GetBufferHolder() == AudioBufferHolder::AUDIO_SERVER_SHARED,
             ERR_ILLEGAL_STATE, "CreateFromLocal in server failed.");

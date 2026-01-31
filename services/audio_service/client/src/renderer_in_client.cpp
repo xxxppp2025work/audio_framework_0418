@@ -54,7 +54,7 @@
 #include "media_monitor_manager.h"
 #include "istandard_audio_service.h"
 #include "app_bundle_manager.h"
-#include "audio_hilog_event.h"
+#include "audio_silent.h"
 
 using namespace OHOS::HiviewDFX;
 using namespace OHOS::AppExecFwk;
@@ -275,7 +275,7 @@ int32_t RendererInClientInner::InitIpcStream()
     bool resetSilentMode = (gServerProxy_ == nullptr) ? true : false;
     sptr<IStandardAudioService> gasp = RendererInClientInner::GetAudioServerProxy();
     HILOG_EVENT_AND_RETURN_RET(gasp != nullptr, ERR_OPERATION_FAILED,
-        AUDIO_SILENT_SERVER_CREATE_FAIL_23, "[InitIpcStream]Create failed, can not get service.");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_INITIPCSTREAM, "[InitIpcStream]Create failed, can not get service.");
     int32_t errorCode = 0;
     sptr<IRemoteObject> ipcProxy = nullptr;
     AudioPlaybackCaptureConfig playbackConfig = {};
@@ -312,7 +312,7 @@ int32_t RendererInClientInner::SetInnerVolume(float volume)
     CHECK_AND_RETURN_RET_LOG(clientBuffer_ != nullptr, ERR_OPERATION_FAILED, "buffer is not inited");
     clientBuffer_->SetStreamVolume(volume);
     HILOG_EVENT_AND_RETURN_RET(ipcStream_ != nullptr, false,
-        AUDIO_SILENT_SERVER_START_FAIL_34, "[SetInnerVolume]ipcStream is not inited!");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_SETINNERVOLUME, "[SetInnerVolume]ipcStream is not inited!");
     int32_t ret = ipcStream_->SetClientVolume();
     if (ret != SUCCESS) {
         AUDIO_ERR_LOG("Set Client Volume failed:%{public}u", ret);
@@ -710,7 +710,7 @@ void RendererInClientInner::FirstFrameProcess()
 int32_t RendererInClientInner::WriteCacheData(uint8_t *buffer, size_t bufferSize, bool speedCached,
     size_t oriBufferSize)
 {
-    HILOG_EVENT_AND_RETURN_RET(sizePerFrameInByte_ > 0, ERROR, AUDIO_SILENT_SERVER_START_FAIL_35,
+    HILOG_EVENT_AND_RETURN_RET(sizePerFrameInByte_ > 0, ERROR, AUDIO_SILENT_SERVER_START_FAIL_WRITECACHEDATA,
         "[WriteCacheData]sizePerFrameInByte :%{public}zu", sizePerFrameInByte_);
     size_t remainSize = (bufferSize / sizePerFrameInByte_) * sizePerFrameInByte_;
 
@@ -730,22 +730,22 @@ int32_t RendererInClientInner::WriteCacheData(uint8_t *buffer, size_t bufferSize
                 return (state_ != RUNNING) || CheckBufferNeedWrite();
             });
         CHECK_AND_RETURN_RET_LOG(state_ == RUNNING, ERR_ILLEGAL_STATE, "failed with state:%{public}d", state_.load());
-        HILOG_EVENT_AND_RETURN_RET(futexRes != FUTEX_TIMEOUT, ERROR, AUDIO_SILENT_SERVER_START_FAIL_36,
+        HILOG_EVENT_AND_RETURN_RET(futexRes != FUTEX_TIMEOUT, ERROR, AUDIO_SILENT_SERVER_START_FAIL_WRITECACHEDATA,
             "[WriteCacheData]write data time out, mode is %{public}s", (offloadEnable_ ? "offload" : "normal"));
 
         uint64_t writePos = clientBuffer_->GetCurWriteFrame();
         uint64_t readPos = clientBuffer_->GetCurReadFrame();
-        HILOG_EVENT_AND_RETURN_RET(writePos >= readPos, ERROR, AUDIO_SILENT_SERVER_START_FAIL_37,
+        HILOG_EVENT_AND_RETURN_RET(writePos >= readPos, ERROR, AUDIO_SILENT_SERVER_START_FAIL_WRITECACHEDATA,
             "[WriteCacheData]writePos:%{public}" PRIu64 " readPos: %{public}" PRIu64 "", writePos, readPos);
         RingBufferWrapper ringBuffer;
         int32_t ret = clientBuffer_->GetAllWritableBufferFromPosFrame(writePos, ringBuffer);
         HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS && (ringBuffer.dataLength > 0), ERROR,
-            AUDIO_SILENT_SERVER_START_FAIL_38, "[WriteCacheData]Write failed:%{public}d", ret);
+            AUDIO_SILENT_SERVER_START_FAIL_WRITECACHEDATA, "[WriteCacheData]Write failed:%{public}d", ret);
         auto copySize = std::min(remainSize, ringBuffer.dataLength);
         inBuffer.dataLength = copySize;
         ret = ringBuffer.CopyInputBufferValueToCurBuffer(inBuffer);
         HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ret,
-            AUDIO_SILENT_SERVER_START_FAIL_39, "[WriteCacheData]errcode: %{public}d", ret);
+            AUDIO_SILENT_SERVER_START_FAIL_WRITECACHEDATA, "[WriteCacheData]errcode: %{public}d", ret);
         clientBuffer_->SetCurWriteFrame((writePos + (copySize / sizePerFrameInByte_)), false);
         inBuffer.SeekFromStart(copySize);
         remainSize -= copySize;
@@ -760,7 +760,7 @@ int32_t RendererInClientInner::WriteCacheData(uint8_t *buffer, size_t bufferSize
         clientConfig_.streamInfo, traceTag_, volumeDataCount_);
 
     HILOG_EVENT_AND_RETURN_RET(ipcStream_ != nullptr, ERR_OPERATION_FAILED,
-        AUDIO_SILENT_SERVER_START_FAIL_3A, "[WriteCacheData]WriteCacheData failed, null ipcStream_.");
+        AUDIO_SILENT_SERVER_START_FAIL_WRITECACHEDATA, "[WriteCacheData]WriteCacheData failed, null ipcStream_.");
     ipcStream_->UpdatePosition(); // notiify server update position
     HandleRendererPositionChanges(writtenSize);
 
@@ -790,7 +790,7 @@ int32_t RendererInClientInner::WriteInner(uint8_t *buffer, size_t bufferSize)
     }
 
     HILOG_EVENT_AND_RETURN_RET(gServerProxy_ != nullptr, ERROR,
-        AUDIO_SILENT_SERVER_START_FAIL_3B, "[WriteInner]server is died");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_WRITEINNER, "[WriteInner]server is died");
     if (clientBuffer_->GetStreamStatus() == nullptr) {
         HILOG_COMM_ERROR("[WriteInner]The stream status is null!");
         return ERR_INVALID_PARAM;
@@ -835,7 +835,7 @@ void RendererInClientInner::ResetFramePosition()
     uint64_t timestampval = 0;
     uint64_t latency = 0;
     HILOG_EVENT_AND_RETURN(ipcStream_ != nullptr,
-        AUDIO_SILENT_SERVER_START_FAIL_3C, "[ResetFramePosition]ipcStream is not inited!");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_RESETFRAMEPOSITION, "[ResetFramePosition]ipcStream is not inited!");
     int32_t ret = ipcStream_->GetAudioPosition(lastFlushReadIndex_, timestampval, latency,
         Timestamp::Timestampbase::MONOTONIC);
     CHECK_AND_RETURN_PRELOG(ret == SUCCESS, "Get position failed: %{public}d", ret);
@@ -1013,7 +1013,7 @@ bool RendererInClientInner::DrainAudioStreamInner(bool stopFlag)
     }
 
     HILOG_EVENT_AND_RETURN_RET(ipcStream_ != nullptr, false,
-        AUDIO_SILENT_SERVER_START_FAIL_3D, "[DrainAudioStreamInner]ipcStream is not inited!");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_DRAINAUDIOSTREAMINNER, "[DrainAudioStreamInner]ipcStream is not inited!");
     AUDIO_INFO_LOG("stopFlag:%{public}d", stopFlag);
     int32_t ret = ipcStream_->Drain(stopFlag);
     if (ret != SUCCESS) {
@@ -1224,7 +1224,7 @@ void RendererInClientInner::CheckFrozenStateInStaticMode()
     if (rendererInfo_.isStatic && clientBuffer_->CheckFrozenAndSetLastProcessTime(BUFFER_IN_CLIENT)) {
         if (clientBuffer_->GetStreamStatus()->load() == STREAM_STAND_BY) {
             Trace trace2(traceTag_ + "call start to exit stand-by");
-            HILOG_EVENT_AND_RETURN(ipcStream_ != nullptr, AUDIO_SILENT_SERVER_START_FAIL_3E,
+            HILOG_EVENT_AND_RETURN(ipcStream_ != nullptr, AUDIO_SILENT_SERVER_START_FAIL_CHECKFROZENSTATEINSTATICMODE,
                 "[CheckFrozenStateInStaticMode]ipcStream is not inited!");
             int32_t ret = ipcStream_->Start();
             AUDIO_INFO_LOG("%{public}u call start to exit stand-by ret %{public}u", sessionId_, ret);
@@ -1240,7 +1240,7 @@ int32_t RendererInClientInner::CallStartWhenInStandby()
     // The Client is still in RUNNING state when been frozen.
     CHECK_AND_RETURN_RET_LOG(state_ == RUNNING, SUCCESS, "Client is not RUNNING!");
     HILOG_EVENT_AND_RETURN_RET(ipcStream_ != nullptr, ERROR,
-        AUDIO_SILENT_SERVER_START_FAIL_3F, "[CallStartWhenInStandby]ipcStream is not inited!");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_CALLSTARTWHENINSTANDBY, "[CallStartWhenInStandby]ipcStream is not inited!");
     int32_t ret = ipcStream_->Start();
     AUDIO_INFO_LOG("%{public}u call start to exit stand-by ret %{public}u", sessionId_, ret);
     return SUCCESS;

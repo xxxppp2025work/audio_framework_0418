@@ -38,7 +38,7 @@
 #include "playback_capturer_manager.h"
 #endif
 #include "audio_resource_service.h"
-#include "audio_hilog_event.h"
+#include "audio_silent.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -881,7 +881,7 @@ sptr<AudioProcessInServer> AudioService::GetAudioProcess(const AudioProcessConfi
     std::shared_ptr<AudioEndpoint> audioEndpoint =
         GetAudioEndpointForDevice(endpointConfig, IsEndpointTypeVoip(config, deviceInfo));
     HILOG_EVENT_AND_RETURN_RET(audioEndpoint != nullptr, nullptr,
-        AUDIO_SILENT_SERVER_CREATE_FAIL_2B, "[GetAudioProcess]no endpoint found for the process");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_GETAUDIOPROCESS, "[GetAudioProcess]no endpoint found for the process");
     // if reuse endpoint should keep samplerate same
     audioStreamInfo.samplingRate = audioEndpoint->GetAudioStreamInfo().samplingRate;
 
@@ -890,22 +890,22 @@ sptr<AudioProcessInServer> AudioService::GetAudioProcess(const AudioProcessConfi
     audioEndpoint->GetPreferBufferInfo(totalSizeInframe, spanSizeInframe);
 
     HILOG_EVENT_AND_RETURN_RET(audioStreamInfo.samplingRate > 0, nullptr,
-        AUDIO_SILENT_SERVER_CREATE_FAIL_2C, "[GetAudioProcess]Sample rate in server is invalid.");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_GETAUDIOPROCESS, "[GetAudioProcess]Sample rate in server is invalid.");
 
     sptr<AudioProcessInServer> process = AudioProcessInServer::Create(config, this);
     HILOG_EVENT_AND_RETURN_RET(process != nullptr, nullptr,
-        AUDIO_SILENT_SERVER_CREATE_FAIL_2D, "[GetAudioProcess]AudioProcessInServer create failed.");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_GETAUDIOPROCESS, "[GetAudioProcess]AudioProcessInServer create failed.");
     process->SetKeepRunning(config.rendererInfo.keepRunning);
     uint32_t sessionId = process->GetSessionId();
     CheckFastSessionMuteState(sessionId, process);
 
     int32_t ret = process->ConfigProcessBuffer(totalSizeInframe, spanSizeInframe, audioStreamInfo);
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, nullptr,
-        AUDIO_SILENT_SERVER_CREATE_FAIL_2E, "[GetAudioProcess]ConfigProcessBuffer failed");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_GETAUDIOPROCESS, "[GetAudioProcess]ConfigProcessBuffer failed");
 
     ret = LinkProcessToEndpoint(process, audioEndpoint);
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, nullptr,
-        AUDIO_SILENT_SERVER_CREATE_FAIL_2F, "[GetAudioProcess]LinkProcessToEndpoint failed");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_GETAUDIOPROCESS, "[GetAudioProcess]LinkProcessToEndpoint failed");
     linkedPairedList_.push_back(std::make_pair(process, audioEndpoint));
     allProcessInServer_[sessionId] = process;
 #ifdef HAS_FEATURE_INNERCAPTURER
@@ -938,12 +938,13 @@ int32_t AudioService::LinkProcessToEndpoint(sptr<AudioProcessInServer> process,
         return ERR_OPERATION_FAILED;
     }
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ERR_OPERATION_FAILED,
-        AUDIO_SILENT_SERVER_CREATE_FAIL_30, "[LinkProcessToEndpoint]LinkProcessStream to endpoint %{public}s failed",
-        endpoint->GetEndpointName().c_str());
+        AUDIO_SILENT_SERVER_CREATE_FAIL_LINKPROCESSTOENDPOINT,
+        "[LinkProcessToEndpoint]LinkProcessStream to endpoint %{public}s failed", endpoint->GetEndpointName().c_str());
 
     ret = process->AddProcessStatusListener(endpoint);
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ERR_OPERATION_FAILED,
-        AUDIO_SILENT_SERVER_CREATE_FAIL_31, "[LinkProcessToEndpoint]AddProcessStatusListener failed");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_LINKPROCESSTOENDPOINT,
+        "[LinkProcessToEndpoint]AddProcessStatusListener failed");
 
     std::unique_lock<std::mutex> lock(releaseEndpointMutex_);
     if (releasingEndpointSet_.count(endpoint->GetEndpointName())) {

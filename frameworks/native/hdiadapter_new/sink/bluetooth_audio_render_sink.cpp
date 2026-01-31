@@ -31,7 +31,7 @@
 #include "manager/hdi_monitor.h"
 #include "adapter/i_device_manager.h"
 #include "audio_stream_enum.h"
-#include "audio_hilog_event.h"
+#include "audio_silent.h"
 
 using namespace OHOS::HDI::Audio_Bluetooth;
 
@@ -217,7 +217,7 @@ int32_t BluetoothAudioRenderSink::Stop(void)
         return SUCCESS;
     }
     HILOG_EVENT_AND_RETURN_RET(audioRender_ != nullptr, ERR_INVALID_HANDLE,
-        AUDIO_SILENT_SERVER_START_FAIL_1B, "[Stop]render is nullptr");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_STOP, "[Stop]render is nullptr");
     CHECK_AND_RETURN_RET(IsValidState(), ERR_INVALID_HANDLE);
     Trace renderTrace("BluetoothAudioRenderSink::Stop inner stop");
     AUDIO_DEBUG_LOG("before render stop");
@@ -236,7 +236,7 @@ int32_t BluetoothAudioRenderSink::Resume(void)
     std::lock_guard<std::mutex> lock(sinkMutex_);
     AUDIO_INFO_LOG("%{public}s in", logTypeTag_.c_str());
     HILOG_EVENT_AND_RETURN_RET(audioRender_ != nullptr, ERR_INVALID_HANDLE,
-        AUDIO_SILENT_SERVER_START_FAIL_1C, "[Resume]render is nullptr");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_RESUME, "[Resume]render is nullptr");
     CHECK_AND_RETURN_RET(IsValidState(), ERR_INVALID_HANDLE);
     CHECK_AND_RETURN_RET_LOG(started_, ERR_OPERATION_FAILED, "not start, invalid state");
 
@@ -254,7 +254,7 @@ int32_t BluetoothAudioRenderSink::Pause(void)
     std::lock_guard<std::mutex> lock(sinkMutex_);
     AUDIO_INFO_LOG("%{public}s in", logTypeTag_.c_str());
     HILOG_EVENT_AND_RETURN_RET(audioRender_ != nullptr, ERR_INVALID_HANDLE,
-        AUDIO_SILENT_SERVER_START_FAIL_1D, "[Pause]render is nullptr");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_PAUSE, "[Pause]render is nullptr");
     CHECK_AND_RETURN_RET(IsValidState(), ERR_INVALID_HANDLE);
     CHECK_AND_RETURN_RET_LOG(started_, ERR_OPERATION_FAILED, "not start, invalid state");
 
@@ -272,7 +272,7 @@ int32_t BluetoothAudioRenderSink::Flush(void)
     HILOG_COMM_INFO("[Flush]%{public}s in", logTypeTag_.c_str());
     std::lock_guard<std::mutex> lock(sinkMutex_);
     HILOG_EVENT_AND_RETURN_RET(audioRender_ != nullptr, ERR_INVALID_HANDLE,
-        AUDIO_SILENT_SERVER_START_FAIL_1E, "[Flush]render is nullptr");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_FLUSH, "[Flush]render is nullptr");
     CHECK_AND_RETURN_RET(IsValidState(), ERR_INVALID_HANDLE);
     CHECK_AND_RETURN_RET_LOG(started_, ERR_OPERATION_FAILED, "not start, invalid state");
 
@@ -286,7 +286,7 @@ int32_t BluetoothAudioRenderSink::Reset(void)
     AUDIO_INFO_LOG("%{public}s in", logTypeTag_.c_str());
     std::lock_guard<std::mutex> lock(sinkMutex_);
     HILOG_EVENT_AND_RETURN_RET(audioRender_ != nullptr, ERR_INVALID_HANDLE,
-        AUDIO_SILENT_SERVER_START_FAIL_1F, "[Reset]render is nullptr");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_RESET, "[Reset]render is nullptr");
     CHECK_AND_RETURN_RET(IsValidState(), ERR_INVALID_HANDLE);
     CHECK_AND_RETURN_RET_LOG(started_, ERR_OPERATION_FAILED, "not start, invalid state");
 
@@ -298,7 +298,7 @@ int32_t BluetoothAudioRenderSink::Reset(void)
 int32_t BluetoothAudioRenderSink::RenderFrame(char &data, uint64_t len, uint64_t &writeLen)
 {
     HILOG_EVENT_AND_RETURN_RET(audioRender_ != nullptr, ERR_INVALID_HANDLE,
-        AUDIO_SILENT_SERVER_START_FAIL_20, "[RenderFrame]render is nullptr");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_RENDERFRAME, "[RenderFrame]render is nullptr");
     CHECK_AND_RETURN_RET(validState_, ERR_INVALID_HANDLE);
     if (audioMonoState_) {
         AdjustStereoToMono(&data, len);
@@ -370,7 +370,7 @@ void BluetoothAudioRenderSink::SetAudioParameter(const AudioParamKey key, const 
         while (tryCount-- > 0) {
             AUDIO_INFO_LOG("try to start bluetooth render");
             HILOG_EVENT_AND_RETURN(audioRender_ != nullptr,
-                AUDIO_SILENT_SERVER_START_FAIL_21, "[SetAudioParameter]render is nullptr");
+                AUDIO_SILENT_SERVER_CREATE_FAIL_SETAUDIOPARAMETER, "[SetAudioParameter]render is nullptr");
             ret = audioRender_->control.Start(reinterpret_cast<AudioHandle>(audioRender_));
             if (ret == SUCCESS) {
                 AUDIO_INFO_LOG("start succ");
@@ -389,7 +389,7 @@ void BluetoothAudioRenderSink::SetAudioParameter(const AudioParamKey key, const 
 void BluetoothAudioRenderSink::SetAudioParameterInner(const std::string &value)
 {
     HILOG_EVENT_AND_RETURN(audioRender_ != nullptr && IsValidState(),
-        AUDIO_SILENT_SERVER_START_FAIL_22, "[SetAudioParameterInner]render is nullptr");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_SETAUDIOPARAMETERINNER, "[SetAudioParameterInner]render is nullptr");
     int32_t ret = audioRender_->attr.SetExtraParams(reinterpret_cast<AudioHandle>(audioRender_), value.c_str());
     if (ret != SUCCESS) {
         AUDIO_WARNING_LOG("set parameter fail, error code: %{public}d", ret);
@@ -400,7 +400,7 @@ int32_t BluetoothAudioRenderSink::SetVolume(float left, float right)
 {
     std::lock_guard<std::mutex> lock(sinkMutex_);
     HILOG_EVENT_AND_RETURN_RET(audioRender_ != nullptr, ERR_INVALID_HANDLE,
-        AUDIO_SILENT_SERVER_START_FAIL_23, "[SetVolume]render is nullptr");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_SETVOLUME, "[SetVolume]render is nullptr");
     CHECK_AND_RETURN_RET(IsValidState(), ERR_INVALID_HANDLE);
 
     leftVolume_ = left;
@@ -434,7 +434,7 @@ int32_t BluetoothAudioRenderSink::GetLatency(uint32_t &latency)
     Trace trace("BluetoothAudioRenderSink::GetLatency");
     std::lock_guard<std::mutex> lock(sinkMutex_);
     HILOG_EVENT_AND_RETURN_RET(audioRender_ != nullptr, ERR_INVALID_HANDLE,
-        AUDIO_SILENT_SERVER_START_FAIL_24, "[GetLatency]render is nullptr");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_GETLATENCY, "[GetLatency]render is nullptr");
     CHECK_AND_RETURN_RET(IsValidState(), ERR_INVALID_HANDLE);
 
     uint32_t hdiLatency;
@@ -448,7 +448,7 @@ int32_t BluetoothAudioRenderSink::GetTransactionId(uint64_t &transactionId)
 {
     std::lock_guard<std::mutex> lock(sinkMutex_);
     HILOG_EVENT_AND_RETURN_RET(audioRender_ != nullptr, ERR_INVALID_HANDLE,
-        AUDIO_SILENT_SERVER_START_FAIL_25, "[GetTransactionId]render is nullptr");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_GETTRANSACTIONID, "[GetTransactionId]render is nullptr");
     CHECK_AND_RETURN_RET(IsValidState(), ERR_INVALID_HANDLE);
     transactionId = reinterpret_cast<uint64_t>(audioRender_);
     return SUCCESS;
@@ -567,7 +567,7 @@ int32_t BluetoothAudioRenderSink::GetMmapBufferInfo(int &fd, uint32_t &totalSize
 int32_t BluetoothAudioRenderSink::GetMmapHandlePosition(uint64_t &frames, int64_t &timeSec, int64_t &timeNanoSec)
 {
     HILOG_EVENT_AND_RETURN_RET(audioRender_ != nullptr, ERR_INVALID_HANDLE,
-        AUDIO_SILENT_SERVER_START_FAIL_26, "[GetMmapHandlePosition]render is nullptr");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_GETMMAPHANDLEPOSITION, "[GetMmapHandlePosition]render is nullptr");
     CHECK_AND_RETURN_RET(IsValidState(), ERR_INVALID_HANDLE);
 
     struct AudioTimeStamp stamp = {};
@@ -690,12 +690,12 @@ int32_t BluetoothAudioRenderSink::CreateRender(void)
 int32_t BluetoothAudioRenderSink::InitRender(void)
 {
     int32_t ret = CreateRender();
-    HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ERR_NOT_STARTED, AUDIO_SILENT_SERVER_CREATE_FAIL_09,
+    HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ERR_NOT_STARTED, AUDIO_SILENT_SERVER_CREATE_FAIL_INITRENDER,
         "[InitRender]create render fail");
     if (isBluetoothLowLatency_) {
         ret = PrepareMmapBuffer();
         HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ERR_NOT_STARTED,
-            AUDIO_SILENT_SERVER_CREATE_FAIL_0A, "[InitRender]prepare mmap buffer fail");
+            AUDIO_SILENT_SERVER_CREATE_FAIL_INITRENDER, "[InitRender]prepare mmap buffer fail");
     }
     return SUCCESS;
 }
@@ -852,7 +852,7 @@ bool BluetoothAudioRenderSink::IsValidState(void)
 int32_t BluetoothAudioRenderSink::PrepareMmapBuffer(void)
 {
     HILOG_EVENT_AND_RETURN_RET(audioRender_ != nullptr, ERR_INVALID_HANDLE,
-        AUDIO_SILENT_SERVER_CREATE_FAIL_0B, "[PrepareMmapBuffer]render is nullptr");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_PREPAREMMAPBUFFER, "[PrepareMmapBuffer]render is nullptr");
     uint32_t totalBufferInMs = 40; // 40: 5 * (6 + 2 * (1)) = 40ms, the buffer size, not latency
     uint32_t reqBufferFrameSize = totalBufferInMs * (attr_.sampleRate / SECOND_TO_MILLISECOND);
     struct AudioMmapBufferDescriptor desc = {0};
@@ -861,7 +861,8 @@ int32_t BluetoothAudioRenderSink::PrepareMmapBuffer(void)
     // transferFrameSize means frames in one block, for example 5ms per block, 5ms * 48K = 240
     int32_t ret = audioRender_->attr.ReqMmapBuffer(audioRender_, reqBufferFrameSize, &desc);
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ERR_OPERATION_FAILED,
-        AUDIO_SILENT_SERVER_CREATE_FAIL_0C, "[PrepareMmapBuffer]request mmap buffer fail, ret: %{public}d", ret);
+        AUDIO_SILENT_SERVER_CREATE_FAIL_PREPAREMMAPBUFFER,
+        "[PrepareMmapBuffer]request mmap buffer fail, ret: %{public}d", ret);
     AUDIO_INFO_LOG("memoryAddress: [%{private}p], memoryFd: [%{public}d], totalBufferFrames: [%{public}d], "
         "transferFrameSize: [%{public}d], isShareable: [%{public}d], offset: [%{public}d]", desc.memoryAddress,
         desc.memoryFd, desc.totalBufferFrames, desc.transferFrameSize, desc.isShareable, desc.offset);

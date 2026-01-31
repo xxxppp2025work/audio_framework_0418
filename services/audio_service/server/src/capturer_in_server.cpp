@@ -34,7 +34,7 @@
 #include "volume_tools.h"
 #include "core_service_handler.h"
 #include "stream_dfx_manager.h"
-#include "audio_hilog_event.h"
+#include "audio_silent.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -737,8 +737,8 @@ int32_t CapturerInServer::Release(bool isSwitchStream)
     if (processConfig_.capturerInfo.sourceType != SOURCE_TYPE_PLAYBACK_CAPTURE) {
         int32_t result =
             CoreServiceHandler::GetInstance().UpdateSessionOperation(streamIndex_, SESSION_OPERATION_RELEASE);
-        HILOG_EVENT_AND_RETURN_RET(result == SUCCESS, result,
-            AUDIO_SILENT_SERVER_START_FAIL_76, "[Release]Policy remove client failed, reason: %{public}d", result);
+        HILOG_EVENT_AND_RETURN_RET(result == SUCCESS, result, AUDIO_SILENT_SERVER_CREATE_FAIL_RELEASE,
+            "[Release]Policy remove client failed, reason: %{public}d", result);
     }
     StreamDfxManager::GetInstance().CheckStreamOccupancy(streamIndex_, processConfig_, false);
     int32_t ret = IStreamManager::GetRecorderManager().ReleaseCapturer(streamIndex_);

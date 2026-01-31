@@ -24,7 +24,7 @@
 #include "audio_utils.h"
 #include "common/hdi_adapter_info.h"
 #include "manager/hdi_adapter_manager.h"
-#include "audio_hilog_event.h"
+#include "audio_silent.h"
 
 using namespace OHOS::HDI::DistributedAudio::Audio::V1_0;
 
@@ -447,7 +447,8 @@ int32_t RemoteFastAudioRenderSink::PrepareMmapBuffer(void)
     CHECK_AND_RETURN_RET(IsValidState(), ERR_INVALID_HANDLE);
     int32_t ret = audioRender_->ReqMmapBuffer(reqBufferFrameSize, desc);
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ERR_OPERATION_FAILED,
-        AUDIO_SILENT_SERVER_CREATE_FAIL_11, "[PrepareMmapBuffer]request mmap buffer fail, ret: %{public}d", ret);
+        AUDIO_SILENT_SERVER_CREATE_FAIL_PREPAREMMAPBUFFER,
+        "[PrepareMmapBuffer]request mmap buffer fail, ret: %{public}d", ret);
     AUDIO_INFO_LOG("memoryFd: [%{public}d], totalBufferFrames: [%{public}d], transferFrameSize: [%{public}d], "
         "isShareable: [%{public}d], offset: [%{public}d]", desc.memoryFd, desc.totalBufferFrames,
         desc.transferFrameSize, desc.isShareable, desc.offset);

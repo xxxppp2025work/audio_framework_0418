@@ -27,7 +27,7 @@
 #include "core_service_handler.h"
 #include "policy_handler.h"
 #include "audio_engine_log.h"
-#include "audio_hilog_event.h"
+#include "audio_silent.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -57,7 +57,7 @@ int32_t HpaeAdapterManager::CreateRender(AudioProcessConfig processConfig, std::
     std::string deviceName = "";
     int32_t ret = GetDeviceNameForConnect(processConfig, processConfig.originalSessionId, deviceName);
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ERROR_INVALID_PARAM,
-        AUDIO_SILENT_ENGINE_CREATE_FAIL_01, "[CreateRender]get devicename err: %{public}d", ret);
+        AUDIO_SILENT_ENGINE_CREATE_FAIL_CREATERENDER, "[CreateRender]get devicename err: %{public}d", ret);
     if (managerType_ != DUP_PLAYBACK && managerType_ != DUAL_PLAYBACK) {
         deviceName = CoreServiceHandler::GetInstance().GetModuleNameBySessionId(sessionId);
     }
@@ -223,7 +223,7 @@ int32_t HpaeAdapterManager::CreateCapturer(AudioProcessConfig processConfig, std
     std::string deviceName = "";
     int32_t ret = GetDeviceNameForConnect(processConfig, processConfig.originalSessionId, deviceName);
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ERROR_INVALID_PARAM,
-        AUDIO_SILENT_ENGINE_CREATE_FAIL_02, "[CreateRender]get devicename err: %{public}d", ret);
+        AUDIO_SILENT_ENGINE_CREATE_FAIL_CREATERENDER, "[CreateRender]get devicename err: %{public}d", ret);
     SourceType &sourceType = processConfig.capturerInfo.sourceType;
     if (sourceType != SOURCE_TYPE_PLAYBACK_CAPTURE &&
         sourceType != SOURCE_TYPE_REMOTE_CAST &&
@@ -237,7 +237,7 @@ int32_t HpaeAdapterManager::CreateCapturer(AudioProcessConfig processConfig, std
     // HpaeAdapterManager is solely responsible for creating paStream objects
     std::shared_ptr<ICapturerStream> capturerStream = CreateCapturerStream(processConfig, deviceName);
     HILOG_EVENT_AND_RETURN_RET(capturerStream != nullptr, ERR_DEVICE_INIT,
-        AUDIO_SILENT_ENGINE_CREATE_FAIL_03, "[CreateCapturer]Failed to init pa stream");
+        AUDIO_SILENT_ENGINE_CREATE_FAIL_CREATECAPTURER, "[CreateCapturer]Failed to init pa stream");
     capturerStream->SetStreamIndex(sessionId);
     std::lock_guard<std::mutex> lock(streamMapMutex_);
     capturerStreamMap_[sessionId] = capturerStream;
