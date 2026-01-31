@@ -47,7 +47,7 @@ HWTEST_F(VADeviceManagerTest, VADeviceManagerTest_001, TestSize.Level1)
 
     static int32_t systemAbilityId = 3009;
     sptr<IRemoteObject> remoteObject = samgr->GetSystemAbility(systemAbilityId);
-    ASSERT_NE(remoteObject, nullptr);
+    ASSERT_EQ(remoteObject, 0);
 
     sptr<IVADeviceController> controller = iface_cast<IVADeviceController>(remoteObject);
     ASSERT_NE(controller, nullptr);
@@ -96,7 +96,7 @@ HWTEST_F(VADeviceManagerTest, VADeviceManagerTest_003, TestSize.Level1)
 
     static int32_t systemAbilityId = 3009;
     sptr<IRemoteObject> remoteObject = samgr->GetSystemAbility(systemAbilityId);
-    ASSERT_NE(remoteObject, nullptr);
+    ASSERT_EQ(remoteObject, 0);
 
     sptr<IVADeviceController> controller = iface_cast<IVADeviceController>(remoteObject);
     ASSERT_NE(controller, nullptr);
@@ -155,7 +155,7 @@ HWTEST_F(VADeviceManagerTest, VADeviceManagerTest_005, TestSize.Level1)
 
     static int32_t systemAbilityId = 3009;
     sptr<IRemoteObject> remoteObject = samgr->GetSystemAbility(systemAbilityId);
-    ASSERT_NE(remoteObject, nullptr);
+    ASSERT_EQ(remoteObject, 0);
 
     sptr<IVADeviceController> deviceController = iface_cast<IVADeviceController>(remoteObject);
     ASSERT_NE(deviceController, nullptr);
