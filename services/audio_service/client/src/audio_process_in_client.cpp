@@ -396,7 +396,7 @@ std::shared_ptr<AudioProcessInClient> AudioProcessInClient::Create(const AudioPr
         "CheckIfSupport failed!");
     sptr<IStandardAudioService> gasp = AudioProcessInClientInner::GetAudioServerProxy();
     HILOG_EVENT_AND_RETURN_RET(gasp != nullptr, nullptr,
-        AUDIO_SILENT_SERVER_CREATE_FAIL_15, "[Create]Create failed, can not get service.");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_CREATE, "[Create]Create failed, can not get service.");
     AudioProcessConfig resetConfig = config;
     bool isVoipMmap = AudioStreamCommon::IsVoipMmap(config.rendererInfo.streamUsage, config.capturerInfo.sourceType);
 
@@ -887,7 +887,7 @@ int32_t AudioProcessInClientInner::ReadFromProcessClient() const
 int32_t AudioProcessInClientInner::GetBufferDesc(BufferDesc &bufDesc) const
 {
     HILOG_EVENT_AND_RETURN_RET(isInited_, ERR_ILLEGAL_STATE,
-        AUDIO_SILENT_SERVER_START_FAIL_2F, "[GetBufferDesc]not inited!");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_GETBUFFERDESC, "[GetBufferDesc]not inited!");
     Trace trace("AudioProcessInClient::GetBufferDesc");
 
     if (processConfig_.audioMode == AUDIO_MODE_RECORD) {

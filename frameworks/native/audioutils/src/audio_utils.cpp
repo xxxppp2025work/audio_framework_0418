@@ -2434,7 +2434,7 @@ void BindBigAndMidCore()
         CPU_SET(i, &cpuSet); // bind to mid cores
     }
     int32_t result = sched_setaffinity(gettid(), sizeof(cpu_set_t), &cpuSet);
-    HILOG_EVENT_AND_RETURN(result == 0, AUDIO_SILENT_SERVER_START_FAIL_19,
+    HILOG_EVENT_AND_RETURN(result == 0, AUDIO_SILENT_SERVER_START_FAIL_BINDBIGANDMIDCORE,
         "[BindBigAndMidCore] Set target cpu failed, ret: %{public}d", result);
     AUDIO_INFO_LOG("Bind pid: %{public}d, tid: %{public}d to big and mid cores success", getpid(), gettid());
 }

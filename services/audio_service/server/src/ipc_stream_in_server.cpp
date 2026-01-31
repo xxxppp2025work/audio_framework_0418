@@ -126,10 +126,10 @@ int32_t IpcStreamInServer::ConfigRenderer()
 {
     rendererInServer_ = std::make_shared<RendererInServer>(config_, streamListenerHolder_);
     HILOG_EVENT_AND_RETURN_RET(rendererInServer_ != nullptr, ERR_OPERATION_FAILED,
-        AUDIO_SILENT_SERVER_CREATE_FAIL_32, "[ConfigRenderer]Create RendererInServer failed");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_CONFIGRENDERER, "[ConfigRenderer]Create RendererInServer failed");
     int32_t ret = rendererInServer_->Init();
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ERR_OPERATION_FAILED,
-        AUDIO_SILENT_SERVER_CREATE_FAIL_33, "[ConfigRenderer]Init RendererInServer failed!");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_CONFIGRENDERER, "[ConfigRenderer]Init RendererInServer failed!");
     return SUCCESS;
 }
 
