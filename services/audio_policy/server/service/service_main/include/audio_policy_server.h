@@ -466,6 +466,8 @@ public:
 
     int32_t SetAdaptiveSpatialRenderingEnabled(
         const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool enable) override;
+    
+    int32_t GetEffectMode(int32_t &ret) override;
 
     int32_t GetSpatializationState(int32_t streamUsage, AudioSpatializationState &state) override;
 

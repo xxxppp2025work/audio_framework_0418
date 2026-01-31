@@ -29,6 +29,7 @@
 #include "hisysevent.h"
 #include "media_monitor_manager.h"
 #include "audio_volume.h"
+#include "i_hpae_manager.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -610,6 +611,48 @@ void AudioCoreService::CheckForRemoteDeviceState(std::shared_ptr<AudioDeviceDesc
     CHECK_AND_RETURN_LOG(res == SUCCESS, "remote device state is invalid!");
 }
 
+void AudioCoreService::CheckAndUpdateEffect(std::shared_ptr<AudioStreamDescriptor> streamDesc)
+{
+    if (streamDesc->newDeviceDescs_[0]->deviceType_ != DEVICE_TYPE_NEARLINK &&
+        streamDesc->newDeviceDescs_[0]->deviceType_ != DEVICE_TYPE_BLUETOOTH_A2DP) {
+        AUDIO_INFO_LOG("AudioCoreService::CheckAndUpdateEffect not nearlink or bluetooth, device is %{public}d",
+            streamDesc->newDeviceDescs_[0]->deviceType_);
+        return;
+    }
+
+    SpatialAudioSourceType effectMode = SPATIAL_AUDIO_SOURCE_TYPE_STEREO;
+    std::vector<std::shared_ptr<AudioPipeInfo>> pipeList = pipeManager_->GetPipeList();
+    for(auto pipe : pipeList) {
+            pipe->id_, pipe->name_.c_str());
+        for (auto it : pipe->streamDescriptors_) {
+              it->sessionId_, it->streamInfo_.encoding, it->streamInfo_.channels);
+            if (it->streamStatus_ == STREAM_STATUS_STARTED && it->sessionId_ != streamDesc->sessionId_) {
+                AUDIO_INFO_LOG("AudioCoreService::CheckAndUpdateEffect has running stream %{public}d", it->sessionId_);
+                return;
+            }
+        }
+    }
+    if (streamDesc->streamInfo_.encoding == ENCODING_AUDIOVIVID) {
+        effectMode = SPATIAL_AUDIO_SOURCE_TYPE_AUDIO_VIVID;
+    } else if (streamDesc->streamInfo_.channels > STEREO) {
+        effectMode = SPATIAL_AUDIO_SOURCE_TYPE_MULTI_CHANNEL;
+    }
+    AUDIO_INFO_LOG("AudioCoreService::CheckAndUpdateEffect need update effectMode %{public}d", effectMode);
+    // 通知hpaemanager音效模式变化 最终通知给audioeffectchain
+    HPAE::IHpaeManager::GetHpaeManager().HandleBypassSpatializationForStereo(effectMode == SPATIAL_AUDIO_SOURCE_TYPE_STEREO);
+    // AudioSpatializationService里面调用回调通知管家音效模式变化
+    AudioSpatializationService::GetAudioSpatializationService().SetEffectMode(effectMode);
+
+    if (!AudioSpatializationService::GetAudioSpatializationService().IsAdaptiveSpatialRenderingEnabled(
+        streamDesc->newDeviceDescs_[0]->macAddress_)) {
+        AUDIO_INFO_LOG("AudioCoreService::CheckAndUpdateEffect adaptiveSpatialRendering is not enabled");
+        return;
+    }
+    // 通知星闪、蓝牙空间音频、头动开关变化
+    AudioSpatializationService::GetAudioSpatializationService().SetBypassSpatialForStereo(
+        streamDesc->newDeviceDescs_[0], effectMode == SPATIAL_AUDIO_SOURCE_TYPE_STEREO);
+}
+
 int32_t AudioCoreService::StartClient(uint32_t sessionId)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET(!pipeManager_->IsModemCommunicationIdExist(sessionId), SUCCESS,
@@ -672,6 +715,7 @@ int32_t AudioCoreService::StartClient(uint32_t sessionId)
     sleAudioDeviceManager_.UpdateSleStreamTypeCount(streamDesc, false);
     // [Capturer NOTE 1.3] should use the new device.
     CheckForRemoteDeviceState(deviceDesc);
+    CheckAndUpdateEffect(streamDesc);
     return SUCCESS;
 }
 

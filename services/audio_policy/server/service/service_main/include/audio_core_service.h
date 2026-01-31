@@ -616,6 +616,8 @@ private:
     bool IsDescInSourceStrategyMap(std::shared_ptr<AudioStreamDescriptor> desc);
     bool IsSupportUltraFast(std::shared_ptr<AudioStreamDescriptor> &streamDesc);
 
+    void CheckAndUpdateEffect(std::shared_ptr<AudioStreamDescriptor> streamDesc);
+
 private:
     std::shared_ptr<EventEntry> eventEntry_;
     std::shared_ptr<AudioPolicyServerHandler> audioPolicyServerHandler_ = nullptr;

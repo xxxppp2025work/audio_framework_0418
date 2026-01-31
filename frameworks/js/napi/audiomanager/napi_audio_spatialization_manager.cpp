@@ -174,6 +174,9 @@ napi_value NapiAudioSpatializationManager::Init(napi_env env, napi_value exports
             OnAdaptiveSpatialRenderingEnabledChangeForAnyDevice),
         DECLARE_NAPI_FUNCTION("offAdaptiveSpatialRenderingEnabledChangeForAnyDevice",
             OffAdaptiveSpatialRenderingEnabledChangeForAnyDevice),
+        DECLARE_NAPI_FUNCTION("getEffectMode", GetEffectMode),
+        DECLARE_NAPI_FUNCTION("onEffectModeChange", OnEffectModeChange),
+        DECLARE_NAPI_FUNCTION("offEffectModeChange", OffEffectModeChange),
         DECLARE_NAPI_FUNCTION("on", On),
         DECLARE_NAPI_FUNCTION("off", Off),
     };
@@ -519,10 +522,10 @@ napi_value NapiAudioSpatializationManager::SetAdaptiveSpatialRenderingEnabled(na
         return NapiParamUtils::GetUndefinedValue(env);
     }
 
-    return updateAdaptiveSpatialRenderingEnabled(env, requireArgc, context);
+    return UpdateAdaptiveSpatialRenderingEnabled(env, requireArgc, context);
 }
 
-napi_value NapiAudioSpatializationManager::updateAdaptiveSpatialRenderingEnabled(napi_env env, const std::size_t argc,
+napi_value NapiAudioSpatializationManager::UpdateAdaptiveSpatialRenderingEnabled(napi_env env, const std::size_t argc,
     std::shared_ptr<AudioSpatializationManagerAsyncContext> &context)
 {
     auto executor = [context, argc]() {
@@ -810,10 +813,12 @@ void NapiAudioSpatializationManager::RegisterSpatializationEnabledChangeCallback
             std::make_shared<NapiAudioSpatializationEnabledChangeCallback>(env);
         CHECK_AND_RETURN_LOG(napiAudioSpatializationManager->spatializationEnabledChangeCallbackNapi_ != nullptr,
             "NapiAudioSpatializationManager: Memory Allocation Failed !!");
-
-        int32_t ret = napiAudioSpatializationManager->audioSpatializationMngr_->
-            RegisterSpatializationEnabledEventListener(
-            napiAudioSpatializationManager->spatializationEnabledChangeCallbackNapi_);
+        // 先屏蔽掉音频管家通过此接口注册进来的回调，防止将通知给蓝牙和星闪的错误的空间音频开关状态通知给管家，影响UI
+        AUDIO_INFO_LOG("NapiAudioSpatializationManager::RegisterSpatializationEnabledChangeCallback isFromNearlink false");
+        //int32_t ret = napiAudioSpatializationManager->audioSpatializationMngr_->
+        //    RegisterSpatializationEnabledEventListener(
+        //    napiAudioSpatializationManager->spatializationEnabledChangeCallbackNapi_);
+        int32_t ret = SUCCESS;
         CHECK_AND_RETURN_LOG(ret == SUCCESS,
             "NapiAudioSpatializationManager: Registering of Spatialization Enabled Change Callback Failed");
     }
@@ -865,10 +870,12 @@ void NapiAudioSpatializationManager::RegisterHeadTrackingEnabledChangeCallback(n
             std::make_shared<NapiAudioHeadTrackingEnabledChangeCallback>(env);
         CHECK_AND_RETURN_LOG(napiAudioSpatializationManager->headTrackingEnabledChangeCallbackNapi_ != nullptr,
             "NapiAudioSpatializationManager: Memory Allocation Failed !!");
-
-        int32_t ret = napiAudioSpatializationManager->audioSpatializationMngr_->
-            RegisterHeadTrackingEnabledEventListener(
-            napiAudioSpatializationManager->headTrackingEnabledChangeCallbackNapi_);
+        // 先屏蔽掉音频管家注册进来的监听，防止通知蓝牙星闪的时候将错误的开关状态通知到了音频管家影响UI
+        //napiAudioSpatializationManager->headTrackingEnabledChangeCallbackNapi_->isFromNearlink = false;
+        //int32_t ret = napiAudioSpatializationManager->audioSpatializationMngr_->
+        //    RegisterHeadTrackingEnabledEventListener(
+        //    napiAudioSpatializationManager->headTrackingEnabledChangeCallbackNapi_);
+        int32_t ret = SUCCESS;
         CHECK_AND_RETURN_LOG(ret == SUCCESS,
             "NapiAudioSpatializationManager: Registering of Head Tracking Enabled Change Callback Failed");
     }
@@ -910,6 +917,34 @@ void NapiAudioSpatializationManager::RegisterAdaptiveSpatialRenderingEnabledChan
     }
 
     AUDIO_INFO_LOG("Register adaptive spatial rendering enabled callback is successful");
+}
+
+void NapiAudioSpatializationManager::RegisterEffectModeChangeCallback(napi_env env,
+    napi_value *args, NapiAudioSpatializationManager *napiAudioSpatializationManager)
+{
+    if (!napiAudioSpatializationManager->effectModeChangeCallbackNapi_) {
+        napiAudioSpatializationManager->effectModeChangeCallbackNapi_ =
+            std::make_shared<NapiEffectModeChangeCallback>(env);
+        CHECK_AND_RETURN_LOG(napiAudioSpatializationManager->
+            effectModeChangeCallbackNapi_ != nullptr,
+            "NapiAudioSpatializationManager: Memory Allocation Failed !!");
+
+        int32_t ret = napiAudioSpatializationManager->audioSpatializationMngr_->
+            RegisterEffectModeEventListener(
+            napiAudioSpatializationManager->effectModeChangeCallbackNapi_);
+        CHECK_AND_RETURN_LOG(ret == SUCCESS,
+            "NapiAudioSpatializationManager: Registering of Effect Mode Change Callback Failed");
+    }
+
+    std::shared_ptr<NapiEffectModeChangeCallback> cb =
+        std::static_pointer_cast<NapiEffectModeChangeCallback>
+        (napiAudioSpatializationManager->effectModeChangeCallbackNapi_);
+    cb->SaveEffectModeChangeCallbackReference(args[PARAM0]);
+    if (!cb->GetEffectModeTsfnFlag()) {
+        cb->CreateEffectModeTsfn(env);
+    }
+
+    AUDIO_INFO_LOG("Register effect mode callback is successful");
 }
 
 napi_value NapiAudioSpatializationManager::On(napi_env env, napi_callback_info info)
@@ -1072,6 +1107,29 @@ void NapiAudioSpatializationManager::UnregisterAdaptiveSpatialRenderingEnabledCh
     }
 }
 
+void NapiAudioSpatializationManager::UnregisterEffectModeChangeCallback(napi_env env,
+    napi_value callback, NapiAudioSpatializationManager *napiAudioSpatializationManager)
+{
+    if (napiAudioSpatializationManager->effectModeChangeCallbackNapi_ != nullptr) {
+        std::shared_ptr<NapiEffectModeChangeCallback> cb =
+            std::static_pointer_cast<NapiEffectModeChangeCallback>(
+            napiAudioSpatializationManager->effectModeChangeCallbackNapi_);
+        if (callback != nullptr) {
+            cb->RemoveEffectModeChangeCallbackReference(env, callback);
+        }
+        if (callback == nullptr || cb->GetEffectModeChangeCbListSize() == 0) {
+            int32_t ret = napiAudioSpatializationManager->audioSpatializationMngr_->
+                UnregisterEffectModeEventListener();
+            CHECK_AND_RETURN_LOG(ret == SUCCESS, "UnregisterEffectModeEventListener Failed");
+            napiAudioSpatializationManager->effectModeChangeCallbackNapi_.reset();
+            napiAudioSpatializationManager->effectModeChangeCallbackNapi_ = nullptr;
+            cb->RemoveAllEffectModeChangeCallbackReference();
+        }
+    } else {
+        AUDIO_ERR_LOG("UnregisterCallback: AdaptiveSpatialRenderingEnabledChangeCallbackNapi_ is null");
+    }
+}
+
 napi_value NapiAudioSpatializationManager::Off(napi_env env, napi_callback_info info)
 {
     const size_t requireArgc = ARGS_ONE;
@@ -1214,6 +1272,110 @@ napi_value NapiAudioSpatializationManager::OffAdaptiveSpatialRenderingEnabledCha
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySelfPermission(),
         NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_PERMISSION_DENIED), "No system permission");
     UnregisterAdaptiveSpatialRenderingEnabledChangeCallback(env, args[PARAM0], napiAudioSpatializationManager);
+    return undefinedResult;
+}
+
+napi_value NapiAudioSpatializationManager::GetEffectMode(napi_env env, napi_callback_info info)
+{
+    AUDIO_INFO_LOG("in");
+    napi_value result = nullptr;
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySelfPermission(),
+        NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_PERMISSION_DENIED), "No system permission");
+
+    int32_t effectMode = SpatialAudioSourceType::SPATIAL_AUDIO_SOURCE_TYPE_STEREO;
+    size_t argc = PARAM0;
+    auto *napiAudioSpatializationManager = GetParamWithSync(env, info, argc, nullptr);
+    CHECK_AND_RETURN_RET_LOG(argc == PARAM0, NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_INPUT_INVALID),
+        "invaild arguments");
+    std::shared_ptr<AudioDeviceDescriptor> selectedAudioDevice = std::make_shared<AudioDeviceDescriptor>();
+    CHECK_AND_RETURN_RET_LOG(napiAudioSpatializationManager != nullptr, result,
+        "napiAudioSpatializationManager is nullptr");
+    CHECK_AND_RETURN_RET_LOG(napiAudioSpatializationManager->audioSpatializationMngr_ != nullptr, result,
+        "audioSpatializationMngr_ is nullptr");
+
+    effectMode = napiAudioSpatializationManager->audioSpatializationMngr_->GetEffectMode();
+
+    NapiParamUtils::SetValueInt32(env, effectMode, result);
+    return result;
+}
+
+napi_value NapiAudioSpatializationManager::OnEffectModeChange(napi_env env, napi_callback_info info)
+{
+    AUDIO_INFO_LOG("OnEffectModeChange");
+    const size_t requireArgc = ARGS_ONE;
+    size_t argc = ARGS_TWO;
+    napi_value undefinedResult = nullptr;
+    napi_get_undefined(env, &undefinedResult);
+
+    napi_value args[requireArgc + 1] = {nullptr, nullptr};
+    napi_value jsThis = nullptr;
+    napi_status status = napi_get_cb_info(env, info, &argc, args, &jsThis, nullptr);
+    if (status != napi_ok || argc < requireArgc) {
+        AUDIO_ERR_LOG("On fail to napi_get_cb_info/Requires min 1 parameters");
+        NapiAudioError::ThrowError(env, NAPI_ERR_INPUT_INVALID,
+            "mandatory parameters are left unspecified");
+    }
+
+    napi_valuetype handler = napi_undefined;
+    if (napi_typeof(env, args[PARAM0], &handler) != napi_ok || handler != napi_function) {
+        AUDIO_ERR_LOG("On type mismatch for parameter 1");
+        NapiAudioError::ThrowError(env, NAPI_ERR_INPUT_INVALID,
+            "incorrect parameter types: The type of callback must be function");
+        return undefinedResult;
+    }
+    NapiAudioSpatializationManager *napiAudioSpatializationManager = nullptr;
+    status = napi_unwrap(env, jsThis, reinterpret_cast<void **>(&napiAudioSpatializationManager));
+    if ((status != napi_ok) || (napiAudioSpatializationManager == nullptr) ||
+        (napiAudioSpatializationManager->audioSpatializationMngr_ == nullptr)) {
+        AUDIO_ERR_LOG("NapiAudioSpatializationManager::Failed to retrieve audio spatialization manager napi instance.");
+        return undefinedResult;
+    }
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySelfPermission(),
+        NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_PERMISSION_DENIED), "No system permission");
+    RegisterEffectModeChangeCallback(env, args, napiAudioSpatializationManager);
+    return undefinedResult;
+}
+
+napi_value NapiAudioSpatializationManager::OffEffectModeChange(napi_env env, napi_callback_info info)
+{
+    const size_t requireArgc = ARGS_ZERO;
+    size_t argc = PARAM1;
+
+    napi_value undefinedResult = nullptr;
+    napi_get_undefined(env, &undefinedResult);
+
+    napi_value args[requireArgc + 1] = {nullptr};
+    napi_value jsThis = nullptr;
+    napi_status status = napi_get_cb_info(env, info, &argc, args, &jsThis, nullptr);
+    if (status != napi_ok) {
+        AUDIO_ERR_LOG("Off fail to napi_get_cb_info");
+        NapiAudioError::ThrowError(env, NAPI_ERR_INPUT_INVALID,
+            "mandatory parameters are left unspecified");
+        return undefinedResult;
+    }
+
+    napi_valuetype argsType = napi_undefined;
+    if (argc > requireArgc &&
+        (napi_typeof(env, args[PARAM0], &argsType) != napi_ok || argsType != napi_function)) {
+        NapiAudioError::ThrowError(env, NAPI_ERR_INPUT_INVALID,
+            "incorrect parameter types: The type of callback must be function");
+        return undefinedResult;
+    }
+
+    if (argc == requireArgc) {
+        args[PARAM0] = nullptr;
+    }
+
+    NapiAudioSpatializationManager *napiAudioSpatializationManager = nullptr;
+    status = napi_unwrap(env, jsThis, reinterpret_cast<void **>(&napiAudioSpatializationManager));
+    CHECK_AND_RETURN_RET_LOG(status == napi_ok && napiAudioSpatializationManager != nullptr, undefinedResult,
+        "Failed to retrieve napi instance.");
+    CHECK_AND_RETURN_RET_LOG(napiAudioSpatializationManager->audioSpatializationMngr_ != nullptr, undefinedResult,
+        "spatialization instance null.");
+
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySelfPermission(),
+        NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_PERMISSION_DENIED), "No system permission");
+    UnregisterEffectModeChangeCallback(env, args[PARAM0], napiAudioSpatializationManager);
     return undefinedResult;
 }
 } // namespace AudioStandard

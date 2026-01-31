@@ -207,6 +207,7 @@ public:
     bool IsChannelLayoutSupportedForDspEffect(AudioChannelLayout channelLayout) override;
     void UpdateCollaborativeProductId(const std::string &productId) override;
     void LoadCollaborationConfig() override;
+    void HandleBypassSpatializationForStereo(bool bypass) override;
 
     int32_t SetAuxiliarySinkEnable(bool isEnabled) override;
 private:
@@ -276,8 +277,7 @@ private:
     std::vector<HpaeCaptureMoveInfo> GetUsedMoveInfos(std::vector<HpaeCaptureMoveInfo> &moveInfos);
     std::vector<uint32_t> GetAllRenderSession(const std::string &name);
     std::vector<uint32_t> GetAllCaptureSession(const std::string &name);
-    void UpdateBypassSpatializationForStereo();
-    void HandleBypassSpatializationForStereo();
+    void UpdateBypassSpatializationForStereo(bool bypass);
     std::shared_ptr<IHpaeRendererManager> GetAuxiliaryRendererManager();
 
 private:

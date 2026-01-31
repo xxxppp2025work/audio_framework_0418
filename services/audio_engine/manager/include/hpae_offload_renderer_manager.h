@@ -96,7 +96,6 @@ public:
     std::string GetDeviceHDFDumpInfo() override;
     int32_t SetLoudnessGain(uint32_t sessionId, float loudnessGain) override;
     int32_t GetNodeInputFormatInfo(uint32_t sessionId, AudioBasicFormat &basicFormat) override;
-    bool IsBypassSpatializationForStereo() override;
 
     void OnNotifyHdiData(const std::pair<uint64_t, TimePoint> &hdiPos) override;
     OffloadCallbackData GetOffloadCallbackData() noexcept override;

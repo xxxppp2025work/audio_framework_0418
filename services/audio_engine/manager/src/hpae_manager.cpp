@@ -43,7 +43,6 @@ static constexpr int32_t SINK_INVALID_ID = -1;
 static const std::string BT_SINK_NAME = "Bt_Speaker";
 static const std::string USB_SINK_NAME = "Usb_arm_speaker";
 static const std::string DEFAULT_CORE_SOURCE_NAME = "Virtual_Capture";
-static const std::string SPEAKER_SINK_NAME = "Speaker";
 
 HpaeManagerThread::~HpaeManagerThread()
 {
@@ -114,7 +113,6 @@ HpaeManager::HpaeManager() : hpaeNoLockQueue_(CURRENT_REQUEST_COUNT)  // todo Me
     RegisterHandler(CONNECT_CO_BUFFER_NODE, &HpaeManager::HandleConnectCoBufferNode);
     RegisterHandler(DISCONNECT_CO_BUFFER_NODE, &HpaeManager::HandleDisConnectCoBufferNode);
     RegisterHandler(INIT_SOURCE_RESULT, &HpaeManager::HandleInitSourceResult);
-    RegisterHandler(UPDATE_BYPASS_SPATIALIZATION_FOR_STEREO, &HpaeManager::HandleBypassSpatializationForStereo);
 }
 
 HpaeManager::~HpaeManager()
@@ -2210,7 +2208,7 @@ int32_t HpaeManager::UpdateSpatializationState(AudioSpatializationState spatiali
     auto request = [this, spatializationState]() {
         HpaePolicyManager::GetInstance().UpdateSpatializationState(spatializationState);
         adaptiveSpatialRenderingEnabled_ = spatializationState.adaptiveSpatialRenderingEnabled;
-        UpdateBypassSpatializationForStereo();
+        UpdateBypassSpatializationForStereo(bypassSpatializationForStereo_);
     };
     SendRequest(request, __func__);
     return SUCCESS;
@@ -2797,30 +2795,6 @@ void HpaeManager::LoadCollaborationConfig()
     SendRequest(request, __func__);
 }
 
-void HpaeManager::UpdateBypassSpatializationForStereo()
-{
-    bool bypass = adaptiveSpatialRenderingEnabled_;
-    for (auto it = rendererManagerMap_.begin(); it != rendererManagerMap_.end(); ++it) {
-        CHECK_AND_CONTINUE(it->first == BT_SINK_NAME || it->first == SPEAKER_SINK_NAME);
-        bypass = bypass && it->second->IsBypassSpatializationForStereo();
-        CHECK_AND_CONTINUE(!bypass);
-        break;
-    }
-
-    CHECK_AND_RETURN(bypassSpatializationForStereo_ != bypass);
-    bypassSpatializationForStereo_ = bypass;
-    AUDIO_INFO_LOG("HpaeManager::UpdateBypassSpatializationForStereo %{public}d", bypass);
-    HpaePolicyManager::GetInstance().SetBypassSpatializationForStereo(bypass);
-}
-
-void HpaeManager::HandleBypassSpatializationForStereo()
-{
-    auto request = [this]() {
-        UpdateBypassSpatializationForStereo();
-    };
-    SendRequest(request, __func__);
-}
-
 std::shared_ptr<IHpaeRendererManager> HpaeManager::GetAuxiliaryRendererManager()
 {
     std::shared_ptr<IHpaeRendererManager> btSpkManager = GetRendererManagerByName(BT_SINK_NAME);
@@ -2849,6 +2823,22 @@ int32_t HpaeManager::SetAuxiliarySinkEnable(bool isEnabled)
     SendRequest(request, __func__);
     return SUCCESS;
 }
+
+void HpaeManager::UpdateBypassSpatializationForStereo(bool bypass)
+ 	{
+ 	    bypassSpatializationForStereo_ = bypass;
+ 	    AUDIO_INFO_LOG("HpaeManager::UpdateBypassSpatializationForStereo %{public}d", bypass);
+ 	    HpaePolicyManager::GetInstance().SetBypassSpatializationForStereo(bypass && adaptiveSpatialRenderingEnabled_);
+ 	}
+ 	  
+ 	void HpaeManager::HandleBypassSpatializationForStereo(bool bypass)
+ 	{
+ 	    AUDIO_INFO_LOG("HpaeManager::HandleBypassSpatializationForStereo %{public}d", bypass);
+ 	    auto request = [this, bypass]() {
+ 	        UpdateBypassSpatializationForStereo(bypass);
+ 	    };
+ 	    SendRequest(request, __func__);
+ 	}
 }  // namespace HPAE
 }  // namespace AudioStandard
 }  // namespace OHOS

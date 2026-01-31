@@ -162,7 +162,7 @@ public:
     void UpdateEarphoneProduct(AudioEarphoneProduct earphoneProduct);
     void SetBypassSpatializationForStereo(bool bypass);
     bool IsSpatializationEnabledForChains();
-    bool IsEffectChainFading(const std::string &sceneType);
+    bool IsDownSamplingForSpatialization(const std::string &sceneType);
 private:
     int32_t SetAudioEffectChainDynamic(std::string &sceneType, const std::string &effectMode);
     void UpdateSensorState();
