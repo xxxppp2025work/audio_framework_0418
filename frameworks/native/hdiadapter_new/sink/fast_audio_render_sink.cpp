@@ -47,7 +47,7 @@ int32_t FastAudioRenderSink::Init(const IAudioSinkAttr &attr)
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_NOT_STARTED, "create render fail");
     ret = PrepareMmapBuffer();
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ERR_NOT_STARTED,
-        AUDIO_SILENT_SERVER_CREATE_FAIL_0D, "[Init]prepare mmap buffer fail");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_INIT, "[Init]prepare mmap buffer fail");
 
     sinkInited_ = true;
     InitPipeInfo(hdiRenderId_, HDI_ADAPTER_TYPE_PRIMARY, AUDIO_OUTPUT_FLAG_FAST);
@@ -98,12 +98,12 @@ int32_t FastAudioRenderSink::Start(void)
     CHECK_AND_RETURN_RET_LOG(audioRender_ != nullptr, ERR_INVALID_HANDLE, "render is nullptr");
     int32_t ret = audioRender_->Start(audioRender_);
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ERR_NOT_STARTED,
-        AUDIO_SILENT_SERVER_START_FAIL_27, "[Start]start fail");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_START, "[Start]start fail");
     UpdateSinkState(true);
     ChangePipeStatus(PIPE_STATUS_RUNNING);
     ret = CheckPositionTime();
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ERR_NOT_STARTED,
-        AUDIO_SILENT_SERVER_START_FAIL_28, "[Start]check position time fail");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_START, "[Start]check position time fail");
 #ifdef FEATURE_POWER_MANAGER
     if (runningLock_ == nullptr) {
         WatchTimeout guard("create AudioRunningLock start");
@@ -146,7 +146,7 @@ int32_t FastAudioRenderSink::Stop(void)
     UpdateSinkState(false);
     ChangePipeStatus(PIPE_STATUS_STANDBY);
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ERR_NOT_STARTED,
-        AUDIO_SILENT_SERVER_START_FAIL_29, "[Stop]stop fail, ret: %{public}d", ret);
+        AUDIO_SILENT_SERVER_CREATE_FAIL_STOP, "[Stop]stop fail, ret: %{public}d", ret);
     started_ = false;
     return SUCCESS;
 }
@@ -162,7 +162,7 @@ int32_t FastAudioRenderSink::Resume(void)
     }
     int32_t ret = audioRender_->Resume(audioRender_);
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ERR_OPERATION_FAILED,
-        AUDIO_SILENT_SERVER_START_FAIL_2A, "[Resume]resume fail");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_RESUME, "[Resume]resume fail");
     AudioPerformanceMonitor::GetInstance().RecordTimeStamp(ADAPTER_TYPE_FAST, INIT_LASTWRITTEN_TIME);
     paused_ = false;
     return SUCCESS;
@@ -178,7 +178,7 @@ int32_t FastAudioRenderSink::Pause(void)
     }
     int32_t ret = audioRender_->Pause(audioRender_);
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ERR_OPERATION_FAILED,
-        AUDIO_SILENT_SERVER_START_FAIL_2B, "[Pause]pause fail");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_PAUSE, "[Pause]pause fail");
     paused_ = true;
     return SUCCESS;
 }
@@ -191,7 +191,7 @@ int32_t FastAudioRenderSink::Flush(void)
 
     int32_t ret = audioRender_->Flush(audioRender_);
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ERR_OPERATION_FAILED,
-        AUDIO_SILENT_SERVER_START_FAIL_2C, "[Flush]flush fail");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_FLUSH, "[Flush]flush fail");
     return SUCCESS;
 }
 
@@ -416,7 +416,8 @@ int32_t FastAudioRenderSink::GetMmapHandlePosition(uint64_t &frames, int64_t &ti
 #endif
     int64_t maxSec = 9223372036; // (9223372036 + 1) * 10^9 > INT64_MAX, seconds should not bigger than it
     HILOG_EVENT_AND_RETURN_RET(stamp.tvSec >= 0 && stamp.tvSec <= maxSec && stamp.tvNSec >= 0 &&
-        stamp.tvNSec <= SECOND_TO_NANOSECOND, ERR_OPERATION_FAILED, AUDIO_SILENT_SERVER_START_FAIL_2D,
+        stamp.tvNSec <= SECOND_TO_NANOSECOND, ERR_OPERATION_FAILED,
+        AUDIO_SILENT_SERVER_START_FAIL_GETMMAPHANDLEPOSITION,
         "[GetMmapHandlePosition]get invalid time, second: %{public}" PRId64 ", "
         "nanosecond: %{public}" PRId64, stamp.tvSec, stamp.tvNSec);
     timeSec = stamp.tvSec;
@@ -578,7 +579,8 @@ int32_t FastAudioRenderSink::PrepareMmapBuffer(void)
 
     int32_t ret = audioRender_->ReqMmapBuffer(audioRender_, reqBufferFrameSize, &desc);
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ERR_OPERATION_FAILED,
-        AUDIO_SILENT_SERVER_CREATE_FAIL_0E, "[PrepareMmapBuffer]request mmap buffer fail, ret: %{public}d", ret);
+        AUDIO_SILENT_SERVER_CREATE_FAIL_PREPAREMMAPBUFFER,
+        "[PrepareMmapBuffer]request mmap buffer fail, ret: %{public}d", ret);
     AUDIO_INFO_LOG("memoryAddress: [%{private}p], memoryFd: [%{public}d], totalBufferFrames: [%{public}d], "
         "transferFrameSize: [%{public}d], isShareable: [%{public}d], offset: [%{public}d]", desc.memoryAddress,
         desc.memoryFd, desc.totalBufferFrames, desc.transferFrameSize, desc.isShareable, desc.offset);
@@ -587,8 +589,9 @@ int32_t FastAudioRenderSink::PrepareMmapBuffer(void)
     int32_t periodFrameMaxSize = 1920000; // 192khz * 10s
     HILOG_EVENT_AND_RETURN_RET(desc.totalBufferFrames >= 0 && desc.transferFrameSize >= 0 &&
         desc.transferFrameSize <= periodFrameMaxSize, ERR_OPERATION_FAILED,
-        AUDIO_SILENT_SERVER_CREATE_FAIL_0F, "[PrepareMmapBuffer]invalid value, totalBufferFrames: [%{public}d], "
-            "transferFrameSize: [%{public}d]", desc.totalBufferFrames, desc.transferFrameSize);
+        AUDIO_SILENT_SERVER_CREATE_FAIL_PREPAREMMAPBUFFER,
+        "[PrepareMmapBuffer]invalid value, totalBufferFrames: [%{public}d], transferFrameSize: [%{public}d]",
+        desc.totalBufferFrames, desc.transferFrameSize);
 
     frameSizeInByte_ = PcmFormatToBit(attr_.format) * attr_.channel / PCM_8_BIT;
     bufferTotalFrameSize_ = static_cast<uint32_t>(desc.totalBufferFrames); // 1440 ~ 3840
@@ -601,7 +604,7 @@ int32_t FastAudioRenderSink::PrepareMmapBuffer(void)
     privBufferFd_ = dup(bufferFd_);
     bufferAddress_ = (char *)mmap(nullptr, bufferSize_, PROT_READ | PROT_WRITE, MAP_SHARED, privBufferFd_, 0);
     HILOG_EVENT_AND_RETURN_RET(bufferAddress_ != nullptr && bufferAddress_ != MAP_FAILED, ERR_OPERATION_FAILED,
-        AUDIO_SILENT_SERVER_CREATE_FAIL_10, "[PrepareMmapBuffer]mmap buffer fail");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_PREPAREMMAPBUFFER, "[PrepareMmapBuffer]mmap buffer fail");
 #endif
     return SUCCESS;
 }

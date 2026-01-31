@@ -94,7 +94,7 @@ int32_t ProAudioStreamManager::StartRender(uint32_t streamIndex)
     currentRender = rendererStreamMap_[streamIndex];
     int32_t result = currentRender->Start();
     HILOG_EVENT_AND_RETURN_RET(result == SUCCESS, result,
-        AUDIO_SILENT_ENGINE_START_FAIL_01("[StartRender]Failed to start rendererStream"));
+        AUDIO_SILENT_ENGINE_START_FAIL_STARTRENDER, "[StartRender]Failed to start rendererStream");
     if (playbackEngine_) {
         playbackEngine_->Start();
     }

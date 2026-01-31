@@ -199,7 +199,8 @@ int32_t AudioInterruptService::ProcessActiveStreamFocus(
         std::pair<AudioFocusType, AudioFocusType> focusPair =
             std::make_pair((iterActive->first).audioFocusType, incomingInterrupt.audioFocusType);
         HILOG_EVENT_AND_RETURN_RET(focusCfgMap_.find(focusPair) != focusCfgMap_.end(), ERR_INVALID_PARAM,
-            AUDIO_SILENT_POLICY_START_FAIL_01, "[ProcessActiveStreamFocus]no focus cfg, active stream type "
+            AUDIO_SILENT_POLICY_START_FAIL_PROCESSACTIVESTREAMFOCUS,
+            "[ProcessActiveStreamFocus]no focus cfg, active stream type "
             "= %{public}d, incoming stream type = %{public}d",
             static_cast<int32_t>(focusPair.first.streamType),
             static_cast<int32_t>(focusPair.second.streamType));
@@ -267,7 +268,7 @@ bool AudioInterruptService::IsCapturerFocusAvailable(const int32_t zoneId, const
     AudioFocuState incomingState = ACTIVE;
     auto itZone = zonesMap_.find(zoneId);
     HILOG_EVENT_AND_RETURN_RET(itZone != zonesMap_.end(), false,
-        AUDIO_SILENT_POLICY_START_FAIL_02, "[IsCapturerFocusAvailable]can not find zoneid");
+        AUDIO_SILENT_POLICY_START_FAIL_ISCAPTURERFOCUSAVAILABLE, "[IsCapturerFocusAvailable]can not find zoneid");
     std::list<std::pair<AudioInterrupt, AudioFocuState>> audioFocusInfoList;
     if (itZone->second != nullptr) {
         audioFocusInfoList = itZone->second->audioFocusInfoList;

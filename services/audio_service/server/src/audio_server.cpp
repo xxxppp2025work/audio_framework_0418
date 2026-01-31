@@ -2147,10 +2147,12 @@ sptr<IRemoteObject> AudioServer::CreateAudioProcessInner(const AudioProcessConfi
 
     AudioProcessConfig resetConfig = ResetProcessConfig(config, filterConfig);
     HILOG_EVENT_AND_RETURN_RET(CheckConfigFormat(resetConfig), nullptr,
-        AUDIO_SILENT_SERVER_CREATE_FAIL_26, "[CreateAudioProcessInner]AudioProcessConfig format is wrong, please check"
+        AUDIO_SILENT_SERVER_CREATE_FAIL_CREATEAUDIOPROCESSINNER,
+        "[CreateAudioProcessInner]AudioProcessConfig format is wrong, please check"
         ":%{public}s", ProcessConfig::DumpProcessConfig(resetConfig).c_str());
     HILOG_EVENT_AND_RETURN_RET(PermissionChecker(resetConfig), nullptr,
-        AUDIO_SILENT_SERVER_CREATE_FAIL_27, "[CreateAudioProcessInner]Create audio process failed, no permission");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_CREATEAUDIOPROCESSINNER,
+        "[CreateAudioProcessInner]Create audio process failed, no permission");
 
     std::lock_guard<std::mutex> lock(streamLifeCycleMutex_);
     int32_t callingUid = IPCSkeleton::GetCallingUid();
@@ -2173,7 +2175,8 @@ sptr<IRemoteObject> AudioServer::CreateAudioProcessInner(const AudioProcessConfi
     if (IsSatellite(resetConfig, callingUid)) {
         bool isSupportSate = OHOS::system::GetBoolParameter(TEL_SATELLITE_SUPPORT, false);
         HILOG_EVENT_AND_RETURN_RET(isSupportSate, nullptr,
-            AUDIO_SILENT_SERVER_CREATE_FAIL_29, "[CreateAudioProcessInner]Do not support satellite");
+            AUDIO_SILENT_SERVER_CREATE_FAIL_CREATEAUDIOPROCESSINNER,
+            "[CreateAudioProcessInner]Do not support satellite");
         HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
         std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
         if (deviceManager != nullptr) {
@@ -2521,7 +2524,7 @@ bool AudioServer::CheckRecorderPermission(const AudioProcessConfig &config)
     AUDIO_INFO_LOG("check for uid:%{public}d source type:%{public}d", config.callerUid, sourceType);
     if (sourceType == SOURCE_TYPE_VOICE_TRANSCRIPTION) {
         bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
-        HILOG_EVENT_AND_RETURN_RET(hasSystemPermission, false, AUDIO_SILENT_SERVER_CREATE_FAIL_2A,
+        HILOG_EVENT_AND_RETURN_RET(hasSystemPermission, false, AUDIO_SILENT_SERVER_CREATE_FAIL_CHECKRECORDERPERMISSION,
             "[CheckRecorderPermission]VOICE_TRANSCRIPTION failed: no system permission.");
     }
 
