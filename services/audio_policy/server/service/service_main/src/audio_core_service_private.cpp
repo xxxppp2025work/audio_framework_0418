@@ -2592,7 +2592,10 @@ void AudioCoreService::UpdateTracker(AudioMode &mode, AudioStreamChangeInfo &str
         if (rendererState == RENDERER_RELEASED) {
             audioDeviceManager_.RemoveSelectedDefaultOutputDevice(streamChangeInfo.audioRendererChangeInfo.sessionId);
         }
-        FetchOutputDeviceAndRoute("UpdateTracker_1");
+        if (audioSceneManager_.GetAudioScene(true) != AUDIO_SCENE_PHONE_CALL &&
+            audioSceneManager_.GetAudioScene(true) != AUDIO_SCENE_PHONE_CHAT) {
+            FetchOutputDeviceAndRoute("UpdateTracker_1");
+        }
     }
 
     const auto &capturerState = streamChangeInfo.audioCapturerChangeInfo.capturerState;
