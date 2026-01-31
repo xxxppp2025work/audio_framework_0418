@@ -35,13 +35,15 @@ public:
     void SetProcessedBuffer(uint8_t **bufferBase, size_t bufferSize);
 
     void SetLoopTimes(int64_t times);
-    void RefreshBufferStatus();
     int32_t IncreaseCurrentLoopTimes();
     void NeedProcessFadeIn();
     void NeedProcessFadeOut();
     bool IsLoopEnd();
 
+    void ResetStaticPlayPosition();
+
 private:
+    void RefreshBufferStatus();
     int32_t CheckIsValid(int8_t *inputData, size_t offset, size_t requestDataLen, size_t remainSize);
     bool NeedProvideData();
     int32_t ProcessFadeInOutIfNeed(int8_t *inputData, size_t requestDataLen);

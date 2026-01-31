@@ -243,5 +243,11 @@ bool AudioStaticBufferProvider::NeedProvideData()
     return true;
 }
 
+void AudioStaticBufferProvider::ResetStaticPlayPosition()
+{
+    std::unique_lock<std::mutex> lock(eventMutex_);
+    RefreshBufferStatus();
+}
+
 } // namespace AudioStandard
 } // namespace OHOS
