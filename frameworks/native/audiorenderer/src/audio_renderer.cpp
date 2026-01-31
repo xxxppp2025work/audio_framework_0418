@@ -3251,5 +3251,35 @@ int32_t AudioRendererPrivate::GetCurrentBackMuteStatus(bool &backMute)
     }
     return SUCCESS;
 }
+
+// Only can be used in static mode
+int32_t AudioRendererPrivate::ReStart()
+{
+    Trace trace("KeyAction AudioRenderer::StaticReStart" + std::to_string(sessionID_));
+    AUDIO_INFO_LOG("[ReStart]StreamClientState for Renderer::StaticReStart");
+    CHECK_AND_RETURN_RET_LOG(AudioPolicyManager::GetInstance().GetAudioPolicyManagerProxy() != nullptr,
+        nullptr, "sa not start");
+
+    AudioXCollie audioXCollie("AudioRendererPrivate::StaticReStart", START_TIME_OUT_SECONDS,
+        [](void *) { AUDIO_ERR_LOG("StaticReStart timeout"); }, nullptr, AUDIO_XCOLLIE_FLAG_LOG);
+
+    std::unique_lock<std::shared_mutex> lock;
+    if (callbackLoopTid_ != gettid()) { // No need to add lock in callback thread to prevent deadlocks
+        lock = std::unique_lock<std::shared_mutex>(rendererMutex_);
+    }
+
+    RendererState state = GetStatusInner();
+    CHECK_AND_CALL_FUNC_RETURN_RET((state == RENDERER_RUNNING), false,
+        HILOG_COMM_ERROR("[ReStart]ReStart failed. Illegal state:%{public}u", state));
+
+    CHECK_AND_CALL_FUNC_RETURN_RET(!isSwitching_, false,
+        HILOG_COMM_ERROR("[ReStart]ReStart failed. Switching state: %{public}d", isSwitching_));
+
+    CHECK_AND_CALL_FUNC_RETURN_RET(audioStream_ != nullptr, false,
+        HILOG_COMM_ERROR("[ReStart]audio stream is null"));
+
+    return audioStream_->RestartAudioStream();
+}
+
 }  // namespace AudioStandard
 }  // namespace OHOS
