@@ -36,7 +36,7 @@
 #include "standalone_mode_manager.h"
 #include "audio_injector_policy.h"
 #include "window_utils.h"
-#include "audio_hilog_event.h"
+#include "audio_silent.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -324,8 +324,8 @@ void AudioInterruptService::AddActiveInterruptToSession(const int32_t callerPid)
     std::vector<int32_t> zoneIds = zoneManager_.FindAudioZonesByPid(callerPid);
     for (const auto zoneId : zoneIds) {
         auto itZone = zonesMap_.find(zoneId);
-        HILOG_EVENT_AND_RETURN(itZone != zonesMap_.end(),
-            AUDIO_SILENT_POLICY_START_FAIL_03, "[AddActiveInterruptToSession]can not find zoneid");
+        HILOG_EVENT_AND_RETURN(itZone != zonesMap_.end(), AUDIO_SILENT_POLICY_START_FAIL_ADDACTIVEINTERRUPTTOSESSION,
+            "[AddActiveInterruptToSession]can not find zoneid");
         CHECK_AND_CONTINUE(itZone != zonesMap_.end() && itZone->second != nullptr);
         std::list<std::pair<AudioInterrupt, AudioFocuState>> audioFocusInfoList {};
         audioFocusInfoList = itZone->second->audioFocusInfoList;
@@ -500,7 +500,8 @@ void AudioInterruptService::RemovePlaceholderInterruptForSession(const int32_t c
     for (const auto zoneId : zoneIds) {
         auto itZone = zonesMap_.find(zoneId);
         HILOG_EVENT_AND_RETURN(itZone != zonesMap_.end(),
-            AUDIO_SILENT_POLICY_START_FAIL_04, "[RemovePlaceholderInterruptForSession]can not find zoneid");
+            AUDIO_SILENT_POLICY_START_FAIL_REMOVEPLACEHOLDERINTERRUPTFORSESSION,
+            "[RemovePlaceholderInterruptForSession]can not find zoneid");
         CHECK_AND_CONTINUE(itZone != zonesMap_.end() && itZone->second != nullptr);
         std::list<std::pair<AudioInterrupt, AudioFocuState>> audioFocusInfoList {};
         audioFocusInfoList = itZone->second->audioFocusInfoList;
@@ -996,7 +997,8 @@ int32_t AudioInterruptService::ActivateAudioInterruptCoreProcedure(
 
     if (audioInterrupt.audioFocusType.sourceType == SOURCE_TYPE_VOICE_TRANSCRIPTION) {
         bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
-        HILOG_EVENT_AND_RETURN_RET(hasSystemPermission, ERR_FOCUS_DENIED, AUDIO_SILENT_POLICY_START_FAIL_05,
+        HILOG_EVENT_AND_RETURN_RET(hasSystemPermission, ERR_FOCUS_DENIED,
+        AUDIO_SILENT_POLICY_START_FAIL_ACTIVATEAUDIOINTERRUPTCOREPROCEDURE,
             "[ActivateAudioInterruptCoreProcedure]VOICE_TRANSCRIPTION failed: no system permission");
     }
 
@@ -1042,7 +1044,8 @@ int32_t AudioInterruptService::ActivateAudioInterruptInternal(const int32_t zone
     // Process ProcessFocusEntryTable for current audioFocusInfoList
     int32_t ret = ProcessFocusEntry(zoneId, currAudioInterrupt);
     HILOG_EVENT_AND_RETURN_RET(!ret, ERR_FOCUS_DENIED,
-        AUDIO_SILENT_POLICY_START_FAIL_06, "[ActivateAudioInterruptInternal]request rejected");
+        AUDIO_SILENT_POLICY_START_FAIL_ACTIVATEAUDIOINTERRUPTINTERNAL,
+        "[ActivateAudioInterruptInternal]request rejected");
     if (zoneId == ZONEID_DEFAULT) {
         updateScene = true;
     }
@@ -1859,7 +1862,7 @@ void AudioInterruptService::ProcessAudioScene(const AudioInterrupt &audioInterru
 {
     auto itZone = zonesMap_.find(zoneId);
     HILOG_EVENT_AND_RETURN(itZone != zonesMap_.end(),
-        AUDIO_SILENT_POLICY_START_FAIL_07, "can not find zoneId");
+        AUDIO_SILENT_POLICY_START_FAIL_PROCESSAUDIOSCENE, "[ProcessAudioScene]can not find zoneId");
 
     std::list<std::pair<AudioInterrupt, AudioFocuState>> audioFocusInfoList {};
     if ((itZone != zonesMap_.end()) && (itZone->second != nullptr)) {
@@ -2134,7 +2137,7 @@ int32_t AudioInterruptService::ProcessFocusEntry(const int32_t zoneId, const Aud
     InterruptEventInternal interruptEvent {INTERRUPT_TYPE_BEGIN, INTERRUPT_FORCE, INTERRUPT_HINT_NONE, 1.0f};
     auto itZone = zonesMap_.find(zoneId);
     HILOG_EVENT_AND_RETURN_RET(itZone != zonesMap_.end(), ERROR,
-        AUDIO_SILENT_POLICY_START_FAIL_08, "[ProcessFocusEntry]can not find zoneid");
+        AUDIO_SILENT_POLICY_START_FAIL_PROCESSFOCUSENTRY, "[ProcessFocusEntry]can not find zoneid");
     std::list<std::pair<AudioInterrupt, AudioFocuState>> audioFocusInfoList {};
     if (itZone != zonesMap_.end()) { audioFocusInfoList = itZone->second->audioFocusInfoList; }
 
@@ -2145,7 +2148,7 @@ int32_t AudioInterruptService::ProcessFocusEntry(const int32_t zoneId, const Aud
             res == SUCCESS ? RECORD_ERROR_GET_FOCUS_FAIL : RECORD_ERROR_NO_FOCUS_CFG);
     }
     HILOG_EVENT_AND_RETURN_RET(res == SUCCESS, res,
-        AUDIO_SILENT_POLICY_START_FAIL_09, "[ProcessFocusEntry]ProcessActiveStreamFocus fail");
+        AUDIO_SILENT_POLICY_START_FAIL_PROCESSFOCUSENTRY, "[ProcessFocusEntry]ProcessActiveStreamFocus fail");
     HandleIncomingState(zoneId, incomingState, interruptEvent, incomingInterrupt);
     if (activeInterrupt != audioFocusInfoList.end() && interruptCustom_ != nullptr) {
         interruptCustom_->ProcessActiveStreamCustomFocus(incomingInterrupt, activeInterrupt->first,
@@ -3182,7 +3185,7 @@ void AudioInterruptService::WriteSessionTimeoutDfxEvent(const int32_t pid)
     CHECK_AND_RETURN_LOG(dfxCollector_ != nullptr, "dfxCollector is null");
     auto itZone = zonesMap_.find(ZONEID_DEFAULT);
     HILOG_EVENT_AND_RETURN(itZone != zonesMap_.end(),
-        AUDIO_SILENT_POLICY_START_FAIL_0A, "[WriteSessionTimeoutDfxEvent]can not find zoneid");
+        AUDIO_SILENT_POLICY_START_FAIL_WRITESESSIONTIMEOUTDFXEVENT, "[WriteSessionTimeoutDfxEvent]can not find zoneid");
     std::list<std::pair<AudioInterrupt, AudioFocuState>> audioFocusInfoList{};
     if (itZone != zonesMap_.end() && itZone->second != nullptr) {
         audioFocusInfoList = itZone->second->audioFocusInfoList;

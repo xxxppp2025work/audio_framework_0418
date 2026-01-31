@@ -25,7 +25,7 @@
 #include "common/hdi_adapter_info.h"
 #include "manager/hdi_adapter_manager.h"
 #include "audio_stream_enum.h"
-#include "audio_hilog_event.h"
+#include "audio_silent.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -47,7 +47,7 @@ int32_t FastAudioCaptureSource::Init(const IAudioSourceAttr &attr)
     }
     ret = PrepareMmapBuffer();
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ERR_NOT_STARTED,
-        AUDIO_SILENT_SERVER_CREATE_FAIL_12, "[Init]prepare mmap buffer fail");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_INIT, "[Init]prepare mmap buffer fail");
     sourceInited_ = true;
     InitPipeInfo(hdiCaptureId_, HDI_ADAPTER_TYPE_PRIMARY, AUDIO_INPUT_FLAG_FAST,
         { static_cast<DeviceType>(attr_.deviceType) });
@@ -538,7 +538,8 @@ int32_t FastAudioCaptureSource::PrepareMmapBuffer(void)
 
     int32_t ret = audioCapture_->ReqMmapBuffer(audioCapture_, reqBufferFrameSize, &desc);
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ERR_OPERATION_FAILED,
-        AUDIO_SILENT_SERVER_CREATE_FAIL_13, "[PrepareMmapBuffer]request mmap buffer fail, ret: %{public}d", ret);
+        AUDIO_SILENT_SERVER_CREATE_FAIL_PREPAREMMAPBUFFER,
+        "[PrepareMmapBuffer]request mmap buffer fail, ret: %{public}d", ret);
     AUDIO_INFO_LOG("memoryFd: [%{public}d], totalBufferFrames: [%{public}d], "
         "transferFrameSize: [%{public}d], isShareable: [%{public}d], offset: [%{public}d]", desc.memoryFd,
         desc.totalBufferFrames, desc.transferFrameSize, desc.isShareable, desc.offset);
@@ -596,7 +597,7 @@ int32_t FastAudioCaptureSource::CheckPositionTime(void)
     CHECK_AND_RETURN_RET_LOG(audioCapture_ != nullptr, ERR_INVALID_HANDLE, "capture is nullptr");
     int32_t ret = audioCapture_->Stop(audioCapture_);
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ERR_OPERATION_FAILED,
-        AUDIO_SILENT_SERVER_START_FAIL_2E, "[CheckPositionTime]stop fail, ret: %{public}d", ret);
+        AUDIO_SILENT_SERVER_CREATE_FAIL_CHECKPOSITIONTIME, "[CheckPositionTime]stop fail, ret: %{public}d", ret);
     return ERR_OPERATION_FAILED;
 }
 } // namespace AudioStandard

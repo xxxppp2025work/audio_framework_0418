@@ -34,7 +34,7 @@
 #include "ipc_skeleton.h"
 #include "audio_volume.h"
 #include "audio_bundle_manager.h"
-#include "audio_hilog_event.h"
+#include "audio_silent.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -540,7 +540,8 @@ void AudioCoreService::CheckOpenHearingAidCall(const bool isModemCallRunning, co
         if (isModemCallRunning && type == DEVICE_TYPE_HEARING_AID) {
             uint32_t paIndex = 0;
             HILOG_EVENT_AND_RETURN(CheckModuleForHearingAid(paIndex) == SUCCESS,
-                AUDIO_SILENT_POLICY_START_FAIL_1C, "[CheckOpenHearingAidCall]openAudioPort failed");
+                AUDIO_SILENT_POLICY_START_FAIL_CHECKOPENHEARINGAIDCALL,
+                "[CheckOpenHearingAidCall]openAudioPort failed");
 
             std::shared_ptr<AudioPipeInfo> pipeInfoOutput = pipeManager_->GetPipeinfoByNameAndFlag("hearing_aid",
                 AUDIO_OUTPUT_FLAG_NORMAL);
@@ -576,10 +577,10 @@ int32_t AudioCoreService::CheckModuleForHearingAid(uint32_t &paIndex)
         if (pipeInfoInput == nullptr) {
             AudioIOHandle ioHandle = audioPolicyManager_.OpenAudioPort(moduleInfo, paIndex);
             HILOG_EVENT_AND_RETURN_RET(ioHandle != HDI_INVALID_ID, ERR_INVALID_HANDLE,
-                AUDIO_SILENT_POLICY_START_FAIL_1B,
+                AUDIO_SILENT_POLICY_START_FAIL_CHECKMODULEFORHEARINGAID,
                 "[CheckModuleForHearingAid]OpenAudioPort failed ioHandle[%{public}u]", ioHandle);
             HILOG_EVENT_AND_RETURN_RET(paIndex != OPEN_PORT_FAILURE, ERR_OPERATION_FAILED,
-                AUDIO_SILENT_POLICY_START_FAIL_1C,
+                AUDIO_SILENT_POLICY_START_FAIL_CHECKMODULEFORHEARINGAID,
                 "[CheckModuleForHearingAid]OpenAudioPort failed paId[%{public}u]", paIndex);
             audioIOHandleMap_.AddIOHandleInfo(moduleInfo.name, ioHandle);
             std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
@@ -778,10 +779,10 @@ int32_t AudioCoreService::LoadA2dpModule(DeviceType deviceType, const AudioStrea
             uint32_t paIndex = 0;
             AudioIOHandle ioHandle = audioPolicyManager_.OpenAudioPort(moduleInfo, paIndex);
             HILOG_EVENT_AND_RETURN_RET(ioHandle != HDI_INVALID_ID, ERR_INVALID_HANDLE,
-                AUDIO_SILENT_POLICY_START_FAIL_1D,
+                AUDIO_SILENT_POLICY_START_FAIL_LOADA2DPMODULE,
                 "[LoadA2dpModule]OpenAudioPort failed ioHandle[%{public}u]", ioHandle);
             HILOG_EVENT_AND_RETURN_RET(paIndex != OPEN_PORT_FAILURE, ERR_OPERATION_FAILED,
-                AUDIO_SILENT_POLICY_START_FAIL_1E, "[LoadA2dpModule]OpenAudioPort failed paId[%{public}u]", paIndex);
+                AUDIO_SILENT_POLICY_START_FAIL_LOADA2DPMODULE, "[LoadA2dpModule]OpenAudioPort failed paId[%{public}u]", paIndex);
             audioIOHandleMap_.AddIOHandleInfo(moduleInfo.name, ioHandle);
 
             std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
@@ -876,17 +877,19 @@ AudioIOHandle AudioCoreService::ReloadOrOpenAudioPort(int32_t engineFlag, AudioM
     AudioIOHandle ioHandle;
     if (engineFlag == 1) {
         ioHandle = audioPolicyManager_.ReloadA2dpAudioPort(moduleInfo, paIndex);
-        HILOG_EVENT_AND_RETURN_RET(ioHandle != HDI_INVALID_ID, ERR_INVALID_HANDLE, AUDIO_SILENT_POLICY_START_FAIL_1E,
+        HILOG_EVENT_AND_RETURN_RET(ioHandle != HDI_INVALID_ID, ERR_INVALID_HANDLE,
+            AUDIO_SILENT_POLICY_START_FAIL_RELOADOROPENAUDIOPORT,
             "[ReloadOrOpenAudioPort]ReloadAudioPort failed ioHandle[%{public}u]", ioHandle);
         HILOG_EVENT_AND_RETURN_RET(paIndex != OPEN_PORT_FAILURE, ERR_OPERATION_FAILED,
-            AUDIO_SILENT_POLICY_START_FAIL_1F,
+            AUDIO_SILENT_POLICY_START_FAIL_RELOADOROPENAUDIOPORT,
             "[ReloadOrOpenAudioPort]ReloadAudioPort failed paId[%{public}u]", paIndex);
     } else {
         ioHandle = audioPolicyManager_.OpenAudioPort(moduleInfo, paIndex);
-        HILOG_EVENT_AND_RETURN_RET(ioHandle != HDI_INVALID_ID, ERR_INVALID_HANDLE, AUDIO_SILENT_POLICY_START_FAIL_20,
+        HILOG_EVENT_AND_RETURN_RET(ioHandle != HDI_INVALID_ID, ERR_INVALID_HANDLE,
+            AUDIO_SILENT_POLICY_START_FAIL_RELOADOROPENAUDIOPORT,
             "[ReloadOrOpenAudioPort]OpenAudioPort failed ioHandle[%{public}u]", ioHandle);
         HILOG_EVENT_AND_RETURN_RET(paIndex != OPEN_PORT_FAILURE, ERR_OPERATION_FAILED,
-            AUDIO_SILENT_POLICY_START_FAIL_21,
+            AUDIO_SILENT_POLICY_START_FAIL_RELOADOROPENAUDIOPORT,
             "[ReloadOrOpenAudioPort]OpenAudioPort failed paId[%{public}u]", paIndex);
     }
     return ioHandle;
@@ -898,11 +901,11 @@ void AudioCoreService::ProcessOutputPipeReload(std::shared_ptr<AudioPipeInfo> pi
     pipeInfo->pipeAction_ = PIPE_ACTION_DEFAULT;
     int32_t engineFlag = GetEngineFlag();
     uint32_t paIndex = HDI_INVALID_ID;
-    HILOG_EVENT_AND_RETURN(engineFlag == 1, AUDIO_SILENT_POLICY_START_FAIL_22,
+    HILOG_EVENT_AND_RETURN(engineFlag == 1, AUDIO_SILENT_POLICY_START_FAIL_PROCESSOUTPUTPIPERELOAD,
         "[ProcessOutputPipeReload]not find proaudio port");
 
     audioPolicyManager_.ReloadAudioPort(pipeInfo->moduleInfo_, paIndex);
-    HILOG_EVENT_AND_RETURN(paIndex != HDI_INVALID_ID, AUDIO_SILENT_POLICY_START_FAIL_23,
+    HILOG_EVENT_AND_RETURN(paIndex != HDI_INVALID_ID, AUDIO_SILENT_POLICY_START_FAIL_PROCESSOUTPUTPIPERELOAD,
         "[ProcessOutputPipeReload]ReloadAudioPort failed paId[%{public}u]", paIndex);
 
     pipeInfo->paIndex_ = paIndex;
@@ -1414,7 +1417,7 @@ void AudioCoreService::MoveToNewOutputDevice(std::shared_ptr<AudioStreamDescript
     SleepForSwitchDevice(streamDesc, reason);
 
     HILOG_EVENT_AND_RETURN(IsNewDevicePlaybackSupported(streamDesc),
-        AUDIO_SILENT_POLICY_START_FAIL_24, "[MoveToNewOutputDevice]new device not support playback");
+        AUDIO_SILENT_POLICY_START_FAIL_MOVETONEWOUTPUTDEVICE, "[MoveToNewOutputDevice]new device not support playback");
 
     auto ret = (newDeviceDesc->networkId_ == LOCAL_NETWORK_ID)
         ? MoveToLocalOutputDevice(targetSinkInputs, pipeInfo, newDeviceDesc)
@@ -3335,10 +3338,10 @@ int32_t AudioCoreService::LoadHearingAidModule(DeviceType deviceType, const Audi
             uint32_t paIndex = 0;
             AudioIOHandle ioHandle = audioPolicyManager_.OpenAudioPort(moduleInfo, paIndex);
             HILOG_EVENT_AND_RETURN_RET(ioHandle != HDI_INVALID_ID, ERR_INVALID_HANDLE,
-                AUDIO_SILENT_POLICY_START_FAIL_25,
+                AUDIO_SILENT_POLICY_START_FAIL_LOADHEARINGAIDMODULE,
                 "[LoadHearingAidModule]OpenAudioPort failed ioHandle[%{public}u]", ioHandle);
             HILOG_EVENT_AND_RETURN_RET(paIndex != OPEN_PORT_FAILURE, ERR_OPERATION_FAILED,
-                AUDIO_SILENT_POLICY_START_FAIL_26,
+                AUDIO_SILENT_POLICY_START_FAIL_LOADHEARINGAIDMODULE,
                 "[LoadHearingAidModule]OpenAudioPort failed paId[%{public}u]", paIndex);
             audioIOHandleMap_.AddIOHandleInfo(moduleInfo.name, ioHandle);
 

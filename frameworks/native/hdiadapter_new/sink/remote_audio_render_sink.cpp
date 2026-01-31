@@ -30,7 +30,7 @@
 #include "audio_performance_monitor.h"
 #include "common/hdi_adapter_info.h"
 #include "manager/hdi_adapter_manager.h"
-#include "audio_hilog_event.h"
+#include "audio_silent.h"
 
 using namespace OHOS::HDI::DistributedAudio::Audio::V1_0;
 

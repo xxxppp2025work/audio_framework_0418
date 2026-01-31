@@ -26,7 +26,7 @@
 #include "audio_service_log.h"
 #include "audio_errors.h"
 #include "istandard_audio_service.h"
-#include "audio_hilog_event.h"
+#include "audio_silent.h"
 
 using namespace std;
 
@@ -56,7 +56,7 @@ shared_ptr<OfflineStreamInClient> OfflineStreamInClient::Create()
 {
     sptr<IStandardAudioService> gasp = GetAudioServerProxy();
     HILOG_EVENT_AND_RETURN_RET(gasp != nullptr, nullptr,
-        AUDIO_SILENT_SERVER_CREATE_FAIL_1F, "[Create]Create failed, can not get service.");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_CREATE, "[Create]Create failed, can not get service.");
     int32_t errCode = 0;
     sptr<IRemoteObject> ipcProxy;
     gasp->CreateIpcOfflineStream(errCode, ipcProxy);
@@ -72,7 +72,7 @@ int32_t OfflineStreamInClient::GetOfflineAudioEffectChains(std::vector<std::stri
 {
     sptr<IStandardAudioService> gasp = GetAudioServerProxy();
     HILOG_EVENT_AND_RETURN_RET(gasp != nullptr, ERR_OPERATION_FAILED,
-        AUDIO_SILENT_SERVER_START_FAIL_31, "[GetOfflineAudioEffectChains]Create failed, can not get service.");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_GETOFFLINEAUDIOEFFECTCHAINS, "[GetOfflineAudioEffectChains]Create failed, can not get service.");
     return gasp->GetOfflineAudioEffectChains(effectChains);
 }
 

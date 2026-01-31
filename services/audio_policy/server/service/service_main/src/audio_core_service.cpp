@@ -29,7 +29,7 @@
 #include "hisysevent.h"
 #include "media_monitor_manager.h"
 #include "audio_volume.h"
-#include "audio_hilog_event.h"
+#include "audio_silent.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -385,7 +385,7 @@ bool AudioCoreService::IsStreamSupportDirect(std::shared_ptr<AudioStreamDescript
         streamDesc->streamInfo_.channels <= STEREO &&
         streamDesc->streamInfo_.encoding != ENCODING_AUDIOVIVID);
     HILOG_EVENT_AND_RETURN_RET(ret == false, false,
-        AUDIO_SILENT_POLICY_START_FAIL_27, "[IsStreamSupportDirect]Spatialization enabled");
+        AUDIO_SILENT_POLICY_START_FAIL_ISSTREAMSUPPORTDIRECT, "[IsStreamSupportDirect]Spatialization enabled");
     return true;
 }
 
@@ -614,11 +614,11 @@ void AudioCoreService::CheckForRemoteDeviceState(std::shared_ptr<AudioDeviceDesc
 int32_t AudioCoreService::StartClient(uint32_t sessionId)
 {
     HILOG_EVENT_AND_RETURN_RET(!pipeManager_->IsModemCommunicationIdExist(sessionId), SUCCESS,
-        AUDIO_SILENT_POLICY_START_FAIL_28, "[StartClient]Modem communication ring, directly return");
+        AUDIO_SILENT_POLICY_START_FAIL_STARTCLIENT, "[StartClient]Modem communication ring, directly return");
 
     std::shared_ptr<AudioStreamDescriptor> streamDesc = pipeManager_->GetStreamDescById(sessionId);
     HILOG_EVENT_AND_RETURN_RET(streamDesc != nullptr, ERR_NULL_POINTER,
-        AUDIO_SILENT_POLICY_START_FAIL_29, "[StartClient]Cannot find session %{public}u", sessionId);
+        AUDIO_SILENT_POLICY_START_FAIL_STARTCLIENT, "[StartClient]Cannot find session %{public}u", sessionId);
     CheckAndSleepBeforeRingDualDeviceSet(streamDesc);
     pipeManager_->StartClient(sessionId);
 
@@ -629,7 +629,7 @@ int32_t AudioCoreService::StartClient(uint32_t sessionId)
         FetchOutputDevicesForDescs(streamDesc, outputDescs);
     }
     HILOG_EVENT_AND_RETURN_RET(!streamDesc->newDeviceDescs_.empty(), ERR_INVALID_PARAM,
-        AUDIO_SILENT_POLICY_START_FAIL_2A, "[StartClient]newDeviceDescs_ is empty");
+        AUDIO_SILENT_POLICY_START_FAIL_STARTCLIENT, "[StartClient]newDeviceDescs_ is empty");
 
     // Update a2dp offload flag for update active route, if a2dp offload flag is not true, audioserver
     // will reset a2dp device to none.
@@ -637,7 +637,7 @@ int32_t AudioCoreService::StartClient(uint32_t sessionId)
     // [Capturer NOTE 1.0] be careful device may be changed.
     std::shared_ptr<AudioDeviceDescriptor> deviceDesc = streamDesc->GetMainNewDeviceDesc();
     HILOG_EVENT_AND_RETURN_RET(deviceDesc, ERR_NULL_POINTER,
-        AUDIO_SILENT_POLICY_START_FAIL_2B, "[StartClient]deviceDesc is nullptr");
+        AUDIO_SILENT_POLICY_START_FAIL_STARTCLIENT, "[StartClient]deviceDesc is nullptr");
     if (streamDesc->audioMode_ == AUDIO_MODE_PLAYBACK) {
         int32_t ret = FetchAndActivateOutputDevice(deviceDesc, streamDesc);
         CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "FetchAndActivateOutputDevice fail!");
@@ -1859,10 +1859,12 @@ int32_t AudioCoreService::FetchAndActivateOutputDevice(std::shared_ptr<AudioDevi
     int32_t ret = deviceDesc->networkId_ != LOCAL_NETWORK_ID ? FetchOutputDeviceAndRoute("StartClient") : 0;
     JUDGE_AND_WARNING_LOG(ret != SUCCESS, "FetchOutputDeviceAndRoute failed");
     int32_t outputRet = ActivateOutputDevice(streamDesc);
-    HILOG_EVENT_AND_RETURN_RET(outputRet != REFETCH_DEVICE, SUCCESS, AUDIO_SILENT_POLICY_START_FAIL_2C,
+    HILOG_EVENT_AND_RETURN_RET(outputRet != REFETCH_DEVICE, SUCCESS,
+        AUDIO_SILENT_POLICY_START_FAIL_FETCHANDACTIVATEOUTPUTDEVICE,
         "[FetchAndActivateOutputDevice]Activate output device failed, refetch device");
     HILOG_EVENT_AND_RETURN_RET(outputRet == SUCCESS, outputRet,
-        AUDIO_SILENT_POLICY_START_FAIL_2D, "[FetchAndActivateOutputDevice]Activate output device failed");
+        AUDIO_SILENT_POLICY_START_FAIL_FETCHANDACTIVATEOUTPUTDEVICE,
+        "[FetchAndActivateOutputDevice]Activate output device failed");
     return SUCCESS;
 }
 
