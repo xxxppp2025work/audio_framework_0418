@@ -767,6 +767,14 @@ std::string VolumeDataMaintainer::GetVolumeKey(std::shared_ptr<AudioDeviceDescri
     return GetVolumeKeyForDataShare(device->deviceType_, streamType, device->networkId_);
 }
 
+std::string VolumeDataMaintainer::GetAudioZoneVolumeKey(int32_t zoneId)
+{
+    if (zoneId > 0) {
+        return AudioZoneService::GetInstance().GetZoneNameById(zoneId);
+    }
+    return "";
+}
+
 std::string VolumeDataMaintainer::GetMuteKey(std::shared_ptr<AudioDeviceDescriptor> device, AudioStreamType streamType)
 {
     CHECK_AND_RETURN_RET_LOG(device != nullptr, "", "GetMuteKey device is null");
@@ -800,7 +808,7 @@ void VolumeDataMaintainer::DeInitDeviceVolumeMap(std::shared_ptr<AudioDeviceDesc
     AUDIO_INFO_LOG("DeInitDeviceVolumeMap device %{public}s", device->GetName().c_str());
 }
 
-void VolumeDataMaintainer::LoadDeviceVolumeMapFromDb(std::shared_ptr<AudioDeviceDescriptor> device)
+void VolumeDataMaintainer::LoadDeviceVolumeMapFromDb(std::shared_ptr<AudioDeviceDescriptor> device, int32_t zoneId)
 {
     CHECK_AND_RETURN_LOG(device != nullptr, "LoadDeviceVolumeMapFromDb device is null");
     AUDIO_INFO_LOG("LoadDeviceVolumeMapFromDb device %{public}s", device->GetName().c_str());
@@ -813,7 +821,7 @@ void VolumeDataMaintainer::LoadDeviceVolumeMapFromDb(std::shared_ptr<AudioDevice
         int32_t dftVolume = AudioVolumeUtils::GetInstance().GetDefaultVolumeLevel(device, stream);
         int32_t maxVolume = AudioVolumeUtils::GetInstance().GetMaxVolumeLevel(device, stream);
         IntValueInfo info {
-            .key = GetVolumeKey(device, stream),
+            .key = GetVolumeKey(device, stream) + GetAudioZoneVolumeKey(zoneId),
             .defaultValue = dftVolume,
             .value = dftVolume,
             .maxValue = maxVolume,
@@ -898,7 +906,7 @@ void VolumeDataMaintainer::SaveVolumeToMap(std::shared_ptr<AudioDeviceDescriptor
 }
 
 int32_t VolumeDataMaintainer::LoadVolumeFromMap(std::shared_ptr<AudioDeviceDescriptor> device,
-    AudioStreamType streamType)
+    AudioStreamType streamType, int32_t zoneId)
 {
     CHECK_AND_RETURN_RET_LOG(device != nullptr, DEFAULT_VOLUME_LEVEL, "LoadVolumeFromMap device is null");
     std::lock_guard<ffrt::mutex> lock(volumeForMapMutex_);
@@ -913,11 +921,12 @@ int32_t VolumeDataMaintainer::LoadVolumeFromMap(std::shared_ptr<AudioDeviceDescr
         AUDIO_INFO_LOG("replace stream all to music");
         volumeType = STREAM_MUSIC;
     }
-    CHECK_AND_RETURN_RET_LOG(volumeLevelMap_.contains(device->GetName()), defaultVolume,
-        "device %{public}s not in map", device->GetName().c_str());
-    CHECK_AND_RETURN_RET_LOG(volumeLevelMap_[device->GetName()].contains(volumeType), defaultVolume,
-        "device %{public}s stream %{public}d not in map", device->GetName().c_str(), volumeType);
-    return volumeLevelMap_[device->GetName()][volumeType];
+    std::string zoneAndDeviceKey = GetAudioZoneVolumeKey(zoneId) + device->GetName();
+    CHECK_AND_RETURN_RET_LOG(volumeLevelMap_.contains(zoneAndDeviceKey), defaultVolume,
+        "key %{public}s not in map", zoneAndDeviceKey.c_str());
+    CHECK_AND_RETURN_RET_LOG(volumeLevelMap_[zoneAndDeviceKey].contains(volumeType), defaultVolume,
+        "key %{public}s stream %{public}d not in map", zoneAndDeviceKey.c_str(), volumeType);
+    return volumeLevelMap_[zoneAndDeviceKey][volumeType];
 }
 
 void VolumeDataMaintainer::InitDeviceMuteMap(std::shared_ptr<AudioDeviceDescriptor> device)
@@ -1019,7 +1028,7 @@ void VolumeDataMaintainer::SaveMuteToMap(std::shared_ptr<AudioDeviceDescriptor> 
 }
 
 bool VolumeDataMaintainer::LoadMuteFromMap(std::shared_ptr<AudioDeviceDescriptor> device,
-    AudioStreamType streamType)
+    AudioStreamType streamType, int32_t zoneId)
 {
     std::lock_guard<ffrt::mutex> lock(volumeForMapMutex_);
     CHECK_AND_RETURN_RET_LOG(device != nullptr, false, "device is null");
@@ -1027,11 +1036,12 @@ bool VolumeDataMaintainer::LoadMuteFromMap(std::shared_ptr<AudioDeviceDescriptor
     if (Util::IsDualToneStreamType(streamType)) {
         device = ringerDevice_;
     }
-    CHECK_AND_RETURN_RET_LOG(muteStatusMap_.contains(device->GetName()), false,
-        "device %{public}s not in muteStatusMap_", device->GetName().c_str());
-    CHECK_AND_RETURN_RET_LOG(muteStatusMap_[device->GetName()].contains(volumeType), false,
-        "device %{public}s volumeType %{public}d not in muteStatusMap_", device->GetName().c_str(), volumeType);
-    return muteStatusMap_[device->GetName()][volumeType];
+    std::string zoneAndDeviceKey = GetAudioZoneVolumeKey(zoneId) + device->GetName();
+    CHECK_AND_RETURN_RET_LOG(muteStatusMap_.contains(zoneAndDeviceKey), false,
+        "key %{public}s not in muteStatusMap_", zoneAndDeviceKey.c_str());
+    CHECK_AND_RETURN_RET_LOG(muteStatusMap_[zoneAndDeviceKey].contains(volumeType), false,
+        "key %{public}s volumeType %{public}d not in muteStatusMap_", zoneAndDeviceKey.c_str(), volumeType);
+    return muteStatusMap_[zoneAndDeviceKey][volumeType];
 }
 
 // open for speical need

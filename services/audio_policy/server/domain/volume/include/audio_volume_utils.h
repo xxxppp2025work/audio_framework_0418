@@ -79,29 +79,31 @@ public:
 
     void Init();
 
-    int32_t GetDefaultVolumeLevel(std::shared_ptr<AudioDeviceDescriptor> desc, AudioStreamType streamType);
+    int32_t GetDefaultVolumeLevel(std::shared_ptr<AudioDeviceDescriptor> desc, AudioStreamType streamType, int32_t zoneId);
     void GetDefaultVolumeLevelFromConfig(std::shared_ptr<AudioDeviceDescriptor> desc,
-        AudioStreamType streamType, int32_t &volumeLevel);
+        AudioStreamType streamType, int32_t &volumeLevel, int32_t zoneId = 0);
     void GetDefaultVolumeLevelForDPsDevice(std::shared_ptr<AudioDeviceDescriptor> desc,
         AudioStreamType streamType, int32_t &volumeLevel);
     void GetDefaultVolumeLevelForDistributedDevice(std::shared_ptr<AudioDeviceDescriptor> desc,
         AudioStreamType streamType, int32_t &volumeLevel);
     void GetDefaultVolumeLevelForHearingAidDevice(std::shared_ptr<AudioDeviceDescriptor> desc,
         AudioStreamType streamType, int32_t &volumeLevel);
-    
-    int32_t GetMaxVolumeLevel(std::shared_ptr<AudioDeviceDescriptor> desc, AudioStreamType streamType);
+
+    int32_t GetMaxVolumeLevel(std::shared_ptr<AudioDeviceDescriptor> desc, AudioStreamType streamType, int32_t zoneId);
     void GetMaxVolumeLevelFromConfig(std::shared_ptr<AudioDeviceDescriptor> desc,
-        AudioStreamType streamType, int32_t &volumeLevel);
-    
-    int32_t GetMinVolumeLevel(std::shared_ptr<AudioDeviceDescriptor> desc, AudioStreamType streamType);
+        AudioStreamType streamType, int32_t &volumeLevel, int32_t zoneId = 0);
+
+    int32_t GetMinVolumeLevel(std::shared_ptr<AudioDeviceDescriptor> desc, AudioStreamType streamType, int32_t zoneId = 0);
     void GetMinVolumeLevelFromConfig(std::shared_ptr<AudioDeviceDescriptor> desc,
-        AudioStreamType streamType, int32_t &volumeLevel);
+        AudioStreamType streamType, int32_t &volumeLevel, int32_t zoneId = 0);
     
     bool IsDistributedDevice(std::shared_ptr<AudioDeviceDescriptor> desc);
     bool IsDeviceWithSafeVolume(std::shared_ptr<AudioDeviceDescriptor> desc);
 
     int32_t SetAudioZoneVolumeConfig(const std::string &zoneName,
         std::vector<AudioZoneVolumeConfig> configs);
+
+    bool HasZoneVolumeConfiged(const std::string &zoneName);
 
 private:
     AudioVolumeUtils() {};
@@ -110,9 +112,10 @@ private:
     bool LoadConfig();
 
     std::map<AudioVolumeType, std::shared_ptr<StreamVolumeInfo>> streamVolumeInfos_;
-    std::map<std::string, std::vector<AudioZoneVolumeConfig>> audioZoneVolumeConfigMap_;
+    std::map<std::string, std::map<AudioVolumeType, AudioZoneVolumeConfig>> zoneVolumeConfigMap_;
     std::mutex streamVolumeInfosMutex_;
-    std::mutex audioZoneVolumeConfigMapMutex_;
+    std::mutex zoneVolumeConfigMapMutex_;
+    std::unordered_set<std::string> zoneVolumeHasConfiged_;
 };
 }
 }

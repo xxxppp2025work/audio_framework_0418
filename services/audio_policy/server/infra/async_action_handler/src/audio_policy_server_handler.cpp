@@ -256,6 +256,17 @@ bool AudioPolicyServerHandler::SendVolumeDegreeEventCallback(const VolumeEvent &
     return ret;
 }
 
+bool AudioPolicyServerHandler::SendAudioZoneVolumeEvent(const ZoneVolumeEvent &event)
+{
+    std::shared_ptr<EventContextObj> eventContextObj = std::make_shared<EventContextObj>();
+    CHECK_AND_RETURN_RET_LOG(eventContextObj != nullptr, false, "EventContextObj get nullptr");
+    eventContextObj->zoneVolumeEvent = event;
+    lock_guard<mutex> runnerlock(runnerMutex_);
+    bool ret = SendEvent(AppExecFwk::InnerEvent::Get(EventAudioServerCmd::ZONE_VOLUME_EVENT, eventContextObj));
+    CHECK_AND_RETURN_RET_LOG(ret, ret, "SendAudioZoneVolumeEvent event failed");
+    return ret;
+}
+
 bool AudioPolicyServerHandler::SendAudioSessionDeactiveCallback(
     const std::pair<int32_t, AudioSessionDeactiveEvent> &sessionDeactivePair)
 {
@@ -947,6 +958,38 @@ void AudioPolicyServerHandler::HandleVolumeKeyEvent(const AppExecFwk::InnerEvent
             volumeChangeCb->OnSystemVolumeChange(eventContextObj->volumeEvent);
         }
         HandleVolumeChangeCallback(it->first, volumeChangeCb, eventContextObj->volumeEvent);
+    }
+}
+
+void AudioPolicyServerHandler::HandleZoneVolumeEvent(const AppExecFwk::InnerEvent::Pointer &event)
+{
+    std::shared_ptr<EventContextObj> eventContextObj = event->GetSharedObject<EventContextObj>();
+    CHECK_AND_RETURN_LOG(eventContextObj != nullptr, "EventContextObj get nullptr");
+    std::lock_guard<std::mutex> lock(handleMapMutex_);
+    for (auto it = audioPolicyClientProxyAPSCbsMap_.begin(); it != audioPolicyClientProxyAPSCbsMap_.end(); ++it) {
+        std::shared_ptr<AudioPolicyClientHolder> volumeChangeCb = it->second;
+        if (volumeChangeCb == nullptr) {
+            AUDIO_ERR_LOG("nullptr for client : %{public}d", it->first);
+            continue;
+        }
+        if (VolumeUtils::GetVolumeTypeFromStreamType(eventContextObj->zoneVolumeEvent.volumeType) == STREAM_SYSTEM &&
+            !volumeChangeCb->hasSystemPermission_) {
+            AUDIO_DEBUG_LOG("Non system applications do not send system callbacks");
+            continue;
+        }
+        AUDIO_PRERELEASE_LOGI("clientPid : %{public}d, volumeType : %{public}d," \
+            " volume : %{public}d, updateUi : %{public}d, previousVolume : %{public}d, deviceType : %{public}d",
+            it->first,
+            static_cast<int32_t>(eventContextObj->zoneVolumeEvent.volumeType),
+            eventContextObj->zoneVolumeEvent.volume,
+            static_cast<int32_t>(eventContextObj->zoneVolumeEvent.updateUi),
+            eventContextObj->zoneVolumeEvent.previousVolume,
+            static_cast<int32_t>(eventContextObj->zoneVolumeEvent.deviceType));
+        if (clientCallbacksMap_.count(it->first) > 0 &&
+            clientCallbacksMap_[it->first].count(CALLBACK_SET_ZONE_VOLUME_EVENT) > 0 &&
+            clientCallbacksMap_[it->first][CALLBACK_SET_ZONE_VOLUME_EVENT]) {
+            volumeChangeCb->OnZoneVolumeEvent(eventContextObj->zoneVolumeEvent);
+        }
     }
 }
 
@@ -1939,6 +1982,9 @@ void AudioPolicyServerHandler::ProcessEvent(const AppExecFwk::InnerEvent::Pointe
             break;
         case EventAudioServerCmd::ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE_FOR_ANY_DEVICE:
             HandleAdaptiveSpatialRenderingEnabledChangeForAnyDeviceEvent(event);
+            break;
+        case EventAudioServerCmd::ZONE_VOLUME_EVENT:
+            HandleZoneVolumeEvent(event);
             break;
         default:
             break;

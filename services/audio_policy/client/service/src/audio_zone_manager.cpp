@@ -75,10 +75,10 @@ public:
 
     void SetZoneDeviceVisible(bool visible) override;
 
-    int32_t RegisterSystemVolumeProxy(int32_t zoneId,
+    int32_t RegisterSystemVolumeProxy(int32_t zoneId, DeviceType deviceType,
         const std::shared_ptr<AudioZoneVolumeProxy> &proxy) override;
 
-    int32_t UnRegisterSystemVolumeProxy(int32_t zoneId) override;
+    int32_t UnRegisterSystemVolumeProxy(int32_t zoneId, DeviceType deviceType) override;
 
     std::list<std::pair<AudioInterrupt, AudioFocuState>> GetAudioInterruptForZone(
         int32_t zoneId) override;
@@ -362,11 +362,15 @@ int32_t AudioZoneManagerInner::RemoveStreamsFromAudioZone(int32_t zoneId, std::v
     return result;
 }
 
-int32_t AudioZoneManagerInner::RegisterSystemVolumeProxy(int32_t zoneId,
+int32_t AudioZoneManagerInner::RegisterSystemVolumeProxy(int32_t zoneId, DeviceType deviceType,
     const std::shared_ptr<AudioZoneVolumeProxy> &proxy)
 {
     AUDIO_INFO_LOG("in");
+#ifdef FEATURE_MULTI_ZONE_VOLUME
+    CHECK_AND_RETURN_RET_LOG(zoneId >= 0, ERR_INVALID_PARAM, "zoneId is invalid");
+#else
     CHECK_AND_RETURN_RET_LOG(zoneId > 0, ERR_INVALID_PARAM, "zoneId is invalid");
+#endif
     CHECK_AND_RETURN_RET_LOG(proxy != nullptr, ERR_INVALID_PARAM, "proxy is nullptr");
     
     std::unique_lock<std::mutex> lock(clientMutex_);
@@ -374,11 +378,11 @@ int32_t AudioZoneManagerInner::RegisterSystemVolumeProxy(int32_t zoneId,
         "RegisterAudioZoneClient failed!");
     CHECK_AND_RETURN_RET_LOG(client_ != nullptr, ERROR, "client_ is nullptr!");
 
-    client_->AddAudioZoneVolumeProxy(zoneId, proxy);
+    client_->AddAudioZoneVolumeProxy(zoneId, deviceType, proxy);
     return SUCCESS;
 }
 
-int32_t AudioZoneManagerInner::UnRegisterSystemVolumeProxy(int32_t zoneId)
+int32_t AudioZoneManagerInner::UnRegisterSystemVolumeProxy(int32_t zoneId, DeviceType deviceType)
 {
     AUDIO_INFO_LOG("in");
     CHECK_AND_RETURN_RET_LOG(zoneId > 0, ERR_INVALID_PARAM, "zoneId is invalid");
