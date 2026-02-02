@@ -36,14 +36,14 @@ struct VoiceMorphingAlgoApi {
     FunAudioVoiceMorphingApply apply{nullptr};
 };
 
-static const std::unordered_map<std::string, AudioVoiceMorphingType> voiceBeautifierTypeMap = {
+inline static const std::unordered_map<std::string, AudioVoiceMorphingType> voiceBeautifierTypeMap = {
     {"1", AUDIO_VOICE_MORPH_CLEAR},
     {"2", AUDIO_VOICE_MORPH_THEATRE},
     {"3", AUDIO_VOICE_MORPH_CD},
     {"4", AUDIO_VOICE_MORPH_RECORDING_STUDIO}
 };
 
-static const std::unordered_map<std::string, AudioVoiceMorphingType> generalVoiceChangeTypeMap = {
+inline static const std::unordered_map<std::string, AudioVoiceMorphingType> generalVoiceChangeTypeMap = {
     {"1", AUDIO_VOICE_MPH_CUTE},
     {"2", AUDIO_VOICE_MPH_CYBERPUNK},
     {"3", AUDIO_VOICE_MPH_FEMALE},
