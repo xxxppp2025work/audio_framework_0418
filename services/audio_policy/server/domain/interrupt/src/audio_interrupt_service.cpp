@@ -66,8 +66,6 @@ static const map<InterruptHint, InterruptStage> HINT_STAGE_MAP = {
     {INTERRUPT_HINT_UNDUCK, INTERRUPT_STAGE_DUCK_END}
 };
 
-
-
 inline AudioScene GetAudioSceneFromAudioInterrupt(const AudioInterrupt &audioInterrupt)
 {
     if (audioInterrupt.audioFocusType.streamType == STREAM_RING) {
@@ -148,7 +146,7 @@ void AudioInterruptService::Init(sptr<AudioPolicyServer> server)
     }
     CHECK_AND_RETURN_LOG(!ret, "load fail");
 
-    AUDIO_DEBUG_LOG("configuration loaded. mapSize: %{public}zu", focusCfgMap_.size());
+    AUDIO_DEBUG_LOG("nss configuration loaded. mapSize: %{public}zu", focusCfgMap_.size());
 
     policyServer_ = server;
     clientOnFocus_ = 0;
