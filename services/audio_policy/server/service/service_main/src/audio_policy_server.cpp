@@ -667,7 +667,9 @@ void AudioPolicyServer::GetActiveAudioInterruptZone(int32_t &zoneId, AudioStream
         streamType = GetCurrentStreamInFocus(zoneId);
         return;
     }
-    AudioZoneService::GetInstance().GetActiveAudioInterruptZone(zoneId, streamType);
+    if (AudioZoneService::GetInstance().CheckExistDeviceInAudioZone()) {
+        AudioZoneService::GetInstance().GetActiveAudioInterruptZone(zoneId, streamType);
+    }
 }
 
 int32_t AudioPolicyServer::ProcessVolumeKeyEvents(const int32_t keyType)

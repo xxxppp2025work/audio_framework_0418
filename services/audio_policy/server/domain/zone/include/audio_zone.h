@@ -106,6 +106,8 @@ public:
 
     bool CheckExistUidInZone();
 
+    bool CheckExistDeviceInZone();
+
 private:
     int32_t zoneId_ = -1;
     std::string name_ = "";

@@ -544,6 +544,12 @@ bool AudioZone::CheckExistUidInZone()
     return false;
 }
 
+bool AudioZone::CheckExistDeviceInZone()
+{
+    std::lock_guard<std::mutex> lock(zoneMutex_);
+    return !devices_.empty() && devices_.front().first != nullptr;
+}
+
 std::shared_ptr<AudioDeviceDescriptor> AudioZone::GetDeviceDescriptor(DeviceType type, std::string networkId)
 {
     std::lock_guard<std::mutex> lock(zoneMutex_);
