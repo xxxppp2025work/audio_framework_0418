@@ -29,6 +29,7 @@
 #include "core_service_handler.h"
 #include "pro_audio_stream_manager.h"
 #include "cabin_playback_engine.h"
+#include "audio_silent.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -92,8 +93,8 @@ int32_t ProAudioStreamManager::StartRender(uint32_t streamIndex)
     }
     currentRender = rendererStreamMap_[streamIndex];
     int32_t result = currentRender->Start();
-    CHECK_AND_CALL_FUNC_RETURN_RET(result == SUCCESS, result,
-        HILOG_COMM_ERROR("[StartRender]Failed to start rendererStream"));
+    HILOG_EVENT_AND_RETURN_RET(result == SUCCESS, result,
+        AUDIO_SILENT_ENGINE_START_FAIL_STARTRENDER, "[StartRender]Failed to start rendererStream");
     if (playbackEngine_) {
         playbackEngine_->Start();
     }

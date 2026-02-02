@@ -41,6 +41,7 @@
 #include "simd_utils.h"
 #include "audio_mute_factor_manager.h"
 #include "audio_endpoint_sink_adapter.h"
+#include "audio_silent.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -771,8 +772,9 @@ int32_t AudioEndpointInner::PrepareDeviceBuffer(const AudioDeviceDescriptor &dev
     AudioBufferHolder holder = syncInfoSize_ != 0 ? AUDIO_SERVER_ONLY_WITH_SYNC : AUDIO_SERVER_ONLY;
     dstAudioBuffer_ = OHAudioBuffer::CreateFromRemote(dstTotalSizeInframe_, dstSpanSizeInframe_, dstByteSizePerFrame_,
         holder, dstBufferFd_, INVALID_BUFFER_FD);
-    CHECK_AND_CALL_FUNC_RETURN_RET(dstAudioBuffer_ != nullptr && dstAudioBuffer_->GetBufferHolder() == holder,
-        ERR_ILLEGAL_STATE, HILOG_COMM_ERROR("[PrepareDeviceBuffer]create buffer from remote fail."));
+    HILOG_EVENT_AND_RETURN_RET(dstAudioBuffer_ != nullptr && dstAudioBuffer_->GetBufferHolder() == holder,
+        ERR_ILLEGAL_STATE, AUDIO_SILENT_SERVER_CREATE_FAIL_PREPAREDEVICEBUFFER,
+        "[PrepareDeviceBuffer]create buffer from remote fail.");
 
     if (dstAudioBuffer_ == nullptr || dstAudioBuffer_->GetStreamStatus() == nullptr) {
         AUDIO_ERR_LOG("The stream status is null!");
@@ -881,8 +883,9 @@ void AudioEndpointInner::ReSyncPosition()
     uint64_t curHdiReadPos = 0;
     int64_t readTime = 0;
     bool res = GetDeviceHandleInfo(curHdiReadPos, readTime);
-    CHECK_AND_CALL_FUNC_RETURN(res,
-        HILOG_COMM_ERROR("[ReSyncPosition]ReSyncPosition call GetDeviceHandleInfo failed."));
+    HILOG_EVENT_AND_RETURN(res,
+        AUDIO_SILENT_SERVER_CREATE_FAIL_RESYNCPOSITION,
+        "[ReSyncPosition]ReSyncPosition call GetDeviceHandleInfo failed.");
     int64_t curTime = ClockTime::GetCurNano();
     int64_t temp = curTime - readTime;
     if (temp > spanDuration_) {
@@ -992,12 +995,12 @@ bool AudioEndpointInner::DelayStopDevice()
 
     if (deviceInfo_.deviceRole_ == INPUT_DEVICE) {
         std::shared_ptr<IAudioCaptureSource> source = HdiAdapterManager::GetInstance().GetCaptureSource(fastCaptureId_);
-        CHECK_AND_CALL_FUNC_RETURN_RET(source != nullptr && source->Stop() == SUCCESS, false,
-            HILOG_COMM_ERROR("[DelayStopDevice]Source stop failed."));
+        HILOG_EVENT_AND_RETURN_RET(source != nullptr && source->Stop() == SUCCESS, false,
+            AUDIO_SILENT_SERVER_CREATE_FAIL_DELAYSTOPDEVICE, "[DelayStopDevice]Source stop failed.");
     } else {
         std::shared_ptr<IAudioRenderSink> sink = HdiAdapterManager::GetInstance().GetRenderSink(fastRenderId_);
-        CHECK_AND_CALL_FUNC_RETURN_RET(endpointStatus_ == IDEL && sink != nullptr && sink->Stop() == SUCCESS, false,
-            HILOG_COMM_ERROR("[DelayStopDevice]Sink stop failed."));
+        HILOG_EVENT_AND_RETURN_RET(endpointStatus_ == IDEL && sink != nullptr && sink->Stop() == SUCCESS, false,
+            AUDIO_SILENT_SERVER_CREATE_FAIL_DELAYSTOPDEVICE, "[DelayStopDevice]Sink stop failed.");
     }
     isStarted_ = false;
     AudioPerformanceMonitor::GetInstance().DeleteOvertimeMonitor(adapterType_);
@@ -1030,8 +1033,8 @@ bool AudioEndpointInner::StopDevice()
 
     if (deviceInfo_.deviceRole_ == INPUT_DEVICE) {
         std::shared_ptr<IAudioCaptureSource> source = HdiAdapterManager::GetInstance().GetCaptureSource(fastCaptureId_);
-        CHECK_AND_CALL_FUNC_RETURN_RET(source != nullptr && source->Stop() == SUCCESS, false,
-            HILOG_COMM_ERROR("[StopDevice]Source stop failed."));
+        HILOG_EVENT_AND_RETURN_RET(source != nullptr && source->Stop() == SUCCESS, false,
+            AUDIO_SILENT_SERVER_CREATE_FAIL_STOPDEVICE, "[StopDevice]Source stop failed.");
     } else {
         std::shared_ptr<IAudioRenderSink> sink = HdiAdapterManager::GetInstance().GetRenderSink(fastRenderId_);
         bool status = false;
@@ -1041,8 +1044,8 @@ bool AudioEndpointInner::StopDevice()
         }
         if (!status) {
             AUDIO_INFO_LOG("no other endpoint is running, so stop all streams belong to this renderid.");
-            CHECK_AND_CALL_FUNC_RETURN_RET(sink != nullptr && sink->Stop() == SUCCESS, false,
-                HILOG_COMM_ERROR("[StopDevice]Sink stop failed."));
+            HILOG_EVENT_AND_RETURN_RET(sink != nullptr && sink->Stop() == SUCCESS, false,
+                AUDIO_SILENT_SERVER_CREATE_FAIL_STOPDEVICE, "[StopDevice]Sink stop failed.");
         }
     }
     UpdateEndpointStatus(STOPPED);
@@ -1068,8 +1071,8 @@ int32_t AudioEndpointInner::OnStart(IAudioProcessStream *processStream)
         // call sink start
         std::unique_lock<std::mutex> lock(startStatusLock_);
         if (!isStarted_) {
-            CHECK_AND_CALL_FUNC_RETURN_RET(StartDevice(RUNNING, INT64_MAX), ERR_OPERATION_FAILED,
-                HILOG_COMM_ERROR("[OnStart]StartDevice failed"));
+            HILOG_EVENT_AND_RETURN_RET(StartDevice(RUNNING, INT64_MAX), ERR_OPERATION_FAILED,
+                AUDIO_SILENT_SERVER_CREATE_FAIL_ONSTART, "[OnStart]StartDevice failed");
             return SUCCESS;
         }
     }
@@ -1141,8 +1144,8 @@ int32_t AudioEndpointInner::LinkProcessStream(IAudioProcessStream *processStream
         UpdateEndpointStatus(IDEL); // handle push_back in IDEL
         if (isDeviceRunningInIdel_) {
             delayStopTime_ = INT64_MAX;
-            CHECK_AND_CALL_FUNC_RETURN_RET(StartDevice(), ERR_OPERATION_FAILED,
-                HILOG_COMM_ERROR("[LinkProcessStream]StartDevice failed"));
+            HILOG_EVENT_AND_RETURN_RET(StartDevice(), ERR_OPERATION_FAILED,
+                AUDIO_SILENT_SERVER_CREATE_FAIL_LINKPROCESSSTREAM, "[LinkProcessStream]StartDevice failed");
             AudioMode audioMode = processStream->GetAudioProcessConfig().audioMode;
             delayStopTime_ = ClockTime::GetCurNano() + ((audioMode == AUDIO_MODE_PLAYBACK)
                 ? PLAYBACK_DELAY_STOP_HDI_TIME_NS : LINK_RECORDER_DELAY_STOP_HDI_TIME_NS);
@@ -1163,8 +1166,8 @@ int32_t AudioEndpointInner::LinkProcessStream(IAudioProcessStream *processStream
         } else {
             // needEndpointRunning = true & isDeviceRunningInIdel_ = false
             // KeepWorkloopRunning will wait on IDEL
-            CHECK_AND_CALL_FUNC_RETURN_RET(StartDevice(), ERR_OPERATION_FAILED,
-                HILOG_COMM_ERROR("[LinkProcessStream]StartDevice failed"));
+            HILOG_EVENT_AND_RETURN_RET(StartDevice(), ERR_OPERATION_FAILED,
+                AUDIO_SILENT_SERVER_CREATE_FAIL_LINKPROCESSSTREAM, "[LinkProcessStream]StartDevice failed");
         }
     }
 
@@ -1793,8 +1796,8 @@ bool AudioEndpointInner::GetDeviceHandleInfo(uint64_t &frames, int64_t &nanoTime
         // GetMmapHandlePosition will call using ipc.
         ret = sink->GetMmapHandlePosition(frames, timeSec, timeNanoSec);
     }
-    CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, false,
-        HILOG_COMM_ERROR("[GetDeviceHandleInfo]Call adapter GetMmapHandlePosition failed: %{public}d", ret));
+    HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, false, AUDIO_SILENT_SERVER_START_FAIL_GETDEVICEHANDLEINFO,
+        "[GetDeviceHandleInfo]Call adapter GetMmapHandlePosition failed: %{public}d", ret);
     trace.End();
     nanoTime = timeNanoSec + timeSec * AUDIO_NS_PER_SECOND;
     Trace infoTrace("AudioEndpoint::GetDeviceHandleInfo frames=>" + std::to_string(frames) + " " +
@@ -1958,28 +1961,29 @@ int32_t AudioEndpointInner::ConvertDataFormat(const BufferDesc &readBuf, BufferD
                                               AudioStreamInfo &streamInfo, BufferDesc &rendererConvDesc,
                                               BufferDesc &captureConvDesc)
 {
-    CHECK_AND_CALL_FUNC_RETURN_RET(streamInfo.channels == STEREO && streamInfo.channels == dstStreamInfo_.channels,
-        ERROR,
-        HILOG_COMM_ERROR("[ConvertDataFormat]now only support STEREO, renderer chn:%{public}d, capture "
-            "chn:%{public}d", streamInfo.channels, dstStreamInfo_.channels));
-    CHECK_AND_CALL_FUNC_RETURN_RET(streamInfo.format == SAMPLE_S16LE && streamInfo.format == dstStreamInfo_.format,
-        ERROR,
-        HILOG_COMM_ERROR("[ConvertDataFormat]now only support s16le, renderer format:%{public}d, "
-            "capture format:%{public}d", streamInfo.format, dstStreamInfo_.format));
-    CHECK_AND_CALL_FUNC_RETURN_RET(streamInfo.samplingRate == dstStreamInfo_.samplingRate, ERROR,
-        HILOG_COMM_ERROR("[ConvertDataFormat]now only support s16le, renderer rate:%{public}d, "
-            "capture rate:%{public}d", streamInfo.samplingRate, dstStreamInfo_.samplingRate));
+    HILOG_EVENT_AND_RETURN_RET(streamInfo.channels == STEREO && streamInfo.channels == dstStreamInfo_.channels,
+        ERROR, AUDIO_SILENT_SERVER_START_FAIL_CONVERTDATAFORMAT,
+        "[ConvertDataFormat]now only support STEREO, renderer chn:%{public}d, capture "
+        "chn:%{public}d", streamInfo.channels, dstStreamInfo_.channels);
+    HILOG_EVENT_AND_RETURN_RET(streamInfo.format == SAMPLE_S16LE && streamInfo.format == dstStreamInfo_.format,
+        ERROR, AUDIO_SILENT_SERVER_CREATE_FAIL_CONVERTDATAFORMAT,
+        "[ConvertDataFormat]now only support s16le, renderer format:%{public}d, "
+        "capture format:%{public}d", streamInfo.format, dstStreamInfo_.format);
+    HILOG_EVENT_AND_RETURN_RET(streamInfo.samplingRate == dstStreamInfo_.samplingRate, ERROR,
+        AUDIO_SILENT_SERVER_CREATE_FAIL_CONVERTDATAFORMAT,
+        "[ConvertDataFormat]now only support s16le, renderer rate:%{public}d, "
+        "capture rate:%{public}d", streamInfo.samplingRate, dstStreamInfo_.samplingRate);
 
     size_t floatBufLen = readBuf.bufLength * 2; // int16_t to float, need 2 muti buff len, unit of byte
     rendererConvDesc = {ReallocVectorBufferAndClear(rendererConvBuffer_, floatBufLen), floatBufLen};
     int32_t ret = FormatConverter::S16StereoToF32Stereo(rendererOrgDesc, rendererConvDesc);
-    CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, ret,
-        HILOG_COMM_ERROR("[ConvertDataFormat]convert renderer data fail."));
+    HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ret,
+        AUDIO_SILENT_SERVER_CREATE_FAIL_CONVERTDATAFORMAT, "[ConvertDataFormat]convert renderer data fail.");
 
     captureConvDesc = {ReallocVectorBufferAndClear(captureConvBuffer_, floatBufLen), floatBufLen};
     ret = FormatConverter::S16StereoToF32Stereo(readBuf, captureConvDesc);
-    CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, ret,
-        HILOG_COMM_ERROR("[ConvertDataFormat]convert capture data fail."));
+    HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ret,
+        AUDIO_SILENT_SERVER_CREATE_FAIL_CONVERTDATAFORMAT, "[ConvertDataFormat]convert capture data fail.");
 
     return SUCCESS;
 }
@@ -2250,7 +2254,8 @@ void AudioEndpointInner::ProcessUpdateAppsUidForPlayback()
         }
     }
     std::shared_ptr<IAudioRenderSink> sink = HdiAdapterManager::GetInstance().GetRenderSink(fastRenderId_);
-    CHECK_AND_CALL_FUNC_RETURN(sink, HILOG_COMM_ERROR("[ProcessUpdateAppsUidForPlayback]fastSink_ is nullptr"));
+    HILOG_EVENT_AND_RETURN(sink, AUDIO_SILENT_SERVER_START_FAIL_PROCESSUPDATEAPPSUIDFORPLAYBACK,
+        "[ProcessUpdateAppsUidForPlayback]fastSink_ is nullptr");
     sink->UpdateAppsUid(appsUid);
 }
 
@@ -2266,7 +2271,8 @@ void AudioEndpointInner::ProcessUpdateAppsUidForRecord()
         }
     }
     std::shared_ptr<IAudioCaptureSource> source = HdiAdapterManager::GetInstance().GetCaptureSource(fastCaptureId_);
-    CHECK_AND_CALL_FUNC_RETURN(source, HILOG_COMM_ERROR("[ProcessUpdateAppsUidForRecord]fastSource_ is nullptr"));
+    HILOG_EVENT_AND_RETURN(source, AUDIO_SILENT_SERVER_START_FAIL_PROCESSUPDATEAPPSUIDFORRECORD,
+        "[ProcessUpdateAppsUidForRecord]fastSource_ is nullptr");
     source->UpdateAppsUid(appsUid);
 }
 

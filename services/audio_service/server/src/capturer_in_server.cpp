@@ -34,6 +34,7 @@
 #include "volume_tools.h"
 #include "core_service_handler.h"
 #include "stream_dfx_manager.h"
+#include "audio_silent.h"
 #ifdef FEATURE_CALL_MANAGER
 #include "call_manager_client.h"
 #endif
@@ -746,8 +747,8 @@ int32_t CapturerInServer::Release(bool isSwitchStream)
     if (processConfig_.capturerInfo.sourceType != SOURCE_TYPE_PLAYBACK_CAPTURE) {
         int32_t result =
             CoreServiceHandler::GetInstance().UpdateSessionOperation(streamIndex_, SESSION_OPERATION_RELEASE);
-        CHECK_AND_CALL_FUNC_RETURN_RET(result == SUCCESS, result,
-            HILOG_COMM_ERROR("[Release]Policy remove client failed, reason: %{public}d", result));
+        HILOG_EVENT_AND_RETURN_RET(result == SUCCESS, result, AUDIO_SILENT_SERVER_CREATE_FAIL_RELEASE,
+            "[Release]Policy remove client failed, reason: %{public}d", result);
     }
     StreamDfxManager::GetInstance().CheckStreamOccupancy(streamIndex_, processConfig_, false);
     int32_t ret = IStreamManager::GetRecorderManager().ReleaseCapturer(streamIndex_);

@@ -30,6 +30,7 @@
 #include "audio_performance_monitor.h"
 #include "common/hdi_adapter_info.h"
 #include "manager/hdi_adapter_manager.h"
+#include "audio_silent.h"
 
 using namespace OHOS::HDI::DistributedAudio::Audio::V1_0;
 
@@ -139,7 +140,7 @@ int32_t RemoteAudioRenderSink::Start(void)
             std::unique_lock<std::shared_mutex> wrapperLock(renderWrapperMutex_);
             for (auto &it : audioRenderWrapperMap_) {
                 int32_t ret = CreateRender(it.first);
-                CHECK_AND_CALL_FUNC_RETURN_LOG(ret == SUCCESS, isThreadRunning_.store(false), "create render fail");
+                HILOG_EVENT_AND_RETURN_LOG(ret == SUCCESS, isThreadRunning_.store(false), "create render fail");
                 renderInited_.store(true);
                 validState_.store(true);
             }

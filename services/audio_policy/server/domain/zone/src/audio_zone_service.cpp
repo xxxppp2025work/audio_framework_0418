@@ -28,6 +28,7 @@
 #include "audio_device_manager.h"
 #include "audio_connected_device.h"
 #include "audio_volume_manager.h"
+#include "audio_silent.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -80,8 +81,8 @@ int32_t AudioZoneService::CreateAudioZone(const std::string &name, const AudioZo
         }
         tmp = interruptService_;
     }
-    CHECK_AND_CALL_FUNC_RETURN_RET(tmp != nullptr, ERROR,
-        HILOG_COMM_ERROR("[CreateAudioZone]interruptService_ tmp is nullptr"));
+    HILOG_EVENT_AND_RETURN_RET(tmp != nullptr, ERROR,
+        AUDIO_SILENT_POLICY_START_FAIL_CREATEAUDIOZONE, "[CreateAudioZone]interruptService_ tmp is nullptr");
     tmp->CreateAudioInterruptZone(zoneId, context);
     AUDIO_INFO_LOG("create zone id %{public}d, name %{public}s", zoneId, name.c_str());
     return zoneId;
@@ -306,8 +307,8 @@ int32_t AudioZoneService::RemoveStreamsFromAudioZone(int32_t zoneId, std::vector
         tmp = interruptService_;
     }
 
-    CHECK_AND_CALL_FUNC_RETURN_RET(tmp != nullptr, ERROR,
-        HILOG_COMM_ERROR("[RemoveStreamsFromAudioZone]interruptService_ tmp is nullptr"));
+    HILOG_EVENT_AND_RETURN_RET(tmp != nullptr, ERROR, AUDIO_SILENT_POLICY_START_FAIL_REMOVESTREAMSFROMAUDIOZONE,
+        "[RemoveStreamsFromAudioZone]interruptService_ tmp is nullptr");
 
     auto reporter = AudioZoneInterruptReporter::CreateReporter(tmp,
         zoneClientManager_, AudioZoneInterruptReason::UNBIND_APP_FROM_ZONE);
@@ -462,8 +463,9 @@ int32_t AudioZoneService::RemoveKeysFromAudioZone(int32_t zoneId, const std::vec
         }
     }
 
-    CHECK_AND_CALL_FUNC_RETURN_RET(tmp != nullptr, ERROR,
-        HILOG_COMM_ERROR("[RemoveKeysFromAudioZone]interruptService_ tmp is nullptr"));
+    HILOG_EVENT_AND_RETURN_RET(tmp != nullptr, ERROR,
+        AUDIO_SILENT_POLICY_START_FAIL_REMOVEKEYSFROMAUDIOZONE,
+        "[RemoveKeysFromAudioZone]interruptService_ tmp is nullptr");
 
     auto reporter = AudioZoneInterruptReporter::CreateReporter(tmp,
         zoneClientManager_, AudioZoneInterruptReason::UNBIND_APP_FROM_ZONE);
@@ -546,12 +548,14 @@ AudioZoneFocusList AudioZoneService::GetAudioInterruptForZone(int32_t zoneId)
     AudioZoneFocusList interrupts;
     {
         std::lock_guard<std::mutex> lock(zoneMutex_);
-        CHECK_AND_CALL_FUNC_RETURN_RET(CheckIsZoneValid(zoneId), interrupts,
-            HILOG_COMM_ERROR("[GetAudioInterruptForZone]zone id %{public}d is not valid", zoneId));
+        HILOG_EVENT_AND_RETURN_RET(CheckIsZoneValid(zoneId), interrupts,
+            AUDIO_SILENT_POLICY_START_FAIL_GETAUDIOINTERRUPTFORZONE,
+            "[GetAudioInterruptForZone]zone id %{public}d is not valid", zoneId)
         tmp = interruptService_;
     }
-    CHECK_AND_CALL_FUNC_RETURN_RET(tmp != nullptr, interrupts,
-        HILOG_COMM_ERROR("[GetAudioInterruptForZone]interruptService_ tmp is nullptr"));
+    HILOG_EVENT_AND_RETURN_RET(tmp != nullptr, interrupts,
+        AUDIO_SILENT_POLICY_START_FAIL_GETAUDIOINTERRUPTFORZONE,
+        "[GetAudioInterruptForZone]interruptService_ tmp is nullptr");
     tmp->GetAudioFocusInfoList(zoneId, interrupts);
     return interrupts;
 }
@@ -579,12 +583,14 @@ AudioZoneFocusList AudioZoneService::GetAudioInterruptForZone(int32_t zoneId, co
     AudioZoneFocusList interrupts;
     {
         std::lock_guard<std::mutex> lock(zoneMutex_);
-        CHECK_AND_CALL_FUNC_RETURN_RET(CheckIsZoneValid(zoneId), interrupts,
-            HILOG_COMM_ERROR("[GetAudioInterruptForZone]zone id %{public}d is not valid", zoneId));
+        HILOG_EVENT_AND_RETURN_RET(CheckIsZoneValid(zoneId), interrupts,
+            AUDIO_SILENT_POLICY_START_FAIL_GETAUDIOINTERRUPTFORZONE,
+            "[GetAudioInterruptForZone]zone id %{public}d is not valid", zoneId);
         tmp = interruptService_;
     }
-    CHECK_AND_CALL_FUNC_RETURN_RET(tmp != nullptr, interrupts,
-        HILOG_COMM_ERROR("[GetAudioInterruptForZone]interruptService_ tmp is nullptr"));
+     HILOG_EVENT_AND_RETURN_RET(tmp != nullptr, interrupts,
+        AUDIO_SILENT_POLICY_START_FAIL_GETAUDIOINTERRUPTFORZONE,
+        "[GetAudioInterruptForZone]interruptService_ tmp is nullptr");
     tmp->GetAudioFocusInfoList(zoneId, deviceTag, interrupts);
     return interrupts;
 }
@@ -611,15 +617,17 @@ AudioInterruptResult AudioZoneService::ActivateAudioInterrupt(int32_t zoneId,
     {
         JUDGE_AND_INFO_LOG(zoneId != 0, "active interrupt of zone %{public}d", zoneId);
         std::lock_guard<std::mutex> lock(zoneMutex_);
-        CHECK_AND_CALL_FUNC_RETURN_RET(zoneClientManager_ != nullptr && interruptService_ != nullptr, result,
-            HILOG_COMM_ERROR("[ActivateAudioInterrupt]zoneClientManager or interruptService is nullptr"));
-        CHECK_AND_CALL_FUNC_RETURN_RET(CheckIsZoneValid(zoneId), result,
-            HILOG_COMM_ERROR("[ActivateAudioInterrupt]zone id %{public}d is not valid", zoneId));
+        HILOG_EVENT_AND_RETURN_RET(zoneClientManager_ != nullptr && interruptService_ != nullptr, result,
+            AUDIO_SILENT_POLICY_START_FAIL_ACTIVATEAUDIOINTERRUPT,
+            "[ActivateAudioInterrupt]zoneClientManager or interruptService is nullptr");
+        HILOG_EVENT_AND_RETURN_RET(CheckIsZoneValid(zoneId), result,
+            AUDIO_SILENT_POLICY_START_FAIL_ACTIVATEAUDIOINTERRUPT,
+            "[ActivateAudioInterrupt]zone id %{public}d is not valid", zoneId);
         tmp = interruptService_;
     }
 
-    CHECK_AND_CALL_FUNC_RETURN_RET(tmp != nullptr, result,
-        HILOG_COMM_ERROR("[ActivateAudioInterrupt]interruptService_ tmp is nullptr"));
+   HILOG_EVENT_AND_RETURN_RET(tmp != nullptr, result, AUDIO_SILENT_POLICY_START_FAIL_ACTIVATEAUDIOINTERRUPT,
+        "[ActivateAudioInterrupt]interruptService_ tmp is nullptr");
     
     auto reporters = AudioZoneInterruptReporter::CreateReporter(zoneId,
         tmp, zoneClientManager_,
@@ -641,15 +649,18 @@ AudioInterruptResult AudioZoneService::DeactivateAudioInterrupt(int32_t zoneId,
     {
         JUDGE_AND_INFO_LOG(zoneId != 0, "deactive interrupt of zone %{public}d", zoneId);
         std::lock_guard<std::mutex> lock(zoneMutex_);
-        CHECK_AND_CALL_FUNC_RETURN_RET(zoneClientManager_ != nullptr && interruptService_ != nullptr, result,
-            HILOG_COMM_ERROR("[DeactivateAudioInterrupt]zoneClientManager or interruptService is nullptr"));
-        CHECK_AND_CALL_FUNC_RETURN_RET(CheckIsZoneValid(zoneId), result,
-            HILOG_COMM_ERROR("[DeactivateAudioInterrupt]zone id %{public}d is not valid", zoneId));
+        HILOG_EVENT_AND_RETURN_RET(zoneClientManager_ != nullptr && interruptService_ != nullptr, result,
+            AUDIO_SILENT_POLICY_START_FAIL_DEACTIVATEAUDIOINTERRUPT,
+            "[DeactivateAudioInterrupt]zoneClientManager or interruptService is nullptr");
+        HILOG_EVENT_AND_RETURN_RET(CheckIsZoneValid(zoneId), result,
+            AUDIO_SILENT_POLICY_START_FAIL_DEACTIVATEAUDIOINTERRUPT,
+            "[DeactivateAudioInterrupt]zone id %{public}d is not valid", zoneId);
         tmp = interruptService_;
     }
     
-    CHECK_AND_CALL_FUNC_RETURN_RET(tmp != nullptr, result,
-        HILOG_COMM_ERROR("[DeactivateAudioInterrupt]interruptService_ tmp is nullptr"));
+    HILOG_EVENT_AND_RETURN_RET(tmp != nullptr, result,
+        AUDIO_SILENT_POLICY_START_FAIL_DEACTIVATEAUDIOINTERRUPT,
+        "[DeactivateAudioInterrupt]interruptService_ tmp is nullptr");
     auto reporters = AudioZoneInterruptReporter::CreateReporter(zoneId,
         tmp, zoneClientManager_,
         AudioZoneInterruptReason::REMOTE_INJECT);
@@ -674,15 +685,18 @@ int32_t AudioZoneService::InjectInterruptToAudioZone(int32_t zoneId, const std::
         AUDIO_INFO_LOG("inject interrupt to zone %{public}d, device tag %{public}s",
             zoneId, deviceTag.c_str());
         std::lock_guard<std::mutex> lock(zoneMutex_);
-        CHECK_AND_CALL_FUNC_RETURN_RET(zoneClientManager_ != nullptr && interruptService_ != nullptr, ERROR,
-            HILOG_COMM_ERROR("[InjectInterruptToAudioZone]zoneClientManager or interruptService is nullptr"));
-        CHECK_AND_CALL_FUNC_RETURN_RET(CheckIsZoneValid(zoneId), ERROR,
-            HILOG_COMM_ERROR("[InjectInterruptToAudioZone]zone id %{public}d is not valid", zoneId));
+        HILOG_EVENT_AND_RETURN_RET(zoneClientManager_ != nullptr && interruptService_ != nullptr, ERROR,
+            AUDIO_SILENT_POLICY_START_FAIL_INJECTINTERRUPTTOAUDIOZONE,
+            "[InjectInterruptToAudioZone]zoneClientManager or interruptService is nullptr");
+        HILOG_EVENT_AND_RETURN_RET(CheckIsZoneValid(zoneId), ERROR,
+            AUDIO_SILENT_POLICY_START_FAIL_INJECTINTERRUPTTOAUDIOZONE,
+            "[InjectInterruptToAudioZone]zone id %{public}d is not valid", zoneId);
         tmp = interruptService_;
     }
     
-    CHECK_AND_CALL_FUNC_RETURN_RET(tmp != nullptr, ERROR,
-        HILOG_COMM_ERROR("[InjectInterruptToAudioZone]interruptService_ tmp is nullptr"));
+    HILOG_EVENT_AND_RETURN_RET(tmp != nullptr, ERROR,
+        AUDIO_SILENT_POLICY_START_FAIL_INJECTINTERRUPTTOAUDIOZONE,
+        "[InjectInterruptToAudioZone]interruptService_ tmp is nullptr");
     auto reporters = AudioZoneInterruptReporter::CreateReporter(zoneId, tmp, zoneClientManager_,
         AudioZoneInterruptReason::REMOTE_INJECT, interrupts);
     int32_t ret;

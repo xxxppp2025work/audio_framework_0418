@@ -45,6 +45,7 @@
 #include "iaudio_process.h"
 #include "process_cb_stub.h"
 #include "istandard_audio_service.h"
+#include "audio_silent.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -400,8 +401,8 @@ std::shared_ptr<AudioProcessInClient> AudioProcessInClient::Create(const AudioPr
     CHECK_AND_RETURN_RET_LOG(config.audioMode != AUDIO_MODE_PLAYBACK || ret, nullptr,
         "CheckIfSupport failed!");
     sptr<IStandardAudioService> gasp = AudioProcessInClientInner::GetAudioServerProxy();
-    CHECK_AND_CALL_FUNC_RETURN_RET(gasp != nullptr, nullptr,
-        HILOG_COMM_ERROR("[Create]Create failed, can not get service."));
+    HILOG_EVENT_AND_RETURN_RET(gasp != nullptr, nullptr,
+        AUDIO_SILENT_SERVER_CREATE_FAIL_CREATE, "[Create]Create failed, can not get service.");
     AudioProcessConfig resetConfig = config;
     bool isVoipMmap = AudioStreamCommon::IsVoipMmap(config.rendererInfo.streamUsage, config.capturerInfo.sourceType);
 
@@ -882,8 +883,8 @@ int32_t AudioProcessInClientInner::ReadFromProcessClient() const
 // the buffer will be used by client
 int32_t AudioProcessInClientInner::GetBufferDesc(BufferDesc &bufDesc) const
 {
-    CHECK_AND_CALL_FUNC_RETURN_RET(isInited_, ERR_ILLEGAL_STATE,
-        HILOG_COMM_ERROR("[GetBufferDesc]not inited!"));
+    HILOG_EVENT_AND_RETURN_RET(isInited_, ERR_ILLEGAL_STATE,
+        AUDIO_SILENT_SERVER_CREATE_FAIL_GETBUFFERDESC, "[GetBufferDesc]not inited!");
     Trace trace("AudioProcessInClient::GetBufferDesc");
 
     if (processConfig_.audioMode == AUDIO_MODE_RECORD) {

@@ -50,6 +50,7 @@
 #include "audio_safe_block_queue.h"
 #include "istandard_audio_service.h"
 #include "app_bundle_manager.h"
+#include "audio_silent.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -205,27 +206,28 @@ int32_t CapturerInClientInner::SetAudioStreamInfo(const AudioStreamParams info,
          nullptr, nullptr, AUDIO_XCOLLIE_FLAG_LOG);
 
     if (capturerInfo_.sourceType == SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT) {
-        CHECK_AND_CALL_FUNC_RETURN_RET(IAudioStream::GetByteSizePerFrameWithEc(info, sizePerFrameInByte_) == SUCCESS,
-            ERROR_INVALID_PARAM,
-            HILOG_COMM_ERROR("[SetAudioStreamInfo]GetByteSizePerFrameWithEc failed with invalid params"));
+        HILOG_EVENT_AND_RETURN_RET(IAudioStream::GetByteSizePerFrameWithEc(info, sizePerFrameInByte_) == SUCCESS,
+            ERROR_INVALID_PARAM, AUDIO_SILENT_SERVER_CREATE_FAIL_SETAUDIOSTREAMINFO,
+            "[SetAudioStreamInfo]GetByteSizePerFrameWithEc failed with invalid params");
     } else {
-        CHECK_AND_CALL_FUNC_RETURN_RET(IAudioStream::GetByteSizePerFrame(info, sizePerFrameInByte_) == SUCCESS,
-            ERROR_INVALID_PARAM,
-            HILOG_COMM_ERROR("[SetAudioStreamInfo]GetByteSizePerFrame failed with invalid params"));
+        HILOG_EVENT_AND_RETURN_RET(IAudioStream::GetByteSizePerFrame(info, sizePerFrameInByte_) == SUCCESS,
+            ERROR_INVALID_PARAM, AUDIO_SILENT_SERVER_CREATE_FAIL_SETAUDIOSTREAMINFO,
+            "[SetAudioStreamInfo]GetByteSizePerFrame failed with invalid params");
     }
     
     if (state_ != NEW) {
         AUDIO_INFO_LOG("State is %{public}d, not new, release existing stream and recreate.", state_.load());
         int32_t ret = DeinitIpcStream();
-        CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, ret,
-            HILOG_COMM_ERROR("[SetAudioStreamInfo]release existing stream failed."));
+        HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ret,
+            AUDIO_SILENT_SERVER_CREATE_FAIL_SETAUDIOSTREAMINFO, "[SetAudioStreamInfo]release existing stream failed.");
     }
 
     streamParams_ = info; // keep it for later use
     paramsIsSet_ = true;
     int32_t initRet = InitIpcStream(config);
-    CHECK_AND_CALL_FUNC_RETURN_RET(initRet == SUCCESS, initRet,
-        HILOG_COMM_ERROR("[SetAudioStreamInfo]Init stream failed: %{public}d", initRet));
+    HILOG_EVENT_AND_RETURN_RET(initRet == SUCCESS, initRet,
+        AUDIO_SILENT_SERVER_CREATE_FAIL_SETAUDIOSTREAMINFO,
+        "[SetAudioStreamInfo]Init stream failed: %{public}d", initRet);
     state_ = PREPARED;
     logUtilsTag_ = "[" + std::to_string(sessionId_) + "]NormalCapturer";
 
@@ -514,8 +516,8 @@ int32_t CapturerInClientInner::InitIpcStream(const AudioPlaybackCaptureConfig &f
     AudioProcessConfig config = ConstructConfig();
 
     sptr<IStandardAudioService> gasp = CapturerInClientInner::GetAudioServerProxy();
-    CHECK_AND_CALL_FUNC_RETURN_RET(gasp != nullptr, ERR_OPERATION_FAILED,
-        HILOG_COMM_ERROR("[InitIpcStream]Create failed, can not get service."));
+    HILOG_EVENT_AND_RETURN_RET(gasp != nullptr, ERR_OPERATION_FAILED,
+        AUDIO_SILENT_SERVER_CREATE_FAIL_INITIPCSTREAM, "[InitIpcStream]Create failed, can not get service.");
     int32_t errorCode = 0;
     sptr<IRemoteObject> ipcProxy = nullptr;
     gasp->CreateAudioProcess(config, errorCode, filterConfig, ipcProxy);

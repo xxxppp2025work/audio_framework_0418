@@ -27,6 +27,7 @@
 #include "core_service_handler.h"
 #include "policy_handler.h"
 #include "audio_engine_log.h"
+#include "audio_silent.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -55,8 +56,8 @@ int32_t HpaeAdapterManager::CreateRender(AudioProcessConfig processConfig, std::
     AUDIO_INFO_LOG("Create [%{public}d] type renderer:[%{public}u]", managerType_, sessionId);
     std::string deviceName = "";
     int32_t ret = GetDeviceNameForConnect(processConfig, processConfig.originalSessionId, deviceName);
-    CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, ERROR_INVALID_PARAM,
-        HILOG_COMM_ERROR("[CreateRender]get devicename err: %{public}d", ret));
+    HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ERROR_INVALID_PARAM,
+        AUDIO_SILENT_ENGINE_CREATE_FAIL_CREATERENDER, "[CreateRender]get devicename err: %{public}d", ret);
     if (managerType_ != DUP_PLAYBACK && managerType_ != DUAL_PLAYBACK) {
         deviceName = CoreServiceHandler::GetInstance().GetModuleNameBySessionId(sessionId);
     }
@@ -221,8 +222,8 @@ int32_t HpaeAdapterManager::CreateCapturer(AudioProcessConfig processConfig, std
 
     std::string deviceName = "";
     int32_t ret = GetDeviceNameForConnect(processConfig, processConfig.originalSessionId, deviceName);
-    CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, ERROR_INVALID_PARAM,
-        HILOG_COMM_ERROR("[CreateRender]get devicename err: %{public}d", ret));
+    HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ERROR_INVALID_PARAM,
+        AUDIO_SILENT_ENGINE_CREATE_FAIL_CREATERENDER, "[CreateRender]get devicename err: %{public}d", ret);
     SourceType &sourceType = processConfig.capturerInfo.sourceType;
     if (sourceType != SOURCE_TYPE_PLAYBACK_CAPTURE &&
         sourceType != SOURCE_TYPE_REMOTE_CAST &&
@@ -235,8 +236,8 @@ int32_t HpaeAdapterManager::CreateCapturer(AudioProcessConfig processConfig, std
     }
     // HpaeAdapterManager is solely responsible for creating paStream objects
     std::shared_ptr<ICapturerStream> capturerStream = CreateCapturerStream(processConfig, deviceName);
-    CHECK_AND_CALL_FUNC_RETURN_RET(capturerStream != nullptr, ERR_DEVICE_INIT,
-        HILOG_COMM_ERROR("[CreateCapturer]Failed to init pa stream"));
+    HILOG_EVENT_AND_RETURN_RET(capturerStream != nullptr, ERR_DEVICE_INIT,
+        AUDIO_SILENT_ENGINE_CREATE_FAIL_CREATECAPTURER, "[CreateCapturer]Failed to init pa stream");
     capturerStream->SetStreamIndex(sessionId);
     std::lock_guard<std::mutex> lock(streamMapMutex_);
     capturerStreamMap_[sessionId] = capturerStream;
