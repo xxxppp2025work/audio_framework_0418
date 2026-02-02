@@ -1191,6 +1191,7 @@ int32_t RendererInServer::StartInner()
     ret = CoreServiceHandler::GetInstance().UpdateSessionOperation(streamIndex_, SESSION_OPERATION_START);
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ret,
         AUDIO_SILENT_SERVER_CREATE_FAIL_STARTINNER, "[StartInner]Policy start client failed, reason: %{public}d", ret);
+
     // Bluetooth connection may take a long time, which may cause the data before and after the connection
     // are not continuous, resulting in pop sounds. To avoid the problem,
     // WaitForDataConnection() needs to be called after UpdateSessionOperation(), where device is activated,

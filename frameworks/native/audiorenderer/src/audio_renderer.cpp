@@ -2468,8 +2468,8 @@ bool AudioRendererPrivate::GenerateNewStream(IAudioStream::StreamClass targetCla
         streamDesc->routeFlag_ = AUDIO_FLAG_NONE;
         int32_t ret = AudioPolicyManager::GetInstance().CreateRendererClient(streamDesc, flag,
             switchInfo.params.originalSessionId, networkId);
-        CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, false,
-            HILOG_COMM_ERROR("[GenerateNewStream]CreateRendererClient failed"));
+        HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, false,
+            AUDIO_SILENT_SERVER_CREATE_FAIL_GENERATENEWSTREAM, "[GenerateNewStream]CreateRendererClient failed");
         UpdateAudioStreamParamsByStreamDescriptor(switchInfo.params, streamDesc);
 
         newAudioStream = IAudioStream::GetPlaybackStream(IAudioStream::PA_STREAM, switchInfo.params,

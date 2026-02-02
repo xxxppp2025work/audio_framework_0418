@@ -584,18 +584,20 @@ int32_t FastAudioRenderSink::PrepareMmapBuffer(void)
     CHECK_AND_RETURN_RET_LOG(audioRender_ != nullptr, ERR_INVALID_HANDLE, "render is nullptr");
 
     int32_t ret = audioRender_->ReqMmapBuffer(audioRender_, reqBufferFrameSize, &desc);
-    HILOG_EVENT_AND_RETURN_RET(desc.totalBufferFrames >= 0 && desc.transferFrameSize >= 0 &&
-        desc.transferFrameSize <= periodFrameMaxSize, ERR_OPERATION_FAILED,
-    AUDIO_SILENT_SERVER_CREATE_FAIL_PREPAREMMAPBUFFER,
-        "[PrepareMmapBuffer]invalid value, totalBufferFrames: [%{public}d], transferFrameSize: [%{public}d]",
-        desc.totalBufferFrames, desc.transferFrameSize);
+    HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ERR_OPERATION_FAILED,
+        AUDIO_SILENT_SERVER_CREATE_FAIL_PREPAREMMAPBUFFER,
+        "[PrepareMmapBuffer]request mmap buffer fail, ret: %{public}d", ret);
+    AUDIO_INFO_LOG("memoryAddress: [%{private}p], memoryFd: [%{public}d], totalBufferFrames: [%{public}d], "
+        "transferFrameSize: [%{public}d], isShareable: [%{public}d], offset: [%{public}d]", desc.memoryAddress,
+        desc.memoryFd, desc.totalBufferFrames, desc.transferFrameSize, desc.isShareable, desc.offset);
 
     bufferFd_ = desc.memoryFd; // fcntl(fd, 1030, 3) after dup?
     int32_t periodFrameMaxSize = 1920000; // 192khz * 10s
-    CHECK_AND_CALL_FUNC_RETURN_RET(desc.totalBufferFrames >= 0 && desc.transferFrameSize >= 0 &&
+    HILOG_EVENT_AND_RETURN_RET(desc.totalBufferFrames >= 0 && desc.transferFrameSize >= 0 &&
         desc.transferFrameSize <= periodFrameMaxSize, ERR_OPERATION_FAILED,
-        HILOG_COMM_ERROR("[PrepareMmapBuffer]invalid value, totalBufferFrames: [%{public}d], "
-            "transferFrameSize: [%{public}d]", desc.totalBufferFrames, desc.transferFrameSize));
+        AUDIO_SILENT_SERVER_CREATE_FAIL_PREPAREMMAPBUFFER,
+        "[PrepareMmapBuffer]invalid value, totalBufferFrames: [%{public}d], transferFrameSize: [%{public}d]",
+    desc.totalBufferFrames, desc.transferFrameSize);
 
     frameSizeInByte_ = PcmFormatToBit(attr_.format) * attr_.channel / PCM_8_BIT;
     bufferTotalFrameSize_ = static_cast<uint32_t>(desc.totalBufferFrames); // 1440 ~ 3840

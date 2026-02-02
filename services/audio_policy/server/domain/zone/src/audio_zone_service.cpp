@@ -368,8 +368,8 @@ int32_t AudioZoneService::AddKeyToAudioZone(int32_t zoneId, int32_t uid,
         tmp = interruptService_;
     }
 
-    CHECK_AND_CALL_FUNC_RETURN_RET(tmp != nullptr, ERROR,
-        HILOG_COMM_ERROR("[AddKeyToAudioZone]interruptService_ tmp is nullptr"));
+    HILOG_EVENT_AND_RETURN_RET(tmp != nullptr, ERROR,
+        AUDIO_SILENT_POLICY_START_FAIL_ADDKEYTOAUDIOZONE, "[AddKeyToAudioZone]interruptService_ tmp is nullptr");
     
     auto reporter = AudioZoneInterruptReporter::CreateReporter(tmp,
         zoneClientManager_, AudioZoneInterruptReason::BIND_APP_TO_ZONE);
