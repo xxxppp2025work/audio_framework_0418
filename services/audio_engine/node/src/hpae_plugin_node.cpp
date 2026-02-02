@@ -12,6 +12,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#ifndef LOG_TAG
+#define LOG_TAG "HpaePluginNode"
+#endif
+
 #include "hpae_plugin_node.h"
 #include "audio_errors.h"
 #include "audio_utils.h"
@@ -24,6 +28,8 @@ HpaePluginNode::HpaePluginNode(HpaeNodeInfo& nodeInfo)
     outputStream_(this), enableProcess_(true), silenceData_(pcmBufferInfo_)
       
 {
+    AUDIO_INFO_LOG("NodeId:%{public}u,rate:%{public}u,channle:%{public}u", nodeInfo.nodeId,
+        nodeInfo.samplingRate, nodeInfo.channels);
     silenceData_.Reset();
     silenceData_.SetBufferValid(false);
     silenceData_.SetBufferSilence(true);
