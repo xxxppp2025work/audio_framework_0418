@@ -367,29 +367,81 @@ ohos_unittest("audio_stream_monitor_unit_test") {
   ]
 }
 
-ohos_unittest("audio_service_unit_test") {
+audio_service_client_unittest_include_dirs = [
+  "../../../../interfaces/inner_api/native/audiomanager/include",
+  "../../../../frameworks/native/audiopolicy/include",
+  "../../../../frameworks/native/audioutils/include",
+]
+
+audio_service_common_unittest_include_dirs = [
+  "../../../../services/audio_service/common/include/limiter",
+  "../../../../services/audio_service/common/include/dfx",
+  "../../../../services/audio_service/common/src",
+  "../../../../services/audio_service/common/src/limiter",
+  "../../../../frameworks/native/audioutils/include",
+]
+
+audio_service_server_unittest_include_dirs = []
+
+audio_service_client_unittest_deps = [
+  "../../../../frameworks/native/audioutils:audio_utils",
+  "../../../../services/audio_service:audio_client",
+  "../../../../services/audio_service:audio_bundle_dapater",
+  "../../../../services/audio_service:audio_engine_manager",
+  "../../../../services/audio_service:audio_policy_manager",
+  "../../../../services/audio_service:audio_stream_client",
+  "../../../../services/audio_service:audio_common",
+]
+
+audio_service_common_unittest_deps = [
+  "../../../../frameworks/native/audioutils:audio_utils",
+  "../../../../services/audio_service:audio_bundle_dapater",
+  "../../../../services/audio_service:audio_common",
+]
+
+audio_service_server_unittest_deps = [
+  "../../../../services/audio_service:audio_bundle_dapater",
+  "../../../../services/audio_service:audio_common",
+  "../../../../services/audio_service:audio_process_service",
+  "../../../../services/audio_service:audio_service_static",
+]
+
+audio_service_unittest_external_deps = [
+  "access_token:libaccesstoken_sdk",
+  "access_token:libnativetoken_shared",
+  "access_token:libprivacy_sdk",
+  "c_utils:utils",
+  "eventhandler:libeventhandler",
+  "googletest:gtest",
+  "googletest:gmock",
+  "hilog:libhilog",
+  "ipc:ipc_single",
+  "ipc:ipc_core",
+  "qos_manager:concurrent_task_client",
+  "safwk:system_ability_fwk",
+  "samgr:samgr_proxy",
+  "access_token:libtokensetproc_shared",
+  "resource_schedule_service:ressched_client",
+]
+
+audio_service_unittest_cflags = [
+  "-DDEBUG_DIRECT_USE_HDI",
+  "-fno-access-control",
+]
+
+audio_service_unittest_sanitize = {
+  blocklist = "${audio_framework_root}/cfi_blocklist.txt"
+  cfi = true
+  cfi_cross_dso = true
+  debug = false
+}
+
+ohos_unittest("audio_service_client_unit_test") {
   module_out_path = module_output_path
 
   configs = [ ":module_private_config" ]
 
-  include_dirs = [
-    "../../../../services/audio_service/common/include",
-    "../../../../services/audio_service/common/include/limiter",
-    "../../../../services/audio_service/common/include/dfx",
-    "../../../../services/audio_service/common/src",
-    "../../../../services/audio_service/common/src/limiter",
-    "../../../../services/audio_service/server/include",
-    "../../../../interfaces/inner_api/native/audiocommon/include",
-    "../../../../interfaces/inner_api/native/audiomanager/include",
-    "../../../../frameworks/native/audioinnercall/include",
-    "../../../../frameworks/native/audiopolicy/include",
-    "../../../../frameworks/native/hdiadapter_new/include",
-    "../../../../frameworks/native/playbackcapturer/include",
-    "../../../../frameworks/native/audioclock/include",
-    "../../../../services/audio_policy/server/include",
-    "../../../../services/audio_engine/manager/include",
-    "../../../../services/audio_engine/plugin/resample/include",
-  ]
+  include_dirs = audio_service_client_unittest_include_dirs
 
   sources = [
     "./client/audio_stream_manager_unit_test.cpp",
@@ -397,14 +449,6 @@ ohos_unittest("audio_service_unit_test") {
     "./client/audio_wakeup_manager_unit_test.cpp",
     "./client/audio_workgroup_manager_unit_test.cpp",
     "./client/audio_session_manager_unit_test.cpp",
-    "./common/audio_common_converter_unit_test.cpp",
-    "./common/audio_down_mix_stereo_unit_test.cpp",
-    "./common/audio_volume_unit_test.cpp",
-    "./common/limiter_unit_test/audio_limiter_adapter_unit_test.cpp",
-    "./common/limiter_unit_test/audio_limiter_manager_unit_test.cpp",
-    "./common/limiter_unit_test/audio_limiter_unit_test.cpp",
-    "./common/volume_tools_unit_test.cpp",
-    "./server/audio_server_unit_test.cpp",
     "./client/i_audio_stream_unit_test.cpp",
     "./client/audio_manager_listener_stub_unit_test.cpp",
   ]
@@ -413,52 +457,110 @@ ohos_unittest("audio_service_unit_test") {
     sources += [ "./client/fast_audio_stream_unit_test.cpp" ]
   }
 
-  deps = [
-    "../../../../frameworks/native/audioclock:audio_clock",
-    "../../../../frameworks/native/audioeffect:audio_effect",
-    "../../../../frameworks/native/audioschedule:audio_schedule",
-    "../../../../frameworks/native/audioutils:audio_utils",
-    "../../../../services/audio_policy:audio_foundation",
-    "../../../../services/audio_service:audio_client",
-    "../../../../services/audio_service:audio_engine_manager",
-    "../../../../services/audio_service:audio_policy_manager",
-    "../../../../services/audio_service:audio_stream_client",
-    "../../../../services/audio_service:audio_common",
-    "../../../../services/audio_service:audio_process_service",
-    "../../../../services/audio_service:audio_service_static",
-  ]
+  deps = audio_service_client_unittest_deps
 
-  cflags = [
-    "-DDEBUG_DIRECT_USE_HDI",
-    "-fno-access-control",
-  ]
+  cflags = audio_service_unittest_cflags
 
   cflags_cc = [ "-std=c++20" ]
 
-  sanitize = {
-    blocklist = "${audio_framework_root}/cfi_blocklist.txt"
-    cfi = true
-    cfi_cross_dso = true
-    debug = false
+  sanitize = audio_service_unittest_sanitize
+
+  external_deps = audio_service_unittest_external_deps
+
+  defines = []
+  if (audio_framework_feature_low_latency) {
+    defines += [ "SUPPORT_LOW_LATENCY" ]
   }
 
-  external_deps = [
-    "access_token:libaccesstoken_sdk",
-    "access_token:libnativetoken_shared",
-    "access_token:libprivacy_sdk",
-    "c_utils:utils",
-    "eventhandler:libeventhandler",
-    "googletest:gtest",
-    "googletest:gmock",
-    "hilog:libhilog",
-    "ipc:ipc_single",
-    "ipc:ipc_core",
-    "qos_manager:concurrent_task_client",
-    "safwk:system_ability_fwk",
-    "samgr:samgr_proxy",
-    "access_token:libtokensetproc_shared", 
-    "resource_schedule_service:ressched_client",
+  if (audio_framework_feature_inner_capturer) {
+    deps +=
+        [ "../../../../frameworks/native/playbackcapturer:playback_capturer" ]
+    defines += [ "HAS_FEATURE_INNERCAPTURER" ]
+  }
+
+  if (audio_framework_feature_call_manager_enable) {
+    external_deps += [
+      "call_manager:tel_call_manager_api",
+      "ability_base:want",
+    ]
+    defines += [ "FEATURE_CALL_MANAGER" ]
+  }
+
+  if (audio_framework_feature_multi_alarm_level) {
+    defines += [ "MULTI_ALARM_LEVEL" ]
+  }
+}
+
+ohos_unittest("audio_service_common_unit_test") {
+  module_out_path = module_output_path
+
+  configs = [ ":module_private_config" ]
+
+  include_dirs = audio_service_common_unittest_include_dirs
+
+  sources = [
+    "./common/app_bundle_manager_unit_test.cpp",
+    "./common/audio_common_converter_unit_test.cpp",
+    "./common/audio_down_mix_stereo_unit_test.cpp",
+    "./common/audio_volume_unit_test.cpp",
+    "./common/limiter_unit_test/audio_limiter_adapter_unit_test.cpp",
+    "./common/limiter_unit_test/audio_limiter_manager_unit_test.cpp",
+    "./common/limiter_unit_test/audio_limiter_unit_test.cpp",
+    "./common/volume_tools_unit_test.cpp",
   ]
+
+  deps = audio_service_common_unittest_deps
+
+  cflags = audio_service_unittest_cflags
+
+  cflags_cc = [ "-std=c++20" ]
+
+  sanitize = audio_service_unittest_sanitize
+
+  external_deps = audio_service_unittest_external_deps
+
+  defines = []
+  if (audio_framework_feature_low_latency) {
+    defines += [ "SUPPORT_LOW_LATENCY" ]
+  }
+
+  if (audio_framework_feature_inner_capturer) {
+    deps +=
+        [ "../../../../frameworks/native/playbackcapturer:playback_capturer" ]
+    defines += [ "HAS_FEATURE_INNERCAPTURER" ]
+  }
+
+  if (audio_framework_feature_call_manager_enable) {
+    external_deps += [
+      "call_manager:tel_call_manager_api",
+      "ability_base:want",
+    ]
+    defines += [ "FEATURE_CALL_MANAGER" ]
+  }
+
+  if (audio_framework_feature_multi_alarm_level) {
+    defines += [ "MULTI_ALARM_LEVEL" ]
+  }
+}
+
+ohos_unittest("audio_service_server_unit_test") {
+  module_out_path = module_output_path
+
+  configs = [ ":module_private_config" ]
+
+  include_dirs = audio_service_server_unittest_include_dirs
+
+  sources = [ "./server/audio_server_unit_test.cpp" ]
+
+  deps = audio_service_server_unittest_deps
+
+  cflags = audio_service_unittest_cflags
+
+  cflags_cc = [ "-std=c++20" ]
+
+  sanitize = audio_service_unittest_sanitize
+
+  external_deps = audio_service_unittest_external_deps
 
   defines = []
   if (audio_framework_feature_low_latency) {

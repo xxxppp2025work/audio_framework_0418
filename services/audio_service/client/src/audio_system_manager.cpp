@@ -18,7 +18,6 @@
 
 #include "audio_system_manager.h"
 
-#include "app_bundle_manager.h"
 #include "audio_common_log.h"
 #include "audio_errors.h"
 #include "audio_type_convert.h"
@@ -70,11 +69,6 @@ int32_t AudioSystemManager::UnregisterRendererDataTransferCallback(
 int32_t AudioSystemManager::SetRingerMode(AudioRingerMode ringMode)
 {
     return AudioSystemClientPolicyManager::GetInstance().SetRingerMode(ringMode);
-}
-
-std::string AudioSystemManager::GetSelfBundleName(int32_t uid)
-{
-    return AppBundleManager::GetSelfBundleName(uid);
 }
 
 AudioRingerMode AudioSystemManager::GetRingerMode()
@@ -708,11 +702,6 @@ int32_t AudioSystemManager::UpdateStreamState(const int32_t clientUid,
     StreamSetState streamSetState, StreamUsage streamUsage)
 {
     return AudioSystemClientPolicyManager::GetInstance().UpdateStreamState(clientUid, streamSetState, streamUsage);
-}
-
-std::string AudioSystemManager::GetSelfBundleName()
-{
-    return AppBundleManager::GetSelfBundleName();
 }
 
 int32_t AudioSystemManager::SetDeviceAbsVolumeSupported(const std::string &macAddress, const bool support,
