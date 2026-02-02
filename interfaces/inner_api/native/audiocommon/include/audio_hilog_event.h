@@ -49,29 +49,29 @@ enum AUDIO_ISSUE_TYPE : uint8_t {
 };
 	 
 static inline std::map<AUDIO_ISSUE_TYPE, Media::MediaMonitor::EventId> audioIssueMap = {
-    {SILENT_ISSUE,             Media::MediaMonitor::EventId::AUDIO_SELIENT_EVENT},
+    {SILENT_ISSUE,             Media::MediaMonitor::EventId::AUDIO_SILENT_EVENT},
 };
 
 #define HILOG_AND_RETURN_RET(cond, ret, fmt, ...)                                       \
     do {                                                                                \
         if (!(cond)) {                                                                  \
-        HILOG_COMM_ERROR(fmt, ##__VA_ARGS__);                                           \
-        return ret;                                                                     \
-    }                                                                                   \
-} while (0)
+            HILOG_COMM_ERROR(fmt, ##__VA_ARGS__);                                           \
+            return ret;                                                                     \
+        }                                                                                   \
+    } while (0)
 
 #define HILOG_AND_RETURN(cond, fmt, ...)                                                \
     do {                                                                                \
         if (!(cond)) {                                                                  \
-        HILOG_COMM_ERROR(fmt, ##__VA_ARGS__);                                           \
-        return;                                                                         \
-    }                                                                                   \
-} while (0)
+            HILOG_COMM_ERROR(fmt, ##__VA_ARGS__);                                           \
+            return;                                                                         \
+        }                                                                                   \
+    } while (0)
 
 #define AUDIO_ISSUE_EVENT(code, fmt, ...)                                               \
 {                                                                                       \
     {                                                                                   \
-        AUDIO_ISSUE_TYPE type = static_cast<AUDIO_ISSUE_TYPE>(code & 0xFF000000 >> 24); \
+        AUDIO_ISSUE_TYPE type = static_cast<AUDIO_ISSUE_TYPE>((code & 0xFF000000) >> 24); \
         std::shared_ptr<Media::MediaMonitor::EventBean> bean =                          \
         std::make_shared<Media::MediaMonitor::EventBean>(                               \
             Media::MediaMonitor::ModuleId::AUDIO,                                       \
