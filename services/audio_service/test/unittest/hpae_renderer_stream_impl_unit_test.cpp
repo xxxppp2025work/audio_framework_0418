@@ -448,7 +448,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_GetLatencyWithFlag_005, TestSi
     EXPECT_NE(unit, nullptr);
     unit->firstStreamDataReceived_.store(true, std::memory_order_release);
     {
-        std::unique_lock<std::shared_mutex> lock(unit->latencyMutex_);
+        std::unique_lock<std::shared_mutex> lock(unit->streamStateMutex_);
         unit->latency_ = 1234;
     }
     uint64_t latency = 0;

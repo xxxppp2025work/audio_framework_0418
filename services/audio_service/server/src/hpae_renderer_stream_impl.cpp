@@ -260,7 +260,7 @@ int32_t HpaeRendererStreamImpl::GetStreamFramesWritten(uint64_t &framesWritten)
 
 int32_t HpaeRendererStreamImpl::GetCurrentTimeStamp(uint64_t &timestamp)
 {
-    std::shared_lock<std::shared_mutex> lock(latencyMutex_);
+    std::shared_lock<std::shared_mutex> lock(streamStateMutex_);
     timestamp = timestamp_[Timestamp::Timestampbase::MONOTONIC];
     return SUCCESS;
 }
@@ -270,7 +270,7 @@ uint32_t HpaeRendererStreamImpl::GetA2dpOffloadLatency()
     std::string deviceClass;
     std::string deviceNetId;
     {
-        std::shared_lock<std::shared_mutex> lock(latencyMutex_);
+        std::shared_lock<std::shared_mutex> lock(streamStateMutex_);
         deviceClass = deviceClass_;
         deviceNetId = deviceNetId_;
     }
@@ -318,7 +318,7 @@ int32_t HpaeRendererStreamImpl::GetSinkLatencyInner(uint32_t &sinkLatency)
     std::string deviceClass;
     std::string deviceNetId;
     {
-        std::shared_lock<std::shared_mutex> lock(latencyMutex_);
+        std::shared_lock<std::shared_mutex> lock(streamStateMutex_);
         deviceClass = deviceClass_;
         deviceNetId = deviceNetId_;
         if (offloadEnable_) {
@@ -349,7 +349,7 @@ int32_t HpaeRendererStreamImpl::GetRemoteOffloadSpeedPosition(uint64_t &framePos
     std::string currentDeviceClass;
     std::string currentDeviceNetId;
     {
-        std::lock_guard<std::mutex> lock(firstStreamDataMutex_);
+        std::lock_guard<std::mutex> lock(streamStateMutex_);
         currentDeviceClass = deviceClass_;
         currentDeviceNetId = deviceNetId_;
     }
@@ -368,8 +368,8 @@ int32_t HpaeRendererStreamImpl::GetRemoteOffloadSpeedPosition(uint64_t &framePos
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "get latency fail");
 
     // Here, latency and sampling count are calculated, and latency is exposed to the client as 0.
-    std::shared_lock<std::shared_mutex> lock(latencyMutex_);
-    // latencyMutex_ begin
+    std::shared_lock<std::shared_mutex> lock(streamStateMutex_);
+    // streamStateMutex_ begin
     latency = static_cast<uint64_t>(curLatencyUS) * usedSampleRate_ / AUDIO_US_PER_S;
 
     uint64_t frames = framesUS * usedSampleRate_ / AUDIO_US_PER_S;
@@ -380,7 +380,7 @@ int32_t HpaeRendererStreamImpl::GetRemoteOffloadSpeedPosition(uint64_t &framePos
     AUDIO_LIMIT_INFO_LOG(checkResult, "framesUS: %{public}" PRIu64 ", frames: %{public}" PRIu64
         ", framePosition: %{public}" PRIu64 ", curLatencyUS: %{public}u, latency: %{public}" PRIu64, framesUS, frames,
         framePosition, curLatencyUS, latency);
-    // latencyMutex_ end
+    // streamStateMutex_ end
     return SUCCESS;
 }
 
@@ -397,15 +397,15 @@ int32_t HpaeRendererStreamImpl::GetSpeedPosition(uint64_t &framePosition, uint64
     uint64_t latencyUs = 0;
     GetLatencyInner(timestamp, latencyUs, base);
 
-    std::shared_lock<std::shared_mutex> lock(latencyMutex_);
-    // latencyMutex_ begin
+    std::shared_lock<std::shared_mutex> lock(streamStateMutex_);
+    // streamStateMutex_ begin
     latencyUs += latency_;
     AUDIO_DEBUG_LOG("pipe latency: %{public}" PRIu64, latency_);
     framePosition = lastHdiFramePosition_ + framePosition_ - lastFramePosition_;
     uint64_t mutePaddingFrames = mutePaddingFrames_.load();
     framePosition = (framePosition > mutePaddingFrames) ? (framePosition - mutePaddingFrames) : 0;
     latency = latencyUs * static_cast<uint64_t>(usedSampleRate_) / AUDIO_US_PER_S;
-    // latencyMutex_ end
+    // streamStateMutex_ end
     positionData.framePosition = framePosition;
     positionData.timestamp = timestamp;
     positionData.latency = latency;
@@ -422,8 +422,8 @@ int32_t HpaeRendererStreamImpl::GetCurrentPosition(uint64_t &framePosition, uint
     auto &positionData = currentPositionData_[baseUsed];
     uint64_t latencyUs = 0;
     GetLatencyInner(timestamp, latencyUs, base);
-    std::shared_lock<std::shared_mutex> lock(latencyMutex_);
-    // latencyMutex_ begin
+    std::shared_lock<std::shared_mutex> lock(streamStateMutex_);
+    // streamStateMutex_ begin
     latencyUs += latency_;
     AUDIO_DEBUG_LOG("pipe latency: %{public}" PRIu64, latency_);
     latency = latencyUs * static_cast<uint64_t>(usedSampleRate_) / AUDIO_US_PER_S;
@@ -434,7 +434,7 @@ int32_t HpaeRendererStreamImpl::GetCurrentPosition(uint64_t &framePosition, uint
         PRINT_TIMESTAMP_INTERVAL_NS);
     AUDIO_LIMIT_INFO_LOG(checkResult, "Latency info: framePosition: %{public}" PRIu64 ", latency %{public}" PRIu64,
         framePosition, latency);
-    // latencyMutex_ end
+    // streamStateMutex_ end
     positionData.framePosition = framePosition;
     positionData.timestamp = timestamp;
     positionData.latency = latency;
@@ -448,12 +448,12 @@ int32_t HpaeRendererStreamImpl::GetLatency(uint64_t &latency)
     std::shared_ptr<IAudioRenderSink> audioRendererSink;
     int32_t base = Timestamp::Timestampbase::MONOTONIC;
     GetLatencyInner(timestamp, latency, base);
-    std::shared_lock<std::shared_mutex> lock(latencyMutex_);
-    // latencyMutex_ begin
+    std::shared_lock<std::shared_mutex> lock(streamStateMutex_);
+    // streamStateMutex_ begin
     latency += latency_;
     bool checkResult = ClockTime::CheckTimeInterval(lastLogTimestampArr_[GET_LATENCY], PRINT_TIMESTAMP_INTERVAL_NS);
     AUDIO_LIMIT_INFO_LOG(checkResult, "pipe latency: %{public}" PRIu64, latency_);
-    // latencyMutex_ end
+    // streamStateMutex_ end
     return SUCCESS;
 }
 
@@ -501,11 +501,11 @@ int32_t HpaeRendererStreamImpl::GetLatencyWithFlag(uint64_t &latency, LatencyFla
     }
 
     if (needEngine) {
-        std::shared_lock<std::shared_mutex> lock(latencyMutex_);
-        // latencyMutex_ begin
+        std::shared_lock<std::shared_mutex> lock(streamStateMutex_);
+        // streamStateMutex_ begin
         retLatency += latency_;
         AUDIO_DEBUG_LOG("pipe latency: %{public}" PRIu64, latency_);
-        // latencyMutex_ begin
+        // streamStateMutex_ begin
     }
 
     latency = retLatency;
@@ -645,7 +645,7 @@ bool HpaeRendererStreamImpl::InitLatencyInfo(const AudioCallBackStreamInfo &call
 {
     bool needResetSinkLatencyFetcher = !firstStreamDataReceived_.load(std::memory_order_relaxed);
     {
-        std::unique_lock<std::shared_mutex> lock(latencyMutex_);
+        std::unique_lock<std::shared_mutex> lock(streamStateMutex_);
         OnDeviceClassChange(callBackStreamInfo);
         framePosition_ = callBackStreamInfo.framePosition;
         timestamp_ = callBackStreamInfo.timestamp;
@@ -818,7 +818,7 @@ int32_t HpaeRendererStreamImpl::OffloadSetVolume()
     std::string deviceClass;
     std::string deviceNetId;
     {
-        std::unique_lock<std::shared_mutex> lock(latencyMutex_);
+        std::unique_lock<std::shared_mutex> lock(streamStateMutex_);
         deviceClass = deviceClass_;
         deviceNetId = deviceNetId_;
     }
@@ -1133,7 +1133,7 @@ void HpaeRendererStreamImpl::UpdateInnerCapWriteState(bool isWriteFirst)
 
 void HpaeRendererStreamImpl::OnNotifyHdiData(const std::pair<uint64_t, TimePoint> &hdiPos)
 {
-    std::unique_lock<std::shared_mutex> lock(latencyMutex_);
+    std::unique_lock<std::shared_mutex> lock(streamStateMutex_);
     hdiPos_ = hdiPos;
 }
 } // namespace AudioStandard
