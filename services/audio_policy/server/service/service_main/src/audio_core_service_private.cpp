@@ -889,7 +889,7 @@ AudioIOHandle AudioCoreService::ReloadOrOpenAudioPort(int32_t engineFlag, AudioM
         HILOG_EVENT_AND_RETURN_RET(ioHandle != HDI_INVALID_ID, ERR_INVALID_HANDLE,
             AUDIO_SILENT_POLICY_START_FAIL_RELOADOROPENAUDIOPORT,
             "[ReloadOrOpenAudioPort]OpenAudioPort failed ioHandle[%{public}u]", ioHandle);
- 	    HILOG_EVENT_AND_RETURN_RET(paIndex != OPEN_PORT_FAILURE, ERR_OPERATION_FAILED,
+        HILOG_EVENT_AND_RETURN_RET(paIndex != OPEN_PORT_FAILURE, ERR_OPERATION_FAILED,
             AUDIO_SILENT_POLICY_START_FAIL_RELOADOROPENAUDIOPORT,
             "[ReloadOrOpenAudioPort]OpenAudioPort failed paId[%{public}u]", paIndex);
     }

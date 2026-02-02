@@ -164,7 +164,6 @@ void AudioService::ReleaseProcess(const std::string endpointName, const int32_t 
                 AUDIO_INFO_LOG("No need release endpoint: %{public}s", endpointName.c_str());
                 return true;
             });
-
             if (ret) {
                 return;
             }

@@ -23,7 +23,7 @@
 #include "audio_service_log.h"
 #include "audio_errors.h"
 #include "audio_schedule_guard.h"
-include "audio_silent.h"
+#include "audio_silent.h"
 
 namespace OHOS {
 namespace AudioStandard {

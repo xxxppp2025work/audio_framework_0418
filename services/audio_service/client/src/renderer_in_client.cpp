@@ -730,7 +730,7 @@ int32_t RendererInClientInner::WriteCacheData(uint8_t *buffer, size_t bufferSize
                 return (state_ != RUNNING) || CheckBufferNeedWrite();
             });
         CHECK_AND_RETURN_RET_LOG(state_ == RUNNING, ERR_ILLEGAL_STATE, "failed with state:%{public}d", state_.load());
-       HILOG_EVENT_AND_RETURN_RET(futexRes != FUTEX_TIMEOUT, ERROR, AUDIO_SILENT_SERVER_START_FAIL_WRITECACHEDATA,
+        HILOG_EVENT_AND_RETURN_RET(futexRes != FUTEX_TIMEOUT, ERROR, AUDIO_SILENT_SERVER_START_FAIL_WRITECACHEDATA,
             "[WriteCacheData]write data time out, mode is %{public}s", (offloadEnable_ ? "offload" : "normal"));
 
         uint64_t writePos = clientBuffer_->GetCurWriteFrame();

@@ -1026,7 +1026,7 @@ void OHAudioBufferBase::GetTimeStampInfo(uint64_t &position, uint64_t &timeStamp
 void OHAudioBufferBase::SetTimeStampInfo(uint64_t position, uint64_t timeStamp)
 {
     HILOG_EVENT_AND_RETURN(basicBufferInfo_ != nullptr,
-         UDIO_SILENT_SERVER_CREATE_FAIL_SETTIMESTAMPINFO, "[SetTimeStampInfo]basicBufferInfo_ is nullptr");
+        UDIO_SILENT_SERVER_CREATE_FAIL_SETTIMESTAMPINFO, "[SetTimeStampInfo]basicBufferInfo_ is nullptr");
     basicBufferInfo_->position.store(position);
     basicBufferInfo_->timeStamp.store(timeStamp);
 }

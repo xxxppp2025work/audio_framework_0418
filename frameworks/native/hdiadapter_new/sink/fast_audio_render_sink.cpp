@@ -597,7 +597,7 @@ int32_t FastAudioRenderSink::PrepareMmapBuffer(void)
         desc.transferFrameSize <= periodFrameMaxSize, ERR_OPERATION_FAILED,
         AUDIO_SILENT_SERVER_CREATE_FAIL_PREPAREMMAPBUFFER,
         "[PrepareMmapBuffer]invalid value, totalBufferFrames: [%{public}d], transferFrameSize: [%{public}d]",
-    desc.totalBufferFrames, desc.transferFrameSize);
+        desc.totalBufferFrames, desc.transferFrameSize);
 
     frameSizeInByte_ = PcmFormatToBit(attr_.format) * attr_.channel / PCM_8_BIT;
     bufferTotalFrameSize_ = static_cast<uint32_t>(desc.totalBufferFrames); // 1440 ~ 3840

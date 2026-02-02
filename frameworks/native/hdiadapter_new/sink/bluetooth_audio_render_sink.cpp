@@ -868,7 +868,7 @@ int32_t BluetoothAudioRenderSink::PrepareMmapBuffer(void)
     int32_t ret = audioRender_->attr.ReqMmapBuffer(audioRender_, reqBufferFrameSize, &desc);
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ERR_OPERATION_FAILED,
         AUDIO_SILENT_SERVER_CREATE_FAIL_PREPAREMMAPBUFFER,
-       "[PrepareMmapBuffer]request mmap buffer fail, ret: %{public}d", ret);
+        "[PrepareMmapBuffer]request mmap buffer fail, ret: %{public}d", ret);
     AUDIO_INFO_LOG("memoryAddress: [%{private}p], memoryFd: [%{public}d], totalBufferFrames: [%{public}d], "
         "transferFrameSize: [%{public}d], isShareable: [%{public}d], offset: [%{public}d]", desc.memoryAddress,
         desc.memoryFd, desc.totalBufferFrames, desc.transferFrameSize, desc.isShareable, desc.offset);

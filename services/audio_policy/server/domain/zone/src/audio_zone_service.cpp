@@ -588,7 +588,7 @@ AudioZoneFocusList AudioZoneService::GetAudioInterruptForZone(int32_t zoneId, co
             "[GetAudioInterruptForZone]zone id %{public}d is not valid", zoneId);
         tmp = interruptService_;
     }
-     HILOG_EVENT_AND_RETURN_RET(tmp != nullptr, interrupts,
+    HILOG_EVENT_AND_RETURN_RET(tmp != nullptr, interrupts,
         AUDIO_SILENT_POLICY_START_FAIL_GETAUDIOINTERRUPTFORZONE,
         "[GetAudioInterruptForZone]interruptService_ tmp is nullptr");
     tmp->GetAudioFocusInfoList(zoneId, deviceTag, interrupts);
@@ -626,7 +626,7 @@ AudioInterruptResult AudioZoneService::ActivateAudioInterrupt(int32_t zoneId,
         tmp = interruptService_;
     }
 
-   HILOG_EVENT_AND_RETURN_RET(tmp != nullptr, result, AUDIO_SILENT_POLICY_START_FAIL_ACTIVATEAUDIOINTERRUPT,
+    HILOG_EVENT_AND_RETURN_RET(tmp != nullptr, result, AUDIO_SILENT_POLICY_START_FAIL_ACTIVATEAUDIOINTERRUPT,
         "[ActivateAudioInterrupt]interruptService_ tmp is nullptr");
     
     auto reporters = AudioZoneInterruptReporter::CreateReporter(zoneId,

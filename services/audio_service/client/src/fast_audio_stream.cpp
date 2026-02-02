@@ -776,7 +776,7 @@ bool FastAudioStream::StartAudioStream(StateChangeCmdType cmdType,
 bool FastAudioStream::PauseAudioStream(StateChangeCmdType cmdType)
 {
     AUDIO_PRERELEASE_LOGI("%{public}s: in", logTag_.c_str());
-   HILOG_EVENT_AND_RETURN_RET(state_ == RUNNING, false, AUDIO_SILENT_SERVER_CREATE_FAIL_PAUSEAUDIOSTREAM,
+    HILOG_EVENT_AND_RETURN_RET(state_ == RUNNING, false, AUDIO_SILENT_SERVER_CREATE_FAIL_PAUSEAUDIOSTREAM,
         "[PauseAudioStream]%{public}s: state is not RUNNING. Illegal state:%{public}u", logTag_.c_str(), state_);
     State oldState = state_;
 
