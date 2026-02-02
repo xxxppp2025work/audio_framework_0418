@@ -1234,7 +1234,7 @@ bool AudioRendererPrivate::Start(StateChangeCmdType cmdType)
     HILOG_EVENT_AND_RETURN_RET((state == RENDERER_PREPARED) || (state == RENDERER_STOPPED) ||
         (state == RENDERER_PAUSED), false, AUDIO_SILENT_SERVER_START_FAIL_START,
         "[Start]Start failed. Illegal state:%{public}u", state);
- 	 
+
     HILOG_EVENT_AND_RETURN_RET(!isSwitching_, false,
         AUDIO_SILENT_SERVER_START_FAIL_START, "[Start]Start failed. Switching state: %{public}d", isSwitching_);
 
