@@ -2175,7 +2175,8 @@ sptr<IRemoteObject> AudioServer::CreateAudioProcessInner(const AudioProcessConfi
         if (AudioService::GetInstance()->IsExceedingMaxStreamCntPerUid(callingUid, resetConfig.appInfo.appUid,
             maxRendererStreamCntPerUid_)) {
             errorCode = ERR_EXCEED_MAX_STREAM_CNT_PER_UID;
-            HILOG_COMM_ERROR("[CreateAudioProcessInner]Current audio renderer stream num exceeds maxRendererStreamCntPerUid");
+            HILOG_COMM_ERROR("[CreateAudioProcessInner]Current audio renderer stream num exceeds "
+            "maxRendererStreamCntPerUid");
             return nullptr;
         }
     }
@@ -2188,8 +2189,7 @@ sptr<IRemoteObject> AudioServer::CreateAudioProcessInner(const AudioProcessConfi
         HILOG_EVENT_AND_RETURN_RET(isSupportSate, nullptr, AUDIO_SILENT_SERVER_CREATE_FAIL_CREATEAUDIOPROCESSINNER,
             "[CreateAudioProcessInner]Do not support satellite");
         HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
-        std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
-        if (deviceManager != nullptr) {
+        if (manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL) != nullptr) {
             deviceManager->SetAudioParameter("primary", AudioParamKey::NONE, "", SATEMODEM_PARAMETER);
         }
     }
