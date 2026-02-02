@@ -49,6 +49,7 @@ public:
 
 private:
     bool CheckStreamUsage(std::shared_ptr<AudioDeviceDescriptor> desc, StreamUsage streamUsage);
+    bool CheckDpStreamUsage(std::shared_ptr<AudioDeviceDescriptor> desc, StreamUsage streamUsage);
 };
 } // namespace AudioStandard
 } // namespace OHOS
