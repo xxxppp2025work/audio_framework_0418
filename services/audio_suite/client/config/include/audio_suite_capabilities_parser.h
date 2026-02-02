@@ -25,7 +25,7 @@
 namespace OHOS {
 namespace AudioStandard {
 namespace AudioSuite {
-static constexpr char AUDIO_SUITE_CAPABILITIES_CONFIG_FILE[] = "/system/etc/audio/audio_suite_capabilities.xml";
+inline static constexpr char AUDIO_SUITE_CAPABILITIES_CONFIG_FILE[] = "/system/etc/audio/audio_suite_capabilities.xml";
 
 struct NodeParameter {
     std::string soName;
@@ -42,7 +42,7 @@ struct NodeParameter {
     uint32_t outFormat;
     float realtimeFactor = 1.0f;
 };
-static const std::map<std::string, AudioNodeType>
+inline static const std::map<std::string, AudioNodeType>
     NODE_TYPE_MAP = {{"EQUALIZER", NODE_TYPE_EQUALIZER},
         {"NOISE_REDUCTION", NODE_TYPE_NOISE_REDUCTION},
         {"AUDIO_MIXER", NODE_TYPE_AUDIO_MIXER},
