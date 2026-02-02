@@ -2149,8 +2149,8 @@ bool AudioServer::IsSatellite(const AudioProcessConfig &config, int32_t callingU
         callingUid == UID_CALL_MANAGER_SA && config.rendererInfo.isSatellite;
 }
 
-sptr<IRemoteObject> AudioServer::CreateAudioProcessInner(const AudioProcessConfig &config, 
-    int32_t &errorCode, const AudioPlaybackCaptureConfig &filterConfig)
+sptr<IRemoteObject> AudioServer::CreateAudioProcessInner(const AudioProcessConfig &config,  int32_t &errorCode,
+    const AudioPlaybackCaptureConfig &filterConfig)
 {
     Trace trace("AudioServer::CreateAudioProcess");
     std::shared_ptr<PipeInfoGuard> pipeinfoGuard = std::make_shared<PipeInfoGuard>(config.originalSessionId);
@@ -2160,9 +2160,8 @@ sptr<IRemoteObject> AudioServer::CreateAudioProcessInner(const AudioProcessConfi
 
     AudioProcessConfig resetConfig = ResetProcessConfig(config, filterConfig);
     HILOG_EVENT_AND_RETURN_RET(CheckConfigFormat(resetConfig), nullptr,
-        AUDIO_SILENT_SERVER_CREATE_FAIL_CREATEAUDIOPROCESSINNER,
-        "[CreateAudioProcessInner]AudioProcessConfig format is wrong, please check"
-        ":%{public}s", ProcessConfig::DumpProcessConfig(resetConfig).c_str());
+        AUDIO_SILENT_SERVER_CREATE_FAIL_CREATEAUDIOPROCESSINNER, "[CreateAudioProcessInner]AudioProcessConfig format "
+        "is wrong, please check:%{public}s", ProcessConfig::DumpProcessConfig(resetConfig).c_str());
     HILOG_EVENT_AND_RETURN_RET(PermissionChecker(resetConfig), nullptr,
         AUDIO_SILENT_SERVER_CREATE_FAIL_CREATEAUDIOPROCESSINNER,
         "[CreateAudioProcessInner]Create audio process failed, no permission");
@@ -2176,8 +2175,7 @@ sptr<IRemoteObject> AudioServer::CreateAudioProcessInner(const AudioProcessConfi
         if (AudioService::GetInstance()->IsExceedingMaxStreamCntPerUid(callingUid, resetConfig.appInfo.appUid,
             maxRendererStreamCntPerUid_)) {
             errorCode = ERR_EXCEED_MAX_STREAM_CNT_PER_UID;
-            HILOG_COMM_ERROR("[CreateAudioProcessInner]Current audio renderer stream num exceeds "
-                "maxRendererStreamCntPerUid");
+            HILOG_COMM_ERROR("[CreateAudioProcessInner]Current audio renderer stream num exceeds maxRendererStreamCntPerUid");
             return nullptr;
         }
     }
