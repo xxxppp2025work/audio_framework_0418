@@ -68,6 +68,18 @@ static inline std::map<AUDIO_ISSUE_TYPE, Media::MediaMonitor::EventId> audioIssu
         }                                                                                   \
     } while (0)
 
+#define AUDIO_ISSUE_WRITE(type, code, buffer, bean)
+{                                                                                           \
+    {                                                                                       \
+        bean->Add("AUDIO_ISSUE_TYPE", type);                                                \
+        bean->Add("AUDIO_ISSUE_MODULE", (code & 0x00FF0000) >> 16);                         \
+        bean->Add("AUDIO_ISSUE_SCENE", (code & 0x0000FF00) >> 8);                           \
+        bean->Add("AUDIO_ISSUE_CODE", code & 0x000000FF);                                   \
+        bean->Add("AUDIO_ISSUE_INFO", buffer);                                              \
+        Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);          \
+    }                                                                                       \
+}
+
 #define AUDIO_ISSUE_EVENT(code, fmt, ...)                                                   \
 {                                                                                           \
     {                                                                                       \
@@ -77,14 +89,10 @@ static inline std::map<AUDIO_ISSUE_TYPE, Media::MediaMonitor::EventId> audioIssu
             audioIssueMap[type], Media::MediaMonitor::EventType::FAULT_EVENT);              \
         char buffer[AUDIO_HILOG_EVENTINFO_MAX_LEN] = {0};                                   \
         snprintf_s(buffer, sizeof(buffer), sizeof(buffer) - 1, fmt, ##__VA_ARGS__);         \
-        bean->Add("AUDIO_ISSUE_TYPE", type);                                                \
-        bean->Add("AUDIO_ISSUE_MODULE", code & 0x00FF0000 >> 16);                           \
-        bean->Add("AUDIO_ISSUE_SCENE", code & 0x0000FF00 >> 8);                             \
-        bean->Add("AUDIO_ISSUE_CODE", code & 0x000000FF);                                   \
-        bean->Add("AUDIO_ISSUE_INFO", buffer);                                              \
-        Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);          \
+        AUDIO_ISSUE_WRITE(type, code, buffer, bean);                                        \
     }                                                                                       \
 }
+
 
 #define HILOG_EVENT_AND_RETURN_RET(cond, ret, code, fmt, ...)                               \
     do {                                                                                    \
