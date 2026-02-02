@@ -37,7 +37,7 @@ shared_ptr<AudioDeviceDescriptor> PublicPriorityRouter::GetMediaRenderDevice(Str
     } else {
         descs = AudioDeviceManager::GetAudioDeviceManager().GetMediaRenderPublicDevices();
     }
-    shared_ptr<AudioDeviceDescriptor> desc = GetLatestNonExcludedConnectDevice(audioDevUsage, descs);
+    shared_ptr<AudioDeviceDescriptor> desc = GetLatestNonExcludedConnectDevice(audioDevUsage, descs, streamUsage);
     AUDIO_DEBUG_LOG("streamUsage %{public}d clientUID %{public}d fetch device %{public}d", streamUsage,
         clientUID, desc->deviceType_);
     return desc;
@@ -133,6 +133,17 @@ shared_ptr<AudioDeviceDescriptor> PublicPriorityRouter::GetToneRenderDevice(Stre
     int32_t clientUID)
 {
     return make_shared<AudioDeviceDescriptor>();
+}
+
+bool PublicPriorityRouter::CheckDpStreamUsage(std::shared_ptr<AudioDeviceDescriptor> desc, StreamUsage streamUsage)
+{
+    // Wired cast scenarios, NOTIFICATION and ENFORCED_TONE should be played on the local device according to the rules.
+    CHECK_AND_RETURN_RET(desc != nullptr && desc->getType() == DEVICE_TYPE_DP &&
+        audioPolicyManager_.IsDPCastingConnect(), false);
+    CHECK_AND_RETURN_RET(streamUsage == STREAM_USAGE_NOTIFICATION || streamUsage == STREAM_USAGE_ENFORCED_TONE, false);
+
+    AUDIO_INFO_LOG("Wired cast scenarios, NOTIFICATION and ENFORCED_TONE sound on the local device");
+    return true;
 }
 
 } // namespace AudioStandard
