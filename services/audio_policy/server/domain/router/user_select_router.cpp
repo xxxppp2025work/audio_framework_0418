@@ -33,6 +33,8 @@ shared_ptr<AudioDeviceDescriptor> UserSelectRouter::GetMediaRenderDevice(StreamU
     CHECK_AND_RETURN_RET_LOG(perDev_ != nullptr, make_shared<AudioDeviceDescriptor>(), "perDev is null");
     bool ret = CheckStreamUsage(perDev_, streamUsage);
     CHECK_AND_RETURN_RET(ret, make_shared<AudioDeviceDescriptor>());
+    ret = CheckDpStreamUsage(perDev_, streamUsage);
+    CHECK_AND_RETURN_RET(!ret, make_shared<AudioDeviceDescriptor>());
     vector<shared_ptr<AudioDeviceDescriptor>> mediaDevices =
         AudioDeviceManager::GetAudioDeviceManager().GetAvailableDevicesByUsage(MEDIA_OUTPUT_DEVICES);
     if (perDev_->deviceId_ == 0 || !RouterBase::IsDeviceUsageSupported(MEDIA_OUTPUT_DEVICES, perDev_)) {
@@ -119,6 +121,8 @@ vector<std::shared_ptr<AudioDeviceDescriptor>> UserSelectRouter::GetRingRenderDe
                 break;
         }
     } else if (selectedDesc->getType() != DEVICE_TYPE_NONE) {
+        bool ret = CheckDpStreamUsage(selectedDesc, streamUsage);
+        CHECK_AND_RETURN_RET(!ret, descs);
         descs.push_back(move(selectedDesc));
     } else {
         descs.push_back(make_shared<AudioDeviceDescriptor>());
@@ -163,6 +167,18 @@ bool UserSelectRouter::CheckStreamUsage(shared_ptr<AudioDeviceDescriptor> desc, 
     };
     auto iter = find(allowedUsages.begin(), allowedUsages.end(), streamUsage);
     return iter != allowedUsages.end();
+}
+
+bool UserSelectRouter::CheckDpStreamUsage(std::shared_ptr<AudioDeviceDescriptor> desc, StreamUsage streamUsage)
+{
+    // Wired cast scenarios, ALARM, NOTIFICATION and ENFORCED_TONE should be played on the local device according to the
+    // rules.
+    CHECK_AND_RETURN_RET(desc->getType() == DEVICE_TYPE_DP && audioPolicyManager_.IsDPCastingConnect(), false);
+    CHECK_AND_RETURN_RET(streamUsage == STREAM_USAGE_NOTIFICATION || streamUsage == STREAM_USAGE_ENFORCED_TONE ||
+        streamUsage == STREAM_USAGE_ALARM, false);
+
+    AUDIO_INFO_LOG("Wired cast scenarios, ALARM, NOTIFICATION and ENFORCED_TONE sound on the local device");
+    return true;
 }
 
 } // namespace AudioStandard
