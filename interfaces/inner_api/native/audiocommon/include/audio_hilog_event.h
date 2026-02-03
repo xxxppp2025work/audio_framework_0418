@@ -83,8 +83,11 @@ void AudioIssueEvent(int code, const char* fmt, ...)
     char buffer[AUDIO_HILOG_EVENTINFO_MAX_LEN] = {0};
     va_list args;
     va_start(args, fmt);
-    vsnprintf_s(buffer, sizeof(buffer), sizeof(buffer) - 1, fmt, args);
+    int ret = vsnprintf_s(buffer, sizeof(buffer), sizeof(buffer) - 1, fmt, args);
     va_end(args);
+    if (ret < 0) {
+        return;
+    }
     bean->Add("AUDIO_ISSUE_TYPE", static_cast<int>(type));
     bean->Add("AUDIO_ISSUE_MODULE", (code & 0x00FF0000) >> AUDIO_HILOG_MODULE_POSITION);
     bean->Add("AUDIO_ISSUE_SCENE", (code & 0x0000FF00) >> AUDIO_HILOG_SCENE_POSITION);
