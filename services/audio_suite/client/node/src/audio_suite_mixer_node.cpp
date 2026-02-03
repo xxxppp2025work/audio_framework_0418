@@ -163,7 +163,7 @@ std::vector<AudioSuitePcmBuffer*>& AudioSuiteMixerNode::ReadProcessNodePreOutput
             r.preNode = nodePair.second;
             CHECK_AND_RETURN_RET_LOG(nodePair.first != nullptr && nodePair.second, r,
                 "node %{public}d has a invalid connection with prenode, node connection error.", GetNodeType());
-            auto data = nodePair.first->PullOutputData(GetAudioNodeInPcmFormat(), !GetNodeBypassStatus());
+            auto data = nodePair.first->PullOutputData(GetAudioNodeInPcmFormat(), !GetNodeBypassStatus(), requestPreNodeDuration_);
             if (!data.empty() && data[0] != nullptr) {
                 r.ok = true;
                 r.data = std::move(data);
