@@ -314,7 +314,11 @@ bool AudioUsbManager::IsAvailableUsbDevice(const UsbAudioDevice &device)
 {
     std::unordered_map<ClassType, std::list<AudioModuleInfo>> deviceClassInfo;
     AudioPolicyConfigManager::GetInstance().GetDeviceClassInfo(deviceClassInfo);
-    AudioModuleInfo audioModuleInfo = *deviceClassInfo[TYPE_USB].begin();
+    auto it = deviceClassInfo.find(AudioAdapterType::TYPE_USB);
+    if(it == deviceClassInfo.end() || it->second.empty()) {
+        return true;
+    }
+    AudioModuleInfo &audioModuleInfo = *it->second.begin();
     if (audioModuleInfo.allUsbDeviceDisable_ == true) {
         return false;
     }
@@ -335,11 +339,11 @@ bool AudioUsbManager::IsAvailableUsbDevice(const UsbAudioDevice &device)
         }
     }
 
-    auto disableUsbDeviceSet = audioModuleInfo.DisableUsbDeviceSet_;
-    auto it = find_if (disableUsbDeviceSet.begin(), disableUsbDeviceSet.end(), [productId, vendorId](auto &item) {
+    auto disableUsbDeviceSet = audioModuleInfo.disableUsbDeviceSet_;
+    auto itDisable = find_if (disableUsbDeviceSet.begin(), disableUsbDeviceSet.end(), [productId, vendorId](auto &item) {
             return item.first == vendorId && item.second == productId;
         });
-    return it == disableUsbDeviceSet.end() ? true : false;
+    return itDisable == disableUsbDeviceSet.end();
 }
 
 map<UsbAddr, SoundCard> AudioUsbManager::GetUsbSoundCardMap()
