@@ -29,6 +29,7 @@
 #include "media_monitor_manager.h"
 #include "audio_stream_descriptor.h"
 #include "audio_info.h"
+#include "app_bundle_manager.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B82
@@ -548,9 +549,9 @@ int32_t AudioCapturerPrivate::InitAudioInterruptCallback()
     audioInterrupt_.uid = appInfo_.appUid;
     audioInterrupt_.audioFocusType.sourceType = capturerInfo_.sourceType;
     audioInterrupt_.sessionStrategy = strategy_;
-    audioInterrupt_.bundleName = AudioSystemManager::GetInstance()->GetSelfBundleName(appInfo_.appUid);
+    audioInterrupt_.bundleName = AppBundleManager::GetSelfBundleName(appInfo_.appUid);
     if (audioInterrupt_.bundleName.empty()) {
-        audioInterrupt_.bundleName = AudioSystemManager::GetInstance()->GetSelfBundleName();
+        audioInterrupt_.bundleName = AppBundleManager::GetSelfBundleName();
     }
     if (audioInterrupt_.audioFocusType.sourceType == SOURCE_TYPE_VIRTUAL_CAPTURE) {
         isVoiceCallCapturer_ = true;

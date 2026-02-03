@@ -1275,6 +1275,7 @@ ohos_unittest("capturer_in_server_unit_test") {
     "../../../../services/audio_service/server/src/audio_workgroup.cpp",
     "../../../../services/audio_service/server/src/audio_resource_service.cpp",
     "../../../../services/audio_service/server/src/audio_injector_service.cpp",
+    "../../../../services/audio_service/common/src/dfx/audio_stream_concurrency_detector.cpp",
     "capturer_in_server_second_unit_test.cpp",
   ]
 
@@ -1299,9 +1300,7 @@ ohos_unittest("capturer_in_server_unit_test") {
     "../../../../services/audio_engine:audio_engine_utils",
     "../../../../services/audio_policy:audio_policy_client",
     "../../../../services/audio_policy:audio_policy_service",
-    "../../../../services/audio_service:audio_client",
-    "../../../../services/audio_service:audio_engine_manager",
-    "../../../../services/audio_service:audio_policy_manager",
+    "../../../../services/audio_service:audio_bundle_dapater",
     "../../../../services/audio_service:audio_stream_client",
     "../../../../services/audio_service:audio_common",
     "../../../../services/audio_service:audio_process_service",
@@ -1331,6 +1330,9 @@ ohos_unittest("capturer_in_server_unit_test") {
     "qos_manager:concurrent_task_client",
     "power_manager:power_setting",
     "power_manager:powermgr_client",
+    "init:libbegetutil",
+    "bundle_framework:appexecfwk_base",
+    "bundle_framework:appexecfwk_core",
   ]
 
   defines = []
