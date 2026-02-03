@@ -3003,6 +3003,7 @@ HWTEST(RendererInClientInnerUnitTest, CheckStaticAndOperate_001, TestSize.Level4
     ptrRendererInClientInner->rendererInfo_.isStatic = true;
     ptrRendererInClientInner->clientBuffer_ = std::make_shared<OHAudioBufferBase>(bufferHolder, 0, 0);
     ptrRendererInClientInner->clientBuffer_->SetStaticMode(true);
+    ptrRendererInClientInner->clientBuffer_->SetIsFirstFrame(false);
     ptrRendererInClientInner->ipcStream_ = new(std::nothrow) IpcStreamTest();
     EXPECT_EQ(ptrRendererInClientInner->CheckStaticAndOperate(), false);
 }

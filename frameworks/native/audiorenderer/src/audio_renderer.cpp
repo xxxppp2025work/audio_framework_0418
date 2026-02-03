@@ -2207,19 +2207,8 @@ void AudioRendererPrivate::SetFastStatusChangeCallback(
 bool AudioRendererPrivate::SetSwitchInfo(IAudioStream::SwitchInfo info, std::shared_ptr<IAudioStream> audioStream)
 {
     CHECK_AND_RETURN_RET_LOG(audioStream, false, "stream is nullptr");
+    CHECK_AND_RETURN_RET_LOG(SetSwitchInfoInner(info, audioStream) == SUCCESS, false, "SetSwitchInfo fail!");
 
-    SetSwitchInfoInner(info, audioStream);
-
-    int32_t res = audioStream->SetAudioStreamInfo(info.params, rendererProxyObj_);
-    CHECK_AND_CALL_FUNC_RETURN_RET(res == SUCCESS, false, HILOG_COMM_ERROR("[SetSwitchInfo]SetAudioStreamInfo failed"));
-    audioStream->SetDefaultOutputDevice(info.defaultOutputDevice, true);
-    audioStream->SetRenderMode(info.renderMode);
-    callbackLoopTid_ = audioStream->GetCallbackLoopTid();
-    audioStream->SetAudioEffectMode(info.effectMode);
-    audioStream->SetVolume(info.volume);
-    res = audioStream->SetDuckVolume(info.duckVolume);
-    CHECK_AND_RETURN_RET_LOG(res == SUCCESS, false, "SetDuckVolume failed");
-    audioStream->SetUnderflowCount(info.underFlowCount);
     if (info.backMute) {
         audioStream->SetMute(true, CMD_FROM_SYSTEM);
     }
@@ -3209,7 +3198,7 @@ void AudioRendererPrivate::UpdateAudioStreamParamsByStreamDescriptor(AudioStream
     audioStreamParams.isUltraFast = streamDesc->GetUltraFastFlag();
 }
 
-void AudioRendererPrivate::SetSwitchInfoInner(IAudioStream::SwitchInfo &info,
+int32_t AudioRendererPrivate::SetSwitchInfoInner(IAudioStream::SwitchInfo &info,
     std::shared_ptr<IAudioStream> audioStream)
 {
     audioStream->SetStreamTrackerState(false);
@@ -3225,6 +3214,18 @@ void AudioRendererPrivate::SetSwitchInfoInner(IAudioStream::SwitchInfo &info,
         // resume the backMute flag for new stream
         audioStream->SetBackMute(true);
     }
+
+    int32_t res = audioStream->SetAudioStreamInfo(info.params, rendererProxyObj_);
+    CHECK_AND_CALL_FUNC_RETURN_RET(res == SUCCESS, ERROR, HILOG_COMM_ERROR("[SetSwitchInfo]SetAudioStreamInfo failed"));
+    audioStream->SetDefaultOutputDevice(info.defaultOutputDevice, true);
+    audioStream->SetRenderMode(info.renderMode);
+    callbackLoopTid_ = audioStream->GetCallbackLoopTid();
+    audioStream->SetAudioEffectMode(info.effectMode);
+    audioStream->SetVolume(info.volume);
+    res = audioStream->SetDuckVolume(info.duckVolume);
+    CHECK_AND_RETURN_RET_LOG(res == SUCCESS, false, "SetDuckVolume failed");
+    audioStream->SetUnderflowCount(info.underFlowCount);
+    return SUCCESS;
 }
 
 int32_t AudioRendererPrivate::GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag) const

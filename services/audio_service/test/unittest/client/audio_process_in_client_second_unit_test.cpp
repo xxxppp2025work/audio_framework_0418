@@ -450,6 +450,7 @@ HWTEST(AudioProcessInClientUnitTest, CheckStaticAndOperate_001, TestSize.Level4)
     ptrAudioProcessInClientInner->processConfig_.rendererInfo.isStatic = true;
     ptrAudioProcessInClientInner->audioBuffer_ = OHAudioBufferBase::CreateFromLocal(10, 10);
     ptrAudioProcessInClientInner->audioBuffer_->SetStaticMode(true);
+    ptrAudioProcessInClientInner->audioBuffer_->SetIsFirstFrame(false);
     EXPECT_FALSE(ptrAudioProcessInClientInner->CheckStaticAndOperate());
 }
 
