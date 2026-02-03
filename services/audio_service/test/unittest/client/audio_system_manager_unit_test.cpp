@@ -272,20 +272,6 @@ HWTEST(AudioSystemManagerUnitTest, IsStreamActive_002, TestSize.Level1)
 }
 
 /**
- * @tc.name  : Test GetSelfBundleName API
- * @tc.type  : FUNC
- * @tc.number: GetSelfBundleName_001
- * @tc.desc  : Test GetSelfBundleName interface.
- */
-HWTEST(AudioSystemManagerUnitTest, GetSelfBundleName_001, TestSize.Level1)
-{
-    AUDIO_INFO_LOG("AudioSystemManagerUnitTest GetSelfBundleName_001 start");
-    std::string bundleName = AudioSystemManager::GetInstance()->GetSelfBundleName();
-    AUDIO_INFO_LOG("AudioSystemManagerUnitTest GetSelfBundleName_001 bundleName:%{public}s", bundleName.c_str());
-    EXPECT_EQ(bundleName, "");
-}
-
-/**
  * @tc.name  : Test GetPinValueFromType API
  * @tc.type  : FUNC
  * @tc.number: GetPinValueFromType_001
