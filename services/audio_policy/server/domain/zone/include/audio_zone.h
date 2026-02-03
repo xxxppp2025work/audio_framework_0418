@@ -87,6 +87,8 @@ public:
         int32_t clientUid, const RouterType &bypassType);
     std::shared_ptr<AudioDeviceDescriptor> FetchInputDevice(SourceType sourceType, int32_t clientUid);
 
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> GetAddedOutputDevices();
+
     int32_t EnableSystemVolumeProxy(pid_t clientPid, bool enable);
     int32_t SetSystemVolumeLevel(const AudioVolumeType volumeType,
         const int32_t volumeLevel, const int32_t volumeFlag = 0);

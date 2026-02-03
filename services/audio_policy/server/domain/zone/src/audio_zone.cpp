@@ -418,6 +418,18 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioZone::FetchOutputDevice
     return descs;
 }
 
+std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioZone::GetAddedOutputDevices()
+{
+    std::lock_guard<std::mutex> lock(zoneMutex_);
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> descs;
+    for (const auto &device : devices_) {
+        if (device.first->deviceRole_ == OUTPUT_DEVICE) {
+            descs.emplace_back(device.first);
+        }
+    }
+    return descs;
+}
+
 std::shared_ptr<AudioDeviceDescriptor> AudioZone::FetchInputDevice(SourceType sourceType, int32_t clientUid)
 {
     std::lock_guard<std::mutex> lock(zoneMutex_);

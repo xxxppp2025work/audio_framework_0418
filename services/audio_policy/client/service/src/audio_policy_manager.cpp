@@ -3489,6 +3489,14 @@ AudioScene AudioPolicyManager::GetAudioSceneFromAllZones()
     gsp->GetAudioSceneFromAllZones(audioScene);
     return static_cast<AudioScene>(audioScene);
 }
+
+int32_t AudioPolicyManager::SetAudioZoneVolumeConfig(const std::string &zoneName,
+        std::vector<AudioZoneVolumeConfig> configs)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+    return gsp->SetAudioZoneVolumeConfig(zoneName, configs);
+}
 // LCOV_EXCL_STOP
 } // namespace AudioStandard
 } // namespace OHOS

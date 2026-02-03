@@ -49,6 +49,7 @@ public:
         AudioVolumeType volumeType, int32_t volumeLevel, int32_t volumeFlag = 0);
     int32_t GetSystemVolumeDegree(pid_t clientPid, int32_t zoneId, AudioVolumeType volumeType);
 
+    void SetSystemVolumeLevel(const ZoneVolumeEvent &event) override;
 private:
     std::unordered_map<pid_t, sptr<IStandardAudioZoneClient>> clients_;
     std::mutex clientMutex_;

@@ -492,6 +492,7 @@ private:
     void RegistAdapterManagerCallback(std::string networkId);
     void SetRemoteVolumeForPassThroughDevice(std::shared_ptr<AudioDeviceDescriptor> device, int32_t volumeLevel);
     void UpdateVolumeWhenPassThroughDeviceConnect(std::shared_ptr<AudioDeviceDescriptor> device);
+    void SendAudioZoneVolumeAfterInit(int32_t zoneId, const std::unordered_map<AudioStreamType, int32_t> &zoneVolumeMap);
 
     template<typename T>
     std::vector<uint8_t> TransferTypeToByteArray(const T &t)
