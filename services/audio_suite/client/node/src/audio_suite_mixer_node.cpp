@@ -30,6 +30,7 @@ static constexpr AudioSampleFormat DEFAULT_SAMPLE_FORMAT = SAMPLE_F32LE;
 static constexpr AudioChannel DEFAULT_CHANNEL_COUNT = STEREO;
 static constexpr AudioChannelLayout DEFAULT_CHANNEL_LAYOUT = CH_LAYOUT_STEREO;
 }
+}
 
 AudioSuiteMixerNode::AudioSuiteMixerNode(uint32_t threadCount)
     : AudioSuiteProcessNode(AudioNodeType::NODE_TYPE_AUDIO_MIXER,
@@ -80,15 +81,15 @@ int32_t AudioSuiteMixerNode::InitAudioLimiter()
 int32_t AudioSuiteMixerNode::Init()
 {
     AUDIO_INFO_LOG("AudioSuiteMixerNode::Init begin");
-    if (!isOutputPortInit_) {
-        CHECK_AND_RETURN_RET_LOG(InitOutputStream() == SUCCESS, ERROR, "Init OutPutStream error");
-        isOutputPortInit_ = true;
+    if (!isOutputStreamInit_) {
+        CHECK_AND_RETURN_RET_LOG(InitOutputStream() == SUCCESS, ERROR, "Init OutputStream error");
+        isOutputStreamInit_ = true;
     }
 
     int32_t ret = InitAudioLimiter();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Failed to Init Mixer node");
 
-    nodeNeedDataDuration_  = PCM_DATA_DEFAULT_DURATION_20_MS;
+    nodeNeedDataDuration_ = PCM_DATA_DEFAULT_DURATION_20_MS;
     AUDIO_INFO_LOG("AudioSuiteMixerNode::Init end");
     return SUCCESS;
 }
@@ -109,7 +110,7 @@ std::vector<AudioSuitePcmBuffer *> AudioSuiteMixerNode::SignalProcess(const std:
     std::vector<AudioSuitePcmBuffer *> retError{ nullptr };
     CHECK_AND_RETURN_RET_LOG(limiter_ != nullptr, retError, "limiter_ is nullptr");
     CHECK_AND_RETURN_RET_LOG(!inputs.empty(), retError, "AudioSuitePcmBuffer inputs is nullptr");
- 
+
     tmpOutput_.Reset();
     float *outData = reinterpret_cast<float *>(tmpOutput_.GetPcmData());
     float *inData = nullptr;
@@ -124,11 +125,11 @@ std::vector<AudioSuitePcmBuffer *> AudioSuiteMixerNode::SignalProcess(const std:
             outData[idx] += inData[idx];
         }
     }
- 
+
     limiter_->Process(tmpOutput_.GetSampleCount(),
         reinterpret_cast<float *>(tmpOutput_.GetPcmData()),
         reinterpret_cast<float *>(algoOutput_[0]));
- 
+
     return intermediateResult_;
 }
 
@@ -143,9 +144,8 @@ void AudioSuiteMixerNode::StopPullPool()
 std::vector<AudioSuitePcmBuffer*>& AudioSuiteMixerNode::ReadProcessNodePreOutputData()
 {
     bool isFinished = true;
-    auto& preOutputs = inputStream_.getInputDataRef();
+    std::vector<AudioSuitePcmBuffer*> preOutputs;
     preOutputs.clear();
-    auto& preOutputMap = inputStream_.GetPreOutputMap();
 
     struct PullResult {
         std::vector<AudioSuitePcmBuffer *> data;
@@ -154,16 +154,18 @@ std::vector<AudioSuitePcmBuffer*>& AudioSuiteMixerNode::ReadProcessNodePreOutput
         bool ok {false};
     };
     std::vector<std::future<PullResult>> futures;
-    futures.reserve(preOutputMap.size());
+    futures.reserve(preNodes_.size());
 
-    for (auto& o : preOutputMap) {
-        auto nodePair = o;
-        futures.emplace_back(pullThreadPool_->Submit([this, nodePair]() -> PullResult {
+    // Iterate over preNodes_ instead of inputStream_.getPreOutputMap()
+    for (auto& weakNode : preNodes_) {
+        auto node = weakNode.lock();
+        if (!node) {
+            continue;
+        }
+        futures.emplace_back(pullThreadPool_->Submit([this, node]() -> PullResult {
             PullResult r;
-            r.preNode = nodePair.second;
-            CHECK_AND_RETURN_RET_LOG(nodePair.first != nullptr && nodePair.second, r,
-                "node %{public}d has a invalid connection with prenode, node connection error.", GetNodeType());
-            auto data = nodePair.first->PullOutputData(GetAudioNodeInPcmFormat(), !GetNodeBypassStatus());
+            r.preNode = node;
+            auto data = node->PullOutputData(GetAudioNodeInPcmFormat(), !GetNodeBypassStatus());
             if (!data.empty() && data[0] != nullptr) {
                 r.ok = true;
                 r.data = std::move(data);
@@ -172,6 +174,7 @@ std::vector<AudioSuitePcmBuffer*>& AudioSuiteMixerNode::ReadProcessNodePreOutput
             return r;
         }));
     }
+
     for (auto& f : futures) {
         PullResult r = f.get();
         if (!r.ok || r.preNode == nullptr) {
@@ -179,7 +182,7 @@ std::vector<AudioSuitePcmBuffer*>& AudioSuiteMixerNode::ReadProcessNodePreOutput
         }
         if (finishedPrenodeSet.find(r.preNode) != finishedPrenodeSet.end()) {
             AUDIO_DEBUG_LOG(
-                "current node type is %{public}d, it's prenode type = %{public}d is finished, skip this outputport.",
+                "current node type is %{public}d, it's prenode type = %{public}d is finished, skip this node.",
                 GetNodeType(), r.preNode->GetNodeType());
             continue;
         }
