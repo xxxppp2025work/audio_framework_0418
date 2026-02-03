@@ -236,6 +236,9 @@ public:
     bool highQualityRecordingSupported_ = false;
     std::string dmDeviceInfo_ = "";
 
+    uint32_t glassesWearCount_ = 0;
+    static constexpr int64_t TEN_YEARS_MS = 10LL*365*24*3600*1000;
+
 private:
     uint32_t deviceSupportMmap_ = 1;
 
