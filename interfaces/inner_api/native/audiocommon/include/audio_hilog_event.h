@@ -68,37 +68,29 @@ static inline std::map<AUDIO_ISSUE_TYPE, Media::MediaMonitor::EventId> audioIssu
         }                                                                                   \
     } while (0)
 
-#define AUDIO_ISSUE_WRITE(type, code, buffer, bean)
-{                                                                                           \
-    {                                                                                       \
+#define AUDIO_ISSUE_REPORT(code, fmt, ...)                                                   \
+    do {                                                                                    \
+        AUDIO_ISSUE_TYPE type = static_cast<AUDIO_ISSUE_TYPE>((code & 0xFF000000) >> 24);   \
+        std::shared_ptr<Media::MediaMonitor::EventBean> bean =                              \
+            std::make_shared<Media::MediaMonitor::EventBean>(                               \
+            Media::MediaMonitor::ModuleId::AUDIO,                                           \
+            audioIssueMap[type],                                                            \
+            Media::MediaMonitor::EventType::FAULT_EVENT);                                   \
+        char buffer[AUDIO_HILOG_EVENTINFO_MAX_LEN] = {0};                                   \
+        snprintf_s(buffer, sizeof(buffer), sizeof(buffer) - 1, fmt, ##__VA_ARGS__);         \
         bean->Add("AUDIO_ISSUE_TYPE", type);                                                \
         bean->Add("AUDIO_ISSUE_MODULE", (code & 0x00FF0000) >> 16);                         \
         bean->Add("AUDIO_ISSUE_SCENE", (code & 0x0000FF00) >> 8);                           \
         bean->Add("AUDIO_ISSUE_CODE", code & 0x000000FF);                                   \
         bean->Add("AUDIO_ISSUE_INFO", buffer);                                              \
         Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);          \
-    }                                                                                       \
-}
-
-#define AUDIO_ISSUE_EVENT(code, fmt, ...)                                                   \
-{                                                                                           \
-    {                                                                                       \
-        AUDIO_ISSUE_TYPE type = static_cast<AUDIO_ISSUE_TYPE>((code & 0xFF000000) >> 24);   \
-        std::shared_ptr<Media::MediaMonitor::EventBean> bean =                              \
-        std::make_shared<Media::MediaMonitor::EventBean>(Media::MediaMonitor::ModuleId::AUDIO, \
-            audioIssueMap[type], Media::MediaMonitor::EventType::FAULT_EVENT);              \
-        char buffer[AUDIO_HILOG_EVENTINFO_MAX_LEN] = {0};                                   \
-        snprintf_s(buffer, sizeof(buffer), sizeof(buffer) - 1, fmt, ##__VA_ARGS__);         \
-        AUDIO_ISSUE_WRITE(type, code, buffer, bean);                                        \
-    }                                                                                       \
-}
-
+    } while (0)
 
 #define HILOG_EVENT_AND_RETURN_RET(cond, ret, code, fmt, ...)                               \
     do {                                                                                    \
         if (!(cond)) {                                                                      \
             HILOG_COMM_ERROR(fmt, ##__VA_ARGS__);                                           \
-            AUDIO_ISSUE_EVENT(code, fmt, ##__VA_ARGS__);                                    \
+            AUDIO_ISSUE_REPORT(code, fmt, ##__VA_ARGS__);                                    \
             return ret;                                                                     \
         }                                                                                   \
     } while (0)
@@ -107,7 +99,7 @@ static inline std::map<AUDIO_ISSUE_TYPE, Media::MediaMonitor::EventId> audioIssu
     do {                                                                                    \
         if (!(cond)) {                                                                      \
             HILOG_COMM_ERROR(fmt, ##__VA_ARGS__);                                           \
-            AUDIO_ISSUE_EVENT(code, fmt, ##__VA_ARGS__);                                    \
+            AUDIO_ISSUE_REPORT(code, fmt, ##__VA_ARGS__);                                    \
             return;                                                                         \
         }                                                                                   \
     } while (0)
