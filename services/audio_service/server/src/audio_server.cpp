@@ -996,6 +996,7 @@ bool AudioServer::UpdateAudioParameterInfo(const std::string &key, const std::st
 {
     if (key == "AUDIO_EXT_PARAM_KEY_LOWPOWER") {
         parmKey = AudioParamKey::PARAM_KEY_LOWPOWER;
+        CHECK_AND_RETURN(OHOS::system::GetBoolParameter("persist.hiviewdfx.hiview.ue.enable", false));
         HiSysEventWrite(HiviewDFX::HiSysEvent::Domain::AUDIO, "SMARTPA_LOWPOWER",
             HiviewDFX::HiSysEvent::EventType::BEHAVIOR, "STATE", valueNew == "SmartPA_lowpower=on" ? 1 : 0);
     } else if (key == "bt_headset_nrec") {

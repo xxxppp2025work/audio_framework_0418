@@ -22,6 +22,8 @@
 #include "dfx_msg_manager.h"
 #include "hisysevent.h"
 #include "audio_common_log.h"
+#include "parameters.h"
+#include "media_monitor_manager.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -647,6 +649,7 @@ void DfxMsgManager::WriteRunningAppMsg(DfxMessage &msg, const std::unique_ptr<Df
 void DfxMsgManager::WritePlayAudioStatsEvent(const std::unique_ptr<DfxReportResult> &result)
 {
     CHECK_AND_RETURN_LOG(result != nullptr, "result is null");
+    CHECK_AND_RETURN(OHOS::system::GetBoolParameter("persist.hiviewdfx.hiview.ue.enable", false));
     auto ret = HiSysEventWrite(HiviewDFX::HiSysEvent::Domain::AUDIO, "PLAY_AUDIO_STATS",
         HiviewDFX::HiSysEvent::EventType::STATISTIC,
         "APP_NAME", result->appName,

@@ -38,6 +38,7 @@ void AudioStreamConcurrencyDetector::ReportHisysEvent(struct AudioStreamConcurrD
         info.updateTimes.push_back(streamConcurrInfoMap_[info.uid][info.usage][streamId].updateTime);
     }
 
+    CHECK_AND_RETURN(OHOS::system::GetBoolParameter("persist.hiviewdfx.hiview.ue.enable", false));
     auto ret = HiSysEventWrite(HiviewDFX::HiSysEvent::Domain::AUDIO, "STREAM_CONCURRENCY_DETECTOR",
         HiviewDFX::HiSysEvent::EventType::STATISTIC,
         "UID", static_cast<uint32_t>(info.uid),

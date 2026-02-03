@@ -320,6 +320,7 @@ void AudioCoreService::WriteDesignateAudioCaptureDeviceEvent(
 {
     std::string appName = AudioBundleManager::GetBundleName();
 
+    CHECK_AND_RETURN(OHOS::system::GetBoolParameter("persist.hiviewdfx.hiview.ue.enable", false));
     auto ret = HiSysEventWrite(HiviewDFX::HiSysEvent::Domain::AUDIO,
         "DESIGNATE_AUDIO_CAPTURE_DEVICE", HiviewDFX::HiSysEvent::EventType::STATISTIC,
         "APP_NAME", appName.c_str(),

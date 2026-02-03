@@ -268,6 +268,7 @@ void VACaptureSource::SetAudioParameter(const AudioParamKey key, const std::stri
 
 void VACaptureSource::PrintUsageTimeDfx(int64_t useTime)
 {
+    CHECK_AND_RETURN(OHOS::system::GetBoolParameter("persist.hiviewdfx.hiview.ue.enable", false));
     auto ret = HiSysEventWrite(HiviewDFX::HiSysEvent::Domain::AUDIO, "AUDIO_DEVICE_UTILIZATION_STATS",
         HiviewDFX::HiSysEvent::EventType::STATISTIC,
         "DEVICE_TYPE", DeviceType::DEVICE_TYPE_BT_SPP,
