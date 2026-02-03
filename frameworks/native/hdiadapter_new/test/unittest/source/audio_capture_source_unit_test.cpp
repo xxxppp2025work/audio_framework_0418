@@ -846,12 +846,12 @@ HWTEST_F(AudioCaptureSourceUnitTest, ChangePipeStream_001, TestSize.Level2)
     primarySource_->InitPipeInfo(TEST_CAPUTRE_ID, HDI_ADAPTER_TYPE_PRIMARY, AUDIO_INPUT_FLAG_NORMAL);
 
     primarySource_->ChangePipeStream(STREAM_CHANGE_TYPE_ADD,
-        TEST_STREAM_ID, SOURCE_TYPE_MIC, CAPTURER_PREPARED);
+        TEST_STREAM_ID, SOURCE_TYPE_MIC, CAPTURER_PREPARED, MUTE_INVALID);
     auto pipeInfo = primarySource_->GetInputPipeInfo();
     EXPECT_EQ(1, pipeInfo->GetStreams().size());
 
     primarySource_->ChangePipeStream(STREAM_CHANGE_TYPE_STATE_CHANGE,
-        TEST_STREAM_ID, SOURCE_TYPE_MIC, CAPTURER_RUNNING);
+        TEST_STREAM_ID, SOURCE_TYPE_MIC, CAPTURER_RUNNING, MUTE_INVALID);
     pipeInfo = primarySource_->GetInputPipeInfo();
     auto streams = pipeInfo->GetStreams();
     if (streams.find(TEST_STREAM_ID) == streams.end()) {
@@ -861,7 +861,7 @@ HWTEST_F(AudioCaptureSourceUnitTest, ChangePipeStream_001, TestSize.Level2)
     EXPECT_EQ(CAPTURER_RUNNING, streams[TEST_STREAM_ID].state_);
 
     primarySource_->ChangePipeStream(STREAM_CHANGE_TYPE_REMOVE,
-        TEST_STREAM_ID, SOURCE_TYPE_MIC, CAPTURER_PREPARED);
+        TEST_STREAM_ID, SOURCE_TYPE_MIC, CAPTURER_PREPARED, MUTE_INVALID);
     pipeInfo = primarySource_->GetInputPipeInfo();
     EXPECT_EQ(0, pipeInfo->GetStreams().size());
 
@@ -881,12 +881,12 @@ HWTEST_F(AudioCaptureSourceUnitTest, ChangePipeStream_002, TestSize.Level2)
     primarySource_->InitPipeInfo(TEST_CAPUTRE_ID, HDI_ADAPTER_TYPE_PRIMARY, AUDIO_INPUT_FLAG_NORMAL);
 
     primarySource_->ChangePipeStream(STREAM_CHANGE_TYPE_ADD,
-        TEST_STREAM_ID, SOURCE_TYPE_MIC, CAPTURER_PREPARED);
+        TEST_STREAM_ID, SOURCE_TYPE_MIC, CAPTURER_PREPARED, MUTE_INVALID);
     auto pipeInfo = primarySource_->GetInputPipeInfo();
     EXPECT_EQ(1, pipeInfo->GetStreams().size());
 
     primarySource_->ChangePipeStream(STREAM_CHANGE_TYPE_REMOVE_ALL,
-        TEST_STREAM_ID, SOURCE_TYPE_MIC, CAPTURER_RUNNING);
+        TEST_STREAM_ID, SOURCE_TYPE_MIC, CAPTURER_RUNNING, MUTE_INVALID);
     pipeInfo = primarySource_->GetInputPipeInfo();
     EXPECT_EQ(0, pipeInfo->GetStreams().size());
 
@@ -906,7 +906,7 @@ HWTEST_F(AudioCaptureSourceUnitTest, ChangePipeStream_003, TestSize.Level4)
     primarySource_->InitPipeInfo(TEST_CAPUTRE_ID, HDI_ADAPTER_TYPE_PRIMARY, AUDIO_INPUT_FLAG_NORMAL);
 
     primarySource_->ChangePipeStream(static_cast<StreamChangeType>(STREAM_CHANGE_TYPE_STATE_CHANGE + 1),
-        TEST_STREAM_ID, SOURCE_TYPE_MIC, CAPTURER_PREPARED);
+        TEST_STREAM_ID, SOURCE_TYPE_MIC, CAPTURER_PREPARED, MUTE_INVALID);
     auto pipeInfo = primarySource_->GetInputPipeInfo();
     EXPECT_EQ(0, pipeInfo->GetStreams().size());
 
