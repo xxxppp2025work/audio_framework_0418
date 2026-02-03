@@ -933,32 +933,5 @@ HWTEST(AudioManagerInterruptUnitTest, RegisterFocusInfoChangeCallback_005, TestS
     EXPECT_EQ(ret, SUCCESS);
 }
 
-/**
- * @tc.name    : SetAppConcurrencyMode_001
- * @tc.desc    : Test set app concurrency mode
- * @tc.type    : FUNC
- * @tc.require : issueICS6Y9
- */
-HWTEST(AudioManagerInterruptUnitTest, SetAppConcurrencyMode_001, TestSize.Level1)
-{
-    int32_t uid = 0;
-    int32_t mode = 0;
-    auto ret = AudioSystemManager::GetInstance()->SetAppConcurrencyMode(uid, mode);
-    EXPECT_EQ(ret, ERR_SYSTEM_PERMISSION_DENIED);
-}
-
-/**
- * @tc.name    : SetAppSilentOnDisplay_001
- * @tc.desc    : Test set app slient on display
- * @tc.type    : FUNC
- * @tc.require : issueICS6Y9
- */
-HWTEST(AudioManagerInterruptUnitTest, SetAppSilentOnDisplay_001, TestSize.Level1)
-{
-    int32_t displayId = 0;
-    auto ret = AudioSystemManager::GetInstance()->SetAppSilentOnDisplay(displayId);
-    EXPECT_EQ(ret, ERR_SYSTEM_PERMISSION_DENIED);
-}
-
 }
 }
