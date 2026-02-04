@@ -24,6 +24,8 @@
 #include "audio_common_log.h"
 #include "parameters.h"
 #include "media_monitor_manager.h"
+#include "parameter.h"
+#include "audio_errors.h"
 
 namespace OHOS {
 namespace AudioStandard {

@@ -21,6 +21,7 @@
 
 #include <climits>
 #include <future>
+#include <atomic>
 #include "parameters.h"
 #include "audio_hdi_log.h"
 #include "audio_log.h"
@@ -29,10 +30,51 @@
 #include "manager/hdi_adapter_manager.h"
 
 #include "hisysevent.h"
-#include "dfx_msg_manager.h"
 
 #include "iservice_registry.h"
 #include "iaudio_policy.h"
+
+namespace OHOS {
+namespace AudioStandard {
+
+// Hiview UE parameter monitoring
+static std::atomic_bool g_hiviewUeEnable{false};
+
+static void HiviewUeEnableChangeCallback(const char* key, const char* value, void* context)
+{
+    CHECK_AND_RETURN_LOG(value != nullptr, "HiviewUeEnableChangeCallback: value is null");
+    bool enable = (strcmp(value, "true") == 0 || strcmp(value, "1") == 0);
+    g_hiviewUeEnable.store(enable, std::memory_order_release);
+    AUDIO_INFO_LOG("VACaptureSource: HiviewUeEnable changed to %{public}d", enable);
+}
+
+static void InitHiviewUeParameterWatch()
+{
+    static bool inited = false;
+    if (inited) {
+        return;
+    }
+    inited = true;
+
+    // Initialize with current value
+    g_hiviewUeEnable.store(system::GetBoolParameter("persist.hiviewdfx.hiview.ue.enable", false),
+        std::memory_order_release);
+
+    // Register parameter change callback
+    int32_t ret = WatchParameter("persist.hiviewdfx.hiview.ue.enable",
+        HiviewUeEnableChangeCallback, nullptr);
+    if (ret != 0) {
+        AUDIO_ERR_LOG("VACaptureSource: WatchParameter failed! Err: %{public}d", ret);
+    } else {
+        AUDIO_INFO_LOG("VACaptureSource: WatchParameter success, current value: %{public}d",
+            g_hiviewUeEnable.load(std::memory_order_relaxed));
+    }
+}
+
+} // namespace AudioStandard
+} // namespace OHOS
+
+using namespace OHOS::AudioStandard;
 
 namespace OHOS {
 namespace AudioStandard {
@@ -57,6 +99,9 @@ int32_t VACaptureSource::Init(const IAudioSourceAttr &attr)
     attr_ = attr;
     CHECK_AND_RETURN_RET_LOG(!sourceInited_.load(), SUCCESS, "va source already inited");
     logMode_ = system::GetIntParameter("persist.multimedia.audiolog.switch", 0);
+
+    // Initialize hiview ue parameter watch
+    InitHiviewUeParameterWatch();
 
     int ret = CreateCapture();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "va create capture failed");
@@ -269,7 +314,7 @@ void VACaptureSource::SetAudioParameter(const AudioParamKey key, const std::stri
 
 void VACaptureSource::PrintUsageTimeDfx(int64_t useTime)
 {
-    CHECK_AND_RETURN(DfxMsgManager::IsHiviewUeEnable());
+    CHECK_AND_RETURN(g_hiviewUeEnable.load(std::memory_order_relaxed));
     auto ret = HiSysEventWrite(HiviewDFX::HiSysEvent::Domain::AUDIO, "AUDIO_DEVICE_UTILIZATION_STATS",
         HiviewDFX::HiSysEvent::EventType::STATISTIC,
         "DEVICE_TYPE", DeviceType::DEVICE_TYPE_BT_SPP,
