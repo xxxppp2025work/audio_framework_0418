@@ -228,7 +228,7 @@ int32_t AudioRecoveryDevice::SelectOutputDevice(sptr<AudioRendererFilter> audioR
         CHECK_AND_RETURN_RET_LOG(res == SUCCESS, res, "UnexcludeOutputDevicesInner fail");
     }
 
-    audioActiveDevice_.NotifyUserSelectionEventToRemote(selectedDesc[0]);
+    NotifyUserSelectionEventToRemote(selectedDesc[0]);
 
     bool isVirtualDevice = audioDeviceManager_.IsVirtualConnectedDevice(selectedDesc[0]);
     if (isVirtualDevice == true) {
@@ -714,6 +714,18 @@ int32_t AudioRecoveryDevice::ClearActiveHfpDevice(const std::shared_ptr<AudioDev
         return Bluetooth::AudioHfpManager::ClearActiveHfpDevice(desc->macAddress_);
     }
     return SUCCESS;
+}
+
+void AudioRecoveryDevice::NotifyUserSelectionEventToRemote(std::shared_ptr<AudioDeviceDescriptor> desc)
+{
+    auto remoteDevices = AudioCoreService::GetCoreService()->GetCurrentRemoteOutputDevices();
+    if (remoteDevices.size() != 0) {
+        for (auto &remoteDevice : remoteDevices) {
+            CHECK_AND_CONTINUE(remoteDevice != nullptr && remoteDevice->dmDeviceType_ == DM_DEVICE_TYPE_WIFI_SOUNDBOX);
+            AudioCoreService::GetCoreService()->NotifyRemoteDeviceStatusUpdate(remoteDevice);
+        }
+    }
+    audioActiveDevice_.NotifyUserSelectionEventToRemote(desc);
 }
 } // namespace AudioStandard
 } // namespace OHOS
