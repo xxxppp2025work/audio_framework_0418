@@ -2210,6 +2210,5 @@ HWTEST(AudioServiceCommonUnitTest, CheckFrozenAndSetLastProcessTime_001, TestSiz
     EXPECT_EQ(ohAudioBuffer->CheckFrozenAndSetLastProcessTime(BUFFER_IN_CLIENT), false);
 }
 
-//add
 } // namespace AudioStandard
 } // namespace OHOS
