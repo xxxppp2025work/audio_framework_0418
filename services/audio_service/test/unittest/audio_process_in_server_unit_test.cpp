@@ -2674,5 +2674,7 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_MarkStaticFadeOut_002,
     audioProcessInServerRet.MarkStaticFadeOut(true);
     EXPECT_FALSE(audioProcessInServerRet.staticBufferProvider_->delayRefreshBufferStatus_);
 }
+
+//add
 } // namespace AudioStandard
 } // namespace OHOS

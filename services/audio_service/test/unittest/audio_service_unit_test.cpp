@@ -3297,5 +3297,6 @@ HWTEST(AudioServiceUnitTest, ConfigCoreServiceProvider_003, TestSize.Level1)
     EXPECT_EQ(ret, ERR_INVALID_OPERATION);
 }
 
+//add
 } // namespace AudioStandard
 } // namespace OHOS

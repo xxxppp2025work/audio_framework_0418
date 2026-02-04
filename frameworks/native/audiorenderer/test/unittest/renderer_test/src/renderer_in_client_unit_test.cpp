@@ -3261,5 +3261,7 @@ HWTEST(RendererInClientInnerUnitTest, RendererInClientInner_AudioVivid_Direct3DA
     delete[] pcmBuf;
     delete[] metaBuf;
 }
+
+//add
 } // namespace AudioStandard
 } // namespace OHOS
