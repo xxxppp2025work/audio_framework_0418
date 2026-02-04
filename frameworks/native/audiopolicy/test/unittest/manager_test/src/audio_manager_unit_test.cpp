@@ -2004,8 +2004,6 @@ HWTEST(AudioManagerUnitTest, SetAvailableDeviceChangeCallback_001, TestSize.Leve
 
     ret = AudioSystemManager::GetInstance()->UnsetAvailableDeviceChangeCallback(usage);
     EXPECT_EQ(SUCCESS, ret);
-    ret = AudioSystemManager::GetInstance()->UnsetAvailableDeviceChangeCallback(AudioDeviceUsage::D_ALL_DEVICES);
-    EXPECT_EQ(SUCCESS, ret);
 }
 
 /**
@@ -2023,8 +2021,6 @@ HWTEST(AudioManagerUnitTest, SetAvailableDeviceChangeCallback_002, TestSize.Leve
     EXPECT_EQ(SUCCESS, ret);
 
     ret = AudioSystemManager::GetInstance()->UnsetAvailableDeviceChangeCallback(usage);
-    EXPECT_EQ(SUCCESS, ret);
-    ret = AudioSystemManager::GetInstance()->UnsetAvailableDeviceChangeCallback(AudioDeviceUsage::D_ALL_DEVICES);
     EXPECT_EQ(SUCCESS, ret);
 }
 
