@@ -351,11 +351,6 @@ bool DfxMsgManager::Enqueue(const DfxMessage &msg)
         return false;
     }
 
-    if (CheckoutSystemAppUtil::CheckoutSystemApp(msg.appUid)) {
-        Trace trace("skip system app dfx msg.., appuid=" + std::to_string(msg.appUid));
-        return false;
-    }
-
     return msgQueue_.PushNoWait(msg);
 }
 
@@ -674,14 +669,7 @@ void DfxMsgManager::WritePlayAudioStatsEvent(const std::unique_ptr<DfxReportResu
 bool DfxMsgManager::CheckCanAddAppInfo(int32_t appUid)
 {
     std::lock_guard<std::mutex> lock(appInfoMutex_);
-    bool ret = false;
-    if (CheckoutSystemAppUtil::CheckoutSystemApp(appUid)) {
-        Trace trace("skip system app dfx msg.., appuid=" + std::to_string(appUid));
-        return ret;
-    }
-
-    ret = appInfo_.count(appUid) == 0;
-    return ret;
+    return appInfo_.count(appUid) == 0;
 }
 
 void DfxMsgManager::SaveAppInfo(const DfxRunningAppInfo info)

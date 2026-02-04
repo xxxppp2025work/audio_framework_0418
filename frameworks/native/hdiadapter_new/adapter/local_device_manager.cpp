@@ -124,7 +124,7 @@ void LocalDeviceManager::ReportBundleNameEvent(const std::string &value)
         std::string subStr = value.substr(0, equalPos);
         if (MUTE_TYPE.count(subStr)) {
             auto tokenId = IPCSkeleton::GetCallingFullTokenID();
-            std::string bundleName = AudioBundleManager::GetBundleNameByToken(tokenId);
+            std::string bundleName = Util::GetBundleNameByToken(tokenId);
             AUDIO_INFO_LOG("bundleName: %{public}s", bundleName.c_str());
             std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
                 Media::MediaMonitor::ModuleId::AUDIO, Media::MediaMonitor::EventId::MUTE_BUNDLE_NAME,

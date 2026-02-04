@@ -108,7 +108,8 @@
             "ringtone_library",
             "frame_aware_sched",
             "window_manager",
-            "call_manager"
+            "call_manager",
+            "json"
           ],
           "third_party": []
         },
