@@ -26,29 +26,8 @@
 const int GLOBAL_RESMGR = 0xFF00;
 const char *SP_TAG = "[AudioEditTestApp_SPATIALRENDER_cpp]";
 
-napi_value StartFixedPositionEffect(napi_env env, napi_callback_info info)
-{
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, SP_TAG, "audioEditTest---StartFixedPositionEffect---IN");
-    size_t argc = 6;
-    napi_value *argv = new napi_value[argc];
-    napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
-    napi_status status;
-    double x = 0;
-    double y = 0;
-    double z = 0;
-    std::string effectNodeId;
-    std::string inputId;
-    std::string selectedNodeId;
-
-    napi_get_value_double(env, argv[NAPI_ARGV_INDEX_0], &x);
-    napi_get_value_double(env, argv[NAPI_ARGV_INDEX_1], &y);
-    napi_get_value_double(env, argv[NAPI_ARGV_INDEX_2], &z);
-    status = ParseNapiString(env, argv[NAPI_ARGV_INDEX_3], effectNodeId);
-    status = ParseNapiString(env, argv[NAPI_ARGV_INDEX_4], inputId);
-    status = ParseNapiString(env, argv[NAPI_ARGV_INDEX_5], selectedNodeId);
-
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, SP_TAG, "x:%{public}lf, y:%{public}lf, z:%{public}lf, ", x, y, z);
-
+napi_value HandleFixedPositionEffect(napi_env &env, napi_value *&argv, double &x, double &y, double &z,
+                                     std::string &effectNodeId, std::string &inputId, std::string &selectedNodeId) {
     Node node;
     napi_value ret;
     OH_AudioSuite_SpaceRenderPositionParams positionPara = {static_cast<float>(x), static_cast<float>(y),
@@ -70,6 +49,49 @@ napi_value StartFixedPositionEffect(napi_env env, napi_callback_info info)
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, SP_TAG, "StartFixedPositionEffect: operation success");
     delete[] argv;
     return ret;
+}
+
+napi_value StartFixedPositionEffect(napi_env env, napi_callback_info info) {
+    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, SP_TAG, "audioEditTest---StartFixedPositionEffect---IN");
+    size_t argc = 6;
+    napi_value *argv = new napi_value[argc];
+    napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+    napi_status status;
+    double x = 0;
+    double y = 0;
+    double z = 0;
+    std::string effectNodeId;
+    std::string inputId;
+    std::string selectedNodeId;
+
+    status = napi_get_value_double(env, argv[NAPI_ARGV_INDEX_0], &x);
+    if (status != napi_ok) {
+        return ReturnResult(env, static_cast<AudioSuiteResult>(AudioSuiteResult::DEMO_PARAMETER_ANALYSIS_ERROR));
+    }
+    status = napi_get_value_double(env, argv[NAPI_ARGV_INDEX_1], &y);
+    if (status != napi_ok) {
+        return ReturnResult(env, static_cast<AudioSuiteResult>(AudioSuiteResult::DEMO_PARAMETER_ANALYSIS_ERROR));
+    }
+    status = napi_get_value_double(env, argv[NAPI_ARGV_INDEX_2], &z);
+    if (status != napi_ok) {
+        return ReturnResult(env, static_cast<AudioSuiteResult>(AudioSuiteResult::DEMO_PARAMETER_ANALYSIS_ERROR));
+    }
+    status = ParseNapiString(env, argv[NAPI_ARGV_INDEX_3], effectNodeId);
+    if (status != napi_ok) {
+        return ReturnResult(env, static_cast<AudioSuiteResult>(AudioSuiteResult::DEMO_PARAMETER_ANALYSIS_ERROR));
+    }
+    status = ParseNapiString(env, argv[NAPI_ARGV_INDEX_4], inputId);
+    if (status != napi_ok) {
+        return ReturnResult(env, static_cast<AudioSuiteResult>(AudioSuiteResult::DEMO_PARAMETER_ANALYSIS_ERROR));
+    }
+    status = ParseNapiString(env, argv[NAPI_ARGV_INDEX_5], selectedNodeId);
+    if (status != napi_ok) {
+        return ReturnResult(env, static_cast<AudioSuiteResult>(AudioSuiteResult::DEMO_PARAMETER_ANALYSIS_ERROR));
+    }
+
+    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, SP_TAG, "x:%{public}lf, y:%{public}lf, z:%{public}lf, ", x, y, z);
+
+    return HandleFixedPositionEffect(env, argv, x, y, z, effectNodeId, inputId, selectedNodeId);
 }
 
 napi_value ResetFixedPositionEffect(napi_env env, napi_callback_info info)
