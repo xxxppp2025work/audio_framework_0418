@@ -41,7 +41,7 @@ namespace AudioStandard {
 // Hiview UE parameter monitoring
 static std::atomic_bool g_hiviewUeEnable{false};
 
-static void HiviewUeEnableChangeCallback(const char* key, const char* value, void* context)
+static void HiviewUeEnableChangeCallback(const char *key, const char *value, void *context)
 {
     CHECK_AND_RETURN_LOG(value != nullptr, "HiviewUeEnableChangeCallback: value is null");
     bool enable = (strcmp(value, "true") == 0 || strcmp(value, "1") == 0);
