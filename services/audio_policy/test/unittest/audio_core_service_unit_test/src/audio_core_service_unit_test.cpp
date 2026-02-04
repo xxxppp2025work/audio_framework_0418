@@ -2652,5 +2652,53 @@ HWTEST_F(AudioCoreServiceUnitTest, IsForcedNormal_010, TestSize.Level1)
     deviceDesc->SetDeviceSupportMmap(1);
     EXPECT_EQ(audioCoreService->IsForcedNormal(streamDesc), false);
 }
+
+/**
+ * @tc.name   : Test AudioCoreService
+ * @tc.number : GetCurrentRemoteOutputDevices_001
+ * @tc.desc   : Test GetCurrentRemoteOutputDevices interface
+ */
+HWTEST_F(AudioCoreServiceUnitTest, GetCurrentRemoteOutputDevices_001, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+    audioCoreService->Init();
+
+    auto currentDesc = std::make_shared<AudioDeviceDescriptor>();
+    currentDesc->networkId_ = LOCAL_NETWORK_ID;
+    currentDesc->deviceType_ = DEVICE_TYPE_SPEAKER;
+    audioCoreService->audioActiveDevice_.SetCurrentOutputDevice(*currentDesc);
+    auto remoteDevices = audioCoreService->GetCurrentRemoteOutputDevices();
+    EXPECT_EQ(remoteDevices.size(), 0);
+}
+
+/**
+ * @tc.name   : Test AudioCoreService
+ * @tc.number : GetCurrentRemoteOutputDevices_002
+ * @tc.desc   : Test GetCurrentRemoteOutputDevices interface
+ */
+HWTEST_F(AudioCoreServiceUnitTest, GetCurrentRemoteOutputDevices_002, TestSize.Level1)
+{
+    auto audioCoreService = std::make_shared<AudioCoreService>();
+    ASSERT_NE(audioCoreService, nullptr);
+    audioCoreService->Init();
+
+    auto pipeInfo = std::make_shared<AudioPipeInfo>();
+    auto streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->audioMode_ = AUDIO_MODE_PLAYBACK;
+    auto newDesc = std::make_shared<AudioDeviceDescriptor>();
+    newDesc->networkId_ = "1234567890";
+    newDesc->deviceType_ = DEVICE_TYPE_SPEAKER;
+    newDesc->dmDeviceType_ = DM_DEVICE_TYPE_WIFI_SOUNDBOX;
+    streamDesc->newDeviceDescs_.push_back(newDesc);
+    pipeInfo->streamDescriptors_.push_back(streamDesc);
+    audioCoreService->pipeManager_->AddAudioPipeInfo(pipeInfo);
+    auto remoteDevices = audioCoreService->GetCurrentRemoteOutputDevices();
+    EXPECT_NE(remoteDevices.size(), 0);
+
+    auto deviceDesc = std::make_shared<AudioDeviceDescriptor>();
+    audioCoreService->audioRecoveryDevice_.NotifyUserSelectionEventToRemote(deviceDesc);
+    EXPECT_NE(newDesc->connectState_, CONNECTED);
+}
 } // namespace AudioStandard
 } // namespace OHOS
