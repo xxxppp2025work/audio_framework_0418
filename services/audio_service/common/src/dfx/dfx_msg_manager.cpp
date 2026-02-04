@@ -739,7 +739,7 @@ bool DfxMsgManager::IsHiviewUeEnable()
     return hiviewUeEnable_.load(std::memory_order_relaxed);
 }
 
-void DfxMsgManager::HiviewUeEnableChangeCallback(const char* key, const char* value, void* context)
+void DfxMsgManager::HiviewUeEnableChangeCallback(const char *key, const char *value, void *context)
 {
     CHECK_AND_RETURN_LOG(value != nullptr, "HiviewUeEnableChangeCallback: value is null");
     bool enable = (strcmp(value, "true") == 0 || strcmp(value, "1") == 0);
