@@ -2692,8 +2692,10 @@ bool AudioPolicyServer::VerifySessionId(uint32_t sessionId, uint32_t clientUid)
     CHECK_AND_RETURN_RET_LOG(callingUid == clientUid, false,
         "The callingUid is not equal to clientUid and is not MEDIA_SERVICE_UID!");
     CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr, false, "coreService_ is nullptr");
-    CHECK_AND_RETURN_RET_LOG(coreService_->IsStreamBelongToUid(callingUid, sessionId), false,
-        "The sessionId %{public}u does not belong to uid %{public}u!", false, callingUid);
+    std::lock_guard<std::mutex> lock(sessionIdMtx_);
+    CHECK_AND_RETURN_RET_LOG(coreService_->IsStreamBelongToUid(callingUid, sessionId) ||
+        (sessionIdMap_.count(sessionId) != 0 && sessionIdMap_[sessionId] == clientUid), false,
+        "The sessionId %{public}u does not belong to uid %{public}u!", sessionId, callingUid);
     return true;
 }
 
@@ -2704,14 +2706,25 @@ int32_t AudioPolicyServer::SetAudioRouteCallback(uint32_t sessionId, const sptr<
     CHECK_AND_RETURN_RET_LOG(object != nullptr, ERR_UNKNOWN, "object is nullptr");
     CHECK_AND_RETURN_RET_LOG(VerifySessionId(sessionId, clientUid), ERR_UNKNOWN, "invalid sessionId %{public}u",
         sessionId);
+    {
+        std::lock_guard<std::mutex> lock(sessionIdMtx_);
+        sessionIdMap_.erase(sessionId);
+    }
     coreService_->SetAudioRouteCallback(sessionId, object);
     return SUCCESS;
 }
 
 int32_t AudioPolicyServer::UnsetAudioRouteCallback(uint32_t sessionId)
 {
+    uid_t callingUid = static_cast<uid_t>(IPCSkeleton::GetCallingUid());
     CHECK_AND_RETURN_RET_LOG(coreService_ != nullptr, ERR_UNKNOWN, "coreService_ is nullptr");
+    CHECK_AND_RETURN_RET_LOG(VerifySessionId(sessionId, callingUid), ERR_UNKNOWN, "invalid sessionId %{public}u",
+        sessionId);
     coreService_->UnsetAudioRouteCallback(sessionId);
+    {
+        std::lock_guard<std::mutex> lock(sessionIdMtx_);
+        sessionIdMap_.erase(sessionId);
+    }
     return SUCCESS;
 }
 

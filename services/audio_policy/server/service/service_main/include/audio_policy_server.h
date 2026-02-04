@@ -973,6 +973,9 @@ private:
     std::mutex distributeDeviceMutex_;
     std::condition_variable distributeDeviceCond_;
     std::mutex focusUpdateMutex_;
+
+    std::unordered_map<uint32_t, uid_t> sessionIdMap_;
+    std::mutex sessionIdMtx_;
 };
 
 class AudioOsAccountInfo : public AccountSA::OsAccountSubscriber {
