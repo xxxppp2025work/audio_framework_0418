@@ -64,7 +64,10 @@ ohos_unittest("audio_utils_unit_test") {
     "audio_utils_second_unit_test.cpp",
   ]
 
-  deps = [ "../../../audioutils:audio_utils" ]
+  deps = [
+    "../../../audioutils:audio_utils",
+    "../../../services/audio_service:audio_bundle_dapater",
+  ]
 }
 
 ohos_unittest("audio_sink_latency_fetcher_test") {

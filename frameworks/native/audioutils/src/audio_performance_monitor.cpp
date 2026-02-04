@@ -26,13 +26,28 @@
 #include "audio_common_log.h"
 #include "audio_utils.h"
 #include "audio_utils_c.h"
-#include "audio_bundle_manager.h"
 
 namespace OHOS {
 namespace AudioStandard {
 namespace {
 const int32_t FAST_DURATION_MS = 5; // 5ms
 const int32_t NORMAL_DURAION_MS = 20; // 20ms
+}
+
+std::string AudioBundleManager::GetBundleNameByToken(const uint32_t tokenIdNum)
+{
+    using namespace Security::AccessToken;
+    AUDIO_INFO_LOG("GetBundlNameByToken id %{public}u", tokenIdNum);
+    AccessTokenID tokenId = static_cast<AccessTokenID>(tokenIdNum);
+    ATokenTypeEnum tokenType = AccessTokenKit::GetTokenTypeFlag(tokenId);
+    CHECK_AND_RETURN_RET_LOG(tokenType == TOKEN_HAP || tokenType == TOKEN_NATIVE, "unknown",
+        "invalid token type %{public}u", tokenType);
+    HapTokenInfo tokenInfo = {};
+    int32_t ret = tokenType == TOKEN_HAP ? AccessTokenKit::GetHapTokenInfo(tokenId, tokenInfo):
+        AccessTokenKit::GetNativeTokenInfo(tokenId, tokenInfo);
+    CHECK_AND_RETURN_RET_LOG(ret == 0, "unknown-token", "native %{public}u failed: %{public}d", tokenIdNum, ret);
+    return tokenInfo.processName;
+    
 }
 
 AudioPerformanceMonitor &AudioPerformanceMonitor::GetInstance()
@@ -205,7 +220,7 @@ std::string AudioPerformanceMonitor::GetRunningHapNames(AdapterType adapterType)
     AudioPipeType pipeType = PIPE_TYPE_MAP[adapterType];
     for (auto item : silenceDetectMap_) {
         if (item.second.isRunning && item.second.pipeType == pipeType) {
-            std::string name = AudioBundleManager::GetBundleNameByToken(item.second.tokenId);
+            std::string name = GetBundleNameByToken(item.second.tokenId);
             hapNames << name << ";";
         }
     }

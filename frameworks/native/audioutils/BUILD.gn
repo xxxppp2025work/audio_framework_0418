@@ -50,7 +50,6 @@ ohos_shared_library("audio_utils") {
     "./src/dfx_utils.cpp",
     "./src/volume_ramp.cpp",
     "./src/xperf_adapter.cpp",
-    "./src/audio_bundle_manager.cpp",
     "./src/volume_utils.cpp",
   ]
 
@@ -60,8 +59,6 @@ ohos_shared_library("audio_utils") {
     "access_token:libaccesstoken_sdk",
     "access_token:libprivacy_sdk",
     "access_token:libtokenid_sdk",
-    "bundle_framework:appexecfwk_base",
-    "bundle_framework:appexecfwk_core",
     "c_utils:utils",
     "eventhandler:libeventhandler",
     "hicollie:libhicollie",

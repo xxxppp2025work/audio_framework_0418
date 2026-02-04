@@ -32,6 +32,7 @@
 namespace {
 constexpr unsigned int GET_BUNDLE_TIME_OUT_SECONDS = 10;
 constexpr int BUNDLE_MGR_SERVICE_SYS_ABILITY_ID = 401;
+constexpr int32_t BOOTUP_MUSIC_UID = 1003;
 }
 
 namespace OHOS {
@@ -172,6 +173,28 @@ std::string AudioBundleManager::GetBundleNameByToken(const uint32_t tokenIdNum)
         CHECK_AND_RETURN_RET_LOG(ret == 0, "unknown-native", "native %{public}u failed: %{public}d", tokenIdNum, ret);
         return tokenInfo.processName;
     }
+}
+
+bool CheckoutSystemAppUtil::CheckoutSystemApp(int32_t uid)
+{
+    if (uid == BOOTUP_MUSIC_UID) {
+        // boot animation must be system app, no need query from BMS, to reduce boot latency.
+        AUDIO_INFO_LOG("boot animation must be system app, no need query from BMS.");
+        return true;
+    }
+    bool isSystemApp = false;
+    WatchTimeout guard("SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager():CheckoutSystemApp");
+    auto systemAbilityManager = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
+    CHECK_AND_RETURN_RET_LOG(systemAbilityManager != nullptr, false, "systemAbilityManager is nullptr");
+    guard.CheckCurrTimeout();
+    sptr<IRemoteObject> remoteObject = systemAbilityManager->GetSystemAbility(BUNDLE_MGR_SERVICE_SYS_ABILITY_ID);
+    CHECK_AND_RETURN_RET_LOG(remoteObject != nullptr, false, "remoteObject is nullptr");
+    sptr<AppExecFwk::IBundleMgr> bundleMgrProxy = OHOS::iface_cast<AppExecFwk::IBundleMgr>(remoteObject);
+    CHECK_AND_RETURN_RET_LOG(bundleMgrProxy != nullptr, false, "bundleMgrProxy is nullptr");
+    WatchTimeout reguard("bundleMgrProxy->CheckIsSystemAppByUid:CheckoutSystemApp");
+    isSystemApp = bundleMgrProxy->CheckIsSystemAppByUid(uid);
+    reguard.CheckCurrTimeout();
+    return isSystemApp;
 }
 } // namespace AudioStandard
 } // namespace OHOS

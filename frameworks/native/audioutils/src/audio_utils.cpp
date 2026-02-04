@@ -30,12 +30,10 @@
 #ifdef FEATURE_HITRACE_METER
 #include "hitrace_meter.h"
 #endif
-#include "bundle_mgr_interface.h"
 #include "parameter.h"
 #include "parameters.h"
 #include "tokenid_kit.h"
 #include "ipc_skeleton.h"
-#include "iservice_registry.h"
 #include "access_token.h"
 #include "accesstoken_kit.h"
 #include "privacy_kit.h"
@@ -71,7 +69,6 @@ constexpr int32_t UID_TELEPHONY_SA = 1001;
 constexpr int32_t UID_THPEXTRA_SA = 5000;
 constexpr int32_t UID_DMSDP_SA = 7071;
 constexpr int32_t TIME_OUT_SECONDS = 10;
-constexpr int32_t BOOTUP_MUSIC_UID = 1003;
 
 const uint32_t UNIQUE_ID_INTERVAL = 8;
 
@@ -88,7 +85,6 @@ const int32_t DATA_INDEX_3 = 3;
 const int32_t DATA_INDEX_4 = 4;
 const int32_t DATA_INDEX_5 = 5;
 const int32_t STEREO_CHANNEL_COUNT = 2;
-const int BUNDLE_MGR_SERVICE_SYS_ABILITY_ID = 401;
 const int32_t MAX_VOLUME_DEGREE = 100;
 const int32_t MIN_VOLUME_DEGREE = 0;
 const int32_t VOLUME_LEVEL_ZERO = 0;
@@ -258,28 +254,6 @@ void WatchTimeout::CheckCurrTimeout()
         AUDIO_WARNING_LOG("[%{public}s] cost %{public}" PRId64"ms!", funcName_.c_str(), cost / AUDIO_US_PER_SECOND);
     }
     isChecked_ = true;
-}
-
-bool CheckoutSystemAppUtil::CheckoutSystemApp(int32_t uid)
-{
-    if (uid == BOOTUP_MUSIC_UID) {
-        // boot animation must be system app, no need query from BMS, to redeuce boot latency.
-        AUDIO_INFO_LOG("boot animation must be system app, no need query from BMS.");
-        return true;
-    }
-    bool isSystemApp = false;
-    WatchTimeout guard("SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager():CheckoutSystemApp");
-    auto systemAbilityManager = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
-    CHECK_AND_RETURN_RET_LOG(systemAbilityManager != nullptr, false, "systemAbilityManager is nullptr");
-    guard.CheckCurrTimeout();
-    sptr<IRemoteObject> remoteObject = systemAbilityManager->GetSystemAbility(BUNDLE_MGR_SERVICE_SYS_ABILITY_ID);
-    CHECK_AND_RETURN_RET_LOG(remoteObject != nullptr, false, "remoteObject is nullptr");
-    sptr<AppExecFwk::IBundleMgr> bundleMgrProxy = OHOS::iface_cast<AppExecFwk::IBundleMgr>(remoteObject);
-    CHECK_AND_RETURN_RET_LOG(bundleMgrProxy != nullptr, false, "bundleMgrProxy is nullptr");
-    WatchTimeout reguard("bundleMgrProxy->CheckIsSystemAppByUid:CheckoutSystemApp");
-    isSystemApp = bundleMgrProxy->CheckIsSystemAppByUid(uid);
-    reguard.CheckCurrTimeout();
-    return isSystemApp;
 }
 
 int64_t ClockTime::GetCurNano()
