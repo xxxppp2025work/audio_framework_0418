@@ -756,12 +756,9 @@ void DfxMsgManager::WatchHiviewUeEnableParameter()
     // Register parameter change callback
     int32_t ret = WatchParameter("persist.hiviewdfx.hiview.ue.enable",
         HiviewUeEnableChangeCallback, this);
-    if (ret != SUCCESS) {
-        AUDIO_ERR_LOG("WatchHiviewUeEnableParameter failed! Err: %{public}d", ret);
-    } else {
-        AUDIO_INFO_LOG("WatchHiviewUeEnableParameter success, current value: %{public}d",
-            hiviewUeEnable_.load(std::memory_order_relaxed));
-    }
+    CHECK_AND_RETURN_LOG(ret == SUCCESS, "WatchHiviewUeEnableParameter failed!");
+    AUDIO_INFO_LOG("WatchHiviewUeEnableParameter success, current value: %{public}d",
+        hiviewUeEnable_.load(std::memory_order_relaxed));
 }
 } // namespace AudioStandard
 } // namespace OHOS
