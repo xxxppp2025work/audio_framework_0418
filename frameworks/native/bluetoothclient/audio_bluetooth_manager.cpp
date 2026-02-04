@@ -30,6 +30,7 @@
 #include "hisysevent.h"
 #include "parameters.h"
 #include "media_monitor_manager.h"
+#include "dfx_msg_manager.h"
 
 namespace OHOS {
 namespace Bluetooth {
@@ -765,7 +766,7 @@ int32_t AudioHfpManager::DisconnectScoWrapper()
 
 void AudioHfpManager::WriteScoOprFaultEvent()
 {
-    CHECK_AND_RETURN(OHOS::system::GetBoolParameter("persist.hiviewdfx.hiview.ue.enable", false));
+    CHECK_AND_RETURN(AudioStandard::DfxMsgManager::IsHiviewUeEnable());
     auto ret = HiSysEventWrite(HiviewDFX::HiSysEvent::Domain::AUDIO, "SCO_STATE_AUDIO",
         HiviewDFX::HiSysEvent::EventType::FAULT,
         "PKG_NAME", "",
