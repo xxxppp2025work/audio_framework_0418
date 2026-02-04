@@ -25,6 +25,7 @@
 #include "audio_errors.h"
 #include "audio_scope_exit.h"
 #include "audio_safe_block_queue.h"
+#include "ipc_skeleton.h"
 
 using namespace testing::ext;
 using namespace testing;
@@ -3325,13 +3326,9 @@ HWTEST(AudioUtilsUnitTest, AudioUtilsUnitTest_002, TestSize.Level1)
 */
 HWTEST(AudioUtilsUnitTest, AudioUtilsUnitTest_003, TestSize.Level1)
 {
-    int32_t uid = 1003;
-    bool ret = CheckoutSystemAppUtil::CheckoutSystemApp(uid);
-    EXPECT_EQ(ret, true);
-
-    uid = 1;
-    ret = CheckoutSystemAppUtil::CheckoutSystemApp(uid);
-    EXPECT_EQ(ret, false);
+    auto tokenId = IPCSkeleton::GetCallingFullTokenID();
+    std::string ret = Util::GetBundleNameByToken(tokenId);
+    EXPECT_NE(ret, "");
 }
 
 /**

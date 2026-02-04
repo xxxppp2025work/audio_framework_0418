@@ -34,6 +34,7 @@
 #include "audio_spatialization_service.h"
 #include "audio_manager_listener_stub_impl.h"
 #include "audio_format_utils.h"
+#include "audio_bundle_manager.h"
 
 using namespace std;
 
@@ -1201,7 +1202,7 @@ void AudioAdapterManager::RedirectVolumeType(std::shared_ptr<AudioStreamDescript
 {
     CHECK_AND_RETURN_LOG(streamDescriptor != nullptr, "streamDescriptor is null");
     if (volumeType == STREAM_VOICE_ASSISTANT &&
-        !CheckoutSystemAppUtil::CheckoutSystemApp(audioActiveDevice_.GetRealUid(streamDescriptor)) &&
+        !AudioBundleManager::CheckoutSystemApp(audioActiveDevice_.GetRealUid(streamDescriptor)) &&
         streamDescriptor->rendererInfo_.streamUsage == STREAM_USAGE_VOICE_ASSISTANT) {
         AUDIO_INFO_LOG("RedirectVolumeType to STREAM_MUSIC when not system app for uid %{public}d",
             audioActiveDevice_.GetRealUid(streamDescriptor));

@@ -57,6 +57,7 @@ ohos_shared_library("audio_engine_utils") {
   deps = [
     ":audio_engine_monitor",
     "../audio_service:audio_common",
+    "../audio_service:audio_bundle_dapater",
     "../../frameworks/native/audioutils:audio_utils",
   ]
 
@@ -205,6 +206,7 @@ ohos_shared_library("audio_engine_node") {
     "../../frameworks/native/hdiadapter_new:hdiadapter_new",
     "../audio_policy:audio_foundation",
     "../audio_service:audio_common",
+    "../audio_service:audio_bundle_dapater",
   ]
 
   external_deps = [
@@ -266,6 +268,7 @@ ohos_shared_library("hpae_engine_manager") {
     "../audio_policy:audio_foundation",
     "../audio_policy:audio_setting_provider",
     "../audio_service:audio_common",
+    "../audio_service:audio_bundle_dapater",
   ]
 
   external_deps = [
