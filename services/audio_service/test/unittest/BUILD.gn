@@ -1300,7 +1300,7 @@ ohos_unittest("capturer_in_server_unit_test") {
     "../../../../services/audio_engine:audio_engine_utils",
     "../../../../services/audio_policy:audio_policy_client",
     "../../../../services/audio_policy:audio_policy_service",
-    "../../../../services/audio_service:audio_bundle_dapater",
+    "../../../../services/audio_service:audio_bundle_adapter",
     "../../../../services/audio_service:audio_stream_client",
     "../../../../services/audio_service:audio_common",
     "../../../../services/audio_service:audio_process_service",

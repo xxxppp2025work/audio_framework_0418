@@ -41,6 +41,7 @@
 #include "simd_utils.h"
 #include "audio_mute_factor_manager.h"
 #include "audio_endpoint_sink_adapter.h"
+#include "audio_bundle_manager.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -311,7 +312,7 @@ int32_t AudioEndpointInner::InitDupBuffer(AudioProcessConfig processConfig, int3
     DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_SERVER_PARA, dumpDupInFileName_, &dumpDupIn_);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "Config dup buffer failed");
 
-    bool isSystemApp = CheckoutSystemAppUtil::CheckoutSystemApp(processConfig.appInfo.appUid);
+    bool isSystemApp = AudioBundleManager::CheckoutSystemApp(processConfig.appInfo.appUid);
     if (AudioVolume::GetInstance() != nullptr) {
         StreamVolumeParams streamVolumeParams = { dupStreamIndex, processConfig.streamType,
             processConfig.rendererInfo.streamUsage, processConfig.appInfo.appUid, processConfig.appInfo.appPid,
@@ -1175,7 +1176,7 @@ int32_t AudioEndpointInner::LinkProcessStream(IAudioProcessStream *processStream
 void AudioEndpointInner::AddEndpointStreamVolume(IAudioProcessStream *processStream)
 {
     Trace trace("AudioEndpointInner::AddEndpointStreamVolume");
-    bool isSystemApp = CheckoutSystemAppUtil::CheckoutSystemApp(processStream->GetAppInfo().appUid);
+    bool isSystemApp = AudioBundleManager::CheckoutSystemApp(processStream->GetAppInfo().appUid);
     StreamVolumeParams streamVolumeParams = { processStream->GetAudioSessionId(),
         processStream->GetAudioProcessConfig().streamType,
         processStream->GetAudioProcessConfig().rendererInfo.streamUsage,
