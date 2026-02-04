@@ -73,7 +73,9 @@ BluetoothAndNearlinkPreferredRecordCategory AudioUsrSelectManager::GetPreferBlue
 std::shared_ptr<AudioDeviceDescriptor> AudioUsrSelectManager::GetCapturerDevice(int32_t uid, SourceType sourceType)
 {
     std::lock_guard<std::mutex> lock(mutex_);
-
+#ifdef FEATURE_INDEPENDENT_MODE
+    GetCapturerDeviceInIndependentMode(uid, sourceType);
+#else
     int index = GetIdFromRecordDeviceInfoList(uid);
     std::shared_ptr<AudioDeviceDescriptor> capturerDevice = std::make_shared<AudioDeviceDescriptor>();
     CHECK_AND_RETURN_RET(!recordDeviceInfoList_.empty(), capturerDevice);
@@ -84,6 +86,20 @@ std::shared_ptr<AudioDeviceDescriptor> AudioUsrSelectManager::GetCapturerDevice(
     capturerDevice = recordDeviceInfoList_[index].activeSelectedDevice_->deviceType_ == DEVICE_TYPE_NONE ?
         appPreferredDevice : recordDeviceInfoList_[index].activeSelectedDevice_;
     return JudgeFinalSelectDevice(capturerDevice, sourceType, recordDeviceInfoList_[index].appPreferredCategory_);
+#endif
+}
+
+std::shared_ptr<AudioDeviceDescriptor> AudioUsrSelectManager::GetCapturerDeviceInIndependentMode(
+    int32_t uid, SourceType sourceType)
+{
+    int index = GetIdFromRecordDeviceInfoList(uid);
+    std::shared_ptr<AudioDeviceDescriptor> capturerDevice = std::make_shared<AudioDeviceDescriptor>();
+    CHECK_AND_RETURN_RET(!recordDeviceInfoList_.empty() && uid >= 0, capturerDevice);
+    std::shared_ptr<AudioDeviceDescriptor> appPreferredDevice = GetPreferDevice(index);
+    capturerDevice = recordDeviceInfoList_[index].activeSelectedDevice_->deviceType_ == DEVICE_TYPE_NONE ?
+        appPreferredDevice : recordDeviceInfoList_[index].activeSelectedDevice_;
+    return JudgeFinalSelectDevice(capturerDevice, sourceType, recordDeviceInfoList_[index].appPreferredCategory_);
+
 }
 
 std::shared_ptr<AudioDeviceDescriptor> AudioUsrSelectManager::JudgeFinalSelectDevice(
@@ -190,6 +206,9 @@ bool AudioUsrSelectManager::HasMCSourceTypeStreamRunning()
 
 void AudioUsrSelectManager::UpdateRecordDeviceInfoForStartInner(int32_t index, RecordDeviceInfo info)
 {
+#ifdef FEATURE_INDEPENDENT_MODE
+    return;
+#else
     if (index < 0) {
         RecordDeviceInfo recordDeviceInfo {
             .uid_ = info.uid_,
@@ -215,6 +234,7 @@ void AudioUsrSelectManager::UpdateRecordDeviceInfoForStartInner(int32_t index, R
     for (auto &recordDeviceInfo : recordDeviceInfoList_) {
         recordDeviceInfo.activeSelectedDevice_ = mcInputPreferred_;
     }
+#endif
 }
 
 void AudioUsrSelectManager::UpdateRecordDeviceInfoForSelectInner(int32_t index, RecordDeviceInfo info)
@@ -231,6 +251,8 @@ void AudioUsrSelectManager::UpdateRecordDeviceInfoForSelectInner(int32_t index, 
     } else {
         recordDeviceInfoList_[index].selectedDevice_ = info.selectedDevice_;
         recordDeviceInfoList_[index].activeSelectedDevice_ = info.selectedDevice_;
+#ifdef FEATURE_INDEPENDENT_MODE
+#else
         if (recordDeviceInfoList_[index].sourceType_ != SourceType::SOURCE_TYPE_INVALID &&
             appIsBackStatesMap_.find(info.uid_) != appIsBackStatesMap_.end() &&
             appIsBackStatesMap_[info.uid_] == AppIsBackState::STATE_FOREGROUND) {
@@ -239,6 +261,7 @@ void AudioUsrSelectManager::UpdateRecordDeviceInfoForSelectInner(int32_t index, 
                     recordDeviceInfoList_.begin() + index + 1);
             }
         }
+#endif
     }
 }
 
@@ -276,6 +299,9 @@ void AudioUsrSelectManager::UpdateRecordDeviceInfoForPreferInner(int32_t index, 
 
 void AudioUsrSelectManager::UpdateRecordDeviceInfoForStopInner(int32_t index)
 {
+#ifdef FEATURE_INDEPENDENT_MODE
+    return;
+#else
     if (index >= 0) {
         if (recordDeviceInfoList_[index].appPreferredCategory_ !=
                 BluetoothAndNearlinkPreferredRecordCategory::PREFERRED_NONE ||
@@ -293,6 +319,7 @@ void AudioUsrSelectManager::UpdateRecordDeviceInfoForStopInner(int32_t index)
             CHECK_AND_CONTINUE(!(IsSourceTypeSupportedByMC(recordDeviceInfo.sourceType_)));
             recordDeviceInfo.activeSelectedDevice_ = recordDeviceInfo.selectedDevice_;
         }
+#endif
     }
 }
 

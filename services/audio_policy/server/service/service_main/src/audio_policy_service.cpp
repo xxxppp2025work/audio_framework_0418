@@ -281,9 +281,9 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioPolicyService::GetDevic
 }
 
 std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioPolicyService::GetPreferredInputDeviceDescriptors(
-    AudioCapturerInfo &captureInfo, std::string networkId)
+    AudioCapturerInfo &captureInfo, std::string networkId, const int32_t uid)
 {
-    return audioDeviceLock_.GetPreferredInputDeviceDescriptors(captureInfo, networkId);
+    return audioDeviceLock_.GetPreferredInputDeviceDescriptors(captureInfo, networkId, uid);
 }
 
 std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioPolicyService::GetPreferredOutputDeviceDescInner(
@@ -617,18 +617,18 @@ int32_t AudioPolicyService::GetProcessDeviceInfo(const AudioProcessConfig &confi
         if (config.capturerInfo.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION) {
             AudioCapturerInfo capturerInfo = config.capturerInfo;
             std::vector<std::shared_ptr<AudioDeviceDescriptor>> preferredDeviceList =
-                (lockFlag ? GetPreferredInputDeviceDescriptors(capturerInfo, LOCAL_NETWORK_ID)
-                          : audioDeviceCommon_.GetPreferredInputDeviceDescInner(capturerInfo, LOCAL_NETWORK_ID));
+                (lockFlag ? GetPreferredInputDeviceDescriptors(capturerInfo, LOCAL_NETWORK_ID, GetRealUid(config))
+                          : audioDeviceCommon_.GetPreferredInputDeviceDescInner(capturerInfo, LOCAL_NETWORK_ID, GetRealUid(config)));
             int32_t type = audioDeviceCommon_.GetPreferredInputStreamTypeInner(capturerInfo.sourceType,
                 preferredDeviceList[0]->deviceType_, capturerInfo.originalFlag, preferredDeviceList[0]->networkId_,
                 samplingRate);
             deviceInfo.deviceRole_ = INPUT_DEVICE;
             return GetVoipDeviceInfo(config, deviceInfo, type, preferredDeviceList);
         }
-        deviceInfo.deviceId_ = audioActiveDevice_.GetCurrentInputDevice().deviceId_;
-        deviceInfo.networkId_ = audioActiveDevice_.GetCurrentInputDevice().networkId_;
+        deviceInfo.deviceId_ = audioActiveDevice_.GetCurrentInputDevice(GetRealUid(config)).deviceId_;
+        deviceInfo.networkId_ = audioActiveDevice_.GetCurrentInputDevice(GetRealUid(config)).networkId_;
         deviceInfo.deviceRole_ = INPUT_DEVICE;
-        deviceInfo.deviceType_ = audioActiveDevice_.GetCurrentInputDeviceType();
+        deviceInfo.deviceType_ = audioActiveDevice_.GetCurrentInputDeviceType(GetRealUid(config));
     }
 
     // todo
@@ -640,6 +640,14 @@ int32_t AudioPolicyService::GetProcessDeviceInfo(const AudioProcessConfig &confi
     audioRouteMap_.GetNetworkIDInFastRouterMap(config.appInfo.appUid, deviceInfo.deviceRole_, deviceInfo.networkId_);
     deviceInfo.a2dpOffloadFlag_ = GetA2dpOffloadFlag();
     return SUCCESS;
+}
+
+int32_t AudioPolicyService::GetRealUid(const AudioProcessConfig &config)
+{
+    if (config.callerUid_ == MEDIA_SERVICE_UID) {
+        return config.appInfo.appUid;
+    }
+    return config.callerUid_;
 }
 
 int32_t AudioPolicyService::GetVoipDeviceInfo(const AudioProcessConfig &config, AudioDeviceDescriptor &deviceInfo,

@@ -656,6 +656,7 @@ int32_t AudioEcManager::ReloadSourceForInputPipe(std::shared_ptr<AudioPipeInfo> 
     CHECK_AND_RETURN_RET_LOG((pipeInfo != nullptr && pipeInfo->streamDescMap_.count(targetSessionId) > 0), ERROR,
         "pipe is null or can not find stream");
     auto streamDesc = pipeInfo->streamDescMap_[targetSessionId];
+    CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, ERROR, "streamDesc is null");
     std::shared_ptr<PipeStreamPropInfo> streamPropInfo = std::make_shared<PipeStreamPropInfo>();
     audioConfigManager_.GetStreamPropInfo(streamDesc, streamPropInfo);
     PipeStreamPropInfo targetInfo = *streamPropInfo;
@@ -671,14 +672,14 @@ int32_t AudioEcManager::ReloadSourceForInputPipe(std::shared_ptr<AudioPipeInfo> 
         "format:%{public}s channelLayout:%{public}s sourceType: %{public}s", targetSessionId,
         moduleInfo.rate.c_str(), moduleInfo.channels.c_str(), moduleInfo.bufferSize.c_str(),
         moduleInfo.format.c_str(), moduleInfo.channelLayout.c_str(), moduleInfo.sourceType.c_str());
-
+    int32_t uid = streamDesc->GetRealUid();
     int32_t result = audioIOHandleMap_.ReloadPortAndUpdateIOHandle(pipeInfo, moduleInfo);
     if (result == SUCCESS) {
-        audioPolicyManager_.SetDeviceActive(audioActiveDevice_.GetCurrentInputDeviceType(),
+        audioPolicyManager_.SetDeviceActive(audioActiveDevice_.GetCurrentInputDeviceType(uid),
             pipeInfo->moduleInfo_.name, true, INPUT_DEVICES_FLAG);
-        audioActiveDevice_.UpdateActiveDeviceRoute(audioActiveDevice_.GetCurrentInputDeviceType(),
-            DeviceFlag::INPUT_DEVICES_FLAG, audioActiveDevice_.GetCurrentInputDevice().deviceName_,
-            audioActiveDevice_.GetCurrentInputDevice().networkId_);
+        audioActiveDevice_.UpdateActiveDeviceRoute(audioActiveDevice_.GetCurrentInputDeviceType(uid),
+            DeviceFlag::INPUT_DEVICES_FLAG, audioActiveDevice_.GetCurrentInputDevice(uid).deviceName_,
+            audioActiveDevice_.GetCurrentInputDevice(uid).networkId_);
     }
     return result;
 }

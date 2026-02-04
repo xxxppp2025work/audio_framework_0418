@@ -78,6 +78,7 @@ private:
     void UpdateRecordDeviceInfoForStopInner(int32_t index);
     bool IsSourceTypeSupportedByMC(SourceType type);
     bool HasMCSourceTypeStreamRunning();
+    std::shared_ptr<AudioDeviceDescriptor> GetCapturerDeviceInIndependentMode(int32_t uid, SourceType sourceType);
 
     std::mutex mutex_;
     std::vector<RecordDeviceInfo> recordDeviceInfoList_;

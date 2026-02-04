@@ -52,6 +52,7 @@ static const int32_t BLUETOOTH_FETCH_RESULT_DEFAULT = 0;
 static const int32_t BLUETOOTH_FETCH_RESULT_CONTINUE = 1;
 static const int32_t BLUETOOTH_FETCH_RESULT_ERROR = 2;
 static const int32_t REFETCH_DEVICE = 4;
+const int32_t DEFAULT_UID = -1;
 
 static const int64_t WAIT_MODEM_CALL_SET_VOLUME_TIME_US = 120000; // 120ms
 static const int64_t RING_DUAL_END_DELAY_US = 100000; // 100ms
@@ -665,7 +666,7 @@ int32_t AudioCoreService::BluetoothDeviceFetchOutputHandle(shared_ptr<AudioStrea
     std::shared_ptr<AudioDeviceDescriptor> desc = streamDesc->newDeviceDescs_.front();
     CHECK_AND_RETURN_RET_LOG(desc != nullptr, BLUETOOTH_FETCH_RESULT_CONTINUE, "Device desc is nullptr");
 
-    ResetNearlinkDeviceState(desc, streamDesc->streamStatus_ == STREAM_STATUS_STARTED);
+    ResetNearlinkDeviceState(desc, streamDesc->streamStatus_ == STREAM_STATUS_STARTED, GetRealUid(streamDesc));
 
     if (desc->deviceType_ == DEVICE_TYPE_BLUETOOTH_A2DP) {
         std::string sinkPort = AudioPolicyUtils::GetInstance().GetSinkPortName(DEVICE_TYPE_BLUETOOTH_A2DP);
@@ -2109,13 +2110,13 @@ uint32_t AudioCoreService::OpenNewAudioPortAndRoute(std::shared_ptr<AudioPipeInf
         id = audioPolicyManager_.OpenAudioPort(pipeInfo, paIndex);
 
         AUDIO_INFO_LOG("routeFlag:%{public}d", pipeInfo->routeFlag_);
-        if ((audioActiveDevice_.GetCurrentInputDeviceType() == DEVICE_TYPE_MIC ||
-            audioActiveDevice_.GetCurrentInputDeviceType() == DEVICE_TYPE_ACCESSORY) &&
+        if ((audioActiveDevice_.GetCurrentInputDeviceType(GetRealUid(streamDesc)) == DEVICE_TYPE_MIC ||
+            audioActiveDevice_.GetCurrentInputDeviceType(GetRealUid(streamDesc)) == DEVICE_TYPE_ACCESSORY) &&
             ((pipeInfo->routeFlag_ != AUDIO_INPUT_FLAG_AI) && (pipeInfo->routeFlag_ != AUDIO_INPUT_FLAG_UNPROCESS) &&
             (pipeInfo->routeFlag_ != AUDIO_INPUT_FLAG_ULTRASONIC) &&
             (pipeInfo->routeFlag_ != AUDIO_INPUT_FLAG_VOICE_RECOGNITION) &&
             (pipeInfo->routeFlag_ != AUDIO_INPUT_FLAG_RAW_AI))) {
-            audioPolicyManager_.SetDeviceActive(audioActiveDevice_.GetCurrentInputDeviceType(),
+            audioPolicyManager_.SetDeviceActive(audioActiveDevice_.GetCurrentInputDeviceType(GetRealUid(streamDesc)),
                 pipeInfo->moduleInfo_.name, true, INPUT_DEVICES_FLAG);
         }
     }
@@ -2412,7 +2413,7 @@ int32_t AudioCoreService::HandleFetchOutputWhenNoRunningStream(const AudioStream
 int32_t AudioCoreService::HandleFetchInputWhenNoRunningStream()
 {
     std::shared_ptr<AudioDeviceDescriptor> desc;
-    AudioDeviceDescriptor tempDesc = audioActiveDevice_.GetCurrentInputDevice();
+    AudioDeviceDescriptor tempDesc = audioActiveDevice_.GetCurrentInputDevice(DEFAULT_UID);
     if (tempDesc.deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO && Bluetooth::AudioHfpManager::IsRecognitionStatus()) {
         desc = audioRouterCenter_.FetchInputDevice(SOURCE_TYPE_VOICE_RECOGNITION, -1);
     } else {
@@ -2424,11 +2425,11 @@ int32_t AudioCoreService::HandleFetchInputWhenNoRunningStream()
         AUDIO_DEBUG_LOG("input device is not change");
         return SUCCESS;
     }
-    audioActiveDevice_.SetCurrentInputDevice(*desc);
+    audioActiveDevice_.SetCurrentInputDevice(*desc, DEFAULT_UID);
     if (desc->deviceType_ == DEVICE_TYPE_USB_ARM_HEADSET) {
         audioEcManager_.PresetArmIdleInput(desc);
     }
-    DeviceType deviceType = audioActiveDevice_.GetCurrentInputDeviceType();
+    DeviceType deviceType = audioActiveDevice_.GetCurrentInputDeviceType(DEFAULT_UID);
     AUDIO_DEBUG_LOG("currentActiveInputDevice update %{public}d", deviceType);
     OnPreferredInputDeviceUpdated(deviceType, ""); // networkId is not used
     return SUCCESS;
@@ -2455,14 +2456,14 @@ bool AudioCoreService::UpdateInputDevice(std::shared_ptr<AudioDeviceDescriptor> 
 {
     std::shared_ptr<AudioDeviceDescriptor> preferredDesc = audioAffinityManager_.GetCapturerDevice(uid);
     if (((preferredDesc->deviceType_ != DEVICE_TYPE_NONE) &&
-        !IsSameDevice(desc, audioActiveDevice_.GetCurrentInputDevice())
+        !IsSameDevice(desc, audioActiveDevice_.GetCurrentInputDevice(uid))
         && desc->deviceType_ != preferredDesc->deviceType_)
         || ((preferredDesc->deviceType_ == DEVICE_TYPE_NONE)
-        && !IsSameDevice(desc, audioActiveDevice_.GetCurrentInputDevice()))) {
-        WriteInputRouteChangeEvent(desc, reason);
-        audioActiveDevice_.SetCurrentInputDevice(*desc);
+        && !IsSameDevice(desc, audioActiveDevice_.GetCurrentInputDevice(uid)))) {
+        WriteInputRouteChangeEvent(desc, reason, uid);
+        audioActiveDevice_.SetCurrentInputDevice(*desc, uid);
         AUDIO_DEBUG_LOG("currentActiveInputDevice update %{public}d",
-            audioActiveDevice_.GetCurrentInputDeviceType());
+            audioActiveDevice_.GetCurrentInputDeviceType(uid));
         return true;
     }
     return false;
@@ -2488,7 +2489,7 @@ void AudioCoreService::WriteOutputRouteChangeEvent(std::shared_ptr<AudioDeviceDe
 }
 
 void AudioCoreService::WriteInputRouteChangeEvent(std::shared_ptr<AudioDeviceDescriptor> &desc,
-    const AudioStreamDeviceChangeReason reason)
+    const AudioStreamDeviceChangeReason reason, const int32_t uid)
 {
     int64_t timeStamp = AudioPolicyUtils::GetInstance().GetCurrentTimeMS();
     std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
@@ -2496,7 +2497,7 @@ void AudioCoreService::WriteInputRouteChangeEvent(std::shared_ptr<AudioDeviceDes
         Media::MediaMonitor::BEHAVIOR_EVENT);
     bean->Add("REASON", static_cast<int32_t>(reason));
     bean->Add("TIMESTAMP", static_cast<uint64_t>(timeStamp));
-    bean->Add("DEVICE_TYPE_BEFORE_CHANGE", audioActiveDevice_.GetCurrentInputDeviceType());
+    bean->Add("DEVICE_TYPE_BEFORE_CHANGE", audioActiveDevice_.GetCurrentInputDeviceType(uid));
     bean->Add("DEVICE_TYPE_AFTER_CHANGE", desc->deviceType_);
     bean->Add("PRE_AUDIO_SCENE", static_cast<int32_t>(audioSceneManager_.GetLastAudioScene()));
     bean->Add("CUR_AUDIO_SCENE", static_cast<int32_t>(audioSceneManager_.GetAudioScene(true)));
@@ -2548,18 +2549,18 @@ int32_t AudioCoreService::HandleDeviceChangeForFetchInputDevice(std::shared_ptr<
     if (desc->deviceType_ == DEVICE_TYPE_NONE ||
         (IsSameDevice(desc, oldDeviceDesc) && desc->connectState_ != DEACTIVE_CONNECTED)) {
         AUDIO_WARNING_LOG("stream %{public}d device not change, no need move device", streamDesc->sessionId_);
-        AudioDeviceDescriptor tempDesc = audioActiveDevice_.GetCurrentInputDevice();
-        std::shared_ptr<AudioDeviceDescriptor> preferredDesc =
-            audioAffinityManager_.GetCapturerDevice(GetRealUid(streamDesc));
+        int32_t uid = GetRealUid(streamDesc);
+        AudioDeviceDescriptor tempDesc = audioActiveDevice_.GetCurrentInputDevice(uid);
+        std::shared_ptr<AudioDeviceDescriptor> preferredDesc = audioAffinityManager_.GetCapturerDevice(uid);
         if (((preferredDesc->deviceType_ != DEVICE_TYPE_NONE) && !IsSameDevice(desc, tempDesc) &&
             desc->deviceType_ != preferredDesc->deviceType_) ||
             IsSameDevice(desc, oldDeviceDesc)) {
-            audioActiveDevice_.SetCurrentInputDevice(*desc);
+            audioActiveDevice_.SetCurrentInputDevice(*desc, uid);
             // networkId is not used.
-            OnPreferredInputDeviceUpdated(audioActiveDevice_.GetCurrentInputDeviceType(), "");
-            audioActiveDevice_.UpdateActiveDeviceRoute(audioActiveDevice_.GetCurrentInputDeviceType(),
-                DeviceFlag::INPUT_DEVICES_FLAG, audioActiveDevice_.GetCurrentInputDevice().deviceName_,
-                audioActiveDevice_.GetCurrentInputDevice().networkId_);
+            OnPreferredInputDeviceUpdated(audioActiveDevice_.GetCurrentInputDeviceType(uid), "");
+            audioActiveDevice_.UpdateActiveDeviceRoute(audioActiveDevice_.GetCurrentInputDeviceType(uid),
+                DeviceFlag::INPUT_DEVICES_FLAG, audioActiveDevice_.GetCurrentInputDevice(uid).deviceName_,
+                audioActiveDevice_.GetCurrentInputDevice(uid).networkId_);
         }
         return ERR_NEED_NOT_SWITCH_DEVICE;
     }
@@ -3167,7 +3168,7 @@ int32_t AudioCoreService::ForceRemoveSleStreamType(std::shared_ptr<AudioStreamDe
 }
 
 void AudioCoreService::ResetNearlinkDeviceState(const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc,
-    bool isRunning)
+    bool isRunning, const int32_t uid)
 {
     CHECK_AND_RETURN(isRunning);
 
@@ -3175,7 +3176,7 @@ void AudioCoreService::ResetNearlinkDeviceState(const std::shared_ptr<AudioDevic
     CHECK_AND_RETURN_LOG(deviceDesc->networkId_ == LOCAL_NETWORK_ID, "device network ID is RemoteDevice");
 
     auto currentOutputDevice = audioActiveDevice_.GetCurrentOutputDevice();
-    auto currentInputDevice = audioActiveDevice_.GetCurrentInputDevice();
+    auto currentInputDevice = audioActiveDevice_.GetCurrentInputDevice(uid);
     if (deviceDesc->deviceRole_ == OUTPUT_DEVICE && currentOutputDevice.deviceType_ == DEVICE_TYPE_NEARLINK) {
         if (!deviceDesc->IsSameDeviceDesc(currentOutputDevice)) {
             AUDIO_INFO_LOG("Reset nearlink output device state, macAddress: %{public}s",
@@ -3233,7 +3234,7 @@ int32_t AudioCoreService::ActivateNearlinkDevice(const std::shared_ptr<AudioStre
             return sleAudioDeviceManager_.StartPlaying(*deviceDesc, config, realUid);
         };
 
-        ResetNearlinkDeviceState(deviceDesc, isRunning);
+        ResetNearlinkDeviceState(deviceDesc, isRunning, realUid);
 
         DeactivateBluetoothDevice(isRunning);
 

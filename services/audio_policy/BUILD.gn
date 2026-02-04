@@ -341,6 +341,10 @@ audio_ohos_library("audio_policy_service") {
     defines += [ "MULTI_ALARM_LEVEL" ]
   }
 
+  if (audio_use_independent_input_routing_rule) {
+    defines += [ "FEATURE_INDEPENDENT_MODE" ]
+  }
+
   public_configs = [ ":audio_policy_public_config" ]
 
   deps = [

@@ -464,7 +464,7 @@ int32_t AudioRecoveryDevice::SelectInputDevice(sptr<AudioCapturerFilter> audioCa
     CHECK_AND_RETURN_RET(ret == SUCCESS, ret);
     AudioScene scene = audioSceneManager_.GetAudioScene(true);
     SetPreferredDevice(scene, srcType, audioCapturerFilter, selectedDesc[0]);
-    audioActiveDevice_.NotifyUserSelectionEventForInput(selectedDesc[0], srcType);
+    audioActiveDevice_.NotifyUserSelectionEventForInput(selectedDesc[0], srcType, audioCapturerFilter->uid);
     AudioCoreService::GetCoreService()->FetchInputDeviceAndRoute("SelectInputDevice_2");
 
     WriteSelectInputSysEvents(selectedDesc, srcType, scene);

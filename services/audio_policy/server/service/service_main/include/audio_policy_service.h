@@ -170,6 +170,8 @@ public:
     // override for IPolicyProvider
     int32_t GetProcessDeviceInfo(const AudioProcessConfig &config, bool lockFlag, AudioDeviceDescriptor &deviceInfo);
 
+    int32_t GetRealUid(const AudioProcessConfig &config);
+
     int32_t InitSharedVolume(std::shared_ptr<AudioSharedMemory> &buffer);
 
 #ifdef BLUETOOTH_ENABLE
@@ -183,7 +185,7 @@ public:
     void RegisterRemoteDevStatusCallback();
 
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> GetPreferredInputDeviceDescriptors(
-        AudioCapturerInfo &captureInfo, std::string networkId = LOCAL_NETWORK_ID);
+        AudioCapturerInfo &captureInfo, std::string networkId = LOCAL_NETWORK_ID, const int32_t uid = -1);
 
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> GetPreferredOutputDeviceDescInner(
         AudioRendererInfo &rendererInfo, std::string networkId = LOCAL_NETWORK_ID, const int32_t uid = -1);

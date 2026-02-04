@@ -42,6 +42,7 @@ declare_args() {
   audio_framework_feature_audiosuite_support = false
   audio_framework_feature_multi_alarm_level = false
   audio_framework_feature_multi_bus = false
+  audio_use_independent_input_routing_rule = true
   
   if (defined(global_parts_info) &&
       defined(global_parts_info.usb_usb_manager)) {

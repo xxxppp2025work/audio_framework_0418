@@ -89,30 +89,59 @@ bool AudioActiveDevice::IsDirectSupportedDevice()
     return dev == DEVICE_TYPE_WIRED_HEADSET || dev == DEVICE_TYPE_USB_HEADSET;
 }
 
-void AudioActiveDevice::SetCurrentInputDevice(const AudioDeviceDescriptor &desc)
+void AudioActiveDevice::SetCurrentInputDevice(const AudioDeviceDescriptor &desc, const int32_t uid)
 {
     std::lock_guard<std::mutex> lock(curInputDevice_);
-    AUDIO_INFO_LOG("Set as type: %{public}d id: %{public}d", desc.deviceType_, desc.deviceId_);
-    currentActiveInputDevice_ = AudioDeviceDescriptor(desc);
+    CHECK_AND_RETURN_LOG(uid >= -1, "Invaild uid to set current input device")
+    AUDIO_INFO_LOG("Set for uid[%{public}d] type: %{public}d id: %{public}d", uid, desc.deviceType_, desc.deviceId_);
+#ifdef FEATURE_INDEPENDENT_MODE
+    currentActiveInputDeviceMap_[uid] = AudioDeviceDescriptor(desc);
+#else
+    currentActiveInputDeviceMap_[-1] = AudioDeviceDescriptor(desc);
+#endif
 }
 
-const AudioDeviceDescriptor AudioActiveDevice::GetCurrentInputDevice()
+const AudioDeviceDescriptor AudioActiveDevice::GetCurrentInputDevice(const int32_t uid)
 {
     std::lock_guard<std::mutex> lock(curInputDevice_);
-    return currentActiveInputDevice_;
+#ifdef FEATURE_INDEPENDENT_MODE
+    auto it = currentActiveInputDeviceMap_.find(uid);
+    if (it != currentActiveInputDeviceMap_.end()) {
+        return it->second;
+    }
+    return AudioDeviceDescriptor(DEVICE_TYPR_NONE, DEVICE_ROLE_NONE);
+#else
+    return currentActiveInputDeviceMap_[-1];
+#endif
 }
 
 
 DeviceType AudioActiveDevice::GetCurrentInputDeviceType()
 {
     std::lock_guard<std::mutex> lock(curInputDevice_);
-    return currentActiveInputDevice_.deviceType_;
+#ifdef FEATURE_INDEPENDENT_MODE
+    auto it = currentActiveInputDeviceMap_.find(uid);
+    if (it != currentActiveInputDeviceMap_.end()) {
+        return it->second.deviceType_;
+    }
+    return DEVICE_TYPR_NONE;
+#else
+    return currentActiveInputDeviceMap_[-1].deviceType_;
+#endif
 }
 
 std::string AudioActiveDevice::GetCurrentInputDeviceMacAddr()
 {
     std::lock_guard<std::mutex> lock(curInputDevice_);
-    return currentActiveDevice_.macAddress_;
+#ifdef FEATURE_INDEPENDENT_MODE
+    auto it = currentActiveInputDeviceMap_.find(uid);
+    if (it != currentActiveInputDeviceMap_.end()) {
+        return it->second.macAddress_;
+    }
+    return "";
+#else
+    return currentActiveInputDeviceMap_[-1].macAddress_;
+#endif
 }
 
 void AudioActiveDevice::SetCurrentOutputDevice(const AudioDeviceDescriptor &desc)
@@ -162,10 +191,10 @@ float AudioActiveDevice::GetMaxAmplitude(const int32_t deviceId, AudioInterrupt 
         std::string deviceClass = AudioPolicyUtils::GetInstance().GetOutputDeviceClassBySinkPortName(sinkName);
         return AudioServerProxy::GetInstance().GetMaxAmplitudeProxy(true, deviceClass);
     }
-
-    descriptor = GetCurrentInputDevice();
+    int32_t callerUid = IPCSkeleton::GetCallingUid();
+    descriptor = GetCurrentInputDevice(callerUid);
     if (deviceId == descriptor.deviceId_) {
-        std::string sourceName = AudioPolicyUtils::GetInstance().GetSourcePortName(GetCurrentInputDeviceType());
+        std::string sourceName = AudioPolicyUtils::GetInstance().GetSourcePortName(GetCurrentInputDeviceType(callerUid));
         std::string deviceClass = AudioPolicyUtils::GetInstance().GetInputDeviceClassBySourcePortName(sourceName);
         return AudioServerProxy::GetInstance().GetMaxAmplitudeProxy(false, deviceClass,
             audioInterrupt.audioFocusType.sourceType);
@@ -216,11 +245,11 @@ void AudioActiveDevice::NotifyUserDisSelectionEventToBt(std::shared_ptr<AudioDev
 }
 
 void AudioActiveDevice::NotifyUserSelectionEventForInput(std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor,
-    SourceType sourceType)
+    SourceType sourceType, const int32_t uid)
 {
     CHECK_AND_RETURN_LOG(audioDeviceDescriptor != nullptr, "audioDeviceDescriptor is nullptr");
 #ifdef BLUETOOTH_ENABLE
-    auto curInputDevice = std::make_shared<AudioDeviceDescriptor>(GetCurrentInputDevice());
+    auto curInputDevice = std::make_shared<AudioDeviceDescriptor>(GetCurrentInputDevice(uid));
     CHECK_AND_RETURN_LOG(curInputDevice != nullptr, "curInputDevice is nullptr");
 
     bool isSameDevice = audioDeviceDescriptor->IsSameDeviceDesc(*curInputDevice);
