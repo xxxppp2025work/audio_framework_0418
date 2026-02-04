@@ -53,8 +53,8 @@ enum AUDIO_ISSUE_TYPE : uint8_t {
     INVALID_ISSUE            = 0xFF
 };
 	 
-static inline std::map<AUDIO_ISSUE_TYPE, Media::MediaMonitor::EventId> audioIssueMap = {
-    {SILENT_ISSUE,             Media::MediaMonitor::EventId::AUDIO_SILENT_EVENT},
+static inline std::map<AUDIO_ISSUE_TYPE, OHOS::Media::MediaMonitor::EventId> audioIssueMap = {
+    {SILENT_ISSUE,             OHOS::Media::MediaMonitor::EventId::AUDIO_SILENT_EVENT},
 };
 
 #define HILOG_AND_RETURN_RET(cond, ret, fmt, ...)                                           \
