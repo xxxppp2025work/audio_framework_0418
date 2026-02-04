@@ -402,5 +402,272 @@ HWTEST_F(AudioDeviceManagerUnitTest, CheckNearlinkInHQRecordingSupport_001, Test
         desc, DeviceRole::OUTPUT_DEVICE, DeviceUsage::VOICE);
     EXPECT_EQ(result, true);
 }
+
+/**
+ * @tc.name  : Test AudioDeviceManager.
+ * @tc.number: IsConnectedDevices_001.
+ * @tc.desc  : Test IsConnectedDevices.
+ */
+HWTEST_F(AudioDeviceManagerUnitTest, IsConnectedDevices_001, TestSize.Level1)
+{
+    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
+    desc->macAddress_ = "00:11:22:33:44:55";
+    desc->networkId_ = LOCAL_NETWORK_ID;
+
+    bool result = AudioDeviceManager::GetAudioDeviceManager().IsConnectedDevices(desc);
+    EXPECT_EQ(result, false);
+
+    AudioDeviceManager::GetAudioDeviceManager().AddConnectedDevices(desc);
+    result = AudioDeviceManager::GetAudioDeviceManager().IsConnectedDevices(desc);
+    EXPECT_EQ(result, true);
+
+    AudioDeviceManager::GetAudioDeviceManager().RemoveConnectedDevices(desc);
+}
+
+/**
+ * @tc.name  : Test AudioDeviceManager.
+ * @tc.number: HasConnectedA2dp_001.
+ * @tc.desc  : Test HasConnectedA2dp.
+ */
+HWTEST_F(AudioDeviceManagerUnitTest, HasConnectedA2dp_001, TestSize.Level1)
+{
+    bool result = AudioDeviceManager::GetAudioDeviceManager().HasConnectedA2dp();
+    EXPECT_EQ(result, false);
+
+    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP, DeviceRole::OUTPUT_DEVICE);
+    desc->macAddress_ = "00:11:22:33:44:55";
+    desc->connectState_ = CONNECTED;
+    AudioDeviceManager::GetAudioDeviceManager().AddConnectedDevices(desc);
+
+    result = AudioDeviceManager::GetAudioDeviceManager().HasConnectedA2dp();
+    EXPECT_EQ(result, true);
+
+    AudioDeviceManager::GetAudioDeviceManager().RemoveConnectedDevices(desc);
+}
+
+/**
+ * @tc.name  : Test AudioDeviceManager.
+ * @tc.number: HasConnectedA2dp_002.
+ * @tc.desc  : Test HasConnectedA2dp with virtual connected device.
+ */
+HWTEST_F(AudioDeviceManagerUnitTest, HasConnectedA2dp_002, TestSize.Level1)
+{
+    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP, DeviceRole::OUTPUT_DEVICE);
+    desc->macAddress_ = "00:11:22:33:44:55";
+    desc->connectState_ = VIRTUAL_CONNECTED;
+    AudioDeviceManager::GetAudioDeviceManager().AddConnectedDevices(desc);
+
+    bool result = AudioDeviceManager::GetAudioDeviceManager().HasConnectedA2dp();
+    EXPECT_EQ(result, false);
+
+    AudioDeviceManager::GetAudioDeviceManager().RemoveConnectedDevices(desc);
+}
+
+/**
+ * @tc.name  : Test AudioDeviceManager.
+ * @tc.number: IsVirtualDevicesExist_001.
+ * @tc.desc  : Test IsVirtualDevicesExist.
+ */
+HWTEST_F(AudioDeviceManagerUnitTest, IsVirtualDevicesExist_001, TestSize.Level1)
+{
+    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
+    desc->macAddress_ = "00:11:22:33:44:55";
+    desc->networkId_ = LOCAL_NETWORK_ID;
+
+    bool result = AudioDeviceManager::GetAudioDeviceManager().IsVirtualDevicesExist(desc);
+    EXPECT_EQ(result, false);
+
+    AudioDeviceManager::GetAudioDeviceManager().UpdateVirtualDevices(desc, true);
+    result = AudioDeviceManager::GetAudioDeviceManager().IsVirtualDevicesExist(desc);
+    EXPECT_EQ(result, true);
+
+    AudioDeviceManager::GetAudioDeviceManager().UpdateVirtualDevices(desc, false);
+}
+
+/**
+ * @tc.name  : Test AudioDeviceManager.
+ * @tc.number: IsArmUsbDevice_001.
+ * @tc.desc  : Test IsArmUsbDevice.
+ */
+HWTEST_F(AudioDeviceManagerUnitTest, IsArmUsbDevice_001, TestSize.Level1)
+{
+    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_USB_ARM_HEADSET, DeviceRole::OUTPUT_DEVICE);
+    desc->macAddress_ = "00:11:22:33:44:55";
+    desc->deviceId_ = 100;
+
+    bool result = AudioDeviceManager::GetAudioDeviceManager().IsArmUsbDevice(*desc);
+    EXPECT_EQ(result, false);
+
+    AudioDeviceManager::GetAudioDeviceManager().AddConnectedDevices(desc);
+    result = AudioDeviceManager::GetAudioDeviceManager().IsArmUsbDevice(*desc);
+    EXPECT_EQ(result, true);
+
+    AudioDeviceManager::GetAudioDeviceManager().RemoveConnectedDevices(desc);
+}
+
+/**
+ * @tc.name  : Test AudioDeviceManager.
+ * @tc.number: IsArmUsbDevice_002.
+ * @tc.desc  : Test IsArmUsbDevice with non-arm usb device.
+ */
+HWTEST_F(AudioDeviceManagerUnitTest, IsArmUsbDevice_002, TestSize.Level1)
+{
+    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_USB_HEADSET, DeviceRole::OUTPUT_DEVICE);
+    desc->macAddress_ = "00:11:22:33:44:55";
+    desc->deviceId_ = 100;
+
+    AudioDeviceManager::GetAudioDeviceManager().AddConnectedDevices(desc);
+    bool result = AudioDeviceManager::GetAudioDeviceManager().IsArmUsbDevice(*desc);
+    EXPECT_EQ(result, false);
+
+    AudioDeviceManager::GetAudioDeviceManager().RemoveConnectedDevices(desc);
+}
+
+/**
+ * @tc.name  : Test AudioDeviceManager.
+ * @tc.number: FindConnectedDeviceById_001.
+ * @tc.desc  : Test FindConnectedDeviceById.
+ */
+HWTEST_F(AudioDeviceManagerUnitTest, FindConnectedDeviceById_001, TestSize.Level1)
+{
+    int32_t testDeviceId = 100;
+    auto result = AudioDeviceManager::GetAudioDeviceManager().FindConnectedDeviceById(testDeviceId);
+    EXPECT_EQ(result, nullptr);
+
+    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
+    desc->deviceId_ = testDeviceId;
+    AudioDeviceManager::GetAudioDeviceManager().AddConnectedDevices(desc);
+
+    result = AudioDeviceManager::GetAudioDeviceManager().FindConnectedDeviceById(testDeviceId);
+    ASSERT_NE(result, nullptr);
+    EXPECT_EQ(result->deviceId_, testDeviceId);
+
+    AudioDeviceManager::GetAudioDeviceManager().RemoveConnectedDevices(desc);
+}
+
+/**
+ * @tc.name  : Test AudioDeviceManager.
+ * @tc.number: GetDevicePriority_001.
+ * @tc.desc  : Test GetDevicePriority.
+ */
+HWTEST_F(AudioDeviceManagerUnitTest, GetDevicePriority_001, TestSize.Level1)
+{
+    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
+    desc->networkId_ = LOCAL_NETWORK_ID;
+
+    int32_t priority = AudioDeviceManager::GetAudioDeviceManager().GetDevicePriority(desc);
+    EXPECT_EQ(priority, AudioDeviceManager::PRIORITY_BASE);
+}
+
+/**
+ * @tc.name  : Test AudioDeviceManager.
+ * @tc.number: GetDevicePriority_002.
+ * @tc.desc  : Test GetDevicePriority with distributed speaker.
+ */
+HWTEST_F(AudioDeviceManagerUnitTest, GetDevicePriority_002, TestSize.Level1)
+{
+    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
+    desc->networkId_ = "remote_network_id";
+
+    int32_t priority = AudioDeviceManager::GetAudioDeviceManager().GetDevicePriority(desc);
+    EXPECT_EQ(priority, AudioDeviceManager::PRIORITY_DISTRIBUTED);
+}
+
+/**
+ * @tc.name  : Test AudioDeviceManager.
+ * @tc.number: GetDevicePriority_003.
+ * @tc.desc  : Test GetDevicePriority with remote cast device.
+ */
+HWTEST_F(AudioDeviceManagerUnitTest, GetDevicePriority_003, TestSize.Level1)
+{
+    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_REMOTE_CAST, DeviceRole::OUTPUT_DEVICE);
+
+    int32_t priority = AudioDeviceManager::GetAudioDeviceManager().GetDevicePriority(desc);
+    EXPECT_EQ(priority, AudioDeviceManager::PRIORITY_DISTRIBUTED);
+}
+
+/**
+ * @tc.name  : Test AudioDeviceManager.
+ * @tc.number: ExistsByType_001.
+ * @tc.desc  : Test ExistsByType.
+ */
+HWTEST_F(AudioDeviceManagerUnitTest, ExistsByType_001, TestSize.Level1)
+{
+    bool result = AudioDeviceManager::GetAudioDeviceManager().ExistsByType(DEVICE_TYPE_SPEAKER);
+    EXPECT_EQ(result, false);
+
+    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
+    AudioDeviceManager::GetAudioDeviceManager().AddConnectedDevices(desc);
+
+    result = AudioDeviceManager::GetAudioDeviceManager().ExistsByType(DEVICE_TYPE_SPEAKER);
+    EXPECT_EQ(result, true);
+
+    result = AudioDeviceManager::GetAudioDeviceManager().ExistsByType(DEVICE_TYPE_MIC);
+    EXPECT_EQ(result, false);
+
+    AudioDeviceManager::GetAudioDeviceManager().RemoveConnectedDevices(desc);
+}
+
+/**
+ * @tc.name  : Test AudioDeviceManager.
+ * @tc.number: ExistsByTypeAndAddress_001.
+ * @tc.desc  : Test ExistsByTypeAndAddress.
+ */
+HWTEST_F(AudioDeviceManagerUnitTest, ExistsByTypeAndAddress_001, TestSize.Level1)
+{
+    std::string testAddress = "00:11:22:33:44:55";
+    bool result = AudioDeviceManager::GetAudioDeviceManager().ExistsByTypeAndAddress(
+        DEVICE_TYPE_SPEAKER, testAddress);
+    EXPECT_EQ(result, false);
+
+    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
+    desc->macAddress_ = testAddress;
+    AudioDeviceManager::GetAudioDeviceManager().AddConnectedDevices(desc);
+
+    result = AudioDeviceManager::GetAudioDeviceManager().ExistsByTypeAndAddress(
+        DEVICE_TYPE_SPEAKER, testAddress);
+    EXPECT_EQ(result, true);
+
+    result = AudioDeviceManager::GetAudioDeviceManager().ExistsByTypeAndAddress(
+        DEVICE_TYPE_SPEAKER, "00:11:22:33:44:66");
+    EXPECT_EQ(result, false);
+
+    AudioDeviceManager::GetAudioDeviceManager().RemoveConnectedDevices(desc);
+}
+
+/**
+ * @tc.name  : Test AudioDeviceManager.
+ * @tc.number: IsVirtualConnectedDevice_001.
+ * @tc.desc  : Test IsVirtualConnectedDevice.
+ */
+HWTEST_F(AudioDeviceManagerUnitTest, IsVirtualConnectedDevice_001, TestSize.Level1)
+{
+    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
+    desc->macAddress_ = "00:11:22:33:44:55";
+    desc->networkId_ = LOCAL_NETWORK_ID;
+
+    bool result = AudioDeviceManager::GetAudioDeviceManager().IsVirtualConnectedDevice(desc);
+    EXPECT_EQ(result, false);
+
+    desc->connectState_ = VIRTUAL_CONNECTED;
+    AudioDeviceManager::GetAudioDeviceManager().AddConnectedDevices(desc);
+    result = AudioDeviceManager::GetAudioDeviceManager().IsVirtualConnectedDevice(desc);
+    EXPECT_EQ(result, true);
+
+    AudioDeviceManager::GetAudioDeviceManager().RemoveConnectedDevices(desc);
+}
 } // namespace AudioStandard
 } // namespace OHOS
