@@ -14,6 +14,7 @@
  */
 
 #include "audio_device_descriptor.h"
+#include "audio_device_info.h"
 #include "audio_device_manager_unit_test.h"
 #include "audio_policy_utils.h"
 
