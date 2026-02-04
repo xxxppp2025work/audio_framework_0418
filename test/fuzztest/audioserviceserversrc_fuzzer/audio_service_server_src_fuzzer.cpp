@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2024 Huawei Device Co., Ltd.
+ * Copyright (c) 2024-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -43,6 +43,77 @@ static std::unique_ptr<NoneMixEngine> playbackEngine_ = nullptr;
 static std::unique_ptr<AudioPlaybackEngine> audioPlaybackEngine_ = nullptr;
 FuzzUtils &g_fuzzUtils = FuzzUtils::GetInstance();
 constexpr int32_t REQUEST_DATA_LEN = 3;
+const uint32_t NUM = 1;
+
+const std::vector<AudioSamplingRate> g_audioSamplingRate = {
+    SAMPLE_RATE_8000,
+    SAMPLE_RATE_11025,
+    SAMPLE_RATE_12000,
+    SAMPLE_RATE_16000,
+    SAMPLE_RATE_22050,
+    SAMPLE_RATE_24000,
+    SAMPLE_RATE_32000,
+    SAMPLE_RATE_44100,
+    SAMPLE_RATE_48000,
+    SAMPLE_RATE_64000,
+    SAMPLE_RATE_88200,
+    SAMPLE_RATE_96000,
+    SAMPLE_RATE_176400,
+    SAMPLE_RATE_192000,
+    SAMPLE_RATE_384000
+};
+
+const std::vector<AudioStreamType> g_audioStreamType = {
+    STREAM_DEFAULT,
+    STREAM_VOICE_CALL,
+    STREAM_MUSIC,
+    STREAM_RING,
+    STREAM_MEDIA,
+    STREAM_VOICE_ASSISTANT,
+    STREAM_SYSTEM,
+    STREAM_ALARM,
+    STREAM_NOTIFICATION,
+    STREAM_BLUETOOTH_SCO,
+    STREAM_ENFORCED_AUDIBLE,
+    STREAM_DTMF,
+    STREAM_TTS,
+    STREAM_ACCESSIBILITY,
+    STREAM_RECORDING,
+    STREAM_MOVIE,
+    STREAM_GAME,
+    STREAM_SPEECH,
+    STREAM_SYSTEM_ENFORCED,
+    STREAM_ULTRASONIC,
+    STREAM_WAKEUP,
+    STREAM_VOICE_MESSAGE,
+    STREAM_NAVIGATION,
+    STREAM_INTERNAL_FORCE_STOP,
+    STREAM_SOURCE_VOICE_CALL,
+    STREAM_VOICE_COMMUNICATION,
+    STREAM_VOICE_RING,
+    STREAM_VOICE_CALL_ASSISTANT,
+    STREAM_CAMCORDER,
+    STREAM_APP,
+    STREAM_TYPE_MAX,
+    STREAM_ALL,
+};
+
+const std::vector<AudioSampleFormat> g_audioSampleFormat = {
+    SAMPLE_U8,
+    SAMPLE_S16LE,
+    SAMPLE_S24LE,
+    SAMPLE_S32LE,
+    SAMPLE_F32LE,
+    INVALID_WIDTH,
+};
+
+const std::vector<LatencyFlag> g_latencyFlag = {
+    LATENCY_FLAG_SHARED_BUFFER,
+    LATENCY_FLAG_ENGINE,
+    LATENCY_FLAG_SOFTWARE,
+    LATENCY_FLAG_HARDWARE,
+    LATENCY_FLAG_ALL
+};
 
 typedef void (*TestFuncs)();
 /*
@@ -547,6 +618,7 @@ void ProRendererGetLatencyFuzzTest()
 {
     AudioProcessConfig config = InitProcessConfig();
     std::shared_ptr<ProRendererStreamImpl> rendererStream = std::make_shared<ProRendererStreamImpl>(config, true);
+    rendererStream->byteSizePerFrame_ = g_fuzzUtils.GetData<size_t>();
     uint64_t latency = g_fuzzUtils.GetData<uint64_t>();
     rendererStream->GetLatency(latency);
 }
@@ -988,6 +1060,142 @@ void InitDupBufferFuzzTest()
     renderer->InitDupBuffer(innerCapId);
 }
 
+void GetDirectSampleRateFuzzTest()
+{
+    AudioProcessConfig config;
+    config.streamType = g_audioStreamType[g_fuzzUtils.GetData<uint32_t>() % g_audioStreamType.size()];
+    std::shared_ptr<ProRendererStreamImpl> rendererStream = std::make_shared<ProRendererStreamImpl>(config, true);
+
+    AudioSamplingRate sampleRate = g_audioSamplingRate[g_fuzzUtils.GetData<uint32_t>() % g_audioSamplingRate.size()];
+    rendererStream->GetDirectSampleRate(sampleRate);
+}
+
+void GetDirectFormatFuzzTest()
+{
+    AudioProcessConfig config;
+    bool isDirect = g_fuzzUtils.GetData<bool>();
+    std::shared_ptr<ProRendererStreamImpl> rendererStream = std::make_shared<ProRendererStreamImpl>(config, isDirect);
+
+    AudioSampleFormat format = g_audioSampleFormat[g_fuzzUtils.GetData<uint32_t>() % g_audioSampleFormat.size()];
+    rendererStream->GetDirectFormat(format);
+}
+
+void DrainFuzzTest()
+{
+    AudioProcessConfig config = InitProcessConfig();
+    std::shared_ptr<ProRendererStreamImpl> rendererStream = std::make_shared<ProRendererStreamImpl>(config, true);
+
+    bool stopFlag = g_fuzzUtils.GetData<bool>();
+    rendererStream->Drain(stopFlag);
+}
+
+void SetRateFuzzTest()
+{
+    AudioProcessConfig config = InitProcessConfig();
+    std::shared_ptr<ProRendererStreamImpl> rendererStream = std::make_shared<ProRendererStreamImpl>(config, true);
+
+    int32_t rate = g_fuzzUtils.GetData<int32_t>();
+    rendererStream->SetRate(rate);
+}
+
+void RegisterStatusCallbackFuzzTest()
+{
+    AudioProcessConfig config = InitProcessConfig();
+    std::shared_ptr<ProRendererStreamImpl> rendererStream = std::make_shared<ProRendererStreamImpl>(config, true);
+
+    std::shared_ptr<StreamListenerHolder> streamListenerHolder = nullptr;
+    std::shared_ptr<RendererInServer> rendererInServer =
+        std::make_shared<RendererInServer>(config, streamListenerHolder);
+    rendererStream->RegisterStatusCallback(rendererInServer);
+}
+
+void RegisterWriteCallbackFuzzTest()
+{
+    AudioProcessConfig config = InitProcessConfig();
+    std::shared_ptr<ProRendererStreamImpl> rendererStream = std::make_shared<ProRendererStreamImpl>(config, true);
+
+    std::shared_ptr<StreamListenerHolder> streamListenerHolder = nullptr;
+    std::shared_ptr<RendererInServer> rendererInServer =
+        std::make_shared<RendererInServer>(config, streamListenerHolder);
+    rendererStream->RegisterWriteCallback(rendererInServer);
+}
+
+void AbortCallbackFuzzTest()
+{
+    AudioProcessConfig config = InitProcessConfig();
+    std::shared_ptr<ProRendererStreamImpl> rendererStream = std::make_shared<ProRendererStreamImpl>(config, true);
+
+    int32_t abortTimes = g_fuzzUtils.GetData<int8_t>();
+    rendererStream->AbortCallback(abortTimes);
+}
+
+void SetAndUnsetOffloadModeFuzzTest()
+{
+    AudioProcessConfig config = InitProcessConfig();
+    std::shared_ptr<ProRendererStreamImpl> rendererStream = std::make_shared<ProRendererStreamImpl>(config, true);
+
+    int32_t state = g_fuzzUtils.GetData<int32_t>();
+    bool isAppBack = g_fuzzUtils.GetData<bool>();
+    rendererStream->SetOffloadMode(state, isAppBack);
+    rendererStream->UnsetOffloadMode();
+}
+
+void GetOffloadApproximatelyCacheTimeFuzzTest()
+{
+    AudioProcessConfig config = InitProcessConfig();
+    std::shared_ptr<ProRendererStreamImpl> rendererStream = std::make_shared<ProRendererStreamImpl>(config, true);
+
+    uint64_t timestamp = g_fuzzUtils.GetData<uint64_t>();
+    uint64_t paWriteIndex = g_fuzzUtils.GetData<uint64_t>();
+    uint64_t cacheTimeDsp = g_fuzzUtils.GetData<uint64_t>();
+    uint64_t cacheTimePa = g_fuzzUtils.GetData<uint64_t>();
+    rendererStream->GetOffloadApproximatelyCacheTime(timestamp, paWriteIndex, cacheTimeDsp, cacheTimePa);
+}
+
+void GetWritableSizeFuzzTest()
+{
+    AudioProcessConfig config = InitProcessConfig();
+    std::shared_ptr<ProRendererStreamImpl> rendererStream = std::make_shared<ProRendererStreamImpl>(config, true);
+    rendererStream->GetWritableSize();
+}
+
+void ConvertSrcToFloatFuzzTest()
+{
+    AudioProcessConfig config = InitProcessConfig();
+    std::shared_ptr<ProRendererStreamImpl> rendererStream = std::make_shared<ProRendererStreamImpl>(config, true);
+    rendererStream->bufferInfo_.samplePerFrame = NUM;
+    rendererStream->bufferInfo_.channelCount = NUM;
+    BufferDesc desc;
+    desc.buffer = nullptr;
+    desc.bufLength = 0;
+    desc.dataLength = 0;
+    rendererStream->ConvertSrcToFloat(desc);
+}
+
+void BlockStreamFuzzTest()
+{
+    AudioProcessConfig config = InitProcessConfig();
+    std::shared_ptr<ProRendererStreamImpl> rendererStream = std::make_shared<ProRendererStreamImpl>(config, true);
+    rendererStream->BlockStream();
+}
+
+void SetSendDataEnabledFuzzTest()
+{
+    AudioProcessConfig config = InitProcessConfig();
+    std::shared_ptr<ProRendererStreamImpl> rendererStream = std::make_shared<ProRendererStreamImpl>(config, true);
+    bool enabled = g_fuzzUtils.GetData<bool>();
+    rendererStream->SetSendDataEnabled(enabled);
+}
+
+void GetLatencyWithFlagFuzzTest()
+{
+    AudioProcessConfig config = InitProcessConfig();
+    std::shared_ptr<ProRendererStreamImpl> rendererStream = std::make_shared<ProRendererStreamImpl>(config, true);
+    uint64_t latency = g_fuzzUtils.GetData<uint64_t>();
+    LatencyFlag flag = g_latencyFlag[g_fuzzUtils.GetData<uint32_t>() % g_latencyFlag.size()];
+    rendererStream->GetLatencyWithFlag(latency, flag);
+}
+
 vector<TestFuncs> g_testFuncs = {
     DeviceFuzzTestSetUp,
     DirectAudioPlayBackEngineStateFuzzTest,
@@ -1072,6 +1280,20 @@ vector<TestFuncs> g_testFuncs = {
     SetSpeedFuzzTest,
     StopSessionFuzzTest,
     InitDupBufferFuzzTest,
+    GetDirectSampleRateFuzzTest,
+    GetDirectFormatFuzzTest,
+    DrainFuzzTest,
+    SetRateFuzzTest,
+    RegisterStatusCallbackFuzzTest,
+    RegisterWriteCallbackFuzzTest,
+    AbortCallbackFuzzTest,
+    SetAndUnsetOffloadModeFuzzTest,
+    GetOffloadApproximatelyCacheTimeFuzzTest,
+    GetWritableSizeFuzzTest,
+    ConvertSrcToFloatFuzzTest,
+    BlockStreamFuzzTest,
+    SetSendDataEnabledFuzzTest,
+    GetLatencyWithFlagFuzzTest,
 };
 } // namespace AudioStandard
 } // namespace OHOS
