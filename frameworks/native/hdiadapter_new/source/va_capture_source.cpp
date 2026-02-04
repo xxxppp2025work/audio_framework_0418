@@ -22,6 +22,7 @@
 #include <climits>
 #include <future>
 #include <atomic>
+#include "parameter.h"
 #include "parameters.h"
 #include "audio_hdi_log.h"
 #include "audio_log.h"
@@ -63,12 +64,9 @@ static void InitHiviewUeParameterWatch()
     // Register parameter change callback
     int32_t ret = WatchParameter("persist.hiviewdfx.hiview.ue.enable",
         HiviewUeEnableChangeCallback, nullptr);
-    if (ret != 0) {
-        AUDIO_ERR_LOG("VACaptureSource: WatchParameter failed! Err: %{public}d", ret);
-    } else {
-        AUDIO_INFO_LOG("VACaptureSource: WatchParameter success, current value: %{public}d",
-            g_hiviewUeEnable.load(std::memory_order_relaxed));
-    }
+    CHECK_AND_RETURN_LOG(ret == SUCCESS, "VACaptureSource: WatchParameter failed!");
+    AUDIO_INFO_LOG("VACaptureSource: WatchParameter success, current value: %{public}d",
+        g_hiviewUeEnable.load(std::memory_order_relaxed));
 }
 
 VACaptureSource::VACaptureSource(const uint32_t captureId) : captureId_(captureId)
