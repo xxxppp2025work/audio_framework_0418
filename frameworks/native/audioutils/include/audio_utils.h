@@ -86,6 +86,8 @@ public:
 
     static bool IsBackgroundSourceType(const SourceType sourceType);
 
+    static std::string GetBundleNameByToken(const uint32_t tokenIdNum);
+
     static size_t CalculatePcmSizeFromDurationCeiling(std::chrono::nanoseconds duration,
         uint32_t sampleRate, uint32_t bytesPerSample);
 };
@@ -118,11 +120,6 @@ private:
     int32_t id_;
     std::string tag_;
     bool isCanceled_;
-};
-
-class CheckoutSystemAppUtil {
-public:
-    static bool CheckoutSystemApp(int32_t uid);
 };
 
 class ClockTime {
