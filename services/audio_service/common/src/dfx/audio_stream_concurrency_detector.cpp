@@ -68,7 +68,7 @@ void AudioStreamConcurrencyDetector::CheckIsOtherStreamRunning(const AudioProces
 
     CHECK_AND_RETURN_LOG(info.streamIds.size() >= 1, "no other running stream");
 
-    info.appName = AudioBundleManager::GetBundleNameByToken(config.appInfo.appTokenId);
+    info.appName = Util::GetBundleNameByToken(config.appInfo.appTokenId);
     info.streamIds.push_back(streamId);
 
     ReportHisysEvent(info);

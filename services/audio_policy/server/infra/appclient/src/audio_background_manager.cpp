@@ -29,6 +29,7 @@
 #include "background_task_subscriber.h"
 #include "background_task_mgr_helper.h"
 #include "media_monitor_manager.h"
+#include "audio_bundle_manager.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -70,7 +71,7 @@ bool AudioBackgroundManager::IsAllowedPlayback(const int32_t &uid, const int32_t
     std::lock_guard<std::mutex> lock(appStatesMapMutex_);
     if (!FindKeyInMap(pid)) {
         AppState appState;
-        appState.isSystem = CheckoutSystemAppUtil::CheckoutSystemApp(uid);
+        appState.isSystem = AudioBundleManager::CheckoutSystemApp(uid);
         InsertIntoAppStatesMap(pid, uid, appState);
     }
 
@@ -109,7 +110,7 @@ void AudioBackgroundManager::NotifyAppStateChange(const int32_t uid, const int32
         if (!FindKeyInMap(pid)) {
             AppState appState;
             appState.isBack = isBack;
-            appState.isSystem = CheckoutSystemAppUtil::CheckoutSystemApp(uid);
+            appState.isSystem = AudioBundleManager::CheckoutSystemApp(uid);
             InsertIntoAppStatesMap(pid, uid, appState);
         }
         return;
@@ -129,7 +130,7 @@ void AudioBackgroundManager::NotifyAppStateChange(const int32_t uid, const int32
         if (!isBack) {
             return streamCollector_.HandleForegroundUnmute(uid, pid);
         }
-        bool needMute = !appState.hasSession && appState.isBack && !CheckoutSystemAppUtil::CheckoutSystemApp(uid);
+        bool needMute = !appState.hasSession && appState.isBack && !AudioBundleManager::CheckoutSystemApp(uid);
         streamCollector_.HandleAppStateChange(uid, pid, needMute, notifyMute, appState.hasBackTask);
         streamCollector_.HandleKaraokeAppToBack(uid, pid);
     }
@@ -159,7 +160,7 @@ void AudioBackgroundManager::NotifyBackgroundTaskStateChange(const int32_t uid, 
     }
     AppState appState;
     appState.hasBackTask = hasBackgroundTask;
-    appState.isSystem = CheckoutSystemAppUtil::CheckoutSystemApp(uid);
+    appState.isSystem = AudioBundleManager::CheckoutSystemApp(uid);
     InsertIntoAppStatesMap(pid, uid, appState);
     WriteBackTaskChangeSysEvent(pid, hasBackgroundTask, true);
 }
@@ -181,7 +182,7 @@ int32_t AudioBackgroundManager::NotifySessionStateChange(const int32_t uid, cons
     }
     AppState appState;
     appState.hasSession = hasSession;
-    appState.isSystem = CheckoutSystemAppUtil::CheckoutSystemApp(uid);
+    appState.isSystem = AudioBundleManager::CheckoutSystemApp(uid);
     InsertIntoAppStatesMap(pid, uid, appState);
     WriteAvSessionChangeSysEvent(pid, hasSession, true);
     return SUCCESS;
@@ -192,7 +193,7 @@ void AudioBackgroundManager::HandleSessionStateChange(const int32_t uid, const i
     auto it = appStatesMap_.find(pid);
     AppState &appState = (it != appStatesMap_.end()) ? it->second : appStatesMap_[pid];
     if (it == appStatesMap_.end()) {
-        appState.isSystem = CheckoutSystemAppUtil::CheckoutSystemApp(uid);
+        appState.isSystem = AudioBundleManager::CheckoutSystemApp(uid);
     }
     bool needMute = !appState.hasSession && appState.isBack && !appState.isSystem;
     streamCollector_.HandleAppStateChange(uid, pid, needMute, notifyMute, appState.hasBackTask);
@@ -280,7 +281,7 @@ void AudioBackgroundManager::InsertIntoAppStatesMapWithoutUid(int32_t pid, AppSt
     int32_t uid = 0;
     std::string appBundleName = "";
     appMgrClient_->GetBundleNameByPid(pid, appBundleName, uid);
-    appState.isSystem = CheckoutSystemAppUtil::CheckoutSystemApp(uid);
+    appState.isSystem = AudioBundleManager::CheckoutSystemApp(uid);
     appStatesMap_.insert(std::make_pair(pid, appState));
     AUDIO_INFO_LOG("appStatesMap_ add pid: %{public}d with hasSession: %{public}d, isBack: %{public}d, "
         "hasBackgroundTask: %{public}d, isFreeze: %{public}d, isSystem: %{public}d", pid, appState.hasSession,
@@ -289,7 +290,7 @@ void AudioBackgroundManager::InsertIntoAppStatesMapWithoutUid(int32_t pid, AppSt
 
 void AudioBackgroundManager::InsertIntoAppStatesMap(int32_t pid, int32_t uid, AppState appState)
 {
-    appState.isSystem = CheckoutSystemAppUtil::CheckoutSystemApp(uid);
+    appState.isSystem = AudioBundleManager::CheckoutSystemApp(uid);
     appStatesMap_.insert(std::make_pair(pid, appState));
     AUDIO_INFO_LOG("appStatesMap_ add pid: %{public}d with hasSession: %{public}d, isBack: %{public}d, "
         "hasBackgroundTask: %{public}d, isFreeze: %{public}d, isSystem: %{public}d", pid, appState.hasSession,

@@ -80,6 +80,7 @@ ohos_shared_library("hdiadapter_new") {
   deps = [
     "../../../services/audio_policy:audio_setting_provider",
     "../../../services/audio_service:audio_common",
+    "../../../services/audio_service:audio_bundle_dapater",
     "../audioeffect:audio_effect",
     "../audioschedule:audio_schedule",
     "../audioutils:audio_utils",

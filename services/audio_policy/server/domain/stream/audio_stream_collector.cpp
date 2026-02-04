@@ -21,6 +21,7 @@
 #include "audio_client_tracker_callback_service.h"
 #include "audio_spatialization_service.h"
 #include "audio_volume_manager.h"
+#include "audio_bundle_manager.h"
 
 #include "media_monitor_manager.h"
 #include "audio_zone_service.h"
@@ -1364,7 +1365,7 @@ bool AudioStreamCollector::IsStreamActive(AudioStreamType volumeType)
         AudioVolumeType rendererVolumeType = GetVolumeTypeFromContentUsage((changeInfo->rendererInfo).contentType,
             (changeInfo->rendererInfo).streamUsage);
         if (rendererVolumeType == STREAM_VOICE_ASSISTANT) {
-            if (!CheckoutSystemAppUtil::CheckoutSystemApp(changeInfo->clientUID)) {
+            if (!AudioBundleManager::CheckoutSystemApp(changeInfo->clientUID)) {
                 AUDIO_INFO_LOG("matched clientUid: %{public}d id: %{public}d",
                     changeInfo->clientUID, changeInfo->sessionId);
                 rendererVolumeType = STREAM_MUSIC;

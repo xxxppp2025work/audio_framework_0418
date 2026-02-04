@@ -29,7 +29,7 @@ public:
     static AppExecFwk::BundleInfo GetBundleInfo();
     static AppExecFwk::BundleInfo GetBundleInfoFromUid(int32_t callingUid);
     static void RemoveBundleInfoByUid(int32_t callingUid);
-    static std::string GetBundleNameByToken(const uint32_t tokenIdNum);
+    static bool CheckoutSystemApp(int32_t uid);
 
 private:
     static std::mutex bundleNameMapMutex_;

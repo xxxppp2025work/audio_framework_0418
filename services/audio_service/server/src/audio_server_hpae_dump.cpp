@@ -344,7 +344,7 @@ static void TransHpaeInputOutputInfoToStr(const HpaeInputOutputInfo &info, const
     oss << "  Stream " << idx << "\n"
         << "  - Stream Id: " << info.sessionId << "\n"
         << "  - Device Name: " << info.deviceName << "\n"
-        << "  - Application Name: " << AudioBundleManager::GetBundleNameByToken(info.tokenId) << "\n"
+        << "  - Application Name: " << Util::GetBundleNameByToken(info.tokenId) << "\n"
         << "  - Process Id: " << info.pid << "\n"
         << "  - User Id: " << info.uid << "\n"
         << "  - Offload Enable: " << (info.offloadEnable ? "true" : "false") << "\n"

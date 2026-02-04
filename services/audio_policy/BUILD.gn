@@ -355,6 +355,7 @@ audio_ohos_library("audio_policy_service") {
     "../audio_policy:audio_foundation",
     "../audio_policy:audio_setting_provider",
     "../audio_service:audio_common",
+    "../audio_service:audio_bundle_dapater",
     "../audio_engine:hpae_engine_manager",
     "../../frameworks/native/hdiadapter_new:hdiadapter_new",
   ]
@@ -786,6 +787,7 @@ ohos_shared_library("audio_foundation") {
     "../../frameworks/native/audioutils:audio_utils",
     "../audio_policy:audio_policy_client",
     "../audio_service:audio_common",
+    "../audio_service:audio_bundle_dapater",
   ]
 
   external_deps = [
@@ -847,6 +849,7 @@ ohos_shared_library("audio_manager_client") {
     ":audio_policy_client",
     "../../frameworks/native/audioutils:audio_utils",
     "../audio_service:audio_common",
+    "../audio_service:audio_bundle_dapater",
   ]
 
   external_deps = [

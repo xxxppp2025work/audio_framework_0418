@@ -1438,7 +1438,7 @@ AudioStreamType AudioInterruptService::GetStreamInFocusInternal(const int32_t ui
             continue;
         }
         if ((iter->first).audioFocusType.streamType == STREAM_VOICE_ASSISTANT &&
-            !CheckoutSystemAppUtil::CheckoutSystemApp((iter->first).uid)) {
+            !AudioBundleManager::CheckoutSystemApp((iter->first).uid)) {
             (iter->first).audioFocusType.streamType = STREAM_MUSIC;
         }
         if (iter->first.isAudioSessionInterrupt) {
