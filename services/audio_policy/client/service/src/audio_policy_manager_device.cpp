@@ -595,6 +595,16 @@ int32_t AudioPolicyManager::UnsetAvailableDeviceChangeCallback(const int32_t cli
     {
         std::lock_guard<std::mutex> lock(handleAvailableDeviceChangeCbsMapMutex_);
         availableDeviceChangeCbsMap_.erase({clientId, usage});
+
+        if (usage == AudioDeviceUsage::D_ALL_DEVICES) {
+            for (auto it = availableDeviceChangeCbsMap_.begin(); it != availableDeviceChangeCbsMap_.end();) {
+                if ((*it).first.first == clientId) {
+                    it = availableDeviceChangeCbsMap_.erase(it);
+                } else {
+                    it++;
+                }
+            }
+        }
     }
 
     return gsp->UnsetAvailableDeviceChangeCallback(clientId, static_cast<int32_t>(usage));
