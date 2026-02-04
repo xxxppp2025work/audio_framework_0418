@@ -757,7 +757,7 @@ int32_t OHAudioBufferBase::SetCurReadFrame(uint64_t readFrame, bool wakeFutex)
 
     // new read position should not be bigger than write position or less than old read position
     HILOG_EVENT_AND_RETURN_RET(readFrame >= oldReadPos && readFrame <= basicBufferInfo_->curWriteFrame.load(),
-         RR_INVALID_PARAM, AUDIO_SILENT_SERVER_START_FAIL_SETCURREADFRAME,
+        ERR_INVALID_PARAM, AUDIO_SILENT_SERVER_START_FAIL_SETCURREADFRAME,
         "[SetCurReadFrame]Invalid readFrame %{public}" PRIu64".", readFrame);
 
     uint64_t deltaToBase = readFrame - oldBasePos;
@@ -1026,7 +1026,7 @@ void OHAudioBufferBase::GetTimeStampInfo(uint64_t &position, uint64_t &timeStamp
 void OHAudioBufferBase::SetTimeStampInfo(uint64_t position, uint64_t timeStamp)
 {
     HILOG_EVENT_AND_RETURN(basicBufferInfo_ != nullptr,
-        UDIO_SILENT_SERVER_CREATE_FAIL_SETTIMESTAMPINFO, "[SetTimeStampInfo]basicBufferInfo_ is nullptr");
+        AUDIO_SILENT_SERVER_CREATE_FAIL_SETTIMESTAMPINFO, "[SetTimeStampInfo]basicBufferInfo_ is nullptr");
     basicBufferInfo_->position.store(position);
     basicBufferInfo_->timeStamp.store(timeStamp);
 }

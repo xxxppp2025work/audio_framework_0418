@@ -22,9 +22,9 @@
 #include "audio_hdi_log.h"
 #include "audio_errors.h"
 #include "audio_utils.h"
+#include "audio_silent.h"
 #include "common/hdi_adapter_info.h"
 #include "manager/hdi_adapter_manager.h"
-#include "audio_silent.h"
 
 using namespace OHOS::HDI::DistributedAudio::Audio::V1_0;
 

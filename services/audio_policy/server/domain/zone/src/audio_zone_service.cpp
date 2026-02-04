@@ -550,7 +550,7 @@ AudioZoneFocusList AudioZoneService::GetAudioInterruptForZone(int32_t zoneId)
         std::lock_guard<std::mutex> lock(zoneMutex_);
         HILOG_EVENT_AND_RETURN_RET(CheckIsZoneValid(zoneId), interrupts,
             AUDIO_SILENT_POLICY_START_FAIL_GETAUDIOINTERRUPTFORZONE,
-            "[GetAudioInterruptForZone]zone id %{public}d is not valid", zoneId)
+            "[GetAudioInterruptForZone]zone id %{public}d is not valid", zoneId);
         tmp = interruptService_;
     }
     HILOG_EVENT_AND_RETURN_RET(tmp != nullptr, interrupts,

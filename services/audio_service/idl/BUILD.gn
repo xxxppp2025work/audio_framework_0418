@@ -191,6 +191,8 @@ ohos_shared_library("audio_framework_interface") {
     "ipc:ipc_core",
     "ipc:ipc_single",
     "samgr:samgr_proxy",
+    "media_foundation:media_monitor_client",
+    "media_foundation:media_monitor_common",
   ]
 
   part_name = "audio_framework"
@@ -252,6 +254,8 @@ ohos_shared_library("audio_client_idl_interface") {
     "ipc:ipc_core",
     "ipc:ipc_single",
     "samgr:samgr_proxy",
+    "media_foundation:media_monitor_client",
+    "media_foundation:media_monitor_common",
   ]
 
   part_name = "audio_framework"
