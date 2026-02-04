@@ -71,14 +71,6 @@ static void InitHiviewUeParameterWatch()
     }
 }
 
-} // namespace AudioStandard
-} // namespace OHOS
-
-using namespace OHOS::AudioStandard;
-
-namespace OHOS {
-namespace AudioStandard {
-
 VACaptureSource::VACaptureSource(const uint32_t captureId) : captureId_(captureId)
 {
     audioSrcClock_ = std::make_shared<AudioCapturerSourceClock>();
