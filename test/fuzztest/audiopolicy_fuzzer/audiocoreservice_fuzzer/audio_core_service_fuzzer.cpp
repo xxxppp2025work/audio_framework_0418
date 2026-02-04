@@ -498,37 +498,13 @@ void AudioCoreServiceOnCheckActiveMusicTimeFuzzTest(FuzzedDataProvider& fdp)
     audioCoreService->Init();
     std::string reason = "reason";
     audioCoreService->OnCheckActiveMusicTime(reason);
-}
-
-void AudioCoreServiceIsDistributeServiceOnlineFuzzTest(FuzzedDataProvider& fdp)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    audioCoreService->Init();
     audioCoreService->IsDistributeServiceOnline();
-}
-
-void AudioCoreServiceHandleDeviceConfigChangedFuzzTest(FuzzedDataProvider& fdp)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    audioCoreService->Init();
     std::shared_ptr<AudioDeviceDescriptor> selectedAudioDevice = std::make_shared<AudioDeviceDescriptor>();
     audioCoreService->HandleDeviceConfigChanged(selectedAudioDevice);
-}
-
-void AudioCoreServiceNotifyRemoteRouteStateChangeFuzzTest(FuzzedDataProvider& fdp)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    audioCoreService->Init();
     std::string networkId = "networkId";
     DeviceType deviceType = GetData<DeviceType>();
     bool enable = GetData<bool>();
     audioCoreService->NotifyRemoteRouteStateChange(networkId, deviceType, enable);
-}
-
-void AudioCoreServiceFetchAndActivateOutputDeviceFuzzTest(FuzzedDataProvider& fdp)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    audioCoreService->Init();
     std::shared_ptr<AudioDeviceDescriptor> deviceDesc = std::make_shared<AudioDeviceDescriptor>();
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     audioCoreService->FetchAndActivateOutputDevice(deviceDesc, streamDesc);
@@ -581,10 +557,6 @@ void Test(FuzzedDataProvider& fdp)
     AudioCoreServiceInVideoCommFastBlockListFuzzTest,
     AudioCoreServiceSetQueryBundleNameListCallbackFuzzTest,
     AudioCoreServiceOnCheckActiveMusicTimeFuzzTest,
-    AudioCoreServiceIsDistributeServiceOnlineFuzzTest,
-    AudioCoreServiceHandleDeviceConfigChangedFuzzTest,
-    AudioCoreServiceNotifyRemoteRouteStateChangeFuzzTest,
-    AudioCoreServiceFetchAndActivateOutputDeviceFuzzTest,
     });
     func(fdp);
 }

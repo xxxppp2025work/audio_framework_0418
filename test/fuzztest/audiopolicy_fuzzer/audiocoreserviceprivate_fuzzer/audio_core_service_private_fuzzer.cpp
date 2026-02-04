@@ -1163,7 +1163,7 @@ void GetVoiceCallMuteDurationFuzzTest()
     std::vector<std::string> roleList = {"abc", "link", "source"};
     uint32_t roleListCount = GetData<uint32_t>() % roleList.size();
     moduleInfo.role = roleList[roleListCount];
-    audioCoreService->ReloadOrOpenAudioPort(engineFlag, moduleInfo,paIndex);
+    audioCoreService->ReloadOrOpenAudioPort(engineFlag, moduleInfo, paIndex);
     int32_t sessionId = GetData<int32_t>();
     std::vector<SourceOutput> sourceOutputs;
     SourceOutput sourceOutput;
