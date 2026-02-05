@@ -77,7 +77,7 @@ static void AudioIssueEvent(int code, const char* fmt, ...)
     AUDIO_ISSUE_TYPE type =
     static_cast<AUDIO_ISSUE_TYPE>((code & 0xFF000000) >> AUDIO_HILOG_TYPE_POSITION);
     std::shared_ptr<OHOS::Media::MediaMonitor::EventBean> bean =
-        std::make_shared<OHOS::Media::MediaMonitor::EventBean>(OHOS::Media::MediaMonitor::ModuleId::AUDIO, 
+        std::make_shared<OHOS::Media::MediaMonitor::EventBean>(OHOS::Media::MediaMonitor::ModuleId::AUDIO,
         audioIssueMap[type], OHOS::Media::MediaMonitor::EventType::FAULT_EVENT);
     char buffer[AUDIO_HILOG_EVENTINFO_MAX_LEN] = {0};
     va_list args;
