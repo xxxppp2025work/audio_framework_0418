@@ -72,14 +72,14 @@ static inline std::map<AUDIO_ISSUE_TYPE, OHOS::Media::MediaMonitor::EventId> aud
         }                                                                                   \
     } while (0)
 
-#define AUDIO_ISSUE_BEAN(bean, type, code, buffer)                                              \
-    do {                                                                                        \
-        bean->Add("AUDIO_ISSUE_TYPE", (type));                                                  \
-        bean->Add("AUDIO_ISSUE_MODULE", ((code) & 0x00FF0000) >> AUDIO_HILOG_MODULE_POSITION);  \
-        bean->Add("AUDIO_ISSUE_SCENE", ((code) & 0x0000FF00) >> AUDIO_HILOG_SCENE_POSITION);    \
-        bean->Add("AUDIO_ISSUE_CODE", (code) & 0x000000FF);                                     \
-        bean->Add("AUDIO_ISSUE_INFO", (buffer));                                                \
-        Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);              \
+#define AUDIO_ISSUE_BEAN(bean, type, code, buffer)                                               \
+    do {                                                                                         \
+        bean->Add("AUDIO_ISSUE_TYPE", (type));                                                   \
+        bean->Add("AUDIO_ISSUE_MODULE", (((code) & 0x00FF0000) >> AUDIO_HILOG_MODULE_POSITION)); \
+        bean->Add("AUDIO_ISSUE_SCENE", (((code) & 0x0000FF00) >> AUDIO_HILOG_SCENE_POSITION));   \
+        bean->Add("AUDIO_ISSUE_CODE", ((code) & 0x000000FF));                                    \
+        bean->Add("AUDIO_ISSUE_INFO", (buffer));                                                 \
+        Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);               \
     } while (0)
  
 #define AUDIO_ISSUE_EVENT(code, fmt, ...)                                                       \
