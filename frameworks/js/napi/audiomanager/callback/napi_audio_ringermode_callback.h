@@ -24,7 +24,7 @@
 
 namespace OHOS {
 namespace AudioStandard {
-const std::string RINGERMODE_CALLBACK_NAME = "ringerModeChange";
+constexpr std::string RINGERMODE_CALLBACK_NAME = "ringerModeChange";
 
 class NapiAudioRingerModeCallback : public AudioRingerModeCallback {
 public:

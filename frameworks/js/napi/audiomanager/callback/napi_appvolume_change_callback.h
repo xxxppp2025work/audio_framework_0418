@@ -25,8 +25,8 @@
 
 namespace OHOS {
 namespace AudioStandard {
-const std::string APP_VOLUME_CHANGE_CALLBACK_NAME_FOR_UID = "appVolumeChangeForUid";
-const std::string APP_VOLUME_CHANGE_CALLBACK_NAME = "appVolumeChange";
+constexpr std::string APP_VOLUME_CHANGE_CALLBACK_NAME_FOR_UID = "appVolumeChangeForUid";
+constexpr std::string APP_VOLUME_CHANGE_CALLBACK_NAME = "appVolumeChange";
 class NapiAudioManagerAppVolumeChangeCallback : public AudioManagerAppVolumeChangeCallback {
 public:
     explicit NapiAudioManagerAppVolumeChangeCallback(napi_env env);
