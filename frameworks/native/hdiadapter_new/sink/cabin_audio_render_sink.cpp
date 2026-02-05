@@ -50,11 +50,9 @@ int32_t CabinAudioRenderSink::Init(const IAudioSinkAttr &attr)
     std::lock_guard<std::mutex> lock(sinkMutex_);
     Trace trace("CabinAudioRenderSink::Init");
     attr_ = attr;
-    GetSysPara("persist.multimedia.3dadirecttest", direct3DATestFlag);
-    if (direct3DATestFlag) {
-        int32_t ret = CreateRender();
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_NOT_STARTED, "create render fail");
-    }
+    int32_t ret = CreateRender();
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_NOT_STARTED, "create render fail");
+
     sinkInited_ = true;
     return SUCCESS;
 }
