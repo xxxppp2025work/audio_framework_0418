@@ -90,7 +90,7 @@ static inline std::map<AUDIO_ISSUE_TYPE, OHOS::Media::MediaMonitor::EventId> aud
             Media::MediaMonitor::ModuleId::AUDIO, audioIssueMap[type], Media::MediaMonitor::EventType::FAULT_EVENT); \
         char buffer[AUDIO_HILOG_EVENTINFO_MAX_LEN] = {0};                                       \
         snprintf_s(buffer, sizeof(buffer), sizeof(buffer) - 1, fmt, ##__VA_ARGS__);             \
-        AudioIssueBean(bean, type, code, buffer);                                             \
+        AUDIO_ISSUE_BEAN(bean, type, code, buffer);                                             \
     } while (0)
 
 #define HILOG_EVENT_AND_RETURN_RET(cond, ret, code, fmt, ...)                                   \
