@@ -80,7 +80,7 @@ ohos_unittest("audio_policy_server_extended_test") {
 
   sources = [
     "./unittest/audio_policy_server_unit_test/src/audio_policy_server_extended_test.cpp",
-    "./unittest/audio_policy_server_unit_test/src/audio_policy_server_volume_unittest.cpp",
+    "./unittest/audio_policy_server_unit_test/src/audio_policy_server_volume_unit_test.cpp",
   ]
 
   deps = [
