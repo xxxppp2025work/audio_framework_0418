@@ -2149,7 +2149,7 @@ bool AudioServer::IsSatellite(const AudioProcessConfig &config, int32_t callingU
         callingUid == UID_CALL_MANAGER_SA && config.rendererInfo.isSatellite;
 }
 
-sptr<IRemoteObject> AudioServer::CreateAudioProcessInner(const AudioProcessConfig &config,  int32_t &errorCode,
+sptr<IRemoteObject> AudioServer::CreateAudioProcessInner(const AudioProcessConfig &config, int32_t &errorCode,
     const AudioPlaybackCaptureConfig &filterConfig)
 {
     Trace trace("AudioServer::CreateAudioProcess");
