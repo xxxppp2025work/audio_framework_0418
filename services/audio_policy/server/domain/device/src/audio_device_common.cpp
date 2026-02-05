@@ -206,7 +206,7 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioDeviceCommon::GetPrefer
                 // Check if the preferred device is available before returning
                 std::vector<std::shared_ptr<AudioDeviceDescriptor>> callDevices =
                     audioDeviceManager_.GetAvailableDevicesByUsage(CALL_OUTPUT_DEVICES);
-                auto availableDevice = audioDeviceManager_.IsDeviceAvailable(
+                auto availableDevice = audioDeviceManager_.FindAvailableDevice(
                     preferredDevice, callDevices, CALL_OUTPUT_DEVICES);
                 CHECK_AND_RETURN_RET_LOG(availableDevice != nullptr, deviceList,
                     "preferred device is unavailable, continue router flow.");
