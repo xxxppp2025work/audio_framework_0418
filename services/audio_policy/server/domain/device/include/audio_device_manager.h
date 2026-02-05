@@ -119,8 +119,8 @@ public:
     AudioDevicePrivacyType GetDevicePrivacyType(const shared_ptr<AudioDeviceDescriptor> &devDesc);
     int32_t GetDevicePriority(const std::shared_ptr<AudioDeviceDescriptor> &desc);
 
-    // Check if the target device is available in the device list
-    shared_ptr<AudioDeviceDescriptor> IsDeviceAvailable(
+    // Find the available device from the device list that matches the target device
+    shared_ptr<AudioDeviceDescriptor> FindAvailableDevice(
         const std::shared_ptr<AudioDeviceDescriptor> &targetDevice,
         const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &deviceList,
         AudioDeviceUsage audioDevUsage);

@@ -1861,7 +1861,7 @@ int32_t AudioDeviceManager::GetDevicePriority(const std::shared_ptr<AudioDeviceD
     return PRIORITY_BASE;
 }
 
-shared_ptr<AudioDeviceDescriptor> AudioDeviceManager::IsDeviceAvailable(
+shared_ptr<AudioDeviceDescriptor> AudioDeviceManager::FindAvailableDevice(
     const std::shared_ptr<AudioDeviceDescriptor> &targetDevice,
     const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &deviceList,
     AudioDeviceUsage audioDevUsage)
