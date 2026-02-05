@@ -724,5 +724,247 @@ HWTEST_F(AudioDeviceManagerUnitTest, IsVirtualConnectedDevice_001, TestSize.Leve
 
     AudioDeviceManager::GetAudioDeviceManager().RemoveConnectedDevices(desc);
 }
+
+/**
+ * @tc.name  : Test AudioDeviceManager.
+ * @tc.number: FindAvailableDevice_001.
+ * @tc.desc  : Test FindAvailableDevice with available device.
+ */
+HWTEST_F(AudioDeviceManagerUnitTest, FindAvailableDevice_001, TestSize.Level1)
+{
+    // Create target device
+    std::shared_ptr<AudioDeviceDescriptor> targetDevice = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
+    targetDevice->macAddress_ = "00:11:22:33:44:55";
+    targetDevice->networkId_ = LOCAL_NETWORK_ID;
+    targetDevice->deviceId_ = 1;
+
+    // Create available device list
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> deviceList;
+    std::shared_ptr<AudioDeviceDescriptor> availableDevice = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
+    availableDevice->macAddress_ = "00:11:22:33:44:55";
+    availableDevice->networkId_ = LOCAL_NETWORK_ID;
+    availableDevice->isEnable_ = true;
+    availableDevice->exceptionFlag_ = false;
+    availableDevice->connectState_ = CONNECTED;
+    availableDevice->deviceUsage_ = DeviceUsage::VOICE;
+    deviceList.push_back(availableDevice);
+
+    // Find available device
+    auto result = AudioDeviceManager::GetAudioDeviceManager().FindAvailableDevice(
+        targetDevice, deviceList, CALL_OUTPUT_DEVICES);
+
+    EXPECT_EQ(result->deviceType_, DEVICE_TYPE_SPEAKER);
+    EXPECT_EQ(result->deviceId_, 1);
+}
+
+/**
+ * @tc.name  : Test AudioDeviceManager.
+ * @tc.number: FindAvailableDevice_002.
+ * @tc.desc  : Test FindAvailableDevice with exception flag set.
+ */
+HWTEST_F(AudioDeviceManagerUnitTest, FindAvailableDevice_002, TestSize.Level1)
+{
+    // Create target device
+    std::shared_ptr<AudioDeviceDescriptor> targetDevice = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
+    targetDevice->macAddress_ = "00:11:22:33:44:55";
+    targetDevice->networkId_ = LOCAL_NETWORK_ID;
+
+    // Create device list with exception flag set
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> deviceList;
+    std::shared_ptr<AudioDeviceDescriptor> device = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
+    device->macAddress_ = "00:11:22:33:44:55";
+    device->networkId_ = LOCAL_NETWORK_ID;
+    device->isEnable_ = true;
+    device->exceptionFlag_ = true;
+    device->connectState_ = CONNECTED;
+    device->deviceUsage_ = DeviceUsage::VOICE;
+    deviceList.push_back(device);
+
+    // Find available device
+    auto result = AudioDeviceManager::GetAudioDeviceManager().FindAvailableDevice(
+        targetDevice, deviceList, CALL_OUTPUT_DEVICES);
+
+    EXPECT_EQ(result->deviceType_, DEVICE_TYPE_NONE);
+}
+
+/**
+ * @tc.name  : Test AudioDeviceManager.
+ * @tc.number: FindAvailableDevice_003.
+ * @tc.desc  : Test FindAvailableDevice with device not enabled.
+ */
+HWTEST_F(AudioDeviceManagerUnitTest, FindAvailableDevice_003, TestSize.Level1)
+{
+    // Create target device
+    std::shared_ptr<AudioDeviceDescriptor> targetDevice = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
+    targetDevice->macAddress_ = "00:11:22:33:44:55";
+    targetDevice->networkId_ = LOCAL_NETWORK_ID;
+
+    // Create device list with device not enabled
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> deviceList;
+    std::shared_ptr<AudioDeviceDescriptor> device = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
+    device->macAddress_ = "00:11:22:33:44:55";
+    device->networkId_ = LOCAL_NETWORK_ID;
+    device->isEnable_ = false;
+    device->exceptionFlag_ = false;
+    device->connectState_ = CONNECTED;
+    device->deviceUsage_ = DeviceUsage::VOICE;
+    deviceList.push_back(device);
+
+    // Find available device
+    auto result = AudioDeviceManager::GetAudioDeviceManager().FindAvailableDevice(
+        targetDevice, deviceList, CALL_OUTPUT_DEVICES);
+
+    EXPECT_EQ(result->deviceType_, DEVICE_TYPE_NONE);
+}
+
+/**
+ * @tc.name  : Test AudioDeviceManager.
+ * @tc.number: FindAvailableDevice_004.
+ * @tc.desc  : Test FindAvailableDevice with virtual connected device.
+ */
+HWTEST_F(AudioDeviceManagerUnitTest, FindAvailableDevice_004, TestSize.Level1)
+{
+    // Create target device
+    std::shared_ptr<AudioDeviceDescriptor> targetDevice = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
+    targetDevice->macAddress_ = "00:11:22:33:44:55";
+    targetDevice->networkId_ = LOCAL_NETWORK_ID;
+
+    // Create device list with virtual connected device
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> deviceList;
+    std::shared_ptr<AudioDeviceDescriptor> device = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
+    device->macAddress_ = "00:11:22:33:44:55";
+    device->networkId_ = LOCAL_NETWORK_ID;
+    device->isEnable_ = true;
+    device->exceptionFlag_ = false;
+    device->connectState_ = VIRTUAL_CONNECTED;
+    device->deviceUsage_ = DeviceUsage::VOICE;
+    deviceList.push_back(device);
+
+    // Find available device
+    auto result = AudioDeviceManager::GetAudioDeviceManager().FindAvailableDevice(
+        targetDevice, deviceList, CALL_OUTPUT_DEVICES);
+
+    EXPECT_EQ(result->deviceType_, DEVICE_TYPE_NONE);
+}
+
+/**
+ * @tc.name  : Test AudioDeviceManager.
+ * @tc.number: FindAvailableDevice_005.
+ * @tc.desc  : Test FindAvailableDevice with mismatched device usage.
+ */
+HWTEST_F(AudioDeviceManagerUnitTest, FindAvailableDevice_005, TestSize.Level1)
+{
+    // Create target device
+    std::shared_ptr<AudioDeviceDescriptor> targetDevice = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
+    targetDevice->macAddress_ = "00:11:22:33:44:55";
+    targetDevice->networkId_ = LOCAL_NETWORK_ID;
+
+    // Create device list with MEDIA device but looking for CALL device
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> deviceList;
+    std::shared_ptr<AudioDeviceDescriptor> device = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
+    device->macAddress_ = "00:11:22:33:44:55";
+    device->networkId_ = LOCAL_NETWORK_ID;
+    device->isEnable_ = true;
+    device->exceptionFlag_ = false;
+    device->connectState_ = CONNECTED;
+    device->deviceUsage_ = DeviceUsage::MEDIA;
+    deviceList.push_back(device);
+
+    // Find available device for CALL usage
+    auto result = AudioDeviceManager::GetAudioDeviceManager().FindAvailableDevice(
+        targetDevice, deviceList, CALL_OUTPUT_DEVICES);
+
+    EXPECT_EQ(result->deviceType_, DEVICE_TYPE_NONE);
+}
+
+/**
+ * @tc.name  : Test AudioDeviceManager.
+ * @tc.number: FindAvailableDevice_006.
+ * @tc.desc  : Test FindAvailableDevice with SCO device in SUSPEND_CONNECTED state.
+ */
+HWTEST_F(AudioDeviceManagerUnitTest, FindAvailableDevice_006, TestSize.Level1)
+{
+    // Create target device
+    std::shared_ptr<AudioDeviceDescriptor> targetDevice = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_BLUETOOTH_SCO, DeviceRole::OUTPUT_DEVICE);
+    targetDevice->macAddress_ = "00:11:22:33:44:55";
+    targetDevice->networkId_ = LOCAL_NETWORK_ID;
+
+    // Create device list with SCO device in SUSPEND_CONNECTED state
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> deviceList;
+    std::shared_ptr<AudioDeviceDescriptor> device = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_BLUETOOTH_SCO, DeviceRole::OUTPUT_DEVICE);
+    device->macAddress_ = "00:11:22:33:44:55";
+    device->networkId_ = LOCAL_NETWORK_ID;
+    device->isEnable_ = true;
+    device->exceptionFlag_ = false;
+    device->connectState_ = SUSPEND_CONNECTED;
+    device->deviceUsage_ = DeviceUsage::VOICE;
+    deviceList.push_back(device);
+
+    // Find available device
+    auto result = AudioDeviceManager::GetAudioDeviceManager().FindAvailableDevice(
+        targetDevice, deviceList, CALL_OUTPUT_DEVICES);
+
+    EXPECT_EQ(result->deviceType_, DEVICE_TYPE_NONE);
+}
+
+/**
+ * @tc.name  : Test AudioDeviceManager.
+ * @tc.number: FindAvailableDevice_007.
+ * @tc.desc  : Test FindAvailableDevice with no matching device.
+ */
+HWTEST_F(AudioDeviceManagerUnitTest, FindAvailableDevice_007, TestSize.Level1)
+{
+    // Create target device
+    std::shared_ptr<AudioDeviceDescriptor> targetDevice = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_SPEAKER, DeviceRole::OUTPUT_DEVICE);
+    targetDevice->macAddress_ = "00:11:22:33:44:55";
+    targetDevice->networkId_ = LOCAL_NETWORK_ID;
+
+    // Create device list with different device
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> deviceList;
+    std::shared_ptr<AudioDeviceDescriptor> device = std::make_shared<AudioDeviceDescriptor>(
+        DeviceType::DEVICE_TYPE_MIC, DeviceRole::INPUT_DEVICE);
+    device->macAddress_ = "11:22:33:44:55:66";
+    device->networkId_ = LOCAL_NETWORK_ID;
+    device->isEnable_ = true;
+    device->exceptionFlag_ = false;
+    device->connectState_ = CONNECTED;
+    device->deviceUsage_ = DeviceUsage::VOICE;
+    deviceList.push_back(device);
+
+    // Find available device
+    auto result = AudioDeviceManager::GetAudioDeviceManager().FindAvailableDevice(
+        targetDevice, deviceList, CALL_OUTPUT_DEVICES);
+
+    EXPECT_EQ(result->deviceType_, DEVICE_TYPE_NONE);
+}
+
+/**
+ * @tc.name  : Test AudioDeviceManager.
+ * @tc.number: FindAvailableDevice_008.
+ * @tc.desc  : Test FindAvailableDevice with null target device.
+ */
+HWTEST_F(AudioDeviceManagerUnitTest, FindAvailableDevice_008, TestSize.Level1)
+{
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> deviceList;
+
+    // Find available device with null target
+    auto result = AudioDeviceManager::GetAudioDeviceManager().FindAvailableDevice(
+        nullptr, deviceList, CALL_OUTPUT_DEVICES);
+
+    EXPECT_EQ(result->deviceType_, DEVICE_TYPE_NONE);
+}
 } // namespace AudioStandard
 } // namespace OHOS
