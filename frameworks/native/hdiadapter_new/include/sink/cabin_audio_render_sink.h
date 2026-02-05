@@ -99,8 +99,6 @@ private:
     // for dfx log
     std::string logUtilsTag_ = "AudioVivid3DASink";
 
-    int32_t direct3DATestFlag = 0;
-
 #ifdef FEATURE_POWER_MANAGER
     std::shared_ptr<AudioRunningLock> runningLock_;
 #endif

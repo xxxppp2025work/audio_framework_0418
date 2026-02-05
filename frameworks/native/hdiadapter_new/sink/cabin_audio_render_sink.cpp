@@ -50,11 +50,9 @@ int32_t CabinAudioRenderSink::Init(const IAudioSinkAttr &attr)
     std::lock_guard<std::mutex> lock(sinkMutex_);
     Trace trace("CabinAudioRenderSink::Init");
     attr_ = attr;
-    GetSysPara("persist.multimedia.3dadirecttest", direct3DATestFlag);
-    if (direct3DATestFlag) {
-        int32_t ret = CreateRender();
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_NOT_STARTED, "create render fail");
-    }
+    int32_t ret = CreateRender();
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_NOT_STARTED, "create render fail");
+
     sinkInited_ = true;
     return SUCCESS;
 }
@@ -66,13 +64,12 @@ void CabinAudioRenderSink::DeInit(void)
     std::lock_guard<std::mutex> lock(sinkMutex_);
     sinkInited_ = false;
     started_ = false;
-    if (!direct3DATestFlag) {
-        HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
-        std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
-        CHECK_AND_RETURN(deviceManager != nullptr);
-        deviceManager->DestroyRender(attr_.adapterName, hdiRenderId_);
-        audioRender_ = nullptr;
-    }
+
+    HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
+    std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
+    CHECK_AND_RETURN(deviceManager != nullptr);
+    deviceManager->DestroyRender(attr_.adapterName, hdiRenderId_);
+    audioRender_ = nullptr;
     hdiCallback_ = {};
     DumpFileUtil::CloseDumpFile(&dumpFile_);
 }
@@ -94,11 +91,6 @@ int32_t CabinAudioRenderSink::Start(void)
     dumpFileName_ = EncodingTypeStr(attr_.encodingType) + "_" + GetTime() + "_" + std::to_string(attr_.sampleRate)
         + "_" + std::to_string(attr_.channel) + "_" + std::to_string(attr_.format) + ".not.pcm";
     DumpFileUtil::OpenDumpFile(DumpFileUtil::DUMP_SERVER_PARA, dumpFileName_, &dumpFile_);
-    if (direct3DATestFlag) {
-        started_ = true;
-        lock.unlock();
-        return SUCCESS;
-    }
     AudioXCollie audioXCollie("CabinAudioRenderSink::Start", TIMEOUT_SECONDS_10,
         nullptr, nullptr, AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
     started_ = true;
@@ -114,10 +106,10 @@ int32_t CabinAudioRenderSink::Stop(void)
     if (!started_) {
         return SUCCESS;
     }
-    if (!direct3DATestFlag) {
-        AudioXCollie audioXCollie("CabinAudioRenderSink::Stop", TIMEOUT_SECONDS_10,
-            nullptr, nullptr, AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
-    }
+
+    AudioXCollie audioXCollie("CabinAudioRenderSink::Stop", TIMEOUT_SECONDS_10,
+        nullptr, nullptr, AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
+    
     started_ = false;
     return SUCCESS;
 }
@@ -152,14 +144,7 @@ int32_t CabinAudioRenderSink::Reset(void)
 int32_t CabinAudioRenderSink::RenderFrame(char &data, uint64_t len, uint64_t &writeLen)
 {
     std::lock_guard<std::mutex> lock(sinkMutex_);
-    if (direct3DATestFlag) {
-        AUDIO_DEBUG_LOG("CabinAudioRenderSink::mockRenderFrame");
-        int8_t *ptr = reinterpret_cast<int8_t *>(&data);
-        DumpFileUtil::WriteDumpFile(dumpFile_, static_cast<void *>(ptr), len);
-        return SUCCESS;
-    } else {
-        usleep(SLEEP_MS);
-    }
+    usleep(SLEEP_MS);
     return SUCCESS;
 }
 
