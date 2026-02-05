@@ -30,7 +30,6 @@
 #define AUDIO_HILOG_MODULE_POSITION 16
 #define AUDIO_HILOG_SCENE_POSITION 8
 
-
 enum AUDIO_ISSUE_MODULE : uint8_t {
     AUDIO_SERVER_MODULE      = 0x01,
     AUDIO_POLICY_MODULE      = 0x02,
@@ -93,7 +92,6 @@ static inline std::map<AUDIO_ISSUE_TYPE, OHOS::Media::MediaMonitor::EventId> aud
         snprintf_s(buffer, sizeof(buffer), sizeof(buffer) - 1, fmt, ##__VA_ARGS__);             \
         AUDIO_ISSUE_BEAN(bean, type, code, buffer);                                             \
     } while (0)
-
 
 #define HILOG_EVENT_AND_RETURN_RET(cond, ret, code, fmt, ...)                                   \
     do {                                                                                        \

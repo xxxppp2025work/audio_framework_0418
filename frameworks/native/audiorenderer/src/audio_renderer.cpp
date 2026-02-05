@@ -3152,9 +3152,9 @@ int32_t AudioRendererPrivate::HandleCreateFastStreamError(AudioStreamParams &aud
     UpdateAudioStreamParamsByStreamDescriptor(audioStreamParams, streamDesc);
 
     audioStream_ = IAudioStream::GetPlaybackStream(streamClass, audioStreamParams, audioStreamType, appInfo_.appUid);
-    HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ERR_OPERATION_FAILED,
+    HILOG_EVENT_AND_RETURN_RET(audioStream_ != nullptr, ERR_INVALID_PARAM,
         AUDIO_SILENT_SERVER_CREATE_FAIL_HANDLECREATEFASTSTREAMERROR,
-        "[HandleCreateFastStreamError]CreateRendererClient failed");
+        "[HandleCreateFastStreamError]Re-create normal stream failed.");
     ret = InitAudioStream(audioStreamParams);
     HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ret,
         AUDIO_SILENT_SERVER_CREATE_FAIL_HANDLECREATEFASTSTREAMERROR,

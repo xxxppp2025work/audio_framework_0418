@@ -786,11 +786,10 @@ int32_t RendererInClientInner::WriteInner(uint8_t *buffer, size_t bufferSize)
         uint32_t waitTimeUs = bufferSize * 10e6 / (samplingRate * channels * samplePerFrame);
         HILOG_COMM_ERROR("[WriteInner]server is died! wait %{public}d us", waitTimeUs);
         usleep(waitTimeUs);
-        return ERR_WRITE_BUFFER;
+        HILOG_EVENT_AND_RETURN_RET(gServerProxy_ != nullptr, ERR_WRITE_BUFFER,
+            AUDIO_SILENT_SERVER_CREATE_FAIL_WRITEINNER, "[WriteInner]server is died");
     }
 
-    HILOG_EVENT_AND_RETURN_RET(gServerProxy_ != nullptr, ERROR,
-        AUDIO_SILENT_SERVER_CREATE_FAIL_WRITEINNER, "[WriteInner]server is died");
     if (clientBuffer_->GetStreamStatus() == nullptr) {
         HILOG_COMM_ERROR("[WriteInner]The stream status is null!");
         return ERR_INVALID_PARAM;
