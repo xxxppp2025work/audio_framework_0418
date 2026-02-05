@@ -2155,8 +2155,7 @@ sptr<IRemoteObject> AudioServer::CreateAudioProcessInner(const AudioProcessConfi
     Trace trace("AudioServer::CreateAudioProcess");
     std::shared_ptr<PipeInfoGuard> pipeinfoGuard = std::make_shared<PipeInfoGuard>(config.originalSessionId);
 
-    errorCode = CheckAndWaitAudioPolicyReady();
-    CHECK_AND_RETURN_RET(errorCode == SUCCESS, nullptr);
+    CHECK_AND_RETURN_RET((errorCode = CheckAndWaitAudioPolicyReady()) == SUCCESS, nullptr);
 
     AudioProcessConfig resetConfig = ResetProcessConfig(config, filterConfig);
     HILOG_EVENT_AND_RETURN_RET(CheckConfigFormat(resetConfig), nullptr,
@@ -2170,13 +2169,12 @@ sptr<IRemoteObject> AudioServer::CreateAudioProcessInner(const AudioProcessConfi
     int32_t callingUid = IPCSkeleton::GetCallingUid();
     if (resetConfig.audioMode == AUDIO_MODE_PLAYBACK &&
         !IsVoiceModemCommunication(resetConfig.rendererInfo.streamUsage, callingUid)) {
-        errorCode = CheckMaxRendererInstances();
-        CHECK_AND_RETURN_RET(errorCode == SUCCESS, nullptr);
+        CHECK_AND_RETURN_RET((errorCode = CheckMaxRendererInstances())== SUCCESS, nullptr);
         if (AudioService::GetInstance()->IsExceedingMaxStreamCntPerUid(callingUid, resetConfig.appInfo.appUid,
             maxRendererStreamCntPerUid_)) {
             errorCode = ERR_EXCEED_MAX_STREAM_CNT_PER_UID;
             HILOG_COMM_ERROR("[CreateAudioProcessInner]Current audio renderer stream num exceeds "
-            "maxRendererStreamCntPerUid");
+                "maxRendererStreamCntPerUid");
             return nullptr;
         }
     }
@@ -2189,7 +2187,8 @@ sptr<IRemoteObject> AudioServer::CreateAudioProcessInner(const AudioProcessConfi
         HILOG_EVENT_AND_RETURN_RET(isSupportSate, nullptr, AUDIO_SILENT_SERVER_CREATE_FAIL_CREATEAUDIOPROCESSINNER,
             "[CreateAudioProcessInner]Do not support satellite");
         HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
-        if (manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL) != nullptr) {
+        std::shared_ptr<IDeviceManager> deviceManager = manager.GetDeviceManager(HDI_DEVICE_MANAGER_TYPE_LOCAL);
+        if (deviceManager != nullptr) {
             deviceManager->SetAudioParameter("primary", AudioParamKey::NONE, "", SATEMODEM_PARAMETER);
         }
     }
