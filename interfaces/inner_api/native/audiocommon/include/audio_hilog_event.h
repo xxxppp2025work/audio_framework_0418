@@ -72,7 +72,6 @@ static inline std::map<AUDIO_ISSUE_TYPE, OHOS::Media::MediaMonitor::EventId> aud
         }                                                                                   \
     } while (0)
 
-
 #define AUDIO_ISSUE_BEAN(bean, type, code, buffer)                                              \
     do {                                                                                        \
         bean->Add("AUDIO_ISSUE_TYPE", (type));                                                  \
