@@ -26,8 +26,8 @@
 
 namespace OHOS {
 namespace AudioStandard {
-const std::string NAPI_AUDIO_MNGR_CLASS_NAME = "AudioManager";
-const std::string VOLUME_CHANGE_CALLBACK_NAME = "volumeChange";
+constexpr std::string NAPI_AUDIO_MNGR_CLASS_NAME = "AudioManager";
+constexpr std::string VOLUME_CHANGE_CALLBACK_NAME = "volumeChange";
 
 class NapiAudioManager {
 public:

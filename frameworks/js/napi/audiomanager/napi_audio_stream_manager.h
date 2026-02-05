@@ -27,9 +27,9 @@
 
 namespace OHOS {
 namespace AudioStandard {
-const std::string AUDIO_STREAM_MGR_NAPI_CLASS_NAME = "AudioStreamManager";
-const std::string RENDERERCHANGE_CALLBACK_NAME = "audioRendererChange";
-const std::string CAPTURERCHANGE_CALLBACK_NAME = "audioCapturerChange";
+constexpr std::string AUDIO_STREAM_MGR_NAPI_CLASS_NAME = "AudioStreamManager";
+constexpr std::string RENDERERCHANGE_CALLBACK_NAME = "audioRendererChange";
+constexpr std::string CAPTURERCHANGE_CALLBACK_NAME = "audioCapturerChange";
 
 class NapiAudioStreamMgr {
 public:
