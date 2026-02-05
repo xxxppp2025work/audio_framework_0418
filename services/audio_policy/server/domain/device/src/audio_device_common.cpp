@@ -208,10 +208,12 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioDeviceCommon::GetPrefer
                     audioDeviceManager_.GetAvailableDevicesByUsage(CALL_OUTPUT_DEVICES);
                 auto availableDevice = audioDeviceManager_.FindAvailableDevice(
                     preferredDevice, callDevices, CALL_OUTPUT_DEVICES);
-                CHECK_AND_RETURN_RET_LOG(availableDevice->deviceType_ != DEVICE_TYPE_NONE, deviceList,
-                    "preferred device is unavailable, continue router flow.");
-                deviceList.push_back(availableDevice);
-                return deviceList;
+                if (availableDevice->deviceType_ != DEVICE_TYPE_NONE) {
+                    deviceList.push_back(availableDevice);
+                    return deviceList;
+                }
+                // If device is unavailable, continue router flow
+                AUDIO_INFO_LOG("preferred device is unavailable, continue router flow.");
             }
         }
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> descs =
