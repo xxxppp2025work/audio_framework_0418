@@ -1866,7 +1866,8 @@ shared_ptr<AudioDeviceDescriptor> AudioDeviceManager::FindAvailableDevice(
     const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &deviceList,
     AudioDeviceUsage audioDevUsage)
 {
-    CHECK_AND_RETURN_RET_LOG(targetDevice != nullptr, nullptr, "targetDevice is nullptr");
+    CHECK_AND_RETURN_RET_LOG(targetDevice != nullptr, std::make_shared<AudioDeviceDescriptor>(),
+        "targetDevice is nullptr");
     for (auto &device : deviceList) {
         CHECK_AND_CONTINUE(device != nullptr);
         // Match device by role, type, networkId and macAddress
@@ -1905,9 +1906,9 @@ shared_ptr<AudioDeviceDescriptor> AudioDeviceManager::FindAvailableDevice(
         AUDIO_WARNING_LOG("device is unavailable, type[%{public}d] connectState[%{public}d] "
             "isEnable[%{public}d] exceptionFlag[%{public}d]", device->deviceType_,
             device->connectState_, device->isEnable_, device->exceptionFlag_);
-        return nullptr;
+        return std::make_shared<AudioDeviceDescriptor>();
     }
-    return nullptr;
+    return std::make_shared<AudioDeviceDescriptor>();
 }
 }
 }

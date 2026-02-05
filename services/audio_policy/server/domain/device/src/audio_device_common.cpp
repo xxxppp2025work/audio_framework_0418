@@ -208,7 +208,7 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioDeviceCommon::GetPrefer
                     audioDeviceManager_.GetAvailableDevicesByUsage(CALL_OUTPUT_DEVICES);
                 auto availableDevice = audioDeviceManager_.FindAvailableDevice(
                     preferredDevice, callDevices, CALL_OUTPUT_DEVICES);
-                CHECK_AND_RETURN_RET_LOG(availableDevice != nullptr, deviceList,
+                CHECK_AND_RETURN_RET_LOG(availableDevice->deviceType_ != DEVICE_TYPE_NONE, deviceList,
                     "preferred device is unavailable, continue router flow.");
                 deviceList.push_back(availableDevice);
                 return deviceList;
