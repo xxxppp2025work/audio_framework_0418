@@ -1860,5 +1860,55 @@ int32_t AudioDeviceManager::GetDevicePriority(const std::shared_ptr<AudioDeviceD
     }
     return PRIORITY_BASE;
 }
+
+shared_ptr<AudioDeviceDescriptor> AudioDeviceManager::FindAvailableDevice(
+    const std::shared_ptr<AudioDeviceDescriptor> &targetDevice,
+    const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &deviceList,
+    AudioDeviceUsage audioDevUsage)
+{
+    CHECK_AND_RETURN_RET_LOG(targetDevice != nullptr, std::make_shared<AudioDeviceDescriptor>(),
+        "targetDevice is nullptr");
+    for (auto &device : deviceList) {
+        CHECK_AND_CONTINUE(device != nullptr);
+        // Match device by role, type, networkId and macAddress
+        if (device->deviceRole_ != targetDevice->deviceRole_ ||
+            device->deviceType_ != targetDevice->deviceType_ ||
+            device->networkId_ != targetDevice->networkId_ ||
+            device->macAddress_ != targetDevice->macAddress_) {
+            continue;
+        }
+        // Check device availability, similar to GetPairDevice logic
+        if (!device->exceptionFlag_ && device->isEnable_ &&
+            (device->deviceType_ != DEVICE_TYPE_BLUETOOTH_SCO ||
+            device->connectState_ != SUSPEND_CONNECTED) &&
+            device->connectState_ != VIRTUAL_CONNECTED) {
+            // Check device usage support
+            uint32_t deviceUsage = static_cast<uint32_t>(device->deviceUsage_);
+            switch (audioDevUsage) {
+                case MEDIA_OUTPUT_DEVICES:
+                case MEDIA_INPUT_DEVICES:
+                    if ((deviceUsage & MEDIA) == 0) {
+                        continue;
+                    }
+                    break;
+                case CALL_OUTPUT_DEVICES:
+                case CALL_INPUT_DEVICES:
+                    if ((deviceUsage & VOICE) == 0) {
+                        continue;
+                    }
+                    break;
+                default:
+                    continue;
+            }
+            // Device is available, return the target device (from audio state manager)
+            return targetDevice;
+        }
+        AUDIO_WARNING_LOG("device is unavailable, type[%{public}d] connectState[%{public}d] "
+            "isEnable[%{public}d] exceptionFlag[%{public}d]", device->deviceType_,
+            device->connectState_, device->isEnable_, device->exceptionFlag_);
+        return std::make_shared<AudioDeviceDescriptor>();
+    }
+    return std::make_shared<AudioDeviceDescriptor>();
+}
 }
 }
