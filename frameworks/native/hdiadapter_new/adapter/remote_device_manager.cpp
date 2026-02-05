@@ -683,9 +683,17 @@ int32_t RemoteDeviceManager::HandleRouteEnableEvent(const std::string &adapterNa
         "not find daudio route enable value, contentDes: %{public}s", contentDesStr.c_str());
     CHECK_AND_RETURN_RET_LOG(contentDesStr[routeEnableValPos] == ROUTE_ENABLE ||
         contentDesStr[routeEnableValPos] == ROUTE_DISABLE, ERR_INVALID_PARAM, "invalid route state");
+
     bool enable = contentDesStr[routeEnableValPos] == ROUTE_ENABLE;
     AUDIO_INFO_LOG("enable: %{public}d", enable);
     callback_.OnHdiRouteStateChange(adapterName, enable);
+
+    CHECK_AND_RETURN_RET(!enable, SUCCESS);
+    std::shared_ptr<RemoteAdapterWrapper> wrapper = GetAdapter(adapterName);
+    CHECK_AND_RETURN_RET_LOG(wrapper != nullptr && wrapper->adapter_ != nullptr, SUCCESS,
+        "adapter %{public}s is nullptr", GetEncryptStr(adapterName).c_str());
+    CHECK_AND_RETURN_RET(wrapper->routeHandle_ != -1, SUCCESS);
+    wrapper->routeHandle_ = -1;
     return SUCCESS;
 }
 
