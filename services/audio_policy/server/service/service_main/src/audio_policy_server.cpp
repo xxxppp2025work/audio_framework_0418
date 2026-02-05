@@ -1113,15 +1113,17 @@ void AudioPolicyServer::LoadEffectLibrary()
 
 int32_t AudioPolicyServer::GetMaxVolumeLevel(int32_t volumeType, int32_t &volumeLevel, int32_t deviceType)
 {
+    int32_t zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(IPCSkeleton::GetCallingUid());
     volumeLevel = audioVolumeManager_.GetMaxVolumeLevel(static_cast<AudioVolumeType>(volumeType),
-                                                        static_cast<DeviceType>(deviceType));
+                                                        static_cast<DeviceType>(deviceType), zoneId);
     return SUCCESS;
 }
 
 int32_t AudioPolicyServer::GetMinVolumeLevel(int32_t volumeType, int32_t &volumeLevel, int32_t deviceType)
 {
+    int32_t zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(IPCSkeleton::GetCallingUid());
     volumeLevel = audioVolumeManager_.GetMinVolumeLevel(static_cast<AudioVolumeType>(volumeType),
-                                                        static_cast<DeviceType>(deviceType));
+                                                        static_cast<DeviceType>(deviceType), zoneId);
     return SUCCESS;
 }
 
@@ -1204,6 +1206,7 @@ int32_t AudioPolicyServer::SetSystemVolumeLevel(int32_t streamTypeIn, int32_t vo
     std::lock_guard<std::mutex> lock(systemVolumeMutex_);
     bool flag = volumeFlag == VolumeFlag::FLAG_SHOW_SYSTEM_UI;
     int32_t zoneId = 0;
+#ifndef FEATURE_AUDIO_ZONE
     if (uid != 0) {
         zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(uid);
         if (zoneId != 0 && AudioZoneService::GetInstance().IsSystemVolumeProxyEnable(zoneId)) {
@@ -1212,6 +1215,7 @@ int32_t AudioPolicyServer::SetSystemVolumeLevel(int32_t streamTypeIn, int32_t vo
         }
         return SetSystemVolumeLevelInternal(streamType, volumeLevel, flag, zoneId);
     }
+#endif
     zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(IPCSkeleton::GetCallingUid());
     return SetSystemVolumeLevelInternal(streamType, volumeLevel, flag, zoneId);
 }
@@ -1284,6 +1288,10 @@ int32_t AudioPolicyServer::GetSystemVolumeLevel(int32_t streamType, int32_t uid,
 {
     std::lock_guard<std::mutex> lock(systemVolumeMutex_);
     AudioStreamType newStreamType = static_cast<AudioStreamType>(streamType);
+#ifdef FEATURE_AUDIO_ZONE
+    int32_t zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(
+        uid != 0 ? uid : IPCSkeleton::GetCallingUid());
+#else
     int32_t zoneId = 0;
     if (uid != 0) {
         zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(uid);
@@ -1295,6 +1303,7 @@ int32_t AudioPolicyServer::GetSystemVolumeLevel(int32_t streamType, int32_t uid,
     } else {
         zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(IPCSkeleton::GetCallingUid());
     }
+#endif
     volumeLevel = GetSystemVolumeLevelInternal(newStreamType, zoneId);
     return SUCCESS;
 }
@@ -4590,12 +4599,17 @@ int32_t AudioPolicyServer::SetZoneDeviceVisible(bool visible)
     return SUCCESS;
 }
 
-int32_t AudioPolicyServer::EnableSystemVolumeProxy(int32_t zoneId, bool enable)
+int32_t AudioPolicyServer::EnableSystemVolumeProxy(int32_t zoneId, int32_t deviceType, bool enable)
 {
+#ifdef FEATURE_MULTI_ZONE_VOLUME
+    CHECK_AND_RETURN_RET_LOG(zoneId >= 0, ERR_INVALID_PARAM, "audio zone id is invalid");
+#else
     CHECK_AND_RETURN_RET_LOG(zoneId > 0, ERR_INVALID_PARAM, "audio zone id is invalid");
+#endif
     CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED, "no system permission");
     int32_t clientPid = IPCSkeleton::GetCallingPid();
-    return AudioZoneService::GetInstance().EnableSystemVolumeProxy(clientPid, zoneId, enable);
+    return AudioZoneService::GetInstance().EnableSystemVolumeProxy(clientPid, zoneId, 
+        static_cast<DeviceType>(deviceType), enable);
 }
 
 int32_t AudioPolicyServer::GetAudioInterruptForZone(int32_t zoneId,
@@ -5732,6 +5746,23 @@ bool AudioPolicyServer::IsPublishCalled() const
 int32_t AudioPolicyServer::GetAudioSceneFromAllZones(int32_t &audioScene)
 {
     audioScene = static_cast<int32_t>(audioPolicyService_.GetAudioSceneFromAllZones());
+    return SUCCESS;
+}
+
+int32_t AudioPolicyServer::SetAudioZoneVolumeConfig(const std::string &zoneName,
+        std::vector<AudioZoneVolumeConfig> configs)
+{
+    return audioVolumeManager_.SetAudioZoneVolumeConfig(zoneName, configs);
+}
+
+int32_t AudioPolicyServer::TriggerAudioZoneVolumeSync()
+{
+    audioVolumeManager_.TriggerAudioZoneVolumeSync(DEFAULT_ZONE_ID);
+    const std::vector<std::shared_ptr<AudioZoneDescriptor>> audioZones
+        = AudioZoneService::GetInstance().GetAllAudioZone();
+    for (const auto &zone : audioZones) {
+        audioVolumeManager_.TriggerAudioZoneVolumeSync(zone->zoneId_);
+    }
     return SUCCESS;
 }
 } // namespace AudioStandard

@@ -530,5 +530,24 @@ std::shared_ptr<AudioDeviceDescriptor> AudioConnectedDevice::GetDeviceByDeviceTy
     AUDIO_ERR_LOG("Get device failed, make new %{public}s", device->GetName().c_str());
     return device;
 }
+
+void AudioConnectedDevice::GetAllOutputDeviceTypes(std::unordered_set<DeviceType>& deviceTypes)
+{
+    std::shared_lock<std::shared_mutex> lock(mutex_);
+    for (const auto& device : connectedDevices_) {
+        if (device->deviceRole_ == OUTPUT_DEVICE) {
+            deviceTypes.insert(device->deviceType_);
+        }
+    }
+}
+
+void AudioConnectedDevice::GetAllOutputDevices(std::vector<std::shared_ptr<AudioDeviceDescriptor>>& devices)
+{
+    std::shared_lock<std::shared_mutex> lock(mutex_);
+    for (const auto& device : connectedDevices_) {
+        if (device->deviceRole_ == OUTPUT_DEVICE) {
+            devices.push_back(device);
+        }
+    }
 }
 }

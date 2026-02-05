@@ -740,6 +740,9 @@ public:
     int32_t GetMinVolumeDegree(int32_t volumeType, int32_t deviceType, int32_t &volumeDegree) override;
     void HandleDataShareReadyEvent();
     int32_t GetAudioSceneFromAllZones(int32_t &audioScene) override;
+    int32_t SetAudioZoneVolumeConfig(const std::string &zoneName,
+        std::vector<AudioZoneVolumeConfig> configs) override;
+    int32_t TriggerAudioZoneVolumeSync() override;
 protected:
     void OnAddSystemAbility(int32_t systemAbilityId, const std::string &deviceId) override;
     void RegisterParamCallback();

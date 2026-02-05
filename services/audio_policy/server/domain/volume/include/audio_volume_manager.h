@@ -149,6 +149,9 @@ public:
     std::string DoLoopCheck(const std::string &reason);
     int32_t CheckActiveMusicTime(const std::string &reason = "Default");
     void RefreshActiveDeviceVolume();
+    int32_t SetAudioZoneVolumeConfig(const std::string &zoneName,
+        std::vector<AudioZoneVolumeConfig> configs) override;
+    void TriggerAudioZoneVolumeSync(int32_t zoneId, DeviceType deviceType = DeviceType::DEVICE_TYPE_NONE);
 private:
     AudioVolumeManager() : audioPolicyManager_(AudioPolicyManagerFactory::GetAudioPolicyManager()),
         audioA2dpDevice_(AudioA2dpDevice::GetInstance()),
