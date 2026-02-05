@@ -17,6 +17,11 @@
 #include "accesstoken_kit.h"
 #include "nativetoken_kit.h"
 #include "token_setproc.h"
+#include "audio_interrupt_service.h"
+#include "audio_policy_server_handler.h"
+#include "audio_zone_service.h"
+#include "async_action_handler.h"
+#include "audio_policy_service.h"
 
 #ifdef FEATURE_MULTIMODALINPUT_INPUT
 #include "input_manager.h"
@@ -84,6 +89,41 @@ void AudioPolicyServerUnitTest::SetUp(void)
 void AudioPolicyServerUnitTest::TearDown(void)
 {
     audioPolicyServer_ = nullptr;
+}
+
+void AudioPolicyServerUnitTest::InitCoreService()
+{
+    audioPolicyServer_->coreService_ = AudioCoreService::GetCoreService();
+    audioPolicyServer_->coreService_->Init();
+    audioPolicyServer_->eventEntry_ = audioPolicyServer_->coreService_->GetEventEntry();
+    audioPolicyServer_->eventEntry_->NotifyServiceReady();
+}
+
+void AudioPolicyServerUnitTest::InitAudioPolicyManager()
+{
+    // Initialize interrupt service
+    audioPolicyServer_->interruptService_ = std::make_shared<AudioInterruptService>();
+    audioPolicyServer_->interruptService_->Init(audioPolicyServer_.get());
+
+    // Initialize policy server handler
+    audioPolicyServer_->audioPolicyServerHandler_ = DelayedSingleton<AudioPolicyServerHandler>::GetInstance();
+    audioPolicyServer_->audioPolicyServerHandler_->Init(audioPolicyServer_->interruptService_);
+
+    // Set callback handler
+    audioPolicyServer_->interruptService_->SetCallbackHandler(audioPolicyServer_->audioPolicyServerHandler_);
+
+    // Initialize AudioZoneService
+    AudioZoneService::GetInstance().Init(audioPolicyServer_->audioPolicyServerHandler_,
+        audioPolicyServer_->interruptService_);
+
+    // Initialize async handler (required for volume operations)
+    auto asyncHandler = std::make_shared<AsyncActionHandler>("OS_APAsyncActionHandler");
+    audioPolicyServer_->coreService_->SetAsyncActionHandler(asyncHandler);
+    audioPolicyServer_->interruptService_->SetAsyncActionHandler(asyncHandler);
+    audioPolicyServer_->audioVolumeManager_.SetAsyncActionHandler(asyncHandler);
+
+    // Initialize AudioPolicyService
+    audioPolicyServer_->audioPolicyService_.Init();
 }
 
 /**

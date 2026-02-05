@@ -33,7 +33,13 @@ public:
     // TearDown: Called after each test cases
     void TearDown(void);
 
-private:
+    // Helper method to initialize core service
+    void InitCoreService();
+
+    // Helper method to initialize audio policy manager and related services
+    void InitAudioPolicyManager();
+
+protected:
     int32_t systemAbilityId_ = 3009;
     bool runOnCreate_ = false;
     std::shared_ptr<AudioPolicyServer> audioPolicyServer_ = nullptr;
