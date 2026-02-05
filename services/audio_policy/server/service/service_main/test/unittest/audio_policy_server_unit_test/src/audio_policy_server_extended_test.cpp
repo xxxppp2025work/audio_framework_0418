@@ -86,6 +86,14 @@ void AudioPolicyServerUnitTest::TearDown(void)
     audioPolicyServer_ = nullptr;
 }
 
+void AudioPolicyServerUnitTest::InitCoreService()
+{
+    audioPolicyServer_->coreService_ = AudioCoreService::GetCoreService();
+    audioPolicyServer_->coreService_->Init();
+    audioPolicyServer_->eventEntry_ = audioPolicyServer_->coreService_->GetEventEntry();
+    audioPolicyServer_->eventEntry_->NotifyServiceReady();
+}
+
 /**
 * @tc.name  : Test AudioPolicyServer.
 * @tc.number: AudioPolicyServer_001
