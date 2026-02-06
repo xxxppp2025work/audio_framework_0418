@@ -183,7 +183,6 @@ HWTEST_F(AudioWorkgroupManagerUnitTest, WorkgroupPrioRecorderManager_OnWorkgroup
     info.pid = 111;
     info.groupId = 3;
     info.startAllowed = true;
-    
     ASSERT_TRUE(manager_ != nullptr);
     manager_->OnWorkgroupChange(info);
 
@@ -201,7 +200,6 @@ HWTEST_F(AudioWorkgroupManagerUnitTest, WorkgroupPrioRecorderManager_OnWorkgroup
     info.pid = 222;
     info.groupId = 4;
     info.startAllowed = false;
-
     ASSERT_TRUE(manager_ != nullptr);
     manager_->OnWorkgroupChange(info);
 
@@ -218,7 +216,6 @@ HWTEST_F(AudioWorkgroupManagerUnitTest, WorkgroupPrioRecorderManager_ExecuteAudi
 {
     bool needUpdatePrio = true;
     std::unordered_map<int32_t, bool> threads;
-    
     ASSERT_TRUE(manager_ != nullptr);
     int32_t result = manager_->ExecuteAudioWorkgroupPrioImprove(9999, threads, needUpdatePrio);
     EXPECT_EQ(result, AUDIO_ERR);
@@ -231,7 +228,7 @@ HWTEST_F(AudioWorkgroupManagerUnitTest, WorkgroupPrioRecorderManager_ExecuteAudi
  * @tc.desc   : Test CreateGroup interface createAudioWorkgroup
  */
 HWTEST_F(AudioWorkgroupManagerUnitTest, CreateGroup_001, TestSize.Level1)
-{   
+{
     ASSERT_TRUE(manager_ != nullptr);
     int32_t result = manager_->CreateAudioWorkgroup();
     EXPECT_GT(result, 0);
@@ -245,7 +242,6 @@ HWTEST_F(AudioWorkgroupManagerUnitTest, CreateGroup_001, TestSize.Level1)
 HWTEST_F(AudioWorkgroupManagerUnitTest, IsValidToStartGroup_001, TestSize.Level1)
 {
     int workgroupId = 1;
-
     ASSERT_TRUE(manager_ != nullptr);
     bool result = manager_->IsValidToStartGroup(workgroupId);
     EXPECT_FALSE(result);
@@ -267,7 +263,6 @@ HWTEST_F(AudioWorkgroupManagerUnitTest, IsValidToStartGroup_001, TestSize.Level1
 HWTEST_F(AudioWorkgroupManagerUnitTest, IsValidToStartGroup_002, TestSize.Level4)
 {
     int workgroupId = 1;
-
     ASSERT_TRUE(manager_ != nullptr);
     manager_->hasSystemPermission_ = false;
     bool result = manager_->IsValidToStartGroup(workgroupId);
@@ -354,7 +349,6 @@ HWTEST_F(AudioWorkgroupManagerUnitTest, StartGroup_003, TestSize.Level4)
 HWTEST_F(AudioWorkgroupManagerUnitTest, StopGroup_001, TestSize.Level1)
 {
     int workgroupId = 1;
-
     ASSERT_TRUE(manager_ != nullptr);
     bool result = manager_->StopGroup(workgroupId);
     EXPECT_TRUE(result);
@@ -585,7 +579,6 @@ HWTEST_F(AudioWorkgroupManagerUnitTest, OnWorkgroupChange_001, TestSize.Level1)
     info.pid = 1;
     info.groupId = 1;
     info.startAllowed = true;
-
     ASSERT_TRUE(manager_ != nullptr);
     manager_->OnWorkgroupChange(info);
  
@@ -604,7 +597,6 @@ HWTEST_F(AudioWorkgroupManagerUnitTest, OnWorkgroupChange_002, TestSize.Level1)
     info.pid = 1;
     info.groupId = 1;
     info.startAllowed = false;
-    
     ASSERT_TRUE(manager_ != nullptr);
     manager_->OnWorkgroupChange(info);
  
@@ -623,7 +615,6 @@ HWTEST_F(AudioWorkgroupManagerUnitTest, OnWorkgroupChange_003, TestSize.Level1)
     info.pid = 1;
     info.groupId = 1;
     info.startAllowed = false;
-
     ASSERT_TRUE(manager_ != nullptr);
     manager_->OnWorkgroupChange(info);
  
