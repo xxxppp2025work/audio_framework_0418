@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2025-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -16,13 +16,18 @@
 #include <iostream>
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 #include "renderer_in_server.h"
 #include "audio_info.h"
 #include "i_stream_listener.h"
+#include "i_hpae_soft_link.h"
 #include "ring_buffer_wrapper.h"
 #include "../fuzz_utils.h"
 #include "audio_stream_enum.h"
 #include "audio_stream_info.h"
+#include "native_audio_suite_base.h"
+#include "hpae_soft_link.h"
+#include "pro_renderer_stream_impl.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -399,6 +404,122 @@ void DetectLatencyFuzzTest()
     RendererInServerPtr->DetectLatency(inputData, requestDataLen);
 }
 
+void WriteData2FuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    int8_t data[8] = {0};
+    int8_t *inputData = data;
+    size_t requestDataLen = 4;
+    size_t size = 4;
+    uint64_t num = 12;
+    uint64_t frame = 4;
+    uint32_t total = 16;
+    AudioBufferHolder bufferHolder = AudioBufferHolder::AUDIO_SERVER_SHARED;
+    uint32_t totalSizeInFrame = 8;
+    uint32_t byteSizePerFrame = 4;
+    RendererInServerPtr->Init();
+    RendererInServerPtr->audioServerBuffer_ = std::make_shared<OHAudioBufferBase>(bufferHolder, totalSizeInFrame,
+        byteSizePerFrame);
+    CHECK_AND_RETURN(RendererInServerPtr->audioServerBuffer_ != nullptr);
+    RendererInServerPtr->audioServerBuffer_->basicBufferInfo_->curWriteFrame.store(num);
+    RendererInServerPtr->audioServerBuffer_->basicBufferInfo_->curReadFrame.store(frame);
+    RendererInServerPtr->audioServerBuffer_->basicBufferInfo_->totalSizeInFrame = total;
+    RendererInServerPtr->spanSizeInFrame_ = size;
+    RendererInServerPtr->WriteData(inputData, requestDataLen);
+}
+
+void WriteDataInStaticModeFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    int8_t data[8] = {0};
+    int8_t *inputData = data;
+    size_t requestDataLen = 4;
+    AudioBufferHolder bufferHolder = AudioBufferHolder::AUDIO_SERVER_SHARED;
+    uint32_t totalSizeInFrame = 8;
+    uint32_t byteSizePerFrame = 4;
+
+    RendererInServerPtr->audioServerBuffer_ = std::make_shared<OHAudioBufferBase>(bufferHolder, totalSizeInFrame,
+        byteSizePerFrame);
+    RendererInServerPtr->staticBufferProvider_ = std::make_shared<AudioStaticBufferProvider>(config.streamInfo,
+        RendererInServerPtr->audioServerBuffer_);
+    RendererInServerPtr->byteSizePerFrame_ = 2;
+    RendererInServerPtr->WriteDataInStaticMode(inputData, requestDataLen);
+}
+
+void InnerCaptureOtherStreamFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    uint8_t buffer[10] = {0};
+    size_t bufferSize = 10;
+    BufferDesc bufferDesc;
+    bufferDesc.buffer = buffer;
+    bufferDesc.bufLength = bufferSize;
+    CaptureInfo captureInfo;
+    int32_t innerCapId = 0;
+
+    captureInfo.isInnerCapEnabled = true;
+    captureInfo.dupStream = std::make_shared<ProRendererStreamImpl>(config, true);
+    captureInfo.dualDeviceName = "test";
+    RendererInServerPtr->InnerCaptureOtherStream(bufferDesc, captureInfo, innerCapId);
+}
+
+void OnWriteData1FuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    size_t length = 4;
+    RendererInServerPtr->OnWriteData(length);
+}
+
+void RequestHandleDataFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    uint64_t syncFramePts = 4;
+    uint32_t size = 8;
+    RendererInServerPtr->RequestHandleData(syncFramePts, size);
+}
+
 void UpdateWriteIndexFuzzTest()
 {
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
@@ -418,6 +539,73 @@ void UpdateWriteIndexFuzzTest()
     RendererInServerPtr->UpdateWriteIndex();
 }
 
+void StartInnerDuringStandbyFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    RendererInServerPtr->StartInnerDuringStandby();
+}
+
+void StartStreamByTypeFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    RendererInServerPtr->StartStreamByType();
+}
+
+void dualToneStreamInStartFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    RendererInServerPtr->isDualToneEnabled_ = true;
+    RendererInServerPtr->StartStreamByType();
+}
+
+void FlushOhAudioBufferFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    AudioBufferHolder bufferHolder = AudioBufferHolder::AUDIO_SERVER_SHARED;
+    uint32_t totalSizeInFrame = 8;
+    uint32_t byteSizePerFrame = 4;
+    RendererInServerPtr->audioServerBuffer_ = std::make_shared<OHAudioBufferBase>(bufferHolder, totalSizeInFrame,
+        byteSizePerFrame);
+    CHECK_AND_RETURN(RendererInServerPtr->audioServerBuffer_ != nullptr);
+    RendererInServerPtr->FlushOhAudioBuffer();
+}
+
 void DrainFuzzTest()
 {
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
@@ -432,6 +620,803 @@ void DrainFuzzTest()
     RendererInServerPtr->Init();
     RendererInServerPtr->OnStatusUpdate(OPERATION_STARTED);
     RendererInServerPtr->Drain(false);
+}
+
+void RemoveIdForInjectorFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    RendererInServerPtr->lastTarget_ = INJECT_TO_VOICE_COMMUNICATION_CAPTURE;
+    RendererInServerPtr->RemoveIdForInjector();
+}
+
+void DisableAllInnerCapFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    uint32_t sinkIdx = 0;
+    uint32_t sourceIdx = 0;
+    HPAE::SoftLinkMode mode = HPAE::SoftLinkMode::HEARING_AID;
+
+    RendererInServerPtr->captureInfos_[0].isInnerCapEnabled = true;
+    RendererInServerPtr->captureInfos_[0].dupStream = std::make_shared<ProRendererStreamImpl>(config, true);
+    RendererInServerPtr->captureInfos_[0].dualDeviceName = "test";
+    RendererInServerPtr->softLinkInfos_[0].isSoftLinkEnabled = true;
+    RendererInServerPtr->softLinkInfos_[0].softLink = std::make_shared<HPAE::HpaeSoftLink>(sinkIdx, sourceIdx, mode);
+    RendererInServerPtr->DisableAllInnerCap();
+}
+
+void DisableDualToneFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    RendererInServerPtr->isDualToneEnabled_ = false;
+    RendererInServerPtr->DisableDualTone();
+
+    RendererInServerPtr->isDualToneEnabled_ = true;
+    RendererInServerPtr->DisableDualTone();
+}
+
+void PreDualToneBufferSilenceForOffloadFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    RendererInServerPtr->offloadEnable_ = true;
+    std::string dupSinkName = "test";
+    int32_t ret = IStreamManager::GetDualPlaybackManager().CreateRender(config, RendererInServerPtr->dualToneStream_,
+            dupSinkName);
+    CHECK_AND_RETURN(ret == SUCCESS && RendererInServerPtr->dualToneStream_ != nullptr);
+    RendererInServerPtr->PreDualToneBufferSilenceForOffload();
+}
+
+void OnWriteData2FuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    int8_t buf[8] = {0};
+    int8_t *inputData = buf;
+    size_t requestDataLen = 4;
+    RendererInServerPtr->audioStreamChecker_ = std::make_shared<AudioStreamChecker>(config);
+    CHECK_AND_RETURN(RendererInServerPtr->audioStreamChecker_ != nullptr);
+    RendererInServerPtr->OnWriteData(inputData, requestDataLen);
+}
+
+void SetFirstWriteDataFlagFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    uint32_t streamIndex = 0;
+    bool isFirstWriteDataFlag = true;
+    auto streamCbPtr = std::make_shared<StreamCallbacks>(streamIndex, RendererInServerPtr);
+    CHECK_AND_RETURN(streamCbPtr != nullptr);
+    streamCbPtr->SetFirstWriteDataFlag(isFirstWriteDataFlag);
+}
+
+void CheckIsWriteFirstFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    uint32_t streamIndex = 0;
+    auto streamCbPtr = std::make_shared<StreamCallbacks>(streamIndex, RendererInServerPtr);
+    CHECK_AND_RETURN(streamCbPtr != nullptr);
+    streamCbPtr->CheckIsWriteFirst();
+    
+}
+
+void SetOffloadModeFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    int32_t state = 0;
+    bool isAppBack = false;
+    std::string dupSinkName = "test";
+    int32_t ret = IStreamManager::GetDualPlaybackManager().CreateRender(config, RendererInServerPtr->dualToneStream_,
+            dupSinkName);
+    CHECK_AND_RETURN(ret == SUCCESS && RendererInServerPtr->dualToneStream_ != nullptr);
+    uint32_t sinkIdx = 0;
+    uint32_t sourceIdx = 0;
+    HPAE::SoftLinkMode mode = HPAE::SoftLinkMode::HEARING_AID;
+
+    RendererInServerPtr->captureInfos_[0].isInnerCapEnabled = true;
+    RendererInServerPtr->captureInfos_[0].dupStream = std::make_shared<ProRendererStreamImpl>(config, true);
+    RendererInServerPtr->captureInfos_[0].dualDeviceName = "test";
+    RendererInServerPtr->softLinkInfos_[0].isSoftLinkEnabled = true;
+    RendererInServerPtr->softLinkInfos_[0].softLink = std::make_shared<HPAE::HpaeSoftLink>(sinkIdx, sourceIdx, mode);
+    RendererInServerPtr->isDualToneEnabled_ = true;
+    RendererInServerPtr->SetOffloadMode(state, isAppBack);
+}
+
+void UnsetOffloadModeFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    uint32_t sinkIdx = 0;
+    uint32_t sourceIdx = 0;
+    HPAE::SoftLinkMode mode = HPAE::SoftLinkMode::HEARING_AID;
+
+    RendererInServerPtr->captureInfos_[0].isInnerCapEnabled = true;
+    RendererInServerPtr->captureInfos_[0].dupStream = std::make_shared<ProRendererStreamImpl>(config, true);
+    RendererInServerPtr->captureInfos_[0].dualDeviceName = "test";
+    RendererInServerPtr->softLinkInfos_[0].isSoftLinkEnabled = true;
+    RendererInServerPtr->softLinkInfos_[0].softLink = std::make_shared<HPAE::HpaeSoftLink>(sinkIdx, sourceIdx, mode);
+    RendererInServerPtr->isDualToneEnabled_ = true;
+    std::string dupSinkName = "test";
+    int32_t ret = IStreamManager::GetDualPlaybackManager().CreateRender(config, RendererInServerPtr->dualToneStream_,
+            dupSinkName);
+    CHECK_AND_RETURN(ret == SUCCESS && RendererInServerPtr->dualToneStream_ != nullptr);
+    RendererInServerPtr->UnsetOffloadMode();
+}
+
+void IsHighResolution1FuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    config.deviceType = DEVICE_TYPE_MIC;
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    RendererInServerPtr->IsHighResolution();
+}
+
+void IsHighResolution2FuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    config.deviceType = DEVICE_TYPE_USB_HEADSET;
+    config.streamInfo.format = SAMPLE_S16LE;
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    RendererInServerPtr->IsHighResolution();
+}
+
+void IsHighResolution3FuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    config.deviceType = DEVICE_TYPE_USB_HEADSET;
+    config.streamType = STREAM_MUSIC;
+    config.streamInfo.samplingRate = SAMPLE_RATE_64000;
+    config.streamInfo.format = SAMPLE_S32LE;
+    config.streamInfo.samplingRate = SAMPLE_RATE_384000;
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    RendererInServerPtr->IsHighResolution();
+}
+
+void IsHighResolution4FuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    config.deviceType = DEVICE_TYPE_USB_HEADSET;
+    config.streamType = STREAM_MUSIC;
+    config.streamInfo.samplingRate = SAMPLE_RATE_64000;
+    config.streamInfo.format = SAMPLE_S32LE;
+    config.streamInfo.samplingRate = SAMPLE_RATE_96000;
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    RendererInServerPtr->IsHighResolution();
+}
+
+void SetLoudnessGainFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    float loudnessGain = 2.0;
+    uint32_t sinkIdx = 0;
+    uint32_t sourceIdx = 0;
+    HPAE::SoftLinkMode mode = HPAE::SoftLinkMode::HEARING_AID;
+
+    RendererInServerPtr->captureInfos_[0].isInnerCapEnabled = true;
+    RendererInServerPtr->captureInfos_[0].dupStream = std::make_shared<ProRendererStreamImpl>(config, true);
+    RendererInServerPtr->captureInfos_[0].dualDeviceName = "test";
+    RendererInServerPtr->softLinkInfos_[0].isSoftLinkEnabled = true;
+    RendererInServerPtr->softLinkInfos_[0].softLink = std::make_shared<HPAE::HpaeSoftLink>(sinkIdx, sourceIdx, mode);
+    RendererInServerPtr->SetLoudnessGain(loudnessGain);
+}
+
+void SetMuteFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    bool isMute = true;
+    uint32_t sinkIdx = 0;
+    uint32_t sourceIdx = 0;
+    HPAE::SoftLinkMode mode = HPAE::SoftLinkMode::HEARING_AID;
+
+    RendererInServerPtr->captureInfos_[0].isInnerCapEnabled = true;
+    RendererInServerPtr->captureInfos_[0].dupStream = std::make_shared<ProRendererStreamImpl>(config, true);
+    RendererInServerPtr->captureInfos_[0].dualDeviceName = "test";
+    RendererInServerPtr->softLinkInfos_[0].isSoftLinkEnabled = true;
+    RendererInServerPtr->softLinkInfos_[0].softLink = std::make_shared<HPAE::HpaeSoftLink>(sinkIdx, sourceIdx, mode);
+    RendererInServerPtr->isDualToneEnabled_ = true;
+    RendererInServerPtr->offloadEnable_ = true;
+    RendererInServerPtr->SetMute(isMute);
+}
+
+void WriteDupBufferInnerFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    BufferDesc bufferDesc;
+    int32_t innerCapId = 0;
+    uint32_t streamIndex = 0;
+    size_t cacheSize = 16;
+
+    RendererInServerPtr->innerCapIdToDupStreamCallbackMap_[innerCapId] = std::make_shared<StreamCallbacks>(streamIndex,
+        RendererInServerPtr);
+    RendererInServerPtr->innerCapIdToDupStreamCallbackMap_[innerCapId]->dupRingBuffer_ =
+        std::make_unique<AudioRingCache>(cacheSize);
+    RendererInServerPtr->WriteDupBufferInner(bufferDesc, innerCapId);
+}
+
+void WriteSilenceDupBufferFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    BufferDesc bufferDesc;
+    BufferWrap bufferWrap;
+    int32_t innerCapId = 0;
+
+    bufferWrap.dataSize = 4;
+    RendererInServerPtr->WriteSilenceDupBuffer(bufferDesc, bufferWrap, innerCapId);
+}
+
+void UpdateLatestForWorkgroupFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    float systemVolume = 1.0;
+
+    RendererInServerPtr->UpdateLatestForWorkgroup(systemVolume);
+}
+
+void CollectInfosForWorkgroupFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    float systemVolume = 1.0;
+    AudioBufferHolder bufferHolder = AudioBufferHolder::AUDIO_SERVER_SHARED;
+    uint32_t totalSizeInFrame = 8;
+    uint32_t byteSizePerFrame = 4;
+
+    RendererInServerPtr->audioServerBuffer_ = std::make_shared<OHAudioBufferBase>(bufferHolder, totalSizeInFrame,
+        byteSizePerFrame);
+    CHECK_AND_RETURN(RendererInServerPtr->audioServerBuffer_ != nullptr);
+    RendererInServerPtr->latestForWorkgroupInited_ = false;
+    RendererInServerPtr->CollectInfosForWorkgroup(systemVolume);
+}
+
+void InitDupBufferInnerFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    int32_t innerCapId = 0;
+    uint32_t streamIndex = 0;
+    size_t cacheSize = 16;
+
+    RendererInServerPtr->innerCapIdToDupStreamCallbackMap_[innerCapId] = std::make_shared<StreamCallbacks>(streamIndex,
+        RendererInServerPtr);
+    RendererInServerPtr->innerCapIdToDupStreamCallbackMap_[innerCapId]->dupRingBuffer_ =
+        std::make_unique<AudioRingCache>(cacheSize);
+    RendererInServerPtr->InitDupBufferInner(innerCapId);
+}
+
+void InitSoftLinkFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    int32_t innerCapId = 0;
+    uint32_t sinkIdx = 0;
+    uint32_t sourceIdx = 0;
+    HPAE::SoftLinkMode mode = HPAE::SoftLinkMode::HEARING_AID;
+
+    RendererInServerPtr->captureInfos_[0].isInnerCapEnabled = true;
+    RendererInServerPtr->captureInfos_[0].dupStream = std::make_shared<ProRendererStreamImpl>(config, true);
+    RendererInServerPtr->captureInfos_[0].dualDeviceName = "test";
+    RendererInServerPtr->softLinkInfos_[0].isSoftLinkEnabled = true;
+    RendererInServerPtr->softLinkInfos_[0].softLink = std::make_shared<HPAE::HpaeSoftLink>(sinkIdx, sourceIdx, mode);
+    RendererInServerPtr->InitSoftLink(innerCapId);
+}
+
+void DestroySoftLinkFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    int32_t innerCapId = 0;
+    uint32_t sinkIdx = 0;
+    uint32_t sourceIdx = 0;
+    HPAE::SoftLinkMode mode = HPAE::SoftLinkMode::HEARING_AID;
+
+    RendererInServerPtr->captureInfos_[0].isInnerCapEnabled = true;
+    RendererInServerPtr->captureInfos_[0].dupStream = std::make_shared<ProRendererStreamImpl>(config, true);
+    RendererInServerPtr->captureInfos_[0].dualDeviceName = "test";
+    RendererInServerPtr->softLinkInfos_[0].isSoftLinkEnabled = true;
+    RendererInServerPtr->softLinkInfos_[0].softLink = std::make_shared<HPAE::HpaeSoftLink>(sinkIdx, sourceIdx, mode);
+    RendererInServerPtr->DestroySoftLink(innerCapId);
+}
+
+void InitSoftLinkVolumeFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    uint32_t sinkIdx = 0;
+    uint32_t sourceIdx = 0;
+    HPAE::SoftLinkMode mode = HPAE::SoftLinkMode::HEARING_AID;
+    std::shared_ptr<HPAE::IHpaeSoftLink> softLinkPtr = std::make_shared<HPAE::HpaeSoftLink>(sinkIdx, sourceIdx, mode);
+    CHECK_AND_RETURN(softLinkPtr != nullptr);
+    AudioBufferHolder bufferHolder = AudioBufferHolder::AUDIO_SERVER_SHARED;
+    uint32_t totalSizeInFrame = 8;
+    uint32_t byteSizePerFrame = 4;
+    RendererInServerPtr->audioServerBuffer_ = std::make_shared<OHAudioBufferBase>(bufferHolder, totalSizeInFrame,
+        byteSizePerFrame);
+    CHECK_AND_RETURN(RendererInServerPtr->audioServerBuffer_ != nullptr);
+
+    RendererInServerPtr->InitSoftLinkVolume(softLinkPtr);
+}
+
+void IsEnabledAndValidSoftLinkFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    SoftLinkInfo softLinkInfo;
+
+    softLinkInfo.isSoftLinkEnabled = true;
+    RendererInServerPtr->IsEnabledAndValidSoftLink(softLinkInfo);
+}
+
+void IsMovieOffloadStreamFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->IsMovieOffloadStream();
+}
+
+void SetTargetFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    RenderTarget target = INJECT_TO_VOICE_COMMUNICATION_CAPTURE;
+    int32_t ret = 0;
+
+    RendererInServerPtr->status_ = I_STATUS_STOPPED;
+    RendererInServerPtr->SetTarget(target, ret);
+}
+
+void ClearInnerCapBufferForInjectFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    RendererInServerPtr->lastTarget_ = INJECT_TO_VOICE_COMMUNICATION_CAPTURE;
+    uint32_t sinkIdx = 0;
+    uint32_t sourceIdx = 0;
+    HPAE::SoftLinkMode mode = HPAE::SoftLinkMode::HEARING_AID;
+
+    RendererInServerPtr->captureInfos_[0].isInnerCapEnabled = true;
+    RendererInServerPtr->captureInfos_[0].dupStream = std::make_shared<ProRendererStreamImpl>(config, true);
+    RendererInServerPtr->captureInfos_[0].dualDeviceName = "test";
+    RendererInServerPtr->softLinkInfos_[0].isSoftLinkEnabled = true;
+    RendererInServerPtr->softLinkInfos_[0].softLink = std::make_shared<HPAE::HpaeSoftLink>(sinkIdx, sourceIdx, mode);
+    RendererInServerPtr->ClearInnerCapBufferForInject();
+}
+
+void WaitForDataConnectionFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    RendererInServerPtr->isDataLinkConnected_ = false;
+    RendererInServerPtr->WaitForDataConnection();
+}
+
+void SetLoopTimesFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    int64_t bufferLoopTimes = 0;
+    AudioBufferHolder bufferHolder = AudioBufferHolder::AUDIO_SERVER_SHARED;
+    uint32_t totalSizeInFrame = 8;
+    uint32_t byteSizePerFrame = 4;
+
+    RendererInServerPtr->audioServerBuffer_ = std::make_shared<OHAudioBufferBase>(bufferHolder, totalSizeInFrame,
+        byteSizePerFrame);
+    RendererInServerPtr->staticBufferProvider_ = std::make_shared<AudioStaticBufferProvider>(config.streamInfo,
+        RendererInServerPtr->audioServerBuffer_);
+    RendererInServerPtr->SetLoopTimes(bufferLoopTimes);
+}
+
+void ProcessAndSetStaticBufferFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    AudioBufferHolder bufferHolder = AudioBufferHolder::AUDIO_SERVER_SHARED;
+    uint32_t totalSizeInFrame = 8;
+    uint32_t byteSizePerFrame = 4;
+
+    RendererInServerPtr->audioServerBuffer_ = std::make_shared<OHAudioBufferBase>(bufferHolder, totalSizeInFrame,
+        byteSizePerFrame);
+    RendererInServerPtr->staticBufferProvider_ = std::make_shared<AudioStaticBufferProvider>(config.streamInfo,
+        RendererInServerPtr->audioServerBuffer_);
+    RendererInServerPtr->ProcessAndSetStaticBuffer();
+}
+
+void SelectModeAndWriteData1FuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    config.rendererInfo.isStatic = true;
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    int8_t arr[8] = {0};
+    int8_t *inputData = arr;
+    size_t requestDataLen = 4;
+
+    RendererInServerPtr->SelectModeAndWriteData(inputData, requestDataLen);
+}
+
+void SelectModeAndWriteData2FuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    config.rendererInfo.isStatic = false;
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    int8_t arr[8] = {0};
+    int8_t *inputData = arr;
+    size_t requestDataLen = 4;
+
+    RendererInServerPtr->SelectModeAndWriteData(inputData, requestDataLen);
+}
+
+void CreateServerBufferFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    config.rendererInfo.isStatic = false;
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    RendererInServerPtr->CreateServerBuffer();
+}
+
+void MarkStaticFadeOutFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    config.rendererInfo.isStatic = true;
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    bool isRefresh = true;
+    AudioBufferHolder bufferHolder = AudioBufferHolder::AUDIO_SERVER_SHARED;
+    uint32_t totalSizeInFrame = 8;
+    uint32_t byteSizePerFrame = 4;
+
+    RendererInServerPtr->audioServerBuffer_ = std::make_shared<OHAudioBufferBase>(bufferHolder, totalSizeInFrame,
+        byteSizePerFrame);
+    RendererInServerPtr->staticBufferProvider_ = std::make_shared<AudioStaticBufferProvider>(config.streamInfo,
+        RendererInServerPtr->audioServerBuffer_);
+    RendererInServerPtr->MarkStaticFadeOut(isRefresh);
+}
+
+void MarkStaticFadeInFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    config.rendererInfo.isStatic = true;
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    AudioBufferHolder bufferHolder = AudioBufferHolder::AUDIO_SERVER_SHARED;
+    uint32_t totalSizeInFrame = 8;
+    uint32_t byteSizePerFrame = 4;
+
+    RendererInServerPtr->audioServerBuffer_ = std::make_shared<OHAudioBufferBase>(bufferHolder, totalSizeInFrame,
+        byteSizePerFrame);
+    RendererInServerPtr->staticBufferProvider_ = std::make_shared<AudioStaticBufferProvider>(config.streamInfo,
+        RendererInServerPtr->audioServerBuffer_);
+    RendererInServerPtr->MarkStaticFadeIn();
+}
+
+void GetLatencyWithFlagFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->Init();
+    uint64_t latency = 0;
+    LatencyFlag flag = LATENCY_FLAG_ALL;
+
+    RendererInServerPtr->GetLatencyWithFlag(latency, flag);
+}
+
+void HandleIsWriteFirstFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    bool isWriteFirst = true;
+    RendererInServerPtr->HandleIsWriteFirst(isWriteFirst);
+    
+}
+
+void IsWriteFirstFuzzTest()
+{
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    AudioProcessConfig config = InitAudioProcessConfig(testStreamInfo);
+    std::weak_ptr<IStreamListener> weakListener = std::weak_ptr<IStreamListener>();
+    auto sharedListener = weakListener.lock();
+    CHECK_AND_RETURN(sharedListener != nullptr);
+    auto RendererInServerPtr = std::make_shared<RendererInServer>(config, weakListener);
+    CHECK_AND_RETURN(RendererInServerPtr != nullptr);
+
+    RendererInServerPtr->IsWriteFirst();
+    
 }
 
 vector<TestFuncs> g_testFuncs = {
@@ -453,8 +1438,55 @@ vector<TestFuncs> g_testFuncs = {
     OnWriteDataFinishFuzzTest,
     InitLatencyMeasurementFuzzTest,
     DetectLatencyFuzzTest,
+    WriteData2FuzzTest,
+    WriteDataInStaticModeFuzzTest,
+    InnerCaptureOtherStreamFuzzTest,
+    OnWriteData1FuzzTest,
+    RequestHandleDataFuzzTest,
     UpdateWriteIndexFuzzTest,
+    StartInnerDuringStandbyFuzzTest,
+    StartStreamByTypeFuzzTest,
+    dualToneStreamInStartFuzzTest,
+    FlushOhAudioBufferFuzzTest,
     DrainFuzzTest,
+    RemoveIdForInjectorFuzzTest,
+    DisableAllInnerCapFuzzTest,
+    DisableDualToneFuzzTest,
+    PreDualToneBufferSilenceForOffloadFuzzTest,
+    OnWriteData2FuzzTest,
+    SetFirstWriteDataFlagFuzzTest,
+    CheckIsWriteFirstFuzzTest,
+    SetOffloadModeFuzzTest,
+    UnsetOffloadModeFuzzTest,
+    IsHighResolution1FuzzTest,
+    IsHighResolution2FuzzTest,
+    IsHighResolution3FuzzTest,
+    IsHighResolution4FuzzTest,
+    SetLoudnessGainFuzzTest,
+    SetMuteFuzzTest,
+    WriteDupBufferInnerFuzzTest,
+    WriteSilenceDupBufferFuzzTest,
+    UpdateLatestForWorkgroupFuzzTest,
+    CollectInfosForWorkgroupFuzzTest,
+    InitDupBufferInnerFuzzTest,
+    InitSoftLinkFuzzTest,
+    DestroySoftLinkFuzzTest,
+    InitSoftLinkVolumeFuzzTest,
+    IsEnabledAndValidSoftLinkFuzzTest,
+    IsMovieOffloadStreamFuzzTest,
+    SetTargetFuzzTest,
+    ClearInnerCapBufferForInjectFuzzTest,
+    WaitForDataConnectionFuzzTest,
+    SetLoopTimesFuzzTest,
+    ProcessAndSetStaticBufferFuzzTest,
+    SelectModeAndWriteData1FuzzTest,
+    SelectModeAndWriteData2FuzzTest,
+    CreateServerBufferFuzzTest,
+    MarkStaticFadeOutFuzzTest,
+    MarkStaticFadeInFuzzTest,
+    GetLatencyWithFlagFuzzTest,
+    HandleIsWriteFirstFuzzTest,
+    IsWriteFirstFuzzTest,
 };
 } // namespace AudioStandard
 } // namesapce OHOS
