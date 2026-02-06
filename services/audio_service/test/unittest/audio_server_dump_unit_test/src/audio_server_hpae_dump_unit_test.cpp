@@ -34,7 +34,7 @@ std::shared_ptr<AudioServerHpaeDump> HpaeAudioServerHpaeDumpTest::audioServerHpa
 void HpaeAudioServerHpaeDumpTest::SetUpTestCase()
 {
     IHpaeManager::GetHpaeManager().Init();
-    ASSERT_NE(audioServerHpaeDump_, nullptr);
+    ASSERT_NE(audioServerHpaeDump_, nullptr) << "Init Fail! audioServerHpaeDump_ is null";
     IHpaeManager::GetHpaeManager().RegisterHpaeDumpCallback(audioServerHpaeDump_);
     std::this_thread::sleep_for(std::chrono::milliseconds(20)); // 20ms for sleep
 }

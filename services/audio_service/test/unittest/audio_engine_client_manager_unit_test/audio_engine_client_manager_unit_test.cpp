@@ -37,6 +37,10 @@ private:
 void AudioEngineClientManagerUnitTest::SetUp()
 {
     testClient_ = DelayedSingleton<AudioEngineClientManager>::GetInstance();
+    if(nullptr == testClient_) {
+        AUDIO_ERR_LOG("testClient_ is null!");
+    }
+    ASSERT_NE(nullptr, testClient_);
 }
 
 class TestAudioOutputPipeCallback : public AudioOutputPipeCallback {

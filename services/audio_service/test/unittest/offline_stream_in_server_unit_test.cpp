@@ -44,12 +44,12 @@ public:
 HWTEST(OfflineStreamInServerUnitTest, OfflineStreamInServer_001, TestSize.Level1)
 {
     auto offlineStreamInServer = std::make_shared<OfflineStreamInServer>();
-    EXPECT_NE(offlineStreamInServer, nullptr);
+    ASSERT_NE(offlineStreamInServer, nullptr);
 
     std::shared_ptr<AudioSharedMemory> inBuffer = std::make_shared<AudioSharedMemoryTest>();
-    EXPECT_NE(inBuffer, nullptr);
+    ASSERT_NE(inBuffer, nullptr);
     std::shared_ptr<AudioSharedMemory> outBuffer = std::make_shared<AudioSharedMemoryTest>();
-    EXPECT_NE(outBuffer, nullptr);
+    ASSERT_NE(outBuffer, nullptr);
 
     offlineStreamInServer->serverBufferIn_ = nullptr;
     offlineStreamInServer->serverBufferOut_ = nullptr;
@@ -68,12 +68,12 @@ HWTEST(OfflineStreamInServerUnitTest, OfflineStreamInServer_001, TestSize.Level1
 HWTEST(OfflineStreamInServerUnitTest, OfflineStreamInServer_002, TestSize.Level1)
 {
     auto offlineStreamInServer = std::make_shared<OfflineStreamInServer>();
-    EXPECT_NE(offlineStreamInServer, nullptr);
+    ASSERT_NE(offlineStreamInServer, nullptr);
 
     std::shared_ptr<AudioSharedMemory> inBuffer = std::make_shared<AudioSharedMemoryTest>();
-    EXPECT_NE(inBuffer, nullptr);
+    ASSERT_NE(inBuffer, nullptr);
     std::shared_ptr<AudioSharedMemory> outBuffer = std::make_shared<AudioSharedMemoryTest>();
-    EXPECT_NE(outBuffer, nullptr);
+    ASSERT_NE(outBuffer, nullptr);
 
     offlineStreamInServer->serverBufferIn_ = inBuffer;
     offlineStreamInServer->serverBufferOut_ = nullptr;
@@ -92,12 +92,12 @@ HWTEST(OfflineStreamInServerUnitTest, OfflineStreamInServer_002, TestSize.Level1
 HWTEST(OfflineStreamInServerUnitTest, OfflineStreamInServer_003, TestSize.Level1)
 {
     auto offlineStreamInServer = std::make_shared<OfflineStreamInServer>();
-    EXPECT_NE(offlineStreamInServer, nullptr);
+    ASSERT_NE(offlineStreamInServer, nullptr);
 
     std::shared_ptr<AudioSharedMemory> inBuffer = std::make_shared<AudioSharedMemoryTest>();
-    EXPECT_NE(inBuffer, nullptr);
+    ASSERT_NE(inBuffer, nullptr);
     std::shared_ptr<AudioSharedMemory> outBuffer = std::make_shared<AudioSharedMemoryTest>();
-    EXPECT_NE(outBuffer, nullptr);
+    ASSERT_NE(outBuffer, nullptr);
 
     offlineStreamInServer->serverBufferIn_ = inBuffer;
     offlineStreamInServer->serverBufferOut_ = outBuffer;
@@ -116,7 +116,7 @@ HWTEST(OfflineStreamInServerUnitTest, OfflineStreamInServer_003, TestSize.Level1
 HWTEST(OfflineStreamInServerUnitTest, OfflineStreamInServer_004, TestSize.Level1)
 {
     auto offlineStreamInServer = std::make_shared<OfflineStreamInServer>();
-    EXPECT_NE(offlineStreamInServer, nullptr);
+    ASSERT_NE(offlineStreamInServer, nullptr);
 
     std::shared_ptr<AudioSharedMemory> inBuffer = nullptr;
     std::shared_ptr<AudioSharedMemory> outBuffer = nullptr;

@@ -337,7 +337,7 @@ HWTEST_F(RendererInServerExtUnitTest, RendererInServerPause_001, TestSize.Level1
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
     rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_TRUE(rendererInServer != nullptr);
 
     int32_t ret = rendererInServer->Init();
     rendererInServer->OnStatusUpdate(OPERATION_RELEASED);
@@ -838,7 +838,7 @@ HWTEST_F(RendererInServerExtUnitTest, RemoveIdForInjector_001, TestSize.Level1)
     AudioProcessConfig processConfig;
     processConfig.rendererInfo.streamUsage = StreamUsage::STREAM_USAGE_ULTRASONIC;
     auto server = std::make_shared<RendererInServer>(processConfig, stateListener);
-    EXPECT_NE(nullptr, server);
+    ASSERT_TRUE(server != nullptr);
     server->lastTarget_ = INJECT_TO_VOICE_COMMUNICATION_CAPTURE;
     server->RemoveIdForInjector();
 }
@@ -854,7 +854,7 @@ HWTEST_F(RendererInServerExtUnitTest, RemoveIdForInjector_002, TestSize.Level1)
     AudioProcessConfig processConfig;
     processConfig.rendererInfo.streamUsage = StreamUsage::STREAM_USAGE_ULTRASONIC;
     auto server = std::make_shared<RendererInServer>(processConfig, stateListener);
-    EXPECT_NE(nullptr, server);
+    ASSERT_TRUE(server != nullptr);
     server->lastTarget_ = NORMAL_PLAYBACK;
     server->RemoveIdForInjector();
 }
@@ -871,7 +871,7 @@ HWTEST_F(RendererInServerExtUnitTest, RendererInServerWriteMuteDataSysEvent_001,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
     rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_TRUE(rendererInServer != nullptr);
     
     uint8_t bufferTest = 0;
     bufferDesc.buffer = &bufferTest;
@@ -891,7 +891,7 @@ HWTEST_F(RendererInServerExtUnitTest, RendererInServerWriteMuteDataSysEvent_002,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
     rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_TRUE(rendererInServer != nullptr);
 
     uint8_t bufferTest = 0;
     bufferDesc.buffer = &bufferTest;
@@ -912,7 +912,7 @@ HWTEST_F(RendererInServerExtUnitTest, RendererInServerWriteMuteDataSysEvent_003,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
     rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_TRUE(rendererInServer != nullptr);
 
     uint8_t bufferTest = 0;
     bufferDesc.buffer = &bufferTest;
@@ -934,7 +934,7 @@ HWTEST_F(RendererInServerExtUnitTest, RendererInServerWriteMuteDataSysEvent_004,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
     rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_TRUE(rendererInServer != nullptr);
 
     uint8_t bufferTest = 1;
     bufferDesc.buffer = &bufferTest;
@@ -955,7 +955,7 @@ HWTEST_F(RendererInServerExtUnitTest, RendererInServerWriteMuteDataSysEvent_005,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
     rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_TRUE(rendererInServer != nullptr);
 
     uint8_t bufferTest = 1;
     bufferDesc.buffer = &bufferTest;
@@ -978,7 +978,7 @@ HWTEST_F(RendererInServerExtUnitTest, RendererInServerWriteMuteDataSysEvent_006,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
     rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_TRUE(rendererInServer != nullptr);
     uint8_t buffer[10] = {0};
     size_t bufferSize = 10;
     bufferDesc.buffer = buffer;
@@ -1005,7 +1005,7 @@ HWTEST_F(RendererInServerExtUnitTest, RendererInServerWriteMuteDataSysEvent_007,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
     rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_TRUE(rendererInServer != nullptr);
     uint8_t buffer[10] = {0};
     size_t bufferSize = 10;
     bufferDesc.buffer = buffer;
@@ -1029,7 +1029,7 @@ HWTEST_F(RendererInServerExtUnitTest, RendererInServerGetAudioTime_004, TestSize
 {
     processConfig.rendererInfo.rendererFlags = AUDIO_FLAG_NORMAL;
     rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_TRUE(rendererInServer != nullptr);
 
     rendererInServer->Init();
     rendererInServer->Start();
@@ -1050,7 +1050,7 @@ HWTEST_F(RendererInServerExtUnitTest, RendererInServerGetAudioTime_004, TestSize
  */
 HWTEST_F(RendererInServerExtUnitTest, RendererInServerSetLowPowerVolume_004, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_TRUE(rendererInServer != nullptr);
 
     float volume = IN_VOLUME_RANGE;
     int32_t ret = rendererInServer->SetLowPowerVolume(volume);
@@ -1094,7 +1094,7 @@ HWTEST_F(RendererInServerExtUnitTest, StreamCallbacksOnWriteData_002, TestSize.L
 {
     std::shared_ptr<StreamCallbacks> streamCallbacks;
     streamCallbacks = std::make_shared<StreamCallbacks>(TEST_STREAMINDEX, rendererInServer);
-    EXPECT_NE(nullptr, streamCallbacks);
+    ASSERT_TRUE(streamCallbacks != nullptr);
 
     auto inputData = new int8_t [10] {1, 2, 3};
     ASSERT_NE(nullptr, inputData);
@@ -1121,7 +1121,7 @@ HWTEST_F(RendererInServerExtUnitTest, RendererInServerOnWriteData_003, TestSize.
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo, DEVICE_TYPE_USB_HEADSET, AUDIO_FLAG_VOIP_DIRECT);
     rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_TRUE(rendererInServer != nullptr);
 
     int32_t ret = rendererInServer->Init();
     EXPECT_EQ(SUCCESS, ret);
@@ -1149,7 +1149,7 @@ HWTEST_F(RendererInServerExtUnitTest, RendererInServerOnWriteData_004, TestSize.
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo, DEVICE_TYPE_USB_HEADSET, AUDIO_FLAG_VOIP_DIRECT);
     rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_TRUE(rendererInServer != nullptr);
 
     int32_t ret = rendererInServer->Init();
     EXPECT_EQ(SUCCESS, ret);
@@ -1177,7 +1177,7 @@ HWTEST_F(RendererInServerExtUnitTest, RendererInServerOnWriteData_005, TestSize.
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo, DEVICE_TYPE_USB_HEADSET, AUDIO_FLAG_VOIP_DIRECT);
     rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_TRUE(rendererInServer != nullptr);
 
     int32_t ret = rendererInServer->Init();
     EXPECT_EQ(SUCCESS, ret);
@@ -1205,7 +1205,7 @@ HWTEST_F(RendererInServerExtUnitTest, RendererInServerOnWriteData_006, TestSize.
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo, DEVICE_TYPE_USB_HEADSET, AUDIO_FLAG_VOIP_DIRECT);
     rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_TRUE(rendererInServer != nullptr);
 
     int32_t ret = rendererInServer->Init();
     EXPECT_EQ(SUCCESS, ret);
@@ -1233,7 +1233,7 @@ HWTEST_F(RendererInServerExtUnitTest, RendererInServerOnWriteData_007, TestSize.
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo, DEVICE_TYPE_USB_HEADSET, AUDIO_FLAG_VOIP_DIRECT);
     rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_TRUE(rendererInServer != nullptr);
     const std::string version = AudioDump::GetInstance().GetVersionType();
     AudioDump::GetInstance().SetVersionType(DumpFileUtil::BETA_VERSION);
 
@@ -1271,7 +1271,7 @@ HWTEST_F(RendererInServerExtUnitTest, RendererInServerOnWriteData_008, TestSize.
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo, DEVICE_TYPE_USB_HEADSET, AUDIO_FLAG_VOIP_DIRECT);
     rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_TRUE(rendererInServer != nullptr);
 
     int32_t ret = rendererInServer->Init();
     EXPECT_EQ(SUCCESS, ret);
@@ -1325,7 +1325,7 @@ HWTEST_F(RendererInServerExtUnitTest, IsHighResolution_001, TestSize.Level1)
     tempProcessConfig.rendererInfo.rendererFlags = AUDIO_FLAG_MMAP;
     std::shared_ptr<RendererInServer> tmpRendererInServer;
     tmpRendererInServer = std::make_shared<RendererInServer>(tempProcessConfig, streamListener);
-    EXPECT_NE(nullptr, tmpRendererInServer);
+    ASSERT_TRUE(tmpRendererInServer != nullptr);
     EXPECT_FALSE(tmpRendererInServer->IsHighResolution());
 }
 
@@ -1345,7 +1345,7 @@ HWTEST_F(RendererInServerExtUnitTest, IsHighResolution_002, TestSize.Level1)
     tempProcessConfig.rendererInfo.rendererFlags = AUDIO_FLAG_MMAP;
     std::shared_ptr<RendererInServer> tmpRendererInServer;
     tmpRendererInServer = std::make_shared<RendererInServer>(tempProcessConfig, streamListener);
-    EXPECT_NE(nullptr, tmpRendererInServer);
+    ASSERT_TRUE(tmpRendererInServer != nullptr);
     EXPECT_FALSE(tmpRendererInServer->IsHighResolution());
 }
 
@@ -1366,7 +1366,7 @@ HWTEST_F(RendererInServerExtUnitTest, IsHighResolution_003, TestSize.Level1)
     tempProcessConfig.streamInfo.samplingRate = SAMPLE_RATE_44100;
     std::shared_ptr<RendererInServer> tmpRendererInServer;
     tmpRendererInServer = std::make_shared<RendererInServer>(tempProcessConfig, streamListener);
-    EXPECT_NE(nullptr, tmpRendererInServer);
+    ASSERT_TRUE(tmpRendererInServer != nullptr);
     EXPECT_FALSE(tmpRendererInServer->IsHighResolution());
 }
 
@@ -1388,7 +1388,7 @@ HWTEST_F(RendererInServerExtUnitTest, IsHighResolution_004, TestSize.Level1)
     tempProcessConfig.streamInfo.format = SAMPLE_S16LE;
     std::shared_ptr<RendererInServer> tmpRendererInServer;
     tmpRendererInServer = std::make_shared<RendererInServer>(tempProcessConfig, streamListener);
-    EXPECT_NE(nullptr, tmpRendererInServer);
+    ASSERT_TRUE(tmpRendererInServer != nullptr);
     EXPECT_FALSE(tmpRendererInServer->IsHighResolution());
 }
 
@@ -1409,7 +1409,7 @@ HWTEST_F(RendererInServerExtUnitTest, IsHighResolution_005, TestSize.Level1)
     tempProcessConfig.streamInfo.samplingRate = SAMPLE_RATE_192000;
     std::shared_ptr<RendererInServer> tmpRendererInServer;
     tmpRendererInServer = std::make_shared<RendererInServer>(tempProcessConfig, streamListener);
-    EXPECT_NE(nullptr, tmpRendererInServer);
+    ASSERT_TRUE(tmpRendererInServer != nullptr);
     EXPECT_TRUE(tmpRendererInServer->IsHighResolution());
 }
 
@@ -1431,7 +1431,7 @@ HWTEST_F(RendererInServerExtUnitTest, IsHighResolution_006, TestSize.Level1)
     tempProcessConfig.streamInfo.format = SAMPLE_S24LE;
     std::shared_ptr<RendererInServer> tmpRendererInServer;
     tmpRendererInServer = std::make_shared<RendererInServer>(tempProcessConfig, streamListener);
-    EXPECT_NE(nullptr, tmpRendererInServer);
+    ASSERT_TRUE(tmpRendererInServer != nullptr);
     EXPECT_TRUE(tmpRendererInServer->IsHighResolution());
 }
 
@@ -1444,7 +1444,7 @@ HWTEST_F(RendererInServerExtUnitTest, IsHighResolution_006, TestSize.Level1)
 HWTEST_F(RendererInServerExtUnitTest, GetPlaybackManager_001, TestSize.Level1)
 {
     IStreamManager &manager = IStreamManager::GetPlaybackManager(DIRECT_PLAYBACK);
-    EXPECT_NE(&manager, nullptr);
+    ASSERT_TRUE(&manager != nullptr);
 }
 
 /**
@@ -1456,7 +1456,7 @@ HWTEST_F(RendererInServerExtUnitTest, GetPlaybackManager_001, TestSize.Level1)
 HWTEST_F(RendererInServerExtUnitTest, GetPlaybackManager_002, TestSize.Level1)
 {
     IStreamManager &manager = IStreamManager::GetPlaybackManager(EAC3_PLAYBACK);
-    EXPECT_NE(&manager, nullptr);
+    ASSERT_TRUE(&manager != nullptr);
 }
 
 /**
@@ -1468,7 +1468,7 @@ HWTEST_F(RendererInServerExtUnitTest, GetPlaybackManager_002, TestSize.Level1)
 HWTEST_F(RendererInServerExtUnitTest, GetPlaybackManager_003, TestSize.Level1)
 {
     IStreamManager &manager = IStreamManager::GetPlaybackManager(VOIP_PLAYBACK);
-    EXPECT_NE(&manager, nullptr);
+    ASSERT_TRUE(&manager != nullptr);
 }
 
 /**
@@ -1480,7 +1480,7 @@ HWTEST_F(RendererInServerExtUnitTest, GetPlaybackManager_003, TestSize.Level1)
 HWTEST_F(RendererInServerExtUnitTest, GetPlaybackManager_004, TestSize.Level1)
 {
     IStreamManager &manager = IStreamManager::GetPlaybackManager(AUDIO_VIVID_3DA_DIRECT_PLAYBACK);
-    EXPECT_NE(&manager, nullptr);
+    ASSERT_TRUE(&manager != nullptr);
 }
 
 /**

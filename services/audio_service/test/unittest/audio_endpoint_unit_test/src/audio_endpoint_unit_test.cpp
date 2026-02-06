@@ -129,7 +129,7 @@ static std::shared_ptr<AudioEndpointInner> CreateOutputEndpointInner(AudioEndpoi
     deviceInfo.networkId_ = LOCAL_NETWORK_ID;
     std::shared_ptr<AudioEndpointInner> audioEndpointInner =
         CreateEndpointInner(type, AUDIO_ENDPOINT_ID, config, deviceInfo, audioStreamInfo);
-    EXPECT_NE(nullptr, audioEndpointInner);
+    ASSERT_NE(nullptr, audioEndpointInner);
     EXPECT_NE(HDI_INVALID_ID, audioEndpointInner->fastRenderId_);
 
     return audioEndpointInner;
@@ -189,7 +189,7 @@ HWTEST_F(AudioEndpointUnitTest, AudioEndpointCreateEndpoint_001, TestSize.Level1
         .isUltraFast = isUltraFast
     };
     std::shared_ptr<AudioEndpoint> audioEndpoint = AudioEndpoint::CreateEndpoint(false, endpointConfig);
-    EXPECT_NE(nullptr, audioEndpoint);
+    ASSERT_NE(nullptr, audioEndpoint);
 }
 
 /**
@@ -217,11 +217,11 @@ HWTEST_F(AudioEndpointUnitTest, CreateEndpoint_002, TestSize.Level1)
     audioStreamInfo.format = AudioSampleFormat::INVALID_WIDTH;
 
     audioEndpointInner = CreateEndpointInner(AudioEndpoint::TYPE_MMAP, 123, config, deviceInfo, audioStreamInfo);
-    EXPECT_NE(nullptr, audioEndpointInner);
+    ASSERT_NE(nullptr, audioEndpointInner);
 
     audioStreamInfo.format = AudioSampleFormat::SAMPLE_S16LE;
     audioEndpointInner = CreateEndpointInner(AudioEndpoint::TYPE_MMAP, 123, config, deviceInfo, audioStreamInfo);
-    EXPECT_NE(nullptr, audioEndpointInner);
+    ASSERT_NE(nullptr, audioEndpointInner);
 }
 
 /**
@@ -249,7 +249,7 @@ HWTEST_F(AudioEndpointUnitTest, AudioEndpointCreateEndpoint_002, TestSize.Level1
     };
     std::shared_ptr<AudioEndpoint> audioEndpoint =
         AudioService::GetInstance()->GetAudioEndpointForDevice(endpointConfig, false);
-    EXPECT_NE(nullptr, audioEndpoint);
+    ASSERT_NE(nullptr, audioEndpoint);
 }
 
 /**
@@ -277,7 +277,7 @@ HWTEST_F(AudioEndpointUnitTest, AudioEnableFastInnerCap_001, TestSize.Level1)
     };
     std::shared_ptr<AudioEndpoint> audioEndpoint =
         AudioService::GetInstance()->GetAudioEndpointForDevice(endpointConfig, false);
-    EXPECT_NE(nullptr, audioEndpoint);
+    ASSERT_NE(nullptr, audioEndpoint);
 
     int32_t ret = audioEndpoint->EnableFastInnerCap(1);
     EXPECT_EQ(SUCCESS, ret);
@@ -300,7 +300,7 @@ HWTEST_F(AudioEndpointUnitTest, AudioEnableFastInnerCap_002, TestSize.Level1)
     deviceInfo.networkId_ = LOCAL_NETWORK_ID;
     std::shared_ptr<AudioEndpointInner> audioEndpointInner =
         CreateEndpointInner(AudioEndpoint::TYPE_MMAP, 123, config, deviceInfo, audioStreamInfo);
-    EXPECT_NE(nullptr, audioEndpointInner);
+    ASSERT_NE(nullptr, audioEndpointInner);
 
     deviceInfo.deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
     std::string ret = audioEndpointInner->GenerateEndpointKey(deviceInfo, 1);
@@ -341,7 +341,7 @@ HWTEST_F(AudioEndpointUnitTest, HandleZeroVolumeCheckEvent_001, TestSize.Level1)
     deviceInfo.networkId_ = LOCAL_NETWORK_ID;
     std::shared_ptr<AudioEndpointInner> audioEndpointInner =
         CreateEndpointInner(AudioEndpoint::TYPE_MMAP, 123, config, deviceInfo, audioStreamInfo);
-    EXPECT_NE(nullptr, audioEndpointInner);
+    ASSERT_NE(nullptr, audioEndpointInner);
     EXPECT_NE(HDI_INVALID_ID, audioEndpointInner->fastRenderId_);
 
     audioEndpointInner->zeroVolumeStopDevice_ = true;
@@ -387,7 +387,7 @@ HWTEST_F(AudioEndpointUnitTest, ZeroVolumeCheck_001, TestSize.Level1)
     deviceInfo.networkId_ = LOCAL_NETWORK_ID;
     std::shared_ptr<AudioEndpointInner> audioEndpointInner =
         CreateEndpointInner(AudioEndpoint::TYPE_MMAP, 123, config, deviceInfo, audioStreamInfo);
-    EXPECT_NE(nullptr, audioEndpointInner);
+    ASSERT_NE(nullptr, audioEndpointInner);
 
     audioEndpointInner->zeroVolumeStopDevice_ = true;
     audioEndpointInner->ZeroVolumeCheck(0);
@@ -437,7 +437,7 @@ HWTEST_F(AudioEndpointUnitTest, KeepWorkloopRunning_001, TestSize.Level1)
     deviceInfo.networkId_ = LOCAL_NETWORK_ID;
     std::shared_ptr<AudioEndpointInner> audioEndpointInner =
         CreateEndpointInner(AudioEndpoint::TYPE_MMAP, 123, config, deviceInfo, audioStreamInfo);
-    EXPECT_NE(nullptr, audioEndpointInner);
+    ASSERT_NE(nullptr, audioEndpointInner);
 
     audioEndpointInner->endpointStatus_.store(AudioEndpoint::EndpointStatus::RUNNING);
     EXPECT_TRUE(audioEndpointInner->KeepWorkloopRunning());
@@ -482,7 +482,7 @@ HWTEST_F(AudioEndpointUnitTest, CheckUpdateState_001, TestSize.Level1)
     deviceInfo.networkId_ = LOCAL_NETWORK_ID;
     std::shared_ptr<AudioEndpointInner> audioEndpointInner =
         CreateEndpointInner(AudioEndpoint::TYPE_MMAP, 123, config, deviceInfo, audioStreamInfo);
-    EXPECT_NE(nullptr, audioEndpointInner);
+    ASSERT_NE(nullptr, audioEndpointInner);
 
     char frame[] = {'8', '8', '8', '8', '8', '8', '8', '8'};
     audioEndpointInner->startUpdate_ = false;
@@ -522,7 +522,7 @@ HWTEST_F(AudioEndpointUnitTest, CheckProcessToDupStream_001, TestSize.Level1)
     deviceInfo.networkId_ = LOCAL_NETWORK_ID;
     std::shared_ptr<AudioEndpointInner> audioEndpointInner =
         CreateEndpointInner(AudioEndpoint::TYPE_MMAP, 123, config, deviceInfo, streamInfo);
-    EXPECT_NE(nullptr, audioEndpointInner);
+    ASSERT_NE(nullptr, audioEndpointInner);
 
     audioEndpointInner->endpointType_ = AudioEndpoint::EndpointType::TYPE_INVALID;
     std::vector<AudioStreamData> audioDataList;
@@ -549,17 +549,17 @@ HWTEST_F(AudioEndpointUnitTest, GetFastSink_001, TestSize.Level1)
     deviceInfo.networkId_ = LOCAL_NETWORK_ID;
     std::shared_ptr<AudioEndpointInner> audioEndpointInner =
         CreateEndpointInner(AudioEndpoint::TYPE_MMAP, 123, config, deviceInfo, audioStreamInfo);
-    EXPECT_NE(nullptr, audioEndpointInner);
+    ASSERT_NE(nullptr, audioEndpointInner);
 
     deviceInfo.networkId_ = REMOTE_NETWORK_ID;
     auto ret = audioEndpointInner->GetFastSink(deviceInfo, AudioEndpoint::TYPE_MMAP);
-    EXPECT_NE(nullptr, ret);
+    ASSERT_NE(nullptr, ret);
 
     deviceInfo.networkId_ = LOCAL_NETWORK_ID;
     deviceInfo.deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
     deviceInfo.a2dpOffloadFlag_ = A2DP_NOT_OFFLOAD;
     ret = audioEndpointInner->GetFastSink(deviceInfo, AudioEndpoint::TYPE_INVALID);
-    EXPECT_NE(nullptr, ret);
+    ASSERT_NE(nullptr, ret);
 
     deviceInfo.networkId_ = LOCAL_NETWORK_ID;
     deviceInfo.deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
@@ -579,7 +579,7 @@ HWTEST_F(AudioEndpointUnitTest, AudioEndpointMix_001, TestSize.Level1)
     std::shared_ptr<AudioEndpointInner> audioEndpointInner = CreateInputEndpointInner(AudioEndpoint::TYPE_MMAP);
     sptr<AudioProcessInServer> processStream = CreateAudioProcessInServer();
     sptr<AudioProcessInServer> newpProcessStream = CreateAudioProcessInServer();
-    EXPECT_NE(nullptr, audioEndpointInner);
+    ASSERT_NE(nullptr, audioEndpointInner);
 
     bool result = audioEndpointInner->UnlinkProcessStream(processStream);
     EXPECT_FALSE(result);
@@ -630,7 +630,7 @@ HWTEST_F(AudioEndpointUnitTest, AudioEndpointMix_002, TestSize.Level1)
 {
     std::shared_ptr<AudioEndpointInner> audioEndpointInner = CreateInputEndpointInner(AudioEndpoint::TYPE_MMAP);
     sptr<AudioProcessInServer> processStream = CreateAudioProcessInServer();
-    EXPECT_NE(nullptr, audioEndpointInner);
+    ASSERT_NE(nullptr, audioEndpointInner);
 
     int32_t ret = audioEndpointInner->LinkProcessStream(processStream);
     EXPECT_EQ(SUCCESS, ret);
@@ -658,7 +658,7 @@ HWTEST_F(AudioEndpointUnitTest, AudioEndpointMix_003, TestSize.Level1)
 {
     std::shared_ptr<AudioEndpointInner> audioEndpointInner = CreateOutputEndpointInner(AudioEndpoint::TYPE_MMAP);
     sptr<AudioProcessInServer> processStream = CreateAudioProcessInServer();
-    EXPECT_NE(nullptr, audioEndpointInner);
+    ASSERT_NE(nullptr, audioEndpointInner);
 
     int32_t ret = audioEndpointInner->LinkProcessStream(processStream);
     EXPECT_EQ(SUCCESS, ret);
@@ -687,7 +687,7 @@ HWTEST_F(AudioEndpointUnitTest, HandleStartDeviceFailed_001, TestSize.Level1)
     std::shared_ptr<AudioEndpointInner> audioEndpointInner = CreateInputEndpointInner(AudioEndpoint::TYPE_MMAP);
     sptr<AudioProcessInServer> processStream = CreateAudioProcessInServer();
     sptr<AudioProcessInServer> newpProcessStream = CreateAudioProcessInServer();
-    EXPECT_NE(nullptr, audioEndpointInner);
+    ASSERT_NE(nullptr, audioEndpointInner);
 
     audioEndpointInner->HandleStartDeviceFailed();
     EXPECT_EQ(AudioEndpoint::EndpointStatus::UNLINKED, audioEndpointInner->endpointStatus_);
@@ -726,7 +726,7 @@ HWTEST_F(AudioEndpointUnitTest, EndpointWorkLoopFuc_001, TestSize.Level1)
     std::shared_ptr<AudioEndpointInner> audioEndpointInner = CreateOutputEndpointInner(AudioEndpoint::TYPE_MMAP);
     sptr<AudioProcessInServer> processStream = CreateAudioProcessInServer();
     sptr<AudioProcessInServer> newpProcessStream = CreateAudioProcessInServer();
-    EXPECT_NE(nullptr, audioEndpointInner);
+    ASSERT_NE(nullptr, audioEndpointInner);
 
     audioEndpointInner->HandleStartDeviceFailed();
     EXPECT_EQ(AudioEndpoint::EndpointStatus::UNLINKED, audioEndpointInner->endpointStatus_);
@@ -753,7 +753,7 @@ HWTEST_F(AudioEndpointUnitTest, DelayStopDevice_001, TestSize.Level1)
 {
     std::shared_ptr<AudioEndpointInner> audioEndpointInner = CreateInputEndpointInner(AudioEndpoint::TYPE_MMAP);
     sptr<AudioProcessInServer> processStream = CreateAudioProcessInServer();
-    EXPECT_NE(nullptr, audioEndpointInner);
+    ASSERT_NE(nullptr, audioEndpointInner);
 
     audioEndpointInner->delayStopTime_ = 0;
     int32_t ret = audioEndpointInner->LinkProcessStream(processStream);
@@ -784,7 +784,7 @@ HWTEST_F(AudioEndpointUnitTest, DelayStopDevice_001, TestSize.Level1)
 HWTEST_F(AudioEndpointUnitTest, GetEndpointName_001, TestSize.Level1)
 {
     std::shared_ptr<AudioEndpointInner> audioEndpointInner = CreateInputEndpointInner(AudioEndpoint::TYPE_MMAP);
-    EXPECT_NE(nullptr, audioEndpointInner);
+    ASSERT_NE(nullptr, audioEndpointInner);
     audioEndpointInner->GetEndpointName();
     AudioStreamType streamType = STREAM_MUSIC;
     int32_t ret = audioEndpointInner->SetVolume(streamType, 0.0f);
@@ -1219,7 +1219,7 @@ HWTEST_F(AudioEndpointUnitTest, AudioEnableFastInnerCap_003, TestSize.Level1)
     deviceInfo.networkId_ = LOCAL_NETWORK_ID;
     std::shared_ptr<AudioEndpointInner> audioEndpointInner =
         CreateEndpointInner(AudioEndpoint::TYPE_MMAP, 123, config, deviceInfo);
-    EXPECT_NE(nullptr, audioEndpointInner);
+    ASSERT_NE(nullptr, audioEndpointInner);
 
     auto &info = audioEndpointInner->fastCaptureInfos_[1];
     info.isInnerCapEnabled = true;
@@ -1244,7 +1244,7 @@ HWTEST_F(AudioEndpointUnitTest, AudioEnableFastInnerCap_003, TestSize.Level1)
 HWTEST_F(AudioEndpointUnitTest, Dump_001, TestSize.Level1)
 {
     std::shared_ptr<AudioEndpointInner> audioEndpointInner = CreateInputEndpointInner(AudioEndpoint::TYPE_MMAP);
-    EXPECT_NE(nullptr, audioEndpointInner);
+    ASSERT_NE(nullptr, audioEndpointInner);
 
     std::string dumpString = "";
     audioEndpointInner->dstAudioBuffer_  = nullptr;
@@ -1268,7 +1268,7 @@ HWTEST_F(AudioEndpointUnitTest, ZeroVolumeCheck_006, TestSize.Level1)
     deviceInfo.networkId_ = LOCAL_NETWORK_ID;
     std::shared_ptr<AudioEndpointInner> audioEndpointInner =
         CreateEndpointInner(AudioEndpoint::TYPE_MMAP, 123, config, deviceInfo);
-    EXPECT_NE(nullptr, audioEndpointInner);
+    ASSERT_NE(nullptr, audioEndpointInner);
 
     audioEndpointInner->zeroVolumeState_ = AudioEndpointInner::IN_TIMING;
     audioEndpointInner->ZeroVolumeCheck(0);
@@ -1358,7 +1358,7 @@ HWTEST(AudioEndpointInnerUnitTest, CheckRecordSignal_004, TestSize.Level1)
     audioEndpointInner->signalDetected_ = true;
     uint8_t buffer[10] = {0};
     audioEndpointInner->CheckRecordSignal(buffer, 10);
-    EXPECT_NE(nullptr, audioEndpointInner->signalDetectAgent_);
+    ASSERT_NE(nullptr, audioEndpointInner->signalDetectAgent_);
 }
 
 /*
@@ -1899,7 +1899,7 @@ HWTEST_F(AudioEndpointUnitTest, UpdateEndpointStatus_001, TestSize.Level1)
 
     std::shared_ptr<AudioEndpointInner> audioEndpointInner =
         CreateEndpointInner(AudioEndpoint::TYPE_MMAP, 123, config, deviceInfo, audioStreamInfo);
-    EXPECT_NE(nullptr, audioEndpointInner);
+    ASSERT_NE(nullptr, audioEndpointInner);
 
     audioEndpointInner->fastRenderId_ = fastRenderId;
     audioEndpointInner->UpdateEndpointStatus(newStatus);
@@ -1936,7 +1936,7 @@ HWTEST_F(AudioEndpointUnitTest, UpdateEndpointStatus_002, TestSize.Level1)
 
     std::shared_ptr<AudioEndpointInner> audioEndpointInner =
         CreateEndpointInner(AudioEndpoint::TYPE_MMAP, 123, config, deviceInfo, audioStreamInfo);
-    EXPECT_NE(nullptr, audioEndpointInner);
+    ASSERT_NE(nullptr, audioEndpointInner);
 
     audioEndpointInner->fastRenderId_ = fastRenderId;
     audioEndpointInner->UpdateEndpointStatus(newStatus);
@@ -1973,7 +1973,7 @@ HWTEST_F(AudioEndpointUnitTest, UpdateEndpointStatus_003, TestSize.Level1)
 
     std::shared_ptr<AudioEndpointInner> audioEndpointInner =
         CreateEndpointInner(AudioEndpoint::TYPE_MMAP, 123, config, deviceInfo, audioStreamInfo);
-    EXPECT_NE(nullptr, audioEndpointInner);
+    ASSERT_NE(nullptr, audioEndpointInner);
 
     audioEndpointInner->fastRenderId_ = fastRenderId;
     audioEndpointInner->UpdateEndpointStatus(newStatus);
@@ -2010,7 +2010,7 @@ HWTEST_F(AudioEndpointUnitTest, UpdateEndpointStatus_004, TestSize.Level1)
 
     std::shared_ptr<AudioEndpointInner> audioEndpointInner =
         CreateEndpointInner(AudioEndpoint::TYPE_MMAP, 123, config, deviceInfo, audioStreamInfo);
-    EXPECT_NE(nullptr, audioEndpointInner);
+    ASSERT_NE(nullptr, audioEndpointInner);
 
     audioEndpointInner->fastRenderId_ = fastRenderId;
     audioEndpointInner->UpdateEndpointStatus(newStatus);

@@ -113,7 +113,9 @@ HWTEST_F(AudioWakeupClientManagerUnitTest, AudioWakeupClientManager_OnCapturerSt
  */
 HWTEST_F(AudioWakeupClientManagerUnitTest, AudioWakeupClientManager_OnWakeupClose_001, TestSize.Level1)
 {
+    ASSERT_TRUE(manager_ != nullptr);
     auto callback = std::make_shared<DummyWakeupCloseCallback>();
+    ASSERT_TRUE(callback != nullptr);
     manager_->OnWakeupClose();
     EXPECT_FALSE(callback->called);
 

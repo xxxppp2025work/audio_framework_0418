@@ -388,7 +388,7 @@ HWTEST_F(AudioEndpointPlusUnitTest, AudioEndpointInner_006, TestSize.Level1)
     AudioStreamData audioStreamData;
     srcDataList.push_back(audioStreamData);
     audioEndpointInner->dupBuffer_ = std::make_unique<uint8_t []>(1);
-    EXPECT_NE(nullptr, audioEndpointInner->dupBuffer_);
+    ASSERT_NE(nullptr, audioEndpointInner->dupBuffer_);
 
     audioEndpointInner->MixToDupStream(srcDataList, 1);
 }
@@ -413,7 +413,7 @@ HWTEST_F(AudioEndpointPlusUnitTest, AudioEndpointInner_007, TestSize.Level1)
     audioStreamData.isInnerCapeds[1] = true;
     srcDataList.push_back(audioStreamData);
     audioEndpointInner->dupBuffer_ = std::make_unique<uint8_t []>(1);
-    EXPECT_NE(nullptr, audioEndpointInner->dupBuffer_);
+    ASSERT_NE(nullptr, audioEndpointInner->dupBuffer_);
 
     audioEndpointInner->MixToDupStream(srcDataList, 1);
 }
@@ -803,7 +803,7 @@ HWTEST_F(AudioEndpointPlusUnitTest, AudioEndpointInner_025, TestSize.Level1)
     audioEndpointInner->signalDetectAgent_->dspTimestampGot_ = false;
     audioEndpointInner->latencyMeasEnabled_ = true;
 
-    EXPECT_NE(nullptr, audioEndpointInner->signalDetectAgent_);
+    ASSERT_NE(nullptr, audioEndpointInner->signalDetectAgent_);
 
     audioEndpointInner->CheckPlaySignal(&buffer, bufferSize);
 }
@@ -833,7 +833,7 @@ HWTEST_F(AudioEndpointPlusUnitTest, AudioEndpointInner_026, TestSize.Level1)
     audioEndpointInner->signalDetectAgent_->dspTimestampGot_ = false;
     audioEndpointInner->latencyMeasEnabled_ = true;
 
-    EXPECT_NE(nullptr, audioEndpointInner->signalDetectAgent_);
+    ASSERT_NE(nullptr, audioEndpointInner->signalDetectAgent_);
 
     audioEndpointInner->CheckPlaySignal(&buffer, bufferSize);
 }
@@ -863,7 +863,7 @@ HWTEST_F(AudioEndpointPlusUnitTest, AudioEndpointInner_027, TestSize.Level1)
     audioEndpointInner->signalDetectAgent_->dspTimestampGot_ = true;
     audioEndpointInner->latencyMeasEnabled_ = true;
 
-    EXPECT_NE(nullptr, audioEndpointInner->signalDetectAgent_);
+    ASSERT_NE(nullptr, audioEndpointInner->signalDetectAgent_);
 
     audioEndpointInner->CheckPlaySignal(&buffer, bufferSize);
 }
@@ -887,7 +887,7 @@ HWTEST_F(AudioEndpointPlusUnitTest, AudioEndpointInner_032, TestSize.Level1)
     size_t bufferSize = NUMFIVE;
     audioEndpointInner->latencyMeasEnabled_ = true;
     audioEndpointInner->signalDetectAgent_ = std::make_shared<SignalDetectAgent>();
-    EXPECT_NE(nullptr, audioEndpointInner->signalDetectAgent_);
+    ASSERT_NE(nullptr, audioEndpointInner->signalDetectAgent_);
     audioEndpointInner->signalDetected_ = true;
 
     audioEndpointInner->CheckRecordSignal(buffer, bufferSize);
@@ -913,7 +913,7 @@ HWTEST_F(AudioEndpointPlusUnitTest, AudioEndpointInner_033, TestSize.Level1)
     size_t bufferSize = NUMFIVE;
     audioEndpointInner->latencyMeasEnabled_ = true;
     audioEndpointInner->signalDetectAgent_ = std::make_shared<SignalDetectAgent>();
-    EXPECT_NE(nullptr, audioEndpointInner->signalDetectAgent_);
+    ASSERT_NE(nullptr, audioEndpointInner->signalDetectAgent_);
     audioEndpointInner->signalDetected_ = false;
 
     audioEndpointInner->CheckRecordSignal(buffer, bufferSize);

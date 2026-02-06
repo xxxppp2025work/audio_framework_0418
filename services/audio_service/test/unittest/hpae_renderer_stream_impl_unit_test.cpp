@@ -257,7 +257,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRendererStreamUnitConstruct_005, TestSi
 HWTEST_F(HpaeRendererStreamUnitTest, GetCurrentTimeStamp_001, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
     uint64_t timestamp = 0;
     int32_t ret = unit->GetCurrentTimeStamp(timestamp);
     EXPECT_EQ(ret, SUCCESS);
@@ -272,7 +272,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, GetCurrentTimeStamp_001, TestSize.Level1)
 HWTEST_F(HpaeRendererStreamUnitTest, GetCurrentTimeStamp_002, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
     uint64_t timestamp = 0;
     int32_t ret = unit->GetCurrentTimeStamp(timestamp);
     EXPECT_EQ(ret, SUCCESS);
@@ -301,7 +301,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_001, TestSize.Level1)
 HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_002, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
     int32_t rate = RENDER_RATE_DOUBLE;
     EXPECT_EQ(unit->SetRate(rate), SUCCESS);
 }
@@ -316,7 +316,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_002, TestSize.Level1)
 HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_003, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
     int32_t rate = RENDER_RATE_HALF;
     EXPECT_EQ(unit->SetRate(rate), SUCCESS);
 }
@@ -330,7 +330,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_003, TestSize.Level1)
 HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_004, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
     uint64_t timestamp = 0;
     uint64_t framePosition = 0;
     uint64_t latency = 0;
@@ -366,7 +366,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_004, TestSize.Level1)
 HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_GetLatencyWithFlag_001, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
     uint64_t latency = 123; // preset non-zero
     int32_t ret = unit->GetLatencyWithFlag(latency, static_cast<LatencyFlag>(0));
     EXPECT_EQ(ret, SUCCESS);
@@ -382,7 +382,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_GetLatencyWithFlag_001, TestSi
 HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_GetLatencyWithFlag_002, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
     unit->firstStreamDataReceived_.store(false, std::memory_order_release);
     uint64_t latency = 0;
     int32_t ret = unit->GetLatencyWithFlag(latency, LATENCY_FLAG_ENGINE);
@@ -398,7 +398,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_GetLatencyWithFlag_002, TestSi
 HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_GetLatencyWithFlag_003, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
     unit->firstStreamDataReceived_.store(true, std::memory_order_release);
     {
         std::lock_guard<std::mutex> lock(unit->sinkLatencyFetcherMutex_);
@@ -422,7 +422,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_GetLatencyWithFlag_003, TestSi
 HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_GetLatencyWithFlag_004, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
     unit->firstStreamDataReceived_.store(true, std::memory_order_release);
     {
         std::lock_guard<std::mutex> lock(unit->sinkLatencyFetcherMutex_);
@@ -445,7 +445,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_GetLatencyWithFlag_004, TestSi
 HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_GetLatencyWithFlag_005, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
     unit->firstStreamDataReceived_.store(true, std::memory_order_release);
     {
         std::unique_lock<std::shared_mutex> lock(unit->latencyMutex_);
@@ -466,7 +466,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_GetLatencyWithFlag_005, TestSi
 HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_005, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
     int32_t rate = RENDER_RATE_NORMAL;
     EXPECT_EQ(unit->SetRate(rate), SUCCESS);
 }
@@ -480,7 +480,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_005, TestSize.Level1)
 HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_006, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
     unit->offloadEnable_ = false;
     auto ret = unit->OffloadSetVolume();
     EXPECT_EQ(ret, ERR_OPERATION_FAILED);
@@ -506,7 +506,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_006, TestSize.Level1)
 HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_007, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
     bool spatializationEnabled = false;
     bool headTrackingEnabled = false;
     int32_t ret = unit->UpdateSpatializationState(spatializationEnabled, headTrackingEnabled);
@@ -522,7 +522,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_007, TestSize.Level1)
 HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_008, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
     bool spatializationEnabled = false;
     bool headTrackingEnabled = false;
     int32_t ret = unit->UpdateSpatializationState(spatializationEnabled, headTrackingEnabled);
@@ -538,7 +538,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_008, TestSize.Level1)
 HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_009, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
     unit->offloadEnable_ = false;
     uint64_t timestamp = 0;
     uint64_t paWriteIndex = 0;
@@ -557,7 +557,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_009, TestSize.Level1)
 HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_010, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
     unit->offloadEnable_ = true;
     uint64_t timestamp = 0;
     uint64_t paWriteIndex = 0;
@@ -576,7 +576,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_010, TestSize.Level1)
 HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_011, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
     unit->offloadEnable_ = true;
     uint64_t timestamp = 0;
     uint64_t paWriteIndex = 0;
@@ -595,7 +595,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_011, TestSize.Level1)
 HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_012, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
     float clientVolume = -1;
     int32_t ret = unit->SetClientVolume(clientVolume);
     EXPECT_EQ(ret, ERR_INVALID_PARAM);
@@ -610,7 +610,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_012, TestSize.Level1)
 HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_013, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
     float clientVolume = 1.5;
     int32_t ret = unit->SetClientVolume(clientVolume);
     EXPECT_EQ(ret, ERR_INVALID_PARAM);
@@ -625,7 +625,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_013, TestSize.Level1)
 HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_014, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
     float clientVolume = 0.5;
     int32_t ret = unit->SetClientVolume(clientVolume);
     EXPECT_EQ(ret, SUCCESS);
@@ -640,7 +640,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_014, TestSize.Level1)
 HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_015, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
     int32_t ret = unit->GetWritableSize();
     EXPECT_EQ(ret, 0);
 }
@@ -654,7 +654,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_015, TestSize.Level1)
 HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_016, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
     BufferDesc bufferDesc = {
         .buffer = nullptr,
         .bufLength = 0,
@@ -675,7 +675,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_016, TestSize.Level1)
 HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_017, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
     int32_t effectMode = 0;
     int32_t ret = unit->SetAudioEffectMode(effectMode);
     EXPECT_EQ(ret, SUCCESS);
@@ -690,7 +690,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_017, TestSize.Level1)
 HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_018, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
     int32_t effectMode = 0;
     int32_t ret = unit->SetAudioEffectMode(effectMode);
     EXPECT_EQ(ret, SUCCESS);
@@ -705,7 +705,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_018, TestSize.Level1)
 HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_019, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
     int32_t ret = unit->Start();
     EXPECT_EQ(ret, SUCCESS);
 }
@@ -719,7 +719,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_019, TestSize.Level1)
 HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_020, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
     bool isStandby = false;
     int32_t ret = unit->Pause(isStandby);
     EXPECT_EQ(ret, SUCCESS);
@@ -734,7 +734,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_020, TestSize.Level1)
 HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_021, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
     bool isStandby = false;
     int32_t ret = unit->Pause(isStandby);
     EXPECT_EQ(ret, SUCCESS);
@@ -749,7 +749,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_021, TestSize.Level1)
 HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_022, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
     int32_t ret = unit->Flush();
     EXPECT_EQ(ret, SUCCESS);
 }
@@ -763,7 +763,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_022, TestSize.Level1)
 HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_023, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
     int32_t ret = unit->Flush();
     EXPECT_EQ(ret, SUCCESS);
 }
@@ -777,7 +777,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_023, TestSize.Level1)
 HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_024, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
     int32_t ret = unit->Stop();
     EXPECT_EQ(ret, SUCCESS);
 }
@@ -791,7 +791,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_024, TestSize.Level1)
 HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_025, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
     unit->state_ = RUNNING;
     int32_t ret = unit->Release();
     EXPECT_EQ(ret, SUCCESS);
@@ -806,7 +806,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_025, TestSize.Level1)
 HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_026, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
     unit->lastPrintTimestamp_.store(0);
     uint64_t latency = 0;
     int32_t ret = unit->GetLatency(latency);
@@ -831,7 +831,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_026, TestSize.Level1)
 HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_027, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
     int32_t ret = unit->Drain();
     EXPECT_EQ(ret, SUCCESS);
 }
@@ -845,7 +845,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_027, TestSize.Level1)
 HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_028, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
     int32_t rate = RENDER_RATE_NORMAL;
     EXPECT_EQ(unit->SetRate(rate), SUCCESS);
 }
@@ -860,7 +860,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_029, TestSize.Level1)
 {
     int32_t syncId = 123;
     auto unit = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
     int32_t ret = unit->StartWithSyncId(syncId);
     EXPECT_EQ(ret, SUCCESS);
 }
@@ -874,7 +874,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_029, TestSize.Level1)
 HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_030, TestSize.Level1)
 {
     auto unit = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
 
     AudioCallBackStreamInfo info = {
         .deviceClass = "remote_offload",
@@ -904,7 +904,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_030, TestSize.Level1)
 HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_031, TestSize.Level0)
 {
     std::shared_ptr<HpaeRendererStreamImpl> hpaeRenderer = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(hpaeRenderer, nullptr);
+    ASSERT_NE(hpaeRenderer, nullptr);
 
     // 10 bytes
     constexpr size_t bufferSize = 10;
@@ -929,7 +929,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_031, TestSize.Level0)
 HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_032, TestSize.Level0)
 {
     std::shared_ptr<HpaeRendererStreamImpl> hpaeRenderer = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(hpaeRenderer, nullptr);
+    ASSERT_NE(hpaeRenderer, nullptr);
 
     // 10 bytes
     constexpr size_t bufferSize = 10;
@@ -952,7 +952,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_032, TestSize.Level0)
 HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_033, TestSize.Level0)
 {
     std::shared_ptr<HpaeRendererStreamImpl> hpaeRenderer = CreateHpaeRendererStreamImpl();
-    EXPECT_NE(hpaeRenderer, nullptr);
+    ASSERT_NE(hpaeRenderer, nullptr);
 
     // 10 bytes
     constexpr size_t bufferSize = 10;
@@ -1121,7 +1121,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_038, TestSize.Level1)
     std::shared_ptr<IRendererStream> rendererStream = adapterManager->CreateRendererStream(processConfig, deviceName);
     std::shared_ptr<HpaeRendererStreamImpl> rendererStreamImpl =
         std::static_pointer_cast<HpaeRendererStreamImpl>(rendererStream);
-    EXPECT_NE(rendererStreamImpl, nullptr);
+    ASSERT_NE(rendererStreamImpl, nullptr);
     int32_t ret = rendererStreamImpl->Start();
     EXPECT_EQ(ret, SUCCESS);
     EXPECT_EQ(rendererStreamImpl->noWaitDataFlag_, false);
@@ -1148,7 +1148,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_039, TestSize.Level1)
     std::shared_ptr<IRendererStream> rendererStream = adapterManager->CreateRendererStream(processConfig, deviceName);
     std::shared_ptr<HpaeRendererStreamImpl> rendererStreamImpl =
         std::static_pointer_cast<HpaeRendererStreamImpl>(rendererStream);
-    EXPECT_NE(rendererStreamImpl, nullptr);
+    ASSERT_NE(rendererStreamImpl, nullptr);
     rendererStreamImpl->offloadStatePolicy_.store(OFFLOAD_INACTIVE_BACKGROUND);
     uint64_t framePosition = 1;
     uint64_t timestamp = 1;
@@ -1177,7 +1177,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_040, TestSize.Level1)
     std::shared_ptr<IRendererStream> rendererStream = adapterManager->CreateRendererStream(processConfig, deviceName);
     std::shared_ptr<HpaeRendererStreamImpl> rendererStreamImpl =
         std::static_pointer_cast<HpaeRendererStreamImpl>(rendererStream);
-    EXPECT_NE(rendererStreamImpl, nullptr);
+    ASSERT_NE(rendererStreamImpl, nullptr);
     rendererStreamImpl->offloadStatePolicy_.store(OFFLOAD_INACTIVE_BACKGROUND);
     uint64_t framePosition = 1;
     uint64_t timestamp = 1;
@@ -1202,7 +1202,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_041, TestSize.Level1)
     AudioProcessConfig processConfig = GetInnerCapConfig();
     constexpr size_t preBufSize = 8;
     auto unit = std::make_shared<HpaeRendererStreamImpl>(processConfig, 0, 0, preBufSize); // write mode
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
 
     unit->ringBuffer_ = AudioRingCache::Create(preBufSize * 2);
     std::vector<int8_t> inBuffer(preBufSize, 1);
@@ -1226,7 +1226,7 @@ HWTEST_F(HpaeRendererStreamUnitTest, HpaeRenderer_042, TestSize.Level1)
     AudioProcessConfig processConfig = GetInnerCapConfig();
     constexpr size_t preBufSize = 8;
     auto unit = std::make_shared<HpaeRendererStreamImpl>(processConfig, 0, 0, preBufSize); // write mode
-    EXPECT_NE(unit, nullptr);
+    ASSERT_NE(unit, nullptr);
 
     unit->ringBuffer_ = AudioRingCache::Create(preBufSize * 2);
     std::vector<int8_t> inBuffer(preBufSize, 1);

@@ -57,7 +57,7 @@ void PolicyHandlerUnitTest::TearDown(void) {}
 HWTEST_F(PolicyHandlerUnitTest, PolicyHandler_001, TestSize.Level1)
 {
     auto policyHandler = std::make_shared<PolicyHandler>();
-    EXPECT_NE(policyHandler, nullptr);
+    ASSERT_NE(policyHandler, nullptr);
 
     std::string dumpString = "";
     policyHandler->iPolicyProvider_ = nullptr;
@@ -77,12 +77,12 @@ HWTEST_F(PolicyHandlerUnitTest, PolicyHandler_001, TestSize.Level1)
 HWTEST_F(PolicyHandlerUnitTest, PolicyHandler_002, TestSize.Level1)
 {
     auto policyHandler = std::make_shared<PolicyHandler>();
-    EXPECT_NE(policyHandler, nullptr);
+    ASSERT_NE(policyHandler, nullptr);
 
     std::string dumpString = "";
     sptr<IRemoteObject> impl = nullptr;
     policyHandler->iPolicyProvider_ = new PolicyProviderIpcProxy(impl);
-    EXPECT_NE(policyHandler->iPolicyProvider_, nullptr);
+    ASSERT_NE(policyHandler->iPolicyProvider_, nullptr);
     policyHandler->policyVolumeMap_ = nullptr;
     policyHandler->volumeVector_ = nullptr;
 
@@ -99,15 +99,15 @@ HWTEST_F(PolicyHandlerUnitTest, PolicyHandler_002, TestSize.Level1)
 HWTEST_F(PolicyHandlerUnitTest, PolicyHandler_003, TestSize.Level1)
 {
     auto policyHandler = std::make_shared<PolicyHandler>();
-    EXPECT_NE(policyHandler, nullptr);
+    ASSERT_NE(policyHandler, nullptr);
 
     std::string dumpString = "";
     sptr<IRemoteObject> impl = nullptr;
     policyHandler->iPolicyProvider_ = new PolicyProviderIpcProxy(impl);
-    EXPECT_NE(policyHandler->iPolicyProvider_, nullptr);
+    ASSERT_NE(policyHandler->iPolicyProvider_, nullptr);
 
     policyHandler->policyVolumeMap_ = std::make_shared<AudioSharedMemoryTest>();
-    EXPECT_NE(policyHandler->policyVolumeMap_, nullptr);
+    ASSERT_NE(policyHandler->policyVolumeMap_, nullptr);
 
     policyHandler->volumeVector_ = nullptr;
 
@@ -124,15 +124,15 @@ HWTEST_F(PolicyHandlerUnitTest, PolicyHandler_003, TestSize.Level1)
 HWTEST_F(PolicyHandlerUnitTest, PolicyHandler_004, TestSize.Level1)
 {
     auto policyHandler = std::make_shared<PolicyHandler>();
-    EXPECT_NE(policyHandler, nullptr);
+    ASSERT_NE(policyHandler, nullptr);
 
     std::string dumpString = "";
     sptr<IRemoteObject> impl = nullptr;
     policyHandler->iPolicyProvider_ = new PolicyProviderIpcProxy(impl);
-    EXPECT_NE(policyHandler->iPolicyProvider_, nullptr);
+    ASSERT_NE(policyHandler->iPolicyProvider_, nullptr);
 
     policyHandler->policyVolumeMap_ = std::make_shared<AudioSharedMemoryTest>();
-    EXPECT_NE(policyHandler->policyVolumeMap_, nullptr);
+    ASSERT_NE(policyHandler->policyVolumeMap_, nullptr);
 
     Volume volume[IPolicyProvider::GetVolumeVectorSize()];
     policyHandler->volumeVector_ = volume;
@@ -151,15 +151,15 @@ HWTEST_F(PolicyHandlerUnitTest, PolicyHandler_004, TestSize.Level1)
 HWTEST_F(PolicyHandlerUnitTest, PolicyHandler_005, TestSize.Level1)
 {
     auto policyHandler = std::make_shared<PolicyHandler>();
-    EXPECT_NE(policyHandler, nullptr);
+    ASSERT_NE(policyHandler, nullptr);
 
     std::string dumpString = "";
     sptr<IRemoteObject> impl = nullptr;
     policyHandler->iPolicyProvider_ = new PolicyProviderIpcProxy(impl);
-    EXPECT_NE(policyHandler->iPolicyProvider_, nullptr);
+    ASSERT_NE(policyHandler->iPolicyProvider_, nullptr);
 
     policyHandler->policyVolumeMap_ = std::make_shared<AudioSharedMemoryTest>();
-    EXPECT_NE(policyHandler->policyVolumeMap_, nullptr);
+    ASSERT_NE(policyHandler->policyVolumeMap_, nullptr);
 
     Volume volume[IPolicyProvider::GetVolumeVectorSize()];
     policyHandler->volumeVector_ = volume;
@@ -176,14 +176,14 @@ HWTEST_F(PolicyHandlerUnitTest, PolicyHandler_005, TestSize.Level1)
 HWTEST_F(PolicyHandlerUnitTest, PolicyHandler_006, TestSize.Level1)
 {
     auto policyHandler = std::make_shared<PolicyHandler>();
-    EXPECT_NE(policyHandler, nullptr);
+    ASSERT_NE(policyHandler, nullptr);
 
     sptr<IRemoteObject> impl = nullptr;
     policyHandler->iPolicyProvider_ = new PolicyProviderIpcProxy(impl);
-    EXPECT_NE(policyHandler->iPolicyProvider_, nullptr);
+    ASSERT_NE(policyHandler->iPolicyProvider_, nullptr);
 
     sptr<IPolicyProviderIpc> policyProvider = new PolicyProviderIpcProxy(impl);
-    EXPECT_NE(policyProvider, nullptr);
+    ASSERT_NE(policyProvider, nullptr);
 
     auto ret = policyHandler->ConfigPolicyProvider(policyProvider);
     EXPECT_EQ(ret, false);
@@ -198,11 +198,11 @@ HWTEST_F(PolicyHandlerUnitTest, PolicyHandler_006, TestSize.Level1)
 HWTEST_F(PolicyHandlerUnitTest, PolicyHandler_007, TestSize.Level1)
 {
     auto policyHandler = std::make_shared<PolicyHandler>();
-    EXPECT_NE(policyHandler, nullptr);
+    ASSERT_NE(policyHandler, nullptr);
 
     sptr<IRemoteObject> impl = nullptr;
     policyHandler->iPolicyProvider_ = new PolicyProviderIpcProxy(impl);
-    EXPECT_NE(policyHandler->iPolicyProvider_, nullptr);
+    ASSERT_NE(policyHandler->iPolicyProvider_, nullptr);
 
     Volume volume[IPolicyProvider::GetVolumeVectorSize()];
     policyHandler->volumeVector_ = volume;
@@ -224,15 +224,15 @@ HWTEST_F(PolicyHandlerUnitTest, PolicyHandler_007, TestSize.Level1)
 HWTEST_F(PolicyHandlerUnitTest, PolicyHandler_008, TestSize.Level1)
 {
     auto policyHandler = std::make_shared<PolicyHandler>();
-    EXPECT_NE(policyHandler, nullptr);
+    ASSERT_NE(policyHandler, nullptr);
 
     std::string dumpString = "";
     sptr<IRemoteObject> impl = nullptr;
     policyHandler->iPolicyProvider_ = new PolicyProviderIpcProxy(impl);
-    EXPECT_NE(policyHandler->iPolicyProvider_, nullptr);
+    ASSERT_NE(policyHandler->iPolicyProvider_, nullptr);
 
     policyHandler->policyVolumeMap_ = std::make_shared<AudioSharedMemoryTest>();
-    EXPECT_NE(policyHandler->policyVolumeMap_, nullptr);
+    ASSERT_NE(policyHandler->policyVolumeMap_, nullptr);
 
     Volume volume[IPolicyProvider::GetVolumeVectorSize()];
     policyHandler->volumeVector_ = volume;
@@ -252,15 +252,15 @@ HWTEST_F(PolicyHandlerUnitTest, PolicyHandler_008, TestSize.Level1)
 HWTEST_F(PolicyHandlerUnitTest, PolicyHandler_009, TestSize.Level1)
 {
     auto policyHandler = std::make_shared<PolicyHandler>();
-    EXPECT_NE(policyHandler, nullptr);
+    ASSERT_NE(policyHandler, nullptr);
 
     std::string dumpString = "";
     sptr<IRemoteObject> impl = nullptr;
     policyHandler->iPolicyProvider_ = new PolicyProviderIpcProxy(impl);
-    EXPECT_NE(policyHandler->iPolicyProvider_, nullptr);
+    ASSERT_NE(policyHandler->iPolicyProvider_, nullptr);
 
     policyHandler->policyVolumeMap_ = std::make_shared<AudioSharedMemoryTest>();
-    EXPECT_NE(policyHandler->policyVolumeMap_, nullptr);
+    ASSERT_NE(policyHandler->policyVolumeMap_, nullptr);
 
     Volume volume[IPolicyProvider::GetVolumeVectorSize()];
     policyHandler->volumeVector_ = volume;

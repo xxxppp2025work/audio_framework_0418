@@ -245,6 +245,10 @@ public:
 
 void Init(std::shared_ptr<CapturerInClientInner> capturerInClientInner)
 {
+    if (capturerInClientInner == nullptr) {
+        AUDIO_ERR_LOG("capturerInClientInner is null");
+    }
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->clientPid_ = CLIENT_ID;
     capturerInClientInner->clientUid_ = CLIENT_ID;
     capturerInClientInner->appTokenId_ = CLIENT_ID;
@@ -274,6 +278,7 @@ HWTEST(CapturerInClientUnitTest, OnOperationHandled_001, TestSize.Level1)
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Operation operation = Operation::UPDATE_STREAM;
     int64_t result = 1;
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     int32_t ret = capturerInClientInner->OnOperationHandled(operation, result);
     EXPECT_EQ(ret, SUCCESS);
 
@@ -300,10 +305,11 @@ HWTEST(CapturerInClientUnitTest, RegisterTracker_001, TestSize.Level1)
 {
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->streamTrackerRegistered_ = false;
     std::shared_ptr<AudioClientTracker> proxyObj;
     capturerInClientInner->RegisterTracker(proxyObj);
-    EXPECT_NE(capturerInClientInner, nullptr);
+    ASSERT_NE(capturerInClientInner, nullptr);
 }
 
 /**
@@ -316,11 +322,12 @@ HWTEST(CapturerInClientUnitTest, RegisterTracker_002, TestSize.Level1)
 {
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->audioStreamTracker_ = nullptr;
     capturerInClientInner->streamTrackerRegistered_ = true;
     std::shared_ptr<AudioClientTracker> proxyObj;
     capturerInClientInner->RegisterTracker(proxyObj);
-    EXPECT_NE(capturerInClientInner, nullptr);
+    ASSERT_NE(capturerInClientInner, nullptr);
 }
 
 /**
@@ -333,11 +340,12 @@ HWTEST(CapturerInClientUnitTest, RegisterTracker_003, TestSize.Level1)
 {
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->audioStreamTracker_ = nullptr;
     capturerInClientInner->streamTrackerRegistered_ = false;
     std::shared_ptr<AudioClientTracker> proxyObj;
     capturerInClientInner->RegisterTracker(proxyObj);
-    EXPECT_NE(capturerInClientInner, nullptr);
+    ASSERT_NE(capturerInClientInner, nullptr);
 }
 
 /**
@@ -351,12 +359,13 @@ HWTEST(CapturerInClientUnitTest, RegisterTracker_004, TestSize.Level1)
     int32_t clientUid = 0;
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->audioStreamTracker_ = std::make_unique<AudioStreamTracker>(AudioMode::AUDIO_MODE_PLAYBACK,
         clientUid);
     capturerInClientInner->streamTrackerRegistered_ = true;
     std::shared_ptr<AudioClientTracker> proxyObj;
     capturerInClientInner->RegisterTracker(proxyObj);
-    EXPECT_NE(capturerInClientInner, nullptr);
+    ASSERT_NE(capturerInClientInner, nullptr);
 }
 
 /**
@@ -370,12 +379,13 @@ HWTEST(CapturerInClientUnitTest, RegisterTracker_005, TestSize.Level1)
     int32_t clientUid = 0;
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->audioStreamTracker_ = std::make_unique<AudioStreamTracker>(AudioMode::AUDIO_MODE_PLAYBACK,
         clientUid);
     capturerInClientInner->streamTrackerRegistered_ = false;
     std::shared_ptr<AudioClientTracker> proxyObj;
     capturerInClientInner->RegisterTracker(proxyObj);
-    EXPECT_NE(capturerInClientInner, nullptr);
+    ASSERT_NE(capturerInClientInner, nullptr);
 }
 
 /**
@@ -388,10 +398,11 @@ HWTEST(CapturerInClientUnitTest, UpdateTracker_001, TestSize.Level1)
 {
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->audioStreamTracker_ = nullptr;
     std::string updateCase = " ";
     capturerInClientInner->UpdateTracker(updateCase);
-    EXPECT_NE(capturerInClientInner, nullptr);
+    ASSERT_NE(capturerInClientInner, nullptr);
 }
 
 /**
@@ -412,6 +423,7 @@ HWTEST(CapturerInClientUnitTest, SetAudioStreamInfo_001, TestSize.Level1)
     info.samplingRate = AudioSamplingRate::SAMPLE_RATE_8000;
     info.channels = AudioChannel::MONO;
     info.channelLayout = AudioChannelLayout::CH_LAYOUT_MONO;
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->state_ = NEW;
     int32_t ret = capturerInClientInner->SetAudioStreamInfo(info, proxyObj);
     EXPECT_NE(ret, SUCCESS);
@@ -434,6 +446,7 @@ HWTEST(CapturerInClientUnitTest, SetAudioStreamInfo_002, TestSize.Level1)
     info.samplingRate = AudioSamplingRate::SAMPLE_RATE_8000;
     info.channels = AudioChannel::MONO;
     info.channelLayout = AudioChannelLayout::CH_LAYOUT_MONO;
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->state_ = NEW;
     int32_t ret = capturerInClientInner->SetAudioStreamInfo(info, proxyObj);
     EXPECT_NE(ret, SUCCESS);
@@ -457,6 +470,7 @@ HWTEST(CapturerInClientUnitTest, SetAudioStreamInfo_003, TestSize.Level1)
     info.samplingRate = AudioSamplingRate::SAMPLE_RATE_8000;
     info.channels = 99;
     info.channelLayout = AudioChannelLayout::CH_LAYOUT_MONO;
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->state_ = NEW;
     int32_t ret = capturerInClientInner->SetAudioStreamInfo(info, proxyObj);
     EXPECT_NE(ret, SUCCESS);
@@ -480,6 +494,7 @@ HWTEST(CapturerInClientUnitTest, SetAudioStreamInfo_004, TestSize.Level1)
     info.samplingRate = AudioSamplingRate::SAMPLE_RATE_8000;
     info.channels = AudioChannel::MONO;
     info.channelLayout = AudioChannelLayout::CH_LAYOUT_MONO;
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->state_ = INVALID;
     int32_t ret = capturerInClientInner->SetAudioStreamInfo(info, proxyObj);
     EXPECT_NE(ret, SUCCESS);
@@ -496,9 +511,10 @@ HWTEST(CapturerInClientUnitTest, GetAudioServerProxy_001, TestSize.Level1)
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->GetAudioServerProxy();
     capturerInClientInner->GetAudioServerProxy();
-    EXPECT_NE(capturerInClientInner, nullptr);
+    ASSERT_NE(capturerInClientInner, nullptr);
 }
 
 /**
@@ -514,12 +530,13 @@ HWTEST(CapturerInClientUnitTest, OnHandle_001, TestSize.Level1)
     Init(capturerInClientInner);
     uint32_t code = RENDERER_PERIOD_REACHED_EVENT;
     int64_t data = 0;
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->OnHandle(code, data);
-    EXPECT_NE(capturerInClientInner, nullptr);
+    ASSERT_NE(capturerInClientInner, nullptr);
 
     code = CAPTURER_PERIOD_REACHED_EVENT;
     capturerInClientInner->OnHandle(code, data);
-    EXPECT_NE(capturerInClientInner, nullptr);
+    ASSERT_NE(capturerInClientInner, nullptr);
 }
 
 /**
@@ -533,10 +550,11 @@ HWTEST(CapturerInClientUnitTest, HandleCapturerMarkReachedEvent_001, TestSize.Le
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->capturerPositionCallback_ = nullptr;
     int64_t data = 16;
     capturerInClientInner->HandleCapturerMarkReachedEvent(data);
-    EXPECT_NE(capturerInClientInner, nullptr);
+    ASSERT_NE(capturerInClientInner, nullptr);
 }
 
 /**
@@ -550,11 +568,12 @@ HWTEST(CapturerInClientUnitTest, HandleCapturerMarkReachedEvent_002, TestSize.Le
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->capturerPositionCallback_ = std::make_shared<CapturerPositionCallbackTest>();
     ASSERT_TRUE(capturerInClientInner->capturerPositionCallback_ != nullptr);
     int64_t data = 16;
     capturerInClientInner->HandleCapturerMarkReachedEvent(data);
-    EXPECT_NE(capturerInClientInner, nullptr);
+    ASSERT_NE(capturerInClientInner, nullptr);
 }
 
 /**
@@ -568,10 +587,11 @@ HWTEST(CapturerInClientUnitTest, HandleCapturerPeriodReachedEvent_001, TestSize.
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->capturerPeriodPositionCallback_ = nullptr;
     int64_t data = 16;
     capturerInClientInner->HandleCapturerPeriodReachedEvent(data);
-    EXPECT_NE(capturerInClientInner, nullptr);
+    ASSERT_NE(capturerInClientInner, nullptr);
 }
 
 /**
@@ -584,12 +604,13 @@ HWTEST(CapturerInClientUnitTest, HandleCapturerPeriodReachedEvent_002, TestSize.
 {
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     Init(capturerInClientInner);
     auto callback = std::make_shared<CapturerPeriodPositionCallbackTest>();
     int64_t data = 16;
     capturerInClientInner->SetCapturerPeriodPositionCallback(data, callback);
     capturerInClientInner->HandleCapturerPeriodReachedEvent(data);
-    EXPECT_NE(capturerInClientInner, nullptr);
+    ASSERT_NE(capturerInClientInner, nullptr);
 }
 
 /**
@@ -602,6 +623,7 @@ HWTEST(CapturerInClientUnitTest, ParamsToStateCmdType_001, TestSize.Level1)
 {
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     Init(capturerInClientInner);
     int64_t params = HANDLER_PARAM_NEW;
     State state;
@@ -621,6 +643,7 @@ HWTEST(CapturerInClientUnitTest, ParamsToStateCmdType_002, TestSize.Level1)
 {
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     Init(capturerInClientInner);
     int64_t params = HANDLER_PARAM_RELEASED;
     State state;
@@ -640,6 +663,7 @@ HWTEST(CapturerInClientUnitTest, ParamsToStateCmdType_003, TestSize.Level1)
 {
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     Init(capturerInClientInner);
     int64_t params = HANDLER_PARAM_STOPPING;
     State state;
@@ -673,6 +697,7 @@ HWTEST(CapturerInClientUnitTest, ParamsToStateCmdType_004, TestSize.Level1)
 {
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     Init(capturerInClientInner);
     int64_t params = HANDLER_PARAM_PAUSED;
     State state;
@@ -696,6 +721,7 @@ HWTEST(CapturerInClientUnitTest, StateCmdTypeToParams_001, TestSize.Level1)
     int64_t params;
     State state = State::RUNNING;
     StateChangeCmdType cmdType = CMD_FROM_SYSTEM;
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     int32_t ret = capturerInClientInner->StateCmdTypeToParams(params, state, cmdType);
     EXPECT_EQ(ret, SUCCESS);
     EXPECT_EQ(params, HANDLER_PARAM_RUNNING_FROM_SYSTEM);
@@ -715,6 +741,7 @@ HWTEST(CapturerInClientUnitTest, StateCmdTypeToParams_002, TestSize.Level1)
     int64_t params;
     State state = State::PAUSED;
     StateChangeCmdType cmdType = CMD_FROM_SYSTEM;
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     int32_t ret = capturerInClientInner->StateCmdTypeToParams(params, state, cmdType);
     EXPECT_EQ(ret, SUCCESS);
     EXPECT_EQ(params, HANDLER_PARAM_PAUSED_FROM_SYSTEM);
@@ -734,6 +761,7 @@ HWTEST(CapturerInClientUnitTest, StateCmdTypeToParams_003, TestSize.Level1)
     int64_t params;
     State state = State::NEW;
     StateChangeCmdType cmdType = CMD_FROM_SYSTEM;
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     int32_t ret = capturerInClientInner->StateCmdTypeToParams(params, state, cmdType);
     EXPECT_EQ(ret, SUCCESS);
     EXPECT_EQ(params, HANDLER_PARAM_INVALID);
@@ -750,9 +778,10 @@ HWTEST(CapturerInClientUnitTest, ConstructConfig_001, TestSize.Level1)
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->capturerInfo_.capturerFlags = 1;
     AudioProcessConfig ret = capturerInClientInner->ConstructConfig();
-    EXPECT_NE(capturerInClientInner, nullptr);
+    ASSERT_NE(capturerInClientInner, nullptr);
 }
 
 /**
@@ -767,6 +796,7 @@ HWTEST(CapturerInClientUnitTest, InitCacheBuffer_001, TestSize.Level1)
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
     size_t size = 32 * 1024 * 1024;
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     int32_t ret = capturerInClientInner->InitCacheBuffer(size);
     EXPECT_EQ(ret, ERR_OPERATION_FAILED);
 }
@@ -783,6 +813,7 @@ HWTEST(CapturerInClientUnitTest, GetBufferSize_001, TestSize.Level1)
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->state_ = State::NEW;
     capturerInClientInner->capturerMode_ = CAPTURE_MODE_CALLBACK;
     size_t bufferSize = 0;
@@ -803,6 +834,7 @@ HWTEST(CapturerInClientUnitTest, SetStreamCallback_001, TestSize.Level1)
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     auto callback = std::make_shared<AudioStreamCallbackTest>();
     callback = nullptr;
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     int32_t ret = capturerInClientInner->SetStreamCallback(callback);
     EXPECT_EQ(ret, ERR_INVALID_PARAM);
 }
@@ -818,6 +850,7 @@ HWTEST(CapturerInClientUnitTest, SetStreamCallback_002, TestSize.Level1)
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     auto callback = std::make_shared<AudioStreamCallbackTest>();
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->state_ = State::RUNNING;
     int32_t ret = capturerInClientInner->SetStreamCallback(callback);
     EXPECT_EQ(ret, SUCCESS);
@@ -834,8 +867,9 @@ HWTEST(CapturerInClientUnitTest, InitCallbackBuffer_001, TestSize.Level1)
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     u_int64_t bufferDurationInUs = 3000000;
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->InitCallbackBuffer(bufferDurationInUs);
-    EXPECT_NE(capturerInClientInner, nullptr);
+    ASSERT_NE(capturerInClientInner, nullptr);
 }
 
 /**
@@ -848,6 +882,7 @@ HWTEST(CapturerInClientUnitTest, SetCaptureMode_001, TestSize.Level1)
 {
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->capturerMode_ = AudioCaptureMode::CAPTURE_MODE_NORMAL;
     AudioCaptureMode captureMode = AudioCaptureMode::CAPTURE_MODE_NORMAL;
     int32_t ret = capturerInClientInner->SetCaptureMode(captureMode);
@@ -866,6 +901,7 @@ HWTEST(CapturerInClientUnitTest, SetCaptureMode_002, TestSize.Level1)
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->state_ = State::INVALID;
     capturerInClientInner->capturerMode_ = AudioCaptureMode::CAPTURE_MODE_NORMAL;
     AudioCaptureMode captureMode = AudioCaptureMode::CAPTURE_MODE_CALLBACK;
@@ -890,6 +926,7 @@ HWTEST(CapturerInClientUnitTest, SetCaptureMode_003, TestSize.Level1)
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->capturerMode_ = AudioCaptureMode::CAPTURE_MODE_NORMAL;
     AudioCaptureMode captureMode = AudioCaptureMode::CAPTURE_MODE_CALLBACK;
     capturerInClientInner->state_ = State::NEW;
@@ -915,6 +952,7 @@ HWTEST(CapturerInClientUnitTest, SetCaptureMode_004, TestSize.Level1)
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->capturerMode_ = AudioCaptureMode::CAPTURE_MODE_NORMAL;
     AudioCaptureMode captureMode = AudioCaptureMode::CAPTURE_MODE_CALLBACK;
     capturerInClientInner->state_ = State::PREPARED;
@@ -936,6 +974,7 @@ HWTEST(CapturerInClientUnitTest, SetCaptureMode_005, TestSize.Level1)
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->capturerMode_ = AudioCaptureMode::CAPTURE_MODE_NORMAL;
     AudioCaptureMode captureMode = AudioCaptureMode::CAPTURE_MODE_CALLBACK;
     capturerInClientInner->state_ = State::NEW;
@@ -960,10 +999,11 @@ HWTEST(CapturerInClientUnitTest, ReadCallbackFunc_001, TestSize.Level1)
     Init(capturerInClientInner);
     BufferDesc temp;
     temp.buffer = nullptr;
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->cbBufferQueue_.Push(temp);
     capturerInClientInner->state_ = State::RUNNING;
     auto ret = capturerInClientInner->ReadCallbackFunc();
-    EXPECT_NE(capturerInClientInner, nullptr);
+    ASSERT_NE(capturerInClientInner, nullptr);
     EXPECT_EQ(ret, false);
 }
 
@@ -980,11 +1020,12 @@ HWTEST(CapturerInClientUnitTest, ReadCallbackFunc_002, TestSize.Level1)
     Init(capturerInClientInner);
     BufferDesc temp;
     temp.buffer = nullptr;
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->cbBufferQueue_.Push(temp);
     capturerInClientInner->state_ = State::RUNNING;
     capturerInClientInner->cbThreadReleased_ = false;
     auto ret = capturerInClientInner->ReadCallbackFunc();
-    EXPECT_NE(capturerInClientInner, nullptr);
+    ASSERT_NE(capturerInClientInner, nullptr);
     EXPECT_EQ(ret, false);
 }
 
@@ -999,10 +1040,11 @@ HWTEST(CapturerInClientUnitTest, ReadCallbackFunc_003, TestSize.Level1)
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->state_ = State::STOPPED;
     capturerInClientInner->cbThreadReleased_ = false;
     auto ret = capturerInClientInner->ReadCallbackFunc();
-    EXPECT_NE(capturerInClientInner, nullptr);
+    ASSERT_NE(capturerInClientInner, nullptr);
     EXPECT_EQ(ret, true);
 }
 
@@ -1020,11 +1062,12 @@ HWTEST(CapturerInClientUnitTest, ReadCallbackFunc_004, TestSize.Level1)
     BufferDesc temp;
     uint8_t bufferTest = 10;
     temp.buffer = &bufferTest;
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->cbBufferQueue_.Push(temp);
     capturerInClientInner->state_ = State::RUNNING;
     capturerInClientInner->cbThreadReleased_ = false;
     auto ret = capturerInClientInner->ReadCallbackFunc();
-    EXPECT_NE(capturerInClientInner, nullptr);
+    ASSERT_NE(capturerInClientInner, nullptr);
     EXPECT_EQ(ret, true);
 }
 
@@ -1039,6 +1082,7 @@ HWTEST(CapturerInClientUnitTest, GetBufferDesc_001, TestSize.Level1)
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->capturerMode_ = CAPTURE_MODE_CALLBACK;
     BufferDesc bufferDesc;
     int32_t ret = capturerInClientInner->GetBufferDesc(bufferDesc);
@@ -1060,6 +1104,7 @@ HWTEST(CapturerInClientUnitTest, GetBufQueueState_001, TestSize.Level1)
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->capturerMode_ = CAPTURE_MODE_CALLBACK;
     BufferQueueState bufState;
     int32_t ret = capturerInClientInner->GetBufQueueState(bufState);
@@ -1081,6 +1126,7 @@ HWTEST(CapturerInClientUnitTest, Enqueue_001, TestSize.Level1)
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->capturerMode_ = CAPTURE_MODE_CALLBACK;
     BufferDesc bufferDesc;
     int32_t ret = capturerInClientInner->Enqueue(bufferDesc);
@@ -1098,6 +1144,7 @@ HWTEST(CapturerInClientUnitTest, Enqueue_002, TestSize.Level1)
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->capturerMode_ = CAPTURE_MODE_CALLBACK;
     capturerInClientInner->cbBufferSize_ = 16;
     BufferDesc bufferDesc;
@@ -1130,6 +1177,7 @@ HWTEST(CapturerInClientUnitTest, Enqueue_003, TestSize.Level1)
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->capturerMode_ = CAPTURE_MODE_CALLBACK;
     capturerInClientInner->cbBufferSize_ = 16;
     BufferDesc bufferDesc;
@@ -1157,6 +1205,7 @@ HWTEST(CapturerInClientUnitTest, Clear_001, TestSize.Level1)
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->capturerMode_ = CAPTURE_MODE_CALLBACK;
     capturerInClientInner->cbBuffer_.reset(new uint8_t[VALUE_TEN]);
     int32_t ret = capturerInClientInner->Clear();
@@ -1174,6 +1223,7 @@ HWTEST(CapturerInClientUnitTest, StartAudioStream_001, TestSize.Level1)
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->state_ = State::RUNNING;
     StateChangeCmdType cmdType = CMD_FROM_CLIENT;
     AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReasonExt::ExtEnum::UNKNOWN;
@@ -1192,6 +1242,7 @@ HWTEST(CapturerInClientUnitTest, StartAudioStream_002, TestSize.Level1)
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->audioStreamTracker_ = nullptr;
     capturerInClientInner->state_ = State::PREPARED;
     capturerInClientInner->notifiedOperation_ = Operation::PAUSE_STREAM;
@@ -1213,6 +1264,7 @@ HWTEST(CapturerInClientUnitTest, StartAudioStream_003, TestSize.Level1)
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->audioStreamTracker_ = nullptr;
     capturerInClientInner->state_ = State::PREPARED;
     capturerInClientInner->notifiedOperation_ = Operation::PAUSE_STREAM;
@@ -1234,6 +1286,7 @@ HWTEST(CapturerInClientUnitTest, StopAudioStream_001, TestSize.Level1)
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->state_ = State::STOPPED;
     bool ret = capturerInClientInner->StopAudioStream();
     EXPECT_EQ(ret, true);
@@ -1252,8 +1305,9 @@ HWTEST(CapturerInClientUnitTest, UpdateLatencyTimestamp_001, TestSize.Level1)
     Init(capturerInClientInner);
     std::string timestamp = "";
     bool isRenderer = false;
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->UpdateLatencyTimestamp(timestamp, isRenderer);
-    EXPECT_NE(capturerInClientInner, nullptr);
+    ASSERT_NE(capturerInClientInner, nullptr);
 }
 
 /**
@@ -1269,8 +1323,9 @@ HWTEST(CapturerInClientUnitTest, UpdateLatencyTimestamp_002, TestSize.Level1)
     Init(capturerInClientInner);
     std::string timestamp = "";
     bool isRenderer = false;
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->UpdateLatencyTimestamp(timestamp, isRenderer);
-    EXPECT_NE(capturerInClientInner, nullptr);
+    ASSERT_NE(capturerInClientInner, nullptr);
 }
 
 /**
@@ -1288,6 +1343,7 @@ HWTEST(CapturerInClientUnitTest, HandleCapturerRead_001, TestSize.Level1)
     size_t userSize = 0;
     uint8_t buffer = 0;
     bool isBlockingRead = false;
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     int32_t ret = capturerInClientInner->HandleCapturerRead(readSize, userSize, buffer, isBlockingRead);
     EXPECT_EQ(ret, 5);
 }
@@ -1307,6 +1363,7 @@ HWTEST(CapturerInClientUnitTest, HandleCapturerRead_002, TestSize.Level1)
     size_t userSize = 16;
     uint8_t buffer = 0;
     bool isBlockingRead = false;
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->ringCache_->writeIndex_ = VALUE_FIVE;
     capturerInClientInner->ringCache_->readIndex_ = 0;
     capturerInClientInner->ringCache_->cacheTotalSize_ = VALUE_SIX;
@@ -1325,6 +1382,7 @@ HWTEST(CapturerInClientUnitTest, Read_001, TestSize.Level1)
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->state_ = State::NEW;
     size_t userSize = 16;
     uint8_t buffer = 0;
@@ -1346,9 +1404,10 @@ HWTEST(CapturerInClientUnitTest, HandleCapturerPositionChanges_001, TestSize.Lev
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
     size_t byteRead = 1;
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->sizePerFrameInByte_ = 0;
     capturerInClientInner->HandleCapturerPositionChanges(byteRead);
-    EXPECT_NE(capturerInClientInner, nullptr);
+    ASSERT_NE(capturerInClientInner, nullptr);
 }
 
 /**
@@ -1363,12 +1422,13 @@ HWTEST(CapturerInClientUnitTest, HandleCapturerPositionChanges_002, TestSize.Lev
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
     size_t byteRead = 1;
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->capturerMarkPosition_ = false;
     capturerInClientInner->totalBytesRead_ = VALUE_EIGHT;
     capturerInClientInner->sizePerFrameInByte_ = VALUE_FOUR;
     capturerInClientInner->capturerMarkPosition_ = VALUE_FOUR;
     capturerInClientInner->HandleCapturerPositionChanges(byteRead);
-    EXPECT_NE(capturerInClientInner, nullptr);
+    ASSERT_NE(capturerInClientInner, nullptr);
 }
 
 /**
@@ -1383,26 +1443,27 @@ HWTEST(CapturerInClientUnitTest, HandleCapturerPositionChanges_003, TestSize.Lev
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
     size_t byteRead = 1;
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->capturerMarkPosition_ = true;
     capturerInClientInner->capturerPeriodRead_ = VALUE_EIGHT;
     capturerInClientInner->capturerPeriodSize_ = VALUE_FOUR;
     capturerInClientInner->HandleCapturerPositionChanges(byteRead);
-    EXPECT_NE(capturerInClientInner, nullptr);
+    ASSERT_NE(capturerInClientInner, nullptr);
 
     capturerInClientInner->capturerPeriodRead_ = VALUE_EIGHT;
     capturerInClientInner->capturerPeriodSize_ = 0;
     capturerInClientInner->HandleCapturerPositionChanges(byteRead);
-    EXPECT_NE(capturerInClientInner, nullptr);
+    ASSERT_NE(capturerInClientInner, nullptr);
 
     capturerInClientInner->capturerPeriodRead_ = VALUE_FOUR;
     capturerInClientInner->capturerPeriodSize_ = VALUE_EIGHT;
     capturerInClientInner->HandleCapturerPositionChanges(byteRead);
-    EXPECT_NE(capturerInClientInner, nullptr);
+    ASSERT_NE(capturerInClientInner, nullptr);
 
     capturerInClientInner->capturerPeriodRead_ = VALUE_INVALID;
     capturerInClientInner->capturerPeriodSize_ = 0;
     capturerInClientInner->HandleCapturerPositionChanges(byteRead);
-    EXPECT_NE(capturerInClientInner, nullptr);
+    ASSERT_NE(capturerInClientInner, nullptr);
 }
 
 /**
@@ -1417,6 +1478,7 @@ HWTEST(CapturerInClientUnitTest, SetBufferSizeInMsec_001, TestSize.Level1)
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
     int32_t bufferSizeInMsec = 16;
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->capturerMode_ = CAPTURE_MODE_CALLBACK;
     int32_t ret = capturerInClientInner->SetBufferSizeInMsec(bufferSizeInMsec);
     EXPECT_EQ(ret, SUCCESS);
@@ -1438,6 +1500,7 @@ HWTEST(CapturerInClientUnitTest, GetFastStatus_001, TestSize.Level1)
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
 
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     auto ret = capturerInClientInner->GetFastStatus();
     EXPECT_EQ(ret, FASTSTATUS_NORMAL);
 }
@@ -1460,6 +1523,7 @@ HWTEST(CapturerInClientUnitTest, RestoreAudioStream_001, TestSize.Level1)
     info.samplingRate = AudioSamplingRate::SAMPLE_RATE_8000;
     info.channels = AudioChannel::MONO;
     info.channelLayout = AudioChannelLayout::CH_LAYOUT_MONO;
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->streamParams_ = info;
     capturerInClientInner->proxyObj_ = std::make_shared<AudioClientTrackerTest>();
     capturerInClientInner->state_ = State::RUNNING;
@@ -1500,6 +1564,7 @@ HWTEST(CapturerInClientUnitTest, RestoreAudioStream_002, TestSize.Level1)
     info.samplingRate = AudioSamplingRate::SAMPLE_RATE_8000;
     info.channels = AudioChannel::MONO;
     info.channelLayout = AudioChannelLayout::CH_LAYOUT_MONO;
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->streamParams_ = info;
     capturerInClientInner->proxyObj_ = std::make_shared<AudioClientTrackerTest>();
     capturerInClientInner->state_ = State::RUNNING;
@@ -1543,6 +1608,7 @@ HWTEST(CapturerInClientUnitTest, PauseAudioStream_001, TestSize.Level1)
     Init(capturerInClientInner);
 
     StateChangeCmdType cmdType = CMD_FROM_CLIENT;
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->state_ = PREPARED;
     auto ret = capturerInClientInner->PauseAudioStream(cmdType);
     EXPECT_EQ(ret, false);
@@ -1566,6 +1632,7 @@ HWTEST(CapturerInClientUnitTest, PauseAudioStream_002, TestSize.Level1)
     Init(capturerInClientInner);
 
     StateChangeCmdType cmdType = CMD_FROM_CLIENT;
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->state_ = RUNNING;
     capturerInClientInner->ipcStream_ = std::make_shared<IpcStreamTest>().get();
     capturerInClientInner->notifiedOperation_ = PAUSE_STREAM;
@@ -1589,6 +1656,7 @@ HWTEST(CapturerInClientUnitTest, PauseAudioStream_003, TestSize.Level1)
     Init(capturerInClientInner);
 
     StateChangeCmdType cmdType = CMD_FROM_CLIENT;
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->state_ = RUNNING;
     capturerInClientInner->ipcStream_ = std::make_shared<IpcStreamTest>().get();
     capturerInClientInner->notifiedResult_ = 1;
@@ -1609,6 +1677,7 @@ HWTEST(CapturerInClientUnitTest, FlushAudioStream_001, TestSize.Level1)
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
     size_t size = 8 * 1024;
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->ringCache_ = std::make_unique<AudioRingCache>(size);
 
     capturerInClientInner->state_ = PREPARED;
@@ -1635,6 +1704,7 @@ HWTEST(CapturerInClientUnitTest, FlushAudioStream_002, TestSize.Level1)
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
     size_t size = 8 * 1024;
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->ringCache_ = std::make_unique<AudioRingCache>(size);
 
     capturerInClientInner->state_ = PAUSED;
@@ -1661,6 +1731,7 @@ HWTEST(CapturerInClientUnitTest, FlushAudioStream_003, TestSize.Level1)
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
     size_t size = 8 * 1024;
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->ringCache_ = std::make_unique<AudioRingCache>(size);
 
     capturerInClientInner->state_ = STOPPED;
@@ -1682,7 +1753,7 @@ HWTEST(CapturerInClientUnitTest, FlushCbBuffer_001, TestSize.Level1)
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
-
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->capturerMode_ = CAPTURE_MODE_CALLBACK;
     auto ret = capturerInClientInner->FlushCbBuffer();
     EXPECT_EQ(ret, SUCCESS);
@@ -1703,7 +1774,7 @@ HWTEST(CapturerInClientUnitTest, FlushCbBuffer_002, TestSize.Level1)
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
-
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->cbBuffer_.reset(new uint8_t[VALUE_TEN]);
     capturerInClientInner->capturerMode_ = CAPTURE_MODE_CALLBACK;
     auto ret = capturerInClientInner->FlushCbBuffer();
@@ -1726,7 +1797,7 @@ HWTEST(CapturerInClientUnitTest, FetchDeviceForSplitStream_001, TestSize.Level1)
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
-
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->audioStreamTracker_ = nullptr;
     capturerInClientInner->FetchDeviceForSplitStream();
 
@@ -1748,6 +1819,7 @@ HWTEST(CapturerInClientUnitTest, GetFrameCount_001, TestSize.Level1)
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
     uint32_t frameCount = -111;
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     int32_t result = capturerInClientInner->GetFrameCount(frameCount);
     EXPECT_EQ(result, 0);
 
@@ -1767,6 +1839,7 @@ HWTEST(CapturerInClientUnitTest, WaitForRunning_001, TestSize.Level1)
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->state_ = RUNNING;
     bool result = capturerInClientInner->WaitForRunning();
     EXPECT_TRUE(result);
@@ -1783,6 +1856,7 @@ HWTEST(CapturerInClientUnitTest, WaitForRunning_002, TestSize.Level1)
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->state_ = PAUSED;
     capturerInClientInner->cbThreadReleased_ = true;
     bool result = capturerInClientInner->WaitForRunning();
@@ -1800,6 +1874,7 @@ HWTEST(CapturerInClientUnitTest, StopAudioStream_002, TestSize.Level1)
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->state_ = State::INVALID;
     bool result = capturerInClientInner->StopAudioStream();
     EXPECT_FALSE(result);
@@ -1816,6 +1891,7 @@ HWTEST(CapturerInClientUnitTest, StopAudioStream_003, TestSize.Level1)
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->ipcStream_ = nullptr;
     bool result = capturerInClientInner->StopAudioStream();
     EXPECT_FALSE(result);
@@ -1832,6 +1908,7 @@ HWTEST(CapturerInClientUnitTest, FlushCbBuffer_003, TestSize.Level1)
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->cbBuffer_ = std::make_unique<uint8_t[]>(10);
     capturerInClientInner->cbBufferSize_ = 10;
     auto ret = capturerInClientInner->FlushCbBuffer();
@@ -1850,6 +1927,7 @@ HWTEST(CapturerInClientUnitTest, FetchDeviceForSplitStream_002, TestSize.Level2)
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->SetRestoreStatus(NO_NEED_FOR_RESTORE);
     capturerInClientInner->FetchDeviceForSplitStream();
 
@@ -1868,6 +1946,7 @@ HWTEST(CapturerInClientUnitTest, FetchDeviceForSplitStream_003, TestSize.Level2)
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->SetRestoreStatus(NEED_RESTORE);
     capturerInClientInner->audioStreamTracker_ = nullptr;
     capturerInClientInner->FetchDeviceForSplitStream();
@@ -1888,6 +1967,7 @@ HWTEST(CapturerInClientUnitTest, OnOperationHandled_002, TestSize.Level1)
     Init(capturerInClientInner);
     Operation operation = Operation::RESTORE_SESSION;
     int64_t result = 1;
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->audioStreamTracker_ = nullptr;
     int32_t ret = capturerInClientInner->OnOperationHandled(operation, result);
     EXPECT_EQ(ret, SUCCESS);
@@ -1905,6 +1985,7 @@ HWTEST(CapturerInClientUnitTest, GetFrameCount_002, TestSize.Level1)
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
     uint32_t frameCount = -111;
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->capturerMode_ = CAPTURE_MODE_CALLBACK;
 
     int32_t result = capturerInClientInner->GetFrameCount(frameCount);
@@ -1922,6 +2003,7 @@ HWTEST(CapturerInClientUnitTest, Clear_002, TestSize.Level1)
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->capturerMode_ = CAPTURE_MODE_NORMAL;
     capturerInClientInner->cbBuffer_.reset(new uint8_t[VALUE_TEN]);
     int32_t ret = capturerInClientInner->Clear();
@@ -1939,6 +2021,7 @@ HWTEST(CapturerInClientUnitTest, StopAudioStream_004, TestSize.Level1)
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->state_ = State::PAUSED;
     capturerInClientInner->capturerMode_ = CAPTURE_MODE_CALLBACK;
     capturerInClientInner->ipcStream_ = std::make_shared<IpcStreamTest>().get();
@@ -1958,6 +2041,7 @@ HWTEST(CapturerInClientUnitTest, Read_002, TestSize.Level1)
     std::shared_ptr<CapturerInClientInner> capturerInClientInner =
         std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(capturerInClientInner);
+    ASSERT_TRUE(capturerInClientInner != nullptr);
     capturerInClientInner->state_ = State::NEW;
     size_t userSize = 16;
     uint8_t buffer = 0;
@@ -1978,16 +2062,17 @@ HWTEST(CapturerInClientUnitTest, IsRestoreNeeded_001, TestSize.Level4)
     auto testCapturerClient = std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
     Init(testCapturerClient);
 
-    testCapturerClient->clientBuffer_->
-        ohAudioBufferBase_.basicBufferInfo_->restoreStatus.store(NO_NEED_FOR_RESTORE);
+    ASSERT_TRUE(testCapturerClient != nullptr);
+    ASSERT_TRUE(testCapturerClient->clientBuffer_ != nullptr);
+    auto basicBufferInfo = testCapturerClient->clientBuffer_->ohAudioBufferBase_.basicBufferInfo_;
+    ASSERT_TRUE( basicBufferInfo != nullptr);
+    basicBufferInfo->restoreStatus.store(NO_NEED_FOR_RESTORE);
     EXPECT_EQ(testCapturerClient->IsRestoreNeeded(), false);
 
-    testCapturerClient->clientBuffer_->
-        ohAudioBufferBase_.basicBufferInfo_->restoreStatus.store(NEED_RESTORE);
+    basicBufferInfo->restoreStatus.store(NEED_RESTORE);
     EXPECT_EQ(testCapturerClient->IsRestoreNeeded(), true);
 
-    testCapturerClient->clientBuffer_->
-        ohAudioBufferBase_.basicBufferInfo_->restoreStatus.store(NEED_RESTORE_TO_NORMAL);
+    basicBufferInfo->restoreStatus.store(NEED_RESTORE_TO_NORMAL);
     EXPECT_EQ(testCapturerClient->IsRestoreNeeded(), true);
 }
 } // namespace AudioStandard

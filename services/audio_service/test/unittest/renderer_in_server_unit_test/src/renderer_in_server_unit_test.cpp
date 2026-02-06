@@ -48,7 +48,7 @@ constexpr int32_t DEFAULT_SPAN_SIZE = 2;
 
 static std::shared_ptr<IStreamListener> stateListener;
 static std::shared_ptr<StreamListenerHolder> streamListenerHolder = std::make_shared<StreamListenerHolder>();
-static std::shared_ptr<RendererInServer> rendererInServer;
+static std::shared_ptr<RendererInServer> g_rendererInServer;
 static std::shared_ptr<OHAudioBuffer> buffer;
 static std::weak_ptr<IStreamListener> streamListener;
 
@@ -64,7 +64,7 @@ void RendererInServerUnitTest::TearDownTestCase(void)
 {
     stateListener.reset();
     streamListenerHolder.reset();
-    rendererInServer.reset();
+    g_rendererInServer.reset();
     buffer.reset();
     streamListener.reset();
 }
@@ -78,7 +78,7 @@ void RendererInServerUnitTest::SetUp(void)
     processConfig.rendererInfo.pipeType = PIPE_TYPE_OUT_DIRECT_NORMAL;
     processConfig.rendererInfo.rendererFlags = AUDIO_FLAG_VOIP_DIRECT;
     streamListener = streamListenerHolder;
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
 }
 
 void RendererInServerUnitTest::TearDown(void) {}
@@ -106,10 +106,10 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerInit_001, TestSize.Level1)
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo, DEVICE_TYPE_USB_HEADSET, AUDIO_FLAG_VOIP_DIRECT);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
+    int32_t ret = g_rendererInServer->Init();
     ASSERT_EQ(SUCCESS, ret);
 }
 
@@ -124,10 +124,10 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerInit_002, TestSize.Level1)
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
+    int32_t ret = g_rendererInServer->Init();
     ASSERT_EQ(SUCCESS, ret);
 }
 
@@ -142,12 +142,12 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerInit_003, TestSize.Level1)
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo, DEVICE_TYPE_USB_HEADSET, AUDIO_FLAG_VOIP_DIRECT);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    ret = rendererInServer->Init();
-    EXPECT_EQ(PLAYBACK, rendererInServer->managerType_);
+    int32_t ret = g_rendererInServer->Init();
+    ret = g_rendererInServer->Init();
+    EXPECT_EQ(PLAYBACK, g_rendererInServer->managerType_);
     EXPECT_EQ(SUCCESS, ret);
 }
 
@@ -162,10 +162,10 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerInit_004, TestSize.Level1)
     AudioStreamInfo testStreamInfo(SAMPLING_RATE_ERROR_0, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
+    int32_t ret = g_rendererInServer->Init();
     EXPECT_EQ(ERR_OPERATION_FAILED, ret);
 }
 
@@ -180,10 +180,10 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerInit_005, TestSize.Level1)
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, AUDIO_CHANNEL_ERROR_0,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
+    int32_t ret = g_rendererInServer->Init();
     EXPECT_NE(SUCCESS, ret);
 }
 
@@ -198,9 +198,9 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerInit_006, TestSize.Level1)
     AudioStreamInfo testStreamInfo(SAMPLING_RATE_ERROR_OVER, ENCODING_INVALID, SAMPLE_S24LE, AUDIO_CHANNEL_ERROR_1,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
 
-    int32_t ret = rendererInServer->Init();
+    int32_t ret = g_rendererInServer->Init();
     EXPECT_EQ(ERR_OPERATION_FAILED, ret);
 }
 
@@ -215,12 +215,12 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerConfigServerBuffer_001, TestS
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    ret = rendererInServer->ConfigServerBuffer();
-    EXPECT_EQ(rendererInServer->bufferTotalSizeInFrame_, (MAX_CBBUF_IN_USEC * DEFAULT_SPAN_SIZE + MIN_CBBUF_IN_USEC) *
+    int32_t ret = g_rendererInServer->Init();
+    ret = g_rendererInServer->ConfigServerBuffer();
+    EXPECT_EQ(g_rendererInServer->bufferTotalSizeInFrame_, (MAX_CBBUF_IN_USEC * DEFAULT_SPAN_SIZE + MIN_CBBUF_IN_USEC) *
         testStreamInfo.samplingRate / AUDIO_US_PER_S);
     EXPECT_EQ(SUCCESS, ret);
 }
@@ -237,12 +237,12 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerConfigServerBuffer_002, TestS
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     testStreamInfo.customSampleRate = SAMPLE_RATE_383840;
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    ret = rendererInServer->ConfigServerBuffer();
-    EXPECT_EQ(rendererInServer->bufferTotalSizeInFrame_, (MAX_CBBUF_IN_USEC * DEFAULT_SPAN_SIZE + MIN_CBBUF_IN_USEC) *
+    int32_t ret = g_rendererInServer->Init();
+    ret = g_rendererInServer->ConfigServerBuffer();
+    EXPECT_EQ(g_rendererInServer->bufferTotalSizeInFrame_, (MAX_CBBUF_IN_USEC * DEFAULT_SPAN_SIZE + MIN_CBBUF_IN_USEC) *
         testStreamInfo.customSampleRate / AUDIO_US_PER_S);
     EXPECT_EQ(SUCCESS, ret);
 }
@@ -259,11 +259,11 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerInitBufferStatus_001, TestSiz
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    rendererInServer->audioServerBuffer_ = nullptr;
-    int32_t ret = rendererInServer->InitBufferStatus();
+    g_rendererInServer->audioServerBuffer_ = nullptr;
+    int32_t ret = g_rendererInServer->InitBufferStatus();
     EXPECT_EQ(ERR_ILLEGAL_STATE, ret);
 }
 
@@ -279,13 +279,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerOnStatusUpdate_001, TestSize.
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
+    int32_t ret = g_rendererInServer->Init();
     ASSERT_EQ(SUCCESS, ret);
-    rendererInServer->OnStatusUpdate(OPERATION_FLUSHED);
-    EXPECT_EQ(I_STATUS_IDLE, rendererInServer->status_);
+    g_rendererInServer->OnStatusUpdate(OPERATION_FLUSHED);
+    EXPECT_EQ(I_STATUS_IDLE, g_rendererInServer->status_);
 }
 
 /**
@@ -299,13 +299,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerOnStatusUpdate_002, TestSize.
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
+    int32_t ret = g_rendererInServer->Init();
     ASSERT_EQ(SUCCESS, ret);
-    rendererInServer->OnStatusUpdate(OPERATION_DRAINED);
-    EXPECT_TRUE(rendererInServer->afterDrain);
+    g_rendererInServer->OnStatusUpdate(OPERATION_DRAINED);
+    EXPECT_TRUE(g_rendererInServer->afterDrain);
 }
 
 /**
@@ -319,15 +319,15 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerOnStatusUpdate_003, TestSize.
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
+    int32_t ret = g_rendererInServer->Init();
     ASSERT_EQ(SUCCESS, ret);
-    rendererInServer->status_ = I_STATUS_DRAINING;
-    rendererInServer->OnStatusUpdate(OPERATION_DRAINED);
-    EXPECT_EQ(I_STATUS_STARTED, rendererInServer->status_);
-    EXPECT_TRUE(rendererInServer->afterDrain);
+    g_rendererInServer->status_ = I_STATUS_DRAINING;
+    g_rendererInServer->OnStatusUpdate(OPERATION_DRAINED);
+    EXPECT_EQ(I_STATUS_STARTED, g_rendererInServer->status_);
+    EXPECT_TRUE(g_rendererInServer->afterDrain);
 }
 
 /**
@@ -342,13 +342,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerOnStatusUpdate_004, TestSize.
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
+    int32_t ret = g_rendererInServer->Init();
     ASSERT_EQ(SUCCESS, ret);
-    rendererInServer->OnStatusUpdate(OPERATION_SET_OFFLOAD_ENABLE);
-    EXPECT_TRUE(rendererInServer->offloadEnable_);
+    g_rendererInServer->OnStatusUpdate(OPERATION_SET_OFFLOAD_ENABLE);
+    EXPECT_TRUE(g_rendererInServer->offloadEnable_);
 }
 
 /**
@@ -362,13 +362,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerOnStatusUpdateSub_001, TestSi
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
+    int32_t ret = g_rendererInServer->Init();
     ASSERT_EQ(SUCCESS, ret);
-    rendererInServer->OnStatusUpdateSub(OPERATION_RELEASED);
-    EXPECT_EQ(I_STATUS_RELEASED, rendererInServer->status_);
+    g_rendererInServer->OnStatusUpdateSub(OPERATION_RELEASED);
+    EXPECT_EQ(I_STATUS_RELEASED, g_rendererInServer->status_);
 }
 
 /**
@@ -382,17 +382,17 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerOnStatusUpdateSub_002, TestSi
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
+    int32_t ret = g_rendererInServer->Init();
     ASSERT_EQ(SUCCESS, ret);
-    rendererInServer->audioServerBuffer_->basicBufferInfo_->curWriteFrame.store(0);
-    rendererInServer->audioServerBuffer_->basicBufferInfo_->curReadFrame.store(0);
-    rendererInServer->audioServerBuffer_->totalSizeInFrame_ = 4;
-    rendererInServer->spanSizeInFrame_ = 1;
-    rendererInServer->OnStatusUpdateSub(OPERATION_UNDERRUN);
-    EXPECT_EQ(0, rendererInServer->needForceWrite_);
+    g_rendererInServer->audioServerBuffer_->basicBufferInfo_->curWriteFrame.store(0);
+    g_rendererInServer->audioServerBuffer_->basicBufferInfo_->curReadFrame.store(0);
+    g_rendererInServer->audioServerBuffer_->totalSizeInFrame_ = 4;
+    g_rendererInServer->spanSizeInFrame_ = 1;
+    g_rendererInServer->OnStatusUpdateSub(OPERATION_UNDERRUN);
+    EXPECT_EQ(0, g_rendererInServer->needForceWrite_);
 }
 
 /**
@@ -406,20 +406,20 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerOnStatusUpdateSub_003, TestSi
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
+    int32_t ret = g_rendererInServer->Init();
     ASSERT_EQ(SUCCESS, ret);
-    rendererInServer->audioServerBuffer_->basicBufferInfo_->curWriteFrame.store(4);
-    rendererInServer->audioServerBuffer_->basicBufferInfo_->curReadFrame.store(0);
-    rendererInServer->audioServerBuffer_->basicBufferInfo_->basePosInFrame.store(4);
-    rendererInServer->audioServerBuffer_->totalSizeInFrame_ = 8;
-    rendererInServer->spanSizeInFrame_ = 1;
+    g_rendererInServer->audioServerBuffer_->basicBufferInfo_->curWriteFrame.store(4);
+    g_rendererInServer->audioServerBuffer_->basicBufferInfo_->curReadFrame.store(0);
+    g_rendererInServer->audioServerBuffer_->basicBufferInfo_->basePosInFrame.store(4);
+    g_rendererInServer->audioServerBuffer_->totalSizeInFrame_ = 8;
+    g_rendererInServer->spanSizeInFrame_ = 1;
 
-    rendererInServer->standByCounter_ = 1;
-    rendererInServer->OnStatusUpdateSub(OPERATION_UNDERRUN);
-    EXPECT_EQ(0, rendererInServer->standByCounter_);
+    g_rendererInServer->standByCounter_ = 1;
+    g_rendererInServer->OnStatusUpdateSub(OPERATION_UNDERRUN);
+    EXPECT_EQ(0, g_rendererInServer->standByCounter_);
 }
 
 /**
@@ -433,13 +433,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerOnStatusUpdateSub_004, TestSi
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
+    int32_t ret = g_rendererInServer->Init();
     ASSERT_EQ(SUCCESS, ret);
-    rendererInServer->OnStatusUpdateSub(OPERATION_UNSET_OFFLOAD_ENABLE);
-    EXPECT_FALSE(rendererInServer->offloadEnable_);
+    g_rendererInServer->OnStatusUpdateSub(OPERATION_UNSET_OFFLOAD_ENABLE);
+    EXPECT_FALSE(g_rendererInServer->offloadEnable_);
 }
 
 /**
@@ -453,14 +453,14 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerOnStatusUpdateSub_005, TestSi
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
+    int32_t ret = g_rendererInServer->Init();
     ASSERT_EQ(SUCCESS, ret);
-    rendererInServer->startedTime_ = 0;
-    rendererInServer->OnStatusUpdateSub(OPERATION_UNDERFLOW);
-    EXPECT_EQ(1, rendererInServer->underrunCount_);
+    g_rendererInServer->startedTime_ = 0;
+    g_rendererInServer->OnStatusUpdateSub(OPERATION_UNDERFLOW);
+    EXPECT_EQ(1, g_rendererInServer->underrunCount_);
 }
 
 /**
@@ -474,17 +474,17 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerOnStatusUpdateSub_006, TestSi
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
+    int32_t ret = g_rendererInServer->Init();
 
     struct timespec time;
     ret = clock_gettime(CLOCK_MONOTONIC, &time);
-    rendererInServer->startedTime_ = (time.tv_sec * AUDIO_NS_PER_SECOND) + time.tv_nsec;
-    rendererInServer->OnStatusUpdateSub(OPERATION_UNDERFLOW);
+    g_rendererInServer->startedTime_ = (time.tv_sec * AUDIO_NS_PER_SECOND) + time.tv_nsec;
+    g_rendererInServer->OnStatusUpdateSub(OPERATION_UNDERFLOW);
     EXPECT_EQ(SUCCESS, ret);
-    EXPECT_EQ(0, rendererInServer->underrunCount_);
+    EXPECT_EQ(0, g_rendererInServer->underrunCount_);
 }
 
 /**
@@ -498,13 +498,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerOnStatusUpdateSub_007, TestSi
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
+    int32_t ret = g_rendererInServer->Init();
     ASSERT_EQ(SUCCESS, ret);
-    rendererInServer->OnStatusUpdateSub(OPERATION_STARTED);
-    EXPECT_EQ(I_STATUS_INVALID, rendererInServer->status_);
+    g_rendererInServer->OnStatusUpdateSub(OPERATION_STARTED);
+    EXPECT_EQ(I_STATUS_INVALID, g_rendererInServer->status_);
 }
 
 /**
@@ -518,14 +518,14 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerHandleOperationFlushed_001, T
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
+    int32_t ret = g_rendererInServer->Init();
     ASSERT_EQ(SUCCESS, ret);
-    rendererInServer->status_ = I_STATUS_FLUSHING_WHEN_STARTED;
-    rendererInServer->HandleOperationFlushed();
-    EXPECT_EQ(I_STATUS_STARTED, rendererInServer->status_);
+    g_rendererInServer->status_ = I_STATUS_FLUSHING_WHEN_STARTED;
+    g_rendererInServer->HandleOperationFlushed();
+    EXPECT_EQ(I_STATUS_STARTED, g_rendererInServer->status_);
 }
 
 /**
@@ -539,14 +539,14 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerHandleOperationFlushed_002, T
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
+    int32_t ret = g_rendererInServer->Init();
     ASSERT_EQ(SUCCESS, ret);
-    rendererInServer->status_ = I_STATUS_FLUSHING_WHEN_PAUSED;
-    rendererInServer->HandleOperationFlushed();
-    EXPECT_EQ(I_STATUS_PAUSED, rendererInServer->status_);
+    g_rendererInServer->status_ = I_STATUS_FLUSHING_WHEN_PAUSED;
+    g_rendererInServer->HandleOperationFlushed();
+    EXPECT_EQ(I_STATUS_PAUSED, g_rendererInServer->status_);
 }
 
 /**
@@ -560,14 +560,14 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerHandleOperationFlushed_003, T
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
+    int32_t ret = g_rendererInServer->Init();
     ASSERT_EQ(SUCCESS, ret);
-    rendererInServer->status_ = I_STATUS_FLUSHING_WHEN_STOPPED;
-    rendererInServer->HandleOperationFlushed();
-    EXPECT_EQ(I_STATUS_STOPPED, rendererInServer->status_);
+    g_rendererInServer->status_ = I_STATUS_FLUSHING_WHEN_STOPPED;
+    g_rendererInServer->HandleOperationFlushed();
+    EXPECT_EQ(I_STATUS_STOPPED, g_rendererInServer->status_);
 }
 
 /**
@@ -581,12 +581,12 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerDequeueBuffer_001, TestSize.L
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo, DEVICE_TYPE_USB_HEADSET);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
+    int32_t ret = g_rendererInServer->Init();
     size_t length = 10;
-    bufferDesc = rendererInServer->DequeueBuffer(length);
+    bufferDesc = g_rendererInServer->DequeueBuffer(length);
     EXPECT_EQ(SUCCESS, ret);
 }
 
@@ -601,12 +601,12 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerDoFadingOut_001, TestSize.Lev
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
+    int32_t ret = g_rendererInServer->Init();
     ASSERT_EQ(SUCCESS, ret);
-    rendererInServer->fadeoutFlag_ = NO_FADING;
+    g_rendererInServer->fadeoutFlag_ = NO_FADING;
     RingBufferWrapper bufferWrapper = {
         .basicBufferDescs = {{
             {bufferDesc.buffer, bufferDesc.bufLength},
@@ -614,8 +614,8 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerDoFadingOut_001, TestSize.Lev
         }},
         .dataLength = bufferDesc.dataLength
     };
-    rendererInServer->DoFadingOut(bufferWrapper);
-    EXPECT_NE(FADING_OUT_DONE, rendererInServer->fadeoutFlag_);
+    g_rendererInServer->DoFadingOut(bufferWrapper);
+    EXPECT_NE(FADING_OUT_DONE, g_rendererInServer->fadeoutFlag_);
 }
 
 /**
@@ -629,10 +629,10 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerDoFadingOut_002, TestSize.Lev
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, AUDIO_SAMPLE_FORMAT_ERROR, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    rendererInServer->fadeoutFlag_ = DO_FADINGOUT;
+    g_rendererInServer->fadeoutFlag_ = DO_FADINGOUT;
     RingBufferWrapper bufferWrapper = {
         .basicBufferDescs = {{
             {bufferDesc.buffer, bufferDesc.bufLength},
@@ -640,8 +640,8 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerDoFadingOut_002, TestSize.Lev
         }},
         .dataLength = bufferDesc.dataLength
     };
-    rendererInServer->DoFadingOut(bufferWrapper);
-    EXPECT_EQ(FADING_OUT_DONE, rendererInServer->fadeoutFlag_);
+    g_rendererInServer->DoFadingOut(bufferWrapper);
+    EXPECT_EQ(FADING_OUT_DONE, g_rendererInServer->fadeoutFlag_);
 }
 
 /**
@@ -655,10 +655,10 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerDoFadingOut_003, TestSize.Lev
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    rendererInServer->fadeoutFlag_ = DO_FADINGOUT;
+    g_rendererInServer->fadeoutFlag_ = DO_FADINGOUT;
         RingBufferWrapper bufferWrapper = {
         .basicBufferDescs = {{
             {bufferDesc.buffer, bufferDesc.bufLength},
@@ -666,8 +666,8 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerDoFadingOut_003, TestSize.Lev
         }},
         .dataLength = bufferDesc.dataLength
     };
-    rendererInServer->DoFadingOut(bufferWrapper);
-    EXPECT_EQ(FADING_OUT_DONE, rendererInServer->fadeoutFlag_);
+    g_rendererInServer->DoFadingOut(bufferWrapper);
+    EXPECT_EQ(FADING_OUT_DONE, g_rendererInServer->fadeoutFlag_);
 }
 
 /**
@@ -678,11 +678,11 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerDoFadingOut_003, TestSize.Lev
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerVolumeHandle_001, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    rendererInServer->VolumeHandle(bufferDesc);
+    g_rendererInServer->VolumeHandle(bufferDesc);
 
-    EXPECT_EQ(nullptr, rendererInServer->audioServerBuffer_);
+    EXPECT_EQ(nullptr, g_rendererInServer->audioServerBuffer_);
 }
 
 /**
@@ -696,17 +696,17 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerVolumeHandle_002, TestSize.Le
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
+    int32_t ret = g_rendererInServer->Init();
     ASSERT_EQ(SUCCESS, ret);
-    rendererInServer->lowPowerVolume_ = 0.0f;
-    rendererInServer->audioServerBuffer_->basicBufferInfo_->duckFactor.store(0.0f);
-    rendererInServer->silentModeAndMixWithOthers_ = 0;
+    g_rendererInServer->lowPowerVolume_ = 0.0f;
+    g_rendererInServer->audioServerBuffer_->basicBufferInfo_->duckFactor.store(0.0f);
+    g_rendererInServer->silentModeAndMixWithOthers_ = 0;
 
-    rendererInServer->VolumeHandle(bufferDesc);
-    EXPECT_EQ(0.0f, rendererInServer->oldAppliedVolume_);
+    g_rendererInServer->VolumeHandle(bufferDesc);
+    EXPECT_EQ(0.0f, g_rendererInServer->oldAppliedVolume_);
 }
 
 /**
@@ -720,15 +720,15 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerVolumeHandle_003, TestSize.Le
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
+    int32_t ret = g_rendererInServer->Init();
     ASSERT_EQ(SUCCESS, ret);
-    rendererInServer->oldAppliedVolume_ = 0.0f;
+    g_rendererInServer->oldAppliedVolume_ = 0.0f;
 
-    rendererInServer->VolumeHandle(bufferDesc);
-    EXPECT_EQ(1.0f, rendererInServer->oldAppliedVolume_);
+    g_rendererInServer->VolumeHandle(bufferDesc);
+    EXPECT_EQ(1.0f, g_rendererInServer->oldAppliedVolume_);
 }
 
 /**
@@ -742,16 +742,16 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerVolumeHandle_004, TestSize.Le
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
+    int32_t ret = g_rendererInServer->Init();
     ASSERT_EQ(SUCCESS, ret);
-    rendererInServer->oldAppliedVolume_ = 0.0f;
+    g_rendererInServer->oldAppliedVolume_ = 0.0f;
     bufferDesc.buffer = nullptr;
 
-    rendererInServer->VolumeHandle(bufferDesc);
-    EXPECT_EQ(1.0f, rendererInServer->oldAppliedVolume_);
+    g_rendererInServer->VolumeHandle(bufferDesc);
+    EXPECT_EQ(1.0f, g_rendererInServer->oldAppliedVolume_);
 }
 
 /**
@@ -765,15 +765,15 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerWriteData_001, TestSize.Level
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    rendererInServer->audioServerBuffer_->basicBufferInfo_->curWriteFrame.store(0);
-    rendererInServer->audioServerBuffer_->basicBufferInfo_->curReadFrame.store(4);
-    rendererInServer->spanSizeInFrame_ = 4;
+    int32_t ret = g_rendererInServer->Init();
+    g_rendererInServer->audioServerBuffer_->basicBufferInfo_->curWriteFrame.store(0);
+    g_rendererInServer->audioServerBuffer_->basicBufferInfo_->curReadFrame.store(4);
+    g_rendererInServer->spanSizeInFrame_ = 4;
 
-    ret = rendererInServer->WriteData();
+    ret = g_rendererInServer->WriteData();
     EXPECT_EQ(ERR_OPERATION_FAILED, ret);
 }
 
@@ -788,16 +788,16 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerWriteData_002, TestSize.Level
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    rendererInServer->audioServerBuffer_->basicBufferInfo_->curWriteFrame.store(8);
-    rendererInServer->audioServerBuffer_->basicBufferInfo_->curReadFrame.store(4);
-    rendererInServer->audioServerBuffer_->basicBufferInfo_->totalSizeInFrame = 16;
-    rendererInServer->spanSizeInFrame_ = 4;
+    int32_t ret = g_rendererInServer->Init();
+    g_rendererInServer->audioServerBuffer_->basicBufferInfo_->curWriteFrame.store(8);
+    g_rendererInServer->audioServerBuffer_->basicBufferInfo_->curReadFrame.store(4);
+    g_rendererInServer->audioServerBuffer_->basicBufferInfo_->totalSizeInFrame = 16;
+    g_rendererInServer->spanSizeInFrame_ = 4;
 
-    ret = rendererInServer->WriteData();
+    ret = g_rendererInServer->WriteData();
     EXPECT_EQ(SUCCESS, ret);
 }
 
@@ -812,16 +812,16 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerWriteData_003, TestSize.Level
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    rendererInServer->audioServerBuffer_->basicBufferInfo_->curWriteFrame.store(12);
-    rendererInServer->audioServerBuffer_->basicBufferInfo_->curReadFrame.store(4);
-    rendererInServer->audioServerBuffer_->basicBufferInfo_->totalSizeInFrame = 16;
-    rendererInServer->spanSizeInFrame_ = 4;
+    int32_t ret = g_rendererInServer->Init();
+    g_rendererInServer->audioServerBuffer_->basicBufferInfo_->curWriteFrame.store(12);
+    g_rendererInServer->audioServerBuffer_->basicBufferInfo_->curReadFrame.store(4);
+    g_rendererInServer->audioServerBuffer_->basicBufferInfo_->totalSizeInFrame = 16;
+    g_rendererInServer->spanSizeInFrame_ = 4;
 
-    ret = rendererInServer->WriteData();
+    ret = g_rendererInServer->WriteData();
     EXPECT_EQ(SUCCESS, ret);
 }
 
@@ -836,16 +836,16 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerWriteData_004, TestSize.Level
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo, DEVICE_TYPE_WIRED_HEADSET, AUDIO_FLAG_NORMAL, STREAM_ULTRASONIC);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    rendererInServer->audioServerBuffer_->basicBufferInfo_->curWriteFrame.store(8);
-    rendererInServer->audioServerBuffer_->basicBufferInfo_->curReadFrame.store(4);
-    rendererInServer->audioServerBuffer_->basicBufferInfo_->totalSizeInFrame = 16;
-    rendererInServer->spanSizeInFrame_ = 4;
+    int32_t ret = g_rendererInServer->Init();
+    g_rendererInServer->audioServerBuffer_->basicBufferInfo_->curWriteFrame.store(8);
+    g_rendererInServer->audioServerBuffer_->basicBufferInfo_->curReadFrame.store(4);
+    g_rendererInServer->audioServerBuffer_->basicBufferInfo_->totalSizeInFrame = 16;
+    g_rendererInServer->spanSizeInFrame_ = 4;
 
-    ret = rendererInServer->WriteData();
+    ret = g_rendererInServer->WriteData();
     EXPECT_EQ(SUCCESS, ret);
 }
 
@@ -861,18 +861,18 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerWriteData_005, TestSize.Level
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo, DEVICE_TYPE_WIRED_HEADSET, AUDIO_FLAG_NORMAL, STREAM_ULTRASONIC);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    rendererInServer->audioServerBuffer_->basicBufferInfo_->curWriteFrame.store(8);
-    rendererInServer->audioServerBuffer_->basicBufferInfo_->curReadFrame.store(4);
-    rendererInServer->audioServerBuffer_->basicBufferInfo_->totalSizeInFrame = 16;
-    rendererInServer->spanSizeInFrame_ = 4;
-    ret = rendererInServer->InitDupStream(1);
-    ret = rendererInServer->EnableDualTone("Speaker");
+    int32_t ret = g_rendererInServer->Init();
+    g_rendererInServer->audioServerBuffer_->basicBufferInfo_->curWriteFrame.store(8);
+    g_rendererInServer->audioServerBuffer_->basicBufferInfo_->curReadFrame.store(4);
+    g_rendererInServer->audioServerBuffer_->basicBufferInfo_->totalSizeInFrame = 16;
+    g_rendererInServer->spanSizeInFrame_ = 4;
+    ret = g_rendererInServer->InitDupStream(1);
+    ret = g_rendererInServer->EnableDualTone("Speaker");
 
-    ret = rendererInServer->WriteData();
+    ret = g_rendererInServer->WriteData();
     EXPECT_EQ(SUCCESS, ret);
 }
 
@@ -888,23 +888,23 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerWriteData_006, TestSize.Level
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo, DEVICE_TYPE_WIRED_HEADSET, AUDIO_FLAG_NORMAL, STREAM_ULTRASONIC);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    rendererInServer->audioServerBuffer_->basicBufferInfo_->curWriteFrame.store(8);
-    rendererInServer->audioServerBuffer_->basicBufferInfo_->curReadFrame.store(4);
-    rendererInServer->audioServerBuffer_->basicBufferInfo_->totalSizeInFrame = 16;
-    rendererInServer->spanSizeInFrame_ = 4;
-    ret = rendererInServer->InitDupStream(1);
-    ret = rendererInServer->EnableDualTone("Speaker");
-    if (rendererInServer->captureInfos_.count(1)) {
-        rendererInServer->captureInfos_[1].dupStream = nullptr;
-        rendererInServer->captureInfos_.erase(1);
+    int32_t ret = g_rendererInServer->Init();
+    g_rendererInServer->audioServerBuffer_->basicBufferInfo_->curWriteFrame.store(8);
+    g_rendererInServer->audioServerBuffer_->basicBufferInfo_->curReadFrame.store(4);
+    g_rendererInServer->audioServerBuffer_->basicBufferInfo_->totalSizeInFrame = 16;
+    g_rendererInServer->spanSizeInFrame_ = 4;
+    ret = g_rendererInServer->InitDupStream(1);
+    ret = g_rendererInServer->EnableDualTone("Speaker");
+    if (g_rendererInServer->captureInfos_.count(1)) {
+        g_rendererInServer->captureInfos_[1].dupStream = nullptr;
+        g_rendererInServer->captureInfos_.erase(1);
     }
-    rendererInServer->dualToneStream_ = nullptr;
+    g_rendererInServer->dualToneStream_ = nullptr;
 
-    ret = rendererInServer->WriteData();
+    ret = g_rendererInServer->WriteData();
     EXPECT_EQ(SUCCESS, ret);
 }
 
@@ -920,17 +920,17 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerWriteData_007, TestSize.Level
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    rendererInServer->audioServerBuffer_->basicBufferInfo_->curWriteFrame.store(8);
-    rendererInServer->audioServerBuffer_->basicBufferInfo_->curReadFrame.store(4);
-    rendererInServer->audioServerBuffer_->basicBufferInfo_->totalSizeInFrame = 16;
-    rendererInServer->spanSizeInFrame_ = 4;
-    rendererInServer->silentModeAndMixWithOthers_ = true;
+    int32_t ret = g_rendererInServer->Init();
+    g_rendererInServer->audioServerBuffer_->basicBufferInfo_->curWriteFrame.store(8);
+    g_rendererInServer->audioServerBuffer_->basicBufferInfo_->curReadFrame.store(4);
+    g_rendererInServer->audioServerBuffer_->basicBufferInfo_->totalSizeInFrame = 16;
+    g_rendererInServer->spanSizeInFrame_ = 4;
+    g_rendererInServer->silentModeAndMixWithOthers_ = true;
 
-    ret = rendererInServer->WriteData();
+    ret = g_rendererInServer->WriteData();
     EXPECT_EQ(SUCCESS, ret);
 }
 
@@ -946,10 +946,10 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerResolveBuffer_001, TestSize.L
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->ResolveBuffer(buffer);
+    int32_t ret = g_rendererInServer->ResolveBuffer(buffer);
     EXPECT_EQ(SUCCESS, ret);
 }
 
@@ -964,12 +964,12 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerGetSessionId_001, TestSize.Le
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo, DEVICE_TYPE_USB_HEADSET);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
     uint32_t sessionId = 0;
-    int32_t ret = rendererInServer->Init();
-    ret = rendererInServer->GetSessionId(sessionId);
+    int32_t ret = g_rendererInServer->Init();
+    ret = g_rendererInServer->GetSessionId(sessionId);
     EXPECT_EQ(SUCCESS, ret);
 }
 
@@ -984,11 +984,11 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerGetSessionId_002, TestSize.Le
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo, DEVICE_TYPE_USB_HEADSET);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
     uint32_t sessionId = 0;
-    int32_t ret = rendererInServer->GetSessionId(sessionId);
+    int32_t ret = g_rendererInServer->GetSessionId(sessionId);
     EXPECT_EQ(ERR_OPERATION_FAILED, ret);
 }
 
@@ -1004,15 +1004,15 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerStart_001, TestSize.Level1)
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    ret = rendererInServer->InitDupStream(1);
-    ret = rendererInServer->EnableDualTone("Speaker");
-    rendererInServer->OnStatusUpdate(OPERATION_RELEASED);
+    int32_t ret = g_rendererInServer->Init();
+    ret = g_rendererInServer->InitDupStream(1);
+    ret = g_rendererInServer->EnableDualTone("Speaker");
+    g_rendererInServer->OnStatusUpdate(OPERATION_RELEASED);
 
-    ret = rendererInServer->Start();
+    ret = g_rendererInServer->Start();
     EXPECT_NE(SUCCESS, ret);
 }
 
@@ -1028,13 +1028,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerStart_002, TestSize.Level1)
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    rendererInServer->OnStatusUpdate(OPERATION_RELEASED);
+    int32_t ret = g_rendererInServer->Init();
+    g_rendererInServer->OnStatusUpdate(OPERATION_RELEASED);
 
-    ret = rendererInServer->Start();
+    ret = g_rendererInServer->Start();
     EXPECT_NE(SUCCESS, ret);
 }
 
@@ -1050,13 +1050,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerStart_003, TestSize.Level1)
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    rendererInServer->OnStatusUpdate(OPERATION_PAUSED);
+    int32_t ret = g_rendererInServer->Init();
+    g_rendererInServer->OnStatusUpdate(OPERATION_PAUSED);
 
-    ret = rendererInServer->Start();
+    ret = g_rendererInServer->Start();
     EXPECT_NE(SUCCESS, ret);
 }
 
@@ -1072,13 +1072,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerStart_004, TestSize.Level1)
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    rendererInServer->OnStatusUpdate(OPERATION_STOPPED);
+    int32_t ret = g_rendererInServer->Init();
+    g_rendererInServer->OnStatusUpdate(OPERATION_STOPPED);
 
-    ret = rendererInServer->Start();
+    ret = g_rendererInServer->Start();
     EXPECT_NE(SUCCESS, ret);
 }
 
@@ -1095,20 +1095,20 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerStart_005, TestSize.Level1)
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
     streamListener.reset();
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    ret = rendererInServer->InitDupStream(1);
-    ret = rendererInServer->EnableDualTone("Speaker");
-    if (rendererInServer->captureInfos_.count(1)) {
-        rendererInServer->captureInfos_[1].dupStream = nullptr;
-        rendererInServer->captureInfos_.erase(1);
+    int32_t ret = g_rendererInServer->Init();
+    ret = g_rendererInServer->InitDupStream(1);
+    ret = g_rendererInServer->EnableDualTone("Speaker");
+    if (g_rendererInServer->captureInfos_.count(1)) {
+        g_rendererInServer->captureInfos_[1].dupStream = nullptr;
+        g_rendererInServer->captureInfos_.erase(1);
     }
-    rendererInServer->dualToneStream_ = nullptr;
-    rendererInServer->OnStatusUpdate(OPERATION_PAUSED);
+    g_rendererInServer->dualToneStream_ = nullptr;
+    g_rendererInServer->OnStatusUpdate(OPERATION_PAUSED);
 
-    ret = rendererInServer->Start();
+    ret = g_rendererInServer->Start();
     EXPECT_NE(SUCCESS, ret);
 }
 
@@ -1124,13 +1124,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerStart_006, TestSize.Level1)
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    rendererInServer->OnStatusUpdate(OPERATION_STARTED);
+    int32_t ret = g_rendererInServer->Init();
+    g_rendererInServer->OnStatusUpdate(OPERATION_STARTED);
 
-    ret = rendererInServer->Start();
+    ret = g_rendererInServer->Start();
     EXPECT_NE(true, ret);
 }
 
@@ -1145,15 +1145,15 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerStart_007, TestSize.Level1)
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    rendererInServer->standByEnable_ = true;
-    rendererInServer->OnStatusUpdate(OPERATION_STARTED);
-    rendererInServer->standByEnable_ = true;
+    int32_t ret = g_rendererInServer->Init();
+    g_rendererInServer->standByEnable_ = true;
+    g_rendererInServer->OnStatusUpdate(OPERATION_STARTED);
+    g_rendererInServer->standByEnable_ = true;
 
-    ret = rendererInServer->Start();
+    ret = g_rendererInServer->Start();
     EXPECT_NE(SUCCESS, ret);
 }
 
@@ -1169,14 +1169,14 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerStart_008, TestSize.Level1)
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    rendererInServer->standByEnable_ = true;
-    rendererInServer->OnStatusUpdate(OPERATION_PAUSED);
+    int32_t ret = g_rendererInServer->Init();
+    g_rendererInServer->standByEnable_ = true;
+    g_rendererInServer->OnStatusUpdate(OPERATION_PAUSED);
 
-    ret = rendererInServer->Start();
+    ret = g_rendererInServer->Start();
     EXPECT_NE(SUCCESS, ret);
 }
 
@@ -1192,14 +1192,14 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerStart_009, TestSize.Level1)
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo, DEVICE_TYPE_USB_HEADSET, AUDIO_FLAG_VOIP_DIRECT);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    rendererInServer->standByEnable_ = true;
-    rendererInServer->OnStatusUpdate(OPERATION_PAUSED);
+    int32_t ret = g_rendererInServer->Init();
+    g_rendererInServer->standByEnable_ = true;
+    g_rendererInServer->OnStatusUpdate(OPERATION_PAUSED);
 
-    ret = rendererInServer->Start();
+    ret = g_rendererInServer->Start();
     EXPECT_NE(SUCCESS, ret);
 }
 
@@ -1215,14 +1215,14 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerStart_010, TestSize.Level1)
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo, DEVICE_TYPE_SPEAKER, AUDIO_FLAG_NORMAL);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    rendererInServer->standByEnable_ = false;
-    rendererInServer->managerType_ = AUDIO_VIVID_3DA_DIRECT_PLAYBACK;
+    int32_t ret = g_rendererInServer->Init();
+    g_rendererInServer->standByEnable_ = false;
+    g_rendererInServer->managerType_ = AUDIO_VIVID_3DA_DIRECT_PLAYBACK;
 
-    ret = rendererInServer->Start();
+    ret = g_rendererInServer->Start();
     EXPECT_NE(SUCCESS, ret);
 }
 
@@ -1237,13 +1237,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerPause_001, TestSize.Level1)
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    rendererInServer->OnStatusUpdate(OPERATION_RELEASED);
+    int32_t ret = g_rendererInServer->Init();
+    g_rendererInServer->OnStatusUpdate(OPERATION_RELEASED);
 
-    ret = rendererInServer->Pause();
+    ret = g_rendererInServer->Pause();
     EXPECT_EQ(ERR_ILLEGAL_STATE, ret);
 }
 
@@ -1258,13 +1258,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerPause_002, TestSize.Level1)
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    rendererInServer->OnStatusUpdate(OPERATION_STARTED);
+    int32_t ret = g_rendererInServer->Init();
+    g_rendererInServer->OnStatusUpdate(OPERATION_STARTED);
 
-    ret = rendererInServer->Pause();
+    ret = g_rendererInServer->Pause();
     EXPECT_EQ(SUCCESS, ret);
 }
 
@@ -1279,15 +1279,15 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerPause_003, TestSize.Level1)
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    ret = rendererInServer->InitDupStream(1);
-    ret = rendererInServer->EnableDualTone("Speaker");
-    rendererInServer->OnStatusUpdate(OPERATION_STARTED);
+    int32_t ret = g_rendererInServer->Init();
+    ret = g_rendererInServer->InitDupStream(1);
+    ret = g_rendererInServer->EnableDualTone("Speaker");
+    g_rendererInServer->OnStatusUpdate(OPERATION_STARTED);
 
-    ret = rendererInServer->Pause();
+    ret = g_rendererInServer->Pause();
     EXPECT_EQ(SUCCESS, ret);
 }
 
@@ -1303,20 +1303,20 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerPause_004, TestSize.Level1)
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    ret = rendererInServer->InitDupStream(1);
-    ret = rendererInServer->EnableDualTone("Speaker");
-    if (rendererInServer->captureInfos_.count(1)) {
-        rendererInServer->captureInfos_[1].dupStream = nullptr;
-        rendererInServer->captureInfos_.erase(1);
+    int32_t ret = g_rendererInServer->Init();
+    ret = g_rendererInServer->InitDupStream(1);
+    ret = g_rendererInServer->EnableDualTone("Speaker");
+    if (g_rendererInServer->captureInfos_.count(1)) {
+        g_rendererInServer->captureInfos_[1].dupStream = nullptr;
+        g_rendererInServer->captureInfos_.erase(1);
     }
-    rendererInServer->dualToneStream_ = nullptr;
-    rendererInServer->OnStatusUpdate(OPERATION_STARTED);
+    g_rendererInServer->dualToneStream_ = nullptr;
+    g_rendererInServer->OnStatusUpdate(OPERATION_STARTED);
 
-    ret = rendererInServer->Pause();
+    ret = g_rendererInServer->Pause();
     EXPECT_EQ(SUCCESS, ret);
 }
 
@@ -1331,15 +1331,15 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerPause_005, TestSize.Level1)
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    rendererInServer->standByEnable_ = true;
-    rendererInServer->OnStatusUpdate(OPERATION_PAUSED);
-    rendererInServer->standByEnable_ = true;
+    int32_t ret = g_rendererInServer->Init();
+    g_rendererInServer->standByEnable_ = true;
+    g_rendererInServer->OnStatusUpdate(OPERATION_PAUSED);
+    g_rendererInServer->standByEnable_ = true;
 
-    ret = rendererInServer->Pause();
+    ret = g_rendererInServer->Pause();
     EXPECT_EQ(ERR_ILLEGAL_STATE, ret);
 }
 
@@ -1354,14 +1354,14 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerFlush_001, TestSize.Level1)
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    rendererInServer->OnStatusUpdate(OPERATION_RELEASED);
-    rendererInServer->offloadEnable_ = true;
+    int32_t ret = g_rendererInServer->Init();
+    g_rendererInServer->OnStatusUpdate(OPERATION_RELEASED);
+    g_rendererInServer->offloadEnable_ = true;
 
-    ret = rendererInServer->Flush();
+    ret = g_rendererInServer->Flush();
     EXPECT_EQ(ERR_ILLEGAL_STATE, ret);
 }
 
@@ -1376,14 +1376,14 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerFlush_002, TestSize.Level1)
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    rendererInServer->OnStatusUpdate(OPERATION_STARTED);
-    rendererInServer->offloadEnable_ = false;
+    int32_t ret = g_rendererInServer->Init();
+    g_rendererInServer->OnStatusUpdate(OPERATION_STARTED);
+    g_rendererInServer->offloadEnable_ = false;
 
-    ret = rendererInServer->Flush();
+    ret = g_rendererInServer->Flush();
     EXPECT_EQ(SUCCESS, ret);
 }
 
@@ -1398,13 +1398,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerFlush_003, TestSize.Level1)
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    rendererInServer->OnStatusUpdate(OPERATION_PAUSED);
+    int32_t ret = g_rendererInServer->Init();
+    g_rendererInServer->OnStatusUpdate(OPERATION_PAUSED);
 
-    ret = rendererInServer->Flush();
+    ret = g_rendererInServer->Flush();
     EXPECT_EQ(SUCCESS, ret);
 }
 
@@ -1419,13 +1419,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerFlush_004, TestSize.Level1)
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    rendererInServer->OnStatusUpdate(OPERATION_STOPPED);
+    int32_t ret = g_rendererInServer->Init();
+    g_rendererInServer->OnStatusUpdate(OPERATION_STOPPED);
 
-    ret = rendererInServer->Flush();
+    ret = g_rendererInServer->Flush();
     EXPECT_EQ(SUCCESS, ret);
 }
 
@@ -1440,15 +1440,15 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerFlush_005, TestSize.Level1)
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    ret = rendererInServer->InitDupStream(1);
-    ret = rendererInServer->EnableDualTone("Speaker");
-    rendererInServer->OnStatusUpdate(OPERATION_STARTED);
+    int32_t ret = g_rendererInServer->Init();
+    ret = g_rendererInServer->InitDupStream(1);
+    ret = g_rendererInServer->EnableDualTone("Speaker");
+    g_rendererInServer->OnStatusUpdate(OPERATION_STARTED);
 
-    ret = rendererInServer->Flush();
+    ret = g_rendererInServer->Flush();
     EXPECT_EQ(SUCCESS, ret);
 }
 
@@ -1464,20 +1464,20 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerFlush_006, TestSize.Level1)
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    ret = rendererInServer->InitDupStream(1);
-    ret = rendererInServer->EnableDualTone("Speaker");
-    if (rendererInServer->captureInfos_.count(1)) {
-        rendererInServer->captureInfos_[1].dupStream = nullptr;
-        rendererInServer->captureInfos_.erase(1);
+    int32_t ret = g_rendererInServer->Init();
+    ret = g_rendererInServer->InitDupStream(1);
+    ret = g_rendererInServer->EnableDualTone("Speaker");
+    if (g_rendererInServer->captureInfos_.count(1)) {
+        g_rendererInServer->captureInfos_[1].dupStream = nullptr;
+        g_rendererInServer->captureInfos_.erase(1);
     }
-    rendererInServer->dualToneStream_ = nullptr;
-    rendererInServer->OnStatusUpdate(OPERATION_STARTED);
+    g_rendererInServer->dualToneStream_ = nullptr;
+    g_rendererInServer->OnStatusUpdate(OPERATION_STARTED);
 
-    ret = rendererInServer->Flush();
+    ret = g_rendererInServer->Flush();
     EXPECT_EQ(SUCCESS, ret);
 }
 
@@ -1492,16 +1492,16 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerFlush_007, TestSize.Level1)
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    rendererInServer->OnStatusUpdate(OPERATION_STARTED);
-    rendererInServer->audioServerBuffer_->basicBufferInfo_->curWriteFrame.store(10);
-    rendererInServer->audioServerBuffer_->basicBufferInfo_->curReadFrame.store(5);
-    rendererInServer->audioServerBuffer_->basicBufferInfo_->basePosInFrame.store(5);
+    int32_t ret = g_rendererInServer->Init();
+    g_rendererInServer->OnStatusUpdate(OPERATION_STARTED);
+    g_rendererInServer->audioServerBuffer_->basicBufferInfo_->curWriteFrame.store(10);
+    g_rendererInServer->audioServerBuffer_->basicBufferInfo_->curReadFrame.store(5);
+    g_rendererInServer->audioServerBuffer_->basicBufferInfo_->basePosInFrame.store(5);
 
-    ret = rendererInServer->Flush();
+    ret = g_rendererInServer->Flush();
     EXPECT_EQ(SUCCESS, ret);
 }
 
@@ -1516,16 +1516,16 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerFlush_008, TestSize.Level1)
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    rendererInServer->OnStatusUpdate(OPERATION_STARTED);
-    rendererInServer->audioServerBuffer_->basicBufferInfo_->curWriteFrame.store(10);
-    rendererInServer->audioServerBuffer_->basicBufferInfo_->curReadFrame.store(5);
-    rendererInServer->audioServerBuffer_->basicBufferInfo_->basePosInFrame.store(10);
+    int32_t ret = g_rendererInServer->Init();
+    g_rendererInServer->OnStatusUpdate(OPERATION_STARTED);
+    g_rendererInServer->audioServerBuffer_->basicBufferInfo_->curWriteFrame.store(10);
+    g_rendererInServer->audioServerBuffer_->basicBufferInfo_->curReadFrame.store(5);
+    g_rendererInServer->audioServerBuffer_->basicBufferInfo_->basePosInFrame.store(10);
 
-    ret = rendererInServer->Flush();
+    ret = g_rendererInServer->Flush();
     EXPECT_EQ(SUCCESS, ret);
 }
 
@@ -1540,10 +1540,10 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerDrainAudioBuffer_001, TestSiz
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->DrainAudioBuffer();
+    int32_t ret = g_rendererInServer->DrainAudioBuffer();
     EXPECT_EQ(SUCCESS, ret);
 }
 
@@ -1558,14 +1558,14 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerDrain_001, TestSize.Level1)
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    rendererInServer->OnStatusUpdate(OPERATION_RELEASED);
+    int32_t ret = g_rendererInServer->Init();
+    g_rendererInServer->OnStatusUpdate(OPERATION_RELEASED);
 
     bool stopFlag = true;
-    ret = rendererInServer->Drain(stopFlag);
+    ret = g_rendererInServer->Drain(stopFlag);
     EXPECT_EQ(ERR_ILLEGAL_STATE, ret);
 }
 
@@ -1580,14 +1580,14 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerDrain_002, TestSize.Level1)
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    rendererInServer->OnStatusUpdate(OPERATION_STARTED);
+    int32_t ret = g_rendererInServer->Init();
+    g_rendererInServer->OnStatusUpdate(OPERATION_STARTED);
 
     bool stopFlag = false;
-    ret = rendererInServer->Drain(stopFlag);
+    ret = g_rendererInServer->Drain(stopFlag);
     EXPECT_EQ(SUCCESS, ret);
 }
 
@@ -1602,16 +1602,16 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerDrain_003, TestSize.Level1)
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    ret = rendererInServer->InitDupStream(1);
-    ret = rendererInServer->EnableDualTone("Speaker");
-    rendererInServer->OnStatusUpdate(OPERATION_STARTED);
+    int32_t ret = g_rendererInServer->Init();
+    ret = g_rendererInServer->InitDupStream(1);
+    ret = g_rendererInServer->EnableDualTone("Speaker");
+    g_rendererInServer->OnStatusUpdate(OPERATION_STARTED);
 
     bool stopFlag = true;
-    ret = rendererInServer->Drain(stopFlag);
+    ret = g_rendererInServer->Drain(stopFlag);
     EXPECT_EQ(SUCCESS, ret);
 }
 
@@ -1627,21 +1627,21 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerDrain_004, TestSize.Level1)
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    ret = rendererInServer->InitDupStream(1);
-    ret = rendererInServer->EnableDualTone("Speaker");
-    if (rendererInServer->captureInfos_.count(1)) {
-        rendererInServer->captureInfos_[1].dupStream = nullptr;
-        rendererInServer->captureInfos_.erase(1);
+    int32_t ret = g_rendererInServer->Init();
+    ret = g_rendererInServer->InitDupStream(1);
+    ret = g_rendererInServer->EnableDualTone("Speaker");
+    if (g_rendererInServer->captureInfos_.count(1)) {
+        g_rendererInServer->captureInfos_[1].dupStream = nullptr;
+        g_rendererInServer->captureInfos_.erase(1);
     }
-    rendererInServer->dualToneStream_ = nullptr;
-    rendererInServer->OnStatusUpdate(OPERATION_STARTED);
+    g_rendererInServer->dualToneStream_ = nullptr;
+    g_rendererInServer->OnStatusUpdate(OPERATION_STARTED);
     bool stopFlag = true;
 
-    ret = rendererInServer->Drain(stopFlag);
+    ret = g_rendererInServer->Drain(stopFlag);
     EXPECT_EQ(SUCCESS, ret);
 }
 
@@ -1656,14 +1656,14 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerOnStatusUpdateExt_001, TestSi
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
+    int32_t ret = g_rendererInServer->Init();
     ASSERT_EQ(SUCCESS, ret);
-    rendererInServer->status_ = I_STATUS_STARTED;
-    rendererInServer->OnStatusUpdateExt(OPERATION_STARTED, stateListener);
-    EXPECT_TRUE(rendererInServer->afterDrain);
+    g_rendererInServer->status_ = I_STATUS_STARTED;
+    g_rendererInServer->OnStatusUpdateExt(OPERATION_STARTED, stateListener);
+    EXPECT_TRUE(g_rendererInServer->afterDrain);
 }
 
 /**
@@ -1674,9 +1674,9 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerOnStatusUpdateExt_001, TestSi
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerStop_001, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Stop();
+    int32_t ret = g_rendererInServer->Stop();
 
     EXPECT_EQ(ERR_ILLEGAL_STATE, ret);
 }
@@ -1689,15 +1689,15 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerStop_001, TestSize.Level1)
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerStop_002, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    rendererInServer->status_ = I_STATUS_STARTED;
-    rendererInServer->Init();
-    rendererInServer->standByEnable_ = true;
-    auto &info = rendererInServer->captureInfos_[1];
+    g_rendererInServer->status_ = I_STATUS_STARTED;
+    g_rendererInServer->Init();
+    g_rendererInServer->standByEnable_ = true;
+    auto &info = g_rendererInServer->captureInfos_[1];
     info.isInnerCapEnabled = true;
-    rendererInServer->isDualToneEnabled_ = true;
-    int32_t ret = rendererInServer->Stop();
+    g_rendererInServer->isDualToneEnabled_ = true;
+    int32_t ret = g_rendererInServer->Stop();
 
     EXPECT_EQ(SUCCESS, ret);
 }
@@ -1710,14 +1710,14 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerStop_002, TestSize.Level1)
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerStop_003, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    rendererInServer->status_ = I_STATUS_PAUSED;
-    rendererInServer->Init();
-    rendererInServer->standByEnable_ = true;
-    rendererInServer->InitDupStream(1);
-    rendererInServer->EnableDualTone("Speaker");
-    int32_t ret = rendererInServer->Stop();
+    g_rendererInServer->status_ = I_STATUS_PAUSED;
+    g_rendererInServer->Init();
+    g_rendererInServer->standByEnable_ = true;
+    g_rendererInServer->InitDupStream(1);
+    g_rendererInServer->EnableDualTone("Speaker");
+    int32_t ret = g_rendererInServer->Stop();
 
     EXPECT_EQ(SUCCESS, ret);
 }
@@ -1730,15 +1730,15 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerStop_003, TestSize.Level1)
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerStop_004, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    rendererInServer->status_ = I_STATUS_DRAINING;
-    rendererInServer->Init();
-    rendererInServer->standByEnable_ = true;
-    auto &info = rendererInServer->captureInfos_[1];
+    g_rendererInServer->status_ = I_STATUS_DRAINING;
+    g_rendererInServer->Init();
+    g_rendererInServer->standByEnable_ = true;
+    auto &info = g_rendererInServer->captureInfos_[1];
     info.isInnerCapEnabled = true;
-    rendererInServer->isDualToneEnabled_ = true;
-    int32_t ret = rendererInServer->Stop();
+    g_rendererInServer->isDualToneEnabled_ = true;
+    int32_t ret = g_rendererInServer->Stop();
 
     EXPECT_EQ(SUCCESS, ret);
 }
@@ -1751,15 +1751,15 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerStop_004, TestSize.Level1)
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerStop_005, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    rendererInServer->status_ = I_STATUS_STARTING;
-    rendererInServer->Init();
-    rendererInServer->standByEnable_ = true;
-    auto &info = rendererInServer->captureInfos_[1];
+    g_rendererInServer->status_ = I_STATUS_STARTING;
+    g_rendererInServer->Init();
+    g_rendererInServer->standByEnable_ = true;
+    auto &info = g_rendererInServer->captureInfos_[1];
     info.isInnerCapEnabled = true;
-    rendererInServer->isDualToneEnabled_ = true;
-    int32_t ret = rendererInServer->Stop();
+    g_rendererInServer->isDualToneEnabled_ = true;
+    int32_t ret = g_rendererInServer->Stop();
 
     EXPECT_EQ(SUCCESS, ret);
 }
@@ -1772,15 +1772,15 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerStop_005, TestSize.Level1)
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerStop_006, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    rendererInServer->status_ = I_STATUS_STARTING;
-    rendererInServer->Init();
-    rendererInServer->standByEnable_ = false;
-    auto &info = rendererInServer->captureInfos_[1];
+    g_rendererInServer->status_ = I_STATUS_STARTING;
+    g_rendererInServer->Init();
+    g_rendererInServer->standByEnable_ = false;
+    auto &info = g_rendererInServer->captureInfos_[1];
     info.isInnerCapEnabled = false;
-    rendererInServer->isDualToneEnabled_ = false;
-    int32_t ret = rendererInServer->Stop();
+    g_rendererInServer->isDualToneEnabled_ = false;
+    int32_t ret = g_rendererInServer->Stop();
 
     EXPECT_EQ(SUCCESS, ret);
 }
@@ -1793,10 +1793,10 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerStop_006, TestSize.Level1)
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerRelease_001, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    rendererInServer->status_ = I_STATUS_RELEASED;
-    int32_t ret = rendererInServer->Release();
+    g_rendererInServer->status_ = I_STATUS_RELEASED;
+    int32_t ret = g_rendererInServer->Release();
 
     EXPECT_EQ(SUCCESS, ret);
 }
@@ -1809,12 +1809,12 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerRelease_001, TestSize.Level1)
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerRelease_003, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    auto &info = rendererInServer->captureInfos_[1];
+    auto &info = g_rendererInServer->captureInfos_[1];
     info.isInnerCapEnabled = true;
-    rendererInServer->isDualToneEnabled_ = true;
-    int32_t ret = rendererInServer->Release();
+    g_rendererInServer->isDualToneEnabled_ = true;
+    int32_t ret = g_rendererInServer->Release();
 
     EXPECT_NE(SUCCESS, ret);
 }
@@ -1827,9 +1827,9 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerRelease_003, TestSize.Level1)
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerRelease_004, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Release();
+    int32_t ret = g_rendererInServer->Release();
 
     EXPECT_NE(SUCCESS, ret);
 }
@@ -1843,14 +1843,14 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerRelease_004, TestSize.Level1)
 HWTEST_F(RendererInServerUnitTest, RendererInServerGetAudioTime_001, TestSize.Level1)
 {
     processConfig.rendererInfo.rendererFlags = AUDIO_FLAG_NORMAL;
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    rendererInServer->Init();
-    rendererInServer->Start();
+    g_rendererInServer->Init();
+    g_rendererInServer->Start();
     uint64_t framePos = TEST_FRAMEPOS;
     uint64_t timestamp = TEST_TIMESTAMP;
-    int32_t ret = rendererInServer->GetAudioTime(framePos, timestamp);
+    int32_t ret = g_rendererInServer->GetAudioTime(framePos, timestamp);
 
     EXPECT_EQ(SUCCESS, ret);
 }
@@ -1863,12 +1863,12 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerGetAudioTime_001, TestSize.Le
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerGetAudioTime_002, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    rendererInServer->status_ = I_STATUS_STOPPED;
+    g_rendererInServer->status_ = I_STATUS_STOPPED;
     uint64_t framePos = TEST_FRAMEPOS;
     uint64_t timestamp = TEST_TIMESTAMP;
-    int32_t ret = rendererInServer->GetAudioTime(framePos, timestamp);
+    int32_t ret = g_rendererInServer->GetAudioTime(framePos, timestamp);
 
     EXPECT_EQ(ERR_ILLEGAL_STATE, ret);
 }
@@ -1882,15 +1882,15 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerGetAudioTime_002, TestSize.Le
 HWTEST_F(RendererInServerUnitTest, RendererInServerGetAudioTime_003, TestSize.Level1)
 {
     processConfig.rendererInfo.rendererFlags = AUDIO_FLAG_NORMAL;
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    rendererInServer->Init();
-    rendererInServer->Start();
-    rendererInServer->resetTime_ = false;
+    g_rendererInServer->Init();
+    g_rendererInServer->Start();
+    g_rendererInServer->resetTime_ = false;
     uint64_t framePos = TEST_FRAMEPOS;
     uint64_t timestamp = TEST_TIMESTAMP;
-    int32_t ret = rendererInServer->GetAudioTime(framePos, timestamp);
+    int32_t ret = g_rendererInServer->GetAudioTime(framePos, timestamp);
 
     EXPECT_EQ(SUCCESS, ret);
 }
@@ -1905,15 +1905,15 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerGetAudioPosition_001, TestSiz
 {
     processConfig.deviceType = DEVICE_TYPE_INVALID;
     processConfig.rendererInfo.rendererFlags = AUDIO_FLAG_MMAP;
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    rendererInServer->managerType_ = DIRECT_PLAYBACK;
-    rendererInServer->Init();
+    g_rendererInServer->managerType_ = DIRECT_PLAYBACK;
+    g_rendererInServer->Init();
     uint64_t framePos = TEST_FRAMEPOS;
     uint64_t timestamp = TEST_TIMESTAMP;
     uint64_t latency = 0;
-    int32_t ret = rendererInServer->GetAudioPosition(framePos, timestamp, latency, Timestamp::MONOTONIC);
+    int32_t ret = g_rendererInServer->GetAudioPosition(framePos, timestamp, latency, Timestamp::MONOTONIC);
 
     EXPECT_EQ(SUCCESS, ret);
 }
@@ -1926,13 +1926,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerGetAudioPosition_001, TestSiz
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerGetAudioPosition_002, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    rendererInServer->status_ = I_STATUS_STOPPED;
+    g_rendererInServer->status_ = I_STATUS_STOPPED;
     uint64_t framePos = TEST_FRAMEPOS;
     uint64_t timestamp = TEST_TIMESTAMP;
     uint64_t latency = 0;
-    int32_t ret = rendererInServer->GetAudioPosition(framePos, timestamp, latency, Timestamp::MONOTONIC);
+    int32_t ret = g_rendererInServer->GetAudioPosition(framePos, timestamp, latency, Timestamp::MONOTONIC);
 
     EXPECT_EQ(ERR_ILLEGAL_STATE, ret);
 }
@@ -1947,13 +1947,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerGetLatency_001, TestSize.Leve
 {
     processConfig.deviceType = DEVICE_TYPE_INVALID;
     processConfig.rendererInfo.rendererFlags = AUDIO_FLAG_MMAP;
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    rendererInServer->managerType_ = DIRECT_PLAYBACK;
-    rendererInServer->Init();
+    g_rendererInServer->managerType_ = DIRECT_PLAYBACK;
+    g_rendererInServer->Init();
     uint64_t latency = TEST_LATENCY;
-    int32_t ret = rendererInServer->GetLatency(latency);
+    int32_t ret = g_rendererInServer->GetLatency(latency);
 
     EXPECT_EQ(SUCCESS, ret);
 }
@@ -1968,13 +1968,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerSetRate_001, TestSize.Level1)
 {
     processConfig.deviceType = DEVICE_TYPE_INVALID;
     processConfig.rendererInfo.rendererFlags = AUDIO_FLAG_MMAP;
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    rendererInServer->managerType_ = DIRECT_PLAYBACK;
-    rendererInServer->Init();
+    g_rendererInServer->managerType_ = DIRECT_PLAYBACK;
+    g_rendererInServer->Init();
     int32_t rate = TEST_RATE;
-    int32_t ret = rendererInServer->SetRate(rate);
+    int32_t ret = g_rendererInServer->SetRate(rate);
 
     EXPECT_EQ(SUCCESS, ret);
 }
@@ -1987,10 +1987,10 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerSetRate_001, TestSize.Level1)
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerSetLowPowerVolume_001, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
     float volume = IN_VOLUME_RANGE;
-    int32_t ret = rendererInServer->SetLowPowerVolume(volume);
+    int32_t ret = g_rendererInServer->SetLowPowerVolume(volume);
 
     EXPECT_EQ(SUCCESS, ret);
 }
@@ -2003,10 +2003,10 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerSetLowPowerVolume_001, TestSi
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerSetLowPowerVolume_002, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
     float volume = OUT_OF_MAX_FLOAT_VOLUME;
-    int32_t ret = rendererInServer->SetLowPowerVolume(volume);
+    int32_t ret = g_rendererInServer->SetLowPowerVolume(volume);
 
     EXPECT_EQ(ERR_INVALID_PARAM, ret);
 }
@@ -2019,10 +2019,10 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerSetLowPowerVolume_002, TestSi
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerSetLowPowerVolume_003, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
     float volume = OUT_OF_MIN_FLOAT_VOLUME;
-    int32_t ret = rendererInServer->SetLowPowerVolume(volume);
+    int32_t ret = g_rendererInServer->SetLowPowerVolume(volume);
 
     EXPECT_EQ(ERR_INVALID_PARAM, ret);
 }
@@ -2037,13 +2037,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerGetLowPowerVolume_001, TestSi
 {
     processConfig.deviceType = DEVICE_TYPE_INVALID;
     processConfig.rendererInfo.rendererFlags = AUDIO_FLAG_MMAP;
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    rendererInServer->managerType_ = DIRECT_PLAYBACK;
-    rendererInServer->Init();
+    g_rendererInServer->managerType_ = DIRECT_PLAYBACK;
+    g_rendererInServer->Init();
     float volume = IN_VOLUME_RANGE;
-    int32_t ret = rendererInServer->GetLowPowerVolume(volume);
+    int32_t ret = g_rendererInServer->GetLowPowerVolume(volume);
 
     EXPECT_EQ(SUCCESS, ret);
 }
@@ -2058,13 +2058,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerSetAudioEffectMode_001, TestS
 {
     processConfig.deviceType = DEVICE_TYPE_INVALID;
     processConfig.rendererInfo.rendererFlags = AUDIO_FLAG_MMAP;
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    rendererInServer->managerType_ = DIRECT_PLAYBACK;
-    rendererInServer->Init();
+    g_rendererInServer->managerType_ = DIRECT_PLAYBACK;
+    g_rendererInServer->Init();
     int32_t effectMode = TEST_EFFECTMODE;
-    int32_t ret = rendererInServer->SetAudioEffectMode(effectMode);
+    int32_t ret = g_rendererInServer->SetAudioEffectMode(effectMode);
 
     EXPECT_EQ(SUCCESS, ret);
 }
@@ -2079,13 +2079,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerGetAudioEffectMode_001, TestS
 {
     processConfig.deviceType = DEVICE_TYPE_INVALID;
     processConfig.rendererInfo.rendererFlags = AUDIO_FLAG_MMAP;
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    rendererInServer->managerType_ = DIRECT_PLAYBACK;
-    rendererInServer->Init();
+    g_rendererInServer->managerType_ = DIRECT_PLAYBACK;
+    g_rendererInServer->Init();
     int32_t effectMode = TEST_EFFECTMODE;
-    int32_t ret = rendererInServer->GetAudioEffectMode(effectMode);
+    int32_t ret = g_rendererInServer->GetAudioEffectMode(effectMode);
 
     EXPECT_EQ(SUCCESS, ret);
 }
@@ -2100,13 +2100,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerSetPrivacyType_001, TestSize.
 {
     processConfig.deviceType = DEVICE_TYPE_INVALID;
     processConfig.rendererInfo.rendererFlags = AUDIO_FLAG_MMAP;
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    rendererInServer->managerType_ = DIRECT_PLAYBACK;
-    rendererInServer->Init();
+    g_rendererInServer->managerType_ = DIRECT_PLAYBACK;
+    g_rendererInServer->Init();
     int32_t privacyType = TEST_PRIVACYTYPE;
-    int32_t ret = rendererInServer->SetPrivacyType(privacyType);
+    int32_t ret = g_rendererInServer->SetPrivacyType(privacyType);
 
     EXPECT_EQ(SUCCESS, ret);
 }
@@ -2121,13 +2121,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerGetPrivacyType_001, TestSize.
 {
     processConfig.deviceType = DEVICE_TYPE_INVALID;
     processConfig.rendererInfo.rendererFlags = AUDIO_FLAG_MMAP;
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    rendererInServer->managerType_ = DIRECT_PLAYBACK;
-    rendererInServer->Init();
+    g_rendererInServer->managerType_ = DIRECT_PLAYBACK;
+    g_rendererInServer->Init();
     int32_t privacyType = TEST_PRIVACYTYPE;
-    int32_t ret = rendererInServer->GetPrivacyType(privacyType);
+    int32_t ret = g_rendererInServer->GetPrivacyType(privacyType);
 
     EXPECT_EQ(SUCCESS, ret);
 }
@@ -2140,9 +2140,9 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerGetPrivacyType_001, TestSize.
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerEnableInnerCap_001, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->EnableInnerCap(1);
+    int32_t ret = g_rendererInServer->EnableInnerCap(1);
 
     EXPECT_EQ(SUCCESS, ret);
 }
@@ -2155,10 +2155,10 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerEnableInnerCap_001, TestSize.
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerEnableInnerCap_002, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    rendererInServer->InitDupStream(1);
-    int32_t ret = rendererInServer->EnableInnerCap(1);
+    g_rendererInServer->InitDupStream(1);
+    int32_t ret = g_rendererInServer->EnableInnerCap(1);
 
     EXPECT_EQ(SUCCESS, ret);
 }
@@ -2171,9 +2171,9 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerEnableInnerCap_002, TestSize.
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerDisableInnerCap_001, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->DisableInnerCap(0);
+    int32_t ret = g_rendererInServer->DisableInnerCap(0);
 
     EXPECT_NE(SUCCESS, ret);
 }
@@ -2186,10 +2186,10 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerDisableInnerCap_001, TestSize
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerDisableInnerCap_002, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    rendererInServer->InitDupStream(1);
-    int32_t ret = rendererInServer->DisableInnerCap(1);
+    g_rendererInServer->InitDupStream(1);
+    int32_t ret = g_rendererInServer->DisableInnerCap(1);
 
     EXPECT_EQ(SUCCESS, ret);
 }
@@ -2210,7 +2210,7 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerInitDupStream_001, TestSize.L
     tempProcessConfig.rendererInfo.rendererFlags = AUDIO_FLAG_MMAP;
     std::shared_ptr<RendererInServer> tempRendererInServer;
     tempRendererInServer = std::make_shared<RendererInServer>(tempProcessConfig, streamListener);
-    EXPECT_NE(nullptr, tempRendererInServer);
+    ASSERT_NE(nullptr, tempRendererInServer);
 
     tempRendererInServer->dualToneStream_ = nullptr;
     int32_t ret = tempRendererInServer->InitDupStream(1);
@@ -2226,10 +2226,10 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerInitDupStream_001, TestSize.L
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerInitDupStream_002, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    rendererInServer->status_ = I_STATUS_STARTED;
-    int32_t ret = rendererInServer->InitDupStream(1);
+    g_rendererInServer->status_ = I_STATUS_STARTED;
+    int32_t ret = g_rendererInServer->InitDupStream(1);
 
     EXPECT_EQ(SUCCESS, ret);
 }
@@ -2242,9 +2242,9 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerInitDupStream_002, TestSize.L
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerEnableDualTone_001, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->EnableDualTone("Speaker");
+    int32_t ret = g_rendererInServer->EnableDualTone("Speaker");
 
     EXPECT_EQ(SUCCESS, ret);
 }
@@ -2257,10 +2257,10 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerEnableDualTone_001, TestSize.
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerEnableDualTone_002, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    rendererInServer->EnableDualTone("Speaker");
-    int32_t ret = rendererInServer->EnableDualTone("Speaker");
+    g_rendererInServer->EnableDualTone("Speaker");
+    int32_t ret = g_rendererInServer->EnableDualTone("Speaker");
 
     EXPECT_EQ(SUCCESS, ret);
 }
@@ -2273,9 +2273,9 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerEnableDualTone_002, TestSize.
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerDisableDualTone_001, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->DisableDualTone();
+    int32_t ret = g_rendererInServer->DisableDualTone();
 
     EXPECT_EQ(ERR_INVALID_OPERATION, ret);
 }
@@ -2288,10 +2288,10 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerDisableDualTone_001, TestSize
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerDisableDualTone_002, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    rendererInServer->EnableDualTone("Speaker");
-    int32_t ret = rendererInServer->DisableDualTone();
+    g_rendererInServer->EnableDualTone("Speaker");
+    int32_t ret = g_rendererInServer->DisableDualTone();
 
     EXPECT_EQ(ERROR, ret);
 }
@@ -2312,7 +2312,7 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerEnableDualTone_003, TestSize.
     tempProcessConfig.rendererInfo.rendererFlags = AUDIO_FLAG_MMAP;
     std::shared_ptr<RendererInServer> tempRendererInServer;
     tempRendererInServer = std::make_shared<RendererInServer>(tempProcessConfig, streamListener);
-    EXPECT_NE(nullptr, tempRendererInServer);
+    ASSERT_NE(nullptr, tempRendererInServer);
 
     tempRendererInServer->dualToneStream_ = nullptr;
     int32_t ret = tempRendererInServer->EnableDualTone("Speaker");
@@ -2328,15 +2328,15 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerEnableDualTone_003, TestSize.
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerEnableDualTone_004, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    rendererInServer->status_ = I_STATUS_STARTED;
-    rendererInServer->Init();
-    int32_t ret = rendererInServer->EnableDualTone("Speaker");
+    g_rendererInServer->status_ = I_STATUS_STARTED;
+    g_rendererInServer->Init();
+    int32_t ret = g_rendererInServer->EnableDualTone("Speaker");
 
     EXPECT_EQ(SUCCESS, ret);
 
-    ret = rendererInServer->EnableDualTone("Test");
+    ret = g_rendererInServer->EnableDualTone("Test");
     EXPECT_EQ(SUCCESS, ret);
 }
 
@@ -2348,16 +2348,16 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerEnableDualTone_004, TestSize.
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerEnableDualTone_005, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    rendererInServer->status_ = I_STATUS_STARTED;
-    rendererInServer->Init();
-    rendererInServer->offloadEnable_ = true;
-    int32_t ret = rendererInServer->EnableDualTone("Speaker");
+    g_rendererInServer->status_ = I_STATUS_STARTED;
+    g_rendererInServer->Init();
+    g_rendererInServer->offloadEnable_ = true;
+    int32_t ret = g_rendererInServer->EnableDualTone("Speaker");
 
     EXPECT_EQ(SUCCESS, ret);
 
-    ret = rendererInServer->EnableDualTone("Test");
+    ret = g_rendererInServer->EnableDualTone("Test");
     EXPECT_EQ(SUCCESS, ret);
 }
 
@@ -2370,8 +2370,8 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerEnableDualTone_005, TestSize.
 HWTEST_F(RendererInServerUnitTest, RendererInServerOnWriteData_001, TestSize.Level1)
 {
     std::shared_ptr<StreamCallbacks> streamCallbacks;
-    streamCallbacks = std::make_shared<StreamCallbacks>(TEST_STREAMINDEX, rendererInServer);
-    EXPECT_NE(nullptr, streamCallbacks);
+    streamCallbacks = std::make_shared<StreamCallbacks>(TEST_STREAMINDEX, g_rendererInServer);
+    ASSERT_NE(nullptr, streamCallbacks);
 
     int32_t ret = streamCallbacks->OnWriteData(TEST_LENGTH);
 
@@ -2395,7 +2395,7 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerSetOffloadMode_001, TestSize.
     tempProcessConfig.deviceType = DEVICE_TYPE_INVALID;
     tempProcessConfig.rendererInfo.rendererFlags = AUDIO_FLAG_MMAP;
     tempRendererInServer = std::make_shared<RendererInServer>(tempProcessConfig, streamListener);
-    EXPECT_NE(nullptr, tempRendererInServer);
+    ASSERT_NE(nullptr, tempRendererInServer);
 
     tempRendererInServer->managerType_ = DIRECT_PLAYBACK;
     tempRendererInServer->Init();
@@ -2421,7 +2421,7 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerSetOffloadMode_002, TestSize.
     tempProcessConfig.deviceType = DEVICE_TYPE_INVALID;
     tempProcessConfig.rendererInfo.rendererFlags = AUDIO_FLAG_MMAP;
     tempRendererInServer = std::make_shared<RendererInServer>(tempProcessConfig, streamListener);
-    EXPECT_NE(nullptr, tempRendererInServer);
+    ASSERT_NE(nullptr, tempRendererInServer);
 
     tempRendererInServer->managerType_ = DIRECT_PLAYBACK;
     tempRendererInServer->Init();
@@ -2449,17 +2449,17 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerSetOffloadMode_003, TestSize.
     tempProcessConfig.deviceType = DEVICE_TYPE_INVALID;
     tempProcessConfig.rendererInfo.rendererFlags = AUDIO_FLAG_MMAP;
     tempRendererInServer = std::make_shared<RendererInServer>(tempProcessConfig, streamListener);
-    EXPECT_NE(nullptr, tempRendererInServer);
+    ASSERT_NE(nullptr, tempRendererInServer);
 
     tempRendererInServer->managerType_ = DIRECT_PLAYBACK;
     tempRendererInServer->Init();
     tempRendererInServer->InitDupStream(1);
     tempRendererInServer->EnableDualTone("Speaker");
-    if (rendererInServer->captureInfos_.count(1)) {
-        rendererInServer->captureInfos_[1].dupStream = nullptr;
-        rendererInServer->captureInfos_.erase(1);
+    if (g_rendererInServer->captureInfos_.count(1)) {
+        g_rendererInServer->captureInfos_[1].dupStream = nullptr;
+        g_rendererInServer->captureInfos_.erase(1);
     }
-    rendererInServer->dualToneStream_ = nullptr;
+    g_rendererInServer->dualToneStream_ = nullptr;
     int32_t ret = tempRendererInServer->SetOffloadMode(TEST_STATE, TEST_ISAPPBACK);
 
     EXPECT_EQ(SUCCESS, ret);
@@ -2482,7 +2482,7 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerUnsetOffloadMode_001, TestSiz
     tempProcessConfig.deviceType = DEVICE_TYPE_INVALID;
     tempProcessConfig.rendererInfo.rendererFlags = AUDIO_FLAG_MMAP;
     tempRendererInServer = std::make_shared<RendererInServer>(tempProcessConfig, streamListener);
-    EXPECT_NE(nullptr, tempRendererInServer);
+    ASSERT_NE(nullptr, tempRendererInServer);
 
     tempRendererInServer->managerType_ = DIRECT_PLAYBACK;
     tempRendererInServer->Init();
@@ -2508,7 +2508,7 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerUnsetOffloadMode_002, TestSiz
     tempProcessConfig.deviceType = DEVICE_TYPE_INVALID;
     tempProcessConfig.rendererInfo.rendererFlags = AUDIO_FLAG_MMAP;
     tempRendererInServer = std::make_shared<RendererInServer>(tempProcessConfig, streamListener);
-    EXPECT_NE(nullptr, tempRendererInServer);
+    ASSERT_NE(nullptr, tempRendererInServer);
 
     tempRendererInServer->managerType_ = DIRECT_PLAYBACK;
     tempRendererInServer->Init();
@@ -2536,17 +2536,17 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerUnsetOffloadMode_003, TestSiz
     tempProcessConfig.deviceType = DEVICE_TYPE_INVALID;
     tempProcessConfig.rendererInfo.rendererFlags = AUDIO_FLAG_MMAP;
     tempRendererInServer = std::make_shared<RendererInServer>(tempProcessConfig, streamListener);
-    EXPECT_NE(nullptr, tempRendererInServer);
+    ASSERT_NE(nullptr, tempRendererInServer);
 
     tempRendererInServer->managerType_ = DIRECT_PLAYBACK;
     tempRendererInServer->Init();
     tempRendererInServer->InitDupStream(1);
     tempRendererInServer->EnableDualTone("Speaker");
-    if (rendererInServer->captureInfos_.count(1)) {
-        rendererInServer->captureInfos_[1].dupStream = nullptr;
-        rendererInServer->captureInfos_.erase(1);
+    if (g_rendererInServer->captureInfos_.count(1)) {
+        g_rendererInServer->captureInfos_[1].dupStream = nullptr;
+        g_rendererInServer->captureInfos_.erase(1);
     }
-    rendererInServer->dualToneStream_ = nullptr;
+    g_rendererInServer->dualToneStream_ = nullptr;
     int32_t ret = tempRendererInServer->UnsetOffloadMode();
 
     EXPECT_EQ(SUCCESS, ret);
@@ -2569,7 +2569,7 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerUpdateSpatializationState_001
     tempProcessConfig.deviceType = DEVICE_TYPE_INVALID;
     tempProcessConfig.rendererInfo.rendererFlags = AUDIO_FLAG_MMAP;
     tempRendererInServer = std::make_shared<RendererInServer>(tempProcessConfig, streamListener);
-    EXPECT_NE(nullptr, tempRendererInServer);
+    ASSERT_NE(nullptr, tempRendererInServer);
 
     tempRendererInServer->managerType_ = DIRECT_PLAYBACK;
     tempRendererInServer->Init();
@@ -2588,10 +2588,10 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerUpdateSpatializationState_001
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerGetStreamManagerType_001, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    rendererInServer->managerType_ = DIRECT_PLAYBACK;
-    int32_t ret = rendererInServer->GetStreamManagerType();
+    g_rendererInServer->managerType_ = DIRECT_PLAYBACK;
+    int32_t ret = g_rendererInServer->GetStreamManagerType();
 
     EXPECT_EQ(AUDIO_DIRECT_MANAGER_TYPE, ret);
 }
@@ -2604,10 +2604,10 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerGetStreamManagerType_001, Tes
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerGetStreamManagerType_002, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    rendererInServer->managerType_ = VOIP_PLAYBACK;
-    int32_t ret = rendererInServer->GetStreamManagerType();
+    g_rendererInServer->managerType_ = VOIP_PLAYBACK;
+    int32_t ret = g_rendererInServer->GetStreamManagerType();
 
     EXPECT_EQ(AUDIO_NORMAL_MANAGER_TYPE, ret);
 }
@@ -2620,9 +2620,9 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerGetStreamManagerType_002, Tes
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerSetClientVolume_001, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->SetClientVolume();
+    int32_t ret = g_rendererInServer->SetClientVolume();
 
     EXPECT_EQ(ERROR, ret);
 }
@@ -2635,12 +2635,12 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerSetClientVolume_001, TestSize
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerSetClientVolume_002, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    rendererInServer->managerType_ = DIRECT_PLAYBACK;
-    rendererInServer->Init();
+    g_rendererInServer->managerType_ = DIRECT_PLAYBACK;
+    g_rendererInServer->Init();
 
-    int32_t ret = rendererInServer->SetClientVolume();
+    int32_t ret = g_rendererInServer->SetClientVolume();
 
     EXPECT_EQ(SUCCESS, ret);
 }
@@ -2653,10 +2653,10 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerSetClientVolume_002, TestSize
 */
 HWTEST_F(RendererInServerUnitTest, RendererInServerSetMute_001, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
     bool mute = true;
-    int32_t ret = rendererInServer->SetMute(mute);
+    int32_t ret = g_rendererInServer->SetMute(mute);
     EXPECT_EQ(SUCCESS, ret);
 }
 
@@ -2668,10 +2668,10 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerSetMute_001, TestSize.Level1)
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerSetDuckFactor_001, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
     float duck = 0.2f;
-    int32_t ret = rendererInServer->SetDuckFactor(duck, 0);
+    int32_t ret = g_rendererInServer->SetDuckFactor(duck, 0);
     EXPECT_EQ(SUCCESS, ret);
 }
 
@@ -2683,10 +2683,10 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerSetDuckFactor_001, TestSize.L
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerSetSilentModeAndMixWithOthers_001, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
     bool on = true;
-    int32_t ret = rendererInServer->SetSilentModeAndMixWithOthers(on);
+    int32_t ret = g_rendererInServer->SetSilentModeAndMixWithOthers(on);
 
     EXPECT_EQ(SUCCESS, ret);
 }
@@ -2699,9 +2699,9 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerSetSilentModeAndMixWithOthers
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerOnDataLinkConnectionUpdate_001, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
     IOperation operation = OPERATION_DATA_LINK_CONNECTING;
-    rendererInServer->OnDataLinkConnectionUpdate(operation);
+    g_rendererInServer->OnDataLinkConnectionUpdate(operation);
 }
 
 /**
@@ -2712,9 +2712,9 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerOnDataLinkConnectionUpdate_00
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerOnDataLinkConnectionUpdate_002, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
     IOperation operation = OPERATION_DATA_LINK_CONNECTED;
-    rendererInServer->OnDataLinkConnectionUpdate(operation);
+    g_rendererInServer->OnDataLinkConnectionUpdate(operation);
 }
 
 /**
@@ -2725,9 +2725,9 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerOnDataLinkConnectionUpdate_00
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerOnDataLinkConnectionUpdate_003, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
     IOperation operation = OPERATION_UNSET_OFFLOAD_ENABLE;
-    rendererInServer->OnDataLinkConnectionUpdate(operation);
+    g_rendererInServer->OnDataLinkConnectionUpdate(operation);
 }
 
 /**
@@ -2738,12 +2738,12 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerOnDataLinkConnectionUpdate_00
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerDump_001, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
     std::string dump="";
-    rendererInServer->managerType_ = PLAYBACK;
+    g_rendererInServer->managerType_ = PLAYBACK;
 
-    EXPECT_TRUE(rendererInServer->Dump(dump));
+    EXPECT_TRUE(g_rendererInServer->Dump(dump));
 }
 
 /**
@@ -2754,13 +2754,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerDump_001, TestSize.Level1)
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerDump_002, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
     std::string dump="";
-    rendererInServer->managerType_ = DIRECT_PLAYBACK;
-    rendererInServer->status_ = I_STATUS_INVALID;
+    g_rendererInServer->managerType_ = DIRECT_PLAYBACK;
+    g_rendererInServer->status_ = I_STATUS_INVALID;
 
-    EXPECT_TRUE(rendererInServer->Dump(dump));
+    EXPECT_TRUE(g_rendererInServer->Dump(dump));
 }
 
 /**
@@ -2771,13 +2771,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerDump_002, TestSize.Level1)
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerDump_003, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
     std::string dump="";
-    rendererInServer->managerType_ = DIRECT_PLAYBACK;
-    rendererInServer->status_ = I_STATUS_IDLE;
+    g_rendererInServer->managerType_ = DIRECT_PLAYBACK;
+    g_rendererInServer->status_ = I_STATUS_IDLE;
 
-    EXPECT_TRUE(rendererInServer->Dump(dump));
+    EXPECT_TRUE(g_rendererInServer->Dump(dump));
 }
 
 /**
@@ -2788,13 +2788,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerDump_003, TestSize.Level1)
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerDump_004, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
     std::string dump="";
-    rendererInServer->managerType_ = DIRECT_PLAYBACK;
-    rendererInServer->status_ = I_STATUS_STARTING;
+    g_rendererInServer->managerType_ = DIRECT_PLAYBACK;
+    g_rendererInServer->status_ = I_STATUS_STARTING;
 
-    EXPECT_TRUE(rendererInServer->Dump(dump));
+    EXPECT_TRUE(g_rendererInServer->Dump(dump));
 }
 
 /**
@@ -2805,13 +2805,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerDump_004, TestSize.Level1)
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerDump_005, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
     std::string dump="";
-    rendererInServer->managerType_ = DIRECT_PLAYBACK;
-    rendererInServer->status_ = I_STATUS_STARTED;
+    g_rendererInServer->managerType_ = DIRECT_PLAYBACK;
+    g_rendererInServer->status_ = I_STATUS_STARTED;
 
-    EXPECT_TRUE(rendererInServer->Dump(dump));
+    EXPECT_TRUE(g_rendererInServer->Dump(dump));
 }
 
 /**
@@ -2822,13 +2822,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerDump_005, TestSize.Level1)
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerDump_006, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
     std::string dump="";
-    rendererInServer->managerType_ = DIRECT_PLAYBACK;
-    rendererInServer->status_ = I_STATUS_PAUSING;
+    g_rendererInServer->managerType_ = DIRECT_PLAYBACK;
+    g_rendererInServer->status_ = I_STATUS_PAUSING;
 
-    EXPECT_TRUE(rendererInServer->Dump(dump));
+    EXPECT_TRUE(g_rendererInServer->Dump(dump));
 }
 
 /**
@@ -2839,13 +2839,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerDump_006, TestSize.Level1)
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerDump_007, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
     std::string dump="";
-    rendererInServer->managerType_ = DIRECT_PLAYBACK;
-    rendererInServer->status_ = I_STATUS_PAUSED;
+    g_rendererInServer->managerType_ = DIRECT_PLAYBACK;
+    g_rendererInServer->status_ = I_STATUS_PAUSED;
 
-    EXPECT_TRUE(rendererInServer->Dump(dump));
+    EXPECT_TRUE(g_rendererInServer->Dump(dump));
 }
 
 /**
@@ -2857,13 +2857,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerDump_007, TestSize.Level1)
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerDump_008, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
     std::string dump="";
-    rendererInServer->managerType_ = DIRECT_PLAYBACK;
-    rendererInServer->status_ = I_STATUS_FLUSHING_WHEN_STARTED;
+    g_rendererInServer->managerType_ = DIRECT_PLAYBACK;
+    g_rendererInServer->status_ = I_STATUS_FLUSHING_WHEN_STARTED;
 
-    EXPECT_TRUE(rendererInServer->Dump(dump));
+    EXPECT_TRUE(g_rendererInServer->Dump(dump));
 }
 
 /**
@@ -2875,13 +2875,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerDump_008, TestSize.Level1)
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerDump_009, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
     std::string dump="";
-    rendererInServer->managerType_ = DIRECT_PLAYBACK;
-    rendererInServer->status_ = I_STATUS_FLUSHING_WHEN_PAUSED;
+    g_rendererInServer->managerType_ = DIRECT_PLAYBACK;
+    g_rendererInServer->status_ = I_STATUS_FLUSHING_WHEN_PAUSED;
 
-    EXPECT_TRUE(rendererInServer->Dump(dump));
+    EXPECT_TRUE(g_rendererInServer->Dump(dump));
 }
 
 /**
@@ -2893,13 +2893,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerDump_009, TestSize.Level1)
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerDump_010, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
     std::string dump="";
-    rendererInServer->managerType_ = VOIP_PLAYBACK;
-    rendererInServer->status_ = I_STATUS_FLUSHING_WHEN_STOPPED;
+    g_rendererInServer->managerType_ = VOIP_PLAYBACK;
+    g_rendererInServer->status_ = I_STATUS_FLUSHING_WHEN_STOPPED;
 
-    EXPECT_TRUE(rendererInServer->Dump(dump));
+    EXPECT_TRUE(g_rendererInServer->Dump(dump));
 }
 
 /**
@@ -2910,13 +2910,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerDump_010, TestSize.Level1)
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerDump_011, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
     std::string dump="";
-    rendererInServer->managerType_ = VOIP_PLAYBACK;
-    rendererInServer->status_ = I_STATUS_DRAINING;
+    g_rendererInServer->managerType_ = VOIP_PLAYBACK;
+    g_rendererInServer->status_ = I_STATUS_DRAINING;
 
-    EXPECT_TRUE(rendererInServer->Dump(dump));
+    EXPECT_TRUE(g_rendererInServer->Dump(dump));
 }
 
 /**
@@ -2927,13 +2927,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerDump_011, TestSize.Level1)
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerDump_012, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
     std::string dump="";
-    rendererInServer->managerType_ = VOIP_PLAYBACK;
-    rendererInServer->status_ = I_STATUS_DRAINED;
+    g_rendererInServer->managerType_ = VOIP_PLAYBACK;
+    g_rendererInServer->status_ = I_STATUS_DRAINED;
 
-    EXPECT_TRUE(rendererInServer->Dump(dump));
+    EXPECT_TRUE(g_rendererInServer->Dump(dump));
 }
 
 /**
@@ -2944,13 +2944,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerDump_012, TestSize.Level1)
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerDump_013, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
     std::string dump="";
-    rendererInServer->managerType_ = VOIP_PLAYBACK;
-    rendererInServer->status_ = I_STATUS_STOPPING;
+    g_rendererInServer->managerType_ = VOIP_PLAYBACK;
+    g_rendererInServer->status_ = I_STATUS_STOPPING;
 
-    EXPECT_TRUE(rendererInServer->Dump(dump));
+    EXPECT_TRUE(g_rendererInServer->Dump(dump));
 }
 
 /**
@@ -2961,13 +2961,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerDump_013, TestSize.Level1)
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerDump_014, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
     std::string dump="";
-    rendererInServer->managerType_ = VOIP_PLAYBACK;
-    rendererInServer->status_ = I_STATUS_STOPPED;
+    g_rendererInServer->managerType_ = VOIP_PLAYBACK;
+    g_rendererInServer->status_ = I_STATUS_STOPPED;
 
-    EXPECT_TRUE(rendererInServer->Dump(dump));
+    EXPECT_TRUE(g_rendererInServer->Dump(dump));
 }
 
 /**
@@ -2978,13 +2978,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerDump_014, TestSize.Level1)
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerDump_015, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
     std::string dump="";
-    rendererInServer->managerType_ = VOIP_PLAYBACK;
-    rendererInServer->status_ = I_STATUS_RELEASING;
+    g_rendererInServer->managerType_ = VOIP_PLAYBACK;
+    g_rendererInServer->status_ = I_STATUS_RELEASING;
 
-    EXPECT_TRUE(rendererInServer->Dump(dump));
+    EXPECT_TRUE(g_rendererInServer->Dump(dump));
 }
 
 /**
@@ -2995,13 +2995,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerDump_015, TestSize.Level1)
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerDump_016, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
     std::string dump="";
-    rendererInServer->managerType_ = VOIP_PLAYBACK;
-    rendererInServer->status_ = I_STATUS_RELEASED;
+    g_rendererInServer->managerType_ = VOIP_PLAYBACK;
+    g_rendererInServer->status_ = I_STATUS_RELEASED;
 
-    EXPECT_TRUE(rendererInServer->Dump(dump));
+    EXPECT_TRUE(g_rendererInServer->Dump(dump));
 }
 
 /**
@@ -3012,13 +3012,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerDump_016, TestSize.Level1)
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerDump_017, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
     std::string dump="";
-    rendererInServer->managerType_ = VOIP_PLAYBACK;
-    rendererInServer->status_ = static_cast<IStatus>(OUT_OF_STATUS);
+    g_rendererInServer->managerType_ = VOIP_PLAYBACK;
+    g_rendererInServer->status_ = static_cast<IStatus>(OUT_OF_STATUS);
 
-    EXPECT_TRUE(rendererInServer->Dump(dump));
+    EXPECT_TRUE(g_rendererInServer->Dump(dump));
 }
 
 /**
@@ -3029,14 +3029,14 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerDump_017, TestSize.Level1)
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerDump_018, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
     std::string dump="";
-    rendererInServer->Init();
-    rendererInServer->managerType_ = VOIP_PLAYBACK;
-    rendererInServer->status_ = I_STATUS_RELEASED;
+    g_rendererInServer->Init();
+    g_rendererInServer->managerType_ = VOIP_PLAYBACK;
+    g_rendererInServer->status_ = I_STATUS_RELEASED;
 
-    EXPECT_TRUE(rendererInServer->Dump(dump));
+    EXPECT_TRUE(g_rendererInServer->Dump(dump));
 }
 
 /**
@@ -3047,13 +3047,13 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerDump_018, TestSize.Level1)
  */
 HWTEST_F(RendererInServerUnitTest, RendererInServerDumpNormal_001, TestSize.Level1)
 {
-    EXPECT_NE(nullptr, rendererInServer);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
     std::string dump="";
-    rendererInServer->Init();
-    rendererInServer->managerType_ = VOIP_PLAYBACK;
+    g_rendererInServer->Init();
+    g_rendererInServer->managerType_ = VOIP_PLAYBACK;
 
-    EXPECT_FALSE(rendererInServer->DumpNormal(dump));
+    EXPECT_FALSE(g_rendererInServer->DumpNormal(dump));
 }
 
 /**
@@ -3067,39 +3067,39 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerStandByCheck_001, TestSize.Le
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo, DEVICE_TYPE_USB_HEADSET, AUDIO_FLAG_VOIP_DIRECT);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    ret = rendererInServer->Init();
-    EXPECT_EQ(PLAYBACK, rendererInServer->managerType_);
+    int32_t ret = g_rendererInServer->Init();
+    ret = g_rendererInServer->Init();
+    EXPECT_EQ(PLAYBACK, g_rendererInServer->managerType_);
     EXPECT_EQ(SUCCESS, ret);
 
-    rendererInServer->standByEnable_ = true;
-    rendererInServer->StandByCheck();
-    EXPECT_EQ(true, rendererInServer->standByEnable_);
-    rendererInServer->standByEnable_ = false;
-    rendererInServer->StandByCheck();
-    rendererInServer->standByEnable_ = false;
-    rendererInServer->standByCounter_ = 60;
-    rendererInServer->lastWriteTime_ = 1000000000;
-    rendererInServer->StandByCheck();
-    rendererInServer->standByEnable_ = false;
-    rendererInServer->managerType_ = DIRECT_PLAYBACK;
-    rendererInServer->standByCounter_ = 0;
-    rendererInServer->lastWriteTime_ = 0;
-    rendererInServer->StandByCheck();
+    g_rendererInServer->standByEnable_ = true;
+    g_rendererInServer->StandByCheck();
+    EXPECT_EQ(true, g_rendererInServer->standByEnable_);
+    g_rendererInServer->standByEnable_ = false;
+    g_rendererInServer->StandByCheck();
+    g_rendererInServer->standByEnable_ = false;
+    g_rendererInServer->standByCounter_ = 60;
+    g_rendererInServer->lastWriteTime_ = 1000000000;
+    g_rendererInServer->StandByCheck();
+    g_rendererInServer->standByEnable_ = false;
+    g_rendererInServer->managerType_ = DIRECT_PLAYBACK;
+    g_rendererInServer->standByCounter_ = 0;
+    g_rendererInServer->lastWriteTime_ = 0;
+    g_rendererInServer->StandByCheck();
 
-    rendererInServer->standByCounter_ = 400;
-    rendererInServer->lastWriteTime_ = 8000000000;
-    rendererInServer->offloadEnable_ = true;
-    ret = rendererInServer->ShouldEnableStandBy();
+    g_rendererInServer->standByCounter_ = 400;
+    g_rendererInServer->lastWriteTime_ = 8000000000;
+    g_rendererInServer->offloadEnable_ = true;
+    ret = g_rendererInServer->ShouldEnableStandBy();
     EXPECT_EQ(true, ret);
 
-    rendererInServer->standByCounter_ = 10;
-    rendererInServer->lastWriteTime_ = 8000000000;
-    rendererInServer->offloadEnable_ = false;
-    ret = rendererInServer->ShouldEnableStandBy();
+    g_rendererInServer->standByCounter_ = 10;
+    g_rendererInServer->lastWriteTime_ = 8000000000;
+    g_rendererInServer->offloadEnable_ = false;
+    ret = g_rendererInServer->ShouldEnableStandBy();
     EXPECT_EQ(false, ret);
 }
 
@@ -3114,17 +3114,17 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerUpdateWriteIndex_001, TestSiz
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo, DEVICE_TYPE_USB_HEADSET, AUDIO_FLAG_VOIP_DIRECT);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    ret = rendererInServer->Init();
-    EXPECT_EQ(PLAYBACK, rendererInServer->managerType_);
+    int32_t ret = g_rendererInServer->Init();
+    ret = g_rendererInServer->Init();
+    EXPECT_EQ(PLAYBACK, g_rendererInServer->managerType_);
     EXPECT_EQ(SUCCESS, ret);
-    rendererInServer->managerType_ = DIRECT_PLAYBACK;
-    rendererInServer->needForceWrite_ = 1;
-    rendererInServer->afterDrain = true;
-    ret = rendererInServer->UpdateWriteIndex();
+    g_rendererInServer->managerType_ = DIRECT_PLAYBACK;
+    g_rendererInServer->needForceWrite_ = 1;
+    g_rendererInServer->afterDrain = true;
+    ret = g_rendererInServer->UpdateWriteIndex();
     EXPECT_EQ(SUCCESS, ret);
 }
 
@@ -3139,14 +3139,14 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerOnWriteData_002, TestSize.Lev
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
         AudioChannelLayout::CH_LAYOUT_UNKNOWN);
     InitAudioProcessConfig(testStreamInfo, DEVICE_TYPE_USB_HEADSET, AUDIO_FLAG_VOIP_DIRECT);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
-    ret = rendererInServer->Init();
-    EXPECT_EQ(PLAYBACK, rendererInServer->managerType_);
+    int32_t ret = g_rendererInServer->Init();
+    ret = g_rendererInServer->Init();
+    EXPECT_EQ(PLAYBACK, g_rendererInServer->managerType_);
     EXPECT_EQ(SUCCESS, ret);
-    ret = rendererInServer->OnWriteData(4);
+    ret = g_rendererInServer->OnWriteData(4);
     EXPECT_EQ(SUCCESS, ret);
 }
 /**
@@ -3160,8 +3160,8 @@ HWTEST_F(RendererInServerUnitTest, RendererInServer_001, TestSize.Level1)
     AudioProcessConfig processConfig;
     processConfig.callerUid = 1013;
 
-    RendererInServer rendererInServer(processConfig, stateListener);
-    int ret = rendererInServer.InitBufferStatus();
+    RendererInServer g_rendererInServer(processConfig, stateListener);
+    int ret = g_rendererInServer.InitBufferStatus();
     ASSERT_EQ(ERR_ILLEGAL_STATE, ret);
 }
 /**
@@ -3175,10 +3175,10 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerStandByCheck_002, TestSize.Le
     AudioProcessConfig processConfig;
     processConfig.rendererInfo.streamUsage = StreamUsage::STREAM_USAGE_ULTRASONIC;
 
-    RendererInServer rendererInServer(processConfig, stateListener);
-    rendererInServer.standByEnable_ = true;
-    rendererInServer.StandByCheck();
-    EXPECT_EQ(true, rendererInServer.standByEnable_);
+    RendererInServer g_rendererInServer(processConfig, stateListener);
+    g_rendererInServer.standByEnable_ = true;
+    g_rendererInServer.StandByCheck();
+    EXPECT_EQ(true, g_rendererInServer.standByEnable_);
 }
 /**
  * @tc.name  : Test OnWriteData API
@@ -3189,11 +3189,11 @@ HWTEST_F(RendererInServerUnitTest, RendererInServerStandByCheck_002, TestSize.Le
 HWTEST_F(RendererInServerUnitTest, GetStandbyStatus_001, TestSize.Level1)
 {
     AudioProcessConfig processConfig;
-    RendererInServer rendererInServer(processConfig, stateListener);
-    rendererInServer.standByEnable_ = true;
+    RendererInServer g_rendererInServer(processConfig, stateListener);
+    g_rendererInServer.standByEnable_ = true;
     bool isStandby = false;
     int64_t enterStandbyTime = 0;
-    int ret = rendererInServer.GetStandbyStatus(isStandby, enterStandbyTime);
+    int ret = g_rendererInServer.GetStandbyStatus(isStandby, enterStandbyTime);
     EXPECT_EQ(ret, SUCCESS);
 }
 /**
@@ -3205,11 +3205,11 @@ HWTEST_F(RendererInServerUnitTest, GetStandbyStatus_001, TestSize.Level1)
 HWTEST_F(RendererInServerUnitTest, GetStandbyStatus_002, TestSize.Level1)
 {
     AudioProcessConfig processConfig;
-    RendererInServer rendererInServer(processConfig, stateListener);
-    rendererInServer.standByEnable_ = false;
+    RendererInServer g_rendererInServer(processConfig, stateListener);
+    g_rendererInServer.standByEnable_ = false;
     bool isStandby = false;
     int64_t enterStandbyTime = 0;
-    int ret = rendererInServer.GetStandbyStatus(isStandby, enterStandbyTime);
+    int ret = g_rendererInServer.GetStandbyStatus(isStandby, enterStandbyTime);
     EXPECT_EQ(ret, SUCCESS);
 }
 /**
@@ -3222,10 +3222,10 @@ HWTEST_F(RendererInServerUnitTest, IsInvalidBuffer_001, TestSize.Level1)
 {
     AudioProcessConfig processConfig;
     processConfig.streamInfo.format = SAMPLE_U8;
-    RendererInServer rendererInServer(processConfig, stateListener);
+    RendererInServer g_rendererInServer(processConfig, stateListener);
     uint8_t *buffer = nullptr;
     size_t bufferSize = 0;
-    int ret = rendererInServer.IsInvalidBuffer(buffer, bufferSize);
+    int ret = g_rendererInServer.IsInvalidBuffer(buffer, bufferSize);
     EXPECT_EQ(ret, false);
 }
 /**
@@ -3238,10 +3238,10 @@ HWTEST_F(RendererInServerUnitTest, IsInvalidBuffer_002, TestSize.Level1)
 {
     AudioProcessConfig processConfig;
     processConfig.streamInfo.format = SAMPLE_S16LE;
-    RendererInServer rendererInServer(processConfig, stateListener);
+    RendererInServer g_rendererInServer(processConfig, stateListener);
     uint8_t *buffer = nullptr;
     size_t bufferSize = 0;
-    int ret = rendererInServer.IsInvalidBuffer(buffer, bufferSize);
+    int ret = g_rendererInServer.IsInvalidBuffer(buffer, bufferSize);
     EXPECT_EQ(ret, false);
 }
 /**
@@ -3254,10 +3254,10 @@ HWTEST_F(RendererInServerUnitTest, IsInvalidBuffer_003, TestSize.Level1)
 {
     AudioProcessConfig processConfig;
     processConfig.streamInfo.format = SAMPLE_S24LE;
-    RendererInServer rendererInServer(processConfig, stateListener);
+    RendererInServer g_rendererInServer(processConfig, stateListener);
     uint8_t *buffer = nullptr;
     size_t bufferSize = 0;
-    int ret = rendererInServer.IsInvalidBuffer(buffer, bufferSize);
+    int ret = g_rendererInServer.IsInvalidBuffer(buffer, bufferSize);
     EXPECT_EQ(ret, false);
 }
 /**
@@ -3270,15 +3270,15 @@ HWTEST_F(RendererInServerUnitTest, WriteMuteDataSysEvent_001, TestSize.Level1)
 {
     AudioProcessConfig processConfig;
     processConfig.streamInfo.format = SAMPLE_U8;
-    RendererInServer rendererInServer(processConfig, stateListener);
-    rendererInServer.isInSilentState_ = 0;
+    RendererInServer g_rendererInServer(processConfig, stateListener);
+    g_rendererInServer.isInSilentState_ = 0;
     uint8_t buffer[10] = {0};
     size_t bufferSize = 10;
     bufferDesc.buffer = buffer;
     bufferDesc.bufLength = bufferSize;
 
-    int ret = rendererInServer.IsInvalidBuffer(buffer, bufferSize);
-    rendererInServer.WriteMuteDataSysEvent(bufferDesc);
+    int ret = g_rendererInServer.IsInvalidBuffer(buffer, bufferSize);
+    g_rendererInServer.WriteMuteDataSysEvent(bufferDesc);
     EXPECT_EQ(ret, true);
 }
 /**
@@ -3291,15 +3291,15 @@ HWTEST_F(RendererInServerUnitTest, WriteMuteDataSysEvent_002, TestSize.Level1)
 {
     AudioProcessConfig processConfig;
     processConfig.streamInfo.format = SAMPLE_U8;
-    RendererInServer rendererInServer(processConfig, stateListener);
-    rendererInServer.startMuteTime_ = 1;
-    rendererInServer.isInSilentState_ = 1;
+    RendererInServer g_rendererInServer(processConfig, stateListener);
+    g_rendererInServer.startMuteTime_ = 1;
+    g_rendererInServer.isInSilentState_ = 1;
     uint8_t buffer[10] = {0};
     size_t bufferSize = 10;
     bufferDesc.buffer = buffer;
     bufferDesc.bufLength = bufferSize;
-    int ret = rendererInServer.IsInvalidBuffer(buffer, bufferSize);
-    rendererInServer.WriteMuteDataSysEvent(bufferDesc);
+    int ret = g_rendererInServer.IsInvalidBuffer(buffer, bufferSize);
+    g_rendererInServer.WriteMuteDataSysEvent(bufferDesc);
     EXPECT_EQ(ret, true);
 }
 /**
@@ -3312,15 +3312,15 @@ HWTEST_F(RendererInServerUnitTest, WriteMuteDataSysEvent_003, TestSize.Level1)
 {
     AudioProcessConfig processConfig;
     processConfig.streamInfo.format = SAMPLE_U8;
-    RendererInServer rendererInServer(processConfig, stateListener);
-    rendererInServer.startMuteTime_ = 1;
-    rendererInServer.isInSilentState_ = 1;
+    RendererInServer g_rendererInServer(processConfig, stateListener);
+    g_rendererInServer.startMuteTime_ = 1;
+    g_rendererInServer.isInSilentState_ = 1;
     uint8_t buffer[10] = {0};
     size_t bufferSize = 10;
     bufferDesc.buffer = buffer;
     bufferDesc.bufLength = bufferSize;
-    int ret = rendererInServer.IsInvalidBuffer(buffer, bufferSize);
-    rendererInServer.WriteMuteDataSysEvent(bufferDesc);
+    int ret = g_rendererInServer.IsInvalidBuffer(buffer, bufferSize);
+    g_rendererInServer.WriteMuteDataSysEvent(bufferDesc);
     EXPECT_EQ(ret, true);
 }
 /**
@@ -3333,12 +3333,12 @@ HWTEST_F(RendererInServerUnitTest, GetLatency_002, TestSize.Level1)
 {
     processConfig.deviceType = DEVICE_TYPE_INVALID;
     processConfig.rendererInfo.rendererFlags = AUDIO_FLAG_MMAP;
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
-    rendererInServer->managerType_ = PLAYBACK;
-    rendererInServer->Init();
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
+    g_rendererInServer->managerType_ = PLAYBACK;
+    g_rendererInServer->Init();
     uint64_t latency = TEST_LATENCY;
-    int32_t ret = rendererInServer->GetLatency(latency);
+    int32_t ret = g_rendererInServer->GetLatency(latency);
 
     EXPECT_EQ(SUCCESS, ret);
 }
@@ -3352,14 +3352,14 @@ HWTEST_F(RendererInServerUnitTest, SetAudioEffectMode_002, TestSize.Level1)
 {
     processConfig.deviceType = DEVICE_TYPE_INVALID;
     processConfig.rendererInfo.rendererFlags = AUDIO_FLAG_MMAP;
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
-    rendererInServer->isDualToneEnabled_ = true;
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
+    g_rendererInServer->isDualToneEnabled_ = true;
 
-    rendererInServer->managerType_ = DIRECT_PLAYBACK;
-    rendererInServer->Init();
+    g_rendererInServer->managerType_ = DIRECT_PLAYBACK;
+    g_rendererInServer->Init();
     int32_t effectMode = TEST_EFFECTMODE;
-    int32_t ret = rendererInServer->SetAudioEffectMode(effectMode);
+    int32_t ret = g_rendererInServer->SetAudioEffectMode(effectMode);
 
     EXPECT_EQ(SUCCESS, ret);
 }
@@ -3375,16 +3375,16 @@ HWTEST_F(RendererInServerUnitTest, GetLastAudioDuration_001, TestSize.Level1)
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, MONO,
         AudioChannelLayout::CH_LAYOUT_MONO);
     InitAudioProcessConfig(testStreamInfo, DEVICE_TYPE_USB_HEADSET, AUDIO_USAGE_NORMAL);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    rendererInServer->lastStopTime_ = 1;
-    rendererInServer->lastStartTime_ = 2;
-    int64_t result = rendererInServer->GetLastAudioDuration();
+    g_rendererInServer->lastStopTime_ = 1;
+    g_rendererInServer->lastStartTime_ = 2;
+    int64_t result = g_rendererInServer->GetLastAudioDuration();
     EXPECT_EQ(result, -1);
 
-    rendererInServer->lastStopTime_ = 3;
-    result = rendererInServer->GetLastAudioDuration();
+    g_rendererInServer->lastStopTime_ = 3;
+    result = g_rendererInServer->GetLastAudioDuration();
     EXPECT_EQ(result, 1);
 }
 
@@ -3399,21 +3399,21 @@ HWTEST_F(RendererInServerUnitTest, HandleOperationStarted_001, TestSize.Level1)
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, MONO,
         AudioChannelLayout::CH_LAYOUT_MONO);
     InitAudioProcessConfig(testStreamInfo, DEVICE_TYPE_USB_HEADSET, AUDIO_USAGE_NORMAL);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
 
-    int32_t ret = rendererInServer->Init();
+    int32_t ret = g_rendererInServer->Init();
     EXPECT_EQ(ret, SUCCESS);
 
-    ret = rendererInServer->ConfigServerBuffer();
+    ret = g_rendererInServer->ConfigServerBuffer();
     EXPECT_EQ(ret, SUCCESS);
 
-    rendererInServer->standByEnable_ = true;
-    rendererInServer->HandleOperationStarted();
-    EXPECT_EQ(rendererInServer->status_, I_STATUS_STARTED);
+    g_rendererInServer->standByEnable_ = true;
+    g_rendererInServer->HandleOperationStarted();
+    EXPECT_EQ(g_rendererInServer->status_, I_STATUS_STARTED);
 
-    rendererInServer->isHWDecodingType_ = true;
-    ret = rendererInServer->ConfigServerBuffer();
+    g_rendererInServer->isHWDecodingType_ = true;
+    ret = g_rendererInServer->ConfigServerBuffer();
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -3428,11 +3428,11 @@ HWTEST_F(RendererInServerUnitTest, SetSourceDuration_001, TestSize.Level1)
     AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, MONO,
         AudioChannelLayout::CH_LAYOUT_MONO);
     InitAudioProcessConfig(testStreamInfo, DEVICE_TYPE_USB_HEADSET, AUDIO_USAGE_NORMAL);
-    rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
-    EXPECT_NE(nullptr, rendererInServer);
+    g_rendererInServer = std::make_shared<RendererInServer>(processConfig, streamListener);
+    ASSERT_NE(nullptr, g_rendererInServer);
     int64_t duration = 0;
 
-    int32_t ret = rendererInServer->SetSourceDuration(duration);
+    int32_t ret = g_rendererInServer->SetSourceDuration(duration);
     EXPECT_EQ(ret, SUCCESS);
 }
 } // namespace AudioStandard

@@ -54,7 +54,7 @@ HWTEST_F(AudioServerDumpUnitTest, AudioServerOnTimeOut_001, TestSize.Level1)
     ASSERT_EQ(res, AUDIO_DUMP_SUCCESS) << "Initialize failed, server may not start!";
     audioServerDump.OnTimeOut();
 
-    EXPECT_NE(nullptr, audioServerDump.mainLoop);
+    ASSERT_NE(nullptr, audioServerDump.mainLoop);
 }
 
 /**
@@ -482,8 +482,8 @@ HWTEST_F(AudioServerDumpUnitTest, AudioServerAudioDataDump_002, TestSize.Level1)
     int32_t res = audioServerDump.Initialize();
     ASSERT_EQ(res, AUDIO_DUMP_SUCCESS) << "Initialize failed, server may not start!";
     audioServerDump.AudioDataDump(dumpString, argQue);
-    EXPECT_NE(nullptr, audioServerDump.mainLoop);
-    EXPECT_NE(nullptr, audioServerDump.context);
+    ASSERT_NE(nullptr, audioServerDump.mainLoop);
+    ASSERT_NE(nullptr, audioServerDump.context);
 }
 
 /**
@@ -502,7 +502,7 @@ HWTEST_F(AudioServerDumpUnitTest, AudioServerAudioDataDump_003, TestSize.Level1)
     ASSERT_EQ(res, AUDIO_DUMP_SUCCESS) << "Initialize failed, server may not start!";
     audioServerDump.mainLoop = nullptr;
     audioServerDump.AudioDataDump(dumpString, argQue);
-    EXPECT_NE(nullptr, audioServerDump.context);
+    ASSERT_NE(nullptr, audioServerDump.context);
 }
 
 /**
@@ -521,7 +521,7 @@ HWTEST_F(AudioServerDumpUnitTest, AudioServerAudioDataDump_004, TestSize.Level1)
     ASSERT_EQ(res, AUDIO_DUMP_SUCCESS) << "Initialize failed, server may not start!";
     audioServerDump.context = nullptr;
     audioServerDump.AudioDataDump(dumpString, argQue);
-    EXPECT_NE(nullptr, audioServerDump.mainLoop);
+    ASSERT_NE(nullptr, audioServerDump.mainLoop);
 }
 
 #ifdef TEMP_DISABLE
@@ -537,7 +537,7 @@ HWTEST_F(AudioServerDumpUnitTest, AudioServerResetPAAudioDump_001, TestSize.Leve
 
     int32_t res = audioServerDump.Initialize();
     ASSERT_EQ(res, AUDIO_DUMP_SUCCESS) << "Initialize failed, server may not start!";
-    EXPECT_NE(nullptr, audioServerDump.mainLoop);
+    ASSERT_NE(nullptr, audioServerDump.mainLoop);
     EXPECT_TRUE(audioServerDump.isMainLoopStarted_);
     audioServerDump.ResetPAAudioDump();
     EXPECT_EQ(nullptr, audioServerDump.mainLoop);
@@ -574,7 +574,7 @@ HWTEST_F(AudioServerDumpUnitTest, AudioServerResetPAAudioDump_003, TestSize.Leve
 
     int32_t res = audioServerDump.Initialize();
     ASSERT_EQ(res, AUDIO_DUMP_SUCCESS) << "Initialize failed, server may not start!";
-    EXPECT_NE(nullptr, audioServerDump.mainLoop);
+    ASSERT_NE(nullptr, audioServerDump.mainLoop);
     EXPECT_TRUE(audioServerDump.isMainLoopStarted_);
     audioServerDump.mainLoop = nullptr;
     audioServerDump.ResetPAAudioDump();
@@ -593,7 +593,7 @@ HWTEST_F(AudioServerDumpUnitTest, AudioServerResetPAAudioDump_004, TestSize.Leve
 
     int32_t res = audioServerDump.Initialize();
     ASSERT_EQ(res, AUDIO_DUMP_SUCCESS) << "Initialize failed, server may not start!";
-    EXPECT_NE(nullptr, audioServerDump.mainLoop);
+    ASSERT_NE(nullptr, audioServerDump.mainLoop);
     EXPECT_TRUE(audioServerDump.isMainLoopStarted_);
     audioServerDump.isMainLoopStarted_ = false;
     audioServerDump.ResetPAAudioDump();
@@ -613,7 +613,7 @@ HWTEST_F(AudioServerDumpUnitTest, AudioServerResetPAAudioDump_005, TestSize.Leve
 
     int32_t res = audioServerDump.Initialize();
     ASSERT_EQ(res, AUDIO_DUMP_SUCCESS) << "Initialize failed, server may not start!";
-    EXPECT_NE(nullptr, audioServerDump.context);
+    ASSERT_NE(nullptr, audioServerDump.context);
     EXPECT_TRUE(audioServerDump.isContextConnected_);
     audioServerDump.ResetPAAudioDump();
     EXPECT_EQ(nullptr, audioServerDump.context);
@@ -633,7 +633,7 @@ HWTEST_F(AudioServerDumpUnitTest, AudioServerResetPAAudioDump_006, TestSize.Leve
     int32_t res = audioServerDump.Initialize();
     ASSERT_EQ(res, AUDIO_DUMP_SUCCESS) << "Initialize failed, server may not start!";
     audioServerDump.isContextConnected_ = false;
-    EXPECT_NE(nullptr, audioServerDump.context);
+    ASSERT_NE(nullptr, audioServerDump.context);
     EXPECT_FALSE(audioServerDump.isContextConnected_);
     audioServerDump.ResetPAAudioDump();
 }

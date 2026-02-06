@@ -185,11 +185,11 @@ HWTEST_F(DirectPlayBackEngineUnitTest, DirectPlayBackEngine_004, TestSize.Level2
 HWTEST_F(DirectPlayBackEngineUnitTest, DirectPlayBackEngine_005, TestSize.Level2)
 {
     auto enginePtr = std::make_shared<DirectPlayBackEngine>();
-    EXPECT_NE(enginePtr, nullptr);
+    ASSERT_NE(enginePtr, nullptr);
 
     AudioProcessConfig configRet;
     enginePtr->stream_ = std::make_shared<ProRendererStreamImpl>(configRet, true);
-    EXPECT_NE(enginePtr->stream_, nullptr);
+    ASSERT_NE(enginePtr->stream_, nullptr);
     enginePtr->MixStreams();
 
     enginePtr->stream_ = nullptr;
@@ -205,11 +205,11 @@ HWTEST_F(DirectPlayBackEngineUnitTest, DirectPlayBackEngine_005, TestSize.Level2
 HWTEST_F(DirectPlayBackEngineUnitTest, DirectPlayBackEngine_006, TestSize.Level2)
 {
     auto enginePtr = std::make_shared<DirectPlayBackEngine>();
-    EXPECT_NE(enginePtr, nullptr);
+    ASSERT_NE(enginePtr, nullptr);
 
     AudioProcessConfig config;
     enginePtr->stream_ = std::make_shared<ProRendererStreamImpl>(config, true);
-    EXPECT_NE(enginePtr->stream_, nullptr);
+    ASSERT_NE(enginePtr->stream_, nullptr);
     enginePtr->MixStreams();
 
     enginePtr->MixStreams();
@@ -250,7 +250,7 @@ HWTEST_F(DirectPlayBackEngineUnitTest, DirectPlayBackEngine_007, TestSize.Level2
 HWTEST_F(DirectPlayBackEngineUnitTest, DirectPlayBackEngine_008, TestSize.Level2)
 {
     auto enginePtr = std::make_shared<DirectPlayBackEngine>();
-    EXPECT_NE(enginePtr, nullptr);
+    ASSERT_NE(enginePtr, nullptr);
 
     AudioStreamInfo streamInfo;
     enginePtr->isInit_ = false;
@@ -272,7 +272,7 @@ HWTEST_F(DirectPlayBackEngineUnitTest, DirectPlayBackEngine_008, TestSize.Level2
 HWTEST_F(DirectPlayBackEngineUnitTest, DirectPlayBackEngine_009, TestSize.Level2)
 {
     auto enginePtr = std::make_shared<DirectPlayBackEngine>();
-    EXPECT_NE(enginePtr, nullptr);
+    ASSERT_NE(enginePtr, nullptr);
 
     AudioStreamInfo streamInfo;
     enginePtr->isInit_ = true;
@@ -291,7 +291,7 @@ HWTEST_F(DirectPlayBackEngineUnitTest, DirectPlayBackEngine_009, TestSize.Level2
 HWTEST_F(DirectPlayBackEngineUnitTest, DirectPlayBackEngine_010, TestSize.Level2)
 {
     auto enginePtr = std::make_shared<DirectPlayBackEngine>();
-    EXPECT_NE(enginePtr, nullptr);
+    ASSERT_NE(enginePtr, nullptr);
 
     AudioStreamInfo streamInfo;
     streamInfo.channels = AudioChannel::STEREO;
@@ -374,7 +374,7 @@ HWTEST_F(DirectPlayBackEngineUnitTest, DirectPlayBackEngine_012, TestSize.Level2
 HWTEST_F(DirectPlayBackEngineUnitTest, DirectPlayBackEngine_013, TestSize.Level2)
 {
     auto enginePtr = std::make_shared<DirectPlayBackEngine>();
-    EXPECT_NE(enginePtr, nullptr);
+    ASSERT_NE(enginePtr, nullptr);
 
     enginePtr->renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER, HDI_ID_TYPE_HWDECODE,
         HDI_ID_INFO_DEFAULT, true);

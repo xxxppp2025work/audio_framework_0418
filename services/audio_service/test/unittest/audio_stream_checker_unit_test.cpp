@@ -63,6 +63,7 @@ HWTEST(AudioStreamCheckerTest, InitCheckerTest_001, TestSize.Level1)
     AudioProcessConfig cfg;
     DataTransferMonitorParam para;
     std::shared_ptr<AudioStreamChecker> checker = std::make_shared<AudioStreamChecker>(cfg);
+    ASSERT_TRUE(checker != nullptr);
     checker->InitChecker(para, 100000, 100000);
     checker->InitChecker(para, 100000, 100000);
     int32_t size = checker->checkParaVector_.size();
@@ -79,6 +80,7 @@ HWTEST(AudioStreamCheckerTest, RecordFrame_001, TestSize.Level1)
     AudioProcessConfig cfg;
     DataTransferMonitorParam para;
     std::shared_ptr<AudioStreamChecker> checker = std::make_shared<AudioStreamChecker>(cfg);
+    ASSERT_TRUE(checker != nullptr);
     checker->InitChecker(para, 100000, 100000);
     checker->RecordMuteFrame();
     int32_t num = checker->checkParaVector_[0].muteFrameNum;
@@ -101,6 +103,7 @@ HWTEST(AudioStreamCheckerTest, GetAppUid_001, TestSize.Level1)
     AudioProcessConfig cfg;
     cfg.appInfo.appUid = 20002000;
     std::shared_ptr<AudioStreamChecker> checker = std::make_shared<AudioStreamChecker>(cfg);
+    ASSERT_TRUE(checker != nullptr);
     int32_t uid = checker->GetAppUid();
     EXPECT_EQ(uid, 20002000);
 }
@@ -115,6 +118,7 @@ HWTEST(AudioStreamCheckerTest, DeleteCheckerPara_001, TestSize.Level1)
     AudioProcessConfig cfg;
     DataTransferMonitorParam para;
     std::shared_ptr<AudioStreamChecker> checker = std::make_shared<AudioStreamChecker>(cfg);
+    ASSERT_TRUE(checker != nullptr);
     checker->InitChecker(para, 100000, 100000);
     checker->DeleteCheckerPara(100000, 100000);
     int32_t size = checker->checkParaVector_.size();
@@ -134,6 +138,7 @@ HWTEST(AudioStreamCheckerTest, MonitorCheckFrame_001, TestSize.Level1)
     para.timeInterval = 0;
     para.badFramesRatio = 50;
     std::shared_ptr<AudioStreamChecker> checker = std::make_shared<AudioStreamChecker>(cfg);
+    ASSERT_TRUE(checker != nullptr);
     checker->InitChecker(para, 100000, 100000);
     checker->RecordMuteFrame();
     checker->RecordNormalFrame();
@@ -155,6 +160,7 @@ HWTEST(AudioStreamCheckerTest, MonitorCheckFrame_002, TestSize.Level1)
     para.timeInterval = 0;
     para.badFramesRatio = 50;
     std::shared_ptr<AudioStreamChecker> checker = std::make_shared<AudioStreamChecker>(cfg);
+    ASSERT_TRUE(checker != nullptr);
     checker->InitChecker(para, 100000, 100000);
     for (int i = 0; i < 4; i++) {
         checker->RecordNormalFrame();
@@ -177,6 +183,7 @@ HWTEST(AudioStreamCheckerTest, MonitorCheckFrame_003, TestSize.Level1)
     para.timeInterval = 0;
     para.badFramesRatio = 50;
     std::shared_ptr<AudioStreamChecker> checker = std::make_shared<AudioStreamChecker>(cfg);
+    ASSERT_TRUE(checker != nullptr);
     checker->InitChecker(para, 100000, 100000);
     checker->RecordMuteFrame();
     checker->RecordNormalFrame();
@@ -202,6 +209,7 @@ HWTEST(AudioStreamCheckerTest, MonitorOnAllCallback_001, TestSize.Level1)
     para.timeInterval = 2000000000;
     para.badFramesRatio = 50;
     std::shared_ptr<AudioStreamChecker> checker = std::make_shared<AudioStreamChecker>(cfg);
+    ASSERT_TRUE(checker != nullptr);
     checker->InitChecker(para, 100000, 100000);
     checker->MonitorOnAllCallback(AUDIO_STREAM_START, false);
     int32_t size = checker->checkParaVector_.size();
@@ -221,6 +229,7 @@ HWTEST(AudioStreamCheckerTest, MonitorOnAllCallback_002, TestSize.Level1)
     para.timeInterval = 2000000000;
     para.badFramesRatio = 50;
     std::shared_ptr<AudioStreamChecker> checker = std::make_shared<AudioStreamChecker>(cfg);
+    ASSERT_TRUE(checker != nullptr);
     checker->InitChecker(para, 100000, 100000);
     checker->MonitorOnAllCallback(DATA_TRANS_RESUME, true);
     int32_t size = checker->checkParaVector_.size();
@@ -240,6 +249,7 @@ HWTEST(AudioStreamCheckerTest, MonitorOnAllCallback_003, TestSize.Level1)
     para.timeInterval = 2000000000;
     para.badFramesRatio = 50;
     std::shared_ptr<AudioStreamChecker> checker = std::make_shared<AudioStreamChecker>(cfg);
+    ASSERT_TRUE(checker != nullptr);
     checker->InitChecker(para, 100000, 100000);
     checker->monitorSwitch_ = false;
     checker->MonitorOnAllCallback(DATA_TRANS_RESUME, true);
@@ -260,6 +270,7 @@ HWTEST(AudioStreamCheckerTest, OnRemoteAppDied_001, TestSize.Level1)
     para.timeInterval = 2000000000;
     para.badFramesRatio = 50;
     std::shared_ptr<AudioStreamChecker> checker = std::make_shared<AudioStreamChecker>(cfg);
+    ASSERT_TRUE(checker != nullptr);
     checker->InitChecker(para, 100000, 100000);
     checker->OnRemoteAppDied(100000);
     int size = checker->checkParaVector_.size();
@@ -300,6 +311,7 @@ HWTEST(AudioStreamCheckerTest, MonitorCheckFrameSub_002, TestSize.Level1)
     para.timeInterval = 2000000000;
     para.badFramesRatio = 50;
     std::shared_ptr<AudioStreamChecker> checker = std::make_shared<AudioStreamChecker>(cfg);
+    ASSERT_TRUE(checker != nullptr);
     checker->InitChecker(para, 100000, 100000);
     CheckerParam checkerPara;
     checkerPara.hasInitCheck = true;

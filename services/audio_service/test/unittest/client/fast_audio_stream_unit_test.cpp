@@ -227,6 +227,7 @@ HWTEST_F(FastSystemStreamUnitTest, GetVolume_001, TestSize.Level1)
     fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
 
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest GetVolume_001 start");
+    ASSERT_TRUE(fastAudioStream != nullptr);
     fastAudioStream->silentModeAndMixWithOthers_ = true;
     float result = fastAudioStream->GetVolume();
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest GetVolume_001 result:%{public}f", result);
@@ -246,6 +247,7 @@ HWTEST_F(FastSystemStreamUnitTest, SetVolume_001, TestSize.Level1)
     fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
 
     float volume = 0.5f;
+    ASSERT_TRUE(fastAudioStream != nullptr);
     fastAudioStream->silentModeAndMixWithOthers_ = true;
     int32_t result = fastAudioStream->SetVolume(volume);
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest SetVolume_001 result:%{public}d", result);
@@ -266,6 +268,7 @@ HWTEST_F(FastSystemStreamUnitTest, SetSilentModeAndMixWithOthers_001, TestSize.L
     fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
 
     bool on = false;
+    ASSERT_TRUE(fastAudioStream != nullptr);
     fastAudioStream->silentModeAndMixWithOthers_ = false;
     fastAudioStream->SetSilentModeAndMixWithOthers(on);
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest SetSilentModeAndMixWithOthers_001 -1");
@@ -293,7 +296,7 @@ HWTEST_F(FastSystemStreamUnitTest, GetSwitchInfo_001, TestSize.Level4)
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest GetSwitchInfo_001 start");
     int32_t appUid = static_cast<int32_t>(getuid());
     auto fastAudioStream = std::make_shared<MockFastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
-    EXPECT_NE(fastAudioStream, nullptr);
+    ASSERT_TRUE(fastAudioStream != nullptr);
     EXPECT_CALL(*fastAudioStream, GetDuckVolume()).WillRepeatedly(testing::Return(0.2));
 
     IAudioStream::SwitchInfo info;
@@ -313,7 +316,7 @@ HWTEST_F(FastSystemStreamUnitTest, GetSwitchInfo_002, TestSize.Level1)
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest GetSwitchInfo_002 start");
     int32_t appUid = static_cast<int32_t>(getuid());
     auto fastAudioStream = std::make_shared<MockFastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
-    EXPECT_NE(fastAudioStream, nullptr);
+    ASSERT_TRUE(fastAudioStream != nullptr);
     EXPECT_CALL(*fastAudioStream, GetDuckVolume()).WillRepeatedly(testing::Return(0.2));
 
     std::shared_ptr<AudioRendererWriteCallback> spkCallback = std::make_shared<AudioRendererWriteCallbackTest>();
@@ -345,7 +348,7 @@ HWTEST_F(FastSystemStreamUnitTest, GetSwitchInfo_003, TestSize.Level4)
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest GetSwitchInfo_001 start");
     int32_t appUid = static_cast<int32_t>(getuid());
     auto fastAudioStream = std::make_shared<MockFastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
-    EXPECT_NE(fastAudioStream, nullptr);
+    ASSERT_TRUE(fastAudioStream != nullptr);
     EXPECT_CALL(*fastAudioStream, GetDuckVolume()).WillRepeatedly(testing::Return(0.2));
 
     IAudioStream::SwitchInfo info;
@@ -373,6 +376,7 @@ HWTEST_F(FastSystemStreamUnitTest, UpdatePlaybackCaptureConfig_001, TestSize.Lev
     std::shared_ptr<FastAudioStream> fastAudioStream;
     fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
     int32_t res = 0;
+    ASSERT_TRUE(fastAudioStream != nullptr);
     res = fastAudioStream->UpdatePlaybackCaptureConfig(config);
     EXPECT_EQ(res, ERR_NOT_SUPPORTED);
 }
@@ -390,6 +394,7 @@ HWTEST_F(FastSystemStreamUnitTest, GetAudioPipeType_001, TestSize.Level1)
     AudioPipeType pipeType;
     std::shared_ptr<FastAudioStream> fastAudioStream;
     fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+    ASSERT_TRUE(fastAudioStream != nullptr);
     fastAudioStream->GetAudioPipeType(pipeType);
     AudioStreamType audioStreamType = STREAM_DEFAULT;
     int32_t res = fastAudioStream->SetAudioStreamType(audioStreamType);
@@ -425,6 +430,7 @@ HWTEST_F(FastSystemStreamUnitTest, SetMute_001, TestSize.Level1)
     int32_t appUid = static_cast<int32_t>(getuid());
     std::shared_ptr<FastAudioStream> fastAudioStream;
     fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+    ASSERT_TRUE(fastAudioStream != nullptr);
     int32_t res = fastAudioStream->SetMute(false, StateChangeCmdType::CMD_FROM_CLIENT);
     EXPECT_EQ(res, ERR_OPERATION_FAILED);
 }
@@ -441,6 +447,7 @@ HWTEST_F(FastSystemStreamUnitTest, SetBackMute_001, TestSize.Level1)
     int32_t appUid = static_cast<int32_t>(getuid());
     std::shared_ptr<FastAudioStream> fastAudioStream;
     fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+    ASSERT_TRUE(fastAudioStream != nullptr);
     int32_t res = fastAudioStream->SetBackMute(false);
     EXPECT_EQ(res, SUCCESS);
 }
@@ -457,6 +464,7 @@ HWTEST_F(FastSystemStreamUnitTest, SetRenderMode_001, TestSize.Level1)
     int32_t appUid = static_cast<int32_t>(getuid());
     std::shared_ptr<FastAudioStream> fastAudioStream;
     fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+    ASSERT_TRUE(fastAudioStream != nullptr);
     AudioRenderMode renderMode = RENDER_MODE_CALLBACK;
     int32_t res = fastAudioStream->SetRenderMode(renderMode);
     EXPECT_EQ(res, SUCCESS);
@@ -475,6 +483,7 @@ HWTEST_F(FastSystemStreamUnitTest, GetCaptureMode_001, TestSize.Level1)
     std::shared_ptr<FastAudioStream> fastAudioStream;
     fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
     AudioCaptureMode captureMode;
+    ASSERT_TRUE(fastAudioStream != nullptr);
     captureMode = fastAudioStream->GetCaptureMode();
     EXPECT_EQ(captureMode, CAPTURE_MODE_CALLBACK);
 }
@@ -491,6 +500,7 @@ HWTEST_F(FastSystemStreamUnitTest, SetLowPowerVolume_001, TestSize.Level1)
     int32_t appUid = static_cast<int32_t>(getuid());
     std::shared_ptr<FastAudioStream> fastAudioStream;
     fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+    ASSERT_TRUE(fastAudioStream != nullptr);
     int32_t res = fastAudioStream->SetLowPowerVolume(1.0f);
     EXPECT_EQ(res, SUCCESS);
     float volume = fastAudioStream->GetLowPowerVolume();
@@ -511,6 +521,7 @@ HWTEST_F(FastSystemStreamUnitTest, SetOffloadMode_001, TestSize.Level1)
     int32_t appUid = static_cast<int32_t>(getuid());
     std::shared_ptr<FastAudioStream> fastAudioStream;
     fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+    ASSERT_TRUE(fastAudioStream != nullptr);
     int32_t res = fastAudioStream->SetOffloadMode(0, true);
     EXPECT_EQ(res, ERR_NOT_SUPPORTED);
     res = fastAudioStream->UnsetOffloadMode();
@@ -530,6 +541,7 @@ HWTEST_F(FastSystemStreamUnitTest, SetAudioEffectMode_001, TestSize.Level1)
     std::shared_ptr<FastAudioStream> fastAudioStream;
     fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
     AudioEffectMode effectMode = EFFECT_NONE;
+    ASSERT_TRUE(fastAudioStream != nullptr);
     int32_t res = fastAudioStream->SetAudioEffectMode(effectMode);
     EXPECT_EQ(res, ERR_NOT_SUPPORTED);
 }
@@ -546,6 +558,7 @@ HWTEST_F(FastSystemStreamUnitTest, GetFramesWritten_001, TestSize.Level1)
     int32_t appUid = static_cast<int32_t>(getuid());
     std::shared_ptr<FastAudioStream> fastAudioStream;
     fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+    ASSERT_TRUE(fastAudioStream != nullptr);
     int32_t res = fastAudioStream->GetFramesWritten();
     EXPECT_EQ(res, -1);
     res = fastAudioStream->GetFramesRead();
@@ -564,6 +577,7 @@ HWTEST_F(FastSystemStreamUnitTest, SetSpeed_001, TestSize.Level1)
     int32_t appUid = static_cast<int32_t>(getuid());
     std::shared_ptr<FastAudioStream> fastAudioStream;
     fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+    ASSERT_TRUE(fastAudioStream != nullptr);
     int32_t res = fastAudioStream->SetSpeed(1.0f);
     EXPECT_EQ(res, ERR_OPERATION_FAILED);
     float ret = fastAudioStream->GetSpeed();
@@ -582,6 +596,7 @@ HWTEST_F(FastSystemStreamUnitTest, SetPitch_001, TestSize.Level1)
     int32_t appUid = static_cast<int32_t>(getuid());
     std::shared_ptr<FastAudioStream> fastAudioStream;
     fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+    ASSERT_TRUE(fastAudioStream != nullptr);
     int32_t res = fastAudioStream->SetPitch(1.0f);
     EXPECT_EQ(res, ERR_OPERATION_FAILED);
 }
@@ -598,6 +613,7 @@ HWTEST_F(FastSystemStreamUnitTest, FlushAudioStream_001, TestSize.Level1)
     int32_t appUid = static_cast<int32_t>(getuid());
     std::shared_ptr<FastAudioStream> fastAudioStream;
     fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+    ASSERT_TRUE(fastAudioStream != nullptr);
     bool res = fastAudioStream->FlushAudioStream();
     EXPECT_EQ(res, true);
     res = fastAudioStream->DrainAudioStream(true);
@@ -618,6 +634,7 @@ HWTEST_F(FastSystemStreamUnitTest, SetAndGetCallback_001, TestSize.Level1)
     fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
 
     std::shared_ptr<RendererPeriodPositionCallback> rendererPeriodPositionCallback = nullptr;
+    ASSERT_TRUE(fastAudioStream != nullptr);
     fastAudioStream->SetRendererPeriodPositionCallback(0, rendererPeriodPositionCallback);
     fastAudioStream->UnsetRendererPeriodPositionCallback();
 
@@ -650,6 +667,7 @@ HWTEST_F(FastSystemStreamUnitTest, SetAudioStreamInfo_001, TestSize.Level1)
     std::shared_ptr<FastAudioStream> fastAudioStream;
     fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
     std::shared_ptr<AudioClientTracker> proxyObj;
+    ASSERT_TRUE(fastAudioStream != nullptr);
     fastAudioStream->state_ = PREPARED;
     AudioStreamParams info;
     int32_t res = fastAudioStream->SetAudioStreamInfo(info, proxyObj);
@@ -675,6 +693,7 @@ HWTEST_F(FastSystemStreamUnitTest, SetAudioStreamInfo_002, TestSize.Level1)
     info.samplingRate = AudioSamplingRate::SAMPLE_RATE_48000;
     info.channels = AudioChannel::MONO;
     info.channelLayout = AudioChannelLayout::CH_LAYOUT_MONO;
+    ASSERT_TRUE(fastAudioStream != nullptr);
     int32_t res = fastAudioStream->SetAudioStreamInfo(info, proxyObj);
     EXPECT_NE(res, SUCCESS);
     auto ret = fastAudioStream->RestoreAudioStream(true);
@@ -701,6 +720,7 @@ HWTEST_F(FastSystemStreamUnitTest, RestoreAudioStream_001, TestSize.Level1)
     info.channels = AudioChannel::MONO;
     info.channelLayout = AudioChannelLayout::CH_LAYOUT_MONO;
     std::shared_ptr<AudioClientTracker> proxyObj = std::make_shared<AudioClientTrackerTest>();
+    ASSERT_TRUE(fastAudioStream != nullptr);
     fastAudioStream->proxyObj_ = proxyObj;
     fastAudioStream->streamInfo_ = info;
     fastAudioStream->state_ = RUNNING;
@@ -735,6 +755,7 @@ HWTEST_F(FastSystemStreamUnitTest, InitializeAudioProcessConfig_001, TestSize.Le
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest InitializeAudioProcessConfig_001 start");
     AudioProcessConfig config;
     AudioStreamParams info;
+    ASSERT_TRUE(fastAudioStream != nullptr);
     fastAudioStream->eMode_ = static_cast<AudioMode>(-1);
     auto result = fastAudioStream->InitializeAudioProcessConfig(config, info);
     EXPECT_EQ(result, ERR_INVALID_OPERATION);
@@ -753,6 +774,7 @@ HWTEST_F(FastSystemStreamUnitTest, InitializeAudioProcessConfig_002, TestSize.Le
     fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
     AudioRendererInfo rendererInfo;
     rendererInfo.isVirtualKeyboard = true;
+    ASSERT_TRUE(fastAudioStream != nullptr);
     fastAudioStream->SetRendererInfo(rendererInfo);
 
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest InitializeAudioProcessConfig_002 start");
@@ -776,6 +798,7 @@ HWTEST_F(FastSystemStreamUnitTest, GetState_001, TestSize.Level1)
     fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
 
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest GetState_001 start");
+    ASSERT_TRUE(fastAudioStream != nullptr);
     fastAudioStream->switchingInfo_.isSwitching_ = true;
     auto result = fastAudioStream->GetState();
     EXPECT_EQ(result, State::INVALID);
@@ -796,6 +819,7 @@ HWTEST_F(FastSystemStreamUnitTest, GetAudioPosition_001, TestSize.Level1)
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest GetAudioPosition_001 start");
     Timestamp timestamp;
     Timestamp::Timestampbase base = Timestamp::Timestampbase::MONOTONIC;
+    ASSERT_TRUE(fastAudioStream != nullptr);
     auto result = fastAudioStream->GetAudioPosition(timestamp, base);
     EXPECT_EQ(result, false);
 }
@@ -816,6 +840,7 @@ HWTEST_F(FastSystemStreamUnitTest, SetRendererFirstFrameWritingCallback_001, Tes
     std::shared_ptr<AudioRendererFirstFrameWritingCallback> callback =
         std::make_shared<AudioRendererFirstFrameWritingCallbackTest>();
     auto mockProcessClient = std::make_shared<MockAudioProcessInClient>();
+    ASSERT_TRUE(fastAudioStream != nullptr);
     fastAudioStream->processClient_ = mockProcessClient;
 
     auto result = fastAudioStream->SetRendererFirstFrameWritingCallback(callback);
@@ -840,6 +865,7 @@ HWTEST_F(FastSystemStreamUnitTest, SetPreferredFrameSize_001, TestSize.Level1)
 
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest SetPreferredFrameSize_001 start");
     int32_t frameSize = 0;
+    ASSERT_TRUE(fastAudioStream != nullptr);
     fastAudioStream->SetPreferredFrameSize(frameSize);
 }
 
@@ -858,6 +884,7 @@ HWTEST_F(FastSystemStreamUnitTest, UpdateLatencyTimestamp_001, TestSize.Level1)
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest UpdateLatencyTimestamp_001 start");
     std::string timestamp = "";
     bool isRenderer = true;
+    ASSERT_TRUE(fastAudioStream != nullptr);
     fastAudioStream->UpdateLatencyTimestamp(timestamp, isRenderer);
 }
 
@@ -877,6 +904,7 @@ HWTEST_F(FastSystemStreamUnitTest, Read_001, TestSize.Level1)
     uint8_t buffer = 0XFF;
     size_t userSize = 0;
     bool isBlockingRead = true;
+    ASSERT_TRUE(fastAudioStream != nullptr);
     auto result = fastAudioStream->Read(buffer, userSize, isBlockingRead);
     EXPECT_EQ(result, ERR_INVALID_OPERATION);
 }
@@ -898,6 +926,7 @@ HWTEST_F(FastSystemStreamUnitTest, Write_001, TestSize.Level1)
     size_t pcmBufferSize = 0;
     uint8_t *metaBuffer = new uint8_t[2];
     size_t metaBufferSize = 0;
+    ASSERT_TRUE(fastAudioStream != nullptr);
     auto result = fastAudioStream->Write(pcmBuffer, pcmBufferSize, metaBuffer, metaBufferSize);
     EXPECT_EQ(result, ERR_INVALID_OPERATION);
 }
@@ -916,6 +945,7 @@ HWTEST_F(FastSystemStreamUnitTest, SetUnderflowCount_001, TestSize.Level1)
 
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest SetUnderflowCount_001 start");
     uint32_t underflowCount = 0;
+    ASSERT_TRUE(fastAudioStream != nullptr);
     fastAudioStream->SetUnderflowCount(underflowCount);
 }
 
@@ -933,6 +963,7 @@ HWTEST_F(FastSystemStreamUnitTest, SetOverflowCount_001, TestSize.Level1)
 
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest SetOverflowCount_001 start");
     uint32_t overflowCount = 0;
+    ASSERT_TRUE(fastAudioStream != nullptr);
     fastAudioStream->SetOverflowCount(overflowCount);
 }
 
@@ -950,6 +981,7 @@ HWTEST_F(FastSystemStreamUnitTest, SetBufferSizeInMsec_001, TestSize.Level1)
 
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest SetBufferSizeInMsec_001 start");
     int32_t bufferSizeInMsec = 0;
+    ASSERT_TRUE(fastAudioStream != nullptr);
     auto result = fastAudioStream->SetBufferSizeInMsec(bufferSizeInMsec);
     EXPECT_EQ(result, ERR_NOT_SUPPORTED);
 }
@@ -968,6 +1000,7 @@ HWTEST_F(FastSystemStreamUnitTest, SetInnerCapturerState_001, TestSize.Level1)
 
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest SetInnerCapturerState_001 start");
     bool isInnerCapturer = true;
+    ASSERT_TRUE(fastAudioStream != nullptr);
     fastAudioStream->SetInnerCapturerState(isInnerCapturer);
 }
 
@@ -985,6 +1018,7 @@ HWTEST_F(FastSystemStreamUnitTest, SetWakeupCapturerState_001, TestSize.Level1)
 
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest SetWakeupCapturerState_001 start");
     bool isWakeupCapturer = true;
+    ASSERT_TRUE(fastAudioStream != nullptr);
     fastAudioStream->SetWakeupCapturerState(isWakeupCapturer);
 }
 
@@ -1001,6 +1035,7 @@ HWTEST_F(FastSystemStreamUnitTest, OnFirstFrameWriting_001, TestSize.Level1)
     fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
 
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest OnFirstFrameWriting_001 start");
+    ASSERT_TRUE(fastAudioStream != nullptr);
     fastAudioStream->OnFirstFrameWriting();
 }
 
@@ -1020,6 +1055,7 @@ HWTEST_F(FastSystemStreamUnitTest, OnHandleData_001, TestSize.Level1)
 
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest OnHandleData_001 start");
     size_t length = 0;
+    ASSERT_TRUE(fastAudioStreamRenderCallback != nullptr);
     fastAudioStreamRenderCallback->OnHandleData(length);
 }
 
@@ -1038,6 +1074,7 @@ HWTEST_F(FastSystemStreamUnitTest, ResetFirstFrameState_001, TestSize.Level1)
     fastAudioStreamRenderCallback = std::make_shared<FastAudioStreamRenderCallback>(callback, *audioStream);
 
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest ResetFirstFrameState_001 start");
+    ASSERT_TRUE(fastAudioStreamRenderCallback != nullptr);
     fastAudioStreamRenderCallback->ResetFirstFrameState();
 }
 
@@ -1052,12 +1089,13 @@ HWTEST_F(FastSystemStreamUnitTest, ResetFirstFrameState_002, TestSize.Level1)
     int32_t appUid = static_cast<int32_t>(getuid());
     std::shared_ptr<FastAudioStream> fastAudioStream =
         std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
-    EXPECT_NE(fastAudioStream, nullptr);
+    ASSERT_TRUE(fastAudioStream != nullptr);
 
     std::shared_ptr<AudioRendererWriteCallback> spkCallback = std::make_shared<AudioRendererWriteCallbackTest>();
     AudioStreamParams tempParams = {};
     auto audioStream = IAudioStream::GetRecordStream(IAudioStream::PA_STREAM, tempParams, STREAM_MUSIC, getpid());
     auto spkProcClientCb = std::make_shared<FastAudioStreamRenderCallback>(spkCallback, *audioStream);
+    ASSERT_TRUE(spkProcClientCb != nullptr);
     spkProcClientCb->hasFirstFrameWrited_.store(true);
 
     fastAudioStream->spkProcClientCb_ = spkProcClientCb;
@@ -1084,6 +1122,7 @@ HWTEST_F(FastSystemStreamUnitTest, GetRendererWriteCallback_001, TestSize.Level1
     fastAudioStreamRenderCallback = std::make_shared<FastAudioStreamRenderCallback>(callback, *audioStream);
 
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest GetRendererWriteCallback_001 start");
+    ASSERT_TRUE(fastAudioStreamRenderCallback != nullptr);
     auto result = fastAudioStreamRenderCallback->GetRendererWriteCallback();
     EXPECT_NE(result, nullptr);
 }
@@ -1101,6 +1140,7 @@ HWTEST_F(FastSystemStreamUnitTest, GetCapturerReadCallback_001, TestSize.Level1)
     fastAudioStreamCaptureCallback = std::make_shared<FastAudioStreamCaptureCallback>(callback);
 
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest GetCapturerReadCallback_001 start");
+    ASSERT_TRUE(fastAudioStreamRenderCallback != nullptr);
     auto result = fastAudioStreamCaptureCallback->GetCapturerReadCallback();
     EXPECT_NE(result, nullptr);
 }
@@ -1119,6 +1159,7 @@ HWTEST_F(FastSystemStreamUnitTest, SetChannelBlendMode_001, TestSize.Level1)
 
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest SetChannelBlendMode_001 start");
     ChannelBlendMode blendMode = ChannelBlendMode::MODE_DEFAULT;
+    ASSERT_TRUE(fastAudioStream != nullptr);
     auto result = fastAudioStream->SetChannelBlendMode(blendMode);
     EXPECT_EQ(result, SUCCESS);
 }
@@ -1255,7 +1296,7 @@ HWTEST_F(FastSystemStreamUnitTest, GetAudioTimestampInfo_003, TestSize.Level0)
     // Set expectation: mock process client's GetAudioTime returns false
     EXPECT_CALL(*mockProcessClient_, GetAudioTime(_, _, _))
         .WillOnce(Return(false));
-
+    ASSERT_TRUE(stream_ != nullptr);
     int32_t result = stream_->GetAudioTimestampInfo(timestamp, Timestamp::MONOTONIC);
 
     EXPECT_EQ(result, ERR_OPERATION_FAILED);
@@ -1283,7 +1324,7 @@ HWTEST_F(FastSystemStreamUnitTest, GetAudioTimestampInfo_004, TestSize.Level0)
             SetArgReferee<2>(expectedNsec),
             Return(true)
         ));
-
+    ASSERT_TRUE(stream_ != nullptr);
     int32_t result = stream_->GetAudioTimestampInfo(timestamp, Timestamp::MONOTONIC);
 
     EXPECT_EQ(result, SUCCESS);
@@ -1306,6 +1347,7 @@ HWTEST_F(FastSystemStreamUnitTest, SetSwitchingStatus_001, TestSize.Level1)
 
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest SetSwitchingStatus_001 start");
     bool isSwitching = true;
+    ASSERT_TRUE(fastAudioStream != nullptr);
     fastAudioStream->SetSwitchingStatus(isSwitching);
 }
 
@@ -1520,7 +1562,7 @@ HWTEST_F(FastSystemStreamUnitTest, GetAudioStreamInfo_001, TestSize.Level1)
     int32_t appUid = static_cast<int32_t>(getuid());
     auto fastAudioStream =
         std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
-    EXPECT_NE(fastAudioStream, nullptr);
+    ASSERT_TRUE(fastAudioStream != nullptr);
 
     AudioStreamParams audioStreamInfo;
     auto ret = fastAudioStream->GetAudioStreamInfo(audioStreamInfo);
@@ -1538,7 +1580,7 @@ HWTEST_F(FastSystemStreamUnitTest, GetAudioSessionID_001, TestSize.Level1)
     int32_t appUid = static_cast<int32_t>(getuid());
     auto fastAudioStream =
         std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
-    EXPECT_NE(fastAudioStream, nullptr);
+    ASSERT_TRUE(fastAudioStream != nullptr);
 
     uint32_t sessionId = 0;
     auto ret = fastAudioStream->GetAudioSessionID(sessionId);
@@ -1555,7 +1597,7 @@ HWTEST_F(FastSystemStreamUnitTest, GetAudioTime_001, TestSize.Level1)
 {
     int32_t appUid = static_cast<int32_t>(getuid());
     auto fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
-    EXPECT_NE(fastAudioStream, nullptr);
+    ASSERT_TRUE(fastAudioStream != nullptr);
 
     Timestamp timestamp;
     auto base = static_cast<Timestamp::Timestampbase>(1);
@@ -1589,7 +1631,7 @@ HWTEST_F(FastSystemStreamUnitTest, GetBufferSize_001, TestSize.Level1)
     int32_t appUid = static_cast<int32_t>(getuid());
     std::shared_ptr<FastAudioStream> fastAudioStream
         = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
-    EXPECT_NE(fastAudioStream, nullptr);
+    ASSERT_TRUE(fastAudioStream != nullptr);
 
     size_t bufferSize = 0;
     auto ret = fastAudioStream->GetBufferSize(bufferSize);
@@ -1607,7 +1649,7 @@ HWTEST_F(FastSystemStreamUnitTest, GetFrameCount_001, TestSize.Level1)
     int32_t appUid = static_cast<int32_t>(getuid());
     std::shared_ptr<FastAudioStream> fastAudioStream
         = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
-    EXPECT_NE(fastAudioStream, nullptr);
+    ASSERT_TRUE(fastAudioStream != nullptr);
 
     size_t frameCount = 0;
     auto ret = fastAudioStream->GetFrameCount(frameCount);
@@ -1625,7 +1667,7 @@ HWTEST_F(FastSystemStreamUnitTest, GetLatency_001, TestSize.Level1)
     int32_t appUid = static_cast<int32_t>(getuid());
     std::shared_ptr<FastAudioStream> fastAudioStream
         = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
-    EXPECT_NE(fastAudioStream, nullptr);
+    ASSERT_TRUE(fastAudioStream != nullptr);
 
     uint64_t latency = 0;
     auto ret = fastAudioStream->GetLatency(latency);
@@ -1643,7 +1685,7 @@ HWTEST_F(FastSystemStreamUnitTest, SetDuckVolume_001, TestSize.Level1)
     int32_t appUid = static_cast<int32_t>(getuid());
     std::shared_ptr<FastAudioStream> fastAudioStream
         = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
-    EXPECT_NE(fastAudioStream, nullptr);
+    ASSERT_TRUE(fastAudioStream != nullptr);
 
     float duckVolume = 0;
     auto ret = fastAudioStream->SetDuckVolume(duckVolume);
@@ -1661,7 +1703,7 @@ HWTEST_F(FastSystemStreamUnitTest, SetRenderRate_001, TestSize.Level1)
     int32_t appUid = static_cast<int32_t>(getuid());
     std::shared_ptr<FastAudioStream> fastAudioStream
         = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
-    EXPECT_NE(fastAudioStream, nullptr);
+    ASSERT_TRUE(fastAudioStream != nullptr);
 
     AudioRendererRate renderRate = AudioRendererRate::RENDER_RATE_NORMAL;
     auto ret = fastAudioStream->SetRenderRate(renderRate);
@@ -1683,7 +1725,7 @@ HWTEST_F(FastSystemStreamUnitTest, SetRendererWriteCallback_001, TestSize.Level1
     int32_t appUid = static_cast<int32_t>(getuid());
     std::shared_ptr<FastAudioStream> fastAudioStream
         = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
-    EXPECT_NE(fastAudioStream, nullptr);
+    ASSERT_TRUE(fastAudioStream != nullptr);
 
     auto callback = std::make_shared<AudioRendererWriteCallbackTest>();
     auto ret = fastAudioStream->SetRendererWriteCallback(callback);
@@ -1701,7 +1743,7 @@ HWTEST_F(FastSystemStreamUnitTest, SetCapturerReadCallback_001, TestSize.Level1)
     int32_t appUid = static_cast<int32_t>(getuid());
     std::shared_ptr<FastAudioStream> fastAudioStream
         = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_RECORD, appUid);
-    EXPECT_NE(fastAudioStream, nullptr);
+    ASSERT_TRUE(fastAudioStream != nullptr);
 
     auto callback = std::make_shared<AudioCapturerReadCallbackTest>();
     auto ret = fastAudioStream->SetCapturerReadCallback(callback);
@@ -1719,7 +1761,7 @@ HWTEST_F(FastSystemStreamUnitTest, GetBufferDesc_001, TestSize.Level1)
     int32_t appUid = static_cast<int32_t>(getuid());
     std::shared_ptr<FastAudioStream> fastAudioStream
         = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
-    EXPECT_NE(fastAudioStream, nullptr);
+    ASSERT_TRUE(fastAudioStream != nullptr);
 
     BufferDesc bufferDesc;
     auto ret = fastAudioStream->GetBufferDesc(bufferDesc);
@@ -1749,7 +1791,7 @@ HWTEST_F(FastSystemStreamUnitTest, GetBufQueueState_001, TestSize.Level1)
     int32_t appUid = static_cast<int32_t>(getuid());
     std::shared_ptr<FastAudioStream> fastAudioStream
         = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
-    EXPECT_NE(fastAudioStream, nullptr);
+    ASSERT_TRUE(fastAudioStream != nullptr);
 
     BufferQueueState bufState;
     auto ret = fastAudioStream->GetBufQueueState(bufState);
@@ -1842,7 +1884,7 @@ HWTEST_F(FastSystemStreamUnitTest, CheckRestoreStatus_001, TestSize.Level1)
     int32_t appUid = static_cast<int32_t>(getuid());
     std::shared_ptr<FastAudioStream> fastAudioStream =
         std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
-    EXPECT_NE(fastAudioStream, nullptr);
+    ASSERT_TRUE(fastAudioStream != nullptr);
 
     fastAudioStream->spkProcClientCb_ = nullptr;
     fastAudioStream->micProcClientCb_ = nullptr;
@@ -1953,6 +1995,7 @@ HWTEST_F(FastSystemStreamUnitTest, RestoreAudioStream_006, TestSize.Level1)
         std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
     bool needStoreState = true;
     std::shared_ptr<AudioClientTracker> proxyObj = std::make_shared<AudioClientTrackerTest>();
+    ASSERT_TRUE(fastAudioStream != nullptr);
     fastAudioStream->proxyObj_ = proxyObj;
     fastAudioStream->state_ = RELEASED;
     int ret = fastAudioStream->RestoreAudioStream(needStoreState);
@@ -1970,6 +2013,7 @@ HWTEST_F(FastSystemStreamUnitTest, RestoreAudioStream_007, TestSize.Level1)
     int32_t appUid = static_cast<int32_t>(getuid());
     std::shared_ptr<FastAudioStream> fastAudioStream =
         std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+    ASSERT_TRUE(fastAudioStream != nullptr);
     EXPECT_EQ(fastAudioStream->RestoreAudioStream(true), false);
 }
 
@@ -1984,6 +2028,7 @@ HWTEST_F(FastSystemStreamUnitTest, RestoreAudioStream_008, TestSize.Level1)
     int32_t appUid = static_cast<int32_t>(getuid());
     std::shared_ptr<FastAudioStream> fastAudioStream =
         std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+    ASSERT_TRUE(fastAudioStream != nullptr);
     fastAudioStream->state_ = NEW;
     EXPECT_NE(fastAudioStream->RestoreAudioStream(true), true);
 
@@ -2010,6 +2055,7 @@ HWTEST_F(FastSystemStreamUnitTest, GetDefaultOutputDevice_001, TestSize.Level1)
     int32_t appUid = static_cast<int32_t>(getuid());
     std::shared_ptr<FastAudioStream> fastAudioStream =
         std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
+    ASSERT_TRUE(fastAudioStream != nullptr);
     fastAudioStream->defaultOutputDevice_ = DeviceType::DEVICE_TYPE_SPEAKER;
 
     DeviceType result = fastAudioStream->GetDefaultOutputDevice();
@@ -2028,7 +2074,7 @@ HWTEST(FastAudioStreamUnitTest, IsRestoreNeeded_001, TestSize.Level1)
     int32_t appUid = static_cast<int32_t>(getuid());
     std::shared_ptr<FastAudioStream> fastAudioStream =
         std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
-
+    ASSERT_TRUE(fastAudioStream != nullptr);
     fastAudioStream->processClient_ = nullptr;
     EXPECT_EQ(fastAudioStream->IsRestoreNeeded(), false);
 }
@@ -2046,6 +2092,7 @@ HWTEST(FastAudioStreamUnitTest, IsRestoreNeeded_002, TestSize.Level1)
         std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
 
     auto mockProcessClient = std::make_shared<MockAudioProcessInClient>();
+    ASSERT_TRUE(fastAudioStream != nullptr);
     fastAudioStream->processClient_ = mockProcessClient;
     fastAudioStream->spkProcClientCb_ = nullptr;
     fastAudioStream->micProcClientCb_ = nullptr;
@@ -2067,6 +2114,7 @@ HWTEST(FastAudioStreamUnitTest, IsRestoreNeeded_003, TestSize.Level1)
 
     auto mockProcessClient = std::make_shared<MockAudioProcessInClient>();
     EXPECT_CALL(*mockProcessClient, IsRestoreNeeded()).WillOnce(Return(false));
+    ASSERT_TRUE(fastAudioStream != nullptr);
     fastAudioStream->processClient_ = mockProcessClient;
     std::shared_ptr<AudioRendererWriteCallback> spkCallback = std::make_shared<AudioRendererWriteCallbackTest>();
     AudioStreamParams tempParams = {};
@@ -2091,6 +2139,7 @@ HWTEST(FastAudioStreamUnitTest, IsRestoreNeeded_004, TestSize.Level1)
 
     auto mockProcessClient = std::make_shared<MockAudioProcessInClient>();
     EXPECT_CALL(*mockProcessClient, IsRestoreNeeded()).WillOnce(Return(true));
+    ASSERT_TRUE(fastAudioStream != nullptr);
     fastAudioStream->processClient_ = mockProcessClient;
     fastAudioStream->spkProcClientCb_ = nullptr;
     std::shared_ptr<AudioCapturerReadCallback> micCallback = std::make_shared<AudioCapturerReadCallbackTest>();
@@ -2113,6 +2162,7 @@ HWTEST(FastAudioStreamUnitTest, IsRestoreNeeded_005, TestSize.Level1)
 
     auto mockProcessClient = std::make_shared<MockAudioProcessInClient>();
     EXPECT_CALL(*mockProcessClient, IsRestoreNeeded()).WillOnce(Return(false));
+    ASSERT_TRUE(fastAudioStream != nullptr);
     fastAudioStream->processClient_ = mockProcessClient;
 
     std::shared_ptr<AudioRendererWriteCallback> spkCallback = std::make_shared<AudioRendererWriteCallbackTest>();
@@ -2137,7 +2187,7 @@ HWTEST_F(FastSystemStreamUnitTest, CheckRestoreStatus_static_001, TestSize.Level
     int32_t appUid = static_cast<int32_t>(getuid());
     std::shared_ptr<FastAudioStream> fastAudioStream =
         std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
-    EXPECT_NE(fastAudioStream, nullptr);
+    ASSERT_TRUE(fastAudioStream != nullptr);
     auto mockProcessClient = std::make_shared<MockAudioProcessInClient>();
     fastAudioStream->processClient_ = mockProcessClient;
 

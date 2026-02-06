@@ -702,11 +702,11 @@ HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_008, TestSize.Level1)
 HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_010, TestSize.Level1)
 {
     auto ptrNoneMixEngine = std::make_shared<NoneMixEngine>();
-    EXPECT_NE(ptrNoneMixEngine, nullptr);
+    ASSERT_NE(ptrNoneMixEngine, nullptr);
 
     ptrNoneMixEngine->renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER, HDI_ID_TYPE_PRIMARY,
         HDI_ID_INFO_DEFAULT, true);
-    EXPECT_NE(ptrNoneMixEngine->renderId_, HDI_INVALID_ID);
+    ASSERT_NE(ptrNoneMixEngine->renderId_, HDI_INVALID_ID);
 
     auto ret = ptrNoneMixEngine->Start();
     EXPECT_EQ(ret, ERR_INVALID_HANDLE);
@@ -721,13 +721,13 @@ HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_010, TestSize.Level1)
 HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_011, TestSize.Level1)
 {
     auto ptrNoneMixEngine = std::make_shared<NoneMixEngine>();
-    EXPECT_NE(ptrNoneMixEngine, nullptr);
+    ASSERT_NE(ptrNoneMixEngine, nullptr);
 
     bool isFadeOut = true;
     char buffer = 'a';
     size_t bufferSize = 10;
     char *pBuffer = &buffer;
-    EXPECT_NE(pBuffer, nullptr);
+    ASSERT_NE(pBuffer, nullptr);
 
     ptrNoneMixEngine->uChannel_ = 10;
     ptrNoneMixEngine->uFormat_ = sizeof(int16_t);
@@ -744,13 +744,13 @@ HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_011, TestSize.Level1)
 HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_012, TestSize.Level1)
 {
     auto ptrNoneMixEngine = std::make_shared<NoneMixEngine>();
-    EXPECT_NE(ptrNoneMixEngine, nullptr);
+    ASSERT_NE(ptrNoneMixEngine, nullptr);
 
     bool isFadeOut = true;
     char buffer = 'a';
     size_t bufferSize = 10;
     char *pBuffer = &buffer;
-    EXPECT_NE(pBuffer, nullptr);
+    ASSERT_NE(pBuffer, nullptr);
 
     ptrNoneMixEngine->uChannel_ = 10;
     ptrNoneMixEngine->uFormat_ = sizeof(int32_t);
@@ -767,13 +767,13 @@ HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_012, TestSize.Level1)
 HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_013, TestSize.Level1)
 {
     auto ptrNoneMixEngine = std::make_shared<NoneMixEngine>();
-    EXPECT_NE(ptrNoneMixEngine, nullptr);
+    ASSERT_NE(ptrNoneMixEngine, nullptr);
 
     bool isFadeOut = false;
     char buffer = 'a';
     size_t bufferSize = 10;
     char *pBuffer = &buffer;
-    EXPECT_NE(pBuffer, nullptr);
+    ASSERT_NE(pBuffer, nullptr);
 
     ptrNoneMixEngine->uChannel_ = 10;
     ptrNoneMixEngine->uFormat_ = sizeof(int16_t);
@@ -790,13 +790,13 @@ HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_013, TestSize.Level1)
 HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_014, TestSize.Level1)
 {
     auto ptrNoneMixEngine = std::make_shared<NoneMixEngine>();
-    EXPECT_NE(ptrNoneMixEngine, nullptr);
+    ASSERT_NE(ptrNoneMixEngine, nullptr);
 
     bool isFadeOut = false;
     char buffer = 'a';
     size_t bufferSize = 10;
     char *pBuffer = &buffer;
-    EXPECT_NE(pBuffer, nullptr);
+    ASSERT_NE(pBuffer, nullptr);
 
     ptrNoneMixEngine->uChannel_ = 10;
     ptrNoneMixEngine->uFormat_ = sizeof(int32_t);
@@ -813,12 +813,12 @@ HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_014, TestSize.Level1)
 HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_015, TestSize.Level1)
 {
     auto ptrNoneMixEngine = std::make_shared<NoneMixEngine>();
-    EXPECT_NE(ptrNoneMixEngine, nullptr);
+    ASSERT_NE(ptrNoneMixEngine, nullptr);
 
     AudioProcessConfig configRet;
 
     ptrNoneMixEngine->stream_ = std::make_shared<ProRendererStreamImpl>(configRet, true);
-    EXPECT_NE(ptrNoneMixEngine->stream_, nullptr);
+    ASSERT_NE(ptrNoneMixEngine->stream_, nullptr);
 
     ptrNoneMixEngine->MixStreams();
 }
@@ -832,7 +832,7 @@ HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_015, TestSize.Level1)
 HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_016, TestSize.Level1)
 {
     auto ptrNoneMixEngine = std::make_shared<NoneMixEngine>();
-    EXPECT_NE(ptrNoneMixEngine, nullptr);
+    ASSERT_NE(ptrNoneMixEngine, nullptr);
 
     AudioProcessConfig configRet;
 
@@ -850,12 +850,12 @@ HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_016, TestSize.Level1)
 HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_017, TestSize.Level1)
 {
     auto ptrNoneMixEngine = std::make_shared<NoneMixEngine>();
-    EXPECT_NE(ptrNoneMixEngine, nullptr);
+    ASSERT_NE(ptrNoneMixEngine, nullptr);
 
     AudioProcessConfig configRet;
 
     ptrNoneMixEngine->stream_ = std::make_shared<ProRendererStreamImpl>(configRet, true);
-    EXPECT_NE(ptrNoneMixEngine->stream_, nullptr);
+    ASSERT_NE(ptrNoneMixEngine->stream_, nullptr);
 
     ptrNoneMixEngine->MixStreams();
 }
@@ -869,12 +869,12 @@ HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_017, TestSize.Level1)
 HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_018, TestSize.Level1)
 {
     auto ptrNoneMixEngine = std::make_shared<NoneMixEngine>();
-    EXPECT_NE(ptrNoneMixEngine, nullptr);
+    ASSERT_NE(ptrNoneMixEngine, nullptr);
 
     AudioProcessConfig configRet;
 
     ptrNoneMixEngine->stream_ = std::make_shared<ProRendererStreamImpl>(configRet, true);
-    EXPECT_NE(ptrNoneMixEngine->stream_, nullptr);
+    ASSERT_NE(ptrNoneMixEngine->stream_, nullptr);
     ptrNoneMixEngine->startFadeout_.store(true);
 
     ptrNoneMixEngine->MixStreams();
@@ -889,12 +889,12 @@ HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_018, TestSize.Level1)
 HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_019, TestSize.Level1)
 {
     auto ptrNoneMixEngine = std::make_shared<NoneMixEngine>();
-    EXPECT_NE(ptrNoneMixEngine, nullptr);
+    ASSERT_NE(ptrNoneMixEngine, nullptr);
 
     AudioProcessConfig configRet;
 
     ptrNoneMixEngine->stream_ = std::make_shared<ProRendererStreamImpl>(configRet, true);
-    EXPECT_NE(ptrNoneMixEngine->stream_, nullptr);
+    ASSERT_NE(ptrNoneMixEngine->stream_, nullptr);
     ptrNoneMixEngine->startFadeout_.store(false);
     ptrNoneMixEngine->startFadein_.store(true);
 
@@ -910,12 +910,12 @@ HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_019, TestSize.Level1)
 HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_020, TestSize.Level1)
 {
     auto ptrNoneMixEngine = std::make_shared<NoneMixEngine>();
-    EXPECT_NE(ptrNoneMixEngine, nullptr);
+    ASSERT_NE(ptrNoneMixEngine, nullptr);
 
     AudioProcessConfig configRet;
 
     ptrNoneMixEngine->stream_ = std::make_shared<ProRendererStreamImpl>(configRet, true);
-    EXPECT_NE(ptrNoneMixEngine->stream_, nullptr);
+    ASSERT_NE(ptrNoneMixEngine->stream_, nullptr);
     ptrNoneMixEngine->startFadeout_.store(false);
     ptrNoneMixEngine->startFadein_.store(false);
 
@@ -931,7 +931,7 @@ HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_020, TestSize.Level1)
 HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_021, TestSize.Level1)
 {
     auto ptrNoneMixEngine = std::make_shared<NoneMixEngine>();
-    EXPECT_NE(ptrNoneMixEngine, nullptr);
+    ASSERT_NE(ptrNoneMixEngine, nullptr);
 
     AudioSamplingRate sampleRateRet = AudioSamplingRate::SAMPLE_RATE_44100;
     auto ret = ptrNoneMixEngine->GetDirectSampleRate(sampleRateRet);
@@ -959,7 +959,7 @@ HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_021, TestSize.Level1)
 HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_022, TestSize.Level1)
 {
     auto ptrNoneMixEngine = std::make_shared<NoneMixEngine>();
-    EXPECT_NE(ptrNoneMixEngine, nullptr);
+    ASSERT_NE(ptrNoneMixEngine, nullptr);
 
     AudioStreamInfo streamInfo;
     ptrNoneMixEngine->isInit_ = false;
@@ -980,7 +980,7 @@ HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_022, TestSize.Level1)
 HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_023, TestSize.Level1)
 {
     auto ptrNoneMixEngine = std::make_shared<NoneMixEngine>();
-    EXPECT_NE(ptrNoneMixEngine, nullptr);
+    ASSERT_NE(ptrNoneMixEngine, nullptr);
 
     AudioStreamInfo streamInfo;
     ptrNoneMixEngine->isInit_ = true;
@@ -998,7 +998,7 @@ HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_023, TestSize.Level1)
 HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_024, TestSize.Level1)
 {
     auto ptrNoneMixEngine = std::make_shared<NoneMixEngine>();
-    EXPECT_NE(ptrNoneMixEngine, nullptr);
+    ASSERT_NE(ptrNoneMixEngine, nullptr);
 
     AudioStreamInfo streamInfo;
     ptrNoneMixEngine->isInit_ = true;
@@ -1021,7 +1021,7 @@ HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_024, TestSize.Level1)
 HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_025, TestSize.Level1)
 {
     auto ptrNoneMixEngine = std::make_shared<NoneMixEngine>();
-    EXPECT_NE(ptrNoneMixEngine, nullptr);
+    ASSERT_NE(ptrNoneMixEngine, nullptr);
 
     AudioStreamInfo streamInfo;
     ptrNoneMixEngine->isInit_ = true;
@@ -1046,7 +1046,7 @@ HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_025, TestSize.Level1)
 HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_026, TestSize.Level1)
 {
     auto ptrNoneMixEngine = std::make_shared<NoneMixEngine>();
-    EXPECT_NE(ptrNoneMixEngine, nullptr);
+    ASSERT_NE(ptrNoneMixEngine, nullptr);
 
     AudioStreamInfo streamInfo;
     ptrNoneMixEngine->isInit_ = true;
@@ -1074,7 +1074,7 @@ HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_026, TestSize.Level1)
 HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_027, TestSize.Level1)
 {
     auto ptrNoneMixEngine = std::make_shared<NoneMixEngine>();
-    EXPECT_NE(ptrNoneMixEngine, nullptr);
+    ASSERT_NE(ptrNoneMixEngine, nullptr);
 
     AudioStreamInfo streamInfo;
     ptrNoneMixEngine->isInit_ = true;
@@ -1102,7 +1102,7 @@ HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_027, TestSize.Level1)
 HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_028, TestSize.Level1)
 {
     auto ptrNoneMixEngine = std::make_shared<NoneMixEngine>();
-    EXPECT_NE(ptrNoneMixEngine, nullptr);
+    ASSERT_NE(ptrNoneMixEngine, nullptr);
 
     AudioStreamInfo streamInfo;
     ptrNoneMixEngine->isInit_ = true;
@@ -1131,7 +1131,7 @@ HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_028, TestSize.Level1)
 HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_029, TestSize.Level1)
 {
     auto ptrNoneMixEngine = std::make_shared<NoneMixEngine>();
-    EXPECT_NE(ptrNoneMixEngine, nullptr);
+    ASSERT_NE(ptrNoneMixEngine, nullptr);
 
     AudioStreamInfo streamInfo;
     ptrNoneMixEngine->isInit_ = false;
@@ -1159,7 +1159,7 @@ HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_029, TestSize.Level1)
 HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_030, TestSize.Level1)
 {
     auto ptrNoneMixEngine = std::make_shared<NoneMixEngine>();
-    EXPECT_NE(ptrNoneMixEngine, nullptr);
+    ASSERT_NE(ptrNoneMixEngine, nullptr);
 
     AudioStreamInfo streamInfo;
     ptrNoneMixEngine->isInit_ = true;
@@ -1192,7 +1192,7 @@ HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_030, TestSize.Level1)
 HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_031, TestSize.Level1)
 {
     auto ptrNoneMixEngine = std::make_shared<NoneMixEngine>();
-    EXPECT_NE(ptrNoneMixEngine, nullptr);
+    ASSERT_NE(ptrNoneMixEngine, nullptr);
 
     AudioStreamInfo streamInfo;
     ptrNoneMixEngine->isInit_ = false;
@@ -1225,7 +1225,7 @@ HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_031, TestSize.Level1)
 HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_032, TestSize.Level1)
 {
     auto ptrNoneMixEngine = std::make_shared<NoneMixEngine>();
-    EXPECT_NE(ptrNoneMixEngine, nullptr);
+    ASSERT_NE(ptrNoneMixEngine, nullptr);
 
     AudioStreamInfo streamInfo;
     ptrNoneMixEngine->isInit_ = true;
@@ -1255,7 +1255,7 @@ HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_032, TestSize.Level1)
 HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_033, TestSize.Level1)
 {
     auto ptrNoneMixEngine = std::make_shared<NoneMixEngine>();
-    EXPECT_NE(ptrNoneMixEngine, nullptr);
+    ASSERT_NE(ptrNoneMixEngine, nullptr);
 
     AudioStreamInfo streamInfo;
     ptrNoneMixEngine->isInit_ = false;
@@ -1325,7 +1325,7 @@ HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_035, TestSize.Level1)
 HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_036, TestSize.Level1)
 {
     auto ptrNoneMixEngine = std::make_shared<NoneMixEngine>();
-    EXPECT_NE(ptrNoneMixEngine, nullptr);
+    ASSERT_NE(ptrNoneMixEngine, nullptr);
     uint64_t latency = ptrNoneMixEngine->GetLatency();
     EXPECT_EQ(latency, 0);
 
@@ -1466,13 +1466,13 @@ HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_Pause_041, TestSize.Level1)
 HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_042, TestSize.Level1)
 {
     auto ptrNoneMixEngine = std::make_shared<NoneMixEngine>();
-    EXPECT_NE(ptrNoneMixEngine, nullptr);
+    ASSERT_NE(ptrNoneMixEngine, nullptr);
 
     bool isFadeOut = true;
     char buffer = 'a';
     size_t bufferSize = 2;
     char *pBuffer = &buffer;
-    EXPECT_NE(pBuffer, nullptr);
+    ASSERT_NE(pBuffer, nullptr);
 
     ptrNoneMixEngine->uChannel_ = 1;
     ptrNoneMixEngine->uFormat_ = sizeof(int16_t);
@@ -1633,7 +1633,7 @@ HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_050, TestSize.Level1)
 HWTEST_F(NoneMixEngineUnitTest, NoneMixEngine_051, TestSize.Level1)
 {
     auto ptrNoneMixEngine = std::make_shared<NoneMixEngine>();
-    EXPECT_NE(ptrNoneMixEngine, nullptr);
+    ASSERT_NE(ptrNoneMixEngine, nullptr);
 
     AudioStreamInfo streamInfo;
     ptrNoneMixEngine->isInit_ = true;

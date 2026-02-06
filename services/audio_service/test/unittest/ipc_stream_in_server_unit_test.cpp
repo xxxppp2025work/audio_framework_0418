@@ -114,7 +114,7 @@ HWTEST(IpcStreamInServerUnitTest, IpcStreamInServer_003, TestSize.Level1)
     EXPECT_EQ(ret1, ERR_OPERATION_FAILED);
 
     ipcStreamInServerRet.ConfigCapturer();
-    EXPECT_NE(ipcStreamInServerRet.capturerInServer_, nullptr);
+    ASSERT_NE(ipcStreamInServerRet.capturerInServer_, nullptr);
     ret1 = ipcStreamInServerRet.UpdatePosition();
     EXPECT_EQ(ret1, ERR_OPERATION_FAILED);
 }
@@ -157,7 +157,7 @@ HWTEST(IpcStreamInServerUnitTest, IpcStreamInServer_005, TestSize.Level1)
 
     ipcStreamInServerRet.mode_ = AUDIO_MODE_PLAYBACK;
     ipcStreamInServerRet.ConfigCapturer();
-    EXPECT_NE(ipcStreamInServerRet.capturerInServer_, nullptr);
+    ASSERT_NE(ipcStreamInServerRet.capturerInServer_, nullptr);
     ret = ipcStreamInServerRet.GetAudioSessionID(sessionIdRet);
     EXPECT_EQ(ret, ERR_OPERATION_FAILED);
 }
@@ -182,7 +182,7 @@ HWTEST(IpcStreamInServerUnitTest, IpcStreamInServer_006, TestSize.Level1)
 
     ipcStreamInServerRet.mode_ = AUDIO_MODE_PLAYBACK;
     ipcStreamInServerRet.ConfigCapturer();
-    EXPECT_NE(ipcStreamInServerRet.capturerInServer_, nullptr);
+    ASSERT_NE(ipcStreamInServerRet.capturerInServer_, nullptr);
     ret = ipcStreamInServerRet.Start();
     EXPECT_EQ(ret, ERR_OPERATION_FAILED);
 }
@@ -252,7 +252,7 @@ HWTEST(IpcStreamInServerUnitTest, IpcStreamInServer_009, TestSize.Level1)
     ret = ipcStreamInServerRet.GetLatency(latency);
     EXPECT_EQ(ret, ERR_OPERATION_FAILED);
     ipcStreamInServerRet.ConfigCapturer();
-    EXPECT_NE(ipcStreamInServerRet.capturerInServer_, nullptr);
+    ASSERT_NE(ipcStreamInServerRet.capturerInServer_, nullptr);
     ret = ipcStreamInServerRet.GetLatency(latency);
     EXPECT_EQ(ret, ERR_OPERATION_FAILED);
 }
@@ -275,7 +275,7 @@ HWTEST(IpcStreamInServerUnitTest, IpcStreamInServer_010, TestSize.Level1)
 
     ipcStreamInServerRet.mode_ = AUDIO_MODE_RECORD;
     ipcStreamInServerRet.ConfigRenderer();
-    EXPECT_NE(ipcStreamInServerRet.rendererInServer_, nullptr);
+    ASSERT_NE(ipcStreamInServerRet.rendererInServer_, nullptr);
     auto ret2 = ipcStreamInServerRet.SetLowPowerVolume(volumeRet);
     EXPECT_EQ(ret2, ERR_OPERATION_FAILED);
 }
@@ -302,7 +302,7 @@ HWTEST(IpcStreamInServerUnitTest, IpcStreamInServer_011, TestSize.Level1)
 
     ipcStreamInServerRet.mode_ = AUDIO_MODE_RECORD;
     ipcStreamInServerRet.ConfigRenderer();
-    EXPECT_NE(ipcStreamInServerRet.rendererInServer_, nullptr);
+    ASSERT_NE(ipcStreamInServerRet.rendererInServer_, nullptr);
     ret = ipcStreamInServerRet.GetLowPowerVolume(volumeRet);
     EXPECT_EQ(ret, ERR_OPERATION_FAILED);
 }
@@ -324,7 +324,7 @@ HWTEST(IpcStreamInServerUnitTest, IpcStreamInServer_012, TestSize.Level1)
 
     ipcStreamInServerRet.mode_ = AUDIO_MODE_RECORD;
     ipcStreamInServerRet.ConfigRenderer();
-    EXPECT_NE(ipcStreamInServerRet.rendererInServer_, nullptr);
+    ASSERT_NE(ipcStreamInServerRet.rendererInServer_, nullptr);
     auto ret2 = ipcStreamInServerRet.SetAudioEffectMode(EFFECT_NONE);
     EXPECT_EQ(ret2, ERR_OPERATION_FAILED);
 }
@@ -351,7 +351,7 @@ HWTEST(IpcStreamInServerUnitTest, IpcStreamInServer_013, TestSize.Level1)
 
     ipcStreamInServerRet.mode_ = AUDIO_MODE_RECORD;
     ipcStreamInServerRet.ConfigRenderer();
-    EXPECT_NE(ipcStreamInServerRet.rendererInServer_, nullptr);
+    ASSERT_NE(ipcStreamInServerRet.rendererInServer_, nullptr);
     auto ret3 = ipcStreamInServerRet.GetAudioEffectMode(effectModeRet);
     EXPECT_EQ(ret3, ERR_OPERATION_FAILED);
 }
@@ -378,7 +378,7 @@ HWTEST(IpcStreamInServerUnitTest, IpcStreamInServer_014, TestSize.Level1)
 
     ipcStreamInServerRet.mode_ = AUDIO_MODE_RECORD;
     ipcStreamInServerRet.ConfigRenderer();
-    EXPECT_NE(ipcStreamInServerRet.rendererInServer_, nullptr);
+    ASSERT_NE(ipcStreamInServerRet.rendererInServer_, nullptr);
     auto ret3 = ipcStreamInServerRet.SetPrivacyType(privacyTypeRet);
     EXPECT_EQ(ret3, ERR_OPERATION_FAILED);
 }
@@ -667,7 +667,7 @@ HWTEST(IpcStreamInServerUnitTest, IpcStreamInServer_026, TestSize.Level1)
     ret = ipcStreamInServerRet.GetAudioTime(famePosRet, timestampRet);
     EXPECT_EQ(ret, ERR_OPERATION_FAILED);
     ipcStreamInServerRet.ConfigCapturer();
-    EXPECT_NE(ipcStreamInServerRet.capturerInServer_, nullptr);
+    ASSERT_NE(ipcStreamInServerRet.capturerInServer_, nullptr);
     ret = ipcStreamInServerRet.GetAudioTime(famePosRet, timestampRet);
     EXPECT_EQ(ret, ERR_OPERATION_FAILED);
 }
@@ -692,7 +692,7 @@ HWTEST(IpcStreamInServerUnitTest, IpcStreamInServer_027, TestSize.Level1)
     ret = ipcStreamInServerRet.UpdatePlaybackCaptureConfig(config);
     EXPECT_EQ(ret, ERR_OPERATION_FAILED);
     ipcStreamInServerRet.ConfigCapturer();
-    EXPECT_NE(ipcStreamInServerRet.capturerInServer_, nullptr);
+    ASSERT_NE(ipcStreamInServerRet.capturerInServer_, nullptr);
     ret = ipcStreamInServerRet.UpdatePlaybackCaptureConfig(config);
     EXPECT_EQ(ret, ERR_OPERATION_FAILED);
 }
@@ -719,7 +719,7 @@ HWTEST(IpcStreamInServerUnitTest, IpcStreamInServer_028, TestSize.Level1)
 
     ipcStreamInServerRet.mode_ = AUDIO_MODE_RECORD;
     ipcStreamInServerRet.ConfigRenderer();
-    EXPECT_NE(ipcStreamInServerRet.rendererInServer_, nullptr);
+    ASSERT_NE(ipcStreamInServerRet.rendererInServer_, nullptr);
     ret = ipcStreamInServerRet.Drain(stopFlagRet);
     EXPECT_EQ(ret, ERR_OPERATION_FAILED);
 }
@@ -743,7 +743,7 @@ HWTEST(IpcStreamInServerUnitTest, IpcStreamInServer_029, TestSize.Level1)
     ret = ipcStreamInServerRet.Flush();
     EXPECT_EQ(ret, ERR_OPERATION_FAILED);
     ipcStreamInServerRet.ConfigCapturer();
-    EXPECT_NE(ipcStreamInServerRet.capturerInServer_, nullptr);
+    ASSERT_NE(ipcStreamInServerRet.capturerInServer_, nullptr);
     ret = ipcStreamInServerRet.Flush();
     EXPECT_EQ(ret, ERR_OPERATION_FAILED);
 }
@@ -769,7 +769,7 @@ HWTEST(IpcStreamInServerUnitTest, IpcStreamInServer_030, TestSize.Level1)
 
     ipcStreamInServerRet.mode_ = AUDIO_MODE_RECORD;
     ipcStreamInServerRet.ConfigRenderer();
-    EXPECT_NE(ipcStreamInServerRet.rendererInServer_, nullptr);
+    ASSERT_NE(ipcStreamInServerRet.rendererInServer_, nullptr);
     ret = ipcStreamInServerRet.Release(false);
     EXPECT_EQ(ret, ERR_OPERATION_FAILED);
 }
@@ -795,7 +795,7 @@ HWTEST(IpcStreamInServerUnitTest, IpcStreamInServer_031, TestSize.Level1)
 
     ipcStreamInServerRet.mode_ = AUDIO_MODE_PLAYBACK;
     ipcStreamInServerRet.ConfigCapturer();
-    EXPECT_NE(ipcStreamInServerRet.capturerInServer_, nullptr);
+    ASSERT_NE(ipcStreamInServerRet.capturerInServer_, nullptr);
     ret = ipcStreamInServerRet.Stop();
     EXPECT_EQ(ret, ERR_OPERATION_FAILED);
 }
@@ -821,7 +821,7 @@ HWTEST(IpcStreamInServerUnitTest, IpcStreamInServer_032, TestSize.Level1)
 
     ipcStreamInServerRet.mode_ = AUDIO_MODE_PLAYBACK;
     ipcStreamInServerRet.ConfigCapturer();
-    EXPECT_NE(ipcStreamInServerRet.capturerInServer_, nullptr);
+    ASSERT_NE(ipcStreamInServerRet.capturerInServer_, nullptr);
     ret = ipcStreamInServerRet.Pause();
     EXPECT_EQ(ret, ERR_OPERATION_FAILED);
 }
@@ -848,7 +848,7 @@ HWTEST(IpcStreamInServerUnitTest, IpcStreamInServer_033, TestSize.Level1)
 
     ipcStreamInServerRet.mode_ = AUDIO_MODE_PLAYBACK;
     ipcStreamInServerRet.ConfigCapturer();
-    EXPECT_NE(ipcStreamInServerRet.capturerInServer_, nullptr);
+    ASSERT_NE(ipcStreamInServerRet.capturerInServer_, nullptr);
     ret = ipcStreamInServerRet.ResolveBuffer(buffer);
     EXPECT_EQ(ret, ERR_OPERATION_FAILED);
 }
@@ -874,7 +874,7 @@ HWTEST(IpcStreamInServerUnitTest, IpcStreamInServer_034, TestSize.Level1)
 
     ipcStreamInServerRet.mode_ = AUDIO_MODE_PLAYBACK;
     ipcStreamInServerRet.ConfigCapturer();
-    EXPECT_NE(ipcStreamInServerRet.capturerInServer_, nullptr);
+    ASSERT_NE(ipcStreamInServerRet.capturerInServer_, nullptr);
     ret = ipcStreamInServerRet.GetCapturer();
     EXPECT_EQ(ret, nullptr);
 }
@@ -899,7 +899,7 @@ HWTEST(IpcStreamInServerUnitTest, IpcStreamInServer_035, TestSize.Level1)
     EXPECT_EQ(ret, nullptr);
 
     ipcStreamInServerRet.ConfigRenderer();
-    EXPECT_NE(ipcStreamInServerRet.rendererInServer_, nullptr);
+    ASSERT_NE(ipcStreamInServerRet.rendererInServer_, nullptr);
     ret = ipcStreamInServerRet.GetRenderer();
     EXPECT_EQ(ret, nullptr);
 }

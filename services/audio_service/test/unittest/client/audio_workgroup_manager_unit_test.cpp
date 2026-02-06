@@ -127,6 +127,7 @@ HWTEST_F(AudioWorkgroupManagerUnitTest, WorkgroupPrioRecorderManager_GetRecorder
 {
     int32_t grpId = 7;
     auto recorder = std::make_shared<WorkgroupPrioRecorder>(grpId);
+    ASSERT_TRUE(manager_ != nullptr);
     manager_->workgroupPrioRecorderMap_[grpId] = recorder;
 
     auto result = manager_->GetRecorderByGrpId(grpId);
@@ -143,6 +144,7 @@ HWTEST_F(AudioWorkgroupManagerUnitTest, WorkgroupPrioRecorderManager_GetRecorder
  */
 HWTEST_F(AudioWorkgroupManagerUnitTest, WorkgroupPrioRecorderManager_IsValidToStartGroup_001, TestSize.Level1)
 {
+    ASSERT_TRUE(manager_ != nullptr);
     manager_->hasSystemPermission_ = true;
     EXPECT_TRUE(manager_->IsValidToStartGroup(1));
 
@@ -161,6 +163,7 @@ HWTEST_F(AudioWorkgroupManagerUnitTest, WorkgroupPrioRecorderManager_IsValidToSt
  */
 HWTEST_F(AudioWorkgroupManagerUnitTest, WorkgroupPrioRecorderManager_IsValidToStartGroup_002, TestSize.Level1)
 {
+    ASSERT_TRUE(manager_ != nullptr);
     manager_->hasSystemPermission_ = false;
     int32_t pid = getpid();
     uint32_t grpId = 5;
@@ -180,7 +183,8 @@ HWTEST_F(AudioWorkgroupManagerUnitTest, WorkgroupPrioRecorderManager_OnWorkgroup
     info.pid = 111;
     info.groupId = 3;
     info.startAllowed = true;
-
+    
+    ASSERT_TRUE(manager_ != nullptr);
     manager_->OnWorkgroupChange(info);
 
     EXPECT_TRUE(manager_->startGroupPermissionMap_[info.pid][info.groupId]);
@@ -198,6 +202,7 @@ HWTEST_F(AudioWorkgroupManagerUnitTest, WorkgroupPrioRecorderManager_OnWorkgroup
     info.groupId = 4;
     info.startAllowed = false;
 
+    ASSERT_TRUE(manager_ != nullptr);
     manager_->OnWorkgroupChange(info);
 
     EXPECT_FALSE(manager_->startGroupPermissionMap_[info.pid][info.groupId]);
@@ -213,7 +218,8 @@ HWTEST_F(AudioWorkgroupManagerUnitTest, WorkgroupPrioRecorderManager_ExecuteAudi
 {
     bool needUpdatePrio = true;
     std::unordered_map<int32_t, bool> threads;
-
+    
+    ASSERT_TRUE(manager_ != nullptr);
     int32_t result = manager_->ExecuteAudioWorkgroupPrioImprove(9999, threads, needUpdatePrio);
     EXPECT_EQ(result, AUDIO_ERR);
     EXPECT_TRUE(needUpdatePrio);
@@ -225,7 +231,8 @@ HWTEST_F(AudioWorkgroupManagerUnitTest, WorkgroupPrioRecorderManager_ExecuteAudi
  * @tc.desc   : Test CreateGroup interface createAudioWorkgroup
  */
 HWTEST_F(AudioWorkgroupManagerUnitTest, CreateGroup_001, TestSize.Level1)
-{
+{   
+    ASSERT_TRUE(manager_ != nullptr);
     int32_t result = manager_->CreateAudioWorkgroup();
     EXPECT_GT(result, 0);
 }
@@ -239,6 +246,7 @@ HWTEST_F(AudioWorkgroupManagerUnitTest, IsValidToStartGroup_001, TestSize.Level1
 {
     int workgroupId = 1;
 
+    ASSERT_TRUE(manager_ != nullptr);
     bool result = manager_->IsValidToStartGroup(workgroupId);
     EXPECT_FALSE(result);
 
@@ -260,6 +268,7 @@ HWTEST_F(AudioWorkgroupManagerUnitTest, IsValidToStartGroup_002, TestSize.Level4
 {
     int workgroupId = 1;
 
+    ASSERT_TRUE(manager_ != nullptr);
     manager_->hasSystemPermission_ = false;
     bool result = manager_->IsValidToStartGroup(workgroupId);
     EXPECT_FALSE(result);
@@ -292,6 +301,7 @@ HWTEST_F(AudioWorkgroupManagerUnitTest, StartGroup_001, TestSize.Level1)
         {101, true},
         {102, true}
     };
+    ASSERT_TRUE(manager_ != nullptr);
     int32_t result = manager_->StartGroup(testWorkgroupid, startTimeMs, endTimeMs, threads, needUpdatePrio);
     EXPECT_EQ(result, AUDIO_ERR);
 }
@@ -311,6 +321,7 @@ HWTEST_F(AudioWorkgroupManagerUnitTest, StartGroup_002, TestSize.Level4)
         {101, true},
         {102, true}
     };
+    ASSERT_TRUE(manager_ != nullptr);
     int32_t result = manager_->StartGroup(testWorkgroupid, startTimeMs, endTimeMs, threads, needUpdatePrio);
     EXPECT_EQ(result, AUDIO_ERR);
 }
@@ -330,6 +341,7 @@ HWTEST_F(AudioWorkgroupManagerUnitTest, StartGroup_003, TestSize.Level4)
         {101, true},
         {102, true}
     };
+    ASSERT_TRUE(manager_ != nullptr);
     int32_t result = manager_->StartGroup(testWorkgroupid, startTimeMs, endTimeMs, threads, needUpdatePrio);
     EXPECT_EQ(result, AUDIO_ERR);
 }
@@ -343,6 +355,7 @@ HWTEST_F(AudioWorkgroupManagerUnitTest, StopGroup_001, TestSize.Level1)
 {
     int workgroupId = 1;
 
+    ASSERT_TRUE(manager_ != nullptr);
     bool result = manager_->StopGroup(workgroupId);
     EXPECT_TRUE(result);
 
@@ -542,6 +555,7 @@ HWTEST_F(AudioWorkgroupManagerUnitTest, GetRecorderByGrpId_001, TestSize.Level1)
 {
     int32_t grpId = 1;
     auto recorder = std::make_shared<WorkgroupPrioRecorder>(1);
+    ASSERT_TRUE(manager_ != nullptr);
     manager_->workgroupPrioRecorderMap_[grpId] = recorder;
     auto result = manager_->GetRecorderByGrpId(grpId);
     EXPECT_EQ(result, recorder);
@@ -555,6 +569,7 @@ HWTEST_F(AudioWorkgroupManagerUnitTest, GetRecorderByGrpId_001, TestSize.Level1)
 HWTEST_F(AudioWorkgroupManagerUnitTest, GetRecorderByGrpId_002, TestSize.Level1)
 {
     int32_t grpId = 1;
+    ASSERT_TRUE(manager_ != nullptr);
     auto result = manager_->GetRecorderByGrpId(grpId);
     EXPECT_EQ(result, nullptr);
 }
@@ -570,7 +585,8 @@ HWTEST_F(AudioWorkgroupManagerUnitTest, OnWorkgroupChange_001, TestSize.Level1)
     info.pid = 1;
     info.groupId = 1;
     info.startAllowed = true;
- 
+
+    ASSERT_TRUE(manager_ != nullptr);
     manager_->OnWorkgroupChange(info);
  
     // Check if the permission is set correctly
@@ -588,7 +604,8 @@ HWTEST_F(AudioWorkgroupManagerUnitTest, OnWorkgroupChange_002, TestSize.Level1)
     info.pid = 1;
     info.groupId = 1;
     info.startAllowed = false;
- 
+    
+    ASSERT_TRUE(manager_ != nullptr);
     manager_->OnWorkgroupChange(info);
  
     // Check if the permission is set correctly
@@ -606,7 +623,8 @@ HWTEST_F(AudioWorkgroupManagerUnitTest, OnWorkgroupChange_003, TestSize.Level1)
     info.pid = 1;
     info.groupId = 1;
     info.startAllowed = false;
- 
+
+    ASSERT_TRUE(manager_ != nullptr);
     manager_->OnWorkgroupChange(info);
  
     // Check if the permission is set correctly

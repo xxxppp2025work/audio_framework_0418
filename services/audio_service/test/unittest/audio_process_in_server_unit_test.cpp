@@ -121,13 +121,13 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_002, TestSize.Level1)
     std::shared_ptr<OHAudioBufferBase> bufferRet = nullptr;
     AudioBufferHolder bufferHolder = AudioBufferHolder::AUDIO_SERVER_SHARED;
     uint32_t byteSizePerFrame = 1000;
-    EXPECT_EQ(audioProcessInServerRet.processBuffer_, nullptr);
+    ASSERT_NE(audioProcessInServerRet.processBuffer_, nullptr);
     uint32_t spanSizeInFrame;
     audioProcessInServerRet.ResolveBufferBaseAndGetServerSpanSize(
         bufferRet, spanSizeInFrame);
     audioProcessInServerRet.processBuffer_ = std::make_shared<OHAudioBufferBase>(
         bufferHolder, TOTAL_SIZE_IN_FRAME, byteSizePerFrame);
-    EXPECT_NE(audioProcessInServerRet.processBuffer_, nullptr);
+    ASSERT_NE(audioProcessInServerRet.processBuffer_, nullptr);
     auto ret = audioProcessInServerRet.ResolveBufferBaseAndGetServerSpanSize(
         bufferRet, spanSizeInFrame);
     EXPECT_EQ(ret, ERR_ILLEGAL_STATE);
@@ -149,7 +149,7 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_003, TestSize.Level1)
     uint32_t byteSizePerFrame = 1000;
     audioProcessInServerRet.processBuffer_ = std::make_shared<OHAudioBufferBase>(bufferHolder,
         TOTAL_SIZE_IN_FRAME, byteSizePerFrame);
-    EXPECT_NE(audioProcessInServerRet.processBuffer_, nullptr);
+    ASSERT_NE(audioProcessInServerRet.processBuffer_, nullptr);
     auto ret = audioProcessInServerRet.RequestHandleInfo();
     EXPECT_EQ(ret, SUCCESS);
 }
@@ -808,7 +808,7 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_022, TestSize.Level1)
     audioProcessInServerRet.streamStatus_->store(STREAM_STOPPING);
     bool isSwitchStream = false;
 
-    EXPECT_NE(audioProcessInServerRet.releaseCallback_, nullptr);
+    ASSERT_NE(audioProcessInServerRet.releaseCallback_, nullptr);
     auto ret = audioProcessInServerRet.Release(isSwitchStream);
     EXPECT_NE(ret, SUCCESS);
 
@@ -869,7 +869,7 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_024, TestSize.Level1)
     audioProcessInServerRet.streamStatus_->store(STREAM_STOPPING);
     std::string dumpStringRet2;
 
-    EXPECT_NE(audioProcessInServerRet.streamStatus_, nullptr);
+    ASSERT_NE(audioProcessInServerRet.streamStatus_, nullptr);
     audioProcessInServerRet.Dump(dumpStringRet2);
 }
 
@@ -901,7 +901,7 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_026, TestSize.Level1)
 
     configRet.originalSessionId = DEFAULT_STREAM_ID;
     auto audioProcessInServer = std::make_shared<AudioProcessInServer>(configRet, releaseCallbackRet);
-    EXPECT_NE(audioProcessInServer, nullptr);
+    ASSERT_NE(audioProcessInServer, nullptr);
 }
 
 /**
@@ -917,7 +917,7 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_027, TestSize.Level1)
 
     configRet.originalSessionId = MIN_STREAMID_2;
     auto audioProcessInServer = std::make_shared<AudioProcessInServer>(configRet, releaseCallbackRet);
-    EXPECT_NE(audioProcessInServer, nullptr);
+    ASSERT_NE(audioProcessInServer, nullptr);
 }
 
 /**
@@ -933,7 +933,7 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_028, TestSize.Level1)
 
     configRet.originalSessionId = MIN_STREAMID_3;
     auto audioProcessInServer = std::make_shared<AudioProcessInServer>(configRet, releaseCallbackRet);
-    EXPECT_NE(audioProcessInServer, nullptr);
+    ASSERT_NE(audioProcessInServer, nullptr);
 }
 
 /**
@@ -975,9 +975,10 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_030, TestSize.Level1)
 
     AudioBufferHolder bufferHolder = AudioBufferHolder::AUDIO_SERVER_SHARED;
     uint32_t byteSizePerFrame = SPAN_SIZE_IN_FRAME;
+    ASSERT_NE(audioProcessInServer, nullptr);
     audioProcessInServer->processBuffer_ = std::make_shared<OHAudioBufferBase>(
         bufferHolder, TOTAL_SIZE_IN_FRAME, byteSizePerFrame);
-    EXPECT_NE(audioProcessInServer->processBuffer_, nullptr);
+    ASSERT_NE(audioProcessInServer->processBuffer_, nullptr);
 
     audioProcessInServer->processBuffer_->basicBufferInfo_ = nullptr;
     auto ret = audioProcessInServer->GetStandbyStatus(isStandby, enterStandbyTime);
@@ -1004,11 +1005,11 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_031, TestSize.Level1)
     uint32_t byteSizePerFrame = SPAN_SIZE_IN_FRAME;
     audioProcessInServer->processBuffer_ = std::make_shared<OHAudioBufferBase>(
         bufferHolder, TOTAL_SIZE_IN_FRAME, byteSizePerFrame);
-    EXPECT_NE(audioProcessInServer->processBuffer_, nullptr);
+    ASSERT_NE(audioProcessInServer->processBuffer_, nullptr);
 
     BasicBufferInfo basicBufferInfo;
     audioProcessInServer->processBuffer_->basicBufferInfo_ = &basicBufferInfo;
-    EXPECT_NE(audioProcessInServer->processBuffer_->basicBufferInfo_, nullptr);
+    ASSERT_NE(audioProcessInServer->processBuffer_->basicBufferInfo_, nullptr);
     audioProcessInServer->processBuffer_->basicBufferInfo_->streamStatus = STREAM_STAND_BY;
 
     audioProcessInServer->enterStandbyTime_ = DEFAULT_STREAM_ID;
@@ -1038,11 +1039,11 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_032, TestSize.Level1)
     uint32_t byteSizePerFrame = SPAN_SIZE_IN_FRAME;
     audioProcessInServer->processBuffer_ = std::make_shared<OHAudioBufferBase>(
         bufferHolder, TOTAL_SIZE_IN_FRAME, byteSizePerFrame);
-    EXPECT_NE(audioProcessInServer->processBuffer_, nullptr);
+    ASSERT_NE(audioProcessInServer->processBuffer_, nullptr);
 
     BasicBufferInfo basicBufferInfo;
     audioProcessInServer->processBuffer_->basicBufferInfo_ = &basicBufferInfo;
-    EXPECT_NE(audioProcessInServer->processBuffer_->basicBufferInfo_, nullptr);
+    ASSERT_NE(audioProcessInServer->processBuffer_->basicBufferInfo_, nullptr);
     audioProcessInServer->processBuffer_->basicBufferInfo_->streamStatus = STREAM_IDEL;
 
     audioProcessInServer->enterStandbyTime_ = DEFAULT_STREAM_ID;
@@ -1309,7 +1310,7 @@ HWTEST(AudioProcessInServerUnitTest, RequestHandleInfoAsync_001, TestSize.Level4
     uint32_t byteSizePerFrame = 1000;
     audioProcessInServerRet.processBuffer_ = std::make_shared<OHAudioBufferBase>(bufferHolder,
         TOTAL_SIZE_IN_FRAME, byteSizePerFrame);
-    EXPECT_NE(audioProcessInServerRet.processBuffer_, nullptr);
+    ASSERT_NE(audioProcessInServerRet.processBuffer_, nullptr);
     auto ret = audioProcessInServerRet.RequestHandleInfoAsync();
     EXPECT_EQ(ret, SUCCESS);
 }
@@ -1520,7 +1521,7 @@ HWTEST(AudioProcessInServerUnitTest, WriteToSpecialProcBuf_002, TestSize.Level1)
         captureConvBuffer,
         rendererConvBuffer
     );
-    EXPECT_NE(procBuf, nullptr);
+    ASSERT_NE(procBuf, nullptr);
     EXPECT_EQ(procBuf->Init(-1, -1, 0), SUCCESS);
     audioProcessInServer.processBuffer_ = procBuf;
     audioProcessInServer.spanSizeInframe_ = 100; // Request more frames than available
@@ -1573,7 +1574,7 @@ HWTEST(AudioProcessInServerUnitTest, WriteToSpecialProcBuf_003, TestSize.Level1)
         captureConvBuffer,
         rendererConvBuffer
     );
-    EXPECT_NE(procBuf, nullptr);
+    ASSERT_NE(procBuf, nullptr);
     EXPECT_EQ(procBuf->Init(-1, -1, 0), SUCCESS);
     procBuf->basicBufferInfo_->curWriteFrame.store(180);
     procBuf->basicBufferInfo_->curReadFrame.store(101);
@@ -1617,7 +1618,7 @@ HWTEST(AudioProcessInServerUnitTest, WriteToSpecialProcBuf_004, TestSize.Level1)
         captureConvBuffer,
         rendererConvBuffer
     );
-    EXPECT_NE(procBuf, nullptr);
+    ASSERT_NE(procBuf, nullptr);
     EXPECT_EQ(procBuf->Init(-1, -1, 0), SUCCESS);
     procBuf->basicBufferInfo_->curWriteFrame.store(180);
     procBuf->basicBufferInfo_->curReadFrame.store(101);
@@ -1661,7 +1662,7 @@ HWTEST(AudioProcessInServerUnitTest, WriteToSpecialProcBuf_005, TestSize.Level1)
         captureConvBuffer,
         rendererConvBuffer
     );
-    EXPECT_NE(procBuf, nullptr);
+    ASSERT_NE(procBuf, nullptr);
     EXPECT_EQ(procBuf->Init(-1, -1, 0), SUCCESS);
     audioProcessInServer.processBuffer_ = procBuf;
     audioProcessInServer.spanSizeInframe_ = 50;
@@ -1903,7 +1904,7 @@ HWTEST(AudioProcessInServerUnitTest, CaptureDataResampleProcess_003, TestSize.Le
     int32_t ret = audioProcessInServerRet.CaptureDataResampleProcess(bufLen, outBuf, srcInfo, procParams);
 
     EXPECT_EQ(ret, SUCCESS);
-    EXPECT_NE(outBuf.buffer, nullptr);
+    ASSERT_NE(outBuf.buffer, nullptr);
     delete readBuf.buffer;
 }
 
@@ -2065,7 +2066,7 @@ HWTEST(AudioProcessInServerUnitTest, RebuildCaptureInjector_001, TestSize.Level1
     configRet.capturerInfo.sourceType = SOURCE_TYPE_VOICE_COMMUNICATION;
     AudioService *releaseCallbackRet = AudioService::GetInstance();
     sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
-    EXPECT_NE(audioProcessInServer, nullptr);
+    ASSERT_NE(audioProcessInServer, nullptr);
     audioProcessInServer->RebuildCaptureInjector();
 }
 
@@ -2081,7 +2082,7 @@ HWTEST(AudioProcessInServerUnitTest, RebuildCaptureInjector_002, TestSize.Level1
     configRet.capturerInfo.sourceType = SOURCE_TYPE_VOICE_CALL;
     AudioService *releaseCallbackRet = AudioService::GetInstance();
     sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
-    EXPECT_NE(audioProcessInServer, nullptr);
+    ASSERT_NE(audioProcessInServer, nullptr);
     audioProcessInServer->RebuildCaptureInjector();
 }
 
@@ -2096,7 +2097,7 @@ HWTEST(AudioProcessInServerUnitTest, RendererResample_001, TestSize.Level1)
     AudioProcessConfig configRet = InitProcessConfig();
     AudioService *releaseCallbackRet = AudioService::GetInstance();
     sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
-    EXPECT_NE(audioProcessInServer, nullptr);
+    ASSERT_NE(audioProcessInServer, nullptr);
     BufferDesc buffer;
     audioProcessInServer->RendererResample(buffer);
     size_t spanSizeInByte = 128;
@@ -2119,7 +2120,7 @@ HWTEST(AudioProcessInServerUnitTest, RendererConvertServer_001, TestSize.Level1)
     AudioProcessConfig configRet = InitProcessConfig();
     AudioService *releaseCallbackRet = AudioService::GetInstance();
     sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
-    EXPECT_NE(audioProcessInServer, nullptr);
+    ASSERT_NE(audioProcessInServer, nullptr);
     BufferDesc buffer;
     size_t spanSizeInByte = 128;
     audioProcessInServer->convertedBuffer_.buffer = new uint8_t[spanSizeInByte];
@@ -2142,7 +2143,7 @@ HWTEST(AudioProcessInServerUnitTest, RendererConvertF32_001, TestSize.Level1)
     AudioProcessConfig configRet = InitProcessConfig();
     AudioService *releaseCallbackRet = AudioService::GetInstance();
     sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
-    EXPECT_NE(audioProcessInServer, nullptr);
+    ASSERT_NE(audioProcessInServer, nullptr);
     BufferDesc buffer;
     size_t spanSizeInByte = 128;
     audioProcessInServer->f32Buffer_.buffer = new uint8_t[spanSizeInByte];
@@ -2165,14 +2166,14 @@ HWTEST(AudioProcessInServerUnitTest, InitRendererStream_001, TestSize.Level1)
     AudioProcessConfig configRet = InitProcessConfig();
     AudioService *releaseCallbackRet = AudioService::GetInstance();
     sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
-    EXPECT_NE(audioProcessInServer, nullptr);
+    ASSERT_NE(audioProcessInServer, nullptr);
 
     uint32_t spanTime = 5;
     AudioStreamInfo client {SAMPLE_RATE_16000, AudioEncodingType::ENCODING_PCM, SAMPLE_F32LE, STEREO};
     AudioStreamInfo server {SAMPLE_RATE_48000, AudioEncodingType::ENCODING_PCM, SAMPLE_F32LE, STEREO};
 
     audioProcessInServer->InitRendererStream(spanTime, client, server);
-    EXPECT_NE(audioProcessInServer->resampleBuffer_.buffer, nullptr);
+    ASSERT_NE(audioProcessInServer->resampleBuffer_.buffer, nullptr);
 }
 
 /**
@@ -2186,15 +2187,15 @@ HWTEST(AudioProcessInServerUnitTest, InitRendererStream_002, TestSize.Level1)
     AudioProcessConfig configRet = InitProcessConfig();
     AudioService *releaseCallbackRet = AudioService::GetInstance();
     sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
-    EXPECT_NE(audioProcessInServer, nullptr);
+    ASSERT_NE(audioProcessInServer, nullptr);
 
     uint32_t spanTime = 5;
     AudioStreamInfo client {SAMPLE_RATE_16000, AudioEncodingType::ENCODING_PCM, SAMPLE_S16LE, MONO};
     AudioStreamInfo server {SAMPLE_RATE_48000, AudioEncodingType::ENCODING_PCM, SAMPLE_F32LE, STEREO};
 
     audioProcessInServer->InitRendererStream(spanTime, client, server);
-    EXPECT_NE(audioProcessInServer->f32Buffer_.buffer, nullptr);
-    EXPECT_NE(audioProcessInServer->resampleBuffer_.buffer, nullptr);
+    ASSERT_NE(audioProcessInServer->f32Buffer_.buffer, nullptr);
+    ASSERT_NE(audioProcessInServer->resampleBuffer_.buffer, nullptr);
 }
 
 /**
@@ -2208,14 +2209,14 @@ HWTEST(AudioProcessInServerUnitTest, InitRendererStream_003, TestSize.Level1)
     AudioProcessConfig configRet = InitProcessConfig();
     AudioService *releaseCallbackRet = AudioService::GetInstance();
     sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
-    EXPECT_NE(audioProcessInServer, nullptr);
+    ASSERT_NE(audioProcessInServer, nullptr);
 
     uint32_t spanTime = 5;
     AudioStreamInfo client {SAMPLE_RATE_48000, AudioEncodingType::ENCODING_PCM, SAMPLE_F32LE, MONO};
     AudioStreamInfo server {SAMPLE_RATE_48000, AudioEncodingType::ENCODING_PCM, SAMPLE_F32LE, STEREO};
 
     audioProcessInServer->InitRendererStream(spanTime, client, server);
-    EXPECT_NE(audioProcessInServer->convertedBuffer_.buffer, nullptr);
+    ASSERT_NE(audioProcessInServer->convertedBuffer_.buffer, nullptr);
 }
 
 /**
@@ -2229,7 +2230,7 @@ HWTEST(AudioProcessInServerUnitTest, InitCapturerStream_001, TestSize.Level1)
     AudioProcessConfig configRet = InitProcessConfig();
     AudioService *releaseCallbackRet = AudioService::GetInstance();
     sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
-    EXPECT_NE(audioProcessInServer, nullptr);
+    ASSERT_NE(audioProcessInServer, nullptr);
 
     uint32_t spanSizeInByte = 120;
     AudioStreamInfo client {SAMPLE_RATE_48000, AudioEncodingType::ENCODING_PCM, SAMPLE_S16LE, STEREO};
@@ -2240,15 +2241,15 @@ HWTEST(AudioProcessInServerUnitTest, InitCapturerStream_001, TestSize.Level1)
 
     client.channels = MONO;
     audioProcessInServer->InitCapturerStream(spanSizeInByte, client, server);
-    EXPECT_NE(audioProcessInServer->convertedBuffer_.buffer, nullptr);
+    ASSERT_NE(audioProcessInServer->convertedBuffer_.buffer, nullptr);
 
     client.samplingRate = SAMPLE_RATE_16000;
     audioProcessInServer->InitCapturerStream(spanSizeInByte, client, server);
-    EXPECT_NE(audioProcessInServer->convertedBuffer_.buffer, nullptr);
+    ASSERT_NE(audioProcessInServer->convertedBuffer_.buffer, nullptr);
 
     client.channels = STEREO;
     audioProcessInServer->InitCapturerStream(spanSizeInByte, client, server);
-    EXPECT_NE(audioProcessInServer->convertedBuffer_.buffer, nullptr);
+    ASSERT_NE(audioProcessInServer->convertedBuffer_.buffer, nullptr);
 }
 
 /**
@@ -2264,7 +2265,7 @@ HWTEST(AudioProcessInServerUnitTest, ReleaseCaptureInjector_001, TestSize.Level1
     configRet.capturerInfo.sourceType = SOURCE_TYPE_VOICE_COMMUNICATION;
     AudioService *releaseCallbackRet = AudioService::GetInstance();
     sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
-    EXPECT_NE(audioProcessInServer, nullptr);
+    ASSERT_NE(audioProcessInServer, nullptr);
     audioProcessInServer->ReleaseCaptureInjector();
 }
 
@@ -2281,7 +2282,7 @@ HWTEST(AudioProcessInServerUnitTest, ReleaseCaptureInjector_002, TestSize.Level1
     configRet.capturerInfo.sourceType = SOURCE_TYPE_VOICE_COMMUNICATION;
     AudioService *releaseCallbackRet = AudioService::GetInstance();
     sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
-    EXPECT_NE(audioProcessInServer, nullptr);
+    ASSERT_NE(audioProcessInServer, nullptr);
     audioProcessInServer->ReleaseCaptureInjector();
 }
 
@@ -2298,7 +2299,7 @@ HWTEST(AudioProcessInServerUnitTest, ReleaseCaptureInjector_003, TestSize.Level1
     configRet.capturerInfo.sourceType = SOURCE_TYPE_VOICE_CALL;
     AudioService *releaseCallbackRet = AudioService::GetInstance();
     sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
-    EXPECT_NE(audioProcessInServer, nullptr);
+    ASSERT_NE(audioProcessInServer, nullptr);
     audioProcessInServer->ReleaseCaptureInjector();
 }
 
@@ -2315,7 +2316,7 @@ HWTEST(AudioProcessInServerUnitTest, ReleaseCaptureInjector_004, TestSize.Level1
     configRet.capturerInfo.sourceType = SOURCE_TYPE_VOICE_CALL;
     AudioService *releaseCallbackRet = AudioService::GetInstance();
     sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
-    EXPECT_NE(audioProcessInServer, nullptr);
+    ASSERT_NE(audioProcessInServer, nullptr);
     audioProcessInServer->ReleaseCaptureInjector();
 }
 
@@ -2332,7 +2333,7 @@ HWTEST(AudioProcessInServerUnitTest, RebuildCaptureInjector_003, TestSize.Level1
     configRet.capturerInfo.sourceType = SOURCE_TYPE_VOICE_CALL;
     AudioService *releaseCallbackRet = AudioService::GetInstance();
     sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
-    EXPECT_NE(audioProcessInServer, nullptr);
+    ASSERT_NE(audioProcessInServer, nullptr);
     audioProcessInServer->RebuildCaptureInjector();
 }
 
@@ -2349,7 +2350,7 @@ HWTEST(AudioProcessInServerUnitTest, RebuildCaptureInjector_004, TestSize.Level1
     configRet.capturerInfo.sourceType = SOURCE_TYPE_VOICE_COMMUNICATION;
     AudioService *releaseCallbackRet = AudioService::GetInstance();
     sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
-    EXPECT_NE(audioProcessInServer, nullptr);
+    ASSERT_NE(audioProcessInServer, nullptr);
     audioProcessInServer->RebuildCaptureInjector();
 }
 
@@ -2418,7 +2419,7 @@ HWTEST(AudioProcessInServerUnitTest, PrepareRingBuffer_001, TestSize.Level1)
     configRet.audioMode = AUDIO_MODE_PLAYBACK;
     AudioService *releaseCallbackRet = AudioService::GetInstance();
     sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
-    EXPECT_NE(audioProcessInServer, nullptr);
+    ASSERT_NE(audioProcessInServer, nullptr);
     audioProcessInServer->byteSizePerFrame_ = 10;
 
     uint8_t* bufA = new uint8_t[2048];
@@ -2451,7 +2452,7 @@ HWTEST(AudioProcessInServerUnitTest, PrepareRingBuffer_002, TestSize.Level1)
     configRet.audioMode = AUDIO_MODE_PLAYBACK;
     AudioService *releaseCallbackRet = AudioService::GetInstance();
     sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
-    EXPECT_NE(audioProcessInServer, nullptr);
+    ASSERT_NE(audioProcessInServer, nullptr);
     audioProcessInServer->byteSizePerFrame_ = 10;
 
     uint8_t* bufA = new uint8_t[2048];

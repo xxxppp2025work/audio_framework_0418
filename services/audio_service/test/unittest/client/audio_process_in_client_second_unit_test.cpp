@@ -100,7 +100,7 @@ HWTEST(AudioProcessInClientUnitTest, GetPredictNextHandleTime_001, TestSize.Leve
     bool isVoipMmap = true;
     AudioStreamInfo info = {SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, STEREO};
     auto ptrAudioProcessInClientInner = std::make_shared<AudioProcessInClientInner>(processStream, isVoipMmap);
-    EXPECT_NE(ptrAudioProcessInClientInner, nullptr);
+    ASSERT_NE(nullptr, ptrAudioProcessInClientInner);
 
     uint64_t posInFrame = 100;
     bool isIndependent = false;
@@ -124,7 +124,7 @@ HWTEST(AudioProcessInClientUnitTest, GetPredictNextHandleTime_002, TestSize.Leve
     bool isVoipMmap = true;
     AudioStreamInfo info = {SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, STEREO};
     auto ptrAudioProcessInClientInner = std::make_shared<AudioProcessInClientInner>(processStream, isVoipMmap);
-    EXPECT_NE(ptrAudioProcessInClientInner, nullptr);
+    ASSERT_NE(nullptr, ptrAudioProcessInClientInner);
 
     uint64_t posInFrame = 100;
     bool isIndependent = true;
@@ -148,7 +148,7 @@ HWTEST(AudioProcessInClientUnitTest, GetPredictNextHandleTime_003, TestSize.Leve
     bool isVoipMmap = true;
     AudioStreamInfo info = {SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, STEREO};
     auto ptrAudioProcessInClientInner = std::make_shared<AudioProcessInClientInner>(processStream, isVoipMmap);
-    EXPECT_NE(ptrAudioProcessInClientInner, nullptr);
+    ASSERT_NE(nullptr, ptrAudioProcessInClientInner);
 
     uint64_t posInFrame = 0;
     bool isIndependent = true;
@@ -172,7 +172,7 @@ HWTEST(AudioProcessInClientUnitTest, GetPredictNextHandleTime_004, TestSize.Leve
     bool isVoipMmap = true;
     AudioStreamInfo info = {SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, STEREO};
     auto ptrAudioProcessInClientInner = std::make_shared<AudioProcessInClientInner>(processStream, isVoipMmap);
-    EXPECT_NE(ptrAudioProcessInClientInner, nullptr);
+    ASSERT_NE(nullptr, ptrAudioProcessInClientInner);
 
     uint64_t posInFrame = 100;
     bool isIndependent = true;
@@ -196,7 +196,7 @@ HWTEST(AudioProcessInClientUnitTest, GetPredictNextHandleTime_005, TestSize.Leve
     bool isVoipMmap = true;
     AudioStreamInfo info = {SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, STEREO};
     auto ptrAudioProcessInClientInner = std::make_shared<AudioProcessInClientInner>(processStream, isVoipMmap);
-    EXPECT_NE(ptrAudioProcessInClientInner, nullptr);
+    ASSERT_NE(nullptr, ptrAudioProcessInClientInner);
 
     uint64_t posInFrame = 0;
     bool isIndependent = false;
@@ -286,7 +286,7 @@ HWTEST(AudioProcessInClientUnitTest, CheckOperations_001, TestSize.Level4)
     ptrAudioProcessInClientInner->audioBuffer_->basicBufferInfo_->restoreStatus.store(NEED_RESTORE);
     ptrAudioProcessInClientInner->sendStaticRecreateFunc_ = [](){return;};
     ptrAudioProcessInClientInner->CheckOperations();
-    EXPECT_NE(ptrAudioProcessInClientInner, nullptr);
+    ASSERT_NE(nullptr, ptrAudioProcessInClientInner);
 }
 
 /**
@@ -522,7 +522,7 @@ HWTEST_F(FastSystemStreamUnitTest, PauseAudioStream_001, TestSize.Level4)
     int32_t appUid = static_cast<int32_t>(getuid());
     std::shared_ptr<FastAudioStream> fastAudioStream;
     fastAudioStream = std::make_shared<FastAudioStream>(STREAM_MUSIC, AUDIO_MODE_PLAYBACK, appUid);
- 
+    ASSERT_NE(nullptr, fastAudioStream);
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest PauseAudioStream start");
     fastAudioStream->state_ = RUNNING;
     StateChangeCmdType cmdType = CMD_FROM_SYSTEM;

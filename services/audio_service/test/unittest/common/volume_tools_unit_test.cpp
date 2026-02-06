@@ -44,6 +44,7 @@ HWTEST(VolumeToolsUnitTest, IsVolumeValid_001, TestSize.Level1)
     volumeTools = std::make_shared<VolumeTools>();
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest IsVolumeValid_001 start");
     ChannelVolumes channelVolumes = {STEREO, {1, 2}, {3, 4}};
+    ASSERT_TRUE(volumeTools != nullptr);
     bool ret = volumeTools->IsVolumeValid(channelVolumes);
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest IsVolumeValid_001 result:%{public}d", ret);
     EXPECT_EQ(ret, true);
@@ -61,6 +62,7 @@ HWTEST(VolumeToolsUnitTest, IsVolumeValid_002, TestSize.Level1)
     volumeTools = std::make_shared<VolumeTools>();
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest IsVolumeValid_002 start");
     ChannelVolumes channelVolumes = {static_cast<AudioChannel>(0), {1, 2}, {3, 4}};
+    ASSERT_TRUE(volumeTools != nullptr);
     bool ret = volumeTools->IsVolumeValid(channelVolumes);
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest IsVolumeValid_001 result:%{public}d", ret);
     EXPECT_EQ(ret, false);
@@ -78,6 +80,7 @@ HWTEST(VolumeToolsUnitTest, IsVolumeValid_003, TestSize.Level1)
     volumeTools = std::make_shared<VolumeTools>();
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest IsVolumeValid_003 start");
     ChannelVolumes channelVolumes = {static_cast<AudioChannel>(20), {1, 2}, {3, 4}};
+    ASSERT_TRUE(volumeTools != nullptr);
     bool ret = volumeTools->IsVolumeValid(channelVolumes);
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest IsVolumeValid_001 result:%{public}d", ret);
     EXPECT_EQ(ret, false);
@@ -95,6 +98,7 @@ HWTEST(VolumeToolsUnitTest, IsVolumeValid_004, TestSize.Level1)
     volumeTools = std::make_shared<VolumeTools>();
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest IsVolumeValid_004 start");
     ChannelVolumes channelVolumes = {STEREO, {-1, 2}, {-1, 4}};
+    ASSERT_TRUE(volumeTools != nullptr);
     bool ret = volumeTools->IsVolumeValid(channelVolumes);
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest IsVolumeValid_004 result:%{public}d", ret);
     EXPECT_EQ(ret, false);
@@ -111,6 +115,7 @@ HWTEST(VolumeToolsUnitTest, IsVolumeValid_005, TestSize.Level1)
     std::shared_ptr<VolumeTools> volumeTools = std::make_shared<VolumeTools>();
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest IsVolumeValid_005 start");
     ChannelVolumes channelVolumes = {STEREO, {1, 65536}, {3, 65537}};
+    ASSERT_TRUE(volumeTools != nullptr);
     bool ret = volumeTools->IsVolumeValid(channelVolumes);
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest IsVolumeValid_005 result:%{public}d", ret);
     EXPECT_EQ(ret, false);
@@ -128,6 +133,7 @@ HWTEST(VolumeToolsUnitTest, Process_001, TestSize.Level1)
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest Process_001 start");
     ChannelVolumes channelVolumes = {STEREO, {1, 2}, {3, 4}};
     BufferDesc bufferDesc = {nullptr, 0, 0};
+    ASSERT_TRUE(volumeTools != nullptr);
     int32_t ret = volumeTools->Process(bufferDesc, SAMPLE_U8, channelVolumes);
     EXPECT_EQ(ERR_INVALID_PARAM, ret);
     ret = volumeTools->Process(bufferDesc, SAMPLE_S16LE, channelVolumes);
@@ -178,6 +184,7 @@ HWTEST(VolumeToolsUnitTest, Process_003, TestSize.Level1)
     ChannelVolumes channelVolumes = {STEREO, {1, 2}, {3, 4}};
     BufferDesc bufferDesc = {nullptr, 0, 0};
     bufferDesc.dataLength = 0;
+    ASSERT_TRUE(volumeTools != nullptr);
     int32_t ret = volumeTools->Process(bufferDesc, SAMPLE_S16LE, channelVolumes);
     EXPECT_EQ(ERR_INVALID_PARAM, ret);
 }
@@ -197,6 +204,7 @@ HWTEST(VolumeToolsUnitTest, Process_004, TestSize.Level1)
     channelVols.volStart[0] = 0;
     channelVols.volEnd[0] = 0;
     BufferDesc bufferDesc = {nullptr, 0, 0};
+    ASSERT_TRUE(volumeTools != nullptr);
     int32_t ret = volumeTools->Process(bufferDesc, SAMPLE_S16LE, channelVols);
     EXPECT_EQ(ERR_INVALID_PARAM, ret);
 }
@@ -211,6 +219,7 @@ HWTEST(VolumeToolsUnitTest, GetVolDb_001, TestSize.Level1)
 {
     std::shared_ptr<VolumeTools> volumeTools = std::make_shared<VolumeTools>();
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest GetVolDb_001 start");
+    ASSERT_TRUE(volumeTools != nullptr);
     double ret = volumeTools->GetVolDb(SAMPLE_U8, 1);
     EXPECT_NE(ret, 0);
     ret = volumeTools->GetVolDb(SAMPLE_S16LE, 1);
@@ -236,6 +245,7 @@ HWTEST(VolumeToolsUnitTest, CountVolumeLevel_001, TestSize.Level1)
     std::shared_ptr<VolumeTools> volumeTools = std::make_shared<VolumeTools>();
     AUDIO_INFO_LOG("AudioSystemManagerUnitTest CountVolumeLevel_001 start");
     BufferDesc bufferDesc = {nullptr, 0, 0};
+    ASSERT_TRUE(volumeTools != nullptr);
     ChannelVolumes ret = volumeTools->CountVolumeLevel(bufferDesc, SAMPLE_U8, MONO);
     EXPECT_EQ(ret.channel, MONO);
     ret = volumeTools->CountVolumeLevel(bufferDesc, SAMPLE_S16LE, STEREO);
@@ -263,6 +273,7 @@ HWTEST(VolumeToolsUnitTest, CountVolumeLevel_002, TestSize.Level1)
     std::shared_ptr<VolumeTools> volumeTools = std::make_shared<VolumeTools>();
     BufferDesc bufferDesc = {nullptr, 0, 0};
     size_t split = 0;
+    ASSERT_TRUE(volumeTools != nullptr);
     ChannelVolumes ret = volumeTools->CountVolumeLevel(bufferDesc, SAMPLE_U8, MONO, split);
     EXPECT_EQ(ret.channel, MONO);
     ret = volumeTools->CountVolumeLevel(bufferDesc, SAMPLE_S16LE, STEREO, split);
@@ -294,6 +305,7 @@ HWTEST(VolumeToolsUnitTest, CountVolumeLevel_003, TestSize.Level1)
         buffer[i] = static_cast<int8_t>(i);
     }
     size_t split = 1;
+    ASSERT_TRUE(volumeTools != nullptr);
     BufferDesc bufferDesc = {reinterpret_cast<uint8_t *>(buffer.get()), 10 * MAX_FRAME_SIZE, 10 * MAX_FRAME_SIZE};
     ChannelVolumes ret = volumeTools->CountVolumeLevel(bufferDesc, SAMPLE_U8, MONO, split);
     EXPECT_EQ(ret.volStart[0], 0);

@@ -141,7 +141,7 @@ HWTEST(AudioServiceUnitTest, RegisterThreadPriorityOnStart_001, TestSize.Level1)
     std::unique_ptr<FastAudioStream> fastAudioStream = std::make_unique<FastAudioStream>(config.streamType,
         AUDIO_MODE_PLAYBACK, config.appInfo.appUid);
     fastAudioStream->RegisterThreadPriorityOnStart(cmdType);
-    EXPECT_NE(fastAudioStream, nullptr);
+    ASSERT_TRUE(fastAudioStream != nullptr);
 
     cmdType = CMD_FROM_SYSTEM;
     fastAudioStream->RegisterThreadPriorityOnStart(cmdType);
@@ -238,7 +238,7 @@ HWTEST(AudioServiceUnitTest, FetchDeviceForSplitStream_001, TestSize.Level1)
     std::unique_ptr<FastAudioStream> fastAudioStream = std::make_unique<FastAudioStream>(config.streamType,
         AUDIO_MODE_PLAYBACK, config.appInfo.appUid);
     fastAudioStream->FetchDeviceForSplitStream();
-    EXPECT_NE(fastAudioStream, nullptr);
+    ASSERT_TRUE(fastAudioStream != nullptr);
 }
 /**
  * @tc.name  : Test SetCallbacksWhenRestore API
@@ -1558,7 +1558,7 @@ HWTEST(AudioServiceUnitTest, DelayCallReleaseEndpoint_001, TestSize.Level1)
     AudioProcessConfig clientConfig = {};
     std::shared_ptr<AudioEndpointInner> endpoint = std::make_shared<AudioEndpointInner>(AudioEndpoint::TYPE_MMAP,
         123, clientConfig.audioMode);
-    EXPECT_NE(nullptr, endpoint);
+    ASSERT_TRUE(endpoint != nullptr);
     string endpointName = endpoint->GetEndpointName();
     audioService->endpointList_[endpointName] = endpoint;
 
@@ -1663,7 +1663,7 @@ HWTEST(AudioServiceUnitTest, GetReleaseDelayTime_001, TestSize.Level1)
     AudioProcessConfig clientConfig = {};
     std::shared_ptr<AudioEndpoint> endpoint = std::make_shared<AudioEndpointInner>(AudioEndpoint::TYPE_VOIP_MMAP,
         123, clientConfig.audioMode);
-    EXPECT_NE(nullptr, endpoint);
+    ASSERT_TRUE(endpoint != nullptr);
 
     bool isSwitchStream = false;
     int ret = audioService->GetReleaseDelayTime(endpoint, isSwitchStream, false);
@@ -1686,7 +1686,7 @@ HWTEST(AudioServiceUnitTest, GetReleaseDelayTime_002, TestSize.Level1)
     AudioProcessConfig clientConfig = {};
     std::shared_ptr<AudioEndpoint> endpoint = std::make_shared<AudioEndpointInner>(AudioEndpoint::TYPE_MMAP,
         123, clientConfig.audioMode);
-    EXPECT_NE(nullptr, endpoint);
+    ASSERT_TRUE(endpoint != nullptr);
 
     bool isSwitchStream = false;
     int ret = audioService->GetReleaseDelayTime(endpoint, isSwitchStream, false);
@@ -1709,7 +1709,7 @@ HWTEST(AudioServiceUnitTest, GetReleaseDelayTime_003, TestSize.Level1)
     AudioProcessConfig clientConfig = {};
     std::shared_ptr<AudioEndpointInner> endpoint = std::make_shared<AudioEndpointInner>(AudioEndpoint::TYPE_MMAP,
         123, clientConfig.audioMode);
-    EXPECT_NE(nullptr, endpoint);
+    ASSERT_TRUE(endpoint != nullptr);
 
     endpoint->deviceInfo_.deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
 
@@ -1739,7 +1739,7 @@ HWTEST(AudioServiceUnitTest, GetReleaseDelayTime_004, TestSize.Level1)
     AudioProcessConfig clientConfig = {};
     std::shared_ptr<AudioEndpointInner> endpoint = std::make_shared<AudioEndpointInner>(AudioEndpoint::TYPE_MMAP,
         123, clientConfig.audioMode);
-    EXPECT_NE(nullptr, endpoint);
+    ASSERT_TRUE(endpoint != nullptr);
     bool isSwitchStream;
 
     isSwitchStream = true;
@@ -3272,7 +3272,7 @@ HWTEST(AudioServiceUnitTest, ConfigCoreServiceProvider_002, TestSize.Level1)
 {
     auto coreServiceHandler = CoreServiceHandler::GetInstance();
     auto samgr = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
-    EXPECT_NE(nullptr, samgr);
+    ASSERT_TRUE(samgr != nullptr);
     sptr<IRemoteObject> object = samgr->GetSystemAbility(AUDIO_DISTRIBUTED_SERVICE_ID);
     sptr<ICoreServiceProviderIpc> coreServiceProvider = iface_cast<ICoreServiceProviderIpc>(object);
     int32_t ret = coreServiceHandler.ConfigCoreServiceProvider(coreServiceProvider);
@@ -3289,7 +3289,7 @@ HWTEST(AudioServiceUnitTest, ConfigCoreServiceProvider_003, TestSize.Level1)
 {
     auto coreServiceHandler = CoreServiceHandler::GetInstance();
     auto samgr = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
-    EXPECT_NE(nullptr, samgr);
+    ASSERT_TRUE(samgr != nullptr);
     sptr<IRemoteObject> object = samgr->GetSystemAbility(AUDIO_DISTRIBUTED_SERVICE_ID);
     sptr<ICoreServiceProviderIpc> coreServiceProvider = iface_cast<ICoreServiceProviderIpc>(object);
     coreServiceHandler.ConfigCoreServiceProvider(coreServiceProvider); // Set the provider

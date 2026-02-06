@@ -152,7 +152,7 @@ HWTEST_F(PolicyProviderStubUnitTest, PolicyProviderStub_001, TestSize.Level1)
 {
     MockPolicyProvider mockProvider;
     auto policyProviderStub = std::make_shared<PolicyProviderWrapper>(&mockProvider);
-    EXPECT_NE(policyProviderStub, nullptr);
+    ASSERT_NE(policyProviderStub, nullptr);
 
     uint32_t code = IPolicyProviderIpc::IPolicyProviderMsg::GET_DEVICE_INFO;
     MessageParcel data;
@@ -179,7 +179,7 @@ HWTEST_F(PolicyProviderStubUnitTest, PolicyProviderStub_002, TestSize.Level1)
 {
     MockPolicyProvider mockProvider;
     auto policyProviderStub = std::make_shared<PolicyProviderWrapper>(&mockProvider);
-    EXPECT_NE(policyProviderStub, nullptr);
+    ASSERT_NE(policyProviderStub, nullptr);
 
     uint32_t code = IPolicyProviderIpc::IPolicyProviderMsg::INIT_VOLUME_MAP;
     MessageParcel data;
@@ -206,7 +206,7 @@ HWTEST_F(PolicyProviderStubUnitTest, PolicyProviderStub_003, TestSize.Level1)
 {
     MockPolicyProvider mockProvider;
     auto policyProviderStub = std::make_shared<PolicyProviderWrapper>(&mockProvider);
-    EXPECT_NE(policyProviderStub, nullptr);
+    ASSERT_NE(policyProviderStub, nullptr);
 
     uint32_t code = IPolicyProviderIpc::IPolicyProviderMsg::SET_WAKEUP_ADUIO_CAPTURER;
     MessageParcel data;
@@ -233,7 +233,7 @@ HWTEST_F(PolicyProviderStubUnitTest, PolicyProviderStub_004, TestSize.Level1)
 {
     MockPolicyProvider mockProvider;
     auto policyProviderStub = std::make_shared<PolicyProviderWrapper>(&mockProvider);
-    EXPECT_NE(policyProviderStub, nullptr);
+    ASSERT_NE(policyProviderStub, nullptr);
 
     uint32_t code = IPolicyProviderIpc::IPolicyProviderMsg::SET_AUDIO_CAPTURER;
     MessageParcel data;
@@ -260,7 +260,7 @@ HWTEST_F(PolicyProviderStubUnitTest, PolicyProviderStub_005, TestSize.Level1)
 {
     MockPolicyProvider mockProvider;
     auto policyProviderStub = std::make_shared<PolicyProviderWrapper>(&mockProvider);
-    EXPECT_NE(policyProviderStub, nullptr);
+    ASSERT_NE(policyProviderStub, nullptr);
 
     uint32_t code = IPolicyProviderIpc::IPolicyProviderMsg::REMOVE_WAKEUP_CAPUTER;
     MessageParcel data;
@@ -287,7 +287,7 @@ HWTEST_F(PolicyProviderStubUnitTest, PolicyProviderStub_006, TestSize.Level1)
 {
     MockPolicyProvider mockProvider;
     auto policyProviderStub = std::make_shared<PolicyProviderWrapper>(&mockProvider);
-    EXPECT_NE(policyProviderStub, nullptr);
+    ASSERT_NE(policyProviderStub, nullptr);
 
     uint32_t code = IPolicyProviderIpc::IPolicyProviderMsg::IS_ABS_VOLUME_SUPPORTED;
     MessageParcel data;
@@ -314,7 +314,7 @@ HWTEST_F(PolicyProviderStubUnitTest, PolicyProviderStub_007, TestSize.Level1)
 {
     MockPolicyProvider mockProvider;
     auto policyProviderStub = std::make_shared<PolicyProviderWrapper>(&mockProvider);
-    EXPECT_NE(policyProviderStub, nullptr);
+    ASSERT_NE(policyProviderStub, nullptr);
 
     uint32_t code = IPolicyProviderIpc::IPolicyProviderMsg::OFFLOAD_GET_RENDER_POSITION;
     MessageParcel data;
@@ -341,7 +341,7 @@ HWTEST_F(PolicyProviderStubUnitTest, PolicyProviderStub_008, TestSize.Level1)
 {
     MockPolicyProvider mockProvider;
     auto policyProviderStub = std::make_shared<PolicyProviderWrapper>(&mockProvider);
-    EXPECT_NE(policyProviderStub, nullptr);
+    ASSERT_NE(policyProviderStub, nullptr);
 
     uint32_t code = IPolicyProviderIpc::IPolicyProviderMsg::GET_AND_SAVE_CLIENT_TYPE;
     MessageParcel data;
@@ -368,7 +368,7 @@ HWTEST_F(PolicyProviderStubUnitTest, PolicyProviderStub_009, TestSize.Level1)
 {
     MockPolicyProvider mockProvider;
     auto policyProviderStub = std::make_shared<PolicyProviderWrapper>(&mockProvider);
-    EXPECT_NE(policyProviderStub, nullptr);
+    ASSERT_NE(policyProviderStub, nullptr);
 
     uint32_t code = IPolicyProviderIpc::IPolicyProviderMsg::GET_MAX_RENDERER_INSTANCES;
     MessageParcel data;
@@ -395,7 +395,7 @@ HWTEST_F(PolicyProviderStubUnitTest, PolicyProviderStub_010, TestSize.Level1)
 {
     MockPolicyProvider mockProvider;
     auto policyProviderStub = std::make_shared<PolicyProviderWrapper>(&mockProvider);
-    EXPECT_NE(policyProviderStub, nullptr);
+    ASSERT_NE(policyProviderStub, nullptr);
 
     uint32_t code = IPolicyProviderIpc::IPolicyProviderMsg::ACTIVATE_CONCURRENCY_FROM_SERVER;
     MessageParcel data;
@@ -422,7 +422,7 @@ HWTEST_F(PolicyProviderStubUnitTest, PolicyProviderStub_011, TestSize.Level1)
 {
     MockPolicyProvider mockProvider;
     auto policyProviderStub = std::make_shared<PolicyProviderWrapper>(&mockProvider);
-    EXPECT_NE(policyProviderStub, nullptr);
+    ASSERT_NE(policyProviderStub, nullptr);
 
     uint32_t code = IPolicyProviderIpc::IPolicyProviderMsg::REMOVE_AUDIO_CAPTURER;
     MessageParcel data;
@@ -449,7 +449,7 @@ HWTEST_F(PolicyProviderStubUnitTest, PolicyProviderStub_012, TestSize.Level1)
 {
     MockPolicyProvider mockProvider;
     auto policyProviderStub = std::make_shared<PolicyProviderWrapper>(&mockProvider);
-    EXPECT_NE(policyProviderStub, nullptr);
+    ASSERT_NE(policyProviderStub, nullptr);
 
     uint32_t code = IPolicyProviderIpc::IPolicyProviderMsg::SET_DEFAULT_OUTPUT_DEVICE;
     MessageParcel data;
@@ -476,7 +476,7 @@ HWTEST_F(PolicyProviderStubUnitTest, PolicyProviderStub_013, TestSize.Level1)
 {
     MockPolicyProvider mockProvider;
     auto policyProviderStub = std::make_shared<PolicyProviderWrapper>(&mockProvider);
-    EXPECT_NE(policyProviderStub, nullptr);
+    ASSERT_NE(policyProviderStub, nullptr);
 
     uint32_t code = IPolicyProviderIpc::IPolicyProviderMsg::LOAD_MODERN_INNER_CAPTURE_SINK;
     MessageParcel data;
@@ -503,7 +503,7 @@ HWTEST_F(PolicyProviderStubUnitTest, PolicyProviderStub_014, TestSize.Level1)
 {
     MockPolicyProvider mockProvider;
     auto policyProviderStub = std::make_shared<PolicyProviderWrapper>(&mockProvider);
-    EXPECT_NE(policyProviderStub, nullptr);
+    ASSERT_NE(policyProviderStub, nullptr);
 
     uint32_t code = IPolicyProviderIpc::IPolicyProviderMsg::UNLOAD_MODERN_INNER_CAPTURE_SINK;
     MessageParcel data;
@@ -530,7 +530,7 @@ HWTEST_F(PolicyProviderStubUnitTest, PolicyProviderStub_015, TestSize.Level1)
 {
     MockPolicyProvider mockProvider;
     auto policyProviderStub = std::make_shared<PolicyProviderWrapper>(&mockProvider);
-    EXPECT_NE(policyProviderStub, nullptr);
+    ASSERT_NE(policyProviderStub, nullptr);
 
     uint32_t code = IPolicyProviderIpc::IPolicyProviderMsg::POLICY_PROVIDER_MAX_MSG;
     MessageParcel data;
@@ -557,7 +557,7 @@ HWTEST_F(PolicyProviderStubUnitTest, PolicyProviderStub_016, TestSize.Level1)
 {
     MockPolicyProvider mockProvider;
     auto policyProviderStub = std::make_shared<PolicyProviderWrapper>(&mockProvider);
-    EXPECT_NE(policyProviderStub, nullptr);
+    ASSERT_NE(policyProviderStub, nullptr);
 
     uint32_t code = (IPolicyProviderIpc::IPolicyProviderMsg)20;
     MessageParcel data;
@@ -584,7 +584,7 @@ HWTEST_F(PolicyProviderStubUnitTest, PolicyProviderStub_017, TestSize.Level1)
 {
     MockPolicyProvider mockProvider;
     auto policyProviderStub = std::make_shared<PolicyProviderWrapper>(&mockProvider);
-    EXPECT_NE(policyProviderStub, nullptr);
+    ASSERT_NE(policyProviderStub, nullptr);
 
     MessageParcel data;
     MessageParcel reply;

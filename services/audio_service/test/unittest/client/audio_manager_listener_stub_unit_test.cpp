@@ -44,6 +44,7 @@ public:
 HWTEST(AudioManagerListenerTest, OnCapturerState_001, TestSize.Level1)
 {
     auto audioManagerListenerStub = std::make_unique<AudioManagerListenerStubImpl>();
+    ASSERT_NE(nullptr, audioManagerListenerStub);
     EXPECT_EQ(audioManagerListenerStub->OnCapturerState(true), SUCCESS);
 }
 
@@ -56,6 +57,7 @@ HWTEST(AudioManagerListenerTest, OnCapturerState_001, TestSize.Level1)
 HWTEST(AudioManagerListenerTest, OnCapturerState_002, TestSize.Level1)
 {
     auto audioManagerListenerStub = std::make_unique<AudioManagerListenerStubImpl>();
+    ASSERT_NE(nullptr, audioManagerListenerStub);
     EXPECT_EQ(audioManagerListenerStub->OnCapturerState(false), SUCCESS);
 }
 
@@ -68,6 +70,7 @@ HWTEST(AudioManagerListenerTest, OnCapturerState_002, TestSize.Level1)
 HWTEST(AudioManagerListenerTest, OnWakeupClose_001, TestSize.Level1)
 {
     auto audioManagerListenerStub = std::make_unique<AudioManagerListenerStubImpl>();
+    ASSERT_NE(nullptr, audioManagerListenerStub);
     EXPECT_EQ(audioManagerListenerStub->OnWakeupClose(), SUCCESS);
 }
 
@@ -85,6 +88,7 @@ HWTEST(AudioManagerListenerTest, OnAudioParameterChange_001, TestSize.Level4)
     const std::string condition = "test_condition";
     const std::string value = "test_value";
 
+    ASSERT_NE(nullptr, audioManagerListenerStub);
     int32_t result = audioManagerListenerStub->OnAudioParameterChange(networkId, key, condition, value);
     EXPECT_EQ(result, SUCCESS);
 }
@@ -100,7 +104,8 @@ HWTEST(AudioManagerListenerTest, OnDataTransferStateChange_001, TestSize.Level4)
     auto audioManagerListenerStub = std::make_unique<AudioManagerListenerStubImpl>();
     AudioRendererDataTransferStateChangeInfo info;
     int32_t callbackId = 123;
-
+    
+    ASSERT_NE(nullptr, audioManagerListenerStub);
     int32_t result = audioManagerListenerStub->OnDataTransferStateChange(callbackId, info);
     EXPECT_EQ(result, SUCCESS);
 }

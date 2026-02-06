@@ -95,9 +95,11 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinAudioPlayBackEngineState_001, TestSiz
 {
     AudioProcessConfig config = InitProcessConfig();
     auto rendererStream = std::make_shared<ProRendererStreamImpl>(config, false);
+    ASSERT_TRUE(rendererStream != nullptr);
     rendererStream->InitParams();
     rendererStream->SetStreamIndex(DEFAULT_STREAM_ID);
 
+    ASSERT_TRUE(playbackEngine_ != nullptr);
     int32_t ret = playbackEngine_->AddRenderer(rendererStream);
     EXPECT_EQ(SUCCESS, ret);
     playbackEngine_->renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER,
@@ -134,6 +136,7 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinAudioPlayBackEngineState_002, TestSiz
 {
     AudioDeviceDescriptor deviceDesc(AudioDeviceDescriptor::DEVICE_INFO);
     deviceDesc.deviceType_ = DEVICE_TYPE_SPEAKER;
+    ASSERT_TRUE(playbackEngine_ != nullptr);
     EXPECT_FALSE(playbackEngine_->isInit_);
 
     int32_t ret = playbackEngine_->Init(deviceDesc, false);
@@ -172,6 +175,8 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngineState_003, TestSize.Lev
 {
     AudioProcessConfig config = InitProcessConfig();
     auto rendererStream = std::make_shared<ProRendererStreamImpl>(config, false);
+    ASSERT_TRUE(rendererStream != nullptr);
+    ASSERT_TRUE(playbackEngine_ != nullptr);
     rendererStream->InitParams();
     playbackEngine_->AddRenderer(rendererStream);
     playbackEngine_->renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER,
@@ -203,6 +208,8 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngineState_004, TestSize.Lev
 {
     AudioProcessConfig config = InitProcessConfig();
     auto rendererStream = std::make_shared<ProRendererStreamImpl>(config, false);
+    ASSERT_TRUE(rendererStream != nullptr);
+    ASSERT_TRUE(playbackEngine_ != nullptr);
     rendererStream->InitParams();
     playbackEngine_->AddRenderer(rendererStream);
     playbackEngine_->renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER,
@@ -233,6 +240,7 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngineState_005, TestSize.Lev
 {
     AudioDeviceDescriptor deviceDesc(AudioDeviceDescriptor::DEVICE_INFO);
     deviceDesc.deviceType_ = DEVICE_TYPE_SPEAKER;
+    ASSERT_TRUE(playbackEngine_ != nullptr);
     playbackEngine_->renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER,
         HDI_ID_TYPE_AUDIO_VIVID_3DA_DIRECT, HDI_ID_INFO_DEFAULT, true);
     playbackEngine_->Init(deviceDesc, false);
@@ -264,6 +272,8 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngineState_006, TestSize.Lev
 {
     AudioProcessConfig config = InitProcessConfig();
     auto rendererStream = std::make_shared<ProRendererStreamImpl>(config, true);
+    ASSERT_TRUE(rendererStream != nullptr);
+    ASSERT_TRUE(playbackEngine_ != nullptr);
     rendererStream->InitParams();
     playbackEngine_->renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER,
         HDI_ID_TYPE_AUDIO_VIVID_3DA_DIRECT, HDI_ID_INFO_DEFAULT, true);
@@ -291,6 +301,7 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngineState_006, TestSize.Lev
  */
 HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_Init_002, TestSize.Level1)
 {
+    ASSERT_TRUE(playbackEngine_ != nullptr);
     playbackEngine_->renderId_ = HDI_INVALID_ID;
     playbackEngine_->isInit_ = false;
 
@@ -314,6 +325,7 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_Init_002, TestSize.Lev
  */
 HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_Stop_003, TestSize.Level1)
 {
+    ASSERT_TRUE(playbackEngine_ != nullptr);
     EXPECT_FALSE(playbackEngine_->isStart_);
     playbackEngine_->renderId_ = HdiAdapterManager::GetInstance().GetId(HDI_ID_BASE_RENDER,
         HDI_ID_TYPE_AUDIO_VIVID_3DA_DIRECT, HDI_ID_INFO_DEFAULT, true);
@@ -405,6 +417,8 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_RemoveRenderer_006, Te
 {
     AudioProcessConfig config;
     auto stream1 = std::make_shared<ProRendererStreamImpl>(config, false);
+    ASSERT_TRUE(stream1 != nullptr);
+    ASSERT_TRUE(playbackEngine_ != nullptr);
     stream1->SetStreamIndex(101);
     
     playbackEngine_->AddRenderer(stream1);
@@ -416,6 +430,7 @@ HWTEST_F(CabinPlayBackEngineUnitTest, CabinPlayBackEngine_RemoveRenderer_006, Te
     EXPECT_EQ(playbackEngine_->stream_, stream1);
 
     auto stream2 = std::make_shared<ProRendererStreamImpl>(config, false);
+    ASSERT_TRUE(stream1 != nullptr);
     stream2->SetStreamIndex(999); // 999 for index
     playbackEngine_->RemoveRenderer(stream2);
     EXPECT_EQ(playbackEngine_->stream_, stream1);

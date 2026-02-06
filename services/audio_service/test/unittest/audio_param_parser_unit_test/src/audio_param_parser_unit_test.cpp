@@ -29,6 +29,9 @@ void AudioParamParserTest::TearDownTestCase(void)
 void AudioParamParserTest::SetUp(void)
 {
     audioParamParser_ = std::make_shared<AudioParamParser>();
+    if (nullptr == audioParamParser_) {
+        AUDIO_ERR_LOG("audioParamParser_ is null!");
+    }
 }
 
 void AudioParamParserTest::TearDown(void)
@@ -45,6 +48,7 @@ HWTEST_F(
     AudioParamParserTest, LoadConfiguration_ShouldReturnFalse_WhenConfigFileNotFound, testing::ext::TestSize.Level0)
 {
     std::unordered_map<std::string, std::unordered_map<std::string, std::set<std::string>>> audioParameterKeys;
+    ASSERT_NE(nullptr, audioParamParser_);
     EXPECT_TRUE(audioParamParser_->LoadConfiguration(audioParameterKeys));
 }
 
@@ -57,6 +61,7 @@ HWTEST_F(AudioParamParserTest, ParseInternal_ShouldReturnFalse_WhenNodeIsNull, t
 {
     std::shared_ptr<AudioXmlNode> node = AudioXmlNode::Create();
     std::unordered_map<std::string, std::unordered_map<std::string, std::set<std::string>>> audioParameterKeys;
+    ASSERT_NE(nullptr, audioParamParser_);
     EXPECT_FALSE(audioParamParser_->ParseInternal(node, audioParameterKeys));
 }
 
@@ -69,6 +74,7 @@ HWTEST_F(AudioParamParserTest, ExtractPropertyValue_ShouldReturnEmptyString_When
     testing::ext::TestSize.Level0)
 {
     std::shared_ptr<AudioXmlNode> node = AudioXmlNode::Create();
+    ASSERT_NE(nullptr, node);
     std::string result;
     node->GetProp("name", result);
     EXPECT_EQ("", result);

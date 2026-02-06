@@ -266,6 +266,7 @@ HWTEST_F(PaCapturerStreamUnitTest, PaCapturerStream_008, TestSize.Level1)
 
     size_t lengthRet = 10;
     adapterManager = std::make_shared<PaAdapterManager>(DUP_PLAYBACK);
+    ASSERT_NE(nullptr, adapterManager);
     adapterManager->InitPaContext();
     uint32_t sessionId = 123456;
     AudioProcessConfig processConfig = GetInnerCapConfig();
@@ -274,7 +275,7 @@ HWTEST_F(PaCapturerStreamUnitTest, PaCapturerStream_008, TestSize.Level1)
 
     void *userdataRet = nullptr;
     capturerStreamImplRet->PAStreamReadCb(streamRet, lengthRet, userdataRet);
-    EXPECT_NE(capturerStreamImplRet->paStream_, nullptr);
+    ASSERT_NE(capturerStreamImplRet->paStream_, nullptr);
 }
 
 /**
