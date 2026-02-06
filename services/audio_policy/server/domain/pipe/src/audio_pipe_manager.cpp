@@ -327,7 +327,7 @@ std::vector<std::shared_ptr<AudioStreamDescriptor>> AudioPipeManager::GetAllOutp
         CHECK_AND_CONTINUE(it->pipeRole_ == PIPE_ROLE_OUTPUT);
         for (auto &desc : it->streamDescriptors_) {
             CHECK_AND_CONTINUE_LOG(desc != nullptr, "desc is nullptr");
-            streamDescs.push_back(std::make_shared<AudioStreamDescriptor>(desc));
+            streamDescs.push_back(std::make_shared<AudioStreamDescriptor>(*desc));
         }
     }
     return streamDescs;
@@ -541,7 +541,9 @@ std::shared_ptr<AudioStreamDescriptor> AudioPipeManager::GetModemCommunicationSt
 {
     std::shared_lock<std::shared_mutex> pLock(pipeListLock_);
     CHECK_AND_RETURN_RET_LOG(!modemCommunicationIdMap_.empty(), nullptr, "ModemCommunicationMap is empty!");
-    return std::make_shared<AudioStreamDescriptor>(modemCommunicationIdMap_.begin()->second);
+    std::shared_ptr<AudioStreamDescriptor> desc = modemCommunicationIdMap_.begin()->second;
+    CHECK_AND_RETURN_RET_LOG(desc != nullptr, nullptr, "ModemCommunicationStream is nullptr!");
+    return std::make_shared<AudioStreamDescriptor>(*desc);
 }
 
 std::unordered_map<uint32_t, std::shared_ptr<AudioStreamDescriptor>> AudioPipeManager::GetModemCommunicationMap()
