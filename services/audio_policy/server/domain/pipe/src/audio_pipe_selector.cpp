@@ -568,6 +568,7 @@ bool AudioPipeSelector::ProcessConcurrency(std::shared_ptr<AudioStreamDescriptor
         existingStream->routeFlag_, existingStream->audioMode_);
     AudioPipeType commingPipe = AudioConcurrencyService::GetInstance().GetPipeTypeByRouteFlag(
         incomingStream->routeFlag_, incomingStream->audioMode_);
+    // If the stream type corresponds to VoIP, it is still processed via the VoIP pipe during concurrent control.
     SetPipeTypeByStreamType(existingPipe, existingStream);
     SetPipeTypeByStreamType(commingPipe, incomingStream);
     ConcurrencyAction action = AudioConcurrencyService::GetInstance().GetConcurrencyAction(existingPipe, commingPipe);
