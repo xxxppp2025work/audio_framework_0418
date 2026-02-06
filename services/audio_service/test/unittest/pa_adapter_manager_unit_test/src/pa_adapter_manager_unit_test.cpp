@@ -595,7 +595,7 @@ HWTEST(PaAdapterManagerUnitTest, PaAdapterManager_025, TestSize.Level1)
     pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
     adapterManager->mainLoop_ = pa_threaded_mainloop_new();
     adapterManager->ReleasePaStream(stream);
-    ASSERT_TRUE(nullptr, adapterManager->mainLoop_);
+    ASSERT_TRUE(nullptr != adapterManager->mainLoop_);
 }
 
 /**
@@ -614,7 +614,7 @@ HWTEST(PaAdapterManagerUnitTest, PaAdapterManager_026, TestSize.Level1)
     pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
     adapterManager->mainLoop_ = nullptr;
     adapterManager->ReleasePaStream(stream);
-    ASSERT_TRUE(nullptr, stream);
+    ASSERT_TRUE(nullptr != stream);
 }
 
 /**
@@ -630,7 +630,7 @@ HWTEST(PaAdapterManagerUnitTest, PaAdapterManager_027, TestSize.Level1)
     pa_stream *stream = nullptr;
     adapterManager->mainLoop_ = nullptr;
     adapterManager->ReleasePaStream(stream);
-    ASSERT_TRUE(nullptr, adapterManager);
+    ASSERT_TRUE(nullptr != adapterManager);
 }
 
 /**
@@ -802,7 +802,7 @@ HWTEST(PaAdapterManagerUnitTest, PaAdapterManager_041, TestSize.Level1)
     uint32_t sessionId = SESSIONID;
     adapterManager->isHighResolutionExist_ = true;
     adapterManager->SetHighResolution(propList, config, sessionId);
-    ASSERT_TRUE(nullptr, adapterManager);
+    ASSERT_TRUE(nullptr != adapterManager);
 }
 
 /**
@@ -830,7 +830,7 @@ HWTEST(PaAdapterManagerUnitTest, PaAdapterManager_042, TestSize.Level1)
     uint32_t sessionId = SESSIONID;
     adapterManager->isHighResolutionExist_ = true;
     adapterManager->SetHighResolution(propList, config, sessionId);
-    ASSERT_TRUE(nullptr, adapterManager);
+    ASSERT_TRUE(nullptr != adapterManager);
 }
 
 /**
@@ -858,7 +858,7 @@ HWTEST(PaAdapterManagerUnitTest, PaAdapterManager_043, TestSize.Level1)
     uint32_t sessionId = SESSIONID;
     adapterManager->isHighResolutionExist_ = false;
     adapterManager->SetHighResolution(propList, config, sessionId);
-    ASSERT_TRUE(nullptr, adapterManager);
+    ASSERT_TRUE(nullptr != adapterManager);
 }
 
 /**
@@ -912,7 +912,7 @@ HWTEST(PaAdapterManagerUnitTest, PaAdapterManager_045, TestSize.Level1)
     config.deviceType = DEVICE_TYPE_USB_HEADSET;
     pa_proplist *propList = pa_proplist_new();
     adapterManager->SetRecordProplist(propList, config);
-    ASSERT_TRUE(nullptr, adapterManager);
+    ASSERT_TRUE(nullptr != adapterManager);
 }
 
 /**
@@ -930,7 +930,7 @@ HWTEST(PaAdapterManagerUnitTest, PaAdapterManager_046, TestSize.Level1)
     uint32_t sessionId = SESSIONID;
     pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
     adapterManager->CreateRendererStream(processConfig, stream);
-    ASSERT_TRUE(nullptr, adapterManager);
+    ASSERT_TRUE(nullptr != adapterManager);
 }
 
 /**
@@ -947,7 +947,7 @@ HWTEST(PaAdapterManagerUnitTest, PaAdapterManager_047, TestSize.Level1)
     pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
     ASSERT_TRUE(stream != nullptr);
     adapterManager->CreateCapturerStream(processConfig, stream);
-    ASSERT_TRUE(nullptr, adapterManager);
+    ASSERT_TRUE(nullptr != adapterManager);
 }
 
 /**
@@ -964,7 +964,7 @@ HWTEST(PaAdapterManagerUnitTest, PaAdapterManager_048, TestSize.Level1)
     pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
     void *userdata = nullptr;
     adapterManager->PAStreamStateCb(stream, userdata);
-    ASSERT_TRUE(nullptr, adapterManager);
+    ASSERT_TRUE(nullptr != adapterManager);
 }
 
 /**
@@ -978,7 +978,7 @@ HWTEST(PaAdapterManagerUnitTest, PaAdapterManager_049, TestSize.Level1)
     const uint64_t channelLayout = CH_LAYOUT_HOA_ORDER1_ACN_N3D;
     pa_channel_map processCm;
     adapterManager->ConvertChLayoutToPaChMap(channelLayout, processCm);
-    ASSERT_TRUE(nullptr, adapterManager);
+    ASSERT_TRUE(nullptr != adapterManager);
 }
 
 /**
@@ -990,7 +990,7 @@ HWTEST(PaAdapterManagerUnitTest, PaAdapterManager_050, TestSize.Level1)
 {
     PaAdapterManager *adapterManager = new PaAdapterManager(DUP_PLAYBACK);
     adapterManager->GetEnhanceSceneName(SOURCE_TYPE_VOICE_TRANSCRIPTION);
-    ASSERT_TRUE(nullptr, adapterManager);
+    ASSERT_TRUE(nullptr != adapterManager);
 }
 
 /**
@@ -1002,7 +1002,7 @@ HWTEST(PaAdapterManagerUnitTest, PaAdapterManager_051, TestSize.Level1)
 {
     PaAdapterManager *adapterManager = new PaAdapterManager(DUP_PLAYBACK);
     adapterManager->GetEnhanceSceneName(SOURCE_TYPE_VOICE_MESSAGE);
-    ASSERT_TRUE(nullptr, adapterManager);
+    ASSERT_TRUE(nullptr != adapterManager);
 #ifdef HAS_FEATURE_INNERCAPTURER
     ReleasePaPort();
 #endif
@@ -1143,10 +1143,10 @@ HWTEST(PaAdapterManagerUnitTest, PaAdapterManager_060, TestSize.Level1)
 {
     PaAdapterManager *adapterManager = new PaAdapterManager(DUP_PLAYBACK);
     adapterManager->GetEnhanceSceneName(SOURCE_TYPE_CAMCORDER);
-    ASSERT_TRUE(nullptr, adapterManager);
+    ASSERT_TRUE(nullptr != adapterManager);
 
     adapterManager->GetEnhanceSceneName(SOURCE_TYPE_VOICE_COMMUNICATION);
-    ASSERT_TRUE(nullptr, adapterManager);
+    ASSERT_TRUE(nullptr != adapterManager);
 }
 } // namespace AudioStandard
 } // namespace OHOS
