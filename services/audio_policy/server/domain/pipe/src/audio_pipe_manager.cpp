@@ -327,7 +327,7 @@ std::vector<std::shared_ptr<AudioStreamDescriptor>> AudioPipeManager::GetAllOutp
         CHECK_AND_CONTINUE(it->pipeRole_ == PIPE_ROLE_OUTPUT);
         for (auto &desc : it->streamDescriptors_) {
             CHECK_AND_CONTINUE_LOG(desc != nullptr, "desc is nullptr");
-            streamDescs.push_back(std::make_shared<AudioStreamDescriptor>(desc));
+            streamDescs.push_back(std::make_shared<AudioStreamDescriptor>(*desc));
         }
     }
     return streamDescs;
