@@ -392,6 +392,54 @@ void IpcStreamInServerSetAudioHapticsSyncIdFuzzTest()
     ipcStreamInServerRet->SetAudioHapticsSyncId(audioHapticsSyncId);
 }
 
+void RequestHandleDataFuzzTest()
+{
+    shared_ptr<IpcStreamInServer> ipcStreamInServerRet = CreateIpcStreamInServer();
+    CHECK_AND_RETURN(ipcStreamInServerRet != nullptr);
+    ipcStreamInServerRet->mode_ = g_fuzzUtils.GetData<AudioMode>();
+
+    uint64_t syncFramePts = g_fuzzUtils.GetData<uint64_t>();
+    uint32_t size = g_fuzzUtils.GetData<uint32_t>();
+    ipcStreamInServerRet->RequestHandleData(syncFramePts, size);
+}
+
+void UpdatePositionFuzzTest()
+{
+    shared_ptr<IpcStreamInServer> ipcStreamInServerRet = CreateIpcStreamInServer();
+    CHECK_AND_RETURN(ipcStreamInServerRet != nullptr);
+    ipcStreamInServerRet->mode_ = g_fuzzUtils.GetData<AudioMode>();
+    ipcStreamInServerRet->UpdatePosition();
+}
+
+void SetLoopTimesFuzzTest()
+{
+    shared_ptr<IpcStreamInServer> ipcStreamInServerRet = CreateIpcStreamInServer();
+    CHECK_AND_RETURN(ipcStreamInServerRet != nullptr);
+    ipcStreamInServerRet->mode_ = g_fuzzUtils.GetData<AudioMode>();
+    int64_t bufferLoopTimes = g_fuzzUtils.GetData<int64_t>();
+    ipcStreamInServerRet->SetLoopTimes(bufferLoopTimes);
+}
+
+void GetStaticBufferInfoFuzzTest()
+{
+    shared_ptr<IpcStreamInServer> ipcStreamInServerRet = CreateIpcStreamInServer();
+    CHECK_AND_RETURN(ipcStreamInServerRet != nullptr);
+    ipcStreamInServerRet->mode_ = g_fuzzUtils.GetData<AudioMode>();
+    StaticBufferInfo staticBufferInfo = {};
+    ipcStreamInServerRet->GetStaticBufferInfo(staticBufferInfo);
+}
+
+void GetLatencyWithFlagFuzzTest()
+{
+    shared_ptr<IpcStreamInServer> ipcStreamInServerRet = CreateIpcStreamInServer();
+    CHECK_AND_RETURN(ipcStreamInServerRet != nullptr);
+    ipcStreamInServerRet->mode_ = g_fuzzUtils.GetData<AudioMode>();
+    uint64_t latency = g_fuzzUtils.GetData<uint64_t>();
+    uint32_t flag = g_fuzzUtils.GetData<uint32_t>();
+    ipcStreamInServerRet->GetLatencyWithFlag(latency, flag);
+}
+
+
 vector<TestFuncs> g_testFuncs = {
     StreamListenerHolderIsWakeUpLaterNeededFuzzTest,
     StreamListenerHolderRegisterStreamListenerFuzzTest,
@@ -435,6 +483,11 @@ vector<TestFuncs> g_testFuncs = {
     IpcStreamInServerSetOffloadDataCallbackStateFuzzTest,
     IpcStreamInServerResolveBufferBaseAndGetServerSpanSizeFuzzTest,
     IpcStreamInServerSetAudioHapticsSyncIdFuzzTest,
+    RequestHandleDataFuzzTest,
+    UpdatePositionFuzzTest,
+    SetLoopTimesFuzzTest,
+    GetStaticBufferInfoFuzzTest,
+    GetLatencyWithFlagFuzzTest,
 };
 } // namespace AudioStandard
 } // namesapce OHOS
