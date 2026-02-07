@@ -1,0 +1,14 @@
+这是一个测试文件，用于演示 code-completion-workflow 的工作流程。
+
+该文件包含一些测试内容，用于验证 workflow 的各个步骤是否正常工作。
+
+测试内容：
+1. 创建新分支
+2. 填写 commit 模板
+3. 提交 commit（带签名）
+4. 推送到 origin
+5. 创建 issue
+6. 创建 PR（从 origin 到 upstream）
+7. 获取 PR 详情
+
+此文件用于测试工作流程的完整性。
