@@ -34,6 +34,8 @@ Read the commit template from `commit_template.txt` in the skill directory and f
 
 The template file is located at: `.opencode/skills/code-completion-workflow/commit_template.txt`
 
+**Important:** The template file is for local use only. It is listed in `.gitignore` and should NOT be committed to the repository. Only the filled content is used for the commit message.
+
 ### Step 3: Get Repository Information
 
 Get the current repository information from git config:
@@ -79,16 +81,20 @@ gitcode_get_issue(
 
 ### Step 5: Commit Changes
 
-Stage all changes and create commit with signature using the filled template:
+Stage all changes (except template file) and create commit with signature using the filled template:
 
 ```bash
+# Stage changes (exclude template file from being committed)
 git add .
+git reset HEAD .opencode/skills/code-completion-workflow/commit_template.txt  # Exclude template
+
+# Commit with template content
 git commit -s -F <(cat .opencode/skills/code-completion-workflow/commit_template.txt)
 ```
 
 The `-s` flag adds a "Signed-off-by" line at the end of the commit message, which is required for many open source projects.
 
-Make sure the template file has been filled with the correct values before committing.
+**Important:** The template file itself should NOT be committed. Use `git reset HEAD` to exclude it from the staging area before committing.
 
 ### Step 6: Push to Remote
 
@@ -314,6 +320,7 @@ if not IssueNo:
 
 # 4. Stage and commit with signature using the template
 git add .
+git reset HEAD .opencode/skills/code-completion-workflow/commit_template.txt  # Exclude template from commit
 git commit -s -F .opencode/skills/code-completion-workflow/commit_template.txt
 
 # 5. Push to origin
@@ -344,6 +351,8 @@ pr_details = gitcode_get_pull_request(
 
 ### commit_template.txt
 Located in `.opencode/skills/code-completion-workflow/commit_template.txt`, contains the standard commit message template with all required fields and checklist items. Read this file when creating commits.
+
+**Important:** The template file is listed in `.gitignore` and should NOT be committed to the repository. It's for local use only.
 
 The template includes:
 - Issue tracking fields (IssueNo, Description)

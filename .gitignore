@@ -6,3 +6,6 @@ tags*
 
 out/
 build/
+
+# Commit templates (local use only, should not be committed)
+.opencode/skills/code-completion-workflow/commit_template.txt
