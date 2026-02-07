@@ -548,6 +548,20 @@ void AudioPipeSelector::SetPipeTypeByStreamType(AudioPipeType &nowPipeType,
     }
 }
 
+void AudioPipeSelector::HandleOffloadConcurrency(std::shared_ptr<AudioStreamDescriptor> &existingStream,
+    std::shared_ptr<AudioDeviceDescriptor> &incomingStream, ConcurrencyAction &action)
+{
+    // When two music streams need to be played on remote offload, select multi-channel audio source.
+    CHECK_AND_RETURN(existingStream != nullptr && incomingStream != nullptr);
+    CHECK_AND_RETURN(existingStream->IsRunningRemoteOffload() && incomingStream->IsRunningRemoteOffload());
+
+    if (existingStream->stream_.channels > AudioChannel::STEREO) {
+        action = CONCEDE_INCOMING;
+    } else if (incomingStream->stream_.channels > AudioChannel::STEREO) {
+        action = CONCEDE_EXISTING;
+    }
+}
+
 void AudioPipeSelector::CheckIfConcedeExisting(ConcurrencyAction &action,
     const std::shared_ptr<AudioStreamDescriptor> &existingStream,
     const std::shared_ptr<AudioStreamDescriptor> &incomingStream)
@@ -575,6 +589,7 @@ bool AudioPipeSelector::ProcessConcurrency(std::shared_ptr<AudioStreamDescriptor
     // No running offload can not concede incoming special pipe
     // incoming is loopback, concede offload
     CheckIfConcedeExisting(action, existingStream, incomingStream);
+    HandleOffloadConcurrency(existingStream, incomingStream, action);
 
     JUDGE_AND_INFO_LOG(action != PLAY_BOTH, "Action: %{public}u "
         "existingStream id: %{public}u, routeFlag: %{public}u; "

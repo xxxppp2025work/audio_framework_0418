@@ -1807,6 +1807,9 @@ void AudioDeviceStatus::UpdateDeviceDescriptorByCapability(AudioDeviceDescriptor
     }
     if (capability.protocol_ == 0) {
         device.model_ = "hiplay";
+    } else if (capability.protocol_ == 1) {
+        device.model_ = "superLauncher";
+        AUDIO_INFO_LOG("Update model as superLauncher");
     }
 }
 

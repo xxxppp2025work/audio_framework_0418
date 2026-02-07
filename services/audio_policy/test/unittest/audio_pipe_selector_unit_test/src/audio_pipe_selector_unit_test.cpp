@@ -2031,5 +2031,43 @@ HWTEST_F(AudioPipeSelectorUnitTest, FindExistingPipe_005, TestSize.Level1)
     
     EXPECT_EQ(streamDesc->GetRoute(), AUDIO_INPUT_FLAG_NORMAL);
 }
+
+/**
+ * @tc.name: HandleOffloadConcurrency_001
+ * @tc.desc: HandleOffloadConcurrency when two streams are running on remote offload.
+ * @tc.type: FUNC
+ */
+HWTEST_F(AudioPipeSelectorUnitTest, HandleOffloadConcurrency_001, TestSize.Level1)
+{
+    auto audioPipeSelector = AudioPipeSelector::GetPipeSelector();
+
+    std::shared_ptr<AudioDeviceDescriptor> existingStream = std::make_shared<AudioStreamDescriptor>();
+    existingStream->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
+    existingStream->newDeviceDescs_.front()->networkId_ = "test_networkId";
+    existingStream->streamInfo_.channels = AudioChannel::CHANNEL_6;
+    existingStream->routeFlag_ = AUDIO_OUTPUT_FLAG_LOWPOWER;
+    existingStream->streamStatus_ = STREAM_STATUS_STARTED;
+
+    std::shared_ptr<AudioDeviceDescriptor> incomingStream = std::make_shared<AudioStreamDescriptor>();
+    incomingStream->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
+    incomingStream->newDeviceDescs_.front()->networkId_ = "test_networkId";
+    incomingStream->streamInfo_.channels = AudioChannel::CHANNEL_6;
+    incomingStream->routeFlag_ = AUDIO_OUTPUT_FLAG_LOWPOWER;
+    incomingStream->streamStatus_ = STREAM_STATUS_STARTED;
+
+    ConcurrencyAction action = PLAY_BOTH;
+    audioPipeSelector->HandleOffloadConcurrency(existingStream, incomingStream, action);
+    EXPECT_EQ(action, CONCEDE_INCOMING);
+
+    ConcurrencyAction action = PLAY_BOTH;
+    existingStream->streamInfo_.channels = AudioChannel::STEREO;
+    audioPipeSelector->HandleOffloadConcurrency(existingStream, incomingStream, action);
+    EXPECT_EQ(action, CONCEDE_INCOMING);
+
+    ConcurrencyAction action = PLAY_BOTH;
+    existingStream->streamInfo_.channels = AudioChannel::STEREO;
+    audioPipeSelector->HandleOffloadConcurrency(existingStream, incomingStream, action);
+    EXPECT_EQ(action, CONCEDE_EXISTING);
+}
 } // namespace AudioStandard
 } // namespace OHOS

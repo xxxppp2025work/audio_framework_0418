@@ -211,6 +211,11 @@ public:
         return IsRouteOffload() && !IsRunning();
     }
 
+    bool IsRunningRemoteOffload()
+    {
+        return IsDeviceRemote() && IsRouteOffload() && IsRunning();
+    }
+
     void ResetToNormalRoute(bool updateRoute);
 
     bool IsOldRouteOffload() const

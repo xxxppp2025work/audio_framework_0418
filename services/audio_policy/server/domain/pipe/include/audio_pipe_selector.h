@@ -109,6 +109,9 @@ private:
         const std::shared_ptr<AudioStreamDescriptor> &incomingStream);
     void GetStreamPropInfoWithBusSelector(std::shared_ptr<AudioStreamDescriptor> &desc,
                                           std::shared_ptr<PipeStreamPropInfo> &info);
+    void HandleOffloadConcurrency(std::shared_ptr<AudioStreamDescriptor> &existingStream,
+        std::shared_ptr<AudioDeviceDescriptor> &incomingStream, ConcurrencyAction &action);
+
     AudioPolicyConfigManager& configManager_;
 };
 } // namespace AudioStandard
