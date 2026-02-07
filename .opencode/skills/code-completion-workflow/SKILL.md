@@ -77,15 +77,17 @@ gitcode_get_issue(
 
 ### Step 5: Commit Changes
 
-Stage all changes and create commit using the filled template:
+Stage all changes and create commit with signature using the filled template:
 
 ```bash
 git add .
-git commit -F <(cat <<'EOF'
+git commit -s -F <(cat <<'EOF'
 [Commit message content from filled template]
 EOF
 )
 ```
+
+The `-s` flag adds a "Signed-off-by" line at the end of the commit message, which is required for many open source projects.
 
 ### Step 6: Push to Remote
 
@@ -262,11 +264,57 @@ if not IssueNo:
     )
     IssueNo = issue_response["number"]
 
-# 3. Commit and push to origin
-# ... git commands ...
+# 3. Fill commit template and commit with signature
+git add .
+git commit -s -F <(cat <<'EOF'
+**IssueNo**: 45
+
+**Description**:
+Implement new feature functionality
+
+**静态扫描截图**:
+[screenshot-reference]
+
+**通用规范自检：**
+| 自检项                                                       | 自检结果  |
+| ------------------------------------------------------------ | -------- |
+| 成员变量命名，统一采用xxxx_                                      |Y|
+| 换行优先使用4格缩进                                              |Y|
+| *和&运算符统一跟随之后的变量                                      |Y|
+| 避免使用未明确位宽的整型，选择使用int32_t, uint32_t等类型          |Y|
+| 时间常量命名加后缀_MS, _US等，按照用途命名而非值                   |NA|
+
+**安全编码自检：**
+| 自检项                                                          | 自检结果 |
+| -------------------------------------------------------------- | -------- |
+| 外部传入的指针使用前是否判空                                              |Y|
+| 外部传入数据，直接用于内存申请、数组长度、索引、循环条件前，必须进行合法性校验 |Y|
+| 成员或局部变量，尤其是指针、资源描述符、bool变量必须赋初值                   |Y|
+| 内存分配后必须判断是否成功                                                |Y|
+| 禁止打印内存地址、文件路径、设备名、MAC地址等敏感信息，如有需要，使用private修饰  |Y|
+| 有符号、无符号整数之间**运算、比较**，确保不会出现溢出、反转、除0            |Y|
+| 有无符号不允许混合计算，必须提前进行强转                                   |Y|
+| map\vector\list\set等对象存在多线程并发访问场景必须加锁                    |Y|
+
+**进程安全自检：**
+| 自检项                                                          | 自检结果 |
+| -------------------------------------------------------------- | -------- |
+| SA新增idl接口，需要根据功能控制可访问范围，通过权限、UID校验等方式校验       |NA|
+| SA新增idl接口，必须同时新增fuzz用例，并进行fuzz测试                        |NA|
+| 类反序列化结果用于内存申请、数组长度、循环条件前，必须进行合法性校验          |NA|
+
+**XTS Result**: PASSED
+
+**TDD Result**: PASSED
+
+**Fuzz Result**: PASSED
+EOF
+)
+
+# 4. Push to origin
 git push -u origin $(git branch --show-current)
 
-# 4. Create PR from origin to upstream
+# 5. Create PR from origin to upstream
 current_branch = "feature/45-add-new-feature"
 pr_response = gitcode_create_pull_request(
     owner=upstream_owner,  # PR created in upstream repo
@@ -277,14 +325,14 @@ pr_response = gitcode_create_pull_request(
     body=f"Closes #{IssueNo}"
 )
 
-# 5. Get PR details with linked issue and commits
+# 6. Get PR details with linked issue and commits
 pr_details = gitcode_get_pull_request(
     owner=upstream_owner,
     repo=upstream_repo,
     pull_number=pr_response["number"]
 )
 
-# 6. Return formatted response to user
+# 7. Return formatted response to user
 ```
 
 ## Resources
