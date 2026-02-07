@@ -564,6 +564,25 @@ int32_t AudioActiveDevice::GetAdjustVolumeZoneId()
     return volumeAdjustZoneId_;
 }
 
+std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioActiveDevice::GetCurrentRemoteOutputDevices()
+{
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> remoteDevices;
+    auto outputStreamDescs = AudioPipeManager::GetPipeManager()->GetAllOutputStreamDescsCopy();
+    if (!outputStreamDescs.empty()) {
+        for (auto &device : activeOutputDevices_) {
+            CHECK_AND_CONTINUE(device != nullptr && device->networkId_ != LOCAL_NETWORK_ID &&
+                device->deviceType_ == DEVICE_TYPE_SPEAKER);
+            remoteDevices.push_back(std::make_shared<AudioDeviceDescriptor>(*device));
+        }
+    } else {
+        auto currentDesc = std::make_shared<AudioDeviceDescriptor>(currentActiveDevice_);
+        CHECK_AND_RETURN_RET(currentDesc != nullptr && currentDesc->networkId_ != LOCAL_NETWORK_ID &&
+            currentDesc->deviceType_ == DEVICE_TYPE_SPEAKER, remoteDevices);
+        remoteDevices.push_back(currentDesc);
+    }
+    return remoteDevices;
+}
+
 std::shared_ptr<AudioDeviceDescriptor> AudioActiveDevice::GetDeviceForVolume(AudioVolumeType volumeType)
 {
     CHECK_AND_RETURN_RET_LOG(!audioConnectedDevice_.IsEmpty(), defaultOutputDevice_, "no device connected");
