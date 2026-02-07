@@ -1,0 +1,10 @@
+这是一个name.txt文件，用于测试修复后的code-completion-workflow。
+
+文件创建时间：2026-02-07
+目的：验证修复后的workflow是否正常工作
+
+测试验证点：
+1. 是否正确使用commit_template.txt文件内容作为commit message
+2. 是否正确使用特性分支进行推送和PR创建
+3. commit message是否严格按照模板格式
+4. 是否添加Signed-off-by签名
