@@ -75,7 +75,10 @@ gitcode_create_issue(
 )
 ```
 
-Update IssueNo with the created issue number.
+**After creating the issue:**
+1. Update IssueNo with the created issue number
+2. **IMPORTANT**: Edit the commit template file (`.opencode/skills/code-completion-workflow/commit_template.txt`) and update the `**IssueNo**` field with the newly created issue number
+3. Ensure all other fields in the template are filled correctly
 
 If IssueNo is provided, verify the issue exists using GitCode MCP:
 
@@ -131,13 +134,16 @@ Create PR from origin branch to upstream repository using GitCode MCP:
 # Read the commit template file content to use as PR body
 template_content = read_file_content(".opencode/skills/code-completion-workflow/commit_template.txt")
 
+# IMPORTANT: Append "Closes #<IssueNo>" to bind the issue to the PR
+pr_body = template_content + f"\n\nCloses #{IssueNo}"
+
 gitcode_create_pull_request(
     owner="<upstream-owner>",
     repo="<upstream-repo>",
     title="[Issue#] [Short Description]",
     head="<origin-owner>:<current-branch>",
     base="<target-branch>",
-    body=template_content
+    body=pr_body
 )
 ```
 
@@ -145,7 +151,9 @@ Note:
 - `owner` and `repo` should be the upstream repository (the original repository)
 - `head` parameter should be in format `"<origin-owner>:<current-branch>"` to specify the branch from your fork
 - `base` is the target branch in the upstream repository (usually "main" or "master")
-- The PR body should contain the complete commit template content (with all filled fields), not just a simple "Closes #<IssueNo>" message
+- **CRITICAL**: The PR body must contain both:
+  1. The complete commit template content (with all filled fields)
+  2. "Closes #<IssueNo>" at the end to bind the issue to the PR
 - In actual implementation, use the appropriate file reading method available in your environment to read the template content
 
 ### Step 8: Get Pull Request Details
@@ -242,7 +250,7 @@ When calling `gitcode_get_pull_request`, the response includes:
     "ref": "main",
     "sha": "def456ghi789..."
   },
-  "body": "**IssueNo**: 11362\n\n**Description**:\n添加 name.txt 文件用于测试修复后的 code-completion-workflow\n\n**静态扫描截图**:\n\n**通用规范自检：**\n| 自检项 | 自检结果 |\n| ------------------------------------------------------------ | -------- |\n| 成员变量命名，统一采用xxxx_ |NA|\n| 换行优先使用4格缩进 |Y|\n| *和&运算符统一跟随之后的变量 |NA|\n| 避免使用未明确位宽的整型，选择使用int32_t, uint32_t等类型 |NA|\n| 时间常量命名加后缀_MS, _US等，按照用途命名而非值 |NA|\n\n**安全编码自检：**\n| 自检项 | 自检结果 |\n| -------------------------------------------------------------- | -------- |\n| 外部传入的指针使用前是否判空 |NA|\n| 外部传入数据，直接用于内存申请、数组长度、索引、循环条件前，必须进行合法性校验 |NA|\n| 成员或局部变量，尤其是指针、资源描述符、bool变量必须赋初值 |NA|\n| 内存分配后必须判断是否成功 |NA|\n| 禁止打印内存地址、文件路径、设备名、MAC地址等敏感信息，如有需要，使用private修饰 |NA|\n| 有符号、无符号整数之间**运算、比较**，确保不会出现溢出、反转、除0 |NA|\n| 有无符号不允许混合计算，必须提前进行强转 |NA|\n| map\\vector\\list\\set等对象存在多线程并发访问场景必须加锁 |NA|\n\n**进程安全自检：**\n| 自检项 | 自检结果 |\n| -------------------------------------------------------------- | -------- |\n| SA新增idl接口，需要根据功能控制可访问范围，通过权限、UID校验等方式校验 |NA|\n| SA新增idl接口，必须同时新增fuzz用例，并进行fuzz测试 |NA|\n| 类反序列化结果用于内存申请、数组长度、循环条件前，必须进行合法性校验 |NA|\n\n**XTS Result**:\n\n**TDD Result**:\n\n**Fuzz Result**:",
+  "body": "**IssueNo**: 11362\n\n**Description**:\n添加 name.txt 文件用于测试修复后的 code-completion-workflow\n\n**静态扫描截图**:\n\n**通用规范自检：**\n| 自检项 | 自检结果 |\n| ------------------------------------------------------------ | -------- |\n| 成员变量命名，统一采用xxxx_ |NA|\n| 换行优先使用4格缩进 |Y|\n| *和&运算符统一跟随之后的变量 |NA|\n| 避免使用未明确位宽的整型，选择使用int32_t, uint32_t等类型 |NA|\n| 时间常量命名加后缀_MS, _US等，按照用途命名而非值 |NA|\n\n**安全编码自检：**\n| 自检项 | 自检结果 |\n| -------------------------------------------------------------- | -------- |\n| 外部传入的指针使用前是否判空 |NA|\n| 外部传入数据，直接用于内存申请、数组长度、索引、循环条件前，必须进行合法性校验 |NA|\n| 成员或局部变量，尤其是指针、资源描述符、bool变量必须赋初值 |NA|\n| 内存分配后必须判断是否成功 |NA|\n| 禁止打印内存地址、文件路径、设备名、MAC地址等敏感信息，如有需要，使用private修饰 |NA|\n| 有符号、无符号整数之间**运算、比较**，确保不会出现溢出、反转、除0 |NA|\n| 有无符号不允许混合计算，必须提前进行强转 |NA|\n| map\\vector\\list\\set等对象存在多线程并发访问场景必须加锁 |NA|\n\n**进程安全自检：**\n| 自检项 | 自检结果 |\n| -------------------------------------------------------------- | -------- |\n| SA新增idl接口，需要根据功能控制可访问范围，通过权限、UID校验等方式校验 |NA|\n| SA新增idl接口，必须同时新增fuzz用例，并进行fuzz测试 |NA|\n| 类反序列化结果用于内存申请、数组长度、循环条件前，必须进行合法性校验 |NA|\n\n**XTS Result**:\n\n**TDD Result**:\n\n**Fuzz Result**:\n\n\nCloses #11362",
   "commits": [
     {
       "sha": "abc123def456...",
@@ -295,6 +303,7 @@ if not IssueNo:
         body="Implement new feature functionality"
     )
     IssueNo = issue_response["number"]
+    # IMPORTANT: Edit the commit template file and update the **IssueNo** field with the newly created issue number
 
 # 3. Fill commit template
 # IMPORTANT: Edit the template file directly and fill in all fields
@@ -326,13 +335,16 @@ current_branch = $(git branch --show-current)  # e.g., "feature/45-add-new-featu
 # Read the commit template file content to use as PR body
 template_content = read_file_content(".opencode/skills/code-completion-workflow/commit_template.txt")
 
+# IMPORTANT: Append "Closes #<IssueNo>" to bind the issue to the PR
+pr_body = template_content + f"\n\nCloses #{IssueNo}"
+
 pr_response = gitcode_create_pull_request(
     owner=upstream_owner,  # PR created in upstream repo
     repo=upstream_repo,
     title=f"#{IssueNo} Add new feature",
     head=f"{origin_owner}:{current_branch}",  # Branch from origin fork
     base="master",  # Target branch in upstream (typically "master" or "main")
-    body=template_content  # Use the full commit template content as PR body
+    body=pr_body  # Use template content + "Closes #<IssueNo>" to bind the issue
 )
 
 # 7. Get PR details with linked issue and commits
