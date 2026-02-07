@@ -1,0 +1,466 @@
+2026-02-07 15:44:00,240 - gitcode_mcp - INFO - GitCode MCP服务器模块初始化...
+2026-02-07 15:44:00,240 - gitcode_mcp - INFO - 环境变量已加载
+2026-02-07 15:44:00,245 - gitcode_mcp - INFO - FastMCP实例已创建，名称: GitCode MCP服务器
+2026-02-07 15:44:00,270 - gitcode_mcp - INFO - 正在启动GitCode MCP服务器...
+2026-02-07 15:44:00,270 - gitcode_mcp - INFO - GitCode API客户端已初始化
+2026-02-07 15:44:00,271 - gitcode_mcp - INFO - API客户端已初始化，准备启动服务器...
+2026-02-07 15:44:00,276 - gitcode_mcp - INFO - API客户端已关闭
+2026-02-07 16:09:48,271 - gitcode_mcp - INFO - GitCode MCP服务器模块初始化...
+2026-02-07 16:09:48,271 - gitcode_mcp - INFO - 环境变量已加载
+2026-02-07 16:09:48,275 - gitcode_mcp - INFO - FastMCP实例已创建，名称: GitCode MCP服务器
+2026-02-07 16:09:48,299 - gitcode_mcp.__main__ - INFO - 正在初始化GitCode MCP服务器...
+2026-02-07 16:09:48,299 - gitcode_mcp - INFO - 正在启动GitCode MCP服务器...
+2026-02-07 16:09:48,299 - gitcode_mcp - INFO - GitCode API客户端已初始化
+2026-02-07 16:09:48,299 - gitcode_mcp - INFO - API客户端已初始化，准备启动服务器...
+2026-02-07 16:09:48,305 - gitcode_mcp - INFO - API客户端已关闭
+2026-02-07 16:12:43,563 - gitcode_mcp - INFO - GitCode MCP服务器模块初始化...
+2026-02-07 16:12:43,563 - gitcode_mcp - INFO - 环境变量已加载
+2026-02-07 16:12:43,567 - gitcode_mcp - INFO - FastMCP实例已创建，名称: GitCode MCP服务器
+2026-02-07 16:12:43,590 - gitcode_mcp.__main__ - INFO - 正在初始化GitCode MCP服务器...
+2026-02-07 16:12:43,590 - gitcode_mcp - INFO - 正在启动GitCode MCP服务器...
+2026-02-07 16:12:43,590 - gitcode_mcp - INFO - GitCode API客户端已初始化
+2026-02-07 16:12:43,590 - gitcode_mcp - INFO - API客户端已初始化，准备启动服务器...
+2026-02-07 16:15:42,916 - gitcode_mcp - INFO - GitCode MCP服务器模块初始化...
+2026-02-07 16:15:42,916 - gitcode_mcp - INFO - 环境变量已加载
+2026-02-07 16:15:42,920 - gitcode_mcp - INFO - FastMCP实例已创建，名称: GitCode MCP服务器
+2026-02-07 16:15:42,943 - gitcode_mcp.__main__ - INFO - 正在初始化GitCode MCP服务器...
+2026-02-07 16:15:42,943 - gitcode_mcp - INFO - 正在启动GitCode MCP服务器...
+2026-02-07 16:15:42,943 - gitcode_mcp - INFO - GitCode API客户端已初始化
+2026-02-07 16:15:42,943 - gitcode_mcp - INFO - API客户端已初始化，准备启动服务器...
+2026-02-07 16:15:42,948 - gitcode_mcp - INFO - API客户端已关闭
+2026-02-07 16:17:53,833 - gitcode_mcp - INFO - GitCode MCP服务器模块初始化...
+2026-02-07 16:17:53,833 - gitcode_mcp - INFO - 环境变量已加载
+2026-02-07 16:17:53,837 - gitcode_mcp - INFO - FastMCP实例已创建，名称: GitCode MCP服务器
+2026-02-07 16:17:53,861 - gitcode_mcp.__main__ - INFO - 正在初始化GitCode MCP服务器...
+2026-02-07 16:17:53,861 - gitcode_mcp - INFO - 正在启动GitCode MCP服务器...
+2026-02-07 16:17:53,861 - gitcode_mcp - INFO - GitCode API客户端已初始化
+2026-02-07 16:17:53,861 - gitcode_mcp - INFO - API客户端已初始化，准备启动服务器...
+2026-02-07 16:17:53,866 - gitcode_mcp - INFO - API客户端已关闭
+2026-02-07 16:22:26,522 - gitcode_mcp - INFO - GitCode MCP服务器模块初始化...
+2026-02-07 16:22:26,523 - gitcode_mcp - INFO - 环境变量已加载
+2026-02-07 16:22:26,527 - gitcode_mcp - INFO - FastMCP实例已创建，名称: GitCode MCP服务器
+2026-02-07 16:22:26,552 - gitcode_mcp.__main__ - INFO - 正在初始化GitCode MCP服务器...
+2026-02-07 16:22:26,552 - gitcode_mcp - INFO - 正在启动GitCode MCP服务器...
+2026-02-07 16:22:26,552 - gitcode_mcp - INFO - GitCode API客户端已初始化
+2026-02-07 16:22:26,552 - gitcode_mcp - INFO - API客户端已初始化，准备启动服务器...
+2026-02-07 16:22:26,561 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 16:22:26,591 - gitcode_mcp - INFO - API客户端已关闭
+2026-02-07 16:22:55,647 - gitcode_mcp - INFO - GitCode MCP服务器模块初始化...
+2026-02-07 16:22:55,647 - gitcode_mcp - INFO - 环境变量已加载
+2026-02-07 16:22:55,651 - gitcode_mcp - INFO - FastMCP实例已创建，名称: GitCode MCP服务器
+2026-02-07 16:22:55,676 - gitcode_mcp.__main__ - INFO - 正在初始化GitCode MCP服务器...
+2026-02-07 16:22:55,676 - gitcode_mcp - INFO - 正在启动GitCode MCP服务器...
+2026-02-07 16:22:55,676 - gitcode_mcp - INFO - GitCode API客户端已初始化
+2026-02-07 16:22:55,676 - gitcode_mcp - INFO - API客户端已初始化，准备启动服务器...
+2026-02-07 16:22:55,685 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 16:22:55,705 - mcp.server.lowlevel.server - INFO - Processing request of type ListPromptsRequest
+2026-02-07 16:22:55,706 - mcp.server.lowlevel.server - INFO - Processing request of type ListResourcesRequest
+2026-02-07 16:22:55,712 - mcp.server.lowlevel.server - INFO - Processing request of type GetPromptRequest
+2026-02-07 16:22:55,713 - mcp.server.lowlevel.server - INFO - Processing request of type GetPromptRequest
+2026-02-07 16:47:37,688 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 16:47:42,612 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 16:47:43,952 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 16:47:48,145 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 16:47:48,945 - mcp.server.lowlevel.server - INFO - Processing request of type CallToolRequest
+2026-02-07 16:47:49,326 - gitcode_mcp - ERROR - 服务器运行错误: unhandled errors in a TaskGroup (1 sub-exception)
+  + Exception Group Traceback (most recent call last):
+  |   File "/code/gitcode_mcp_server/src/gitcode_mcp/server.py", line 366, in main
+  |     mcp.run()
+  |   File "/usr/local/lib/python3.10/dist-packages/mcp/server/fastmcp/server.py", line 296, in run
+  |     anyio.run(self.run_stdio_async)
+  |   File "/usr/local/lib/python3.10/dist-packages/anyio/_core/_eventloop.py", line 77, in run
+  |     return async_backend.run(func, args, {}, backend_options)
+  |   File "/usr/local/lib/python3.10/dist-packages/anyio/_backends/_asyncio.py", line 2342, in run
+  |     return runner.run(wrapper())
+  |   File "/usr/local/lib/python3.10/dist-packages/anyio/_backends/_asyncio.py", line 220, in run
+  |     return self._loop.run_until_complete(task)
+  |   File "/usr/lib/python3.10/asyncio/base_events.py", line 649, in run_until_complete
+  |     return future.result()
+  |   File "/usr/local/lib/python3.10/dist-packages/anyio/_backends/_asyncio.py", line 2325, in wrapper
+  |     return await func(*args)
+  |   File "/usr/local/lib/python3.10/dist-packages/mcp/server/fastmcp/server.py", line 755, in run_stdio_async
+  |     async with stdio_server() as (read_stream, write_stream):
+  |   File "/usr/lib/python3.10/contextlib.py", line 217, in __aexit__
+  |     await self.gen.athrow(typ, value, traceback)
+  |   File "/usr/local/lib/python3.10/dist-packages/mcp/server/stdio.py", line 85, in stdio_server
+  |     async with anyio.create_task_group() as tg:
+  |   File "/usr/local/lib/python3.10/dist-packages/anyio/_backends/_asyncio.py", line 783, in __aexit__
+  |     raise BaseExceptionGroup(
+  | exceptiongroup.ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)
+  +-+---------------- 1 ----------------
+    | Exception Group Traceback (most recent call last):
+    |   File "/usr/local/lib/python3.10/dist-packages/mcp/server/stdio.py", line 88, in stdio_server
+    |     yield read_stream, write_stream
+    |   File "/usr/local/lib/python3.10/dist-packages/mcp/server/fastmcp/server.py", line 756, in run_stdio_async
+    |     await self._mcp_server.run(
+    |   File "/usr/local/lib/python3.10/dist-packages/mcp/server/lowlevel/server.py", line 656, in run
+    |     async with AsyncExitStack() as stack:
+    |   File "/usr/lib/python3.10/contextlib.py", line 714, in __aexit__
+    |     raise exc_details[1]
+    |   File "/usr/lib/python3.10/contextlib.py", line 217, in __aexit__
+    |     await self.gen.athrow(typ, value, traceback)
+    |   File "/usr/local/lib/python3.10/dist-packages/mcp/server/lowlevel/server.py", line 134, in lifespan
+    |     yield {}
+    |   File "/usr/lib/python3.10/contextlib.py", line 697, in __aexit__
+    |     cb_suppress = await cb(*exc_details)
+    |   File "/usr/local/lib/python3.10/dist-packages/mcp/shared/session.py", line 238, in __aexit__
+    |     return await self._task_group.__aexit__(exc_type, exc_val, exc_tb)
+    |   File "/usr/local/lib/python3.10/dist-packages/anyio/_backends/_asyncio.py", line 783, in __aexit__
+    |     raise BaseExceptionGroup(
+    | exceptiongroup.ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)
+    +-+---------------- 1 ----------------
+      | Exception Group Traceback (most recent call last):
+      |   File "/usr/local/lib/python3.10/dist-packages/mcp/server/lowlevel/server.py", line 673, in run
+      |     async with anyio.create_task_group() as tg:
+      |   File "/usr/local/lib/python3.10/dist-packages/anyio/_backends/_asyncio.py", line 783, in __aexit__
+      |     raise BaseExceptionGroup(
+      | exceptiongroup.ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)
+      +-+---------------- 1 ----------------
+        | Traceback (most recent call last):
+        |   File "/usr/local/lib/python3.10/dist-packages/mcp/server/lowlevel/server.py", line 696, in _handle_message
+        |     await self._handle_request(message, req, session, lifespan_context, raise_exceptions)
+        |   File "/usr/local/lib/python3.10/dist-packages/mcp/server/lowlevel/server.py", line 781, in _handle_request
+        |     await message.respond(response)
+        |   File "/usr/local/lib/python3.10/dist-packages/mcp/shared/session.py", line 134, in respond
+        |     await self._session._send_response(  # type: ignore[reportPrivateUsage]
+        |   File "/usr/local/lib/python3.10/dist-packages/mcp/shared/session.py", line 349, in _send_response
+        |     await self._write_stream.send(session_message)
+        |   File "/usr/local/lib/python3.10/dist-packages/anyio/streams/memory.py", line 249, in send
+        |     self.send_nowait(item)
+        |   File "/usr/local/lib/python3.10/dist-packages/anyio/streams/memory.py", line 218, in send_nowait
+        |     raise ClosedResourceError
+        | anyio.ClosedResourceError
+        +------------------------------------
+2026-02-07 16:47:49,331 - gitcode_mcp - INFO - API客户端已关闭
+2026-02-07 16:47:49,331 - gitcode_mcp.__main__ - ERROR - 服务器启动失败: unhandled errors in a TaskGroup (1 sub-exception)
+  + Exception Group Traceback (most recent call last):
+  |   File "/code/gitcode_mcp_server/src/gitcode_mcp/__main__.py", line 27, in main
+  |     server_main()
+  |   File "/code/gitcode_mcp_server/src/gitcode_mcp/server.py", line 366, in main
+  |     mcp.run()
+  |   File "/usr/local/lib/python3.10/dist-packages/mcp/server/fastmcp/server.py", line 296, in run
+  |     anyio.run(self.run_stdio_async)
+  |   File "/usr/local/lib/python3.10/dist-packages/anyio/_core/_eventloop.py", line 77, in run
+  |     return async_backend.run(func, args, {}, backend_options)
+  |   File "/usr/local/lib/python3.10/dist-packages/anyio/_backends/_asyncio.py", line 2342, in run
+  |     return runner.run(wrapper())
+  |   File "/usr/local/lib/python3.10/dist-packages/anyio/_backends/_asyncio.py", line 220, in run
+  |     return self._loop.run_until_complete(task)
+  |   File "/usr/lib/python3.10/asyncio/base_events.py", line 649, in run_until_complete
+  |     return future.result()
+  |   File "/usr/local/lib/python3.10/dist-packages/anyio/_backends/_asyncio.py", line 2325, in wrapper
+  |     return await func(*args)
+  |   File "/usr/local/lib/python3.10/dist-packages/mcp/server/fastmcp/server.py", line 755, in run_stdio_async
+  |     async with stdio_server() as (read_stream, write_stream):
+  |   File "/usr/lib/python3.10/contextlib.py", line 217, in __aexit__
+  |     await self.gen.athrow(typ, value, traceback)
+  |   File "/usr/local/lib/python3.10/dist-packages/mcp/server/stdio.py", line 85, in stdio_server
+  |     async with anyio.create_task_group() as tg:
+  |   File "/usr/local/lib/python3.10/dist-packages/anyio/_backends/_asyncio.py", line 783, in __aexit__
+  |     raise BaseExceptionGroup(
+  | exceptiongroup.ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)
+  +-+---------------- 1 ----------------
+    | Exception Group Traceback (most recent call last):
+    |   File "/usr/local/lib/python3.10/dist-packages/mcp/server/stdio.py", line 88, in stdio_server
+    |     yield read_stream, write_stream
+    |   File "/usr/local/lib/python3.10/dist-packages/mcp/server/fastmcp/server.py", line 756, in run_stdio_async
+    |     await self._mcp_server.run(
+    |   File "/usr/local/lib/python3.10/dist-packages/mcp/server/lowlevel/server.py", line 656, in run
+    |     async with AsyncExitStack() as stack:
+    |   File "/usr/lib/python3.10/contextlib.py", line 714, in __aexit__
+    |     raise exc_details[1]
+    |   File "/usr/lib/python3.10/contextlib.py", line 217, in __aexit__
+    |     await self.gen.athrow(typ, value, traceback)
+    |   File "/usr/local/lib/python3.10/dist-packages/mcp/server/lowlevel/server.py", line 134, in lifespan
+    |     yield {}
+    |   File "/usr/lib/python3.10/contextlib.py", line 697, in __aexit__
+    |     cb_suppress = await cb(*exc_details)
+    |   File "/usr/local/lib/python3.10/dist-packages/mcp/shared/session.py", line 238, in __aexit__
+    |     return await self._task_group.__aexit__(exc_type, exc_val, exc_tb)
+    |   File "/usr/local/lib/python3.10/dist-packages/anyio/_backends/_asyncio.py", line 783, in __aexit__
+    |     raise BaseExceptionGroup(
+    | exceptiongroup.ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)
+    +-+---------------- 1 ----------------
+      | Exception Group Traceback (most recent call last):
+      |   File "/usr/local/lib/python3.10/dist-packages/mcp/server/lowlevel/server.py", line 673, in run
+      |     async with anyio.create_task_group() as tg:
+      |   File "/usr/local/lib/python3.10/dist-packages/anyio/_backends/_asyncio.py", line 783, in __aexit__
+      |     raise BaseExceptionGroup(
+      | exceptiongroup.ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)
+      +-+---------------- 1 ----------------
+        | Traceback (most recent call last):
+        |   File "/usr/local/lib/python3.10/dist-packages/mcp/server/lowlevel/server.py", line 696, in _handle_message
+        |     await self._handle_request(message, req, session, lifespan_context, raise_exceptions)
+        |   File "/usr/local/lib/python3.10/dist-packages/mcp/server/lowlevel/server.py", line 781, in _handle_request
+        |     await message.respond(response)
+        |   File "/usr/local/lib/python3.10/dist-packages/mcp/shared/session.py", line 134, in respond
+        |     await self._session._send_response(  # type: ignore[reportPrivateUsage]
+        |   File "/usr/local/lib/python3.10/dist-packages/mcp/shared/session.py", line 349, in _send_response
+        |     await self._write_stream.send(session_message)
+        |   File "/usr/local/lib/python3.10/dist-packages/anyio/streams/memory.py", line 249, in send
+        |     self.send_nowait(item)
+        |   File "/usr/local/lib/python3.10/dist-packages/anyio/streams/memory.py", line 218, in send_nowait
+        |     raise ClosedResourceError
+        | anyio.ClosedResourceError
+        +------------------------------------
+2026-02-07 16:47:49,334 - asyncio - ERROR - Fatal error on SSL transport
+protocol: <asyncio.sslproto.SSLProtocol object at 0x738f88050fd0>
+transport: <_SelectorSocketTransport closing fd=7>
+Traceback (most recent call last):
+  File "/usr/lib/python3.10/asyncio/selector_events.py", line 924, in write
+    n = self._sock.send(data)
+OSError: [Errno 9] Bad file descriptor
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/usr/lib/python3.10/asyncio/sslproto.py", line 690, in _process_write_backlog
+    self._transport.write(chunk)
+  File "/usr/lib/python3.10/asyncio/selector_events.py", line 930, in write
+    self._fatal_error(exc, 'Fatal write error on socket transport')
+  File "/usr/lib/python3.10/asyncio/selector_events.py", line 725, in _fatal_error
+    self._force_close(exc)
+  File "/usr/lib/python3.10/asyncio/selector_events.py", line 737, in _force_close
+    self._loop.call_soon(self._call_connection_lost, exc)
+  File "/usr/lib/python3.10/asyncio/base_events.py", line 753, in call_soon
+    self._check_closed()
+  File "/usr/lib/python3.10/asyncio/base_events.py", line 515, in _check_closed
+    raise RuntimeError('Event loop is closed')
+RuntimeError: Event loop is closed
+2026-02-07 16:54:50,114 - gitcode_mcp - INFO - GitCode MCP服务器模块初始化...
+2026-02-07 16:54:50,115 - gitcode_mcp - INFO - 环境变量已加载
+2026-02-07 16:54:50,119 - gitcode_mcp - INFO - FastMCP实例已创建，名称: GitCode MCP服务器
+2026-02-07 16:54:50,145 - gitcode_mcp.__main__ - INFO - 正在初始化GitCode MCP服务器...
+2026-02-07 16:54:50,145 - gitcode_mcp - INFO - 正在启动GitCode MCP服务器...
+2026-02-07 16:54:50,145 - gitcode_mcp - INFO - GitCode API客户端已初始化
+2026-02-07 16:54:50,145 - gitcode_mcp - INFO - API客户端已初始化，准备启动服务器...
+2026-02-07 16:54:50,155 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 16:54:50,176 - mcp.server.lowlevel.server - INFO - Processing request of type ListPromptsRequest
+2026-02-07 16:54:50,178 - mcp.server.lowlevel.server - INFO - Processing request of type ListResourcesRequest
+2026-02-07 16:54:50,182 - mcp.server.lowlevel.server - INFO - Processing request of type GetPromptRequest
+2026-02-07 16:54:50,183 - mcp.server.lowlevel.server - INFO - Processing request of type GetPromptRequest
+2026-02-07 16:55:43,442 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 16:55:45,957 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 16:55:48,717 - gitcode_mcp - INFO - API客户端已关闭
+2026-02-07 16:55:56,170 - gitcode_mcp - INFO - GitCode MCP服务器模块初始化...
+2026-02-07 16:55:56,170 - gitcode_mcp - INFO - 环境变量已加载
+2026-02-07 16:55:56,175 - gitcode_mcp - INFO - FastMCP实例已创建，名称: GitCode MCP服务器
+2026-02-07 16:55:56,202 - gitcode_mcp.__main__ - INFO - 正在初始化GitCode MCP服务器...
+2026-02-07 16:55:56,202 - gitcode_mcp - INFO - 正在启动GitCode MCP服务器...
+2026-02-07 16:55:56,202 - gitcode_mcp - INFO - GitCode API客户端已初始化
+2026-02-07 16:55:56,202 - gitcode_mcp - INFO - API客户端已初始化，准备启动服务器...
+2026-02-07 16:55:56,213 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 16:55:56,234 - mcp.server.lowlevel.server - INFO - Processing request of type ListPromptsRequest
+2026-02-07 16:55:56,235 - mcp.server.lowlevel.server - INFO - Processing request of type ListResourcesRequest
+2026-02-07 16:55:56,240 - mcp.server.lowlevel.server - INFO - Processing request of type GetPromptRequest
+2026-02-07 16:55:56,241 - mcp.server.lowlevel.server - INFO - Processing request of type GetPromptRequest
+2026-02-07 16:56:33,261 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:00:38,937 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:00:41,707 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:01:12,575 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:01:54,851 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:03:06,293 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:03:11,845 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:03:14,830 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:03:23,871 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:03:27,608 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:03:29,510 - mcp.server.lowlevel.server - INFO - Processing request of type CallToolRequest
+2026-02-07 17:03:30,172 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:03:32,097 - mcp.server.lowlevel.server - INFO - Processing request of type CallToolRequest
+2026-02-07 17:03:32,607 - gitcode_mcp - ERROR - API调用失败: create_pull_request((), {'owner': 'inspiration12138', 'repo': 'multimedia_audio_framework', 'title': '#1 Add success.md file', 'head': 'feature/add-hello-world-demo', 'base': 'main', 'body': 'Closes #1'}) - API错误 (400): 未知错误
+2026-02-07 17:03:32,651 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:03:53,441 - mcp.server.lowlevel.server - INFO - Processing request of type CallToolRequest
+2026-02-07 17:03:54,544 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:03:57,353 - mcp.server.lowlevel.server - INFO - Processing request of type CallToolRequest
+2026-02-07 17:03:59,949 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:04:03,887 - mcp.server.lowlevel.server - INFO - Processing request of type CallToolRequest
+2026-02-07 17:04:04,744 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:04:10,007 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:04:44,855 - gitcode_mcp - INFO - API客户端已关闭
+2026-02-07 17:04:53,946 - gitcode_mcp - INFO - GitCode MCP服务器模块初始化...
+2026-02-07 17:04:53,946 - gitcode_mcp - INFO - 环境变量已加载
+2026-02-07 17:04:53,951 - gitcode_mcp - INFO - FastMCP实例已创建，名称: GitCode MCP服务器
+2026-02-07 17:04:53,976 - gitcode_mcp.__main__ - INFO - 正在初始化GitCode MCP服务器...
+2026-02-07 17:04:53,976 - gitcode_mcp - INFO - 正在启动GitCode MCP服务器...
+2026-02-07 17:04:53,976 - gitcode_mcp - INFO - GitCode API客户端已初始化
+2026-02-07 17:04:53,976 - gitcode_mcp - INFO - API客户端已初始化，准备启动服务器...
+2026-02-07 17:04:53,986 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:04:54,008 - mcp.server.lowlevel.server - INFO - Processing request of type ListPromptsRequest
+2026-02-07 17:04:54,009 - mcp.server.lowlevel.server - INFO - Processing request of type ListResourcesRequest
+2026-02-07 17:04:54,014 - mcp.server.lowlevel.server - INFO - Processing request of type GetPromptRequest
+2026-02-07 17:04:54,014 - mcp.server.lowlevel.server - INFO - Processing request of type GetPromptRequest
+2026-02-07 17:05:55,007 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:07:37,636 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:07:47,156 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:07:59,042 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:08:06,203 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:08:11,282 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:08:24,157 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:08:27,456 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:08:37,175 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:09:14,509 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:09:25,497 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:09:28,659 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:09:32,832 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:09:36,581 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:09:45,243 - mcp.server.lowlevel.server - INFO - Processing request of type CallToolRequest
+2026-02-07 17:09:46,508 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:09:56,833 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:10:01,371 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:10:04,036 - mcp.server.lowlevel.server - INFO - Processing request of type CallToolRequest
+2026-02-07 17:10:04,956 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:10:11,715 - mcp.server.lowlevel.server - INFO - Processing request of type CallToolRequest
+2026-02-07 17:10:16,285 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:10:18,771 - mcp.server.lowlevel.server - INFO - Processing request of type CallToolRequest
+2026-02-07 17:10:19,574 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:12:50,504 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:13:17,716 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:13:24,381 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:13:27,105 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:13:35,116 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:13:38,512 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:13:53,949 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:14:28,925 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:14:38,395 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:14:42,337 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:14:45,601 - mcp.server.lowlevel.server - INFO - Processing request of type CallToolRequest
+2026-02-07 17:14:46,586 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:14:50,719 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:14:55,457 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:14:57,467 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:19:41,780 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:19:47,250 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:19:52,577 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:19:58,194 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:20:06,365 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:20:20,681 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:20:42,817 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:20:44,483 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:21:02,502 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:21:14,427 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:21:16,155 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:21:19,762 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:21:21,066 - mcp.server.lowlevel.server - INFO - Processing request of type CallToolRequest
+2026-02-07 17:21:22,002 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:21:24,435 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:21:26,457 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:21:26,756 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:22:43,444 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:22:47,657 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:22:51,584 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:22:54,652 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:22:57,761 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:23:03,319 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:23:10,405 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:23:30,238 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:23:32,547 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:23:37,677 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:23:41,133 - mcp.server.lowlevel.server - INFO - Processing request of type CallToolRequest
+2026-02-07 17:23:42,363 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:23:49,996 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:24:11,383 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:24:16,224 - mcp.server.lowlevel.server - INFO - Processing request of type CallToolRequest
+2026-02-07 17:24:21,142 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:24:27,145 - mcp.server.lowlevel.server - INFO - Processing request of type CallToolRequest
+2026-02-07 17:24:27,950 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:24:30,730 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:28:56,723 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:29:40,789 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:29:51,883 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:30:02,325 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:30:33,570 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:30:46,754 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:30:50,058 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:30:52,598 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:30:55,773 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:31:01,096 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:31:04,258 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:31:06,320 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:31:12,175 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:31:21,735 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:31:48,277 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:31:57,338 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:32:08,464 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:32:34,977 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:32:41,744 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:32:45,641 - mcp.server.lowlevel.server - INFO - Processing request of type CallToolRequest
+2026-02-07 17:32:46,642 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:32:50,188 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:33:20,950 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:37:38,258 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:37:55,446 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:38:08,376 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:38:11,492 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:38:14,297 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:38:16,137 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:38:31,877 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:38:34,228 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:38:37,192 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:38:50,591 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:38:57,538 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:39:12,431 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:39:15,851 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:39:18,270 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:39:20,470 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:39:23,076 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:39:25,130 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:39:27,321 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:39:35,199 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:39:37,107 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:39:42,695 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:39:46,631 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:39:48,640 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:39:51,253 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:40:53,515 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:40:58,263 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:41:01,868 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:41:03,602 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:41:08,500 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:41:13,498 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:41:15,462 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:41:18,205 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:41:19,891 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:41:23,791 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:41:30,319 - mcp.server.lowlevel.server - INFO - Processing request of type CallToolRequest
+2026-02-07 17:41:31,595 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:41:37,324 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:41:39,383 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:41:43,525 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:41:48,064 - mcp.server.lowlevel.server - INFO - Processing request of type CallToolRequest
+2026-02-07 17:41:53,086 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:41:56,655 - mcp.server.lowlevel.server - INFO - Processing request of type CallToolRequest
+2026-02-07 17:41:57,543 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:42:00,282 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:42:02,199 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:42:04,220 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:43:26,535 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:44:11,561 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:45:02,562 - gitcode_mcp - INFO - API客户端已关闭
+2026-02-07 17:45:10,317 - gitcode_mcp - INFO - GitCode MCP服务器模块初始化...
+2026-02-07 17:45:10,317 - gitcode_mcp - INFO - 环境变量已加载
+2026-02-07 17:45:10,322 - gitcode_mcp - INFO - FastMCP实例已创建，名称: GitCode MCP服务器
+2026-02-07 17:45:10,348 - gitcode_mcp.__main__ - INFO - 正在初始化GitCode MCP服务器...
+2026-02-07 17:45:10,348 - gitcode_mcp - INFO - 正在启动GitCode MCP服务器...
+2026-02-07 17:45:10,348 - gitcode_mcp - INFO - GitCode API客户端已初始化
+2026-02-07 17:45:10,348 - gitcode_mcp - INFO - API客户端已初始化，准备启动服务器...
+2026-02-07 17:45:10,359 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:45:10,380 - mcp.server.lowlevel.server - INFO - Processing request of type ListPromptsRequest
+2026-02-07 17:45:10,381 - mcp.server.lowlevel.server - INFO - Processing request of type ListResourcesRequest
+2026-02-07 17:45:10,387 - mcp.server.lowlevel.server - INFO - Processing request of type GetPromptRequest
+2026-02-07 17:45:10,388 - mcp.server.lowlevel.server - INFO - Processing request of type GetPromptRequest
+2026-02-07 17:46:12,677 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:46:14,294 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:46:15,215 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:46:17,869 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:46:22,693 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:46:28,141 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:46:33,302 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:46:36,769 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:46:41,700 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:49:01,723 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:49:09,701 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:49:14,504 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:49:18,554 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:49:28,179 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest
+2026-02-07 17:49:30,769 - mcp.server.lowlevel.server - INFO - Processing request of type CallToolRequest
+2026-02-07 17:49:31,137 - mcp.server.lowlevel.server - INFO - Processing request of type ListToolsRequest

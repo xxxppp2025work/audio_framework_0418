@@ -22,19 +22,27 @@ git diff
 
 ### Step 2: Fill Commit Template
 
-Read the commit template from `commit_template.txt` in the skill directory and fill in the required fields:
+Edit the commit template file directly and fill in all required fields according to your changes:
 
+**File location:** `.opencode/skills/code-completion-workflow/commit_template.txt`
+
+**Fields to fill:**
 - **IssueNo**: Issue number (leave empty if creating new issue)
 - **Description**: Brief description of changes
-- **静态扫描截图**: Static analysis screenshot reference
-- **自检项**: Review each checklist item and mark as Y/N/NA
-- **XTS Result**: XTS test results
-- **TDD Result**: TDD test results
-- **Fuzz Result**: Fuzz test results
+- **静态扫描截图**: Static analysis screenshot reference or leave empty
+- **通用规范自检**: Fill in Y/N/NA for each item based on your code changes
+- **安全编码自检**: Fill in Y/N/NA for each item based on your code changes
+- **进程安全自检**: Fill in Y/N/NA for each item based on your code changes
+- **XTS Result**: Test results (e.g., PASSED/FAILED/NA)
+- **TDD Result**: Test results (e.g., PASSED/FAILED/NA)
+- **Fuzz Result**: Test results (e.g., PASSED/FAILED/NA)
 
-The template file is located at: `.opencode/skills/code-completion-workflow/commit_template.txt`
-
-**Important:** The template file is for local use only. It is listed in `.gitignore` and should NOT be committed to the repository. Only the filled content is used for the commit message.
+**Important:**
+- Edit the template file directly with your text editor
+- Fill in ALL fields according to your actual changes
+- Keep the exact template format and structure
+- Do NOT create new content - use the template's content as-is
+- The template file is listed in `.gitignore` and should NOT be committed to the repository
 
 ### Step 3: Get Repository Information
 
@@ -84,40 +92,52 @@ gitcode_get_issue(
 Stage all changes (except template file) and create commit with signature using the filled template:
 
 ```bash
-# Stage changes (exclude template file from being committed)
+# Stage all changes
 git add .
-git reset HEAD .opencode/skills/code-completion-workflow/commit_template.txt  # Exclude template
 
-# Commit with template content
-git commit -s -F <(cat .opencode/skills/code-completion-workflow/commit_template.txt)
+# Exclude template file from being committed
+git reset HEAD .opencode/skills/code-completion-workflow/commit_template.txt
+
+# Commit using template file content (NOT -m or heredoc)
+git commit -s -F .opencode/skills/code-completion-workflow/commit_template.txt
 ```
 
-The `-s` flag adds a "Signed-off-by" line at the end of the commit message, which is required for many open source projects.
-
-**Important:** The template file itself should NOT be committed. Use `git reset HEAD` to exclude it from the staging area before committing.
+**Important:**
+- **MUST** use `-F` flag to read template file content
+- **DO NOT** use `-m` flag or heredoc to generate new content
+- The commit message MUST be the exact content of the filled template file
+- The template file itself should NOT be committed
+- The `-s` flag adds a "Signed-off-by" line at the end of the commit message, which is required for many open source projects
 
 ### Step 6: Push to Remote
 
-Push to the appropriate remote branch:
+Push to the current feature branch in your fork (origin):
 
 ```bash
 git push -u origin $(git branch --show-current)
 ```
 
-If push fails, check branch naming and permissions.
+**Important:**
+- `$(git branch --show-current)` automatically gets the current branch name
+- This will push your feature branch (e.g., `feature/45-add-new-feature`) to origin
+- The PR will then be created from this feature branch to upstream/master
+- If push fails, check branch naming and permissions
 
 ### Step 7: Create Pull Request
 
 Create PR from origin branch to upstream repository using GitCode MCP:
 
 ```python
+# Read the commit template file content to use as PR body
+template_content = read_file_content(".opencode/skills/code-completion-workflow/commit_template.txt")
+
 gitcode_create_pull_request(
     owner="<upstream-owner>",
     repo="<upstream-repo>",
     title="[Issue#] [Short Description]",
     head="<origin-owner>:<current-branch>",
     base="<target-branch>",
-    body="Closes #<IssueNo>"
+    body=template_content
 )
 ```
 
@@ -125,6 +145,8 @@ Note:
 - `owner` and `repo` should be the upstream repository (the original repository)
 - `head` parameter should be in format `"<origin-owner>:<current-branch>"` to specify the branch from your fork
 - `base` is the target branch in the upstream repository (usually "main" or "master")
+- The PR body should contain the complete commit template content (with all filled fields), not just a simple "Closes #<IssueNo>" message
+- In actual implementation, use the appropriate file reading method available in your environment to read the template content
 
 ### Step 8: Get Pull Request Details
 
@@ -161,6 +183,9 @@ Linked Issue(s):
 
 Commit(s):
 - <commit-hash>: <commit-message> (Author: <author>, Date: <date>)
+
+PR Body:
+[Complete template content with IssueNo, Description, checklists, and test results]
 ```
 
 ## GitCode MCP Services
@@ -217,7 +242,7 @@ When calling `gitcode_get_pull_request`, the response includes:
     "ref": "main",
     "sha": "def456ghi789..."
   },
-  "body": "Closes #45",
+  "body": "**IssueNo**: 11362\n\n**Description**:\n添加 name.txt 文件用于测试修复后的 code-completion-workflow\n\n**静态扫描截图**:\n\n**通用规范自检：**\n| 自检项 | 自检结果 |\n| ------------------------------------------------------------ | -------- |\n| 成员变量命名，统一采用xxxx_ |NA|\n| 换行优先使用4格缩进 |Y|\n| *和&运算符统一跟随之后的变量 |NA|\n| 避免使用未明确位宽的整型，选择使用int32_t, uint32_t等类型 |NA|\n| 时间常量命名加后缀_MS, _US等，按照用途命名而非值 |NA|\n\n**安全编码自检：**\n| 自检项 | 自检结果 |\n| -------------------------------------------------------------- | -------- |\n| 外部传入的指针使用前是否判空 |NA|\n| 外部传入数据，直接用于内存申请、数组长度、索引、循环条件前，必须进行合法性校验 |NA|\n| 成员或局部变量，尤其是指针、资源描述符、bool变量必须赋初值 |NA|\n| 内存分配后必须判断是否成功 |NA|\n| 禁止打印内存地址、文件路径、设备名、MAC地址等敏感信息，如有需要，使用private修饰 |NA|\n| 有符号、无符号整数之间**运算、比较**，确保不会出现溢出、反转、除0 |NA|\n| 有无符号不允许混合计算，必须提前进行强转 |NA|\n| map\\vector\\list\\set等对象存在多线程并发访问场景必须加锁 |NA|\n\n**进程安全自检：**\n| 自检项 | 自检结果 |\n| -------------------------------------------------------------- | -------- |\n| SA新增idl接口，需要根据功能控制可访问范围，通过权限、UID校验等方式校验 |NA|\n| SA新增idl接口，必须同时新增fuzz用例，并进行fuzz测试 |NA|\n| 类反序列化结果用于内存申请、数组长度、循环条件前，必须进行合法性校验 |NA|\n\n**XTS Result**:\n\n**TDD Result**:\n\n**Fuzz Result**:",
   "commits": [
     {
       "sha": "abc123def456...",
@@ -272,53 +297,21 @@ if not IssueNo:
     IssueNo = issue_response["number"]
 
 # 3. Fill commit template
-# Edit the template file with your information:
-# .opencode/skills/code-completion-workflow/commit_template.txt
-# Example filled content:
+# IMPORTANT: Edit the template file directly and fill in all fields
+# File: .opencode/skills/code-completion-workflow/commit_template.txt
 #
-# **IssueNo**: 45
+# Example of how to fill the template (edit the file, don't copy this):
+# - Set IssueNo to your issue number (e.g., 45)
+# - Fill in Description with brief change description
+# - Add static analysis screenshot reference (if any)
+# - Mark each checklist item as Y/N/NA based on your changes
+# - Fill in test results (XTS/TDD/Fuzz)
 #
-# **Description**:
-# Implement new feature functionality
-#
-# **静态扫描截图**:
-# [screenshot-reference]
-#
-# **通用规范自检：**
-# | 自检项                                                       | 自检结果  |
-# | ------------------------------------------------------------ | -------- |
-# | 成员变量命名，统一采用xxxx_                                      |Y|
-# | 换行优先使用4格缩进                                              |Y|
-# | *和&运算符统一跟随之后的变量                                      |Y|
-# | 避免使用未明确位宽的整型，选择使用int32_t, uint32_t等类型          |Y|
-# | 时间常量命名加后缀_MS, _US等，按照用途命名而非值                   |NA|
-#
-# **安全编码自检：**
-# | 自检项                                                          | 自检结果 |
-# | -------------------------------------------------------------- | -------- |
-# | 外部传入的指针使用前是否判空                                              |Y|
-# | 外部传入数据，直接用于内存申请、数组长度、索引、循环条件前，必须进行合法性校验 |Y|
-# | 成员或局部变量，尤其是指针、资源描述符、bool变量必须赋初值                   |Y|
-# | 内存分配后必须判断是否成功                                                |Y|
-# | 禁止打印内存地址、文件路径、设备名、MAC地址等敏感信息，如有需要，使用private修饰  |Y|
-# | 有符号、无符号整数之间**运算、比较**，确保不会出现溢出、反转、除0            |Y|
-# | 有无符号不允许混合计算，必须提前进行强转                                   |Y|
-# | map\vector\list\set等对象存在多线程并发访问场景必须加锁                    |Y|
-#
-# **进程安全自检：**
-# | 自检项                                                          | 自检结果 |
-# | -------------------------------------------------------------- | -------- |
-# | SA新增idl接口，需要根据功能控制可访问范围，通过权限、UID校验等方式校验       |NA|
-# | SA新增idl接口，必须同时新增fuzz用例，并进行fuzz测试                        |NA|
-# | 类反序列化结果用于内存申请、数组长度、循环条件前，必须进行合法性校验          |NA|
-#
-# **XTS Result**: PASSED
-#
-# **TDD Result**: PASSED
-#
-# **Fuzz Result**: PASSED
+# DO NOT generate new content - use the template file directly!
 
-# 4. Stage and commit with signature using the template
+# 4. Stage and commit with signature using the template file
+# IMPORTANT: Use -F flag to read template file content directly
+# DO NOT use -m flag or heredoc
 git add .
 git reset HEAD .opencode/skills/code-completion-workflow/commit_template.txt  # Exclude template from commit
 git commit -s -F .opencode/skills/code-completion-workflow/commit_template.txt
@@ -327,14 +320,19 @@ git commit -s -F .opencode/skills/code-completion-workflow/commit_template.txt
 git push -u origin $(git branch --show-current)
 
 # 6. Create PR from origin to upstream
-current_branch = "feature/45-add-new-feature"
+# Note: Use the actual current branch name from $(git branch --show-current)
+current_branch = $(git branch --show-current)  # e.g., "feature/45-add-new-feature"
+
+# Read the commit template file content to use as PR body
+template_content = read_file_content(".opencode/skills/code-completion-workflow/commit_template.txt")
+
 pr_response = gitcode_create_pull_request(
     owner=upstream_owner,  # PR created in upstream repo
     repo=upstream_repo,
     title=f"#{IssueNo} Add new feature",
     head=f"{origin_owner}:{current_branch}",  # Branch from origin fork
-    base="main",
-    body=f"Closes #{IssueNo}"
+    base="master",  # Target branch in upstream (typically "master" or "main")
+    body=template_content  # Use the full commit template content as PR body
 )
 
 # 7. Get PR details with linked issue and commits
@@ -361,3 +359,5 @@ The template includes:
 - Security coding checklist (安全编码自检)
 - Process safety checklist (进程安全自检)
 - Test results (XTS Result, TDD Result, Fuzz Result)
+
+**PR Body Requirement:** When creating a pull request using `gitcode_create_pull_request`, the `body` parameter should contain the complete filled template content, not just a simple "Closes #<IssueNo>" message. This ensures all commit details, checklists, and test results are visible in the PR description.

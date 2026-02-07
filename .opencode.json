@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "gitcode": {
+      "command": "python",
+      "args": ["-m", "gitcode_mcp"],
+      "env": {
+        "GITCODE_TOKEN": "st7Rx2LUJERrsZ2KNopnhFYH"
+      }
+    }
+  }
+}
