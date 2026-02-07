@@ -15,6 +15,7 @@
 
 #include "audio_policy_utils.h"
 #include "audio_active_device_unit_test.h"
+#include "audio_pipe_manager.h"
 
 using namespace testing::ext;
 
@@ -288,6 +289,31 @@ HWTEST_F(AudioActiveDeviceUnitTest, WriteOutputRouteChangeEvent_001, TestSize.Le
 
     audioActiveDevice->WriteOutputRouteChangeEvent(deviceDescriptor, reason);
     EXPECT_EQ(deviceDescriptor->deviceId_, 0);
+}
+
+/**
+* @tc.name  : Test AudioActiveDevice.
+* @tc.number: GetCurrentRemoteOutputDevices_001.
+* @tc.desc  : Test GetCurrentRemoteOutputDevices.
+*/
+HWTEST_F(AudioActiveDeviceUnitTest, GetCurrentRemoteOutputDevices_001, TestSize.Level1)
+{
+    auto audioActiveDevice = std::make_shared<AudioActiveDevice>();
+
+    auto pipeInfo = std::make_shared<AudioPipeInfo>();
+    auto streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->audioMode_ = AUDIO_MODE_PLAYBACK;
+    auto newDesc = std::make_shared<AudioDeviceDescriptor>();
+    newDesc->networkId_ = "1234567890";
+    newDesc->deviceType_ = DEVICE_TYPE_SPEAKER;
+    newDesc->dmDeviceType_ = DM_DEVICE_TYPE_WIFI_SOUNDBOX;
+    streamDesc->newDeviceDescs_.push_back(newDesc);
+    pipeInfo->streamDescriptors_.push_back(streamDesc);
+
+    AudioPipeManager::GetPipeManager()->AddAudioPipeInfo(pipeInfo);
+    audioActiveDevice->UpdateStreamDeviceMap("test");
+    auto remoteDevices = audioActiveDevice->GetCurrentRemoteOutputDevices();
+    EXPECT_NE(remoteDevices.size(), 0);
 }
 } // namespace AudioStandard
 } // namespace OHOS
