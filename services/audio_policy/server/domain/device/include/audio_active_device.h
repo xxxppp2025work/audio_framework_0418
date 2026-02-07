@@ -90,6 +90,7 @@ public:
     bool IsDeviceInActiveOutputDevices(std::shared_ptr<AudioDeviceDescriptor> desc);
     void SetAdjustVolumeForZone(int32_t zoneId);
     int32_t GetAdjustVolumeZoneId();
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> GetCurrentRemoteOutputDevices();
     int32_t GetRealUid(std::shared_ptr<AudioStreamDescriptor> streamDesc);
 
     std::shared_ptr<AudioDeviceDescriptor> GetDeviceForVolume(StreamUsage streamUsage);
