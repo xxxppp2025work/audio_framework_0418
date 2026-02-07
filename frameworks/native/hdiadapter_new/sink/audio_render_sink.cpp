@@ -126,6 +126,7 @@ int32_t AudioRenderSink::Start(void)
         AUDIO_ERR_LOG("running lock is null, playback can not work well");
     }
     audioXCollie.CancelXCollieTimer();
+
 #endif
 
     std::string dumpFilePrefix = halName_;
@@ -166,6 +167,7 @@ int32_t AudioRenderSink::Stop(void)
             runningLock_->UnLock();
         });
         runningLockThread.join();
+
     }
 #endif
 
