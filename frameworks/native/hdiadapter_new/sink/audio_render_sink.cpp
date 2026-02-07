@@ -166,6 +166,7 @@ int32_t AudioRenderSink::Stop(void)
             runningLock_->UnLock();
         });
         runningLockThread.join();
+        
     }
 #endif
 
