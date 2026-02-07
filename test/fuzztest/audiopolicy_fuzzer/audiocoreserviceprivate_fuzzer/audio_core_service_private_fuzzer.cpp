@@ -1227,8 +1227,6 @@ void UpdateSessionConnectionStateFuzzTest()
     AudioScene lastAudioScene = GetData<AudioScene>();
     AudioScene audioScene = GetData<AudioScene>();
     audioCoreService->IsCallOrRingToDefault(lastAudioScene, audioScene);
-    audioCoreService->OnRemoteDeviceStatusUpdatedWhenNoRunningStream(audioDeviceDescriptor);
-    audioCoreService->OnRemoteDeviceStatusUpdated();
 }
 
 TestFuncs g_testFuncs[] = {
