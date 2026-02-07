@@ -89,5 +89,26 @@ HWTEST_F(AudioRecoveryDeviceUnitTest, ExcludeOutputDevicesInner_001, TestSize.Le
 
     EXPECT_EQ(result, SUCCESS);
 }
+
+/**
+* @tc.name  : Test AudioRecoveryDevice.
+* @tc.number: NotifyUserSelectionEventToRemote_001.
+* @tc.desc  : Test NotifyUserSelectionEventToRemote.
+*/
+HWTEST_F(AudioRecoveryDeviceUnitTest, ExcludeOutputDevicesInner_001, TestSize.Level4)
+{
+    auto audioRecoveryDevice = std::make_shared<AudioRecoveryDevice>();
+
+    auto currentDesc = std::make_shared<AudioDeviceDescriptor>();
+    currentDesc->networkId_ = LOCAL_NETWORK_ID;
+    currentDesc->deviceType_ = DEVICE_TYPE_SPEAKER;
+    audioRecoveryDevice->audioActiveDevice_.SetCurrentOutputDevice(*currentDesc);
+    auto remoteDevices = audioRecoveryDevice->audioActiveDevice_.GetCurrentRemoteOutputDevices();
+    EXPECT_EQ(remoteDevices.size(), 0);
+
+    auto deviceDesc = std::make_shared<AudioDeviceDescriptor>();
+    audioRecoveryDevice->NotifyUserSelectionEventToRemote(deviceDesc);
+    EXPECT_EQ(currentDesc->connectState_, CONNECTED);
+}
 } // namespace AudioStandard
 } // namespace OHOS
