@@ -764,6 +764,9 @@ void AudioAdapterManager::SetAudioVolume(std::shared_ptr<AudioDeviceDescriptor> 
         isMuted = IsAbsVolumeMute();
         volumeLevel = GetStreamVolumeInternal(device, volumeType) * (isMuted ? 0 : 1);
         volumeDb = isMuted ? 0.0f : 0.63957f; // 0.63957 = -4dB
+    } else if (device->deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO && volumeType == STREAM_VOICE_CALL &&
+        IsVgsVolumeSupported()) {
+        volumeDb = 1.0f;
     }
     auto audioVolume = AudioVolume::GetInstance();
     CHECK_AND_RETURN_LOG(audioVolume != nullptr, "audioVolume handle null");
