@@ -2256,6 +2256,7 @@ bool AudioAdapterManager::InitAudioPolicyKvStore(bool& isFirstBoot)
     GetParameter("persist.multimedia.audio.firstboot", "0", firstboot, sizeof(firstboot));
     if (atoi(firstboot) == 1) {
         AUDIO_INFO_LOG("first boot, ready init data to database");
+        AUDIO_INFO_LOG("first boot, ready init data to database");
         isFirstBoot = true;
         SetFirstBoot(false);
     }
