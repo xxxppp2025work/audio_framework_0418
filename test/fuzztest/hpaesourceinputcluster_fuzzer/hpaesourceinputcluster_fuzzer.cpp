@@ -45,6 +45,22 @@ static size_t g_pos;
 const size_t FUZZ_INPUT_SIZE_THRESHOLD = 10;
 const uint32_t DEFAULT_FRAME_LENGTH = 960;
 
+// Loop and iteration constants
+constexpr int32_t MAX_SHORT_ITERATIONS = 5;
+constexpr int32_t MAX_THREE_ITERATIONS = 3;
+constexpr int32_t MAX_TEN_ITERATIONS = 10;
+constexpr size_t FRAME_LENGTH_OFFSET = 1;
+constexpr uint32_t FUZZ_BYTE_MODULO = 256;
+constexpr size_t FUZZ_MODULO_COUNT_THREE = 3;
+constexpr size_t FUZZ_MODULO_OFFSET_TWO = 2;
+constexpr size_t FUZZ_MODULO_COUNT_TEN = 10;
+constexpr size_t FUZZ_MODULO_COUNT_FIVE = 5;
+constexpr size_t FUZZ_MODULO_OFFSET_ONE = 1;
+constexpr uint32_t DEFAULT_BUFFER_SIZE = 4096;
+constexpr uint32_t ZERO_SESSION_ID = 0;
+constexpr uint32_t MIN_FRAME_LENGTH = 1;
+constexpr uint32_t ZERO_FRAME_LENGTH = 0;
+
 const std::vector<AudioSamplingRate> SUPPORTED_SAMPLE_RATES {
     SAMPLE_RATE_8000,
     SAMPLE_RATE_16000,
@@ -180,7 +196,7 @@ void RoundVal(T &roundVal, const std::vector<T>& list)
 void GetFuzzNodeInfo(HpaeNodeInfo &nodeInfo)
 {
     nodeInfo.sessionId = GetData<uint32_t>();
-    nodeInfo.frameLen = GetData<uint32_t>() % DEFAULT_FRAME_LENGTH + 1;
+    nodeInfo.frameLen = GetData<uint32_t>() % DEFAULT_FRAME_LENGTH + FRAME_LENGTH_OFFSET;
     nodeInfo.streamType = GetData<AudioStreamType>();
     RoundVal(nodeInfo.streamType, SUPPORTED_STREAM_TYPES);
     RoundVal(nodeInfo.channels, SUPPORTED_CHANNELS);
@@ -196,7 +212,7 @@ void GetFuzzNodeInfo(HpaeNodeInfo &nodeInfo)
 
 std::string GetFuzzString()
 {
-    uint32_t len = GetData<uint32_t>() % 256;
+    uint32_t len = GetData<uint32_t>() % FUZZ_BYTE_MODULO;
     std::string result;
     for (uint32_t i = 0; i < len && g_pos < g_dataSize; i++) {
         result += static_cast<char>(GetData<uint8_t>());
@@ -219,7 +235,7 @@ void ConstructorSingleFuzzTest()
 void ConstructorVectorFuzzTest()
 {
     std::vector<HpaeNodeInfo> nodeInfos;
-    uint32_t count = GetData<uint32_t>() % 5 + 1;
+    uint32_t count = GetData<uint32_t>() % FUZZ_MODULO_COUNT_FIVE + FUZZ_MODULO_OFFSET_ONE;
     for (uint32_t i = 0; i < count; i++) {
         HpaeNodeInfo nodeInfo;
         GetFuzzNodeInfo(nodeInfo);
@@ -549,7 +565,7 @@ void UpdateAppsUidAndSessionIdFuzzTest()
     }
     std::vector<int32_t> appsUid;
     std::vector<int32_t> sessionsId;
-    uint32_t count = GetData<uint32_t>() % 10;
+    uint32_t count = GetData<uint32_t>() % FUZZ_MODULO_COUNT_TEN;
     for (uint32_t i = 0; i < count; i++) {
         appsUid.push_back(GetData<int32_t>());
         sessionsId.push_back(GetData<int32_t>());
@@ -620,7 +636,7 @@ void FullSourceLifecycleFuzzTest()
     attr.channel = static_cast<uint32_t>(STEREO);
     attr.format = SAMPLE_F32LE;
     attr.volume = 1.0f;
-    attr.bufferSize = 4096;
+    attr.bufferSize = DEFAULT_BUFFER_SIZE;
     attr.sourceType = static_cast<int32_t>(SOURCE_TYPE_MIC);
     cluster->CapturerSourceInit(attr);
 
@@ -657,7 +673,7 @@ void MultipleGetSharedInstanceFuzzTest()
     }
 
     // Call GetSharedInstance multiple times with different nodeInfos
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < MAX_SHORT_ITERATIONS; i++) {
         HpaeNodeInfo paramNodeInfo;
         GetFuzzNodeInfo(paramNodeInfo);
         auto instance = cluster->GetSharedInstance(paramNodeInfo);
@@ -676,7 +692,7 @@ void GetConverterNodeCountFuzzTest()
     }
 
     // Add some converter nodes by calling GetSharedInstance with different nodeInfos
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < MAX_THREE_ITERATIONS; i++) {
         HpaeNodeInfo paramNodeInfo;
         GetFuzzNodeInfo(paramNodeInfo);
         auto instance = cluster->GetSharedInstance(paramNodeInfo);
@@ -712,7 +728,7 @@ void StateTransitionStressFuzzTest()
     }
 
     // Rapid state transitions
-    for (int i = 0; i < 10; i++) {
+    for (int i = 0; i < MAX_TEN_ITERATIONS; i++) {
         cluster->CapturerSourceStart();
         cluster->CapturerSourcePause();
         cluster->CapturerSourceResume();
@@ -724,7 +740,7 @@ void StateTransitionStressFuzzTest()
 void MultipleNodesGetOutputPortFuzzTest()
 {
     std::vector<HpaeNodeInfo> nodeInfos;
-    uint32_t count = GetData<uint32_t>() % 3 + 2;
+    uint32_t count = GetData<uint32_t>() % FUZZ_MODULO_COUNT_THREE + FUZZ_MODULO_OFFSET_TWO;
     for (uint32_t i = 0; i < count; i++) {
         HpaeNodeInfo nodeInfo;
         GetFuzzNodeInfo(nodeInfo);
@@ -749,13 +765,13 @@ void BoundaryValuesFuzzTest()
     GetFuzzNodeInfo(nodeInfo);
 
     // Test with extreme values
-    nodeInfo.sessionId = 0;
+    nodeInfo.sessionId = ZERO_SESSION_ID;
     auto cluster1 = std::make_shared<HpaeSourceInputCluster>(nodeInfo);
 
     nodeInfo.sessionId = UINT32_MAX;
     auto cluster2 = std::make_shared<HpaeSourceInputCluster>(nodeInfo);
 
-    nodeInfo.frameLen = 1;
+    nodeInfo.frameLen = MIN_FRAME_LENGTH;
     auto cluster3 = std::make_shared<HpaeSourceInputCluster>(nodeInfo);
 
     nodeInfo.samplingRate = SAMPLE_RATE_8000;
@@ -833,7 +849,7 @@ void MultipleResetFuzzTest()
     }
 
     // Multiple reset calls
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < MAX_SHORT_ITERATIONS; i++) {
         cluster->Reset();
         cluster->ResetAll();
     }
@@ -909,7 +925,7 @@ void InvalidNodeInfoFuzzTest()
     }
 
     // Test with minimal frame length
-    nodeInfo.frameLen = 0;
+    nodeInfo.frameLen = ZERO_FRAME_LENGTH;
     auto cluster2 = std::make_shared<HpaeSourceInputCluster>(nodeInfo);
     if (cluster2 != nullptr) {
         cluster2->GetSourceState();

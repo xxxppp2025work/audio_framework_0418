@@ -64,6 +64,42 @@ const char* DEFAULT_TEST_DEVICE_CLASS = "offload";
 const char* DEFAULT_TEST_DEVICE_NETWORKID = "LocalDevice";
 const char* REMOTE_OFFLOAD_DEVICE_CLASS = "remote_offload";
 
+// Offload policy test constants
+constexpr int32_t OFFLOAD_POLICY_DEFAULT = 0;
+
+// Fuzz string length constants
+constexpr size_t FUZZ_STRING_DEFAULT_LENGTH = 100;
+constexpr size_t FUZZ_STRING_SHORT_LENGTH = 50;
+constexpr size_t FUZZ_STRING_SPLIT_MODE_LENGTH = 20;
+constexpr size_t FUZZ_STRING_VERY_LONG_DEVICE_NAME = 2000;
+constexpr size_t FUZZ_STRING_VERY_LONG_FILE_PATH = 5000;
+constexpr size_t FUZZ_STRING_VERY_LONG_ADAPTER_NAME = 1000;
+constexpr size_t FUZZ_STRING_VERY_LONG_SPLIT_MODE = 3000;
+constexpr size_t FUZZ_STRING_EXTRA_LONG_LENGTH = 5000;
+
+// Loop and iteration constants
+constexpr int32_t MAX_MSG_PROCESSING_WAIT_LOOPS = 10;
+constexpr int32_t MAX_TEST_ITERATIONS = 10;
+constexpr size_t MAX_STREAM_COUNT = 3;
+constexpr size_t STREAM_COUNT_OFFSET = 1;
+constexpr size_t MAX_MODULO_COUNT = 5;
+constexpr size_t MODULO_COUNT_THREE = 3;
+constexpr size_t HALF_DIVISOR = 2;
+
+// Session ID offset constants
+constexpr uint32_t SESSION_ID_OFFSET_1 = 1;
+constexpr uint32_t SESSION_ID_OFFSET_2 = 2;
+constexpr uint32_t SESSION_ID_OFFSET_3 = 3;
+constexpr uint32_t SESSION_ID_LARGE_OFFSET = 1000;
+constexpr uint32_t SESSION_ID_INVALID_OFFSET = 9999;
+constexpr uint32_t FIXED_SESSION_ID = 99999;
+constexpr uint32_t MIN_FRAME_LENGTH = 1;
+constexpr uint32_t ZERO_FRAME_LENGTH = 0;
+constexpr size_t FUZZ_MAX_LEN_INCREMENT = 1;
+
+// Thread sleep constants
+constexpr int32_t CONCURRENT_THREAD_SLEEP_MS = 5;
+
 const std::vector<AudioChannel> SUPPORTED_CHANNELS {
     MONO,
     STEREO,
@@ -129,12 +165,12 @@ void RoundVal(T &roundVal, const std::vector<T>& list)
     }
 }
 
-std::string GetFuzzString(size_t maxLen = 100)
+std::string GetFuzzString(size_t maxLen = FUZZ_STRING_DEFAULT_LENGTH)
 {
     if (RAW_DATA == nullptr || g_pos >= g_dataSize) {
         return "";
     }
-    size_t len = GetData<size_t>() % (maxLen + 1);
+    size_t len = GetData<size_t>() % (maxLen + FUZZ_MAX_LEN_INCREMENT);
     if (len > g_dataSize - g_pos) {
         len = g_dataSize - g_pos;
     }
@@ -149,8 +185,8 @@ static void InitHpaeSinkInfo(HpaeSinkInfo &sinkInfo)
     sinkInfo.deviceNetId = DEFAULT_TEST_DEVICE_NETWORKID;
     sinkInfo.deviceClass = REMOTE_OFFLOAD_DEVICE_CLASS;
     sinkInfo.adapterName = DEFAULT_TEST_DEVICE_CLASS;
-    sinkInfo.filePath = GetFuzzString(100);
-    sinkInfo.deviceName = GetFuzzString(50);
+    sinkInfo.filePath = GetFuzzString(FUZZ_STRING_DEFAULT_LENGTH);
+    sinkInfo.deviceName = GetFuzzString(FUZZ_STRING_SHORT_LENGTH);
     sinkInfo.frameLen = FRAME_LENGTH_960;
     RoundVal(sinkInfo.samplingRate, SUPPORTED_SAMPLE_RATES);
     RoundVal(sinkInfo.format, SUPPORTED_FORMATS);
@@ -165,7 +201,7 @@ static void InitHpaeSinkInfo(HpaeSinkInfo &sinkInfo)
     sinkInfo.offloadEnable = GetData<uint32_t>();
     sinkInfo.fixedLatency = GetData<uint32_t>();
     sinkInfo.sinkLatency = GetData<uint32_t>();
-    sinkInfo.splitMode = GetFuzzString(20);
+    sinkInfo.splitMode = GetFuzzString(FUZZ_STRING_SPLIT_MODE_LENGTH);
     sinkInfo.needEmptyChunk = GetData<bool>();
     sinkInfo.auxSinkEnable = GetData<bool>();
 }
@@ -188,7 +224,7 @@ static void InitRenderStreamInfo(HpaeStreamInfo &streamInfo)
     streamInfo.uid = GetData<int32_t>();
     streamInfo.pid = GetData<int32_t>();
     streamInfo.tokenId = GetData<uint32_t>();
-    streamInfo.deviceName = GetFuzzString(50);
+    streamInfo.deviceName = GetFuzzString(FUZZ_STRING_SHORT_LENGTH);
     streamInfo.isMoveAble = GetData<bool>();
     streamInfo.privacyType = GetData<AudioPrivacyType>();
 }
@@ -208,7 +244,7 @@ void WaitForMsgProcessing(std::shared_ptr<HpaeOffloadRendererManager> &hpaeRende
     if (!hpaeRendererManager->IsInit()) {
         return;
     }
-    for (int i = 0; i < 10 && hpaeRendererManager->IsMsgProcessing(); i++) {
+    for (int i = 0; i < MAX_MSG_PROCESSING_WAIT_LOOPS && hpaeRendererManager->IsMsgProcessing(); i++) {
         std::this_thread::sleep_for(std::chrono::milliseconds(TEST_SLEEP_TIME_20));
     }
     std::this_thread::sleep_for(std::chrono::milliseconds(TEST_SLEEP_TIME_40));
@@ -425,7 +461,7 @@ void HpaeOffloadRendererManagerMoveStreamFuzzTest()
     WaitForMsgProcessing(offloadRendererManager);
 
     uint32_t sessionId = GetData<uint32_t>();
-    std::string sinkName = GetFuzzString(50);
+    std::string sinkName = GetFuzzString(FUZZ_STRING_SHORT_LENGTH);
     offloadRendererManager->MoveStream(sessionId, sinkName);
     WaitForMsgProcessing(offloadRendererManager);
     offloadRendererManager->DeInit();
@@ -442,9 +478,9 @@ void HpaeOffloadRendererManagerMoveAllStreamFuzzTest()
     offloadRendererManager->Init();
     WaitForMsgProcessing(offloadRendererManager);
 
-    std::string sinkName = GetFuzzString(50);
+    std::string sinkName = GetFuzzString(FUZZ_STRING_SHORT_LENGTH);
     std::vector<uint32_t> sessionIds;
-    size_t count = GetData<size_t>() % 5;
+    size_t count = GetData<size_t>() % MAX_MODULO_COUNT;
     for (size_t i = 0; i < count; ++i) {
         sessionIds.push_back(GetData<uint32_t>());
     }
@@ -1166,7 +1202,7 @@ void HpaeOffloadRendererManagerFullLifecycleFuzzTest()
     WaitForMsgProcessing(offloadRendererManager);
 
     offloadRendererManager->SetSpeed(sessionId, NORMAL_PLAYBACK_SPEED);
-    offloadRendererManager->SetOffloadPolicy(sessionId, 0);
+    offloadRendererManager->SetOffloadPolicy(sessionId, OFFLOAD_POLICY_DEFAULT);
     WaitForMsgProcessing(offloadRendererManager);
 
     offloadRendererManager->Pause(sessionId);
@@ -1268,7 +1304,7 @@ void HpaeOffloadRendererManagerMultipleStreamsFuzzTest()
 
     // Create multiple streams
     std::vector<uint32_t> sessionIds;
-    size_t streamCount = GetData<size_t>() % 3 + 1;
+    size_t streamCount = GetData<size_t>() % MODULO_COUNT_THREE + STREAM_COUNT_OFFSET;
 
     for (size_t i = 0; i < streamCount; ++i) {
         HpaeStreamInfo streamInfo;
@@ -1365,7 +1401,7 @@ void HpaeOffloadRendererManagerIntegerOverflowFuzzTest()
     streamInfo.customSampleRate = GetData<uint32_t>();  // May be UINT32_MAX
     streamInfo.frameLen = GetData<uint32_t>();
     if (streamInfo.frameLen == 0) {
-        streamInfo.frameLen = 1;  // Avoid division by zero
+        streamInfo.frameLen = MIN_FRAME_LENGTH;  // Avoid division by zero
     }
 
     offloadRendererManager->CreateStream(streamInfo);
@@ -1413,8 +1449,8 @@ void HpaeOffloadRendererManagerConcurrentOperationFuzzTest()
 
     // Simulate concurrent DeInit while stream operations are in progress
     // by calling DeInit in quick succession
-    std::thread concurrentThread([&]() {
-        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    std::thread concurrentThread([offloadRendererManager, sessionId]() {
+        std::this_thread::sleep_for(std::chrono::milliseconds(CONCURRENT_THREAD_SLEEP_MS));
         // Try operations while DeInit is happening
         offloadRendererManager->Pause(sessionId);
         offloadRendererManager->SetSpeed(sessionId, GetData<float>());
@@ -1439,10 +1475,10 @@ void HpaeOffloadRendererManagerUnsafeStringFuzzTest()
     InitHpaeSinkInfo(sinkInfo);
 
     // Set extremely long strings
-    sinkInfo.deviceName = GetFuzzString(2000);  // Very long device name
-    sinkInfo.filePath = GetFuzzString(5000);    // Very long file path
-    sinkInfo.adapterName = GetFuzzString(1000); // Very long adapter name
-    sinkInfo.splitMode = GetFuzzString(3000);   // Very long split mode
+    sinkInfo.deviceName = GetFuzzString(FUZZ_STRING_VERY_LONG_DEVICE_NAME);  // Very long device name
+    sinkInfo.filePath = GetFuzzString(FUZZ_STRING_VERY_LONG_FILE_PATH);    // Very long file path
+    sinkInfo.adapterName = GetFuzzString(FUZZ_STRING_VERY_LONG_ADAPTER_NAME); // Very long adapter name
+    sinkInfo.splitMode = GetFuzzString(FUZZ_STRING_VERY_LONG_SPLIT_MODE);   // Very long split mode
 
     auto offloadRendererManager = std::make_shared<HpaeOffloadRendererManager>(sinkInfo);
     if (offloadRendererManager == nullptr) {
@@ -1453,7 +1489,7 @@ void HpaeOffloadRendererManagerUnsafeStringFuzzTest()
 
     // Test MoveStream with very long sink name
     uint32_t sessionId = GetData<uint32_t>();
-    std::string longSinkName = GetFuzzString(5000);
+    std::string longSinkName = GetFuzzString(FUZZ_STRING_VERY_LONG_FILE_PATH);
     offloadRendererManager->MoveStream(sessionId, longSinkName);
 
     // Test MoveAllStream with very long sink name
@@ -1572,7 +1608,7 @@ void HpaeOffloadRendererManagerMemoryLeakFuzzTest()
     WaitForMsgProcessing(offloadRendererManager);
 
     // Create multiple streams without proper cleanup
-    size_t leakCount = GetData<size_t>() % 5 + 1;
+    size_t leakCount = GetData<size_t>() % MAX_MODULO_COUNT + STREAM_COUNT_OFFSET;
     std::vector<uint32_t> leakedSessionIds;
 
     for (size_t i = 0; i < leakCount; ++i) {
@@ -1585,7 +1621,7 @@ void HpaeOffloadRendererManagerMemoryLeakFuzzTest()
     WaitForMsgProcessing(offloadRendererManager);
 
     // Some streams started but never stopped
-    for (size_t i = 0; i < leakedSessionIds.size() / 2; ++i) {
+    for (size_t i = 0; i < leakedSessionIds.size() / HALF_DIVISOR; ++i) {
         offloadRendererManager->Start(leakedSessionIds[i]);
     }
     WaitForMsgProcessing(offloadRendererManager);
@@ -1612,7 +1648,7 @@ void HpaeOffloadRendererManagerSessionIdCollisionFuzzTest()
     // Create stream with specific sessionId
     HpaeStreamInfo streamInfo;
     InitRenderStreamInfo(streamInfo);
-    streamInfo.sessionId = 99999;  // Fixed session ID
+    streamInfo.sessionId = FIXED_SESSION_ID;  // Fixed session ID
     offloadRendererManager->CreateStream(streamInfo);
     WaitForMsgProcessing(offloadRendererManager);
 
@@ -1826,7 +1862,7 @@ void HpaeOffloadRendererManagerRapidStateChangesFuzzTest()
     WaitForMsgProcessing(offloadRendererManager);
 
     // Rapid state changes without proper waits
-    for (int i = 0; i < 10; ++i) {
+    for (int i = 0; i < MAX_TEST_ITERATIONS; ++i) {
         offloadRendererManager->Start(sessionId);
         offloadRendererManager->Pause(sessionId);
         offloadRendererManager->Start(sessionId);
@@ -1992,7 +2028,7 @@ void HpaeOffloadRendererManagerSetSpeedNullSinkOutputFuzzTest()
 
     // Test SetSpeed on a session that isn't curNode_
     // This should still call node->SetSpeed() but not sinkOutputNode_->SetSpeed()
-    uint32_t invalidSessionId = sessionId + 9999;  // Different from curNode_
+    uint32_t invalidSessionId = sessionId + SESSION_ID_INVALID_OFFSET;  // Different from curNode_
     offloadRendererManager->SetSpeed(invalidSessionId, DOUBLE_PLAYBACK_SPEED);
 
     WaitForMsgProcessing(offloadRendererManager);
@@ -2048,7 +2084,7 @@ void HpaeOffloadRendererManagerRegisterCallbackInvalidSessionFuzzTest()
     WaitForMsgProcessing(offloadRendererManager);
 
     // Test registering callback with wrong sessionId (collision test)
-    uint32_t wrongSessionId = validSessionId + 1000;
+    uint32_t wrongSessionId = validSessionId + SESSION_ID_LARGE_OFFSET;
     auto callback = std::make_shared<WriteFixedDataCb>(SAMPLE_S16LE);
     offloadRendererManager->RegisterWriteCallback(wrongSessionId, callback);
     WaitForMsgProcessing(offloadRendererManager);
@@ -2084,7 +2120,7 @@ void HpaeOffloadRendererManagerHistoryFrameCountOverflowFuzzTest()
     HpaeStreamInfo streamInfo;
     InitRenderStreamInfo(streamInfo);
     streamInfo.customSampleRate = UINT32_MAX;  // Maximum sample rate
-    streamInfo.frameLen = 1;  // Minimum frame length - causes division by 1 (maximizes overflow)
+    streamInfo.frameLen = MIN_FRAME_LENGTH;  // Minimum frame length - causes division by 1 (maximizes overflow)
 
     offloadRendererManager->CreateStream(streamInfo);
     WaitForMsgProcessing(offloadRendererManager);
@@ -2092,8 +2128,8 @@ void HpaeOffloadRendererManagerHistoryFrameCountOverflowFuzzTest()
     // Test 2: Near overflow with realistic values
     HpaeStreamInfo streamInfo2;
     InitRenderStreamInfo(streamInfo2);
-    streamInfo2.sessionId = TEST_STREAM_SESSION_ID + 1;
-    streamInfo2.customSampleRate = UINT32_MAX / 2;  // Half of max
+    streamInfo2.sessionId = TEST_STREAM_SESSION_ID + SESSION_ID_OFFSET_1;
+    streamInfo2.customSampleRate = UINT32_MAX / HALF_DIVISOR;  // Half of max
     streamInfo2.frameLen = 2;  // Small frame len
 
     offloadRendererManager->CreateStream(streamInfo2);
@@ -2102,7 +2138,7 @@ void HpaeOffloadRendererManagerHistoryFrameCountOverflowFuzzTest()
     // Test 3: Zero frameLen (division by zero protection)
     HpaeStreamInfo streamInfo3;
     InitRenderStreamInfo(streamInfo3);
-    streamInfo3.sessionId = TEST_STREAM_SESSION_ID + 2;
+    streamInfo3.sessionId = TEST_STREAM_SESSION_ID + SESSION_ID_OFFSET_2;
     streamInfo3.customSampleRate = SAMPLE_RATE_48000;
     streamInfo3.frameLen = 0;  // Division by zero - should be handled
 
@@ -2112,7 +2148,7 @@ void HpaeOffloadRendererManagerHistoryFrameCountOverflowFuzzTest()
     // Test 4: Large frameLen that could cause wrap-around
     HpaeStreamInfo streamInfo4;
     InitRenderStreamInfo(streamInfo4);
-    streamInfo4.sessionId = TEST_STREAM_SESSION_ID + 3;
+    streamInfo4.sessionId = TEST_STREAM_SESSION_ID + SESSION_ID_OFFSET_3;
     streamInfo4.customSampleRate = UINT32_MAX;
     streamInfo4.frameLen = UINT32_MAX;  // Large divisor
 
@@ -2158,7 +2194,7 @@ void HpaeOffloadRendererManagerCombinedCriticalEdgeCasesFuzzTest()
     streamInfo.customSampleRate = GetData<uint32_t>();
     streamInfo.frameLen = GetData<uint32_t>();
     if (streamInfo.frameLen == 0) {
-        streamInfo.frameLen = 1;
+        streamInfo.frameLen = MIN_FRAME_LENGTH;
     }
 
     offloadRendererManager->CreateStream(streamInfo);

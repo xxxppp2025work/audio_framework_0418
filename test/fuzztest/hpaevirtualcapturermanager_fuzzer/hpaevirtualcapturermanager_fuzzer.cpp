@@ -46,6 +46,14 @@ static size_t g_pos;
 const size_t FUZZ_INPUT_SIZE_THRESHOLD = 10;
 const uint32_t DEFAULT_FRAME_LENGTH = 960;
 
+// Loop constants
+constexpr int32_t MAX_THREE_ITERATIONS = 3;
+constexpr int32_t MAX_SHORT_ITERATIONS = 5;
+constexpr int32_t MAX_TEN_ITERATIONS = 10;
+constexpr int32_t SESSION_ID_OFFSET_ONE = 1;
+constexpr uint32_t ZERO_SESSION_ID = 0;
+constexpr uint32_t LARGE_INVALID_SESSION_ID = 999999;
+
 const std::vector<AudioSamplingRate> SUPPORTED_SAMPLE_RATES {
     SAMPLE_RATE_8000,
     SAMPLE_RATE_16000,
@@ -199,7 +207,7 @@ void CreateStreamBoundaryFuzzTest()
     GetFuzzStreamInfo(streamInfo);
 
     // Test with boundary values
-    streamInfo.sessionId = 0;
+    streamInfo.sessionId = ZERO_SESSION_ID;
     manager->CreateStream(streamInfo);
 
     streamInfo.sessionId = UINT32_MAX;
@@ -234,8 +242,8 @@ void DestroyStreamNonExistentFuzzTest()
 
     // Try to destroy non-existent streams
     manager->DestroyStream(UINT32_MAX);
-    manager->DestroyStream(0);
-    manager->DestroyStream(999999);
+    manager->DestroyStream(ZERO_SESSION_ID);
+    manager->DestroyStream(LARGE_INVALID_SESSION_ID);
 }
 
 // Test function 6: Start stream
@@ -263,8 +271,8 @@ void StartNonExistentFuzzTest()
     }
 
     manager->Start(UINT32_MAX);
-    manager->Start(0);
-    manager->Start(999999);
+    manager->Start(ZERO_SESSION_ID);
+    manager->Start(LARGE_INVALID_SESSION_ID);
 }
 
 // Test function 8: Pause stream
@@ -374,8 +382,8 @@ void SetStreamMuteNonExistentFuzzTest()
 
     bool isMute = GetData<bool>();
     manager->SetStreamMute(UINT32_MAX, isMute);
-    manager->SetStreamMute(0, isMute);
-    manager->SetStreamMute(999999, isMute);
+    manager->SetStreamMute(ZERO_SESSION_ID, isMute);
+    manager->SetStreamMute(LARGE_INVALID_SESSION_ID, isMute);
 }
 
 // Test function 15: SetMute (unsupported operation)
@@ -432,10 +440,10 @@ void MoveAllStreamFuzzTest()
     }
 
     // Create multiple streams
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < MAX_THREE_ITERATIONS; i++) {
         HpaeStreamInfo streamInfo;
         GetFuzzStreamInfo(streamInfo);
-        streamInfo.sessionId = i + 1;
+        streamInfo.sessionId = i + SESSION_ID_OFFSET_ONE;
         manager->CreateStream(streamInfo);
     }
 
@@ -454,10 +462,10 @@ void MoveAllStreamMoveAllFuzzTest()
     }
 
     // Create multiple streams
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < MAX_THREE_ITERATIONS; i++) {
         HpaeStreamInfo streamInfo;
         GetFuzzStreamInfo(streamInfo);
-        streamInfo.sessionId = i + 1;
+        streamInfo.sessionId = i + SESSION_ID_OFFSET_ONE;
         manager->CreateStream(streamInfo);
     }
 
@@ -488,7 +496,7 @@ void AddAllNodesToSourceFuzzTest()
     }
 
     std::vector<HpaeCaptureMoveInfo> moveInfos;
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < MAX_THREE_ITERATIONS; i++) {
         HpaeCaptureMoveInfo moveInfo;
         GetFuzzCaptureMoveInfo(moveInfo);
         moveInfos.push_back(moveInfo);
@@ -538,8 +546,8 @@ void GetSourceOutputInfoNonExistentFuzzTest()
 
     HpaeSourceOutputInfo sourceOutputInfo;
     manager->GetSourceOutputInfo(UINT32_MAX, sourceOutputInfo);
-    manager->GetSourceOutputInfo(0, sourceOutputInfo);
-    manager->GetSourceOutputInfo(999999, sourceOutputInfo);
+    manager->GetSourceOutputInfo(ZERO_SESSION_ID, sourceOutputInfo);
+    manager->GetSourceOutputInfo(LARGE_INVALID_SESSION_ID, sourceOutputInfo);
 }
 
 // Test function 25: GetSourceInfo
@@ -763,10 +771,10 @@ void MultipleStreamsFuzzTest()
 
     std::vector<uint32_t> sessionIds;
     // Create multiple streams
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < MAX_SHORT_ITERATIONS; i++) {
         HpaeStreamInfo streamInfo;
         GetFuzzStreamInfo(streamInfo);
-        streamInfo.sessionId = i + 1;
+        streamInfo.sessionId = i + SESSION_ID_OFFSET_ONE;
         manager->CreateStream(streamInfo);
         sessionIds.push_back(streamInfo.sessionId);
     }
@@ -800,7 +808,7 @@ void StateTransitionStressFuzzTest()
     manager->CreateStream(streamInfo);
 
     // Rapid state transitions
-    for (int i = 0; i < 10; i++) {
+    for (int i = 0; i < MAX_TEN_ITERATIONS; i++) {
         manager->Start(streamInfo.sessionId);
         manager->Pause(streamInfo.sessionId);
         manager->Stop(streamInfo.sessionId);
@@ -859,7 +867,7 @@ void SetStreamMuteToggleFuzzTest()
     manager->CreateStream(streamInfo);
 
     // Toggle mute multiple times
-    for (int i = 0; i < 10; i++) {
+    for (int i = 0; i < MAX_TEN_ITERATIONS; i++) {
         manager->SetStreamMute(streamInfo.sessionId, true);
         manager->SetStreamMute(streamInfo.sessionId, false);
     }
@@ -877,12 +885,12 @@ void BoundarySessionIdFuzzTest()
     GetFuzzStreamInfo(streamInfo);
 
     // Test with 0
-    streamInfo.sessionId = 0;
+    streamInfo.sessionId = ZERO_SESSION_ID;
     manager->CreateStream(streamInfo);
-    manager->Start(0);
-    manager->Pause(0);
-    manager->Stop(0);
-    manager->Release(0);
+    manager->Start(ZERO_SESSION_ID);
+    manager->Pause(ZERO_SESSION_ID);
+    manager->Stop(ZERO_SESSION_ID);
+    manager->Release(ZERO_SESSION_ID);
 
     // Test with UINT32_MAX
     streamInfo.sessionId = UINT32_MAX;

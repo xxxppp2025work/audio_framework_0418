@@ -29,6 +29,10 @@ FuzzUtils &g_fuzzUtils = FuzzUtils::GetInstance();
 const size_t FUZZ_INPUT_SIZE_THRESHOLD = 10;
 constexpr size_t PARAM_MAX_SIZE = 1000;  // Match source definition
 
+// Buffer size constants
+constexpr size_t DEFAULT_BUFFER_SIZE_8192 = 8192;
+constexpr size_t DEFAULT_BUFFER_SIZE_4096 = 4096;
+
 typedef void (*TestFuncs)();
 
 void OfflineAudioEffectServerChainInitDumpFuzzTest()
@@ -219,10 +223,10 @@ void OfflineAudioEffectServerChainProcessSizeExceedFuzzTest()
     outInfo.channels = STEREO;
     serverChain->SetConfig(inInfo, outInfo);
 
-    size_t inBufferSize = 8192;
+    size_t inBufferSize = DEFAULT_BUFFER_SIZE_8192;
     std::string inName = "testBuffer";
     std::shared_ptr<AudioSharedMemory> bufferIn = AudioSharedMemory::CreateFromLocal(inBufferSize, inName);
-    size_t outBufferSize = 8192;
+    size_t outBufferSize = DEFAULT_BUFFER_SIZE_8192;
     std::string outName = "testBuffer";
     std::shared_ptr<AudioSharedMemory> bufferOut = AudioSharedMemory::CreateFromLocal(outBufferSize, outName);
     serverChain->Prepare(bufferIn, bufferOut);
@@ -290,7 +294,7 @@ void OfflineAudioEffectServerChainFullLifecycleFuzzTest()
     }
 
     // Prepare
-    size_t bufSize = 8192;
+    size_t bufSize = DEFAULT_BUFFER_SIZE_8192;
     std::string bufName = "testBuffer";
     std::shared_ptr<AudioSharedMemory> bufferIn = AudioSharedMemory::CreateFromLocal(bufSize, bufName);
     std::shared_ptr<AudioSharedMemory> bufferOut = AudioSharedMemory::CreateFromLocal(bufSize, bufName);
@@ -298,8 +302,8 @@ void OfflineAudioEffectServerChainFullLifecycleFuzzTest()
 
     // Process
     if (ret == SUCCESS && inBufferSize > 0 && outBufferSize > 0) {
-        uint32_t inSize = 4096;
-        uint32_t outSize = 4096;
+        uint32_t inSize = DEFAULT_BUFFER_SIZE_4096;
+        uint32_t outSize = DEFAULT_BUFFER_SIZE_4096;
         serverChain->Process(inSize, outSize);
     }
 

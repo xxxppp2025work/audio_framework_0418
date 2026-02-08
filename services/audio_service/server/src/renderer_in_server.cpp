@@ -794,7 +794,21 @@ int32_t RendererInServer::WriteData()
         WriteMuteDataSysEvent(bufferDesc);
         ringBufferDesc.SetBuffersValueWithSpecifyDataLen(0); // clear is needed for reuse.
         // Client may write the buffer immediately after SetCurReadFrame, so put memset_s before it!
-        uint64_t nextReadFrame = currentReadFrame + (ringBufferDesc.dataLength / byteSizePerFrame_);
+        // For 3DA data, need to subtract metadata from dataLength before calculating frame count
+        size_t pcmDataLength = ringBufferDesc.dataLength;
+        if ((processConfig_.rendererInfo.rendererFlags == AUDIO_FLAG_3DA_DIRECT) &&
+            (processConfig_.streamInfo.encoding == ENCODING_AUDIOVIVID)) {
+            // Ensure dataLength >= AVS3METADATA_SIZE to avoid underflow
+            if (ringBufferDesc.dataLength > AVS3METADATA_SIZE) {
+                pcmDataLength = ringBufferDesc.dataLength - AVS3METADATA_SIZE;
+            } else {
+                // If dataLength <= AVS3METADATA_SIZE, only metadata is present, no PCM data
+                pcmDataLength = 0;
+            }
+            AUDIO_DEBUG_LOG("3DA: dataLength=%zu, pcmDataLength=%zu, nextReadFrame advance=%zu",
+                            ringBufferDesc.dataLength, pcmDataLength, (pcmDataLength / byteSizePerFrame_));
+        }
+        uint64_t nextReadFrame = currentReadFrame + (pcmDataLength / byteSizePerFrame_);
         audioServerBuffer_->SetCurReadFrame(nextReadFrame);
     }
     standByCounter_ = 0;

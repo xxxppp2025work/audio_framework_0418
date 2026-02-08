@@ -12,39 +12,49 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #ifndef HPAE_RENDERER_MANAGER_FUZZER_H
 #define HPAE_RENDERER_MANAGER_FUZZER_H
 
 #include "audio_info.h"
-#include "audio_stream_info.h"
-#include "i_capturer_stream.h"
-#include "i_renderer_stream.h"
+#include "hpae_info.h"
+#include "hpae_renderer_manager.h"
+#include "hpae_sink_info.h"
+#include "hpae_stream_info.h"
+#include <memory>
+#include <vector>
 
 namespace OHOS {
 namespace AudioStandard {
-class WriteFixedDataCb : public IStreamCallback, public std::enable_shared_from_this<WriteFixedDataCb> {
-public:
-    int32_t OnStreamData(AudioCallBackStreamInfo& callBackStremInfo) override;
+namespace HPAE {
 
-    explicit WriteFixedDataCb(AudioSampleFormat format) : format_(format)
-    {}
-    virtual ~WriteFixedDataCb()
-    {}
+using namespace std;
 
-private:
-    int32_t writeNum_ = 0;
-    AudioSampleFormat format_ = SAMPLE_F32LE;
-};
+constexpr size_t FUZZ_INPUT_SIZE_THRESHOLD = 10;
+const uint32_t DEFAULT_FRAME_LENGTH = 960;
 
-class ReadDataCb : public ICapturerStreamCallback, public std::enable_shared_from_this<ReadDataCb> {
-public:
-    explicit ReadDataCb(const std::string &fileName);
-    virtual ~ReadDataCb();
-    int32_t OnStreamData(AudioCallBackCapturerStreamInfo &callBackStreamInfo) override;
-private:
-    FILE *testFile_ = nullptr;
-};
+extern const std::vector<AudioSamplingRate> SUPPORTED_SAMPLE_RATES;
+extern const std::vector<AudioChannel> SUPPORTED_CHANNELS;
+extern const std::vector<AudioSampleFormat> SUPPORTED_FORMATS;
+
+template<class T>
+T GetData();
+
+template<class T>
+uint32_t GetArrLength(T& arr);
+
+template<class T>
+void RoundVal(T &roundVal, const std::vector<T>& list);
+
+void GetFuzzSinkInfo(HpaeSinkInfo &sinkInfo);
+void GetFuzzStreamInfo(HpaeStreamInfo &streamInfo);
+
+typedef void (*TestFuncs)();
+extern TestFuncs g_testFuncs[];
+
+bool FuzzTest(const uint8_t* rawData, size_t size);
+
+} // namespace HPAE
 } // namespace AudioStandard
 } // namespace OHOS
-#endif // HPAE_RENDERER_MANAGER_FUZZER_H
+
+#endif // HPAE_RENDERER_MANAGER_FUZZER_H

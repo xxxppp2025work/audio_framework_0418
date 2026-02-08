@@ -328,6 +328,7 @@ group("audio_fuzz_test") {
     "fuzztest/hpaemanagerstream_fuzzer:fuzztest",
     "fuzztest/hpaemanagerhighriskinterface_fuzzer:fuzztest",
     "fuzztest/hpaeoffloadrenderermanager_fuzzer:fuzztest",
+    "fuzztest/hpaeoffloadsinkoutputnode_fuzzer:fuzztest",
     "fuzztest/hpaeproresampler_fuzzer:fuzztest",
     "fuzztest/hpaeaudioformatconverternode_fuzzer:fuzztest",
     "fuzztest/hpaeinjectorrenderermanager_fuzzer:fuzztest",

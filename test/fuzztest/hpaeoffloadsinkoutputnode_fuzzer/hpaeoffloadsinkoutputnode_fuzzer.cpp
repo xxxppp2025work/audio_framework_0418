@@ -49,6 +49,17 @@ constexpr int32_t FRAME_LENGTH_960 = 960;
 constexpr uint32_t DEFAULT_SESSION_ID = 100001;
 constexpr uint32_t DEFAULT_NODE_ID = 200;
 
+// Loop and iteration constants
+constexpr int32_t MAX_SHORT_ITERATIONS = 5;
+constexpr int32_t MAX_MEDIUM_ITERATIONS = 10;
+constexpr int32_t MAX_LONG_ITERATIONS = 100;
+constexpr int32_t LOOP_START_NEGATIVE = -10;
+constexpr int32_t LOOP_END_POSITIVE = 20;
+constexpr size_t FUZZ_MODULO_COUNT_TEN = 10;
+constexpr uint32_t ZERO_FRAME_LENGTH = 0;
+constexpr size_t FUZZ_MAX_LEN_INCREMENT = 1;
+constexpr size_t FUZZ_STRING_SHORT_LENGTH = 50;
+
 const std::vector<AudioChannel> SUPPORTED_CHANNELS {
     MONO,
     STEREO,
@@ -130,12 +141,12 @@ void RoundVal(T &roundVal, const std::vector<T>& list)
     }
 }
 
-std::string GetFuzzString(size_t maxLen = 100)
+std::string GetFuzzString(size_t maxLen = FUZZ_STRING_SHORT_LENGTH * 2)
 {
     if (RAW_DATA == nullptr || g_pos >= g_dataSize) {
         return "";
     }
-    size_t len = GetData<size_t>() % (maxLen + 1);
+    size_t len = GetData<size_t>() % (maxLen + FUZZ_MAX_LEN_INCREMENT);
     if (len > g_dataSize - g_pos) {
         len = g_dataSize - g_pos;
     }
@@ -157,7 +168,7 @@ static void InitNodeInfo(HpaeNodeInfo &nodeInfo)
     nodeInfo.sceneType = static_cast<HpaeProcessorType>(GetData<int32_t>());
     nodeInfo.deviceClass = "offload";
     nodeInfo.deviceNetId = "LocalDevice";
-    nodeInfo.deviceName = GetFuzzString(50);
+    nodeInfo.deviceName = GetFuzzString(FUZZ_STRING_SHORT_LENGTH);
     nodeInfo.sourceType = static_cast<SourceType>(GetData<int32_t>());
 }
 
@@ -233,7 +244,7 @@ void GetRenderSinkInstanceFuzzTest()
     CHECK_AND_RETURN(node != nullptr);
 
     std::string deviceClass = GetData<bool>() ? "offload" : "remote_offload";
-    std::string deviceNetworkId = GetData<bool>() ? "LocalDevice" : GetFuzzString(50);
+    std::string deviceNetworkId = GetData<bool>() ? "LocalDevice" : GetFuzzString(FUZZ_STRING_SHORT_LENGTH);
 
     int32_t ret = node->GetRenderSinkInstance(deviceClass, deviceNetworkId);
     (void)ret; // May return ERROR if device not available
@@ -251,7 +262,7 @@ void RenderSinkInitFuzzTest()
     node->GetRenderSinkInstance("offload", "LocalDevice");
 
     IAudioSinkAttr attr = {};
-    attr.adapterName = GetFuzzString(50);
+    attr.adapterName = GetFuzzString(FUZZ_STRING_SHORT_LENGTH);
     attr.openMicSpeaker = GetData<uint32_t>();
     attr.format = nodeInfo.format;
     attr.sampleRate = nodeInfo.samplingRate;
@@ -272,7 +283,7 @@ void RenderSinkDeInitFuzzTest()
     // Init first
     node->GetRenderSinkInstance("offload", "LocalDevice");
     IAudioSinkAttr attr = {};
-    attr.adapterName = GetFuzzString(50);
+    attr.adapterName = GetFuzzString(FUZZ_STRING_SHORT_LENGTH);
     attr.format = nodeInfo.format;
     attr.sampleRate = nodeInfo.samplingRate;
     attr.channel = static_cast<uint32_t>(nodeInfo.channels);
@@ -293,7 +304,7 @@ void RenderSinkFlushFuzzTest()
 
     node->GetRenderSinkInstance("offload", "LocalDevice");
     IAudioSinkAttr attr = {};
-    attr.adapterName = GetFuzzString(50);
+    attr.adapterName = GetFuzzString(FUZZ_STRING_SHORT_LENGTH);
     attr.format = nodeInfo.format;
     attr.sampleRate = nodeInfo.samplingRate;
     attr.channel = static_cast<uint32_t>(nodeInfo.channels);
@@ -314,7 +325,7 @@ void RenderSinkStartFuzzTest()
 
     node->GetRenderSinkInstance("offload", "LocalDevice");
     IAudioSinkAttr attr = {};
-    attr.adapterName = GetFuzzString(50);
+    attr.adapterName = GetFuzzString(FUZZ_STRING_SHORT_LENGTH);
     attr.format = nodeInfo.format;
     attr.sampleRate = nodeInfo.samplingRate;
     attr.channel = static_cast<uint32_t>(nodeInfo.channels);
@@ -334,7 +345,7 @@ void RenderSinkStopFuzzTest()
 
     node->GetRenderSinkInstance("offload", "LocalDevice");
     IAudioSinkAttr attr = {};
-    attr.adapterName = GetFuzzString(50);
+    attr.adapterName = GetFuzzString(FUZZ_STRING_SHORT_LENGTH);
     attr.format = nodeInfo.format;
     attr.sampleRate = nodeInfo.samplingRate;
     attr.channel = static_cast<uint32_t>(nodeInfo.channels);
@@ -422,7 +433,7 @@ void StopStreamFuzzTest()
 
     node->GetRenderSinkInstance("offload", "LocalDevice");
     IAudioSinkAttr attr = {};
-    attr.adapterName = GetFuzzString(50);
+    attr.adapterName = GetFuzzString(FUZZ_STRING_SHORT_LENGTH);
     attr.format = nodeInfo.format;
     attr.sampleRate = nodeInfo.samplingRate;
     attr.channel = static_cast<uint32_t>(nodeInfo.channels);
@@ -501,7 +512,7 @@ void SetSpeedFuzzTest()
 
     node->GetRenderSinkInstance("offload", "LocalDevice");
     IAudioSinkAttr attr = {};
-    attr.adapterName = GetFuzzString(50);
+    attr.adapterName = GetFuzzString(FUZZ_STRING_SHORT_LENGTH);
     attr.format = nodeInfo.format;
     attr.sampleRate = nodeInfo.samplingRate;
     attr.channel = static_cast<uint32_t>(nodeInfo.channels);
@@ -529,14 +540,14 @@ void UpdateAppsUidFuzzTest()
 
     node->GetRenderSinkInstance("offload", "LocalDevice");
     IAudioSinkAttr attr = {};
-    attr.adapterName = GetFuzzString(50);
+    attr.adapterName = GetFuzzString(FUZZ_STRING_SHORT_LENGTH);
     attr.format = nodeInfo.format;
     attr.sampleRate = nodeInfo.samplingRate;
     attr.channel = static_cast<uint32_t>(nodeInfo.channels);
     node->RenderSinkInit(attr);
 
     std::vector<int32_t> appsUid;
-    size_t count = GetData<size_t>() % 10;
+    size_t count = GetData<size_t>() % FUZZ_MODULO_COUNT_TEN;
     for (size_t i = 0; i < count; ++i) {
         appsUid.push_back(GetData<int32_t>());
     }
@@ -555,7 +566,7 @@ void NotifyStreamChangeToSinkFuzzTest()
 
     node->GetRenderSinkInstance("offload", "LocalDevice");
     IAudioSinkAttr attr = {};
-    attr.adapterName = GetFuzzString(50);
+    attr.adapterName = GetFuzzString(FUZZ_STRING_SHORT_LENGTH);
     attr.format = nodeInfo.format;
     attr.sampleRate = nodeInfo.samplingRate;
     attr.channel = static_cast<uint32_t>(nodeInfo.channels);
@@ -612,7 +623,7 @@ void DoProcessFuzzTest()
 
     node->GetRenderSinkInstance("offload", "LocalDevice");
     IAudioSinkAttr attr = {};
-    attr.adapterName = GetFuzzString(50);
+    attr.adapterName = GetFuzzString(FUZZ_STRING_SHORT_LENGTH);
     attr.format = nodeInfo.format;
     attr.sampleRate = nodeInfo.samplingRate;
     attr.channel = static_cast<uint32_t>(nodeInfo.channels);
@@ -664,7 +675,7 @@ void BoundaryValuesFuzzTest()
     CHECK_AND_RETURN(node != nullptr);
 
     // Test with zero frameLenMs_ (may cause division by zero)
-    nodeInfo.frameLen = 0;
+    nodeInfo.frameLen = ZERO_FRAME_LENGTH;
     auto node2 = std::make_shared<HpaeOffloadSinkOutputNode>(nodeInfo);
     if (node2 != nullptr) {
         node2->SetTimeoutStopThd(1000);
@@ -687,7 +698,7 @@ void StateTransitionFuzzTest()
 
     node->GetRenderSinkInstance("offload", "LocalDevice");
     IAudioSinkAttr attr = {};
-    attr.adapterName = GetFuzzString(50);
+    attr.adapterName = GetFuzzString(FUZZ_STRING_SHORT_LENGTH);
     attr.format = nodeInfo.format;
     attr.sampleRate = nodeInfo.samplingRate;
     attr.channel = static_cast<uint32_t>(nodeInfo.channels);
@@ -720,7 +731,7 @@ void FullLifecycleFuzzTest()
 
     // Initialize
     IAudioSinkAttr attr = {};
-    attr.adapterName = GetFuzzString(50);
+    attr.adapterName = GetFuzzString(FUZZ_STRING_SHORT_LENGTH);
     attr.format = nodeInfo.format;
     attr.sampleRate = nodeInfo.samplingRate;
     attr.channel = static_cast<uint32_t>(nodeInfo.channels);
@@ -761,7 +772,7 @@ void SpeedExtremeValuesFuzzTest()
 
     node->GetRenderSinkInstance("offload", "LocalDevice");
     IAudioSinkAttr attr = {};
-    attr.adapterName = GetFuzzString(50);
+    attr.adapterName = GetFuzzString(FUZZ_STRING_SHORT_LENGTH);
     attr.format = nodeInfo.format;
     attr.sampleRate = nodeInfo.samplingRate;
     attr.channel = static_cast<uint32_t>(nodeInfo.channels);
@@ -796,7 +807,7 @@ void OffloadCallbackTypeBoundaryFuzzTest()
 
     node->GetRenderSinkInstance("offload", "LocalDevice");
     IAudioSinkAttr attr = {};
-    attr.adapterName = GetFuzzString(50);
+    attr.adapterName = GetFuzzString(FUZZ_STRING_SHORT_LENGTH);
     attr.format = nodeInfo.format;
     attr.sampleRate = nodeInfo.samplingRate;
     attr.channel = static_cast<uint32_t>(nodeInfo.channels);
@@ -822,7 +833,7 @@ void MultipleConnectDisconnectFuzzTest()
     CHECK_AND_RETURN(sinkNode != nullptr);
 
     // Test multiple connect/disconnect cycles
-    for (int i = 0; i < 5; ++i) {
+    for (int i = 0; i < MAX_SHORT_ITERATIONS; ++i) {
         auto preNode = std::shared_ptr<OutputNode<HpaePcmBuffer*>>();
         if (preNode != nullptr) {
             sinkNode->Connect(preNode);
@@ -903,7 +914,7 @@ void PolicyStateTransitionFuzzTest()
 
     node->GetRenderSinkInstance("offload", "LocalDevice");
     IAudioSinkAttr attr = {};
-    attr.adapterName = GetFuzzString(50);
+    attr.adapterName = GetFuzzString(FUZZ_STRING_SHORT_LENGTH);
     attr.format = nodeInfo.format;
     attr.sampleRate = nodeInfo.samplingRate;
     attr.channel = static_cast<uint32_t>(nodeInfo.channels);
@@ -916,7 +927,7 @@ void PolicyStateTransitionFuzzTest()
     }
 
     // Test rapid state changes
-    for (int i = 0; i < 10; ++i) {
+    for (int i = 0; i < MAX_MEDIUM_ITERATIONS; ++i) {
         node->SetPolicyState(OFFLOAD_ACTIVE_FOREGROUND);
         node->SetPolicyState(OFFLOAD_INACTIVE_BACKGROUND);
     }
@@ -934,7 +945,7 @@ void EmptyAppsUidVectorFuzzTest()
 
     node->GetRenderSinkInstance("offload", "LocalDevice");
     IAudioSinkAttr attr = {};
-    attr.adapterName = GetFuzzString(50);
+    attr.adapterName = GetFuzzString(FUZZ_STRING_SHORT_LENGTH);
     attr.format = nodeInfo.format;
     attr.sampleRate = nodeInfo.samplingRate;
     attr.channel = static_cast<uint32_t>(nodeInfo.channels);
@@ -947,7 +958,7 @@ void EmptyAppsUidVectorFuzzTest()
 
     // Test with large vector
     std::vector<int32_t> largeAppsUid;
-    for (int i = 0; i < 100; ++i) {
+    for (int i = 0; i < MAX_LONG_ITERATIONS; ++i) {
         largeAppsUid.push_back(GetData<int32_t>());
     }
     ret = node->UpdateAppsUid(largeAppsUid);
@@ -964,14 +975,14 @@ void StreamChangeTypeAllValuesFuzzTest()
 
     node->GetRenderSinkInstance("offload", "LocalDevice");
     IAudioSinkAttr attr = {};
-    attr.adapterName = GetFuzzString(50);
+    attr.adapterName = GetFuzzString(FUZZ_STRING_SHORT_LENGTH);
     attr.format = nodeInfo.format;
     attr.sampleRate = nodeInfo.samplingRate;
     attr.channel = static_cast<uint32_t>(nodeInfo.channels);
     node->RenderSinkInit(attr);
 
     // Test all stream change types
-    for (int32_t i = -10; i < 20; ++i) {
+    for (int32_t i = LOOP_START_NEGATIVE; i < LOOP_END_POSITIVE; ++i) {
         StreamChangeType change = static_cast<StreamChangeType>(i);
         node->NotifyStreamChangeToSink(change, GetData<uint32_t>(),
             static_cast<StreamUsage>(GetData<int32_t>()),
@@ -994,7 +1005,7 @@ void GetOffloadCallbackDataStatesFuzzTest()
 
     node->GetRenderSinkInstance("offload", "LocalDevice");
     IAudioSinkAttr attr = {};
-    attr.adapterName = GetFuzzString(50);
+    attr.adapterName = GetFuzzString(FUZZ_STRING_SHORT_LENGTH);
     attr.format = nodeInfo.format;
     attr.sampleRate = nodeInfo.samplingRate;
     attr.channel = static_cast<uint32_t>(nodeInfo.channels);

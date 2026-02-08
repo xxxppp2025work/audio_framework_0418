@@ -45,6 +45,10 @@ static size_t g_pos;
 
 const uint32_t DEFAULT_FRAME_LENGTH = 960;
 
+// Loop constants
+constexpr int32_t MAX_SHORT_ITERATIONS = 5;
+constexpr int32_t MAX_TEN_ITERATIONS = 10;
+
 const std::vector<AudioSamplingRate> SUPPORTED_SAMPLE_RATES {
     SAMPLE_RATE_8000,
     SAMPLE_RATE_16000,
@@ -403,7 +407,7 @@ void MultipleGetSharedInstanceFuzzTest()
     auto cluster = std::make_shared<HpaeSourceProcessCluster>(nodeInfo);
     CHECK_AND_RETURN(cluster != nullptr);
 
-    for (int i = 0; i < 10; i++) {
+    for (int i = 0; i < MAX_TEN_ITERATIONS; i++) {
         HpaeNodeInfo newNodeInfo;
         GetFuzzNodeInfo(newNodeInfo);
         cluster->GetSharedInstance(newNodeInfo);
@@ -441,7 +445,7 @@ void ConnectDisconnectCycleFuzzTest()
     HpaeNodeInfo connectNodeInfo;
     GetFuzzNodeInfo(connectNodeInfo);
 
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < MAX_SHORT_ITERATIONS; i++) {
         cluster->ConnectWithInfo(mockPreNode, connectNodeInfo);
         cluster->DisConnectWithInfo(mockPreNode, connectNodeInfo);
     }
