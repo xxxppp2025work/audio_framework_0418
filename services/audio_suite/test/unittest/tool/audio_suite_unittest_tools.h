@@ -19,25 +19,63 @@
 #include <string>
 #include <cstdint>
 #include <memory>
-#include <fstream>
 #include <vector>
+#include <cmath>
 #include "audio_suite_pcm_buffer.h"
+#include "audio_suite_node.h"
 #include "audio_errors.h"
 
 namespace OHOS {
 namespace AudioStandard {
 namespace AudioSuite {
 
-bool CreateOutputPcmFile(const std::string &filename);
-bool WritePcmFile(const std::string &filename, const uint8_t *data, size_t dataSize);
-bool IsFilesEqual(const std::string &filename1, const std::string &filename2);
+struct PcmTestData {
+    std::vector<uint8_t> data;
+    uint32_t sampleRate;
+    uint32_t channels;
+    uint32_t format;
+    uint32_t frameSize;
+
+    PcmTestData(uint32_t rate, uint32_t ch, uint32_t fmt, uint32_t frames)
+        : sampleRate(rate), channels(ch), format(fmt), frameSize(frames) {
+        uint32_t sampleSize = 0;
+        switch (format) {
+            case SAMPLE_S16LE:
+                sampleSize = 2;
+                break;
+            case SAMPLE_S32LE:
+            case SAMPLE_F32LE:
+                sampleSize = 4;
+                break;
+            case SAMPLE_U8:
+                sampleSize = 1;
+                break;
+            default:
+                sampleSize = 2;
+        }
+        data.resize(frames * ch * sampleSize);
+    }
+};
 
 bool AllNodeTypesSupported();
 
+PcmTestData GenerateSineWavePcm(uint32_t sampleRate, uint32_t channels, uint32_t format,
+                                 uint32_t frames, float frequency = 440.0f);
+
+PcmTestData GenerateSilencePcm(uint32_t sampleRate, uint32_t channels, uint32_t format, uint32_t frames);
+
+PcmTestData GenerateRandomPcm(uint32_t sampleRate, uint32_t channels, uint32_t format, uint32_t frames);
+
+void FillPcmBuffer(AudioSuitePcmBuffer& buffer, const PcmTestData& testData);
+
 template <typename T>
-int32_t TestEffectNodeSignalProcess(std::shared_ptr<T> node,
-    const std::vector<AudioSuitePcmBuffer *> &inputs, const std::string &inputFile, const std::string &outputFile,
-    const std::string &targetFile);
+int32_t TestEffectNodeSignalProcessInMemory(std::shared_ptr<T> node,
+    const std::vector<AudioSuitePcmBuffer*>& inputs, const PcmTestData& inputData);
+
+template <typename T>
+int32_t TestEffectNodeSignalProcessWithFile(std::shared_ptr<T> node,
+    const std::vector<AudioSuitePcmBuffer*>& inputs, const std::string& inputFile,
+    const std::string& outputFile, const std::string& targetFile);
 
 }  // namespace AudioSuite
 }  // namespace AudioStandard
