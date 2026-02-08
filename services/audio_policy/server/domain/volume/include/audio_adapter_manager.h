@@ -332,8 +332,8 @@ public:
     void UpdateVolumeWhenDeviceConnect(std::shared_ptr<AudioDeviceDescriptor> &device);
     void UpdateVolumeWhenDeviceDisconnect(std::shared_ptr<AudioDeviceDescriptor> &device);
     void QueryDeviceVolumeBehavior(std::shared_ptr<AudioDeviceDescriptor> &device);
-    int32_t GetMaxVolumeLevel(AudioVolumeType volumeType, std::shared_ptr<AudioDeviceDescriptor> desc);
-    int32_t GetMinVolumeLevel(AudioVolumeType volumeType, std::shared_ptr<AudioDeviceDescriptor> desc);
+    int32_t GetMaxVolumeLevel(AudioVolumeType volumeType, std::shared_ptr<AudioDeviceDescriptor> desc, int32_t zoneId = 0);
+    int32_t GetMinVolumeLevel(AudioVolumeType volumeType, std::shared_ptr<AudioDeviceDescriptor> desc, int32_t zoneId = 0);
     bool IsChannelLayoutSupportedForDspEffect(AudioChannelLayout channelLayout);
     void UpdateOtherStreamVolume(AudioStreamType streamType);
     void SetVolumeLimit(float volume);
@@ -354,6 +354,9 @@ public:
     void SetDualStreamVolumeMute(int32_t sessionId, bool isDualMute);
     void SetVolumeFromRemote(std::string networkId, int32_t volumeDegress);
     void SetMuteFromRemote(std::string networkId, bool mute);
+    int32_t SetAudioZoneVolumeConfig(const std::string &zoneName,
+        std::vector<AudioZoneVolumeConfig> configs) override;
+    void TriggerAudioZoneVolumeSync(int32_t zoneId, DeviceType deviceType);
 
     class RemoteVolumeCallback : public AudioParameterCallback {
         void OnAudioParameterChange(const std::string networkId, const AudioParamKey key,
@@ -475,7 +478,7 @@ private:
     float CalculateVolumeDbExt(int32_t volumeInt, int32_t limit = MAX_VOLUME_DEGREE);
     float CalculateVolumeDbNonlinearExt(AudioStreamType streamType, DeviceType deviceType, int32_t volumeDegree);
     void SaveVolumeData(std::shared_ptr<AudioDeviceDescriptor> device,
-        AudioStreamType streamType, int32_t volumeLevel, bool updateDb = false, bool updateMem = false);
+        AudioStreamType streamType, int32_t volumeLevel, bool updateDb = false, bool updateMem = false, int32_t zoneId = 0);
     void SaveVolumeDegreeToDbAsync(std::shared_ptr<AudioDeviceDescriptor> desc,
         AudioStreamType streamType, int32_t volumeDegree);
     int32_t GetStreamVolumeDegreeInternal(std::shared_ptr<AudioDeviceDescriptor> &device,
@@ -624,6 +627,9 @@ public:
             STREAM_VOICE_CALL_ASSISTANT,
             STREAM_ANNOUNCEMENT,
             STREAM_EMERGENCY,
+#ifdef FEATURE_AUDIO_ZONE
+            STREAM_NAVIGATION,
+#endif
             STREAM_ALL
         };
         for (auto &volumeType : volumeList) {

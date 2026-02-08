@@ -256,6 +256,29 @@ bool AudioPolicyServerHandler::SendVolumeDegreeEventCallback(const VolumeEvent &
     return ret;
 }
 
+bool AudioPolicyServerHandler::SendAudioZoneVolumeEvent(const ZoneVolumeEvent &event)
+{
+    std::shared_ptr<EventContextObj> eventContextObj = std::make_shared<EventContextObj>();
+    CHECK_AND_RETURN_RET_LOG(eventContextObj != nullptr, false, "EventContextObj get nullptr");
+    eventContextObj->zoneVolumeEvent = event;
+    lock_guard<mutex> runnerlock(runnerMutex_);
+    bool ret = SendEvent(AppExecFwk::InnerEvent::Get(EventAudioServerCmd::ZONE_VOLUME_EVENT, eventContextObj));
+    CHECK_AND_RETURN_RET_LOG(ret, ret, "SendAudioZoneVolumeEvent event failed");
+    return ret;
+}
+
+void AudioPolicyServerHandler::HandleZoneVolumeEvent(const AppExecFwk::InnerEvent::Pointer &event)
+{
+    std::shared_ptr<EventContextObj> eventContextObj = event->GetSharedObject<EventContextObj>();
+    CHECK_AND_RETURN_LOG(eventContextObj != nullptr, "EventContextObj get nullptr");
+
+    std::unique_lock<std::mutex> lock(handleMapMutex_);
+    std::shared_ptr<IAudioZoneEventDispatcher> dispatcher = audioZoneEventDispatcher_.lock();
+    lock.unlock();
+    CHECK_AND_RETURN_LOG(dispatcher != nullptr, "dispatcher is nullptr");
+    dispatcher->SetSystemVolumeLevel(eventContextObj->zoneVolumeEvent);
+}
+
 bool AudioPolicyServerHandler::SendAudioSessionDeactiveCallback(
     const std::pair<int32_t, AudioSessionDeactiveEvent> &sessionDeactivePair)
 {
@@ -1939,6 +1962,9 @@ void AudioPolicyServerHandler::ProcessEvent(const AppExecFwk::InnerEvent::Pointe
             break;
         case EventAudioServerCmd::ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE_FOR_ANY_DEVICE:
             HandleAdaptiveSpatialRenderingEnabledChangeForAnyDeviceEvent(event);
+            break;
+        case EventAudioServerCmd::ZONE_VOLUME_EVENT:
+            HandleZoneVolumeEvent(event);
             break;
         default:
             break;

@@ -288,7 +288,7 @@ int32_t AudioAdapterManager::SetAudioStreamRemovedCallback(AudioStreamRemovedCal
 }
 
 // LCOV_EXCL_STOP
-int32_t AudioAdapterManager::GetMaxVolumeLevel(AudioVolumeType volumeType, DeviceType deviceType)
+int32_t AudioAdapterManager::GetMaxVolumeLevel(AudioVolumeType volumeType, DeviceType deviceType, int32_t zoneId)
 {
     CHECK_AND_RETURN_RET_LOG(volumeType >= STREAM_VOICE_CALL && volumeType <= STREAM_TYPE_MAX,
         ERR_INVALID_PARAM, "Invalid stream type");
@@ -301,20 +301,20 @@ int32_t AudioAdapterManager::GetMaxVolumeLevel(AudioVolumeType volumeType, Devic
     } else {
         desc = audioConnectedDevice_.GetDeviceByDeviceType(deviceType);
     }
-    return AudioVolumeUtils::GetInstance().GetMaxVolumeLevel(desc, volumeType);
+    return AudioVolumeUtils::GetInstance().GetMaxVolumeLevel(desc, volumeType, zoneId);
 }
 
-int32_t AudioAdapterManager::GetMaxVolumeLevel(AudioVolumeType volumeType, std::shared_ptr<AudioDeviceDescriptor> desc)
+int32_t AudioAdapterManager::GetMaxVolumeLevel(AudioVolumeType volumeType, std::shared_ptr<AudioDeviceDescriptor> desc, int32_t zoneId)
 {
     CHECK_AND_RETURN_RET_LOG(volumeType >= STREAM_VOICE_CALL && volumeType <= STREAM_TYPE_MAX,
         ERR_INVALID_PARAM, "Invalid stream type");
     if (volumeType == STREAM_APP) {
         return appConfigVolume_.maxVolume;
     }
-    return AudioVolumeUtils::GetInstance().GetMaxVolumeLevel(desc, volumeType);
+    return AudioVolumeUtils::GetInstance().GetMaxVolumeLevel(desc, volumeType, zoneId);
 }
 
-int32_t AudioAdapterManager::GetMinVolumeLevel(AudioVolumeType volumeType, DeviceType deviceType)
+int32_t AudioAdapterManager::GetMinVolumeLevel(AudioVolumeType volumeType, DeviceType deviceType, int32_t zoneId)
 {
     CHECK_AND_RETURN_RET_LOG(volumeType >= STREAM_VOICE_CALL && volumeType <= STREAM_TYPE_MAX,
         ERR_INVALID_PARAM, "Invalid stream type");
@@ -327,18 +327,18 @@ int32_t AudioAdapterManager::GetMinVolumeLevel(AudioVolumeType volumeType, Devic
     } else {
         desc = audioConnectedDevice_.GetDeviceByDeviceType(deviceType);
     }
-    return AudioVolumeUtils::GetInstance().GetMinVolumeLevel(desc, volumeType);
+    return AudioVolumeUtils::GetInstance().GetMinVolumeLevel(desc, volumeType, zoneId);
 }
 
 
-int32_t AudioAdapterManager::GetMinVolumeLevel(AudioVolumeType volumeType, std::shared_ptr<AudioDeviceDescriptor> desc)
+int32_t AudioAdapterManager::GetMinVolumeLevel(AudioVolumeType volumeType, std::shared_ptr<AudioDeviceDescriptor> desc, int32_t zoneId)
 {
     CHECK_AND_RETURN_RET_LOG(volumeType >= STREAM_VOICE_CALL && volumeType <= STREAM_TYPE_MAX,
         ERR_INVALID_PARAM, "Invalid stream type");
     if (volumeType == STREAM_APP) {
         return appConfigVolume_.minVolume;
     }
-    return AudioVolumeUtils::GetInstance().GetMinVolumeLevel(desc, volumeType);
+    return AudioVolumeUtils::GetInstance().GetMinVolumeLevel(desc, volumeType, zoneId);
 }
 
 void AudioAdapterManager::SaveRingtoneVolumeToLocal(std::shared_ptr<AudioDeviceDescriptor> &device,
@@ -471,10 +471,10 @@ int32_t AudioAdapterManager::GetZoneVolumeLevel(int32_t zoneId, AudioStreamType 
         AudioZoneService::GetInstance().FetchOutputDevices(zoneId, STREAM_USAGE_UNKNOWN, 0, ROUTER_TYPE_DEFAULT);
     CHECK_AND_RETURN_RET_LOG(devices.size() >= 1 && devices[0] != nullptr, ERR_OPERATION_FAILED,
         "zone device error");
-    if (GetStreamMuteInternal(devices[0], streamType)) {
+    if (GetStreamMuteInternal(devices[0], streamType, zoneId)) {
         return MIN_VOLUME_LEVEL;
     }
-    return volumeDataMaintainer_.LoadVolumeFromMap(devices[0], streamType);
+    return volumeDataMaintainer_.LoadVolumeFromMap(devices[0], streamType, zoneId);
 }
 
 int32_t AudioAdapterManager::GetZoneVolumeDegree(int32_t zoneId, AudioStreamType streamType)
@@ -508,12 +508,12 @@ int32_t AudioAdapterManager::SetZoneVolumeLevel(int32_t zoneId, AudioStreamType 
         AudioZoneService::GetInstance().FetchOutputDevices(zoneId, STREAM_USAGE_UNKNOWN, 0, ROUTER_TYPE_DEFAULT);
     CHECK_AND_RETURN_RET_LOG(devices.size() >= 1, ERR_OPERATION_FAILED, "zone device error");
     volDeviceDesc = devices[0];
-    int32_t mimRet = GetMinVolumeLevel(streamType, devices[0]);
-    int32_t maxRet = GetMaxVolumeLevel(streamType, devices[0]);
+    int32_t mimRet = GetMinVolumeLevel(streamType, devices[0], zoneId);
+    int32_t maxRet = GetMaxVolumeLevel(streamType, devices[0], zoneId);
     CHECK_AND_RETURN_RET_LOG(volumeLevel >= mimRet && volumeLevel <= maxRet, ERR_OPERATION_FAILED,
         "volumeLevel not in scope,mimRet:%{public}d maxRet:%{public}d", mimRet, maxRet);
 
-    SaveVolumeData(devices[0], streamType, volumeLevel, false, true);
+    SaveVolumeData(devices[0], streamType, volumeLevel, false, true, zoneId);
     SetRemoteVolumeForPassThroughDevice(devices[0], volumeLevel);
     return SetVolumeDbForDeviceInPipe(devices[0], streamType);
 }
@@ -849,14 +849,20 @@ int32_t AudioAdapterManager::SetDoubleRingVolumeDb(const AudioStreamType &stream
     return SUCCESS;
 }
 
-int32_t AudioAdapterManager::GetSystemVolumeLevel(AudioStreamType streamType)
+int32_t AudioAdapterManager::GetSystemVolumeLevel(AudioStreamType streamType, int32_t zoneId)
 {
-    auto desc = audioActiveDevice_.GetDeviceForVolume(streamType);
-    if (GetStreamMuteInternal(desc, streamType)) {
+    if (zoneId > 0) {
+        vector<std::shared_ptr<AudioDeviceDescriptor>> descs =
+            AudioZoneService::GetInstance().FetchOutputDevices(zoneId, streamUsage, clientUID, ROUTER_TYPE_NONE);
+        std::shared_ptr<AudioDeviceDescriptor> desc = descs.size() > 0 ? descs[0] : nullptr;
+    } else {
+        auto desc = audioActiveDevice_.GetDeviceForVolume(streamType);
+    }
+    if (GetStreamMuteInternal(desc, streamType, zoneId)) {
         return MIN_VOLUME_LEVEL;
     }
 
-    return GetStreamVolumeInternal(desc, streamType);
+    return GetStreamVolumeInternal(desc, streamType, zoneId);
 }
 
 int32_t AudioAdapterManager::GetAppVolumeLevel(int32_t appUid, int32_t &volumeLevel)
@@ -951,9 +957,9 @@ int32_t AudioAdapterManager::GetStreamVolume(AudioStreamType streamType)
 }
 
 int32_t AudioAdapterManager::GetStreamVolumeInternal(std::shared_ptr<AudioDeviceDescriptor> &device,
-    AudioStreamType streamType)
+    AudioStreamType streamType, int32_t zoneId)
 {
-    return volumeDataMaintainer_.LoadVolumeFromMap(device, streamType);
+    return volumeDataMaintainer_.LoadVolumeFromMap(device, streamType, zoneId);
 }
 
 int32_t AudioAdapterManager::GetStreamVolumeDegreeInternal(std::shared_ptr<AudioDeviceDescriptor> &device,
@@ -969,14 +975,14 @@ bool AudioAdapterManager::GetStreamMute(AudioStreamType streamType)
 }
 
 bool AudioAdapterManager::GetStreamMuteInternal(std::shared_ptr<AudioDeviceDescriptor> &device,
-    AudioStreamType streamType)
+    AudioStreamType streamType, int32_t zoneId)
 {
     CHECK_AND_RETURN_RET_LOG(device != nullptr, false, "device is null");
     if (Util::IsDualToneStreamType(streamType) && device->IsSameDeviceDescPtr(ringerNoMuteDevice_)) {
         AUDIO_INFO_LOG("get no mute when ringermode no normal on %{public}s", device->GetName().c_str());
         return false;
     }
-    return volumeDataMaintainer_.LoadMuteFromMap(device, streamType);
+    return volumeDataMaintainer_.LoadMuteFromMap(device, streamType, zoneId);
 }
 
 int32_t AudioAdapterManager::SetStreamMute(AudioStreamType streamType, bool mute, StreamUsage streamUsage,
@@ -3482,6 +3488,12 @@ void AudioAdapterManager::UpdateVolumeWhenDeviceConnect(std::shared_ptr<AudioDev
 {
     CHECK_AND_RETURN_LOG(desc != nullptr, "UptdateVolumeWhenDeviceConnect desc is null");
     CHECK_AND_RETURN_LOG(isDataShareReady_, "isDataShareReady_ is false, not init");
+
+#ifdef FEATURE_AUDIO_ZONE
+    CHECK_AND_RETURN_LOG(AudioVolumeUtils::GetInstance().HasZoneVolumeConfiged(PRIMARY_ZONE_NAME),
+        "Zone volume config is not ready");
+#endif
+
     if (desc->volumeBehavior_.controlMode == PASS_THROUGH_MODE ||
         desc->volumeBehavior_.controlMode == HILINK_MODE) {
         UpdateVolumeWhenPassThroughDeviceConnect(desc);
@@ -3499,6 +3511,56 @@ void AudioAdapterManager::UpdateVolumeWhenDeviceConnect(std::shared_ptr<AudioDev
     CHECK_AND_RETURN_LOG(isCastingConnect_ && (desc->deviceType_ == DEVICE_TYPE_DP), "update ok");
     SetMaxVolumeForDpBoardcast();
     AUDIO_INFO_LOG("update ok for dp casting");
+}
+
+void AudioAdapterManager::InitAudioZoneVolume(int32_t zoneId, DeviceType deviceType)
+{
+    AUDIO_INFO_LOG("Init volume, zoneId: %{public}d, deviceType: %{public}d", zoneId, deviceType);
+    volumeDataMaintainer_.InitZoneVolumeMap(zoneId, deviceType);
+    volumeDataMaintainer_.InitZoneMuteMap(zoneId, deviceType);
+    TriggerAudioZoneVolumeSync(zoneId, deviceType);
+}
+
+void AudioAdapterManager::TriggerAudioZoneVolumeSync(int32_t zoneId, DeviceType deviceType)
+{
+    if (deviceType != DEVICE_TYPE_NONE && deviceType != DEVICE_TYPE_INVALID) {
+        SendAudioZoneVolumeForDevice(zoneId, deviceType);
+    } else {
+        SendAudioZoneVolumeForZone(zoneId);
+    }
+}
+
+void AudioAdapterManager::SendAudioZoneVolumeForDevice(int32_t zoneId, DeviceType deviceType)
+{    
+    for (auto streamType : defaultVolumeTypeList_) {
+        ZoneVolumeEvent event;
+        event.zoneId = zoneId;
+        event.deviceType = deviceType;
+        event.streamType = streamType;
+        event.volumeLevel = GetStreamVolumeInternal(deviceType, streamType, zoneId);
+        if (audioPolicyServerHandler_ != nullptr) {
+            audioPolicyServerHandler_->SendAudioZoneVolumeEvent(event);
+        }
+    }
+}
+
+void AudioAdapterManager::SendAudioZoneVolumeForZone(int32_t zoneId)
+{
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> descs =
+        AudioZoneService::GetInstance().GetAddedOutputDevices(zoneId);
+    for (auto &device : descs) {
+        CHECK_AND_RETURN_RET_LOG(device != nullptr, ERROR, "device is null");
+        for (auto streamType : defaultVolumeTypeList_) {
+            ZoneVolumeEvent event;
+            event.zoneId = zoneId;
+            event.deviceType = device->deviceType_;
+            event.streamType = streamType;
+            event.volumeLevel = GetStreamVolumeInternal(device, streamType, zoneId);
+            if (audioPolicyServerHandler_ != nullptr) {
+                audioPolicyServerHandler_->SendAudioZoneVolumeEvent(event);
+            }
+        }
+    }
 }
 
 int32_t AudioAdapterManager::SetSystemVolumeDegree(AudioStreamType streamType, int32_t volumeDegree)
@@ -3545,19 +3607,19 @@ int32_t AudioAdapterManager::GetMinVolumeDegree(AudioVolumeType volumeType,
 }
 
 void AudioAdapterManager::SaveVolumeData(std::shared_ptr<AudioDeviceDescriptor> desc,
-    AudioStreamType streamType, int32_t volumeLevel, bool updateDb, bool updateMem)
+    AudioStreamType streamType, int32_t volumeLevel, bool updateDb, bool updateMem, int32_t zoneId)
 {
     AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
-    int32_t volumeLevelMax = GetMaxVolumeLevel(volumeType);
+    int32_t volumeLevelMax = GetMaxVolumeLevel(volumeType, desc, zoneId);
     int32_t volumeDegree = VolumeUtils::VolumeLevelToDegree(volumeLevel, volumeLevelMax);
 
     if (updateDb) {
-        SaveVolumeToDbAsync(desc, streamType, volumeLevel);
-        SaveVolumeDegreeToDbAsync(desc, streamType, volumeDegree);
+        SaveVolumeToDbAsync(desc, streamType, volumeLevel, zoneId);
+        SaveVolumeDegreeToDbAsync(desc, streamType, volumeDegree, zoneId);
     }
     if (updateMem) {
-        volumeDataMaintainer_.SaveVolumeToMap(desc, streamType, volumeLevel);
-        volumeDataMaintainer_.SaveVolumeDegreeToMap(desc, streamType, volumeDegree);
+        volumeDataMaintainer_.SaveVolumeToMap(desc, streamType, volumeLevel, zoneId);
+        volumeDataMaintainer_.SaveVolumeDegreeToMap(desc, streamType, volumeDegree, zoneId);
     }
 }
 
@@ -3574,18 +3636,18 @@ void AudioAdapterManager::UpdateVolumeWhenDeviceDisconnect(std::shared_ptr<Audio
 }
 
 void AudioAdapterManager::SaveVolumeToDbAsync(std::shared_ptr<AudioDeviceDescriptor> desc,
-    AudioStreamType streamType, int32_t volumeLevel)
+    AudioStreamType streamType, int32_t volumeLevel, int32_t zoneId)
 {
     std::thread([this, desc, streamType, volumeLevel]() {
-        volumeDataMaintainer_.SaveVolumeToDb(desc, streamType, volumeLevel);
+        volumeDataMaintainer_.SaveVolumeToDb(desc, streamType, volumeLevel, zoneId);
     }).detach();
 }
 
 void AudioAdapterManager::SaveVolumeDegreeToDbAsync(std::shared_ptr<AudioDeviceDescriptor> desc,
-    AudioStreamType streamType, int32_t volumeDegree)
+    AudioStreamType streamType, int32_t volumeDegree, int32_t zoneId)
 {
     std::thread([=]() {
-        volumeDataMaintainer_.SaveVolumeDegreeToDb(desc, streamType, volumeDegree);
+        volumeDataMaintainer_.SaveVolumeDegreeToDb(desc, streamType, volumeDegree, zoneId);
     }).detach();
 }
 
@@ -3789,6 +3851,18 @@ void AudioAdapterManager::UpdateVolumeWhenPassThroughDeviceConnect(std::shared_p
     AudioVolume::GetInstance()->SetSystemVolume(systemVolume);
     SetOffloadVolume(STREAM_MUSIC, 1.0, REMOTE_CLASS, device->networkId_);
     RegistAdapterManagerCallback(device->networkId_);
+}
+
+int32_t AudioAdapterManager::SetAudioZoneVolumeConfig(const std::string &zoneName,
+        std::vector<AudioZoneVolumeConfig> configs)
+{
+    int ret = AudioVolumeUtils::GetInstance().SetAudioZoneVolumeConfig(zoneName, configs);
+    CHECK_AND_RETURN_LOG(ret == SUCCESS, ret, "SetAudioZoneVolumeConfig failed");
+    if (zoneName == PRIMARY_ZONE_NAME) {
+        AUDIO_INFO_LOG("Primary zone volume config applied");
+        UpdateVolumeWhenDeviceConnect();
+    }
+    return ret;
 }
 } // namespace AudioStandard
 } // namespace OHOS

@@ -189,7 +189,7 @@ interface IAudioPolicy {
     void AddStreamToAudioZone([in] int zoneId, [in] AudioZoneStream stream);
     void RemoveStreamFromAudioZone([in] int zoneId, [in] AudioZoneStream stream);
     void SetZoneDeviceVisible([in] boolean visible);
-    void EnableSystemVolumeProxy([in] int zoneId, [in] boolean enable);
+    void EnableSystemVolumeProxy([in] int zoneId, [in] int deviceType, [in] boolean enable);
     void GetAudioInterruptForZone([in] int zoneId, [out] List<OrderedMap<AudioInterrupt, int>> interrupts);
     void GetAudioInterruptForZone([in] int zoneId, [in] String deviceTag, [out] List<OrderedMap<AudioInterrupt, int>> interrupts);
     void EnableAudioZoneInterruptReport([in] int zoneId, [in] String deviceTag, [in] boolean enable);
@@ -316,5 +316,7 @@ interface IAudioPolicy {
     void IsOtherMediaPlaying([out] boolean retIsExistence);
     void GetAudioSceneFromAllZones([out] int audioScene);
     void UpdateContextForAudioZone([in] int zoneId, [in] AudioZoneContext context);
+    void SetAudioZoneVolumeConfig([in] String &zoneName, [in] List<AudioZoneVolumeConfig> configs)
+    void TriggerAudioZoneVolumeSync();
 }
 

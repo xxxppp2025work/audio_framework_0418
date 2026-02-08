@@ -60,6 +60,9 @@ int32_t AudioVolumeClientManager::SetVolume(AudioVolumeType volumeType, int32_t 
         case STREAM_ACCESSIBILITY:
         case STREAM_VOICE_ASSISTANT:
         case STREAM_VOICE_RING:
+#ifdef FEATURE_AUDIO_ZONE
+        case STREAM_NAVIGATION:
+#endif
             break;
         case STREAM_ULTRASONIC:
         case STREAM_ANNOUNCEMENT:
@@ -96,6 +99,9 @@ int32_t AudioVolumeClientManager::SetVolumeWithDevice(AudioVolumeType volumeType
         case STREAM_ACCESSIBILITY:
         case STREAM_VOICE_ASSISTANT:
         case STREAM_VOICE_RING:
+#ifdef FEATURE_AUDIO_ZONE
+        case STREAM_NAVIGATION:
+#endif
             break;
         case STREAM_ULTRASONIC:
         case STREAM_ANNOUNCEMENT:
@@ -127,6 +133,9 @@ int32_t AudioVolumeClientManager::GetVolume(AudioVolumeType volumeType, int32_t 
         case STREAM_SYSTEM:
         case STREAM_ACCESSIBILITY:
         case STREAM_VOICE_RING:
+#ifdef FEATURE_AUDIO_ZONE
+        case STREAM_NAVIGATION:
+#endif
             break;
         case STREAM_ULTRASONIC:
         case STREAM_ANNOUNCEMENT:
@@ -238,6 +247,9 @@ int32_t AudioVolumeClientManager::SetMute(AudioVolumeType volumeType, bool mute,
         case STREAM_SYSTEM:
         case STREAM_ACCESSIBILITY:
         case STREAM_VOICE_RING:
+#ifdef FEATURE_AUDIO_ZONE
+        case STREAM_NAVIGATION:
+#endif
             break;
         case STREAM_ULTRASONIC:
         case STREAM_ANNOUNCEMENT:
@@ -271,6 +283,9 @@ bool AudioVolumeClientManager::IsStreamMute(AudioVolumeType volumeType) const
         case STREAM_SYSTEM:
         case STREAM_ACCESSIBILITY:
         case STREAM_VOICE_RING:
+#ifdef FEATURE_AUDIO_ZONE
+        case STREAM_NAVIGATION:
+#endif
             break;
         case STREAM_ULTRASONIC:
         case STREAM_ANNOUNCEMENT:
@@ -303,6 +318,9 @@ bool AudioVolumeClientManager::IsStreamActive(AudioVolumeType volumeType) const
         case STREAM_ACCESSIBILITY:
         case STREAM_VOICE_RING:
         case STREAM_CAMCORDER:
+#ifdef FEATURE_AUDIO_ZONE
+        case STREAM_NAVIGATION:
+#endif
             break;
         case STREAM_ULTRASONIC:{
             bool ret = PermissionUtil::VerifySelfPermission();
@@ -446,6 +464,9 @@ int32_t AudioVolumeClientManager::SetVolumeDegree(AudioVolumeType volumeType, in
         case STREAM_SYSTEM:
         case STREAM_ACCESSIBILITY:
         case STREAM_VOICE_ASSISTANT:
+#ifdef FEATURE_AUDIO_ZONE
+        case STREAM_NAVIGATION:
+#endif
                 break;
         case STREAM_ULTRASONIC:
         case STREAM_ANNOUNCEMENT:
@@ -476,6 +497,9 @@ int32_t AudioVolumeClientManager::GetVolumeDegree(AudioVolumeType volumeType, in
         case STREAM_SYSTEM:
         case STREAM_ACCESSIBILITY:
         case STREAM_VOICE_RING:
+#ifdef FEATURE_AUDIO_ZONE
+        case STREAM_NAVIGATION:
+#endif
             break;
         case STREAM_ULTRASONIC:
         case STREAM_ANNOUNCEMENT:

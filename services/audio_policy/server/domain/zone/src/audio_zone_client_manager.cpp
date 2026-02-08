@@ -242,5 +242,13 @@ int32_t AudioZoneClientManager::GetSystemVolumeDegree(pid_t clientPid, int32_t z
     client->GetSystemVolumeDegree(zoneId, volumeType, outVolume);
     return outVolume;
 }
+
+void AudioZoneClientManager::SetSystemVolumeLevel(const ZoneVolumeEvent &event)
+{
+    std::lock_guard<std::mutex> lock(clientMutex_);
+    CHECK_AND_RETURN_LOG(clients_.find(event.clientPid) != clients_.end(), "client %{public}d not register", event.clientPid);
+    sptr<IStandardAudioZoneClient> client = clients_[event.clientPid];
+    client->SetSystemVolume(event.deviceType, event.zoneId, event.volumeType, event.volumeLevel);
+}
 } // namespace AudioStandard
 } // namespace OHOS
