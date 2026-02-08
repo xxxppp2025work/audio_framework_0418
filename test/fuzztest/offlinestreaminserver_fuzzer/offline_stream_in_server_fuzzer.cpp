@@ -32,6 +32,8 @@ constexpr size_t PARAM_MAX_SIZE = 1000;  // Match source definition
 // Buffer size constants
 constexpr size_t DEFAULT_BUFFER_SIZE_8192 = 8192;
 constexpr size_t DEFAULT_BUFFER_SIZE_4096 = 4096;
+constexpr size_t EXTRA_PARAM_SIZE = 100;
+constexpr uint8_t PARAM_FILL_VALUE = 0x42;
 
 typedef void (*TestFuncs)();
 
@@ -160,7 +162,7 @@ void OfflineAudioEffectServerChainSetParamLargeFuzzTest()
     CHECK_AND_RETURN(serverChain != nullptr);
     serverChain->Create();
     // Create a large param vector to test PARAM_MAX_SIZE check
-    std::vector<uint8_t> param(PARAM_MAX_SIZE + 100, 0x42);
+    std::vector<uint8_t> param(PARAM_MAX_SIZE + EXTRA_PARAM_SIZE, PARAM_FILL_VALUE);
     serverChain->SetParam(param);
 }
 

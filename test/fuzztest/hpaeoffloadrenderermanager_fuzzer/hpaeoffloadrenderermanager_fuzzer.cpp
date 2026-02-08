@@ -94,6 +94,7 @@ constexpr uint32_t SESSION_ID_LARGE_OFFSET = 1000;
 constexpr uint32_t SESSION_ID_INVALID_OFFSET = 9999;
 constexpr uint32_t FIXED_SESSION_ID = 99999;
 constexpr uint32_t MIN_FRAME_LENGTH = 1;
+constexpr uint32_t SMALL_FRAME_LENGTH = 2;
 constexpr uint32_t ZERO_FRAME_LENGTH = 0;
 constexpr size_t FUZZ_MAX_LEN_INCREMENT = 1;
 
@@ -1655,22 +1656,22 @@ void HpaeOffloadRendererManagerSessionIdCollisionFuzzTest()
     // Try to create another stream with same sessionId
     HpaeStreamInfo streamInfo2;
     InitRenderStreamInfo(streamInfo2);
-    streamInfo2.sessionId = 99999;  // Same session ID
+    streamInfo2.sessionId = FIXED_SESSION_ID;  // Same session ID
     offloadRendererManager->CreateStream(streamInfo2);
     WaitForMsgProcessing(offloadRendererManager);
 
     // Try to operate on the collided sessionId
-    offloadRendererManager->Start(99999);
+    offloadRendererManager->Start(FIXED_SESSION_ID);
     WaitForMsgProcessing(offloadRendererManager);
-    offloadRendererManager->Pause(99999);
+    offloadRendererManager->Pause(FIXED_SESSION_ID);
     WaitForMsgProcessing(offloadRendererManager);
 
     // Destroy the stream
-    offloadRendererManager->DestroyStream(99999);
+    offloadRendererManager->DestroyStream(FIXED_SESSION_ID);
     WaitForMsgProcessing(offloadRendererManager);
 
     // Try to destroy again
-    offloadRendererManager->DestroyStream(99999);
+    offloadRendererManager->DestroyStream(FIXED_SESSION_ID);
     WaitForMsgProcessing(offloadRendererManager);
 
     offloadRendererManager->DeInit();
@@ -2130,7 +2131,7 @@ void HpaeOffloadRendererManagerHistoryFrameCountOverflowFuzzTest()
     InitRenderStreamInfo(streamInfo2);
     streamInfo2.sessionId = TEST_STREAM_SESSION_ID + SESSION_ID_OFFSET_1;
     streamInfo2.customSampleRate = UINT32_MAX / HALF_DIVISOR;  // Half of max
-    streamInfo2.frameLen = 2;  // Small frame len
+    streamInfo2.frameLen = SMALL_FRAME_LENGTH;  // Small frame len
 
     offloadRendererManager->CreateStream(streamInfo2);
     WaitForMsgProcessing(offloadRendererManager);

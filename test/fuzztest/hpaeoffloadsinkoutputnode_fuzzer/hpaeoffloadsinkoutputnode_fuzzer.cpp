@@ -59,6 +59,7 @@ constexpr size_t FUZZ_MODULO_COUNT_TEN = 10;
 constexpr uint32_t ZERO_FRAME_LENGTH = 0;
 constexpr size_t FUZZ_MAX_LEN_INCREMENT = 1;
 constexpr size_t FUZZ_STRING_SHORT_LENGTH = 50;
+constexpr uint32_t TIMEOUT_STOP_THREAD_MS = 1000;
 
 const std::vector<AudioChannel> SUPPORTED_CHANNELS {
     MONO,
@@ -678,7 +679,7 @@ void BoundaryValuesFuzzTest()
     nodeInfo.frameLen = ZERO_FRAME_LENGTH;
     auto node2 = std::make_shared<HpaeOffloadSinkOutputNode>(nodeInfo);
     if (node2 != nullptr) {
-        node2->SetTimeoutStopThd(1000);
+        node2->SetTimeoutStopThd(TIMEOUT_STOP_THREAD_MS);
     }
 
     // Test with maximum timeout
