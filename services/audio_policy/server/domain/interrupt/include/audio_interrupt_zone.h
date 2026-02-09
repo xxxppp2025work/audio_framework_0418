@@ -66,6 +66,7 @@ protected:
     int32_t GetAudioFocusInfoList(const int32_t zoneId, const std::string &deviceTag,
         AudioFocusList &focusInfoList);
     void UpdateContextForAudioZone(const int32_t zoneId, const AudioZoneContext &context);
+    void ReleaseAudioInterruptDeviceTag(const int32_t zoneId, const std::string deviceTag);
 
 private:
     bool CheckAudioInterruptZonePermission();
