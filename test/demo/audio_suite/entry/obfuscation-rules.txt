@@ -1,7 +1,7 @@
 # Define project specific obfuscation rules here.
 # You can include the obfuscation configuration files in the current module's build-profile.json5.
 #
-# For more details, see
+# For more details, refer to the official
 #   https://developer.huawei.com/consumer/cn/doc/harmonyos-guides-V5/source-obfuscation-V5
 
 # Obfuscation options:

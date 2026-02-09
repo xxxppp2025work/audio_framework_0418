@@ -1752,7 +1752,7 @@ export struct AudioTrackEdit {
       let newFileNames = `${this.newAudioFileName}${this.audioFormat}`;
       Logger.info(TAG, `SaveBuffer newFileNames is: ${newFileNames}`);
       documentSaveOptions.newFileNames = [newFileNames];
-      let context = getContext() as common.Context; // 请确保 getContext(this) 返回结果为UIAbilityContext
+      let context = getContext() as common.Context;
       let documentPicker = new picker.DocumentViewPicker(context);
       documentPicker.save(documentSaveOptions, (err: BusinessError, documentSaveResult: Array<string>) => {
         if (err) {
@@ -1833,22 +1833,22 @@ export struct AudioTrackEdit {
   }
 
   /**
-   * 根据 AudioTrack 的 isSilent 状态，更新 renderTrackList 和 notRenderTrackList
-   *
-   * @param notRenderTrackList - 初始为空的字符串数组，用于存放不渲染的 trackId
-   * @param renderTrackList - 初始为空的字符串数组，用于存放渲染的 trackId
-   * @param audioTrackList - 所有音轨的列表
-   */
+  * Updates the renderTrackList and notRenderTrackList based on the isSilent status of AudioTrack.
+  *
+  * @param notRenderTrackList - A string array that is initially empty and used to store the track IDs that are not rendered.
+  * @param renderTrackList - A string array that is initially empty and used to store the track IDs that are rendered.
+  * @param audioTrackList - A list of all audio tracks.
+  */
   updateTrackRenderLists(
     notRenderTrackList: string[],
     renderTrackList: string[],
     audioTrackList: AudioTrack[]
   ): void {
-    //清空输入数组（每次进来前已初始化，但确保干净）
+    //Clear the input array (it has been initialized before each entry, but ensure it is clean).
     notRenderTrackList.length = 0;
     renderTrackList.length = 0;
 
-    //遍历所有音轨，根据 isSilent 分类
+    //Traverse all audio tracks and classify them based on isSilent.
     audioTrackList.forEach(track => {
       if (track.isSilent) {
         notRenderTrackList.push(track.audioTrackId);
