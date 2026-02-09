@@ -1395,19 +1395,23 @@ int32_t AudioVolumeManager::SetStreamMute(AudioStreamType streamType, bool mute,
         curOutputDeviceType == DEVICE_TYPE_BLUETOOTH_A2DP) {
         std::string btDevice = audioActiveDevice_.GetActiveBtDeviceMac();
         if (audioA2dpDevice_.SetA2dpDeviceMute(btDevice, mute)) {
+           return SetA2dpStreamMute(curOutputDeviceType, streamType, mute, btDevice);
+        }
+    }
+    if (VolumeUtils::GetVolumeTypeFromStreamType(streamType) == STREAM_MUSIC &&
+        curOutputDeviceType == DEVICE_TYPE_NEARLINK) {
+        std::string nearLinkDevice = audioActiveDevice_.GetCurrentOutputDeviceMacAddr();
+        int32_t resultSet =
+            SleAudioDeviceManager::GetInstance().SetNearlinkDeviceMute(nearLinkDevice, streamType, mute);
+        if (resultSet == 0) {
             audioPolicyManager_.SetAbsVolumeMute(mute);
             Volume vol = {false, 1.0f, 0};
             vol.isMute = mute;
             vol.volumeInt = static_cast<uint32_t>(GetSystemVolumeLevelNoMuteState(streamType));
             vol.volumeFloat = audioPolicyManager_.GetSystemVolumeInDbByDegree(streamType, curOutputDeviceType, mute);
             SetSharedVolume(streamType, curOutputDeviceType, vol);
-#ifdef BLUETOOTH_ENABLE
-            // set to avrcp device
-            int32_t volumeLevel;
-            audioA2dpDevice_.GetA2dpDeviceVolumeLevel(btDevice, volumeLevel);
-            return Bluetooth::AudioA2dpManager::SetDeviceAbsVolume(btDevice,
-                volumeLevel);
-#endif
+            int32_t volumeLevel = SleAudioDeviceManager::GetInstance().GetVolumeLevelByVolumeType(streanType, desc);
+            return SleAudioDeviceManager::GetInstance().SetDeviceAbsVolume(nearLinkDevice, streanType, volumeLevel);
         }
     }
     result = audioPolicyManager_.SetStreamMute(streamType, mute, streamUsage, curOutputDeviceType,
@@ -1420,6 +1424,23 @@ int32_t AudioVolumeManager::SetStreamMute(AudioStreamType streamType, bool mute,
     SetSharedVolume(streamType, curOutputDeviceType, vol);
 
     return result;
+}
+
+bool AudioVolumeManager::SetA2dpStreamMute(DeviceType curOutputDeviceType, AudioStreamType streamType, bool mute, std::string btDevice)
+{
+    audioPolicyManager_.SetAbsVolumeMute(mute);
+    Volume vol = {false, 1.0f, 0};
+    vol.isMute = mute;
+    vol.volumeInt = static_cast<uint32_t>(GetSystemVolumeLevelNoMuteState(streamType));
+    vol.volumeFloat = audioPolicyManager_.GetSystemVolumeInDbByDegree(streamType, curOutputDeviceType, mute);
+    SetSharedVolume(streamType, curOutputDeviceType, vol);
+#ifdef BLUETOOTH_ENABLE
+    // set to avrcp device
+    int32_t volumeLevel;
+    audioA2dpDevice_.GetA2dpDeviceVolumeLevel(btDevice, volumeLevel);
+    return Bluetooth::AudioA2dpManager::SetDeviceAbsVolume(btDevice,
+        volumeLevel);
+#endif
 }
 
 bool AudioVolumeManager::GetStreamMute(AudioStreamType streamType, int32_t zoneId) const
@@ -1438,6 +1459,12 @@ bool AudioVolumeManager::GetStreamMute(AudioStreamType streamType, int32_t zoneI
         } else {
             return info.mute;
         }
+    }
+    if (VolumeUtils::GetVolumeTypeFromStreamType(streamType) == STREAM_MUSIC &&
+        curOutputDeviceType == DEVICE_TYPE_NEARLINK) {
+        std::string nearLinkDevice = audioActiveDevice_.GetCurrentOutputDeviceMacAddr();
+        bool muteStatus = SleAudioDeviceManager::GetInstance().GetMuteStatusByVolumeType(streamType, nearLinkDevice);
+        return muteStatus;
     }
     return audioPolicyManager_.GetStreamMute(streamType);
 }
