@@ -184,5 +184,13 @@ bool AudioZoneInterruptReporter::IsFocusListEqual(const AudioZoneFocusList &a,
                 p1.second == p2.second;
             });
 }
+
+AudioZoneInterruptReporter::ReportItemList AudioZoneInterruptReporter::GetDeviceTagListByClientPid(int32_t pid)
+{
+    std::lock_guard<std::mutex> lock(interruptEnableMutex_);
+    CHECK_AND_RETURN_RET_LOG(interruptEnableMaps_.find(pid) != interruptEnableMaps_.end(), {},
+        "can not find pid: %{public}d", pid);
+    return interruptEnableMaps_[pid];
+}
 } // namespace AudioStandard
 } // namespace OHOS

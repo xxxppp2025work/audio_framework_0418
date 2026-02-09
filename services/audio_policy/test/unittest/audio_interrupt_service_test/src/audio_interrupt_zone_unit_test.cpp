@@ -445,5 +445,37 @@ HWTEST(AudioInterruptZoneUnitTest, AudioInterruptZoneManager_014, TestSize.Level
     audioInterruptZoneManager->TryActiveAudioFocusForZone(zoneId, interruptZone->audioFocusInfoList);
     EXPECT_TRUE(interruptZone->audioFocusInfoList.size() == 0);
 }
+
+/**
+* @tc.name  : Test AudioInterruptZoneManager
+* @tc.number: AudioInterruptZoneManager_015
+* @tc.desc  : Test ReleaseAudioInterruptByDeviceTag
+*/
+HWTEST(AudioInterruptZoneUnitTest, AudioInterruptZoneManager_015, TestSize.Level1)
+{
+    auto audioInterruptZoneManager = std::make_shared<AudioInterruptZoneManager>();
+    ASSERT_NE(audioInterruptZoneManager, nullptr);
+
+    audioInterruptZoneManager->service_ = new AudioInterruptService();
+    ASSERT_NE(audioInterruptZoneManager->service_, nullptr);
+
+    int32_t zoneId = 1;
+    audioInterruptZoneManager->service_->zonesMap_.clear();
+    auto interruptZone = std::make_shared<AudioInterruptZone>();
+    AudioInterrupt a1;
+    a1.streamId = 0;
+    a1.deviceTag = "ABCDEF"
+    AudioInterrupt a2;
+    a2.streamId = 1;
+    a2.deviceTag = "";
+    interruptZone->context.backStrategy_ = MediaBackStrategy::STOP;
+    interruptZone->audioFocusInfoList.clear();
+    interruptZone->audioFocusInfoList.push_back({a1, AudioFocuState::ACTIVE});
+    interruptZone->audioFocusInfoList.push_back({a2, AudioFocuState::ACTIVE});
+    audioInterruptZoneManager->service_->zonesMap_[zoneId] = interruptZone;
+
+    audioInterruptZoneManager->ReleaseAudioInterruptByDeviceTag(zoneId, "ABCDEF");
+    EXPECT_TRUE(interruptZone->audioFocusInfoList.size() > 0);
+}
 } // namespace AudioStandard
 } // namespace OHOS

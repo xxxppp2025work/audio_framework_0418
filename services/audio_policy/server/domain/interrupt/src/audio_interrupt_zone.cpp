@@ -439,5 +439,31 @@ void AudioInterruptZoneManager::MoveAudioInterruptToZone(const AudioInterrupt &i
     focusInfoList.emplace_back(std::make_pair(interrupt, state));
 }
 
+void AudioInterruptZoneManager::ReleaseAudioInterruptByDeviceTag(const int32_t zoneId, const std::string deviceTag)
+{
+    CHECK_AND_RETURN_LOG(deviceTag != "", "invalid deviceTag");
+    CHECK_AND_RETURN_LOG(service_ != nullptr, "interrupt service is nullptr");
+    auto &tempMap = service_->zonesMap_;
+    CHECK_AND_RETURN_LOG(tempMap.find(zoneId) != tempMap.end() && tempMap[zoneId] != nullptr,
+        "zone %{public}d not exist", zoneId);
+
+    bool isFocusRemoved = false;
+    auto &audioFocusInfoList = tempMap[zoneId]->audioFocusInfoList;
+    for (auto itFocus = audioFocusInfoList.begin(); itFocus != audioFocusInfoList.end();) {
+        if (itFocus->first.deviceTag == deviceTag) {
+            AUDIO_INFO_LOG("remove inject interrupt sessionId: %{public}d". itFocus->first.sessionId);
+            itFocus = audioFocusInfoList.erase(itFocus);
+            isFocusRemoved = true;
+        } else {
+            itFocus++;
+        }
+    }
+
+    if (isFocusRemoved) {
+        AUDIO_INFO_LOG("inject focus removed, try resume");
+        TryResumeAudioFocusForZone(zoneId);
+    }
+}
+
 } // namespace AudioStandard
 } // namespace OHOS
