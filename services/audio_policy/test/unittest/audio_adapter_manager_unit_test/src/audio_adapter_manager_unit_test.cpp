@@ -1033,7 +1033,7 @@ HWTEST_F(AudioAdapterManagerUnitTest, GetSinkIdInfoAndIdType_003, TestSize.Level
 
 /**
  * @tc.name: Test GetSourceIdInfoAndIdType
- * @tc.number: GetSinkIdInfoAndIdType_001
+ * @tc.number: GetSourceIdInfoAndIdType_011
  * @tc.type: FUNC
  * @tc.desc: when successful execution, return success
  */
@@ -1042,7 +1042,7 @@ HWTEST_F(AudioAdapterManagerUnitTest, GetSourceIdInfoAndIdType_011, TestSize.Lev
     auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
     std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
     pipeInfo->adapterName_ = "usb";
-    pipeInfo->routeFlag_ = AUDIO_INPUT_FLAG_FAST;
+    pipeInfo->routeFlag_ = AUDIO_OUTPUT_FLAG_FAST;
 
     std::string idInfo;
     HdiIdType idType;
