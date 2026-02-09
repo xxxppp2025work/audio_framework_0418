@@ -503,6 +503,160 @@ HWTEST(VolumeDataMaintainerUnitTest, GetRestoreVolumeLevel_002, TestSize.Level1)
 }
 
 /**
+ * @tc.name  : Test VolumeDataMaintainer GetRestoreVolumeLevel for Bluetooth A2DP device.
+ * @tc.number: GetRestoreVolumeLevel_003
+ * @tc.desc  : Test GetRestoreVolumeLevel with Bluetooth A2DP device type.
+ */
+HWTEST(VolumeDataMaintainerUnitTest, GetRestoreVolumeLevel_003, TestSize.Level1)
+{
+    std::shared_ptr<VolumeDataMaintainer> volumeDataMaintainer = std::make_shared<VolumeDataMaintainer>();
+    
+    DeviceType deviceType = DEVICE_TYPE_BLUETOOTH_A2DP;
+    int32_t volume = 0;
+    bool result = volumeDataMaintainer->GetRestoreVolumeLevel(deviceType, volume);
+    
+    EXPECT_TRUE(result);
+    EXPECT_GE(volume, 0);
+}
+
+/**
+ * @tc.name  : Test VolumeDataMaintainer GetRestoreVolumeLevel for Bluetooth SCO device.
+ * @tc.number: GetRestoreVolumeLevel_004
+ * @tc.desc  : Test GetRestoreVolumeLevel with Bluetooth SCO device type.
+ */
+HWTEST(VolumeDataMaintainerUnitTest, GetRestoreVolumeLevel_004, TestSize.Level1)
+{
+    std::shared_ptr<VolumeDataMaintainer> volumeDataMaintainer = std::make_shared<VolumeDataMaintainer>();
+    
+    DeviceType deviceType = DEVICE_TYPE_BLUETOOTH_SCO;
+    int32_t volume = 0;
+    bool result = volumeDataMaintainer->GetRestoreVolumeLevel(deviceType, volume);
+    
+    EXPECT_TRUE(result);
+    EXPECT_GE(volume, 0);
+}
+
+/**
+ * @tc.name  : Test VolumeDataMaintainer GetRestoreVolumeLevel for wired headset device.
+ * @tc.number: GetRestoreVolumeLevel_005
+ * @tc.desc  : Test GetRestoreVolumeLevel with wired headset device type.
+ */
+HWTEST(VolumeDataMaintainerUnitTest, GetRestoreVolumeLevel_005, TestSize.Level1)
+{
+    std::shared_ptr<VolumeDataMaintainer> volumeDataMaintainer = std::make_shared<VolumeDataMaintainer>();
+    
+    DeviceType deviceType = DEVICE_TYPE_WIRED_HEADSET;
+    int32_t volume = 0;
+    bool result = volumeDataMaintainer->GetRestoreVolumeLevel(deviceType, volume);
+    
+    EXPECT_TRUE(result);
+    EXPECT_GE(volume, 0);
+}
+
+/**
+ * @tc.name  : Test VolumeDataMaintainer GetRestoreVolumeLevel for USB headset device.
+ * @tc.number: GetRestoreVolumeLevel_006
+ * @tc.desc  : Test GetRestoreVolumeLevel with USB headset device type.
+ */
+HWTEST(VolumeDataMaintainerUnitTest, GetRestoreVolumeLevel_006, TestSize.Level1)
+{
+    std::shared_ptr<VolumeDataMaintainer> volumeDataMaintainer = std::make_shared<VolumeDataMaintainer>();
+    
+    DeviceType deviceType = DEVICE_TYPE_USB_HEADSET;
+    int32_t volume = 0;
+    bool result = volumeDataMaintainer->GetRestoreVolumeLevel(deviceType, volume);
+    
+    EXPECT_TRUE(result);
+    EXPECT_GE(volume, 0);
+}
+
+/**
+ * @tc.name  : Test VolumeDataMaintainer GetRestoreVolumeLevel for USB ARM headset device.
+ * @tc.number: GetRestoreVolumeLevel_007
+ * @tc.desc  : Test GetRestoreVolumeLevel with USB ARM headset device type.
+ */
+HWTEST(VolumeDataMaintainerUnitTest, GetRestoreVolumeLevel_007, TestSize.Level1)
+{
+    std::shared_ptr<VolumeDataMaintainer> volumeDataMaintainer = std::make_shared<VolumeDataMaintainer>();
+    
+    DeviceType deviceType = DEVICE_TYPE_USB_ARM_HEADSET;
+    int32_t volume = 0;
+    bool result = volumeDataMaintainer->GetRestoreVolumeLevel(deviceType, volume);
+    
+    EXPECT_TRUE(result);
+    EXPECT_GE(volume, 0);
+}
+
+/**
+ * @tc.name  : Test VolumeDataMaintainer GetRestoreVolumeLevel for DP device.
+ * @tc.number: GetRestoreVolumeLevel_008
+ * @tc.desc  : Test GetRestoreVolumeLevel with DP device type.
+ */
+HWTEST(VolumeDataMaintainerUnitTest, GetRestoreVolumeLevel_008, TestSize.Level1)
+{
+    std::shared_ptr<VolumeDataMaintainer> volumeDataMaintainer = std::make_shared<VolumeDataMaintainer>();
+    
+    DeviceType deviceType = DEVICE_TYPE_DP;
+    int32_t volume = 0;
+    bool result = volumeDataMaintainer->GetRestoreVolumeLevel(deviceType, volume);
+    
+    EXPECT_TRUE(result);
+    EXPECT_GE(volume, 0);
+}
+
+/**
+ * @tc.name  : Test VolumeDataMaintainer GetRestoreVolumeLevel for Nearlink device.
+ * @tc.number: GetRestoreVolumeLevel_009
+ * @tc.desc  : Test GetRestoreVolumeLevel with Nearlink device type.
+ */
+HWTEST(VolumeDataMaintainerUnitTest, GetRestoreVolumeLevel_009, TestSize.Level1)
+{
+    std::shared_ptr<VolumeDataMaintainer> volumeDataMaintainer = std::make_shared<VolumeDataMaintainer>();
+    
+    DeviceType deviceType = DEVICE_TYPE_NEARLINK;
+    int32_t volume = 0;
+    bool result = volumeDataMaintainer->GetRestoreVolumeLevel(deviceType, volume);
+    
+    EXPECT_TRUE(result);
+    EXPECT_GE(volume, 0);
+}
+
+/**
+ * @tc.name  : Test VolumeDataMaintainer GetRestoreVolumeLevel volume parameter modification.
+ * @tc.number: GetRestoreVolumeLevel_010
+ * @tc.desc  : Test that volume parameter is properly modified by the function.
+ */
+HWTEST(VolumeDataMaintainerUnitTest, GetRestoreVolumeLevel_010, TestSize.Level1)
+{
+    std::shared_ptr<VolumeDataMaintainer> volumeDataMaintainer = std::make_shared<VolumeDataMaintainer>();
+    
+    DeviceType deviceType = DEVICE_TYPE_BLUETOOTH_A2DP;
+    int32_t volume = -1; // Initialize with invalid value
+    bool result = volumeDataMaintainer->GetRestoreVolumeLevel(deviceType, volume);
+    
+    EXPECT_TRUE(result);
+    EXPECT_NE(volume, -1); // Volume should be modified
+    EXPECT_GE(volume, 0);
+}
+
+/**
+ * @tc.name  : Test VolumeDataMaintainer GetRestoreVolumeLevel with unsupported device type.
+ * @tc.number: GetRestoreVolumeLevel_011
+ * @tc.desc  : Test GetRestoreVolumeLevel with unsupported device type (SPEAKER).
+ */
+HWTEST(VolumeDataMaintainerUnitTest, GetRestoreVolumeLevel_011, TestSize.Level1)
+{
+    std::shared_ptr<VolumeDataMaintainer> volumeDataMaintainer = std::make_shared<VolumeDataMaintainer>();
+    
+    DeviceType deviceType = DEVICE_TYPE_SPEAKER;
+    int32_t volume = 0;
+    bool result = volumeDataMaintainer->GetRestoreVolumeLevel(deviceType, volume);
+    
+    EXPECT_FALSE(result);
+    // Volume should not be modified when function returns false
+}
+
+/**
  * @tc.name  : Test VolumeDataMaintainer.
  * @tc.number: SaveMicMuteStateTest_002.
  * @tc.desc  : Test SaveMicMuteState API.
