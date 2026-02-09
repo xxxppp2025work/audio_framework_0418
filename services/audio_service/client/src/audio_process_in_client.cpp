@@ -168,7 +168,7 @@ public:
 
     int32_t SetLoopTimes(int64_t bufferLoopTimes) override;
 
-    int32_t GetStaticBufferInfo(StaticBufferInfo &staticBufferInfo) override;
+    int32_t GetStaticPlayPosition(StaticBufferInfo &staticBufferInfo) override;
 
     int32_t SetStaticRenderRate(AudioRendererRate renderRate) override;
 
@@ -176,6 +176,8 @@ public:
         const std::shared_ptr<AudioFirstFrameCallback> &callback) override;
 
     void SetIsFirstFrame(bool value) override;
+
+    int32_t ResetStaticPlayPosition() override;
 
     static const sptr<IStandardAudioService> GetAudioServerProxy();
     static void AudioServerDied(pid_t pid, pid_t uid);
@@ -1869,12 +1871,13 @@ bool AudioProcessInClientInner::CheckStaticAndOperate()
     return false;
 }
 
-int32_t AudioProcessInClientInner::GetStaticBufferInfo(StaticBufferInfo &staticBufferInfo)
+int32_t AudioProcessInClientInner::GetStaticPlayPosition(StaticBufferInfo &staticBufferInfo)
 {
     CHECK_AND_RETURN_RET_LOG(processConfig_.rendererInfo.isStatic, ERROR_UNSUPPORTED, "not support!");
-    CHECK_AND_RETURN_RET_LOG(processProxy_ != nullptr,
-        ERR_NULL_POINTER, "GetStaticBufferInfo processProxy_ is nullptr");
-    return processProxy_->GetStaticBufferInfo(staticBufferInfo);
+    CHECK_AND_RETURN_RET_LOG(audioBuffer_ != nullptr, ERROR_INVALID_PARAM, "audioBuffer is nullptr");
+    audioBuffer_->GetStaticPlayPosition(
+        staticBufferInfo.currentLoopTimes_, staticBufferInfo.curStaticDataPos_);
+    return SUCCESS;
 }
 
 int32_t AudioProcessInClientInner::SetStaticRenderRate(AudioRendererRate renderRate)
@@ -1927,6 +1930,15 @@ void AudioProcessInClientInner::CalcDefaultClientSpanSize()
     clientSpanSizeInFrame_ =
         DEFAULT_FAST_SPAN_SIZE_INT_IN_MS * processConfig_.streamInfo.samplingRate / AUDIO_MS_PER_SECOND;
     clientSpanSizeInByte_ = clientSpanSizeInFrame_ * clientByteSizePerFrame_;
+}
+
+int32_t AudioProcessInClientInner::ResetStaticPlayPosition()
+{
+    CHECK_AND_RETURN_RET_LOG(processConfig_.rendererInfo.isStatic, ERR_INCORRECT_MODE, "not support!");
+    CHECK_AND_RETURN_RET_LOG(processProxy_ != nullptr, ERR_NULL_POINTER, "processProxy_ is nullptr");
+
+    ExitStandByIfNeed();
+    return processProxy_->ResetStaticPlayPosition();
 }
 } // namespace AudioStandard
 } // namespace OHOS
