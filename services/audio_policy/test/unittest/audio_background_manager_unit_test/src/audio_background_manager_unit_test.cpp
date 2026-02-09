@@ -1312,35 +1312,34 @@ HWTEST(AudioBackgroundManagerUnitTest, AudioBackgroundManager_052, TestSize.Leve
     audioBackgroundManagerTest_ = &AudioBackgroundManager::GetInstance();
     ASSERT_TRUE(audioBackgroundManagerTest_ != nullptr);
 
-
     int32_t pid = 0;
     int32_t uid = 0;
     AppState appState;
-    appState.hasSession = true;
-    appState.hasBackTask = true;
+    appState.hasSession = false;
+    appState.hasBackTask = false;
+    appState.isBinder = false;
+    appState.isBack = true;
 
     audioBackgroundManagerTest_->appStatesMap_.clear();
     audioBackgroundManagerTest_->InsertIntoAppStatesMap(pid, uid, appState);
     EXPECT_EQ(audioBackgroundManagerTest_->appStatesMap_.empty(), false);
 
-    int32_t selfUid = getuid();
-    setuid(1041);
+    AppState &appStateRef = audioBackgroundManagerTest_->appStatesMap_[pid];
+    appStateRef.isSystem = false;
 
-    audioBackgroundManagerTest_->WriteAvSessionChangeSysEvent(pid, appState.hasSession, true);
-    audioBackgroundManagerTest_->WriteBackTaskChangeSysEvent(pid, appState.hasBackTask, true);
+    uint32_t sessionId = 0;
+    StreamUsage streamUsage = BACKGROUND_MUTE_STREAM_USAGE[0];
+    bool silentControl = false;
+    int32_t result = audioBackgroundManagerTest_->IsAllowedPlayback(uid, pid, sessionId, streamUsage, silentControl);
+    EXPECT_TRUE(result);
 
-    pid = 3356;
-    audioBackgroundManagerTest_->WriteAvSessionChangeSysEvent(pid, appState.hasSession, true);
-    audioBackgroundManagerTest_->WriteBackTaskChangeSysEvent(pid, appState.hasBackTask, true);
-    
-    sleep(1000);
+    streamUsage = STREAM_USAGE_ALARM;
+    result = audioBackgroundManagerTest_->IsAllowedPlayback(uid, pid, sessionId, streamUsage, silentControl);
+    EXPECT_TRUE(result);
 
-    audioBackgroundManagerTest_->RecoveryAppState();
-    AppState state = audioBackgroundManagerTest_->appStatesMap_[pid];
-    EXPECT_EQ(state.hasSession, true);
-    EXPECT_EQ(state.hasBackTask, true);
-
-    setuid(selfUid);
+    appStateRef.hasSession = true;
+    result = audioBackgroundManagerTest_->IsAllowedPlayback(uid, pid, sessionId, streamUsage, silentControl);
+    EXPECT_TRUE(result);
 }
 } // namespace AudioStandard
 } // namespace OHOS
