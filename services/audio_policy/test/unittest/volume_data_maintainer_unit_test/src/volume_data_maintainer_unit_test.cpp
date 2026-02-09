@@ -205,11 +205,11 @@ HWTEST(VolumeDataMaintainerUnitTest, VolumeDataMaintainerUnitTest_013, TestSize.
 
     deviceTypeRet = DEVICE_TYPE_BLUETOOTH_SCO;
     ret = volumeDataMaintainerRet->GetSafeVolumeTime(deviceTypeRet, timeRet);
-    EXPECT_EQ(ret, false);
+    EXPECT_EQ(ret, true);
 
     deviceTypeRet = DEVICE_TYPE_USB_HEADSET;
     ret = volumeDataMaintainerRet->GetSafeVolumeTime(deviceTypeRet, timeRet);
-    EXPECT_EQ(ret, false);
+    EXPECT_EQ(ret, true);
 }
 
 /**
@@ -762,6 +762,10 @@ HWTEST(VolumeDataMaintainerUnitTest, LoadDeviceVolumeMapFromDb, TestSize.Level4)
     desc->volumeBehavior_.isReady = false;
     vd->LoadDeviceVolumeMapFromDb(desc);
     EXPECT_EQ(vd->volumeList_.size(), 0);
+
+    vd->SetVolumeList({STREAM_MUSIC});
+    vd->LoadDeviceVolumeMapFromDb(desc);
+    EXPECT_NE(vd->volumeDegreeMap_.size(), 0);
 }
 
 /**
