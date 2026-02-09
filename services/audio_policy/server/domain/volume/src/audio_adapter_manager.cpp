@@ -580,6 +580,7 @@ int32_t AudioAdapterManager::SaveSpecifiedDeviceVolume(AudioStreamType streamTyp
 {
     AUDIO_INFO_LOG("%{public}s: streamType: %{public}d, volumeLevel: %{public}d, "
         "deviceType: %{public}d",  __func__, streamType, volumeLevel, deviceType);
+    std::lock_guard<std::mutex> lock(deviceConnectMutex_);
     int32_t mimRet = GetMinVolumeLevel(streamType, deviceType);
     int32_t maxRet = GetMaxVolumeLevel(streamType, deviceType);
     CHECK_AND_RETURN_RET_LOG(volumeLevel >= mimRet && volumeLevel <= maxRet, ERR_OPERATION_FAILED,
