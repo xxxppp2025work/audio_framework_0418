@@ -196,6 +196,8 @@ private:
         DeviceType curDeviceType);
     void CancelSafeVolumeNotificationWhenSwitchDevice();
     void CheckReduceOtherActiveVolume(AudioStreamType streamType, int32_t volumeLevel);
+    bool SetA2dpStreamMute(DeviceType curOutputDeviceType, AudioStreamType streamType,
+        bool mute, std::string btDevice);
 private:
     int32_t SetSystemVolumeExternal(AudioStreamType streamType, int32_t volume, VolumeKeyType keyType);
     int32_t SetSystemVolumeLevelInternal(AudioStreamType streamType,
