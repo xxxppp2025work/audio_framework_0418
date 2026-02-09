@@ -1111,5 +1111,52 @@ HWTEST_F(AudioAdapterManagerUnitTest, RedirectVolumeType, TestSize.Level1)
     audioAdapterManager->RedirectVolumeType(streamDescriptor, volumeType);
     EXPECT_EQ(volumeType, STREAM_MUSIC);
 }
+
+/**
+ * @tc.name: Test SetVolumeDb
+ * @tc.number: SetVolumeDb
+ * @tc.type: FUNC
+ * @tc.desc: SetVolumeDb
+ */
+HWTEST_F(AudioAdapterManagerUnitTest, SetVolumeDb, TestSize.Level1)
+{
+    auto ad = std::make_shared<AudioAdapterManager>();
+    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>();
+    AudioStreamType type = STREAM_MUSIC;
+    desc->deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
+    ad->isAbsVolumeScene_ = true;
+    ad->SetVolumeDb(desc, type);
+    EXPECT_EQ(ad->IsAbsVolumeScene(), true);
+
+    type = STREAM_APP;
+    ad->SetVolumeDb(desc, type);
+    EXPECT_EQ(ad->IsAbsVolumeScene(), true);
+    
+    ad->isAbsVolumeScene_ = false;
+    ad->SetVolumeDb(desc, type);
+    EXPECT_EQ(ad->IsAbsVolumeScene(), false);
+
+    type = STREAM_MUSIC;
+    ad->SetVolumeDb(desc, type);
+    EXPECT_EQ(ad->IsAbsVolumeScene(), false);
+
+    desc->deviceType_ = DEVICE_TYPE_NEARLINK;
+
+    ad->isAbsVolumeScene_ = true;
+    ad->SetVolumeDb(desc, type);
+    EXPECT_EQ(ad->IsAbsVolumeScene(), true);
+
+    type = STREAM_APP;
+    ad->SetVolumeDb(desc, type);
+    EXPECT_EQ(ad->IsAbsVolumeScene(), true);
+    
+    ad->isAbsVolumeScene_ = false;
+    ad->SetVolumeDb(desc, type);
+    EXPECT_EQ(ad->IsAbsVolumeScene(), false);
+
+    type = STREAM_MUSIC;
+    ad->SetVolumeDb(desc, type);
+    EXPECT_EQ(ad->IsAbsVolumeScene(), false);
+}
 } // namespace AudioStandard
 } // namespace OHOS
