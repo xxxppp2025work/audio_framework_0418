@@ -1313,7 +1313,7 @@ HWTEST(AudioBackgroundManagerUnitTest, AudioBackgroundManager_052, TestSize.Leve
     ASSERT_TRUE(audioBackgroundManagerTest_ != nullptr);
 
 
-    int32_t pid = 3355;
+    int32_t pid = 0;
     int32_t uid = 0;
     AppState appState;
     appState.hasSession = true;
