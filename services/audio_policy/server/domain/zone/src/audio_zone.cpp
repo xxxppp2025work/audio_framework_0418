@@ -536,7 +536,8 @@ bool AudioZone::CheckDeviceInZone(AudioDeviceDescriptor device)
 bool AudioZone::CheckExistDeviceInZone()
 {
     std::lock_guard<std::mutex> lock(zoneMutex_);
-    return !devices_.empty() && devices_.front().first != nullptr;
+    return !devices_.empty() && devices_.front().first != nullptr &&
+        !devices_.front().first->volumeBehavior_.isVolumeControlDisabled;
 }
 
 std::shared_ptr<AudioDeviceDescriptor> AudioZone::GetDeviceDescriptor(DeviceType type, std::string networkId)
