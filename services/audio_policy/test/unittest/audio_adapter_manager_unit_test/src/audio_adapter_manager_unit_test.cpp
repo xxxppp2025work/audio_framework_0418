@@ -1136,6 +1136,11 @@ HWTEST_F(AudioAdapterManagerUnitTest, SetVolumeDb, TestSize.Level1)
     ad->SetVolumeDb(desc, type);
     EXPECT_EQ(ad->IsAbsVolumeScene(), false);
 
+    ad->SetVolumeDb(desc, type);
+    EXPECT_EQ(ad->IsAbsVolumeScene(), false);
+
+    type = STREAM_VOICE_CALL;
+
     type = STREAM_MUSIC;
     ad->SetVolumeDb(desc, type);
     EXPECT_EQ(ad->IsAbsVolumeScene(), false);
@@ -1156,6 +1161,24 @@ HWTEST_F(AudioAdapterManagerUnitTest, SetVolumeDb, TestSize.Level1)
 
     type = STREAM_MUSIC;
     ad->SetVolumeDb(desc, type);
+    EXPECT_EQ(ad->IsAbsVolumeScene(), false);
+
+    desc->deviceType_ = DEVICE_TYPE_BLUETOOTH_SCO;
+    type = STREAM_VOICE_CALL;
+    ad->SetVgsVolumeSupported(true);
+    ad->SetAudioVolume(desc, type, 0);
+    EXPECT_EQ(ad->IsAbsVolumeScene(), false);
+
+    type = STREAM_MUSIC;
+    ad->SetAudioVolume(desc, type, 0);
+    EXPECT_EQ(ad->IsAbsVolumeScene(), false);
+
+    ad->SetVgsVolumeSupported(false);
+    ad->SetAudioVolume(desc, type, 0);
+    EXPECT_EQ(ad->IsAbsVolumeScene(), false);
+
+    type = STREAM_MUSIC;
+    ad->SetAudioVolume(desc, type, 0);
     EXPECT_EQ(ad->IsAbsVolumeScene(), false);
 }
 } // namespace AudioStandard
