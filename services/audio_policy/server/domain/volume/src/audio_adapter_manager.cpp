@@ -705,6 +705,12 @@ int32_t AudioAdapterManager::SetVolumeDb(std::shared_ptr<AudioDeviceDescriptor> 
     if (streamType == STREAM_VOICE_CALL_ASSISTANT) {
         volumeDb = 1.0f;
     }
+    // set voice call for sco VGS to full volume
+    AudioStreamType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
+    if (device->deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO && volumeType == STREAM_VOICE_CALL &&
+        IsVgsVolumeSupported()) {
+        volumeDb = 1.0f;
+    }
 
     DepressVolume(volumeDb, volumeLevel, streamType, device);
     AUDIO_INFO_LOG("streamType:%{public}d volumeDb:%{public}f volumeLevel:%{public}d \
