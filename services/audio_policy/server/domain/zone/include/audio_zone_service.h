@@ -107,6 +107,7 @@ public:
     void NotifyStreamSilentChange(uint32_t streamId);
     int32_t GetActiveAudioInterruptZone(int32_t &zoneId, AudioStreamType &streamType);
     AudioScene GetAudioSceneFromAllZones();
+    void ReleaseInjectInterruptByClientPid(int32_t pid);
 
 private:
     AudioZoneService() = default;

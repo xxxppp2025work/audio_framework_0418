@@ -154,6 +154,7 @@ public:
     std::future<void> stopFuture_;
 
     AudioScene GetHighestPriorityAudioSceneFromAllZones();
+    void ReleaseAudioInterruptDeviceTag(const int32_t zoneId, const std::string deviceTag);
 
 private:
     static constexpr int32_t ZONEID_DEFAULT = 0;

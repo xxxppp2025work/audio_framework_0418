@@ -3446,6 +3446,8 @@ void AudioPolicyServer::RegisteredStreamListenerClientDied(pid_t pid, pid_t uid)
         int32_t zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(uid);
         AUDIO_INFO_LOG("deactivate audio session for pid %{public}d, zoneId %{public}d", pid, zoneId);
         interruptService_->DeactivateAudioSession(zoneId, pid);
+
+        AudioZoneService::GetInstance().ReleaseInjectInterruptByClientPid(pid);
     }
 
     if (audioPolicyServerHandler_ != nullptr) {
