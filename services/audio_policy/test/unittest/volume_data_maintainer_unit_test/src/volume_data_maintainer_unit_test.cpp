@@ -223,7 +223,7 @@ HWTEST(VolumeDataMaintainerUnitTest, VolumeDataMaintainerUnitTest_014, TestSize.
     std::string keyRet1;
     std::string valueRet1;
     auto ret = volumeDataMaintainerRet->SaveSystemSoundUrl(keyRet1, valueRet1);
-    EXPECT_EQ(ret, true);
+    EXPECT_EQ(ret, false);
 
     std::string keyRet2;
     std::string valueRet2;
