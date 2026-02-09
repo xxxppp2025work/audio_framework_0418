@@ -78,7 +78,7 @@ int32_t AudioSuiteProcessNode::InitCacheLength(uint32_t needDataLength)
     algoOutPcmBuffer_.resize(resultNumber_);
     downStreamData_.resize(resultNumber_);
     cachedBuffer_.resize(resultNumber_);
-    // The buffer size is twice the maximum length of the data in the current node and the next node.
+    // The buffer size is twice the maximum length of the data in the current node and the next node
     uint32_t doubleLength = 2;
 
     for (size_t idx = 0; idx < downStreamData_.size(); ++idx) {
