@@ -5794,7 +5794,7 @@ int32_t AudioPolicyServer::GetMinVolumeDegree(int32_t volumeType, int32_t device
 
 int32_t AudioPolicyServer::UpdateSafeVolumeByStrMode()
 {
-    return volumeDegree = audioVolumeManager_.UpdateSafeVolumeByStrMode();
+    return audioVolumeManager_.UpdateSafeVolumeByStrMode();
 }
 
 bool AudioPolicyServer::IsPublishCalled() const
