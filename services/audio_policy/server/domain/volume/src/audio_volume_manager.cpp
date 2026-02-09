@@ -1410,6 +1410,22 @@ int32_t AudioVolumeManager::SetStreamMute(AudioStreamType streamType, bool mute,
 #endif
         }
     }
+    if (VolumeUtils::GetVolumeTypeFromStreamType(streamType) == STREAM_MUSIC &&
+        curOutputDeviceType == DEVICE_TYPE_NEARLINK) {
+        std::string nearLinkDevice = audioActiveDevice_.GetCurrentOutputDeviceMacAddr();
+        int32_t resultSet =
+            SleAudioDeviceManager::GetInstance().SetNearlinkDeviceMute(nearLinkDevice, streamType, mute);
+        if (resultSet == 0) {
+            audioPolicyManager_.SetAbsVolumeMute(mute);
+            Volume vol = {false, 1.0f, 0};
+            vol.isMute = mute;
+            vol.volumeInt = static_cast<uint32_t>(GetSystemVolumeLevelNoMuteState(streamType));
+            vol.volumeFloat = audioPolicyManager_.GetSystemVolumeInDbByDegree(streamType, curOutputDeviceType, mute);
+            SetSharedVolume(streamType, curOutputDeviceType, vol);
+            int32_t volumeLevel = SleAudioDeviceManager::GetInstance().GetVolumeLevelByVolumeType(streanType, desc);
+            return SleAudioDeviceManager::GetInstance().SetDeviceAbsVolume(nearLinkDevice, streanType, volumeLevel);
+        }
+    }
     result = audioPolicyManager_.SetStreamMute(streamType, mute, streamUsage, curOutputDeviceType,
         desc->networkId_);
 
@@ -1438,6 +1454,12 @@ bool AudioVolumeManager::GetStreamMute(AudioStreamType streamType, int32_t zoneI
         } else {
             return info.mute;
         }
+    }
+    if (VolumeUtils::GetVolumeTypeFromStreamType(streamType) == STREAM_MUSIC &&
+        curOutputDeviceType == DEVICE_TYPE_NEARLINK) {
+        std::string nearLinkDevice = audioActiveDevice_.GetCurrentOutputDeviceMacAddr();
+        bool muteStatus = SleAudioDeviceManager::GetInstance().GetMuteStatusByVolumeType(streamType, nearLinkDevice);
+        return muteStatus;
     }
     return audioPolicyManager_.GetStreamMute(streamType);
 }
