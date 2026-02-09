@@ -46,8 +46,8 @@ int32_t FastAudioRenderSink::Init(const IAudioSinkAttr &attr)
     int32_t ret = CreateRender();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_NOT_STARTED, "create render fail");
     ret = PrepareMmapBuffer();
-    CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, ERR_NOT_STARTED,
-        HILOG_COMM_ERROR("[Init]prepare mmap buffer fail"));
+    HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ERR_NOT_STARTED,
+        AUDIO_SILENT_SERVER_CREATE_FAIL_INIT, "[Init]prepare mmap buffer fail");
     std::vector<DeviceType> devices {static_cast<DeviceType>(attr_.deviceType)};
     // Only set device route for loopback stream to ensure low latency creation succeeds
     if (attr.isLoopback) {
