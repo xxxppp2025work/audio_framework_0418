@@ -53,6 +53,7 @@ public:
         std::shared_ptr<AudioZoneClientManager> zoneClientManager,
         AudioZoneInterruptReason reason,
         AudioFocusList injectFocusList = {});
+    static ReportItemList GetDeviceTagListByClientPid(int32_t pid);
     
     void ReportInterrupt(const string &deviceTag = "");
 

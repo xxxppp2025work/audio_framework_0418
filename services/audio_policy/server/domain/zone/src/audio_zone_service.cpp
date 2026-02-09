@@ -835,5 +835,21 @@ void AudioZoneService::NotifyStreamSilentChange(uint32_t streamId)
     CHECK_AND_RETURN_LOG(interruptService_ != nullptr, "interruptService_ is nullptr");
     interruptService_->NotifyStreamSilentChange(streamId);
 }
+
+void AudioZoneService::ReleaseInjectInterruptByClientPid(int32_t pid)
+{
+    AudioZoneInterruptReporter::ReportItemList deviceTagList =
+        AudioZoneInterruptReporter::GetDeviceTagListByClientPid(pid);
+    CHECK_AND_RETURN(deviceTagList.size() > 0);
+    std::shared_ptr<AudioInterruptService> tmp = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(zoneMutex_);
+        tmp = interruptService_;
+    }
+    CHECK_AND_RETURN_LOG(tmp != nullptr, "interruptService_ is null");
+    for (const auto &item : deviceTagList) {
+        tmp->ReleaseAudioInterruptByDeviceTag(item.first, item.second);
+    }
+}
 } // namespace AudioStandard
 } // namespace OHOS
