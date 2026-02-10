@@ -3681,6 +3681,10 @@ void AudioPolicyServer::PerStateChangeCbCustomizeCallback::PermStateChangeCallba
         if (streamSet > 0) {
             UpdateMicPrivacyByCapturerState(targetMuteState, result.tokenID, appUid);
         }
+        std::vector<uint32_t> sessionIDSet = server_->streamCollector_.GetAllCapturerSessionIDForUID(appUid);
+        for (const auto &sessionID : sessionIDSet) {
+            AudioServerProxy::GetInstance().SetLatestMuteState(sessionID, targetMuteState);
+        }
     }
 }
 
@@ -5552,6 +5556,16 @@ int32_t AudioPolicyServer::ForceVolumeKeyControlType(int32_t volumeType, int32_t
     return SUCCESS;
 }
 
+int32_t AudioPolicyServer::SetSourceOutputStreamMuteByStreamId(int32_t sessionId, bool mute)
+{
+    return audioPolicyService_.SetSourceOutputStreamMuteByStreamId(sessionId, mute);
+}
+
+int32_t AudioPolicyServer::SetSourceOutputStreamMute(int32_t uid, bool mute)
+{
+    return audioPolicyService_.SetSourceOutputStreamMute(uid, mute);
+}
+
 void AudioPolicyServer::UpdateDefaultOutputDeviceWhenStarting(const uint32_t sessionID)
 {
     audioDeviceManager_.UpdateDefaultOutputDeviceWhenStarting(sessionID);
@@ -5790,6 +5804,13 @@ int32_t AudioPolicyServer::GetMinVolumeDegree(int32_t volumeType, int32_t device
     volumeDegree = audioVolumeManager_.GetMinVolumeDegree(static_cast<AudioVolumeType>(volumeType),
         static_cast<DeviceType>(deviceType));
     return SUCCESS;
+}
+
+int32_t AudioPolicyServer::UpdateSafeVolumeByStrMode()
+{
+    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySystemPermission(), ERR_PERMISSION_DENIED,
+        "UpdateSafeVolumeByStrMode: No system permission");
+    return audioVolumeManager_.UpdateSafeVolumeByStrMode();
 }
 
 bool AudioPolicyServer::IsPublishCalled() const

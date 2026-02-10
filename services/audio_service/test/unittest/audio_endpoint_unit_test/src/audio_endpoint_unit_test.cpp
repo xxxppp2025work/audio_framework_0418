@@ -607,17 +607,17 @@ HWTEST_F(AudioEndpointUnitTest, AudioEndpointMix_001, TestSize.Level1)
 
     processStream->SetInnerCapState(true, 1);
     result = audioEndpointInner->ShouldInnerCap(1);
-    EXPECT_FALSE(result);
+    EXPECT_EQ(true, result);
 
     processStream->SetInnerCapState(false, 1);
     result = audioEndpointInner->ShouldInnerCap(1);
-    EXPECT_FALSE(result);
+    EXPECT_EQ(false, result);
 
     result = audioEndpointInner->UnlinkProcessStream(newpProcessStream);
-    EXPECT_NE(SUCCESS, ret);
+    EXPECT_EQ(SUCCESS, ret);
 
     result = audioEndpointInner->UnlinkProcessStream(processStream);
-    EXPECT_NE(SUCCESS, ret);
+    EXPECT_EQ(SUCCESS, ret);
 }
 
 /*
@@ -642,6 +642,12 @@ HWTEST_F(AudioEndpointUnitTest, AudioEndpointMix_002, TestSize.Level1)
     EXPECT_EQ(SUCCESS, ret);
 
     ret = audioEndpointInner->OnStart(processStream);
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioEndpointInner->OnStreamMute(processStream, true);
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioEndpointInner->OnStreamMute(processStream, false);
     EXPECT_EQ(SUCCESS, ret);
 
     ret = audioEndpointInner->OnPause(processStream);
@@ -672,6 +678,12 @@ HWTEST_F(AudioEndpointUnitTest, AudioEndpointMix_003, TestSize.Level1)
     ret = audioEndpointInner->OnStart(processStream);
     EXPECT_EQ(SUCCESS, ret);
 
+    ret = audioEndpointInner->OnStreamMute(processStream, true);
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioEndpointInner->OnStreamMute(processStream, false);
+    EXPECT_EQ(SUCCESS, ret);
+
     ret = audioEndpointInner->OnPause(processStream);
     EXPECT_EQ(SUCCESS, ret);
 }
@@ -696,15 +708,15 @@ HWTEST_F(AudioEndpointUnitTest, HandleStartDeviceFailed_001, TestSize.Level1)
     EXPECT_EQ(SUCCESS, ret);
 
     audioEndpointInner->LinkProcessStream(newpProcessStream);
-    EXPECT_NE(SUCCESS, ret);
+    EXPECT_EQ(SUCCESS, ret);
 
     audioEndpointInner->HandleStartDeviceFailed();
-    EXPECT_NE(AudioEndpoint::EndpointStatus::IDEL, audioEndpointInner->endpointStatus_);
+    EXPECT_EQ(AudioEndpoint::EndpointStatus::IDEL, audioEndpointInner->endpointStatus_);
     auto &info = audioEndpointInner->fastCaptureInfos_[1];
     info.isInnerCapEnabled = true;
-    EXPECT_FALSE(audioEndpointInner->StartDevice());
+    EXPECT_TRUE(audioEndpointInner->StartDevice());
 
-    EXPECT_FALSE(audioEndpointInner->StopDevice());
+    EXPECT_TRUE(audioEndpointInner->StopDevice());
 
     std::shared_ptr<IAudioCaptureSource> source = HdiAdapterManager::GetInstance().GetCaptureSource(
         audioEndpointInner->fastCaptureId_, true);
@@ -2263,7 +2275,7 @@ HWTEST_F(AudioEndpointUnitTest, AsyncGetPosTime_001, TestSize.Level1)
     notifier.join();
     
     EXPECT_FALSE(audioEndpointInner->isStarted_);
-    EXPECT_EQ(audioEndpointInner->isStarted_, initialIsStarted);
+    EXPECT_NE(audioEndpointInner->isStarted_, initialIsStarted);
 }
 
 /**

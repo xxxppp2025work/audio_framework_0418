@@ -1219,6 +1219,21 @@ void AudioDeviceManager::UpdateDeviceConnectTimestamp(AudioDeviceDescriptor &des
     }
 }
 
+bool AudioDeviceManager::TriggerDeviceInfoUpdatedCallback(AudioDeviceDescriptor &desc,
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descForCb)
+{
+    if (desc.glassesWearCount_ == AudioDeviceDescriptor::WEAR_FIRST && desc.deviceCategory_ == BT_UNWEAR_HEADPHONE) {
+        return false;
+    }
+
+    if (desc.glassesWearCount_ < AudioDeviceDescriptor::WEAR_AGAIN) {
+        AudioDeviceStatus::GetInstance().TriggerDeviceInfoUpdatedCallback(descForCb);
+        return true;
+    }
+
+    return false;
+}
+
 bool AudioDeviceManager::UpdateDeviceCategory(const std::shared_ptr<AudioDeviceDescriptor> &devDesc)
 {
     bool updateFlag = false;
@@ -1239,9 +1254,7 @@ bool AudioDeviceManager::UpdateDeviceCategory(const std::shared_ptr<AudioDeviceD
                 AddBtToOtherList(desc);
             }
 
-            if (desc->glassesWearCount_ < AudioDeviceDescriptor::WEAR_AGAIN) {
-                AudioDeviceStatus::GetInstance().TriggerDeviceInfoUpdatedCallback(descForCb);
-            }
+            TriggerDeviceInfoUpdatedCallback(*desc, descForCb);
         }
         updateFlag = true;
     }
@@ -1863,7 +1876,7 @@ int32_t AudioDeviceManager::GetDevicePriority(const std::shared_ptr<AudioDeviceD
 
 bool AudioDeviceManager::IsDeviceAvailable(const std::shared_ptr<AudioDeviceDescriptor> &desc)
 {
-    if (!desc->exceptionFlag_ && desc->isEnable_ &&
+    if (desc != nullptr && !desc->exceptionFlag_ && desc->isEnable_ &&
         (desc->deviceType_ != DEVICE_TYPE_BLUETOOTH_SCO ||
         desc->connectState_ != SUSPEND_CONNECTED) &&
         desc->connectState_ != VIRTUAL_CONNECTED) {
