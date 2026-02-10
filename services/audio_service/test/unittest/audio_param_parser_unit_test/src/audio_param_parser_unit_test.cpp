@@ -15,7 +15,7 @@
 
 #include "audio_param_parser_unit_test.h"
 #include "gtest/gtest.h"
-#include "audio_info.h"  
+#include "audio_info.h"
 
 using namespace testing;
 namespace OHOS {
