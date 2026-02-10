@@ -79,6 +79,8 @@ public:
     bool IsEmpty();
     std::shared_ptr<AudioDeviceDescriptor> GetDeviceByDeviceType(DeviceType type,
         std::string networkId = LOCAL_NETWORK_ID);
+    void GetAllOutputDeviceTypes(std::unordered_set<DeviceType>& deviceTypes);
+    void GetAllOutputDevices(std::vector<std::shared_ptr<AudioDeviceDescriptor>>& devices);
 private:
     AudioConnectedDevice() {}
     ~AudioConnectedDevice() {}

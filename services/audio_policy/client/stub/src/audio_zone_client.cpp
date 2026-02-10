@@ -72,26 +72,36 @@ void AudioZoneClient::RemoveAudioZoneChangeCallback(int32_t zoneId)
     audioZoneChangeCallbackMap_.erase(zoneId);
 }
 
-int32_t AudioZoneClient::AddAudioZoneVolumeProxy(int32_t zoneId,
+int32_t AudioZoneClient::AddAudioZoneVolumeProxy(int32_t zoneId, DeviceType deviceType,
     const std::shared_ptr<AudioZoneVolumeProxy> &proxy)
 {
     std::lock_guard<std::mutex> lk(audioZoneVolumeProxyMutex_);
     if (audioZoneVolumeProxyMap_.find(zoneId) == audioZoneVolumeProxyMap_.end()) {
-        int32_t result = AudioPolicyManager::GetInstance().EnableSystemVolumeProxy(zoneId, true);
+        int32_t result = AudioPolicyManager::GetInstance().EnableSystemVolumeProxy(zoneId, deviceType, true);
         CHECK_AND_RETURN_RET_LOG(result == SUCCESS, ERR_OPERATION_FAILED,
             "EnableSystemVolumeProxy result:%{public}d", result);
     }
     audioZoneVolumeProxyMap_[zoneId] = proxy;
+    audioZoneVolumeProxyDeviceTypeMap_[zoneId].insert(deviceType);
     return SUCCESS;
 }
 
-void AudioZoneClient::RemoveAudioZoneVolumeProxy(int32_t zoneId)
+void AudioZoneClient::RemoveAudioZoneVolumeProxy(int32_t zoneId, DeviceType deviceType)
 {
     std::lock_guard<std::mutex> lk(audioZoneVolumeProxyMutex_);
     CHECK_AND_RETURN_LOG(audioZoneVolumeProxyMap_.find(zoneId) != audioZoneVolumeProxyMap_.end(),
         "audioZoneVolumeProxyMap_ not find zoneId.");
-    AudioPolicyManager::GetInstance().EnableSystemVolumeProxy(zoneId, false);
-    audioZoneVolumeProxyMap_.erase(zoneId);
+    CHECK_AND_RETURN_LOG(audioZoneVolumeProxyDeviceTypeMap_.find(zoneId) != audioZoneVolumeProxyDeviceTypeMap_.end(),
+        "audioZoneVolumeProxyDeviceTypeMap_ not find zoneId.");
+    CHECK_AND_RETURN_LOG(audioZoneVolumeProxyDeviceTypeMap_[zoneId].find(deviceType) !=
+        audioZoneVolumeProxyDeviceTypeMap_[zoneId].end(),
+        "audioZoneVolumeProxyDeviceTypeMap_[zoneId] not find deviceType.");
+    AudioPolicyManager::GetInstance().EnableSystemVolumeProxy(zoneId, deviceType, false);
+    audioZoneVolumeProxyDeviceTypeMap_[zoneId].erase(deviceType);
+    if (audioZoneVolumeProxyDeviceTypeMap_[zoneId].empty()) {
+        audioZoneVolumeProxyDeviceTypeMap_.erase(zoneId);
+        audioZoneVolumeProxyMap_.erase(zoneId);
+    }
 }
 
 int32_t AudioZoneClient::AddAudioInterruptCallback(int32_t zoneId,
@@ -242,8 +252,8 @@ int32_t AudioZoneClient::OnInterruptEvent(int32_t zoneId, const std::string &dev
     return SUCCESS;
 }
 
-int32_t AudioZoneClient::SetSystemVolume(int32_t zoneId, int32_t volumeType,
-    int32_t volumeLevel, int32_t volumeFlag)
+int32_t AudioZoneClient::SetSystemVolume(int32_t zoneId, int32_t deviceType, int32_t volumeType,
+    int32_t volumeLevel)
 {
     std::lock_guard<std::mutex> lk(audioZoneVolumeProxyMutex_);
     CHECK_AND_RETURN_RET_LOG(audioZoneVolumeProxyMap_.find(zoneId) != audioZoneVolumeProxyMap_.end(),
@@ -251,8 +261,8 @@ int32_t AudioZoneClient::SetSystemVolume(int32_t zoneId, int32_t volumeType,
     CHECK_AND_RETURN_RET_LOG(audioZoneVolumeProxyMap_[zoneId] != nullptr,
         ERR_OPERATION_FAILED, "audioZoneVolumeProxy is nullptr, zoneId %{public}d.", zoneId);
 
-    audioZoneVolumeProxyMap_[zoneId]->SetSystemVolume(static_cast<AudioVolumeType>(volumeType),
-        volumeLevel);
+    audioZoneVolumeProxyMap_[zoneId]->SetSystemVolume(static_cast<DeviceType>(deviceType),
+        static_cast<AudioVolumeType>(volumeType), volumeLevel);
     return SUCCESS;
 }
 

@@ -50,6 +50,7 @@ private:
         std::unordered_map<int32_t, std::shared_ptr<AudioZoneChangeCallback>> audioZoneChangeCallbackMap_;
         mutable std::mutex audioZoneChangeMutex_;
         std::unordered_map<int32_t, std::shared_ptr<AudioZoneVolumeProxy>> audioZoneVolumeProxyMap_;
+        std::unordered_map<int32_t, std::unordered_set<DeviceType>> audioZoneVolumeProxyDeviceTypeMap_;
         mutable std::mutex audioZoneVolumeProxyMutex_;
         std::unordered_map<std::string, std::shared_ptr<AudioZoneInterruptCallback>> audioZoneInterruptCallbackMap_;
         mutable std::mutex audioZoneInterruptMutex_;

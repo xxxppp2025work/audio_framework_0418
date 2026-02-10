@@ -49,6 +49,7 @@ AudioVolumeParser::AudioVolumeParser()
         {"ANNOUNCEMENT", STREAM_ANNOUNCEMENT},
         {"EMERGENCY", STREAM_EMERGENCY}
 #endif
+        {"NAVIGATION", STREAM_NAVIGATION}
     };
 
     audioDeviceMap_ = {
