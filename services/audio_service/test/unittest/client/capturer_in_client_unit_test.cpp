@@ -2065,7 +2065,7 @@ HWTEST(CapturerInClientUnitTest, IsRestoreNeeded_001, TestSize.Level4)
     ASSERT_TRUE(testCapturerClient != nullptr);
     ASSERT_TRUE(testCapturerClient->clientBuffer_ != nullptr);
     auto basicBufferInfo = testCapturerClient->clientBuffer_->ohAudioBufferBase_.basicBufferInfo_;
-    ASSERT_TRUE( basicBufferInfo != nullptr);
+    ASSERT_TRUE(basicBufferInfo != nullptr);
     basicBufferInfo->restoreStatus.store(NO_NEED_FOR_RESTORE);
     EXPECT_EQ(testCapturerClient->IsRestoreNeeded(), false);
 
