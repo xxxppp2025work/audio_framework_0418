@@ -6,3 +6,7 @@ tags*
 
 out/
 build/
+
+.gitignore
+*.log
+.opencode*
