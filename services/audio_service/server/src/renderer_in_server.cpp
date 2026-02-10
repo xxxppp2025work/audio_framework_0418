@@ -1559,8 +1559,8 @@ int32_t RendererInServer::Release(bool isSwitchStream)
     }
 
     ret = CoreServiceHandler::GetInstance().UpdateSessionOperation(streamIndex_, SESSION_OPERATION_RELEASE);
-    CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, ret,
-        HILOG_COMM_ERROR("[Release]Policy remove client failed, reason: %{public}d", ret));
+    HILOG_EVENT_AND_RETURN_RET(ret == SUCCESS, ret,
+        AUDIO_SILENT_SERVER_CREATE_FAIL_RELEASE, "[Release]Policy remove client failed, reason: %{public}d", ret);
 
     RemoveIdForInjector();
     if (status_ != I_STATUS_STOPPING &&

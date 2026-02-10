@@ -679,13 +679,13 @@ int32_t AudioCoreService::StartClient(uint32_t sessionId)
     CheckAndSleepBeforeRingDualDeviceSet(streamDesc);
     pipeManager_->StartClient(sessionId);
 
-    CHECK_AND_CALL_FUNC_RETURN_RET(!streamDesc->newDeviceDescs_.empty(), ERR_INVALID_PARAM,
-        HILOG_COMM_ERROR("[StartClient]newDeviceDescs_ is empty"));
+    HILOG_EVENT_AND_RETURN_RET(!streamDesc->newDeviceDescs_.empty(), ERR_INVALID_PARAM,
+        AUDIO_SILENT_POLICY_START_FAIL_STARTCLIENT, "[StartClient]newDeviceDescs_ is empty");
 
     // [Capturer NOTE 1.0] be careful device may be changed.
     std::shared_ptr<AudioDeviceDescriptor> deviceDesc = streamDesc->GetMainNewDeviceDesc();
-    CHECK_AND_CALL_FUNC_RETURN_RET(deviceDesc, ERR_NULL_POINTER,
-        HILOG_COMM_ERROR("[StartClient]deviceDesc is nullptr"));
+    HILOG_EVENT_AND_RETURN_RET(deviceDesc, ERR_NULL_POINTER,
+        AUDIO_SILENT_POLICY_START_FAIL_STARTCLIENT, "[StartClient]deviceDesc is nullptr");
     
     // Update a2dp offload flag for update active route, if a2dp offload flag is not true, audioserver
     // will reset a2dp device to none.
