@@ -201,7 +201,7 @@ HWTEST_F(CapturerInServerSecondUnitTest, CapturerInServerSecondUnitTest_006, Tes
     std::shared_ptr<IStreamListener> iStreamListener_ = std::make_shared<ConcreteIStreamListener>();
     std::weak_ptr<IStreamListener> streamListener = iStreamListener_;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     capturerInServer_->status_ = I_STATUS_FLUSHING_WHEN_PAUSED;
     capturerInServer_->OnStatusUpdate(IOperation::OPERATION_FLUSHED);
     ASSERT_NE(capturerInServer_, nullptr);
@@ -219,7 +219,7 @@ HWTEST_F(CapturerInServerSecondUnitTest, CapturerInServerSecondUnitTest_007, Tes
     std::shared_ptr<IStreamListener> iStreamListener_ = std::make_shared<ConcreteIStreamListener>();
     std::weak_ptr<IStreamListener> streamListener = iStreamListener_;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     capturerInServer_->status_ = I_STATUS_FLUSHING_WHEN_STOPPED;
     capturerInServer_->OnStatusUpdate(IOperation::OPERATION_FLUSHED);
     EXPECT_NE(capturerInServer_, nullptr);
@@ -801,7 +801,7 @@ HWTEST_F(CapturerInServerSecondUnitTest, RebuildCaptureInjector_001, TestSize.Le
     processConfig.capturerInfo.sourceType = SOURCE_TYPE_VOICE_COMMUNICATION;
     std::weak_ptr<IStreamListener> streamListener;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     capturerInServer_->RebuildCaptureInjector();
 }
 
@@ -817,7 +817,7 @@ HWTEST_F(CapturerInServerSecondUnitTest, RebuildCaptureInjector_002, TestSize.Le
     processConfig.capturerInfo.sourceType = SOURCE_TYPE_VOICE_CALL;
     std::weak_ptr<IStreamListener> streamListener;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     capturerInServer_->RebuildCaptureInjector();
 }
 
@@ -832,7 +832,7 @@ HWTEST_F(CapturerInServerSecondUnitTest, OnStatusUpdate_001, TestSize.Level1)
     AudioProcessConfig processConfig;
     std::weak_ptr<IStreamListener> streamListener;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     capturerInServer_->status_ = I_STATUS_RELEASED;
 
     capturerInServer_->OnStatusUpdate(OPERATION_STARTED);
@@ -851,7 +851,7 @@ HWTEST_F(CapturerInServerSecondUnitTest, OnStatusUpdate_002, TestSize.Level1)
     AudioProcessConfig processConfig;
     std::weak_ptr<IStreamListener> streamListener;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     capturerInServer_->status_ = I_STATUS_STARTED;
 
     capturerInServer_->OnStatusUpdate(static_cast<IOperation>(999));
@@ -870,7 +870,7 @@ HWTEST_F(CapturerInServerSecondUnitTest, StopSession_001, TestSize.Level3)
     AudioProcessConfig processConfig;
     std::weak_ptr<IStreamListener> streamListener;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     uint32_t totalSizeInFrame = 10;
     uint32_t spanSizeInFrame = 10;
     uint32_t byteSizePerFrame = 10;
@@ -893,7 +893,7 @@ HWTEST_F(CapturerInServerSecondUnitTest, ResolveBufferBaseAndGetServerSpanSize_0
     AudioProcessConfig processConfig;
     std::weak_ptr<IStreamListener> streamListener;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     std::shared_ptr<OHAudioBufferBase> buffer;
     uint32_t spanSizeInFrame = 1;
     uint64_t engineTotalSizeInFrame = 1;
@@ -1101,7 +1101,7 @@ HWTEST_F(CapturerInServerSecondUnitTest, OnReadData_003, TestSize.Level4)
     AudioProcessConfig processConfig;
     std::weak_ptr<IStreamListener> streamListener;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     const size_t testDataSize = 1000;
     auto testData = std::make_unique<int8_t[]>(testDataSize);
  
@@ -1120,7 +1120,7 @@ HWTEST_F(CapturerInServerSecondUnitTest, OnReadData_004, TestSize.Level1)
     AudioProcessConfig processConfig;
     std::weak_ptr<IStreamListener> streamListener;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     size_t length = 0;
     bool currentStatus = false;
     int32_t result = capturerInServer_->OnReadData(length);
@@ -1139,7 +1139,7 @@ HWTEST_F(CapturerInServerSecondUnitTest, OnReadData_005, TestSize.Level4)
     AudioProcessConfig processConfig;
     std::weak_ptr<IStreamListener> streamListener;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     size_t length = 0;
     bool currentStatus = true;
     int32_t result = capturerInServer_->OnReadData(length);
@@ -1158,7 +1158,7 @@ HWTEST_F(CapturerInServerSecondUnitTest, RequestUserPrivacyAuthority_001, TestSi
     AudioProcessConfig processConfig;
     std::weak_ptr<IStreamListener> streamListener;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     int32_t result = capturerInServer_->RequestUserPrivacyAuthority();
     EXPECT_EQ(result, ERR_OPERATION_FAILED);
 }

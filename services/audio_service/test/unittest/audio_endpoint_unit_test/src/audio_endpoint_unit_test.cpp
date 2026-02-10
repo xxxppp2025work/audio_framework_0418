@@ -129,7 +129,7 @@ static std::shared_ptr<AudioEndpointInner> CreateOutputEndpointInner(AudioEndpoi
     deviceInfo.networkId_ = LOCAL_NETWORK_ID;
     std::shared_ptr<AudioEndpointInner> audioEndpointInner =
         CreateEndpointInner(type, AUDIO_ENDPOINT_ID, config, deviceInfo, audioStreamInfo);
-    ASSERT_NE(nullptr, audioEndpointInner);
+    EXPECT_NE(nullptr, audioEndpointInner);
     EXPECT_NE(HDI_INVALID_ID, audioEndpointInner->fastRenderId_);
 
     return audioEndpointInner;

@@ -143,26 +143,26 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_001, TestSize.Level1
 
     capturerInServer_->audioServerBuffer_ = nullptr;
     capturerInServer_->ConfigServerBuffer();
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
 
     capturerInServer_->totalSizeInFrame_ = 0;
     capturerInServer_->ConfigServerBuffer();
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
 
     capturerInServer_->totalSizeInFrame_ = 10;
     capturerInServer_->spanSizeInFrame_ = 0;
     capturerInServer_->ConfigServerBuffer();
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
 
     capturerInServer_->totalSizeInFrame_ = 10;
     capturerInServer_->spanSizeInFrame_ = 5;
     capturerInServer_->ConfigServerBuffer();
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
 
     capturerInServer_->totalSizeInFrame_ = 10;
     capturerInServer_->spanSizeInFrame_ = 3;
     capturerInServer_->ConfigServerBuffer();
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
 }
 
 /**
@@ -182,11 +182,11 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_002, TestSize.Level1
     capturerInServer_->stream_ = std::make_shared<PaCapturerStreamImpl>(paStream,
         processConfig, mainloop);
     capturerInServer_->ConfigServerBuffer();
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
 
     capturerInServer_->spanSizeInFrame_ = 10;
     capturerInServer_->ConfigServerBuffer();
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
 }
 
 /**
@@ -211,7 +211,7 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_003, TestSize.Level1
         spanSizeInFrame, byteSizePerFrame);
     capturerInServer_->audioServerBuffer_->spanBasicInfo_.spanConut_ = 5;
     capturerInServer_->InitBufferStatus();
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
 }
 
 /**
@@ -228,20 +228,20 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_004, TestSize.Level1
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
     capturerInServer_->status_ = I_STATUS_RELEASED;
     capturerInServer_->OnStatusUpdate(IOperation::OPERATION_DRAINED);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
 
     capturerInServer_->status_ = I_STATUS_IDLE;
     capturerInServer_->OnStatusUpdate(IOperation::OPERATION_UNDERFLOW);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
 
     capturerInServer_->OnStatusUpdate(IOperation::OPERATION_STARTED);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
 
     capturerInServer_->OnStatusUpdate(IOperation::OPERATION_PAUSED);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
 
     capturerInServer_->OnStatusUpdate(IOperation::OPERATION_STOPPED);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
 }
 
 /**
@@ -257,11 +257,11 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_005, TestSize.Level1
     std::weak_ptr<IStreamListener> streamListener = iStreamListener_;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
     capturerInServer_->OnStatusUpdate(IOperation::OPERATION_FLUSHED);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
 
     capturerInServer_->status_ = I_STATUS_FLUSHING_WHEN_STARTED;
     capturerInServer_->OnStatusUpdate(IOperation::OPERATION_FLUSHED);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
 }
 
 /**
@@ -278,7 +278,7 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_006, TestSize.Level1
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
     capturerInServer_->status_ = I_STATUS_FLUSHING_WHEN_PAUSED;
     capturerInServer_->OnStatusUpdate(IOperation::OPERATION_FLUSHED);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
 }
 
 /**
@@ -295,7 +295,7 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_007, TestSize.Level1
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
     capturerInServer_->status_ = I_STATUS_FLUSHING_WHEN_STOPPED;
     capturerInServer_->OnStatusUpdate(IOperation::OPERATION_FLUSHED);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
 }
 
 /**
@@ -360,7 +360,7 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_009, TestSize.Level1
     capturerInServer_->muteFlag_.store(true);
     AudioDump::GetInstance().GetVersionType() = DumpFileUtil::BETA_VERSION;
     capturerInServer_->ReadData(length);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
 }
 
 /**
@@ -380,7 +380,7 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_010, TestSize.Level1
 
     std::weak_ptr<IStreamListener> streamListener;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     capturerInServer_->stream_ = std::make_shared<PaCapturerStreamImpl>(stream,
         processConfig, mainloop);
     capturerInServer_->status_ = I_STATUS_FLUSHING_WHEN_STARTED;
@@ -390,17 +390,17 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_010, TestSize.Level1
     capturerInServer_->status_ = I_STATUS_IDLE;
     capturerInServer_->Start();
     capturerInServer_->Stop();
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
 
     capturerInServer_->status_ = I_STATUS_PAUSED;
     capturerInServer_->Start();
     capturerInServer_->Stop();
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
 
     capturerInServer_->status_ = I_STATUS_STOPPED;
     capturerInServer_->Start();
     capturerInServer_->Stop();
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
 }
 
 /**
@@ -417,20 +417,20 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_011, TestSize.Level1
     std::weak_ptr<IStreamListener> streamListener;
 
     PaAdapterManager *adapterManager = new PaAdapterManager(DUP_PLAYBACK);
-    ASSERT_TURE(adapterManager != nullptr);
+    ASSERT_TRUE(adapterManager != nullptr);
     adapterManager->InitPaContext();
     pa_threaded_mainloop *mainloop = pa_threaded_mainloop_new();
     uint32_t sessionId = 123456;
     pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
 
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     capturerInServer_->stream_ = std::make_shared<PaCapturerStreamImpl>(stream,
         processConfig, mainloop);
     capturerInServer_->status_ = I_STATUS_IDLE;
     capturerInServer_->Start();
     capturerInServer_->Stop();
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
 }
 
 /**
@@ -448,20 +448,20 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_012, TestSize.Level1
     std::weak_ptr<IStreamListener> streamListener;
 
     PaAdapterManager *adapterManager = new PaAdapterManager(DUP_PLAYBACK);
-    ASSERT_TURE(adapterManager != nullptr);
+    ASSERT_TRUE(adapterManager != nullptr);
     adapterManager->InitPaContext();
     pa_threaded_mainloop *mainloop = pa_threaded_mainloop_new();
     uint32_t sessionId = 123456;
     pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
 
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     capturerInServer_->stream_ = std::make_shared<PaCapturerStreamImpl>(stream,
         processConfig, mainloop);
     capturerInServer_->status_ = I_STATUS_IDLE;
     capturerInServer_->Start();
     capturerInServer_->Stop();
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
 }
 
 /**
@@ -490,7 +490,7 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_013, TestSize.Level1
     capturerInServer_->status_ = I_STATUS_IDLE;
     capturerInServer_->Start();
     capturerInServer_->Stop();
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
 }
 
 /**
@@ -521,7 +521,7 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_014, TestSize.Level1
     capturerInServer_->recorderDfx_ = std::make_unique<RecorderDfxWriter>(processConfig.appInfo, 0);
     capturerInServer_->Start();
     capturerInServer_->Stop();
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
 }
 
 /**
@@ -536,14 +536,14 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_015, TestSize.Level1
     std::weak_ptr<IStreamListener> streamListener;
 
     PaAdapterManager *adapterManager = new PaAdapterManager(DUP_PLAYBACK);
-    ASSERT_TURE(adapterManager != nullptr);
+    ASSERT_TRUE(adapterManager != nullptr);
     adapterManager->InitPaContext();
     pa_threaded_mainloop *mainloop = pa_threaded_mainloop_new();
     uint32_t sessionId = 123456;
     pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
 
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     capturerInServer_->stream_ = std::make_shared<PaCapturerStreamImpl>(stream,
         processConfig, mainloop);
     capturerInServer_->status_ = I_STATUS_STARTING;
@@ -552,12 +552,12 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_015, TestSize.Level1
 
     capturerInServer_->status_ = I_STATUS_STARTED;
     result = capturerInServer_->Pause();
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
 
     capturerInServer_->status_ = I_STATUS_STARTED;
     capturerInServer_->needCheckBackground_ = true;
     result = capturerInServer_->Pause();
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
 }
 
 /**
@@ -575,7 +575,7 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_016, TestSize.Level1
 
     AudioProcessConfig processConfig = GetInnerCapConfig();
     PaAdapterManager *adapterManager = new PaAdapterManager(DUP_PLAYBACK);
-    ASSERT_TURE(adapterManager != nullptr);
+    ASSERT_TRUE(adapterManager != nullptr);
     adapterManager->InitPaContext();
     pa_threaded_mainloop *mainloop = pa_threaded_mainloop_new();
     uint32_t sessionId = 123456;
@@ -609,7 +609,7 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_017, TestSize.Level1
 
     AudioProcessConfig processConfig = GetInnerCapConfig();
     PaAdapterManager *adapterManager = new PaAdapterManager(DUP_PLAYBACK);
-    ASSERT_TURE(adapterManager != nullptr);
+    ASSERT_TRUE(adapterManager != nullptr);
     adapterManager->InitPaContext();
     pa_threaded_mainloop *mainloop = pa_threaded_mainloop_new();
     uint32_t sessionId = 123456;
@@ -622,11 +622,11 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_017, TestSize.Level1
         totalSizeInFrame, spanSizeInFrame, byteSizePerFrame);
     capturerInServer_->status_ = I_STATUS_PAUSED;
     capturerInServer_->Flush();
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
 
     capturerInServer_->status_ = I_STATUS_STOPPED;
     capturerInServer_->Flush();
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
 }
 
 /**
@@ -641,7 +641,7 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_018, TestSize.Level1
     std::weak_ptr<IStreamListener> streamListener;
 
     PaAdapterManager *adapterManager = new PaAdapterManager(DUP_PLAYBACK);
-    ASSERT_TURE(adapterManager != nullptr);
+    ASSERT_TRUE(adapterManager != nullptr);
     adapterManager->InitPaContext();
     pa_threaded_mainloop *mainloop = pa_threaded_mainloop_new();
     uint32_t sessionId = 123456;
@@ -717,7 +717,7 @@ HWTEST_F(CapturerInServerUnitTest, UpdatePlaybackCaptureConfigInLegacy_001, Test
     processConfig.innerCapMode = MODERN_INNER_CAP;
     processConfig.capturerInfo.sourceType = SOURCE_TYPE_PLAYBACK_CAPTURE;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     int32_t result = capturerInServer_->UpdatePlaybackCaptureConfigInLegacy(config);
     EXPECT_EQ(result, SUCCESS);
 }
@@ -736,7 +736,7 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_021, TestSize.Level1
     processConfig.innerCapMode = MODERN_INNER_CAP;
     processConfig.capturerInfo.sourceType = SOURCE_TYPE_PLAYBACK_CAPTURE;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     int32_t result = capturerInServer_->UpdatePlaybackCaptureConfig(config);
     EXPECT_EQ(result, SUCCESS);
 }
@@ -755,7 +755,7 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_022, TestSize.Level1
     processConfig.innerCapMode = LEGACY_INNER_CAP;
     processConfig.capturerInfo.sourceType = SOURCE_TYPE_PLAYBACK_CAPTURE;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     int32_t result = capturerInServer_->UpdatePlaybackCaptureConfig(config);
     EXPECT_EQ(result, SUCCESS);
 }
@@ -775,7 +775,7 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_023, TestSize.Level1
     processConfig.capturerInfo.sourceType = SOURCE_TYPE_PLAYBACK_CAPTURE;
     config.filterOptions.usages.push_back(StreamUsage::STREAM_USAGE_UNKNOWN);
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     int32_t result = capturerInServer_->UpdatePlaybackCaptureConfig(config);
     EXPECT_EQ(result, SUCCESS);
 }
@@ -794,7 +794,7 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_024, TestSize.Level1
     processConfig.capturerInfo.sourceType = SOURCE_TYPE_PLAYBACK_CAPTURE;
     config.filterOptions.usages.push_back(StreamUsage::STREAM_USAGE_VOICE_COMMUNICATION);
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     int32_t result = capturerInServer_->UpdatePlaybackCaptureConfig(config);
     EXPECT_EQ(result, ERR_PERMISSION_DENIED);
 }
@@ -813,7 +813,7 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_025, TestSize.Level1
     AudioProcessConfig processConfig;
     std::weak_ptr<IStreamListener> streamListener;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     capturerInServer_->status_ = I_STATUS_STOPPED;
     int32_t result = capturerInServer_->GetAudioTime(framePos, timestamp);
     EXPECT_EQ(result, ERR_ILLEGAL_STATE);
@@ -833,7 +833,7 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_026, TestSize.Level1
     processConfig.capturerInfo.sourceType = SOURCE_TYPE_PLAYBACK_CAPTURE;
     processConfig.innerCapMode =LEGACY_MUTE_CAP;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     capturerInServer_->spanSizeInBytes_ = 1;
     int32_t result = capturerInServer_->InitCacheBuffer(targetSize);
     EXPECT_EQ(result, SUCCESS);
@@ -853,7 +853,7 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_027, TestSize.Level1
     processConfig.capturerInfo.sourceType = SOURCE_TYPE_PLAYBACK_CAPTURE;
     processConfig.innerCapMode =LEGACY_INNER_CAP;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     capturerInServer_->spanSizeInBytes_ = 1;
     int32_t result = capturerInServer_->InitCacheBuffer(targetSize);
     EXPECT_EQ(result, SUCCESS);
@@ -873,7 +873,7 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_028, TestSize.Level1
     processConfig.capturerInfo.sourceType = SOURCE_TYPE_VOICE_RECOGNITION;
     processConfig.innerCapMode =LEGACY_MUTE_CAP;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     capturerInServer_->spanSizeInBytes_ = 1;
     int32_t result = capturerInServer_->InitCacheBuffer(targetSize);
     EXPECT_EQ(result, SUCCESS);
@@ -893,7 +893,7 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_029, TestSize.Level1
     processConfig.capturerInfo.sourceType = SOURCE_TYPE_VOICE_RECOGNITION;
     processConfig.innerCapMode =LEGACY_INNER_CAP;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     capturerInServer_->spanSizeInBytes_ = 1;
     int32_t result = capturerInServer_->InitCacheBuffer(targetSize);
     EXPECT_EQ(result, SUCCESS);
@@ -912,7 +912,7 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_030, TestSize.Level1
     AudioProcessConfig processConfig;
     std::weak_ptr<IStreamListener> streamListener;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     capturerInServer_->ringCache_ = std::make_unique<AudioRingCache>(cacheSize);
     capturerInServer_->spanSizeInBytes_ = 1;
     int32_t result = capturerInServer_->InitCacheBuffer(targetSize);
@@ -930,7 +930,7 @@ HWTEST_F(CapturerInServerUnitTest, DrainAudioBuffer_001, TestSize.Level1)
     AudioProcessConfig processConfig;
     std::weak_ptr<IStreamListener> streamListener;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     int32_t result = capturerInServer_->DrainAudioBuffer();
     EXPECT_EQ(result, SUCCESS);
 }
@@ -946,7 +946,7 @@ HWTEST_F(CapturerInServerUnitTest, ResolveBuffer_001, TestSize.Level1)
     AudioProcessConfig processConfig;
     std::weak_ptr<IStreamListener> streamListener;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     std::shared_ptr<OHAudioBuffer> buffer;
     int32_t result = capturerInServer_->ResolveBuffer(buffer);
     EXPECT_EQ(result, SUCCESS);
@@ -963,7 +963,7 @@ HWTEST_F(CapturerInServerUnitTest, OnReadData_001, TestSize.Level1)
     AudioProcessConfig processConfig;
     std::weak_ptr<IStreamListener> streamListener;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     size_t length = 0;
     int32_t result = capturerInServer_->OnReadData(length);
     EXPECT_EQ(result, SUCCESS);
@@ -980,7 +980,7 @@ HWTEST_F(CapturerInServerUnitTest, HandleOperationFlushed_001, TestSize.Level1)
     AudioProcessConfig processConfig;
     std::weak_ptr<IStreamListener> streamListener;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
 
     capturerInServer_->status_ = I_STATUS_FLUSHING_WHEN_STARTED;
     capturerInServer_->HandleOperationFlushed();
@@ -1009,7 +1009,7 @@ HWTEST_F(CapturerInServerUnitTest, GetLastAudioDuration_001, TestSize.Level1)
     AudioProcessConfig processConfig;
     std::weak_ptr<IStreamListener> streamListener;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
 
     capturerInServer_->lastStopTime_ = 1;
     capturerInServer_->lastStartTime_ = 2;
@@ -1036,14 +1036,14 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_031, TestSize.Level1
 
     AudioProcessConfig processConfig = GetInnerCapConfig();
     PaAdapterManager *adapterManager = new PaAdapterManager(DUP_PLAYBACK);
-    ASSERT_TURE(adapterManager != nullptr);
+    ASSERT_TRUE(adapterManager != nullptr);
     adapterManager->InitPaContext();
     pa_threaded_mainloop *mainloop = pa_threaded_mainloop_new();
     uint32_t sessionId = 123456;
     pa_stream *stream = adapterManager->InitPaStream(processConfig, sessionId, false);
 
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     capturerInServer_->stream_ = std::make_shared<PaCapturerStreamImpl>(stream,
         processConfig, mainloop);
     capturerInServer_->audioServerBuffer_ = std::make_shared<OHAudioBuffer>(AudioBufferHolder::AUDIO_CLIENT,
@@ -1070,7 +1070,7 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_032, TestSize.Level1
     AudioProcessConfig processConfig;
     std::weak_ptr<IStreamListener> streamListener;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     capturerInServer_->status_ = I_STATUS_STARTING;
 
     pa_stream *paStream = nullptr;
@@ -1150,7 +1150,7 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_034, TestSize.Level1
 
     std::weak_ptr<IStreamListener> streamListener;
     auto capturerInServer = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     capturerInServer->audioServerBuffer_ = nullptr;
     capturerInServer->stream_ = std::make_shared<ICapturerStreamTest1>();
     ASSERT_NE(capturerInServer->stream_, nullptr);
@@ -1172,7 +1172,7 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_035, TestSize.Level1
 
     std::weak_ptr<IStreamListener> streamListener;
     auto capturerInServer = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     capturerInServer->audioServerBuffer_ = nullptr;
     capturerInServer->stream_ = std::make_shared<ICapturerStreamTest2>();
     ASSERT_NE(capturerInServer->stream_, nullptr);
@@ -1195,7 +1195,7 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_036, TestSize.Level1
     AudioProcessConfig processConfig;
     pa_threaded_mainloop *mainloop = pa_threaded_mainloop_new();
     PaAdapterManager *adapterManager = new PaAdapterManager(DUP_PLAYBACK);
-    ASSERT_TURE(adapterManager != nullptr);
+    ASSERT_TRUE(adapterManager != nullptr);
     adapterManager->InitPaContext();
     uint32_t sessionId = 123456;
     pa_stream *paStream = adapterManager->InitPaStream(processConfig, sessionId, false);
@@ -1203,12 +1203,12 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_036, TestSize.Level1
     std::shared_ptr<IStreamListener> iStreamListener_ = std::make_shared<ConcreteIStreamListener>();
     std::weak_ptr<IStreamListener> streamListener = iStreamListener_;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     capturerInServer_->audioServerBuffer_ = std::make_shared<OHAudioBuffer>(AudioBufferHolder::AUDIO_CLIENT,
         totalSizeInFrame, spanSizeInFrame, byteSizePerFrame);
     capturerInServer_->stream_ = std::make_shared<PaCapturerStreamImpl>(paStream,
         processConfig, mainloop);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
 
     auto ret = capturerInServer_->Init();
     EXPECT_EQ(ret, ERR_OPERATION_FAILED);
@@ -1310,7 +1310,7 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_040, TestSize.Level1
     processConfig.capturerInfo.sourceType = SOURCE_TYPE_PLAYBACK_CAPTURE;
     processConfig.innerCapMode = INVALID_CAP_MODE;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     capturerInServer_->status_ = I_STATUS_RELEASING;
     capturerInServer_->needCheckBackground_ = true;
     auto result = capturerInServer_->Release();
@@ -1330,7 +1330,7 @@ HWTEST_F(CapturerInServerUnitTest, CapturerInServerUnitTest_041, TestSize.Level1
     AudioProcessConfig processConfig;
     std::weak_ptr<IStreamListener> streamListener;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     capturerInServer_->ringCache_ = std::make_unique<AudioRingCache>(cacheSize);
     capturerInServer_->spanSizeInBytes_ = 1;
     int32_t result = capturerInServer_->InitCacheBuffer(targetSize);
@@ -1396,7 +1396,7 @@ HWTEST_F(CapturerInServerUnitTest, OnStatusUpdate_001, TestSize.Level1)
     AudioProcessConfig processConfig;
     std::weak_ptr<IStreamListener> streamListener;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     capturerInServer_->status_ = I_STATUS_RELEASED;
 
     capturerInServer_->OnStatusUpdate(OPERATION_STARTED);
@@ -1415,7 +1415,7 @@ HWTEST_F(CapturerInServerUnitTest, OnStatusUpdate_002, TestSize.Level1)
     AudioProcessConfig processConfig;
     std::weak_ptr<IStreamListener> streamListener;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     capturerInServer_->status_ = I_STATUS_STARTED;
 
     capturerInServer_->OnStatusUpdate(static_cast<IOperation>(999));
@@ -1435,7 +1435,7 @@ HWTEST_F(CapturerInServerUnitTest, ReleaseCaptureInjector_001, TestSize.Level1)
     processConfig.capturerInfo.sourceType = SOURCE_TYPE_VOICE_COMMUNICATION;
     std::weak_ptr<IStreamListener> streamListener;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     capturerInServer_->ReleaseCaptureInjector();
 }
 
@@ -1451,7 +1451,7 @@ HWTEST_F(CapturerInServerUnitTest, ReleaseCaptureInjector_002, TestSize.Level1)
     processConfig.capturerInfo.sourceType = SOURCE_TYPE_VOICE_CALL;
     std::weak_ptr<IStreamListener> streamListener;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     capturerInServer_->ReleaseCaptureInjector();
 }
 
@@ -1469,7 +1469,7 @@ HWTEST_F(CapturerInServerUnitTest, StopSession_001, TestSize.Level3)
     uint32_t totalSizeInFrame = 10;
     uint32_t spanSizeInFrame = 10;
     uint32_t byteSizePerFrame = 10;
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     capturerInServer_->audioServerBuffer_ = std::make_shared<OHAudioBuffer>(AudioBufferHolder::AUDIO_CLIENT,
         totalSizeInFrame, spanSizeInFrame, byteSizePerFrame);
     auto result = capturerInServer_->StopSession();
@@ -1491,7 +1491,7 @@ HWTEST_F(CapturerInServerUnitTest, ResolveBufferBaseAndGetServerSpanSize_001, Te
     std::shared_ptr<OHAudioBufferBase> buffer;
     uint32_t spanSizeInFrame = 1;
     uint64_t engineTotalSizeInFrame = 1;
-    ASSERT_TURE(capturerInServer_ != nullptr);
+    ASSERT_TRUE(capturerInServer_ != nullptr);
     auto result = capturerInServer_->ResolveBufferBaseAndGetServerSpanSize(
                     buffer, spanSizeInFrame, engineTotalSizeInFrame);
  
