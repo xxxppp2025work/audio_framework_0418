@@ -644,7 +644,7 @@ HWTEST(HpaeAdapterManagerUnitTest, HpaeAdapterManager_027, TestSize.Level1)
     uint32_t sessionId = SESSIONID;
     adapterManager->isHighResolutionExist_ = true;
     adapterManager->SetHighResolution(config, sessionId);
-    ASSERT_TRUE(nullptr, adapterManager);
+    ASSERT_TRUE(adapterManager != nullptr);
 }
 
 /**
@@ -671,7 +671,7 @@ HWTEST(HpaeAdapterManagerUnitTest, HpaeAdapterManager_028, TestSize.Level1)
     uint32_t sessionId = SESSIONID;
     adapterManager->isHighResolutionExist_ = true;
     adapterManager->SetHighResolution(config, sessionId);
-    ASSERT_TRUE(nullptr, adapterManager);
+    ASSERT_TRUE(adapterManager != nullptr);
 }
 
 /**
@@ -698,7 +698,7 @@ HWTEST(HpaeAdapterManagerUnitTest, HpaeAdapterManager_029, TestSize.Level1)
     uint32_t sessionId = SESSIONID;
     adapterManager->isHighResolutionExist_ = false;
     adapterManager->SetHighResolution(config, sessionId);
-    ASSERT_TRUE(nullptr, adapterManager);
+    ASSERT_TRUE(adapterManager != nullptr);
 }
 
 /**
@@ -741,7 +741,7 @@ HWTEST(HpaeAdapterManagerUnitTest, HpaeAdapterManager_031, TestSize.Level1)
     AudioProcessConfig processConfig = GetInnerCapConfig();
     std::string deviceName = "";
     adapterManager->CreateRendererStream(processConfig, deviceName);
-    ASSERT_TRUE(nullptr, adapterManager);
+    ASSERT_TRUE(adapterManager != nullptr);
 }
 
 /**
@@ -756,7 +756,7 @@ HWTEST(HpaeAdapterManagerUnitTest, HpaeAdapterManager_032, TestSize.Level1)
     AudioProcessConfig processConfig = GetInnerCapConfig();
     std::string deviceName = "";
     adapterManager->CreateCapturerStream(processConfig, deviceName);
-    ASSERT_TRUE(nullptr, adapterManager);
+    ASSERT_TRUE(adapterManager != nullptr);
 }
 
 /**
