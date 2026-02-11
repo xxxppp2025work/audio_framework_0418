@@ -3171,7 +3171,7 @@ void AudioInterruptService::WriteStartDfxMsg(InterruptDfxBuilder &dfxBuilder, co
         ++effectIdx;
     }
 
-    if (audioInterrupt.state == State::PREPARED) {
+    if (audioInterrupt.GetState() == State::PREPARED) {
         auto &manager = DfxMsgManager::GetInstance();
         DfxAppState appStartState =
         static_cast<AppExecFwk::AppProcessState>(AudioInterruptUtils::GetAppState(audioInterrupt.pid)) ==
@@ -3230,7 +3230,7 @@ void AudioInterruptService::WriteStopDfxMsg(const AudioInterrupt &audioInterrupt
     dfxBuilder.WriteActionMsg(infoIdx, effectIdx, INTERRUPT_STAGE_STOP);
     dfxCollector_->AddDfxMsg(audioInterrupt.streamId, dfxBuilder.GetResult());
 
-    if (audioInterrupt.state == State::RELEASED) {
+    if (audioInterrupt.GetState() == State::RELEASED) {
         dfxCollector_->FlushDfxMsg(audioInterrupt.streamId, audioInterrupt.uid);
     }
 }

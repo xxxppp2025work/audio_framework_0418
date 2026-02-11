@@ -1881,10 +1881,7 @@ void AudioStreamCallbackRenderer::OnStateChange(const State state, const StateCh
     auto renderState = static_cast<RendererState>(state);
     cb->OnStateChange(renderState, cmdType);
 
-    AudioInterrupt audioInterrupt;
-    rendererObj->GetAudioInterrupt(audioInterrupt);
-    audioInterrupt.state = state;
-    rendererObj->SetAudioInterrupt(audioInterrupt);
+    rendererObj->UpdateInterruptState(state);
 }
 
 std::vector<AudioSampleFormat> AudioRenderer::GetSupportedFormats()
@@ -2651,9 +2648,9 @@ void AudioRendererPrivate::GetAudioInterrupt(AudioInterrupt &audioInterrupt)
     audioInterrupt = audioInterrupt_;
 }
 
-void AudioRendererPrivate::SetAudioInterrupt(const AudioInterrupt &audioInterrupt)
+void AudioRendererPrivate::UpdateInterruptState(int32_t state)
 {
-    audioInterrupt_ = audioInterrupt;
+    audioInterrupt_.UpdateState(state);
 }
 
 // Only called AudioRendererPrivate::Stop(), with AudioRendererPrivate::rendererMutex_ held.

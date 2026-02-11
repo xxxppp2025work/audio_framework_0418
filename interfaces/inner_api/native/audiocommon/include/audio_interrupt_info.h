@@ -16,6 +16,8 @@
 #define AUDIO_INTERRUPT_INFO_H
 
 #include <parcel.h>
+#include <mutex>
+
 #include <audio_stream_info.h>
 #include <audio_source_type.h>
 #include <audio_session_info.h>
@@ -310,6 +312,7 @@ public:
     int32_t state {-1};
     InterruptStrategy strategy { InterruptStrategy::DEFAULT };
     InterruptEventCallbackType callbackType {INTERRUPT_EVENT_CALLBACK_DEFAULT};
+    std::mutex stateMutex;
 
     AudioInterrupt() = default;
     AudioInterrupt(StreamUsage streamUsage_, ContentType contentType_, AudioFocusType audioFocusType_,
@@ -407,6 +410,18 @@ public:
         }
         Unmarshalling(parcel, *interrupt);
         return interrupt;
+    }
+
+    void UpdateState(int32_t newState)
+    {
+        std::unique_lock<std::mutex> lock(stateMutex);
+        state = newState;
+    }
+
+    int32_t GetState()
+    {
+        std::unique_lock<std::mutex> lock(stateMutex);
+        return state;
     }
 };
 } // namespace AudioStandard
