@@ -91,6 +91,7 @@ public:
         PREFERRED_DEVICE_SET,
         DEVICE_CONFIG_CHANGED,
         ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE_FOR_ANY_DEVICE,
+        ZONE_VOLUME_EVENT,
     };
     /* event data */
     class EventContextObj {
@@ -98,6 +99,7 @@ public:
         DeviceChangeAction deviceChangeAction;
         MicrophoneBlockedInfo microphoneBlockedInfo;
         VolumeEvent volumeEvent;
+        ZoneVolumeEvent zoneVolumeEvent;
         AudioVolumeType volumeType;
         AudioInterrupt audioInterrupt;
         std::list<std::pair<AudioInterrupt, AudioFocuState>> focusInfoList;
@@ -128,6 +130,7 @@ public:
         std::string caller_;
         int32_t callerPid_ = -1;
         bool collaborationEnabled;
+        int32_t zoneId = 0;
     };
 
     struct RendererDeviceChangeEvent {
@@ -173,8 +176,8 @@ public:
     bool SendMicrophoneBlockedCallback(const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &desc,
         DeviceBlockStatus status);
     void HandleMicrophoneBlockedCallback(const AppExecFwk::InnerEvent::Pointer &event);
-    bool SendVolumeKeyEventCallback(const VolumeEvent &volumeEvent);
-    bool SendVolumeDegreeEventCallback(const VolumeEvent &volumeEvent);
+    bool SendVolumeKeyEventCallback(const VolumeEvent &volumeEvent, const int32_t zoneId = 0);
+    bool SendVolumeDegreeEventCallback(const VolumeEvent &volumeEvent, const int32_t zoneId = 0);
     bool SendAudioFocusInfoChangeCallback(int32_t callbackCategory, const AudioInterrupt &audioInterrupt,
         const std::list<std::pair<AudioInterrupt, AudioFocuState>> &focusInfoList);
     bool SendRingerModeUpdatedCallback(const AudioRingerMode &ringMode);
@@ -234,6 +237,7 @@ public:
     bool SendDeviceConfigChangedEvent(const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice);
     bool SendAdaptiveSpatialRenderingEnabledChangeForAnyDeviceEvent(
         const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool &enabled);
+    bool SendAudioZoneVolumeEvent(const ZoneVolumeEvent &event);
 
 protected:
     void ProcessEvent(const AppExecFwk::InnerEvent::Pointer &event) override;
@@ -295,6 +299,7 @@ private:
     void HandleCollaborationEnabledChangeForCurrentDeviceEvent(const AppExecFwk::InnerEvent::Pointer &event);
     void HandlePreferredDeviceSetEvent(const AppExecFwk::InnerEvent::Pointer &event);
     void HandleDeviceConfigChangedEvent(const AppExecFwk::InnerEvent::Pointer &event);
+    void HandleZoneVolumeEvent(const AppExecFwk::InnerEvent::Pointer &event);
 
     std::vector<AudioRendererFilter> GetCallbackRendererInfoList(int32_t clientPid);
     std::vector<AudioCapturerInfo> GetCallbackCapturerInfoList(int32_t clientPid);
@@ -302,6 +307,7 @@ private:
     bool IsForceGetDevByVolumeType(int32_t uid);
     bool IsForceGetZoneDevice(int32_t uid);
     bool IsTargetDeviceForVolumeKeyEvent(int32_t pid, const VolumeEvent &volumeEvent);
+    bool IsTargetZoneForVolumeKeyEvent(int32_t pid, int32_t zoneId);
     bool BuildStateChangedEvent(InterruptHint hintType, float &duckVolume,
         AudioSessionStateChangedEvent &stateChangedEvent);
     void ValidatePreferredOutputDeviceCallback(int32_t clientPid,
