@@ -16,15 +16,15 @@ import("//build/test.gni")
 import("../../../config.gni")
 
 ohos_fuzztest("AudioIOHandleMapFuzzTest") {
-  module_out_path = "audio_framework/audio_framework_route"
-  fuzz_config_file = "../audiopolicy_fuzzer"
+  module_out_path = "audio_framework/audio_framework_policy"
+  fuzz_config_file = "../audio_iohandle_map_fuzzer"
 
   include_dirs = [
-      "../../../services/audio_policy/server/domain/device/include",
-      "../../../services/audio_policy/server/domain/pipe/include",
-      "../../../services/audio_policy/server/service/service_main/include",
-      "../../../services/audio_service/common/include",
-      "../../../interfaces/inner_api/native/audiocommon/include",
+    "../../../../services/audio_policy/server/domain/device/include",
+    "../../../../services/audio_policy/server/domain/pipe/include",
+    "../../../../services/audio_policy/server/service/service_main/include",
+    "../../../../services/audio_service/common/include",
+    "../../../../interfaces/inner_api/native/audiocommon/include",
   ]
 
   cflags = [
@@ -37,12 +37,12 @@ ohos_fuzztest("AudioIOHandleMapFuzzTest") {
 
   sources = [ "audio_iohandle_map_fuzzer.cpp" ]
 
-  configs = [ "../../../services/audio_policy:audio_policy_config" ]
+  configs = [ "../../../../services/audio_policy:audio_policy_config" ]
   cflags_cc = [ "-std=c++20" ]
 
   deps = [
-    "../../../services/audio_policy:audio_policy_static",
-    "../../../services/audio_policy/idl:audio_policy_interface",
+    "../../../../services/audio_policy:audio_policy_static",
+    "../../../../services/audio_policy/idl:audio_policy_interface",
   ]
 
   external_deps = [

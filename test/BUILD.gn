@@ -209,6 +209,7 @@ group("audio_fuzz_test") {
   testonly = true
 
   deps = [
+    "fuzztest/audiopolicy_fuzzer/audio_iohandle_map_fuzzer:fuzztest",
     "fuzztest/audiopolicy_fuzzer/audioa2dpdevice_fuzzer:fuzztest",
     "fuzztest/audiopolicy_fuzzer/audioa2dpoffloadmanager_fuzzer:fuzztest",
     "fuzztest/audiopolicy_fuzzer/audioactivedevice_fuzzer:fuzztest",

@@ -26,15 +26,13 @@
 #include <chrono>
 #include <thread>
 
-#include "../../../services/audio_policy/server/domain/device/include/audio_iohandle_map.h"
-#include "audio_module_info.h"
-#include "audio_pipe_info.h"
-#include "audio_group_handle.h"
-#include "audio_policy_manager_factory.h"
-#include "audio_server_proxy.h"
-#include "audio_pipe_manager.h"
-#include "async_action_handler.h"
-#include "audio_common_log.h"
+#include "../../../../interfaces/inner_api/native/audiocommon/include/audio_info.h"
+#include "../../../../services/audio_policy/common/include/audio_module_info.h"
+#include "../../../../services/audio_policy/server/domain/pipe/include/audio_pipe_info.h"
+#include "../../../../services/audio_policy/common/include/audio_group_handle.h"
+#include "../../../../services/audio_policy/common/include/async_action_handler.h"
+#include "../../../../services/audio_policy/server/include/service/audio_policy_log.h"
+#include <fuzzer/FuzzedDataProvider.h>
 
 using namespace std;
 
@@ -45,18 +43,38 @@ static const uint8_t* RAW_DATA = nullptr;
 static size_t g_dataSize = 0;
 static size_t g_pos = 0;
 const size_t THRESHOLD = 10;
+static int32_t NUM_2 = 2;
 
-typedef void (*TestPtr)();
+typedef void (*TestFuncs)();
+
+class MockAsyncActionHandler : public AsyncActionHandler {
+public:
+    MockAsyncActionHandler() {}
+    ~MockAsyncActionHandler() override {}
+
+    int32_t Init() override { return SUCCESS; }
+    void Deinit() override {}
+    void OnReportInfo() override {}
+    void OnReportConfig() override {}
+    void SendCallback(const std::string &callbackName, int32_t eventId,
+        const std::string &eventParam) override {}
+    void PostAsyncAction(AsyncActionDesc &desc) override {}
+};
 
 template <typename T>
 T GetData()
 {
-    if (g_pos + sizeof(T) > g_dataSize) {
-        g_pos = 0;
+    T object {};
+    size_t objectSize = sizeof(object);
+    if (RAW_DATA == nullptr || objectSize > g_dataSize - g_pos) {
+        return object;
     }
-    T data = *reinterpret_cast<const T*>(RAW_DATA + g_pos);
-    g_pos += sizeof(T);
-    return data;
+    errno_t ret = memcpy_s(&object, objectSize, RAW_DATA + g_pos, objectSize);
+    if (ret != EOK) {
+        return {};
+    }
+    g_pos += objectSize;
+    return object;
 }
 
 template <typename T>
@@ -79,79 +97,70 @@ string GetDataString(size_t maxLen = 64)
     return str;
 }
 
-class MockAsyncActionHandler : public AsyncActionHandler {
-public:
-    MockAsyncActionHandler() {}
-    ~MockAsyncActionHandler() override {}
-
-    int32_t Init() override { return SUCCESS; }
-    void Deinit() override {}
-    void OnReportInfo() override {}
-    void OnReportConfig() override {}
-    void SendCallback(const std::string &callbackName, int32_t eventId,
-        const std::string &eventParam) override {}
-    void PostAsyncAction(AsyncActionDesc &desc) override {}
-};
-
-void AudioIOHandleMapDeInitFuzzTest()
+void DeInitFuzzTest(FuzzedDataProvider& fdp)
 {
     auto& ioHandleMap = AudioIOHandleMap::GetInstance();
     ioHandleMap.DeInit();
 }
 
-void AudioIOHandleMapSetAsyncActionHandlerFuzzTest()
+void SetAsyncActionHandlerFuzzTest(FuzzedDataProvider& fdp)
 {
     auto& ioHandle = AudioIOHandleMap::GetInstance();
     
-    bool setNullHandler = GetData<bool>();
+    bool setNullHandler = fdp.ConsumeBool();
     if (setNullHandler) {
-        ioHandle.SetAsyncActionHandler(nullptr);
+        std::shared_ptr<AsyncActionHandler> nullHandler = nullptr;
+        ioHandle.SetAsyncActionHandler(nullHandler);
     } else {
         auto handler = std::make_shared<MockAsyncActionHandler>();
         ioHandle.SetAsyncActionHandler(handler);
     }
 }
 
-void AudioIOHandleMapGetCopyFuzzTest()
+void GetCopyFuzzTest(FuzzedDataProvider& fdp)
 {
     auto& ioHandleMap = AudioIOHandleMap::GetInstance();
     auto copy = ioHandleMap.GetCopy();
     (void)copy.size();
 }
 
-void AudioIOHandleMapGetModuleIdByKeyFuzzTest()
+void GetModuleIdByKeyFuzzTest(FuzzedDataProvider& fdp)
 {
     auto& ioHandleMap = AudioIOHandleMap::GetInstance();
     
-    ioHandleMap.AddIOHandleInfo("test_module", 12345);
-    
-    AudioIOHandle moduleId;
     string moduleName = GetDataString();
-    bool found = ioHandleMap.GetModuleIdByKey(moduleName, moduleId);
+    AudioIOHandle moduleId = GetData<uint32_t>();
+    ioHandleMap.AddIOHandleInfo(moduleName, moduleId);
+    
+    AudioIOHandle retrievedModule;
+    bool found = ioHandleMap.GetModuleIdByKey(moduleName, retrievedModule);
     (void)found;
-    (void)moduleId;
+    (void)retrievedModule;
 }
 
-void AudioIOHandleMapCheckIOHandleExistFuzzTest()
+void CheckIOHandleExistFuzzTest(FuzzedDataProvider& fdp)
 {
     auto& ioHandleMap = AudioIOHandleMap::GetInstance();
     
-    ioHandleMap.AddIOHandleInfo("test_module", 12345);
-    
     string moduleName = GetDataString();
+    AudioIOHandle moduleId = GetData<uint32_t>();
+    ioHandleMap.AddIOHandleInfo(moduleName, moduleId);
+    
     bool exists = ioHandleMap.CheckIOHandleExist(moduleName);
     (void)exists;
 }
 
-void AudioIOHandleMapDelIOHandleInfoFuzzTest()
+void DelIOHandleInfoFuzzTest(FuzzedDataProvider& fdp)
 {
     auto& ioHandleMap = AudioIOHandleMap::GetInstance();
     
-    ioHandleMap.AddIOHandleInfo("test_module", 12345);
-    ioHandleMap.DelIOHandleInfo("test_module");
+    string moduleName = GetDataString();
+    AudioIOHandle moduleId = GetData<uint32_t>();
+    ioHandleMap.AddIOHandleInfo(moduleName, moduleId);
+    ioHandleMap.DelIOHandleInfo(moduleName);
 }
 
-void AudioIOHandleMapAddIOHandleInfoFuzzTest()
+void AddIOHandleInfoFuzzTest(FuzzedDataProvider& fdp)
 {
     auto& ioHandleMap = AudioIOHandleMap::GetInstance();
     
@@ -160,19 +169,37 @@ void AudioIOHandleMapAddIOHandleInfoFuzzTest()
     ioHandleMap.AddIOHandleInfo(moduleName, moduleId);
 }
 
-void AudioIOHandleMapMuteSinkPortFuzzTest()
+void GetSinkIOHandleFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto& ioHandleMap = AudioIOHandleMap::GetInstance();
+    
+    DeviceType deviceType = static_cast<DeviceType>(GetDataInRange<int32_t>(0, DEVICE_TYPE_MAX - 1));
+    AudioIOHandle handle = ioHandleMap.GetSinkIOHandle(deviceType);
+    (void)handle;
+}
+
+void GetSourceIOHandleFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto& ioHandleMap = AudioIOHandleMap::GetInstance();
+    
+    DeviceType deviceType = static_cast<DeviceType>(GetDataInRange<int32_t>(0, DEVICE_TYPE_MAX - 1));
+    AudioIOHandle handle = ioHandleMap.GetSourceIOHandle(deviceType);
+    (void)handle;
+}
+
+void MuteSinkPortFuzzTest(FuzzedDataProvider& fdp)
 {
     auto& ioHandleMap = AudioIOHandleMap::GetInstance();
     
     string portName = GetDataString();
     int32_t duration = GetData<int32_t>();
-    bool isSync = GetData<bool>();
-    bool isSleepEnabled = GetData<bool>();
+    bool isSync = fdp.ConsumeBool();
+    bool isSleepEnabled = fdp.ConsumeBool();
     
-    ioHandleMap.MuteSinkPort(portName, duration, isSync, isSleepEnabled);
+    ioHandleMap.MuteSinkPort(portName, duration, isSyncisSleepEnabled);
 }
 
-void AudioIOHandleMapMuteDefaultSinkPortFuzzTest()
+void MuteDefaultSinkPortFuzzTest(FuzzedDataProvider& fdp)
 {
     auto& ioHandleMap = AudioIOHandleMap::GetInstance();
     
@@ -182,22 +209,21 @@ void AudioIOHandleMapMuteDefaultSinkPortFuzzTest()
     ioHandleMap.MuteDefaultSinkPort(networkID, sinkName);
 }
 
-void AudioIOHandleMapSetMoveFinishFuzzTest()
+void SetMoveFinishFuzzTest(FuzzedDataProvider& fdp)
 {
     auto& ioHandleMap = AudioIOHandleMap::GetInstance();
     
-    bool flag = GetData<bool>();
+    bool flag = fdp.ConsumeBool();
     ioHandleMap.SetMoveFinish(flag);
 }
 
-void AudioIOHandleMapNotifyUnmutePortFuzzTest()
+void NotifyUnmutePortFuzzTest(FuzzedDataProvider& fdp)
 {
     auto& ioHandleMap = AudioIOHandleMap::GetInstance();
-    
     ioHandleMap.NotifyUnmutePort();
 }
 
-void AudioIOHandleMapUnmutePortAfterMuteDurationFuzzTest()
+void UnmutePortAfterMuteDurationFuzzTest(FuzzedDataProvider& fdp)
 {
     auto& ioHandleMap = AudioIOHandleMap::GetInstance();
     
@@ -207,7 +233,7 @@ void AudioIOHandleMapUnmutePortAfterMuteDurationFuzzTest()
     ioHandleMap.UnmutePortAfterMuteDuration(muteDuration, portName);
 }
 
-void AudioIOHandleMapDoUnmutePortFuzzTest()
+void DoUnmutePortFuzzTest(FuzzedDataProvider& fdp)
 {
     auto& ioHandleMap = AudioIOHandleMap::GetInstance();
     
@@ -217,7 +243,49 @@ void AudioIOHandleMapDoUnmutePortFuzzTest()
     ioHandleMap.DoUnmutePort(muteDuration, portName);
 }
 
-void AudioIOHandleMapCombinedTestFuzzTest()
+void OpenPortAndInsertIOHandleFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto& ioHandleMap = AudioIOHandleMap::GetInstance();
+    
+    string moduleName = GetDataString();
+    AudioModuleInfo moduleInfo;
+    moduleInfo.name = moduleName;
+    moduleInfo.className = GetDataString();
+    moduleInfo.role = GetDataString();
+    
+    int32_t result = ioHandleMap.OpenPortAndInsertIOHandle(moduleName, moduleInfo);
+    (void)result;
+}
+
+void ClosePortAndEraseIOHandleFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto& ioHandleMap = AudioIOHandleMap::GetInstance();
+    
+    string moduleName = GetDataString();
+    AudioModuleInfo moduleInfo;
+    moduleInfo.name = moduleName;
+    
+    ioHandleMap.OpenPortAndInsertIOHandle(moduleName, moduleInfo);
+    int32_t result = ioHandleMap.ClosePortAndEraseIOHandle(moduleName);
+    (void)result;
+}
+
+void ReloadPortAndUpdateIOHandleFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto& ioHandleMap = AudioIOHandleMap::GetInstance();
+    
+    AudioModuleInfo moduleInfo;
+    moduleInfo.name = GetDataString();
+    moduleInfo.className = GetDataString();
+    
+    auto pipeInfo = std::make_shared<AudioPipeInfo>();
+    bool softLinkFlag = fdp.ConsumeBool();
+    
+    int32_t result = ioHandleMap.ReloadPortAndUpdateIOHandle(pipeInfo, moduleInfo, softLinkFlag);
+    (void)result;
+}
+
+void CombinedTestFuzzTest(FuzzedDataProvider& fdp)
 {
     auto& ioHandleMap = AudioIOHandleMap::GetInstance();
     
@@ -243,57 +311,63 @@ void AudioIOHandleMapCombinedTestFuzzTest()
     ioHandleMap.NotifyUnmutePort();
 }
 
-const TestPtr g_testPtrs[] = {
-    AudioIOHandleMapDeInitFuzzTest,
-    AudioIOHandleMapSetAsyncActionHandlerFuzzTest,
-    AudioIOHandleMapGetCopyFuzzTest,
-    AudioIOHandleMapGetModuleIdByKeyFuzzTest,
-    AudioIOHandleMapCheckIOHandleExistFuzzTest,
-    AudioIOHandleMapDelIOHandleInfoFuzzTest,
-    AudioIOHandleMapAddIOHandleInfoFuzzTest,
-    AudioIOHandleMapMuteSinkPortFuzzTest,
-    AudioIOHandleMapMuteDefaultSinkPortFuzzTest,
-    AudioIOHandleMapSetMoveFinishFuzzTest,
-    AudioIOHandleMapNotifyUnmutePortFuzzTest,
-    AudioIOHandleMapUnmutePortAfterMuteDurationFuzzTest,
-    AudioIOHandleMapDoUnmutePortFuzzTest,
-    AudioIOHandleMapCombinedTestFuzzTest,
-};
-
-bool FuzzTest(const uint8_t* rawData, size_t size)
+void Test(FuzzedDataProvider& fdp)
 {
-    if (rawData == nullptr) {
-        return false;
-    }
+    auto func = fdp.PickValueInArray({
+        DeInitFuzzTest,
+        SetAsyncActionHandlerFuzzTest,
+        GetCopyFuzzTest,
+        GetModuleIdByKeyFuzzTest,
+        CheckIOHandleExistFuzzTest,
+        DelIOHandleInfoFuzzTest,
+        AddIOHandleInfoFuzzTest,
+        GetSinkIOHandleFuzzTest,
+        GetSourceIOHandleFuzzTest,
+        MuteSinkPortFuzzTest,
+        MuteDefaultSinkPortFuzzTest,
+        SetMoveFinishFuzzTest,
+        NotifyUnmutePortFuzzTest,
+        UnmutePortAfterMuteDurationFuzzTest,
+        DoUnmutePortFuzzTest,
+        OpenPortAndInsertIOHandleFuzzTest,
+        ClosePortAndEraseIOHandleFuzzTest,
+        ReloadPortAndUpdateIOHandleFuzzTest,
+        CombinedTestFuzzTest,
+    });
+    func(fdp);
+}
 
-    RAW_DATA = rawData;
+void Init(const uint8_t* data, size_t size)
+{
+    if (data == nullptr) {
+        return;
+    }
+    RAW_DATA = data;
     g_dataSize = size;
     g_pos = 0;
+}
 
-    uint32_t code = GetData<uint32_t>();
-    uint32_t len = sizeof(g_testPtrs) / sizeof(g_testPtrs[0]);
-    if (len > 0) {
-        g_testPtrs[code % len]();
-    } else {
-        AUDIO_INFO_LOG("%{public}s: The len length is equal to 0", __func__);
-    }
-    return true;
+void Init()
+{
 }
 
 } // namespace AudioStandard
 } // namespace OHOS
 
-extern "C" int LLVMFuzzerInitialize(int *argc, char ***argv)
-{
-    return 0;
-}
-
+/* Fuzzer entry point */
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
 {
     if (size < OHOS::AudioStandard::THRESHOLD) {
         return 0;
     }
-    
-    OHOS::AudioStandard::FuzzTest(data, size);
+    OHOS::AudioStandard::Init(data, size);
+    FuzzedDataProvider fdp(data, size);
+    OHOS::AudioStandard::Test(fdp);
+    return 0;
+}
+
+extern "C" int LLVMFuzzerInitialize(const uint8_t* data, size_t size)
+{
+    OHOS::AudioStandard::Init();
     return 0;
 }
