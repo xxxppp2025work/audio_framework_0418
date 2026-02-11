@@ -1002,7 +1002,8 @@ HWTEST(AudioPolicyUnitTest, SetSystemVolumeLevelInternal_001, TestSize.Level1)
 
     int32_t volumeLevel = 5;
     bool isUpdateUi = true;
-    auto ret = ptrAudioPolicyServer->SetSystemVolumeLevelInternal(STREAM_VOICE_CALL, volumeLevel, isUpdateUi);
+    InfoForUpdateVol info = { STREAM_VOICE_CALL, volumeLevel, isUpdateUi };
+    auto ret = ptrAudioPolicyServer->SetSystemVolumeLevelInternal(info);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -1022,7 +1023,8 @@ HWTEST(AudioPolicyUnitTest, SetSystemVolumeLevelInternal_002, TestSize.Level1)
     int32_t volumeLevel = 5;
     bool isUpdateUi = true;
     VolumeUtils::SetPCVolumeEnable(true);
-    auto ret = ptrAudioPolicyServer->SetSystemVolumeLevelInternal(STREAM_VOICE_CALL, volumeLevel, isUpdateUi);
+    InfoForUpdateVol info = { STREAM_VOICE_CALL, volumeLevel, isUpdateUi };
+    auto ret = ptrAudioPolicyServer->SetSystemVolumeLevelInternal(info);
     VolumeUtils::SetPCVolumeEnable(false);
     EXPECT_EQ(ret, SUCCESS);
 }
