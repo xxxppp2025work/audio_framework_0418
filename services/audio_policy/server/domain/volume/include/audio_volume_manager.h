@@ -78,8 +78,8 @@ public:
     void SetAsyncActionHandler(std::shared_ptr<AsyncActionHandler> &handler);
 
     void InitKVStore();
-    int32_t GetMaxVolumeLevel(AudioVolumeType volumeType, DeviceType deviceType = DEVICE_TYPE_NONE) const;
-    int32_t GetMinVolumeLevel(AudioVolumeType volumeType, DeviceType deviceType = DEVICE_TYPE_NONE) const;
+    int32_t GetMaxVolumeLevel(AudioVolumeType volumeType, DeviceType deviceType = DEVICE_TYPE_NONE, int32_t zoneId = 0) const;
+    int32_t GetMinVolumeLevel(AudioVolumeType volumeType, DeviceType deviceType = DEVICE_TYPE_NONE, int32_t zoneId = 0) const;
     bool SetSharedVolume(AudioVolumeType streamType, DeviceType deviceType, Volume vol);
     int32_t InitSharedVolume(std::shared_ptr<AudioSharedMemory> &buffer);
     void SetSharedAbsVolumeScene(const bool support);
@@ -150,6 +150,10 @@ public:
     std::string DoLoopCheck(const std::string &reason);
     int32_t CheckActiveMusicTime(const std::string &reason = "Default");
     void RefreshActiveDeviceVolume();
+    int32_t SetAudioZoneVolumeConfig(const std::string &zoneName,
+        const std::vector<AudioZoneVolumeConfig> &configs);
+    void TriggerAudioZoneVolumeSync(int32_t zoneId, DeviceType deviceType = DeviceType::DEVICE_TYPE_NONE);
+    void SetVolumeToMaxWhenProxyRegistered(int32_t zoneId, DeviceType deviceType = DeviceType::DEVICE_TYPE_NONE);
 private:
     AudioVolumeManager() : audioPolicyManager_(AudioPolicyManagerFactory::GetAudioPolicyManager()),
         audioA2dpDevice_(AudioA2dpDevice::GetInstance()),

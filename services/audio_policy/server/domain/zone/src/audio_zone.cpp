@@ -197,10 +197,10 @@ int32_t AudioZone::GetId()
     return zoneId_;
 }
 
-bool AudioZone::IsVolumeProxyEnable()
+bool AudioZone::IsVolumeProxyEnable(DeviceType deviceType)
 {
     std::lock_guard<std::mutex> lock(zoneMutex_);
-    return isVolumeProxyEnabled_;
+    return volumeProxyDeviceTypes_.contains(deviceType);
 }
 
 const std::shared_ptr<AudioZoneDescriptor> AudioZone::GetDescriptor()
@@ -418,6 +418,28 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioZone::FetchOutputDevice
     return descs;
 }
 
+std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioZone::GetAllOutputDevices()
+{
+    std::lock_guard<std::mutex> lock(zoneMutex_);
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> devices;
+    for (const auto &device : devices_) {
+        if (device.first->deviceRole_ == OUTPUT_DEVICE) {
+            devices.emplace_back(device.first);
+        }
+    }
+    return devices;
+}
+
+void AudioZone::GetAllOutputDeviceTypes(std::unordered_set<DeviceType>& deviceTypes)
+{
+    std::lock_guard<std::mutex> lock(zoneMutex_);
+    for (const auto &device : devices_) {
+        if (device.first->deviceRole_ == OUTPUT_DEVICE) {
+            deviceTypes.insert(device.first->deviceType_);
+        }
+    }
+}
+
 std::shared_ptr<AudioDeviceDescriptor> AudioZone::FetchInputDevice(SourceType sourceType, int32_t clientUid)
 {
     std::lock_guard<std::mutex> lock(zoneMutex_);
@@ -450,11 +472,26 @@ void AudioZone::SendZoneChangeEvent(AudioZoneChangeReason reason)
     }
 }
 
-int32_t AudioZone::EnableSystemVolumeProxy(pid_t clientPid, bool enable)
+int32_t AudioZone::EnableSystemVolumeProxy(pid_t clientPid, DeviceType deviceType, bool enable)
 {
     std::lock_guard<std::mutex> lock(zoneMutex_);
     volumeProxyClientPid_ = clientPid;
-    isVolumeProxyEnabled_ = enable;
+    if (deviceType == DeviceType::DEVICE_TYPE_NONE || deviceType == DeviceType::DEVICE_TYPE_INVALID) {
+        if (enable) {
+            GetAllOutputDeviceTypes(volumeProxyDeviceTypes_);
+        } else {
+            volumeProxyDeviceTypes_.clear();
+        }
+    } else {
+        if (enable) {
+            volumeProxyDeviceTypes_.insert(deviceType);
+        } else {
+            size_t count = volumeProxyDeviceTypes_.erase(deviceType);
+            if (count == 0) {
+                AUDIO_ERR_LOG("volume proxy device type %{public}d is not enabled", deviceType);
+            }
+        }
+    }
     AUDIO_INFO_LOG("volume proxy is %{public}s by %{public}d",
         enable ? "enable" : "disable", clientPid);
     return SUCCESS;
@@ -537,6 +574,18 @@ bool AudioZone::CheckExistDeviceInZone()
 {
     std::lock_guard<std::mutex> lock(zoneMutex_);
     return !devices_.empty() && devices_.front().first != nullptr;
+}
+
+std::shared_ptr<AudioDeviceDescriptor> AudioZone::GetDeviceDescriptor(DeviceType type)
+{
+    std::lock_guard<std::mutex> lock(zoneMutex_);
+    for (const auto &it : devices_) {
+        if (it.second && it.first->deviceType_ == type) {
+            return it.first;
+        }
+    }
+    AUDIO_ERR_LOG("device not found, deviceType: %{public}d", type);
+    return nullptr;
 }
 
 std::shared_ptr<AudioDeviceDescriptor> AudioZone::GetDeviceDescriptor(DeviceType type, std::string networkId)

@@ -488,6 +488,39 @@ struct VolumeEvent : public Parcelable {
     }
 };
 
+struct ZoneVolumeEvent : public Parcelable {
+    int32_t zoneId = -1;
+    DeviceType deviceType = DEVICE_TYPE_NONE;
+    AudioVolumeType volumeType = AUDIO_STREAM_TYPE_INVALID;
+    int32_t volume = -1;
+
+    bool Marshalling(Parcel &parcel) const override
+    {
+        return parcel.WriteInt32(zoneId)
+            && parcel.WriteInt32(static_cast<int32_t>(deviceType))
+            && parcel.WriteInt32(static_cast<int32_t>(volumeType))
+            && parcel.WriteInt32(volume);
+    }
+    void UnmarshallingSelf(Parcel &parcel)
+    {
+        zoneId = parcel.ReadInt32();
+        deviceType = static_cast<DeviceType>(parcel.ReadInt32());
+        volumeType = static_cast<AudioVolumeType>(parcel.ReadInt32());
+        volume = parcel.ReadInt32();
+    }
+
+    static ZoneVolumeEvent *Unmarshalling(Parcel &parcel)
+    {
+        auto event = new(std::nothrow) ZoneVolumeEvent();
+        if (event == nullptr) {
+            return nullptr;
+        }
+
+        event->UnmarshallingSelf(parcel);
+        return event;
+    }
+};
+
 struct StreamVolumeEvent : public Parcelable {
     StreamUsage streamUsage = STREAM_USAGE_INVALID;
     int32_t volume = -1;

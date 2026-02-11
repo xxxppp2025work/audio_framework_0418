@@ -61,12 +61,12 @@ public:
 
     virtual bool ConnectServiceAdapter() = 0;
 
-    virtual int32_t GetMaxVolumeLevel(AudioVolumeType volumeType, DeviceType deviceType = DEVICE_TYPE_NONE) = 0;
+    virtual int32_t GetMaxVolumeLevel(AudioVolumeType volumeType, DeviceType deviceType = DEVICE_TYPE_NONE, int32_t zoneId = 0) = 0;
 
-    virtual int32_t GetMinVolumeLevel(AudioVolumeType volumeType, DeviceType deviceType = DEVICE_TYPE_NONE) = 0;
+    virtual int32_t GetMinVolumeLevel(AudioVolumeType volumeType, DeviceType deviceType = DEVICE_TYPE_NONE, int32_t zoneId = 0) = 0;
 
     virtual int32_t SetSystemVolumeLevel(AudioStreamType streamType, int32_t volumeLevel,
-        std::shared_ptr<AudioDeviceDescriptor> &volDeviceDesc) = 0;
+        std::shared_ptr<AudioDeviceDescriptor> &volDeviceDesc, int32_t zoneId = 0) = 0;
 
     virtual int32_t SetAppVolumeLevel(int32_t appUid, int32_t volumeLevel) = 0;
 
@@ -78,7 +78,9 @@ public:
 
     virtual bool IsAppRingMuted(int32_t appUid) = 0;
 
-    virtual int32_t GetSystemVolumeLevel(AudioStreamType streamType) = 0;
+    virtual int32_t GetSystemVolumeLevel(AudioStreamType streamType, int32_t zoneId = 0) = 0;
+
+    virtual int32_t GetSystemVolumeLevel(DeviceType deviceType, AudioStreamType streamType, int32_t zoneId = 0);
 
     virtual int32_t GetAppVolumeLevel(int32_t appUid, int32_t &volumeLevel) = 0;
 
@@ -103,7 +105,7 @@ public:
 
     virtual int32_t SetStreamMute(AudioStreamType streamType, bool mute,
         StreamUsage streamUsage = STREAM_USAGE_UNKNOWN, const DeviceType &deviceType = DEVICE_TYPE_NONE,
-        std::string networkId = LOCAL_NETWORK_ID) = 0;
+        std::string networkId = LOCAL_NETWORK_ID, int32_t zoneId = 0) = 0;
 
     virtual void SetDeviceNoMuteForRinger(std::shared_ptr<AudioDeviceDescriptor> device) = 0;
 
@@ -113,7 +115,7 @@ public:
 
     virtual int32_t SetSourceOutputStreamMuteByStreamId(int32_t sessionId, bool setMute) = 0;
 
-    virtual bool GetStreamMute(AudioStreamType streamType) = 0;
+    virtual bool GetStreamMute(AudioStreamType streamType, int32_t zoneId = 0) = 0;
 
     virtual std::vector<SinkInfo> GetAllSinks() = 0;
 
@@ -319,6 +321,8 @@ public:
     virtual void SetDualStreamVolumeMute(int32_t sessionId, bool isDualMute) = 0;
     virtual void SetVolumeFromRemote(std::string networkId, int32_t volumeDegress) = 0;
     virtual void SetMuteFromRemote(std::string networkId, bool mute) = 0;
+    virtual void TriggerAudioZoneVolumeSync(int32_t zoneId, DeviceType deviceType) = 0;
+    virtual void SetVolumeToMaxWhenProxyRegistered(int32_t zoneId, DeviceType deviceType = DeviceType::DEVICE_TYPE_NONE) = 0;
 };
 } // namespace AudioStandard
 } // namespace OHOS
