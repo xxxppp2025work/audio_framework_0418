@@ -577,7 +577,8 @@ void AudioPolicyServerSetSystemVolumeLevelInternalFuzztest()
     bool isUpdateUi = GetData<bool>();
     int32_t volumeLevel = 0;
     int32_t zoneId = GetData<int32_t>();
-    audioPolicyServer->SetSystemVolumeLevelInternal(streamType, volumeLevel, isUpdateUi, zoneId);
+    InfoForUpdateVol info = { streamType, volumeLevel, isUpdateUi, zoneId };
+    audioPolicyServer->SetSystemVolumeLevelInternal(info);
 }
 
 void AudioPolicyServerSetSystemVolumeLevelWithDeviceInternalFuzztest()
