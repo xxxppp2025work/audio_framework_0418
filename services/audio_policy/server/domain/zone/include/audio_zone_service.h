@@ -42,6 +42,7 @@ public:
     const std::vector<std::shared_ptr<AudioZoneDescriptor>> GetAllAudioZone();
     const std::shared_ptr<AudioZoneDescriptor> GetAudioZone(int32_t zoneId);
     int32_t GetAudioZoneByName(std::string name);
+    std::string GetZoneNameById(int32_t zoneId);
 
     int32_t BindDeviceToAudioZone(int32_t zoneId,
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> devices);
@@ -70,8 +71,8 @@ public:
     int32_t FindAudioZone(int32_t uid, StreamUsage usage);
     virtual std::string FindAudioZoneNameByUid(int32_t uid);
 
-    int32_t EnableSystemVolumeProxy(pid_t clientPid, int32_t zoneId, bool enable);
-    bool IsSystemVolumeProxyEnable(int32_t zoneId);
+    int32_t EnableSystemVolumeProxy(pid_t clientPid, int32_t zoneId, DeviceType deviceType, bool enable);
+    bool IsSystemVolumeProxyEnable(int32_t zoneId, DeviceType deviceType = DeviceType::DEVICE_TYPE_NONE);
     int32_t SetSystemVolumeLevel(int32_t zoneId, AudioVolumeType volumeType, int32_t volumeLevel, int32_t volumeFlag);
     int32_t GetSystemVolumeLevel(int32_t zoneId, AudioVolumeType volumeType);
     int32_t SetSystemVolumeDegree(int32_t zoneId, AudioVolumeType volumeType,
@@ -96,7 +97,9 @@ public:
         StreamUsage streamUsage, int32_t clientUid, const RouterType &bypassType);
     std::shared_ptr<AudioDeviceDescriptor> FetchInputDevice(int32_t zoneId,
        SourceType sourceType, int32_t clientUid);
-    
+
+    void GetAllOutputDevices(int32_t zoneId, std::vector<std::shared_ptr<AudioDeviceDescriptor>>& devices);
+
     const std::string GetZoneStringDescriptor(int32_t zoneId);
     int32_t ClearAudioFocusBySessionID(const int32_t &sessionID);
     bool CheckZoneExist(int32_t zoneId);
@@ -109,15 +112,22 @@ public:
     AudioScene GetAudioSceneFromAllZones();
 
 private:
-    AudioZoneService() = default;
+    AudioZoneService()
+        : audioVolumeManager_(AudioVolumeManager::GetInstance()),
+          audioConnectedDevice_(AudioConnectedDevice::GetInstance()) {}
+
     ~AudioZoneService() = default;
 
+    AudioVolumeManager &audioVolumeManager_;
+    AudioConnectedDevice &audioConnectedDevice_;
     std::shared_ptr<AudioInterruptService> interruptService_;
     std::shared_ptr<AudioZoneClientManager> zoneClientManager_;
     std::unordered_map<int32_t, std::shared_ptr<AudioZone>> zoneMaps_;
     std::set<pid_t> zoneReportClientList_;
     std::mutex zoneMutex_;
     bool zoneDeviceVisible_ = true;
+    pid_t mainZoneVolumeProxyClientPid_ = 0;
+    std::unordered_set<DeviceType> mainZoneVolumeProxyDeviceTypes_;
 
     std::shared_ptr<AudioZone> FindZone(int32_t zoneId);
     int32_t AddKeyToAudioZone(int32_t zoneId, int32_t uid, const std::string &deviceTag,

@@ -87,14 +87,17 @@ public:
         int32_t clientUid, const RouterType &bypassType);
     std::shared_ptr<AudioDeviceDescriptor> FetchInputDevice(SourceType sourceType, int32_t clientUid);
 
-    int32_t EnableSystemVolumeProxy(pid_t clientPid, bool enable);
+    void GetAllOutputDevices(std::vector<std::shared_ptr<AudioDeviceDescriptor>>& devices);
+    void GetAllOutputDeviceTypes(std::unordered_set<DeviceType>& deviceTypes);
+
+    int32_t EnableSystemVolumeProxy(pid_t clientPid, DeviceType deviceType, bool enable);
     int32_t SetSystemVolumeLevel(const AudioVolumeType volumeType,
         const int32_t volumeLevel, const int32_t volumeFlag = 0);
     int32_t GetSystemVolumeLevel(AudioVolumeType volumeType);
     int32_t SetSystemVolumeDegree(AudioVolumeType volumeType,
         int32_t volumeDegree, int32_t volumeFlag = 0);
     int32_t GetSystemVolumeDegree(AudioVolumeType volumeType);
-    bool IsVolumeProxyEnable();
+    bool IsVolumeProxyEnable(DeviceType deviceType);
 
     int32_t EnableChangeReport(pid_t clientPid, bool enable);
 
@@ -116,7 +119,7 @@ private:
     std::set<pid_t> changeReportClientList_;
     pid_t volumeProxyClientPid_ = 0;
     pid_t zoneClientPid_ = 0;
-    bool isVolumeProxyEnabled_ = false;
+    std::unordered_set<DeviceType> volumeProxyDeviceTypes_;
 
     int32_t SetDeviceDescriptorState(const std::shared_ptr<AudioDeviceDescriptor> device, const bool enable);
     void SendZoneChangeEvent(AudioZoneChangeReason reason);

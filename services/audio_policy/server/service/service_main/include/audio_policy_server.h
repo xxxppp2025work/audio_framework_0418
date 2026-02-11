@@ -751,6 +751,9 @@ public:
     void HandleDataShareReadyEvent();
     int32_t GetAudioSceneFromAllZones(int32_t &audioScene) override;
     int32_t SetCustomAudioMix(const std::string &zoneName, const std::vector<AudioZoneMix> &audioMixes) override;
+    int32_t SetAudioZoneVolumeConfig(const std::string &zoneName,
+        std::vector<AudioZoneVolumeConfig> configs) override;
+    int32_t TriggerAudioZoneVolumeSync() override;
 protected:
     void OnAddSystemAbility(int32_t systemAbilityId, const std::string &deviceId) override;
     void RegisterParamCallback();
