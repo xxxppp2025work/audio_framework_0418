@@ -736,7 +736,8 @@ int32_t AudioPolicyServer::SetVolumeInternalByKeyEvent(AudioStreamType streamInF
     volumeLevelInInt = (keyType == OHOS::MMI::KeyEvent::KEYCODE_VOLUME_UP) ? ++volumeLevelInInt :
          --volumeLevelInInt;
 
-    int32_t ret = SetSystemVolumeLevelInternal(streamInFocus, volumeLevelInInt, true, zoneId);
+    InfoForUpdateVol info = { streamInFocus, volumeLevelInInt, true, zoneId, true, true };
+    int32_t ret = SetSystemVolumeLevelInternal(info);
     if (ret == ERR_SET_VOL_FAILED_BY_VOLUME_CONTROL_DISABLED) {
         SendVolumeKeyEventCbWithUpdateUiOrNot(streamInFocus, true);
     }
@@ -1156,7 +1157,8 @@ int32_t AudioPolicyServer::SetSystemVolumeLevelLegacy(int32_t streamTypeIn, int3
     }
     std::lock_guard<std::mutex> lock(systemVolumeMutex_);
     int32_t zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(IPCSkeleton::GetCallingUid());
-    return SetSystemVolumeLevelInternal(streamType, volumeLevel, false, zoneId);
+    InfoForUpdateVol info = { streamType, volumeLevel, false, zoneId };
+    return SetSystemVolumeLevelInternal(info);
 }
 
 int32_t AudioPolicyServer::SetAdjustVolumeForZone(int32_t zoneId)
@@ -1229,10 +1231,12 @@ int32_t AudioPolicyServer::SetSystemVolumeLevel(int32_t streamTypeIn, int32_t vo
             return AudioZoneService::GetInstance().SetSystemVolumeLevel(zoneId,
                 VolumeUtils::GetVolumeTypeFromStreamType(streamType), volumeLevel, flag);
         }
-        return SetSystemVolumeLevelInternal(streamType, volumeLevel, flag, zoneId);
+        InfoForUpdateVol info = { streamType, volumeLevel, flag, zoneId };
+        return SetSystemVolumeLevelInternal(info);
     }
     zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(IPCSkeleton::GetCallingUid());
-    return SetSystemVolumeLevelInternal(streamType, volumeLevel, flag, zoneId);
+    InfoForUpdateVol info = { streamType, volumeLevel, flag, zoneId };
+    return SetSystemVolumeLevelInternal(info);
 }
 
 int32_t AudioPolicyServer::SetSystemVolumeLevelWithDevice(int32_t streamTypeIn, int32_t volumeLevel,
@@ -1433,7 +1437,8 @@ int32_t AudioPolicyServer::AdjustVolumeByStep(int32_t adjustTypeIn)
         volumeLevelInInt;
     volumeLevelInInt = volumeLevelInInt < minRet ? minRet :
         volumeLevelInInt;
-    int32_t ret = SetSystemVolumeLevelInternal(streamInFocus, volumeLevelInInt, false, zoneId);
+    InfoForUpdateVol info = { streamInFocus, volumeLevelInInt, false, zoneId };
+    int32_t ret = SetSystemVolumeLevelInternal(info);
     return ret;
 }
 
@@ -1478,7 +1483,8 @@ int32_t AudioPolicyServer::AdjustSystemVolumeByStep(int32_t volumeTypeIn, int32_
         volumeLevelInInt;
     volumeLevelInInt = volumeLevelInInt < minRet ? minRet :
         volumeLevelInInt;
-    int32_t ret = SetSystemVolumeLevelInternal(volumeType, volumeLevelInInt, false);
+    InfoForUpdateVol info = { volumeType, volumeLevelInInt, false };
+    int32_t ret = SetSystemVolumeLevelInternal(info);
     return ret;
 }
 // LCOV_EXCL_STOP
@@ -1697,11 +1703,16 @@ int32_t AudioPolicyServer::IsAppVolumeMute(int32_t appUid, bool owned, bool &isM
 }
 // LCOV_EXCL_STOP
 
-int32_t AudioPolicyServer::SetSystemVolumeLevelInternal(AudioStreamType streamType, int32_t volumeLevel,
-    bool isUpdateUi, int32_t zoneId, bool syncDegree)
+int32_t AudioPolicyServer::SetSystemVolumeLevelInternal(const InfoForUpdateVol &info)
 {
-    AUDIO_INFO_LOG("streamType: %{public}d, volumeLevel: %{public}d, updateUi: %{public}d",
-        streamType, volumeLevel, isUpdateUi);
+    AudioStreamType streamType = info.streamType;
+    int32_t volumeLevel = info.volumeLevel;
+    bool isUpdateUi = info.isUpdateUi;
+    int32_t zoneId = info.zoneId;
+    bool syncDegree = info.syncDegree;
+    bool hasCheckLoudVolume = info.hasCheckLoudVolume;
+    AUDIO_INFO_LOG("streamType: %{public}d, volumeLevel: %{public}d, hasCheckLoudVolume: %{public}d,"
+        " updateUi: %{public}d", streamType, volumeLevel, hasCheckLoudVolume, isUpdateUi);
     bool adjustable = false;
     IsVolumeUnadjustable(adjustable);
     if (adjustable) {
@@ -1710,7 +1721,7 @@ int32_t AudioPolicyServer::SetSystemVolumeLevelInternal(AudioStreamType streamTy
     }
     bool mute = GetStreamMuteInternal(streamType, zoneId);
 #ifdef FEATURE_MULTIMODALINPUT_INPUT
-    if (loudVolumeSupportMode_ != LOUD_VOLUME_NOT_SUPPORT && !isUpdateUi) {
+    if (loudVolumeSupportMode_ != LOUD_VOLUME_NOT_SUPPORT && !hasCheckLoudVolume) {
         CheckLoudVolumeMode(mute, volumeLevel, streamType);
     }
 #endif
@@ -2448,7 +2459,8 @@ int32_t AudioPolicyServer::SetRingerModeInternal(AudioRingerMode inputRingerMode
         audioVolumeManager_.SetStreamMute(STREAM_RING, muteState, audioInterrupt.streamUsage);
         if (!muteState && GetSystemVolumeLevelInternal(STREAM_RING) == 0) {
             // if mute state is false but volume is 0, set volume to 1. Send volumeChange callback.
-            SetSystemVolumeLevelInternal(STREAM_RING, 1, false);
+            InfoForUpdateVol info = { STREAM_RING, 1, false };
+            SetSystemVolumeLevelInternal(info);
         }
     }
 
@@ -5769,8 +5781,8 @@ int32_t AudioPolicyServer::SetSystemVolumeDegree(int32_t streamTypeIn, int32_t v
     int32_t volumeLevelMax = -1;
     GetMaxVolumeLevel(streamTypeIn, volumeLevelMax);
     int32_t volumeLevel = VolumeUtils::VolumeDegreeToLevel(volumeDegree, volumeLevelMax);
-    ret = SetSystemVolumeLevelInternal(streamType, volumeLevel,
-        volumeFlag == VolumeFlag::FLAG_SHOW_SYSTEM_UI, uid, false);
+    InfoForUpdateVol info = { streamType, volumeLevel, volumeFlag == VolumeFlag::FLAG_SHOW_SYSTEM_UI, uid, false };
+    ret = SetSystemVolumeLevelInternal(info);
     return ret;
 }
 
