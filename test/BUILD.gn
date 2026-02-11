@@ -258,6 +258,7 @@ group("audio_fuzz_test") {
     "fuzztest/audiopolicy_fuzzer/audiopolicyconfigmanager_fuzzer:fuzztest",
     "fuzztest/audiopolicy_fuzzer/audiopolicymanager_fuzzer:fuzztest",
     "fuzztest/audiopolicy_fuzzer/audiopolicymanagerlistenerstubimpl_fuzzer:fuzztest",
+    "fuzztest/audiopolicy_fuzzer/audiopolicymanagerzone_fuzzer:fuzztest",
 
     # "fuzztest/audiopolicy_fuzzer/audiopolicymore_fuzzer:fuzztest",
 
