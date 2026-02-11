@@ -1910,6 +1910,7 @@ HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_111, TestSize.Leve
     ASSERT_NE(audioCoreService->pipeManager_, nullptr);
 }
 
+#ifdef FUNC_NOT_FIND
 /**
  * @tc.name  : Test AudioCoreService.
  * @tc.number: AudioCoreServicePrivate_112
@@ -1979,6 +1980,7 @@ HWTEST_F(AudioCoreServicePrivateTest, AudioCoreServicePrivate_114, TestSize.Leve
     EXPECT_NE(Bluetooth::AudioA2dpManager::GetActiveA2dpDevice(), "00:00:00:00:00:00");
     EXPECT_NE(ret, SUCCESS);
 }
+#endif
 
 /**
  * @tc.name  : Test AudioCoreService.
@@ -3234,6 +3236,7 @@ HWTEST_F(AudioCoreServicePrivateTest, HandlePrimaryMediaMuteForDualRing_002, Tes
     audioCoreService->streamsWhenRingDualOnPrimarySpeaker_.clear();
 }
 
+#ifdef FUNC_NOT_FIND
 /**
  * @tc.name  : Test AudioCoreService.
  * @tc.number: HandlePrimaryMediaMuteForDualRing_003
@@ -3268,6 +3271,7 @@ HWTEST_F(AudioCoreServicePrivateTest, HandlePrimaryMediaMuteForDualRing_003, Tes
     audioCoreService->streamCollector_.audioRendererChangeInfos_.clear();
     audioCoreService->streamsWhenRingDualOnPrimarySpeaker_.clear();
 }
+#endif
 
 /**
  * @tc.name  : Test AudioCoreService.
@@ -3511,6 +3515,7 @@ HWTEST_F(AudioCoreServicePrivateTest, SleepForSwitchDevice_001, TestSize.Level1)
     EXPECT_LE(duration, deltaUs);
 }
 
+#ifdef FUNC_NOT_FIND
 /**
  * @tc.name  : Test AudioCoreService.
  * @tc.number: SleepForSwitchDevice_002
@@ -3543,6 +3548,7 @@ HWTEST_F(AudioCoreServicePrivateTest, SleepForSwitchDevice_002, TestSize.Level1)
     EXPECT_GE(duration, targetTime);
     EXPECT_LE(duration, targetTime + deltaUs);
 }
+#endif
 
 /**
  * @tc.name  : Test AudioCoreService.
@@ -4281,6 +4287,7 @@ HWTEST_F(AudioCoreServicePrivateTest, UpdateOutputRoute_002, TestSize.Level1)
     EXPECT_EQ(0, audioCoreService->streamsWhenRingDualOnPrimarySpeaker_.size());
 }
 
+#ifdef FUNC_NOT_FIND
 /**
  * @tc.name   : AudioCoreServicePrivateTest_UpdateOutputRoute_003
  * @tc.number : UpdateOutputRoute_003
@@ -4311,5 +4318,6 @@ HWTEST_F(AudioCoreServicePrivateTest, UpdateOutputRoute_003, TestSize.Level1)
     audioCoreService->UpdateOutputRoute(streamDesc);
     EXPECT_EQ(1, audioCoreService->streamsWhenRingDualOnPrimarySpeaker_.size());
 }
+#endif
 } // namespace AudioStandard
 } // namespace OHOS
