@@ -1,17 +1,17 @@
 /*
-* Copyright (c) 2025 Huawei Device Co., Ltd.
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*     http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
+ * Copyright (c) 2026 Huawei Device Co., Ltd.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 
 #include <iostream>
 #include <cstddef>
@@ -450,6 +450,169 @@ void AudioSpatializationServiceSetSpatializationSceneTypeFuzzTest(FuzzedDataProv
     ptrAudioSpatializationService->SetSpatializationSceneType(spatializationSceneType);
 }
 
+void AudioSpatializationServiceDeinitFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto ptrAudioSpatializationService = std::make_shared<AudioSpatializationService>();
+    if (ptrAudioSpatializationService == nullptr) {
+        return;
+    }
+    ptrAudioSpatializationService->Deinit();
+}
+
+void AudioSpatializationServiceGetAudioServerProxyFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto ptrAudioSpatializationService = std::make_shared<AudioSpatializationService>();
+    if (ptrAudioSpatializationService == nullptr) {
+        return;
+    }
+    ptrAudioSpatializationService->GetAudioServerProxy();
+}
+
+void AudioSpatializationServiceIsSpatializationSupportedFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto ptrAudioSpatializationService = std::make_shared<AudioSpatializationService>();
+    if (ptrAudioSpatializationService == nullptr) {
+        return;
+    }
+    ptrAudioSpatializationService->IsSpatializationSupported();
+}
+
+void AudioSpatializationServiceIsHeadTrackingSupportedFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto ptrAudioSpatializationService = std::make_shared<AudioSpatializationService>();
+    if (ptrAudioSpatializationService == nullptr) {
+        return;
+    }
+    ptrAudioSpatializationService->IsHeadTrackingSupported();
+}
+
+void AudioSpatializationServiceIsSpatializationSupportedForDeviceFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto ptrAudioSpatializationService = std::make_shared<AudioSpatializationService>();
+    if (ptrAudioSpatializationService == nullptr) {
+        return;
+    }
+    std::string address = "test_address";
+    ptrAudioSpatializationService->IsSpatializationSupportedForDevice(address);
+}
+
+void AudioSpatializationServiceIsHeadTrackingDataRequestedFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto ptrAudioSpatializationService = std::make_shared<AudioSpatializationService>();
+    if (ptrAudioSpatializationService == nullptr) {
+        return;
+    }
+    std::string macAddress = "00:11:22:33:44:55";
+    ptrAudioSpatializationService->currentDeviceAddress_ = macAddress;
+    ptrAudioSpatializationService->isHeadTrackingDataRequested_ = GetData<uint32_t>() % NUM_2;
+    ptrAudioSpatializationService->IsHeadTrackingDataRequested(macAddress);
+}
+
+void AudioSpatializationServiceUpdateRendererInfoFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto ptrAudioSpatializationService = std::make_shared<AudioSpatializationService>();
+    if (ptrAudioSpatializationService == nullptr) {
+        return;
+    }
+    std::vector<std::shared_ptr<AudioRendererChangeInfo>> rendererChangeInfo;
+    auto changeInfo = std::make_shared<AudioRendererChangeInfo>();
+    if (changeInfo != nullptr) {
+        changeInfo->rendererState = static_cast<RendererState>(GetData<int32_t>() % 3);
+        changeInfo->outputDeviceInfo.macAddress_ = "00:11:22:33:44:55";
+        changeInfo->rendererInfo.streamUsage = StreamUsageVec[GetData<uint32_t>() % StreamUsageVec.size()];
+        rendererChangeInfo.push_back(changeInfo);
+    }
+    ptrAudioSpatializationService->UpdateRendererInfo(rendererChangeInfo);
+}
+
+void AudioSpatializationServiceInitSpatializationStateFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto ptrAudioSpatializationService = std::make_shared<AudioSpatializationService>();
+    if (ptrAudioSpatializationService == nullptr) {
+        return;
+    }
+    ptrAudioSpatializationService->InitSpatializationState();
+}
+
+void AudioSpatializationServiceGetCurrentDeviceAddressFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto ptrAudioSpatializationService = std::make_shared<AudioSpatializationService>();
+    if (ptrAudioSpatializationService == nullptr) {
+        return;
+    }
+    ptrAudioSpatializationService->currentDeviceAddress_ = "00:11:22:33:44:55";
+    ptrAudioSpatializationService->GetCurrentDeviceAddress();
+}
+
+void AudioSpatializationServiceUpdateSpatializationSupportedFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto ptrAudioSpatializationService = std::make_shared<AudioSpatializationService>();
+    if (ptrAudioSpatializationService == nullptr) {
+        return;
+    }
+    std::string encryptedAddress = "encrypted_test_address";
+    ptrAudioSpatializationService->UpdateSpatializationSupported(encryptedAddress);
+}
+
+void AudioSpatializationServiceRegisterSpatializationStateEventListenerFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto ptrAudioSpatializationService = std::make_shared<AudioSpatializationService>();
+    if (ptrAudioSpatializationService == nullptr) {
+        return;
+    }
+    uint32_t sessionID = GetData<uint32_t>();
+    StreamUsage streamUsage = StreamUsageVec[GetData<uint32_t>() % StreamUsageVec.size()];
+    sptr<IRemoteObject> object = nullptr;
+    ptrAudioSpatializationService->RegisterSpatializationStateEventListener(sessionID, streamUsage, object);
+}
+
+void AudioSpatializationServiceHandleAdaptiveSpatialRenderingEnabledChangeFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto ptrAudioSpatializationService = std::make_shared<AudioSpatializationService>();
+    if (ptrAudioSpatializationService == nullptr) {
+        return;
+    }
+    const bool enable = GetData<bool>();
+    const std::shared_ptr<AudioDeviceDescriptor> selectedAudioDevice = std::make_shared<AudioDeviceDescriptor>();
+    ptrAudioSpatializationService->audioPolicyServerHandler_ = std::make_shared<AudioPolicyServerHandler>();
+    ptrAudioSpatializationService->HandleAdaptiveSpatialRenderingEnabledChange(selectedAudioDevice, enable);
+}
+
+void AudioSpatializationServiceHandleDeviceConfigChangedFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto ptrAudioSpatializationService = std::make_shared<AudioSpatializationService>();
+    if (ptrAudioSpatializationService == nullptr) {
+        return;
+    }
+    const std::shared_ptr<AudioDeviceDescriptor> selectedAudioDevice = std::make_shared<AudioDeviceDescriptor>();
+    ptrAudioSpatializationService->audioPolicyServerHandler_ = std::make_shared<AudioPolicyServerHandler>();
+    ptrAudioSpatializationService->HandleDeviceConfigChanged(selectedAudioDevice);
+}
+
+void AudioSpatializationServiceIsAdaptiveSpatialRenderingEnabledFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto ptrAudioSpatializationService = std::make_shared<AudioSpatializationService>();
+    if (ptrAudioSpatializationService == nullptr) {
+        return;
+    }
+    std::string address = "test_address";
+    AudioSpatializationState state;
+    state.adaptiveSpatialRenderingEnabled = GetData<uint32_t>() % NUM_2;
+    ptrAudioSpatializationService->addressToSpatialEnabledMap_[address] = state;
+    ptrAudioSpatializationService->IsAdaptiveSpatialRenderingEnabled(address);
+}
+
+void AudioSpatializationServiceSetAdaptiveSpatialRenderingEnabledFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto ptrAudioSpatializationService = std::make_shared<AudioSpatializationService>();
+    if (ptrAudioSpatializationService == nullptr) {
+        return;
+    }
+    const std::shared_ptr<AudioDeviceDescriptor> selectedAudioDevice = std::make_shared<AudioDeviceDescriptor>();
+    const bool enable = GetData<bool>();
+    ptrAudioSpatializationService->SetAdaptiveSpatialRenderingEnabled(selectedAudioDevice, enable);
+}
+
 void Test(FuzzedDataProvider& fdp)
 {
     auto func = fdp.PickValueInArray({
@@ -477,6 +640,21 @@ void Test(FuzzedDataProvider& fdp)
     AudioSpatializationServiceGetSpatializationSceneTypeFuzzTest,
     AudioSpatializationServiceUnregisterSpatializationStateEventListenerFuzzTest,
     AudioSpatializationServiceSetSpatializationSceneTypeFuzzTest,
+    AudioSpatializationServiceDeinitFuzzTest,
+    AudioSpatializationServiceGetAudioServerProxyFuzzTest,
+    AudioSpatializationServiceIsSpatializationSupportedFuzzTest,
+    AudioSpatializationServiceIsHeadTrackingSupportedFuzzTest,
+    AudioSpatializationServiceIsSpatializationSupportedForDeviceFuzzTest,
+    AudioSpatializationServiceIsHeadTrackingDataRequestedFuzzTest,
+    AudioSpatializationServiceUpdateRendererInfoFuzzTest,
+    AudioSpatializationServiceInitSpatializationStateFuzzTest,
+    AudioSpatializationServiceGetCurrentDeviceAddressFuzzTest,
+    AudioSpatializationServiceUpdateSpatializationSupportedFuzzTest,
+    AudioSpatializationServiceRegisterSpatializationStateEventListenerFuzzTest,
+    AudioSpatializationServiceHandleAdaptiveSpatialRenderingEnabledChangeFuzzTest,
+    AudioSpatializationServiceHandleDeviceConfigChangedFuzzTest,
+    AudioSpatializationServiceIsAdaptiveSpatialRenderingEnabledFuzzTest,
+    AudioSpatializationServiceSetAdaptiveSpatialRenderingEnabledFuzzTest,
     });
     func(fdp);
 }
