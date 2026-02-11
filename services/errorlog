@@ -1,158 +1,196 @@
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:80:5: error: unknown type name 'OH_AudioFormatConverter_Handle'; did you mean 'AudioStandard::OH_AudioFormatConverter_Handle'?
-[OHOS ERROR] [NINJA]     OH_AudioFormatConverter_Handle* converter,
-[OHOS ERROR] [NINJA]     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-[OHOS ERROR] [NINJA]     AudioStandard::OH_AudioFormatConverter_Handle
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:57:41: note: 'AudioStandard::OH_AudioFormatConverter_Handle' declared here
-[OHOS ERROR] [NINJA] typedef struct OH_AudioFormatConverter* OH_AudioFormatConverter_Handle;
-[OHOS ERROR] [NINJA]                                         ^
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:87:11: error: unknown type name 'OH_AudioFormatConvertConfig'; did you mean 'AudioStandard::OH_AudioFormatConvertConfig'?
-[OHOS ERROR] [NINJA]     const OH_AudioFormatConvertConfig* config,
-[OHOS ERROR] [NINJA]           ^~~~~~~~~~~~~~~~~~~~~~~~~~~
-[OHOS ERROR] [NINJA]           AudioStandard::OH_AudioFormatConvertConfig
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:69:3: note: 'AudioStandard::OH_AudioFormatConvertConfig' declared here
-[OHOS ERROR] [NINJA] } OH_AudioFormatConvertConfig;
-[OHOS ERROR] [NINJA]   ^
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:88:5: error: unknown type name 'OH_AudioFormatConverter_Handle'; did you mean 'AudioStandard::OH_AudioFormatConverter_Handle'?
-[OHOS ERROR] [NINJA]     OH_AudioFormatConverter_Handle** converter);
-[OHOS ERROR] [NINJA]     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-[OHOS ERROR] [NINJA]     AudioStandard::OH_AudioFormatConverter_Handle
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:57:41: note: 'AudioStandard::OH_AudioFormatConverter_Handle' declared here
-[OHOS ERROR] [NINJA] typedef struct OH_AudioFormatConverter* OH_AudioFormatConverter_Handle;
-[OHOS ERROR] [NINJA]                                         ^
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:90:56: error: use of undeclared identifier 'Callback'
-[OHOS ERROR] [NINJA] int32_t OH_AudioFormatConverter_SetRequestDataCallback[Callback](
-[OHOS ERROR] [NINJA]                                                        ^
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:91:5: error: use of undeclared identifier 'OH_AudioFormatConverter_Handle'; did you mean 'OH_AudioFormatConverter_Create'?
-[OHOS ERROR] [NINJA]     OH_AudioFormatConverter_Handle* converter,
-[OHOS ERROR] [NINJA]     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-[OHOS ERROR] [NINJA]     OH_AudioFormatConverter_Create
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:86:9: note: 'OH_AudioFormatConverter_Create' declared here
-[OHOS ERROR] [NINJA] int32_t OH_AudioFormatConverter_Create(
-[OHOS ERROR] [NINJA]         ^
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:92:5: error: unexpected type name 'OH_AudioFormatConvertRequestDataCallback': expected expression
-[OHOS ERROR] [NINJA]     OH_AudioFormatConvertRequestDataCallback callback,
-[OHOS ERROR] [NINJA]     ^
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:92:46: error: expected ')'
-[OHOS ERROR] [NINJA]     OH_AudioFormatConvertRequestDataCallback callback,
-[OHOS ERROR] [NINJA]                                              ^
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:90:65: note: to match this '('
-[OHOS ERROR] [NINJA] int32_t OH_AudioFormatConverter_SetRequestDataCallback[Callback](
-[OHOS ERROR] [NINJA]                                                                 ^
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:91:37: error: use of undeclared identifier 'converter'
-[OHOS ERROR] [NINJA]     OH_AudioFormatConverter_Handle* converter,
-[OHOS ERROR] [NINJA]                                     ^
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:96:5: error: use of undeclared identifier 'OH_AudioFormatConverter_Handle'; did you mean 'OH_AudioFormatConverter_Create'?
-[OHOS ERROR] [NINJA]     OH_AudioFormatConverter_Handle* converter,
-[OHOS ERROR] [NINJA]     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-[OHOS ERROR] [NINJA]     OH_AudioFormatConverter_Create
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:86:9: note: 'OH_AudioFormatConverter_Create' declared here
-[OHOS ERROR] [NINJA] int32_t OH_AudioFormatConverter_Create(
-[OHOS ERROR] [NINJA]         ^
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:97:9: error: expected '(' for function-style cast or type construction
-[OHOS ERROR] [NINJA]     void* audioData,
-[OHOS ERROR] [NINJA]     ~~~~^
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:97:11: error: use of undeclared identifier 'audioData'
-[OHOS ERROR] [NINJA]     void* audioData,
-[OHOS ERROR] [NINJA]           ^
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:98:5: error: unexpected type name 'int32_t': expected expression
-[OHOS ERROR] [NINJA]     int32_t requestFrameSize,
-[OHOS ERROR] [NINJA]     ^
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:96:37: error: use of undeclared identifier 'converter'
-[OHOS ERROR] [NINJA]     OH_AudioFormatConverter_Handle* converter,
-[OHOS ERROR] [NINJA]                                     ^
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:103:5: error: use of undeclared identifier 'OH_AudioFormatConverter_Handle'; did you mean 'OH_AudioFormatConverter_Create'?
-[OHOS ERROR] [NINJA]     OH_AudioFormatConverter_Handle* converter);
-[OHOS ERROR] [NINJA]     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-[OHOS ERROR] [NINJA]     OH_AudioFormatConverter_Create
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:86:9: note: 'OH_AudioFormatConverter_Create' declared here
-[OHOS ERROR] [NINJA] int32_t OH_AudioFormatConverter_Create(
-[OHOS ERROR] [NINJA]         ^
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:103:37: error: use of undeclared identifier 'converter'
-[OHOS ERROR] [NINJA]     OH_AudioFormatConverter_Handle* converter);
-[OHOS ERROR] [NINJA]                                     ^
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:109:7: error: expected '}'
-[OHOS ERROR] [NINJA] #endif
+[OHOS ERROR] [NINJA] In file included from ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:20:
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.h:55:5: error: unknown type name 'AudioSamplingRate'; did you mean 'OHOS::AudioStandard::AudioSamplingRate'?
+[OHOS ERROR] [NINJA]     AudioSamplingRate samplingRate;
+[OHOS ERROR] [NINJA]     ^~~~~~~~~~~~~~~~~
+[OHOS ERROR] [NINJA]     OHOS::AudioStandard::AudioSamplingRate
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/interfaces/inner_api/native/audiocommon/include/audio_stream_info.h:301:6: note: 'OHOS::AudioStandard::AudioSamplingRate' declared here
+[OHOS ERROR] [NINJA] enum AudioSamplingRate {
+[OHOS ERROR] [NINJA]      ^
+[OHOS ERROR] [NINJA] In file included from ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:20:
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.h:56:5: error: unknown type name 'AudioSampleFormat'; did you mean 'OHOS::AudioStandard::AudioSampleFormat'?
+[OHOS ERROR] [NINJA]     AudioSampleFormat sampleFormat;
+[OHOS ERROR] [NINJA]     ^~~~~~~~~~~~~~~~~
+[OHOS ERROR] [NINJA]     OHOS::AudioStandard::AudioSampleFormat
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/interfaces/inner_api/native/audiocommon/include/audio_stream_info.h:340:6: note: 'OHOS::AudioStandard::AudioSampleFormat' declared here
+[OHOS ERROR] [NINJA] enum AudioSampleFormat : uint8_t {
+[OHOS ERROR] [NINJA]      ^
+[OHOS ERROR] [NINJA] In file included from ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:20:
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.h:57:5: error: unknown type name 'AudioChannelLayout'; did you mean 'OHOS::AudioStandard::AudioChannelLayout'?
+[OHOS ERROR] [NINJA]     AudioChannelLayout channelLayout;
+[OHOS ERROR] [NINJA]     ^~~~~~~~~~~~~~~~~~
+[OHOS ERROR] [NINJA]     OHOS::AudioStandard::AudioChannelLayout
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/interfaces/inner_api/native/audiocommon/include/audio_stream_info.h:410:6: note: 'OHOS::AudioStandard::AudioChannelLayout' declared here
+[OHOS ERROR] [NINJA] enum AudioChannelLayout: uint64_t {
+[OHOS ERROR] [NINJA]      ^
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:342:34: error: unknown type name 'OH_AudioFormatConverterImpl'; did you mean 'OHOS::AudioStandard::OH_AudioFormatConverterImpl'?
+[OHOS ERROR] [NINJA]     auto impl = std::make_unique<OH_AudioFormatConverterImpl>();
+[OHOS ERROR] [NINJA]                                  ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+[OHOS ERROR] [NINJA]                                  OHOS::AudioStandard::OH_AudioFormatConverterImpl
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:35:7: note: 'OHOS::AudioStandard::OH_AudioFormatConverterImpl' declared here
+[OHOS ERROR] [NINJA] class OH_AudioFormatConverterImpl {
 [OHOS ERROR] [NINJA]       ^
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:53:16: note: to match this '{'
-[OHOS ERROR] [NINJA] namespace OHOS {
-[OHOS ERROR] [NINJA]                ^
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:349:18: error: static_cast from 'std::unique_ptr<OHOS::AudioStandard::OH_AudioFormatConverterImpl>::pointer' (aka 'OHOS::AudioStandard::OH_AudioFormatConverterImpl *') to 'OH_AudioFormatConverter_Handle *' (aka 'OH_AudioFormatConverter **') is not allowed
+[OHOS ERROR] [NINJA]     *converter = static_cast<OH_AudioFormatConverter_Handle*>(impl.release());
+[OHOS ERROR] [NINJA]                  ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:363:5: error: unknown type name 'OH_AudioFormatConverterImpl'; did you mean 'OHOS::AudioStandard::OH_AudioFormatConverterImpl'?
+[OHOS ERROR] [NINJA]     OH_AudioFormatConverterImpl* impl = static_cast<OH_AudioFormatConverterImpl*>(converter);
+[OHOS ERROR] [NINJA]     ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+[OHOS ERROR] [NINJA]     OHOS::AudioStandard::OH_AudioFormatConverterImpl
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:35:7: note: 'OHOS::AudioStandard::OH_AudioFormatConverterImpl' declared here
+[OHOS ERROR] [NINJA] class OH_AudioFormatConverterImpl {
+[OHOS ERROR] [NINJA]       ^
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:363:53: error: unknown type name 'OH_AudioFormatConverterImpl'; did you mean 'OHOS::AudioStandard::OH_AudioFormatConverterImpl'?
+[OHOS ERROR] [NINJA]     OH_AudioFormatConverterImpl* impl = static_cast<OH_AudioFormatConverterImpl*>(converter);
+[OHOS ERROR] [NINJA]                                                     ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+[OHOS ERROR] [NINJA]                                                     OHOS::AudioStandard::OH_AudioFormatConverterImpl
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:35:7: note: 'OHOS::AudioStandard::OH_AudioFormatConverterImpl' declared here
+[OHOS ERROR] [NINJA] class OH_AudioFormatConverterImpl {
+[OHOS ERROR] [NINJA]       ^
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:363:41: error: static_cast from 'OH_AudioFormatConverter_Handle *' (aka 'OH_AudioFormatConverter **') to 'OHOS::AudioStandard::OH_AudioFormatConverterImpl *' is not allowed
+[OHOS ERROR] [NINJA]     OH_AudioFormatConverterImpl* impl = static_cast<OH_AudioFormatConverterImpl*>(converter);
+[OHOS ERROR] [NINJA]                                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:367:9: error: conflicting types for 'OH_AudioFormatConverter_Process'
+[OHOS ERROR] [NINJA] int32_t OH_AudioFormatConverter_Process(
+[OHOS ERROR] [NINJA]         ^
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.h:86:9: note: previous declaration is here
+[OHOS ERROR] [NINJA] int32_t OH_AudioFormatConverter_Process(
+[OHOS ERROR] [NINJA]         ^
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:378:5: error: unknown type name 'OH_AudioFormatConverterImpl'; did you mean 'OHOS::AudioStandard::OH_AudioFormatConverterImpl'?
+[OHOS ERROR] [NINJA]     OH_AudioFormatConverterImpl* impl = static_cast<OH_AudioFormatConverterImpl*>(converter);
+[OHOS ERROR] [NINJA]     ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+[OHOS ERROR] [NINJA]     OHOS::AudioStandard::OH_AudioFormatConverterImpl
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:35:7: note: 'OHOS::AudioStandard::OH_AudioFormatConverterImpl' declared here
+[OHOS ERROR] [NINJA] class OH_AudioFormatConverterImpl {
+[OHOS ERROR] [NINJA]       ^
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:378:53: error: unknown type name 'OH_AudioFormatConverterImpl'; did you mean 'OHOS::AudioStandard::OH_AudioFormatConverterImpl'?
+[OHOS ERROR] [NINJA]     OH_AudioFormatConverterImpl* impl = static_cast<OH_AudioFormatConverterImpl*>(converter);
+[OHOS ERROR] [NINJA]                                                     ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+[OHOS ERROR] [NINJA]                                                     OHOS::AudioStandard::OH_AudioFormatConverterImpl
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:35:7: note: 'OHOS::AudioStandard::OH_AudioFormatConverterImpl' declared here
+[OHOS ERROR] [NINJA] class OH_AudioFormatConverterImpl {
+[OHOS ERROR] [NINJA]       ^
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:378:41: error: static_cast from 'OH_AudioFormatConverter_Handle *' (aka 'OH_AudioFormatConverter **') to 'OHOS::AudioStandard::OH_AudioFormatConverterImpl *' is not allowed
+[OHOS ERROR] [NINJA]     OH_AudioFormatConverterImpl* impl = static_cast<OH_AudioFormatConverterImpl*>(converter);
+[OHOS ERROR] [NINJA]                                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:382:9: error: functions that differ only in their return type cannot be overloaded
+[OHOS ERROR] [NINJA] int32_t OH_AudioFormatConverter_Destroy(
+[OHOS ERROR] [NINJA] ~~~~~~~ ^
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.h:92:6: note: previous declaration is here
+[OHOS ERROR] [NINJA] void OH_AudioFormatConverter_Destroy(OH_AudioFormatConverter_Handle* converter);
+[OHOS ERROR] [NINJA] ~~~~ ^
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:389:5: error: unknown type name 'OH_AudioFormatConverterImpl'; did you mean 'OHOS::AudioStandard::OH_AudioFormatConverterImpl'?
+[OHOS ERROR] [NINJA]     OH_AudioFormatConverterImpl* impl = static_cast<OH_AudioFormatConverterImpl*>(converter);
+[OHOS ERROR] [NINJA]     ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+[OHOS ERROR] [NINJA]     OHOS::AudioStandard::OH_AudioFormatConverterImpl
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:35:7: note: 'OHOS::AudioStandard::OH_AudioFormatConverterImpl' declared here
+[OHOS ERROR] [NINJA] class OH_AudioFormatConverterImpl {
+[OHOS ERROR] [NINJA]       ^
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:389:53: error: unknown type name 'OH_AudioFormatConverterImpl'; did you mean 'OHOS::AudioStandard::OH_AudioFormatConverterImpl'?
+[OHOS ERROR] [NINJA]     OH_AudioFormatConverterImpl* impl = static_cast<OH_AudioFormatConverterImpl*>(converter);
+[OHOS ERROR] [NINJA]                                                     ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+[OHOS ERROR] [NINJA]                                                     OHOS::AudioStandard::OH_AudioFormatConverterImpl
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:35:7: note: 'OHOS::AudioStandard::OH_AudioFormatConverterImpl' declared here
+[OHOS ERROR] [NINJA] class OH_AudioFormatConverterImpl {
+[OHOS ERROR] [NINJA]       ^
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:389:41: error: static_cast from 'OH_AudioFormatConverter_Handle *' (aka 'OH_AudioFormatConverter **') to 'OHOS::AudioStandard::OH_AudioFormatConverterImpl *' is not allowed
+[OHOS ERROR] [NINJA]     OH_AudioFormatConverterImpl* impl = static_cast<OH_AudioFormatConverterImpl*>(converter);
+[OHOS ERROR] [NINJA]                                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 [OHOS ERROR] [NINJA] 16 errors generated.
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:80:5: error: unknown type name 'OH_AudioFormatConverter_Handle'; did you mean 'AudioStandard::OH_AudioFormatConverter_Handle'?
-[OHOS ERROR] [NINJA]     OH_AudioFormatConverter_Handle* converter,
-[OHOS ERROR] [NINJA]     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-[OHOS ERROR] [NINJA]     AudioStandard::OH_AudioFormatConverter_Handle
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:57:41: note: 'AudioStandard::OH_AudioFormatConverter_Handle' declared here
-[OHOS ERROR] [NINJA] typedef struct OH_AudioFormatConverter* OH_AudioFormatConverter_Handle;
-[OHOS ERROR] [NINJA]                                         ^
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:87:11: error: unknown type name 'OH_AudioFormatConvertConfig'; did you mean 'AudioStandard::OH_AudioFormatConvertConfig'?
-[OHOS ERROR] [NINJA]     const OH_AudioFormatConvertConfig* config,
-[OHOS ERROR] [NINJA]           ^~~~~~~~~~~~~~~~~~~~~~~~~~~
-[OHOS ERROR] [NINJA]           AudioStandard::OH_AudioFormatConvertConfig
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:69:3: note: 'AudioStandard::OH_AudioFormatConvertConfig' declared here
-[OHOS ERROR] [NINJA] } OH_AudioFormatConvertConfig;
-[OHOS ERROR] [NINJA]   ^
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:88:5: error: unknown type name 'OH_AudioFormatConverter_Handle'; did you mean 'AudioStandard::OH_AudioFormatConverter_Handle'?
-[OHOS ERROR] [NINJA]     OH_AudioFormatConverter_Handle** converter);
-[OHOS ERROR] [NINJA]     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-[OHOS ERROR] [NINJA]     AudioStandard::OH_AudioFormatConverter_Handle
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:57:41: note: 'AudioStandard::OH_AudioFormatConverter_Handle' declared here
-[OHOS ERROR] [NINJA] typedef struct OH_AudioFormatConverter* OH_AudioFormatConverter_Handle;
-[OHOS ERROR] [NINJA]                                         ^
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:90:56: error: use of undeclared identifier 'Callback'
-[OHOS ERROR] [NINJA] int32_t OH_AudioFormatConverter_SetRequestDataCallback[Callback](
-[OHOS ERROR] [NINJA]                                                        ^
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:91:5: error: use of undeclared identifier 'OH_AudioFormatConverter_Handle'; did you mean 'OH_AudioFormatConverter_Create'?
-[OHOS ERROR] [NINJA]     OH_AudioFormatConverter_Handle* converter,
-[OHOS ERROR] [NINJA]     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-[OHOS ERROR] [NINJA]     OH_AudioFormatConverter_Create
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:86:9: note: 'OH_AudioFormatConverter_Create' declared here
-[OHOS ERROR] [NINJA] int32_t OH_AudioFormatConverter_Create(
-[OHOS ERROR] [NINJA]         ^
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:92:5: error: unexpected type name 'OH_AudioFormatConvertRequestDataCallback': expected expression
-[OHOS ERROR] [NINJA]     OH_AudioFormatConvertRequestDataCallback callback,
-[OHOS ERROR] [NINJA]     ^
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:92:46: error: expected ')'
-[OHOS ERROR] [NINJA]     OH_AudioFormatConvertRequestDataCallback callback,
-[OHOS ERROR] [NINJA]                                              ^
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:90:65: note: to match this '('
-[OHOS ERROR] [NINJA] int32_t OH_AudioFormatConverter_SetRequestDataCallback[Callback](
-[OHOS ERROR] [NINJA]                                                                 ^
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:91:37: error: use of undeclared identifier 'converter'
-[OHOS ERROR] [NINJA]     OH_AudioFormatConverter_Handle* converter,
-[OHOS ERROR] [NINJA]                                     ^
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:96:5: error: use of undeclared identifier 'OH_AudioFormatConverter_Handle'; did you mean 'OH_AudioFormatConverter_Create'?
-[OHOS ERROR] [NINJA]     OH_AudioFormatConverter_Handle* converter,
-[OHOS ERROR] [NINJA]     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-[OHOS ERROR] [NINJA]     OH_AudioFormatConverter_Create
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:86:9: note: 'OH_AudioFormatConverter_Create' declared here
-[OHOS ERROR] [NINJA] int32_t OH_AudioFormatConverter_Create(
-[OHOS ERROR] [NINJA]         ^
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:97:9: error: expected '(' for function-style cast or type construction
-[OHOS ERROR] [NINJA]     void* audioData,
-[OHOS ERROR] [NINJA]     ~~~~^
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:97:11: error: use of undeclared identifier 'audioData'
-[OHOS ERROR] [NINJA]     void* audioData,
-[OHOS ERROR] [NINJA]           ^
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:98:5: error: unexpected type name 'int32_t': expected expression
-[OHOS ERROR] [NINJA]     int32_t requestFrameSize,
-[OHOS ERROR] [NINJA]     ^
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:96:37: error: use of undeclared identifier 'converter'
-[OHOS ERROR] [NINJA]     OH_AudioFormatConverter_Handle* converter,
-[OHOS ERROR] [NINJA]                                     ^
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:103:5: error: use of undeclared identifier 'OH_AudioFormatConverter_Handle'; did you mean 'OH_AudioFormatConverter_Create'?
-[OHOS ERROR] [NINJA]     OH_AudioFormatConverter_Handle* converter);
-[OHOS ERROR] [NINJA]     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-[OHOS ERROR] [NINJA]     OH_AudioFormatConverter_Create
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:86:9: note: 'OH_AudioFormatConverter_Create' declared here
-[OHOS ERROR] [NINJA] int32_t OH_AudioFormatConverter_Create(
-[OHOS ERROR] [NINJA]         ^
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:103:37: error: use of undeclared identifier 'converter'
-[OHOS ERROR] [NINJA]     OH_AudioFormatConverter_Handle* converter);
-[OHOS ERROR] [NINJA]                                     ^
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:109:7: error: expected '}'
-[OHOS ERROR] [NINJA] #endif
+[OHOS ERROR] [NINJA] In file included from ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:20:
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.h:55:5: error: unknown type name 'AudioSamplingRate'; did you mean 'OHOS::AudioStandard::AudioSamplingRate'?
+[OHOS ERROR] [NINJA]     AudioSamplingRate samplingRate;
+[OHOS ERROR] [NINJA]     ^~~~~~~~~~~~~~~~~
+[OHOS ERROR] [NINJA]     OHOS::AudioStandard::AudioSamplingRate
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/interfaces/inner_api/native/audiocommon/include/audio_stream_info.h:301:6: note: 'OHOS::AudioStandard::AudioSamplingRate' declared here
+[OHOS ERROR] [NINJA] enum AudioSamplingRate {
+[OHOS ERROR] [NINJA]      ^
+[OHOS ERROR] [NINJA] In file included from ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:20:
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.h:56:5: error: unknown type name 'AudioSampleFormat'; did you mean 'OHOS::AudioStandard::AudioSampleFormat'?
+[OHOS ERROR] [NINJA]     AudioSampleFormat sampleFormat;
+[OHOS ERROR] [NINJA]     ^~~~~~~~~~~~~~~~~
+[OHOS ERROR] [NINJA]     OHOS::AudioStandard::AudioSampleFormat
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/interfaces/inner_api/native/audiocommon/include/audio_stream_info.h:340:6: note: 'OHOS::AudioStandard::AudioSampleFormat' declared here
+[OHOS ERROR] [NINJA] enum AudioSampleFormat : uint8_t {
+[OHOS ERROR] [NINJA]      ^
+[OHOS ERROR] [NINJA] In file included from ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:20:
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.h:57:5: error: unknown type name 'AudioChannelLayout'; did you mean 'OHOS::AudioStandard::AudioChannelLayout'?
+[OHOS ERROR] [NINJA]     AudioChannelLayout channelLayout;
+[OHOS ERROR] [NINJA]     ^~~~~~~~~~~~~~~~~~
+[OHOS ERROR] [NINJA]     OHOS::AudioStandard::AudioChannelLayout
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/interfaces/inner_api/native/audiocommon/include/audio_stream_info.h:410:6: note: 'OHOS::AudioStandard::AudioChannelLayout' declared here
+[OHOS ERROR] [NINJA] enum AudioChannelLayout: uint64_t {
+[OHOS ERROR] [NINJA]      ^
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:342:34: error: unknown type name 'OH_AudioFormatConverterImpl'; did you mean 'OHOS::AudioStandard::OH_AudioFormatConverterImpl'?
+[OHOS ERROR] [NINJA]     auto impl = std::make_unique<OH_AudioFormatConverterImpl>();
+[OHOS ERROR] [NINJA]                                  ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+[OHOS ERROR] [NINJA]                                  OHOS::AudioStandard::OH_AudioFormatConverterImpl
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:35:7: note: 'OHOS::AudioStandard::OH_AudioFormatConverterImpl' declared here
+[OHOS ERROR] [NINJA] class OH_AudioFormatConverterImpl {
 [OHOS ERROR] [NINJA]       ^
-[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:53:16: note: to match this '{'
-[OHOS ERROR] [NINJA] namespace OHOS {
-[OHOS ERROR] [NINJA]                ^
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:349:18: error: static_cast from 'std::unique_ptr<OHOS::AudioStandard::OH_AudioFormatConverterImpl>::pointer' (aka 'OHOS::AudioStandard::OH_AudioFormatConverterImpl *') to 'OH_AudioFormatConverter_Handle *' (aka 'OH_AudioFormatConverter **') is not allowed
+[OHOS ERROR] [NINJA]     *converter = static_cast<OH_AudioFormatConverter_Handle*>(impl.release());
+[OHOS ERROR] [NINJA]                  ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:363:5: error: unknown type name 'OH_AudioFormatConverterImpl'; did you mean 'OHOS::AudioStandard::OH_AudioFormatConverterImpl'?
+[OHOS ERROR] [NINJA]     OH_AudioFormatConverterImpl* impl = static_cast<OH_AudioFormatConverterImpl*>(converter);
+[OHOS ERROR] [NINJA]     ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+[OHOS ERROR] [NINJA]     OHOS::AudioStandard::OH_AudioFormatConverterImpl
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:35:7: note: 'OHOS::AudioStandard::OH_AudioFormatConverterImpl' declared here
+[OHOS ERROR] [NINJA] class OH_AudioFormatConverterImpl {
+[OHOS ERROR] [NINJA]       ^
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:363:53: error: unknown type name 'OH_AudioFormatConverterImpl'; did you mean 'OHOS::AudioStandard::OH_AudioFormatConverterImpl'?
+[OHOS ERROR] [NINJA]     OH_AudioFormatConverterImpl* impl = static_cast<OH_AudioFormatConverterImpl*>(converter);
+[OHOS ERROR] [NINJA]                                                     ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+[OHOS ERROR] [NINJA]                                                     OHOS::AudioStandard::OH_AudioFormatConverterImpl
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:35:7: note: 'OHOS::AudioStandard::OH_AudioFormatConverterImpl' declared here
+[OHOS ERROR] [NINJA] class OH_AudioFormatConverterImpl {
+[OHOS ERROR] [NINJA]       ^
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:363:41: error: static_cast from 'OH_AudioFormatConverter_Handle *' (aka 'OH_AudioFormatConverter **') to 'OHOS::AudioStandard::OH_AudioFormatConverterImpl *' is not allowed
+[OHOS ERROR] [NINJA]     OH_AudioFormatConverterImpl* impl = static_cast<OH_AudioFormatConverterImpl*>(converter);
+[OHOS ERROR] [NINJA]                                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:367:9: error: conflicting types for 'OH_AudioFormatConverter_Process'
+[OHOS ERROR] [NINJA] int32_t OH_AudioFormatConverter_Process(
+[OHOS ERROR] [NINJA]         ^
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.h:86:9: note: previous declaration is here
+[OHOS ERROR] [NINJA] int32_t OH_AudioFormatConverter_Process(
+[OHOS ERROR] [NINJA]         ^
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:378:5: error: unknown type name 'OH_AudioFormatConverterImpl'; did you mean 'OHOS::AudioStandard::OH_AudioFormatConverterImpl'?
+[OHOS ERROR] [NINJA]     OH_AudioFormatConverterImpl* impl = static_cast<OH_AudioFormatConverterImpl*>(converter);
+[OHOS ERROR] [NINJA]     ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+[OHOS ERROR] [NINJA]     OHOS::AudioStandard::OH_AudioFormatConverterImpl
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:35:7: note: 'OHOS::AudioStandard::OH_AudioFormatConverterImpl' declared here
+[OHOS ERROR] [NINJA] class OH_AudioFormatConverterImpl {
+[OHOS ERROR] [NINJA]       ^
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:378:53: error: unknown type name 'OH_AudioFormatConverterImpl'; did you mean 'OHOS::AudioStandard::OH_AudioFormatConverterImpl'?
+[OHOS ERROR] [NINJA]     OH_AudioFormatConverterImpl* impl = static_cast<OH_AudioFormatConverterImpl*>(converter);
+[OHOS ERROR] [NINJA]                                                     ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+[OHOS ERROR] [NINJA]                                                     OHOS::AudioStandard::OH_AudioFormatConverterImpl
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:35:7: note: 'OHOS::AudioStandard::OH_AudioFormatConverterImpl' declared here
+[OHOS ERROR] [NINJA] class OH_AudioFormatConverterImpl {
+[OHOS ERROR] [NINJA]       ^
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:378:41: error: static_cast from 'OH_AudioFormatConverter_Handle *' (aka 'OH_AudioFormatConverter **') to 'OHOS::AudioStandard::OH_AudioFormatConverterImpl *' is not allowed
+[OHOS ERROR] [NINJA]     OH_AudioFormatConverterImpl* impl = static_cast<OH_AudioFormatConverterImpl*>(converter);
+[OHOS ERROR] [NINJA]                                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:382:9: error: functions that differ only in their return type cannot be overloaded
+[OHOS ERROR] [NINJA] int32_t OH_AudioFormatConverter_Destroy(
+[OHOS ERROR] [NINJA] ~~~~~~~ ^
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.h:92:6: note: previous declaration is here
+[OHOS ERROR] [NINJA] void OH_AudioFormatConverter_Destroy(OH_AudioFormatConverter_Handle* converter);
+[OHOS ERROR] [NINJA] ~~~~ ^
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:389:5: error: unknown type name 'OH_AudioFormatConverterImpl'; did you mean 'OHOS::AudioStandard::OH_AudioFormatConverterImpl'?
+[OHOS ERROR] [NINJA]     OH_AudioFormatConverterImpl* impl = static_cast<OH_AudioFormatConverterImpl*>(converter);
+[OHOS ERROR] [NINJA]     ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+[OHOS ERROR] [NINJA]     OHOS::AudioStandard::OH_AudioFormatConverterImpl
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:35:7: note: 'OHOS::AudioStandard::OH_AudioFormatConverterImpl' declared here
+[OHOS ERROR] [NINJA] class OH_AudioFormatConverterImpl {
+[OHOS ERROR] [NINJA]       ^
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:389:53: error: unknown type name 'OH_AudioFormatConverterImpl'; did you mean 'OHOS::AudioStandard::OH_AudioFormatConverterImpl'?
+[OHOS ERROR] [NINJA]     OH_AudioFormatConverterImpl* impl = static_cast<OH_AudioFormatConverterImpl*>(converter);
+[OHOS ERROR] [NINJA]                                                     ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+[OHOS ERROR] [NINJA]                                                     OHOS::AudioStandard::OH_AudioFormatConverterImpl
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:35:7: note: 'OHOS::AudioStandard::OH_AudioFormatConverterImpl' declared here
+[OHOS ERROR] [NINJA] class OH_AudioFormatConverterImpl {
+[OHOS ERROR] [NINJA]       ^
+[OHOS ERROR] [NINJA] ../../../foundation/multimedia/audio_framework/frameworks/native/ohaudiosuite/OHAudioSuiteFormatConverter.cpp:389:41: error: static_cast from 'OH_AudioFormatConverter_Handle *' (aka 'OH_AudioFormatConverter **') to 'OHOS::AudioStandard::OH_AudioFormatConverterImpl *' is not allowed
+[OHOS ERROR] [NINJA]     OH_AudioFormatConverterImpl* impl = static_cast<OH_AudioFormatConverterImpl*>(converter);
+[OHOS ERROR] [NINJA]                                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 [OHOS ERROR] [NINJA] 16 errors generated.
