@@ -236,6 +236,7 @@ group("audio_fuzz_test") {
     "fuzztest/audiopolicy_fuzzer/audioeffectservice_fuzzer:fuzztest",
     "fuzztest/audioeffectvolume_fuzzer:fuzztest",
     "fuzztest/audiofilter_fuzzer:fuzztest",
+    "fuzztest/audiopolicy_fuzzer/audioinputthread_fuzzer:fuzztest",
     "fuzztest/audiopolicy_fuzzer/audiointerruptdfxcollector_fuzzer:fuzztest",
     "fuzztest/audiopolicy_fuzzer/audiointerruptgroupinfo_fuzzer:fuzztest",
     "fuzztest/audiopolicy_fuzzer/audiointerruptservice_fuzzer:fuzztest",
