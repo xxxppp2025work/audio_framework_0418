@@ -22,6 +22,26 @@
 namespace OHOS {
 namespace AudioStandard {
 
+struct VolumeScale {
+    VolumeScale(int32_t volumeLevel) : volumeLevel_(volumeLevel) {}
+    VolumeScale(int32_t volumeLevel, int32_t volumeDegree, int32_t maxVolumeLevel = -1)
+        : volumeLevel_(volumeLevel), volumeDegree_(volumeDegree), maxVolumeLevel_(maxVolumeLevel)
+    {
+        if (maxVolumeLevel != -1) {
+            Refresh();
+        }
+    }
+
+    VolumeScale Refresh();
+    VolumeScale Refresh(int32_t volumeLevel, int32_t volumeDegree);
+    VolumeScale Update(int32_t volumeLevel);
+    bool IsVolumeDegreeValid(int32_t min, int32_t max);
+
+    int32_t volumeLevel_ = -1;
+    int32_t volumeDegree_ = -1;
+    int32_t maxVolumeLevel_ = -1;
+};
+
 class VolumeUtils {
 public:
     static AudioVolumeType GetVolumeTypeFromStreamType(AudioStreamType streamType);
