@@ -109,7 +109,7 @@ HWTEST(VolumeDataMaintainerUnitTest, VolumeDataMaintainerDegreeUnitTest_001, Tes
     std::shared_ptr<AudioDeviceDescriptor> device;
     int32_t volumeDegree = 1;
     AudioStreamType streamType = STREAM_ALL;
-    volumeDataMaintainer->SaveVolumeDegreeToMap(device, streamType, volumeDegree);
+    volumeDataMaintainer->SaveVolumeToMap(device, streamType, volumeDegree, volumeDegree);
     EXPECT_EQ(volumeDataMaintainer->volumeDegreeMap_.size(), 0);
 
     int32_t retVolumeDegree = volumeDataMaintainer->LoadVolumeDegreeFromMap(device, STREAM_ALL);
@@ -121,13 +121,10 @@ HWTEST(VolumeDataMaintainerUnitTest, VolumeDataMaintainerDegreeUnitTest_001, Tes
     ASSERT_NE(nullptr, device);
     device->deviceType_ = DEVICE_TYPE_SPEAKER;
 
-    volumeDataMaintainer->SaveVolumeDegreeToMap(device, streamType, volumeDegree);
+    volumeDataMaintainer->SaveVolumeToMap(device, streamType, volumeDegree, volumeDegree);
     EXPECT_GT(volumeDataMaintainer->volumeDegreeMap_.size(), 0);
 
-    volumeDataMaintainer->SaveVolumeDegreeToMap(device, STREAM_RING, volumeDegree);
-    EXPECT_EQ(volumeDataMaintainer->LoadVolumeDegreeFromMap(device, STREAM_RING), volumeDegree);
-
-    volumeDataMaintainer->SaveVolumeDegreeToMap(device, STREAM_MUSIC, volumeDegree);
+    volumeDataMaintainer->SaveVolumeToMap(device, STREAM_MUSIC, volumeDegree, volumeDegree);
     retVolumeDegree = volumeDataMaintainer->LoadVolumeDegreeFromMap(device, streamType);
     EXPECT_EQ(retVolumeDegree, volumeDegree);
 

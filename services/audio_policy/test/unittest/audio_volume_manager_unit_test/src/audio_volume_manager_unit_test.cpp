@@ -771,11 +771,13 @@ HWTEST_F(AudioVolumeManagerUnitTest, AudioVolumeManager_034, TestSize.Level1)
     AudioStreamType streamType = STREAM_MUSIC;
     DeviceType curOutputDeviceType = DEVICE_TYPE_SPEAKER;
     audioVolumeManager->audioActiveDevice_.currentActiveDevice_.macAddress_ = "";
-    auto ret = audioVolumeManager->HandleNearlinkDeviceAbsVolume(streamType, volumeLevel, curOutputDeviceType);
+    auto ret = audioVolumeManager->HandleNearlinkDeviceAbsVolume(streamType, volumeLevel,
+        volumeLevel, curOutputDeviceType);
     EXPECT_EQ(ret, ERR_UNKNOWN);
 
     audioVolumeManager->audioActiveDevice_.currentActiveDevice_.macAddress_ = "test";
-    ret = audioVolumeManager->HandleNearlinkDeviceAbsVolume(streamType, volumeLevel, curOutputDeviceType);
+    ret = audioVolumeManager->HandleNearlinkDeviceAbsVolume(streamType, volumeLevel,
+        volumeLevel, curOutputDeviceType);
     EXPECT_EQ(ret, ERROR);
 }
 
@@ -1288,8 +1290,10 @@ HWTEST_F(AudioVolumeManagerUnitTest, AudioVolumeManagerDegree_001, TestSize.Leve
 {
     AudioVolumeManager &audioVolumeManager(AudioVolumeManager::GetInstance());
     AudioStreamType streamType = STREAM_MUSIC;
+    int32_t volumeLevel = 7;
     int32_t volumeDegree = 44;
-    int32_t ret = audioVolumeManager.SetSystemVolumeDegreeToDb(streamType, volumeDegree, 0);
+    std::shared_ptr<AudioDeviceDescriptor> deviceDesc = nullptr;
+    int32_t ret = audioVolumeManager.SetSystemVolumeLevel(streamType, volumeLevel, deviceDesc, 0, volumeDegree);
     EXPECT_EQ(ret, SUCCESS);
 
     ret = audioVolumeManager.GetSystemVolumeDegree(STREAM_ALL);
@@ -1307,8 +1311,7 @@ HWTEST_F(AudioVolumeManagerUnitTest, AudioVolumeManagerDegree_001, TestSize.Leve
     EXPECT_EQ(ret, 0);
 
     int32_t zoneId = 0;
-    int32_t volumeLevel = 1;
-    std::shared_ptr<AudioDeviceDescriptor> deviceDesc = nullptr;
+    volumeLevel = 1;
     audioVolumeManager.audioActiveDevice_.currentActiveDevice_.deviceType_ = DEVICE_TYPE_BLUETOOTH_SCO;
     audioVolumeManager.SetSystemVolumeLevel(streamType, volumeLevel, deviceDesc, zoneId);
     ret = audioVolumeManager.GetSystemVolumeDegree(streamType);
@@ -1333,7 +1336,10 @@ HWTEST_F(AudioVolumeManagerUnitTest, AudioVolumeManagerDegree_002, TestSize.Leve
     int32_t invalidZone = 1;
     AudioStreamType streamType = STREAM_MUSIC;
     int32_t volumeDegree = 44;
-    int32_t ret = audioVolumeManager.SetSystemVolumeDegreeToDbInner(streamType, volumeDegree, invalidZone);
+    int32_t volumeLevel = 7;
+    std::shared_ptr<AudioDeviceDescriptor> deviceDesc = nullptr;
+    int32_t ret = audioVolumeManager.SetSystemVolumeLevel(streamType, volumeLevel,
+        deviceDesc, invalidZone, volumeDegree);
     EXPECT_EQ(ret, ERR_OPERATION_FAILED);
 
     ret = audioVolumeManager.GetSystemVolumeDegree(streamType, invalidZone);
