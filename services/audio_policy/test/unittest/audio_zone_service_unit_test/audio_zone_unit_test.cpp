@@ -208,16 +208,16 @@ HWTEST_F(AudioZoneUnitTest, AudioZone_DegreeTest_001, TestSize.Level1)
     auto zone = AudioZoneService::GetInstance().FindZone(zoneId);
     ASSERT_NE(zone, nullptr);
     EXPECT_NE(zone->GetSystemVolumeDegree(volumeType), 0);
-    EXPECT_NE(zone->SetSystemVolumeDegree(volumeType, volumeDegree, 0), 0);
-    EXPECT_NE(zone->SetSystemVolumeDegree(volumeType, volumeDegree, 0), 0);
+    EXPECT_NE(zone->SetSystemVolumeLevel(volumeType, volumeDegree, volumeDegree, 0), 0);
+    EXPECT_NE(zone->SetSystemVolumeLevel(volumeType, volumeDegree, volumeDegree, 0), 0);
 
     int32_t clientPid = 1;
     zone->EnableSystemVolumeProxy(clientPid, true);
-    EXPECT_NE(zone->SetSystemVolumeDegree(volumeType, volumeDegree, 0), 0);
+    EXPECT_NE(zone->SetSystemVolumeLevel(volumeType, volumeDegree, volumeDegree, 0), 0);
     EXPECT_NE(zone->GetSystemVolumeDegree(volumeType), volumeDegree);
 
     zone->clientManager_.reset();
-    EXPECT_NE(zone->SetSystemVolumeDegree(volumeType, volumeDegree, 0), 0);
+    EXPECT_NE(zone->SetSystemVolumeLevel(volumeType, volumeDegree, volumeDegree, 0), 0);
     EXPECT_NE(zone->GetSystemVolumeDegree(volumeType), 0);
     AudioZoneService::GetInstance().ReleaseAudioZone(zoneId);
 }

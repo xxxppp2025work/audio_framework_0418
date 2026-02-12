@@ -1141,7 +1141,7 @@ HWTEST(SleAudioDeviceManagerUnitTest, SetNearlinkDeviceVolumeLevel_001, TestSize
     AudioStreamType streamType = STREAM_MUSIC;
     int32_t volumeLevel = 4;
 
-    int32_t ret =  sleAudioDeviceManager_->SetNearlinkDeviceVolumeLevel(device, streamType, volumeLevel);
+    int32_t ret =  sleAudioDeviceManager_->SetNearlinkDeviceVolume(device, streamType, volumeLevel, volumeLevel);
     EXPECT_EQ(ret, ERR_INVALID_PARAM);
 }
 
@@ -1170,7 +1170,7 @@ HWTEST(SleAudioDeviceManagerUnitTest, SetNearlinkDeviceVolumeLevel_002, TestSize
 
     sleAudioDeviceManager_->AddNearlinkDevice(deviceDesc);
 
-    int32_t ret =  sleAudioDeviceManager_->SetNearlinkDeviceVolumeLevel(device, streamType, volumeLevel);
+    int32_t ret =  sleAudioDeviceManager_->SetNearlinkDeviceVolume(device, streamType, volumeLevel, volumeLevel);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -1311,7 +1311,7 @@ HWTEST(SleAudioDeviceManagerUnitTest, SetNearlinkDeviceVolumeLevel_003, TestSize
 
     sleAudioDeviceManager_->AddNearlinkDevice(deviceDesc);
 
-    int32_t ret =  sleAudioDeviceManager_->SetNearlinkDeviceVolumeLevel(device, streamType, volumeLevel);
+    int32_t ret =  sleAudioDeviceManager_->SetNearlinkDeviceVolume(device, streamType, volumeLevel, volumeLevel);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -1338,30 +1338,30 @@ HWTEST(SleAudioDeviceManagerUnitTest, SetNearlinkDeviceVolumeLevel_004, TestSize
     deviceDesc.callVolume_ = 4;
     deviceDesc.deviceType_ = DEVICE_TYPE_NEARLINK;
 
-    EXPECT_EQ(sleAudioDeviceManager_->SetNearlinkDeviceVolumeDegree(device, STREAM_VOICE_CALL, 0),
+    EXPECT_EQ(sleAudioDeviceManager_->SetNearlinkDeviceVolume(device, STREAM_VOICE_CALL, 0, 0),
         ERR_INVALID_PARAM);
     EXPECT_EQ(sleAudioDeviceManager_->GetVolumeDegreeByVolumeType(STREAM_MUSIC, deviceDesc),
         ERR_INVALID_PARAM);
 
     sleAudioDeviceManager_->AddNearlinkDevice(deviceDesc);
 
-    int32_t ret =  sleAudioDeviceManager_->SetNearlinkDeviceVolumeLevel(device, streamType, volumeLevel);
+    int32_t ret =  sleAudioDeviceManager_->SetNearlinkDeviceVolume(device, streamType, volumeLevel, volumeLevel);
     EXPECT_EQ(ret, SUCCESS);
 
     streamType = STREAM_VOICE_CALL;
     volumeLevel = -4;
-    ret =  sleAudioDeviceManager_->SetNearlinkDeviceVolumeLevel(device, streamType, volumeLevel);
+    ret =  sleAudioDeviceManager_->SetNearlinkDeviceVolume(device, streamType, volumeLevel, volumeLevel);
     EXPECT_EQ(ret, SUCCESS);
 
     streamType = STREAM_RING;
     volumeLevel = 4;
-    ret =  sleAudioDeviceManager_->SetNearlinkDeviceVolumeLevel(device, streamType, volumeLevel);
+    ret =  sleAudioDeviceManager_->SetNearlinkDeviceVolume(device, streamType, volumeLevel, volumeLevel);
     EXPECT_EQ(ret, SUCCESS);
 
     int32_t volumeDegree = 14;
-    sleAudioDeviceManager_->SetNearlinkDeviceVolumeDegree(device, STREAM_MUSIC, volumeDegree);
-    sleAudioDeviceManager_->SetNearlinkDeviceVolumeDegree(device, STREAM_VOICE_CALL, -1);
-    sleAudioDeviceManager_->SetNearlinkDeviceVolumeDegree(device, STREAM_VOICE_CALL, volumeDegree);
+    sleAudioDeviceManager_->SetNearlinkDeviceVolume(device, STREAM_MUSIC, volumeDegree, volumeDegree);
+    sleAudioDeviceManager_->SetNearlinkDeviceVolume(device, STREAM_VOICE_CALL, -1, -1);
+    sleAudioDeviceManager_->SetNearlinkDeviceVolume(device, STREAM_VOICE_CALL, volumeDegree, volumeDegree);
     EXPECT_EQ(sleAudioDeviceManager_->GetVolumeDegreeByVolumeType(STREAM_MUSIC, deviceDesc), volumeDegree);
     EXPECT_EQ(sleAudioDeviceManager_->GetVolumeDegreeByVolumeType(STREAM_VOICE_CALL, deviceDesc), volumeDegree);
 }

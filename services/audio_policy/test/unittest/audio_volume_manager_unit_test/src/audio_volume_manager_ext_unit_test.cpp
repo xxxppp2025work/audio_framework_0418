@@ -76,7 +76,7 @@ HWTEST_F(AudioVolumeManagerExtUnitTest, HandleA2dpAbsVolume_001, TestSize.Level1
     int32_t volumeLevel = 0;
     AudioStreamType streamType = STREAM_RING;
     DeviceType deviceType = DEVICE_TYPE_BLUETOOTH_A2DP;
-    int32_t ret = audioVolumeManager->HandleA2dpAbsVolume(streamType, volumeLevel, deviceType);
+    int32_t ret = audioVolumeManager->HandleA2dpAbsVolume(streamType, volumeLevel, volumeLevel, deviceType);
     EXPECT_NE(ret, 0);
 }
 
@@ -97,7 +97,8 @@ HWTEST_F(AudioVolumeManagerExtUnitTest, HandleNearlinkDeviceAbsVolume_001, TestS
     SleVolumeConfigInfo configInfo;
     std::pair<SleVolumeConfigInfo, SleVolumeConfigInfo> pairConfigInfo = std::make_pair(configInfo, configInfo);
     SleAudioDeviceManager::GetInstance().deviceVolumeConfigInfo_["test"] = pairConfigInfo;
-    auto ret = audioVolumeManager->HandleNearlinkDeviceAbsVolume(streamType, volumeLevel, curOutputDeviceType);
+    auto ret = audioVolumeManager->HandleNearlinkDeviceAbsVolume(streamType, volumeLevel,
+        volumeLevel, curOutputDeviceType);
     EXPECT_NE(ret, ERROR);
 }
 
@@ -118,7 +119,8 @@ HWTEST_F(AudioVolumeManagerExtUnitTest, HandleNearlinkDeviceAbsVolume_002, TestS
     SleVolumeConfigInfo configInfo;
     std::pair<SleVolumeConfigInfo, SleVolumeConfigInfo> pairConfigInfo = std::make_pair(configInfo, configInfo);
     SleAudioDeviceManager::GetInstance().deviceVolumeConfigInfo_["test"] = pairConfigInfo;
-    auto ret = audioVolumeManager->HandleNearlinkDeviceAbsVolume(streamType, volumeLevel, curOutputDeviceType);
+    auto ret = audioVolumeManager->HandleNearlinkDeviceAbsVolume(streamType, volumeLevel,
+        volumeLevel, curOutputDeviceType);
     EXPECT_NE(ret, ERROR);
 }
 

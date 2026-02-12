@@ -320,22 +320,23 @@ HWTEST_F(AudioAdapterManagerUnitTest, SetSystemVolumeDegree_001, TestSize.Level4
     auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
     ASSERT_NE(audioAdapterManager, nullptr);
     AudioStreamType streamType = STREAM_MUSIC;
-    int32_t volumeDegree = 44;
+    int32_t volumeDegree = 1;
     auto desc = audioAdapterManager->audioActiveDevice_.GetDeviceForVolume(streamType);
     ASSERT_NE(desc, nullptr);
     desc->deviceType_ = DEVICE_TYPE_SPEAKER;
     audioAdapterManager->handler_ = std::make_shared<AudioAdapterManagerHandler>();
-    auto ret = audioAdapterManager->SetSystemVolumeDegree(streamType, volumeDegree);
+    std::shared_ptr<AudioDeviceDescriptor> volDeviceDesc = nullptr;
+    auto ret = audioAdapterManager->SetSystemVolumeLevel(streamType, volumeDegree, volDeviceDesc, volumeDegree);
     EXPECT_EQ(ret, SUCCESS);
 
     audioAdapterManager->useNonlinearAlgo_ = true;
-    ret = audioAdapterManager->SetSystemVolumeDegree(streamType, volumeDegree);
+    ret = audioAdapterManager->SetSystemVolumeLevel(streamType, volumeDegree, volDeviceDesc, volumeDegree);
     EXPECT_EQ(ret, SUCCESS);
 
-    ret = audioAdapterManager->SetSystemVolumeDegree(STREAM_VOICE_CALL, volumeDegree);
+    ret = audioAdapterManager->SetSystemVolumeLevel(STREAM_VOICE_CALL, volumeDegree, volDeviceDesc, volumeDegree);
     EXPECT_EQ(ret, SUCCESS);
 
-    ret = audioAdapterManager->SetSystemVolumeDegree(STREAM_VOICE_RING, volumeDegree);
+    ret = audioAdapterManager->SetSystemVolumeLevel(STREAM_VOICE_RING, volumeDegree, volDeviceDesc, volumeDegree);
     EXPECT_EQ(ret, SUCCESS);
 
     ret = audioAdapterManager->GetSystemVolumeDegree(streamType);
@@ -362,12 +363,13 @@ HWTEST_F(AudioAdapterManagerUnitTest, SetZoneVolumeDegree_001, TestSize.Level4)
     auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
     ASSERT_NE(audioAdapterManager, nullptr);
     AudioStreamType streamType = STREAM_MUSIC;
-    int32_t volumeDegree = 44;
+    int32_t volumeDegree = 1;
+    std::shared_ptr<AudioDeviceDescriptor> volDeviceDesc = nullptr;
 
     auto ret = audioAdapterManager->GetZoneVolumeDegree(0, streamType);
     EXPECT_EQ(ret, ERR_OPERATION_FAILED);
 
-    ret = audioAdapterManager->SetZoneVolumeDegreeToMap(0, streamType, volumeDegree);
+    ret = audioAdapterManager->SetZoneVolumeLevel(0, streamType, volumeDegree, volDeviceDesc, volumeDegree);
     EXPECT_EQ(ret, ERR_OPERATION_FAILED);
 
     auto device1 = std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
@@ -381,10 +383,10 @@ HWTEST_F(AudioAdapterManagerUnitTest, SetZoneVolumeDegree_001, TestSize.Level4)
     AudioConnectedDevice::GetInstance().AddConnectedDevice(device1);
     AudioZoneService::GetInstance().UpdateDeviceFromGlobalForAllZone(device1);
 
-    ret = audioAdapterManager->SetZoneVolumeDegreeToMap(zoneId1_, streamType, -1);
+    ret = audioAdapterManager->SetZoneVolumeLevel(zoneId1_, streamType, volumeDegree, volDeviceDesc, -2);
     EXPECT_EQ(ret, ERR_INVALID_PARAM);
 
-    ret = audioAdapterManager->SetZoneVolumeDegreeToMap(zoneId1_, streamType, volumeDegree);
+    ret = audioAdapterManager->SetZoneVolumeLevel(zoneId1_, streamType, volumeDegree, volDeviceDesc, volumeDegree);
     EXPECT_EQ(ret, SUCCESS);
 
     ret = audioAdapterManager->GetZoneVolumeDegree(zoneId1_, streamType);
@@ -421,6 +423,49 @@ HWTEST_F(AudioAdapterManagerUnitTest, SaveVolumeDegree_001, TestSize.Level4)
     int32_t outDegree = audioAdapterManager->GetStreamVolumeDegreeInternal(desc, streamType);
     EXPECT_NE(outDegree, 0);
 }
+
+/**
+ * @tc.name: Test AdjustVolumeDegree
+ * @tc.desc: AdjustVolumeDegree_001
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AudioAdapterManagerUnitTest, AdjustVolumeDegree_001, TestSize.Level1)
+{
+    auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
+    ASSERT_NE(audioAdapterManager, nullptr);
+    AudioStreamType streamType = STREAM_MUSIC;
+    int32_t volumeLevel = 1;
+    int32_t curVolumeLevel = volumeLevel;
+    int32_t curVolumeDegree = 1;
+    int32_t volumeDegree = -1;
+    int32_t volumeDegree1 = 2;
+    int32_t volumeDegree2 = -10;
+
+    int32_t ret = audioAdapterManager->AdjustVolumeDegree(STREAM_MUSIC, volumeLevel,
+        curVolumeLevel, curVolumeDegree, volumeDegree2);
+    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+
+    volumeDegree2 = 1000;
+    ret = audioAdapterManager->AdjustVolumeDegree(STREAM_MUSIC, volumeLevel,
+        curVolumeLevel, curVolumeDegree, volumeDegree2);
+    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+
+    audioAdapterManager->AdjustVolumeDegree(STREAM_MUSIC, volumeLevel,
+        curVolumeLevel, curVolumeDegree, volumeDegree);
+    EXPECT_EQ(volumeDegree, curVolumeDegree);
+
+    volumeDegree = volumeDegree1;
+    audioAdapterManager->AdjustVolumeDegree(STREAM_MUSIC, volumeLevel,
+        curVolumeLevel, curVolumeDegree, volumeDegree);
+    EXPECT_EQ(volumeDegree, volumeDegree1);
+
+    volumeDegree = -1;
+    audioAdapterManager->AdjustVolumeDegree(STREAM_MUSIC, volumeLevel,
+        -1, -1, volumeDegree);
+    EXPECT_GT(volumeDegree, 0);
+}
+
 
 /**
  * @tc.name: Test GetMaxVolumeLevel
