@@ -352,7 +352,7 @@ void OH_AudioFormatConverterImpl::ConvertToFloat32(
             ConvertS32ToF32(inputData, inputSize, outputData);
             break;
         case OH_Audio_SampleFormat::AUDIO_SAMPLE_F32LE:
-            memcpy(outputData, inputData, inputSize);
+            memcpy_s(outputData, inputSize, inputData, inputSize);
             break;
         default:
             AUDIO_ERR_LOG("Unsupported input sample format: %{public}d", inputFormat);
@@ -380,7 +380,7 @@ void OH_AudioFormatConverterImpl::ConvertFromFloat32(
             ConvertF32ToS32(inputData, frameCount, outputData);
             break;
         case OH_Audio_SampleFormat::AUDIO_SAMPLE_F32LE:
-            memcpy(outputData, inputData, frameCount * sizeof(float));
+            memcpy_s(outputData, frameCount * sizeof(float), inputData, frameCount * sizeof(float));
             break;
         default:
             AUDIO_ERR_LOG("Unsupported output sample format: %{public}d", outputFormat);
@@ -426,7 +426,7 @@ void OH_AudioFormatConverterImpl::ConvertS24ToF32(const void* input, int32_t siz
 
 void OH_AudioFormatConverterImpl::ConvertS32ToF32(const void* input, int32_t size, void* output)
 {
-    memcpy(output, input, size);
+    memcpy_s(output, size, input, size);
 }
 
 void OH_AudioFormatConverterImpl::ConvertF32ToU8(const void* input, int32_t size, void* output)
@@ -467,7 +467,7 @@ void OH_AudioFormatConverterImpl::ConvertF32ToS24(const void* input, int32_t siz
 
 void OH_AudioFormatConverterImpl::ConvertF32ToS32(const void* input, int32_t size, void* output)
 {
-    memcpy(output, input, size * sizeof(float));
+    memcpy_s(output, size * sizeof(float), input, size * sizeof(float));
 }
 
 } 
