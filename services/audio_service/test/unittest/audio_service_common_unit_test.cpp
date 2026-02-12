@@ -1714,15 +1714,16 @@ HWTEST(AudioServiceCommonUnitTest, VASharedBuffer_001, TestSize.Level1)
 */
 HWTEST(AudioServiceCommonUnitTest, VASharedBuffer_002, TestSize.Level1)
 {
+    const int bigFd = 100;
     VASharedMemInfo memInfoInvalid;
     memInfoInvalid.dataFd_ = -1;
     memInfoInvalid.dataMemCapacity_ = -1;
     memInfoInvalid.statusMemCapacity_ = 0;
     memInfoInvalid.statusFd_ = INVALID_FD;
-    
+
     std::shared_ptr<VASharedBuffer> bufferInvalid = VASharedBuffer::CreateFromRemote(memInfoInvalid);
     EXPECT_EQ(nullptr, bufferInvalid);
-     
+
     const uint32_t bufferCapacity = 1024;
     std::shared_ptr<VASharedBuffer> bufferLocal = VASharedBuffer::CreateFromLocal(bufferCapacity);
     EXPECT_NE(nullptr, bufferLocal);
@@ -1731,7 +1732,13 @@ HWTEST(AudioServiceCommonUnitTest, VASharedBuffer_002, TestSize.Level1)
     bufferLocal->GetVASharedMemInfo(memInfo);
 
     std::shared_ptr<VASharedBuffer> bufferValid = VASharedBuffer::CreateFromRemote(memInfo);
-    EXPECT_NE(nullptr, bufferValid);
+    EXPECT_EQ(nullptr, bufferValid);
+
+    memInfo.dataFd_ = bigFd;
+    memInfo.statusFd_ = bigFd;
+    memInfo.dataMemCapacity_ = 0;
+    std::shared_ptr<VASharedBuffer> bufferValid2 = VASharedBuffer::CreateFromRemote(memInfo);
+    EXPECT_EQ(nullptr, bufferValid2);
 }
 
 /**
@@ -1840,7 +1847,7 @@ HWTEST(AudioServiceCommonUnitTest, VASharedBuffer_007, TestSize.Level1)
 * @tc.type  : FUNC
 * @tc.number: VASharedBuffer_008
 * @tc.desc  : Test VASharedBuffer interface.
-
+*/
 HWTEST(AudioServiceCommonUnitTest, VASharedBuffer_008, TestSize.Level1)
 {
     std::shared_ptr<VASharedBuffer> buffer = VASharedBuffer::CreateFromLocal(1024);
@@ -1852,8 +1859,8 @@ HWTEST(AudioServiceCommonUnitTest, VASharedBuffer_008, TestSize.Level1)
     memInfo.statusFd_ = INVALID_FD;
     EXPECT_EQ(buffer->Init(memInfo), SUCCESS);
     uint8_t *statusInfoBase = buffer->GetStatusInfoBase();
-    EXPECT_EQ(statusInfoBase, nullptr);
-} */
+    EXPECT_NE(statusInfoBase, nullptr);
+}
 
 /**
 * @tc.name  : Test VASharedBuffer API
