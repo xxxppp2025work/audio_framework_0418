@@ -300,6 +300,7 @@ group("audio_fuzz_test") {
     "fuzztest/audiostreamchecker_fuzzer:fuzztest",
     "fuzztest/audiopolicy_fuzzer/audiostreamcollector_fuzzer:fuzztest",
     "fuzztest/audiostreamdescriptor_fuzzer:fuzztest",
+    "fuzztest/audiopolicy_fuzzer/audiostreamidallocator_fuzzer:fuzztest",
     "fuzztest/audiostreammonitor_fuzzer:fuzztest",
     "fuzztest/audiopolicy_fuzzer/audiousbmanager_fuzzer:fuzztest",
     "fuzztest/audiopolicy_fuzzer/audioutils_fuzzer:fuzztest",
