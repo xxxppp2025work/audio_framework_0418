@@ -17,6 +17,7 @@
 #define AUDIO_SUITE_INPUT_NODE_H
 
 #include "audio_suite_common.h"
+#include "audio_suite_node.h"
 #include "audio_suite_pcm_buffer.h"
 #include "audio_suite_format_conversion.h"
 

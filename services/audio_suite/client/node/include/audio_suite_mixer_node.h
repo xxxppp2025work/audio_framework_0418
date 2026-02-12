@@ -53,6 +53,7 @@ private:
     std::vector<std::future<PullResult>> SubmitPullTasks();
     bool CollectPullResults(std::vector<AudioSuitePcmBuffer*>& preOutputs,
         std::vector<std::future<PullResult>>& futures);
+    std::vector<AudioSuitePcmBuffer *> preOutputsCache_;
 };
 
 }  // namespace AudioSuite
