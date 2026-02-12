@@ -89,7 +89,7 @@ public:
     int32_t GetMinVolumeLevel(AudioVolumeType volumeType, DeviceType deviceType = DEVICE_TYPE_NONE);
 
     int32_t SetSystemVolumeLevel(AudioStreamType streamType, int32_t volumeLevel,
-        std::shared_ptr<AudioDeviceDescriptor> &volDeviceDesc);
+        std::shared_ptr<AudioDeviceDescriptor> &volDeviceDesc, int32_t volumeDegree = -1);
 
     int32_t SetAppVolumeLevel(int32_t appUid, int32_t volumeLevel);
 
@@ -108,7 +108,7 @@ public:
     int32_t GetAppVolumeLevel(int32_t appUid, int32_t &volumeLevel);
 
     int32_t SetZoneVolumeLevel(int32_t zoneId, AudioStreamType streamType, int32_t volumeLevel,
-        std::shared_ptr<AudioDeviceDescriptor> &volDeviceDesc);
+        std::shared_ptr<AudioDeviceDescriptor> &volDeviceDesc, int32_t volumeDegree = -1);
 
     int32_t GetZoneVolumeLevel(int32_t zoneId, AudioStreamType streamType);
 
@@ -343,13 +343,13 @@ public:
     void HandleCastingConnection();
     void HandleCastingDisconnection();
     bool IsDPCastingConnect();
-    int32_t SetSystemVolumeDegree(AudioStreamType streamType, int32_t volumeDegree);
     int32_t GetSystemVolumeDegree(AudioStreamType streamType, bool checkMuteState = true);
     int32_t GetMinVolumeDegree(AudioVolumeType volumeType, DeviceType deviceType = DEVICE_TYPE_NONE);
     float GetSystemVolumeInDbByDegree(AudioVolumeType volumeType, DeviceType deviceType, bool mute);
-    int32_t SetZoneVolumeDegreeToMap(int32_t zoneId, AudioStreamType streamType, int32_t volumeDegree);
     int32_t GetZoneVolumeDegree(int32_t zoneId, AudioStreamType streamType);
     float CalculateVolumeDbByDegree(DeviceType deviceType, AudioStreamType streamType, int32_t volumeDegree);
+    int32_t AdjustVolumeDegree(AudioStreamType streamType, int32_t volumeLevel,
+        int32_t currentVolLevel, int32_t currentVolDegree, int32_t &volumeDegree);
     void SetOffloadVolumeForStreamVolumeChange(int32_t sessionId);
     void UpdateCollaborativeProductId(const std::string &productId);
     void LoadCollaborationConfig();
