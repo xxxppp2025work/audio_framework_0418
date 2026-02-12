@@ -17,7 +17,7 @@
  * @addtogroup OHAudioSuite
  * @{
  *
- * @brief Provide format conversion C interface for audio suite module.
+ * @brief Provide format format conversion C interface for audio suite module.
  *
  * This interface provides PCM audio format conversion functionality including
  * sample rate conversion, bit depth conversion, and channel conversion.
@@ -53,6 +53,10 @@
 #ifdef __cplusplus
 namespace OHOS {
 namespace AudioStandard {
+#endif
+
+#ifdef __cplusplus
+extern "C" {
 #endif
 
 /**
@@ -259,14 +263,14 @@ void OH_AudioConverter_Destroy(OH_AudioConverter* converter);
  * @param callback Callback to functions that will write audio data.
  * @param userData Pointer to an application data structure that will be passed to callback functions.
  * @return {@link #AUDIOCONVERTER_SUCCESS} if execution succeeds
- * or {@link #AUDIOCONVERTER_ERROR_INVALID_PARAM} if parameter is invalid, e.g. converter is nullptr, e.t.c.
+ * or {@link #AUDIOCONVERTER_ERROR_INVALID_PARAM} if parameter is invalid, e.g. (converter is nullptr, e.t.c.
  * or {@link #AUDIOCONVERTER_ERROR_NOT_INITIALIZED} if converter instance is not initialized.
  * or {@link #AUDIOCONVERTER_ERROR_CALLBACK_INVALID} if callback is invalid, e.g. invalid callback return, e.t.c.
  * or {@link #AUDIOCONVERTER_ERROR_SYSTEM} if system has other abnormalities.
  * @since 26.0.0
  */
 OH_AudioConverter_Result OH_AudioConverter_SetInputCallback(
-Converter* converter,
+    OH_AudioConverter* converter,
     OH_AudioConverter_RequestDataCallback callback,
     void* userData
 );
