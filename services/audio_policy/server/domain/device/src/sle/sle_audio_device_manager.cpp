@@ -483,35 +483,22 @@ int32_t SleAudioDeviceManager::SetNearlinkDeviceMute(const std::string &device, 
     return SUCCESS;
 }
 
-int32_t SleAudioDeviceManager::SetNearlinkDeviceVolumeLevel(const std::string &device, AudioStreamType streamType,
-    const int32_t volumeLevel)
+int32_t SleAudioDeviceManager::SetNearlinkDeviceVolume(const std::string &device, AudioStreamType streamType,
+    const int32_t volumeLevel, int32_t volumeDegree)
 {
     std::lock_guard<std::mutex> lock(deviceVolumeConfigMutex_);
     CHECK_AND_RETURN_RET_LOG(deviceVolumeConfigInfo_.find(device) != deviceVolumeConfigInfo_.end(),
         ERR_INVALID_PARAM, "device not found");
+    auto &config = deviceVolumeConfigInfo_[device].first;
     if (streamType == STREAM_MUSIC) {
-        deviceVolumeConfigInfo_[device].first.volumeLevel = volumeLevel;
+        config = deviceVolumeConfigInfo_[device].first;
     } else if (streamType == STREAM_VOICE_CALL && volumeLevel > 0) {
-        deviceVolumeConfigInfo_[device].second.volumeLevel = volumeLevel;
+        config = deviceVolumeConfigInfo_[device].second;
     }
-    return SUCCESS;
-}
 
-int32_t SleAudioDeviceManager::SetNearlinkDeviceVolumeDegree(const std::string &device, AudioStreamType streamType,
-    int32_t volumeDegree)
-{
-    std::lock_guard<std::mutex> lock(deviceVolumeConfigMutex_);
-    CHECK_AND_RETURN_RET_LOG(deviceVolumeConfigInfo_.find(device) != deviceVolumeConfigInfo_.end(),
-        ERR_INVALID_PARAM, "device not found");
-    if (streamType == STREAM_MUSIC) {
-        deviceVolumeConfigInfo_[device].first.volumeDegree = volumeDegree;
-    } else if (streamType == STREAM_VOICE_CALL) {
-        if (volumeDegree > 0) {
-            deviceVolumeConfigInfo_[device].second.volumeDegree = volumeDegree;
-        } else {
-            return ERR_INVALID_PARAM;
-        }
-    }
+    config.volumeLevel = volumeLevel;
+    config.volumeDegree = volumeDegree;
+    AUDIO_INFO_LOG("Set volumeLevel:%{public}d, volumeDegree:%{public}d", volumeLevel, volumeDegree);
     return SUCCESS;
 }
 

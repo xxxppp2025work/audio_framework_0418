@@ -22,6 +22,12 @@
 
 namespace OHOS {
 namespace AudioStandard {
+
+struct ZoneVolumeOption {
+    int32_t volumeDegree = -1;
+    int32_t volumeFlag = 0;
+};
+
 class AudioZoneClientManager : public IAudioZoneEventDispatcher {
 public:
     explicit AudioZoneClientManager(std::shared_ptr<AudioPolicyServerHandler> handler);
@@ -43,10 +49,8 @@ public:
         AudioZoneInterruptReason reason);
 
     int32_t SetSystemVolumeLevel(const pid_t clientPid, const int32_t zoneId,
-        const AudioVolumeType volumeType, const int32_t volumeLevel, const int32_t volumeFlag = 0);
+        const AudioVolumeType volumeType, const int32_t volumeLevel, const ZoneVolumeOption &option);
     int32_t GetSystemVolumeLevel(const pid_t clientPid, const int32_t zoneId, AudioVolumeType volumeType);
-    int32_t SetSystemVolumeDegree(pid_t clientPid, int32_t zoneId,
-        AudioVolumeType volumeType, int32_t volumeLevel, int32_t volumeFlag = 0);
     int32_t GetSystemVolumeDegree(pid_t clientPid, int32_t zoneId, AudioVolumeType volumeType);
 
 private:

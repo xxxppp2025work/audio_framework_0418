@@ -832,7 +832,6 @@ void VolumeDataMaintainer::LoadDeviceVolumeMapFromDb(std::shared_ptr<AudioDevice
     for (auto stream : volumeList) {
         int32_t dftVolume = AudioVolumeUtils::GetInstance().GetDefaultVolumeLevel(device, stream);
         int32_t maxVolume = AudioVolumeUtils::GetInstance().GetMaxVolumeLevel(device, stream);
-        int32_t dftDegree = VolumeUtils::VolumeLevelToDegree(dftVolume, maxVolume);
         IntValueInfo info {
             .key = GetVolumeKey(device, stream),
             .defaultValue = dftVolume,
@@ -843,13 +842,13 @@ void VolumeDataMaintainer::LoadDeviceVolumeMapFromDb(std::shared_ptr<AudioDevice
 
         IntValueInfo degreeInfo {
             .key = GetVolumeKey(device, stream, VolumeKeyType::VOLUME_KEY_TYPE_DEGREE),
-            .defaultValue = dftDegree,
-            .value = dftDegree,
+            .defaultValue = -1,
+            .value = -1,
             .maxValue = MAX_VOLUME_DEGREE,
         };
         degreeInfos.push_back(degreeInfo);
-        AUDIO_INFO_LOG("Load %{public}s dftValue %{public}d, dftDegree %{public}d",
-            info.key.c_str(), dftVolume, dftDegree);
+        AUDIO_INFO_LOG("Load %{public}s dftValue %{public}d",
+            info.key.c_str(), dftVolume);
     }
 
     bool readDb = false;
@@ -868,8 +867,10 @@ void VolumeDataMaintainer::LoadDeviceVolumeMapFromDb(std::shared_ptr<AudioDevice
     }
 
     for (size_t i = 0; i < volumeList.size(); i++) {
-        SaveVolumeToMap(device, volumeList[i], infos[i].value);
-        SaveVolumeDegreeToMap(device, volumeList[i], degreeInfos[i].value);
+        if (degreeInfos[i].value == -1) {
+            degreeInfos[i].value = VolumeUtils::VolumeLevelToDegree(infos[i].value, infos[i].maxValue);
+        }
+        SaveVolumeToMap(device, volumeList[i], infos[i].value, degreeInfos[i].value);
     }
 }
 
@@ -912,8 +913,9 @@ int32_t VolumeDataMaintainer::SaveVolumeToDb(std::shared_ptr<AudioDeviceDescript
     }
     return SUCCESS;
 }
+
 void VolumeDataMaintainer::SaveVolumeToMap(std::shared_ptr<AudioDeviceDescriptor> device,
-    AudioStreamType streamType, int32_t volumeLevel)
+    AudioStreamType streamType, int32_t volumeLevel, int32_t volumeDegree)
 {
     CHECK_AND_RETURN_LOG(device != nullptr, "SaveVolumeToMap device is null");
     std::lock_guard<ffrt::mutex> lock(volumeForMapMutex_);
@@ -921,11 +923,13 @@ void VolumeDataMaintainer::SaveVolumeToMap(std::shared_ptr<AudioDeviceDescriptor
     if (Util::IsDualToneStreamType(streamType)) {
         device = ringerDevice_;
     }
+
     volumeLevelMap_[device->GetName()][volumeType] = volumeLevel;
+    volumeDegreeMap_[device->GetName()][volumeType] = volumeDegree;
     SaveVolumeUpdateStateToMap(device, volumeType, true);
     AUDIO_INFO_LOG("[device %{public}s, streamType %{public}d]"\
-        "Save volume to volumeLevelMap success, volumeLevel %{public}d",
-        device->GetName().c_str(), volumeType, volumeLevel);
+        "Save volume success, volumeLevel %{public}d, volumeDegree %{public}d",
+        device->GetName().c_str(), volumeType, volumeLevel, volumeDegree);
 }
 
 int32_t VolumeDataMaintainer::LoadVolumeFromMap(std::shared_ptr<AudioDeviceDescriptor> device,
@@ -1096,23 +1100,16 @@ int32_t VolumeDataMaintainer::LoadVolumeFromDb(std::shared_ptr<AudioDeviceDescri
     return volumeLevel;
 }
 
-void VolumeDataMaintainer::SaveVolumeDegreeToMap(std::shared_ptr<AudioDeviceDescriptor> device,
-    AudioStreamType streamType, int32_t volumeDegree)
-{
-    CHECK_AND_RETURN_LOG(device != nullptr, "device is null");
-    std::lock_guard<ffrt::mutex> lock(volumeForMapMutex_);
-    AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
-    volumeDegreeMap_[device->GetName()][volumeType] = volumeDegree;
-    AUDIO_INFO_LOG("[device %{public}s, streamType %{public}d]"\
-        "Save volume success, volumeDegree %{public}d",
-        device->GetName().c_str(), volumeType, volumeDegree);
-}
-
 int32_t VolumeDataMaintainer::LoadVolumeDegreeFromMap(std::shared_ptr<AudioDeviceDescriptor> device,
     AudioStreamType streamType)
 {
+    CHECK_AND_RETURN_RET_LOG(device != nullptr, DEFAULT_VOLUME_DEGREE, "param device is null");
     std::lock_guard<ffrt::mutex> lock(volumeForMapMutex_);
     AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
+
+    if (Util::IsDualToneStreamType(streamType)) {
+        device = ringerDevice_;
+    }
     int32_t defaultVolumeDegree = DEFAULT_VOLUME_DEGREE;
     CHECK_AND_RETURN_RET_LOG(device != nullptr, defaultVolumeDegree, "device is null");
     if (volumeType == STREAM_ALL) {

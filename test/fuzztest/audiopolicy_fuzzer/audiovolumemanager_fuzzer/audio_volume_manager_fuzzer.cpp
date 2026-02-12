@@ -284,13 +284,14 @@ void AudioVolumeManagerHandleNearlinkDeviceAbsVolumeFuzzTest(FuzzedDataProvider&
     AudioVolumeManager& audioVolumeManager(AudioVolumeManager::GetInstance());
     AudioStreamType streamType = g_fuzzUtils.GetData<AudioStreamType>();
     int32_t volumeLevel = g_fuzzUtils.GetData<int32_t>();
+    int32_t volumeDegree = g_fuzzUtils.GetData<int32_t>();
     DeviceType curOutputDeviceType = g_fuzzUtils.GetData<DeviceType>();
     audioVolumeManager.audioActiveDevice_.currentActiveDevice_.macAddress_ = "11:22:33:44:55:66";
     bool isClear = g_fuzzUtils.GetData<bool>();
     if (isClear) {
         audioVolumeManager.audioActiveDevice_.currentActiveDevice_.macAddress_.clear();
     }
-    audioVolumeManager.HandleNearlinkDeviceAbsVolume(streamType, volumeLevel, curOutputDeviceType);
+    audioVolumeManager.HandleNearlinkDeviceAbsVolume(streamType, volumeLevel, volumeDegree, curOutputDeviceType);
 }
 
 void AudioVolumeManagerSetA2dpDeviceVolumeFuzzTest(FuzzedDataProvider& fdp)
@@ -414,8 +415,9 @@ void AudioVolumeManagerHandleA2dpAbsVolumeFuzzTest(FuzzedDataProvider& fdp)
     AudioVolumeManager& audioVolumeManager(AudioVolumeManager::GetInstance());
     AudioStreamType streamType = g_fuzzUtils.GetData<AudioStreamType>();
     int32_t volumeLevel = g_fuzzUtils.GetData<int32_t>();
+    int32_t volumeDegree = g_fuzzUtils.GetData<int32_t>();
     DeviceType curOutputDeviceType = g_fuzzUtils.GetData<DeviceType>();
-    audioVolumeManager.HandleA2dpAbsVolume(streamType, volumeLevel, curOutputDeviceType);
+    audioVolumeManager.HandleA2dpAbsVolume(streamType, volumeLevel, volumeDegree, curOutputDeviceType);
 }
 
 void AudioVolumeManagerCheckNearlinkActiveMusicTimeFuzzTest(FuzzedDataProvider& fdp)
