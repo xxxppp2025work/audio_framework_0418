@@ -498,7 +498,8 @@ void SleAudioDeviceManagerSetNearlinkDeviceVolumeLevelFuzzTest(FuzzedDataProvide
     }
     AudioStreamType streamType = g_testAudioStreamTypes[GetData<uint32_t>() % g_testAudioStreamTypes.size()];
     int32_t volumeLevel = GetData<int32_t>();
-    manager.SetNearlinkDeviceVolumeLevel(device, streamType, volumeLevel);
+    int32_t volumeDegree = GetData<int32_t>();
+    manager.SetNearlinkDeviceVolume(device, streamType, volumeLevel, volumeDegree);
 }
 
 void SleAudioDeviceManagerGetVolumeLevelByVolumeTypeFuzzTest(FuzzedDataProvider& fdp)

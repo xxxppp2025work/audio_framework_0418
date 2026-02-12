@@ -501,7 +501,7 @@ int32_t AudioAdapterManager::IsAppVolumeMute(int32_t appUid, bool owned, bool &i
 }
 
 int32_t AudioAdapterManager::SetZoneVolumeLevel(int32_t zoneId, AudioStreamType streamType, int32_t volumeLevel,
-    std::shared_ptr<AudioDeviceDescriptor> &volDeviceDesc)
+    std::shared_ptr<AudioDeviceDescriptor> &volDeviceDesc, int32_t volumeDegree)
 {
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> devices =
         AudioZoneService::GetInstance().FetchOutputDevices(zoneId, STREAM_USAGE_UNKNOWN, 0, ROUTER_TYPE_DEFAULT);
@@ -511,30 +511,20 @@ int32_t AudioAdapterManager::SetZoneVolumeLevel(int32_t zoneId, AudioStreamType 
     int32_t maxRet = GetMaxVolumeLevel(streamType, devices[0]);
     CHECK_AND_RETURN_RET_LOG(volumeLevel >= mimRet && volumeLevel <= maxRet, ERR_OPERATION_FAILED,
         "volumeLevel not in scope,mimRet:%{public}d maxRet:%{public}d", mimRet, maxRet);
-    AUDIO_INFO_LOG("zoneId: %{public}d, streamType: %{public}d, volumeLevel: %{public}d",
-        zoneId, streamType, volumeLevel);
-    SaveVolumeData(devices[0], streamType, volumeLevel, false, true);
+    AUDIO_INFO_LOG("zoneId: %{public}d, streamType: %{public}d, volumeLevel: %{public}d, volumeDegree: %{public}d",
+        zoneId, streamType, volumeLevel, volumeDegree);
+    int32_t currentVolLevel = volumeDataMaintainer_.LoadVolumeFromMap(devices[0], streamType);
+    int32_t currentVolDegree = volumeDataMaintainer_.LoadVolumeDegreeFromMap(devices[0], streamType);
+    int32_t ret = AdjustVolumeDegree(streamType, volumeLevel, currentVolLevel, currentVolDegree, volumeDegree);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ret);
+
+    volumeDataMaintainer_.SaveVolumeToMap(devices[0], streamType, volumeLevel, volumeDegree);
     SetRemoteVolumeForPassThroughDevice(devices[0], volumeLevel);
     return SetVolumeDbForDeviceInPipe(devices[0], streamType);
 }
 
-int32_t AudioAdapterManager::SetZoneVolumeDegreeToMap(int32_t zoneId,
-    AudioStreamType streamType, int32_t volumeDegree)
-{
-    std::vector<std::shared_ptr<AudioDeviceDescriptor>> devices =
-        AudioZoneService::GetInstance().FetchOutputDevices(zoneId, STREAM_USAGE_UNKNOWN, 0, ROUTER_TYPE_DEFAULT);
-    CHECK_AND_RETURN_RET_LOG(devices.size() >= 1, ERR_OPERATION_FAILED, "zone device error");
-
-    int32_t minRet = GetMinVolumeDegree(streamType, devices[0]);
-    CHECK_AND_RETURN_RET_LOG(volumeDegree >= minRet && volumeDegree <= MAX_VOLUME_DEGREE, ERR_INVALID_PARAM,
-        "volume:%{public}d not in range:[%{public}d, %{public}d]", volumeDegree, minRet, MAX_VOLUME_DEGREE);
-
-    volumeDataMaintainer_.SaveVolumeDegreeToMap(devices[0], streamType, volumeDegree);
-    return SUCCESS;
-}
-
 int32_t AudioAdapterManager::SetSystemVolumeLevel(AudioStreamType streamType, int32_t volumeLevel,
-    std::shared_ptr<AudioDeviceDescriptor> &volDeviceDesc)
+    std::shared_ptr<AudioDeviceDescriptor> &volDeviceDesc, int32_t volumeDegree)
 {
     Trace trace("KeyAction AudioAdapterManager::SetSystemVolumeLevel streamType:"
         + std::to_string(streamType) + ", volumeLevel:" + std::to_string(volumeLevel));
@@ -548,7 +538,9 @@ int32_t AudioAdapterManager::SetSystemVolumeLevel(AudioStreamType streamType, in
         AUDIO_WARNING_LOG("desc->volumeBehavior_.isVolumeControlDisabled is true!");
         return ERR_SET_VOL_FAILED_BY_VOLUME_CONTROL_DISABLED;
     }
-    if (GetSystemVolumeLevel(streamType) == volumeLevel &&
+
+    if (volumeDegree == -1 &&
+        GetSystemVolumeLevel(streamType) == volumeLevel &&
         desc->deviceType_ != DEVICE_TYPE_BLUETOOTH_SCO &&
         desc->deviceType_ != DEVICE_TYPE_BLUETOOTH_A2DP && !VolumeUtils::IsPCVolumeEnable()) {
         AUDIO_INFO_LOG("The volume is the same as before.");
@@ -567,13 +559,43 @@ int32_t AudioAdapterManager::SetSystemVolumeLevel(AudioStreamType streamType, in
     CHECK_AND_RETURN_RET_LOG(volumeLevel >= mimRet && volumeLevel <= maxRet, ERR_OPERATION_FAILED,
         "volumeLevel not in scope,mimRet:%{public}d maxRet:%{public}d", mimRet, maxRet);
 
-    // Save the volume to volumeLevelMap_.
-    volumeDataMaintainer_.SaveVolumeToMap(desc, streamType, volumeLevel);
+    int32_t currentVolLevel = volumeDataMaintainer_.LoadVolumeFromMap(desc, streamType);
+    int32_t currentVolDegree = volumeDataMaintainer_.LoadVolumeDegreeFromMap(desc, streamType);
+    int32_t ret = AdjustVolumeDegree(streamType, volumeLevel, currentVolLevel, currentVolDegree, volumeDegree);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ret);
+    volumeDataMaintainer_.SaveVolumeToMap(desc, streamType, volumeLevel, volumeDegree);
+
     // Save the volume to database
     SaveVolumeToDbAsync(desc, streamType, volumeLevel);
+    SaveVolumeDegreeToDbAsync(desc, streamType, volumeDegree);
     SetRemoteVolumeForPassThroughDevice(desc, volumeLevel);
 
     return SetVolumeDbForDeviceInPipe(desc, streamType);
+}
+
+int32_t AudioAdapterManager::AdjustVolumeDegree(AudioStreamType streamType, int32_t volumeLevel,
+    int32_t currentVolLevel, int32_t currentVolDegree, int32_t &volumeDegree)
+{
+    bool noInputDegree = volumeDegree == -1;
+    int32_t outVolumeDegree = volumeDegree;
+    AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
+    int32_t minDegree = GetMinVolumeDegree(volumeType);
+    if (noInputDegree) {
+        int32_t volumeLevelMax = GetMaxVolumeLevel(volumeType);
+        outVolumeDegree = VolumeUtils::VolumeLevelToDegree(volumeLevel, volumeLevelMax);
+    }
+
+    CHECK_AND_RETURN_RET_LOG(outVolumeDegree >= minDegree && outVolumeDegree <= MAX_VOLUME_DEGREE, ERR_INVALID_PARAM,
+        "volumeDegree:%{public}d not in range:[%{public}d, %{public}d]",
+        outVolumeDegree, minDegree, MAX_VOLUME_DEGREE);
+
+    if (currentVolLevel == volumeLevel && noInputDegree) {
+        outVolumeDegree = currentVolDegree;
+        AUDIO_WARNING_LOG("volume level dont change, keep volume degree unchanged as %{public}d", currentVolDegree);
+    }
+
+    volumeDegree = outVolumeDegree;
+    return SUCCESS;
 }
 
 int32_t AudioAdapterManager::SaveSpecifiedDeviceVolume(AudioStreamType streamType, int32_t volumeLevel,
@@ -2359,8 +2381,7 @@ void AudioAdapterManager::UpdateSafeVolumeInner(std::shared_ptr<AudioDeviceDescr
             if (isSleBoot_ || safeStatusSle_) {
                 AUDIO_INFO_LOG("1st connect sle device:%{public}d after boot, update current volume to safevolume",
                     device->deviceType_);
-                volumeDataMaintainer_.SaveVolumeToMap(device, STREAM_MUSIC, safeVolume_);
-                volumeDataMaintainer_.SaveVolumeToDb(device, STREAM_MUSIC, safeVolume_);
+                SaveVolumeData(device, STREAM_MUSIC, safeVolume_, true, true);
                 isSleBoot_ = false;
             }
             break;
@@ -3199,7 +3220,7 @@ void AudioAdapterManager::SetAbsVolumeScene(bool isAbsVolumeScene, int32_t volum
     auto desc = audioConnectedDevice_.GetDeviceByDeviceType(DEVICE_TYPE_BLUETOOTH_A2DP);
 
     if (isAbsVolumeScene) {
-        volumeDataMaintainer_.SaveVolumeToMap(desc, STREAM_MUSIC, volume);
+        SaveVolumeData(desc, STREAM_MUSIC, volume, false, true);
         bool mute = volume == 0;
         isAbsVolumeMute_ = mute;
     }
@@ -3570,24 +3591,6 @@ void AudioAdapterManager::UpdateVolumeWhenDeviceConnect(std::shared_ptr<AudioDev
     AUDIO_INFO_LOG("update ok for dp casting");
 }
 
-int32_t AudioAdapterManager::SetSystemVolumeDegree(AudioStreamType streamType, int32_t volumeDegree)
-{
-    AUDIO_INFO_LOG("In");
-    std::lock_guard<std::mutex> lock(deviceConnectMutex_);
-    auto desc = audioActiveDevice_.GetDeviceForVolume(streamType);
-    CHECK_AND_RETURN_RET_LOG(desc != nullptr, ERR_OPERATION_FAILED, "device is null");
-    AUDIO_INFO_LOG("streamType: %{public}d, device:%{public}s, volumeDegree:%{public}d",
-        streamType, desc->GetName().c_str(), volumeDegree);
-    int32_t minRet = GetMinVolumeDegree(streamType);
-    CHECK_AND_RETURN_RET_LOG(volumeDegree >= minRet && volumeDegree <= MAX_VOLUME_DEGREE, ERR_INVALID_PARAM,
-        "volume:%{public}d not in range:[%{public}d, %{public}d]", volumeDegree, minRet, MAX_VOLUME_DEGREE);
-
-    volumeDataMaintainer_.SaveVolumeDegreeToMap(desc, streamType, volumeDegree);
-    SaveVolumeDegreeToDbAsync(desc, streamType, volumeDegree);
-
-    return SUCCESS;
-}
-
 int32_t AudioAdapterManager::GetSystemVolumeDegree(AudioStreamType streamType, bool checkMuteState)
 {
     auto desc = audioActiveDevice_.GetDeviceForVolume(streamType);
@@ -3627,8 +3630,7 @@ void AudioAdapterManager::SaveVolumeData(std::shared_ptr<AudioDeviceDescriptor> 
         SaveVolumeDegreeToDbAsync(desc, streamType, volumeDegree);
     }
     if (updateMem) {
-        volumeDataMaintainer_.SaveVolumeToMap(desc, streamType, volumeLevel);
-        volumeDataMaintainer_.SaveVolumeDegreeToMap(desc, streamType, volumeDegree);
+        volumeDataMaintainer_.SaveVolumeToMap(desc, streamType, volumeLevel, volumeDegree);
     }
 }
 
@@ -3719,10 +3721,9 @@ void AudioAdapterManager::SetMaxVolumeForDpBoardcast()
     CHECK_AND_RETURN_LOG(desc != nullptr, "there is no dp device connected");
     bool temp = (GetMaxVolumeLevel(STREAM_MUSIC, desc) == MAX_VOLUME_LEVEL) && !VolumeUtils::IsPCVolumeEnable();
     CHECK_AND_RETURN_LOG(temp, "current dp device need not max volume");
-    volumeDataMaintainer_.SaveVolumeToMap(desc, STREAM_MUSIC, GetMaxVolumeLevel(STREAM_MUSIC, desc));
-    volumeDataMaintainer_.SaveVolumeToMap(desc, STREAM_VOICE_CALL, GetMaxVolumeLevel(STREAM_VOICE_CALL, desc));
-    volumeDataMaintainer_.SaveVolumeToMap(desc, STREAM_VOICE_ASSISTANT,
-        GetMaxVolumeLevel(STREAM_VOICE_ASSISTANT, desc));
+    SaveVolumeData(desc, STREAM_MUSIC, GetMaxVolumeLevel(STREAM_MUSIC, desc), false, true);
+    SaveVolumeData(desc, STREAM_VOICE_CALL, GetMaxVolumeLevel(STREAM_VOICE_CALL, desc), false, true);
+    SaveVolumeData(desc, STREAM_VOICE_ASSISTANT, GetMaxVolumeLevel(STREAM_VOICE_ASSISTANT, desc), false, true);
     volumeDataMaintainer_.SaveMuteToMap(desc, STREAM_MUSIC, false);
     volumeDataMaintainer_.SaveMuteToMap(desc, STREAM_VOICE_CALL, false);
     volumeDataMaintainer_.SaveMuteToMap(desc, STREAM_VOICE_ASSISTANT, false);

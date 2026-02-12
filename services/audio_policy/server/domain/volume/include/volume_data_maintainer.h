@@ -143,7 +143,7 @@ public:
     int32_t SaveVolumeToDb(std::shared_ptr<AudioDeviceDescriptor> device,
         AudioStreamType streamType, int32_t volumeLevel);
     void SaveVolumeToMap(std::shared_ptr<AudioDeviceDescriptor> device,
-        AudioStreamType streamType, int32_t volumeLevel);
+        AudioStreamType streamType, int32_t volumeLevel, int32_t volumeDegree);
     int32_t LoadVolumeFromMap(std::shared_ptr<AudioDeviceDescriptor> device, AudioStreamType streamType);
 
     void InitDeviceMuteMap(std::shared_ptr<AudioDeviceDescriptor> device);
@@ -163,8 +163,6 @@ public:
         AudioStreamType streamType, int32_t volumeDegree);
     int32_t LoadVolumeDegreeFromMap(std::shared_ptr<AudioDeviceDescriptor> device,
         AudioStreamType streamType);
-    void SaveVolumeDegreeToMap(std::shared_ptr<AudioDeviceDescriptor> device,
-        AudioStreamType streamType, int32_t volumeDegree);
     
     int32_t CheckVolumeState(std::shared_ptr<AudioDeviceDescriptor> device, AudioStreamType streamType);
     int32_t CheckMuteState(std::shared_ptr<AudioDeviceDescriptor> device, AudioStreamType streamType);
