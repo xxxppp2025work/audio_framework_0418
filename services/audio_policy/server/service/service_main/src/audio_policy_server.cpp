@@ -5687,14 +5687,18 @@ int32_t AudioPolicyServer::GetVADeviceController(const std::string& macAddress, 
 
 int32_t AudioPolicyServer::SelectPrivateDevice(int32_t devType, const std::string &macAddress)
 {
-    eventEntry_->OnPrivacyDeviceSelected(static_cast<DeviceType>(devType), macAddress);
+    auto callerUid = IPCSkeleton::GetCallingUid();
+    std::string caller = (callerUid == UID_NEARLINK_SA) ? "Nearlink" : "";
+    eventEntry_->OnPrivacyDeviceSelected(static_cast<DeviceType>(devType), macAddress, caller);
     return SUCCESS;
 }
 
 int32_t AudioPolicyServer::ForceSelectDevice(int32_t devType, const std::string &macAddress,
     const sptr<AudioRendererFilter> &filter)
 {
-    eventEntry_->OnForcedDeviceSelected(static_cast<DeviceType>(devType), macAddress, filter);
+    auto callerUid = IPCSkeleton::GetCallingUid();
+    std::string caller = (callerUid == UID_NEARLINK_SA) ? "Nearlink" : "";
+    eventEntry_->OnForcedDeviceSelected(static_cast<DeviceType>(devType), macAddress, filter, caller);
     return SUCCESS;
 }
 
