@@ -139,7 +139,7 @@ ProAudio通路暂时收编Primary（primary、a2dp、remote、dp、multi channel
     ```
 
 
-**提供上述基本音频播放使用范例。更多接口请参考[**i_hpae_manager.h**](https://gitee.com/openharmony/multimedia_audio_framework/blob/master/services/audio_engine/manager/include/i_hpae_manager.h)**
+**提供上述基本音频播放使用范例。更多接口请参考[**i_hpae_manager.h**](https://gitcode.com/openharmony/multimedia_audio_framework/blob/master/services/audio_engine/manager/include/i_hpae_manager.h)**
 
 ## 规格说明
 
