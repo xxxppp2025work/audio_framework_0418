@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -24,13 +24,13 @@
  * It uses pull model design to ensure output data integrity.
  *
  * @library libohaudiosuite.so
- * @syscap SystemCapability.Multimedia.Audio.SuiteFormatConvert
+ * @syscap SystemCapability.Multimedia.Audio.SuiteEngine
  * @kit AudioKit
- * @since 22
+ * @since 26.0.0
  * @version 1.0
  */
 /**
- * @file audio_format_converter.h
+ * @file native_audio_converter.h
  *
  * @brief Declare audio format converter related interfaces.
  *
@@ -38,229 +38,268 @@
  * The converter supports creating from input/output formats and processing
  * audio data with pull model pattern.
  *
- * @since 22
+ * @since 26.0.0
  * @version 1.0
  */
 
-#ifndef AUDIO_FORMAT_CONVERTER_H
-#define AUDIO_FORMAT_CONVERTER_H
+#ifndef NATIVE_AUDIO_CONVERTER_H
+#define NATIVE_AUDIO_CONVERTER_H
 
 #include <stdint.h>
 #include <stdbool.h>
+#include "multimedia/native_audio_channel_layout.h"
 #include "native_audio_suite_base.h"
-#include "audio_suite_pcm_buffer.h"
-#include "audio_stream_info.h" 
+
+#ifdef __cplusplus
+namespace OHOS {
+namespace AudioStandard {
+#endif
+
+/**
+ * @brief Define audio converter format info structure, used to describe basic audio format.
+ *
+ * @since 26.0.0
+ */
+typedef struct OH_AudioConverter_Format {
+    /**
+     * @brief Audio encoding format type.
+     *
+     * @since 26.0.0
+     */
+    OH_Audio_EncodingType encodingType;
+    /**
+     * @brief Audio sampling rate.
+     *
+     * @since 26.0.0
+     */
+    OH_Audio_SampleRate samplingRate;
+    /**
+     * @brief Audio channel layout.
+     *
+     * @since 26.0.0
+     */
+    OH_AudioChannelLayout channelLayout;
+    /**
+     * @brief Audio channel count.
+     *
+     * @since 26.0.0
+     */
+    uint32_t channelCount;
+    /**
+     * @brief Audio sample format.
+     *
+     * @since 26.0.0
+     */
+    OH_Audio_SampleFormat sampleFormat;
+} OH_AudioConverter_Format;
+
+/**
+ * @brief Declare audio converter.
+ * The handle of audio converter is used for audio converter related functions.
+ *
+ * @since 26.0.0
+ */
+typedef struct OH_AudioConverterStruct OH_AudioConverter;
+
+/**
+ * @brief Define result of function execution.
+ *
+ * @since 26.0.0
+ */
+typedef enum {
+    /**
+     * @brief The call was successful.
+     *
+     * @since 26.0.0
+     */
+    AUDIOCONVERTER_SUCCESS = 0,
+    /**
+     * @brief This means that function was executed with an invalid input parameter.
+     *
+     * @since 26.0.0
+     */
+    AUDIOCONVERTER_ERROR_INVALID_PARAM = 1,
+    /**
+     * @brief Unsupported audio format, such as unsupported encoding type, sample format etc.
+     *
+     * @since 26.0.0
+     */
+    AUDIOCONVERTER_ERROR_UNSUPPORTED_FORMAT = 2,
+    /**
+     * @brief An system error has occurred.
+     *
+     * @since 26.0.0
+     */
+    AUDIOCONVERTER_ERROR_SYSTEM = 3,
+    /**
+     * @brief Memory allocation failed.
+     *
+     * @since 26.0.0
+     */
+    AUDIOCONVERTER_ERROR_MEMORY_ALLOC_FAILED = 4,
+    /**
+     * @brief Buffer capacity is insufficient.
+     *
+     * @since 26.0.0
+     */
+    AUDIOCONVERTER_ERROR_BUFFER_TOO_SMALL = 5,
+    /**
+     * @brief Audio converter instance is not initialized.
+     *
+     * @since 26.0.0
+     */
+    AUDIOCONVERTER_ERROR_NOT_INITIALIZED = 6,
+    /**
+     * @brief Callback is invalid.
+     *
+     * @since 26.0.0
+     */
+    AUDIOCONVERTER_ERROR_CALLBACK_INVALID = 7,
+    /**
+     * @brief Callback is not set.
+     *
+     * @since 26.0.0
+     */
+    AUDIOCONVERTER_ERROR_CALLBACK_NOT_SET = 8,
+} OH_AudioConverter_Result;
+
+/**
+ * @brief Define status of input audio data provided by callback (OH_AudioConverter_RequestDataCallback).
+ * The converter uses this status to determine how to handle subsequent conversion logic (e.g., continue pulling data, 
+ * pause, or flush cached data).
+ * Note for callers: Even if callback returns AUDIOCONVERTER_INPUT_DATA_FINISHED, OH_AudioConverter_Process()
+ * must be called repeatedly 
+ * until it returns AUDIOCONVERTER_SUCCESS with outputSize=0 (indicating all cached data has been flushed)
+ *
+ * @since 26.0.0
+ */
+typedef enum {
+    /**
+     * @brief Valid input data is available and provided.
+     *
+     * @since 26.0.0
+     */
+    AUDIOCONVERTER_INPUT_HAVE_DATA = 1,
+    /**
+     * @brief No input data is available temporarily.
+     *
+     * @since 26.0.0
+     */
+    AUDIOCONVERTER_INPUT_NO_AVAILABLE_DATA = 2,
+    /**
+     * @brief The input data stream is complete.
+     *
+     * @since 26.0.0
+     */
+    AUDIOCONVERTER_INPUT_DATA_FINISHED = 3,
+} OH_AudioConverter_InputStatus;
+
+/**
+ * @brief Callback function of request data.
+ *
+ * The converter invokes this callback to actively request input audio data during OH_AudioConverter_Process().
+ * The caller must populate output parameters (outInputData, outStatus) and return valid size of input data. 
+ * The memory pointed to by outInputData must remain valid until OH_AudioConverter_Process() returns.
+ * @param userData User-defined data passed to callback.
+ * @param outInputData Pointer to a pointer that callback sets to point to input audio data buffer.
+ * @param outStatus Set by callback to inform converter of data availability.
+ * @return Size of valid input data pointed to by outInputData.
+ * @since 26.0.0
+ */
+typedef int32_t (*OH_AudioConverter_RequestDataCallback)(
+    void* userData,
+    const void** outInputData,
+    OH_AudioConverter_InputStatus* outStatus
+);
+
+#ifdef __cplusplus
+}
+#endif
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 /**
- * @brief Audio format converter handle
- * @since 22
- * @version 1.0
+ * @brief Request to create audio converter.
+ *
+ * @param inputFormat Pointer to input audio format configuration.
+ * @param outputFormat Pointer to output audio format configuration.
+ * @param converter Pointer to a variable to receive audio converter.
+ * @return {@link #AUDIOCONVERTER_SUCCESS} if execution succeeds,
+ * or {@link #AUDIOCONVERTER_ERROR_INVALID_PARAM} If input parameters are invalid.
+ * or {@link #AUDIOCONVERTER_ERROR_UNSUPPORTED_FORMAT} if specified input/output format combination is unsupported.
+ * or {@link #AUDIOCONVERTER_ERROR_MEMORY_ALLOC_FAILED} if memory allocation failed.
+ * or {@link #AUDIOCONVERTER_ERROR_SYSTEM} if system has other abnormalities.
+ * @since 26.0.0
  */
-typedef struct OH_AudioFormatConverter* OH_AudioFormatConverter_Handle;
+OH_AudioConverter_Result OH_AudioConverter_Create(
+    const OH_AudioConverter_Format* inputFormat,
+    const OH_AudioConverter_Format* outputFormat,
+    OH_AudioConverter** converter);
 
 /**
- * @brief Audio format convert mode
- * @since 22
- * @version 1.0
+ * @brief Request to release converter.
+ *
+ * @param converter Reference created by OH_AudioConverter_Create.
+ * @return {@link #AUDIOCONVERTER_SUCCESS} if execution succeeds,
+ * or {@link #AUDIOCONVERTER_ERROR_INVALID_PARAM} if converter is nullptr,
+ * or {@link #AUDIOCONVERTER_ERROR_SYSTEM} if system has other abnormalities.
+ * @since 26.0.0
  */
-typedef enum {
-    /**
-     * @brief Offline mode, priority quality
-     * @since 22
-     */
-    AUDIOSUITE_FORMAT_CONVERT_MODE_OFFLINE = 0,
-    /**
-     * @brief Realtime mode, priority performance
-     * @since 22
-     */
-    AUDIOSUITE_FORMAT_CONVERT_MODE_REALTIME = 1,
-} OH_AudioFormatConvertMode;
+void OH_AudioConverter_Destroy(OH_AudioConverter* converter);
 
 /**
- * @brief Input data request callback
+ * @brief Set converter request data callback.
  *
- * This callback is called when the converter needs input audio data.
- * The application should fill to audioData buffer with actual data.
- * When all data has been consumed, application should set finished to true.
+ * This function binds input data callback function for audio converter. 
+ * The callback is used by OH_AudioConverter_Process to pull input audio data dynamically.
  *
- * @param converter Format converter handle
- * @param userData User data passed by application
- * @param audioData Output buffer pointer where application should fill audio data
- * @param audioDataSize Requested data size in bytes
- * @param finished Whether all data has been consumed, true indicates completion
- * @return Actual data size written in bytes, must be in range [0, audioDataSize].
- * If return value is less than 0, system changes it to 0.
- * If return value is greater than audioDataSize, system changes it to audioDataSize.
- * @since 22
- * @version 1.0
+ * @param converter Reference created by OH_AudioConverter_Create.
+ * @param callback Callback to functions that will write audio data.
+ * @param userData Pointer to an application data structure that will be passed to callback functions.
+ * @return {@link #AUDIOCONVERTER_SUCCESS} if execution succeeds
+ * or {@link #AUDIOCONVERTER_ERROR_INVALID_PARAM} if parameter is invalid, e.g. converter is nullptr, e.t.c.
+ * or {@link #AUDIOCONVERTER_ERROR_NOT_INITIALIZED} if converter instance is not initialized.
+ * or {@link #AUDIOCONVERTER_ERROR_CALLBACK_INVALID} if callback is invalid, e.g. invalid callback return, e.t.c.
+ * or {@link #AUDIOCONVERTER_ERROR_SYSTEM} if system has other abnormalities.
+ * @since 26.0.0
  */
-typedef int32_t (*OH_AudioFormatConvertRequestDataCallback)(
-    OH_AudioFormatConverter_Handle* converter,
-    void* userData,
-    void* audioData,
-    int32_t audioDataSize,
-    bool* finished);
+OH_AudioConverter_Result OH_AudioConverter_SetInputCallback(
+Converter* converter,
+    OH_AudioConverter_RequestDataCallback callback,
+    void* userData
+);
 
 /**
- * @brief Format converter configuration
- * @since 22
- * @version 1.0
+ * @brief Executing audio format conversion.
+ *
+ * This function executes audio conversion to convert to target format, and writes result to user-provided output buffer. 
+ * This function must be called after OH_AudioConverter_SetInputCallback . 
+ * The output buffer must be allocated and managed by caller.
+ *
+ * @param converter Reference created by OH_AudioConverter_Create.
+ * @param outputData Pointer to output buffer allocated by caller.
+ * @param outputCapacity Size of output buffer user specified.
+ * @param outputSize Size of output buffer system really write.
+ * @return {@link #AUDIOCONVERTER_SUCCESS} if execution succeeds
+ * or {@link #AUDIOCONVERTER_ERROR_INVALID_PARAM} if parameter is invalid, e.g. converter is nullptr, e.t.c.
+ * or {@link #AUDIOCONVERTER_ERROR_NOT_INITIALIZED} if converter instance is not initialized.
+ * or {@link #AUDIOCONVERTER_ERROR_CALLBACK_INVALID} if callback is invalid, e.g. callback returned an invalid value, e.t.c.
+ * or {@link #AUDIOCONVERTER_ERROR_CALLBACK_NOT_SET} no input callback is bound to converter.
+ * or {@link #AUDIOCONVERTER_ERROR_BUFFER_TOO_SMALL} output buffer capacity is insufficient.
+ * or {@link #AUDIOCONVERTER_ERROR_SYSTEM} if system has other abnormalities.
+ * @since 26.0.0
  */
-typedef struct {
-    /**
-     * @brief Input audio format
-     * @since 22
-     */
-    OHOS::AudioStandard::AudioSamplingRate samplingRate;
-    /**
-     * @brief Audio sample format
-     * @since 22
-     */
-    OHOS::AudioStandard::AudioSampleFormat sampleFormat;
-    /**
-     * @brief Audio channel layout
-     * @since 22
-     */
-    OHOS::AudioStandard::AudioChannelLayout channelLayout;
-    /**
-     * @brief Audio channel count
-     * @since 22
-     */
-    uint32_t channelCount;
-} OH_AudioFormatConver;
-
-typedef struct {
-    /**
-     * @brief Input audio format
-     * @since 22
-     */
-    OH_AudioFormatConver inputFormat;
-    /**
-     * @brief Output audio format
-     * @since 22
-     */
-    OH_AudioFormatConver outputFormat;
-    /**
-     * @brief Work mode
-     * @since 22
-     */
-    uint32_t mode;
-} OH_AudioFormatConvertConfig;
-
-/**
- * @brief Create audio format converter
- *
- * Create an audio format converter instance for converting input audio format to output format.
- * After creation, converter is in ready state and needs input data callback
- * before processing can begin.
- *
- * @param config Converter configuration, including input format, output format and work mode
- * @param converter Output converter handle
- * @return {@link #AUDIOSUITE_SUCCESS} if execution succeeds,
- * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if config or converter is nullptr,
- * or {@link #AUDIOSUITE_ERROR_UNSUPPORTED_FORMAT} if input or output format is not supported,
- * or {@link #AUDIOSUITE_ERROR_MEMORY_ALLOC_FAILED} if memory allocation failed,
- * or {@link #AUDIOSUITE_ERROR_SYSTEM} if system has other abnormalities.
- * @since 22
- * @version 1.0
- */
-int32_t OH_AudioFormatConverter_Create(
-    const OH_AudioFormatConvertConfig* config,
-    OH_AudioFormatConverter_Handle** converter);
-
-/**
- * @brief Set input data request callback
- *
- * The converter needs to obtain input audio data through this callback.
- * When {@link OH_AudioFormatConverter_Process} is called, the converter will request
- * data through this callback.
- *
- * @param converter Format converter handle created by {@link OH_AudioFormatConverter_Create}
- * @param callback Input data request callback function
- * @param userData User data that will be passed to callback
- * @return {@link #AUDIOSUITE_SUCCESS} if execution succeeds,
- * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if converter or callback is nullptr,
- * or {@link #AUDIOSUITE_ERROR_INVALID_STATE} if converter is not in ready state,
- * or {@link #AUDIOSUITE_ERROR_SYSTEM} if system has other abnormalities.
- * @since 22
- * @version 1.0
- */
-int32_t OH_AudioFormatConverter_SetRequestDataCallback(
-    OH_AudioFormatConverter_Handle* converter,
-    OH_AudioFormatConvertRequestDataCallback callback,
-    void* userData);
-
-/**
- * @brief Execute audio format conversion (pull model)
- *
- * Application actively requests converted audio data through this interface.
- * The converter will obtain raw audio data through to set input callback,
- * after format conversion processing, fill to result into application provided output buffer.
- * The conversion process supports multiple types including sample rate conversion,
- * bit depth conversion, and channel conversion.
- * Application needs to call this interface in a loop until finished flag is true,
- * which indicates all input data has been processed.
- *
- * @param converter Format converter handle created by {@link OH_AudioFormatConverter_Create}
- * @param audioData Output buffer pointer where converted audio data will be written
- * @param requestFrameSize Requested frame size in samples
- * @param responseFrameSize Actual output frame size in samples
- * @param finished Completion flag, true indicates all data has been processed, false indicates more data pending
- * @return {@link #AUDIOSUITE_SUCCESS} if execution succeeds,
- * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if converter or audioData or responseFrameSize or finished is nullptr,
- * or {@link #AUDIOSUITE_ERROR_INVALID_STATE} if converter is not in ready state or callback not set,
- * or {@link #AUDIOSUITE_ERROR_SYSTEM} if system has other abnormalities.
- * @since 22
- * @version 1.0
- */
-int32_t OH_AudioFormatConverter_Process(
-    OH_AudioFormatConverter_Handle* converter,
-    void* audioData,
-    int32_t requestFrameSize,
-    int32_t* responseFrameSize,
-    bool* finished);
-
-/**
- * @brief Reset audio format converter
- *
- * Reset converter state and clear internal buffers.
- * The same converter can be reused for new conversion tasks.
- *
- * @param converter Format converter handle created by {@link OH_AudioFormatConverter_Create}
- * @return {@link #AUDIOSUITE_SUCCESS} if execution succeeds,
- * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if converter is nullptr,
- * or {@link #AUDIOSUITE_ERROR_SYSTEM} if system has other abnormalities.
- * @since 22
- * @version 1.0
- */
-int32_t OH_AudioFormatConverter_Reset(
-    OH_AudioFormatConverter_Handle* converter);
-
-/**
- * @brief Destroy audio format converter
- *
- * Release all resources occupied by converter, including internal buffers
- * and conversion engine. After destroy, the converter handle is no longer valid
- * and should not be used.
- *
- * @param converter Format converter handle created by {@link OH_AudioFormatConverter_Create}
- * @return {@link #AUDIOSUITE_SUCCESS} if execution succeeds,
- * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if converter is nullptr,
- * or {@link #AUDIOSUITE_ERROR_SYSTEM} if system has other abnormalities.
- * @since 22
- * @version 1.0
- */
-int32_t OH_AudioFormatConverter_Destroy(
-    OH_AudioFormatConverter_Handle* converter);
-
-int32_t GetSampleFormatSize(uint32_t sampleFormat);
+OH_AudioConverter_Result OH_AudioConverter_Process(
+    OH_AudioConverter* converter,
+    void* outputData,
+    int32_t outputCapacity,
+    int32_t* outputSize
+);
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif // AUDIO_FORMAT_CONVERTER_H
+#endif
