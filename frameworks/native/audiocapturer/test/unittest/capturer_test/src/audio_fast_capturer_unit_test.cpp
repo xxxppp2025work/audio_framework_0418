@@ -74,8 +74,6 @@ void AudioFastCapturerUnitTest::InitializeFastCapturerOptions(AudioCapturerOptio
  * @tc.name  : Test GetOverflowCount
  * @tc.number: Audio_Fast_Capturer_GetOverflowCount_001
  * @tc.desc  : Test GetOverflowCount interface get overflow value for fastaudiocapturer.
- * @tc.state : FAIL, DELETED, NEED UPDATE
  */
-
 } // namespace AudioStandard
 } // namespace OHOS
