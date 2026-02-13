@@ -208,7 +208,7 @@ bool AudioPipeManager::IsNormalRecordPipe(std::shared_ptr<AudioPipeInfo> pipeInf
         "adapterName of pipe info is %{public}s, %{public}u", pipeInfo->adapterName_.c_str(), pipeInfo->routeFlag_);
     if ((pipeInfo->adapterName_ == PRIMARY_CLASS && pipeInfo->routeFlag_ == AUDIO_INPUT_FLAG_NORMAL) ||
         (pipeInfo->adapterName_ == USB_CLASS && pipeInfo->routeFlag_ == AUDIO_INPUT_FLAG_NORMAL) ||
-        (pipeInfo->adapterName_ == ADAPTER_TYPE_VIRTUAL_AUDIO && pipeInfo->routeFlag_ == AUDIO_INPUT_FLAG_NORMAL)) {
+        (pipeInfo->adapterName_ == "va" && pipeInfo->routeFlag_ == AUDIO_INPUT_FLAG_NORMAL)) {
         return true;
     }
     return false;
