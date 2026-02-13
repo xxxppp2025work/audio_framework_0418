@@ -4763,5 +4763,768 @@ HWTEST(AudioRendererUnitTest, WaitSwitchStreamIfNeeded_001, TestSize.Level1)
     EXPECT_EQ(true, res);
 }
 
+/**
+ * @tc.name  : Test GetAudioFormatSize
+ * @tc.number: GetAudioFormatSize_001
+ * @tc.desc  : Test GetAudioFormatSize with different formats
+ */
+HWTEST(AudioRendererUnitTest, GetAudioFormatSize_001, TestSize.Level1)
+{
+    size_t size = GetAudioFormatSize(SAMPLE_U8);
+    EXPECT_EQ(1, size);
+    size = GetAudioFormatSize(SAMPLE_S16LE);
+    EXPECT_EQ(2, size);
+    size = GetAudioFormatSize(SAMPLE_S24LE);
+    EXPECT_EQ(3, size);
+    size = GetAudioFormatSize(SAMPLE_S32LE);
+    EXPECT_EQ(4, size);
+    size = GetAudioFormatSize(SAMPLE_F32LE);
+    EXPECT_EQ(4, size);
+    size = GetAudioFormatSize(static_cast<AudioSampleFormat>(999));
+    EXPECT_EQ(2, size);
+}
+
+/**
+ * @tc.name  : Test SetBufferDuration
+ * @tc.number: SetBufferDuration_001
+ * @tc.desc  : Test SetBufferDuration with valid and invalid values
+ */
+HWTEST(AudioRendererUnitTest, SetBufferDuration_001, TestSize.Level1)
+{
+    AudioRendererOptions rendererOptions;
+    InitializeRendererOptions(rendererOptions);
+    unique_ptr<AudioRenderer> audioRenderer = AudioRenderer::Create(rendererOptions);
+    ASSERT_NE(nullptr, audioRenderer);
+    
+    int32_t ret = audioRenderer->SetBufferDuration(5);
+    EXPECT_EQ(SUCCESS, ret);
+    
+    ret = audioRenderer->SetBufferDuration(60);
+    EXPECT_EQ(SUCCESS, ret);
+    
+    ret = audioRenderer->SetBufferDuration(4);
+    EXPECT_EQ(ERR_INVALID_PARAM, ret);
+    
+    ret = audioRenderer->SetBufferDuration(61);
+    EXPECT_EQ(ERR_INVALID_PARAM, ret);
+    
+    audioRenderer->Release();
+}
+
+/**
+ * @tc.name  : Test SetChannelBlendMode
+ * @tc.number: SetChannelBlendMode_001
+ * @tc.desc  : Test SetChannelBlendMode
+ */
+HWTEST(AudioRendererUnitTest, SetChannelBlendMode_001, TestSize.Level1)
+{
+    AudioRendererOptions rendererOptions;
+    InitializeRendererOptions(rendererOptions);
+    unique_ptr<AudioRenderer> audioRenderer = AudioRenderer::Create(rendererOptions);
+    ASSERT_NE(nullptr, audioRenderer);
+    
+    int32_t ret = audioRenderer->SetChannelBlendMode(CHANNEL_BLENDMODE_DEFAULT);
+    EXPECT_EQ(SUCCESS, ret);
+    
+    audioRenderer->Release();
+}
+
+/**
+ * @tc.name  : Test SetRenderMode
+ * @tc.number: SetRenderMode_001
+ * @tc.desc  : Test SetRenderMode
+ */
+HWTEST(AudioRendererUnitTest, SetRenderMode_001, TestSize.Level1)
+{
+    AudioRendererOptions rendererOptions;
+    InitializeRendererOptions(rendererOptions);
+    unique_ptr<AudioRenderer> audioRenderer = AudioRenderer::Create(rendererOptions);
+    ASSERT_NE(nullptr, audioRenderer);
+    
+    int32_t ret = audioRenderer->SetRenderMode(RENDER_MODE_NORMAL);
+    EXPECT_EQ(SUCCESS, ret);
+    
+    audioRenderer->Release();
+}
+
+/**
+ * @tc.name  : Test GetRenderMode
+ * @tc.number: GetRenderMode_001
+ * @tc.desc  : Test GetRenderMode
+ */
+HWTEST(AudioRendererUnitTest, GetRenderMode_001, TestSize.Level1)
+{
+    AudioRendererOptions rendererOptions;
+    InitializeRendererOptions(rendererOptions);
+    unique_ptr<AudioRenderer> audioRenderer = AudioRenderer::Create(rendererOptions);
+    ASSERT_NE(nullptr, audioRenderer);
+    
+    AudioRenderMode mode = audioRenderer->GetRenderMode();
+    EXPECT_EQ(RENDER_MODE_NORMAL, mode);
+    
+    audioRenderer->Release();
+}
+
+/**
+ * @tc.name  : Test SetParallelPlayFlag
+ * @tc.number: SetParallelPlayFlag_001
+ * @tc.desc  : Test SetParallelPlayFlag
+ */
+HWTEST(AudioRendererUnitTest, SetParallelPlayFlag_001, TestSize.Level1)
+{
+    AudioRendererOptions rendererOptions;
+    InitializeRendererOptions(rendererOptions);
+    unique_ptr<AudioRenderer> audioRenderer = AudioRenderer::Create(rendererOptions);
+    ASSERT_NE(nullptr, audioRenderer);
+    
+    int32_t ret = audioRenderer->SetParallelPlayFlag(true);
+    EXPECT_EQ(SUCCESS, ret);
+    
+    ret = audioRenderer->SetParallelPlayFlag(false);
+    EXPECT_EQ(SUCCESS, ret);
+    
+    audioRenderer->Release();
+}
+
+/**
+ * @tc.name  : Test SetOffloadAllowed
+ * @tc.number: SetOffloadAllowed_001
+ * @tc.desc  : Test SetOffloadAllowed
+ */
+HWTEST(AudioRendererUnitTest, SetOffloadAllowed_001, TestSize.Level1)
+{
+    AudioRendererOptions rendererOptions;
+    InitializeRendererOptions(rendererOptions);
+    unique_ptr<AudioRenderer> audioRenderer = AudioRenderer::Create(rendererOptions);
+    ASSERT_NE(nullptr, audioRenderer);
+    
+    int32_t ret = audioRenderer->SetOffloadAllowed(true);
+    EXPECT_EQ(SUCCESS, ret);
+    
+    ret = audioRenderer->SetOffloadAllowed(false);
+    EXPECT_EQ(SUCCESS, ret);
+    
+    audioRenderer->Release();
+}
+
+/**
+ * @tc.name  : Test SetOffloadMode
+ * @tc.number: SetOffloadMode_001
+ * @tc.desc  : Test SetOffloadMode
+ */
+HWTEST(AudioRendererUnitTest, SetOffloadMode_001, TestSize.Level1)
+{
+    AudioRendererOptions rendererOptions;
+    InitializeRendererOptions(rendererOptions);
+    unique_ptr<AudioRenderer> audioRenderer = AudioRenderer::Create(rendererOptions);
+    ASSERT_NE(nullptr, audioRenderer);
+    
+    int32_t ret = audioRenderer->SetOffloadMode(1, false);
+    EXPECT_EQ(SUCCESS, ret);
+    
+    audioRenderer->Release();
+}
+
+/**
+ * @tc.name  : Test UnsetOffloadMode
+ * @tc.number: UnsetOffloadMode_001
+ * @tc.desc  : Test UnsetOffloadMode
+ */
+HWTEST(AudioRendererUnitTest, UnsetOffloadMode_001, TestSize.Level1)
+{
+    AudioRendererOptions rendererOptions;
+    InitializeRendererOptions(rendererOptions);
+    unique_ptr<AudioRenderer> audioRenderer = AudioRenderer::Create(rendererOptions);
+    ASSERT_NE(nullptr, audioRenderer);
+    
+    int32_t ret = audioRenderer->UnsetOffloadMode();
+    EXPECT_EQ(SUCCESS, ret);
+    
+    audioRenderer->Release();
+}
+
+/**
+ * @tc.name  : Test GetSingleStreamVolume
+ * @tc.number: GetSingleStreamVolume_001
+ * @tc.desc  : Test GetSingleStreamVolume
+ */
+HWTEST(AudioRendererUnitTest, GetSingleStreamVolume_001, TestSize.Level1)
+{
+    AudioRendererOptions rendererOptions;
+    InitializeRendererOptions(rendererOptions);
+    unique_ptr<AudioRenderer> audioRenderer = AudioRenderer::Create(rendererOptions);
+    ASSERT_NE(nullptr, audioRenderer);
+    
+    float volume = audioRenderer->GetSingleStreamVolume();
+    EXPECT_GE(volume, 0.0f);
+    EXPECT_LE(volume, 1.0f);
+    
+    audioRenderer->Release();
+}
+
+/**
+ * @tc.name  : Test GetMinStreamVolume
+ * @tc.number: GetMinStreamVolume_001
+ * @tc.desc  : Test GetMinStreamVolume
+ */
+HWTEST(AudioRendererUnitTest, GetMinStreamVolume_001, TestSize.Level1)
+{
+    float volume = AudioRenderer::GetMinStreamVolume();
+    EXPECT_GE(volume, 0.0f);
+    EXPECT_LE(volume, 1.0f);
+}
+
+/**
+ * @tc.name  : Test GetMaxStreamVolume
+ * @tc.number: GetMaxStreamVolume_001
+ * @tc.desc  : Test GetMaxStreamVolume
+ */
+HWTEST(AudioRendererUnitTest, GetMaxStreamVolume_001, TestSize.Level1)
+{
+    float volume = AudioRenderer::GetMaxStreamVolume();
+    EXPECT_GE(volume, 0.0f);
+    EXPECT_LE(volume, 1.0f);
+}
+
+/**
+ * @tc.name  : Test SetRendererPositionCallback
+ * @tc.number: SetRendererPositionCallback_001
+ * @tc.desc  : Test SetRendererPositionCallback
+ */
+HWTEST(AudioRendererUnitTest, SetRendererPositionCallback_001, TestSize.Level1)
+{
+    AudioRendererOptions rendererOptions;
+    InitializeRendererOptions(rendererOptions);
+    unique_ptr<AudioRenderer> audioRenderer = AudioRenderer::Create(rendererOptions);
+    ASSERT_NE(nullptr, audioRenderer);
+    
+    auto callback = std::make_shared<RendererPositionCallbackTest>();
+    int32_t ret = audioRenderer->SetRendererPositionCallback(1000, callback);
+    EXPECT_EQ(SUCCESS, ret);
+    
+    audioRenderer->Release();
+}
+
+/**
+ * @tc.name  : Test UnsetRendererPositionCallback
+ * @tc.number: UnsetRendererPositionCallback_001
+ * @tc.desc  : Test UnsetRendererPositionCallback
+ */
+HWTEST(AudioRendererUnitTest, UnsetRendererPositionCallback_001, TestSize.Level1)
+{
+    AudioRendererOptions rendererOptions;
+    InitializeRendererOptions(rendererOptions);
+    unique_ptr<AudioRenderer> audioRenderer = AudioRenderer::Create(rendererOptions);
+    ASSERT_NE(nullptr, audioRenderer);
+    
+    audioRenderer->UnsetRendererPositionCallback();
+    
+    audioRenderer->Release();
+}
+
+/**
+ * @tc.name  : Test SetRendererPeriodPositionCallback
+ * @tc.number: SetRendererPeriodPositionCallback_001
+ * @tc.desc  : Test SetRendererPeriodPositionCallback
+ */
+HWTEST(AudioRendererUnitTest, SetRendererPeriodPositionCallback_001, TestSize.Level1)
+{
+    AudioRendererOptions rendererOptions;
+    InitializeRendererOptions(rendererOptions);
+    unique_ptr<AudioRenderer> audioRenderer = AudioRenderer::Create(rendererOptions);
+    ASSERT_NE(nullptr, audioRenderer);
+    
+    auto callback = std::make_shared<RendererPeriodPositionCallbackTest>();
+    int32_t ret = audioRenderer->SetRendererPeriodPositionCallback(1000, callback);
+    EXPECT_EQ(SUCCESS, ret);
+    
+    audioRenderer->Release();
+}
+
+/**
+ * @tc.name  : Test UnsetRendererPeriodPositionCallback
+ * @tc.number: UnsetRendererPeriodPositionCallback_001
+ * @tc.desc  : Test UnsetRendererPeriodPositionCallback
+ */
+HWTEST(AudioRendererUnitTest, UnsetRendererPeriodPositionCallback_001, TestSize.Level1)
+{
+    AudioRendererOptions rendererOptions;
+    InitializeRendererOptions(rendererOptions);
+    unique_ptr<AudioRenderer> audioRenderer = AudioRenderer::Create(rendererOptions);
+    ASSERT_NE(nullptr, audioRenderer);
+    
+    audioRenderer->UnsetRendererPeriodPositionCallback();
+    
+    audioRenderer->Release();
+}
+
+/**
+ * @tc.name  : Test SetSilentModeAndMixWithOthers
+ * @tc.number: SetSilentModeAndMixWithOthers_001
+ * @tc.desc  : Test SetSilentModeAndMixWithOthers
+ */
+HWTEST(AudioRendererUnitTest, SetSilentModeAndMixWithOthers_001, TestSize.Level1)
+{
+    AudioRendererOptions rendererOptions;
+    InitializeRendererOptions(rendererOptions);
+    unique_ptr<AudioRenderer> audioRenderer = AudioRenderer::Create(rendererOptions);
+    ASSERT_NE(nullptr, audioRenderer);
+    
+    audioRenderer->SetSilentModeAndMixWithOthers(true);
+    audioRenderer->SetSilentModeAndMixWithOthers(false);
+    
+    audioRenderer->Release();
+}
+
+/**
+ * @tc.name  : Test GetSilentModeAndMixWithOthers
+ * @tc.number: GetSilentModeAndMixWithOthers_001
+ * @tc.desc  : Test GetSilentModeAndMixWithOthers
+ */
+HWTEST(AudioRendererUnitTest, GetSilentModeAndMixWithOthers_001, TestSize.Level1)
+{
+    AudioRendererOptions rendererOptions;
+    InitializeRendererOptions(rendererOptions);
+    unique_ptr<AudioRenderer> audioRenderer = AudioRenderer::Create(rendererOptions);
+    ASSERT_NE(nullptr, audioRenderer);
+    
+    bool mode = audioRenderer->GetSilentariModeAndMixWithOthers();
+    
+    audioRenderer->Release();
+}
+
+/**
+ * @tc.name  : Test SetInterruptMode
+ * @tc.number: SetInterruptMode_001
+ * @tc.desc  : Test SetInterruptMode
+ */
+HWTEST(AudioRendererUnitTest, SetInterruptMode_001, TestSize.Level1)
+{
+    AudioRendererOptions rendererOptions;
+    InitializeRendererOptions(rendererOptions);
+    unique_ptr<AudioRenderer> audioRenderer = AudioRenderer::Create(rendererOptions);
+    ASSERT_NE(nullptr, audioRenderer);
+    
+    audioRenderer->SetInterruptMode(SHARE_MODE);
+    audioRenderer->SetInterruptMode(INDEPENDENT_MODE);
+    
+    audioRenderer->Release();
+}
+
+/**
+ * @tc.name  : Test SetAudioRendererDesc
+ * @tc.number: SetAudioRendererDesc_001
+ * @tc.desc  : Test SetAudioRendererDesc
+ */
+HWTEST(AudioRendererUnitTest, SetAudioRendererDesc_001, TestSize.Level1)
+{
+    AudioRendererOptions rendererOptions;
+    InitializeRendererOptions(rendererOptions);
+    unique_ptr<AudioRenderer> audioRenderer = AudioRenderer::Create(rendererOptions);
+    ASSERT_NE(nullptr, audioRenderer);
+    
+    AudioRendererDesc desc;
+    desc.contentType = CONTENT_TYPE_MUSIC;
+    desc.streamUsage = STREAM_USAGE_MUSIC;
+    int32_t ret = audioRenderer->SetAudioRendererDesc(desc);
+    EXPECT_EQ(SUCCESS, ret);
+    
+    audioRenderer->Release();
+}
+
+/**
+ * @tc.name  : Test SetStreamType
+ * @tc.number: SetStreamType_001
+ * @tc.desc  : Test SetStreamType
+ */
+HWTEST(AudioRendererUnitTest, SetStreamType_001, TestSize.Level1)
+{
+    AudioRendererOptions rendererOptions;
+    InitializeRendererOptions(rendererOptions);
+    unique_ptr<AudioRenderer> audioRenderer = AudioRenderer::Create(rendererOptions);
+    ASSERT_NE(nullptr, audioRenderer);
+    
+    int32_t ret = audioRenderer->SetStreamType(STREAM_MUSIC);
+    EXPECT_EQ(SUCCESS, ret);
+    
+    audioRenderer->Release();
+}
+
+/**
+ * @tc.name  : Test SetVolumeMode
+ * @tc.number: SetVolumeMode_001
+ * @tc.desc  : Test SetVolumeMode
+ */
+HWTEST(AudioRendererUnitTest, SetVolumeMode_001, TestSize.Level1)
+{
+    AudioRendererOptions rendererOptions;
+    InitializeRendererOptions(rendererOptions);
+    unique_ptr<AudioRenderer> audioRenderer = AudioRenderer::Create(rendererOptions);
+    ASSERT_NE(nullptr, audioRenderer);
+    
+    int32_t ret = audioRenderer->SetVolumeMode(0);
+    EXPECT_EQ(SUCCESS, ret);
+    
+    audioRenderer->Release();
+}
+
+/**
+ * @tc.name  : Test SetRenderRate
+ * @tc.number: SetRenderRate_001
+ * @tc.desc  : Test SetRenderRate
+ */
+HWTEST(AudioRendererUnitTest, SetRenderRate_001, TestSize.Level1)
+{
+    AudioRendererOptions rendererOptions;
+    InitializeRendererOptions(rendererOptions);
+    unique_ptr<AudioRenderer> audioRenderer = AudioRenderer::Create(rendererOptions);
+    ASSERT_NE(nullptr, audioRenderer);
+    
+    int32_t ret = audioRenderer->SetRenderRate(RENDER_RATE_NORMAL);
+    EXPECT_EQ(SUCCESS, ret);
+    
+    audioRenderer->Release();
+}
+
+/**
+ * @tc.name  : Test GetRenderRate
+ * @tc.number: GetRenderRate_001
+ * @tc.desc  : Test GetRenderRate
+ */
+HWTEST(AudioRendererUnitTest, GetRenderRate_001, TestSize.Level1)
+{
+    AudioRendererOptions rendererOptions;
+    InitializeRendererOptions(rendererOptions);
+    unique_ptr<AudioRenderer> audioRenderer = AudioRenderer::Create(rendererOptions);
+    ASSERT_NE(nullptr, audioRenderer);
+    
+    AudioRendererRate rate = audioRenderer->GetRenderRate();
+    EXPECT_EQ(RENDER_RATE_NORMAL, rate);
+    
+    audioRenderer->Release();
+}
+
+/**
+ * @tc.name  : Test SetRendererSamplingRate
+ * @tc.number: SetRendererSamplingRate_001
+ * @tc.desc  : Test SetRendererSamplingRate
+ */
+HWTEST(AudioRendererUnitTest, SetRendererSamplingRate_001, TestSize.Level1)
+{
+    AudioRendererOptions rendererOptions;
+    InitializeRendererOptions(rendererOptions);
+    unique_ptr<AudioRenderer> audioRenderer = AudioRenderer::Create(rendererOptions);
+    ASSERT_NE(nullptr, audioRenderer);
+    
+    int32_t ret = audioRenderer->SetRendererSamplingRate(44100);
+    EXPECT_EQ(SUCCESS, ret);
+    
+    audioRenderer->Release();
+}
+
+/**
+ * @tc.name  : Test GetRendererSamplingRate
+ * @tc.number: GetRendererSamplingRate_001
+ * @tc.desc  : Test GetRendererSamplingRate
+ */
+HWTEST(AudioRendererUnitTest, GetRendererSamplingRate_001, TestSize.Level1)
+{
+    AudioRendererOptions rendererOptions;
+    InitializeRendererOptions(rendererOptions);
+    unique_ptr<AudioRenderer> audioRenderer = AudioRenderer::Create(rendererOptions);
+    ASSERT_NE(nullptr, audioRenderer);
+    
+    uint32_t rate = audioRenderer->GetRendererSamplingRate();
+    EXPECT_GT(rate, 0);
+    
+    audioRenderer->Release();
+}
+
+/**
+ * @tc.name  : Test SetLoudnessGain
+ * @tc.number: SetLoudnessGain_001
+ * @tc.desc  : Test SetLoudnessGain
+ */
+HWTEST(AudioRendererUnitTest, SetLoudnessGain_001, TestSize.Level1)
+{
+    AudioRendererOptions rendererOptions;
+    rendererOptions.streamInfo.samplingRate = AudioSamplingRate::SAMPLE_RATE_44100;
+    rendererOptions.streamInfo.encoding = AudioEncodingType::ENCODING_PCM;
+    rendererOptions.streamInfo.format = AudioSampleFormat::SAMPLE_S16LE;
+    rendererOptions.streamInfo.channels = AudioChannel::STEREO;
+    rendererOptions.rendererInfo.contentType = ContentType::CONTENT_TYPE_MUSIC;
+    rendererOptions.rendererInfo.streamUsage = StreamUsage::STREAM_USAGE_MUSIC;
+    rendererOptions.rendererInfo.rendererFlags = RenderUT::RENDERER_FLAG;
+    
+    unique_ptr<AudioRenderer> audioRenderer = AudioRenderer::Create(rendererOptions);
+    ASSERT_NE(nullptr, audioRenderer);
+    
+    int32_t ret = audioRenderer->SetLoudnessGain(0.0f);
+    EXPECT_EQ(SUCCESS, ret);
+    
+    ret = audioRenderer->SetLoudnessGain(10.0f);
+    EXPECT_EQ(SUCCESS, ret);
+    
+    audioRenderer->Release();
+}
+
+/**
+ * @tc.name  : Test GetLoudnessGain
+ * @tc.number: GetLoudnessGain_001
+ * @tc.desc  : Test GetLoudnessGain
+ */
+HWTEST(AudioRendererUnitTest, GetLoudnessGain_001, TestSize.Level1)
+{
+    AudioRendererOptions rendererOptions;
+    rendererOptions.streamInfo.samplingRate = AudioSamplingRate::SAMPLE_RATE_44100;
+    rendererOptions.streamInfo.encoding = AudioEncodingType::ENCODING_PCM;
+    rendererOptions.streamInfo.format = AudioSampleFormat::SAMPLE_S16LE;
+    rendererOptions.streamInfo.channels = AudioChannel::STEREO;
+    rendererOptions.rendererInfo.contentType = ContentType::CONTENT_TYPE_MUSIC;
+    rendererOptions.rendererInfo.streamUsage = StreamUsage::STREAM_USAGE_MUSIC;
+    rendererOptions.rendererInfo.rendererFlags = RenderUT::RENDERER_FLAG;
+    
+    unique_ptr<AudioRenderer> audioRenderer = AudioRenderer::Create(rendererOptions);
+    ASSERT_NE(nullptr, audioRenderer);
+    
+    float gain = audioRenderer->GetLoudnessGain();
+    EXPECT_GE(gain, MIN_LOUDNESS_GAIN);
+    EXPECT_LE(gain, MAX_LOUDNESS_GAIN);
+    
+    audioRenderer->Release();
+}
+
+/**
+ * @tc.name  : Test GetUnderflowCount
+ * @tc.number: GetUnderflowCount_001
+ * @tc.desc  : Test GetUnderflowCount
+ */
+HWTEST(AudioRendererUnitTest, GetUnderflowCount_001, TestSize.Level1)
+{
+    AudioRendererOptions rendererOptions;
+    InitializeRendererOptions(rendererOptions);
+    unique_ptr_ptr<AudioRenderer> audioRenderer = AudioRenderer::Create(rendererOptions);
+    ASSERT_NE(nullptr, audioRenderer);
+    
+    uint32_t count = audioRenderer->GetUnderflowCount();
+    EXPECT_GE(count, 0);
+    
+    audioRenderer->Release();
+}
+
+/**
+ * @tc.name  : Test SetRendererWriteCallback
+ * @tc.number: SetRendererWriteCallback_001
+ * @tc.desc  : Test SetRendererWriteCallback
+ */
+HWTEST(AudioRendererUnitTest, SetRendererWriteCallback_001, TestSize.Level1)
+{
+    AudioRendererOptions rendererOptions;
+    InitializeRendererOptions(rendererOptions);
+    unique_ptr<AudioRenderer> audioRenderer = AudioRenderer::Create(rendererOptions);
+    ASSERT_NE(nullptr, audioRenderer);
+    
+    auto callback = std::make_shared<AudioRendererWriteCallbackTest>();
+    int32_t ret = audioRenderer->SetRendererWriteCallback(callback);
+    EXPECT_EQ(SUCCESS, ret);
+    
+    audioRenderer->Release();
+}
+
+/**
+ * @tc.name  : Test SetRendererFirstFrameWritingCallback
+ * @tc.number: SetRendererFirstFrameWritingCallback_001
+ * @tc.desc  : Test SetRendererFirstFrameWritingCallback
+ */
+HWTEST(AudioRendererUnitTest, SetRendererFirstFrameWritingCallback_001, TestSize.Level1)
+{
+    AudioRendererOptions rendererOptions;
+    InitializeRendererOptions(rendererOptions);
+    unique_ptr<AudioRenderer> audioRenderer = AudioRenderer::Create(rendererOptions);
+    ASSERT_NE(nullptr, audioRenderer);
+    
+    auto callback = std::make_shared<AudioRendererFirstFrameWritingCallbackTest>();
+    int32_t ret = audioRenderer->SetRendererFirstFrameWritingCallback(callback);
+    EXPECT_EQ(SUCCESS, ret);
+    
+    audioRenderer->Release();
+}
+
+/**
+ * @tc.name  : Test SetAudioRendererErrorCallback
+ * @tc.number: SetAudioRendererErrorCallback_001
+ * @tc.desc  : Test SetAudioRendererErrorCallback
+ */
+HWTEST(AudioRendererUnitTest, SetAudioRendererErrorCallback_001, TestSize.Level1)
+{
+    AudioRendererOptions rendererOptions;
+    InitializeRendererOptions(rendererOptions);
+    unique_ptr<AudioRenderer> audioRenderer = AudioRenderer::Create(rendererOptions);
+    ASSERT_NE(nullptr(nullptr, audioRenderer);
+    
+    auto callback = std::make_shared<AudioRendererErrorCallbackTest>();
+    audioRenderer->SetAudioRendererErrorCallback(callback);
+    
+    audioRenderer->Release();
+}
+
+/**
+ * @tc.name  : Test RegisterAudioPolicyServerDiedCb
+ * @tc.number: RegisterAudioPolicyServerDiedCb_001
+ * @tc.desc  : Test RegisterAudioPolicyServerDiedCb
+ */
+HWTEST(AudioRendererUnitTest, RegisterAudioPolicyServerDiedCb_001, TestSize.Level1)
+{
+    AudioRendererOptions rendererOptions;
+    InitializeRendererOptions(rendererOptions);
+    unique_ptr<AudioRenderer> audioRenderer = AudioRenderer::Create(rendererOptions);
+    ASSERT_NE(nullptr, audioRenderer);
+    
+    auto callback = std::make_shared<AudioRendererPolicyServiceDiedCallbackTest>();
+    int32_t ret = audioRenderer->RegisterAudioPolicyServerDiedCb(1001, callback);
+    EXPECT_EQ(SUCCESS, ret);
+    
+    audioRenderer->Release();
+}
+
+/**
+ * @tc.name  : Test UnregisterAudioPolicyServerDiedCb
+ * @tc.number: UnregisterAudioPolicyServerDiedCb_001
+ * @tc.desc  : Test UnregisterAudioPolicyServerDiedCb
+ */
+HWTEST(AudioRendererUnitTest, UnregisterAudioPolicyServerDiedCb_001, TestSize.Level1)
+{
+    AudioRendererOptions rendererOptions;
+    InitializeRendererOptions(rendererOptions);
+    unique_ptr<AudioRenderer> audioRenderer = AudioRenderer::Create(rendererOptions);
+    ASSERT_NE(nullptr, audioRenderer);
+    
+    int32_t ret = audioRenderer->UnregisterAudioPolicyServerDiedCb(1001);
+    EXPECT_EQ(SUCCESS, ret);
+    
+    audioRenderer->Release();
+}
+
+/**
+ * @tc.name  : Test RegisterOutputDeviceChangeWithInfoCallback
+ * @tc.number: RegisterOutputDeviceChangeWithInfoCallback_001
+ * @tc.desc  : Test RegisterOutputDeviceChangeWithInfoCallback
+ */
+HWTEST(AudioRendererUnitTest, RegisterOutputDeviceChangeWithInfoCallback_001, TestSize.Level1)
+{
+    AudioRendererOptions rendererOptions;
+    InitializeRendererOptions(rendererOptions);
+    unique_ptr<AudioRenderer> audioRenderer = AudioRenderer::Create(rendererOptions);
+    ASSERT_NE(nullptr, audioRenderer);
+    
+    auto callback = std::make_shared<AudioRendererOutputDeviceChangeCallbackTest>();
+    int32_t ret = audioRenderer->RegisterOutputDeviceChangeWithInfoCallback(callback);
+    EXPECT_EQ(SUCCESS, ret);
+    
+    audioRenderer->Release();
+}
+
+/**
+ * @tc.name  : Test UnregisterOutputDeviceChangeWithInfoCallback
+ * @tc.number: UnregisterOutputDeviceChangeWithInfoCallback_001
+ * @tc.desc  : Test UnregisterOutputDeviceChangeWithInfoCallback
+ */
+HWTEST(AudioRendererUnitTest, UnregisterOutputDeviceChangeWithInfoCallback_001, TestSize.Level1)
+{
+    AudioRendererOptions rendererOptions;
+    InitializeRendererOptions(rendererOptions);
+    unique_ptr<AudioRenderer> audioRenderer = AudioRenderer::Create(rendererOptions);
+    ASSERT_NE(nullptr, audioRenderer);
+    
+    auto callback = std::make_shared<AudioRendererOutputDeviceChangeCallbackTest>();
+    audioRenderer->RegisterOutputDeviceChangeWithInfoCallback(callback);
+    
+    int32_t ret = audioRenderer->UnregisterOutputDeviceChangeWithInfoCallback();
+    EXPECT_EQ(SUCCESS, ret);
+    
+    audioRenderer->Release();
+}
+
+/**
+ * @tc.name  : Test SetFastStatusChangeCallback
+ * @tc.number: SetFastStatusChangeCallback_001
+ * @tc.desc  : Test SetFastStatusChangeCallback
+ */
+HWTEST(AudioRendererUnitTest, SetFastStatusChangeCallback_001, TestSize.Level1)
+{
+    AudioRendererOptions rendererOptions;
+    InitializeRendererOptions(rendererOptions);
+    unique_ptr<AudioRenderer> audioRenderer = AudioRenderer::Create(rendererOptions);
+    ASSERT_NE(nullptr, audioRenderer);
+    
+    auto callback = std::make_shared<AudioRendererFastStatusChangeCallbackTest>();
+    audioRenderer->SetFastStatusChangeCallback(callback);
+    
+    audioRenderer->Release();
+}
+
+/**
+ * @tc.name  : Test GetSupportedFormats
+ * @tc.number: GetSupportedFormats_001
+ * @tc.desc  : Test GetSupportedFormats
+ */
+HWTEST(AudioRendererUnitTest, GetSupportedFormats_001, TestSize.Level1)
+{
+    std::vector<AudioSampleFormat> formats = AudioRenderer::GetSupportedFormats();
+    EXPECT_GT(formats.size(), 0);
+}
+
+/**
+ * @tc.name  : Test GetSupportedSamplingRates
+ * @tc.number: GetSupportedSamplingRates_001
+ * @tc.desc  : Test GetSupportedSamplingRates
+ */
+HWTEST(AudioRendererUnitTest, GetSupportedSamplingRates_001, TestSize.Level1)
+{
+    std::vector<AudioSamplingRate> rates = AudioRenderer::GetSupportedSamplingRates();
+    EXPECT_GT(rates.size(), 0);
+}
+
+/**
+ * @tc.name  : Test GetSupportedChannels
+ * @tc.number: GetSupportedChannels_001
+ * @tc.desc  : Test GetSupportedChannels
+ */
+HWTEST(AudioRendererUnitTest, GetSupportedChannels_001, TestSize.Level1)
+{
+    std::vector<AudioChannel> channels = AudioRenderer::GetSupportedChannels();
+    EXPECT_GT(channels.size(), 0);
+}
+
+/**
+ * @tc.name  : Test GetSupportedEncodingTypes
+ * @tc.number: GetSupportedEncodingTypes_001
+ * @tc.desc  : Test GetSupportedEncodingTypes
+ */
+HWTEST(AudioRendererUnitTest, GetSupportedEncodingTypes_001, TestSize.Level1)
+{
+    std::vector<AudioEncodingType> types = AudioRenderer::GetSupportedEncodingTypes();
+    EXPECT_GT(types.size(), 0);
+}
+
+/**
+ * @tc.name  : Test GetCurrentOutputDevices
+ * @tc.number: GetCurrentOutputDevices_001
+ * @tc.desc  : Test GetCurrentOutputDevices
+ */
+HWTEST(AudioRendererUnitTest, GetCurrentOutputDevices_001, TestSize.Level1)
+{
+    AudioRendererOptions rendererOptions;
+    InitializeRendererOptions(rendererOptions);
+    unique_ptr<AudioRenderer> audioRenderer = AudioRenderer::Create(rendererOptions);
+    ASSERT_NE(nullptr, audioRenderer);
+    
+    AudioDeviceDescriptor deviceInfo;
+    int32_t ret = audioRenderer->GetCurrentOutputDevices(deviceInfo);
+    EXPECT_EQ(SUCCESS, ret);
+    
+    audioRenderer->Release();
+}
+
 } // namespace AudioStandard
 } // namespace OHOS
