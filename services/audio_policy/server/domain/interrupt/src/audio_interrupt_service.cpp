@@ -1184,6 +1184,11 @@ AudioInterruptResult AudioInterruptService::DeactivateAudioInterrupt(const int32
         incomingStreamId, currAudioInterrupt.pid, (currAudioInterrupt.audioFocusType).streamType,
         currAudioInterrupt.streamUsage, incomingSourceType);
 
+    if (currAudioInterrupt.strategy == InterruptStrategy::MUTE) {
+        AudioServerProxy::GetInstance().SetLatestMuteState(incomingSessionId, 0);
+        streamCollector_.CapturerMutedFlagChange(incomingSessionId, 0);
+    }
+
     RemoveStreamIdSuggestionRecord(currAudioInterrupt.streamId);
     DeactivateAudioInterruptInternal(zoneId, currAudioInterrupt);
 
