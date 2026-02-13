@@ -308,9 +308,6 @@ public:
      * @since 21
      */
     bool IsIntelligentNoiseReductionEnabledForCurrentDevice(SourceType sourceType);
-private:
-    std::mutex rendererStateChangeCallbacksMutex_;
-    std::vector<std::shared_ptr<AudioRendererStateChangeCallback>> rendererStateChangeCallbacks_;
 };
 } // namespace AudioStandard
 } // namespace OHOS

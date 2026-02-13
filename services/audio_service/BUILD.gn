@@ -332,6 +332,7 @@ ohos_shared_library("audio_policy_manager") {
     "client/src/audio_volume_client_manager.cpp",
     "client/src/audio_focus_info_change_callback_impl.cpp",
     "client/src/audio_type_convert.cpp",
+    "client/src/audio_stream_policy_client.cpp",
     "client/src/audio_stream_manager.cpp",
   ]
 
@@ -439,6 +440,7 @@ ohos_shared_library("audio_client") {
     "client/src/audio_routing_manager.cpp",
     "client/src/audio_system_manager.cpp",
     "client/src/audio_session_manager.cpp",
+    "client/src/audio_stream_policy_client.cpp",
     "client/src/audio_stream_manager.cpp",
     "client/src/audio_group_manager.cpp",
     "client/src/audio_session_client_manager.cpp",
@@ -1037,3 +1039,6 @@ ohos_executable("audio_engine_client_manager_test") {
   part_name = "audio_framework"
   subsystem_name = "multimedia"
 }
+
+
+
