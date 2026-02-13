@@ -413,3 +413,56 @@ void OH_AudioConverter_Destroy(OH_AudioConverter* converter)
 }
 
 }
+
+
+
+void OH_AudioFormatConverterImpl::CopyOutputData(
+    AudioSuite::AudioSuitePcmBuffer* buffer, 
+    void* outputBuffer,
+    int32_t maxFrameSize, 
+    int32_t* actualFrameSize)
+{
+    int32_t availableFrames = buffer->GetFrameLen();
+    *actualFrameSize = (availableFrames < maxFrameSize) 
+                      ? availableFrames : maxFrameSize;
+    
+    int32_t outputSampleSize = AudioSuiteUtil::GetSampleSize(outputFormat_.sampleFormat);
+    int32_t outputBytes = *actualFrameSize * outputFormat_.channelCount * outputSampleSize;
+    
+    int32_t srcSampleSize = sizeof(float);
+    int32_t srcBytes = *actualFrameSize * outputFormat_.channelCount * srcSampleSize;
+    
+    if (outputBuffer != nullptr && buffer->GetPcmData() != nullptr) {
+        memcpy_s(outputBuffer, outputBytes, 
+                buffer->GetPcmData(), 
+                srcBytes);
+    }
+}
+
+OH_AudioConverter_Result OH_AudioFormatConverterImpl::WrapInputData(
+    void* audioData, 
+    int32_t audioDataSize, 
+    bool finished,
+    AudioSuite::AudioSuitePcmBuffer& buffer)
+{
+    if (finished || audioDataSize == 0) {
+        return AUDIOCONVERTER_SUCCESS;
+    }
+    
+    AudioSuite::PcmBufferFormat formatInfo;
+    formatInfo.sampleRate = inputFormat_.samplingRate;
+    formatInfo.channelCount = inputFormat_.channelCount;
+    formatInfo.channelLayout = inputFormat_.channelLayout;
+    formatInfo.sampleFormat = inputFormat_.sampleFormat;
+    
+    int32_t inputSampleSize = AudioSuiteUtil::GetSampleSize(inputFormat_.sampleFormat);
+    int32_t frameCount = audioDataSize / (inputSampleSize * inputFormat_.channelCount);
+    
+    buffer.ResizePcmBuffer(formatInfo, frameCount);
+    
+    if (buffer.GetPcmData() != nullptr && audioData != nullptr) {
+        memcpy_s(buffer.GetPcmData(), audioDataSize, audioData, audioDataSize);
+    }
+    
+    return AUDIOCONVERTER_SUCCESS;
+}
