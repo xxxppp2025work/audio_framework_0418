@@ -156,7 +156,7 @@ std::vector<AudioSuitePcmBuffer*> AudioNode::PullOutputData(
 }
 
 // Data fetching method for downstream nodes
-std::vector<AudioSuitePcmBuffer*> AudioNode::ReadPreNodeData(
+void AudioNode::ReadPreNodeData(
     PcmBufferFormat outFormat, bool needConvert, uint32_t needDataLength)
 {
     preNodeResult_.clear();
@@ -168,7 +168,6 @@ std::vector<AudioSuitePcmBuffer*> AudioNode::ReadPreNodeData(
         auto data = node->PullOutputData(outFormat, needConvert, needDataLength);
         preNodeResult_.insert(preNodeResult_.end(), data.begin(), data.end());
     }
-    return preNodeResult_;
 }
 
 // Format converter initialization (base implementation)

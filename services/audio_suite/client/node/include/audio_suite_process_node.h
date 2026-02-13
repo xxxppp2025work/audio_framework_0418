@@ -58,9 +58,9 @@ public:
     // Format converter initialization (override for audio separation node)
  	int32_t InitFormatConverters() override;
     
-protected:
+ protected:
     virtual std::vector<AudioSuitePcmBuffer *> SignalProcess(const std::vector<AudioSuitePcmBuffer*>& inputs);
-    virtual std::vector<AudioSuitePcmBuffer*>& ReadProcessNodePreOutputData();
+    virtual void ReadProcessNodePreOutputData();
     virtual uint32_t CalculationNeedBytes(uint32_t frameLengthMs);
     int32_t InitCacheLength(uint32_t needDataLength);
     int32_t ProcessBypassMode(uint32_t needDataLength);
@@ -74,7 +74,8 @@ protected:
 
     std::unordered_set<std::shared_ptr<AudioNode>> finishedPrenodeSet;
     AudioSuiteFormatConversion convert_;
-    
+    std::vector<AudioSuitePcmBuffer *> preOutputsCache_;
+
     uint32_t nodeNeedDataDuration_ = 0;
     uint32_t requestPreNodeDuration_ = 0;
     uint32_t frameOutBytes_ = 0;

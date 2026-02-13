@@ -197,15 +197,14 @@ bool AudioSuiteMixerNode::CollectPullResults(std::vector<AudioSuitePcmBuffer*>& 
     return isFinished;
 }
 
-std::vector<AudioSuitePcmBuffer*>& AudioSuiteMixerNode::ReadProcessNodePreOutputData()
+void AudioSuiteMixerNode::ReadProcessNodePreOutputData()
 {
-    preOutputsCache_.clear();
-    auto futures = SubmitPullTasks();
-    bool isFinished = CollectPullResults(preOutputsCache_, futures);
+    preNodeResult_.clear();
+    auto futures = = SubmitPullTasks();
+    bool isFinished = CollectPullResults(preNodeResult_, futures);
 
     AUDIO_DEBUG_LOG("set node type = %{public}d isFinished status: %{public}d.", GetNodeType(), isFinished);
     SetAudioNodeDataFinishedFlag(isFinished);
-    return preOutputsCache_;
 }
 
 }  // namespace AudioSuite

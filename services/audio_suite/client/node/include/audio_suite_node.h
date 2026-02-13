@@ -59,9 +59,9 @@ public:
     virtual int32_t DisConnect(const std::shared_ptr<AudioNode> &preNode) = 0;
     virtual std::shared_ptr<AudioNode> GetSharedInstance();
     // Data management methods
-    virtual std::vector<AudioSuitePcmBuffer*> ReadPreNodeData(
+    virtual void ReadPreNodeData(
         PcmBufferFormat outFormat, bool needConvert, uint32_t needDataLength);
-        virtual int32_t SetRequestDataCallback(std::shared_ptr<InputNodeRequestDataCallBack> callback);
+    virtual int32_t SetRequestDataCallback(std::shared_ptr<InputNodeRequestDataCallBack> callback);
     virtual bool IsSetReadDataCallback();
     virtual int32_t SetOptions(std::string name, std::string value);
     virtual int32_t GetOptions(std::string name, std::string &value);
@@ -115,12 +115,14 @@ protected:
     // Temporary data (for format conversion)
     std::vector<AudioSuitePcmBuffer> tmpData_;
 
-private:
+ protected:
+    std::vector<AudioSuitePcmBuffer> preNodeResult_;
+
+ private:
     static uint32_t GenerateAudioNodeId();
     AudioNodeInfo audioNodeInfo_;
     inline static std::mutex nodeIdCounterMutex_;
     inline static uint32_t nodeIdCounter_ = MIN_START_NODE_ID;
-    std::vector<AudioSuitePcmBuffer> preNodeResult_;
 };
 
 }  // namespace AudioSuite

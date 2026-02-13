@@ -150,7 +150,7 @@ int32_t AudioSuiteProcessNode::ProcessWithCache()
     while (downStreamData_[0].GetDataSize() > cachedBuffer_[0].GetSize() && !GetAudioNodeDataFinishedFlag()) {
         int32_t ret = ObtainProcessedData();
         CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Failed to retrieve data from the preceding node.");
-        for (size_t idx = 0; idx < algoProcessedResult_.size(); ++idx) {  // 用algoProcessedResult_的size
+        for (size_t idx = 0; idx < algoProcessedResult_.size(); ++idx) {
             CHECK_AND_RETURN_RET_LOG(
                 algoProcessedResult_[idx] != nullptr && algoProcessedResult_[idx]->GetPcmData() != nullptr,
                 ERR_OPERATION_FAILED,
@@ -241,22 +241,21 @@ int32_t AudioSuiteProcessNode::DoProcess(uint32_t needDataLength)
     return SUCCESS;
 }
 
-std::vector<AudioSuitePcmBuffer*>& AudioSuiteProcessNode::ReadProcessNodePreOutputData()
+void AudioSuiteProcessNode::ReadProcessNodePreOutputData()
 {
     bool isFinished = true;
-    auto preOutputs = ReadPreNodeData(
+    ReadPreNodeData(
         GetAudioNodeInPcmFormat(), !GetNodeBypassStatus(), requestPreNodeDuration_);
 
     // Track finished pre-nodes (based on output data)
-    for (auto* buffer : preOutputs) {
-        if (buffer && buffer->GetIsFinished()) {
+    for (auto* buffer : preNodeResult_) {
+        if (buffer) {
             // We can't directly identify which node, tracking is done at node level
             isFinished = isFinished && buffer->GetIsFinished();
         }
     }
     AUDIO_DEBUG_LOG("set node type = %{public}d isFinished status: %{public}d.", GetNodeType(), isFinished);
     SetAudioNodeDataFinishedFlag(isFinished);
-    return preOutputs;
 }
 
 int32_t AudioSuiteProcessNode::SetOptions(std::string name, std::string value)
