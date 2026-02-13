@@ -47,7 +47,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
-#include "multimedia/native_audio_channel_layout.h"
+#include "native_audio_channel_layout.h"
 #include "native_audio_suite_base.h"
 
 #ifdef __cplusplus

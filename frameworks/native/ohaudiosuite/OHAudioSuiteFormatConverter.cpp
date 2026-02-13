@@ -52,24 +52,10 @@ private:
     void Reset();
 
     OH_AudioConverter_Result WrapInputData(void* audioData, int32_t audioDataSize, bool finished,
-                                       AudioSuite::AudioSuitePcmBuffer& buffer);
+                                        AudioSuite::AudioSuitePcmBuffer& buffer);
     AudioSuite::AudioSuitePcmBuffer* DoConvert(AudioSuite::AudioSuitePcmBuffer* inputBuffer);
     void CopyOutputData(AudioSuite::AudioSuitePcmBuffer* buffer, void* outputBuffer,
-                       int32_t maxFrameSize, int32_t* actualFrameSize);
-
-    void ConvertToFloat32(OH_Audio_SampleFormat inputFormat, const void* inputData,
-                        int32_t inputSize, void* outputData);
-    void ConvertFromFloat32(OH_Audio_SampleFormat outputFormat, const void* inputData,
-                          int32_t frameCount, void* outputData);
-
-    void ConvertU8ToF32(const void* input, int32_t size, void* output);
-    void ConvertS16ToF32(const void* input, int32_t size, void* output);
-    void ConvertS24ToF32(const void* input, int32_t size, void* output);
-    void ConvertS32ToF32(const void* input, int32_t size, void* output);
-    void ConvertF32ToU8(const void* input, int32_t size, void* output);
-    void ConvertF32ToS16(const void* input, int32_t size, void* output);
-    void ConvertF32ToS24(const void* input, int32_t size, void* output);
-    void ConvertF32ToS32(const void* input, int32_t size, void* output);
+                        int32_t maxFrameSize, int32_t* actualFrameSize);
 
     std::unique_ptr<AudioSuite::AudioSuiteFormatConversion> formatConversion_;
 
@@ -224,7 +210,7 @@ OH_AudioConverter_Result OH_AudioFormatConverterImpl::Process(
         int32_t availableFrames = convertedBuffer->GetFrameLen();
         int32_t remainingCapacity = maxOutputFrames - *outputSize;
         int32_t framesToCopy = (availableFrames < remainingCapacity) 
-                                     ? availableFrames : remainingCapacity;
+                                      ? availableFrames : remainingCapacity;
         
         int32_t outputOffset = *outputSize * outputBytesPerFrame;
         void* outputPtr = static_cast<uint8_t*>(audioData) + outputOffset;
@@ -279,7 +265,22 @@ OH_AudioConverter_Result OH_AudioFormatConverterImpl::WrapInputData(
     buffer.ResizePcmBuffer(formatInfo, frameCount);
     
     if (buffer.GetPcmData() != nullptr && audioData != nullptr) {
-        ConvertToFloat32(inputFormat_.sampleFormat, audioData, audioDataSize, buffer.GetPcmData());
+        AudioSuite::PcmBufferFormat inputFormatInfo;
+        inputFormatInfo.sampleRate = inputFormat_.samplingRate;
+        inputFormatInfo.channelCount = inputFormat_.channelCount;
+        inputFormatInfo.channelLayout = inputFormat_.channelLayout;
+        inputFormatInfo.sampleFormat = inputFormat_.sampleFormat;
+        
+        AudioSuite::AudioSuitePcmBuffer inputBuffer;
+        inputBuffer.WrapPcmBuffer(audioData, inputFormatInfo, frameCount);
+        
+        AudioSuite::AudioSuitePcmBuffer* outputBuffer = formatConversion_->Process(&inputBuffer, formatInfo);
+        
+        if (outputBuffer != nullptr && outputBuffer->GetFrameLen() > 0) {
+            int32_t srcSampleSize = sizeof(float);
+            int32_t srcBytes = outputBuffer->GetFrameLen() * outputFormat_.channelCount * srcSampleSize;
+            memcpy_s(buffer.GetPcmData(), srcBytes, outputBuffer->GetPcmData(), srcBytes);
+        }
     }
     
     return AUDIOCONVERTER_SUCCESS;
@@ -304,7 +305,7 @@ AudioSuite::AudioSuitePcmBuffer* OH_AudioFormatConverterImpl::DoConvert(
     return outputBuffer;
 }
 
-void OH_AudioFormatConverterImpl::CopyOutputDataudiFormatConverterImpl::CopyOutputData(
+void OH_AudioFormatConverterImpl::CopyOutputData(
     AudioSuite::AudioSuitePcmBuffer* buffer, 
     void* outputBuffer,
     int32_t maxFrameSize, 
@@ -326,148 +327,23 @@ void OH_AudioFormatConverterImpl::CopyOutputDataudiFormatConverterImpl::CopyOutp
                     buffer->GetPcmData(), 
                     srcBytes);
         } else {
-            ConvertFromFloat32(outputFormat_.sampleFormat, buffer->GetPcmData(),
-                          *actualFrameSize * outputFormat_.channelCount, outputBuffer);
+            AudioSuite::PcmBufferFormat outputFormatInfo;
+            outputFormatInfo.sampleRate = outputFormat_.samplingRate;
+            outputFormatInfo.channelCount = outputFormat_.channelCount;
+            outputFormatInfo.channelLayout = outputFormat_.channelLayout;
+            outputFormatInfo.sampleFormat = outputFormat_.sampleFormat;
+            
+            AudioSuite::AudioSuitePcmBuffer outputBuffer;
+            outputBuffer.WrapPcmBuffer(buffer->GetPcmData(), outputFormatInfo, *actualFrameSize);
+            
+            AudioSuite::AudioSuitePcmBuffer* convertedBuffer = formatConversion_->Process(&outputBuffer, outputFormatInfo);
+            
+            if (convertedBuffer != nullptr && convertedBuffer->GetFrameLen() > 0) {
+                int32_t dstBytes = *actualFrameSize * outputFormat_.channelCount * outputSampleSize;
+                memcpy_s(outputBuffer, dstBytes, convertedBuffer->GetPcmData(), dstBytes);
+            }
         }
     }
-}
-
-void OH_AudioFormatConverterImpl::ConvertToFloat32(
-    OH_Audio_SampleariFormat inputFormat, 
-    const void* inputData, 
-    int32_t inputSize, 
-    void* outputData)
-{
-    switch (inputFormat) {
-        case OH_Audio_SampleFormat::AUDIO_SAMPLE_U8:
-            ConvertU8ToF32(inputData, inputSize, outputData);
-            break;
-        case OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE:
-            ConvertS16ToF32(inputData, inputSize, outputData);
-            break;
-        case OH_Audio_SampleFormat::AUDIO_SAMPLE_S24LE:
-            ConvertS24ToF32(inputData, inputSize, outputData);
-            break;
-        case OH_Audio_SampleFormat::AUDIO_SAMPLE_S32LE:
-            ConvertS32ToF32(inputData, inputSize, outputData);
-            break;
-        case OH_Audio_SampleFormat::AUDIO_SAMPLE_F32LE:
-            memcpy_s(outputData, inputSize, inputData, inputSize);
-            break;
-        default:
-            AUDIO_ERR_LOG("Unsupported input sample format: %{public}d", inputFormat);
-            break;
-    }
-}
-
-void OH_AudioFormatConverterImpl::ConvertFromFloat32(
-    OH_Audio_SampleFormat outputFormat, 
-    const void* inputData, 
-    int32_t frameCount, 
-    void* outputData)
-{
-    switch (outputFormat) {
-        case OH_Audio_SampleFormat::AUDIO_SAMPLE_U8:
-            ConvertF32ToU8(inputData, frameCount, outputData);
-            break;
-        case OH_Audio_SampleFormat::AUDIO_SAMPLE_S16LE:
-            ConvertF32ToS16(inputData, frameCount, outputData);
-            break;
-        case OH_Audio_SampleFormat::AUDIO_SAMPLE_S24LE:
-            ConvertF32ToS24(inputData, frameCount, outputData);
-            break;
-        case OH_Audio_SampleFormat::AUDIO_SAMPLE_S32LE:
-            ConvertF32ToS32(inputData, frameCount, outputData);
-            break;
-        case OH_Audio_SampleFormat::AUDIO_SAMPLE_F32LE:
-            memcpy_s(outputData, frameCount * sizeof(float), inputData, frameCount * sizeof(float));
-            break;
-        default:
-            AUDIO_ERR_LOG("Unsupported output sample format: %{public}d", outputFormat);
-            break;
-    }
-}
-
-void OH_AudioFormatConverterImpl::ConvertU8ToF32(const void* input, int32_t size, void* output)
-{
-    const uint8_t* src = static_cast<const uint8_t*>(input);
-    float* dst = static_cast<float*>(output);
-    
-    for (int32_t i = 0; i < size; i++) {
-        dst[i] = (src[i] - 128.0f) / 127.0f;
-    }
-}
-
-void OH_AudioFormatConverterImpl::ConvertS16ToF32(const void* input, int32_t size, void* output)
-{
-    const int16_t* src = static_cast<const int16_t*>(input);
-    float* dst = static_cast<float*>(output);
-    
-    for (int32_t i = 0; i < size; i++) {
-        dst[i] = static_cast<float>(src[i]) / 32768.0f;
-    }
-}
-
-void OH_AudioFormatConverterImpl::ConvertS24ToF32(const void* input, int32_t size, void* output)
-{
-    const uint8_t* src = static_cast<const uint8_t*>(input);
-    float* dst = static_cast<float*>(output);
-    
-    for (int32_t i = 0; i < size; i++) {
-        int32_t sample = (static_cast<int32_t>(src[i * 3]) << 8) | 
-                      (static_cast<int32_t>(src[i * 3 + 1]) << 16) | 
-                      (static_cast<int32_t>(src[i * 3 + 2]) << 24);
-        if (sample & 0x800000) {
-            sample |= 0xFF000000;
-        }
-        dst[i] = static_cast<float>(sample) / 8388608.0f;
-    }
-}
-
-void OH_AudioFormatConverterImpl::ConvertS32ToF32(const void* input, int32_t size, void* output)
-{
-    memcpy_s(output, size, input, size);
-}
-
-void OH_AudioFormatConverterImpl::ConvertF32ToU8(const void* input, int32_t size, void* output)
-{
-    const float* src = static_cast<const float*>(input);
-    uint8_t* dst = static_cast<uint8_t*>(output);
-    
-    for (int32_t i = 0; i < size; i++) {
-        float clamped = std::max(-1.0f, std::min(1.0f, src[i]));
-        dst[i] = static_cast<uint8_t>(clamped * 127.0f + 128.5f);
-    }
-}
-
-void OH_AudioFormatConverterImpl::ConvertF32ToS16(const void* input, int32_t size, void* output)
-{
-    const float* src = static_cast<const float*>(input);
-    int16_t* dst = static_cast<int16_t*>(output);
-    
-    for (int32_t i = 0; i < size; i++) {
-        float clamped = std::max(-32768.0f, std::min(32767.0f, src[i]));
-        dst[i] = static_cast<int16_t>(clamped);
-    }
-}
-
-void OH_AudioFormatConverterImpl::ConvertF32ToS24(const void* input, int32_t size, void* output)
-{
-    const float* src = static_cast<const float*>(input);
-    uint8_t* dst = static_cast<uint8_t*>(output);
-    
-    for (int32_t i = 0; i < size; i++) {
-        float clamped = std::max(-1.0f, std::min(1.0f, src[i]));
-        int32_t sample = static_cast<int32_t>(clamped * 8388608.0f);
-        dst[i * 3] = static_cast<uint8_t>((sample >> 8) & 0xFF);
-        dst[i * 3 + 1] = static_cast<uint8_t>((sample >> 16) & 0xFF);
-        dst[i * 3 + 2] = static_cast<uint8_t>((sample >> 24) & 0xFF);
-    }
-}
-
-void OH_AudioFormatConverterImpl::ConvertF32ToS32(const void* input, int32_t size, void* output)
-{
-    memcpy_s(output, size * sizeof(float), input, size * sizeof(float));
 }
 
 } 
