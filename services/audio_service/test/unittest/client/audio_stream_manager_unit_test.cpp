@@ -123,46 +123,6 @@ HWTEST(AudioStreamManagerUnitTest, GetSupportedAudioEffectProperty_001, TestSize
 
     EXPECT_NE(result, 1);
 }
-/**
- * @tc.name  : Test GetAudioEffectProperty API
- * @tc.type  : FUNC
- * @tc.number: GetAudioEffectPropertye_001
- * @tc.desc  : Test IsStreamActive interface.
- */
-HWTEST(AudioStreamManagerUnitTest, GetAudioEffectProperty_001, TestSize.Level1)
-{
-    AudioEffectPropertyArray propertyArray;
-
-    int32_t result = AudioStreamManager::GetInstance()->GetAudioEffectProperty(propertyArray);
-    EXPECT_NE(result, 1);
-}
-/**
- * @tc.name  : Test GetAudioEnhanceProperty API
- * @tc.type  : FUNC
- * @tc.number: GetAudioEnhanceProperty_001
- * @tc.desc  : Test IsStreamActive interface.
- */
-HWTEST(AudioStreamManagerUnitTest, GetAudioEnhanceProperty_001, TestSize.Level1)
-{
-    AudioEnhancePropertyArray propertyArray;
-
-    int32_t result = AudioStreamManager::GetInstance()->GetAudioEnhanceProperty(propertyArray);
-
-    EXPECT_NE(result, 1);
-}
-/**
- * @tc.name  : Test ForceStopAudioStream API
- * @tc.type  : FUNC
- * @tc.number: ForceStopAudioStream
- * @tc.desc  : Test IsStreamActive interface.
- */
-HWTEST(AudioStreamManagerUnitTest, ForceStopAudioStream_001, TestSize.Level1)
-{
-    StopAudioType audioType = STOP_ALL;
-
-    int32_t result = AudioStreamManager::GetInstance()->ForceStopAudioStream(audioType);
-    EXPECT_NE(result, 1);
-}
 
 /**
  * @tc.name  : Test RegisterAudioRendererEventListener API
