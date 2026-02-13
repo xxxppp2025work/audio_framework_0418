@@ -1886,3 +1886,59 @@ HWTEST(OHAudioCaptureUnitTest, SetErrorCallback_001, TestSize.Level4)
 #endif
 } // namespace AudioStandard
 } // namespace OHOS
+
+
+  std::vector<char> dstBuffer16Mismatch(frameSize * sizeof(int16_t));
+    AudioCommonConverter::ConvertBufferTo16Bit(srcBufferMismatchSize, dstBuffer16Mismatch);
+    BufferBaseInfo srcBufferZeroChannel = srcBuffer;
+    srcBufferZeroChannel.channelCount = 0;
+    std::vector<float> floatBufferZeroChannel(frameSize);
+    AudioCommonConverter::ConvertBufferToFloat(srcBufferZeroChannel, floatBufferZeroChannel);
+    std::vector<char> dstBuffer32ZeroChannel(frameSize * sizeof(int32_t));
+    AudioCommonConverter::ConvertBufferTo32Bit(srcBufferZeroChannel, dstBuffer32ZeroChannel);
+    std::vector<char> dstBuffer16ZeroChannel(frameSize * sizeof(int16_t));
+    AudioCommonConverter::ConvertBufferTo16Bit(srcBufferZeroChannel, dstBuffer16ZeroChannel);
+    BufferBaseInfo srcBufferLargeChannel = srcBuffer;
+    srcBufferLargeChannel.channelCount = 100;
+    std::vector<float> floatBufferLargeChannel(frameSize);
+    AudioCommonConverter::ConvertBufferToFloat(srcBufferLargeChannel, floatBufferLargeChannel);
+    std::vector<char> dstBuffer32LargeChannel(frameSize * sizeof(int32_t));
+    AudioCommonConverter::ConvertBufferTo32Bit(srcBufferLargeChannel, dstBuffer32LargeChannel);
+    std::vector<char> dstBuffer16LargeChannel(frameSize * sizeof(int16_t));
+    AudioCommonConverter::ConvertBufferTo16Bit(srcBufferLargeChannel, dstBuffer16LargeChannel);
+    std::vector<float> emptyFloatBuffer;
+    std::vector<uint8_t> emptyOutputBuf;
+    AudioCommonConverter::ConvertFloatToAudioBuffer(emptyFloatBuffer, emptyOutputBuf.data(), 0);
+    std::vector<float> floatBufferNullPtr(frameSize);
+    AudioCommonConverter::ConvertFloatToAudioBuffer(floatBufferNullPtr, nullptr, samplePerFrame);
+    std::vector<float> floatBufferMaxVolume(frameSize);
+    for (size_t i = 0; i < frameSize; i++) {
+        floatBufferMaxVolume[i] = 1.0f;
+    }
+    std::vector<uint8_t> outputBufMax(floatBufferMaxVolume.size() * samplePerFrame);
+    AudioCommonConverter::ConvertFloatToAudioBuffer(floatBufferMaxVolume, outputBufMax.data(), samplePerFrame);
+    std::vector<float> floatBufferMinVolume(frameSize);
+    for (size_t i = 0; i < frameSize; i++) {
+        floatBufferMinVolume[i] = -1.0f;
+    }
+    std::vector<uint8_t> outputBufMin(floatBufferMinVolume.size() * samplePerFrame);
+    AudioCommonConverter::ConvertFloatToAudioBuffer(floatBufferMinVolume, outputBufMin.data(), samplePerFrame);
+    BufferBaseInfo srcBufferMaxVolume = srcBuffer;
+    srcBufferMaxVolume.volumeBg = 10.0f;
+    srcBufferMaxVolume.volumeEd = 10.0f;
+    std::vector<float> floatBufferMaxVol(frameSize);
+    AudioCommonConverter::ConvertBufferToFloat(srcBufferMaxVolume, floatBufferMaxVol);
+    std::vector<char> dstBuffer32MaxVol(frameSize * sizeof(int32_t));
+    AudioCommonConverter::ConvertBufferTo32Bit(srcBufferMaxVolume, dstBuffer32MaxVol);
+    std::vector<char> dstBuffer16MaxVol(frameSize * sizeof(int16_t));
+    AudioCommonConverter::ConvertBufferTo16Bit(srcBufferMaxVolume, dstBuffer16MaxVol);
+    BufferBaseInfo srcBufferNegativeVolume = srcBuffer;
+    srcBufferNegativeVolume.volumeBg = -5.0f;
+    srcBufferNegativeVolume.volumeEd = -5.0f;
+    std::vector<float> floatBufferNegVol(frameSize);
+    AudioCommonConverter::ConvertBufferToFloat(srcBufferNegativeVolume, floatBufferNegVol);
+    std::vector<char> dstBuffer32NegVol(frameSize * sizeof(int32_t));
+    AudioCommonConverter::ConvertBufferTo32Bit(srcBufferNegativeVolume, dstBuffer32NegVol);
+    std::vector<char> dstBuffer16NegVol(frameSize * sizeof(int16_t));
+    AudioCommonConverter::ConvertBufferTo16Bit(srcBufferNegativeVolume, dstBuffer16NegVol);
+}
