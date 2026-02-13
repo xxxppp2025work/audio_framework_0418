@@ -632,6 +632,54 @@ void SetDoNotDisturbStatusVolumeFuzzTest(FuzzedDataProvider& fdp)
     AudioVolume::GetInstance()->SetDoNotDisturbStatusVolume(sessionId, volume);
 }
 
+void GetCurVolumeFuzzTest(FuzzedDataProvider& fdp)
+{
+    uint32_t sessionId = GetData<uint32_t>();
+    uint32_t index = GetData<uint32_t>() % AudioStreamTypeVec.size();
+    int32_t streamType = AudioStreamTypeVec[index];
+    const char* streamTypeStr = "music";
+    const char* deviceClass = "speaker";
+    struct VolumeValues volumes = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+    GetCurVolume(sessionId, streamTypeStr, deviceClass, &volumes);
+    GetCurVolume(sessionId, nullptr, deviceClass, &volumes);
+    GetCurVolume(sessionId, streamTypeStr, nullptr, &volumes);
+}
+
+void GetPreVolumeFuzzTest(FuzzedDataProvider& fdp)
+{
+    uint32_t sessionId = GetData<uint32_t>();
+    GetPreVolume(sessionId);
+}
+
+void SetPreVolumeFuzzTest(FuzzedDataProvider& fdp)
+{
+    uint32_t sessionId = GetData<uint32_t>();
+    float volume = GetData<float>();
+    SetPreVolume(sessionId, volume);
+}
+
+void MonitorVolumeFuzzTest(FuzzedDataProvider& fdp)
+{
+    uint32_t sessionId = GetData<uint32_t>();
+    int32_t streamType = GetData<int32_t>();
+    int32_t streamUsage = GetData<int32_t>();
+    int32_t uid = GetData<int32_t>();
+    int32_t pid = GetData<int32_t>();
+    bool isSystemApp = GetData<uint8_t>() % NUM_2;
+    int32_t mode = GetData<int32_t>();
+    bool isVKB = GetData<uint8_t>() % NUM_2;
+    StreamVolume streamVolume(sessionId, streamType, streamUsage, uid, pid, isSystemApp, mode, isVKB);
+    AudioVolume::GetInstance()->streamVolume_.insert({sessionId, streamVolume});
+    MonitorVolume(sessionId, GetData<uint8_t>() % NUM_2);
+}
+
+void IsSameVolumeCFuzzTest(FuzzedDataProvider& fdp)
+{
+    float x = GetData<float>();
+    float y = GetData<float>();
+    IsSameVolume(x, y);
+}
+
 void Test(FuzzedDataProvider& fdp)
 {
     auto func = fdp.PickValueInArray({
@@ -681,6 +729,11 @@ void Test(FuzzedDataProvider& fdp)
     GetFadeStrategyFuzzTest,
     SetStreamVolumeMuteFuzzTest,
     SetDoNotDisturbStatusVolumeFuzzTest,
+    GetCurVolumeFuzzTest,
+    GetPreVolumeFuzzTest,
+    SetPreVolumeFuzzTest,
+    MonitorVolumeFuzzTest,
+    IsSameVolumeCFuzzTest,
     });
     func(fdp);
 }
