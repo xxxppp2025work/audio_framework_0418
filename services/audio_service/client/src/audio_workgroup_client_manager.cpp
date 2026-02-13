@@ -33,8 +33,8 @@ using namespace OHOS::RME;
 namespace OHOS {
 namespace AudioStandard {
 constexpr unsigned int MS_PER_SECOND = 1000;
-constexpr unsigned int AUDIO_DEADLINE_PARAM_MIN = 10;
-constexpr unsigned int AUDIO_DEADLINE_PARAM_MAX = 50;
+constexpr int AUDIO_DEADLINE_PARAM_MIN = 10;
+constexpr int AUDIO_DEADLINE_PARAM_MAX = 50;
 
 WorkgroupPrioRecorderManager &WorkgroupPrioRecorderManager::GetInstance()
 {
