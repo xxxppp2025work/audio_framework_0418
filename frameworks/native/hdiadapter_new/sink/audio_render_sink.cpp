@@ -299,7 +299,7 @@ int32_t AudioRenderSink::RenderFrame(char &data, uint64_t len, uint64_t &writeLe
 
 void AudioRenderSink::CheckJank()
 {
-    int64_t stamp = paStatus_ == 1 ? ClockTime::GetCurNano() : INIT_LASTWRITTEN_TIME;
+    int64_t stamp = paStatus_ == 1 && volumeDataCount_ > 0 ? ClockTime::GetCurNano() : INIT_LASTWRITTEN_TIME;
     Trace trace("AudioRenderSink::CheckJank:" + std::to_string(stamp));
     AudioPerformanceMonitor::GetInstance().RecordTimeStamp(sinkType_, stamp);
 }
@@ -507,7 +507,8 @@ int32_t AudioRenderSink::SetAudioScene(AudioScene audioScene, bool scoExcludeFla
         return SUCCESS;
     }
 
-    if (audioScene != currentAudioScene_ && !scoExcludeFlag) {
+    if (!scoExcludeFlag && (audioScene != currentAudioScene_ || currentScoExcludeFlag_)) {
+        forceSetRouteFlag_ = currentScoExcludeFlag_;
         struct AudioSceneDescriptor sceneDesc;
         InitSceneDesc(sceneDesc, audioScene);
 
@@ -515,6 +516,7 @@ int32_t AudioRenderSink::SetAudioScene(AudioScene audioScene, bool scoExcludeFla
         int32_t ret = audioRender_->SelectScene(audioRender_, &sceneDesc);
         CHECK_AND_RETURN_RET_LOG(ret >= 0, ERR_OPERATION_FAILED, "select scene fail, ret: %{public}d", ret);
     }
+    currentScoExcludeFlag_ = scoExcludeFlag;
     bool isRingingToDefaultScene = false;
     bool isChangeScene = false;
     if (audioScene != currentAudioScene_) {
@@ -568,6 +570,10 @@ int32_t AudioRenderSink::UpdateActiveDevice(std::vector<DeviceType> &outputDevic
     if (currentActiveDevice_ == outputDevices[0] && outputDevices.size() ==
         static_cast<uint32_t>(currentDevicesSize_) && !forceSetRouteFlag_) {
         AUDIO_INFO_LOG("output device not change, device: %{public}d", outputDevices[0]);
+        return SUCCESS;
+    }
+    if (currentScoExcludeFlag_) {
+        AUDIO_INFO_LOG("currentScoExcludeFlag is true.");
         return SUCCESS;
     }
     forceSetRouteFlag_ = false;
@@ -852,6 +858,7 @@ void AudioRenderSink::InitAudioSampleAttr(struct AudioSampleAttributes &param)
 
     param.sampleRate = attr_.sampleRate;
     param.channelCount = attr_.channel;
+    param.channelLayout = attr_.channelLayout;
     if (param.channelCount == MONO) {
         param.channelLayout = CH_LAYOUT_MONO;
     } else if (param.channelCount == STEREO) {

@@ -135,6 +135,8 @@ public:
 
     int32_t SetSourceOutputStreamMute(int32_t uid, bool setMute);
 
+    int32_t SetSourceOutputStreamMuteByStreamId(int32_t sessionId, bool setMute);
+
     bool GetStreamMute(AudioStreamType streamType);
 
     bool GetAppMute(int32_t appUid);
@@ -519,7 +521,7 @@ private:
     std::unordered_map<std::string, std::string> systemSoundUriMap_;
     StreamVolumeInfoMap streamVolumeInfos_;
     LowerVolumeInfoMap lowerVolumeInfos_;
-    AudioRingerMode ringerMode_ = RINGER_MODE_NORMAL;
+    std::atomic<AudioRingerMode> ringerMode_ = RINGER_MODE_NORMAL;
     int32_t safeVolume_ = 0;
     SafeStatus safeStatus_ = SAFE_ACTIVE;
     SafeStatus safeStatusBt_ = SAFE_ACTIVE;

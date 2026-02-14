@@ -907,10 +907,6 @@ void AudioPolicyServerHandler::ValidatePreferredOutputDeviceCallback(int32_t cli
 {
     if (IsForceGetZoneDevice(pidUidMap_[clientPid])) {
         int32_t zoneId = AudioActiveDevice::GetInstance().GetAdjustVolumeZoneId();
-        if (zoneId == 0) {
-            AudioStreamType streamType = STREAM_DEFAULT;
-            AudioZoneService::GetInstance().GetActiveAudioInterruptZone(zoneId, streamType);
-        }
         if (zoneId > 0) {
             deviceDescs = AudioZoneService::GetInstance().FetchOutputDevices(zoneId,
                 STREAM_USAGE_UNKNOWN, 0, ROUTER_TYPE_DEFAULT);
@@ -1309,6 +1305,7 @@ void AudioPolicyServerHandler::HandlePreferredOutputDeviceUpdated()
         for (auto rendererFilter : rendererFilterList) {
             auto deviceDescs = AudioPolicyService::GetAudioPolicyService().
                 GetPreferredOutputDeviceDescInner(rendererFilter.rendererInfo, LOCAL_NETWORK_ID, rendererFilter.uid);
+            ValidatePreferredOutputDeviceCallback(clientPid, deviceDescs);
             for (auto &desc : deviceDescs) {
                 CHECK_AND_CONTINUE(desc != nullptr);
                 desc->descriptorType_ = AudioDeviceDescriptor::AUDIO_DEVICE_DESCRIPTOR;
@@ -1319,8 +1316,7 @@ void AudioPolicyServerHandler::HandlePreferredOutputDeviceUpdated()
             if (clientCallbacksMap_.count(clientPid) > 0 &&
                 clientCallbacksMap_[clientPid].count(CALLBACK_PREFERRED_OUTPUT_DEVICE_CHANGE) > 0 &&
                 clientCallbacksMap_[clientPid][CALLBACK_PREFERRED_OUTPUT_DEVICE_CHANGE]) {
-                ValidatePreferredOutputDeviceCallback(clientPid, deviceDescs);
-                CHECK_AND_RETURN_LOG(deviceDescs.size() > 0 && deviceDescs[0] != nullptr, "device is null.");
+                CHECK_AND_CONTINUE_LOG(!deviceDescs.empty() && deviceDescs[0] != nullptr, "device is null.");
                 deviceInfoStream << deviceDescs[0]->deviceType_ << ":" << deviceDescs[0]->deviceId_ << ",";
                 clientInfoStream << clientPid << ":" << rendererFilter.rendererInfo.streamUsage << ",";
                 it->second->OnPreferredOutputDeviceUpdated(rendererFilter.rendererInfo, deviceDescs);
@@ -1547,8 +1543,11 @@ void AudioPolicyServerHandler::HandleCapturerCreateEvent(const AppExecFwk::Inner
     SessionInfo sessionInfo{eventContextObj->capturerInfo_.sourceType, eventContextObj->streamInfo_.samplingRate,
         eventContextObj->streamInfo_.channels};
 
-    eventContextObj->error_ = AudioCoreService::GetCoreService()->GetEventEntry()->OnCapturerSessionAdded(sessionId,
-        sessionInfo, eventContextObj->streamInfo_);
+    if (AudioCoreService::GetCoreService() != nullptr &&
+        AudioCoreService::GetCoreService()->GetEventEntry() != nullptr) {
+        eventContextObj->error_ = AudioCoreService::GetCoreService()->GetEventEntry()->OnCapturerSessionAdded(sessionId,
+            sessionInfo, eventContextObj->streamInfo_);
+    }
 }
 
 void AudioPolicyServerHandler::HandleCapturerRemovedEvent(const AppExecFwk::InnerEvent::Pointer &event)
@@ -1558,12 +1557,18 @@ void AudioPolicyServerHandler::HandleCapturerRemovedEvent(const AppExecFwk::Inne
 
     uint64_t sessionId = *eventContextObj;
 
-    AudioCoreService::GetCoreService()->GetEventEntry()->OnCapturerSessionRemoved(sessionId);
+    if (AudioCoreService::GetCoreService() != nullptr &&
+        AudioCoreService::GetCoreService()->GetEventEntry() != nullptr) {
+        AudioCoreService::GetCoreService()->GetEventEntry()->OnCapturerSessionRemoved(sessionId);
+    }
 }
 
 void AudioPolicyServerHandler::HandleWakeupCloseEvent(const AppExecFwk::InnerEvent::Pointer &event)
 {
-    AudioCoreService::GetCoreService()->GetEventEntry()->CloseWakeUpAudioCapturer();
+    if (AudioCoreService::GetCoreService() != nullptr &&
+        AudioCoreService::GetCoreService()->GetEventEntry() != nullptr) {
+        AudioCoreService::GetCoreService()->GetEventEntry()->CloseWakeUpAudioCapturer();
+    }
 }
 
 void AudioPolicyServerHandler::HandleSendRecreateRendererStreamEvent(const AppExecFwk::InnerEvent::Pointer &event)
@@ -1731,7 +1736,6 @@ void AudioPolicyServerHandler::HandleDeviceConfigChangedEvent(const AppExecFwk::
 {
     std::shared_ptr<EventContextObj> eventContextObj = event->GetSharedObject<EventContextObj>();
     CHECK_AND_RETURN_LOG(eventContextObj != nullptr, "EventContextObj get nullptr");
-    std::lock_guard<std::mutex> lock(handleMapMutex_);
     CHECK_AND_RETURN_LOG(eventContextObj->descriptor != nullptr, "EventContextObj->descriptor get nullptr");
     std::shared_ptr<AudioCoreService> audioCoreService = AudioCoreService::GetCoreService();
     CHECK_AND_RETURN_LOG(audioCoreService != nullptr, "AudioCoreService is nullptr");

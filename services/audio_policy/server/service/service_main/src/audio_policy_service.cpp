@@ -222,6 +222,12 @@ int32_t AudioPolicyService::SetSourceOutputStreamMute(int32_t uid, bool setMute)
     return status;
 }
 
+int32_t AudioPolicyService::SetSourceOutputStreamMuteByStreamId(int32_t sessionId, bool setMute)
+{
+    int32_t status = audioPolicyManager_.SetSourceOutputStreamMuteByStreamId(sessionId, setMute);
+    return status;
+}
+
 std::string AudioPolicyService::GetSelectedDeviceInfo(int32_t uid, int32_t pid, AudioStreamType streamType)
 {
     (void)streamType;
@@ -419,12 +425,13 @@ void AudioPolicyService::OnServiceDisconnected(AudioServiceIndex serviceIndex)
 }
 
 void AudioPolicyService::OnForcedDeviceSelected(DeviceType devType, const std::string &macAddress,
-    sptr<AudioRendererFilter> filter)
+    sptr<AudioRendererFilter> filter, const std::string &caller)
 {
     audioDeviceLock_.OnForcedDeviceSelected(devType, macAddress, filter);
 }
 
-void AudioPolicyService::OnPrivacyDeviceSelected(DeviceType devType, const std::string &macAddress)
+void AudioPolicyService::OnPrivacyDeviceSelected(DeviceType devType, const std::string &macAddress,
+    const std::string &caller)
 {
     audioDeviceLock_.OnPrivacyDeviceSelected(devType, macAddress);
 }

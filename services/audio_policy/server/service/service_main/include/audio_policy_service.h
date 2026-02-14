@@ -135,9 +135,10 @@ public:
     void OnServiceDisconnected(AudioServiceIndex serviceIndex);
 
     void OnForcedDeviceSelected(DeviceType devType, const std::string &macAddress,
-        sptr<AudioRendererFilter> filter = nullptr);
+        sptr<AudioRendererFilter> filter = nullptr, const std::string &caller = "");
 
-    void OnPrivacyDeviceSelected(DeviceType devType, const std::string &macAddress);
+    void OnPrivacyDeviceSelected(DeviceType devType, const std::string &macAddress,
+        const std::string &caller = "");
 
     void OnConnectFailed(AudioDeviceDescriptor &desc);
 
@@ -253,6 +254,8 @@ public:
     int32_t SetSleAudioOperationCallback(const sptr<IRemoteObject> &object);
     int32_t ClearAudioFocusBySessionID(const int32_t &sessionID);
     AudioScene GetAudioSceneFromAllZones();
+
+    int32_t SetSourceOutputStreamMuteByStreamId(int32_t sessionId, bool setMute);
 private:
     AudioPolicyService()
         :audioPolicyManager_(AudioPolicyManagerFactory::GetAudioPolicyManager()),

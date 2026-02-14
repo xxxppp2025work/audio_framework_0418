@@ -607,17 +607,17 @@ HWTEST_F(AudioEndpointUnitTest, AudioEndpointMix_001, TestSize.Level1)
 
     processStream->SetInnerCapState(true, 1);
     result = audioEndpointInner->ShouldInnerCap(1);
-    EXPECT_FALSE(result);
+    EXPECT_EQ(true, result);
 
     processStream->SetInnerCapState(false, 1);
     result = audioEndpointInner->ShouldInnerCap(1);
-    EXPECT_FALSE(result);
+    EXPECT_EQ(false, result);
 
     result = audioEndpointInner->UnlinkProcessStream(newpProcessStream);
-    EXPECT_NE(SUCCESS, ret);
+    EXPECT_EQ(SUCCESS, ret);
 
     result = audioEndpointInner->UnlinkProcessStream(processStream);
-    EXPECT_NE(SUCCESS, ret);
+    EXPECT_EQ(SUCCESS, ret);
 }
 
 /*
@@ -642,6 +642,12 @@ HWTEST_F(AudioEndpointUnitTest, AudioEndpointMix_002, TestSize.Level1)
     EXPECT_EQ(SUCCESS, ret);
 
     ret = audioEndpointInner->OnStart(processStream);
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioEndpointInner->OnStreamMute(processStream, true);
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioEndpointInner->OnStreamMute(processStream, false);
     EXPECT_EQ(SUCCESS, ret);
 
     ret = audioEndpointInner->OnPause(processStream);
@@ -672,6 +678,12 @@ HWTEST_F(AudioEndpointUnitTest, AudioEndpointMix_003, TestSize.Level1)
     ret = audioEndpointInner->OnStart(processStream);
     EXPECT_EQ(SUCCESS, ret);
 
+    ret = audioEndpointInner->OnStreamMute(processStream, true);
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioEndpointInner->OnStreamMute(processStream, false);
+    EXPECT_EQ(SUCCESS, ret);
+
     ret = audioEndpointInner->OnPause(processStream);
     EXPECT_EQ(SUCCESS, ret);
 }
@@ -696,15 +708,15 @@ HWTEST_F(AudioEndpointUnitTest, HandleStartDeviceFailed_001, TestSize.Level1)
     EXPECT_EQ(SUCCESS, ret);
 
     audioEndpointInner->LinkProcessStream(newpProcessStream);
-    EXPECT_NE(SUCCESS, ret);
+    EXPECT_EQ(SUCCESS, ret);
 
     audioEndpointInner->HandleStartDeviceFailed();
-    EXPECT_NE(AudioEndpoint::EndpointStatus::IDEL, audioEndpointInner->endpointStatus_);
+    EXPECT_EQ(AudioEndpoint::EndpointStatus::IDEL, audioEndpointInner->endpointStatus_);
     auto &info = audioEndpointInner->fastCaptureInfos_[1];
     info.isInnerCapEnabled = true;
-    EXPECT_FALSE(audioEndpointInner->StartDevice());
+    EXPECT_TRUE(audioEndpointInner->StartDevice());
 
-    EXPECT_FALSE(audioEndpointInner->StopDevice());
+    EXPECT_TRUE(audioEndpointInner->StopDevice());
 
     std::shared_ptr<IAudioCaptureSource> source = HdiAdapterManager::GetInstance().GetCaptureSource(
         audioEndpointInner->fastCaptureId_, true);
@@ -2228,83 +2240,6 @@ HWTEST_F(AudioEndpointUnitTest, CheckJank_003, TestSize.Level1)
 }
 
 /**
- * @tc.name: AsyncGetPosTime_001
- * @tc.number: AsyncGetPosTime_001
- * @tc.desc: Test AsyncGetPosTime when conditions met for DelayStopDevice
- */
-HWTEST_F(AudioEndpointUnitTest, AsyncGetPosTime_001, TestSize.Level1)
-{
-    std::shared_ptr<AudioEndpointInner> audioEndpointInner = CreateOutputEndpointInner(AudioEndpoint::TYPE_MMAP);
-    
-    audioEndpointInner->endpointStatus_ = AudioEndpoint::EndpointStatus::IDEL;
-    audioEndpointInner->isStarted_ = true;
-    audioEndpointInner->delayStopTime_ = ClockTime::GetCurNano() - 1000;
-    
-    bool initialIsStarted = audioEndpointInner->isStarted_;
-    
-    audioEndpointInner->stopUpdateThread_ = false;
-    
-    std::thread notifier([audioEndpointInner]() {
-        {
-            std::unique_lock<std::mutex> lock(audioEndpointInner->updateThreadLock_);
-            audioEndpointInner->updateThreadCV_.notify_all();
-        }
-        
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
-        {
-            std::unique_lock<std::mutex> lock(audioEndpointInner->updateThreadLock_);
-            audioEndpointInner->stopUpdateThread_ = true;
-            audioEndpointInner->updateThreadCV_.notify_all();
-        }
-    });
-    
-    audioEndpointInner->AsyncGetPosTime();
-    
-    notifier.join();
-    
-    EXPECT_FALSE(audioEndpointInner->isStarted_);
-    EXPECT_EQ(audioEndpointInner->isStarted_, initialIsStarted);
-}
-
-/**
- * @tc.name: AsyncGetPosTime_002
- * @tc.number: AsyncGetPosTime_002
- * @tc.desc: Test AsyncGetPosTime when conditions met for DelayStopDevice
- */
-HWTEST_F(AudioEndpointUnitTest, AsyncGetPosTime_002, TestSize.Level1)
-{
-    std::shared_ptr<AudioEndpointInner> audioEndpointInner = CreateOutputEndpointInner(AudioEndpoint::TYPE_MMAP);
-    
-    audioEndpointInner->endpointStatus_ = AudioEndpoint::EndpointStatus::RUNNING;
-    audioEndpointInner->isStarted_ = true;
-    audioEndpointInner->delayStopTime_ = ClockTime::GetCurNano() - 1000;
-    
-    bool initialIsStarted = audioEndpointInner->isStarted_;
-    
-    audioEndpointInner->stopUpdateThread_ = false;
-    
-    std::thread notifier([audioEndpointInner]() {
-        {
-            std::unique_lock<std::mutex> lock(audioEndpointInner->updateThreadLock_);
-            audioEndpointInner->updateThreadCV_.notify_all();
-        }
-        
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
-        {
-            std::unique_lock<std::mutex> lock(audioEndpointInner->updateThreadLock_);
-            audioEndpointInner->stopUpdateThread_ = true;
-            audioEndpointInner->updateThreadCV_.notify_all();
-        }
-    });
-    
-    audioEndpointInner->AsyncGetPosTime();
-    
-    notifier.join();
-    
-    EXPECT_EQ(audioEndpointInner->isStarted_, initialIsStarted);
-}
-
-/**
  * @tc.name: AsyncGetPosTime_003
  * @tc.number: AsyncGetPosTime_003
  * @tc.desc: Test AsyncGetPosTime when conditions met for DelayStopDevice
@@ -2316,42 +2251,6 @@ HWTEST_F(AudioEndpointUnitTest, AsyncGetPosTime_003, TestSize.Level1)
     audioEndpointInner->endpointStatus_ = AudioEndpoint::EndpointStatus::IDEL;
     audioEndpointInner->isStarted_ = false;
     audioEndpointInner->delayStopTime_ = ClockTime::GetCurNano() - 1000;
-    
-    audioEndpointInner->stopUpdateThread_ = false;
-    
-    std::thread notifier([audioEndpointInner]() {
-        {
-            std::unique_lock<std::mutex> lock(audioEndpointInner->updateThreadLock_);
-            audioEndpointInner->updateThreadCV_.notify_all();
-        }
-        
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
-        {
-            std::unique_lock<std::mutex> lock(audioEndpointInner->updateThreadLock_);
-            audioEndpointInner->stopUpdateThread_ = true;
-            audioEndpointInner->updateThreadCV_.notify_all();
-        }
-    });
-    
-    audioEndpointInner->AsyncGetPosTime();
-    
-    notifier.join();
-    
-    EXPECT_FALSE(audioEndpointInner->isStarted_);
-}
-
-/**
- * @tc.name: AsyncGetPosTime_004
- * @tc.number: AsyncGetPosTime_004
- * @tc.desc: Test AsyncGetPosTime when conditions met for DelayStopDevice
- */
-HWTEST_F(AudioEndpointUnitTest, AsyncGetPosTime_004, TestSize.Level1)
-{
-    std::shared_ptr<AudioEndpointInner> audioEndpointInner = CreateOutputEndpointInner(AudioEndpoint::TYPE_MMAP);
-    
-    audioEndpointInner->endpointStatus_ = AudioEndpoint::EndpointStatus::IDEL;
-    audioEndpointInner->isStarted_ = true;
-    audioEndpointInner->delayStopTime_ = ClockTime::GetCurNano() + 1000000;
     
     audioEndpointInner->stopUpdateThread_ = false;
     

@@ -35,6 +35,9 @@ constexpr int32_t RELEASE_WAIT_TIME_MS = 3000; // 3000ms
 constexpr float INITIAL_DSP_VOLUME = -1.0f;
 constexpr int32_t INITIAL_DSP_STREAMUSAGE = -2;
 constexpr float EPSILON = 1e-6f;
+const std::string DEFAULT_DEVICE_SINK = "Speaker";
+const std::string DEFAULT_SCENE_TYPE = "SCENE_DEFAULT";
+const std::string DEFAULT_PRESET_SCENE = "SCENE_MUSIC";
 
 const std::unordered_map<std::string, std::string> AUDIO_PERSISTENCE_EFFECT_KEY {
     {"voip_down", "settings.sound_ai_voip_down_selection"},
@@ -885,6 +888,7 @@ void AudioEffectChainManager::DeleteAllChains()
     std::map<std::string, int32_t> sceneTypeToEffectChainCountBackupMap;
     for (auto it = sceneTypeToEffectChainCountMap_.begin(); it != sceneTypeToEffectChainCountMap_.end(); ++it) {
         AUDIO_INFO_LOG("sceneTypeAndDeviceKey %{public}s count:%{public}d", it->first.c_str(), it->second);
+        CHECK_AND_CONTINUE(it->first.substr(0, static_cast<size_t>(it->first.find("_&_"))) != "SCENE_DEFAULT");
         sceneTypeToEffectChainCountBackupMap.insert(std::make_pair(it->first, it->second));
     }
 
