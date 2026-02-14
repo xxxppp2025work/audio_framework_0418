@@ -1842,5 +1842,78 @@ HWTEST_F(AudioDeviceStatusUnitTest, NeedClearPreferredWhenCategoryUpdated_001, T
     preferred.deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
     EXPECT_TRUE(audioDeviceStatus.NeedClearPreferredWhenCategoryUpdated(updated, fetched, preferred));
 }
+
+/**
+* @tc.name  : Test CheckNeedExclude.
+* @tc.number: CheckNeedExclude_001
+* @tc.desc  : Test CheckNeedExclude usage.
+*/
+HWTEST_F(AudioDeviceStatusUnitTest, CheckNeedExclude_001, TestSize.Level1)
+{
+    AudioDeviceStatus &audioDeviceStatus = AudioDeviceStatus::GetInstance();
+
+    // Test with disconnected device
+    AudioDeviceDescriptor disconnectedDesc(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
+    EXPECT_FALSE(audioDeviceStatus.CheckNeedExclude(disconnectedDesc, false));
+
+    // Test with connected but non-wireless device
+    AudioDeviceDescriptor wiredDesc(DEVICE_TYPE_WIRED_HEADSET, OUTPUT_DEVICE);
+    EXPECT_FALSE(audioDeviceStatus.CheckNeedExclude(wiredDesc, true));
+
+#ifdef WIRELESS_DEFAULT_EXCLUDE
+    auto clearDevice = std::make_shared<AudioDeviceDescriptor>();
+
+    // Test bluetooth A2DP device - not preferred
+    AudioDeviceDescriptor a2dpDesc(DEVICE_TYPE_BLUETOOTH_A2DP, OUTPUT_DEVICE);
+    audioDeviceStatus.audioStateManager_.SetPreferredMediaRenderDevice(clearDevice);
+    EXPECT_TRUE(audioDeviceStatus.CheckNeedExclude(a2dpDesc, true));
+
+    // Test bluetooth A2DP device - is preferred
+    auto preferredMediaDevice = std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_BLUETOOTH_A2DP, OUTPUT_DEVICE);
+    preferredMediaDevice->deviceId_ = 1;
+    a2dpDesc.deviceId_ = 1;
+    audioDeviceStatus.audioStateManager_.SetPreferredMediaRenderDevice(preferredMediaDevice);
+    EXPECT_FALSE(audioDeviceStatus.CheckNeedExclude(a2dpDesc, true));
+
+    // Test bluetooth SCO device - not preferred
+    AudioDeviceDescriptor scoDesc(DEVICE_TYPE_BLUETOOTH_SCO, OUTPUT_DEVICE);
+    scoDesc.deviceId_ = 2;
+    audioDeviceStatus.audioStateManager_.SetPreferredCallRenderDevice(clearDevice);
+    EXPECT_TRUE(audioDeviceStatus.CheckNeedExclude(scoDesc, true));
+
+    // Test bluetooth SCO device - is preferred
+    auto preferredCallDevice = std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_BLUETOOTH_SCO, OUTPUT_DEVICE);
+    preferredCallDevice->deviceId_ = 2;
+    audioDeviceStatus.audioStateManager_.SetPreferredCallRenderDevice(preferredCallDevice);
+    EXPECT_FALSE(audioDeviceStatus.CheckNeedExclude(scoDesc, true));
+
+    // Test nearlink device - not preferred for both
+    AudioDeviceDescriptor nearlinkDesc(DEVICE_TYPE_NEARLINK, OUTPUT_DEVICE);
+    nearlinkDesc.deviceId_ = 3;
+    audioDeviceStatus.audioStateManager_.SetPreferredMediaRenderDevice(clearDevice);
+    audioDeviceStatus.audioStateManager_.SetPreferredCallRenderDevice(clearDevice);
+    EXPECT_TRUE(audioDeviceStatus.CheckNeedExclude(nearlinkDesc, true));
+
+    // Test nearlink device - preferred for media only
+    audioDeviceStatus.audioStateManager_.SetPreferredMediaRenderDevice(
+        std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_NEARLINK, OUTPUT_DEVICE));
+    EXPECT_FALSE(audioDeviceStatus.CheckNeedExclude(nearlinkDesc, true));
+
+    // Test nearlink device - preferred for call only
+    audioDeviceStatus.audioStateManager_.SetPreferredMediaRenderDevice(clearDevice);
+    audioDeviceStatus.audioStateManager_.SetPreferredCallRenderDevice(
+        std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_NEARLINK, OUTPUT_DEVICE));
+    EXPECT_FALSE(audioDeviceStatus.CheckNeedExclude(nearlinkDesc, true));
+
+    // Test nearlink device - preferred for both
+    auto nearlinkMediaDevice = std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_NEARLINK, OUTPUT_DEVICE);
+    auto nearlinkCallDevice = std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_NEARLINK, OUTPUT_DEVICE);
+    nearlinkMediaDevice->deviceId_ = 3;
+    nearlinkCallDevice->deviceId_ = 3;
+    audioDeviceStatus.audioStateManager_.SetPreferredMediaRenderDevice(nearlinkMediaDevice);
+    audioDeviceStatus.audioStateManager_.SetPreferredCallRenderDevice(nearlinkCallDevice);
+    EXPECT_FALSE(audioDeviceStatus.CheckNeedExclude(nearlinkDesc, true));
+#endif
+}
 } // namespace AudioStandard
 } // namespace OHOS
