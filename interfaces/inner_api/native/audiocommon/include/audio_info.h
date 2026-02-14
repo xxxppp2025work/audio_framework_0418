@@ -109,6 +109,8 @@ constexpr uint32_t MAX_COMMON_IPC_ARRAY_SIZE = 1000;
 
 // For common stream
 constexpr uint32_t STREAM_ID_INVALID = 0;
+constexpr uint32_t UID_INVALID = 0;
+constexpr bool MUTE_INVALID = false;
 
 //#ifdef FEATURE_DTMF_TONE  cant contain this macro due to idl dependency
 // Maximun number of sine waves in a tone segment
@@ -1870,7 +1872,7 @@ enum DeviceGroup {
     DEVICE_GROUP_DP,
 };
 
-static const std::map<DeviceType, DeviceGroup> DEVICE_GROUP_FOR_VOLUME = {
+static inline const std::map<DeviceType, DeviceGroup> DEVICE_GROUP_FOR_VOLUME = {
     {DEVICE_TYPE_EARPIECE, DEVICE_GROUP_EARPIECE}, {DEVICE_TYPE_SPEAKER, DEVICE_GROUP_BUILT_IN},
     {DEVICE_TYPE_WIRED_HEADSET, DEVICE_GROUP_WIRED}, {DEVICE_TYPE_USB_HEADSET, DEVICE_GROUP_WIRED},
     {DEVICE_TYPE_USB_ARM_HEADSET, DEVICE_GROUP_WIRED}, {DEVICE_TYPE_BLUETOOTH_A2DP, DEVICE_GROUP_WIRELESS},
@@ -2226,6 +2228,10 @@ struct CapturerStreamInfo {
     CapturerState state_ = CAPTURER_INVALID;
 
     std::string bundleName_ = "";
+
+    bool mute_ = MUTE_INVALID;
+
+    int32_t uid_ = UID_INVALID;
 };
 
 /**
