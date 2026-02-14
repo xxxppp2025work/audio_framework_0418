@@ -795,7 +795,7 @@ static napi_value AudioRendererStart(napi_env env, napi_callback_info info)
         g_writeDataBufferMap.size());
     ProcessPipeline();
     g_playFinishedFlag = false;
-    g_playResultTotalSize = false;
+    g_playResultTotalSize = 0;
     
     if (g_playTotalAudioData != nullptr) {
         free(g_playTotalAudioData);
