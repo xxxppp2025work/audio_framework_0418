@@ -188,11 +188,11 @@ int32_t AudioSuiteTempoPitchNodeTest::DoprocessTest(
     uint32_t loopCount = 0;
 
     while (loopCount < MAX_FRAMES) {
-        // 每次下游 pull，都会触发 preNode->DoProcess(needDataLength)
+        // Each downstream pull triggers preNode->DoProcess(needDataLength)
         EXPECT_CALL(*preNode, DoProcess(needDataLength))
             .WillRepeatedly(::testing::Invoke([&]() {
                 if (frameIndex >= frames) {
-                    // 防御：超过输入帧数，继续给空帧但标 finished，避免越界
+                    // Defense: if exceeding input frame count, continue to provide empty frame but mark finished to avoid out of bounds
                     buffer->SetIsFinished(true);
                     std::vector<uint8_t> zeros(frameSizeInput, 0);
                     memcpy_s(buffer->GetPcmData(), frameSizeInput, zeros.data(), frameSizeInput);
@@ -210,8 +210,8 @@ int32_t AudioSuiteTempoPitchNodeTest::DoprocessTest(
                 return preNode->PushCurrentFrame(needDataLength);
             }));
 
-        // 旧 UT：PullOutputData(outFormat_, false, needDataLength)
-        // 保持一致：needConvert=false
+        // Old UT: PullOutputData(outFormat_, false, needDataLength)
+        // Keep consistent: needConvert=false
         std::vector<AudioSuitePcmBuffer *> result = node->PullForTest(outFormat_, false, needDataLength);
         CHECK_AND_RETURN_RET(result.size() == 1, ERROR);
 

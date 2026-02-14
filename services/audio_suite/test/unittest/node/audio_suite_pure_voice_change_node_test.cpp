@@ -280,7 +280,7 @@ HWTEST_F(AudioSuitePureVoiceChangeNodeTest, DoProcessTest_002, TestSize.Level0)
     // connect: node <- preNode
     node->Connect(preNode);
 
-    // 旧 UT 在 DoProcess 里写全 0 数据，这里保持一致
+    // Old UT writes all 0 data in DoProcess, keep consistent here
     EXPECT_CALL(*preNode, DoProcess(NEED_DATA_LENGTH))
         .WillRepeatedly(::testing::Invoke([&]() {
             std::vector<uint8_t> tempData(buffer->GetDataSize(), 0);

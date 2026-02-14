@@ -37,9 +37,9 @@ static constexpr uint32_t NEED_DATA_LENGTH = 20;
 
 /**
  * Fake pre-node:
- * Mixer 里是 PullOutputData( ... ) 拉上游；
- * ProcessNode 里同样会 ReadPreNodeData/PullOutputData 拉上游；
- * 所以上游只要在 DoProcess 中 WriteOutputData() 就能被下游拿到数据。
+ * Mixer pulls upstream via PullOutputData();
+ * ProcessNode also pulls upstream via ReadPreNodeData/PullOutputData;
+ * So upstream can provide data to downstream by calling WriteOutputData() in DoProcess.
  */
 class FakePreNode : public AudioNode {
 public:
