@@ -36,6 +36,11 @@ namespace {
 const size_t SELECT_DEVICE_HISTORY_LIMIT = 10;
 const uint32_t FIRST_SESSIONID = 100000;
 static const char *CHECK_FAST_BLOCK_PREFIX = "Is_Fast_Blocked_For_AppName#";
+const float RENDER_FRAME_INTERVAL_IN_SECONDS = 0.02;
+const uint32_t PC_MIC_CHANNEL_NUM = 4;
+const uint32_t HEADPHONE_CHANNEL_NUM = 2;
+
+static const unsigned int BUFFER_CALC_20MS = 20;
 static const std::string CHECK_VIDEO_COMM_SELECTION = "audio_video_comm_fast_blocklist";
 static const int32_t BLUETOOTH_FETCH_RESULT_DEFAULT = 0;
 static const int32_t BLUETOOTH_FETCH_RESULT_CONTINUE = 1;
@@ -44,6 +49,7 @@ static const int32_t REFETCH_DEVICE = 4;
 static const int64_t RING_DUAL_END_DELAY_US = 100000;
 static constexpr int32_t MAX_TRY = 100;
 static constexpr int32_t DELAY_MS = 100;
+static constexpr int32_t MS_PER_S = 1000;
 }
 
 static bool IsRemoteOffloadActive(uint32_t remoteOffloadStreamPropSize, int32_t streamUsage)
@@ -65,7 +71,7 @@ AudioCoreService::AudioCoreService()
       audioActiveDevice_(AudioActiveDevice::GetInstance()),
       audioSceneManager_(AudioSceneManager::GetInstance()),
       audioVolumeManager_(AudioVolumeManager::GetInstance()),
-      audioCapturerSession_(AudioCapturerSession::GetInstance()),
+
       audioDeviceManager_(AudioDeviceManager::GetAudioDeviceManager()),
       audioConnectedDevice_(AudioConnectedDevice::GetInstance()),
       audioDeviceStatus_(AudioDeviceStatus::GetInstance()),
@@ -82,7 +88,7 @@ AudioCoreService::AudioCoreService()
       audioRouteMap_(AudioRouteMap::GetInstance()),
       audioIOHandleMap_(AudioIOHandleMap::GetInstance()),
       audioA2dpDevice_(AudioA2dpDevice::GetInstance()),
-      audioEcManager_(AudioEcManager::GetInstance()),
+
       policyConfigMananger_(AudioPolicyConfigManager::GetInstance()),
       audioAffinityManager_(AudioAffinityManager::GetAudioAffinityManager()),
       sleAudioDeviceManager_(SleAudioDeviceManager::GetInstance()),
@@ -91,7 +97,8 @@ AudioCoreService::AudioCoreService()
       audioSessionService_(OHOS::Singleton<AudioSessionService>::GetInstance()),
       pipeManager_(AudioPipeManager::GetPipeManager()),
       audioInjectorPolicy_(AudioInjectorPolicy::GetInstance()),
-      audioConcurrencyService_(AudioConcurrencyService::GetInstance())
+      audioConcurrencyService_(AudioConcurrencyService::GetInstance()),
+      audioConfigManager_(AudioPolicyConfigManager::GetInstance())
 {
     AUDIO_INFO_LOG("Ctor");
 }
@@ -122,7 +129,6 @@ void AudioCoreService::Init()
     audioRecoveryDevice_.Init(audioA2dpOffloadManager_);
 
     audioDeviceStatus_.Init(audioA2dpOffloadManager_, audioPolicyServerHandler_);
-    audioCapturerSession_.Init(audioA2dpOffloadManager_);
 
     audioConcurrencyService_.Init();
 
@@ -170,6 +176,11 @@ void AudioCoreService::DumpPipeManager(std::string &dumpString)
     audioOffloadStream_.Dump(dumpString);
 }
 
+void AudioCoreService::SetConfigParserFlag()
+{
+    isPolicyConfigParsered_ = true;
+}
+
 void AudioCoreService::FetchOutputDupDevice(std::string caller, uint32_t sessionId,
     std::shared_ptr<AudioStreamDescriptor> &streamDesc)
 {
@@ -191,6 +202,61 @@ void AudioCoreService::FetchOutputDupDevice(std::string caller, uint32_t session
     if (audioPolicyServerHandler_ != nullptr && IsDupDeviceChange(streamDesc)) {
         audioPolicyServerHandler_->SendPreferredOutputDeviceUpdated();
     }
+}
+
+void AudioCoreService::SetEcAndMicRefEnableState(int32_t ecEnableState, int32_t micRefEnableState)
+{
+    isEcFeatureEnable_ = ecEnableState != 0;
+    isMicRefFeatureEnable_ = micRefEnableState != 0;
+}
+
+AudioEcInfo AudioCoreService::GetAudioEcInfo()
+{
+    std::lock_guard<std::mutex> lock(audioEcInfoMutex_);
+    return audioEcInfo_;
+}
+
+void AudioCoreService::ResetAudioEcInfo()
+{
+    std::lock_guard<std::mutex> lock(audioEcInfoMutex_);
+    audioEcInfo_.inputDevice.deviceType_ = DEVICE_TYPE_NONE;
+    audioEcInfo_.outputDevice.deviceType_ = DEVICE_TYPE_NONE;
+}
+
+void AudioCoreService::SetDpSinkModuleInfo(const AudioModuleInfo &moduleInfo)
+{
+    dpSinkModuleInfo_ = moduleInfo;
+}
+
+void AudioCoreService::SetPrimaryMicModuleInfo(const AudioModuleInfo &moduleInfo)
+{
+    primaryMicModuleInfo_ = moduleInfo;
+}
+
+SourceType AudioCoreService::GetSourceOpened()
+{
+    return normalSourceOpened_;
+}
+
+bool AudioCoreService::GetEcFeatureEnable()
+{
+    return isEcFeatureEnable_;
+}
+
+bool AudioCoreService::GetMicRefFeatureEnable()
+{
+    return isMicRefFeatureEnable_;
+}
+
+uint64_t AudioCoreService::GetOpenedNormalSourceSessionId()
+{
+    return sessionIdUsedToOpenSource_;
+}
+
+void AudioCoreService::SetOpenedNormalSourceSessionId(uint64_t sessionId)
+{
+    AUDIO_INFO_LOG("set normal source sessionId: %{public}" PRIu64, sessionId);
+    sessionIdUsedToOpenSource_ = sessionId;
 }
 
 int32_t AudioCoreService::CreateRendererClient(std::shared_ptr<AudioStreamDescriptor> &streamDesc,
@@ -731,17 +797,22 @@ int32_t AudioCoreService::StartClient(uint32_t sessionId)
     sleAudioDeviceManager_.UpdateSleStreamTypeCount(streamDesc, false);
     // [Capturer NOTE 1.3] should use the new device.
     CheckForRemoteDeviceState(deviceDesc);
+    if (streamDesc->audioMode_ == AUDIO_MODE_RECORD) {
+        return ReloadCaptureSession(sessionId, SESSION_OPERATION_START);
+    }
     return SUCCESS;
 }
 
 int32_t AudioCoreService::PauseClient(uint32_t sessionId)
 {
-    pipeManager_->PauseClient(sessionId);
     std::shared_ptr<AudioStreamDescriptor> streamDesc = pipeManager_->GetStreamDescById(sessionId);
     if (streamDesc != nullptr && streamDesc->audioMode_ == AUDIO_MODE_RECORD) {
+        ReloadCaptureSession(sessionId, SESSION_OPERATION_PAUSE);
         RecordDeviceInfo info {.uid_ = GetRealUid(streamDesc)};
         audioUsrSelectManager_.UpdateRecordDeviceInfo(UpdateType::STOP_CLIENT, info);
     }
+
+    pipeManager_->PauseClient(sessionId);
     ForceRemoveSleStreamType(streamDesc);
 
     HandlePlaybackStoppingOperations(streamDesc, "PauseClient");
@@ -754,6 +825,7 @@ int32_t AudioCoreService::StopClient(uint32_t sessionId)
     pipeManager_->StopClient(sessionId);
     std::shared_ptr<AudioStreamDescriptor> streamDesc = pipeManager_->GetStreamDescById(sessionId);
     if (streamDesc != nullptr && streamDesc->audioMode_ == AUDIO_MODE_RECORD) {
+        ReloadCaptureSession(sessionId, SESSION_OPERATION_STOP);
         RecordDeviceInfo info {.uid_ = GetRealUid(streamDesc)};
         audioUsrSelectManager_.UpdateRecordDeviceInfo(UpdateType::STOP_CLIENT, info);
     }
@@ -775,8 +847,10 @@ int32_t AudioCoreService::ReleaseClient(uint32_t sessionId, SessionOperationMsg 
     }
     std::shared_ptr<AudioStreamDescriptor> streamDesc = pipeManager_->GetStreamDescById(sessionId);
     if (streamDesc != nullptr && streamDesc->audioMode_ == AUDIO_MODE_RECORD) {
-        RecordDeviceInfo info {.uid_ = GetRealUid(streamDesc)};
-        audioUsrSelectManager_.UpdateRecordDeviceInfo(UpdateType::RELEASE_CLIENT, info);
+        if (streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION) {
+            ReleaseCaptureInjector();
+        }
+        ReloadCaptureSession(sessionId, SESSION_OPERATION_RELEASE);
     }
     ForceRemoveSleStreamType(streamDesc);
     pipeManager_->RemoveClient(sessionId);
@@ -838,7 +912,7 @@ int32_t AudioCoreService::SetAudioScene(AudioScene audioScene, const int32_t uid
         audioVolumeManager_.IsAppRingMuted(uid)) {
         audioVolumeManager_.SetAppRingMuted(uid, false); // unmute the STREAM_RING for the app.
     }
-    audioCapturerSession_.ReloadSourceForDeviceChange(audioActiveDevice_.GetCurrentInputDevice(),
+    ReloadSourceForDeviceChange(audioActiveDevice_.GetCurrentInputDevice(),
         audioActiveDevice_.GetCurrentOutputDevice(), "SetAudioScene");
     return SUCCESS;
 }
@@ -862,7 +936,7 @@ int32_t AudioCoreService::SetDeviceActive(InternalDeviceType deviceType, bool ac
 
     FetchDeviceAndRoute("SetDeviceActive", AudioStreamDeviceChangeReasonExt::ExtEnum::OVERRODE);
 
-    audioCapturerSession_.ReloadSourceForDeviceChange(audioActiveDevice_.GetCurrentInputDevice(),
+    ReloadSourceForDeviceChange(audioActiveDevice_.GetCurrentInputDevice(),
         audioActiveDevice_.GetCurrentOutputDevice(), "SetDevcieActive");
     return SUCCESS;
 }
@@ -1060,7 +1134,7 @@ int32_t AudioCoreService::SetCallDeviceActive(InternalDeviceType deviceType, boo
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "SetCallDeviceActive failed");
     ret = FetchDeviceAndRoute("SetCallDeviceActive", AudioStreamDeviceChangeReason::OVERRODE);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "FetchDeviceAndRoute failed");
-    audioCapturerSession_.ReloadSourceForDeviceChange(audioActiveDevice_.GetCurrentInputDevice(),
+    ReloadSourceForDeviceChange(audioActiveDevice_.GetCurrentInputDevice(),
         audioActiveDevice_.GetCurrentOutputDevice(), "SetCallDeviceActive");
 
     return SUCCESS;
@@ -1411,20 +1485,10 @@ void AudioCoreService::NotifyRemoteRenderState(std::string networkId, std::strin
     AUDIO_DEBUG_LOG("Success");
 }
 
-int32_t AudioCoreService::OnCapturerSessionAdded(uint64_t sessionID, SessionInfo sessionInfo,
-    AudioStreamInfo streamInfo)
-{
-    return audioCapturerSession_.OnCapturerSessionAdded(sessionID, sessionInfo, streamInfo);
-}
-
-void AudioCoreService::OnCapturerSessionRemoved(uint64_t sessionID)
-{
-    audioCapturerSession_.OnCapturerSessionRemoved(sessionID);
-}
-
 void AudioCoreService::CloseWakeUpAudioCapturer()
 {
-    audioCapturerSession_.CloseWakeUpAudioCapturer();
+    AUDIO_INFO_LOG("close wakeup audio capturer start");
+    audioIOHandleMap_.ClosePortAndEraseIOHandle(std::string(PRIMARY_WAKEUP));
 }
 
 int32_t AudioCoreService::TriggerFetchDevice(AudioStreamDeviceChangeReasonExt reason)
@@ -1437,7 +1501,7 @@ int32_t AudioCoreService::TriggerFetchDevice(AudioStreamDeviceChangeReasonExt re
 
     // update a2dp offload
     audioA2dpOffloadManager_->UpdateA2dpOffloadFlagForAllStream();
-    audioCapturerSession_.ReloadSourceForDeviceChange(audioActiveDevice_.GetCurrentInputDevice(),
+    ReloadSourceForDeviceChange(audioActiveDevice_.GetCurrentInputDevice(),
         audioActiveDevice_.GetCurrentOutputDevice(), "TriggerFetchDevice");
     return SUCCESS;
 }
@@ -1522,7 +1586,7 @@ int32_t AudioCoreService::SetRingerMode(AudioRingerMode ringMode)
         if (Util::IsRingerAudioScene(audioSceneManager_.GetAudioScene(true))) {
             AUDIO_INFO_LOG("[ADeviceEvent] fetch output device after switch new ringmode");
             FetchOutputDeviceAndRoute("SetRingerMode");
-            audioCapturerSession_.ReloadSourceForDeviceChange(audioActiveDevice_.GetCurrentInputDevice(),
+            ReloadSourceForDeviceChange(audioActiveDevice_.GetCurrentInputDevice(),
                 audioActiveDevice_.GetCurrentOutputDevice(), "SetRingerMode");
         }
         Volume vol = {false, 1.0f, 0};
@@ -1788,7 +1852,7 @@ int32_t AudioCoreService::StartInjection(uint32_t streamId)
     std::shared_ptr<AudioStreamDescriptor> streamDesc = pipeManager_->GetStreamDescById(streamId);
     CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, ERROR, "Injector::get streamDesc failed");
     streamDesc->rendererTarget_ = INJECT_TO_VOICE_COMMUNICATION_CAPTURE;
-    ret = AudioCoreService::GetCoreService()->FetchOutputDeviceAndRoute("OnForcedDeviceSelected",
+    ret = FetchOutputDeviceAndRoute("OnForcedDeviceSelected",
         AudioStreamDeviceChangeReasonExt::ExtEnum::OVERRODE);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "Injector::move stream in failed");
     audioInjectorPolicy_.AddStreamDescriptor(streamId, streamDesc);
@@ -1950,5 +2014,508 @@ bool AudioCoreService::CheckStaticModeAndSelectFlag(std::shared_ptr<AudioStreamD
     }
     return false;
 }
+
+void AudioCoreService::SetVolumeForSwitchDeviceIfNeed(std::shared_ptr<AudioDeviceDescriptor> &deviceDesc, bool isNeed)
+{
+    CHECK_AND_RETURN(isNeed);
+    audioVolumeManager_.SetVolumeForSwitchDevice(deviceDesc);
+}
+
+uint32_t ConvertToHDIAudioInputType(SourceType sourceType)
+{
+    if (FWKTYPE_TO_HDITYPE_MAP.find(sourceType) != FWKTYPE_TO_HDITYPE_MAP.end()) {
+        auto iter = FWKTYPE_TO_HDITYPE_MAP.find(sourceType);
+        return static_cast<uint32_t>(iter->second);
+    }
+
+    return static_cast<uint32_t>(AUDIO_INPUT_MIC_TYPE);
+}
+
+bool AudioCoreService::IsHigherPrioritySourceType(SourceType newSource, SourceType currentSource)
+{
+    AUDIO_INFO_LOG("newSource sourceType:%{public}d currentSource sourceType:%{public}d", newSource, currentSource);
+
+    if (!isEcFeatureEnable_ &&
+        (ConvertToHDIAudioInputType(newSource) == ConvertToHDIAudioInputType(currentSource))) {
+        return false;
+    }
+
+    auto newIter = NORMAL_SOURCETYPE_PRIORITY.find(newSource);
+    auto currIter = NORMAL_SOURCETYPE_PRIORITY.find(currentSource);
+    if (newIter == NORMAL_SOURCETYPE_PRIORITY.end() || currIter == NORMAL_SOURCETYPE_PRIORITY.end() ||
+        newSource == currentSource) {
+        return false;
+    }
+
+    return newIter->second >= currIter->second;
+}
+
+std::pair<SourceType, uint32_t> AudioCoreService::GetTargetSessionForEc()
+{
+    uint32_t targetSessionId = GetOpenedNormalSourceSessionId();
+    SourceType targetSourceType = GetSourceOpened();
+    AudioStreamDescriptor runningStream = {};
+    bool hasRunningSession = FindRunningNormalSession(targetSessionId, runningStream);
+    if (hasRunningSession &&
+        IsHigherPrioritySourceType(runningStream.capturerInfo_.sourceType, targetSourceType)) {
+        targetSessionId = runningStream.sessionId_;
+        targetSourceType = runningStream.capturerInfo_.sourceType;
+    }
+
+    AUDIO_INFO_LOG("session for EC sourceType:%{public}d, sessionId:%{public}u",
+        targetSourceType, targetSessionId);
+    return std::make_pair(targetSourceType, targetSessionId);
+}
+
+void AudioCoreService::LoadInnerCapturerSink(std::string moduleName, AudioStreamInfo streamInfo)
+{
+#ifdef HAS_FEATURE_INNERCAPTURER
+    AUDIO_INFO_LOG("Start");
+    uint32_t bufferSize = streamInfo.samplingRate *
+        AudioPolicyUtils::GetInstance().PcmFormatToBytes(streamInfo.format) *
+        streamInfo.channels * RENDER_FRAME_INTERVAL_IN_SECONDS;
+
+    AudioModuleInfo moduleInfo = {};
+    moduleInfo.lib = "libmodule-inner-capturer-sink.z.so";
+    moduleInfo.format = AudioPolicyUtils::GetInstance().ConvertToHDIAudioFormat(streamInfo.format);
+    moduleInfo.name = moduleName;
+    moduleInfo.networkId = "LocalDevice";
+    moduleInfo.channels = std::to_string(streamInfo.channels);
+    moduleInfo.rate = std::to_string(streamInfo.samplingRate);
+    moduleInfo.bufferSize = std::to_string(bufferSize);
+
+    audioIOHandleMap_.OpenPortAndInsertIOHandle(moduleInfo.name, moduleInfo);
+#endif
+}
+
+void AudioCoreService::UnloadInnerCapturerSink(std::string moduleName)
+{
+#ifdef HAS_FEATURE_INNERCAPTURER
+    audioIOHandleMap_.ClosePortAndEraseIOHandle(moduleName);
+#endif
+}
+
+void AudioCoreService::HandleRemoteCastDevice(bool isConnected, AudioStreamInfo streamInfo)
+{
+#ifdef HAS_FEATURE_INNERCAPTURER
+    AUDIO_INFO_LOG("Is connected: %{public}d", isConnected);
+    AudioDeviceDescriptor updatedDesc = AudioDeviceDescriptor(
+        DEVICE_TYPE_REMOTE_CAST, AudioPolicyUtils::GetInstance().GetDeviceRole(DEVICE_TYPE_REMOTE_CAST));
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> descForCb = {};
+    if (isConnected) {
+        // If device already in list, remove it else do not modify the list
+        audioConnectedDevice_.DelConnectedDevice(updatedDesc.networkId_, updatedDesc.deviceType_,
+            updatedDesc.macAddress_);
+        audioDeviceCommon_.UpdateConnectedDevicesWhenConnecting(updatedDesc, descForCb);
+        LoadInnerCapturerSink(REMOTE_CAST_INNER_CAPTURER_SINK_NAME, streamInfo);
+    } else {
+        audioDeviceCommon_.UpdateConnectedDevicesWhenDisconnecting(updatedDesc, descForCb);
+        FetchOutputDeviceAndRoute("HandleRemoteCastDevice_1",
+            AudioStreamDeviceChangeReasonExt::ExtEnum::OLD_DEVICE_UNAVALIABLE_EXT);
+        UnloadInnerCapturerSink(REMOTE_CAST_INNER_CAPTURER_SINK_NAME);
+    }
+    // remove device from global when device has been added to audio zone in superlanch-dual
+    int32_t res  = AudioZoneService::GetInstance().UpdateDeviceFromGlobalForAllZone(
+        audioConnectedDevice_.GetConnectedDeviceByType(LOCAL_NETWORK_ID, DEVICE_TYPE_REMOTE_CAST));
+    if (res == SUCCESS) {
+        AUDIO_INFO_LOG("Enable remotecast device for audio zone, remove from global list");
+        audioDeviceCommon_.UpdateConnectedDevicesWhenDisconnecting(updatedDesc, descForCb);
+    }
+    FetchOutputDeviceAndRoute("HandleRemoteCastDevice_2");
+    FetchInputDeviceAndRoute("HandleRemoteCastDevice_2");
+
+    // update a2dp offload
+    if (audioA2dpOffloadManager_) {
+        audioA2dpOffloadManager_->UpdateA2dpOffloadFlagForAllStream();
+    }
+#endif
+}
+
+bool AudioCoreService::GetTargetSessionIdForInputPipe(const std::shared_ptr<AudioPipeInfo> &pipeInfo,
+    uint32_t originSessionId, uint32_t &targetSessionId, SessionOperation operation)
+{
+    CHECK_AND_RETURN_RET_LOG(pipeInfo != nullptr, false, "pipe is null");
+    AudioStreamDescriptor maxRunningDesc = {};
+    AudioStreamDescriptor maxRemainingDesc = {};
+    auto sourceStrategyMap = AudioSourceStrategyData::GetInstance().GetSourceStrategyMap();
+    CHECK_AND_RETURN_RET_LOG(sourceStrategyMap != nullptr, false, "sourceStrategyMap is null");
+
+    uint32_t maxRunningPriority = GetMaxPriorityForInputPipe(pipeInfo, originSessionId, maxRunningDesc, true);
+    uint32_t maxRemainingPriority = GetMaxPriorityForInputPipe(pipeInfo, originSessionId, maxRemainingDesc, false);
+    auto maxRunningSource = maxRunningDesc.capturerInfo_.sourceType;
+    auto maxRemainingSource = maxRemainingDesc.capturerInfo_.sourceType;
+    auto openSource = pipeInfo->moduleInfo_.sourceType;
+    bool hasRunningExpectOrigin = (maxRunningSource != SOURCE_TYPE_INVALID) ? true : false;
+    AUDIO_INFO_LOG("openSource:%{public}s, maxRunningDesc:<%{public}u,%{public}d>,"
+        "maxRemainingDesc:<%{public}u,%{public}d>", openSource.c_str(), maxRunningDesc.sessionId_,
+        maxRunningSource, maxRemainingDesc.sessionId_, maxRemainingSource);
+
+    auto targetSource = (hasRunningExpectOrigin) ? maxRunningSource : maxRemainingSource;
+    if ((operation == SESSION_OPERATION_RELEASE) && (targetSource != SOURCE_TYPE_INVALID)
+        && (openSource != std::to_string(targetSource))) {
+        targetSessionId = (hasRunningExpectOrigin) ? maxRunningDesc.sessionId_ : maxRemainingDesc.sessionId_;
+        return true;
+    }
+
+    CHECK_AND_RETURN_RET_LOG(pipeInfo->streamDescMap_.count(originSessionId) > 0, false, "can not find stream on pipe");
+    std::shared_ptr<AudioStreamDescriptor> originDescPtr = pipeInfo->streamDescMap_[originSessionId];
+    auto originSource = originDescPtr->capturerInfo_.sourceType;
+    auto originStreategy = sourceStrategyMap->find(originSource);
+    CHECK_AND_RETURN_RET_LOG(originStreategy != sourceStrategyMap->end(), false, "can not find originStreategy");
+    bool originHigher = originStreategy->second.priority >= maxRunningPriority;
+    AUDIO_INFO_LOG("originStreamDesc:<%{public}u, %{public}d> priority:%{public}u",
+        originSessionId, originSource, originStreategy->second.priority);
+
+    if ((operation == SESSION_OPERATION_START) && ((hasRunningExpectOrigin && originHigher)
+        || (!hasRunningExpectOrigin && openSource != std::to_string(originSource)))) {
+        targetSessionId = originSessionId;
+        return true;
+    }
+    if ((operation == SESSION_OPERATION_PAUSE || operation == SESSION_OPERATION_STOP)
+        && (hasRunningExpectOrigin && openSource == std::to_string(originSource))) {
+        targetSessionId = maxRunningDesc.sessionId_;
+        return true;
+    }
+    return false;
+}
+
+uint32_t AudioCoreService::GetMaxPriorityForInputPipe(const std::shared_ptr<AudioPipeInfo> &pipeInfo,
+    uint32_t sessionId, AudioStreamDescriptor &maxPriorityDesc, bool onlyRunning)
+{
+    uint32_t maxPriority = 0;
+    CHECK_AND_RETURN_RET_LOG(pipeInfo != nullptr, maxPriority, "pipe is null");
+    auto sourceStrategyMap = AudioSourceStrategyData::GetInstance().GetSourceStrategyMap();
+    CHECK_AND_RETURN_RET_LOG(sourceStrategyMap != nullptr, maxPriority, "sourceStrategyMap is null");
+
+    for (const auto &stream : pipeInfo->streamDescriptors_) {
+        CHECK_AND_CONTINUE(stream != nullptr && stream->sessionId_ != sessionId);
+
+        auto strategyIt = sourceStrategyMap->find(stream->capturerInfo_.sourceType);
+        CHECK_AND_CONTINUE(strategyIt != sourceStrategyMap->end() &&
+            stream->audioFlag_ == strategyIt->second.audioFlag);
+        if (onlyRunning) {
+            if ((stream->streamStatus_ == STREAM_STATUS_STARTED)
+                && (strategyIt->second.priority >= maxPriority)) {
+                maxPriority = strategyIt->second.priority;
+                stream->CopyToStruct(maxPriorityDesc);
+            }
+        } else {
+            if (strategyIt->second.priority >= maxPriority) {
+                maxPriority = strategyIt->second.priority;
+                stream->CopyToStruct(maxPriorityDesc);
+            }
+        }
+    }
+    return maxPriority;
+}
+
+bool AudioCoreService::IsVirtualAudioRecognitionSession(uint32_t sessionId)
+{
+    const std::vector<std::shared_ptr<AudioPipeInfo>> pipeList = pipeManager_->GetPipeList();
+    std::shared_ptr<AudioPipeInfo> pipe = pipeManager_->FindPipeBySessionId(pipeList, sessionId);
+    std::shared_ptr<AudioStreamDescriptor> stream = pipeManager_->GetStreamDescById(sessionId);
+    CHECK_AND_RETURN_RET_LOG(pipe != nullptr, false, "pipe is nullptr");
+
+    bool isVARecognitionSession =
+        pipe->adapterName_ == ADAPTER_TYPE_VA && stream->capturerInfo_.sourceType == SOURCE_TYPE_VOICE_RECOGNITION;
+    AUDIO_INFO_LOG("sessionID %{public}d isVARecognitionSession: %{public}s",
+        sessionId, isVARecognitionSession ? "true" : "false");
+    return isVARecognitionSession;
+}
+
+int32_t AudioCoreService::ReloadCapturerSessionForInputPipe(uint32_t sessionId, SessionOperation operation)
+{
+    const std::vector<std::shared_ptr<AudioPipeInfo>> pipeList = pipeManager_->GetPipeList();
+    std::shared_ptr<AudioPipeInfo> pipeInfo = nullptr;
+    if (operation != SESSION_OPERATION_RELEASE) {
+        pipeInfo = pipeManager_->FindPipeBySessionId(pipeList, sessionId);
+    } else {
+        std::string adapterName = "primary";
+        if (sessionWithInputPipeAdapterName_.count(sessionId) != 0) {
+            adapterName = sessionWithInputPipeAdapterName_[sessionId];
+        }
+        pipeInfo = AudioPipeManager::GetPipeManager()->GetPipeinfoByNameAndFlag(adapterName,
+            sessionWithInputPipeRouteFlag_[sessionId]);
+    }
+    CHECK_AND_RETURN_RET_LOG(pipeInfo != nullptr, ERROR, "pipe is null");
+
+    AUDIO_INFO_LOG("reload input pipe:%{public}s flag:%{public}u Id:%{public}u with opt:%{public}d",
+        pipeInfo->name_.c_str(), pipeInfo->routeFlag_, sessionId, operation);
+
+    uint32_t targetSessionId = sessionId;
+    bool needReload = GetTargetSessionIdForInputPipe(pipeInfo, sessionId, targetSessionId, operation);
+    CHECK_AND_RETURN_RET_LOG(needReload, ERROR, "need not reload");
+    return ReloadSourceForInputPipe(pipeInfo, targetSessionId);
+}
+
+bool AudioCoreService::FindRemainingNormalSession(uint32_t sessionId, bool findRunningSessionRet,
+    uint32_t runningSessionId, uint32_t &targetSessionId)
+{
+    bool hasRemainSession = false;
+    targetSessionId = runningSessionId;
+    CHECK_AND_RETURN_RET(!findRunningSessionRet, true);
+    SourceType targetSourceType = SOURCE_TYPE_INVALID;
+    return hasRemainSession;
+}
+
+std::string AudioCoreService::GetEnhancePropByNameV3(const AudioEffectPropertyArrayV3 &propertyArray,
+    const std::string &propName)
+{
+    std::string propValue = "";
+    auto iter = std::find_if(propertyArray.property.begin(), propertyArray.property.end(),
+        [&propName](const AudioEffectPropertyV3 &prop) {
+            return prop.name == propName;
+        });
+    if (iter != propertyArray.property.end()) {
+        propValue = iter->category;
+    }
+    return propValue;
+}
+
+void AudioCoreService::ReloadSourceForEffect(const AudioEffectPropertyArrayV3 &oldPropertyArray,
+    const AudioEffectPropertyArrayV3 &newPropertyArray)
+{
+    if (!isMicRefFeatureEnable_) {
+        AUDIO_INFO_LOG("reload ignore for feature not enable");
+        return;
+    }
+    std::pair<SourceType, uint32_t> targetSessionInfo = GetTargetSessionForEc();
+    CHECK_AND_RETURN_LOG(IsSourceTypeValidForEc(targetSessionInfo.first),
+        "reload ignore for source not voip or mic");
+
+    std::string oldRecordProp = GetEnhancePropByNameV3(oldPropertyArray, "record");
+    std::string oldVoipUpProp = GetEnhancePropByNameV3(oldPropertyArray, "voip_up");
+    std::string newRecordProp = GetEnhancePropByNameV3(newPropertyArray, "record");
+    std::string newVoipUpProp = GetEnhancePropByNameV3(newPropertyArray, "voip_up");
+    if ((!newVoipUpProp.empty() && ((oldVoipUpProp == "PNR") ^ (newVoipUpProp == "PNR"))) ||
+        (!newRecordProp.empty() && oldRecordProp != newRecordProp)) {
+        CHECK_AND_RETURN_LOG(specialSourceTypeSet_.count(targetSessionInfo.first) == 0,
+            "target sessionId: %{public}u not found", targetSessionInfo.second);
+        AUDIO_INFO_LOG("start reload sessionId: %{public}u for effect change", targetSessionInfo.second);
+        std::shared_ptr<AudioStreamDescriptor> streamDesc = pipeManager_->GetStreamDescById(targetSessionInfo.second);
+        if (streamDesc == nullptr) {
+            return;
+        }
+        SessionInfo targetSession = ConstructSessionByStream(streamDesc);
+        ReloadSourceForSession(targetSession);
+        SetOpenedNormalSourceSessionId(targetSessionInfo.second);
+    }
+}
+
+void AudioCoreService::UpdateEnhanceEffectState(SourceType source)
+{
+    AudioEnhancePropertyArray enhancePropertyArray = {};
+    std::shared_ptr<AudioDeviceDescriptor> inputDesc = audioRouterCenter_.FetchInputDevice(source, -1);
+    CHECK_AND_RETURN_LOG(inputDesc != nullptr, "inputDesc is nullptr");
+    int32_t ret = AudioServerProxy::GetInstance().GetAudioEnhancePropertyProxy(enhancePropertyArray,
+        inputDesc->deviceType_);
+    if (ret != SUCCESS) {
+        AUDIO_ERR_LOG("get enhance property fail, ret: %{public}d", ret);
+        return;
+    }
+    std::string recordProp = "";
+    std::string voipUpProp = "";
+    for (const AudioEnhanceProperty &prop : enhancePropertyArray.property) {
+        if (prop.enhanceClass == "record") {
+            recordProp = prop.enhanceProp;
+        }
+        if (prop.enhanceClass == "voip_up") {
+            voipUpProp = prop.enhanceProp;
+        }
+    }
+    isMicRefRecordOn_ = (recordProp == "NRON");
+    isMicRefVoipUpOn_ = (voipUpProp == "PNR");
+
+    AUDIO_INFO_LOG("ecEnableState: %{public}d, micRefEnableState: %{public}d, "
+        "isMicRefRecordOn_: %{public}d, isMicRefVoipUp: %{public}d",
+        isEcFeatureEnable_, isMicRefFeatureEnable_, isMicRefRecordOn_, isMicRefVoipUpOn_);
+}
+
+void AudioCoreService::CloseNormalSource()
+{
+    AUDIO_INFO_LOG("close all sources");
+    audioIOHandleMap_.ClosePortAndEraseIOHandle(BLUETOOTH_MIC);
+    audioIOHandleMap_.ClosePortAndEraseIOHandle(PRIMARY_MIC);
+
+    audioIOHandleMap_.ClosePortAndEraseIOHandle(VIRTUAL_AUDIO);
+    if (isEcFeatureEnable_) {
+        audioIOHandleMap_.ClosePortAndEraseIOHandle(USB_MIC);
+    }
+    normalSourceOpened_ = SOURCE_TYPE_INVALID;
+}
+
+void AudioCoreService::GetTargetSourceTypeAndMatchingFlag(SourceType source,
+    SourceType &targetSource, bool &useMatchingPropInfo)
+{
+    switch (source) {
+        case SOURCE_TYPE_VOICE_RECOGNITION:
+            targetSource = SOURCE_TYPE_VOICE_RECOGNITION;
+            useMatchingPropInfo = true;
+            break;
+        case SOURCE_TYPE_VOICE_COMMUNICATION:
+        case SOURCE_TYPE_VOICE_TRANSCRIPTION:
+            targetSource = SOURCE_TYPE_VOICE_COMMUNICATION;
+            useMatchingPropInfo = isEcFeatureEnable_ ? false : true;
+            break;
+        case SOURCE_TYPE_VOICE_CALL:
+            targetSource = SOURCE_TYPE_VOICE_CALL;
+            break;
+        case SOURCE_TYPE_CAMCORDER:
+            targetSource = SOURCE_TYPE_CAMCORDER;
+            break;
+        case SOURCE_TYPE_UNPROCESSED:
+            targetSource = SOURCE_TYPE_UNPROCESSED;
+            useMatchingPropInfo = true;
+            break;
+        case SOURCE_TYPE_LIVE:
+            targetSource = SOURCE_TYPE_LIVE;
+            break;
+        default:
+            targetSource = SOURCE_TYPE_MIC;
+            break;
+    }
+}
+
+int32_t AudioCoreService::FetchTargetInfoForSessionAdd(const SessionInfo sessionInfo, PipeStreamPropInfo &targetInfo,
+    SourceType &targetSourceType)
+{
+    std::shared_ptr<AdapterPipeInfo> pipeInfoPtr = nullptr;
+    std::shared_ptr<PolicyAdapterInfo> adapterInfo = nullptr;
+    bool ret = audioConfigManager_.GetAdapterInfoByType(AudioAdapterType::TYPE_PRIMARY, adapterInfo);
+    if (ret) {
+        pipeInfoPtr = adapterInfo->GetPipeInfoByName(PIPE_PRIMARY_INPUT);
+    }
+    CHECK_AND_RETURN_RET_LOG(pipeInfoPtr != nullptr, ERROR, "pipeInfoPtr is null");
+
+    const auto &streamPropInfoList = pipeInfoPtr->streamPropInfos_;
+    if (streamPropInfoList.empty()) {
+        AUDIO_ERR_LOG("supportedRate or supportedChannels is empty");
+        return ERROR;
+    }
+
+    // use first profile as default
+    std::shared_ptr<PipeStreamPropInfo> targetStreamPropInfo = *streamPropInfoList.begin();
+    bool useMatchingPropInfo = false;
+    GetTargetSourceTypeAndMatchingFlag(sessionInfo.sourceType, targetSourceType, useMatchingPropInfo);
+
+    if (useMatchingPropInfo) {
+        for (const auto &streamPropInfo : streamPropInfoList) {
+            if (sessionInfo.channels == streamPropInfo->channels_ &&
+                sessionInfo.rate == streamPropInfo->sampleRate_) {
+                targetStreamPropInfo = streamPropInfo;
+                break;
+            }
+        }
+    }
+    targetInfo = *targetStreamPropInfo;
+
+    if (isEcFeatureEnable_) {
+        shared_ptr<AudioDeviceDescriptor> inputDesc = audioRouterCenter_.FetchInputDevice(targetSourceType, -1);
+        if (inputDesc != nullptr && inputDesc->deviceType_ != DEVICE_TYPE_MIC &&
+            targetInfo.channels_ == PC_MIC_CHANNEL_NUM) {
+            // only built-in mic can use 4 channel, update later by using xml to describe
+            targetInfo.channels_ = static_cast<AudioChannel>(HEADPHONE_CHANNEL_NUM);
+            targetInfo.channelLayout_ = CH_LAYOUT_STEREO;
+        }
+    }
+
+#ifndef IS_EMULATOR
+    // need change to use profile for all devices later
+    if (primaryMicModuleInfo_.OpenMicSpeaker == "1") {
+        uint32_t sampleFormatBits = AudioPolicyUtils::GetInstance().PcmFormatToBytes(targetInfo.format_);
+        targetInfo.bufferSize_ = BUFFER_CALC_20MS * targetInfo.sampleRate_ / static_cast<uint32_t>(MS_PER_S)
+            * targetInfo.channels_ * sampleFormatBits;
+    }
+#endif
+
+    return SUCCESS;
+}
+
+void AudioCoreService::UpdateArmModuleInfo(const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc,
+    AudioModuleInfo& moduleInfo)
+{
+    CHECK_AND_RETURN_LOG(deviceDesc != nullptr, "AudioDeviceDescriptor is nullptr");
+    CHECK_AND_RETURN_LOG(deviceDesc->GetAudioStreamInfo().size() != 0, "AudioStreamInfo is empty");
+    DeviceStreamInfo deviceStreamInfo = deviceDesc->GetAudioStreamInfo().back();
+    CHECK_AND_RETURN_LOG(!deviceStreamInfo.samplingRate.empty(), "samplingRate is empty");
+    std::string halRate = std::to_string(*deviceStreamInfo.samplingRate.begin());
+    std::string halFormat = formatEnumToStr[deviceStreamInfo.format];
+    AUDIO_INFO_LOG("RATE from hal is: %{public}s, format from hal is: %{public}s, format ori: %{public}u",
+        halRate.c_str(), halFormat.c_str(), deviceStreamInfo.format);
+    if (!halRate.empty()) {
+        moduleInfo.rate = halRate;
+    }
+    if (!halFormat.empty()) {
+        moduleInfo.format = halFormat;
+    }
+
+    if (!moduleInfo.rate.empty() && !moduleInfo.format.empty() && !moduleInfo.channels.empty()) {
+        uint32_t rateValue = 0;
+        uint32_t channelValue = 0;
+        CHECK_AND_RETURN_LOG(StringConverter(moduleInfo.rate, rateValue),
+            "convert invalid moduleInfo.rate: %{public}s", moduleInfo.rate.c_str());
+        CHECK_AND_RETURN_LOG(StringConverter(moduleInfo.channels, channelValue),
+            "convert invalid moduleInfo.channels: %{public}s", moduleInfo.channels.c_str());
+
+        uint32_t bufferSize = rateValue * channelValue *
+            AudioPolicyUtils::GetInstance().PcmFormatToBytes(formatStrToEnum[moduleInfo.format]) *
+            BUFFER_CALC_20MS / static_cast<uint32_t>(MS_PER_S);
+        moduleInfo.bufferSize = std::to_string(bufferSize);
+        AUDIO_INFO_LOG("update arm usb buffer size: %{public}s", moduleInfo.bufferSize.c_str());
+    }
+    
+    moduleInfo.macAddress = deviceDesc->GetMacAddress();
+}
+
+void AudioCoreService::PresetArmIdleInput(const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc)
+{
+    std::string address = deviceDesc->GetMacAddress();
+    AUDIO_INFO_LOG("Entry. address=%{public}s", AudioPolicyUtils::GetInstance().GetEncryptAddr(address).c_str());
+    std::list<AudioModuleInfo> moduleInfoList;
+    bool ret = audioConfigManager_.GetModuleListByType(ClassType::TYPE_USB, moduleInfoList);
+    CHECK_AND_RETURN_LOG(ret, "GetModuleListByType empty");
+    for (auto &moduleInfo : moduleInfoList) {
+        DeviceRole configRole = moduleInfo.role == "sink" ? OUTPUT_DEVICE : INPUT_DEVICE;
+        if (configRole != INPUT_DEVICE) {continue;}
+        UpdateArmModuleInfo(deviceDesc, moduleInfo);
+        if (isEcFeatureEnable_) {
+            usbSourceModuleInfo_ = moduleInfo;
+        }
+        audioConfigManager_.UpdateDynamicCapturerConfig(ClassType::TYPE_USB, moduleInfo);
+    }
+}
+
+void AudioCoreService::ActivateArmDevice(const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc)
+{
+    CHECK_AND_RETURN_LOG(deviceDesc != nullptr, "AudioDeviceDescriptor is nullptr");
+    std::string address = deviceDesc->GetMacAddress();
+    DeviceRole role = deviceDesc->getRole();
+    AUDIO_INFO_LOG("address=%{public}s, role=%{public}d",
+        AudioPolicyUtils::GetInstance().GetEncryptAddr(address).c_str(), role);
+    string &activeArmAddr = role == INPUT_DEVICE ? activeArmInputAddr_ : activeArmOutputAddr_;
+    CHECK_AND_RETURN_LOG(address != activeArmAddr, "usb device addr already active");
+    std::list<AudioModuleInfo> moduleInfoList;
+    bool ret = audioConfigManager_.GetModuleListByType(ClassType::TYPE_USB, moduleInfoList);
+    CHECK_AND_RETURN_LOG(ret, "GetModuleListByType empty");
+    for (auto &moduleInfo : moduleInfoList) {
+        DeviceRole configRole = moduleInfo.role == "sink" ? OUTPUT_DEVICE : INPUT_DEVICE;
+        if (configRole != role) {continue;}
+        AUDIO_INFO_LOG("[module_reload]: module[%{public}s], role[%{public}d]", moduleInfo.name.c_str(), role);
+        if (!(isEcFeatureEnable_ && role == INPUT_DEVICE) && audioIOHandleMap_.CheckIOHandleExist(moduleInfo.name)) {
+            audioIOHandleMap_.MuteDefaultSinkPort(audioActiveDevice_.GetCurrentOutputDeviceNetworkId(),
+                AudioPolicyUtils::GetInstance().GetSinkPortName(audioActiveDevice_.GetCurrentOutputDeviceType()));
+            audioIOHandleMap_.ClosePortAndEraseIOHandle(moduleInfo.name);
+        }
+        UpdateArmModuleInfo(deviceDesc, moduleInfo);
+        if (isEcFeatureEnable_) {
+            if (role == OUTPUT_DEVICE) {
+                dpSinkModuleInfo_ = moduleInfo;
+            }
+        }
+        audioIOHandleMap_.OpenPortAndInsertIOHandle(moduleInfo.name, moduleInfo);
+    }
+    activeArmAddr = address;
+}
+
 } // namespace AudioStandard
 } // namespace OHOS
