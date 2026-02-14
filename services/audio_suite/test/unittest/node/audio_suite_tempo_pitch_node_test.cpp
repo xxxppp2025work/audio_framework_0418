@@ -49,8 +49,8 @@ static constexpr int32_t frameBytes = 4352;
 static constexpr int32_t MAX_FRAMES = 2000;
 
 /**
- * TempoPitch 节点的 UT 需要直接 pull 输出数据（旧版通过 OutputPort）。
- * 新方案中 PullOutputData 在 AudioNode/子类里是 protected，因此做一个 test wrapper。
+ * TempoPitch node UT needs to directly pull output data (old version via OutputPort).
+ * In the new scheme, PullOutputData is protected in AudioNode/subclasses, so create a test wrapper.
  */
 class TestableTempoPitchNode : public AudioSuiteTempoPitchNode {
 public:
@@ -65,8 +65,8 @@ public:
 
 /**
  * Fake pre-node:
- * - 在 DoProcess 被下游 Pull 时，把当前帧 buffer 写入 outputData_
- * - DoProcess 用 gmock 注入“每次 pull 时推进一帧”的逻辑
+ * - When DoProcess is pulled by downstream, write the current frame buffer to outputData_
+ * - DoProcess uses gmock to inject "advance one frame on each pull" logic
  */
 class FakePreNode : public AudioNode {
 public:

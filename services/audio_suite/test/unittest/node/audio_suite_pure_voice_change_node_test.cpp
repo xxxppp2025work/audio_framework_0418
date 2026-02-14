@@ -86,7 +86,7 @@ static PureVoiceParameter g_setparameter[] = {
 
 static std::string g_outfile002 = "/data/audiosuite/pure/out2.pcm";
 
-// new scheme: PullOutputData is protected, so expose it for UT
+// New scheme: PullOutputData is protected, so expose it for UT
 class TestablePureVoiceChangeNode : public AudioSuitePureVoiceChangeNode {
 public:
     TestablePureVoiceChangeNode() = default;
