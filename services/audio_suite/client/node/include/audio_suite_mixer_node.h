@@ -33,11 +33,11 @@ public:
     int32_t Init() override;
     int32_t DeInit() override;
 
- protected:
+protected:
     std::vector<AudioSuitePcmBuffer *> SignalProcess(const std::vector<AudioSuitePcmBuffer *> &inputs) override;
     void ReadProcessNodePreOutputData() override;
 
- private:
+private:
     struct PullResult {
         std::vector<AudioSuitePcmBuffer *> data;
         std::shared_ptr<AudioNode> preNode;

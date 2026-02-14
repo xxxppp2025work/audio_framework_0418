@@ -59,8 +59,7 @@ public:
     virtual int32_t DisConnect(const std::shared_ptr<AudioNode> &preNode) = 0;
     virtual std::shared_ptr<AudioNode> GetSharedInstance();
     // Data management methods
-    virtual void ReadPreNodeData(
-        PcmBufferFormat outFormat, bool needConvert, uint32_t needDataLength);
+    virtual void ReadPreNodeData(PcmBufferFormat outFormat, bool needConvert, uint32_t needDataLength);
     virtual int32_t SetRequestDataCallback(std::shared_ptr<InputNodeRequestDataCallBack> callback);
     virtual bool IsSetReadDataCallback();
     virtual int32_t SetOptions(std::string name, std::string value);
@@ -115,10 +114,8 @@ protected:
     // Temporary data (for format conversion)
     std::vector<AudioSuitePcmBuffer> tmpData_;
 
- protected:
     std::vector<AudioSuitePcmBuffer> preNodeResult_;
-
- private:
+private:
     static uint32_t GenerateAudioNodeId();
     AudioNodeInfo audioNodeInfo_;
     inline static std::mutex nodeIdCounterMutex_;

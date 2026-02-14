@@ -200,7 +200,7 @@ bool AudioSuiteMixerNode::CollectPullResults(std::vector<AudioSuitePcmBuffer*>& 
 void AudioSuiteMixerNode::ReadProcessNodePreOutputData()
 {
     preNodeResult_.clear();
-    auto futures = = SubmitPullTasks();
+    auto futures = SubmitPullTasks();
     bool isFinished = CollectPullResults(preNodeResult_, futures);
 
     AUDIO_DEBUG_LOG("set node type = %{public}d isFinished status: %{public}d.", GetNodeType(), isFinished);
