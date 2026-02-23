@@ -472,8 +472,11 @@ void GetFadeStrategyFuzzTest(FuzzedDataProvider& fdp)
 void GetSimpleBufferAvgFuzzTest(FuzzedDataProvider& fdp)
 {
     int32_t length = GetData<int32_t>();
-    if (length <= 0 || length > 1000) {
-        length = 10;
+    int bouLen = 10;
+    minLen = 0;
+    maxLen = 1000;
+    if (length <= minLen || length > maxLen) {
+        length = bouLen;
     }
     std::vector<uint8_t> buffer(length);
     for (int32_t i = 0; i < length; i++) {
