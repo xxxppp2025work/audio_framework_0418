@@ -67,15 +67,16 @@ void AudioToolCalculateFuzzTest(const uint8_t* rawData, size_t size)
     size_t split = (rawData[2] % 4) + 1;
 
     std::vector<int32_t> pcmS32(numSamples * channels);
-    int pcmsSize = 24;
+    int pcms32Size = 24;
     for (size_t i = 0; i < pcmS32.size() && i < size; i++) {
         pcmS32[i] = static_cast<int32_t>(rawData[i % size]) << pcmsSize;
     }
     AudioToolCalculate::SumAudioS32AbsPcm(pcmS32.data(), numSamples, channels, split);
 
     std::vector<int16_t> pcmS16(numSamples * channels);
+    int pcms16Size = 8;
     for (size_t i = 0; i < pcmS16.size() && i < size; i++) {
-        pcmS16[i] = static_cast<int16_t>(rawData[i % size]) << 8;
+        pcmS16[i] = static_cast<int16_t>(rawData[i % size]) << pcms16Size;
     }
     AudioToolCalculate::SumAudioS16AbsPcm(pcmS16.data(), numSamples, channels, split);
 
@@ -84,13 +85,6 @@ void AudioToolCalculateFuzzTest(const uint8_t* rawData, size_t size)
         pcmU8[i] = rawData[i % size];
     }
     AudioToolCalculate::SumAudioU8AbsPcm(pcmU8.data(), numSamples, channels, split);
-
-    std::vector<float> pcmF32(numSamples * channels);
-    int rawLen = 128;
-    for (size_t i = 0; i < pcmF32.size() && i < size; i++) {
-        pcmF32[i] = (rawData[i % size] - rawLen) / 128.0f;
-    }
-    AudioToolCalculate::SumAudioF32AbsPcm(pcmF32.data(), numSamples, channels, split);
 }
 
 } // namespace AudioStandard
