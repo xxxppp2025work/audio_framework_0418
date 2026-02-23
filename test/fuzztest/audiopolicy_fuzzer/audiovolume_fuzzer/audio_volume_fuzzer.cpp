@@ -463,6 +463,42 @@ void GetDoNotDisturbStaVolInternalFuzzTest(FuzzedDataProvider& fdp)
     audioVolumeTest->GetDoNotDisturbStatusVolumeInternal(volumeType, appUid, sessionId);
 }
 
+void GetFadeStrategyFuzzTest(FuzzedDataProvider& fdp)
+{
+    uint64_t expectedPlaybackDurationMs = GetData<uint64_t>();
+    GetFadeStrategy(expectedPlaybackDurationMs);
+}
+ 
+void GetSimpleBufferAvgFuzzTest(FuzzedDataProvider& fdp)
+{
+    int32_t length = GetData<int32_t>();
+    if (length <= 0 || length > 1000) {
+        length = 10;
+    }
+    std::vector<uint8_t> buffer(length);
+    for (int32_t i = 0; i < length; i++) {
+        buffer[i] = GetData<uint8_t>();
+    }
+    GetSimpleBufferAvg(buffer.data(), length);
+    GetSimpleBufferAvg(nullptr, 0);
+    GetSimpleBufferAvg(buffer.data(), -1);
+}
+ 
+void MonitorVolumeFuzzTest(FuzzedDataProvider& fdp)
+{
+    uint32_t sessionId = GetData<uint32_t>();
+    int32_t streamType = GetData<int32_t>();
+    int32_t streamUsage = GetData<int32_t>();
+    int32_t uid = GetData<int32_t>();
+    int32_t pid = GetData<int32_t>();
+    bool isSystemApp = GetData<uint8_t>() % NUM_2;
+    int32_t mode = GetData<int32_t>();
+    bool isVKB = GetData<uint8_t>() % NUM_2;
+    StreamVolume streamVolume(sessionId, streamType, streamUsage, uid, pid, isSystemApp, mode, isVKB);
+    AudioVolume::GetInstance()->streamVolume_.insert({sessionId, streamVolume});
+    MonitorVolume(sessionId, GetData<uint8_t>() % NUM_2);
+}
+
 void Test(FuzzedDataProvider& fdp)
 {
     auto func = fdp.PickValueInArray({
@@ -501,7 +537,10 @@ void Test(FuzzedDataProvider& fdp)
     SetDualStreamVolumeMuteFuzzTest,
     SetAppRingMutedFuzzTest,
     GetDurationMsFuzzTest,
-    GetDoNotDisturbStaVolInternalFuzzTest,xx
+    GetDoNotDisturbStaVolInternalFuzzTest,
+    GetFadeStrategyFuzzTest,
+    GetSimpleBufferAvgFuzzTest,
+    MonitorVolumeFuzzTest
     });
     func(fdp);
 }
