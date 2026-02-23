@@ -69,7 +69,7 @@ void AudioToolCalculateFuzzTest(const uint8_t* rawData, size_t size)
     std::vector<int32_t> pcmS32(numSamples * channels);
     int pcms32Size = 24;
     for (size_t i = 0; i < pcmS32.size() && i < size; i++) {
-        pcmS32[i] = static_cast<int32_t>(rawData[i % size]) << pcmsSize;
+        pcmS32[i] = static_cast<int32_t>(rawData[i % size]) << pcms32Size;
     }
     AudioToolCalculate::SumAudioS32AbsPcm(pcmS32.data(), numSamples, channels, split);
 
