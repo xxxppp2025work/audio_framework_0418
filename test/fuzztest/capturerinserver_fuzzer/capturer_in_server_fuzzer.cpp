@@ -15,7 +15,7 @@
 
 #include <securec.h>
 
-#include "audio_log.h"xx
+#include "audio_log.h"
 #include "capturer_in_server.h"
 #include "ipc_stream_in_server.h"
 #include "../fuzz_utils.h"
@@ -683,6 +683,36 @@ void Start()
     capturerInServer_->StartInner();
 }
 
+void InitCallbackHandler()
+{
+    std::shared_ptr<CapturerInServer> capturerInServer_ = GetCapturerInServer();
+    if (capturerInServer_ == nullptr) {
+        return;
+    }
+    size_t cacheSize = g_fuzzUtils.GetData<size_t>();
+    capturerInServer_->ringCache_ = AudioRingCache::Create(cacheSize);
+    if (capturerInServer_->ringCache_ == nullptr) {
+        return;
+    }
+    capturerInServer_->InitCallbackHandler();
+}
+ 
+void OnHandle()
+{
+    std::shared_ptr<CapturerInServer> capturerInServer_ = GetCapturerInServer();
+    if (capturerInServer_ == nullptr) {
+        return;
+    }
+    size_t cacheSize = g_fuzzUtils.GetData<size_t>();
+    capturerInServer_->ringCache_ = AudioRingCache::Create(cacheSize);
+    if (capturerInServer_->ringCache_ == nullptr) {
+        return;
+    }
+    uint32_t code = NUM_10;
+    uint64_t data = NUM_10;
+    capturerInServer_->OnHandle(code, data);
+}
+
 vector<TestFuncs> g_testFuncs = {
     OnStatusUpdateFuzzTest,
     HandleOperationFlushedFuzzTest,
@@ -709,6 +739,8 @@ vector<TestFuncs> g_testFuncs = {
     SetRebuildFlagTest,
     GetLastAudioDurationTest,
     Start,
+    InitCallbackHandler,
+    OnHandle
 };
 
 } // namespace AudioStandard
