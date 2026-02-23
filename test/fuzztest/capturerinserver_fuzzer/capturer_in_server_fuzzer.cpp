@@ -15,7 +15,7 @@
 
 #include <securec.h>
 
-#include "audio_log.h"
+#include "audio_log.h"xx
 #include "capturer_in_server.h"
 #include "ipc_stream_in_server.h"
 #include "../fuzz_utils.h"

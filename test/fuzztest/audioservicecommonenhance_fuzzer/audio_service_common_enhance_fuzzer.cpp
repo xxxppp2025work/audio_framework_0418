@@ -121,7 +121,7 @@ void AudioCommonConverterFuzzTest()
     int32_t formatInt = GetData<int32_t>() % formatVec.size();
     srcBufferTo.format = formatVec[formatInt];
     AudioCommonConverter::ConvertBufferTo32Bit(srcBufferTo, dstBuffer32Bit);
-    AudioCommonConverter::ConvertBufferTo16Bit(srcBufferTo, dstBuffer16Bit);
+    AudioCommonConverter::ConvertBufferTo16Bit(srcBufferTo, dstBuffer16Bit);xx
 }
 
 void AudioDownMixStereoFuzzTest()

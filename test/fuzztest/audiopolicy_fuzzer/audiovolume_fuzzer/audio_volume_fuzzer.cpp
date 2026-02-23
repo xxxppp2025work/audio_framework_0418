@@ -501,7 +501,7 @@ void Test(FuzzedDataProvider& fdp)
     SetDualStreamVolumeMuteFuzzTest,
     SetAppRingMutedFuzzTest,
     GetDurationMsFuzzTest,
-    GetDoNotDisturbStaVolInternalFuzzTest,
+    GetDoNotDisturbStaVolInternalFuzzTest,xx
     });
     func(fdp);
 }
