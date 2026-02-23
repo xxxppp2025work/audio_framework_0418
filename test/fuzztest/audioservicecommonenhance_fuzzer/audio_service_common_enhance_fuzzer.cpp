@@ -121,7 +121,15 @@ void AudioCommonConverterFuzzTest()
     int32_t formatInt = GetData<int32_t>() % formatVec.size();
     srcBufferTo.format = formatVec[formatInt];
     AudioCommonConverter::ConvertBufferTo32Bit(srcBufferTo, dstBuffer32Bit);
-    AudioCommonConverter::ConvertBufferTo16Bit(srcBufferTo, dstBuffer16Bit);xx
+    AudioCommonConverter::ConvertBufferTo16Bit(srcBufferTo, dstBuffer16Bit);
+
+    std::vector<float> floatBufferMaxVolume(FRAMESIZE);
+    for (size_t i = 0; i < FRAMESIZE; i++) {
+            floatBufferMaxVolume[i] = 1.0f;
+        }
+    int samplePerFrame = 1;
+    std::vector<uint8_t> outputBufMax(floatBufferMaxVolume.size() * samplePerFrame);
+ 	AudioCommonConverter::ConvertFloatToAudioBuffer(floatBufferMaxVolume, outputBufMax.data(), samplePerFrame);
 }
 
 void AudioDownMixStereoFuzzTest()
