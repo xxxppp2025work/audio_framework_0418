@@ -14,7 +14,7 @@
 */
 
 #include <iostream>
-#include <cstddef>xx
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include "audio_info.h"
@@ -396,6 +396,72 @@ void AutoConvertFuzzTest()
     FormatConverter::AutoConvert(key, srcDesc, dstDesc);
 }
 
+void MixS16VolumeFuzzTest()
+{
+    uint8_t srcBuffer[BUFFER_SIZE_LARGE] = {0};
+    BufferDesc srcDesc = {srcBuffer, BUFFER_SIZE_LARGE, BUFFER_SIZE_LARGE};
+    AudioStreamData srcData;
+    srcData.streamInfo = {SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S32LE, STEREO};
+    srcData.bufferDesc = srcDesc;
+    std::vector<AudioStreamData> srcDataList = {srcData};
+    uint8_t dstBuffer[BUFFER_SIZE_LARGE] = {0};
+    BufferDesc dstDesc = {dstBuffer, BUFFER_SIZE_LARGE, BUFFER_SIZE_LARGE};
+    AudioStreamData dstData;
+    dstData.streamInfo = {SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S32LE, STEREO};
+    dstData.bufferDesc = dstDesc;
+    dstData.streamInfo.format = SAMPLE_S16LE;
+    FormatConverter::DataAccumulationFromVolume(srcDataList, dstData);
+}
+ 
+void MixS16WithoutVolumeFuzzTest()
+{
+    uint8_t srcBuffer[BUFFER_SIZE_LARGE] = {0};
+    BufferDesc srcDesc = {srcBuffer, BUFFER_SIZE_LARGE, BUFFER_SIZE_LARGE};
+    AudioStreamData srcData;
+    srcData.streamInfo = {SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S32LE, STEREO};
+    srcData.bufferDesc = srcDesc;
+    std::vector<AudioStreamData> srcDataList = {srcData};
+    uint8_t dstBuffer[BUFFER_SIZE_LARGE] = {0};
+    BufferDesc dstDesc = {dstBuffer, BUFFER_SIZE_LARGE, BUFFER_SIZE_LARGE};
+    AudioStreamData dstData;
+    dstData.streamInfo = {SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S32LE, STEREO};
+    dstData.bufferDesc = dstDesc;
+    dstData.streamInfo.format = SAMPLE_S16LE;
+    FormatConverter::DataAccumulationWithoutVolume(srcDataList, dstData);
+}
+ 
+void MixS24VolumeFuzzTest()
+{
+    uint8_t srcBuffer[BUFFER_SIZE_LARGE] = {0};
+    BufferDesc srcDesc = {srcBuffer, BUFFER_SIZE_LARGE, BUFFER_SIZE_LARGE};
+    AudioStreamData srcData;
+    srcData.streamInfo = {SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S32LE, STEREO};
+    srcData.bufferDesc = srcDesc;
+    std::vector<AudioStreamData> srcDataList = {srcData};
+    uint8_t dstBuffer[BUFFER_SIZE_LARGE] = {0};
+    BufferDesc dstDesc = {dstBuffer, BUFFER_SIZE_LARGE, BUFFER_SIZE_LARGE};
+    AudioStreamData dstData;
+    dstData.streamInfo = {SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S32LE, STEREO};
+    dstData.bufferDesc = dstDesc;
+    dstData.streamInfo.format = SAMPLE_S24LE;
+    FormatConverter::DataAccumulationFromVolume(srcDataList, dstData);
+}
+ 
+void F32StereoToS24StereoFuzzTest()
+{
+    BufferDesc srcDesc;
+    BufferDesc dstDesc;
+    uint8_t srcBuffer[BUFFER_SIZE_LARGE] = {0};
+    uint8_t dstBuffer[BUFFER_SIZE_MEDIUM] = {0};
+    srcDesc.bufLength = BUFFER_SIZE_LARGE;
+    srcDesc.buffer = srcBuffer;
+    dstDesc.bufLength = BUFFER_SIZE_SMALL;
+    dstDesc.buffer = dstBuffer;
+    FormatConverter::F32StereoToS24Stereo(srcDesc, dstDesc);
+    dstDesc.bufLength = BUFFER_SIZE_MEDIUM;
+    FormatConverter::F32StereoToS24Stereo(srcDesc, dstDesc);
+}
+
 vector<TestFuncs> g_testFuncs = {
     S16StereoToF32StereoFuzzTest,
     S16StereoToF32MonoFuzzTest,
@@ -420,6 +486,10 @@ vector<TestFuncs> g_testFuncs = {
     S32MonoToF32MonoFuzzTest,
     S32StereoToF32MonoFuzzTest,
     GetFormatHandlersFuzzTest,
+    MixS16VolumeFuzzTest,
+    MixS16WithoutVolumeFuzzTest,
+    MixS24VolumeFuzzTest,
+    F32StereoToS24StereoFuzzTest
 };
 } // namespace AudioStandard
 } // namesapce OHOS
