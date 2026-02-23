@@ -91,8 +91,6 @@ void AudioToolCalculateFuzzTest(const uint8_t* rawData, size_t size)
     AudioToolCalculate::SumAudioF32AbsPcm(pcmF32.data(), numSamples, channels, split);
 }
 
-
-
 } // namespace AudioStandard
 } // namesapce OHOS
 
