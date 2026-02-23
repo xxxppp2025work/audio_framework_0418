@@ -26,6 +26,7 @@
 #include "audio_source_type.h"
 #include "audio_ring_cache.h"
 #include "audio_thread_task.h"
+#include "audio_tool_calculate.h"
 using namespace std;
 
 namespace OHOS {
@@ -55,6 +56,57 @@ void AudioThreadTaskFuzzTest(const uint8_t* rawData, size_t size)
     audioThreadTask->Stop();
 }
 
+void AudioToolCalculateFuzzTest(const uint8_t* rawData, size_t size)
+{
+    if (rawData == nullptr || size < sizeof(int32_t)) {
+        return;
+    }
+ 
+    uint32_t numSamples = (rawData[0] + 1) * 100;
+    int32_t channels = (rawData[1] % 4) + 1;
+    size_t split = (rawData[2] % 4) + 1;
+ 
+    std::vector<int32_t> pcmS32(numSamples * channels);
+    for (size_t i = 0; i < pcmS32.size() && i < size; i++) {
+        pcmS32[i] = static_cast<int32_t>(rawData[i % size]) << 24;
+    }
+    AudioToolCalculate::SumAudioS32AbsPcm(pcmS32.data(), numSamples, channels, split);
+    AudioToolCalculate::SumAudioS32AbsPcm(nullptr, numSamples, channels, split);
+    AudioToolCalculate::SumAudioS32AbsPcm(pcmS32.data(), 0, channels, split);
+    AudioToolCalculate::SumAudioS32AbsPcm(pcmS32.data(), numSamples, 0, split);
+    AudioToolCalculate::SumAudioS32AbsPcm(pcmS32.data(), numSamples, channels, 0);
+ 
+    std::vector<int16_t> pcmS16(numSamples * channels);
+    for (size_t i = 0; i < pcmS16.size() && i < size; i++) {
+        pcmS16[i] = static_cast<int16_t>(rawData[i % size]) << 8;
+    }
+    AudioToolCalculate::SumAudioS16AbsPcm(pcmS16.data(), numSamples, channels, split);
+    AudioToolCalculate::SumAudioS16AbsPcm(nullptr, numSamples, channels, split);
+    AudioToolCalculate::SumAudioS16AbsPcm(pcmS16.data(), 0, channels, split);
+    AudioToolCalculate::SumAudioS16AbsPcm(pcmS16.data(), numSamples, 0, split);
+    AudioToolCalculate::SumAudioS16AbsPcm(pcmS16.data(), numSamples, channels, 0);
+ 
+    std::vector<uint8_t> pcmU8(numSamples * channels);
+    for (size_t i = 0; i < pcmU8.size() && i < size; i++) {
+        pcmU8[i] = rawData[i % size];
+    }
+    AudioToolCalculate::SumAudioU8AbsPcm(pcmU8.data(), numSamples, channels, split);
+    AudioToolCalculate::SumAudioU8AbsPcm(nullptr, numSamples, channels, split);
+    AudioToolCalculate::SumAudioU8AbsPcm(pcmU8.data(), 0, channels, split);
+    AudioToolCalculate::SumAudioU8AbsPcm(pcmU8.data(), numSamples, 0, split);
+    AudioToolCalculate::SumAudioU8AbsPcm(pcmU8.data(), numSamples, channels, 0);
+ 
+    std::vector<float> pcmF32(numSamples * channels);
+    for (size_t i = 0; i < pcmF32.size() && i < size; i++) {
+        pcmF32[i] = (rawData[i % size] - 128) / 128.0f;
+    }
+    AudioToolCalculate::SumAudioF32AbsPcm(pcmF32.data(), numSamples, channels, split);
+    AudioToolCalculate::SumAudioF32AbsPcm(nullptr, numSamples, channels, split);
+    AudioToolCalculate::SumAudioF32AbsPcm(pcmF32.data(), 0, channels, split);
+    AudioToolCalculate::SumAudioF32AbsPcm(pcmF32.data(), numSamples, 0, split);
+    AudioToolCalculate::SumAudioF32AbsPcm(pcmF32.data(), numSamples, channels, 0);
+}
+
 } // namespace AudioStandard
 } // namesapce OHOS
 
@@ -63,5 +115,6 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
     /* Run your code on data */
     OHOS::AudioStandard::AudioThreadTaskFuzzTest(data, size);
+    OHOS::AudioStandard::AudioToolCalculateFuzzTest(data, size);
     return 0;
-}zx
+}
