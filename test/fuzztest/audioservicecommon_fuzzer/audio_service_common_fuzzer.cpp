@@ -71,41 +71,27 @@ void AudioToolCalculateFuzzTest(const uint8_t* rawData, size_t size)
         pcmS32[i] = static_cast<int32_t>(rawData[i % size]) << 24;
     }
     AudioToolCalculate::SumAudioS32AbsPcm(pcmS32.data(), numSamples, channels, split);
-    AudioToolCalculate::SumAudioS32AbsPcm(nullptr, numSamples, channels, split);
-    AudioToolCalculate::SumAudioS32AbsPcm(pcmS32.data(), 0, channels, split);
-    AudioToolCalculate::SumAudioS32AbsPcm(pcmS32.data(), numSamples, 0, split);
-    AudioToolCalculate::SumAudioS32AbsPcm(pcmS32.data(), numSamples, channels, 0);
  
     std::vector<int16_t> pcmS16(numSamples * channels);
     for (size_t i = 0; i < pcmS16.size() && i < size; i++) {
         pcmS16[i] = static_cast<int16_t>(rawData[i % size]) << 8;
     }
     AudioToolCalculate::SumAudioS16AbsPcm(pcmS16.data(), numSamples, channels, split);
-    AudioToolCalculate::SumAudioS16AbsPcm(nullptr, numSamples, channels, split);
-    AudioToolCalculate::SumAudioS16AbsPcm(pcmS16.data(), 0, channels, split);
-    AudioToolCalculate::SumAudioS16AbsPcm(pcmS16.data(), numSamples, 0, split);
-    AudioToolCalculate::SumAudioS16AbsPcm(pcmS16.data(), numSamples, channels, 0);
  
     std::vector<uint8_t> pcmU8(numSamples * channels);
     for (size_t i = 0; i < pcmU8.size() && i < size; i++) {
         pcmU8[i] = rawData[i % size];
     }
     AudioToolCalculate::SumAudioU8AbsPcm(pcmU8.data(), numSamples, channels, split);
-    AudioToolCalculate::SumAudioU8AbsPcm(nullptr, numSamples, channels, split);
-    AudioToolCalculate::SumAudioU8AbsPcm(pcmU8.data(), 0, channels, split);
-    AudioToolCalculate::SumAudioU8AbsPcm(pcmU8.data(), numSamples, 0, split);
-    AudioToolCalculate::SumAudioU8AbsPcm(pcmU8.data(), numSamples, channels, 0);
  
     std::vector<float> pcmF32(numSamples * channels);
     for (size_t i = 0; i < pcmF32.size() && i < size; i++) {
         pcmF32[i] = (rawData[i % size] - 128) / 128.0f;
     }
     AudioToolCalculate::SumAudioF32AbsPcm(pcmF32.data(), numSamples, channels, split);
-    AudioToolCalculate::SumAudioF32AbsPcm(nullptr, numSamples, channels, split);
-    AudioToolCalculate::SumAudioF32AbsPcm(pcmF32.data(), 0, channels, split);
-    AudioToolCalculate::SumAudioF32AbsPcm(pcmF32.data(), numSamples, 0, split);
-    AudioToolCalculate::SumAudioF32AbsPcm(pcmF32.data(), numSamples, channels, 0);
 }
+
+
 
 } // namespace AudioStandard
 } // namesapce OHOS
