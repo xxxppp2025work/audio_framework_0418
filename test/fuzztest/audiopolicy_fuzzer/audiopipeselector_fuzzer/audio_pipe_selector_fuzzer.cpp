@@ -51,6 +51,10 @@ const uint32_t AUDIO_SAMPLE_FORMAT_COUNT = 5;
 const std::string PIPE_CHANNELS = "2";
 constexpr int32_t AUDIO_MODE_COUNT = static_cast<int32_t>(AudioMode::AUDIO_MODE_RECORD) + NUM_1;
 constexpr int32_t AUDIO_FLAG_COUNT = static_cast<int32_t>(AudioFlag::AUDIO_FLAG_MAX) + NUM_1;
+constexpr int32_t AUDIO_ENCODING_TYPE_COUNT = 2;
+constexpr int32_t AUDIO_CHANNEL_LAYOUT_COUNT = 20;
+constexpr int32_t AUDIO_SAMPLING_RATE_COUNT = 10;
+constexpr int32_t AUDIO_CHANNEL_FUZZ_COUNT = 7;
 
 typedef void (*TestFuncs)();
 
@@ -402,6 +406,50 @@ void UpdatePipeInfoFromStreamPropFuzzTest(FuzzedDataProvider& fdp)
     audioPipeSelector->UpdatePipeInfoFromStreamProp(streamDesc, streamPropInfo, info);
 }
 
+#ifdef MULTI_BUS_ENABLE
+void HandleFindBusPipeRecordModeFuzzTest(FuzzedDataProvider& fdp)
+{
+    // Test RECORD mode with busAddress in HandleFindBusPipe
+    AudioStreamInfo audioStreamInfo;
+    audioStreamInfo.encoding = static_cast<AudioEncodingType>(GetData<uint8_t>() % AUDIO_ENCODING_TYPE_COUNT);
+    audioStreamInfo.format = static_cast<AudioSampleFormat>(GetData<uint8_t>() % AUDIO_SAMPLE_FORMAT_COUNT);
+    audioStreamInfo.channels = static_cast<AudioChannel>(GetData<uint8_t>() % AUDIO_CHANNEL_FUZZ_COUNT);
+    audioStreamInfo.channelLayout = static_cast<AudioChannelLayout>(GetData<uint8_t>() % AUDIO_CHANNEL_LAYOUT_COUNT);
+    audioStreamInfo.samplingRate = static_cast<AudioSamplingRate>(GetData<uint8_t>() % AUDIO_SAMPLING_RATE_COUNT);
+
+    AudioModuleInfo moduleInfo;
+    moduleInfo.name = "test_mic";
+    moduleInfo.adapterName = "primary";
+
+    std::vector<std::shared_ptr<AudioPipeInfo>> newPipeInfoList;
+    auto pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->routeFlag_ = GetData<uint32_t>();
+    pipeInfo->adapterName_ = "primary";
+    pipeInfo->audioStreamInfo_ = audioStreamInfo;
+    pipeInfo->moduleInfo_ = moduleInfo;
+    PaProp paProp;
+    paProp.busAddress_ = "bus_" + std::to_string(GetData<uint8_t>());
+    pipeInfo->paProp_ = paProp;
+    newPipeInfoList.push_back(pipeInfo);
+
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->routeFlag_ = GetData<uint32_t>();
+    streamDesc->audioMode_ = AUDIO_MODE_RECORD;
+    streamDesc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
+    streamDesc->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_MIC;
+    streamDesc->newDeviceDescs_.front()->networkId_ = LOCAL_NETWORK_ID;
+    streamDesc->newDeviceDescs_.front()->busAddress_ = paProp.busAddress_;
+    streamDesc->streamInfo_.format = audioStreamInfo.format;
+    streamDesc->streamInfo_.samplingRate = audioStreamInfo.samplingRate;
+    streamDesc->streamInfo_.channels = audioStreamInfo.channels;
+    streamDesc->streamInfo_.channelLayout = audioStreamInfo.channelLayout;
+    streamDesc->streamInfo_.encoding = audioStreamInfo.encoding;
+
+    auto busPipeIter = newPipeInfoList.end();
+    AudioPipeSelector::GetPipeSelector()->HandleFindBusPipe({}, newPipeInfoList, streamDesc, busPipeIter);
+}
+#endif
+
 void IsPipeMatchFuzzTest(FuzzedDataProvider& fdp)
 {
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
@@ -419,6 +467,10 @@ void IsPipeMatchFuzzTest(FuzzedDataProvider& fdp)
     auto audioPipeSelector = AudioPipeSelector::GetPipeSelector();
     audioPipeSelector->IsPipeMatch(streamDesc, pipeInfo, adapterName);
 }
+
+#ifdef MULTI_BUS_ENABLE
+void HandleFindBusPipeRecordModeFuzzTest(FuzzedDataProvider& fdp);
+#endif
 
 void Test(FuzzedDataProvider& fdp)
 {

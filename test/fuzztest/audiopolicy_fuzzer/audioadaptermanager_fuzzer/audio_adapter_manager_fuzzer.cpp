@@ -695,6 +695,36 @@ void Test(FuzzedDataProvider& fdp)
     });
     func(fdp);
 }
+#ifdef MULTI_BUS_ENABLE
+void GetHdiSourceIdInfoFuzzTest(FuzzedDataProvider& fdp)
+{
+    // Test GetHdiSourceIdInfo with busAddress
+    AudioModuleInfo audioModuleInfo;
+    audioModuleInfo.className = fdp.PickValueInArray({"primary", "usb", "remote"});
+    audioModuleInfo.sourceType = fdp.PickValueInArray(
+        {"SOURCE_TYPE_MIC", "SOURCE_TYPE_WAKEUP", "SOURCE_TYPE_PLAYBACK_CAPTURE"});
+    audioModuleInfo.name = "test_module";
+    audioModuleInfo.busAddress = fdp.PickValueInArray(
+        {"", "bus_mic_01", "bus_mic_02", "bus_" + std::to_string(fdp.ConsumeUint8())});
+    
+    AudioAdapterManager audioAdapterManager;
+    std::string result = audioAdapterManager.GetHdiSourceIdInfo(audioModuleInfo);
+}
+
+void GetHdiSinkIdInfoFuzzTest(FuzzedDataProvider& fdp)
+{
+    // Test GetHdiSinkIdInfo with busAddress
+    AudioModuleInfo audioModuleInfo;
+    audioModuleInfo.className = fdp.PickValueInArray({"primary", "usb", "remote"});
+    audioModuleInfo.name = "test_module";
+    audioModuleInfo.busAddress = fdp.PickValueInArray(
+        {"", "bus_speaker_01", "bus_speaker_02", "bus_" + std::to_string(fdp.ConsumeUint8())});
+    
+    AudioAdapterManager audioAdapterManager;
+    std::string result = audioAdapterManager.GetHdiSinkIdInfo(audioModuleInfo);
+}
+#endif
+
 void Init()
 {
 }
