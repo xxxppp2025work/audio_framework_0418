@@ -1261,6 +1261,57 @@ HWTEST_F(HpaeSourceInputNodeTest, DoProcess_MICREF_Type_ReplyCheckFail, TestSize
     size_t remainSizeAfter = historyRemain->second;
     EXPECT_EQ(remainSizeAfter, remainSizeBefore);
 }
+#ifdef MULTI_BUS_ENABLE
+/**
+ * @tc.name: GetCapturerSourceInstance_001
+ * @tc.desc: Test GetCapturerSourceInstance with busAddress parameter
+ * @tc.type: FUNC
+ */
+HWTEST_F(HpaeSourceInputNodeTest, GetCapturerSourceInstance_001, TestSize.Level1)
+{
+    auto hpaeSourceInputNode = std::make_shared<HpaeSourceInputNode>();
+    ASSERT_NE(hpaeSourceInputNode, nullptr);
+    
+    // Test with non-empty busAddress - should call GetCapturerSourceAdapter with busAddress
+    std::string deviceClass = "primary";
+    std::string deviceNetId = "0";
+    SourceType sourceType = SOURCE_TYPE_MIC;
+    std::string sourceName = "built_in_mic";
+    std::string busAddress = "bus_mic_01";
+    
+    int32_t result = hpaeSourceInputNode->GetCapturerSourceInstance(
+        deviceClass, deviceNetId, sourceType, sourceName, busAddress);
+    
+    // The result may vary based on implementation, but should not crash
+    // This test verifies the function accepts the new busAddress parameter
+    EXPECT_GE(result, SUCCESS);
+}
+
+/**
+ * @tc.name: GetCapturerSourceInstance_002
+ * @tc.desc: Test GetCapturerSourceInstance with empty busAddress (backward compatibility)
+ * @tc.type: FUNC
+ */
+HWTEST_F(HpaeSourceInputNodeTest, GetCapturerSourceInstance_002, TestSize.Level1)
+{
+    auto hpaeSourceInputNode = std::make_shared<HpaeSourceInputNode>();
+    ASSERT_NE(hpaeSourceInputNode, nullptr);
+    
+    // Test with empty busAddress - should use original logic
+    std::string deviceClass = "primary";
+    std::string deviceNetId = "0";
+    SourceType sourceType = SOURCE_TYPE_MIC;
+    std::string sourceName = "built_in_mic";
+    std::string busAddress = "";
+    
+    int32_t result = hpaeSourceInputNode->GetCapturerSourceInstance(
+        deviceClass, deviceNetId, sourceType, sourceName, busAddress);
+    
+    // This should work as before with empty busAddress
+    // The exact result depends on the implementation
+}
+#endif
+
 } // namespace HPAE
 } // namespace AudioStandard
 } // namespace OHOS

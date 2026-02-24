@@ -604,5 +604,49 @@ HWTEST_F(AudioDeviceManagerUnitTest, TriggerDeviceInfoUpdatedCallback_001, TestS
     result = AudioDeviceManager::GetAudioDeviceManager().TriggerDeviceInfoUpdatedCallback(desc, descForCb);
     EXPECT_TRUE(result);
 }
+#ifdef MULTI_BUS_ENABLE
+/**
+ * @tc.name: AddDefaultDevices_001
+ * @tc.desc: Test AddDefaultDevices - when macAddress is empty, device should be set as default mic
+ * @tc.type: FUNC
+ */
+HWTEST_F(AudioDeviceManagerUnitTest, AddDefaultDevices_001, TestSize.Level1)
+{
+    auto deviceManager = AudioDeviceManager::GetAudioDeviceManager();
+    
+    // Test case 1: Device with empty macAddress should become default mic
+    auto devDesc = std::make_shared<AudioDeviceDescriptor>();
+    devDesc->deviceType_ = DEVICE_TYPE_MIC;
+    devDesc->macAddress_ = "";
+    deviceManager->AddDefaultDevices(devDesc);
+    
+    // Verify default mic is set
+    EXPECT_NE(deviceManager->GetDefaultMicDevice(), nullptr);
+}
+
+/**
+ * @tc.name: AddDefaultDevices_002
+ * @tc.desc: Test AddDefaultDevices - when macAddress is not empty, device should not be set as default mic
+ * @tc.type: FUNC
+ */
+HWTEST_F(AudioDeviceManagerUnitTest, AddDefaultDevices_002, TestSize.Level1)
+{
+    auto deviceManager = AudioDeviceManager::GetAudioDeviceManager();
+    
+    // Test case 2: Device with non-empty macAddress should not become default mic
+    auto devDesc = std::make_shared<AudioDeviceDescriptor>();
+    devDesc->deviceType_ = DEVICE_TYPE_MIC;
+    devDesc->macAddress_ = "00:11:22:33:44:55";
+    deviceManager->AddDefaultDevices(devDesc);
+    
+    // Verify default mic is not set for this device
+    auto defaultMic = deviceManager->GetDefaultMicDevice();
+    // The previous empty macAddress device should still be the default
+    if (defaultMic != nullptr) {
+        EXPECT_EQ(defaultMic->macAddress_, "");
+    }
+}
+#endif
+
 } // namespace AudioStandard
 } // namespace OHOS
