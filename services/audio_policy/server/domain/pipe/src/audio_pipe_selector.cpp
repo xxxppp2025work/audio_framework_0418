@@ -248,7 +248,12 @@ void AudioPipeSelector::HandleFindBusPipe(const std::vector<std::string> &busAdd
     auto findPipe = [&](std::vector<std::shared_ptr<AudioPipeInfo>> &pipeInfos, const auto &condition) {
                 return std::find_if(pipeInfos.begin(), pipeInfos.end(), condition);
     };
-    if (busAddresses.size() == 1) {
+    if (streamDesc->audioMode_ == AUDIO_MODE_RECORD) {
+        std::string streamDescAdapterName = GetAdapterNameByStreamDesc(streamDesc);
+        busPipeIter = findPipe(newPipeInfoList, [&](const std::shared_ptr<AudioPipeInfo> &newPipeInfo) {
+            return IsPipeMatch(streamDesc, newPipeInfo, streamDescAdapterName);
+        });
+    } else if (busAddresses.size() == 1) {
         // Vehicle system scenario enter.
         busPipeIter = findPipe(newPipeInfoList, [&busAddresses](const std::shared_ptr<AudioPipeInfo> &newPipeInfo) {
             return newPipeInfo->moduleInfo_.name == busAddresses[0];
@@ -804,6 +809,7 @@ void AudioPipeSelector::ConvertStreamDescToPipeInfo(std::shared_ptr<AudioStreamD
     info.moduleInfo_.lib = pipeInfoPtr->paProp_.lib_;
     info.moduleInfo_.role = pipeInfoPtr->paProp_.role_;
     info.moduleInfo_.name = pipeInfoPtr->paProp_.moduleName_;
+    info.moduleInfo_.busAddress = pipeInfoPtr->paProp_.busAddress_;
     info.moduleInfo_.adapterName = adapterInfoPtr->adapterName;
     info.moduleInfo_.className = adapterInfoPtr->adapterName;
     info.moduleInfo_.OpenMicSpeaker = configManager_.GetUpdateRouteSupport() ? "1" : "0";
@@ -1055,6 +1061,9 @@ bool AudioPipeSelector::IsPipeMatch(const std::shared_ptr<AudioStreamDescriptor>
 
     // Use networkId to distinguish multiple remote devices that may exist
     auto deviceDesc = streamDesc->GetMainNewDeviceDesc();
+#ifdef MULTI_BUS_ENABLE
+    CHECK_AND_RETURN_RET(deviceDesc != nullptr && pipeInfo->paProp_.busAddress_ != deviceDesc->busAddress_, true);
+#endif
     CHECK_AND_RETURN_RET(deviceDesc != nullptr && deviceDesc->networkId_ != LOCAL_NETWORK_ID, true);
 
     return pipeInfo->IsSameNetworkId(deviceDesc->networkId_);
