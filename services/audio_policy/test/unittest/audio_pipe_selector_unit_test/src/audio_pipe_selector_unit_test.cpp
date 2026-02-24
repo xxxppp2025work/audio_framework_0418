@@ -1787,6 +1787,100 @@ HWTEST_F(AudioPipeSelectorUnitTest, HandleFindBusPipe_002, TestSize.Level1)
 #endif
 
 /**
+ * @tc.name: HandleFindBusPipe_003
+ * @tc.desc: Test RECORD mode pipe selection - should use IsPipeMatch for device selection
+ * @tc.type: FUNC
+ */
+HWTEST_F(AudioPipeSelectorUnitTest, HandleFindBusPipe_003, TestSize.Level1)
+{
+    AudioStreamInfo audioStreamInfo;
+    audioStreamInfo.encoding = AudioEncodingType::ENCODING_PCM;
+    audioStreamInfo.format = AudioSampleFormat::SAMPLE_S16LE;
+    audioStreamInfo.channels = AudioChannel::STEREO;
+    audioStreamInfo.channelLayout = AudioChannelLayout::CH_LAYOUT_STEREO;
+    audioStreamInfo.samplingRate = AudioSamplingRate::SAMPLE_RATE_44100;
+
+    AudioModuleInfo moduleInfo;
+    moduleInfo.name = "primary_mic";
+    moduleInfo.adapterName = "primary";
+
+    std::vector<std::shared_ptr<AudioPipeInfo>> newPipeInfoList;
+    auto pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->routeFlag_ = AUDIO_INPUT_FLAG_NORMAL;
+    pipeInfo->adapterName_ = "primary";
+    pipeInfo->audioStreamInfo_ = audioStreamInfo;
+    pipeInfo->moduleInfo_ = moduleInfo;
+    PaProp paProp;
+    paProp.busAddress_ = "bus_mic_01";
+    pipeInfo->paProp_ = paProp;
+    newPipeInfoList.push_back(pipeInfo);
+
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->routeFlag_ = AUDIO_INPUT_FLAG_NORMAL;
+    streamDesc->audioMode_ = AUDIO_MODE_RECORD;
+    streamDesc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
+    streamDesc->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_MIC;
+    streamDesc->newDeviceDescs_.front()->networkId_ = LOCAL_NETWORK_ID;
+    streamDesc->newDeviceDescs_.front()->busAddress_ = "bus_mic_01";
+    streamDesc->streamInfo_.format = AudioSampleFormat::SAMPLE_S16LE;
+    streamDesc->streamInfo_.samplingRate = AudioSamplingRate::SAMPLE_RATE_44100;
+    streamDesc->streamInfo_.channels = AudioChannel::STEREO;
+    streamDesc->streamInfo_.channelLayout = AudioChannelLayout::CH_LAYOUT_STEREO;
+    streamDesc->streamInfo_.encoding = AudioEncodingType::ENCODING_PCM;
+
+    auto busPipeIter = newPipeInfoList.end();
+    AudioPipeSelector::GetPipeSelector()->HandleFindBusPipe({}, newPipeInfoList, streamDesc, busPipeIter);
+    EXPECT_NE(busPipeIter, newPipeInfoList.end());
+}
+
+/**
+ * @tc.name: HandleFindBusPipe_004
+ * @tc.desc: Test RECORD mode with non-matching busAddress - should not find pipe
+ * @tc.type: FUNC
+ */
+HWTEST_F(AudioPipeSelectorUnitTest, HandleFindBusPipe_004, TestSize.Level1)
+{
+    AudioStreamInfo audioStreamInfo;
+    audioStreamInfo.encoding = AudioEncodingType::ENCODING_PCM;
+    audioStreamInfo.format = AudioSampleFormat::SAMPLE_S16LE;
+    audioStreamInfo.channels = AudioChannel::STEREO;
+    audioStreamInfo.channelLayout = AudioChannelLayout::CH_LAYOUT_STEREO;
+    audioStreamInfo.samplingRate = AudioSamplingRate::SAMPLE_RATE_44100;
+
+    AudioModuleInfo moduleInfo;
+    moduleInfo.name = "primary_mic";
+    moduleInfo.adapterName = "primary";
+
+    std::vector<std::shared_ptr<AudioPipeInfo>> newPipeInfoList;
+    auto pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->routeFlag_ = AUDIO_INPUT_FLAG_NORMAL;
+    pipeInfo->adapterName_ = "primary";
+    pipeInfo->audioStreamInfo_ = audioStreamInfo;
+    pipeInfo->moduleInfo_ = moduleInfo;
+    PaProp paProp;
+    paProp.busAddress_ = "bus_mic_01";
+    pipeInfo->paProp_ = paProp;
+    newPipeInfoList.push_back(pipeInfo);
+
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->routeFlag_ = AUDIO_INPUT_FLAG_NORMAL;
+    streamDesc->audioMode_ = AUDIO_MODE_RECORD;
+    streamDesc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
+    streamDesc->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_MIC;
+    streamDesc->newDeviceDescs_.front()->networkId_ = LOCAL_NETWORK_ID;
+    streamDesc->newDeviceDescs_.front()->busAddress_ = "bus_mic_99";
+    streamDesc->streamInfo_.format = AudioSampleFormat::SAMPLE_S16LE;
+    streamDesc->streamInfo_.samplingRate = AudioSamplingRate::SAMPLE_RATE_44100;
+    streamDesc->streamInfo_.channels = AudioChannel::STEREO;
+    streamDesc->streamInfo_.channelLayout = AudioChannelLayout::CH_LAYOUT_STEREO;
+    streamDesc->streamInfo_.encoding = AudioEncodingType::ENCODING_PCM;
+
+    auto busPipeIter = newPipeInfoList.end();
+    AudioPipeSelector::GetPipeSelector()->HandleFindBusPipe({}, newPipeInfoList, streamDesc, busPipeIter);
+    EXPECT_EQ(busPipeIter, newPipeInfoList.end());
+}
+
+/**
 * @tc.name  : Test FindExistingPipe fast pipe condition - both conditions true
 * @tc.number: FindExistingPipe_001
 * @tc.desc  : Test when route is AUDIO_OUTPUT_FLAG_FAST AND stream count equals MAX_FAST_STREAM_COUNT.
