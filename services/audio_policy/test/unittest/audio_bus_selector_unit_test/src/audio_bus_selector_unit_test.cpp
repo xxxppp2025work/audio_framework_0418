@@ -230,6 +230,37 @@ HWTEST_F(AudioBusSelectorUnitTest, GetSinkNameByStreamId_002, TestSize.Level1)
     EXPECT_CALL(*audioPipeManagerMock, GetPipeList()).WillOnce(::testing::Return(pipeList));
     auto result = busSelector.GetSinkNameByStreamId(456);
     EXPECT_EQ(result, PORT_NONE);
+#ifdef MULTI_BUS_ENABLE
+/**
+ * @tc.name: GetBusAddressesByStreamDesc_006
+ * @tc.desc: Test GetBusAddressesByStreamDesc uses streamInfo.encoding for RECORD mode
+ * @tc.type: FUNC
+ */
+HWTEST_F(AudioBusSelectorUnitTest, GetBusAddressesByStreamDesc_006, TestSize.Level1)
+{
+    AudioBusSelector busSelector(AudioZoneService::GetInstance(), 
+        AudioPipeManager::GetPipeManager(), AudioPolicyConfigManager::GetInstance());
+    
+    auto streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->audioMode_ = AUDIO_MODE_RECORD;
+    streamDesc->rendererInfo_.streamUsage = StreamUsage::STREAM_USAGE_MEDIA;
+    // Test using streamInfo.encoding (new field)
+    streamDesc->streamInfo.encoding = AudioEncodingType::ENCODING_PCM;
+    
+    AudioZoneMix audioMix;
+    audioMix.streamUsages = {StreamUsage::STREAM_USAGE_MEDIA};
+    audioMix.encodingType = AudioEncodingType::ENCODING_PCM;
+    audioMix.deviceType = DEVICE_TYPE_NONE;
+    audioMix.deviceRole = DEVICE_ROLE_NONE;
+    audioMix.busAddress = "bus_record_01";
+    busSelector.audioMixMap_["primary"] = {audioMix};
+    
+    auto result = busSelector.GetBusAddressesByStreamDesc(streamDesc);
+    EXPECT_FALSE(result.empty());
+    EXPECT_EQ(result[0], "bus_record_01");
+}
+#endif
+
 }
 }
 }
