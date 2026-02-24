@@ -1434,5 +1434,96 @@ HWTEST_F(CapturerInServerSecondUnitTest, SetInMainThreadStateAndReportOverflow_0
     capturerInServer_->overFlowLogFlag_ = 30;
     capturerInServer_->ReportOverflowEvent();
 }
+
+/**
+ * @tc.name  : Test CapturerInServer.
+ * @tc.type  : FUNC
+ * @tc.number: ReportOverflowEvent_008.
+ * @tc.desc  : Test ReportOverflowEvent with time interval insufficient.
+ */
+HWTEST_F(CapturerInServerSecondUnitTest, ReportOverflowEvent_008, TestSize.Level1)
+{
+    AudioProcessConfig processConfig = GetInnerCapConfig();
+    std::weak_ptr<IStreamListener> streamListener;
+    auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
+    
+    auto now = std::chrono::system_clock::now();
+    auto nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count();
+    
+    capturerInServer_->lastOverflowTime_ = nowMs;
+    capturerInServer_->overFlowLogFlag_ = 100;
+    capturerInServer_->ReportOverflowEvent();
+    
+    EXPECT_TRUE(true);
+}
+
+/**
+ * @tc.name  : Test CapturerInServer.
+ * @tc.type  : FUNC
+ * @tc.number: ReportOverflowEvent_009.
+ * @tc.desc  : Test ReportOverflowEvent with reportCount = 0.
+ */
+HWTEST_F(CapturerInServerSecondUnitTest, ReportOverflowEvent_009, TestSize.Level1)
+{
+    AudioProcessConfig processConfig = GetInnerCapConfig();
+    std::weak_ptr<IStreamListener> streamListener;
+    auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
+    
+    auto now = std::chrono::system_clock::now();
+    auto nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count();
+    
+    capturerInServer_->lastOverflowTime_ = nowMs - 70000;
+    capturerInServer_->lastOverflowCount_ = 100;
+    capturerInServer_->overFlowLogFlag_ = 100;
+    capturerInServer_->ReportOverflowEvent();
+    
+    EXPECT_TRUE(true);
+}
+
+/**
+ * @tc.name  : Test CapturerInServer.
+ * @tc.type  : FUNC
+ * @tc.number: ReportOverflowEvent_010.
+ * @tc.desc  : Test ReportOverflowEvent with condition false.
+ */
+HWTEST_F(CapturerInServerSecondUnitTest, ReportOverflowEvent_010, TestSize.Level1)
+{
+    AudioProcessConfig processConfig = GetInnerCapConfig();
+    std::weak_ptr<IStreamListener> streamListener;
+    auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
+    
+    auto now = std::chrono::system_clock::now();
+    auto nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count();
+    
+    capturerInServer_->lastOverflowTime_ = nowMs;
+    capturerInServer_->lastOverflowCount_ = 100;
+    capturerInServer_->overFlowLogFlag_ = 100;
+    capturerInServer_->ReportOverflowEvent();
+    
+    EXPECT_TRUE(true);
+}
+
+/**
+ * @tc.name  : Test CapturerInServer.
+ * @tc.type  : FUNC
+ * @tc.number: ReportOverflowEvent_011.
+ * @tc.desc  : Test ReportOverflowEvent with insufficient time and zero count.
+ */
+HWTEST_F(CapturerInServerSecondUnitTest, ReportOverflowEvent_011, TestSize.Level1)
+{
+    AudioProcessConfig processConfig = GetInnerCapConfig();
+    std::weak_ptr<IStreamListener> streamListener;
+    auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
+    
+    auto now = std::chrono::system_clock::now();
+    auto nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count();
+    
+    capturerInServer_->lastOverflowTime_ = nowMs;
+    capturerInServer_->lastOverflowCount_ = 50;
+    capturerInServer_->overFlowLogFlag_ = 50;
+    capturerInServer_->ReportOverflowEvent();
+    
+    EXPECT_TRUE(true);
+}
 } // namespace AudioStandard
 } // namespace OHOS
