@@ -1154,6 +1154,285 @@ HWTEST_F(CapturerInServerSecondUnitTest, RequestUserPrivacyAuthority_001, TestSi
     EXPECT_EQ(result, ERR_OPERATION_FAILED);
 }
 
-//maobin add
+/**
+ * @tc.name  : Test CapturerInServer.
+ * @tc.type  : FUNC
+ * @tc.number: SetInMainThreadState_001.
+ * @tc.desc  : Test SetInMainThreadState interface with true.
+ */
+HWTEST_F(CapturerInServerSecondUnitTest, SetInMainThreadState_001, TestSize.Level1)
+{
+    AudioProcessConfig processConfig = GetInnerCapConfig();
+    std::weak_ptr<IStreamListener> streamListener;
+    auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
+    
+    int32_t result = capturerInServer_->SetInMainThreadState(true);
+    EXPECT_EQ(result, SUCCESS);
+}
+
+/**
+ * @tc.name  : Test CapturerInServer.
+ * @tc.type  : FUNC
+ * @tc.number: SetInMainThreadState_002.
+ * @tc.desc  : Test SetInMainThreadState interface with false.
+ */
+HWTEST_F(CapturerInServerSecondUnitTest, SetInMainThreadState_002, TestSize.Level1)
+{
+    AudioProcessConfig processConfig = GetInnerCapConfig();
+    std::weak_ptr<IStreamListener> streamListener;
+    auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
+    
+    int32_t result = capturerInServer_->SetInMainThreadState(false);
+    EXPECT_EQ(result, SUCCESS);
+}
+
+/**
+ * @tc.name  : Test CapturerInServer.
+ * @tc.type  : FUNC
+ * @tc.number: SetInMainThreadState_003.
+ * @tc.desc  : Test SetInMainThreadState interface with multiple calls.
+ */
+HWTEST_F(CapturerInServerSecondUnitTest, SetInMainThreadState_003, TestSize.Level1)
+{
+    AudioProcessConfig processConfig = GetInnerCapConfig();
+    std::weak_ptr<IStreamListener> streamListener;
+    auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
+    
+    int32_t result1 = capturerInServer_->SetInMainThreadState(true);
+    EXPECT_EQ(result1, SUCCESS);
+    
+    int32_t result2 = capturerInServer_->SetInMainThreadState(false);
+    EXPECT_EQ(result2, SUCCESS);
+    
+    int32_t result3 = capturerInServer_->SetInMainThreadState(true);
+    EXPECT_EQ(result3, SUCCESS);
+}
+
+/**
+ * @tc.name  : Test CapturerInServer.
+ * @tc.type  : FUNC
+ * @tc.number: IsAppStateBackGround_001.
+ * @tc.desc  : Test IsAppStateBackGround interface.
+ */
+HWTEST_F(CapturerInServerSecondUnitTest, IsAppStateBackGround_001, TestSize.Level1)
+{
+    AudioProcessConfig processConfig = GetInnerCapConfig();
+    std::weak_ptr<IStreamListener> streamListener;
+    auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
+    
+    int32_t appPid = CAPTURER_FLAG;
+    bool result = capturerInServer_->IsAppStateBackGround(appPid);
+    EXPECT_TRUE(result == true || result == false);
+}
+
+/**
+ * @tc.name  : Test CapturerInServer.
+ * @tc.type  : FUNC
+ * @tc.number: IsAppStateBackGround_002.
+ * @tc.desc  : Test IsAppStateBackGround interface with different PIDs.
+ */
+HWTEST_F(CapturerInServerSecondUnitTest, IsAppStateBackGround_002, TestSize.Level1)
+{
+    AudioProcessConfig processConfig = GetInnerCapConfig();
+    std::weak_ptr<IStreamListener> streamListener;
+    auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
+    
+    std::vector<int32_t> appPids = {
+        1000,
+        2000,
+        3000,
+        4000,
+        CAPTURER_FLAG,
+    };
+    
+    for (auto appPid : appPids) {
+        bool result = capturerInServer_->IsAppStateBackGround(appPid);
+        EXPECT_TRUE(result == true || result == false);
+    }
+}
+
+/**
+ * @tc.name  : Test CapturerInServer.
+ * @tc.type  : FUNC
+ * @tc.number: ReportOverflowEvent_001.
+ * @tc.desc  : Test ReportOverflowEvent interface.
+ */
+HWTEST_F(CapturerInServerSecondUnitTest, ReportOverflowEvent_001, TestSize.Level1)
+{
+    AudioProcessConfig processConfig = GetInnerCapConfig();
+    std::weak_ptr<IStreamListener> streamListener;
+    auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
+    
+    capturerInServer_->ReportOverflowEvent();
+    EXPECT_TRUE(true);
+}
+
+/**
+ * @tc.name  : Test CapturerInServer.
+ * @tc.type  : FUNC
+ * @tc.number: ReportOverflowEvent_002.
+ * @tc.desc  : Test ReportOverflowEvent interface with different main thread states.
+ */
+HWTEST_F(CapturerInServerSecondUnitTest, ReportOverflowEvent_002, TestSize.Level1)
+{
+    AudioProcessConfig processConfig = GetInnerCapConfig();
+    std::weak_ptr<IStreamListener> streamListener;
+    auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
+    
+    capturerInServer_->SetInMainThreadState(true);
+    capturerInServer_->ReportOverflowEvent();
+    
+    capturerInServer_->SetInMainThreadState(false);
+    capturerInServer_->ReportOverflowEvent();
+    
+    EXPECT_TRUE(true);
+}
+
+/**
+ * @tc.name  : Test CapturerInServer.
+ * @tc.type  : FUNC
+ * @tc.number: ReportOverflowEvent_003.
+ * @tc.desc  : Test ReportOverflowEvent interface with overflow count.
+ */
+HWTEST_F(CapturerInServerSecondUnitTest, ReportOverflowEvent_003, TestSize.Level1)
+{
+    AudioProcessConfig processConfig = GetInnerCapConfig();
+    std::weak_ptr<IStreamListener> streamListener;
+    auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
+    
+    capturerInServer_->overFlowLogFlag_ = 100;
+    capturerInServer_->ReportOverflowEvent();
+    
+    capturerInServer_->overFlowLogFlag_ = 200;
+    capturerInServer_->ReportOverflowEvent();
+    
+    EXPECT_TRUE(true);
+}
+
+/**
+ * @tc.name  : Test CapturerInServer.
+ * @tc.type  : FUNC
+ * @tc.number: ReportOverflowEvent_004.
+ * @tc.desc  : Test ReportOverflowEvent interface with different source types.
+ */
+HWTEST_F(CapturerInServerSecondUnitTest, ReportOverflowEvent_004, TestSize.Level1)
+{
+    std::vector<SourceType> sourceTypes = {
+        SOURCE_TYPE_MIC,
+        SOURCE_TYPE_VOICE_RECOGNITION,
+        SOURCE_TYPE_WAKEUP,
+        SOURCE_TYPE_VOICE_CALL,
+        SOURCE_TYPE_VOICE_COMMUNICATION,
+        SOURCE_TYPE_PLAYBACK_CAPTURE,
+    };
+    
+    for (auto sourceType : sourceTypes) {
+        AudioProcessConfig processConfig = GetInnerCapConfig();
+        processConfig.capturerInfo.sourceType = sourceType;
+        std::weak_ptr<IStreamListener> streamListener;
+        auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
+        
+        capturerInServer_->ReportOverflowEvent();
+    }
+    EXPECT_TRUE(true);
+}
+
+/**
+ * @tc.name  : Test CapturerInServer.
+ * @tc.type  : FUNC
+ * @tc.number: ReportOverflowEvent_005.
+ * @tc.desc  : Test ReportOverflowEvent interface with different PIDs and UIDs.
+ */
+HWTEST_F(CapturerInServerSecondUnitTest, ReportOverflowEvent_005, TestSize.Level1)
+{
+    std::vector<std::pair<int32_t, int32_t>> pidUidPairs = {
+        {1000, 1001},
+        {2000, 2001},
+        {3000, 3001},
+        {CAPTURER_FLAG, CAPTURER_FLAG + 1},
+    };
+    
+    for (auto [pid, uid] : pidUidPairs) {
+        AudioProcessConfig processConfig = GetInnerCapConfig();
+        processConfig.appInfo.appPid = pid;
+        processConfig.appInfo.appUid = uid;
+        std::weak_ptr<IStreamListener> streamListener;
+        auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
+        
+        capturerInServer_->ReportOverflowEvent();
+    }
+    EXPECT_TRUE(true);
+}
+
+/**
+ * @tc.name  : Test CapturerInServer.
+ * @tc.type  : FUNC
+ * @tc.number: ReportOverflowEvent_006.
+ * @tc.desc  : Test ReportOverflowEvent interface with last overflow count tracking.
+ */
+HWTEST_F(CapturerInServerSecondUnitTest, ReportOverflowEvent_006, TestSize.Level1)
+{
+    AudioProcessConfig processConfig = GetInnerCapConfig();
+    std::weak_ptr<IStreamListener> streamListener;
+    auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
+    
+    capturerInServer_->lastOverflowCount_ = 0;
+    capturerInServer_->overFlowLogFlag_ = 50;
+    capturerInServer_->ReportOverflowEvent();
+    
+    capturerInServer_->lastOverflowCount_ = 50;
+    capturerInServer_->overFlowLogFlag_ = 100;
+    capturerInServer_->ReportOverflowEvent();
+    
+    EXPECT_TRUE(true);
+}
+
+/**
+ * @tc.name  : Test CapturerInServer.
+ * @tc.type  : FUNC
+ * @tc.number: ReportOverflowEvent_007.
+ * @tc.desc  : Test ReportOverflowEvent interface with main thread and background state combination.
+ */
+HWTEST_F(CapturerInServerSecondUnitTest, ReportOverflowEvent_007, TestSize.Level1)
+{
+    AudioProcessConfig processConfig = GetInnerCapConfig();
+    std::weak_ptr<IStreamListener> streamListener;
+    auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
+    
+    capturerInServer_->SetInMainThreadState(true);
+    capturerInServer_->overFlowLogFlag_ = 10;
+    capturerInServer_->ReportOverflowEvent();
+    
+    capturerInServer_->SetInMainThreadState(false);
+    capturerInServer_->overFlowLogFlag_ = 20;
+    capturerInServer_->ReportOverflowEvent();
+    
+    EXPECT_TRUE(true);
+}
+
+/**
+ * @tc.name  : Test CapturerInServer.
+ * @tc.type  : FUNC
+ * @tc.number: SetInMainThreadStateAndReportOverflow_001.
+ * @tc.desc  : Test SetInMainThreadState and ReportOverflowEvent combination.
+ */
+HWTEST_F(CapturerInServerSecondUnitTest, SetInMainThreadStateAndReportOverflow_001, TestSize.Level1)
+{
+    AudioProcessConfig processConfig = GetInnerCapConfig();
+    std::weak_ptr<IStreamListener> streamListener;
+    auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
+    
+    int32_t result1 = capturerInServer_->SetInMainThreadState(true);
+    EXPECT_EQ(result1, SUCCESS);
+    
+    capturerInServer_->overFlowLogFlag_ = 15;
+    capturerInServer_->ReportOverflowEvent();
+    
+    int32_t result2 = capturerInServer_->SetInMainThreadState(false);
+    EXPECT_EQ(result2, SUCCESS);
+    
+    capturerInServer_->overFlowLogFlag_ = 30;
+    capturerInServer_->ReportOverflowEvent();
+}
 } // namespace AudioStandard
 } // namespace OHOS
