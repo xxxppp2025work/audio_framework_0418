@@ -184,7 +184,7 @@ void AudioZoneClientManager::SendZoneInterruptEvent(pid_t clientPid, int32_t zon
 }
 
 int32_t AudioZoneClientManager::SetSystemVolumeLevel(const pid_t clientPid, const int32_t zoneId,
-    const AudioVolumeType volumeType, const int32_t volumeLevel, const int32_t volumeFlag)
+    const DeviceType deviceType, const AudioVolumeType volumeType, const int32_t volumeLevel, const int32_t volumeFlag)
 {
     sptr<IStandardAudioZoneClient> client = nullptr;
     {
@@ -192,13 +192,13 @@ int32_t AudioZoneClientManager::SetSystemVolumeLevel(const pid_t clientPid, cons
         CHECK_AND_RETURN_RET(clients_.find(clientPid) != clients_.end(), ERROR);
         client = clients_[clientPid];
     }
-    AUDIO_DEBUG_LOG("set audio zone %{public}d volume %{public}d to client %{public}d",
-        zoneId, volumeLevel, clientPid);
-    return client->SetSystemVolume(zoneId, volumeType, volumeLevel, volumeFlag);
+    AUDIO_DEBUG_LOG("set audio zone %{public}d deviceType %{public}d volumeType %{public}d volume %{public}d 
+        to client %{public}d", zoneId, deviceType, volumeType, volumeLevel, clientPid);
+    return client->SetSystemVolume(zoneId, deviceType, volumeType, volumeLevel, volumeFlag);
 }
 
 int32_t AudioZoneClientManager::GetSystemVolumeLevel(const pid_t clientPid, const int32_t zoneId,
-    AudioVolumeType volumeType)
+    const DeviceType deviceType, AudioVolumeType volumeType)
 {
     sptr<IStandardAudioZoneClient> client = nullptr;
     {
@@ -209,12 +209,12 @@ int32_t AudioZoneClientManager::GetSystemVolumeLevel(const pid_t clientPid, cons
     AUDIO_DEBUG_LOG("get audio zone %{public}d volume from client %{public}d",
         zoneId, clientPid);
     float outVolume = 0.0f;
-    client->GetSystemVolume(zoneId, volumeType, outVolume);
+    client->GetSystemVolume(zoneId, deviceType, volumeType, outVolume);
     return static_cast<int32_t>(outVolume);
 }
 
 int32_t AudioZoneClientManager::SetSystemVolumeDegree(pid_t clientPid, int32_t zoneId,
-    AudioVolumeType volumeType, int32_t volumeDegree, int32_t volumeFlag)
+    const DeviceType deviceType, AudioVolumeType volumeType, int32_t volumeDegree, int32_t volumeFlag)
 {
     sptr<IStandardAudioZoneClient> client = nullptr;
     {
@@ -224,11 +224,11 @@ int32_t AudioZoneClientManager::SetSystemVolumeDegree(pid_t clientPid, int32_t z
     }
     AUDIO_DEBUG_LOG("set audio zone %{public}d volume %{public}d to client %{public}d",
         zoneId, volumeDegree, clientPid);
-    return client->SetSystemVolumeDegree(zoneId, volumeType, volumeDegree, volumeFlag);
+    return client->SetSystemVolumeDegree(zoneId, deviceType, volumeType, volumeDegree, volumeFlag);
 }
 
 int32_t AudioZoneClientManager::GetSystemVolumeDegree(pid_t clientPid, int32_t zoneId,
-    AudioVolumeType volumeType)
+    const DeviceType deviceType, AudioVolumeType volumeType)
 {
     sptr<IStandardAudioZoneClient> client = nullptr;
     {
@@ -239,8 +239,18 @@ int32_t AudioZoneClientManager::GetSystemVolumeDegree(pid_t clientPid, int32_t z
     AUDIO_DEBUG_LOG("get audio zone %{public}d volume from client %{public}d",
         zoneId, clientPid);
     int32_t outVolume = 0;
-    client->GetSystemVolumeDegree(zoneId, volumeType, outVolume);
+    client->GetSystemVolumeDegree(zoneId, deviceType, volumeType, outVolume);
     return outVolume;
+}
+
+void AudioZoneClientManager::SetSystemVolumeLevel(const ZoneVolumeEvent &event)
+{
+    std::lock_guard<std::mutex> lock(clientMutex_);
+    CHECK_AND_RETURN_LOG(clients_.find(event.clientPid) != clients_.end(),
+        "client %{public}d not register", event.clientPid);
+    sptr<IStandardAudioZoneClient> client = clients_[event.clientPid];
+    CHECK_AND_RETURN_LOG(client != nullptr, "client %{public}d is null", event.clientPid);
+    client->SetSystemVolume(event.deviceType, event.zoneId, event.volumeType, event.volumeLevel);
 }
 } // namespace AudioStandard
 } // namespace OHOS
