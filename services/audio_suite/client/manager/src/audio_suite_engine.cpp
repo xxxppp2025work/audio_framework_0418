@@ -50,7 +50,7 @@ AudioSuiteEngine::AudioSuiteEngine(AudioSuiteManagerCallback& callback)
     RegisterHandler(GET_OPTIONS, &AudioSuiteEngine::HandleGetOptions);
     RegisterHandler(SET_OPTIONS, &AudioSuiteEngine::HandleSetOptions);
 
-    AUDIO_INFO_LOG("AudioEditEngine Create");
+    AUDIO_INFO_LOG("AudioSuiteEngine Create");
 }
 
 AudioSuiteEngine::~AudioSuiteEngine()
