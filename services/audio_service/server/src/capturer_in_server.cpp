@@ -1016,6 +1016,8 @@ void CapturerInServer::NotifyVoIPStart(SourceType sourceType, int32_t uid)
     CHECK_AND_RETURN(callbackHandler_ != nullptr);
     callbackHandler_->SendCallbackEvent(NOTIFY_VOIP_START, uid);
 }
+
+//maobin add
 // LCOV_EXCL_STOP
 } // namespace AudioStandard
 } // namespace OHOS
