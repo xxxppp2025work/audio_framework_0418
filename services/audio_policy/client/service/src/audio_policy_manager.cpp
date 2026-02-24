@@ -1910,6 +1910,34 @@ bool AudioPolicyManager::IsAdaptiveSpatialRenderingEnabled(const std::string add
     return ret;
 }
 
+int32_t AudioPolicyManager::SetAdaptiveSpatialRenderingEnabled(
+    const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool enable)
+{
+    AUDIO_ERR_LOG("62034 enter AudioPolicyManager::IsAdaptiveSpatialRenderingEnabled");
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+    return gsp->SetAdaptiveSpatialRenderingEnabled(selectedAudioDevice, enable);
+}
+
+int32_t AudioPolicyManager::GetCurrentSpatialAudioSourceType()
+{
+    AUDIO_ERR_LOG("62034 enter AudioPolicyManager::GetCurrentSpatialAudioSourceType");
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+    int32_t ret = SPATIAL_AUDIO_SOURCE_TYPE_STEREO;
+    gsp->GetCurrentSpatialAudioSourceType(ret);
+    return ret;
+}
+
+bool AudioPolicyManager::IsAdaptiveSpatialRenderingEnabled(const std::string address)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, false, "audio policy manager proxy is NULL.");
+    bool ret = false;
+    gsp->IsAdaptiveSpatialRenderingEnabled(address, ret);
+    return ret;
+}
+
 bool AudioPolicyManager::IsHeadTrackingEnabled()
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
@@ -1944,7 +1972,7 @@ int32_t AudioPolicyManager::SetHeadTrackingEnabled(
 }
 
 int32_t AudioPolicyManager::RegisterSpatializationEnabledEventListener(
-    const std::shared_ptr<AudioSpatializationEnabledChangeCallback> &callback)
+    const std::shared_ptr<AudioSpatializationEnabledChangeCallback> &callback, bool isFromNearlink)
 {
     AUDIO_DEBUG_LOG("Start to register");
     CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is nullptr");
@@ -1960,7 +1988,7 @@ int32_t AudioPolicyManager::RegisterSpatializationEnabledEventListener(
 
     std::lock_guard<std::mutex> lockCbMap(callbackChangeInfos_[CALLBACK_SPATIALIZATION_ENABLED_CHANGE].mutex);
     if (audioPolicyClientStubCB_ != nullptr) {
-        audioPolicyClientStubCB_->AddSpatializationEnabledChangeCallback(callback);
+        audioPolicyClientStubCB_->AddSpatializationEnabledChangeCallback(callback, isFromNearlink);
         size_t callbackSize = audioPolicyClientStubCB_->GetSpatializationEnabledChangeCallbackSize();
         if (callbackSize == 1) {
             callbackChangeInfos_[CALLBACK_SPATIALIZATION_ENABLED_CHANGE].isEnable = true;
@@ -1999,7 +2027,7 @@ int32_t AudioPolicyManager::RegisterSpatializationEnabledForCurrentDeviceEventLi
 }
 
 int32_t AudioPolicyManager::RegisterHeadTrackingEnabledEventListener(
-    const std::shared_ptr<AudioHeadTrackingEnabledChangeCallback> &callback)
+    const std::shared_ptr<AudioHeadTrackingEnabledChangeCallback> &callback, bool isFromNearlink)
 {
     AUDIO_DEBUG_LOG("Start to register");
     CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is nullptr");
@@ -2015,7 +2043,7 @@ int32_t AudioPolicyManager::RegisterHeadTrackingEnabledEventListener(
 
     std::lock_guard<std::mutex> lockCbMap(callbackChangeInfos_[CALLBACK_HEAD_TRACKING_ENABLED_CHANGE].mutex);
     if (audioPolicyClientStubCB_ != nullptr) {
-        audioPolicyClientStubCB_->AddHeadTrackingEnabledChangeCallback(callback);
+        audioPolicyClientStubCB_->AddHeadTrackingEnabledChangeCallback(callback, isFromNearlink);
         size_t callbackSize = audioPolicyClientStubCB_->GetHeadTrackingEnabledChangeCallbacSize();
         if (callbackSize == 1) {
             callbackChangeInfos_[CALLBACK_HEAD_TRACKING_ENABLED_CHANGE].isEnable = true;
@@ -2070,6 +2098,62 @@ int32_t AudioPolicyManager::RegisterAdaptiveSpatialRenderingEnabledEventListener
         if (callbackSize == 1) {
             callbackChangeInfos_[CALLBACK_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE].isEnable = true;
             SetClientCallbacksEnable(CALLBACK_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE, true);
+        }
+    }
+    return SUCCESS;
+}
+
+int32_t AudioPolicyManager::RegisterAdaptiveSpatialRenderingEnabledEventListener(
+    const std::shared_ptr<AudioAdaptiveSpatialRenderingEnabledChangeCallback> &callback)
+{
+    AUDIO_DEBUG_LOG("Start to register");
+    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is nullptr");
+
+    if (!isAudioPolicyClientRegisted_) {
+        const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+        CHECK_AND_RETURN_RET_LOG(gsp != nullptr, -1, "audio policy manager proxy is NULL.");
+        int32_t ret = RegisterPolicyCallbackClientFunc(gsp);
+        if (ret != SUCCESS) {
+            return ret;
+        }
+    }
+
+    std::lock_guard<std::mutex> lockCbMap(
+        callbackChangeInfos_[CALLBACK_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE].mutex);
+    if (audioPolicyClientStubCB_ != nullptr) {
+        audioPolicyClientStubCB_->AddAdaptiveSpatialRenderingEnabledChangeCallback(callback);
+        size_t callbackSize = audioPolicyClientStubCB_->GetAdaptiveSpatialRenderingEnabledChangeCallbackSize();
+        if (callbackSize == 1) {
+            callbackChangeInfos_[CALLBACK_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE].isEnable = true;
+            SetClientCallbacksEnable(CALLBACK_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE, true);
+        }
+    }
+    return SUCCESS;
+}
+
+int32_t AudioPolicyManager::RegisterSpatialAudioSourceTypeEventListener(
+    const std::shared_ptr<AudioSpatialAudioSourceTypeChangeCallback> &callback)
+{
+    AUDIO_DEBUG_LOG("Start to register");
+    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is nullptr");
+
+    if (!isAudioPolicyClientRegisted_) {
+        const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+        CHECK_AND_RETURN_RET_LOG(gsp != nullptr, -1, "audio policy manager proxy is NULL.");
+        int32_t ret = RegisterPolicyCallbackClientFunc(gsp);
+        if (ret != SUCCESS) {
+            return ret;
+        }
+    }
+
+    std::lock_guard<std::mutex> lockCbMap(
+        callbackChangeInfos_[CALLBACK_SPATIAL_AUDIO_SOURCE_TYPE_CHANGE].mutex);
+    if (audioPolicyClientStubCB_ != nullptr) {
+        audioPolicyClientStubCB_->AddSpatialAudioSourceTypeChangeCallback(callback);
+        size_t callbackSize = audioPolicyClientStubCB_->GetCurrentSpatialAudioSourceTypeChangeCallbackSize();
+        if (callbackSize == 1) {
+            callbackChangeInfos_[CALLBACK_SPATIAL_AUDIO_SOURCE_TYPE_CHANGE].isEnable = true;
+            SetClientCallbacksEnable(CALLBACK_SPATIAL_AUDIO_SOURCE_TYPE_CHANGE, true);
         }
     }
     return SUCCESS;
@@ -2141,6 +2225,36 @@ int32_t AudioPolicyManager::UnregisterAdaptiveSpatialRenderingEnabledEventListen
         if (audioPolicyClientStubCB_->GetAdaptiveSpatialRenderingEnabledChangeCallbackSize() == 0) {
             callbackChangeInfos_[CALLBACK_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE].isEnable = false;
             SetClientCallbacksEnable(CALLBACK_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE, false);
+        }
+    }
+    return SUCCESS;
+}
+
+int32_t AudioPolicyManager::UnregisterAdaptiveSpatialRenderingEnabledEventListener()
+{
+    AUDIO_DEBUG_LOG("Start to unregister");
+    std::lock_guard<std::mutex> lockCbMap(
+        callbackChangeInfos_[CALLBACK_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE].mutex);
+    if (audioPolicyClientStubCB_ != nullptr) {
+        audioPolicyClientStubCB_->RemoveAdaptiveSpatialRenderingEnabledChangeCallback();
+        if (audioPolicyClientStubCB_->GetAdaptiveSpatialRenderingEnabledChangeCallbackSize() == 0) {
+            callbackChangeInfos_[CALLBACK_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE].isEnable = false;
+            SetClientCallbacksEnable(CALLBACK_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE, false);
+        }
+    }
+    return SUCCESS;
+}
+
+int32_t AudioPolicyManager::UnregisterSpatialAudioSourceTypeEventListener()
+{
+    AUDIO_DEBUG_LOG("Start to unregister");
+    std::lock_guard<std::mutex> lockCbMap(
+        callbackChangeInfos_[CALLBACK_SPATIAL_AUDIO_SOURCE_TYPE_CHANGE].mutex);
+    if (audioPolicyClientStubCB_ != nullptr) {
+        audioPolicyClientStubCB_->RemoveSpatialAudioSourceTypeChangeCallback();
+        if (audioPolicyClientStubCB_->GetCurrentSpatialAudioSourceTypeChangeCallbackSize() == 0) {
+            callbackChangeInfos_[CALLBACK_SPATIAL_AUDIO_SOURCE_TYPE_CHANGE].isEnable = false;
+            SetClientCallbacksEnable(CALLBACK_SPATIAL_AUDIO_SOURCE_TYPE_CHANGE, false);
         }
     }
     return SUCCESS;

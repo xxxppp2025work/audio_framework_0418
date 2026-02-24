@@ -81,6 +81,21 @@ bool AudioSpatializationManager::IsAdaptiveSpatialRenderingEnabled(
     return AudioPolicyManager::GetInstance().IsAdaptiveSpatialRenderingEnabled(selectedAudioDevice->macAddress_);
 }
 
+int32_t AudioSpatializationManager::SetAdaptiveSpatialRenderingEnabled(
+    const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool enable)
+{
+    AUDIO_ERR_LOG("62034 enter AudioSpatializationManager SetAdaptiveSpatialRenderingEnabled");
+    return AudioPolicyManager::GetInstance().SetAdaptiveSpatialRenderingEnabled(selectedAudioDevice, enable);
+}
+
+bool AudioSpatializationManager::IsAdaptiveSpatialRenderingEnabled(
+    const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice)
+{
+    AUDIO_ERR_LOG("62034 enter AudioSpatializationManager IsAdaptiveSpatialRenderingEnabled");
+    CHECK_AND_RETURN_RET_LOG(selectedAudioDevice != nullptr, false, "selectedAudioDevice is nullptr");
+    return AudioPolicyManager::GetInstance().IsAdaptiveSpatialRenderingEnabled(selectedAudioDevice->macAddress_);
+}
+
 bool AudioSpatializationManager::IsHeadTrackingEnabled()
 {
     return AudioPolicyManager::GetInstance().IsHeadTrackingEnabled();
@@ -107,13 +122,15 @@ int32_t AudioSpatializationManager::SetHeadTrackingEnabled(
 int32_t AudioSpatializationManager::RegisterSpatializationEnabledEventListener(
     const std::shared_ptr<AudioSpatializationEnabledChangeCallback> &callback)
 {
+    AUDIO_ERR_LOG("62034 enter AudioSpatializationManager RegisterSpatializationEnabledEventListener");
     CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is null");
-    return AudioPolicyManager::GetInstance().RegisterSpatializationEnabledEventListener(callback);
+    return AudioPolicyManager::GetInstance().RegisterSpatializationEnabledEventListener(callback, true);
 }
 
 int32_t AudioSpatializationManager::RegisterSpatializationEnabledForCurrentDeviceEventListener(
     const std::shared_ptr<AudioSpatializationEnabledChangeForCurrentDeviceCallback> &callback)
 {
+    AUDIO_ERR_LOG("62034 enter AudioSpatializationManager RegisterSpatializationEnabledForCurrentDeviceEventListener");
     CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is null");
     return AudioPolicyManager::GetInstance().RegisterSpatializationEnabledForCurrentDeviceEventListener(callback);
 }
@@ -121,8 +138,24 @@ int32_t AudioSpatializationManager::RegisterSpatializationEnabledForCurrentDevic
 int32_t AudioSpatializationManager::RegisterHeadTrackingEnabledEventListener(
     const std::shared_ptr<AudioHeadTrackingEnabledChangeCallback> &callback)
 {
+    AUDIO_ERR_LOG("62034 enter AudioSpatializationManager RegisterHeadTrackingEnabledEventListener");
     CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is null");
-    return AudioPolicyManager::GetInstance().RegisterHeadTrackingEnabledEventListener(callback);
+    return AudioPolicyManager::GetInstance().RegisterHeadTrackingEnabledEventListener(callback, true);
+}
+
+int32_t AudioSpatializationManager::RegisterAdaptiveSpatialRenderingEnabledEventListener(
+    const std::shared_ptr<AudioAdaptiveSpatialRenderingEnabledChangeCallback> &callback)
+{
+    AUDIO_ERR_LOG("62034 enter AudioSpatializationManager RegisterAdaptiveSpatialRenderingEnabledEventListener");
+    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is null");
+    return AudioPolicyManager::GetInstance().RegisterAdaptiveSpatialRenderingEnabledEventListener(callback);
+}
+
+int32_t AudioSpatializationManager::RegisterSpatialAudioSourceTypeEventListener(const std::shared_ptr<AudioSpatialAudioSourceTypeChangeCallback> &callback)
+{
+    AUDIO_ERR_LOG("62034 enter AudioSpatializationManager RegisterSpatialAudioSourceTypeEventListener");
+    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is null");
+    return AudioPolicyManager::GetInstance().RegisterSpatialAudioSourceTypeEventListener(callback);
 }
 
 int32_t AudioSpatializationManager::RegisterAdaptiveSpatialRenderingEnabledEventListener(
@@ -152,6 +185,18 @@ int32_t AudioSpatializationManager::UnregisterAdaptiveSpatialRenderingEnabledEve
     return AudioPolicyManager::GetInstance().UnregisterAdaptiveSpatialRenderingEnabledEventListener();
 }
 
+int32_t AudioSpatializationManager::UnregisterAdaptiveSpatialRenderingEnabledEventListener()
+{
+    AUDIO_ERR_LOG("62034 enter AudioSpatializationManager UnregisterAdaptiveSpatialRenderingEnabledEventListener");
+    return AudioPolicyManager::GetInstance().UnregisterAdaptiveSpatialRenderingEnabledEventListener();
+}
+
+int32_t AudioSpatializationManager::UnregisterSpatialAudioSourceTypeEventListener()
+{
+    AUDIO_ERR_LOG("62034 enter AudioSpatializationManager UnregisterSpatialAudioSourceTypeEventListener");
+    return AudioPolicyManager::GetInstance().UnregisterSpatialAudioSourceTypeEventListener();
+}
+
 bool AudioSpatializationManager::IsSpatializationSupported()
 {
     return AudioPolicyManager::GetInstance().IsSpatializationSupported();
@@ -161,6 +206,7 @@ bool AudioSpatializationManager::IsSpatializationSupportedForDevice(
     const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice)
 {
     CHECK_AND_RETURN_RET_LOG(selectedAudioDevice != nullptr, false, "selectedAudioDevice is nullptr");
+    AUDIO_ERR_LOG("62034 enter AudioSpatializationService::IsSpatializationSupportedForDevice, address: %{public}s", selectedAudioDevice->macAddress_.c_str());
     return AudioPolicyManager::GetInstance().IsSpatializationSupportedForDevice(selectedAudioDevice->macAddress_);
 }
 
@@ -206,6 +252,12 @@ int32_t AudioSpatializationManager::RegisterHeadTrackingDataRequestedEventListen
 int32_t AudioSpatializationManager::UnregisterHeadTrackingDataRequestedEventListener(const std::string &macAddress)
 {
     return AudioPolicyManager::GetInstance().UnregisterHeadTrackingDataRequestedEventListener(macAddress);
+}
+
+int32_t AudioSpatializationManager:: GetCurrentSpatialAudioSourceType()
+{
+    AUDIO_ERR_LOG("62034 enter AudioSpatializationManager GetCurrentSpatialAudioSourceType");
+    return AudioPolicyManager::GetInstance().GetCurrentSpatialAudioSourceType();
 }
 } // namespace AudioStandard
 } // namespace OHOS
