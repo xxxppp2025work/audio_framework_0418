@@ -21,6 +21,7 @@
 namespace OHOS {
 namespace AudioStandard {
 
+
 class AudioCombineDenoisingManager {
 public:
     AudioCombineDenoisingManager() = default;
