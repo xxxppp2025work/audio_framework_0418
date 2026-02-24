@@ -1141,11 +1141,6 @@ bool OHAudioBufferBase::GetStaticMode()
     return basicBufferInfo_->isStatic.load();
 }
 
-std::shared_ptr<AudioSharedMemory> OHAudioBufferBase::GetSharedMem()
-{
-    return dataMem_;
-}
-
 void OHAudioBufferBase::IncreaseBufferEndCallbackSendTimes()
 {
     CHECK_AND_RETURN_LOG(GetStaticMode(), "Not in static mode");
@@ -1200,6 +1195,20 @@ bool OHAudioBufferBase::IsFirstFrame()
 {
     CHECK_AND_RETURN_RET_LOG(GetStaticMode(), false, "Not in static mode");
     return basicBufferInfo_->isFirstFrame;
+}
+
+void OHAudioBufferBase::SetStaticPlayPosition(int64_t curLoopTimes, size_t curStaticDataPos)
+{
+    CHECK_AND_RETURN_LOG(GetStaticMode(), "Not in static mode");
+    basicBufferInfo_->currentLoopTimes.store(curLoopTimes);
+    basicBufferInfo_->curStaticDataPos.store(curStaticDataPos);
+}
+
+void OHAudioBufferBase::GetStaticPlayPosition(int64_t &curLoopTimes, size_t &curStaticDataPos)
+{
+    CHECK_AND_RETURN_LOG(GetStaticMode(), "Not in static mode");
+    curLoopTimes = basicBufferInfo_->currentLoopTimes.load();
+    curStaticDataPos = basicBufferInfo_->curStaticDataPos.load();
 }
 
 // In Static mode, we cannot perceive the frozen state of the client. When the client is not frozen,
