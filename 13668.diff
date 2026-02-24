@@ -1,0 +1,2232 @@
+diff --git a/frameworks/js/napi/audiomanager/callback/napi_audio_spatialization_manager_callback.cpp b/frameworks/js/napi/audiomanager/callback/napi_audio_spatialization_manager_callback.cpp
+index 19efccbce95f922576104411d63f98e3c414a469..37a6ed44a30d7bdc628094813839d47aa3d354c6 100644
+--- a/frameworks/js/napi/audiomanager/callback/napi_audio_spatialization_manager_callback.cpp
++++ b/frameworks/js/napi/audiomanager/callback/napi_audio_spatialization_manager_callback.cpp
+@@ -850,5 +850,170 @@ void NapiAdaptiveSpatialRenderingEnabledChangeCallback::OnJsCallbackAdaptiveSpat
+     napi_acquire_threadsafe_function(amAdaptiveSpatialRenderingTsfn_);
+     napi_call_threadsafe_function(amAdaptiveSpatialRenderingTsfn_, event, napi_tsfn_blocking);
+ }
++
++NapiEffectModeChangeCallback::NapiEffectModeChangeCallback(
++    napi_env env) : env_(env)
++{
++    AUDIO_DEBUG_LOG("NapiEffectModeChangeCallback: instance create");
++}
++
++NapiEffectModeChangeCallback::~NapiEffectModeChangeCallback()
++{
++    if (regAmEffectModeTsfn_) {
++        napi_release_threadsafe_function(amEffectModeTsfn_, napi_tsfn_abort);
++    }
++    AUDIO_DEBUG_LOG("NapiEffectModeChangeCallback: instance destroy");
++}
++
++void NapiEffectModeChangeCallback::SaveEffectModeChangeCallbackReference(
++    napi_value args)
++{
++    std::lock_guard<std::mutex> lock(mutex_);
++    napi_ref callback = nullptr;
++    const int32_t refCount = ARGS_ONE;
++
++    std::string taskName = "NapiEffectModeChangeCallback::destroy";
++    for (auto it = effectModeChangeCbList_.begin();
++        it != effectModeChangeCbList_.end(); ++it) {
++        bool isSameCallback = NapiAudioManagerCallback::IsSameCallback(env_, args, (*it)->cb_);
++        CHECK_AND_RETURN_LOG(!isSameCallback, "SaveCallbackReference: spatialization manager has same callback");
++    }
++
++    napi_status status = napi_create_reference(env_, args, refCount, &callback);
++    CHECK_AND_RETURN_LOG(status == napi_ok && callback != nullptr,
++        "NapiEffectModeChangeCallback: creating reference for callback fail");
++
++    std::shared_ptr<AutoRef> cb = std::make_shared<AutoRef>(env_, callback, taskName);
++    CHECK_AND_RETURN_LOG(cb != nullptr,
++        "NapiEffectModeChangeCallback: creating callback failed");
++
++    effectModeChangeCbList_.push_back(cb);
++}
++
++void NapiEffectModeChangeCallback::CreateEffectModeTsfn(napi_env env)
++{
++    regAmEffectModeTsfn_ = true;
++    napi_value cbName;
++    std::string callbackName = "AudioEffectMode";
++    napi_create_string_utf8(env, callbackName.c_str(), callbackName.length(), &cbName);
++    napi_create_threadsafe_function(env, nullptr, nullptr, cbName, 0, 1, nullptr,
++        EffectModeTsfnFinalize, nullptr, SafeJsCallbackEffectModeWork,
++        &amEffectModeTsfn_);
++}
++
++bool NapiEffectModeChangeCallback::GetEffectModeTsfnFlag()
++{
++    return regAmEffectModeTsfn_;
++}
++
++void NapiEffectModeChangeCallback::RemoveEffectModeChangeCallbackReference(
++    napi_env env, napi_value args)
++{
++    std::lock_guard<std::mutex> lock(mutex_);
++    for (auto it = effectModeChangeCbList_.begin();
++        it != effectModeChangeCbList_.end(); ++it) {
++        bool isSameCallback = NapiAudioManagerCallback::IsSameCallback(env_, args, (*it)->cb_);
++        if (isSameCallback) {
++            AUDIO_INFO_LOG("RemoveEffectModeChangeCallback: find js callback, delete it");
++            napi_delete_reference(env, (*it)->cb_);
++            (*it)->cb_ = nullptr;
++            effectModeChangeCbList_.erase(it);
++            return;
++        }
++    }
++    AUDIO_INFO_LOG("RemoveEffectModeChangeCallbackReference: js callback no find");
++}
++
++void NapiEffectModeChangeCallback::RemoveAllEffectModeChangeCallbackReference(
++    )
++{
++    std::lock_guard<std::mutex> lock(mutex_);
++    for (auto it = effectModeChangeCbList_.begin();
++        it != effectModeChangeCbList_.end(); ++it) {
++        napi_delete_reference(env_, (*it)->cb_);
++        (*it)->cb_ = nullptr;
++    }
++    effectModeChangeCbList_.clear();
++    AUDIO_INFO_LOG("RemoveAllEffectModeChangeCallbackReference: remove all js callbacks success");
++}
++
++int32_t NapiEffectModeChangeCallback::GetEffectModeChangeCbListSize()
++{
++    std::lock_guard<std::mutex> lock(mutex_);
++    return effectModeChangeCbList_.size();
++}
++
++void NapiEffectModeChangeCallback::OnEffectModeChange(const SpatialAudioSourceType &mode)
++{
++    AUDIO_INFO_LOG("OnEffectModeChange by the specified device entered");
++    std::lock_guard<std::mutex> lock(mutex_);
++    for (auto it = effectModeChangeCbList_.begin();
++        it != effectModeChangeCbList_.end(); it++) {
++        std::unique_ptr<AudioEffectModeJsCallback> cb =
++            std::make_unique<AudioEffectModeJsCallback>();
++        CHECK_AND_RETURN_LOG(cb != nullptr, "No memory!!");
++        cb->callback = (*it);
++        cb->mode = mode;
++        OnJsCallbackEffectMode(cb);
++    }
++
++    return;
++}
++
++void NapiEffectModeChangeCallback::SafeJsCallbackEffectModeWork(
++    napi_env env, napi_value js_cb, void *context, void *data)
++{
++    AudioEffectModeJsCallback *event =
++        reinterpret_cast<AudioEffectModeJsCallback *>(data);
++    CHECK_AND_RETURN_LOG((event != nullptr) && (event->callback != nullptr),
++        "OnJsCallbackEffectMode: no memory");
++    std::shared_ptr<AudioEffectModeJsCallback> safeContext(
++        static_cast<AudioEffectModeJsCallback*>(data),
++        [](AudioEffectModeJsCallback *ptr) {
++            delete ptr;
++    });
++    napi_ref callback = event->callback->cb_;
++    napi_handle_scope scope = nullptr;
++    napi_open_handle_scope(env, &scope);
++    CHECK_AND_RETURN_LOG(scope != nullptr, "scope is nullptr");
++    AUDIO_INFO_LOG("SafeJsCallbackEffectModeWork: safe js callback working.");
++
++    do {
++        napi_value jsCallback = nullptr;
++        napi_status nstatus = napi_get_reference_value(env, callback, &jsCallback);
++        CHECK_AND_BREAK_LOG(nstatus == napi_ok && jsCallback != nullptr, "callback get reference value fail");
++        napi_value args[ARGS_ONE] = { nullptr };
++        const size_t argCount = ARGS_ONE;
++        napi_value result = nullptr;
++
++        NapiParamUtils::SetValueInt32(env, event->mode, args[PARAM0]);
++        CHECK_AND_BREAK_LOG(nstatus == napi_ok && args[PARAM0] != nullptr, "fail to convert to jsobj");
++        
++        nstatus = napi_call_function(env, nullptr, jsCallback, argCount, args, &result);
++        CHECK_AND_BREAK_LOG(nstatus == napi_ok, "Fail to call effect mode change callback");
++    } while (0);
++    napi_close_handle_scope(env, scope);
++}
++
++void NapiEffectModeChangeCallback::EffectModeTsfnFinalize(
++    napi_env env, void *data, void *hint)
++{
++    AUDIO_INFO_LOG("AdaptiveSpatialRenderingEnabledTsfnFinalize: safe thread resource release.");
++}
++
++void NapiEffectModeChangeCallback::OnJsCallbackEffectMode(
++    std::unique_ptr<AudioEffectModeJsCallback> &jsCb)
++{
++    if (jsCb.get() == nullptr) {
++        AUDIO_ERR_LOG("OnJsCallbackEffectMode: jsCb.get() is null");
++        return;
++    }
++
++    AudioEffectModeJsCallback *event = jsCb.release();
++    CHECK_AND_RETURN_LOG((event != nullptr) && (event->callback != nullptr), "event is nullptr.");
++
++    napi_acquire_threadsafe_function(amEffectModeTsfn_);
++    napi_call_threadsafe_function(amEffectModeTsfn_, event, napi_tsfn_blocking);
++}
+ } // namespace AudioStandard
+ } // namespace OHOS
+\ No newline at end of file
+diff --git a/frameworks/js/napi/audiomanager/callback/napi_audio_spatialization_manager_callback.h b/frameworks/js/napi/audiomanager/callback/napi_audio_spatialization_manager_callback.h
+index 664ac48c4048aaea32d3860e251e6b8d8f4c148a..87bb3d87df7b4c0033450bac19885b2a1242f03d 100644
+--- a/frameworks/js/napi/audiomanager/callback/napi_audio_spatialization_manager_callback.h
++++ b/frameworks/js/napi/audiomanager/callback/napi_audio_spatialization_manager_callback.h
+@@ -177,6 +177,41 @@ private:
+     bool regAmAdaptiveSpatialRenderingTsfn_ = false;
+     napi_threadsafe_function amAdaptiveSpatialRenderingTsfn_ = nullptr;
+ };
++
++class NapiEffectModeChangeCallback :
++    public AudioEffectModeChangeCallback {
++public:
++    explicit NapiEffectModeChangeCallback(napi_env env);
++    virtual ~NapiEffectModeChangeCallback();
++    void SaveEffectModeChangeCallbackReference(napi_value args);
++    void RemoveEffectModeChangeCallbackReference(
++        napi_env env, napi_value args);
++    void RemoveAllEffectModeChangeCallbackReference();
++    int32_t GetEffectModeChangeCbListSize();
++    void OnEffectModeChange(const SpatialAudioSourceType &mode) override;
++    void CreateEffectModeTsfn(napi_env env);
++    bool GetEffectModeTsfnFlag();
++
++private:
++    struct AudioEffectModeJsCallback {
++        std::shared_ptr<AutoRef> callback = nullptr;
++        std::string callbackName = "unknown";
++        SpatialAudioSourceType mode;
++    };
++
++    void OnJsCallbackEffectMode(
++        std::unique_ptr<AudioEffectModeJsCallback> &jsCb);
++    static void SafeJsCallbackEffectModeWork(
++        napi_env env, napi_value js_cb, void *context, void *data);
++    static void EffectModeTsfnFinalize(
++        napi_env env, void *data, void *hint);
++
++    std::mutex mutex_;
++    napi_env env_ = nullptr;
++    std::list<std::shared_ptr<AutoRef>> effectModeChangeCbList_;
++    bool regAmEffectModeTsfn_ = false;
++    napi_threadsafe_function amEffectModeTsfn_ = nullptr;
++};
+ } // namespace AudioStandard
+ } // namespace OHOS
+ #endif /* AUDIO_SPATIALIZATION_MANAGER_CALLBACK_NAPI_H */
+\ No newline at end of file
+diff --git a/frameworks/js/napi/audiomanager/napi_audio_spatialization_manager.cpp b/frameworks/js/napi/audiomanager/napi_audio_spatialization_manager.cpp
+index c3439b38038052b18c8948f1522cae76a777f06a..3b24e82bd206de5854fca73cac0b3d6fc2f8ad7c 100644
+--- a/frameworks/js/napi/audiomanager/napi_audio_spatialization_manager.cpp
++++ b/frameworks/js/napi/audiomanager/napi_audio_spatialization_manager.cpp
+@@ -174,6 +174,9 @@ napi_value NapiAudioSpatializationManager::Init(napi_env env, napi_value exports
+             OnAdaptiveSpatialRenderingEnabledChangeForAnyDevice),
+         DECLARE_NAPI_FUNCTION("offAdaptiveSpatialRenderingEnabledChangeForAnyDevice",
+             OffAdaptiveSpatialRenderingEnabledChangeForAnyDevice),
++        DECLARE_NAPI_FUNCTION("getEffectMode", GetEffectMode),
++        DECLARE_NAPI_FUNCTION("onEffectModeChange", OnEffectModeChange),
++        DECLARE_NAPI_FUNCTION("offEffectModeChange", OffEffectModeChange),
+         DECLARE_NAPI_FUNCTION("on", On),
+         DECLARE_NAPI_FUNCTION("off", Off),
+     };
+@@ -519,10 +522,10 @@ napi_value NapiAudioSpatializationManager::SetAdaptiveSpatialRenderingEnabled(na
+         return NapiParamUtils::GetUndefinedValue(env);
+     }
+ 
+-    return updateAdaptiveSpatialRenderingEnabled(env, requireArgc, context);
++    return UpdateAdaptiveSpatialRenderingEnabled(env, requireArgc, context);
+ }
+ 
+-napi_value NapiAudioSpatializationManager::updateAdaptiveSpatialRenderingEnabled(napi_env env, const std::size_t argc,
++napi_value NapiAudioSpatializationManager::UpdateAdaptiveSpatialRenderingEnabled(napi_env env, const std::size_t argc,
+     std::shared_ptr<AudioSpatializationManagerAsyncContext> &context)
+ {
+     auto executor = [context, argc]() {
+@@ -810,10 +813,12 @@ void NapiAudioSpatializationManager::RegisterSpatializationEnabledChangeCallback
+             std::make_shared<NapiAudioSpatializationEnabledChangeCallback>(env);
+         CHECK_AND_RETURN_LOG(napiAudioSpatializationManager->spatializationEnabledChangeCallbackNapi_ != nullptr,
+             "NapiAudioSpatializationManager: Memory Allocation Failed !!");
+-
+-        int32_t ret = napiAudioSpatializationManager->audioSpatializationMngr_->
+-            RegisterSpatializationEnabledEventListener(
+-            napiAudioSpatializationManager->spatializationEnabledChangeCallbackNapi_);
++        // 先屏蔽掉音频管家通过此接口注册进来的回调，防止将通知给蓝牙和星闪的错误的空间音频开关状态通知给管家，影响UI
++        AUDIO_INFO_LOG("NapiAudioSpatializationManager::RegisterSpatializationEnabledChangeCallback isFromNearlink false");
++        //int32_t ret = napiAudioSpatializationManager->audioSpatializationMngr_->
++        //    RegisterSpatializationEnabledEventListener(
++        //    napiAudioSpatializationManager->spatializationEnabledChangeCallbackNapi_);
++        int32_t ret = SUCCESS;
+         CHECK_AND_RETURN_LOG(ret == SUCCESS,
+             "NapiAudioSpatializationManager: Registering of Spatialization Enabled Change Callback Failed");
+     }
+@@ -865,10 +870,12 @@ void NapiAudioSpatializationManager::RegisterHeadTrackingEnabledChangeCallback(n
+             std::make_shared<NapiAudioHeadTrackingEnabledChangeCallback>(env);
+         CHECK_AND_RETURN_LOG(napiAudioSpatializationManager->headTrackingEnabledChangeCallbackNapi_ != nullptr,
+             "NapiAudioSpatializationManager: Memory Allocation Failed !!");
+-
+-        int32_t ret = napiAudioSpatializationManager->audioSpatializationMngr_->
+-            RegisterHeadTrackingEnabledEventListener(
+-            napiAudioSpatializationManager->headTrackingEnabledChangeCallbackNapi_);
++        // 先屏蔽掉音频管家注册进来的监听，防止通知蓝牙星闪的时候将错误的开关状态通知到了音频管家影响UI
++        //napiAudioSpatializationManager->headTrackingEnabledChangeCallbackNapi_->isFromNearlink = false;
++        //int32_t ret = napiAudioSpatializationManager->audioSpatializationMngr_->
++        //    RegisterHeadTrackingEnabledEventListener(
++        //    napiAudioSpatializationManager->headTrackingEnabledChangeCallbackNapi_);
++        int32_t ret = SUCCESS;
+         CHECK_AND_RETURN_LOG(ret == SUCCESS,
+             "NapiAudioSpatializationManager: Registering of Head Tracking Enabled Change Callback Failed");
+     }
+@@ -912,6 +919,34 @@ void NapiAudioSpatializationManager::RegisterAdaptiveSpatialRenderingEnabledChan
+     AUDIO_INFO_LOG("Register adaptive spatial rendering enabled callback is successful");
+ }
+ 
++void NapiAudioSpatializationManager::RegisterEffectModeChangeCallback(napi_env env,
++    napi_value *args, NapiAudioSpatializationManager *napiAudioSpatializationManager)
++{
++    if (!napiAudioSpatializationManager->effectModeChangeCallbackNapi_) {
++        napiAudioSpatializationManager->effectModeChangeCallbackNapi_ =
++            std::make_shared<NapiEffectModeChangeCallback>(env);
++        CHECK_AND_RETURN_LOG(napiAudioSpatializationManager->
++            effectModeChangeCallbackNapi_ != nullptr,
++            "NapiAudioSpatializationManager: Memory Allocation Failed !!");
++
++        int32_t ret = napiAudioSpatializationManager->audioSpatializationMngr_->
++            RegisterEffectModeEventListener(
++            napiAudioSpatializationManager->effectModeChangeCallbackNapi_);
++        CHECK_AND_RETURN_LOG(ret == SUCCESS,
++            "NapiAudioSpatializationManager: Registering of Effect Mode Change Callback Failed");
++    }
++
++    std::shared_ptr<NapiEffectModeChangeCallback> cb =
++        std::static_pointer_cast<NapiEffectModeChangeCallback>
++        (napiAudioSpatializationManager->effectModeChangeCallbackNapi_);
++    cb->SaveEffectModeChangeCallbackReference(args[PARAM0]);
++    if (!cb->GetEffectModeTsfnFlag()) {
++        cb->CreateEffectModeTsfn(env);
++    }
++
++    AUDIO_INFO_LOG("Register effect mode callback is successful");
++}
++
+ napi_value NapiAudioSpatializationManager::On(napi_env env, napi_callback_info info)
+ {
+     const size_t requireArgc = ARGS_TWO;
+@@ -1072,6 +1107,29 @@ void NapiAudioSpatializationManager::UnregisterAdaptiveSpatialRenderingEnabledCh
+     }
+ }
+ 
++void NapiAudioSpatializationManager::UnregisterEffectModeChangeCallback(napi_env env,
++    napi_value callback, NapiAudioSpatializationManager *napiAudioSpatializationManager)
++{
++    if (napiAudioSpatializationManager->effectModeChangeCallbackNapi_ != nullptr) {
++        std::shared_ptr<NapiEffectModeChangeCallback> cb =
++            std::static_pointer_cast<NapiEffectModeChangeCallback>(
++            napiAudioSpatializationManager->effectModeChangeCallbackNapi_);
++        if (callback != nullptr) {
++            cb->RemoveEffectModeChangeCallbackReference(env, callback);
++        }
++        if (callback == nullptr || cb->GetEffectModeChangeCbListSize() == 0) {
++            int32_t ret = napiAudioSpatializationManager->audioSpatializationMngr_->
++                UnregisterEffectModeEventListener();
++            CHECK_AND_RETURN_LOG(ret == SUCCESS, "UnregisterEffectModeEventListener Failed");
++            napiAudioSpatializationManager->effectModeChangeCallbackNapi_.reset();
++            napiAudioSpatializationManager->effectModeChangeCallbackNapi_ = nullptr;
++            cb->RemoveAllEffectModeChangeCallbackReference();
++        }
++    } else {
++        AUDIO_ERR_LOG("UnregisterCallback: AdaptiveSpatialRenderingEnabledChangeCallbackNapi_ is null");
++    }
++}
++
+ napi_value NapiAudioSpatializationManager::Off(napi_env env, napi_callback_info info)
+ {
+     const size_t requireArgc = ARGS_ONE;
+@@ -1216,5 +1274,109 @@ napi_value NapiAudioSpatializationManager::OffAdaptiveSpatialRenderingEnabledCha
+     UnregisterAdaptiveSpatialRenderingEnabledChangeCallback(env, args[PARAM0], napiAudioSpatializationManager);
+     return undefinedResult;
+ }
++
++napi_value NapiAudioSpatializationManager::GetEffectMode(napi_env env, napi_callback_info info)
++{
++    AUDIO_INFO_LOG("in");
++    napi_value result = nullptr;
++    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySelfPermission(),
++        NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_PERMISSION_DENIED), "No system permission");
++
++    int32_t effectMode = SpatialAudioSourceType::SPATIAL_AUDIO_SOURCE_TYPE_STEREO;
++    size_t argc = PARAM0;
++    auto *napiAudioSpatializationManager = GetParamWithSync(env, info, argc, nullptr);
++    CHECK_AND_RETURN_RET_LOG(argc == PARAM0, NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_INPUT_INVALID),
++        "invaild arguments");
++    std::shared_ptr<AudioDeviceDescriptor> selectedAudioDevice = std::make_shared<AudioDeviceDescriptor>();
++    CHECK_AND_RETURN_RET_LOG(napiAudioSpatializationManager != nullptr, result,
++        "napiAudioSpatializationManager is nullptr");
++    CHECK_AND_RETURN_RET_LOG(napiAudioSpatializationManager->audioSpatializationMngr_ != nullptr, result,
++        "audioSpatializationMngr_ is nullptr");
++
++    effectMode = napiAudioSpatializationManager->audioSpatializationMngr_->GetEffectMode();
++
++    NapiParamUtils::SetValueInt32(env, effectMode, result);
++    return result;
++}
++
++napi_value NapiAudioSpatializationManager::OnEffectModeChange(napi_env env, napi_callback_info info)
++{
++    AUDIO_INFO_LOG("OnEffectModeChange");
++    const size_t requireArgc = ARGS_ONE;
++    size_t argc = ARGS_TWO;
++    napi_value undefinedResult = nullptr;
++    napi_get_undefined(env, &undefinedResult);
++
++    napi_value args[requireArgc + 1] = {nullptr, nullptr};
++    napi_value jsThis = nullptr;
++    napi_status status = napi_get_cb_info(env, info, &argc, args, &jsThis, nullptr);
++    if (status != napi_ok || argc < requireArgc) {
++        AUDIO_ERR_LOG("On fail to napi_get_cb_info/Requires min 1 parameters");
++        NapiAudioError::ThrowError(env, NAPI_ERR_INPUT_INVALID,
++            "mandatory parameters are left unspecified");
++    }
++
++    napi_valuetype handler = napi_undefined;
++    if (napi_typeof(env, args[PARAM0], &handler) != napi_ok || handler != napi_function) {
++        AUDIO_ERR_LOG("On type mismatch for parameter 1");
++        NapiAudioError::ThrowError(env, NAPI_ERR_INPUT_INVALID,
++            "incorrect parameter types: The type of callback must be function");
++        return undefinedResult;
++    }
++    NapiAudioSpatializationManager *napiAudioSpatializationManager = nullptr;
++    status = napi_unwrap(env, jsThis, reinterpret_cast<void **>(&napiAudioSpatializationManager));
++    if ((status != napi_ok) || (napiAudioSpatializationManager == nullptr) ||
++        (napiAudioSpatializationManager->audioSpatializationMngr_ == nullptr)) {
++        AUDIO_ERR_LOG("NapiAudioSpatializationManager::Failed to retrieve audio spatialization manager napi instance.");
++        return undefinedResult;
++    }
++    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySelfPermission(),
++        NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_PERMISSION_DENIED), "No system permission");
++    RegisterEffectModeChangeCallback(env, args, napiAudioSpatializationManager);
++    return undefinedResult;
++}
++
++napi_value NapiAudioSpatializationManager::OffEffectModeChange(napi_env env, napi_callback_info info)
++{
++    const size_t requireArgc = ARGS_ZERO;
++    size_t argc = PARAM1;
++
++    napi_value undefinedResult = nullptr;
++    napi_get_undefined(env, &undefinedResult);
++
++    napi_value args[requireArgc + 1] = {nullptr};
++    napi_value jsThis = nullptr;
++    napi_status status = napi_get_cb_info(env, info, &argc, args, &jsThis, nullptr);
++    if (status != napi_ok) {
++        AUDIO_ERR_LOG("Off fail to napi_get_cb_info");
++        NapiAudioError::ThrowError(env, NAPI_ERR_INPUT_INVALID,
++            "mandatory parameters are left unspecified");
++        return undefinedResult;
++    }
++
++    napi_valuetype argsType = napi_undefined;
++    if (argc > requireArgc &&
++        (napi_typeof(env, args[PARAM0], &argsType) != napi_ok || argsType != napi_function)) {
++        NapiAudioError::ThrowError(env, NAPI_ERR_INPUT_INVALID,
++            "incorrect parameter types: The type of callback must be function");
++        return undefinedResult;
++    }
++
++    if (argc == requireArgc) {
++        args[PARAM0] = nullptr;
++    }
++
++    NapiAudioSpatializationManager *napiAudioSpatializationManager = nullptr;
++    status = napi_unwrap(env, jsThis, reinterpret_cast<void **>(&napiAudioSpatializationManager));
++    CHECK_AND_RETURN_RET_LOG(status == napi_ok && napiAudioSpatializationManager != nullptr, undefinedResult,
++        "Failed to retrieve napi instance.");
++    CHECK_AND_RETURN_RET_LOG(napiAudioSpatializationManager->audioSpatializationMngr_ != nullptr, undefinedResult,
++        "spatialization instance null.");
++
++    CHECK_AND_RETURN_RET_LOG(PermissionUtil::VerifySelfPermission(),
++        NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_PERMISSION_DENIED), "No system permission");
++    UnregisterEffectModeChangeCallback(env, args[PARAM0], napiAudioSpatializationManager);
++    return undefinedResult;
++}
+ } // namespace AudioStandard
+ } // namespace OHOS
+diff --git a/frameworks/js/napi/audiomanager/napi_audio_spatialization_manager.h b/frameworks/js/napi/audiomanager/napi_audio_spatialization_manager.h
+index 80a9c1c1982ec3f98dcecb89043543eee74f19c2..3428de67abe1a89debe462e9089633ad08399165 100644
+--- a/frameworks/js/napi/audiomanager/napi_audio_spatialization_manager.h
++++ b/frameworks/js/napi/audiomanager/napi_audio_spatialization_manager.h
+@@ -57,7 +57,7 @@ struct AudioSpatializationManagerAsyncContext : public ContextBase {
+     static napi_value SetHeadTrackingEnabled(napi_env env, napi_callback_info info);
+     static napi_value IsAdaptiveSpatialRenderingEnabled(napi_env env, napi_callback_info info);
+     static napi_value SetAdaptiveSpatialRenderingEnabled(napi_env env, napi_callback_info info);
+-    static napi_value updateAdaptiveSpatialRenderingEnabled(napi_env env, const std::size_t argc,
++    static napi_value UpdateAdaptiveSpatialRenderingEnabled(napi_env env, const std::size_t argc,
+         std::shared_ptr<AudioSpatializationManagerAsyncContext> &context);
+     static napi_value IsSpatializationSupported(napi_env env, napi_callback_info info);
+     static napi_value IsSpatializationSupportedForDevice(napi_env env, napi_callback_info info);
+@@ -78,6 +78,8 @@ struct AudioSpatializationManagerAsyncContext : public ContextBase {
+         const std::string &cbName, NapiAudioSpatializationManager *napiAudioSpatializationManager);
+     static void RegisterAdaptiveSpatialRenderingEnabledChangeCallback(napi_env env, napi_value *args,
+         NapiAudioSpatializationManager *napiAudioSpatializationManager);
++    static void RegisterEffectModeChangeCallback(napi_env env, napi_value *args,
++        NapiAudioSpatializationManager *napiAudioSpatializationManager);
+     static napi_value UnRegisterCallback(napi_env env, napi_value jsThis,
+         napi_value *args, const std::string &cbName);
+     static void UnregisterSpatializationEnabledChangeCallback(napi_env env, napi_value callback,
+@@ -88,6 +90,8 @@ struct AudioSpatializationManagerAsyncContext : public ContextBase {
+         const std::string &cbName, NapiAudioSpatializationManager *napiAudioSpatializationManager);
+     static void UnregisterAdaptiveSpatialRenderingEnabledChangeCallback(napi_env env, napi_value callback,
+         NapiAudioSpatializationManager *napiAudioSpatializationManager);
++    static void UnregisterEffectModeChangeCallback(napi_env env, napi_value callback,
++        NapiAudioSpatializationManager *napiAudioSpatializationManager);
+     static napi_value updateSpatializationEnabled(napi_env env, const std::size_t argc,
+     std::shared_ptr<AudioSpatializationManagerAsyncContext> &context);
+     static napi_value updateHeadTrackingEnabled(napi_env env, const std::size_t argc,
+@@ -95,6 +99,9 @@ struct AudioSpatializationManagerAsyncContext : public ContextBase {
+     static napi_value IsSpatializationEnabledForCurrentDevice(napi_env env, napi_callback_info info);
+     static napi_value OnAdaptiveSpatialRenderingEnabledChangeForAnyDevice(napi_env env, napi_callback_info info);
+     static napi_value OffAdaptiveSpatialRenderingEnabledChangeForAnyDevice(napi_env env, napi_callback_info info);
++    static napi_value GetEffectMode(napi_env env, napi_callback_info info);
++    static napi_value OnEffectModeChange(napi_env env, napi_callback_info info);
++    static napi_value OffEffectModeChange(napi_env env, napi_callback_info info);
+ 
+     AudioSpatializationManager *audioSpatializationMngr_;
+     std::shared_ptr<AudioSpatializationEnabledChangeCallback> spatializationEnabledChangeCallbackNapi_ = nullptr;
+@@ -103,6 +110,7 @@ struct AudioSpatializationManagerAsyncContext : public ContextBase {
+         spatializationEnabledChangeForCurrentDeviceCallbackNapi_ = nullptr;
+     std::shared_ptr<AudioAdaptiveSpatialRenderingEnabledChangeCallback>
+         adaptiveSpatialRenderingEnabledChangeCallbackNapi_ = nullptr;
++    std::shared_ptr<AudioEffectModeChangeCallback> effectModeChangeCallbackNapi_ = nullptr;
+ 
+     napi_env env_;
+ };
+diff --git a/frameworks/js/napi/common/napi_param_utils.cpp b/frameworks/js/napi/common/napi_param_utils.cpp
+index 72195d3febf6c2bf7e201f6fbbd8d72963859598..6b1e2661f5041f8a254bcff4f9c08fd577e9254a 100644
+--- a/frameworks/js/napi/common/napi_param_utils.cpp
++++ b/frameworks/js/napi/common/napi_param_utils.cpp
+@@ -1191,9 +1191,6 @@ napi_status NapiParamUtils::SetRendererChangeInfos(const napi_env &env,
+             napi_value deviceInfo = nullptr;
+             SetValueDeviceInfo(env, changeInfo->outputDeviceInfo, deviceInfo);
+             napi_set_named_property(env, jsChangeInfoObj, "deviceDescriptors", deviceInfo);
+-            napi_value streamInfo = nullptr;
+-            SetStreamInfo(env, changeInfo->streamInfo, streamInfo);
+-            napi_set_named_property(env, jsChangeInfoObj, "streamInfo", streamInfo);
+             napi_set_element(env, result, position, jsChangeInfoObj);
+             position++;
+         }
+diff --git a/frameworks/native/audioeffect/include/audio_effect_chain_manager.h b/frameworks/native/audioeffect/include/audio_effect_chain_manager.h
+index d027c3569b272462312b1b74b2d5f4836acf8247..0ce043e0fabdc30247a04a008ba5629bf3fdac5c 100644
+--- a/frameworks/native/audioeffect/include/audio_effect_chain_manager.h
++++ b/frameworks/native/audioeffect/include/audio_effect_chain_manager.h
+@@ -162,7 +162,7 @@ public:
+     void UpdateEarphoneProduct(AudioEarphoneProduct earphoneProduct);
+     void SetBypassSpatializationForStereo(bool bypass);
+     bool IsSpatializationEnabledForChains();
+-    bool IsEffectChainFading(const std::string &sceneType);
++    bool IsDownSamplingForSpatialization(const std::string &sceneType);
+ private:
+     int32_t SetAudioEffectChainDynamic(std::string &sceneType, const std::string &effectMode);
+     void UpdateSensorState();
+diff --git a/frameworks/native/audioeffect/libaudio_effect.versionscript b/frameworks/native/audioeffect/libaudio_effect.versionscript
+index 2cf82875fa878332019982510319bd1967c8a7cf..664e7a8497f6d849459e478e6b14fdbdfa143925 100644
+--- a/frameworks/native/audioeffect/libaudio_effect.versionscript
++++ b/frameworks/native/audioeffect/libaudio_effect.versionscript
+@@ -102,8 +102,8 @@
+     *LoadCollaborationConfig*;
+     *SetBypassSpatializationForStereo*;
+     *IsSpatializationEnabledForChains*;
+-    *IsEffectChainFading*;
+     *GetCollaborationLatency*;
++    *IsDownSamplingForSpatialization*;
+   local:
+     *;
+ };
+\ No newline at end of file
+diff --git a/frameworks/native/audioeffect/src/audio_effect_chain_manager.cpp b/frameworks/native/audioeffect/src/audio_effect_chain_manager.cpp
+index 1528feb6ce5d44fd7f82569b28585fb705810197..e503a749eb7489e40ba6a721a038573324ffab35 100644
+--- a/frameworks/native/audioeffect/src/audio_effect_chain_manager.cpp
++++ b/frameworks/native/audioeffect/src/audio_effect_chain_manager.cpp
+@@ -2131,13 +2131,14 @@ bool AudioEffectChainManager::IsSpatializationEnabledForChains()
+     return spatializationEnabled_ && (!bypassSpatializationForStereo_ || !IsDeviceTypeSupportingSpatialization());
+ }
+ 
+-bool AudioEffectChainManager::IsEffectChainFading(const std::string &sceneType)
++bool AudioEffectChainManager::IsDownSamplingForSpatialization(const std::string &sceneType)
+ {
+     std::string sceneTypeAndDeviceKey = sceneType + "_&_" + GetDeviceTypeName();
+     CHECK_AND_RETURN_RET(sceneTypeToEffectChainMap_.count(sceneTypeAndDeviceKey) != 0 &&
+-        sceneTypeToEffectChainMap_[sceneTypeAndDeviceKey] != nullptr, false);
++        sceneTypeToEffectChainMap_[sceneTypeAndDeviceKey] != nullptr, true);
+     auto audioEffectChain = sceneTypeToEffectChainMap_[sceneTypeAndDeviceKey];
+-    return audioEffectChain->IsEffectChainFading();
++    return audioEffectChain->IsEffectChainFading() || !(spatializationEnabled_ && bypassSpatializationForStereo_ &&
++        IsDeviceTypeSupportingSpatialization());
+ }
+ } // namespace AudioStandard
+ } // namespace OHOS
+diff --git a/frameworks/native/audiopolicy/include/audio_policy_manager.h b/frameworks/native/audiopolicy/include/audio_policy_manager.h
+index 5313aa2ba89ef4da754a9c46f5d5724ee9efbceb..c6f38012810862f9b6a62d7dd0229ef89df50406 100644
+--- a/frameworks/native/audiopolicy/include/audio_policy_manager.h
++++ b/frameworks/native/audiopolicy/include/audio_policy_manager.h
+@@ -473,20 +473,24 @@ public:
+     int32_t SetAdaptiveSpatialRenderingEnabled(
+         const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool enable);
+ 
++    int32_t GetEffectMode();
++
+     int32_t RegisterSpatializationEnabledEventListener(
+-        const std::shared_ptr<AudioSpatializationEnabledChangeCallback> &callback);
++        const std::shared_ptr<AudioSpatializationEnabledChangeCallback> &callback, bool isFromBluetooth = false);
+ 
+     int32_t RegisterSpatializationEnabledForCurrentDeviceEventListener(
+         const std::shared_ptr<AudioSpatializationEnabledChangeForCurrentDeviceCallback> &callback);
+ 
+     int32_t RegisterHeadTrackingEnabledEventListener(
+-        const std::shared_ptr<AudioHeadTrackingEnabledChangeCallback> &callback);
++        const std::shared_ptr<AudioHeadTrackingEnabledChangeCallback> &callback, bool isFromNearlik);
+ 
+     int32_t RegisterNnStateEventListener(const std::shared_ptr<AudioNnStateChangeCallback> &callback);
+ 
+     int32_t RegisterAdaptiveSpatialRenderingEnabledEventListener(
+         const std::shared_ptr<AudioAdaptiveSpatialRenderingEnabledChangeCallback> &callback);
+ 
++    int32_t RegisterEffectModeEventListener(const std::shared_ptr<AudioEffectModeChangeCallback> &callback);
++
+     int32_t UnregisterSpatializationEnabledEventListener();
+ 
+     int32_t UnregisterSpatializationEnabledForCurrentDeviceEventListener();
+@@ -497,6 +501,8 @@ public:
+ 
+     int32_t UnregisterAdaptiveSpatialRenderingEnabledEventListener();
+ 
++    int32_t UnregisterEffectModeEventListener();
++
+     AudioSpatializationState GetSpatializationState(const StreamUsage streamUsage);
+ 
+     bool IsSpatializationSupported();
+diff --git a/interfaces/inner_api/native/audiocommon/include/audio_info.h b/interfaces/inner_api/native/audiocommon/include/audio_info.h
+index 446b923425664412611860bf5c7d5177a5c0081a..ca45f8d8028ab50e988bea63eaed4d7fdfc37292 100644
+--- a/interfaces/inner_api/native/audiocommon/include/audio_info.h
++++ b/interfaces/inner_api/native/audiocommon/include/audio_info.h
+@@ -367,6 +367,7 @@ enum CallbackChange : int32_t {
+     CALLBACK_COLLABORATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE,
+     CALLBACK_PREFERRED_DEVICE_SET,
+     CALLBACK_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE,
++    CALLBACK_EFFECT_MODE_CHANGE,
+     CALLBACK_MAX,
+ };
+ 
+@@ -429,6 +430,7 @@ constexpr CallbackChange CALLBACK_ENUMS[] = {
+     CALLBACK_COLLABORATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE,
+     CALLBACK_PREFERRED_DEVICE_SET,
+     CALLBACK_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE,
++    CALLBACK_EFFECT_MODE_CHANGE,
+ };
+ 
+ static_assert((sizeof(CALLBACK_ENUMS) / sizeof(CallbackChange)) == static_cast<size_t>(CALLBACK_MAX),
+@@ -1295,7 +1297,6 @@ struct AudioRegisterTrackerInfo {
+     AudioCapturerInfo capturerInfo;
+     int32_t channelCount;
+     uint32_t appTokenId;
+-    AudioStreamInfo streamInfo;
+     // callback for backMute status to renderChangeinfo
+     bool backMute = false;
+ };
+diff --git a/interfaces/inner_api/native/audiocommon/include/audio_stream_change_info.h b/interfaces/inner_api/native/audiocommon/include/audio_stream_change_info.h
+index 376bd642c2d5a517d153f64f19b9265f31c96dc5..ec33acfff3cfb0133c9e9b46fb2316b38bc71e68 100644
+--- a/interfaces/inner_api/native/audiocommon/include/audio_stream_change_info.h
++++ b/interfaces/inner_api/native/audiocommon/include/audio_stream_change_info.h
+@@ -37,7 +37,6 @@ public:
+     bool backMute = false;
+     int32_t appVolume;
+     mutable std::optional<AudioDeviceDescriptor::ClientInfo> clientInfo_ = std::nullopt;
+-    AudioStreamInfo streamInfo;
+ 
+     AudioRendererChangeInfo(const AudioRendererChangeInfo &audioRendererChangeInfo)
+     {
+@@ -78,8 +77,7 @@ public:
+             && rendererInfo.Marshalling(parcel)
+             && parcel.WriteInt32(static_cast<int32_t>(rendererStateTemp))
+             && outputDeviceInfo.Marshalling(parcel)
+-            && parcel.WriteInt32(appVolume)
+-            && streamInfo.Marshalling(parcel);
++            && parcel.WriteInt32(appVolume);
+     }
+ 
+     void UnmarshallingSelf(Parcel &parcel)
+@@ -103,7 +101,6 @@ public:
+         rendererState = static_cast<RendererState>(parcel.ReadInt32());
+         outputDeviceInfo.UnmarshallingSelf(parcel);
+         appVolume = parcel.ReadInt32();
+-        streamInfo.UnmarshallingSelf(parcel);
+     }
+ 
+     static AudioRendererChangeInfo *Unmarshalling(Parcel &parcel)
+diff --git a/interfaces/inner_api/native/audiocommon/include/audio_stream_info.h b/interfaces/inner_api/native/audiocommon/include/audio_stream_info.h
+index 0b6594c103c343cd998866ff13d7db5f3931174a..88cab9807a0dbf62496cc253e4b491b6d2d2a8c2 100644
+--- a/interfaces/inner_api/native/audiocommon/include/audio_stream_info.h
++++ b/interfaces/inner_api/native/audiocommon/include/audio_stream_info.h
+@@ -553,6 +553,12 @@ enum StreamChangeType : int32_t {
+     STREAM_CHANGE_TYPE_REMOVE_ALL,
+     STREAM_CHANGE_TYPE_STATE_CHANGE,
+ };
++
++enum SpatialAudioSourceType : int32_t {
++    SPATIAL_AUDIO_SOURCE_TYPE_STEREO,
++    SPATIAL_AUDIO_SOURCE_TYPE_AUDIO_VIVID,
++    SPATIAL_AUDIO_SOURCE_TYPE_MULTI_CHANNEL,
++};
+ } // namespace AudioStandard
+ } // namespace OHOS
+ #endif // AUDIO_STREAM_INFO_H
+diff --git a/interfaces/inner_api/native/audiomanager/include/audio_spatialization_manager.h b/interfaces/inner_api/native/audiomanager/include/audio_spatialization_manager.h
+index 8ad4c69aa03c52d764e9ee0f6361461a8a33cd32..f9fd88021b858b451f5a844bbc6954d84f2aeabf 100644
+--- a/interfaces/inner_api/native/audiomanager/include/audio_spatialization_manager.h
++++ b/interfaces/inner_api/native/audiomanager/include/audio_spatialization_manager.h
+@@ -93,6 +93,13 @@ public:
+         const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor, const bool &enabled) = 0;
+ };
+ 
++class AudioEffectModeChangeCallback {
++public:
++    virtual ~AudioEffectModeChangeCallback() = default;
++
++    virtual void OnEffectModeChange(const SpatialAudioSourceType &mode) = 0;
++};
++
+ class HeadTrackingDataRequestedChangeCallback {
+ public:
+     virtual ~HeadTrackingDataRequestedChangeCallback() = default;
+@@ -229,6 +236,8 @@ public:
+     int32_t RegisterAdaptiveSpatialRenderingEnabledEventListener(
+         const std::shared_ptr<AudioAdaptiveSpatialRenderingEnabledChangeCallback> &callback);
+ 
++    int32_t RegisterEffectModeEventListener(const std::shared_ptr<AudioEffectModeChangeCallback> &callback);
++
+     /**
+      * @brief Unregister the spatialization enabled change callback listener
+      *
+@@ -265,6 +274,8 @@ public:
+      */
+     int32_t UnregisterAdaptiveSpatialRenderingEnabledEventListener();
+ 
++    int32_t UnregisterEffectModeEventListener();
++
+     /**
+      * @brief Check whether the spatialization is supported
+      *
+@@ -365,6 +376,8 @@ public:
+      */
+     int32_t SetAdaptiveSpatialRenderingEnabled(
+         const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool enable);
++    
++    int32_t GetEffectMode();
+ private:
+     AudioSpatializationManager();
+     virtual ~AudioSpatializationManager();
+diff --git a/services/audio_engine/manager/include/hpae_info.h b/services/audio_engine/manager/include/hpae_info.h
+index 7a42d935eb76e5a5aa630e9e0fce6ded1f814921..76961b6245f792a3b2e3b27c12b27307b1cd0800 100644
+--- a/services/audio_engine/manager/include/hpae_info.h
++++ b/services/audio_engine/manager/include/hpae_info.h
+@@ -100,7 +100,6 @@ struct HpaeStreamInfo {
+     std::string deviceName;
+     bool isMoveAble = true;
+     AudioPrivacyType privacyType = PRIVACY_TYPE_PUBLIC;
+-    AudioEncodingType encoding = AudioEncodingType::ENCODING_INVALID;
+ };
+ 
+ struct HpaeSinkInfo {
+diff --git a/services/audio_engine/manager/include/hpae_manager.h b/services/audio_engine/manager/include/hpae_manager.h
+index 44942533e791baaccb773c5978f47d800cf81d8b..0e1326cddc7cb2964738112244ef9a822ccb4dd0 100644
+--- a/services/audio_engine/manager/include/hpae_manager.h
++++ b/services/audio_engine/manager/include/hpae_manager.h
+@@ -207,6 +207,7 @@ public:
+     bool IsChannelLayoutSupportedForDspEffect(AudioChannelLayout channelLayout) override;
+     void UpdateCollaborativeProductId(const std::string &productId) override;
+     void LoadCollaborationConfig() override;
++    void HandleBypassSpatializationForStereo(bool bypass) override;
+ 
+     int32_t SetAuxiliarySinkEnable(bool isEnabled) override;
+ private:
+@@ -276,8 +277,7 @@ private:
+     std::vector<HpaeCaptureMoveInfo> GetUsedMoveInfos(std::vector<HpaeCaptureMoveInfo> &moveInfos);
+     std::vector<uint32_t> GetAllRenderSession(const std::string &name);
+     std::vector<uint32_t> GetAllCaptureSession(const std::string &name);
+-    void UpdateBypassSpatializationForStereo();
+-    void HandleBypassSpatializationForStereo();
++    void UpdateBypassSpatializationForStereo(bool bypass);
+     std::shared_ptr<IHpaeRendererManager> GetAuxiliaryRendererManager();
+ 
+ private:
+diff --git a/services/audio_engine/manager/include/hpae_manager_impl.h b/services/audio_engine/manager/include/hpae_manager_impl.h
+index 30e3c7d7e3b31f247262c0bd37ddefda64aaed1e..ed606119b61bb136858c3066e652872e7faa80bb 100644
+--- a/services/audio_engine/manager/include/hpae_manager_impl.h
++++ b/services/audio_engine/manager/include/hpae_manager_impl.h
+@@ -113,6 +113,7 @@ public:
+     void InitHdiState() override;
+     void UpdateEffectBtOffloadSupported(const bool &isSupported) override;
+     void UpdateParamExtra(const std::string &mainkey, const std::string &subkey, const std::string &value) override;
++    void HandleBypassSpatializationForStereo(bool bypass) override;
+     // interfaces for capture effect
+     void InitAudioEnhanceChainManager(const std::vector<EffectChain> &enhanceChains,
+         const EffectChainManagerParam &managerParam,
+diff --git a/services/audio_engine/manager/include/hpae_msg_channel.h b/services/audio_engine/manager/include/hpae_msg_channel.h
+index 75375f669db06eb5fb883ff63682b1dcf178fdcd..2bbdfb20d92e315147fd6c24ef6d588a6476bdb3 100644
+--- a/services/audio_engine/manager/include/hpae_msg_channel.h
++++ b/services/audio_engine/manager/include/hpae_msg_channel.h
+@@ -38,7 +38,6 @@ enum HpaeMsgCode {
+     CONNECT_CO_BUFFER_NODE,
+     DISCONNECT_CO_BUFFER_NODE,
+     INIT_SOURCE_RESULT,
+-    UPDATE_BYPASS_SPATIALIZATION_FOR_STEREO,
+ };
+ 
+ enum NodeOperation { UNDERFLOW, FADED, DRAINED };
+@@ -138,7 +137,6 @@ struct HpaeDfxNodeInfo {
+     std::string deviceName;
+     std::string nodeName;
+     SourceType sourceType;
+-    AudioEncodingType encoding;
+ };
+ 
+ struct OffloadCallbackData {
+diff --git a/services/audio_engine/manager/include/hpae_offload_renderer_manager.h b/services/audio_engine/manager/include/hpae_offload_renderer_manager.h
+index 5de9f4f38889f307649501cefe1951b4a304d03c..90b8b6bce1a39e1d8c7d0b22cb775d96e0cb6cd7 100644
+--- a/services/audio_engine/manager/include/hpae_offload_renderer_manager.h
++++ b/services/audio_engine/manager/include/hpae_offload_renderer_manager.h
+@@ -96,7 +96,6 @@ public:
+     std::string GetDeviceHDFDumpInfo() override;
+     int32_t SetLoudnessGain(uint32_t sessionId, float loudnessGain) override;
+     int32_t GetNodeInputFormatInfo(uint32_t sessionId, AudioBasicFormat &basicFormat) override;
+-    bool IsBypassSpatializationForStereo() override;
+ 
+     void OnNotifyHdiData(const std::pair<uint64_t, TimePoint> &hdiPos) override;
+     OffloadCallbackData GetOffloadCallbackData() noexcept override;
+diff --git a/services/audio_engine/manager/include/hpae_renderer_manager.h b/services/audio_engine/manager/include/hpae_renderer_manager.h
+index e0026d902ae154f5bc7aead89c3e4383c97c3bab..0c6ffcc6ac31562bc5d4e5e083ea6d000bc3c9df 100644
+--- a/services/audio_engine/manager/include/hpae_renderer_manager.h
++++ b/services/audio_engine/manager/include/hpae_renderer_manager.h
+@@ -101,7 +101,6 @@ public:
+     int32_t SetAuxiliarySinkEnable(bool isEnabled) override;
+     int32_t DisConnectCoBufferNode(const std::shared_ptr<HpaeCoBufferNode> &coBufferNode) override;
+     bool IsBypassSpatializationForStereo() override;
+-    void SetCollDelayCount() override;
+ 
+ private:
+     void SendRequest(Request &&request, const std::string &funcName, bool isInit = false);
+diff --git a/services/audio_engine/manager/include/i_hpae_manager.h b/services/audio_engine/manager/include/i_hpae_manager.h
+index 03a888b52b56d1e6507408aadc364549d03cc842..7fe256fe2d34fdbcebb956164cfb0ed0d85a2bcf 100644
+--- a/services/audio_engine/manager/include/i_hpae_manager.h
++++ b/services/audio_engine/manager/include/i_hpae_manager.h
+@@ -117,6 +117,7 @@ public:
+     virtual void InitHdiState() = 0;
+     virtual void UpdateEffectBtOffloadSupported(const bool &isSupported) = 0;
+     virtual void UpdateParamExtra(const std::string &mainkey, const std::string &subkey, const std::string &value) = 0;
++    virtual void HandleBypassSpatializationForStereo(bool bypass) = 0;
+     // interfaces for capture effect
+     virtual void InitAudioEnhanceChainManager(const std::vector<EffectChain> &enhanceChains,
+         const EffectChainManagerParam &managerParam,
+diff --git a/services/audio_engine/manager/include/i_hpae_renderer_manager.h b/services/audio_engine/manager/include/i_hpae_renderer_manager.h
+index df75f88aa19abdb1217c6c2f9fbfe6f73922e163..f9dacef6bb9aa299646079baa295369e6b2b822b 100644
+--- a/services/audio_engine/manager/include/i_hpae_renderer_manager.h
++++ b/services/audio_engine/manager/include/i_hpae_renderer_manager.h
+@@ -113,10 +113,6 @@ public:
+     virtual std::string GetDeviceHDFDumpInfo() = 0;
+     virtual int32_t SetAuxiliarySinkEnable(bool isEnabled) {return 0;};
+     virtual int32_t SetSinkVirtualOutputNode(const std::shared_ptr<HpaeSinkVirtualOutputNode> &sinkVirtualOutputNode);
+-    virtual bool IsBypassSpatializationForStereo()
+-    {
+-        return true;
+-    }
+ 
+ private:
+ #ifdef ENABLE_HIDUMP_DFX
+diff --git a/services/audio_engine/manager/src/hpae_manager.cpp b/services/audio_engine/manager/src/hpae_manager.cpp
+index 72e418cccf46f5b260f63db156fe4e0c799ac88c..591827f40c2dcc8d26db96f34bd8850f62db6efd 100644
+--- a/services/audio_engine/manager/src/hpae_manager.cpp
++++ b/services/audio_engine/manager/src/hpae_manager.cpp
+@@ -43,7 +43,6 @@ static constexpr int32_t SINK_INVALID_ID = -1;
+ static const std::string BT_SINK_NAME = "Bt_Speaker";
+ static const std::string USB_SINK_NAME = "Usb_arm_speaker";
+ static const std::string DEFAULT_CORE_SOURCE_NAME = "Virtual_Capture";
+-static const std::string SPEAKER_SINK_NAME = "Speaker";
+ 
+ HpaeManagerThread::~HpaeManagerThread()
+ {
+@@ -114,7 +113,6 @@ HpaeManager::HpaeManager() : hpaeNoLockQueue_(CURRENT_REQUEST_COUNT)  // todo Me
+     RegisterHandler(CONNECT_CO_BUFFER_NODE, &HpaeManager::HandleConnectCoBufferNode);
+     RegisterHandler(DISCONNECT_CO_BUFFER_NODE, &HpaeManager::HandleDisConnectCoBufferNode);
+     RegisterHandler(INIT_SOURCE_RESULT, &HpaeManager::HandleInitSourceResult);
+-    RegisterHandler(UPDATE_BYPASS_SPATIALIZATION_FOR_STEREO, &HpaeManager::HandleBypassSpatializationForStereo);
+ }
+ 
+ HpaeManager::~HpaeManager()
+@@ -2210,7 +2208,7 @@ int32_t HpaeManager::UpdateSpatializationState(AudioSpatializationState spatiali
+     auto request = [this, spatializationState]() {
+         HpaePolicyManager::GetInstance().UpdateSpatializationState(spatializationState);
+         adaptiveSpatialRenderingEnabled_ = spatializationState.adaptiveSpatialRenderingEnabled;
+-        UpdateBypassSpatializationForStereo();
++        UpdateBypassSpatializationForStereo(bypassSpatializationForStereo_);
+     };
+     SendRequest(request, __func__);
+     return SUCCESS;
+@@ -2797,30 +2795,6 @@ void HpaeManager::LoadCollaborationConfig()
+     SendRequest(request, __func__);
+ }
+ 
+-void HpaeManager::UpdateBypassSpatializationForStereo()
+-{
+-    bool bypass = adaptiveSpatialRenderingEnabled_;
+-    for (auto it = rendererManagerMap_.begin(); it != rendererManagerMap_.end(); ++it) {
+-        CHECK_AND_CONTINUE(it->first == BT_SINK_NAME || it->first == SPEAKER_SINK_NAME);
+-        bypass = bypass && it->second->IsBypassSpatializationForStereo();
+-        CHECK_AND_CONTINUE(!bypass);
+-        break;
+-    }
+-
+-    CHECK_AND_RETURN(bypassSpatializationForStereo_ != bypass);
+-    bypassSpatializationForStereo_ = bypass;
+-    AUDIO_INFO_LOG("HpaeManager::UpdateBypassSpatializationForStereo %{public}d", bypass);
+-    HpaePolicyManager::GetInstance().SetBypassSpatializationForStereo(bypass);
+-}
+-
+-void HpaeManager::HandleBypassSpatializationForStereo()
+-{
+-    auto request = [this]() {
+-        UpdateBypassSpatializationForStereo();
+-    };
+-    SendRequest(request, __func__);
+-}
+-
+ std::shared_ptr<IHpaeRendererManager> HpaeManager::GetAuxiliaryRendererManager()
+ {
+     std::shared_ptr<IHpaeRendererManager> btSpkManager = GetRendererManagerByName(BT_SINK_NAME);
+@@ -2849,6 +2823,22 @@ int32_t HpaeManager::SetAuxiliarySinkEnable(bool isEnabled)
+     SendRequest(request, __func__);
+     return SUCCESS;
+ }
++
++void HpaeManager::UpdateBypassSpatializationForStereo(bool bypass)
++ 	{
++ 	    bypassSpatializationForStereo_ = bypass;
++ 	    AUDIO_INFO_LOG("HpaeManager::UpdateBypassSpatializationForStereo %{public}d", bypass);
++ 	    HpaePolicyManager::GetInstance().SetBypassSpatializationForStereo(bypass && adaptiveSpatialRenderingEnabled_);
++ 	}
++ 	  
++ 	void HpaeManager::HandleBypassSpatializationForStereo(bool bypass)
++ 	{
++ 	    AUDIO_INFO_LOG("HpaeManager::HandleBypassSpatializationForStereo %{public}d", bypass);
++ 	    auto request = [this, bypass]() {
++ 	        UpdateBypassSpatializationForStereo(bypass);
++ 	    };
++ 	    SendRequest(request, __func__);
++ 	}
+ }  // namespace HPAE
+ }  // namespace AudioStandard
+ }  // namespace OHOS
+diff --git a/services/audio_engine/manager/src/hpae_manager_impl.cpp b/services/audio_engine/manager/src/hpae_manager_impl.cpp
+index c6e13d115c9d3cd60799922a1e5a9127aa58c988..4cc439c77045c203de03f45050154318952c9338 100644
+--- a/services/audio_engine/manager/src/hpae_manager_impl.cpp
++++ b/services/audio_engine/manager/src/hpae_manager_impl.cpp
+@@ -479,6 +479,12 @@ void HpaeManagerImpl::UpdateParamExtra(const std::string &mainkey, const std::st
+     manager_->UpdateParamExtra(mainkey, subkey, value);
+ }
+ 
++ void HpaeManagerImpl:: HandleBypassSpatializationForStereo(bool bypass)
++ {
++    CHECK_AND_RETURN_LOG(manager_, "manager is nullptr");
++    manager_->HandleBypassSpatializationForStereo(bypass);
++ }
++
+ // interfaces for capture effect
+ void HpaeManagerImpl::InitAudioEnhanceChainManager(const std::vector<EffectChain> &enhanceChains,
+     const EffectChainManagerParam &managerParam,
+diff --git a/services/audio_engine/manager/src/hpae_offload_renderer_manager.cpp b/services/audio_engine/manager/src/hpae_offload_renderer_manager.cpp
+index 66e524ea5b0ab06ef6909d4b84fe274931574628..9cc7f1907d5992adc1bebf8045d5abe40f1fa0fd 100644
+--- a/services/audio_engine/manager/src/hpae_offload_renderer_manager.cpp
++++ b/services/audio_engine/manager/src/hpae_offload_renderer_manager.cpp
+@@ -282,7 +282,6 @@ int32_t HpaeOffloadRendererManager::Start(uint32_t sessionId)
+         if (sessionId == curNode_->GetSessionId()) {
+             ConnectInputSession();
+         }
+-        TriggerCallback(UPDATE_BYPASS_SPATIALIZATION_FOR_STEREO);
+         NotifyStreamChangeToSink(STREAM_CHANGE_TYPE_STATE_CHANGE, sessionId, RENDERER_RUNNING);
+     };
+     SendRequest(request, __func__);
+@@ -318,7 +317,6 @@ int32_t HpaeOffloadRendererManager::Pause(uint32_t sessionId)
+                 sinkOutputNode_->StopStream();
+             }
+         }
+-        TriggerCallback(UPDATE_BYPASS_SPATIALIZATION_FOR_STEREO);
+         NotifyStreamChangeToSink(STREAM_CHANGE_TYPE_STATE_CHANGE, sessionId, RENDERER_PAUSED);
+     };
+     SendRequest(request, __func__);
+@@ -376,7 +374,6 @@ int32_t HpaeOffloadRendererManager::Stop(uint32_t sessionId)
+                 sinkOutputNode_->StopStream();
+             }
+         }
+-        TriggerCallback(UPDATE_BYPASS_SPATIALIZATION_FOR_STEREO);
+         NotifyStreamChangeToSink(STREAM_CHANGE_TYPE_STATE_CHANGE, sessionId, RENDERER_STOPPED);
+     };
+     SendRequest(request, __func__);
+@@ -966,22 +963,6 @@ int32_t HpaeOffloadRendererManager::GetNodeInputFormatInfo(uint32_t sessionId, A
+     }
+     return SUCCESS;
+ }
+-
+-bool HpaeOffloadRendererManager::IsBypassSpatializationForStereo()
+-{
+-    bool bypass = true;
+-    for (auto it = sinkInputNodeMap_.begin(); it != sinkInputNodeMap_.end(); ++it) {
+-        HpaeProcessorType sceneType = it->second->GetSceneType();
+-        AudioChannel channels = it->second->GetNodeInfo().channels;
+-        AudioEncodingType encoding = it->second->GetNodeInfo().encoding;
+-        CHECK_AND_CONTINUE(it->second->GetState() == HPAE_SESSION_RUNNING &&
+-            (sceneType == HPAE_SCENE_MUSIC || sceneType == HPAE_SCENE_MOVIE || sceneType == HPAE_SCENE_SPEECH) &&
+-            (channels > STEREO || encoding == ENCODING_AUDIOVIVID));
+-        bypass = false;
+-        break;
+-    }
+-    return bypass;
+-}
+ }  // namespace HPAE
+ }  // namespace AudioStandard
+ }  // namespace OHOS
+\ No newline at end of file
+diff --git a/services/audio_engine/manager/src/hpae_renderer_manager.cpp b/services/audio_engine/manager/src/hpae_renderer_manager.cpp
+index 353321acd6ad55e5220c00683dd61ff87630b8ff..1c177f444156ec8014ddec3a85c372be3af31c83 100644
+--- a/services/audio_engine/manager/src/hpae_renderer_manager.cpp
++++ b/services/audio_engine/manager/src/hpae_renderer_manager.cpp
+@@ -672,7 +672,6 @@ int32_t HpaeRendererManager::Start(uint32_t sessionId)
+         SetSessionFade(sessionId, OPERATION_STARTED);
+         UpdateClusterStreamInfo(sceneType);
+         isNeedInitEffectBufferFlagMap_[sessionId] = true;
+-        TriggerCallback(UPDATE_BYPASS_SPATIALIZATION_FOR_STEREO);
+         NotifyStreamChangeToSink(STREAM_CHANGE_TYPE_STATE_CHANGE, sessionId, RENDERER_RUNNING);
+     };
+     SendRequest(request, __func__);
+@@ -697,7 +696,6 @@ int32_t HpaeRendererManager::StartWithSyncId(uint32_t sessionId, int32_t syncId)
+         if (syncId >= 0) {
+             HandleSyncId(sessionId, syncId);
+         }
+-        TriggerCallback(UPDATE_BYPASS_SPATIALIZATION_FOR_STEREO);
+         NotifyStreamChangeToSink(STREAM_CHANGE_TYPE_STATE_CHANGE, sessionId, RENDERER_RUNNING);
+     };
+     SendRequest(request, __func__);
+@@ -838,7 +836,6 @@ int32_t HpaeRendererManager::Pause(uint32_t sessionId)
+         }
+         UpdateClusterStreamInfo(sceneType);
+         isNeedInitEffectBufferFlagMap_[sessionId] = false;
+-        TriggerCallback(UPDATE_BYPASS_SPATIALIZATION_FOR_STEREO);
+         NotifyStreamChangeToSink(STREAM_CHANGE_TYPE_STATE_CHANGE, sessionId, RENDERER_PAUSED);
+     };
+     SendRequest(request, __func__);
+@@ -902,7 +899,6 @@ int32_t HpaeRendererManager::Stop(uint32_t sessionId)
+         }
+         UpdateClusterStreamInfo(sceneType);
+         isNeedInitEffectBufferFlagMap_[sessionId] = false;
+-        TriggerCallback(UPDATE_BYPASS_SPATIALIZATION_FOR_STEREO);
+         NotifyStreamChangeToSink(STREAM_CHANGE_TYPE_STATE_CHANGE, sessionId, RENDERER_STOPPED);
+     };
+     SendRequest(request, __func__);
+@@ -1713,22 +1709,6 @@ void HpaeRendererManager::DeleteNodesByTraversal(uint32_t sessionId)
+     }
+ }
+ 
+-bool HpaeRendererManager::IsBypassSpatializationForStereo()
+-{
+-    bool bypass = true;
+-    for (auto it = sinkInputNodeMap_.begin(); it != sinkInputNodeMap_.end(); ++it) {
+-        HpaeProcessorType sceneType = it->second->GetSceneType();
+-        AudioChannel channels = it->second->GetNodeInfo().channels;
+-        AudioEncodingType encoding = it->second->GetNodeInfo().encoding;
+-        CHECK_AND_CONTINUE(it->second->GetState() == HPAE_SESSION_RUNNING &&
+-            (sceneType == HPAE_SCENE_MUSIC || sceneType == HPAE_SCENE_MOVIE || sceneType == HPAE_SCENE_SPEECH) &&
+-            (channels > STEREO || encoding == ENCODING_AUDIOVIVID));
+-        bypass = false;
+-        break;
+-    }
+-    return bypass;
+-}
+-
+ int32_t HpaeRendererManager::SetAuxiliarySinkEnable(bool isEnabled)
+ {
+     auto request = [this, isEnabled]() {
+diff --git a/services/audio_engine/node/src/hpae_render_effect_node.cpp b/services/audio_engine/node/src/hpae_render_effect_node.cpp
+index ffc6d8ca788e06d0ea1b763aacae96ee1a6fd9fc..ab787c3cb30a65929c714a8de6c5041f51de7c00 100644
+--- a/services/audio_engine/node/src/hpae_render_effect_node.cpp
++++ b/services/audio_engine/node/src/hpae_render_effect_node.cpp
+@@ -138,7 +138,9 @@ HpaePcmBuffer *HpaeRenderEffectNode::SignalProcess(const std::vector<HpaePcmBuff
+     auto len = "len[" + std::to_string(inputs[0]->GetFrameLen()) + "]";
+     Trace trace("[" + sceneType_ + "]HpaeRenderEffectNode::SignalProcess " + rate + ch + len);
+ 
+-    if (AudioEffectChainManager::GetInstance()->GetOffloadEnabled()) {
++    if (AudioEffectChainManager::GetInstance()->GetOffloadEnabled() ||
++ 	        (inputs[0]->GetSampleRate() > DEFUALT_EFFECT_RATE &&
++ 	        !AudioEffectChainManager::GetInstance()->IsDownSamplingForSpatialization(sceneType_))) {
+         return inputs[0];
+     }
+     if (IsByPassEffectZeroVolume(inputs[0])) {
+@@ -417,7 +419,9 @@ void HpaeRenderEffectNode::ReconfigOutputBuffer()
+ 
+ int32_t HpaeRenderEffectNode::GetExpectedInputChannelInfo(AudioBasicFormat &basicFormat)
+ {
+-    basicFormat.rate = static_cast<AudioSamplingRate>(DEFUALT_EFFECT_RATE);
++    basicFormat.rate = static_cast<uint32_t>(basicFormat.rate) > DEFUALT_EFFECT_RATE &&
++ 	        !AudioEffectChainManager::GetInstance()->IsDownSamplingForSpatialization(sceneType_) ?
++ 	        basicFormat.rate : static_cast<AudioSamplingRate>(DEFUALT_EFFECT_RATE);
+     uint64_t channelLayout = 0;
+     int32_t ret = AudioEffectChainManager::GetInstance()->QueryEffectChannelInfo(sceneType_,
+         basicFormat.audioChannelInfo.numChannels, channelLayout);
+diff --git a/services/audio_policy/client/service/src/audio_policy_manager.cpp b/services/audio_policy/client/service/src/audio_policy_manager.cpp
+index f2b9031963269f94159c570e0f21108ab40eccb6..53875ac046305906fb3cc25d8670a77e540996ce 100644
+--- a/services/audio_policy/client/service/src/audio_policy_manager.cpp
++++ b/services/audio_policy/client/service/src/audio_policy_manager.cpp
+@@ -1901,6 +1901,15 @@ int32_t AudioPolicyManager::SetAdaptiveSpatialRenderingEnabled(
+     return gsp->SetAdaptiveSpatialRenderingEnabled(selectedAudioDevice, enable);
+ }
+ 
++int32_t AudioPolicyManager::GetEffectMode()
++{
++    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
++    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
++    int32_t ret = SPATIAL_AUDIO_SOURCE_TYPE_STEREO;
++    gsp->GetEffectMode(ret);
++    return ret;
++}
++
+ bool AudioPolicyManager::IsAdaptiveSpatialRenderingEnabled(const std::string address)
+ {
+     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+@@ -1944,7 +1953,7 @@ int32_t AudioPolicyManager::SetHeadTrackingEnabled(
+ }
+ 
+ int32_t AudioPolicyManager::RegisterSpatializationEnabledEventListener(
+-    const std::shared_ptr<AudioSpatializationEnabledChangeCallback> &callback)
++    const std::shared_ptr<AudioSpatializationEnabledChangeCallback> &callback, bool isFromNearlink)
+ {
+     AUDIO_DEBUG_LOG("Start to register");
+     CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is nullptr");
+@@ -1960,7 +1969,7 @@ int32_t AudioPolicyManager::RegisterSpatializationEnabledEventListener(
+ 
+     std::lock_guard<std::mutex> lockCbMap(callbackChangeInfos_[CALLBACK_SPATIALIZATION_ENABLED_CHANGE].mutex);
+     if (audioPolicyClientStubCB_ != nullptr) {
+-        audioPolicyClientStubCB_->AddSpatializationEnabledChangeCallback(callback);
++        audioPolicyClientStubCB_->AddSpatializationEnabledChangeCallback(callback, isFromNearlink);
+         size_t callbackSize = audioPolicyClientStubCB_->GetSpatializationEnabledChangeCallbackSize();
+         if (callbackSize == 1) {
+             callbackChangeInfos_[CALLBACK_SPATIALIZATION_ENABLED_CHANGE].isEnable = true;
+@@ -1999,7 +2008,7 @@ int32_t AudioPolicyManager::RegisterSpatializationEnabledForCurrentDeviceEventLi
+ }
+ 
+ int32_t AudioPolicyManager::RegisterHeadTrackingEnabledEventListener(
+-    const std::shared_ptr<AudioHeadTrackingEnabledChangeCallback> &callback)
++    const std::shared_ptr<AudioHeadTrackingEnabledChangeCallback> &callback, bool isFromNearlink)
+ {
+     AUDIO_DEBUG_LOG("Start to register");
+     CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is nullptr");
+@@ -2015,7 +2024,7 @@ int32_t AudioPolicyManager::RegisterHeadTrackingEnabledEventListener(
+ 
+     std::lock_guard<std::mutex> lockCbMap(callbackChangeInfos_[CALLBACK_HEAD_TRACKING_ENABLED_CHANGE].mutex);
+     if (audioPolicyClientStubCB_ != nullptr) {
+-        audioPolicyClientStubCB_->AddHeadTrackingEnabledChangeCallback(callback);
++        audioPolicyClientStubCB_->AddHeadTrackingEnabledChangeCallback(callback, isFromNearlink);
+         size_t callbackSize = audioPolicyClientStubCB_->GetHeadTrackingEnabledChangeCallbacSize();
+         if (callbackSize == 1) {
+             callbackChangeInfos_[CALLBACK_HEAD_TRACKING_ENABLED_CHANGE].isEnable = true;
+@@ -2075,6 +2084,34 @@ int32_t AudioPolicyManager::RegisterAdaptiveSpatialRenderingEnabledEventListener
+     return SUCCESS;
+ }
+ 
++int32_t AudioPolicyManager::RegisterEffectModeEventListener(
++    const std::shared_ptr<AudioEffectModeChangeCallback> &callback)
++{
++    AUDIO_DEBUG_LOG("Start to register");
++    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is nullptr");
++
++    if (!isAudioPolicyClientRegisted_) {
++        const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
++        CHECK_AND_RETURN_RET_LOG(gsp != nullptr, -1, "audio policy manager proxy is NULL.");
++        int32_t ret = RegisterPolicyCallbackClientFunc(gsp);
++        if (ret != SUCCESS) {
++            return ret;
++        }
++    }
++
++    std::lock_guard<std::mutex> lockCbMap(
++        callbackChangeInfos_[CALLBACK_EFFECT_MODE_CHANGE].mutex);
++    if (audioPolicyClientStubCB_ != nullptr) {
++        audioPolicyClientStubCB_->AddEffectModeChangeCallback(callback);
++        size_t callbackSize = audioPolicyClientStubCB_->GetEffectModeChangeCallbackSize();
++        if (callbackSize == 1) {
++            callbackChangeInfos_[CALLBACK_EFFECT_MODE_CHANGE].isEnable = true;
++            SetClientCallbacksEnable(CALLBACK_EFFECT_MODE_CHANGE, true);
++        }
++    }
++    return SUCCESS;
++}
++
+ int32_t AudioPolicyManager::UnregisterSpatializationEnabledEventListener()
+ {
+     AUDIO_DEBUG_LOG("Start to unregister");
+@@ -2146,6 +2183,21 @@ int32_t AudioPolicyManager::UnregisterAdaptiveSpatialRenderingEnabledEventListen
+     return SUCCESS;
+ }
+ 
++int32_t AudioPolicyManager::UnregisterEffectModeEventListener()
++{
++    AUDIO_DEBUG_LOG("Start to unregister");
++    std::lock_guard<std::mutex> lockCbMap(
++        callbackChangeInfos_[CALLBACK_EFFECT_MODE_CHANGE].mutex);
++    if (audioPolicyClientStubCB_ != nullptr) {
++        audioPolicyClientStubCB_->RemoveEffectModeChangeCallback();
++        if (audioPolicyClientStubCB_->GetEffectModeChangeCallbackSize() == 0) {
++            callbackChangeInfos_[CALLBACK_EFFECT_MODE_CHANGE].isEnable = false;
++            SetClientCallbacksEnable(CALLBACK_EFFECT_MODE_CHANGE, false);
++        }
++    }
++    return SUCCESS;
++}
++
+ AudioSpatializationState AudioPolicyManager::GetSpatializationState(const StreamUsage streamUsage)
+ {
+     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+diff --git a/services/audio_policy/client/stub/include/audio_policy_client_stub_impl.h b/services/audio_policy/client/stub/include/audio_policy_client_stub_impl.h
+index 0e4b62006d9774073ee05f67b71002395d76bd47..542d603b85cde329278b45f3b4d5693aecd96a77 100644
+--- a/services/audio_policy/client/stub/include/audio_policy_client_stub_impl.h
++++ b/services/audio_policy/client/stub/include/audio_policy_client_stub_impl.h
+@@ -111,14 +111,14 @@ public:
+         const std::shared_ptr<HeadTrackingDataRequestedChangeCallback> &cb);
+     int32_t RemoveHeadTrackingDataRequestedChangeCallback(const std::string &macAddress);
+     size_t GetHeadTrackingDataRequestedChangeCallbackSize() const;
+-    int32_t AddSpatializationEnabledChangeCallback(const std::shared_ptr<AudioSpatializationEnabledChangeCallback> &cb);
++    int32_t AddSpatializationEnabledChangeCallback(const std::shared_ptr<AudioSpatializationEnabledChangeCallback> &cb, bool isFromBlueTooth = false);
+     int32_t RemoveSpatializationEnabledChangeCallback();
+     size_t GetSpatializationEnabledChangeCallbackSize() const;
+     int32_t AddSpatializationEnabledChangeForCurrentDeviceCallback(
+         const std::shared_ptr<AudioSpatializationEnabledChangeForCurrentDeviceCallback> &cb);
+     int32_t RemoveSpatializationEnabledChangeForCurrentDeviceCallback();
+     size_t GetSpatializationEnabledChangeForCurrentDeviceCallbackSize() const;
+-    int32_t AddHeadTrackingEnabledChangeCallback(const std::shared_ptr<AudioHeadTrackingEnabledChangeCallback> &cb);
++    int32_t AddHeadTrackingEnabledChangeCallback(const std::shared_ptr<AudioHeadTrackingEnabledChangeCallback> &cb, bool isFromNearlink);
+     int32_t RemoveHeadTrackingEnabledChangeCallback();
+     size_t GetHeadTrackingEnabledChangeCallbacSize() const;
+     int32_t AddNnStateChangeCallback(const std::shared_ptr<AudioNnStateChangeCallback> &cb);
+@@ -161,6 +161,9 @@ public:
+         const std::shared_ptr<AudioAdaptiveSpatialRenderingEnabledChangeCallback> &cb);
+     int32_t RemoveAdaptiveSpatialRenderingEnabledChangeCallback();
+     size_t GetAdaptiveSpatialRenderingEnabledChangeCallbackSize() const;
++    int32_t AddEffectModeChangeCallback(const std::shared_ptr<AudioEffectModeChangeCallback> &cb);
++    int32_t RemoveEffectModeChangeCallback();
++    size_t GetEffectModeChangeCallbackSize() const;
+ 
+     int32_t OnRecreateRendererStreamEvent(uint32_t sessionId, int32_t streamFlag,
+         const AudioStreamDeviceChangeReasonExt &reason) override;
+@@ -211,7 +214,11 @@ public:
+     int32_t OnAdaptiveSpatialRenderingEnabledChangeForAnyDevice(
+         const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor,
+         bool enabled) override;
+-
++    int32_t OnSpatializationEnabledChangeForBTDevice(
++        const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor,
++        bool enabled,
++        bool headTrackingEnabled) override;
++    int32_t OnEffectModeChange(int32_t mode) override;
+ private:
+     std::vector<std::shared_ptr<AudioDeviceDescriptor>> DeviceFilterByFlag(DeviceFlag flag,
+         const std::vector<std::shared_ptr<AudioDeviceDescriptor>>& desc);
+@@ -235,9 +242,11 @@ private:
+     std::vector<std::shared_ptr<AudioRendererStateChangeCallback>> rendererStateChangeCallbackList_;
+     std::vector<std::weak_ptr<AudioCapturerStateChangeCallback>> capturerStateChangeCallbackList_;
+     std::vector<std::shared_ptr<AudioSpatializationEnabledChangeCallback>> spatializationEnabledChangeCallbackList_;
++    std::vector<std::shared_ptr<AudioSpatializationEnabledChangeCallback>> spatializationEnabledChangeCallbackList_ForBT;
+     std::vector<std::shared_ptr<AudioSpatializationEnabledChangeForCurrentDeviceCallback>>
+         spatializationEnabledChangeForCurrentDeviceCallbackList_;
+     std::vector<std::shared_ptr<AudioHeadTrackingEnabledChangeCallback>> headTrackingEnabledChangeCallbackList_;
++    std::vector<std::shared_ptr<AudioHeadTrackingEnabledChangeCallback>> headTrackingEnabledChangeCallbackListFromNearlink_;
+     std::vector<std::shared_ptr<AudioNnStateChangeCallback>> nnStateChangeCallbackList_;
+     std::vector<std::shared_ptr<AudioSessionCallback>> audioSessionCallbackList_;
+     std::vector<std::weak_ptr<AudioSessionStateChangedCallback>> audioSessionStateCallbackList_;
+@@ -249,6 +258,7 @@ private:
+     std::vector<std::shared_ptr<AudioFormatUnsupportedErrorCallback>> AudioFormatUnsupportedErrorCallbackList_;
+     std::vector<std::shared_ptr<AudioAdaptiveSpatialRenderingEnabledChangeCallback>>
+         adaptiveSpatialRenderingEnabledChangeCallbackList_;
++    std::vector<std::shared_ptr<AudioEffectModeChangeCallback>> effectModeChangeCallbackList_;
+ 
+     std::unordered_map<StreamUsage,
+         std::vector<std::shared_ptr<AudioPreferredOutputDeviceChangeCallback>>> preferredOutputDeviceCallbackMap_;
+@@ -295,6 +305,7 @@ private:
+     mutable std::mutex collaborationEnabledChangeForCurrentDeviceMutex_;
+     mutable std::mutex preferredDeviceSetMutex_;
+     mutable std::mutex adaptiveSpatialRenderingEnabledChangeMutex_;
++    mutable std::mutex effectModeChangeMutex_;
+ };
+ } // namespace AudioStandard
+ } // namespace OHOS
+diff --git a/services/audio_policy/client/stub/src/audio_policy_client_stub_impl.cpp b/services/audio_policy/client/stub/src/audio_policy_client_stub_impl.cpp
+index c07c733229eb2c53fb1758ccc5aa9d8614177880..bd58b5d9de85b000c3a68edc4a9180b8b0bac700 100644
+--- a/services/audio_policy/client/stub/src/audio_policy_client_stub_impl.cpp
++++ b/services/audio_policy/client/stub/src/audio_policy_client_stub_impl.cpp
+@@ -1309,10 +1309,14 @@ int32_t AudioPolicyClientStubImpl::OnHeadTrackingDeviceChange(const std::unorder
+ }
+ 
+ int32_t AudioPolicyClientStubImpl::AddSpatializationEnabledChangeCallback(
+-    const std::shared_ptr<AudioSpatializationEnabledChangeCallback> &cb)
++    const std::shared_ptr<AudioSpatializationEnabledChangeCallback> &cb, bool isFromBluetooth)
+ {
+     std::lock_guard<std::mutex> lockCbMap(spatializationEnabledChangeMutex_);
+     spatializationEnabledChangeCallbackList_.push_back(cb);
++    if (isFromBluetooth) {
++        AUDIO_INFO_LOG("AudioPolicyClientStubImpl::AddSpatializationEnabledChangeCallback isFromBluetooth");
++        spatializationEnabledChangeCallbackList_ForBT.push_back(cb);
++    }
+     return SUCCESS;
+ }
+ 
+@@ -1320,6 +1324,7 @@ int32_t AudioPolicyClientStubImpl::RemoveSpatializationEnabledChangeCallback()
+ {
+     std::lock_guard<std::mutex> lockCbMap(spatializationEnabledChangeMutex_);
+     spatializationEnabledChangeCallbackList_.clear();
++    spatializationEnabledChangeCallbackList_ForBT.clear();
+     return SUCCESS;
+ }
+ 
+@@ -1382,10 +1387,13 @@ int32_t AudioPolicyClientStubImpl::OnSpatializationEnabledChangeForCurrentDevice
+ }
+ 
+ int32_t AudioPolicyClientStubImpl::AddHeadTrackingEnabledChangeCallback(
+-    const std::shared_ptr<AudioHeadTrackingEnabledChangeCallback> &cb)
++    const std::shared_ptr<AudioHeadTrackingEnabledChangeCallback> &cb, bool isFromNearlink)
+ {
+     std::lock_guard<std::mutex> lockCbMap(headTrackingEnabledChangeMutex_);
+     headTrackingEnabledChangeCallbackList_.push_back(cb);
++    if (isFromNearlink) {
++        headTrackingEnabledChangeCallbackListFromNearlink_.push_back(cb);
++    }
+     return SUCCESS;
+ }
+ 
+@@ -1433,6 +1441,32 @@ int32_t AudioPolicyClientStubImpl::OnAdaptiveSpatialRenderingEnabledChangeForAny
+     return SUCCESS;
+ }
+ 
++int32_t AudioPolicyClientStubImpl::OnSpatializationEnabledChangeForBTDevice(
++    const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor, bool enabled, bool headTrackingEnabled)
++{
++    std::lock_guard<std::mutex> lockCbMap(spatializationEnabledChangeMutex_);
++    AUDIO_INFO_LOG("AudioPolicyClientStubImpl::OnSpatializationEnabledChangeForBTDevice %{public}d %{public}d",
++        int(spatializationEnabledChangeCallbackList_ForBT.size()), int(headTrackingEnabledChangeCallbackListFromNearlink_.size()));
++    for (const auto &callback : spatializationEnabledChangeCallbackList_ForBT) {
++        AUDIO_INFO_LOG("AudioPolicyClientStubImpl::OnSpatializationEnabledChangeForBTDevice");
++        callback->OnSpatializationEnabledChangeForAnyDevice(deviceDescriptor, enabled);
++    }
++    for (const auto &callback : headTrackingEnabledChangeCallbackListFromNearlink_) {
++        AUDIO_INFO_LOG("AudioPolicyClientStubImpl::OnHeadTrackingEnabledChangeForBTDevice");
++        callback->OnHeadTrackingEnabledChangeForAnyDevice(deviceDescriptor, headTrackingEnabled);
++    }
++    return SUCCESS;
++}
++
++int32_t AudioPolicyClientStubImpl::OnEffectModeChange(int32_t mode)
++{
++    std::lock_guard<std::mutex> lockCbMap(effectModeChangeMutex_);
++    for (const auto &callback : effectModeChangeCallbackList_) {
++        callback->OnEffectModeChange(SpatialAudioSourceType(mode));
++    }
++    return SUCCESS;
++}
++
+ int32_t AudioPolicyClientStubImpl::AddNnStateChangeCallback(const std::shared_ptr<AudioNnStateChangeCallback> &cb)
+ {
+     std::lock_guard<std::mutex> lockCbMap(nnStateChangeMutex_);
+@@ -1600,5 +1634,26 @@ size_t AudioPolicyClientStubImpl::GetAdaptiveSpatialRenderingEnabledChangeCallba
+     std::lock_guard<std::mutex> lockCbMap(adaptiveSpatialRenderingEnabledChangeMutex_);
+     return adaptiveSpatialRenderingEnabledChangeCallbackList_.size();
+ }
++
++int32_t AudioPolicyClientStubImpl::AddEffectModeChangeCallback(
++    const std::shared_ptr<AudioEffectModeChangeCallback> &cb)
++{
++    std::lock_guard<std::mutex> lockCbMap(effectModeChangeMutex_);
++    effectModeChangeCallbackList_.push_back(cb);
++    return SUCCESS;
++}
++
++int32_t AudioPolicyClientStubImpl::RemoveEffectModeChangeCallback()
++{
++    std::lock_guard<std::mutex> lockCbMap(effectModeChangeMutex_);
++    effectModeChangeCallbackList_.clear();
++    return SUCCESS;
++}
++
++size_t AudioPolicyClientStubImpl::GetEffectModeChangeCallbackSize() const
++{
++    std::lock_guard<std::mutex> lockCbMap(effectModeChangeMutex_);
++    return effectModeChangeCallbackList_.size();
++}
+ } // namespace AudioStandard
+ } // namespace OHOS
+\ No newline at end of file
+diff --git a/services/audio_policy/idl/IAudioPolicy.idl b/services/audio_policy/idl/IAudioPolicy.idl
+index 23fb7f29f05920820a8c4f6e6b4c1600d5b879a2..0c7e97a471666f76cd7b7628c91d1d2d74ac4c60 100644
+--- a/services/audio_policy/idl/IAudioPolicy.idl
++++ b/services/audio_policy/idl/IAudioPolicy.idl
+@@ -309,8 +309,6 @@ interface IAudioPolicy {
+     void RestoreDistributedDeviceInfo();
+     void SetSleVoiceStatusFlag([in] boolean isSleVoiceStatus);
+     void GetVirtualCall([out] boolean isVirtualCall);
+-    void IsAdaptiveSpatialRenderingEnabled([in] String address, [out] boolean ret);
+-    void SetAdaptiveSpatialRenderingEnabled([in] sharedptr<AudioDeviceDescriptor> selectedAudioDevice, [in] boolean enable);
+     void AddUidUsagesToAudioZone([in] int zoneId, [in] int uid, [in] Set<int> usages);
+     void RemoveUidUsagesFromAudioZone([in] int zoneId, [in] int uid, [in] Set<int> usages);
+     void EnableMuteSuggestionWhenMixWithOthers([in] boolean enable);
+@@ -319,4 +317,7 @@ interface IAudioPolicy {
+     void UpdateContextForAudioZone([in] int zoneId, [in] AudioZoneContext context);
+     void SetCustomAudioMix([in] String zoneName, [in] List<AudioZoneMix> audioMixes);
+     void NotifyStreamSilentChange([in] unsigned int streamId);
++    void IsAdaptiveSpatialRenderingEnabled([in] String address, [out] boolean ret);
++ 	void SetAdaptiveSpatialRenderingEnabled([in] sharedptr<AudioDeviceDescriptor> selectedAudioDevice, [in] boolean enable);
++ 	void GetEffectMode([out] int ret);
+ }
+diff --git a/services/audio_policy/idl/IAudioPolicyClient.idl b/services/audio_policy/idl/IAudioPolicyClient.idl
+index dda52c4d9da0b15f26aae4db326396b519930f70..3863a43b43e4b04d0679971a224e6a5b34509e34 100644
+--- a/services/audio_policy/idl/IAudioPolicyClient.idl
++++ b/services/audio_policy/idl/IAudioPolicyClient.idl
+@@ -98,4 +98,6 @@ interface IAudioPolicyClient {
+         [in] int uid, [in] String caller);
+     [customMsgOption flags=MessageOption::TF_ASYNC_WAKEUP_LATER | MessageOption::TF_ASYNC]
+     void OnAdaptiveSpatialRenderingEnabledChangeForAnyDevice([in] sharedptr<AudioDeviceDescriptor> deviceDescriptor, [in] boolean enabled);
++    void OnSpatializationEnabledChangeForBTDevice([in] sharedptr<AudioDeviceDescriptor> deviceDescriptor, [in] boolean enabled, [in] boolean headTrackingEnabled);
++    void OnEffectModeChange([in] int mode);
+ }
+diff --git a/services/audio_policy/server/domain/device/src/audio_device_common.cpp b/services/audio_policy/server/domain/device/src/audio_device_common.cpp
+index 5ce4f844b819d98dd88a92a639d8a3c83442c8e3..526499eb51c19ca3dbd2b03ee1a2b4c1778814ef 100644
+--- a/services/audio_policy/server/domain/device/src/audio_device_common.cpp
++++ b/services/audio_policy/server/domain/device/src/audio_device_common.cpp
+@@ -168,9 +168,7 @@ void AudioDeviceCommon::OnPreferredOutputDeviceUpdated(const AudioDeviceDescript
+         AudioServerProxy::GetInstance().UpdateEffectBtOffloadSupportedProxy(false);
+     }
+     AudioPolicyUtils::GetInstance().UpdateEffectDefaultSink(deviceDescriptor.deviceType_);
+-    std::shared_ptr<AudioDeviceDescriptor> selectedAudioDevice =
+-            std::make_shared<AudioDeviceDescriptor>(deviceDescriptor);
+-    AudioSpatializationService::GetAudioSpatializationService().UpdateCurrentDevice(selectedAudioDevice);
++    AudioSpatializationService::GetAudioSpatializationService().UpdateCurrentDevice(deviceDescriptor.macAddress_);
+ }
+ 
+ void AudioDeviceCommon::OnPreferredInputDeviceUpdated(DeviceType deviceType, std::string networkId)
+diff --git a/services/audio_policy/server/domain/effect/include/audio_spatialization_service.h b/services/audio_policy/server/domain/effect/include/audio_spatialization_service.h
+index ca1bc10b2253391dac6e498450a2f939a1f51ccb..bc4513e507808f56a445a3710497b9c878002468 100644
+--- a/services/audio_policy/server/domain/effect/include/audio_spatialization_service.h
++++ b/services/audio_policy/server/domain/effect/include/audio_spatialization_service.h
+@@ -61,6 +61,7 @@ public:
+     bool IsAdaptiveSpatialRenderingEnabled(const std::string address);
+     int32_t SetAdaptiveSpatialRenderingEnabled(
+         const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool enable);
++    int32_t SetBypassSpatialForStereo(const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, bool bypass);
+     void HandleAdaptiveSpatialRenderingEnabledChange(const bool &enabled);
+     void HandleAdaptiveSpatialRenderingEnabledChange(
+         const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool &enabled);
+@@ -82,7 +83,7 @@ public:
+     int32_t RegisterSpatializationStateEventListener(const uint32_t sessionID, const StreamUsage streamUsage,
+         const sptr<IRemoteObject> &object);
+     int32_t UnregisterSpatializationStateEventListener(const uint32_t sessionID);
+-    void UpdateCurrentDevice(const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice);
++    void UpdateCurrentDevice(const std::string macAddress);
+     AudioSpatializationSceneType GetSpatializationSceneType();
+     int32_t SetSpatializationSceneType(const AudioSpatializationSceneType spatializationSceneType);
+     bool IsHeadTrackingDataRequested(const std::string &macAddress);
+@@ -90,6 +91,8 @@ public:
+     void InitSpatializationState();
+     std::string GetCurrentDeviceAddress() const;
+     void UpdateSpatializationSupported(const std::string encryptedAddress);
++    int32_t GetEffectMode();
++    void SetEffectMode(SpatialAudioSourceType mode);
+ private:
+     AudioSpatializationService()
+         :audioPolicyServerHandler_(DelayedSingleton<AudioPolicyServerHandler>::GetInstance())
+@@ -116,6 +119,7 @@ private:
+     void UpdateDeviceSpatialMapInfo(const std::string address, const std::string deviceSpatialInfo);
+     bool IsSpatializationSupportedForDeviceInner(const std::string address);
+     bool IsHeadTrackingSupportedForDeviceInner(const std::string address);
++    void UpdateSpatialStateToNewDevice(const AudioSpatialDeviceState audioSpatialDeviceState);
+     std::string RemoveOldestDevice();
+     std::string GetCurrTimestamp();
+     std::string EncapsulateDeviceInfo(const std::string address);
+@@ -145,6 +149,7 @@ private:
+     std::unordered_map<uint32_t, std::pair<std::shared_ptr<AudioSpatializationStateChangeCallback>, StreamUsage>>
+         spatializationStateCBMap_;
+     std::map<std::string, AudioSpatialDeviceState> addressToSpatialDeviceStateMap_;
++    SpatialAudioSourceType effectMode_ = SPATIAL_AUDIO_SOURCE_TYPE_STEREO;
+ };
+ } // namespace AudioStandard
+ } // namespace OHOS
+diff --git a/services/audio_policy/server/domain/effect/src/audio_spatialization_service.cpp b/services/audio_policy/server/domain/effect/src/audio_spatialization_service.cpp
+index d4975f5558f8a1dfa6e2b3d71f8aa434a904c97c..f9845a19893db298840ad406b4d37030aa817956 100644
+--- a/services/audio_policy/server/domain/effect/src/audio_spatialization_service.cpp
++++ b/services/audio_policy/server/domain/effect/src/audio_spatialization_service.cpp
+@@ -278,6 +278,12 @@ int32_t AudioSpatializationService::SetAdaptiveSpatialRenderingEnabled(
+     }
+     addressToSpatialEnabledMap_[encryptedAddress].adaptiveSpatialRenderingEnabled = enable;
+     HandleAdaptiveSpatialRenderingEnabledChange(selectedAudioDevice, enable);
++    if (address == currentDeviceAddress_) {
++        HandleDeviceConfigChanged(selectedAudioDevice);
++        bool bypass = addressToSpatialEnabledMap_[encryptedAddress].adaptiveSpatialRenderingEnabled &&
++            (!addressToSpatialEnabledMap_[encryptedAddress].spatializationEnabled || effectMode_ == SPATIAL_AUDIO_SOURCE_TYPE_STEREO);
++        SetBypassSpatialForStereo(selectedAudioDevice, bypass);
++    }
+     std::string deviceSpatialInfo = EncapsulateDeviceInfo(address);
+     UpdateDeviceSpatialMapInfo(address, deviceSpatialInfo);
+     int32_t ret = UpdateSpatializationStateReal(false);
+@@ -286,6 +292,33 @@ int32_t AudioSpatializationService::SetAdaptiveSpatialRenderingEnabled(
+     return SPATIALIZATION_SERVICE_OK;
+ }
+ 
++int32_t AudioSpatializationService::SetBypassSpatialForStereo(
++    const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, bool bypass)
++{
++    if (audioPolicyServerHandler_ != nullptr) {
++        std::string currEncryptedAddress_ = GetSha256EncryptAddress(selectedAudioDevice->macAddress_);
++        AUDIO_INFO_LOG("AudioSpatializationService::SetBypassSpatialForStereo spatializationEnabled %{public}d, bypass %{public}d",
++            addressToSpatialEnabledMap_[currEncryptedAddress_].spatializationEnabled, bypass);
++        audioPolicyServerHandler_->SendBypassSpatialForStereo(selectedAudioDevice,
++            addressToSpatialEnabledMap_[currEncryptedAddress_].spatializationEnabled && !bypass,
++            addressToSpatialEnabledMap_[currEncryptedAddress_].headTrackingEnabled && !bypass);
++    }
++    return SPATIALIZATION_SERVICE_OK;
++}
++
++int32_t AudioSpatializationService::GetEffectMode()
++{
++    return effectMode_;
++}
++
++void AudioSpatializationService::SetEffectMode(SpatialAudioSourceType mode)
++{
++    effectMode_ = mode;
++    if (audioPolicyServerHandler_ != nullptr) {
++        audioPolicyServerHandler_->SendEffectModeChangeEvent(mode);
++    }
++}
++
+ void AudioSpatializationService::HandleSpatializationEnabledChange(const bool &enabled)
+ {
+     AUDIO_INFO_LOG("Spatialization enabled callback is triggered: state is %{public}d", enabled);
+@@ -425,6 +458,7 @@ int32_t AudioSpatializationService::UpdateSpatialDeviceState(const AudioSpatialD
+     }
+ 
+     std::lock_guard<std::mutex> lock(spatializationServiceMutex_);
++    UpdateSpatialStateToNewDevice(audioSpatialDeviceState);
+     if (UpdateSpatializationStateReal(false) != 0) {
+         return ERROR;
+     }
+@@ -457,19 +491,11 @@ int32_t AudioSpatializationService::UnregisterSpatializationStateEventListener(c
+     return SUCCESS;
+ }
+ 
+-void AudioSpatializationService::UpdateCurrentDevice(
+-    const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice)
++void AudioSpatializationService::UpdateCurrentDevice(const std::string macAddress)
+ {
+     AUDIO_INFO_LOG("UpdateCurrentDevice Entered");
+     std::lock_guard<std::mutex> lock(spatializationServiceMutex_);
+-    const std::string macAddress = selectedAudioDevice->macAddress_;
+-    std::string currEncryptedAddress_ = GetSha256EncryptAddress(macAddress);
+     if (!macAddress.empty()) {
+-        if (!addressToSpatialEnabledMap_.count(currEncryptedAddress_)) {
+-            addressToSpatialEnabledMap_[currEncryptedAddress_] = {true, false, true};
+-            HandleSpatializationEnabledChange(selectedAudioDevice, true);
+-            HandleAdaptiveSpatialRenderingEnabledChange(selectedAudioDevice, true);
+-        }
+         std::string deviceSpatialInfo = EncapsulateDeviceInfo(macAddress);
+         UpdateDeviceSpatialMapInfo(macAddress, deviceSpatialInfo);
+         WriteSpatializationStateToDb(WRITE_ALLDEVICESPATIAL_INFO);
+@@ -480,6 +506,7 @@ void AudioSpatializationService::UpdateCurrentDevice(
+     }
+     std::string preDeviceAddress = currentDeviceAddress_;
+     currentDeviceAddress_ = macAddress;
++    std::string currEncryptedAddress_ = GetSha256EncryptAddress(macAddress);
+     if (addressToSpatialDeviceStateMap_.find(currEncryptedAddress_) != addressToSpatialDeviceStateMap_.end()) {
+         auto nextSpatialDeviceType{ addressToSpatialDeviceStateMap_[currEncryptedAddress_].spatialDeviceType };
+         AUDIO_INFO_LOG("currSpatialDeviceType_ = %{public}d,  nextSpatialDeviceType_ = %{public}d",
+@@ -570,7 +597,8 @@ int32_t AudioSpatializationService::UpdateSpatializationStateReal(bool outputDev
+             IsHeadTrackingSupported() && IsHeadTrackingSupportedForDeviceInner(currentDeviceAddress_) &&
+             spatializationEnabled;
+         adaptiveSpatialRenderingEnabled =
+-            addressToSpatialEnabledMap_[currEncryptedAddress_].adaptiveSpatialRenderingEnabled;
++            addressToSpatialEnabledMap_[currEncryptedAddress_].adaptiveSpatialRenderingEnabled &&
++            IsSpatializationSupportedForDevice(currentDeviceAddress_);
+     }
+ 
+     if ((spatializationEnabledReal_ == spatializationEnabled) && (headTrackingEnabledReal_ == headTrackingEnabled) &&
+@@ -994,5 +1022,15 @@ void AudioSpatializationService::UpdateDeviceSpatialMapInfo(std::string address,
+     }
+     addressToDeviceSpatialInfoMap_[encryptedAddress] = deviceSpatialInfo;
+ }
++
++void AudioSpatializationService::UpdateSpatialStateToNewDevice(const AudioSpatialDeviceState audioSpatialDeviceState) {
++    std::string encryptedAddress = GetSha256EncryptAddress(audioSpatialDeviceState.address);
++    CHECK_AND_RETURN(!addressToSpatialEnabledMap_.count(encryptedAddress));
++    AUDIO_INFO_LOG("UpdateSpatialStateToNewDevice enter");
++    addressToSpatialEnabledMap_[encryptedAddress].spatializationEnabled =
++        audioSpatialDeviceState.isSpatializationSupported;
++    addressToSpatialEnabledMap_[encryptedAddress].adaptiveSpatialRenderingEnabled = 
++        audioSpatialDeviceState.isSpatializationSupported;
++}
+ } // namespace AudioStandard
+ } // namespace OHOS
+diff --git a/services/audio_policy/server/domain/effect/test/unittest/audio_spatialization_service_unit_test/src/audio_spatialization_service_extended_test.cpp b/services/audio_policy/server/domain/effect/test/unittest/audio_spatialization_service_unit_test/src/audio_spatialization_service_extended_test.cpp
+index 15039ab585ce0912f5307debc38565ad22015eb4..66a989c819221ed7a6e06d40507d5b7072afa2e6 100644
+--- a/services/audio_policy/server/domain/effect/test/unittest/audio_spatialization_service_unit_test/src/audio_spatialization_service_extended_test.cpp
++++ b/services/audio_policy/server/domain/effect/test/unittest/audio_spatialization_service_unit_test/src/audio_spatialization_service_extended_test.cpp
+@@ -184,10 +184,9 @@ HWTEST_F(AudioSpatializationServiceUnitTest, AudioSpatializationService_006, Tes
+ */
+ HWTEST_F(AudioSpatializationServiceUnitTest, AudioSpatializationService_007, TestSize.Level4)
+ {
+-    auto selectedAudioDevice = std::make_shared<AudioDeviceDescriptor>();
+-    selectedAudioDevice->macAddress_ = TEST_MAC_ADDRESS;
++    std::string macAddress = TEST_MAC_ADDRESS;
+     sSpatializationService_->currSpatialDeviceType_ = EARPHONE_TYPE_OTHERS;
+-    sSpatializationService_->UpdateCurrentDevice(selectedAudioDevice);
++    sSpatializationService_->UpdateCurrentDevice(macAddress);
+     EXPECT_EQ(sSpatializationService_->currSpatialDeviceType_, EARPHONE_TYPE_NONE);
+ }
+ 
+diff --git a/services/audio_policy/server/domain/stream/audio_stream_collector.cpp b/services/audio_policy/server/domain/stream/audio_stream_collector.cpp
+index 934a7927afb394d78b413c9583a2e0e06c33add4..b2b133ff106e8da2394a6a7b1171002edabf0f6b 100644
+--- a/services/audio_policy/server/domain/stream/audio_stream_collector.cpp
++++ b/services/audio_policy/server/domain/stream/audio_stream_collector.cpp
+@@ -159,7 +159,6 @@ int32_t AudioStreamCollector::AddRendererStream(AudioStreamChangeInfo &streamCha
+     rendererChangeInfo->outputDeviceInfo = streamChangeInfo.audioRendererChangeInfo.outputDeviceInfo;
+     rendererChangeInfo->channelCount = streamChangeInfo.audioRendererChangeInfo.channelCount;
+     rendererChangeInfo->appVolume = streamChangeInfo.audioRendererChangeInfo.appVolume;
+-    rendererChangeInfo->streamInfo = streamChangeInfo.audioRendererChangeInfo.streamInfo;
+     rendererChangeInfo->backMute = streamChangeInfo.audioRendererChangeInfo.backMute;
+     audioRendererChangeInfos_.push_back(move(rendererChangeInfo));
+ 
+@@ -460,7 +459,6 @@ int32_t AudioStreamCollector::UpdateRendererStream(AudioStreamChangeInfo &stream
+             SetRendererStreamParam(streamChangeInfo, rendererChangeInfo);
+             rendererChangeInfo->channelCount = (*it)->channelCount;
+             rendererChangeInfo->backMute = (*it)->backMute;
+-            rendererChangeInfo->streamInfo = (*it)->streamInfo;
+             if (rendererChangeInfo->outputDeviceInfo.deviceType_ == DEVICE_TYPE_INVALID) {
+                 streamChangeInfo.audioRendererChangeInfo.outputDeviceInfo = (*it)->outputDeviceInfo;
+                 rendererChangeInfo->outputDeviceInfo = (*it)->outputDeviceInfo;
+diff --git a/services/audio_policy/server/infra/async_action_handler/include/audio_policy_server_handler.h b/services/audio_policy/server/infra/async_action_handler/include/audio_policy_server_handler.h
+index 5b23e0df6e9e5f94e57e09ed6ebcc3e19a3921a5..4ac40ecf93efa5b8e6d289e4bd3cd5f312fc76cd 100644
+--- a/services/audio_policy/server/infra/async_action_handler/include/audio_policy_server_handler.h
++++ b/services/audio_policy/server/infra/async_action_handler/include/audio_policy_server_handler.h
+@@ -91,6 +91,8 @@ public:
+         PREFERRED_DEVICE_SET,
+         DEVICE_CONFIG_CHANGED,
+         ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE_FOR_ANY_DEVICE,
++        BYPASS_SPATIAL_FOR_STEREO_CHANGE_FOR_CURRENT_DEVICE,
++        EFFECT_MODE_CHANGE_FOR_ANY_DEVICE,
+     };
+     /* event data */
+     class EventContextObj {
+@@ -128,6 +130,7 @@ public:
+         std::string caller_;
+         int32_t callerPid_ = -1;
+         bool collaborationEnabled;
++        SpatialAudioSourceType mode = SPATIAL_AUDIO_SOURCE_TYPE_STEREO;
+     };
+ 
+     struct RendererDeviceChangeEvent {
+@@ -234,7 +237,8 @@ public:
+     bool SendDeviceConfigChangedEvent(const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice);
+     bool SendAdaptiveSpatialRenderingEnabledChangeForAnyDeviceEvent(
+         const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool &enabled);
+-
++    bool SendBypassSpatialForStereo(const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, bool spatialization, bool headtracking);
++    bool SendEffectModeChangeEvent(SpatialAudioSourceType mode);
+ protected:
+     void ProcessEvent(const AppExecFwk::InnerEvent::Pointer &event) override;
+ 
+@@ -282,6 +286,8 @@ private:
+     void HandleFormatUnsupportedErrorEvent(const AppExecFwk::InnerEvent::Pointer &event);
+     void HandleActiveVolumeTypeChangeEvent(const AppExecFwk::InnerEvent::Pointer &event);
+     void HandleAdaptiveSpatialRenderingEnabledChangeForAnyDeviceEvent(const AppExecFwk::InnerEvent::Pointer &event);
++    void HandleSpatializationEnabledChangeForBT(const AppExecFwk::InnerEvent::Pointer &event);
++    void HandleEffectModeChange(const AppExecFwk::InnerEvent::Pointer &event);
+ 
+     void HandleServiceEvent(const uint32_t &eventId, const AppExecFwk::InnerEvent::Pointer &event);
+ 
+diff --git a/services/audio_policy/server/infra/async_action_handler/src/audio_policy_server_handler.cpp b/services/audio_policy/server/infra/async_action_handler/src/audio_policy_server_handler.cpp
+index 12e94f0a58b23d5aba0c906f58a72e4fa7ab7124..171abff265aadfe802d00f070450472d209f8dbf 100644
+--- a/services/audio_policy/server/infra/async_action_handler/src/audio_policy_server_handler.cpp
++++ b/services/audio_policy/server/infra/async_action_handler/src/audio_policy_server_handler.cpp
+@@ -688,6 +688,35 @@ bool AudioPolicyServerHandler::SendAdaptiveSpatialRenderingEnabledChangeForAnyDe
+     return ret;
+ }
+ 
++bool AudioPolicyServerHandler::SendBypassSpatialForStereo(
++    const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, bool spatializationEnabled, bool headtrackingEnabled)
++{
++    std::shared_ptr<EventContextObj> eventContextObj = std::make_shared<EventContextObj>();
++    CHECK_AND_RETURN_RET_LOG(eventContextObj != nullptr, false, "EventContextObj get nullptr");
++    eventContextObj->spatializationEnabled = spatializationEnabled;
++    eventContextObj->headTrackingEnabled = headtrackingEnabled;
++    eventContextObj->descriptor = selectedAudioDevice;
++    lock_guard<mutex> runnerlock(runnerMutex_);
++    bool ret = SendEvent(AppExecFwk::InnerEvent::Get(
++        EventAudioServerCmd::BYPASS_SPATIAL_FOR_STEREO_CHANGE_FOR_CURRENT_DEVICE, eventContextObj));
++    CHECK_AND_RETURN_RET_LOG(ret, ret, "Send BYPASS_SPATIAL_FOR_STEREO_CHANGE_FOR_CURRENT_DEVICE event failed");
++    AUDIO_INFO_LOG("Send BYPASS_SPATIAL_FOR_STEREO_CHANGE_FOR_CURRENT_DEVICE event %{public}d, %{public}d", spatializationEnabled, headtrackingEnabled);
++    return ret;
++}
++
++bool AudioPolicyServerHandler::SendEffectModeChangeEvent(SpatialAudioSourceType mode)
++{
++    std::shared_ptr<EventContextObj> eventContextObj = std::make_shared<EventContextObj>();
++    CHECK_AND_RETURN_RET_LOG(eventContextObj != nullptr, false, "EventContextObj get nullptr");
++    eventContextObj->mode = mode;
++    lock_guard<mutex> runnerlock(runnerMutex_);
++    bool ret = SendEvent(AppExecFwk::InnerEvent::Get(
++        EventAudioServerCmd::EFFECT_MODE_CHANGE_FOR_ANY_DEVICE, eventContextObj));
++    CHECK_AND_RETURN_RET_LOG(ret, ret, "Send EFFECT_MODE_CHANGE_FOR_ANY_DEVICE event failed");
++    AUDIO_INFO_LOG("Send EFFECT_MODE_CHANGE_FOR_ANY_DEVICE event %{public}d", mode);
++    return ret;
++}
++
+ bool AudioPolicyServerHandler::SendHeadTrackingEnabledChangeEvent(const bool &enabled)
+ {
+     std::shared_ptr<EventContextObj> eventContextObj = std::make_shared<EventContextObj>();
+@@ -1793,6 +1822,52 @@ void AudioPolicyServerHandler::HandleAdaptiveSpatialRenderingEnabledChangeForAny
+     }
+ }
+ 
++void AudioPolicyServerHandler::HandleSpatializationEnabledChangeForBT(
++    const AppExecFwk::InnerEvent::Pointer &event)
++{
++    std::shared_ptr<EventContextObj> eventContextObj = event->GetSharedObject<EventContextObj>();
++    CHECK_AND_RETURN_LOG(eventContextObj != nullptr, "EventContextObj get nullptr");
++    std::lock_guard<std::mutex> lock(handleMapMutex_);
++    for (auto it = audioPolicyClientProxyAPSCbsMap_.begin(); it != audioPolicyClientProxyAPSCbsMap_.end(); ++it) {
++        std::shared_ptr<AudioPolicyClientHolder> spatializationEnabledChangeCb = it->second;
++        if (spatializationEnabledChangeCb == nullptr) {
++            AUDIO_ERR_LOG("spatializationEnabledChangeCb : nullptr for client : %{public}d", it->first);
++            continue;
++        }
++        if (clientCallbacksMap_.count(it->first) > 0 &&
++            clientCallbacksMap_[it->first].count(CALLBACK_SPATIALIZATION_ENABLED_CHANGE) > 0 &&
++            clientCallbacksMap_[it->first][CALLBACK_SPATIALIZATION_ENABLED_CHANGE]) {
++                AUDIO_INFO_LOG("AudioPolicyServerHandler::HandleSpatializationEnabledChangeForBT enabled %{public}d %{public}d",
++                eventContextObj->spatializationEnabled, eventContextObj->headTrackingEnabled);
++            spatializationEnabledChangeCb->OnSpatializationEnabledChangeForBTDevice(eventContextObj->descriptor,
++                eventContextObj->spatializationEnabled, eventContextObj->headTrackingEnabled);
++        }
++    }
++}
++
++void AudioPolicyServerHandler::HandleEffectModeChange(const AppExecFwk::InnerEvent::Pointer &event)
++{
++    std::shared_ptr<EventContextObj> eventContextObj = event->GetSharedObject<EventContextObj>();
++    CHECK_AND_RETURN_LOG(eventContextObj != nullptr, "EventContextObj get nullptr");
++    std::lock_guard<std::mutex> lock(handleMapMutex_);
++    for (auto it = audioPolicyClientProxyAPSCbsMap_.begin(); it != audioPolicyClientProxyAPSCbsMap_.end(); ++it) {
++        std::shared_ptr<AudioPolicyClientHolder> effectModeChangeCb = it->second;
++        if (effectModeChangeCb == nullptr) {
++            AUDIO_ERR_LOG("effectModeChangeCb : nullptr for client : %{public}d", it->first);
++            continue;
++        }
++        if (clientCallbacksMap_.count(it->first) > 0 &&
++            clientCallbacksMap_[it->first].count(CALLBACK_EFFECT_MODE_CHANGE) > 0 &&
++            clientCallbacksMap_[it->first][CALLBACK_EFFECT_MODE_CHANGE]) {
++                AUDIO_INFO_LOG("AudioPolicyServerHandler::HandleSpatializationEnabledChangeForBT enabled %{public}d",
++                eventContextObj->mode);
++            effectModeChangeCb->OnEffectModeChange(eventContextObj->mode);
++        }
++    }
++}
++
++// Run with event-runner mutex hold, lock any mutex that SendSyncEvent-calling holds may cause dead lock.
++
+ // Run with event-runner mutex hold, lock any mutex that SendSyncEvent-calling holds may cause dead lock.
+ void AudioPolicyServerHandler::HandleServiceEvent(const uint32_t &eventId,
+     const AppExecFwk::InnerEvent::Pointer &event)
+@@ -1966,6 +2041,12 @@ void AudioPolicyServerHandler::ProcessEvent(const AppExecFwk::InnerEvent::Pointe
+         case EventAudioServerCmd::ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE_FOR_ANY_DEVICE:
+             HandleAdaptiveSpatialRenderingEnabledChangeForAnyDeviceEvent(event);
+             break;
++        case EventAudioServerCmd::BYPASS_SPATIAL_FOR_STEREO_CHANGE_FOR_CURRENT_DEVICE:
++            HandleSpatializationEnabledChangeForBT(event);
++            break;
++        case EventAudioServerCmd::EFFECT_MODE_CHANGE_FOR_ANY_DEVICE:
++            HandleEffectModeChange(event);
++            break;
+         default:
+             break;
+     }
+diff --git a/services/audio_policy/server/infra/ipc_proxy/include/audio_policy_client_holder.h b/services/audio_policy/server/infra/ipc_proxy/include/audio_policy_client_holder.h
+index aa8cc2e1f4fdb2d011f71e4c1e3f27cf8e256832..bc7d89c17172f25ab57d313ac0de54581343872e 100644
+--- a/services/audio_policy/server/infra/ipc_proxy/include/audio_policy_client_holder.h
++++ b/services/audio_policy/server/infra/ipc_proxy/include/audio_policy_client_holder.h
+@@ -74,6 +74,9 @@ public:
+         const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc, int32_t uid, const std::string &caller);
+     void OnAdaptiveSpatialRenderingEnabledChangeForAnyDevice(
+         const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor, const bool &enabled);
++    void OnSpatializationEnabledChangeForBTDevice(
++        const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor, const bool &enabled, const bool &headTrackingEnabled);
++    void OnEffectModeChange(const SpatialAudioSourceType &mode);
+ 
+ public:
+     bool hasBTPermission_ = true;
+diff --git a/services/audio_policy/server/infra/ipc_proxy/src/audio_policy_client_holder.cpp b/services/audio_policy/server/infra/ipc_proxy/src/audio_policy_client_holder.cpp
+index c123d096922ea98ddf6e6d852241aad31d2d22ee..9e9cf9c315523d13979e5bb2189e90c0f4836ed9 100644
+--- a/services/audio_policy/server/infra/ipc_proxy/src/audio_policy_client_holder.cpp
++++ b/services/audio_policy/server/infra/ipc_proxy/src/audio_policy_client_holder.cpp
+@@ -326,5 +326,35 @@ void AudioPolicyClientHolder::OnAdaptiveSpatialRenderingEnabledChangeForAnyDevic
+         audioPolicyClient_->OnAdaptiveSpatialRenderingEnabledChangeForAnyDevice(deviceDescriptor, false);
+     }
+ }
++
++void AudioPolicyClientHolder::OnSpatializationEnabledChangeForBTDevice(
++    const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor, const bool &enabled, const bool &headTrackingEnabled)
++{
++    CHECK_AND_RETURN_LOG(audioPolicyClient_ != nullptr, "audioPolicyClient_ is nullptr.");
++    AUDIO_INFO_LOG("AudioPolicyClientHolder::OnSpatializationEnabledChangeForBTDevice");
++    if (hasSystemPermission_) {
++        AudioDeviceDescriptor::ClientInfo clientInfo { apiVersion_ };
++        clientInfo.isSupportedNearlink_ = isSupportedNearlink_;
++        deviceDescriptor->SetClientInfo(clientInfo);
++        AUDIO_INFO_LOG("AudioPolicyClientHolder::OnSpatializationEnabledChangeForBTDevice %{public}d %{public}d", enabled, headTrackingEnabled);
++        audioPolicyClient_->OnSpatializationEnabledChangeForBTDevice(deviceDescriptor, enabled, headTrackingEnabled);
++    } else {
++        AUDIO_INFO_LOG("AudioPolicyClientHolder::OnSpatializationEnabledChangeForBTDevice 0 0");
++        audioPolicyClient_->OnSpatializationEnabledChangeForBTDevice(deviceDescriptor, false, false);
++    }
++}
++
++void AudioPolicyClientHolder::OnEffectModeChange(const SpatialAudioSourceType &mode)
++{
++    CHECK_AND_RETURN_LOG(audioPolicyClient_ != nullptr, "audioPolicyClient_ is nullptr.");
++    AUDIO_INFO_LOG("AudioPolicyClientHolder::OnEffectModeChange");
++    if (hasSystemPermission_) {
++        AUDIO_INFO_LOG("AudioPolicyClientHolder::OnEffectModeChange %{public}d", mode);
++        audioPolicyClient_->OnEffectModeChange(mode);
++    } else {
++        AUDIO_INFO_LOG("AudioPolicyClientHolder::OnEffectModeChange 0 0");
++        audioPolicyClient_->OnEffectModeChange(SPATIAL_AUDIO_SOURCE_TYPE_STEREO);
++    }
++}
+ } // namespace AudioStandard
+ } // namespace OHOS
+\ No newline at end of file
+diff --git a/services/audio_policy/server/service/service_main/include/audio_core_service.h b/services/audio_policy/server/service/service_main/include/audio_core_service.h
+index eeb75055a8cf2f28ee2280935ee04a15fe1c2e6a..2c67cb1f1c9bb2d5ed5223ed51b615268379e1e7 100644
+--- a/services/audio_policy/server/service/service_main/include/audio_core_service.h
++++ b/services/audio_policy/server/service/service_main/include/audio_core_service.h
+@@ -616,6 +616,8 @@ private:
+     bool IsDescInSourceStrategyMap(std::shared_ptr<AudioStreamDescriptor> desc);
+     bool IsSupportUltraFast(std::shared_ptr<AudioStreamDescriptor> &streamDesc);
+ 
++    void CheckAndUpdateEffect(std::shared_ptr<AudioStreamDescriptor> streamDesc);
++
+ private:
+     std::shared_ptr<EventEntry> eventEntry_;
+     std::shared_ptr<AudioPolicyServerHandler> audioPolicyServerHandler_ = nullptr;
+diff --git a/services/audio_policy/server/service/service_main/include/audio_policy_server.h b/services/audio_policy/server/service/service_main/include/audio_policy_server.h
+index ebde58f19d662164f4a5c1e6b17d6beab46b3dc4..8b5482772364f471d17af11844d85ff85b4166a2 100644
+--- a/services/audio_policy/server/service/service_main/include/audio_policy_server.h
++++ b/services/audio_policy/server/service/service_main/include/audio_policy_server.h
+@@ -466,6 +466,8 @@ public:
+ 
+     int32_t SetAdaptiveSpatialRenderingEnabled(
+         const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool enable) override;
++    
++    int32_t GetEffectMode(int32_t &ret) override;
+ 
+     int32_t GetSpatializationState(int32_t streamUsage, AudioSpatializationState &state) override;
+ 
+diff --git a/services/audio_policy/server/service/service_main/src/audio_core_service.cpp b/services/audio_policy/server/service/service_main/src/audio_core_service.cpp
+index ae41b87495b68d596304feb0ddac1c225d888707..b223972c7fdfa15eba5e93acb466e3d17d9ddbba 100644
+--- a/services/audio_policy/server/service/service_main/src/audio_core_service.cpp
++++ b/services/audio_policy/server/service/service_main/src/audio_core_service.cpp
+@@ -29,6 +29,7 @@
+ #include "hisysevent.h"
+ #include "media_monitor_manager.h"
+ #include "audio_volume.h"
++#include "i_hpae_manager.h"
+ 
+ namespace OHOS {
+ namespace AudioStandard {
+@@ -610,6 +611,48 @@ void AudioCoreService::CheckForRemoteDeviceState(std::shared_ptr<AudioDeviceDesc
+     CHECK_AND_RETURN_LOG(res == SUCCESS, "remote device state is invalid!");
+ }
+ 
++void AudioCoreService::CheckAndUpdateEffect(std::shared_ptr<AudioStreamDescriptor> streamDesc)
++{
++    if (streamDesc->newDeviceDescs_[0]->deviceType_ != DEVICE_TYPE_NEARLINK &&
++        streamDesc->newDeviceDescs_[0]->deviceType_ != DEVICE_TYPE_BLUETOOTH_A2DP) {
++        AUDIO_INFO_LOG("AudioCoreService::CheckAndUpdateEffect not nearlink or bluetooth, device is %{public}d",
++            streamDesc->newDeviceDescs_[0]->deviceType_);
++        return;
++    }
++
++    SpatialAudioSourceType effectMode = SPATIAL_AUDIO_SOURCE_TYPE_STEREO;
++    std::vector<std::shared_ptr<AudioPipeInfo>> pipeList = pipeManager_->GetPipeList();
++    for(auto pipe : pipeList) {
++            pipe->id_, pipe->name_.c_str());
++        for (auto it : pipe->streamDescriptors_) {
++              it->sessionId_, it->streamInfo_.encoding, it->streamInfo_.channels);
++            if (it->streamStatus_ == STREAM_STATUS_STARTED && it->sessionId_ != streamDesc->sessionId_) {
++                AUDIO_INFO_LOG("AudioCoreService::CheckAndUpdateEffect has running stream %{public}d", it->sessionId_);
++                return;
++            }
++        }
++    }
++    if (streamDesc->streamInfo_.encoding == ENCODING_AUDIOVIVID) {
++        effectMode = SPATIAL_AUDIO_SOURCE_TYPE_AUDIO_VIVID;
++    } else if (streamDesc->streamInfo_.channels > STEREO) {
++        effectMode = SPATIAL_AUDIO_SOURCE_TYPE_MULTI_CHANNEL;
++    }
++    AUDIO_INFO_LOG("AudioCoreService::CheckAndUpdateEffect need update effectMode %{public}d", effectMode);
++    // 通知hpaemanager音效模式变化 最终通知给audioeffectchain
++    HPAE::IHpaeManager::GetHpaeManager().HandleBypassSpatializationForStereo(effectMode == SPATIAL_AUDIO_SOURCE_TYPE_STEREO);
++    // AudioSpatializationService里面调用回调通知管家音效模式变化
++    AudioSpatializationService::GetAudioSpatializationService().SetEffectMode(effectMode);
++
++    if (!AudioSpatializationService::GetAudioSpatializationService().IsAdaptiveSpatialRenderingEnabled(
++        streamDesc->newDeviceDescs_[0]->macAddress_)) {
++        AUDIO_INFO_LOG("AudioCoreService::CheckAndUpdateEffect adaptiveSpatialRendering is not enabled");
++        return;
++    }
++    // 通知星闪、蓝牙空间音频、头动开关变化
++    AudioSpatializationService::GetAudioSpatializationService().SetBypassSpatialForStereo(
++        streamDesc->newDeviceDescs_[0], effectMode == SPATIAL_AUDIO_SOURCE_TYPE_STEREO);
++}
++
+ int32_t AudioCoreService::StartClient(uint32_t sessionId)
+ {
+     CHECK_AND_CALL_FUNC_RETURN_RET(!pipeManager_->IsModemCommunicationIdExist(sessionId), SUCCESS,
+@@ -672,6 +715,7 @@ int32_t AudioCoreService::StartClient(uint32_t sessionId)
+     sleAudioDeviceManager_.UpdateSleStreamTypeCount(streamDesc, false);
+     // [Capturer NOTE 1.3] should use the new device.
+     CheckForRemoteDeviceState(deviceDesc);
++    CheckAndUpdateEffect(streamDesc);
+     return SUCCESS;
+ }
+ 
+diff --git a/services/audio_policy/server/service/service_main/src/audio_core_service_private.cpp b/services/audio_policy/server/service/service_main/src/audio_core_service_private.cpp
+index b223201cb244a2d1ab57828fd1a3bd1c104de963..c6589866a662580578b6659ce5a26575acc52867 100644
+--- a/services/audio_policy/server/service/service_main/src/audio_core_service_private.cpp
++++ b/services/audio_policy/server/service/service_main/src/audio_core_service_private.cpp
+@@ -1826,9 +1826,7 @@ void AudioCoreService::OnPreferredOutputDeviceUpdated(const AudioDeviceDescripto
+         AudioServerProxy::GetInstance().UpdateEffectBtOffloadSupportedProxy(false);
+     }
+     AudioPolicyUtils::GetInstance().UpdateEffectDefaultSink(deviceDescriptor.deviceType_);
+-    std::shared_ptr<AudioDeviceDescriptor> selectedAudioDevice =
+-            std::make_shared<AudioDeviceDescriptor>(deviceDescriptor);
+-    AudioSpatializationService::GetAudioSpatializationService().UpdateCurrentDevice(selectedAudioDevice);
++    AudioSpatializationService::GetAudioSpatializationService().UpdateCurrentDevice(deviceDescriptor.macAddress_);
+     AudioCollaborativeService::GetAudioCollaborativeService().UpdateCurrentDevice(deviceDescriptor);
+ }
+ 
+diff --git a/services/audio_policy/server/service/service_main/src/audio_policy_server.cpp b/services/audio_policy/server/service/service_main/src/audio_policy_server.cpp
+index 521dd5b2c62eb1c2cae8d70258468190f28f2b3c..cefa091528b4b0bd299ef824a5cf0dd4873158fc 100644
+--- a/services/audio_policy/server/service/service_main/src/audio_policy_server.cpp
++++ b/services/audio_policy/server/service/service_main/src/audio_policy_server.cpp
+@@ -4338,6 +4338,16 @@ int32_t AudioPolicyServer::SetAdaptiveSpatialRenderingEnabled(
+     return audioSpatializationService_.SetAdaptiveSpatialRenderingEnabled(selectedAudioDevice, enable);
+ }
+ 
++int32_t AudioPolicyServer::GetEffectMode(int32_t &ret)
++{
++    bool hasSystemPermission = PermissionUtil::VerifySystemPermission();
++    if (!hasSystemPermission) {
++        return ERR_PERMISSION_DENIED;
++    }
++    ret = audioSpatializationService_.GetEffectMode();
++    return SUCCESS;
++}
++
+ int32_t AudioPolicyServer::GetSpatializationState(int32_t streamUsage,
+     AudioSpatializationState &state)
+ {
+diff --git a/services/audio_policy/test/unittest/audio_policy_server_handler_unit_test/src/audio_policy_server_handler_unit_test.cpp b/services/audio_policy/test/unittest/audio_policy_server_handler_unit_test/src/audio_policy_server_handler_unit_test.cpp
+index 43645bb1289fffefda30e22351ed60a6d0aad5ea..c00a7da3f5fbf9e144c62e556826832805eef754 100644
+--- a/services/audio_policy/test/unittest/audio_policy_server_handler_unit_test/src/audio_policy_server_handler_unit_test.cpp
++++ b/services/audio_policy/test/unittest/audio_policy_server_handler_unit_test/src/audio_policy_server_handler_unit_test.cpp
+@@ -1365,30 +1365,6 @@ HWTEST(AudioPolicyServerHandlerUnitTest, HandleFormatUnsupportedErrorEvent_001,
+     EXPECT_EQ(audioPolicyServerHandler_->audioPolicyClientProxyAPSCbsMap_.size(), 1);
+ }
+ 
+-
+-/**
+- * @tc.name  : HandleAdaptiveSpatialRenderingEnabledChangeEvent_001
+- * @tc.number: HandleAdaptiveSpatialRenderingEnabledChangeEvent_001
+- * @tc.desc  : Test HandleAdaptiveSpatialRenderingEnabledChangeForAnyDeviceEvent when eventContextObj is nullptr.
+- */
+-HWTEST(AudioPolicyServerHandlerUnitTest, HandleAdaptiveSpatialRenderingEnabledChangeEvent_001, TestSize.Level2)
+-{
+-    auto audioPolicyServerHandler_ = std::make_shared<AudioPolicyServerHandler>();
+-    EXPECT_NE(audioPolicyServerHandler_, nullptr);
+-    int32_t clientPid = 1;
+-    std::shared_ptr<AudioPolicyClientHolder> cb = nullptr;
+-    audioPolicyServerHandler_->AddAudioPolicyClientProxyMap(clientPid, cb);
+-    AppExecFwk::InnerEvent::Pointer event =
+-        AppExecFwk::InnerEvent::Get(AudioPolicyServerHandler::EventAudioServerCmd::NN_STATE_CHANGE, 0);
+-    int32_t ret =
+-        audioPolicyServerHandler_->SetClientCallbacksEnable(CallbackChange::CALLBACK_SET_MICROPHONE_BLOCKED, false);
+-    audioPolicyServerHandler_->HandleAdaptiveSpatialRenderingEnabledChangeForAnyDeviceEvent(event);
+-    audioPolicyServerHandler_->SetClientCallbacksEnable(
+-        CallbackChange::CALLBACK_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE, true);
+-    audioPolicyServerHandler_->HandleAdaptiveSpatialRenderingEnabledChangeForAnyDeviceEvent(event);
+-    EXPECT_EQ(audioPolicyServerHandler_->audioPolicyClientProxyAPSCbsMap_.size(), 1);
+-}
+-
+ /**
+  * @tc.name  : HandleDeviceConfigChangedEvent_Test_001
+  * @tc.number: HandleDeviceConfigChangedEvent_Test_001
+@@ -1416,5 +1392,29 @@ HWTEST(AudioPolicyServerHandlerUnitTest, HandleOtherServiceEvent_Test_001, TestS
+     audioPolicyServerHandler_->HandleOtherServiceSecondEvent(eventId, event);
+     EXPECT_EQ(audioPolicyServerHandler_->audioPolicyClientProxyAPSCbsMap_.size(), 1);
+ }
++
++
++/**
++ * @tc.name  : HandleAdaptiveSpatialRenderingEnabledChangeEvent_001
++ * @tc.number: HandleAdaptiveSpatialRenderingEnabledChangeEvent_001
++ * @tc.desc  : Test HandleAdaptiveSpatialRenderingEnabledChangeForAnyDeviceEvent when eventContextObj is nullptr.
++ */
++HWTEST(AudioPolicyServerHandlerUnitTest, HandleAdaptiveSpatialRenderingEnabledChangeEvent_001, TestSize.Level2)
++{
++    auto audioPolicyServerHandler_ = std::make_shared<AudioPolicyServerHandler>();
++    EXPECT_NE(audioPolicyServerHandler_, nullptr);
++    int32_t clientPid = 1;
++    std::shared_ptr<AudioPolicyClientHolder> cb = nullptr;
++    audioPolicyServerHandler_->AddAudioPolicyClientProxyMap(clientPid, cb);
++    AppExecFwk::InnerEvent::Pointer event =
++        AppExecFwk::InnerEvent::Get(AudioPolicyServerHandler::EventAudioServerCmd::NN_STATE_CHANGE, 0);
++    int32_t ret =
++        audioPolicyServerHandler_->SetClientCallbacksEnable(CallbackChange::CALLBACK_SET_MICROPHONE_BLOCKED, false);
++    audioPolicyServerHandler_->HandleAdaptiveSpatialRenderingEnabledChangeForAnyDeviceEvent(event);
++    audioPolicyServerHandler_->SetClientCallbacksEnable(
++        CallbackChange::CALLBACK_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE, true);
++    audioPolicyServerHandler_->HandleAdaptiveSpatialRenderingEnabledChangeForAnyDeviceEvent(event);
++    EXPECT_EQ(audioPolicyServerHandler_->audioPolicyClientProxyAPSCbsMap_.size(), 1);
++}
+ } // namespace AudioStandard
+ } // namespace OHOS
+diff --git a/services/audio_policy/test/unittest/audio_spatialization_service_unit_test/src/audio_spatialization_service_unit_test.cpp b/services/audio_policy/test/unittest/audio_spatialization_service_unit_test/src/audio_spatialization_service_unit_test.cpp
+index 35fa78ed0f9d5b67e554e3b33e389c5e61ea8ba6..d6992ae85919830312cab3a63d733e0c795089d1 100644
+--- a/services/audio_policy/test/unittest/audio_spatialization_service_unit_test/src/audio_spatialization_service_unit_test.cpp
++++ b/services/audio_policy/test/unittest/audio_spatialization_service_unit_test/src/audio_spatialization_service_unit_test.cpp
+@@ -62,20 +62,18 @@ static uint32_t PackSpatializationState(AudioSpatializationState state)
+ HWTEST_F(AudioSpatializationServiceUnitTest, AudioSpatializationService_001, TestSize.Level1)
+ {
+     AudioSpatializationService service;
+-    std::shared_ptr<AudioDeviceDescriptor> selectedAudioDevice = std::make_shared<AudioDeviceDescriptor>();
+      // Test case 1: Update with a new device
+-    selectedAudioDevice->macAddress_ = "00:11:22:33:44:55";
+-    service.UpdateCurrentDevice(selectedAudioDevice);
+-    EXPECT_EQ(service.GetCurrentDeviceAddress(), selectedAudioDevice->macAddress_);
++    std::string newMacAddress = "00:11:22:33:44:55";
++    service.UpdateCurrentDevice(newMacAddress);
++    EXPECT_EQ(service.GetCurrentDeviceAddress(), newMacAddress);
+ 
+     // Test case 2: Update with the same device (no change expected)
+-    service.UpdateCurrentDevice(selectedAudioDevice);
+-    EXPECT_EQ(service.GetCurrentDeviceAddress(), selectedAudioDevice->macAddress_);
++    service.UpdateCurrentDevice(newMacAddress);
++    EXPECT_EQ(service.GetCurrentDeviceAddress(), newMacAddress);
+ 
+     // Test case 3: Update with an empty address (should not change the current device)
+     std::string originalAddress = service.GetCurrentDeviceAddress();
+-    selectedAudioDevice->macAddress_ = "";
+-    service.UpdateCurrentDevice(selectedAudioDevice);
++    service.UpdateCurrentDevice("");
+     EXPECT_NE(service.GetCurrentDeviceAddress(), originalAddress);
+ 
+     // Test case 4: Update with a new device that has spatial capabilities
+@@ -87,14 +85,13 @@ HWTEST_F(AudioSpatializationServiceUnitTest, AudioSpatializationService_001, Tes
+         false,                 // isHeadTrackingSupported
+         AudioSpatialDeviceType::EARPHONE_TYPE_HEADPHONE  // spatialDeviceType
+     };
+-    service.UpdateCurrentDevice(selectedAudioDevice);
++    service.UpdateCurrentDevice(spatialDeviceAddress);
+     EXPECT_EQ(service.GetCurrentDeviceAddress(), spatialDeviceAddress);
+     EXPECT_EQ(service.currSpatialDeviceType_, AudioSpatialDeviceType::EARPHONE_TYPE_HEADPHONE);
+ 
+     // Test case 5: Update with a device that doesn't have spatial capabilities
+     std::string nonSpatialDeviceAddress = "11:22:33:44:55:66";
+-    selectedAudioDevice->macAddress_ = nonSpatialDeviceAddress;
+-    service.UpdateCurrentDevice(selectedAudioDevice);
++    service.UpdateCurrentDevice(nonSpatialDeviceAddress);
+     EXPECT_EQ(service.GetCurrentDeviceAddress(), nonSpatialDeviceAddress);
+     EXPECT_EQ(service.currSpatialDeviceType_, EARPHONE_TYPE_NONE);
+ }
+@@ -337,31 +334,28 @@ HWTEST_F(AudioSpatializationServiceUnitTest, AudioSpatializationService_011, Tes
+     AudioSpatializationService spatializationService;
+     std::shared_ptr<AudioDeviceDescriptor> selectedAudioDevice = std::make_shared<AudioDeviceDescriptor>();
+      // Test empty addresses
+-    selectedAudioDevice->macAddress_ = "";
+-    spatializationService.UpdateCurrentDevice(selectedAudioDevice);
++    spatializationService.UpdateCurrentDevice("");
+     EXPECT_EQ(spatializationService.currentDeviceAddress_, "");
+     EXPECT_NE(spatializationService.currSpatialDeviceType_, EARPHONE_TYPE_NONE);
+ 
+     // Test the new device address
+     std::string newAddress = "00:11:22:33:44:55";
+-    selectedAudioDevice->macAddress_ = newAddress;
+-    spatializationService.UpdateCurrentDevice(selectedAudioDevice);
++    spatializationService.UpdateCurrentDevice(newAddress);
+     EXPECT_EQ(spatializationService.currentDeviceAddress_, newAddress);
+ 
+     // Test the same device address
+-    spatializationService.UpdateCurrentDevice(selectedAudioDevice);
++    spatializationService.UpdateCurrentDevice(newAddress);
+     EXPECT_EQ(spatializationService.currentDeviceAddress_, newAddress);
+ 
+     // Test device type updates
+     std::string encryptedAddress = spatializationService.GetSha256EncryptAddress(newAddress);
+     spatializationService.addressToSpatialDeviceStateMap_[encryptedAddress].spatialDeviceType = EARPHONE_TYPE_INEAR;
+-    spatializationService.UpdateCurrentDevice(selectedAudioDevice);
++    spatializationService.UpdateCurrentDevice(newAddress);
+     EXPECT_NE(spatializationService.currSpatialDeviceType_, EARPHONE_TYPE_INEAR);
+ 
+     // Test for unknown device types
+     std::string unknownAddress = "AA:BB:CC:DD:EE:FF";
+-    selectedAudioDevice->macAddress_ = unknownAddress;
+-    spatializationService.UpdateCurrentDevice(selectedAudioDevice);
++    spatializationService.UpdateCurrentDevice(unknownAddress);
+     EXPECT_EQ(spatializationService.currSpatialDeviceType_, EARPHONE_TYPE_NONE);
+ }
+ 
+diff --git a/services/audio_service/client/src/audio_spatialization_manager.cpp b/services/audio_service/client/src/audio_spatialization_manager.cpp
+index a72989fb8bd74a23f774a73f122023377eb3267f..afc756cd190c01b3c97240ce22428a102ec085ed 100644
+--- a/services/audio_service/client/src/audio_spatialization_manager.cpp
++++ b/services/audio_service/client/src/audio_spatialization_manager.cpp
+@@ -108,7 +108,7 @@ int32_t AudioSpatializationManager::RegisterSpatializationEnabledEventListener(
+     const std::shared_ptr<AudioSpatializationEnabledChangeCallback> &callback)
+ {
+     CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is null");
+-    return AudioPolicyManager::GetInstance().RegisterSpatializationEnabledEventListener(callback);
++    return AudioPolicyManager::GetInstance().RegisterSpatializationEnabledEventListener(callback, true);
+ }
+ 
+ int32_t AudioSpatializationManager::RegisterSpatializationEnabledForCurrentDeviceEventListener(
+@@ -122,7 +122,7 @@ int32_t AudioSpatializationManager::RegisterHeadTrackingEnabledEventListener(
+     const std::shared_ptr<AudioHeadTrackingEnabledChangeCallback> &callback)
+ {
+     CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is null");
+-    return AudioPolicyManager::GetInstance().RegisterHeadTrackingEnabledEventListener(callback);
++    return AudioPolicyManager::GetInstance().RegisterHeadTrackingEnabledEventListener(callback, true);
+ }
+ 
+ int32_t AudioSpatializationManager::RegisterAdaptiveSpatialRenderingEnabledEventListener(
+@@ -132,6 +132,12 @@ int32_t AudioSpatializationManager::RegisterAdaptiveSpatialRenderingEnabledEvent
+     return AudioPolicyManager::GetInstance().RegisterAdaptiveSpatialRenderingEnabledEventListener(callback);
+ }
+ 
++int32_t AudioSpatializationManager::RegisterEffectModeEventListener(const std::shared_ptr<AudioEffectModeChangeCallback> &callback)
++{
++    CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is null");
++    return AudioPolicyManager::GetInstance().RegisterEffectModeEventListener(callback);
++}
++
+ int32_t AudioSpatializationManager::UnregisterSpatializationEnabledEventListener()
+ {
+     return AudioPolicyManager::GetInstance().UnregisterSpatializationEnabledEventListener();
+@@ -152,6 +158,11 @@ int32_t AudioSpatializationManager::UnregisterAdaptiveSpatialRenderingEnabledEve
+     return AudioPolicyManager::GetInstance().UnregisterAdaptiveSpatialRenderingEnabledEventListener();
+ }
+ 
++int32_t AudioSpatializationManager::UnregisterEffectModeEventListener()
++{
++    return AudioPolicyManager::GetInstance().UnregisterEffectModeEventListener();
++}
++
+ bool AudioSpatializationManager::IsSpatializationSupported()
+ {
+     return AudioPolicyManager::GetInstance().IsSpatializationSupported();
+@@ -207,5 +218,10 @@ int32_t AudioSpatializationManager::UnregisterHeadTrackingDataRequestedEventList
+ {
+     return AudioPolicyManager::GetInstance().UnregisterHeadTrackingDataRequestedEventListener(macAddress);
+ }
++
++int32_t AudioSpatializationManager:: GetEffectMode()
++{
++    return AudioPolicyManager::GetInstance().GetEffectMode();
++}
+ } // namespace AudioStandard
+ } // namespace OHOS
+diff --git a/services/audio_service/client/src/renderer_in_client.cpp b/services/audio_service/client/src/renderer_in_client.cpp
+index dbf78832d3a255ca8a6726118eafe85dc2d7f958..fff0dddf7a1d1727311efc7ee9f7d9d5eaff244b 100644
+--- a/services/audio_service/client/src/renderer_in_client.cpp
++++ b/services/audio_service/client/src/renderer_in_client.cpp
+@@ -140,7 +140,6 @@ void RendererInClientInner::RegisterTracker(const std::shared_ptr<AudioClientTra
+         registerTrackerInfo.rendererInfo = rendererInfo_;
+         registerTrackerInfo.capturerInfo = capturerInfo_;
+         registerTrackerInfo.channelCount = curStreamParams_.channels;
+-        registerTrackerInfo.streamInfo = clientConfig_.streamInfo;
+ 
+         audioStreamTracker_->RegisterTracker(registerTrackerInfo, proxyObj);
+         streamTrackerRegistered_ = true;
+diff --git a/services/audio_service/server/src/hpae_renderer_stream_impl.cpp b/services/audio_service/server/src/hpae_renderer_stream_impl.cpp
+index 7c156984b0f69a816b43029058ddb1ee129d4671..0050319f3e3f93656aae0a80e4ad161a96619366 100644
+--- a/services/audio_service/server/src/hpae_renderer_stream_impl.cpp
++++ b/services/audio_service/server/src/hpae_renderer_stream_impl.cpp
+@@ -134,13 +134,12 @@ int32_t HpaeRendererStreamImpl::InitParams(const std::string &deviceName)
+     streamInfo.deviceName = deviceName;
+     streamInfo.isMoveAble = isMoveAble_;
+     streamInfo.privacyType = processConfig_.privacyType;
+-    streamInfo.encoding = processConfig_.streamInfo.encoding;
+     AUDIO_INFO_LOG("channels %{public}u channelLayout %{public}" PRIu64 " samplingRate %{public}u format %{public}u "
+         "frameLen %{public}zu streamType %{public}u sessionId %{public}u streamClassType %{public}u "
+-        "sourceType %{public}d fadeType %{public}d encoding %{public}d", streamInfo.channels, streamInfo.channelLayout,
++        "sourceType %{public}d fadeType %{public}d", streamInfo.channels, streamInfo.channelLayout,
+         streamInfo.customSampleRate == 0 ? streamInfo.samplingRate : streamInfo.customSampleRate, streamInfo.format,
+         streamInfo.frameLen, streamInfo.streamType, streamInfo.sessionId, streamInfo.streamClassType,
+-        streamInfo.sourceType, streamInfo.fadeType, streamInfo.encoding);
++        streamInfo.sourceType, streamInfo.fadeType);
+     auto &hpaeManager = IHpaeManager::GetHpaeManager();
+     int32_t ret = hpaeManager.CreateStream(streamInfo);
+     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_INVALID_PARAM, "CreateStream is error");
+diff --git a/test/fuzztest/audiopolicy_fuzzer/audiospatializationservice_fuzzer/audio_spatialization_service_fuzzer.cpp b/test/fuzztest/audiopolicy_fuzzer/audiospatializationservice_fuzzer/audio_spatialization_service_fuzzer.cpp
+index 0e29ae9c7f90ce462e15e8753653f381062697da..c63ebe1340deabefc63207452104220d3f47aa84 100644
+--- a/test/fuzztest/audiopolicy_fuzzer/audiospatializationservice_fuzzer/audio_spatialization_service_fuzzer.cpp
++++ b/test/fuzztest/audiopolicy_fuzzer/audiospatializationservice_fuzzer/audio_spatialization_service_fuzzer.cpp
+@@ -121,19 +121,15 @@ void UpdateCurrentDeviceFuzzTest(FuzzedDataProvider& fdp)
+ {
+     AudioSpatializationService service;
+      // Update with a new device
+-    const std::shared_ptr<AudioDeviceDescriptor> selectedAudioDevice = std::make_shared<AudioDeviceDescriptor>();
+     std::string newMacAddress = "00:11:22:33:44:55";
+-    selectedAudioDevice->macAddress_ = newMacAddress;
+-    service.UpdateCurrentDevice(selectedAudioDevice);
++    service.UpdateCurrentDevice(newMacAddress);
+     // Update with the same device (no change expected)
+-    service.UpdateCurrentDevice(selectedAudioDevice);
++    service.UpdateCurrentDevice(newMacAddress);
+     // Update with an empty address (should not change the current device)
+     std::string originalAddress = service.GetCurrentDeviceAddress();
+-    selectedAudioDevice->macAddress_ = "";
+-    service.UpdateCurrentDevice(selectedAudioDevice);
++    service.UpdateCurrentDevice("");
+     // Update with a new device that has spatial capabilities
+     std::string spatialDeviceAddress = "AA:BB:CC:DD:EE:FF";
+-    selectedAudioDevice->macAddress_ = spatialDeviceAddress;
+     int32_t audioSpatialDeviceTypeCount = static_cast<int32_t>(AudioSpatialDeviceType::EARPHONE_TYPE_OTHERS) + 1;
+     AudioSpatialDeviceType audioSpatialDeviceType =
+         static_cast<AudioSpatialDeviceType>(GetData<int32_t>() % audioSpatialDeviceTypeCount);
+@@ -143,11 +139,10 @@ void UpdateCurrentDeviceFuzzTest(FuzzedDataProvider& fdp)
+         GetData<uint32_t>() % NUM_2,     // isHeadTrackingSupported
+         audioSpatialDeviceType           // spatialDeviceType
+     };
+-    service.UpdateCurrentDevice(selectedAudioDevice);
++    service.UpdateCurrentDevice(spatialDeviceAddress);
+     // Update with a device that doesn't have spatial capabilities
+     std::string nonSpatialDeviceAddress = "11:22:33:44:55:66";
+-    selectedAudioDevice->macAddress_ = nonSpatialDeviceAddress;
+-    service.UpdateCurrentDevice(selectedAudioDevice);
++    service.UpdateCurrentDevice(nonSpatialDeviceAddress);
+ }
+ 
+ void RemoveOldestDeviceFuzzTest(FuzzedDataProvider& fdp)

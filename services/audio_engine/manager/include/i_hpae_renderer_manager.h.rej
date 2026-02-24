@@ -1,0 +1,13 @@
+--- services/audio_engine/manager/include/i_hpae_renderer_manager.h
++++ services/audio_engine/manager/include/i_hpae_renderer_manager.h
+@@ -113,10 +113,6 @@ public:
+     virtual std::string GetDeviceHDFDumpInfo() = 0;
+     virtual int32_t SetAuxiliarySinkEnable(bool isEnabled) {return 0;};
+     virtual int32_t SetSinkVirtualOutputNode(const std::shared_ptr<HpaeSinkVirtualOutputNode> &sinkVirtualOutputNode);
+-    virtual bool IsBypassSpatializationForStereo()
+-    {
+-        return true;
+-    }
+ 
+ private:
+ #ifdef ENABLE_HIDUMP_DFX

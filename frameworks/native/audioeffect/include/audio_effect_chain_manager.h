@@ -147,7 +147,7 @@ public:
     bool IsChannelLayoutSupportedForDspEffect(AudioChannelLayout channelLayout);
     void UpdateEarphoneProduct(AudioEarphoneProduct earphoneProduct);
     bool IsSpatializationEnabledForChains();
-    bool IsEffectChainFading(const std::string &sceneType);
+    bool IsDownSamplingForSpatialization(const std::string &sceneType);
 private:
     int32_t SetAudioEffectChainDynamic(std::string &sceneType, const std::string &effectMode);
     void UpdateSensorState();

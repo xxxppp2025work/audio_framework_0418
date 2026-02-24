@@ -177,6 +177,41 @@ private:
     bool regAmAdaptiveSpatialRenderingTsfn_ = false;
     napi_threadsafe_function amAdaptiveSpatialRenderingTsfn_ = nullptr;
 };
+
+class NapiEffectModeChangeCallback :
+    public AudioEffectModeChangeCallback {
+public:
+    explicit NapiEffectModeChangeCallback(napi_env env);
+    virtual ~NapiEffectModeChangeCallback();
+    void SaveEffectModeChangeCallbackReference(napi_value args);
+    void RemoveEffectModeChangeCallbackReference(
+        napi_env env, napi_value args);
+    void RemoveAllEffectModeChangeCallbackReference();
+    int32_t GetEffectModeChangeCbListSize();
+    void OnEffectModeChange(const SpatialAudioSourceType &mode) override;
+    void CreateEffectModeTsfn(napi_env env);
+    bool GetEffectModeTsfnFlag();
+
+private:
+    struct AudioEffectModeJsCallback {
+        std::shared_ptr<AutoRef> callback = nullptr;
+        std::string callbackName = "unknown";
+        SpatialAudioSourceType mode;
+    };
+
+    void OnJsCallbackEffectMode(
+        std::unique_ptr<AudioEffectModeJsCallback> &jsCb);
+    static void SafeJsCallbackEffectModeWork(
+        napi_env env, napi_value js_cb, void *context, void *data);
+    static void EffectModeTsfnFinalize(
+        napi_env env, void *data, void *hint);
+
+    std::mutex mutex_;
+    napi_env env_ = nullptr;
+    std::list<std::shared_ptr<AutoRef>> effectModeChangeCbList_;
+    bool regAmEffectModeTsfn_ = false;
+    napi_threadsafe_function amEffectModeTsfn_ = nullptr;
+};
 } // namespace AudioStandard
 } // namespace OHOS
 #endif /* AUDIO_SPATIALIZATION_MANAGER_CALLBACK_NAPI_H */

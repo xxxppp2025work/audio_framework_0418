@@ -1,0 +1,10 @@
+--- services/audio_policy/server/service/service_main/src/audio_core_service.cpp
++++ services/audio_policy/server/service/service_main/src/audio_core_service.cpp
+@@ -715,6 +758,7 @@ int32_t AudioCoreService::StartClient(uint32_t sessionId)
+     sleAudioDeviceManager_.UpdateSleStreamTypeCount(streamDesc, false);
+     // [Capturer NOTE 1.3] should use the new device.
+     CheckForRemoteDeviceState(deviceDesc);
++    CheckAndUpdateEffect(streamDesc);
+     return SUCCESS;
+ }
+ 

@@ -1,0 +1,10 @@
+--- services/audio_engine/manager/include/hpae_renderer_manager.h
++++ services/audio_engine/manager/include/hpae_renderer_manager.h
+@@ -101,7 +101,6 @@ public:
+     int32_t SetAuxiliarySinkEnable(bool isEnabled) override;
+     int32_t DisConnectCoBufferNode(const std::shared_ptr<HpaeCoBufferNode> &coBufferNode) override;
+     bool IsBypassSpatializationForStereo() override;
+-    void SetCollDelayCount() override;
+ 
+ private:
+     void SendRequest(Request &&request, const std::string &funcName, bool isInit = false);

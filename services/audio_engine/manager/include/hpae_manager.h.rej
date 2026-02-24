@@ -1,0 +1,12 @@
+--- services/audio_engine/manager/include/hpae_manager.h
++++ services/audio_engine/manager/include/hpae_manager.h
+@@ -277,8 +278,7 @@ private:
+     std::vector<HpaeCaptureMoveInfo> GetUsedMoveInfos(std::vector<HpaeCaptureMoveInfo> &moveInfos);
+     std::vector<uint32_t> GetAllRenderSession(const std::string &name);
+     std::vector<uint32_t> GetAllCaptureSession(const std::string &name);
+-    void UpdateBypassSpatializationForStereo();
+-    void HandleBypassSpatializationForStereo();
++    void UpdateBypassSpatializationForStereo(bool bypass);
+     std::shared_ptr<IHpaeRendererManager> GetAuxiliaryRendererManager();
+ 
+ private:
