@@ -251,7 +251,7 @@ int32_t CapturerInServer::SetInMainThreadState(bool isInMainThread)
     isInMainThread_ = isInMainThread;
     return SUCCESS;
 }
- 
+
 bool CapturerInServer::IsAppStateBackGround(int32_t appPid)
 {
     AppExecFwk::AppMgrClient appManager;
@@ -261,7 +261,7 @@ bool CapturerInServer::IsAppStateBackGround(int32_t appPid)
     state = static_cast<uint8_t>(infos.state_);
     return state == static_cast<uint8_t>(AppExecFwk::AppProcessState::APP_STATE_BACKGROUND);
 }
- 
+
 void CapturerInServer::ReportOverflowEvent()
 {
     auto now = std::chrono::system_clock::now();
@@ -277,12 +277,10 @@ void CapturerInServer::ReportOverflowEvent()
     int32_t reason = REASON_RECORDING_DEFAULT |
         (isInMainThread_ ? REASON_RECORDING_IN_ARTTS_MAINTHREAD : 0) |
         (isBackGround ? REASON_RECORDING_BACKGROUND : 0);
- 
+
     std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
         Media::MediaMonitor::ModuleId::AUDIO, Media::MediaMonitor::EventId::RECORD_ERROR,
         Media::MediaMonitor::EventType::FAULT_EVENT);
-    CHECK_AND_RETURN_LOG(bean != nullptr, "bean is nullptr");
- 
     bean->Add("INCOMING_SOURCE", processConfig_.capturerInfo.sourceType);
     bean->Add("INCOMING_PID", processConfig_.appInfo.appPid);
     bean->Add("INCOMING_UID", processConfig_.appInfo.appUid);
@@ -551,8 +549,6 @@ void CapturerInServer::ReportNoBgPermissionEvent()
     std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
         Media::MediaMonitor::ModuleId::AUDIO, Media::MediaMonitor::EventId::RECORD_ERROR,
         Media::MediaMonitor::EventType::FAULT_EVENT);
-    CHECK_AND_RETURN_LOG(bean != nullptr, "bean is nullptr");
- 
     bean->Add("INCOMING_SOURCE", processConfig_.capturerInfo.sourceType);
     bean->Add("INCOMING_PID", processConfig_.appInfo.appPid);
     bean->Add("INCOMING_UID", processConfig_.appInfo.appUid);
