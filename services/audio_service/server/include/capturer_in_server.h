@@ -153,7 +153,6 @@ private:
     std::shared_ptr<CallbackHandler> callbackHandler_ = nullptr;
     bool isInMainThread_ = false;
 };
-// maobin add
 } // namespace AudioStandard
 } // namespace OHOS
 #endif // CAPTURER_IN_SERVER_H
