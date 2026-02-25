@@ -133,6 +133,11 @@ private:
     std::condition_variable cvReachLimit_;
     std::mutex mutexLock_;
     std::map<int32_t, std::tuple<uint8_t, uint8_t, uint8_t, uint8_t>> indexesInfo_;
+    
+    // Hiview UE parameter monitoring
+    static std::atomic_bool hiviewUeEnable_;
+    static void HiviewUeEnableChangeCallback(const char *key, const char *value, void *context);
+    void WatchHiviewUeEnableParameter();
 
     // Hiview UE parameter monitoring
     static std::atomic_bool hiviewUeEnable_;
