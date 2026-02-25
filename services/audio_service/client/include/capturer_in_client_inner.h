@@ -390,6 +390,7 @@ private:
         AUDIOSTREAM_PLAYBACKCAPTURE_START_STATE_NOT_AUTHORIZED,
     };
 };
+// maobin add
 } // namespace AudioStandard
 } // namespace OHOS
 #endif // CAPTURER_IN_CLIENT_INNER_H

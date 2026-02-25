@@ -315,6 +315,7 @@ public:
 private:
     std::shared_ptr<AudioCapturer> sharedAudioCapturer_;
 };
+// maobin add
 }  // namespace AudioStandard
 }  // namespace OHOS
 #endif // SHARED_AUDIO_CAPTURER_WRAPPER_H

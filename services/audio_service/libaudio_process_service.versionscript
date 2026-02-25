@@ -86,6 +86,7 @@
     *GetEndPointByType*;
     *SetEndpointMuteForSwitchDevice*;
     *RequestUserPrivacyAuthority*;
+    *SetInMainThreadState*;
   local:
     *;
 };

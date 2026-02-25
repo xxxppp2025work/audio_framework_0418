@@ -553,6 +553,7 @@ private:
 
     DataTransferMonitorParam param_;
 };
+// maobin add
 } // namespace AudioStandard
 } // namespace OHOS
 #endif // ST_AUDIO_SERVER_H

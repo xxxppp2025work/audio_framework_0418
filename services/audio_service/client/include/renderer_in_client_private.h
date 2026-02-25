@@ -580,6 +580,7 @@ public:
 private:
     std::weak_ptr<RendererInClientInner> rendererInClientPtr_;
 };
+// maobin add
 } // namespace AudioStandard
 } // namespace OHOS
 #endif // RENDERER_IN_SERVER_H

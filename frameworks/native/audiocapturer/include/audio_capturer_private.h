@@ -325,4 +325,5 @@ private:
 }  // namespace AudioStandard
 }  // namespace OHOS
 
+// maobin add
 #endif // AUDIO_CAPTURER_PRIVATE_H

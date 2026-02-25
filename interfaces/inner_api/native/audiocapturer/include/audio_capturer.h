@@ -794,6 +794,7 @@ private:
     static void SendCapturerCreateError(const SourceType &sourceType,
         const int32_t &errorCode);
 };
+// maobin add
 }  // namespace AudioStandard
 }  // namespace OHOS
 #endif  // AUDIO_CAPTURER_H

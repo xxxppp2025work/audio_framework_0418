@@ -326,6 +326,7 @@ private:
         HANDLER_PARAM_PAUSED_FROM_SYSTEM,
     };
 };
+// maobin add
 } // namespace AudioStandard
 } // namespace OHOS
 #endif // FAST_AUDIO_STREAM_H

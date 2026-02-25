@@ -316,6 +316,7 @@ private:
     std::shared_ptr<CallbackHandler> callbackHandler_ = nullptr;
     std::shared_ptr<AudioProcessInServerHandler> handler_ = nullptr;
 };
+// maobin add
 } // namespace AudioStandard
 } // namespace OHOS
 #endif // AUDIO_PROCESS_IN_SERVER_H

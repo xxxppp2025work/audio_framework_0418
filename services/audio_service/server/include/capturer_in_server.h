@@ -146,6 +146,7 @@ private:
     std::mutex runnerMutex_;
     std::shared_ptr<CallbackHandler> callbackHandler_ = nullptr;
 };
+// maobin add
 } // namespace AudioStandard
 } // namespace OHOS
 #endif // CAPTURER_IN_SERVER_H

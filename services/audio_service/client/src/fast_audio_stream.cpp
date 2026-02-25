@@ -1431,5 +1431,6 @@ bool FastAudioStream::ResetStaticPlayPosition()
     return true;
 }
 
+// maobin add
 } // namespace AudioStandard
 } // namespace OHOS

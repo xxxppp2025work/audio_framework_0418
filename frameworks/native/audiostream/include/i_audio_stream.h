@@ -370,6 +370,7 @@ public:
     virtual const std::string GetBundleName() = 0;
     virtual void SetBundleName(std::string &name) = 0;
 };
+// maobin add
 } // namespace AudioStandard
 } // namespace OHOS
 #endif // I_AUDIO_STREAM_H

@@ -1153,5 +1153,6 @@ HWTEST_F(CapturerInServerSecondUnitTest, RequestUserPrivacyAuthority_001, TestSi
     int32_t result = capturerInServer_->RequestUserPrivacyAuthority();
     EXPECT_EQ(result, ERR_OPERATION_FAILED);
 }
+// maobin add
 } // namespace AudioStandard
 } // namespace OHOS

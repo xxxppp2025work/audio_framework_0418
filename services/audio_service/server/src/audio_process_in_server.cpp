@@ -1544,5 +1544,6 @@ int32_t AudioProcessInServer::ResetStaticPlayPosition()
     staticBufferProvider_->NeedProcessFadeIn();
     return SUCCESS;
 }
+// maobin add
 } // namespace AudioStandard
 } // namespace OHOS

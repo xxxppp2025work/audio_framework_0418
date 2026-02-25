@@ -252,6 +252,7 @@ private:
 
     std::mutex dualStreamMutex_;
 };
+// maobin add
 } // namespace AudioStandard
 } // namespace OHOS
 #endif // AUDIO_SERVICE_H
