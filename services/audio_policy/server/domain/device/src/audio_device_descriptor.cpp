@@ -297,7 +297,11 @@ AudioDeviceDescriptor::AudioDeviceDescriptor(const AudioDeviceDescriptor &device
 
 AudioDeviceDescriptor::AudioDeviceDescriptor(const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor)
 {
-    CHECK_AND_RETURN_LOG(deviceDescriptor != nullptr, "Error input parameter");
+    if (deviceDescriptor == nullptr) {
+        AUDIO_ERR_LOG("deviceDescriptor is null, initializing with default values");
+        *this = AudioDeviceDescriptor();
+        return;
+    }
     deviceId_ = deviceDescriptor->deviceId_;
     deviceName_ = deviceDescriptor->deviceName_;
     macAddress_ = deviceDescriptor->macAddress_;
