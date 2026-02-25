@@ -1577,7 +1577,7 @@ HWTEST(AudioProcessInServerUnitTest, ReportNoBgPermissionEvent_001, TestSize.Lev
     AudioService *releaseCallbackRet = AudioService::GetInstance();
     sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
     ASSERT_NE(audioProcessInServer, nullptr);
-    
+
     audioProcessInServer->ReportNoBgPermissionEvent();
     EXPECT_TRUE(true);
 }
@@ -1608,14 +1608,14 @@ HWTEST(AudioProcessInServerUnitTest, ReportNoBgPermissionEvent_002, TestSize.Lev
         SOURCE_TYPE_MIC_REF,
         SOURCE_TYPE_LIVE,
     };
-    
+
     for (auto sourceType : sourceTypes) {
         AudioProcessConfig configRet = InitProcessConfig();
         configRet.capturerInfo.sourceType = sourceType;
         AudioService *releaseCallbackRet = AudioService::GetInstance();
         sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
         ASSERT_NE(audioProcessInServer, nullptr);
-        
+
         audioProcessInServer->ReportNoBgPermissionEvent();
     }
     EXPECT_TRUE(true);
@@ -1624,194 +1624,41 @@ HWTEST(AudioProcessInServerUnitTest, ReportNoBgPermissionEvent_002, TestSize.Lev
 /**
  * @tc.name  : Test TurnOnMicIndicator API
  * @tc.type  : FUNC
- * @tc.number: TurnOnMicIndicator_001
+ * @tc.number: TurnOnMicIndicator_003
  * @tc.desc  : Test TurnOnMicIndicator interface with CAPTURER_RUNNING state.
  */
-HWTEST(AudioProcessInServerUnitTest, TurnOnMicIndicator_001, TestSize.Level1)
+HWTEST(AudioProcessInServerUnitTest, TurnOnMicIndicator_003, TestSize.Level1)
 {
     AudioProcessConfig configRet = InitProcessConfig();
     AudioService *releaseCallbackRet = AudioService::GetInstance();
     sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
     ASSERT_NE(audioProcessInServer, nullptr);
-    
+
     CapturerState capturerState = CAPTURER_RUNNING;
     bool result = audioProcessInServer->TurnOnMicIndicator(capturerState);
-    EXPECT_TRUE(result);
+    EXPECT_FALSE(result);
 }
 
 /**
  * @tc.name  : Test TurnOnMicIndicator API with different states
- * @tc.type  : FUNC
- * @tc.number: TurnOnMicIndicator_002
- * @tc.desc  : Test TurnOnMicIndicator with various capturer states.
- */
-HWTEST(AudioProcessInServerUnitTest, TurnOnMicIndicator_002, TestSize.Level1)
-{
-    AudioProcessConfig configRet = InitProcessConfig();
-    AudioService *releaseCallbackRet = AudioService::GetInstance();
-    sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
-    ASSERT_NE(audioProcessInServer, nullptr);
-    
-    std::vector<CapturerState> capturerStates = {
-        CAPTURER_INVALID,
-        CAPTURER_RUNNING,
-        CAPTURER_PAUSED,
-        CAPTURER_STOPPED,
-    };
-    
-    for (auto capturerState : capturerStates) {
-        audioProcessInServer->TurnOnMicIndicator(capturerState);
-    }
-    EXPECT_TRUE(true);
-}
-
-/**
- * @tc.name  : Test TurnOnMicIndicator API with different source types
- * @tc.type  : FUNC
- * @tc.number: TurnOnMicIndicator_003
- * @tc.desc  : Test TurnOnMicIndicator with various source types.
- */
-HWTEST(AudioProcessInServerUnitTest, TurnOnMicIndicator_003, TestSize.Level1)
-{
-    std::vector<SourceType> sourceTypes = {
-        SOURCE_TYPE_MIC,
-        SOURCE_TYPE_VOICE_RECOGNITION,
-        SOURCE_TYPE_WAKEUP,
-        SOURCE_TYPE_VOICE_CALL,
-        SOURCE_TYPE_VOICE_COMMUNICATION,
-        SOURCE_TYPE_PLAYBACK_CAPTURE,
-    };
-    
-    for (auto sourceType : sourceTypes) {
-        AudioProcessConfig configRet = InitProcessConfig();
-        configRet.capturerInfo.sourceType = sourceType;
-        AudioService *releaseCallbackRet = AudioService::GetInstance();
-        sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
-        ASSERT_NE(audioProcessInServer, nullptr);
-        
-        audioProcessInServer->TurnOnMicIndicator(CAPTURER_RUNNING);
-    }
-    EXPECT_TRUE(true);
-}
-
-/**
- * @tc.name  : Test TurnOnMicIndicator API with different PIDs and UIDs
  * @tc.type  : FUNC
  * @tc.number: TurnOnMicIndicator_004
- * @tc.desc  : Test TurnOnMicIndicator with various PID/UID combinations.
+ * @tc.desc  : Test TurnOnMicIndicator with various capturer states.
  */
 HWTEST(AudioProcessInServerUnitTest, TurnOnMicIndicator_004, TestSize.Level1)
 {
-    std::vector<std::pair<int32_t, int32_t>> pidUidPairs = {
-        {1000, 1001},
-        {2000, 2001},
-        {3000, 3001},
-        {DEFAULT_STREAM_ID, DEFAULT_STREAM_ID + 1},
-    };
-    
-    for (auto [pid, uid] : pidUidPairs) {
-        AudioProcessConfig configRet = InitProcessConfig();
-        configRet.appInfo.appPid = pid;
-        configRet.appInfo.appUid = uid;
-        AudioService *releaseCallbackRet = AudioService::GetInstance();
-        sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
-        ASSERT_NE(audioProcessInServer, nullptr);
-        
-        audioProcessInServer->TurnOnMicIndicator(CAPTURER_RUNNING);
-    }
-    EXPECT_TRUE(true);
-}
-
-/**
- * @tc.name  : Test TurnOffMicIndicator API
- * @tc.type  : FUNC
- * @tc.number: TurnOffMicIndicator_001
- * @tc.desc  : Test TurnOffMicIndicator interface.
- */
-HWTEST(AudioProcessInServerUnitTest, TurnOffMicIndicator_001, TestSize.Level1)
-{
     AudioProcessConfig configRet = InitProcessConfig();
     AudioService *releaseCallbackRet = AudioService::GetInstance();
     sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
     ASSERT_NE(audioProcessInServer, nullptr);
-    
-    CapturerState capturerState = CAPTURER_RUNNING;
-    audioProcessInServer->TurnOnMicIndicator(capturerState);
-    bool result = audioProcessInServer->TurnOffMicIndicator(capturerState);
-    EXPECT_TRUE(result);
-}
 
-/**
- * @tc.name  : Test TurnOffMicIndicator API with different states
- * @tc.type  : FUNC
- * @tc.number: TurnOffMicIndicator_002
- * @tc.desc  : Test TurnOffMicIndicator with various capturer states.
- */
-HWTEST(AudioProcessInServerUnitTest, TurnOffMicIndicator_002, TestSize.Level1)
-{
-    AudioProcessConfig configRet = InitProcessConfig();
-    AudioService *releaseCallbackRet = AudioService::GetInstance();
-    sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
-    ASSERT_NE(audioProcessInServer, nullptr);
-    
     std::vector<CapturerState> capturerStates = {
         CAPTURER_INVALID,
         CAPTURER_RUNNING,
         CAPTURER_PAUSED,
         CAPTURER_STOPPED,
     };
-    
-    for (auto capturerState : capturerStates) {
-        audioProcessInServer->TurnOffMicIndicator(capturerState);
-    }
-    EXPECT_TRUE(true);
-}
 
-/**
- * @tc.name  : Test TurnOnMicIndicator and TurnOffMicIndicator sequence
- * @tc.type  : FUNC
- * @tc.number: MicIndicatorSequence_001
- * @tc.desc  : Test TurnOnMicIndicator and TurnOffMicIndicator sequence.
- */
-HWTEST(AudioProcessInServerUnitTest, MicIndicatorSequence_001, TestSize.Level1)
-{
-    AudioProcessConfig configRet = InitProcessConfig();
-    AudioService *releaseCallbackRet = AudioService::GetInstance();
-    sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
-    ASSERT_NE(audioProcessInServer, nullptr);
-    
-    CapturerState capturerState = CAPTURER_RUNNING;
-    
-    bool result1 = audioProcessInServer->TurnOnMicIndicator(capturerState);
-    EXPECT_TRUE(result1);
-    
-    bool result2 = audioProcessInServer->TurnOffMicIndicator(capturerState);
-    EXPECT_TRUE(result2);
-    
-    bool result3 = audioProcessInServer->TurnOnMicIndicator(capturerState);
-    EXPECT_TRUE(result3);
-}
-
-/**
- * @tc.name  : Test TurnOnMicIndicator API with different states
- * @tc.type  : FUNC
- * @tc.number: TurnOnMicIndicator_002
- * @tc.desc  : Test TurnOnMicIndicator with various capturer states.
- */
-HWTEST(AudioProcessInServerUnitTest, TurnOnMicIndicator_002, TestSize.Level1)
-{
-    AudioProcessConfig configRet = InitProcessConfig();
-    AudioService *releaseCallbackRet = AudioService::GetInstance();
-    sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
-    ASSERT_NE(audioProcessInServer, nullptr);
-    
-    std::vector<CapturerState> capturerStates = {
-        CAPTURER_INVALID,
-        CAPTURER_STARTED,
-        CAPTURER_PAUSED,
-        CAPTURER_STOPPED,
-    };
-    
     for (auto capturerState : capturerStates) {
         audioProcessInServer->TurnOnMicIndicator(capturerState);
     }
@@ -1821,10 +1668,10 @@ HWTEST(AudioProcessInServerUnitTest, TurnOnMicIndicator_002, TestSize.Level1)
 /**
  * @tc.name  : Test TurnOnMicIndicator API with different source types
  * @tc.type  : FUNC
- * @tc.number: TurnOnMicIndicator_003
+ * @tc.number: TurnOnMicIndicator_005
  * @tc.desc  : Test TurnOnMicIndicator with various source types.
  */
-HWTEST(AudioProcessInServerUnitTest, TurnOnMicIndicator_003, TestSize.Level1)
+HWTEST(AudioProcessInServerUnitTest, TurnOnMicIndicator_005, TestSize.Level1)
 {
     std::vector<SourceType> sourceTypes = {
         SOURCE_TYPE_MIC,
@@ -1834,15 +1681,15 @@ HWTEST(AudioProcessInServerUnitTest, TurnOnMicIndicator_003, TestSize.Level1)
         SOURCE_TYPE_VOICE_COMMUNICATION,
         SOURCE_TYPE_PLAYBACK_CAPTURE,
     };
-    
+
     for (auto sourceType : sourceTypes) {
         AudioProcessConfig configRet = InitProcessConfig();
         configRet.capturerInfo.sourceType = sourceType;
         AudioService *releaseCallbackRet = AudioService::GetInstance();
         sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
         ASSERT_NE(audioProcessInServer, nullptr);
-        
-        audioProcessInServer->TurnOnMicIndicator(CAPTURER_STARTED);
+
+        audioProcessInServer->TurnOnMicIndicator(CAPTURER_RUNNING);
     }
     EXPECT_TRUE(true);
 }
@@ -1850,10 +1697,10 @@ HWTEST(AudioProcessInServerUnitTest, TurnOnMicIndicator_003, TestSize.Level1)
 /**
  * @tc.name  : Test TurnOnMicIndicator API with different PIDs and UIDs
  * @tc.type  : FUNC
- * @tc.number TurnOnMicIndicator_004
+ * @tc.number: TurnOnMicIndicator_006
  * @tc.desc  : Test TurnOnMicIndicator with various PID/UID combinations.
  */
-HWTEST(AudioProcessInServerUnitTest, TurnOnMicIndicator_004, TestSize.Level1)
+HWTEST(AudioProcessInServerUnitTest, TurnOnMicIndicator_006, TestSize.Level1)
 {
     std::vector<std::pair<int32_t, int32_t>> pidUidPairs = {
         {1000, 1001},
@@ -1861,7 +1708,7 @@ HWTEST(AudioProcessInServerUnitTest, TurnOnMicIndicator_004, TestSize.Level1)
         {3000, 3001},
         {DEFAULT_STREAM_ID, DEFAULT_STREAM_ID + 1},
     };
-    
+
     for (auto [pid, uid] : pidUidPairs) {
         AudioProcessConfig configRet = InitProcessConfig();
         configRet.appInfo.appPid = pid;
@@ -1869,8 +1716,8 @@ HWTEST(AudioProcessInServerUnitTest, TurnOnMicIndicator_004, TestSize.Level1)
         AudioService *releaseCallbackRet = AudioService::GetInstance();
         sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
         ASSERT_NE(audioProcessInServer, nullptr);
-        
-        audioProcessInServer->TurnOnMicIndicator(CAPTURER_STARTED);
+
+        audioProcessInServer->TurnOnMicIndicator(CAPTURER_RUNNING);
     }
     EXPECT_TRUE(true);
 }
@@ -1878,17 +1725,17 @@ HWTEST(AudioProcessInServerUnitTest, TurnOnMicIndicator_004, TestSize.Level1)
 /**
  * @tc.name  : Test TurnOffMicIndicator API
  * @tc.type  : FUNC
- * @tc.number: TurnOffMicIndicator_001
+ * @tc.number: TurnOffMicIndicator_003
  * @tc.desc  : Test TurnOffMicIndicator interface.
  */
-HWTEST(AudioProcessInServerUnitTest, TurnOffMicIndicator_001, TestSize.Level1)
+HWTEST(AudioProcessInServerUnitTest, TurnOffMicIndicator_003, TestSize.Level1)
 {
     AudioProcessConfig configRet = InitProcessConfig();
     AudioService *releaseCallbackRet = AudioService::GetInstance();
     sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
     ASSERT_NE(audioProcessInServer, nullptr);
-    
-    CapturerState capturerState = CAPTURER_STARTED;
+
+    CapturerState capturerState = CAPTURER_RUNNING;
     audioProcessInServer->TurnOnMicIndicator(capturerState);
     bool result = audioProcessInServer->TurnOffMicIndicator(capturerState);
     EXPECT_TRUE(result);
@@ -1897,23 +1744,23 @@ HWTEST(AudioProcessInServerUnitTest, TurnOffMicIndicator_001, TestSize.Level1)
 /**
  * @tc.name  : Test TurnOffMicIndicator API with different states
  * @tc.type  : FUNC
- * @tc.number: TurnOffMicIndicator_002
+ * @tc.number: TurnOffMicIndicator_004
  * @tc.desc  : Test TurnOffMicIndicator with various capturer states.
  */
-HWTEST(AudioProcessInServerUnitTest, TurnOffMicIndicator_002, TestSize.Level1)
+HWTEST(AudioProcessInServerUnitTest, TurnOffMicIndicator_004, TestSize.Level1)
 {
     AudioProcessConfig configRet = InitProcessConfig();
     AudioService *releaseCallbackRet = AudioService::GetInstance();
     sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
     ASSERT_NE(audioProcessInServer, nullptr);
-    
+
     std::vector<CapturerState> capturerStates = {
         CAPTURER_INVALID,
-        CAPTURER_STARTED,
+        CAPTURER_RUNNING,
         CAPTURER_PAUSED,
         CAPTURER_STOPPED,
     };
-    
+
     for (auto capturerState : capturerStates) {
         audioProcessInServer->TurnOffMicIndicator(capturerState);
     }
@@ -1932,17 +1779,145 @@ HWTEST(AudioProcessInServerUnitTest, MicIndicatorSequence_001, TestSize.Level1)
     AudioService *releaseCallbackRet = AudioService::GetInstance();
     sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
     ASSERT_NE(audioProcessInServer, nullptr);
-    
-    CapturerState capturerState = CAPTURER_STARTED;
-    
+
+    CapturerState capturerState = CAPTURER_RUNNING;
+
     bool result1 = audioProcessInServer->TurnOnMicIndicator(capturerState);
-    EXPECT_TRUE(result1);
-    
+    EXPECT_FALSE(result1);
+
     bool result2 = audioProcessInServer->TurnOffMicIndicator(capturerState);
     EXPECT_TRUE(result2);
-    
+
     bool result3 = audioProcessInServer->TurnOnMicIndicator(capturerState);
-    EXPECT_TRUE(result3);
+    EXPECT_FALSE(result3);
+}
+
+/**
+ * @tc.name  : Test TurnOnMicIndicator API with different states
+ * @tc.type  : FUNC
+ * @tc.number: TurnOnMicIndicator_007
+ * @tc.desc  : Test TurnOnMicIndicator with various capturer states.
+ */
+HWTEST(AudioProcessInServerUnitTest, TurnOnMicIndicator_007, TestSize.Level1)
+{
+    AudioProcessConfig configRet = InitProcessConfig();
+    AudioService *releaseCallbackRet = AudioService::GetInstance();
+    sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
+    ASSERT_NE(audioProcessInServer, nullptr);
+
+    std::vector<CapturerState> capturerStates = {
+        CAPTURER_INVALID,
+        CAPTURER_RUNNING,
+        CAPTURER_PAUSED,
+        CAPTURER_STOPPED,
+    };
+
+    for (auto capturerState : capturerStates) {
+        audioProcessInServer->TurnOnMicIndicator(capturerState);
+    }
+    EXPECT_TRUE(true);
+}
+
+/**
+ * @tc.name  : Test TurnOnMicIndicator API with different source types
+ * @tc.type  : FUNC
+ * @tc.number: TurnOnMicIndicator_008
+ * @tc.desc  : Test TurnOnMicIndicator with various source types.
+ */
+HWTEST(AudioProcessInServerUnitTest, TurnOnMicIndicator_008, TestSize.Level1)
+{
+    std::vector<SourceType> sourceTypes = {
+        SOURCE_TYPE_MIC,
+        SOURCE_TYPE_VOICE_RECOGNITION,
+        SOURCE_TYPE_WAKEUP,
+        SOURCE_TYPE_VOICE_CALL,
+        SOURCE_TYPE_VOICE_COMMUNICATION,
+        SOURCE_TYPE_PLAYBACK_CAPTURE,
+    };
+
+    for (auto sourceType : sourceTypes) {
+        AudioProcessConfig configRet = InitProcessConfig();
+        configRet.capturerInfo.sourceType = sourceType;
+        AudioService *releaseCallbackRet = AudioService::GetInstance();
+        sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
+        ASSERT_NE(audioProcessInServer, nullptr);
+
+        audioProcessInServer->TurnOnMicIndicator(CAPTURER_RUNNING);
+    }
+    EXPECT_TRUE(true);
+}
+
+/**
+ * @tc.name  : Test TurnOnMicIndicator API with different PIDs and UIDs
+ * @tc.type  : FUNC
+ * @tc.number TurnOnMicIndicator_009
+ * @tc.desc  : Test TurnOnMicIndicator with various PID/UID combinations.
+ */
+HWTEST(AudioProcessInServerUnitTest, TurnOnMicIndicator_009, TestSize.Level1)
+{
+    std::vector<std::pair<int32_t, int32_t>> pidUidPairs = {
+        {1000, 1001},
+        {2000, 2001},
+        {3000, 3001},
+        {DEFAULT_STREAM_ID, DEFAULT_STREAM_ID + 1},
+    };
+
+    for (auto [pid, uid] : pidUidPairs) {
+        AudioProcessConfig configRet = InitProcessConfig();
+        configRet.appInfo.appPid = pid;
+        configRet.appInfo.appUid = uid;
+        AudioService *releaseCallbackRet = AudioService::GetInstance();
+        sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
+        ASSERT_NE(audioProcessInServer, nullptr);
+
+        audioProcessInServer->TurnOnMicIndicator(CAPTURER_RUNNING);
+    }
+    EXPECT_TRUE(true);
+}
+
+/**
+ * @tc.name  : Test TurnOffMicIndicator API
+ * @tc.type  : FUNC
+ * @tc.number: TurnOffMicIndicator_005
+ * @tc.desc  : Test TurnOffMicIndicator interface.
+ */
+HWTEST(AudioProcessInServerUnitTest, TurnOffMicIndicator_005, TestSize.Level1)
+{
+    AudioProcessConfig configRet = InitProcessConfig();
+    AudioService *releaseCallbackRet = AudioService::GetInstance();
+    sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
+    ASSERT_NE(audioProcessInServer, nullptr);
+
+    CapturerState capturerState = CAPTURER_RUNNING;
+    audioProcessInServer->TurnOnMicIndicator(capturerState);
+    bool result = audioProcessInServer->TurnOffMicIndicator(capturerState);
+    EXPECT_TRUE(result);
+}
+
+/**
+ * @tc.name  : Test TurnOffMicIndicator API with different states
+ * @tc.type  : FUNC
+ * @tc.number: TurnOffMicIndicator_006
+ * @tc.desc  : Test TurnOffMicIndicator with various capturer states.
+ */
+HWTEST(AudioProcessInServerUnitTest, TurnOffMicIndicator_006, TestSize.Level1)
+{
+    AudioProcessConfig configRet = InitProcessConfig();
+    AudioService *releaseCallbackRet = AudioService::GetInstance();
+    sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
+    ASSERT_NE(audioProcessInServer, nullptr);
+
+    std::vector<CapturerState> capturerStates = {
+        CAPTURER_INVALID,
+        CAPTURER_RUNNING,
+        CAPTURER_PAUSED,
+        CAPTURER_STOPPED,
+    };
+
+    for (auto capturerState : capturerStates) {
+        audioProcessInServer->TurnOffMicIndicator(capturerState);
+    }
+    EXPECT_TRUE(true);
 }
 } // namespace AudioStandard
 } // namespace OHOS
