@@ -85,6 +85,12 @@ void FastAudioStream::SetRendererInfo(const AudioRendererInfo &rendererInfo)
     rendererInfo_.samplingRate = static_cast<AudioSamplingRate>(streamInfo_.samplingRate);
 }
 
+void FastAudioStream::SetInMainThreadState(uint32_t sessionId, bool isInMainThread)
+{
+    AUDIO_ERR_LOG("Unsupported operation!");
+    return;
+}
+
 void FastAudioStream::GetRendererInfo(AudioRendererInfo &rendererInfo)
 {
     rendererInfo = rendererInfo_;
@@ -1431,6 +1437,5 @@ bool FastAudioStream::ResetStaticPlayPosition()
     return true;
 }
 
-// maobin add
 } // namespace AudioStandard
 } // namespace OHOS
