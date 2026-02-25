@@ -111,8 +111,8 @@ protected:
     // Format converters (independent utility class, created as needed)
     std::vector<std::unique_ptr<AudioSuiteFormatConversion>> formatConverters_;
 
-    // Temporary data (for format conversion)
-    std::vector<AudioSuitePcmBuffer> tmpData_;
+    // Format conversion buffers (temporary storage for format conversion)
+    std::vector<AudioSuitePcmBuffer> formatConversionBuffers_;
 
     std::vector<AudioSuitePcmBuffer> preNodeResult_;
 private:

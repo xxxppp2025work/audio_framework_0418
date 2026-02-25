@@ -44,7 +44,7 @@ static std::string g_targetfile001 = "/data/audiosuite/tempo_pitch/target_48000_
 static std::string g_targetfile002 = "/data/audiosuite/tempo_pitch/target_48000_1_s16le_1.0_0.8.pcm";
 static std::string g_targetfile003 = "/data/audiosuite/tempo_pitch/target_48000_1_s16le_0.8_1.0.pcm";
 
-static constexpr uint32_t needDataLength = 20;
+static constexpr uint32_t NEED_DATA_LENGTH = 20;
 static constexpr int32_t MAX_FRAMES = 2000;
 static constexpr uint32_t MAX_OUTPUT_BYTE = 8192;
 
@@ -135,7 +135,7 @@ public:
     std::vector<uint8_t> ReadInputFile(const std::string &inputFile, size_t frameSizeInput);
 
     PcmBufferFormat outFormat_ = {SAMPLE_RATE_48000, MONO, CH_LAYOUT_MONO, SAMPLE_S16LE};
-    std::unique_ptr<AudioSuitePcmBuffer> buffer = std::make_unique<AudioSuitePcmBuffer>(outFormat_, needDataLength);
+    std::unique_ptr<AudioSuitePcmBuffer> buffer = std::make_unique<AudioSuitePcmBuffer>(outFormat_, NEED_DATA_LENGTH);
 };
 
 std::vector<uint8_t> AudioSuiteTempoPitchNodeTest::ReadInputFile(const std::string &inputFile, size_t frameSizeInput)
@@ -168,8 +168,8 @@ int32_t AudioSuiteTempoPitchNodeTest::DoprocessTest(
     auto preNode = std::make_shared<FakePreNode>();
     preNode->SetOutBuffer(buffer.get());
 
-    std::string option_value = std::to_string(speed) + "," + std::to_string(pitch);
-    EXPECT_EQ(node->SetOptions("speedAndPitch", option_value), SUCCESS);
+    std::string optionValue = std::to_string(speed) + "," + std::to_string(pitch);
+    EXPECT_EQ(node->SetOptions("speedAndPitch", optionValue), SUCCESS);
 
     // node <- preNode
     node->Connect(preNode);
@@ -192,11 +192,10 @@ int32_t AudioSuiteTempoPitchNodeTest::DoprocessTest(
         EXPECT_CALL(*preNode, DoProcess(needDataLength))
             .WillRepeatedly(::testing::Invoke([&]() {
                 if (frameIndex >= frames) {
-                    // Defense: if exceeding input frame count, continue to provide empty frame but mark finished to avoid out of bounds
                     buffer->SetIsFinished(true);
                     std::vector<uint8_t> zeros(frameSizeInput, 0);
                     memcpy_s(buffer->GetPcmData(), frameSizeInput, zeros.data(), frameSizeInput);
-                    return preNode->PushCurrentFrame(needDataLength);
+                    return preNode->PushCurrentFrame(NEED_DATA_LENGTH);
                 }
 
                 if (frameIndex == frames - 1) {
@@ -212,7 +211,7 @@ int32_t AudioSuiteTempoPitchNodeTest::DoprocessTest(
 
         // Old UT: PullOutputData(outFormat_, false, needDataLength)
         // Keep consistent: needConvert=false
-        std::vector<AudioSuitePcmBuffer *> result = node->PullForTest(outFormat_, false, needDataLength);
+        std::vector<AudioSuitePcmBuffer *> result = node->PullForTest(outFormat_, false, NEED_DATA_LENGTH);
         CHECK_AND_RETURN_RET(result.size() == 1, ERROR);
 
         outFile.write(reinterpret_cast<const char *>(result[0]->GetPcmData()), frameSizeInput);
@@ -278,7 +277,7 @@ HWTEST_F(AudioSuiteTempoPitchNodeTest, CalculationNeedBytesTest001, TestSize.Lev
     auto node = std::make_shared<AudioSuiteTempoPitchNode>();
     node->Init();
 
-    int32_t ret = node->CalculationNeedBytes(needDataLength);
+    int32_t ret = node->CalculationNeedBytes(NEED_DATA_LENGTH);
     EXPECT_EQ(ret, MAX_OUTPUT_BYTE);
 }
 

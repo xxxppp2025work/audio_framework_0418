@@ -153,7 +153,7 @@ std::vector<std::future<AudioSuiteMixerNode::PullResult>> AudioSuiteMixerNode::S
         futures.emplace_back(pullThreadPool_->Submit([this, node]() -> PullResult {
             PullResult r;
             r.preNode = node;
-            auto data = 
+            auto data =
                 node->PullOutputData(GetAudioNodeInPcmFormat(), !GetNodeBypassStatus(), requestPreNodeDuration_);
             if (!data.empty() && data[0] != nullptr) {
                 r.ok = true;

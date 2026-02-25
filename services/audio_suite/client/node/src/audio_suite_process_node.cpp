@@ -150,7 +150,7 @@ int32_t AudioSuiteProcessNode::ProcessWithCache()
     while (downStreamData_[0].GetDataSize() > cachedBuffer_[0].GetSize() && !GetAudioNodeDataFinishedFlag()) {
         int32_t ret = ObtainProcessedData();
         CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Failed to retrieve data from the preceding node.");
-        for (size_t idx = 0; idx < algoProcessedResult_.size(); ++idx) {
+        for (size_t idx = 0; idx < algoProcessedResult_.size(); ++idx) {  // 用algoProcessedResult_的size
             CHECK_AND_RETURN_RET_LOG(
                 algoProcessedResult_[idx] != nullptr && algoProcessedResult_[idx]->GetPcmData() != nullptr,
                 ERR_OPERATION_FAILED,
@@ -244,8 +244,7 @@ int32_t AudioSuiteProcessNode::DoProcess(uint32_t needDataLength)
 void AudioSuiteProcessNode::ReadProcessNodePreOutputData()
 {
     bool isFinished = true;
-    ReadPreNodeData(
-        GetAudioNodeInPcmFormat(), !GetNodeBypassStatus(), requestPreNodeDuration_);
+    ReadPreNodeData(GetAudioNodeInPcmFormat(), !GetNodeBypassStatus(), requestPreNodeDuration_);
 
     // Track finished pre-nodes (based on output data)
     for (auto* buffer : preNodeResult_) {
@@ -428,15 +427,17 @@ void AudioSuiteProcessNode::CheckEffectNodeOvertimeCount()
 // Format converter initialization for ProcessNode
 int32_t AudioSuiteProcessNode::InitFormatConverters()
 {
+    constexpr uint32_t AUDIO_SEPARATION_OUTPUT_COUNT = 2;
+    
     formatConverters_.clear();
-    tmpData_.clear();
+    formatConversionBuffers_.clear();
     formatConverters_.emplace_back(std::make_unique<AudioSuiteFormatConversion>());
-    tmpData_.resize(1);
+    formatConversionBuffers_.resize(1);
 
     // Audio separation node needs an additional converter
     if (GetNodeType() == NODE_TYPE_AUDIO_SEPARATION) {
         formatConverters_.emplace_back(std::make_unique<AudioSuiteFormatConversion>());
-        tmpData_.resize(2);
+        formatConversionBuffers_.resize(AUDIO_SEPARATION_OUTPUT_COUNT);
     }
 
     return SUCCESS;

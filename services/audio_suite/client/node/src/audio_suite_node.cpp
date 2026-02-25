@@ -173,9 +173,9 @@ void AudioNode::ReadPreNodeData(PcmBufferFormat outFormat, bool needConvert, uin
 int32_t AudioNode::InitFormatConverters()
 {
     formatConverters_.clear();
-    tmpData_.clear();
+    formatConversionBuffers_.clear();
     formatConverters_.emplace_back(std::make_unique<AudioSuiteFormatConversion>());
-    tmpData_.resize(1);
+    formatConversionBuffers_.resize(1);
     return SUCCESS;
 }
 
