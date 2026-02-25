@@ -237,7 +237,7 @@ void NapiAudioManagerCallback::RemoveMicrophoneBlockedCallbackReference(napi_env
         bool isSameCallback = NapiAudioManagerCallback::IsSameCallback(env_, callback, (*it)->cb_);
         if (isSameCallback) {
             AUDIO_INFO_LOG("find microphoneBlocked callback, remove it");
-            napi_delete_reference(env, (*it)->cb_);
+            napi_delete_reference(env_, (*it)->cb_);
             (*it)->cb_ = nullptr;
             microphoneBlockedCbList_.erase(it);
             return;
@@ -285,7 +285,7 @@ void NapiAudioManagerCallback::RemoveAudioManagerDeviceChangeCbRef(napi_env env,
         bool isSameCallback = IsSameCallback(env_, callback, (*it).first->cb_);
         if (isSameCallback) {
             AUDIO_INFO_LOG("RemoveRoutingManagerDeviceChangeCbRef: find js callback, delete it");
-            napi_delete_reference(env_, (*it).first->cb_);
+            napi_delete_reference(env, (*it).first->cb_);
             (*it).first->cb_ = nullptr;
             audioManagerDeviceChangeCbList_.erase(it);
             return;
