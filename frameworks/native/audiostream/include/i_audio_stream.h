@@ -193,6 +193,7 @@ public:
     virtual float GetSpeed() = 0;
     virtual int32_t SetRebuildFlag() { return 0; }
     virtual int32_t RequestUserPrivacyAuthority(uint32_t sessionId) = 0;
+    virtual void SetInMainThreadState(uint32_t sessionId, bool isInMainThread) = 0;
     virtual void SetPlaybackCaptureStartStateCallback(
         const std::shared_ptr<AudioCapturerOnPlaybackCaptureStartCallback> &callback) = 0;
     virtual int32_t SetRenderTarget(RenderTarget target) { return ERR_NOT_SUPPORTED; }
@@ -370,7 +371,6 @@ public:
     virtual const std::string GetBundleName() = 0;
     virtual void SetBundleName(std::string &name) = 0;
 };
-// maobin add
 } // namespace AudioStandard
 } // namespace OHOS
 #endif // I_AUDIO_STREAM_H
