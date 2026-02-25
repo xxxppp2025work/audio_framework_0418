@@ -1920,7 +1920,7 @@ int32_t AudioService::SetInMainThreadState(uint32_t sessionId, bool isInMainThre
     }
     lock.unlock();
     CHECK_AND_RETURN_RET_LOG(capturerInServer != nullptr, ERROR, "sessionid not in allCapturerMap");
-
+ 
     return capturerInServer->SetInMainThreadState(isInMainThread);
 }
 } // namespace AudioStandard
