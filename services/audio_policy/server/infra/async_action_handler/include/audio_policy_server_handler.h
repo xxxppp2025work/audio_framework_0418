@@ -305,7 +305,7 @@ private:
     void HandleCollaborationEnabledChangeForCurrentDeviceEvent(const AppExecFwk::InnerEvent::Pointer &event);
     void HandlePreferredDeviceSetEvent(const AppExecFwk::InnerEvent::Pointer &event);
     void HandleDeviceConfigChangedEvent(const AppExecFwk::InnerEvent::Pointer &event);
-    void HandleZoneVolumeEvent(const AppExecFwk::InnerEvent::Pointer &event);
+    //void HandleZoneVolumeEvent(const AppExecFwk::InnerEvent::Pointer &event);
 
     std::vector<AudioRendererFilter> GetCallbackRendererInfoList(int32_t clientPid);
     std::vector<AudioCapturerInfo> GetCallbackCapturerInfoList(int32_t clientPid);

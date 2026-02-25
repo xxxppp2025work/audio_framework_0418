@@ -1341,11 +1341,6 @@ int32_t AudioPolicyServer::GetSystemVolumeLevel(int32_t streamType, int32_t uid,
     int32_t zoneId = 0;
     if (uid != 0) {
         zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(uid);
-        if (zoneId != 0 && AudioZoneService::GetInstance().IsSystemVolumeProxyEnable(zoneId)) {
-            volumeLevel = AudioZoneService::GetInstance().GetSystemVolumeLevel(zoneId,
-                VolumeUtils::GetVolumeTypeFromStreamType(newStreamType));
-            return SUCCESS;
-        }
     } else {
         zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(IPCSkeleton::GetCallingUid());
     }
@@ -5931,7 +5926,7 @@ int32_t AudioPolicyServer::SetAudioZoneVolumeConfig(const std::string &zoneName,
 
 int32_t AudioPolicyServer::TriggerAudioZoneVolumeSync()
 {
-    audioVolumeManager_.TriggerAudioZoneVolumeSync(DEFAULT_ZONE_ID);
+    audioVolumeManager_.TriggerAudioZoneVolumeSync(DEFAULT_ZONEID);
     const std::vector<std::shared_ptr<AudioZoneDescriptor>> audioZones
         = AudioZoneService::GetInstance().GetAllAudioZone();
     for (const auto &zone : audioZones) {

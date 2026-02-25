@@ -161,7 +161,7 @@ public:
     void InitAudioZoneVolume(int32_t zoneId, std::shared_ptr<AudioDeviceDescriptor> desc);
     int32_t SetAudioZoneVolumeConfig(const std::string &zoneName,
         const std::vector<AudioZoneVolumeConfig> &configs);
-    void TriggerAudioZoneVolumeSync(int32_t zoneId, DeviceType deviceType = DeviceType::DEVICE_TYPE_NONE);
+    void TriggerAudioZoneVolumeSync(int32_t zoneId);
     void SetVolumeToMaxWhenProxyRegistered(int32_t zoneId, DeviceType deviceType = DeviceType::DEVICE_TYPE_NONE);
 private:
     AudioVolumeManager() : audioPolicyManager_(AudioPolicyManagerFactory::GetAudioPolicyManager()),
