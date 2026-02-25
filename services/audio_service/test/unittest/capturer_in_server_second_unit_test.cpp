@@ -1525,5 +1525,45 @@ HWTEST_F(CapturerInServerSecondUnitTest, ReportOverflowEvent_011, TestSize.Level
     
     EXPECT_TRUE(true);
 }
+
+// maobin add
+/**
+ * @tc.name  : Test SetInMainThreadState API
+ * @tc.type  : FUNC
+ * @tc.number: SetInMainThreadState_001
+ * @tc.desc  : Test SetInMainThreadState interface when session does not exist.
+ */
+HWTEST(AudioServiceUnitTest, SetInMainThreadState_001, TestSize.Level1)
+{
+    AudioService *audioService = AudioService::GetInstance();
+    AudioProcessConfig processConfig;
+
+    std::shared_ptr<StreamListenerHolder> streamListenerHolder = std::make_shared<StreamListenerHolder>();
+    std::shared_ptr<IStreamListener> streamListener = streamListenerHolder;
+
+    std::shared_ptr<CapturerInServer> capturerInServer =
+        std::make_shared<CapturerInServer>(processConfig, streamListener);
+    uint32_t sessionId = 100001;
+    audioService->InsertCapturer(sessionId, capturerInServer);
+
+    bool isInMainThread = true;
+    int32_t ret = audioService->SetInMainThreadState(sessionId, isInMainThread);
+    EXPECT_EQ(ret, SUCCESS);
+
+    audioService->RemoveCapturer(sessionId, false);
+}
+
+/**
+ * @tc.name  : Test SetInMainThreadState API
+ * @tc.type  : FUNC
+ * @tc.number: SetInMainThreadState_002
+ * @tc.desc  : Test SetInMainThreadState interface when session does not exist.
+ */
+HWTEST(AudioServiceUnitTest, SetInMainThreadState_002, TestSize.Level1)
+{
+    AudioService *audioService = AudioService::GetInstance();
+    int32_t result = audioService->SetInMainThreadState(999999, false);
+    EXPECT_EQ(result, ERROR);
+}
 } // namespace AudioStandard
 } // namespace OHOS
