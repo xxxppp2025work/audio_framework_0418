@@ -90,7 +90,6 @@ static const uint32_t DEVICE_CONNECTED_FLAG_DURATION_MS = 3000000; // 3s
 constexpr int32_t MAX_STREAM_USAGE_COUNT = StreamUsage::STREAM_USAGE_MAX + 1;
 constexpr int32_t MAX_SIZE = 1024;
 constexpr int32_t DEFAULT_UID = 0;
-constexpr int32_t DEFAULT_ZONEID = 0;
 constexpr int32_t RESTORE_INFO_LOCK_TIMEOUT_MS = 1000; // 1000ms
 
 // system sound path
@@ -1293,11 +1292,6 @@ int32_t AudioPolicyServer::GetSystemVolumeLevel(int32_t streamType, int32_t uid,
     int32_t zoneId = 0;
     if (uid != 0) {
         zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(uid);
-        if (zoneId != 0 && AudioZoneService::GetInstance().IsSystemVolumeProxyEnable(zoneId)) {
-            volumeLevel = AudioZoneService::GetInstance().GetSystemVolumeLevel(zoneId,
-                VolumeUtils::GetVolumeTypeFromStreamType(newStreamType));
-            return SUCCESS;
-        }
     } else {
         zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(IPCSkeleton::GetCallingUid());
     }
@@ -5739,12 +5733,6 @@ int32_t AudioPolicyServer::SetSystemVolumeDegree(int32_t streamTypeIn, int32_t v
     int32_t callingUid = uid != 0 ? uid : IPCSkeleton::GetCallingUid();
     int32_t zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(callingUid);
     bool flag = volumeFlag == VolumeFlag::FLAG_SHOW_SYSTEM_UI;
-#ifndef FEATURE_AUDIO_ZONE
-    if (zoneId != 0 && AudioZoneService::GetInstance().IsSystemVolumeProxyEnable(zoneId)) {
-        return AudioZoneService::GetInstance().SetSystemVolumeDegree(zoneId,
-            VolumeUtils::GetVolumeTypeFromStreamType(streamType), volumeDegree, flag);
-    }
-#endif
 
     int32_t ret = SUCCESS;
     if (streamType == STREAM_ALL) {
@@ -5838,7 +5826,7 @@ int32_t AudioPolicyServer::SetAudioZoneVolumeConfig(const std::string &zoneName,
 
 int32_t AudioPolicyServer::TriggerAudioZoneVolumeSync()
 {
-    audioVolumeManager_.TriggerAudioZoneVolumeSync(DEFAULT_ZONE_ID);
+    audioVolumeManager_.TriggerAudioZoneVolumeSync(DEFAULT_ZONEID);
     const std::vector<std::shared_ptr<AudioZoneDescriptor>> audioZones
         = AudioZoneService::GetInstance().GetAllAudioZone();
     for (const auto &zone : audioZones) {

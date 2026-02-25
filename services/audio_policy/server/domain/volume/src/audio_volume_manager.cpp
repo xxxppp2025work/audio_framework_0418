@@ -1963,9 +1963,9 @@ int32_t AudioVolumeManager::SetAudioZoneVolumeConfig(const std::string &zoneName
     return audioPolicyManager_.SetAudioZoneVolumeConfig(zoneName, configs);
 }
 
-void AudioVolumeManager::TriggerAudioZoneVolumeSync(int32_t zoneId, DeviceType deviceType)
+void AudioVolumeManager::TriggerAudioZoneVolumeSync(int32_t zoneId)
 {
-    audioPolicyManager_.TriggerAudioZoneVolumeSync(zoneId, deviceType);
+    audioPolicyManager_.TriggerAudioZoneVolumeSync(zoneId);
 }
 
 void AudioVolumeManager::SetVolumeToMaxWhenProxyRegistered(int32_t zoneId, DeviceType deviceType)

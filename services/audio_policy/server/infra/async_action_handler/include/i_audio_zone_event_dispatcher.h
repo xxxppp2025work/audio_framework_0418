@@ -46,7 +46,7 @@ class IAudioZoneEventDispatcher {
 public:
     virtual void DispatchEvent(std::shared_ptr<AudioZoneEvent> event) = 0;
 
-    virtual void SetSystemVolumeLevel(const ZoneVolumeEvent &event) = 0;
+    //virtual void SetSystemVolumeLevel(const ZoneVolumeEvent &event) = 0;
 };
 } // namespace AudioStandard
 } // namespace OHOS
