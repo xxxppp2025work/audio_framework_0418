@@ -300,6 +300,11 @@ public:
         return 0;
     }
 
+    void SetInMainThreadState(bool isInMainThread) override
+    {
+        return;
+    }
+
     void SetPlaybackCaptureStartStateCallback(
         const std::shared_ptr<AudioCapturerOnPlaybackCaptureStartCallback> &callback) override
     {
@@ -315,7 +320,6 @@ public:
 private:
     std::shared_ptr<AudioCapturer> sharedAudioCapturer_;
 };
-// maobin add
 }  // namespace AudioStandard
 }  // namespace OHOS
 #endif // SHARED_AUDIO_CAPTURER_WRAPPER_H
