@@ -1499,6 +1499,5 @@ void NapiAudioCapturer::UnregisterCapturerReadDataCallback(napi_env env, size_t 
 
     AUDIO_INFO_LOG("Unregister Callback is successful");
 }
-// maobin add
 } // namespace AudioStandard
 } // namespace OHOS
