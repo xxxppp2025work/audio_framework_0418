@@ -74,10 +74,11 @@ public:
 
     int32_t EnableSystemVolumeProxy(pid_t clientPid, int32_t zoneId, DeviceType deviceType, bool enable);
     bool IsSystemVolumeProxyEnable(int32_t zoneId, DeviceType deviceType = DeviceType::DEVICE_TYPE_NONE);
-    int32_t SetSystemVolumeLevel(int32_t zoneId, DeviceType deviceType, AudioVolumeType volumeType, int32_t volumeLevel, int32_t volumeFlag);
+    int32_t SetSystemVolumeLevel(int32_t zoneId, DeviceType deviceType, AudioVolumeType volumeType,
+        int32_t volumeLevel, int32_t volumeFlag = 0);
     int32_t GetSystemVolumeLevel(int32_t zoneId, DeviceType deviceType, AudioVolumeType volumeType);
     int32_t SetSystemVolumeDegree(int32_t zoneId, DeviceType deviceType, AudioVolumeType volumeType,
-        int32_t volumeDegree, int32_t volumeFlag);
+        int32_t volumeDegree, int32_t volumeFlag = 0);
     int32_t GetSystemVolumeDegree(int32_t zoneId, DeviceType deviceType, AudioVolumeType volumeType);
 
     std::list<std::pair<AudioInterrupt, AudioFocuState>> GetAudioInterruptForZone(int32_t zoneId);

@@ -324,7 +324,7 @@ public:
     virtual void InitAudioZoneVolume(int32_t zoneId, std::shared_ptr<AudioDeviceDescriptor> desc) = 0;
     virtual int32_t SetAudioZoneVolumeConfig(const std::string &zoneName,
         const std::vector<AudioZoneVolumeConfig> &configs) = 0;
-    virtual void TriggerAudioZoneVolumeSync(int32_t zoneId, DeviceType deviceType) = 0;
+    virtual void TriggerAudioZoneVolumeSync(int32_t zoneId, std::shared_ptr<AudioDeviceDescriptor> desc = nullptr) = 0;
 };
 } // namespace AudioStandard
 } // namespace OHOS
