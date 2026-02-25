@@ -787,6 +787,12 @@ public:
         return 0;
     }
 
+    virtual void SetInMainThreadState(bool isInMainThread)
+    {
+        (void)isInMainThread;
+        return;
+    }
+
 protected:
     static AudioStreamType FindStreamTypeBySourceType(SourceType sourceType);
 
@@ -794,7 +800,6 @@ private:
     static void SendCapturerCreateError(const SourceType &sourceType,
         const int32_t &errorCode);
 };
-// maobin add
 }  // namespace AudioStandard
 }  // namespace OHOS
 #endif  // AUDIO_CAPTURER_H
