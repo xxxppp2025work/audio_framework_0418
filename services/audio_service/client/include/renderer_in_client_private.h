@@ -58,6 +58,7 @@ public:
 
     int32_t UpdatePlaybackCaptureConfig(const AudioPlaybackCaptureConfig &config) override;
     int32_t RequestUserPrivacyAuthority(uint32_t sessionId) override;
+    void SetInMainThreadState(uint32_t sessionId, bool isInMainThread) override;
     void SetPlaybackCaptureStartStateCallback(
         const std::shared_ptr<AudioCapturerOnPlaybackCaptureStartCallback> &callback) override;
     void SetRendererInfo(const AudioRendererInfo &rendererInfo) override;
@@ -580,7 +581,6 @@ public:
 private:
     std::weak_ptr<RendererInClientInner> rendererInClientPtr_;
 };
-// maobin add
 } // namespace AudioStandard
 } // namespace OHOS
 #endif // RENDERER_IN_SERVER_H
