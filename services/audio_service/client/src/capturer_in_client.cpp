@@ -1996,9 +1996,9 @@ bool CapturerInClientInner::ResetStaticPlayPosition()
 
 void CapturerInClientInner::SetInMainThreadState(uint32_t sessionId, bool isInMainThread)
 {
-    spt<IStandardAudioService> gasp = CapturerInClientInner::GetAudioServerProxy();
+    sptr<IStandardAudioService> gasp = CapturerInClientInner::GetAudioServerProxy();
     CHECK_AND_RETURN_LOG(gasp != nullptr, "LatencyMeas failed to get AudioServerProxy");
-    gasp->SetInMainThreadState(sessionID_, isInMainThread);
+    gasp->SetInMainThreadState(sessionId, isInMainThread);
 }
 } // namespace AudioStandard
 } // namespace OHOS
