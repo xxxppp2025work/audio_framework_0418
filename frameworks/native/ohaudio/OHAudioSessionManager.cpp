@@ -871,7 +871,7 @@ void OHAudioSessionDeviceCallback::OnAudioSessionCurrentDeviceChanged(
 
     uint32_t size = deviceChangedEvent.devices.size();
     if ((size == 0) || (size > MAX_VALID_SIZE)) {
-        AUDIO_ERR_LOG("audioDeviceDescriptors is null");
+        AUDIO_ERR_LOG("audioDeviceDescriptors is null!");
         return;
     }
     
