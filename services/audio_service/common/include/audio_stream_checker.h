@@ -74,7 +74,7 @@ private:
     void MonitorCheckFrameAction(CheckerParam &para, int64_t abnormalFrameNum, float badFrameRatio);
     void CalculateFrameAfterStandby(CheckerParam &para, int64_t &abnormalFrameNum);
     void CalculateFrameAfterOverflow(CheckerParam &para, int64_t &abnormalFrameNum);
-    
+
     std::vector<CheckerParam> checkParaVector_;
     bool monitorSwitch_ = false;
     bool isBackground_ = false;
