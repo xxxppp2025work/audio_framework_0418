@@ -110,6 +110,7 @@ public:
     void SetCapturerInfoByOptions(const AudioCapturerOptions &capturerOptions, const AppInfo &appInfo);
 
     int32_t StartPlaybackCapture() override;
+    void SetInMainThreadState(bool isInMainThread) override;
 
     std::shared_ptr<IAudioStream> audioStream_;
     AudioCapturerInfo capturerInfo_ = {};
@@ -325,5 +326,4 @@ private:
 }  // namespace AudioStandard
 }  // namespace OHOS
 
-// maobin add
 #endif // AUDIO_CAPTURER_PRIVATE_H
