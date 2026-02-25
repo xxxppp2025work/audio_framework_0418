@@ -231,6 +231,16 @@ int32_t AudioPolicyService::SetSourceOutputStreamMuteByStreamId(int32_t sessionI
     return status;
 }
 
+int32_t AudioPolicyServer::SetAncoSourceOutputStreamMute(int32_t uid, bool setMute) const
+{
+    if (!PermissionUtil::VerifyIsAudio()) {
+        AUDIO_ERR_LOG("not audio calling!");
+        return ERR_OPERATION_FAILED;
+    }
+    audioPolicyService_.SetAncoSourceOutputStreamMute(uid, setMute);
+    return SUCCESS;
+}
+
 std::string AudioPolicyService::GetSelectedDeviceInfo(int32_t uid, int32_t pid, AudioStreamType streamType)
 {
     (void)streamType;
