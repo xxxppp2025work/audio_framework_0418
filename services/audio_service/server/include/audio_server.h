@@ -293,6 +293,7 @@ public:
     int32_t GetCurrentInputPipeChangeInfos(
         std::vector<std::shared_ptr<AudioInputPipeInfo>> &pipeChangeInfos) override;
     int32_t RequestUserPrivacyAuthority(uint32_t sessionId) override;
+    int32_t SetInMainThreadState(uint32_t sessionId, bool isInMainThread) override;
 
     int32_t RegistAdapterManagerCallback(const sptr<IRemoteObject>& object, const std::string& networkId) override;
     int32_t UnRegistAdapterManagerCallback(const std::string& networkId) override;
@@ -553,7 +554,6 @@ private:
 
     DataTransferMonitorParam param_;
 };
-// maobin add
 } // namespace AudioStandard
 } // namespace OHOS
 #endif // ST_AUDIO_SERVER_H
