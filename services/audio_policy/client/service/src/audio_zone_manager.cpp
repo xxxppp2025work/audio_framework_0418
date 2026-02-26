@@ -380,8 +380,7 @@ int32_t AudioZoneManagerInner::RegisterSystemVolumeProxy(int32_t zoneId, DeviceT
         "RegisterAudioZoneClient failed!");
     CHECK_AND_RETURN_RET_LOG(client_ != nullptr, ERROR, "client_ is nullptr!");
 
-    client_->AddAudioZoneVolumeProxy(zoneId, deviceType, proxy);
-    return SUCCESS;
+    return client_->AddAudioZoneVolumeProxy(zoneId, deviceType, proxy);
 }
 
 int32_t AudioZoneManagerInner::UnRegisterSystemVolumeProxy(int32_t zoneId, DeviceType deviceType)
@@ -392,8 +391,7 @@ int32_t AudioZoneManagerInner::UnRegisterSystemVolumeProxy(int32_t zoneId, Devic
     std::unique_lock<std::mutex> lock(clientMutex_);
     CHECK_AND_RETURN_RET_LOG(client_ != nullptr, ERROR, "client_ is nullptr!");
 
-    client_->RemoveAudioZoneVolumeProxy(zoneId, deviceType);
-    return SUCCESS;
+    return client_->RemoveAudioZoneVolumeProxy(zoneId, deviceType);
 }
 
 std::list<std::pair<AudioInterrupt, AudioFocuState>> AudioZoneManagerInner::GetAudioInterruptForZone(

@@ -34,7 +34,7 @@ public:
     void RemoveAudioZoneChangeCallback(int32_t zoneId);
 
     int32_t AddAudioZoneVolumeProxy(int32_t zoneId, DeviceType deviceType, const std::shared_ptr<AudioZoneVolumeProxy> &proxy);
-    void RemoveAudioZoneVolumeProxy(int32_t zoneId, DeviceType deviceType);
+    int32_t RemoveAudioZoneVolumeProxy(int32_t zoneId, DeviceType deviceType);
 
     int32_t AddAudioInterruptCallback(int32_t zoneId, const std::shared_ptr<AudioZoneInterruptCallback> &callback);
     int32_t AddAudioInterruptCallback(int32_t zoneId, const std::string &deviceTag,
@@ -50,7 +50,8 @@ private:
         std::unordered_map<int32_t, std::shared_ptr<AudioZoneChangeCallback>> audioZoneChangeCallbackMap_;
         mutable std::mutex audioZoneChangeMutex_;
         std::unordered_map<int32_t, std::unordered_map<DeviceType,
-            std::shared_ptr<AudioZoneVolumeProxy>>> audioZoneVolumeProxyMap_;
+            std::shared_ptr<AudioZoneVolumeProxy>>> audioZoneDeviceVolumeProxyMap_;
+        std::unordered_map<int32_t, std::shared_ptr<AudioZoneVolumeProxy>> audioZoneVolumeProxyMap_;
         mutable std::mutex audioZoneVolumeProxyMutex_;
         std::unordered_map<std::string, std::shared_ptr<AudioZoneInterruptCallback>> audioZoneInterruptCallbackMap_;
         mutable std::mutex audioZoneInterruptMutex_;
