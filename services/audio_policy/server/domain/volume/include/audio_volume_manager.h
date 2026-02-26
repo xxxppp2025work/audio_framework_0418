@@ -162,8 +162,6 @@ private:
     int32_t HandleAbsBluetoothVolume(const std::string &macAddress, const int32_t volumeLevel,
         bool isNearlinkDevice = false, AudioStreamType streamType = STREAM_DEFAULT);
     int32_t DealWithSafeVolume(const int32_t volumeLevel, bool isBtDevice);
-    bool SetA2dpStreamMute(DeviceType curOutputDeviceType, AudioStreamType streamType,
-        bool mute, std::string btDevice);
     void CreateCheckMusicActiveThread();
     bool IsBlueTooth(const DeviceType &deviceType);
     bool IsNearLink(const DeviceType &deviceType);
@@ -198,13 +196,14 @@ private:
         DeviceType curDeviceType);
     void CancelSafeVolumeNotificationWhenSwitchDevice();
     void CheckReduceOtherActiveVolume(AudioStreamType streamType, int32_t volumeLevel);
-private:
     int32_t SetSystemVolumeExternal(AudioStreamType streamType, int32_t volume, VolumeKeyType keyType);
     int32_t SetSystemVolumeLevelInternal(AudioStreamType streamType,
         int32_t volumeLevel, int32_t zoneId, bool syncVolDegree, std::shared_ptr<AudioDeviceDescriptor> &volDeviceDesc);
     int32_t SetSystemVolumeDegreeByLevel(AudioStreamType streamType, int32_t volumeLevel, int32_t zoneId = 0);
     int32_t SetSystemVolumeDegreeToDbInner(AudioStreamType streamType, int32_t volumeDegree, int32_t zoneId = 0);
-
+    bool SetA2dpStreamMute(DeviceType curOutputDeviceType, AudioStreamType streamType,
+        bool mute, std::string btDevice);
+private:
     std::shared_ptr<AudioSharedMemory> policyVolumeMap_ = nullptr;
     volatile Volume *volumeVector_ = nullptr;
     volatile bool *sharedAbsVolumeScene_ = nullptr;
