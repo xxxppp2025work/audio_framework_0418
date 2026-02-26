@@ -209,6 +209,7 @@ group("audio_fuzz_test") {
   testonly = true
 
   deps = [
+    "fuzztest/audiopolicy_fuzzer/audioroutercenter_fuzzer:fuzztest",
     "fuzztest/audiopolicy_fuzzer/audioa2dpdevice_fuzzer:fuzztest",
     "fuzztest/audiopolicy_fuzzer/audioa2dpoffloadmanager_fuzzer:fuzztest",
     "fuzztest/audiopolicy_fuzzer/audioactivedevice_fuzzer:fuzztest",
@@ -241,6 +242,7 @@ group("audio_fuzz_test") {
     "fuzztest/audiopolicy_fuzzer/audiointerruptservice_fuzzer:fuzztest",
     "fuzztest/audiopolicy_fuzzer/audiointerruptservicemore_fuzzer:fuzztest",
     "fuzztest/audiopolicy_fuzzer/audiointerruptzone_fuzzer:fuzztest",
+    "fuzztest/audiopolicy_fuzzer/audioiohandlemap_fuzzer:fuzztest",
     "fuzztest/audiolimitermanager_fuzzer:fuzztest",
     "fuzztest/audiomanager_fuzzer:fuzztest",
     "fuzztest/audiomanagerlistenerstubimpl_fuzzer:fuzztest",
