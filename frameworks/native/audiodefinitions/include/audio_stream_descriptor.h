@@ -379,6 +379,21 @@ public:
         return (ultraFastFlag_ & ULTRA_IMPLEMENTED);
     }
 
+    void SetForcedNormalBool(bool isForcedNormal)
+    {
+        forcedNormalDueToDevice_ = isForcedNormal;
+    }
+
+    bool GetForcedNormalBool()
+    {
+        return forcedNormalDueToDevice_.load();
+    }
+
+    bool ResetForcedNormalBool()
+    {
+        return forcedNormalDueToDevice_.exchange(false);
+    }
+
     int32_t GetRealUid() const;
 
 private:
@@ -394,6 +409,7 @@ private:
     std::mutex lock_;
     std::shared_mutex ultraFastFlagLock_;
     uint32_t ultraFastFlag_ = ULTRA_NONE;
+    std::atomic<bool> forcedNormalDueToDevice_ = false;
 };
 } // namespace AudioStandard
 } // namespace OHOS
