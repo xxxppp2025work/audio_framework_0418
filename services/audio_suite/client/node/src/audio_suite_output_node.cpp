@@ -112,7 +112,7 @@ int32_t AudioOutputNode::DoProcess(uint32_t needDataLength)
         return output != nullptr;
     });
     CHECK_AND_RETURN_RET_LOG(allNonNull, ERROR, "Get pre node output data is nullptr.");
-    SetAudioNodeDataFinishedFlag(inputs[0]->GetIsFinished());
+    SetAudioNodeDataFinishedFlag(outputs_[0]->GetIsFinished());
     bufferUsedOffset_ = 0;
 
     return SUCCESS;
