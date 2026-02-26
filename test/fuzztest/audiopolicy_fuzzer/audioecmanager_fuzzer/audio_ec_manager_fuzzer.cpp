@@ -1,5 +1,5 @@
 /*
-* Copyright (c) 2025 Huawei Device Co., Ltd.
+* Copyright (c) 2026 Huawei Device Co., Ltd.
 * Licensed under the Apache License, Version 2.0 (the "License");
 * you may not use this file except in compliance with the License.
 * You may obtain a copy of the License at
@@ -17,6 +17,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <memory>
 #include "audio_info.h"
 #include "audio_policy_server.h"
 #include "audio_policy_service.h"
@@ -44,6 +45,7 @@
 #include "suspend/sync_sleep_callback_ipc_interface_code.h"
 #include "hibernate/sync_hibernate_callback_ipc_interface_code.h"
 #include "../../fuzz_utils.h"
+#include "audio_ec_manager.h"
 #include <fuzzer/FuzzedDataProvider.h>
 namespace OHOS {
 namespace AudioStandard {
@@ -57,14 +59,22 @@ const size_t THRESHOLD = 10;
 
 typedef void (*TestFuncs)();
 
+void InitFuzzTest(FuzzedDataProvider& fdp)
+{
+    AudioEcManager& ecManager(AudioEcManager::GetInstance());
+    int32_t ecEnableState = g_fuzzUtils.GetData<bool>();
+    int32_t micRefEnableState = g_fuzzUtils.GetData<bool>();
+    ecManager.Init(ecEnableState, micRefEnableState);
+}
+
 void GetEcSamplingRateFuzzTest(FuzzedDataProvider& fdp)
 {
-    std::vector<const char*> deviceList = {
-        USB_CLASS,
-        DP_CLASS,
+    std::vector<std::string> deviceList = {
+        "usb",
+        "dp",
     };
     uint32_t deviceListCount = g_fuzzUtils.GetData<uint32_t>() % deviceList.size();
-    string halName = deviceList[deviceListCount];
+    std::string halName = deviceList[deviceListCount];
     std::shared_ptr<PipeStreamPropInfo> outModuleInfo = std::make_shared<PipeStreamPropInfo>();
     AudioEcManager& ecManager(AudioEcManager::GetInstance());
     outModuleInfo->sampleRate_ = g_fuzzUtils.GetData<uint32_t>();
@@ -73,12 +83,12 @@ void GetEcSamplingRateFuzzTest(FuzzedDataProvider& fdp)
 
 void GetEcChannelsFuzzTest(FuzzedDataProvider& fdp)
 {
-    std::vector<const char*> deviceList = {
-        USB_CLASS,
-        DP_CLASS,
+    std::vector<std::string> deviceList = {
+        "usb",
+        "dp",
     };
     uint32_t deviceListCount = g_fuzzUtils.GetData<uint32_t>() % deviceList.size();
-    string halName = deviceList[deviceListCount];
+    std::string halName = deviceList[deviceListCount];
     std::shared_ptr<PipeStreamPropInfo> outModuleInfo = std::make_shared<PipeStreamPropInfo>();
     AudioEcManager& ecManager(AudioEcManager::GetInstance());
     outModuleInfo->channelLayout_ = CH_LAYOUT_STEREO;
@@ -306,6 +316,162 @@ void GetMicRefFeatureEnableFuzzTest(FuzzedDataProvider& fdp)
     ecManager.GetMicRefFeatureEnable();
 }
 
+void GetEcFeatureEnableFuzzTest(FuzzedDataProvider& fdp)
+{
+    AudioEcManager& ecManager(AudioEcManager::GetInstance());
+    ecManager.GetEcFeatureEnable();
+}
+
+void GetHalNameForDeviceFuzzTest(FuzzedDataProvider& fdp)
+{
+    std::vector<string> roleList = {
+        "source",
+        "role_source",
+    };
+    size_t index = g_fuzzUtils.GetData<size_t>() % roleList.size();
+    DeviceType deviceType = g_fuzzUtils.GetData<DeviceType>();
+    AudioEcManager& ecManager(AudioEcManager::GetInstance());
+    ecManager.GetHalNameForDevice(roleList[index], deviceType);
+}
+
+void GetOpenedNormalSourceSessionIdFuzzTest(FuzzedDataProvider& fdp)
+{
+    AudioEcManager& ecManager(AudioEcManager::GetInstance());
+    ecManager.GetOpenedNormalSourceSessionId();
+}
+
+void PrepareNormalSourceFuzzTest(FuzzedDataProvider& fdp)
+{
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    CHECK_AND_RETURN(pipeInfo != nullptr);
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    CHECK_AND_RETURN(streamDesc != nullptr);
+    AudioEcManager& ecManager(AudioEcManager::GetInstance());
+    ecManager.PrepareNormalSource(pipeInfo, streamDesc);
+}
+
+void ReloadNormalSourceFuzzTest(FuzzedDataProvider& fdp)
+{
+    SessionInfo sessionInfo;
+    PipeStreamPropInfo targetInfo;
+    SourceType targetSource = g_fuzzUtils.GetData<SourceType>();
+    AudioEcManager& ecManager(AudioEcManager::GetInstance());
+    int32_t ecEnableState = g_fuzzUtils.GetData<bool>();
+    int32_t micRefEnableState = 0;
+    ecManager.Init(ecEnableState, micRefEnableState);
+    ecManager.ReloadNormalSource(sessionInfo, targetInfo, targetSource);
+}
+
+void ReloadSourceSoftLinkFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto pipeInfo = std::make_shared<AudioPipeInfo>();
+    CHECK_AND_RETURN(pipeInfo != nullptr);
+    AudioModuleInfo moduleInfo;
+    moduleInfo.name = "test_module";
+    moduleInfo.rate = "48000";
+    moduleInfo.channels = "2";
+    moduleInfo.format = "s16le";
+    moduleInfo.bufferSize = "3840";
+    AudioEcManager& ecManager(AudioEcManager::GetInstance());
+    ecManager.ReloadSourceSoftLink(pipeInfo, moduleInfo);
+}
+
+void ReloadSourceForInputPipeFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto pipeInfo = std::make_shared<AudioPipeInfo>();
+    CHECK_AND_RETURN(pipeInfo != nullptr);
+    uint32_t targetSessionId = g_fuzzUtils.GetData<uint32_t>();
+    AudioEcManager& ecManager(AudioEcManager::GetInstance());
+    ecManager.ReloadSourceForInputPipe(pipeInfo, targetSessionId);
+}
+
+void SetPrimaryMicModuleInfoFuzzTest(FuzzedDataProvider& fdp)
+{
+    AudioModuleInfo moduleInfo;
+    moduleInfo.name = "primary_mic_module";
+    moduleInfo.rate = "48000";
+    moduleInfo.channels = "2";
+    moduleInfo.format = "s16le";
+    moduleInfo.bufferSize = "3840";
+    AudioEcManager& ecManager(AudioEcManager::GetInstance());
+    ecManager.SetPrimaryMicModuleInfo(moduleInfo);
+}
+
+void UpdateStreamEcAndMicRefInfoFuzzTest(FuzzedDataProvider& fdp)
+{
+    AudioModuleInfo moduleInfo;
+    moduleInfo.name = "test_module";
+    moduleInfo.rate = "48000";
+    moduleInfo.channels = "2";
+    moduleInfo.format = "s16le";
+    SourceType sourceType = g_fuzzUtils.GetData<SourceType>();
+    AudioEcManager& ecManager(AudioEcManager::GetInstance());
+    ecManager.UpdateStreamEcAndMicRefInfo(moduleInfo, sourceType);
+}
+
+void SetOpenedNormalSourceFuzzTest(FuzzedDataProvider& fdp)
+{
+    SourceType sourceType = g_fuzzUtils.GetData<SourceType>();
+    AudioEcManager& ecManager(AudioEcManager::GetInstance());
+    ecManager.SetOpenedNormalSource(sourceType);
+}
+
+void SetOpenedNormalSourceSessionIdFuzzTest(FuzzedDataProvider& fdp)
+{
+    uint64_t sessionId = g_fuzzUtils.GetData<uint64_t>();
+    AudioEcManager& ecManager(AudioEcManager::GetInstance());
+    ecManager.SetOpenedNormalSourceSessionId(sessionId);
+}
+
+void UpdateStreamEcInfoFuzzTest(FuzzedDataProvider& fdp)
+{
+    AudioModuleInfo moduleInfo;
+    moduleInfo.name = "test_module";
+    moduleInfo.rate = "48000";
+    moduleInfo.channels = "2";
+    moduleInfo.format = "s16le";
+    SourceType sourceType = g_fuzzUtils.GetData<SourceType>();
+    AudioEcManager& ecManager(AudioEcManager::GetInstance());
+    ecManager.UpdateStreamEcInfo(moduleInfo, sourceType);
+}
+
+void UpdateStreamMicRefInfoFuzzTest(FuzzedDataProvider& fdp)
+{
+    AudioModuleInfo moduleInfo;
+    moduleInfo.name = "test_module";
+    moduleInfo.rate = "48000";
+    moduleInfo.channels = "2";
+    moduleInfo.format = "s16le";
+    SourceType sourceType = g_fuzzUtils.GetData<SourceType>();
+    AudioEcManager& ecManager(AudioEcManager::GetInstance());
+    ecManager.UpdateStreamMicRefInfo(moduleInfo, sourceType);
+}
+
+void IsValidSourcePipeFuzzTest(FuzzedDataProvider& fdp)
+{
+    auto pipeInfo = std::make_shared<AudioPipeInfo>();
+    CHECK_AND_RETURN(pipeInfo != nullptr);
+    pipeInfo->name_ = "primary_input";
+    bool isFromEcMicRef = g_fuzzUtils.GetData<bool>();
+    AudioEcManager& ecManager(AudioEcManager::GetInstance());
+    ecManager.IsValidSourcePipe(pipeInfoInfo, isFromEcMicRef);
+}
+
+void UpdateModuleInfoForPrimaryFuzzTest(FuzzedDataProvider& fdp)
+{
+    AudioModuleInfo moduleInfo;
+    moduleInfo.name = "test_module";
+    moduleInfo.adapterName = "primary";
+    PipeStreamPropInfo targetInfo;
+    targetInfo.channels_ = g_fuzzUtils.GetData<uint32_t>();
+    targetInfo.sampleRate_ = g_fuzzUtils.GetData<uint32_t>();
+    targetInfo.format_ = g_fuzzUtils.GetData<AudioSampleFormat>();
+    targetInfo.bufferSize_ = g_fuzzUtils.GetData<uint32_t>();
+    targetInfo.channelLayout_ = g_fuzzUtils.GetData<uint32_t>();
+    AudioEcManager& ecManager(AudioEcManager::GetInstance());
+    ecManager.UpdateModuleInfoForPrimary(moduleInfo, targetInfo);
+}
+
 void GetHalNameForDeviceFuzzTest(FuzzedDataProvider& fdp)
 {
     std::vector<string> roleList = {
@@ -371,11 +537,22 @@ void Test(FuzzedDataProvider& fdp)
     SetDpSinkModuleInfoFuzzTest,
     GetSourceOpenedFuzzTest,
     GetMicRefFeatureEnableFuzzTest,
+    GetEcFeatureEnableFuzzTest,
     GetHalNameForDeviceFuzzTest,
     PrepareNormalSourceFuzzTest,
     GetOpenedNormalSourceSessionIdFuzzTest,
     ReloadNormalSourceFuzzTest,
-});
+    ReloadSourceSoftLinkFuzzTest,
+    ReloadSourceForInputPipeFuzzTest,
+    SetPrimaryMicModuleInfoFuzzTest,
+    UpdateStreamEcAndMicRefInfoFuzzTest,
+    SetOpenedNormalSourceFuzzTest,
+    SetOpenedNormalSourceSessionIdFuzzTest,
+    UpdateStreamEcInfoFuzzTest,
+    UpdateStreamMicRefInfoFuzzTest,
+    IsValidSourcePipeFuzzTest,
+    UpdateModuleInfoForPrimaryFuzzTest,
+    });
     func(fdp);
 }
 void Init(const uint8_t* data, size_t size)
