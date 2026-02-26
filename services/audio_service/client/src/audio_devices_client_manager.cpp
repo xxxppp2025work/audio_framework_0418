@@ -218,7 +218,13 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioDevicesClientManager::G
 int32_t AudioDevicesClientManager::SetDeviceActive(DeviceType deviceType, bool flag, const int32_t clientUid) const
 {
     int32_t uid = clientUid == -1 ? getuid() : clientUid;
-    if (!IsActiveDeviceType(deviceType)) {
+    bool isSupport = false;
+#ifdef MULTI_BUS_ENABLE
+    isSupport = IsCommunicationDeviceType(deviceType);
+#else
+    isSupport = IsActiveDeviceType(deviceType);
+#endif
+    if (!isSupport) {
         AUDIO_ERR_LOG("device=%{public}d not supported", deviceType);
         return ERR_NOT_SUPPORTED;
     }
@@ -229,7 +235,13 @@ int32_t AudioDevicesClientManager::SetDeviceActive(DeviceType deviceType, bool f
 
 bool AudioDevicesClientManager::IsDeviceActive(DeviceType deviceType) const
 {
-    if (!IsActiveDeviceType(deviceType)) {
+    bool isSupport = false;
+#ifdef MULTI_BUS_ENABLE
+    isSupport = IsCommunicationDeviceType(deviceType);
+#else
+    isSupport = IsActiveDeviceType(deviceType);
+#endif
+    if (!isSupport) {
         AUDIO_ERR_LOG("device=%{public}d not supported", deviceType);
         return ERR_NOT_SUPPORTED;
     }
