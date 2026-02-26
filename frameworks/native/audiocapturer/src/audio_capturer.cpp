@@ -155,8 +155,6 @@ static inline bool checkEcParam(SourceType sourceType, const AudioCapturerOption
     if (sourceType == SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT &&
         (capturerOptions.ecStreamInfo.samplingRate != capturerOptions.streamInfo.samplingRate ||
         capturerOptions.ecStreamInfo.format != capturerOptions.streamInfo.format)) {
-        AUDIO_ERR_LOG("Create failed: SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT"
-            "can only be samplingRate and format same");
         return false;
     } else {
         return true;
