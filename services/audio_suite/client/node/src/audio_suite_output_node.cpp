@@ -99,11 +99,12 @@ int32_t AudioOutputNode::Flush()
 
 int32_t AudioOutputNode::DoProcess(uint32_t needDataLength)
 {
-    const std::vector<AudioSuitePcmBuffer *> &inputs =
-        ReadPreNodeData(GetAudioNodeInPcmFormat(), true, needDataLength);
+    ReadPreNodeData(GetAudioNodeInPcmFormat(), true, needDataLength);
 
     outputs_.clear();
-    outputs_.insert(outputs_.end(), inputs.begin(), inputs.end());
+    for (auto& buffer : preNodeResult_) {
+        outputs_.push_back(&buffer);
+    }
     CHECK_AND_RETURN_RET_LOG(outputs_.size() == static_cast<size_t>(preNodeOutputNum_), ERROR,
         "outputs size = %{public}zu not equals nodeOutputNum = %{public}d", outputs_.size(), preNodeOutputNum_);
 
