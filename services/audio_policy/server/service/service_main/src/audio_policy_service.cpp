@@ -230,7 +230,7 @@ int32_t AudioPolicyService::SetSourceOutputStreamMuteByStreamId(int32_t sessionI
     return status;
 }
 
-int32_t AudioPolicyServer::SetAncoSourceOutputStreamMute(int32_t uid, bool setMute) const
+int32_t AudioPolicyService::SetAncoSourceOutputStreamMute(int32_t uid, bool setMute) const
 {
     streamCollector_.UpdateCapturerInfoMuteStatus(uid, setMute);
     return SUCCESS;
