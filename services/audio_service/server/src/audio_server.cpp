@@ -930,13 +930,7 @@ void AudioServer::SetA2dpAudioParameter(const std::string &renderValue)
     std::lock_guard<std::mutex> lock(setA2dpParamMutex_);
     auto parmKey = AudioParamKey::A2DP_SUSPEND_STATE;
     std::shared_ptr<IAudioRenderSink> btSink = GetSinkByProp(HDI_ID_TYPE_BLUETOOTH);
-    if (btSink == nullptr || !btSink->IsInited()) {
-        AUDIO_WARNING_LOG("has no valid sink, need preStore a2dpParam.");
-        HdiAdapterManager::GetInstance().
-            UpdateSinkPrestoreInfo<std::pair<AudioParamKey, std::pair<std::string, std::string>>>(
-            PRESTORE_INFO_AUDIO_BT_PARAM, {parmKey, {"", renderValue}});
-        return;
-    }
+    CHECK_AND_RETURN(!CheckAndPreStoreA2dpParam(btSink, parmKey, renderValue));
     btSink->SetAudioParameter(parmKey, "", renderValue);
 
     if (AudioService::GetInstance()->HasBluetoothEndpoint()) {
@@ -946,6 +940,25 @@ void AudioServer::SetA2dpAudioParameter(const std::string &renderValue)
         AUDIO_INFO_LOG("HasBlueToothEndpoint");
     }
 }
+
+bool AudioServer::CheckAndPreStoreA2dpParam(std::shared_ptr<IAudioRenderSink> btSink,
+    AudioParamKey parmKey, const std::string &renderValue)
+{
+    if (btSink == nullptr || !btSink->IsInited()) {
+        AUDIO_WARNING_LOG("has no valid sink, need preStore a2dpParam.");
+        HdiAdapterManager::GetInstance().
+            UpdateSinkPrestoreInfo<std::pair<AudioParamKey, std::pair<std::string, std::string>>>(
+            PRESTORE_INFO_AUDIO_BT_PARAM, {parmKey, {"", renderValue}});
+
+        if (btSink != nullptr && !btSink->IsInited()) {
+            btSink->SetBluetoothSinkParam(parmKey, "", renderValue);
+            AUDIO_INFO_LOG("Set AudioParamKey %{public}u, value %{public}s", parmKey, renderValue.c_str());
+        }
+        return true;
+    }
+    return false;
+}
+
 // LCOV_EXCL_STOP
 int32_t AudioServer::SetAudioParameter(const std::string &key, const std::string &value)
 {
