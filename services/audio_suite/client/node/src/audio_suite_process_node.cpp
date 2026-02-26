@@ -113,7 +113,13 @@ int32_t AudioSuiteProcessNode::InitCacheLength(uint32_t needDataLength)
 
 int32_t AudioSuiteProcessNode::ObtainProcessedData()
 {
-    std::vector<AudioSuitePcmBuffer *> preOutputs = ReadProcessNodePreOutputData();
+    ReadProcessNodePreOutputData();
+    
+    std::vector<AudioSuitePcmBuffer *> preOutputs;
+    for (auto& buffer : preNodeResult_) {
+        preOutputs.push_back(&buffer);
+    }
+    
     if (preOutputs.empty()) {
         AUDIO_ERR_LOG("node %{public}d can't get pcmbuffer from prenodes", GetNodeType());
         return ERROR;
@@ -200,7 +206,13 @@ int32_t AudioSuiteProcessNode::ProcessDirectly()
 int32_t AudioSuiteProcessNode::ProcessBypassMode(uint32_t needDataLength)
 {
     requestPreNodeDuration_ = needDataLength;
-    std::vector<AudioSuitePcmBuffer *> preOutputs = ReadProcessNodePreOutputData();
+    ReadProcessNodePreOutputData();
+    
+    std::vector<AudioSuitePcmBuffer *> preOutputs;
+    for (auto& buffer : preNodeResult_) {
+        preOutputs.push_back(&buffer);
+    }
+    
     CHECK_AND_RETURN_RET_LOG(
         !preOutputs.empty(), ERROR, "node %{public}d can't get pcmbuffer from prenodes.", GetNodeType());
     AUDIO_DEBUG_LOG("node type = %{public}d signalProcess is not enabled.", GetNodeType());
@@ -247,11 +259,8 @@ void AudioSuiteProcessNode::ReadProcessNodePreOutputData()
     ReadPreNodeData(GetAudioNodeInPcmFormat(), !GetNodeBypassStatus(), requestPreNodeDuration_);
 
     // Track finished pre-nodes (based on output data)
-    for (auto* buffer : preNodeResult_) {
-        if (buffer) {
-            // We can't directly identify which node, tracking is done at node level
-            isFinished = isFinished && buffer->GetIsFinished();
-        }
+    for (auto& buffer : preNodeResult_) {
+        isFinished = isFinished && buffer.GetIsFinished();
     }
     AUDIO_DEBUG_LOG("set node type = %{public}d isFinished status: %{public}d.", GetNodeType(), isFinished);
     SetAudioNodeDataFinishedFlag(isFinished);

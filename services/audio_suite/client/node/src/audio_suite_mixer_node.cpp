@@ -166,7 +166,7 @@ std::vector<std::future<AudioSuiteMixerNode::PullResult>> AudioSuiteMixerNode::S
     return futures;
 }
 
-bool AudioSuiteMixerNode::CollectPullResults(std::vector<AudioSuitePcmBuffer*>& preOutputs,
+bool AudioSuiteMixerNode::CollectPullResults(std::vector<AudioSuitePcmBuffer>& preOutputs,
     std::vector<std::future<PullResult>>& futures)
 {
     bool isFinished = true;
@@ -191,7 +191,11 @@ bool AudioSuiteMixerNode::CollectPullResults(std::vector<AudioSuitePcmBuffer*>& 
             finishedPrenodeSet.insert(r.preNode);
         }
         isFinished = isFinished && r.isFinished;
-        preOutputs.insert(preOutputs.end(), r.data.begin(), r.data.end());
+        for (auto* ptr : r.data) {
+            if (ptr) {
+                preOutputs.push_back(*ptr);
+            }
+        }
     }
 
     return isFinished;
