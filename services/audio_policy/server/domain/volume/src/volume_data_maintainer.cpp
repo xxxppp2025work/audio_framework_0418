@@ -861,7 +861,11 @@ void VolumeDataMaintainer::LoadDeviceVolumeMapFromDb(std::shared_ptr<AudioDevice
         int32_t maxVolume = AudioVolumeUtils::GetInstance().GetMaxVolumeLevel(device, stream, zoneId);
         int32_t dftDegree = VolumeUtils::VolumeLevelToDegree(dftVolume, maxVolume);
         IntValueInfo info {
+#ifdef FEATURE_AUDIO_ZONE
             .key = GetVolumeKey(device, stream) + GetZoneKey(zoneId),
+#else
+            .key = GetVolumeKey(device, stream),
+#endif
             .defaultValue = dftVolume,
             .value = dftVolume,
             .maxValue = maxVolume,
@@ -869,7 +873,11 @@ void VolumeDataMaintainer::LoadDeviceVolumeMapFromDb(std::shared_ptr<AudioDevice
         infos.push_back(info);
 
         IntValueInfo degreeInfo {
+#ifdef FEATURE_AUDIO_ZONE
+            .key = GetVolumeKey(device, stream, VolumeKeyType::VOLUME_KEY_TYPE_DEGREE) + GetZoneKey(zoneId),
+#else
             .key = GetVolumeKey(device, stream, VolumeKeyType::VOLUME_KEY_TYPE_DEGREE),
+#endif
             .defaultValue = dftDegree,
             .value = dftDegree,
             .maxValue = MAX_VOLUME_DEGREE,
@@ -913,7 +921,11 @@ int32_t VolumeDataMaintainer::SaveVolumeToDb(std::shared_ptr<AudioDeviceDescript
             return SUCCESS;
         }
     }
+#ifdef FEATURE_AUDIO_ZONE
     std::string volumeKey = GetVolumeKey(device, streamType) + GetZoneKey(zoneId);
+#else
+    std::string volumeKey = GetVolumeKey(device, streamType);
+#endif
     if (!volumeKey.compare("")) {
         WriteVolumeDbAccessExceptionEvent(static_cast<int32_t>(VolumeDbAccessExceptionFuncId::SAVE_VOLUME_INTERNA_A),
             ERR_READ_FAILED);
@@ -1023,7 +1035,11 @@ void VolumeDataMaintainer::LoadDeviceMuteMapFromDb(std::shared_ptr<AudioDeviceDe
     }
     for (auto stream : volumeList) {
         BoolValueInfo info {
+#ifdef FEATURE_AUDIO_ZONE
             .key = GetVolumeKey(device, stream) + GetZoneKey(zoneId),
+#else
+            .key = GetVolumeKey(device, stream),
+#endif
             .defaultValue = false,
             .value = false
         };
@@ -1196,7 +1212,11 @@ int32_t VolumeDataMaintainer::SaveVolumeDegreeToDb(std::shared_ptr<AudioDeviceDe
             return SUCCESS;
         }
     }
+#ifdef FEATURE_AUDIO_ZONE
     std::string volumeKey = GetVolumeKey(device, streamType, VolumeKeyType::VOLUME_KEY_TYPE_DEGREE) + GetZoneKey(zoneId);
+#else
+    std::string volumeKey = GetVolumeKey(device, streamType, VolumeKeyType::VOLUME_KEY_TYPE_DEGREE);
+#endif
     if (!volumeKey.compare("")) {
         AUDIO_ERR_LOG("[device %{public}s, streamType %{public}d] is not supported",
             device->GetName().c_str(), streamType);
