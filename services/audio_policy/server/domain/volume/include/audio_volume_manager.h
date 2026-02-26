@@ -162,6 +162,8 @@ private:
     int32_t HandleAbsBluetoothVolume(const std::string &macAddress, const int32_t volumeLevel,
         bool isNearlinkDevice = false, AudioStreamType streamType = STREAM_DEFAULT);
     int32_t DealWithSafeVolume(const int32_t volumeLevel, bool isBtDevice);
+    bool SetA2dpStreamMute(DeviceType curOutputDeviceType, AudioStreamType streamType,
+        bool mute, std::string btDevice);
     void CreateCheckMusicActiveThread();
     bool IsBlueTooth(const DeviceType &deviceType);
     bool IsNearLink(const DeviceType &deviceType);
@@ -196,8 +198,6 @@ private:
         DeviceType curDeviceType);
     void CancelSafeVolumeNotificationWhenSwitchDevice();
     void CheckReduceOtherActiveVolume(AudioStreamType streamType, int32_t volumeLevel);
-    bool SetA2dpStreamMute(DeviceType curOutputDeviceType, AudioStreamType streamType,
-        bool mute, std::string btDevice);
 private:
     int32_t SetSystemVolumeExternal(AudioStreamType streamType, int32_t volume, VolumeKeyType keyType);
     int32_t SetSystemVolumeLevelInternal(AudioStreamType streamType,
