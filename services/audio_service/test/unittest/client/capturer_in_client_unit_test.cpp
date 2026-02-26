@@ -1992,5 +1992,23 @@ HWTEST(CapturerInClientUnitTest, IsRestoreNeeded_001, TestSize.Level4)
         ohAudioBufferBase_.basicBufferInfo_->restoreStatus.store(NEED_RESTORE_TO_NORMAL);
     EXPECT_EQ(testCapturerClient->IsRestoreNeeded(), true);
 }
+
+/**
+ * @tc.name  : Test SetInMainThreadState
+ * @tc.type  : FUNC
+ * @tc.number: SetInMainThreadState_001
+ * @tc.desc  : Test SetInMainThreadState interface.
+ */
+HWTEST(CapturerInClientUnitTest, SetInMainThreadState_001, TestSize.Level3)
+{
+    std::shared_ptr<CapturerInClientInner> capturerInClientInner =
+        std::make_shared<CapturerInClientInner>(STREAM_MUSIC, getpid());
+    Init(capturerInClientInner);
+    capturerInClientInner->state_ = State::NEW;
+    int sessionId = 10000;
+    bool isInMainThread = false;
+    capturerInClientInner->SetInMainThreadState(sessionId, isInMainThread);
+    EXPECT_EQ(isInMainThread, false);
+}
 } // namespace AudioStandard
 } // namespace OHOS

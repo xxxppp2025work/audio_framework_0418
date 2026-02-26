@@ -3564,6 +3564,12 @@ int32_t AudioServer::RequestUserPrivacyAuthority(uint32_t sessionId)
     CHECK_AND_RETURN_RET_LOG(AudioService::GetInstance() != nullptr, ERR_INVALID_OPERATION, "AudioService is nullptr");
     return AudioService::GetInstance()->RequestUserPrivacyAuthority(sessionId);
 }
+
+int32_t AudioServer::SetInMainThreadState(uint32_t sessionId, bool isInMainThread)
+{
+    CHECK_AND_RETURN_RET_LOG(AudioService::GetInstance() != nullptr, ERROR, "AudioService is nullptr");
+    return AudioService::GetInstance()->SetInMainThreadState(sessionId, isInMainThread);
+}
 // LCOV_EXCL_STOP
 } // namespace AudioStandard
 } // namespace OHOS
