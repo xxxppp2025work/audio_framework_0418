@@ -68,19 +68,6 @@ int32_t AudioSpatializationManager::SetSpatializationEnabled(
     return AudioPolicyManager::GetInstance().SetSpatializationEnabled(selectedAudioDevice, enable);
 }
 
-int32_t AudioSpatializationManager::SetAdaptiveSpatialRenderingEnabled(
-    const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice, const bool enable)
-{
-    return AudioPolicyManager::GetInstance().SetAdaptiveSpatialRenderingEnabled(selectedAudioDevice, enable);
-}
-
-bool AudioSpatializationManager::IsAdaptiveSpatialRenderingEnabled(
-    const std::shared_ptr<AudioDeviceDescriptor> &selectedAudioDevice)
-{
-    CHECK_AND_RETURN_RET_LOG(selectedAudioDevice != nullptr, false, "selectedAudioDevice is nullptr");
-    return AudioPolicyManager::GetInstance().IsAdaptiveSpatialRenderingEnabled(selectedAudioDevice->macAddress_);
-}
-
 bool AudioSpatializationManager::IsHeadTrackingEnabled()
 {
     return AudioPolicyManager::GetInstance().IsHeadTrackingEnabled();
