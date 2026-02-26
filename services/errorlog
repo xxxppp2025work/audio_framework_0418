@@ -70,6 +70,7 @@ OH_AudioConverter_Result OH_AudioConverter_Create(
         return ret;
     }
     *converter = (OH_AudioConverter*)suiteConverter;
+    //加日志
     return AUDIOCONVERTER_SUCCESS;
 }
 
@@ -129,6 +130,7 @@ OH_AudioConverter_Result OH_AudioConverter_Destroy(OH_AudioConverter* converter)
     
     suiteConverter->Destroy();
     delete suiteConverter;
+    //加日志
     return AUDIOCONVERTER_SUCCESS;
 }
 
@@ -186,6 +188,22 @@ OH_AudioConverter_Result OHAudioConverter::Create(
     return AUDIOCONVERTER_SUCCESS;
 }
 
+// OH_AudioConverter_Result OHAudioConverter::Destroy()
+// {
+//     std::lock_guard<std::mutex> lock(mutex_);
+    
+//     if (formatConversion_ != nullptr) {
+//         formatConversion_->Reset();
+//     }
+    
+//     requestCallback_ = nullptr;
+//     callbackUserData_ = nullptr;
+//     inputFinished_ = false;
+
+//     AUDIO_INFO_LOG("Destroy: success");
+//     return AUDIOCONVERTER_SUCCESS;
+// }
+
 OH_AudioConverter_Result OHAudioConverter::Destroy()
 {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -197,6 +215,7 @@ OH_AudioConverter_Result OHAudioConverter::Destroy()
     requestCallback_ = nullptr;
     callbackUserData_ = nullptr;
     inputFinished_ = false;
+    cachedInputData_.clear();
 
     AUDIO_INFO_LOG("Destroy: success");
     return AUDIOCONVERTER_SUCCESS;
@@ -218,6 +237,99 @@ OH_AudioConverter_Result OHAudioConverter::SetRequestDataCallback(
     AUDIO_INFO_LOG("SetRequestDataCallback: success");
     return AUDIOCONVERTER_SUCCESS;
 }
+
+// OH_AudioConverter_Result OHAudioConverter::Process(
+//     void* audioData,
+//     int32_t outputCapacity,
+//     int32_t* outputSize)
+// {
+//     if (audioData == nullptr || outputSize == nullptr) {
+//         AUDIO_ERR_LOG("Process failed: null parameter");
+//         return AUDIOCONVERTER_ERROR_INVALID_PARAM;
+//     }
+
+//     if (requestCallback_ == nullptr) {
+//         AUDIO_ERR_LOG("Process failed: callback not set");
+//         return AUDIOCONVERTER_ERROR_CALLBACK_NOT_SET;
+//     }
+    
+//     std::lock_guard<std::mutex> lock(mutex_);
+    
+//     *outputSize = 0;
+    
+//     int32_t outputSampleSize = AudioSuiteUtil::GetSampleSize(outputFormat_.sampleFormat);
+//     int32_t outputBytesPerFrame = outputSampleSize * outputFormat_.channelCount;
+//     int32_t maxOutputFrames = outputCapacity / outputBytesPerFrame;
+    
+//     if (maxOutputFrames == 0) {
+//         AUDIO_ERR_LOG("Process failed: outputCapacity too small");
+//         return AUDIOCONVERTER_ERROR_BUFFER_TOO_SMALL;
+//     }
+    
+//     bool outputFilled = false;
+    
+//     while (!outputFilled && *outputSize < maxOutputFrames && !inputFinished_) {
+//         const void* inputDataPtr = nullptr;
+//         OH_AudioConverter_InputStatus inputStatus;
+        
+//         int32_t inputSize = requestCallback_(
+//             callbackUserData_,
+//             &inputDataPtr, 
+//             &inputStatus); //调用回调函数时，如果用户放入数据长度不满足要求时如何处理？补静音数据？
+        
+//         if (inputStatus == AUDIOCONVERTER_INPUT_DATA_FINISHED) {
+//             inputFinished_ = true;
+//             if (inputSize == 0) {
+//                 break;
+//             }
+//         } else if (inputStatus == AUDIOCONVERTER_INPUT_NO_AVAILABLE_DATA) {
+//             break;
+//         }
+        
+//         if (inputSize == 0 && inputStatus != AUDIOCONVERTER_INPUT_DATA_FINISHED) {
+//             break;
+//         }
+        
+//         AudioSuite::AudioSuitePcmBuffer wrappedInput;
+//         OH_AudioConverter_Result wrapResult = WrapInputData(
+//             const_cast<void*>(inputDataPtr), 
+//             inputSize, 
+//             inputFinished_, 
+//             wrappedInput);
+        
+//         if (wrapResult != AUDIOCONVERTER_SUCCESS) {
+//             AUDIO_ERR_LOG("WrapInputData failed: %{public}d", wrapResult);
+//             return AUDIOCONVERTER_ERROR_SYSTEM;
+//         }
+        
+//         AudioSuite::AudioSuitePcmBuffer* convertedBuffer = DoConvert(&wrappedInput);
+//         if (convertedBuffer == nullptr) {
+//             AUDIO_ERR_LOG("DoConvert failed: null output");
+//             return AUDIOCONVERTER_ERROR_SYSTEM;
+//         }
+        
+//         int32_t availableFrames = convertedBuffer->GetFrameLen();
+//         int32_t remainingCapacity = maxOutputFrames - *outputSize;
+//         int32_t framesToCopy = (availableFrames < remainingCapacity) 
+//                                       ? availableFrames : remainingCapacity;
+        
+//         int32_t outputOffset = *outputSize * outputBytesPerFrame;
+//         void* outputPtr = static_cast<uint8_t*>(audioData) + outputOffset;
+        
+//         CopyOutputData(convertedBuffer, outputPtr, framesToCopy, &framesToCopy);
+        
+//         *outputSize += framesToCopy;
+        
+//         if (*outputSize >= maxOutputFrames) {
+//             outputFilled = true;
+//         }
+        
+//         AUDIO_DEBUG_LOG("Process: capacity=%d, total=%d, inputFinished=%d",
+//                     outputCapacity, *outputSize, inputFinished_);
+//     }
+    
+//     return AUDIOCONVERTER_SUCCESS;
+// }
 
 OH_AudioConverter_Result OHAudioConverter::Process(
     void* audioData,
@@ -247,70 +359,96 @@ OH_AudioConverter_Result OHAudioConverter::Process(
         return AUDIOCONVERTER_ERROR_BUFFER_TOO_SMALL;
     }
     
-    bool outputFilled = false;
+    int32_t inputSampleSize = AudioSuiteUtil::GetSampleSize(inputFormat_.sampleFormat);
+    int32_t inputBytesPerFrame = inputSampleSize * inputFormat_.channelCount;
     
-    while (!outputFilled && *outputSize < maxOutputFrames && !inputFinished_) {
-        const void* inputDataPtr = nullptr;
-        OH_AudioConverter_InputStatus inputStatus;
-        
-        int32_t inputSize = requestCallback_(
-            callbackUserData_,
-            &inputDataPtr, 
-            &inputStatus);
-        
-        if (inputStatus == AUDIOCONVERTER_INPUT_DATA_FINISHED) {
-            inputFinished_ = true;
-            if (inputSize == 0) {
-                break;
-            }
-        } else if (inputStatus == AUDIOCONVERTER_INPUT_NO_AVAILABLE_DATA) {
-            break;
-        }
-        
-        if (inputSize == 0 && inputStatus != AUDIOCONVERTER_INPUT_DATA_FINISHED) {
-            break;
-        }
-        
-        AudioSuite::AudioSuitePcmBuffer wrappedInput;
-        OH_AudioConverter_Result wrapResult = WrapInputData(
-            const_cast<void*>(inputDataPtr), 
-            inputSize, 
-            inputFinished_, 
-            wrappedInput);
-        
-        if (wrapResult != AUDIOCONVERTER_SUCCESS) {
-            AUDIO_ERR_LOG("WrapInputData failed: %{public}d", wrapResult);
-            return AUDIOCONVERTER_ERROR_SYSTEM;
-        }
-        
-        AudioSuite::AudioSuitePcmBuffer* convertedBuffer = DoConvert(&wrappedInput);
-        if (convertedBuffer == nullptr) {
-            AUDIO_ERR_LOG("DoConvert failed: null output");
-            return AUDIOCONVERTER_ERROR_SYSTEM;
-        }
-        
-        int32_t availableFrames = convertedBuffer->GetFrameLen();
-        int32_t remainingCapacity = maxOutputFrames - *outputSize;
-        int32_t framesToCopy = (availableFrames < remainingCapacity) 
-                                      ? availableFrames : remainingCapacity;
-        
-        int32_t outputOffset = *outputSize * outputBytesPerFrame;
-        void* outputPtr = static_cast<uint8_t*>(audioData) + outputOffset;
-        
-        CopyOutputData(convertedBuffer, outputPtr, framesToCopy, &framesToCopy);
-        
-        *outputSize += framesToCopy;
-        
-        if (*outputSize >= maxOutputFrames) {
-            outputFilled = true;
-        }
-        
-        AUDIO_DEBUG_LOG("Process: capacity=%d, total=%d, inputFinished=%d",
-                    outputCapacity, *outputSize, inputFinished_);
+    const void* inputDataPtr = nullptr;
+    OH_AudioConverter_InputStatus inputStatus;
+    
+    int32_t inputSize = requestCallback_(
+        callbackUserData_, 
+        &inputDataPtr, 
+        &inputStatus);
+    
+    if (inputStatus == AUDIOCONVERTER_INPUT_DATA_FINISHED) {
+        inputFinished_ = true;
     }
+    
+    if (inputStatus == AUDIOCONVERTER_INPUT_NO_AVAILABLE_DATA) {
+        *outputSize = 0;
+        return AUDIOCONVERTER_SUCCESS;
+    }
+    
+    if (inputSize == 0 && inputStatus != AUDIOCONVERTER_INPUT_DATA_FINISHED) {
+        *outputSize = 0;
+        return AUDIOCONVERTER_SUCCESS;
+    }
+    
+    if (inputSize > 0 && inputDataPtr != nullptr) {
+        cachedInputData_.insert(cachedInputData_.end(),
+            static_cast<const uint8_t*>(inputDataPtr),
+            static_cast<const uint8_t*>(inputDataPtr) + inputSize);
+    }
+    
+    int32_t cachedSize = static_cast<int32_t>(cachedInputData_.size());
+    
+    if (cachedSize % inputBytesPerFrame != 0) {
+        AUDIO_DEBUG_LOG("Process: cached data not aligned, cachedSize=%d, frameSize=%d",
+                      cachedSize, inputBytesPerFrame);
+        return AUDIOCONVERTER_SUCCESS;
+    }
+    
+    AudioSuite::AudioSuitePcmBuffer wrappedInput;
+    OH_AudioConverter_Result wrapResult = WrapInputData(
+        cachedInputData_.data(), 
+        cachedSize, 
+        inputFinished_, 
+        wrappedInput);
+    
+    if (wrapResult != AUDIOCONVERTER_SUCCESS) {
+        AUDIO_ERR_LOG("WrapInputData failed: %{public}d", wrapResult);
+        return AUDIOCONVERTER_ERROR_SYSTEM;
+    }
+    
+    AudioSuite::AudioSuitePcmBuffer* convertedBuffer = DoConvert(&wrappedInput);
+    if (convertedBuffer == nullptr) {
+        AUDIO_ERR_LOG("DoConvert failed: null output");
+        return AUDIOCONVERTER_ERROR_SYSTEM;
+    }
+    
+    int32_t outputDataSize = convertedBuffer->GetDataSize();
+    
+    if (outputDataSize > outputCapacity) {
+        AUDIO_ERR_LOG("Process failed: output buffer too small, required=%d, capacity=%d",
+                    outputDataSize, outputCapacity);
+        return AUDIOCONVERTER_ERROR_BUFFER_TOO_SMALL;
+    }
+    
+    int32_t outputFrames = convertedBuffer->GetFrameLen();
+    CopyOutputData(convertedBuffer, audioData, outputFrames, &outputFrames);
+    
+    *outputSize = convertedBuffer->GetDataSize();
+    
+    cachedInputData_.clear();
+    
+    AUDIO_DEBUG_LOG("Process: success, outputBytes=%d, outputFrames=%d, inputFinished=%d",
+                  *outputSize, outputFrames, inputFinished_);
     
     return AUDIOCONVERTER_SUCCESS;
 }
+
+// void OHAudioConverter::Reset()
+// {
+//     std::lock_guard<std::mutex> lock(mutex_);
+    
+//     if (formatConversion_ != nullptr) {
+//         formatConversion_->Reset();
+//     }
+    
+//     inputFinished_ = false;
+    
+//     AUDIO_INFO_LOG("Reset: success");
+// }
 
 void OHAudioConverter::Reset()
 {
@@ -321,6 +459,7 @@ void OHAudioConverter::Reset()
     }
     
     inputFinished_ = false;
+    cachedInputData_.clear();
     
     AUDIO_INFO_LOG("Reset: success");
 }
@@ -342,7 +481,7 @@ OH_AudioConverter_Result OHAudioConverter::WrapInputData(
     formatInfo.sampleFormat = inputFormat_.sampleFormat;
     
     int32_t duration_ms = GetDurationForRate(inputFormat_.sampleRate);
-    buffer.ResizePcmBuffer(formatInfo, duration_ms);
+    buffer.ResizePcmBuffer(formatInfo, duration_ms);  //需要将从用户处获取的数据存储到pcmbuffer中，用于后续处理，需要将buffer处理成从用户处读取到的数据长度，该数据长度需要满足格式转换要求
     
     if (buffer.GetPcmData() != nullptr && audioData != nullptr) {
         memcpy_s(buffer.GetPcmData(), audioDataSize, audioData, audioDataSize);
