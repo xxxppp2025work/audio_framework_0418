@@ -1220,6 +1220,7 @@ HWTEST_F(CapturerInServerSecondUnitTest, ReportOverflowEvent_001, TestSize.Level
     AudioProcessConfig processConfig;
     std::weak_ptr<IStreamListener> streamListener;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
+    auto now = std::chrono::system_clock::now();
     capturerInServer_->lastOverflowTime_ =
         std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count();
     capturerInServer_->overFlowLogFlag_ = 10;
@@ -1239,6 +1240,7 @@ HWTEST_F(CapturerInServerSecondUnitTest, ReportOverflowEvent_002, TestSize.Level
     AudioProcessConfig processConfig;
     std::weak_ptr<IStreamListener> streamListener;
     auto capturerInServer_ = std::make_shared<CapturerInServer>(processConfig, streamListener);
+    auto now = std::chrono::system_clock::now();
     capturerInServer_->lastOverflowTime_ =
         std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count();
     capturerInServer_->overFlowLogFlag_ = 0;
