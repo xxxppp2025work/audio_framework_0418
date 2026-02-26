@@ -2736,5 +2736,21 @@ HWTEST_F(AudioServerUnitTest, UpdateAudioParameterInfo_002, TestSize.Level1)
     ret = audioServer->SetAudioParameter(key, longValue);
     EXPECT_EQ(ret, SUCCESS);
 }
+
+/**
+ * @tc.name  : Test UpdateAudioParameterInfo API
+ * @tc.type  : FUNC
+ * @tc.number: UpdateAudioParameterInfo_003
+ * @tc.desc  : Test UpdateAudioParameterInfo interface.
+ */
+HWTEST_F(AudioServerUnitTest, UpdateAudioParameterInfo_003, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+ 	  	 
+    std::string key = "LOUD_VOLUME_MODE";
+    std::string value = "super_loudness_mode=music_on";
+    int32_t ret = audioServer->SetAudioParameter(key, value);
+    EXPECT_EQ(ret, SUCCESS);
+}
 } // namespace AudioStandard
 } // namespace OHOS
