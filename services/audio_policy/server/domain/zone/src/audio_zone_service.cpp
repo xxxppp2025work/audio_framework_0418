@@ -509,15 +509,14 @@ int32_t AudioZoneService::EnableSystemVolumeProxy(pid_t clientPid, int32_t zoneI
                 if (enable) {
                     mainZoneVolumeProxyDeviceTypes_.insert(deviceType);
                 } else {
-                    size_t count = mainZoneVolumeProxyDeviceTypes_.count(deviceType);
-                    mainZoneVolumeProxyDeviceTypes_.erase(deviceType);
-                    if (count == 0) {
-                        AUDIO_ERR_LOG("main zone volume proxy device type %{public}d is not enabled", deviceType);
-                    }
+                    size_t count = mainZoneVolumeProxyDeviceTypes_.erase(deviceType);
+                    CHECK_AND_RETURN_RET_LOG(count > 0, ERROR,
+                        "main zone volume proxy device type %{public}d is not enabled", deviceType);
                 }
             }
-            AUDIO_INFO_LOG("main zone volume proxy is %{public}s by %{public}d",
-            enable ? "enable" : "disable", clientPid);
+        }
+        AUDIO_INFO_LOG("main zone device type %{public}d volume proxy is %{public}s by %{public}d",
+            deviceType, enable ? "enable" : "disable", clientPid);
         } else {
             auto zone = FindZone(zoneId);
             CHECK_AND_RETURN_RET_LOG(zone != nullptr, ERROR, "zone id %{public}d is not found", zoneId);
@@ -526,9 +525,17 @@ int32_t AudioZoneService::EnableSystemVolumeProxy(pid_t clientPid, int32_t zoneI
     }
     
     if (enable) {
-        auto desc = GetDeviceDescriptor(zoneId, deviceType);
-        audioVolumeManager_.SetVolumeToMaxWhenProxyRegistered(zoneId, deviceType);
-        audioVolumeManager_.InitAudioZoneVolume(zoneId, desc);
+        if (deviceType == DeviceType::DEVICE_TYPE_NONE || deviceType == DeviceType::DEVICE_TYPE_INVALID) {
+            std::vector<std::shared_ptr<AudioDeviceDescriptor>> outputDevices = audioConnectedDevice_.GetAllOutputDevices();
+            for (const auto &desc : outputDevices) {
+                audioVolumeManager_.SetVolumeToMaxWhenProxyRegistered(zoneId, desc->deviceType_);
+                audioVolumeManager_.InitAudioZoneVolume(zoneId, desc);
+            }
+        } else {
+            auto desc = GetDeviceDescriptor(zoneId, deviceType);
+            audioVolumeManager_.SetVolumeToMaxWhenProxyRegistered(zoneId, deviceType);
+            audioVolumeManager_.InitAudioZoneVolume(zoneId, desc);
+        }
     }
     return SUCCESS;
 }

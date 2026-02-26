@@ -3200,6 +3200,7 @@ int32_t AudioPolicyManager::GetMaxVolumeLevelByUsage(StreamUsage streamUsage)
     gsp->GetMaxVolumeLevelByUsage(streamUsage, maxVolumeLevel);
     return maxVolumeLevel;
 }
+
 int32_t AudioPolicyManager::GetMinVolumeLevelByUsage(StreamUsage streamUsage)
 {
     const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();

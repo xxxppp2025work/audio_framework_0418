@@ -3689,14 +3689,6 @@ void AudioAdapterManager::TriggerAudioZoneVolumeSync(int32_t zoneId, std::shared
 void AudioAdapterManager::SendAudioZoneVolumeForDevice(int32_t zoneId, std::shared_ptr<AudioDeviceDescriptor> desc)
 {
     for (auto volumeType : defaultVolumeTypeList_) {
-        // ZoneVolumeEvent event;
-        // event.zoneId = zoneId;
-        // event.deviceType = desc->deviceType_;
-        // event.volumeType = volumeType;
-        // event.volumeLevel = GetSystemVolumeLevel(desc, volumeType, zoneId);
-        // if (audioPolicyServerHandler_ != nullptr) {
-        //     audioPolicyServerHandler_->SendAudioZoneVolumeEvent(event);
-        // }
         AudioZoneService::GetInstance().SetSystemVolumeLevel(zoneId, desc->deviceType_, volumeType,
             GetSystemVolumeLevel(desc, volumeType, zoneId));
     }
@@ -3709,14 +3701,6 @@ void AudioAdapterManager::SendAudioZoneVolumeForZone(int32_t zoneId)
     for (auto &desc : descs) {
         CHECK_AND_RETURN_LOG(desc != nullptr, ERROR, "device is null");
         for (auto volumeType : defaultVolumeTypeList_) {
-            // ZoneVolumeEvent event;
-            // event.zoneId = zoneId;
-            // event.deviceType = desc->deviceType_;
-            // event.volumeType = volumeType;
-            // event.volumeLevel = GetSystemVolumeLevel(desc, volumeType, zoneId);
-            // if (audioPolicyServerHandler_ != nullptr) {
-            //     audioPolicyServerHandler_->SendAudioZoneVolumeEvent(event);
-            // }
             AudioZoneService::GetInstance().SetSystemVolumeLevel(zoneId, desc->deviceType_, volumeType,
             GetSystemVolumeLevel(desc, volumeType, zoneId));
         }

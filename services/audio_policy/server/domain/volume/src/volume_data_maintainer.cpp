@@ -879,7 +879,11 @@ void VolumeDataMaintainer::LoadDeviceVolumeMapFromDb(std::shared_ptr<AudioDevice
         int32_t dftVolume = AudioVolumeUtils::GetInstance().GetDefaultVolumeLevel(device, stream, zoneId);
         int32_t maxVolume = AudioVolumeUtils::GetInstance().GetMaxVolumeLevel(device, stream, zoneId);
         IntValueInfo info {
+#ifdef FEATURE_AUDIO_ZONE
             .key = GetVolumeKey(device, stream) + GetZoneKey(zoneId),
+#else
+            .key = GetVolumeKey(device, stream),
+#endif
             .defaultValue = dftVolume,
             .value = dftVolume,
             .maxValue = maxVolume,
@@ -887,9 +891,18 @@ void VolumeDataMaintainer::LoadDeviceVolumeMapFromDb(std::shared_ptr<AudioDevice
         infos.push_back(info);
 
         IntValueInfo degreeInfo {
+#ifdef FEATURE_AUDIO_ZONE
+            .key = GetVolumeKey(device, stream, VolumeKeyType::VOLUME_KEY_TYPE_DEGREE) + GetZoneKey(zoneId),
+#else
             .key = GetVolumeKey(device, stream, VolumeKeyType::VOLUME_KEY_TYPE_DEGREE),
+<<<<<<< HEAD
             .defaultValue = -1,
             .value = -1,
+=======
+#endif
+            .defaultValue = dftDegree,
+            .value = dftDegree,
+>>>>>>> 34c3c7d989 (Additional feature isolation)
             .maxValue = MAX_VOLUME_DEGREE,
         };
         degreeInfos.push_back(degreeInfo);
@@ -941,8 +954,15 @@ int32_t VolumeDataMaintainer::SaveVolumeToDbInner(std::shared_ptr<AudioDeviceDes
             return SUCCESS;
         }
     }
+#ifdef FEATURE_AUDIO_ZONE
     std::string volumeKey = GetVolumeKey(device, streamType) + GetZoneKey(zoneId);
+<<<<<<< HEAD
     std::string volumeDegreeKey = GetVolumeKey(device, streamType, VolumeKeyType::VOLUME_KEY_TYPE_DEGREE) + GetZoneKey(zoneId);
+=======
+#else
+    std::string volumeKey = GetVolumeKey(device, streamType);
+#endif
+>>>>>>> 34c3c7d989 (Additional feature isolation)
     if (!volumeKey.compare("")) {
         WriteVolumeDbAccessExceptionEvent(static_cast<int32_t>(VolumeDbAccessExceptionFuncId::SAVE_VOLUME_INTERNA_A),
             ERR_READ_FAILED);
@@ -1070,7 +1090,11 @@ void VolumeDataMaintainer::LoadDeviceMuteMapFromDb(std::shared_ptr<AudioDeviceDe
     }
     for (auto stream : volumeList) {
         BoolValueInfo info {
+#ifdef FEATURE_AUDIO_ZONE
             .key = GetVolumeKey(device, stream) + GetZoneKey(zoneId),
+#else
+            .key = GetVolumeKey(device, stream),
+#endif
             .defaultValue = false,
             .value = false
         };

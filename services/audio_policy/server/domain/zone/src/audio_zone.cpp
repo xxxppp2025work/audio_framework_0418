@@ -488,13 +488,12 @@ int32_t AudioZone::EnableSystemVolumeProxy(pid_t clientPid, DeviceType deviceTyp
             volumeProxyDeviceTypes_.insert(deviceType);
         } else {
             size_t count = volumeProxyDeviceTypes_.erase(deviceType);
-            if (count == 0) {
-                AUDIO_ERR_LOG("volume proxy device type %{public}d is not enabled", deviceType);
-            }
+            CHECK_AND_RETURN_RET_LOG(count > 0, ERROR,
+                "zone %{public}d volume proxy device type %{public}d is not enabled", zoneId_, deviceType);
         }
     }
-    AUDIO_INFO_LOG("volume proxy is %{public}s by %{public}d",
-        enable ? "enable" : "disable", clientPid);
+    AUDIO_INFO_LOG("device type %{public}d volume proxy is %{public}s by %{public}d",
+        deviceType, enable ? "enable" : "disable", clientPid);
     return SUCCESS;
 }
 
