@@ -159,7 +159,7 @@ std::vector<std::shared_ptr<AudioPipeInfo>> AudioPipeManager::GetUnusedPipe()
     std::vector<std::shared_ptr<AudioPipeInfo>> newList;
     for (auto pipe : curPipeList_) {
         CHECK_AND_CONTINUE_LOG(pipe != nullptr, "pipe is nullptr");
-        if (pipe->streamDescriptors_.empty() && IsSpecialPipe(pipe->routeFlag_)) {
+        if (pipe->streamDescriptors_.empty() && (IsSpecialPipe(pipe->routeFlag_) || pipeInfo->adapterName_ == "va")) {
             newList.push_back(pipe);
         }
     }
