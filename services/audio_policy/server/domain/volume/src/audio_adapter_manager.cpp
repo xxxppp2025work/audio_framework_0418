@@ -3643,7 +3643,7 @@ void AudioAdapterManager::UpdateVolumeWhenDeviceConnect(std::shared_ptr<AudioDev
     CHECK_AND_RETURN_LOG(isDataShareReady_, "isDataShareReady_ is false, not init");
 
 #ifdef FEATURE_AUDIO_ZONE
-    CHECK_AND_RETURN_LOG(AudioVolumeUtils::GetInstance().HasZoneVolumeConfiged(PRIMARY_ZONE_NAME),
+    CHECK_AND_RETURN_LOG(AudioVolumeUtils::GetInstance().HasZoneVolumeConfiged(std::string(PRIMARY_ZONE_NAME)),
         "Zone volume config is not ready");
 #endif
 
@@ -3699,7 +3699,7 @@ void AudioAdapterManager::SendAudioZoneVolumeForZone(int32_t zoneId)
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> descs =
         AudioZoneService::GetInstance().GetAllOutputDevices(zoneId);
     for (auto &desc : descs) {
-        CHECK_AND_RETURN_LOG(desc != nullptr, ERROR, "device is null");
+        CHECK_AND_RETURN_RET_LOG(desc != nullptr, "device is null");
         for (auto volumeType : defaultVolumeTypeList_) {
             AudioZoneService::GetInstance().SetSystemVolumeLevel(zoneId, desc->deviceType_, volumeType,
             GetSystemVolumeLevel(desc, volumeType, zoneId));

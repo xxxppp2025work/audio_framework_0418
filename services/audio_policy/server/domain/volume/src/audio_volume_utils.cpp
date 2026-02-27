@@ -76,7 +76,7 @@ int32_t AudioVolumeUtils::GetDefaultVolumeLevel(std::shared_ptr<AudioDeviceDescr
     return defaultVolumeLevel;
 }
 
-#ifdef FEATURE_MULTI_ZONE_VOLUME
+#ifdef FEATURE_AUDIO_ZONE
 void AudioVolumeUtils::GetDefaultVolumeLevelFromConfig(std::shared_ptr<AudioDeviceDescriptor> desc,
     AudioStreamType streamType, int32_t &volumeLevel, int32_t zoneId)
 {
@@ -176,7 +176,7 @@ int32_t AudioVolumeUtils::GetMaxVolumeLevel(std::shared_ptr<AudioDeviceDescripto
     return maxVolumeLevel;
 }
 
-#ifdef FEATURE_MULTI_ZONE_VOLUME
+#ifdef FEATURE_AUDIO_ZONE
 void AudioVolumeUtils::GetMaxVolumeLevelFromConfig(std::shared_ptr<AudioDeviceDescriptor> desc,
     AudioStreamType streamType, int32_t &volumeLevel, int32_t zoneId)
 {
@@ -235,7 +235,7 @@ int32_t AudioVolumeUtils::GetMinVolumeLevel(std::shared_ptr<AudioDeviceDescripto
     return minVolumeLevel;
 }
 
-#ifdef FEATURE_MULTI_ZONE_VOLUME
+#ifdef FEATURE_AUDIO_ZONE
 void AudioVolumeUtils::GetMinVolumeLevelFromConfig(std::shared_ptr<AudioDeviceDescriptor> desc,
     AudioStreamType streamType, int32_t &volumeLevel, int32_t zoneId)
 {

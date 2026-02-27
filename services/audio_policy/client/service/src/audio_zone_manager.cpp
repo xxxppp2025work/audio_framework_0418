@@ -104,7 +104,7 @@ public:
         const std::list<std::pair<AudioInterrupt, AudioFocuState>> &interrupts) override;
     
     int32_t SetAudioZoneVolumeConfig(const std::string &zoneName,
-        const std::vector<AudioZoneVolumeConfig> &configs) override;
+        const std::vector<AudioZoneVolumeConfig> &configs) const override;
 
     int32_t TriggerAudioZoneVolumeSync() const override;
 
@@ -368,11 +368,7 @@ int32_t AudioZoneManagerInner::RegisterSystemVolumeProxy(int32_t zoneId, DeviceT
     const std::shared_ptr<AudioZoneVolumeProxy> &proxy)
 {
     AUDIO_INFO_LOG("in");
-#ifdef FEATURE_MULTI_ZONE_VOLUME
     CHECK_AND_RETURN_RET_LOG(zoneId >= 0, ERR_INVALID_PARAM, "zoneId is invalid");
-#else
-    CHECK_AND_RETURN_RET_LOG(zoneId > 0, ERR_INVALID_PARAM, "zoneId is invalid");
-#endif
     CHECK_AND_RETURN_RET_LOG(proxy != nullptr, ERR_INVALID_PARAM, "proxy is nullptr");
     
     std::unique_lock<std::mutex> lock(clientMutex_);
@@ -386,7 +382,7 @@ int32_t AudioZoneManagerInner::RegisterSystemVolumeProxy(int32_t zoneId, DeviceT
 int32_t AudioZoneManagerInner::UnRegisterSystemVolumeProxy(int32_t zoneId, DeviceType deviceType)
 {
     AUDIO_INFO_LOG("in");
-    CHECK_AND_RETURN_RET_LOG(zoneId > 0, ERR_INVALID_PARAM, "zoneId is invalid");
+    CHECK_AND_RETURN_RET_LOG(zoneId >= 0, ERR_INVALID_PARAM, "zoneId is invalid");
 
     std::unique_lock<std::mutex> lock(clientMutex_);
     CHECK_AND_RETURN_RET_LOG(client_ != nullptr, ERROR, "client_ is nullptr!");
@@ -492,7 +488,7 @@ int32_t AudioZoneManagerInner::InjectInterruptToAudioZone(int32_t zoneId, const 
 }
 
 int32_t AudioZoneManagerInner::SetAudioZoneVolumeConfig(const std::string &zoneName,
-        const std::vector<AudioZoneVolumeConfig> &configs)
+        const std::vector<AudioZoneVolumeConfig> &configs) const
 {
     AUDIO_INFO_LOG("in");
     CHECK_AND_RETURN_RET_LOG(!zoneName.empty(), ERR_INVALID_PARAM, "zoneName is empty");
