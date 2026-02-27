@@ -300,6 +300,11 @@ public:
         return 0;
     }
 
+    void SetInMainThreadState(bool isInMainThread) override
+    {
+        return;
+    }
+
     void SetPlaybackCaptureStartStateCallback(
         const std::shared_ptr<AudioCapturerOnPlaybackCaptureStartCallback> &callback) override
     {

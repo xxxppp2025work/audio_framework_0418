@@ -219,6 +219,7 @@ public:
     bool IsRestoreNeeded() override;
     int32_t SetRebuildFlag() override;
     int32_t RequestUserPrivacyAuthority(uint32_t sessionId) override;
+    void SetInMainThreadState(uint32_t sessionId, bool isInMainThread) override;
     void SetPlaybackCaptureStartStateCallback(
         const std::shared_ptr<AudioCapturerOnPlaybackCaptureStartCallback> &callback) override;
 

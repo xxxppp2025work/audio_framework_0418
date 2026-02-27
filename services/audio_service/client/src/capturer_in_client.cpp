@@ -1993,6 +1993,13 @@ bool CapturerInClientInner::ResetStaticPlayPosition()
     AUDIO_ERR_LOG("Not Support!");
     return false;
 }
+
+void CapturerInClientInner::SetInMainThreadState(uint32_t sessionId, bool isInMainThread)
+{
+    sptr<IStandardAudioService> gasp = CapturerInClientInner::GetAudioServerProxy();
+    CHECK_AND_RETURN_LOG(gasp != nullptr, "SetInMainThreadState failed to get AudioServerProxy");
+    gasp->SetInMainThreadState(sessionId, isInMainThread);
+}
 } // namespace AudioStandard
 } // namespace OHOS
 #endif // FAST_AUDIO_STREAM_H
