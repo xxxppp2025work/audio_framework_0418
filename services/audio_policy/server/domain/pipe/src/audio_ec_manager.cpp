@@ -145,7 +145,6 @@ void AudioEcManager::CloseNormalSource()
     audioIOHandleMap_.ClosePortAndEraseIOHandle(BLUETOOTH_MIC);
     audioIOHandleMap_.ClosePortAndEraseIOHandle(PRIMARY_MIC);
 
-    // audioIOHandleMap_.ClosePortAndEraseIOHandle(VIRTUAL_AUDIO);
     if (isEcFeatureEnable_) {
         audioIOHandleMap_.ClosePortAndEraseIOHandle(USB_MIC);
     }
