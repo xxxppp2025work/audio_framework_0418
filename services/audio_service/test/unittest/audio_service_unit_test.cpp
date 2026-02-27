@@ -1763,6 +1763,44 @@ HWTEST(AudioServiceUnitTest, GetReleaseDelayTime_004, TestSize.Level1)
 }
 
 /**
+ * @tc.name  : Test GetReleaseDelayTime API
+ * @tc.type  : FUNC
+ * @tc.number: GetReleaseDelayTime_005
+ * @tc.desc  : Test GetReleaseDelayTime interface with ultra fast endpoint.
+ */
+HWTEST(AudioServiceUnitTest, GetReleaseDelayTime_005, TestSize.Level1)
+{
+    AudioService *audioService = AudioService::GetInstance();
+    EXPECT_NE(audioService, nullptr);
+
+    AudioProcessConfig clientConfig = {};
+    AudioDeviceDescriptor deviceInfo(AudioDeviceDescriptor::DEVICE_INFO);
+    deviceInfo.deviceRole_ = DeviceRole::OUTPUT_DEVICE;
+    AudioStreamInfo audioStreamInfo = { SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, STEREO, CH_LAYOUT_STEREO };
+    deviceInfo.networkId_ = LOCAL_NETWORK_ID;
+    std::string adapterName = "";
+    bool isUltraFast = true;
+    AudioEndpointConfig endpointConfig = {
+        .deviceInfo = deviceInfo,
+        .streamInfo = audioStreamInfo,
+        .adapterName = adapterName,
+        .audioMode = clientConfig.audioMode,
+        .streamType = clientConfig.streamType,
+        .isUltraFast = isUltraFast
+    };
+    std::shared_ptr<AudioEndpoint> endpoint = AudioEndpoint::CreateEndpoint(false, endpointConfig);
+    EXPECT_NE(nullptr, endpoint);
+
+    bool isSwitchStream = true;
+    EXPECT_EQ(audioService->GetReleaseDelayTime(endpoint, isSwitchStream, false),
+        ULTRA_FAST_ENDPOINT_RELEASE_DELAY_TIME_MS);
+
+    isSwitchStream = false;
+    EXPECT_EQ(audioService->GetReleaseDelayTime(endpoint, isSwitchStream, false),
+        NORMAL_ENDPOINT_RELEASE_DELAY_TIME_MS);
+}
+
+/**
  * @tc.name  : Test GetStandbyStatus API
  * @tc.type  : FUNC
  * @tc.number: GetStandbyStatus_002

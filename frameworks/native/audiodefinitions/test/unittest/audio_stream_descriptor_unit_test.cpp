@@ -594,5 +594,84 @@ HWTEST_F(AudioStreamDescriptorUnitTest, DumpRendererStreamAttrs_FastFalse_001, T
     testRendererStream_->Dump(dumpStr);
     EXPECT_NE(std::string::npos, dumpStr.find("UltralFastStream: 0"));
 }
+
+/**
+ * @tc.name  : Test AudioStreamDescriptor API
+ * @tc.type  : FUNC
+ * @tc.number: SetForcedNormalBool_001
+ * @tc.desc  : Test AudioStreamDescriptor::SetForcedNormalBool true
+ */
+HWTEST_F(AudioStreamDescriptorUnitTest, SetForcedNormalBool_001, TestSize.Level1)
+{
+    AudioStreamDescriptor streamDesc;
+
+    streamDesc.SetForcedNormalBool(true);
+    EXPECT_TRUE(streamDesc.GetForcedNormalBool());
+}
+
+/**
+ * @tc.name  : Test AudioStreamDescriptor API
+ * @tc.type  : FUNC
+ * @tc.number: SetForcedNormalBool_002
+ * @tc.desc  : Test AudioStreamDescriptor::SetForcedNormalBool false
+ */
+HWTEST_F(AudioStreamDescriptorUnitTest, SetForcedNormalBool_002, TestSize.Level1)
+{
+    AudioStreamDescriptor streamDesc;
+
+    streamDesc.SetForcedNormalBool(true);
+    EXPECT_TRUE(streamDesc.GetForcedNormalBool());
+
+    streamDesc.SetForcedNormalBool(false);
+    EXPECT_FALSE(streamDesc.GetForcedNormalBool());
+}
+
+/**
+ * @tc.name  : Test AudioStreamDescriptor API
+ * @tc.type  : FUNC
+ * @tc.number: GetForcedNormalBool_001
+ * @tc.desc  : Test AudioStreamDescriptor::GetForcedNormalBool default value
+ */
+HWTEST_F(AudioStreamDescriptorUnitTest, GetForcedNormalBool_001, TestSize.Level1)
+{
+    AudioStreamDescriptor streamDesc;
+
+    EXPECT_FALSE(streamDesc.GetForcedNormalBool());
+}
+
+/**
+ * @tc.name  : Test AudioStreamDescriptor API
+ * @tc.type  : FUNC
+ * @tc.number: ResetForcedNormalBool_001
+ * @tc.desc  : Test AudioStreamDescriptor::ResetForcedNormalBool
+ */
+HWTEST_F(AudioStreamDescriptorUnitTest, ResetForcedNormalBool_001, TestSize.Level1)
+{
+    AudioStreamDescriptor streamDesc;
+
+    streamDesc.SetForcedNormalBool(true);
+    EXPECT_TRUE(streamDesc.GetForcedNormalBool());
+
+    bool oldValue = streamDesc.ResetForcedNormalBool();
+    EXPECT_TRUE(oldValue);
+    EXPECT_FALSE(streamDesc.GetForcedNormalBool());
+}
+
+/**
+ * @tc.name  : Test AudioStreamDescriptor API
+ * @tc.type  : FUNC
+ * @tc.number: ResetForcedNormalBool_002
+ * @tc.desc  : Test AudioStreamDescriptor::ResetForcedNormalBool when already false
+ */
+HWTEST_F(AudioStreamDescriptorUnitTest, ResetForcedNormalBool_002, TestSize.Level1)
+{
+    AudioStreamDescriptor streamDesc;
+
+    EXPECT_FALSE(streamDesc.GetForcedNormalBool());
+
+    bool oldValue = streamDesc.ResetForcedNormalBool();
+    EXPECT_FALSE(oldValue);
+    EXPECT_FALSE(streamDesc.GetForcedNormalBool());
+}
 } // namespace AudioStandard
 } // namespace OHOS
