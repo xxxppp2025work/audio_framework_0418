@@ -18,6 +18,7 @@
 
 #include "audio_endpoint.h"
 #include "audio_endpoint_private.h"
+#include <numeric>
 
 
 #include "audio_errors.h"
@@ -36,10 +37,11 @@
 #include "res_sched_client.h"
 #endif
 #include "audio_volume.h"
+#include "audio_endpoint_sink_adapter.h"
 #include "audio_stream_monitor.h"
 #include "simd_utils.h"
 #include "audio_mute_factor_manager.h"
-#include "audio_endpoint_sink_adapter.h"
+#include "audio_stream_monitor.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -427,7 +429,6 @@ void AudioEndpointInner::Release()
         sink->DeInit();
     }
     HdiAdapterManager::GetInstance().ReleaseId(fastRenderId_);
-
     if (source != nullptr) {
         source->DeInit();
     }
@@ -563,9 +564,7 @@ bool AudioEndpointInner::Config(const AudioEndpointConfig &endpointConfig)
     deviceInfo_ = endpointConfig.deviceInfo;
     dstStreamInfo_ = endpointConfig.streamInfo;
     endpointName_ = GenerateEndpointKey(deviceInfo_, id_);
-    if (deviceInfo_.deviceRole_ == INPUT_DEVICE) {
-        return ConfigInputPoint(deviceInfo_);
-    }
+    if (deviceInfo_.deviceRole_ == INPUT_DEVICE) { return ConfigInputPoint(deviceInfo_); }
 
     std::shared_ptr<IAudioRenderSink> sink = GetFastSink(deviceInfo_, endpointType_);
     if (sink == nullptr) {
@@ -608,6 +607,7 @@ bool AudioEndpointInner::Config(const AudioEndpointConfig &endpointConfig)
 
     bool ret = readTimeModel_.ConfigSampleRate(dstStreamInfo_.samplingRate);
     CHECK_AND_RETURN_RET_LOG(ret != false, false, "Config LinearPosTimeModel failed.");
+
     StartThread(attr);
     return true;
 }
@@ -929,7 +929,7 @@ bool AudioEndpointInner::StartDevice(EndpointStatus preferredState, int64_t dela
 
     Trace trace("AudioEndpointInner::StartDupStream");
     {
-        std::lock_guard<std::mutex> duplock(dupMutex_);
+        std::lock_guard<std::mutex> lock(dupMutex_);
         for (auto &capture : fastCaptureInfos_) {
             if (capture.second.isInnerCapEnabled && capture.second.dupStream != nullptr) {
                 capture.second.dupStream->Start();
@@ -990,7 +990,6 @@ bool AudioEndpointInner::DelayStopDevice()
             }
         }
     }
-
     if (deviceInfo_.deviceRole_ == INPUT_DEVICE) {
         std::shared_ptr<IAudioCaptureSource> source = HdiAdapterManager::GetInstance().GetCaptureSource(fastCaptureId_);
         CHECK_AND_CALL_FUNC_RETURN_RET(source != nullptr && source->Stop() == SUCCESS, false,
@@ -1409,7 +1408,6 @@ void AudioEndpointInner::GetAllReadyProcessData(std::vector<AudioStreamData> &au
         if (processConfig.rendererInfo.isLoopback) {
             isExistLoopback_ = true;
         }
-
         std::function<void()> moveClientIndexFunc;
         GetAllReadyProcessDataSub(i, audioDataList, curRead, moveClientIndexFunc);
         moveClientIndexVector.push_back(moveClientIndexFunc);
@@ -2151,9 +2149,7 @@ void AudioEndpointInner::RecordEndpointWorkLoopFuc()
 
 void AudioEndpointInner::BindCore()
 {
-    if (coreBinded_) {
-        return;
-    }
+    if (coreBinded_) { return; }
     // bind cpu cores 2-7 for fast mixer
     cpu_set_t targetCpus;
     CPU_ZERO(&targetCpus);
@@ -2320,7 +2316,7 @@ void AudioEndpointInner::WriteMuteDataSysEvent(uint8_t *buffer, size_t bufferSiz
         if ((currentTime - tempProcess->GetStartMuteTime() >= ONE_MINUTE) && !tempProcess->GetSilentState()) {
             tempProcess->SetSilentState(true);
             AUDIO_WARNING_LOG("write invalid data for some time in server");
- 
+
             std::unordered_map<std::string, std::string> payload;
             payload["uid"] = std::to_string(tempProcess->GetAppInfo().appUid);
             payload["sessionId"] = std::to_string(tempProcess->GetAudioSessionId());
