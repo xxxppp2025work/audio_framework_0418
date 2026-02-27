@@ -509,9 +509,8 @@ int32_t AudioZoneService::EnableSystemVolumeProxy(pid_t clientPid, int32_t zoneI
                         "main zone volume proxy device type %{public}d is not enabled", deviceType);
                 }
             }
-        }
-        AUDIO_INFO_LOG("main zone device type %{public}d volume proxy is %{public}s by %{public}d",
-            deviceType, enable ? "enable" : "disable", clientPid);
+            AUDIO_INFO_LOG("main zone device type %{public}d volume proxy is %{public}s by %{public}d",
+                deviceType, enable ? "enable" : "disable", clientPid);
         } else {
             auto zone = FindZone(zoneId);
             CHECK_AND_RETURN_RET_LOG(zone != nullptr, ERROR, "zone id %{public}d is not found", zoneId);
