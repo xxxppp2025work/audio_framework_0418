@@ -283,7 +283,7 @@ int32_t AudioZoneClient::SetSystemVolume(int32_t zoneId, int32_t deviceTypeIn, i
         CHECK_AND_RETURN_RET_LOG(audioZoneVolumeProxyMap_[zoneId] != nullptr,
             ERR_OPERATION_FAILED, "audioZoneVolumeProxy is nullptr, zoneId %{public}d.", zoneId);
 
-        audioZoneVolumeProxyMap_[zoneId]->SetSystemVolume(volumeType, volumeLevel, volumeFlag);
+        audioZoneVolumeProxyMap_[zoneId]->SetSystemVolume(deviceType, volumeType, volumeLevel);
     } else {
         CHECK_AND_RETURN_RET_LOG(audioZoneDeviceVolumeProxyMap_.find(zoneId) != audioZoneDeviceVolumeProxyMap_.end(),
             ERR_OPERATION_FAILED, "audioZoneDeviceVolumeProxyMap_ not find zoneId %{public}d.", zoneId);
@@ -296,8 +296,8 @@ int32_t AudioZoneClient::SetSystemVolume(int32_t zoneId, int32_t deviceTypeIn, i
 
         audioZoneDeviceVolumeProxyMap_[zoneId][deviceType]->SetSystemVolume(deviceType, volumeType, volumeLevel);
     }
-    AUDIO_INFO_LOG("SetSystemVolume zoneId:%{public}d deviceType:%{public}d volumeType:%{public}d 
-        volumeLevel:%{public}d volumeFlag:%{public}d", zoneId, deviceType, volumeType, volumeLevel, volumeFlag);
+    AUDIO_INFO_LOG("SetSystemVolume zoneId:%{public}d deviceType:%{public}d volumeType:%{public}d "
+        "volumeLevel:%{public}d volumeFlag:%{public}d", zoneId, deviceType, volumeType, volumeLevel, volumeFlag);
     return SUCCESS;
 }
 
@@ -311,7 +311,7 @@ int32_t AudioZoneClient::GetSystemVolume(int32_t zoneId, int32_t deviceTypeIn, i
         CHECK_AND_RETURN_RET_LOG(audioZoneVolumeProxyMap_[zoneId] != nullptr,
             ERR_OPERATION_FAILED, "audioZoneVolumeProxy is nullptr, zoneId %{public}d.", zoneId);
 
-        audioZoneVolumeProxyMap_[zoneId]->GetSystemVolume(volumeType);
+        audioZoneVolumeProxyMap_[zoneId]->GetSystemVolume(deviceType, volumeType);
     } else {
         CHECK_AND_RETURN_RET_LOG(audioZoneDeviceVolumeProxyMap_.find(zoneId) != audioZoneDeviceVolumeProxyMap_.end(),
             ERR_OPERATION_FAILED, "audioZoneDeviceVolumeProxyMap_ not find zoneId %{public}d.", zoneId);
@@ -322,7 +322,7 @@ int32_t AudioZoneClient::GetSystemVolume(int32_t zoneId, int32_t deviceTypeIn, i
             ERR_OPERATION_FAILED, "audioZoneVolumeProxy is nullptr, zoneId %{public}d deviceType %{public}d.",
             zoneId, deviceType);
 
-        outVolume = audioZoneDeviceVolumeProxyMap_[zoneId][deviceType]->GetSystemVolume(volumeType);
+        outVolume = audioZoneDeviceVolumeProxyMap_[zoneId][deviceType]->GetSystemVolume(deviceType, volumeType);
     }
     AUDIO_INFO_LOG("GetSystemVolume zoneId:%{public}d deviceType:%{public}d volumeType:%{public}d outVolume:%{public}f",
         zoneId, deviceType, volumeType, outVolume);
@@ -340,7 +340,7 @@ int32_t AudioZoneClient::SetSystemVolumeDegree(int32_t zoneId, int32_t deviceTyp
         CHECK_AND_RETURN_RET_LOG(audioZoneVolumeProxyMap_[zoneId] != nullptr,
             ERR_OPERATION_FAILED, "audioZoneVolumeProxy is nullptr, zoneId %{public}d.", zoneId);
 
-        audioZoneVolumeProxyMap_[zoneId]->SetSystemVolumeDegree(volumeType, volumeDegree);
+        audioZoneVolumeProxyMap_[zoneId]->SetSystemVolumeDegree(deviceType, volumeType, volumeDegree);
     } else {
         CHECK_AND_RETURN_RET_LOG(audioZoneDeviceVolumeProxyMap_.find(zoneId) != audioZoneDeviceVolumeProxyMap_.end(),
             ERR_OPERATION_FAILED, "audioZoneDeviceVolumeProxyMap_ not find zoneId %{public}d.", zoneId);
@@ -351,10 +351,10 @@ int32_t AudioZoneClient::SetSystemVolumeDegree(int32_t zoneId, int32_t deviceTyp
             ERR_OPERATION_FAILED, "audioZoneVolumeProxy is nullptr, zoneId %{public}d deviceType %{public}d.",
             zoneId, deviceType);
 
-        audioZoneDeviceVolumeProxyMap_[zoneId][deviceType]->SetSystemVolumeDegree(volumeType, volumeDegree);
+        audioZoneDeviceVolumeProxyMap_[zoneId][deviceType]->SetSystemVolumeDegree(deviceType, volumeType, volumeDegree);
     }
-    AUDIO_INFO_LOG("SetSystemVolumeDegree zoneId:%{public}d deviceType:%{public}d volumeType:%{public}d 
-        volumeDegree:%{public}d volumeFlag:%{public}d", zoneId, deviceType, volumeType, volumeDegree, volumeFlag);
+    AUDIO_INFO_LOG("SetSystemVolumeDegree zoneId:%{public}d deviceType:%{public}d volumeType:%{public}d "
+        "volumeDegree:%{public}d volumeFlag:%{public}d", zoneId, deviceType, volumeType, volumeDegree, volumeFlag);
     return SUCCESS;
 }
 
@@ -368,7 +368,7 @@ int32_t AudioZoneClient::GetSystemVolumeDegree(int32_t zoneId, int32_t deviceTyp
         CHECK_AND_RETURN_RET_LOG(audioZoneVolumeProxyMap_[zoneId] != nullptr,
             ERR_OPERATION_FAILED, "audioZoneVolumeProxy is nullptr, zoneId %{public}d.", zoneId);
 
-        audioZoneVolumeProxyMap_[zoneId]->GetSystemVolumeDegree(volumeType);
+        audioZoneVolumeProxyMap_[zoneId]->GetSystemVolumeDegree(deviceType, volumeType);
     } else {
         CHECK_AND_RETURN_RET_LOG(audioZoneDeviceVolumeProxyMap_.find(zoneId) != audioZoneDeviceVolumeProxyMap_.end(),
             ERR_OPERATION_FAILED, "audioZoneDeviceVolumeProxyMap_ not find zoneId %{public}d.", zoneId);
@@ -379,9 +379,9 @@ int32_t AudioZoneClient::GetSystemVolumeDegree(int32_t zoneId, int32_t deviceTyp
             ERR_OPERATION_FAILED, "audioZoneVolumeProxy is nullptr, zoneId %{public}d deviceType %{public}d.",
             zoneId, deviceType);
 
-        outVolume = audioZoneDeviceVolumeProxyMap_[zoneId][deviceType]->GetSystemVolumeDegree(volumeType);
+        outVolume = audioZoneDeviceVolumeProxyMap_[zoneId][deviceType]->GetSystemVolumeDegree(deviceType, volumeType);
     }
-    AUDIO_INFO_LOG("GetSystemVolumeDegree zoneId:%{public}d deviceType:%{public}d volumeType:%{public}d outVolume:%{public}f",
+    AUDIO_INFO_LOG("GetSystemVolumeDegree zoneId:%{public}d deviceType:%{public}d volumeType:%{public}d outVolume:%{public}d",
         zoneId, deviceType, volumeType, outVolume);
     return SUCCESS;
 }
