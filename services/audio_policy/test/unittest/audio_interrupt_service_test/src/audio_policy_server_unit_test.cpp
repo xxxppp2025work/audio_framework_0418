@@ -5731,5 +5731,22 @@ HWTEST(AudioPolicyUnitTest, ResetAllProxy_002, TestSize.Level1)
     // Reset token
     GetPermission();
 }
+
+/**
+* @tc.name  : Test RegisterKeyEventsInThread.
+* @tc.number: RegisterKeyEventsInThread_001
+* @tc.desc  : Test RegisterKeyEventsInThread.
+*/
+HWTEST(AudioPolicyUnitTest, RegisterKeyEventsInThread_001, TestSize.Level1)
+{
+    sptr<AudioPolicyServer> server = GetPolicyServerUnitTest();
+    ASSERT_TRUE(server != nullptr);
+
+    server->hasSubscribedVolumeKeyEvents_.store(false);
+    server->RegisterKeyEventsInThread();
+
+    server->hasSubscribedVolumeKeyEvents_.store(true);
+    server->RegisterKeyEventsInThread();
+}
 } // AudioStandard
 } // OHOS
