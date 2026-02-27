@@ -5763,11 +5763,7 @@ int32_t AudioPolicyServer::GetSystemVolumeDegree(int32_t streamType, int32_t uid
     AudioStreamType newStreamType = static_cast<AudioStreamType>(streamType);
     int32_t callingUid = uid != 0 ? uid : IPCSkeleton::GetCallingUid();
     int32_t zoneId = AudioZoneService::GetInstance().FindAudioZoneByUid(callingUid);
-    if (zoneId != 0 && AudioZoneService::GetInstance().IsSystemVolumeProxyEnable(zoneId)) {
-        volumeDegree = AudioZoneService::GetInstance().GetSystemVolumeDegree(zoneId,
-            VolumeUtils::GetVolumeTypeFromStreamType(newStreamType));
-        return SUCCESS;
-    }
+    
     volumeDegree = GetSystemVolumeDegreeInternal(newStreamType, zoneId);
     return SUCCESS;
 }
