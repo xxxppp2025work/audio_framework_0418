@@ -1997,7 +1997,7 @@ bool CapturerInClientInner::ResetStaticPlayPosition()
 void CapturerInClientInner::SetInMainThreadState(uint32_t sessionId, bool isInMainThread)
 {
     sptr<IStandardAudioService> gasp = CapturerInClientInner::GetAudioServerProxy();
-    CHECK_AND_RETURN_LOG(gasp != nullptr, "LatencyMeas failed to get AudioServerProxy");
+    CHECK_AND_RETURN_LOG(gasp != nullptr, "SetInMainThreadState failed to get AudioServerProxy");
     gasp->SetInMainThreadState(sessionId, isInMainThread);
 }
 } // namespace AudioStandard
