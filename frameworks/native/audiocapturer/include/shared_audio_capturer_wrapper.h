@@ -300,9 +300,9 @@ public:
         return 0;
     }
 
-    void SetInMainThreadState(bool isInMainThread) override
+    int32_t SetInMainThreadState(bool isInMainThread) override
     {
-        return;
+        return sharedAudioCapturer_->SetInMainThreadState(isInMainThread);
     }
 
     void SetPlaybackCaptureStartStateCallback(
