@@ -46,6 +46,7 @@ public:
     bool GetMute();
 private:
     uint64_t GetTimestamp();
+    void ApplyHighpassFilter(HpaePcmBuffer *inputPcmBuffer);
 private:
     InputPort<HpaePcmBuffer *> inputStream_;
     std::weak_ptr<ICapturerStreamCallback> readCallback_;
@@ -57,6 +58,9 @@ private:
     uint64_t totalFrames_;
     int32_t appUid_ = -1;
     bool isMute_;
+    std::unique_ptr<AudioHighpassFilter> highpassFilter_;
+    int32_t filterChannelCount_;
+    bool isSupportHighpassFilter_;
 };
 
 }  // namespace HPAE
