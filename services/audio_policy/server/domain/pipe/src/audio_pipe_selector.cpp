@@ -85,6 +85,7 @@ AudioPipeSelector::AudioPipeSelector() : configManager_(AudioPolicyConfigManager
 
 std::shared_ptr<AudioPipeSelector> AudioPipeSelector::GetPipeSelector()
 {
+    // test
     static std::shared_ptr<AudioPipeSelector> instance = std::make_shared<AudioPipeSelector>();
     return instance;
 }
