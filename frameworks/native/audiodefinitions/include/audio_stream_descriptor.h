@@ -163,6 +163,16 @@ public:
             (rendererInfo_.streamUsage == STREAM_USAGE_AUDIOBOOK);
     }
 
+    AudioChannel GetChannelsCount() const
+    {
+        return streamInfo_.channels;
+    }
+
+    AudioSamplingRate GetSamplingRate() const
+    {
+        return streamInfo_.samplingRate;
+    }
+
     // Route funcs above
     uint32_t GetRoute() const
     {
@@ -229,6 +239,11 @@ public:
     bool IsNoRunningOffload() const
     {
         return IsRouteOffload() && !IsRunning();
+    }
+
+    bool IsRunningRemoteOffload()
+    {
+        return IsDeviceRemote() && IsRouteOffload() && IsRunning();
     }
 
     void ResetToNormalRoute(bool updateRoute);
