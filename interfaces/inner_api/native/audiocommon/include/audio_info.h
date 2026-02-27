@@ -29,12 +29,12 @@
 #include <parcel.h>
 #include <audio_source_type.h>
 #include <audio_device_info.h>
+#include "audio_pipe_types.h"
 #include <audio_interrupt_info.h>
 #include <audio_session_info.h>
 #include <audio_stream_info.h>
 #include <audio_asr.h>
 #include "audio_shared_memory.h"
-#include "audio_pipe_types.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -45,7 +45,7 @@ constexpr int32_t SYSTEM_PID = 1;
 constexpr int32_t CLEAR_UID = 0;
 constexpr int32_t SYSTEM_UID = 1;
 constexpr int32_t INVALID_UID = -1;
-constexpr int32_t INVALID_ZONEID = -1;
+constexpr int32_t INVALID_ZONEID = -2147483648;
 constexpr int32_t NETWORK_ID_SIZE = 80;
 constexpr int32_t DEFAULT_VOLUME_GROUP_ID = 1;
 constexpr int32_t AUDIO_FLAG_INVALID = -1;
@@ -73,6 +73,7 @@ constexpr int32_t AUDIO_DIRECT_MANAGER_TYPE = 2;
 
 constexpr uint32_t MIN_STREAMID = 100000;
 constexpr uint32_t MAX_STREAMID = UINT32_MAX - MIN_STREAMID;
+constexpr uint32_t STREAM_FLAG_NORMAL = 0;
 
 constexpr uint64_t AUDIO_US_PER_MS = 1000;
 constexpr uint64_t AUDIO_NS_PER_US = 1000;
@@ -364,9 +365,9 @@ enum CallbackChange : int32_t {
     CALLBACK_AUDIO_SESSION_STATE,
     CALLBACK_AUDIO_SESSION_DEVICE,
     CALLBACK_AUDIO_SESSION_INPUT_DEVICE,
-    CALLBACK_SET_VOLUME_DEGREE_CHANGE,
     CALLBACK_SET_DEVICE_INFO_UPDATE,
     CALLBACK_COLLABORATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE,
+    CALLBACK_SET_VOLUME_DEGREE_CHANGE,
     CALLBACK_PREFERRED_DEVICE_SET,
     CALLBACK_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE,
     CALLBACK_MAX,
@@ -426,9 +427,9 @@ constexpr CallbackChange CALLBACK_ENUMS[] = {
     CALLBACK_AUDIO_SESSION_STATE,
     CALLBACK_AUDIO_SESSION_DEVICE,
     CALLBACK_AUDIO_SESSION_INPUT_DEVICE,
-    CALLBACK_SET_VOLUME_DEGREE_CHANGE,
     CALLBACK_SET_DEVICE_INFO_UPDATE,
     CALLBACK_COLLABORATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE,
+    CALLBACK_SET_VOLUME_DEGREE_CHANGE,
     CALLBACK_PREFERRED_DEVICE_SET,
     CALLBACK_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE,
 };
@@ -636,18 +637,9 @@ enum AudioLoopbackEqualizerPreset {
     EQUALIZER_PRESET_BRIGHT = 3,
 };
 
-enum UltraFastFlags : uint32_t {
-    /**
-     * Client has not set the ultra fast flag, and the current stream is not using the server's ultra fast route(pipe).
-     */
+enum UltraFastFlags : uint8_t {
     ULTRA_NONE = 0,
-    /**
-     * Client has set the ultra fast flag
-     */
     ULTRA_REQUESTED = 1 << 0,
-    /**
-     * Current stream is using the server's ultra fast route(pipe)
-     */
     ULTRA_IMPLEMENTED = 1 << 1,
 };
 
@@ -662,9 +654,9 @@ struct AudioRendererInfo : public Parcelable {
     int32_t originalFlag = AUDIO_FLAG_NORMAL;
     AudioPipeType pipeType = PIPE_TYPE_UNKNOWN;
     AudioSamplingRate samplingRate = SAMPLE_RATE_8000;
+    AudioSampleFormat format = SAMPLE_S16LE;
     uint8_t encodingType = 0;
     uint64_t channelLayout = 0ULL;
-    AudioSampleFormat format = SAMPLE_S16LE;
     bool isOffloadAllowed = true;
     bool isSatellite = false;
     PlayerType playerType = PLAYER_TYPE_DEFAULT;
@@ -675,9 +667,9 @@ struct AudioRendererInfo : public Parcelable {
     int32_t effectMode = 1;
     bool isLoopback = false;
     AudioLoopbackMode loopbackMode = LOOPBACK_HARDWARE;
-    bool isVirtualKeyboard = false;
     // store the finally select routeflag after concurrency
     uint32_t audioFlag = 0x0;
+    bool isVirtualKeyboard = false;
     bool forceToNormal = false;
     AudioPrivacyType privacyType = PRIVACY_TYPE_PUBLIC;
     bool toneFlag = false;
@@ -690,8 +682,8 @@ struct AudioRendererInfo : public Parcelable {
         : contentType(contentTypeIn), streamUsage(streamUsageIn), rendererFlags(rendererFlagsIn) {}
     AudioRendererInfo(ContentType contentTypeIn, StreamUsage streamUsageIn,
         int32_t rendererFlagsIn, AudioVolumeMode volumeModeIn)
-        : contentType(contentTypeIn), streamUsage(streamUsageIn),
-        rendererFlags(rendererFlagsIn), volumeMode(volumeModeIn) {}
+            : contentType(contentTypeIn), streamUsage(streamUsageIn),
+            rendererFlags(rendererFlagsIn), volumeMode(volumeModeIn) {}
     AudioRendererInfo(ContentType contentTypeIn, StreamUsage streamUsageIn)
         : contentType(contentTypeIn), streamUsage(streamUsageIn) {}
 
@@ -706,9 +698,9 @@ struct AudioRendererInfo : public Parcelable {
             && parcel.WriteBool(headTrackingEnabled)
             && parcel.WriteInt32(static_cast<int32_t>(pipeType))
             && parcel.WriteInt32(static_cast<int32_t>(samplingRate))
+            && parcel.WriteInt32(format)
             && parcel.WriteUint8(encodingType)
             && parcel.WriteUint64(channelLayout)
-            && parcel.WriteInt32(format)
             && parcel.WriteBool(isOffloadAllowed)
             && parcel.WriteInt32(playerType)
             && parcel.WriteUint64(expectedPlaybackDurationBytes)
@@ -716,8 +708,8 @@ struct AudioRendererInfo : public Parcelable {
             && parcel.WriteInt32(static_cast<int32_t>(volumeMode))
             && parcel.WriteBool(isLoopback)
             && parcel.WriteInt32(static_cast<int32_t>(loopbackMode))
-            && parcel.WriteBool(isVirtualKeyboard)
             && parcel.WriteUint32(audioFlag)
+            && parcel.WriteBool(isVirtualKeyboard)
             && parcel.WriteBool(forceToNormal)
             && parcel.WriteInt32(privacyType)
             && parcel.WriteBool(toneFlag)
@@ -735,9 +727,9 @@ struct AudioRendererInfo : public Parcelable {
         headTrackingEnabled = parcel.ReadBool();
         pipeType = static_cast<AudioPipeType>(parcel.ReadInt32());
         samplingRate = static_cast<AudioSamplingRate>(parcel.ReadInt32());
+        format = static_cast<AudioSampleFormat>(parcel.ReadInt32());
         encodingType = parcel.ReadUint8();
         channelLayout = parcel.ReadUint64();
-        format = static_cast<AudioSampleFormat>(parcel.ReadInt32());
         isOffloadAllowed = parcel.ReadBool();
         playerType = static_cast<PlayerType>(parcel.ReadInt32());
         expectedPlaybackDurationBytes = parcel.ReadUint64();
@@ -745,8 +737,8 @@ struct AudioRendererInfo : public Parcelable {
         volumeMode = static_cast<AudioVolumeMode>(parcel.ReadInt32());
         isLoopback = parcel.ReadBool();
         loopbackMode = static_cast<AudioLoopbackMode>(parcel.ReadInt32());
-        isVirtualKeyboard = parcel.ReadBool();
         audioFlag = parcel.ReadUint32();
+        isVirtualKeyboard = parcel.ReadBool();
         forceToNormal = parcel.ReadBool();
         privacyType = static_cast<AudioPrivacyType>(parcel.ReadInt32());
         toneFlag = parcel.ReadBool();
@@ -769,12 +761,12 @@ class AudioCapturerInfo : public Parcelable {
 public:
     SourceType sourceType = SOURCE_TYPE_INVALID;
     int32_t capturerFlags = 0;
-    int32_t originalFlag = AUDIO_FLAG_NORMAL;
     AudioPipeType pipeType = PIPE_TYPE_UNKNOWN;
     AudioSamplingRate samplingRate = SAMPLE_RATE_8000;
     uint8_t encodingType = 0;
     uint64_t channelLayout = 0ULL;
     std::string sceneType = "";
+    int32_t originalFlag = AUDIO_FLAG_NORMAL;
     RecorderType recorderType = RECORDER_TYPE_DEFAULT;
     bool isLoopback = false;
     AudioLoopbackMode loopbackMode = LOOPBACK_HARDWARE;
@@ -786,20 +778,20 @@ public:
         *this = audioCapturerInfo;
     }
     AudioCapturerInfo() = default;
-    ~AudioCapturerInfo()= default;
+    ~AudioCapturerInfo() = default;
     bool Marshalling(Parcel &parcel) const override
     {
-        return parcel.WriteInt32(static_cast<int32_t>(sourceType)) &&
-            parcel.WriteInt32(capturerFlags) &&
-            parcel.WriteInt32(originalFlag) &&
-            parcel.WriteInt32(static_cast<int32_t>(pipeType)) &&
-            parcel.WriteInt32(static_cast<int32_t>(samplingRate)) &&
-            parcel.WriteUint8(encodingType) &&
-            parcel.WriteUint64(channelLayout) &&
-            parcel.WriteString(sceneType) &&
-            parcel.WriteInt32(static_cast<int32_t>(recorderType)) &&
-            parcel.WriteBool(isLoopback) &&
-            parcel.WriteInt32(static_cast<int32_t>(loopbackMode));
+        return parcel.WriteInt32(static_cast<int32_t>(sourceType))
+            && parcel.WriteInt32(capturerFlags) &&
+            && parcel.WriteInt32(originalFlag) &&
+            && parcel.WriteInt32(static_cast<int32_t>(pipeType)) &&
+            && parcel.WriteInt32(static_cast<int32_t>(samplingRate)) &&
+            && parcel.WriteUint8(encodingType) &&
+            && parcel.WriteUint64(channelLayout) &&
+            && parcel.WriteString(sceneType) &&
+            && parcel.WriteInt32(static_cast<int32_t>(recorderType)) &&
+            && parcel.WriteBool(isLoopback) &&
+            && parcel.WriteInt32(static_cast<int32_t>(loopbackMode));
     }
 
     void UnmarshallingSelf(Parcel &parcel)
@@ -995,8 +987,8 @@ struct CaptureFilterOptions {
     FilterMode pidFilterMode {FilterMode::INCLUDE};
 
     CaptureFilterOptions() = default;
-    CaptureFilterOptions(const std::vector<StreamUsage> &usage, FilterMode uFilterMode,
-        const std::vector<int32_t> &pid, FilterMode pFilterMode)
+    CaptureFilterOptions(const std::vector<StreamUsage>& usage, FilterMode uFilterMode,
+        const std::vector<int32_t>& pid, FilterMode pFilterMode)
     {
         this->usages = usage;
         this->usageFilterMode = uFilterMode;
@@ -2039,33 +2031,6 @@ enum SuscribeResultCode {
     ERR_MODE_SUBSCRIBE,
 };
 
-enum AudioProcessStage {
-    AUDIO_PROC_STAGE_STOP,
-    AUDIO_PROC_STAGE_STOP_BY_RELEASE,
-};
-
-enum RendererStage {
-    RENDERER_STAGE_UNKNOWN = 0,
-    RENDERER_STAGE_START_OK = 0x10,
-    RENDERER_STAGE_START_FAIL = 0x11,
-    RENDERER_STAGE_PAUSE_OK = 0x20,
-    RENDERER_STAGE_STOP_OK = 0x30,
-    RENDERER_STAGE_STOP_BY_RELEASE = 0x31,
-    RENDERER_STAGE_STANDBY_BEGIN = 0x40,
-    RENDERER_STAGE_STANDBY_END = 0x41,
-    RENDERER_STAGE_SET_VOLUME_ZERO = 0x50,
-    RENDERER_STAGE_SET_VOLUME_NONZERO = 0x51,
-};
-
-enum CapturerStage {
-    CAPTURER_STAGE_START_OK = 0x10,
-    CAPTURER_STAGE_START_FAIL = 0x11,
-    CAPTURER_STAGE_PAUSE_OK = 0x20,
-    CAPTURER_STAGE_STOP_OK = 0x30,
-    CAPTURER_STAGE_STOP_BY_RELEASE = 0x31,
-};
-
-
 enum RestoreStatus : int32_t {
     NO_NEED_FOR_RESTORE = 0,
     NEED_RESTORE,
@@ -2119,6 +2084,32 @@ struct RestoreInfoIpc : public Parcelable {
         info->restoreInfo.routeFlag = parcel.ReadUint32();
         return info;
     }
+};
+
+enum AudioProcessStage {
+    AUDIO_PROC_STAGE_STOP,
+    AUDIO_PROC_STAGE_STOP_BY_RELEASE,
+};
+
+enum RendererStage {
+    RENDERER_STAGE_UNKNOWN = 0,
+    RENDERER_STAGE_START_OK = 0x10,
+    RENDERER_STAGE_START_FAIL = 0x11,
+    RENDERER_STAGE_PAUSE_OK = 0x20,
+    RENDERER_STAGE_STOP_OK = 0x30,
+    RENDERER_STAGE_STOP_BY_RELEASE = 0x31,
+    RENDERER_STAGE_STANDBY_BEGIN = 0x40,
+    RENDERER_STAGE_STANDBY_END = 0x41,
+    RENDERER_STAGE_SET_VOLUME_ZERO = 0x50,
+    RENDERER_STAGE_SET_VOLUME_NONZERO = 0x51,
+};
+
+enum CapturerStage {
+    CAPTURER_STAGE_START_OK = 0x10,
+    CAPTURER_STAGE_START_FAIL = 0x11,
+    CAPTURER_STAGE_PAUSE_OK = 0x20,
+    CAPTURER_STAGE_STOP_OK = 0x30,
+    CAPTURER_STAGE_STOP_BY_RELEASE = 0x31,
 };
 
 /**
