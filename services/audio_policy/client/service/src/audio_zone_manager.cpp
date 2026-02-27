@@ -104,7 +104,7 @@ public:
         const std::list<std::pair<AudioInterrupt, AudioFocuState>> &interrupts) override;
     
     int32_t SetAudioZoneVolumeConfig(const std::string &zoneName,
-        const std::vector<AudioZoneVolumeConfig> &configs) override;
+        const std::vector<AudioZoneVolumeConfig> &configs) const override;
 
     int32_t TriggerAudioZoneVolumeSync() const override;
 
@@ -492,7 +492,7 @@ int32_t AudioZoneManagerInner::InjectInterruptToAudioZone(int32_t zoneId, const 
 }
 
 int32_t AudioZoneManagerInner::SetAudioZoneVolumeConfig(const std::string &zoneName,
-        const std::vector<AudioZoneVolumeConfig> &configs)
+        const std::vector<AudioZoneVolumeConfig> &configs) const
 {
     AUDIO_INFO_LOG("in");
     CHECK_AND_RETURN_RET_LOG(!zoneName.empty(), ERR_INVALID_PARAM, "zoneName is empty");

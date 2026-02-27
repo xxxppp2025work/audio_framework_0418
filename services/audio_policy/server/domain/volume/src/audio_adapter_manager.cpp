@@ -3647,7 +3647,7 @@ void AudioAdapterManager::SendAudioZoneVolumeForZone(int32_t zoneId)
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> descs =
         AudioZoneService::GetInstance().GetAllOutputDevices(zoneId);
     for (auto &desc : descs) {
-        CHECK_AND_RETURN_LOG(desc != nullptr, ERROR, "device is null");
+        CHECK_AND_RETURN_RET_LOG(desc != nullptr, "device is null");
         for (auto volumeType : defaultVolumeTypeList_) {
             AudioZoneService::GetInstance().SetSystemVolumeLevel(zoneId, desc->deviceType_, volumeType,
             GetSystemVolumeLevel(desc, volumeType, zoneId));
