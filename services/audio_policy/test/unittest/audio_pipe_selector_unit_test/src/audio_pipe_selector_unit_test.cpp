@@ -2516,5 +2516,45 @@ HWTEST_F(AudioPipeSelectorUnitTest, AdjustConcedeActionByStatus_010, TestSize.Le
     // Expect action to remain CONCEDE_EXISTING
     EXPECT_EQ(action, CONCEDE_EXISTING);
 }
+
+/**
+* @tc.name: HandleOffloadConcurrency_001
+* @tc.desc: HandleOffloadConcurrency when two streams are running on remote offload.
+* @tc.type: FUNC
+*/
+HWTEST_F(AudioPipeSelectorUnitTest, HandleOffloadConcurrency_001, TestSize.Level1)
+{
+    auto audioPipeSelector = AudioPipeSelector::GetPipeSelector();
+
+    std::shared_ptr<AudioDeviceDescriptor> existingStream = std::make_shared<AudioStreamDescriptor>();
+    existingStream->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
+    existingStream->newDeviceDescs_.front()->networkId_ = "test_networkId";
+    existingStream->streamInfo_.channels = AudioChannel::CHANNEL_6;
+    existingStream->routeFlag_ = AUDIO_OUTPUT_FLAG_LOWPOWER;
+    existingStream->streamStatus_ = STREAM_STATUS_STARTED;
+    existingStream->startTimeStamp_ = 1;
+
+    std::shared_ptr<AudioDeviceDescriptor> incomingStream = std::make_shared<AudioStreamDescriptor>();
+    incomingStream->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
+    incomingStream->newDeviceDescs_.front()->networkId_ = "test_networkId";
+    incomingStream->streamInfo_.channels = AudioChannel::CHANNEL_6;
+    incomingStream->routeFlag_ = AUDIO_OUTPUT_FLAG_LOWPOWER;
+    incomingStream->streamStatus_ = STREAM_STATUS_STARTED;
+    incomingStream->startTimeStamp_ = 2;
+
+    ConcurrencyAction action = PLAY_BOTH;
+    audioPipeSelector->HandleOffloadConcurrency(existingStream, incomingStream, action);
+    EXPECT_EQ(action, CONCEDE_INCOMING);
+
+    action = PLAY_BOTH;
+    existingStream->streamInfo_.channels = AudioChannel::STEREO;
+    audioPipeSelector->HandleOffloadConcurrency(existingStream, incomingStream, action);
+    EXPECT_EQ(action, CONCEDE_EXISTING);
+
+    action = PLAY_BOTH;
+    existingStream->streamInfo_.channels = AudioChannel::STEREO;
+    audioPipeSelector->HandleOffloadConcurrency(existingStream, incomingStream, action);
+    EXPECT_EQ(action, CONCEDE_EXISTING);
+}
 } // namespace AudioStandard
 } // namespace OHOS

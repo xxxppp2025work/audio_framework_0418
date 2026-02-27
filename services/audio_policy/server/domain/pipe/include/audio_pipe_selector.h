@@ -116,6 +116,8 @@ private:
         const std::unordered_set<uint32_t> &originalStreamSessionIds);
     void AdjustConcedeActionByStatus(std::shared_ptr<AudioStreamDescriptor> existingStream,
         std::shared_ptr<AudioStreamDescriptor> incomingStream, ConcurrencyAction &action);
+    void HandleOffloadConcurrency(std::shared_ptr<AudioStreamDescriptor> &existingStream,
+        std::shared_ptr<AudioDeviceDescriptor> &incomingStream, ConcurrencyAction &action);
     
     AudioPolicyConfigManager& configManager_;
 };

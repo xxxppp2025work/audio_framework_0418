@@ -598,6 +598,34 @@ void AudioPipeSelector::SetPipeTypeByStreamType(AudioPipeType &nowPipeType,
     }
 }
 
+void AudioPipeSelector::HandleOffloadConcurrency(std::shared_ptr<AudioStreamDescriptor> &existingStream,
+    std::shared_ptr<AudioDeviceDescriptor> &incomingStream, ConcurrencyAction &action)
+{
+    // When two music streams need to be played on remote offload, select multi-channel audio source, or source with a
+    // higher sampling rate.
+    CHECK_AND_RETURN(existingStream != nullptr && incomingStream != nullptr);
+    CHECK_AND_RETURN(existingStream->IsRunningRemoteOffload() && incomingStream->IsRunningRemoteOffload());
+
+    std::vector<std::pair<std::std::shared_ptr<AudioStreamDescriptor>>, ConcurrencyAction>> descsToAction = {
+        { existingStream, CONCEDE_INCOMING },
+        { incomingStream, CONCEDE_EXISTING },
+    }
+    std::sort(descsToAction.begin(), descsToAction.end(), [](
+        const std::pair<std::std::shared_ptr<AudioStreamDescriptor>>, ConcurrencyAction> &existingPair,
+        const std::pair<std::std::shared_ptr<AudioStreamDescriptor>>, ConcurrencyAction> &incomingPair) {
+        return existingPair.first->startTimeStamp_ < incomingPair.first->startTimeStamp_;
+    });
+
+    if (descsToAction[0].first->GetChannelsCount() > AudioChannel::STEREO) {
+        action = descsToAction[0].second;
+    } else if (descsToAction[1].first->GetChannelsCount() > AudioChannel::STEREO) {
+        action = descsToAction[1].second;
+    } else {
+        action = descsToAction[1].first->GetSamplingRate() > descsToAction[0].first->GetSamplingRate() ?
+            descsToAction[1].second : descsToAction[0].second;
+    }
+}
+
 void AudioPipeSelector::CheckIfConcedeExisting(ConcurrencyAction &action,
     const std::shared_ptr<AudioStreamDescriptor> &existingStream,
     const std::shared_ptr<AudioStreamDescriptor> &incomingStream)
@@ -650,6 +678,7 @@ bool AudioPipeSelector::ProcessConcurrency(std::shared_ptr<AudioStreamDescriptor
     // No running offload can not concede incoming special pipe
     // incoming is loopback, concede offload
     CheckIfConcedeExisting(action, existingStream, incomingStream);
+    HandleOffloadConcurrency(existingStream, incomingStream, action);
 
     JUDGE_AND_INFO_LOG(action != PLAY_BOTH, "Action: %{public}u "
         "existingStream id: %{public}u, routeFlag: %{public}u; "
