@@ -128,6 +128,8 @@ constexpr int32_t UID_TELEPHONY = 1001;
 constexpr int32_t UID_DMSDP = 7071;
 constexpr int32_t UID_TV_SERVICE = 7501;
 constexpr int32_t UID_AAM_CONN_SVC = 7878;
+constexpr int32_t MAX_RETRIES = 5;
+constexpr int32_t RETRY_INTERVAL_SECONDS_S = 60; //1分钟
 static const int32_t DATASHARE_SERVICE_TIMEOUT_SECONDS = 10; // 10s is better
 const std::set<int32_t> CALLBACK_TRUST_LIST = {
     UID_MEDIA,
@@ -820,10 +822,45 @@ void AudioPolicyServer::SubscribeVolumeKeyEvents()
         hasSubscribedVolumeKeyEvents_.store(true);
     } else {
         AUDIO_ERR_LOG("SubscribeVolumeKeyEvents: failed to subscribe key events.");
-        hasSubscribedVolumeKeyEvents_.store(false);
+        std::thread registrationThread(&AudioPolicyServer::RegisterKeyEventsInThread, this);
+        registrationThread.detach();
     }
 }
 #endif
+
+void AudioPolicyServer::RegisterKeyEventsInThread()
+{
+    int32_t retryCount = 0;
+    bool isSuccess = false;
+
+    while (retryCount < MAX_RETRIES) {
+        {
+            std::lock_guard<std::mutex> lock(registrationMutex_);
+            int32_t resultOfVolumeUp = RegisterVolumeKeyEvents(OHOS::MMI::KeyEvent::KEYCODE_VOLUME_UP);
+            int32_t resultOfVolumeDown = RegisterVolumeKeyEvents(OHOS::MMI::KeyEvent::KEYCODE_VOLUME_DOWN);
+            int32_t resultOfMute = RegisterVolumeKeyMuteEvents();
+            if (resultOfVolumeUp >= 0 && resultOfVolumeDown >= 0 && resultOfMute >= 0) {
+                hasSubscribedVolumeKeyEvents_.store(true);
+                isSuccess = true;
+                AUDIO_INFO_LOG("Successfully registered key events after %{public}d retry(s).", retryCount + 1);
+                break;
+            } else {
+                retryCount++;
+                AUDIO_INFO_LOG(
+                    "RegisterKeyEventsInThread: Attempt %{public}d failed. Will retry in %{public}d seconds...",
+                    retryCount, RETRY_INTERVAL_SECONDS_S);
+            }
+        }
+        if (retryCount < MAX_RETRIES) {
+            std::this_thread::sleep_for(std::chrono::seconds(RETRY_INTERVAL_SECONDS_S));
+        }
+    }
+    if (!isSuccess) {
+        AUDIO_ERR_LOG("RegisterKeyEventsInThread: Failed to register key events after %{public}d attempts.",
+            MAX_RETRIES);
+        hasSubscribedVolumeKeyEvents_.store(false);
+    }
+}
 
 void AudioPolicyServer::SendMonitrtEvent(const int32_t keyType, int32_t resultOfVolumeKey)
 {
