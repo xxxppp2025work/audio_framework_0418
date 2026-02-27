@@ -167,7 +167,6 @@ private:
     std::array<std::shared_ptr<SharedAudioScheduleGuard>, METHOD_MAX> scheduleGuards_ = {};
     std::mutex scheduleGuardsMutex_;
 };
-// maobin add
 } // namespace AudioStandard
 } // namespace OHOS
 #endif // IPC_STREAM_IN_SERVER_H
