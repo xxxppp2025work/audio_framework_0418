@@ -1633,5 +1633,7 @@ HWTEST(AudioCapturerUnitTest, AsyncCheckAudioCapturer_001, TestSize.Level4)
     int32_t res = testCapturerInner->AsyncCheckAudioCapturer("Test");
     EXPECT_EQ(SUCCESS, res);
 }
+
+// maobin add
 } // namespace AudioStandard
 } // namespace OHOS

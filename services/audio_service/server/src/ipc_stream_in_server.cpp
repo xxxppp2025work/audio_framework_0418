@@ -616,5 +616,6 @@ int32_t IpcStreamInServer::ResetStaticPlayPosition()
     return rendererInServer_->ResetStaticPlayPosition();
 }
 
+// maobin add
 } // namespace AudioStandard
 } // namespace OHOS
