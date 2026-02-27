@@ -59,10 +59,10 @@ public:
     {
         return &outputStream_;
     }
-    
+
 protected:
     virtual std::vector<AudioSuitePcmBuffer *> SignalProcess(const std::vector<AudioSuitePcmBuffer*>& inputs);
-    std::vector<AudioSuitePcmBuffer*>& ReadProcessNodePreOutputData();
+    virtual std::vector<AudioSuitePcmBuffer*>& ReadProcessNodePreOutputData();
     virtual uint32_t CalculationNeedBytes(uint32_t frameLengthMs);
     int32_t InitCacheLength(uint32_t needDataLength);
     int32_t ProcessBypassMode(uint32_t needDataLength);
@@ -77,6 +77,7 @@ protected:
     std::unordered_set<std::shared_ptr<AudioNode>> finishedPrenodeSet;
     OutputPort<AudioSuitePcmBuffer *> outputStream_;
     InputPort<AudioSuitePcmBuffer *> inputStream_;
+    AudioSuiteFormatConversion convert_;
     
     uint32_t nodeNeedDataDuration_ = 0;
     uint32_t requestPreNodeDuration_ = 0;
@@ -94,7 +95,7 @@ protected:
     std::vector<uint8_t *> algoInput_{nullptr};
     std::vector<uint8_t *> algoOutput_;
     std::shared_ptr<AudioSuiteAlgoInterface> algoInterface_{ nullptr };
-    NodeParameter nodeParameter;
+    NodeParameter nodeParameter_;
  
     bool secondCall_ = false;
     bool needCache_ = false;
@@ -105,7 +106,7 @@ private:
     int32_t signalProcessTotalCount_ = 0;
     std::array<int32_t, RTF_OVERTIME_LEVELS> rtfOvertimeCounters_{};
     int32_t rtfOver100Count_ = 0;
-    uint32_t maxRequestLength = 100;
+    uint32_t maxRequestLength_ = 100;
 };
 
 }

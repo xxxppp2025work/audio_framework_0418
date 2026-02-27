@@ -1140,6 +1140,14 @@ int32_t AudioPolicyManager::SetQueryClientTypeCallback(const std::shared_ptr<Aud
     return gsp->SetQueryClientTypeCallback(object);
 }
 
+int32_t AudioPolicyManager::SetAncoSourceOutputStreamMute(int32_t uid, bool setMute)
+{
+    AUDIO_INFO_LOG("In");
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+    return gsp->SetAncoSourceOutputStreamMute(uid, setMute);
+}
+
 int32_t AudioPolicyManager::SetQueryBundleNameListCallback(
     const std::shared_ptr<AudioQueryBundleNameListCallback> &callback)
 {
@@ -3450,6 +3458,14 @@ int32_t AudioPolicyManager::GetMinVolumeDegree(AudioVolumeType volumeType, Devic
     return volumeDegree;
 }
 
+int32_t AudioPolicyManager::UpdateSafeVolumeByStrMode()
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+
+    return gsp->UpdateSafeVolumeByStrMode();
+}
+
 int32_t AudioPolicyManager::RegisterCollaborationEnabledForCurrentDeviceEventListener(
     const std::shared_ptr<AudioCollaborationEnabledChangeForCurrentDeviceCallback> &callback)
 {
@@ -3501,15 +3517,6 @@ AudioPolicyManager& AudioPolicyManager::GetInstance()
 {
     static AudioPolicyManager policyManager;
     return policyManager;
-}
-
-AudioScene AudioPolicyManager::GetAudioSceneFromAllZones()
-{
-    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
-    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, AUDIO_SCENE_DEFAULT, "audio policy manager proxy is NULL.");
-    int32_t audioScene = AUDIO_SCENE_DEFAULT;
-    gsp->GetAudioSceneFromAllZones(audioScene);
-    return static_cast<AudioScene>(audioScene);
 }
 
 int32_t AudioPolicyManager::NotifyStreamSilentChange(uint32_t streamId)

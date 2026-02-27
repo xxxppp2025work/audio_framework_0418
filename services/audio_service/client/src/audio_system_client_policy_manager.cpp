@@ -22,8 +22,6 @@
 
 namespace OHOS {
 namespace AudioStandard {
-const std::string BUNDLE_NAME_SCENE_BOARD = "com.ohos.sceneboard";
-
 class AudioDistributedRoutingRoleCallbackImpl : public AudioDistributedRoutingRoleCallback {
 public:
     explicit AudioDistributedRoutingRoleCallbackImpl()
@@ -216,6 +214,12 @@ int32_t AudioSystemClientPolicyManager::SetQueryClientTypeCallback(
     AUDIO_INFO_LOG("In");
     CHECK_AND_RETURN_RET_LOG(callback != nullptr, ERR_INVALID_PARAM, "callback is nullptr");
     return AudioPolicyManager::GetInstance().SetQueryClientTypeCallback(callback);
+}
+
+int32_t AudioSystemClientPolicyManager::SetAncoSourceOutputStreamMute(int32_t uid, bool setMute)
+{
+    AUDIO_INFO_LOG("In");
+    return AudioPolicyManager::GetInstance().SetAncoSourceOutputStreamMute(uid, setMute);
 }
 
 int32_t AudioSystemClientPolicyManager::SetAudioClientInfoMgrCallback(
@@ -443,10 +447,6 @@ int32_t AudioSystemClientPolicyManager::SetAudioScene(const AudioScene &scene)
 AudioScene AudioSystemClientPolicyManager::GetAudioScene() const
 {
     auto audioScene = AudioPolicyManager::GetInstance().GetAudioScene();
-    std::string bundleName = AppBundleManager::GetBundleNameFromUid(static_cast<int32_t>(getuid()));
-    if (bundleName == BUNDLE_NAME_SCENE_BOARD) {
-        audioScene = AudioPolicyManager::GetInstance().GetAudioSceneFromAllZones();
-    }
     AUDIO_DEBUG_LOG("origin audioScene: %{public}d", audioScene);
     switch (audioScene) {
         case AUDIO_SCENE_CALL_START:

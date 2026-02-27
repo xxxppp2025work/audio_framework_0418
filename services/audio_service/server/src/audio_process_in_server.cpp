@@ -109,11 +109,20 @@ AudioProcessInServer::AudioProcessInServer(const AudioProcessConfig &processConf
         AudioService::GetInstance()->RegisterMuteStateChangeCallback(sessionId_, [this](bool flag) {
             AUDIO_INFO_LOG("recv mute state change flag %{public}d", flag ? 1 : 0);
             muteFlag_ = flag;
+            NotifyMuteStateChange(flag);
         });
     }
     audioStreamChecker_ = std::make_shared<AudioStreamChecker>(processConfig);
     AudioStreamMonitor::GetInstance().AddCheckForMonitor(processConfig.originalSessionId, audioStreamChecker_);
     streamStatusInServer_ = STREAM_IDEL;
+}
+
+void AudioProcessInServer::NotifyMuteStateChange(bool muteFlag)
+{
+    std::lock_guard<std::mutex> lock(listenerListLock_);
+    for (auto &listener : listenerList_) {
+        listener->OnStreamMute(this, muteFlag);
+    }
 }
 
 AudioProcessInServer::~AudioProcessInServer()
@@ -241,6 +250,7 @@ void AudioProcessInServer::SetNonInterruptMute(const bool muteFlag)
 {
     muteFlag_ = muteFlag;
     HILOG_COMM_INFO("[SetNonInterruptMute]muteFlag_: %{public}d", muteFlag);
+    NotifyMuteStateChange(muteFlag);
     AudioService::GetInstance()->UpdateMuteControlSet(sessionId_, muteFlag);
 }
 
@@ -257,7 +267,7 @@ uint32_t AudioProcessInServer::GetSessionId()
 int32_t AudioProcessInServer::GetStandbyStatus(bool &isStandby, int64_t &enterStandbyTime)
 {
     if (processBuffer_ == nullptr || processBuffer_->GetStreamStatus() == nullptr) {
-        AUDIO_ERR_LOG("GetStandbyStatus failed, buffer is nullptr!");
+        AUDIO_ERR_LOG("GetStandbyStatus failed, buffer is nullptr.");
         return ERR_OPERATION_FAILED;
     }
     isStandby = processBuffer_->GetStreamStatus()->load() == STREAM_STAND_BY;
@@ -272,7 +282,7 @@ int32_t AudioProcessInServer::GetStandbyStatus(bool &isStandby, int64_t &enterSt
 
 void AudioProcessInServer::EnableStandby()
 {
-    CHECK_AND_RETURN_LOG(processBuffer_ != nullptr && processBuffer_->GetStreamStatus() != nullptr, "failed: nullptr!");
+    CHECK_AND_RETURN_LOG(processBuffer_ != nullptr && processBuffer_->GetStreamStatus() != nullptr, "failed: nullptr");
     processBuffer_->GetStreamStatus()->store(StreamStatus::STREAM_STAND_BY);
     enterStandbyTime_ = ClockTime::GetCurNano();
     audioStreamChecker_->RecordStandbyTime(true);
@@ -284,14 +294,14 @@ int32_t AudioProcessInServer::ResolveBufferBaseAndGetServerSpanSize(std::shared_
 {
     AUDIO_INFO_LOG("ResolveBuffer start");
     CHECK_AND_RETURN_RET_LOG(isBufferConfiged_, ERR_ILLEGAL_STATE,
-        "ResolveBuffer failed, buffer is not configed!");
+        "ResolveBuffer failed, buffer is not configed.");
 
     if (processBuffer_ == nullptr) {
-        AUDIO_ERR_LOG("ResolveBuffer failed, buffer is nullptr!");
+        AUDIO_ERR_LOG("ResolveBuffer failed, buffer is nullptr.");
     }
     buffer = processBuffer_;
     spanSizeInFrame = spanSizeInframe_;
-    CHECK_AND_RETURN_RET_LOG(buffer != nullptr, ERR_ILLEGAL_STATE, "ResolveBuffer failed, processBuffer_ is nullptr!");
+    CHECK_AND_RETURN_RET_LOG(buffer != nullptr, ERR_ILLEGAL_STATE, "ResolveBuffer failed, processBuffer_ is nullptr.");
 
     return SUCCESS;
 }
@@ -471,7 +481,7 @@ int32_t AudioProcessInServer::Pause(bool isFlush)
     (void)isFlush;
 
     {
-        std::lock_guard lockSch(scheduleGuardsMutex_);
+        std::lock_guard lock(scheduleGuardsMutex_);
         scheduleGuards_[METHOD_START] = nullptr;
     }
 
@@ -540,12 +550,12 @@ int32_t AudioProcessInServer::Resume()
     return SUCCESS;
 }
 
-int32_t AudioProcessInServer::Stop(int32_t stage)
+int32_t AudioProcessInServer::Stop(int32_t stageIn)
 {
     CHECK_AND_RETURN_RET_LOG(isInited_, ERR_ILLEGAL_STATE, "not inited!");
-
+    AudioProcessStage stage = static_cast<AudioProcessStage>(stageIn);
     {
-        std::lock_guard lockSch(scheduleGuardsMutex_);
+        std::lock_guard lock(scheduleGuardsMutex_);
         scheduleGuards_[METHOD_START] = nullptr;
     }
 
@@ -595,7 +605,7 @@ int32_t AudioProcessInServer::Release(bool isSwitchStream)
     ReleaseCallbackHandler();
     CHECK_AND_RETURN_RET_LOG(isInited_, ERR_ILLEGAL_STATE, "not inited or already released");
     {
-        std::lock_guard lockSch(scheduleGuardsMutex_);
+        std::lock_guard lock(scheduleGuardsMutex_);
         scheduleGuards_[METHOD_WRITE_OR_READ] = nullptr;
         scheduleGuards_[METHOD_START] = nullptr;
     }
@@ -746,24 +756,6 @@ SourceType AudioProcessInServer::GetSource()
 AudioProcessConfig AudioProcessInServer::GetAudioProcessConfig()
 {
     return processConfig_;
-}
-
-inline uint32_t PcmFormatToBits(AudioSampleFormat format)
-{
-    switch (format) {
-        case SAMPLE_U8:
-            return 1; // 1 byte
-        case SAMPLE_S16LE:
-            return 2; // 2 byte
-        case SAMPLE_S24LE:
-            return 3; // 3 byte
-        case SAMPLE_S32LE:
-            return 4; // 4 byte
-        case SAMPLE_F32LE:
-            return 4; // 4 byte
-        default:
-            return 2; // 2 byte
-    }
 }
 
 int32_t AudioProcessInServer::InitBufferStatus()
@@ -1378,12 +1370,6 @@ int32_t AudioProcessInServer::SetLoopTimes(int64_t bufferLoopTimes)
     return SUCCESS;
 }
 
-int32_t AudioProcessInServer::GetStaticBufferInfo(StaticBufferInfo &staticBufferInfo)
-{
-    CHECK_AND_RETURN_RET_LOG(staticBufferProvider_ != nullptr, ERR_OPERATION_FAILED, "bufferProvider_ is nullptr!");
-    return staticBufferProvider_->GetStaticBufferInfo(staticBufferInfo);
-}
-
 int32_t AudioProcessInServer::SetStaticRenderRate(uint32_t renderRate)
 {
     CHECK_AND_RETURN_RET_LOG(processBuffer_ != nullptr, ERR_INVALID_HANDLE, "process buffer is null.");
@@ -1463,7 +1449,7 @@ void AudioProcessInServer::MarkStaticFadeOut(bool isRefresh)
     }
     // Refresh needs to be called after fadeout
     if (isRefresh || staticBufferProvider_->IsLoopEnd()) {
-        staticBufferProvider_->RefreshBufferStatus();
+        staticBufferProvider_->ResetStaticPlayPosition();
     }
 }
 
@@ -1528,6 +1514,17 @@ void AudioProcessInServer::NotifyVoIPStart(SourceType sourceType, int32_t uid)
     std::lock_guard<std::mutex> lock(runnerMutex_);
     CHECK_AND_RETURN(callbackHandler_ != nullptr);
     callbackHandler_->SendCallbackEvent(NOTIFY_VOIP_START, uid);
+}
+
+int32_t AudioProcessInServer::ResetStaticPlayPosition()
+{
+    CHECK_AND_RETURN_RET(processConfig_.rendererInfo.isStatic, ERR_ILLEGAL_STATE);
+    CHECK_AND_RETURN_RET_LOG(staticBufferProvider_ != nullptr, ERR_OPERATION_FAILED, "BufferProvider_ is nullptr");
+
+    staticBufferProvider_->NeedProcessFadeOut();
+    staticBufferProvider_->ResetStaticPlayPosition();
+    staticBufferProvider_->NeedProcessFadeIn();
+    return SUCCESS;
 }
 } // namespace AudioStandard
 } // namespace OHOS

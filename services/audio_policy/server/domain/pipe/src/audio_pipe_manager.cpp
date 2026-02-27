@@ -19,6 +19,7 @@
 #include "audio_pipe_manager.h"
 #include "audio_injector_policy.h"
 #include "audio_definition_adapter_info.h"
+#include "audio_definition_policy_utils.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B84
@@ -273,6 +274,12 @@ AudioStreamInfo AudioPipeManager::DecideStreamInfo(const std::shared_ptr<AudioPi
             return streamInfo;
         }
         streamInfo.samplingRate = static_cast<AudioSamplingRate>(rate);
+        CHECK_AND_RETURN_RET(streamInfo.samplingRate > AudioSamplingRate::SAMPLE_RATE_48000, streamInfo);
+        const std::string &format = pipeInfo->moduleInfo_.format;
+        auto it = AudioDefinitionPolicyUtils::formatStrToEnum.find(format);
+        CHECK_AND_RETURN_RET_LOG(it != AudioDefinitionPolicyUtils::formatStrToEnum.end(), streamInfo,
+            "Not found %{public}s in formatStrToEnum", format.c_str());
+        streamInfo.format = it->second;
     }
     return streamInfo;
 }
@@ -311,8 +318,9 @@ std::vector<std::shared_ptr<AudioStreamDescriptor>> AudioPipeManager::GetAllOutp
     return streamDescs;
 }
 
-std::vector<std::shared_ptr<AudioStreamDescriptor>> AudioPipeManager::GetAllOutputStreamDescsCopy()
+std::vector<std::shared_ptr<AudioStreamDescriptor>> AudioPipeManager::GetAllOutputStreamDescsInfo()
 {
+    // this function only get useful info for volume control
     std::shared_lock<std::shared_mutex> pLock(pipeListLock_);
     std::vector<std::shared_ptr<AudioStreamDescriptor>> streamDescs;
     for (auto &it : curPipeList_) {
@@ -320,7 +328,16 @@ std::vector<std::shared_ptr<AudioStreamDescriptor>> AudioPipeManager::GetAllOutp
         CHECK_AND_CONTINUE(it->pipeRole_ == PIPE_ROLE_OUTPUT);
         for (auto &desc : it->streamDescriptors_) {
             CHECK_AND_CONTINUE_LOG(desc != nullptr, "desc is nullptr");
-            streamDescs.push_back(std::make_shared<AudioStreamDescriptor>(desc));
+            std::shared_ptr<AudioStreamDescriptor> tmp = std::make_shared<AudioStreamDescriptor>();
+            tmp->newDeviceDescs_ = desc->newDeviceDescs_;
+            tmp->rendererInfo_ = desc->rendererInfo_;
+            tmp->appInfo_ = desc->appInfo_;
+            tmp->sessionId_ = desc->sessionId_;
+            tmp->callerUid_ = desc->callerUid_;
+            tmp->callerPid_ = desc->callerPid_;
+            tmp->streamStatus_ = desc->streamStatus_;
+            tmp->bundleName_ = desc->bundleName_;
+            streamDescs.push_back(tmp);
         }
     }
     return streamDescs;
@@ -824,7 +841,7 @@ uint32_t AudioPipeManager::GetPaIndexByName(std::string portName)
 
 bool AudioPipeManager::HasPrimarySink()
 {
-    std::unique_lock<std::shared_mutex> pLock(pipeListLock_);
+    std::shared_lock<std::shared_mutex> pLock(pipeListLock_);
     for (auto &pipeInfo : curPipeList_) {
         CHECK_AND_CONTINUE_LOG(pipeInfo != nullptr, "pipeInfo is nullptr");
         if (pipeInfo->adapterName_ == PRIMARY_CLASS) {
@@ -904,6 +921,43 @@ bool AudioPipeManager::IsOnPrimaryAdapter(uint32_t sessionId)
         }
     }
     return false;
+}
+
+void AudioPipeManager::AddSingleSwitchStream(uint32_t sessionId, std::shared_ptr<AudioStreamDescriptor> streamDesc)
+{
+    CHECK_AND_RETURN_LOG(streamDesc != nullptr, "StreamDesc is nullptr");
+    std::unique_lock<std::shared_mutex> lock(switchStreamMapLock_);
+    switchStreamMap_[sessionId] = streamDesc;
+}
+
+void AudioPipeManager::RemoveSwitchStream(uint32_t sessionId)
+{
+    std::unique_lock<std::shared_mutex> lock(switchStreamMapLock_);
+    switchStreamMap_.erase(sessionId);
+}
+
+bool AudioPipeManager::IsSwitchStreamExist(uint32_t sessionId)
+{
+    std::shared_lock<std::shared_mutex> lock(switchStreamMapLock_);
+    return switchStreamMap_.count(sessionId) > 0;
+}
+
+void AudioPipeManager::AddSwitchStreams(std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamDescs)
+{
+    CHECK_AND_RETURN(!switchStreamMap_.empty());
+
+    std::shared_lock<std::shared_mutex> lock(switchStreamMapLock_);
+    std::unordered_set<uint32_t> existingSessionIds;
+    existingSessionIds.reserve(streamDescs.size());
+    for (auto &streamDesc : streamDescs) {
+        existingSessionIds.insert(streamDesc->sessionId_);
+    }
+
+    for (auto &[sessionId, streamDesc] : switchStreamMap_) {
+        CHECK_AND_CONTINUE(existingSessionIds.find(streamDesc->sessionId_) == existingSessionIds.end());
+        streamDescs.push_back(streamDesc);
+        existingSessionIds.insert(sessionId);
+    }
 }
 } // namespace AudioStandard
 } // namespace OHOS

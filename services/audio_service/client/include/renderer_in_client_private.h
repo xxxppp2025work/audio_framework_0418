@@ -234,6 +234,7 @@ public:
     const std::string GetBundleName() override;
     void SetBundleName(std::string &name) override;
 
+    bool ResetStaticPlayPosition() override;
 private:
     void RegisterTracker(const std::shared_ptr<AudioClientTracker> &proxyObj);
     void UpdateTracker(const std::string &updateCase);
@@ -324,8 +325,6 @@ private:
 
     void CheckOperations();
 
-    int32_t GetStaticBufferInfo(StaticBufferInfo &staticBufferInfo);
-
     void CheckFrozenStateInStaticMode();
 
     int32_t CallStartWhenInStandby();
@@ -333,6 +332,8 @@ private:
     void NotifyStopWaiting();
 
     void UpdateStopState();
+
+    void NotifyStreamSilentChange();
 private:
     AudioStreamType eStreamType_ = AudioStreamType::STREAM_DEFAULT;
     int32_t appUid_ = 0;
@@ -565,6 +566,8 @@ private:
     std::function<uid_t()> uidGetter_ = [] { return getuid(); };
 
     std::string bundleName = "";
+
+    std::atomic<bool> needNotifyStreamSilentChange_ = true;
 };
 
 class SpatializationStateChangeCallbackImpl : public AudioSpatializationStateChangeCallback {

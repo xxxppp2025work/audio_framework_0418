@@ -72,6 +72,7 @@ struct VolumeUpdateOption {
     bool mute = false;
     int32_t zoneId = 0;
     bool syncDegree = true;
+    bool hasCheckLoudVolume = false;
 };
 
 struct VolInfoForUpdateMute {
@@ -229,6 +230,12 @@ public:
 
     int32_t SetRingerMode(int32_t ringMode) override;
 
+    void SetLatestMuteStateForUid(int32_t uid, bool setMute);
+
+    int32_t SetSourceOutputStreamMuteByStreamId(int32_t sessionId, bool mute);
+
+    int32_t SetSourceOutputStreamMute(int32_t uid, bool mute);
+
 #ifdef FEATURE_DTMF_TONE
     int32_t GetSupportedTones(const std::string &countryCode, std::vector<int32_t> &throw_with_nested) override;
 
@@ -301,6 +308,8 @@ public:
     int32_t UnsetAudioManagerInterruptCallback(int32_t clientId) override;
 
     int32_t SetQueryClientTypeCallback(const sptr<IRemoteObject> &object) override;
+
+    int32_t SetAncoSourceOutputStreamMute(int32_t uid, bool setMute) override;
 
     int32_t SetQueryDeviceVolumeBehaviorCallback(const sptr<IRemoteObject> &object) override;
 
@@ -741,8 +750,8 @@ public:
     int32_t SetSystemVolumeDegree(int32_t streamType, int32_t volumeDegree, int32_t volumeFlag, int32_t uid) override;
     int32_t GetSystemVolumeDegree(int32_t streamType, int32_t uid, int32_t &volumeDegree) override;
     int32_t GetMinVolumeDegree(int32_t volumeType, int32_t deviceType, int32_t &volumeDegree) override;
+    int32_t UpdateSafeVolumeByStrMode() override;
     void HandleDataShareReadyEvent();
-    int32_t GetAudioSceneFromAllZones(int32_t &audioScene) override;
     int32_t SetCustomAudioMix(const std::string &zoneName, const std::vector<AudioZoneMix> &audioMixes) override;
 protected:
     void OnAddSystemAbility(int32_t systemAbilityId, const std::string &deviceId) override;
@@ -791,7 +800,7 @@ private:
     // for audio volume and mute status
     int32_t SetRingerModeInternal(AudioRingerMode inputRingerMode, bool hasUpdatedVolume = false);
     int32_t SetSystemVolumeLevelInternal(AudioStreamType streamType, int32_t volumeLevel,
-        bool isUpdateUi, int32_t zoneId = 0, bool syncDegree = true);
+        int32_t zoneId = 0, const VolumeUpdateOption &info = VolumeUpdateOption());
     int32_t SetAppVolumeLevelInternal(int32_t appUid, int32_t volumeLevel, bool isUpdateUi);
     int32_t SetAppVolumeMutedInternal(int32_t appUid, bool muted, bool isUpdateUi);
     int32_t SetAppRingMutedInternal(int32_t appUid, bool muted);
@@ -891,7 +900,6 @@ private:
 
     AudioEffectService &audioEffectService_;
     AudioAffinityManager &audioAffinityManager_;
-    AudioCapturerSession &audioCapturerSession_;
     AudioStateManager &audioStateManager_;
     AudioToneManager &audioToneManager_;
     AudioMicrophoneDescriptor &audioMicrophoneDescriptor_;
@@ -965,8 +973,9 @@ private:
     pid_t lastMicMuteSettingPid_ = 0;
     std::shared_ptr<AudioOsAccountInfo> accountObserver_ = nullptr;
 
+    int32_t micRefEnableState_ = 0;
     int32_t sessionIdByRemote_ = -1;
-    bool isUT_ = false;
+    bool isNeedPublished_ = false;
     bool isPublishCalled_ = false;
     sptr<IStandardAudioPolicyManagerListener> queryBundleNameListCallback_ = nullptr;
     bool isAlreadyRegisterCommonEventListener_ = false;

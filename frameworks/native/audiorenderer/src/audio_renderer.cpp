@@ -732,15 +732,7 @@ int32_t AudioRendererPrivate::SetParams(const AudioRendererParams params)
 
     isHWDecodingType_ = IsHWDecodingType(params.encodingType);
     rendererInfo_.audioFlag = isHWDecodingType_ ? AUDIO_OUTPUT_FLAG_HWDECODING : AUDIO_OUTPUT_FLAG_NORMAL;
-    if (params.encodingType == ENCODING_AUDIOVIVID) {
-        int32_t direct3DATestFlag = 0;
-        GetSysPara("persist.multimedia.3dadirecttest", direct3DATestFlag);
-        if (direct3DATestFlag == 1) {
-            rendererInfo_.audioFlag = AUDIO_OUTPUT_FLAG_3DA_DIRECT;
-        }
-        AUDIO_INFO_LOG("3DA Direct mode enabled for this audio vivid stream. flag: %{public}u",
-            rendererInfo_.audioFlag);
-    }
+
     ret = PrepareAudioStream(audioStreamParams, audioStreamType, streamClass, rendererInfo_.audioFlag);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_INVALID_PARAM, "PrepareAudioStream failed");
 
@@ -798,12 +790,6 @@ int32_t AudioRendererPrivate::PrepareAudioStream(AudioStreamParams &audioStreamP
     flag = isHWDecodingType_ ? AUDIO_OUTPUT_FLAG_HWDECODING : flag;
     UpdateAudioStreamParamsByStreamDescriptor(audioStreamParams, streamDesc);
 
-    int32_t direct3DATestFlag = 0;
-    GetSysPara("persist.multimedia.3dadirecttest", direct3DATestFlag);
-    if ((direct3DATestFlag == 1) && (audioStreamParams.encoding == ENCODING_AUDIOVIVID)) {
-        flag |= AUDIO_OUTPUT_FLAG_3DA_DIRECT;
-        AUDIO_INFO_LOG("3DA Direct mode re-applied to flag: %{public}u", flag);
-    }
     streamClass = DecideStreamClassAndUpdateRendererInfo(flag);
 
     if (audioStream_ == nullptr) {
@@ -2243,30 +2229,8 @@ bool AudioRendererPrivate::SetSwitchInfo(IAudioStream::SwitchInfo info, std::sha
     }
 
     // set callback
-    if ((info.renderPositionCb != nullptr) && (info.frameMarkPosition > 0)) {
-        audioStream->SetRendererPositionCallback(info.frameMarkPosition, info.renderPositionCb);
-    }
+    SetSwitchInfoCallbacks(info, audioStream);
 
-    if ((info.capturePositionCb != nullptr) && (info.frameMarkPosition > 0)) {
-        audioStream->SetCapturerPositionCallback(info.frameMarkPosition, info.capturePositionCb);
-    }
-
-    if ((info.renderPeriodPositionCb != nullptr) && (info.framePeriodNumber > 0)) {
-        audioStream->SetRendererPeriodPositionCallback(info.framePeriodNumber, info.renderPeriodPositionCb);
-    }
-
-    if ((info.capturePeriodPositionCb != nullptr) && (info.framePeriodNumber > 0)) {
-        audioStream->SetCapturerPeriodPositionCallback(info.framePeriodNumber, info.capturePeriodPositionCb);
-    }
-
-    if (info.rendererInfo.isStatic && info.staticBufferEventCallback != nullptr) {
-        audioStream->SetStaticBufferEventCallback(info.staticBufferEventCallback);
-    }
-
-    audioStream->SetStreamCallback(info.audioStreamCallback);
-    audioStream->SetRendererWriteCallback(info.rendererWriteCallback);
-
-    audioStream->SetRendererFirstFrameWritingCallback(info.rendererFirstFrameWritingCallback);
     audioStream->SetSwitchInfoTimestamp(info.lastFramePosAndTimePair, info.lastFramePosAndTimePairWithSpeed);
     return true;
 }
@@ -3226,6 +3190,36 @@ void AudioRendererPrivate::SetSwitchInfoInner(IAudioStream::SwitchInfo &info,
     }
 }
 
+void AudioRendererPrivate::SetSwitchInfoCallbacks(IAudioStream::SwitchInfo &info,
+    std::shared_ptr<IAudioStream> audioStream)
+{
+    if ((info.renderPositionCb != nullptr) && (info.frameMarkPosition > 0)) {
+        audioStream->SetRendererPositionCallback(info.frameMarkPosition, info.renderPositionCb);
+    }
+
+    if ((info.capturePositionCb != nullptr) && (info.frameMarkPosition > 0)) {
+        audioStream->SetCapturerPositionCallback(info.frameMarkPosition, info.capturePositionCb);
+    }
+
+    if ((info.renderPeriodPositionCb != nullptr) && (info.framePeriodNumber > 0)) {
+        audioStream->SetRendererPeriodPositionCallback(info.framePeriodNumber, info.renderPeriodPositionCb);
+    }
+
+    if ((info.capturePeriodPositionCb != nullptr) && (info.framePeriodNumber > 0)) {
+        audioStream->SetCapturerPeriodPositionCallback(info.framePeriodNumber, info.capturePeriodPositionCb);
+    }
+
+    if (info.rendererInfo.isStatic && info.staticBufferEventCallback != nullptr) {
+        audioStream->SetStaticBufferEventCallback(info.staticBufferEventCallback);
+        audioStream->SetStaticTriggerRecreateCallback([this]() {AsyncCheckAudioRenderer("StaticRecreate", false);});
+    }
+
+    audioStream->SetStreamCallback(info.audioStreamCallback);
+    audioStream->SetRendererWriteCallback(info.rendererWriteCallback);
+
+    audioStream->SetRendererFirstFrameWritingCallback(info.rendererFirstFrameWritingCallback);
+}
+
 int32_t AudioRendererPrivate::GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag) const
 {
     std::shared_lock lock(rendererMutex_);
@@ -3251,5 +3245,27 @@ int32_t AudioRendererPrivate::GetCurrentBackMuteStatus(bool &backMute)
     }
     return SUCCESS;
 }
+
+// Only can be used in static mode
+bool AudioRendererPrivate::ResetStaticPlayPosition()
+{
+    Trace trace("KeyAction AudioRenderer::ResetStaticPlayPosition" + std::to_string(sessionID_));
+    AUDIO_INFO_LOG("StreamClientState for Renderer::ResetStaticPlayPosition");
+
+    CHECK_AND_RETURN_RET_LOG(rendererInfo_.isStatic, false, "not in static mode");
+    std::unique_lock<std::shared_mutex> lock;
+    if (callbackLoopTid_ != gettid()) { // No need to add lock in callback thread to prevent deadlocks
+        lock = std::unique_lock<std::shared_mutex>(rendererMutex_);
+    }
+
+    CHECK_AND_RETURN_RET_LOG(audioStream_ != nullptr, false, "audio stream is null");
+    RendererState state = GetStatusInner();
+    CHECK_AND_RETURN_RET_LOG(state == RENDERER_RUNNING, false,
+        "ResetStaticPlayPosition failed. Illegal state:%{public}u", state);
+    CHECK_AND_RETURN_RET_LOG(!isSwitching_, false,
+        "ResetStaticPlayPosition failed. Switching state: %{public}d", isSwitching_);
+    return audioStream_->ResetStaticPlayPosition();
+}
+
 }  // namespace AudioStandard
 }  // namespace OHOS

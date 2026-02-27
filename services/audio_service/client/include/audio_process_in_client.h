@@ -69,7 +69,7 @@ public:
 
     virtual int32_t SaveUnderrunCallback(const std::shared_ptr<ClientUnderrunCallBack> &underrunCallback) = 0;
 
-    virtual int32_t GetBufferDesc(BufferDesc &bufDesc) const = 0;
+    virtual int32_t GetBufferDesc(BufferDesc &bufDesc) = 0;
 
     virtual int32_t Enqueue(const BufferDesc &bufDesc) = 0;
 
@@ -126,9 +126,9 @@ public:
 
     virtual void UpdateLatencyTimestamp(std::string &timestamp, bool isRenderer) = 0;
 
-    virtual int32_t SetDefaultOutputDevice(const DeviceType defaultOutputDevice, bool skipForce = false) = 0;
-
     virtual int32_t SetSilentModeAndMixWithOthers(bool on) = 0;
+
+    virtual int32_t SetDefaultOutputDevice(const DeviceType defaultOutputDevice, bool skipForce = false) = 0;
 
     virtual void GetRestoreInfo(RestoreInfo &restoreInfo) = 0;
     
@@ -156,7 +156,7 @@ public:
 
     virtual void GetKeepRunning(bool &keepRunning) = 0;
 
-    virtual int32_t GetStaticBufferInfo(StaticBufferInfo &staticBufferInfo) = 0;
+    virtual int32_t GetStaticPlayPosition(StaticBufferInfo &staticBufferInfo) = 0;
 
     virtual int32_t SetStaticBufferEventCallback(std::shared_ptr<StaticBufferEventCallback> callback) = 0;
 
@@ -170,6 +170,8 @@ public:
         const std::shared_ptr<AudioFirstFrameCallback> &callback) = 0;
 
     virtual void SetIsFirstFrame(bool value) = 0;
+
+    virtual int32_t ResetStaticPlayPosition() = 0; // Only can be used in static mode.
 };
 } // namespace AudioStandard
 } // namespace OHOS

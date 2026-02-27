@@ -196,7 +196,7 @@ int32_t ProAudioServiceAdapterImpl::SetDefaultSource(string name)
     Trace trace("SetDefaultSource:" + name);
     lock_guard<mutex> lock(lock_);
     IHpaeManager::GetHpaeManager().SetDefaultSource(name);
-    AUDIO_INFO_LOG("[%s]", name.c_str());
+    AUDIO_INFO_LOG("[%{public}s]", GetEncryptStr(name).c_str());
     return SUCCESS;
 }
 
@@ -246,10 +246,8 @@ int32_t ProAudioServiceAdapterImpl::SetLocalDefaultSink(std::string name)
 int32_t ProAudioServiceAdapterImpl::MoveSinkInputByIndexOrName(
     uint32_t sinkInputId, uint32_t sinkIndex, std::string sinkName)
 {
-    AUDIO_INFO_LOG("sinkInputId %{public}d, sinkIndex %{public}d, sinkName %s",
-        sinkInputId,
-        sinkIndex,
-        sinkName.c_str());
+    AUDIO_INFO_LOG("sinkInputId %{public}d, sinkIndex %{public}d, sinkName %{public}s",
+        sinkInputId, sinkIndex, GetEncryptStr(sinkName).c_str());
     AudioXCollie audioXCollie("ProAudioServiceAdapterImpl::MoveSinkInputByIndexOrName", HPAE_SERVICE_IMPL_TIMEOUT,
         [](void *) {
             AUDIO_ERR_LOG("[xcollie] MoveSinkInputByIndexOrName timeout");
@@ -306,6 +304,25 @@ int32_t ProAudioServiceAdapterImpl::SetSourceOutputMute(int32_t uid, bool setMut
     isFinishSetSourceOutputMute_ = false;
     SourceOutputMuteStreamSet_ = 0;
     IHpaeManager::GetHpaeManager().SetSourceOutputMute(uid, setMute);
+    bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
+        return isFinishSetSourceOutputMute_;  // will be true when got notified.
+    });
+    if (!stopWaiting) {
+        AUDIO_ERR_LOG("Timeout");
+        return ERROR;
+    }
+    AUDIO_INFO_LOG("Leave");
+    return SourceOutputMuteStreamSet_;
+}
+
+int32_t ProAudioServiceAdapterImpl::SetSourceOutputStreamMuteByStreamId(int32_t sessionId, bool setMute)
+{
+    AUDIO_INFO_LOG("sessionId %{public}d, setMute %{public}d", sessionId, setMute);
+    lock_guard<mutex> lock(lock_);
+    std::unique_lock<std::mutex> waitLock(callbackMutex_);
+    isFinishSetSourceOutputMute_ = false;
+    SourceOutputMuteStreamSet_ = 0;
+    IHpaeManager::GetHpaeManager().SetSourceOutputMuteByStreamId(sessionId, setMute);
     bool stopWaiting = callbackCV_.wait_for(waitLock, std::chrono::milliseconds(OPERATION_TIMEOUT_IN_MS), [this] {
         return isFinishSetSourceOutputMute_;  // will be true when got notified.
     });

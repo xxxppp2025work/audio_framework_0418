@@ -21,7 +21,6 @@
 #include "audio_source_strategy_parser.h"
 #include "audio_policy_utils.h"
 #include "audio_core_service.h"
-#include "audio_ec_manager.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B84
@@ -95,6 +94,11 @@ bool AudioPolicyConfigManager::Init(bool isRefresh)
     return ret;
 }
 
+void AudioPolicyConfigManager::SetEcEnableState(bool ecEnableState)
+{
+    ecEnableState_ = ecEnableState;
+}
+
 void AudioPolicyConfigManager::OnAudioPolicyConfigXmlParsingCompleted()
 {
     AUDIO_INFO_LOG("AdapterInfo num [%{public}zu]", audioPolicyConfig_.adapterInfoMap.size());
@@ -159,16 +163,6 @@ void AudioPolicyConfigManager::OnUpdateRouteSupport(bool isSupported)
     isUpdateRouteSupported_ = isSupported;
 }
 
-void AudioPolicyConfigManager::OnUpdateDefaultAdapter(bool isEnable)
-{
-    isDefaultAdapterEnable_ = isEnable;
-}
-
-bool AudioPolicyConfigManager::GetDefaultAdapterEnable()
-{
-    return isDefaultAdapterEnable_;
-}
-
 void AudioPolicyConfigManager::OnGlobalConfigsParsed(PolicyGlobalConfigs &globalConfigs)
 {
     globalConfigs_ = globalConfigs;
@@ -177,6 +171,11 @@ void AudioPolicyConfigManager::OnGlobalConfigsParsed(PolicyGlobalConfigs &global
 void AudioPolicyConfigManager::OnVoipConfigParsed(bool enableFastVoip)
 {
     enableFastVoip_ = enableFastVoip;
+}
+
+void AudioPolicyConfigManager::OnMultSupMode(bool supportMultSupMode)
+{
+    supportMultSupMode_ = supportMultSupMode;
 }
 
 void AudioPolicyConfigManager::OnUpdateAnahsSupport(std::string anahsShowType)
@@ -560,14 +559,14 @@ void AudioPolicyConfigManager::GetTargetSourceTypeAndMatchingFlag(SourceType sou
             break;
         case SOURCE_TYPE_VOICE_COMMUNICATION:
         case SOURCE_TYPE_VOICE_TRANSCRIPTION:
-            useMatchingPropInfo = AudioEcManager::GetInstance().GetEcFeatureEnable() ? false : true;
+            useMatchingPropInfo = ecEnableState_ ? false : true;
             break;
         case SOURCE_TYPE_VOICE_CALL:
             break;
         case SOURCE_TYPE_CAMCORDER:
             break;
         case SOURCE_TYPE_UNPROCESSED:
-            useMatchingPropInfo = AudioEcManager::GetInstance().GetEcFeatureEnable() ? false : true;
+            useMatchingPropInfo = ecEnableState_ ? false : true;
             break;
         default:
             break;
@@ -640,7 +639,7 @@ void AudioPolicyConfigManager::GetStreamPropInfoForRecord(
 
     CheckDynamicCapturerConfig(desc, info);
 
-    if (AudioEcManager::GetInstance().GetEcFeatureEnable()) {
+    if (ecEnableState_) {
         if (desc->newDeviceDescs_.front() != nullptr &&
             desc->newDeviceDescs_.front()->deviceType_ != DEVICE_TYPE_MIC &&
             info->channels_ == PC_MIC_CHANNEL_NUM) {
@@ -823,6 +822,11 @@ void AudioPolicyConfigManager::GetStreamPropInfo(std::shared_ptr<AudioStreamDesc
         !pipeIt->second->streamPropInfos_.empty()) {
         info = pipeIt->second->streamPropInfos_.front();
     } // if not match, choose first?
+}
+
+bool AudioPolicyConfigManager::GetSupportMultSupMode()
+{
+    return supportMultSupMode_;
 }
 
 void AudioPolicyConfigManager::UpdateStreamSampleInfo(std::shared_ptr<AudioStreamDescriptor> desc,
