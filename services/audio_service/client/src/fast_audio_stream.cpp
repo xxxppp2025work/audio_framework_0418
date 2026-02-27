@@ -85,10 +85,10 @@ void FastAudioStream::SetRendererInfo(const AudioRendererInfo &rendererInfo)
     rendererInfo_.samplingRate = static_cast<AudioSamplingRate>(streamInfo_.samplingRate);
 }
 
-void FastAudioStream::SetInMainThreadState(uint32_t sessionId, bool isInMainThread)
+int32_t FastAudioStream::SetInMainThreadState(bool isInMainThread)
 {
     AUDIO_ERR_LOG("Unsupported operation!");
-    return;
+    return ERR_NOT_SUPPORTED;
 }
 
 void FastAudioStream::GetRendererInfo(AudioRendererInfo &rendererInfo)
