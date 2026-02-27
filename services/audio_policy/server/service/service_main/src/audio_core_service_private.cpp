@@ -3651,7 +3651,11 @@ void AudioCoreService::GetFlagForUltraFastStream(
     DeviceType deviceType = streamDesc->newDeviceDescs_.front()->getType();
     if (ultraFastDevicesSet_.find(deviceType) == ultraFastDevicesSet_.end()) {
         AUDIO_INFO_LOG("Device type %{public}d is not support ultra fast mode", deviceType);
-        if (isCreateProcess || AudioPolicyUtils::GetInstance().GetSinkPortName(deviceType) != PRIMARY_SPEAKER) {
+        // Issue: Missing check for recreate triggered route reselection.
+        // Consequence: Every "device without primary ultra-fast support" will be forced to use normal route,
+        // in the presence of a 2.5ms stream.
+        // This needs further consideration.
+        if (AudioPolicyUtils::GetInstance().GetSinkPortName(deviceType) != PRIMARY_SPEAKER) {
             streamDesc->SetAudioFlag(GetFlagForMmapStream(streamDesc));
         } else {
             streamDesc->SetForcedNormalBool(true);

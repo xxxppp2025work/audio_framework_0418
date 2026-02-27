@@ -603,7 +603,7 @@ void AudioProcessInClientInner::SetPreferredFrameSize(int32_t frameSize, bool is
     size_t count = static_cast<size_t>(frameSize) / spanSizeInFrame_;
     size_t rest = static_cast<size_t>(frameSize) % spanSizeInFrame_;
     if (tmp <= originalSpanSizeInFrame) {
-        if (processConfig_.ultraFastFlag & ULTRA_REQUESTED && isRecreate) {
+        if (processConfig_.rendererInfo.originalFlag == AUDIO_FLAG_ULTRA_FAST && isRecreate) {
             clientSpanSizeInFrame_ = tmp;
         } else {
             clientSpanSizeInFrame_ = originalSpanSizeInFrame;
