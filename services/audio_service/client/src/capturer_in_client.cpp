@@ -1994,11 +1994,10 @@ bool CapturerInClientInner::ResetStaticPlayPosition()
     return false;
 }
 
-void CapturerInClientInner::SetInMainThreadState(uint32_t sessionId, bool isInMainThread)
+int32_t CapturerInClientInner::SetInMainThreadState(bool isInMainThread)
 {
-    sptr<IStandardAudioService> gasp = CapturerInClientInner::GetAudioServerProxy();
-    CHECK_AND_RETURN_LOG(gasp != nullptr, "SetInMainThreadState failed to get AudioServerProxy");
-    gasp->SetInMainThreadState(sessionId, isInMainThread);
+    CHECK_AND_RETURN_RET_LOG(ipcStream_ != nullptr, ERR_ILLEGAL_STATE, "IpcStream is nullptr");
+    return ipcStream_->SetInMainThreadState(isInMainThread);
 }
 } // namespace AudioStandard
 } // namespace OHOS
