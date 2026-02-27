@@ -163,6 +163,11 @@ public:
             (rendererInfo_.streamUsage == STREAM_USAGE_AUDIOBOOK);
     }
 
+    AudioSamplingRate GetSamplingRate() const
+    {
+        return streamInfo_.samplingRate;
+    }
+
     // Route funcs above
     uint32_t GetRoute() const
     {
@@ -229,6 +234,16 @@ public:
     bool IsNoRunningOffload() const
     {
         return IsRouteOffload() && !IsRunning();
+    }
+
+    bool IsRunningOffload() const
+    {
+        return IsRouteOffload() && IsRunning();
+    }
+
+    bool IsMultiChannelStream() const
+    {
+        return streamInfo_.channels > AudioChannel::STEREO;
     }
 
     void ResetToNormalRoute(bool updateRoute);
