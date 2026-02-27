@@ -554,7 +554,7 @@ int32_t RendererInServer::GetStandbyStatus(bool &isStandby, int64_t &enterStandb
 
 void RendererInServer::HandleOperationFlushed()
 {
-    switch (status_) {
+    switch (status_.load()) {
         case I_STATUS_FLUSHING_WHEN_STARTED:
             status_ = I_STATUS_STARTED;
             break;
@@ -2638,7 +2638,7 @@ int32_t RendererInServer::SetAudioHapticsSyncId(int32_t audioHapticsSyncId)
 
 void RendererInServer::UpdateLatestForWorkgroup(float systemVolume)
 {
-    latestForWorkgroup_.status = status_;
+    latestForWorkgroup_.status = status_.load();
     latestForWorkgroup_.isInSilentState = isInSilentState_;
     latestForWorkgroup_.silentModeAndMixWithOthers = silentModeAndMixWithOthers_.load();
     latestForWorkgroup_.lastWriteStandbyEnableStatus = lastWriteStandbyEnableStatus_;
