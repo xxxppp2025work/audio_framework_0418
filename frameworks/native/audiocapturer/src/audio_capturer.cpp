@@ -2081,11 +2081,13 @@ int32_t AudioCapturerPrivate::StartPlaybackCapture()
     return currentStream->RequestUserPrivacyAuthority(sessionID_);
 }
 
-void AudioCapturerPrivate::SetInMainThreadState(bool isInMainThread)
+int32_t AudioCapturerPrivate::SetInMainThreadState(bool isInMainThread)
 {
-    std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
-    CHECK_AND_RETURN_LOG(currentStream != nullptr, "audioStream_ is nullptr");
-    currentStream->SetInMainThreadState(sessionID_, isInMainThread);
+    CHECK_AND_RETURN_RET_LOG(audioStream_ != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    if (!isFirstTimeSetMainThreadState_) {
+        return ERROR_ILLEGAL_STATE;
+    }
+    return audioStream_->SetInMainThreadState(isInMainThread);
 }
 }  // namespace AudioStandard
 }  // namespace OHOS
