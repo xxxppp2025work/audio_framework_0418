@@ -4421,7 +4421,6 @@ HWTEST_F(AudioCoreServicePrivateTest, GetFlagForUltraFastStream_006, TestSize.Le
     ASSERT_NE(audioCoreService, nullptr);
     audioCoreService->isSupportUltraFast_ = true;
     audioCoreService->supportUltraFastBundleSet_.insert("test.bundle.name");
-    audioCoreService->ultraFastDevicesSet_.insert(DEVICE_TYPE_SPEAKER);
 
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     ASSERT_NE(streamDesc, nullptr);
@@ -4490,8 +4489,9 @@ HWTEST_F(AudioCoreServicePrivateTest, DecidedAudioFlagForStreams_002, TestSize.L
 
     std::vector<std::shared_ptr<AudioStreamDescriptor>> streamDescs;
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    int32_t ultraFastFlag = 11;
     streamDesc->sessionId_ = 1001;
-    streamDesc->SetAudioFlag(AUDIO_FLAG_ULTRA_FAST);
+    streamDesc->SetAudioFlag(ultraFastFlag);
     streamDescs.push_back(streamDesc);
 
     audioCoreService->DecidedAudioFlagForStreams(streamDescs);
@@ -4510,14 +4510,15 @@ HWTEST_F(AudioCoreServicePrivateTest, DecidedAudioFlagForStreams_003, TestSize.L
 
     std::vector<std::shared_ptr<AudioStreamDescriptor>> streamDescs;
     std::shared_ptr<AudioStreamDescriptor> streamDesc1 = std::make_shared<AudioStreamDescriptor>();
+    int32_t ultraFastFlag = 11;
     streamDesc1->sessionId_ = 1001;
-    streamDesc1->SetAudioFlag(AUDIO_FLAG_ULTRA_FAST);
+    streamDesc1->SetAudioFlag(ultraFastFlag);
     streamDesc1->SetForcedNormalBool(true);
     streamDescs.push_back(streamDesc1);
 
     std::shared_ptr<AudioStreamDescriptor> streamDesc2 = std::make_shared<AudioStreamDescriptor>();
     streamDesc2->sessionId_ = 1002;
-    streamDesc2->SetAudioFlag(AUDIO_FLAG_ULTRA_FAST);
+    streamDesc2->SetAudioFlag(ultraFastFlag);
     streamDescs.push_back(streamDesc2);
 
     audioCoreService->DecidedAudioFlagForStreams(streamDescs);
