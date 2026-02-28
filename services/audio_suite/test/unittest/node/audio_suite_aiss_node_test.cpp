@@ -99,4 +99,16 @@ namespace {
         int32_t ret = impl->DeInit();
         EXPECT_EQ(ret, SUCCESS);
     }
+
+    HWTEST_F(AudioSuiteAissNodeTest, AudioSuiteAissNodeInitTest, TestSize.Level0)
+    {
+        auto node = std::make_shared<AudioSuiteAissNode>();
+        node->isInit_ = true;
+        int32_t ret = node->Init();
+        EXPECT_EQ(ret, SUCCESS);
+
+        node->DeInit();
+        ret = node->Init();
+        EXPECT_EQ(ret, SUCCESS);
+    }
 }

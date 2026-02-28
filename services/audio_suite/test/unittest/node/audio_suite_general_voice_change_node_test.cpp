@@ -201,13 +201,25 @@ HWTEST_F(AudioSuiteGeneralVoiceChangeNodeTest, AudioSuiteGeneralVoiceChangeNodeG
     std::string name = "AudioGeneralVoiceChangeType";
     int32_t ret = node->GetOptions(name, value);
     EXPECT_EQ(ret, ERROR);
- 
+  
     ret = node->SetOptions(name, value);
     EXPECT_EQ(ret, SUCCESS);
- 
+  
     std::string getValue;
     ret = node->GetOptions(name, getValue);
     EXPECT_EQ(getValue, value);
+}
+
+HWTEST_F(AudioSuiteGeneralVoiceChangeNodeTest, AudioSuiteGeneralVoiceChangeNodeInitTest, TestSize.Level0)
+{
+    auto node = std::make_shared<AudioSuiteGeneralVoiceChangeNode>();
+    node->isInit_ = true;
+    int32_t ret = node->Init();
+    EXPECT_EQ(ret, ERROR);
+
+    node->isInit_ = false;
+    ret = node->Init();
+    EXPECT_EQ(ret, SUCCESS);
 }
 
 }  // namespace

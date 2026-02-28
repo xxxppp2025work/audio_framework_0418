@@ -60,6 +60,18 @@ HWTEST_F(AudioSuiteNrNodeUnitTest, TestInitAndDeinit, TestSize.Level0)
     EXPECT_EQ(node->DeInit(), SUCCESS);
 }
 
+HWTEST_F(AudioSuiteNrNodeUnitTest, AudioSuiteNrNodeInitTest, TestSize.Level0)
+{
+    auto node = std::make_shared<AudioSuiteNrNode>();
+    node->isInit_ = true;
+    int32_t ret = node->Init();
+    EXPECT_EQ(ret, ERROR);
+
+    node->isInit_ = false;
+    ret = node->Init();
+    EXPECT_EQ(ret, SUCCESS);
+}
+
 
 HWTEST_F(AudioSuiteNrNodeUnitTest, TestSignalProcess_normal, TestSize.Level0)
 {
