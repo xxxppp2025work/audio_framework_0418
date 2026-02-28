@@ -665,7 +665,7 @@ void AudioPolicyServer::TriggerMuteCheck()
 void AudioPolicyServer::GetActiveAudioInterruptZone(int32_t &zoneId, AudioStreamType &streamType)
 {
     if (zoneId != 0) {
-        streamType = GetCurrentStreamInFocus(zoneId);
+        streamType = GetCurrentStreamInFocus(zoneId); 
         return;
     }
     AudioZoneService::GetInstance().GetActiveAudioInterruptZone(zoneId, streamType);
