@@ -690,3 +690,19 @@ HWTEST_F(OHAudioConverterTest, OH_AudioConverter_Process_021, TestSize.Level0)
     
     OH_AudioConverter_Destroy(converter);
 }
+
+
+
+if (cachedSize % inputBytesPerFrame != 0) {
+        if (inputFinished_) {
+            int32_t paddingSize = inputBytesPerFrame - (cachedSize % inputBytesPerFrame);
+            cachedInputData_.insert(cachedInputData_.end(), paddingSize, 0);
+            cachedSize = static_cast<int32_t>(cachedInputData_.size());
+            AUDIO_DEBUG_LOG("Process: padding %d bytes to align frame, cachedSize=%d, frameSize=%d",
+                          paddingSize, cachedSize, inputBytesPerFrame);
+        } else {
+            AUDIO_DEBUG_LOG("Process: cached data not aligned, cachedSize=%d, frameSize=%d",
+                          cachedSize, inputBytesPerFrame);
+            return AUDIOCONVERTER_SUCCESS;
+        }
+    }
