@@ -706,3 +706,35 @@ if (cachedSize % inputBytesPerFrame != 0) {
             return AUDIOCONVERTER_SUCCESS;
         }
     }
+
+
+OH_AudioConverter_Result OHAudioConverter::WrapInputData(
+    void* audioData, 
+    int32_t audioDataSize, 
+    bool finished,
+    AudioSuite::AudioSuitePcmBuffer& buffer)
+{
+    if (finished || audioDataSize == 0) {
+        AUDIO_INFO_LOG("OHAudioConverter::WrapInputDatafinished");
+        return AUDIOCONVERTER_SUCCESS;
+    }
+
+    AUDIO_INFO_LOG("OHAudioConverter::WrapInputData549");
+    
+    AudioSuite::PcmBufferFormat formatInfo;
+    formatInfo.sampleRate = inputFormat_.sampleRate;
+    formatInfo.channelCount = inputFormat_.channelCount;
+    formatInfo.channelLayout = inputFormat_.channelLayout;
+    formatInfo.sampleFormat = inputFormat_.sampleFormat;
+
+    int32_t duration_ms = (audioDataSize * 1000) / (formatInfo.sampleRate * formatInfo.channelCount *
+                                                       AudioSuiteUtil::GetSampleSize(formatInfo.sampleFormat));
+    buffer.ResizePcmBuffer(formatInfo, duration_ms);  //需要将从用户处获取的数据存储到pcmbuffer中，用于后续处理，需要将buffer处理成从用户处读取到的数据长度，该数据长度需要满足格式转换要求
+    buffer.ResizePcmBuffer(audioDataSize);
+
+    if (buffer.GetPcmData() != nullptr && audioData != nullptr) {
+        memcpy_s(buffer.GetPcmData(), audioDataSize, audioData, audioDataSize);
+    }
+    
+    return AUDIOCONVERTER_SUCCESS;
+}
