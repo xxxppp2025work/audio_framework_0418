@@ -198,6 +198,7 @@ public:
         if (currentPos_ >= buffer_.size()) {
             *finished = true;
             return 0;
+;
         }
 
         size_t copySize = std::min(static_cast<size_t>(audioDataSize), buffer_.size() - currentPos_);
@@ -219,6 +220,12 @@ public:
 private:
     size_t currentPos_ = 0;
     std::vector<uint8_t> buffer_;
+};
+
+class AudioOutputNodeTestHelper : public AudioOutputNode {
+public:
+    using AudioOutputNode::AudioOutputNode;
+    int32_t GetPreNodeOutputNum() const { return preNodeOutputNum_; }
 };
 
 static void CompareOutputWithReference(const std::string &outputFilePath, const std::string &compareFilePath)
@@ -514,6 +521,41 @@ HWTEST_F(AudioSuiteOutputNodeTest, SetAudioNodeFormat_001, TestSize.Level0)
     format.rate = AudioSamplingRate::SAMPLE_RATE_11025;
     outputNode->SetAudioNodeFormat(format);
     EXPECT_EQ(outputNode->needDataLength_, 40);
+}
+
+HWTEST_F(AudioSuiteOutputNodeTest, Connect_AudioSeparationNode, TestSize.Level0)
+{
+    AudioFormat outformat = {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_44100};
+    std::shared_ptr<AudioOutputNode> outputNode = std::make_shared<AudioOutputNode>(outformat);
+    EXPECT_NE(outputNode, nullptr);
+    outputNode->Init();
+
+    AudioFormat informat = {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_44100};
+    std::shared_ptr<AudioSuiteProcessNode> inputNode = 
+        std::make_shared<AudioSuiteProcessNode>(NODE_TYPE_AUDIO_SEPARATION, informat);
+    EXPECT_NE(inputNode, nullptr);
+    inputNode->Init();
+
+    auto ret = outputNode->Connect(inputNode);
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_EQ(outputNode->preNodeOutputNum_, AUDIO_SEPARATION_NODE_OUTPUT_NUM);
+}
+
+HWTEST_F(AudioSuiteOutputNodeTest, DoProcess_NullDataInOutputs, TestSize.Level0)
+{
+    AudioFormat outformat = {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_44100};
+    std::shared_ptr<AudioOutputNode> outputNode = std::make_shared<AudioOutputNode>(outformat);
+    EXPECT_NE(outputNode, nullptr);
+    outputNode->Init();
+
+    AudioFormat informat = {{CH_LAYOUT_STEREO, 2}, SAMPLE_F32LE, SAMPLE_RATE_44100};
+    std::shared_ptr<AudioInputNode> inputNode = std::make_shared<AudioInputNode>(informat);
+    EXPECT_NE(inputNode, nullptr);
+    inputNode->Init();
+
+    outputNode->Connect(inputNode);
+    auto ret = outputNode->DoProcess(NEED_DATA_LENGTH);
+    EXPECT_EQ(ret, ERROR);
 }
 
 }  // namespace AudioSuite

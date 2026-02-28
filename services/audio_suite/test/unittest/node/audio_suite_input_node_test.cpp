@@ -252,4 +252,46 @@ HWTEST_F(AudioSuiteInputNodeTest, AudioSuiteInputNodeDoProcess_001, TestSize.Lev
     EXPECT_EQ(ret, SUCCESS);
 }
 
+HWTEST_F(AudioSuiteInputNodeTest, AudioSuiteInputNodeInitFormatConverters_001, TestSize.Level0)
+{
+    AudioFormat audioFormat = GetTestAudioFormat();
+    std::shared_ptr<AudioInputNode> inputNode = std::make_shared<AudioInputNode>(audioFormat);
+    EXPECT_NE(inputNode, nullptr);
+    inputNode->Init();
+    EXPECT_EQ(inputNode->formatConverters_.size(), 1);
+}
+
+HWTEST_F(AudioSuiteInputNodeTest, AudioSuiteInputNodeGetDataFromUser_005, TestSize.Level0)
+{
+    AudioFormat audioFormat = GetTestAudioFormat();
+    std::shared_ptr<AudioInputNode> inputNode = std::make_shared<AudioInputNode>(audioFormat);
+    EXPECT_NE(inputNode, nullptr);
+    auto ret = inputNode->Init();
+    ASSERT_EQ(ret, SUCCESS);
+    
+    std::shared_ptr<SuiteInputNodeRequestDataCallBackTest> testCallback =
+        std::make_shared<SuiteInputNodeRequestDataCallBackTest>();
+    ret = inputNode->SetRequestDataCallback(testCallback);
+    EXPECT_EQ(ret, SUCCESS);
+
+    inputNode->formatConverters_.clear();
+    ret = inputNode->GetDataFromUser();
+    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+}
+
+HWTEST_F(AudioSuiteInputNodeTest, AudioSuiteInputNodeGeneratePushBuffer_002, TestSize.Level0)
+{
+    AudioFormat audioFormat = GetTestAudioFormat();
+    std::shared_ptr<AudioInputNode> inputNode = std::make_shared<AudioInputNode>(audioFormat);
+    EXPECT_NE(inputNode, nullptr);
+    inputNode->Init();
+    inputNode->cachedBuffer_.ResizeBuffer(10);
+    std::vector<uint8_t> data(10);
+    inputNode->cachedBuffer_.PushData(data.data(), 10);
+    inputNode->SetAudioNodeDataFinishedFlag(true);
+    auto ret = inputNode->GeneratePushBuffer();
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_EQ(inputNode->outputData_.size(), 1);
+}
+
 }
