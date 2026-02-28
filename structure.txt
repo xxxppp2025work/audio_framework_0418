@@ -1,0 +1,210 @@
+# 代码重构设计文档
+
+## 任务概述
+重构A2DP音频参数的处理逻辑，简化参数传递路径，删除中间参数a2dpParam_
+
+## 涉及文件
+1. services/audio_service/server/src/audio_server.cpp
+2. services/audio_service/server/include/audio_server.h
+3. frameworks/native/hdiadapter_new/include/manager/hdi_adapter_manager.h
+4. frameworks/native/hdiadapter_new/manager/hdi_adapter_manager.cpp
+5. frameworks/native/hdiadapter_new/include/sink/bluetooth_audio_render_sink.h
+6. frameworks/native/hdiadapter_new/sink/bluetooth_audio_render_sink.cpp
+
+## 重构目标
+
+### 目标1: 提炼函数 CheckAndPreStoreA2dpParam
+
+**位置**: audio_server.cpp
+
+**原代码** (SetA2dpAudioParameter函数中，第933-938行):
+```cpp
+if (btSink == nullptr || !btSink->IsInited()) {
+    AUDIO_WARNING_LOG("has no valid sink, need preStore a2dpParam.");
+    HdiAdapterManager::GetInstance().
+        UpdateSinkPrestoreInfo<std::pair<AudioParamKey, std::pair<std::string, std::string>>>(
+        PRESTORE_INFO_AUDIO_BT_PARAM, {parmKey, {"", renderValue}});
+    return;
+}
+```
+
+**新函数定义**:
+```cpp
+// 返回值: true表示sink有效且已初始化，false表示需要preStore
+bool AudioServer::CheckAndPreStoreA2dpParam(std::shared_ptr<IAudioRenderSink> btSink,
+    AudioParamKey parmKey, const std::string &renderValue)
+{
+    if (btSink == nullptr || !btSink->IsInited()) {
+        AUDIO_WARNING_LOG("has no valid sink, need preStore a2dpParam.");
+        HdiAdapterManager::GetInstance().
+            UpdateSinkPrestoreInfo<std::pair<AudioParamKey, std::pair<std::string, std::string>>>(
+            PRESTORE_INFO_AUDIO_BT_PARAM, {parmKey, {"", renderValue}});
+        return false;
+    }
+    return true;
+}
+```
+
+**函数声明位置**: audio_server.h
+
+**修改后的SetA2dpAudioParameter函数**:
+```cpp
+void AudioServer::SetA2dpAudioParameter(const std::string &renderValue)
+{
+    std::lock_guard<std::mutex> lock(setA2dpParamMutex_);
+    auto parmKey = AudioParamKey::A2DP_SUSPEND_STATE;
+    std::shared_ptr<IAudioRenderSink> btSink = GetSinkByProp(HDI_ID_TYPE_BLUETOOTH);
+    CHECK_AND_RETURN(CheckAndPreStoreA2dpParam(btSink, parmKey, renderValue));
+    btSink->SetAudioParameter(parmKey, "", renderValue);
+
+    if (AudioService::GetInstance()->HasBluetoothEndpoint()) {
+        std::shared_ptr<IAudioRenderSink> btFastSink = GetSinkByProp(HDI_ID_TYPE_BLUETOOTH, HDI_ID_INFO_MMAP);
+        CHECK_AND_RETURN_LOG(btFastSink != nullptr, "has no valid fast sink");
+        btFastSink->SetAudioParameter(parmKey, "", renderValue);
+        AUDIO_INFO_LOG("HasBlueToothEndpoint");
+    }
+}
+```
+
+### 目标2: 删除a2dpParam_中间参数
+
+**位置**: bluetooth_audio_render_sink
+
+**原流程**:
+1. SetA2dpAudioParameter -> UpdateSinkPrestoreInfo保存参数
+2. GetRenderSink时 -> DoSetSinkPrestoreInfo -> SetBluetoothSinkParam设置到a2dpParam_
+3. Init函数调用 -> SetA2dpCacheParam从a2dpParam_设置到HAL
+
+**新流程**:
+1. SetA2dpAudioParameter -> UpdateSinkPrestoreInfo保存参数
+2. Init函数 -> 直接从HdiAdapterManager获取参数并设置到HAL
+
+**修改项**:
+
+1. **bluetooth_audio_render_sink.h**:
+   - 删除SetBluetoothSinkParam函数声明 (第75行)
+   - 删除a2dpParam_成员变量 (第186行)
+   - 删除A2dpParam结构体定义 (第175-184行)
+   - 删除SetA2dpCacheParam函数声明 (第98行)
+
+2. **bluetooth_audio_render_sink.cpp**:
+   - 删除SetBluetoothSinkParam函数实现 (第921-928行)
+   - 删除SetA2dpCacheParam函数实现 (第930-937行)
+   - 修改Init函数，删除SetA2dpCacheParam调用 (第80行)
+   - 在Init函数中添加新逻辑，直接从HdiAdapterManager获取参数并设置
+
+3. **hdi_adapter_manager.h**:
+   - 添加GetSinkPrestoreInfo模板函数声明
+
+4. **hdi_adapter_manager.cpp**:
+   - 实现GetSinkPrestoreInfo模板函数
+
+**新增GetSinkPrestoreInfo函数**:
+
+```cpp
+// hdi_adapter_manager.h
+template<typename T>
+int32_t GetSinkPrestoreInfo(const std::string infoKey, T &info)
+{
+    return sinkPrestoreInfo_.Get(infoKey, info);
+}
+
+// 或者在DoSetSinkPrestoreInfo中添加获取参数的逻辑并直接调用
+```
+
+**修改后的bluetooth_audio_render_sink.cpp Init函数**:
+
+```cpp
+int32_t BluetoothAudioRenderSink::Init(const IAudioSinkAttr &attr)
+{
+    std::lock_guard<std::mutex> lock(sinkMutex_);
+    if (sinkInited_ && IsValidState()) {
+        AUDIO_WARNING_LOG("sink already inited");
+        ++sinkInitCount_;
+        return SUCCESS;
+    }
+
+    AUDIO_INFO_LOG("%{public}s in", logTypeTag_.c_str());
+    logMode_ = system::GetIntParameter("persist.multimedia.audiolog.switch", 0);
+    logUtilsTag_ = "A2dpSink";
+
+    attr_ = attr;
+    audioSampleFormat_ = attr_.format;
+    if (isBluetoothLowLatency_ && attr.format == SAMPLE_S32LE) {
+        AUDIO_WARNING_LOG("Format shoule not be s32 for bluetooth");
+        return ERR_NOT_SUPPORTED;
+    }
+    int32_t ret = InitRender();
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ret);
+
+    // 新增：直接从HdiAdapterManager获取A2DP参数并设置
+    std::pair<AudioParamKey, std::pair<std::string, std::string>> a2dpParam = {AudioParamKey::NONE, {"", ""}};
+    HdiAdapterManager &manager = HdiAdapterManager::GetInstance();
+    ret = manager.sinkPrestoreInfo_.Get(PRESTORE_INFO_AUDIO_BT_PARAM, a2dpParam);
+    if (ret == SUCCESS && !a2dpParam.first == AudioParamKey::NONE && !a2dpParam.second.second.empty()) {
+        SetAudioParameterInner(a2dpParam.second.second);
+        manager.sinkPrestoreInfo_.Erase(PRESTORE_INFO_AUDIO_BT_PARAM);
+        AUDIO_INFO_LOG("Set a2dpParam %{public}s SUCCESS", a2dpParam.second.second.c_str());
+    }
+
+    InitLatencyMeasurement();
+    sinkInited_ = true;
+    ++sinkInitCount_;
+    started_ = false;
+    DeviceType device = (halName_ == HDI_ID_INFO_HEARING_AID ? DEVICE_TYPE_HEARING_AID : DEVICE_TYPE_BLUETOOTH_A2DP);
+    InitPipeInfo(hdiRenderId_,
+        (halName_ == HDI_ID_INFO_HEARING_AID ? HDI_ADAPTER_TYPE_HEARING_AID : HDI_ADAPTER_TYPE_A2DP),
+        (isBluetoothLowLatency_ ? AUDIO_OUTPUT_FLAG_FAST : AUDIO_OUTPUT_FLAG_NORMAL),
+        { device });
+    return SUCCESS;
+}
+```
+
+**修改DoSetSinkPrestoreInfo函数**:
+
+```cpp
+// hdi_adapter_manager.cpp
+void HdiAdapterManager::DoSetSinkPrestoreInfo(std::shared_ptr<IAudioRenderSink> sink, uint32_t type)
+{
+    float audioBalance = 0.0;
+    int32_t ret = sinkPrestoreInfo_.Get(PRESTORE_INFO_AUDIO_BALANCE, audioBalance);
+    if (ret == SUCCESS) {
+        sink->SetAudioBalanceValue(audioBalance);
+    } else {
+        AUDIO_WARNING_LOG("get %{public}s fail", PRESTORE_INFO_AUDIO_BALANCE);
+    }
+
+    bool audioMono = false;
+    ret = sinkPrestoreInfo_.Get(PRESTORE_INFO_AUDIO_MONO, audioMono);
+    if (ret == SUCCESS) {
+        sink->SetAudioMonoState(audioMono);
+    } else {
+        AUDIO_WARNING_LOG("get %{public}s fail", PRESTORE_INFO_AUDIO_MONO);
+    }
+
+    // 删除A2DP参数的处理逻辑，因为现在在Init中直接获取
+    // std::pair<AudioParamKey, std::pair<std::string, std::string>> param = {AudioParamKey::NONE, {"", ""}};
+    // ret = sinkPrestoreInfo_.Get(PRESTORE_INFO_AUDIO_BT_PARAM, param);
+    // if (ret == SUCCESS && type == HDI_ID_TYPE_BLUETOOTH) {
+    //     sink->SetBluetoothSinkParam(param.first, param.second.first, param.second.second);
+    //     AUDIO_INFO_LOG("Set AudioParamKey %{public}u, condition %{public}s, value %{public}s",
+    //         param.first, param.second.first.c_str(), param.second.second.c_str());
+    //     sinkPrestoreInfo_.Erase(PRESTORE_INFO_AUDIO_BT_PARAM);
+    //     AUDIO_INFO_LOG("SetBluetoothSinkParam SUCCESS");
+    // }
+}
+```
+
+## 注意事项
+
+1. 保持逻辑不变：重构后的行为应与原代码完全一致
+2. 保持代码风格一致：遵循现有代码的命名规范和格式
+3. 确保编译通过：所有修改需要能够编译成功
+4. CHECK_AND_RETURN宏：用于检查条件并在失败时返回
+5. sinkPrestoreInfo_是private成员，在BluetoothAudioRenderSink中需要通过HdiAdapterManager的公有接口访问
+
+## 编译验证
+修改完成后，需要：
+1. 确保所有文件编译通过
+2. 运行相关单元测试
+3. 验证A2DP音频参数设置功能正常工作
