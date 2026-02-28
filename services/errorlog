@@ -738,3 +738,40 @@ OH_AudioConverter_Result OHAudioConverter::WrapInputData(
     
     return AUDIOCONVERTER_SUCCESS;
 }
+
+
+OH_AudioConverter_Result OHAudioConverter::WrapInputData(
+    void* audioData, 
+    int32_t audioDataSize, 
+    bool finished,
+    AudioSuite::AudioSuitePcmBuffer& buffer)
+{
+    if (finished && audioDataSize == 0) {
+        return AUDIOCONVERTER_SUCCESS;
+    }
+    
+    AudioSuite::PcmBufferFormat formatInfo;
+    formatInfo.sampleRate = inputFormat_.sampleRate;
+    formatInfo.channelCount = inputFormat_.channelCount;
+    formatInfo.channelLayout = inputFormat_.channelLayout;
+    formatInfo.sampleFormat = inputFormat_.sampleFormat;
+    
+    int32_t sampleSize = AudioSuiteUtil::GetSampleSize(inputFormat_.sampleFormat);
+    int32_t bytesPerFrame = inputFormat_.channelCount * sampleSize;
+    
+    if (bytesPerFrame == 0 || inputFormat_.sampleRate == 0) {
+        AUDIO_ERR_LOG("WrapInputData failed: invalid format, bytesPerFrame=%d, sampleRate=%d",
+                      bytesPerFrame, inputFormat_.sampleRate);
+        return AUDIOCONVERTER_ERROR_INVALID_PARAM;
+    }
+    
+    int32_t dataDuration_ms = audioDataSize * 1000 / (inputFormat_.sampleRate * bytesPerFrame);
+    buffer.ResizePcmBuffer(formatInfo, dataDuration_ms);
+    
+    if (buffer.GetPcmData() != nullptr && audioData != nullptr) {
+        int32_t bufferSize = buffer.GetDataSize();
+        memcpy_s(buffer.GetPcmData(), bufferSize, audioData, audioDataSize);
+    }
+    
+    return AUDIOCONVERTER_SUCCESS;
+}
