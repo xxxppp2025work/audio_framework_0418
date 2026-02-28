@@ -185,6 +185,7 @@ private:
     std::atomic<bool> muteState_ = false;
     std::string address_ = "";
     std::unordered_map<DeviceType, uint16_t> dmDeviceTypeMap_;
+    uint32_t routeFlag_ = 0;
 
     std::shared_ptr<AudioCapturerSourceClock> audioSrcClock_ = nullptr;
     static const std::unordered_map<std::string, AudioInputType> audioInputTypeMap_;
