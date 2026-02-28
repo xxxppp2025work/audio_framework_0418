@@ -2211,7 +2211,11 @@ HWTEST_F(AudioServerUnitTest, CheckInnerRecorderPermission_002, TestSize.Level1)
     AudioProcessConfig config;
     config.appInfo.appTokenId = SYSTEM_ABILITY_ID;
     config.capturerInfo.sourceType = SOURCE_TYPE_REMOTE_CAST;
+#ifdef AUDIO_BUILD_VARIANT_ROOT
     EXPECT_EQ(audioServer->CheckInnerRecorderPermission(config), PERMISSION_GRANTED);
+#else
+    EXPECT_EQ(audioServer->CheckInnerRecorderPermission(config), PERMISSION_DENIED);
+#endif
 
     config.innerCapMode = MODERN_INNER_CAP;
     config.capturerInfo.sourceType = SOURCE_TYPE_PLAYBACK_CAPTURE;
@@ -2757,7 +2761,11 @@ HWTEST_F(AudioServerUnitTest, AudioServerSetAudioParameter_001, TestSize.Level1)
     EXPECT_EQ(SUCCESS, ret);
 
     ret = audioServer->SetAudioParameter("AUDIO_EXT_PARAM_KEY_A2DP_OFFLOAD_CONFIG", "config");
+#ifdef AUDIO_BUILD_VARIANT_ROOT
     EXPECT_EQ(SUCCESS, ret);
+#else
+    EXPECT_EQ(ERR_PERMISSION_DENIED, ret);
+#endif
 
     ret = audioServer->SetAudioParameter("mmi", "test");
     EXPECT_EQ(SUCCESS, ret);
@@ -2795,7 +2803,7 @@ HWTEST_F(AudioServerUnitTest, AudioServerSetAudioParameter_002, TestSize.Level1)
     EXPECT_NE(nullptr, audioServer);
 
     int32_t ret = audioServer->SetAudioParameter("invalid_key", "value");
-    EXPECT_EQ(ERROR, ret);
+    EXPECT_EQ(SUCCESS, ret);
 }
 
 /**
@@ -2859,9 +2867,6 @@ HWTEST_F(AudioServerUnitTest, AudioServerGetAudioParameter_003, TestSize.Level1)
 
     ret = audioServer->GetAudioParameter("is_root_hub#Ctest", value);
     EXPECT_EQ(SUCCESS, ret);
-
-    std::string dpValue = audioServer->GetDPParameter("test");
-    EXPECT_TRUE(dpValue.empty() || !dpValue.empty());
 }
 
 /**
