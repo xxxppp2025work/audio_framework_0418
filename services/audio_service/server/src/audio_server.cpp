@@ -1021,6 +1021,10 @@ bool AudioServer::UpdateAudioParameterInfo(const std::string &key, const std::st
         }
         char *subkey = std::strtok(param, "=");
         char *strvalue = std::strtok(NULL, "=");
+        if (subkey == nullptr || strvalue == nullptr) {
+            AUDIO_ERR_LOG("subkey and strvalue is nullptr");
+            return false;
+        }
         RecognizeAudioEffectType(key, (std::string)subkey, (std::string)strvalue);
         AUDIO_INFO_LOG("LOUD_VOLUMN_MODE mainkey = %{public}s, key = %{public}s, value = %{public}s",
             key.c_str(), subkey, strvalue);
