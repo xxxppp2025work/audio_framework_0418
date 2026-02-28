@@ -168,6 +168,8 @@ const std::set<SourceType> VALID_SOURCE_TYPE = {
     SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT,
 };
 
+const std::set<std::string> FORBIDDEN_KEYWORDS = {"asr", "avcm", "ASR", "avmm"};
+
 static constexpr unsigned int GET_BUNDLE_TIME_OUT_SECONDS = 10;
 static constexpr unsigned int WAIT_AUDIO_POLICY_READY_TIMEOUT_SECONDS = 5;
 static constexpr int32_t MAX_WAIT_IN_SERVER_COUNT = 5;
@@ -952,6 +954,8 @@ int32_t AudioServer::SetAudioParameter(const std::string &key, const std::string
     std::lock_guard<std::mutex> lockSet(audioParameterMutex_);
     AudioXCollie audioXCollie("AudioServer::SetAudioParameter", TIME_OUT_SECONDS,
          nullptr, nullptr, AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
+    CHECK_AND_RETURN_RET(AudioParameterValueCheck(value), ERR_INVALID_PARAM);
+
     if (key != "AUDIO_EXT_PARAM_KEY_A2DP_OFFLOAD_CONFIG") {
         bool ret = VerifyClientPermission(MODIFY_AUDIO_SETTINGS_PERMISSION);
         CHECK_AND_RETURN_RET_LOG(ret, ERR_PERMISSION_DENIED, "MODIFY_AUDIO_SETTINGS permission denied");
@@ -3551,6 +3555,16 @@ int32_t AudioServer::RequestUserPrivacyAuthority(uint32_t sessionId)
     CHECK_AND_RETURN_RET_LOG(AudioService::GetInstance() != nullptr, ERR_INVALID_OPERATION, "AudioService is nullptr");
     return AudioService::GetInstance()->RequestUserPrivacyAuthority(sessionId);
 }
+
+bool AudioServer::AudioParameterValueCheck(const std::string &paramValue) {
+    for (const auto &keyWord : FORBIDDEN_KEYWORDS) {
+        if (paramValue.find(keyWord) != std::string::npos) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // LCOV_EXCL_STOP
 } // namespace AudioStandard
 } // namespace OHOS

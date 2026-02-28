@@ -3357,5 +3357,110 @@ HWTEST_F(AudioServerUnitTest, AudioServerRestoreRenderSink_001, TestSize.Level1)
     EXPECT_NE(SUCCESS, ret);
 }
 
+/**
+ * @tc.name  : Test AudioParameterValueCheck API
+ * @tc.type  : FUNC
+ * @tc.number: AudioParameterValueCheck_001
+ * @tc.desc  : Test AudioParameterValueCheck interface with valid parameter value.
+ */
+HWTEST_F(AudioServerUnitTest, AudioParameterValueCheck_001, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    std::string validValue = "test_value";
+    bool ret = audioServer->AudioParameterValueCheck(validValue);
+    EXPECT_TRUE(ret);
+}
+
+/**
+ * @tc.name  : Test AudioParameterValueCheck API
+ * @tc.type  : FUNC
+ * @tc.number: AudioParameterValueCheck_002
+ * @tc.desc  : Test AudioParameterValueCheck interface with forbidden keyword 'asr'.
+ */
+HWTEST_F(AudioServerUnitTest, AudioParameterValueCheck_002, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    std::string invalidValue = "test_asr_value";
+    bool ret = audioServer->AudioParameterValueCheck(invalidValue);
+    EXPECT_FALSE(ret);
+}
+
+/**
+ * @tc.name  : Test AudioParameterValueCheck API
+ * @tc.type  : FUNC
+ * @tc.number: AudioParameterValueCheck_003
+ * @tc.desc  : Test AudioParameterValueCheck interface with forbidden keyword 'avcm'.
+ */
+HWTEST_F(AudioServerUnitTest, AudioParameterValueCheck_003, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    std::string invalidValue = "test_avcm_value";
+    bool ret = audioServer->AudioParameterValueCheck(invalidValue);
+    EXPECT_FALSE(ret);
+}
+
+/**
+ * @tc.name  : Test AudioParameterValueCheck API
+ * @tc.type  : FUNC
+ * @tc.number: AudioParameterValueCheck_004
+ * @tc.desc  : Test AudioParameterValueCheck interface with forbidden keyword 'ASR'.
+ */
+HWTEST_F(AudioServerUnitTest, AudioParameterValueCheck_004, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    std::string invalidValue = "test_ASR_value";
+    bool ret = audioServer->AudioParameterValueCheck(invalidValue);
+    EXPECT_FALSE(ret);
+}
+
+/**
+ * @tc.name  : Test AudioParameterValueCheck API
+ * @tc.type  : FUNC
+ * @tc.number: AudioParameterValueCheck_005
+ * @tc.desc  : Test AudioParameterValueCheck interface with forbidden keyword 'avmm'.
+ */
+HWTEST_F(AudioServerUnitTest, AudioParameterValueCheck_005, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    std::string invalidValue = "test_avmm_value";
+    bool ret = audioServer->AudioParameterValueCheck(invalidValue);
+    EXPECT_FALSE(ret);
+}
+
+/**
+ * @tc.name  : Test AudioParameterValueCheck API
+ * @tc.type  : FUNC
+ * @tc.number: AudioParameterValueCheck_006
+ * @tc.desc  : Test AudioParameterValueCheck interface with empty string.
+ */
+HWTEST_F(AudioServerUnitTest, AudioParameterValueCheck_006, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    std::string emptyValue = "";
+    bool ret = audioServer->AudioParameterValueCheck(emptyValue);
+    EXPECT_TRUE(ret);
+}
+
+/**
+ * @tc.name  : Test AudioParameterValueCheck API
+ * @tc.type  : FUNC
+ * @tc.number: AudioParameterValueCheck_007
+ * @tc.desc  : Test AudioParameterValueCheck interface with parameter containing multiple forbidden keywords.
+ */
+HWTEST_F(AudioServerUnitTest, AudioParameterValueCheck_007, TestSize.Level1)
+{
+    EXPECT_NE(nullptr, audioServer);
+
+    std::string invalidValue = "asr_avcm_test";
+    bool ret = audioServer->AudioParameterValueCheck(invalidValue);
+    EXPECT_FALSE(ret);
+}
+
 } // namespace AudioStandard
 } // namespace OHOS
