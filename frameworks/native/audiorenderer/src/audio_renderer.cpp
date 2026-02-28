@@ -158,7 +158,7 @@ int32_t AudioRenderer::CheckMaxRendererInstances()
 {
     std::vector<std::shared_ptr<AudioRendererChangeInfo>> audioRendererChangeInfos;
     AudioPolicyManager::GetInstance().GetCurrentRendererChangeInfos(audioRendererChangeInfos);
-    AUDIO_INFO_LOG("Audio current renderer change infos size: %{public}zu", audioRendererChangeInfos.size());
+//    AUDIO_INFO_LOG("Audio current renderer change infos size: %{public}zu", audioRendererChangeInfos.size());
     int32_t maxRendererInstances = AudioPolicyManager::GetInstance().GetMaxRendererInstances();
     if (audioRendererChangeInfos.size() >= static_cast<size_t>(maxRendererInstances)) {
         std::map<int32_t, int32_t> appUseNumMap;
