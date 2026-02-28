@@ -114,6 +114,7 @@ int32_t AudioCaptureSource::Init(const IAudioSourceAttr &attr)
     openMic_ = attr_.openMicSpeaker;
     logMode_ = system::GetIntParameter("persist.multimedia.audiolog.switch", 0);
 
+    routeFlag_ = static_cast<uint32_t>(ConvertToAudioInputRouteFlag(attr.sourceType));
     int32_t ret = InitCapture();
     CHECK_AND_RETURN_RET(ret == SUCCESS, ret);
     if (muteState_.load() && IsFormalSourceType(attr_.sourceType)) {
@@ -130,8 +131,7 @@ int32_t AudioCaptureSource::Init(const IAudioSourceAttr &attr)
         audioSrcClock_->Init(attr.sampleRate, attr.format, attr.channel);
     }
 
-    int32_t routeFlag = static_cast<int32_t>(ConvertToAudioInputRouteFlag(attr.sourceType));
-    InitPipeInfo(hdiCaptureId_, AudioTypeUtils::HalNameToType(halName_), routeFlag,
+    InitPipeInfo(hdiCaptureId_, AudioTypeUtils::HalNameToType(halName_), routeFlag_,
         { currentActiveDevice_ });
 
     return SUCCESS;
@@ -1421,6 +1421,14 @@ int32_t AudioCaptureSource::GetArmUsbDeviceStatus()
 
 enum AudioFlag AudioCaptureSource::ConvertToAudioInputRouteFlag(int32_t sourceType)
 {
+    if (SolePipe::IsSolePipeSource(sourceType)) {
+        uint32_t routeFlag = 0;
+        std::string pipeName;
+        if (SolePipe::GetSolePipeBySourceType(sourceType, routeFlag, pipeName)) {
+            return static_cast<AudioFlag>(routeFlag);
+        }
+    }
+
     enum AudioFlag audioInputRouteFlag;
     switch (sourceType) {
         case SOURCE_TYPE_VOICE_TRANSCRIPTION:
