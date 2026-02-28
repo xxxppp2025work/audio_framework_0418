@@ -472,4 +472,69 @@ HWTEST_F(AudioSuiteMixerTest, CollectPullResults_FinishedPrenodeInSet, TestSize.
     EXPECT_EQ(preOutputs.size(), 0);
 }
 
+HWTEST_F(AudioSuiteMixerTest, SubmitPullTasks_WeakPtrExpired, TestSize.Level0)
+{
+    auto node = std::make_shared<AudioSuiteMixerNodeTestHelper>(2);
+    node->Init();
+    node->InitCacheLength(NEED_DATA_LENGTH);
+
+    PcmBufferFormat fmt {SAMPLE_RATE_48000, CHANNEL_COUNT, LAY_OUT, SAMPLE_F32LE};
+    auto preNode = std::make_shared<FakeProducerPreNode>(fmt);
+    node->Connect(preNode);
+    preNode.reset();
+
+    auto futures = node->SubmitPullTasks();
+    EXPECT_TRUE(futures.empty());
+}
+
+HWTEST_F(AudioSuiteMixerTest, CollectPullResults_MultipleDataWithNull, TestSize.Level0)
+{
+    auto node = std::make_shared<AudioSuiteMixerNode>(5);
+    node->Init();
+    node->InitCacheLength(NEED_DATA_LENGTH);
+
+    std::vector<AudioSuitePcmBuffer *> preOutputs;
+    std::vector<std::future<AudioSuiteMixerNode::PullResult>> futures;
+
+    AudioSuiteMixerNode::PullResult mockResult;
+    mockResult.ok = true;
+    mockResult.isFinished = false;
+    mockResult.preNode = std::make_shared<AudioSuiteProcessNode>(AudioNodeType::NODE_TYPE_EQUALIZER);
+    
+    AudioSuitePcmBuffer *mockBuffer1 = new AudioSuitePcmBuffer(
+        PcmBufferFormat(SAMPLE_RATE_48000, CHANNEL_COUNT, LAY_OUT, SAMPLE_F32LE));
+    AudioSuitePcmBuffer *mockBuffer2 = nullptr;
+    mockResult.data = {mockBuffer1, mockBuffer2};
+
+    futures.push_back(std::async([mockResult]() mutable { return mockResult; }));
+
+    bool isFinished = node->CollectPullResults(preOutputs, futures);
+
+    EXPECT_FALSE(isFinished);
+    EXPECT_EQ(preOutputs.size(), 1);
+
+    delete mockBuffer1;
+}
+
+HWTEST_F(AudioSuiteMixerTest, ReadProcessNodePreOutputData_WithPreNodes, TestSize.Level0)
+{
+    auto node = std::make_shared<AudioSuiteMixerNode>(5);
+    node->Init();
+    node->InitCacheLength(NEED_DATA_LENGTH);
+
+    PcmBufferFormat fmt {SAMPLE_RATE_48000, CHANNEL_COUNT, LAY_OUT, SAMPLE_F32LE};
+    auto preNode = std::make_shared<FakeProducerPreNode>(fmt);
+    preNode->Init();
+    preNode->SetPattern(0x55);
+    preNode->SetFinished(false);
+
+    EXPECT_CALL(*preNode, DoProcess(NEED_DATA_LENGTH))
+        .WillRepeatedly(::testing::Invoke([&](uint32_t needLen) { return preNode->ProduceOnce(needLen); }));
+
+    node->Connect(preNode);
+    node->ReadProcessNodePreOutputData();
+
+    EXPECT_FALSE(node->preNodeResult_.empty());
+}
+
 }  // namespace

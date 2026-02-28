@@ -344,4 +344,50 @@ HWTEST_F(AudioSuiteProcessNodeTest, CheckEffectNodeOvertimeCountTest_001, TestSi
     }
 }
 
+HWTEST_F(AudioSuiteProcessNodeTest, InitFormatConverters_Default, TestSize.Level0)
+{
+    AudioFormat audioFormat = {
+        {CH_LAYOUT_STEREO, STEREO},
+        SAMPLE_S16LE,
+        SAMPLE_RATE_48000
+    };
+    std::unique_ptr<TestAudioSuiteProcessNode> node =
+        std::make_unique<TestAudioSuiteProcessNode>(NODE_TYPE_EQUALIZER, audioFormat);
+    auto ret = node->InitFormatConverters();
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_EQ(node->formatConverters_.size(), 1);
+    EXPECT_EQ(node->formatConversionBuffers_.size(), 1);
+}
+
+HWTEST_F(AudioSuiteProcessNodeTest, InitFormatConverters_AudioSeparation, TestSize.Level0)
+{
+    AudioFormat audioFormat = {
+        {CH_LAYOUT_STEREO, STEREO},
+        SAMPLE_S16LE,
+        SAMPLE_RATE_48000
+    };
+    std::unique_ptr<TestAudioSuiteProcessNode> node =
+        std::make_unique<TestAudioSuiteProcessNode>(NODE_TYPE_AUDIO_SEPARATION, audioFormat);
+    auto ret = node->InitFormatConverters();
+    EXPECT_EQ(ret, SUCCESS);
+    EXPECT_EQ(node->formatConverters_.size(), 2);
+    EXPECT_EQ(node->formatConversionBuffers_.size(), 2);
+}
+
+HWTEST_F(AudioSuiteProcessNodeTest, ReadProcessNodePreOutputData_WithPreNode, TestSize.Level0)
+{
+    auto buffer = std::make_unique<AudioSuitePcmBuffer>(outFormat_);
+    auto preNode = std::make_shared<FakePreNode>();
+    preNode->SetNextOutput(buffer.get());
+
+    EXPECT_CALL(*preNode, DoProcess(NEED_DATA_LENGTH))
+        .Times(1)
+        .WillOnce([&preNode](uint32_t needLen) { return preNode->DoProcessImpl(needLen); });
+
+    node_->Connect(preNode);
+    node_->ReadProcessNodePreOutputData();
+
+    EXPECT_FALSE(node_->preNodeResult_.empty());
+}
+
 }  // namespace
