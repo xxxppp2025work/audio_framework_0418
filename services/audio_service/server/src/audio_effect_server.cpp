@@ -153,6 +153,7 @@ static bool LoadEffect(const Effect &effect, const std::vector<std::shared_ptr<A
 void CheckEffects(const std::vector<Effect> &effects, const std::vector<std::shared_ptr<AudioEffectLibEntry>> &libList,
     std::vector<Effect> &successEffectList)
 {
+    AUDIO_INFO_LOG("CheckEffects enter");
     for (Effect effect: effects) {
         bool ret = LoadEffect(effect, libList);
         if (!ret) {
