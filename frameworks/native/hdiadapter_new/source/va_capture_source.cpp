@@ -25,6 +25,8 @@
 #include "audio_hdi_log.h"
 #include "audio_log.h"
 #include "audio_dump_pcm.h"
+#include <chrono>
+#include <thread>
 
 #include "manager/hdi_adapter_manager.h"
 
