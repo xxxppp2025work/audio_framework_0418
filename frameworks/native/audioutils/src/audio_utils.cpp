@@ -1956,6 +1956,7 @@ std::unordered_map<StreamUsage, AudioStreamType> VolumeUtils::streamUsageMap_ = 
     {STREAM_USAGE_ULTRASONIC, STREAM_ULTRASONIC},
     {STREAM_USAGE_ANNOUNCEMENT, STREAM_ANNOUNCEMENT},
     {STREAM_USAGE_EMERGENCY, STREAM_EMERGENCY},
+    {STREAM_USAGE_WALKIE_TALKIE, STREAM_VOICE_CALL},
 };
 
 std::unordered_set<AudioVolumeType> VolumeUtils::audioVolumeTypeSet_ = {
