@@ -29,6 +29,7 @@
 #include "hisysevent.h"
 #include "media_monitor_manager.h"
 #include "audio_volume.h"
+#include "walkie_talkie_manager.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -247,6 +248,35 @@ int32_t AudioCoreService::CreateCapturerClient(
         sessionId = streamDesc->sessionId_;
         AUDIO_INFO_LOG("Generate sessionId: %{public}u for stream", sessionId);
     }
+    AUDIO_INFO_LOG("[DeviceFetchStart] for stream %{public}d", sessionId);
+
+    SetPreferredInputDeviceIfValid(streamDesc);
+    streamDesc->oldDeviceDescs_ = streamDesc->newDeviceDescs_;
+    std::shared_ptr<AudioDeviceDescriptor> inputDeviceDesc = GetCaptureClientDevice(streamDesc, sessionId);
+    CHECK_AND_RETURN_RET_LOG(inputDeviceDesc != nullptr, ERR_INVALID_PARAM, "inputDeviceDesc is nullptr");
+    streamDesc->newDeviceDescs_.clear();
+    streamDesc->newDeviceDescs_.push_back(inputDeviceDesc);
+    HILOG_COMM_INFO("[DeviceFetchInfo] device %{public}s for stream %{public}d",
+        streamDesc->GetNewDevicesTypeString().c_str(), sessionId);
+
+    UpdateRecordStreamInfo(streamDesc);
+    AUDIO_INFO_LOG("Target audioFlag 0x%{public}x for stream %{public}d",
+        streamDesc->audioFlag_, sessionId);
+
+    if (streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION ||
+        streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_VOICE_CALL) {
+        WalkieTalkieManager::GetInstance().HandleVoipOrVoiceCallStart();
+    }
+
+    if (streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_WAKEUP) {
+        WalkieTalkieManager::GetInstance().HandleWakeupStart();
+    }
+
+    int32_t ret = FetchCapturerPipeAndExecute(streamDesc, audioFlag, sessionId);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "FetchPipeAndExecute failed");
+    AddSessionId(sessionId);
+    return SUCCESS;
+}
     AUDIO_INFO_LOG("[DeviceFetchStart] for stream %{public}d", sessionId);
 
     SetPreferredInputDeviceIfValid(streamDesc);
@@ -566,6 +596,13 @@ void AudioCoreService::UpdateRecordStreamInfo(std::shared_ptr<AudioStreamDescrip
     if (streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_WAKEUP) {
         streamDesc->audioFlag_ = AUDIO_INPUT_FLAG_WAKEUP;
     }
+    
+    if (streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_VOICE_CALL) {
+        streamDesc->audioFlag_ = AUDIO_INPUT_FLAG_NORMAL;
+        AUDIO_INFO_LOG("Use voice call");
+        return;
+    }
+    
     switch (streamDesc->capturerInfo_.capturerFlags) {
         case AUDIO_FLAG_MMAP:
             streamDesc->audioFlag_ = AUDIO_INPUT_FLAG_FAST;
