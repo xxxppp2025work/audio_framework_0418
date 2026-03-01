@@ -500,6 +500,90 @@ int32_t AudioAdapterManager::IsAppVolumeMute(int32_t appUid, bool owned, bool &i
     return SUCCESS;
 }
 
+int32_t AudioAdapterManager::GetSystemAppVolumeLevel(int32_t appUid, int32_t &volumeLevel)
+{
+    if (volumeDataMaintainer_.IsSetSystemAppVolume(appUid)) {
+        volumeLevel = GetSystemAppMute(appUid) ? 0 : volumeDataMaintainer_.GetSystemAppVolume(appUid);
+    } else {
+        volumeLevel = AppConfigVolume_.defaulVolume;
+    }
+    AUDIO_INFO_LOG("GetSystemAppVolumeLevel, %{public}d", volumeLevel);
+    return SUCCESS;
+}
+
+int32_t AudioAdapterManager::SetSystemAppVolumeLevel(int32_t appUid, int32_t volumeLevel)
+{
+    AUDIO_INFO_LOG("SetSystemAppVolumeLevel: appUid: %{public}d, voleumLevel: %{public}d",
+        appUid, volumeLevel);
+    volumeDataMaintainer_.SetSystemAppVolume(appUid, volumeLevel);
+    SetSystemAppVolumeMuted(appUid, volumeLevel > 0 ? false : true);
+    return SetSystemAppVolumeDb(appUid);
+}
+
+int32_t AudioAdapterManager::SetSystemAppVolumeDb(int32_t appUid)
+{
+    int32_t volumeLevel = GetSystemAppMute(appUid) ? 0 : volumeDataMaintainer_.GetSystemAppVolume(appUid);
+    float volumeDb = 1.0f;
+    auto desc = audioActiveDevice_.GetDeviceForVolume(appUid);
+    volumeDb = CalculateVolumeDbNonlinear(STREAM_APP, desc->deviceType_, volumeLevel);
+    SetSystemAppAudioVolume(appUid, volumeDb);
+    struct VolumeValues volumes = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+    float totalVolume = 0.0f;
+    auto audioVolume = AudioVolume::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(audioVolume != nullptr, ERR_INVALID_PARAM, "audioVolume handle null");
+    AUDIO_INFO_LOG("volumeDb:%{public}f volume:%{public}d device:%{public}s totalVolume:%{public}f isDs:%{public}d",
+        volumeDb, volumeLevel, desc->GetName().c_str(), totalVolume,
+        desc->IsDistributedSpeaker());
+    if (desc->IsDistributedSpeaker()) {
+        CHECK_AND_RETURN_RET_LOG(offloadSessionID_[OFFLOAD_IN_REMOTE].has_value(), SUCCESS,
+            "remote offload session id is null");
+        totalVolume = audioVolume->GetVolume(offloadSessionID_[OFFLOAD_IN_REMOTE].value(), STREAM_MUSIC, REMOTE_CLASS,
+            &volumes);
+        SetOffloadVolume(STREAM_MUSIC, totalVolume, REMOTE_CLASS, desc->networkId_);
+    } else {
+        CHECK_AND_RETURN_RET_LOG(offloadSessionID_[OFFLOAD_IN_PRIMARY].has_value(), SUCCESS,
+            "offload session id is null");
+        totalVolume = audioVolume->GetVolume(offloadSessionID_[OFFLOAD_IN_PRIMARY].value(), STREAM_MUSIC,
+            OFFLOAD_CLASS, &volumes);
+        SetOffloadVolume(STREAM_MUSIC, totalVolume, OFFLOAD_CLASS);
+    }
+    return SUCCESS;
+}
+
+void AudioAdapterManager::SetSystemAppAudioVolume(int32_t appUid, float volumeDb)
+{
+    std::lock_guard<std::mutex> lock(audioVolumeMutex_);
+    auto audioVolume = AudioVolume::GetInstance();
+    CHECK_AND_RETURN_LOG(audioVolume != nullptr, "audioVolume handle null");
+    bool isMuted = GetSystemAppMute(appUid);
+    int32_t systemAppVolumeLevel = volumeDataMaintainer_.GetSystemAppVolume(appUid) * (isMuted ? 0 : 1);
+    SystemAppVolume systemAppVolume(appUid, volumeDb, systemAppVolumeLevel, isMuted);
+    audioVolume->SetSystemAppVolume(systemAppVolume);
+}
+
+bool AudioAdapterManager::GetSystemAppMute(int32_t appUid)
+{
+    bool isMute = false;
+    volumeDataMaintainer_.GetSystemAppMute(appUid, muted);
+    return isMute;
+}
+
+int32_t AudioAdapterManager::SetSystemAppVolumeMuted(int32_t appUid, bool muted)
+{
+    AUDIO_INFO_LOG("SetSystemAppVolumeMuted: appUid: %{public}d, muted: %{public}d",
+        appUid, muted);
+    volumeDataMaintainer_.SetSystemAppVolumeMuted(appUid, muted);
+    return SetSystemAppVolumeDb(appUid);
+}
+
+int32_t AudioAdapterManager::IsSystemAppVolumeMuted(int32_t appUid, bool owned, bool &isMute)
+{
+    AUDIO_INFO_LOG("IsSystemAppVolumeMuted: appUid: %{public}d, isMute: %{public}d",
+        appUid, isMute);
+    volumeDataMaintainer_.GetSystemAppMute(appUid, isMute);
+    return SUCCESS;
+}
+
 int32_t AudioAdapterManager::SetZoneVolumeLevel(int32_t zoneId, AudioStreamType streamType, int32_t volumeLevel,
     std::shared_ptr<AudioDeviceDescriptor> &volDeviceDesc)
 {

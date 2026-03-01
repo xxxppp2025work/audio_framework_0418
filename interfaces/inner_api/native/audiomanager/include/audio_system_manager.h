@@ -1560,6 +1560,14 @@ public:
     std::shared_ptr<WorkgroupPrioRecorder> GetRecorderByGrpId(int32_t grpId);
     int32_t ExecuteAudioWorkgroupPrioImprove(int32_t workgroupId,
         const std::unordered_map<int32_t, bool> threads, bool &needUpdatePrio);
+    
+    /**
+     * @brief Gets volume information of all currently active streams.
+     *
+     * @return Returns Active streams volume information.
+     * @since 26
+    */
+    int32_t GetActiveStreamsVolumeInfo(std::vector<ActiveStreamVolumeInfo> &activeStreamsVolumeInfo);
 
 private:
     AudioSystemManager();

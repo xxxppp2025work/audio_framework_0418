@@ -559,6 +559,14 @@ public:
      * @since 8
      */
     int32_t GetVolumeGroups(std::string networkId, std::vector<sptr<VolumeGroupInfo>> &info);
+
+    /**
+     * @brief Gets volume information of all currently active streams.
+     *
+     * @return Returns Active streams volume information.
+     * @since 26
+    */
+    int32_t GetActiveStreamsVolumeInfo(std::vector<ActiveStreamVolumeInfo> &activeStreamsVolumeInfo);
 private:
     AudioVolumeClientManager();
     virtual ~AudioVolumeClientManager();

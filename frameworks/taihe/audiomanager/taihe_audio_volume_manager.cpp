@@ -1220,6 +1220,20 @@ int32_t AudioVolumeManagerImpl::GetMinSystemVolumePercentage(AudioVolumeType vol
     return minSystemVolume;
 }
 
+array<ActiveStreamVolumeInfo> AudioVolumeManagerImpl::GetActiveStreamsVolumeInfo()
+{
+    std::vector<ActiveStreamVolumeInfo> emptyResult;
+    if (audioSystemMngr_ == nullptr) {
+        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_SYSTEM, "audioSystemMngr_ is nullptr");
+        return array<ActiveStreamVolumeInfo>(emptyResult);
+    }
+    std::vector<<OHOS::AudioStandard::ActiveStreamVolumeInfo>> activeStreamsVolumeInfo;
+    int32_t ret = audioSystemMngr_->GetActiveStreamsVolumeInfo(activeStreamsVolumeInfo);
+    CHECK_AND_RETURN_RET_LOG(ret == AUDIO_OK, array<ActiveStreamVolumeInfo>(emptyResult),
+        "ActiveStreamVolumeInfo failure!");
+    return TaiheParamUtils::ToTaiheActiveStreamsVolumeInfo(activeStreamsVolumeInfo);
+}
+
 void AudioVolumeManagerImpl::OnVolumePercentageChange(callback_view<void(VolumeEvent const& data)> callback)
 {
     auto cacheCallback = TaiheParamUtils::TypeCallback(callback);

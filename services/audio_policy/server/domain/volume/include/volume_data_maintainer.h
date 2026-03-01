@@ -110,7 +110,11 @@ public:
     bool IsAppStreamMuted(int32_t appUid, AudioStreamType streamType);
     int32_t GetAppVolume(int32_t appUid);
     bool IsSetAppVolume(int32_t appUid);
-
+    void SetSystemAppVolume(int32_t appUid, int32_t volumeLevel);
+    int32_t GetSystemAppVolume(int32_t appUid);
+    void SetSystemAppVolumeMuted(int32_t appUid, bool muted);
+    void GetSystemAppMute(int32_t appUid, bool &isMute);
+    bool IsSetSystemAppVolume(int32_t appUid);
     bool GetMuteAffected(int32_t &affected);
     bool GetMuteTransferStatus(bool &status);
     bool SetMuteAffectedToMuteStatusDataBase(int32_t affected);
@@ -203,6 +207,8 @@ private:
         std::unordered_map<AudioStreamType, bool>> volumeUpdateStateMap_;
     std::unordered_map<int32_t, int32_t> appVolumeLevelMap_; // save App volume map
     std::unordered_map<int32_t, std::unordered_map<int32_t, bool>> appMuteStatusMap_; // save App volume Mutestatus map
+    std::unordered_map<int32_t, int32_t> systemAppVolumeLevelMap_; // save System App volume Mutestatus map
+    std::unordered_map<int32_t, bool> systemAppMuteStatusMap_; // save System App volume Mutestatus map
     std::vector<AudioStreamType> volumeList_;
     std::shared_ptr<AudioDeviceDescriptor> ringerDevice_ =
         std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);

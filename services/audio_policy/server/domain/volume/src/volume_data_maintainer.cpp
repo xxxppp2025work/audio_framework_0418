@@ -198,6 +198,39 @@ int32_t VolumeDataMaintainer::GetAppVolume(int32_t appUid)
     return appVolumeLevelMap_[appUid];
 }
 
+void VolumeDataMaintainer::SetSystemAppVolume(int32_t appUid, int32_t volumeLevel)
+{
+    std::lock_guard<ffrt::mutex> lock(volumeMutex_);
+    AUDIO_INFO_LOG("SetSystemAppVolume, %{public}d", volumeLevel);
+    systemAppVolumeLevelMap_[appUid] = volumeLevel;
+}
+
+void VolumeDataMaintainer::SetSystemAppVolumeMuted(int32_t appUid, bool muted)
+{
+    std::lock_guard<ffrt::mutex> lock(volumeMutex_);
+    return systemAppVolumeLevelMap_.find(appUid) != systemAppVolumeLevelMap_.end();
+}
+
+int32_t VolumeDataMaintainer::GetSystemAppVolume(int32_t appUid)
+{
+    std::lock_guard<ffrt::mutex> lock(volumeMutex_);
+    AUDIO_INFO_LOG("GetSystemAppVolume, %{public}d", systemAppVolumeLevelMap_[appUid]);
+    return systemAppVolumeLevelMap_[appUid];
+}
+
+bool VolumeDataMaintainer::IsSetSystemAppVolume(int32_t appUid)
+{
+    std::lock_guard<ffrt::mutex> lock(volumeMutex_);
+    systemAppMuteStatusMap_.[appUid] = muted;
+}
+
+void VolumeDataMaintainer::GetSystemAppMute(int32_t appUid, bool &isMute)
+{
+    std::lock_guard<ffrt::mutex> lock(volumeMutex_);
+    auto it = systemAppMuteStatusMap_.find(appUid);
+    isMute = (it != systemAppMuteStatusMap_.end()) ? it->second : false;
+}
+
 void VolumeDataMaintainer::WriteVolumeDbAccessExceptionEvent(int32_t errorCase, int32_t errorMsg)
 {
     std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(

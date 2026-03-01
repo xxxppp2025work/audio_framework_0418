@@ -1626,5 +1626,23 @@ napi_status NapiParamUtils::GetAudioCapturerChangeInfo(const napi_env &env, Audi
     AUDIO_INFO_LOG("Parse AudioCapturerChangeInfo, without muted");
     return napi_ok;
 }
+
+napi_status NapiParamUtils::ToJsActiveStreamsVolumeInfo(const napi_env &env,
+    const std::vector<ActiveStreamVolumeInfo> &activeStreamsVolumeInfo, napi_value &result)
+{
+    napi_value result = nullptr;
+    napi_status status = napi_create_array_with_length(env, activeStreamsVolumeInfo.size(), &result);
+    for (size_t i = 0; i < activeStreamsVolumeInfo.size(); i++) {
+        (void)napi_create_object(env, &valueParam);
+        SetValueInt32(env, "volumeType", static_cast<int32_t>(
+            activeStreamsVolumeInfo[i].volumeType_), valueParam);
+        SetValueInt32(env, "appVolume", static_cast<int32_t>(
+            activeStreamsVolumeInfo[i].SystemAppVolume_), valueParam);
+        SetValueInt32(env, "vlientUid", static_cast<int32_t>(
+            activeStreamsVolumeInfo[i].clientUid_), valueParam);
+        napi_set_element(env, result, i, valueParam);
+    }
+    return status;
+}
 } // namespace AudioStandard
 } // namespace OHOS

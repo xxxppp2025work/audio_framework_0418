@@ -3588,6 +3588,13 @@ int32_t AudioPolicyManager::NotifyStreamSilentChange(uint32_t streamId)
     gsp->NotifyStreamSilentChange(streamId);
     return SUCCESS;
 }
+
+int32_t AudioPolicyManager::GetActiveStreamsVolumeInfo(std::vector<ActiveStreamVolumeInfo> &activeStreamsVolumeInfo)
+{
+    const sptr<IAudioPolicy> gsp = GetAudioPolicyManagerProxy();
+    CHECK_AND_RETURN_RET_LOG(gsp != nullptr, ERROR, "audio policy manager proxy is NULL.");
+    return gsp->GetActiveStreamsVolumeInfo(streamId);
+}
 // LCOV_EXCL_STOP
 } // namespace AudioStandard
 } // namespace OHOS

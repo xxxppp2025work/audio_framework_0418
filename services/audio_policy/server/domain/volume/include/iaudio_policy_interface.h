@@ -74,6 +74,14 @@ public:
 
     virtual int32_t IsAppVolumeMute(int32_t appUid, bool owned, bool &isMute) = 0;
 
+    virtual int32_t GetSystemAppVolumeLevel(int32_t appUid, int32_t &volumeLevel) = 0;
+
+    virtual int32_t SetSystemAppVolumeLevel(int32_t appUid, int32_t volumeLevel) = 0;
+
+    virtual int32_t SetSystemAppVolumeMuted(int32_t appUid, bool muted) = 0;
+
+    virtual int32_t IsSystemAppVolumeMuted(int32_t appUid, bool owned, bool &isMute) = 0;
+
     virtual int32_t SetAppRingMuted(int32_t appUid, bool muted) = 0;
 
     virtual bool IsAppRingMuted(int32_t appUid) = 0;

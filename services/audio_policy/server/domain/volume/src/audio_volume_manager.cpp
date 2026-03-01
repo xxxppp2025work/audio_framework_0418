@@ -422,6 +422,32 @@ int32_t AudioVolumeManager::SetAppVolumeMuted(int32_t appUid, bool muted)
     return result;
 }
 
+int32_t AudioVolumeManager::GetSystemAppVolumeLevel(int32_t appUid, int32_t &volumeLevel)
+{
+    return audioPolicyManager_.GetSystemAppVolumeLevel(appUid, volumeLevel);
+}
+
+int32_t AudioVolumeManager::SetSystemAppVolumeLevel(int32_t appUid, int32_t volumeLevel)
+{
+    AUDIO_INFO_LOG("enter AudioVolumeManager::SetSystemAppVolumeLevel");
+    int32_t result = audioPolicyManager_.SetSystemAppVolumeLevel(appUid, volumeLevel);
+    return result;
+}
+
+int32_t AudioVolumeManager::SetSystemAppVolumeMuted(int32_t appUid, bool muted)
+{
+    AUDIO_INFO_LOG("enter AudioVolumeManager::SetSystemAppVolumeMuted");
+    int32_t result = audioPolicyManager_.SetSystemAppVolumeMuted(appUid, muted);
+    return result;
+}
+
+int32_t AudioVolumeManager::IsSystemAppVolumeMuted(int32_t appUid, bool owned, bool &isMute)
+{
+    AUDIO_INFO_LOG("enter AudioVolumeManager::IsSystemAppVolumeMuted");
+    int32_t result = audioPolicyManager_.IsSystemAppVolumeMuted(appUid, owned, ismute);
+    return result;
+}
+
 int32_t AudioVolumeManager::IsAppVolumeMute(int32_t appUid, bool owned, bool &isMute)
 {
     AUDIO_INFO_LOG("enter AudioVolumeManager::IsAppVolumeMute");

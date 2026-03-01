@@ -130,6 +130,7 @@ private:
     static napi_value GetSystemVolumePercentage(napi_env env, napi_callback_info info);
     static napi_value SetSystemVolumePercentage(napi_env env, napi_callback_info info);
     static napi_value GetMinSystemVolumePercentage(napi_env env, napi_callback_info info);
+    static napi_value GetActiveStreamsVolumeInfo(napi_env env, napi_callback_info info);
 
     AudioSystemManager *audioSystemMngr_;
 

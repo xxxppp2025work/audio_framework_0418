@@ -894,5 +894,11 @@ int32_t AudioVolumeClientManager::SetActiveVolumeTypeCallback(
         "SetActiveVolumeTypeCallback: callback is nullptr");
     return AudioPolicyManager::GetInstance().SetActiveVolumeTypeCallback(callback);
 }
+
+int32_t AudioVolumeClientManager::GetActiveStreamsVolumeInfo(
+    std::vector<ActiveStreamVolumeInfo> &activeStreamsVolumeInfo)
+{
+    return AudioPolicyManager::GetInstance().GetActiveStreamsVolumeInfo(GetActiveStreamsVolumeInfo);
+}
 } // namespace AudioStandard
 } // namespace OHOS

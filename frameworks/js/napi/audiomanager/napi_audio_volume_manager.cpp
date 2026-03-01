@@ -175,6 +175,7 @@ napi_value NapiAudioVolumeManager::Init(napi_env env, napi_value exports)
         DECLARE_NAPI_FUNCTION("getStreamUsagesByVolumeType", GetStreamUsagesByVolumeType),
         DECLARE_NAPI_FUNCTION("getSystemVolumeByUid", GetSystemVolumeByUid),
         DECLARE_NAPI_FUNCTION("setSystemVolumeByUid", SetSystemVolumeByUid),
+        DECLARE_NAPI_FUNCTION("getActiveStreamsVolumeInfo", getActiveStreamsVolumeInfo),
         DECLARE_NAPI_FUNCTION("on", On),
         DECLARE_NAPI_FUNCTION("off", Off),
         DECLARE_NAPI_FUNCTION("forceVolumeKeyControlType", ForceVolumeKeyControlType),
@@ -2072,6 +2073,28 @@ napi_value NapiAudioVolumeManager::GetMinSystemVolumePercentage(napi_env env, na
     int32_t minSystemVolume = napiAudioVolumeManager->audioSystemMngr_->GetMinVolumeDegree(
         NapiAudioEnum::GetNativeAudioVolumeType(volType));
     NapiParamUtils::SetValueInt32(env, minSystemVolume, result);
+    return result;
+}
+
+napi_value NapiAudioVolumeManager::GetActiveStreamsVolumeInfo(napi_env env, napi_callback_info info)
+{
+    AUDIO_INFO_LOG("GetActiveStreamsVolumeInfo");
+    napi_value result = nullptr;
+    size_t argc = ARGS_ONE;
+    napi_value args[ARGS_ONE] = {};
+    auto *napiAudioVolumeManager = GetParamWithSync(env, info, argc, args);
+    CHECK_AND_RETURN_RET_LOG(argc >= ARGS_ONE, NapiAudioError::ThrowErrorAndReturn(env,
+        NAPI_ERR_INVALID_PARAM, "mandatory parameters are left unspecified"), "invalid arguments");
+
+    std::vector<ActiveStreamVolumeInfo> activeStreamsVolumeInfo;
+    if (napiAudioVolumeManager == nullptr || napiAudioVolumeManager->audioSystemMngr_ == nullptr) {
+        AUDIO_ERR_LOG("napiAudioVolumeManager or audioSystemMngr  is nullptr!");
+        return nullptr;
+    }
+    int32_t ret = napiAudioVolumeManager->audioSystemMngr_->GetActiveStreamsVolumeInfo(activeStreamsVolumeInfo);
+    CHECK_AND_RETURN_LOG(ret == AUDIO_OK, result, "GetActiveStreamsVolumeInfo failure!")
+
+    NapiParamUtils::ToJsActiveStreamsVolumeInfo(env, activeStreamsVolumeInfo, result);
     return result;
 }
 }  // namespace AudioStandard

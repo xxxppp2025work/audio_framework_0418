@@ -2296,6 +2296,34 @@ struct AudioInterruptResult {
     {
     }
 };
+
+struct ActiveStreamVolumeInfo : public Parcelable {
+    AudioVolumeType volumeTYpe;
+    int32_t systemAppvolume = 0;
+    int32_t clientUid = 0;
+
+    bool Marshalling(Parcel &parcel) const override
+    {
+        parcel.WriteInt32(static_cast<int32_t>(volumeType));
+        parcel.WriteInt32(systemAppvolume);
+        parcel.WriteInt32(clientUid);
+        return true;
+    }
+
+    static ActiveStreamVolumeInfo *Unmarshalling(Parcel &parcel)
+    {
+        auto info = new(std::nothow) ActiveStreamVolumeInfo();
+        if (info == nullptr) {
+            return nullptr;
+        }
+
+        int32_t volumeTypeInt = parcel.ReadInt32();
+        info->volumeType = static_cast<AudioVolumeType>(volumeTypeInt);
+        info->systemAppvolume = parcel.ReadInt32();
+        info->clientUid = parcel.ReadInt32();
+        return info;
+    }
+}
 } // namespace AudioStandard
 } // namespace OHOS
 #endif // AUDIO_INFO_H

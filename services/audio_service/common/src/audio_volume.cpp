@@ -82,6 +82,7 @@ AudioVolume::AudioVolume()
 AudioVolume::~AudioVolume()
 {
     appVolume_.clear();
+    systemAppVolume_.clear();
     streamVolume_.clear();
     systemVolume_.clear();
     doNotDisturbStatusWhiteListVolume_.clear();
@@ -477,8 +478,8 @@ void AudioVolume::SetAppVolumeMute(int32_t appUid, bool isMuted)
         if (stream.GetAppUid() == appUid) {
             stream.appVolume_ = VolumeUtils::IsPCVolumeEnable() ? totalAppVolume : (isMuted ? totalAppVolume :
                 (stream.GetVolumeMode() == AUDIOSTREAM_VOLUMEMODE_SYSTEM_GLOBAL ? 1.0 : totalAppVolume));
-            stream.totalVolume_ = stream.isMuted_ ? 0.0f :
-                stream.volume_ * stream.duckFactor_ * stream.lowPowerFactor_ * stream.appVolume_;
+            stream.totalVolume_ = stream.isMuted_ ? 0.0f : stream.volume_ * stream.duckFactor_ *
+                stream.lowPowerFactor_ * stream.appVolume_ * stream.systemAppVolume_;
         }
     }
 }
@@ -505,8 +506,8 @@ bool AudioVolume::SetAppRingMuted(int32_t appUid, bool isMuted)
         if (stream.GetAppUid() == appUid && stream.GetStreamType() == static_cast<int32_t>(STREAM_RING)) {
             stream.isAppRingMuted_ = isMuted;
             stream.appVolume_ = totalAppVolume;
-            stream.totalVolume_ = (stream.isMuted_ || stream.isAppRingMuted_) ? 0.0f :
-                stream.volume_ * stream.duckFactor_ * stream.lowPowerFactor_ * stream.appVolume_;
+            stream.totalVolume_ = (stream.isMuted_ || stream.isAppRingMuted_) ? 0.0f : stream.volume_ *
+                stream.duckFactor_ * stream.lowPowerFactor_ * stream.appVolume_ * stream.systemAppVolume_;
             AUDIO_INFO_LOG("stream total volume: %{public}f", stream.totalVolume_);
             return true;
         }
@@ -514,6 +515,15 @@ bool AudioVolume::SetAppRingMuted(int32_t appUid, bool isMuted)
     return false;
 }
 
+/**
+* Sets the application-requested volume factor (appVolume) for a specifc app.
+*
+* The final app volume is determined by:
+*
+*     finalAppVolume = appVolume * systemAppVolume
+*
+* This function only modifies the app-controlled factor. 
+*/
 void AudioVolume::SetAppVolume(AppVolume &appVolume)
 {
     int32_t appUid = appVolume.GetAppUid();
@@ -539,8 +549,75 @@ void AudioVolume::SetAppVolume(AppVolume &appVolume)
             stream.appVolume_ = VolumeUtils::IsPCVolumeEnable() ? appVolume.totalVolume_ : (appVolume.isMuted_ ?
                 appVolume.totalVolume_ :(stream.GetVolumeMode() == AUDIOSTREAM_VOLUMEMODE_SYSTEM_GLOBAL ? 1.0 :
                     appVolume.totalVolume_));
-            stream.totalVolume_ = stream.isMuted_ ? 0.0f :
-                stream.volume_ * stream.duckFactor_ * stream.lowPowerFactor_ * stream.appVolume_;
+            stream.totalVolume_ = stream.isMuted_ ? 0.0f : stream.volume_ * stream.duckFactor_ *
+                stream.lowPowerFactor_ * stream.appVolume_ * stream.systemAppVolume_;
+        }
+    }
+}
+
+/**
+* Sets the system-manager volume factor (systemAppVolume) for a specifc app.
+*
+* The final app volume is determined by:
+*
+*     finalAppVolume = appVolume * systemAppVolume
+*
+* Unlike SetAppVolume(), this function controls the system policy factor applied to the app. 
+*/
+void AudioVolume::SetSystemAppVolume(SystemAppVolume &systemAppVolume)
+{
+    int32_t appUid = systemAppVolume.GetAppUid();
+    systemAppVolume.totalVolume_ = systemAppVolume.isMuted_ ? 0.0f : systemAppVolume.volume_;
+    std::unique_lock<std::shared_mutex> lock(volumeMutex_);
+    auto it = systemAppVolume_.find(appUid);
+    if (it != systemAppVolume_.end()) {
+        it->second.volume_ = systemAppVolume.volume_;
+        it->second.volumeLevel_ = systemAppVolume.volumeLevel_;
+        it->second.isMuted_ = systemAppVolume.isMuted_;
+        it->second.totalVolume_ = systemAppVolume.totalVolume_;
+    } else {
+        systemAppVolume_.emplace(appUid, systemAppVolume);
+    }
+
+    HILOG_COMM_INFO("[SetSystemAppVolume] appUId:%{public}d, volume:%{public}f, "
+        "volumeLevel:%{public}d, isMuted:%{public}d, size:%{public}zu",
+        appUid, systemAppVolume.volume_, systemAppVolume.volumeLevel_, systemAppVolume.isMuted_,
+        systemAppVolume_.size());
+    for (auto &streamVolume : streamVolume_) {
+        auto &stream = streamVolume.second;
+        if (stream.GetAppUid() == appUid) {
+            stream.systemAppVolume_ = systemAppVolume.isMuted ? 0.0f : systemAppVolume.totalVolume_;
+            stream.totalVolume_ = stream.isMuted_ ? 0.0f : stream.volume_ * stream.duckFactor_ *
+                stream.lowPowerFactor_ * stream.appVolume_ * stream.systemAppVolume_;
+        }
+    }
+}
+
+void AudioVolume::SetSystemAppVolumeMuted(int32_t appUid, bool isMuted)
+{
+    std::unique_lock<std::shared_mutex> lock(volumeMutex_);
+    float totalSystemAppVolume = 1.0f;
+    auto it = systemAppVolume_.find(appUid);
+    if (it != systemAppVolume_.end()) {
+        it->second.isMuted_ = isMuted;
+        it->second.totalVolume_ = it->second.isMuted_ ? 0.0f : it->second.volume_;
+        totalAppVolume = it->second.totalVolume_;
+    } else {
+        SystemAppVolume systemAppVolume(appUid, DEFAULT_APP_VOLUME, defaultAppVolume_, isMuted);
+        systemAppVolume.totalVolume_ = isMuted ? 0.0f : systemAppVolume.volume_;
+        totalSystemAppVolume = systemAppVolume.totalVolume_;
+        systemAppVolume_.emplace(appUid, systemAppVolume);
+    }
+
+    AUDIO_INFO_LOG("set system app volume mute, appUId:%{public}d, isMuted:%{public}d, size:%{public}zu",
+        appUid, isMuted, systemAppVolume_.size());
+    for (auto &streamVolume : streamVolume_) {
+        auto &stream = streamVolume.second;
+        if (stream.GetAppUid() == appUid) {
+            stream.appVolume_ = VolumeUtils::IsPCVolumeEnable() ? totalAppVolume : (isMuted ? totalAppVolume :
+                (stream.GetVolumeMode() == AUDIOSTREAM_VOLUMEMODE_SYSTEM_GLOBAL ? 1.0 : totalAppVolume));
+            stream.systemAppVolume_ = stream.isMuted_ ? 0.0f : stream.volume_ * stream.duckFactor_ *
+                stream.lowPowerFactor_ * stream.appVolume_ * stream.systemAppVolume_;
         }
     }
 }

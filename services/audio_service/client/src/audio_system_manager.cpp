@@ -1009,5 +1009,10 @@ int32_t AudioSystemManager::UpdateSafeVolumeByStrMode()
 {
     return AudioVolumeClientManager::GetInstance().UpdateSafeVolumeByStrMode();
 }
+
+int32_t AudioSystemManager::GetActiveStreamsVolumeInfo(std::vector<ActiveStreamVolumeInfo> &activeStreamsVolumeInfo)
+{
+    return AudioVolumeClientManager::GetInstance().GetActiveStreamsVolumeInfo(activeStreamsVolumeInfo);
+}
 } // namespace AudioStandard
 } // namespace OHOS

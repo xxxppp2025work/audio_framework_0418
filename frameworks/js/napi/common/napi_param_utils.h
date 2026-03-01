@@ -217,6 +217,8 @@ public:
     static napi_status GetAudioCapturerChangeInfo(const napi_env &env, AudioCapturerChangeInfo &capturerInfo,
         napi_value in);
     static bool CheckArgType(napi_env env, napi_value arg, napi_valuetype expectedType);
+    static napi_status ToJsActiveStreamsVolumeInfo(const napi_env &env,
+    const std::vector<ActiveStreamVolumeInfo> &activeStreamsVolumeInfo, napi_value &result);
 };
 } // namespace AudioStandard
 } // namespace OHOS

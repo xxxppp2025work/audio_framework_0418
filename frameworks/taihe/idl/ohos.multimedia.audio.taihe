@@ -322,6 +322,12 @@ enum DeviceUsage: i32 {
   ALL_CALL_DEVICES = 12,
 }
 
+struct ActiveStreamVolumeInfo {
+  @reamonly volumeType: AudioVlumeType;
+  @readonly appVolume: int32_t;
+  @readonly clientUid: int32_t;
+}
+
 interface AudioManager {
   @gen_promise("setExtraParameters")
   SetExtraParametersSync(mainKey: String, kvpairs: @record Map<String, String>): void;
@@ -546,6 +552,9 @@ interface AudioVolumeManager {
 
   @gen_promise("setSystemVolumePercentage")
   SetSystemVolumePercentageSync(volumeType: AudioVolumeType, percentage: i32): void;
+
+  @gen_promise("getActiveStreamsVolumeInfo)
+  getActiveStreamsVolumeInfo(): Array<ActiveStreamVolumeInfo>;
 
   GetMinSystemVolumePercentage(volumeType: AudioVolumeType): i32;
 

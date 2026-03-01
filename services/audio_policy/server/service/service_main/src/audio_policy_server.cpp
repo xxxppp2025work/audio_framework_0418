@@ -1189,7 +1189,28 @@ int32_t AudioPolicyServer::SetAppVolumeMuted(int32_t appUid, bool muted, int32_t
         return ERR_PERMISSION_DENIED;
     }
     std::lock_guard<std::mutex> lock(systemVolumeMutex_);
-    return SetAppVolumeMutedInternal(appUid, muted, volumeFlag == VolumeFlag::FLAG_SHOW_SYSTEM_UI);
+    return SetSystemAppVolumeMutedInternal(appUid, muted, volumeFlag == VolumeFlag::FLAG_SHOW_SYSTEM_UI);
+}
+
+int32_t AudioPolicyServer::SetSystemAppVolumeMutedInternal(int32_t appUid, bool muted, bool isUpdateUi)
+{
+    AUDIO_INFO_LOG("SetSystemAppVolumeMutedInternal appUid: %{public}d, muted: %{public}d, updateUi: %{public}d",
+        appUid, muted, isUpdateUi);
+    int32_t ret = audioVolumeManager_.SetSystemAppVolumeMuted(appUid, muted);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Fail to set App Volume mute");
+
+    VolumeEvent volumeEvent;
+    volumeEvent.volumeType = STREAM_APP;
+    int32_t volumeLevel = 0;
+    GetSystemAppVolumeLevelInternal(appUid, volumeLevel);
+    volumeEvent.volume = muted ? 0 : volumeLevel;
+    volumeEvent.updateUi = false;
+    volumeEvent.volumeGroupId = 0;
+    volumeEvent.networkId = LOCAL_NETWORK_ID;
+    volumeEvent.volumeMode = AUDIOSTREAM_VOLUMEMODE_APP_INDIVIDUAL;
+    CHECK_AND_RETURN_RET_LOG(audioPolicyServerHandler_ != nullptr, ERROR, "audioPolicyServerHandler_ is null");
+    audioPolicyServerHandler_->SendSystemAppVolumeChangeCallback(appUid, volumeEvent);
+    return ret;
 }
 
 int32_t AudioPolicyServer::SetAppVolumeLevel(int32_t appUid, int32_t volumeLevel, int32_t volumeFlag)
@@ -1202,7 +1223,26 @@ int32_t AudioPolicyServer::SetAppVolumeLevel(int32_t appUid, int32_t volumeLevel
         return ERR_INVALID_PARAM;
     }
     std::lock_guard<std::mutex> lock(systemVolumeMutex_);
-    return SetAppVolumeLevelInternal(appUid, volumeLevel, volumeFlag == VolumeFlag::FLAG_SHOW_SYSTEM_UI);
+    return SetSystemAppVolumeLevelInternal(appUid, volumeLevel, volumeFlag == VolumeFlag::FLAG_SHOW_SYSTEM_UI);
+}
+
+int32_t AudioPolicyServer::SetSystemAppVolumeLevelInternal(int32_t appUid, int32_t volumeLevel, bool isUpdateUi)
+{
+    AUDIO_INFO_LOG("SetSystemAppVolumeMutedInternal appUid: %{public}d, volumeLevel: %{public}d, updateUi: %{public}d",
+        appUid, volumeLevel, isUpdateUi);
+    int32_t ret = audioVolumeManager_.SetSystemAppVolumeLevel(appUid, muted);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Fail to set App Volume level");
+
+    VolumeEvent volumeEvent;
+    volumeEvent.volumeType = STREAM_APP;
+    volumeEvent.volume = volumeLevel;
+    volumeEvent.updateUi = isUpdateUi;
+    volumeEvent.volumeGroupId = 0;
+    volumeEvent.networkId = LOCAL_NETWORK_ID;
+    volumeEvent.volumeMode = AUDIOSTREAM_VOLUMEMODE_APP_INDIVIDUAL;
+    CHECK_AND_RETURN_RET_LOG(audioPolicyServerHandler_ != nullptr, ERROR, "audioPolicyServerHandler_ is null");
+    audioPolicyServerHandler_->SendSystemAppVolumeChangeCallback(appUid, volumeEvent);
+    return ret;
 }
 
 int32_t AudioPolicyServer::SetAppRingMuted(int32_t appUid, bool muted)
@@ -1297,7 +1337,15 @@ int32_t AudioPolicyServer::GetAppVolumeLevel(int32_t appUid, int32_t &volumeLeve
     if (!PermissionUtil::VerifySystemPermission()) {
         return ERR_PERMISSION_DENIED;
     }
-    return GetAppVolumeLevelInternal(appUid, volumeLevel);
+    return GetSystemAppVolumeLevelInternal(appUid, volumeLevel);
+}
+
+int32_t AudioPolicyServer::GetSystemAppVolumeLevelInternal(int32_t appUid, int32_t &volumeLevel)
+{
+    AUDIO_INFO_LOG("GetSystemAppVolumeLevelInternal appUid : %{public}d, volumeLevel: %{public}d",
+        appUid, volumeLevel);
+    int32_t ret = audioVolumeManager_.GetSystemAppVolumeLevel(appUid, volumeLevel);
+    return ret;
 }
 // LCOV_EXCL_STOP
 
@@ -1305,7 +1353,7 @@ int32_t AudioPolicyServer::GetSelfAppVolumeLevel(int32_t &volumeLevel)
 {
     AUDIO_INFO_LOG("enter");
     int32_t appUid = IPCSkeleton::GetCallingUid();
-    return GetAppVolumeLevelInternal(appUid, volumeLevel);
+    return GetSelfAppVolumeLevelInternal(appUid, volumeLevel);
 }
 
 int32_t AudioPolicyServer::GetSystemVolumeLevel(int32_t streamType, int32_t uid, int32_t &volumeLevel)
@@ -1347,10 +1395,10 @@ int32_t AudioPolicyServer::GetSystemVolumeLevelInternal(AudioStreamType streamTy
     return volumeLevel;
 }
 
-int32_t AudioPolicyServer::GetAppVolumeLevelInternal(int32_t appUid, int32_t &volumeLevel)
+int32_t AudioPolicyServer::GetSelfAppVolumeLevelInternal(int32_t appUid, int32_t &volumeLevel)
 {
     int32_t ret = audioVolumeManager_.GetAppVolumeLevel(appUid, volumeLevel);
-    AUDIO_DEBUG_LOG("GetAppVolume appUid[%{public}d],volumeLevel[%{public}d]", appUid, volumeLevel);
+    AUDIO_DEBUG_LOG("GetSelfAppVolume appUid[%{public}d],volumeLevel[%{public}d]", appUid, volumeLevel);
     return ret;
 }
 
@@ -1668,14 +1716,26 @@ int32_t AudioPolicyServer::SetSelfAppVolumeLevel(int32_t volumeLevel, int32_t vo
     }
     int32_t appUid = IPCSkeleton::GetCallingUid();
     std::lock_guard<std::mutex> lock(systemVolumeMutex_);
-    return SetAppVolumeLevelInternal(appUid, volumeLevel, volumeFlag == VolumeFlag::FLAG_SHOW_SYSTEM_UI);
+    return SetSelfAppVolumeLevelInternal(appUid, volumeLevel, volumeFlag == VolumeFlag::FLAG_SHOW_SYSTEM_UI);
 }
 
-int32_t AudioPolicyServer::SetAppVolumeLevelInternal(int32_t appUid, int32_t volumeLevel, bool isUpdateUi)
+int32_t AudioPolicyServer::SetSelfAppVolumeLevelInternal(int32_t appUid, int32_t volumeLevel, bool isUpdateUi)
 {
-    AUDIO_INFO_LOG("SetAppVolumeLevelInternal appUid: %{public}d, volumeLevel: %{public}d, updateUi: %{public}d",
+    AUDIO_INFO_LOG("SetSelfAppVolumeLevelInternal appUid: %{public}d, volumeLevel: %{public}d, updateUi: %{public}d",
         appUid, volumeLevel, isUpdateUi);
-    return SetAppSingleStreamVolume(appUid, volumeLevel, isUpdateUi);
+    int32_t ret = audioPolicyService_.SetAppVolumeLevel(appUid, volumeLevel);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Fail to set App Volume level");
+
+    VolumeEvent volumeEvent;
+    volumeEvent.volumeType = STREAM_APP;
+    volumeEvent.volume = volumeLevel;
+    volumeEvent.updateUi = isUpdateUi;
+    volumeEvent.volumeGroupId = 0;
+    volumeEvent.networkId = LOCAL_NETWORK_ID;
+    volumeEvent.volumeMode = AUDIOSTREAM_VOLUMEMODE_APP_INDIVIDUAL;
+    CHECK_AND_RETURN_RET_LOG(audioPolicyServerHandler_ != nullptr, ERROR, "audioPolicyServerHandler_ is null");
+    audioPolicyServerHandler_->SendSystemAppVolumeChangeCallback(appUid, volumeEvent);
+    return ret;
 }
 
 int32_t AudioPolicyServer::SetAppRingMutedInternal(int32_t appUid, bool muted)
@@ -1686,15 +1746,6 @@ int32_t AudioPolicyServer::SetAppRingMutedInternal(int32_t appUid, bool muted)
     return SUCCESS;
 }
 
-int32_t AudioPolicyServer::SetAppVolumeMutedInternal(int32_t appUid, bool muted, bool isUpdateUi)
-{
-    AUDIO_INFO_LOG("SetAppVolumeLevelInternal appUid: %{public}d, muted: %{public}d, updateUi: %{public}d",
-        appUid, muted, isUpdateUi);
-    int32_t ret = audioVolumeManager_.SetAppVolumeMuted(appUid, muted);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Fail to set App Volume mute");
-    return ret;
-}
-
 // LCOV_EXCL_START
 int32_t AudioPolicyServer::IsAppVolumeMute(int32_t appUid, bool owned, bool &isMute)
 {
@@ -1703,7 +1754,7 @@ int32_t AudioPolicyServer::IsAppVolumeMute(int32_t appUid, bool owned, bool &isM
         AUDIO_ERR_LOG("only for system app");
         return ERR_PERMISSION_DENIED;
     }
-    int32_t ret = audioVolumeManager_.IsAppVolumeMute(appUid, owned, isMute);
+    int32_t ret = audioVolumeManager_.IsSystemAppVolumeMute(appUid, owned, isMute);
     return ret;
 }
 // LCOV_EXCL_STOP
@@ -1824,24 +1875,6 @@ void AudioPolicyServer::ProcUpdateRingerMode()
     AUDIO_INFO_LOG("RingerMode should be set to %{public}d because of ring volume level", ringerMode);
     // Update ringer mode but no need to update volume again.
     SetRingerModeInternal(ringerMode, true);
-}
-
-int32_t AudioPolicyServer::SetAppSingleStreamVolume(int32_t appUid, int32_t volumeLevel, bool isUpdateUi)
-{
-    int32_t ret = audioPolicyService_.SetAppVolumeLevel(appUid, volumeLevel);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Fail to set App Volume level");
-
-    VolumeEvent volumeEvent;
-    volumeEvent.volumeType = STREAM_APP;
-    volumeEvent.volume = volumeLevel;
-    volumeEvent.updateUi = isUpdateUi;
-    volumeEvent.volumeGroupId = 0;
-    volumeEvent.networkId = LOCAL_NETWORK_ID;
-    volumeEvent.volumeMode = AUDIOSTREAM_VOLUMEMODE_APP_INDIVIDUAL;
-    if (audioPolicyServerHandler_ != nullptr) {
-        audioPolicyServerHandler_->SendAppVolumeChangeCallback(appUid, volumeEvent);
-    }
-    return ret;
 }
 
 int32_t AudioPolicyServer::SetSingleStreamVolume(AudioStreamType streamType, int32_t volumeLevel,
@@ -5864,6 +5897,16 @@ int32_t AudioPolicyServer::GetAudioSceneFromAllZones(int32_t &audioScene)
 int32_t AudioPolicyServer::NotifyStreamSilentChange(uint32_t streamId)
 {
     AudioZoneService::GetInstance().NotifyStreamSilentChange(streamId);
+    return SUCCESS;
+}
+
+int32_t AudioPolicyServer::GetActiveStreamsVolumeInfo(std::vector<ActiveStreamVolumeInfo> &activeStreamsVolumeInfo)
+{
+    AUDIO_INFO_LOG("enter");
+    if (!PermissionUtil::VerifySystemPermission()) {
+        return ERR_PERMISSION_DENIED;
+    }
+    streamCollector_.GetActiveStreamsVolumeInfo(activeStreamsVolumeInfo);
     return SUCCESS;
 }
 } // namespace AudioStandard

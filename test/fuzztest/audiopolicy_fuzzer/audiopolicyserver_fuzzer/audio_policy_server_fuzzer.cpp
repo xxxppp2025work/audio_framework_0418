@@ -629,16 +629,6 @@ void AudioPolicyServerProcUpdateRingerModeFuzztest()
     audioPolicyServer->ProcUpdateRingerMode();
 }
 
-void AudioPolicyServerSetAppSingleStreamVolumeFuzztest()
-{
-    auto audioPolicyServer = GetServerPtr();
-    CHECK_AND_RETURN(audioPolicyServer != nullptr);
-    int32_t volumeLevel = GetData<int32_t>();
-    bool isUpdateUi = GetData<bool>();
-    int32_t appUid = GetData<int32_t>();
-    audioPolicyServer->SetAppSingleStreamVolume(appUid, volumeLevel, isUpdateUi);
-}
-
 void AudioPolicyServerSetSingleStreamVolumeFuzztest()
 {
     auto audioPolicyServer = GetServerPtr();
@@ -2113,7 +2103,6 @@ TestFuncs g_testFuncs[] = {
     AudioPolicyServerSendVolumeKeyEventCbWithUpdateUiOrNotFuzztest,
     AudioPolicyServerUpdateMuteStateAccordingToVolLevelFuzztest,
     AudioPolicyServerProcUpdateRingerModeFuzztest,
-    AudioPolicyServerSetAppSingleStreamVolumeFuzztest,
     AudioPolicyServerSetSingleStreamVolumeFuzztest,
     AudioPolicyServerSetSingleStreamVolumeWithDeviceFuzztest,
     AudioPolicyServerGetStreamMuteFuzztest,

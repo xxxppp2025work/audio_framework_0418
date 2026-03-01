@@ -1972,6 +1972,24 @@ void AudioStreamCollector::GetPlayingMediaRendererChangeInfos(
     }
 }
 
+void AudioStreamCollector::GetActiveStreamsVolumeInfo(std::vector<ActiveStreamVolumeInfo> activeStreamVolumeInfos)
+{
+    std::lock_guard<std::mutex> lock(streamsInfoMutex_);
+    for (auto &changeInfo : audioRendererChangeInfos_) {
+        if (changeInfo != nullptr && changeInfo->rendererState == RENDERER_RUNNING) {
+            ActiveStreamVolumeInfo activeStreamVolumeInfo;
+            activeStreamVolumeInfo.volumeTYpe = GetVolumeTypeFromContentUsage(changeInfo->rendererInfo.contentType,
+                changeInfo->rendererInfo.streamUsage);
+            ActiveStreamVolumeInfo.systemAppvolume = changeInfo->appVolume;
+            activeStreamVolumeInfo.clientUid = changeInfo->clientUID;
+            activeStreamsVolumeInfos.push_back(activeStreamVolumeInfo);
+            AUDIO_INFO_LOG("clientUid: %{public}d, appVolume: %{public}d, volumeType: %{public}d",
+                activeStreamVolumeInfo.clientUid, activeStreamVolumeInfo.systemAppvolume, activeStreamVolumeInfo.volumeType);
+        }
+    }
+    AUDIO_INFO_LOG("size: %{public}lu", activeStreamsVolumeInfos);
+}
+
 bool AudioStreamCollector::IsVoipStreamActive()
 {
     std::lock_guard<std::mutex> lock(streamsInfoMutex_);
