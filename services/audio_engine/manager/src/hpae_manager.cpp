@@ -1621,6 +1621,8 @@ int32_t HpaeManager::DestroyStream(HpaeStreamClassType streamClassType, uint32_t
 
 bool HpaeManager::ShouldNotSkipProcess(const HpaeStreamClassType &streamType, const uint32_t &sessionId)
 {
+    AUDIO_INFO_LOG("ShouldNotSkipProcess: sessionId=%{public}u, streamType=%{public}d", sessionId, streamType);
+    
     if (streamType == HPAE_STREAM_CLASS_TYPE_PLAY) {
         CHECK_AND_RETURN_RET_LOG(rendererIdStreamInfoMap_.find(sessionId) != rendererIdStreamInfoMap_.end() &&
             rendererIdStreamInfoMap_[sessionId].state != HPAE_SESSION_RELEASED, false,

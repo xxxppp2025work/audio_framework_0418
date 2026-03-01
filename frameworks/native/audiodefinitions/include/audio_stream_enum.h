@@ -49,6 +49,7 @@ enum AudioFlag : uint32_t {
     AUDIO_INPUT_FLAG_VOICE_RECOGNITION = 0x100000, // select, route
     AUDIO_INPUT_FLAG_RAW_AI = 0x200000, // select, route
     AUDIO_INPUT_FLAG_OFFLOAD = 0x400000, // select, route
+    AUDIO_INPUT_FLAG_WALKIE_TALKIE = 0x800000, // select, route
     AUDIO_FLAG_MAX,
 };
 
