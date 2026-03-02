@@ -789,5 +789,118 @@ int32_t AudioEffectService::AddSupportedAudioEnhancePropertyByDevice(const Devic
 {
     return AddSupportedPropertyByDeviceInner(deviceType, mergedSet, device2EnhancePropertySet_);
 }
+
+void AudioEffectService::PruneMuteHintState(const std::vector<std::shared_ptr<AudioCapturerChangeInfo>> &capturerInfos)
+{
+    std::lock_guard<std::mutex> lock(muteHintMutex_);
+    std::unordered_set<uint32_t> validStreamIds;
+    for (const auto &capturerInfo : capturerInfos) {
+        if (capturerInfo == nullptr) {
+            continue;
+        }
+        validStreamIds.emplace(static_cast<uint32_t>(capturerInfo->sessionId));
+    }
+
+    for (auto it = capturerMuteHintState_.begin(); it != capturerMuteHintState_.end();) {
+        if (validStreamIds.count(it->first) == 0) {
+            it = capturerMuteHintState_.erase(it);
+            continue;
+        }
+        ++it;
+    }
+
+    for (auto it = sessionMuteHintState_.begin(); it != sessionMuteHintState_.end();) {
+        if (validStreamIds.count(it->first) == 0) {
+            it = sessionMuteHintState_.erase(it);
+            continue;
+        }
+        ++it;
+    }
+}
+
+void AudioEffectService::SetCapturerMuteHintState(uint32_t streamId, bool mute)
+{
+    std::lock_guard<std::mutex> lock(muteHintMutex_);
+    capturerMuteHintState_[streamId] = mute;
+}
+
+bool AudioEffectService::SetSessionMuteHintStateIfNoCapturerOverride(uint32_t streamId, bool mute)
+{
+    std::lock_guard<std::mutex> lock(muteHintMutex_);
+    if (capturerMuteHintState_.count(streamId) != 0) {
+        AUDIO_INFO_LOG("session mute hint ignored, streamId %{public}u has capturer-level override", streamId);
+        return false;
+    }
+    sessionMuteHintState_[streamId] = mute;
+    return true;
+}
+
+bool AudioEffectService::GetEffectiveMuteHintState(uint32_t streamId) const
+{
+    std::lock_guard<std::mutex> lock(muteHintMutex_);
+    return GetEffectiveMuteHintStateLocked(streamId);
+}
+
+bool AudioEffectService::GetEffectiveMuteHintStateLocked(uint32_t streamId) const
+{
+    auto capturerIter = capturerMuteHintState_.find(streamId);
+    if (capturerIter != capturerMuteHintState_.end()) {
+        return capturerIter->second;
+    }
+    auto sessionIter = sessionMuteHintState_.find(streamId);
+    if (sessionIter != sessionMuteHintState_.end()) {
+        return sessionIter->second;
+    }
+    return false;
+}
+
+bool AudioEffectService::IsVoipCapturerInfo(const std::shared_ptr<AudioCapturerChangeInfo> &capturerInfo) const
+{
+    CHECK_AND_RETURN_RET(capturerInfo != nullptr, false);
+    const auto &capturer = capturerInfo->capturerInfo;
+    return capturer.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION ||
+        capturer.originalFlag == AUDIO_FLAG_VOIP_FAST ||
+        capturer.originalFlag == AUDIO_FLAG_VOIP_DIRECT ||
+        capturer.capturerFlags == AUDIO_FLAG_VOIP_FAST ||
+        capturer.capturerFlags == AUDIO_FLAG_VOIP_DIRECT;
+}
+
+void AudioEffectService::CheckAndHandleVoipByMuteHint(
+    const std::vector<std::shared_ptr<AudioCapturerChangeInfo>> &capturerInfos)
+{
+    std::lock_guard<std::mutex> lock(muteHintMutex_);
+    bool hasRunningVoipStream = false;
+    bool allRunningVoipMuteHint = true;
+    for (const auto &capturerInfo : capturerInfos) {
+        if (capturerInfo == nullptr || capturerInfo->capturerState != CAPTURER_RUNNING ||
+            !IsVoipCapturerInfo(capturerInfo)) {
+            continue;
+        }
+        hasRunningVoipStream = true;
+        uint32_t streamId = static_cast<uint32_t>(capturerInfo->sessionId);
+        if (!GetEffectiveMuteHintStateLocked(streamId)) {
+            allRunningVoipMuteHint = false;
+            break;
+        }
+    }
+    HandleVoipByMuteHintLocked(hasRunningVoipStream && allRunningVoipMuteHint);
+}
+
+void AudioEffectService::HandleVoipByMuteHint(bool enable)
+{
+    std::lock_guard<std::mutex> lock(muteHintMutex_);
+    HandleVoipByMuteHintLocked(enable);
+}
+
+void AudioEffectService::HandleVoipByMuteHintLocked(bool enable)
+{
+    if (voipBypassStateValid_ && currentVoipBypassState_ == enable) {
+        return;
+    }
+    voipBypassStateValid_ = true;
+    currentVoipBypassState_ = enable;
+    AUDIO_INFO_LOG("voip bypass mute hint trigger in AudioEffectService, enable:%{public}d", enable);
+    // TODO: invoke engine-layer voip bypass API when available.
+}
 } // namespce AudioStandard
 } // namespace OHOS

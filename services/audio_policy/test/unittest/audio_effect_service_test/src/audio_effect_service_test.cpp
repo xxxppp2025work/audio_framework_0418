@@ -838,5 +838,88 @@ HWTEST(AudioEffectServiceTest, AddSupportedAudioEnhancePropertyByDevice, TestSiz
         mergedSet);
     EXPECT_EQ(result, AUDIO_OK);
 }
+
+/**
+* @tc.name  : Test AudioEffectService.
+* @tc.number: MuteHintPriority_001.
+* @tc.desc  : Capturer-level mute hint should override session-level mute hint.
+*/
+HWTEST(AudioEffectServiceTest, MuteHintPriority_001, TestSize.Level4)
+{
+    auto audioEffectService_ = std::make_shared<AudioEffectService>();
+    uint32_t streamId = 1001;
+
+    audioEffectService_->SetCapturerMuteHintState(streamId, false);
+    bool applied = audioEffectService_->SetSessionMuteHintStateIfNoCapturerOverride(streamId, true);
+    EXPECT_FALSE(applied);
+    EXPECT_FALSE(audioEffectService_->GetEffectiveMuteHintState(streamId));
+}
+
+/**
+* @tc.name  : Test AudioEffectService.
+* @tc.number: MuteHintPriority_002.
+* @tc.desc  : Session-level mute hint should work when no capturer-level override exists.
+*/
+HWTEST(AudioEffectServiceTest, MuteHintPriority_002, TestSize.Level4)
+{
+    auto audioEffectService_ = std::make_shared<AudioEffectService>();
+    uint32_t streamId = 1002;
+
+    bool applied = audioEffectService_->SetSessionMuteHintStateIfNoCapturerOverride(streamId, true);
+    EXPECT_TRUE(applied);
+    EXPECT_TRUE(audioEffectService_->GetEffectiveMuteHintState(streamId));
+}
+
+/**
+* @tc.name  : Test AudioEffectService.
+* @tc.number: CheckAndHandleVoipByMuteHint_001.
+* @tc.desc  : Bypass decision should be based on all running voip streams.
+*/
+HWTEST(AudioEffectServiceTest, CheckAndHandleVoipByMuteHint_001, TestSize.Level4)
+{
+    auto audioEffectService_ = std::make_shared<AudioEffectService>();
+
+    auto voipInfo1 = std::make_shared<AudioCapturerChangeInfo>();
+    voipInfo1->sessionId = 2001;
+    voipInfo1->capturerState = CAPTURER_RUNNING;
+    voipInfo1->capturerInfo.sourceType = SOURCE_TYPE_VOICE_COMMUNICATION;
+
+    auto voipInfo2 = std::make_shared<AudioCapturerChangeInfo>();
+    voipInfo2->sessionId = 2002;
+    voipInfo2->capturerState = CAPTURER_RUNNING;
+    voipInfo2->capturerInfo.sourceType = SOURCE_TYPE_VOICE_COMMUNICATION;
+
+    std::vector<std::shared_ptr<AudioCapturerChangeInfo>> capturerInfos = { voipInfo1, voipInfo2 };
+    audioEffectService_->SetSessionMuteHintStateIfNoCapturerOverride(2001, true);
+    audioEffectService_->SetSessionMuteHintStateIfNoCapturerOverride(2002, true);
+    audioEffectService_->CheckAndHandleVoipByMuteHint(capturerInfos);
+    EXPECT_TRUE(audioEffectService_->voipBypassStateValid_);
+    EXPECT_TRUE(audioEffectService_->currentVoipBypassState_);
+
+    audioEffectService_->SetCapturerMuteHintState(2002, false);
+    audioEffectService_->CheckAndHandleVoipByMuteHint(capturerInfos);
+    EXPECT_TRUE(audioEffectService_->voipBypassStateValid_);
+    EXPECT_FALSE(audioEffectService_->currentVoipBypassState_);
+}
+
+/**
+* @tc.name  : Test AudioEffectService.
+* @tc.number: PruneMuteHintState_001.
+* @tc.desc  : Mute hint states should be removed when stream disappears from collector snapshot.
+*/
+HWTEST(AudioEffectServiceTest, PruneMuteHintState_001, TestSize.Level4)
+{
+    auto audioEffectService_ = std::make_shared<AudioEffectService>();
+    audioEffectService_->SetCapturerMuteHintState(3001, true);
+    audioEffectService_->SetSessionMuteHintStateIfNoCapturerOverride(3002, true);
+
+    auto activeInfo = std::make_shared<AudioCapturerChangeInfo>();
+    activeInfo->sessionId = 3001;
+    std::vector<std::shared_ptr<AudioCapturerChangeInfo>> capturerInfos = { activeInfo };
+
+    audioEffectService_->PruneMuteHintState(capturerInfos);
+    EXPECT_TRUE(audioEffectService_->GetEffectiveMuteHintState(3001));
+    EXPECT_FALSE(audioEffectService_->GetEffectiveMuteHintState(3002));
+}
 } // namespace AudioStandard
 } // namespace OHOS

@@ -18,6 +18,8 @@
 
 #include "audio_interrupt_service.h"
 
+#include <algorithm>
+
 #include "audio_focus_parser.h"
 #include "standard_audio_policy_manager_listener_proxy.h"
 #include "media_monitor_manager.h"

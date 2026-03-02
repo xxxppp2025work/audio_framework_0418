@@ -16,6 +16,10 @@
 #ifndef ST_AUDIO_EFFECT_SERVICE_H
 #define ST_AUDIO_EFFECT_SERVICE_H
 
+#include <mutex>
+#include <unordered_map>
+#include <unordered_set>
+
 #include "audio_policy_log.h"
 #include "audio_effect.h"
 #include "audio_effect_config_parser.h"
@@ -47,6 +51,12 @@ public:
         std::set<std::pair<std::string, std::string>> &mergedSet);
     int32_t AddSupportedAudioEnhancePropertyByDevice(const DeviceType& deviceType,
         std::set<std::pair<std::string, std::string>> &mergedSet);
+    void PruneMuteHintState(const std::vector<std::shared_ptr<AudioCapturerChangeInfo>> &capturerInfos);
+    void SetCapturerMuteHintState(uint32_t streamId, bool mute);
+    bool SetSessionMuteHintStateIfNoCapturerOverride(uint32_t streamId, bool mute);
+    bool GetEffectiveMuteHintState(uint32_t streamId) const;
+    void CheckAndHandleVoipByMuteHint(const std::vector<std::shared_ptr<AudioCapturerChangeInfo>> &capturerInfos);
+    void HandleVoipByMuteHint(bool enable);
 
 private:
     OriginalEffectConfig oriEffectConfig_;
@@ -78,6 +88,15 @@ private:
     int32_t AddSupportedPropertyByDeviceInner(const DeviceType& deviceType,
         std::set<std::pair<std::string, std::string>> &mergedSet,
         const std::unordered_map<std::string, std::set<std::pair<std::string, std::string>>> &device2PropertySet);
+    bool IsVoipCapturerInfo(const std::shared_ptr<AudioCapturerChangeInfo> &capturerInfo) const;
+    bool GetEffectiveMuteHintStateLocked(uint32_t streamId) const;
+    void HandleVoipByMuteHintLocked(bool enable);
+
+    mutable std::mutex muteHintMutex_;
+    std::unordered_map<uint32_t, bool> capturerMuteHintState_;
+    std::unordered_map<uint32_t, bool> sessionMuteHintState_;
+    bool currentVoipBypassState_ = false;
+    bool voipBypassStateValid_ = false;
 };
 } // namespce AudioStandard
 } // namespace OHOS

@@ -5275,6 +5275,25 @@ int32_t AudioPolicyServer::EnableMuteSuggestionWhenMixWithOthers(bool enable)
     return interruptService_->EnableMuteSuggestionWhenMixWithOthers(callerPid, enable);
 }
 
+int32_t AudioPolicyServer::SetCapturerMuteHint(uint32_t streamId, bool mute)
+{
+    if (coreService_ == nullptr) {
+        AUDIO_ERR_LOG("coreService_ is nullptr!");
+        return ERR_UNKNOWN;
+    }
+
+    uid_t callerUid = static_cast<uid_t>(IPCSkeleton::GetCallingUid());
+    CHECK_AND_RETURN_RET_LOG(coreService_->IsStreamBelongToUid(callerUid, streamId), ERR_UNKNOWN,
+        "The sessionId %{public}u does not belong to uid %{public}u!", streamId, callerUid);
+    return audioPolicyService_.SetCapturerMuteHint(streamId, mute);
+}
+
+int32_t AudioPolicyServer::SetAudioSessionCapturerMuteHint(bool mute)
+{
+    int32_t callerPid = IPCSkeleton::GetCallingPid();
+    return audioPolicyService_.SetAudioSessionCapturerMuteHint(callerPid, mute);
+}
+
 int32_t AudioPolicyServer::GetDefaultOutputDevice(int32_t &deviceType)
 {
     if (eventEntry_ == nullptr) {

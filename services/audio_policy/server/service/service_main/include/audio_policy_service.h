@@ -257,6 +257,8 @@ public:
     AudioScene GetAudioSceneFromAllZones();
 
     int32_t SetSourceOutputStreamMuteByStreamId(int32_t sessionId, bool setMute);
+    int32_t SetCapturerMuteHint(uint32_t streamId, bool mute);
+    int32_t SetAudioSessionCapturerMuteHint(int32_t callerPid, bool mute);
 private:
     AudioPolicyService()
         :audioPolicyManager_(AudioPolicyManagerFactory::GetAudioPolicyManager()),
@@ -312,6 +314,7 @@ private:
 
     int32_t GetVoipDeviceInfo(const AudioProcessConfig &config, AudioDeviceDescriptor &deviceInfo, int32_t type,
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> &preferredDeviceList);
+    int32_t ApplyMuteHintStateToOs(uint32_t streamId, bool mute);
 
     bool LoadAudioPolicyConfig();
     void CreateRecoveryThread();

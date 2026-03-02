@@ -230,6 +230,81 @@ int32_t AudioPolicyService::SetSourceOutputStreamMuteByStreamId(int32_t sessionI
     return status;
 }
 
+int32_t AudioPolicyService::ApplyMuteHintStateToOs(uint32_t streamId, bool mute)
+{
+    AudioServerProxy::GetInstance().SetLatestMuteState(streamId, mute);
+    streamCollector_.CapturerMutedFlagChange(streamId, mute);
+    return SetSourceOutputStreamMuteByStreamId(static_cast<int32_t>(streamId), mute);
+}
+
+int32_t AudioPolicyService::SetCapturerMuteHint(uint32_t streamId, bool mute)
+{
+    std::vector<std::shared_ptr<AudioCapturerChangeInfo>> capturerInfos;
+    streamCollector_.GetCurrentCapturerChangeInfos(capturerInfos);
+    audioEffectService_.PruneMuteHintState(capturerInfos);
+
+    auto iter = std::find_if(capturerInfos.begin(), capturerInfos.end(),
+        [streamId](const std::shared_ptr<AudioCapturerChangeInfo> &capturerInfo) {
+            return capturerInfo != nullptr && capturerInfo->sessionId == static_cast<int32_t>(streamId);
+        });
+    CHECK_AND_RETURN_RET_LOG(iter != capturerInfos.end(), ERR_INVALID_PARAM,
+        "streamId %{public}u not found", streamId);
+    CHECK_AND_RETURN_RET_LOG((*iter)->capturerState == CAPTURER_RUNNING, ERROR_ILLEGAL_STATE,
+        "streamId %{public}u is not running", streamId);
+
+    audioEffectService_.SetCapturerMuteHintState(streamId, mute);
+    bool effectiveMuteHint = audioEffectService_.GetEffectiveMuteHintState(streamId);
+    int32_t ret = ApplyMuteHintStateToOs(streamId, effectiveMuteHint);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret,
+        "ApplyMuteHintStateToOs failed, streamId %{public}u, mute %{public}d, ret %{public}d",
+        streamId, effectiveMuteHint, ret);
+    audioEffectService_.CheckAndHandleVoipByMuteHint(capturerInfos);
+    return SUCCESS;
+}
+
+int32_t AudioPolicyService::SetAudioSessionCapturerMuteHint(int32_t callerPid, bool mute)
+{
+    std::vector<std::shared_ptr<AudioCapturerChangeInfo>> capturerInfos;
+    streamCollector_.GetCurrentCapturerChangeInfos(capturerInfos);
+    audioEffectService_.PruneMuteHintState(capturerInfos);
+
+    std::vector<uint32_t> runningCapturerStreamIds;
+    for (const auto &capturerInfo : capturerInfos) {
+        if (capturerInfo == nullptr) {
+            continue;
+        }
+        if (capturerInfo->capturerState != CAPTURER_RUNNING) {
+            continue;
+        }
+        if (capturerInfo->clientPid != callerPid && capturerInfo->callerPid != callerPid) {
+            continue;
+        }
+        runningCapturerStreamIds.emplace_back(static_cast<uint32_t>(capturerInfo->sessionId));
+    }
+    CHECK_AND_RETURN_RET_LOG(!runningCapturerStreamIds.empty(), ERROR_ILLEGAL_STATE,
+        "no running capturer stream for pid %{public}d", callerPid);
+
+    bool hasApplied = false;
+    for (auto streamId : runningCapturerStreamIds) {
+        // Capturer-level mute hint has higher priority than session-level mute hint.
+        bool isApplied = audioEffectService_.SetSessionMuteHintStateIfNoCapturerOverride(streamId, mute);
+        if (!isApplied) {
+            continue;
+        }
+        hasApplied = true;
+        bool effectiveMuteHint = audioEffectService_.GetEffectiveMuteHintState(streamId);
+        int32_t ret = ApplyMuteHintStateToOs(streamId, effectiveMuteHint);
+        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret,
+            "ApplyMuteHintStateToOs failed, streamId %{public}u, mute %{public}d, ret %{public}d",
+            streamId, effectiveMuteHint, ret);
+    }
+    if (!hasApplied) {
+        AUDIO_INFO_LOG("all running capturer streams are overridden by capturer-level mute hint");
+    }
+    audioEffectService_.CheckAndHandleVoipByMuteHint(capturerInfos);
+    return SUCCESS;
+}
+
 int32_t AudioPolicyService::SetAncoSourceOutputStreamMute(int32_t uid, bool setMute) const
 {
     streamCollector_.UpdateCapturerInfoMuteStatus(uid, setMute);
