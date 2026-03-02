@@ -214,6 +214,7 @@ void AudioPipeSelector::DecideFinalRouteFlag(std::vector<std::shared_ptr<AudioSt
         originalStreamSessionIds.insert(streamDesc->sessionId_);
     }
 
+    // Add stream in switch to vector
     AudioPipeManager::GetPipeManager()->AddSwitchStreams(streamDescs);
 
     // Do not need to move stream, because stream actions are all decided in DecidePipesAndStreamAction(),
