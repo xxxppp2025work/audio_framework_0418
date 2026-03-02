@@ -30,6 +30,12 @@ const char *SINK_ADAPTER_NAME = "primary";
 const uint64_t COMMON_UINT64_NUM = 2;
 const uint32_t CHANNEL = 2;
 const uint32_t SAMPLE_RATE = 48000;
+const uint32_t BUFFER_SIZE_UPPER_LIMIT = 4096;
+const uint32_t AUDIO_SAMPLE_FORMAT_RANGE = SAMPLE_F32LE + 2;
+const uint32_t AUDIO_CHANNEL_RANGE = CHANNEL_16 + 2;
+const uint32_t AUDIO_SAMPLING_RATE_CASE_COUNT = 6;
+const uint32_t MODULE_INFO_USE_INVALID_CASE = 1;
+const uint32_t MODULE_INFO_CASE_COUNT = 2;
 static const uint8_t *RAW_DATA = nullptr;
 static size_t g_dataSize = 0;
 static size_t g_pos;
@@ -65,14 +71,51 @@ uint32_t GetArrLength(T& arr)
     return sizeof(arr) / sizeof(arr[0]);
 }
 
+AudioSamplingRate GetSamplingRateFromFuzz()
+{
+    const AudioSamplingRate samplingRates[AUDIO_SAMPLING_RATE_CASE_COUNT] = {
+        SAMPLE_RATE_8000,
+        SAMPLE_RATE_16000,
+        SAMPLE_RATE_44100,
+        SAMPLE_RATE_48000,
+        SAMPLE_RATE_96000,
+        SAMPLE_RATE_384000,
+    };
+    uint32_t index = GetData<uint32_t>() % AUDIO_SAMPLING_RATE_CASE_COUNT;
+    return samplingRates[index];
+}
+
+void FillAudioStreamInfo(AudioStreamInfo &streamInfo, bool useInvalidValue)
+{
+    if (useInvalidValue) {
+        streamInfo.samplingRate = static_cast<AudioSamplingRate>(GetData<uint32_t>());
+        streamInfo.format = static_cast<AudioSampleFormat>(GetData<uint8_t>());
+        streamInfo.channels = static_cast<AudioChannel>(GetData<uint8_t>());
+        return;
+    }
+
+    streamInfo.samplingRate = GetSamplingRateFromFuzz();
+    streamInfo.format = static_cast<AudioSampleFormat>(GetData<uint32_t>() % AUDIO_SAMPLE_FORMAT_RANGE);
+    streamInfo.channels = static_cast<AudioChannel>(GetData<uint32_t>() % AUDIO_CHANNEL_RANGE);
+}
+
 void PeekAudioDataFuzzTest()
 {
     auto audioInjectorService = std::make_shared<AudioInjectorService>();
     uint32_t sinkPortIndex = GetData<uint32_t>();
     uint8_t buffer = GetData<uint8_t>();
-    size_t bufferSize = GetData<size_t>();
+    size_t bufferSize = GetData<size_t>() % BUFFER_SIZE_UPPER_LIMIT;
     AudioStreamInfo streamInfo;
     audioInjectorService->PeekAudioData(sinkPortIndex, &buffer, bufferSize, streamInfo);
+}
+
+void PeekAudioDataNullBufferFuzzTest()
+{
+    auto audioInjectorService = std::make_shared<AudioInjectorService>();
+    uint32_t sinkPortIndex = GetData<uint32_t>();
+    size_t bufferSize = GetData<size_t>() % BUFFER_SIZE_UPPER_LIMIT;
+    AudioStreamInfo streamInfo;
+    audioInjectorService->PeekAudioData(sinkPortIndex, nullptr, bufferSize, streamInfo);
 }
 
 void SetSinkPortIdxFuzzTest()
@@ -80,6 +123,14 @@ void SetSinkPortIdxFuzzTest()
     auto audioInjectorService = std::make_shared<AudioInjectorService>();
     uint32_t sinkPortIdx = GetData<uint32_t>();
     audioInjectorService->SetSinkPortIdx(sinkPortIdx);
+}
+
+void SetAndGetSinkPortIdxFuzzTest()
+{
+    auto audioInjectorService = std::make_shared<AudioInjectorService>();
+    uint32_t sinkPortIdx = GetData<uint32_t>();
+    audioInjectorService->SetSinkPortIdx(sinkPortIdx);
+    audioInjectorService->GetSinkPortIdx();
 }
 
 void GetSinkPortIdxFuzzTest()
@@ -98,17 +149,41 @@ void SetModuleInfoFuzzTest()
 {
     auto audioInjectorService = std::make_shared<AudioInjectorService>();
     AudioStreamInfo streamInfo;
+    FillAudioStreamInfo(streamInfo, false);
     audioInjectorService->SetModuleInfo(streamInfo);
+}
+
+void SetModuleInfoBoundaryFuzzTest()
+{
+    auto audioInjectorService = std::make_shared<AudioInjectorService>();
+    AudioStreamInfo streamInfo;
+    bool useInvalidValue = (GetData<uint32_t>() % MODULE_INFO_CASE_COUNT) == MODULE_INFO_USE_INVALID_CASE;
+    FillAudioStreamInfo(streamInfo, useInvalidValue);
+    audioInjectorService->SetModuleInfo(streamInfo);
+    audioInjectorService->GetModuleInfo();
+}
+
+void GetInstanceFuzzTest()
+{
+    AudioInjectorService &serviceA = AudioInjectorService::GetInstance();
+    AudioInjectorService &serviceB = AudioInjectorService::GetInstance();
+    uint32_t sinkPortIdx = GetData<uint32_t>();
+    serviceA.SetSinkPortIdx(sinkPortIdx);
+    serviceB.GetSinkPortIdx();
 }
 
 typedef void (*TestFuncs)();
 
 TestFuncs g_testFuncs[] = {
     PeekAudioDataFuzzTest,
+    PeekAudioDataNullBufferFuzzTest,
     SetSinkPortIdxFuzzTest,
+    SetAndGetSinkPortIdxFuzzTest,
     GetSinkPortIdxFuzzTest,
     GetModuleInfoFuzzTest,
     SetModuleInfoFuzzTest,
+    SetModuleInfoBoundaryFuzzTest,
+    GetInstanceFuzzTest,
 };
 
 bool FuzzTest(const uint8_t* rawData, size_t size)

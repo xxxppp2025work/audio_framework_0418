@@ -26,6 +26,12 @@ using namespace std;
 FuzzUtils &g_fuzzUtils = FuzzUtils::GetInstance();
 const std::u16string FORMMGR_INTERFACE_TOKEN = u"IAudioPolicy";
 const int32_t TEST_RTG_ID = 2;
+const int32_t TEST_PID_BASE = 1000;
+const int32_t TEST_INVALID_PID = -1;
+const int32_t TEST_WORKGROUP_ID_OFFSET = 10;
+const int32_t TEST_THREAD_ID_OFFSET = 2000;
+const int32_t TEST_QOS_LEVEL = 7;
+const int32_t START_TIME_OFFSET = 1;
 
 typedef void (*TestFuncs)();
 
@@ -39,20 +45,36 @@ public:
     int Dump(int fd, const std::vector<std::u16string> &args) { return 0; };
 };
 
-void ResourceServiceCreateAudioWorkgroupFuzzTest()
+sptr<IRemoteObject> CreateRemoteObject()
+{
+    return new RemoteObjectTestStub();
+}
+
+int32_t GetTestPid()
 {
     int32_t pid = g_fuzzUtils.GetData<int32_t>();
+    if (pid <= 0) {
+        return TEST_PID_BASE;
+    }
+    return pid;
+}
+
+void ResourceServiceCreateAudioWorkgroupFuzzTest()
+{
+    int32_t pid = GetTestPid();
     MessageParcel data;
     data.WriteInterfaceToken(FORMMGR_INTERFACE_TOKEN);
     sptr<IRemoteObject> remoteObject = data.ReadRemoteObject();
     if (remoteObject == nullptr) {
-        return;
+        remoteObject = CreateRemoteObject();
     }
     auto audioResourceService = AudioResourceService::GetInstance();
     if (audioResourceService == nullptr) {
         return;
     }
     audioResourceService->CreateAudioWorkgroup(pid, remoteObject);
+    audioResourceService->CreateAudioWorkgroup(TEST_INVALID_PID, remoteObject);
+    audioResourceService->CreateAudioWorkgroup(pid, nullptr);
 }
 
 void ResourceServiceAudioWorkgroupDeathRecipientFuzzTest()
@@ -235,6 +257,77 @@ void FillAudioWorkgroupCgroupLimitFuzzTest()
     audioWorkgroupPerProcess.groups[workgroupId] = std::make_shared<AudioWorkgroup>(id);
     audioResourceService->audioWorkgroupMap_[pid] = audioWorkgroupPerProcess;
     audioResourceService->FillAudioWorkgroupCgroupLimit(pid, audioWorkgroupPerProcess.groups[workgroupId]);
+    std::shared_ptr<AudioWorkgroup> nullWorkgroup = nullptr;
+    audioResourceService->FillAudioWorkgroupCgroupLimit(pid, nullWorkgroup);
+}
+
+void ResourceServiceGroupOperationFuzzTest()
+{
+    auto audioResourceService = AudioResourceService::GetInstance();
+    if (audioResourceService == nullptr) {
+        return;
+    }
+    int32_t pid = GetTestPid();
+    int32_t workgroupId = TEST_RTG_ID + (g_fuzzUtils.GetData<int32_t>() % TEST_WORKGROUP_ID_OFFSET);
+    int32_t tokenId = g_fuzzUtils.GetData<int32_t>() + TEST_THREAD_ID_OFFSET;
+    audioResourceService->audioWorkgroupMap_[pid].groups[workgroupId] =
+        std::make_shared<AudioWorkgroup>(workgroupId);
+    audioResourceService->AddThreadToGroup(pid, workgroupId, pid);
+    audioResourceService->AddThreadToGroup(pid, workgroupId, tokenId);
+    audioResourceService->RemoveThreadFromGroup(pid, workgroupId, tokenId);
+    audioResourceService->RemoveThreadFromGroup(pid, workgroupId, pid);
+
+    uint64_t startTime = g_fuzzUtils.GetData<uint64_t>();
+    uint64_t deadlineTime = startTime + START_TIME_OFFSET + g_fuzzUtils.GetData<uint64_t>();
+    audioResourceService->StartGroup(pid, workgroupId, startTime, deadlineTime);
+    audioResourceService->StartGroup(pid, workgroupId, deadlineTime, startTime);
+    audioResourceService->StopGroup(pid, workgroupId);
+}
+
+void ResourceServiceStateAndPriorityFuzzTest()
+{
+    auto audioResourceService = AudioResourceService::GetInstance();
+    if (audioResourceService == nullptr) {
+        return;
+    }
+    int32_t pid = GetTestPid();
+    int32_t workgroupId = TEST_RTG_ID + (g_fuzzUtils.GetData<int32_t>() % TEST_WORKGROUP_ID_OFFSET);
+    audioResourceService->audioWorkgroupMap_[pid].groups[workgroupId] =
+        std::make_shared<AudioWorkgroup>(workgroupId);
+    audioResourceService->audioWorkgroupMap_[pid].hasSystemPermission = g_fuzzUtils.GetData<bool>();
+    audioResourceService->IsProcessInWorkgroup(pid);
+    audioResourceService->IsProcessInWorkgroup(TEST_INVALID_PID);
+    audioResourceService->IsProcessHasSystemPermission(pid);
+    audioResourceService->GetProcessesOfAudioWorkgroup();
+
+    std::unordered_map<int32_t, bool> improveThreads;
+    int32_t improveTid = g_fuzzUtils.GetData<int32_t>() + TEST_THREAD_ID_OFFSET;
+    improveThreads[improveTid] = g_fuzzUtils.GetData<bool>();
+    audioResourceService->ImproveAudioWorkgroupPrio(pid, improveThreads);
+    std::unordered_map<int32_t, bool> emptyImproveThreads;
+    audioResourceService->ImproveAudioWorkgroupPrio(pid, emptyImproveThreads);
+
+    std::unordered_map<int32_t, int32_t> restoreThreads;
+    int32_t restoreTid = g_fuzzUtils.GetData<int32_t>() + TEST_THREAD_ID_OFFSET;
+    restoreThreads[restoreTid] = TEST_QOS_LEVEL;
+    audioResourceService->RestoreAudioWorkgroupPrio(pid, restoreThreads);
+    std::unordered_map<int32_t, int32_t> emptyRestoreThreads;
+    audioResourceService->RestoreAudioWorkgroupPrio(pid, emptyRestoreThreads);
+}
+
+void ResourceServiceRegisterMonitorFuzzTest()
+{
+    auto audioResourceService = AudioResourceService::GetInstance();
+    if (audioResourceService == nullptr) {
+        return;
+    }
+    int32_t pid = GetTestPid();
+    int32_t workgroupId = TEST_RTG_ID + (g_fuzzUtils.GetData<int32_t>() % TEST_WORKGROUP_ID_OFFSET);
+    audioResourceService->audioWorkgroupMap_[pid].groups[workgroupId] =
+        std::make_shared<AudioWorkgroup>(workgroupId);
+    sptr<IRemoteObject> remoteObject = CreateRemoteObject();
+    audioResourceService->RegisterAudioWorkgroupMonitor(pid, workgroupId, remoteObject);
+    audioResourceService->RegisterAudioWorkgroupMonitor(pid, workgroupId, nullptr);
 }
 
 vector<TestFuncs> g_testFuncs = {
@@ -253,6 +346,9 @@ vector<TestFuncs> g_testFuncs = {
     ReleaseAudioWorkgroupFuzzTest,
     GetThreadsNumPerProcessFuzzTest,
     FillAudioWorkgroupCgroupLimitFuzzTest,
+    ResourceServiceGroupOperationFuzzTest,
+    ResourceServiceStateAndPriorityFuzzTest,
+    ResourceServiceRegisterMonitorFuzzTest,
 };
 
 } // namespace AudioStandard
