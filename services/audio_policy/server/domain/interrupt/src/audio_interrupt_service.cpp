@@ -2572,6 +2572,9 @@ void AudioInterruptService::DeactivateAudioInterruptInternal(const int32_t zoneI
                 audioInterrupt.streamId, audioInterrupt.pid);
             return;
         }
+        if (iter->second == MUTED) {
+            ResetInterruptMuteState(audioInterrupt);
+        }
         ResetNonInterruptControl(audioInterrupt);
         muteAudioFocus_.erase(iter->first.streamId);
         audioFocusInfoList.erase(iter);
