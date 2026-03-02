@@ -148,6 +148,9 @@ private:
     unordered_map<SourceType, string> capturerConfigMap_;
 
     sptr<IStandardAudioRoutingManagerListener> audioDeviceRefinerCb_;
+    void RefineOutputDevice(std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs,
+        FetchDeviceInfo &bak, RouterType &routerType, const FetchDeviceInfo &info);
+    friend class AudioRouterCenterUnitTest;
 };
 } // namespace AudioStandard
 } // namespace OHOS
