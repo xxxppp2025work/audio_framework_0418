@@ -77,6 +77,8 @@ namespace {
     const int32_t DATA_CONNECTION_TIMEOUT_IN_MS = 800; // ms
     static const size_t MAX_INNERCAP_BUFFER_SIZE = 16 * 1024 * 1024;
     static constexpr int32_t AVS3METADATA_SIZE = 19824;
+    constexpr int32_t MAX_CACHED_BUFFER_COUNT = 5;
+    constexpr int32_t MAX_CAHCED_COUNT = 6;
 }
 
 RendererInServer::RendererInServer(AudioProcessConfig processConfig, std::weak_ptr<IStreamListener> streamListener)
@@ -1119,8 +1121,8 @@ int32_t RendererInServer::CalculateCacheCount(uint32_t cacheSizeInFrame, uint32_
         AUDIO_ERR_LOG("CalculateCacheCount failed: spanSizeInFrame is 0");
         return ERR_INVALID_PARAM;
     }
-    if (cacheSizeInFrame > spanSizeInFrame_ * 5) {
-        cacheSizeInFrame = spanSizeInFrame_ * 5;
+    if (cacheSizeInFrame > spanSizeInFrame_ * MAX_CACHED_BUFFER_COUNT) {
+        cacheSizeInFrame = spanSizeInFrame_ * MAX_CACHED_BUFFER_COUNT;
     }
     uint64_t numerator = static_cast<uint64_t>(cacheSizeInFrame) + spanSizeInFrame_ - 1;
     cacheCount = static_cast<uint32_t>(numerator / spanSizeInFrame_) + 1;
@@ -1131,8 +1133,8 @@ int32_t RendererInServer::CalculateCacheCount(uint32_t cacheSizeInFrame, uint32_
     if (!AudioEffectChainManager::GetInstance()->GetOffloadEnabled()) {
         cacheCount += 1;
     }
-    if (cacheCount > 6) {
-        cacheCount = 6;
+    if (cacheCount > MAX_CAHCED_COUNT) {
+        cacheCount = MAX_CAHCED_COUNT;
     }
     AUDIO_INFO_LOG("CalculateCacheCount: cacheSizeInFrame=%{public}u, spanSizeInFrame_=%{public}zu, cacheCount=%{public}u",
         cacheSizeInFrame, spanSizeInFrame_, cacheCount);
