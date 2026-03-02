@@ -53,6 +53,7 @@
 #include "sink/i_audio_render_sink.h"
 #include "source/i_audio_capture_source.h"
 #include "util/id_handler.h"
+#include "manager/hdi_monitor.h"
 
 #ifdef HAS_FEATURE_INNERCAPTURER
 #include "playback_capturer_manager.h"
@@ -954,7 +955,8 @@ int32_t AudioServer::SetAudioParameter(const std::string &key, const std::string
     std::lock_guard<std::mutex> lockSet(audioParameterMutex_);
     AudioXCollie audioXCollie("AudioServer::SetAudioParameter", TIME_OUT_SECONDS,
          nullptr, nullptr, AUDIO_XCOLLIE_FLAG_LOG | AUDIO_XCOLLIE_FLAG_RECOVERY);
-    CHECK_AND_RETURN_RET(AudioParameterValueCheck(value), ERR_INVALID_PARAM);
+    CHECK_AND_RETURN_RET_LOG(AudioParameterValueCheck(value), ERR_INVALID_PARAM,
+        "AudioParameterValueCheck fail! key: %{public}s, value: %{public}s", key.c_str(), value.c_str());
 
     if (key != "AUDIO_EXT_PARAM_KEY_A2DP_OFFLOAD_CONFIG") {
         bool ret = VerifyClientPermission(MODIFY_AUDIO_SETTINGS_PERMISSION);
@@ -3560,6 +3562,11 @@ bool AudioServer::AudioParameterValueCheck(const std::string &paramValue)
 {
     for (const auto &keyWord : FORBIDDEN_KEYWORDS) {
         if (paramValue.find(keyWord) != std::string::npos) {
+#ifndef AUDIO_BUILD_VARIANT_ROOT
+        int32_t callingUid = IPCSkeleton::GetCallingUid();
+        HdiMonitor::ReportHdiException(HdiType::LOCAL, ErrorCase::CHECK_HDI_FAILED, -1,
+            (std::to_string(callingUid) + " audio parameter check fail! value: " + paramValue));
+#endif
             return false;
         }
     }
