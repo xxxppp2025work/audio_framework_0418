@@ -134,7 +134,9 @@ public:
 
     int32_t ResolveBufferBaseAndGetServerSpanSize(std::shared_ptr<OHAudioBufferBase> &buffer,
         uint32_t &spanSizeInFrame, uint64_t &engineTotalSizeInFrame) override;
-    
+
+    int32_t CalculateCacheCount(uint32_t cacheSizeInFrame, uint32_t &cacheCount) override;
+
     int32_t SetAudioHapticsSyncId(int32_t audioHapticsSyncId) override;
 
     int32_t SetTarget(int32_t target, int32_t &ret) override;

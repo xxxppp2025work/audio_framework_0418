@@ -159,6 +159,8 @@ public:
     int32_t ResolveBufferBaseAndGetServerSpanSize(std::shared_ptr<OHAudioBufferBase> &buffer,
         uint32_t &spanSizeInFrame, uint64_t &engineTotalSizeInFrame);
 
+    int32_t CalculateCacheCount(uint32_t cacheSizeInFrame, uint32_t &cacheCount);
+
     int32_t SetAudioHapticsSyncId(const int32_t &audioHapticsSyncId);
     void InitDupBuffer(int32_t innerCapId);
     int32_t InitSoftLink(int32_t innerCapId);

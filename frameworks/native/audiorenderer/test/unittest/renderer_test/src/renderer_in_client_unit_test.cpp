@@ -162,6 +162,8 @@ public:
     virtual int32_t SetLoopTimes(int64_t bufferLoopTimes) override { return SUCCESS; }
 
     virtual int32_t ResetStaticPlayPosition() override { return SUCCESS; }
+
+    virtual int32_t CalculateCacheCount(uint32_t cacheSizeInFrame, uint32_t &cacheCount) override { return SUCCESS; }
 };
 
 class AudioCapturerReadCallbackTest : public AudioCapturerReadCallback {
@@ -2231,6 +2233,8 @@ HWTEST(RendererInClientInnerUnitTest, SetBufferSizeInMsec_001, TestSize.Level1)
 HWTEST(RendererInClientInnerUnitTest, SetCacheSize_001, TestSize.Level1)
 {
     auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_DEFAULT, getpid());
+    auto ipcStreamTest = sptr<IpcStreamTest>::MakeSptr();
+    ptrRendererInClientInner->ipcStream_ = ipcStreamTest;
     ptrRendererInClientInner->spanSizeInFrame_ = 0;
     ptrRendererInClientInner->SetCacheSize(0);
     EXPECT_EQ(ptrRendererInClientInner->cacheSizeInFrame_, 0);
@@ -2245,6 +2249,8 @@ HWTEST(RendererInClientInnerUnitTest, SetCacheSize_001, TestSize.Level1)
 HWTEST(RendererInClientInnerUnitTest, SetCacheSize_002, TestSize.Level1)
 {
     auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_DEFAULT, getpid());
+    auto ipcStreamTest = sptr<IpcStreamTest>::MakeSptr();
+    ptrRendererInClientInner->ipcStream_ = ipcStreamTest;
     ptrRendererInClientInner->spanSizeInFrame_ = 20;
     uint32_t testValue = 20;
     uint32_t expectValue = 40;
@@ -2261,6 +2267,8 @@ HWTEST(RendererInClientInnerUnitTest, SetCacheSize_002, TestSize.Level1)
 HWTEST(RendererInClientInnerUnitTest, SetCacheSize_003, TestSize.Level1)
 {
     auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_DEFAULT, getpid());
+    auto ipcStreamTest = sptr<IpcStreamTest>::MakeSptr();
+    ptrRendererInClientInner->ipcStream_ = ipcStreamTest;
     ptrRendererInClientInner->spanSizeInFrame_ = 20;
     uint32_t testValue = 93;
     uint32_t expectValue = 120;
