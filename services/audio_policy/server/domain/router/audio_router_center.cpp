@@ -152,16 +152,30 @@ RouterType AudioRouterCenter::GetBypassWithSco(AudioScene audioScene)
     return bypassWithSco;
 }
 
+void AudioRouterCenter::PostProcessAndLog(std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs,
+    FetchDeviceInfo &bak, RouterType &routerType, const FetchDeviceInfo &info)
+{
+    if (audioDeviceRefinerCb_ != nullptr &&
+        !NeedSkipSelectAudioOutputDeviceRefined(bak.streamUsage, descs)) {
+        bak.routerType = routerType;
+        audioDeviceRefinerCb_->OnAudioOutputDeviceRefined(descs, bak);
+    }
+    if (descs.size() > 0 && descs[0] != nullptr) {
+        int32_t audioId_ = descs[0]->deviceId_;
+        DeviceType type = descs[0]->deviceType_;
+        descs[0]->routerType_ = routerType;
+        HILOG_COMM_INFO("[FetchOutputDevicesInner][%{public}s] usage:%{public}d uid:%{public}d size:[%{public}zu], "
+            "1st type:[%{public}d], id:[%{public}d], router:%{public}d ", info.caller.c_str(), bak.streamUsage,
+            info.clientUID, descs.size(), type, audioId_, routerType);
+    }
+}
+
 bool AudioRouterCenter::IsMediaFollowCallStrategy(AudioScene audioScene)
 {
     if (audioScene == AUDIO_SCENE_PHONE_CALL) {
         return true;
     }
     if (audioScene == AUDIO_SCENE_PHONE_CHAT) {
-        return true;
-    }
-    if ((audioScene == AUDIO_SCENE_RINGING || audioScene == AUDIO_SCENE_VOICE_RINGING) &&
-        HasScoDevice()) {
         return true;
     }
     return false;
@@ -197,7 +211,21 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioRouterCenter::FetchOutp
                 bak.streamUsage);
             desc = FetchCallRenderDevice(bak.streamUsage, clientUID, routerType, bypassType,
                 GetBypassWithSco(audioScene));
-        } else {
+        } else if (audioScene == AUDIO_SCENE_RINGING || audioScene == AUDIO_SCENE_VOICE_RINGING) {
+            StreamUsage ringStreamUsage = (audioScene == AUDIO_SCENE_RINGING) ?
+                STREAM_USAGE_NOTIFICATION_RINGTONE : STREAM_USAGE_VOICE_RINGTONE;
+                bak.streamUsage = ringStreamUsage;
+                std::vector<std::shared_ptr<AudioDeviceDescriptor>> ringDevices;
+                DealRingRenderRouters(ringDevices, bak, routerType);
+                if (!ringDevices.empty() && ringDevices[0] != nullptr &&
+                    ringDevices[0]->deviceType_ != DEVICE_TYPE_NONE) {
+                    desc = ringDevices[0];
+                    AUDIO_INFO_LOG("Media follow ring strategy, replace usage %{public}d to %{public}d, "
+                        "scene=%{public}d", streamUsage, ringStreamUsage, audioScene);
+                } else {
+                    desc = FetchMediaRenderDevice(bak.streamUsage, clientUID, routerType, bypassType);
+                }
+        }  else {
             desc = FetchMediaRenderDevice(streamUsage, clientUID, routerType, bypassType);
         }
         descs.push_back(move(desc));
@@ -210,19 +238,7 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioRouterCenter::FetchOutp
         descs.push_back(make_shared<AudioDeviceDescriptor>());
         return descs;
     }
-    if (audioDeviceRefinerCb_ != nullptr &&
-        !NeedSkipSelectAudioOutputDeviceRefined(bak.streamUsage, descs)) {
-        bak.routerType = routerType;
-        audioDeviceRefinerCb_->OnAudioOutputDeviceRefined(descs, bak);
-    }
-    if (descs.size() > 0 && descs[0] != nullptr) {
-        int32_t audioId_ = descs[0]->deviceId_;
-        DeviceType type = descs[0]->deviceType_;
-        descs[0]->routerType_ = routerType;
-        HILOG_COMM_INFO("[FetchOutputDevicesInner][%{public}s] usage:%{public}d uid:%{public}d size:[%{public}zu], "
-            "1st type:[%{public}d], id:[%{public}d], router:%{public}d ", info.caller.c_str(), streamUsage,
-            clientUID, descs.size(), type, audioId_, routerType);
-    }
+    
     return descs;
 }
 

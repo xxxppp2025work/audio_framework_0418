@@ -72,6 +72,17 @@ private:
     AudioStreamCollector& streamCollector_;
     AudioActiveDevice& audioActiveDevice_;
     AudioIOHandleMap& audioIOHandleMap_;
+    void SetTestAudioScene(AudioScene scene)
+    {
+        std::lock_guard<std::mutex> lock(sceneMutex_);
+        audioScene_ = scene;
+    }
+    void SetTestLastAudioScene(AudioScene scene)
+    {
+        std::lock_guard<std::mutex> lock(sceneMutex_);
+        lastAudioScene_ = scene;
+    }
+    friend class AudioRouterCenterUnitTest;
 };
 
 }
