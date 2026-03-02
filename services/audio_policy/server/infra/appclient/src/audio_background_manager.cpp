@@ -193,6 +193,7 @@ void AudioBackgroundManager::HandleSessionStateChange(const int32_t uid, const i
     AppState &appState = (it != appStatesMap_.end()) ? it->second : appStatesMap_[pid];
     if (it == appStatesMap_.end()) {
         appState.isSystem = CheckoutSystemAppUtil::CheckoutSystemApp(uid);
+        WriteIsSystemAppChangeSysEvent(pid, appState.isSystem, true);
     }
     bool needMute = !appState.hasSession && appState.isBack && !appState.isSystem;
     streamCollector_.HandleAppStateChange(uid, pid, needMute, notifyMute, appState.hasBackTask);
@@ -275,6 +276,18 @@ void AudioBackgroundManager::WriteBackTaskChangeSysEvent(int32_t pid, bool hasBa
     Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
 }
 
+void AudioBackgroundManager::WriteIsSystemAppChangeSysEvent(int32_t pid, bool isSystemApp, bool isAdd)
+{
+    AUDIO_INFO_LOG("pid: %{public}d with isSystemApp: %{public}d, isAdd: %{public}d", pid, isSystemApp, isAdd);
+    std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
+        Media::MediaMonitor::ModuleId::AUDIO, Media::MediaMonitor::APP_SYSTEM_STATE,
+        Media::MediaMonitor::BEHAVIOR_EVENT);
+    bean->Add("PID", static_cast<int32_t>(pid));
+    bean->Add("IS_SYSTEM_APP", static_cast<int32_t>(isSystemApp));
+    bean->Add("IS_ADD", isAdd);
+    Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
+}
+
 void AudioBackgroundManager::InsertIntoAppStatesMapWithoutUid(int32_t pid, AppState appState)
 {
     int32_t uid = 0;
@@ -282,6 +295,7 @@ void AudioBackgroundManager::InsertIntoAppStatesMapWithoutUid(int32_t pid, AppSt
     appMgrClient_->GetBundleNameByPid(pid, appBundleName, uid);
     appState.isSystem = CheckoutSystemAppUtil::CheckoutSystemApp(uid);
     appStatesMap_.insert(std::make_pair(pid, appState));
+    WriteIsSystemAppChangeSysEvent(pid, appState.isSystem, true);
     AUDIO_INFO_LOG("appStatesMap_ add pid: %{public}d with hasSession: %{public}d, isBack: %{public}d, "
         "hasBackgroundTask: %{public}d, isFreeze: %{public}d, isSystem: %{public}d", pid, appState.hasSession,
         appState.isBack, appState.hasBackTask, appState.isFreeze, appState.isSystem);
@@ -291,6 +305,7 @@ void AudioBackgroundManager::InsertIntoAppStatesMap(int32_t pid, int32_t uid, Ap
 {
     appState.isSystem = CheckoutSystemAppUtil::CheckoutSystemApp(uid);
     appStatesMap_.insert(std::make_pair(pid, appState));
+    WriteIsSystemAppChangeSysEvent(pid, appState.isSystem, true);
     AUDIO_INFO_LOG("appStatesMap_ add pid: %{public}d with hasSession: %{public}d, isBack: %{public}d, "
         "hasBackgroundTask: %{public}d, isFreeze: %{public}d, isSystem: %{public}d", pid, appState.hasSession,
         appState.isBack, appState.hasBackTask, appState.isFreeze, appState.isSystem);
@@ -338,6 +353,7 @@ void AudioBackgroundManager::DeleteFromMap(int32_t pid)
         appStatesMap_.erase(pid);
         WriteAvSessionChangeSysEvent(pid, appState.hasSession, false);
         WriteBackTaskChangeSysEvent(pid, appState.hasBackTask, false);
+        WriteIsSystemAppChangeSysEvent(pid, appState.isSystem, false);
         AUDIO_INFO_LOG("Delete pid: %{public}d success.", pid);
     } else {
         AUDIO_DEBUG_LOG("Delete pid: %{public}d failed. It does nt exist", pid);
