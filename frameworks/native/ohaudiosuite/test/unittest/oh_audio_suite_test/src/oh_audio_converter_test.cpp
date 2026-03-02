@@ -857,5 +857,258 @@ HWTEST_F(OHAudioConverterTest, OH_AudioConverter_Process_015, TestSize.Level0)
     OH_AudioConverter_Destroy(converter);
 }
 
+/**
+ * @tc.name  : Test OH_AudioConverter_Process.
+ * @tc.number: OH_AudioConverter_Process_022
+ * @tc.desc  : Test conversion to 11025Hz sample rate.
+ */
+HWTEST_F(OHAudioConverterTest, OH_AudioConverter_Process_022, TestSize.Level0)
+{
+    OH_AudioConverter_Format inputFormat;
+    inputFormat.encodingType = OH_Audio_EncodingType::ENCODING_TYPE_RAW;
+    inputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_44100;
+    inputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_STEREO;
+    inputFormat.channelCount = 2;
+    inputFormat.sampleFormat = OH_Audio_SampleFormat::SAMPLE_S16LE;
+    
+    OH_AudioConverter_Format outputFormat;
+    outputFormat.encodingType = OH_Audio_EncodingType::ENCODING_TYPE_RAW;
+    outputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_11025;
+    outputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_MONO;
+    outputFormat.channelCount = 1;
+    outputFormat.sampleFormat = OH_Audio_SampleFormat::SAMPLE_S16LE;
+    
+    OH_AudioConverter* converter = nullptr;
+    OH_AudioConverter_Result ret = OH_AudioConverter_Create(&inputFormat, &outputFormat, &converter);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    g_inputFile = fopen("sj.pcm", "rb");
+    ASSERT_NE(g_inputFile, nullptr);
+    
+    ret = OH_AudioConverter_SetInputCallback(converter, ReadFileCallback, nullptr);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    FILE* outputFile = fopen("sj_converted_11025.pcm", "wb");
+    ASSERT_NE(outputFile, nullptr);
+    
+    uint8_t outputBuffer[20000] = {0};
+    int32_t totalBytesWritten = 0;
+    
+    while (true) {
+        int32_t outputSize = 0;
+        ret = OH_AudioConverter_Process(converter, outputBuffer, sizeof(outputBuffer), &outputSize);
+        
+        if (ret != AUDIOCONVERTER_SUCCESS) {
+            break;
+        }
+        
+        if (outputSize == 0) {
+            break;
+        }
+        
+        size_t bytesWritten = fwrite(outputBuffer, 1, outputSize, outputFile);
+        totalBytesWritten += bytesWritten;
+    }
+    
+    fclose(g_inputFile);
+    fclose(outputFile);
+    
+    EXPECT_GT(g_callbackCallCount, 0);
+    EXPECT_GT(g_totalBytesRead, 0);
+    EXPECT_GT(totalBytesWritten, 0);
+    
+    OH_AudioConverter_Destroy(converter);
+}
+
+/**
+ * @tc.name  : Test OH_AudioConverter_Process.
+ * @tc.number: OH_AudioConverter_Process_023
+ * @tc.desc  : Test conversion from 11025Hz sample rate.
+ */
+HWTEST_F(OHAudioConverterTest, OH_AudioConverter_Process_023, TestSize.Level0)
+{
+    OH_AudioConverter_Format inputFormat;
+    inputFormat.encodingType = OH_Audio_EncodingType::ENCODING_TYPE_RAW;
+    inputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_11025;
+    inputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_MONO;
+    inputFormat.channelCount = 1;
+    inputFormat.sampleFormat = OH_Audio_SampleFormat::SAMPLE_S16LE;
+    
+    OH_AudioConverter_Format outputFormat;
+    outputFormat.encodingType = OH_Audio_EncodingType::ENCODING_TYPE_RAW;
+    outputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_48000;
+    outputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_STEREO;
+    outputFormat.channelCount = 2;
+    outputFormat.sampleFormat = OH_Audio_SampleFormat::SAMPLE_S16LE;
+    
+    OH_AudioConverter* converter = nullptr;
+    OH_AudioConverter_Result ret = OH_AudioConverter_Create(&inputFormat, &outputFormat, &converter);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    g_inputFile = fopen("sj.pcm", "rb");
+    ASSERT_NE(g_inputFile, nullptr);
+    
+    ret = OH_AudioConverter_SetInputCallback(converter, ReadFileCallback, nullptr);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    FILE* outputFile = fopen("sj_converted_from_11025.pcm", "wb");
+    ASSERT_NE(outputFile, nullptr);
+    
+    uint8_t outputBuffer[20000] = {0};
+    int32_t totalBytesWritten = 0;
+    
+    while (true) {
+        int32_t outputSize = 0;
+        ret = OH_AudioConverter_Process(converter, outputBuffer, sizeof(outputBuffer), &outputSize);
+        
+        if (ret != AUDIOCONVERTER_SUCCESS) {
+            break;
+        }
+        
+        if (outputSize == 0) {
+            break;
+        }
+        
+        size_t bytesWritten = fwrite(outputBuffer, 1, outputSize, outputFile);
+        totalBytesWritten += bytesWritten;
+    }
+    
+    fclose(g_inputFile);
+    fclose(outputFile);
+    
+    EXPECT_GT(g_callbackCallCount, 0);
+    EXPECT_GT(g_totalBytesRead, 0);
+    EXPECT_GT(totalBytesWritten, 0);
+    
+    OH_AudioConverter_Destroy(converter);
+}
+
+/**
+ * @tc.name  : Test OH_AudioConverter_Process.
+ * @tc.number: OH_AudioConverter_Process_024
+
+ * @tc.desc  : Test conversion from 22050Hz sample rate.
+ */
+HWTEST_F(OHAudioConverterTest, OH_AudioConverter_Process_024, TestSize.Level0)
+{
+    OH_AudioConverter_Format inputFormat;
+    inputFormat.encodingType = OH_Audio_EncodingType::ENCODING_TYPE_RAW;
+    inputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_22050;
+    inputFormat.channelLayout = OH_AudioChannelLayout::CH_STEREO;
+    inputFormat.channelCount = 2;
+    inputFormat.sampleFormat = OH_Audio_SampleFormat::SAMPLE_S16LE;
+    
+    OH_AudioConverter_Format outputFormat;
+    outputFormat.encodingType = OH_Audio_EncodingType::ENCODING_TYPE_RAW;
+    outputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_48000;
+    outputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_MONO;
+    outputFormat.channelCount = 1;
+    outputFormat.sampleFormat = OH_Audio_SampleFormat::SAMPLE_S24LE;
+    
+    OH_AudioConverter* converter = nullptr;
+    OH_AudioConverter_Result ret = OH_AudioConverter_Create(&inputFormat, &outputFormat, &converter);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    g_inputFile = fopen("sj.pcm", "rb");
+    ASSERT_NE(g_inputFile, nullptr);
+    
+    ret = OH_AudioConverter_SetInputCallback(converter, ReadFileCallback, nullptr);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    FILE* outputFile = fopen("sj_converted_from_22050.pcm", "wb");
+    ASSERT_NE(outputFile, nullptr);
+    
+    uint8_t outputBuffer[20000] = {0};
+    int32_t totalBytesWritten = 0;
+    
+    while (true) {
+        int32_t outputSize = 0;
+        ret = OH_AudioConverter_Process(converter, outputBuffer, sizeof(outputBuffer), &outputSize);
+        
+        if (ret != AUDIOCONVERTER_SUCCESS) {
+            break;
+        }
+        
+        if (outputSize == 0) {
+            break;
+        }
+        
+        size_t bytesWritten = fwrite(outputBuffer, 1, outputSize, outputFile);
+        totalBytesWritten += bytesWritten;
+    }
+    
+    fclose(g_inputFile);
+    fclose(outputFile);
+    
+    EXPECT_GT(g_callbackCallCount, 0);
+    EXPECT_GT(g_totalBytesRead, 0);
+    EXPECT_GT(totalBytesWritten, 0);
+    
+    OH_AudioConverter_Destroy(converter);
+}
+
+/**
+ * @tc.name  : Test OH_AudioConverter_Process.
+ * @tc.number: OH_AudioConverter_Process_025
+ * @tc.desc  : Test conversion to 22050Hz sample rate.
+ */
+HWTEST_F(OHAudioConverterTest, OH_AudioConverter_Process_025, TestSize.Level0)
+{
+    OH_AudioConverter_Format inputFormat;
+    inputFormat.encodingType = OH_Audio_EncodingType::ENCODING_TYPE_RAW;
+    inputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_44100;
+    inputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_STEREO;
+    inputFormat.channelCount = 2;
+    inputFormat.sampleFormat = OH_Audio_SampleFormat::SAMPLE_S16LE;
+    
+    OH_AudioConverter_Format outputFormat;
+    outputFormat.encodingType = OH_Audio_EncodingType::ENCODING_TYPE_RAW;
+    outputFormat.samplingRate = OH_Audio_SampleRate::SAMPLE_RATE_22050;
+    outputFormat.channelLayout = OH_AudioChannelLayout::CH_LAYOUT_MONO;
+    outputFormat.channelCount = 1;
+    outputFormat.sampleFormat = OH_Audio_SampleFormat::SAMPLE_S16LE;
+    
+    OH_AudioConverter* converter = nullptr;
+    OH_AudioConverter_Result ret = OH_AudioConverter_Create(&inputFormat, &outputFormat, &converter);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    g_inputFile = fopen("sj.pcm", "rb");
+    ASSERT_NE(g_inputFile, nullptr);
+    
+    ret = OH_AudioConverter_SetInputCallback(converter, ReadFileCallback, nullptr);
+    EXPECT_EQ(ret, AUDIOCONVERTER_SUCCESS);
+    
+    FILE* outputFile = fopen("sj_converted_to_22050.pcm", "wb");
+    ASSERT_NE(outputFile, nullptr);
+    
+    uint8_t outputBuffer[20000] = {0};
+    int32_t totalBytesWritten = 0;
+    
+    while (true) {
+        int32_t outputSize = 0;
+        ret = OH_AudioConverter_Process(converter, outputBuffer, sizeof(outputBuffer), &outputSize);
+        
+        if (ret != AUDIOCONVERTER_SUCCESS) {
+            break;
+        }
+        
+        if (outputSize == 0) {
+            break;
+        }
+        
+        size_t bytesWritten = fwrite(outputBuffer, 1, outputSize, outputFile);
+        totalBytesWritten += bytesWritten;
+    }
+    
+    fclose(g_inputFile);
+    fclose(outputFile);
+    
+    EXPECT_GT(g_callbackCallCount, 0);
+    EXPECT_GT(g_totalBytesRead, 0);
+    EXPECT_GT(totalBytesWritten, 0);
+    
+    OH_AudioConverter_Destroy(converter);
+}
+
 } 
 } 
