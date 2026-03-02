@@ -148,6 +148,7 @@ private:
     unordered_map<SourceType, string> capturerConfigMap_;
 
     sptr<IStandardAudioRoutingManagerListener> audioDeviceRefinerCb_;
+    friend class AudioRouterCenterUnitTest;
 };
 } // namespace AudioStandard
 } // namespace OHOS

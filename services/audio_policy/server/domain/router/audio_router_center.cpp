@@ -160,10 +160,6 @@ bool AudioRouterCenter::IsMediaFollowCallStrategy(AudioScene audioScene)
     if (audioScene == AUDIO_SCENE_PHONE_CHAT) {
         return true;
     }
-    if ((audioScene == AUDIO_SCENE_RINGING || audioScene == AUDIO_SCENE_VOICE_RINGING) &&
-        HasScoDevice()) {
-        return true;
-    }
     return false;
 }
 
@@ -197,7 +193,20 @@ std::vector<std::shared_ptr<AudioDeviceDescriptor>> AudioRouterCenter::FetchOutp
                 bak.streamUsage);
             desc = FetchCallRenderDevice(bak.streamUsage, clientUID, routerType, bypassType,
                 GetBypassWithSco(audioScene));
-        } else {
+        } else if (audioScene == AUDIO_SCENE_RINGING || audioScene == AUDIO_SCENE_VOICE_RINGING) {
+            StreamUsage ringStreamUsage = (audioScene == AUDIO_SCENE_RINGING) ?
+                STREAM_USAGE_NOTIFICATION_RINGTONE : STREAM_USAGE_VOICE_RINGTONE;
+                bak.streamUsage = ringStreamUsage;
+                std::vector<std::shared_ptr<AudioDeviceDescriptor>> ringDevices;
+                DealRingRenderRouters(ringDevices, bak, routerType);
+                if (!ringDevices.empty() && ringDevices[0] != nullptr && ringDevices[0]->deviceType_ != DEVICE_TYPE_NONE) {
+                    desc = ringDevices[0];
+                    AUDIO_INFO_LOG("Media follow ring strategy, replace usage %{public}d to %{public}d, scene=%{public}d",
+                        streamUsage, ringStreamUsage, audioScene);
+                } else {
+                    desc = FetchMediaRenderDevice(bak.streamUsage, clientUID, routerType, bypassType); 
+                }
+        }  else {
             desc = FetchMediaRenderDevice(streamUsage, clientUID, routerType, bypassType);
         }
         descs.push_back(move(desc));
