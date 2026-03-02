@@ -40,6 +40,7 @@
 #include "audio_interrupt_custom.h"
 #include "audio_stream_collector.h"
 #include "audio_interrupt_dfx.h"
+#include "audio_effect_service.h"
 
 
 namespace OHOS {
@@ -138,6 +139,8 @@ public:
     std::vector<int32_t> GetAudioSessionUidList(int32_t zoneId);
     StreamUsage GetAudioSessionStreamUsage(int32_t callerPid);
     int32_t EnableMuteSuggestionWhenMixWithOthers(int32_t callerPid, bool enable);
+    int32_t SetCapturerMuteHint(uint32_t streamId, bool mute);
+    int32_t SetAudioSessionCapturerMuteHint(int32_t callerPid, bool mute);
 
     void ProcessRemoteInterrupt(std::set<int32_t> streamIds, InterruptEventInternal interruptEvent);
     int32_t SetQueryBundleNameListCallback(const sptr<IRemoteObject> &object);
@@ -321,6 +324,9 @@ private:
     bool IsRecordingInterruption(const AudioInterrupt &audioInterrupt);
     void SetSessionMuteState(uint32_t sessionId, bool insert, bool muteFlag);
     void SetLatestMuteState(const InterruptEventInternal &interruptEvent, const uint32_t &streamId);
+    void ApplyMuteHintStateToOs(uint32_t streamId, bool mute);
+    void CheckAndHandleVoipBypass();
+    void HandleVoipBypassPlaceholder(bool enable);
     void CheckIncommingFoucsValidity(AudioFocusEntry &focusEntry, const AudioInterrupt &incomingInterrupt,
         std::vector<SourceType> incomingConcurrentSources);
     bool IsCanMixInterrupt(const AudioInterrupt &incomingInterrupt,
@@ -436,6 +442,7 @@ private:
     std::shared_ptr<AudioInterruptDfx> interruptDfx_;
 
     AudioStreamCollector& streamCollector_;
+    AudioEffectService& audioEffectService_;
 };
 } // namespace AudioStandard
 } // namespace OHOS

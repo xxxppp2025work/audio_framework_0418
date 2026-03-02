@@ -18,6 +18,8 @@
 
 #include "audio_interrupt_service.h"
 
+#include <algorithm>
+
 #include "audio_focus_parser.h"
 #include "standard_audio_policy_manager_listener_proxy.h"
 #include "media_monitor_manager.h"
@@ -147,6 +149,13 @@ void AudioInterruptService::SetLatestMuteState(const InterruptEventInternal &int
     AudioServerProxy::GetInstance().SetLatestMuteState(streamId, muteFlag);
     streamCollector_.CapturerMutedFlagChange(streamId, muteFlag);
     policyServer_->SetSourceOutputStreamMuteByStreamId(streamId, muteFlag);
+}
+
+void AudioInterruptService::ApplyMuteHintStateToOs(uint32_t streamId, bool mute)
+{
+    InterruptEventInternal interruptEvent = {
+        INTERRUPT_TYPE_BEGIN, INTERRUPT_FORCE, mute ? INTERRUPT_HINT_MUTE : INTERRUPT_HINT_UNMUTE, 1.0f};
+    SetLatestMuteState(interruptEvent, streamId);
 }
 
 void AudioInterruptService::UpdateMuteAudioFocusStrategy(const AudioInterrupt &currentInterrupt,
@@ -475,6 +484,81 @@ int32_t AudioInterruptService::EnableMuteSuggestionWhenMixWithOthers(int32_t cal
 {
     std::unique_lock<std::mutex> lock(mutex_);
     return sessionService_.EnableMuteSuggestionWhenMixWithOthers(callerPid, enable);
+}
+
+int32_t AudioInterruptService::SetCapturerMuteHint(uint32_t streamId, bool mute)
+{
+    std::unique_lock<std::mutex> lock(mutex_);
+    std::vector<std::shared_ptr<AudioCapturerChangeInfo>> capturerInfos;
+    streamCollector_.GetCurrentCapturerChangeInfos(capturerInfos);
+    audioEffectService_.PruneMuteHintState(capturerInfos);
+
+    auto iter = std::find_if(capturerInfos.begin(), capturerInfos.end(),
+        [streamId](const std::shared_ptr<AudioCapturerChangeInfo> &capturerInfo) {
+            return capturerInfo != nullptr && capturerInfo->sessionId == static_cast<int32_t>(streamId);
+        });
+    CHECK_AND_RETURN_RET_LOG(iter != capturerInfos.end(), ERR_INVALID_PARAM,
+        "streamId %{public}u not found", streamId);
+    CHECK_AND_RETURN_RET_LOG((*iter)->capturerState == CAPTURER_RUNNING, ERROR_ILLEGAL_STATE,
+        "streamId %{public}u is not running", streamId);
+
+    audioEffectService_.SetCapturerMuteHintState(streamId, mute);
+    ApplyMuteHintStateToOs(streamId, audioEffectService_.GetEffectiveMuteHintState(streamId));
+    CheckAndHandleVoipBypass();
+    return SUCCESS;
+}
+
+int32_t AudioInterruptService::SetAudioSessionCapturerMuteHint(int32_t callerPid, bool mute)
+{
+    std::unique_lock<std::mutex> lock(mutex_);
+    std::vector<std::shared_ptr<AudioCapturerChangeInfo>> capturerInfos;
+    streamCollector_.GetCurrentCapturerChangeInfos(capturerInfos);
+    audioEffectService_.PruneMuteHintState(capturerInfos);
+
+    std::vector<uint32_t> runningCapturerStreamIds;
+    for (const auto &capturerInfo : capturerInfos) {
+        if (capturerInfo == nullptr) {
+            continue;
+        }
+        if (capturerInfo->capturerState != CAPTURER_RUNNING) {
+            continue;
+        }
+        if (capturerInfo->clientPid != callerPid && capturerInfo->callerPid != callerPid) {
+            continue;
+        }
+        runningCapturerStreamIds.emplace_back(static_cast<uint32_t>(capturerInfo->sessionId));
+    }
+    CHECK_AND_RETURN_RET_LOG(!runningCapturerStreamIds.empty(), ERROR_ILLEGAL_STATE,
+        "no running capturer stream for pid %{public}d", callerPid);
+
+    bool hasApplied = false;
+    for (auto streamId : runningCapturerStreamIds) {
+        // Capturer-level mute hint has higher priority than session-level mute hint.
+        bool isApplied = audioEffectService_.SetSessionMuteHintStateIfNoCapturerOverride(streamId, mute);
+        if (!isApplied) {
+            continue;
+        }
+        hasApplied = true;
+        ApplyMuteHintStateToOs(streamId, audioEffectService_.GetEffectiveMuteHintState(streamId));
+    }
+    if (!hasApplied) {
+        AUDIO_INFO_LOG("all running capturer streams are overridden by capturer-level mute hint");
+    }
+    CheckAndHandleVoipBypass();
+    return SUCCESS;
+}
+
+void AudioInterruptService::CheckAndHandleVoipBypass()
+{
+    std::vector<std::shared_ptr<AudioCapturerChangeInfo>> capturerInfos;
+    streamCollector_.GetCurrentCapturerChangeInfos(capturerInfos);
+    audioEffectService_.PruneMuteHintState(capturerInfos);
+    audioEffectService_.CheckAndHandleVoipByMuteHint(capturerInfos);
+}
+
+void AudioInterruptService::HandleVoipBypassPlaceholder(bool enable)
+{
+    audioEffectService_.HandleVoipByMuteHint(enable);
 }
 
 void AudioInterruptService::RemoveInterruptFocusInfoList(

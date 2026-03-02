@@ -121,7 +121,8 @@ inline int32_t GetAudioScenePriority(const AudioScene audioScene)
 
 AudioInterruptService::AudioInterruptService()
     : sessionService_(OHOS::Singleton<AudioSessionService>::GetInstance()),
-    streamCollector_(AudioStreamCollector::GetAudioStreamCollector())
+    streamCollector_(AudioStreamCollector::GetAudioStreamCollector()),
+    audioEffectService_(AudioEffectService::GetAudioEffectService())
 {
     zoneManager_.InitService(this);
 }
