@@ -974,6 +974,7 @@ int32_t AudioStreamCollector::GetCurrentCapturerChangeInfos(
 {
     AUDIO_DEBUG_LOG("GetCurrentCapturerChangeInfos");
     std::lock_guard<std::mutex> lock(streamsInfoMutex_);
+    // Return current cached capturer infos (snapshot), not event delta list.
     for (const auto &changeInfo : audioCapturerChangeInfos_) {
         if (!IsTransparentCapture(changeInfo->clientUID)) {
             capturerChangeInfos.push_back(make_shared<AudioCapturerChangeInfo>(*changeInfo));
