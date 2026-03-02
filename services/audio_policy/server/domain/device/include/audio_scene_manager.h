@@ -72,6 +72,7 @@ private:
     AudioStreamCollector& streamCollector_;
     AudioActiveDevice& audioActiveDevice_;
     AudioIOHandleMap& audioIOHandleMap_;
+    friend class AudioRouterCenterUnitTest;
 };
 
 }
