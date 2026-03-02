@@ -1192,6 +1192,18 @@ int32_t AudioCapturerPrivate::SetInterruptStrategy(InterruptStrategy strategy)
     return SUCCESS;
 }
 
+int32_t AudioCapturerPrivate::SetMuteHint(bool mute)
+{
+    CHECK_AND_RETURN_RET_LOG(GetStatus() == CAPTURER_RUNNING, ERR_ILLEGAL_STATE,
+        "SetMuteHint only support running state");
+
+    uint32_t streamId = 0;
+    int32_t ret = GetAudioStreamId(streamId);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "GetAudioStreamId failed");
+
+    return AudioPolicyManager::GetInstance().SetCapturerMuteHint(streamId, mute);
+}
+
 int32_t AudioCapturerPrivate::SetCaptureMode(AudioCaptureMode captureMode)
 {
     AUDIO_INFO_LOG("Capture mode: %{public}d", captureMode);

@@ -230,6 +230,76 @@ int32_t AudioPolicyService::SetSourceOutputStreamMuteByStreamId(int32_t sessionI
     return status;
 }
 
+int32_t AudioPolicyService::SetCapturerMuteHint(uint32_t streamId, bool mute)
+{
+    // Collector API returns the current capturer snapshot, not incremental state-change deltas.
+    std::vector<std::shared_ptr<AudioCapturerChangeInfo>> currentCapturerInfos;
+    streamCollector_.GetCurrentCapturerChangeInfos(currentCapturerInfos);
+    audioEffectService_.PruneInvalidAppMuteHintState(currentCapturerInfos);
+
+    auto iter = std::find_if(currentCapturerInfos.begin(), currentCapturerInfos.end(),
+        [streamId](const std::shared_ptr<AudioCapturerChangeInfo> &capturerInfo) {
+            return capturerInfo != nullptr && capturerInfo->sessionId == static_cast<int32_t>(streamId);
+        });
+    CHECK_AND_RETURN_RET_LOG(iter != currentCapturerInfos.end(), ERR_INVALID_PARAM,
+        "streamId %{public}u not found", streamId);
+    CHECK_AND_RETURN_RET_LOG((*iter)->capturerState == CAPTURER_RUNNING, ERROR_ILLEGAL_STATE,
+        "streamId %{public}u is not running", streamId);
+
+    audioEffectService_.SetAppConfiguredCapturerMuteHint(streamId, mute);
+    // Mute hint is an app-side intent state used for policy/effect decision only.
+    // It must not change actual capture mute behavior in OS/audio server.
+    audioEffectService_.EvaluateVoipBypassByAppMuteHint(currentCapturerInfos);
+    return SUCCESS;
+}
+
+int32_t AudioPolicyService::SetAudioSessionCapturerMuteHint(int32_t callerPid, bool mute)
+{
+    // Collector API returns the current capturer snapshot, not incremental state-change deltas.
+    std::vector<std::shared_ptr<AudioCapturerChangeInfo>> currentCapturerInfos;
+    streamCollector_.GetCurrentCapturerChangeInfos(currentCapturerInfos);
+    audioEffectService_.PruneInvalidAppMuteHintState(currentCapturerInfos);
+
+    std::vector<uint32_t> runningCapturerStreamIds;
+    for (const auto &capturerInfo : currentCapturerInfos) {
+        if (capturerInfo == nullptr) {
+            continue;
+        }
+        if (capturerInfo->capturerState != CAPTURER_RUNNING) {
+            continue;
+        }
+        if (capturerInfo->clientPid != callerPid && capturerInfo->callerPid != callerPid) {
+            continue;
+        }
+        runningCapturerStreamIds.emplace_back(static_cast<uint32_t>(capturerInfo->sessionId));
+    }
+    CHECK_AND_RETURN_RET_LOG(!runningCapturerStreamIds.empty(), ERROR_ILLEGAL_STATE,
+        "no running capturer stream for pid %{public}d", callerPid);
+
+    bool hasAppConfigured = false;
+    for (auto streamId : runningCapturerStreamIds) {
+        // Capturer-level mute hint has higher priority than session-level mute hint.
+        bool isApplied = audioEffectService_.SetAppConfiguredSessionMuteHintIfNoCapturerOverride(streamId, mute);
+        if (!isApplied) {
+            continue;
+        }
+        hasAppConfigured = true;
+    }
+    if (!hasAppConfigured) {
+        AUDIO_INFO_LOG("all running capturer streams are overridden by app capturer-level mute hint");
+    }
+    audioEffectService_.EvaluateVoipBypassByAppMuteHint(currentCapturerInfos);
+    return SUCCESS;
+}
+
+void AudioPolicyService::ReevaluateVoipBypassByAppMuteHint()
+{
+    std::vector<std::shared_ptr<AudioCapturerChangeInfo>> currentCapturerInfos;
+    streamCollector_.GetCurrentCapturerChangeInfos(currentCapturerInfos);
+    audioEffectService_.PruneInvalidAppMuteHintState(currentCapturerInfos);
+    audioEffectService_.EvaluateVoipBypassByAppMuteHint(currentCapturerInfos);
+}
+
 int32_t AudioPolicyService::SetAncoSourceOutputStreamMute(int32_t uid, bool setMute) const
 {
     streamCollector_.UpdateCapturerInfoMuteStatus(uid, setMute);
