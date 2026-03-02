@@ -316,7 +316,7 @@ private:
     std::mutex mutex_;
 };
 
-class CapturerPolicyServiceDiedCallback : public AudioStreamPolicyServiceDiedCallback,
+class CapturerPolicyServiceDiedCallback : public RemoteDiedCallback,
     public std::enable_shared_from_this<CapturerPolicyServiceDiedCallback> {
 public:
     CapturerPolicyServiceDiedCallback();

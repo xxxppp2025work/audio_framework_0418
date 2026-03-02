@@ -1440,10 +1440,12 @@ int32_t AudioCapturerPrivate::RegisterCapturerPolicyServiceDiedCallback()
             AUDIO_ERR_LOG("Memory allocation failed!!");
             return ERROR;
         }
-        AudioPolicyManager::GetInstance().RegisterAudioStreamPolicyServerDiedCb(audioPolicyServiceDiedCallback_);
         audioPolicyServiceDiedCallback_->SetAudioCapturerObj(weak_from_this());
         audioPolicyServiceDiedCallback_->SetAudioInterrupt(audioInterrupt_);
     }
+    std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
+    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+    currentStream->RegisterRemoteDiedCallback(audioPolicyServiceDiedCallback_);
     return SUCCESS;
 }
 
@@ -1452,13 +1454,9 @@ int32_t AudioCapturerPrivate::RemoveCapturerPolicyServiceDiedCallback()
     std::lock_guard<std::mutex> lock(capturerPolicyServiceDiedCbMutex_);
     AUDIO_DEBUG_LOG("AudioCapturerPrivate::RemoveCapturerPolicyServiceDiedCallback");
     if (audioPolicyServiceDiedCallback_) {
-        int32_t ret = AudioPolicyManager::GetInstance().UnregisterAudioStreamPolicyServerDiedCb(
-            audioPolicyServiceDiedCallback_);
-        if (ret != 0) {
-            AUDIO_ERR_LOG("RemoveCapturerPolicyServiceDiedCallback failed");
-            audioPolicyServiceDiedCallback_ = nullptr;
-            return ERROR;
-        }
+        std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
+        CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+        currentStream->UnregisterRemoteDiedCallback();
     }
     audioPolicyServiceDiedCallback_ = nullptr;
     return SUCCESS;
@@ -1544,6 +1542,7 @@ bool AudioCapturerPrivate::FinishOldStream(IAudioStream::StreamClass targetClass
         switchInfo.sessionId = 0;
     }
 
+    RemoveCapturerPolicyServiceDiedCallback();
     // release old stream and restart audio stream
     switchResult = audioStream_->ReleaseAudioStream(true, true);
     if (restoreInfo.restoreReason != SERVER_DIED) {
@@ -1599,6 +1598,7 @@ bool AudioCapturerPrivate::GenerateNewStream(IAudioStream::StreamClass targetCla
     // Operation of replace audioStream_ must be performed before StartAudioStream.
     // Otherwise GetBufferDesc will return the buffer pointer of oldStream (causing Use-After-Free).
     audioStream_ = newAudioStream;
+    RegisterCapturerPolicyServiceDiedCallback();
     if (capturerInfo_.sourceType == SOURCE_TYPE_PLAYBACK_CAPTURE) {
         auto ret = UpdatePlaybackCaptureConfig(filterConfig_);
         CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, false, "UpdatePlaybackCaptureConfig Failed!");

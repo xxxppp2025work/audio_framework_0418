@@ -417,7 +417,7 @@ private:
     std::mutex callbackMutex_;
 };
 
-class RendererPolicyServiceDiedCallback : public AudioStreamPolicyServiceDiedCallback,
+class RendererPolicyServiceDiedCallback : public RemoteDiedCallback,
     public std::enable_shared_from_this<RendererPolicyServiceDiedCallback> {
 public:
     RendererPolicyServiceDiedCallback();
