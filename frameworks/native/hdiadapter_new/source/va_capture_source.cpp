@@ -242,9 +242,7 @@ int32_t VACaptureSource::CaptureFrame(char *frame, uint64_t requestBytes, uint64
     }
     CheckUpdateState(frame, requestBytes);
     stamp = (ClockTime::GetCurNano() - stamp) / AUDIO_US_PER_SECOND;
-    if (logMode_) {
-        AUDIO_INFO_LOG("len:[%{public}" PRIu64 "],cost:[%{public}" PRId64 "]ms", requestBytes, stamp);
-    }
+    AUDIO_INFO_LOG("len:[%{public}" PRIu64 "],cost:[%{public}" PRId64 "]ms", requestBytes, stamp);
     return SUCCESS;
 }
 
