@@ -1424,3 +1424,160 @@ OH_AudioConverter_Result OHAudioConverter::Process(
     
     return AUDIOCONVERTER_SUCCESS;
 }
+
+
+OH_AudioConverter_Result OHAudioConverter::Process(
+    void* audioData,
+    int32_t outputCapacity,
+    int32_t* outputSize)
+{
+    if (audioData == nullptr || outputSize == nullptr) {
+        AUDIO_ERR_LOG("Process failed: null parameter");
+        return AUDIOCONVERTER_ERROR_INVALID_PARAM;
+    }
+
+    if (requestCallback_ == nullptr) {
+        AUDIO_ERR_LOG("Process failed: callback not set");
+        return AUDIOCONVERTER_ERROR_CALLBACK_NOT_SET;
+    }
+    
+    std::lock_guard<std::mutex> lock(mutex_);
+    
+    *outputSize = 0;
+    
+    int32_t outputSampleSize = AudioSuiteUtil::GetSampleSize(outputFormat_.sampleFormat);
+    int32_t outputBytesPerFrame = outputSampleSize * outputFormat_.channelCount;
+    int32_t maxOutputFrames = outputCapacity / outputBytesPerFrame;
+    
+    if (maxOutputFrames == 0) {
+        AUDIO_ERR_LOG("Process failed: outputCapacity too small");
+        return AUDIOCONVERTER_ERROR_BUFFER_TOO_SMALL;
+    }
+    
+    int32_t inputSampleSize = AudioSuiteUtil::GetSampleSize(inputFormat_.sampleFormat);
+    int32_t inputBytesPerFrame = inputSampleSize * inputFormat_.channelCount;
+
+    if (inputBytesPerFrame == 0 || inputFormat_.sampleRate == 0) {
+        AUDIO_ERR_LOG("Process failed: invalid input format, bytesPerFrame=%d, sampleRate=%d",
+                      inputBytesPerFrame, inputFormat_.sampleRate);
+        return AUDIOCONVERTER_ERROR_INVALID_PARAM;
+    }
+
+    if (outputBytesPerFrame == 0 || outputFormat_.sampleRate == 0) {
+        AUDIO_ERR_LOG("Process failed: invalid output format, bytesPerFrame=%d, sampleRate=%d",
+                      outputBytesPerFrame, outputFormat_.sampleRate);
+        return AUDIOCONVERTER_ERROR_INVALID_PARAM;
+    }
+    
+    const void* inputDataPtr = nullptr;
+    OH_AudioConverter_InputStatus inputStatus;
+    
+    int32_t inputSize = requestCallback_(
+        callbackUserData_, 
+        &inputDataPtr, 
+        &inputStatus);
+    
+    if (inputStatus == AUDIOCONVERTER_INPUT_DATA_FINISHED) {
+        inputFinished_ = true;
+    }
+    
+    if (inputStatus == AUDIOCONVERTER_INPUT_NO_AVAILABLE_DATA) {
+        *outputSize = 0;
+        return AUDIOCONVERTER_SUCCESS;
+    }
+    
+    if (inputSize == 0 && inputStatus != AUDIOCONVERTER_INPUT_DATA_FINISHED) {
+        *outputSize = 0;
+        return AUDIOCONVERTER_SUCCESS;
+    }
+    
+    if (inputSize > 0 && inputDataPtr != nullptr) {
+        cachedInputData_.insert(cachedInputData_.end(),
+            static_cast<const uint8_t*>(inputDataPtr),
+            static_cast<const uint8_t*>(inputDataPtr) + inputSize);
+    }
+    
+    int32_t cachedSize = static_cast<int32_t>(cachedInputData_.size());
+
+    int64_t inputBytesPerSec = static_cast<int64_t>(inputFormat_.sampleRate) * inputBytesPerFrame;
+    int64_t outputBytesPerSec = static_cast<int64_t>(outputFormat_.sampleRate) * outputBytesPerFrame;
+
+    int64_t gcd = std::gcd(inputFormat_.sampleRate, outputFormat_.sampleRate);
+    int64_t gcd2 = std::gcd(gcd, 1000);
+    int32_t minTime_ms = static_cast<int32_t>(1000 / gcd2);
+    int32_t minBytesForIntMs = static_cast<int32_t>(inputBytesPerSec * minTime_ms / 1000);
+
+    int32_t alignedCachedSize = (cachedSize / minBytesForIntMs) * minBytesForIntMs;
+
+    if (alignedCachedSize == 0) {
+        if (inputFinished_ && cachedSize > 0) {
+            int32_t paddingSize = minBytesForIntMs - cachedSize;
+            cachedInputData_.insert(cachedInputData_.end(), paddingSize, 0);
+            cachedSize = minBytesForIntMs;
+            alignedCachedSize = minBytesForIntMs;
+            AUDIO_DEBUG_LOG("Process: padding %d bytes for final data to meet int ms", paddingSize);
+        } else {
+            AUDIO_DEBUG_LOG("Process: waiting for more data, cachedSize=%d, minBytesForIntMs=%d",
+                          cachedSize, minBytesForIntMs);
+            return AUDIOCONVERTER_SUCCESS;
+        }
+    }
+
+    double sampleRateRatio = static_cast<double>(inputFormat_.sampleRate) / 
+                            static_cast<double>(outputFormat_.sampleRate);
+    int32_t estimatedInputFrames = static_cast<int32_t>(maxOutputFrames * sampleRateRatio);
+
+    int32_t maxProcessableBytes = std::min(alignedCachedSize, 
+        static_cast<int32_t>(estimatedInputFrames * inputBytesPerFrame));
+
+    int32_t alignedProcessableBytes = (maxProcessableBytes / minBytesForIntMs) * minBytesForIntMs;
+
+    if (alignedProcessableBytes == 0) {
+        AUDIO_DEBUG_LOG("Process: output capacity too small, maxProcessableBytes=%d, minBytesForIntMs=%d",
+                      maxProcessableBytes, minBytesForIntMs);
+        *outputSize = 0;
+        return AUDIOCONVERTER_SUCCESS;
+    }
+
+    int32_t framesToProcess = alignedProcessableBytes / inputBytesPerFrame;
+    int32_t processableSize = alignedProcessableBytes;
+    
+    AudioSuite::AudioSuitePcmBuffer wrappedInput;
+    OH_AudioConverter_Result wrapResult = WrapInputData(
+        cachedInputData_.data(), 
+        processableSize, 
+        inputFinished_, 
+        wrappedInput);
+    
+    if (wrapResult != AUDIOCONVERTER_SUCCESS) {
+        AUDIO_ERR_LOG("WrapInputData failed: %{public}d", wrapResult);
+        return AUDIOCONVERTER_ERROR_SYSTEM;
+    }
+    
+    AudioSuite::AudioSuitePcmBuffer* convertedBuffer = DoConvert(&wrappedInput);
+    if (convertedBuffer == nullptr) {
+        AUDIO_ERR_LOG("DoConvert failed: null output");
+        return AUDIOCONVERTER_ERROR_SYSTEM;
+    }
+    
+    int32_t outputDataSize = convertedBuffer->GetDataSize();
+    
+    if (outputDataSize > outputCapacity) {
+        AUDIO_ERR_LOG("Process failed: output buffer too small, required=%d, capacity=%d",
+                    outputDataSize, outputCapacity);
+        return AUDIOCONVERTER_ERROR_BUFFER_TOO_SMALL;
+    }
+    
+    int32_t outputFrames = convertedBuffer->GetFrameLen();
+    CopyOutputData(convertedBuffer, audioData, outputFrames, &outputFrames);
+    
+    *outputSize = convertedBuffer->GetDataSize();
+    
+    cachedInputData_.erase(cachedInputData_.begin(), 
+                           cachedInputData_.begin() + processableSize);
+    
+    AUDIO_DEBUG_LOG("Process: success, processed=%d frames, outputBytes=%d, remaining=%d bytes",
+                  framesToProcess, *outputSize, cachedInputData_.size());
+    
+    return AUDIOCONVERTER_SUCCESS;
+}
