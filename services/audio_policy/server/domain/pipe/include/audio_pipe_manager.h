@@ -59,7 +59,7 @@ public:
     void RemoveClient(uint32_t sessionId);
 
     std::vector<std::shared_ptr<AudioStreamDescriptor>> GetAllOutputStreamDescs();
-    std::vector<std::shared_ptr<AudioStreamDescriptor>> GetAllOutputStreamDescsCopy();
+    std::vector<std::shared_ptr<AudioStreamDescriptor>> GetAllOutputStreamDescsInfo();
     std::vector<std::shared_ptr<AudioStreamDescriptor>> GetAllInputStreamDescs();
     std::vector<std::shared_ptr<AudioStreamDescriptor>> GetStreamDescsByIoHandle(AudioIOHandle id);
     std::shared_ptr<AudioStreamDescriptor> GetStreamDescById(uint32_t sessionId);
@@ -110,6 +110,8 @@ public:
     void RemoveSwitchStream(uint32_t sessionId);
     bool IsSwitchStreamExist(uint32_t sessionId);
     void AddSwitchStreams(std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamDescs);
+    void UpdateNewDeviceDesc(std::shared_ptr<AudioStreamDescriptor> streamDesc,
+        std::vector<std::shared_ptr<AudioDeviceDescriptor>> newDeviceDesc);
 
 private:
     bool IsSpecialPipe(uint32_t routeFlag);

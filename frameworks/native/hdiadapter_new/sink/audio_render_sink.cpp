@@ -151,7 +151,6 @@ int32_t AudioRenderSink::Start(void)
     ChangePipeStatus(PIPE_STATUS_RUNNING);
     AudioPerformanceMonitor::GetInstance().RecordTimeStamp(sinkType_, INIT_LASTWRITTEN_TIME);
     started_ = true;
-    isDataLinkConnected_ = false;
     return SUCCESS;
 }
 
@@ -507,7 +506,8 @@ int32_t AudioRenderSink::SetAudioScene(AudioScene audioScene, bool scoExcludeFla
         return SUCCESS;
     }
 
-    if (audioScene != currentAudioScene_ && !scoExcludeFlag) {
+    if (!scoExcludeFlag && (audioScene != currentAudioScene_ || currentScoExcludeFlag_)) {
+        forceSetRouteFlag_ = currentScoExcludeFlag_;
         struct AudioSceneDescriptor sceneDesc;
         InitSceneDesc(sceneDesc, audioScene);
 
@@ -515,6 +515,7 @@ int32_t AudioRenderSink::SetAudioScene(AudioScene audioScene, bool scoExcludeFla
         int32_t ret = audioRender_->SelectScene(audioRender_, &sceneDesc);
         CHECK_AND_RETURN_RET_LOG(ret >= 0, ERR_OPERATION_FAILED, "select scene fail, ret: %{public}d", ret);
     }
+    currentScoExcludeFlag_ = scoExcludeFlag;
     bool isRingingToDefaultScene = false;
     bool isChangeScene = false;
     if (audioScene != currentAudioScene_) {
@@ -568,6 +569,10 @@ int32_t AudioRenderSink::UpdateActiveDevice(std::vector<DeviceType> &outputDevic
     if (currentActiveDevice_ == outputDevices[0] && outputDevices.size() ==
         static_cast<uint32_t>(currentDevicesSize_) && !forceSetRouteFlag_) {
         AUDIO_INFO_LOG("output device not change, device: %{public}d", outputDevices[0]);
+        return SUCCESS;
+    }
+    if (currentScoExcludeFlag_) {
+        AUDIO_INFO_LOG("currentScoExcludeFlag is true.");
         return SUCCESS;
     }
     forceSetRouteFlag_ = false;
@@ -1232,20 +1237,6 @@ void AudioRenderSink::UpdateSinkState(bool started)
     callback_.OnRenderSinkStateChange(GetUniqueId(), started);
 }
 
-int32_t AudioRenderSink::UpdatePrimaryConnectionState(uint32_t operation)
-{
-    if (operation == DATA_LINK_CONNECTING) {
-        AUDIO_INFO_LOG("Primary sink is connecting");
-        isDataLinkConnected_ = false;
-    }
-    if (operation == DATA_LINK_CONNECTED) {
-        AUDIO_INFO_LOG("Primary sink is connected");
-        isDataLinkConnected_ = true;
-        dataConnectionCV_.notify_all();
-    }
-    return SUCCESS;
-}
-
 void AudioRenderSink::SetDmDeviceType(uint16_t dmDeviceType, DeviceType deviceType)
 {
     std::lock_guard<std::mutex> lock(sinkMutex_);
@@ -1263,25 +1254,6 @@ void AudioRenderSink::SetDmDeviceType(uint16_t dmDeviceType, DeviceType deviceTy
     AUDIO_INFO_LOG("dm deviceType update, need update output port pin");
     int32_t ret = DoSetOutputRoute(outputDevices);
     CHECK_AND_RETURN_LOG(ret == SUCCESS, "DoSetOutputRoute fails");
-}
-
-void AudioRenderSink::WaitForDataLinkConnected()
-{
-    std::unique_lock<std::mutex> dataConnectionWaitLock(dataConnectionMutex_);
-    if (!isDataLinkConnected_ && (halName_ == "primary") && (sinkType_ == ADAPTER_TYPE_PRIMARY)) {
-        AUDIO_INFO_LOG("data-connection blocking starts");
-        bool stopWaiting = dataConnectionCV_.wait_for(
-            dataConnectionWaitLock, std::chrono::milliseconds(DATA_CONNECTION_TIMEOUT_IN_MS), [this] {
-                return isDataLinkConnected_;
-            });
-        if (stopWaiting) {
-            AUDIO_INFO_LOG("data-connection blocking ends");
-        } else {
-            AUDIO_WARNING_LOG("data-connection time out, start RenderFrame anyway.");
-        }
-        isDataLinkConnected_ = true;
-    }
-    dataConnectionWaitLock.unlock();
 }
 
 bool AudioRenderSink::IsInA2dpOffload()

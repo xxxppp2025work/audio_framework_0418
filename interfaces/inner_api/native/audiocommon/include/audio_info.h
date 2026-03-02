@@ -369,6 +369,7 @@ enum CallbackChange : int32_t {
     CALLBACK_COLLABORATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE,
     CALLBACK_PREFERRED_DEVICE_SET,
     CALLBACK_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE,
+    CALLBACK_SPATIAL_AUDIO_SOURCE_TYPE_CHANGE,
     CALLBACK_MAX,
 };
 
@@ -431,6 +432,7 @@ constexpr CallbackChange CALLBACK_ENUMS[] = {
     CALLBACK_COLLABORATION_ENABLED_CHANGE_FOR_CURRENT_DEVICE,
     CALLBACK_PREFERRED_DEVICE_SET,
     CALLBACK_ADAPTIVE_SPATIAL_RENDERING_ENABLED_CHANGE,
+    CALLBACK_SPATIAL_AUDIO_SOURCE_TYPE_CHANGE,
 };
 
 static_assert((sizeof(CALLBACK_ENUMS) / sizeof(CallbackChange)) == static_cast<size_t>(CALLBACK_MAX),
@@ -1313,7 +1315,6 @@ struct AudioRegisterTrackerInfo {
     AudioCapturerInfo capturerInfo;
     int32_t channelCount;
     uint32_t appTokenId;
-    AudioStreamInfo streamInfo;
     // callback for backMute status to renderChangeinfo
     bool backMute = false;
 };
@@ -1337,6 +1338,19 @@ enum StopAudioType {
 enum RecordErrorCode {
     RECORD_ERROR_GET_FOCUS_FAIL = 0,
     RECORD_ERROR_NO_FOCUS_CFG = 1,
+    RECORD_ERROR_NO_BG_PERMISSION = 2,
+};
+
+enum RecordUnderflowReason {
+    REASON_RECORDING_DEFAULT = 1 << 0,
+    REASON_RECORDING_IN_ARTTS_MAINTHREAD = 1 << 1,
+    REASON_RECORDING_BACKGROUND = 1 << 2,
+};
+
+enum RecordErrorType {
+    RECORD_ERROR_TYPE_INTERRUPT,
+    RECORD_ERROR_TYPE_START_FAIL,
+    RECORD_ERROR_TYPE_OVERFLOW,
 };
 
 // LEGACY_INNER_CAP: Called from hap build with api < 12, work normally.
@@ -1872,7 +1886,7 @@ enum DeviceGroup {
     DEVICE_GROUP_DP,
 };
 
-static const std::map<DeviceType, DeviceGroup> DEVICE_GROUP_FOR_VOLUME = {
+static inline const std::map<DeviceType, DeviceGroup> DEVICE_GROUP_FOR_VOLUME = {
     {DEVICE_TYPE_EARPIECE, DEVICE_GROUP_EARPIECE}, {DEVICE_TYPE_SPEAKER, DEVICE_GROUP_BUILT_IN},
     {DEVICE_TYPE_WIRED_HEADSET, DEVICE_GROUP_WIRED}, {DEVICE_TYPE_USB_HEADSET, DEVICE_GROUP_WIRED},
     {DEVICE_TYPE_USB_ARM_HEADSET, DEVICE_GROUP_WIRED}, {DEVICE_TYPE_BLUETOOTH_A2DP, DEVICE_GROUP_WIRELESS},

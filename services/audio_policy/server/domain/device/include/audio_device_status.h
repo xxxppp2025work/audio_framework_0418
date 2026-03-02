@@ -38,10 +38,8 @@
 #include "audio_microphone_descriptor.h"
 #include "audio_offload_stream.h"
 #include "audio_device_common.h"
-#include "audio_capturer_session.h"
 #include "audio_iohandle_map.h"
 #include "audio_a2dp_device.h"
-#include "audio_ec_manager.h"
 #include "audio_a2dp_offload_flag.h"
 #include "audio_policy_config_manager.h"
 #include "audio_router_map.h"
@@ -75,8 +73,9 @@ public:
     void OnDeviceStatusUpdated(DStatusInfo statusInfo, bool isStop = false);
     int32_t OnServiceConnected(AudioServiceIndex serviceIndex);
     void OnForcedDeviceSelected(DeviceType devType, const std::string &macAddress,
-        sptr<AudioRendererFilter> filter = nullptr);
-    void OnPrivacyDeviceSelected(DeviceType devType, const std::string &macAddress);
+        sptr<AudioRendererFilter> filter = nullptr, const std::string &caller = "");
+    void OnPrivacyDeviceSelected(DeviceType devType, const std::string &macAddress,
+        const std::string &caller = "");
     void OnDeviceStatusUpdated(AudioDeviceDescriptor &updatedDesc, DeviceType devType,
         std::string macAddress, std::string deviceName, bool isActualConnection, AudioStreamInfo streamInfo,
         bool isConnected);
@@ -106,10 +105,8 @@ private:
         audioMicrophoneDescriptor_(AudioMicrophoneDescriptor::GetInstance()),
         audioOffloadStream_(AudioOffloadStream::GetInstance()),
         audioDeviceCommon_(AudioDeviceCommon::GetInstance()),
-        audioCapturerSession_(AudioCapturerSession::GetInstance()),
         audioIOHandleMap_(AudioIOHandleMap::GetInstance()),
         audioA2dpDevice_(AudioA2dpDevice::GetInstance()),
-        audioEcManager_(AudioEcManager::GetInstance()),
         audioA2dpOffloadFlag_(AudioA2dpOffloadFlag::GetInstance()),
         audioConfigManager_(AudioPolicyConfigManager::GetInstance()),
         audioRouteMap_(AudioRouteMap::GetInstance()),
@@ -190,6 +187,7 @@ private:
         uint32_t paIndex, AudioIOHandle ioHandle, std::string &currentActivePort);
     void UpdateChangeReasonForCollaboration(AudioDeviceDescriptor &desc, const DeviceInfoUpdateCommand updateCommand,
         AudioStreamDeviceChangeReasonExt &reason);
+    bool CheckNeedExclude(const AudioDeviceDescriptor &desc, bool isConnected);
 private:
     IAudioPolicyInterface& audioPolicyManager_;
     AudioStreamCollector& streamCollector_;
@@ -203,10 +201,8 @@ private:
     AudioMicrophoneDescriptor& audioMicrophoneDescriptor_;
     AudioOffloadStream& audioOffloadStream_;
     AudioDeviceCommon& audioDeviceCommon_;
-    AudioCapturerSession& audioCapturerSession_;
     AudioIOHandleMap& audioIOHandleMap_;
     AudioA2dpDevice& audioA2dpDevice_;
-    AudioEcManager& audioEcManager_;
     AudioA2dpOffloadFlag& audioA2dpOffloadFlag_;
     AudioPolicyConfigManager& audioConfigManager_;
     AudioRouteMap& audioRouteMap_;
