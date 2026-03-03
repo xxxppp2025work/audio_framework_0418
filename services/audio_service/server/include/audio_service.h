@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023-2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2023-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -22,6 +22,7 @@
 #include <map>
 #include <mutex>
 #include <vector>
+#include <atomic>
 
 #ifdef SUPPORT_LOW_LATENCY
 #include "audio_process_in_server.h"
@@ -87,16 +88,18 @@ public:
     // override for ProcessReleaseCallback, do release process work.
     int32_t OnProcessRelease(IAudioProcessStream *process, bool isSwitchStream = false) override;
     void ReleaseProcess(const std::string endpointName, const int32_t delayTime);
+    void WaitForRelease(const std::string endpointName, const int32_t delayTime);
 
-    void CheckBeforeRecordEndpointCreate(bool isRecord);
+    void CheckBeforeVoipEndpointCreate(bool isVoip, bool isRecord);
     AudioDeviceDescriptor GetDeviceInfoForProcess(const AudioProcessConfig &config,
-        AudioStreamInfo &streamInfo, bool isReloadProcess = false);
-    std::shared_ptr<AudioEndpoint> GetAudioEndpointForDevice(AudioDeviceDescriptor &deviceInfo,
-        const AudioProcessConfig &clientConfig, AudioStreamInfo &streamInfo, bool isVoipStream);
+        AudioStreamInfo &streamInfo, bool &isUltraFast, bool isReloadProcess = false);
+    std::shared_ptr<AudioEndpoint> GetAudioEndpointForDevice(const AudioEndpointConfig &endpointConfig,
+        bool isVoipStream);
 
     int32_t LinkProcessToEndpoint(sptr<AudioProcessInServer> process, std::shared_ptr<AudioEndpoint> endpoint);
     int32_t UnlinkProcessToEndpoint(sptr<AudioProcessInServer> process, std::shared_ptr<AudioEndpoint> endpoint);
     std::shared_ptr<AudioEndpoint> GetEndPointByType(AudioEndpoint::EndpointType type);
+    void SetEndpointMuteForSwitchDevice(bool isMmap, bool mute);
 #endif
 
     void Dump(std::string &dumpString);
@@ -114,7 +117,7 @@ public:
     std::shared_ptr<RendererInServer> GetRendererBySessionID(const uint32_t &session);
     std::shared_ptr<CapturerInServer> GetCapturerBySessionID(const uint32_t &session);
     void SetNonInterruptMute(const uint32_t SessionId, const bool muteFlag);
-    void SetNonInterruptMuteForProcess(const uint32_t SessionId, const bool muteFlag);
+    void SetNonInterruptMuteForProcess(const uint32_t sessionId, const bool muteFlag);
     void UpdateMuteControlSet(uint32_t sessionId, bool muteFlag);
     int32_t UpdateSourceType(SourceType sourceType);
     void SetIncMaxRendererStreamCnt(AudioMode audioMode);
@@ -129,8 +132,6 @@ public:
     void CleanAppUseNumMap(int32_t appUid);
     bool HasBluetoothEndpoint();
     void GetAllSinkInputs(std::vector<SinkInput> &sinkInputs);
-    void SetDefaultAdapterEnable(bool isEnable);
-    bool GetDefaultAdapterEnable();
     RestoreStatus RestoreSession(uint32_t sessionId, RestoreInfo restoreInfo);
     int32_t ForceStopAudioStream(StopAudioType audioType);
     void SaveAdjustStreamVolumeInfo(float volume, uint32_t sessionId, std::string adjustTime, uint32_t code);
@@ -143,12 +144,11 @@ public:
 #endif
     void RenderersCheckForAudioWorkgroup(int32_t pid);
     int32_t GetPrivacyType(const uint32_t sessionId, AudioPrivacyType &privacyType);
+    int32_t RequestUserPrivacyAuthority(uint32_t sessionId);
 private:
     AudioService();
     void DelayCallReleaseEndpoint(std::string endpointName);
-    bool IsSameAudioStreamInfoNotIncludeSample(AudioStreamInfo &newStreamInfo, AudioStreamInfo &oldStreamInfo);
-    ReuseEndpointType GetReuseEndpointType(AudioDeviceDescriptor &deviceInfo,
-        const std::string &deviceKey, AudioStreamInfo &streamInfo, int32_t endpointFlag);
+    ReuseEndpointType GetReuseEndpointType(const std::string &deviceKey, const AudioStreamInfo &streamInfo);
     void InsertRenderer(uint32_t sessionId, std::shared_ptr<RendererInServer> renderer);
     void InsertCapturer(uint32_t sessionId, std::shared_ptr<CapturerInServer> capturer);
 #ifdef HAS_FEATURE_INNERCAPTURER
@@ -218,7 +218,6 @@ private:
 
     // for inner-capturer
     bool isRegisterCapturerFilterListened_ = false;
-    bool isDefaultAdapterEnable_ = false;
     AudioPlaybackCaptureConfig workingConfig_;
     std::unordered_map<int32_t, AudioPlaybackCaptureConfig> workingConfigs_;
 
@@ -233,8 +232,8 @@ private:
     std::mutex mutedSessionsMutex_;
     std::set<uint32_t> mutedSessions_ = {};
     int32_t currentRendererStreamCnt_ = 0;
-    int32_t currentLoopbackRendererStreamCnt_ = 0;
-    int32_t currentLoopbackCapturerStreamCnt_ = 0;
+    std::atomic<int32_t> currentLoopbackRendererStreamCnt_{0};
+    std::atomic<int32_t> currentLoopbackCapturerStreamCnt_{0};
     std::mutex streamLifeCycleMutex_ {};
     std::map<int32_t, std::int32_t> appUseNumMap_;
     std::mutex allRunningSinksMutex_;

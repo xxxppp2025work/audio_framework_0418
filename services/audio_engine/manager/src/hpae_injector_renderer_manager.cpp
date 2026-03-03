@@ -215,6 +215,12 @@ int32_t HpaeInjectorRendererManager::SuspendStreamManager(bool isSuspend)
 
 int32_t HpaeInjectorRendererManager::StopManager()
 {
+    auto request = [this] {
+        Trace trace("StopManager");
+        CHECK_AND_RETURN_LOG(sinkOutputNode_ != nullptr, "sink output node is nullptr");
+        sinkOutputNode_->RenderSinkStop();
+    };
+    SendRequest(request, __func__);
     return SUCCESS;
 }
 
@@ -269,11 +275,7 @@ int32_t HpaeInjectorRendererManager::DeInit(bool isMoveDefault)
         AUDIO_INFO_LOG("move all sink to default sink");
         MoveAllStreamToNewSink(sinkName, ids, MOVE_ALL);
     }
-    if (sinkOutputNode_ != nullptr) {
-        sinkOutputNode_->RenderSinkStop();
-        sinkOutputNode_->RenderSinkDeInit();
-        sinkOutputNode_->ResetAll();
-    }
+    StopOuputNode();
     isInit_.store(false);
     return SUCCESS;
 }
@@ -504,13 +506,12 @@ int32_t HpaeInjectorRendererManager::ReloadRenderManager(const HpaeSinkInfo &sin
         return ERR_ILLEGAL_STATE;
     }
 
-    if (IsInit()) {
-        AUDIO_INFO_LOG("deinit:%{public}s before reload injector renderer manager", sinkInfo.deviceName.c_str());
-        DeInit();
+    if (!IsInit()) {
+        hpaeSignalProcessThread_ = std::make_unique<HpaeSignalProcessThread>();
     }
-    hpaeSignalProcessThread_ = std::make_unique<HpaeSignalProcessThread>();
     auto request = [this, sinkInfo, isReload]() {
         AUDIO_INFO_LOG("reload injector renderer manager, deviceName %{public}s", sinkInfo.deviceName.c_str());
+        StopOuputNode();
         for (const auto &it : sinkInputNodeMap_) {
             TriggerStreamState(it.first, it.second);
             DisConnectInputSession(it.first);
@@ -523,8 +524,19 @@ int32_t HpaeInjectorRendererManager::ReloadRenderManager(const HpaeSinkInfo &sin
         }
     };
     SendRequest(request, __func__, true);
-    hpaeSignalProcessThread_->ActivateThread(shared_from_this());
+    if (!IsInit()) {
+        hpaeSignalProcessThread_->ActivateThread(shared_from_this());
+    }
     return SUCCESS;
+}
+
+void HpaeInjectorRendererManager::StopOuputNode()
+{
+    if (sinkOutputNode_ != nullptr) {
+        sinkOutputNode_->RenderSinkStop();
+        sinkOutputNode_->RenderSinkDeInit();
+        sinkOutputNode_->ResetAll();
+    }
 }
 
 std::string HpaeInjectorRendererManager::GetDeviceHDFDumpInfo()
@@ -588,10 +600,9 @@ int32_t HpaeInjectorRendererManager::CreateInputSession(const HpaeStreamInfo &st
     nodeInfo.deviceNetId = sinkInfo_.deviceNetId;
     nodeInfo.deviceName = sinkInfo_.deviceName;
     sinkInputNodeMap_[streamInfo.sessionId] = std::make_shared<HpaeSinkInputNode>(nodeInfo);
-    AUDIO_INFO_LOG("streamType %{public}u, sessionId = %{public}u, current sceneType is %{public}d",
-        nodeInfo.streamType,
-        nodeInfo.sessionId,
-        nodeInfo.sceneType);
+    AUDIO_INFO_LOG("streamType %{public}u, sessionId = %{public}u,channels:%{public}u,rate:%{public}u",
+        nodeInfo.streamType, nodeInfo.sessionId, nodeInfo.channels,
+        nodeInfo.customSampleRate == 0 ? nodeInfo.samplingRate : nodeInfo.customSampleRate);
     return SUCCESS;
 }
 

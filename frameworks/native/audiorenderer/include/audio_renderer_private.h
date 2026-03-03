@@ -28,6 +28,7 @@
 #include "audio_utils.h"
 #include "i_audio_stream.h"
 #include "audio_stream_descriptor.h"
+#include "audio_errors.h"
 #include "audio_task_loop.h"
 
 namespace OHOS {
@@ -41,28 +42,35 @@ class AudioRouteCallbackImpl;
 class AudioRendererPrivate : public AudioRenderer, public std::enable_shared_from_this<AudioRendererPrivate> {
     friend class AudioRouteCallbackImpl;
 public:
+    bool Start(StateChangeCmdType cmdType = CMD_FROM_CLIENT) override { return StartImpl(cmdType) == SUCCESS; }
+    int32_t StartWithError(StateChangeCmdType cmdType = CMD_FROM_CLIENT) override { return StartImpl(cmdType); }
+    bool Drain() const override { return DrainImpl() == SUCCESS; }
+    int32_t DrainWithError() const override { return DrainImpl(); }
+    bool Flush() const override { return FlushImpl() == SUCCESS; }
+    int32_t FlushWithError() const override { return FlushImpl(); }
+    bool Pause(StateChangeCmdType cmdType = CMD_FROM_CLIENT) override { return PauseImpl(cmdType) == SUCCESS; }
+    int32_t PauseWithError(StateChangeCmdType cmdType = CMD_FROM_CLIENT) override { return PauseImpl(cmdType); }
+    bool Stop() override { return StopImpl() == SUCCESS; }
+    int32_t StopWithError() override { return StopImpl(); }
+    bool Release() override { return ReleaseImpl() == SUCCESS; }
+    int32_t ReleaseWithError() override { return ReleaseImpl(); }
     int32_t GetFrameCount(uint32_t &frameCount) const override;
     int32_t GetLatency(uint64_t &latency) const override;
+    int32_t GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag) const override;
     void SetAudioPrivacyType(AudioPrivacyType privacyType) override;
     AudioPrivacyType GetAudioPrivacyType() override;
     int32_t SetParams(const AudioRendererParams params) override;
     int32_t GetParams(AudioRendererParams &params) const override;
     int32_t GetRendererInfo(AudioRendererInfo &rendererInfo) const override;
     int32_t GetStreamInfo(AudioStreamInfo &streamInfo) const override;
-    bool Start(StateChangeCmdType cmdType = CMD_FROM_CLIENT) override;
     int32_t Write(uint8_t *buffer, size_t bufferSize) override;
     int32_t Write(uint8_t *pcmBuffer, size_t pcmSize, uint8_t *metaBuffer, size_t metaSize) override;
     RendererState GetStatus() const override;
     bool GetAudioTime(Timestamp &timestamp, Timestamp::Timestampbase base) const override;
     bool GetAudioPosition(Timestamp &timestamp, Timestamp::Timestampbase base) override;
-    bool Drain() const override;
     bool PauseTransitent(StateChangeCmdType cmdType = CMD_FROM_CLIENT) override;
-    bool Pause(StateChangeCmdType cmdType = CMD_FROM_CLIENT) override;
     bool Mute(StateChangeCmdType cmdType = CMD_FROM_CLIENT) const override;
     bool Unmute(StateChangeCmdType cmdType = CMD_FROM_CLIENT) const override;
-    bool Stop() override;
-    bool Flush() const override;
-    bool Release() override;
     int32_t GetBufferSize(size_t &bufferSize) const override;
     int32_t GetAudioStreamId(uint32_t &sessionID) const override;
     int32_t SetAudioRendererDesc(AudioRendererDesc audioRendererDesc) override;
@@ -160,9 +168,14 @@ public:
     void ResetFirstFrameState() override;
 
     void SetInterruptEventCallbackType(InterruptEventCallbackType callbackType) override;
+    int32_t SetLoopTimes(int64_t bufferLoopTimes) override;
+    bool ResetStaticPlayPosition() override;
 
     bool IsVirtualKeyboard(const int32_t flags);
     void HandleSetRendererInfoByOptions(const AudioRendererOptions &rendererOptions, const AppInfo &appInfo);
+    int32_t SetStaticBufferCallback(std::shared_ptr<StaticBufferEventCallback> callback);
+    bool IsRendererFlagsSupportStatic(const int32_t rendererFlags);
+
     static inline AudioStreamParams ConvertToAudioStreamParams(const AudioRendererParams params)
     {
         AudioStreamParams audioStreamParams;
@@ -178,11 +191,13 @@ public:
     }
 
     AudioRendererInfo rendererInfo_ = {CONTENT_TYPE_UNKNOWN, STREAM_USAGE_MUSIC, 0};
+    bool isHWDecodingType_ = false;
     AudioSessionStrategy strategy_ = { AudioConcurrencyMode::INVALID };
     AudioSessionStrategy originalStrategy_ = { AudioConcurrencyMode::INVALID };
     std::shared_ptr<IAudioStream> audioStream_;
     bool abortRestore_ = false;
     mutable bool isStillZeroStreamVolume_ = false;
+    StaticBufferInfo staticBufferInfo_{};
 
     explicit AudioRendererPrivate(AudioStreamType audioStreamType, const AppInfo &appInfo, bool createStream = true);
 
@@ -192,13 +207,19 @@ public:
     AudioRendererPrivate &operator=(const AudioRendererPrivate &) = delete;
     AudioRendererPrivate(AudioRendererPrivate &&) = delete;
     AudioRendererPrivate &operator=(AudioRendererPrivate &&) = delete;
-protected:
 
 private:
+    int32_t StartImpl(StateChangeCmdType cmdType = CMD_FROM_CLIENT) override;
+    int32_t StopImpl() override;
+    int32_t FlushImpl() const override;
+    int32_t ReleaseImpl() override;
+    int32_t PauseImpl(StateChangeCmdType cmdType = CMD_FROM_CLIENT) override;
+    int32_t DrainImpl() const override;
     int32_t CheckAndRestoreAudioRenderer(std::string callingFunc);
-    int32_t AsyncCheckAudioRenderer(std::string callingFunc);
+    int32_t AsyncCheckAudioRenderer(std::string callingFunc, bool needWait = false);
     int32_t CheckAudioRenderer(std::string callingFunc);
     int32_t CheckAndStopAudioRenderer(std::string callingFunc);
+    bool WaitSwitchStreamIfNeeded(bool needWait = false);
     int32_t PrepareAudioStream(AudioStreamParams &audioStreamParams,
         const AudioStreamType &audioStreamType, IAudioStream::StreamClass &streamClass, uint32_t &flag);
     std::shared_ptr<AudioStreamDescriptor> ConvertToStreamDescriptor(const AudioStreamParams &audioStreamParams);
@@ -211,7 +232,7 @@ private:
     int32_t InitAudioStream(AudioStreamParams audioStreamParams);
     bool SetSwitchInfo(IAudioStream::SwitchInfo info, std::shared_ptr<IAudioStream> audioStream);
     void UpdateRendererAudioStream(const std::shared_ptr<IAudioStream> &newAudioStream);
-    void InitSwitchInfo(IAudioStream::StreamClass targetClass, IAudioStream::SwitchInfo &info);
+    void InitSwitchInfo(IAudioStream::SwitchInfo &info);
     bool SwitchToTargetStream(IAudioStream::StreamClass targetClass, RestoreInfo restoreInfo);
     bool FinishOldStream(IAudioStream::StreamClass targetClass, RestoreInfo restoreInfo, RendererState previousState,
         IAudioStream::SwitchInfo &info);
@@ -226,13 +247,12 @@ private:
     void InitLatencyMeasurement(const AudioStreamParams &audioStreamParams);
     void MockPcmData(uint8_t *buffer, size_t bufferSize) const;
     void WriteUnderrunEvent() const;
-    IAudioStream::StreamClass GetPreferredStreamClass(AudioStreamParams audioStreamParams);
     bool IsDirectVoipParams(const AudioStreamParams &audioStreamParams);
     void UpdateAudioInterruptStrategy(float volume, bool setVolume) const;
-    bool IsAllowedStartBackground(StreamUsage streamUsage, bool &silentControl);
+    bool IsAllowedStartBackground(uint32_t sessionId, StreamUsage streamUsage, bool &silentControl);
     bool GetStartStreamResult(StateChangeCmdType cmdType);
     void UpdateFramesWritten();
-    RendererState GetStatusInner();
+    RendererState GetStatusInner() const;
     void SetAudioPrivacyTypeInner(AudioPrivacyType privacyType);
     int32_t GetAudioStreamIdInner(uint32_t &sessionID) const;
     float GetVolumeInner() const;
@@ -251,6 +271,11 @@ private:
     void SetReleaseFlagNoLock(bool releaseFlag);
     bool IsRestoreOrStopNeeded();
     void SetInSwitchingFlag(bool inSwitchingFlag);
+    void UpdateAudioStreamParamsByStreamDescriptor(AudioStreamParams &audioStreamParams,
+        const std::shared_ptr<AudioStreamDescriptor> &streamDesc);
+    void SetSwitchInfoInner(IAudioStream::SwitchInfo &info, std::shared_ptr<IAudioStream> audioStream);
+    int32_t GetCurrentBackMuteStatus(bool &backMute);
+    void SetSwitchInfoCallbacks(IAudioStream::SwitchInfo &info, std::shared_ptr<IAudioStream> audioStream);
 
     std::shared_ptr<AudioInterruptCallback> audioInterruptCallback_ = nullptr;
     std::shared_ptr<AudioStreamCallback> audioStreamCallback_ = nullptr;
@@ -276,8 +301,6 @@ private:
     mutable std::shared_mutex streamMutex_;
     mutable AudioRenderMode audioRenderMode_ = RENDER_MODE_NORMAL;
     int32_t callbackLoopTid_ = -1;
-    bool isFastVoipSupported_ = false;
-    bool isDirectVoipSupported_ = false;
     bool isEnableVoiceModemCommunicationStartStream_ = false;
     RendererState state_ = RENDERER_INVALID;
 
@@ -289,7 +312,6 @@ private:
 
     std::vector<uint32_t> usedSessionId_ = {};
     mutable std::mutex silentModeAndMixWithOthersMutex_;
-    std::mutex setStreamCallbackMutex_;
     std::mutex setParamsMutex_;
     std::mutex rendererPolicyServiceDiedCbMutex_;
     int64_t framesAlreadyWritten_ = 0;
@@ -300,6 +322,9 @@ private:
     int32_t audioHapticsSyncId_ = 0;
     bool releaseFlag_ = false;
     std::condition_variable taskLoopCv_;
+    std::condition_variable switchStreamSt_;
+    std::mutex switchStreamMt_;
+    bool isSwitchStreamSt_ = false;
     std::mutex inSwitchingMtx_;
     bool inSwitchingFlag_ = false;
 };

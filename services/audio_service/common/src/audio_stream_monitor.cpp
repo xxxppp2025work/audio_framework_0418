@@ -114,7 +114,7 @@ void AudioStreamMonitor::OnMuteCallback(const int32_t &pid, const int32_t &callb
     if (audioServer_ == nullptr) {
         return;
     }
-    AUDIO_INFO_LOG("pid = %{public}d, uid = %{public}d, sessionId = %{public}d, isMuted = %{public}d",
+    AUDIO_INFO_LOG("pid = %{public}d, uid = %{public}d, sessionId = %{public}u, isMuted = %{public}d",
         pid, uid, sessionId, isMuted);
     audioServer_->OnMuteStateChange(pid, callbackId, uid, sessionId, isMuted);
 }

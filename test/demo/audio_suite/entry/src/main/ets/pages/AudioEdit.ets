@@ -6,7 +6,7 @@ import {StyleConst} from '../utils/StyleConst';
 import audioNapi from 'libentry.so';
 import {Logger} from '../utils/Logger';
 import {JSON, util} from '@kit.ArkTS';
-import {SongInfo, NodeType, Node, ColorMap, SoundFiledType} from '../utils/importSongs/InterfaceInfo';
+import {SongInfo, NodeType, Node, ColorMap, SoundFiledType, balanceBandGainsMap} from '../utils/InterfaceInfo';
 
 const TAG: string = 'AudioEditTestApp_AudioEdit';
 
@@ -28,10 +28,14 @@ export struct AudioEdit {
     @State envEffectShow: boolean = false;
     @State noiseReductionShow: boolean = false;
     @State voiceBeautifierShow: boolean = false;
+    @State soundSpeedToneShow: boolean = false;
+    @State soundSpeed: number = 1.0;
+    @State soundTone: number = 1.0;
+    private soundSpeedToneId: string = '';
     balanceModeScroller: Scroller = new Scroller();
     private balanceModeList: string[] = 
         ['默认', '民谣', '中国式', '古典', '舞曲', '爵士', '流行', 'R&B', '摇滚', '自定义'];
-    @State equailizerMode: number = 0;
+    @State equalizerMode: number = 0;
     @State balanceBandGains: number[] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     @State fileSize: number = 0;
     @State errorString: string = '';
@@ -55,27 +59,27 @@ export struct AudioEdit {
     @State mixerId: string = util.generateRandomUUID(true);
     @StorageLink('publicBuffer') pubBuffer: ArrayBuffer = new ArrayBuffer(0);
     @State openGridState: boolean = false;
-    private equailizerId: string = '';
+    private equalizerId: string = '';
     
     aboutToAppear(): void {
         Logger.info(TAG, 'aboutToAppear');
-        // 创建引擎， 创建管线
+        // Create engine, create pipeline
         try {
             let result = audioNapi.audioEditNodeInit(1);
             Logger.info(TAG, `audioEditNodeInit result: ${result}`);
         }catch (e) {
-            Logger.info(TAG, `audioEditNodeInit error: ${JSON.stringify(e)}`);
+            Logger.error(TAG, `audioEditNodeInit error: ${JSON.stringify(e)}`);
         }
     }
 
     aboutToDisappear(): void {
         Logger.info(TAG, 'aboutToDisappear');
-        // 销毁引擎， 销毁管线
+        // Destroy the engine, destroy the pipeline
         try {
             let result = audioNapi.audioEditDestory();
             Logger.info(TAG, `audioEditDestory result: ${result}`);
         }catch (e) {
-            Logger.info(TAG, `audioEditDestory error: ${JSON.stringify(e)}`);
+            Logger.error(TAG, `audioEditDestory error: ${JSON.stringify(e)}`);
         }
     }
 
@@ -95,7 +99,7 @@ export struct AudioEdit {
 
                             const inputId: string = util.generateRandomUUID(true);
 
-                            // 添加音频， 创建input和output节点， 设置音频的文件格式
+                            // Add audio, create input and output nodes, and set the audio file format
                             this.selectedAudio(this.playList.get(popInfo.result['uri']) as SongInfo, inputId, this.outPutId,
                              this.mixerId);
 
@@ -153,7 +157,8 @@ export struct AudioEdit {
                         name: 'export', onPop: (popInfo: PopInfo) => {
                             Logger.info(TAG, `loop deleteSong result and inputId`);
                             let flag = false;
-                            this.songWaveList.forEach((songInfo, inputId) => {
+                            const keysToDelete = Array.from(this.songWaveList.keys());
+                            keysToDelete.forEach((inputId) => {
                                 let res = audioNapi.deleteSong(inputId);
                                 Logger.info(TAG, `loop deleteSong result and inputId is ${res}, ${inputId}`);
                                 if (res === 0) {
@@ -215,7 +220,8 @@ export struct AudioEdit {
                             });
                             return;
                         }
-                        if (this.aissOptionMap.get(this.pitchSong) != -1) {
+                        if (this.aissOptionMap.get(this.pitchSong) != -1 ||
+                            this.aissOptionMap.get(this.pitchSong) != undefined) {
                             let oldId: string | undefined = this.aissUriToIdMap.get(this.pitchSong);
                             if (oldId == undefined) {
                                 let uuid: string = util.generateRandomUUID(true);
@@ -331,9 +337,9 @@ export struct AudioEdit {
                 .width('20%')
                 .onClick(() => {
                     let fieldEffectId = this.fieldEffectIdMap.get(this.pitchSong);
-                    if(fieldEffectId === '') {
+                    if(fieldEffectId === '' || fieldEffectId === undefined) {
                         let fieldId = util.generateRandomUUID(true);
-                        //新增节点
+                        // New Node
                         if (this.fieldEffectNumMap.get(this.pitchSong) === SoundFiledType.SOUND_FIELD_CLOSE) {
                             this.fieldEffectShow = false;
                             return;
@@ -341,8 +347,8 @@ export struct AudioEdit {
                         this.fieldEffectIdMap.set(this.pitchSong, fieldId);
 
                         let result = audioNapi.startFieldEffect(this.pitchSong, this.fieldEffectNumMap.get(this.pitchSong), fieldId);
-                        if(result !== 0) {
-                            // 效果节点设置失败
+                        if (result !== 0) {
+                            // Effect node setup failed
                             this.getUIContext().showAlertDialog({
                                 message: '添加声场节点失败',
                                 autoCancel: true
@@ -357,7 +363,7 @@ export struct AudioEdit {
                         this.fieldEffectShow = false;
                         this.forceRenderByEffectBtn();
                     } else {
-                        //修改节点
+                        // Modify Node
                         let result = audioNapi.resetFieldEffect(this.pitchSong, this.fieldEffectNumMap.get(this.pitchSong), fieldEffectId);
                         if(result !== 0) {
                             this.getUIContext().showAlertDialog({
@@ -584,12 +590,12 @@ export struct AudioEdit {
                     let voiceBeautifierId = this.voiceBeautifierIdMap.get(this.pitchSong);
                     if(voiceBeautifierId === '') {
                         let VBId = util.generateRandomUUID(true);
-                        //选择普通则无美化效果
+                        // Choosing the ordinary has no beautifying effect.
                         if (this.voiceBeautifierNumMap.get(this.pitchSong) === 0) {
                             this.voiceBeautifierShow = false;
                             return;
                         }
-                        //新增节点
+                        // New Node
                         this.voiceBeautifierIdMap.set(this.pitchSong, VBId);
                         let ret = audioNapi.startVBEffect(this.pitchSong, this.voiceBeautifierNumMap.get(this.pitchSong), VBId);
                         if (ret !== 0) {
@@ -608,7 +614,7 @@ export struct AudioEdit {
                         this.voiceBeautifierShow = false;
                         this.forceRenderByEffectBtn();
                     } else {
-                        //修改节点
+                        // Modify Node
                         let ret = audioNapi.resetVBEffect(this.pitchSong, this.voiceBeautifierNumMap.get(this.pitchSong), voiceBeautifierId);
                         if (ret !== 0) {
                           Logger.error(TAG, `resetVoiceBeautify error number is ${ret}`);
@@ -757,6 +763,7 @@ export struct AudioEdit {
                                     message: '删除降噪节点失败\n请单击弹窗外任意处关闭弹窗',
                                     autoCancel: true
                                 });
+                                return;
                             }
                             this.deleteEffectLabel(NodeType.NR);
                             this.noiseReductionUriToIdMap.set(this.pitchSong, undefined);
@@ -796,19 +803,19 @@ export struct AudioEdit {
                         });
                     }
                     this.forceRenderByEffectBtn();
-                    if (this.equailizerId === '') {
-                        this.equailizerId = util.generateRandomUUID(true);
+                    if (this.equalizerId === '') {
+                        this.equalizerId = util.generateRandomUUID(true);
                     }
 
-                    if (this.equailizerMode !== 10) {
-                        // 判断效果节点是否设置成功
-                        let result = audioNapi.setEquailizerMode(this.equailizerMode, this.equailizerId, this.pitchSong);
-                        if (this.equailizerMode === 1){
+                    if (this.equalizerMode !== 10) {
+                        // Determine whether the effect node is set up successfully.
+                        let result = audioNapi.setEqualizerMode(this.equalizerMode, this.equalizerId, this.pitchSong);
+                        if (this.equalizerMode === 1){
                             this.deleteEffectLabel(NodeType.EQ);
                         }
-                        Logger.info(TAG, `setEquailizerMode result: ${result}, equailizerMode: ${this.equailizerMode}`);
+                        Logger.info(TAG, `setEqualizerMode result: ${result}, equalizerMode: ${this.equalizerMode}`);
                         if (result !== 0) {
-                            // 效果节点设置失败
+                            // Effect node setup failed
                             this.getUIContext().showAlertDialog({
                                 message: '设置均衡器模式失败',
                                 confirm: {
@@ -825,15 +832,15 @@ export struct AudioEdit {
                         }
                         this.playList.set('resultPcmBuffer', {
                             uri: 'resultPcmBuffer',
-                            nodeId: this.equailizerId
+                            nodeId: this.equalizerId
                         });
                     } else {
-                        // 均衡器模式为自定义类型
+                        // Equalizer mode is set to custom type.
                         let result =
-                            audioNapi.setEqualizerFrequencyBandGains(this.balanceBandGains, this.equailizerId, this.pitchSong);
+                            audioNapi.setEqualizerFrequencyBandGains(this.balanceBandGains, this.equalizerId, this.pitchSong);
                         Logger.info(TAG, `setEqualizerFrequencyBandGains result: ${result}`);
                         if (result !== 0) {
-                            // 效果节点设置失败
+                            // Effect node setup failed
                             this.getUIContext().showAlertDialog({
                                 message: '设置均衡器模式失败',
                                 confirm: {
@@ -850,7 +857,7 @@ export struct AudioEdit {
                         }
                         this.playList.set('resultPcmBuffer', {
                             uri: 'resultPcmBuffer',
-                            nodeId: this.equailizerId
+                            nodeId: this.equalizerId
                         });
                     }
                     this.forceRenderByEffectBtn();
@@ -866,11 +873,12 @@ export struct AudioEdit {
                             .borderRadius('20%')
                             .borderWidth('1vp')
                             .borderColor($r('app.color.index_audio_clip_card'))
-                            .backgroundColor(this.equailizerMode === (index + 1) ? $r('app.color.index_audio_clip_card') :
+                            .backgroundColor(this.equalizerMode === (index + 1) ? $r('app.color.index_audio_clip_card') :
                                 Color.Gray)
                             .onClick(() => {
+                                this.balanceBandGains = balanceBandGainsMap.get(this.equalizerMode) ?? [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
                                 Logger.info(TAG, `index + 1 is ${index + 1}`);
-                                this.equailizerMode = index + 1;
+                                this.equalizerMode = index + 1;
                             })
                     })
                 }
@@ -883,11 +891,12 @@ export struct AudioEdit {
                             .borderRadius('20%')
                             .borderWidth('1vp')
                             .borderColor($r('app.color.index_audio_clip_card'))
-                            .backgroundColor(this.equailizerMode === (index + 6) ? $r('app.color.index_audio_clip_card') :
+                            .backgroundColor(this.equalizerMode === (index + 6) ? $r('app.color.index_audio_clip_card') :
                                 Color.Gray)
                             .onClick(() => {
+                                this.balanceBandGains = balanceBandGainsMap.get(this.equalizerMode) ?? [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
                                 Logger.info(TAG, `index + 1 is ${index + 6}`);
-                                this.equailizerMode = index + 6;
+                                this.equalizerMode = index + 6;
                             })
                     })
                 }
@@ -912,9 +921,9 @@ export struct AudioEdit {
                             .blockColor(Color.White)
                             .onChange((value: number, mode: SliderChangeMode) => {
                                 this.balanceBandGains[index] = value;
-                                // 均衡器模式为自定义模式
-                                this.equailizerMode = 10;
-                                this.balanceModeScroller.scrollToIndex(this.equailizerMode, true);
+                                // Equalizer mode is set to custom mode.
+                                this.equalizerMode = 10;
+                                this.balanceModeScroller.scrollToIndex(this.equalizerMode, true);
                             })
                     }.width('5%').height('200vp')
                 })
@@ -969,6 +978,10 @@ export struct AudioEdit {
 
                     ListItem() {
                         this.VoiceBeautifulButton()
+                    }
+
+                    ListItem() {
+                        this.SonicPitchButton()
                     }
                     
                 }
@@ -1053,6 +1066,140 @@ export struct AudioEdit {
     }
 
     @Builder
+    SonicPitchDialog() {
+        Column() {
+            Row() {
+                Column() {
+                    Image($r('app.media.close_window'))
+                        .width(20)
+                        .height(20)
+                }
+                .width('20%')
+                .onClick(() => {
+                    this.soundSpeedToneShow = false;
+                })
+
+                Column() {
+                    Text('音速音调').fontSize(20)
+                }
+                .width('60%')
+
+                Column() {
+                    Image($r('app.media.checkmark'))
+                        .width(20)
+                        .height(20)
+                }
+                .width('20%')
+                .onClick(() => {
+                    if (this.soundSpeedToneId === '') {
+                        this.soundSpeedToneId = util.generateRandomUUID(true);
+                    }
+                    let result =
+                        audioNapi.setSoundSpeedTone(this.pitchSong, this.soundSpeedToneId, this.soundSpeed, this.soundTone);
+                    if (result !== 0) {
+                        // Sonic pitch effect node setup failed.
+                        this.getUIContext().showAlertDialog({
+                        message: '设置音速音调失败',
+                        confirm: {
+                            value: '确定',
+                            action: () => {
+                            }
+                        },
+                        cancel: () => {
+                            Logger.info(TAG, `cancel`);
+                        }
+                        });
+                    }
+                    this.soundSpeedToneShow = false;
+                })
+            }
+            .height('30%')
+
+            Column() {
+                Column() {
+                Flex({ direction: FlexDirection.Row, justifyContent: FlexAlign.SpaceBetween, alignItems: ItemAlign.Center }) {
+                    Text('音速')
+                    Text(`${this.soundSpeed.toFixed(1)}x`)
+                }.padding('10px')
+
+                Slider({
+                    value: this.soundSpeed,
+                    step: 0.1,
+                    style: SliderStyle.OutSet,
+                    min: 0.5,
+                    max: 10,
+                })
+                    .selectedColor($r('app.color.index_audio_clip_card'))
+                    .onChange((value: number, mode: SliderChangeMode) => {
+                    this.soundSpeed = value;
+                    })
+                }
+                .height('35%')
+                .margin({ bottom: $r('app.float.margin_10') })
+                .padding('10px')
+                .backgroundColor($r('app.color.sound_speed_tone_backgroundColor'))
+                .borderRadius(10)
+
+                Column() {
+                Flex({ direction: FlexDirection.Row, justifyContent: FlexAlign.SpaceBetween, alignItems: ItemAlign.Center }) {
+                    Text('音调')
+                    Text(`+${this.soundTone.toFixed(1)}`)
+                }.padding('10px')
+
+                Slider({
+                    value: this.soundTone,
+                    step: 0.1,
+                    style: SliderStyle.OutSet,
+                    min: 0.1,
+                    max: 5,
+                })
+                    .selectedColor($r('app.color.index_audio_clip_card'))
+                    .onChange((value: number, mode: SliderChangeMode) => {
+                        this.soundTone = value;
+                    })
+                }
+                .height('35%')
+                .padding('10px')
+                .backgroundColor($r('app.color.sound_speed_tone_backgroundColor'))
+                .borderRadius(10)
+            }
+            .height('70%')
+            .padding({ left: '10%', right: '10%' })
+        }
+    }
+
+    @Builder
+    SonicPitchButton() {
+        Column() {
+            Button('音速音调', { type: ButtonType.Normal, stateEffect: true })
+                .backgroundColor(0x317aff)
+                .borderRadius(8)
+                .width(80)
+        }
+        .onClick(() => {
+            this.soundSpeedToneShow = true
+        })
+        .bindSheet(this.soundSpeedToneShow, this.SonicPitchDialog(), {
+            height: '40%',
+            backgroundColor: Color.White,
+            showClose: false,
+            onWillAppear: () => {
+                Logger.info(TAG, "BindSheet onWillAppear.");
+            },
+            onAppear: () => {
+                Logger.info(TAG, "BindSheet onAppear.");
+            },
+            onWillDisappear: () => {
+                Logger.info(TAG, "BindSheet onWillDisappear.");
+            },
+            onDisappear: () => {
+                this.soundSpeedToneShow = false;
+                Logger.info(TAG, "BindSheet onDisappear.");
+            }
+        })
+    }
+
+    @Builder
     DeleteButton() {
         Column() {
             Button('删除', { type: ButtonType.Normal, stateEffect: true }).backgroundColor(0x317aff).borderRadius(8).width(80)
@@ -1071,7 +1218,8 @@ export struct AudioEdit {
                 } else {
                     this.getUIContext().showAlertDialog({
                         title: '提示',
-                        message: '删除音频失败'
+                        message: '删除音频失败',
+                        autoCancel: true
                     });
                 }
             })
@@ -1250,8 +1398,8 @@ export struct AudioEdit {
     }
 
     /**
-     * 歌曲栏
-     * @param info 歌曲信息
+     * Song Bar
+     * @param info song information
      */
     @Builder
     songItem(nodeId: string, info: SongInfo) {
@@ -1305,15 +1453,17 @@ export struct AudioEdit {
         Logger.info(TAG, 
             `songType: ${info.songType},  wavBuffer length : ${info.wavBuffer?.byteLength}`);
         if (info.songType === 'wav' && info.wavBuffer) {
-            // 调用napi接口
+            // Invoke the NAPI interface.
             try {
+                let nodeIds: string[] = [inputId, outPutId, mixerId];
                 let result =
-                    audioNapi.audioInAndOutInit(inputId, outPutId, mixerId, info.fd, info.wavBuffer.byteLength);
+                    audioNapi.audioInAndOutInit(nodeIds, info.fd, info.wavBuffer.byteLength, 0);
                 if (result !== 0) {
                     this.getUIContext().showAlertDialog({
                         title: '提示',
                         message: `error: ${result}`
                     });
+                    return;
                 }
                 audioNapi.audioRendererInit();
             }catch(e) {
@@ -1324,7 +1474,7 @@ export struct AudioEdit {
         }
     }
 
-    // 强制渲染的cheat方式
+    // Forced rendering cheat method
     forceRenderByEffectBtn() {
         this.effectBtnState = false;
     }

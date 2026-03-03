@@ -38,6 +38,7 @@ const std::vector<OHOS::AudioStandard::DeviceType> DEVICE_TYPE_SET = {
     OHOS::AudioStandard::DEVICE_TYPE_WIRED_HEADPHONES,
     OHOS::AudioStandard::DEVICE_TYPE_BLUETOOTH_SCO,
     OHOS::AudioStandard::DEVICE_TYPE_BLUETOOTH_A2DP,
+    OHOS::AudioStandard::DeviceType::DEVICE_TYPE_BT_SPP,
     OHOS::AudioStandard::DEVICE_TYPE_MIC,
     OHOS::AudioStandard::DEVICE_TYPE_WAKEUP,
     OHOS::AudioStandard::DEVICE_TYPE_USB_HEADSET,
@@ -174,6 +175,22 @@ int32_t TaiheParamUtils::GetCapturerInfo(OHOS::AudioStandard::AudioCapturerInfo 
     return AUDIO_OK;
 }
 
+int32_t TaiheParamUtils::GetPreferredInputDevice(OHOS::AudioStandard::AudioCapturerOptions *opts,
+    AudioCapturerOptions const &options)
+{
+    CHECK_AND_RETURN_RET(options.preferredInputDevice.has_value(), AUDIO_OK);
+    auto device = std::make_shared<OHOS::AudioStandard::AudioDeviceDescriptor>();
+    CHECK_AND_RETURN_RET_LOG(device != nullptr, AUDIO_ERR, "No memory");
+
+    bool argTransFlag = false;
+    int32_t status = GetAudioDeviceDescriptor(device, argTransFlag, options.preferredInputDevice.value());
+    CHECK_AND_RETURN_RET(status == AUDIO_OK, status);
+    CHECK_AND_RETURN_RET_LOG(argTransFlag, AUDIO_INVALID_PARAM, "PreferInputDevice argTransFlag is false");
+
+    opts->preferredInputDevice = *device;
+    return AUDIO_OK;
+}
+
 int32_t TaiheParamUtils::GetCapturerOptions(OHOS::AudioStandard::AudioCapturerOptions *opts,
     AudioCapturerOptions const &options)
 {
@@ -185,7 +202,9 @@ int32_t TaiheParamUtils::GetCapturerOptions(OHOS::AudioStandard::AudioCapturerOp
     status = GetCapturerInfo(opts->capturerInfo, options.capturerInfo);
     CHECK_AND_RETURN_RET_LOG(status == AUDIO_OK, status, "ParseCapturerInfo failed");
 
-    CHECK_AND_RETURN_RET_LOG(status == AUDIO_OK, status, "ParsePlaybackCaptureConfig failed");
+    status = GetPreferredInputDevice(opts, options);
+    CHECK_AND_RETURN_RET_LOG(status == AUDIO_OK, status, "Parse PreferredInputDevice failed");
+
     AUDIO_INFO_LOG("ParseCapturerOptions, without playbackCaptureConfig");
     return AUDIO_OK;
 }
@@ -589,6 +608,10 @@ VolumeEvent TaiheParamUtils::SetValueVolumeEvent(const OHOS::AudioStandard::Volu
         .updateUi = volumeEvent.updateUi,
         .volumeGroupId = volumeEvent.volumeGroupId,
         .networkId = ::taihe::string(volumeEvent.networkId),
+        .volumeMode = taihe::optional<AudioVolumeMode>(std::in_place_t{},
+            TaiheAudioEnum::GetJsAudioVolumeMode(volumeEvent.volumeMode)),
+        .percentage = taihe::optional<int32_t>(std::in_place_t{}, volumeEvent.volumeDegree),
+        
     };
     return taiheVolumeEvent;
 }
@@ -637,6 +660,17 @@ AudioCapturerChangeInfo TaiheParamUtils::SetAudioCapturerChangeInfoDescriptors(
     return audioCapturerChangeInfo;
 }
 
+taihe::array<AudioStreamInfo> TaiheParamUtils::ToTaiheAudioStreamInfosArray(
+    const std::list<OHOS::AudioStandard::AudioStreamInfo> &audioStreamInfos)
+{
+    std::vector<AudioStreamInfo> result;
+    for (const auto &audioStreamInfo : audioStreamInfos) {
+        auto audioStreamInfoPtr = std::make_shared<OHOS::AudioStandard::AudioStreamInfo>(audioStreamInfo);
+        result.emplace_back(ToTaiheAudioStreamInfo(audioStreamInfoPtr));
+    }
+    return taihe::array<AudioStreamInfo>(result);
+}
+
 AudioDeviceDescriptor TaiheParamUtils::SetDeviceDescriptor(
     const OHOS::AudioStandard::AudioDeviceDescriptor &deviceInfo)
 {
@@ -657,6 +691,7 @@ AudioDeviceDescriptor TaiheParamUtils::SetDeviceDescriptor(
         TaiheAudioEnum::ToTaiheAudioEncodingType(deviceInfo.GetDeviceStreamInfo().encoding)
     };
     taihe::array<AudioEncodingType> encodingArray = taihe::array<AudioEncodingType>(encodingVec);
+    taihe::array<AudioStreamInfo> audioStreamInfosArray = ToTaiheAudioStreamInfosArray(deviceInfo.capabilities_);
     AudioDeviceDescriptor taiheDescriptor {
         .deviceRole = TaiheAudioEnum::ToTaiheDeviceRole(deviceInfo.deviceRole_),
         .deviceType = TaiheAudioEnum::ToTaiheDeviceType(deviceInfo.deviceType_),
@@ -673,6 +708,9 @@ AudioDeviceDescriptor TaiheParamUtils::SetDeviceDescriptor(
         .encodingTypes = optional<taihe::array<AudioEncodingType>>(std::in_place_t{}, encodingArray),
         .spatializationSupported = optional<bool>(std::in_place_t{}, deviceInfo.spatializationSupported_),
         .dmDeviceType = optional<int32_t>(std::in_place_t{}, static_cast<int32_t>(deviceInfo.dmDeviceType_)),
+        .highQualityRecordingSupported = optional<bool>(std::in_place_t{}, deviceInfo.highQualityRecordingSupported_),
+        .model = optional<taihe::string>(std::in_place_t{}, deviceInfo.model_),
+        .capabilities = optional<taihe::array<AudioStreamInfo>>(std::in_place_t{}, audioStreamInfosArray),
     };
     return taiheDescriptor;
 }
@@ -734,7 +772,9 @@ void TaiheParamUtils::ConvertDeviceInfoToAudioDeviceDescriptor(
     audioDeviceDescriptor->volumeGroupId_ = deviceInfo.volumeGroupId_;
     audioDeviceDescriptor->networkId_ = deviceInfo.networkId_;
     audioDeviceDescriptor->displayName_ = deviceInfo.displayName_;
+    audioDeviceDescriptor->model_ = deviceInfo.model_;
     audioDeviceDescriptor->audioStreamInfo_ = deviceInfo.audioStreamInfo_;
+    audioDeviceDescriptor->capabilities_ = deviceInfo.capabilities_;
 }
 
 taihe::array<AudioDeviceDescriptor> TaiheParamUtils::SetValueDeviceInfo(
@@ -823,5 +863,40 @@ bool TaiheParamUtils::IsSameRef(std::shared_ptr<uintptr_t> src, std::shared_ptr<
     CHECK_AND_RETURN_RET_LOG(srcPtr != nullptr, false, "srcPtr is null");
     CHECK_AND_RETURN_RET_LOG(dstPtr != nullptr, false, "dstPtr is null");
     return *srcPtr == *dstPtr;
+}
+
+AudioDeviceDescriptor TaiheParamUtils::MakeEmptyDeviceDescriptor()
+{
+    AudioDeviceDescriptor emptyDescriptor {
+        .deviceRole = DeviceRole::key_t::INPUT_DEVICE,
+        .deviceType = DeviceType::key_t::INVALID,
+        .id = 0,
+        .name = "",
+        .address = "",
+        .sampleRates = taihe::array<int32_t>(0),
+        .channelCounts = taihe::array<int32_t>(0),
+        .channelMasks = taihe::array<int32_t>(0),
+        .networkId = "",
+        .interruptGroupId = 0,
+        .volumeGroupId = 0,
+        .displayName = "",
+        .encodingTypes = optional<taihe::array<AudioEncodingType>>(std::nullopt),
+        .spatializationSupported = optional<bool>(std::nullopt),
+        .dmDeviceType = optional<int32_t>(std::nullopt),
+        .highQualityRecordingSupported = optional<bool>(std::nullopt),
+        .model = optional<taihe::string>(std::nullopt),
+        .capabilities = optional<taihe::array<AudioStreamInfo>>(std::nullopt),
+    };
+    return emptyDescriptor;
+}
+
+CurrentInputDeviceChangedEvent TaiheParamUtils::SetValueCurrentInputDeviceChangedEvent(
+    const OHOS::AudioStandard::CurrentInputDeviceChangedEvent &event)
+{
+    CurrentInputDeviceChangedEvent currentInputDeviceChangedEvent {
+        .devices = TaiheParamUtils::SetDeviceDescriptors(event.devices),
+        .changeReason = TaiheAudioEnum::ToTaiheAudioStreamDeviceChangeReason(event.changeReason),
+    };
+    return currentInputDeviceChangedEvent;
 }
 } // namespace ANI::Audio

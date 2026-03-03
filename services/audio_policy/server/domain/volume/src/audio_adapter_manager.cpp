@@ -32,6 +32,8 @@
 #include "audio_server_proxy.h"
 #include "audio_scene_manager.h"
 #include "audio_spatialization_service.h"
+#include "audio_manager_listener_stub_impl.h"
+#include "audio_format_utils.h"
 
 using namespace std;
 
@@ -45,9 +47,7 @@ static const std::vector<DeviceType> VOLUME_GROUP_TYPE_LIST = {
     DEVICE_TYPE_EARPIECE,
     DEVICE_TYPE_SPEAKER,
     DEVICE_TYPE_BLUETOOTH_A2DP,
-    DEVICE_TYPE_WIRED_HEADSET,
-    DEVICE_TYPE_REMOTE_CAST,
-    DEVICE_TYPE_REMOTE_DAUDIO
+    DEVICE_TYPE_WIRED_HEADSET
 };
 
 static const std::vector<std::string> SYSTEM_SOUND_KEY_LIST = {
@@ -95,7 +95,8 @@ bool AudioAdapterManager::Init()
     std::unique_ptr<AudioVolumeParser> audiovolumeParser = make_unique<AudioVolumeParser>();
     CHECK_AND_RETURN_RET_LOG(audiovolumeParser, false, "audiovolumeParser is null");
     auto lret = audiovolumeParser->LoadConfig(streamVolumeInfos_);
-    AudioVolumeUtils::GetInstance().LoadConfig();
+    lowerVolumeInfos_ = audiovolumeParser->GetLowerVolumeInfoCfg();
+    AudioVolumeUtils::GetInstance().Init();
     defaultVolumeTypeList_ = (VolumeUtils::IsPCVolumeEnable()) ? PC_VOLUME_TYPE_LIST : BASE_VOLUME_TYPE_LIST;
     volumeDataMaintainer_.SetVolumeList(defaultVolumeTypeList_);
     if (!lret) {
@@ -202,6 +203,7 @@ void AudioAdapterManager::InitKVStoreInternal()
 
 void AudioAdapterManager::HandleKvData(bool isFirstBoot)
 {
+    AUDIO_INFO_LOG("firstBoot %{public}d", isFirstBoot);
     InitVolumeMap(isFirstBoot);
     InitRingerMode(isFirstBoot);
     InitMuteStatusMap(isFirstBoot);
@@ -228,6 +230,10 @@ void AudioAdapterManager::HandleKvData(bool isFirstBoot)
         DeleteAudioPolicyKvStore();
     }
 
+    auto descs = audioConnectedDevice_.GetCopy();
+    for (auto &desc : descs) {
+        UpdateVolumeWhenDeviceConnect(desc);
+    }
     UpdateVolumeForStreams();
 }
 
@@ -334,15 +340,16 @@ int32_t AudioAdapterManager::GetMinVolumeLevel(AudioVolumeType volumeType, std::
     return AudioVolumeUtils::GetInstance().GetMinVolumeLevel(desc, volumeType);
 }
 
-void AudioAdapterManager::SaveRingtoneVolumeToLocal(AudioVolumeType volumeType, int32_t volumeLevel)
+void AudioAdapterManager::SaveRingtoneVolumeToLocal(std::shared_ptr<AudioDeviceDescriptor> &device,
+    AudioVolumeType volumeType, int32_t volumeLevel)
 {
+    CHECK_AND_RETURN_LOG(device != nullptr, "device is null");
     AudioVolumeType audioVolumeMap = VolumeUtils::GetVolumeTypeFromStreamType(volumeType);
     // PC Boot Animation Volume use STREAM_SYSTEM
-    auto desc = audioActiveDevice_.GetDeviceForVolume(volumeType);
     if ((volumeType == STREAM_RING && !VolumeUtils::IsPCVolumeEnable()) || (audioVolumeMap == STREAM_SYSTEM &&
-        desc->deviceType_ == DEVICE_TYPE_SPEAKER)) {
+        device->deviceType_ == DEVICE_TYPE_SPEAKER)) {
         int32_t volumeLevel =
-            GetStreamVolumeInternal(desc, audioVolumeMap) * (GetStreamMuteInternal(desc, audioVolumeMap) ? 0 : 1);
+            GetStreamVolumeInternal(device, audioVolumeMap) * (GetStreamMuteInternal(device, audioVolumeMap) ? 0 : 1);
         int32_t ret = SetParameter("persist.multimedia.audio.ringtonevolume", std::to_string(volumeLevel).c_str());
         if (ret == 0) {
             AUDIO_INFO_LOG("Save ringtone volume for boot success %{public}d", volumeLevel);
@@ -355,6 +362,10 @@ void AudioAdapterManager::SaveRingtoneVolumeToLocal(AudioVolumeType volumeType, 
 void AudioAdapterManager::SetDataShareReady(std::atomic<bool> isDataShareReady)
 {
     volumeDataMaintainer_.SetDataShareReady(std::atomic_load(&isDataShareReady));
+    isDataShareReady_ = isDataShareReady.load();
+
+    CHECK_AND_RETURN_LOG(isDataShareReady, "isDataShareReady is false");
+    InitKVStoreInternal();
 }
 
 void AudioAdapterManager::UpdateSafeVolumeByS4()
@@ -489,17 +500,21 @@ int32_t AudioAdapterManager::IsAppVolumeMute(int32_t appUid, bool owned, bool &i
     return SUCCESS;
 }
 
-int32_t AudioAdapterManager::SetZoneVolumeLevel(int32_t zoneId, AudioStreamType streamType, int32_t volumeLevel)
+int32_t AudioAdapterManager::SetZoneVolumeLevel(int32_t zoneId, AudioStreamType streamType, int32_t volumeLevel,
+    std::shared_ptr<AudioDeviceDescriptor> &volDeviceDesc)
 {
     std::vector<std::shared_ptr<AudioDeviceDescriptor>> devices =
         AudioZoneService::GetInstance().FetchOutputDevices(zoneId, STREAM_USAGE_UNKNOWN, 0, ROUTER_TYPE_DEFAULT);
     CHECK_AND_RETURN_RET_LOG(devices.size() >= 1, ERR_OPERATION_FAILED, "zone device error");
+    volDeviceDesc = devices[0];
     int32_t mimRet = GetMinVolumeLevel(streamType, devices[0]);
     int32_t maxRet = GetMaxVolumeLevel(streamType, devices[0]);
     CHECK_AND_RETURN_RET_LOG(volumeLevel >= mimRet && volumeLevel <= maxRet, ERR_OPERATION_FAILED,
         "volumeLevel not in scope,mimRet:%{public}d maxRet:%{public}d", mimRet, maxRet);
-
-    volumeDataMaintainer_.SaveVolumeToMap(devices[0], streamType, volumeLevel);
+    AUDIO_INFO_LOG("zoneId: %{public}d, streamType: %{public}d, volumeLevel: %{public}d",
+        zoneId, streamType, volumeLevel);
+    SaveVolumeData(devices[0], streamType, volumeLevel, false, true);
+    SetRemoteVolumeForPassThroughDevice(devices[0], volumeLevel);
     return SetVolumeDbForDeviceInPipe(devices[0], streamType);
 }
 
@@ -518,11 +533,15 @@ int32_t AudioAdapterManager::SetZoneVolumeDegreeToMap(int32_t zoneId,
     return SUCCESS;
 }
 
-int32_t AudioAdapterManager::SetSystemVolumeLevel(AudioStreamType streamType, int32_t volumeLevel)
+int32_t AudioAdapterManager::SetSystemVolumeLevel(AudioStreamType streamType, int32_t volumeLevel,
+    std::shared_ptr<AudioDeviceDescriptor> &volDeviceDesc)
 {
     Trace trace("KeyAction AudioAdapterManager::SetSystemVolumeLevel streamType:"
         + std::to_string(streamType) + ", volumeLevel:" + std::to_string(volumeLevel));
+    AUDIO_INFO_LOG("In");
+    std::lock_guard<std::mutex> lock(deviceConnectMutex_);
     auto desc = audioActiveDevice_.GetDeviceForVolume(streamType);
+    volDeviceDesc = desc;
     AUDIO_INFO_LOG("streamType: %{public}d, device: %{public}s, volumeLevel:%{public}d",
         streamType, desc->GetName().c_str(), volumeLevel);
     if (desc->volumeBehavior_.isVolumeControlDisabled) {
@@ -552,6 +571,7 @@ int32_t AudioAdapterManager::SetSystemVolumeLevel(AudioStreamType streamType, in
     volumeDataMaintainer_.SaveVolumeToMap(desc, streamType, volumeLevel);
     // Save the volume to database
     SaveVolumeToDbAsync(desc, streamType, volumeLevel);
+    SetRemoteVolumeForPassThroughDevice(desc, volumeLevel);
 
     return SetVolumeDbForDeviceInPipe(desc, streamType);
 }
@@ -601,7 +621,7 @@ void AudioAdapterManager::HandleRingerMode(AudioRingerMode ringerMode)
     int32_t volumeLevel =
         volumeDataMaintainer_.LoadVolumeFromMap(desc, STREAM_RING) * ((ringerMode != RINGER_MODE_NORMAL) ? 0 : 1);
     // Save volume in local prop for bootanimation
-    SaveRingtoneVolumeToLocal(STREAM_RING, volumeLevel);
+    SaveRingtoneVolumeToLocal(desc, STREAM_RING, volumeLevel);
 
     volumeDataMaintainer_.SaveRingerMode(ringerMode);
 }
@@ -675,15 +695,23 @@ int32_t AudioAdapterManager::SetVolumeDb(std::shared_ptr<AudioDeviceDescriptor> 
     int32_t muteFactor = GetStreamMuteInternal(device, streamType) ? 0 : 1;
     int32_t volumeLevel = GetStreamVolumeInternal(device, streamType) * muteFactor;
     // Save volume in local prop for bootanimation
-    SaveRingtoneVolumeToLocal(streamType, volumeLevel);
+    SaveRingtoneVolumeToLocal(device, streamType, volumeLevel);
 
+    bool useSpeaker = Util::IsDualToneStreamType(streamType);
+    DeviceType deviceType = useSpeaker ? DEVICE_TYPE_SPEAKER : device->deviceType_;
     int32_t volumeDegree = GetStreamVolumeDegreeInternal(device, streamType) * muteFactor;
-    float volumeDb = CalculateVolumeDbByDegree(device->deviceType_, streamType, volumeDegree);
-    DepressVolume(volumeDb, volumeLevel, streamType, device->deviceType_);
+    float volumeDb = volumeAdjustZoneId_ == 0 ? CalculateVolumeDbByDegree(deviceType, streamType, volumeDegree) :
+        CalculateVolumeDbNonlinear(streamType, deviceType, volumeLevel);
+    // Set voice call assistant stream to full volume
+    if (streamType == STREAM_VOICE_CALL_ASSISTANT) {
+        volumeDb = 1.0f;
+    }
+
+    DepressVolume(volumeDb, volumeLevel, streamType, device);
     AUDIO_INFO_LOG("streamType:%{public}d volumeDb:%{public}f volumeLevel:%{public}d \
         volumeDegree:%{public}d device:%{public}s",
         streamType, volumeDb, volumeLevel, volumeDegree, device->GetName().c_str());
-    SetSystemVolumeToEffect(streamType);
+    SetSystemVolumeToEffect(device, streamType);
     SetAudioVolume(device, streamType, volumeDb);
     return SUCCESS;
 }
@@ -691,19 +719,25 @@ int32_t AudioAdapterManager::SetVolumeDb(std::shared_ptr<AudioDeviceDescriptor> 
 int32_t AudioAdapterManager::SetVolumeDb(AudioStreamType streamType)
 {
     auto desc = audioActiveDevice_.GetDeviceForVolume(streamType);
+    CHECK_AND_RETURN_RET_LOG(desc != nullptr, ERR_INVALID_PARAM, "desc is null");
+    CHECK_AND_RETURN_RET_LOG(desc->volumeBehavior_.controlMode != PASS_THROUGH_MODE, SUCCESS,
+        "pass through device volume db not set");
+    CHECK_AND_RETURN_RET_LOG(desc->volumeBehavior_.controlMode != HILINK_MODE, SUCCESS,
+        "pass through device volume db not set");
     return SetVolumeDb(desc, streamType);
 }
 
-int32_t AudioAdapterManager::SetSystemVolumeToEffect(AudioStreamType streamType)
+int32_t AudioAdapterManager::SetSystemVolumeToEffect(std::shared_ptr<AudioDeviceDescriptor> &device,
+    AudioStreamType streamType)
 {
     CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_, ERR_OPERATION_FAILED,
         "SetSystemVolumeLevel failed audio adapter null");
+    CHECK_AND_RETURN_RET_LOG(device != nullptr, ERR_INVALID_PARAM, "device is null");
     // audio volume
-    auto desc = audioActiveDevice_.GetDeviceForVolume(streamType);
-    int32_t volumeLevelTemp = GetSystemVolumeForEffect(desc->deviceType_, streamType);
-    float volumeDbTemp = CalculateVolumeDbNonlinear(streamType, desc->deviceType_, volumeLevelTemp);
+    int32_t volumeLevelTemp = GetSystemVolumeForEffect(device->deviceType_, streamType);
+    float volumeDbTemp = CalculateVolumeDbNonlinear(streamType, device->deviceType_, volumeLevelTemp);
     AUDIO_INFO_LOG("SetSystemVolumeToEffect streamType: %{public}d, volumeDb: %{public}f, device:%{public}s",
-        streamType, volumeDbTemp, desc->GetName().c_str());
+        streamType, volumeDbTemp, device->GetName().c_str());
     return audioServiceAdapter_->SetSystemVolumeToEffect(streamType, volumeDbTemp);
 }
 
@@ -779,8 +813,7 @@ void AudioAdapterManager::SetOffloadVolume(AudioStreamType streamType, float vol
         volume = AudioVolume::GetInstance()->GetVolume(offloadSessionID_[adapter].value(), streamType, deviceClass,
             &volumes);
         std::string routeDeviceClass = deviceClass == REMOTE_CLASS ? "remote_offload" : "offload";
-        AUDIO_INFO_LOG("routeDeviceClass:%{public}s, networkId:%{public}s, volume:%{public}f", routeDeviceClass.c_str(),
-            networkId.c_str(), volume);
+        AUDIO_INFO_LOG("routeDeviceClass:%{public}s, volume:%{public}f", routeDeviceClass.c_str(), volume);
         audioServerProxy_->OffloadSetVolume(volume, routeDeviceClass, networkId);
         AudioVolume::GetInstance()->Monitor(offloadSessionID_[adapter].has_value(), true);
     }
@@ -905,6 +938,13 @@ int32_t AudioAdapterManager::SetSourceOutputStreamMute(int32_t uid, bool setMute
     return audioServiceAdapter_->SetSourceOutputMute(uid, setMute);
 }
 
+int32_t AudioAdapterManager::SetSourceOutputStreamMuteByStreamId(int32_t sessionId, bool setMute)
+{
+    CHECK_AND_RETURN_RET_LOG(audioServiceAdapter_, ERR_OPERATION_FAILED,
+        "SetSourceOutputStreamMute audio adapter null");
+    return audioServiceAdapter_->SetSourceOutputStreamMuteByStreamId(sessionId, setMute);
+}
+
 bool AudioAdapterManager::GetAppMute(int32_t appUid)
 {
     bool isMute = false;
@@ -941,7 +981,7 @@ bool AudioAdapterManager::GetStreamMuteInternal(std::shared_ptr<AudioDeviceDescr
     AudioStreamType streamType)
 {
     CHECK_AND_RETURN_RET_LOG(device != nullptr, false, "device is null");
-    if (device->IsSameDeviceDescPtr(ringerNoMuteDevice_) && Util::IsDualToneStreamType(streamType)) {
+    if (Util::IsDualToneStreamType(streamType) && device->IsSameDeviceDescPtr(ringerNoMuteDevice_)) {
         AUDIO_INFO_LOG("get no mute when ringermode no normal on %{public}s", device->GetName().c_str());
         return false;
     }
@@ -966,6 +1006,14 @@ int32_t AudioAdapterManager::SetStreamMuteInternal(std::shared_ptr<AudioDeviceDe
 
     volumeDataMaintainer_.SaveMuteToMap(device, streamType, mute);
     SaveMuteToDbAsync(device, streamType, mute);
+    if (device->volumeBehavior_.controlMode == PASS_THROUGH_MODE) {
+        AudioServerProxy::GetInstance().SetRemoteAudioParameterProxy(device->networkId_, false, mute);
+        AUDIO_INFO_LOG("set remote mute: %{public}d", mute);
+    }
+    if (device->volumeBehavior_.controlMode == HILINK_MODE) {
+        AudioServerProxy::GetInstance().SetRemoteAudioParameterProxy(device->networkId_, false, mute);
+        AUDIO_INFO_LOG("set remote mute: %{public}d", mute);
+    }
     return SetVolumeDbForDeviceInPipe(device, streamType);
 }
 
@@ -1123,35 +1171,69 @@ void AudioAdapterManager::SetSleVoiceStatusFlag(bool isSleVoiceStatus)
     SetVolumeDbForDeviceInPipe(desc, STREAM_MUSIC);
 }
 
+void AudioAdapterManager::UpdateVolumeForStream(std::shared_ptr<AudioStreamDescriptor> targetStream)
+{
+    std::lock_guard<std::mutex> lock(activeDeviceMutex_);
+    bool isScoActive = audioActiveDevice_.IsDeviceInActiveOutputDevices(DEVICE_TYPE_BLUETOOTH_SCO, false);
+    AudioVolume::GetInstance()->SetScoActive(isScoActive);
+
+    AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamUsage(targetStream->rendererInfo_.streamUsage);
+    auto desc = targetStream->newDeviceDescs_.front();
+    CHECK_AND_RETURN_LOG(desc != nullptr, "desc is null");
+    CHECK_AND_RETURN_LOG(desc->volumeBehavior_.controlMode != PASS_THROUGH_MODE, "controlMode is PASS_THROUGH_MODE");
+    CHECK_AND_RETURN_LOG(desc->volumeBehavior_.controlMode != HILINK_MODE, "controlMode is HILINK_MODE");
+    CHECK_AND_RETURN_LOG(volumeDataMaintainer_.LoadVolumeUpdateStateFromMap(desc, volumeType), "no volume update");
+
+    int32_t volumeLevel = GetStreamVolumeInternal(desc, volumeType);
+    SaveSystemVolumeForSwitchDevice(desc, volumeType, volumeLevel);
+    SetVolumeDb(desc, volumeType);
+    UpdateVolumeForLowLatency(desc, volumeType);
+    HILOG_COMM_INFO("[UpdateVolumeForStreams]volume: %{public}d, mute: %{public}d for stream type %{public}d, "
+        "device: %{public}s, sessionId: %{public}d", volumeLevel, GetStreamMuteInternal(desc, volumeType),
+        volumeType, desc->GetName().c_str(), targetStream->sessionId_);
+    
+    volumeDataMaintainer_.SaveVolumeUpdateStateToMap(desc, volumeType, false);
+    AudioVolumeManager::GetInstance().SetSharedAbsVolumeScene(IsAbsVolumeScene());
+}
+
+void AudioAdapterManager::RedirectVolumeType(std::shared_ptr<AudioStreamDescriptor> streamDescriptor,
+    AudioVolumeType &volumeType)
+{
+    CHECK_AND_RETURN_LOG(streamDescriptor != nullptr, "streamDescriptor is null");
+    if (volumeType == STREAM_VOICE_ASSISTANT &&
+        !CheckoutSystemAppUtil::CheckoutSystemApp(audioActiveDevice_.GetRealUid(streamDescriptor)) &&
+        streamDescriptor->rendererInfo_.streamUsage == STREAM_USAGE_VOICE_ASSISTANT) {
+        AUDIO_INFO_LOG("RedirectVolumeType to STREAM_MUSIC when not system app for uid %{public}d",
+            audioActiveDevice_.GetRealUid(streamDescriptor));
+        volumeType = STREAM_MUSIC;
+    }
+}
+
 void AudioAdapterManager::UpdateVolumeForStreams()
 {
     std::lock_guard<std::mutex> lock(activeDeviceMutex_);
     bool isScoActive = audioActiveDevice_.IsDeviceInActiveOutputDevices(DEVICE_TYPE_BLUETOOTH_SCO, false);
     AudioVolume::GetInstance()->SetScoActive(isScoActive);
 
-    // If there's no os account available when trying to get one, audio_server would sleep for 1 sec
-    // and retry for 5 times, which could cause a sysfreeze. Check if any os account is ready. If not,
-    // skip interacting with datashare.
-    bool osAccountReady = volumeDataMaintainer_.CheckOsAccountReady();
-    if (osAccountReady) {
-        LoadVolumeMap();
-        LoadMuteStatusMap();
-    } else {
-        AUDIO_WARNING_LOG("Os account is not ready, skip visiting datashare.");
-    }
-
-    auto streamDescs = AudioPipeManager::GetPipeManager()->GetAllOutputStreamDescs();
+    auto streamDescs = AudioPipeManager::GetPipeManager()->GetAllOutputStreamDescsInfo();
     for (auto &streamDesc : streamDescs) {
         AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamUsage(streamDesc->rendererInfo_.streamUsage);
         auto desc = streamDesc->newDeviceDescs_.front();
         CHECK_AND_CONTINUE(desc != nullptr);
-        int32_t volumeLevel = GetStreamVolumeInternal(desc, volumeType);
-        SaveSystemVolumeForSwitchDevice(desc, volumeType, volumeLevel);
-        SetVolumeDb(desc, volumeType);
-        AUDIO_INFO_LOG("volume: %{public}d, mute: %{public}d for stream type %{public}d, device: %{public}s",
-            volumeLevel, GetStreamMuteInternal(desc, volumeType), volumeType, desc->GetName().c_str());
+        CHECK_AND_CONTINUE(desc->volumeBehavior_.controlMode != PASS_THROUGH_MODE);
+        CHECK_AND_CONTINUE(desc->volumeBehavior_.controlMode != HILINK_MODE);
+        RedirectVolumeType(streamDesc, volumeType);
+        for (auto &tempDesc : streamDesc->newDeviceDescs_) {
+            int32_t volumeLevel = GetStreamVolumeInternal(tempDesc, volumeType);
+            SaveSystemVolumeForSwitchDevice(tempDesc, volumeType, volumeLevel);
+            SetVolumeDb(tempDesc, volumeType);
+            UpdateVolumeForLowLatency(tempDesc, volumeType);
+            HILOG_COMM_INFO("[UpdateVolumeForStreams]volume: %{public}d, mute: %{public}d for stream type %{public}d, "
+                "device: %{public}s, sessionId: %{public}d", volumeLevel, GetStreamMuteInternal(tempDesc, volumeType),
+                volumeType, tempDesc->GetName().c_str(), streamDesc->sessionId_);
+        }
     }
-    UpdateVolumeForLowLatency();
+    AudioVolumeManager::GetInstance().SetSharedAbsVolumeScene(IsAbsVolumeScene());
 }
 
 void AudioAdapterManager::SaveSystemVolumeForSwitchDevice(std::shared_ptr<AudioDeviceDescriptor> &desc,
@@ -1184,7 +1266,7 @@ int32_t AudioAdapterManager::SetRingerMode(AudioRingerMode ringerMode)
 int32_t AudioAdapterManager::SetRingerModeInternal(AudioRingerMode ringerMode)
 {
     AUDIO_INFO_LOG("SetRingerMode: %{public}d", ringerMode);
-    ringerMode_ = ringerMode;
+    ringerMode_.store(ringerMode);
 
     if (handler_ != nullptr) {
         handler_->SendRingerModeUpdate(ringerMode);
@@ -1194,12 +1276,13 @@ int32_t AudioAdapterManager::SetRingerModeInternal(AudioRingerMode ringerMode)
 
 AudioRingerMode AudioAdapterManager::GetRingerMode() const
 {
-    return ringerMode_;
+    return ringerMode_.load();
 }
 
 bool AudioAdapterManager::IsPaRoute(uint32_t routeFlag)
 {
     if ((routeFlag & AUDIO_OUTPUT_FLAG_DIRECT) ||
+        (routeFlag & AUDIO_OUTPUT_FLAG_HWDECODING) ||
         (routeFlag & AUDIO_OUTPUT_FLAG_FAST) ||
         (routeFlag & AUDIO_INPUT_FLAG_FAST)) {
         return false;
@@ -1208,18 +1291,20 @@ bool AudioAdapterManager::IsPaRoute(uint32_t routeFlag)
 }
 
 void AudioAdapterManager::DepressVolume(float &volume, int32_t volumeLevel,
-    AudioStreamType streamType, DeviceType deviceType)
+    AudioStreamType streamType, std::shared_ptr<AudioDeviceDescriptor> &device)
 {
+    CHECK_AND_RETURN_LOG(device != nullptr, "device is null");
+    DeviceType deviceType = device->deviceType_;
     if (streamType == STREAM_VOICE_CALL_ASSISTANT ||
         streamType == STREAM_ULTRASONIC) {
         return;
     }
-
     auto volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
-    auto dev = audioActiveDevice_.GetDeviceForVolume(volumeType);
-    auto devForCall = audioActiveDevice_.GetDeviceForVolume(STREAM_VOICE_CALL);
-    CHECK_AND_RETURN_LOG(dev != nullptr && devForCall != nullptr, "device is null");
-    if (dev->networkId_ != devForCall->networkId_) {
+    AudioVolumeType voiceCallType = VolumeUtils::GetVolumeTypeFromStreamType(STREAM_VOICE_CALL);
+
+    auto devForCall = audioActiveDevice_.GetDeviceForVolume(voiceCallType);
+    CHECK_AND_RETURN_LOG(devForCall != nullptr, "device is null");
+    if (device->networkId_ != devForCall->networkId_) {
         AUDIO_INFO_LOG("[streamType:%{public}d] volume only depressed in same device", streamType);
         return;
     }
@@ -1228,23 +1313,56 @@ void AudioAdapterManager::DepressVolume(float &volume, int32_t volumeLevel,
     AudioScene curScene = sceneManager.GetAudioScene(true);
 
     bool streamInCall = curScene == AUDIO_SCENE_PHONE_CALL || curScene == AUDIO_SCENE_PHONE_CHAT;
-    bool updateLimit = volumeType == STREAM_VOICE_CALL || volumeLimit_.load() == MAX_STREAM_VOLUME;
+    bool updateLimit = volumeType == voiceCallType || volumeLimit_.load() == MAX_STREAM_VOLUME;
     if (streamInCall) {
         if (updateLimit) {
-            float newLimit = volumeType == STREAM_VOICE_CALL?
-                volume : GetSystemVolumeInDb(STREAM_VOICE_CALL, volumeLevel, deviceType);
+            int32_t volumeLevelForCall = GetStreamVolumeInternal(device, voiceCallType);
+            float newLimit = volumeType == voiceCallType?
+                volume : GetSystemVolumeInDb(voiceCallType, volumeLevelForCall, deviceType);
             SetVolumeLimit(newLimit);
         }
     } else {
         SetVolumeLimit(MAX_STREAM_VOLUME);
     }
 
-    volume = std::min(volume, volumeLimit_.load());
+    float volumeReduction = streamInCall ? GetVolumeReductionRatio(streamType) : 0;
+    float expect = volumeLimit_.load();
+    if (volumeType != voiceCallType &&
+        volumeReduction > std::numeric_limits<float>::epsilon() &&
+        volumeReduction < MAX_STREAM_VOLUME + std::numeric_limits<float>::epsilon()) {
+        expect *= volumeReduction;
+        AUDIO_INFO_LOG("expect:%{public}f volume:%{public}f, volumeReduction:%{public}f",
+            expect, volume, volumeReduction);
+        expect = expect > std::numeric_limits<float>::epsilon() ? expect : volumeLimit_.load();
+    }
+
+    volume = std::min(volume, expect);
+}
+
+float AudioAdapterManager::GetVolumeReductionRatio(AudioStreamType streamType)
+{
+    float volumeReduction = 0;
+    auto iter = lowerVolumeInfos_.find(streamType);
+    CHECK_AND_RETURN_RET_LOG(iter != lowerVolumeInfos_.end(), volumeReduction,
+        "streamType:%{public}d is not supported", streamType);
+    auto info = iter->second;
+    CHECK_AND_RETURN_RET_LOG(info != nullptr, volumeReduction, "info is null");
+
+    float duckedDb = info->duckedDb;
+    CHECK_AND_RETURN_RET_LOG(duckedDb <= std::numeric_limits<float>::epsilon(), volumeReduction,
+        "duckedDb:%{public}f should be negative", duckedDb);
+
+    const int base = 10;
+    const int divider = 20;
+    volumeReduction = pow(base, duckedDb / divider);
+    AUDIO_INFO_LOG("volumeReduction:%{public}f", volumeReduction);
+
+    return volumeReduction;
 }
 
 void AudioAdapterManager::UpdateOtherStreamVolume(AudioStreamType streamType)
 {
-    auto streamDescs = AudioPipeManager::GetPipeManager()->GetAllOutputStreamDescs();
+    auto streamDescs = AudioPipeManager::GetPipeManager()->GetAllOutputStreamDescsInfo();
     for (auto &streamDesc : streamDescs) {
         CHECK_AND_CONTINUE(streamDesc != nullptr);
         AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamUsage(streamDesc->rendererInfo_.streamUsage);
@@ -1252,6 +1370,8 @@ void AudioAdapterManager::UpdateOtherStreamVolume(AudioStreamType streamType)
         AUDIO_INFO_LOG("streamType:%{public}d begin reduce volume for streamType:%{public}d", streamType, volumeType);
         auto desc = streamDesc->newDeviceDescs_.front();
         CHECK_AND_CONTINUE(desc != nullptr);
+        CHECK_AND_CONTINUE(desc->volumeBehavior_.controlMode != PASS_THROUGH_MODE);
+        CHECK_AND_CONTINUE(desc->volumeBehavior_.controlMode != HILINK_MODE);
         SetVolumeDb(desc, volumeType);
     }
 }
@@ -1297,8 +1417,7 @@ std::shared_ptr<AllDeviceVolumeInfo> AudioAdapterManager::GetAllDeviceVolumeInfo
 AudioIOHandle AudioAdapterManager::OpenAudioPort(std::shared_ptr<AudioPipeInfo> pipeInfo, uint32_t &paIndex)
 {
     std::string moduleArgs = GetModuleArgs(pipeInfo->moduleInfo_);
-    AUDIO_INFO_LOG("[PipeExecInfo] pipe name %{public}s, moduleArgs %{public}s",
-        pipeInfo->name_.c_str(), moduleArgs.c_str());
+    AUDIO_INFO_LOG("[PipeExecInfo] pipe name %{public}s", pipeInfo->name_.c_str());
     curActiveCount_++;
     AudioIOHandle ioHandle = HDI_INVALID_ID;
     if (IsPaRoute(pipeInfo->routeFlag_)) {
@@ -1334,7 +1453,7 @@ AudioIOHandle AudioAdapterManager::OpenPaAudioPort(std::shared_ptr<AudioPipeInfo
     } else {
         paIndex = audioServiceAdapter_->OpenAudioPort(pipeInfo->moduleInfo_.lib, moduleArgs.c_str());
     }
-    AUDIO_INFO_LOG("[PipeExecInfo] Open %{public}u port, paIndex: %{public}u end.", ioHandle, paIndex);
+    HILOG_COMM_INFO("[PipeExecInfo] Open %{public}u port, paIndex: %{public}u end", ioHandle, paIndex);
     return ioHandle;
 }
 
@@ -1385,13 +1504,18 @@ AudioIOHandle AudioAdapterManager::OpenNotPaAudioPort(std::shared_ptr<AudioPipeI
     } else {
         AUDIO_ERR_LOG("Invalid pipe role: %{public}u", pipeInfo->pipeRole_);
     }
-    AUDIO_INFO_LOG("[PipeExecInfo] Open %{public}u port, paIndex: %{public}u end.", ioHandle, paIndex);
+    HILOG_COMM_INFO("[PipeExecInfo] Open %{public}u port, paIndex: %{public}u end", ioHandle, paIndex);
     return ioHandle;
 }
 
 void AudioAdapterManager::GetSinkIdInfoAndIdType(
     std::shared_ptr<AudioPipeInfo> pipeInfo, std::string &idInfo, HdiIdType &idType)
 {
+    if (pipeInfo->routeFlag_ & AUDIO_OUTPUT_FLAG_HWDECODING) {
+        idType = HDI_ID_TYPE_HWDECODE;
+        idInfo = HDI_ID_INFO_DP;
+    }
+
     if (pipeInfo->adapterName_ == "primary") {
         if (pipeInfo->routeFlag_ & AUDIO_OUTPUT_FLAG_FAST) {
             idType = HDI_ID_TYPE_FAST;
@@ -1409,6 +1533,16 @@ void AudioAdapterManager::GetSinkIdInfoAndIdType(
             idType = HDI_ID_TYPE_BLUETOOTH;
             idInfo = HDI_ID_INFO_MMAP;
         }
+    } else if (pipeInfo->adapterName_ == "dp") {
+        if (pipeInfo->routeFlag_ & AUDIO_OUTPUT_FLAG_FAST) {
+            idType = HDI_ID_TYPE_FAST;
+            idInfo = HDI_ID_INFO_DP_FAST;
+        }
+    } else if (pipeInfo->adapterName_ == "usb") {
+        if (pipeInfo->routeFlag_ & AUDIO_OUTPUT_FLAG_FAST) {
+            idType = HDI_ID_TYPE_FAST;
+            idInfo = HDI_ID_INFO_USB;
+        }
     }
 }
 
@@ -1425,6 +1559,27 @@ void AudioAdapterManager::GetSourceIdInfoAndIdType(
         if (pipeInfo->routeFlag_ & AUDIO_INPUT_FLAG_AI) {
             idType = HDI_ID_TYPE_AI;
         }
+        if (pipeInfo->routeFlag_ & AUDIO_INPUT_FLAG_UNPROCESS) {
+            idType = HDI_ID_TYPE_PRIMARY;
+            idInfo = HDI_ID_INFO_UNPROCESS;
+        }
+        if (pipeInfo->routeFlag_ & AUDIO_INPUT_FLAG_ULTRASONIC) {
+            idType = HDI_ID_TYPE_PRIMARY;
+            idInfo = HDI_ID_INFO_ULTRASONIC;
+        }
+        if (pipeInfo->routeFlag_ & AUDIO_INPUT_FLAG_VOICE_RECOGNITION) {
+            idType = HDI_ID_TYPE_PRIMARY;
+            idInfo = HDI_ID_INFO_VOICE_RECOGNITION;
+        }
+        if (pipeInfo->routeFlag_ & AUDIO_INPUT_FLAG_RAW_AI) {
+            idType = HDI_ID_TYPE_PRIMARY;
+            idInfo = HDI_ID_INFO_RAW_AI;
+        }
+    } else if (pipeInfo->adapterName_ == "usb") {
+        if (pipeInfo->routeFlag_ & AUDIO_OUTPUT_FLAG_FAST) {
+            idType = HDI_ID_TYPE_FAST;
+            idInfo = HDI_ID_INFO_USB;
+        }
     }
 }
 
@@ -1439,7 +1594,7 @@ void AudioAdapterManager::ReloadAudioPort(const AudioModuleInfo &audioModuleInfo
     int32_t ret = audioServiceAdapter_->ReloadAudioPort(audioModuleInfo.lib, audioModuleInfo);
     paIndex = ret < 0 ? HDI_INVALID_ID : static_cast<uint32_t>(ret);
 
-    AUDIO_INFO_LOG("[PipeExecInfo] Reload audio port, paIndex: %{public}u end", paIndex);
+    HILOG_COMM_INFO("[PipeExecInfo] Reload audio port, paIndex: %{public}u end", paIndex);
 }
 
 AudioIOHandle AudioAdapterManager::ReloadA2dpAudioPort(const AudioModuleInfo &audioModuleInfo, uint32_t &paIndex)
@@ -1474,7 +1629,7 @@ AudioIOHandle AudioAdapterManager::ReloadA2dpAudioPort(const AudioModuleInfo &au
     int32_t ret = audioServiceAdapter_->ReloadAudioPort(audioModuleInfo.lib, audioModuleInfo);
     paIndex = ret < 0 ? HDI_INVALID_ID : static_cast<uint32_t>(ret);
 
-    AUDIO_INFO_LOG("[PipeExecInfo] Open %{public}u port, paIndex: %{public}u end", ioHandle, paIndex);
+    HILOG_COMM_INFO("[PipeExecInfo] Open %{public}u port, paIndex: %{public}u end", ioHandle, paIndex);
     return ioHandle;
 }
 
@@ -1516,7 +1671,7 @@ AudioIOHandle AudioAdapterManager::OpenAudioPort(const AudioModuleInfo &audioMod
         paIndex = audioServiceAdapter_->OpenAudioPort(audioModuleInfo.lib, moduleArgs.c_str());
     }
 
-    AUDIO_INFO_LOG("[PipeExecInfo] Open %{public}u port, paIndex: %{public}u end", ioHandle, paIndex);
+    HILOG_COMM_INFO("[PipeExecInfo] Open %{public}u port, paIndex: %{public}u end", ioHandle, paIndex);
     return ioHandle;
 }
 
@@ -1532,7 +1687,7 @@ int32_t AudioAdapterManager::CloseAudioPort(AudioIOHandle ioHandle, uint32_t paI
     std::string identity = IPCSkeleton::ResetCallingIdentity();
     audioServerProxy_->DestroyHdiPort(ioHandle);
     IPCSkeleton::SetCallingIdentity(identity);
-    AUDIO_INFO_LOG("[PipeExecInfo] Close %{public}u port, paIndex: %{public}u end", handleToClose, paIndex);
+    HILOG_COMM_INFO("[PipeExecInfo] Close %{public}u port, paIndex: %{public}u end", handleToClose, paIndex);
     return ret;
 }
 
@@ -1756,11 +1911,6 @@ void UpdateCommonArgs(const AudioModuleInfo &audioModuleInfo, std::string &args)
         args.append(" offload_enable=");
         args.append(audioModuleInfo.offloadEnable);
     }
-
-    if (!audioModuleInfo.defaultAdapterEnable.empty()) {
-        args.append(" default_adapter_enable=");
-        args.append(audioModuleInfo.defaultAdapterEnable);
-    }
     AUDIO_INFO_LOG("[Adapter load-module] [PolicyManager] common args:%{public}s", args.c_str());
 }
 
@@ -1821,6 +1971,9 @@ std::string AudioAdapterManager::GetModuleArgs(const AudioModuleInfo &audioModul
 
 std::string AudioAdapterManager::GetHdiSinkIdInfo(const AudioModuleInfo &audioModuleInfo) const
 {
+    if (!audioModuleInfo.busAddress.empty()) {
+        return audioModuleInfo.busAddress;
+    }
     if (audioModuleInfo.className == "remote" || audioModuleInfo.className == "remote_offload") {
         return audioModuleInfo.networkId;
     }
@@ -1829,6 +1982,9 @@ std::string AudioAdapterManager::GetHdiSinkIdInfo(const AudioModuleInfo &audioMo
 
 std::string AudioAdapterManager::GetHdiSourceIdInfo(const AudioModuleInfo &audioModuleInfo) const
 {
+    if (!audioModuleInfo.busAddress.empty()) {
+        return audioModuleInfo.busAddress;
+    }
     if (audioModuleInfo.className == "primary" && audioModuleInfo.sourceType == "SOURCE_TYPE_WAKEUP") {
         return audioModuleInfo.name;
     }
@@ -1842,13 +1998,14 @@ static AudioSampleFormat ParseSinkAudioSampleFormat(const std::string &format)
 {
     if (format == "u8") {
         return SAMPLE_U8;
-    } else if (format == "s16le") {
+    } else if (format == "s16le" || format == "s16") {
         return SAMPLE_S16LE;
-    } else if (format == "s24le") {
+    } else if (format == "s24le" || format == "s24") {
         return SAMPLE_S24LE;
-    } else if (format == "s32le") {
+    } else if (format == "s32le" || format == "s32") {
         return SAMPLE_S32LE;
     }
+    AUDIO_ERR_LOG("invalid param: %{public}s", format.c_str());
     return INVALID_WIDTH;
 }
 
@@ -1878,6 +2035,9 @@ IAudioSinkAttr AudioAdapterManager::GetAudioSinkAttr(const AudioModuleInfo &audi
 {
     IAudioSinkAttr attr;
     attr.adapterName = audioModuleInfo.adapterName.c_str();
+    if (!audioModuleInfo.busAddress.empty()) {
+        attr.address = audioModuleInfo.busAddress;
+    }
     if (!audioModuleInfo.OpenMicSpeaker.empty()) {
         attr.openMicSpeaker = static_cast<uint32_t>(std::stoul(audioModuleInfo.OpenMicSpeaker));
     }
@@ -1892,12 +2052,14 @@ IAudioSinkAttr AudioAdapterManager::GetAudioSinkAttr(const AudioModuleInfo &audi
     attr.filePath = audioModuleInfo.fileName.c_str();
     attr.deviceNetworkId = audioModuleInfo.networkId.c_str();
     attr.aux = audioModuleInfo.extra;
+    attr.address = audioModuleInfo.macAddress;
     if (!audioModuleInfo.deviceType.empty()) {
         attr.deviceType = std::stoi(audioModuleInfo.deviceType);
     }
     if (!audioModuleInfo.channelLayout.empty()) {
         attr.channelLayout = static_cast<uint64_t>(std::stoul(audioModuleInfo.channelLayout));
     }
+    attr.address = audioModuleInfo.macAddress;
     return attr;
 }
 
@@ -2145,11 +2307,16 @@ void AudioAdapterManager::DeleteAudioPolicyKvStore()
 
 void AudioAdapterManager::UpdateUsbSafeVolume(std::shared_ptr<AudioDeviceDescriptor> &device)
 {
+    if (!isDataShareReady_) {
+        AUDIO_INFO_LOG("DataShare is not ready, return");
+        return;
+    }
     if (GetStreamVolumeInternal(device, STREAM_MUSIC) <= safeVolume_) {
         AUDIO_INFO_LOG("1st connect bt device volume is safe");
         isWiredBoot_ = false;
         return;
     }
+    AUDIO_INFO_LOG("isWiredBoot_:%{public}d, safeStatus_:%{public}d", isWiredBoot_, safeStatus_);
     if (isWiredBoot_ || safeStatus_) {
         AUDIO_INFO_LOG("1st connect wired device:%{public}d after boot, update current volume to safevolume",
             device->deviceType_);
@@ -2161,6 +2328,7 @@ void AudioAdapterManager::UpdateUsbSafeVolume(std::shared_ptr<AudioDeviceDescrip
 void AudioAdapterManager::UpdateSafeVolumeInner(std::shared_ptr<AudioDeviceDescriptor> &device)
 {
     CHECK_AND_RETURN_LOG(device != nullptr, "device is null");
+    AUDIO_INFO_LOG("current device type:%{public}d", device->deviceType_);
     switch (device->deviceType_) {
         case DEVICE_TYPE_WIRED_HEADSET:
         case DEVICE_TYPE_WIRED_HEADPHONES:
@@ -2168,7 +2336,6 @@ void AudioAdapterManager::UpdateSafeVolumeInner(std::shared_ptr<AudioDeviceDescr
         case DEVICE_TYPE_USB_ARM_HEADSET:
             UpdateUsbSafeVolume(device);
             break;
-        case DEVICE_TYPE_BLUETOOTH_SCO:
         case DEVICE_TYPE_BLUETOOTH_A2DP:
             if (GetStreamVolumeInternal(device, STREAM_MUSIC) <= safeVolume_) {
                 AUDIO_INFO_LOG("1st connect bt device volume is safe");
@@ -2216,18 +2383,35 @@ void AudioAdapterManager::UpdateSafeVolume()
 
 void AudioAdapterManager::InitVolumeMap(bool isFirstBoot)
 {
-    LoadVolumeMap();
-    UpdateSafeVolume();
+    if (!isFirstBoot) {
+        LoadVolumeMap();
+        return;
+    }
+    bool resetFirstFlag = false;
+    AUDIO_INFO_LOG("InitVolumeMap: Write defalut stream volumes to database");
+    for (auto &deviceType : VOLUME_GROUP_TYPE_LIST) {
+        auto desc = audioConnectedDevice_.GetDeviceByDeviceType(deviceType);
+        for (auto &streamType : defaultVolumeTypeList_) {
+            CHECK_AND_CONTINUE(volumeDataMaintainer_.CheckVolumeState(desc, streamType) != SUCCESS);
+            int32_t volumeLevel = AudioVolumeUtils::GetInstance().GetDefaultVolumeLevel(desc, streamType);
+            auto ret = volumeDataMaintainer_.SaveVolumeToDb(desc, streamType, volumeLevel);
+            resetFirstFlag = (ret == SUCCESS) ? resetFirstFlag : true;
+        }
+    }
+    CHECK_AND_RETURN(resetFirstFlag);
+    AUDIO_INFO_LOG("reset first boot init settingsdata");
+    SetFirstBoot(true);
 }
 
 void AudioAdapterManager::InitRingerMode(bool isFirstBoot)
 {
+    AudioRingerMode ringerMode = ringerMode_.load();
     if (isFirstBoot) {
         isLoaded_ = true;
-        if (!volumeDataMaintainer_.GetRingerMode(ringerMode_)) {
+        if (!volumeDataMaintainer_.GetRingerMode(ringerMode)) {
             isLoaded_ = volumeDataMaintainer_.SaveRingerMode(ringerMode_);
         }
-        AUDIO_INFO_LOG("InitRingerMode first boot ringermode:%{public}d", ringerMode_);
+        AUDIO_INFO_LOG("InitRingerMode first boot ringermode:%{public}d", ringerMode);
     } else {
         // read ringerMode from private kvStore
         if (isNeedCopyRingerModeData_ && audioPolicyKvStore_ != nullptr) {
@@ -2242,14 +2426,15 @@ void AudioAdapterManager::InitRingerMode(bool isFirstBoot)
             isNeedCopyRingerModeData_ = false;
         }
         // if read ringer mode success, data is loaded.
-        isLoaded_ = volumeDataMaintainer_.GetRingerMode(ringerMode_);
+        isLoaded_ = volumeDataMaintainer_.GetRingerMode(ringerMode);
     }
 
+    ringerMode_.store(ringerMode);
     auto desc = audioActiveDevice_.GetDeviceForVolume(STREAM_RING);
     int32_t volumeLevel =
         GetStreamVolumeInternal(desc, STREAM_RING) * ((ringerMode_ != RINGER_MODE_NORMAL) ? 0 : 1);
     // Save volume in local prop for bootanimation
-    SaveRingtoneVolumeToLocal(STREAM_RING, volumeLevel);
+    SaveRingtoneVolumeToLocal(desc, STREAM_RING, volumeLevel);
 }
 
 void AudioAdapterManager::CloneVolumeMap(void)
@@ -2273,6 +2458,7 @@ void AudioAdapterManager::CloneVolumeMap(void)
             // clone data to VolumeToShareData
             SaveVolumeData(desc, streamType, volumeLevel, true);
         }
+        UpdateSafeVolumeInner(desc);
     }
 
     isNeedCopyVolumeData_ = false;
@@ -2322,19 +2508,14 @@ void AudioAdapterManager::InitMuteStatusMap(bool isFirstBoot)
 void  AudioAdapterManager::CheckAndDealMuteStatus(const DeviceType &deviceType, const AudioStreamType &streamType)
 {
     auto desc = audioConnectedDevice_.GetDeviceByDeviceType(deviceType);
+    bool muteSate = false;
     if (streamType == STREAM_RING && !VolumeUtils::IsPCVolumeEnable()) {
-        bool muteStateForStreamRing = (ringerMode_ == RINGER_MODE_NORMAL) ? false : true;
-        AUDIO_INFO_LOG("fist boot ringer mode:%{public}d, stream ring mute state:%{public}d", ringerMode_,
-            muteStateForStreamRing);
-        // set stream mute status to mem.
-        if (desc->deviceType_ == deviceType) {
-            SetStreamMuteInternal(desc, streamType, muteStateForStreamRing);
-        }
-        SaveMuteToDbAsync(desc, streamType, muteStateForStreamRing);
+        muteSate = (ringerMode_ == RINGER_MODE_NORMAL) ? false : true;
+        AUDIO_INFO_LOG("fist boot ringer mode:%{public}d, stream ring mute state:%{public}d", ringerMode_.load(),
+            muteSate);
     }
-    int32_t volumeLevel = volumeDataMaintainer_.LoadVolumeFromDb(desc, streamType);
-    SaveSystemVolumeForSwitchDevice(desc, streamType, volumeLevel);
-    SetVolumeDbForDeviceInPipe(desc, streamType);
+    CHECK_AND_RETURN(volumeDataMaintainer_.CheckMuteState(desc, streamType) != SUCCESS);
+    volumeDataMaintainer_.SaveMuteToDb(desc, streamType, muteSate);
 }
 
 void AudioAdapterManager::SetVolumeCallbackAfterClone()
@@ -2854,22 +3035,14 @@ float AudioAdapterManager::CalculateVolumeDbNonlinear(AudioStreamType streamType
     return exp(dbValue * 0.115129f);
 }
 
-float AudioAdapterManager::CalculateVolumeDbByDegree(DeviceType deviceTypeIn,
+float AudioAdapterManager::CalculateVolumeDbByDegree(DeviceType deviceType,
     AudioStreamType streamType, int32_t volumeDegree)
 {
-    bool useSpeaker = Util::IsDualToneStreamType(streamType) &&
-        deviceTypeIn != DEVICE_TYPE_REMOTE_CAST;
-    DeviceType deviceType = useSpeaker ? DEVICE_TYPE_SPEAKER : deviceTypeIn;
     float volumeDb = 1.0f;
     if (useNonlinearAlgo_) {
         volumeDb = CalculateVolumeDbNonlinearExt(streamType, deviceType, volumeDegree);
     } else {
         volumeDb = CalculateVolumeDbExt(volumeDegree);
-    }
-
-    // Set voice call assistant stream to full volume
-    if (streamType == STREAM_VOICE_CALL_ASSISTANT) {
-        volumeDb = 1.0f;
     }
 
     return volumeDb;
@@ -2880,8 +3053,8 @@ float AudioAdapterManager::CalculateVolumeDbNonlinearExt(AudioStreamType streamT
 {
     float dbValue = 0.0f;
     AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
-    int32_t volumeLevelMax = GetMaxVolumeLevel(volumeType);
-    int32_t volumeLevelMin = GetMinVolumeLevel(volumeType);
+    int32_t volumeLevelMax = GetMaxVolumeLevel(volumeType, deviceType);
+    int32_t volumeLevelMin = GetMinVolumeLevel(volumeType, deviceType);
     CHECK_AND_RETURN_RET_LOG(volumeLevelMax >= MIN_VOLUME_LEVEL && volumeLevelMin >= MIN_VOLUME_LEVEL,
         dbValue, "invalid level range:[%{public}d, %{public}d]", volumeLevelMin, volumeLevelMax);
 
@@ -3010,6 +3183,15 @@ DeviceType AudioAdapterManager::GetActiveDevice()
     return audioActiveDevice_.GetDeviceForVolume()->deviceType_;
 }
 
+int32_t AudioAdapterManager::SetNearlinkDeviceVolume(AudioVolumeType volumeType, int32_t volume)
+{
+    auto desc = audioConnectedDevice_.GetDeviceByDeviceType(DEVICE_TYPE_NEARLINK);
+    CHECK_AND_RETURN_RET_LOG(desc, ERROR, "DEVICE_TYPE_NEARLINK device is null");
+    SaveVolumeData(desc, volumeType, volume, false, true);
+    SetVolumeDbForDeviceInPipe(desc, volumeType);
+    return SUCCESS;
+}
+
 void AudioAdapterManager::SetAbsVolumeScene(bool isAbsVolumeScene, int32_t volume)
 {
     AUDIO_PRERELEASE_LOGI("SetAbsVolumeScene: %{public}d, volume: %{public}d", isAbsVolumeScene, volume);
@@ -3024,13 +3206,14 @@ void AudioAdapterManager::SetAbsVolumeScene(bool isAbsVolumeScene, int32_t volum
         bool mute = volume == 0;
         isAbsVolumeMute_ = mute;
     }
+    volumeDataMaintainer_.SaveVolumeUpdateStateToMap(desc, STREAM_MUSIC, true);
 
-    volumeDataMaintainer_.InitDeviceVolumeMap(desc);
     SetVolumeDbForDeviceInPipe(desc, STREAM_MUSIC);
 
     if (IsAbsVolumeScene() && !VolumeUtils::IsPCVolumeEnable()) {
-        SaveVolumeData(desc, STREAM_VOICE_ASSISTANT, MAX_VOLUME_LEVEL, false, true);
-        SetVolumeDbForDeviceInPipe(desc, STREAM_VOICE_ASSISTANT);
+        SaveVolumeData(desc, STREAM_VOICE_ASSISTANT,
+            GetMaxVolumeLevel(STREAM_MUSIC, DEVICE_TYPE_BLUETOOTH_A2DP), false, true);
+        SetStreamMuteInternal(desc, STREAM_VOICE_ASSISTANT, false);
         AUDIO_INFO_LOG("a2dp ok");
     }
 }
@@ -3047,8 +3230,7 @@ void AudioAdapterManager::SetAbsVolumeMute(bool mute)
     auto descA2DP = audioConnectedDevice_.GetDeviceByDeviceType(DEVICE_TYPE_BLUETOOTH_A2DP);
     SetVolumeDbForDeviceInPipe(descA2DP, STREAM_MUSIC);
 
-    auto descNearlink = audioConnectedDevice_.GetDeviceByDeviceType(DEVICE_TYPE_NEARLINK);
-    SetVolumeDbForDeviceInPipe(descNearlink, STREAM_MUSIC);
+    volumeDataMaintainer_.SaveVolumeUpdateStateToMap(descA2DP, STREAM_MUSIC, true);
 }
 
 bool AudioAdapterManager::IsAbsVolumeMute() const
@@ -3062,17 +3244,23 @@ void AudioAdapterManager::SetAbsVolumeMuteNearlink(bool mute)
     isAbsVolumeMuteNearlink_ = mute;
     auto descNearlink = audioConnectedDevice_.GetDeviceByDeviceType(DEVICE_TYPE_NEARLINK);
     SetVolumeDbForDeviceInPipe(descNearlink, STREAM_MUSIC);
+    volumeDataMaintainer_.SaveVolumeUpdateStateToMap(descNearlink, STREAM_MUSIC, true);
 }
 
 void AudioAdapterManager::NotifyAccountsChanged(const int &id)
 {
     AUDIO_INFO_LOG("start reload the kv data, current id:%{public}d", id);
+    AudioRingerMode ringerMode = ringerMode_.load();
+    volumeDataMaintainer_.GetRingerMode(ringerMode);
+    ringerMode_.store(ringerMode);
     auto descs = audioConnectedDevice_.GetCopy();
     for (auto &desc : descs) {
         UpdateVolumeWhenDeviceConnect(desc);
     }
     LoadMuteStatusMap();
     UpdateVolumeForStreams();
+    DealDoNotDisturbStatus();
+    DealDoNotDisturbStatusWhiteList();
 }
 
 void AudioAdapterManager::MuteMediaWhenAccountsChanged()
@@ -3089,6 +3277,11 @@ int32_t AudioAdapterManager::DoRestoreData()
     isNeedConvertSafeTime_ = true; // reset convert safe volume status
     volumeDataMaintainer_.SaveMuteTransferStatus(true); // reset mute convert status
     InitKVStore();
+    auto descs = audioConnectedDevice_.GetCopy();
+    for (auto &desc : descs) {
+        UpdateVolumeWhenDeviceConnect(desc);
+    }
+    UpdateVolumeForStreams();
     return SUCCESS;
 }
 
@@ -3143,7 +3336,7 @@ void AudioAdapterManager::SafeVolumeDump(std::string &dumpString)
     std::string statusBt = (safeStatusBt_ == SAFE_ACTIVE) ? "SAFE_ACTIVE" : "SAFE_INACTIVE";
     std::string status = (safeStatus_ == SAFE_ACTIVE) ? "SAFE_ACTIVE" : "SAFE_INACTIVE";
     std::string statusSle = (safeStatusSle_ == SAFE_ACTIVE) ? "SAFE_ACTIVE" : "SAFE_INACTIVE";
-    AppendFormat(dumpString, "  - ringerMode: %d\n", ringerMode_);
+    AppendFormat(dumpString, "  - ringerMode: %d\n", ringerMode_.load());
     AppendFormat(dumpString, "  - SafeVolume: %d\n", safeVolume_);
     AppendFormat(dumpString, "  - BtSafeStatus: %s\n", statusBt.c_str());
     AppendFormat(dumpString, "  - SafeStatus: %s\n", status.c_str());
@@ -3171,39 +3364,29 @@ std::vector<AdjustStreamVolumeInfo> AudioAdapterManager::GetStreamVolumeInfo(Adj
     return AudioVolume::GetInstance()->GetStreamVolumeInfo(volumeType);
 }
 
-void AudioAdapterManager::UpdateVolumeForLowLatency()
+void AudioAdapterManager::UpdateVolumeForLowLatency(std::shared_ptr<AudioDeviceDescriptor> device,
+    AudioVolumeType volumeType)
 {
     Trace trace("AudioAdapterManager::UpdateVolumeForLowLatency");
+    CHECK_AND_RETURN_LOG(device != nullptr, "device handle null, UpdateVolumeForLowLatency failed");
     // update volumes for low latency streams when loading volumes from the database.
     Volume vol = {false, 1.0f, 0};
-    auto descs = audioActiveDevice_.GetActiveOutputDevices();
-    for (auto iter = defaultVolumeTypeList_.begin(); iter != defaultVolumeTypeList_.end(); iter++) {
-        for (auto &desc : descs) {
-            if (*iter == STREAM_MUSIC && desc->deviceType_ == DEVICE_TYPE_BLUETOOTH_A2DP
-                && IsAbsVolumeScene()) {
-                vol.isMute = isAbsVolumeMute_;
-            } else {
-                vol.isMute = GetStreamMuteInternal(desc, *iter);
-            }
-            vol.volumeInt = static_cast<uint32_t>(GetSystemVolumeLevelNoMuteState(*iter));
-            vol.volumeFloat = GetSystemVolumeInDbByDegree(*iter, desc->deviceType_, vol.isMute);
-            AudioVolumeManager::GetInstance().SetSharedVolume(*iter, desc->deviceType_, vol);
-        }
+    if (volumeType == STREAM_MUSIC && device->deviceType_ == DEVICE_TYPE_BLUETOOTH_A2DP
+        && IsAbsVolumeScene()) {
+        vol.isMute = isAbsVolumeMute_;
+    } else {
+        vol.isMute = GetStreamMuteInternal(device, volumeType);
     }
-    AudioVolumeManager::GetInstance().SetSharedAbsVolumeScene(IsAbsVolumeScene());
+    vol.volumeInt = static_cast<uint32_t>(GetStreamVolumeInternal(device, volumeType));
+    vol.volumeFloat = GetSystemVolumeInDbByDegree(volumeType, device->deviceType_, vol.isMute);
+    AudioVolumeManager::GetInstance().SetSharedVolume(volumeType, device->deviceType_, vol);
 }
 
 void AudioAdapterManager::RegisterDoNotDisturbStatus()
 {
     AudioSettingProvider &settingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
     AudioSettingObserver::UpdateFunc updateFuncDoNotDisturb = [&](const std::string &key) {
-        int32_t isDoNotDisturb = 0;
-        int32_t ret = settingProvider.GetIntValue(DO_NOT_DISTURB_STATUS, isDoNotDisturb, "secure");
-        CHECK_AND_RETURN_LOG(ret == SUCCESS, "get doNotDisturbStatus failed");
-        AUDIO_INFO_LOG("doNotDisturbStatus = %{public}s", isDoNotDisturb != 0 ? "true" : "false");
-        auto audioVolume = AudioVolume::GetInstance();
-        CHECK_AND_RETURN_LOG(audioVolume != nullptr, "audioVolume handle null, set DoNotDisturbStatus failed");
-        audioVolume->SetDoNotDisturbStatus(isDoNotDisturb != 0);
+        DealDoNotDisturbStatus();
     };
     sptr observer = settingProvider.CreateObserver(DO_NOT_DISTURB_STATUS, updateFuncDoNotDisturb);
     ErrCode ret = settingProvider.RegisterObserver(observer, "secure");
@@ -3218,15 +3401,7 @@ void AudioAdapterManager::RegisterDoNotDisturbStatusWhiteList()
 {
     AudioSettingProvider &settingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
     AudioSettingObserver::UpdateFunc updateFuncDoNotDisturbWhiteList = [&](const std::string &key) {
-        std::vector<std::map<std::string, std::string>> doNotDisturbWhiteList;
-        int32_t ret = settingProvider.GetMapValue(DO_NOT_DISTURB_STATUS_WHITE_LIST,
-            doNotDisturbWhiteList, "secure");
-        CHECK_AND_RETURN_LOG(ret == SUCCESS, "get doNotDisturbStatus WhiteList failed");
-        AUDIO_INFO_LOG("doNotDisturbStatusWhiteList changed");
-        auto audioVolume = AudioVolume::GetInstance();
-        CHECK_AND_RETURN_LOG(audioVolume != nullptr, "audioVolume handle null, \
-            set doNotDisturbStatusWhiteList failed");
-        audioVolume->SetDoNotDisturbStatusWhiteListVolume(doNotDisturbWhiteList);
+        DealDoNotDisturbStatusWhiteList();
     };
     sptr observer = settingProvider.CreateObserver(DO_NOT_DISTURB_STATUS_WHITE_LIST,
         updateFuncDoNotDisturbWhiteList);
@@ -3236,6 +3411,32 @@ void AudioAdapterManager::RegisterDoNotDisturbStatusWhiteList()
     } else {
         AUDIO_INFO_LOG("Register doNotDisturbStatus WhiteList successfully");
     }
+}
+
+void AudioAdapterManager::DealDoNotDisturbStatus()
+{
+    AudioSettingProvider &settingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
+    int32_t isDoNotDisturb = 0;
+    int32_t ret = settingProvider.GetIntValue(DO_NOT_DISTURB_STATUS, isDoNotDisturb, "secure");
+    JUDGE_AND_ERR_LOG(ret != SUCCESS, "get doNotDisturbStatus failed");
+    AUDIO_INFO_LOG("doNotDisturbStatus = %{public}s", isDoNotDisturb != 0 ? "true" : "false");
+    auto audioVolume = AudioVolume::GetInstance();
+    CHECK_AND_RETURN_LOG(audioVolume != nullptr, "audioVolume handle null, set DoNotDisturbStatus failed");
+    audioVolume->SetDoNotDisturbStatus(isDoNotDisturb != 0);
+}
+
+void AudioAdapterManager::DealDoNotDisturbStatusWhiteList()
+{
+    AudioSettingProvider &settingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
+    std::vector<std::map<std::string, std::string>> doNotDisturbWhiteList;
+    int32_t ret = settingProvider.GetMapValue(DO_NOT_DISTURB_STATUS_WHITE_LIST,
+        doNotDisturbWhiteList, "secure");
+    JUDGE_AND_ERR_LOG(ret != SUCCESS, "get doNotDisturbStatus WhiteList failed");
+    AUDIO_INFO_LOG("doNotDisturbStatusWhiteList changed");
+    auto audioVolume = AudioVolume::GetInstance();
+    CHECK_AND_RETURN_LOG(audioVolume != nullptr, "audioVolume handle null, \
+        set doNotDisturbStatusWhiteList failed");
+    audioVolume->SetDoNotDisturbStatusWhiteListVolume(doNotDisturbWhiteList);
 }
 
 void AudioAdapterManager::RegisterMdmMuteSwitchCallback()
@@ -3338,15 +3539,34 @@ void AudioAdapterManager::QueryDeviceVolumeBehavior(std::shared_ptr<AudioDeviceD
     CHECK_AND_RETURN_LOG(deviceVolumeBehaviorListener_ != nullptr,
         "QueryDeviceVolumeBehavior deviceVolumeBehaviorListener_ is null");
     (void)deviceVolumeBehaviorListener_->OnQueryDeviceVolumeBehavior(behavior);
-    desc->volumeBehavior_ = behavior;
+    // only update target info
+    desc->volumeBehavior_.isReady = behavior.isReady;
+    desc->volumeBehavior_.isVolumeControlDisabled = behavior.isVolumeControlDisabled;
+    desc->volumeBehavior_.databaseVolumeName = behavior.databaseVolumeName;
     AUDIO_INFO_LOG("query ok");
 }
 
 void AudioAdapterManager::UpdateVolumeWhenDeviceConnect(std::shared_ptr<AudioDeviceDescriptor> &desc)
 {
     CHECK_AND_RETURN_LOG(desc != nullptr, "UptdateVolumeWhenDeviceConnect desc is null");
+    CHECK_AND_RETURN_LOG(desc->deviceRole_ == OUTPUT_DEVICE, "%{public}s is not output", desc->GetName().c_str());
+    CHECK_AND_RETURN_LOG(isDataShareReady_, "isDataShareReady_ is false, not init");
+    AUDIO_INFO_LOG("In");
+    std::lock_guard<std::mutex> lock(deviceConnectMutex_);
+    if (desc->volumeBehavior_.controlMode == PASS_THROUGH_MODE ||
+        desc->volumeBehavior_.controlMode == HILINK_MODE) {
+        UpdateVolumeWhenPassThroughDeviceConnect(desc);
+        return;
+    }
     volumeDataMaintainer_.InitDeviceVolumeMap(desc);
     volumeDataMaintainer_.InitDeviceMuteMap(desc);
+    UpdateRingerMuteByRingerMode(desc);
+    if (IsAbsVolumeScene() && !VolumeUtils::IsPCVolumeEnable()) {
+        SaveVolumeData(desc, STREAM_VOICE_ASSISTANT,
+            GetMaxVolumeLevel(STREAM_VOICE_ASSISTANT, DEVICE_TYPE_BLUETOOTH_A2DP), false, true);
+        SetStreamMuteInternal(desc, STREAM_VOICE_ASSISTANT, false);
+        AUDIO_INFO_LOG("a2dp ok");
+    }
     UpdateSafeVolumeInner(desc);
     CHECK_AND_RETURN_LOG(isCastingConnect_ && (desc->deviceType_ == DEVICE_TYPE_DP), "update ok");
     SetMaxVolumeForDpBoardcast();
@@ -3355,6 +3575,8 @@ void AudioAdapterManager::UpdateVolumeWhenDeviceConnect(std::shared_ptr<AudioDev
 
 int32_t AudioAdapterManager::SetSystemVolumeDegree(AudioStreamType streamType, int32_t volumeDegree)
 {
+    AUDIO_INFO_LOG("In");
+    std::lock_guard<std::mutex> lock(deviceConnectMutex_);
     auto desc = audioActiveDevice_.GetDeviceForVolume(streamType);
     CHECK_AND_RETURN_RET_LOG(desc != nullptr, ERR_OPERATION_FAILED, "device is null");
     AUDIO_INFO_LOG("streamType: %{public}d, device:%{public}s, volumeDegree:%{public}d",
@@ -3400,7 +3622,7 @@ void AudioAdapterManager::SaveVolumeData(std::shared_ptr<AudioDeviceDescriptor> 
     AudioStreamType streamType, int32_t volumeLevel, bool updateDb, bool updateMem)
 {
     AudioVolumeType volumeType = VolumeUtils::GetVolumeTypeFromStreamType(streamType);
-    int32_t volumeLevelMax = GetMaxVolumeLevel(volumeType);
+    int32_t volumeLevelMax = GetMaxVolumeLevel(volumeType, desc);
     int32_t volumeDegree = VolumeUtils::VolumeLevelToDegree(volumeLevel, volumeLevelMax);
 
     if (updateDb) {
@@ -3416,8 +3638,10 @@ void AudioAdapterManager::SaveVolumeData(std::shared_ptr<AudioDeviceDescriptor> 
 void AudioAdapterManager::UpdateVolumeWhenDeviceDisconnect(std::shared_ptr<AudioDeviceDescriptor> &desc)
 {
     CHECK_AND_RETURN_LOG(desc != nullptr, "UptdateVolumeWhenDeviceConnect desc is null");
-    volumeDataMaintainer_.DeInitDeviceVolumeMap(desc);
-    volumeDataMaintainer_.DeInitDeviceMuteMap(desc);
+    if (desc->volumeBehavior_.controlMode == PASS_THROUGH_MODE ||
+        desc->volumeBehavior_.controlMode == HILINK_MODE) {
+        AudioServerProxy::GetInstance().UnRegistAdapterManagerCallback(desc->networkId_);
+    }
     AUDIO_INFO_LOG("update ok");
 }
 
@@ -3455,11 +3679,20 @@ int32_t AudioAdapterManager::SetVolumeDbForDeviceInPipe(std::shared_ptr<AudioDev
     AudioStreamType streamType)
 {
     CHECK_AND_RETURN_RET_LOG(desc != nullptr, ERROR, "desc is null");
-    auto streamDescs = AudioPipeManager::GetPipeManager()->GetAllOutputStreamDescs();
+    auto streamDescs = AudioPipeManager::GetPipeManager()->GetAllOutputStreamDescsInfo();
     for (auto &streamDesc : streamDescs) {
+        AudioStreamType newStreamType = streamType;
         auto device = streamDesc->newDeviceDescs_.front();
         CHECK_AND_CONTINUE(device != nullptr && device->GetName() == desc->GetName());
-        SetVolumeDb(device, streamType);
+        CHECK_AND_CONTINUE(device->volumeBehavior_.controlMode != PASS_THROUGH_MODE);
+        CHECK_AND_CONTINUE(device->volumeBehavior_.controlMode != HILINK_MODE);
+        RedirectVolumeType(streamDesc, newStreamType);
+        for (auto &tempDesc : streamDesc->newDeviceDescs_) {
+            SetVolumeDb(tempDesc, newStreamType);
+        }
+    }
+    if (desc->deviceType_ == DEVICE_TYPE_HEARING_AID) {
+        SetVolumeDb(desc, streamType);
     }
     return SUCCESS;
 }
@@ -3499,6 +3732,143 @@ void AudioAdapterManager::SetMaxVolumeForDpBoardcast()
 void AudioAdapterManager::SetPrimarySinkExist(bool isPrimarySinkExist)
 {
     isPrimarySinkExist_ = isPrimarySinkExist;
+}
+
+void AudioAdapterManager::SetOffloadVolumeForStreamVolumeChange(int32_t sessionId)
+{
+    struct VolumeValues volumes = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+    float volumeDb = AudioVolume::GetInstance()->GetVolume(sessionId, STREAM_MUSIC, OFFLOAD_CLASS, &volumes);
+    SetOffloadVolume(STREAM_MUSIC, volumeDb, OFFLOAD_CLASS);
+}
+
+void AudioAdapterManager::UpdateCollaborativeProductId(const std::string &productId)
+{
+    CHECK_AND_RETURN_LOG(audioServiceAdapter_, "audioServiceAdapter is null");
+    audioServiceAdapter_->UpdateCollaborativeProductId(productId);
+}
+
+void AudioAdapterManager::LoadCollaborationConfig()
+{
+    CHECK_AND_RETURN_LOG(audioServiceAdapter_, "audioServiceAdapter is null");
+    audioServiceAdapter_->LoadCollaborationConfig();
+}
+
+void AudioAdapterManager::UpdateRingerMuteByRingerMode(std::shared_ptr<AudioDeviceDescriptor> device)
+{
+    CHECK_AND_RETURN_LOG(device != nullptr, "device is null");
+    CHECK_AND_RETURN(!VolumeUtils::IsPCVolumeEnable());
+    bool mute = (ringerMode_ == RINGER_MODE_NORMAL) ? false : true;
+    volumeDataMaintainer_.SaveMuteToMap(device, STREAM_RING, mute);
+    volumeDataMaintainer_.SaveMuteToDb(device, STREAM_RING, mute);
+    AUDIO_INFO_LOG("update mute: %{public}d for ring by ringermode: %{public}d", mute, ringerMode_.load());
+}
+
+void AudioAdapterManager::SetDualStreamVolumeMute(int32_t sessionId, bool isDualMute)
+{
+    AudioVolume::GetInstance()->SetDualStreamVolumeMute(sessionId, isDualMute);
+    struct VolumeValues volumes = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+    float volumeDb = AudioVolume::GetInstance()->GetVolume(sessionId, STREAM_MUSIC, OFFLOAD_CLASS, &volumes);
+    SetOffloadVolume(STREAM_MUSIC, volumeDb, OFFLOAD_CLASS);
+}
+
+void AudioAdapterManager::SetVolumeFromRemote(std::string networkId, int32_t volumeDegree)
+{
+    auto desc = audioConnectedDevice_.GetDeviceByDeviceType(DEVICE_TYPE_SPEAKER, networkId);
+    CHECK_AND_RETURN_LOG(desc != nullptr, "desc is not exist");
+    int32_t volumeLevel = VolumeUtils::VolumeDegreeToLevel(volumeDegree, GetMaxVolumeLevel(STREAM_MUSIC, desc));
+    SaveVolumeData(desc, STREAM_MUSIC, volumeLevel, false, true);
+    SendVolumeKeyEventCbWithUpdateUi(STREAM_MUSIC, desc);
+}
+
+void AudioAdapterManager::SetMuteFromRemote(std::string networkId, bool mute)
+{
+    auto desc = audioConnectedDevice_.GetDeviceByDeviceType(DEVICE_TYPE_SPEAKER, networkId);
+    CHECK_AND_RETURN_LOG(desc != nullptr, "desc is not exist");
+    volumeDataMaintainer_.SaveMuteToMap(desc, STREAM_MUSIC, mute);
+    SendVolumeKeyEventCbWithUpdateUi(STREAM_MUSIC, desc);
+}
+
+void AudioAdapterManager::SendVolumeKeyEventCbWithUpdateUi(AudioStreamType streamType,
+    std::shared_ptr<AudioDeviceDescriptor> device)
+{
+    VolumeEvent volumeEvent;
+    volumeEvent.volumeType = streamType;
+    bool mute = GetStreamMuteInternal(device, streamType);
+    volumeEvent.volume = GetStreamVolumeInternal(device, streamType) * (mute ? 0 : 1);
+    volumeEvent.volumeDegree = GetStreamVolumeDegreeInternal(device, streamType) * (mute ? 0 : 1);
+    volumeEvent.updateUi = false;
+    volumeEvent.volumeGroupId = 0;
+    volumeEvent.networkId = device->networkId_;
+    volumeEvent.deviceType = device->deviceType_;
+    CHECK_AND_RETURN_LOG(audioPolicyServerHandler_ != nullptr, "audioPolicyServerHandler_ is null");
+    audioPolicyServerHandler_->SendVolumeKeyEventCallback(volumeEvent);
+    audioPolicyServerHandler_->SendVolumeDegreeEventCallback(volumeEvent);
+}
+
+void AudioAdapterManager::RegistAdapterManagerCallback(std::string networkId)
+{
+    remoteVolumeCallback_ = std::make_shared<RemoteVolumeCallback>();
+    sptr<AudioManagerListenerStubImpl> parameterChangeCbStub = new(std::nothrow) AudioManagerListenerStubImpl();
+    CHECK_AND_RETURN_LOG(parameterChangeCbStub != nullptr, "parameterChangeCbStub is nullptr");
+    parameterChangeCbStub->SetParameterCallback(remoteVolumeCallback_);
+
+    sptr<IRemoteObject> object = parameterChangeCbStub->AsObject();
+    CHECK_AND_RETURN_LOG(object != nullptr, "parameterChangeCbStub object is nullptr");
+    AudioServerProxy::GetInstance().RegistAdapterManagerCallback(object, networkId);
+}
+
+void AudioAdapterManager::RemoteVolumeCallback::OnAudioParameterChange(const std::string networkId,
+    const AudioParamKey key, const std::string& condition, const std::string& value)
+{
+    AUDIO_INFO_LOG("OnAudioParameterChange key: %{public}d, condition: %{public}s, value: %{public}s",
+        key, condition.c_str(), value.c_str());
+    switch (key) {
+        case AudioParamKey::VOLUME:
+            if (condition.find("VOLUME_CHANAGE") == 0) {
+                int32_t volumeDegree = FormatUtils::StringToInt32(value, 0);
+                AudioAdapterManager::GetInstance().SetVolumeFromRemote(networkId, volumeDegree);
+                return;
+            }
+            if (condition.find("MUTE_CHANGE") == 0) {
+                int32_t mute = FormatUtils::StringToInt32(value, 0);
+                AudioAdapterManager::GetInstance().SetMuteFromRemote(networkId, mute);
+                return;
+            }
+            break;
+        default:
+            break;
+    }
+}
+
+void AudioAdapterManager::SetRemoteVolumeForPassThroughDevice(std::shared_ptr<AudioDeviceDescriptor> device,
+    int32_t volumeLevel)
+{
+    CHECK_AND_RETURN_LOG(device != nullptr, "device is null");
+    CHECK_AND_RETURN(device->volumeBehavior_.controlMode == PASS_THROUGH_MODE ||
+        device->volumeBehavior_.controlMode == HILINK_MODE);
+
+    int32_t maxRet = GetMaxVolumeLevel(STREAM_MUSIC, device);
+    int32_t volumeDegree = VolumeUtils::VolumeLevelToDegree(volumeLevel, maxRet);
+    AudioServerProxy::GetInstance().SetRemoteAudioParameterProxy(device->networkId_, true, volumeDegree);
+    AUDIO_INFO_LOG("set remote volume %{public}d", volumeDegree);
+}
+
+void AudioAdapterManager::UpdateVolumeWhenPassThroughDeviceConnect(std::shared_ptr<AudioDeviceDescriptor> device)
+{
+    CHECK_AND_RETURN_LOG(device != nullptr, "device is null");
+    CHECK_AND_RETURN(device->volumeBehavior_.controlMode == PASS_THROUGH_MODE ||
+        device->volumeBehavior_.controlMode == HILINK_MODE);
+
+    int32_t maxRet = GetMaxVolumeLevel(STREAM_MUSIC, device);
+    int32_t volumeLevel = VolumeUtils::VolumeDegreeToLevel(device->volumeBehavior_.controlInitVolume, maxRet);
+    SaveVolumeData(device, STREAM_MUSIC, volumeLevel, false, true);
+    volumeDataMaintainer_.SaveMuteToMap(device, STREAM_MUSIC, device->volumeBehavior_.controlInitMute);
+    AUDIO_INFO_LOG("init volume %{public}d, mute: %{public}d by remote control",
+        device->volumeBehavior_.controlInitVolume, device->volumeBehavior_.controlInitMute);
+    SystemVolume systemVolume(STREAM_MUSIC, REMOTE_CLASS, 1.0, maxRet, false);
+    AudioVolume::GetInstance()->SetSystemVolume(systemVolume);
+    SetOffloadVolume(STREAM_MUSIC, 1.0, REMOTE_CLASS, device->networkId_);
+    RegistAdapterManagerCallback(device->networkId_);
 }
 } // namespace AudioStandard
 } // namespace OHOS

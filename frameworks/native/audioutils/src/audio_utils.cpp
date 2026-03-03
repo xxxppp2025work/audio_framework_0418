@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -63,6 +63,7 @@ const size_t TIME_TEXT_LENGTH = 32;
 const size_t DATE_LENGTH = 17;
 static uint32_t g_sessionToMock = 0;
 constexpr int32_t UID_AUDIO = 1041;
+constexpr int32_t UID_AUDIO_BROKER = 5557;
 constexpr int32_t UID_MSDP_SA = 6699;
 constexpr int32_t UID_INTELLIGENT_VOICE_SA = 1042;
 constexpr int32_t UID_CAAS_SA = 5527;
@@ -92,6 +93,7 @@ const int BUNDLE_MGR_SERVICE_SYS_ABILITY_ID = 401;
 const int32_t MAX_VOLUME_DEGREE = 100;
 const int32_t MIN_VOLUME_DEGREE = 0;
 const int32_t VOLUME_LEVEL_ZERO = 0;
+const int32_t MID_CORE_START = 4;
 
 const char* DUMP_PULSE_DIR = "/data/data/.pulse_dir/";
 const char* DUMP_SERVICE_DIR = "/data/local/tmp/";
@@ -148,6 +150,10 @@ static std::unordered_map<AudioStreamType, std::string> STREAM_TYPE_NAME_MAP = {
     {STREAM_VOICE_COMMUNICATION, "VOICE_COMMUNICATION"},
     {STREAM_VOICE_RING, "VOICE_RING"},
     {STREAM_VOICE_CALL_ASSISTANT, "VOICE_CALL_ASSISTANT"},
+#ifdef MULTI_ALARM_LEVEL
+    {STREAM_ANNOUNCEMENT, "ANNOUNCEMENT"},
+    {STREAM_EMERGENCY, "EMERGENCY"},
+#endif
 };
 
 static const std::unordered_map<DeviceType, std::string> DEVICE_TYPE_NAME_MAP = {
@@ -380,6 +386,14 @@ void ClockTime::GetAllTimeStamp(std::vector<uint64_t> &timestamp)
     }
 }
 
+bool ClockTime::CheckTimeInterval(std::atomic<int64_t> &lastRecordTimestamp, const int64_t timeInterval)
+{
+    int64_t curTimestamp = GetCurNano();
+    CHECK_AND_RETURN_RET(lastRecordTimestamp.load() + timeInterval < curTimestamp, false);
+    lastRecordTimestamp.store(curTimestamp);
+    return true;
+}
+
 void Trace::Count(const std::string &value, int64_t count)
 {
 #ifdef FEATURE_HITRACE_METER
@@ -470,6 +484,15 @@ bool PermissionUtil::VerifyIsAudio()
         return true;
     }
 #endif
+    return false;
+}
+
+bool PermissionUtil::VerifyIsAudioBroker()
+{
+    int32_t callingUid = IPCSkeleton::GetCallingUid();
+    if (UID_AUDIO_BROKER == callingUid) {
+        return true;
+    }
     return false;
 }
 
@@ -574,7 +597,7 @@ bool PermissionUtil::VerifyBackgroundCapture(uint32_t tokenId, uint64_t fullToke
 
     bool ret = Security::AccessToken::PrivacyKit::IsAllowedUsingPermission(tokenId, MICROPHONE_PERMISSION);
     if (!ret) {
-        AUDIO_ERR_LOG("failed: not allowed!");
+        HILOG_COMM_ERROR("[VerifyBackgroundCapture]failed: not allowed!");
     }
     return ret;
 }
@@ -837,6 +860,29 @@ bool PermissionUtil::NotifyPrivacyStop(uint32_t targetTokenId, uint32_t sessionI
     return true;
 }
 
+static std::unordered_map<int32_t, std::pair<uint32_t, std::string>> g_solePipeSourceMap = {};
+
+void SolePipe::SetSolePipeSourceInfo(int32_t sourceType, uint32_t routeFlag, const std::string &pipeName)
+{
+    AUDIO_INFO_LOG("source:%{public}d flag:%{public}u pipe:%{public}s", sourceType, routeFlag, pipeName.c_str());
+    g_solePipeSourceMap[sourceType] = std::make_pair(routeFlag, pipeName);
+}
+
+bool SolePipe::IsSolePipeSource(int32_t sourceType)
+{
+    return g_solePipeSourceMap.find(sourceType) != g_solePipeSourceMap.end();
+}
+
+bool SolePipe::GetSolePipeBySourceType(int32_t sourceType, uint32_t &routeFlag, std::string &pipeName)
+{
+    auto it = g_solePipeSourceMap.find(sourceType);
+    CHECK_AND_RETURN_RET_LOG(it != g_solePipeSourceMap.end(), false, "can not find sourceType:%{public}d", sourceType);
+    routeFlag = it->second.first;
+    pipeName = it->second.second;
+    AUDIO_INFO_LOG("source:%{public}d flag:%{public}u pipe:%{public}s", sourceType, routeFlag, pipeName.c_str());
+    return true;
+}
+
 void AdjustStereoToMonoForPCM8Bit(int8_t *data, uint64_t len)
 {
     // the number 2: stereo audio has 2 channels
@@ -1013,9 +1059,9 @@ void ConvertFrom32BitToFloat(unsigned n, const int32_t *a, float *b)
 float CapMax(float v)
 {
     float value = v;
-    if (v > 1.0f) {
+    if (v >= 1.0f) {
         value = 1.0f - FLOAT_EPS;
-    } else if (v < -1.0f) {
+    } else if (v <= -1.0f) {
         value = -1.0f + FLOAT_EPS;
     }
     return value;
@@ -1566,6 +1612,7 @@ LatencyMonitor& LatencyMonitor::GetInstance()
 
 void LatencyMonitor::UpdateClientTime(bool isRenderer, std::string &timestamp)
 {
+    std::lock_guard lock(mutex_);
     if (isRenderer) {
         rendererMockTime_ = timestamp;
     } else {
@@ -1573,8 +1620,15 @@ void LatencyMonitor::UpdateClientTime(bool isRenderer, std::string &timestamp)
     }
 }
 
+void LatencyMonitor::UpdateRendererInServerTime(std::string &timestamp)
+{
+    std::lock_guard lock(mutex_);
+    rendererInServerDetectedTime_ = timestamp;
+}
+
 void LatencyMonitor::UpdateSinkOrSourceTime(bool isRenderer, std::string &timestamp)
 {
+    std::lock_guard lock(mutex_);
     if (isRenderer) {
         sinkDetectedTime_ = timestamp;
     } else {
@@ -1584,32 +1638,37 @@ void LatencyMonitor::UpdateSinkOrSourceTime(bool isRenderer, std::string &timest
 
 void LatencyMonitor::UpdateDspTime(std::string timestamp)
 {
+    std::lock_guard lock(mutex_);
     dspDetectedTime_ = timestamp;
 }
 
 void LatencyMonitor::ShowTimestamp(bool isRenderer)
 {
+    std::lock_guard lock(mutex_);
     if (extraStrLen_ == 0) {
         extraStrLen_ = dspDetectedTime_.find("20");
     }
     if (isRenderer) {
         if (dspDetectedTime_.length() == 0) {
             AUDIO_ERR_LOG("LatencyMeas GetExtraParameter failed!");
-            AUDIO_INFO_LOG("LatencyMeas RendererMockTime:%{public}s, SinkDetectedTime:%{public}s",
-                rendererMockTime_.c_str(), sinkDetectedTime_.c_str());
-            AUTO_CTRACE("LatencyMeas RendererMockTime:%s, SinkDetectedTime:%s",
-                rendererMockTime_.c_str(), sinkDetectedTime_.c_str());
+            AUDIO_INFO_LOG("LatencyMeas RendererMockTime:%{public}s, RendererInServerDetectedTime:%{public}s, "
+                           "SinkDetectedTime:%{public}s", rendererMockTime_.c_str(),
+                rendererInServerDetectedTime_.c_str(), sinkDetectedTime_.c_str());
+            AUTO_CTRACE("LatencyMeas RendererMockTime:%s, RendererInServerDetectedTime:%s, SinkDetectedTime:%s",
+                rendererMockTime_.c_str(), rendererInServerDetectedTime_.c_str(), sinkDetectedTime_.c_str());
             return;
         }
         dspBeforeSmartPa_ = dspDetectedTime_.substr(extraStrLen_, DATE_LENGTH);
         dspAfterSmartPa_ = dspDetectedTime_.substr(extraStrLen_ + DATE_LENGTH + 1 +
             extraStrLen_, DATE_LENGTH);
-        AUDIO_INFO_LOG("LatencyMeas RendererMockTime:%{public}s, SinkDetectedTime:%{public}s, "
-                       "DspBeforeSmartPa:%{public}s, DspAfterSmartPa:%{public}s", rendererMockTime_.c_str(),
-                       sinkDetectedTime_.c_str(), dspBeforeSmartPa_.c_str(), dspAfterSmartPa_.c_str());
-        AUTO_CTRACE("LatencyMeas RendererMockTime:%s, SinkDetectedTime:%s, "
+        AUDIO_INFO_LOG("LatencyMeas RendererMockTime:%{public}s, RendererInServerDetectedTime:%{public}s, "
+                       "SinkDetectedTime:%{public}s, DspBeforeSmartPa:%{public}s, DspAfterSmartPa:%{public}s",
+            rendererMockTime_.c_str(), rendererInServerDetectedTime_.c_str(), sinkDetectedTime_.c_str(),
+            dspBeforeSmartPa_.c_str(), dspAfterSmartPa_.c_str());
+        AUTO_CTRACE("LatencyMeas RendererMockTime:%s, RendererInServerDetectedTime:%s, SinkDetectedTime:%s, "
                        "DspBeforeSmartPa:%s, DspAfterSmartPa:%s", rendererMockTime_.c_str(),
-                       sinkDetectedTime_.c_str(), dspBeforeSmartPa_.c_str(), dspAfterSmartPa_.c_str());
+            rendererInServerDetectedTime_.c_str(), sinkDetectedTime_.c_str(),
+            dspBeforeSmartPa_.c_str(), dspAfterSmartPa_.c_str());
     } else {
         AUDIO_INFO_LOG("renderer mock time %{public}s", rendererMockTime_.c_str());
         if (dspDetectedTime_.length() == 0) {
@@ -1633,10 +1692,12 @@ void LatencyMonitor::ShowTimestamp(bool isRenderer)
 
 void LatencyMonitor::ShowBluetoothTimestamp()
 {
-    AUDIO_INFO_LOG("LatencyMeas RendererMockTime:%{public}s, BTSinkDetectedTime:%{public}s",
-        rendererMockTime_.c_str(), sinkDetectedTime_.c_str());
-    AUTO_CTRACE("LatencyMeas RendererMockTime:%s, BTSinkDetectedTime:%s",
-        rendererMockTime_.c_str(), sinkDetectedTime_.c_str());
+    std::lock_guard lock(mutex_);
+    AUDIO_INFO_LOG("LatencyMeas RendererMockTime:%{public}s, RendererInServerDetectedTime:%{public}s, "
+                   "BTSinkDetectedTime:%{public}s", rendererMockTime_.c_str(),
+        rendererInServerDetectedTime_.c_str(), sinkDetectedTime_.c_str());
+    AUTO_CTRACE("LatencyMeas RendererMockTime:%s, RendererInServerDetectedTime:%s, BTSinkDetectedTime:%s",
+        rendererMockTime_.c_str(), rendererInServerDetectedTime_.c_str(), sinkDetectedTime_.c_str());
 }
 
 const std::string AudioInfoDumpUtils::GetStreamName(AudioStreamType streamType)
@@ -1717,6 +1778,9 @@ const std::string AudioInfoDumpUtils::GetSourceName(SourceType sourceType)
         case SOURCE_TYPE_LIVE:
             name = "SOURCE_TYPE_LIVE";
             break;
+        case SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT:
+            name = "SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT";
+            break;
         default:
             name = "UNKNOWN";
     }
@@ -1774,7 +1838,11 @@ std::unordered_map<AudioStreamType, AudioVolumeType> VolumeUtils::defaultVolumeM
     {STREAM_ACCESSIBILITY, STREAM_ACCESSIBILITY},
     {STREAM_ULTRASONIC, STREAM_ULTRASONIC},
     {STREAM_ALL, STREAM_ALL},
-    {STREAM_APP, STREAM_APP}
+    {STREAM_APP, STREAM_APP},
+#ifdef MULTI_ALARM_LEVEL
+    {STREAM_ANNOUNCEMENT, STREAM_ANNOUNCEMENT},
+    {STREAM_EMERGENCY, STREAM_EMERGENCY},
+#endif
 };
 
 std::unordered_map<AudioStreamType, AudioVolumeType> VolumeUtils::audioPCVolumeMap_ = {
@@ -1803,7 +1871,12 @@ std::unordered_map<AudioStreamType, AudioVolumeType> VolumeUtils::audioPCVolumeM
     {STREAM_SYSTEM_ENFORCED, STREAM_SYSTEM},
 
     {STREAM_ULTRASONIC, STREAM_ULTRASONIC},
-    {STREAM_APP, STREAM_APP}
+    {STREAM_APP, STREAM_APP},
+
+#ifdef MULTI_ALARM_LEVEL
+    {STREAM_ANNOUNCEMENT, STREAM_ANNOUNCEMENT},
+    {STREAM_EMERGENCY, STREAM_EMERGENCY}
+#endif
 };
 
 std::unordered_map<AudioVolumeType, std::set<StreamUsage>> VolumeUtils::defaultVolumeToStreamUsageMap_ = {
@@ -1835,7 +1908,13 @@ std::unordered_map<AudioVolumeType, std::set<StreamUsage>> VolumeUtils::defaultV
     {STREAM_ACCESSIBILITY, {
         STREAM_USAGE_ACCESSIBILITY}},
     {STREAM_ULTRASONIC, {
-        STREAM_USAGE_ULTRASONIC}}
+        STREAM_USAGE_ULTRASONIC}},
+#ifdef MULTI_ALARM_LEVEL
+    {STREAM_ANNOUNCEMENT, {
+        STREAM_USAGE_ANNOUNCEMENT}},
+    {STREAM_EMERGENCY, {
+        STREAM_USAGE_EMERGENCY}}
+#endif
 };
 
 std::unordered_map<AudioVolumeType, std::set<StreamUsage>> VolumeUtils::pcVolumeToStreamUsageMap_ = {
@@ -1864,7 +1943,13 @@ std::unordered_map<AudioVolumeType, std::set<StreamUsage>> VolumeUtils::pcVolume
         STREAM_USAGE_ULTRASONIC}},
     {STREAM_VOICE_CALL_ASSISTANT, {
         STREAM_USAGE_VOICE_CALL_ASSISTANT
-    }}
+    }},
+#ifdef MULTI_ALARM_LEVEL
+    {STREAM_ANNOUNCEMENT, {
+        STREAM_USAGE_ANNOUNCEMENT}},
+    {STREAM_EMERGENCY, {
+        STREAM_USAGE_EMERGENCY}}
+#endif
 };
 
 std::unordered_map<StreamUsage, AudioStreamType> VolumeUtils::streamUsageMap_ = {
@@ -1888,7 +1973,11 @@ std::unordered_map<StreamUsage, AudioStreamType> VolumeUtils::streamUsageMap_ = 
     {STREAM_USAGE_VOICE_MODEM_COMMUNICATION, STREAM_VOICE_CALL},
     {STREAM_USAGE_VOICE_RINGTONE, STREAM_RING},
     {STREAM_USAGE_VOICE_CALL_ASSISTANT, STREAM_VOICE_CALL_ASSISTANT},
-    {STREAM_USAGE_ULTRASONIC, STREAM_ULTRASONIC}
+    {STREAM_USAGE_ULTRASONIC, STREAM_ULTRASONIC},
+#ifdef MULTI_ALARM_LEVEL
+    {STREAM_USAGE_ANNOUNCEMENT, STREAM_ANNOUNCEMENT},
+    {STREAM_USAGE_EMERGENCY, STREAM_EMERGENCY},
+#endif
 };
 
 std::unordered_set<AudioVolumeType> VolumeUtils::audioVolumeTypeSet_ = {
@@ -1902,7 +1991,48 @@ std::unordered_set<AudioVolumeType> VolumeUtils::audioVolumeTypeSet_ = {
     STREAM_ULTRASONIC,
     STREAM_NOTIFICATION,
     STREAM_NAVIGATION,
+#ifdef MULTI_ALARM_LEVEL
+    STREAM_ANNOUNCEMENT,
+    STREAM_EMERGENCY,
+#endif
     STREAM_ALL,
+};
+
+static const std::map<AudioStreamType, StreamUsage> STREAMTYPE_TO_USAGE_MAP = {
+    {STREAM_MUSIC, STREAM_USAGE_MUSIC},
+    {STREAM_VOICE_CALL, STREAM_USAGE_VOICE_COMMUNICATION},
+    {STREAM_VOICE_CALL_ASSISTANT, STREAM_USAGE_VOICE_CALL_ASSISTANT},
+    {STREAM_VOICE_ASSISTANT, STREAM_USAGE_VOICE_ASSISTANT},
+    {STREAM_ALARM, STREAM_USAGE_ALARM},
+    {STREAM_VOICE_MESSAGE, STREAM_USAGE_VOICE_MESSAGE},
+    {STREAM_RING, STREAM_USAGE_RINGTONE},
+    {STREAM_NOTIFICATION, STREAM_USAGE_NOTIFICATION},
+    {STREAM_ACCESSIBILITY, STREAM_USAGE_ACCESSIBILITY},
+    {STREAM_SYSTEM, STREAM_USAGE_SYSTEM},
+    {STREAM_MOVIE, STREAM_USAGE_MOVIE},
+    {STREAM_GAME, STREAM_USAGE_GAME},
+    {STREAM_SPEECH, STREAM_USAGE_AUDIOBOOK},
+    {STREAM_NAVIGATION, STREAM_USAGE_NAVIGATION},
+    {STREAM_DTMF, STREAM_USAGE_DTMF},
+    {STREAM_SYSTEM_ENFORCED, STREAM_USAGE_ENFORCED_TONE},
+    {STREAM_ULTRASONIC, STREAM_USAGE_ULTRASONIC},
+    {STREAM_VOICE_RING, STREAM_USAGE_VOICE_RINGTONE},
+#ifdef MULTI_ALARM_LEVEL
+    {STREAM_ANNOUNCEMENT, STREAM_USAGE_ANNOUNCEMENT},
+    {STREAM_EMERGENCY, STREAM_USAGE_EMERGENCY},
+#endif
+};
+
+static const std::map<std::string, HdiAdapterType> HALNAME_TO_TYPE_MAP = {
+    {"primary", HDI_ADAPTER_TYPE_PRIMARY},
+    {"a2dp", HDI_ADAPTER_TYPE_A2DP},
+    {"usb", HDI_ADAPTER_TYPE_USB},
+    {"dp", HDI_ADAPTER_TYPE_DP},
+    {"remote", HDI_ADAPTER_TYPE_REMOTE},
+    {"hearing_aid", HDI_ADAPTER_TYPE_HEARING_AID},
+    {"accessory", HDI_ADAPTER_TYPE_ACCESSORY},
+    {"sle", HDI_ADAPTER_TYPE_SLE},
+    {"va", HDI_ADAPTER_TYPE_VA},
 };
 
 std::unordered_map<AudioStreamType, AudioVolumeType>& VolumeUtils::GetVolumeMap()
@@ -1961,7 +2091,11 @@ std::map<AudioVolumeType, std::vector<StreamUsage>> VolumeUtils::streamToStreamU
     {STREAM_ACCESSIBILITY, {STREAM_USAGE_ACCESSIBILITY}},
     {STREAM_SYSTEM, {STREAM_USAGE_SYSTEM}},
     {STREAM_ULTRASONIC, {STREAM_USAGE_ULTRASONIC}},
-    {STREAM_MUSIC, {STREAM_USAGE_MUSIC}}
+    {STREAM_MUSIC, {STREAM_USAGE_MUSIC}},
+#ifdef MULTI_ALARM_LEVEL
+    {STREAM_ANNOUNCEMENT, {STREAM_USAGE_ANNOUNCEMENT}},
+    {STREAM_EMERGENCY, {STREAM_USAGE_EMERGENCY}},
+#endif
 };
 
 std::vector<StreamUsage> VolumeUtils::GetStreamUsageByVolumeTypeForFetchDevice(AudioVolumeType volumeType)
@@ -2064,6 +2198,24 @@ int32_t VolumeUtils::GetVolumeLevelMaxDegree(int32_t level, int32_t maxLevel)
     return ceiling;
 }
 
+StreamUsage AudioTypeUtils::GetStreamUsageByStreamType(AudioStreamType streamType)
+{
+    auto it = STREAMTYPE_TO_USAGE_MAP.find(streamType);
+    if (it != STREAMTYPE_TO_USAGE_MAP.end()) {
+        return it->second;
+    }
+    return STREAM_USAGE_UNKNOWN;
+}
+
+HdiAdapterType AudioTypeUtils::HalNameToType(std::string halName)
+{
+    auto it = HALNAME_TO_TYPE_MAP.find(halName);
+    if (it != HALNAME_TO_TYPE_MAP.end()) {
+        return it->second;
+    }
+    return HDI_ADAPTER_TYPE_PRIMARY;
+}
+
 std::string GetEncryptStr(const std::string &src)
 {
     if (src.empty()) {
@@ -2125,6 +2277,32 @@ std::string AudioDump::GetVersionType()
     return versionType_;
 }
 
+bool IsHWDecodingType(AudioEncodingType type)
+{
+    return HWDECODING_TYPES.count(type);
+}
+
+const std::unordered_map<AudioEncodingType, std::string> g_EncodingTypeToStringMap = {
+    {ENCODING_PCM, "PCM"},
+    {ENCODING_AUDIOVIVID, "AUDIOVIVID"},
+    {ENCODING_EAC3, "EAC3"},
+    {ENCODING_AC3, "AC3"},
+    {ENCODING_TRUE_HD, "TRUE_HD"},
+    {ENCODING_DTS_HD, "DTS_HD"},
+    {ENCODING_DTS_X, "DTS_X"},
+    {ENCODING_AUDIOVIVID_DIRECT, "AUDIOVIVID_DIRECT"},
+    {ENCODING_AUDIOVIVID_3DA_DIRECT, "AUDIOVIVID_3DA_DIRECT"}
+};
+
+std::string EncodingTypeStr(AudioEncodingType type)
+{
+    auto it = g_EncodingTypeToStringMap.find(type);
+    if (it == g_EncodingTypeToStringMap.end()) {
+        return "INVALID";
+    }
+    return it->second;
+}
+
 int32_t CheckSupportedParams(const AudioStreamInfo &info)
 {
     CHECK_AND_RETURN_RET_LOG(!NotContain(AUDIO_SUPPORTED_SAMPLING_RATES, info.samplingRate),
@@ -2162,27 +2340,6 @@ std::list<std::pair<AudioInterrupt, AudioFocuState>> FromIpcInterrupts(
         }
     }
     return interrupts;
-}
-
-std::string GetBundleNameByToken(const uint32_t &tokenIdNum)
-{
-    using namespace Security::AccessToken;
-    AUDIO_INFO_LOG("GetBundlNameByToken id %{public}u", tokenIdNum);
-    AccessTokenID tokenId = static_cast<AccessTokenID>(tokenIdNum);
-    ATokenTypeEnum tokenType = AccessTokenKit::GetTokenType(tokenId);
-    CHECK_AND_RETURN_RET_LOG(tokenType == TOKEN_HAP || tokenType == TOKEN_NATIVE, "unknown",
-        "invalid token type %{public}u", tokenType);
-    if (tokenType == TOKEN_HAP) {
-        HapTokenInfoExt tokenInfo = {};
-        int32_t ret = AccessTokenKit::GetHapTokenInfoExtension(tokenId, tokenInfo);
-        CHECK_AND_RETURN_RET_LOG(ret == 0, "unknown-hap", "hap %{public}u failed: %{public}d", tokenIdNum, ret);
-        return tokenInfo.baseInfo.bundleName;
-    } else {
-        NativeTokenInfo tokenInfo = {};
-        int32_t ret = AccessTokenKit::GetNativeTokenInfo(tokenId, tokenInfo);
-        CHECK_AND_RETURN_RET_LOG(ret == 0, "unknown-native", "native %{public}u failed: %{public}d", tokenIdNum, ret);
-        return tokenInfo.processName;
-    }
 }
 
 uint32_t PcmFormatToBits(AudioSampleFormat format)
@@ -2236,17 +2393,60 @@ uint8_t* ReallocVectorBufferAndClear(std::vector<uint8_t> &buffer, const size_t 
     return buffer.data();
 }
 
-bool g_injectSwitch = system::GetBoolParameter("persist.multimedia.audio.inject", false);
-bool IsInjectEnable()
+std::string GenerateAppsUidStr(std::unordered_set<int32_t> &appsUid)
 {
-    return g_injectSwitch;
+    std::ostringstream uidStream;
+    uidStream << "AppInfo=";
+    bool first = true;
+    for (const auto &uid : appsUid) {
+        if (!first) {
+            uidStream << ";";
+        }
+        uidStream << "0," << uid;
+        first = false;
+    }
+    return uidStream.str();
 }
 
-void SetInjectEnable(bool injectSwitch)
+float ConvertAudioRenderRateToSpeed(AudioRendererRate renderRate)
 {
-    g_injectSwitch = injectSwitch;
+    float speed = 1.0f;
+    switch (renderRate) {
+        case RENDER_RATE_NORMAL:
+            speed = 1.0f;
+            break;
+        case RENDER_RATE_DOUBLE:
+            speed = 2.0f;
+            break;
+        case RENDER_RATE_HALF:
+            speed = 0.5f;
+            break;
+        default:
+            speed = 1.0f;
+    }
+    return speed;
 }
 
+uint64_t HexStrToNum(const std::string &str)
+{
+    char *endPtr = nullptr;
+    uint64_t num = std::strtoull(str.c_str(), &endPtr, BASE_HEX);
+    return endPtr != nullptr && *endPtr == '\0' ? num : 0;
+}
+
+void BindBigAndMidCore()
+{
+    cpu_set_t cpuSet;
+    CPU_ZERO(&cpuSet);
+    int32_t cpuNum = sysconf(_SC_NPROCESSORS_CONF);
+    for (int32_t i = MID_CORE_START; i < cpuNum; i++) {
+        CPU_SET(i, &cpuSet); // bind to mid cores
+    }
+    int32_t result = sched_setaffinity(gettid(), sizeof(cpu_set_t), &cpuSet);
+    CHECK_AND_CALL_FUNC_RETURN(result == 0,
+        HILOG_COMM_ERROR("[BindBigAndMidCore] Set target cpu failed, ret: %{public}d", result));
+    AUDIO_INFO_LOG("Bind pid: %{public}d, tid: %{public}d to big and mid cores success", getpid(), gettid());
+}
 } // namespace AudioStandard
 } // namespace OHOS
 

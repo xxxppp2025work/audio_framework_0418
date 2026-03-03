@@ -58,6 +58,18 @@ public:
         return 0;
     }
 
+    ErrCode OnCheckMediaControllerBundle(const std::string&, bool& ret) override
+    {
+        ret = false;
+        return 0;
+    }
+
+    ErrCode OnQueryIsForceGetZoneDevice(const std::string&, bool& ret) override
+    {
+        ret = false;
+        return 0;
+    }
+
     ErrCode OnCheckVKBInfo(const std::string&, bool& isValid) override
     {
         isValid = false;
@@ -82,6 +94,11 @@ public:
     }
 
     ErrCode OnQueryDeviceVolumeBehavior(VolumeBehavior&) override
+    {
+        return 0;
+    }
+
+    ErrCode OnQueryIsForceGetDevByVolumeType(const std::string &bundleName, bool &ret) override
     {
         return 0;
     }

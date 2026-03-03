@@ -120,7 +120,7 @@ typedef enum {
     /**
      * Audio mixer node type.
      * The audio format output by the mixer node is as follows:
-     * Sample rate: {@link AudioSamplingRate}.
+     * Sample rate: {@link OH_Audio_SampleRate}.
      * Sample format: {@link AUDIO_SAMPLE_F32LE}.
      * Channels: 2.
      *
@@ -132,7 +132,7 @@ typedef enum {
      * The audio format output by the space render node is as follows:
      * Sample rate: 48000 Hz.
      * Sample format: {@link AUDIO_SAMPLE_S16LE}.
-     * Channels: 1.
+     * Channels: 2.
      *
      * @since 23
      */
@@ -140,7 +140,7 @@ typedef enum {
     /**
      * Pure voice change node type.
      * The audio format output by the pure voice change node is as follows:
-     * Sample rate: 48000 Hz.
+     * Sample rate: 16000 Hz.
      * Sample format: {@link AUDIO_SAMPLE_S16LE}.
      * Channels: 1.
      *
@@ -152,7 +152,7 @@ typedef enum {
      * The audio format output by the general voice change node is as follows:
      * Sample rate: 48000 Hz.
      * Sample format: {@link AUDIO_SAMPLE_S16LE}.
-     * Channels: 1.
+     * Channels: 2.
      *
      * @since 23
      */
@@ -809,7 +809,7 @@ typedef struct OH_AudioSuite_SpaceRenderExtensionParams {
      */
     float extRadius;
     /**
-     * Expansion angle, value range: [0, 360], unit: degrees.
+     * Expansion angle, value range: (0, 360), unit: degrees.
      *
      * @since 23
      */
@@ -887,6 +887,14 @@ typedef enum {
 } OH_AudioSuite_PureVoiceChangeType;
 
 /**
+ * Use system recommended pitch.
+ * Use in {@Link OH_AudioSuite_PureVoiceChangeOption}.
+ *
+ * @since 23
+ */
+#define OH_PURE_VOICE_DEFAULT_PITCH (0.0f)
+
+/**
  * @brief Define change voice option.
  *
  * @since 23
@@ -904,6 +912,13 @@ typedef struct OH_AudioSuite_PureVoiceChangeOption {
      * @since 23
      */
     OH_AudioSuite_PureVoiceChangeType optionType;
+    /**
+     * Define voice pitch.
+     * If using default pitch in system for best effect, set to {@link OH_PURE_VOICE_DEFAULT_PITCH}.
+     * For custom pitch setting, specify a value with the valid range: [0.3f, 3.0f].
+     * @since 23
+     */
+    float pitch;
 } OH_AudioSuite_PureVoiceChangeOption;
 
 /**

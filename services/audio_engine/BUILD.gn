@@ -69,6 +69,11 @@ ohos_shared_library("audio_engine_utils") {
   part_name = "audio_framework"
 }
 
+config("audio_engine_plugins_config") {
+  include_dirs =
+      [ "plugin/resample/include" ]
+}
+
 ohos_shared_library("audio_engine_plugins") {
   stack_protector_ret = true
   sanitize = {
@@ -92,6 +97,8 @@ ohos_shared_library("audio_engine_plugins") {
     "../../interfaces/inner_api/native/audiocommon/include",
     "plugin/channel_converter/include",
   ]
+
+  public_configs = [ ":audio_engine_plugins_config" ]
 
   cflags = [
     "-Wall",
@@ -139,6 +146,9 @@ config("audio_engine_node_config") {
   cflags += [ "-Os" ]
   cflags += [ "-DENABLE_HOOK_PCM" ]
   cflags += [ "-DENABLE_HIDUMP_DFX" ]
+  if (factory == true) {
+    cflags += [ "-DCONFIG_FACTORY_VERSION" ]
+  }
   cflags_cc = cflags
 }
 
@@ -200,13 +210,14 @@ ohos_shared_library("audio_engine_node") {
   external_deps = [
     "c_utils:utils",
     "hilog:libhilog",
+    "init:libbegetutil",
   ]
 
   subsystem_name = "multimedia"
   part_name = "audio_framework"
 }
 
-ohos_shared_library("audio_engine_manager") {
+ohos_shared_library("hpae_engine_manager") {
   stack_protector_ret = true
   sanitize = {
     cfi = true

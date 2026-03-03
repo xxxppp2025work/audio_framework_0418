@@ -64,11 +64,6 @@ void NapiAudioCapturer::Destructor(napi_env env, void *nativeObject, void *final
         return;
     }
     auto obj = static_cast<NapiAudioCapturer *>(nativeObject);
-    if (obj != nullptr && obj->capturerReadDataCallbackNapi_ != nullptr) {
-        std::shared_ptr<NapiCapturerReadDataCallback> cb =
-            std::static_pointer_cast<NapiCapturerReadDataCallback>(obj->capturerReadDataCallbackNapi_);
-        cb->RemoveNapiCapturer();
-    }
     ObjectRefMap<NapiAudioCapturer>::DecreaseRef(obj);
     AUDIO_INFO_LOG("Decrease obj count");
 }
@@ -119,7 +114,8 @@ napi_value NapiAudioCapturer::Init(napi_env env, napi_value exports)
 
     napi_property_descriptor static_prop[] = {
         DECLARE_NAPI_STATIC_FUNCTION("createAudioCapturer", CreateAudioCapturer),
-        DECLARE_NAPI_STATIC_FUNCTION("createAudioCapturerSync", CreateAudioCapturerSync)
+        DECLARE_NAPI_STATIC_FUNCTION("createAudioCapturerSync", CreateAudioCapturerSync),
+        DECLARE_NAPI_STATIC_FUNCTION("createMicInAudioCapturer", CreateMicInAudioCapturer)
     };
 
     napi_status status = InitAudioCapturer(env, constructor);
@@ -368,6 +364,35 @@ napi_value NapiAudioCapturer::CreateAudioCapturer(napi_env env, napi_callback_in
     return NapiAsyncWork::Enqueue(env, context, "CreateAudioCapturer", nullptr, complete);
 }
 
+napi_value NapiAudioCapturer::CreateMicInAudioCapturer(napi_env env, napi_callback_info info)
+{
+    auto context = std::make_shared<AudioCapturerAsyncContext>();
+    if (context == nullptr) {
+        AUDIO_ERR_LOG("CreateMicInAudioCapturer failed : no memory");
+        NapiAudioError::ThrowError(env, "CreateMicInAudioCapturer failed : no memory", NAPI_ERR_NO_MEMORY);
+        return NapiParamUtils::GetUndefinedValue(env);
+    }
+
+    auto inputParser = [env, context](size_t argc, napi_value *argv) {
+        NAPI_CHECK_ARGS_RETURN_VOID(context, argc >= ARGS_ONE, "invalid arguments",
+            NAPI_ERR_INVALID_PARAM);
+        context->status = NapiParamUtils::GetCapturerOptions(env, &context->capturerOptions, argv[PARAM0]);
+        NAPI_CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok, "CreateMicInAudioCapturer failed",
+            NAPI_ERR_INVALID_PARAM);
+    };
+    context->GetCbInfo(env, info, inputParser);
+
+    auto complete = [env, context](napi_value &output) {
+        output = CreateAudioCapturerWrapper(env, context->capturerOptions);
+        if (NapiAudioCapturer::isConstructSuccess_ != SUCCESS) {
+            context->SignError(NapiAudioCapturer::isConstructSuccess_);
+            NapiAudioCapturer::isConstructSuccess_ = SUCCESS;
+        }
+    };
+
+    return NapiAsyncWork::Enqueue(env, context, "CreateMicInAudioCapturer", nullptr, complete);
+}
+
 napi_value NapiAudioCapturer::CreateAudioCapturerSync(napi_env env, napi_callback_info info)
 {
     size_t argc = ARGS_ONE;
@@ -507,9 +532,9 @@ napi_value NapiAudioCapturer::Start(napi_env env, napi_callback_info info)
         auto *napiAudioCapturer = objectGuard.GetPtr();
         CHECK_AND_RETURN_LOG(CheckAudioCapturerStatus(napiAudioCapturer, context),
             "context object state is error.");
-        context->isTrue = napiAudioCapturer->audioCapturer_->Start();
-        if (!context->isTrue) {
-            context->SignError(NAPI_ERR_SYSTEM);
+        context->intValue = napiAudioCapturer->audioCapturer_->StartWithError();
+        if (context->intValue != SUCCESS) {
+            context->SignError(NAPI_ERR_SYSTEM, AudioStandard::ErrMessage(context->intValue));
         }
     };
 
@@ -606,6 +631,7 @@ napi_value NapiAudioCapturer::Read(napi_env env, napi_callback_info info)
         if (CheckAudioCapturerStatus(napiAudioCapturer, context) == true) {
             AudioCapturerInfo capturerInfo = {};
             napiAudioCapturer->audioCapturer_->GetCapturerInfo(capturerInfo);
+            napiAudioCapturer->audioCapturer_->SetInMainThreadState(true);
             int32_t appUid = static_cast<int32_t>(getuid());
             NapiDfxUtils::ReportAudioMainThreadEvent(appUid, NapiDfxUtils::SteamDirection::capture,
                 capturerInfo.sourceType, NapiDfxUtils::MainThreadCallFunc::read);
@@ -713,9 +739,9 @@ napi_value NapiAudioCapturer::Stop(napi_env env, napi_callback_info info)
         auto *napiAudioCapturer = objectGuard.GetPtr();
         CHECK_AND_RETURN_LOG(CheckAudioCapturerStatus(napiAudioCapturer, context),
             "context object state is error.");
-        context->isTrue = napiAudioCapturer->audioCapturer_->Stop();
-        if (!context->isTrue) {
-            context->SignError(NAPI_ERR_SYSTEM);
+        context->intValue = napiAudioCapturer->audioCapturer_->StopWithError();
+        if (context->intValue != SUCCESS) {
+            context->SignError(NAPI_ERR_SYSTEM, AudioStandard::ErrMessage(context->intValue));
         }
     };
 
@@ -742,9 +768,9 @@ napi_value NapiAudioCapturer::Release(napi_env env, napi_callback_info info)
         auto *napiAudioCapturer = objectGuard.GetPtr();
         CHECK_AND_RETURN_LOG(CheckAudioCapturerStatus(napiAudioCapturer, context),
             "context object state is error.");
-        context->isTrue = napiAudioCapturer->audioCapturer_->Release();
-        if (!context->isTrue) {
-            context->SignError(NAPI_ERR_SYSTEM);
+        context->intValue = napiAudioCapturer->audioCapturer_->ReleaseWithError();
+        if (context->intValue != SUCCESS) {
+            context->SignError(NAPI_ERR_SYSTEM, AudioStandard::ErrMessage(context->intValue));
         }
     };
 
@@ -796,7 +822,7 @@ napi_value NapiAudioCapturer::GetBufferSizeSync(napi_env env, napi_callback_info
     CHECK_AND_RETURN_RET_LOG(napiAudioCapturer != nullptr, result, "napiAudioCapturer is nullptr");
     CHECK_AND_RETURN_RET_LOG(napiAudioCapturer->audioCapturer_ != nullptr, result, "audioCapturer_ is nullptr");
 
-    size_t bufferSize;
+    size_t bufferSize = 0;
     int32_t ret = napiAudioCapturer->audioCapturer_->GetBufferSize(bufferSize);
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, result, "GetBufferSize failure!");
 
@@ -1307,6 +1333,7 @@ void NapiAudioCapturer::RegisterCapturerReadDataCallback(napi_env env, napi_valu
         (getpid() == gettid())) {
         AudioCapturerInfo capturerInfo = {};
         napiCapturer->audioCapturer_->GetCapturerInfo(capturerInfo);
+        napiCapturer->audioCapturer_->SetInMainThreadState(true);
         int32_t appUid = static_cast<int32_t>(getuid());
         NapiDfxUtils::ReportAudioMainThreadEvent(appUid, NapiDfxUtils::SteamDirection::capture,
             capturerInfo.sourceType, NapiDfxUtils::MainThreadCallFunc::readCb);

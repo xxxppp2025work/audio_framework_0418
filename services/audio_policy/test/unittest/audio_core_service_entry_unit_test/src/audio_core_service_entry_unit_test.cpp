@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2025-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -199,6 +199,7 @@ HWTEST(AudioCoreServiceEntryTest, AudioCoreService_008, TestSize.Level1)
     uint32_t sessionId = 0;
     std::string networkId = "";
 
+    eventEntry->NotifyServiceReady();
     auto ret = eventEntry->CreateRendererClient(streamDesc, audioFlag, sessionId, networkId);
     EXPECT_EQ(ret, SUCCESS);
 }
@@ -219,6 +220,7 @@ HWTEST(AudioCoreServiceEntryTest, AudioCoreService_009, TestSize.Level1)
     uint32_t audioFlag = 0;
     uint32_t sessionId = 0;
 
+    eventEntry->NotifyServiceReady();
     auto ret = eventEntry->CreateCapturerClient(streamDesc, audioFlag, sessionId);
     EXPECT_EQ(ret, SUCCESS);
 }
@@ -247,7 +249,7 @@ HWTEST(AudioCoreServiceEntryTest, AudioCoreService_010, TestSize.Level1)
 /**
  * @tc.name  : Test AudioCoreService.
  * @tc.number: AudioCoreService_011
- * @tc.desc  : Test AudioCoreService::EventEntry::GetAdapterNameBySessionId()
+ * @tc.desc  : Test AudioCoreService::EventEntry::GetModuleNameBySessionId()
  */
 HWTEST(AudioCoreServiceEntryTest, AudioCoreService_011, TestSize.Level1)
 {
@@ -258,7 +260,7 @@ HWTEST(AudioCoreServiceEntryTest, AudioCoreService_011, TestSize.Level1)
 
     uint32_t sessionId = 0;
 
-    auto ret = eventEntry->GetAdapterNameBySessionId(sessionId);
+    auto ret = eventEntry->GetModuleNameBySessionId(sessionId);
     EXPECT_EQ(ret, "");
 }
 
@@ -277,10 +279,11 @@ HWTEST(AudioCoreServiceEntryTest, AudioCoreService_012, TestSize.Level1)
     uint32_t sessionId = 0;
     AudioDeviceDescriptor deviceInfo;
     AudioStreamInfo info;
-    auto ret = eventEntry->GetProcessDeviceInfoBySessionId(sessionId, deviceInfo, info);
+    bool isUltraFast = false;
+    auto ret = eventEntry->GetProcessDeviceInfoBySessionId(sessionId, deviceInfo, info, isUltraFast);
     EXPECT_EQ(ret, SUCCESS);
 
-    ret = eventEntry->GetProcessDeviceInfoBySessionId(sessionId, deviceInfo, info, true);
+    ret = eventEntry->GetProcessDeviceInfoBySessionId(sessionId, deviceInfo, info, isUltraFast, true);
     EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -911,41 +914,6 @@ HWTEST(AudioCoreServiceEntryTest, AudioCoreService_035, TestSize.Level1)
 
     auto ret = eventEntry->GetExcludedDevices(audioDevUsage);
     EXPECT_EQ(ret.size(), 0);
-}
-
-/**
- * @tc.name  : Test AudioCoreService.
- * @tc.number: AudioCoreService_036
- * @tc.desc  : Test AudioCoreService::EventEntry::GetPreferredOutputStreamType()
- */
-HWTEST(AudioCoreServiceEntryTest, AudioCoreService_036, TestSize.Level1)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    EXPECT_NE(audioCoreService, nullptr);
-    AudioRendererInfo rendererInfo;
-    std::string bundleName = "bundleName";
-    auto eventEntry = std::make_shared<AudioCoreService::EventEntry>(audioCoreService);
-    EXPECT_NE(eventEntry, nullptr);
-
-    auto ret = eventEntry->GetPreferredOutputStreamType(rendererInfo, bundleName);
-    EXPECT_EQ(ret, 0);
-}
-
-/**
- * @tc.name  : Test AudioCoreService.
- * @tc.number: AudioCoreService_037
- * @tc.desc  : Test AudioCoreService::EventEntry::GetPreferredInputStreamType()
- */
-HWTEST(AudioCoreServiceEntryTest, AudioCoreService_037, TestSize.Level1)
-{
-    auto audioCoreService = std::make_shared<AudioCoreService>();
-    EXPECT_NE(audioCoreService, nullptr);
-    AudioCapturerInfo capturerInfo;
-    auto eventEntry = std::make_shared<AudioCoreService::EventEntry>(audioCoreService);
-    EXPECT_NE(eventEntry, nullptr);
-
-    auto ret = eventEntry->GetPreferredInputStreamType(capturerInfo);
-    EXPECT_EQ(ret, 0);
 }
 
 /**

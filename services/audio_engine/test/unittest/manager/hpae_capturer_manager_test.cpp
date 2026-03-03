@@ -1160,7 +1160,6 @@ HWTEST_F(HpaeCapturerManagerTest, Process_001, TestSize.Level1)
 
     EXPECT_EQ(capturerManager->Start(DEFAULT_SESSION_ID) == SUCCESS, true);
     WaitForMsgProcessing(capturerManager);
-    capturerManager->Process();
     EXPECT_EQ(capturerManager->IsRunning(), true);
     EXPECT_EQ(capturerManager->Stop(DEFAULT_SESSION_ID) == SUCCESS, true);
     WaitForMsgProcessing(capturerManager);
@@ -1704,6 +1703,70 @@ HWTEST_F(HpaeCapturerManagerTest, HpaeCapturerIsRunningTest_005, TestSize.Level1
     EXPECT_EQ(sourceInputCluster->CapturerSourceStart(), SUCCESS);
     EXPECT_EQ(sourceInputCluster->GetSourceState(), STREAM_MANAGER_RUNNING); // sourceIn is run
     EXPECT_EQ(capturerManager->IsRunning(), true);
+}
+
+/**
+ * @tc.name  : Test HpaeCapturerManager NotifyStreamChangeToSource API
+ * @tc.type  : FUNC
+ * @tc.number: NotifyStreamChangeToSource_001
+ * @tc.desc  : Test HpaeCapturerManager NotifyStreamChangeToSource() cases
+ */
+HWTEST_F(HpaeCapturerManagerTest, NotifyStreamChangeToSource_001, TestSize.Level2)
+{
+    HpaeSourceInfo sourceInfo;
+    InitSourceInfo(sourceInfo);
+    std::shared_ptr<HpaeCapturerManager> capturerManager = std::make_shared<HpaeCapturerManager>(sourceInfo);
+    EXPECT_EQ(SUCCESS, capturerManager->Init());
+    WaitForMsgProcessing(capturerManager);
+
+    capturerManager->NotifyStreamChangeToSource(STREAM_CHANGE_TYPE_ADD, DEFAULT_SESSION_ID, CAPTURER_PREPARED);
+    EXPECT_EQ(0, capturerManager->sourceOutputNodeMap_.size());
+
+    HpaeStreamInfo streamInfo;
+    InitReloadStreamInfo(streamInfo);
+    EXPECT_EQ(capturerManager->CreateStream(streamInfo) == SUCCESS, true);
+    WaitForMsgProcessing(capturerManager);
+    EXPECT_EQ(capturerManager->sourceOutputNodeMap_.size(), 1);
+
+    capturerManager->NotifyStreamChangeToSource(STREAM_CHANGE_TYPE_ADD, streamInfo.sessionId, CAPTURER_PREPARED);
+    EXPECT_EQ(capturerManager->sourceOutputNodeMap_.size(), 1);
+}
+
+/**
+* @tc.name  : Test HpaeCapturerManager TriggerAppsUidUpdate API
+* @tc.type  : FUNC
+* @tc.number: TriggerAppsUidUpdate_001
+* @tc.desc  : Test HpaeCapturerManager TriggerAppsUidUpdate() cases
+*/
+HWTEST_F(HpaeCapturerManagerTest, TriggerAppsUidUpdate_001, TestSize.Level2)
+{
+    HpaeSourceInfo sourceInfo;
+    InitSourceInfo(sourceInfo);
+    sourceInfo.deviceClass = "remote";
+    std::shared_ptr<HpaeCapturerManager> capturerManager = std::make_shared<HpaeCapturerManager>(sourceInfo);
+    EXPECT_EQ(SUCCESS, capturerManager->Init());
+    WaitForMsgProcessing(capturerManager);
+
+    HpaeStreamInfo streamInfo;
+    InitReloadStreamInfo(streamInfo);
+
+    EXPECT_EQ(capturerManager->CreateOutputSession(streamInfo), SUCCESS);
+    auto sourceOutputNode = capturerManager->sourceOutputNodeMap_[streamInfo.sessionId];
+    EXPECT_NE(sourceOutputNode, nullptr);
+    capturerManager->sourceOutputNodeMap_[streamInfo.sessionId]->state_ = HPAE_SESSION_RUNNING;
+    capturerManager->TriggerAppsUidUpdate(streamInfo.sessionId);
+    WaitForMsgProcessing(capturerManager);
+    EXPECT_EQ(capturerManager->appsUid_.size(), 1);
+    capturerManager->TriggerAppsUidUpdate(0);
+    WaitForMsgProcessing(capturerManager);
+    EXPECT_EQ(capturerManager->appsUid_.size(), 1);
+    capturerManager->sourceOutputNodeMap_[streamInfo.sessionId]->state_ = HPAE_SESSION_STOPPED;
+    capturerManager->TriggerAppsUidUpdate(streamInfo.sessionId);
+    WaitForMsgProcessing(capturerManager);
+    EXPECT_EQ(capturerManager->appsUid_.size(), 1);
+    capturerManager->TriggerAppsUidUpdate(0);
+    WaitForMsgProcessing(capturerManager);
+    EXPECT_EQ(capturerManager->appsUid_.size(), 0);
 }
 } // namespace HPAE
 } // namespace AudioStandard

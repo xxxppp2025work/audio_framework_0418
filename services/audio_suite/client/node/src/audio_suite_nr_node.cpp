@@ -18,24 +18,18 @@
 #endif
 
 #include "audio_suite_nr_node.h"
+#include "audio_suite_log.h"
 
 namespace OHOS {
 namespace AudioStandard {
 namespace AudioSuite {
 namespace {
-static constexpr AudioSamplingRate NR_ALGO_SAMPLE_RATE = SAMPLE_RATE_16000;
-static constexpr AudioSampleFormat NR_ALGO_SAMPLE_FORMAT = SAMPLE_S16LE;
-static constexpr AudioChannel NR_ALGO_CHANNEL_COUNT = MONO;
 static constexpr AudioChannelLayout NR_ALGO_CHANNEL_LAYOUT = CH_LAYOUT_MONO;
-static constexpr uint32_t NR_ALGO_FRAME_LENGTH = 160;      // 10ms data
-static constexpr uint32_t NR_ALGO_FRAME_SIZE = NR_ALGO_FRAME_LENGTH * sizeof(int16_t);
+
 }
 
 AudioSuiteNrNode::AudioSuiteNrNode()
-    : AudioSuiteProcessNode(AudioNodeType::NODE_TYPE_NOISE_REDUCTION,
-          AudioFormat{{NR_ALGO_CHANNEL_LAYOUT, NR_ALGO_CHANNEL_COUNT}, NR_ALGO_SAMPLE_FORMAT, NR_ALGO_SAMPLE_RATE}),
-      outPcmBuffer_(
-          PcmBufferFormat{NR_ALGO_SAMPLE_RATE, NR_ALGO_CHANNEL_COUNT, NR_ALGO_CHANNEL_LAYOUT, NR_ALGO_SAMPLE_FORMAT})
+    : AudioSuiteProcessNode(AudioNodeType::NODE_TYPE_NOISE_REDUCTION)
 {}
 
 AudioSuiteNrNode::~AudioSuiteNrNode()
@@ -46,13 +40,25 @@ AudioSuiteNrNode::~AudioSuiteNrNode()
 int32_t AudioSuiteNrNode::Init()
 {
     AUDIO_INFO_LOG("AudioSuiteNrNode::Init begin");
+    if (!isOutputPortInit_) {
+        CHECK_AND_RETURN_RET_LOG(InitOutputStream() == SUCCESS, ERROR, "Init OutPutStream error");
+        isOutputPortInit_ = true;
+    }
 
     algoInterface_ =
-        AudioSuiteAlgoInterface::CreateAlgoInterface(AlgoType::AUDIO_NODE_TYPE_NOISE_REDUCTION, nodeCapability);
+        AudioSuiteAlgoInterface::CreateAlgoInterface(AlgoType::AUDIO_NODE_TYPE_NOISE_REDUCTION, nodeParameter_);
     CHECK_AND_RETURN_RET_LOG(algoInterface_ != nullptr, ERROR, "Failed to create nr algoInterface");
 
     int32_t ret = algoInterface_->Init();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Failed to Init nr algorithm");
+
+    SetAudioNodeFormat(AudioFormat{{NR_ALGO_CHANNEL_LAYOUT, nodeParameter_.inChannels},
+        static_cast<AudioSampleFormat>(nodeParameter_.inFormat),
+        static_cast<AudioSamplingRate>(nodeParameter_.inSampleRate)});
+    
+    CHECK_AND_RETURN_RET_LOG(nodeParameter_.inSampleRate != 0, ERROR, "Invalid input SampleRate");
+    nodeNeedDataDuration_ =
+        static_cast<uint64_t>(nodeParameter_.frameLen) * MILLISECONDS_TO_MICROSECONDS / nodeParameter_.inSampleRate;
 
     AUDIO_INFO_LOG("AudioSuiteNrNode::Init end");
     return SUCCESS;
@@ -69,35 +75,6 @@ int32_t AudioSuiteNrNode::DeInit()
 
     AUDIO_INFO_LOG("AudioSuiteNrNode::DeInit end");
     return SUCCESS;
-}
-
-AudioSuitePcmBuffer *AudioSuiteNrNode::SignalProcess(const std::vector<AudioSuitePcmBuffer *> &inputs)
-{
-    CHECK_AND_RETURN_RET_LOG(!inputs.empty(), nullptr, "Inputs list is empty");
-    CHECK_AND_RETURN_RET_LOG(inputs[0] != nullptr, nullptr, "Input data is nullptr");
-    CHECK_AND_RETURN_RET_LOG(inputs[0]->IsSameFormat(GetAudioNodeInPcmFormat()), nullptr, "Invalid inputs format");
-    CHECK_AND_RETURN_RET_LOG(algoInterface_ != nullptr, nullptr, "algoInterface is nullptr, need Init first");
-
-    uint32_t inputDataSize = inputs[0]->GetDataSize();
-    uint32_t frameSize = NR_ALGO_FRAME_SIZE;
-    uint32_t frameCount = inputDataSize / frameSize;
-    CHECK_AND_RETURN_RET_LOG(inputDataSize % frameSize == 0, nullptr, "Invalid inputPcmBuffer size");
-
-    uint8_t *inDataPtr = inputs[0]->GetPcmData();
-    uint8_t *outDataPtr = outPcmBuffer_.GetPcmData();
-    // apply algo for every frame
-    for (uint32_t i = 0; i < frameCount; i++) {
-        algoInputs_[0] = inDataPtr;
-        algoOutputs_[0] = outDataPtr;
-
-        int32_t ret = algoInterface_->Apply(algoInputs_, algoOutputs_);
-        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, nullptr, "NR node Apply algo fail");
-
-        inDataPtr += frameSize;
-        outDataPtr += frameSize;
-    }
-
-    return &outPcmBuffer_;
 }
 
 }  // namespace AudioSuite

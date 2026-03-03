@@ -55,7 +55,7 @@ public:
     virtual int32_t SetAudioFormat(uint32_t nodeId, AudioFormat audioFormat) = 0;
     virtual int32_t SetRequestDataCallback(uint32_t nodeId,
         std::shared_ptr<InputNodeRequestDataCallBack> callback) = 0;
-    virtual int32_t GetSoundFiledType(uint32_t nodeId, SoundFieldType &soundFieldType) = 0;
+    virtual int32_t GetSoundFieldType(uint32_t nodeId, SoundFieldType &soundFieldType) = 0;
     virtual int32_t GetEqualizerFrequencyBandGains(uint32_t nodeId,
         AudioEqualizerFrequencyBandGains &frequencyBandGains) = 0;
     virtual int32_t GetVoiceBeautifierType(uint32_t nodeId,
@@ -84,6 +84,7 @@ public:
         int32_t requestFrameSize, int32_t *responseSize, bool *finishedFlag) = 0;
     virtual int32_t MultiRenderFrame(uint32_t pipelineId,
         AudioDataArray *audioDataArray, int32_t *responseSize, bool *finishedFlag) = 0;
+    virtual int32_t IsNodeTypeSupported(AudioNodeType nodeType, bool *isSupported) = 0;
 };
 
 }  // namespace AudioSuite

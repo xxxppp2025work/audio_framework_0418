@@ -18,6 +18,7 @@
 #include <memory>
 #include <string>
 #include "audio_suite_capabilities.h"
+#include "audio_suite_common.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -39,6 +40,10 @@ enum class AlgoType {
     AUDIO_NODE_TYPE_VOICE_BEAUTIFIER = 7,
 
     AUDIO_NODE_TYPE_ENVIRONMENT_EFFECT = 8,
+
+    AUDIO_NODE_TYPE_GENERAL_VOICE_CHANGE = 9,
+ 
+    AUDIO_NODE_TYPE_PURE_VOICE_CHANGE = 10,
 };
 
 class AudioSuiteAlgoInterface {
@@ -50,10 +55,13 @@ public:
     virtual int32_t GetParameter(const std::string& paramType, std::string& paramValue) = 0;
     virtual int32_t Apply(std::vector<uint8_t*>& v1, std::vector<uint8_t*>& v2) = 0;
 
-    static std::shared_ptr<AudioSuiteAlgoInterface> CreateAlgoInterface(AlgoType algoType, NodeCapability &nc);
+    static std::shared_ptr<AudioSuiteAlgoInterface> CreateAlgoInterface(AlgoType algoType, NodeParameter &nc);
 
 protected:
-    NodeCapability nodeCapability;
+    NodeParameter nodeParameter_;
+    static constexpr uint32_t MAX_SAMPLE_POINT = 80000;
+    static constexpr uint32_t MAX_CHANNEL_COUNT = 4;
+    static constexpr uint32_t MAX_SAMPLE_RATE = 192000;
 };
 
 }

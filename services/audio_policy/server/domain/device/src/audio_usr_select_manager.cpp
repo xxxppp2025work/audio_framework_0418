@@ -58,7 +58,9 @@ std::shared_ptr<AudioDeviceDescriptor> AudioUsrSelectManager::GetSelectedInputDe
     std::lock_guard<std::mutex> lock(mutex_);
     auto invalidDesc = std::make_shared<AudioDeviceDescriptor>(AudioDeviceDescriptor::DEVICE_INFO);
     int32_t index = GetIdFromRecordDeviceInfoList(uid);
-    return index > -1 ? recordDeviceInfoList_[index].selectedDevice_ : invalidDesc;
+    CHECK_AND_RETURN_RET(index > -1, invalidDesc);
+    return recordDeviceInfoList_[index].selectedDevice_->deviceType_ != DEVICE_TYPE_NONE ?
+        recordDeviceInfoList_[index].selectedDevice_ : invalidDesc;
 }
 
 BluetoothAndNearlinkPreferredRecordCategory AudioUsrSelectManager::GetPreferBluetoothAndNearlinkRecordByUid(
@@ -76,14 +78,15 @@ std::shared_ptr<AudioDeviceDescriptor> AudioUsrSelectManager::GetCapturerDevice(
 
     int index = GetIdFromRecordDeviceInfoList(uid);
     std::shared_ptr<AudioDeviceDescriptor> capturerDevice = std::make_shared<AudioDeviceDescriptor>();
-    CHECK_AND_RETURN_RET(index >= 0 && !recordDeviceInfoList_.empty(), capturerDevice);
-    CHECK_AND_RETURN_RET(recordDeviceInfoList_[0].sourceType_ != SourceType::SOURCE_TYPE_INVALID,
-        recordDeviceInfoList_[index].activeSelectedDevice_);
+    CHECK_AND_RETURN_RET(!recordDeviceInfoList_.empty(), capturerDevice);
+    index = (index < 0 || (recordDeviceInfoList_[index].sourceType_ == SourceType::SOURCE_TYPE_INVALID &&
+        recordDeviceInfoList_[0].sourceType_ != SourceType::SOURCE_TYPE_INVALID)) ? 0 : index;
 
-    std::shared_ptr<AudioDeviceDescriptor> appPreferredDevice = GetPreferDevice();
-    capturerDevice = recordDeviceInfoList_[0].activeSelectedDevice_->deviceType_ == DEVICE_TYPE_NONE ?
-        appPreferredDevice : recordDeviceInfoList_[0].activeSelectedDevice_;
-    return JudgeFinalSelectDevice(capturerDevice, sourceType, recordDeviceInfoList_[0].appPreferredCategory_);
+    std::shared_ptr<AudioDeviceDescriptor> appPreferredDevice = GetPreferDevice(index);
+    capturerDevice = recordDeviceInfoList_[index].activeSelectedDevice_->deviceType_ == DEVICE_TYPE_NONE ?
+        appPreferredDevice : recordDeviceInfoList_[index].activeSelectedDevice_;
+    sourceType = recordDeviceInfoList_[0].sourceType_;
+    return JudgeFinalSelectDevice(capturerDevice, sourceType, recordDeviceInfoList_[index].appPreferredCategory_);
 }
 
 std::shared_ptr<AudioDeviceDescriptor> AudioUsrSelectManager::JudgeFinalSelectDevice(
@@ -97,20 +100,31 @@ std::shared_ptr<AudioDeviceDescriptor> AudioUsrSelectManager::JudgeFinalSelectDe
         return isConnected ? desc : std::make_shared<AudioDeviceDescriptor>();
     }
 
-    // 如果是直播或录像且设备为sco，需要判断是否存在可用的高清设备
-    if (sourceType == SOURCE_TYPE_CAMCORDER || sourceType == SOURCE_TYPE_LIVE || category == PREFERRED_HIGH_QUALITY) {
+    if (IsSourcePreferHighQuality(sourceType) || category == PREFERRED_HIGH_QUALITY) {
         auto a2dpin = std::make_shared<AudioDeviceDescriptor>(desc);
         a2dpin->deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP_IN;
         bool isA2dpinConnected = AudioDeviceManager::GetAudioDeviceManager().IsConnectedDevices(a2dpin);
-        CHECK_AND_RETURN_RET(!isA2dpinConnected, a2dpin);
+        CHECK_AND_RETURN_RET(!isA2dpinConnected, AudioDeviceManager::GetAudioDeviceManager().GetExistedDevice(a2dpin));
     }
 
     return isConnected ? desc : std::make_shared<AudioDeviceDescriptor>();
 }
 
-std::shared_ptr<AudioDeviceDescriptor> AudioUsrSelectManager::GetPreferDevice()
+bool AudioUsrSelectManager::IsSourcePreferHighQuality(SourceType type)
 {
-    CHECK_AND_RETURN_RET(recordDeviceInfoList_[0].appPreferredCategory_ !=
+    switch (type) {
+        case SOURCE_TYPE_MIC:
+        case SOURCE_TYPE_CAMCORDER:
+        case SOURCE_TYPE_LIVE:
+            return true;
+        default:
+            return false;
+    }
+}
+
+std::shared_ptr<AudioDeviceDescriptor> AudioUsrSelectManager::GetPreferDevice(int32_t index)
+{
+    CHECK_AND_RETURN_RET(recordDeviceInfoList_[index].appPreferredCategory_ !=
         BluetoothAndNearlinkPreferredRecordCategory::PREFERRED_NONE, std::make_shared<AudioDeviceDescriptor>());
     std::vector<DeviceType> types = {
         DEVICE_TYPE_NEARLINK,
@@ -138,7 +152,7 @@ int32_t AudioUsrSelectManager::GetIdFromRecordDeviceInfoList(int32_t uid)
     return -1;
 }
 
-void AudioUsrSelectManager::UpdateRecordDeviceInfo(UpdateType updateType, RecordDeviceInfo info)
+void AudioUsrSelectManager::UpdateRecordDeviceInfo(UpdateType updateType, RecordDeviceInfo info, bool mcFlag)
 {
     std::lock_guard<std::mutex> lock(mutex_);
     int32_t index = GetIdFromRecordDeviceInfoList(info.uid_);
@@ -151,15 +165,7 @@ void AudioUsrSelectManager::UpdateRecordDeviceInfo(UpdateType updateType, Record
             UpdateRecordDeviceInfoForSelectInner(index, info);
             break;
         case UpdateType::SYSTEM_SELECT:
-            if (info.activeSelectedDevice_->deviceType_ != DEVICE_TYPE_NONE) {
-                for (auto &recordDeviceInfo : recordDeviceInfoList_) {
-                    recordDeviceInfo.activeSelectedDevice_ = info.activeSelectedDevice_;
-                }
-            } else {
-                for (auto &recordDeviceInfo : recordDeviceInfoList_) {
-                    recordDeviceInfo.activeSelectedDevice_ = recordDeviceInfo.selectedDevice_;
-                }
-            }
+            UpdateRecordDeviceInfoForSystemSelectInner(index, info, mcFlag);
             break;
         case UpdateType::APP_PREFER:
             UpdateRecordDeviceInfoForPreferInner(index, info);
@@ -171,10 +177,28 @@ void AudioUsrSelectManager::UpdateRecordDeviceInfo(UpdateType updateType, Record
             if (index >= 0) {
                 recordDeviceInfoList_.erase(recordDeviceInfoList_.begin() + index);
             }
+            CHECK_AND_RETURN(mcSelectedFlag_ && !HasMCSourceTypeStreamRunning());
+            for (auto &recordDeviceInfo : recordDeviceInfoList_) {
+                recordDeviceInfo.activeSelectedDevice_ = recordDeviceInfo.selectedDevice_;
+            }
             break;
         default:
             return;
     }
+}
+
+bool AudioUsrSelectManager::IsSourceTypeSupportedByMC(SourceType type)
+{
+    return type == SOURCE_TYPE_MIC || type == SOURCE_TYPE_CAMCORDER ||
+        type == SOURCE_TYPE_UNPROCESSED || type == SOURCE_TYPE_LIVE;
+}
+ 
+bool AudioUsrSelectManager::HasMCSourceTypeStreamRunning()
+{
+    for (auto &recordDeviceInfo : recordDeviceInfoList_) {
+        CHECK_AND_RETURN_RET(!IsSourceTypeSupportedByMC(recordDeviceInfo.sourceType_), true);
+    }
+    return false;
 }
 
 void AudioUsrSelectManager::UpdateRecordDeviceInfoForStartInner(int32_t index, RecordDeviceInfo info)
@@ -183,17 +207,26 @@ void AudioUsrSelectManager::UpdateRecordDeviceInfoForStartInner(int32_t index, R
         RecordDeviceInfo recordDeviceInfo {
             .uid_ = info.uid_,
             .sourceType_ = info.sourceType_,
-            .activeSelectedDevice_ = info.activeSelectedDevice_
+            .activeSelectedDevice_ = (mcSelectedFlag_ && (HasMCSourceTypeStreamRunning() ||
+                IsSourceTypeSupportedByMC(info.sourceType_))) ?
+                mcInputPreferred_ : std::make_shared<AudioDeviceDescriptor>(),
         };
         recordDeviceInfoList_.emplace(recordDeviceInfoList_.begin(), recordDeviceInfo);
     } else {
         recordDeviceInfoList_[index].sourceType_ = info.sourceType_;
         recordDeviceInfoList_[index].activeSelectedDevice_ = info.activeSelectedDevice_->deviceType_ !=
             DEVICE_TYPE_NONE ? info.activeSelectedDevice_ : recordDeviceInfoList_[index].selectedDevice_;
+        recordDeviceInfoList_[index].activeSelectedDevice_ = (mcSelectedFlag_ &&
+            (HasMCSourceTypeStreamRunning() || IsSourceTypeSupportedByMC(info.sourceType_))) ?
+            mcInputPreferred_ : recordDeviceInfoList_[index].activeSelectedDevice_;
         if (index > 0 && index < static_cast<int32_t>(recordDeviceInfoList_.size())) {
             std::rotate(recordDeviceInfoList_.begin(), recordDeviceInfoList_.begin() + index,
                 recordDeviceInfoList_.begin() + index + 1);
         }
+    }
+    CHECK_AND_RETURN(mcSelectedFlag_ && IsSourceTypeSupportedByMC(info.sourceType_));
+    for (auto &recordDeviceInfo : recordDeviceInfoList_) {
+        recordDeviceInfo.activeSelectedDevice_ = mcInputPreferred_;
     }
 }
 
@@ -218,6 +251,24 @@ void AudioUsrSelectManager::UpdateRecordDeviceInfoForSelectInner(int32_t index, 
                 std::rotate(recordDeviceInfoList_.begin(), recordDeviceInfoList_.begin() + index,
                     recordDeviceInfoList_.begin() + index + 1);
             }
+        }
+    }
+}
+
+void AudioUsrSelectManager::UpdateRecordDeviceInfoForSystemSelectInner(int32_t index,
+    RecordDeviceInfo info, bool mcFlag)
+{
+    mcSelectedFlag_ = mcFlag && info.activeSelectedDevice_->deviceType_ != DEVICE_TYPE_NONE;
+    mcInputPreferred_ =
+        mcSelectedFlag_ ? info.activeSelectedDevice_ : std::make_shared<AudioDeviceDescriptor>();
+    if (info.activeSelectedDevice_->deviceType_ != DEVICE_TYPE_NONE) {
+        CHECK_AND_RETURN(!(mcSelectedFlag_ && !HasMCSourceTypeStreamRunning()));
+        for (auto &recordDeviceInfo : recordDeviceInfoList_) {
+            recordDeviceInfo.activeSelectedDevice_ = info.activeSelectedDevice_;
+        }
+    } else {
+        for (auto &recordDeviceInfo : recordDeviceInfoList_) {
+            recordDeviceInfo.activeSelectedDevice_ = recordDeviceInfo.selectedDevice_;
         }
     }
 }
@@ -249,6 +300,10 @@ void AudioUsrSelectManager::UpdateRecordDeviceInfoForStopInner(int32_t index)
         } else {
             recordDeviceInfoList_.erase(recordDeviceInfoList_.begin() + index);
         }
+        CHECK_AND_RETURN(mcSelectedFlag_ && !HasMCSourceTypeStreamRunning());
+        for (auto &recordDeviceInfo : recordDeviceInfoList_) {
+            recordDeviceInfo.activeSelectedDevice_ = recordDeviceInfo.selectedDevice_;
+        }
     }
 }
 
@@ -265,6 +320,14 @@ void AudioUsrSelectManager::UpdateAppIsBackState(int32_t uid, AppIsBackState app
         default:
             return;
     }
+}
+
+void AudioUsrSelectManager::RestoreMediaControllerPreferredInputDevice(
+    const std::shared_ptr<AudioDeviceDescriptor> &desc)
+{
+    CHECK_AND_RETURN(mcSelectedFlag_ && desc->IsSameDeviceDesc(*mcInputPreferred_));
+    RecordDeviceInfo recordDeviceInfo;
+    UpdateRecordDeviceInfoForSystemSelectInner(-1, recordDeviceInfo, 0);
 }
 } // namespace AudioStandard
 } // namespace OHOS

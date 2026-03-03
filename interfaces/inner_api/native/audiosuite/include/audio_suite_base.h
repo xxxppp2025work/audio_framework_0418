@@ -43,6 +43,23 @@ typedef enum {
     NODE_TYPE_TEMPO_PITCH = 211,
 } AudioNodeType;
 
+inline static const std::map<AudioNodeType, std::string> NODETYPE_TOSTRING_MAP = {
+    {NODE_TYPE_EMPTY, "NODE_TYPE_EMPTY"},
+    {NODE_TYPE_INPUT, "NODE_TYPE_INPUT"},
+    {NODE_TYPE_OUTPUT, "NODE_TYPE_OUTPUT"},
+    {NODE_TYPE_EQUALIZER, "NODE_TYPE_EQUALIZER"},
+    {NODE_TYPE_NOISE_REDUCTION, "NODE_TYPE_NOISE_REDUCTION"},
+    {NODE_TYPE_SOUND_FIELD, "NODE_TYPE_SOUND_FIELD"},
+    {NODE_TYPE_AUDIO_SEPARATION, "NODE_TYPE_AUDIO_SEPARATION"},
+    {NODE_TYPE_VOICE_BEAUTIFIER, "NODE_TYPE_VOICE_BEAUTIFIER"},
+    {NODE_TYPE_ENVIRONMENT_EFFECT, "NODE_TYPE_ENVIRONMENT_EFFECT"},
+    {NODE_TYPE_AUDIO_MIXER, "NODE_TYPE_AUDIO_MIXER"},
+    {NODE_TYPE_SPACE_RENDER, "NODE_TYPE_SPACE_RENDER"},
+    {NODE_TYPE_PURE_VOICE_CHANGE, "NODE_TYPE_PURE_VOICE_CHANGE"},
+    {NODE_TYPE_GENERAL_VOICE_CHANGE, "NODE_TYPE_GENERAL_VOICE_CHANGE"},
+    {NODE_TYPE_TEMPO_PITCH, "NODE_TYPE_TEMPO_PITCH"},
+};
+
 typedef enum {
     ENCODING_TYPE_RAW = 0,
     ENCODING_TYPE_AUDIOVIVID = 1,
@@ -154,6 +171,7 @@ enum AudioPureVoiceChangeType {
 typedef struct AudioPureVoiceChangeOption {
     AudioPureVoiceChangeGenderOption optionGender;
     AudioPureVoiceChangeType optionType;
+    float pitch;
 } AudioPureVoiceChangeOption;
 
 enum AudioGeneralVoiceChangeType {
@@ -181,7 +199,7 @@ enum PipelineWorkMode {
 
 typedef struct AudioDataArray {
     void **audioDataArray;
-    int arraySize;
+    int32_t arraySize;
     int32_t requestFrameSize;
 } AudioDataArray;
 

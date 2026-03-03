@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023 Huawei Device Co., Ltd.
+ * Copyright (c) 2023-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -29,6 +29,9 @@
 #include "audio_stream_checker.h"
 #include "audio_proresampler.h"
 #include "format_converter.h"
+#include "audio_static_buffer_processor.h"
+#include "audio_static_buffer_provider.h"
+#include "callback_handler.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -51,8 +54,25 @@ private:
     int64_t createTime_ = 0;
 };
 
-class AudioProcessInServer : public AudioProcessStub, public IAudioProcessStream {
+class AudioProcessInServerHandler : public IHandler {
 public:
+    AudioProcessInServerHandler(IHandler* handler);
+    void OnHandle(uint32_t code, int64_t data) override;
+private:
+    IHandler* handler_ = nullptr;
+};
+
+class AudioProcessInServer : public AudioProcessStub, public IAudioProcessStream,
+    public IHandler {
+public:
+
+    enum HandleRendererDataType : uint32_t {
+        NONE_ACTION = 0,
+        CONVERT_TO_F32_ACTION = 0x1,
+        RESAMPLE_ACTION = 0x10,
+        CONVERT_TO_SERVER_ACTION = 0x100,
+    };
+
     static sptr<AudioProcessInServer> Create(const AudioProcessConfig &processConfig,
         ProcessReleaseCallback *releaseCallback);
     virtual ~AudioProcessInServer();
@@ -69,7 +89,7 @@ public:
 
     int32_t Resume() override;
 
-    int32_t Stop(int32_t stage) override;
+    int32_t Stop(int32_t stage = AUDIO_PROC_STAGE_STOP) override;
 
     int32_t RequestHandleInfo() override;
 
@@ -85,24 +105,25 @@ public:
 
     int32_t SetUnderrunCount(uint32_t underrunCnt) override;
 
-    int32_t SaveAdjustStreamVolumeInfo(float volume, uint32_t sessionId, const std::string& adjustTime,
-        uint32_t code) override;
-
     int32_t RegisterProcessCb(const sptr<IRemoteObject>& object) override;
 
     int32_t RegisterThreadPriority(int32_t tid, const std::string &bundleName,
-        uint32_t method) override;
+        uint32_t method, uint32_t threadPriority) override;
 
     int32_t SetRebuildFlag() override;
+
+    int32_t GetServerKeepRunning(bool &keepRunning) override;
     
     int32_t SetAudioHapticsSyncId(int32_t audioHapticsSyncId) override;
-    int32_t GetAudioHapticsSyncId() override;
+    void CheckAudioHapticsSyncId(int32_t &audioHapticsSyncId);
 
     // override for IAudioProcessStream, used in endpoint
     std::shared_ptr<OHAudioBufferBase> GetStreamBuffer() override;
     AudioStreamInfo GetStreamInfo() override;
     uint32_t GetAudioSessionId() override;
     AudioStreamType GetAudioStreamType() override;
+    StreamUsage GetUsage() override;
+    SourceType GetSource() override;
     AudioProcessConfig GetAudioProcessConfig() override;
     void EnableStandby() override;
 
@@ -129,9 +150,12 @@ public:
     BufferDesc &GetConvertedBuffer() override;
 
     bool NeedUseTempBuffer(const RingBufferWrapper &ringBuffer, size_t spanSizeInByte);
-    virtual bool PrepareRingBuffer(uint64_t curRead, RingBufferWrapper& ringBuffer) override;
+    virtual bool PrepareRingBuffer(uint64_t curRead, RingBufferWrapper& ringBuffer,
+        int32_t &audioHapticsSyncId) override;
     virtual void PrepareStreamDataBuffer(size_t spanSizeInByte,
         RingBufferWrapper &ringBuffer, AudioStreamData &streamData) override;
+
+    void NotifyMuteStateChange(bool muteFlag);
 
     void WriteDumpFile(void *buffer, size_t bufferSize) override final;
 
@@ -151,8 +175,10 @@ public:
     StreamStatus GetStreamInServerStatus() override;
 
     bool TurnOnMicIndicator(CapturerState capturerState);
+    void ReportNoBgPermissionEvent();
     bool TurnOffMicIndicator(CapturerState capturerState);
-
+    int32_t SaveAdjustStreamVolumeInfo(float volume, uint32_t sessionId,
+        const std::string &adjustTime, uint32_t code) override;
     uint32_t GetSpanSizeInFrame() override;
     uint32_t GetByteSizePerFrame() override;
 
@@ -160,6 +186,11 @@ public:
     void UpdateStreamInfo() override;
 
     void DfxOperationAndCalcMuteFrame(BufferDesc &bufferDesc) override;
+
+    int32_t SetLoopTimes(int64_t bufferLoopTimes) override;
+    int32_t SetStaticRenderRate(uint32_t renderRate) override;
+
+    int32_t ResetStaticPlayPosition() override;
 public:
     const AudioProcessConfig processConfig_;
 
@@ -169,10 +200,19 @@ private:
     void PrepareStreamDataBufferInner(size_t spanSizeInByte, RingBufferWrapper &ringBuffer, BufferDesc &dstBufferDesc);
     AudioProcessInServer(const AudioProcessConfig &processConfig, ProcessReleaseCallback *releaseCallback);
     int32_t InitBufferStatus();
+    void InitRendererStream(float spanTime,
+        const AudioStreamInfo &clientStreamInfo, const AudioStreamInfo &serverStreamInfo);
+    void InitCapturerStream(uint32_t spanSizeInByte,
+        const AudioStreamInfo &clientStreamInfo, const AudioStreamInfo &serverStreamInfo);
+    void RendererResample(BufferDesc &buffer);
+    void RendererConvertF32(BufferDesc &buffer);
+    void RendererConvertServer(BufferDesc &buffer);
+
     bool CheckBGCapturer();
     void WriterRenderStreamStandbySysEvent(uint32_t sessionId, int32_t standby);
     void ReportDataToResSched(std::unordered_map<std::string, std::string> payload, uint32_t type);
     void NotifyXperfOnPlayback(AudioMode audioMode, XperfEventId eventId);
+    void RemoveStreamInfo();
 
     int32_t HandleCapturerDataParams(RingBufferWrapper &writeBuf, AudioCaptureDataProcParams &procParams);
     void SetCaptureStreamInfo(AudioStreamInfo &srcInfo, AudioCaptureDataProcParams &procParams);
@@ -181,10 +221,19 @@ private:
     int32_t CapturerDataFormatAndChnConv(RingBufferWrapper &writeBuf, BufferDesc &resampleOutBuf,
                                          const AudioStreamInfo &srcInfo, const AudioStreamInfo &dstInfo);
     int32_t WriteToRingBuffer(RingBufferWrapper &writeBuf, const BufferDesc &buffer);
-    void RemoveStreamInfo();
+
     void ReleaseCaptureInjector();
     void RebuildCaptureInjector();
     bool IsNeedRecordResampleConv(AudioSamplingRate srcSamplingRate);
+
+    int32_t CreateServerBuffer();
+    int32_t ProcessAndSetStaticBuffer();
+    void MarkStaticFadeOut(bool isRefresh);
+    void MarkStaticFadeIn();
+    void OnHandle(uint32_t code, int64_t data) override;
+    void InitCallbackHandler();
+    void ReleaseCallbackHandler();
+    void NotifyVoIPStart(SourceType sourceType, int32_t uid);
 private:
     std::atomic<bool> muteFlag_ = false;
     std::atomic<bool> silentModeAndMixWithOthers_ = false;
@@ -203,7 +252,6 @@ private:
     std::atomic<StreamStatus> *streamStatus_ = nullptr;
     std::mutex statusLock_;
 
-    uint32_t clientTid_ = 0;
     std::string clientBundleName_;
 
     uint32_t totalSizeInframe_ = 0;
@@ -214,10 +262,18 @@ private:
     std::vector<uint8_t> processTmpBuffer_;
     std::mutex listenerListLock_;
     std::vector<std::shared_ptr<IProcessStatusListener>> listenerList_;
-    BufferDesc convertedBuffer_ = {};
-    bool needConvert_ = false;
     AudioStreamInfo serverStreamInfo_;
-    FormatKey formatKey_;
+    BufferDesc resampleBuffer_ = {};
+    BufferDesc f32Buffer_ = {};
+    BufferDesc convertedBuffer_ = {};
+    std::unique_ptr<uint8_t []> resampleBufferNew_ = nullptr;
+    std::unique_ptr<uint8_t []> f32BufferNew_ = nullptr;
+    std::unique_ptr<uint8_t []> convertedBufferNew_ = nullptr;
+
+    FormatKey dataToServerKey_ = {};
+    FormatKey clientToResampleKey_ = {};
+    uint32_t handleRendererDataType_ = NONE_ACTION;
+    
     std::string dumpFileName_;
     FILE *dumpFile_ = nullptr;
     int64_t enterStandbyTime_ = 0;
@@ -237,12 +293,12 @@ private:
     std::mutex scheduleGuardsMutex_;
     std::shared_ptr<AudioStreamChecker> audioStreamChecker_ = nullptr;
     
-    std::atomic<int32_t> audioHapticsSyncId_ = 0;
+    std::mutex syncIdLock_;
+    int32_t audioHapticsSyncId_ = 0;
     uint32_t audioCheckFreq_ = 0;
     std::atomic<uint32_t> checkCount_ = 0;
 
     StreamStatus streamStatusInServer_ = STREAM_INVALID;
-
     std::unique_ptr<HPAE::ProResampler> resampler_ = nullptr;
 
     std::atomic<bool> rebuildFlag_ = false;
@@ -250,6 +306,14 @@ private:
     std::string logUtilsTag_ = "";
 
     mutable int64_t volumeDataCount_ = 0;
+
+    AudioRendererRate audioRenderRate_ = RENDER_RATE_NORMAL;
+    std::shared_ptr<AudioStaticBufferProcessor> staticBufferProcessor_ = nullptr;
+    std::shared_ptr<AudioStaticBufferProvider> staticBufferProvider_ = nullptr;
+
+    std::mutex runnerMutex_;
+    std::shared_ptr<CallbackHandler> callbackHandler_ = nullptr;
+    std::shared_ptr<AudioProcessInServerHandler> handler_ = nullptr;
 };
 } // namespace AudioStandard
 } // namespace OHOS

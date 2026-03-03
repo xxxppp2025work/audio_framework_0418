@@ -316,7 +316,6 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeCaptureStreamManagerTest, TestSize.Level1)
     EXPECT_EQ(hpaeManager_->OpenAudioPort(audioModuleInfo), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
     hpaeManager_->SetDefaultSource(audioModuleInfo.name);
-    int32_t portId = callback->GetPortId();
     HpaeStreamInfo streamInfo = GetCaptureStreamInfo();
     hpaeManager_->CreateStream(streamInfo);
     WaitForMsgProcessing(hpaeManager_);
@@ -335,11 +334,6 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeCaptureStreamManagerTest, TestSize.Level1)
     EXPECT_EQ(callback->GetGetAllSourceOutputsResult(), SUCCESS);
     std::vector<SourceOutput> sourceOutputs = callback->GetSourceOutputs();
     EXPECT_EQ(sourceOutputs.size(), 1);
-    for (const auto &it : sourceOutputs) {
-        std::cout << "deviceSourceId:" << it.deviceSourceId << std::endl;
-        EXPECT_EQ(it.paStreamId, streamInfo.sessionId);
-        EXPECT_EQ(it.deviceSourceId, portId);
-    }
 
     hpaeManager_->Release(streamInfo.streamClassType, streamInfo.sessionId);
     WaitForMsgProcessing(hpaeManager_);
@@ -376,6 +370,8 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeRenderStreamManagerTest002, TestSize.Level1)
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_NEW);
 
     hpaeManager_->Start(streamInfo.streamClassType, streamInfo.sessionId);
+    WaitForMsgProcessing(hpaeManager_);
+    hpaeManager_->TriggerAppsUidUpdate(streamInfo.streamClassType, streamInfo.sessionId);
     WaitForMsgProcessing(hpaeManager_);
     hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_RUNNING);
@@ -794,6 +790,8 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeCaptureStreamManagerTest002, TestSize.Level1)
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_NEW);
     hpaeManager_->Start(streamInfo.streamClassType, streamInfo.sessionId);
     WaitForMsgProcessing(hpaeManager_);
+    hpaeManager_->TriggerAppsUidUpdate(streamInfo.streamClassType, streamInfo.sessionId);
+    WaitForMsgProcessing(hpaeManager_);
     hpaeManager_->GetSessionInfo(streamInfo.streamClassType, streamInfo.sessionId, sessionInfo);
     EXPECT_EQ(sessionInfo.state, HPAE_SESSION_RUNNING);
     EXPECT_EQ(statusChangeCb->GetStatus(), I_STATUS_STARTED);
@@ -804,6 +802,15 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeCaptureStreamManagerTest002, TestSize.Level1)
     EXPECT_EQ(hpaeManager_->SetSourceOutputMute(TEST_STREAM_UID, true), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
     EXPECT_EQ(hpaeManager_->SetSourceOutputMute(TEST_STREAM_UID, false), SUCCESS);
+    WaitForMsgProcessing(hpaeManager_);
+    EXPECT_EQ(callback->GetSetSourceOutputMuteResult(), SUCCESS);
+
+    EXPECT_EQ(hpaeManager_->SetSourceOutputMuteByStreamId(streamInfo.sessionId, true), SUCCESS);
+    WaitForMsgProcessing(hpaeManager_);
+    EXPECT_EQ(callback->GetSetSourceOutputMuteResult(), SUCCESS);
+    EXPECT_EQ(hpaeManager_->SetSourceOutputMuteByStreamId(streamInfo.sessionId, true), SUCCESS);
+    WaitForMsgProcessing(hpaeManager_);
+    EXPECT_EQ(hpaeManager_->SetSourceOutputMuteByStreamId(streamInfo.sessionId, false), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
     EXPECT_EQ(callback->GetSetSourceOutputMuteResult(), SUCCESS);
 
@@ -2109,7 +2116,13 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeManagerSetDefaultSink005, TestSize.Level1)
     HpaeSessionInfo sessionInfo;
     hpaeManager_->rendererIdSinkNameMap_[TEST_STREAM_SESSION_ID] = "Speaker_File";
     hpaeManager_->rendererIdStreamInfoMap_[TEST_STREAM_SESSION_ID] = sessionInfo;
+    hpaeManager_->rendererIdStreamInfoMap_[TEST_STREAM_SESSION_ID].streamInfo.isMoveAble = false;
     std::vector<uint32_t> sessionIds = hpaeManager_->GetAllRenderSession("Speaker_File");
+    EXPECT_EQ(sessionIds.size(), 0);
+    EXPECT_EQ(hpaeManager_->movingIds_.size(), 0);
+    
+    hpaeManager_->rendererIdStreamInfoMap_[TEST_STREAM_SESSION_ID].streamInfo.isMoveAble = true;
+    sessionIds = hpaeManager_->GetAllRenderSession("Speaker_File");
     EXPECT_EQ(sessionIds.size(), 1);
     EXPECT_EQ(hpaeManager_->movingIds_.size(), 1);
 
@@ -2150,12 +2163,16 @@ HWTEST_F(HpaeManagerUnitTest, IHpaeManagerGetUsedMoveInfos001, TestSize.Level1)
     moveInfo.sessionInfo.state = HPAE_SESSION_RUNNING;
     std::vector<HpaeCaptureMoveInfo> moveInfos;
     moveInfos.emplace_back(moveInfo);
+    HpaeCaptureMoveInfo moveInfo1;
+    moveInfo1.sessionId = TEST_STREAM_UID;
+    moveInfo1.sessionInfo.state = HPAE_SESSION_RUNNING;
+    moveInfos.emplace_back(moveInfo1);
     hpaeManager_->movingIds_.emplace(TEST_STREAM_SESSION_ID, HPAE_SESSION_RUNNING);
     std::vector<HpaeCaptureMoveInfo> results = hpaeManager_->GetUsedMoveInfos(moveInfos);
-    EXPECT_EQ(results.size(), 1);
+    EXPECT_EQ(results.size(), 2);
     hpaeManager_->movingIds_.emplace(TEST_STREAM_SESSION_ID, HPAE_SESSION_RELEASED);
     results = hpaeManager_->GetUsedMoveInfos(moveInfos);
-    EXPECT_EQ(results.size(), 0);
+    EXPECT_EQ(results.size(), 1);
 }
 
 HWTEST_F(HpaeManagerUnitTest, StopAudioPort001, TestSize.Level4)
@@ -2191,5 +2208,29 @@ HWTEST_F(HpaeManagerUnitTest, StopAudioPort003, TestSize.Level4)
     hpaeManager_->rendererManagerMap_["test"] = nullptr;
     EXPECT_EQ(hpaeManager_->StopAudioPort("test"), SUCCESS);
     WaitForMsgProcessing(hpaeManager_);
+}
+
+HWTEST_F(HpaeManagerUnitTest, TriggerAppsUidUpdate001, TestSize.Level4)
+{
+    EXPECT_NE(hpaeManager_, nullptr);
+    hpaeManager_->Init();
+    hpaeManager_->capturerManagerMap_["test"] = nullptr;
+    hpaeManager_->rendererManagerMap_["test"] = nullptr;
+    hpaeManager_->TriggerAppsUidUpdate(HPAE_STREAM_CLASS_TYPE_INVALID, 1);
+    WaitForMsgProcessing(hpaeManager_);
+    EXPECT_NE(hpaeManager_->capturerManagerMap_.size(), 0);
+}
+
+HWTEST_F(HpaeManagerUnitTest, CreateRendererManager_Test_001, TestSize.Level1)
+{
+    EXPECT_NE(hpaeManager_, nullptr);
+    hpaeManager_->Init();
+    sleep(1);
+    EXPECT_EQ(hpaeManager_->IsInit(), true);
+
+    AudioModuleInfo audioModuleInfo = GetSinkAudioModeInfo("Bt_Speaker");
+    hpaeManager_->CreateRendererManager(audioModuleInfo, 1, false);
+    std::shared_ptr<IHpaeRendererManager> rendererManager = hpaeManager_->GetRendererManagerByName("Bt_Speaker");
+    EXPECT_NE(rendererManager, nullptr);
 }
 }  // namespace

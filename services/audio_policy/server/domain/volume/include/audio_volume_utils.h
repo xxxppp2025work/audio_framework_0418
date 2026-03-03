@@ -30,13 +30,13 @@
 namespace OHOS {
 namespace AudioStandard {
 
-static const std::vector<AudioStreamType> DISTRIBUTED_VOLUME_TYPE_LIST = {
+static inline const std::vector<AudioStreamType> DISTRIBUTED_VOLUME_TYPE_LIST = {
     STREAM_VOICE_CALL,
     STREAM_VOICE_ASSISTANT,
     STREAM_MUSIC
 };
 
-static const std::vector<AudioStreamType> BASE_VOLUME_TYPE_LIST = {
+static inline const std::vector<AudioStreamType> BASE_VOLUME_TYPE_LIST = {
     // all volume types except STREAM_ALL
     STREAM_RING,
     STREAM_VOICE_CALL,
@@ -44,10 +44,14 @@ static const std::vector<AudioStreamType> BASE_VOLUME_TYPE_LIST = {
     STREAM_ALARM,
     STREAM_ACCESSIBILITY,
     STREAM_ULTRASONIC,
-    STREAM_MUSIC
+    STREAM_MUSIC,
+#ifdef MULTI_ALARM_LEVEL
+    STREAM_ANNOUNCEMENT,
+    STREAM_EMERGENCY,
+#endif
 };
 
-static const std::vector<AudioStreamType> PC_VOLUME_TYPE_LIST = {
+static inline const std::vector<AudioStreamType> PC_VOLUME_TYPE_LIST = {
     // all volume types except STREAM_ALL
     STREAM_RING,
     STREAM_VOICE_CALL,
@@ -65,7 +69,7 @@ static const std::vector<AudioStreamType> PC_VOLUME_TYPE_LIST = {
     STREAM_MUSIC
 };
 
-static const std::unordered_map<DeviceType, DeviceVolumeType> DEVICE_TYPE_TO_DEVICE_VOLUME_TYPE_MAP = {
+static inline const std::unordered_map<DeviceType, DeviceVolumeType> DEVICE_TYPE_TO_DEVICE_VOLUME_TYPE_MAP = {
     {DEVICE_TYPE_EARPIECE, EARPIECE_VOLUME_TYPE},
     {DEVICE_TYPE_SPEAKER, SPEAKER_VOLUME_TYPE},
     {DEVICE_TYPE_WIRED_HEADSET, HEADSET_VOLUME_TYPE}
@@ -75,33 +79,37 @@ class AudioVolumeUtils {
 public:
     static AudioVolumeUtils &GetInstance();
 
-    bool LoadConfig();
+    void Init();
 
-    int32_t GetDefaultVolumeLevel(const std::shared_ptr<AudioDeviceDescriptor> &desc, AudioStreamType streamType);
-    void GetDefaultVolumeLevelFromConfig(const std::shared_ptr<AudioDeviceDescriptor> &desc,
+    int32_t GetDefaultVolumeLevel(std::shared_ptr<AudioDeviceDescriptor> desc, AudioStreamType streamType);
+    void GetDefaultVolumeLevelFromConfig(std::shared_ptr<AudioDeviceDescriptor> desc,
         AudioStreamType streamType, int32_t &volumeLevel);
-    void GetDefaultVolumeLevelForDPsDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc,
+    void GetDefaultVolumeLevelForDPsDevice(std::shared_ptr<AudioDeviceDescriptor> desc,
         AudioStreamType streamType, int32_t &volumeLevel);
-    void GetDefaultVolumeLevelForDistributedDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc,
+    void GetDefaultVolumeLevelForDistributedDevice(std::shared_ptr<AudioDeviceDescriptor> desc,
         AudioStreamType streamType, int32_t &volumeLevel);
-    void GetDefaultVolumeLevelForHearingAidDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc,
-        AudioStreamType streamType, int32_t &volumeLevel);
-    
-    int32_t GetMaxVolumeLevel(const std::shared_ptr<AudioDeviceDescriptor> &desc, AudioStreamType streamType);
-    void GetMaxVolumeLevelFromConfig(const std::shared_ptr<AudioDeviceDescriptor> &desc,
+    void GetDefaultVolumeLevelForHearingAidDevice(std::shared_ptr<AudioDeviceDescriptor> desc,
         AudioStreamType streamType, int32_t &volumeLevel);
     
-    int32_t GetMinVolumeLevel(const std::shared_ptr<AudioDeviceDescriptor> &desc, AudioStreamType streamType);
-    void GetMinVolumeLevelFromConfig(const std::shared_ptr<AudioDeviceDescriptor> &desc,
+    int32_t GetMaxVolumeLevel(std::shared_ptr<AudioDeviceDescriptor> desc, AudioStreamType streamType);
+    void GetMaxVolumeLevelFromConfig(std::shared_ptr<AudioDeviceDescriptor> desc,
         AudioStreamType streamType, int32_t &volumeLevel);
     
-    bool IsDistributedDevice(const std::shared_ptr<AudioDeviceDescriptor> &desc);
-    bool IsDeviceWithSafeVolume(const std::shared_ptr<AudioDeviceDescriptor> &desc);
+    int32_t GetMinVolumeLevel(std::shared_ptr<AudioDeviceDescriptor> desc, AudioStreamType streamType);
+    void GetMinVolumeLevelFromConfig(std::shared_ptr<AudioDeviceDescriptor> desc,
+        AudioStreamType streamType, int32_t &volumeLevel);
+    
+    bool IsDistributedDevice(std::shared_ptr<AudioDeviceDescriptor> desc);
+    bool IsDeviceWithSafeVolume(std::shared_ptr<AudioDeviceDescriptor> desc);
 
 private:
     AudioVolumeUtils() {};
     ~AudioVolumeUtils() {};
+
+    bool LoadConfig();
+
     std::map<AudioVolumeType, std::shared_ptr<StreamVolumeInfo>> streamVolumeInfos_;
+    std::mutex streamVolumeInfosMutex_;
 };
 }
 }

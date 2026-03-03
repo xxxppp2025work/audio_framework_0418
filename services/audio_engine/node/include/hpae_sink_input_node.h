@@ -57,14 +57,15 @@ public:
     void SetSpeed(float speed);
     float GetSpeed();
     uint64_t GetLatency();
-
+    bool IsDrain();
     bool QueryUnderrun();
+    int32_t OnStreamInfoChange(bool needata = true);
+    void NotifyOffloadHdiPos(const std::pair<uint64_t, TimePoint> &hdiPos);
 
     bool isConnected_ = false;
     HpaeProcessorType connectedProcessorType_ = HPAE_SCENE_UNCONNECTED;
 private:
     int32_t GetDataFromSharedBuffer();
-    int32_t OnStreamInfoChange(bool needata = true);
     void CheckAndDestroyHistoryBuffer();
     bool ReadToAudioBuffer(int32_t &ret);
     void UpdateDataFlag(HpaeNodeInfo &nodeInfo);

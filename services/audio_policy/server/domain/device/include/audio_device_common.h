@@ -26,7 +26,6 @@
 #include "singleton.h"
 #include "audio_group_handle.h"
 #include "audio_ec_info.h"
-#include "audio_manager_base.h"
 #include "audio_module_info.h"
 #include "audio_router_center.h"
 #include "audio_policy_manager_factory.h"
@@ -47,9 +46,9 @@
 #include "audio_scene_manager.h"
 #include "audio_offload_stream.h"
 #include "audio_volume_manager.h"
-#include "audio_ec_manager.h"
 #include "audio_adapter_manager.h"
-
+#include "audio_pipe_manager.h"
+#include "audio_usr_select_manager.h"
 namespace OHOS {
 namespace AudioStandard {
 
@@ -82,22 +81,9 @@ public:
         std::vector<std::shared_ptr<AudioDeviceDescriptor>>& descForCb);
     void UpdateConnectedDevicesWhenDisconnecting(const AudioDeviceDescriptor& updatedDesc,
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descForCb, bool updateVolume = true);
-    void UpdateDualToneState(const bool &enable, const int32_t &sessionId);
-    void FetchOutputDevice(std::vector<std::shared_ptr<AudioRendererChangeInfo>> &rendererChangeInfos,
-        const AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReason::UNKNOWN);
-    void FetchInputDevice(std::vector<std::shared_ptr<AudioCapturerChangeInfo>> &capturerChangeInfos,
-        const AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReason::UNKNOWN);
-    void MoveToNewOutputDevice(std::shared_ptr<AudioRendererChangeInfo> &rendererChangeInfo,
-        std::vector<std::shared_ptr<AudioDeviceDescriptor>> &outputDevices,
-        std::vector<SinkInput> sinkInputs,
-        const AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReason::UNKNOWN);
-    void MoveToNewInputDevice(std::shared_ptr<AudioCapturerChangeInfo> &capturerChangeInfo,
-        std::shared_ptr<AudioDeviceDescriptor> &inputDevice);
+    void ClearPreferredDevices(const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descForCb);
     DeviceType GetSpatialDeviceType(const std::string& macAddress);
 
-    int32_t ActivateA2dpDevice(std::shared_ptr<AudioDeviceDescriptor> &desc,
-        std::vector<std::shared_ptr<AudioRendererChangeInfo>> &rendererChangeInfos,
-        const AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReason::UNKNOWN);
     bool IsRendererStreamRunning(std::shared_ptr<AudioRendererChangeInfo> &rendererChangeInfo);
 
     int32_t MoveToLocalOutputDevice(std::vector<SinkInput> sinkInputIds,
@@ -111,6 +97,7 @@ public:
     void ClientDiedDisconnectScoNormal();
     void ClientDiedDisconnectScoRecognition();
     int32_t SetVirtualCall(pid_t uid, const bool isVirtual);
+    bool GetVirtualCall(pid_t uid);
     void NotifyDistributedOutputChange(const AudioDeviceDescriptor &deviceDesc);
 private:
     AudioDeviceCommon() : audioPolicyManager_(AudioPolicyManagerFactory::GetAudioPolicyManager()),
@@ -127,10 +114,11 @@ private:
         audioRouteMap_(AudioRouteMap::GetInstance()),
         audioConnectedDevice_(AudioConnectedDevice::GetInstance()),
         audioMicrophoneDescriptor_(AudioMicrophoneDescriptor::GetInstance()),
-        audioEcManager_(AudioEcManager::GetInstance()),
         audioOffloadStream_(AudioOffloadStream::GetInstance()),
         audioA2dpOffloadFlag_(AudioA2dpOffloadFlag::GetInstance()),
-        audioA2dpDevice_(AudioA2dpDevice::GetInstance()) {}
+        audioA2dpDevice_(AudioA2dpDevice::GetInstance()),
+        pipeManager_(AudioPipeManager::GetPipeManager()),
+        audioUsrSelectManager_(AudioUsrSelectManager::GetAudioUsrSelectManager()) {}
     ~AudioDeviceCommon() {}
 
     void UpdateConnectedDevicesWhenConnectingForOutputDevice(const AudioDeviceDescriptor &updatedDesc,
@@ -138,22 +126,10 @@ private:
     void UpdateConnectedDevicesWhenConnectingForInputDevice(const AudioDeviceDescriptor &updatedDesc,
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descForCb);
 
-    void MuteOtherSink(const std::string &sinkName, int64_t muteTime);
-    void MuteSinkPort(const std::string &oldSinkName, const std::string &newSinkName,
-        AudioStreamDeviceChangeReasonExt reason);
-    void MuteSinkPortLogic(const std::string &oldSinkName, const std::string &newSinkName,
-        AudioStreamDeviceChangeReasonExt reason);
-
-    void UpdateRoute(shared_ptr<AudioRendererChangeInfo> &rendererChangeInfo,
-        std::vector<std::shared_ptr<AudioDeviceDescriptor>> &outputDevices);
-    bool SelectRingerOrAlarmDevices(const vector<std::shared_ptr<AudioDeviceDescriptor>> &descs,
-        const std::shared_ptr<AudioRendererChangeInfo> &rendererChangeInfo);
     bool IsSameDevice(std::shared_ptr<AudioDeviceDescriptor> &desc, AudioDeviceDescriptor &deviceInfo);
     bool IsSameDevice(std::shared_ptr<AudioDeviceDescriptor> &desc, const AudioDeviceDescriptor &deviceDesc);
     void RemoveOfflineDevice(const AudioDeviceDescriptor& updatedDesc);
     bool IsDeviceConnected(std::shared_ptr<AudioDeviceDescriptor> &audioDeviceDescriptors) const;
-    int32_t HandleDeviceChangeForFetchInputDevice(std::shared_ptr<AudioDeviceDescriptor> &desc,
-        std::shared_ptr<AudioCapturerChangeInfo> &capturerChangeInfo);
     bool IsFastFromA2dpToA2dp(const std::shared_ptr<AudioDeviceDescriptor> &desc,
         const std::shared_ptr<AudioRendererChangeInfo> &rendererChangeInfo,
         const AudioStreamDeviceChangeReasonExt reason);
@@ -161,13 +137,6 @@ private:
         const AudioStreamDeviceChangeReason reason);
     std::vector<SourceOutput> FilterSourceOutputs(int32_t sessionId);
     bool IsRingerOrAlarmerDualDevicesRange(const InternalDeviceType &deviceType);
-
-    int32_t MoveToLocalInputDevice(std::vector<SourceOutput> sourceOutputIds,
-        std::shared_ptr<AudioDeviceDescriptor> localDeviceDescriptor);
-    int32_t MoveToRemoteInputDevice(std::vector<SourceOutput> sourceOutputIds,
-        std::shared_ptr<AudioDeviceDescriptor> remoteDeviceDescriptor);
-    int32_t MoveToRemoteOutputDevice(std::vector<SinkInput> sinkInputIds,
-        std::shared_ptr<AudioDeviceDescriptor> remoteDeviceDescriptor);
 
     void CheckAndNotifyUserSelectedDevice(const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor);
     int32_t OpenRemoteAudioDevice(std::string networkId, DeviceRole deviceRole, DeviceType deviceType,
@@ -180,64 +149,20 @@ private:
     int32_t ReloadA2dpAudioPort(AudioModuleInfo &moduleInfo, DeviceType deviceType,
         const AudioStreamInfo& audioStreamInfo, std::string networkID, std::string sinkName,
         SourceType sourceType);
-    int32_t SwitchActiveA2dpDevice(const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor);
     int32_t RingToneVoiceControl(const InternalDeviceType &deviceType);
     void ClearRingMuteWhenCallStart(bool pre, bool after);
+    bool NeedClearPreferredMediaRenderer(const std::shared_ptr<AudioDeviceDescriptor> &preferred,
+        const std::shared_ptr<AudioDeviceDescriptor> &updated,
+        const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &fetched, const DeviceUsage usage) const;
+    bool NeedUpdatePreferredDevice(const AudioDeviceDescriptor &desc);
 
     // fetchOutput
-    void FetchOutputEnd(const bool isUpdateActiveDevice, const int32_t runningStreamCount,
-        const AudioStreamDeviceChangeReason reason);
-    void FetchOutputDeviceWhenNoRunningStream(const AudioStreamDeviceChangeReason reason);
-    void SetDeviceConnectedFlagWhenFetchOutputDevice();
-    int32_t HandleDeviceChangeForFetchOutputDevice(std::shared_ptr<AudioDeviceDescriptor> &desc,
-        std::shared_ptr<AudioRendererChangeInfo> &rendererChangeInfo, const AudioStreamDeviceChangeReason reason);
-    void MuteSinkPortForSwitchDevice(std::shared_ptr<AudioRendererChangeInfo>& rendererChangeInfo,
-        std::vector<std::shared_ptr<AudioDeviceDescriptor>>& outputDevices,
-        const AudioStreamDeviceChangeReasonExt reason);
-    void MuteSinkForSwitchGeneralDevice(std::shared_ptr<AudioRendererChangeInfo>& rendererChangeInfo,
-        std::vector<std::shared_ptr<AudioDeviceDescriptor>>& outputDevices,
-        const AudioStreamDeviceChangeReasonExt reason);
-    void MuteSinkForSwitchBluetoothDevice(std::shared_ptr<AudioRendererChangeInfo>& rendererChangeInfo,
-        std::vector<std::shared_ptr<AudioDeviceDescriptor>>& outputDevices,
-        const AudioStreamDeviceChangeReasonExt reason);
-    int32_t ActivateA2dpDeviceWhenDescEnabled(shared_ptr<AudioDeviceDescriptor> &desc,
-        vector<shared_ptr<AudioRendererChangeInfo>> &rendererChangeInfos,
-        const AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReason::UNKNOWN);
-    int32_t HandleScoOutputDeviceFetched(std::shared_ptr<AudioDeviceDescriptor> &desc,
-        std::vector<std::shared_ptr<AudioRendererChangeInfo>> &rendererChangeInfos,
-        const AudioStreamDeviceChangeReasonExt reason = AudioStreamDeviceChangeReason::UNKNOWN);
-    bool NotifyRecreateRendererStream(std::shared_ptr<AudioDeviceDescriptor> &desc,
-        const std::shared_ptr<AudioRendererChangeInfo> &rendererChangeInfo,
-        const AudioStreamDeviceChangeReasonExt reason);
-    bool NeedRehandleA2DPDevice(std::shared_ptr<AudioDeviceDescriptor> &desc);
-    void SetVoiceCallMuteForSwitchDevice();
     bool HasLowLatencyCapability(DeviceType deviceType, bool isRemote);
     vector<std::shared_ptr<AudioDeviceDescriptor>> GetDeviceDescriptorInner(
         std::shared_ptr<AudioRendererChangeInfo> &rendererChangeInfo);
     bool IsRingDualToneOnPrimarySpeaker(const vector<std::shared_ptr<AudioDeviceDescriptor>> &descs,
         const int32_t sessionId);
     bool IsRingOverPlayback(AudioMode &mode, RendererState rendererState);
-    bool IsDualStreamWhenRingDual(AudioStreamType streamType);
-
-    // fetchInput
-    void FetchInputDeviceInner(std::vector<std::shared_ptr<AudioCapturerChangeInfo>> &capturerChangeInfos,
-        const AudioStreamDeviceChangeReasonExt reason, bool& needUpdateActiveDevice, bool& isUpdateActiveDevice,
-        int32_t& runningStreamCount);
-    void FetchInputEnd(const bool isUpdateActiveDevice, const int32_t runningStreamCount);
-    void FetchInputDeviceWhenNoRunningStream();
-    void HandleBluetoothInputDeviceFetched(std::shared_ptr<AudioDeviceDescriptor> &desc,
-        std::vector<std::shared_ptr<AudioCapturerChangeInfo>> &capturerChangeInfos, SourceType sourceType);
-    bool NotifyRecreateCapturerStream(bool isUpdateActiveDevice,
-        const std::shared_ptr<AudioCapturerChangeInfo> &capturerChangeInfo,
-        const AudioStreamDeviceChangeReasonExt reason);
-    void BluetoothScoFetch(std::shared_ptr<AudioDeviceDescriptor> &desc,
-        std::vector<std::shared_ptr<AudioCapturerChangeInfo>> &capturerChangeInfos, SourceType sourceType);
-    void HandleA2dpInputDeviceFetched(std::shared_ptr<AudioDeviceDescriptor> &desc, SourceType sourceType);
-    void TriggerRecreateCapturerStreamCallback(const std::shared_ptr<AudioCapturerChangeInfo> &capturerChangeInfo,
-        int32_t streamFlag, const AudioStreamDeviceChangeReasonExt reason);
-    int32_t HandleScoInputDeviceFetched(std::shared_ptr<AudioDeviceDescriptor> &desc,
-        std::vector<std::shared_ptr<AudioCapturerChangeInfo>> &capturerChangeInfos);
-    void SetHeadsetUnpluggedToSpkOrEpFlag(DeviceType oldDeviceType, DeviceType newDeviceType);
 
 private:
     std::unordered_map<std::string, DeviceType> spatialDeviceMap_;
@@ -265,12 +190,12 @@ private:
     AudioRouteMap& audioRouteMap_;
     AudioConnectedDevice& audioConnectedDevice_;
     AudioMicrophoneDescriptor& audioMicrophoneDescriptor_;
-    AudioEcManager& audioEcManager_;
     AudioOffloadStream& audioOffloadStream_;
     AudioA2dpOffloadFlag& audioA2dpOffloadFlag_;
     AudioA2dpDevice& audioA2dpDevice_;
-
+    std::shared_ptr<AudioPipeManager> pipeManager_;
     std::shared_ptr<AudioPolicyServerHandler> audioPolicyServerHandler_ = nullptr;
+    AudioUsrSelectManager& audioUsrSelectManager_;
 };
 
 }

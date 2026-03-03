@@ -25,6 +25,8 @@
 #include "audio_bluetooth_manager.h"
 #include "audio_adapter_manager.h"
 #include "audio_device_status.h"
+#include "audio_pipe_manager.h"
+#include "audio_zone_service.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B87
@@ -97,6 +99,20 @@ void AudioDeviceManager::OnXmlParsingCompleted(
     }
 }
 
+bool AudioDeviceManager::CheckNearlinkInHQRecordingSupport(
+    const shared_ptr<AudioDeviceDescriptor> &devDesc, DeviceRole devRole, DeviceUsage devUsage)
+{
+    if (devDesc->deviceType_ == DEVICE_TYPE_NEARLINK_IN &&
+        devRole == INPUT_DEVICE &&
+        devUsage == MEDIA) {
+        if (!devDesc->highQualityRecordingSupported_) {
+            AUDIO_INFO_LOG("Nearlink In device not support HQ recording.");
+            return false;
+        }
+    }
+    return true;
+}
+
 bool AudioDeviceManager::DeviceAttrMatch(const shared_ptr<AudioDeviceDescriptor> &devDesc,
     AudioDevicePrivacyType privacyType, DeviceRole devRole, DeviceUsage devUsage)
 {
@@ -119,6 +135,9 @@ bool AudioDeviceManager::DeviceAttrMatch(const shared_ptr<AudioDeviceDescriptor>
         AUDIO_INFO_LOG("bluetooth sco not support in media output scene");
         return false;
     }
+
+    CHECK_AND_RETURN_RET_LOG(CheckNearlinkInHQRecordingSupport(devDesc, devRole, devUsage),
+        false, "Nearlink In device not support HQ recording.");
 
     for (auto &devInfo : deviceList) {
         if ((devInfo.deviceType == devDesc->deviceType_) &&
@@ -170,7 +189,7 @@ void AudioDeviceManager::FillArrayWhenDeviceAttrMatch(const shared_ptr<AudioDevi
     std::lock_guard<std::mutex> lock(descArrayMutex_);
     bool result = DeviceAttrMatch(devDesc, privacyType, devRole, devUsage);
     if (result) {
-        descArray.push_back(devDesc);
+        descArray.push_back(make_shared<AudioDeviceDescriptor>(*devDesc));
         AUDIO_WARNING_LOG("Add to %{public}s list, and then %{public}s",
             logName.c_str(), AudioPolicyUtils::GetInstance().GetDevicesStr(descArray).c_str());
     }
@@ -231,6 +250,10 @@ void AudioDeviceManager::MakePairedDefaultDeviceDescriptor(const shared_ptr<Audi
     if (it != connectedDevices_.end()) {
         MakePairedDefaultDeviceImpl(devDesc, *it);
     }
+
+    if (!AudioPipeManager::GetPipeManager()->HasPrimarySink()) {
+        MakePairedDPDeviceDescriptor(devDesc, devRole);
+    }
 }
 
 void AudioDeviceManager::MakePairedDefaultDeviceImpl(const shared_ptr<AudioDeviceDescriptor> &devDesc,
@@ -254,6 +277,44 @@ void AudioDeviceManager::MakePairedDefaultDeviceImpl(const shared_ptr<AudioDevic
         }
         if (speaker_->networkId_ == devDesc->networkId_) {
             speaker_->pairDeviceDescriptor_ = devDesc;
+        }
+        connectedDesc->pairDeviceDescriptor_ = devDesc;
+    }
+}
+
+void AudioDeviceManager::MakePairedDPDeviceDescriptor(const shared_ptr<AudioDeviceDescriptor> &devDesc,
+    DeviceRole devRole)
+{
+    // DP -> MIC ; MIC -> DP
+    auto isPresent = [&devDesc, &devRole] (const shared_ptr<AudioDeviceDescriptor> &desc) {
+        if (devDesc->deviceType_ == DEVICE_TYPE_DP && devRole == INPUT_DEVICE &&
+            desc->deviceType_ == DEVICE_TYPE_MIC && desc->networkId_ == devDesc->networkId_) {
+            return true;
+        } else if (devDesc->deviceType_ == DEVICE_TYPE_MIC && devRole == OUTPUT_DEVICE &&
+            desc->deviceType_ == DEVICE_TYPE_DP && desc->networkId_ == devDesc->networkId_) {
+            return true;
+        }
+        return false;
+    };
+
+    auto it = find_if(connectedDevices_.begin(), connectedDevices_.end(), isPresent);
+    if (it != connectedDevices_.end()) {
+        MakePairedDPDeviceImpl(devDesc, *it);
+    }
+}
+
+void AudioDeviceManager::MakePairedDPDeviceImpl(const shared_ptr<AudioDeviceDescriptor> &devDesc,
+    const shared_ptr<AudioDeviceDescriptor> &connectedDesc)
+{
+    devDesc->pairDeviceDescriptor_ = connectedDesc;
+    if (devDesc->deviceType_ == DEVICE_TYPE_DP && defalutMic_ != NULL) {
+        if (defalutMic_->networkId_ == devDesc->networkId_) {
+            defalutMic_->pairDeviceDescriptor_ = devDesc;
+        }
+        connectedDesc->pairDeviceDescriptor_ = devDesc;
+    } else if (devDesc->deviceType_ == DEVICE_TYPE_MIC && defalutMic_ != NULL) {
+        if (defalutMic_->networkId_ == connectedDesc->networkId_) {
+            defalutMic_->pairDeviceDescriptor_ = connectedDesc;
         }
         connectedDesc->pairDeviceDescriptor_ = devDesc;
     }
@@ -324,6 +385,7 @@ bool AudioDeviceManager::IsConnectedDevices(const std::shared_ptr<AudioDeviceDes
             desc->networkId_ == devDesc->networkId_ &&
             desc->macAddress_ == devDesc->macAddress_;
     };
+    std::lock_guard<std::mutex> currentActiveDevicesLock(currentActiveDevicesMutex_);
     bool isConnectedDevice = false;
     auto itr = find_if(connectedDevices_.begin(), connectedDevices_.end(), isPresent);
     if (itr != connectedDevices_.end()) {
@@ -389,11 +451,15 @@ bool AudioDeviceManager::IsVirtualDevicesExist(const std::shared_ptr<AudioDevice
 void AudioDeviceManager::AddDefaultDevices(const std::shared_ptr<AudioDeviceDescriptor> &devDesc)
 {
     DeviceType devType = devDesc->deviceType_;
+    bool defaultMicCondition = devType == DEVICE_TYPE_MIC;
+#ifdef MULTI_BUS_ENABLE
+    defaultMicCondition = defaultMicCondition && devDesc->macAddress_.empty();
+#endif
     if (devType == DEVICE_TYPE_EARPIECE) {
         earpiece_ = devDesc;
     } else if (devType == DEVICE_TYPE_SPEAKER) {
         speaker_ = devDesc;
-    } else if (devType == DEVICE_TYPE_MIC) {
+    } else if (defaultMicCondition) {
         defalutMic_ = devDesc;
     }
 }
@@ -464,6 +530,9 @@ bool AudioDeviceManager::UpdateExistDeviceDescriptor(const std::shared_ptr<Audio
             descriptor->networkId_ == deviceDescriptor->networkId_ &&
             descriptor->deviceRole_ == deviceDescriptor->deviceRole_) {
             switch (descriptor->deviceType_) {
+#ifdef MULTI_BUS_ENABLE
+                case DEVICE_TYPE_MIC:
+#endif
                 case DEVICE_TYPE_USB_HEADSET:
                 case DEVICE_TYPE_USB_ARM_HEADSET:
                 case DEVICE_TYPE_BLUETOOTH_A2DP:
@@ -781,6 +850,7 @@ shared_ptr<AudioDeviceDescriptor> AudioDeviceManager::GetCaptureDefaultDevice()
 
 shared_ptr<AudioDeviceDescriptor> AudioDeviceManager::FindConnectedDeviceById(const int32_t deviceId)
 {
+    std::lock_guard<std::mutex> currentActiveDevicesLock(currentActiveDevicesMutex_);
     auto it = std::find_if(connectedDevices_.cbegin(), connectedDevices_.cend(), [deviceId](auto &item) {
         return item->deviceId_ == deviceId;
     });
@@ -795,7 +865,7 @@ shared_ptr<AudioDeviceDescriptor> AudioDeviceManager::GetActiveScoDevice(std::st
             "Device is nullptr");
         if (dev->deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO && dev->macAddress_ == scoMac
             && dev->deviceRole_ == role) {
-            return dev;
+            return make_shared<AudioDeviceDescriptor>(*dev);
         }
     }
     return make_shared<AudioDeviceDescriptor>();
@@ -856,7 +926,7 @@ std::shared_ptr<AudioDeviceDescriptor> AudioDeviceManager::GetExistedDevice(
     std::lock_guard<std::mutex> currentActiveDevicesLock(currentActiveDevicesMutex_);
     for (const auto &dev : connectedDevices_) {
         if (dev->IsSameDeviceInfo(*device)) {
-            return make_shared<AudioDeviceDescriptor>(dev);
+            return make_shared<AudioDeviceDescriptor>(*dev);
         }
     }
     return make_shared<AudioDeviceDescriptor>();
@@ -943,8 +1013,8 @@ void AudioDeviceManager::GetRemoteAvailableDevicesByUsage(AudioDeviceUsage usage
 
 VolumeBehavior AudioDeviceManager::GetDeviceVolumeBehavior(const std::string &networkId, DeviceType deviceType)
 {
-    AUDIO_INFO_LOG("GetDeviceVolumeBehavior: networkId [%{public}s], deviceType [%{public}d]",
-        networkId.c_str(), deviceType);
+    AUDIO_INFO_LOG("deviceType [%{public}d]", deviceType);
+    std::lock_guard<std::mutex> currentActiveDevicesLock(currentActiveDevicesMutex_);
     VolumeBehavior volumeBehavior;
     for (auto &desc : connectedDevices_) {
         if (desc->deviceType_ != deviceType || desc->networkId_ != networkId) {
@@ -976,7 +1046,10 @@ int32_t AudioDeviceManager::SetDeviceVolumeBehavior(const std::string &networkId
             continue;
         }
         // Find the target device.
-        desc->volumeBehavior_ = volumeBehavior;
+        // only update target info.
+        desc->volumeBehavior_.isReady = volumeBehavior.isReady;
+        desc->volumeBehavior_.isVolumeControlDisabled = volumeBehavior.isVolumeControlDisabled;
+        desc->volumeBehavior_.databaseVolumeName = volumeBehavior.databaseVolumeName;
         AUDIO_INFO_LOG("isVolumeControlDisabled [%{public}d], databaseVolumeName [%{public}s]",
             volumeBehavior.isVolumeControlDisabled, volumeBehavior.databaseVolumeName.c_str());
         AudioAdapterManager::GetInstance().UpdateVolumeWhenDeviceConnect(desc);
@@ -1073,7 +1146,7 @@ std::vector<shared_ptr<AudioDeviceDescriptor>> AudioDeviceManager::GetConnectedD
         if (std::find(types.begin(), types.end(), desc->deviceType_) != types.end() &&
             desc->deviceRole_ == role &&
             desc->connectState_ != VIRTUAL_CONNECTED) {
-            audioDeviceDescriptors.push_back(make_shared<AudioDeviceDescriptor>(desc));
+            audioDeviceDescriptors.push_back(make_shared<AudioDeviceDescriptor>(*desc));
         }
     }
     return audioDeviceDescriptors;
@@ -1085,7 +1158,7 @@ std::vector<shared_ptr<AudioDeviceDescriptor>> AudioDeviceManager::GetConnectedD
 
     std::lock_guard<std::mutex> currentActiveDevicesLock(currentActiveDevicesMutex_);
     for (const auto &desc : connectedDevices_) {
-        audioDeviceDescriptors.push_back(make_shared<AudioDeviceDescriptor>(desc));
+        audioDeviceDescriptors.push_back(make_shared<AudioDeviceDescriptor>(*desc));
     }
     return audioDeviceDescriptors;
 }
@@ -1139,6 +1212,36 @@ AudioStreamDeviceChangeReasonExt AudioDeviceManager::UpdateDevicesListInfo(
     return reason;
 }
 
+void AudioDeviceManager::UpdateDeviceConnectTimestamp(AudioDeviceDescriptor &desc)
+{
+    if (desc.deviceCategory_ == BT_GLASSES) {
+        ++desc.glassesWearCount_;
+        AUDIO_INFO_LOG("glasses wear count: %{public}u", desc.glassesWearCount_);
+        if (desc.glassesWearCount_ < AudioDeviceDescriptor::WEAR_AGAIN) {
+            desc.connectTimeStamp_ = GetCurrentTimeMS();
+        } else {
+            desc.connectTimeStamp_ = GetCurrentTimeMS() - AudioDeviceDescriptor::TEN_YEARS_MS;
+        }
+    } else {
+        desc.connectTimeStamp_ = GetCurrentTimeMS();
+    }
+}
+
+bool AudioDeviceManager::TriggerDeviceInfoUpdatedCallback(AudioDeviceDescriptor &desc,
+    std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descForCb)
+{
+    if (desc.glassesWearCount_ == AudioDeviceDescriptor::WEAR_FIRST && desc.deviceCategory_ == BT_UNWEAR_HEADPHONE) {
+        return false;
+    }
+
+    if (desc.glassesWearCount_ < AudioDeviceDescriptor::WEAR_AGAIN) {
+        AudioDeviceStatus::GetInstance().TriggerDeviceInfoUpdatedCallback(descForCb);
+        return true;
+    }
+
+    return false;
+}
+
 bool AudioDeviceManager::UpdateDeviceCategory(const std::shared_ptr<AudioDeviceDescriptor> &devDesc)
 {
     bool updateFlag = false;
@@ -1155,10 +1258,11 @@ bool AudioDeviceManager::UpdateDeviceCategory(const std::shared_ptr<AudioDeviceD
                 RemoveBtFromOtherList(devDesc);
             } else {
                 // Update connectTimeStamp_ when wearing headphones that support wear detection
-                desc->connectTimeStamp_ = GetCurrentTimeMS();
+                UpdateDeviceConnectTimestamp(*desc);
                 AddBtToOtherList(desc);
             }
-            AudioDeviceStatus::GetInstance().TriggerDeviceInfoUpdatedCallback(descForCb);
+
+            TriggerDeviceInfoUpdatedCallback(*desc, descForCb);
         }
         updateFlag = true;
     }
@@ -1404,6 +1508,7 @@ bool AudioDeviceManager::IsVirtualConnectedDevice(const std::shared_ptr<AudioDev
             && desc->networkId_ == selectedDesc->networkId_
             && desc->macAddress_ == selectedDesc->macAddress_;
     };
+    std::lock_guard<std::mutex> currentActiveDevicesLock(currentActiveDevicesMutex_);
     bool isVirtualDevice = false;
     auto itr = std::find_if(connectedDevices_.begin(), connectedDevices_.end(), isVirtual);
     if (itr != connectedDevices_.end()) {
@@ -1423,6 +1528,7 @@ int32_t AudioDeviceManager::UpdateDeviceDescDeviceId(std::shared_ptr<AudioDevice
             && desc->networkId_ == deviceDescriptor->networkId_
             && desc->macAddress_ == deviceDescriptor->macAddress_;
     };
+    std::lock_guard<std::mutex> currentActiveDevicesLock(currentActiveDevicesMutex_);
     auto itr = std::find_if(connectedDevices_.begin(), connectedDevices_.end(), isPresent);
     CHECK_AND_RETURN_RET_LOG(itr != connectedDevices_.end(), ERROR, "Device not found");
     deviceDescriptor->deviceId_ = (*itr)->deviceId_;
@@ -1624,6 +1730,7 @@ shared_ptr<AudioDeviceDescriptor> AudioDeviceManager::GetSelectedCaptureDevice(c
     if (sessionID == 0 || !selectedInputDeviceInfo_.count(sessionID)) {
         return devDesc;
     }
+    std::lock_guard<std::mutex> currentActiveDevicesLock(currentActiveDevicesMutex_);
     for (const auto &desc : connectedDevices_) {
         if (desc->deviceType_ == selectedInputDeviceInfo_[sessionID].first) {
             AUDIO_WARNING_LOG("sessionid %{public}d has selected device", sessionID);
@@ -1659,13 +1766,13 @@ shared_ptr<AudioDeviceDescriptor> AudioDeviceManager::GetOnlinePreferredInputDev
         AUDIO_WARNING_LOG("preferred input device has no mac address");
         for (const auto &dev : connectedDevices_) {
             if (dev->deviceType_ == deviceType) {
-                onlinePreferredInputDevice = dev;
+                onlinePreferredInputDevice = make_shared<AudioDeviceDescriptor>(*dev);
             }
         }
     } else {
         for (const auto &dev : connectedDevices_) {
             if (dev->deviceType_ == deviceType && dev->macAddress_ == mac) {
-                onlinePreferredInputDevice = dev;
+                onlinePreferredInputDevice = make_shared<AudioDeviceDescriptor>(*dev);
             }
         }
     }
@@ -1760,6 +1867,9 @@ bool AudioDeviceManager::ExistSameRemoteDeviceByMacAddress(std::shared_ptr<Audio
 
 int32_t AudioDeviceManager::GetDevicePriority(const std::shared_ptr<AudioDeviceDescriptor> &desc)
 {
+    if (desc->deviceType_ == DEVICE_TYPE_DP && AudioZoneService::GetInstance().CheckDeviceInAudioZone(*desc)) {
+        return PRIORITY_DISTRIBUTED;
+    }
     if (DeviceAttrMatch(desc, TYPE_PRIVACY, OUTPUT_DEVICE, ALL_USAGE)) {
         return PRIORITY_PRIVACY;
     }
@@ -1773,6 +1883,17 @@ int32_t AudioDeviceManager::GetDevicePriority(const std::shared_ptr<AudioDeviceD
         return PRIORITY_DISTRIBUTED;
     }
     return PRIORITY_BASE;
+}
+
+bool AudioDeviceManager::IsDeviceAvailable(const std::shared_ptr<AudioDeviceDescriptor> &desc)
+{
+    if (desc != nullptr && !desc->exceptionFlag_ && desc->isEnable_ &&
+        (desc->deviceType_ != DEVICE_TYPE_BLUETOOTH_SCO ||
+        desc->connectState_ != SUSPEND_CONNECTED) &&
+        desc->connectState_ != VIRTUAL_CONNECTED) {
+        return true;
+    }
+    return false;
 }
 }
 }

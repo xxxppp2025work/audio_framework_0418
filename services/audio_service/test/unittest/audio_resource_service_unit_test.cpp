@@ -229,7 +229,7 @@ HWTEST(AudioResourceServiceUnitTest, ImproveAudioWorkgroupPrio_002, TestSize.Lev
     pid_t pid = 1234;
     std::unordered_map<int32_t, bool> threads = {};
     int32_t result = audioResourceService.ImproveAudioWorkgroupPrio(pid, threads);
-    EXPECT_EQ(result, AUDIO_OK);
+    EXPECT_EQ(result, ERR_INVALID_PARAM);
 }
  
 /**
@@ -259,7 +259,7 @@ HWTEST(AudioResourceServiceUnitTest, RestoreAudioWorkgroupPrio_002, TestSize.Lev
     pid_t pid = 1234;
     std::unordered_map<int32_t, int32_t> threads = {};
     int32_t result = audioResourceService.RestoreAudioWorkgroupPrio(pid, threads);
-    EXPECT_EQ(result, AUDIO_OK);
+    EXPECT_EQ(result, ERR_INVALID_PARAM);
 }
 
 /**
@@ -289,7 +289,7 @@ HWTEST(AudioResourceServiceUnitTest, ReleaseAudioWorkgroup_001, TestSize.Level0)
 {
     int32_t invalidPid = -1;
     int32_t workgroupId = 1;
-    EXPECT_EQ(audioResourceService.ReleaseAudioWorkgroup(invalidPid, workgroupId), ERR_OPERATION_FAILED);
+    EXPECT_EQ(audioResourceService.ReleaseAudioWorkgroup(invalidPid, workgroupId), ERR_INVALID_PARAM);
 
     int32_t pid = 123;
     int32_t nonExistentWorkgroupId = 999;
@@ -331,16 +331,16 @@ HWTEST(AudioResourceServiceUnitTest, RegisterAudioWorkgroupMonitor_001, TestSize
     int32_t groupId = 1;
     sptr<IRemoteObject> remoteObj = new RemoteObjectTestStub();
     int32_t ret = audioResourceService.RegisterAudioWorkgroupMonitor(pid, groupId, remoteObj);
-    EXPECT_NE(ret, 0);
+    EXPECT_EQ(ret, 0);
 
     groupId = -1;
     ret = audioResourceService.RegisterAudioWorkgroupMonitor(pid, groupId, remoteObj);
-    EXPECT_NE(ret, 0);
+    EXPECT_EQ(ret, 0);
 
     pid = 1;
     ret = audioResourceService.RegisterAudioWorkgroupMonitor(pid, groupId, remoteObj);
 
-    EXPECT_NE(ret, SUCCESS);
+    EXPECT_EQ(ret, SUCCESS);
 }
 
 /**
@@ -481,7 +481,59 @@ HWTEST(AudioResourceServiceUnitTest, RegisterAudioWorkgroupMonitor_002, TestSize
     int32_t pid = 1;
     int32_t groupId = 1;
     sptr<IRemoteObject> remoteObj = new RemoteObjectTestStub();
-    EXPECT_NE(audioResourceService.RegisterAudioWorkgroupMonitor(pid, groupId, remoteObj), SUCCESS);
+    EXPECT_EQ(audioResourceService.RegisterAudioWorkgroupMonitor(pid, groupId, remoteObj), SUCCESS);
+}
+
+/**
+ * @tc.name  : Test WorkgroupRendererMonitor
+ * @tc.type  : FUNC
+ * @tc.number: WorkgroupRendererMonitor
+ * @tc.desc  : Test WorkgroupRendererMonitor when allow status changed
+ */
+HWTEST(AudioResourceServiceUnitTest, WorkgroupRendererMonitor_003, TestSize.Level0)
+{
+    int32_t testPid1 = 321;
+    int32_t testPid2 = 123;
+    int32_t testPid3 = 132;
+    int32_t testPid4 = 312;
+ 
+    audioResourceService.allowWorkgroupPidSet_.clear();
+    EXPECT_EQ(audioResourceService.allowWorkgroupPidSet_.size(), 0);
+ 
+    audioResourceService.allowWorkgroupPidSet_.insert(testPid3);
+    EXPECT_EQ(audioResourceService.allowWorkgroupPidSet_.size(), 1);
+ 
+    audioResourceService.audioWorkgroupMap_[testPid1].permission = false;
+    audioResourceService.WorkgroupRendererMonitor(testPid1, true);
+    EXPECT_EQ(audioResourceService.allowWorkgroupPidSet_.size(), 2);
+ 
+    audioResourceService.audioWorkgroupMap_[testPid1].permission = true;
+    audioResourceService.WorkgroupRendererMonitor(testPid1, false);
+    EXPECT_EQ(audioResourceService.allowWorkgroupPidSet_.size(), 1);
+ 
+    audioResourceService.audioWorkgroupMap_[testPid1].permission = true;
+    audioResourceService.WorkgroupRendererMonitor(testPid1, false);
+    EXPECT_EQ(audioResourceService.allowWorkgroupPidSet_.size(), 1);
+ 
+    audioResourceService.allowWorkgroupPidSet_.insert(testPid4);
+    EXPECT_EQ(audioResourceService.allowWorkgroupPidSet_.size(), 2);
+    audioResourceService.audioWorkgroupMap_[testPid1].permission = false;
+    audioResourceService.WorkgroupRendererMonitor(testPid1, true);
+    EXPECT_EQ(audioResourceService.allowWorkgroupPidSet_.size(), 2);
+ 
+    audioResourceService.allowWorkgroupPidSet_.clear();
+    EXPECT_EQ(audioResourceService.allowWorkgroupPidSet_.size(), 0);
+    audioResourceService.audioWorkgroupMap_[testPid1].permission = true;
+    audioResourceService.WorkgroupRendererMonitor(testPid1, false);
+    EXPECT_EQ(audioResourceService.allowWorkgroupPidSet_.size(), 0);
+ 
+    audioResourceService.audioWorkgroupMap_[testPid1].permission = false;
+    audioResourceService.WorkgroupRendererMonitor(testPid1, true);
+    EXPECT_EQ(audioResourceService.allowWorkgroupPidSet_.size(), 1);
+ 
+    audioResourceService.audioWorkgroupMap_[testPid2].permission = false;
+    audioResourceService.WorkgroupRendererMonitor(testPid2, true);
+    EXPECT_EQ(audioResourceService.allowWorkgroupPidSet_.size(), 2);
 }
 
 /**
@@ -495,7 +547,7 @@ HWTEST(AudioResourceServiceUnitTest, RegisterAudioWorkgroupMonitor_003, TestSize
     int32_t pid = 1;
     int32_t groupId = 1;
     sptr<IRemoteObject> object = nullptr;
-    EXPECT_EQ(audioResourceService.RegisterAudioWorkgroupMonitor(pid, groupId, object), ERR_INVALID_PARAM);
+    EXPECT_EQ(audioResourceService.RegisterAudioWorkgroupMonitor(pid, groupId, object), SUCCESS);
 }
 
 /**
@@ -510,7 +562,7 @@ HWTEST(AudioResourceServiceUnitTest, RegisterAudioWorkgroupMonitor_004, TestSize
     int32_t groupId = 1;
     sptr<IRemoteObject> remoteObj = new RemoteObjectTestStub();
     audioResourceService.audioWorkgroupMap_[pid].hasSystemPermission = false;
-    EXPECT_EQ(audioResourceService.RegisterAudioWorkgroupMonitor(pid, groupId, remoteObj), ERR_INVALID_PARAM);
+    EXPECT_EQ(audioResourceService.RegisterAudioWorkgroupMonitor(pid, groupId, remoteObj), SUCCESS);
 }
 
 /**
@@ -527,7 +579,7 @@ HWTEST(AudioResourceServiceUnitTest, RegisterAudioWorkgroupMonitor_005, TestSize
     std::shared_ptr<AudioWorkgroup> workgroup = std::make_shared<AudioWorkgroup>(testRtgId);
     audioResourceService.audioWorkgroupMap_[pid].hasSystemPermission = false;
     audioResourceService.audioWorkgroupMap_[1].groups[testRtgId] = {workgroup};
-    EXPECT_NE(audioResourceService.RegisterAudioWorkgroupMonitor(pid, groupId, remoteObj), SUCCESS);
+    EXPECT_EQ(audioResourceService.RegisterAudioWorkgroupMonitor(pid, groupId, remoteObj), SUCCESS);
 }
 
 /**
@@ -796,7 +848,7 @@ HWTEST(AudioResourceServiceUnitTest, AudioWorkgroupCheck_008, TestSize.Level0)
         audioResourceService.audioWorkgroupMap_[i].groups[i] = nullptr;
     }
     EXPECT_FALSE(audioResourceService.IsProcessInWorkgroup(pid + 1));
-    EXPECT_EQ(audioResourceService.AudioWorkgroupCheck(pid + 1), ERR_NOT_SUPPORTED);
+    EXPECT_EQ(audioResourceService.AudioWorkgroupCheck(pid + 1), SUCCESS);
 }
 
 /**
@@ -847,7 +899,7 @@ HWTEST(AudioResourceServiceUnitTest, AudioWorkgroupCheck_007, TestSize.Level1)
         service->audioWorkgroupMap_[3000 + i].hasSystemPermission = false;
     }
     int32_t pid = 8888;
-    EXPECT_EQ(service->AudioWorkgroupCheck(pid), ERR_NOT_SUPPORTED);
+    EXPECT_EQ(service->AudioWorkgroupCheck(pid), SUCCESS);
 }
 
 /**

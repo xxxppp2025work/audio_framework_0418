@@ -115,9 +115,7 @@ void HpaeInnerCapturerManager::MoveAllStreamToNewSinkInner(const std::string &si
         if (moveType == MOVE_ALL || std::find(moveIds.begin(), moveIds.end(), it.first) != moveIds.end()) {
             sinkInputs.emplace_back(it.second);
             sessionIds.emplace_back(it.first);
-            idStr.append("[");
-            idStr.append(std::to_string(it.first));
-            idStr.append("],");
+            idStr.append("[").append(std::to_string(it.first)).append("],");
         }
     }
     for (const auto &it : sessionIds) {
@@ -163,6 +161,7 @@ int32_t HpaeInnerCapturerManager::MoveStream(uint32_t sessionId, const std::stri
                 "innercapture", sinkName, "not find session node");
             return;
         }
+
         if (sinkName.empty()) {
             AUDIO_ERR_LOG("[StartMove] session:%{public}u failed,sinkName is empty", sessionId);
             TriggerCallback(MOVE_SESSION_FAILED, HPAE_STREAM_CLASS_TYPE_PLAY, sessionId, MOVE_SINGLE, sinkName);
@@ -231,15 +230,24 @@ int32_t HpaeInnerCapturerManager::DestroyStream(uint32_t sessionId)
     SendRequestInner(request, __func__);
     return SUCCESS;
 }
+
+void HpaeInnerCapturerManager::StopOuputNode()
+{
+    if (hpaeInnerCapSinkNode_  != nullptr) {
+        hpaeInnerCapSinkNode_->InnerCapturerSinkDeInit();
+        hpaeInnerCapSinkNode_->ResetAll();
+        hpaeInnerCapSinkNode_ = nullptr;
+    }
+}
  
 int32_t HpaeInnerCapturerManager::ReloadRenderManager(const HpaeSinkInfo &sinkInfo, bool isReload)
 {
-    if (IsInit()) {
-        AUDIO_INFO_LOG("deinit inner capture first.");
-        DeInit();
+    if (!IsInit()) {
+        hpaeSignalProcessThread_ = std::make_unique<HpaeSignalProcessThread>();
     }
-    hpaeSignalProcessThread_ = std::make_unique<HpaeSignalProcessThread>();
     auto request = [this, sinkInfo, isReload]() {
+        AUDIO_INFO_LOG("reload inner capture");
+        StopOuputNode();
         for (const auto &it: sinkInputNodeMap_) {
             CHECK_AND_CONTINUE_LOG(it.second != nullptr, "sessionid: %{public}u can not found in sinkInputNodeMap",
                 it.first);
@@ -263,7 +271,9 @@ int32_t HpaeInnerCapturerManager::ReloadRenderManager(const HpaeSinkInfo &sinkIn
         }
     };
     SendRequestInner(request, __func__, true);
-    hpaeSignalProcessThread_->ActivateThread(shared_from_this());
+    if (!IsInit()) {
+        hpaeSignalProcessThread_->ActivateThread(shared_from_this());
+    }
     return SUCCESS;
 }
 
@@ -282,6 +292,8 @@ int32_t HpaeInnerCapturerManager::Init(bool isReload)
 int32_t HpaeInnerCapturerManager::InitSinkInner(bool isReload)
 {
     Trace trace("HpaeInnerCapturerManager::InitSinkInner");
+    AUDIO_INFO_LOG("init devicename:%s,channel:%{public}u,rate:%{public}u", sinkInfo_.deviceName.c_str(),
+        sinkInfo_.channels, sinkInfo_.samplingRate);
     int32_t checkRet = CheckFramelen(sinkInfo_);
     if (checkRet != SUCCESS) {
         TriggerCallback(isReload ? RELOAD_AUDIO_SINK_RESULT : INIT_DEVICE_RESULT,
@@ -324,11 +336,7 @@ int32_t HpaeInnerCapturerManager::DeInit(bool isMoveDefault)
     }
     hpaeNoLockQueue_.HandleRequests();
     int32_t ret = SUCCESS;
-    if (hpaeInnerCapSinkNode_  != nullptr) {
-        ret = hpaeInnerCapSinkNode_->InnerCapturerSinkDeInit();
-        hpaeInnerCapSinkNode_->ResetAll();
-        hpaeInnerCapSinkNode_ = nullptr;
-    }
+    StopOuputNode();
     isInit_.store(false);
     if (isMoveDefault) {
         std::string sinkName = "";
@@ -648,6 +656,8 @@ void HpaeInnerCapturerManager::OnFadeDone(uint32_t sessionId)
         Trace trace("[" + std::to_string(sessionId) + "]HpaeInnerCapturerManager::OnFadeDone");
         CHECK_AND_RETURN_LOG(SafeGetMap(sinkInputNodeMap_, sessionId),
             "Fade done, not find sessionId %{public}u", sessionId);
+        CHECK_AND_RETURN_LOG(sinkInputNodeMap_[sessionId]->GetState() != HPAE_SESSION_RUNNING,
+            "no need disconnect renderer input session, %{public}u is running", sessionId);
         DisConnectRendererInputSessionInner(sessionId);
         IOperation operation = sinkInputNodeMap_[sessionId]->GetState() == HPAE_SESSION_STOPPING ?
             OPERATION_STOPPED : OPERATION_PAUSED;
@@ -756,7 +766,8 @@ void HpaeInnerCapturerManager::DeleteRendererInputNodeSession(const std::shared_
         }
         sceneTypeToProcessClusterCount_--;
         if (sceneTypeToProcessClusterCount_ == 0) {
-            HILOG_COMM_INFO("need to erase rendererSceneCluster, last stream: %{public}u", sessionId);
+            HILOG_COMM_INFO("[DeleteRendererInputNodeSession]need to erase rendererSceneCluster, "
+                "last stream: %{public}u", sessionId);
         } else {
             AUDIO_INFO_LOG("%{public}u is not last stream, no need erase rendererSceneCluster", sessionId);
         }
@@ -986,7 +997,7 @@ bool HpaeInnerCapturerManager::SetSessionFade(uint32_t sessionId, IOperation ope
     std::shared_ptr<HpaeGainNode> sessionGainNode = nullptr;
     sessionGainNode = rendererSceneClusterMap_[sceneType]->GetGainNodeById(sessionId);
     if (sessionGainNode == nullptr || !IsRunning()) {
-        AUDIO_WARNING_LOG("session %{public}d do not have gain node or sink no running", sessionId);
+        AUDIO_WARNING_LOG("session %{public}d do not have gain node!", sessionId);
         if (operation != OPERATION_STARTED) {
             HpaeSessionState state = operation == OPERATION_STOPPED ? HPAE_SESSION_STOPPED : HPAE_SESSION_PAUSED;
             SetSessionStateForRenderer(sessionId, state);

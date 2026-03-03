@@ -30,7 +30,7 @@ namespace AudioSuite {
 
 static constexpr uint32_t REQUEST_DATA_TRY_COUNTS = 3;
 static constexpr uint32_t CACHE_FRAME_DEFAULT_LEN = 3;
-static constexpr uint32_t CACHE_FRAME_SAMPLE_RATE_11025_LEN = 4;
+static constexpr uint32_t CACHE_FRAME_SAMPLE_RATE_11025_LEN = 2;
 
 AudioInputNode::AudioInputNode(AudioFormat format) : AudioNode(AudioNodeType::NODE_TYPE_INPUT, format)
 {
@@ -46,10 +46,7 @@ AudioInputNode::~AudioInputNode()
 
 int32_t AudioInputNode::Init()
 {
-    if (outputStream_ == nullptr) {
-        outputStream_ = std::make_shared<OutputPort<AudioSuitePcmBuffer*>>(GetSharedInstance());
-        CHECK_AND_RETURN_RET_LOG(outputStream_ != nullptr, ERR_INVALID_OPERATION, "Create OutputPort is null");
-    }
+    outputStream_.SetOutputPort(GetSharedInstance());
     uint32_t doubleFrame = 2;
     PcmBufferFormat inPcmFormat = GetAudioNodeInPcmFormat();
     if (GetAudioNodeFormat().rate == AudioSamplingRate::SAMPLE_RATE_11025) {
@@ -63,10 +60,6 @@ int32_t AudioInputNode::Init()
         outPcmData_.ResizePcmBuffer(inPcmFormat);
         singleRequestSize_ = inPcmData_.GetDataSize();
     }
-
-    uint32_t frames = GetAudioNodeFormat().rate == AudioSamplingRate::SAMPLE_RATE_11025 ?
-        CACHE_FRAME_SAMPLE_RATE_11025_LEN : CACHE_FRAME_DEFAULT_LEN;
-    cachedBuffer_.ResizeBuffer(outPcmData_.GetDataSize() * frames);
     return SUCCESS;
 }
 
@@ -82,7 +75,27 @@ int32_t AudioInputNode::Flush()
     cachedBuffer_.ClearBuffer();
     SetAudioNodeDataFinishedFlag(false);
     convert_.Reset();
-    outputStream_->resetResampleCfg();
+    outputStream_.ResetResampleCfg();
+    return SUCCESS;
+}
+
+int32_t AudioInputNode::InitCacheBuffer(uint32_t needDataLength)
+{
+    int32_t ret = outPcmData_.ResizePcmBuffer(outPcmData_.GetPcmBufferFormat(), needDataLength);
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ERROR, "outPcmData Failed to initialize storage.");
+    uint32_t singleRequestSize =
+        singleRequestSize_ >= outPcmData_.GetDataSize() ? singleRequestSize_ : outPcmData_.GetDataSize();
+    
+    uint32_t frames = GetAudioNodeFormat().rate == AudioSamplingRate::SAMPLE_RATE_11025
+                            ? CACHE_FRAME_SAMPLE_RATE_11025_LEN
+                            : CACHE_FRAME_DEFAULT_LEN;
+    cachedBuffer_.ResizeBuffer(singleRequestSize * frames);
+    singleRequestSize = needDataLength >= inPcmData_.GetDataDuration() ? needDataLength : inPcmData_.GetDataDuration();
+    ret = inPcmData_.ResizePcmBuffer(inPcmData_.GetPcmBufferFormat(), singleRequestSize);
+    if (GetAudioNodeFormat().rate != AudioSamplingRate::SAMPLE_RATE_11025) {
+        singleRequestSize_ = inPcmData_.GetDataSize();
+    }
+    CHECK_AND_RETURN_RET(ret == SUCCESS, ERROR, "inPcmData Failed to initialize storage.");
     return SUCCESS;
 }
 
@@ -98,14 +111,18 @@ int32_t AudioInputNode::DisConnect(const std::shared_ptr<AudioNode>& preNode)
     return ERROR;
 }
 
-std::shared_ptr<OutputPort<AudioSuitePcmBuffer*>> AudioInputNode::GetOutputPort()
+OutputPort<AudioSuitePcmBuffer*>* AudioInputNode::GetOutputPort()
 {
-    return outputStream_;
+    return &outputStream_;
 }
 
-int32_t AudioInputNode::DoProcess()
+int32_t AudioInputNode::DoProcess(uint32_t needDataLength)
 {
-    CHECK_AND_RETURN_RET(outputStream_ != nullptr, ERR_INVALID_PARAM, "outputStream is null");
+    if (nextNodeNeedDataLength_ != needDataLength) {
+        int32_t ret = InitCacheBuffer(needDataLength);
+        CHECK_AND_RETURN_RET(ret == SUCCESS, ERROR, "Failed to initialize storage.");
+        nextNodeNeedDataLength_ = needDataLength;
+    }
     CHECK_AND_RETURN_RET(GetDataFromUser() == SUCCESS, ERR_WRITE_FAILED, "Get data from user fail");
     CHECK_AND_RETURN_RET(GeneratePushBuffer() == SUCCESS, ERR_WRITE_FAILED, "Get data from buffer fail");
     return SUCCESS;
@@ -173,7 +190,7 @@ int32_t AudioInputNode::GetDataFromUser()
             CHECK_AND_RETURN_RET_LOG(ConverPcmData != nullptr, ERR_INVALID_PARAM, "convert pcm format fail");
 
             int32_t ret = cachedBuffer_.PushData(ConverPcmData->GetPcmData(), ConverPcmData->GetDataSize());
-            AUDIO_INFO_LOG("222 GetDataFromUser needSize:%{public}u, inPcmDataSize:%{public}u, times:%{public}u.",
+            AUDIO_DEBUG_LOG("GetDataFromUser needSize:%{public}u, inPcmDataSize:%{public}u, times:%{public}u.",
                 needSize, ConverPcmData->GetDataSize(), times);
 
             CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Push data to cache fail, ret = %{public}d", ret);
@@ -191,13 +208,17 @@ int32_t AudioInputNode::GetDataFromUser()
 
 int32_t AudioInputNode::GeneratePushBuffer()
 {
-    CHECK_AND_RETURN_RET_LOG(cachedBuffer_.GetSize() >= outPcmData_.GetDataSize(), ERROR, "cachedBuffer not data");
+    CHECK_AND_RETURN_RET_LOG(cachedBuffer_.GetSize() >= outPcmData_.GetDataSize(),
+        ERROR,
+        "cachedBuffer not data%{public}d",
+        cachedBuffer_.GetSize());
 
     int32_t ret = cachedBuffer_.GetData(outPcmData_.GetPcmData(), outPcmData_.GetDataSize());
+
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Get data from cachedBuffer fail");
 
     outPcmData_.SetIsFinished(GetAudioNodeDataFinishedFlag() && (cachedBuffer_.GetSize() == 0));
-    outputStream_->WriteDataToOutput(&outPcmData_);
+    outputStream_.WriteDataToOutput(&outPcmData_);
     return SUCCESS;
 }
 

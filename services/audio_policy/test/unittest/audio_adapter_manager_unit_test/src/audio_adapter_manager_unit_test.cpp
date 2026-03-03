@@ -190,6 +190,126 @@ HWTEST_F(AudioAdapterManagerUnitTest, UpdateSinkArgs_002, TestSize.Level1)
 }
 
 /**
+ * @tc.name: GetAudioSinkAttr_FormatU8_001
+ * @tc.desc: Test GetAudioSinkAttr when format is u8.
+ * @tc.type: FUNC
+ * @tc.require: #ICDC94
+ */
+HWTEST_F(AudioAdapterManagerUnitTest, GetAudioSinkAttr_FormatU8_001, TestSize.Level1)
+{
+    AudioModuleInfo info;
+    info.format = "u8";
+    AudioAdapterManager audioAdapterManager;
+    auto attr = audioAdapterManager.GetAudioSinkAttr(info);
+    EXPECT_EQ(attr.format, SAMPLE_U8);
+}
+
+/**
+ * @tc.name: GetAudioSinkAttr_FormatS16le_001
+ * @tc.desc: Test GetAudioSinkAttr when format is s16le.
+ * @tc.type: FUNC
+ * @tc.require: #ICDC94
+ */
+HWTEST_F(AudioAdapterManagerUnitTest, GetAudioSinkAttr_FormatS16le_001, TestSize.Level1)
+{
+    AudioModuleInfo info;
+    info.format = "s16le";
+    AudioAdapterManager audioAdapterManager;
+    auto attr = audioAdapterManager.GetAudioSinkAttr(info);
+    EXPECT_EQ(attr.format, SAMPLE_S16LE);
+}
+
+/**
+ * @tc.name: GetAudioSinkAttr_FormatS24le_001
+ * @tc.desc: Test GetAudioSinkAttr when format is s24le.
+ * @tc.type: FUNC
+ * @tc.require: #ICDC94
+ */
+HWTEST_F(AudioAdapterManagerUnitTest, GetAudioSinkAttr_FormatS24le_001, TestSize.Level1)
+{
+    AudioModuleInfo info;
+    info.format = "s24le";
+    AudioAdapterManager audioAdapterManager;
+    auto attr = audioAdapterManager.GetAudioSinkAttr(info);
+    EXPECT_EQ(attr.format, SAMPLE_S24LE);
+}
+
+/**
+ * @tc.name: GetAudioSinkAttr_FormatS32le_001
+ * @tc.desc: Test GetAudioSinkAttr when format is s32le.
+ * @tc.type: FUNC
+ * @tc.require: #ICDC94
+ */
+HWTEST_F(AudioAdapterManagerUnitTest, GetAudioSinkAttr_FormatS32le_001, TestSize.Level1)
+{
+    AudioModuleInfo info;
+    info.format = "s32le";
+    AudioAdapterManager audioAdapterManager;
+    auto attr = audioAdapterManager.GetAudioSinkAttr(info);
+    EXPECT_EQ(attr.format, SAMPLE_S32LE);
+}
+
+/**
+ * @tc.name: GetAudioSinkAttr_FormatS16_001
+ * @tc.desc: Test GetAudioSinkAttr when format is s16 alias.
+ * @tc.type: FUNC
+ * @tc.require: #ICDC94
+ */
+HWTEST_F(AudioAdapterManagerUnitTest, GetAudioSinkAttr_FormatS16_001, TestSize.Level1)
+{
+    AudioModuleInfo info;
+    info.format = "s16";
+    AudioAdapterManager audioAdapterManager;
+    auto attr = audioAdapterManager.GetAudioSinkAttr(info);
+    EXPECT_EQ(attr.format, SAMPLE_S16LE);
+}
+
+/**
+ * @tc.name: GetAudioSinkAttr_FormatS24_001
+ * @tc.desc: Test GetAudioSinkAttr when format is s24 alias.
+ * @tc.type: FUNC
+ * @tc.require: #ICDC94
+ */
+HWTEST_F(AudioAdapterManagerUnitTest, GetAudioSinkAttr_FormatS24_001, TestSize.Level1)
+{
+    AudioModuleInfo info;
+    info.format = "s24";
+    AudioAdapterManager audioAdapterManager;
+    auto attr = audioAdapterManager.GetAudioSinkAttr(info);
+    EXPECT_EQ(attr.format, SAMPLE_S24LE);
+}
+
+/**
+ * @tc.name: GetAudioSinkAttr_FormatS32_001
+ * @tc.desc: Test GetAudioSinkAttr when format is s32 alias.
+ * @tc.type: FUNC
+ * @tc.require: #ICDC94
+ */
+HWTEST_F(AudioAdapterManagerUnitTest, GetAudioSinkAttr_FormatS32_001, TestSize.Level1)
+{
+    AudioModuleInfo info;
+    info.format = "s32";
+    AudioAdapterManager audioAdapterManager;
+    auto attr = audioAdapterManager.GetAudioSinkAttr(info);
+    EXPECT_EQ(attr.format, SAMPLE_S32LE);
+}
+
+/**
+ * @tc.name: GetAudioSinkAttr_FormatInvalid_001
+ * @tc.desc: Test GetAudioSinkAttr when format is invalid.
+ * @tc.type: FUNC
+ * @tc.require: #ICDC94
+ */
+HWTEST_F(AudioAdapterManagerUnitTest, GetAudioSinkAttr_FormatInvalid_001, TestSize.Level1)
+{
+    AudioModuleInfo info;
+    info.format = "invalid_format";
+    AudioAdapterManager audioAdapterManager;
+    auto attr = audioAdapterManager.GetAudioSinkAttr(info);
+    EXPECT_EQ(attr.format, INVALID_WIDTH);
+}
+
+/**
  * @tc.name: Test SetSystemVolumeDegree
  * @tc.desc: SetSystemVolumeDegree_001
  * @tc.type: FUNC
@@ -451,22 +571,65 @@ HWTEST_F(AudioAdapterManagerUnitTest, SetVolumeLimit_001, TestSize.Level1)
     float volume = 0.5f;
     int32_t volumeLevel = 5;
 
+    auto desc = audioAdapterManager->audioActiveDevice_.GetDeviceForVolume(STREAM_MUSIC);
+    ASSERT_NE(desc, nullptr);
     EXPECT_EQ(audioAdapterManager->SetVolumeDb(STREAM_MUSIC), SUCCESS);
-    audioAdapterManager->DepressVolume(volume, volumeLevel, STREAM_VOICE_CALL_ASSISTANT, DEVICE_TYPE_SPEAKER);
-    audioAdapterManager->DepressVolume(volume, volumeLevel, STREAM_ULTRASONIC, DEVICE_TYPE_SPEAKER);
+    audioAdapterManager->DepressVolume(volume, volumeLevel, STREAM_VOICE_CALL_ASSISTANT, desc);
+    audioAdapterManager->DepressVolume(volume, volumeLevel, STREAM_ULTRASONIC, desc);
     audioAdapterManager->UpdateOtherStreamVolume(STREAM_VOICE_CALL);
 
     AudioSceneManager::GetInstance().SetAudioScenePre(AUDIO_SCENE_PHONE_CALL);
-    audioAdapterManager->DepressVolume(volume, volumeLevel, STREAM_MUSIC, DEVICE_TYPE_SPEAKER);
-    audioAdapterManager->DepressVolume(volume, volumeLevel, STREAM_VOICE_CALL, DEVICE_TYPE_SPEAKER);
-    audioAdapterManager->DepressVolume(volume, volumeLevel, STREAM_MUSIC, DEVICE_TYPE_SPEAKER);
+    audioAdapterManager->DepressVolume(volume, volumeLevel, STREAM_MUSIC, desc);
+    audioAdapterManager->DepressVolume(volume, volumeLevel, STREAM_VOICE_CALL, desc);
+    audioAdapterManager->DepressVolume(volume, volumeLevel, STREAM_MUSIC, desc);
     AudioSceneManager::GetInstance().SetAudioScenePre(AUDIO_SCENE_DEFAULT);
     float newLimit = audioAdapterManager->volumeLimit_.load();
     EXPECT_NE(newLimit, oldLimit);
-    audioAdapterManager->DepressVolume(volume, volumeLevel, STREAM_MUSIC, DEVICE_TYPE_SPEAKER);
+    audioAdapterManager->DepressVolume(volume, volumeLevel, STREAM_MUSIC, desc);
 
     newLimit = audioAdapterManager->volumeLimit_.load();
     EXPECT_EQ(oldLimit, newLimit);
+
+    auto info = std::make_shared<LowerVolumeInfo>();
+    ASSERT_NE(info, nullptr);
+    int32_t testDb = -6;
+    info->streamType = STREAM_MUSIC;
+    info->duckedDb = testDb;
+    audioAdapterManager->lowerVolumeInfos_[info->streamType] = info;
+    AudioSceneManager::GetInstance().SetAudioScenePre(AUDIO_SCENE_PHONE_CALL);
+    audioAdapterManager->DepressVolume(volume, volumeLevel, STREAM_MUSIC, desc);
+    AudioSceneManager::GetInstance().SetAudioScenePre(AUDIO_SCENE_DEFAULT);
+    newLimit = audioAdapterManager->volumeLimit_.load();
+    EXPECT_LT(volume, newLimit);
+}
+
+/**
+ * @tc.name: Test DepressVolume
+ * @tc.number: GetVolumeReductionRatio_001
+ * @tc.type: FUNC
+ * @tc.desc: Get Volume Reduction
+ */
+HWTEST_F(AudioAdapterManagerUnitTest, GetVolumeReductionRatio_001, TestSize.Level1)
+{
+    auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
+    ASSERT_NE(audioAdapterManager, nullptr);
+
+    auto info = std::make_shared<LowerVolumeInfo>();
+    ASSERT_NE(info, nullptr);
+    int32_t testDb = 6;
+    int32_t testDb2 = -6;
+    info->streamType = STREAM_ALARM;
+    info->duckedDb = testDb;
+
+    audioAdapterManager->lowerVolumeInfos_[STREAM_ALARM] = nullptr;
+    EXPECT_EQ(audioAdapterManager->GetVolumeReductionRatio(STREAM_ALARM), 0);
+
+    audioAdapterManager->lowerVolumeInfos_[STREAM_ALARM] = info;
+    EXPECT_EQ(audioAdapterManager->GetVolumeReductionRatio(STREAM_ALARM), 0);
+
+    info->duckedDb = testDb2;
+    audioAdapterManager->lowerVolumeInfos_[STREAM_ALARM] = info;
+    EXPECT_NE(audioAdapterManager->GetVolumeReductionRatio(STREAM_ALARM), 0);
 }
 
 /**
@@ -651,6 +814,302 @@ HWTEST_F(AudioAdapterManagerUnitTest, SetAppVolumeMutedDB_002, TestSize.Level1)
     EXPECT_EQ(res, SUCCESS);
 }
 
+/**
+ * @tc.name: Test GetSourceIdInfoAndIdType
+ * @tc.number: GetSourceIdInfoAndIdType_001
+ * @tc.type: FUNC
+ * @tc.desc: when successful execution, return success
+ */
+HWTEST_F(AudioAdapterManagerUnitTest, GetSourceIdInfoAndIdType_001, TestSize.Level1)
+{
+    auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
+    std::string idInfo;
+    HdiIdType idType = HDI_ID_TYPE_PRIMARY;
 
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->adapterName_ = "primary";
+    pipeInfo->routeFlag_ = AUDIO_INPUT_FLAG_FAST | AUDIO_INPUT_FLAG_VOIP;
+    audioAdapterManager->GetSourceIdInfoAndIdType(pipeInfo, idInfo, idType);
+    EXPECT_EQ(idType, HDI_ID_TYPE_FAST);
+    EXPECT_EQ(idInfo, HDI_ID_INFO_VOIP);
+}
+
+/**
+ * @tc.name: Test GetSourceIdInfoAndIdType
+ * @tc.number: GetSourceIdInfoAndIdType_002
+ * @tc.type: FUNC
+ * @tc.desc: when successful execution, return success
+ */
+HWTEST_F(AudioAdapterManagerUnitTest, GetSourceIdInfoAndIdType_002, TestSize.Level1)
+{
+    auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
+    std::string idInfo;
+    HdiIdType idType = HDI_ID_TYPE_PRIMARY;
+
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->adapterName_ = "primary";
+    pipeInfo->routeFlag_ = AUDIO_INPUT_FLAG_FAST;
+    audioAdapterManager->GetSourceIdInfoAndIdType(pipeInfo, idInfo, idType);
+    EXPECT_EQ(idType, HDI_ID_TYPE_FAST);
+    EXPECT_TRUE(idInfo.empty());
+}
+
+/**
+ * @tc.name: Test GetSourceIdInfoAndIdType
+ * @tc.number: GetSourceIdInfoAndIdType_003
+ * @tc.type: FUNC
+ * @tc.desc: when successful execution, return success
+ */
+HWTEST_F(AudioAdapterManagerUnitTest, GetSourceIdInfoAndIdType_003, TestSize.Level1)
+{
+    auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
+    std::string idInfo;
+    HdiIdType idType = HDI_ID_TYPE_PRIMARY;
+
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->adapterName_ = "primary";
+    pipeInfo->routeFlag_ = AUDIO_INPUT_FLAG_AI;
+    audioAdapterManager->GetSourceIdInfoAndIdType(pipeInfo, idInfo, idType);
+    EXPECT_EQ(idType, HDI_ID_TYPE_AI);
+    EXPECT_TRUE(idInfo.empty());
+}
+
+/**
+ * @tc.name: Test GetSourceIdInfoAndIdType
+ * @tc.number: GetSourceIdInfoAndIdType_004
+ * @tc.type: FUNC
+ * @tc.desc: when successful execution, return success
+ */
+HWTEST_F(AudioAdapterManagerUnitTest, GetSourceIdInfoAndIdType_004, TestSize.Level1)
+{
+    auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
+    std::string idInfo;
+    HdiIdType idType = HDI_ID_TYPE_PRIMARY;
+
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->adapterName_ = "primary";
+    pipeInfo->routeFlag_ = AUDIO_INPUT_FLAG_UNPROCESS;
+    audioAdapterManager->GetSourceIdInfoAndIdType(pipeInfo, idInfo, idType);
+    EXPECT_EQ(idType, HDI_ID_TYPE_PRIMARY);
+    EXPECT_EQ(idInfo, HDI_ID_INFO_UNPROCESS);
+}
+
+/**
+ * @tc.name: Test GetSourceIdInfoAndIdType
+ * @tc.number: GetSourceIdInfoAndIdType_005
+ * @tc.type: FUNC
+ * @tc.desc: when successful execution, return success
+ */
+HWTEST_F(AudioAdapterManagerUnitTest, GetSourceIdInfoAndIdType_005, TestSize.Level1)
+{
+    auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
+    std::string idInfo;
+    HdiIdType idType = HDI_ID_TYPE_PRIMARY;
+
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->adapterName_ = "primary";
+    pipeInfo->routeFlag_ = AUDIO_FLAG_NONE;
+    audioAdapterManager->GetSourceIdInfoAndIdType(pipeInfo, idInfo, idType);
+    EXPECT_EQ(idType, HDI_ID_TYPE_PRIMARY);
+    EXPECT_TRUE(idInfo.empty());
+}
+
+/**
+ * @tc.name: Test GetSourceIdInfoAndIdType
+ * @tc.number: GetSourceIdInfoAndIdType_006
+ * @tc.type: FUNC
+ * @tc.desc: when successful execution, return success
+ */
+HWTEST_F(AudioAdapterManagerUnitTest, GetSourceIdInfoAndIdType_006, TestSize.Level1)
+{
+    auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
+    std::string idInfo;
+    HdiIdType idType = HDI_ID_TYPE_PRIMARY;
+
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->adapterName_ = "extra";
+    pipeInfo->routeFlag_ = AUDIO_FLAG_NONE;
+    audioAdapterManager->GetSourceIdInfoAndIdType(pipeInfo, idInfo, idType);
+    EXPECT_EQ(idType, HDI_ID_TYPE_PRIMARY);
+    EXPECT_TRUE(idInfo.empty());
+}
+
+/**
+ * @tc.name: Test SetOffloadVolumeForStreamVolumeChange
+ * @tc.number: SetOffloadVolumeForStreamVolumeChange_001
+ * @tc.type: FUNC
+ * @tc.desc: when successful execution, return equ
+ */
+HWTEST_F(AudioAdapterManagerUnitTest, SetOffloadVolumeForStreamVolumeChange_001, TestSize.Level4)
+{
+    auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
+    ASSERT_NE(audioAdapterManager, nullptr);
+    int32_t sessionId = 1;
+    int32_t isMute = 1;
+    audioAdapterManager->SetStreamMute(STREAM_MUSIC, false);
+    audioAdapterManager->SetOffloadVolumeForStreamVolumeChange(sessionId);
+    isMute = audioAdapterManager->GetStreamMute(STREAM_MUSIC);
+    EXPECT_EQ(isMute, 0);
+}
+
+/**
+ * @tc.name: Test GetSourceIdInfoAndIdType
+ * @tc.number: GetSourceIdInfoAndIdType_007
+ * @tc.type: FUNC
+ * @tc.desc: when successful execution, return success
+ */
+HWTEST_F(AudioAdapterManagerUnitTest, GetSourceIdInfoAndIdType_007, TestSize.Level1)
+{
+    auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
+    std::string idInfo;
+    HdiIdType idType = HDI_ID_TYPE_PRIMARY;
+
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->adapterName_ = "primary";
+    pipeInfo->routeFlag_ = AUDIO_INPUT_FLAG_ULTRASONIC;
+    audioAdapterManager->GetSourceIdInfoAndIdType(pipeInfo, idInfo, idType);
+    EXPECT_EQ(idType, HDI_ID_TYPE_PRIMARY);
+    EXPECT_EQ(idInfo, HDI_ID_INFO_ULTRASONIC);
+}
+
+/**
+ * @tc.name: Test GetSourceIdInfoAndIdType
+ * @tc.number: GetSinkIdInfoAndIdType_001
+ * @tc.type: FUNC
+ * @tc.desc: when successful execution, return success
+ */
+HWTEST_F(AudioAdapterManagerUnitTest, GetSinkIdInfoAndIdType_001, TestSize.Level1)
+{
+    auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->adapterName_ = "usb";
+    pipeInfo->routeFlag_ = AUDIO_OUTPUT_FLAG_FAST;
+
+    std::string idInfo;
+    HdiIdType idType;
+    audioAdapterManager->GetSinkIdInfoAndIdType(pipeInfo, idInfo, idType);
+    EXPECT_EQ(idType, HDI_ID_TYPE_FAST);
+    EXPECT_EQ(idInfo, HDI_ID_INFO_USB);
+}
+
+/**
+ * @tc.name: Test GetSourceIdInfoAndIdType
+ * @tc.number: GetSinkIdInfoAndIdType_002
+ * @tc.type: FUNC
+ * @tc.desc: when successful execution, return success
+ */
+HWTEST_F(AudioAdapterManagerUnitTest, GetSinkIdInfoAndIdType_002, TestSize.Level1)
+{
+    auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->adapterName_ = "usb";
+    pipeInfo->routeFlag_ = AUDIO_FLAG_NONE;
+
+    std::string idInfo = "err";
+    HdiIdType idType;
+    audioAdapterManager->GetSinkIdInfoAndIdType(pipeInfo, idInfo, idType);
+    EXPECT_EQ(idInfo, "err");
+}
+
+
+/**
+ * @tc.name: Test GetSourceIdInfoAndIdType
+ * @tc.number: GetSinkIdInfoAndIdType_003
+ * @tc.type: FUNC
+ * @tc.desc: when successful execution, return success
+ */
+HWTEST_F(AudioAdapterManagerUnitTest, GetSinkIdInfoAndIdType_003, TestSize.Level1)
+{
+    auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->adapterName_ = "error";
+    pipeInfo->routeFlag_ = AUDIO_FLAG_NONE;
+
+    std::string idInfo = "err";
+    HdiIdType idType;
+    audioAdapterManager->GetSinkIdInfoAndIdType(pipeInfo, idInfo, idType);
+    EXPECT_EQ(idInfo, "err");
+}
+
+/**
+ * @tc.name: Test GetSourceIdInfoAndIdType
+ * @tc.number: GetSinkIdInfoAndIdType_001
+ * @tc.type: FUNC
+ * @tc.desc: when successful execution, return success
+ */
+HWTEST_F(AudioAdapterManagerUnitTest, GetSourceIdInfoAndIdType_011, TestSize.Level1)
+{
+    auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->adapterName_ = "usb";
+    pipeInfo->routeFlag_ = AUDIO_INPUT_FLAG_FAST;
+
+    std::string idInfo;
+    HdiIdType idType;
+    audioAdapterManager->GetSourceIdInfoAndIdType(pipeInfo, idInfo, idType);
+    EXPECT_EQ(idType, HDI_ID_TYPE_FAST);
+    EXPECT_EQ(idInfo, HDI_ID_INFO_USB);
+}
+
+/**
+ * @tc.name: Test GetSourceIdInfoAndIdType
+ * @tc.number: GetSourceIdInfoAndIdType_002
+ * @tc.type: FUNC
+ * @tc.desc: when successful execution, return success
+ */
+HWTEST_F(AudioAdapterManagerUnitTest, GetSourceIdInfoAndIdType_012, TestSize.Level1)
+{
+    auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->adapterName_ = "usb";
+    pipeInfo->routeFlag_ = AUDIO_FLAG_NONE;
+
+    std::string idInfo = "err";
+    HdiIdType idType;
+    audioAdapterManager->GetSourceIdInfoAndIdType(pipeInfo, idInfo, idType);
+    EXPECT_EQ(idInfo, "err");
+}
+
+
+/**
+ * @tc.name: Test GetSourceIdInfoAndIdType
+ * @tc.number: GetSourceIdInfoAndIdType_003
+ * @tc.type: FUNC
+ * @tc.desc: when successful execution, return success
+ */
+HWTEST_F(AudioAdapterManagerUnitTest, GetSourceIdInfoAndIdType_013, TestSize.Level1)
+{
+    auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->adapterName_ = "error";
+    pipeInfo->routeFlag_ = AUDIO_INPUT_FLAG_FAST;
+
+    std::string idInfo = "err";
+    HdiIdType idType;
+    audioAdapterManager->GetSourceIdInfoAndIdType(pipeInfo, idInfo, idType);
+    EXPECT_EQ(idInfo, "err");
+}
+
+/**
+ * @tc.name: Test GetSourceIdInfoAndIdType
+ * @tc.number: RedirectVolumeType
+ * @tc.type: FUNC
+ * @tc.desc: when successful execution, return success
+ */
+HWTEST_F(AudioAdapterManagerUnitTest, RedirectVolumeType, TestSize.Level1)
+{
+    auto audioAdapterManager = std::make_shared<AudioAdapterManager>();
+    std::shared_ptr<AudioStreamDescriptor> streamDescriptor = std::make_shared<AudioStreamDescriptor>();
+    AudioVolumeType volumeType = STREAM_MUSIC;
+    audioAdapterManager->RedirectVolumeType(streamDescriptor, volumeType);
+    streamDescriptor->callerUid_ = 1003;
+    audioAdapterManager->RedirectVolumeType(streamDescriptor, volumeType);
+    streamDescriptor->callerUid_ = -1;
+    volumeType = STREAM_VOICE_ASSISTANT;
+    audioAdapterManager->RedirectVolumeType(streamDescriptor, volumeType);
+    streamDescriptor->callerUid_ = 1003;
+    audioAdapterManager->RedirectVolumeType(streamDescriptor, volumeType);
+    EXPECT_EQ(volumeType, STREAM_VOICE_ASSISTANT);
+}
 } // namespace AudioStandard
 } // namespace OHOS

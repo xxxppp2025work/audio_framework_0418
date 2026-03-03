@@ -81,6 +81,12 @@ array<AudioEffectMode> AudioStreamManagerImpl::GetAudioEffectInfoArraySync(Strea
 {
     std::vector<AudioEffectMode> emptyResult;
     int32_t streamUsage = usage.get_value();
+#ifndef MULTI_ALARM_LEVEL
+    if (streamUsage == OHOS::AudioStandard::STREAM_USAGE_ANNOUNCEMENT ||
+        streamUsage == OHOS::AudioStandard::STREAM_USAGE_EMERGENCY) {
+        streamUsage = OHOS::AudioStandard::STREAM_USAGE_ALARM;
+    }
+#endif
     if (!TaiheAudioEnum::IsLegalInputArgumentStreamUsage(streamUsage)) {
         TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_INVALID_PARAM,
             "parameter verification failed: The param of usage must be enum StreamUsage");
@@ -120,6 +126,12 @@ bool AudioStreamManagerImpl::IsActiveSync(AudioVolumeType volumeType)
 bool AudioStreamManagerImpl::IsStreamActive(StreamUsage streamUsage)
 {
     int32_t usage = streamUsage.get_value();
+#ifndef MULTI_ALARM_LEVEL
+    if (usage == OHOS::AudioStandard::STREAM_USAGE_ANNOUNCEMENT ||
+        usage == OHOS::AudioStandard::STREAM_USAGE_EMERGENCY) {
+        usage = OHOS::AudioStandard::STREAM_USAGE_ALARM;
+    }
+#endif
     if (!TaiheAudioEnum::IsLegalInputArgumentStreamUsage(usage)) {
         AUDIO_ERR_LOG("get streamUsage failed: %{public}d", usage);
         TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERROR_INVALID_PARAM,
@@ -147,6 +159,23 @@ bool AudioStreamManagerImpl::IsAcousticEchoCancelerSupported(SourceType sourceTy
         return false;
     }
     return audioStreamMngr_->IsAcousticEchoCancelerSupported(static_cast<OHOS::AudioStandard::SourceType>(type));
+}
+
+bool AudioStreamManagerImpl::IsIntelligentNoiseReductionEnabledForCurrentDevice(SourceType sourceType)
+{
+    int32_t type = sourceType.get_value();
+    if (!TaiheAudioEnum::IsValidSourceType(type)) {
+        AUDIO_ERR_LOG("get sourceType failed: %{public}d", type);
+        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERROR_INVALID_PARAM,
+            "parameter verification failed: The param of sourceType must be enum SourceType");
+        return false;
+    }
+    if (audioStreamMngr_ == nullptr) {
+        TaiheAudioError::ThrowErrorAndReturn(TAIHE_ERR_SYSTEM, "audioStreamMngr_ is nullptr");
+        return false;
+    }
+    return audioStreamMngr_->IsIntelligentNoiseReductionEnabledForCurrentDevice(
+        static_cast<OHOS::AudioStandard::SourceType>(type));
 }
 
 bool AudioStreamManagerImpl::IsRecordingAvailable(AudioCapturerInfo capturerInfo)

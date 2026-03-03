@@ -49,6 +49,31 @@
 #define AUDIO_ERR (-3)
 #define AUDIO_PERMISSION_DENIED (-4)
 
+#define CHECK_AND_CALL_FUNC_RETURN(cond, func)         \
+    do {                                               \
+        if (!(cond)) {                                 \
+            func;                                      \
+            return;                                    \
+        }                                              \
+    } while (0)
+
+#define CHECK_AND_CALL_FUNC_RETURN_RET(cond, ret, func) \
+    do {                                               \
+        if (!(cond)) {                                 \
+            func;                                      \
+            return ret;                                \
+        }                                              \
+    } while (0)
+
+#define CHECK_AND_CALL_FUNC_RETURN_LOG(cond, func, fmt, ...) \
+    do {                                               \
+        if (!(cond)) {                                 \
+            AUDIO_ERR_LOG(fmt, ##__VA_ARGS__);         \
+            func;                                      \
+            return;                                    \
+        }                                              \
+    } while (0)
+
 #define CHECK_AND_RETURN_RET_LOG(cond, ret, fmt, ...)  \
     do {                                               \
         if (!(cond)) {                                 \
@@ -179,4 +204,14 @@
             continue;                                     \
         }                                                 \
     } else void (0)
+
+#define AUDIO_LIMIT_INFO_LOG(cond, fmt, ...)              \
+    do {                                                  \
+        if (cond) {                                       \
+            AUDIO_INFO_LOG(fmt, ##__VA_ARGS__);           \
+        } else {                                          \
+            AUDIO_DEBUG_LOG(fmt, ##__VA_ARGS__);          \
+        }                                                 \
+    } while (0)
+
 #endif // OHOS_AUDIO_LOG_H

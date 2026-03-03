@@ -17,8 +17,8 @@
 #include "ohaudio/native_audiorenderer.h"
 #include "ohaudio/native_audiostreambuilder.h"
 #include "ohaudio/native_audiostream_base.h"
-#include "ohaudio/native_audio_suite_base.h"
-#include "ohaudio/native_audio_suite_engine.h"
+#include "ohaudiosuite/native_audio_suite_base.h"
+#include "ohaudiosuite/native_audio_suite_engine.h"
 #include "NodeManager.h"
 #include "audioEffectNode/EffectNode.h"
 #include "audioEffectNode/VoiceBeautifier.h"
@@ -31,17 +31,22 @@
 #include "audioEffectNode/Output.h"
 #include "audioEffectNode/EffectNode.h"
 #include "audioEffectNode/ParseNapiParam.h"
-#include "audioEffectNode/Equailizer.h"
+#include "audioEffectNode/Equalizer.h"
 #include "audioEffectNode/SoundField.h"
 #include "callback/RegisterCallback.h"
 #include "audioEffectNode/NoiseReduction.h"
 #include "audioEffectNode/EnvEffect.h"
+#include "audioEffectNode/SpaceRender.h"
 #include "audioEffectNode/AissEffect.h"
+#include "audioEffectNode/SoundSpeedTone.h"
+#include "audioEffectNode/VoiceChange.h"
+#include "callback/RegisterCallbackNapi.h"
 #include "./utils/Utils.h"
 #include "realTimePlay/RealTimePlaying.h"
 #include "audioSuiteError/AudioSuiteError.h"
 #include "multiPipelineEdit/MultiPipelineEdit.h"
-
+#include "audioRecord/AudioRecord.h"
+#include "timeline/Timeline_napi.h"
 #include <multimedia/player_framework/native_avdemuxer.h>
 #include <multimedia/player_framework/native_avsource.h>
 #include <multimedia/player_framework/native_avcodec_base.h>
@@ -51,7 +56,6 @@
 
 const int GLOBAL_RESMGR = 0xFF00;
 const char *TAG = "[AudioEditTestApp_AudioEdit_cpp]";
-void *g_aissTapAudioData = (char *)malloc(1024 * 1024 * 100);
 
 const int MAX_PLAY_RESULT_BUFFER_SIZE = 1024 * 1024 * 1024;
 
@@ -60,45 +64,30 @@ const int CHANNELCOUNT_MULTI = 1000;
 const int BITSPERSAMPLE_MULTI = 8;
 const int INPUTNODES_SIZE2 = 2;
 
-static napi_ref callbackStringArrayRef = nullptr;
-static napi_value RegisterAudioFormatCallback(napi_env env, napi_callback_info info)
-{
-    size_t argc = 1;
-    napi_value args[1];
-    napi_value callback;
-    napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
-    // 创建全局引用
-    napi_create_reference(env, args[0], 1, &callbackStringArrayRef);
-
-    // 创建线程安全函数
-    napi_value global;
-    napi_get_global(env, &global);
-    napi_get_reference_value(env, callbackStringArrayRef, &callback);
-    napi_value name;
-    napi_status status = napi_create_string_utf8(env, "CallStringArrayCallback", NAPI_AUTO_LENGTH, &name);
-    napi_create_threadsafe_function(env, callback, NULL, name, 1, 1, NULL, NULL, NULL, CallStringArrayThread,
-        &tsfnStringArray);
-
-    napi_value result;
-    napi_get_undefined(env, &result);
-    return result;
-}
-
 static napi_value AudioEditNodeInit(napi_env env, napi_callback_info info)
 {
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest AudioEditNodeInit start");
     size_t argc = 1;
-    napi_value argv[1] = {nullptr};
+    napi_value *argv = new napi_value[argc];
     napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
-    // 解析工作模式
+    // Parsing Work Mode
 
-    // 创建引擎
+    // Create Engine
     OH_AudioSuite_Result result = OH_AudioSuiteEngine_Create(&g_audioSuiteEngine);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest OH_AudioEditEngine_Create result: %{public}d",
         static_cast<int>(result));
-    // 根据入参判断当前的workmode
+    // Determine the current work mode based on the input parameters
     unsigned int mode = -1;
-    napi_get_value_uint32(env, argv[0], &mode);
+    napi_status status = napi_get_value_uint32(env, argv[0], &mode);
+    if (status != napi_ok) {
+        OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, TAG, "audioEditTest OH_AudioEditEngine_CreatePipeline"
+            "napi_get_value_uint32 error: %{public}d", status);
+        result = OH_AudioSuiteEngine_Destroy(g_audioSuiteEngine);
+        OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG,
+            "audioEditTest OH_audioSuiteEngine_Destroy result: %{public}d", static_cast<int>(result));
+        delete[] argv;
+        return nullptr;
+    }
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest---AudioEditNodeInit--workMode==%{public}d",
         mode);
     OH_AudioSuite_PipelineWorkMode workMode;
@@ -109,31 +98,48 @@ static napi_value AudioEditNodeInit(napi_env env, napi_callback_info info)
     } else {
         OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, TAG,
             "audioEditTest OH_AudioEditEngine_CreatePipeline workMode error: %{public}d", workMode);
+        result = OH_AudioSuiteEngine_Destroy(g_audioSuiteEngine);
+        OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG,
+            "audioEditTest OH_audioSuiteEngine_Destroy result: %{public}d", static_cast<int>(result));
+        delete[] argv;
         return nullptr;
     }
-    // 创建管线
+    // Create Pipeline
     result = OH_AudioSuiteEngine_CreatePipeline(g_audioSuiteEngine, &g_audioSuitePipeline, workMode);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG,
         "audioEditTest OH_AudioEditEngine_CreatePipeline result: %{public}d", static_cast<int>(result));
-    // 实例化NodeManager
-    g_nodeManager = std::make_shared<NodeManager>(g_audioSuitePipeline);
+    // Instantiate NodeManager
+    g_singlePipelineNodeManager = std::make_shared<NodeManager>(g_audioSuitePipeline);
+    g_nodeManager = g_singlePipelineNodeManager;
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest createNodeManager result: %{public}d",
         static_cast<int>(g_nodeManager->getAllNodes().size()));
 
     napi_value napiValue;
     napi_create_int64(env, static_cast<int>(result), &napiValue);
+    delete[] argv;
     return napiValue;
 }
 
-// 释放内存
+// deallocate memory
 static void Clear()
 {
-    // 释放map内存
+    // Release the map memory
     g_writeDataBufferMap.clear();
     for (auto &pair : g_userDataMap) {
-        delete pair.second; // 删除指针指向的对象
+        delete pair.second; // Delete the object pointed to by the pointer
     }
     g_userDataMap.clear();
+    Timeline::GetInstance().DeleteAllAudioTrack();
+}
+
+// release selected inputNode
+static void ClearByInputId(const std::string& inputId, long startTime)
+{
+    auto it = g_writeDataBufferMap.find(inputId.c_str() + std::to_string(startTime));
+    if (it != g_writeDataBufferMap.end()) {
+        g_writeDataBufferMap.erase(it);
+    }
+    bool ret = Timeline::GetInstance().DeleteAudioTrack(inputId);
 }
 
 static napi_value AudioEditDestory(napi_env env, napi_callback_info info)
@@ -154,49 +160,90 @@ static napi_value AudioEditDestory(napi_env env, napi_callback_info info)
 static napi_value SetFormat(napi_env env, napi_callback_info info)
 {
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest SetFormat start");
-    size_t argc = 3;
+    size_t argc = 4;
     napi_value *argv = new napi_value[argc];
     napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
-    // 获取通道数
+    // Get Number of channels
     unsigned int channels;
     napi_get_value_uint32(env, argv[ARG_0], &channels);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest SetFormat channels is %{public}d", channels);
-    // 获取采样率
+    // Get Sampling Rate
     unsigned int sampleRate;
     napi_get_value_uint32(env, argv[ARG_1], &sampleRate);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest SetFormat sampleRate is %{public}d", sampleRate);
-    // 获取位深
+    // Get bit depth
     unsigned int bitsPerSample;
     napi_get_value_uint32(env, argv[ARG_2], &bitsPerSample);
-    ConvertBitsPerSample(bitsPerSample);
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest SetFormat bitsPerSample is %{public}d",
-        bitsPerSample);
+    // Get the bit depth type.
+    unsigned int bitsPerSampleMode;
+    napi_get_value_uint32(env, argv[ARG_3], &bitsPerSampleMode);
+    ConvertBitsPerSample(bitsPerSample, bitsPerSampleMode);
+    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG,
+        "audioEditTest SetFormat bitsPerSample: %{public}d, bitsPerSampleMode: %{public}d",
+        bitsPerSample, bitsPerSampleMode);
 
-    // 设置采样率
+    // Set Sampling Rate
     g_audioFormatOutput.samplingRate = SetSamplingRate(sampleRate);
-    // 设置声道
+    // Set audio channels
     g_audioFormatOutput.channelCount = channels;
     g_audioFormatOutput.channelLayout = SetChannelLayout(channels);
-    // 设置位深
+    // Set bit depth
     g_audioFormatOutput.sampleFormat = SetSampleFormat(bitsPerSample);
-    // 设置编码格式
+    // Set the encoding format
     g_audioFormatOutput.encodingType = OH_Audio_EncodingType::AUDIO_ENCODING_TYPE_RAW;
     const std::vector<Node> outPutNodes = g_nodeManager->getNodesByType(OH_AudioNode_Type::OUTPUT_NODE_TYPE_DEFAULT);
     OH_AudioSuite_Result result = OH_AudioSuiteEngine_SetAudioFormat(outPutNodes[0].physicalNode, &g_audioFormatOutput);
     napi_value napiValue;
     napi_create_int64(env, static_cast<int>(result), &napiValue);
+    delete[] argv;
     return napiValue;
 }
 
-// 导入音频调用
-static napi_value AudioInAndOutInit(napi_env env, napi_callback_info info)
+static napi_value InitByPipelineCascad(napi_env env, napi_callback_info info)
 {
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest AudioInAndOutInit start");
+    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest InitByPipelineCascad start");
     size_t argc = 5;
     napi_value *argv = new napi_value[argc];
     napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+    AudioParamsByCascad params;
+    napi_status status = ParseArgumentsByCascad(env, argv, params);
+    
+    // Obtains the audio buffer
+    void *pcmBuffer = nullptr;
+    size_t pcmBufferSize = static_cast<size_t>(params.pcmBufferSize);
+    status = napi_get_arraybuffer_info(env, argv[ARG_4], &pcmBuffer, &pcmBufferSize);
+    g_totalSize = params.pcmBufferSize;
+    if (g_totalBuff != nullptr) {
+        free(g_totalBuff);
+        g_totalBuff = nullptr;
+    }
+    g_totalBuff = (char *)malloc(g_totalSize);
+    
+    if (status != napi_ok) {
+        return ReturnResult(env, static_cast<AudioSuiteResult>(status));
+    }
+    std::copy(static_cast<char *>(pcmBuffer), static_cast<char *>(pcmBuffer) + g_totalSize, g_totalBuff);
+    
+    napi_value napiValue;
+    OH_AudioSuite_Result result;
+    ManageInputNodes(env, params, result, napiValue);
+    ManageOutputNodes(env, params.inputId, params.outputId, params.mixerId, result);
+    return ReturnResult(env, static_cast<AudioSuiteResult>(result));
+}
+
+// Import Audio Call
+void UpdateRecordAudioParam(int sampleRate, int channels, int bitsPerSample)
+{
+    g_samplingRate = sampleRate;
+    g_channelCount = channels;
+    g_bitsPerSample = bitsPerSample;
+}
+
+static napi_value AudioInAndOutInit(napi_env env, napi_callback_info info)
+{
+    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest AudioInAndOutInit start");
     AudioParams params;
-    napi_status status = ParseArguments(env, argv, params);
+    napi_status status = ParseArguments(env, info, params);
     if (status != napi_ok) {
         return ReturnResult(env, static_cast<AudioSuiteResult>(status));
     }
@@ -208,23 +255,25 @@ static napi_value AudioInAndOutInit(napi_env env, napi_callback_info info)
     if (trackFormat == nullptr) {
         return ReturnResult(env, AudioSuiteResult::DEMO_ERROR_FAILD);
     }
-    // 采样率，声道，位深
+    // Sampling rate, channel, bit depth
     int32_t sampleRate;
     int32_t channels;
     int32_t bitsPerSample;
-    if (!GetAudioProperties(trackFormat, sampleRate, channels, bitsPerSample)) {
+    if (!GetAudioProperties(trackFormat, &sampleRate, &channels, &bitsPerSample)) {
         return ReturnResult(env, AudioSuiteResult::DEMO_ERROR_FAILD);
     }
     std::vector<std::string> audioFormat = {
         std::to_string(sampleRate), std::to_string(channels), std::to_string(bitsPerSample)
     };
     CallStringArrayCallback(audioFormat);
-    // 为资源实例创建对应的解封器
+    // Create a corresponding unsealer for the resource instance
+    UpdateRecordAudioParam(sampleRate, channels, bitsPerSample);
     OH_AVDemuxer *demuxer = OH_AVDemuxer_CreateWithSource(source);
     if (demuxer == nullptr) {
         return ReturnResult(env, AudioSuiteResult::DEMO_ERROR_FAILD);
     }
-    RunAudioThread(demuxer, params.fileLength);
+    AudioFormat format{sampleRate, channels, bitsPerSample, params.startTime};
+    RunAudioThread(demuxer, params.fileLength, params.inputId, format);
     napi_value napiValue;
     OH_AudioSuite_Result result;
     Node inputNode = g_nodeManager->GetNodeById(params.inputId);
@@ -236,7 +285,7 @@ static napi_value AudioInAndOutInit(napi_env env, napi_callback_info info)
         updateInputNodeParams.channels = channels;
         updateInputNodeParams.sampleRate = sampleRate;
         updateInputNodeParams.bitsPerSample = bitsPerSample;
-        UpdateInputNode(napiValue, result, updateInputNodeParams);
+        UpdateInputNode(result, updateInputNodeParams);
         return ReturnResult(env, static_cast<AudioSuiteResult>(result));
     }
     ManageOutputNodes(env, params.inputId, params.outputId, params.mixerId, result);
@@ -245,33 +294,40 @@ static napi_value AudioInAndOutInit(napi_env env, napi_callback_info info)
 
 OH_AudioSuite_Result DeleteNodeOfSong(Node &node, int size)
 {
-    OH_AudioSuite_Result result;
+    OH_AudioSuite_Result result = OH_AudioSuite_Result::AUDIOSUITE_SUCCESS;
     Node nextNode;
     if (size > INPUTNODES_SIZE2) {
         while (node.type != OH_AudioNode_Type::EFFECT_NODE_TYPE_AUDIO_MIXER) {
             nextNode = g_nodeManager->GetNodeById(node.nextNodeId);
             result = g_nodeManager->removeNode(node.id);
-            return result;
+            if (result != OH_AudioSuite_Result::AUDIOSUITE_SUCCESS) {
+                return result;
+            }
             node = nextNode;
         }
     } else if (size == INPUTNODES_SIZE2) {
         while (node.type != OH_AudioNode_Type::OUTPUT_NODE_TYPE_DEFAULT) {
             nextNode = g_nodeManager->GetNodeById(node.nextNodeId);
             result = g_nodeManager->removeNode(node.id);
-            return result;
+            if (result != OH_AudioSuite_Result::AUDIOSUITE_SUCCESS) {
+                return result;
+            }
             node = nextNode;
         }
     } else {
         while (!node.id.empty()) {
             nextNode = g_nodeManager->GetNodeById(node.nextNodeId);
             result = g_nodeManager->removeNode(node.id);
-            return result;
+            if (result != OH_AudioSuite_Result::AUDIOSUITE_SUCCESS) {
+                return result;
+            }
             node = nextNode;
         }
     }
+    return OH_AudioSuite_Result::AUDIOSUITE_SUCCESS;
 }
 
-// 删除音频
+// Delete audio
 static napi_value DeleteSong(napi_env env, napi_callback_info info)
 {
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest DeleteSong start");
@@ -282,7 +338,7 @@ static napi_value DeleteSong(napi_env env, napi_callback_info info)
     napi_value *argv = new napi_value[argc];
     napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
 
-    // 获取inputId参数
+    // Get the inputId parameter
     std::string inputId;
     napi_status status = ParseNapiString(env, argv[0], inputId);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest DeleteSong inputId is %{public}s",
@@ -296,21 +352,24 @@ static napi_value DeleteSong(napi_env env, napi_callback_info info)
     Node nextNode;
     if (node.id.empty()) {
         napi_create_int64(env, static_cast<int>(result), &napiValue);
+        delete[] argv;
         return napiValue;
     }
     
     if (inputNodes.size() <= 0) {
         napi_create_int64(env, static_cast<int>(-1), &napiValue);
+        delete[] argv;
         return napiValue;
     } else {
         result = DeleteNodeOfSong(node, inputNodes.size());
     }
 
     napi_create_int64(env, static_cast<int>(result), &napiValue);
+    delete[] argv;
     return napiValue;
 }
 
-// 删除节点
+// Delete Node
 static napi_value DeleteNode(napi_env env, napi_callback_info info)
 {
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest DeleteNode start");
@@ -321,7 +380,7 @@ static napi_value DeleteNode(napi_env env, napi_callback_info info)
     napi_value *argv = new napi_value[argc];
     napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
 
-    // 获取nodeId参数
+    // Get the nodeId parameter
     std::string nodeId;
     napi_status status = ParseNapiString(env, argv[0], nodeId);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest DeleteNode nodeId is %{public}s",
@@ -330,59 +389,54 @@ static napi_value DeleteNode(napi_env env, napi_callback_info info)
     result = g_nodeManager->removeNode(nodeId);
 
     napi_create_int64(env, static_cast<int>(result), &napiValue);
+    delete[] argv;
     return napiValue;
 }
 
-// 设置均衡器模式方法
-static napi_value SetEquailizerMode(napi_env env, napi_callback_info info)
+// Method for Setting Equalizer Mode
+static napi_value SetEqualizerMode(napi_env env, napi_callback_info info)
 {
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest SetEquailizerMode start");
-    size_t argc = 3;
-    napi_value *argv = new napi_value[argc];
-    napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
-    unsigned int equailizerMode = -1;
-    std::string equailizerId;
+    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest SetEqualizerMode start");
+    unsigned int equalizerMode = -1;
+    std::string equalizerId;
     std::string inputId;
-    napi_status status = GetEqModeParameters(env, argv, equailizerMode, equailizerId, inputId);
+    napi_status status = GetEqModeParameters(env, info, equalizerMode, equalizerId, inputId);
     if (status != napi_ok) {
         return ReturnResult(env, static_cast<AudioSuiteResult>(AudioSuiteResult::DEMO_PARAMETER_ANALYSIS_ERROR));
     }
 
-    // 创建均衡器效果节点
-    Node eqNode = GetOrCreateEqualizerNodeByMode(equailizerId, inputId);
+    // Create Equalizer Effect Node
+    Node eqNode = GetOrCreateEqualizerNodeByMode(equalizerId, inputId);
     if (!eqNode.physicalNode) {
         return ReturnResult(env, static_cast<AudioSuiteResult>(AudioSuiteResult::DEMO_CREATE_NODE_ERROR));
     }
-    bool bypass = equailizerMode == 0;
+    bool bypass = equalizerMode == 0;
     OH_AudioSuite_Result result = OH_AudioSuiteEngine_BypassEffectNode(eqNode.physicalNode, bypass);
     if (result != OH_AudioSuite_Result::AUDIOSUITE_SUCCESS) {
         OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, TAG,
-            "audioEditTest---SetEquailizerMode OH_AudioSuiteEngine_BypassEffectNode ERROR %{public}zd", result);
+            "audioEditTest---SetEqualizerMode OH_AudioSuiteEngine_BypassEffectNode ERROR %{public}zd", result);
         return ReturnResult(env, static_cast<AudioSuiteResult>(result));
     }
     if (bypass) {
         return ReturnResult(env, static_cast<AudioSuiteResult>(result));
     }
     result =
-        OH_AudioSuiteEngine_SetEqualizerFrequencyBandGains(eqNode.physicalNode, SetEqualizerMode(equailizerMode));
+        OH_AudioSuiteEngine_SetEqualizerFrequencyBandGains(eqNode.physicalNode, SetEqualizerMode(equalizerMode));
     return ReturnResult(env, static_cast<AudioSuiteResult>(result));
 }
 
-// 设置均衡器频带增益
+// Sets the equalizer band gain
 static napi_value SetEqualizerFrequencyBandGains(napi_env env, napi_callback_info info)
 {
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest SetEqualizerFrequencyBandGains start");
-    size_t argc = 4;
-    napi_value *argv = new napi_value[argc];
-    napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
     OH_EqualizerFrequencyBandGains frequencyBandGains;
     EqBandGainsParams params;
-    napi_status status = GetEqBandGainsParameters(env, argv, frequencyBandGains, params);
+    napi_status status = GetEqBandGainsParameters(env, info, frequencyBandGains, params);
     if (status != napi_ok) {
         return ReturnResult(env, static_cast<AudioSuiteResult>(AudioSuiteResult::DEMO_PARAMETER_ANALYSIS_ERROR));
     }
-    // 创建均衡器效果节点
-    Node eqNode = GetOrCreateEqualizerNodeByGains(params.equailizerId, params.inputId, params.selectedNodeId);
+    // Create Equalizer Effect Node
+    Node eqNode = GetOrCreateEqualizerNodeByGains(params.equalizerId, params.inputId, params.selectedNodeId);
     if (!eqNode.physicalNode) {
         return ReturnResult(env, static_cast<AudioSuiteResult>(AudioSuiteResult::DEMO_CREATE_NODE_ERROR));
     }
@@ -392,12 +446,33 @@ static napi_value SetEqualizerFrequencyBandGains(napi_env env, napi_callback_inf
     return ReturnResult(env, static_cast<AudioSuiteResult>(result));
 }
 
+// Set up the speed and pitch effect node
+static napi_value SetSoundSpeedTone(napi_env env, napi_callback_info info)
+{
+    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest SetSoundSpeedTone start");
+    size_t argc = 5;
+    napi_value *argv = new napi_value[argc];
+    napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+    SoundSpeedToneParams params;
+    napi_status status = GetSoundSpeedToneParameters(env, argv, params);
+    if (status != napi_ok) {
+        return ReturnResult(env, static_cast<AudioSuiteResult>(AudioSuiteResult::DEMO_PARAMETER_ANALYSIS_ERROR));
+    }
+    // Create Sonic Sound Adjustment Point
+    Node soundSpeedToneNode = GetOrCreateSpeedToneNode(params.soundSpeedToneId, params.inputId, params.selectedNodeId);
+    if (!soundSpeedToneNode.physicalNode) {
+        return ReturnResult(env, AudioSuiteResult::DEMO_CREATE_NODE_ERROR);
+    }
+    OH_AudioSuite_Result result =
+        OH_AudioSuiteEngine_SetTempoAndPitch(soundSpeedToneNode.physicalNode, params.soundSpeed, params.soundTone);
+    return ReturnResult(env, static_cast<AudioSuiteResult>(result));
+}
+
 static napi_value SaveFileBuffer(napi_env env, napi_callback_info info)
 {
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest SaveFileBuffer start");
     ResetAllIsResetTotalWriteAudioDataSize();
     RenDerFrame();
-    Clear();
 
     napi_value napiValue = nullptr;
     void *arrayBufferData = nullptr;
@@ -409,7 +484,7 @@ static napi_value SaveFileBuffer(napi_env env, napi_callback_info info)
             free(g_totalBuff);
             g_totalBuff = nullptr;
         }
-        // 创建 ArrayBuffer 失败， 返回一个大小为 0 的ArrayBuffer
+        // Failed to create ArrayBuffer; returned an ArrayBuffer with a size of 0
         napi_create_arraybuffer(env, 0, &arrayBufferData, &napiValue);
         return napiValue;
     } else {
@@ -426,45 +501,43 @@ static napi_value startVBEffect(napi_env env, napi_callback_info info)
 {
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest---startVBEffect---IN");
     size_t argc = 4;
-    napi_value argv[4] = {nullptr, nullptr, nullptr, nullptr};
+    napi_value *argv = new napi_value[argc];
     napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
     // inputId
     std::string inputId;
     napi_status status = ParseNapiString(env, argv[ARG_0], inputId);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest---startVBEffect---inputId==%{public}s",
                  inputId.c_str());
-    // 获取二参、美化类型
+    // Get parameters 2, beautify types
     int mode = -1;
     napi_get_value_int32(env, argv[ARG_1], &mode);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest---startVBEffect--mode==%{public}zd", mode);
-    // 获取三参、效果节点id
+    // Get parameters 3 and effect node ID
     std::string voiceBeautifierId;
     status = ParseNapiString(env, argv[ARG_2], voiceBeautifierId);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest---uuid==%{public}s", voiceBeautifierId.c_str());
-    // 获取当前选中的节点id
+    // Get the ID of the currently selected node
     std::string selectNodeId;
     status = ParseNapiString(env, argv[ARG_3], selectNodeId);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest---startVBEffect---selectNodeId==%{public}s",
                  selectNodeId.c_str());
-     //调用添加美化效果节点接口
+     // Invoke the interface for adding beautification effects node
     napi_value ret;
     int result = AddVBEffectNode(inputId, mode, voiceBeautifierId, selectNodeId);
 
     napi_create_int64(env, result, &ret);
+    delete[] argv;
     return ret;
 }
 static napi_value resetVBEffect(napi_env env, napi_callback_info info)
 {
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest---resetVBEffect---IN");
-    size_t argc = 3;
-    napi_value argv[3] = {nullptr, nullptr, nullptr};
-    napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
 
     int mode = -1;
     std::string inputId;
     std::string voiceBeautifierId;
-    //解析参数
-    napi_status status = getResetVBParameters(env, argv, inputId, mode, voiceBeautifierId);
+    // Parsing Parameters
+    napi_status status = getResetVBParameters(env, info, inputId, mode, voiceBeautifierId);
     if (status != napi_ok) {
         return ReturnResult(env, static_cast<AudioSuiteResult>(AudioSuiteResult::DEMO_PARAMETER_ANALYSIS_ERROR));
     }
@@ -477,7 +550,7 @@ static napi_value resetVBEffect(napi_env env, napi_callback_info info)
 static napi_status ParseFieldEffectParams(napi_env env, napi_callback_info info, FieldEffectParams& params)
 {
     size_t argc = 4;
-    napi_value argv[4] = {nullptr, nullptr, nullptr, nullptr};
+    napi_value *argv = new napi_value[argc];
     napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
     napi_status status = ParseNapiString(env, argv[ARG_0], params.inputId);
     napi_get_value_uint32(env, argv[ARG_1], &params.mode);
@@ -490,6 +563,7 @@ static napi_status ParseFieldEffectParams(napi_env env, napi_callback_info info,
         params.mode,
         params.fieldEffectId.c_str(),
         params.selectedNodeId.c_str());
+    delete[] argv;
     return status;
 }
 
@@ -542,28 +616,31 @@ static napi_value startFieldEffect(napi_env env, napi_callback_info info)
     return ret;
 }
 
+static napi_status ParseResetFieldEffectParams(napi_env env, napi_callback_info info,
+    std::string& inputId, unsigned int& mode, std::string& fieldEffectId)
+{
+    size_t argc = 3;
+    napi_value *argv = new napi_value[argc];
+    napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+    napi_status status = ParseNapiString(env, argv[ARG_0], inputId);
+    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest resetFieldEffect inputId is %{public}s",
+        inputId.c_str());
+    napi_get_value_uint32(env, argv[ARG_1], &mode);
+    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest resetFieldEffect mode is %{public}zd", mode);
+    status = ParseNapiString(env, argv[ARG_2], fieldEffectId);
+    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest fieldEffectId is %{public}s",
+        fieldEffectId.c_str());
+    delete[] argv;
+    return status;
+}
+
 static napi_value resetFieldEffect(napi_env env, napi_callback_info info)
 {
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest resetFieldEffect start");
-    size_t argc = 3;
-    napi_value argv[3] = {nullptr, nullptr, nullptr};
-    napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
-
     std::string inputId;
-    napi_status status = ParseNapiString(env, argv[ARG_1], inputId);
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest resetFieldEffect inputId is %{public}s",
-        inputId.c_str());
-
-    // 获取二参
     unsigned int mode = -1;
-    napi_get_value_uint32(env, argv[ARG_2], &mode);
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest resetFieldEffect mode is %{public}zd", mode);
-
-    // 获取三参
     std::string fieldEffectId;
-    status = ParseNapiString(env, argv[ARG_3], fieldEffectId);
-    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest fieldEffectId is %{public}s",
-        fieldEffectId.c_str());
+    napi_status status = ParseResetFieldEffectParams(env, info, inputId, mode, fieldEffectId);
 
     OH_SoundFieldType type = getSoundFieldTypeByNum(mode);
 
@@ -614,32 +691,6 @@ static napi_value getAudioOfTap(napi_env env, napi_callback_info info)
     return napiValue;
 }
 
-// 音频播放 -------------------------------------
-static napi_ref callbackAudioRendererRef = nullptr;
-
-// 注册回调，获取音频播放的finished的值
-static napi_value RegisterFinishedCallback(napi_env env, napi_callback_info info)
-{
-    size_t argc = 1;
-    napi_value args[1];
-    napi_value callback;
-    napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
-    // 创建全局引用
-    napi_create_reference(env, args[0], 1, &callbackAudioRendererRef);
-
-    // 创建线程安全函数
-    napi_value global;
-    napi_get_global(env, &global);
-    napi_get_reference_value(env, callbackAudioRendererRef, &callback);
-    napi_value name;
-    napi_status status = napi_create_string_utf8(env, "CallBooleanCallback", NAPI_AUTO_LENGTH, &name);
-    napi_create_threadsafe_function(env, callback, NULL, name, 1, 1, NULL, NULL, NULL, CallBoolThread, &tsfnBoolean);
-
-    napi_value result;
-    napi_get_undefined(env, &result);
-    return result;
-}
-
 static napi_value Record(napi_env env, napi_callback_info info)
 {
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest Record start");
@@ -665,7 +716,7 @@ static napi_value RealTimeSaveFileBuffer(napi_env env, napi_callback_info info)
             free(g_playTotalAudioData);
             g_playTotalAudioData = nullptr;
         }
-        // 创建 ArrayBuffer 失败，返回一个大小为 0 的ArrayBuffer
+        // Failed to create ArrayBuffer; returned an ArrayBuffer with a size of 0
         napi_create_arraybuffer(env, 0, &arrayBufferData, &napiValue);
         return napiValue;
     } else {
@@ -683,35 +734,35 @@ static napi_value RealTimeSaveFileBuffer(napi_env env, napi_callback_info info)
 static napi_value AudioRendererInit(napi_env env, napi_callback_info info)
 {
     ReleaseExistingResources();
-    // 创建构造器
+    // Create Constructor
     OH_AudioStream_Type type = OH_AudioStream_Type::AUDIOSTREAM_TYPE_RENDERER;
     OH_AudioStreamBuilder_Create(&rendererBuilder, type);
 
-    // 获取位深
+    // Get bit depth
     int32_t bitsPerSample = 0;
     OH_AudioStream_SampleFormat streamSampleFormat;
     GetBitsPerSampleAndStreamFormat(g_audioFormatOutput, &bitsPerSample, &streamSampleFormat);
 
-    // 设置音频采样率。
+    // Set the audio sampling rate
     OH_AudioStreamBuilder_SetSamplingRate(rendererBuilder, g_audioFormatOutput.samplingRate);
-    // 设置音频声道。
+    // Set audio channels
     OH_AudioStreamBuilder_SetChannelCount(rendererBuilder, g_audioFormatOutput.channelCount);
-    // 设置音频采样格式。
+    // Set the audio sampling format
     OH_AudioStreamBuilder_SetSampleFormat(rendererBuilder, streamSampleFormat);
-    // 设置音频流的编码类型。
+    // Set the encoding type for the audio stream
     OH_AudioStreamBuilder_SetEncodingType(rendererBuilder, AUDIOSTREAM_ENCODING_TYPE_RAW);
-    // 设置输出音频流的工作场景。
+    // Set up the working scenario for outputting audio streams
     OH_AudioStreamBuilder_SetRendererInfo(rendererBuilder, AUDIOSTREAM_USAGE_MUSIC);
-    // 设置 audioDataSize 长度 （待播放的数据大小）
+    // Set the length of audioDataSize (the size of the data to be played)
     g_playDataSize = SAMPLINGRATE_MULTI * g_audioFormatOutput.samplingRate *
-        g_audioFormatOutput.channelCount / CHANNELCOUNT_MULTI * bitsPerSample / BITSPERSAMPLE_MULTI;
+        g_audioFormatOutput.channelCount * bitsPerSample / BITSPERSAMPLE_MULTI / CHANNELCOUNT_MULTI;
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG,
         "audioEditTest AudioRendererInit g_playDataSize: %{public}d, samplingRate: %{public}d, "
         "channelCount: %{public}d, bitsPerSample: %{public}d",
         g_playDataSize, g_audioFormatOutput.samplingRate, g_audioFormatOutput.channelCount, bitsPerSample);
     OH_AudioStreamBuilder_SetFrameSizeInCallback(rendererBuilder, g_playDataSize);
 
-    // 配置写入音频数据回调函数。
+    // Configure the callback function for writing audio data
     OH_AudioRenderer_OnWriteDataCallback rendererCallbacks = PlayAudioRendererOnWriteData;
     OH_AudioStreamBuilder_SetRendererWriteDataCallback(rendererBuilder, rendererCallbacks, nullptr);
 
@@ -724,9 +775,9 @@ static napi_value AudioRendererDestory(napi_env env, napi_callback_info info)
 {
     napi_value napiValue = nullptr;
     if (audioRenderer) {
-        // 释放播放实例
+        // Releasing a Playback Instance
         OH_AudioStream_Result result = OH_AudioRenderer_Release(audioRenderer);
-        // 释放构造器
+        // Release Constructor
         result = OH_AudioStreamBuilder_Destroy(rendererBuilder);
         napi_create_int64(env, static_cast<int>(result), &napiValue);
         audioRenderer = nullptr;
@@ -735,7 +786,7 @@ static napi_value AudioRendererDestory(napi_env env, napi_callback_info info)
     return napiValue;
 }
 
-// 开始播放
+// Start playing
 static napi_value AudioRendererStart(napi_env env, napi_callback_info info)
 {
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "g_writeDataBufferMap size %{public}d",
@@ -747,7 +798,7 @@ static napi_value AudioRendererStart(napi_env env, napi_callback_info info)
     return nullptr;
 }
 
-// 暂停播放
+// pause playback
 static napi_value AudioRendererPause(napi_env env, napi_callback_info info)
 {
     // pause
@@ -755,17 +806,17 @@ static napi_value AudioRendererPause(napi_env env, napi_callback_info info)
     return nullptr;
 }
 
-// 停止播放
+// Stop playing
 static napi_value AudioRendererStop(napi_env env, napi_callback_info info)
 {
     // stop
     OH_AudioRenderer_Stop(audioRenderer);
-    // 停止管线
+    // Stop pipeline
     OH_AudioSuiteEngine_StopPipeline(g_audioSuitePipeline);
     return nullptr;
 }
 
-// 获取播放状态
+// Get the playback status.
 static napi_value GetRendererState(napi_env env, napi_callback_info info)
 {
     OH_AudioStream_State state;
@@ -776,17 +827,17 @@ static napi_value GetRendererState(napi_env env, napi_callback_info info)
     return sum;
 }
 
-// 是否重置totalWriteAudioDataSize
+// Whether to reset totalWriteAudioDataSize
 static napi_value ResetTotalWriteAudioDataSize(napi_env env, napi_callback_info info)
 {
-    // 写入音频的buffer，重头开始
+    // Buffer for writing audio, starting from the beginning
     ResetAllIsResetTotalWriteAudioDataSize();
-    // 报错音频的也重头开始保存
+    // Save the audio that reported the error from the beginning again
     g_playResultTotalSize = 0;
     return nullptr;
 }
 
-//获取效果节点options
+// Get the effect node options.
 static napi_value getOptions(napi_env env, napi_callback_info info)
 {
     size_t argc = 1;
@@ -794,23 +845,175 @@ static napi_value getOptions(napi_env env, napi_callback_info info)
     napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
     napi_value napiValue;
     
-    //获取nodeId
+    // Get nodeId
     std::string nodeId;
     ParseNapiString(env, argv[0], nodeId);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "getOptions nodeId is %{public}s", nodeId.c_str());
     Node node = g_nodeManager->GetNodeById(nodeId);
-    //根据不同效果类型获取效果参数
+    // Get effect parameters based on different effect types
     std::string type = g_nodeManager->GetOptionsByType(node);
     OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "getOptions type is %{public}s", type.c_str());
     napi_create_string_utf8(env, type.c_str(), NAPI_AUTO_LENGTH, &napiValue);
+    delete[] argv;
     return napiValue;
 }
 
 static napi_value getEffectNodeList(napi_env env, napi_callback_info info)
 {
-    // 返回 JS 数组
+    // Returns the JS array
     return GetSupportedAudioNodeTypes(env);
 }
+
+static napi_value SetIsRecord(napi_env env, napi_callback_info info)
+{
+    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest SetIsRecord start");
+    size_t argc = 1;
+    napi_value *argv = new napi_value[argc];
+    napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+ 
+    bool isRecord;
+    napi_status status = napi_get_value_bool(env, argv[ARG_0], &isRecord);
+    if (status != napi_ok) {
+        OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "SetIsRecord status: %{public}d", static_cast<int>(status));
+        return nullptr;
+    }
+    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG,
+        "SetIsRecord isRecord: %{public}s", isRecord ? "true" : "false");
+    if (isRecord) {
+        g_playResultTotalSize = 0;
+    }
+    return nullptr;
+}
+ 
+static napi_value SetSeparationMode(napi_env env, napi_callback_info info)
+{
+    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "audioEditTest SetSeparationMode start");
+    size_t argc = 1;
+    napi_value *argv = new napi_value[argc];
+    napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+ 
+    napi_status status = napi_get_value_uint32(env, argv[0], &g_separationMode);
+    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG,
+        "SetSeparationMode g_separationMode: %{public}d", g_separationMode);
+    
+    return ReturnResult(env, static_cast<AudioSuiteResult>(status));
+}
+
+static napi_value clear(napi_env env, napi_callback_info info)
+{
+    Clear();
+    return nullptr;
+}
+
+static napi_value clearByInputId(napi_env env, napi_callback_info info)
+{
+    size_t argc = 2;
+    napi_value *argv = new napi_value[argc];
+    napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+ 
+    std::string inputId;
+    napi_status status = ParseNapiString(env, argv[ARG_0], inputId);
+    int64_t startTime = 0;
+    status = napi_get_value_int64(env, argv[ARG_1], &startTime);
+    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "inputId is: %{public}s", inputId.c_str());
+    if (status != napi_ok) {
+        OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "SetIsRecord status: %{public}d", static_cast<int>(status));
+        delete[] argv;
+        return nullptr;
+    }
+    ClearByInputId(inputId, startTime);
+    delete[] argv;
+    return nullptr;
+}
+
+static napi_value ModifyRender(napi_env env, napi_callback_info info)
+{
+    return ModifyRenderTrack(env, info);
+}
+
+static napi_value stopPipeline(napi_env env, napi_callback_info info)
+{
+    // Shut down the pipeline
+    OH_AudioSuiteEngine_StopPipeline(g_audioSuitePipeline);
+    return nullptr;
+}
+
+static napi_value setCurrentTime(napi_env env, napi_callback_info info)
+{
+    size_t argc = 1;
+    napi_value *argv = new napi_value[argc];
+    napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+    long currentTime = 0;
+    napi_status status = napi_get_value_int64(env, argv[0], &currentTime);
+    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "setCurrentTime g_currentTime: %{public}ld", currentTime);
+    Timeline::GetInstance().ResetCurrent(currentTime);
+    return nullptr;
+}
+
+static napi_value SetEffectNodeBypass(napi_env env, napi_callback_info info)
+{
+    size_t argc = 3;
+    napi_value *argv = new napi_value[argc];
+    napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+    napi_value result;
+    napi_get_boolean(env, false, &result);
+    std::string inputId;
+    napi_status status = ParseNapiString(env, argv[ARG_0], inputId);
+    if (status != napi_ok) {
+        OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, TAG,
+            "SetEffectNodeBypass status: %{public}d", static_cast<int>(status));
+        delete[] argv;
+        return result;
+    }
+    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "inputId is: %{public}s", inputId.c_str());
+    std::string effectNodeId;
+    status = ParseNapiString(env, argv[ARG_1], effectNodeId);
+    if (status != napi_ok) {
+        OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, TAG,
+            "SetEffectNodeBypass status: %{public}d", static_cast<int>(status));
+        delete[] argv;
+        return result;
+    }
+    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "effectNodeId is: %{public}s", effectNodeId.c_str());
+    bool isBypass = false;
+    status = napi_get_value_bool(env, argv[ARG_2], &isBypass);
+    if (status != napi_ok) {
+        OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, TAG,
+            "SetEffectNodeBypass status: %{public}d", static_cast<int>(status));
+        delete[] argv;
+        return result;
+    }
+    OH_LOG_Print(LOG_APP, LOG_INFO, GLOBAL_RESMGR, TAG, "isBypass is: %{public}d", isBypass);
+    delete[] argv;
+    Node effectNode = g_nodeManager->GetNodeById(effectNodeId);
+    if (!effectNode.physicalNode) {
+        OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, TAG,
+            "SetEffectNodeBypass get effectNode error, effectNodeId: %{public}s", effectNodeId.c_str());
+        return result;
+    }
+    OH_AudioSuite_Result ret = OH_AudioSuiteEngine_BypassEffectNode(effectNode.physicalNode, isBypass);
+    if (ret != AUDIOSUITE_SUCCESS) {
+        OH_LOG_Print(LOG_APP, LOG_ERROR, GLOBAL_RESMGR, TAG,
+            "SetEffectNodeBypass OH_AudioSuiteEngine_BypassEffectNode ERROR %{public}u", ret);
+        return result;
+    }
+    napi_get_boolean(env, true, &result);
+    return result;
+}
+
+const std::vector<napi_property_descriptor> recordDescriptors = {
+    {"audioCapturerInit", nullptr, AudioCapturerInit,
+        nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"audioCapturerStart", nullptr, AudioCapturerStart, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"audioCapturerStop", nullptr, AudioCapturerStop, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"audioCapturerRelease", nullptr, AudioCapturerRelease, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"getAudioFrames", nullptr, GetAudioFrames, nullptr, nullptr, 0, napi_default, nullptr },
+    {"audioCapturerPause", nullptr, AudioCapturerPause, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"mixRecordBuffer", nullptr, MixRecordBuffer, nullptr, nullptr, 0, napi_default, nullptr },
+    {"mixPlayInitBuffer", nullptr, MixPlayInitBuffer, nullptr, nullptr, 0, napi_default, nullptr },
+    {"clearRecordBuffer", nullptr, ClearRecordBuffer, nullptr, nullptr, 0, napi_default, nullptr },
+    {"realPlayRecordBuffer", nullptr, RealPlayRecordBuffer, nullptr, nullptr, 0, napi_default, nullptr }
+};
 
 const std::vector<napi_property_descriptor> multiPipelineDescriptors = {
     {"audioEditNodeInitMultiPipeline", nullptr, AudioEditNodeInitMultiPipeline,
@@ -821,20 +1024,6 @@ const std::vector<napi_property_descriptor> multiPipelineDescriptors = {
         nullptr, nullptr, nullptr, napi_default, nullptr},
     {"multiSetFormat", nullptr, MultiSetFormat,
         nullptr, nullptr, nullptr, napi_default, nullptr},
-    {"multiSetEqualizerMode", nullptr, MultiSetEqualizerMode,
-        nullptr, nullptr, nullptr, napi_default, nullptr},
-    {"multiSetEqualizerFrequencyBandGains", nullptr, MultiSetEqualizerFrequencyBandGains,
-        nullptr, nullptr, nullptr, napi_default, nullptr},
-    {"multiStartFieldEffect", nullptr, MultiStartFieldEffect,
-        nullptr, nullptr, nullptr, napi_default, nullptr},
-    {"multiStartEnvEffect", nullptr, MultiStartEnvEffect,
-        nullptr, nullptr, nullptr, napi_default, nullptr},
-    {"multiAddAudioSeparation", nullptr, MultiAddAudioSeparation,
-        nullptr, nullptr, nullptr, napi_default, nullptr},
-    {"multiAddNoiseReduction", nullptr, MultiAddNoiseReduction,
-        nullptr, nullptr, nullptr, napi_default, nullptr},
-    {"multiStartVBEffect", nullptr, MultiStartVBEffect,
-        nullptr, nullptr, nullptr, napi_default, nullptr},
     {"multiSaveFileBuffer", nullptr, MultiSaveFileBuffer,
         nullptr, nullptr, nullptr, napi_default, nullptr},
     {"multiGetSecondOutputAudio", nullptr, MultiGetSecondOutputAudio,
@@ -842,7 +1031,94 @@ const std::vector<napi_property_descriptor> multiPipelineDescriptors = {
     {"multiDeleteSong", nullptr, MultiDeleteSong,
         nullptr, nullptr, nullptr, napi_default, nullptr},
     {"destroyMultiPipeline", nullptr, DestroyMultiPipeline,
-        nullptr, nullptr, nullptr, napi_default, nullptr}
+        nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"multiAudioRendererInit", nullptr, MultiAudioRendererInit,
+        nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"multiAudioRendererStart", nullptr, MultiAudioRendererStart,
+        nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"multiRealTimeSaveFileBuffer", nullptr, MultiRealTimeSaveFileBuffer,
+        nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"getAutoTestProcess", nullptr, GetAutoTestProcess,
+        nullptr, nullptr, nullptr, napi_default, nullptr},
+};
+
+const std::vector<napi_property_descriptor> voiceChangeDescriptors = {
+    {"startGeneralVoiceChange", nullptr, StartGeneralVoiceChange, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"resetGeneralVoiceChange", nullptr, ResetGeneralVoiceChange, nullptr, nullptr, nullptr, napi_default, nullptr },
+    {"startPureVoiceChange", nullptr, StartPureVoiceChange, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"resetPureVoiceChange", nullptr, ResetPureVoiceChange, nullptr, nullptr, nullptr, napi_default, nullptr },
+};
+
+const std::vector<napi_property_descriptor> spaceRenderDescriptors = {
+    {"StartFixedPositionEffect", nullptr, StartFixedPositionEffect, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"StartDynamicRenderEffect", nullptr, StartDynamicRenderEffect, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"StartExpandEffect", nullptr, StartExpandEffect, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"ResetFixedPositionEffect", nullptr, ResetFixedPositionEffect, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"ResetDynamicRenderEffect", nullptr, ResetDynamicRenderEffect, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"ResetExpandEffect", nullptr, ResetExpandEffect, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"GetFixedPositionParams", nullptr, GetFixedPositionParams, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"GetDynamicRenderParams", nullptr, GetDynamicRenderParams, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"GetExpandParams", nullptr, GetExpandParams, nullptr, nullptr, nullptr, napi_default, nullptr}
+};
+
+const std::vector<napi_property_descriptor> timelineDescriptors = {
+    {"addAudioTrack", nullptr, AddAudioTrack, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"deleteAudioTrack", nullptr, DeleteAudioTrack, nullptr, nullptr, nullptr, napi_default, nullptr },
+    {"setAudioTrackSilent", nullptr, SetAudioTrackSilent, nullptr, nullptr, nullptr, napi_default, nullptr },
+    {"addAudioAsset", nullptr, AddAudioAsset, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"updateAudioAsset", nullptr, UpdateAudioAsset, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"deleteAudioAsset", nullptr, DeleteAudioAsset, nullptr, nullptr, nullptr, napi_default, nullptr },
+    {"setAudioAssetStartTime", nullptr, SetAudioAssetStartTime, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"setAudioAssetPcmBufferLength", nullptr, SetAudioAssetPcmBufferLength,
+        nullptr, nullptr, nullptr, napi_default, nullptr },
+    {"addAudioAssetEffectNode", nullptr, AddAudioAssetEffectNode, nullptr, nullptr, nullptr, napi_default, nullptr },
+    {"deleteAudioAssetEffectNode", nullptr, DeleteAudioAssetEffectNode,
+        nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"clearTimeline", nullptr, ClearTimeline, nullptr, nullptr, nullptr, napi_default, nullptr },
+};
+
+const std::vector<napi_property_descriptor> callbackDescriptors = {
+    {"registerFinishedCallback", nullptr, RegisterFinishedCallback, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"registerAudioFormatCallback", nullptr, RegisterAudioFormatCallback, nullptr, nullptr, nullptr, napi_default,
+        nullptr},
+    {"registerStringCallback", nullptr, RegisterStringCallback, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"registerAudioCacheCallback", nullptr, RegisterAudioCacheCallback, nullptr, nullptr, nullptr, napi_default,
+        nullptr},
+    {"unregisterFinishedCallback", nullptr, UnregisterFinishedCallback, nullptr, nullptr, nullptr, napi_default,
+        nullptr},
+    {"unregisterAudioFormatCallback", nullptr, UnregisterAudioFormatCallback, nullptr, nullptr, nullptr, napi_default,
+        nullptr},
+    {"unregisterStringCallback", nullptr, UnregisterStringCallback, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"unregisterAudioCacheCallback", nullptr, UnregisterAudioCacheCallback, nullptr, nullptr, nullptr, napi_default,
+        nullptr}
+};
+
+const std::vector<napi_property_descriptor> otherDescriptors = {
+    {"saveFileBuffer", nullptr, SaveFileBuffer, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"startFieldEffect", nullptr, startFieldEffect, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"startVBEffect", nullptr, startVBEffect, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"addAudioSeparation", nullptr, addAudioSeparation, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"addNoiseReduction", nullptr, addNoiseReduction, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"resetFieldEffect", nullptr, resetFieldEffect, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"resetVBEffect", nullptr, resetVBEffect, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"deleteNoiseReduction", nullptr, deleteNoiseReduction, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"deleteSong", nullptr, DeleteSong, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"deleteAudioSeparation", nullptr, deleteAudioSeparation, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"getAudioOfTap", nullptr, getAudioOfTap, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"startEnvEffect", nullptr, startEnvEffect, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"resetEnvEffect", nullptr, resetEnvEffect, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"deleteNode", nullptr, DeleteNode, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"getOptions", nullptr, getOptions, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"getEffectNodeList", nullptr, getEffectNodeList, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"setSoundSpeedTone", nullptr, SetSoundSpeedTone, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"setIsRecord", nullptr, SetIsRecord, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"setSeparationMode", nullptr, SetSeparationMode, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"clear", nullptr, clear, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"clearByInputId", nullptr, clearByInputId, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"ModifyRender", nullptr, ModifyRender, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"stopPipeline", nullptr, stopPipeline, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"setCurrentTime", nullptr, setCurrentTime, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"setEffectNodeBypass", nullptr, SetEffectNodeBypass, nullptr, nullptr, nullptr, napi_default, nullptr}
 };
 
 EXTERN_C_START static napi_value Init(napi_env env, napi_value exports)
@@ -855,37 +1131,25 @@ EXTERN_C_START static napi_value Init(napi_env env, napi_value exports)
         {"audioRendererPause", nullptr, AudioRendererPause, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"audioRendererStop", nullptr, AudioRendererStop, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"getRendererState", nullptr, GetRendererState, nullptr, nullptr, nullptr, napi_default, nullptr},
-        {"registerFinishedCallback", nullptr, RegisterFinishedCallback, nullptr, nullptr, nullptr, napi_default,
-            nullptr},
         {"resetTotalWriteAudioDataSize", nullptr, ResetTotalWriteAudioDataSize, nullptr, nullptr, nullptr, napi_default,
             nullptr},
         {"realTimeSaveFileBuffer", nullptr, RealTimeSaveFileBuffer, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"audioEditNodeInit", nullptr, AudioEditNodeInit, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"audioInAndOutInit", nullptr, AudioInAndOutInit, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"initByPipelineCascad", nullptr, InitByPipelineCascad, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"audioEditDestory", nullptr, AudioEditDestory, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"setFormat", nullptr, SetFormat, nullptr, nullptr, nullptr, napi_default, nullptr},
-        {"setEquailizerMode", nullptr, SetEquailizerMode, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"setEqualizerMode", nullptr, SetEqualizerMode, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"setEqualizerFrequencyBandGains", nullptr, SetEqualizerFrequencyBandGains, nullptr, nullptr, nullptr,
-            napi_default, nullptr},
-        {"saveFileBuffer", nullptr, SaveFileBuffer, nullptr, nullptr, nullptr, napi_default, nullptr},
-        {"startFieldEffect", nullptr, startFieldEffect, nullptr, nullptr, nullptr, napi_default, nullptr},
-        {"startVBEffect", nullptr, startVBEffect, nullptr, nullptr, nullptr, napi_default, nullptr},
-        {"addAudioSeparation", nullptr, addAudioSeparation, nullptr, nullptr, nullptr, napi_default, nullptr},
-        {"addNoiseReduction", nullptr, addNoiseReduction, nullptr, nullptr, nullptr, napi_default, nullptr},
-        {"resetFieldEffect", nullptr, resetFieldEffect, nullptr, nullptr, nullptr, napi_default, nullptr},
-        {"resetVBEffect", nullptr, resetVBEffect, nullptr, nullptr, nullptr, napi_default, nullptr},
-        {"deleteNoiseReduction", nullptr, deleteNoiseReduction, nullptr, nullptr, nullptr, napi_default, nullptr},
-        {"deleteSong", nullptr, DeleteSong, nullptr, nullptr, nullptr, napi_default, nullptr},
-        {"deleteAudioSeparation", nullptr, deleteAudioSeparation, nullptr, nullptr, nullptr, napi_default, nullptr},
-        {"getAudioOfTap", nullptr, getAudioOfTap, nullptr, nullptr, nullptr, napi_default, nullptr},
-        {"startEnvEffect", nullptr, startEnvEffect, nullptr, nullptr, nullptr, napi_default, nullptr},
-        {"resetEnvEffect", nullptr, resetEnvEffect, nullptr, nullptr, nullptr, napi_default, nullptr},
-        {"deleteNode", nullptr, DeleteNode, nullptr, nullptr, nullptr, napi_default, nullptr},
-        {"registerAudioFormatCallback", nullptr, RegisterAudioFormatCallback, nullptr, nullptr, nullptr,
-            napi_default, nullptr},
-        {"getOptions", nullptr, getOptions, nullptr, nullptr, nullptr, napi_default, nullptr},
-        {"getEffectNodeList", nullptr, getEffectNodeList, nullptr, nullptr, nullptr, napi_default, nullptr}};
+            napi_default, nullptr}
+    };
     desc.insert(desc.end(), multiPipelineDescriptors.begin(), multiPipelineDescriptors.end());
+    desc.insert(desc.end(), voiceChangeDescriptors.begin(), voiceChangeDescriptors.end());
+    desc.insert(desc.end(), spaceRenderDescriptors.begin(), spaceRenderDescriptors.end());
+    desc.insert(desc.end(), recordDescriptors.begin(), recordDescriptors.end());
+    desc.insert(desc.end(), timelineDescriptors.begin(), timelineDescriptors.end());
+    desc.insert(desc.end(), callbackDescriptors.begin(), callbackDescriptors.end());
+    desc.insert(desc.end(), otherDescriptors.begin(), otherDescriptors.end());
     napi_define_properties(env, exports, desc.size(), desc.data());
     return exports;
 }

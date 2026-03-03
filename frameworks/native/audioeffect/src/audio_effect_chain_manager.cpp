@@ -35,6 +35,9 @@ constexpr int32_t RELEASE_WAIT_TIME_MS = 3000; // 3000ms
 constexpr float INITIAL_DSP_VOLUME = -1.0f;
 constexpr int32_t INITIAL_DSP_STREAMUSAGE = -2;
 constexpr float EPSILON = 1e-6f;
+const std::string DEFAULT_DEVICE_SINK = "Speaker";
+const std::string DEFAULT_SCENE_TYPE = "SCENE_DEFAULT";
+const std::string DEFAULT_PRESET_SCENE = "SCENE_MUSIC";
 
 const std::unordered_map<std::string, std::string> AUDIO_PERSISTENCE_EFFECT_KEY {
     {"voip_down", "settings.sound_ai_voip_down_selection"},
@@ -94,6 +97,7 @@ AudioEffectChainManager::AudioEffectChainManager()
     deviceType_ = DEVICE_TYPE_SPEAKER;
     deviceSink_ = DEFAULT_DEVICE_SINK;
     spatialDeviceType_ = EARPHONE_TYPE_OTHERS;
+    earphoneProduct_ = EARPHONE_PRODUCT_NONE;
     isInitialized_ = false;
     defaultPropertyMap_.clear();
 #ifdef SENSOR_ENABLE
@@ -396,10 +400,15 @@ void AudioEffectChainManager::ConfigureAudioEffectChain(std::shared_ptr<AudioEff
     audioEffectChain->SetExtraSceneType(extraSceneType_);
     audioEffectChain->SetSpatialDeviceType(spatialDeviceType_);
     audioEffectChain->SetSpatializationSceneType(spatializationSceneType_);
-    audioEffectChain->SetSpatializationEnabled(spatializationEnabled_);
+    bool enabled = IsSpatializationEnabledForChains();
+    audioEffectChain->SetSpatializationEnabled(enabled);
     audioEffectChain->SetLidState(lidState_);
     audioEffectChain->SetFoldState(foldState_);
+    audioEffectChain->SetSystemLoadState(systemLoadState_);
     audioEffectChain->SetAbsVolumeStateToEffectChain(absVolumeState_);
+    audioEffectChain->SetEarphoneProduct(earphoneProduct_);
+    audioEffectChain->SetOutdoorMode(outdoorMode_);
+    audioEffectChain->SetSuperLoudnessMode(superLoudnessMode_);
 }
 
 bool AudioEffectChainManager::CheckAndRemoveSessionID(const std::string &sessionID)
@@ -879,6 +888,7 @@ void AudioEffectChainManager::DeleteAllChains()
     std::map<std::string, int32_t> sceneTypeToEffectChainCountBackupMap;
     for (auto it = sceneTypeToEffectChainCountMap_.begin(); it != sceneTypeToEffectChainCountMap_.end(); ++it) {
         AUDIO_INFO_LOG("sceneTypeAndDeviceKey %{public}s count:%{public}d", it->first.c_str(), it->second);
+        CHECK_AND_CONTINUE(it->first.substr(0, static_cast<size_t>(it->first.find("_&_"))) != "SCENE_DEFAULT");
         sceneTypeToEffectChainCountBackupMap.insert(std::make_pair(it->first, it->second));
     }
 
@@ -942,15 +952,15 @@ int32_t AudioEffectChainManager::SetSpatializationSceneType(AudioSpatializationS
     AUDIO_INFO_LOG("spatialization scene type is set to be %{public}d", spatializationSceneType);
     spatializationSceneType_ = spatializationSceneType;
 
-    if (!spatializationEnabled_ || !IsDeviceTypeSupportingSpatialization()) {
-        return SUCCESS;
-    }
-
     effectHdiInput_[0] = HDI_SPATIALIZATION_SCENE_TYPE;
     effectHdiInput_[1] = static_cast<int32_t>(spatializationSceneType_);
     CHECK_AND_RETURN_RET_LOG(audioEffectHdiParam_ != nullptr, ERROR, "audioEffectHdiParam_ is nullptr");
     if (audioEffectHdiParam_->UpdateHdiState(effectHdiInput_) != SUCCESS) {
         AUDIO_WARNING_LOG("set hdi spatialization scene type failed");
+    }
+
+    if (!spatializationEnabled_ || !IsDeviceTypeSupportingSpatialization()) {
+        return SUCCESS;
     }
 
     SetSpatializationSceneTypeToChains();
@@ -994,6 +1004,18 @@ void AudioEffectChainManager::SendAudioParamToARM(HdiSetParamCommandCode code, c
                 audioEffectChain->SetLidState(value);
                 paramUpdated = true;
                 break;
+            case HDI_SYSTEMLOAD_STATE:
+                audioEffectChain->SetSystemLoadState(value);
+                paramUpdated = true;
+                break;
+            case HDI_OUTDOOR_MODE:
+                audioEffectChain->SetOutdoorMode(value);
+                paramUpdated = true;
+                break;
+            case HDI_SUPER_LOUDNESS_MODE:
+                audioEffectChain->SetSuperLoudnessMode(value);
+                paramUpdated = true;
+                break;
             default:
                 break;
         }
@@ -1024,6 +1046,12 @@ void AudioEffectChainManager::UpdateParamExtra(
         updateParam(foldState_, HDI_FOLD_STATE);
     } else if (mainkey == "device_status" && subkey == "lid_state") {
         updateParam(lidState_, HDI_LID_STATE);
+    } else if (mainkey == "audio_effect" && subkey == SYSTEM_LOAD_SUBKEY) {
+        updateParam(systemLoadState_, HDI_SYSTEMLOAD_STATE);
+    } else if (mainkey == "audio_effect" && subkey == "outdoor_mode") {
+        updateParam(outdoorMode_, HDI_OUTDOOR_MODE);
+    } else if (mainkey == "LOUD_VOLUME_MODE" && subkey == "super_loudness_mode") {
+        updateParam(superLoudnessMode_, HDI_SUPER_LOUDNESS_MODE);
     } else {
         AUDIO_INFO_LOG("UpdateParamExtra failed, mainkey is %{public}s, subkey is %{public}s, "
             "value is %{public}s", mainkey.c_str(), subkey.c_str(), value.c_str());
@@ -1050,18 +1078,37 @@ void AudioEffectChainManager::SetSpatializationSceneTypeToChains()
 // LCOV_EXCL_STOP
 
 // LCOV_EXCL_START
+bool AudioEffectChainManager::HasRunningSessionForEffectChain(std::shared_ptr<AudioEffectChain> audioEffectChain)
+{
+    for (const auto& [sessionId, effectInfo] : sessionIDToEffectInfoMap_) {
+        CHECK_AND_CONTINUE(effectInfo.sceneMode != "EFFECT_NONE");
+        std::string sceneTypeTemp = effectInfo.sceneType;
+        std::string sceneTypeAndDeviceKeyTemp = sceneTypeTemp + "_&_" + GetDeviceTypeName();
+        CHECK_AND_CONTINUE_LOG(sceneTypeToEffectChainMap_.count(sceneTypeAndDeviceKeyTemp) > 0 &&
+            sceneTypeToEffectChainMap_[sceneTypeAndDeviceKeyTemp] != nullptr, "null audioEffectChain");
+        auto audioEffectChainTemp = sceneTypeToEffectChainMap_[sceneTypeAndDeviceKeyTemp];
+        if (audioEffectChainTemp == audioEffectChain) {
+            return true;
+        }
+    }
+    return false;
+}
+// LCOV_EXCL_STOP
+
+// LCOV_EXCL_START
 void AudioEffectChainManager::SetSpatializationEnabledToChains()
 {
-    for (auto it = sceneTypeToEffectChainMap_.begin(); it != sceneTypeToEffectChainMap_.end(); ++it) {
-        auto audioEffectChain = it->second;
+    bool enabled = btOffloadEnabled_ ? false : IsSpatializationEnabledForChains();
+    for (const auto& [key, audioEffectChain] : sceneTypeToEffectChainMap_) {
         if (audioEffectChain == nullptr) {
             continue;
         }
-
-        if (btOffloadEnabled_ == false) {
-            audioEffectChain->SetSpatializationEnabledForFading(spatializationEnabled_);
+        if (HasRunningSessionForEffectChain(audioEffectChain)) {
+            AUDIO_INFO_LOG("HasRunningSessionForEffectChain enabled %{public}d", enabled);
+            audioEffectChain->SetSpatializationEnabledForFading(enabled);
         } else {
-            audioEffectChain->SetSpatializationEnabledForFading(false);
+            AUDIO_INFO_LOG("chains enabled %{public}d", enabled);
+            audioEffectChain->SetSpatializationEnabled(enabled);
         }
     }
 }
@@ -1260,7 +1307,7 @@ std::shared_ptr<AudioEffectChain> AudioEffectChainManager::CreateAudioEffectChai
     std::string defaultSceneTypeAndDeviceKey = DEFAULT_SCENE_TYPE + "_&_" + GetDeviceTypeName();
     defaultEffectChainCreated_ = false;
     if (isPriorScene) {
-        HILOG_COMM_INFO("create prior effect chain: %{public}s", sceneType.c_str());
+        HILOG_COMM_INFO("[CreateAudioEffectChain]create prior effect chain: %{public}s", sceneType.c_str());
 #ifdef SENSOR_ENABLE
         audioEffectChain = std::make_shared<AudioEffectChain>(sceneType, headTracker_);
 #else
@@ -1269,8 +1316,8 @@ std::shared_ptr<AudioEffectChain> AudioEffectChainManager::CreateAudioEffectChai
         return audioEffectChain;
     }
     if ((maxEffectChainCount_ - static_cast<int32_t>(sceneTypeToSpecialEffectSet_.size())) > 1) {
-        HILOG_COMM_INFO("max audio effect chain count not reached, create special effect chain: %{public}s",
-            sceneType.c_str());
+        HILOG_COMM_INFO("[CreateAudioEffectChain]max audio effect chain count not reached, "
+            "create special effect chain: %{public}s", sceneType.c_str());
         sceneTypeToSpecialEffectSet_.insert(sceneType);
 #ifdef SENSOR_ENABLE
         audioEffectChain = std::make_shared<AudioEffectChain>(sceneType, headTracker_);
@@ -1279,20 +1326,21 @@ std::shared_ptr<AudioEffectChain> AudioEffectChainManager::CreateAudioEffectChai
 #endif
     } else {
         if (!isDefaultEffectChainExisted_) {
-            HILOG_COMM_INFO("max audio effect chain count reached, create current and default effect chain");
+            HILOG_COMM_INFO("[CreateAudioEffectChain]max audio effect chain count reached, "
+                "create current and default effect chain");
 #ifdef SENSOR_ENABLE
             audioEffectChain = std::make_shared<AudioEffectChain>(DEFAULT_SCENE_TYPE, headTracker_);
 #else
             audioEffectChain = std::make_shared<AudioEffectChain>(DEFAULT_SCENE_TYPE);
 #endif
-            defaultEffectChainCount_ = 1;
+            sceneTypeToEffectChainCountMap_[defaultSceneTypeAndDeviceKey] = 1;
             isDefaultEffectChainExisted_ = true;
             defaultEffectChainCreated_ = true;
         } else {
             audioEffectChain = sceneTypeToEffectChainMap_[defaultSceneTypeAndDeviceKey];
-            defaultEffectChainCount_++;
-            HILOG_COMM_INFO("max audio effect chain count reached and default effect chain already exist: %{public}d",
-                defaultEffectChainCount_);
+            sceneTypeToEffectChainCountMap_[defaultSceneTypeAndDeviceKey]++;
+            HILOG_COMM_INFO("[CreateAudioEffectChain]max audio effect chain count reached and default effect chain "
+                "already exist: %{public}d", sceneTypeToEffectChainCountMap_[defaultSceneTypeAndDeviceKey]);
         }
     }
     return audioEffectChain;
@@ -1302,7 +1350,8 @@ std::shared_ptr<AudioEffectChain> AudioEffectChainManager::CreateAudioEffectChai
 int32_t AudioEffectChainManager::CheckAndReleaseCommonEffectChain(const std::string &sceneType)
 {
     Trace trace("AudioEffectChainManager::CheckAndReleaseCommonEffectChain: " + sceneType);
-    HILOG_COMM_INFO("release effect chain for scene type: %{public}s", sceneType.c_str());
+    HILOG_COMM_INFO("[CheckAndReleaseCommonEffectChain]release effect chain for scene "
+        "type: %{public}s", sceneType.c_str());
     std::string sceneTypeAndDeviceKey = sceneType + "_&_" + GetDeviceTypeName();
     std::string defaultSceneTypeAndDeviceKey = DEFAULT_SCENE_TYPE + "_&_" + GetDeviceTypeName();
     sceneTypeToEffectChainCountMap_[sceneTypeAndDeviceKey] = 0;
@@ -1316,15 +1365,16 @@ int32_t AudioEffectChainManager::CheckAndReleaseCommonEffectChain(const std::str
         sceneTypeToEffectChainMap_[defaultSceneTypeAndDeviceKey] != nullptr &&
         sceneTypeToEffectChainMap_[defaultSceneTypeAndDeviceKey] ==
         sceneTypeToEffectChainMap_[sceneTypeAndDeviceKey]) {
-        if (defaultEffectChainCount_ <= 1) {
-            defaultEffectChainCount_= 0;
+        if (sceneTypeToEffectChainCountMap_[defaultSceneTypeAndDeviceKey] <= 1) {
+            sceneTypeToEffectChainCountMap_[defaultSceneTypeAndDeviceKey] = 0;
             isDefaultEffectChainExisted_ = false;
             sceneTypeToEffectChainMap_[defaultSceneTypeAndDeviceKey]->InitEffectChain();
-            HILOG_COMM_INFO("default effect chain will be released");
+            HILOG_COMM_INFO("[CheckAndReleaseCommonEffectChain]default effect chain will be released");
             return SUCCESS;
         } else {
-            defaultEffectChainCount_--;
-            HILOG_COMM_INFO("default effect chain still exist, count is %{public}d", defaultEffectChainCount_);
+            sceneTypeToEffectChainCountMap_[defaultSceneTypeAndDeviceKey]--;
+            HILOG_COMM_INFO("[CheckAndReleaseCommonEffectChain]default effect chain still exist, "
+                "count is %{public}d", sceneTypeToEffectChainCountMap_[defaultSceneTypeAndDeviceKey]);
         }
     }
     return ERROR;
@@ -1335,11 +1385,13 @@ int32_t AudioEffectChainManager::CheckAndReleaseCommonEffectChain(const std::str
 void AudioEffectChainManager::UpdateSpatializationEnabled(AudioSpatializationState spatializationState)
 {
     spatializationEnabled_ = spatializationState.spatializationEnabled;
+    AUDIO_INFO_LOG("updateSpatializationEnabled %{public}d", spatializationState.spatializationEnabled);
+    bool effectEnabled = IsSpatializationEnabledForChains();
 
     memset_s(static_cast<void *>(effectHdiInput_), sizeof(effectHdiInput_), 0, sizeof(effectHdiInput_));
-    if (spatializationEnabled_) {
-        if (((deviceType_ == DEVICE_TYPE_BLUETOOTH_A2DP) || (deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO) ||
-            (deviceType_ == DEVICE_TYPE_NEARLINK)) && (!btOffloadSupported_)) {
+    if (effectEnabled) {
+        if (((deviceType_ == DEVICE_TYPE_BLUETOOTH_A2DP) || (deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO)) &&
+            (!btOffloadSupported_)) {
             AUDIO_INFO_LOG("A2dp-hal, enter ARM processing");
             btOffloadEnabled_ = false;
             SetSpatializationEnabledToChains();
@@ -1528,12 +1580,11 @@ int32_t AudioEffectChainManager::UpdateSceneTypeList(const std::string &sceneTyp
 uint32_t AudioEffectChainManager::GetSceneTypeToChainCount(const std::string &sceneType)
 {
     std::lock_guard<std::mutex> lock(dynamicMutex_);
-
-    if (sceneType == DEFAULT_SCENE_TYPE) {
-        return defaultEffectChainCount_;
-    }
     std::string sceneTypeAndDeviceKey = sceneType + "_&_" + GetDeviceTypeName();
     std::string defaultSceneTypeAndDeviceKey = DEFAULT_SCENE_TYPE + "_&_" + GetDeviceTypeName();
+    if (sceneType == DEFAULT_SCENE_TYPE) {
+        return sceneTypeToEffectChainCountMap_[defaultSceneTypeAndDeviceKey];
+    }
 
     if (sceneTypeToEffectChainMap_.count(sceneTypeAndDeviceKey)) {
         if (sceneTypeToEffectChainMap_.count(defaultSceneTypeAndDeviceKey) &&
@@ -1625,7 +1676,8 @@ int32_t AudioEffectChainManager::NotifyAndCreateAudioEffectChain(const std::stri
         return ERROR;
     }
     std::string effectMode = audioSupportedSceneModes.find(EFFECT_DEFAULT)->second;
-    if (!isPriorScene && !sceneTypeToSpecialEffectSet_.count(sceneType) && defaultEffectChainCount_ > 1) {
+    if (!isPriorScene && !sceneTypeToSpecialEffectSet_.count(sceneType) &&
+        sceneTypeToEffectChainCountMap_[defaultSceneTypeAndDeviceKey] > 1) {
         return SUCCESS;
     }
     std::string createSceneType = (isPriorScene || sceneTypeToSpecialEffectSet_.count(sceneType) > 0) ?
@@ -1656,10 +1708,12 @@ int32_t AudioEffectChainManager::CreateAudioEffectChainDynamicInner(const std::s
             if (isDefaultEffectChainExisted_ && sceneTypeToEffectChainMap_.count(defaultSceneTypeAndDeviceKey) != 0 &&
                 sceneTypeToEffectChainMap_[sceneTypeAndDeviceKey] ==
                 sceneTypeToEffectChainMap_[defaultSceneTypeAndDeviceKey]) {
-                defaultEffectChainCount_++;
+                sceneTypeToEffectChainCountMap_[defaultSceneTypeAndDeviceKey]++;
             }
-            HILOG_COMM_INFO("effect chain %{public}s still exist, current count: %{public}d, default count: %{public}d",
-                sceneType.c_str(), sceneTypeToEffectChainCountMap_[sceneTypeAndDeviceKey], defaultEffectChainCount_);
+            HILOG_COMM_INFO("[CreateAudioEffectChainDynamicInner]effect chain %{public}s still exist, "
+                "current count: %{public}d, default count: %{public}d",
+                sceneType.c_str(), sceneTypeToEffectChainCountMap_[sceneTypeAndDeviceKey],
+                sceneTypeToEffectChainCountMap_[defaultSceneTypeAndDeviceKey]);
             return SUCCESS;
         }
     }
@@ -1685,7 +1739,8 @@ void AudioEffectChainManager::WaitAndReleaseEffectChain(const std::string &scene
     if (sceneTypeToEffectChainCountMap_.count(sceneTypeAndDeviceKey) &&
         sceneTypeToEffectChainCountMap_[sceneTypeAndDeviceKey] == 0) {
         sceneTypeToEffectChainCountMap_.erase(sceneTypeAndDeviceKey);
-        if (ret == SUCCESS && defaultEffectChainCount_ == 0 &&
+        if (ret == SUCCESS && sceneTypeToEffectChainCountMap_.count(defaultSceneTypeAndDeviceKey) &&
+            sceneTypeToEffectChainCountMap_[defaultSceneTypeAndDeviceKey] == 0 &&
             sceneTypeToEffectChainMap_[defaultSceneTypeAndDeviceKey] ==
             sceneTypeToEffectChainMap_[sceneTypeAndDeviceKey]) {
             sceneTypeToEffectChainMap_.erase(defaultSceneTypeAndDeviceKey);
@@ -1717,10 +1772,11 @@ int32_t AudioEffectChainManager::ReleaseAudioEffectChainDynamicInner(const std::
         if (sceneTypeToEffectChainMap_.count(defaultSceneTypeAndDeviceKey) != 0 &&
             sceneTypeToEffectChainMap_[sceneTypeAndDeviceKey] ==
             sceneTypeToEffectChainMap_[defaultSceneTypeAndDeviceKey]) {
-            defaultEffectChainCount_--;
+            sceneTypeToEffectChainCountMap_[defaultSceneTypeAndDeviceKey]--;
         }
         AUDIO_INFO_LOG("effect chain %{public}s still exist, current count: %{public}d, default count: %{public}d",
-            sceneType.c_str(), sceneTypeToEffectChainCountMap_[sceneTypeAndDeviceKey], defaultEffectChainCount_);
+            sceneType.c_str(), sceneTypeToEffectChainCountMap_[sceneTypeAndDeviceKey],
+            sceneTypeToEffectChainCountMap_[defaultSceneTypeAndDeviceKey]);
         return SUCCESS;
     }
     int32_t ret = CheckAndReleaseCommonEffectChain(sceneType);
@@ -1797,8 +1853,9 @@ int32_t AudioEffectChainManager::UpdateSpatializationStateInner(AudioSpatializat
         std::to_string(spatializationEnabled_.load()) + std::to_string(headTrackingEnabled_) +
         " current state: " + std::to_string(spatializationState.spatializationEnabled) +
         std::to_string(spatializationState.headTrackingEnabled));
-    HILOG_COMM_INFO("begin to update spatialization state, current state: %{public}d and %{public}d, previous state: \
-        %{public}d and %{public}d", spatializationState.spatializationEnabled, spatializationState.headTrackingEnabled,
+    HILOG_COMM_INFO("[UpdateSpatializationStateInner]begin to update spatialization state, current "
+        "state: %{public}d and %{public}d, previous state: %{public}d and %{public}d",
+        spatializationState.spatializationEnabled, spatializationState.headTrackingEnabled,
         spatializationEnabled_.load(), headTrackingEnabled_);
 
     if (spatializationEnabled_ != spatializationState.spatializationEnabled) {
@@ -1813,6 +1870,19 @@ int32_t AudioEffectChainManager::UpdateSpatializationStateInner(AudioSpatializat
     CHECK_AND_RETURN_RET_LOG(audioEffectVolume != nullptr, ERROR, "null audioEffectVolume");
     EffectVolumeUpdateInner(audioEffectVolume);
     return SUCCESS;
+}
+
+void AudioEffectChainManager::SetBypassSpatializationForStereo(bool bypass)
+{
+    std::lock_guard<std::mutex> lock(dynamicMutex_);
+    CHECK_AND_RETURN_LOG(bypassSpatializationForStereo_ != bypass,
+        "no need to update bypassSpatializationForStereo_ %{public}d", bypassSpatializationForStereo_);
+    AUDIO_INFO_LOG("AudioEffectChainManager::SetBypassSpatializationForStereo %{public}d", bypass);
+    bypassSpatializationForStereo_ = bypass;
+    CHECK_AND_RETURN(spatializationEnabled_ && (deviceType_ == DEVICE_TYPE_BLUETOOTH_A2DP ||
+        deviceType_ == DEVICE_TYPE_BLUETOOTH_SCO || deviceType_ == DEVICE_TYPE_NEARLINK));
+    AudioSpatializationState spatializationState = {spatializationEnabled_, headTrackingEnabled_};
+    UpdateSpatializationEnabled(spatializationState);
 }
 
 int32_t AudioEffectChainManager::ReturnEffectChannelInfoInner(const std::string &sceneType, uint32_t &channels,
@@ -2046,6 +2116,39 @@ bool AudioEffectChainManager::IsChannelLayoutSupportedForDspEffect(AudioChannelL
         return false;
     }
     return true;
+}
+
+void AudioEffectChainManager::UpdateEarphoneProduct(AudioEarphoneProduct earphoneProduct)
+{
+    //send earphone device type to ap
+    std::lock_guard<std::mutex> lock(dynamicMutex_);
+    earphoneProduct_ = earphoneProduct;
+
+    for (auto it = sceneTypeToEffectChainMap_.begin(); it != sceneTypeToEffectChainMap_.end(); it++) {
+        auto audioEffectChain = it->second;
+        if (audioEffectChain == nullptr) {
+            continue;
+        }
+
+        audioEffectChain->SetEarphoneProduct(earphoneProduct);
+        int32_t ret = audioEffectChain->UpdateEffectParam();
+        CHECK_AND_CONTINUE_LOG(ret == 0, "set ap earphoneProduct failed");
+    }
+}
+
+bool AudioEffectChainManager::IsSpatializationEnabledForChains()
+{
+    return spatializationEnabled_ && (!bypassSpatializationForStereo_ || !IsDeviceTypeSupportingSpatialization());
+}
+
+bool AudioEffectChainManager::IsDownSamplingForSpatialization(const std::string &sceneType)
+{
+    std::string sceneTypeAndDeviceKey = sceneType + "_&_" + GetDeviceTypeName();
+    CHECK_AND_RETURN_RET(sceneTypeToEffectChainMap_.count(sceneTypeAndDeviceKey) != 0 &&
+        sceneTypeToEffectChainMap_[sceneTypeAndDeviceKey] != nullptr, true);
+    auto audioEffectChain = sceneTypeToEffectChainMap_[sceneTypeAndDeviceKey];
+    return audioEffectChain->IsEffectChainFading() || !(spatializationEnabled_ && bypassSpatializationForStereo_ &&
+        IsDeviceTypeSupportingSpatialization());
 }
 } // namespace AudioStandard
 } // namespace OHOS

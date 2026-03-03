@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2025-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -22,7 +22,6 @@
 
 namespace OHOS {
 namespace AudioStandard {
-
 CoreServiceProviderWrapper::~CoreServiceProviderWrapper()
 {
     coreServiceWorker_ = nullptr;
@@ -61,11 +60,19 @@ int32_t CoreServiceProviderWrapper::GetAdapterNameBySessionId(uint32_t sessionID
     return SUCCESS;
 }
 
-int32_t CoreServiceProviderWrapper::GetProcessDeviceInfoBySessionId(uint32_t sessionId,
-    AudioDeviceDescriptor &deviceInfo, AudioStreamInfo &streamInfo, bool isReloadProcess)
+int32_t CoreServiceProviderWrapper::GetModuleNameBySessionId(uint32_t sessionID, std::string& name)
 {
     CHECK_AND_RETURN_RET_LOG(coreServiceWorker_ != nullptr, AUDIO_INIT_FAIL, "coreServiceWorker_ is null");
-    return coreServiceWorker_->GetProcessDeviceInfoBySessionId(sessionId, deviceInfo, streamInfo, isReloadProcess);
+    name = coreServiceWorker_->GetModuleNameBySessionId(sessionID);
+    return SUCCESS;
+}
+
+int32_t CoreServiceProviderWrapper::GetProcessDeviceInfoBySessionId(uint32_t sessionId,
+    AudioDeviceDescriptor &deviceInfo, AudioStreamInfo &streamInfo, bool &isUltraFast, bool isReloadProcess)
+{
+    CHECK_AND_RETURN_RET_LOG(coreServiceWorker_ != nullptr, AUDIO_INIT_FAIL, "coreServiceWorker_ is null");
+    return coreServiceWorker_->GetProcessDeviceInfoBySessionId(sessionId, deviceInfo, streamInfo, isUltraFast,
+        isReloadProcess);
 }
 
 int32_t CoreServiceProviderWrapper::GenerateSessionId(uint32_t &sessionId)
@@ -87,6 +94,14 @@ int32_t CoreServiceProviderWrapper::GetPaIndexByPortName(const std::string &port
 {
     CHECK_AND_RETURN_RET_LOG(coreServiceWorker_ != nullptr, AUDIO_INIT_FAIL, "coreServiceWorker_ is null");
     ret = coreServiceWorker_->GetPaIndexByPortName(portName);
+    return SUCCESS;
+}
+
+int32_t CoreServiceProviderWrapper::A2dpOffloadGetRenderPosition(uint32_t &delayValue, uint64_t &sendDataSize,
+                                                                 uint32_t &timeStamp, int32_t &ret)
+{
+    CHECK_AND_RETURN_RET_LOG(coreServiceWorker_ != nullptr, AUDIO_INIT_FAIL, "coreServiceWorker_ is null");
+    ret = coreServiceWorker_->A2dpOffloadGetRenderPosition(delayValue, sendDataSize, timeStamp);
     return SUCCESS;
 }
 
@@ -115,7 +130,7 @@ int32_t CoreServiceProviderWrapper::RemoveIdForInjector(uint32_t streamId)
 
 int32_t CoreServiceProviderWrapper::ReleaseCaptureInjector()
 {
-    CHECK_AND_RETURN_RET_LOG(coreServiceWorker_ != nullptr, AUDIO_INIT_FAIL, "Injector::coreServiceWorker_ is null");
+    CHECK_AND_RETURN_RET_LOG(coreServiceWorker_ != nullptr, AUDIO_INIT_FAIL, "coreServiceWorker_ is null");
     coreServiceWorker_->ReleaseCaptureInjector();
     return SUCCESS;
 }
@@ -124,14 +139,6 @@ int32_t CoreServiceProviderWrapper::RebuildCaptureInjector(uint32_t streamId)
 {
     CHECK_AND_RETURN_RET_LOG(coreServiceWorker_ != nullptr, AUDIO_INIT_FAIL, "Injector::coreServiceWorker_ is null");
     coreServiceWorker_->RebuildCaptureInjector(streamId);
-    return SUCCESS;
-}
-
-int32_t CoreServiceProviderWrapper::A2dpOffloadGetRenderPosition(uint32_t &delayValue, uint64_t &sendDataSize,
-                                                                 uint32_t &timeStamp, int32_t &ret)
-{
-    CHECK_AND_RETURN_RET_LOG(coreServiceWorker_ != nullptr, AUDIO_INIT_FAIL, "coreServiceWorker_ is null");
-    ret = coreServiceWorker_->A2dpOffloadGetRenderPosition(delayValue, sendDataSize, timeStamp);
     return SUCCESS;
 }
 

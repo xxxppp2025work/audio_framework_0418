@@ -27,7 +27,7 @@
 #include "audio_core_service.h"
 #include "audio_zone_service.h"
 namespace {
-    #include "v5_0/iaudio_manager.h"
+    #include "v6_0/iaudio_manager.h"
 }
 
 namespace OHOS {
@@ -51,7 +51,7 @@ const std::map<SourceType, AudioInputType> FWKTYPE_TO_HDITYPE_MAP = {
     { SOURCE_TYPE_INVALID, AUDIO_INPUT_DEFAULT_TYPE},
     { SOURCE_TYPE_MIC, AUDIO_INPUT_MIC_TYPE},
     { SOURCE_TYPE_PLAYBACK_CAPTURE, AUDIO_INPUT_MIC_TYPE},
-    { SOURCE_TYPE_ULTRASONIC, AUDIO_INPUT_MIC_TYPE},
+    { SOURCE_TYPE_ULTRASONIC, AUDIO_INPUT_ULTRASONIC_TYPE },
     { SOURCE_TYPE_WAKEUP, AUDIO_INPUT_SPEECH_WAKEUP_TYPE},
     { SOURCE_TYPE_VOICE_TRANSCRIPTION, AUDIO_INPUT_VOICE_COMMUNICATION_TYPE},
     { SOURCE_TYPE_VOICE_COMMUNICATION, AUDIO_INPUT_VOICE_COMMUNICATION_TYPE},
@@ -62,6 +62,7 @@ const std::map<SourceType, AudioInputType> FWKTYPE_TO_HDITYPE_MAP = {
     { SOURCE_TYPE_MIC_REF, AUDIO_INPUT_NOISE_REDUCTION_TYPE},
     { SOURCE_TYPE_UNPROCESSED, AUDIO_INPUT_RAW_TYPE},
     { SOURCE_TYPE_LIVE, AUDIO_INPUT_LIVE_TYPE},
+    { SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT, AUDIO_INPUT_RAW_AI_TYPE},
 };
 
 uint32_t ConvertToHDIAudioInputType(SourceType sourceType)
@@ -243,7 +244,8 @@ bool AudioCapturerSession::HandleNormalInputPipes(const std::vector<std::shared_
             continue;
         }
 
-        uint32_t flagMask = AUDIO_INPUT_FLAG_AI | AUDIO_INPUT_FLAG_FAST;
+        uint32_t flagMask = AUDIO_INPUT_FLAG_AI | AUDIO_INPUT_FLAG_FAST | AUDIO_INPUT_FLAG_UNPROCESS |
+            AUDIO_INPUT_FLAG_ULTRASONIC | AUDIO_INPUT_FLAG_VOICE_RECOGNITION | AUDIO_INPUT_FLAG_RAW_AI;
         if ((pipe->routeFlag_ & flagMask) != 0) {
             continue;
         }
@@ -371,7 +373,7 @@ int32_t AudioCapturerSession::ReloadCaptureSession(uint32_t sessionId, SessionOp
     AUDIO_INFO_LOG("prepare reload session: %{public}u with operation: %{public}d", sessionId, operation);
     std::lock_guard<std::mutex> lock(onCapturerSessionChangedMutex_);
     CHECK_AND_RETURN_RET_LOG(!hearingAidReloadFlag_, SUCCESS, "no need to reload session for hearingAid");
-    if ((sessionWithNormalSourceType_.count(sessionId) == 0) && sessionWithSpecialSourceType_.count(sessionId) == 0) {
+    if (sessionWithInputPipeRouteFlag_.count(sessionId) != 0) {
         return ReloadCapturerSessionForInputPipe(sessionId, operation);
     }
     uint32_t targetSessionId = sessionId;
@@ -423,7 +425,8 @@ int32_t AudioCapturerSession::ReloadCapturerSessionForInputPipe(uint32_t session
     if (operation != SESSION_OPERATION_RELEASE) {
         pipeInfo = AudioPipeManager::GetPipeManager()->FindPipeBySessionId(pipeList, sessionId);
     } else {
-        pipeInfo = AudioPipeManager::GetPipeManager()->GetPipeinfoByNameAndFlag("primary", AUDIO_INPUT_FLAG_AI);
+        pipeInfo = AudioPipeManager::GetPipeManager()->GetPipeinfoByNameAndFlag("primary",
+            sessionWithInputPipeRouteFlag_[sessionId]);
     }
     CHECK_AND_RETURN_RET_LOG(pipeInfo != nullptr, ERROR, "pipe is null");
 
@@ -496,7 +499,8 @@ uint32_t AudioCapturerSession::GetMaxPriorityForInputPipe(const std::shared_ptr<
     for (const auto &stream : pipeInfo->streamDescriptors_) {
         CHECK_AND_CONTINUE(stream != nullptr && stream->sessionId_ != sessionId);
         auto strategyIt = sourceStrategyMap->find(stream->capturerInfo_.sourceType);
-        CHECK_AND_CONTINUE(strategyIt != sourceStrategyMap->end());
+        CHECK_AND_CONTINUE(strategyIt != sourceStrategyMap->end() &&
+            stream->audioFlag_ == strategyIt->second.audioFlag);
         
         if ((stream->streamStatus_ == STREAM_STATUS_STARTED) &&
             (strategyIt->second.priority >= maxRunningPriority)) {
@@ -529,6 +533,23 @@ bool AudioCapturerSession::IsVirtualAudioRecognitionSession(uint32_t sessionId)
     return isVARecognitionSession;
 }
 
+bool AudioCapturerSession::IsPipeInSourceStrategyMap(std::shared_ptr<AudioPipeInfo> pipeInfo, uint64_t sessionId)
+{
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = nullptr;
+    for (auto tmpStreamDesc : pipeInfo->streamDescriptors_) {
+        CHECK_AND_CONTINUE(tmpStreamDesc->sessionId_ == sessionId);
+        streamDesc = tmpStreamDesc;
+    }
+    CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, false, "streamDesc id nullptr");
+
+    auto sourceStrategyMap = AudioSourceStrategyData::GetInstance().GetSourceStrategyMap();
+    CHECK_AND_RETURN_RET_LOG(sourceStrategyMap != nullptr, false, "sourceStrategyMap id nullptr");
+
+    auto strategyIt = sourceStrategyMap->find(streamDesc->capturerInfo_.sourceType);
+    CHECK_AND_RETURN_RET(strategyIt != sourceStrategyMap->end(), false);
+    return true;
+}
+
 int32_t AudioCapturerSession::OnCapturerSessionAdded(uint64_t sessionID, SessionInfo sessionInfo,
     AudioStreamInfo streamInfo)
 {
@@ -545,7 +566,7 @@ int32_t AudioCapturerSession::OnCapturerSessionAdded(uint64_t sessionID, Session
     const std::vector<std::shared_ptr<AudioPipeInfo>> pipeList = AudioPipeManager::GetPipeManager()->GetPipeList();
     std::shared_ptr<AudioPipeInfo> pipeInfo =
         AudioPipeManager::GetPipeManager()->FindPipeBySessionId(pipeList, sessionID);
-    if (pipeInfo != nullptr && pipeInfo->routeFlag_ == AUDIO_INPUT_FLAG_AI) {
+    if (pipeInfo != nullptr && IsPipeInSourceStrategyMap(pipeInfo, sessionID)) {
         AUDIO_WARNING_LOG("pipe:%{public}s routeFlag:%{public}u need not add",
             pipeInfo->name_.c_str(), pipeInfo->routeFlag_);
         sessionWithInputPipeRouteFlag_[sessionID] = pipeInfo->routeFlag_;
@@ -714,6 +735,32 @@ bool AudioCapturerSession::FillWakeupStreamPropInfo(const AudioStreamInfo &strea
     return true;
 }
 
+std::pair<SourceType, uint32_t> AudioCapturerSession::GetTargetSessionForEc()
+{
+    uint32_t targetSessionId = audioEcManager_.GetOpenedNormalSourceSessionId();
+    SourceType targetSourceType = audioEcManager_.GetSourceOpened();
+    AudioStreamDescriptor runningSessionInfo = {};
+    bool hasRunningSession = FindRunningNormalSession(targetSessionId, runningSessionInfo);
+    if (hasRunningSession &&
+        IsHigherPrioritySourceType(runningSessionInfo.capturerInfo_.sourceType, targetSourceType)) {
+        targetSessionId = runningSessionInfo.sessionId_;
+        targetSourceType = runningSessionInfo.capturerInfo_.sourceType;
+    }
+    AUDIO_INFO_LOG("session for EC sourceType:%{public}d, sessionId:%{public}u",
+        targetSourceType, targetSessionId);
+    return std::make_pair(targetSourceType, targetSessionId);
+}
+
+bool AudioCapturerSession::IsSourceTypeValidForEc(SourceType sourceType)
+{
+    return sourceType == SOURCE_TYPE_VOICE_COMMUNICATION || sourceType == SOURCE_TYPE_MIC;
+}
+
+bool AudioCapturerSession::IsSessionIdValidForEc(uint32_t sessionId)
+{
+    return sessionWithNormalSourceType_.find(sessionId) != sessionWithNormalSourceType_.end();
+}
+
 bool AudioCapturerSession::IsVoipDeviceChanged(const AudioDeviceDescriptor &inputDevice,
     const AudioDeviceDescriptor &outputDevice)
 {
@@ -753,13 +800,11 @@ void AudioCapturerSession::ReloadSourceForDeviceChange(const AudioDeviceDescript
         AUDIO_DEBUG_LOG("reload ignore for feature not enable");
         return;
     }
-    SourceType normalSourceOpened = audioEcManager_.GetSourceOpened();
-    if (normalSourceOpened != SOURCE_TYPE_VOICE_COMMUNICATION && normalSourceOpened != SOURCE_TYPE_MIC) {
-        AUDIO_INFO_LOG("reload ignore for source not voip or mic");
-        return;
-    }
+    std::pair<SourceType, uint32_t> targetSession = GetTargetSessionForEc();
+    CHECK_AND_RETURN_LOG(IsSourceTypeValidForEc(targetSession.first),
+        "reload ignore for source not voip or mic");
 
-    if (normalSourceOpened == SOURCE_TYPE_VOICE_COMMUNICATION) {
+    if (targetSession.first == SOURCE_TYPE_VOICE_COMMUNICATION) {
         if (!IsVoipDeviceChanged(inputDevice, outputDevice)) {
             AUDIO_INFO_LOG("voip reload ignore for device not change");
             return;
@@ -779,14 +824,12 @@ void AudioCapturerSession::ReloadSourceForDeviceChange(const AudioDeviceDescript
     }
 
     // reload for device change, used session is not changed
-    uint64_t sessionId = audioEcManager_.GetOpenedNormalSourceSessionId();
-    if (sessionWithNormalSourceType_.find(sessionId) == sessionWithNormalSourceType_.end()) {
-        AUDIO_ERR_LOG("target session: %{public}" PRIu64 " not found", sessionId);
-        return;
-    }
+    CHECK_AND_RETURN_LOG(IsSessionIdValidForEc(targetSession.second),
+        "target session: %{public}u not found", targetSession.second);
     SetInputDeviceTypeForReload(inputDevice);
-    AUDIO_INFO_LOG("start reload session: %{public}" PRIu64 " for device change", sessionId);
-    audioEcManager_.ReloadSourceForSession(sessionWithNormalSourceType_[sessionId]);
+    AUDIO_INFO_LOG("start reload session: %{public}u for device change", targetSession.second);
+    audioEcManager_.ReloadSourceForSession(sessionWithNormalSourceType_[targetSession.second]);
+    audioEcManager_.SetOpenedNormalSourceSessionId(targetSession.second);
 }
 
 void AudioCapturerSession::SetInputDeviceTypeForReload(const AudioDeviceDescriptor &inputDevice)
@@ -822,11 +865,10 @@ void AudioCapturerSession::ReloadSourceForEffect(const AudioEffectPropertyArrayV
         AUDIO_INFO_LOG("reload ignore for feature not enable");
         return;
     }
-    if (audioEcManager_.GetSourceOpened() != SOURCE_TYPE_VOICE_COMMUNICATION &&
-        audioEcManager_.GetSourceOpened() != SOURCE_TYPE_MIC) {
-        AUDIO_INFO_LOG("reload ignore for source not voip or record");
-        return;
-    }
+    std::pair<SourceType, uint32_t> targetSession = GetTargetSessionForEc();
+    CHECK_AND_RETURN_LOG(IsSourceTypeValidForEc(targetSession.first),
+        "reload ignore for source not voip or mic");
+
     std::string oldRecordProp = GetEnhancePropByNameV3(oldPropertyArray, "record");
     std::string oldVoipUpProp = GetEnhancePropByNameV3(oldPropertyArray, "voip_up");
     std::string newRecordProp = GetEnhancePropByNameV3(newPropertyArray, "record");
@@ -834,9 +876,11 @@ void AudioCapturerSession::ReloadSourceForEffect(const AudioEffectPropertyArrayV
     std::lock_guard<std::mutex> lock(onCapturerSessionChangedMutex_);
     if ((!newVoipUpProp.empty() && ((oldVoipUpProp == "PNR") ^ (newVoipUpProp == "PNR"))) ||
         (!newRecordProp.empty() && oldRecordProp != newRecordProp)) {
-        uint64_t sessionId = audioEcManager_.GetOpenedNormalSourceSessionId();
-        AUDIO_INFO_LOG("start reload session: %{public}" PRIu64 " for effect change", sessionId);
-        audioEcManager_.ReloadSourceForSession(sessionWithNormalSourceType_[sessionId]);
+        CHECK_AND_RETURN_LOG(IsSessionIdValidForEc(targetSession.second),
+            "target sessionId:%{public}u not found", targetSession.second);
+        AUDIO_INFO_LOG("start reload sessionId: %{public}u for effect change", targetSession.second);
+        audioEcManager_.ReloadSourceForSession(sessionWithNormalSourceType_[targetSession.second]);
+        audioEcManager_.SetOpenedNormalSourceSessionId(targetSession.second);
     }
 }
 
@@ -861,11 +905,10 @@ void AudioCapturerSession::ReloadSourceForEffect(const AudioEnhancePropertyArray
         AUDIO_INFO_LOG("reload ignore for feature not enable");
         return;
     }
-    if (audioEcManager_.GetSourceOpened() != SOURCE_TYPE_VOICE_COMMUNICATION &&
-        audioEcManager_.GetSourceOpened() != SOURCE_TYPE_MIC) {
-        AUDIO_INFO_LOG("reload ignore for source not voip or record");
-        return;
-    }
+    std::pair<SourceType, uint32_t> targetSession = GetTargetSessionForEc();
+    CHECK_AND_RETURN_LOG(IsSourceTypeValidForEc(targetSession.first),
+        "reload ignore for source not voip or mic");
+
     std::string oldRecordProp = GetEnhancePropByName(oldPropertyArray, "record");
     std::string oldVoipUpProp = GetEnhancePropByName(oldPropertyArray, "voip_up");
     std::string newRecordProp = GetEnhancePropByName(newPropertyArray, "record");
@@ -873,9 +916,11 @@ void AudioCapturerSession::ReloadSourceForEffect(const AudioEnhancePropertyArray
     std::lock_guard<std::mutex> lock(onCapturerSessionChangedMutex_);
     if ((!newVoipUpProp.empty() && ((oldVoipUpProp == "PNR") ^ (newVoipUpProp == "PNR"))) ||
         (!newRecordProp.empty() && oldRecordProp != newRecordProp)) {
-        uint64_t sessionId = audioEcManager_.GetOpenedNormalSourceSessionId();
-        AUDIO_INFO_LOG("start reload session: %{public}" PRIu64 " for enhance effect change", sessionId);
-        audioEcManager_.ReloadSourceForSession(sessionWithNormalSourceType_[sessionId]);
+        CHECK_AND_RETURN_LOG(IsSessionIdValidForEc(targetSession.second),
+            "target sessionId: %{public}u not found", targetSession.second);
+        AUDIO_INFO_LOG("start reload sessionId: %{public}u for effect change", targetSession.second);
+        audioEcManager_.ReloadSourceForSession(sessionWithNormalSourceType_[targetSession.second]);
+        audioEcManager_.SetOpenedNormalSourceSessionId(targetSession.second);
     }
 }
 

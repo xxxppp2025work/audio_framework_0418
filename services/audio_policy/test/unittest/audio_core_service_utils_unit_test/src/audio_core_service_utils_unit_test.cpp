@@ -46,16 +46,35 @@ HWTEST(AudioCoreServiceUtilsTest, AudioCoreServiceUtils_002, TestSize.Level1)
 {
     AudioMode mode = AUDIO_MODE_RECORD;
 
-    EXPECT_FALSE(AudioCoreServiceUtils::IsOverRunPlayback(mode, RENDERER_STOPPED));
+    EXPECT_FALSE(AudioCoreServiceUtils::IsOverRunPlayback(mode, RENDERER_STOPPED, STREAM_USAGE_MUSIC));
     mode = AUDIO_MODE_PLAYBACK;
-    EXPECT_TRUE(AudioCoreServiceUtils::IsOverRunPlayback(mode, RENDERER_STOPPED));
-    EXPECT_TRUE(AudioCoreServiceUtils::IsOverRunPlayback(mode, RENDERER_RELEASED));
-    EXPECT_TRUE(AudioCoreServiceUtils::IsOverRunPlayback(mode, RENDERER_PAUSED));
-    EXPECT_FALSE(AudioCoreServiceUtils::IsOverRunPlayback(mode, RENDERER_PREPARED));
+    EXPECT_TRUE(AudioCoreServiceUtils::IsOverRunPlayback(mode, RENDERER_STOPPED, STREAM_USAGE_MUSIC));
+    EXPECT_TRUE(AudioCoreServiceUtils::IsOverRunPlayback(mode, RENDERER_RELEASED, STREAM_USAGE_MUSIC));
+    EXPECT_TRUE(AudioCoreServiceUtils::IsOverRunPlayback(mode, RENDERER_PAUSED, STREAM_USAGE_MUSIC));
+    EXPECT_FALSE(AudioCoreServiceUtils::IsOverRunPlayback(mode, RENDERER_PREPARED, STREAM_USAGE_MUSIC));
 
     AudioSceneManager::GetInstance().SetAudioScenePre(AUDIO_SCENE_RINGING, 0, 0);
-    EXPECT_FALSE(AudioCoreServiceUtils::IsOverRunPlayback(mode, RENDERER_PAUSED));
-    EXPECT_FALSE(AudioCoreServiceUtils::IsOverRunPlayback(mode, RENDERER_PREPARED));
+    EXPECT_FALSE(AudioCoreServiceUtils::IsOverRunPlayback(mode, RENDERER_PAUSED, STREAM_USAGE_MUSIC));
+    EXPECT_FALSE(AudioCoreServiceUtils::IsOverRunPlayback(mode, RENDERER_PREPARED, STREAM_USAGE_MUSIC));
+    EXPECT_FALSE(AudioCoreServiceUtils::IsOverRunPlayback(mode, RENDERER_PAUSED, STREAM_USAGE_ALARM));
+}
+
+/**
+ * @tc.name  : Test IsRingScene.
+ * @tc.number: IsRingScene_001
+ * @tc.desc  : Test AudioCoreServiceUtils::IsRingScene()
+ */
+HWTEST(AudioCoreServiceUtilsTest, IsRingScene_001, TestSize.Level1)
+{
+    EXPECT_FALSE(AudioCoreServiceUtils::IsRingScene(AUDIO_SCENE_INVALID));
+    EXPECT_FALSE(AudioCoreServiceUtils::IsRingScene(AUDIO_SCENE_DEFAULT));
+    EXPECT_TRUE(AudioCoreServiceUtils::IsRingScene(AUDIO_SCENE_RINGING));
+    EXPECT_FALSE(AudioCoreServiceUtils::IsRingScene(AUDIO_SCENE_PHONE_CALL));
+    EXPECT_FALSE(AudioCoreServiceUtils::IsRingScene(AUDIO_SCENE_PHONE_CHAT));
+    EXPECT_FALSE(AudioCoreServiceUtils::IsRingScene(AUDIO_SCENE_CALL_START));
+    EXPECT_FALSE(AudioCoreServiceUtils::IsRingScene(AUDIO_SCENE_CALL_END));
+    EXPECT_TRUE(AudioCoreServiceUtils::IsRingScene(AUDIO_SCENE_VOICE_RINGING));
+    EXPECT_FALSE(AudioCoreServiceUtils::IsRingScene(AUDIO_SCENE_MAX));
 }
 
 /**

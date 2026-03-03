@@ -17,19 +17,37 @@
 #define HPAE_RENDERER_STREAM_IMPL_H
 
 #include <mutex>
+#include <condition_variable>
 #include <shared_mutex>
+#include <atomic>
+#include <future>
 #include "i_renderer_stream.h"
 #include "audio_ring_cache.h"
 
 namespace OHOS {
 namespace AudioStandard {
+enum HpaeRendererStreamTimestampTag {
+    GET_REMOTE_OFFLOAD_SPEED_POSITION,
+    GET_CURRENT_POSITION,
+    GET_LATENCY,
+    ON_DEVICE_CLASS_CHANGE,
+    TIMESTAMP_TAG_NUM,
+};
+
+struct PositionData {
+    uint64_t framePosition = 0;
+    uint64_t timestamp = 0;
+    uint64_t latency = 0;
+    int64_t lastCallTime = 0;
+};
 
 class HpaeRendererStreamImpl : public std::enable_shared_from_this<HpaeRendererStreamImpl>,
                                public IStreamStatusCallback,
                                public IStreamCallback,
                                public IRendererStream {
 public:
-    HpaeRendererStreamImpl(AudioProcessConfig processConfig, bool isMoveAble, bool isCallbackMode = true);
+    HpaeRendererStreamImpl(AudioProcessConfig processConfig, bool isMoveAble, bool isCallbackMode = true,
+        size_t preBufSizeInBytes = 0);
     ~HpaeRendererStreamImpl();
     int32_t InitParams(const std::string &deviceName = "");
     int32_t Start() override;
@@ -60,7 +78,7 @@ public:
     void GetSpanSizePerFrame(size_t &spanSizeInFrame) const override;
     void SetStreamIndex(uint32_t index) override;
     uint32_t GetStreamIndex() override;
-    void AbortCallback(int32_t abortTimes);
+    void AbortCallback(int32_t abortTimes) override;
     // offload
     int32_t SetOffloadMode(int32_t state, bool isAppBack) override;
     int32_t UnsetOffloadMode() override;
@@ -83,6 +101,11 @@ public:
     void OnStatusUpdate(IOperation operation, uint32_t streamIndex) override;
 
     bool OnQueryUnderrun() override;
+    void SetSendDataEnabled(bool enabled) override;
+
+    int32_t GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag) override;
+    void OnNotifyHdiData(const std::pair<uint64_t, TimePoint> &hdiPos) override;
+    void TriggerAppsUidUpdate() override;
 private:
     void SyncOffloadMode();
     void InitRingBuffer();
@@ -90,15 +113,28 @@ private:
     uint32_t GetA2dpOffloadLatency(); // unit ms
     uint32_t GetNearlinkLatency(); // unit ms
     uint32_t GetSinkLatency(); // unit ms
+    int32_t GetSinkLatencyInner(uint32_t &sinkLatency);
+    static int32_t GetSinkLatencyInner(const std::string &deviceClass, const std::string &deviceNetId,
+        uint32_t &sinkLatency);
     void GetLatencyInner(uint64_t &timestamp, uint64_t &latencyUs, int32_t base);
     void OnDeviceClassChange(const AudioCallBackStreamInfo &callBackStreamInfo);
     int32_t GetRemoteOffloadSpeedPosition(uint64_t &framePosition, uint64_t &timestamp, uint64_t &latency);
+    bool WaitFirstStreamData();
+    void NotifyFirstStreamData();
+    int32_t FetchSinkLatency(uint32_t &sinkLatency);
+    void ResetSinkLatencyFetcher(const AudioCallBackStreamInfo &callBackStreamInfo);
+    int32_t GetA2dpOffloadLatencyInner(uint32_t &sinkLatency);
+    void OffloadVolumeRmap(uint32_t sessionId, AudioStreamType streamType, std::string volumeDeviceClass);
+    uint64_t GetOffloadLatency();
+    bool InitLatencyInfo(const AudioCallBackStreamInfo &callBackStreamInfo);
+    void UpdateInnerCapWriteState(bool isWriteFirst);
 
     uint32_t streamIndex_ = static_cast<uint32_t>(-1); // invalid index
     AudioProcessConfig processConfig_;
     std::weak_ptr<IStatusCallback> statusCallback_;
     std::weak_ptr<IWriteCallback> writeCallback_;
     State state_ = INVALID;
+    std::future<void> offloadVolumeRmap_;
 
     size_t byteSizePerFrame_ = 0;
     size_t spanSizeInFrame_ = 0;
@@ -113,7 +149,7 @@ private:
     // Only for debug
     int32_t abortFlag_ = 0;
     // offload
-    bool offloadEnable_ = false;
+    std::atomic<bool> offloadEnable_ = false;
     std::atomic<int32_t> offloadStatePolicy_ = OFFLOAD_DEFAULT;
     // offload end
     float clientVolume_ = 1.0f;
@@ -127,6 +163,10 @@ private:
     uint64_t latency_ = 0;
     uint64_t framesWritten_ = 0;
     std::atomic<uint64_t> lastPrintTimestamp_ = 0;
+    std::atomic<int64_t> lastLogTimestampArr_[TIMESTAMP_TAG_NUM];
+
+    std::mutex sinkLatencyFetcherMutex_;
+    std::function<int32_t (uint32_t &)> sinkLatencyFetcher_;
 
     std::string deviceClass_;
     std::string deviceNetId_;
@@ -137,10 +177,27 @@ private:
     bool isMoveAble_ = true;
     std::unique_ptr<AudioRingCache> ringBuffer_ = nullptr; // used by write buffer mode
     FILE *dumpEnqueueIn_ = nullptr;
+    const size_t preBufSizeInBytes_ = 0;
+    std::atomic<bool> preBufDone_ = false;
     // buffer mode, write or callback end
 
     std::atomic<size_t> mutePaddingFrames_ = 0;
     bool noWaitDataFlag_ = true;
+
+    std::vector<PositionData> currentPositionData_ = {Timestamp::Timestampbase::BASESIZE, PositionData{}};
+    std::vector<PositionData> speedPositionData_ = {Timestamp::Timestampbase::BASESIZE, PositionData{}};
+
+    uint32_t usedSampleRate_ = 0;
+
+    std::mutex firstStreamDataMutex_;
+    std::condition_variable firstStreamDataCv_;
+    std::atomic<bool> firstStreamDataReceived_ = false;
+    std::atomic<bool> sendDataEnabled_ = true;
+
+    std::pair<uint64_t, TimePoint> hdiPos_ = std::make_pair(0, std::chrono::high_resolution_clock::now());
+    uint64_t writePos_ = 0;
+    float speed_ = 1.0f;
+    bool isWriteFirst_ = false;
 };
 } // namespace AudioStandard
 } // namespace OHOS

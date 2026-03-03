@@ -38,7 +38,7 @@ struct AinrAlgoApi {
 
 class AudioSuiteNrAlgoInterfaceImpl : public AudioSuiteAlgoInterface {
 public:
-    explicit AudioSuiteNrAlgoInterfaceImpl(NodeCapability &nc);
+    explicit AudioSuiteNrAlgoInterfaceImpl(NodeParameter &nc);
     ~AudioSuiteNrAlgoInterfaceImpl();
 
     int32_t Init() override;
@@ -52,6 +52,7 @@ private:
     std::unique_ptr<signed char[]> algoHandle_{nullptr};
     AudioAinrStruSysConfig algoDefaultConfig_{0};
     void *libHandle_{nullptr};
+    AudioSuiteLibraryManager algoLibrary_;
 };
 
 }  // namespace AudioSuite

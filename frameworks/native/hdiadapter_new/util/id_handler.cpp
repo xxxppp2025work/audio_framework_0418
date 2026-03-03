@@ -20,6 +20,8 @@
 #include "util/id_handler.h"
 #include "audio_hdi_log.h"
 #include "audio_errors.h"
+#include "audio_utils.h"
+#include "audio_stream_enum.h"
 
 namespace OHOS {
 namespace AudioStandard {
@@ -53,6 +55,9 @@ uint32_t IdHandler::GetRenderIdByDeviceClass(const std::string &deviceClass, con
     CHECK_AND_RETURN_RET_LOG(!deviceClass.empty(), HDI_INVALID_ID, "invalid device class");
 
     if (deviceClass == "primary") {
+#ifdef MULTI_BUS_ENABLE
+        return GetId(HDI_ID_BASE_RENDER, HDI_ID_TYPE_PRIMARY, info);
+#endif
         return GetId(HDI_ID_BASE_RENDER, HDI_ID_TYPE_PRIMARY, HDI_ID_INFO_DEFAULT);
     } else if (deviceClass == "usb") {
         return GetId(HDI_ID_BASE_RENDER, HDI_ID_TYPE_PRIMARY, HDI_ID_INFO_USB);
@@ -86,13 +91,35 @@ uint32_t IdHandler::GetRenderIdByDeviceClass(const std::string &deviceClass, con
         return GetId(HDI_ID_BASE_RENDER, HDI_ID_TYPE_FAST, HDI_ID_INFO_VOIP);
     } else if (deviceClass == "primary_mmap") {
         return GetId(HDI_ID_BASE_RENDER, HDI_ID_TYPE_FAST, HDI_ID_INFO_DEFAULT);
-    } else if (deviceClass == "Virtual_Injector") {
-        return GetId(HDI_ID_BASE_RENDER, HDI_ID_TYPE_VIRTUAL_INJECTOR, HDI_ID_INFO_DEFAULT);
     } else if (deviceClass == "primary_direct") {
         return GetId(HDI_ID_BASE_RENDER, HDI_ID_TYPE_PRIMARY, HDI_ID_INFO_DIRECT);
+    } else if (deviceClass == "Virtual_Injector") {
+        return GetId(HDI_ID_BASE_RENDER, HDI_ID_TYPE_VIRTUAL_INJECTOR, HDI_ID_INFO_DEFAULT);
     }
     AUDIO_ERR_LOG("invalid param, deviceClass: %{public}s, info: %{public}s", deviceClass.c_str(), info.c_str());
     return HDI_INVALID_ID;
+}
+
+uint32_t IdHandler::GetIdForSolePipeSource(SourceType sourceType)
+{
+    uint32_t routeFlag = 0;
+    std::string pipeName = "";
+
+    bool ret = SolePipe::GetSolePipeBySourceType(sourceType, routeFlag, pipeName);
+    CHECK_AND_RETURN_RET(ret, GetId(HDI_ID_BASE_CAPTURE, HDI_ID_TYPE_PRIMARY, HDI_ID_INFO_DEFAULT));
+
+    if (routeFlag == AUDIO_INPUT_FLAG_AI) {
+        return GetId(HDI_ID_BASE_CAPTURE, HDI_ID_TYPE_AI, HDI_ID_INFO_DEFAULT);
+    } else if (routeFlag == AUDIO_INPUT_FLAG_UNPROCESS) {
+        return GetId(HDI_ID_BASE_CAPTURE, HDI_ID_TYPE_PRIMARY, HDI_ID_INFO_UNPROCESS);
+    } else if (routeFlag == AUDIO_INPUT_FLAG_ULTRASONIC) {
+        return GetId(HDI_ID_BASE_CAPTURE, HDI_ID_TYPE_PRIMARY, HDI_ID_INFO_ULTRASONIC);
+    } else if (routeFlag == AUDIO_INPUT_FLAG_VOICE_RECOGNITION) {
+        return GetId(HDI_ID_BASE_CAPTURE, HDI_ID_TYPE_PRIMARY, HDI_ID_INFO_VOICE_RECOGNITION);
+    } else if (routeFlag == AUDIO_INPUT_FLAG_RAW_AI) {
+        return GetId(HDI_ID_BASE_CAPTURE, HDI_ID_TYPE_PRIMARY, HDI_ID_INFO_RAW_AI);
+    }
+    return GetId(HDI_ID_BASE_CAPTURE, HDI_ID_TYPE_PRIMARY, HDI_ID_INFO_DEFAULT);
 }
 
 uint32_t IdHandler::GetCaptureIdByDeviceClass(const std::string &deviceClass, const SourceType sourceType,
@@ -103,14 +130,17 @@ uint32_t IdHandler::GetCaptureIdByDeviceClass(const std::string &deviceClass, co
         info.c_str());
 
     if (deviceClass == "primary") {
+#ifdef MULTI_BUS_ENABLE
+        return GetId(HDI_ID_BASE_CAPTURE, HDI_ID_TYPE_PRIMARY, info);
+#endif
         if (sourceType == SOURCE_TYPE_WAKEUP) {
             return GetId(HDI_ID_BASE_CAPTURE, HDI_ID_TYPE_WAKEUP, info);
         }
         if (info == HDI_ID_INFO_EC || info == HDI_ID_INFO_MIC_REF) {
             return GetId(HDI_ID_BASE_CAPTURE, HDI_ID_TYPE_PRIMARY, info);
         }
-        if (sourceType == SOURCE_TYPE_VOICE_TRANSCRIPTION) {
-            return GetId(HDI_ID_BASE_CAPTURE, HDI_ID_TYPE_AI, HDI_ID_INFO_DEFAULT);
+        if (SolePipe::IsSolePipeSource(sourceType)) {
+            return GetIdForSolePipeSource(sourceType);
         }
         return GetId(HDI_ID_BASE_CAPTURE, HDI_ID_TYPE_PRIMARY, HDI_ID_INFO_DEFAULT);
     } else if (deviceClass == "va") {

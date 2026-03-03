@@ -22,7 +22,6 @@
 #include "bluetooth_device_utils.h"
 #include "audio_errors.h"
 #include "audio_common_log.h"
-#include "audio_system_manager.h"
 #include "idevice_status_observer.h"
 
 namespace OHOS {
@@ -77,6 +76,7 @@ private:
     static std::vector<BluetoothRemoteDevice> virtualDevices_;
     static void HandleUpdateDeviceCategory(const BluetoothRemoteDevice &device);
     static AudioStandard::AudioDeviceDescriptor HandleConnectDeviceInner(const BluetoothRemoteDevice &device);
+    static void HandleConnectFailedInner(const std::string &macAddress);
 };
 
 class A2dpInBluetoothDeviceManager {
@@ -158,6 +158,7 @@ private:
         AudioStandard::AudioDeviceDescriptor &desc);
     static void OnDeviceEnableUpdated(const BluetoothRemoteDevice &device,
         AudioStandard::AudioDeviceDescriptor &desc);
+    static void HandleConnectFailedInner(const std::string &macAddress);
 
     static std::map<std::string, BluetoothRemoteDevice> hfpBluetoothDeviceMap_;
     static std::map<std::string, BluetoothDeviceAction> wearDetectionStateMap_;

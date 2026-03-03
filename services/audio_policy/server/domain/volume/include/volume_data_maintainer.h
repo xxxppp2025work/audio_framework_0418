@@ -36,6 +36,11 @@
 namespace OHOS {
 namespace AudioStandard {
 
+enum class VolumeKeyType : int32_t {
+    VOLUME_KEY_TYPE_LEVEL,
+    VOLUME_KEY_TYPE_DEGREE,
+};
+
 class VolumeDataMaintainer {
 public:
     enum VolumeDataMaintainerStreamType {  // define with Dual framework
@@ -128,7 +133,8 @@ public:
     void SaveSystemVolumeForEffect(DeviceType deviceType, AudioStreamType streamType, int32_t volumeLevel);
     int32_t GetSystemVolumeForEffect(DeviceType deviceType, AudioStreamType streamType);
 
-    std::string GetVolumeKey(std::shared_ptr<AudioDeviceDescriptor> device, AudioStreamType streamType);
+    std::string GetVolumeKey(const std::shared_ptr<AudioDeviceDescriptor> &device,
+        AudioStreamType streamType, VolumeKeyType keyType = VolumeKeyType::VOLUME_KEY_TYPE_LEVEL);
     std::string GetMuteKey(std::shared_ptr<AudioDeviceDescriptor> device, AudioStreamType streamType);
     void SetVolumeList(std::vector<AudioStreamType> volumeList);
 
@@ -159,6 +165,13 @@ public:
         AudioStreamType streamType);
     void SaveVolumeDegreeToMap(std::shared_ptr<AudioDeviceDescriptor> device,
         AudioStreamType streamType, int32_t volumeDegree);
+    
+    int32_t CheckVolumeState(std::shared_ptr<AudioDeviceDescriptor> device, AudioStreamType streamType);
+    int32_t CheckMuteState(std::shared_ptr<AudioDeviceDescriptor> device, AudioStreamType streamType);
+
+    void SaveVolumeUpdateStateToMap(std::shared_ptr<AudioDeviceDescriptor> device,
+        AudioStreamType streamType, bool state);
+    bool LoadVolumeUpdateStateFromMap(std::shared_ptr<AudioDeviceDescriptor> device, AudioStreamType streamType);
 
 private:
     static std::string GetVolumeKeyForDataShare(DeviceType deviceType, AudioStreamType streamType,
@@ -177,6 +190,7 @@ private:
     ffrt::mutex volumeMutex_;
     ffrt::mutex volumeForDbMutex_;
     ffrt::mutex volumeForMapMutex_;
+    ffrt::mutex volumeForUpdateMutex_;
 
     AudioActiveDevice& audioActiveDevice_;
     AudioConnectedDevice& audioConnectedDevice_;
@@ -185,6 +199,8 @@ private:
         std::unordered_map<AudioStreamType, bool>> muteStatusMap_;
     std::unordered_map<std::string,
         std::unordered_map<AudioStreamType, int32_t>> volumeLevelMap_;
+    std::unordered_map<std::string,
+        std::unordered_map<AudioStreamType, bool>> volumeUpdateStateMap_;
     std::unordered_map<int32_t, int32_t> appVolumeLevelMap_; // save App volume map
     std::unordered_map<int32_t, std::unordered_map<int32_t, bool>> appMuteStatusMap_; // save App volume Mutestatus map
     std::vector<AudioStreamType> volumeList_;
@@ -197,6 +213,8 @@ private:
         std::unordered_map<AudioStreamType, int32_t>> volumeDegreeMap_;
     bool isSettingsCloneHaveStarted_ = false;
     std::unordered_map<DeviceType, std::unordered_map<AudioStreamType, int32_t>> deviceTypeToSystemVolumeForEffectMap_;
+    bool isDataShareReady_ = false;
+    bool hasRegisterCloned_ = false;
 };
 } // namespace AudioStandard
 } // namespace OHOS

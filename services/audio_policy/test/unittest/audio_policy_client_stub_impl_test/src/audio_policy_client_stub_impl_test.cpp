@@ -541,7 +541,7 @@ HWTEST(AudioPolicyClientStubImplTest, AudioPolicyClientStubImpl_027, TestSize.Le
 {
     auto audioPolicyClient = std::make_shared<AudioPolicyClientStubImpl>();
     auto cb = std::make_shared<ConcreteAudioSpatializationEnabledChangeCallback>();
-    int32_t result = audioPolicyClient->AddSpatializationEnabledChangeCallback(cb);
+    int32_t result = audioPolicyClient->AddSpatializationEnabledChangeCallback(cb, true);
     EXPECT_EQ(result, SUCCESS);
 
     bool enabled = true;
@@ -562,7 +562,7 @@ HWTEST(AudioPolicyClientStubImplTest, AudioPolicyClientStubImpl_028, TestSize.Le
 {
     auto audioPolicyClient = std::make_shared<AudioPolicyClientStubImpl>();
     auto cb = std::make_shared<ConcreteAudioHeadTrackingEnabledChangeCallback>();
-    int32_t result = audioPolicyClient->AddHeadTrackingEnabledChangeCallback(cb);
+    int32_t result = audioPolicyClient->AddHeadTrackingEnabledChangeCallback(cb, true);
     EXPECT_EQ(result, SUCCESS);
 
     bool enabled = true;
@@ -605,6 +605,40 @@ HWTEST(AudioPolicyClientStubImplTest, AudioDeviceDescriptor_001, TestSize.Level1
         DEVICE_TYPE_BLUETOOTH_SCO);
     EXPECT_EQ(deviceDescriptor.MapInternalToExternalDeviceType(API_VERSION_MAX, isSupportNearlink),
         DEVICE_TYPE_BLUETOOTH_SCO);
+}
+
+/**
+* @tc.name  : Test AudioDeviceDescriptor.
+* @tc.number: AudioDeviceDescriptor_002
+* @tc.desc  : Test AudioDeviceDescriptor::BuildCapabilitiesFromDeviceStreamInfo().
+*/
+HWTEST(AudioPolicyClientStubImplTest, AudioDeviceDescriptor_002, TestSize.Level1)
+{
+    AudioDeviceDescriptor deviceDesc;
+    AudioStreamInfo audioStreamInfo;
+    audioStreamInfo.samplingRate = AudioSamplingRate::SAMPLE_RATE_96000;
+    audioStreamInfo.encoding = AudioEncodingType::ENCODING_PCM;
+    audioStreamInfo.format = AudioSampleFormat::SAMPLE_S16LE;
+    audioStreamInfo.channels = AudioChannel::STEREO;
+    audioStreamInfo.channelLayout = AudioChannelLayout::CH_LAYOUT_STEREO;
+    DeviceStreamInfo deviceStreamInfo(audioStreamInfo);
+    deviceDesc.audioStreamInfo_.push_back(deviceStreamInfo);
+
+    // Test1
+    deviceDesc.deviceType_ = DEVICE_TYPE_SPEAKER;
+    deviceDesc.networkId_ = REMOTE_NETWORK_ID;
+    deviceDesc.BuildCapabilitiesFromDeviceStreamInfo();
+    EXPECT_EQ(deviceDesc.capabilities_.begin()->samplingRate, AudioSamplingRate::SAMPLE_RATE_96000);
+
+    // Test2
+    deviceDesc.networkId_ = LOCAL_NETWORK_ID;
+    deviceDesc.BuildCapabilitiesFromDeviceStreamInfo();
+    EXPECT_EQ(deviceDesc.capabilities_.begin()->samplingRate, AudioSamplingRate::SAMPLE_RATE_48000);
+
+    // Test3
+    deviceDesc.deviceType_ = DEVICE_TYPE_BLUETOOTH_SCO;
+    deviceDesc.BuildCapabilitiesFromDeviceStreamInfo();
+    EXPECT_EQ(deviceDesc.capabilities_.begin()->samplingRate, AudioSamplingRate::SAMPLE_RATE_16000);
 }
 
 /**
@@ -1751,6 +1785,46 @@ HWTEST(AudioPolicyClientStubImplTest, AudioPolicyClientStubImpl_084, TestSize.Le
     EXPECT_EQ(audioPolicyClient->OnCollaborationEnabledChangeForCurrentDevice(testEnabled), SUCCESS);
     EXPECT_EQ(audioPolicyClient->RemoveCollaborationEnabledChangeForCurrentDeviceCallback(), SUCCESS);
     EXPECT_EQ(audioPolicyClient->GetCollaborationEnabledChangeForCurrentDeviceCallbackSize(), 0);
+}
+
+
+/**
+* @tc.name  : Test AudioPolicyClientStubImpl.
+* @tc.number: AudioPolicyClientStubImpl_085
+* @tc.desc  : Test onAdaptiveSpatialRenderingEnabledChangeForAnyDevice.
+*/
+HWTEST(AudioPolicyClientStubImplTest, AudioPolicyClientStubImpl_085, TestSize.Level1)
+{
+    auto audioPolicyClient = std::make_shared<AudioPolicyClientStubImpl>();
+    auto cb = std::make_shared<ConcreteAudioAdaptiveSpatialRenderingEnabledChangeCallback>();
+    int32_t result = audioPolicyClient->AddAdaptiveSpatialRenderingEnabledChangeCallback(cb);
+    EXPECT_EQ(result, SUCCESS);
+
+    bool enabled = true;
+
+    std::shared_ptr<AudioDeviceDescriptor> deviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
+    audioPolicyClient->OnAdaptiveSpatialRenderingEnabledChangeForAnyDevice(deviceDescriptor, enabled);
+    EXPECT_NE(audioPolicyClient, nullptr);
+}
+
+
+/**
+* @tc.name  : Test AudioPolicyClientStubImpl.
+* @tc.number: AudioPolicyClientStubImpl_086
+* @tc.desc  : Test onAdaptiveSpatialRenderingEnabledChangeForAnyDevice.
+*/
+HWTEST(AudioPolicyClientStubImplTest, AudioPolicyClientStubImpl_086, TestSize.Level1)
+{
+    auto audioPolicyClient = std::make_shared<AudioPolicyClientStubImpl>();
+    auto cb = std::make_shared<ConcreteAudioAdaptiveSpatialRenderingEnabledChangeCallback>();
+    int32_t result = audioPolicyClient->AddAdaptiveSpatialRenderingEnabledChangeCallback(cb);
+    EXPECT_EQ(result, SUCCESS);
+
+    bool enabled = true;
+
+    std::shared_ptr<AudioDeviceDescriptor> deviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
+    audioPolicyClient->OnAdaptiveSpatialRenderingEnabledChangeForAnyDevice(deviceDescriptor, enabled);
+    EXPECT_NE(audioPolicyClient, nullptr);
 }
 } // namespace AudioStandard
 } // namespace OHOS

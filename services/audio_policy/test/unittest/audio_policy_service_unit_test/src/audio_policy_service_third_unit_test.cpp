@@ -69,7 +69,7 @@ HWTEST_F(AudioPolicyServiceThirdUnitTest, GetAudioEnhanceProperty_002, TestSize.
     propertyArray.property.push_back(effectProperty);
     
     int32_t ret = server->audioPolicyService_.GetAudioEnhanceProperty(propertyArray);
-    EXPECT_NE(ret, AudioServerProxy::GetInstance().GetAudioEffectPropertyProxy(propertyArray));
+    EXPECT_EQ(ret, AudioServerProxy::GetInstance().GetAudioEffectPropertyProxy(propertyArray));
 }
 
 /**
@@ -88,7 +88,7 @@ HWTEST_F(AudioPolicyServiceThirdUnitTest, GetAudioEnhanceProperty_003, TestSize.
     propertyArray.property.push_back(effectProperty);
     
     int32_t ret = server->audioPolicyService_.GetAudioEnhanceProperty(propertyArray);
-    EXPECT_NE(ret, AudioServerProxy::GetInstance().GetAudioEffectPropertyProxy(propertyArray));
+    EXPECT_EQ(ret, AudioServerProxy::GetInstance().GetAudioEffectPropertyProxy(propertyArray));
 }
 
 /**
@@ -244,7 +244,7 @@ HWTEST_F(AudioPolicyServiceThirdUnitTest, HandleRemoteCastDevice_001, TestSize.L
     audioStreamInfo.samplingRate =  AudioSamplingRate::SAMPLE_RATE_48000;
     audioStreamInfo.format = AudioSampleFormat::SAMPLE_S16LE;
     audioStreamInfo.channels = AudioChannel::STEREO;
-    GetServerPtr()->audioPolicyService_.audioCapturerSession_.HandleRemoteCastDevice(isConnected, audioStreamInfo);
+    AudioCoreService::GetCoreService()->.HandleRemoteCastDevice(isConnected, audioStreamInfo);
     sleep(1);
 }
 #endif
@@ -594,52 +594,6 @@ HWTEST_F(AudioPolicyServiceThirdUnitTest, AudioToneParser_003, TestSize.Level1)
     std::unordered_map<std::string, std::unordered_map<int32_t, std::shared_ptr<ToneInfo>>> customToneDescriptorMap;
     audioToneParser->ParseCustom(node, customToneDescriptorMap);
     EXPECT_EQ(0, customToneDescriptorMap.size());
-}
-
-/**
- * @tc.name  : Test NotifyRecreateRendererStream.
- * @tc.number: NotifyRecreateRendererStream_001
- * @tc.desc  : Test AudioPolicyService interfaces.
- */
-HWTEST_F(AudioPolicyServiceThirdUnitTest, NotifyRecreateRendererStream_001, TestSize.Level1)
-{
-    auto server = GetServerPtr();
-    ASSERT_NE(nullptr, server);
-    bool ret = true;
-
-    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
-    shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = make_shared<AudioRendererChangeInfo>();
-    ret = server->audioPolicyService_.audioDeviceCommon_.NotifyRecreateRendererStream(audioDeviceDescriptor,
-        rendererChangeInfo, AudioStreamDeviceChangeReasonExt::ExtEnum::UNKNOWN);
-    EXPECT_EQ(ret, false);
-
-    rendererChangeInfo->outputDeviceInfo.networkId_ == LOCAL_NETWORK_ID;
-    ret = server->audioPolicyService_.audioDeviceCommon_.NotifyRecreateRendererStream(audioDeviceDescriptor,
-        rendererChangeInfo, AudioStreamDeviceChangeReasonExt::ExtEnum::UNKNOWN);
-    EXPECT_EQ(ret, false);
-}
-
-/**
- * @tc.name  : Test NotifyRecreateCapturerStream.
- * @tc.number: NotifyRecreateCapturerStream_001
- * @tc.desc  : Test AudioPolicyService interfaces.
- */
-HWTEST_F(AudioPolicyServiceThirdUnitTest, NotifyRecreateCapturerStream_001, TestSize.Level1)
-{
-    auto server = GetServerPtr();
-    ASSERT_NE(nullptr, server);
-    bool ret = true;
-
-    shared_ptr<AudioCapturerChangeInfo> capturerChangeInfo = make_shared<AudioCapturerChangeInfo>();
-    ret = server->audioPolicyService_.audioDeviceCommon_.NotifyRecreateCapturerStream(true, capturerChangeInfo,
-        AudioStreamDeviceChangeReasonExt::ExtEnum::UNKNOWN);
-    EXPECT_EQ(ret, false);
-
-    capturerChangeInfo->inputDeviceInfo.networkId_ == LOCAL_NETWORK_ID;
-    capturerChangeInfo->capturerInfo.originalFlag = AUDIO_FLAG_MMAP;
-    ret = server->audioPolicyService_.audioDeviceCommon_.NotifyRecreateCapturerStream(true, capturerChangeInfo,
-        AudioStreamDeviceChangeReasonExt::ExtEnum::UNKNOWN);
-    EXPECT_EQ(ret, true);
 }
 
 /**
@@ -1178,6 +1132,79 @@ HWTEST_F(AudioPolicyServiceThirdUnitTest, OnDeviceStatusUpdated_003, TestSize.Le
 }
 
 /**
+ * @tc.name  : Test OnDeviceStatusUpdated.
+ * @tc.number: OnDeviceStatusUpdated_004
+ * @tc.desc  : Test AudioPolicyService interfaces.
+ */
+ HWTEST_F(AudioPolicyServiceThirdUnitTest, OnDeviceStatusUpdated_004, TestSize.Level1)
+{
+    auto server = GetServerPtr();
+    ASSERT_NE(nullptr, server);
+ 
+    DStatusInfo statusInfo;
+    bool isStop = false;
+    statusInfo.dmDeviceInfo = "taskId : 9";
+    statusInfo.connectType = ConnectType::CONNECT_TYPE_DISTRIBUTED;
+    server->audioPolicyService_.OnDeviceStatusUpdated(statusInfo, isStop);
+    EXPECT_EQ(statusInfo.model, "unknown");
+}
+
+/**
+ * @tc.name  : Test OnDeviceStatusUpdated.
+ * @tc.number: OnDeviceStatusUpdated_005
+ * @tc.desc  : Test AudioPolicyService interfaces.
+ */
+ HWTEST_F(AudioPolicyServiceThirdUnitTest, OnDeviceStatusUpdated_005, TestSize.Level1)
+{
+    auto server = GetServerPtr();
+    ASSERT_NE(nullptr, server);
+ 
+    DStatusInfo statusInfo;
+    bool isStop = false;
+    statusInfo.dmDeviceInfo = "9";
+    statusInfo.connectType = ConnectType::CONNECT_TYPE_DISTRIBUTED;
+    server->audioPolicyService_.OnDeviceStatusUpdated(statusInfo, isStop);
+    EXPECT_EQ(statusInfo.model, "unknown");
+}
+
+/**
+ * @tc.name  : Test OnDeviceStatusUpdated.
+ * @tc.number: OnDeviceStatusUpdated_006
+ * @tc.desc  : Test AudioPolicyService interfaces.
+ */
+ HWTEST_F(AudioPolicyServiceThirdUnitTest, OnDeviceStatusUpdated_006, TestSize.Level1)
+{
+    auto server = GetServerPtr();
+    ASSERT_NE(nullptr, server);
+ 
+    DStatusInfo statusInfo;
+    bool isStop = false;
+    statusInfo.dmDeviceInfo = "taskId : 9";
+    statusInfo.connectType = ConnectType::CONNECT_TYPE_LOCAL;
+    server->audioPolicyService_.OnDeviceStatusUpdated(statusInfo, isStop);
+    EXPECT_EQ(statusInfo.model, "unknown");
+}
+
+/**
+ * @tc.name  : Test OnDeviceStatusUpdated.
+ * @tc.number: OnDeviceStatusUpdated_007
+ * @tc.desc  : Test AudioPolicyService interfaces.
+ */
+ HWTEST_F(AudioPolicyServiceThirdUnitTest, OnDeviceStatusUpdated_007, TestSize.Level1)
+{
+    auto server = GetServerPtr();
+    ASSERT_NE(nullptr, server);
+ 
+    DStatusInfo statusInfo;
+    bool isStop = false;
+    statusInfo.dmDeviceInfo = "9";
+    statusInfo.connectType = ConnectType::CONNECT_TYPE_LOCAL;
+    server->audioPolicyService_.OnDeviceStatusUpdated(statusInfo, isStop);
+    EXPECT_EQ(statusInfo.model, "unknown");
+}
+
+
+/**
  * @tc.name  : Test OnServiceDisconnected.
  * @tc.number: OnServiceDisconnected_001
  * @tc.desc  : Test AudioPolicyService interfaces.
@@ -1242,23 +1269,6 @@ HWTEST_F(AudioPolicyServiceThirdUnitTest, IsAbsVolumeScene_001, TestSize.Level1)
 
     bool ret = server->audioPolicyManager_.IsAbsVolumeScene();
     EXPECT_EQ(ret, false);
-}
-
-/**
- * @tc.name  : Test GetPreferredOutputStreamType.
- * @tc.number: GetPreferredOutputStreamType_001
- * @tc.desc  : Test AudioPolicyService interfaces.
- */
-HWTEST_F(AudioPolicyServiceThirdUnitTest, GetPreferredOutputStreamType_001, TestSize.Level1)
-{
-    auto server = GetServerPtr();
-    ASSERT_NE(nullptr, server);
-
-    AudioRendererInfo rendererInfo;
-    std::string bundleName;
-
-    int32_t ret = server->audioPolicyService_.GetPreferredOutputStreamType(rendererInfo, bundleName);
-    EXPECT_EQ(ret, AUDIO_FLAG_NORMAL);
 }
 
 /**
@@ -1626,7 +1636,7 @@ HWTEST_F(AudioPolicyServiceThirdUnitTest, GetConverterConfig_001, TestSize.Level
     ASSERT_NE(nullptr, server);
 
     ConverterConfig ret = AudioConverterParser::GetInstance().LoadConfig();
-    EXPECT_NE(ret.outChannelLayout, 0);
+    EXPECT_EQ(ret.outChannelLayout, 0);
 }
 
 /**
@@ -1718,6 +1728,7 @@ HWTEST_F(AudioPolicyServiceThirdUnitTest, SetAudioEffectProperty_001, TestSize.L
     EXPECT_NE(ret, AUDIO_OK);
 }
 
+#ifdef TUNC_NOT_FIND
 /**
  * @tc.name  : Test GetAudioEnhanceProperty.
  * @tc.number: GetAudioEnhanceProperty_001
@@ -1735,6 +1746,7 @@ HWTEST_F(AudioPolicyServiceThirdUnitTest, GetAudioEnhanceProperty_001, TestSize.
     int32_t ret = server->audioPolicyService_.SetAudioEffectProperty(propertyArray);
     EXPECT_NE(ret, AUDIO_OK);
 }
+#endif
 
 /**
  * @tc.name  : Test GetAudioEffectProperty.

@@ -21,6 +21,7 @@
     *HandleScoWithRecongnition*;
     *SetDeviceAbsVolume*;
     *SetActiveA2dpDevice*;
+    *GetActiveA2dpDeviceLocal*;
     *DisconnectSco*;
     *OffloadStopPlaying*;
     *A2dpOffloadSessionRequest*;
@@ -31,6 +32,8 @@
     *SendUserSelectionEvent*;
     *SetActiveHfpDevice*;
     *ClearActiveHfpDevice*;
+    *GetActiveHfpDevice*;
+    *GetActiveHfpDeviceLocal*;
     *RegisterA2dpPlayingStateChangedListener*;
     *Connect*;
     *DisconnectBluetoothHfpSink*;
@@ -48,6 +51,7 @@
     *IsVirtualCall*;
     *GetAudioScoDeviceMac*;
     *GetScoCategory*;
+    *connectionState_*;
   local:
     *;
 };

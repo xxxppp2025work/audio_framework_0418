@@ -23,7 +23,7 @@
 #include "audio_stream_removed_callback.h"
 #include "audio_volume_config.h"
 #include "volume_data_maintainer.h"
-#include "audio_manager_base.h"
+#include "audio_device_descriptor.h"
 #include "audio_pipe_info.h"
 #include "istandard_audio_service.h"
 
@@ -37,6 +37,10 @@ enum LoudVolumeHoldType {
     LOUD_VOLUME_MODE_INVALID = -1,
     LOUD_VOLUME_MODE_MUSIC,
     LOUD_VOLUME_MODE_VOICE,
+};
+
+enum volumeStatisticsSceneType : uint8_t {
+    LOUD_VOLUME_SCENE = 0,
 };
 
 enum OffloadAdapter : uint32_t {
@@ -61,7 +65,8 @@ public:
 
     virtual int32_t GetMinVolumeLevel(AudioVolumeType volumeType, DeviceType deviceType = DEVICE_TYPE_NONE) = 0;
 
-    virtual int32_t SetSystemVolumeLevel(AudioStreamType streamType, int32_t volumeLevel) = 0;
+    virtual int32_t SetSystemVolumeLevel(AudioStreamType streamType, int32_t volumeLevel,
+        std::shared_ptr<AudioDeviceDescriptor> &volDeviceDesc) = 0;
 
     virtual int32_t SetAppVolumeLevel(int32_t appUid, int32_t volumeLevel) = 0;
 
@@ -81,7 +86,8 @@ public:
 
     virtual int32_t GetVolumeAdjustZoneId() = 0;
 
-    virtual int32_t SetZoneVolumeLevel(int32_t zoneId, AudioStreamType streamType, int32_t volumeLevel) = 0;
+    virtual int32_t SetZoneVolumeLevel(int32_t zoneId, AudioStreamType streamType, int32_t volumeLevel,
+        std::shared_ptr<AudioDeviceDescriptor> &volDeviceDesc) = 0;
 
     virtual int32_t GetZoneVolumeLevel(int32_t zoneId, AudioStreamType streamType) = 0;
 
@@ -104,6 +110,8 @@ public:
     virtual void ClearDeviceNoMuteForRinger() = 0;
 
     virtual int32_t SetSourceOutputStreamMute(int32_t uid, bool setMute) = 0;
+
+    virtual int32_t SetSourceOutputStreamMuteByStreamId(int32_t sessionId, bool setMute) = 0;
 
     virtual bool GetStreamMute(AudioStreamType streamType) = 0;
 
@@ -143,6 +151,8 @@ public:
 
     virtual void UpdateVolumeForStreams() = 0;
 
+    virtual void UpdateVolumeForStream(std::shared_ptr<AudioStreamDescriptor> targetStream) = 0;
+
     virtual bool SetSinkMute(const std::string &sinkName, bool isMute, bool isSync = false) = 0;
 
     virtual float CalculateVolumeDb(int32_t volumeLevel) = 0;
@@ -158,6 +168,8 @@ public:
     virtual bool IsVolumeUnadjustable() = 0;
 
     virtual void GetStreamVolumeInfoMap(StreamVolumeInfoMap &streamVolumeInfos) = 0;
+
+    virtual int32_t SetNearlinkDeviceVolume(AudioVolumeType volumeType, int32_t volume) = 0;
 
     virtual void SetAbsVolumeScene(bool isAbsVolumeScene, int32_t volume) = 0;
 
@@ -299,6 +311,14 @@ public:
     virtual int32_t GetZoneVolumeDegree(int32_t zoneId, AudioStreamType streamType) = 0;
     virtual void SetPrimarySinkExist(bool isPrimarySinkExist) = 0;
     virtual int32_t StopAudioPort(std::string oldSinkName) = 0;
+    virtual float CalculateVolumeDbByDegree(DeviceType deviceType,
+        AudioStreamType streamType, int32_t volumeDegree) = 0;
+    virtual void SetOffloadVolumeForStreamVolumeChange(int32_t sessionId) = 0;
+    virtual void UpdateCollaborativeProductId(const std::string &productId) = 0;
+    virtual void LoadCollaborationConfig() = 0;
+    virtual void SetDualStreamVolumeMute(int32_t sessionId, bool isDualMute) = 0;
+    virtual void SetVolumeFromRemote(std::string networkId, int32_t volumeDegress) = 0;
+    virtual void SetMuteFromRemote(std::string networkId, bool mute) = 0;
 };
 } // namespace AudioStandard
 } // namespace OHOS

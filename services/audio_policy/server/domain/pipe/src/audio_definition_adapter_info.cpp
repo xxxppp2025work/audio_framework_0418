@@ -87,8 +87,8 @@ void AudioPolicyConfigData::Reorganize()
         if (pair.second->pipeInfos.size() <= 0) {
             AUDIO_ERR_LOG("Set Pipes failed, pipeInfos is empty");
         }
-        for (auto &pipeInfo_ : pair.second->pipeInfos) {
-            SetSupportDeviceAndPipeMap(pipeInfo_, tmpDeviceInfoMap);
+        for (auto &pipeInfo : pair.second->pipeInfos) {
+            SetSupportDeviceAndPipeMap(pipeInfo, tmpDeviceInfoMap);
         }
     }
 
@@ -119,8 +119,8 @@ std::string AudioPolicyConfigData::GetVersion()
     return version_;
 }
 
-std::shared_ptr<AdapterDeviceInfo> AudioPolicyConfigData::GetAdapterDeviceInfo(
-    DeviceType type_, DeviceRole role_, const std::string &networkId_, uint32_t flags, int32_t a2dpOffloadFlag)
+std::shared_ptr<AdapterDeviceInfo> AudioPolicyConfigData::GetAdapterDeviceInfo(DeviceType type_, DeviceRole role_,
+    const std::string &networkId_, uint32_t flags, int32_t a2dpOffloadFlag, std::string macAddress)
 {
     std::lock_guard<std::mutex> lock(statusMutex_);
     // use primary to select device when in remote cast;
@@ -158,7 +158,11 @@ std::shared_ptr<AdapterDeviceInfo> AudioPolicyConfigData::GetAdapterDeviceInfo(
             AUDIO_ERR_LOG("AdapterInfo is nullptr!");
             continue;
         }
-        if (adapterInfoPtr->adapterName == targetAdapterName) {
+        bool condition = (adapterInfoPtr->adapterName == targetAdapterName);
+#ifdef MULTI_BUS_ENABLE
+        condition = condition && (deviceInfo->address_ == macAddress);
+#endif
+        if (condition) {
             return deviceInfo;
         }
     }
@@ -294,6 +298,21 @@ void AudioPolicyConfigData::RegisterStreamProperty(
         }
     }
     Reorganize();
+}
+
+AudioPin AudioPolicyConfigData::DecideAudioPin(DeviceType type, DeviceRole role)
+{
+    auto tmp = std::make_pair(type, role);
+    CHECK_AND_RETURN_RET_LOG(deviceInfoMap.find(tmp) != deviceInfoMap.end(), AUDIO_PIN_NONE,
+        "not find deviceType: %{public}d, role: %{public}d", type, role);
+    const auto &deviceInfos = deviceInfoMap[tmp];
+    for (std::shared_ptr<AdapterDeviceInfo> deviceInfo : deviceInfos) {
+        if (deviceInfo->type_ == type && deviceInfo->role_ == role) {
+            AUDIO_INFO_LOG("type: %{public}d, role: %{public}d, pin: %{public}d", type, role, deviceInfo->pin_);
+            return deviceInfo->pin_;
+        }
+    }
+    return AUDIO_PIN_NONE;
 }
 
 PolicyAdapterInfo::PolicyAdapterInfo()

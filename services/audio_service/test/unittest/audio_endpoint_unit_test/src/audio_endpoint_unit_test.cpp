@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2024-2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2024-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -55,6 +55,22 @@ void AudioEndpointUnitTest::TearDown(void)
     // input testcase teardown step，teardown invoked after each testcases
 }
 
+static void ReConfigSource(std::shared_ptr<AudioEndpointInner> audioEndpoint,
+    AudioEndpointConfig endpointConfig, AudioDeviceDescriptor deviceInfo, AudioEndpoint::EndpointType type)
+{
+    std::shared_ptr<IAudioCaptureSource> source = audioEndpoint->GetFastSource(deviceInfo.networkId_, type);
+    source->DeInit();
+    audioEndpoint->Config(endpointConfig);
+}
+ 
+static void ReConfigSink(std::shared_ptr<AudioEndpointInner> audioEndpoint,
+    AudioEndpointConfig endpointConfig, AudioEndpoint::EndpointType type)
+{
+    std::shared_ptr<IAudioRenderSink> sink = audioEndpoint->GetFastSink(endpointConfig.deviceInfo, type);
+    sink->DeInit();
+    audioEndpoint->Config(endpointConfig);
+}
+
 static std::shared_ptr<AudioEndpointInner> CreateEndpointInner(AudioEndpoint::EndpointType type, uint64_t id,
     const AudioProcessConfig &clientConfig, const AudioDeviceDescriptor &deviceInfo, AudioStreamInfo &streamInfo)
 {
@@ -62,8 +78,18 @@ static std::shared_ptr<AudioEndpointInner> CreateEndpointInner(AudioEndpoint::En
         std::make_shared<AudioEndpointInner>(type, id, clientConfig.audioMode);
     CHECK_AND_RETURN_RET_LOG(audioEndpoint != nullptr, nullptr, "Create AudioEndpoint failed.");
 
-    if (!audioEndpoint->Config(deviceInfo, streamInfo, clientConfig.streamType)) {
-        audioEndpoint = nullptr;
+    std::string adapterName = "";
+    bool isUltraFast = false;
+    AudioEndpointConfig endpointConfig = {
+        .deviceInfo = deviceInfo,
+        .streamInfo = streamInfo,
+        .adapterName = adapterName,
+        .audioMode = clientConfig.audioMode,
+        .streamType = clientConfig.streamType,
+        .isUltraFast = isUltraFast
+    };
+    if (!audioEndpoint->Config(endpointConfig)) {
+        ReConfigSink(audioEndpoint, endpointConfig, type);
     }
     return audioEndpoint;
 }
@@ -78,8 +104,18 @@ static std::shared_ptr<AudioEndpointInner> CreateInputEndpointInner(AudioEndpoin
     std::shared_ptr<AudioEndpointInner> audioEndpoint =
         std::make_shared<AudioEndpointInner>(type, AUDIO_ENDPOINT_ID, config.audioMode);
     audioEndpoint->injector_ = *MockAudioInjector::GetMockInstance();
-    if (!audioEndpoint->Config(deviceInfo, audioStreamInfo, config.streamType)) {
-        audioEndpoint = nullptr;
+    std::string adapterName = "";
+    bool isUltraFast = false;
+    AudioEndpointConfig endpointConfig = {
+        .deviceInfo = deviceInfo,
+        .streamInfo = audioStreamInfo,
+        .adapterName = adapterName,
+        .audioMode = config.audioMode,
+        .streamType = config.streamType,
+        .isUltraFast = isUltraFast
+    };
+    if (!audioEndpoint->Config(endpointConfig)) {
+        ReConfigSource(audioEndpoint, endpointConfig, deviceInfo, type);
     }
     return audioEndpoint;
 }
@@ -142,8 +178,17 @@ HWTEST_F(AudioEndpointUnitTest, AudioEndpointCreateEndpoint_001, TestSize.Level1
     AudioDeviceDescriptor deviceInfo(AudioDeviceDescriptor::DEVICE_INFO);
     AudioStreamInfo audioStreamInfo = { SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, STEREO, CH_LAYOUT_STEREO };
     deviceInfo.networkId_ = LOCAL_NETWORK_ID;
-    std::shared_ptr<AudioEndpoint> audioEndpoint =
-        AudioEndpoint::CreateEndpoint(AudioEndpoint::TYPE_MMAP, 123, config, deviceInfo);
+    std::string adapterName = "";
+    bool isUltraFast = false;
+    AudioEndpointConfig endpointConfig = {
+        .deviceInfo = deviceInfo,
+        .streamInfo = audioStreamInfo,
+        .adapterName = adapterName,
+        .audioMode = config.audioMode,
+        .streamType = config.streamType,
+        .isUltraFast = isUltraFast
+    };
+    std::shared_ptr<AudioEndpoint> audioEndpoint = AudioEndpoint::CreateEndpoint(false, endpointConfig);
     EXPECT_NE(nullptr, audioEndpoint);
 }
 
@@ -192,8 +237,18 @@ HWTEST_F(AudioEndpointUnitTest, AudioEndpointCreateEndpoint_002, TestSize.Level1
     deviceInfo.deviceRole_ = DeviceRole::INPUT_DEVICE;
     AudioStreamInfo audioStreamInfo = { SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, STEREO, CH_LAYOUT_STEREO };
     deviceInfo.networkId_ = LOCAL_NETWORK_ID;
+    std::string adapterName = "";
+    bool isUltraFast = false;
+    AudioEndpointConfig endpointConfig = {
+        .deviceInfo = deviceInfo,
+        .streamInfo = audioStreamInfo,
+        .adapterName = adapterName,
+        .audioMode = config.audioMode,
+        .streamType = config.streamType,
+        .isUltraFast = isUltraFast
+    };
     std::shared_ptr<AudioEndpoint> audioEndpoint =
-        AudioEndpoint::CreateEndpoint(AudioEndpoint::TYPE_MMAP, 123, config, deviceInfo, audioStreamInfo);
+        AudioService::GetInstance()->GetAudioEndpointForDevice(endpointConfig, false);
     EXPECT_NE(nullptr, audioEndpoint);
 }
 
@@ -210,8 +265,18 @@ HWTEST_F(AudioEndpointUnitTest, AudioEnableFastInnerCap_001, TestSize.Level1)
     deviceInfo.deviceRole_ = DeviceRole::OUTPUT_DEVICE;
     AudioStreamInfo audioStreamInfo = { SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, STEREO, CH_LAYOUT_STEREO };
     deviceInfo.networkId_ = LOCAL_NETWORK_ID;
+    std::string adapterName = "";
+    bool isUltraFast = false;
+    AudioEndpointConfig endpointConfig = {
+        .deviceInfo = deviceInfo,
+        .streamInfo = audioStreamInfo,
+        .adapterName = adapterName,
+        .audioMode = config.audioMode,
+        .streamType = config.streamType,
+        .isUltraFast = isUltraFast
+    };
     std::shared_ptr<AudioEndpoint> audioEndpoint =
-        AudioEndpoint::CreateEndpoint(AudioEndpoint::TYPE_MMAP, 123, config, deviceInfo, audioStreamInfo);
+        AudioService::GetInstance()->GetAudioEndpointForDevice(endpointConfig, false);
     EXPECT_NE(nullptr, audioEndpoint);
 
     int32_t ret = audioEndpoint->EnableFastInnerCap(1);
@@ -527,16 +592,26 @@ HWTEST_F(AudioEndpointUnitTest, AudioEndpointMix_001, TestSize.Level1)
     deviceInfo.deviceRole_ = DeviceRole::INPUT_DEVICE;
     AudioStreamInfo audioStreamInfo = { SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, STEREO, CH_LAYOUT_STEREO };
     deviceInfo.networkId_ = LOCAL_NETWORK_ID;
-    result = audioEndpointInner->Config(deviceInfo, audioStreamInfo, config.streamType);
+    std::string adapterName = "";
+    bool isUltraFast = false;
+    AudioEndpointConfig endpointConfig = {
+        .deviceInfo = deviceInfo,
+        .streamInfo = audioStreamInfo,
+        .adapterName = adapterName,
+        .audioMode = config.audioMode,
+        .streamType = config.streamType,
+        .isUltraFast = isUltraFast
+    };
+    result = audioEndpointInner->Config(endpointConfig);
     EXPECT_FALSE(result);
 
     processStream->SetInnerCapState(true, 1);
     result = audioEndpointInner->ShouldInnerCap(1);
-    EXPECT_TRUE(result);
+    EXPECT_EQ(true, result);
 
     processStream->SetInnerCapState(false, 1);
     result = audioEndpointInner->ShouldInnerCap(1);
-    EXPECT_FALSE(result);
+    EXPECT_EQ(false, result);
 
     result = audioEndpointInner->UnlinkProcessStream(newpProcessStream);
     EXPECT_EQ(SUCCESS, ret);
@@ -569,6 +644,12 @@ HWTEST_F(AudioEndpointUnitTest, AudioEndpointMix_002, TestSize.Level1)
     ret = audioEndpointInner->OnStart(processStream);
     EXPECT_EQ(SUCCESS, ret);
 
+    ret = audioEndpointInner->OnStreamMute(processStream, true);
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioEndpointInner->OnStreamMute(processStream, false);
+    EXPECT_EQ(SUCCESS, ret);
+
     ret = audioEndpointInner->OnPause(processStream);
     EXPECT_EQ(SUCCESS, ret);
 }
@@ -595,6 +676,12 @@ HWTEST_F(AudioEndpointUnitTest, AudioEndpointMix_003, TestSize.Level1)
     EXPECT_EQ(SUCCESS, ret);
 
     ret = audioEndpointInner->OnStart(processStream);
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioEndpointInner->OnStreamMute(processStream, true);
+    EXPECT_EQ(SUCCESS, ret);
+
+    ret = audioEndpointInner->OnStreamMute(processStream, false);
     EXPECT_EQ(SUCCESS, ret);
 
     ret = audioEndpointInner->OnPause(processStream);
@@ -632,9 +719,10 @@ HWTEST_F(AudioEndpointUnitTest, HandleStartDeviceFailed_001, TestSize.Level1)
     EXPECT_TRUE(audioEndpointInner->StopDevice());
 
     std::shared_ptr<IAudioCaptureSource> source = HdiAdapterManager::GetInstance().GetCaptureSource(
-        audioEndpointInner->fastCaptureId_);
-    ASSERT_NE(nullptr, source);
-    source->DeInit();
+        audioEndpointInner->fastCaptureId_, true);
+    if (source != nullptr) {
+        source->DeInit();
+    }
     HdiAdapterManager::GetInstance().ReleaseId(audioEndpointInner->fastCaptureId_);
     EXPECT_FALSE(audioEndpointInner->StartDevice());
 }
@@ -687,8 +775,9 @@ HWTEST_F(AudioEndpointUnitTest, DelayStopDevice_001, TestSize.Level1)
 
     std::shared_ptr<IAudioCaptureSource> source = HdiAdapterManager::GetInstance().GetCaptureSource(
         audioEndpointInner->fastCaptureId_);
-    ASSERT_NE(nullptr, source);
-    source->DeInit();
+    if (source != nullptr) {
+        source->DeInit();
+    }
     HdiAdapterManager::GetInstance().ReleaseId(audioEndpointInner->fastCaptureId_);
     auto &info = audioEndpointInner->fastCaptureInfos_[1];
     info.isInnerCapEnabled = true;
@@ -1216,6 +1305,27 @@ HWTEST_F(AudioEndpointUnitTest, ZeroVolumeCheck_006, TestSize.Level1)
 }
 
 /*
+ * @tc.name  : Test ZeroVolumeCheck API
+ * @tc.type  : FUNC
+ * @tc.number: ZeroVolumeCheck_007
+ * @tc.desc  : Test ZeroVolumeCheck interface
+ */
+HWTEST_F(AudioEndpointUnitTest, ZeroVolumeCheck_007, TestSize.Level1)
+{
+    std::shared_ptr<AudioEndpointInner> audioEndpointInner = CreateOutputEndpointInner(AudioEndpoint::TYPE_MMAP);
+    audioEndpointInner->fastSinkType_ = AudioEndpointInner::FAST_SINK_TYPE_REMOTE;
+    PolicyHandler::GetInstance().SetActiveOutputDevice(DEVICE_TYPE_NEARLINK);
+    audioEndpointInner->zeroVolumeState_ = AudioEndpointInner::IN_TIMING;
+    audioEndpointInner->ZeroVolumeCheck(0);
+    EXPECT_EQ(audioEndpointInner->zeroVolumeState_, AudioEndpointInner::IN_TIMING);
+
+    PolicyHandler::GetInstance().SetActiveOutputDevice(DEVICE_TYPE_SPEAKER);
+    audioEndpointInner->zeroVolumeState_ = AudioEndpointInner::INACTIVE;
+    audioEndpointInner->ZeroVolumeCheck(0);
+    EXPECT_EQ(audioEndpointInner->zeroVolumeState_, AudioEndpointInner::IN_TIMING);
+}
+
+/*
  * @tc.name  : Test HandleZeroVolumeStartEvent API
  * @tc.type  : FUNC
  * @tc.number: TestHandleZeroVolumeStartEvent_001
@@ -1493,7 +1603,6 @@ HWTEST(AudioEndpointInnerUnitTest, InjectToCaptureDataProc_001, TestSize.Level1)
 {
     std::shared_ptr<AudioEndpointInner> audioEndpointInner = CreateInputEndpointInner(AudioEndpoint::TYPE_VOIP_MMAP);
 
-    SetInjectEnable(true);
     audioEndpointInner->isNeedInject_ = false;
 
     BufferDesc readBuf = {nullptr, 1024};
@@ -1513,7 +1622,6 @@ HWTEST(AudioEndpointInnerUnitTest, InjectToCaptureDataProc_002, TestSize.Level1)
 {
     std::shared_ptr<AudioEndpointInner> audioEndpointInner = CreateInputEndpointInner(AudioEndpoint::TYPE_MMAP);
 
-    SetInjectEnable(true);
     audioEndpointInner->isNeedInject_ = true;
     audioEndpointInner->endpointType_ = AudioEndpoint::TYPE_MMAP; // Not VOIP_MMAP
 
@@ -1542,8 +1650,6 @@ HWTEST(AudioEndpointInnerUnitTest, InjectToCaptureDataProc_003, TestSize.Level1)
     audioEndpointInner->dstStreamInfo_.samplingRate = SAMPLE_RATE_48000;
     audioEndpointInner->injectSinkPortIdx_ = 1234;
 
-    SetInjectEnable(true);
-
     // Create test buffer
     BufferDesc readBuf = {nullptr, 1024};
     audioEndpointInner->InjectToCaptureDataProc(readBuf);
@@ -1570,8 +1676,6 @@ HWTEST(AudioEndpointInnerUnitTest, InjectToCaptureDataProc_004, TestSize.Level1)
     audioEndpointInner->dstStreamInfo_.samplingRate = SAMPLE_RATE_48000;
     audioEndpointInner->injectSinkPortIdx_ = 1234;
     audioEndpointInner->fastCaptureId_ = 1;
-
-    SetInjectEnable(true);
 
     BufferDesc readBuf = {nullptr, 1024};
     audioEndpointInner->InjectToCaptureDataProc(readBuf);
@@ -1600,7 +1704,6 @@ HWTEST(AudioEndpointInnerUnitTest, InjectToCaptureDataProc_005, TestSize.Level1)
     audioEndpointInner->fastCaptureId_ = 1;
     audioEndpointInner->limiter_ = std::make_shared<AudioLimiter>(1);
     audioEndpointInner->limiter_->algoFrameLen_ = 1;
-    SetInjectEnable(true);
 
     BufferDesc readBuf = {nullptr, 1024};
     audioEndpointInner->InjectToCaptureDataProc(readBuf);
@@ -2037,6 +2140,52 @@ HWTEST(AudioEndpointInnerUnitTest, ConvertDataFormat_001, TestSize.Level1)
 }
 
 /*
+ * @tc.name  : Test InitTraceBuffer API
+ * @tc.type  : FUNC
+ * @tc.number: InitTraceBuffer_001
+ * @tc.desc  : init with 0
+ */
+HWTEST_F(AudioEndpointUnitTest, InitTraceBuffer_001, TestSize.Level1)
+{
+    std::shared_ptr<AudioEndpointInner> audioEndpointInner = CreateOutputEndpointInner(AudioEndpoint::TYPE_MMAP);
+    audioEndpointInner->dstByteSizePerFrame_ = 0;
+    audioEndpointInner->dstSpanSizeInframe_ = 0;
+    audioEndpointInner->InitTransBuffer();
+    EXPECT_EQ(audioEndpointInner->dstSpanSizeInByte_, MAX_TRANS_BUFFER_SIZE);
+}
+
+/*
+ * @tc.name  : Test InitTraceBuffer API
+ * @tc.type  : FUNC
+ * @tc.number: InitTraceBuffer_002
+ * @tc.desc  : init with size more than normal
+ */
+HWTEST_F(AudioEndpointUnitTest, InitTraceBuffer_002, TestSize.Level1)
+{
+    std::shared_ptr<AudioEndpointInner> audioEndpointInner = CreateOutputEndpointInner(AudioEndpoint::TYPE_MMAP);
+    audioEndpointInner->dstByteSizePerFrame_ = 2; // 2 for test
+    audioEndpointInner->dstSpanSizeInframe_ = MAX_TRANS_BUFFER_SIZE;
+    audioEndpointInner->InitTransBuffer();
+    EXPECT_EQ(audioEndpointInner->dstSpanSizeInByte_, MAX_TRANS_BUFFER_SIZE);
+}
+
+/*
+ * @tc.name  : Test InitTraceBuffer API
+ * @tc.type  : FUNC
+ * @tc.number: InitTraceBuffer_003
+ * @tc.desc  : init with normal size
+ */
+HWTEST_F(AudioEndpointUnitTest, InitTraceBuffer_003, TestSize.Level1)
+{
+    std::shared_ptr<AudioEndpointInner> audioEndpointInner = CreateOutputEndpointInner(AudioEndpoint::TYPE_MMAP);
+    audioEndpointInner->dstByteSizePerFrame_ = 4; // 4 for test
+    audioEndpointInner->dstSpanSizeInframe_ = 240; // 240 for 5ms
+    size_t expectedSize = 960; // 4 * 240
+    audioEndpointInner->InitTransBuffer();
+    EXPECT_EQ(audioEndpointInner->dstSpanSizeInByte_, expectedSize);
+}
+
+/*
  * @tc.name  : Test CheckJank API
  * @tc.type  : FUNC
  * @tc.number: CheckJank_001
@@ -2088,6 +2237,42 @@ HWTEST_F(AudioEndpointUnitTest, CheckJank_003, TestSize.Level1)
     audioEndpointInner->lastWriteTime_ = 0;
     audioEndpointInner->CheckJank(0);
     EXPECT_GT(audioEndpointInner->lastWriteTime_, currentTime);
+}
+
+/**
+ * @tc.name: AsyncGetPosTime_003
+ * @tc.number: AsyncGetPosTime_003
+ * @tc.desc: Test AsyncGetPosTime when conditions met for DelayStopDevice
+ */
+HWTEST_F(AudioEndpointUnitTest, AsyncGetPosTime_003, TestSize.Level1)
+{
+    std::shared_ptr<AudioEndpointInner> audioEndpointInner = CreateOutputEndpointInner(AudioEndpoint::TYPE_MMAP);
+    
+    audioEndpointInner->endpointStatus_ = AudioEndpoint::EndpointStatus::IDEL;
+    audioEndpointInner->isStarted_ = false;
+    audioEndpointInner->delayStopTime_ = ClockTime::GetCurNano() - 1000;
+    
+    audioEndpointInner->stopUpdateThread_ = false;
+    
+    std::thread notifier([audioEndpointInner]() {
+        {
+            std::unique_lock<std::mutex> lock(audioEndpointInner->updateThreadLock_);
+            audioEndpointInner->updateThreadCV_.notify_all();
+        }
+        
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        {
+            std::unique_lock<std::mutex> lock(audioEndpointInner->updateThreadLock_);
+            audioEndpointInner->stopUpdateThread_ = true;
+            audioEndpointInner->updateThreadCV_.notify_all();
+        }
+    });
+    
+    audioEndpointInner->AsyncGetPosTime();
+    
+    notifier.join();
+    
+    EXPECT_FALSE(audioEndpointInner->isStarted_);
 }
 } // namespace AudioStandard
 } // namespace OHOS

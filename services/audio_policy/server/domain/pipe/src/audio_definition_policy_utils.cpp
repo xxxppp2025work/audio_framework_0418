@@ -165,6 +165,7 @@ std::unordered_map<std::string, AudioFlag> AudioDefinitionPolicyUtils::flagStrTo
     {"AUDIO_OUTPUT_FLAG_FAST", AUDIO_OUTPUT_FLAG_FAST},
     {"AUDIO_OUTPUT_FLAG_VOIP", AUDIO_OUTPUT_FLAG_VOIP},
     {"AUDIO_OUTPUT_FLAG_VOIP_FAST", AUDIO_OUTPUT_FLAG_VOIP_FAST},
+    {"AUDIO_OUTPUT_FLAG_HWDECODING", AUDIO_OUTPUT_FLAG_HWDECODING},
     {"AUDIO_OUTPUT_FLAG_COMPRESS_OFFLOAD", AUDIO_OUTPUT_FLAG_COMPRESS_OFFLOAD},
     {"AUDIO_INPUT_FLAG_NORMAL", AUDIO_INPUT_FLAG_NORMAL},
     {"AUDIO_INPUT_FLAG_FAST", AUDIO_INPUT_FLAG_FAST},
@@ -172,6 +173,10 @@ std::unordered_map<std::string, AudioFlag> AudioDefinitionPolicyUtils::flagStrTo
     {"AUDIO_INPUT_FLAG_VOIP_FAST", AUDIO_INPUT_FLAG_VOIP_FAST},
     {"AUDIO_INPUT_FLAG_WAKEUP", AUDIO_INPUT_FLAG_WAKEUP},
     {"AUDIO_INPUT_FLAG_AI", AUDIO_INPUT_FLAG_AI},
+    {"AUDIO_INPUT_FLAG_UNPROCESS", AUDIO_INPUT_FLAG_UNPROCESS},
+    {"AUDIO_INPUT_FLAG_ULTRASONIC", AUDIO_INPUT_FLAG_ULTRASONIC},
+    {"AUDIO_INPUT_FLAG_VOICE_RECOGNITION", AUDIO_INPUT_FLAG_VOICE_RECOGNITION},
+    {"AUDIO_INPUT_FLAG_RAW_AI", AUDIO_INPUT_FLAG_RAW_AI},
 };
 
 std::unordered_map<std::string, AudioPreloadType> AudioDefinitionPolicyUtils::preloadStrToEnum = {
@@ -182,6 +187,11 @@ std::unordered_map<std::string, AudioPreloadType> AudioDefinitionPolicyUtils::pr
 std::unordered_map<std::string, uint32_t> AudioDefinitionPolicyUtils::usageStrToEnum = {
     {"AUDIO_USAGE_NORMAL", AUDIO_USAGE_NORMAL},
     {"AUDIO_USAGE_VOIP", AUDIO_USAGE_VOIP},
+};
+
+std::unordered_map<std::string, bool> AudioDefinitionPolicyUtils::supModeStrToBool = {
+    {"false", false},
+    {"true", true},
 };
 
 uint32_t AudioDefinitionPolicyUtils::PcmFormatToBytes(AudioSampleFormat format)
@@ -211,6 +221,14 @@ AudioChannel AudioDefinitionPolicyUtils::ConvertLayoutToAudioChannel(AudioChanne
 
     int32_t order = (layout & CH_HOA_ORDNUM_MASK) >> CH_HOA_ORDNUM_OFFSET;
     return static_cast<AudioChannel>((order + 1) * (order + 1));
+}
+
+DeviceType AudioDefinitionPolicyUtils::GetDeviceTypeFromStr(const std::string &deviceTypeStr)
+{
+    if (deviceTypeStrToEnum.contains(deviceTypeStr)) {
+        return deviceTypeStrToEnum.at(deviceTypeStr);
+    }
+    return DEVICE_TYPE_NONE;
 }
 }
 }

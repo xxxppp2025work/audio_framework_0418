@@ -21,6 +21,8 @@
 #include "i_stream_listener.h"
 #include "meta/audio_types.h"
 #include "oh_audio_buffer.h"
+#include "audio_stream_enum.h"
+#include "parameter.h"
 
 
 using namespace testing::ext;
@@ -64,12 +66,19 @@ public:
 
     virtual int32_t Drain(bool stopFlag) override { return 0; }
 
+    virtual int32_t RequestHandleData(uint64_t syncFramePts, uint32_t size) override { return 0; }
+
     virtual int32_t UpdatePlaybackCaptureConfig(const AudioPlaybackCaptureConfig &config) override { return 0; }
+
+    virtual int32_t SetInMainThreadState(bool isInMainThread) override { return 0; }
 
     virtual int32_t GetAudioTime(uint64_t &framePos, uint64_t &timestamp) override { return 0; }
 
     virtual int32_t GetAudioPosition(uint64_t &framePos, uint64_t &timestamp, uint64_t &latency, int32_t base) override
     {
+        std::vector<uint64_t> vec;
+        ClockTime::GetAllTimeStamp(vec);
+        timestamp = vec[0];
         return 0;
     }
 
@@ -82,6 +91,7 @@ public:
     }
 
     virtual int32_t GetLatency(uint64_t &latency) override { return 0; }
+    virtual int32_t GetLatencyWithFlag(uint64_t &latency, uint32_t flag) override { return 0; }
 
     virtual int32_t SetRate(int32_t rate) override { return 0; } // SetRenderRate
 
@@ -125,9 +135,10 @@ public:
 
     virtual int32_t SetMute(bool isMute) override { return (isMute ? SUCCESS : ERROR); }
 
-    virtual int32_t SetDuckFactor(float duckFactor) override { return 0; }
+    virtual int32_t SetDuckFactor(float duckFactor, uint32_t durationMs) override { return 0; }
 
-    virtual int32_t RegisterThreadPriority(pid_t tid, const std::string &bundleName, uint32_t method) override
+    virtual int32_t RegisterThreadPriority(pid_t tid, const std::string &bundleName, uint32_t method,
+        uint32_t threadPriority) override
     {
         return 0;
     }
@@ -149,6 +160,10 @@ public:
         uint32_t &spanSizeInFrame, uint64_t &engineTotalSizeInFrame) override { return SUCCESS; }
 
     virtual int32_t SetAudioHapticsSyncId(int32_t audioHapticsSyncId) override { return 0; }
+
+    virtual int32_t SetLoopTimes(int64_t bufferLoopTimes) override { return SUCCESS; }
+
+    virtual int32_t ResetStaticPlayPosition() override { return SUCCESS; }
 };
 
 class AudioCapturerReadCallbackTest : public AudioCapturerReadCallback {
@@ -278,6 +293,11 @@ public:
      * @param volume volume value.
      */
     virtual void GetSingleStreamVolumeImpl(float &volume) {}
+};
+
+class StaticBufferEventCallbackTest : public StaticBufferEventCallback {
+public:
+    void OnStaticBufferEvent(StaticBufferEventId eventId) override {}
 };
 
 class MockWriteCallback : public AudioRendererWriteCallback {
@@ -1415,10 +1435,48 @@ HWTEST(RendererInClientInnerUnitTest, RendererInClientInner_051, TestSize.Level1
     auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(eStreamType, appUid);
 
     ASSERT_TRUE(ptrRendererInClientInner != nullptr);
+    ptrRendererInClientInner->ipcStream_ = new(std::nothrow) IpcStreamTest();
 
     float speed = 2.0f;
     auto ret = ptrRendererInClientInner->SetSpeed(speed);
     EXPECT_EQ(ret, SUCCESS);
+
+    ptrRendererInClientInner->isHWDecodingType_ = true;
+    ret = ptrRendererInClientInner->SetSpeed(speed);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : Test WriteRawBuffer API
+ * @tc.type  : FUNC
+ * @tc.number: WriteRawBuffer_001
+ * @tc.desc  : Test RendererInClientInner::WriteRawBuffer.
+ */
+HWTEST(RendererInClientInnerUnitTest, WriteRawBuffer_001, TestSize.Level1)
+{
+    AudioStreamType eStreamType = AudioStreamType::STREAM_DEFAULT;
+    int32_t appUid = 1;
+    auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(eStreamType, appUid);
+
+    ASSERT_TRUE(ptrRendererInClientInner != nullptr);
+    ptrRendererInClientInner->ipcStream_ = new(std::nothrow) IpcStreamTest();
+
+    BufferDesc bufferDesc;
+    bufferDesc.buffer = nullptr;
+    bufferDesc.dataLength = 0;
+    int32_t ret = ptrRendererInClientInner->WriteRawBuffer(bufferDesc);
+    EXPECT_EQ(ret, SUCCESS);
+
+    ret = ptrRendererInClientInner->WriteRawBuffer(bufferDesc);
+    EXPECT_EQ(ret, SUCCESS);
+
+    bufferDesc.dataLength = 1;
+    ptrRendererInClientInner->WriteRawBuffer(bufferDesc);
+    EXPECT_NE(ptrRendererInClientInner->sleepCount_, 0);
+
+    ptrRendererInClientInner->AudioServerDied(0, 0);
+    ret = ptrRendererInClientInner->WriteRawBuffer(bufferDesc);
+    EXPECT_EQ(ret, ERR_WRITE_BUFFER);
 }
 
 /**
@@ -1613,6 +1671,28 @@ HWTEST(RendererInClientInnerUnitTest, RendererInClientInner_059, TestSize.Level1
 /**
  * @tc.name  : Test RendererInClientInner API
  * @tc.type  : FUNC
+ * @tc.number: SetAudioStreamInfo_001
+ * @tc.desc  : Test RendererInClientInner::SetAudioStreamInfo
+ */
+HWTEST(RendererInClientInnerUnitTest, SetAudioStreamInfo_001, TestSize.Level1)
+{
+    auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_DEFAULT, getpid());
+    AudioStreamParams info {
+        .samplingRate = AudioSamplingRate::SAMPLE_RATE_8000,
+        .encoding = AudioEncodingType::ENCODING_AUDIOVIVID,
+        .format = AudioSampleFormat::SAMPLE_U8,
+        .channels = AudioChannel::STEREO,
+    };
+    int32_t ret = ptrRendererInClientInner->SetAudioStreamInfo(info, nullptr);
+    EXPECT_EQ(ret, SUCCESS);
+    info.isRemoteSpatialChannel = true;
+    ret = ptrRendererInClientInner->SetAudioStreamInfo(info, nullptr);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : Test RendererInClientInner API
+ * @tc.type  : FUNC
  * @tc.number: GetFastStatus_001
  * @tc.desc  : Test RendererInClientInner::GetFastStatus
  */
@@ -1658,13 +1738,13 @@ HWTEST(RendererInClientInnerUnitTest, SetSwitchInfoTimestamp_001, TestSize.Level
 
     testRendererInClientObj->SetSwitchInfoTimestamp(testLastFramePosAndTimePair, testlastFramePosAndTimePairWithSpeed);
 
-    EXPECT_GT(testRendererInClientObj->lastSwitchPosition_[Timestamp::Timestampbase::MONOTONIC], TEST_POSITION);
-    EXPECT_GT(testRendererInClientObj->lastSwitchPosition_[Timestamp::Timestampbase::BOOTTIME], TEST_POSITION);
+    EXPECT_EQ(testRendererInClientObj->lastSwitchPosition_[Timestamp::Timestampbase::MONOTONIC], TEST_POSITION);
+    EXPECT_EQ(testRendererInClientObj->lastSwitchPosition_[Timestamp::Timestampbase::BOOTTIME], TEST_POSITION);
 
-    EXPECT_GT(
+    EXPECT_EQ(
         testRendererInClientObj->lastSwitchPositionWithSpeed_[Timestamp::Timestampbase::MONOTONIC], TEST_POSITION
     );
-    EXPECT_GT(
+    EXPECT_EQ(
         testRendererInClientObj->lastSwitchPositionWithSpeed_[Timestamp::Timestampbase::BOOTTIME], TEST_POSITION
     );
 }
@@ -1887,6 +1967,10 @@ HWTEST(RendererInClientInnerUnitTest, RendererInClientInner_066, TestSize.Level1
 HWTEST(RendererInClientInnerUnitTest, RendererInClientInner_067, TestSize.Level1)
 {
     auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_DEFAULT, getpid());
+    uint32_t totalSizeInFrame = 100;
+    uint32_t byteSizePerFrame = 1;
+    ptrRendererInClientInner->clientBuffer_ = OHAudioBufferBase::CreateFromLocal(totalSizeInFrame, byteSizePerFrame);
+    ptrRendererInClientInner->ipcStream_ = new(std::nothrow) IpcStreamTest();
     float volume = -0.1f;
     int32_t ret = ptrRendererInClientInner->SetDuckVolume(volume);
     EXPECT_EQ(ret, ERR_INVALID_PARAM);
@@ -1894,6 +1978,10 @@ HWTEST(RendererInClientInnerUnitTest, RendererInClientInner_067, TestSize.Level1
     volume = 1.1f;
     ret = ptrRendererInClientInner->SetDuckVolume(volume);
     EXPECT_EQ(ret, ERR_INVALID_PARAM);
+
+    volume = 0.2f;
+    ret = ptrRendererInClientInner->SetDuckVolume(volume);
+    EXPECT_EQ(ret, SUCCESS);
 }
 
 /**
@@ -1942,6 +2030,11 @@ HWTEST(RendererInClientInnerUnitTest, RendererInClientInner_070, TestSize.Level1
     ptrRendererInClientInner->curStreamParams_.encoding = ENCODING_AUDIOVIVID;
     ret = ptrRendererInClientInner->GetBufferDesc(bufDesc);
     EXPECT_EQ(ret, ERR_INVALID_OPERATION);
+
+    ptrRendererInClientInner->isHWDecodingType_ = true;
+    ptrRendererInClientInner->clientBuffer_ = nullptr;
+    ret = ptrRendererInClientInner->GetBufferDesc(bufDesc);
+    EXPECT_EQ(ret, ERR_OPERATION_FAILED);
 }
 
 /**
@@ -2390,6 +2483,14 @@ HWTEST(RendererInClientInnerUnitTest, RendererInClientInner_088, TestSize.Level1
     bool ret = ptrRendererInClientInner->CheckBufferNeedWrite();
 
     EXPECT_EQ(ret, true);
+
+    BufferDesc bufferDesc;
+    int32_t result = ptrRendererInClientInner->GetRawBuffer(bufferDesc);
+    EXPECT_EQ(result, SUCCESS);
+
+    ptrRendererInClientInner->clientBuffer_ = nullptr;
+    result = ptrRendererInClientInner->GetRawBuffer(bufferDesc);
+    EXPECT_EQ(result, ERR_OPERATION_FAILED);
 }
 
 /**
@@ -2445,6 +2546,10 @@ HWTEST(RendererInClientInnerUnitTest, RendererInClientInner_090, TestSize.Level4
     ptrRendererInClientInner->clientBuffer_->SetCurWriteFrame(100);
     ret = ptrRendererInClientInner->ProcessWriteInner(bufferDesc);
     EXPECT_EQ(ret, SUCCESS);
+
+    ptrRendererInClientInner->isHWDecodingType_ = true;
+    ret = ptrRendererInClientInner->ProcessWriteInner(bufferDesc);
+    EXPECT_EQ(ret, SUCCESS);
 }
 
 /**
@@ -2498,11 +2603,11 @@ HWTEST(RendererInClientInnerUnitTest, RendererInClientInner_092, TestSize.Level4
     EXPECT_EQ(ptrRendererInClientInner->IsRestoreNeeded(), false);
 
     ptrRendererInClientInner->clientBuffer_->basicBufferInfo_->restoreStatus.store(NEED_RESTORE);
-    ptrRendererInClientInner->WaitForBufferNeedWrite();
+    ptrRendererInClientInner->WaitForBufferNeedOperate();
     EXPECT_EQ(ptrRendererInClientInner->IsRestoreNeeded(), true);
 
     ptrRendererInClientInner->clientBuffer_->basicBufferInfo_->restoreStatus.store(NEED_RESTORE_TO_NORMAL);
-    ptrRendererInClientInner->WaitForBufferNeedWrite();
+    ptrRendererInClientInner->WaitForBufferNeedOperate();
     EXPECT_EQ(ptrRendererInClientInner->IsRestoreNeeded(), true);
 }
 
@@ -2867,5 +2972,429 @@ HWTEST(RendererInClientInnerUnitTest, GetSwitchInfo_001, TestSize.Level4)
     EXPECT_NE(info.rendererFirstFrameWritingCallback, nullptr);
 }
 
+/**
+ * @tc.name  : Test GetSwitchInfo API
+ * @tc.type  : FUNC
+ * @tc.number: GetStreamSwitchInfo_002
+ * @tc.desc  : Test GetSwitchInfo
+ */
+HWTEST(RendererInClientInnerUnitTest, GetStreamSwitchInfo_002, TestSize.Level4)
+{
+    auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_DEFAULT, getpid());
+    ASSERT_TRUE(ptrRendererInClientInner != nullptr);
+
+    IAudioStream::SwitchInfo info;
+    AudioBufferHolder bufferHolder = AudioBufferHolder::AUDIO_CLIENT;
+    ptrRendererInClientInner->clientBuffer_ = std::make_shared<OHAudioBufferBase>(bufferHolder, 0, 0);
+    ptrRendererInClientInner->staticBufferInfo_.totalLoopTimes_ = 9;
+    ptrRendererInClientInner->GetStreamSwitchInfo(info);
+    EXPECT_EQ(info.staticBufferInfo.totalLoopTimes_, 0);
+    ptrRendererInClientInner->rendererInfo_.isStatic = true;
+    ptrRendererInClientInner->GetStreamSwitchInfo(info);
+    EXPECT_EQ(info.staticBufferInfo.totalLoopTimes_, 9);
+}
+
+/**
+ * @tc.name  : Test CheckStaticAndOperate API
+ * @tc.type  : FUNC
+ * @tc.number: CheckStaticAndOperate_001
+ * @tc.desc  : Test CheckStaticAndOperate
+ */
+HWTEST(RendererInClientInnerUnitTest, CheckStaticAndOperate_001, TestSize.Level4)
+{
+    auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_DEFAULT, getpid());
+    ASSERT_TRUE(ptrRendererInClientInner != nullptr);
+
+    AudioBufferHolder bufferHolder = AudioBufferHolder::AUDIO_CLIENT;
+    ptrRendererInClientInner->rendererInfo_.isStatic = true;
+    ptrRendererInClientInner->clientBuffer_ = std::make_shared<OHAudioBufferBase>(bufferHolder, 0, 0);
+    ptrRendererInClientInner->clientBuffer_->SetStaticMode(true);
+    ptrRendererInClientInner->ipcStream_ = new(std::nothrow) IpcStreamTest();
+    ptrRendererInClientInner->clientBuffer_->SetIsFirstFrame(false);
+    EXPECT_EQ(ptrRendererInClientInner->CheckStaticAndOperate(), false);
+}
+
+/**
+ * @tc.name  : Test CheckOperations API with static renderer
+ * @tc.type  : FUNC
+ * @tc.number: CheckOperations_001
+ * @tc.desc  : Test CheckOperations with static renderer info
+ */
+HWTEST(RendererInClientInnerUnitTest, CheckOperations_001, TestSize.Level4)
+{
+    auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_DEFAULT, getpid());
+    ASSERT_TRUE(ptrRendererInClientInner != nullptr);
+    ptrRendererInClientInner->rendererInfo_.isStatic = true;
+    ptrRendererInClientInner->ipcStream_ = new(std::nothrow) IpcStreamTest();
+
+    uint32_t totalSizeInFrame = 100;
+    uint32_t byteSizePerFrame = 1;
+    ptrRendererInClientInner->clientBuffer_ = OHAudioBufferBase::CreateFromLocal(totalSizeInFrame, byteSizePerFrame);
+    ptrRendererInClientInner->clientBuffer_->basicBufferInfo_->restoreStatus.store(NO_NEED_FOR_RESTORE);
+    ptrRendererInClientInner->sendStaticRecreateFunc_ = nullptr;
+    ptrRendererInClientInner->CheckOperations();
+
+    ptrRendererInClientInner->clientBuffer_->basicBufferInfo_->restoreStatus.store(NEED_RESTORE);
+    ptrRendererInClientInner->sendStaticRecreateFunc_ = nullptr;
+    ptrRendererInClientInner->CheckOperations();
+
+    ptrRendererInClientInner->clientBuffer_->basicBufferInfo_->restoreStatus.store(NO_NEED_FOR_RESTORE);
+    ptrRendererInClientInner->sendStaticRecreateFunc_ = [](){return;};
+    ptrRendererInClientInner->CheckOperations();
+
+    ptrRendererInClientInner->clientBuffer_->basicBufferInfo_->restoreStatus.store(NEED_RESTORE);
+    ptrRendererInClientInner->sendStaticRecreateFunc_ = [](){return;};
+    ptrRendererInClientInner->CheckOperations();
+    EXPECT_NE(ptrRendererInClientInner, nullptr);
+}
+
+/**
+ * @tc.name  : Test CheckOperations API with static renderer
+ * @tc.type  : FUNC
+ * @tc.number: CheckOperations_002
+ * @tc.desc  : Test CheckOperations with static renderer info
+ */
+HWTEST(RendererInClientInnerUnitTest, CheckOperations_002, TestSize.Level4)
+{
+    auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_DEFAULT, getpid());
+    ASSERT_TRUE(ptrRendererInClientInner != nullptr);
+    ptrRendererInClientInner->rendererInfo_.isStatic = true;
+    ptrRendererInClientInner->ipcStream_ = new(std::nothrow) IpcStreamTest();
+
+    ASSERT_TRUE(ptrRendererInClientInner != nullptr);
+    ptrRendererInClientInner->rendererInfo_.isStatic = true;
+    uint32_t totalSizeInFrame = 100;
+    uint32_t byteSizePerFrame = 1;
+    ptrRendererInClientInner->clientBuffer_ = OHAudioBufferBase::CreateFromLocal(totalSizeInFrame, byteSizePerFrame);
+    ptrRendererInClientInner->clientBuffer_->basicBufferInfo_->restoreStatus.store(NO_NEED_FOR_RESTORE);
+    ptrRendererInClientInner->audioStaticBufferEventCallback_ = std::make_shared<StaticBufferEventCallbackTest>();
+    ptrRendererInClientInner->clientBuffer_->SetStaticMode(true);
+    ptrRendererInClientInner->clientBuffer_->IncreaseBufferEndCallbackSendTimes();
+    ptrRendererInClientInner->CheckOperations();
+    EXPECT_EQ(ptrRendererInClientInner->clientBuffer_->IsNeedSendBufferEndCallback(), false);
+}
+
+/**
+ * @tc.name  : Test CheckOperations API with static renderer
+ * @tc.type  : FUNC
+ * @tc.number: CheckOperations_003
+ * @tc.desc  : Test CheckOperations with static renderer info
+ */
+HWTEST(RendererInClientInnerUnitTest, CheckOperations_003, TestSize.Level4)
+{
+    auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_DEFAULT, getpid());
+    ASSERT_TRUE(ptrRendererInClientInner != nullptr);
+    ptrRendererInClientInner->rendererInfo_.isStatic = true;
+    ptrRendererInClientInner->ipcStream_ = new(std::nothrow) IpcStreamTest();
+
+    ASSERT_TRUE(ptrRendererInClientInner != nullptr);
+    ptrRendererInClientInner->rendererInfo_.isStatic = true;
+    uint32_t totalSizeInFrame = 100;
+    uint32_t byteSizePerFrame = 1;
+    ptrRendererInClientInner->clientBuffer_ = OHAudioBufferBase::CreateFromLocal(totalSizeInFrame, byteSizePerFrame);
+    ptrRendererInClientInner->clientBuffer_->basicBufferInfo_->restoreStatus.store(NO_NEED_FOR_RESTORE);
+    ptrRendererInClientInner->audioStaticBufferEventCallback_ = std::make_shared<StaticBufferEventCallbackTest>();
+    ptrRendererInClientInner->clientBuffer_->SetStaticMode(true);
+    ptrRendererInClientInner->clientBuffer_->SetIsNeedSendLoopEndCallback(true);
+    ptrRendererInClientInner->clientBuffer_->SetIsFirstFrame(false);
+    ptrRendererInClientInner->CheckOperations();
+    EXPECT_EQ(ptrRendererInClientInner->clientBuffer_->IsNeedSendLoopEndCallback(), false);
+}
+
+/**
+ * @tc.name  : Test RendererInClientInner API
+ * @tc.type  : FUNC
+ * @tc.number: RendererInClientInner_StopAudioStream
+ * @tc.desc  : Test RendererInClientInner::StopAudioStream
+ */
+HWTEST(RendererInClientInnerUnitTest, StopAudioStream_static, TestSize.Level1)
+{
+    auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_DEFAULT, getpid());
+    ptrRendererInClientInner->offloadEnable_ = true;
+    ptrRendererInClientInner->rendererInfo_.isStatic = true;
+    ptrRendererInClientInner->state_ = RUNNING;
+    ptrRendererInClientInner->ipcStream_ = new(std::nothrow) IpcStreamTest();
+    EXPECT_FALSE(ptrRendererInClientInner->StopAudioStream());
+
+    ptrRendererInClientInner->offloadEnable_ = false;
+    ptrRendererInClientInner->rendererInfo_.isStatic = true;
+    ptrRendererInClientInner->state_ = RUNNING;
+    ptrRendererInClientInner->ipcStream_ = new(std::nothrow) IpcStreamTest();
+    EXPECT_FALSE(ptrRendererInClientInner->StopAudioStream());
+
+    ptrRendererInClientInner->offloadEnable_ = true;
+    ptrRendererInClientInner->rendererInfo_.isStatic = false;
+    ptrRendererInClientInner->state_ = RUNNING;
+    ptrRendererInClientInner->ipcStream_ = new(std::nothrow) IpcStreamTest();
+    EXPECT_FALSE(ptrRendererInClientInner->StopAudioStream());
+
+    ptrRendererInClientInner->offloadEnable_ = false;
+    ptrRendererInClientInner->rendererInfo_.isStatic = false;
+    ptrRendererInClientInner->state_ = RUNNING;
+    ptrRendererInClientInner->ipcStream_ = new(std::nothrow) IpcStreamTest();
+    EXPECT_FALSE(ptrRendererInClientInner->StopAudioStream());
+}
+
+/**
+ * @tc.name  : Test CheckOperations API with static renderer
+ * @tc.type  : FUNC
+ * @tc.number: CheckFrozenStateInStaticMode_001
+ * @tc.desc  : Test CheckFrozenStateInStaticMode with static renderer info
+ */
+HWTEST(RendererInClientInnerUnitTest, CheckFrozenStateInStaticMode_001, TestSize.Level4)
+{
+    auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_DEFAULT, getpid());
+    ASSERT_TRUE(ptrRendererInClientInner != nullptr);
+    ptrRendererInClientInner->rendererInfo_.isStatic = true;
+    ptrRendererInClientInner->clientBuffer_ = OHAudioBufferBase::CreateFromLocal(10, 10);
+    ptrRendererInClientInner->clientBuffer_->SetStaticMode(true);
+    ptrRendererInClientInner->clientBuffer_->CheckFrozenAndSetLastProcessTime(BUFFER_IN_CLIENT);
+    ptrRendererInClientInner->ipcStream_ = new(std::nothrow) IpcStreamTest();
+
+    ptrRendererInClientInner->CheckFrozenStateInStaticMode();
+    ptrRendererInClientInner->clientBuffer_->GetStreamStatus()->store(StreamStatus::STREAM_STAND_BY);
+    ptrRendererInClientInner->CheckFrozenStateInStaticMode();
+    EXPECT_NE(ptrRendererInClientInner->clientBuffer_->GetStreamStatus()->load(), StreamStatus::STREAM_IDEL);
+}
+
+/**
+ * @tc.name  : Test CheckOperations API with static renderer
+ * @tc.type  : FUNC
+ * @tc.number: CheckFrozenStateInStaticMode_002
+ * @tc.desc  : Test CheckFrozenStateInStaticMode with static renderer info
+ */
+HWTEST(RendererInClientInnerUnitTest, CheckFrozenStateInStaticMode_002, TestSize.Level4)
+{
+    auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_DEFAULT, getpid());
+    ASSERT_TRUE(ptrRendererInClientInner != nullptr);
+    ptrRendererInClientInner->rendererInfo_.isStatic = false;
+    ptrRendererInClientInner->clientBuffer_ = OHAudioBufferBase::CreateFromLocal(10, 10);
+    ptrRendererInClientInner->clientBuffer_->SetStaticMode(true);
+    ptrRendererInClientInner->clientBuffer_->CheckFrozenAndSetLastProcessTime(BUFFER_IN_CLIENT);
+    ptrRendererInClientInner->ipcStream_ = new(std::nothrow) IpcStreamTest();
+
+    ptrRendererInClientInner->CheckFrozenStateInStaticMode();
+    ptrRendererInClientInner->clientBuffer_->GetStreamStatus()->store(StreamStatus::STREAM_STAND_BY);
+    ptrRendererInClientInner->CheckFrozenStateInStaticMode();
+    EXPECT_NE(ptrRendererInClientInner->clientBuffer_->GetStreamStatus()->load(), StreamStatus::STREAM_IDEL);
+}
+
+/**
+ * @tc.name  : Test CheckOperations API with static renderer
+ * @tc.type  : FUNC
+ * @tc.number: CheckFrozenStateInStaticMode_003
+ * @tc.desc  : Test CheckFrozenStateInStaticMode with static renderer info
+ */
+HWTEST(RendererInClientInnerUnitTest, CheckFrozenStateInStaticMode_003, TestSize.Level4)
+{
+    auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_DEFAULT, getpid());
+    ASSERT_TRUE(ptrRendererInClientInner != nullptr);
+    ptrRendererInClientInner->rendererInfo_.isStatic = true;
+    ptrRendererInClientInner->clientBuffer_ = OHAudioBufferBase::CreateFromLocal(10, 10);
+    ptrRendererInClientInner->ipcStream_ = new(std::nothrow) IpcStreamTest();
+
+    ptrRendererInClientInner->CheckFrozenStateInStaticMode();
+    ptrRendererInClientInner->clientBuffer_->GetStreamStatus()->store(StreamStatus::STREAM_STAND_BY);
+    ptrRendererInClientInner->CheckFrozenStateInStaticMode();
+    EXPECT_NE(ptrRendererInClientInner->clientBuffer_->GetStreamStatus()->load(), StreamStatus::STREAM_IDEL);
+}
+
+/**
+ * @tc.name  : Test CheckOperations API with static renderer
+ * @tc.type  : FUNC
+ * @tc.number: CheckFrozenStateInStaticMode_004
+ * @tc.desc  : Test CheckFrozenStateInStaticMode with static renderer info
+ */
+HWTEST(RendererInClientInnerUnitTest, CheckFrozenStateInStaticMode_004, TestSize.Level4)
+{
+    auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_DEFAULT, getpid());
+    ASSERT_TRUE(ptrRendererInClientInner != nullptr);
+    ptrRendererInClientInner->rendererInfo_.isStatic = false;
+    ptrRendererInClientInner->clientBuffer_ = OHAudioBufferBase::CreateFromLocal(10, 10);
+    ptrRendererInClientInner->ipcStream_ = new(std::nothrow) IpcStreamTest();
+
+    ptrRendererInClientInner->CheckFrozenStateInStaticMode();
+    ptrRendererInClientInner->clientBuffer_->GetStreamStatus()->store(StreamStatus::STREAM_STAND_BY);
+    ptrRendererInClientInner->CheckFrozenStateInStaticMode();
+    EXPECT_NE(ptrRendererInClientInner->clientBuffer_->GetStreamStatus()->load(), StreamStatus::STREAM_IDEL);
+}
+
+/**
+ * @tc.name  : Test RendererInClientInner API
+ * @tc.type  : FUNC
+ * @tc.number: RendererInClientInner_094
+ * @tc.desc  : Test RendererInClientInner::SerAudioStreamInfo
+ */
+HWTEST(RendererInClientInnerUnitTest, RendererInClientInner_094, TestSize.Level4)
+{
+    auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_MUSIC, getpid());
+    AudioStreamParams info;
+    info.encoding = AudioEncodingType::ENCODING_AUDIOVIVID;
+    info.samplingRate = AudioSamplingRate::SAMPLE_RATE_48000;
+    info.format = AudioSampleFormat::SAMPLE_S16LE;
+    info.channels = AudioChannel::CHANNEL_8;
+    info.isRemoteSpatialChannel = false;
+    ptrRendererInClientInner->rendererInfo_.rendererFlags = AUDIO_FLAG_3DA_DIRECT;
+
+    ptrRendererInClientInner->SetAudioStreamInfo(info, nullptr);
+    EXPECT_EQ(ptrRendererInClientInner->curStreamParams_.channelLayout, AudioChannelLayout::CH_LAYOUT_5POINT1POINT2);
+}
+
+/**
+ * @tc.name  : Test RendererInClientInner_AudioVivid_Direct3DA_001
+ * @tc.type  : FUNC
+ * @tc.number: RendererInClientInner_AudioVivid_Direct3DA_001
+ * @tc.desc  : Test RendererInClientInner::WriteAudioVividDirect
+ */
+HWTEST(RendererInClientInnerUnitTest, RendererInClientInner_AudioVivid_Direct3DA_001, TestSize.Level4)
+{
+    auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_MUSIC, getpid());
+    size_t pcmSize = 1024;
+    size_t metaSize = 512;
+    uint8_t *pcmBuf = new uint8_t[pcmSize];
+    uint8_t *metaBuf = new uint8_t[metaSize];
+    memset_s(pcmBuf, pcmSize, 0xAA, pcmSize);
+    memset_s(metaBuf, metaSize, 0xBB, metaSize);
+
+    ptrRendererInClientInner->WriteAudioVividDirect(pcmBuf, pcmSize, metaBuf, metaSize);
+    EXPECT_EQ(ptrRendererInClientInner->outPackedLen_, pcmSize + metaSize);
+    ASSERT_EQ(ptrRendererInClientInner->outPackedBuf_.size(), pcmSize + metaSize);
+    EXPECT_EQ(static_cast<uint8_t>(ptrRendererInClientInner->outPackedBuf_[0]), 0xAA);
+    EXPECT_EQ(static_cast<uint8_t>(ptrRendererInClientInner->outPackedBuf_[pcmSize]), 0xBB);
+
+    delete[] pcmBuf;
+    delete[] metaBuf;
+}
+
+/**
+ * @tc.name  : Test RendererInClientInner_WriteMuteDataSysEvent_001
+ * @tc.type  : FUNC
+ * @tc.number: RendererInClientInner_WriteMuteDataSysEvent_001
+ * @tc.desc  : Test RendererInClientInner::WriteMuteDataSysEvent with silent mode enabled
+ */
+HWTEST(RendererInClientInnerUnitTest, RendererInClientInner_WriteMuteDataSysEvent_001, TestSize.Level4)
+{
+    auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_MUSIC, getpid());
+    ptrRendererInClientInner->SetSilentModeAndMixWithOthers(true);
+    uint8_t buffer[10] = {0};
+    size_t bufferSize = 10;
+    ptrRendererInClientInner->WriteMuteDataSysEvent(buffer, bufferSize);
+    // Verify function executed without error
+    EXPECT_TRUE(true);
+}
+
+/**
+ * @tc.name  : Test RendererInClientInner_WriteMuteDataSysEvent_002
+ * @tc.type  : FUNC
+ * @tc.number: RendererInClientInner_WriteMuteDataSysEvent_002
+ * @tc.desc  : Test RendererInClientInner::WriteMuteDataSysEvent with invalid buffer and silent mode disabled
+ */
+HWTEST(RendererInClientInnerUnitTest, RendererInClientInner_WriteMuteDataSysEvent_002, TestSize.Level4)
+{
+    auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_MUSIC, getpid());
+    ptrRendererInClientInner->SetSilentModeAndMixWithOthers(false);
+    uint8_t buffer[10] = {0};
+    size_t bufferSize = 10;
+    ptrRendererInClientInner->WriteMuteDataSysEvent(buffer, bufferSize);
+    // Verify startMuteTime_ was set
+    EXPECT_EQ(ptrRendererInClientInner->startMuteTime_, 0);
+}
+
+/**
+ * @tc.name  : Test RendererInClientInner_WriteMuteDataSysEvent_003
+ * @tc.type  : FUNC
+ * @tc.number: RendererInClientInner_WriteMuteDataSysEvent_003
+ * @tc.desc  : Test RendererInClientInner::WriteMuteDataSysEvent with valid buffer data
+ */
+HWTEST(RendererInClientInnerUnitTest, RendererInClientInner_WriteMuteDataSysEvent_003, TestSize.Level4)
+{
+    auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_MUSIC, getpid());
+    ptrRendererInClientInner->SetSilentModeAndMixWithOthers(false);
+    uint8_t buffer[10] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
+    size_t bufferSize = 10;
+    ptrRendererInClientInner->startMuteTime_ = 1000000;
+    ptrRendererInClientInner->WriteMuteDataSysEvent(buffer, bufferSize);
+    // Verify startMuteTime_ was reset
+    EXPECT_EQ(ptrRendererInClientInner->startMuteTime_, 0);
+}
+
+/**
+ * @tc.name  : Test RendererInClientInner_IsInvalidBuffer_001
+ * @tc.type  : FUNC
+ * @tc.number: RendererInClientInner_IsInvalidBuffer_001
+ * @tc.desc  : Test RendererInClientInner::IsInvalidBuffer with SAMPLE_U8 format and zero data
+ */
+HWTEST(RendererInClientInnerUnitTest, RendererInClientInner_IsInvalidBuffer_001, TestSize.Level4)
+{
+    auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_MUSIC, getpid());
+    ptrRendererInClientInner->clientConfig_.streamInfo.format = SAMPLE_U8;
+    uint8_t buffer[1] = {0};
+    size_t bufferSize = 1;
+    bool result = ptrRendererInClientInner->IsInvalidBuffer(buffer, bufferSize);
+    EXPECT_TRUE(result);
+}
+
+/**
+ * @tc.name  : Test RendererInClientInner_IsInvalidBuffer_002
+ * @tc.type  : FUNC
+ * @tc.number: RendererInClientInner_IsInvalidBuffer_002
+ * @tc.desc  : Test RendererInClientInner::IsInvalidBuffer with SAMPLE_U8 format and non-zero data
+ */
+HWTEST(RendererInClientInnerUnitTest, RendererInClientInner_IsInvalidBuffer_002, TestSize.Level4)
+{
+    auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_MUSIC, getpid());
+    ptrRendererInClientInner->clientConfig_.streamInfo.format = SAMPLE_U8;
+    uint8_t buffer[1] = {1};
+    size_t bufferSize = 1;
+    bool result = ptrRendererInClientInner->IsInvalidBuffer(buffer, bufferSize);
+    EXPECT_FALSE(result);
+}
+
+/**
+ * @tc.name  : Test RendererInClientInner_ProcessVolume_001
+ * @tc.type  : FUNC
+ * @tc.number: RendererInClientInner_ProcessVolume_001
+ * @tc.desc  : Test RendererInClientInner::ProcessVolume when volume ramp is active
+ */
+HWTEST(RendererInClientInnerUnitTest, RendererInClientInner_ProcessVolume_001, TestSize.Level4)
+{
+    auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_MUSIC, getpid());
+    // Test the function without directly manipulating volume ramp state
+    ptrRendererInClientInner->ProcessVolume();
+    // Verify function executed without error
+    EXPECT_TRUE(true);
+}
+
+/**
+ * @tc.name  : Test RendererInClientInner_ProcessVolume_002
+ * @tc.type  : FUNC
+ * @tc.number: RendererInClientInner_ProcessVolume_002
+ * @tc.desc  : Test RendererInClientInner::ProcessVolume when volume ramp is inactive
+ */
+HWTEST(RendererInClientInnerUnitTest, RendererInClientInner_ProcessVolume_002, TestSize.Level4)
+{
+    auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_MUSIC, getpid());
+    // Test the function without directly manipulating volume ramp state
+    ptrRendererInClientInner->ProcessVolume();
+    // Verify function executed without error
+    EXPECT_TRUE(true);
+}
+
+/**
+ * @tc.name  : Test RendererInClientInner_OnSpatializationStateChange_001
+ * @tc.type  : FUNC
+ * @tc.number: RendererInClientInner_OnSpatializationStateChange_001
+ * @tc.desc  : Test RendererInClientInner::OnSpatializationStateChange with valid state
+ */
+HWTEST(RendererInClientInnerUnitTest, RendererInClientInner_OnSpatializationStateChange_001, TestSize.Level4)
+{
+    auto ptrRendererInClientInner = std::make_shared<RendererInClientInner>(AudioStreamType::STREAM_MUSIC, getpid());
+    AudioSpatializationState state;
+    state.spatializationEnabled = true;
+    state.headTrackingEnabled = true;
+    ptrRendererInClientInner->OnSpatializationStateChange(state);
+    // Verify function executed without error
+    EXPECT_TRUE(true);
+}
 } // namespace AudioStandard
 } // namespace OHOS

@@ -27,10 +27,10 @@
 
 namespace OHOS {
 namespace AudioStandard {
-const std::string AUDIOSESSION_CALLBACK_NAME = "audioSessionDeactivated";
-const std::string AUDIOSESSION_STATE_CALLBACK_NAME = "audioSessionStateChanged";
-const std::string AUDIOSESSION_DEVICE_CALLBACK_NAME = "currentOutputDeviceChanged";
-const std::string AUDIOSESSION_INPUT_DEVICE_CALLBACK_NAME = "currentInputDeviceChanged";
+inline const std::string AUDIOSESSION_CALLBACK_NAME = "audioSessionDeactivated";
+inline const std::string AUDIOSESSION_STATE_CALLBACK_NAME = "audioSessionStateChanged";
+inline const std::string AUDIOSESSION_DEVICE_CALLBACK_NAME = "currentOutputDeviceChanged";
+inline const std::string AUDIOSESSION_INPUT_DEVICE_CALLBACK_NAME = "currentInputDeviceChanged";
 
 class NapiAudioSessionMgr {
 public:
@@ -65,6 +65,7 @@ private:
     static napi_value ActivateAudioSession(napi_env env, napi_callback_info info);
     static napi_value DeactivateAudioSession(napi_env env, napi_callback_info info);
     static napi_value IsAudioSessionActivated(napi_env env, napi_callback_info info);
+    static napi_value IsOtherMediaPlaying(napi_env env, napi_callback_info info);
     static void RegisterCallback(napi_env env, napi_value jsThis, napi_value *args, const std::string &cbName);
     static void UnregisterCallback(napi_env env, napi_value jsThis);
     static void UnregisterCallbackCarryParam(napi_env env, napi_value jsThis, napi_value *args);
@@ -103,6 +104,7 @@ private:
     static napi_value ClearSelectedMediaInputDevice(napi_env env, napi_callback_info info);
     static napi_value PreferBluetoothAndNearlinkRecord(napi_env env, napi_callback_info info);
     static napi_value GetPreferBluetoothAndNearlinkRecord(napi_env env, napi_callback_info info);
+    static napi_value EnableMuteSuggestionWhenMixWithOthers(napi_env env, napi_callback_info info);
 
     static void RegisterAvaiableDeviceChangeCallback(napi_env env, napi_value *args,
         NapiAudioSessionMgr *napiSessionMgr);

@@ -44,11 +44,6 @@ public:
         TYPE_LIVE = 17
     };
 
-    enum RenderTarget {
-        NORMAL_PLAYBACK = 0,
-        INJECT_TO_VOICE_COMMUNICATION_CAPTURE = 1
-    };
-
     enum AudioJsVolumeType {
         VOLUMETYPE_DEFAULT = -1,
         VOICE_CALL = 0,
@@ -101,6 +96,8 @@ public:
         USAGE_ULTRASONIC = 16,
         USAGE_VIDEO_COMMUNICATION = 17,
         USAGE_VOICE_CALL_ASSISTANT = 21,
+        USAGE_ANNOUNCEMENT = 22,
+        USAGE_EMERGENCY = 23,
         USAGE_MAX = 100
     };
 
@@ -114,17 +111,18 @@ public:
     static bool IsLegalCapturerType(int32_t type);
     static bool IsLegalInputArgumentVolType(int32_t inputType);
     static bool IsLegalInputArgumentRingMode(int32_t ringMode);
-    static bool IsLegalRenderTarget(int32_t target);
     static OHOS::AudioStandard::AudioVolumeType GetNativeAudioVolumeType(int32_t volumeType);
     static OHOS::AudioStandard::AudioRingerMode GetNativeAudioRingerMode(int32_t ringMode);
     static OHOS::AudioStandard::InterruptMode GetNativeInterruptMode(int32_t interruptMode);
     static OHOS::AudioStandard::StreamUsage GetNativeStreamUsage(int32_t streamUsage);
     static OHOS::AudioStandard::StreamUsage GetNativeStreamUsageFir(int32_t streamUsage);
     static OHOS::AudioStandard::AudioScene GetJsAudioScene(OHOS::AudioStandard::AudioScene audioScene);
+    static AudioVolumeMode GetJsAudioVolumeMode(OHOS::AudioStandard::AudioVolumeMode audioVolumeMode);
     static AudioVolumeType GetJsAudioVolumeType(OHOS::AudioStandard::AudioStreamType volumeType);
     static AudioVolumeType GetJsAudioVolumeTypeMore(OHOS::AudioStandard::AudioStreamType volumeType);
     static StreamUsage GetJsStreamUsage(OHOS::AudioStandard::StreamUsage streamUsage);
     static StreamUsage GetJsStreamUsageFir(OHOS::AudioStandard::StreamUsage streamUsage);
+    static StreamUsage GetJsStreamUsageSec(OHOS::AudioStandard::StreamUsage streamUsage);
     static bool IsLegalInputArgumentDeviceFlag(int32_t deviceFlag);
     static bool IsLegalInputArgumentActiveDeviceType(int32_t activeDeviceFlag);
     static bool IsLegalInputArgumentCommunicationDeviceType(int32_t communicationDeviceType);
@@ -134,10 +132,13 @@ public:
     static bool IsLegalInputArgumentVolumeMode(int32_t volumeMode);
     static bool IsLegalInputArgumentStreamUsage(int32_t streamUsage);
     static bool IsValidSourceType(int32_t intValue);
+    static bool IsLegalBluetoothAndNearlinkPreferredRecordCategory(uint32_t category);
     static bool IsLegalDeviceUsage(int32_t usage);
     static bool IsLegalInputArgumentSpatializationSceneType(int32_t spatializationSceneType);
     static bool IsLegalInputArgumentSessionScene(int32_t scene);
     static bool IsLegalInputArgumentAudioLoopbackMode(int32_t inputMode);
+    static bool IsLegalInputArgumentAudioLoopbackReverbPreset(int32_t preset);
+    static bool IsLegalInputArgumentAudioLoopbackEqualizerPreset(int32_t preset);
 
     static ConnectType ToTaiheConnectType(OHOS::AudioStandard::ConnectType type);
     static DeviceRole ToTaiheDeviceRole(OHOS::AudioStandard::DeviceRole type);
@@ -176,7 +177,13 @@ public:
         OHOS::AudioStandard::OutputDeviceChangeRecommendedAction action);
     static AudioLoopbackStatus ToTaiheAudioLoopbackStatus(OHOS::AudioStandard::AudioLoopbackStatus status);
     static ohos::multimedia::audio::RenderTarget ToTaiheRenderTarget(OHOS::AudioStandard::RenderTarget target);
-    
+    static BluetoothAndNearlinkPreferredRecordCategory ToTaiheBluetoothAndNearlinkPreferredRecordCategory(
+        OHOS::AudioStandard::BluetoothAndNearlinkPreferredRecordCategory category);
+    static AudioLoopbackReverbPreset ToTaiheAudioLoopbackReverbPreset(
+        OHOS::AudioStandard::AudioLoopbackReverbPreset preset);
+    static AudioLoopbackEqualizerPreset ToTaiheAudioLoopbackEqualizerPreset(
+        OHOS::AudioStandard::AudioLoopbackEqualizerPreset preset);
+
     static const std::map<std::string, int32_t> deviceTypeMap;
 };
 } // namespace ANI::Audio

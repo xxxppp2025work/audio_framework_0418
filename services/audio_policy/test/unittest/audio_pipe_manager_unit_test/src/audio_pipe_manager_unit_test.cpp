@@ -379,6 +379,90 @@ HWTEST_F(AudioPipeManagerUnitTest, IsSpecialPipe_004, TestSize.Level1)
 }
 
 /**
+ * @tc.name: IsSpecialPipe_005
+ * @tc.desc: Test IsSpecialPipe when none of the conditions are met.
+ * @tc.type: FUNC
+ * @tc.require: #I5Y4MZ
+ */
+HWTEST_F(AudioPipeManagerUnitTest, IsSpecialPipe_005, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    uint32_t routeFlag = AUDIO_INPUT_FLAG_AI;
+    bool result = audioPipeManager->IsSpecialPipe(routeFlag);
+    EXPECT_TRUE(result);
+}
+
+/**
+ * @tc.name: IsSpecialPipe_006
+ * @tc.desc: Test IsSpecialPipe when none of the conditions are met.
+ * @tc.type: FUNC
+ * @tc.require: #I5Y4MZ
+ */
+HWTEST_F(AudioPipeManagerUnitTest, IsSpecialPipe_006, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    uint32_t routeFlag = AUDIO_INPUT_FLAG_UNPROCESS;
+    bool result = audioPipeManager->IsSpecialPipe(routeFlag);
+    EXPECT_TRUE(result);
+}
+
+/**
+ * @tc.name: IsSpecialPipe_007
+ * @tc.desc: Test IsSpecialPipe when none of the conditions are met.
+ * @tc.type: FUNC
+ * @tc.require: #I5Y4MZ
+ */
+HWTEST_F(AudioPipeManagerUnitTest, IsSpecialPipe_007, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    uint32_t routeFlag = AUDIO_INPUT_FLAG_ULTRASONIC;
+    bool result = audioPipeManager->IsSpecialPipe(routeFlag);
+    EXPECT_TRUE(result);
+}
+
+/**
+ * @tc.name: IsSpecialPipe_008
+ * @tc.desc: Test IsSpecialPipe when none of the conditions are met.
+ * @tc.type: FUNC
+ * @tc.require: #I5Y4MZ
+ */
+HWTEST_F(AudioPipeManagerUnitTest, IsSpecialPipe_008, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    uint32_t routeFlag = AUDIO_INPUT_FLAG_VOICE_RECOGNITION;
+    bool result = audioPipeManager->IsSpecialPipe(routeFlag);
+    EXPECT_TRUE(result);
+}
+
+/**
+ * @tc.name: IsSpecialPipe_009
+ * @tc.desc: Test IsSpecialPipe when none of the conditions are met.
+ * @tc.type: FUNC
+ * @tc.require: #I5Y4MZ
+ */
+HWTEST_F(AudioPipeManagerUnitTest, IsSpecialPipe_009, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    uint32_t routeFlag = AUDIO_INPUT_FLAG_RAW_AI;
+    bool result = audioPipeManager->IsSpecialPipe(routeFlag);
+    EXPECT_TRUE(result);
+}
+
+/**
+ * @tc.name: IsSpecialPipe_010
+ * @tc.desc: Test IsSpecialPipe when none of the conditions are met.
+ * @tc.type: FUNC
+ * @tc.require: #I5Y4MZ
+ */
+HWTEST_F(AudioPipeManagerUnitTest, IsSpecialPipe_010, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    uint32_t routeFlag = AUDIO_OUTPUT_FLAG_HWDECODING;
+    bool result = audioPipeManager->IsSpecialPipe(routeFlag);
+    EXPECT_TRUE(result);
+}
+
+/**
  * @tc.name: GetPipeinfoByNameAndFlag_001
  * @tc.desc: Test GetPipeinfoByNameAndFlag when adapterName does not match.
  * @tc.type: FUNC
@@ -444,12 +528,12 @@ HWTEST_F(AudioPipeManagerUnitTest, GetPipeinfoByNameAndFlag_003, TestSize.Level1
 }
 
 /**
- * @tc.name: GetAdapterNameBySessionId_001
- * @tc.desc: Test GetAdapterNameBySessionId when finding a matching sessionId.
+ * @tc.name: GetModuleNameBySessionId_001
+ * @tc.desc: Test GetModuleNameBySessionId when finding a matching sessionId.
  * @tc.type: FUNC
  * @tc.require: #I5Y4MZ
  */
-HWTEST_F(AudioPipeManagerUnitTest, GetAdapterNameBySessionId_001, TestSize.Level1)
+HWTEST_F(AudioPipeManagerUnitTest, GetModuleNameBySessionId_001, TestSize.Level1)
 {
     auto audioPipeManager = AudioPipeManager::GetPipeManager();
     audioPipeManager->curPipeList_.clear();
@@ -464,17 +548,17 @@ HWTEST_F(AudioPipeManagerUnitTest, GetAdapterNameBySessionId_001, TestSize.Level
     audioPipeManager->AddAudioPipeInfo(pipeInfo);
     uint32_t targetSessionId = 123;
 
-    std::string result = audioPipeManager->GetAdapterNameBySessionId(targetSessionId);
+    std::string result = audioPipeManager->GetModuleNameBySessionId(targetSessionId);
     EXPECT_EQ(result, "TestAdapter");
 }
 
 /**
- * @tc.name: GetAdapterNameBySessionId_002
- * @tc.desc: Test GetAdapterNameBySessionId when not finding a matching sessionId.
+ * @tc.name: GetModuleNameBySessionId_002
+ * @tc.desc: Test GetModuleNameBySessionId when not finding a matching sessionId.
  * @tc.type: FUNC
  * @tc.require: #I5Y4MZ
  */
-HWTEST_F(AudioPipeManagerUnitTest, GetAdapterNameBySessionId_002, TestSize.Level1)
+HWTEST_F(AudioPipeManagerUnitTest, GetModuleNameBySessionId_002, TestSize.Level1)
 {
     auto audioPipeManager = AudioPipeManager::GetPipeManager();
     audioPipeManager->curPipeList_.clear();
@@ -489,7 +573,7 @@ HWTEST_F(AudioPipeManagerUnitTest, GetAdapterNameBySessionId_002, TestSize.Level
     audioPipeManager->AddAudioPipeInfo(pipeInfo);
     uint32_t targetSessionId = 456;
 
-    std::string result = audioPipeManager->GetAdapterNameBySessionId(targetSessionId);
+    std::string result = audioPipeManager->GetModuleNameBySessionId(targetSessionId);
     EXPECT_EQ(result, "");
 }
 
@@ -1321,7 +1405,7 @@ HWTEST_F(AudioPipeManagerUnitTest, IsStreamUsageActive_001, TestSize.Level1)
 HWTEST_F(AudioPipeManagerUnitTest, IsCaptureVoipCall_001, TestSize.Level1)
 {
     auto audioPipeManager = AudioPipeManager::GetPipeManager();
-    EXPECT_NE(nullptr, audioPipeManager);
+    ASSERT_NE(nullptr, audioPipeManager);
     audioPipeManager->curPipeList_.clear();
     auto pipeList01 = audioPipeManager->GetPipeList();
     EXPECT_EQ(pipeList01.size(), 0);
@@ -1351,7 +1435,7 @@ HWTEST_F(AudioPipeManagerUnitTest, IsCaptureVoipCall_001, TestSize.Level1)
 HWTEST_F(AudioPipeManagerUnitTest, IsCaptureVoipCall_002, TestSize.Level1)
 {
     auto audioPipeManager = AudioPipeManager::GetPipeManager();
-    EXPECT_NE(nullptr, audioPipeManager);
+    ASSERT_NE(nullptr, audioPipeManager);
     audioPipeManager->curPipeList_.clear();
     auto pipeList01 = audioPipeManager->GetPipeList();
     EXPECT_EQ(pipeList01.size(), 0);
@@ -1383,7 +1467,7 @@ HWTEST_F(AudioPipeManagerUnitTest, IsCaptureVoipCall_002, TestSize.Level1)
 HWTEST_F(AudioPipeManagerUnitTest, IsCaptureVoipCall_004, TestSize.Level1)
 {
     auto audioPipeManager = AudioPipeManager::GetPipeManager();
-    EXPECT_NE(nullptr, audioPipeManager);
+    ASSERT_NE(nullptr, audioPipeManager);
     audioPipeManager->curPipeList_.clear();
     auto pipeList01 = audioPipeManager->GetPipeList();
     EXPECT_EQ(pipeList01.size(), 0);
@@ -1415,19 +1499,19 @@ HWTEST_F(AudioPipeManagerUnitTest, IsCaptureVoipCall_004, TestSize.Level1)
 HWTEST_F(AudioPipeManagerUnitTest, IsCaptureVoipCall_003, TestSize.Level1)
 {
     auto audioPipeManager = AudioPipeManager::GetPipeManager();
-    EXPECT_NE(nullptr, audioPipeManager);
+    ASSERT_NE(nullptr, audioPipeManager);
     audioPipeManager->curPipeList_.clear();
     auto pipeList01 = audioPipeManager->GetPipeList();
     EXPECT_EQ(pipeList01.size(), 0);
 
     std::shared_ptr<AudioPipeInfo> pipe1 = std::make_shared<AudioPipeInfo>();
     pipe1->adapterName_ = "aaa";
-    pipe1->routeFlag_ = AUDIO_INPUT_FLAG_VOIP_FAST;
+    pipe1->routeFlag_ = AUDIO_INPUT_FLAG_FAST;
     pipe1->id_ = 123;
 
     std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
     desc->streamStatus_ = STREAM_STATUS_STARTED;
-    desc->routeFlag_ = AUDIO_INPUT_FLAG_VOIP_FAST;
+    desc->routeFlag_ = AUDIO_INPUT_FLAG_FAST;
     pipe1->streamDescriptors_.push_back(desc);
 
     audioPipeManager->AddAudioPipeInfo(pipe1);
@@ -1446,7 +1530,7 @@ HWTEST_F(AudioPipeManagerUnitTest, IsCaptureVoipCall_003, TestSize.Level1)
 HWTEST_F(AudioPipeManagerUnitTest, GetPaIndexByName_001, TestSize.Level1)
 {
     auto audioPipeManager = AudioPipeManager::GetPipeManager();
-    EXPECT_NE(nullptr, audioPipeManager);
+    ASSERT_NE(nullptr, audioPipeManager);
     audioPipeManager->curPipeList_.clear();
     auto pipeList01 = audioPipeManager->GetPipeList();
     EXPECT_EQ(pipeList01.size(), 0);
@@ -1462,6 +1546,107 @@ HWTEST_F(AudioPipeManagerUnitTest, GetPaIndexByName_001, TestSize.Level1)
 
     ret = audioPipeManager->GetPaIndexByName("aaa");
     EXPECT_EQ(123, ret);
+}
+
+/**
+ * @tc.name: DecideStreamInfo_001
+ * @tc.desc: test DecideStreamInfo()
+ * @tc.type: FUNC
+ */
+HWTEST_F(AudioPipeManagerUnitTest, DecideStreamInfo_001, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    ASSERT_NE(nullptr, audioPipeManager);
+    auto deviceDesc = std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_USB_ARM_HEADSET, OUTPUT_DEVICE);
+
+    auto pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->audioStreamInfo_.samplingRate = AudioSamplingRate::SAMPLE_RATE_8000;
+    pipeInfo->moduleInfo_.rate = "192000";
+    auto streamInfo = audioPipeManager->DecideStreamInfo(pipeInfo, deviceDesc);
+    EXPECT_EQ(streamInfo.samplingRate, AudioSamplingRate::SAMPLE_RATE_48000);
+
+    pipeInfo->audioStreamInfo_.samplingRate = AudioSamplingRate::SAMPLE_RATE_8000;
+    pipeInfo->moduleInfo_.rate = "96000";
+    streamInfo = audioPipeManager->DecideStreamInfo(pipeInfo, deviceDesc);
+    EXPECT_EQ(streamInfo.samplingRate, AudioSamplingRate::SAMPLE_RATE_96000);
+
+    deviceDesc = std::make_shared<AudioDeviceDescriptor>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
+    pipeInfo->audioStreamInfo_.samplingRate = AudioSamplingRate::SAMPLE_RATE_48000;
+    pipeInfo->moduleInfo_.rate = "96000";
+    streamInfo = audioPipeManager->DecideStreamInfo(pipeInfo, deviceDesc);
+    EXPECT_EQ(streamInfo.samplingRate, AudioSamplingRate::SAMPLE_RATE_48000);
+}
+
+/**
+ * @tc.name  : Test IsOnPrimaryAdapter.
+ * @tc.number: IsOnPrimaryAdapter_001.
+ * @tc.desc  : Primary adapter exists and the target stream session is on the primary adapter
+ */
+HWTEST_F(AudioPipeManagerUnitTest, IsOnPrimaryAdapter_001, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    ASSERT_NE(nullptr, audioPipeManager);
+    audioPipeManager->curPipeList_.clear();
+
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->sessionId_ = 10000;
+
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->adapterName_ = "primary";
+    pipeInfo->AddStream(streamDesc);
+    audioPipeManager->AddAudioPipeInfo(pipeInfo);
+
+    uint32_t targetSessionId = 10000;
+    bool ret = audioPipeManager->IsOnPrimaryAdapter(targetSessionId);
+    EXPECT_TRUE(ret);
+}
+
+/**
+ * @tc.name  : Test IsOnPrimaryAdapter.
+ * @tc.number: IsOnPrimaryAdapter_002.
+ * @tc.desc  : Primary adapter exists and the target stream session is not on the primary adapter
+ */
+HWTEST_F(AudioPipeManagerUnitTest, IsOnPrimaryAdapter_002, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    ASSERT_NE(nullptr, audioPipeManager);
+    audioPipeManager->curPipeList_.clear();
+
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->sessionId_ = 10000;
+
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->adapterName_ = "primary";
+    pipeInfo->AddStream(streamDesc);
+    audioPipeManager->AddAudioPipeInfo(pipeInfo);
+
+    uint32_t targetSessionId = 10001;
+    bool ret = audioPipeManager->IsOnPrimaryAdapter(targetSessionId);
+    EXPECT_FALSE(ret);
+}
+
+/**
+ * @tc.name  : Test IsOnPrimaryAdapter.
+ * @tc.number: IsOnPrimaryAdapter_003.
+ * @tc.desc  : Primary adapter does not exist
+ */
+HWTEST_F(AudioPipeManagerUnitTest, IsOnPrimaryAdapter_003, TestSize.Level1)
+{
+    auto audioPipeManager = AudioPipeManager::GetPipeManager();
+    ASSERT_NE(nullptr, audioPipeManager);
+    audioPipeManager->curPipeList_.clear();
+
+    std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
+    streamDesc->sessionId_ = 10000;
+
+    std::shared_ptr<AudioPipeInfo> pipeInfo = std::make_shared<AudioPipeInfo>();
+    pipeInfo->adapterName_ = "remote";
+    pipeInfo->AddStream(streamDesc);
+    audioPipeManager->AddAudioPipeInfo(pipeInfo);
+
+    uint32_t targetSessionId = 10000;
+    bool ret = audioPipeManager->IsOnPrimaryAdapter(targetSessionId);
+    EXPECT_FALSE(ret);
 }
 } // namespace AudioStandard
 } // namespace OHOS

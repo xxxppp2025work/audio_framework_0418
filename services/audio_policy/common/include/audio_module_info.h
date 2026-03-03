@@ -58,6 +58,7 @@ static const char* USB_MIC = "Usb_arm_mic";
 static const char* PRIMARY_MIC = "Built_in_mic";
 static const char* PRIMARY_WAKEUP_MIC = "Built_in_wakeup";
 static const char* PRIMARY_AI_MIC = "Built_in_ai";
+static const char* PRIMARY_ULTRASONIC_MIC = "Built_in_ultrasonic";
 static const char* FILE_SINK = "file_sink";
 static const char* FILE_SOURCE = "file_source";
 static const char* PIPE_SINK = "fifo_output";
@@ -72,6 +73,9 @@ static const char* PRIMARY_MMAP = "mmap";
 static const char* PRIMARY_DIRECT = "direct";
 static const char* ACCESSORY_SOURCE = "accessory_mic";
 static const char* VIRTUAL_AUDIO = "virtual_audio";
+static const char* PRIMARY_UNPROCESS_MIC = "Built_in_unprocess";
+static const char* PRIMARY_VOICE_RECOGNITION_MIC = "Built_in_voice_recognition";
+static const char* PRIMARY_RAW_AI_MIC = "Built_in_raw_ai";
 }
 
 enum NodeName {
@@ -101,12 +105,6 @@ enum ClassType {
     TYPE_INVALID
 };
 
-enum AudioPipeRole {
-    PIPE_ROLE_OUTPUT = 0,
-    PIPE_ROLE_INPUT,
-    PIPE_ROLE_NONE,
-};
-
 struct AudioModuleInfo {
     std::string className;
     std::string name;
@@ -131,11 +129,11 @@ struct AudioModuleInfo {
     std::string fileName;
     std::string networkId;
     std::string macAddress;
+    std::string busAddress;
     std::string deviceType;
     std::string sceneName;
     std::string sourceType;
     std::string offloadEnable;
-    std::string defaultAdapterEnable;
 
     std::string ecType;
     std::string ecAdapter;
@@ -147,6 +145,8 @@ struct AudioModuleInfo {
     std::string micRefFormat;
     std::string micRefChannels;
     uint32_t suspendIdleTimeout = DEFAULT_SUSPEND_TIME_IN_MS;
+    bool allUsbDeviceDisable_ = false;
+    std::set<std::pair<int32_t, int32_t>> disableUsbDeviceSet_ {};
 
     std::list<AudioModuleInfo> ports;
     std::string extra;

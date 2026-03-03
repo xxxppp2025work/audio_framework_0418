@@ -492,15 +492,17 @@ int32_t PaRendererStreamImpl::GetCurrentPosition(uint64_t &framePosition, uint64
     // Processing data for nearlink time delays
     uint32_t nearlinkLatency = GetNearlinkLatency();
     latency += nearlinkLatency * sampleSpec->rate / AUDIO_MS_PER_S;
+    uint32_t limiterLatency = GetLimiterLatency();
+    latency += limiterLatency * sampleSpec->rate / AUDIO_MS_PER_S;
 
     int64_t stamp = 0;
     stamp = base == Timestamp::BOOTTIME ? ClockTime::GetBootNano() : ClockTime::GetCurNano();
     timestamp = stamp >= 0 ? stamp : 0;
 
     AUDIO_DEBUG_LOG("Latency info: framePosition: %{public}" PRIu64 ",readIndex %{public}" PRIu64
-        ", base %{public}d, timestamp %{public}" PRIu64
-        ", effect latency: %{public}u ms, a2dp offload latency: %{public}u ms, nearlink latency: %{public}u ms",
-        framePosition, readIndex, base, timestamp, algorithmLatency, a2dpOffloadLatency, nearlinkLatency);
+        ", base %{public}d, timestamp %{public}" PRIu64 ", effect latency: %{public}u ms, a2dp offload latency:"
+        " %{public}u ms, nearlink latency: %{public}u ms, limiter latency: %{public}u ms", framePosition, readIndex,
+        base, timestamp, algorithmLatency, a2dpOffloadLatency, nearlinkLatency, limiterLatency);
     return SUCCESS;
 }
 
@@ -770,6 +772,8 @@ void PaRendererStreamImpl::PAStreamWriteCb(pa_stream *stream, size_t length, voi
     }
     auto streamImpl = paRendererStreamWeakPtr.lock();
     CHECK_AND_RETURN_LOG(streamImpl, "PAStreamWriteCb: userdata is null");
+    CHECK_AND_RETURN_LOG(streamImpl->sendDataEnabled_.load(),
+        "Send data disabled, sessionId %{public}u", streamImpl->streamIndex_);
 
     Trace trace("PaRendererStreamImpl::PAStreamWriteCb sink-input:" + std::to_string(streamImpl->sinkInputIndex_) +
         " length:" + std::to_string(length));
@@ -1330,6 +1334,11 @@ void PaRendererStreamImpl::BlockStream() noexcept
 {
     return;
 }
+
+void PaRendererStreamImpl::SetSendDataEnabled(bool enabled)
+{
+    sendDataEnabled_.store(enabled);
+}
 // offload end
 
 int32_t PaRendererStreamImpl::SetClientVolume(float clientVolume)
@@ -1367,6 +1376,12 @@ void PaRendererStreamImpl::UpdatePaTimingInfo()
     } else {
         AUDIO_ERR_LOG("pa_stream_update_timing_info failed");
     }
+}
+
+int32_t PaRendererStreamImpl::GetLatencyWithFlag(uint64_t &latency, LatencyFlag flag)
+{
+    AUDIO_WARNING_LOG("not support");
+    return ERR_NOT_SUPPORTED;
 }
 } // namespace AudioStandard
 } // namespace OHOS

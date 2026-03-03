@@ -49,13 +49,15 @@ public:
 
     // Dump AudioSession Info
     void AudioSessionInfoDump(std::string &dumpString);
-    int32_t SetSessionDefaultOutputDevice(const int32_t callerPid, const DeviceType &deviceType);
+    int32_t SetSessionDefaultOutputDevice(const int32_t callerPid, const DeviceType &deviceType,
+        bool forceFetch = false);
     bool IsStreamAllowedToSetDevice(const uint32_t streamId);
     DeviceType GetSessionDefaultOutputDevice(const int32_t callerPid);
     bool IsSessionNeedToFetchOutputDevice(const int32_t callerPid);
 
     int32_t SetAudioSessionScene(int32_t callerPid, AudioSessionScene scene);
     StreamUsage GetAudioSessionStreamUsage(int32_t callerPid);
+    StreamUsage GetAudioSessionStreamUsageForDevice(const int32_t callerPid);
     bool IsAudioSessionFocusMode(int32_t callerPid);
     bool ShouldBypassFocusForStream(const AudioInterrupt &audioInterrupt);
     bool ShouldExcludeStreamType(const AudioInterrupt &audioInterrupt);
@@ -80,6 +82,8 @@ public:
     void MarkSystemApp(int32_t pid);
     bool IsSystemApp(int32_t pid);
     bool IsSystemAppWithMixStrategy(const AudioInterrupt &audioInterrupt);
+    int32_t EnableMuteSuggestionWhenMixWithOthers(int32_t callerPid, bool enable);
+    bool IsMuteSuggestionWhenMixEnabled(int32_t callerPid);
 
 private:
     int32_t DeactivateAudioSessionInternal(const int32_t callerPid, bool isSessionTimeout = false);

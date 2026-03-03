@@ -55,6 +55,10 @@ public:
 
     virtual AudioStreamType GetAudioStreamType() = 0;
 
+    virtual StreamUsage GetUsage() = 0;
+
+    virtual SourceType GetSource() = 0;
+
     virtual void SetInnerCapState(bool isInnerCapped, int32_t innerCapId) = 0;
     virtual bool GetInnerCapState(int32_t innerCapId) = 0;
     virtual std::unordered_map<int32_t, bool> GetInnerCapState() = 0;
@@ -95,8 +99,7 @@ public:
     virtual void AddNoDataFrameSize() {}
     virtual StreamStatus GetStreamStatus() {return STREAM_IDEL;}
     virtual int32_t SetAudioHapticsSyncId(int32_t audioHapticsSyncId) = 0;
-    virtual int32_t GetAudioHapticsSyncId() = 0;
-    virtual bool PrepareRingBuffer(uint64_t curRead, RingBufferWrapper& ringBuffer) = 0;
+    virtual bool PrepareRingBuffer(uint64_t curRead, RingBufferWrapper& ringBuffer, int32_t &audioHapticsSyncId) = 0;
     virtual void PrepareStreamDataBuffer(size_t spanSizeInByte,
         RingBufferWrapper &ringBuffer, AudioStreamData &streamData) = 0;
     virtual void UpdateStreamInfo() {}

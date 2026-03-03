@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2024-2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2024-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -177,22 +177,208 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_004, TestSize.Level1)
 /**
  * @tc.name  : Test AudioProcessInServer API
  * @tc.type  : FUNC
- * @tc.number: AudioProcessInServer_005
- * @tc.desc  : Test AudioProcessInServer interface.
+ * @tc.number: AudioProcessInServer_ConfigProcessBuffer_001
+ * @tc.desc  : Test AudioProcessInServer::ConfigProcessBuffer when processBuffer_ already configured
  */
-HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_005, TestSize.Level1)
+HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_ConfigProcessBuffer_001, TestSize.Level1)
 {
-    AudioProcessConfig configRet = InitProcessConfig();
-    configRet.streamInfo.format = SAMPLE_U8;
-    AudioService *releaseCallbackRet = AudioService::GetInstance();
-    AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
-    uint32_t totalSizeInFrame = TOTAL_SIZE_IN_FRAME;
-    uint32_t spanSizeInFrame = SPAN_SIZE_IN_FRAME;
+    AudioProcessConfig config = InitProcessConfig();
+    AudioService *audioService = AudioService::GetInstance();
+    AudioProcessInServer audioProcessInServer(config, audioService);
 
-    EXPECT_EQ(audioProcessInServerRet.processBuffer_, nullptr);
-    auto ret = audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame,
-        spanSizeInFrame, g_audioStreamInfo);
+    uint32_t totalSizeInframe = TOTAL_SIZE_IN_FRAME;
+    AudioBufferHolder bufferHolder = AudioBufferHolder::AUDIO_SERVER_SHARED;
+    uint32_t byteSizePerFrame = SPAN_SIZE_IN_FRAME;
+    audioProcessInServer.processBuffer_ = std::make_shared<OHAudioBufferBase>(
+        bufferHolder, totalSizeInframe, byteSizePerFrame);
+
+    uint32_t spanSizeInframe = SPAN_SIZE_IN_FRAME;
+    AudioStreamInfo serverStreamInfo = g_audioStreamInfo;
+
+    auto ret = audioProcessInServer.ConfigProcessBuffer(totalSizeInframe, spanSizeInframe, serverStreamInfo);
     EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : Test AudioProcessInServer API
+ * @tc.type  : FUNC
+ * @tc.number: AudioProcessInServer_ConfigProcessBuffer_002
+ * @tc.desc  : Test AudioProcessInServer::ConfigProcessBuffer with zero totalSizeInframe
+ */
+HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_ConfigProcessBuffer_002, TestSize.Level1)
+{
+    AudioProcessConfig config = InitProcessConfig();
+    AudioService *audioService = AudioService::GetInstance();
+    AudioProcessInServer audioProcessInServer(config, audioService);
+
+    uint32_t totalSizeInframe = 0; // Invalid
+    uint32_t spanSizeInframe = SPAN_SIZE_IN_FRAME;
+    AudioStreamInfo serverStreamInfo = g_audioStreamInfo;
+
+    auto ret = audioProcessInServer.ConfigProcessBuffer(totalSizeInframe, spanSizeInframe, serverStreamInfo);
+    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+}
+
+/**
+ * @tc.name  : Test AudioProcessInServer API
+ * @tc.type  : FUNC
+ * @tc.number: AudioProcessInServer_ConfigProcessBuffer_003
+ * @tc.desc  : Test AudioProcessInServer::ConfigProcessBuffer with zero spanSizeInframe
+ */
+HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_ConfigProcessBuffer_003, TestSize.Level1)
+{
+    AudioProcessConfig config = InitProcessConfig();
+    AudioService *audioService = AudioService::GetInstance();
+    AudioProcessInServer audioProcessInServer(config, audioService);
+
+    uint32_t totalSizeInframe = TOTAL_SIZE_IN_FRAME;
+    uint32_t spanSizeInframe = 0; // Invalid
+    AudioStreamInfo serverStreamInfo = g_audioStreamInfo;
+
+    auto ret = audioProcessInServer.ConfigProcessBuffer(totalSizeInframe, spanSizeInframe, serverStreamInfo);
+    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+}
+
+/**
+ * @tc.name  : Test AudioProcessInServer API
+ * @tc.type  : FUNC
+ * @tc.number: AudioProcessInServer_ConfigProcessBuffer_004
+ * @tc.desc  : Test AudioProcessInServer::ConfigProcessBuffer when totalSizeInframe not divisible by spanSizeInframe
+ */
+HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_ConfigProcessBuffer_004, TestSize.Level1)
+{
+    AudioProcessConfig config = InitProcessConfig();
+    AudioService *audioService = AudioService::GetInstance();
+    AudioProcessInServer audioProcessInServer(config, audioService);
+    uint32_t totalSizeInframe = 100;
+    uint32_t spanSizeInframe = 30; // 100 % 30 != 0
+    AudioStreamInfo serverStreamInfo = g_audioStreamInfo;
+
+    auto ret = audioProcessInServer.ConfigProcessBuffer(totalSizeInframe, spanSizeInframe, serverStreamInfo);
+    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+}
+
+/**
+ * @tc.name  : Test AudioProcessInServer API
+ * @tc.type  : FUNC
+ * @tc.number: AudioProcessInServer_ConfigProcessBuffer_005
+ * @tc.desc  : Test AudioProcessInServer::ConfigProcessBuffer with default fast span size
+ */
+HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_ConfigProcessBuffer_005, TestSize.Level1)
+{
+    AudioProcessConfig config = InitProcessConfig();
+    config.streamInfo.samplingRate = SAMPLE_RATE_48000;
+    config.streamInfo.channels = STEREO;
+    config.streamInfo.format = SAMPLE_S16LE;
+    config.audioMode = AUDIO_MODE_PLAYBACK;
+
+    AudioService *audioService = AudioService::GetInstance();
+    AudioProcessInServer audioProcessInServer(config, audioService);
+
+    AudioSamplingRate serverSamplingRate = SAMPLE_RATE_48000;
+    uint32_t spanSizeInframe = static_cast<uint32_t>(
+        2.5 * static_cast<float>(serverSamplingRate) / static_cast<float>(AUDIO_MS_PER_SECOND)); // ultral fast is 2.5ms
+    uint32_t totalSizeInframe = spanSizeInframe * 4; // 4 spans
+
+    AudioStreamInfo serverStreamInfo = g_audioStreamInfo;
+    serverStreamInfo.samplingRate = serverSamplingRate;
+
+    auto ret = audioProcessInServer.ConfigProcessBuffer(totalSizeInframe, spanSizeInframe, serverStreamInfo);
+    EXPECT_NE(ret, ERR_INVALID_PARAM);
+}
+
+/**
+ * @tc.name  : Test AudioProcessInServer API
+ * @tc.type  : FUNC
+ * @tc.number: AudioProcessInServer_ConfigProcessBuffer_006
+ * @tc.desc  : Test AudioProcessInServer::ConfigProcessBuffer with non-default span size
+ */
+HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_ConfigProcessBuffer_006, TestSize.Level1)
+{
+    AudioProcessConfig config = InitProcessConfig();
+    config.streamInfo.samplingRate = SAMPLE_RATE_48000;
+    config.streamInfo.channels = STEREO;
+    config.streamInfo.format = SAMPLE_S16LE;
+    config.audioMode = AUDIO_MODE_PLAYBACK;
+
+    AudioService *audioService = AudioService::GetInstance();
+    AudioProcessInServer audioProcessInServer(config, audioService);
+
+    AudioSamplingRate serverSamplingRate = SAMPLE_RATE_44100;
+    uint32_t spanSizeInframe = 256; // Non-default span size
+    uint32_t totalSizeInframe = spanSizeInframe * 8; // 8 spans
+
+    AudioStreamInfo serverStreamInfo = g_audioStreamInfo;
+    serverStreamInfo.samplingRate = serverSamplingRate;
+
+    auto ret = audioProcessInServer.ConfigProcessBuffer(totalSizeInframe, spanSizeInframe, serverStreamInfo);
+    EXPECT_NE(ret, ERR_INVALID_PARAM);
+}
+
+/**
+ * @tc.name  : Test AudioProcessInServer API
+ * @tc.type  : FUNC
+ * @tc.number: AudioProcessInServer_ConfigProcessBuffer_007
+ * @tc.desc  : Test AudioProcessInServer::ConfigProcessBuffer for capture mode
+ */
+HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_ConfigProcessBuffer_007, TestSize.Level1)
+{
+    AudioProcessConfig config = InitProcessConfig();
+    config.streamInfo.samplingRate = SAMPLE_RATE_48000;
+    config.streamInfo.channels = STEREO;
+    config.streamInfo.format = SAMPLE_S16LE;
+    config.audioMode = AUDIO_MODE_RECORD; // Capture mode
+
+    AudioService *audioService = AudioService::GetInstance();
+    AudioProcessInServer audioProcessInServer(config, audioService);
+
+    AudioSamplingRate serverSamplingRate = SAMPLE_RATE_48000;
+    uint32_t spanSizeInframe = 256;
+    uint32_t totalSizeInframe = spanSizeInframe * 8;
+
+    AudioStreamInfo serverStreamInfo = g_audioStreamInfo;
+    serverStreamInfo.samplingRate = serverSamplingRate;
+
+    auto ret = audioProcessInServer.ConfigProcessBuffer(totalSizeInframe, spanSizeInframe, serverStreamInfo);
+
+    EXPECT_NE(ret, ERR_INVALID_PARAM);
+}
+
+/**
+ * @tc.name  : Test AudioProcessInServer API
+ * @tc.type  : FUNC
+ * @tc.number: AudioProcessInServer_ConfigProcessBuffer_008
+ * @tc.desc  : Test AudioProcessInServer::ConfigProcessBuffer with different audio formats
+ */
+HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_ConfigProcessBuffer_008, TestSize.Level1)
+{
+    struct FormatTestCase {
+        AudioSampleFormat format;
+        uint32_t expectedBits;
+    } testCases[] = {
+        {SAMPLE_U8, 8},
+        {SAMPLE_S16LE, 16},
+        {SAMPLE_S24LE, 24},
+        {SAMPLE_S32LE, 32},
+    };
+
+    for (const auto& testCase : testCases) {
+        AudioProcessConfig config = InitProcessConfig();
+        config.streamInfo.samplingRate = SAMPLE_RATE_48000;
+        config.streamInfo.channels = STEREO;
+        config.streamInfo.format = testCase.format;
+        config.audioMode = AUDIO_MODE_PLAYBACK;
+
+        AudioService *audioService = AudioService::GetInstance();
+        AudioProcessInServer audioProcessInServer(config, audioService);
+
+        uint32_t totalSizeInframe = TOTAL_SIZE_IN_FRAME;
+        uint32_t spanSizeInframe = SPAN_SIZE_IN_FRAME;
+        AudioStreamInfo serverStreamInfo = g_audioStreamInfo;
+        serverStreamInfo.samplingRate = SAMPLE_RATE_48000;
+        auto ret = audioProcessInServer.ConfigProcessBuffer(totalSizeInframe, spanSizeInframe, serverStreamInfo);
+        EXPECT_TRUE(ret == SUCCESS || ret == ERR_OPERATION_FAILED);
+    }
 }
 
 /**
@@ -699,7 +885,7 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_025, TestSize.Level1)
     AudioService *releaseCallbackRet = AudioService::GetInstance();
     AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
     std::string name = "unit_test";
-    auto ret = audioProcessInServerRet.RegisterThreadPriority(0, name, METHOD_WRITE_OR_READ);
+    auto ret = audioProcessInServerRet.RegisterThreadPriority(0, name, METHOD_WRITE_OR_READ, THREAD_PRIORITY_QOS_7);
     EXPECT_EQ(ret, SUCCESS);
 }
 /**
@@ -944,19 +1130,27 @@ HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_037, TestSize.Level1)
 /**
  * @tc.name  : Test AudioProcessInServer API
  * @tc.type  : FUNC
- * @tc.number: AudioProcessInServer_038
+ * @tc.number: CheckAudioHapticsSyncId
  * @tc.desc  : Test AudioProcessInServer interface.
  */
-HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_038, TestSize.Level1)
+HWTEST(AudioProcessInServerUnitTest, CheckAudioHapticsSyncId_001, TestSize.Level1)
 {
     AudioProcessConfig configRet = InitProcessConfig();
     AudioService *releaseCallbackRet = AudioService::GetInstance();
     AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
 
     int32_t syncId = 100;
-    audioProcessInServerRet.audioHapticsSyncId_.store(syncId);
-    auto ret = audioProcessInServerRet.GetAudioHapticsSyncId();
-    EXPECT_EQ(ret, syncId);
+    audioProcessInServerRet.audioHapticsSyncId_ = syncId;
+    int32_t outerSyncId = 0;
+    audioProcessInServerRet.CheckAudioHapticsSyncId(outerSyncId);
+    EXPECT_EQ(outerSyncId, syncId);
+
+    syncId = -1;
+    outerSyncId = 0;
+    audioProcessInServerRet.audioHapticsSyncId_ = syncId;
+    audioProcessInServerRet.CheckAudioHapticsSyncId(outerSyncId);
+    EXPECT_EQ(audioProcessInServerRet.audioHapticsSyncId_, syncId);
+    EXPECT_EQ(outerSyncId, 0);
 }
 
 /**
@@ -1226,6 +1420,36 @@ HWTEST(AudioProcessInServerUnitTest, PrepareStreamDataBuffer_01, TestSize.Level1
 
     // processTmpBufferList[i] == spansizeinframe
     EXPECT_EQ(audioProcessInServerRet.processTmpBuffer_.size(), 2);
+}
+
+/*
+ * @tc.name  : Test PrepareStreamDataBuffer API
+ * @tc.type  : FUNC
+ * @tc.number: PrepareStreamDataBuffer_02
+ * @tc.desc  : Test AudioEndpointInner::PrepareStreamDataBuffer()
+ */
+HWTEST(AudioProcessInServerUnitTest, PrepareStreamDataBuffer_02, TestSize.Level1)
+{
+    AudioProcessConfig configRet = InitProcessConfig();
+    configRet.rendererInfo.isStatic = true;
+    AudioService *releaseCallbackRet = AudioService::GetInstance();
+    AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
+
+    std::vector<uint8_t> buffer1(1, 0);
+    RingBufferWrapper ringBuffer = {
+        {{
+            {.buffer = buffer1.data(), .bufLength = 1},
+            {.buffer = nullptr, .bufLength = 0},
+        }},
+        .dataLength = 1
+    };
+    AudioStreamData streamData;
+    audioProcessInServerRet.PrepareStreamDataBuffer(1, ringBuffer, streamData);
+    // spansizeinframe == 2; spansizeinframe > datalenth
+    audioProcessInServerRet.PrepareStreamDataBuffer(2, ringBuffer, streamData);
+
+    // processTmpBufferList[i] == spansizeinframe
+    EXPECT_NE(audioProcessInServerRet.processTmpBuffer_.size(), 2);
 }
 
 class MockProResampler : public HPAE::ProResampler {
@@ -1864,6 +2088,172 @@ HWTEST(AudioProcessInServerUnitTest, RebuildCaptureInjector_002, TestSize.Level1
 /**
  * @tc.name  : Test AudioProcessInServer API
  * @tc.type  : FUNC
+ * @tc.number: RendererResample_001
+ * @tc.desc  : Test AudioProcessInServer interface.
+ */
+HWTEST(AudioProcessInServerUnitTest, RendererResample_001, TestSize.Level1)
+{
+    AudioProcessConfig configRet = InitProcessConfig();
+    AudioService *releaseCallbackRet = AudioService::GetInstance();
+    sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
+    EXPECT_NE(audioProcessInServer, nullptr);
+    BufferDesc buffer;
+    audioProcessInServer->RendererResample(buffer);
+    size_t spanSizeInByte = 128;
+    audioProcessInServer->resampleBuffer_.buffer = new uint8_t[spanSizeInByte];
+    audioProcessInServer->resampleBuffer_.bufLength = spanSizeInByte;
+    audioProcessInServer->resampleBuffer_.dataLength = spanSizeInByte;
+    audioProcessInServer->handleRendererDataType_ = AudioProcessInServer::RESAMPLE_ACTION;
+    audioProcessInServer->RendererResample(buffer);
+    EXPECT_EQ(audioProcessInServer->resampleBuffer_.bufLength, spanSizeInByte);
+}
+
+/**
+ * @tc.name  : Test AudioProcessInServer API
+ * @tc.type  : FUNC
+ * @tc.number: RendererConvertServer_001
+ * @tc.desc  : Test AudioProcessInServer interface.
+ */
+HWTEST(AudioProcessInServerUnitTest, RendererConvertServer_001, TestSize.Level1)
+{
+    AudioProcessConfig configRet = InitProcessConfig();
+    AudioService *releaseCallbackRet = AudioService::GetInstance();
+    sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
+    EXPECT_NE(audioProcessInServer, nullptr);
+    BufferDesc buffer;
+    size_t spanSizeInByte = 128;
+    audioProcessInServer->convertedBuffer_.buffer = new uint8_t[spanSizeInByte];
+    audioProcessInServer->convertedBuffer_.bufLength = spanSizeInByte;
+    audioProcessInServer->convertedBuffer_.dataLength = spanSizeInByte;
+    audioProcessInServer->RendererConvertServer(buffer);
+    audioProcessInServer->handleRendererDataType_ = AudioProcessInServer::CONVERT_TO_SERVER_ACTION;
+    audioProcessInServer->RendererConvertServer(buffer);
+    EXPECT_EQ(buffer.bufLength, spanSizeInByte);
+}
+
+/**
+ * @tc.name  : Test AudioProcessInServer API
+ * @tc.type  : FUNC
+ * @tc.number: RendererConvertF32_001
+ * @tc.desc  : Test AudioProcessInServer interface.
+ */
+HWTEST(AudioProcessInServerUnitTest, RendererConvertF32_001, TestSize.Level1)
+{
+    AudioProcessConfig configRet = InitProcessConfig();
+    AudioService *releaseCallbackRet = AudioService::GetInstance();
+    sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
+    EXPECT_NE(audioProcessInServer, nullptr);
+    BufferDesc buffer;
+    size_t spanSizeInByte = 128;
+    audioProcessInServer->f32Buffer_.buffer = new uint8_t[spanSizeInByte];
+    audioProcessInServer->f32Buffer_.bufLength = spanSizeInByte;
+    audioProcessInServer->f32Buffer_.dataLength = spanSizeInByte;
+    audioProcessInServer->RendererConvertF32(buffer);
+    audioProcessInServer->handleRendererDataType_ = AudioProcessInServer::CONVERT_TO_F32_ACTION;
+    audioProcessInServer->RendererConvertF32(buffer);
+    EXPECT_EQ(buffer.bufLength, spanSizeInByte);
+}
+
+/**
+ * @tc.name  : Test AudioProcessInServer API
+ * @tc.type  : FUNC
+ * @tc.number: InitRendererStream_001
+ * @tc.desc  : Test AudioProcessInServer interface.
+ */
+HWTEST(AudioProcessInServerUnitTest, InitRendererStream_001, TestSize.Level1)
+{
+    AudioProcessConfig configRet = InitProcessConfig();
+    AudioService *releaseCallbackRet = AudioService::GetInstance();
+    sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
+    EXPECT_NE(audioProcessInServer, nullptr);
+
+    uint32_t spanTime = 5;
+    AudioStreamInfo client {SAMPLE_RATE_16000, AudioEncodingType::ENCODING_PCM, SAMPLE_F32LE, STEREO};
+    AudioStreamInfo server {SAMPLE_RATE_48000, AudioEncodingType::ENCODING_PCM, SAMPLE_F32LE, STEREO};
+
+    audioProcessInServer->InitRendererStream(spanTime, client, server);
+    EXPECT_NE(audioProcessInServer->resampleBuffer_.buffer, nullptr);
+}
+
+/**
+ * @tc.name  : Test AudioProcessInServer API
+ * @tc.type  : FUNC
+ * @tc.number: InitRendererStream_002
+ * @tc.desc  : Test AudioProcessInServer interface.
+ */
+HWTEST(AudioProcessInServerUnitTest, InitRendererStream_002, TestSize.Level1)
+{
+    AudioProcessConfig configRet = InitProcessConfig();
+    AudioService *releaseCallbackRet = AudioService::GetInstance();
+    sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
+    EXPECT_NE(audioProcessInServer, nullptr);
+
+    uint32_t spanTime = 5;
+    AudioStreamInfo client {SAMPLE_RATE_16000, AudioEncodingType::ENCODING_PCM, SAMPLE_S16LE, MONO};
+    AudioStreamInfo server {SAMPLE_RATE_48000, AudioEncodingType::ENCODING_PCM, SAMPLE_F32LE, STEREO};
+
+    audioProcessInServer->InitRendererStream(spanTime, client, server);
+    EXPECT_NE(audioProcessInServer->f32Buffer_.buffer, nullptr);
+    EXPECT_NE(audioProcessInServer->resampleBuffer_.buffer, nullptr);
+}
+
+/**
+ * @tc.name  : Test AudioProcessInServer API
+ * @tc.type  : FUNC
+ * @tc.number: InitRendererStream_003
+ * @tc.desc  : Test AudioProcessInServer interface.
+ */
+HWTEST(AudioProcessInServerUnitTest, InitRendererStream_003, TestSize.Level1)
+{
+    AudioProcessConfig configRet = InitProcessConfig();
+    AudioService *releaseCallbackRet = AudioService::GetInstance();
+    sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
+    EXPECT_NE(audioProcessInServer, nullptr);
+
+    uint32_t spanTime = 5;
+    AudioStreamInfo client {SAMPLE_RATE_48000, AudioEncodingType::ENCODING_PCM, SAMPLE_F32LE, MONO};
+    AudioStreamInfo server {SAMPLE_RATE_48000, AudioEncodingType::ENCODING_PCM, SAMPLE_F32LE, STEREO};
+
+    audioProcessInServer->InitRendererStream(spanTime, client, server);
+    EXPECT_NE(audioProcessInServer->convertedBuffer_.buffer, nullptr);
+}
+
+/**
+ * @tc.name  : Test AudioProcessInServer API
+ * @tc.type  : FUNC
+ * @tc.number: InitCapturerStream_001
+ * @tc.desc  : Test AudioProcessInServer interface.
+ */
+HWTEST(AudioProcessInServerUnitTest, InitCapturerStream_001, TestSize.Level1)
+{
+    AudioProcessConfig configRet = InitProcessConfig();
+    AudioService *releaseCallbackRet = AudioService::GetInstance();
+    sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
+    EXPECT_NE(audioProcessInServer, nullptr);
+
+    uint32_t spanSizeInByte = 120;
+    AudioStreamInfo client {SAMPLE_RATE_48000, AudioEncodingType::ENCODING_PCM, SAMPLE_S16LE, STEREO};
+    AudioStreamInfo server {SAMPLE_RATE_48000, AudioEncodingType::ENCODING_PCM, SAMPLE_S16LE, STEREO};
+
+    audioProcessInServer->InitCapturerStream(spanSizeInByte, client, server);
+    EXPECT_EQ(audioProcessInServer->convertedBuffer_.buffer, nullptr);
+
+    client.channels = MONO;
+    audioProcessInServer->InitCapturerStream(spanSizeInByte, client, server);
+    EXPECT_NE(audioProcessInServer->convertedBuffer_.buffer, nullptr);
+
+    client.samplingRate = SAMPLE_RATE_16000;
+    audioProcessInServer->InitCapturerStream(spanSizeInByte, client, server);
+    EXPECT_NE(audioProcessInServer->convertedBuffer_.buffer, nullptr);
+
+    client.channels = STEREO;
+    audioProcessInServer->InitCapturerStream(spanSizeInByte, client, server);
+    EXPECT_NE(audioProcessInServer->convertedBuffer_.buffer, nullptr);
+}
+
+/**
+ * @tc.name  : Test AudioProcessInServer API
+ * @tc.type  : FUNC
  * @tc.number: ReleaseCaptureInjector_001
  * @tc.desc  : Test AudioProcessInServer interface.
  */
@@ -2013,6 +2403,405 @@ HWTEST(AudioProcessInServerUnitTest, HandleCapturerDataParams_001, TestSize.Leve
     delete[] procParams.readBuf_.buffer;
     delete[] bufA;
     delete[] bufB;
+}
+
+/**
+ * @tc.name  : Test AudioProcessInServer API
+ * @tc.type  : FUNC
+ * @tc.number: PrepareRingBuffer
+ * @tc.desc  : Test PrepareRingBuffer interface.
+ */
+HWTEST(AudioProcessInServerUnitTest, PrepareRingBuffer_001, TestSize.Level1)
+{
+    AudioProcessConfig configRet = InitProcessConfig();
+    configRet.rendererInfo.isStatic = true;
+    configRet.audioMode = AUDIO_MODE_PLAYBACK;
+    AudioService *releaseCallbackRet = AudioService::GetInstance();
+    sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
+    EXPECT_NE(audioProcessInServer, nullptr);
+    audioProcessInServer->byteSizePerFrame_ = 10;
+
+    uint8_t* bufA = new uint8_t[2048];
+    uint8_t* bufB = new uint8_t[2048];
+    RingBufferWrapper writeBuf = {
+        .basicBufferDescs = {{
+            {bufA, 2048},
+            {bufB, 2048}
+        }},
+        .dataLength = 3000
+    };
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    std::shared_ptr<OHAudioBufferBase> buffer = OHAudioBufferBase::CreateFromLocal(10, 10);
+    audioProcessInServer->staticBufferProvider_ = AudioStaticBufferProvider::CreateInstance(testStreamInfo, buffer);
+    int32_t hapticsSyncId = 0;
+    EXPECT_FALSE(audioProcessInServer->PrepareRingBuffer(10, writeBuf, hapticsSyncId));
+}
+
+/**
+ * @tc.name  : Test AudioProcessInServer API
+ * @tc.type  : FUNC
+ * @tc.number: PrepareRingBuffer
+ * @tc.desc  : Test PrepareRingBuffer interface.
+ */
+HWTEST(AudioProcessInServerUnitTest, PrepareRingBuffer_002, TestSize.Level1)
+{
+    AudioProcessConfig configRet = InitProcessConfig();
+    configRet.rendererInfo.isStatic = false;
+    configRet.audioMode = AUDIO_MODE_PLAYBACK;
+    AudioService *releaseCallbackRet = AudioService::GetInstance();
+    sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
+    EXPECT_NE(audioProcessInServer, nullptr);
+    audioProcessInServer->byteSizePerFrame_ = 10;
+
+    uint8_t* bufA = new uint8_t[2048];
+    uint8_t* bufB = new uint8_t[2048];
+    RingBufferWrapper writeBuf = {
+        .basicBufferDescs = {{
+            {bufA, 2048},
+            {bufB, 2048}
+        }},
+        .dataLength = 3000
+    };
+    audioProcessInServer->processBuffer_ = OHAudioBufferBase::CreateFromLocal(10, 10);
+    int32_t hapticsSyncId = 0;
+    EXPECT_FALSE(audioProcessInServer->PrepareRingBuffer(10, writeBuf, hapticsSyncId));
+}
+
+/**
+ * @tc.name  : Test AudioProcessInServer API
+ * @tc.type  : FUNC
+ * @tc.number: AudioProcessInServer_resume
+ * @tc.desc  : Test AudioProcessInServer interface resume.
+ */
+HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_resume_001, TestSize.Level1)
+{
+    AudioProcessConfig configRet = InitProcessConfig();
+    AudioService *releaseCallbackRet = AudioService::GetInstance();
+    configRet.audioMode = AUDIO_MODE_PLAYBACK;
+    configRet.staticBufferInfo.sharedMemory_ = AudioSharedMemory::CreateFromLocal(10, "test");
+    configRet.rendererInfo.isStatic = true;
+    AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
+    audioProcessInServerRet.isInited_ = true;
+    uint32_t totalSizeInFrame = TOTAL_SIZE_IN_FRAME;
+    uint32_t spanSizeInFrame = SPAN_SIZE_IN_FRAME;
+    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame, spanSizeInFrame, g_audioStreamInfo);
+
+    audioProcessInServerRet.streamStatus_->store(STREAM_PAUSED);
+    EXPECT_EQ(audioProcessInServerRet.streamStatus_->load(), STREAM_PAUSED);
+
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    std::shared_ptr<OHAudioBufferBase> buffer = OHAudioBufferBase::CreateFromLocal(10, 10);
+    audioProcessInServerRet.staticBufferProvider_ = AudioStaticBufferProvider::CreateInstance(testStreamInfo, buffer);
+    auto ret = audioProcessInServerRet.Resume();
+    EXPECT_NE(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : Test AudioProcessInServer API
+ * @tc.type  : FUNC
+ * @tc.number: AudioProcessInServer_resume
+ * @tc.desc  : Test AudioProcessInServer interface resume.
+ */
+HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_resume_002, TestSize.Level1)
+{
+    AudioProcessConfig configRet = InitProcessConfig();
+    AudioService *releaseCallbackRet = AudioService::GetInstance();
+    configRet.audioMode = AUDIO_MODE_PLAYBACK;
+    configRet.staticBufferInfo.sharedMemory_ = AudioSharedMemory::CreateFromLocal(10, "test");
+    configRet.rendererInfo.isStatic = true;
+    AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
+    audioProcessInServerRet.isInited_ = true;
+    uint32_t totalSizeInFrame = TOTAL_SIZE_IN_FRAME;
+    uint32_t spanSizeInFrame = SPAN_SIZE_IN_FRAME;
+    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame, spanSizeInFrame, g_audioStreamInfo);
+
+    audioProcessInServerRet.streamStatus_->store(STREAM_PAUSED);
+    EXPECT_EQ(audioProcessInServerRet.streamStatus_->load(), STREAM_PAUSED);
+
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    std::shared_ptr<OHAudioBufferBase> buffer = OHAudioBufferBase::CreateFromLocal(10, 10);
+    audioProcessInServerRet.staticBufferProvider_ = AudioStaticBufferProvider::CreateInstance(testStreamInfo, buffer);
+    audioProcessInServerRet.staticBufferProvider_->SetLoopTimes(10);
+    auto ret = audioProcessInServerRet.Resume();
+    EXPECT_NE(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : Test AudioProcessInServer API
+ * @tc.type  : FUNC
+ * @tc.number: AudioProcessInServer_stop
+ * @tc.desc  : Test AudioProcessInServer interface.
+ */
+HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_stop_001, TestSize.Level1)
+{
+    AudioProcessConfig configRet = InitProcessConfig();
+    AudioService *releaseCallbackRet = AudioService::GetInstance();
+    configRet.audioMode = AUDIO_MODE_PLAYBACK;
+    configRet.staticBufferInfo.sharedMemory_ = AudioSharedMemory::CreateFromLocal(10, "test");
+    configRet.rendererInfo.isStatic = true;
+    AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
+    audioProcessInServerRet.isInited_ = true;
+    audioProcessInServerRet.needCheckBackground_ = false;
+    uint32_t totalSizeInFrame = TOTAL_SIZE_IN_FRAME;
+    uint32_t spanSizeInFrame = SPAN_SIZE_IN_FRAME;
+    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame, spanSizeInFrame, g_audioStreamInfo);
+    audioProcessInServerRet.streamStatus_->store(STREAM_RUNNING);
+
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    std::shared_ptr<OHAudioBufferBase> buffer = OHAudioBufferBase::CreateFromLocal(10, 10);
+    audioProcessInServerRet.staticBufferProvider_ = AudioStaticBufferProvider::CreateInstance(testStreamInfo, buffer);
+    int32_t ret = 0;
+    audioProcessInServerRet.Stop(ret);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : Test AudioProcessInServer API
+ * @tc.type  : FUNC
+ * @tc.number: AudioProcessInServer_configbuffer
+ * @tc.desc  : Test AudioProcessInServer interface.
+ */
+HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_configbuffer_001, TestSize.Level1)
+{
+    AudioProcessConfig configRet = InitProcessConfig();
+    AudioService *releaseCallbackRet = AudioService::GetInstance();
+    configRet.staticBufferInfo.sharedMemory_ = AudioSharedMemory::CreateFromLocal(10, "test");
+    configRet.rendererInfo.isStatic = true;
+    AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
+    uint32_t totalSizeInFrame = TOTAL_SIZE_IN_FRAME;
+    uint32_t spanSizeInFrame = SPAN_SIZE_IN_FRAME;
+
+    EXPECT_EQ(audioProcessInServerRet.processBuffer_, nullptr);
+    auto ret = audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame,
+        spanSizeInFrame, g_audioStreamInfo);
+    EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+ * @tc.name  : Test AudioProcessInServer API
+ * @tc.type  : FUNC
+ * @tc.number: AudioProcessInServer_MarkStaticFadeOut
+ * @tc.desc  : Test AudioProcessInServer interface.
+ */
+HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_MarkStaticFadeOut_001, TestSize.Level1)
+{
+    AudioProcessConfig configRet = InitProcessConfig();
+    AudioService *releaseCallbackRet = AudioService::GetInstance();
+    configRet.audioMode = AUDIO_MODE_PLAYBACK;
+    configRet.staticBufferInfo.sharedMemory_ = AudioSharedMemory::CreateFromLocal(10, "test");
+    configRet.rendererInfo.isStatic = true;
+    AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
+    audioProcessInServerRet.isInited_ = true;
+    audioProcessInServerRet.needCheckBackground_ = false;
+    uint32_t totalSizeInFrame = TOTAL_SIZE_IN_FRAME;
+    uint32_t spanSizeInFrame = SPAN_SIZE_IN_FRAME;
+    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame, spanSizeInFrame, g_audioStreamInfo);
+    audioProcessInServerRet.streamStatus_->store(STREAM_RUNNING);
+
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    std::shared_ptr<OHAudioBufferBase> buffer = OHAudioBufferBase::CreateFromLocal(10, 10);
+    audioProcessInServerRet.staticBufferProvider_ = AudioStaticBufferProvider::CreateInstance(testStreamInfo, buffer);
+
+    audioProcessInServerRet.staticBufferProvider_->needFadeOut_ = false;
+    audioProcessInServerRet.staticBufferProvider_->currentLoopTimes_ = 0;
+    audioProcessInServerRet.staticBufferProvider_->totalLoopTimes_ = 1;
+    audioProcessInServerRet.MarkStaticFadeOut(false);
+    EXPECT_TRUE(audioProcessInServerRet.staticBufferProvider_->needFadeOut_);
+
+    audioProcessInServerRet.staticBufferProvider_->needFadeOut_ = false;
+    audioProcessInServerRet.staticBufferProvider_->currentLoopTimes_ = 1;
+    audioProcessInServerRet.staticBufferProvider_->totalLoopTimes_ = 1;
+    audioProcessInServerRet.MarkStaticFadeOut(false);
+    EXPECT_FALSE(audioProcessInServerRet.staticBufferProvider_->needFadeOut_);
+}
+
+/**
+ * @tc.name  : Test AudioProcessInServer API
+ * @tc.type  : FUNC
+ * @tc.number: AudioProcessInServer_MarkStaticFadeOut
+ * @tc.desc  : Test AudioProcessInServer interface.
+ */
+HWTEST(AudioProcessInServerUnitTest, AudioProcessInServer_MarkStaticFadeOut_002, TestSize.Level1)
+{
+    AudioProcessConfig configRet = InitProcessConfig();
+    AudioService *releaseCallbackRet = AudioService::GetInstance();
+    configRet.audioMode = AUDIO_MODE_PLAYBACK;
+    configRet.staticBufferInfo.sharedMemory_ = AudioSharedMemory::CreateFromLocal(10, "test");
+    configRet.rendererInfo.isStatic = true;
+    AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
+    audioProcessInServerRet.isInited_ = true;
+    audioProcessInServerRet.needCheckBackground_ = false;
+    uint32_t totalSizeInFrame = TOTAL_SIZE_IN_FRAME;
+    uint32_t spanSizeInFrame = SPAN_SIZE_IN_FRAME;
+    audioProcessInServerRet.ConfigProcessBuffer(totalSizeInFrame, spanSizeInFrame, g_audioStreamInfo);
+    audioProcessInServerRet.streamStatus_->store(STREAM_RUNNING);
+
+    AudioStreamInfo testStreamInfo(SAMPLE_RATE_48000, ENCODING_INVALID, SAMPLE_S24LE, MONO,
+        AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+    std::shared_ptr<OHAudioBufferBase> buffer = OHAudioBufferBase::CreateFromLocal(10, 10);
+    audioProcessInServerRet.staticBufferProvider_ = AudioStaticBufferProvider::CreateInstance(testStreamInfo, buffer);
+
+    audioProcessInServerRet.staticBufferProvider_->needFadeOut_ = false;
+    audioProcessInServerRet.staticBufferProvider_->delayRefreshBufferStatus_ = true;
+    audioProcessInServerRet.staticBufferProvider_->currentLoopTimes_ = 0;
+    audioProcessInServerRet.staticBufferProvider_->totalLoopTimes_ = 1;
+    audioProcessInServerRet.MarkStaticFadeOut(false);
+    EXPECT_TRUE(audioProcessInServerRet.staticBufferProvider_->delayRefreshBufferStatus_);
+
+    audioProcessInServerRet.staticBufferProvider_->needFadeOut_ = false;
+    audioProcessInServerRet.staticBufferProvider_->delayRefreshBufferStatus_ = true;
+    audioProcessInServerRet.staticBufferProvider_->currentLoopTimes_ = 0;
+    audioProcessInServerRet.staticBufferProvider_->totalLoopTimes_ = 1;
+    audioProcessInServerRet.MarkStaticFadeOut(true);
+    EXPECT_TRUE(audioProcessInServerRet.staticBufferProvider_->delayRefreshBufferStatus_);
+
+    audioProcessInServerRet.staticBufferProvider_->needFadeOut_ = false;
+    audioProcessInServerRet.staticBufferProvider_->delayRefreshBufferStatus_ = true;
+    audioProcessInServerRet.staticBufferProvider_->currentLoopTimes_ = 1;
+    audioProcessInServerRet.staticBufferProvider_->totalLoopTimes_ = 1;
+    audioProcessInServerRet.MarkStaticFadeOut(false);
+    EXPECT_FALSE(audioProcessInServerRet.staticBufferProvider_->delayRefreshBufferStatus_);
+
+    audioProcessInServerRet.staticBufferProvider_->needFadeOut_ = false;
+    audioProcessInServerRet.staticBufferProvider_->delayRefreshBufferStatus_ = true;
+    audioProcessInServerRet.staticBufferProvider_->currentLoopTimes_ = 1;
+    audioProcessInServerRet.staticBufferProvider_->totalLoopTimes_ = 1;
+    audioProcessInServerRet.MarkStaticFadeOut(true);
+    EXPECT_FALSE(audioProcessInServerRet.staticBufferProvider_->delayRefreshBufferStatus_);
+}
+
+/**
+ * @tc.name  : Test RebuildCaptureInjector API
+ * @tc.type  : FUNC
+ * @tc.number: RebuildCaptureInjector_005
+ * @tc.desc  : Test RebuildCaptureInjector interface when rebuildFlag_ is true and conditions met.
+ */
+HWTEST(AudioProcessInServerUnitTest, RebuildCaptureInjector_005, TestSize.Level1)
+{
+    AudioProcessConfig configRet = InitProcessConfig();
+    configRet.audioMode = AUDIO_MODE_RECORD;
+    configRet.capturerInfo.sourceType = SOURCE_TYPE_VOICE_COMMUNICATION;
+    AudioService *releaseCallbackRet = AudioService::GetInstance();
+    AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
+    audioProcessInServerRet.rebuildFlag_ = true;
+
+    // Test the case when all conditions are met
+    audioProcessInServerRet.RebuildCaptureInjector();
+    EXPECT_FALSE(audioProcessInServerRet.rebuildFlag_);
+}
+
+/**
+ * @tc.name  : Test RebuildCaptureInjector API
+ * @tc.type  : FUNC
+ * @tc.number: RebuildCaptureInjector_006
+ * @tc.desc  : Test RebuildCaptureInjector interface when rebuildFlag_ is false.
+ */
+HWTEST(AudioProcessInServerUnitTest, RebuildCaptureInjector_006, TestSize.Level1)
+{
+    AudioProcessConfig configRet = InitProcessConfig();
+    configRet.audioMode = AUDIO_MODE_RECORD;
+    configRet.capturerInfo.sourceType = SOURCE_TYPE_VOICE_COMMUNICATION;
+    AudioService *releaseCallbackRet = AudioService::GetInstance();
+    AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
+    audioProcessInServerRet.rebuildFlag_ = false;
+
+    // Test the case when rebuildFlag_ is false (should return early)
+    audioProcessInServerRet.RebuildCaptureInjector();
+    EXPECT_FALSE(audioProcessInServerRet.rebuildFlag_);
+}
+
+/**
+ * @tc.name  : Test WriterRenderStreamStandbySysEvent API
+ * @tc.type  : FUNC
+ * @tc.number: WriterRenderStreamStandbySysEvent_001
+ * @tc.desc  : Test WriterRenderStreamStandbySysEvent interface for playback mode.
+ */
+HWTEST(AudioProcessInServerUnitTest, WriterRenderStreamStandbySysEvent_001, TestSize.Level1)
+{
+    AudioProcessConfig configRet = InitProcessConfig();
+    configRet.audioMode = AUDIO_MODE_PLAYBACK;
+    AudioService *releaseCallbackRet = AudioService::GetInstance();
+    AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
+
+    // Test the function executes without crashing
+    audioProcessInServerRet.WriterRenderStreamStandbySysEvent(10, 1);
+    EXPECT_EQ(configRet.audioMode, AUDIO_MODE_PLAYBACK);
+}
+
+/**
+ * @tc.name  : Test WriterRenderStreamStandbySysEvent API
+ * @tc.type  : FUNC
+ * @tc.number: WriterRenderStreamStandbySysEvent_002
+ * @tc.desc  : Test WriterRenderStreamStandbySysEvent interface for record mode.
+ */
+HWTEST(AudioProcessInServerUnitTest, WriterRenderStreamStandbySysEvent_002, TestSize.Level1)
+{
+    AudioProcessConfig configRet = InitProcessConfig();
+    configRet.audioMode = AUDIO_MODE_RECORD;
+    AudioService *releaseCallbackRet = AudioService::GetInstance();
+    AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
+
+    // Test the function executes without crashing for record mode
+    audioProcessInServerRet.WriterRenderStreamStandbySysEvent(10, 0);
+    EXPECT_EQ(configRet.audioMode, AUDIO_MODE_RECORD);
+}
+
+/**
+ * @tc.name  : Test AddMuteFrameSize API
+ * @tc.type  : FUNC
+ * @tc.number: AddMuteFrameSize_001
+ * @tc.desc  : Test AddMuteFrameSize interface when muteFrameCnt < 0.
+ */
+HWTEST(AudioProcessInServerUnitTest, AddMuteFrameSize_001, TestSize.Level1)
+{
+    AudioProcessConfig configRet = InitProcessConfig();
+    AudioService *releaseCallbackRet = AudioService::GetInstance();
+    AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
+
+    // Test when muteFrameCnt < 0
+    audioProcessInServerRet.AddMuteFrameSize(-1);
+    EXPECT_TRUE(true);
+}
+
+/**
+ * @tc.name  : Test AddMuteFrameSize API
+ * @tc.type  : FUNC
+ * @tc.number: AddMuteFrameSize_002
+ * @tc.desc  : Test AddMuteFrameSize interface when muteFrameCnt >= 0.
+ */
+HWTEST(AudioProcessInServerUnitTest, AddMuteFrameSize_002, TestSize.Level1)
+{
+    AudioProcessConfig configRet = InitProcessConfig();
+    AudioService *releaseCallbackRet = AudioService::GetInstance();
+    AudioProcessInServer audioProcessInServerRet(configRet, releaseCallbackRet);
+
+    // Test when muteFrameCnt >= 0
+    audioProcessInServerRet.AddMuteFrameSize(0);
+    audioProcessInServerRet.AddMuteFrameSize(1);
+    EXPECT_TRUE(true);
+}
+
+/**
+ * @tc.name  : Test TurnOnMicIndicator API
+ * @tc.type  : FUNC
+ * @tc.number: TurnOnMicIndicator_003
+ * @tc.desc  : Test TurnOnMicIndicator interface with CAPTURER_RUNNING state.
+ */
+HWTEST(AudioProcessInServerUnitTest, TurnOnMicIndicator_003, TestSize.Level1)
+{
+    AudioProcessConfig configRet = InitProcessConfig();
+    AudioService *releaseCallbackRet = AudioService::GetInstance();
+    sptr<AudioProcessInServer> audioProcessInServer = AudioProcessInServer::Create(configRet, releaseCallbackRet);
+    ASSERT_NE(audioProcessInServer, nullptr);
+
+    CapturerState capturerState = CAPTURER_RUNNING;
+    bool result = audioProcessInServer->TurnOnMicIndicator(capturerState);
+    EXPECT_FALSE(result);
 }
 } // namespace AudioStandard
 } // namespace OHOS

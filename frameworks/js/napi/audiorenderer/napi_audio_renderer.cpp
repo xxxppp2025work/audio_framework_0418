@@ -16,6 +16,8 @@
 #define LOG_TAG "NapiAudioRenderer"
 #endif
 
+#include <limits>
+
 #include "napi_audio_renderer.h"
 #if defined(ANDROID_PLATFORM) || defined(IOS_PLATFORM)
 #include "errors.h"
@@ -26,6 +28,7 @@
 #endif
 #include "audio_utils.h"
 #include "audio_system_manager.h"
+#include "audio_errors.h"
 #include "napi_param_utils.h"
 #include "napi_audio_error.h"
 #include "napi_audio_enum.h"
@@ -123,6 +126,7 @@ napi_status NapiAudioRenderer::InitNapiAudioRenderer(napi_env env, napi_value &c
         DECLARE_NAPI_FUNCTION("off", Off),
         DECLARE_NAPI_FUNCTION("setSilentModeAndMixWithOthers", SetSilentModeAndMixWithOthers),
         DECLARE_NAPI_FUNCTION("getSilentModeAndMixWithOthers", GetSilentModeAndMixWithOthers),
+        DECLARE_NAPI_FUNCTION("getLatency", GetLatency),
         DECLARE_NAPI_FUNCTION("getAudioTimestampInfo", GetAudioTimestampInfo),
         DECLARE_NAPI_FUNCTION("getAudioTimestampInfoSync", GetAudioTimestampInfoSync),
         DECLARE_NAPI_FUNCTION("setDefaultOutputDevice", SetDefaultOutputDevice),
@@ -307,6 +311,23 @@ bool NapiAudioRenderer::CheckAudioRendererStatus(NapiAudioRenderer *napi,
     return true;
 }
 
+bool NapiAudioRenderer::CheckAudioRendererStreamUsage(NapiAudioRenderer *napi,
+    std::shared_ptr<AudioRendererAsyncContext> context)
+{
+    CHECK_AND_RETURN_RET_LOG(napi != nullptr, false, "napi object is nullptr.");
+    AudioRendererInfo rendererInfo = {};
+    napi->audioRenderer_->GetRendererInfo(rendererInfo);
+    if (rendererInfo.streamUsage != STREAM_USAGE_VOICE_COMMUNICATION &&
+        rendererInfo.streamUsage != STREAM_USAGE_VIDEO_COMMUNICATION &&
+        rendererInfo.streamUsage != STREAM_USAGE_VOICE_MESSAGE) {
+        context->SignError(NAPI_ERR_ILLEGAL_STATE,
+            "StreamUsage: " + std::to_string(static_cast<int32_t>(rendererInfo.streamUsage)) +
+            " does not support using SetDefaultOutputDevice.");
+        return false;
+    }
+    return true;
+}
+
 NapiAudioRenderer* NapiAudioRenderer::GetParamWithSync(const napi_env &env, napi_callback_info info,
     size_t &argc, napi_value *args)
 {
@@ -370,6 +391,13 @@ napi_value NapiAudioRenderer::CreateAudioRenderer(napi_env env, napi_callback_in
     };
     context->GetCbInfo(env, info, inputParser);
 
+#ifndef MULTI_ALARM_LEVEL
+    auto streamUsage = context->rendererOptions.rendererInfo.streamUsage;
+    if ((streamUsage == STREAM_USAGE_ANNOUNCEMENT) || (streamUsage == STREAM_USAGE_EMERGENCY)) {
+        context->rendererOptions.rendererInfo.streamUsage = STREAM_USAGE_ALARM;
+    }
+#endif
+
     auto complete = [env, context](napi_value &output) {
         output = CreateAudioRendererWrapper(env, context->rendererOptions);
 
@@ -400,6 +428,13 @@ napi_value NapiAudioRenderer::CreateAudioRendererSync(napi_env env, napi_callbac
     AudioRendererOptions rendererOptions;
     CHECK_AND_RETURN_RET_LOG(NapiParamUtils::GetRendererOptions(env, &rendererOptions, argv[PARAM0]) == napi_ok,
         NapiAudioError::ThrowErrorAndReturn(env, NAPI_ERR_INVALID_PARAM), "GetRendererOptions failed");
+
+#ifndef MULTI_ALARM_LEVEL
+    auto streamUsage = rendererOptions.rendererInfo.streamUsage;
+    if ((streamUsage == STREAM_USAGE_ANNOUNCEMENT) || (streamUsage == STREAM_USAGE_EMERGENCY)) {
+        rendererOptions.rendererInfo.streamUsage = STREAM_USAGE_ALARM;
+    }
+#endif
 
     return NapiAudioRenderer::CreateAudioRendererWrapper(env, rendererOptions);
 }
@@ -647,10 +682,10 @@ napi_value NapiAudioRenderer::Start(napi_env env, napi_callback_info info)
         auto *napiAudioRenderer = objectGuard.GetPtr();
         CHECK_AND_RETURN_LOG(CheckAudioRendererStatus(napiAudioRenderer, context),
             "context object state is error.");
-        context->isTrue = napiAudioRenderer->audioRenderer_->Start();
-        context->status = context->isTrue ? napi_ok : napi_generic_failure;
+        context->intValue = napiAudioRenderer->audioRenderer_->StartWithError();
+        context->status = context->intValue == SUCCESS ? napi_ok : napi_generic_failure;
         if (context->status != napi_ok) {
-            context->SignError(NAPI_ERR_SYSTEM);
+            context->SignError(NAPI_ERR_SYSTEM, AudioStandard::ErrMessage(context->intValue));
         }
     };
 
@@ -850,6 +885,48 @@ napi_value NapiAudioRenderer::GetAudioTimestampInfoSync(napi_env env, napi_callb
     return result;
 }
 
+napi_value NapiAudioRenderer::GetLatency(napi_env env, napi_callback_info info)
+{
+    napi_value result = nullptr;
+    size_t argc = ARGS_ONE;
+    napi_value argv[ARGS_ONE] = {};
+    auto *napiAudioRenderer = GetParamWithSync(env, info, argc, argv);
+    CHECK_AND_RETURN_RET_LOG(argc == ARGS_ONE, NapiAudioError::ThrowErrorAndReturn(env,
+        NAPI_ERR_INPUT_INVALID, "mandatory parameters are left unspecified"), "argcCount invaild");
+    CHECK_AND_RETURN_RET_LOG(napiAudioRenderer != nullptr, result, "napiAudioRenderer is nullptr");
+    CHECK_AND_RETURN_RET_LOG(napiAudioRenderer->audioRenderer_ != nullptr, result, "audioRenderer_ is nullptr");
+
+    napi_valuetype valueType = napi_undefined;
+    napi_typeof(env, argv[PARAM0], &valueType);
+    CHECK_AND_RETURN_RET_LOG(valueType == napi_number, NapiAudioError::ThrowErrorAndReturn(env,
+        NAPI_ERR_INPUT_INVALID, "incorrect parameter types: The type of type must be number"),
+        "valueType invaild");
+
+    int32_t latencyType = 0;
+    NapiParamUtils::GetValueInt32(env, latencyType, argv[PARAM0]);
+    if (!NapiAudioEnum::IsLegalAudioLatencyType(latencyType)) {
+        NapiAudioError::ThrowError(env, NAPI_ERR_INVALID_PARAM,
+            "parameter verification failed: The param of type must be enum AudioLatencyType");
+        return result;
+    }
+
+    LatencyFlag flag = NapiAudioEnum::ConvertLatencyTypeToFlag(latencyType);
+
+    uint64_t latencyUs = 0;
+    int32_t ret = napiAudioRenderer->audioRenderer_->GetLatencyWithFlag(latencyUs, flag);
+    CHECK_AND_RETURN_RET_LOG(ret != ERR_ILLEGAL_STATE, NapiAudioError::ThrowErrorAndReturn(env,
+        NAPI_ERR_ILLEGAL_STATE, "GetLatencyWithFlag illegal state"), "err illegal state");
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, NapiAudioError::ThrowErrorAndReturn(env,
+        NAPI_ERR_SYSTEM, "GetLatencyWithFlag failed"), "GetLatencyWithFlag failed");
+
+    int64_t latencyMs = static_cast<int64_t>(latencyUs / AUDIO_US_PER_MS);
+    CHECK_AND_RETURN_RET_LOG(latencyMs <= std::numeric_limits<int32_t>::max(), NapiAudioError::ThrowErrorAndReturn(
+        env, NAPI_ERR_SYSTEM, "latency exceeds int32 range"), "latency exceeds int32 range");
+
+    NapiParamUtils::SetValueInt32(env, static_cast<int32_t>(latencyMs), result);
+    return result;
+}
+
 napi_value NapiAudioRenderer::Drain(napi_env env, napi_callback_info info)
 {
     auto context = std::make_shared<AudioRendererAsyncContext>();
@@ -868,9 +945,9 @@ napi_value NapiAudioRenderer::Drain(napi_env env, napi_callback_info info)
         auto *napiAudioRenderer = objectGuard.GetPtr();
         CHECK_AND_RETURN_LOG(CheckAudioRendererStatus(napiAudioRenderer, context),
             "context object state is error.");
-        context->isTrue = napiAudioRenderer->audioRenderer_->Drain();
-        if (!context->isTrue) {
-            context->SignError(NAPI_ERR_SYSTEM);
+        context->intValue = napiAudioRenderer->audioRenderer_->DrainWithError();
+        if (context->intValue != SUCCESS) {
+            context->SignError(NAPI_ERR_SYSTEM, AudioStandard::ErrMessage(context->intValue));
         }
     };
     auto complete = [env](napi_value &output) {
@@ -897,9 +974,9 @@ napi_value NapiAudioRenderer::Flush(napi_env env, napi_callback_info info)
         auto *napiAudioRenderer = objectGuard.GetPtr();
         CHECK_AND_RETURN_LOG(CheckAudioRendererStatus(napiAudioRenderer, context),
             "context object state is error.");
-        context->isTrue = napiAudioRenderer->audioRenderer_->Flush();
-        if (!context->isTrue) {
-            context->SignError(NAPI_ERR_ILLEGAL_STATE);
+        context->intValue = napiAudioRenderer->audioRenderer_->FlushWithError();
+        if (context->intValue != SUCCESS) {
+            context->SignError(NAPI_ERR_ILLEGAL_STATE, AudioStandard::ErrMessage(context->intValue));
         }
     };
     auto complete = [env](napi_value &output) {
@@ -926,9 +1003,9 @@ napi_value NapiAudioRenderer::Pause(napi_env env, napi_callback_info info)
         auto *napiAudioRenderer = objectGuard.GetPtr();
         CHECK_AND_RETURN_LOG(CheckAudioRendererStatus(napiAudioRenderer, context),
             "context object state is error.");
-        context->isTrue = napiAudioRenderer->audioRenderer_->Pause();
-        if (!context->isTrue) {
-            context->SignError(NAPI_ERR_SYSTEM);
+        context->intValue = napiAudioRenderer->audioRenderer_->PauseWithError();
+        if (context->intValue != SUCCESS) {
+            context->SignError(NAPI_ERR_SYSTEM, AudioStandard::ErrMessage(context->intValue));
         }
     };
     auto complete = [env](napi_value &output) {
@@ -955,9 +1032,9 @@ napi_value NapiAudioRenderer::Stop(napi_env env, napi_callback_info info)
         auto *napiAudioRenderer = objectGuard.GetPtr();
         CHECK_AND_RETURN_LOG(CheckAudioRendererStatus(napiAudioRenderer, context),
             "context object state is error.");
-        context->isTrue = napiAudioRenderer->audioRenderer_->Stop();
-        if (!context->isTrue) {
-            context->SignError(NAPI_ERR_SYSTEM);
+        context->intValue = napiAudioRenderer->audioRenderer_->StopWithError();
+        if (context->intValue != SUCCESS) {
+            context->SignError(NAPI_ERR_SYSTEM, AudioStandard::ErrMessage(context->intValue));
         }
     };
     auto complete = [env](napi_value &output) {
@@ -984,9 +1061,9 @@ napi_value NapiAudioRenderer::Release(napi_env env, napi_callback_info info)
         auto *napiAudioRenderer = objectGuard.GetPtr();
         CHECK_AND_RETURN_LOG(CheckAudioRendererStatus(napiAudioRenderer, context),
             "context object state is error.");
-        context->isTrue = napiAudioRenderer->audioRenderer_->Release();
-        if (!context->isTrue) {
-            context->SignError(NAPI_ERR_SYSTEM);
+        context->intValue = napiAudioRenderer->audioRenderer_->ReleaseWithError();
+        if (context->intValue != SUCCESS) {
+            context->SignError(NAPI_ERR_SYSTEM, AudioStandard::ErrMessage(context->intValue));
         }
     };
     auto complete = [env](napi_value &output) {
@@ -1013,7 +1090,7 @@ napi_value NapiAudioRenderer::GetBufferSize(napi_env env, napi_callback_info inf
         auto *napiAudioRenderer = objectGuard.GetPtr();
         CHECK_AND_RETURN_LOG(CheckAudioRendererStatus(napiAudioRenderer, context),
             "context object state is error.");
-        size_t bufferSize;
+        size_t bufferSize = 0;
         context->intValue = napiAudioRenderer->audioRenderer_->GetBufferSize(bufferSize);
         if (context->intValue != SUCCESS) {
             context->SignError(NAPI_ERR_SYSTEM);
@@ -1848,7 +1925,7 @@ napi_value NapiAudioRenderer::SetSilentModeAndMixWithOthers(napi_env env, napi_c
         NAPI_ERR_INPUT_INVALID, "incorrect parameter types: The type of on must be bool"),
         "valueType param0 invalid");
 
-    bool on;
+    bool on = false;
     NapiParamUtils::GetValueBoolean(env, on, argv[PARAM0]);
 
     CHECK_AND_RETURN_RET_LOG(napiAudioRenderer != nullptr, result, "napiAudioRenderer is nullptr");
@@ -1906,6 +1983,8 @@ napi_value NapiAudioRenderer::SetDefaultOutputDevice(napi_env env, napi_callback
         auto *napiAudioRenderer = objectGuard.GetPtr();
         CHECK_AND_RETURN_LOG(CheckAudioRendererStatus(napiAudioRenderer, context),
             "context object state is error.");
+        CHECK_AND_RETURN_LOG(CheckAudioRendererStreamUsage(napiAudioRenderer, context),
+            "streamUsage not support for this renderer.");
         DeviceType deviceType = static_cast<DeviceType>(context->deviceType);
         context->intValue = napiAudioRenderer->audioRenderer_->SetDefaultOutputDevice(deviceType);
         if (context->intValue != SUCCESS) {

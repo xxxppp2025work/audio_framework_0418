@@ -15,19 +15,29 @@ import {
     VoiceBeautifierMap,
     AudioSeparationType,
     AudioSeparationMap,
-    NumberToNodeTypeMap
-} from "../../utils/importSongs/InterfaceInfo";
+    NumberToNodeTypeMap,
+    GeneralVoiceChangeType,
+    PureVoiceChangeGenderOption,
+    PureVoiceChangeType,
+    ClockWise,
+    SpaceRender,
+    SpaceRenderMode,
+    SpaceRenderModeMap,
+    ClockWiseMap,
+    SpacePosition
+} from "../../utils/InterfaceInfo";
 import { JSON, util } from '@kit.ArkTS';
 import { Logger } from '../../utils/Logger';
+import { SpaceRenderPositionView } from '../common/SpaceRender';
 import { AlertDialog } from '@kit.ArkUI';
 import audioNapi from 'libentry.so';
 
 const TAG: string = 'AudioEditTestApp_CheckNodeDialog';
 
-// 均衡
+// Balance
 @Component
-struct EquailizerComponent {
-    // 均衡频带
+struct EqualizerComponent {
+    // Balanced frequency band
     @Link balanceBandGains: number[];
     onCancel?: () => void;
     onAgree?: () => void;
@@ -86,7 +96,7 @@ struct EquailizerComponent {
     }
 }
 
-// 声场
+// sound field
 @Component
 struct FieldComponent {
     @Link selectedSoundFiled: SoundFiledType;
@@ -102,7 +112,6 @@ struct FieldComponent {
                     Radio({ value: 'close', group: 'fieldEffect' })
                         .checked(this.selectedSoundFiled === SoundFiledType.SOUND_FIELD_CLOSE)
                         .onChange(() => {
-                            // tongjian OH_AudioSuite_Result OH_AudioSuiteEngine_BypassEffectNode(OH_AudioNode* audioNode, bool bypass);
                             this.selectedSoundFiled = SoundFiledType.SOUND_FIELD_CLOSE;
                         })
                     Text('无').fontSize(20)
@@ -174,7 +183,7 @@ struct FieldComponent {
     }
 }
 
-// 环境
+// environment
 @Component
 struct EnvironmentComponent {
     @Link selectedEnvironment: EnvironmentType;
@@ -260,7 +269,7 @@ struct EnvironmentComponent {
     }
 }
 
-// 降噪
+// deaden
 @Component
 struct NoiseReductionComponent {
     onCancel?: () => void;
@@ -283,7 +292,7 @@ struct NoiseReductionComponent {
     }
 }
 
-// 美化
+// beautify
 @Component
 struct VoiceBeautifierComponent {
     @Link selectedVoiceBeautifier: VoiceBeautifierType;
@@ -365,7 +374,7 @@ struct VoiceBeautifierComponent {
     }
 }
 
-// 音源分离
+// Audio source separation
 @Component
 struct AudioSeparationComponent {
     @Link selectedAudioSeparation: AudioSeparationType;
@@ -455,8 +464,798 @@ struct AudioSeparationComponent {
     }
 }
 
+// Spatial Rendering
+@Component
+struct SpaceRenderComponent {
+  @Prop spaceRenderPara: SpaceRender;
+  onCancel?: () => void;
+  onAgree?: (spaceRenderState: SpaceRender) => void;
+
+  // Independent status per line
+  @State fixedPositionOpen: boolean = false
+  @State dynamicRenderOpen: boolean = false
+  @State extensionOpen: boolean = false
+  @State spaceRenderState: SpaceRender = {
+    mode: this.spaceRenderPara.mode ?? SpaceRenderMode.CLOSE,
+    fixedPosition: {
+      x: this.spaceRenderPara.fixedPosition?.x ?? 0,
+      y: this.spaceRenderPara.fixedPosition?.y ?? 0,
+      z: this.spaceRenderPara.fixedPosition?.z ?? 0
+    },
+    dynamicPosition: {
+      x: this.spaceRenderPara.dynamicPosition?.x ?? 0,
+      y: this.spaceRenderPara.dynamicPosition?.y ?? 0,
+      z: this.spaceRenderPara.dynamicPosition?.z ?? 0
+    },
+    singleWeekCycleTime: this.spaceRenderPara.singleWeekCycleTime ?? 2,
+    clockWise: this.spaceRenderPara.clockWise ?? ClockWise.CLOCK_WISE,
+    expansionRadius: this.spaceRenderPara.expansionRadius ?? 1,
+    expansionAngle: this.spaceRenderPara.expansionAngle ?? 1
+  };
+
+  scroller: Scroller = new Scroller();
+
+  private getFormattedCoords(): string {
+    let x = 0, y = 0, z = 0;
+
+    if (this.spaceRenderState.mode === SpaceRenderMode.FIXED_POSITION && this.spaceRenderState.fixedPosition) {
+      x = this.spaceRenderState.fixedPosition.x;
+      y = this.spaceRenderState.fixedPosition.y;
+      z = this.spaceRenderState.fixedPosition.z;
+    } else if (this.spaceRenderState.mode === SpaceRenderMode.DYNAMIC_RENDER && this.spaceRenderState.dynamicPosition) {
+      x = this.spaceRenderState.dynamicPosition.x;
+      y = this.spaceRenderState.dynamicPosition.y;
+      z = this.spaceRenderState.dynamicPosition.z;
+    }
+
+    return `x=${x.toFixed(2)}, y=${y.toFixed(2)}, z=${z.toFixed(2)}`;
+  }
+
+  build() {
+    Scroll(this.scroller) {
+      Column() {
+        // First Line: Fixed Positioning
+        Row() {
+          Flex({ direction: FlexDirection.Row, justifyContent: FlexAlign.SpaceBetween, alignItems: ItemAlign.Center }) {
+            Text("固定摆位")
+              .height(50)
+              .padding({ left: 10 })
+              .fontSize(16)
+              .textAlign(TextAlign.Start)
+              .backgroundColor(0xFFFFFF)
+
+            Toggle({ type: ToggleType.Switch, isOn: this.spaceRenderState.mode === 0 })
+              .onClick((value) => {
+                if (this.spaceRenderState.mode === 0) {
+                  this.spaceRenderState.mode = -1;
+                } else {
+                  this.spaceRenderState.mode = 0;
+                }
+              })
+          }
+        }
+        .backgroundColor(0xFFFFFF)
+        .margin($r('app.float.margin_5'))
+
+        // This line of content is displayed only when the button is turned on
+        if (this.spaceRenderState.mode === 0) {
+          this.RenderView()
+        }
+
+        // Second Line: Dynamic Rendering
+        Row() {
+          Flex({ direction: FlexDirection.Row, justifyContent: FlexAlign.SpaceBetween, alignItems: ItemAlign.Center }) {
+            Text("动态渲染")
+              .height(50)
+              .padding({ left: 10 })
+              .fontSize(16)
+              .textAlign(TextAlign.Start)
+              .backgroundColor(0xFFFFFF)
+            Toggle({ type: ToggleType.Switch, isOn: this.spaceRenderState.mode === 1 })
+              .onClick((value) => {
+                if (this.spaceRenderState.mode === 1) {
+                  this.spaceRenderState.mode = -1;
+                } else {
+                  this.spaceRenderState.mode = 1;
+                }
+              })
+          }
+        }
+        .backgroundColor(0xFFFFFF)
+        .margin($r('app.float.margin_5'))
+
+        if (this.spaceRenderState.mode === 1) {
+          this.RenderView()
+          Column() {
+            Flex({
+              direction: FlexDirection.Row,
+              justifyContent: FlexAlign.SpaceBetween,
+              alignItems: ItemAlign.Center
+            }) {
+              Text('单周环绕时间')
+                .fontSize(14)
+                .margin({ left: $r('app.float.margin_10') })
+              Text(`${this.spaceRenderState.singleWeekCycleTime}`)
+                .fontSize(14)
+                .margin({ right: $r('app.float.margin_10') })
+            }
+            .margin({ top: $r('app.float.margin_10') })
+
+            Row() {
+              Slider({
+                value: this.spaceRenderState.singleWeekCycleTime,
+                min: 2,
+                max: 40,
+                style: SliderStyle.OutSet
+              })
+                .onChange((value: number) => {
+                  this.spaceRenderState.singleWeekCycleTime = value;
+                })
+            }
+          }
+          .backgroundColor(0xFFFFFF)
+          .margin($r('app.float.margin_5'))
+          .borderRadius(15)
+
+          Row() {
+            Radio({
+              value: 'Radio1',
+              group: 'radioGroup',
+              indicatorType: RadioIndicatorType.DOT
+            })
+              .margin({ left: $r('app.float.margin_10') })
+              .checked(this.spaceRenderState.clockWise === undefined ||
+                this.spaceRenderState.clockWise === ClockWise.CLOCK_WISE)
+              .onChange((isChecked: boolean) => {
+                if (isChecked) {
+                  this.spaceRenderState.clockWise = ClockWise.CLOCK_WISE;
+                }
+              })
+            Text('顺时针')
+              .fontSize(14)
+            Radio({
+              value: 'Radio2',
+              group: 'radioGroup',
+              indicatorType: RadioIndicatorType.DOT
+            })
+              .margin({ left: $r('app.float.margin_10') })
+              .checked(this.spaceRenderState.clockWise === ClockWise.Counter_Clock_Wise)
+              .onChange((isChecked: boolean) => {
+                if (isChecked) {
+                  this.spaceRenderState.clockWise = ClockWise.Counter_Clock_Wise;
+                }
+              })
+            Text('逆时针')
+              .fontSize(14)
+          }
+          .width('100%')
+          .margin({ bottom: $r('app.float.margin_10') })
+          .justifyContent(FlexAlign.Start)
+        }
+
+        // Line 3: Expansion
+        Row() {
+          Flex({ direction: FlexDirection.Row, justifyContent: FlexAlign.SpaceBetween, alignItems: ItemAlign.Center }) {
+            Text("扩展")
+              .height(50)
+              .padding({ left: 10 })
+              .fontSize(16)
+              .textAlign(TextAlign.Start)
+              .backgroundColor(0xFFFFFF)
+            Toggle({ type: ToggleType.Switch, isOn: this.spaceRenderState.mode === 2 })
+              .onClick((value) => {
+                if (this.spaceRenderState.mode === 2) {
+                  this.spaceRenderState.mode = -1;
+                } else {
+                  this.spaceRenderState.mode = 2;
+                }
+              })
+          }
+        }
+        .backgroundColor(0xFFFFFF)
+        .margin($r('app.float.margin_5'))
+
+        if (this.spaceRenderState.mode === 2) {
+          Column() {
+            Flex({
+              direction: FlexDirection.Row,
+              justifyContent: FlexAlign.SpaceBetween,
+              alignItems: ItemAlign.Center
+            }) {
+              Text('扩展半径')
+                .fontSize(14)
+                .margin({ left: $r('app.float.margin_10') })
+              Text(`${this.spaceRenderState.expansionRadius}`)
+                .fontSize(14)
+                .margin({ right: $r('app.float.margin_10') })
+            }
+            .margin({ top: $r('app.float.margin_10') })
+
+            Row() {
+              Slider({
+                value: this.spaceRenderState.expansionRadius,
+                min: 1.0,
+                max: 5.0,
+                style: SliderStyle.OutSet
+              })
+                .onChange((value: number) => {
+                  if (parseInt(value.toFixed(1)) === 0) {
+                    this.spaceRenderState.expansionRadius = 0.1;
+                  } else {
+                    this.spaceRenderState.expansionRadius = Math.round(value);
+                  }
+                })
+            }
+          }
+          .backgroundColor(0xFFFFFF)
+          .margin($r('app.float.margin_5'))
+          .borderRadius(15)
+
+          Column() {
+            Flex({
+              direction: FlexDirection.Row,
+              justifyContent: FlexAlign.SpaceBetween,
+              alignItems: ItemAlign.Center
+            }) {
+              Text('扩展角度')
+                .fontSize(14)
+                .margin({ left: $r('app.float.margin_10') })
+              Text(`${this.spaceRenderState.expansionAngle}`)
+                .fontSize(14)
+                .margin({ right: $r('app.float.margin_10') })
+            }
+            .margin({ top: $r('app.float.margin_10') })
+
+            Row() {
+              Slider({
+                value: this.spaceRenderState.expansionAngle,
+                min: 1,
+                max: 360,
+                style: SliderStyle.OutSet
+              })
+                .onChange((value: number) => {
+                  this.spaceRenderState.expansionAngle = value;
+                })
+            }
+          }
+          .backgroundColor(0xFFFFFF)
+          .margin($r('app.float.margin_5'))
+          .borderRadius(15)
+        }
+
+        Flex({ direction: FlexDirection.Row, justifyContent: FlexAlign.SpaceBetween, alignItems: ItemAlign.Center }) {
+          Button('取消')
+            .margin({ left: $r('app.float.margin_10') })
+            .backgroundColor(0xFFFFFF)
+            .fontColor(Color.Black)
+            .onClick(() => {
+              if (this.onCancel) {
+                this.onCancel()
+              }
+            })
+          Button('确定')
+            .margin({ right: $r('app.float.margin_10') })
+            .backgroundColor(0xFFFFFF)
+            .fontColor(Color.Black)
+            .onClick(() => {
+              if (this.onAgree) {
+                this.onAgree(this.spaceRenderState);
+              }
+            })
+        }.margin({ top: $r('app.float.margin_10') })
+      }
+      .padding($r('app.float.padding_10'))
+    }
+  }
+
+  @Builder
+  RenderView() {
+    Column() {
+      Row() {
+        Column() {
+          Text('正视图')
+            .fontSize(14)
+        }
+        .width('50%')
+        Column() {
+          Text('俯视图')
+            .fontSize(14)
+        }
+        .width('50%')
+      }
+      .margin({ top: $r('app.float.margin_10'), bottom: $r('app.float.margin_10') })
+      Row() {
+        Column() {
+          Text(this.getFormattedCoords())
+            .fontSize(14)
+            .fontColor('#ffffff')
+            .fontWeight(FontWeight.Bold)
+            .background('#2C3E50')  // Dark blue gray, modern
+            .borderRadius(8)
+            .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+            .width('auto')
+            .textAlign(TextAlign.Center)
+            .shadow({ color: '#00000020', radius: 4, offsetX: 0, offsetY: 2 })
+            .margin({ bottom: 8 })
+        }
+        .justifyContent(FlexAlign.Center)
+        .alignItems(HorizontalAlign.Center)
+      }
+      .justifyContent(FlexAlign.Center)
+      .alignItems(VerticalAlign.Center)
+      .width('100%')
+
+      Row() {
+        SpaceRenderPositionView({
+          spaceRender: this.spaceRenderState
+        })
+      }
+      .margin({ bottom: $r('app.float.margin_10') })
+    }
+  }
+}
+
+// Sonic pitch
+@Component
+struct SoundSpeedToneComponent {
+  // Sound Speed
+  @Link soundSpeed: number;
+  // Sound Tone
+  @Link soundTone: number;
+  onCancel?: () => void;
+  onAgree?: () => void;
+ 
+  build() {
+    Column() {
+      Row() {
+        Text(`${NodeType.SOUND_SPEED_TONE}`)
+          .margin({ bottom: $r('app.float.margin_10') })
+      }
+      .margin({ top: $r('app.float.margin_10') })
+ 
+      Column() {
+        Column() {
+          Flex({ direction: FlexDirection.Row, justifyContent: FlexAlign.SpaceBetween, alignItems: ItemAlign.Center }) {
+            Text('音速')
+            Text(`${this.soundSpeed.toFixed(1)}x`)
+          }.padding('10px')
+          Slider({
+            value: this.soundSpeed,
+            step: 0.1,
+            style: SliderStyle.OutSet,
+            min: 0.5,
+            max: 10,
+          })
+            .selectedColor($r('app.color.index_audio_clip_card'))
+            .onChange((value: number, mode: SliderChangeMode) => {
+              this.soundSpeed = value;
+            })
+        }
+        .height(50)
+        .margin({bottom: $r('app.float.margin_10')})
+        .padding('10px')
+        .backgroundColor($r('app.color.sound_speed_tone_backgroundColor'))
+        .borderRadius(10)
+        Column() {
+          Flex({ direction: FlexDirection.Row, justifyContent: FlexAlign.SpaceBetween, alignItems: ItemAlign.Center }) {
+            Text('音调')
+            Text(`+${this.soundTone.toFixed(1)}`)
+          }.padding('10px')
+          Slider({
+            value: this.soundTone,
+            step: 0.1,
+            style: SliderStyle.OutSet,
+            min: 0.1,
+            max: 5,
+          })
+            .selectedColor($r('app.color.index_audio_clip_card'))
+            .onChange((value: number, mode: SliderChangeMode) => {
+              this.soundTone = value;
+            })
+        }
+        .height(50)
+        .padding('10px')
+        .backgroundColor($r('app.color.sound_speed_tone_backgroundColor'))
+        .borderRadius(10)
+      }
+      .margin({right: 20})
+      .padding({left: '10%', right: '10%'})
+ 
+      Flex({ direction: FlexDirection.Row, justifyContent: FlexAlign.SpaceBetween, alignItems: ItemAlign.Center }) {
+        Button('取消')
+          .onClick(() => {
+            if (this.onCancel) {
+              this.onCancel()
+            }
+          })
+        Button('确定')
+          .onClick(() => {
+            if (this.onAgree) {
+              this.onAgree();
+            }
+          })
+      }.margin({ top: $r('app.float.margin_10') })
+      .padding(20)
+    }
+  }
+}
+
+@Component
+struct GeneralVoiceChangeComponent {
+    private scrollerIndex: Scroller = new Scroller();
+    @Link generalVoiceChangeType: GeneralVoiceChangeType;
+    onCancel?: () => void;
+    onAgree?: () => void;
+
+    build() {
+        Scroll(this.scrollerIndex) {
+            Column() {
+                Row() {
+                    Text(`${NodeType.GENERAL_VOICE_CHANGE}`)
+                        .margin({ bottom: $r('app.float.margin_10') })
+                }
+                .margin({ top: $r('app.float.margin_10') })
+
+                Column() {
+                    Grid() {
+                        GridItem() {
+                            Column() {
+                                Radio({ value: 'close', group: 'GeneralVoiceChangeType' })
+                                    .checked(this.generalVoiceChangeType == GeneralVoiceChangeType.GENERAL_VOICE_CHANGE_TYPE_CLOSE)
+                                    .onChange(() => {
+                                        this.generalVoiceChangeType = GeneralVoiceChangeType.GENERAL_VOICE_CHANGE_TYPE_CLOSE
+                                    })
+                                Text('无').fontSize(20)
+                            }.width(80)
+                        }
+
+                        GridItem() {
+                            Column() {
+                                Radio({ value: 'cute', group: 'GeneralVoiceChangeType' })
+                                    .checked(this.generalVoiceChangeType == GeneralVoiceChangeType.GENERAL_VOICE_CHANGE_TYPE_CUTE)
+                                    .onChange(() => {
+                                        this.generalVoiceChangeType = GeneralVoiceChangeType.GENERAL_VOICE_CHANGE_TYPE_CUTE
+                                    })
+                                Text('可爱').fontSize(20)
+                            }.width(80)
+                        }
+
+                        GridItem() {
+                            Column() {
+                                Radio({ value: 'cyberpunk', group: 'GeneralVoiceChangeType' })
+                                    .checked(this.generalVoiceChangeType == GeneralVoiceChangeType.GENERAL_VOICE_CHANGE_TYPE_CYBERPUNK)
+                                    .onChange(() => {
+                                        this.generalVoiceChangeType = GeneralVoiceChangeType.GENERAL_VOICE_CHANGE_TYPE_CYBERPUNK
+                                    })
+                                Text('赛博朋克').fontSize(20)
+                            }.width(80)
+                        }
+
+                        GridItem() {
+                            Column() {
+                                Radio({ value: 'female', group: 'GeneralVoiceChangeType' })
+                                    .checked(this.generalVoiceChangeType == GeneralVoiceChangeType.GENERAL_VOICE_CHANGE_TYPE_FEMALE)
+                                    .onChange(() => {
+                                        this.generalVoiceChangeType = GeneralVoiceChangeType.GENERAL_VOICE_CHANGE_TYPE_FEMALE
+                                    })
+                                Text('女声').fontSize(20)
+                            }.width(80)
+                        }
+
+                        GridItem() {
+                            Column() {
+                                Radio({ value: 'male', group: 'GeneralVoiceChangeType' })
+                                    .checked(this.generalVoiceChangeType == GeneralVoiceChangeType.GENERAL_VOICE_CHANGE_TYPE_MALE)
+                                    .onChange(() => {
+                                        this.generalVoiceChangeType = GeneralVoiceChangeType.GENERAL_VOICE_CHANGE_TYPE_MALE
+                                    })
+                                Text('男声').fontSize(20)
+                            }.width(80)
+                        }
+
+                        GridItem() {
+                            Column() {
+                                Radio({ value: 'mix', group: 'GeneralVoiceChangeType' })
+                                    .checked(this.generalVoiceChangeType == GeneralVoiceChangeType.GENERAL_VOICE_CHANGE_TYPE_MIX)
+                                    .onChange(() => {
+                                        this.generalVoiceChangeType = GeneralVoiceChangeType.GENERAL_VOICE_CHANGE_TYPE_MIX
+                                    })
+                                Text('混响').fontSize(20)
+                            }.width(80)
+                        }
+
+                        GridItem() {
+                            Column() {
+                                Radio({ value: 'monster', group: 'GeneralVoiceChangeType' })
+                                    .checked(this.generalVoiceChangeType == GeneralVoiceChangeType.GENERAL_VOICE_CHANGE_TYPE_MONSTER)
+                                    .onChange(() => {
+                                        this.generalVoiceChangeType = GeneralVoiceChangeType.GENERAL_VOICE_CHANGE_TYPE_MONSTER
+                                    })
+                                Text('怪物').fontSize(20)
+                            }.width(80)
+                        }
+
+                        GridItem() {
+                            Column() {
+                                Radio({ value: 'seasoned', group: 'GeneralVoiceChangeType' })
+                                    .checked(this.generalVoiceChangeType == GeneralVoiceChangeType.GENERAL_VOICE_CHANGE_TYPE_SEASONED)
+                                    .onChange(() => {
+                                        this.generalVoiceChangeType = GeneralVoiceChangeType.GENERAL_VOICE_CHANGE_TYPE_SEASONED
+                                    })
+                                Text('沉稳').fontSize(20)
+                            }.width(80)
+                        }
+
+                        GridItem() {
+                            Column() {
+                                Radio({ value: 'synth', group: 'GeneralVoiceChangeType' })
+                                    .checked(this.generalVoiceChangeType == GeneralVoiceChangeType.GENERAL_VOICE_CHANGE_TYPE_SYNTH)
+                                    .onChange(() => {
+                                        this.generalVoiceChangeType = GeneralVoiceChangeType.GENERAL_VOICE_CHANGE_TYPE_SYNTH
+                                    })
+                                Text('合成器').fontSize(20)
+                            }.width(80)
+                        }
+
+                        GridItem() {
+                            Column() {
+                                Radio({ value: 'trill', group: 'GeneralVoiceChangeType' })
+                                    .checked(this.generalVoiceChangeType == GeneralVoiceChangeType.GENERAL_VOICE_CHANGE_TYPE_TRILL)
+                                    .onChange(() => {
+                                        this.generalVoiceChangeType = GeneralVoiceChangeType.GENERAL_VOICE_CHANGE_TYPE_TRILL
+                                    })
+                                Text('颤音').fontSize(20)
+                            }.width(80)
+                        }
+
+                        GridItem() {
+                            Column() {
+                                Radio({ value: 'war', group: 'GeneralVoiceChangeType' })
+                                    .checked(this.generalVoiceChangeType == GeneralVoiceChangeType.GENERAL_VOICE_CHANGE_TYPE_WAR)
+                                    .onChange(() => {
+                                        this.generalVoiceChangeType = GeneralVoiceChangeType.GENERAL_VOICE_CHANGE_TYPE_WAR
+                                    })
+                                Text('战争').fontSize(20)
+                            }.width(80)
+                        }
+                    }.rowsTemplate('1fr 1fr').height('80%')
+                }
+                .margin({ right: 20 })
+                .padding({ left: '10%', right: '10%' })
+
+                Flex({ direction: FlexDirection.Row, justifyContent: FlexAlign.SpaceBetween, alignItems: ItemAlign.Center }) {
+                    Button('取消')
+                        .onClick(() => {
+                            if (this.onCancel) {
+                                this.onCancel()
+                            }
+                        })
+                    Button('确定')
+                        .onClick(() => {
+                            if (this.onAgree) {
+                                this.onAgree();
+                            }
+                        })
+                }.margin({ top: $r('app.float.margin_10') })
+                .padding(20)
+            }
+        }
+    }
+}
+
+@Component
+struct PureVoiceChangeComponent {
+    private scrollerIndex: Scroller = new Scroller();
+    @Link pureVoiceGender: PureVoiceChangeGenderOption;
+    @Link pureVoiceChangeType: PureVoiceChangeType;
+    @Link soundTone: number;
+    @State needSoundTone: boolean = false;
+    onCancel?: () => void;
+    onAgree?: () => void;
+
+    build() {
+        Scroll(this.scrollerIndex) {
+            Column() {
+                Row() {
+                    Text(`${NodeType.GENERAL_VOICE_CHANGE}`)
+                        .margin({ bottom: $r('app.float.margin_10') })
+                }
+                .margin({ top: $r('app.float.margin_10') })
+
+                Column() {
+                    Row() {
+                        Text("性别")
+                    }
+
+                    Grid() {
+                        GridItem() {
+                            Column() {
+                                Radio({ value: 'close', group: 'PureVoiceGender' })
+                                    .checked(this.pureVoiceGender == PureVoiceChangeGenderOption.PURE_VOICE_CHANGE_CLOSE)
+                                    .onChange(() => {
+                                        this.pureVoiceGender = PureVoiceChangeGenderOption.PURE_VOICE_CHANGE_CLOSE
+                                    })
+                                Text('无').fontSize(20)
+                            }.width(80)
+                        }
+
+                        GridItem() {
+                            Column() {
+                                Radio({ value: 'close', group: 'PureVoiceGender' })
+                                    .checked(this.pureVoiceGender == PureVoiceChangeGenderOption.PURE_VOICE_CHANGE_FEMALE)
+                                    .onChange(() => {
+                                        this.pureVoiceGender = PureVoiceChangeGenderOption.PURE_VOICE_CHANGE_FEMALE
+                                    })
+                                Text('女性').fontSize(20)
+                            }.width(80)
+                        }
+
+                        GridItem() {
+                            Column() {
+                                Radio({ value: 'close', group: 'PureVoiceGender' })
+                                    .checked(this.pureVoiceGender == PureVoiceChangeGenderOption.PURE_VOICE_CHANGE_MALE)
+                                    .onChange(() => {
+                                        this.pureVoiceGender = PureVoiceChangeGenderOption.PURE_VOICE_CHANGE_MALE
+                                    })
+                                Text('男性').fontSize(20)
+                            }.width(80)
+                        }
+                    }
+
+                    Row() {
+                        Text("变声类型")
+                    }
+
+                    Grid() {
+                        GridItem() {
+                            Column() {
+                                Radio({ value: 'close', group: 'GeneralVoiceChangeType' })
+                                    .checked(this.pureVoiceChangeType == PureVoiceChangeType.PURE_VOICE_CHANGE_TYPE_CLOSE)
+                                    .onChange(() => {
+                                        this.pureVoiceChangeType = PureVoiceChangeType.PURE_VOICE_CHANGE_TYPE_CLOSE
+                                    })
+                                Text('无').fontSize(20)
+                            }.width(80)
+                        }
+
+                        GridItem() {
+                            Column() {
+                                Radio({ value: 'cute', group: 'GeneralVoiceChangeType' })
+                                    .checked(this.pureVoiceChangeType == PureVoiceChangeType.PURE_VOICE_CHANGE_TYPE_CARTOON)
+                                    .onChange(() => {
+                                        this.pureVoiceChangeType = PureVoiceChangeType.PURE_VOICE_CHANGE_TYPE_CARTOON
+                                    })
+                                Text('卡通').fontSize(20)
+                            }.width(80)
+                        }
+
+                        GridItem() {
+                            Column() {
+                                Radio({ value: 'cute', group: 'PureVoiceChangeType' })
+                                    .checked(this.pureVoiceChangeType == PureVoiceChangeType.PURE_VOICE_CHANGE_TYPE_CUTE)
+                                    .onChange(() => {
+                                        this.pureVoiceChangeType = PureVoiceChangeType.PURE_VOICE_CHANGE_TYPE_CUTE
+                                    })
+                                Text('可爱').fontSize(20)
+                            }.width(80)
+                        }
+
+                        GridItem() {
+                            Column() {
+                                Radio({ value: 'female', group: 'PureVoiceChangeType' })
+                                    .checked(this.pureVoiceChangeType == PureVoiceChangeType.PURE_VOICE_CHANGE_TYPE_FEMALE)
+                                    .onChange(() => {
+                                        this.pureVoiceChangeType = PureVoiceChangeType.PURE_VOICE_CHANGE_TYPE_FEMALE
+                                    })
+                                Text('女声').fontSize(20)
+                            }.width(80)
+                        }
+
+                        GridItem() {
+                            Column() {
+                                Radio({ value: 'male', group: 'PureVoiceChangeType' })
+                                    .checked(this.pureVoiceChangeType == PureVoiceChangeType.PURE_VOICE_CHANGE_TYPE_MALE)
+                                    .onChange(() => {
+                                        this.pureVoiceChangeType = PureVoiceChangeType.PURE_VOICE_CHANGE_TYPE_MALE
+                                    })
+                                Text('男声').fontSize(20)
+                            }.width(80)
+                        }
+
+                        GridItem() {
+                            Column() {
+                                Radio({ value: 'monster', group: 'PureVoiceChangeType' })
+                                    .checked(this.pureVoiceChangeType == PureVoiceChangeType.PURE_VOICE_CHANGE_TYPE_MONSTER)
+                                    .onChange(() => {
+                                        this.pureVoiceChangeType = PureVoiceChangeType.PURE_VOICE_CHANGE_TYPE_MONSTER
+                                    })
+                                Text('怪物').fontSize(20)
+                            }.width(80)
+                        }
+
+                        GridItem() {
+                            Column() {
+                                Radio({ value: 'robot', group: 'PureVoiceChangeType' })
+                                    .checked(this.pureVoiceChangeType == PureVoiceChangeType.PURE_VOICE_CHANGE_TYPE_ROBOTS)
+                                    .onChange(() => {
+                                        this.pureVoiceChangeType = PureVoiceChangeType.PURE_VOICE_CHANGE_TYPE_ROBOTS
+                                    })
+                                Text('机器人').fontSize(20)
+                            }.width(80)
+                        }
+
+                        GridItem() {
+                            Column() {
+                                Radio({ value: 'seasoned', group: 'PureVoiceChangeType' })
+                                    .checked(this.pureVoiceChangeType == PureVoiceChangeType.PURE_VOICE_CHANGE_TYPE_SEASONED)
+                                    .onChange(() => {
+                                        this.pureVoiceChangeType = PureVoiceChangeType.PURE_VOICE_CHANGE_TYPE_SEASONED
+                                    })
+                                Text('沉稳').fontSize(20)
+                            }.width(80)
+                        }
+                    }.rowsTemplate('1fr 1fr').height('80%')
+                    Column() {
+                        Flex({ direction: FlexDirection.Row, justifyContent: FlexAlign.SpaceBetween, alignItems: ItemAlign.Center }) {
+                        Text('音调')
+                        Checkbox({ name: 'pureSoundTone', group: 'pureSoundTone' })
+                            .select(false)
+                            .selectedColor('app.color.index_audio_clip_card')
+                            .shape(CheckBoxShape.CIRCLE)
+                            .onChange((value: boolean) => {
+                            this.needSoundTone = value;
+                            if (!value) {
+                                this.soundTone = 0;
+                            }
+                            })
+                        Text(`+${this.soundTone.toFixed(1)}`)
+                        }.padding('10px')
+                        if (this.needSoundTone) {
+                        Slider({
+                            value: this.soundTone,
+                            step: 0.1,
+                            style: SliderStyle.OutSet,
+                            min: 0.3,
+                            max: 3,
+                        })
+                            .selectedColor($r('app.color.index_audio_clip_card'))
+                            .onChange((value: number) => {
+                            this.soundTone = value;
+                            })
+                        }
+                    }
+                    .height(50)
+                    .padding('10px')
+                    .backgroundColor($r('app.color.sound_speed_tone_backgroundColor'))
+                    .borderRadius(10)
+                }
+                .margin({ right: 20 })
+                .padding({ left: '10%', right: '10%' })
+
+                Flex({ direction: FlexDirection.Row, justifyContent: FlexAlign.SpaceBetween, alignItems: ItemAlign.Center }) {
+                    Button('取消')
+                        .onClick(() => {
+                            if (this.onCancel) {
+                                this.onCancel()
+                            }
+                        })
+                    Button('确定')
+                        .onClick(() => {
+                            if (this.onAgree) {
+                                this.onAgree();
+                            }
+                        })
+                }.margin({ top: $r('app.float.margin_10') })
+                .padding(20)
+            }
+        }
+    }
+}
+
 @CustomDialog
 struct EffectNodeDialog {
+    @StorageLink('isCurrentMulPipeline') isCurrentMulPipeline: boolean = false;
+    @StorageLink('currentPipelineId') currentPipelineId: string = '';
     @Prop selectedNode: string = '';
     @Prop selectedEffectNode: NodeType;
     @Prop currentInputId: string = '';
@@ -464,33 +1263,57 @@ struct EffectNodeDialog {
     @Link mixerList: Array<Node>;
     @Link inputList: SongInfo[];
     @Link nodeList: Map<string, SongInfo>;
-    // 均衡频带
+    // Balanced frequency band
     @State balanceBandGains: number[] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-    //声场数据，默认是无
+    // Sound field data, default is none
     @State selectedSoundFiled: SoundFiledType = SoundFiledType.SOUND_FIELD_CLOSE;
-    //环境数据，默认是无
+    // Environmental data, default is none
     @State selectedEnvironment: EnvironmentType = EnvironmentType.ENVIRONMENT_TYPE_CLOSE;
-    //美化数据，默认是普通
+    // Beautify data, default is normal
     @State selectedVoiceBeautifier: VoiceBeautifierType = VoiceBeautifierType.VOICE_BEAUTIFIER_TYPE_NORMAL;
-    //降噪数据，默认是无
+    // Noise reduction data, default is none
     @State selectedNoiseReduction: number = -1;
-    //音源分离，默认为人声
+    // Audio source separation, default is vocals.
     @State selectedAudioSeparation: AudioSeparationType = AudioSeparationType.AUDIO_NODE_HUMAN_SOUND_OUTPORT_TYPE;
+    // Spatial Rendering
+    @State spaceRenderPara: SpaceRender = {
+        mode: SpaceRenderMode.CLOSE,
+        fixedPosition: {x: 0, y: 0, z: 0},
+        dynamicPosition: {x: 0, y: 0, z: 0},
+        singleWeekCycleTime: 2,
+        clockWise: ClockWise.CLOCK_WISE,
+        expansionRadius: 1,
+        expansionAngle: 1
+    };
+    // soundSpeed
+    @State soundSpeed: number = 1.0;
+    // soundTone
+    @State soundTone: number = 1.0;
+    // Real-time playback (audio source separation)
+    @Consume isSeparation: boolean = false;
+    @State generalVoiceChangeType: GeneralVoiceChangeType = GeneralVoiceChangeType.GENERAL_VOICE_CHANGE_TYPE_CLOSE;
+    @State pureVoiceGender: PureVoiceChangeGenderOption = PureVoiceChangeGenderOption.PURE_VOICE_CHANGE_CLOSE;
+    @State pureVoiceChangeType: PureVoiceChangeType = PureVoiceChangeType.PURE_VOICE_CHANGE_TYPE_CLOSE;
+    @State pureVoiceSoundTone: number = 0;
     controllerTwo?: CustomDialogController;
 
     build() {
         Column() {
             if (this.selectedEffectNode === NodeType.EQ) {
-                EquailizerComponent({
+                EqualizerComponent({
                     balanceBandGains: this.balanceBandGains,
                     onCancel: () => {
                         this.controllerTwo?.close();
                     },
                     onAgree: () => {
-                        let equailizerId = util.generateRandomUUID(true);
-                        let result =
-                            audioNapi.setEqualizerFrequencyBandGains(this.balanceBandGains, equailizerId,
-                                this.currentInputId, this.selectedNode);
+                        let equalizerId = util.generateRandomUUID(true);
+                        let result = -1;
+                        if (this.isCurrentMulPipeline) {
+                            result = audioNapi.multiPipelineEnvPrepare(this.currentPipelineId);
+                        }
+                        result =
+                            audioNapi.setEqualizerFrequencyBandGains(this.balanceBandGains, equalizerId, this.currentInputId,
+                            this.selectedNode);
                         if (result !== 0) {
                             Logger.error(TAG, `setEqualizerFrequencyBandGains result: ${result}`);
                             this.getUIContext().showAlertDialog({
@@ -500,9 +1323,9 @@ struct EffectNodeDialog {
                             return;
                         }
 
-                        //添加效果节点到混音台---数据处理
+                        // Adding effect nodes to the mixer --- Data processing
                         let node: Node = {
-                            id: equailizerId,
+                            id: equalizerId,
                             type: this.selectedEffectNode,
                             color: ColorMap.get(this.selectedEffectNode),
                             balanceBandGains: this.balanceBandGains
@@ -519,10 +1342,14 @@ struct EffectNodeDialog {
                         this.controllerTwo?.close();
                     },
                     onAgree: () => {
-                        // 调用napi的底层效果节点
+                        // Underlying effect node for calling NAPI
                         const nodeId = util.generateRandomUUID(true);
-                        let result = audioNapi.startFieldEffect(this.currentInputId, this.selectedSoundFiled, nodeId,
-                            this.selectedNode);
+                        let result = -1;
+                        if (this.isCurrentMulPipeline) {
+                            result = audioNapi.multiPipelineEnvPrepare(this.currentPipelineId);
+                        }
+                        result =
+                            audioNapi.startFieldEffect(this.currentInputId, this.selectedSoundFiled, nodeId, this.selectedNode);
                         if (result !== 0) {
                             this.getUIContext().showAlertDialog({
                                 message: '添加声场节点失败',
@@ -530,7 +1357,7 @@ struct EffectNodeDialog {
                             });
                             return;
                         }
-                        //添加效果节点到混音台---数据处理
+                        // Adding effect nodes to the mixer --- Data processing
                         let node: Node = {
                             id: nodeId,
                             type: this.selectedEffectNode,
@@ -549,10 +1376,14 @@ struct EffectNodeDialog {
                         this.controllerTwo?.close();
                     },
                     onAgree: () => {
-                        // 调用napi的底层效果节点
+                        // Underlying effect node for calling NAPI
                         const nodeId = util.generateRandomUUID(true);
-                        let result = audioNapi.startEnvEffect(this.currentInputId, nodeId, this.selectedEnvironment,
-                            this.selectedNode);
+                        let result = -1;
+                        if (this.isCurrentMulPipeline) {
+                            result = audioNapi.multiPipelineEnvPrepare(this.currentPipelineId);
+                        }
+                        result =
+                            audioNapi.startEnvEffect(this.currentInputId, nodeId, this.selectedEnvironment, this.selectedNode);
                         if (result !== 0) {
                             this.getUIContext().showAlertDialog({
                                 message: '添加环境节点失败',
@@ -560,7 +1391,7 @@ struct EffectNodeDialog {
                             });
                             return;
                         }
-                        //添加效果节点到混音台---数据处理
+                        // Adding effect nodes to the mixer --- Data processing
                         let node: Node = {
                             id: nodeId,
                             type: this.selectedEffectNode,
@@ -578,15 +1409,19 @@ struct EffectNodeDialog {
                         this.controllerTwo?.close();
                     },
                     onAgree: () => {
-                        // 调用napi的底层效果节点
+                        // Underlying effect node for calling NAPI
 
-                        //添加效果节点到混音台---数据处理
+                        // Adding effect nodes to the mixer --- Data processing
                         const nodeId = util.generateRandomUUID(true);
-                        //预留编辑降噪功能方法
-                        let result = audioNapi.addNoiseReduction(nodeId, this.currentInputId, this.selectedNode);
+                        let result = -1;
+                        if (this.isCurrentMulPipeline) {
+                            result = audioNapi.multiPipelineEnvPrepare(this.currentPipelineId);
+                        }
+                        result = audioNapi.addNoiseReduction(nodeId, this.currentInputId, this.selectedNode);
+            
                         if (result !== 0) {
                             this.getUIContext().showAlertDialog({
-                                message: '添加声场节点失败',
+                                message: '添加降噪节点失败',
                                 autoCancel: true
                             });
                             return;
@@ -608,12 +1443,16 @@ struct EffectNodeDialog {
                         this.controllerTwo?.close();
                     },
                     onAgree: () => {
-                        // 调用napi的底层效果节点
+                        // Underlying effect node for calling NAPI
                         let voiceBeautifierId = util.generateRandomUUID(true);
                         Logger.error(TAG, `-----${this.selectedNode}`)
-                        let result =
-                            audioNapi.startVBEffect(this.currentInputId, this.selectedVoiceBeautifier,
-                                voiceBeautifierId, this.selectedNode);
+                        let result = -1;
+                        if (this.isCurrentMulPipeline) {
+                            result = audioNapi.multiPipelineEnvPrepare(this.currentPipelineId);
+                        }
+                        result =
+                            audioNapi.startVBEffect(this.currentInputId, this.selectedVoiceBeautifier, voiceBeautifierId,
+                                this.selectedNode);
                         if (result !== 0) {
                             this.getUIContext().showAlertDialog({
                                 message: '添加美化节点失败',
@@ -621,7 +1460,7 @@ struct EffectNodeDialog {
                             });
                             return;
                         }
-                        //添加效果节点到混音台---数据处理
+                        // Adding effect nodes to the mixer --- Data processing
                         let node: Node = {
                             id: voiceBeautifierId,
                             type: this.selectedEffectNode,
@@ -640,24 +1479,204 @@ struct EffectNodeDialog {
                         this.controllerTwo?.close();
                     },
                     onAgree: () => {
-                        // 调用napi的底层效果节点
+                        // Underlying effect node for calling NAPI
                         const nodeId = util.generateRandomUUID(true);
-                        let result =
-                            audioNapi.addAudioSeparation(this.selectedAudioSeparation, nodeId, this.currentInputId,
-                                this.selectedNode);
+                        let result = -1;
+                        if (this.isCurrentMulPipeline) {
+                            result = audioNapi.multiPipelineEnvPrepare(this.currentPipelineId);
+                        }
+                        result = audioNapi.addAudioSeparation(this.selectedAudioSeparation, nodeId, this.currentInputId,
+                            this.selectedNode);
                         if (result !== 0) {
                             this.getUIContext().showAlertDialog({
                                 message: `添加${AudioSeparationMap.get(this.selectedAudioSeparation)}失败`,
                                 autoCancel: true
                             });
+                            this.isSeparation = false;
                             return;
                         }
-                        //添加效果节点到混音台---数据处理
+                        // Adding effect nodes to the mixer --- Data processing
                         let node: Node = {
                             id: nodeId,
                             type: this.selectedEffectNode,
                             color: ColorMap.get(this.selectedEffectNode),
                             audioSeparationType: this.selectedAudioSeparation
+                        }
+                        this.isLeft ? this.addEffectNodeToInputList(node) : this.addEffectNodeToMixerList(node);
+
+                        this.controllerTwo?.close();
+                        this.isSeparation = true;
+                    }
+                })
+            } else if (this.selectedEffectNode === NodeType.SPACE_RENDER) {
+                SpaceRenderComponent({
+                    spaceRenderPara: this.spaceRenderPara,
+                    onCancel: () => {
+                        this.controllerTwo?.close();
+                    },
+                    onAgree: (spaceRenderState: SpaceRender) => {
+                        // Underlying effect node for calling NAPI
+                        const nodeId = util.generateRandomUUID(true);
+                        if (spaceRenderState.mode === -1) {
+                        this.getUIContext().showAlertDialog({
+                            message: `请选择一种模式`,
+                            autoCancel: true
+                        });
+                        return;
+                        }
+                        if (spaceRenderState.mode === 0) {
+                        let result = audioNapi.StartFixedPositionEffect(spaceRenderState.fixedPosition?.x,
+                            spaceRenderState.fixedPosition?.y, spaceRenderState.fixedPosition?.z, nodeId,
+                            this.currentInputId, this.selectedNode);
+                        if (result !== 0) {
+                            this.getUIContext().showAlertDialog({
+                                message: `添加空间渲染节点失败`,
+                                autoCancel: true
+                            });
+                            return;
+                        }
+                        }
+                        if (spaceRenderState.mode === 1) {
+                            let result = audioNapi.StartDynamicRenderEffect(spaceRenderState.dynamicPosition?.x,
+                                spaceRenderState.dynamicPosition?.y, spaceRenderState.dynamicPosition?.z,
+                                spaceRenderState.singleWeekCycleTime, Number(spaceRenderState.clockWise), nodeId,
+                                this.currentInputId, this.selectedNode);
+                            if (result !== 0) {
+                                this.getUIContext().showAlertDialog({
+                                    message: `添加空间渲染节点失败`,
+                                    autoCancel: true
+                                });
+                                return;
+                            }
+                        }
+                        if (spaceRenderState.mode === 2) {
+                        let result =
+                            audioNapi.StartExpandEffect(spaceRenderState.expansionRadius, spaceRenderState.expansionAngle,
+                            nodeId, this.currentInputId, this.selectedNode);
+                        if (result !== 0) {
+                            this.getUIContext().showAlertDialog({
+                                message: `添加空间渲染节点失败`,
+                                autoCancel: true
+                            });
+                            return;
+                        }
+                        }
+
+                        this.spaceRenderPara = {
+                        mode: spaceRenderState.mode ?? SpaceRenderMode.CLOSE,
+                        fixedPosition: {
+                            x: spaceRenderState.fixedPosition?.x ?? 0,
+                            y: spaceRenderState.fixedPosition?.y ?? 0,
+                            z: spaceRenderState.fixedPosition?.z ?? 0
+                        },
+                        dynamicPosition: {
+                            x: spaceRenderState.dynamicPosition?.x ?? 0,
+                            y: spaceRenderState.dynamicPosition?.y ?? 0,
+                            z: spaceRenderState.dynamicPosition?.z ?? 0
+                        },
+                        singleWeekCycleTime: spaceRenderState.singleWeekCycleTime ?? 2,
+                        clockWise: spaceRenderState.clockWise ?? ClockWise.CLOCK_WISE,
+                        expansionRadius: spaceRenderState.expansionRadius ?? 1,
+                        expansionAngle: spaceRenderState.expansionAngle ?? 1
+                        };
+
+                        let node: Node = {
+                            id: nodeId,
+                            type: this.selectedEffectNode,
+                            color: ColorMap.get(this.selectedEffectNode),
+                            spaceRender: this.spaceRenderPara
+                        }
+                        this.isLeft ? this.addEffectNodeToInputList(node) : this.addEffectNodeToMixerList(node);
+
+                        this.controllerTwo?.close();
+                    }
+                })
+            } else if (this.selectedEffectNode === NodeType.SOUND_SPEED_TONE) {
+                SoundSpeedToneComponent({
+                    soundSpeed: this.soundSpeed,
+                    soundTone: this.soundTone,
+                    onCancel: () => {
+                        this.controllerTwo?.close();
+                    },
+                    onAgree: () => {
+                        let soundSpeedToneId = util.generateRandomUUID(true);
+                        let result = audioNapi.setSoundSpeedTone(this.currentInputId, soundSpeedToneId, this.soundSpeed, this.soundTone, this.selectedNode);
+                        if (result !== 0) {
+                            // Sonic pitch effect node setup failed
+                            this.getUIContext().showAlertDialog({
+                                message: '设置音速音调失败',
+                                confirm: {
+                                    value: '确定',
+                                    action: () => {}
+                                },
+                                cancel: () => {
+                                    Logger.info(TAG, `cancel`);
+                                }
+                            });
+                            return;
+                        }
+                        // Adding effect nodes to the mixer --- Data processing
+                        let node: Node = {
+                            id: soundSpeedToneId,
+                            type: this.selectedEffectNode,
+                            color: ColorMap.get(this.selectedEffectNode),
+                            soundSpeed: this.soundSpeed,
+                            soundTone: this.soundTone,
+                        }
+                        this.isLeft ? this.addEffectNodeToInputList(node) : this.addEffectNodeToMixerList(node);
+                        this.controllerTwo?.close();
+                    }
+                })
+            } else if (this.selectedEffectNode === NodeType.GENERAL_VOICE_CHANGE) {
+                GeneralVoiceChangeComponent({
+                    generalVoiceChangeType: this.generalVoiceChangeType,
+                    onCancel: () => {
+                        this.controllerTwo?.close();
+                    },
+                    onAgree: () => {
+                        const nodeId = util.generateRandomUUID(true);
+                        let result = audioNapi.startGeneralVoiceChange(this.currentInputId, this.generalVoiceChangeType, nodeId, this.selectedNode);
+                        if (result !== 0) {
+                            this.getUIContext().showAlertDialog({
+                                message: '添加通用变声节点失败',
+                                autoCancel: true
+                            });
+                            return;
+                        }
+                        let node: Node = {
+                            id: nodeId,
+                            type: this.selectedEffectNode,
+                            color: ColorMap.get(this.selectedEffectNode),
+                            environmentType: this.selectedEnvironment
+                        }
+                        this.isLeft ? this.addEffectNodeToInputList(node) : this.addEffectNodeToMixerList(node);
+
+                        this.controllerTwo?.close();
+                    }
+                })
+            } else if (this.selectedEffectNode === NodeType.PURE_VOICE_CHANGE) {
+                PureVoiceChangeComponent({
+                    pureVoiceGender : this.pureVoiceGender,
+                    pureVoiceChangeType : this.pureVoiceChangeType,
+                    soundTone : this.pureVoiceSoundTone,
+                    onCancel: () => {
+                        this.controllerTwo?.close();
+                    },
+                    onAgree: () => {
+                        const nodeId = util.generateRandomUUID(true);
+                        let result = audioNapi.startPureVoiceChange(this.currentInputId, nodeId, this.pureVoiceGender, this.pureVoiceSoundTone, this.pureVoiceChangeType, this.selectedNode);
+                        if (result !== 0) {
+                            this.getUIContext().showAlertDialog({
+                                message: '添加传统变声节点失败',
+                                autoCancel: true
+                            });
+                            return;
+                        }
+                        let node: Node = {
+                            id: nodeId,
+                            type: this.selectedEffectNode,
+                            color: ColorMap.get(this.selectedEffectNode),
+                            environmentType: this.selectedEnvironment
                         }
                         this.isLeft ? this.addEffectNodeToInputList(node) : this.addEffectNodeToMixerList(node);
 
@@ -680,7 +1699,7 @@ struct EffectNodeDialog {
 
     addEffectNodeToInputList(node: Node) {
         if (this.inputList.find((item: SongInfo) => item?.nodeId === this.selectedNode)) {
-            //如果长按+号的节点是输入节点，则把新添加的效果节点加入到对应的nodes中
+            // If the node with the long-pressed "+" is an input node, then add the newly added effect node to the corresponding nodes
             let songInfo = this.nodeList.get(this.selectedNode);
             if (songInfo) {
                 let index = (songInfo.nodes ?? []).findIndex(node => node.id === this.selectedNode);
@@ -691,12 +1710,12 @@ struct EffectNodeDialog {
                 Logger.error(TAG, `${this.nodeList.get(songInfo?.nodeId ?? '')?.nodes?.length} --- `);
             }
         } else {
-            //如果长按+号的节点是效果节点
+            // If the node that is long-pressed with the "+" sign is an effect node
             const inputId = this.currentInputId;
             if (inputId) {
                 let songInfo = this.nodeList.get(inputId);
                 if (songInfo) {
-                    // 新增的效果节点插入到长按的按钮后边
+                    // The newly added effect node is inserted after the long-pressed button.
                     let index = (songInfo.nodes ?? []).findIndex(node => node.id === this.selectedNode);
                     songInfo.nodes?.splice(index + 1, 0, node);
                     this.nodeList.set(inputId, songInfo);
@@ -707,7 +1726,7 @@ struct EffectNodeDialog {
     }
 }
 
-//"?"的弹窗
+// "?" pop-up window
 @CustomDialog
 struct NodeDetailDialog {
     @Prop nodeType: NodeType;
@@ -723,7 +1742,17 @@ struct NodeDetailDialog {
     private environmentType = '-';
     private voiceBeautifierType = '-';
     private audioSeparation = '-';
-    //input节点参数
+    private spaceRenderPara: SpaceRender = {
+        mode: SpaceRenderMode.CLOSE,
+        fixedPosition: {x: 0, y: 0, z: 0},
+        dynamicPosition: {x: 0, y: 0, z: 0},
+        singleWeekCycleTime: 2,
+        clockWise: ClockWise.CLOCK_WISE,
+        expansionRadius: 1,
+        expansionAngle: 1
+    };
+
+    // Parameters of the input node
     private songName = '';
     private singerName = '';
     private channels = -1;
@@ -731,11 +1760,11 @@ struct NodeDetailDialog {
     private bitsPerSample = -1;
 
     aboutToAppear(): void {
-        let mixerNode: Node | undefined = this.mixerList.find(node => node.id === this.selectedNode) || undefined;
+        let mixerNode: Node | undefined = this.mixerList.find(node => node.id === this.selectedNode);
         let leftNode: SongInfo | undefined =
-            this.inputList.find(node => node?.nodeId === this.selectedNode) || undefined;
+            this.inputList.find(node => node?.nodeId === this.selectedNode);
         if (this.isLeft) {
-            //当前是输入节点
+            // Current is input node
             if (leftNode) {
                 let inputNode = this.nodeList.get(this.selectedNode);
                 if (inputNode) {
@@ -746,15 +1775,18 @@ struct NodeDetailDialog {
                     this.bitsPerSample = inputNode.bitsPerSample ?? -1;
                 }
             } else {
-                //当前是效果节点
+                // Current is the effect node
                 let leftEffectNode: Node | undefined =
                     this.nodeList.get(this.currentInputId)?.nodes?.find(node => node.id === this.selectedNode)
-                //在这里添加getOption的逻辑,入参仅为nodeId
+                // Add the logic for getOption here, with the input parameter being only nodeId.
                 if (leftEffectNode) {
                     let type = audioNapi.getOptions(leftEffectNode.id)
-                    Logger.warn(TAG, `type is ${parseInt(type)}---}`)
                     if (leftEffectNode?.type === NodeType.EQ) {
-                        this.balanceBandGains = (JSON.parse(type) as number[]) ?? [];
+                        try {
+                            this.balanceBandGains = (JSON.parse(type) as number[]) ?? [];
+                        } catch (err) {
+                            this.balanceBandGains = [];
+                        }
                     } else if (leftEffectNode?.type === NodeType.FIELD) {
                         this.soundFiledType = SoundFiledMap.get(parseInt(type) as SoundFiledType) ?? '-';
                     } else if (leftEffectNode?.type === NodeType.ENV) {
@@ -763,14 +1795,45 @@ struct NodeDetailDialog {
                         this.voiceBeautifierType = VoiceBeautifierMap.get(parseInt(type) as VoiceBeautifierType) ?? '-';
                     } else if (leftEffectNode?.type === NodeType.SEPARATION) {
                         this.audioSeparation = AudioSeparationMap.get(leftEffectNode.audioSeparationType) ?? '-';
+                    } else if (leftEffectNode?.type === NodeType.SPACE_RENDER) {
+                        this.spaceRenderPara = leftEffectNode.spaceRender ?? this.spaceRenderPara;
+                        if (leftEffectNode.spaceRender?.mode === SpaceRenderMode.FIXED_POSITION) {
+                            let result = audioNapi.GetFixedPositionParams(leftEffectNode.id);
+                            Logger.info(TAG, `result is ${result.x} ${result.y} ${result.z}`);
+                            this.spaceRenderPara.fixedPosition = {
+                                x: result.x,
+                                y: result.y,
+                                z: result.z
+                            }
+                        } else if (leftEffectNode.spaceRender?.mode === SpaceRenderMode.DYNAMIC_RENDER) {
+                            let result = audioNapi.GetDynamicRenderParams(leftEffectNode.id);
+                            Logger.info(TAG,
+                                `result is ${result.x} ${result.y} ${result.z} ${result.surroundTime} ${result.surroundDirection}`);
+                            this.spaceRenderPara.dynamicPosition = {
+                                x: result.x,
+                                y: result.y,
+                                z: result.z
+                            }
+                            this.spaceRenderPara.singleWeekCycleTime = result.surroundTime;
+                            this.spaceRenderPara.clockWise = result.surroundDirection;
+                        } else if (leftEffectNode.spaceRender?.mode === SpaceRenderMode.EXPAND) {
+                            let result = audioNapi.GetExpandParams(leftEffectNode.id);
+                            Logger.info(TAG, `result is ${result.extRadius} ${result.extAngle}`);
+                            this.spaceRenderPara.expansionRadius = result.extRadius;
+                            this.spaceRenderPara.expansionAngle = result.extAngle;
+                        }
                     }
                 }
             }
         } else {
-            //右侧初始化赋值
+            // Right Initialization Assignment
             let type = audioNapi.getOptions(mixerNode?.id)
             if (mixerNode?.type === NodeType.EQ) {
-                this.balanceBandGains = (JSON.parse(type) as number[]) ?? [];
+                try {
+                    this.balanceBandGains = (JSON.parse(type) as number[]) ?? [];
+                } catch (err) {
+                    this.balanceBandGains = [];
+                }
             } else if (mixerNode?.type === NodeType.FIELD) {
                 this.soundFiledType = SoundFiledMap.get(parseInt(type) as SoundFiledType) ?? '-';
             } else if (mixerNode?.type === NodeType.ENV) {
@@ -779,6 +1842,33 @@ struct NodeDetailDialog {
                 this.voiceBeautifierType = VoiceBeautifierMap.get(parseInt(type) as VoiceBeautifierType) ?? '-';
             } else if (mixerNode?.type === NodeType.SEPARATION) {
                 this.audioSeparation = AudioSeparationMap.get(mixerNode.audioSeparationType) ?? '-';
+            } else if (mixerNode?.type === NodeType.SPACE_RENDER) {
+                this.spaceRenderPara = mixerNode.spaceRender ?? this.spaceRenderPara;
+                if (mixerNode.spaceRender?.mode === SpaceRenderMode.FIXED_POSITION) {
+                    let result = audioNapi.GetFixedPositionParams(mixerNode.id);
+                    Logger.info(TAG, `result is ${result.x} ${result.y} ${result.z}`);
+                    this.spaceRenderPara.fixedPosition = {
+                        x: result.x,
+                        y: result.y,
+                        z: result.z
+                    }
+                } else if (mixerNode.spaceRender?.mode === SpaceRenderMode.DYNAMIC_RENDER) {
+                    let result = audioNapi.GetDynamicRenderParams(mixerNode.id);
+                    Logger.info(TAG,
+                        `result is ${result.x} ${result.y} ${result.z} ${result.surroundTime} ${result.surroundDirection}`);
+                    this.spaceRenderPara.dynamicPosition = {
+                        x: result.x,
+                        y: result.y,
+                        z: result.z
+                    }
+                    this.spaceRenderPara.singleWeekCycleTime = result.surroundTime;
+                    this.spaceRenderPara.clockWise = result.surroundDirection;
+                } else if (mixerNode.spaceRender?.mode === SpaceRenderMode.EXPAND) {
+                    let result = audioNapi.GetExpandParams(mixerNode.id);
+                    Logger.info(TAG, `result is ${result.extRadius} ${result.extAngle}`);
+                    this.spaceRenderPara.expansionRadius = result.extRadius;
+                    this.spaceRenderPara.expansionAngle = result.extAngle;
+                }
             }
         }
     }
@@ -889,6 +1979,50 @@ struct NodeDetailDialog {
                     }
                 }.padding({ top: $r('app.float.padding_20') })
             }
+            if (this.nodeType === NodeType.SPACE_RENDER) {
+                Column() {
+                    Text('空间渲染参数：')
+                        .fontWeight(FontWeight.Bold)
+                    Row() {
+                        Text(`模式: ${SpaceRenderModeMap.get(this.spaceRenderPara.mode)}`)
+                    }
+
+                    if (this.spaceRenderPara.mode === SpaceRenderMode.FIXED_POSITION) {
+                        Row() {
+                            Text(`x: ${this.spaceRenderPara.fixedPosition?.x ?? '-'}`)
+                        }
+                        Row() {
+                            Text(`y: ${this.spaceRenderPara.fixedPosition?.y ?? '-'}`)
+                        }
+                        Row() {
+                            Text(`z: ${this.spaceRenderPara.fixedPosition?.z ?? '-'}`)
+                        }
+                    } else if (this.spaceRenderPara.mode === SpaceRenderMode.DYNAMIC_RENDER) {
+                        Row() {
+                            Text(`x: ${this.spaceRenderPara.dynamicPosition?.x ?? '-'}`)
+                        }
+                        Row() {
+                            Text(`y: ${this.spaceRenderPara.dynamicPosition?.y ?? '-'}`)
+                        }
+                        Row() {
+                            Text(`z: ${this.spaceRenderPara.dynamicPosition?.z ?? '-'}`)
+                        }
+                        Row() {
+                            Text(`单周环绕时间: ${this.spaceRenderPara.singleWeekCycleTime ?? '-'}`)
+                        }
+                        Row() {
+                            Text(`旋转方向: ${ClockWiseMap.get(this.spaceRenderPara.clockWise) ?? '-'}`)
+                        }
+                    } else if (this.spaceRenderPara.mode === SpaceRenderMode.EXPAND) {
+                        Row() {
+                            Text(`扩展半径: ${this.spaceRenderPara.expansionRadius ?? '-'}`)
+                        }
+                        Row() {
+                            Text(`扩展角度: ${this.spaceRenderPara.expansionAngle ?? '-'}`)
+                        }
+                    }
+                }
+            }
             Button('确定')
                 .onClick(() => {
                     if (this.nodeDetailController != undefined) {
@@ -900,7 +2034,7 @@ struct NodeDetailDialog {
     }
 }
 
-//"*"的弹窗
+// "*" pop-up window
 @CustomDialog
 struct SetNodeDialog {
     @Prop isLeft: boolean;
@@ -910,16 +2044,34 @@ struct SetNodeDialog {
     @Link mixerList: Array<Node>;
     @Link inputList: SongInfo[];
     @Link nodeList: Map<string, SongInfo>;
-    // 均衡频带
+    // Balanced frequency band
     @State balanceBandGains: number[] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-    //声场数据，默认是无
+    // Sound field data, default is none.
     @State selectedSoundFiled: SoundFiledType = SoundFiledType.SOUND_FIELD_CLOSE;
-    //环境数据，默认是无
+    // Environmental data, default is none.
     @State selectedEnvironment: EnvironmentType = EnvironmentType.ENVIRONMENT_TYPE_CLOSE;
-    //美化数据，默认是普通
+    // Beautify data, default is normal
     @State selectedVoiceBeautifier: VoiceBeautifierType = VoiceBeautifierType.VOICE_BEAUTIFIER_TYPE_NORMAL;
-    //音源分离
+    // selectedAudioSeparation
     @State selectedAudioSeparation: AudioSeparationType = AudioSeparationType.AUDIO_NODE_HUMAN_SOUND_OUTPORT_TYPE;
+    // soundSpeed
+    @State soundSpeed: number = 1.0;
+    // soundTone
+    @State soundTone: number = 1.0;
+    // Spatial Rendering
+    @State spaceRenderPara: SpaceRender = {
+        mode: SpaceRenderMode.CLOSE,
+        fixedPosition: {x: 0, y: 0, z: 0},
+        dynamicPosition: {x: 0, y: 0, z: 0},
+        singleWeekCycleTime: 2,
+        clockWise: ClockWise.CLOCK_WISE,
+        expansionRadius: 1,
+        expansionAngle: 1
+    };
+    @State generalVoiceChangeType: GeneralVoiceChangeType = GeneralVoiceChangeType.GENERAL_VOICE_CHANGE_TYPE_CLOSE;
+    @State pureVoiceGender: PureVoiceChangeGenderOption = PureVoiceChangeGenderOption.PURE_VOICE_CHANGE_CLOSE;
+    @State pureVoiceChangeType: PureVoiceChangeType = PureVoiceChangeType.PURE_VOICE_CHANGE_TYPE_CLOSE;
+    @State pureVoiceSoundTone: number = 0;
     setNodeController?: CustomDialogController;
 
     aboutToAppear(): void {
@@ -927,7 +2079,7 @@ struct SetNodeDialog {
             this.inputList.find(node => node?.nodeId === this.selectedNode) || undefined
         if (this.isLeft) {
             let inputNode = this.nodeList.get(this.selectedNode);
-            //左侧的效果节点修改
+            // Modification of the effect node on the left side
             if (!inputNode) {
                 let leftEffectNode: Node | undefined =
                     this.nodeList.get(this.currentInputId)?.nodes?.find(node => node.id === this.selectedNode)
@@ -948,6 +2100,13 @@ struct SetNodeDialog {
                     if (leftEffectNode?.audioSeparationType !== undefined) {
                         this.selectedAudioSeparation = leftEffectNode.audioSeparationType
                     }
+                    if (leftEffectNode?.soundSpeed !== undefined) {
+                        this.soundSpeed = leftEffectNode.soundSpeed;
+                    }
+                    if (leftEffectNode?.soundTone !== undefined) {
+                        this.soundTone = leftEffectNode.soundTone;
+                    }
+                    this.spaceRenderPara = leftEffectNode?.spaceRender ?? this.spaceRenderPara;
                 }
             }
         } else {
@@ -968,6 +2127,7 @@ struct SetNodeDialog {
             if (node?.audioSeparationType !== undefined) {
                 this.selectedAudioSeparation = node.audioSeparationType;
             }
+            this.spaceRenderPara = node?.spaceRender ?? this.spaceRenderPara;
         }
     }
 
@@ -975,13 +2135,13 @@ struct SetNodeDialog {
         Column() {
             Row() {
                 if (this.nodeType === NodeType.EQ) {
-                    EquailizerComponent({
+                    EqualizerComponent({
                         balanceBandGains: this.balanceBandGains,
                         onCancel: () => {
                             this.setNodeController?.close();
                         },
                         onAgree: () => {
-                            //修改效果节点---数据处理
+                            // Modification Effect Node --- Data Processing
                             const node = this.isLeft ?
                                 this.nodeList.get(this.currentInputId)?.nodes?.find(node => node.id ===
                                 this.selectedNode) :
@@ -1017,7 +2177,7 @@ struct SetNodeDialog {
                             this.setNodeController?.close();
                         },
                         onAgree: () => {
-                            //修改效果节点---数据处理
+                            // Modification Effect Node --- Data Processing
                             const node = this.isLeft ?
                                 this.nodeList.get(this.currentInputId)?.nodes?.find(node => node.id ===
                                 this.selectedNode) :
@@ -1051,7 +2211,7 @@ struct SetNodeDialog {
                             this.setNodeController?.close();
                         },
                         onAgree: () => {
-                            //修改效果节点---数据处理
+                            // Modification Effect Node --- Data Processing
                             const node = this.isLeft ?
                                 this.nodeList.get(this.currentInputId)?.nodes?.find(node => node.id ===
                                 this.selectedNode) :
@@ -1085,7 +2245,7 @@ struct SetNodeDialog {
                             this.setNodeController?.close();
                         },
                         onAgree: () => {
-                            // 调用napi的底层效果节点
+                            // Underlying effect node for calling NAPI
                             const node = this.isLeft ?
                                 this.nodeList.get(this.currentInputId)?.nodes?.find(node => node.id ===
                                 this.selectedNode) :
@@ -1103,10 +2263,10 @@ struct SetNodeDialog {
                                 }
                             }
 
-                            //修改效果节点---数据处理
+                            // Modification Effect Node --- Data Processing
                             if (this.isLeft) {
                                 let inputNode = this.nodeList.get(this.selectedNode);
-                                //左侧的效果节点修改
+                                // Modification of the effect node on the left side
                                 if (!inputNode) {
                                     let leftEffectNode: Node | undefined =
                                         this.nodeList.get(this.currentInputId)?.nodes?.find(node => node.id ===
@@ -1126,6 +2286,157 @@ struct SetNodeDialog {
                             this.setNodeController?.close();
                         }
                     })
+                }  else if (this.nodeType === NodeType.SOUND_SPEED_TONE) {
+                    SoundSpeedToneComponent({
+                        soundSpeed: this.soundSpeed,
+                        soundTone: this.soundTone,
+                        onCancel: () => {
+                            this.setNodeController?.close();
+                        },
+                        onAgree: () => {
+                        // Modification Effect Node --- Data Processing
+                        const node = this.isLeft ? this.nodeList.get(this.currentInputId)?.nodes?.find(node => node.id === this.selectedNode) :
+                            this.mixerList.find(node => node.id === this.selectedNode);
+                        if (node) {
+                            let result =
+                                audioNapi.setSoundSpeedTone(this.currentInputId, this.selectedNode, this.soundSpeed, this.soundTone);
+                            if (result !== 0) {
+                            // Sonic pitch effect node setup failed
+                            this.getUIContext().showAlertDialog({
+                                message: '修改音速音调失败',
+                                autoCancel: true
+                            });
+                            return;
+                            }
+                        } else {
+                            this.getUIContext().showAlertDialog({
+                                message: '修改音速音调失败',
+                                autoCancel: true
+                            });
+                        }
+                        this.setNodeController?.close();
+                        }
+                    })
+                } else if (this.nodeType === NodeType.SPACE_RENDER) {
+                    SpaceRenderComponent({
+                        spaceRenderPara: this.spaceRenderPara,
+                        onCancel: () => {
+                            this.setNodeController?.close();
+                        },
+                        onAgree: (spaceRenderState: SpaceRender) => {
+                            if (spaceRenderState.mode === -1) {
+                                this.getUIContext().showAlertDialog({
+                                    message: `请选择一种模式`,
+                                    autoCancel: true
+                                });
+                                return;
+                            }
+                            const node = this.isLeft ?
+                                this.nodeList.get(this.currentInputId)?.nodes?.find(node => node.id === this.selectedNode) :
+                                this.mixerList.find(node => node.id === this.selectedNode);
+                            if (node) {
+                                if (spaceRenderState.mode === 0) {
+                                    let result = audioNapi.ResetFixedPositionEffect(spaceRenderState.fixedPosition?.x,
+                                        spaceRenderState.fixedPosition?.y, spaceRenderState.fixedPosition?.z, this.selectedNode);
+                                    if (result !== 0) {
+                                        this.getUIContext().showAlertDialog({
+                                            message: `添加空间渲染节点失败`,
+                                            autoCancel: true
+                                        });
+                                        return;
+                                    }
+                                } else if (spaceRenderState.mode === 1) {
+                                    let result = audioNapi.ResetDynamicRenderEffect(spaceRenderState.dynamicPosition?.x,
+                                        spaceRenderState.dynamicPosition?.y, spaceRenderState.dynamicPosition?.z,
+                                        spaceRenderState.singleWeekCycleTime, Number(spaceRenderState.clockWise),
+                                        this.selectedNode);
+                                    if (result !== 0) {
+                                        this.getUIContext().showAlertDialog({
+                                            message: `添加空间渲染节点失败`,
+                                            autoCancel: true
+                                        });
+                                        return;
+                                    }
+                                } else if (spaceRenderState.mode === 2) {
+                                    let result =
+                                        audioNapi.ResetExpandEffect(spaceRenderState.expansionRadius,
+                                        spaceRenderState.expansionAngle, this.selectedNode);
+                                    if (result !== 0) {
+                                        this.getUIContext().showAlertDialog({
+                                            message: `添加空间渲染节点失败`,
+                                            autoCancel: true
+                                        });
+                                        return;
+                                    }
+                                }
+                                node.spaceRender = {
+                                    mode: spaceRenderState.mode ?? SpaceRenderMode.CLOSE,
+                                    fixedPosition: {
+                                        x: spaceRenderState.fixedPosition?.x ?? 0,
+                                        y: spaceRenderState.fixedPosition?.y ?? 0,
+                                        z: spaceRenderState.fixedPosition?.z ?? 0
+                                    },
+                                    dynamicPosition: {
+                                        x: spaceRenderState.dynamicPosition?.x ?? 0,
+                                        y: spaceRenderState.dynamicPosition?.y ?? 0,
+                                        z: spaceRenderState.dynamicPosition?.z ?? 0
+                                    },
+                                    singleWeekCycleTime: spaceRenderState.singleWeekCycleTime ?? 2,
+                                    clockWise: spaceRenderState.clockWise ?? ClockWise.CLOCK_WISE,
+                                    expansionRadius: spaceRenderState.expansionRadius ?? 1,
+                                    expansionAngle: spaceRenderState.expansionAngle ?? 1
+                                };
+                            } else {
+                                this.getUIContext().showAlertDialog({
+                                    message: 'not find node in nodeList or mixerList',
+                                    autoCancel: true
+                                });
+                                return;
+                            }
+
+                            this.setNodeController?.close();
+                        }
+                    })
+                } else if (this.nodeType === NodeType.GENERAL_VOICE_CHANGE) {
+                    GeneralVoiceChangeComponent({
+                        generalVoiceChangeType: this.generalVoiceChangeType,
+                        onCancel: () => {
+                            this.setNodeController?.close();
+                        },
+                        onAgree: () => {
+                            const nodeId = util.generateRandomUUID(true);
+                            let result = audioNapi.resetGeneralVoiceChange(this.currentInputId, this.generalVoiceChangeType, nodeId);
+                            if (result !== 0) {
+                                this.getUIContext().showAlertDialog({
+                                    message: '设置通用变声节点失败',
+                                    autoCancel: true
+                                });
+                                return;
+                            }
+                            this.setNodeController?.close();
+                        }
+                    })
+                } else if (this.nodeType === NodeType.PURE_VOICE_CHANGE) {
+                    PureVoiceChangeComponent({
+                        pureVoiceGender : this.pureVoiceGender,
+                        pureVoiceChangeType : this.pureVoiceChangeType,
+                        soundTone : this.pureVoiceSoundTone,
+                        onCancel: () => {
+                            this.setNodeController?.close();
+                        },
+                        onAgree: () => {
+                            const nodeId = util.generateRandomUUID(true);
+                            let result = audioNapi.resetPureVoiceChange(this.currentInputId, nodeId, this.pureVoiceGender, this.pureVoiceSoundTone, this.pureVoiceChangeType);
+                            if (result !== 0) {
+                                this.getUIContext().showAlertDialog({
+                                    message: '设置传统变声节点失败',
+                                    autoCancel: true
+                                });
+                                return;
+                            }
+                            this.setNodeController?.close();
+                        }
+                    })
                 }
             }
         }
@@ -1135,36 +2446,36 @@ struct SetNodeDialog {
 @CustomDialog
 @Component
 export struct CheckNodeDialog {
-    //传入的数据
-    //区分混音台左边区域和右边区域
+    // Incoming data
+    // Distinguish between the left and right sections of the mixing console
     @Prop isLeft: boolean;
-    //当前选中的节点类型
+    // Currently selected node type
     @Prop nodeType: NodeType;
-    //当前选中的节点ID
+    // Currently selected node ID
     @Prop selectedNode: string;
-    //混音台右边数据列表
+    // Data list on the right side of the mixing console
     @Link mixerList: Array<Node>;
-    //混音台左边输入节点列表
+    // Mixing console left input node list
     @Link inputList: SongInfo[];
-    //混音台左边节点列表
+    // Mixing console left node list
     @Link nodeList: Map<string, SongInfo>;
     @Link isPlayRealTime: boolean;
-    //创建管线，工作模式
+    // Create pipeline, working mode
     @Link param: number;
-    //当前音轨的inputId
+    // Current audio track's inputId
     @State currentInputId: string = '';
-    //组件本身数据
+    // Component data
     private nodes: Array<NodeType> = [];
     private select: number | number[] = 0;
     @State selectedEffectNode: NodeType = NodeType.EQ;
 
     aboutToAppear(): void {
         this.currentInputId = this.findInputId();
-        //获取当前设配支持的效果节点列表
+        // Get the list of effect nodes supported by the current device
         let nodeType: number[] = audioNapi.getEffectNodeList();
         this.nodes = nodeType
-            .map(num => NumberToNodeTypeMap.get(num)) // 将数字转换为 NodeType
-            .filter(type => type !== undefined) as NodeType[]; // 过滤掉 undefined 值
+            .map(num => NumberToNodeTypeMap.get(num)) // Convert numbers to NodeType
+            .filter(type => type !== undefined) as NodeType[]; // Filter out undefined values
     }
 
     effectNodeDialog: CustomDialogController | null = new CustomDialogController({
@@ -1201,7 +2512,9 @@ export struct CheckNodeDialog {
         })
     })
     controller?: CustomDialogController;
-    // 若尝试在CustomDialog中传入多个其他的Controller，以实现在CustomDialog中打开另一个或另一些CustomDialog，那么此处需要将指向自己的controller放在所有controller的后面
+    // If you attempt to pass multiple other controllers into the CustomDialog to open another
+    // or some other CustomDialogs within the CustomDialog,
+    // then you need to place the controller that points to itself at the end of all the controllers.
     cancel: () => void = () => {
     }
     confirm: () => void = () => {
@@ -1233,64 +2546,37 @@ export struct CheckNodeDialog {
         return '';
     }
 
-    //"+"的弹窗
+    // "+" pop-up window
     selectNodeHandle() {
-        // 根据 param 过滤可选节点类型
+        // Filter optional node types based on param
         let filteredNodes: NodeType[] = this.nodes;
-        if (this.param === 2) {
-            // 仅显示“均衡”
-            filteredNodes = [NodeType.EQ];
-            this.getUIContext().showAlertDialog({
-                title: '添加节点',
-                message: '当前模式仅支持添加“均衡”节点',
-                autoCancel: false, // 不允许点击外部关闭
-                primaryButton: {
-                    value: '取消',
-                    action: () => {
-                        Logger.info(TAG, '取消添加均衡节点');
-                    }
-                },
-                secondaryButton: {
-                    value: '确定',
-                    style: DialogButtonStyle.HIGHLIGHT,
-                    defaultFocus: true,
-                    action: () => {
-                        Logger.info(TAG, '确认添加均衡节点');
-                        // 直接设置选中为 EQ，打开效果弹窗
-                        this.selectedEffectNode = NodeType.EQ;
-                        this.select = this.nodes.indexOf(NodeType.EQ); // 保持选中状态一致
-                        this.effectNodeDialog?.open();
-                    }
-                }
-            });
-        } else {
-            // 默认：全部显示（兼容旧逻辑）
-            filteredNodes = this.nodes;
-            this.getUIContext().showTextPickerDialog({
-                range: filteredNodes,
-                selected: this.select,
-                value: this.selectedEffectNode,
-                defaultPickerItemHeight: 40,
-                onAccept: (value: TextPickerResult) => {
-                    Logger.info(TAG, `selectNodeHandle onAccept, value: ${JSON.stringify(value)}`);
-                    // 设置select为按下确定按钮时候的选中项index，这样当弹窗再次弹出时显示选中的是上一次确定的选项
-                    this.select = value.index;
-                    // 点击确定后，被选到的文本数据展示到页面
-                    this.selectedEffectNode = value.value as NodeType;
+        // Default: Show All (compatible with old logic)
+        filteredNodes = this.nodes;
+        this.getUIContext().showTextPickerDialog({
+            range: filteredNodes,
+            selected: this.select,
+            value: this.selectedEffectNode,
+            defaultPickerItemHeight: 40,
+            onAccept: (value: TextPickerResult) => {
+                Logger.info(TAG, `selectNodeHandle onAccept, value: ${JSON.stringify(value)}`);
+                // Set `select` to the index of the selected item when the confirm button is pressed,
+                // so that when the pop-up appears again, it displays the option that was previously confirmed.
+                this.select = value.index;
+                // After clicking OK, the selected text data is displayed on the page
+                this.selectedEffectNode = value.value as NodeType;
 
-                    this.effectNodeDialog?.open();
-                },
-                onCancel: () => {
-                    Logger.info(TAG, 'selectNodeHandle onCancel');
-                },
-                onChange: () => {
-                    Logger.info(TAG, 'selectNodeHandle onChange');
-                }
-            })
-        }
+                this.effectNodeDialog?.open();
+            },
+            onCancel: () => {
+                Logger.info(TAG, 'selectNodeHandle onCancel');
+            },
+            onChange: () => {
+                Logger.info(TAG, 'selectNodeHandle onChange');
+            }
+        })
     }
 
-    //"-"的弹窗
+    // "-" pop-up window
     deleteNodeHandle() {
         this.getUIContext().showAlertDialog(
             {
@@ -1322,17 +2608,17 @@ export struct CheckNodeDialog {
                                     });
                                     return;
                                 }
-                                //如果点击输入节点的-号，则把inputList和nodeList都要处理
+                                // If you click the "-" button on the input node, both inputList and nodeList need to be processed
                                 this.nodeList.delete(this.selectedNode);
                                 const index = this.inputList.findIndex(item => item?.nodeId === this.selectedNode);
                                 if (index !== -1) {
-                                    this.inputList[index] = undefined;
+                                    this.inputList[index] = null;
                                 }
                             } else {
                                 const inputId = this.findInputId();
                                 let songInfo = this.nodeList.get(inputId);
                                 if (songInfo) {
-                                    // 删除对应节点
+                                    // Delete the corresponding node
                                     let index = songInfo.nodes?.findIndex(node => node.id === this.selectedNode);
                                     if (index !== -1) {
                                         let result = audioNapi.deleteNode(this.selectedNode);
@@ -1427,6 +2713,6 @@ export struct CheckNodeDialog {
                 }
             }.margin({ bottom: 10 })
         }.borderRadius(10)
-        // 如果需要使用border属性或cornerRadius属性，请和borderRadius属性一起使用。
+        // If you need to use the border property or cornerRadius property, use them together with the borderRadius property
     }
 }

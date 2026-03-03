@@ -126,6 +126,7 @@ struct HpaeSinkInfo {
     uint32_t sinkLatency = 0;
     std::string splitMode;
     bool needEmptyChunk = true;
+    bool auxSinkEnable = false;
 };
 
 enum HpaeEcType {
@@ -145,7 +146,7 @@ struct HpaeSourceInfo {
     std::string deviceClass;
     std::string adapterName;
     std::string sourceName;
-    SourceType sourceType;
+    SourceType sourceType = SOURCE_TYPE_INVALID;
     std::string filePath;
     std::string deviceName;
     size_t frameLen = 0;
@@ -168,6 +169,7 @@ struct HpaeSourceInfo {
     AudioChannel micRefChannels = CHANNEL_UNKNOW;
     uint32_t openMicSpeaker = 0;
     std::string macAddress = "";
+    std::string busAddress = "";
 };
 
 static inline int32_t GetSizeFromFormat(int32_t format)

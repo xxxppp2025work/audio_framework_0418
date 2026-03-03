@@ -62,6 +62,16 @@ public:
         return SUCCESS;
     }
 
+    ErrCode OnCheckMediaControllerBundle(const std::string& bundleName, bool& ret) override
+    {
+        return SUCCESS;
+    }
+
+    ErrCode OnQueryIsForceGetZoneDevice(const std::string& bundleName, bool& ret) override
+    {
+        return SUCCESS;
+    }
+
     ErrCode OnCheckVKBInfo(const std::string& bundleName, bool& isValid) override
     {
         return SUCCESS;
@@ -88,6 +98,11 @@ public:
         volumeBehavior.isReady = false;
         volumeBehavior.isVolumeControlDisabled = false;
         volumeBehavior.databaseVolumeName = "";
+        return SUCCESS;
+    }
+
+    ErrCode OnQueryIsForceGetDevByVolumeType(const std::string &bundleName, bool &ret) override
+    {
         return SUCCESS;
     }
 };
@@ -142,7 +157,7 @@ HWTEST(AudioInterruptServiceSecondUnitTest, AudioInterruptService_002, TestSize.
     audioSessionStrategy.concurrencyMode = AudioConcurrencyMode::DEFAULT;
     auto ret = audioInterruptService->ActivateAudioSession(AudioInterruptService::ZONEID_DEFAULT,
         fakePid, audioSessionStrategy);
-    EXPECT_EQ(SUCCESS, ret);
+    EXPECT_EQ(SUCCESS, ret.retCode);
 }
 
 /**
@@ -163,7 +178,7 @@ HWTEST(AudioInterruptServiceSecondUnitTest, AudioInterruptService_003, TestSize.
     AudioSessionStrategy audioSessionStrategy;
     audioSessionStrategy.concurrencyMode = AudioConcurrencyMode::DEFAULT;
     auto ret = audioInterruptService->ActivateAudioSession(1, fakePid, audioSessionStrategy);
-    EXPECT_EQ(SUCCESS, ret);
+    EXPECT_EQ(SUCCESS, ret.retCode);
 }
 
 /**
@@ -254,7 +269,10 @@ HWTEST(AudioInterruptServiceSecondUnitTest, AudioInterruptService_008, TestSize.
 
     pid_t pid = 123;
     uint32_t streamId = 123;
-    audioInterruptService->interruptClients_[streamId] = nullptr;
+    std::shared_ptr<AudioInterruptService::AudioInterruptClient> client =
+        std::make_shared<AudioInterruptService::AudioInterruptClient>(nullptr, nullptr, nullptr);
+    client->SetCallingUid(1001);
+    audioInterruptService->interruptClients_[streamId] = client;
     auto audioInterruptZone = make_shared<AudioInterruptZone>();
     AudioInterrupt audioInterrupt;
     audioInterrupt.pid = pid;
@@ -264,7 +282,7 @@ HWTEST(AudioInterruptServiceSecondUnitTest, AudioInterruptService_008, TestSize.
     audioInterruptService->zonesMap_[0] = audioInterruptZone;
 
     auto ret = audioInterruptService->UnsetAudioInterruptCallback(0, streamId);
-    EXPECT_EQ(SUCCESS, ret);
+    EXPECT_EQ(ERR_INVALID_PARAM, ret);
 }
 
 /**
@@ -1113,7 +1131,7 @@ HWTEST(AudioInterruptServiceSecondUnitTest, AudioInterruptService_038, TestSize.
     EXPECT_TRUE(ret);
 
     AudioStreamType audioStreamType = STREAM_ALARM;
-    ret = audioInterruptService->IsMediaStream(audioStreamType);
+    ret = AudioInterruptUtils::IsMediaStream(audioStreamType);
     EXPECT_FALSE(ret);
 }
 
@@ -1144,26 +1162,26 @@ HWTEST(AudioInterruptServiceSecondUnitTest, AudioInterruptService_040, TestSize.
 {
     auto audioInterruptService = std::make_shared<AudioInterruptService>();
     ASSERT_NE(audioInterruptService, nullptr);
-    SourceType existSourceType, incomingSourceType;
-    incomingSourceType = SOURCE_TYPE_INVALID;
-    existSourceType = SOURCE_TYPE_INVALID;
-    AudioStreamType existStreamType = STREAM_ALARM;
-    AudioStreamType incomingStreamType = STREAM_ALARM;
+    AudioFocusType existAudioFocusType;
+    AudioFocusType incomingAudioFocusType;
+    incomingAudioFocusType.sourceType = SOURCE_TYPE_INVALID;
+    existAudioFocusType.sourceType = SOURCE_TYPE_INVALID;
+    incomingAudioFocusType.streamType = STREAM_ALARM;
     string bundleName = "test";
     std::string currentBundleName = "currentTest";
     AudioFocusEntry focusEntry;
-    audioInterruptService->UpdateMicFocusStrategy(existSourceType, incomingSourceType, existStreamType,
-        incomingStreamType, currentBundleName, bundleName, focusEntry);
-    incomingSourceType = SOURCE_TYPE_VOICE_CALL;
-    audioInterruptService->UpdateMicFocusStrategy(existSourceType, incomingSourceType, existStreamType,
-        incomingStreamType, currentBundleName, bundleName, focusEntry);
-    existSourceType = SOURCE_TYPE_MIC;
-    audioInterruptService->UpdateMicFocusStrategy(existSourceType, incomingSourceType, existStreamType,
-        incomingStreamType, currentBundleName, bundleName, focusEntry);
+    audioInterruptService->UpdateMicFocusStrategy(existAudioFocusType, incomingAudioFocusType,
+        currentBundleName, bundleName, focusEntry);
+    incomingAudioFocusType.sourceType = SOURCE_TYPE_VOICE_CALL;
+    audioInterruptService->UpdateMicFocusStrategy(existAudioFocusType, incomingAudioFocusType,
+        currentBundleName, bundleName, focusEntry);
+    existAudioFocusType.sourceType = SOURCE_TYPE_MIC;
+    audioInterruptService->UpdateMicFocusStrategy(existAudioFocusType, incomingAudioFocusType,
+        currentBundleName, bundleName, focusEntry);
     sptr<IStandardAudioPolicyManagerListener> listener(new IStandardAudioPolicyManagerListenerStub());
     audioInterruptService->queryBundleNameListCallback_ = listener;
-    audioInterruptService->UpdateMicFocusStrategy(existSourceType, incomingSourceType, existStreamType,
-        incomingStreamType, currentBundleName, bundleName, focusEntry);
+    audioInterruptService->UpdateMicFocusStrategy(existAudioFocusType, incomingAudioFocusType,
+        currentBundleName, bundleName, focusEntry);
 }
 
 /**
@@ -1802,6 +1820,8 @@ HWTEST(AudioInterruptServiceSecondUnitTest, AudioInterruptService_067, TestSize.
     EXPECT_EQ(ret, true);
     audioInterruptService->mutedGameSessionId_.insert(streamId);
     audioInterruptZone->audioFocusInfoList.clear();
+    ret = audioInterruptService->AudioInterruptIsActiveInFocusList(zoneId, streamId);
+    EXPECT_EQ(ret, false);
     audioInterruptZone->audioFocusInfoList.push_back({audioInterrupt, PAUSE});
     audioInterruptService->zonesMap_[0] = audioInterruptZone;
     ret = audioInterruptService->AudioInterruptIsActiveInFocusList(zoneId, streamId);
@@ -1848,7 +1868,7 @@ HWTEST(AudioInterruptServiceSecondUnitTest, AudioInterruptService_068, TestSize.
  * @tc.number: ActivateAudioInterruptCoreProcedure01
  * @tc.desc  : Test ActivateAudioInterruptCoreProcedure
  */
-HWTEST_F(AudioInterruptServiceSecondUnitTest, ActivateAudioInterruptCoreProcedure01, TestSize.Level1)
+HWTEST(AudioInterruptServiceSecondUnitTest, ActivateAudioInterruptCoreProcedure01, TestSize.Level1)
 {
     auto audioInterruptService = std::make_shared<AudioInterruptService>();
 
@@ -1886,18 +1906,15 @@ HWTEST(AudioInterruptServiceSecondUnitTest, ActivateAudioInterruptInternal01, Te
 
     bool updateScene = false;
 
-    InterruptEventInternal interruptEvent;
-    auto ret = audioInterruptService->ShouldCallbackToClient(uid, streamId, interruptEvent);
-    EXPECT_EQ(true, ret);
     ClientTypeManager::GetInstance()->clientTypeMap_[uid] = CLIENT_TYPE_GAME;
 
     audioInterruptService->GameRecogSetParam(CLIENT_TYPE_GAME, SOURCE_TYPE_VOICE_RECOGNITION, true);
-    ret = audioInterruptService->ActivateAudioInterruptInternal(DEFAULT_ZONE_ID,
+    auto ret = audioInterruptService->ActivateAudioInterruptInternal(DEFAULT_ZONE_ID,
         audioInterrupt, false, updateScene);
     EXPECT_EQ(ret, ERR_FOCUS_DENIED);
     audioInterruptService->GameRecogSetParam(CLIENT_TYPE_GAME, SOURCE_TYPE_VOICE_RECOGNITION, false);
-    ret = audioInterruptService->DeactivateAudioInterrupt(DEFAULT_ZONE_ID, audioInterrupt);
-    EXPECT_EQ(ret, ERR_FOCUS_DENIED);
+    auto ret1 = audioInterruptService->DeactivateAudioInterrupt(DEFAULT_ZONE_ID, audioInterrupt);
+    EXPECT_EQ(ret1.retCode, SUCCESS);
 }
 
 } // namespace AudioStandard

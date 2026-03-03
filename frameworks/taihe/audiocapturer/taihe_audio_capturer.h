@@ -38,7 +38,7 @@ public:
     int64_t GetImplPtr();
     std::shared_ptr<OHOS::AudioStandard::AudioCapturer> GetNativePtr();
     static std::shared_ptr<AudioCapturerImpl> CreateAudioCapturerNativeObject();
-    static AudioCapturer CreateAudioCapturerWrapper(OHOS::AudioStandard::AudioCapturerOptions capturerOptions);
+    static AudioCapturerOrNull CreateAudioCapturerWrapper(OHOS::AudioStandard::AudioCapturerOptions capturerOptions);
 
 #if !defined(ANDROID_PLATFORM) && !defined(IOS_PLATFORM)
     std::shared_ptr<OHOS::AudioStandard::AudioCapturer> audioCapturer_;
@@ -74,7 +74,7 @@ public:
     void OnPeriodReach(int64_t frame, callback_view<void(int64_t)> callback);
     void OnMarkReach(int64_t frame, callback_view<void(int64_t)> callback);
     void OffStateChange(optional_view<callback<void(AudioState)>> callback);
-    void OffAudioInterrupt(optional_view<callback<void(InterruptEvent const&)>> callback);
+    void OffAudioInterrupt();
     void OffInputDeviceChange(optional_view<callback<void(array_view<AudioDeviceDescriptor>)>> callback);
     void OffAudioCapturerChange(optional_view<callback<void(AudioCapturerChangeInfo const&)>> callback);
     void OffReadData(optional_view<callback<void(array_view<uint8_t>)>> callback);

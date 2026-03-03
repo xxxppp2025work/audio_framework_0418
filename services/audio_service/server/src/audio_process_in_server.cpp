@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023-2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2023-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -18,6 +18,7 @@
 
 #include "audio_process_in_server.h"
 #include "policy_handler.h"
+#include "audio_stream_common.h"
 
 #include "securec.h"
 #include "xperf_adapter.h"
@@ -27,6 +28,7 @@
 #include "audio_service.h"
 #include "audio_schedule.h"
 #include "audio_utils.h"
+#include "audio_info.h"
 #include "media_monitor_manager.h"
 #include "audio_dump_pcm.h"
 #include "audio_performance_monitor.h"
@@ -39,10 +41,21 @@
 #include "res_type.h"
 #include "res_sched_client.h"
 #endif
+#ifdef FEATURE_CALL_MANAGER
+#include "call_manager_client.h"
+#endif
 
 namespace OHOS {
 namespace AudioStandard {
 namespace {
+// poraudio only support F32 resample
+static constexpr AudioSampleFormat RESAMPLE_FORMAT = SAMPLE_F32LE;
+#ifdef FEATURE_CALL_MANAGER
+static const int32_t TELEPHONY_CALL_MANAGER_SYS_ABILITY_ID = 4005;
+#endif
+enum CallbackHandlerEvent : uint32_t {
+    NOTIFY_VOIP_START = 0,
+};
 }
 
 sptr<AudioProcessInServer> AudioProcessInServer::Create(const AudioProcessConfig &processConfig,
@@ -73,7 +86,7 @@ AudioProcessInServer::AudioProcessInServer(const AudioProcessConfig &processConf
     ProcessReleaseCallback *releaseCallback) : processConfig_(processConfig), releaseCallback_(releaseCallback)
 {
     if (processConfig.originalSessionId < MIN_STREAMID || processConfig.originalSessionId > MAX_STREAMID) {
-        sessionId_ = PolicyHandler::GetInstance().GenerateSessionId(processConfig_.appInfo.appUid);
+        sessionId_ = CoreServiceHandler::GetInstance().GenerateSessionId();
     } else {
         sessionId_ = processConfig.originalSessionId;
     }
@@ -97,11 +110,20 @@ AudioProcessInServer::AudioProcessInServer(const AudioProcessConfig &processConf
         AudioService::GetInstance()->RegisterMuteStateChangeCallback(sessionId_, [this](bool flag) {
             AUDIO_INFO_LOG("recv mute state change flag %{public}d", flag ? 1 : 0);
             muteFlag_ = flag;
+            NotifyMuteStateChange(flag);
         });
     }
     audioStreamChecker_ = std::make_shared<AudioStreamChecker>(processConfig);
     AudioStreamMonitor::GetInstance().AddCheckForMonitor(processConfig.originalSessionId, audioStreamChecker_);
     streamStatusInServer_ = STREAM_IDEL;
+}
+
+void AudioProcessInServer::NotifyMuteStateChange(bool muteFlag)
+{
+    std::lock_guard<std::mutex> lock(listenerListLock_);
+    for (auto &listener : listenerList_) {
+        listener->OnStreamMute(this, muteFlag);
+    }
 }
 
 AudioProcessInServer::~AudioProcessInServer()
@@ -112,9 +134,10 @@ AudioProcessInServer::~AudioProcessInServer()
         AUDIO_INFO_LOG("RemoveDeathRecipient ret: %{public}d", res);
     }
 
-    if (convertedBuffer_.buffer != nullptr) {
-        delete [] convertedBuffer_.buffer;
-    }
+    resampleBuffer_.buffer = nullptr;
+    f32Buffer_.buffer = nullptr;
+    convertedBuffer_.buffer = nullptr;
+    
     DumpFileUtil::CloseDumpFile(&dumpFile_);
     if (processConfig_.audioMode == AUDIO_MODE_RECORD && needCheckBackground_) {
         TurnOffMicIndicator(CAPTURER_INVALID);
@@ -124,21 +147,32 @@ AudioProcessInServer::~AudioProcessInServer()
     AudioStreamMonitor::GetInstance().DeleteCheckForMonitor(processConfig_.originalSessionId);
 }
 
-bool AudioProcessInServer::PrepareRingBuffer(uint64_t curRead, RingBufferWrapper& ringBuffer)
+bool AudioProcessInServer::PrepareRingBuffer(uint64_t curRead,
+    RingBufferWrapper& ringBuffer, int32_t &audioHapticsSyncId)
 {
-    int32_t ret = processBuffer_->GetAllReadableBufferFromPosFrame(curRead, ringBuffer);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS && ringBuffer.dataLength > 0, false,
-        "getBuffer failed ret: %{public}d lenth: %{public}zu",
-        ret, ringBuffer.dataLength);
-
     auto byteSizePerFrame = GetByteSizePerFrame();
     CHECK_AND_RETURN_RET_LOG(byteSizePerFrame != 0, false, "byteSizePerFrame is 0");
-
     size_t spanSizeInByte = GetSpanSizeInFrame() * byteSizePerFrame;
+
+    if (processConfig_.rendererInfo.isStatic) {
+        processTmpBuffer_.resize(0);
+        processTmpBuffer_.resize(spanSizeInByte);
+        int32_t ret = staticBufferProvider_->GetDataFromStaticBuffer(
+            reinterpret_cast<int8_t*>(processTmpBuffer_.data()), spanSizeInByte);
+        CHECK_AND_RETURN_RET(ret == SUCCESS, false);
+        processBuffer_->SetLastWrittenTime(ClockTime::GetCurNano());
+    } else {
+        int32_t ret = processBuffer_->GetAllReadableBufferFromPosFrame(curRead, ringBuffer);
+        CHECK_AND_RETURN_RET(ret == SUCCESS && ringBuffer.dataLength > 0, false);
+    }
+
     if (ringBuffer.dataLength > spanSizeInByte) {
         ringBuffer.dataLength = spanSizeInByte;
     }
 
+    // If there is a sync ID in the process and it is the current first frame.
+    // then the sync ID needs to be recorded.
+    CheckAudioHapticsSyncId(audioHapticsSyncId);
     UpdateStreamInfo();
     return true;
 }
@@ -159,7 +193,11 @@ bool AudioProcessInServer::NeedUseTempBuffer(const RingBufferWrapper &ringBuffer
 void AudioProcessInServer::PrepareStreamDataBufferInner(size_t spanSizeInByte,
     RingBufferWrapper &ringBuffer, BufferDesc &dstBufferDesc)
 {
-    if (NeedUseTempBuffer(ringBuffer, spanSizeInByte)) {
+    if (processConfig_.rendererInfo.isStatic) {
+        dstBufferDesc.buffer = processTmpBuffer_.data();
+        dstBufferDesc.bufLength = spanSizeInByte;
+        dstBufferDesc.dataLength = spanSizeInByte;
+    } else if (NeedUseTempBuffer(ringBuffer, spanSizeInByte)) {
         processTmpBuffer_.resize(0);
         processTmpBuffer_.resize(spanSizeInByte);
         RingBufferWrapper ringBufferDescForCotinueData;
@@ -182,20 +220,14 @@ void AudioProcessInServer::PrepareStreamDataBuffer(size_t spanSizeInByte,
 {
     streamData.streamInfo = serverStreamInfo_;
     streamData.isInnerCapeds = GetInnerCapState();
-    if (needConvert_) {
-        memset_s(static_cast<void *>(convertedBuffer_.buffer), convertedBuffer_.bufLength, 0,
-            convertedBuffer_.bufLength);
 
-        BufferDesc clientBufferDesc;
-        PrepareStreamDataBufferInner(spanSizeInByte, ringBuffer, clientBufferDesc);
-        streamData.bufferDesc = convertedBuffer_;
-        streamData.bufferDesc.bufLength = convertedBuffer_.dataLength;
-        streamData.bufferDesc.dataLength = convertedBuffer_.dataLength;
-        bool hasConvert = FormatConverter::AutoConvert(formatKey_, clientBufferDesc, convertedBuffer_);
-        CHECK_AND_RETURN_LOG(hasConvert, "convert fialed");
-    } else {
-        PrepareStreamDataBufferInner(spanSizeInByte, ringBuffer, streamData.bufferDesc);
-    }
+    PrepareStreamDataBufferInner(spanSizeInByte, ringBuffer, streamData.bufferDesc);
+
+    RendererConvertF32(streamData.bufferDesc);
+
+    RendererResample(streamData.bufferDesc);
+    
+    RendererConvertServer(streamData.bufferDesc);
 }
 
 int32_t AudioProcessInServer::GetSessionId(uint32_t &sessionId)
@@ -218,7 +250,8 @@ bool AudioProcessInServer::GetKeepRunning()
 void AudioProcessInServer::SetNonInterruptMute(const bool muteFlag)
 {
     muteFlag_ = muteFlag;
-    AUDIO_INFO_LOG("muteFlag_: %{public}d", muteFlag);
+    HILOG_COMM_INFO("[SetNonInterruptMute]muteFlag_: %{public}d", muteFlag);
+    NotifyMuteStateChange(muteFlag);
     AudioService::GetInstance()->UpdateMuteControlSet(sessionId_, muteFlag);
 }
 
@@ -235,7 +268,7 @@ uint32_t AudioProcessInServer::GetSessionId()
 int32_t AudioProcessInServer::GetStandbyStatus(bool &isStandby, int64_t &enterStandbyTime)
 {
     if (processBuffer_ == nullptr || processBuffer_->GetStreamStatus() == nullptr) {
-        AUDIO_ERR_LOG("GetStandbyStatus failed, buffer is nullptr!");
+        AUDIO_ERR_LOG("GetStandbyStatus failed, buffer is nullptr.");
         return ERR_OPERATION_FAILED;
     }
     isStandby = processBuffer_->GetStreamStatus()->load() == STREAM_STAND_BY;
@@ -250,7 +283,7 @@ int32_t AudioProcessInServer::GetStandbyStatus(bool &isStandby, int64_t &enterSt
 
 void AudioProcessInServer::EnableStandby()
 {
-    CHECK_AND_RETURN_LOG(processBuffer_ != nullptr && processBuffer_->GetStreamStatus() != nullptr, "failed: nullptr!");
+    CHECK_AND_RETURN_LOG(processBuffer_ != nullptr && processBuffer_->GetStreamStatus() != nullptr, "failed: nullptr");
     processBuffer_->GetStreamStatus()->store(StreamStatus::STREAM_STAND_BY);
     enterStandbyTime_ = ClockTime::GetCurNano();
     audioStreamChecker_->RecordStandbyTime(true);
@@ -262,14 +295,14 @@ int32_t AudioProcessInServer::ResolveBufferBaseAndGetServerSpanSize(std::shared_
 {
     AUDIO_INFO_LOG("ResolveBuffer start");
     CHECK_AND_RETURN_RET_LOG(isBufferConfiged_, ERR_ILLEGAL_STATE,
-        "ResolveBuffer failed, buffer is not configed!");
+        "ResolveBuffer failed, buffer is not configed.");
 
     if (processBuffer_ == nullptr) {
-        AUDIO_ERR_LOG("ResolveBuffer failed, buffer is nullptr!");
+        AUDIO_ERR_LOG("ResolveBuffer failed, buffer is nullptr.");
     }
     buffer = processBuffer_;
     spanSizeInFrame = spanSizeInframe_;
-    CHECK_AND_RETURN_RET_LOG(buffer != nullptr, ERR_ILLEGAL_STATE, "ResolveBuffer failed, processBuffer_ is nullptr!");
+    CHECK_AND_RETURN_RET_LOG(buffer != nullptr, ERR_ILLEGAL_STATE, "ResolveBuffer failed, processBuffer_ is nullptr.");
 
     return SUCCESS;
 }
@@ -309,6 +342,19 @@ bool AudioProcessInServer::CheckBGCapturer()
     return res;
 }
 
+void AudioProcessInServer::ReportNoBgPermissionEvent()
+{
+    std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
+        Media::MediaMonitor::ModuleId::AUDIO, Media::MediaMonitor::EventId::RECORD_ERROR,
+        Media::MediaMonitor::EventType::FAULT_EVENT);
+    bean->Add("INCOMING_SOURCE", processConfig_.capturerInfo.sourceType);
+    bean->Add("INCOMING_PID", processConfig_.appInfo.appPid);
+    bean->Add("INCOMING_UID", processConfig_.appInfo.appUid);
+    bean->Add("REASON", RECORD_ERROR_NO_BG_PERMISSION);
+    bean->Add("TYPE", RECORD_ERROR_TYPE_START_FAIL);
+    Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
+}
+
 bool AudioProcessInServer::TurnOnMicIndicator(CapturerState capturerState)
 {
     uint32_t tokenId = processConfig_.appInfo.appTokenId;
@@ -320,8 +366,11 @@ bool AudioProcessInServer::TurnOnMicIndicator(CapturerState capturerState)
         tokenId,
         capturerState,
     };
-    if (!SwitchStreamUtil::IsSwitchStreamSwitching(info, SWITCH_STATE_STARTED)) {
-        CHECK_AND_RETURN_RET_LOG(CheckBGCapturer(), false, "Verify failed");
+    if (!SwitchStreamUtil::IsSwitchStreamSwitching(info, SWITCH_STATE_STARTED) && !CheckBGCapturer()) {
+        AUDIO_ERR_LOG("Verify failed, incoming: sourceType %{public}d pid %{public}d uid %{public}d",
+            processConfig_.capturerInfo.sourceType, processConfig_.appInfo.appPid, processConfig_.appInfo.appUid);
+        ReportNoBgPermissionEvent();
+        return false;
     }
     SwitchStreamUtil::UpdateSwitchStreamRecord(info, SWITCH_STATE_STARTED);
 
@@ -384,8 +433,9 @@ int32_t AudioProcessInServer::StartInner()
     CHECK_AND_RETURN_RET_LOG(isInited_, ERR_ILLEGAL_STATE, "not inited!");
 
     std::lock_guard<std::mutex> lock(statusLock_);
-    CHECK_AND_RETURN_RET_LOG(streamStatus_->load() == STREAM_STARTING || streamStatus_->load() == STREAM_STAND_BY,
-        ERR_ILLEGAL_STATE, "Start failed, invalid status.");
+    CHECK_AND_CALL_FUNC_RETURN_RET(streamStatus_->load() == STREAM_STARTING || streamStatus_->load() == STREAM_STAND_BY,
+        ERR_ILLEGAL_STATE,
+        HILOG_COMM_ERROR("[StartInner]Start failed, invalid status."));
 
     if (processConfig_.audioMode == AUDIO_MODE_RECORD && !needCheckBackground_ &&
         PermissionUtil::NeedVerifyBackgroundCapture(processConfig_.callerUid, processConfig_.capturerInfo.sourceType)) {
@@ -394,12 +444,20 @@ int32_t AudioProcessInServer::StartInner()
     }
 
     if (processConfig_.audioMode == AUDIO_MODE_RECORD && needCheckBackground_) {
-        CHECK_AND_RETURN_RET_LOG(TurnOnMicIndicator(CAPTURER_RUNNING), ERR_PERMISSION_DENIED,
-            "Turn on micIndicator failed or check backgroud capture failed for stream:%{public}d!", sessionId_);
+        CHECK_AND_CALL_FUNC_RETURN_RET(TurnOnMicIndicator(CAPTURER_RUNNING), ERR_PERMISSION_DENIED,
+            HILOG_COMM_ERROR("[StartInner]Turn on micIndicator failed or check backgroud capture failed for "
+                "stream:%{public}d!", sessionId_));
+    }
+
+    MarkStaticFadeIn();
+
+    if (processConfig_.audioMode == AUDIO_MODE_RECORD) {
+        NotifyVoIPStart(processConfig_.capturerInfo.sourceType, processConfig_.appInfo.appUid);
     }
 
     int32_t ret = CoreServiceHandler::GetInstance().UpdateSessionOperation(sessionId_, SESSION_OPERATION_START);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Policy start client failed, reason: %{public}d", ret);
+    CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, ret,
+        HILOG_COMM_ERROR("[StartInner]Policy start client failed, reason: %{public}d", ret));
     StreamDfxManager::GetInstance().CheckStreamOccupancy(sessionId_, processConfig_, true);
     for (size_t i = 0; i < listenerList_.size(); i++) {
         listenerList_[i]->OnStart(this);
@@ -418,13 +476,14 @@ int32_t AudioProcessInServer::StartInner()
     processBuffer_->SetLastWrittenTime(ClockTime::GetCurNano());
     AudioPerformanceMonitor::GetInstance().StartSilenceMonitor(sessionId_, processConfig_.appInfo.appTokenId);
     NotifyXperfOnPlayback(processConfig_.audioMode, XPERF_EVENT_START);
-    HILOG_COMM_INFO("Start in server success!");
+    HILOG_COMM_INFO("[StartInner]Start in server success!");
     return SUCCESS;
 }
 
 void AudioProcessInServer::RebuildCaptureInjector()
 {
-    CHECK_AND_RETURN_LOG(rebuildFlag_, "no need to rebuild");
+    CHECK_AND_RETURN(rebuildFlag_);
+    AUDIO_INFO_LOG("Injector::CaptureInjector need rebuild capture injector.");
     if (processConfig_.audioMode == AUDIO_MODE_RECORD &&
         processConfig_.capturerInfo.sourceType == SOURCE_TYPE_VOICE_COMMUNICATION) {
         CoreServiceHandler::GetInstance().RebuildCaptureInjector(sessionId_);
@@ -444,12 +503,14 @@ int32_t AudioProcessInServer::Pause(bool isFlush)
     }
 
     std::lock_guard<std::mutex> lock(statusLock_);
-    CHECK_AND_RETURN_RET_LOG(streamStatus_->load() == STREAM_PAUSING,
-        ERR_ILLEGAL_STATE, "Pause failed, invalid status.");
+    CHECK_AND_CALL_FUNC_RETURN_RET(streamStatus_->load() == STREAM_PAUSING, ERR_ILLEGAL_STATE,
+        HILOG_COMM_ERROR("[Pause]Pause failed, invalid status."));
         
     if (processConfig_.audioMode == AUDIO_MODE_RECORD && needCheckBackground_) {
         TurnOffMicIndicator(CAPTURER_PAUSED);
     }
+
+    MarkStaticFadeOut(false);
 
     for (size_t i = 0; i < listenerList_.size(); i++) {
         listenerList_[i]->OnPause(this);
@@ -467,7 +528,7 @@ int32_t AudioProcessInServer::Pause(bool isFlush)
     StreamDfxManager::GetInstance().CheckStreamOccupancy(sessionId_, processConfig_, false);
     AudioPerformanceMonitor::GetInstance().PauseSilenceMonitor(sessionId_);
     NotifyXperfOnPlayback(processConfig_.audioMode, XPERF_EVENT_STOP);
-    HILOG_COMM_INFO("Pause in server success!");
+    HILOG_COMM_INFO("[Pause]Pause in server success!");
     streamStatusInServer_ = STREAM_PAUSED;
     RemoveStreamInfo();
     return SUCCESS;
@@ -477,19 +538,23 @@ int32_t AudioProcessInServer::Resume()
 {
     CHECK_AND_RETURN_RET_LOG(isInited_, ERR_ILLEGAL_STATE, "not inited!");
     std::lock_guard<std::mutex> lock(statusLock_);
-    CHECK_AND_RETURN_RET_LOG(streamStatus_->load() == STREAM_STARTING,
-        ERR_ILLEGAL_STATE, "Resume failed, invalid status.");
+    CHECK_AND_CALL_FUNC_RETURN_RET(streamStatus_->load() == STREAM_STARTING,
+        ERR_ILLEGAL_STATE,
+        HILOG_COMM_ERROR("[Resume]Resume failed, invalid status."));
     if (processConfig_.audioMode == AUDIO_MODE_RECORD && !needCheckBackground_ &&
         PermissionUtil::NeedVerifyBackgroundCapture(processConfig_.callerUid, processConfig_.capturerInfo.sourceType)) {
         AUDIO_INFO_LOG("set needCheckBackground_: true");
         needCheckBackground_ = true;
     }
     if (processConfig_.audioMode == AUDIO_MODE_RECORD && needCheckBackground_) {
-        CHECK_AND_RETURN_RET_LOG(TurnOnMicIndicator(CAPTURER_RUNNING), ERR_PERMISSION_DENIED,
-            "Turn on micIndicator failed or check backgroud capture failed for stream:%{public}d!", sessionId_);
+        CHECK_AND_CALL_FUNC_RETURN_RET(TurnOnMicIndicator(CAPTURER_RUNNING), ERR_PERMISSION_DENIED,
+            HILOG_COMM_ERROR("[Resume]Turn on micIndicator failed or check backgroud capture failed for "
+                "stream:%{public}d!", sessionId_));
     }
 
+    MarkStaticFadeIn();
     CoreServiceHandler::GetInstance().UpdateSessionOperation(sessionId_, SESSION_OPERATION_START);
+    StreamDfxManager::GetInstance().CheckStreamOccupancy(sessionId_, processConfig_, true);
     for (size_t i = 0; i < listenerList_.size(); i++) {
         listenerList_[i]->OnStart(this);
     }
@@ -497,26 +562,29 @@ int32_t AudioProcessInServer::Resume()
     processBuffer_->SetLastWrittenTime(ClockTime::GetCurNano());
     audioStreamChecker_->MonitorOnAllCallback(AUDIO_STREAM_START, false);
     NotifyXperfOnPlayback(processConfig_.audioMode, XPERF_EVENT_START);
-    HILOG_COMM_INFO("Resume in server success!");
+    HILOG_COMM_INFO("[Resume]Resume in server success!");
     streamStatusInServer_ = STREAM_RUNNING;
     return SUCCESS;
 }
 
-int32_t AudioProcessInServer::Stop(int32_t stage)
+int32_t AudioProcessInServer::Stop(int32_t stageIn)
 {
     CHECK_AND_RETURN_RET_LOG(isInited_, ERR_ILLEGAL_STATE, "not inited!");
-
+    AudioProcessStage stage = static_cast<AudioProcessStage>(stageIn);
     {
         std::lock_guard lock(scheduleGuardsMutex_);
         scheduleGuards_[METHOD_START] = nullptr;
     }
 
     std::lock_guard<std::mutex> lock(statusLock_);
-    CHECK_AND_RETURN_RET_LOG(streamStatus_->load() == STREAM_STOPPING,
-        ERR_ILLEGAL_STATE, "Stop failed, invalid status.");
+    CHECK_AND_CALL_FUNC_RETURN_RET(streamStatus_->load() == STREAM_STOPPING, ERR_ILLEGAL_STATE,
+        HILOG_COMM_ERROR("[Stop]Stop failed, invalid status."));
     if (processConfig_.audioMode == AUDIO_MODE_RECORD && needCheckBackground_) {
         TurnOffMicIndicator(CAPTURER_STOPPED);
     }
+
+    MarkStaticFadeOut(true);
+
     for (size_t i = 0; i < listenerList_.size(); i++) {
         listenerList_[i]->OnPause(this); // notify endpoint?
     }
@@ -542,7 +610,7 @@ int32_t AudioProcessInServer::Stop(int32_t stage)
     StreamDfxManager::GetInstance().CheckStreamOccupancy(sessionId_, processConfig_, false);
     AudioPerformanceMonitor::GetInstance().PauseSilenceMonitor(sessionId_);
     NotifyXperfOnPlayback(processConfig_.audioMode, XPERF_EVENT_STOP);
-    HILOG_COMM_INFO("Stop in server success!");
+    HILOG_COMM_INFO("[Stop]Stop in server success!");
     streamStatusInServer_ = STREAM_STOPPED;
     RemoveStreamInfo();
     return SUCCESS;
@@ -551,6 +619,7 @@ int32_t AudioProcessInServer::Stop(int32_t stage)
 int32_t AudioProcessInServer::Release(bool isSwitchStream)
 {
     AudioStreamMonitor::GetInstance().DeleteCheckForMonitor(processConfig_.originalSessionId);
+    ReleaseCallbackHandler();
     CHECK_AND_RETURN_RET_LOG(isInited_, ERR_ILLEGAL_STATE, "not inited or already released");
     {
         std::lock_guard lock(scheduleGuardsMutex_);
@@ -565,11 +634,12 @@ int32_t AudioProcessInServer::Release(bool isSwitchStream)
         TurnOffMicIndicator(CAPTURER_RELEASED);
     }
     int32_t ret = CoreServiceHandler::GetInstance().UpdateSessionOperation(sessionId_, SESSION_OPERATION_RELEASE);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Policy remove client failed, reason: %{public}d", ret);
+    CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, ret,
+        HILOG_COMM_ERROR("[Release]Policy remove client failed, reason: %{public}d", ret));
     StreamDfxManager::GetInstance().CheckStreamOccupancy(sessionId_, processConfig_, false);
     ret = releaseCallback_->OnProcessRelease(this, isSwitchStream);
     NotifyXperfOnPlayback(processConfig_.audioMode, XPERF_EVENT_RELEASE);
-    HILOG_COMM_INFO("notify service release result: %{public}d", ret);
+    HILOG_COMM_INFO("[Release]notify service release result: %{public}d", ret);
     ReleaseCaptureInjector();
     streamStatusInServer_ = STREAM_RELEASED;
     RemoveStreamInfo();
@@ -690,27 +760,19 @@ AudioStreamType AudioProcessInServer::GetAudioStreamType()
     return processConfig_.streamType;
 }
 
+StreamUsage AudioProcessInServer::GetUsage()
+{
+    return processConfig_.rendererInfo.streamUsage;
+}
+
+SourceType AudioProcessInServer::GetSource()
+{
+    return processConfig_.capturerInfo.sourceType;
+}
+
 AudioProcessConfig AudioProcessInServer::GetAudioProcessConfig()
 {
     return processConfig_;
-}
-
-inline uint32_t PcmFormatToBits(AudioSampleFormat format)
-{
-    switch (format) {
-        case SAMPLE_U8:
-            return 1; // 1 byte
-        case SAMPLE_S16LE:
-            return 2; // 2 byte
-        case SAMPLE_S24LE:
-            return 3; // 3 byte
-        case SAMPLE_S32LE:
-            return 4; // 4 byte
-        case SAMPLE_F32LE:
-            return 4; // 4 byte
-        default:
-            return 2; // 2 byte
-    }
 }
 
 int32_t AudioProcessInServer::InitBufferStatus()
@@ -722,10 +784,127 @@ int32_t AudioProcessInServer::InitBufferStatus()
     return SUCCESS;
 }
 
+void AllocateBufferDesc(size_t spanSizeInByte, BufferDesc &buffer,  std::unique_ptr<uint8_t []> &bufferNew)
+{
+    bufferNew = std::make_unique<uint8_t []>(spanSizeInByte);
+    buffer.buffer = bufferNew.get();
+    buffer.bufLength = spanSizeInByte;
+    buffer.dataLength = spanSizeInByte;
+}
+
+size_t CalcSpanSize(float spanTime, AudioSamplingRate samplingRate, AudioChannel channels,
+    AudioSampleFormat format)
+{
+    uint32_t bufferSpanSizeInFrame = static_cast<uint32_t>(spanTime * static_cast<float>(samplingRate) /
+        static_cast<float>(AUDIO_MS_PER_SECOND));
+    size_t spanSizeInByte = static_cast<size_t>(channels * PcmFormatToBits(format) * bufferSpanSizeInFrame);
+    return spanSizeInByte;
+}
+
+void AudioProcessInServer::InitCapturerStream(uint32_t spanSizeInByte,
+    const AudioStreamInfo &clientStreamInfo, const AudioStreamInfo &serverStreamInfo)
+{
+    bool sameFormatAndChannel = AudioStreamCommon::CompareFormatAndChannel(clientStreamInfo, serverStreamInfo);
+    if (IsNeedRecordResampleConv(serverStreamInfo.samplingRate) || !sameFormatAndChannel) {
+        AllocateBufferDesc(spanSizeInByte, convertedBuffer_, convertedBufferNew_);
+    }
+}
+
+void AudioProcessInServer::InitRendererStream(float spanTime,
+    const AudioStreamInfo &clientStreamInfo, const AudioStreamInfo &serverStreamInfo)
+{
+    AudioStreamInfo resampleStreamInfo = clientStreamInfo;
+    if (clientStreamInfo.samplingRate != serverStreamInfo.samplingRate) {
+        if (clientStreamInfo.format != RESAMPLE_FORMAT) {
+            resampleStreamInfo.format = RESAMPLE_FORMAT;
+            handleRendererDataType_ = handleRendererDataType_ | CONVERT_TO_F32_ACTION;
+            auto f32SpanSize = CalcSpanSize(spanTime, clientStreamInfo.samplingRate, clientStreamInfo.channels,
+                resampleStreamInfo.format);
+            AllocateBufferDesc(f32SpanSize, f32Buffer_, f32BufferNew_);
+        }
+        clientToResampleKey_.srcChn =  clientStreamInfo.channels;
+        clientToResampleKey_.srcFormat = clientStreamInfo.format;
+        clientToResampleKey_.dstChn = clientStreamInfo.channels;
+        clientToResampleKey_.dstFormat = resampleStreamInfo.format;
+        resampler_ = std::make_unique<HPAE::ProResampler>(clientStreamInfo.samplingRate,
+            serverStreamInfo.samplingRate, clientStreamInfo.channels, 1);
+        handleRendererDataType_ = handleRendererDataType_ | RESAMPLE_ACTION;
+        auto resampleSpanSize = CalcSpanSize(spanTime, serverStreamInfo.samplingRate,
+            clientStreamInfo.channels, resampleStreamInfo.format);
+        AllocateBufferDesc(resampleSpanSize, resampleBuffer_, resampleBufferNew_);
+    }
+
+    if (!AudioStreamCommon::CompareFormatAndChannel(resampleStreamInfo, serverStreamInfo)) {
+        dataToServerKey_.srcChn =  resampleStreamInfo.channels;
+        dataToServerKey_.srcFormat = resampleStreamInfo.format;
+        dataToServerKey_.dstChn = serverStreamInfo.channels;
+        dataToServerKey_.dstFormat = serverStreamInfo.format;
+
+        handleRendererDataType_ = handleRendererDataType_ | CONVERT_TO_SERVER_ACTION;
+        auto convertBufferSpanSize = CalcSpanSize(spanTime, serverStreamInfo.samplingRate,
+            serverStreamInfo.channels, serverStreamInfo.format);
+        AllocateBufferDesc(convertBufferSpanSize, convertedBuffer_, convertedBufferNew_);
+    }
+}
+
+void AudioProcessInServer::RendererConvertF32(BufferDesc &buffer)
+{
+    if ((handleRendererDataType_ & CONVERT_TO_F32_ACTION) == 0) {
+        return;
+    }
+    CHECK_AND_RETURN_LOG(f32Buffer_.buffer != nullptr, "f32StereoBuffer is null!");
+    int32_t ret = memset_s(static_cast<void *>(f32Buffer_.buffer), f32Buffer_.bufLength, 0, f32Buffer_.bufLength);
+    CHECK_AND_RETURN_LOG(ret == SUCCESS, "memset f32 buffer to 0 failed");
+    bool hasConvert = FormatConverter::AutoConvert(clientToResampleKey_, buffer, f32Buffer_);
+    buffer.buffer = f32Buffer_.buffer;
+    buffer.bufLength = f32Buffer_.bufLength;
+    buffer.dataLength = f32Buffer_.bufLength;
+    CHECK_AND_RETURN_LOG(hasConvert, "convert to F32Stereo failed");
+}
+
+void AudioProcessInServer::RendererConvertServer(BufferDesc &buffer)
+{
+    if ((handleRendererDataType_ & CONVERT_TO_SERVER_ACTION) == 0) {
+        return;
+    }
+    CHECK_AND_RETURN_LOG(convertedBuffer_.buffer != nullptr, "convertedBuffer is null!");
+    int32_t ret = memset_s(static_cast<void *>(convertedBuffer_.buffer),
+        convertedBuffer_.bufLength, 0, convertedBuffer_.bufLength);
+    CHECK_AND_RETURN_LOG(ret == SUCCESS, "memset converted buffer to 0 failed");
+    bool hasConvert = FormatConverter::AutoConvert(dataToServerKey_, buffer, convertedBuffer_);
+    buffer.buffer = convertedBuffer_.buffer;
+    buffer.bufLength = convertedBuffer_.bufLength;
+    buffer.dataLength = convertedBuffer_.bufLength;
+    CHECK_AND_RETURN_LOG(hasConvert, "convert to server failed");
+}
+
+void AudioProcessInServer::RendererResample(BufferDesc &buffer)
+{
+    if ((handleRendererDataType_ & RESAMPLE_ACTION) == 0) {
+        return;
+    }
+    CHECK_AND_RETURN_LOG(resampleBuffer_.buffer != nullptr, "resampleBuffer is null!");
+    int32_t ret = memset_s(static_cast<void *>(resampleBuffer_.buffer),
+        resampleBuffer_.bufLength, 0, resampleBuffer_.bufLength);
+    CHECK_AND_RETURN_LOG(ret == SUCCESS, "memset resample buffer to 0 failed");
+    CHECK_AND_RETURN_LOG(resampler_ != nullptr, "init resample process failed!");
+
+    uint32_t byteSizePerFrame = clientToResampleKey_.dstChn * PcmFormatToBits(clientToResampleKey_.dstFormat);
+    uint32_t inFrameLen = buffer.bufLength / byteSizePerFrame;
+    uint32_t outFrameLen = resampleBuffer_.bufLength / byteSizePerFrame;
+
+    ret = resampler_->Process(reinterpret_cast<float*>(buffer.buffer), inFrameLen,
+        reinterpret_cast<float*>(resampleBuffer_.buffer), outFrameLen);
+    buffer.buffer = resampleBuffer_.buffer;
+    buffer.bufLength = resampleBuffer_.bufLength;
+    buffer.dataLength = resampleBuffer_.bufLength;
+
+    CHECK_AND_RETURN_LOG(ret == SUCCESS, "render data resample failed");
+}
+
 bool AudioProcessInServer::IsNeedRecordResampleConv(AudioSamplingRate srcSamplingRate)
 {
-    return ((processConfig_.audioMode == AUDIO_MODE_RECORD) &&
-        (processConfig_.streamInfo.samplingRate != srcSamplingRate) &&
+    return ((processConfig_.streamInfo.samplingRate != srcSamplingRate) &&
         (processConfig_.streamInfo.format != SAMPLE_F32LE));    // resample already conv f32
 }
 
@@ -737,52 +916,43 @@ int32_t AudioProcessInServer::ConfigProcessBuffer(uint32_t &totalSizeInframe,
         return SUCCESS;
     }
     // check
-    CHECK_AND_RETURN_RET_LOG(totalSizeInframe != 0 && spanSizeInframe != 0 && totalSizeInframe % spanSizeInframe == 0,
-        ERR_INVALID_PARAM, "ConfigProcessBuffer failed: ERR_INVALID_PARAM");
+    CHECK_AND_CALL_FUNC_RETURN_RET(totalSizeInframe != 0 && spanSizeInframe != 0 &&
+        totalSizeInframe % spanSizeInframe == 0, ERR_INVALID_PARAM,
+        HILOG_COMM_ERROR("[ConfigProcessBuffer]ConfigProcessBuffer failed: ERR_INVALID_PARAM"));
     
     serverStreamInfo_ = serverStreamInfo;
 
-    uint32_t spanTime = spanSizeInframe * AUDIO_MS_PER_SECOND / serverStreamInfo.samplingRate;
-    spanSizeInframe_ = spanTime * processConfig_.streamInfo.samplingRate / AUDIO_MS_PER_SECOND;
-    totalSizeInframe_ = totalSizeInframe / spanSizeInframe * spanSizeInframe_;
+    CHECK_AND_RETURN_RET_LOG(serverStreamInfo.samplingRate != 0, ERR_INVALID_PARAM,
+        "invalid sampling rate!");
+    float spanTime = static_cast<float>(spanSizeInframe) * static_cast<float>(AUDIO_MS_PER_SECOND) /
+        static_cast<float>(serverStreamInfo.samplingRate);
+    spanSizeInframe_ = static_cast<uint32_t>(spanTime * static_cast<float>(processConfig_.streamInfo.samplingRate) /
+        static_cast<float>(AUDIO_MS_PER_SECOND));
+    if (abs(DEFAULT_FAST_SPAN_SIZE_FLOAT_IN_MS - spanTime) < std::numeric_limits<float>::epsilon()) {
+        totalSizeInframe_ = totalSizeInframe / spanSizeInframe * DEFAULT_FAST_SPAN_SIZE_INT_IN_MS *
+            processConfig_.streamInfo.samplingRate / AUDIO_MS_PER_SECOND;
+    } else {
+        totalSizeInframe_ = totalSizeInframe / spanSizeInframe * spanSizeInframe_;
+    }
+    AUDIO_INFO_LOG("SpanTime: %{public}f ms, SpanSizeInframe: %{public}u, TotalSizeInframe: %{public}u",
+        spanTime, spanSizeInframe_, totalSizeInframe_);
 
     uint32_t channel = processConfig_.streamInfo.channels;
     uint32_t formatbyte = PcmFormatToBits(processConfig_.streamInfo.format);
     byteSizePerFrame_ = channel * formatbyte;
-    if (serverStreamInfo.channels != processConfig_.streamInfo.channels ||
-        serverStreamInfo.format != processConfig_.streamInfo.format ||
-        IsNeedRecordResampleConv(serverStreamInfo.samplingRate)) {
-        size_t spanSizeInByte = 0;
-        if (processConfig_.audioMode == AUDIO_MODE_PLAYBACK) {
-            uint32_t serverByteSize = serverStreamInfo.channels * PcmFormatToBits(serverStreamInfo.format);
-            spanSizeInByte = static_cast<size_t>(spanSizeInframe * serverByteSize);
-        } else {
-            spanSizeInByte = static_cast<size_t>(spanSizeInframe_ * byteSizePerFrame_);
-        }
-        needConvert_ = true;
-        convertedBuffer_.buffer = new uint8_t[spanSizeInByte];
-        convertedBuffer_.bufLength = spanSizeInByte;
-        convertedBuffer_.dataLength = spanSizeInByte;
-        formatKey_ = {processConfig_.streamInfo.channels, processConfig_.streamInfo.format,
-            serverStreamInfo.channels, serverStreamInfo.format};
+
+    if (processConfig_.audioMode == AUDIO_MODE_PLAYBACK) {
+        InitRendererStream(spanTime, processConfig_.streamInfo, serverStreamInfo);
+    } else {
+        size_t spanSizeInByte = static_cast<size_t>(spanSizeInframe_ * byteSizePerFrame_);
+        InitCapturerStream(spanSizeInByte, processConfig_.streamInfo, serverStreamInfo);
     }
 
-    // create OHAudioBuffer in server.
-    processBuffer_ = OHAudioBufferBase::CreateFromLocal(totalSizeInframe_, byteSizePerFrame_);
-    CHECK_AND_RETURN_RET_LOG(processBuffer_ != nullptr, ERR_OPERATION_FAILED, "Create process buffer failed.");
-
-    CHECK_AND_RETURN_RET_LOG(processBuffer_->GetBufferHolder() == AudioBufferHolder::AUDIO_SERVER_SHARED,
-        ERR_ILLEGAL_STATE, "CreateFormLocal in server failed.");
-    AUDIO_INFO_LOG("Config: totalSizeInframe:%{public}d spanSizeInframe:%{public}d byteSizePerFrame:%{public}d",
-        totalSizeInframe_, spanSizeInframe_, byteSizePerFrame_);
-
-    // we need to clear data buffer to avoid dirty data.
-    memset_s(processBuffer_->GetDataBase(), processBuffer_->GetDataSize(), 0, processBuffer_->GetDataSize());
-    int32_t ret = InitBufferStatus();
-    AUDIO_DEBUG_LOG("clear data buffer, ret:%{public}d", ret);
+    CHECK_AND_RETURN_RET_LOG(CreateServerBuffer() == SUCCESS, ERR_OPERATION_FAILED, "CreateServerBuffer fail!");
 
     streamStatus_ = processBuffer_->GetStreamStatus();
-    CHECK_AND_RETURN_RET_LOG(streamStatus_ != nullptr, ERR_OPERATION_FAILED, "Create process buffer failed.");
+    CHECK_AND_CALL_FUNC_RETURN_RET(streamStatus_ != nullptr, ERR_OPERATION_FAILED,
+        HILOG_COMM_ERROR("[ConfigProcessBuffer]Create process buffer failed."));
     isBufferConfiged_ = true;
     isInited_ = true;
     audioCheckFreq_ = threshold * AUDIO_MS_PER_SECOND / spanTime;
@@ -815,11 +985,12 @@ int32_t AudioProcessInServer::RemoveProcessStatusListener(std::shared_ptr<IProce
     return SUCCESS;
 }
 
-int32_t AudioProcessInServer::RegisterThreadPriority(int32_t tid, const std::string &bundleName, uint32_t method)
+int32_t AudioProcessInServer::RegisterThreadPriority(int32_t tid, const std::string &bundleName, uint32_t method,
+    uint32_t threadPriority)
 {
     pid_t pid = IPCSkeleton::GetCallingPid();
     CHECK_AND_RETURN_RET_LOG(method < METHOD_MAX, ERR_INVALID_PARAM, "err param %{public}u", method);
-    auto sharedGuard = SharedAudioScheduleGuard::Create(pid, static_cast<pid_t>(tid), bundleName);
+    auto sharedGuard = SharedAudioScheduleGuard::Create(pid, static_cast<pid_t>(tid), threadPriority, bundleName);
     std::lock_guard lock(scheduleGuardsMutex_);
     scheduleGuards_[method].swap(sharedGuard);
     return SUCCESS;
@@ -827,8 +998,9 @@ int32_t AudioProcessInServer::RegisterThreadPriority(int32_t tid, const std::str
 
 int32_t AudioProcessInServer::SetAudioHapticsSyncId(int32_t audioHapticsSyncId)
 {
+    std::lock_guard<std::mutex> lock(syncIdLock_);
     AUDIO_INFO_LOG("AudioProcessInServer::SetAudioHapticsSyncId %{public}d", audioHapticsSyncId);
-    audioHapticsSyncId_.store(audioHapticsSyncId);
+    audioHapticsSyncId_ = audioHapticsSyncId;
     return SUCCESS;
 }
 
@@ -936,9 +1108,13 @@ StreamStatus AudioProcessInServer::GetStreamStatus()
     return streamStatus_->load();
 }
 
-int32_t AudioProcessInServer::GetAudioHapticsSyncId()
+void AudioProcessInServer::CheckAudioHapticsSyncId(int32_t &audioHapticsSyncId)
 {
-    return audioHapticsSyncId_.load();
+    std::lock_guard<std::mutex> lock(syncIdLock_);
+    if (audioHapticsSyncId_ > 0) {
+        audioHapticsSyncId = audioHapticsSyncId_;
+        audioHapticsSyncId_ = 0;
+    }
 }
 
 int64_t AudioProcessInServer::GetLastAudioDuration()
@@ -1051,7 +1227,6 @@ int32_t AudioProcessInServer::CaptureDataResampleProcess(const size_t bufLen,
         return SUCCESS;
     }
 
-    AUDIO_INFO_LOG("Audio capture resample, srcRate:%{public}u, dstRate:%{public}u", srcRate, dstRate);
     int32_t ret;
     float *resampleInBuff = nullptr;
     if (srcInfo.format != SAMPLE_F32LE) {
@@ -1077,7 +1252,9 @@ int32_t AudioProcessInServer::CaptureDataResampleProcess(const size_t bufLen,
     float *resampleOutBuff =
         reinterpret_cast<float*>(ReallocVectorBufferAndClear(procParams.rendererConvBuffer_, outBuffLen));
     ret = resampler_->Process(resampleInBuff, resampleInBuffSize, resampleOutBuff, resampleOutBuffSize);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "Capture data resample failed");
+    CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, ret,
+        HILOG_COMM_ERROR("[CaptureDataResampleProcess]Capture data resample failed, "
+            "srcRate:%{public}u, dstRate:%{public}u", srcRate, dstRate));
 
     outBuf.buffer = reinterpret_cast<uint8_t*>(resampleOutBuff);
     outBuf.bufLength = outBuffLen;
@@ -1141,6 +1318,12 @@ int32_t AudioProcessInServer::SetRebuildFlag()
     return SUCCESS;
 }
 
+int32_t AudioProcessInServer::GetServerKeepRunning(bool &keepRunning)
+{
+    keepRunning = keepRunning_;
+    return SUCCESS;
+}
+
 int32_t AudioProcessInServer::WriteToSpecialProcBuf(AudioCaptureDataProcParams &procParams)
 {
     CHECK_AND_RETURN_RET_LOG(processBuffer_ != nullptr, ERR_INVALID_HANDLE, "process buffer is null.");
@@ -1176,9 +1359,8 @@ int32_t AudioProcessInServer::WriteToSpecialProcBuf(AudioCaptureDataProcParams &
     CHECK_AND_RETURN_RET_LOG(ret == EOK, ERR_WRITE_FAILED, "memcpy data to process buffer fail, "
         "curWritePos %{public}" PRIu64", ret %{public}d.", curWritePos, ret);
 
-    AudioStreamData streamData;
-    PrepareStreamDataBuffer(byteSizePerFrame_ * spanSizeInframe_, ringBuffer, streamData);
-    auto &bufferDesc = streamData.bufferDesc;
+    BufferDesc bufferDesc;
+    PrepareStreamDataBufferInner(byteSizePerFrame_ * spanSizeInframe_, ringBuffer, bufferDesc);
     VolumeTools::DfxOperation(bufferDesc, GetStreamInfo(), logUtilsTag_, volumeDataCount_);
     WriteDumpFile(static_cast<void *>(bufferDesc.buffer), bufferDesc.bufLength);
 
@@ -1196,6 +1378,170 @@ void AudioProcessInServer::DfxOperationAndCalcMuteFrame(BufferDesc &bufferDesc)
     AddNormalFrameSize();
     VolumeTools::CalcMuteFrame(bufferDesc, GetStreamInfo(), logUtilsTag_, volumeDataCount_, lastWriteMuteFrame_);
     AddMuteFrameSize(volumeDataCount_);
+}
+
+int32_t AudioProcessInServer::SetLoopTimes(int64_t bufferLoopTimes)
+{
+    CHECK_AND_RETURN_RET_LOG(staticBufferProvider_ != nullptr, ERR_NULL_POINTER, "bufferProvider_ is nullptr!");
+    staticBufferProvider_->SetLoopTimes(bufferLoopTimes);
+    return SUCCESS;
+}
+
+int32_t AudioProcessInServer::SetStaticRenderRate(uint32_t renderRate)
+{
+    CHECK_AND_RETURN_RET_LOG(processBuffer_ != nullptr, ERR_INVALID_HANDLE, "process buffer is null.");
+    CHECK_AND_RETURN_RET_LOG(processBuffer_->GetStaticMode(), ERR_INCORRECT_MODE, "not in static Mode");
+    CHECK_AND_RETURN_RET(audioRenderRate_ != static_cast<AudioRendererRate>(renderRate), SUCCESS);
+    audioRenderRate_ = static_cast<AudioRendererRate>(renderRate);
+    CHECK_AND_RETURN_RET_LOG(ProcessAndSetStaticBuffer() == SUCCESS, ERR_OPERATION_FAILED,
+        "ProcessAndSetStaticBuffer fail!");
+    return SUCCESS;
+}
+
+int32_t AudioProcessInServer::ProcessAndSetStaticBuffer()
+{
+    CHECK_AND_RETURN_RET_LOG(staticBufferProvider_ != nullptr && staticBufferProcessor_ != nullptr,
+        ERR_OPERATION_FAILED, "staticBuffer not inited");
+    int32_t ret = staticBufferProcessor_->ProcessBuffer(audioRenderRate_);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "ProcessStaticBuffer fail!");
+    uint8_t *bufferBase = nullptr;
+    size_t bufferSize = 0;
+    ret = staticBufferProcessor_->GetProcessedBuffer(&bufferBase, bufferSize);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "GetProcessedBuffer fail!");
+    staticBufferProvider_->SetProcessedBuffer(&bufferBase, bufferSize);
+    staticBufferProcessor_->SaveProcessBuffer();
+    return SUCCESS;
+}
+
+int32_t AudioProcessInServer::CreateServerBuffer()
+{
+    if (processConfig_.rendererInfo.isStatic) {
+        CHECK_AND_RETURN_RET_LOG(processConfig_.staticBufferInfo.sharedMemory_ != nullptr,
+            ERR_OPERATION_FAILED, "sharedMemory is nullptr");
+        uint32_t byteSizePerFrame = processConfig_.streamInfo.channels *
+            PcmFormatToBits(processConfig_.streamInfo.format);
+        uint32_t totalSizeInFrame = processConfig_.staticBufferInfo.sharedMemory_->GetSize() / byteSizePerFrame;
+
+        processBuffer_ = OHAudioBufferBase::CreateFromRemote(totalSizeInFrame, byteSizePerFrame,
+            AudioBufferHolder::AUDIO_APP_SHARED, processConfig_.staticBufferInfo.sharedMemory_->GetFd());
+        CHECK_AND_RETURN_RET_LOG(processBuffer_ != nullptr, ERR_OPERATION_FAILED, "SetStaticClientBuffer failed!");
+        AUDIO_INFO_LOG("SetStaticBuffer SUCCESS");
+
+        staticBufferProvider_ = AudioStaticBufferProvider::CreateInstance(processConfig_.streamInfo, processBuffer_);
+        CHECK_AND_RETURN_RET_LOG(staticBufferProvider_ != nullptr, ERR_OPERATION_FAILED, "bufferProvider_ is nullptr!");
+        staticBufferProvider_->SetStaticBufferInfo(processConfig_.staticBufferInfo);
+
+        staticBufferProcessor_ = AudioStaticBufferProcessor::CreateInstance(processConfig_.streamInfo, processBuffer_);
+        CHECK_AND_RETURN_RET_LOG(staticBufferProcessor_ != nullptr,
+            ERR_OPERATION_FAILED, "BufferProcessor_ is nullptr!");
+        ProcessAndSetStaticBuffer();
+    } else {
+        // create OHAudioBuffer in server.
+        processBuffer_ = OHAudioBufferBase::CreateFromLocal(totalSizeInframe_, byteSizePerFrame_);
+        CHECK_AND_CALL_FUNC_RETURN_RET(processBuffer_ != nullptr, ERR_OPERATION_FAILED,
+            HILOG_COMM_ERROR("[CreateServerBuffer]Create process buffer failed."));
+
+        CHECK_AND_RETURN_RET_LOG(processBuffer_->GetBufferHolder() == AudioBufferHolder::AUDIO_SERVER_SHARED,
+            ERR_ILLEGAL_STATE, "CreateFromLocal in server failed.");
+        AUDIO_INFO_LOG("Config: totalSizeInframe:%{public}d spanSizeInframe:%{public}d byteSizePerFrame:%{public}d",
+            totalSizeInframe_, spanSizeInframe_, byteSizePerFrame_);
+
+        // we need to clear data buffer to avoid dirty data.
+        int32_t ret = memset_s(processBuffer_->GetDataBase(),
+            processBuffer_->GetDataSize(), 0, processBuffer_->GetDataSize());
+        CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERR_OPERATION_FAILED, "memset process buffer to 0 failed");
+        ret = InitBufferStatus();
+        AUDIO_DEBUG_LOG("clear data buffer, ret:%{public}d", ret);
+    }
+    return SUCCESS;
+}
+
+void AudioProcessInServer::MarkStaticFadeOut(bool isRefresh)
+{
+    CHECK_AND_RETURN(processConfig_.rendererInfo.isStatic);
+    CHECK_AND_RETURN_LOG(staticBufferProvider_ != nullptr, "BufferProvider_ is nullptr");
+
+    if (!staticBufferProvider_->IsLoopEnd()) {
+        staticBufferProvider_->NeedProcessFadeOut();
+    }
+    // Refresh needs to be called after fadeout
+    if (isRefresh || staticBufferProvider_->IsLoopEnd()) {
+        staticBufferProvider_->ResetStaticPlayPosition();
+    }
+}
+
+void AudioProcessInServer::MarkStaticFadeIn()
+{
+    CHECK_AND_RETURN(processConfig_.rendererInfo.isStatic);
+    CHECK_AND_RETURN_LOG(staticBufferProvider_ != nullptr, "BufferProvider_ is nullptr");
+    staticBufferProvider_->NeedProcessFadeIn();
+}
+
+AudioProcessInServerHandler::AudioProcessInServerHandler(IHandler* handler) : handler_(handler) {}
+
+void AudioProcessInServerHandler::OnHandle(uint32_t code, int64_t data)
+{
+    CHECK_AND_RETURN_LOG(handler_ != nullptr, "handler is nullptr");
+    handler_->OnHandle(code, data);
+}
+
+void AudioProcessInServer::InitCallbackHandler()
+{
+    CHECK_AND_RETURN(streamStatusInServer_ != STREAM_RELEASED);
+    std::lock_guard<std::mutex> lock(runnerMutex_);
+    CHECK_AND_RETURN(callbackHandler_ == nullptr);
+    handler_ = std::make_shared<AudioProcessInServerHandler>(this);
+    callbackHandler_ = CallbackHandler::GetInstance(handler_,
+        "OS_AudioCallbackHandler", false);
+}
+
+void AudioProcessInServer::ReleaseCallbackHandler()
+{
+    std::lock_guard<std::mutex> lock(runnerMutex_);
+    CHECK_AND_RETURN(callbackHandler_ != nullptr);
+    callbackHandler_->ReleaseEventRunner();
+    callbackHandler_ = nullptr;
+    handler_ = nullptr;
+}
+
+void AudioProcessInServer::OnHandle(uint32_t code, int64_t data)
+{
+    AUDIO_DEBUG_LOG("On handle event, event code: %{public}d, data: %{public}" PRIu64 "", code, data);
+    switch (code) {
+        case NOTIFY_VOIP_START : {
+#ifdef FEATURE_CALL_MANAGER
+            std::shared_ptr<Telephony::CallManagerClient> callManager =
+                DelayedSingleton<Telephony::CallManagerClient>::GetInstance();
+            CHECK_AND_RETURN_LOG(callManager != nullptr, "get callmanager failed");
+            callManager->Init(TELEPHONY_CALL_MANAGER_SYS_ABILITY_ID);
+            int32_t ret = callManager->NotifyVoIPAudioStreamStart(data);
+            CHECK_AND_RETURN_LOG(ret == SUCCESS, "NotifyVoIPAudioStreamStart failed, ret:%{public}d", ret);
+#endif
+            break;
+        }
+        default :
+            break;
+    }
+}
+
+void AudioProcessInServer::NotifyVoIPStart(SourceType sourceType, int32_t uid)
+{
+    CHECK_AND_RETURN(sourceType == SOURCE_TYPE_VOICE_COMMUNICATION);
+    InitCallbackHandler();
+    std::lock_guard<std::mutex> lock(runnerMutex_);
+    CHECK_AND_RETURN(callbackHandler_ != nullptr);
+    callbackHandler_->SendCallbackEvent(NOTIFY_VOIP_START, uid);
+}
+
+int32_t AudioProcessInServer::ResetStaticPlayPosition()
+{
+    CHECK_AND_RETURN_RET(processConfig_.rendererInfo.isStatic, ERR_ILLEGAL_STATE);
+    CHECK_AND_RETURN_RET_LOG(staticBufferProvider_ != nullptr, ERR_OPERATION_FAILED, "BufferProvider_ is nullptr");
+
+    staticBufferProvider_->NeedProcessFadeOut();
+    staticBufferProvider_->ResetStaticPlayPosition();
+    staticBufferProvider_->NeedProcessFadeIn();
+    return SUCCESS;
 }
 } // namespace AudioStandard
 } // namespace OHOS

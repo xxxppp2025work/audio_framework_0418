@@ -30,6 +30,7 @@ class InputNodeRequestDataCallBack;
 namespace {
 
 static constexpr uint32_t TEST_CACHE_SIZE1 = 882;
+static constexpr uint32_t NEED_DATA_LENGTH = 20;
 
 class AudioSuiteInputNodeTest : public testing::Test {
 public:
@@ -61,14 +62,10 @@ class SuiteInputNodeRequestDataCallBackTest : public AudioSuite::InputNodeReques
 class SuiteInputNodeRequestDataCallBackTestErr : public AudioSuite::InputNodeRequestDataCallBack {
     int32_t OnRequestDataCallBack(void *audioData, int32_t audioDataSize, bool* finished) override
     {
+        (void)audioData;
+        (void)audioDataSize;
+        (void)finished;
         return 0;
-    }
-};
-
-class SuiteNodeReadTapDataCallbackTest : public AudioSuite::SuiteNodeReadTapDataCallback {
-    void OnReadTapDataCallback(void *audioData, int32_t audioDataSize) override
-    {
-        return;
     }
 };
 
@@ -137,8 +134,7 @@ HWTEST_F(AudioSuiteInputNodeTest, AudioSuiteInputNodeGetOutputPort_001, TestSize
     EXPECT_NE(inputNode, nullptr);
     inputNode->Init();
 
-    std::shared_ptr<OutputPort<AudioSuitePcmBuffer*>> outport =
-        inputNode->GetOutputPort();
+    OutputPort<AudioSuitePcmBuffer*>* outport = inputNode->GetOutputPort();
     EXPECT_NE(outport, nullptr);
 }
 
@@ -241,10 +237,12 @@ HWTEST_F(AudioSuiteInputNodeTest, AudioSuiteInputNodeGeneratePushBuffer_001, Tes
     std::shared_ptr<AudioInputNode> inputNode = std::make_shared<AudioInputNode>(audioFormat);
     EXPECT_NE(inputNode, nullptr);
     inputNode->Init();
+    inputNode->outPcmData_.dataByteSize_ = 10;
     inputNode->cachedBuffer_.ResizeBuffer(10);
     std::vector<uint8_t> data(10);
     inputNode->cachedBuffer_.PushData(data.data(), 10);
     auto ret = inputNode->GeneratePushBuffer();
+    ret = inputNode->GeneratePushBuffer();
     EXPECT_EQ(ret, ERROR);
 }
 
@@ -255,13 +253,13 @@ HWTEST_F(AudioSuiteInputNodeTest, AudioSuiteInputNodeDoProcess_001, TestSize.Lev
     EXPECT_NE(inputNode, nullptr);
     inputNode->Init();
 
-    auto ret = inputNode->DoProcess();
+    auto ret = inputNode->DoProcess(NEED_DATA_LENGTH);
     EXPECT_EQ(ret, ERR_WRITE_FAILED);
 
     std::shared_ptr<SuiteInputNodeRequestDataCallBackTest> testCallback =
         std::make_shared<SuiteInputNodeRequestDataCallBackTest>();
     inputNode->SetRequestDataCallback(testCallback);
-    ret = inputNode->DoProcess();
+    ret = inputNode->DoProcess(NEED_DATA_LENGTH);
     EXPECT_EQ(ret, SUCCESS);
 }
 

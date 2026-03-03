@@ -17,24 +17,19 @@
 #endif
 
 #include "audio_suite_env_node.h"
+#include "audio_suite_log.h"
 
 namespace OHOS {
 namespace AudioStandard {
 namespace AudioSuite {
 
 namespace {
-static constexpr AudioSamplingRate ENV_ALGO_SAMPLE_RATE = SAMPLE_RATE_48000;
-static constexpr AudioSampleFormat ENV_ALGO_SAMPLE_FORMAT = SAMPLE_S16LE;
-static constexpr AudioChannel ENV_ALGO_CHANNEL_COUNT = STEREO;
 static constexpr AudioChannelLayout ENV_ALGO_CHANNEL_LAYOUT = CH_LAYOUT_STEREO;
 const std::string setEnvMode = "EnvironmentType";
 }  // namespace
 
 AudioSuiteEnvNode::AudioSuiteEnvNode()
-    : AudioSuiteProcessNode(NODE_TYPE_ENVIRONMENT_EFFECT,
-          AudioFormat{{ENV_ALGO_CHANNEL_LAYOUT, ENV_ALGO_CHANNEL_COUNT}, ENV_ALGO_SAMPLE_FORMAT, ENV_ALGO_SAMPLE_RATE}),
-      outPcmBuffer_(PcmBufferFormat{
-          ENV_ALGO_SAMPLE_RATE, ENV_ALGO_CHANNEL_COUNT, ENV_ALGO_CHANNEL_LAYOUT, ENV_ALGO_SAMPLE_FORMAT})
+    : AudioSuiteProcessNode(NODE_TYPE_ENVIRONMENT_EFFECT)
 {}
 
 AudioSuiteEnvNode::~AudioSuiteEnvNode()
@@ -50,9 +45,24 @@ int32_t AudioSuiteEnvNode::Init()
         AUDIO_ERR_LOG("AudioSuiteEnvNode::Init failed, already inited");
         return ERROR;
     }
-    envAlgoInterfaceImpl_ = std::make_shared<AudioSuiteEnvAlgoInterfaceImpl>(nodeCapability);
-    int32_t ret = envAlgoInterfaceImpl_->Init();
+    
+    if (!isOutputPortInit_) {
+        CHECK_AND_RETURN_RET_LOG(InitOutputStream() == SUCCESS, ERROR, "Init OutPutStream error");
+        isOutputPortInit_ = true;
+    }
+    algoInterface_ =
+        AudioSuiteAlgoInterface::CreateAlgoInterface(AlgoType::AUDIO_NODE_TYPE_ENVIRONMENT_EFFECT, nodeParameter_);
+    CHECK_AND_RETURN_RET_LOG(algoInterface_ != nullptr, ERROR, "Failed to create environment algoInterface");
+    int32_t ret = algoInterface_->Init();
     CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "envAlgoInterfaceImpl Init failed");
+    SetAudioNodeFormat(AudioFormat{{ENV_ALGO_CHANNEL_LAYOUT, nodeParameter_.inChannels},
+        static_cast<AudioSampleFormat>(nodeParameter_.inFormat),
+        static_cast<AudioSamplingRate>(nodeParameter_.inSampleRate)});
+    
+    CHECK_AND_RETURN_RET_LOG(nodeParameter_.inSampleRate != 0, ERROR, "Invalid input SampleRate");
+    nodeNeedDataDuration_ =
+        static_cast<uint64_t>(nodeParameter_.frameLen) * MILLISECONDS_TO_MICROSECONDS / nodeParameter_.inSampleRate;
+
     isInit_ = true;
     AUDIO_INFO_LOG("AudioSuiteEnvNode::Init end");
     return SUCCESS;
@@ -60,9 +70,9 @@ int32_t AudioSuiteEnvNode::Init()
 
 int32_t AudioSuiteEnvNode::DeInit()
 {
-    if (envAlgoInterfaceImpl_ != nullptr) {
-        envAlgoInterfaceImpl_->Deinit();
-        envAlgoInterfaceImpl_ = nullptr;
+    if (algoInterface_ != nullptr) {
+        algoInterface_->Deinit();
+        algoInterface_ = nullptr;
     }
 
     if (isInit_) {
@@ -71,48 +81,6 @@ int32_t AudioSuiteEnvNode::DeInit()
         return SUCCESS;
     }
     return ERROR;
-}
-
-AudioSuitePcmBuffer *AudioSuiteEnvNode::SignalProcess(const std::vector<AudioSuitePcmBuffer *> &inputs)
-{
-    CHECK_AND_RETURN_RET_LOG(!inputs.empty(), nullptr, "AudioSuiteEnvNode SignalProcess inputs is empty");
-    CHECK_AND_RETURN_RET_LOG(inputs[0] != nullptr, nullptr, "AudioSuiteEnvNode SignalProcess inputs[0] is nullptr");
-    CHECK_AND_RETURN_RET_LOG(inputs[0]->IsSameFormat(GetAudioNodeInPcmFormat()), nullptr, "Invalid inputs format");
-
-    tmpin_[0] = inputs[0]->GetPcmData();
-    tmpout_[0] = outPcmBuffer_.GetPcmData();
-    CHECK_AND_RETURN_RET_LOG(envAlgoInterfaceImpl_ != nullptr, nullptr, "envAlgoInterfaceImpl_ is nullptr");
-    int32_t ret = envAlgoInterfaceImpl_->Apply(tmpin_, tmpout_);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, nullptr, "AudioSuiteEnvNode SignalProcess Apply failed");
-
-    return &outPcmBuffer_;
-}
-
-int32_t AudioSuiteEnvNode::SetOptions(std::string name, std::string value)
-{
-    AUDIO_INFO_LOG("AudioSuiteEnvNode::SetOptions Enter");
-    CHECK_AND_RETURN_RET_LOG(name == setEnvMode, ERROR, "SetOptions Unknow Type %{public}s", name.c_str());
-    CHECK_AND_RETURN_RET_LOG(envAlgoInterfaceImpl_ != nullptr, ERROR, "envAlgoInterfaceImpl_ is nullptr");
-    
-    paraName_ = name;
-    paraValue_ = value;
-    
-    int32_t ret = envAlgoInterfaceImpl_->SetParameter(name, value);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "SetParameter failed");
-    AUDIO_INFO_LOG("SetOptions SUCCESS");
-    return SUCCESS;
-}
-
-int32_t AudioSuiteEnvNode::GetOptions(std::string name, std::string &value)
-{
-    AUDIO_INFO_LOG("AudioSuiteEnvNode::GetOptions Enter");
-    CHECK_AND_RETURN_RET_LOG(name == setEnvMode, ERROR, "GetOptions Unknow Type %{public}s", name.c_str());
-    CHECK_AND_RETURN_RET_LOG(envAlgoInterfaceImpl_ != nullptr, ERROR, "envAlgoInterfaceImpl_ is nullptr");
-    
-    int32_t ret = envAlgoInterfaceImpl_->GetParameter(name, value);
-    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ERROR, "GetParameter failed");
-    AUDIO_INFO_LOG("GetOptions SUCCESS");
-    return SUCCESS;
 }
 
 }  // namespace AudioSuite

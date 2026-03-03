@@ -16,9 +16,9 @@
 #ifndef AUDIO_SUITE_AISS_ALGO_INTERFACE_IMPL_H
 #define AUDIO_SUITE_AISS_ALGO_INTERFACE_IMPL_H
 
-#include "audio_log.h"
 #include "audio_effect.h"
 #include "audio_errors.h"
+#include "audio_suite_pcm_buffer.h"
 #include "audio_suite_algo_interface.h"
 
 namespace OHOS {
@@ -27,13 +27,9 @@ namespace AudioSuite {
 
 class AudioSuiteAissAlgoInterfaceImpl : public AudioSuiteAlgoInterface {
 public:
-    explicit AudioSuiteAissAlgoInterfaceImpl(NodeCapability &nc);
+    explicit AudioSuiteAissAlgoInterfaceImpl(NodeParameter &nc);
 
-    ~AudioSuiteAissAlgoInterfaceImpl()
-    {
-        int32_t ret = Deinit();
-        CHECK_AND_RETURN_LOG(ret == SUCCESS, "AudioSuiteAissAlgoInterfaceImpl Deinit failed");
-    }
+    ~AudioSuiteAissAlgoInterfaceImpl();
 
     int32_t Init() override;
 
@@ -66,6 +62,10 @@ private:
     AudioBuffer inAudioBuffer_;
 
     AudioBuffer outAudioBuffer_;
+
+    AudioSuiteLibraryManager algoLibrary_;
+
+    AudioSuitePcmBuffer outputPcmbuffer_;
 };
 
 } // namespace AudioSuite

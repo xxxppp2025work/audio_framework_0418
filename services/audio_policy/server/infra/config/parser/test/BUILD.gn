@@ -67,7 +67,7 @@ ohos_unittest("audio_focus_parser_unit_test") {
     "c_utils:utils",
     "data_share:datashare_common",
     "data_share:datashare_consumer",
-    "drivers_interface_audio:libaudio_proxy_5.0",
+    "drivers_interface_audio:libaudio_proxy_6.0",
     "googletest:gmock",
     "hilog:libhilog",
     "init:libbegetutil",
@@ -120,7 +120,7 @@ ohos_unittest("audio_concurrency_parser_unit_test") {
     "c_utils:utils",
     "data_share:datashare_common",
     "data_share:datashare_consumer",
-    "drivers_interface_audio:libaudio_proxy_5.0",
+    "drivers_interface_audio:libaudio_proxy_6.0",
     "googletest:gmock",
     "hilog:libhilog",
     "init:libbegetutil",
@@ -175,7 +175,7 @@ ohos_unittest("audio_tone_parser_test") {
     "c_utils:utils",
     "data_share:datashare_common",
     "data_share:datashare_consumer",
-    "drivers_interface_audio:libaudio_proxy_5.0",
+    "drivers_interface_audio:libaudio_proxy_6.0",
     "googletest:gmock",
     "hilog:libhilog",
     "init:libbegetutil",
@@ -214,12 +214,10 @@ ohos_unittest("audio_volume_parser_unit_test") {
   cflags_cc += [ "-fno-access-control" ]
 
   sanitize = {
+    blocklist = "${audio_framework_root}/cfi_blocklist.txt"
     cfi = true
     cfi_cross_dso = true
-    boundary_sanitize = true
     debug = false
-    integer_overflow = true
-    ubsan = true
   }
 
   external_deps = [
@@ -227,7 +225,7 @@ ohos_unittest("audio_volume_parser_unit_test") {
     "c_utils:utils",
     "data_share:datashare_common",
     "data_share:datashare_consumer",
-    "drivers_interface_audio:libaudio_proxy_5.0",
+    "drivers_interface_audio:libaudio_proxy_6.0",
     "googletest:gmock",
     "hilog:libhilog",
     "init:libbegetutil",
@@ -278,7 +276,7 @@ ohos_unittest("audio_source_strategy_parser_unit_test") {
     "c_utils:utils",
     "data_share:datashare_common",
     "data_share:datashare_consumer",
-    "drivers_interface_audio:libaudio_proxy_5.0",
+    "drivers_interface_audio:libaudio_proxy_6.0",
     "googletest:gmock",
     "hilog:libhilog",
     "init:libbegetutil",
@@ -330,7 +328,7 @@ ohos_unittest("audio_policy_global_parser_unit_test") {
     "c_utils:utils",
     "data_share:datashare_common",
     "data_share:datashare_consumer",
-    "drivers_interface_audio:libaudio_proxy_5.0",
+    "drivers_interface_audio:libaudio_proxy_6.0",
     "googletest:gmock",
     "hilog:libhilog",
     "init:libbegetutil",

@@ -26,7 +26,9 @@ public:
     AudioMuteFactorManager(const AudioMuteFactorManager&) = delete;
     AudioMuteFactorManager& operator=(const AudioMuteFactorManager&) = delete;
 
-    bool GetMdmMuteStatus() const;
+    bool IsMdmMuted() const;
+
+    float GetMdmMuteStatus() const;
 
     void SetMdmMuteStatus(const bool mdmMute);
 

@@ -64,8 +64,8 @@ void AudioBackgroundManager::SubscribeBackgroundTask()
     }
 }
 
-bool AudioBackgroundManager::IsAllowedPlayback(const int32_t &uid, const int32_t &pid,
-    int32_t streamUsage, bool &silentControl)
+bool AudioBackgroundManager::IsAllowedPlayback(const int32_t &uid, const int32_t &pid, const uint32_t sessionId,
+    StreamUsage streamUsage, bool &silentControl)
 {
     std::lock_guard<std::mutex> lock(appStatesMapMutex_);
     if (!FindKeyInMap(pid)) {
@@ -78,25 +78,23 @@ bool AudioBackgroundManager::IsAllowedPlayback(const int32_t &uid, const int32_t
     AUDIO_INFO_LOG("appStatesMap_ start pid: %{public}d with hasSession: %{public}d, isBack: %{public}d, "
         "hasBackgroundTask: %{public}d, isFreeze: %{public}d, isSystem: %{public}d", pid, appState.hasSession,
         appState.isBack, appState.hasBackTask, appState.isFreeze, appState.isSystem);
-    if (appState.isBack && !appState.isSystem) {
-        bool mute = appState.hasBackTask ? false : (appState.isBinder ? true : false);
-        if (!appState.hasSession) {
-            bool mediaUsage = std::count(BACKGROUND_MUTE_STREAM_USAGE.begin(), BACKGROUND_MUTE_STREAM_USAGE.end(),
-                streamUsage) != 0;
-            if (mediaUsage) {
-                HandleSessionStateChange(uid, pid, silentControl);
-            } else {
-                silentControl = mute;
-                streamCollector_.HandleStartStreamMuteState(uid, pid, mute, true);
-            }
-        } else {
-            silentControl = mute;
-            streamCollector_.HandleStartStreamMuteState(uid, pid, mute, false);
-        }
-    } else {
-        silentControl = false;
-        streamCollector_.HandleStartStreamMuteState(uid, pid, false, false);
+    StartStreamInfo startStreamInfo = {uid, pid, sessionId};
+    if (!(appState.isBack && !appState.isSystem)) {
+        streamCollector_.HandleStartStreamMuteState(startStreamInfo, false, false, silentControl);
+        return true;
     }
+    bool mute = appState.hasBackTask ? false : (appState.isBinder ? true : false);
+    if (appState.hasSession) {
+        streamCollector_.HandleStartStreamMuteState(startStreamInfo, mute, false, silentControl);
+        return true;
+    }
+    bool mediaUsage = std::count(BACKGROUND_MUTE_STREAM_USAGE.begin(), BACKGROUND_MUTE_STREAM_USAGE.end(),
+        streamUsage) != 0;
+    if (!mediaUsage) {
+        streamCollector_.HandleStartStreamMuteState(startStreamInfo, mute, true, silentControl);
+        return true;
+    }
+    HandleSessionStateChange(uid, pid, silentControl);
     return true;
 }
 
@@ -146,13 +144,7 @@ void AudioBackgroundManager::NotifyAppStateChange(const int32_t uid, const int32
 void AudioBackgroundManager::NotifyBackgroundTaskStateChange(const int32_t uid, const int32_t pid, bool hasBackgroundTask)
 {
     std::lock_guard<std::mutex> lock(appStatesMapMutex_);
-    if (!FindKeyInMap(pid)) {
-        AppState appState;
-        appState.hasBackTask = hasBackgroundTask;
-        appState.isSystem = CheckoutSystemAppUtil::CheckoutSystemApp(uid);
-        InsertIntoAppStatesMap(pid, uid, appState);
-        WriteAppStateChangeSysEvent(pid, appStatesMap_[pid], true);
-    } else {
+    if (FindKeyInMap(pid)) {
         AppState &appState = appStatesMap_[pid];
         CHECK_AND_RETURN(appState.hasBackTask != hasBackgroundTask);
         appState.hasBackTask = hasBackgroundTask;
@@ -162,20 +154,20 @@ void AudioBackgroundManager::NotifyBackgroundTaskStateChange(const int32_t uid, 
         if (appState.hasBackTask && !appState.isFreeze) {
             streamCollector_.HandleBackTaskStateChange(uid, appState.hasSession);
         }
-        WriteAppStateChangeSysEvent(pid, appStatesMap_[pid], true);
+        WriteBackTaskChangeSysEvent(pid, hasBackgroundTask, true);
+        return;
     }
+    AppState appState;
+    appState.hasBackTask = hasBackgroundTask;
+    appState.isSystem = CheckoutSystemAppUtil::CheckoutSystemApp(uid);
+    InsertIntoAppStatesMap(pid, uid, appState);
+    WriteBackTaskChangeSysEvent(pid, hasBackgroundTask, true);
 }
 
 int32_t AudioBackgroundManager::NotifySessionStateChange(const int32_t uid, const int32_t pid, const bool hasSession)
 {
     std::lock_guard<std::mutex> lock(appStatesMapMutex_);
-    if (!FindKeyInMap(pid)) {
-        AppState appState;
-        appState.hasSession = hasSession;
-        appState.isSystem = CheckoutSystemAppUtil::CheckoutSystemApp(uid);
-        InsertIntoAppStatesMap(pid, uid, appState);
-        WriteAppStateChangeSysEvent(pid, appStatesMap_[pid], true);
-    } else {
+    if (FindKeyInMap(pid)) {
         AppState &appState = appStatesMap_[pid];
         CHECK_AND_RETURN_RET(appState.hasSession != hasSession, SUCCESS);
         appState.hasSession = hasSession;
@@ -184,8 +176,14 @@ int32_t AudioBackgroundManager::NotifySessionStateChange(const int32_t uid, cons
             appState.isBack, appState.hasBackTask, appState.isFreeze, appState.isSystem);
         bool notifyMute = false;
         HandleSessionStateChange(uid, pid, notifyMute);
-        WriteAppStateChangeSysEvent(pid, appStatesMap_[pid], true);
+        WriteAvSessionChangeSysEvent(pid, hasSession, true);
+        return SUCCESS;
     }
+    AppState appState;
+    appState.hasSession = hasSession;
+    appState.isSystem = CheckoutSystemAppUtil::CheckoutSystemApp(uid);
+    InsertIntoAppStatesMap(pid, uid, appState);
+    WriteAvSessionChangeSysEvent(pid, hasSession, true);
     return SUCCESS;
 }
 
@@ -242,31 +240,37 @@ int32_t AudioBackgroundManager::ResetAllProxy()
 void AudioBackgroundManager::HandleFreezeStateChange(const int32_t pid, bool isFreeze)
 {
     AppState& appState = appStatesMap_[pid];
-    if (isFreeze && !appState.isSystem) {
-        if (!appState.hasBackTask) {
-            streamCollector_.HandleFreezeStateChange(pid, true, appState.hasSession);
-        }
-    } else {
+    if (!(isFreeze && !appState.isSystem)) {
         if (appState.hasBackTask) {
             streamCollector_.HandleFreezeStateChange(pid, false, appState.hasSession);
         }
+        return;
+    }
+    if (!appState.hasBackTask) {
+        streamCollector_.HandleFreezeStateChange(pid, true, appState.hasSession);
     }
 }
 
-void AudioBackgroundManager::WriteAppStateChangeSysEvent(int32_t pid, AppState appState, bool isAdd)
+void AudioBackgroundManager::WriteAvSessionChangeSysEvent(int32_t pid, bool hasSession, bool isAdd)
 {
-    AUDIO_INFO_LOG("pid %{public}d is add %{public}d, isFreeze %{public}d, isBack %{public}d, hasSession %{public}d,"
-        "hasBackTask %{public}d, isBinder %{public}d", pid, isAdd, appState.isFreeze, appState.isBack,
-        appState.hasSession, appState.hasBackTask, appState.isBinder);
+    AUDIO_INFO_LOG("pid: %{public}d with hasSession: %{public}d, isAdd: %{public}d", pid, hasSession, isAdd);
     std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
-        Media::MediaMonitor::ModuleId::AUDIO, Media::MediaMonitor::APP_BACKGROUND_STATE,
+        Media::MediaMonitor::ModuleId::AUDIO, Media::MediaMonitor::APP_SESSION_STATE,
         Media::MediaMonitor::BEHAVIOR_EVENT);
     bean->Add("PID", static_cast<int32_t>(pid));
-    bean->Add("IS_FREEZE", static_cast<int32_t>(appState.isFreeze));
-    bean->Add("IS_BACK", static_cast<int32_t>(appState.isBack));
-    bean->Add("HAS_SESSION", static_cast<int32_t>(appState.hasSession));
-    bean->Add("HAS_BACK_TASK", static_cast<int32_t>(appState.hasBackTask));
-    bean->Add("IS_BINDER", static_cast<int32_t>(appState.isBinder));
+    bean->Add("HAS_SESSION", static_cast<int32_t>(hasSession));
+    bean->Add("IS_ADD", isAdd);
+    Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
+}
+
+void AudioBackgroundManager::WriteBackTaskChangeSysEvent(int32_t pid, bool hasBackTask, bool isAdd)
+{
+    AUDIO_INFO_LOG("pid: %{public}d with hasBackTask: %{public}d, isAdd: %{public}d", pid, hasBackTask, isAdd);
+    std::shared_ptr<Media::MediaMonitor::EventBean> bean = std::make_shared<Media::MediaMonitor::EventBean>(
+        Media::MediaMonitor::ModuleId::AUDIO, Media::MediaMonitor::APP_BACKTASK_STATE,
+        Media::MediaMonitor::BEHAVIOR_EVENT);
+    bean->Add("PID", static_cast<int32_t>(pid));
+    bean->Add("HAS_BACK_TASK", static_cast<int32_t>(hasBackTask));
     bean->Add("IS_ADD", isAdd);
     Media::MediaMonitor::MediaMonitorManager::GetInstance().WriteLogMsg(bean);
 }
@@ -292,27 +296,37 @@ void AudioBackgroundManager::InsertIntoAppStatesMap(int32_t pid, int32_t uid, Ap
         appState.isBack, appState.hasBackTask, appState.isFreeze, appState.isSystem);
 }
 
-void AudioBackgroundManager::RecoryAppState()
+void AudioBackgroundManager::RecoveryAppState()
 {
     std::lock_guard<std::mutex> lock(appStatesMapMutex_);
     AUDIO_INFO_LOG("Start recovery app state.");
-    std::map<int32_t, std::shared_ptr<Media::MediaMonitor::MonitorAppStateInfo>> appStateMap;
-    Media::MediaMonitor::MediaMonitorManager::GetInstance().GetAudioAppStateMsg(appStateMap);
-    if (appStateMap.size() == 0) {
-        AUDIO_INFO_LOG("the length of appStateMap is 0 and does not need to recory");
-    } else {
-        for (auto &appStateInfo : appStateMap) {
-            std::shared_ptr<Media::MediaMonitor::MonitorAppStateInfo> info = appStateInfo.second;
+    std::map<int32_t, bool> appSessionMap;
+    Media::MediaMonitor::MediaMonitorManager::GetInstance().GetAudioAppSessionMsg(appSessionMap);
+    for (auto &appSession : appSessionMap) {
+        if (!FindKeyInMap(appSession.first)) {
             AppState appState;
-            appState.isFreeze = info->isFreeze_;
-            appState.isBack = info->isBack_;
-            appState.hasSession = info->hasSession_;
-            appState.hasBackTask = info->hasBackTask_;
-            appState.isBinder = info->isBinder_;
-            appStatesMap_.emplace(appStateInfo.first, appState);
-            AUDIO_INFO_LOG("pid %{public}d, isFreeze %{public}d, isBack %{public}d,"
-                "hasSession %{public}d, hasBackTask %{public}d, isBinder %{public}d", appStateInfo.first,
-                appState.isFreeze, appState.isBack, appState.hasSession, appState.hasBackTask, appState.isBinder);
+            appState.hasSession = appSession.second;
+            InsertIntoAppStatesMapWithoutUid(appSession.first, appState);
+        } else {
+            AppState &appState = appStatesMap_[appSession.first];
+            appState.hasSession = appSession.second;
+            AUDIO_INFO_LOG("appStatesMap_ change pid: %{public}d with hasSession: %{public}d",
+                appSession.first, appState.hasSession);
+        }
+    }
+
+    std::map<int32_t, bool> appBackTaskMap;
+    Media::MediaMonitor::MediaMonitorManager::GetInstance().GetAudioAppBackTaskMsg(appBackTaskMap);
+    for (auto &appBackTask : appBackTaskMap) {
+        if (!FindKeyInMap(appBackTask.first)) {
+            AppState appState;
+            appState.hasBackTask = appBackTask.second;
+            InsertIntoAppStatesMapWithoutUid(appBackTask.first, appState);
+        } else {
+            AppState &appState = appStatesMap_[appBackTask.first];
+            appState.hasBackTask = appBackTask.second;
+            AUDIO_INFO_LOG("appStatesMap_ change pid: %{public}d with hasBackTask: %{public}d",
+                appBackTask.first, appState.hasBackTask);
         }
     }
 }
@@ -320,10 +334,10 @@ void AudioBackgroundManager::RecoryAppState()
 void AudioBackgroundManager::DeleteFromMap(int32_t pid)
 {
     if (FindKeyInMap(pid)) {
-        std::lock_guard<std::mutex> lock(appStatesMapMutex_);
         AppState appState = appStatesMap_[pid];
         appStatesMap_.erase(pid);
-        WriteAppStateChangeSysEvent(pid, appState, false);
+        WriteAvSessionChangeSysEvent(pid, appState.hasSession, false);
+        WriteBackTaskChangeSysEvent(pid, appState.hasBackTask, false);
         AUDIO_INFO_LOG("Delete pid: %{public}d success.", pid);
     } else {
         AUDIO_DEBUG_LOG("Delete pid: %{public}d failed. It does nt exist", pid);
@@ -334,5 +348,15 @@ bool AudioBackgroundManager::FindKeyInMap(int32_t pid)
 {
     return appStatesMap_.find(pid) != appStatesMap_.end();
 }
+
+bool AudioBackgroundManager::IsAppInBackState(int32_t pid)
+{
+    std::lock_guard<std::mutex> lock(appStatesMapMutex_);
+    auto appStateIt = appStatesMap_.find(pid);
+    if (appStateIt != appStatesMap_.end()) {
+        return appStateIt->second.isBack;
+    }
+    return true;
 }
-}
+} // namespace AudioStandard
+} // namespace OHOS

@@ -45,6 +45,8 @@ public:
         AudioRendererOptions const &options);
     static int32_t GetCapturerInfo(OHOS::AudioStandard::AudioCapturerInfo &audioCapturerInfo,
         AudioCapturerInfo const &in);
+    static int32_t GetPreferredInputDevice(OHOS::AudioStandard::AudioCapturerOptions *opts,
+        AudioCapturerOptions const &options);
     static int32_t GetCapturerOptions(OHOS::AudioStandard::AudioCapturerOptions *opts,
         AudioCapturerOptions const &options);
     static int32_t GetRendererOptions(OHOS::AudioStandard::AudioRendererOptions *opts,
@@ -108,6 +110,8 @@ public:
     static AudioChannel ToTaiheAudioChannel(OHOS::AudioStandard::AudioChannel audioChannel);
     static AudioSampleFormat ToTaiheAudioSampleFormat(OHOS::AudioStandard::AudioSampleFormat audioSampleFormat);
     static AudioStreamInfo ToTaiheAudioStreamInfo(std::shared_ptr<OHOS::AudioStandard::AudioStreamInfo> &src);
+    static taihe::array<AudioStreamInfo> ToTaiheAudioStreamInfosArray(
+        const std::list<OHOS::AudioStandard::AudioStreamInfo> &audioStreamInfos);
     static AudioTimestampInfo ToTaiheAudioTimestampInfo(OHOS::AudioStandard::Timestamp &src);
     static AudioRendererChangeInfo ToTaiheAudioRendererChangeInfo(
         const std::shared_ptr<OHOS::AudioStandard::AudioRendererChangeInfo> &src);
@@ -123,6 +127,9 @@ public:
     static AudioSessionDeactivatedEvent ToTaiheSessionDeactivatedEvent(
         const OHOS::AudioStandard::AudioSessionDeactiveEvent &audioSessionDeactiveEvent);
     static bool IsSameRef(std::shared_ptr<uintptr_t> src, std::shared_ptr<uintptr_t> dst);
+    static AudioDeviceDescriptor MakeEmptyDeviceDescriptor();
+    static CurrentInputDeviceChangedEvent SetValueCurrentInputDeviceChangedEvent(
+        const OHOS::AudioStandard::CurrentInputDeviceChangedEvent &event);
 
     template<typename E>
     static std::shared_ptr<uintptr_t> TypeCallback(callback_view<void(E)> callback)

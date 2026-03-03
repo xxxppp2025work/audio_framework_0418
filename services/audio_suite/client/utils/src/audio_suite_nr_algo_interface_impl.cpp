@@ -28,13 +28,13 @@ namespace OHOS {
 namespace AudioStandard {
 namespace AudioSuite {
 
-AudioSuiteNrAlgoInterfaceImpl::AudioSuiteNrAlgoInterfaceImpl(NodeCapability &nc)
+AudioSuiteNrAlgoInterfaceImpl::AudioSuiteNrAlgoInterfaceImpl(NodeParameter &nc)
     : algoDefaultConfig_{AUDIO_AINR_PCM_SAMPLERATE_16K,
-          AUDIO_AINR_PCM_CHANNEL_NUM,
-          AUDIO_AINR_PCM_16K_FRAME_LEN,
+          nc.inChannels,
+          nc.frameLen,
           AUDIO_AINR_PCM_16_BIT}
 {
-    nodeCapability = nc;
+    nodeParameter_ = nc;
     AUDIO_INFO_LOG("AudioSuiteNrAlgoInterfaceImpl::AudioSuiteNrAlgoInterfaceImpl()");
 }
 
@@ -49,10 +49,9 @@ int32_t AudioSuiteNrAlgoInterfaceImpl::Init()
     AUDIO_INFO_LOG("start init ainr algorithm");
 
     // load algorithm so
-    std::string soPath = nodeCapability.soPath + nodeCapability.soName;
-    libHandle_ = dlopen(soPath.c_str(), RTLD_LAZY | RTLD_GLOBAL);
-    CHECK_AND_RETURN_RET_LOG(libHandle_ != nullptr, ERROR, "dlopen algo: %{private}s so fail, error: %{public}s",
-        soPath.c_str(), dlerror());
+    std::string soPath = nodeParameter_.soPath + nodeParameter_.soName;
+    libHandle_ = algoLibrary_.LoadLibrary(soPath);
+    CHECK_AND_RETURN_RET_LOG(libHandle_ != nullptr, ERROR, "LoadLibrary failed with path: %{private}s", soPath.c_str());
 
     // load functions in ainr algorithm so
     algoApi_.getVersion = reinterpret_cast<FunAudioAinrGetVersion>(dlsym(libHandle_, "AudioAinrGetVersion"));
@@ -122,7 +121,8 @@ int32_t AudioSuiteNrAlgoInterfaceImpl::Apply(std::vector<uint8_t *> &audioInputs
     audioData.dataOut = reinterpret_cast<int16_t *>(audioOutputs[0]);
 
     int32_t ret = algoApi_.applyAlgo(algoHandle_.get(), &audioData);
-    CHECK_AND_RETURN_RET_LOG(ret == AUDIO_AINR_EOK, ret, "Apply ainr algorithm fail, ret: %{public}d", ret);
+    CHECK_AND_CALL_FUNC_RETURN_RET(ret == AUDIO_AINR_EOK, ret,
+        HILOG_COMM_ERROR("[Apply]NoiseReduction algo apply failed, return error is %{public}d", ret));
 
     return SUCCESS;
 }

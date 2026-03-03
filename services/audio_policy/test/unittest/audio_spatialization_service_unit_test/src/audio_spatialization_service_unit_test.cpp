@@ -14,11 +14,11 @@
  */
 
 #include "audio_spatialization_service_unit_test.h"
+#include "audio_setting_provider.h"
 #include "audio_errors.h"
 #include "iservice_registry.h"
 #include "system_ability_definition.h"
 #include "standard_spatialization_state_change_listener_proxy.h"
-#include <openssl/sha.h>
 #include <thread>
 #include <string>
 #include <memory>
@@ -62,6 +62,7 @@ static uint32_t PackSpatializationState(AudioSpatializationState state)
 HWTEST_F(AudioSpatializationServiceUnitTest, AudioSpatializationService_001, TestSize.Level1)
 {
     AudioSpatializationService service;
+    std::shared_ptr<AudioDeviceDescriptor> selectedAudioDevice = std::make_shared<AudioDeviceDescriptor>();
      // Test case 1: Update with a new device
     std::string newMacAddress = "00:11:22:33:44:55";
     service.UpdateCurrentDevice(newMacAddress);
@@ -78,6 +79,7 @@ HWTEST_F(AudioSpatializationServiceUnitTest, AudioSpatializationService_001, Tes
 
     // Test case 4: Update with a new device that has spatial capabilities
     std::string spatialDeviceAddress = "AA:BB:CC:DD:EE:FF";
+    selectedAudioDevice->macAddress_ = spatialDeviceAddress;
     service.addressToSpatialDeviceStateMap_[service.GetSha256EncryptAddress(spatialDeviceAddress)] = {
         spatialDeviceAddress,  // address
         true,                  // isSpatializationSupported
@@ -167,34 +169,25 @@ HWTEST_F(AudioSpatializationServiceUnitTest, AudioSpatializationService_003, Tes
 
         auto encryptedDevice = service.GetSha256EncryptAddress(device);
         EXPECT_EQ(service.addressToDeviceSpatialInfoMap_[encryptedDevice], info);
-        EXPECT_EQ(service.addressToDeviceIDMap_[encryptedDevice], i);
     }
 
     EXPECT_EQ(service.addressToDeviceSpatialInfoMap_.size(), AudioSpatializationService::MAX_DEVICE_NUM);
-    EXPECT_EQ(service.addressToDeviceIDMap_.size(), AudioSpatializationService::MAX_DEVICE_NUM);
     // Test updating existing devices
     service.UpdateDeviceSpatialMapInfo("device5", "updated_info5");
     auto encryptedDevice5 = service.GetSha256EncryptAddress("device5");
     EXPECT_EQ(service.addressToDeviceSpatialInfoMap_[encryptedDevice5], "updated_info5");
-    EXPECT_EQ(service.addressToDeviceIDMap_[encryptedDevice5], 5);
     // Test adding more than the maximum number of devices
     service.UpdateDeviceSpatialMapInfo("device11", "info11");
     EXPECT_EQ(service.addressToDeviceSpatialInfoMap_.size(), AudioSpatializationService::MAX_DEVICE_NUM);
-    EXPECT_NE(service.addressToDeviceIDMap_.size(), AudioSpatializationService::MAX_DEVICE_NUM);
     auto encryptedDevice1 = service.GetSha256EncryptAddress("device1");
     auto encryptedDevice11 = service.GetSha256EncryptAddress("device11");
     // Verify that the oldest device is removed
     EXPECT_NE(service.addressToDeviceSpatialInfoMap_.count(encryptedDevice1), 0);
-    EXPECT_NE(service.addressToDeviceIDMap_.count(encryptedDevice1), 0);
     // Verify that the new device is added correctly
     EXPECT_EQ(service.addressToDeviceSpatialInfoMap_.count(encryptedDevice11), 1);
-    EXPECT_EQ(service.addressToDeviceIDMap_.count(encryptedDevice11), 1);
-    // Verify that the new device inherits the ID of the removed device
-    EXPECT_NE(service.addressToDeviceIDMap_[encryptedDevice11], 1);
     // Verify that the other device information remains the same
     auto encryptedDevice10 = service.GetSha256EncryptAddress("device10");
     EXPECT_EQ(service.addressToDeviceSpatialInfoMap_[encryptedDevice10], "info10");
-    EXPECT_EQ(service.addressToDeviceIDMap_[encryptedDevice10], 10);
 }
 
 /**
@@ -207,7 +200,7 @@ HWTEST_F(AudioSpatializationServiceUnitTest, AudioSpatializationService_004, Tes
     AudioSpatializationState testState = {true, false};
     service.spatializationStateFlag_ = testState;
 
-    service.WriteSpatializationStateToDb(AudioSpatializationService::WRITE_SPATIALIZATION_STATE, "");
+    service.WriteSpatializationStateToDb(AudioSpatializationService::WRITE_SPATIALIZATION_STATE);
 
     int32_t savedState;
     AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID).GetIntValue(SPATIALIZATION_STATE_SETTINGKEY, savedState);
@@ -230,7 +223,7 @@ HWTEST_F(AudioSpatializationServiceUnitTest, AudioSpatializationService_005, Tes
     AudioSpatializationSceneType testScene = SPATIALIZATION_SCENE_TYPE_DEFAULT;
     service.spatializationSceneType_ = testScene;
 
-    service.WriteSpatializationStateToDb(AudioSpatializationService::WRITE_SPATIALIZATION_SCENE, "");
+    service.WriteSpatializationStateToDb(AudioSpatializationService::WRITE_SPATIALIZATION_SCENE);
     int32_t savedScene;
     AudioSettingProvider &settingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
     settingProvider.GetIntValue(SPATIALIZATION_SCENE_SETTINGKEY, savedScene);
@@ -241,24 +234,22 @@ HWTEST_F(AudioSpatializationServiceUnitTest, AudioSpatializationService_005, Tes
 /**
 * @tc.name  : Test AudioSocketThread.
 * @tc.number: AudioSpatializationService_006
-* @tc.desc  : Test WriteSpatializationStateToDb_WRITE_DEVICESPATIAL_INFO
+* @tc.desc  : Test WriteSpatializationStateToDb_WRITE_ALLDEVICESPATIAL_INFO
 */
 HWTEST_F(AudioSpatializationServiceUnitTest, AudioSpatializationService_006, TestSize.Level1)
 {
     std::string testAddress = "test_address";
     std::string encryptedAddress = service.GetSha256EncryptAddress(testAddress);
-    uint32_t testDeviceId = 1;
     std::string testDeviceInfo = "test_device_info";
-    service.addressToDeviceIDMap_[encryptedAddress] = testDeviceId;
+    service.addressToDeviceSpatialInfoMap_.clear();
     service.addressToDeviceSpatialInfoMap_[encryptedAddress] = testDeviceInfo;
     service.preSettingSpatialAddress_ = testAddress;
 
-    service.WriteSpatializationStateToDb(AudioSpatializationService::WRITE_DEVICESPATIAL_INFO, testAddress);
+    service.WriteSpatializationStateToDb(AudioSpatializationService::WRITE_ALLDEVICESPATIAL_INFO);
 
     std::string savedDeviceInfo;
     AudioSettingProvider &settingProvider = AudioSettingProvider::GetInstance(AUDIO_POLICY_SERVICE_ID);
-    ErrCode ret = settingProvider.GetStringValue(
-        SPATIALIZATION_STATE_SETTINGKEY + "_device" + std::to_string(testDeviceId), savedDeviceInfo);
+    ErrCode ret = settingProvider.GetStringValue(SPATIALIZATION_STATE_SETTINGKEY + "_device", savedDeviceInfo);
     EXPECT_NE(ret, SUCCESS);
     EXPECT_NE(savedDeviceInfo, testDeviceInfo);
 
@@ -342,6 +333,7 @@ HWTEST_F(AudioSpatializationServiceUnitTest, AudioSpatializationService_010, Tes
 HWTEST_F(AudioSpatializationServiceUnitTest, AudioSpatializationService_011, TestSize.Level1)
 {
     AudioSpatializationService spatializationService;
+    std::shared_ptr<AudioDeviceDescriptor> selectedAudioDevice = std::make_shared<AudioDeviceDescriptor>();
      // Test empty addresses
     spatializationService.UpdateCurrentDevice("");
     EXPECT_EQ(spatializationService.currentDeviceAddress_, "");
@@ -863,8 +855,13 @@ HWTEST_F(AudioSpatializationServiceUnitTest, AudioSpatializationService_038, Tes
     ptrAudioSpatializationService->preSettingSpatialAddress_ = "NO_PREVIOUS_SET_DEVICE";
     ptrAudioSpatializationService->spatializationEnabledReal_ = true;
     ptrAudioSpatializationService->headTrackingEnabledReal_ = true;
+    ptrAudioSpatializationService->adaptiveSpatialRenderingEnabledReal_ = true;
 
     auto result = ptrAudioSpatializationService->UpdateSpatializationStateReal(outputDeviceChange, preDeviceAddress);
+    EXPECT_EQ(result, SUCCESS);
+
+    ptrAudioSpatializationService->adaptiveSpatialRenderingEnabledReal_ = false;
+    result = ptrAudioSpatializationService->UpdateSpatializationStateReal(outputDeviceChange, preDeviceAddress);
     EXPECT_EQ(result, SUCCESS);
 }
 
@@ -905,8 +902,13 @@ HWTEST_F(AudioSpatializationServiceUnitTest, AudioSpatializationService_040, Tes
     ptrAudioSpatializationService->preSettingSpatialAddress_ = "NO_PREVIOUS_SET_DEVICE";
     ptrAudioSpatializationService->spatializationEnabledReal_ = false;
     ptrAudioSpatializationService->headTrackingEnabledReal_ = false;
+    ptrAudioSpatializationService->adaptiveSpatialRenderingEnabledReal_ = false;
 
     auto result = ptrAudioSpatializationService->UpdateSpatializationStateReal(outputDeviceChange, preDeviceAddress);
+    EXPECT_EQ(result, SUCCESS);
+
+    ptrAudioSpatializationService->adaptiveSpatialRenderingEnabledReal_ = true;
+    result = ptrAudioSpatializationService->UpdateSpatializationStateReal(outputDeviceChange, preDeviceAddress);
     EXPECT_EQ(result, SUCCESS);
 }
 
@@ -958,8 +960,7 @@ HWTEST_F(AudioSpatializationServiceUnitTest, AudioSpatializationService_043, Tes
     EXPECT_NE(ptrAudioSpatializationService, nullptr);
 
     AudioSpatializationService::WriteToDbOperation operation = AudioSpatializationService::WriteToDbOperation(5);
-    const std::string address = "1234";
-    ptrAudioSpatializationService->WriteSpatializationStateToDb(operation, address);
+    ptrAudioSpatializationService->WriteSpatializationStateToDb(operation);
 }
 
 /**
@@ -1071,6 +1072,79 @@ HWTEST_F(AudioSpatializationServiceUnitTest, AudioSpatializationService_049, Tes
 
 /**
 * @tc.name  : Test AudioSpatializationService.
+* @tc.number: AudioSpatializationService_050
+* @tc.desc  : Test AudioSpatializationService::IsAdaptiveSpatialRenderingEnabled
+*/
+HWTEST_F(AudioSpatializationServiceUnitTest, AudioSpatializationService_050, TestSize.Level1)
+{
+    auto ptrAudioSpatializationService = std::make_shared<AudioSpatializationService>();
+    EXPECT_NE(ptrAudioSpatializationService, nullptr);
+
+    const std::string address = "12345";
+    auto result = ptrAudioSpatializationService->IsAdaptiveSpatialRenderingEnabled(address);
+
+    EXPECT_EQ(result, false);
+}
+
+/**
+* @tc.name  : Test AudioSpatializationService.
+* @tc.number: AudioSpatializationService_051
+* @tc.desc  : Test AudioSpatializationService::SetAdaptiveSpatialRenderingEnabled
+*/
+HWTEST_F(AudioSpatializationServiceUnitTest, AudioSpatializationService_051, TestSize.Level1)
+{
+    auto ptrAudioSpatializationService = std::make_shared<AudioSpatializationService>();
+
+    EXPECT_NE(ptrAudioSpatializationService, nullptr);
+
+    const std::shared_ptr<AudioDeviceDescriptor> selectedAudioDevice = std::make_shared<AudioDeviceDescriptor>();
+    const bool enable = true;
+
+    auto result = ptrAudioSpatializationService->SetAdaptiveSpatialRenderingEnabled(selectedAudioDevice, enable);
+
+    EXPECT_EQ(result, SPATIALIZATION_SERVICE_OK);
+}
+
+/**
+* @tc.name  : Test AudioSpatializationService.
+* @tc.number: AudioSpatializationService_052
+* @tc.desc  : Test AudioSpatializationService::HandleAdaptiveSpatialRenderingEnabledChange
+*/
+HWTEST_F(AudioSpatializationServiceUnitTest, AudioSpatializationService_052, TestSize.Level1)
+{
+    auto ptrAudioSpatializationService = std::make_shared<AudioSpatializationService>();
+
+    EXPECT_NE(ptrAudioSpatializationService, nullptr);
+
+    const bool enable = true;
+    const std::shared_ptr<AudioDeviceDescriptor> selectedAudioDevice = std::make_shared<AudioDeviceDescriptor>();
+    ptrAudioSpatializationService->audioPolicyServerHandler_ = nullptr;
+
+    ptrAudioSpatializationService->HandleAdaptiveSpatialRenderingEnabledChange(selectedAudioDevice, enable);
+}
+
+/**
+* @tc.name  : Test AudioSpatializationService.
+* @tc.number: AudioSpatializationService_053
+* @tc.desc  : Test AudioSpatializationService::HandleAdaptiveSpatialRenderingEnabledChange
+*/
+HWTEST_F(AudioSpatializationServiceUnitTest, AudioSpatializationService_053, TestSize.Level1)
+{
+    auto ptrAudioSpatializationService = std::make_shared<AudioSpatializationService>();
+
+    EXPECT_NE(ptrAudioSpatializationService, nullptr);
+
+    const bool enable = true;
+    const std::shared_ptr<AudioDeviceDescriptor> selectedAudioDevice = std::make_shared<AudioDeviceDescriptor>();
+    ptrAudioSpatializationService->audioPolicyServerHandler_ = std::make_shared<AudioPolicyServerHandler>();
+
+    EXPECT_NE(ptrAudioSpatializationService->audioPolicyServerHandler_, nullptr);
+
+    ptrAudioSpatializationService->HandleAdaptiveSpatialRenderingEnabledChange(selectedAudioDevice, enable);
+}
+
+/**
+* @tc.name  : Test AudioSpatializationService.
 * @tc.number: AudioSpatializationService::Init_001
 * @tc.desc  : Test AudioSpatializationService::Init
 */
@@ -1089,6 +1163,23 @@ HWTEST_F(AudioSpatializationServiceUnitTest, Init_001, TestSize.Level1)
     EXPECT_NO_THROW(
         ptrAudioSpatializationService->Init(effectChains);
     );
+}
+
+/**
+* @tc.name  : Test AudioSpatializationService.
+* @tc.number: AudioSpatializationService::InitSpatializationState_001
+* @tc.desc  : Test AudioSpatializationService::InitSpatializationState
+*/
+HWTEST_F(AudioSpatializationServiceUnitTest, InitSpatializationState_001, TestSize.Level1)
+{
+    auto ptrAudioSpatializationService = std::make_shared<AudioSpatializationService>();
+
+    EXPECT_NE(ptrAudioSpatializationService, nullptr);
+
+    ptrAudioSpatializationService->InitSpatializationState();
+
+    AudioSettingProvider::GetInstance(1).SetDataShareReady(true);
+    ptrAudioSpatializationService->InitSpatializationState();
 }
 } // namespace AudioStandard
 } // namespace OHOS

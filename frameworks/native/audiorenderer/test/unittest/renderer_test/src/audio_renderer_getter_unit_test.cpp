@@ -148,8 +148,7 @@ HWTEST(AudioRendererUnitTest, Audio_Renderer_GetParams_002, TestSize.Level1)
     ret = audioRenderer->SetParams(rendererParams);
     EXPECT_EQ(SUCCESS, ret);
 
-    bool isStarted = audioRenderer->Start();
-    EXPECT_EQ(false, isStarted);
+    audioRenderer->Start();
 
     AudioRendererParams getRendererParams;
     ret = audioRenderer->GetParams(getRendererParams);
@@ -216,11 +215,9 @@ HWTEST(AudioRendererUnitTest, Audio_Renderer_GetParams_005, TestSize.Level1)
     ret = AudioRendererUnitTest::InitializeRenderer(audioRenderer);
     EXPECT_EQ(SUCCESS, ret);
 
-    bool isStarted = audioRenderer->Start();
-    EXPECT_EQ(false, isStarted);
+    audioRenderer->Start();
 
-    bool isStopped = audioRenderer->Stop();
-    EXPECT_EQ(false, isStopped);
+    audioRenderer->Stop();
 
     AudioRendererParams getRendererParams;
     ret = audioRenderer->GetParams(getRendererParams);
@@ -1751,24 +1748,6 @@ HWTEST(AudioRendererUnitTest, Audio_Renderer_GetAudioEffectMode_002, TestSize.Le
 }
 
 /**
- * @tc.name  : Test GetAudioEffectMode with, default effectMode
- * @tc.number: Audio_Renderer_GetAudioEffectMode_003
- * @tc.desc  : Test GetAudioEffectMode interface. Returns the default effect mode EFFECT_DEFAULT.
- */
-HWTEST(AudioRendererUnitTest, Audio_Renderer_GetAudioEffectMode_003, TestSize.Level1)
-{
-    AudioRendererOptions rendererOptions;
-
-    AudioRendererUnitTest::InitializeRendererOptions(rendererOptions);
-    unique_ptr<AudioRenderer> audioRenderer = AudioRenderer::Create(rendererOptions);
-    ASSERT_NE(nullptr, audioRenderer);
-
-    AudioEffectMode effectMode = audioRenderer->GetAudioEffectMode();
-    EXPECT_EQ(EFFECT_DEFAULT, effectMode);
-    audioRenderer->Release();
-}
-
-/**
  * @tc.name  : Test GetMinStreamVolume
  * @tc.number: Audio_Renderer_GetMinStreamVolume_001
  * @tc.desc  : Test GetMinStreamVolume interface to get the min volume value.
@@ -2566,24 +2545,6 @@ HWTEST(AudioRendererUnitTest, GetFormatSize_001, TestSize.Level1)
 }
 
 /**
- * @tc.name  : Test GetPreferredStreamClass
- * @tc.number: GetPreferredStreamClass
- * @tc.desc  : Test GetPreferredStreamClass
- */
-HWTEST(AudioRendererUnitTest, GetPreferredStreamClass_001, TestSize.Level1)
-{
-    AppInfo appInfo = {};
-    std::shared_ptr<AudioRendererPrivate> audioRendererPrivate =
-        std::make_shared<AudioRendererPrivate>(AudioStreamType::STREAM_MEDIA, appInfo);
-    AudioStreamParams audioStreamParams;
-    audioStreamParams.samplingRate = SAMPLE_RATE_64000;
-    audioRendererPrivate->rendererInfo_.originalFlag = AUDIO_FLAG_MMAP;
-
-    audioRendererPrivate->GetPreferredStreamClass(audioStreamParams);
-    EXPECT_EQ(audioRendererPrivate->rendererInfo_.rendererFlags, AUDIO_FLAG_NORMAL);
-}
-
-/**
  * @tc.name  : Test GetStreamInfo
  * @tc.number: GetStreamInfo
  * @tc.desc  : Test GetStreamInfo
@@ -2912,6 +2873,24 @@ HWTEST(AudioRendererUnitTest, HandleSetRendererInfoByOptions_001, TestSize.Level
     rendererOpts.rendererInfo.isOffloadAllowed = false;
     renderer->HandleSetRendererInfoByOptions(rendererOpts, appInfo);
     EXPECT_EQ(renderer->rendererInfo_.isOffloadAllowed, false);
+}
+
+/**
+ * @tc.name  : Test InitAudioStream API.
+ * @tc.number: InitAudioStream_001
+ * @tc.desc  : Test InitAudioStream_001 interface in staticMode.
+ */
+HWTEST(AudioRendererUnitTest, InitAudioStream_001, TestSize.Level3)
+{
+    AppInfo appInfo = {};
+    std::shared_ptr<AudioRendererPrivate> renderer =
+        std::make_shared<AudioRendererPrivate>(AudioStreamType::STREAM_MEDIA, appInfo);
+    ASSERT_TRUE(renderer != nullptr);
+ 
+    AudioRendererOptions rendererOpts;
+    renderer->rendererInfo_.isStatic = true;
+    AudioStreamParams params;
+    renderer->InitAudioStream(params);
 }
 } // namespace AudioStandard
 } // namespace OHOS

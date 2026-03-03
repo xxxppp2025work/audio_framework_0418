@@ -25,9 +25,21 @@
 namespace OHOS {
 namespace AudioStandard {
 #define PCM_FLOAT_EPS 1e-6f
+#define BIT_8 8
 #define BIT_16 16
+#define BIT_24 24
+#define BIT_32 32
 #define INT32_FORMAT_SHIFT 31
-static constexpr int32_t VOLUME_SHIFT_NUMBER = 16; // 1 >> 16 = 65536, max volume
+#define VOLUME_DIV_NUMBER 65536
+
+namespace {
+constexpr size_t QUARTER = 4;
+constexpr float FLOAT_SCALE_16 = 1.0f / (1 << (BIT_16 - 1));
+constexpr float FLOAT_SCALE_32 = 1.0f / (1U << (BIT_32 - 1));
+constexpr size_t FORMAT_S24_BYTES = 3;
+constexpr int64_t INT24_MAX = (1 << (BIT_24 - 1)) - 1;
+constexpr int64_t INT24_MIN = -(1 << (BIT_24 - 1));
+}
 
 static float CapMax(float v)
 {
@@ -47,6 +59,13 @@ static int16_t ConvertFromFloatTo16Bit(const float *a)
     return static_cast<int16_t>(v);
 }
 
+static int32_t ConvertFromFloatTo24Bit(const float *a)
+{
+    float tmp = *a;
+    float v = CapMax(tmp) * INT24_MAX;
+    return static_cast<int32_t>(v);
+}
+
 void MixS16Volume(const std::vector<AudioStreamData> &srcDataList, const AudioStreamData &dstData)
 {
     size_t srcListSize = srcDataList.size();
@@ -58,7 +77,7 @@ void MixS16Volume(const std::vector<AudioStreamData> &srcDataList, const AudioSt
         for (size_t i = 0; i < srcListSize; i++) {
             int32_t vol = srcDataList[i].volumeStart;
             int16_t *srcPtr = reinterpret_cast<int16_t *>(srcDataList[i].bufferDesc.buffer) + offset;
-            sum += (*srcPtr * static_cast<int64_t>(vol)) >> VOLUME_SHIFT_NUMBER;
+            sum += (*srcPtr * static_cast<int64_t>(vol)) / VOLUME_DIV_NUMBER;
         }
         offset++;
         *dstPtr++ = sum > INT16_MAX ? INT16_MAX : (sum < INT16_MIN ? INT16_MIN : sum);
@@ -82,6 +101,28 @@ void MixS16WithoutVolume(const std::vector<AudioStreamData> &srcDataList, const 
     }
 }
 
+void MixS24Volume(const std::vector<AudioStreamData> &srcDataList, const AudioStreamData &dstData)
+{
+    size_t srcListSize = srcDataList.size();
+    size_t loopCount = dstData.bufferDesc.dataLength / FORMAT_S24_BYTES;
+
+    uint8_t *dstPtr = reinterpret_cast<uint8_t *>(dstData.bufferDesc.buffer);
+    for (size_t offset = 0; loopCount > 0; loopCount--, offset += FORMAT_S24_BYTES) {
+        int64_t sum = 0;
+        for (size_t i = 0; i < srcListSize; i++) {
+            int32_t vol = srcDataList[i].volumeStart;
+            uint8_t *srcBuffer = srcDataList[i].bufferDesc.buffer + offset;
+            uint32_t srcAudioBuffer24Bit = (srcBuffer[2] << BIT_16) | (srcBuffer[1] << BIT_8) | srcBuffer[0];
+            int32_t srcAudioData24Bit = (static_cast<int32_t>(srcAudioBuffer24Bit) << BIT_8) >> BIT_8;
+            sum += (srcAudioData24Bit * static_cast<int64_t>(vol)) / VOLUME_DIV_NUMBER;
+        }
+        sum = std::min(INT24_MAX, std::max(INT24_MIN, sum));
+        *dstPtr++ = static_cast<uint8_t>(sum & 0xFF);
+        *dstPtr++ = static_cast<uint8_t>((sum >> BIT_8) & 0xFF);
+        *dstPtr++ = static_cast<uint8_t>((sum >> BIT_16) & 0xFF);
+    }
+}
+
 void MixS32Volume(const std::vector<AudioStreamData> &srcDataList, const AudioStreamData &dstData)
 {
     size_t srcListSize = srcDataList.size();
@@ -93,7 +134,7 @@ void MixS32Volume(const std::vector<AudioStreamData> &srcDataList, const AudioSt
         for (size_t i = 0; i < srcListSize; i++) {
             int32_t vol = srcDataList[i].volumeStart;
             int32_t *srcPtr = reinterpret_cast<int32_t *>(srcDataList[i].bufferDesc.buffer) + offset;
-            sum += (*srcPtr * static_cast<int64_t>(vol)) >> VOLUME_SHIFT_NUMBER;
+            sum += (*srcPtr * static_cast<int64_t>(vol)) / VOLUME_DIV_NUMBER;
         }
         offset++;
         sum = sum > INT32_MAX ? INT32_MAX : (sum < INT32_MIN ? INT32_MIN : sum);
@@ -131,6 +172,8 @@ bool FormatConverter::DataAccumulationFromVolume(const std::vector<AudioStreamDa
 
     if (dstData.streamInfo.format == SAMPLE_S16LE) {
         MixS16Volume(srcDataList, dstData);
+    } else if (dstData.streamInfo.format == SAMPLE_S24LE) {
+        MixS24Volume(srcDataList, dstData);
     } else if (dstData.streamInfo.format == SAMPLE_S32LE) {
         MixS32Volume(srcDataList, dstData);
     } else {
@@ -338,7 +381,7 @@ int32_t FormatConverter::F32StereoToF32Mono(const BufferDesc &srcDesc, const Buf
     CHECK_AND_RETURN_RET(dstDesc.buffer != nullptr, -1);
     const size_t half = 2; // stereo has 2 channels
     if (srcDesc.bufLength == 0 || dstDesc.bufLength == 0 ||
-        srcDesc.bufLength / half != dstDesc.bufLength) {
+        srcDesc.bufLength / half  != dstDesc.bufLength) {
         return -1;
     }
 
@@ -380,6 +423,27 @@ int32_t FormatConverter::F32StereoToS16Mono(const BufferDesc &srcDesc, const Buf
     return 0;
 }
 
+int32_t FormatConverter::S16MonoToF32Stereo(const BufferDesc &srcDesc, const BufferDesc &dstDesc)
+{
+    CHECK_AND_RETURN_RET(srcDesc.buffer != nullptr, -1);
+    CHECK_AND_RETURN_RET(dstDesc.buffer != nullptr, -1);
+    if (srcDesc.bufLength != dstDesc.bufLength / QUARTER) {
+        return -1;
+    }
+
+    int16_t *srcPtr = reinterpret_cast<int16_t *>(srcDesc.buffer);
+    float *dstPtr = reinterpret_cast<float *>(dstDesc.buffer);
+    size_t count = srcDesc.bufLength / sizeof(int16_t);
+    for (size_t idx = 0; idx < count; idx++) {
+        float temp = (*srcPtr) * FLOAT_SCALE_16;
+        *(dstPtr++) = temp; // left
+        *(dstPtr++) = temp; // right
+        srcPtr++;
+    }
+
+    return 0;
+}
+
 int32_t FormatConverter::S16StereoToF32Stereo(const BufferDesc &srcDesc, const BufferDesc &dstDesc)
 {
     CHECK_AND_RETURN_RET(srcDesc.buffer != nullptr, -1);
@@ -392,12 +456,97 @@ int32_t FormatConverter::S16StereoToF32Stereo(const BufferDesc &srcDesc, const B
     int16_t *srcPtr = reinterpret_cast<int16_t *>(srcDesc.buffer);
     float *dstPtr = reinterpret_cast<float *>(dstDesc.buffer);
     size_t count = srcDesc.bufLength / sizeof(int16_t);
-    const float FLOAT_SCALE = 1.0f / (1 << (BIT_16 - 1));
     for (size_t idx = 0; idx < count; idx++) {
-        *dstPtr = (*srcPtr) * FLOAT_SCALE;
+        *dstPtr = (*srcPtr) * FLOAT_SCALE_16;
         dstPtr++;
         srcPtr++;
     }
+    return 0;
+}
+
+int32_t FormatConverter::S32MonoToF32Stereo(const BufferDesc &srcDesc, const BufferDesc &dstDesc)
+{
+    CHECK_AND_RETURN_RET(srcDesc.buffer != nullptr, -1);
+    CHECK_AND_RETURN_RET(dstDesc.buffer != nullptr, -1);
+    size_t half = 2;
+    if (srcDesc.bufLength != dstDesc.bufLength / half) {
+        return -1;
+    }
+
+    int32_t *srcPtr = reinterpret_cast<int32_t *>(srcDesc.buffer);
+    float *dstPtr = reinterpret_cast<float *>(dstDesc.buffer);
+    size_t count = srcDesc.bufLength / sizeof(int32_t);
+    for (size_t idx = 0; idx < count; idx++) {
+        float temp  = (*srcPtr) * FLOAT_SCALE_32;
+        *(dstPtr++) = temp; // left
+        *(dstPtr++) = temp; // right
+        srcPtr++;
+    }
+
+    return 0;
+}
+
+int32_t FormatConverter::S32StereoToF32Stereo(const BufferDesc &srcDesc, const BufferDesc &dstDesc)
+{
+    CHECK_AND_RETURN_RET(srcDesc.buffer != nullptr, -1);
+    CHECK_AND_RETURN_RET(dstDesc.buffer != nullptr, -1);
+    if (srcDesc.bufLength != dstDesc.bufLength) {
+        return -1;
+    }
+
+    int32_t *srcPtr = reinterpret_cast<int32_t *>(srcDesc.buffer);
+    float *dstPtr = reinterpret_cast<float *>(dstDesc.buffer);
+    size_t count = srcDesc.bufLength / sizeof(int32_t);
+    for (size_t idx = 0; idx < count; idx++) {
+        *(dstPtr)  = (*srcPtr) * FLOAT_SCALE_32;
+        srcPtr++;
+        dstPtr++;
+    }
+
+    return 0;
+}
+
+int32_t FormatConverter::F32MonoToF32Stereo(const BufferDesc &srcDesc, const BufferDesc &dstDesc)
+{
+    CHECK_AND_RETURN_RET(srcDesc.buffer != nullptr, -1);
+    CHECK_AND_RETURN_RET(dstDesc.buffer != nullptr, -1);
+    size_t half = 2;
+    if (srcDesc.bufLength != dstDesc.bufLength / half) {
+        return -1;
+    }
+
+    float *srcPtr = reinterpret_cast<float *>(srcDesc.buffer);
+    float *dstPtr = reinterpret_cast<float *>(dstDesc.buffer);
+    size_t count = srcDesc.bufLength / sizeof(float);
+    for (size_t idx = 0; idx < count; idx++) {
+        *(dstPtr++) = (*srcPtr); // left
+        *(dstPtr++) = (*srcPtr); // right
+        srcPtr++;
+    }
+
+    return 0;
+}
+
+int32_t FormatConverter::S16MonoToF32Mono(const BufferDesc &srcDesc, const BufferDesc &dstDesc)
+{
+    CHECK_AND_RETURN_RET(srcDesc.buffer != nullptr, -1);
+    CHECK_AND_RETURN_RET(dstDesc.buffer != nullptr, -1);
+    
+    size_t half = 2;
+    if (srcDesc.bufLength != dstDesc.bufLength / half) {
+        return -1;
+    }
+
+    int16_t *srcPtr = reinterpret_cast<int16_t *>(srcDesc.buffer);
+    float *dstPtr = reinterpret_cast<float *>(dstDesc.buffer);
+    size_t count = srcDesc.bufLength / sizeof(int16_t);
+    
+    for (size_t idx = 0; idx < count; idx++) {
+        *dstPtr = (*srcPtr) * FLOAT_SCALE_16;
+        srcPtr++;
+        dstPtr++;
+    }
+
     return 0;
 }
 
@@ -412,13 +561,57 @@ int32_t FormatConverter::S16StereoToF32Mono(const BufferDesc &srcDesc, const Buf
     int16_t *srcPtr = reinterpret_cast<int16_t *>(srcDesc.buffer);
     float *dstPtr = reinterpret_cast<float *>(dstDesc.buffer);
     size_t count = srcDesc.bufLength / half / sizeof(int16_t);
-    const float FLOAT_SCALE = 1.0f / (1 << (BIT_16 - 1));
     const size_t SRC_INCREMENT = 2;
     for (size_t idx = 0; idx < count; idx++) {
-        *dstPtr = (static_cast<float>(*srcPtr + *(srcPtr + 1)) / half) * FLOAT_SCALE;
+        *dstPtr = (static_cast<float>(*srcPtr + *(srcPtr + 1)) / half) * FLOAT_SCALE_16;
         dstPtr++;
         srcPtr += SRC_INCREMENT;
     }
+    return 0;
+}
+
+int32_t FormatConverter::S32MonoToF32Mono(const BufferDesc &srcDesc, const BufferDesc &dstDesc)
+{
+    CHECK_AND_RETURN_RET(srcDesc.buffer != nullptr, -1);
+    CHECK_AND_RETURN_RET(dstDesc.buffer != nullptr, -1);
+
+    if (srcDesc.bufLength != dstDesc.bufLength) {
+        return -1;
+    }
+
+    int32_t *srcPtr = reinterpret_cast<int32_t *>(srcDesc.buffer);
+    float *dstPtr = reinterpret_cast<float *>(dstDesc.buffer);
+    size_t count = srcDesc.bufLength / sizeof(int32_t);
+
+    for (size_t idx = 0; idx < count; idx++) {
+        *dstPtr = (*srcPtr) * FLOAT_SCALE_32;
+        srcPtr++;
+        dstPtr++;
+    }
+
+    return 0;
+}
+
+int32_t FormatConverter::S32StereoToF32Mono(const BufferDesc &srcDesc, const BufferDesc &dstDesc)
+{
+    CHECK_AND_RETURN_RET(srcDesc.buffer != nullptr, -1);
+    CHECK_AND_RETURN_RET(dstDesc.buffer != nullptr, -1);
+    size_t half = 2;
+    if (srcDesc.bufLength / half != dstDesc.bufLength) {
+        return -1;
+    }
+
+    int32_t *srcPtr = reinterpret_cast<int32_t *>(srcDesc.buffer);
+    float *dstPtr = reinterpret_cast<float *>(dstDesc.buffer);
+    size_t count = srcDesc.bufLength / sizeof(int32_t) / half;  // Stereo -> Mono
+
+    for (size_t idx = 0; idx < count; idx++) {
+        float left = (*srcPtr++) * FLOAT_SCALE_32;
+        float right = (*srcPtr++) * FLOAT_SCALE_32;
+        *dstPtr = (left + right) / 2.0f;  // Average the left and right channels
+        dstPtr++;
+    }
+
     return 0;
 }
 
@@ -426,13 +619,12 @@ int32_t FormatConverter::F32MonoToS16Stereo(const BufferDesc &srcDesc, const Buf
 {
     CHECK_AND_RETURN_RET(srcDesc.buffer != nullptr, -1);
     CHECK_AND_RETURN_RET(dstDesc.buffer != nullptr, -1);
-    size_t quarter = 4;
-    if (srcDesc.bufLength != dstDesc.bufLength || srcDesc.bufLength % quarter != 0) {
+    if (srcDesc.bufLength != dstDesc.bufLength || srcDesc.bufLength % QUARTER != 0) {
         return -1;
     }
     float *stcPtr = reinterpret_cast<float *>(srcDesc.buffer);
     int16_t *dstPtr = reinterpret_cast<int16_t *>(dstDesc.buffer);
-    size_t count = srcDesc.bufLength / quarter;
+    size_t count = srcDesc.bufLength / QUARTER;
 
     for (size_t idx = 0; idx < count; idx++) {
         int16_t temp = ConvertFromFloatTo16Bit(stcPtr);
@@ -463,92 +655,35 @@ int32_t FormatConverter::F32StereoToS16Stereo(const BufferDesc &srcDesc, const B
     return 0;
 }
 
-int32_t FormatConverter::S32MonoToS16Mono(std::vector<char> &audioBuffer, std::vector<char> &audioBufferConverted)
+int32_t FormatConverter::F32StereoToS24Stereo(const BufferDesc &srcDesc, const BufferDesc &dstDesc)
 {
-    size_t half = 2;
-    int32_t size = audioBuffer.size();
-    if (size == 0) {
-        return -1;
-    }
+    CHECK_AND_RETURN_RET(srcDesc.buffer != nullptr, -1);
+    CHECK_AND_RETURN_RET(dstDesc.buffer != nullptr, -1);
+    CHECK_AND_RETURN_RET_LOG(srcDesc.bufLength / sizeof(float) * FORMAT_S24_BYTES == dstDesc.bufLength &&
+        dstDesc.bufLength % FORMAT_S24_BYTES == 0, -1, "Buffer len not match");
+    float *stcPtr = reinterpret_cast<float *>(srcDesc.buffer);
+    uint8_t *dstPtr = dstDesc.buffer;
+    const size_t count = srcDesc.bufLength / sizeof(float);
 
-    audioBufferConverted.resize(size / half);
-    int32_t *stcPtr = reinterpret_cast<int32_t *>(audioBuffer.data());
-    int16_t *dstPtr = reinterpret_cast<int16_t *>(audioBufferConverted.data());
-    size_t count = size / sizeof(int32_t);
-
-    double maxInt32 = INT32_MAX;
-    double maxInt16 = INT16_MAX;
     for (size_t idx = 0; idx < count; idx++) {
-        int16_t temp = static_cast<int16_t>((static_cast<double>(*stcPtr) / maxInt32) * maxInt16);
-        *(dstPtr++) = temp;
-        stcPtr++;
-    }
-    return 0;
-}
-
-int32_t FormatConverter::S32StereoToS16Stereo(std::vector<char> &audioBuffer, std::vector<char> &audioBufferConverted)
-{
-    size_t half = 2;
-    int32_t size = audioBuffer.size();
-    if (size == 0) {
-        return -1;
+        uint32_t temp = static_cast<uint32_t>(ConvertFromFloatTo24Bit(stcPtr++));
+        *dstPtr++ = static_cast<uint8_t>(temp & 0xFF);
+        *dstPtr++ = static_cast<uint8_t>((temp >> BIT_8) & 0xFF);
+        *dstPtr++ = static_cast<uint8_t>((temp >> BIT_16) & 0xFF);
     }
 
-    audioBufferConverted.resize(size / half);
-    int32_t *stcPtr = reinterpret_cast<int32_t *>(audioBuffer.data());
-    int16_t *dstPtr = reinterpret_cast<int16_t *>(audioBufferConverted.data());
-    size_t count = size / sizeof(int32_t);
-
-    double maxInt32 = INT32_MAX;
-    double maxInt16 = INT16_MAX;
-    for (size_t idx = 0; idx < count; idx++) {
-        int16_t temp = static_cast<int16_t>((static_cast<double>(*stcPtr) / maxInt32) * maxInt16);
-        *(dstPtr++) = temp;
-        stcPtr++;
-    }
     return 0;
 }
 
 FormatHandlerMap FormatConverter::formatHandlers = []() {
     FormatHandlerMap handlers;
-    handlers[{STEREO, SAMPLE_S16LE, MONO, SAMPLE_S16LE}] =
-    [](const BufferDesc &inBuf, const BufferDesc &outBuf, bool &isDoConvert) {
-        isDoConvert = true;
-        return FormatConverter::S16StereoToS16Mono(inBuf, outBuf);
-    };
-    
-    handlers[{STEREO, SAMPLE_S16LE, STEREO, SAMPLE_F32LE}] =
-    [](const BufferDesc &inBuf, const BufferDesc &outBuf, bool &isDoConvert) {
-        isDoConvert = true;
-        return FormatConverter::S16StereoToF32Stereo(inBuf, outBuf);
-    };
-    
-    handlers[{STEREO, SAMPLE_S16LE, MONO, SAMPLE_F32LE}] =
-    [](const BufferDesc &inBuf, const BufferDesc &outBuf, bool &isDoConvert) {
-        isDoConvert = true;
-        return FormatConverter::S16StereoToF32Mono(inBuf, outBuf);
-    };
-    
-    handlers[{STEREO, SAMPLE_F32LE, STEREO, SAMPLE_F32LE}] =
-    [](const BufferDesc &inBuf, const BufferDesc &outBuf, bool &isDoConvert) {
-        isDoConvert = false;
-        return 0;
-    };
-    
-    handlers[{STEREO, SAMPLE_F32LE, MONO, SAMPLE_F32LE}] =
-    [](const BufferDesc &inBuf, const BufferDesc &outBuf, bool &isDoConvert) {
-        isDoConvert = true;
-        return FormatConverter::F32StereoToF32Mono(inBuf, outBuf);
-    };
-    
-    handlers[{STEREO, SAMPLE_F32LE, MONO, SAMPLE_S16LE}] =
-    [](const BufferDesc &inBuf, const BufferDesc &outBuf, bool &isDoConvert) {
-        isDoConvert = true;
-        return FormatConverter::F32StereoToS16Mono(inBuf, outBuf);
-    };
 
     InitToS16StereoHandlers(handlers);
+    InitToS24StereoHandlers(handlers);
     InitToS32StereoHandlers(handlers);
+    InitToF32StereoHandlers(handlers);
+    InitToS16MonoHandlers(handlers);
+    InitToF32MonoHandlers(handlers);
     return handlers;
 }();
 
@@ -567,7 +702,7 @@ bool FormatConverter::AutoConvert(FormatKey key, const BufferDesc &srcData, cons
 // add convert to S16 and stereo handlers
 void FormatConverter::InitToS16StereoHandlers(FormatHandlerMap& handlers)
 {
-        handlers[{MONO, SAMPLE_S16LE, STEREO, SAMPLE_S16LE}] =
+    handlers[{MONO, SAMPLE_S16LE, STEREO, SAMPLE_S16LE}] =
     [](const BufferDesc &inBuf, const BufferDesc &outBuf, bool &isDoConvert) {
         isDoConvert = true;
         return FormatConverter::S16MonoToS16Stereo(inBuf, outBuf);
@@ -601,6 +736,16 @@ void FormatConverter::InitToS16StereoHandlers(FormatHandlerMap& handlers)
     [](const BufferDesc &inBuf, const BufferDesc &outBuf, bool &isDoConvert) {
         isDoConvert = true;
         return FormatConverter::F32StereoToS16Stereo(inBuf, outBuf);
+    };
+}
+
+// add convert to S24 and stereo handlers
+void FormatConverter::InitToS24StereoHandlers(FormatHandlerMap& handlers)
+{
+    handlers[{STEREO, SAMPLE_F32LE, STEREO, SAMPLE_S24LE}] =
+    [](const BufferDesc &inBuf, const BufferDesc &outBuf, bool &isDoConvert) {
+        isDoConvert = true;
+        return FormatConverter::F32StereoToS24Stereo(inBuf, outBuf);
     };
 }
 
@@ -641,6 +786,102 @@ void FormatConverter::InitToS32StereoHandlers(FormatHandlerMap& handlers)
     [](const BufferDesc &inBuf, const BufferDesc &outBuf, bool &isDoConvert) {
         isDoConvert = true;
         return FormatConverter::F32StereoToS32Stereo(inBuf, outBuf);
+    };
+}
+
+// add convert to F32 and stereo handlers
+void FormatConverter::InitToF32StereoHandlers(FormatHandlerMap& handlers)
+{
+    handlers[{MONO, SAMPLE_S16LE, STEREO, SAMPLE_F32LE}] =
+    [](const BufferDesc &inBuf, const BufferDesc &outBuf, bool &isDoConvert) {
+        isDoConvert = true;
+        return FormatConverter::S16MonoToF32Stereo(inBuf, outBuf);
+    };
+
+    handlers[{STEREO, SAMPLE_S16LE, STEREO, SAMPLE_F32LE}] =
+    [](const BufferDesc &inBuf, const BufferDesc &outBuf, bool &isDoConvert) {
+        isDoConvert = true;
+        return FormatConverter::S16StereoToF32Stereo(inBuf, outBuf);
+    };
+
+    handlers[{MONO, SAMPLE_S32LE, STEREO, SAMPLE_F32LE}] =
+    [](const BufferDesc &inBuf, const BufferDesc &outBuf, bool &isDoConvert) {
+        isDoConvert = true;
+        return FormatConverter::S32MonoToF32Stereo(inBuf, outBuf);
+    };
+
+    handlers[{STEREO, SAMPLE_S32LE, STEREO, SAMPLE_F32LE}] =
+    [](const BufferDesc &inBuf, const BufferDesc &outBuf, bool &isDoConvert) {
+        isDoConvert = true;
+        return FormatConverter::S32StereoToF32Stereo(inBuf, outBuf);
+    };
+
+    handlers[{MONO, SAMPLE_F32LE, STEREO, SAMPLE_F32LE}] =
+    [](const BufferDesc &inBuf, const BufferDesc &outBuf, bool &isDoConvert) {
+        isDoConvert = true;
+        return FormatConverter::F32MonoToF32Stereo(inBuf, outBuf);
+    };
+
+    handlers[{STEREO, SAMPLE_F32LE, STEREO, SAMPLE_F32LE}] =
+    [](const BufferDesc &inBuf, const BufferDesc &outBuf, bool &isDoConvert) {
+        isDoConvert = false;
+        return 0;
+    };
+}
+
+// add convert to S16 and mono handlers
+void FormatConverter::InitToS16MonoHandlers(FormatHandlerMap& handlers)
+{
+    handlers[{STEREO, SAMPLE_S16LE, MONO, SAMPLE_S16LE}] =
+    [](const BufferDesc &inBuf, const BufferDesc &outBuf, bool &isDoConvert) {
+        isDoConvert = true;
+        return FormatConverter::S16StereoToS16Mono(inBuf, outBuf);
+    };
+
+    handlers[{STEREO, SAMPLE_F32LE, MONO, SAMPLE_S16LE}] =
+    [](const BufferDesc &inBuf, const BufferDesc &outBuf, bool &isDoConvert) {
+        isDoConvert = true;
+        return FormatConverter::F32StereoToS16Mono(inBuf, outBuf);
+    };
+}
+
+// add convert to F32 and mono handlers
+void FormatConverter::InitToF32MonoHandlers(FormatHandlerMap& handlers)
+{
+    handlers[{MONO, SAMPLE_S16LE, MONO, SAMPLE_F32LE}] =
+    [](const BufferDesc &inBuf, const BufferDesc &outBuf, bool &isDoConvert) {
+        isDoConvert = true;
+        return FormatConverter::S16MonoToF32Mono(inBuf, outBuf);
+    };
+    
+    handlers[{STEREO, SAMPLE_S16LE, MONO, SAMPLE_F32LE}] =
+    [](const BufferDesc &inBuf, const BufferDesc &outBuf, bool &isDoConvert) {
+        isDoConvert = true;
+        return FormatConverter::S16StereoToF32Mono(inBuf, outBuf);
+    };
+
+    handlers[{MONO, SAMPLE_S32LE, MONO, SAMPLE_F32LE}] =
+    [](const BufferDesc &inBuf, const BufferDesc &outBuf, bool &isDoConvert) {
+        isDoConvert = true;
+        return FormatConverter::S32MonoToF32Mono(inBuf, outBuf);
+    };
+    
+    handlers[{STEREO, SAMPLE_S32LE, MONO, SAMPLE_F32LE}] =
+    [](const BufferDesc &inBuf, const BufferDesc &outBuf, bool &isDoConvert) {
+        isDoConvert = true;
+        return FormatConverter::S32StereoToF32Mono(inBuf, outBuf);
+    };
+
+    handlers[{MONO, SAMPLE_F32LE, MONO, SAMPLE_F32LE}] =
+    [](const BufferDesc &inBuf, const BufferDesc &outBuf, bool &isDoConvert) {
+        isDoConvert = false;
+        return 0;
+    };
+
+    handlers[{STEREO, SAMPLE_F32LE, MONO, SAMPLE_F32LE}] =
+    [](const BufferDesc &inBuf, const BufferDesc &outBuf, bool &isDoConvert) {
+        isDoConvert = true;
+        return FormatConverter::F32StereoToF32Mono(inBuf, outBuf);
     };
 }
 } // namespace AudioStandard

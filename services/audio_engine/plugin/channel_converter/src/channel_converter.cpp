@@ -141,6 +141,7 @@ void ChannelConverter::SetDownmixNormalization(bool normalizing)
     CHECK_AND_RETURN_LOG(inChannelInfo_.numChannels > outChannelInfo_.numChannels,
         "channelConverter is at upmix state, no need to set normalization for upmix");
     downMixer_.SetNormalization(downmixNormalizing_);
+    downMixer_.GetDownMixTable(mixTable_);
 }
  
 int32_t ChannelConverter::Process(uint32_t frameLen, float* in, uint32_t inByteSize, float* out, uint32_t outByteSize)
@@ -191,7 +192,8 @@ int32_t ChannelConverter::MixProcess(bool isDmix, uint32_t frameLen, float* in, 
     }
     return MIX_ERR_SUCCESS;
 }
-
+// used to add gain adjustment to upmix
+// mutiplty some gain to output channel that is not in input channelmap, for now it is COEF_0DB_F (not used)
 void ChannelConverter::UpmixGainAttenuation()
 {
     uint64_t outChMsk = outChannelInfo_.channelLayout;
@@ -201,7 +203,7 @@ void ChannelConverter::UpmixGainAttenuation()
         for (uint32_t j = 0; j < inChannelInfo_.numChannels; j++) {
             uint64_t inBit = inChMsk & (~inChMsk + 1);
             if (inBit != outBit) {
-                mixTable_[j][i] *= COEF_M6DB_F;
+                mixTable_[j][i] *= COEF_0DB_F;
             }
             inChMsk ^= inBit;
         }

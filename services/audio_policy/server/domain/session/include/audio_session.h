@@ -62,7 +62,7 @@ public:
     AudioSessionStrategy GetSessionStrategy();
     bool IsAudioSessionEmpty();
     bool IsAudioRendererEmpty();
-    int32_t SetSessionDefaultOutputDevice(const DeviceType &deviceType);
+    int32_t SetSessionDefaultOutputDevice(const DeviceType &deviceType, bool forceFetch = false);
     void GetSessionDefaultOutputDevice(DeviceType &deviceType);
     bool IsStreamContainedInCurrentSession(const uint32_t &streamId);
     bool GetAndClearNeedToFetchFlag();
@@ -71,9 +71,12 @@ public:
     bool IsSessionOutputDeviceChanged(const std::shared_ptr<AudioDeviceDescriptor> deviceDescriptor);
     bool IsSessionInputDeviceChanged(const std::shared_ptr<AudioDeviceDescriptor> deviceDescriptor);
     StreamUsage GetSessionStreamUsage();
+    StreamUsage GetAudioSessionStreamUsageForDevice();
     bool IsBackGroundApp(void);
     void MarkSystemApp(void);
     bool IsSystemApp(void) const;
+    void EnableMuteSuggestionWhenMixWithOthers(bool enable);
+    bool IsMuteSuggestionWhenMixEnabled();
 
 private:
     StreamUsage GetStreamUsageInner();
@@ -82,7 +85,7 @@ private:
     bool CanCurrentStreamSetDefaultOutputDevice(const AudioInterrupt &interrupt);
     int32_t EnableSingleVoipStreamDefaultOutputDevice(const AudioInterrupt &interrupt);
     int32_t EnableVoipStreamsDefaultOutputDevice();
-    int32_t EnableDefaultDevice();
+    int32_t EnableDefaultDevice(bool forceFetch = false);
     void UpdateSingleVoipStreamDefaultOutputDevice(const AudioInterrupt &interrupt);
     bool IsSessionDefaultDeviceEnabled();
     bool IsOutputDeviceConfigurableByStreamUsage(const StreamUsage &streamUsage);
@@ -101,6 +104,7 @@ private:
     std::shared_ptr<AudioPipeManager> pipeManager_ = nullptr;
     AudioDeviceManager &deviceManager_;
     bool isSystemApp_ {false};
+    bool isMuteSuggestionEnabled_ = false;
 };
 } // namespace AudioStandard
 } // namespace OHOS

@@ -22,60 +22,52 @@
 #include "imedia_api.h"
 #include "audio_hms_ainr_api.h"
 #include "audio_voicemorphing_api.h"
+#include "audio_suite_tempo_pitch_api.h"
 #include "audio_effect.h"
+#include "audio_hms_space_render_api.h"
+#include "audio_suite_common.h"
 
 namespace OHOS {
 namespace AudioStandard {
 namespace AudioSuite {
-
-const std::string AISS_LIBRARY_INFO_SYM_AS_STR = "AISSLIB";
 
 class AudioSuiteCapabilities {
 public:
     AudioSuiteCapabilities(const AudioSuiteCapabilities&) = delete;
     AudioSuiteCapabilities& operator=(const AudioSuiteCapabilities&) = delete;
 
-    static AudioSuiteCapabilities& getInstance()
+    static AudioSuiteCapabilities& GetInstance()
     {
         static AudioSuiteCapabilities instance;
         return instance;
     }
 
     int32_t IsNodeTypeSupported(AudioNodeType nodeType, bool* isSupported);
-    int32_t GetNodeCapability(AudioNodeType nodeType, NodeCapability &nodeCapability);
+    int32_t GetNodeParameter(AudioNodeType nodeType, NodeParameter &nodeParameter);
 
 private:
+    AudioSuiteLibraryManager algoLibrary_;
 
     AudioSuiteCapabilities();
     ~AudioSuiteCapabilities() = default;
 
     template <typename T>
-    int32_t LoadCapability(std::string functionName, std::string algoSoPath, T &specs)
-    {
-        AUDIO_INFO_LOG("loadCapability start.");
-        void *libHandle = dlopen(algoSoPath.c_str(), RTLD_LAZY | RTLD_GLOBAL);
-        CHECK_AND_RETURN_RET_LOG(libHandle != nullptr,
-            ERROR, "dlopen algo: %{private}s so fail, error: %{public}s",
-            algoSoPath.c_str(), dlerror());
-        using GetFunc = T (*)();
-        GetFunc getSpecsFunc = reinterpret_cast<GetFunc>(dlsym(libHandle, functionName.c_str()));
-        CHECK_AND_RETURN_RET_LOG(getSpecsFunc != nullptr,
-            ERROR, "dlsym algo: %{private}s so fail, function name: %{public}s",
-            algoSoPath.c_str(), functionName.c_str());
-        specs = getSpecsFunc();
-        dlclose(libHandle);
-        libHandle = nullptr;
-        AUDIO_INFO_LOG("loadCapability end.");
-        return SUCCESS;
-    }
+    int32_t LoadCapability(const std::string& functionName, std::string algoSoPath, T &specs);
 
-    int32_t LoadVbCapability(NodeCapability &nc);
-    int32_t LoadEqCapability(NodeCapability &nc);
-    int32_t LoadAinrCapability(NodeCapability &nc);
-    int32_t LoadSfCapability(NodeCapability &nc);
-    int32_t LoadEnvCapability(NodeCapability &nc);
-    int32_t LoadAissCapability(NodeCapability &nc);
-    std::unordered_map<AudioNodeType, NodeCapability> audioSuiteCapabilities_;
+    template <typename T>
+    int32_t SetAudioParameters(NodeParameter &np, T &specs);
+
+    int32_t LoadVbCapability(NodeParameter &np);
+    int32_t LoadEqCapability(NodeParameter &np);
+    int32_t LoadAinrCapability(NodeParameter &np);
+    int32_t LoadSfCapability(NodeParameter &np);
+    int32_t LoadEnvCapability(NodeParameter &np);
+    int32_t LoadSrCapability(NodeParameter &np);
+    int32_t LoadAissCapability(NodeParameter &np);
+    int32_t LoadGeneralCapability(NodeParameter &np);
+    int32_t LoadPureCapability(NodeParameter &np);
+    int32_t LoadTempoPitchCapability(NodeParameter &np);
+    std::unordered_map<AudioNodeType, NodeParameter> audioSuiteCapabilities_;
     AudioSuiteCapabilitiesParser audioSuiteCapabilitiesParser_;
 };
 }

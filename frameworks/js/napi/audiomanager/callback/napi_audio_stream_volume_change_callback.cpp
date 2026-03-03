@@ -73,6 +73,8 @@ void NapiAudioStreamVolumeChangeCallback::OnStreamVolumeChange(StreamVolumeEvent
         cb->volumeEvent.streamUsage = volumeEvent.streamUsage;
         cb->volumeEvent.volume = volumeEvent.volume;
         cb->volumeEvent.updateUi = volumeEvent.updateUi;
+        cb->volumeEvent.previousVolume = volumeEvent.previousVolume;
+        
         OnJsCallbackStreamVolumeChange(cb);
     }
 }
@@ -82,6 +84,7 @@ void NapiAudioStreamVolumeChangeCallback::SaveCallbackReference(const std::strin
     std::lock_guard<std::mutex> lock(mutex_);
     napi_ref callback = nullptr;
     const int32_t refCount = 1;
+    std::string taskName = "NapiAudioStreamVolumeChangeCallback::destroy";
 
     CHECK_AND_RETURN_LOG(callbackName == AUDIO_STREAM_VOLUME_CHANGE_CALLBACK_NAME,
         "unknown callback type: %{public}s", callbackName.c_str());
@@ -89,7 +92,7 @@ void NapiAudioStreamVolumeChangeCallback::SaveCallbackReference(const std::strin
     napi_status status = napi_create_reference(env_, args, refCount, &callback);
     CHECK_AND_RETURN_LOG(status == napi_ok && callback != nullptr, "creating reference for callback fail");
 
-    std::shared_ptr<AutoRef> cb = std::make_shared<AutoRef>(env_, callback);
+    std::shared_ptr<AutoRef> cb = std::make_shared<AutoRef>(env_, callback, taskName);
     audioStreamVolumeChangeCbList_.push_back(cb);
     AUDIO_INFO_LOG("save callback ref success, list size=%{public}zu", audioStreamVolumeChangeCbList_.size());
 }
@@ -147,6 +150,7 @@ void NapiAudioStreamVolumeChangeCallback::SafeJsCallbackStreamVolumeChangeWork(
         static_cast<AudioStreamVolumeChangeJsCallback*>(event),
         [](AudioStreamVolumeChangeJsCallback *ptr) {
             delete ptr;
+            ptr = nullptr;
     });
     std::string request = event->callbackName;
     napi_ref callback = event->callback->cb_;
@@ -218,7 +222,10 @@ bool NapiAudioStreamVolumeChangeCallback::IsSameCallback(napi_env env, napi_valu
     bool isEquals = false;
     napi_value copyValue = nullptr;
 
-    napi_get_reference_value(env, refCallback, &copyValue);
+    if (napi_get_reference_value(env, refCallback, &copyValue) != napi_ok) {
+        AUDIO_ERR_LOG("Get napi_reference_value failed");
+        return false;
+    }
     if (napi_strict_equals(env, copyValue, callback, &isEquals) != napi_ok) {
         AUDIO_ERR_LOG("Get napi_strict_equals failed");
         return false;

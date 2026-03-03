@@ -19,6 +19,7 @@
 #include "audio_utils.h"
 #include "common/hdi_adapter_info.h"
 #include "manager/hdi_adapter_manager.h"
+#include "fast_audio_capture_source.h"
 
 using namespace testing::ext;
 
@@ -239,6 +240,22 @@ HWTEST_F(FastAudioCaptureSourceUnitTest, FastVoipSourceUnitTest_004, TestSize.Le
     int32_t ret = fastVoipSource_->SetVolume(1.0f, 1.0f);
     EXPECT_EQ(ret, ERR_NOT_SUPPORTED);
     DeInitFastVoipSource();
+}
+
+/**
+ * @tc.name   : Test FastSource API
+ * @tc.number : EnableSyncInfo_001
+ * @tc.desc   : Test EnableSyncInfo()
+ */
+HWTEST_F(FastAudioCaptureSourceUnitTest, EnableSyncInfo_001, TestSize.Level1)
+{
+    auto FastSource = std::make_shared<FastAudioCaptureSource>();
+
+    FastSource->EnableSyncInfo(0);
+    EXPECT_EQ(FastSource->syncInfoSize_, 0);
+
+    FastSource->EnableSyncInfo(1);
+    EXPECT_EQ(FastSource->syncInfoSize_, 1);
 }
 
 } // namespace AudioStandard

@@ -81,10 +81,12 @@ public:
         const SourceType &sourceType) override;
     int32_t RemoveCaptureInjector(const std::shared_ptr<OutputNode<HpaePcmBuffer*>> &sinkOutputNode,
         const SourceType &sourceType) override;
+    void TriggerAppsUidUpdate(uint32_t sessionId) override;
 private:
     void SendRequest(Request &&request, const std::string &funcName, bool isInit = false);
     int32_t CreateOutputSession(const HpaeStreamInfo &streamInfo);
-    int32_t DeleteOutputSession(uint32_t sessionId);
+    void CreateSceneCluster(HpaeProcessorType sceneType, AudioEnhanceScene enhanceScene);
+    int32_t DeleteOutputSession(uint32_t sessionId, bool keepSessionMaps = false);
     void ConnectProcessClusterWithEc(HpaeProcessorType &sceneType);
     void ConnectProcessClusterWithMicRef(HpaeProcessorType &sceneType);
     int32_t ConnectOutputSession(uint32_t sessionId);
@@ -109,6 +111,10 @@ private:
     bool CheckEcCondition(const HpaeProcessorType &sceneType, HpaeNodeInfo &ecNodeInfo,
         HpaeSourceInputNodeType &ecNodeType);
     bool CheckMicRefCondition(const HpaeProcessorType &sceneType, HpaeNodeInfo &micRefNodeInfo);
+    void StopOuputNode();
+    void NotifyStreamChangeToSource(StreamChangeType change, uint32_t sessionId, CapturerState state,
+        uint32_t appUid = INVALID_UID, bool mute = false);
+
 private:
     HpaeNoLockQueue hpaeNoLockQueue_;
     std::unique_ptr<HpaeSignalProcessThread> hpaeSignalProcessThread_ = nullptr;

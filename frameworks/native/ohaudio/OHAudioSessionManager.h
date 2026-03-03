@@ -162,6 +162,8 @@ public:
 
     bool IsAudioSessionActivated();
 
+    bool IsOtherMediaPlaying();
+
     OH_AudioDeviceDescriptorArray *GetAvailableDevices(AudioDeviceUsage deviceUsage);
     OH_AudioCommon_Result SelectMediaInputDevice(const std::shared_ptr<AudioDeviceDescriptor> &deviceDescriptor);
     OH_AudioDeviceDescriptor *GetSelectedMediaInputDevice();
@@ -191,6 +193,7 @@ public:
         OH_AudioSession_CurrentOutputDeviceChangedCallback callback);
     OH_AudioCommon_Result UnsetAudioSessionCurrentDeviceChangeCallback(
         OH_AudioSession_CurrentOutputDeviceChangedCallback callback);
+    OH_AudioCommon_Result EnableMuteSuggestionWhenMixWithOthers(bool enable);
 
 private:
     OHAudioSessionManager();
@@ -203,7 +206,7 @@ private:
     std::map<OH_AudioSession_CurrentOutputDeviceChangedCallback,
         std::shared_ptr<OHAudioSessionDeviceCallback>> sessionDeviceCallbacks_;
     std::map<OH_AudioSession_AvailableDeviceChangedCallback,
-        std::shared_ptr<OHAudioAvailableDeviceCallback>> availebleDeviceCallbacks_;
+        std::shared_ptr<OHAudioAvailableDeviceCallback>> availableDeviceCallbacks_;
     std::map<OH_AudioSession_CurrentInputDeviceChangedCallback,
         std::shared_ptr<OHAudioSessionInputDeviceCallback>> sessionInputDeviceCallbacks_;
 

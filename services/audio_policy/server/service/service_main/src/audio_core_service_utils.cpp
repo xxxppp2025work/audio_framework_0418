@@ -38,7 +38,7 @@ bool AudioCoreServiceUtils::IsDualStreamWhenRingDual(AudioStreamType streamType)
     return false;
 }
 
-bool AudioCoreServiceUtils::IsOverRunPlayback(AudioMode &mode, RendererState rendererState)
+bool AudioCoreServiceUtils::IsOverRunPlayback(AudioMode &mode, RendererState rendererState, const StreamUsage &usage)
 {
     if (mode != AUDIO_MODE_PLAYBACK) {
         return false;
@@ -46,11 +46,22 @@ bool AudioCoreServiceUtils::IsOverRunPlayback(AudioMode &mode, RendererState ren
     if (rendererState == RENDERER_STOPPED || rendererState == RENDERER_RELEASED) {
         return true;
     }
-    if (rendererState == RENDERER_PAUSED &&
-        AudioSceneManager::GetInstance().GetAudioScene(true) != AUDIO_SCENE_RINGING) {
+    if (rendererState == RENDERER_PAUSED && usage != STREAM_USAGE_ALARM &&
+        !IsRingScene(AudioSceneManager::GetInstance().GetAudioScene(true))) {
         return true;
     }
     return false;
+}
+
+bool AudioCoreServiceUtils::IsRingScene(AudioScene scene)
+{
+    switch (scene) {
+        case AUDIO_SCENE_RINGING:
+        case AUDIO_SCENE_VOICE_RINGING:
+            return true;
+        default:
+            return false;
+    }
 }
 
 bool AudioCoreServiceUtils::IsRingDualToneOnPrimarySpeaker(const std::vector<std::shared_ptr<AudioDeviceDescriptor>> &descs,

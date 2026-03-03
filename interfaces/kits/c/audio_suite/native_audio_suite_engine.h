@@ -48,7 +48,8 @@ extern "C" {
  * @param audioSuiteEngine Pointer to a viriable to receive audioSuiteEngine.
  * @return {@link #AUDIOSUITE_SUCCESS} if execution succeeds,
  * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if audioSuiteEngine is nullptr,
- * or {@link #AUDIOSUITE_ERROR_INVALID_STATE} if already create engine.
+ * or {@link #AUDIOSUITE_ERROR_INVALID_STATE} if the engine is already created.
+ * or {@link #AUDIOSUITE_ERROR_MEMORY_ALLOC_FAILED} if memory allocation failed.
  * or {@link #AUDIOSUITE_ERROR_SYSTEM} if the system has other abnormalities.
  * @since 22
  */
@@ -83,6 +84,7 @@ OH_AudioSuite_Result OH_AudioSuiteEngine_Destroy(OH_AudioSuiteEngine* audioSuite
  * or {@link #AUDIOSUITE_ERROR_ENGINE_NOT_EXIST} if the engine is not created.
  * or {@link #AUDIOSUITE_ERROR_CREATED_EXCEED_SYSTEM_LIMITS} if the number of created pipelines exceeds the upper limit.
  * or {@link #AUDIOSUITE_ERROR_TIMEOUT} if an operation times out before completion.
+ * or {@link #AUDIOSUITE_ERROR_MEMORY_ALLOC_FAILED} if memory allocation failed.
  * or {@link #AUDIOSUITE_ERROR_SYSTEM} if the system has other abnormalities.
  * @since 22
  */
@@ -229,6 +231,7 @@ OH_AudioSuite_Result OH_AudioSuiteEngine_MultiRenderFrame(OH_AudioSuitePipeline*
  * @param builder The builder reference to the created result.
  * @return {@link #AUDIOSUITE_SUCCESS} if execution succeeds
  * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if parameter is invalid, e.g. builder is nullptr, e.t.c.
+ * or {@link #AUDIOSUITE_ERROR_MEMORY_ALLOC_FAILED} if memory allocation failed.
  * or {@link #AUDIOSUITE_ERROR_SYSTEM} if the system has other abnormalities.
  * @since 22
  */
@@ -356,6 +359,7 @@ OH_AudioSuite_Result OH_AudioSuiteNodeBuilder_SetRequestDataCallback(
  * Callback function was set, or the constructor node type is an effect node but the audio format or callback
  * function was set.
  * or {@link #AUDIOSUITE_ERROR_TIMEOUT} if an operation times out before completion.
+ * or {@link #AUDIOSUITE_ERROR_MEMORY_ALLOC_FAILED} if memory allocation failed.
  * or {@link #AUDIOSUITE_ERROR_SYSTEM} if the system has other abnormalities.
  * @since 22
  */
@@ -470,7 +474,7 @@ OH_AudioSuite_Result OH_AudioSuiteEngine_ConnectNodes(
  * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if parameter is invalid, e.g. sourceAudioNode is nullptr, e.t.c.
  * or {@link #AUDIOSUITE_ERROR_INVALID_STATE} if pipline state is invalid, e.g. can not find output node, e.t.c.
  * or {@link #AUDIOSUITE_ERROR_NODE_NOT_EXIST} if audioNode does not exist or has been destroyed.
- * or {@link #AUDIOSUITE_ERROR_UNSUPPORTED_CONNECT} if sourceAudioNode and destAudioNode are the same node, e.t.c.
+ * or {@link #AUDIOSUITE_ERROR_UNSUPPORTED_OPERATION} if sourceAudioNode and destAudioNode are the same node, e.t.c.
  * or {@link #AUDIOSUITE_ERROR_TIMEOUT} if an operation times out before completion.
  * or {@link #AUDIOSUITE_ERROR_SYSTEM} if the system has other abnormalities.
  * @since 22
@@ -645,6 +649,7 @@ OH_AudioSuite_Result OH_AudioSuiteEngine_SetSpaceRenderPositionParams(
  * or {@link #AUDIOSUITE_ERROR_NODE_NOT_EXIST} if audioNode does not exist or has been destroyed.
  * or {@link #AUDIOSUITE_ERROR_UNSUPPORTED_OPERATION} if audioNode is not a space render node.
  * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if parameter is invalid, e.g. audioNode is nullptr, e.t.c.
+ * or {@link #AUDIOSUITE_ERROR_TIMEOUT} if an operation times out before completion.
  * or {@link #AUDIOSUITE_ERROR_SYSTEM} if the system has other abnormalities.
  * @since 23
  */
@@ -660,6 +665,7 @@ OH_AudioSuite_Result OH_AudioSuiteEngine_GetSpaceRenderPositionParams(
  * or {@link #AUDIOSUITE_ERROR_NODE_NOT_EXIST} if audioNode does not exist or has been destroyed.
  * or {@link #AUDIOSUITE_ERROR_UNSUPPORTED_OPERATION} if audioNode is not a space render node.
  * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if parameter is invalid, e.g. audioNode is nullptr, e.t.c.
+ * or {@link #AUDIOSUITE_ERROR_TIMEOUT} if an operation times out before completion.
  * or {@link #AUDIOSUITE_ERROR_SYSTEM} if the system has other abnormalities.
  * @since 23
  */
@@ -691,6 +697,7 @@ OH_AudioSuite_Result OH_AudioSuiteEngine_GetSpaceRenderRotationParams(
  * or {@link #AUDIOSUITE_ERROR_NODE_NOT_EXIST} if audioNode does not exist or has been destroyed.
  * or {@link #AUDIOSUITE_ERROR_UNSUPPORTED_OPERATION} if audioNode is not a space render node.
  * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if parameter is invalid, e.g. audioNode is nullptr, e.t.c.
+ * or {@link #AUDIOSUITE_ERROR_TIMEOUT} if an operation times out before completion.
  * or {@link #AUDIOSUITE_ERROR_SYSTEM} if the system has other abnormalities.
  * @since 23
  */
@@ -723,6 +730,7 @@ OH_AudioSuite_Result OH_AudioSuiteEngine_GetSpaceRenderExtensionParams(
  * or {@link #AUDIOSUITE_ERROR_NODE_NOT_EXIST} if audioNode does not exist or has been destroyed.
  * or {@link #AUDIOSUITE_ERROR_UNSUPPORTED_OPERATION} if audioNode is not a tempo and pitch node.
  * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if parameter is invalid, e.g. audioNode is nullptr, e.t.c.
+ * or {@link #AUDIOSUITE_ERROR_TIMEOUT} if an operation times out before completion.
  * or {@link #AUDIOSUITE_ERROR_SYSTEM} if the system has other abnormalities.
  * @since 23
  */
@@ -753,6 +761,7 @@ OH_AudioSuite_Result OH_AudioSuiteEngine_GetTempoAndPitch(OH_AudioNode* audioNod
  * or {@link #AUDIOSUITE_ERROR_NODE_NOT_EXIST} if audioNode does not exist or has been destroyed.
  * or {@link #AUDIOSUITE_ERROR_UNSUPPORTED_OPERATION} if audioNode is not a pure voice change node.
  * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if parameter is invalid, e.g. audioNode is nullptr, e.t.c.
+ * or {@link #AUDIOSUITE_ERROR_TIMEOUT} if an operation times out before completion.
  * or {@link #AUDIOSUITE_ERROR_SYSTEM} if the system has other abnormalities.
  * @since 23
  */
@@ -784,6 +793,7 @@ OH_AudioSuite_Result OH_AudioSuiteEngine_GetPureVoiceChangeOption(
  * or {@link #AUDIOSUITE_ERROR_NODE_NOT_EXIST} if audioNode does not exist or has been destroyed.
  * or {@link #AUDIOSUITE_ERROR_UNSUPPORTED_OPERATION} if audioNode is not a general voice change node.
  * or {@link #AUDIOSUITE_ERROR_INVALID_PARAM} if parameter is invalid, e.g. audioNode is nullptr, e.t.c.
+ * or {@link #AUDIOSUITE_ERROR_TIMEOUT} if an operation times out before completion.
  * or {@link #AUDIOSUITE_ERROR_SYSTEM} if the system has other abnormalities.
  * @since 23
  */

@@ -51,7 +51,16 @@ HpaeProcessCluster::HpaeProcessCluster(HpaeNodeInfo nodeInfo, HpaeSinkInfo &sink
     // nodeInfo is the first streamInfo, but mixerNode need formatConverterOutput's nodeInfo.
     // so we need to make a prediction here on the output of the formatConverter node.
     // don't worry, Nodeinfo will still be modified during DoProcess.
-    mixerNode_ = std::make_shared<HpaeMixerNode>(nodeInfo);
+    if (nodeInfo.sourceType == SOURCE_TYPE_PLAYBACK_CAPTURE || nodeInfo.sourceType == SOURCE_TYPE_REMOTE_CAST) {
+        HpaeNodeInfo tempNodeInfo(nodeInfo);
+        tempNodeInfo.channels = sinkInfo.channels;
+        tempNodeInfo.channelLayout = static_cast<AudioChannelLayout>(sinkInfo.channelLayout);
+        mixerNode_ = std::make_shared<HpaeMixerNode>(tempNodeInfo);
+        AUDIO_INFO_LOG("because processCluster is open limiter,so change channels to %{public}u",
+            tempNodeInfo.channels);
+    } else {
+        mixerNode_ = std::make_shared<HpaeMixerNode>(nodeInfo);
+    }
     if (TransProcessorTypeToSceneType(nodeInfo.sceneType) != "SCENE_EXTRA") {
         renderEffectNode_ = std::make_shared<HpaeRenderEffectNode>(nodeInfo);
         renderNoneEffectNode_ = nullptr;
@@ -228,11 +237,11 @@ void HpaeProcessCluster::DisConnect(const std::shared_ptr<OutputNode<HpaePcmBuff
     }
 }
 
-void HpaeProcessCluster::DisConnectMixerNode()
+void HpaeProcessCluster::DisConnectMixerNode(const bool isNeedInitEffectBuffer)
 {
     if (renderEffectNode_) {
         renderEffectNode_->DisConnect(mixerNode_);
-        renderEffectNode_->InitEffectBufferFromDisConnect();
+        renderEffectNode_->InitEffectBufferFromDisConnect(isNeedInitEffectBuffer);
         AUDIO_INFO_LOG("DisConnect mixerNode_");
     }
 }
@@ -308,7 +317,7 @@ int32_t HpaeProcessCluster::AudioRendererCreate(HpaeNodeInfo &nodeInfo, const Hp
         return renderEffectNode_->AudioRendererCreate(nodeInfo);
     }
 
-    if (renderNoneEffectNode_ != nullptr && CheckNeedNotifyEffectNode(sinkInfo) == true) {
+    if (renderNoneEffectNode_ != nullptr && CheckNeedNotifyEffectNode(sinkInfo)) {
         return renderNoneEffectNode_->AudioRendererCreate(nodeInfo);
     }
 
@@ -321,7 +330,7 @@ int32_t HpaeProcessCluster::AudioRendererStart(HpaeNodeInfo &nodeInfo, const Hpa
         return renderEffectNode_->AudioRendererStart(nodeInfo);
     }
 
-    if (renderNoneEffectNode_ != nullptr && CheckNeedNotifyEffectNode(sinkInfo) == true) {
+    if (renderNoneEffectNode_ != nullptr && CheckNeedNotifyEffectNode(sinkInfo)) {
         return renderNoneEffectNode_->AudioRendererStart(nodeInfo);
     }
 
@@ -334,7 +343,7 @@ int32_t HpaeProcessCluster::AudioRendererStop(HpaeNodeInfo &nodeInfo, const Hpae
         return renderEffectNode_->AudioRendererStop(nodeInfo);
     }
 
-    if (renderNoneEffectNode_ != nullptr && CheckNeedNotifyEffectNode(sinkInfo) == true) {
+    if (renderNoneEffectNode_ != nullptr && CheckNeedNotifyEffectNode(sinkInfo)) {
         return renderNoneEffectNode_->AudioRendererStop(nodeInfo);
     }
 
@@ -347,14 +356,14 @@ int32_t HpaeProcessCluster::AudioRendererRelease(HpaeNodeInfo &nodeInfo, const H
         return renderEffectNode_->AudioRendererRelease(nodeInfo);
     }
 
-    if (renderNoneEffectNode_ != nullptr && CheckNeedNotifyEffectNode(sinkInfo) == true) {
+    if (renderNoneEffectNode_ != nullptr && CheckNeedNotifyEffectNode(sinkInfo)) {
         return renderNoneEffectNode_->AudioRendererRelease(nodeInfo);
     }
 
     return 0;
 }
 
-bool HpaeProcessCluster::CheckNeedNotifyEffectNode(HpaeSinkInfo sinkInfo)
+bool HpaeProcessCluster::CheckNeedNotifyEffectNode(const HpaeSinkInfo &sinkInfo)
 {
     if (sinkInfo.deviceClass == "remote" || sinkInfo.deviceName == "DP_MCH_speaker") {
         return false;

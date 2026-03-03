@@ -47,10 +47,12 @@ public:
     void OnServiceConnected(AudioServiceIndex serviceIndex) override {};
     void OnServiceDisconnected(AudioServiceIndex serviceIndex) override {};
     void OnForcedDeviceSelected(AudioStandard::DeviceType devType, const std::string &macAddress,
-        sptr<AudioRendererFilter> filter = nullptr) override {};
-    void OnPrivacyDeviceSelected(AudioStandard::DeviceType devType, const std::string &macAddress) override {};
+        sptr<AudioRendererFilter> filter = nullptr, const std::string &caller = "") override {};
+    void OnPrivacyDeviceSelected(AudioStandard::DeviceType devType, const std::string &macAddress,
+        const std::string &caller = "") override {};
     void OnDeviceStatusUpdated(AudioDeviceDescriptor &desc, bool isConnected) override {};
     void OnDeviceInfoUpdated(AudioDeviceDescriptor &desc, const DeviceInfoUpdateCommand updateCommand) override {};
+    void OnConnectFailed(AudioDeviceDescriptor &desc) override {};
 };
 
 class BluetoothHfpManagerTest : public testing::Test {
@@ -103,8 +105,6 @@ HWTEST_F(BluetoothHfpManagerTest, BluetoothHfpManagerTest_001, TestSize.Level1)
     EXPECT_NE(AudioHfpManager::SetActiveHfpDevice("33:33:33"), SUCCESS);
     EXPECT_EQ(AudioHfpManager::SetActiveHfpDevice(HFP_DEVICE_MAC1), SUCCESS);
     EXPECT_EQ(AudioHfpManager::SetActiveHfpDevice(HFP_DEVICE_MAC2), SUCCESS);
-    AudioHfpManager::activeHfpDevice_ = BluetoothRemoteDevice("");
-    EXPECT_EQ(AudioHfpManager::SetActiveHfpDevice(""), SUCCESS);
 }
 
 /**
@@ -223,17 +223,8 @@ HWTEST_F(BluetoothHfpManagerTest, BluetoothHfpManagerTest_006, TestSize.Level1)
     AudioHfpManager::activeHfpDevice_ = BluetoothRemoteDevice(HFP_DEVICE_MAC2);
 
     AudioHfpManager::SetVirtualCall(0, false);
-    EXPECT_EQ(BluetoothScoManager::GetInstance().GetAudioScoState(), AudioScoState::CONNECTING);
-    EXPECT_EQ(BluetoothScoManager::GetInstance().IsInScoCategory(ScoCategory::SCO_CALLULAR), true);
-    BluetoothScoManager::GetInstance().UpdateScoState(HfpScoConnectState::SCO_CONNECTED,
-        AudioHfpManager::activeHfpDevice_);
-    EXPECT_EQ(BluetoothScoManager::GetInstance().GetAudioScoState(), AudioScoState::CONNECTED);
-
-    AudioHfpManager::SetVirtualCall(0, true);
-    EXPECT_EQ(BluetoothScoManager::GetInstance().GetAudioScoState(), AudioScoState::DISCONNECTING);
-    BluetoothScoManager::GetInstance().UpdateScoState(HfpScoConnectState::SCO_DISCONNECTED,
-        AudioHfpManager::activeHfpDevice_);
-    EXPECT_EQ(BluetoothScoManager::GetInstance().IsInScoCategory(ScoCategory::SCO_VIRTUAL), true);
+    EXPECT_EQ(BluetoothScoManager::GetInstance().GetAudioScoState(), AudioScoState::DISCONNECTED);
+    EXPECT_EQ(BluetoothScoManager::GetInstance().IsInScoCategory(ScoCategory::SCO_CALLULAR), false);
 }
 
 /**

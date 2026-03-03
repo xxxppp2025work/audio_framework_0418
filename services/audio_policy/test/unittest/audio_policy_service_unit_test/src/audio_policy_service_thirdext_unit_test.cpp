@@ -59,6 +59,79 @@ void AudioPolicyServiceFourthUnitTest::TearDown(void)
     AUDIO_INFO_LOG("AudioPolicyServiceFourthUnitTest::TearDown start-end");
 }
 
+GetDynamicInfoTestData::GetDynamicInfoTestData(AudioStreamInfo streamInfo, AudioSampleFormat format,
+    uint32_t sampleRate, AudioChannelLayout channelLayout, AudioChannel channels)
+    : streamInfo_(streamInfo)
+{
+    streamPropInfo_ = std::make_shared<PipeStreamPropInfo>();
+    streamPropInfo_->format_ = format;
+    streamPropInfo_->sampleRate_ = sampleRate;
+    streamPropInfo_->channelLayout_ = channelLayout;
+    streamPropInfo_->channels_ = channels;
+}
+
+bool GetDynamicInfoTestData::Check(std::shared_ptr<PipeStreamPropInfo> streamPropInfo)
+{
+    if (streamPropInfo == nullptr) {
+        return false;
+    }
+    return streamPropInfo->sampleRate_ == streamPropInfo_->sampleRate_ &&
+        streamPropInfo->channels_ == streamPropInfo_->channels_ &&
+        streamPropInfo->format_ == streamPropInfo_->format_ &&
+        streamPropInfo->channelLayout_ == streamPropInfo_->channelLayout_;
+}
+
+static std::vector<GetDynamicInfoTestData> testData = {
+    {
+        { SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, CHANNEL_10, CH_LAYOUT_5POINT1POINT4 },
+        SAMPLE_S16LE, SAMPLE_RATE_48000, CH_LAYOUT_5POINT1POINT4, CHANNEL_10
+    },
+    {
+        { SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S24LE, CHANNEL_10, CH_LAYOUT_5POINT1POINT4 },
+        SAMPLE_S16LE, SAMPLE_RATE_48000, CH_LAYOUT_5POINT1POINT4, CHANNEL_10
+    },
+    {
+        { SAMPLE_RATE_192000, ENCODING_PCM, SAMPLE_S16LE, CHANNEL_10, CH_LAYOUT_5POINT1POINT4 },
+        SAMPLE_S16LE, SAMPLE_RATE_48000, CH_LAYOUT_5POINT1POINT4, CHANNEL_10
+    },
+    {
+        { SAMPLE_RATE_192000, ENCODING_PCM, SAMPLE_S24LE, CHANNEL_10, CH_LAYOUT_5POINT1POINT4 },
+        SAMPLE_S16LE, SAMPLE_RATE_48000, CH_LAYOUT_5POINT1POINT4, CHANNEL_10
+    },
+    {
+        { SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, CHANNEL_8, CH_LAYOUT_7POINT1 },
+        SAMPLE_S16LE, SAMPLE_RATE_48000, CH_LAYOUT_STEREO, STEREO
+    },
+    {
+        { SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S24LE, CHANNEL_8, CH_LAYOUT_7POINT1 },
+        SAMPLE_S16LE, SAMPLE_RATE_48000, CH_LAYOUT_STEREO, STEREO
+    },
+    {
+        { SAMPLE_RATE_192000, ENCODING_PCM, SAMPLE_S16LE, CHANNEL_8, CH_LAYOUT_7POINT1 },
+        SAMPLE_S16LE, SAMPLE_RATE_96000, CH_LAYOUT_STEREO, STEREO
+    },
+    {
+        { SAMPLE_RATE_192000, ENCODING_PCM, SAMPLE_S24LE, CHANNEL_8, CH_LAYOUT_7POINT1 },
+        SAMPLE_S16LE, SAMPLE_RATE_96000, CH_LAYOUT_STEREO, STEREO
+    },
+    {
+        { SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S16LE, CHANNEL_8, CH_LAYOUT_UNKNOWN },
+        SAMPLE_S16LE, SAMPLE_RATE_48000, CH_LAYOUT_STEREO, STEREO
+    },
+    {
+        { SAMPLE_RATE_48000, ENCODING_PCM, SAMPLE_S24LE, CHANNEL_8, CH_LAYOUT_UNKNOWN },
+        SAMPLE_S24LE, SAMPLE_RATE_48000, CH_LAYOUT_7POINT1POINT4, CHANNEL_12
+    },
+    {
+        { SAMPLE_RATE_192000, ENCODING_PCM, SAMPLE_S16LE, CHANNEL_8, CH_LAYOUT_UNKNOWN },
+        SAMPLE_S16LE, SAMPLE_RATE_96000, CH_LAYOUT_STEREO, STEREO
+    },
+    {
+        { SAMPLE_RATE_192000, ENCODING_PCM, SAMPLE_S24LE, CHANNEL_8, CH_LAYOUT_UNKNOWN },
+        SAMPLE_S16LE, SAMPLE_RATE_96000, CH_LAYOUT_STEREO, STEREO
+    },
+};
+
 static void GetPermission()
 {
     if (!g_hasPermissioned) {
@@ -92,6 +165,30 @@ static void GetPermission()
         OHOS::Security::AccessToken::AccessTokenKit::ReloadNativeTokenInfo();
         g_hasPermissioned = true;
     }
+}
+
+static bool IsSelectResultCorrect(std::shared_ptr<PipeStreamPropInfo> streamPropInfo,
+    const StreamPropTestInfo &testInfo)
+{
+    return streamPropInfo->sampleRate_ == testInfo.sampleRate_ &&
+        streamPropInfo->channels_ == testInfo.channels_ &&
+        streamPropInfo->format_ == testInfo.format_ &&
+        streamPropInfo->channelLayout_ == testInfo.channelLayout_;
+}
+
+static std::shared_ptr<AdapterPipeInfo> CreateAdapterPipeInfo(const std::vector<StreamPropTestInfo> &testInfos)
+{
+    std::shared_ptr<AdapterPipeInfo> info = std::make_shared<AdapterPipeInfo>();
+
+    for (auto &testInfo : testInfos) {
+        std::shared_ptr<PipeStreamPropInfo> pipeStreamPropInfo = std::make_shared<PipeStreamPropInfo>();
+        pipeStreamPropInfo->format_ = testInfo.format_;
+        pipeStreamPropInfo->sampleRate_ = testInfo.sampleRate_;
+        pipeStreamPropInfo->channelLayout_ = testInfo.channelLayout_;
+        pipeStreamPropInfo->channels_ = testInfo.channels_;
+        info->dynamicStreamPropInfos_.push_back(pipeStreamPropInfo);
+    }
+    return info;
 }
 
 /**
@@ -240,64 +337,6 @@ HWTEST_F(AudioPolicyServiceFourthUnitTest, IsA2dpOffloadConnecting_003, TestSize
     EXPECT_FALSE(ret);
 }
 
-/**
-* @tc.name  : Test UpdateRoute.
-* @tc.number: UpdateRoute_001
-* @tc.desc  : Test AudioPolicyServic interfaces.
-*/
-HWTEST_F(AudioPolicyServiceFourthUnitTest, UpdateRoute_001, TestSize.Level1)
-{
-    AUDIO_INFO_LOG("AudioPolicyServiceFourthUnitTest UpdateRoute_001 start");
-    auto server = GetServerUtil::GetServerPtr();
-    EXPECT_NE(nullptr, server);
-    vector<std::shared_ptr<AudioDeviceDescriptor>> outputDevices;
-    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
-    audioDeviceDescriptor->deviceType_ = DEVICE_TYPE_SPEAKER;
-    outputDevices.push_back(std::move(audioDeviceDescriptor));
-    shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = std::make_shared<AudioRendererChangeInfo>();
-    rendererChangeInfo->rendererInfo.streamUsage = STREAM_USAGE_ALARM;
-    server->audioPolicyService_.audioDeviceCommon_.UpdateRoute(rendererChangeInfo, outputDevices);
-    EXPECT_EQ(true, server->audioPolicyService_.audioVolumeManager_.ringerModeMute_);
-
-    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor1 = std::make_shared<AudioDeviceDescriptor>();
-    audioDeviceDescriptor1->deviceType_ = DEVICE_TYPE_WIRED_HEADSET;
-    outputDevices.push_back(std::move(audioDeviceDescriptor1));
-    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor2 = std::make_shared<AudioDeviceDescriptor>();
-    audioDeviceDescriptor2->deviceType_ = DEVICE_TYPE_WIRED_HEADPHONES;
-    outputDevices.push_back(std::move(audioDeviceDescriptor2));
-    server->audioPolicyService_.audioDeviceCommon_.UpdateRoute(rendererChangeInfo, outputDevices);
-    EXPECT_EQ(true, server->audioPolicyService_.audioVolumeManager_.ringerModeMute_);
-    audioDeviceDescriptor.reset();
-    audioDeviceDescriptor1.reset();
-    audioDeviceDescriptor2.reset();
-    rendererChangeInfo.reset();
-}
-
-/**
-* @tc.name  : Test UpdateRoute.
-* @tc.number: UpdateRoute_002
-* @tc.desc  : Test AudioPolicyServic interfaces.
-*/
-HWTEST_F(AudioPolicyServiceFourthUnitTest, UpdateRoute_002, TestSize.Level1)
-{
-    AUDIO_INFO_LOG("AudioPolicyServiceFourthUnitTest UpdateRoute_001 start");
-    auto server = GetServerUtil::GetServerPtr();
-    EXPECT_NE(nullptr, server);
-    vector<std::shared_ptr<AudioDeviceDescriptor>> outputDevices;
-    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor = std::make_shared<AudioDeviceDescriptor>();
-    audioDeviceDescriptor->deviceType_ = DEVICE_TYPE_DP;
-    outputDevices.push_back(std::move(audioDeviceDescriptor));
-    shared_ptr<AudioRendererChangeInfo> rendererChangeInfo = std::make_shared<AudioRendererChangeInfo>();
-    rendererChangeInfo->rendererInfo.streamUsage = STREAM_USAGE_MUSIC;
-    server->audioPolicyService_.audioDeviceCommon_.UpdateRoute(rendererChangeInfo, outputDevices);
-    EXPECT_EQ(true, server->audioPolicyService_.audioVolumeManager_.ringerModeMute_);
-
-    server->audioPolicyService_.audioDeviceCommon_.enableDualHalToneState_ = true;
-    server->audioPolicyService_.audioDeviceCommon_.UpdateRoute(rendererChangeInfo, outputDevices);
-    EXPECT_EQ(true, server->audioPolicyService_.audioVolumeManager_.ringerModeMute_);
-    audioDeviceDescriptor.reset();
-    rendererChangeInfo.reset();
-}
 #ifdef AUDIO_POLICY_SERVICE_UNIT_TEST_DIFF
 /**
 * @tc.name  : Test UpdateDefaultOutputDeviceWhenStopping.
@@ -671,67 +710,6 @@ HWTEST_F(AudioPolicyServiceFourthUnitTest, SetRotationToEffect_001, TestSize.Lev
 #endif
 
 /**
-* @tc.name  : Test SelectRingerOrAlarmDevices.
-* @tc.number: SelectRingerOrAlarmDevices_001
-* @tc.desc  : Test AudioPolicyService interfaces.
-*/
-HWTEST_F(AudioPolicyServiceFourthUnitTest, SelectRingerOrAlarmDevices_001, TestSize.Level1)
-{
-    AUDIO_INFO_LOG("AudioPolicyServiceFourthUnitTest SelectRingerOrAlarmDevices_001 start");
-    ASSERT_NE(nullptr, GetServerUtil::GetServerPtr());
-    vector<std::shared_ptr<AudioDeviceDescriptor>> descs1;
-    shared_ptr<AudioRendererChangeInfo> rendererChangeInfo1 = std::make_shared<AudioRendererChangeInfo>();
-    bool result = GetServerUtil::GetServerPtr()
-        ->audioPolicyService_.audioDeviceCommon_.SelectRingerOrAlarmDevices(descs1, rendererChangeInfo1);
-    EXPECT_EQ(false, result);
-
-    vector<std::shared_ptr<AudioDeviceDescriptor>> descs2;
-    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor2 = std::make_shared<AudioDeviceDescriptor>();
-    audioDeviceDescriptor2->deviceType_ = DEVICE_TYPE_SPEAKER;
-    descs2.push_back(std::move(audioDeviceDescriptor2));
-    shared_ptr<AudioRendererChangeInfo> rendererChangeInfo2 = std::make_shared<AudioRendererChangeInfo>();
-    rendererChangeInfo2->rendererInfo.streamUsage = STREAM_USAGE_ALARM;
-    rendererChangeInfo2->sessionId = TEST_SESSIONID;
-    result = GetServerUtil::GetServerPtr()
-        ->audioPolicyService_.audioDeviceCommon_.SelectRingerOrAlarmDevices(descs2, rendererChangeInfo2);
-    EXPECT_EQ(true, result);
-
-    vector<std::shared_ptr<AudioDeviceDescriptor>> descs3;
-    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor3 = std::make_shared<AudioDeviceDescriptor>();
-    audioDeviceDescriptor3->deviceType_ = DEVICE_TYPE_BLUETOOTH_A2DP;
-    descs3.push_back(std::move(audioDeviceDescriptor3));
-    shared_ptr<AudioRendererChangeInfo> rendererChangeInfo3 = std::make_shared<AudioRendererChangeInfo>();
-    rendererChangeInfo3->rendererInfo.streamUsage = STREAM_USAGE_VOICE_MESSAGE;
-    rendererChangeInfo3->sessionId = TEST_SESSIONID;
-    GetServerUtil::GetServerPtr()->audioPolicyService_.audioDeviceCommon_.enableDualHalToneState_ = true;
-    GetServerUtil::GetServerPtr()->audioPolicyService_.audioPolicyManager_.SetRingerMode(
-        RINGER_MODE_VIBRATE);
-    result = GetServerUtil::GetServerPtr()
-        ->audioPolicyService_.audioDeviceCommon_.SelectRingerOrAlarmDevices(descs3, rendererChangeInfo3);
-    EXPECT_EQ(true, result);
-
-    vector<std::shared_ptr<AudioDeviceDescriptor>> descs4;
-    std::shared_ptr<AudioDeviceDescriptor> audioDeviceDescriptor4 = std::make_shared<AudioDeviceDescriptor>();
-    audioDeviceDescriptor4->deviceType_ = DEVICE_TYPE_EXTERN_CABLE;
-    descs3.push_back(std::move(audioDeviceDescriptor4));
-    shared_ptr<AudioRendererChangeInfo> rendererChangeInfo4 = std::make_shared<AudioRendererChangeInfo>();
-    rendererChangeInfo4->rendererInfo.streamUsage = STREAM_USAGE_ALARM;
-    rendererChangeInfo4->sessionId = TEST_SESSIONID;
-    GetServerUtil::GetServerPtr()->audioPolicyService_.audioDeviceCommon_.enableDualHalToneState_ = true;
-    result = GetServerUtil::GetServerPtr()
-        ->audioPolicyService_.audioDeviceCommon_.SelectRingerOrAlarmDevices(descs4, rendererChangeInfo4);
-    EXPECT_EQ(false, result);
-
-    rendererChangeInfo1.reset();
-    rendererChangeInfo2.reset();
-    rendererChangeInfo3.reset();
-    rendererChangeInfo4.reset();
-    audioDeviceDescriptor2.reset();
-    audioDeviceDescriptor3.reset();
-    audioDeviceDescriptor4.reset();
-}
-
-/**
 * @tc.name  : Test SetPreferredDevice.
 * @tc.number: SetPreferredDevice_001
 * @tc.desc  : Test AudioPolicyService interfaces.
@@ -772,7 +750,7 @@ HWTEST_F(AudioPolicyServiceFourthUnitTest, SetPreferredDevice_001, TestSize.Leve
         AUDIO_TONE_RENDER, audioDeviceDescriptorSptr2);
     EXPECT_EQ(ERR_INVALID_PARAM, result);
 
-    uint32_t preferredType = 6;
+    uint32_t preferredType = 9999;
     PreferredType ERR_PFTYPE = static_cast<PreferredType>(preferredType);
     result = AudioPolicyUtils::GetInstance().SetPreferredDevice(
         ERR_PFTYPE, audioDeviceDescriptorSptr2);
@@ -1556,18 +1534,35 @@ HWTEST_F(AudioPolicyServiceFourthUnitTest, GetStreamPropInfo_001, TestSize.Level
 */
 HWTEST_F(AudioPolicyServiceFourthUnitTest, GetStreamPropInfo_002, TestSize.Level1)
 {
-    uint32_t routerFlag = 520; // for multichannel_output
+    uint32_t routerFlag = AUDIO_OUTPUT_FLAG_MULTICHANNEL; // for multichannel_output
     AudioPolicyConfigManager &manager = AudioPolicyConfigManager::GetInstance();
     EXPECT_EQ(manager.Init(true), true);
     AudioPolicyConfigData &configData = AudioPolicyConfigData::GetInstance();
     configData.Reorganize();
+
+    std::shared_ptr<PipeStreamPropInfo> propInfo = std::make_shared<PipeStreamPropInfo>();
+    propInfo->format_ = AudioSampleFormat::SAMPLE_S16LE;
+    propInfo->sampleRate_ = AudioSamplingRate::SAMPLE_RATE_48000;
+    propInfo->channels_ = AudioChannel::STEREO;
+    std::shared_ptr<AdapterPipeInfo> pipeInfo = std::make_shared<AdapterPipeInfo>();
+    pipeInfo->streamPropInfos_ = {propInfo};
+    pipeInfo->name_ = "multichannel_output";
+
+    std::shared_ptr<AdapterDeviceInfo> deviceInfo = std::make_shared<AdapterDeviceInfo>();
+    deviceInfo->supportPipeMap_.insert({routerFlag, pipeInfo});
+    std::shared_ptr<PolicyAdapterInfo> adapterInfo = std::make_shared<PolicyAdapterInfo>();
+    adapterInfo->adapterName = "primary";
+    deviceInfo->adapterInfo_ = adapterInfo;
+    std::set<std::shared_ptr<AdapterDeviceInfo>> deviceInfoSet = {deviceInfo};
+    auto devicekey = std::make_pair<DeviceType, DeviceRole>(DEVICE_TYPE_SPEAKER, OUTPUT_DEVICE);
+    configData.deviceInfoMap[devicekey] = deviceInfoSet;
 
     std::shared_ptr<AudioStreamDescriptor> streamDesc = std::make_shared<AudioStreamDescriptor>();
     streamDesc->audioMode_ = AUDIO_MODE_PLAYBACK;
     streamDesc->newDeviceDescs_.push_back(std::make_shared<AudioDeviceDescriptor>());
     streamDesc->newDeviceDescs_.front()->deviceType_ = DEVICE_TYPE_SPEAKER;
     streamDesc->newDeviceDescs_.front()->deviceRole_ = OUTPUT_DEVICE;
-    streamDesc->newDeviceDescs_.front()->networkId_ = "LocalDevice";
+    streamDesc->newDeviceDescs_.front()->networkId_ = LOCAL_NETWORK_ID;
     streamDesc->streamInfo_.format = AudioSampleFormat::SAMPLE_S16LE;
     streamDesc->streamInfo_.samplingRate = AudioSamplingRate::SAMPLE_RATE_48000;
     streamDesc->streamInfo_.channels = AudioChannel::STEREO;
@@ -1699,9 +1694,8 @@ HWTEST_F(AudioPolicyServiceFourthUnitTest, UpdateStreamSampleInfo_001, TestSize.
     streamInfo.samplingRate = SAMPLE_RATE_44100;
     desc->routeFlag_ = AUDIO_INPUT_FLAG_FAST; // Not VOIP | FAST combination
 
-    SetInjectEnable(true);
     manager.UpdateStreamSampleInfo(desc, streamInfo);
-    
+
     // Should return early without modifying sampling rate
     EXPECT_EQ(streamInfo.samplingRate, SAMPLE_RATE_44100);
 }
@@ -1719,9 +1713,8 @@ HWTEST_F(AudioPolicyServiceFourthUnitTest, UpdateStreamSampleInfo_002, TestSize.
     streamInfo.samplingRate = SAMPLE_RATE_16000;
     desc->routeFlag_ = (AUDIO_INPUT_FLAG_VOIP | AUDIO_INPUT_FLAG_FAST);
 
-    SetInjectEnable(true);
     manager.UpdateStreamSampleInfo(desc, streamInfo);
-    
+
     // Should modify streamInfo since desc's rate is not 16000.
     EXPECT_EQ(streamInfo.samplingRate, SAMPLE_RATE_48000);
 }
@@ -1739,9 +1732,8 @@ HWTEST_F(AudioPolicyServiceFourthUnitTest, UpdateStreamSampleInfo_003, TestSize.
     streamInfo.samplingRate = SAMPLE_RATE_48000;
     desc->routeFlag_ = (AUDIO_INPUT_FLAG_VOIP | AUDIO_INPUT_FLAG_FAST);
 
-    SetInjectEnable(true);
     manager.UpdateStreamSampleInfo(desc, streamInfo);
-    
+
     // Should not modify since it's already 48000
     EXPECT_EQ(streamInfo.samplingRate, SAMPLE_RATE_48000);
 }
@@ -1759,7 +1751,6 @@ HWTEST_F(AudioPolicyServiceFourthUnitTest, UpdateStreamSampleInfo_004, TestSize.
     streamInfo.samplingRate = SAMPLE_RATE_44100;
     desc->routeFlag_ = (AUDIO_INPUT_FLAG_VOIP | AUDIO_INPUT_FLAG_FAST);
 
-    SetInjectEnable(true);
     manager.UpdateStreamSampleInfo(desc, streamInfo);
 
     // Should change from 44100 to 48000
@@ -1788,15 +1779,14 @@ HWTEST_F(AudioPolicyServiceFourthUnitTest, UpdateStreamSampleInfo_005, TestSize.
         SAMPLE_RATE_384000  // Should change to 48000
     };
 
-    SetInjectEnable(true);
     for (auto rate : testRates) {
         std::shared_ptr<AudioStreamDescriptor> desc = std::make_shared<AudioStreamDescriptor>();
         AudioStreamInfo streamInfo;
         streamInfo.samplingRate = rate;
         desc->routeFlag_ = (AUDIO_INPUT_FLAG_VOIP | AUDIO_INPUT_FLAG_FAST);
-        
+
         manager.UpdateStreamSampleInfo(desc, streamInfo);
-        
+
         // All unsupported rates should be changed to 48000
         EXPECT_EQ(streamInfo.samplingRate, SAMPLE_RATE_48000);
     }
@@ -1899,6 +1889,60 @@ HWTEST_F(AudioPolicyServiceFourthUnitTest, GetDynamicStreamPropInfoFromPipe_002,
     AudioStreamInfo temp_0(static_cast<AudioSamplingRate>(sampleRate), ENCODING_PCM, format, channels);
     defaultStreamProp = manager.GetDynamicStreamPropInfoFromPipe(info, temp_0);
     EXPECT_EQ(channelLayoutVec[1], defaultStreamProp->channelLayout_);
+}
+
+/**
+* @tc.name  : Test AudioPolicyConfigManager.
+* @tc.number: GetDynamicStreamPropInfoFromPipe_003
+* @tc.desc  : Test GetDynamicStreamPropInfoFromPipe
+*/
+HWTEST_F(AudioPolicyServiceFourthUnitTest, GetDynamicStreamPropInfoFromPipe_003, TestSize.Level1)
+{
+    AudioPolicyConfigManager &manager = AudioPolicyConfigManager::GetInstance();
+    EXPECT_EQ(manager.Init(true), true);
+
+    std::vector<StreamPropTestInfo> propVec = {
+        {AudioSampleFormat::SAMPLE_S16LE, 48000, AudioChannelLayout::CH_LAYOUT_STEREO, AudioChannel::STEREO},
+        {AudioSampleFormat::SAMPLE_S16LE, 96000, AudioChannelLayout::CH_LAYOUT_STEREO, AudioChannel::STEREO},
+        {AudioSampleFormat::SAMPLE_S16LE, 48000, AudioChannelLayout::CH_LAYOUT_5POINT1, AudioChannel::CHANNEL_6},
+        {AudioSampleFormat::SAMPLE_S16LE, 48000, AudioChannelLayout::CH_LAYOUT_5POINT1POINT4, AudioChannel::CHANNEL_10},
+        {AudioSampleFormat::SAMPLE_S16LE, 48000, AudioChannelLayout::CH_LAYOUT_7POINT1POINT4, AudioChannel::CHANNEL_12},
+        {AudioSampleFormat::SAMPLE_S24LE, 48000, AudioChannelLayout::CH_LAYOUT_7POINT1POINT4, AudioChannel::CHANNEL_12},
+    };
+    auto info = CreateAdapterPipeInfo(propVec);
+    EXPECT_NE(info, nullptr);
+
+    for (auto &data : testData) {
+        auto streamProp = manager.GetDynamicStreamPropInfoFromPipe(info, data.streamInfo_);
+        EXPECT_EQ(data.Check(streamProp), true);
+    }
+}
+
+/**
+* @tc.name  : Test AudioPolicyConfigManager.
+* @tc.number: GetStreamPropInfoFromPipe_001
+* @tc.desc  : Test GetStreamPropInfoFromPipe
+*/
+HWTEST_F(AudioPolicyServiceFourthUnitTest, GetStreamPropInfoFromPipe_001, TestSize.Level1)
+{
+    AudioPolicyConfigManager &manager = AudioPolicyConfigManager::GetInstance();
+    EXPECT_EQ(manager.Init(true), true);
+
+    std::shared_ptr<AdapterPipeInfo> info = std::make_shared<AdapterPipeInfo>();
+    uint32_t sampleRate = 48000;
+    AudioSampleFormat format = AudioSampleFormat::SAMPLE_S16LE;
+    AudioChannel channels = AudioChannel::STEREO;
+    AudioStreamInfo streamInfo(static_cast<AudioSamplingRate>(sampleRate), ENCODING_PCM, format, channels);
+
+    auto streamProp = manager.GetStreamPropInfoFromPipe(info, streamInfo);
+    EXPECT_TRUE(streamProp == nullptr);
+
+    std::vector<StreamPropTestInfo> propVec = {
+        {AudioSampleFormat::SAMPLE_S16LE, 48000, AudioChannelLayout::CH_LAYOUT_STEREO, AudioChannel::STEREO}
+    };
+    info = CreateAdapterPipeInfo(propVec);
+    streamProp = manager.GetStreamPropInfoFromPipe(info, streamInfo);
+    EXPECT_TRUE(streamProp->channelLayout_ == CH_LAYOUT_STEREO);
 }
 
 /**
@@ -2073,7 +2117,7 @@ HWTEST_F(AudioPolicyServiceFourthUnitTest, IsIntelligentNoiseReductionEnabledFor
     EXPECT_NE(nullptr, server);
 
     SourceType sourceType = SourceType::SOURCE_TYPE_VOICE_COMMUNICATION;
-    server->audioPolicyService_.audioEcManager_.isEcFeatureEnable_ = 1;
+    server->audioPolicyService_.ecEnableState_ = 1;
     bool ret = server->audioPolicyService_.IsIntelligentNoiseReductionEnabledForCurrentDevice(sourceType);
     EXPECT_EQ(ret, false);
 }
@@ -2089,7 +2133,7 @@ HWTEST_F(AudioPolicyServiceFourthUnitTest, IsIntelligentNoiseReductionEnabledFor
     EXPECT_NE(nullptr, server);
 
     SourceType sourceType = SourceType::SOURCE_TYPE_VOICE_COMMUNICATION;
-    server->audioPolicyService_.audioEcManager_.isEcFeatureEnable_ = 0;
+    server->audioPolicyService_.ecEnableState_ = 0;
     bool ret = server->audioPolicyService_.IsIntelligentNoiseReductionEnabledForCurrentDevice(sourceType);
     EXPECT_EQ(ret, false);
 }
@@ -2177,7 +2221,7 @@ HWTEST_F(AudioPolicyServiceFourthUnitTest, GetOutputDevice_002, TestSize.Level1)
     std::shared_ptr<AudioDeviceDescriptor>speaker = std::make_shared<AudioDeviceDescriptor>();
     speaker->deviceType_ = DEVICE_TYPE_SPEAKER;
     speaker->deviceId_ = 2;
-    
+
     deviceList = server->audioPolicyService_.GetOutputDevice(audioRendererFilter);
 
     server->audioAffinityManager_.AddSelectRendererDevice(audioRendererFilter->uid, speaker);
@@ -2232,6 +2276,25 @@ HWTEST_F(AudioPolicyServiceFourthUnitTest, SelectOutputDevice_004, TestSize.Leve
     EXPECT_EQ(ret, SUCCESS);
     std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>();
     AudioStateManager::GetAudioStateManager().SetPreferredCallRenderDevice(desc, 0);
+}
+
+/**
+* @tc.name  : Test ClearActiveHfpDevice.
+* @tc.number: ClearActiveHfpDevice_001.
+* @tc.desc  : Test ClearActiveHfpDevice interfaces.
+*/
+HWTEST_F(AudioPolicyServiceFourthUnitTest, ClearActiveHfpDevice_001, TestSize.Level1)
+{
+    auto server = GetServerUtil::GetServerPtr();
+    EXPECT_NE(nullptr, server);
+
+    std::shared_ptr<AudioDeviceDescriptor> desc = std::make_shared<AudioDeviceDescriptor>();
+    desc->deviceType_ = DEVICE_TYPE_SPEAKER;
+    int32_t ret = server->audioPolicyService_.audioRecoveryDevice_.ClearActiveHfpDevice(desc);
+    EXPECT_EQ(ret, SUCCESS);
+    desc->deviceType_ = DEVICE_TYPE_BLUETOOTH_SCO;
+    ret = server->audioPolicyService_.audioRecoveryDevice_.ClearActiveHfpDevice(desc);
+    EXPECT_EQ(ret, SUCCESS);
 }
 } // namespace AudioStandard
 } // namespace OHOS

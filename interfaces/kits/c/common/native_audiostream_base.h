@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023 Huawei Device Co., Ltd.
+ * Copyright (c) 2023-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -143,9 +143,9 @@ typedef enum {
      */
     AUDIOSTREAM_SAMPLE_S32LE = 3,
     /**
-     * 32 bit IEEE floating point, little endian.
+     * Float 32, little endian.
      *
-     * @since 16
+     * @since 18
      */
     AUDIOSTREAM_SAMPLE_F32LE = 4,
 } OH_AudioStream_SampleFormat;
@@ -319,7 +319,12 @@ typedef enum {
      *
      * @since 10
      */
-    AUDIOSTREAM_LATENCY_MODE_FAST = 1
+    AUDIOSTREAM_LATENCY_MODE_FAST = 1,
+    /**
+     * This is an ultra low latency audio scene.
+     *
+     */
+    AUDIOSTREAM_LATENCY_MODE_ULTRA_FAST = 11,
 } OH_AudioStream_LatencyMode;
 
 /**
@@ -578,7 +583,7 @@ typedef enum {
      */
     AUDIOSTREAM_SOURCE_TYPE_UNPROCESSED = 14,
     /**
-     * live broadcast source type.
+     * Live Broadcast source type.
      *
      * @since 20
      */
@@ -586,7 +591,7 @@ typedef enum {
 } OH_AudioStream_SourceType;
 
 /**
- * Defines the audio interrupt mode.
+ * @brief Defines the audio interrupt mode.
  *
  * @since 12
  */
@@ -885,9 +890,9 @@ typedef enum {
  * @since 12
  */
 typedef enum {
-    /** Result of audio data callabck is invalid. */
+    /** Result of audio data callback is invalid. */
     AUDIO_DATA_CALLBACK_RESULT_INVALID = -1,
-    /** Result of audio data callabck is valid. */
+    /** Result of audio data callback is valid. */
     AUDIO_DATA_CALLBACK_RESULT_VALID = 0,
 } OH_AudioData_Callback_Result;
 
@@ -928,6 +933,83 @@ typedef OH_AudioData_Callback_Result (*OH_AudioRenderer_OnWriteDataCallback)(OH_
  */
 typedef int32_t (*OH_AudioRenderer_OnWriteDataCallbackAdvanced)(OH_AudioRenderer* renderer, void* userData,
     void* audioData, int32_t audioDataSize);
+
+/**
+ * @brief Defines audio latency types.
+ *
+ * @since 23
+ */
+typedef enum {
+    /**
+     * Type to get latency of all audio processing units, including software and hardware.
+     *
+     * @since 23
+     */
+    AUDIOSTREAM_LATENCY_TYPE_ALL = 0,
+
+    /**
+     * Type to get latency of software part, including audio effects in software.
+     *
+     * @since 23
+     */
+    AUDIOSTREAM_LATENCY_TYPE_SOFTWARE = 1,
+
+    /**
+     * Type to get latency of hardware part, including audio effects in hal, driver and hardware.
+     *
+     * @since 23
+     */
+    AUDIOSTREAM_LATENCY_TYPE_HARDWARE = 2
+} OH_AudioStream_LatencyType;
+
+/**
+ * @brief Defines mode for playback capture, each mode means different target
+ * streams to capture.
+ *
+ * @since 23
+ */
+typedef enum {
+    /**
+     * Default mode. Capture most of the audio streams, except tone streams and privacy streams.
+     * @since 23
+     */
+    AUDIOSTREAM_PLAYBACKCAPTURE_MODE_DEFAULT = 0x0,
+    /**
+     * Media mode. Capture media, voice message and also unknown streams.
+     * @since 23
+     */
+    AUDIOSTREAM_PLAYBACKCAPTURE_MODE_MEDIA = 0x1,
+    /**
+     * Excluding self mode. Capture streams excluding the audio played by application itself.
+     * @since 23
+     */
+    AUDIOSTREAM_PLAYBACKCAPTURE_MODE_EXCLUDING_SELF = 0x8000,
+} OH_AudioStream_PlaybackCaptureMode;
+
+/**
+ * @brief Defines the playback capture start state, which is returned asynchronously
+ * after calling {@link #OH_AudioCapturer_RequestPlaybackCaptureStart} function.
+ *
+ * @since 23
+ */
+typedef enum {
+/**
+ * Start playback capture success state.
+ * @since 23
+ */
+    AUDIOSTREAM_PLAYBACKCAPTURE_START_STATE_SUCCESS = 0,
+/**
+ * Start playback capture failed state, because the request for interrupt is denied
+ * or meet system internal error.
+ * @since 23
+ */
+    AUDIOSTREAM_PLAYBACKCAPTURE_START_STATE_FAILED = 1,
+/**
+ * Start playback capture but user not authorized state.
+ * @since 23
+ */
+    AUDIOSTREAM_PLAYBACKCAPTURE_START_STATE_NOT_AUTHORIZED = 2,
+} OH_AudioStream_PlaybackCaptureStartState;
 
 #ifdef __cplusplus
 }
