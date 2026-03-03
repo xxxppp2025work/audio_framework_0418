@@ -1301,10 +1301,10 @@ HWTEST(AudioBackgroundManagerUnitTest, AudioBackgroundManager_051, TestSize.Leve
 }
 
 /**
- * @tc.name  : Test IsSystemState API
+ * @tc.name  : Test RecoveryAppState API
  * @tc.type  : FUNC
  * @tc.number: AudioBackgroundManager_052
- * @tc.desc  : Test IsSystemState
+ * @tc.desc  : Test RecoveryAppState
  */
 HWTEST(AudioBackgroundManagerUnitTest, AudioBackgroundManager_052, TestSize.Level1)
 {
