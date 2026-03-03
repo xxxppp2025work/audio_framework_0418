@@ -161,11 +161,11 @@ HWTEST_F(AdapterUnitTest, AdapterUnitTest_007, TestSize.Level1)
 }
 
 /**
- * @tc.name   : Test DoSetSinkPrestoreInfo API
- * @tc.number : DoSetSinkPrestoreInfo_001
- * @tc.desc   : Test DoSetSinkPrestoreInfo_001
+ * @tc.name   : Test GetSinkPrestoreInfo API
+ * @tc.number : GetSinkPrestoreInfo_001
+ * @tc.desc   : Test GetSinkPrestoreInfo_001
  */
-HWTEST_F(AdapterUnitTest, DoSetSinkPrestoreInfo_001, TestSize.Level1)
+HWTEST_F(AdapterUnitTest, GetSinkPrestoreInfo_001, TestSize.Level1)
 {
     HdiAdapterFactory &fac = HdiAdapterFactory::GetInstance();
     auto sink = fac.CreateBluetoothRenderSink("bluetooth");
@@ -173,16 +173,11 @@ HWTEST_F(AdapterUnitTest, DoSetSinkPrestoreInfo_001, TestSize.Level1)
     HdiAdapterManager::GetInstance().
         UpdateSinkPrestoreInfo<std::pair<AudioParamKey, std::pair<std::string, std::string>>>(
             PRESTORE_INFO_AUDIO_BT_PARAM, {AudioParamKey::A2DP_SUSPEND_STATE, {"", "test"}});
-    HdiAdapterManager::GetInstance().DoSetSinkPrestoreInfo(sink, HDI_ID_TYPE_PRIMARY);
 
     std::pair<AudioParamKey, std::pair<std::string, std::string>> param = {AudioParamKey::NONE, {"", ""}};
-    int32_t ret = HdiAdapterManager::GetInstance().sinkPrestoreInfo_.Get(PRESTORE_INFO_AUDIO_BT_PARAM, param);
+    int32_t ret = HdiAdapterManager::GetInstance().GetSinkPrestoreInfo(PRESTORE_INFO_AUDIO_BT_PARAM, param);
+    EXPECT_EQ(ret, SUCCESS);
     EXPECT_EQ(param.second.second, "test");
-
-    HdiAdapterManager::GetInstance().DoSetSinkPrestoreInfo(sink, HDI_ID_TYPE_BLUETOOTH);
-    param = {AudioParamKey::NONE, {"", ""}};
-    ret = HdiAdapterManager::GetInstance().sinkPrestoreInfo_.Get(PRESTORE_INFO_AUDIO_BT_PARAM, param);
-    EXPECT_EQ(ret, ERR_INVALID_HANDLE);
 }
 
 /**
