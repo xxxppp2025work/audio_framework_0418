@@ -968,5 +968,50 @@ void AudioPipeManager::UpdateNewDeviceDesc(std::shared_ptr<AudioStreamDescriptor
     streamDesc->UpdateNewDeviceWithoutCheck(newDeviceDesc);
 }
 
+StreamUsage AudioPipeManager::GetLatestRunningCallStreamUsage()
+{
+    std::vector<std::shared_ptr<AudioStreamDescriptor>> outputDescs = GetAllOutputStreamDescs();
+    for (auto &desc : outputDescs) {
+        CHECK_AND_CONTINUE_LOG(desc != nullptr, "desc is null");
+        StreamUsage usageType = desc->rendererInfo_.streamUsage;
+        AudioStreamStatus status = desc->streamStatus_;
+        if ((usageType == STREAM_USAGE_VOICE_COMMUNICATION && status == STREAM_STATUS_STARTED) ||
+            (usageType == STREAM_USAGE_VIDEO_COMMUNICATION && status == STREAM_STATUS_STARTED) ||
+            (usageType == STREAM_USAGE_VOICE_MODEM_COMMUNICATION && status == STREAM_STATUS_STARTED)) {
+            return usageType;
+        }
+        if (usageType == STREAM_USAGE_VOICE_MODEM_COMMUNICATION && status == STREAM_STATUS_NEW) {
+            return usageType;
+        }
+    }
+    return STREAM_USAGE_UNKNOWN;
+}
+
+StreamUsage AudioPipeManager::GetRunningStreamUsageNoUltrasonic()
+{
+    std::vector<std::shared_ptr<AudioStreamDescriptor>> outputDescs = GetAllOutputStreamDescs();
+    for (auto &desc : outputDescs) {
+        CHECK_AND_CONTINUE_LOG(desc != nullptr, "desc is null");
+        if (desc->streamStatus_ == STREAM_STATUS_STARTED &&
+            desc->rendererInfo_.streamUsage != STREAM_USAGE_ULTRASONIC) {
+            return desc->rendererInfo_.streamUsage;
+        }
+    }
+    return STREAM_USAGE_INVALID;
+}
+
+SourceType AudioPipeManager::GetRunningSourceTypeNoUltrasonic()
+{
+    std::vector<std::shared_ptr<AudioStreamDescriptor>> inputDescs = GetAllInputStreamDescs();
+    for (auto &desc : inputDescs) {
+        CHECK_AND_CONTINUE_LOG(desc != nullptr, "desc is null");
+        if (desc->streamStatus_ == STREAM_STATUS_STARTED &&
+            desc->capturerInfo_.sourceType != SOURCE_TYPE_ULTRASONIC) {
+            return desc->capturerInfo_.sourceType;
+        }
+    }
+    return SOURCE_TYPE_INVALID;
+}
+
 } // namespace AudioStandard
 } // namespace OHOS

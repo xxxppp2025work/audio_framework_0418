@@ -112,6 +112,9 @@ public:
     void AddSwitchStreams(std::vector<std::shared_ptr<AudioStreamDescriptor>> &streamDescs);
     void UpdateNewDeviceDesc(std::shared_ptr<AudioStreamDescriptor> streamDesc,
         std::vector<std::shared_ptr<AudioDeviceDescriptor>> newDeviceDesc);
+    StreamUsage GetLatestRunningCallStreamUsage();
+    StreamUsage GetRunningStreamUsageNoUltrasonic();
+    SourceType GetRunningSourceTypeNoUltrasonic();
 
 private:
     bool IsSpecialPipe(uint32_t routeFlag);
