@@ -225,5 +225,98 @@ HWTEST_F(BluetoothAudioRenderSinkUnitTest, BluetoothSinkUnitTest_009, TestSize.L
     EXPECT_FALSE(sink_->IsSinkInited());
 }
 
+/**
+ * @tc.name   : Test BluetoothSink API
+ * @tc.number : BluetoothSinkUnitTest_010
+ * @tc.desc   : Test bluetooth sink SetA2dpCacheParam with valid cached param
+ */
+HWTEST_F(BluetoothAudioRenderSinkUnitTest, BluetoothSinkUnitTest_010, TestSize.Level1)
+{
+    EXPECT_TRUE(sink_);
+
+    std::pair<AudioParamKey, std::pair<std::string, std::string>> param =
+        {AudioParamKey::A2DP_SUSPEND_STATE, {"", "A2dpSuspended=1;"}};
+    HdiAdapterManager::GetInstance().UpdateSinkPrestoreInfo(PRESTORE_INFO_AUDIO_BT_PARAM, param);
+
+    sink_->DeInit();
+    int32_t ret = sink_->Init(attr_);
+    EXPECT_EQ(ret, SUCCESS);
+
+    std::pair<AudioParamKey, std::pair<std::string, std::string>> checkParam = {AudioParamKey::NONE, {"", ""}};
+    int32_t checkRet = HdiAdapterManager::GetInstance().GetSinkPrestoreInfo(PRESTORE_INFO_AUDIO_BT_PARAM, checkParam);
+    EXPECT_NE(checkRet, SUCCESS);
+
+    sink_->DeInit();
+}
+
+/**
+ * @tc.name   : Test BluetoothSink API
+ * @tc.number : BluetoothSinkUnitTest_011
+ * @tc.desc   : Test bluetooth sink SetA2dpCacheParam with no cached param
+ */
+HWTEST_F(BluetoothAudioRenderSinkUnitTest, BluetoothSinkUnitTest_011, TestSize.Level1)
+{
+    EXPECT_TRUE(sink_);
+
+    sink_->DeInit();
+    int32_t ret = sink_->Init(attr_);
+    EXPECT_EQ(ret, SUCCESS);
+
+    std::pair<AudioParamKey, std::pair<std::string, std::string>> checkParam = {AudioParamKey::NONE, {"", ""}};
+    int32_t checkRet = HdiAdapterManager::GetInstance().GetSinkPrestoreInfo(PRESTORE_INFO_AUDIO_BT_PARAM, checkParam);
+    EXPECT_NE(checkRet, SUCCESS);
+
+    sink_->DeInit();
+}
+
+/**
+ * @tc.name   : Test BluetoothSink API
+ * @tc.number : BluetoothSinkUnitTest_012
+ * @tc.desc   : Test bluetooth sink SetA2dpCacheParam with NONE param key
+ */
+HWTEST_F(BluetoothAudioRenderSinkUnitTest, BluetoothSinkUnitTest_012, TestSize.Level1)
+{
+    EXPECT_TRUE(sink_);
+
+    std::pair<AudioParamKey, std::pair<std::string, std::string>> param =
+        {AudioParamKey::NONE, {"", "A2dpSuspended=1;"}};
+    HdiAdapterManager::GetInstance().UpdateSinkPrestoreInfo(PRESTORE_INFO_AUDIO_BT_PARAM, param);
+
+    sink_->DeInit();
+    int32_t ret = sink_->Init(attr_);
+    EXPECT_EQ(ret, SUCCESS);
+
+    std::pair<AudioParamKey, std::pair<std::string, std::string>> checkParam = {AudioParamKey::NONE, {"", ""}};
+    int32_t checkRet = HdiAdapterManager::GetInstance().GetSinkPrestoreInfo(PRESTORE_INFO_AUDIO_BT_PARAM, checkParam);
+    EXPECT_EQ(checkRet, SUCCESS);
+
+    sink_->DeInit();
+    HdiAdapterManager::GetInstance().EraseSinkPrestoreInfo(PRESTORE_INFO_AUDIO_BT_PARAM);
+}
+
+/**
+ * @tc.name   : Test BluetoothSink API
+ * @tc.number : BluetoothSinkUnitTest_013
+ * @tc.desc   : Test bluetooth sink SetA2dpCacheParam with multiple cached params
+ */
+HWTEST_F(BluetoothAudioRenderSinkUnitTest, BluetoothSinkUnitTest_013, TestSize.Level1)
+{
+    EXPECT_TRUE(sink_);
+
+    std::pair<AudioParamKey, std::pair<std::string, std::string>> param =
+        {AudioParamKey::A2DP_SUSPEND_STATE, {"", "A2dpSuspended=0;"}};
+    HdiAdapterManager::GetInstance().UpdateSinkPrestoreInfo(PRESTORE_INFO_AUDIO_BT_PARAM, param);
+
+    sink_->DeInit();
+    int32_t ret = sink_->Init(attr_);
+    EXPECT_EQ(ret, SUCCESS);
+    
+    std::pair<AudioParamKey, std::pair<std::string, std::string>> checkParam = {AudioParamKey::NONE, {"", ""}};
+    int32_t checkRet = HdiAdapterManager::GetInstance().GetSinkPrestoreInfo(PRESTORE_INFO_AUDIO_BT_PARAM, checkParam);
+    EXPECT_NE(checkRet, SUCCESS);
+
+    sink_->DeInit();
+}
+
 } // namespace AudioStandard
 } // namespace OHOS
