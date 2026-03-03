@@ -25,6 +25,8 @@
 #include "audio_hdi_log.h"
 #include "audio_log.h"
 #include "audio_dump_pcm.h"
+#include <chrono>
+#include <thread>
 
 #include "manager/hdi_adapter_manager.h"
 
@@ -235,6 +237,7 @@ int32_t VACaptureSource::CaptureFrame(char *frame, uint64_t requestBytes, uint64
     CHECK_AND_RETURN_RET_LOG(inputStream_ != nullptr, ERR_OPERATION_FAILED, "input stream is null");
 
     int64_t stamp = ClockTime::GetCurNano();
+    uint8_t wait = 20;
     replyBytes = bufferOperator_->Read(reinterpret_cast<uint8_t *>(frame), requestBytes);
     if (AudioDump::GetInstance().GetVersionType() == DumpFileUtil::BETA_VERSION) {
         DumpFileUtil::WriteDumpFile(dumpFile_, frame, replyBytes);
@@ -243,6 +246,7 @@ int32_t VACaptureSource::CaptureFrame(char *frame, uint64_t requestBytes, uint64
     CheckUpdateState(frame, requestBytes);
     stamp = (ClockTime::GetCurNano() - stamp) / AUDIO_US_PER_SECOND;
     AUDIO_INFO_LOG("len:[%{public}" PRIu64 "],cost:[%{public}" PRId64 "]ms", requestBytes, stamp);
+    std::this_thread::sleep_for(std::chrono::milliseconds(wait));
     return SUCCESS;
 }
 
