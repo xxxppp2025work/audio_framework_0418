@@ -1885,12 +1885,14 @@ int32_t AudioDeviceManager::GetDevicePriority(const std::shared_ptr<AudioDeviceD
     return PRIORITY_BASE;
 }
 
-bool AudioDeviceManager::IsDeviceAvailable(const std::shared_ptr<AudioDeviceDescriptor> &desc)
+bool AudioDeviceManager::IsDeviceAvailable(AudioDeviceUsage audioDevUsage,
+    const std::shared_ptr<AudioDeviceDescriptor> &desc)
 {
     if (desc != nullptr && !desc->exceptionFlag_ && desc->isEnable_ &&
         (desc->deviceType_ != DEVICE_TYPE_BLUETOOTH_SCO ||
         desc->connectState_ != SUSPEND_CONNECTED) &&
-        desc->connectState_ != VIRTUAL_CONNECTED) {
+        desc->connectState_ != VIRTUAL_CONNECTED &&
+        RouterBase::IsDeviceUsageSupported(audioDevUsage, desc)) {
         return true;
     }
     return false;
