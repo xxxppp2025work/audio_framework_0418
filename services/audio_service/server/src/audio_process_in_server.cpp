@@ -49,6 +49,7 @@ namespace AudioStandard {
 namespace {
 // poraudio only support F32 resample
 static constexpr AudioSampleFormat RESAMPLE_FORMAT = SAMPLE_F32LE;
+static constexpr int32_t UID_DISTRIBUTED_AUDIO_SA = 3055;
 #ifdef FEATURE_CALL_MANAGER
 static const int32_t TELEPHONY_CALL_MANAGER_SYS_ABILITY_ID = 4005;
 #endif
@@ -141,7 +142,7 @@ AudioProcessInServer::~AudioProcessInServer()
     if (processConfig_.audioMode == AUDIO_MODE_RECORD && needCheckBackground_) {
         TurnOffMicIndicator(CAPTURER_INVALID);
     }
-
+    CheckAndHideRemoteMicUser();
     NotifyXperfOnPlayback(processConfig_.audioMode, XPERF_EVENT_RELEASE);
     AudioStreamMonitor::GetInstance().DeleteCheckForMonitor(processConfig_.originalSessionId);
 }
@@ -431,7 +432,7 @@ int32_t AudioProcessInServer::StartInner()
             HILOG_COMM_ERROR("[StartInner]Turn on micIndicator failed or check backgroud capture failed for "
                 "stream:%{public}d!", sessionId_));
     }
-
+    CheckAndShowRemoteMicUser();
     MarkStaticFadeIn();
 
     if (processConfig_.audioMode == AUDIO_MODE_RECORD) {
@@ -463,6 +464,24 @@ int32_t AudioProcessInServer::StartInner()
     return SUCCESS;
 }
 
+void AudioProcessInServer::CheckAndShowRemoteMicUser()
+{
+    if (processConfig_.callerUid == UID_DISTRIBUTED_AUDIO_SA) {
+        std::string deviceId = deviceId_;
+        std::string deviceName = "";
+        PermissionUtils::StartRemoteUsingPermission(deviceId, deviceName, MICROPHONE_PERMISSION);
+    }
+}
+
+void AudioProcessInServer::CheckAndHideRemoteMicUser()
+{
+    if (processConfig_.callerUid == UID_DISTRIBUTED_AUDIO_SA) {
+        std::string deviceId = deviceId_;
+        std::string deviceName = "";
+        PermissionUtils::StopRemoteUsingPermission(deviceId, deviceName, MICROPHONE_PERMISSION);
+    }
+}
+
 void AudioProcessInServer::RebuildCaptureInjector()
 {
     CHECK_AND_RETURN(rebuildFlag_);
@@ -492,7 +511,7 @@ int32_t AudioProcessInServer::Pause(bool isFlush)
     if (processConfig_.audioMode == AUDIO_MODE_RECORD && needCheckBackground_) {
         TurnOffMicIndicator(CAPTURER_PAUSED);
     }
-
+    CheckAndHideRemoteMicUser();
     MarkStaticFadeOut(false);
 
     for (size_t i = 0; i < listenerList_.size(); i++) {
@@ -534,7 +553,7 @@ int32_t AudioProcessInServer::Resume()
             HILOG_COMM_ERROR("[Resume]Turn on micIndicator failed or check backgroud capture failed for "
                 "stream:%{public}d!", sessionId_));
     }
-
+    CheckAndShowRemoteMicUser();
     MarkStaticFadeIn();
     CoreServiceHandler::GetInstance().UpdateSessionOperation(sessionId_, SESSION_OPERATION_START);
     StreamDfxManager::GetInstance().CheckStreamOccupancy(sessionId_, processConfig_, true);
@@ -565,7 +584,7 @@ int32_t AudioProcessInServer::Stop(int32_t stageIn)
     if (processConfig_.audioMode == AUDIO_MODE_RECORD && needCheckBackground_) {
         TurnOffMicIndicator(CAPTURER_STOPPED);
     }
-
+    CheckAndHideRemoteMicUser();
     MarkStaticFadeOut(true);
 
     for (size_t i = 0; i < listenerList_.size(); i++) {
@@ -616,6 +635,7 @@ int32_t AudioProcessInServer::Release(bool isSwitchStream)
     if (processConfig_.audioMode == AUDIO_MODE_RECORD && needCheckBackground_) {
         TurnOffMicIndicator(CAPTURER_RELEASED);
     }
+    CheckAndHideRemoteMicUser();
     int32_t ret = CoreServiceHandler::GetInstance().UpdateSessionOperation(sessionId_, SESSION_OPERATION_RELEASE);
     CHECK_AND_CALL_FUNC_RETURN_RET(ret == SUCCESS, ret,
         HILOG_COMM_ERROR("[Release]Policy remove client failed, reason: %{public}d", ret));
