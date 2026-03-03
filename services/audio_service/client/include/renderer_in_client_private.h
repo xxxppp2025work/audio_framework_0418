@@ -55,7 +55,7 @@ public:
 
     // IAudioStream
     void SetClientID(int32_t clientPid, int32_t clientUid, uint32_t appTokenId, uint64_t fullTokenId) override;
-
+    void SetClientDeviceId(std::string deviceId) override;
     int32_t UpdatePlaybackCaptureConfig(const AudioPlaybackCaptureConfig &config) override;
     int32_t RequestUserPrivacyAuthority(uint32_t sessionId) override;
     void SetPlaybackCaptureStartStateCallback(
@@ -342,6 +342,7 @@ private:
     int32_t clientUid_ = -1;
     uint32_t appTokenId_ = 0;
     uint64_t fullTokenId_ = 0;
+    std::string deviceId = "";
 
     std::vector<uint8_t> outPackedBuf_;
     size_t outPackedLen_ = 0;

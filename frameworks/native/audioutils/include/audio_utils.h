@@ -179,6 +179,10 @@ public:
     static int32_t StartUsingPermission(uint32_t targetTokenId, const char* permission);
     static int32_t StopUsingPermission(uint32_t targetTokenId, const char* permission);
     static bool CheckCallingUidPermission(const std::vector<uid_t> &allowedUids);
+    static int32_t StartRemoteUsingPermission(const std::string &remoteDeviceId, const std::string &remoteDeviceName,
+        const char* permission);
+    static int32_t StopRemoteUsingPermission(const std::string &remoteDeviceId, const std::string &remoteDeviceName,
+        const char* permission);
 };
 
 class SwitchStreamUtil {
