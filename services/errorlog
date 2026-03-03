@@ -1582,3 +1582,21 @@ OH_AudioConverter_Result OHAudioConverter::Process(
     return AUDIOCONVERTER_SUCCESS;
 }
 
+
+
+
+* The converter instance created by this function must be explicitly destroyed via OH_AudioConverter_Destroy().
+ * Supported audio format specifications (valid for Input/Output)
+ * The converter only supports PCM (Pulse Code Modulation) audio formats.
+ * Sample rate supports 8000 Hz, 11025 Hz, 12000 Hz, 16000 Hz, 22050 Hz, 24000 Hz, 32000 Hz, 44100 Hz, 48000 Hz,
+ * 64000 Hz, 88200 Hz and 96000 Hz. 
+ * Channel layout supports CH_LAYOUT_MONO, CH_LAYOUT_STEREO, CH_LAYOUT_STEREO_DOWNMIX,
+ * CH_LAYOUT_2POINT1, CH_LAYOUT_3POINT0, CH_LAYOUT_SURROUND, CH_LAYOUT_3POINT1, CH_LAYOUT_4POINT0, CH_LAYOUT_QUAD_SIDE,
+ * CH_LAYOUT_QUAD, CH_LAYOUT_2POINT0POINT2, CH_LAYOUT_4POINT1, CH_LAYOUT_5POINT0, CH_LAYOUT_5POINT0_BACK,
+ * CH_LAYOUT_2POINT1POINT2, CH_LAYOUT_3POINT0POINT2, CH_LAYOUT_5POINT1, CH_LAYOUT_5POINT1_BACK, CH_LAYOUT_6POINT0,
+ * CH_LAYOUT_3POINT1POINT2, CH_LAYOUT_6POINT0_FRONT, CH_LAYOUT_HEXAGONAL, CH_LAYOUT_6POINT1, CH_LAYOUT_6POINT1_BACK,
+ * CH_LAYOUT_6POINT1_FRONT, CH_LAYOUT_7POINT0, CH_LAYOUT_7POINT0_FRONT, CH_LAYOUT_7POINT1, CH_LAYOUT_OCTAGONAL,
+ * CH_LAYOUT_5POINT1POINT2, CH_LAYOUT_7POINT1_WIDE and CH_LAYOUT_7POINT1_WIDE_BACK. 
+ * Sample format (bit depth) supports SAMPLE_U8 (8-bit unsigned PCM),
+ * SAMPLE_S16LE (16-bit short little-endian PCM), SAMPLE_S24LE (24-bit short little-endian PCM),
+ * SAMPLE_S32LE (32-bit short little-endian PCM), and SAMPLE_F32LE (32-bit float little-endian PCM).

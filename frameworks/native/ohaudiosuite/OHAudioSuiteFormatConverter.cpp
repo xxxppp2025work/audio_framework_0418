@@ -455,16 +455,6 @@ OH_AudioConverter_Result OHAudioConverter::CalculateProcessableBytesInternal(
     return AUDIOCONVERTER_SUCCESS;
 }
 
-    if (*alignedProcessableBytes == 0) {
-        AUDIO_DEBUG_LOG("Process: output capacity too small, maxProcessableBytes=%{public}d, minBytesForIntMs=%{public}d",
-                      maxProcessableBytes, minBytesForIntMs);
-        return AUDIOCONVERTER_SUCCESS;
-    }
-
-    AUDIO_ERR_LOG("OHAudioConverter::Process574%{public}d", *alignedProcessableBytes);
-    return AUDIOCONVERTER_SUCCESS;
-}
-
 OH_AudioConverter_Result OHAudioConverter::WrapAndConvertInputData(
     int32_t processableSize, AudioSuite::AudioSuitePcmBuffer* outConvertedBuffer)
 {
