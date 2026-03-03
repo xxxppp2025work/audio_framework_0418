@@ -63,6 +63,27 @@ private:
     OH_AudioConverter_Result ConvertToPcmFormat(
     const OH_AudioConverter_Format *inputFormat, const OH_AudioConverter_Format *outputFormat);
 
+    OH_AudioConverter_Result ValidateProcessParams(void* audioData, int32_t* outputSize);
+    OH_AudioConverter_Result CalculateOutputFormatParams(int32_t outputCapacity,
+        int32_t* outputBytesPerFrame, int32_t* maxOutputFrames);
+    OH_AudioConverter_Result ValidateFormats(int32_t inputBytesPerFrame,
+        int32_t outputBytesPerFrame);
+    OH_AudioConverter_Result ReadAndCacheInputData();
+    OH_AudioConverter_Result CalculateMinBytesForIntMsInternal(int32_t inputBytesPerFrame,
+        int32_t* minBytesForIntMs, int32_t* alignedCachedSize);
+    OH_AudioConverter_Result CalculateProcessableBytesInternal(int32_t inputBytesPerFrame,
+        int32_t maxOutputFrames, int32_t outputBytesPerFrame,
+        int32_t minBytesForIntMs, int32_t alignedCachedSize,
+        int32_t* alignedProcessableBytes);
+    OH_AudioConverter_Result WrapAndConvertInputData(int32_t processableSize,
+        AudioSuite::AudioSuitePcmBuffer* outConvertedBuffer);
+    OH_AudioConverter_Result ValidateAndCopyOutputData(void* audioData,
+        int32_t outputCapacity, int32_t* outputSize,
+        int32_t processableSize, int32_t framesToProcess,
+        AudioSuite::AudioSuitePcmBuffer* convertedBuffer);
+    OH_AudioConverter_Result ProcessConversion(void* audioData, int32_t outputCapacity,
+        int32_t* outputSize, int32_t outputBytesPerFrame, int32_t maxOutputFrames);
+
     std::unique_ptr<AudioSuite::AudioSuiteFormatConversion> formatConversion_;
 
     OH_AudioConverter_RequestDataCallback requestCallback_ = nullptr;
