@@ -47,7 +47,7 @@ public:
         return name_;
     }
 
-    bool IsDeviceUsageSupported(AudioDeviceUsage audioDevUsage,
+    static bool IsDeviceUsageSupported(AudioDeviceUsage audioDevUsage,
         const std::shared_ptr<AudioDeviceDescriptor> &deviceDesc)
     {
         CHECK_AND_RETURN_RET_LOG(deviceDesc != nullptr, false, "deviceDesc is nullptr");
