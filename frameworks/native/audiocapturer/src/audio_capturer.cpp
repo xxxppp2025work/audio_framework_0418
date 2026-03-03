@@ -20,6 +20,8 @@
 #include "shared_audio_capturer_wrapper.h"
 
 #include <cinttypes>
+#include <cstring>
+#include <securec.h>
 
 #include "audio_capturer_private.h"
 #include "audio_errors.h"
@@ -150,25 +152,150 @@ void AudioCapturerPrivate::SetCapturerInfoByOptions(const AudioCapturerOptions &
 }
 
 // LCOV_EXCL_START
-static inline bool checkEcParam(SourceType sourceType, const AudioCapturerOptions &capturerOptions)
+static inline bool IsOptionalStreamInfoConfigured(const AudioStreamInfo &streamInfo)
 {
-    if (sourceType == SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT &&
-        (capturerOptions.ecStreamInfo.samplingRate != capturerOptions.streamInfo.samplingRate ||
-        capturerOptions.ecStreamInfo.format != capturerOptions.streamInfo.format)) {
-        AUDIO_ERR_LOG("Create failed: SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT"
-            "can only be samplingRate and format same");
+    return streamInfo.format != AudioSampleFormat::INVALID_WIDTH &&
+        streamInfo.channels > AudioChannel::CHANNEL_UNKNOW &&
+        IAudioStream::IsSamplingRateValid(streamInfo.samplingRate);
+}
+
+static inline bool CheckMicInAndEcParam(SourceType sourceType, const AudioCapturerOptions &capturerOptions)
+{
+    (void)sourceType;
+    const AudioStreamInfo &process = capturerOptions.streamInfo;
+    const AudioStreamInfo &micIn = capturerOptions.micInStreamInfo;
+    const AudioStreamInfo &ec = capturerOptions.ecStreamInfo;
+
+    if (IsOptionalStreamInfoConfigured(micIn) &&
+        (micIn.samplingRate != process.samplingRate || micIn.format != process.format)) {
+        AUDIO_ERR_LOG("Create failed: micIn stream must keep samplingRate and format same with process stream");
         return false;
-    } else {
-        return true;
     }
+    if (IsOptionalStreamInfoConfigured(ec) &&
+        (ec.samplingRate != process.samplingRate || ec.format != process.format)) {
+        AUDIO_ERR_LOG("Create failed: ec stream must keep samplingRate and format same with process stream");
+        return false;
+    }
+    return true;
+}
+
+static inline bool IsOptionalStreamParamsConfigured(uint8_t format, uint8_t channels, uint32_t samplingRate)
+{
+    return format != static_cast<uint8_t>(AudioSampleFormat::INVALID_WIDTH) &&
+        channels > static_cast<uint8_t>(AudioChannel::CHANNEL_UNKNOW) &&
+        IAudioStream::IsSamplingRateValid(static_cast<AudioSamplingRate>(samplingRate));
+}
+
+static inline void ClearEcParams(AudioStreamParams &audioStreamParams)
+{
+    audioStreamParams.ecFormat = static_cast<uint8_t>(AudioSampleFormat::INVALID_WIDTH);
+    audioStreamParams.ecSamplingRate = 0;
+    audioStreamParams.ecChannels = static_cast<uint8_t>(AudioChannel::CHANNEL_UNKNOW);
+    audioStreamParams.ecEncoding = static_cast<uint8_t>(AudioEncodingType::ENCODING_INVALID);
+    audioStreamParams.ecChannelLayout = static_cast<uint64_t>(AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+}
+
+static inline void ClearMicInParams(AudioStreamParams &audioStreamParams)
+{
+    audioStreamParams.micInFormat = static_cast<uint8_t>(AudioSampleFormat::INVALID_WIDTH);
+    audioStreamParams.micInSamplingRate = 0;
+    audioStreamParams.micInChannels = static_cast<uint8_t>(AudioChannel::CHANNEL_UNKNOW);
+    audioStreamParams.micInEncoding = static_cast<uint8_t>(AudioEncodingType::ENCODING_INVALID);
+    audioStreamParams.micInChannelLayout = static_cast<uint64_t>(AudioChannelLayout::CH_LAYOUT_UNKNOWN);
+}
+
+static inline void NormalizeOptionalCaptureParams(SourceType sourceType, AudioStreamParams &audioStreamParams)
+{
+    const bool hasMicIn = IsOptionalStreamParamsConfigured(audioStreamParams.micInFormat,
+        audioStreamParams.micInChannels, audioStreamParams.micInSamplingRate);
+    const bool hasEc = IsOptionalStreamParamsConfigured(audioStreamParams.ecFormat,
+        audioStreamParams.ecChannels, audioStreamParams.ecSamplingRate);
+
+    if (sourceType == SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT) {
+        // SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT only supports process + ec.
+        ClearMicInParams(audioStreamParams);
+        if (!hasEc) {
+            ClearEcParams(audioStreamParams);
+        }
+        return;
+    }
+
+    if (sourceType == SOURCE_TYPE_VOICE_RECOGNITION) {
+        // For voice recognition, micIn config is the feature switch.
+        const bool hasVoiceRecognitionEc = hasEc &&
+            audioStreamParams.ecChannels > static_cast<uint8_t>(AudioChannel::MONO);
+        if (!hasMicIn) {
+            ClearMicInParams(audioStreamParams);
+            ClearEcParams(audioStreamParams);
+            return;
+        }
+        if (!hasVoiceRecognitionEc) {
+            ClearEcParams(audioStreamParams);
+        }
+        return;
+    }
+
+    // Other source types cannot request optional micIn/ec channels.
+    ClearMicInParams(audioStreamParams);
+    ClearEcParams(audioStreamParams);
+}
+
+static inline bool ValidateOptionalCaptureParams(const AudioStreamParams &audioStreamParams)
+{
+    const bool hasMicIn = IsOptionalStreamParamsConfigured(audioStreamParams.micInFormat,
+        audioStreamParams.micInChannels, audioStreamParams.micInSamplingRate);
+    const bool hasEc = IsOptionalStreamParamsConfigured(audioStreamParams.ecFormat,
+        audioStreamParams.ecChannels, audioStreamParams.ecSamplingRate);
+
+    if (hasMicIn &&
+        (audioStreamParams.micInSamplingRate != audioStreamParams.samplingRate ||
+        audioStreamParams.micInFormat != audioStreamParams.format)) {
+        AUDIO_ERR_LOG("SetParams failed: micIn stream must keep samplingRate and format same with process stream");
+        return false;
+    }
+    if (hasEc &&
+        (audioStreamParams.ecSamplingRate != audioStreamParams.samplingRate ||
+        audioStreamParams.ecFormat != audioStreamParams.format)) {
+        AUDIO_ERR_LOG("SetParams failed: ec stream must keep samplingRate and format same with process stream");
+        return false;
+    }
+    return true;
 }
  
 static inline void FillEcParams(AudioCapturerParams &params, const AudioStreamInfo &ec)
 {
+    if (!IsOptionalStreamInfoConfigured(ec)) {
+        params.audioEcSampleFormat = AudioSampleFormat::INVALID_WIDTH;
+        params.ecSamplingRate = static_cast<AudioSamplingRate>(0);
+        params.audioEcChannel = AudioChannel::CHANNEL_UNKNOW;
+        params.audioEcEncoding = AudioEncodingType::ENCODING_INVALID;
+        params.ecChannelLayout = AudioChannelLayout::CH_LAYOUT_UNKNOWN;
+        return;
+    }
+
     params.audioEcSampleFormat = ec.format;
     params.ecSamplingRate = ec.samplingRate;
     params.audioEcChannel = (ec.channels == AudioChannel::CHANNEL_3) ? AudioChannel::STEREO : ec.channels;
     params.audioEcEncoding = ec.encoding;
+    params.ecChannelLayout = ec.channelLayout;
+}
+
+static inline void FillMicInParams(AudioCapturerParams &params, const AudioStreamInfo &micIn)
+{
+    if (!IsOptionalStreamInfoConfigured(micIn)) {
+        params.audioMicInSampleFormat = AudioSampleFormat::INVALID_WIDTH;
+        params.micInSamplingRate = static_cast<AudioSamplingRate>(0);
+        params.audioMicInChannel = AudioChannel::CHANNEL_UNKNOW;
+        params.audioMicInEncoding = AudioEncodingType::ENCODING_INVALID;
+        params.micInChannelLayout = AudioChannelLayout::CH_LAYOUT_UNKNOWN;
+        return;
+    }
+
+    params.audioMicInSampleFormat = micIn.format;
+    params.micInSamplingRate = micIn.samplingRate;
+    params.audioMicInChannel = (micIn.channels == AudioChannel::CHANNEL_3) ? AudioChannel::STEREO : micIn.channels;
+    params.audioMicInEncoding = micIn.encoding;
+    params.micInChannelLayout = micIn.channelLayout;
 }
 
 std::shared_ptr<AudioCapturer> AudioCapturer::CreateCapturer(const AudioCapturerOptions &capturerOptions,
@@ -192,7 +319,7 @@ std::shared_ptr<AudioCapturer> AudioCapturer::CreateCapturer(const AudioCapturer
         return nullptr;
     }
 
-    if (!checkEcParam(sourceType, capturerOptions)) {
+    if (!CheckMicInAndEcParam(sourceType, capturerOptions)) {
         return nullptr;
     }
 
@@ -210,6 +337,7 @@ std::shared_ptr<AudioCapturer> AudioCapturer::CreateCapturer(const AudioCapturer
     params.audioEncoding = capturerOptions.streamInfo.encoding;
     params.channelLayout = capturerOptions.streamInfo.channelLayout;
     FillEcParams(params, capturerOptions.ecStreamInfo);
+    FillMicInParams(params, capturerOptions.micInStreamInfo);
     auto capturer = std::make_shared<AudioCapturerPrivate>(audioStreamType, appInfo, false);
 
     if (capturer == nullptr) {
@@ -311,6 +439,9 @@ int32_t AudioCapturerPrivate::SetParams(const AudioCapturerParams params)
         lockShared = std::shared_lock<std::shared_mutex>(capturerMutex_);
     }
     AudioStreamParams audioStreamParams = ConvertToAudioStreamParams(params);
+    NormalizeOptionalCaptureParams(capturerInfo_.sourceType, audioStreamParams);
+    CHECK_AND_RETURN_RET_LOG(ValidateOptionalCaptureParams(audioStreamParams), ERR_INVALID_PARAM,
+        "SetParams failed with invalid optional stream params");
 
     // Create Client
     std::shared_ptr<AudioStreamDescriptor> streamDesc = ConvertToStreamDescriptor(audioStreamParams);
@@ -382,6 +513,12 @@ std::shared_ptr<AudioStreamDescriptor> AudioCapturerPrivate::ConvertToStreamDesc
     streamDesc->ecStreamInfo_.channels = static_cast<AudioChannel>(audioStreamParams.ecChannels);
     streamDesc->ecStreamInfo_.encoding = static_cast<AudioEncodingType>(audioStreamParams.ecEncoding);
     streamDesc->ecStreamInfo_.channelLayout = static_cast<AudioChannelLayout>(audioStreamParams.ecChannelLayout);
+    streamDesc->micInStreamInfo_.format = static_cast<AudioSampleFormat>(audioStreamParams.micInFormat);
+    streamDesc->micInStreamInfo_.samplingRate = static_cast<AudioSamplingRate>(audioStreamParams.micInSamplingRate);
+    streamDesc->micInStreamInfo_.channels = static_cast<AudioChannel>(audioStreamParams.micInChannels);
+    streamDesc->micInStreamInfo_.encoding = static_cast<AudioEncodingType>(audioStreamParams.micInEncoding);
+    streamDesc->micInStreamInfo_.channelLayout =
+        static_cast<AudioChannelLayout>(audioStreamParams.micInChannelLayout);
     streamDesc->audioMode_ = AUDIO_MODE_RECORD;
     streamDesc->createTimeStamp_ = ClockTime::GetCurNano();
     streamDesc->capturerInfo_ = capturerInfo_;
@@ -644,6 +781,16 @@ int32_t AudioCapturerPrivate::GetParams(AudioCapturerParams &params) const
         params.samplingRate = static_cast<AudioSamplingRate>(audioStreamParams.samplingRate);
         params.audioChannel = static_cast<AudioChannel>(audioStreamParams.channels);
         params.audioEncoding = static_cast<AudioEncodingType>(audioStreamParams.encoding);
+        params.audioEcSampleFormat = static_cast<AudioSampleFormat>(audioStreamParams.ecFormat);
+        params.ecSamplingRate = static_cast<AudioSamplingRate>(audioStreamParams.ecSamplingRate);
+        params.audioEcChannel = static_cast<AudioChannel>(audioStreamParams.ecChannels);
+        params.audioEcEncoding = static_cast<AudioEncodingType>(audioStreamParams.ecEncoding);
+        params.ecChannelLayout = static_cast<AudioChannelLayout>(audioStreamParams.ecChannelLayout);
+        params.audioMicInSampleFormat = static_cast<AudioSampleFormat>(audioStreamParams.micInFormat);
+        params.micInSamplingRate = static_cast<AudioSamplingRate>(audioStreamParams.micInSamplingRate);
+        params.audioMicInChannel = static_cast<AudioChannel>(audioStreamParams.micInChannels);
+        params.audioMicInEncoding = static_cast<AudioEncodingType>(audioStreamParams.micInEncoding);
+        params.micInChannelLayout = static_cast<AudioChannelLayout>(audioStreamParams.micInChannelLayout);
     }
 
     return result;
@@ -1225,6 +1372,140 @@ int32_t AudioCapturerPrivate::GetBufferDesc(BufferDesc &bufDesc)
     int32_t ret = currentStream->GetBufferDesc(bufDesc);
     DumpFileUtil::WriteDumpFile(dumpFile_, static_cast<void *>(bufDesc.buffer), bufDesc.bufLength);
     return ret;
+}
+
+namespace {
+struct CaptureBufferLayout {
+    size_t frameCount = 0;
+    size_t bytesPerSample = 0;
+    size_t processChannels = 0;
+    size_t micInChannels = 0;
+    size_t ecChannels = 0;
+    size_t processSize = 0;
+    size_t micInSize = 0;
+    size_t ecSize = 0;
+    size_t frameSize = 0;
+};
+
+int32_t BuildCaptureBufferLayout(const AudioStreamParams &audioStreamParams, size_t dataLength, CaptureBufferLayout &layout)
+{
+    int32_t formatSize = GetFormatByteSize(audioStreamParams.format);
+    CHECK_AND_RETURN_RET_LOG(formatSize > 0, ERR_INVALID_PARAM, "invalid format: %{public}u",
+        audioStreamParams.format);
+
+    layout.bytesPerSample = static_cast<size_t>(formatSize);
+    layout.processChannels = static_cast<size_t>(audioStreamParams.channels);
+    layout.micInChannels = static_cast<size_t>(audioStreamParams.micInChannels);
+    layout.ecChannels = static_cast<size_t>(audioStreamParams.ecChannels);
+    const size_t totalChannels = layout.processChannels + layout.micInChannels + layout.ecChannels;
+    CHECK_AND_RETURN_RET_LOG(layout.processChannels > 0 && totalChannels > 0, ERR_INVALID_PARAM,
+        "invalid channels process:%{public}zu micIn:%{public}zu ec:%{public}zu",
+        layout.processChannels, layout.micInChannels, layout.ecChannels);
+
+    layout.frameSize = totalChannels * layout.bytesPerSample;
+    CHECK_AND_RETURN_RET_LOG(layout.frameSize > 0 && dataLength > 0 && (dataLength % layout.frameSize == 0),
+        ERR_INVALID_PARAM, "invalid dataLength:%{public}zu frameSize:%{public}zu", dataLength, layout.frameSize);
+
+    layout.frameCount = dataLength / layout.frameSize;
+    layout.processSize = layout.frameCount * layout.processChannels * layout.bytesPerSample;
+    layout.micInSize = layout.frameCount * layout.micInChannels * layout.bytesPerSample;
+    layout.ecSize = layout.frameCount * layout.ecChannels * layout.bytesPerSample;
+    return SUCCESS;
+}
+} // namespace
+
+int32_t AudioCapturerPrivate::GetMicInBufferSize(BufferDesc &bufDesc, size_t &processBufSize,
+    size_t &micInBufSize, size_t &ecBufSize)
+{
+    AsyncCheckAudioCapturer("GetMicInBufferSize");
+    std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
+    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+
+    const size_t dataLength = bufDesc.dataLength > 0 ? bufDesc.dataLength : bufDesc.bufLength;
+    CHECK_AND_RETURN_RET_LOG(bufDesc.buffer != nullptr && dataLength > 0, ERR_INVALID_PARAM,
+        "invalid buffer or dataLength");
+
+    AudioStreamParams audioStreamParams;
+    int32_t ret = currentStream->GetAudioStreamInfo(audioStreamParams);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "GetAudioStreamInfo failed");
+
+    CaptureBufferLayout layout;
+    ret = BuildCaptureBufferLayout(audioStreamParams, dataLength, layout);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "BuildCaptureBufferLayout failed");
+    processBufSize = layout.processSize;
+    micInBufSize = layout.micInSize;
+    ecBufSize = layout.ecSize;
+    return SUCCESS;
+}
+
+int32_t AudioCapturerPrivate::DeinterleaveBuffer(BufferDesc &bufDesc, BufferDesc &processBufDesc,
+    BufferDesc &micInBufDesc, BufferDesc &ecBufDesc)
+{
+    AsyncCheckAudioCapturer("DeinterleaveBuffer");
+    std::shared_ptr<IAudioStream> currentStream = GetInnerStream();
+    CHECK_AND_RETURN_RET_LOG(currentStream != nullptr, ERROR_ILLEGAL_STATE, "audioStream_ is nullptr");
+
+    const size_t dataLength = bufDesc.dataLength > 0 ? bufDesc.dataLength : bufDesc.bufLength;
+    CHECK_AND_RETURN_RET_LOG(bufDesc.buffer != nullptr && dataLength > 0, ERR_INVALID_PARAM,
+        "invalid buffer or dataLength");
+
+    AudioStreamParams audioStreamParams;
+    int32_t ret = currentStream->GetAudioStreamInfo(audioStreamParams);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "GetAudioStreamInfo failed");
+
+    CaptureBufferLayout layout;
+    ret = BuildCaptureBufferLayout(audioStreamParams, dataLength, layout);
+    CHECK_AND_RETURN_RET_LOG(ret == SUCCESS, ret, "BuildCaptureBufferLayout failed");
+
+    CHECK_AND_RETURN_RET_LOG(processBufDesc.buffer != nullptr && processBufDesc.bufLength >= layout.processSize,
+        ERR_INVALID_PARAM, "invalid process buffer length:%{public}zu, required:%{public}zu",
+        processBufDesc.bufLength, layout.processSize);
+    if (layout.micInSize > 0) {
+        CHECK_AND_RETURN_RET_LOG(micInBufDesc.buffer != nullptr && micInBufDesc.bufLength >= layout.micInSize,
+            ERR_INVALID_PARAM, "invalid micIn buffer length:%{public}zu, required:%{public}zu",
+            micInBufDesc.bufLength, layout.micInSize);
+    }
+    if (layout.ecSize > 0) {
+        CHECK_AND_RETURN_RET_LOG(ecBufDesc.buffer != nullptr && ecBufDesc.bufLength >= layout.ecSize,
+            ERR_INVALID_PARAM, "invalid ec buffer length:%{public}zu, required:%{public}zu",
+            ecBufDesc.bufLength, layout.ecSize);
+    }
+
+    const size_t processFrameSize = layout.processChannels * layout.bytesPerSample;
+    const size_t micInFrameSize = layout.micInChannels * layout.bytesPerSample;
+    const size_t ecFrameSize = layout.ecChannels * layout.bytesPerSample;
+    const uint8_t *srcBuffer = bufDesc.buffer;
+    uint8_t *processBuffer = processBufDesc.buffer;
+    uint8_t *micInBuffer = micInBufDesc.buffer;
+    uint8_t *ecBuffer = ecBufDesc.buffer;
+    for (size_t i = 0; i < layout.frameCount; i++) {
+        const size_t srcOffset = i * layout.frameSize;
+        if (processFrameSize > 0) {
+            if (memcpy_s(processBuffer + i * processFrameSize, processFrameSize,
+                srcBuffer + srcOffset, processFrameSize) != EOK) {
+                AUDIO_ERR_LOG("copy process data failed");
+                return ERR_OPERATION_FAILED;
+            }
+        }
+        if (micInFrameSize > 0) {
+            if (memcpy_s(micInBuffer + i * micInFrameSize, micInFrameSize,
+                srcBuffer + srcOffset + processFrameSize, micInFrameSize) != EOK) {
+                AUDIO_ERR_LOG("copy micIn data failed");
+                return ERR_OPERATION_FAILED;
+            }
+        }
+        if (ecFrameSize > 0) {
+            if (memcpy_s(ecBuffer + i * ecFrameSize, ecFrameSize,
+                srcBuffer + srcOffset + processFrameSize + micInFrameSize, ecFrameSize) != EOK) {
+                AUDIO_ERR_LOG("copy ec data failed");
+                return ERR_OPERATION_FAILED;
+            }
+        }
+    }
+    processBufDesc.dataLength = layout.processSize;
+    micInBufDesc.dataLength = layout.micInSize;
+    ecBufDesc.dataLength = layout.ecSize;
+    return SUCCESS;
 }
 
 int32_t AudioCapturerPrivate::Enqueue(const BufferDesc &bufDesc)
@@ -2008,6 +2289,12 @@ std::shared_ptr<AudioStreamDescriptor> AudioCapturerPrivate::GenerateStreamDesc(
     streamDesc->ecStreamInfo_.channels = static_cast<AudioChannel>(switchInfo.params.ecChannels);
     streamDesc->ecStreamInfo_.encoding = static_cast<AudioEncodingType>(switchInfo.params.ecEncoding);
     streamDesc->ecStreamInfo_.channelLayout = static_cast<AudioChannelLayout>(switchInfo.params.ecChannelLayout);
+    streamDesc->micInStreamInfo_.format = static_cast<AudioSampleFormat>(switchInfo.params.micInFormat);
+    streamDesc->micInStreamInfo_.samplingRate = static_cast<AudioSamplingRate>(switchInfo.params.micInSamplingRate);
+    streamDesc->micInStreamInfo_.channels = static_cast<AudioChannel>(switchInfo.params.micInChannels);
+    streamDesc->micInStreamInfo_.encoding = static_cast<AudioEncodingType>(switchInfo.params.micInEncoding);
+    streamDesc->micInStreamInfo_.channelLayout =
+        static_cast<AudioChannelLayout>(switchInfo.params.micInChannelLayout);
     streamDesc->capturerInfo_= switchInfo.capturerInfo;
     streamDesc->sessionId_ = switchInfo.sessionId;
 

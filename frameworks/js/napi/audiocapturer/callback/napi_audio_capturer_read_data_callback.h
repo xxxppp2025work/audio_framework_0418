@@ -30,7 +30,7 @@ public:
     void OnReadData(size_t length) override;
 
     void AddCallbackReference(const std::string &callbackName, napi_value args);
-    void RemoveCallbackReference(napi_env env, napi_value callback);
+    void RemoveCallbackReference(napi_env env, const std::string &callbackName, napi_value callback);
     void CreateReadDataTsfn(napi_env env);
 
 private:
@@ -38,8 +38,21 @@ private:
         std::shared_ptr<AutoRef> callback = nullptr;
         std::string callbackName = "unknown";
         BufferDesc bufDesc {};
+        BufferDesc processBufDesc {};
+        BufferDesc micInBufDesc {};
+        BufferDesc ecBufDesc {};
         NapiAudioCapturer *capturerNapiObj;
         NapiCapturerReadDataCallback *readDataCallbackPtr;
+
+        ~CapturerReadDataJsCallback()
+        {
+            delete[] processBufDesc.buffer;
+            processBufDesc.buffer = nullptr;
+            delete[] micInBufDesc.buffer;
+            micInBufDesc.buffer = nullptr;
+            delete[] ecBufDesc.buffer;
+            ecBufDesc.buffer = nullptr;
+        }
     };
 
     static void CaptureReadDataTsfnFinalize(napi_env env, void *data, void *hint);
@@ -50,6 +63,7 @@ private:
     std::mutex mutex_;
     napi_env env_ = nullptr;
     std::shared_ptr<AutoRef> capturerReadDataCallback_ = nullptr;
+    std::shared_ptr<AutoRef> capturerReadMicInDataCallback_ = nullptr;
     NapiAudioCapturer *napiCapturer_;
     bool isCallbackInited_ = false;
     bool regAcReadDataTsfn_ = false;

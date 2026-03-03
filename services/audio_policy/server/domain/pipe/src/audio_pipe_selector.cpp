@@ -51,6 +51,12 @@ static std::map<AudioSampleFormat, std::string> formatStrToHpae = {
     {SAMPLE_F32LE, "f32"},
 };
 
+static inline bool IsOptionalStreamInfoConfigured(const AudioStreamInfo &streamInfo)
+{
+    return streamInfo.format != AudioSampleFormat::INVALID_WIDTH &&
+        streamInfo.channels > AudioChannel::CHANNEL_UNKNOW;
+}
+
 static bool IsRemoteOffloadNeedRecreate(std::shared_ptr<AudioPipeInfo> newPipe, std::shared_ptr<AudioPipeInfo> oldPipe)
 {
     CHECK_AND_RETURN_RET(newPipe != nullptr && oldPipe != nullptr, false);
@@ -802,11 +808,39 @@ void AudioPipeSelector::ConvertStreamDescToPipeInfo(std::shared_ptr<AudioStreamD
         streamPropInfo->channelLayout_));
     info.moduleInfo_.bufferSize = std::to_string(streamPropInfo->bufferSize_);
 
-    if (streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT) {
-        info.moduleInfo_.ecType = std::to_string(EC_TYPE_SAME_ADAPTER);
-        info.moduleInfo_.ecSamplingRate = std::to_string(streamDesc->ecStreamInfo_.samplingRate);
-        info.moduleInfo_.ecChannels = std::to_string(streamDesc->ecStreamInfo_.channels);
-        info.moduleInfo_.ecFormat = formatStrToHpae[streamDesc->ecStreamInfo_.format];
+    if (streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT ||
+        streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_VOICE_RECOGNITION) {
+        if (IsOptionalStreamInfoConfigured(streamDesc->ecStreamInfo_)) {
+            info.moduleInfo_.ecType = std::to_string(EC_TYPE_SAME_ADAPTER);
+            info.moduleInfo_.ecSamplingRate = std::to_string(streamDesc->ecStreamInfo_.samplingRate);
+            info.moduleInfo_.ecChannels = std::to_string(streamDesc->ecStreamInfo_.channels);
+            info.moduleInfo_.ecFormat = formatStrToHpae[streamDesc->ecStreamInfo_.format];
+        } else {
+            info.moduleInfo_.ecType = "";
+            info.moduleInfo_.ecSamplingRate = "";
+            info.moduleInfo_.ecChannels = "";
+            info.moduleInfo_.ecFormat = "";
+        }
+        if (IsOptionalStreamInfoConfigured(streamDesc->micInStreamInfo_)) {
+            info.moduleInfo_.openMicRef = "1";
+            info.moduleInfo_.micRefRate = std::to_string(streamDesc->micInStreamInfo_.samplingRate);
+            info.moduleInfo_.micRefChannels = std::to_string(streamDesc->micInStreamInfo_.channels);
+            info.moduleInfo_.micRefFormat = formatStrToHpae[streamDesc->micInStreamInfo_.format];
+        } else {
+            info.moduleInfo_.openMicRef = "0";
+            info.moduleInfo_.micRefRate = "";
+            info.moduleInfo_.micRefChannels = "";
+            info.moduleInfo_.micRefFormat = "";
+        }
+    } else {
+        info.moduleInfo_.ecType = "";
+        info.moduleInfo_.ecSamplingRate = "";
+        info.moduleInfo_.ecChannels = "";
+        info.moduleInfo_.ecFormat = "";
+        info.moduleInfo_.openMicRef = "0";
+        info.moduleInfo_.micRefRate = "";
+        info.moduleInfo_.micRefChannels = "";
+        info.moduleInfo_.micRefFormat = "";
     }
     info.moduleInfo_.lib = pipeInfoPtr->paProp_.lib_;
     info.moduleInfo_.role = pipeInfoPtr->paProp_.role_;

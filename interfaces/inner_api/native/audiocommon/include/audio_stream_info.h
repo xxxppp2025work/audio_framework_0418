@@ -132,6 +132,11 @@ struct AudioStreamParams {
     uint8_t ecFormat = 0;
     uint8_t ecChannels = 0;
     uint64_t ecChannelLayout = 0ULL;
+    uint32_t micInSamplingRate = 0;
+    uint8_t micInEncoding = 0;
+    uint8_t micInFormat = 0;
+    uint8_t micInChannels = 0;
+    uint64_t micInChannelLayout = 0ULL;
     uint8_t ultraFastFlag = 0;
 };
 

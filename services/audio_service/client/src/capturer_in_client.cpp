@@ -71,6 +71,25 @@ static constexpr int CB_QUEUE_CAPACITY = 3;
 constexpr int32_t RETRY_WAIT_TIME_MS = 500; // 500ms
 constexpr int32_t MAX_RETRY_COUNT = 8;
 const float ERROR_VOLUME = -0.1f;
+
+static inline bool IsOptionalStreamParamConfigured(uint8_t format, uint8_t channels)
+{
+    return format != static_cast<uint8_t>(AudioSampleFormat::INVALID_WIDTH) &&
+        channels > static_cast<uint8_t>(AudioChannel::CHANNEL_UNKNOW);
+}
+
+static inline bool NeedCompositeCaptureFrameSize(const AudioCapturerInfo &capturerInfo, const AudioStreamParams &info)
+{
+    const bool hasMicIn = IsOptionalStreamParamConfigured(info.micInFormat, info.micInChannels);
+    const bool hasEc = IsOptionalStreamParamConfigured(info.ecFormat, info.ecChannels);
+    if (capturerInfo.sourceType == SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT) {
+        return hasEc;
+    }
+    if (capturerInfo.sourceType == SOURCE_TYPE_VOICE_RECOGNITION) {
+        return hasMicIn;
+    }
+    return false;
+}
 }
 
 std::shared_ptr<CapturerInClient> CapturerInClient::GetInstance(AudioStreamType eStreamType, int32_t appUid)
@@ -204,10 +223,11 @@ int32_t CapturerInClientInner::SetAudioStreamInfo(const AudioStreamParams info,
     AudioXCollie guard("CapturerInClientInner::SetAudioStreamInfo", CREATE_TIMEOUT_IN_SECOND,
          nullptr, nullptr, AUDIO_XCOLLIE_FLAG_LOG);
 
-    if (capturerInfo_.sourceType == SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT) {
-        CHECK_AND_CALL_FUNC_RETURN_RET(IAudioStream::GetByteSizePerFrameWithEc(info, sizePerFrameInByte_) == SUCCESS,
+    if (NeedCompositeCaptureFrameSize(capturerInfo_, info)) {
+        CHECK_AND_CALL_FUNC_RETURN_RET(
+            IAudioStream::GetByteSizePerFrameWithMicInAndEc(info, sizePerFrameInByte_) == SUCCESS,
             ERROR_INVALID_PARAM,
-            HILOG_COMM_ERROR("[SetAudioStreamInfo]GetByteSizePerFrameWithEc failed with invalid params"));
+            HILOG_COMM_ERROR("[SetAudioStreamInfo]GetByteSizePerFrameWithMicInAndEc failed with invalid params"));
     } else {
         CHECK_AND_CALL_FUNC_RETURN_RET(IAudioStream::GetByteSizePerFrame(info, sizePerFrameInByte_) == SUCCESS,
             ERROR_INVALID_PARAM,
@@ -434,8 +454,9 @@ const AudioProcessConfig CapturerInClientInner::ConstructConfig()
     config.appInfo.appTokenId = appTokenId_;
     config.appInfo.appFullTokenId = fullTokenId_;
 
-    if (capturerInfo_.sourceType == SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT) {
-        config.streamInfo.channels = static_cast<AudioChannel>(streamParams_.channels + streamParams_.ecChannels);
+    if (NeedCompositeCaptureFrameSize(capturerInfo_, streamParams_)) {
+        config.streamInfo.channels = static_cast<AudioChannel>(streamParams_.channels +
+            streamParams_.micInChannels + streamParams_.ecChannels);
     } else {
         config.streamInfo.channels = static_cast<AudioChannel>(streamParams_.channels);
     }

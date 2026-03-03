@@ -61,6 +61,7 @@ public:
     std::string bundleName_ = "";
     int32_t oldOriginalFlag_ = AUDIO_FLAG_NORMAL;
     AudioStreamInfo ecStreamInfo_ = {};
+    AudioStreamInfo micInStreamInfo_ = {};
 
     AudioStreamDescriptor() = default;
     AudioStreamDescriptor(AudioStreamInfo streamInfo, AudioRendererInfo rendererInfo, AppInfo appInfo);

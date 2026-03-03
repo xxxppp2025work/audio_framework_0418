@@ -64,6 +64,8 @@ static const std::vector<DeviceType> MIC_REF_DEVICES = {
     DEVICE_TYPE_BLUETOOTH_A2DP_IN
 };
 
+static const std::string PIPE_PRIMARY_INPUT_VOICE_RECOGNITION = "primary_input_voice_recognition";
+
 static std::map<std::string, AudioSampleFormat> formatStrToEnum = {
     {"s8", SAMPLE_U8},
     {"s16", SAMPLE_S16LE},
@@ -168,6 +170,41 @@ static const std::unordered_set<SourceType> specialSourceTypeSet_ = {
     SOURCE_TYPE_VIRTUAL_CAPTURE,
     SOURCE_TYPE_REMOTE_CAST
 };
+
+static inline bool IsOptionalStreamInfoConfigured(const AudioStreamInfo &streamInfo)
+{
+    return streamInfo.format != AudioSampleFormat::INVALID_WIDTH &&
+        streamInfo.channels > AudioChannel::CHANNEL_UNKNOW;
+}
+
+static inline bool IsMicInOrEcRequested(const std::shared_ptr<AudioStreamDescriptor> &streamDesc)
+{
+    CHECK_AND_RETURN_RET(streamDesc != nullptr, false);
+    if (streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_VOICE_RECOGNITION) {
+        // SOURCE_TYPE_VOICE_RECOGNITION treats micIn config as the optional stream feature switch.
+        return IsOptionalStreamInfoConfigured(streamDesc->micInStreamInfo_);
+    }
+    return IsOptionalStreamInfoConfigured(streamDesc->micInStreamInfo_) ||
+        IsOptionalStreamInfoConfigured(streamDesc->ecStreamInfo_);
+}
+
+static int32_t CheckVoiceRecognitionPipeSupport(const std::shared_ptr<AudioStreamDescriptor> &streamDesc)
+{
+    CHECK_AND_RETURN_RET(streamDesc != nullptr, ERR_INVALID_PARAM);
+    CHECK_AND_RETURN_RET(streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_VOICE_RECOGNITION &&
+        IsMicInOrEcRequested(streamDesc), SUCCESS);
+
+    auto sourceStrategyMap = AudioSourceStrategyData::GetInstance().GetSourceStrategyMap();
+    CHECK_AND_RETURN_RET_LOG(sourceStrategyMap != nullptr, ERR_NOT_SUPPORTED,
+        "voice recognition source strategy map is nullptr");
+    auto strategyIt = sourceStrategyMap->find(SOURCE_TYPE_VOICE_RECOGNITION);
+    CHECK_AND_RETURN_RET_LOG(strategyIt != sourceStrategyMap->end(), ERR_NOT_SUPPORTED,
+        "voice recognition source strategy not configured");
+    CHECK_AND_RETURN_RET_LOG(strategyIt->second.pipeName == PIPE_PRIMARY_INPUT_VOICE_RECOGNITION,
+        ERR_NOT_SUPPORTED, "voice recognition micIn/ec requires independent pipe, current pipe:%{public}s",
+        strategyIt->second.pipeName.c_str());
+    return SUCCESS;
+}
 
 }
 
@@ -428,6 +465,8 @@ int32_t AudioCoreService::CreateCapturerClient(
     std::shared_ptr<AudioStreamDescriptor> streamDesc, uint32_t &audioFlag, uint32_t &sessionId)
 {
     CHECK_AND_RETURN_RET_LOG(streamDesc != nullptr, ERR_INVALID_PARAM, "streamDesc is nullptr");
+    int32_t pipeCheckRet = CheckVoiceRecognitionPipeSupport(streamDesc);
+    CHECK_AND_RETURN_RET_LOG(pipeCheckRet == SUCCESS, pipeCheckRet, "CreateCapturerClient failed by pipe check");
     if (sessionId == 0) {
         streamDesc->sessionId_ = GenerateSessionId();
         sessionId = streamDesc->sessionId_;
@@ -3509,11 +3548,39 @@ int32_t AudioCoreService::ReloadSourceForInputPipe(std::shared_ptr<AudioPipeInfo
     moduleInfo.format = AudioDefinitionPolicyUtils::enumToFormatStr[targetInfo.format_];
     moduleInfo.channelLayout = std::to_string(targetInfo.channelLayout_);
     moduleInfo.sourceType = std::to_string(streamDesc->capturerInfo_.sourceType);
-    if (streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT) {
-        moduleInfo.ecType = std::to_string(EC_TYPE_SAME_ADAPTER);
-        moduleInfo.ecSamplingRate = std::to_string(streamDesc->ecStreamInfo_.samplingRate);
-        moduleInfo.ecChannels = std::to_string(streamDesc->ecStreamInfo_.channels);
-        moduleInfo.ecFormat = formatToHpaeStr[streamDesc->ecStreamInfo_.format];
+    if (streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_UNPROCESSED_VOICE_ASSISTANT ||
+        streamDesc->capturerInfo_.sourceType == SOURCE_TYPE_VOICE_RECOGNITION) {
+        if (IsOptionalStreamInfoConfigured(streamDesc->ecStreamInfo_)) {
+            moduleInfo.ecType = std::to_string(EC_TYPE_SAME_ADAPTER);
+            moduleInfo.ecSamplingRate = std::to_string(streamDesc->ecStreamInfo_.samplingRate);
+            moduleInfo.ecChannels = std::to_string(streamDesc->ecStreamInfo_.channels);
+            moduleInfo.ecFormat = formatToHpaeStr[streamDesc->ecStreamInfo_.format];
+        } else {
+            moduleInfo.ecType = "";
+            moduleInfo.ecSamplingRate = "";
+            moduleInfo.ecChannels = "";
+            moduleInfo.ecFormat = "";
+        }
+        if (IsOptionalStreamInfoConfigured(streamDesc->micInStreamInfo_)) {
+            moduleInfo.openMicRef = "1";
+            moduleInfo.micRefRate = std::to_string(streamDesc->micInStreamInfo_.samplingRate);
+            moduleInfo.micRefChannels = std::to_string(streamDesc->micInStreamInfo_.channels);
+            moduleInfo.micRefFormat = formatToHpaeStr[streamDesc->micInStreamInfo_.format];
+        } else {
+            moduleInfo.openMicRef = "0";
+            moduleInfo.micRefRate = "";
+            moduleInfo.micRefChannels = "";
+            moduleInfo.micRefFormat = "";
+        }
+    } else {
+        moduleInfo.ecType = "";
+        moduleInfo.ecSamplingRate = "";
+        moduleInfo.ecChannels = "";
+        moduleInfo.ecFormat = "";
+        moduleInfo.openMicRef = "0";
+        moduleInfo.micRefRate = "";
+        moduleInfo.micRefChannels = "";
+        moduleInfo.micRefFormat = "";
     }
     AUDIO_INFO_LOG("sessionId:%{public}u rate:%{public}s channels:%{public}s bufferSize:%{public}s"
         "format:%{public}s channelLayout:%{public}s sourceType: %{public}s", targetSessionId,

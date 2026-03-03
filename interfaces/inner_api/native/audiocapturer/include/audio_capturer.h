@@ -56,6 +56,16 @@ struct AudioCapturerParams {
     AudioSampleFormat audioEcSampleFormat = SAMPLE_S16LE;
     /** Audio ec Channel Layout */
     AudioChannelLayout ecChannelLayout = CH_LAYOUT_UNKNOWN;
+    /** Audio codec format */
+    AudioEncodingType audioMicInEncoding = ENCODING_INVALID;
+    /** mic-in Sampling rate */
+    AudioSamplingRate micInSamplingRate = static_cast<AudioSamplingRate>(0);
+    /** Number of audio mic-in channels */
+    AudioChannel audioMicInChannel = CHANNEL_UNKNOW;
+    /** audioMicInSampleFormat */
+    AudioSampleFormat audioMicInSampleFormat = INVALID_WIDTH;
+    /** Audio mic-in Channel Layout */
+    AudioChannelLayout micInChannelLayout = CH_LAYOUT_UNKNOWN;
 };
 
 class AudioCapturerCallback {
@@ -652,6 +662,34 @@ public:
      * @since 9
      */
     virtual int32_t GetBufferDesc(BufferDesc &bufDesc) = 0;
+
+    /**
+     * @brief Gets process/mic-in/ec sub-buffer sizes from one callback buffer.
+     * This API should only be used if CAPTURE_MODE_CALLBACK is needed.
+     *
+     * @param bufDesc Indicates original callback buffer descriptor.
+     * @param processBufSize Indicates process data size in bytes.
+     * @param micInBufSize Indicates mic-in data size in bytes.
+     * @param ecBufSize Indicates ec data size in bytes.
+     * @return Returns {@link SUCCESS} if sizes are successfully obtained; returns an error code
+     * defined in {@link audio_errors.h} otherwise.
+     */
+    virtual int32_t GetMicInBufferSize(BufferDesc &bufDesc, size_t &processBufSize,
+        size_t &micInBufSize, size_t &ecBufSize) = 0;
+
+    /**
+     * @brief Deinterleaves one callback buffer to process/mic-in/ec sub-buffers.
+     * This API should only be used if CAPTURE_MODE_CALLBACK is needed.
+     *
+     * @param bufDesc Indicates original callback buffer descriptor.
+     * @param processBufDesc Indicates process data buffer descriptor.
+     * @param micInBufDesc Indicates mic-in data buffer descriptor.
+     * @param ecBufDesc Indicates ec data buffer descriptor.
+     * @return Returns {@link SUCCESS} if buffer is successfully deinterleaved; returns an error code
+     * defined in {@link audio_errors.h} otherwise.
+     */
+    virtual int32_t DeinterleaveBuffer(BufferDesc &bufDesc, BufferDesc &processBufDesc,
+        BufferDesc &micInBufDesc, BufferDesc &ecBufDesc) = 0;
 
     /**
      * @brief Enqueues used buffer to the bufferQueue for recording new data.

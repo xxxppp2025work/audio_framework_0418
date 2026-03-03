@@ -445,6 +445,11 @@ napi_status NapiParamUtils::GetStreamInfo(const napi_env &env, AudioStreamInfo *
     return napi_ok;
 }
 
+napi_status NapiParamUtils::GetMicInStreamInfo(const napi_env &env, AudioStreamInfo *micInStreamInfo, napi_value in)
+{
+    return GetStreamInfo(env, micInStreamInfo, in);
+}
+
 napi_status NapiParamUtils::GetEcStreamInfo(const napi_env &env, AudioStreamInfo *ecStreamInfo, napi_value in)
 {
     int32_t intValue = {0};
@@ -808,6 +813,13 @@ napi_status NapiParamUtils::GetCapturerOptions(const napi_env &env, AudioCapture
     CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "Parse PreferInputDevice failed");
     CHECK_AND_RETURN_RET_LOG(argTransFlag, napi_generic_failure, "PreferInputDevice argTransFlag is false");
     opts->preferredInputDevice = device;
+
+    if (napi_get_named_property(env, in, "micInStreamInfo", &result) == napi_ok) {
+        status = GetMicInStreamInfo(env, &(opts->micInStreamInfo), result);
+        CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "ParseMicInStreamInfo failed");
+    } else {
+        AUDIO_INFO_LOG("ParseCapturerOptions, without micInStreamInfo");
+    }
 
     if (napi_get_named_property(env, in, "ecStreamInfo", &result) == napi_ok) {
         status = GetEcStreamInfo(env, &(opts->ecStreamInfo), result);
