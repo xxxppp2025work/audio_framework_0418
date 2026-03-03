@@ -27,6 +27,7 @@
 #include "audio_device_status.h"
 #include "audio_pipe_manager.h"
 #include "audio_zone_service.h"
+#include "router_base.h"
 
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002B87
@@ -1885,12 +1886,14 @@ int32_t AudioDeviceManager::GetDevicePriority(const std::shared_ptr<AudioDeviceD
     return PRIORITY_BASE;
 }
 
-bool AudioDeviceManager::IsDeviceAvailable(const std::shared_ptr<AudioDeviceDescriptor> &desc)
+bool AudioDeviceManager::IsDeviceAvailable(AudioDeviceUsage audioDevUsage,
+    const std::shared_ptr<AudioDeviceDescriptor> &desc)
 {
     if (desc != nullptr && !desc->exceptionFlag_ && desc->isEnable_ &&
         (desc->deviceType_ != DEVICE_TYPE_BLUETOOTH_SCO ||
         desc->connectState_ != SUSPEND_CONNECTED) &&
-        desc->connectState_ != VIRTUAL_CONNECTED) {
+        desc->connectState_ != VIRTUAL_CONNECTED &&
+        IsDeviceUsageSupported(audioDevUsage, desc)) {
         return true;
     }
     return false;
