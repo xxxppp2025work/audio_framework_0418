@@ -19,7 +19,6 @@
 #include "audio_endpoint.h"
 #include "audio_endpoint_private.h"
 
-
 #include "audio_errors.h"
 #include "audio_service_log.h"
 #include "audio_schedule.h"
