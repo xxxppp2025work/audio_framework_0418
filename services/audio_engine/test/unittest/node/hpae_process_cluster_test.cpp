@@ -1106,7 +1106,7 @@ HWTEST_F(HpaeProcessClusterTest, SetupAudioLimiter_007, TestSize.Level1)
  * @tc.name  : DoProcess_006
  * @tc.type  : FUNC
  * @tc.number: DoProcess_006
- * @tc.desc  : Test DoProcess correctly verifies behavior for HPAE_SCENE_SPLIT_MEDIA which 
+ * @tc.desc  : Test DoProcess correctly verifies behavior for HPAE_SCENE_SPLIT_MEDIA which
  *             triggers renderEffectNode_ = nullptr path.
  */
 HWTEST_F(HpaeProcessClusterTest, DoProcess_006, TestSize.Level1)
