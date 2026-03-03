@@ -161,7 +161,7 @@ std::vector<std::shared_ptr<AudioPipeInfo>> AudioPipeManager::GetUnusedPipe()
         CHECK_AND_CONTINUE_LOG(pipe != nullptr, "pipe is nullptr");
         if (pipe->streamDescriptors_.empty() && (IsSpecialPipe(pipe->routeFlag_) ||
             (pipe->adapterName_ == ADAPTER_TYPE_VA &&
-            pipeInfo->routeFlag_ == AUDIO_INPUT_FLAG_NORMAL))) {
+            pipe->routeFlag_ == AUDIO_INPUT_FLAG_NORMAL))) {
             newList.push_back(pipe);
         }
     }
