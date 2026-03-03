@@ -804,6 +804,30 @@ int32_t PermissionUtil::StopUsingPermission(uint32_t targetTokenId, const char* 
     return res;
 }
 
+int32_t PermissionUtil::StartRemoteUsingPermission(const std::string &remoteDeviceId, 
+    const std::string &remoteDeviceName, const char* permission)
+{
+    Trace trace("PrivacyKit::StartRemoteUsingPermission");
+    AUDIO_WARNING_LOG("PrivacyKit::StartRemoteUsingPermission remoteDeviceId:%{public}s, remoteDeviceName:
+        %{public}s, permission:%{public}s", remoteDeviceId.c_str(), remoteDeviceName.c_str(), permission);
+    // WatchTimeout guard("PrivacyKit::StartUsingPermission:PermissionUtil::StartUsingPermission");
+    int32_t res = Security::AccessToken::PrivacyKit::StartUsingPermission(targetTokenId, permission);
+    guard.CheckCurrTimeout();
+    return res;
+}
+
+int32_t PermissionUtil::StopRemoteUsingPermission(const std::string &remoteDeviceId, 
+    const std::string &remoteDeviceName, const char* permission)
+{
+    Trace trace("PrivacyKit::StopRemoteUsingPermission");
+    AUDIO_WARNING_LOG("PrivacyKit::StopRemoteUsingPermission remoteDeviceId:%{public}s, remoteDeviceName:
+        %{public}s, permission:%{public}s", remoteDeviceId.c_str(), remoteDeviceName.c_str(), permission);
+    WatchTimeout guard("PrivacyKit::StopUsingPermission:PermissionUtil::StopUsingPermission");
+    int32_t res = Security::AccessToken::PrivacyKit::StopUsingPermission(targetTokenId, permission);
+    guard.CheckCurrTimeout();
+    return res;
+}
+
 bool PermissionUtil::NotifyPrivacyStart(uint32_t targetTokenId, uint32_t sessionId)
 {
     AudioXCollie audioXCollie("PermissionUtil::NotifyPrivacyStart", TIME_OUT_SECONDS,

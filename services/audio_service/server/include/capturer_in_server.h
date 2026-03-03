@@ -72,6 +72,8 @@ public:
 
     bool TurnOnMicIndicator(CapturerState capturerState);
     bool TurnOffMicIndicator(CapturerState capturerState);
+    void CheckAndShowRemoteMicUser();
+    void CheckAndHideRemoteMicUser();
 
 private:
     bool CheckBGCapture();
@@ -129,6 +131,7 @@ private:
     int32_t innerCapId_ = 0;
     std::string asrBundleName_ = "";
     std::atomic<bool> rebuildFlag_ = false;
+    std::string deviceId = "";
 
     int64_t lastStartTime_{};
     int64_t lastStopTime_{};
