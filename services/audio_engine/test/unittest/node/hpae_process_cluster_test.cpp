@@ -1106,7 +1106,8 @@ HWTEST_F(HpaeProcessClusterTest, SetupAudioLimiter_007, TestSize.Level1)
  * @tc.name  : DoProcess_006
  * @tc.type  : FUNC
  * @tc.number: DoProcess_006
- * @tc.desc  : Test DoProcess correctly verifies behavior for HPAE_SCENE_SPLIT_MEDIA which triggers renderEffectNode_ = nullptr path.
+ * @tc.desc  : Test DoProcess correctly verifies behavior for HPAE_SCENE_SPLIT_MEDIA which 
+ *             triggers renderEffectNode_ = nullptr path.
  */
 HWTEST_F(HpaeProcessClusterTest, DoProcess_006, TestSize.Level1)
 {
@@ -1211,7 +1212,8 @@ HWTEST_F(HpaeProcessClusterTest, DoProcess_007, TestSize.Level1)
  * @tc.name  : DoProcess_008
  * @tc.type  : FUNC
  * @tc.number: DoProcess_008
- * @tc.desc  : Test DoProcess with renderEffectNode_ non-null path (HPAE_SCENE_MUSIC) to ensure renderEffectNode_->DoProcess is called.
+ * @tc.desc  : Test DoProcess with renderEffectNode_ non-null path (HPAE_SCENE_MUSIC) to
+ *              ensure renderEffectNode_->DoProcess is called.
  */
 HWTEST_F(HpaeProcessClusterTest, DoProcess_008, TestSize.Level1)
 {

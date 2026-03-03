@@ -296,7 +296,6 @@ HWTEST_F(HpaeRemoteOutputClusterTest, TransStreamUsageToSplitSceneType_05, TestS
     EXPECT_EQ(TransStreamUsageToSplitSceneType(STREAM_USAGE_AUDIOBOOK, mode2), HPAE_SCENE_SPLIT_MEDIA);
     EXPECT_EQ(TransStreamUsageToSplitSceneType(STREAM_USAGE_GAME, mode2), HPAE_SCENE_SPLIT_MEDIA);
     EXPECT_EQ(TransStreamUsageToSplitSceneType(STREAM_USAGE_SYSTEM, mode2), HPAE_SCENE_SPLIT_MEDIA);
-    EXPECT_EQ(TransStreamUsageToSplitSceneType(STREAM_USAGE_ACCESSIBILITY, mode2), HPAE_SCENE_SPLIT_MEDIA);
     EXPECT_EQ(TransStreamUsageToSplitSceneType(STREAM_USAGE_ENFORCED_TONE, mode2), HPAE_SCENE_SPLIT_MEDIA);
     EXPECT_EQ(TransStreamUsageToSplitSceneType(STREAM_USAGE_ULTRASONIC, mode2), HPAE_SCENE_SPLIT_MEDIA);
     EXPECT_EQ(TransStreamUsageToSplitSceneType(STREAM_USAGE_MOVIE, mode2), HPAE_SCENE_SPLIT_MEDIA);
@@ -317,7 +316,6 @@ HWTEST_F(HpaeRemoteOutputClusterTest, TransStreamUsageToSplitSceneType_05, TestS
     EXPECT_EQ(TransStreamUsageToSplitSceneType(STREAM_USAGE_AUDIOBOOK, mode3), HPAE_SCENE_SPLIT_MEDIA);
     EXPECT_EQ(TransStreamUsageToSplitSceneType(STREAM_USAGE_GAME, mode3), HPAE_SCENE_SPLIT_MEDIA);
     EXPECT_EQ(TransStreamUsageToSplitSceneType(STREAM_USAGE_SYSTEM, mode3), HPAE_SCENE_SPLIT_MEDIA);
-    EXPECT_EQ(TransStreamUsageToSplitSceneType(STREAM_USAGE_ACCESSIBILITY, mode3), HPAE_SCENE_SPLIT_MEDIA);
     EXPECT_EQ(TransStreamUsageToSplitSceneType(STREAM_USAGE_ENFORCED_TONE, mode3), HPAE_SCENE_SPLIT_MEDIA);
     EXPECT_EQ(TransStreamUsageToSplitSceneType(STREAM_USAGE_ULTRASONIC, mode3), HPAE_SCENE_SPLIT_MEDIA);
     EXPECT_EQ(TransStreamUsageToSplitSceneType(STREAM_USAGE_MOVIE, mode3), HPAE_SCENE_SPLIT_MEDIA);

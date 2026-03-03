@@ -27,6 +27,8 @@ namespace OHOS {
 namespace AudioStandard {
 namespace HPAE {
 const char *ROOT_PATH = "/data/source_file_io_48000_2_s16le.pcm";
+const int32_t OUT_OF_RANGE_SESSION = 999;
+const int32_t NO_EXITS_SESSIONID_ID = 99999;
 constexpr int64_t SILENCE_TIME_OUT_US = 5 * 1000000;
 class HpaeSinkOutputNodeTest : public testing::Test {
 public:
@@ -1610,7 +1612,8 @@ HWTEST_F(HpaeSinkOutputNodeTest, UpdateAuxiliarySinkState_014, TestSize.Level1)
     hpaeSinkOutputNode->auxSinkState_ = STREAM_MANAGER_RUNNING;
 
     // Try to remove session that doesn't exist - should fail CHECK_AND_RETURN_LOG
-    hpaeSinkOutputNode->UpdateAuxiliarySinkState(STREAM_CHANGE_TYPE_REMOVE, 99999, STREAM_USAGE_MUSIC, RENDERER_STOPPED);
+    hpaeSinkOutputNode->UpdateAuxiliarySinkState(STREAM_CHANGE_TYPE_REMOVE,
+        NO_EXITS_SESSIONID_ID, STREAM_USAGE_MUSIC, RENDERER_STOPPED);
 
     // State should remain RUNNING
     EXPECT_EQ(hpaeSinkOutputNode->auxSinkState_, STREAM_MANAGER_RUNNING);
@@ -1631,7 +1634,8 @@ HWTEST_F(HpaeSinkOutputNodeTest, UpdateAuxiliarySinkState_015, TestSize.Level1)
     hpaeSinkOutputNode->auxSinkState_ = STREAM_MANAGER_IDLE;
 
     // Try to remove invalid session that doesn't exist - should fail CHECK_AND_RETURN_LOG
-    hpaeSinkOutputNode->UpdateAuxiliarySinkState(STREAM_CHANGE_TYPE_REMOVE, 99999, STREAM_USAGE_VOICE_COMMUNICATION, RENDERER_STOPPED);
+    hpaeSinkOutputNode->UpdateAuxiliarySinkState(STREAM_CHANGE_TYPE_REMOVE, NO_EXITS_SESSIONID_ID,
+        STREAM_USAGE_VOICE_COMMUNICATION, RENDERER_STOPPED);
 
     // State should remain IDLE
     EXPECT_EQ(hpaeSinkOutputNode->auxSinkState_, STREAM_MANAGER_IDLE);
@@ -1740,18 +1744,22 @@ HWTEST_F(HpaeSinkOutputNodeTest, UpdateAuxiliarySinkState_019, TestSize.Level1)
     hpaeSinkOutputNode->auxSinkState_ = STREAM_MANAGER_RUNNING;
 
     // Add both invalid usages - should make state IDLE
-    hpaeSinkOutputNode->UpdateAuxiliarySinkState(STREAM_CHANGE_TYPE_ADD, 10001, STREAM_USAGE_VOICE_COMMUNICATION, RENDERER_RUNNING);
+    hpaeSinkOutputNode->UpdateAuxiliarySinkState(STREAM_CHANGE_TYPE_ADD, 10001,
+        STREAM_USAGE_VOICE_COMMUNICATION, RENDERER_RUNNING);
     EXPECT_EQ(hpaeSinkOutputNode->auxSinkState_, STREAM_MANAGER_IDLE);
 
-    hpaeSinkOutputNode->UpdateAuxiliarySinkState(STREAM_CHANGE_TYPE_ADD, 10002, STREAM_USAGE_VIDEO_COMMUNICATION, RENDERER_RUNNING);
+    hpaeSinkOutputNode->UpdateAuxiliarySinkState(STREAM_CHANGE_TYPE_ADD, 10002,
+        STREAM_USAGE_VIDEO_COMMUNICATION, RENDERER_RUNNING);
     EXPECT_EQ(hpaeSinkOutputNode->auxSinkState_, STREAM_MANAGER_IDLE);
 
     // Remove one invalid session
-    hpaeSinkOutputNode->UpdateAuxiliarySinkState(STREAM_CHANGE_TYPE_REMOVE, 10001, STREAM_USAGE_VOICE_COMMUNICATION, RENDERER_STOPPED);
+    hpaeSinkOutputNode->UpdateAuxiliarySinkState(STREAM_CHANGE_TYPE_REMOVE, 10001,
+        STREAM_USAGE_VOICE_COMMUNICATION, RENDERER_STOPPED);
     EXPECT_EQ(hpaeSinkOutputNode->auxSinkState_, STREAM_MANAGER_IDLE);
 
     // Remove last invalid session
-    hpaeSinkOutputNode->UpdateAuxiliarySinkState(STREAM_CHANGE_TYPE_REMOVE, 10002, STREAM_USAGE_VIDEO_COMMUNICATION, RENDERER_STOPPED);
+    hpaeSinkOutputNode->UpdateAuxiliarySinkState(STREAM_CHANGE_TYPE_REMOVE, 10002,
+        STREAM_USAGE_VIDEO_COMMUNICATION, RENDERER_STOPPED);
     EXPECT_EQ(hpaeSinkOutputNode->auxSinkState_, STREAM_MANAGER_IDLE);
 }
 
@@ -1774,15 +1782,18 @@ HWTEST_F(HpaeSinkOutputNodeTest, UpdateAuxiliarySinkState_020, TestSize.Level1)
     EXPECT_EQ(hpaeSinkOutputNode->auxSinkState_, STREAM_MANAGER_RUNNING);
 
     // Add invalid usage - state becomes IDLE (invalid blocks valid)
-    hpaeSinkOutputNode->UpdateAuxiliarySinkState(STREAM_CHANGE_TYPE_ADD, 10002, STREAM_USAGE_VOICE_COMMUNICATION, RENDERER_RUNNING);
+    hpaeSinkOutputNode->UpdateAuxiliarySinkState(STREAM_CHANGE_TYPE_ADD, 10002,
+        STREAM_USAGE_VOICE_COMMUNICATION, RENDERER_RUNNING);
     EXPECT_EQ(hpaeSinkOutputNode->auxSinkState_, STREAM_MANAGER_IDLE);
 
     // Remove invalid usage - state becomes RUNNING (only valid left)
-    hpaeSinkOutputNode->UpdateAuxiliarySinkState(STREAM_CHANGE_TYPE_REMOVE, 10002, STREAM_USAGE_VOICE_COMMUNICATION, RENDERER_STOPPED);
+    hpaeSinkOutputNode->UpdateAuxiliarySinkState(STREAM_CHANGE_TYPE_REMOVE, 10002,
+        STREAM_USAGE_VOICE_COMMUNICATION, RENDERER_STOPPED);
     EXPECT_EQ(hpaeSinkOutputNode->auxSinkState_, STREAM_MANAGER_RUNNING);
 
     // Remove valid usage - state becomes IDLE
-    hpaeSinkOutputNode->UpdateAuxiliarySinkState(STREAM_CHANGE_TYPE_REMOVE, 10001, STREAM_USAGE_MUSIC, RENDERER_STOPPED);
+    hpaeSinkOutputNode->UpdateAuxiliarySinkState(STREAM_CHANGE_TYPE_REMOVE, 10001,
+        STREAM_USAGE_MUSIC, RENDERER_STOPPED);
     EXPECT_EQ(hpaeSinkOutputNode->auxSinkState_, STREAM_MANAGER_IDLE);
 }
 
@@ -2244,7 +2255,8 @@ HWTEST_F(HpaeSinkOutputNodeTest, UpdateAuxiliarySinkState_023, TestSize.Level1)
     hpaeSinkOutputNode->auxSinkState_ = STREAM_MANAGER_IDLE;
 
     // Add with RENDERER_PREPARED state - should NOT add to filter
-    hpaeSinkOutputNode->UpdateAuxiliarySinkState(STREAM_CHANGE_TYPE_ADD, 10001, STREAM_USAGE_MOVIE, RENDERER_PREPARED);
+    hpaeSinkOutputNode->UpdateAuxiliarySinkState(STREAM_CHANGE_TYPE_ADD, 10001,
+        STREAM_USAGE_MOVIE, RENDERER_PREPARED);
 
     EXPECT_EQ(hpaeSinkOutputNode->auxSinkState_, STREAM_MANAGER_IDLE);
     EXPECT_EQ(hpaeSinkOutputNode->sessionsWithAuxSinkValidFilter_.find(10001),
@@ -2271,7 +2283,8 @@ HWTEST_F(HpaeSinkOutputNodeTest, UpdateAuxiliarySinkState_024, TestSize.Level1)
         hpaeSinkOutputNode->sessionsWithAuxSinkValidFilter_.end());
 
     // Now change state to PAUSED - should remove from filter
-    hpaeSinkOutputNode->UpdateAuxiliarySinkState(STREAM_CHANGE_TYPE_STATE_CHANGE, 10001, STREAM_USAGE_GAME, RENDERER_PAUSED);
+    hpaeSinkOutputNode->UpdateAuxiliarySinkState(STREAM_CHANGE_TYPE_STATE_CHANGE, 10001,
+        STREAM_USAGE_GAME, RENDERER_PAUSED);
 
     EXPECT_EQ(hpaeSinkOutputNode->auxSinkState_, STREAM_MANAGER_IDLE);
     EXPECT_EQ(hpaeSinkOutputNode->sessionsWithAuxSinkValidFilter_.find(10001),
@@ -2292,13 +2305,15 @@ HWTEST_F(HpaeSinkOutputNodeTest, UpdateAuxiliarySinkState_025, TestSize.Level1)
     hpaeSinkOutputNode->sinkOutAttr_.sinkName = "usb";
 
     // First add invalid session with RUNNING state
-    hpaeSinkOutputNode->UpdateAuxiliarySinkState(STREAM_CHANGE_TYPE_ADD, 10001, STREAM_USAGE_VOICE_COMMUNICATION, RENDERER_RUNNING);
+    hpaeSinkOutputNode->UpdateAuxiliarySinkState(STREAM_CHANGE_TYPE_ADD, 10001,
+        STREAM_USAGE_VOICE_COMMUNICATION, RENDERER_RUNNING);
     EXPECT_EQ(hpaeSinkOutputNode->auxSinkState_, STREAM_MANAGER_IDLE);
     EXPECT_NE(hpaeSinkOutputNode->sessionsWithAuxSinkInvalidFilter_.find(10001),
         hpaeSinkOutputNode->sessionsWithAuxSinkInvalidFilter_.end());
 
     // Change state to PAUSED - should remove from filter
-    hpaeSinkOutputNode->UpdateAuxiliarySinkState(STREAM_CHANGE_TYPE_STATE_CHANGE, 10001, STREAM_USAGE_VOICE_COMMUNICATION, RENDERER_PAUSED);
+    hpaeSinkOutputNode->UpdateAuxiliarySinkState(STREAM_CHANGE_TYPE_STATE_CHANGE, 10001,
+        STREAM_USAGE_VOICE_COMMUNICATION, RENDERER_PAUSED);
 
     EXPECT_EQ(hpaeSinkOutputNode->auxSinkState_, STREAM_MANAGER_IDLE);
     EXPECT_EQ(hpaeSinkOutputNode->sessionsWithAuxSinkInvalidFilter_.find(10001),
@@ -2343,7 +2358,8 @@ HWTEST_F(HpaeSinkOutputNodeTest, UpdateAuxiliarySinkState_027, TestSize.Level1)
 
     // Use an out-of-range StreamUsage value (999)
     // Should not add to filter due to CHECK_AND_RETURN_LOG for invalid usage
-    hpaeSinkOutputNode->UpdateAuxiliarySinkState(STREAM_CHANGE_TYPE_ADD, 10001, static_cast<StreamUsage>(999), RENDERER_RUNNING);
+    hpaeSinkOutputNode->UpdateAuxiliarySinkState(STREAM_CHANGE_TYPE_ADD, 10001,
+        static_cast<StreamUsage>(OUT_OF_RANGE_SESSION), RENDERER_RUNNING);
 
     EXPECT_EQ(hpaeSinkOutputNode->auxSinkState_, STREAM_MANAGER_IDLE);
     EXPECT_TRUE(hpaeSinkOutputNode->sessionsWithAuxSinkValidFilter_.empty());
